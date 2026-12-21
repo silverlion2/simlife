@@ -134,7 +134,8 @@ const FrostView = (() => {
         this.mirror = null;
         release(this.scene);
         this.hero = null;
-        this.houses = this.chimneys = this.people = null;
+        this.silhouette = null;
+        this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
         this.trees = null;
 
         this.sun.shadow.dispose();
@@ -150,7 +151,7 @@ const FrostView = (() => {
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
-      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95][zone + 1];
+      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365][zone + 1];
       this.scene.background = new T.Color(fog);
       this.scene.fog = new T.Fog(fog, 34, 55);
       this.sky = new T.HemisphereLight(0xa4c5ff, 0x795f5b, 1.29);
@@ -171,7 +172,7 @@ const FrostView = (() => {
       this.scene.add(rim);
       this.landscape = new T.Group();
       this.scene.add(this.landscape);
-      const terrain = Art.terrain(zone);
+      const terrain = zone === 3 ? Art.seaFort() : Art.terrain(zone);
       this.landscape.add(terrain);
       this.seaTime = terrain.userData.seaTime;
       this.water = terrain.userData.water;
@@ -193,8 +194,14 @@ const FrostView = (() => {
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
       } else {
-        const color = [0x2dff97, 0xff4713, 0x339dff][zone];
-        for (const x of [-1, 1]) for (const z of [-1, 1]) light(x * 7, 2.4, z * 7, color, 52, 9);
+        const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e][zone];
+        for (const x of [-1, 1])
+          for (const z of [-1, 1]) light(x * (zone === 3 ? 9.97 : 7), 2.4, z * 7, color, 52, 9);
+        if (zone === 3) {
+          this.rim.color.set(0x85fff6);
+          this.rim.intensity = 1.8;
+          for (const s of [-1, 1]) light(s * 9.96, 2.42, 0, 0xff8a37, 36, 8);
+        }
       }
       this.weather = FrostFX.weather(zone, terrain.userData.firepots);
       this.scene.add(this.weather);
@@ -208,12 +215,56 @@ const FrostView = (() => {
     }
     dress() {
       if (this.hero) release(this.hero);
-      this.hero = Art.warrior(-1, -1, this.game.s.equip);
+      this.hero = Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide);
       this.scene.add(this.hero);
       this.hero.userData.pose(this.game.h, this.t);
+      if (this.game.zone === 3) {
+        // Draw a sparse silhouette only where the dragon has already filled
+        // the depth buffer. Visible fragments are painted by the knight last.
+        this.hero.traverse((o) => {
+          if (o.isGroup) o.renderOrder = 3;
+        });
+        const rig = this.hero.children.find((o) => o.isMesh && o.geometry.attributes.finish);
+        const ink = new T.ShaderMaterial({
+          depthFunc: T.GreaterDepth,
+          depthWrite: false,
+          vertexShader: `
+            varying float rim;
+            void main(){
+              vec3 n=normalize(normalMatrix*normal);
+              rim=pow(1.-abs(n.z),2.);
+              gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            }
+          `,
+          fragmentShader: `
+            varying float rim;
+            void main(){
+              if(rim<.46&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)>.5) discard;
+              gl_FragColor=vec4(mix(vec3(.86,.48,.146),vec3(1.,.983,.76),rim),1.);
+              #include <colorspace_fragment>
+            }
+          `,
+        });
+        this.silhouette = new T.Mesh(rig.geometry, ink);
+        this.silhouette.renderOrder = -1;
+        this.hero.add(this.silhouette);
+      }
     }
     city() {
-      this.planSignature = JSON.stringify(this.game.s.buildings);
+      const { buildings, tide } = this.game.s;
+      this.planSignature = JSON.stringify([buildings, tide.tower, tide.tower ? tide.style : 0]);
+      if (this.beam) release(this.beam);
+      if (this.beacon) release(this.beacon);
+      this.beacon = this.beam = null;
+      if (tide.tower) {
+        this.beacon = Art.beacon(tide);
+        this.beacon.position.set(0, 0.04, -32.281);
+        this.landscape.add(this.beacon);
+        this.beam = Art.searchlight(tide);
+        this.beam.position.copy(this.beacon.position);
+        this.beam.position.y += this.beacon.userData.focalHeight;
+        this.scene.add(this.beam);
+      }
       this.gl.shadowMap.needsUpdate = true;
       if (this.people) release(this.people);
       this.people = Art.residents(this.game);
@@ -381,6 +432,7 @@ const FrostView = (() => {
     }
     clearStudio() {
       if (this.inspection) {
+        this.inspection.detach();
         release(this.inspection.scene);
         this.inspection = null;
       }
@@ -406,14 +458,15 @@ const FrostView = (() => {
         canvas.getContext("2d").drawImage(this.portraits.get(key), 0, 0, canvas.width, canvas.height);
         return;
       }
-      const model = boss ? Art.warrior(2, id, [], true) : Art.house(plan);
+      const dragon = boss && id === 3;
+      const model = dragon ? Art.drake(true) : boss ? Art.warrior(2, id, [], true) : Art.house(plan);
       if (boss)
         model.userData.pose(
           { x: 0, z: 0, angle: id === 0 ? -0.05 : -0.18, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 },
           0.7,
         );
       model.position.set(0, 0, 0);
-      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff][id] : 0x82cfff;
+      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff, 0x76f8eb][id] : 0x82cfff;
       const scene = this.studioScene(canvas, model, rim);
       try {
         const box = new T.Box3();
@@ -421,12 +474,12 @@ const FrostView = (() => {
         model.traverse((o) => {
           if (o.isMesh && o.castShadow) box.expandByObject(o, true);
         });
-        const scale = boss ? 1.13 : 1.46;
+        const scale = dragon ? 1.73 : boss ? 1.13 : 1.46;
         const h = (box.max.y - box.min.y) * scale * 0.5,
           w = (h * canvas.width) / canvas.height;
         const center = (box.min.y + box.max.y) * 0.495;
         const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
-        cam.position.set(0, center + (boss ? 2.78 : 8), 16);
+        cam.position.set(dragon ? 5 : 0, center + (dragon ? 7 : boss ? 2.78 : 8), 16);
         cam.lookAt(0, center, 0);
         this.studio.render(scene, cam);
         canvas.getContext("2d").drawImage(this.studio.domElement, 0, 0);
@@ -451,20 +504,32 @@ const FrostView = (() => {
       scene.add(subject, sun, rim, new T.HemisphereLight(0xd6e4ff, 0x6e5154, 1.52));
       return scene;
     }
-    preview(canvas, blueprint, equip = this.game.s.equip) {
+    preview(canvas, blueprint, equip = this.game.s.equip, tide = this.game.s.tide) {
       this.clearStudio();
-      const figure = !blueprint;
-      const subject = figure ? Art.warrior(-1, -1, equip, true) : Art.house(blueprint);
+      const figure = !blueprint,
+        dragon = blueprint === "dragon",
+        beacon = blueprint === "tower";
+      const medal = blueprint?.sigil !== undefined;
+      const subject = medal
+        ? Art.signet(blueprint.sigil)
+        : dragon
+          ? Art.drake(true)
+          : beacon
+            ? Art.beacon(tide, true)
+            : figure
+              ? Art.warrior(-1, -1, equip, true, tide)
+              : Art.house(blueprint);
+      if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if (figure)
         subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
       subject.position.set(0, 0, 0);
-      const scene = this.studioScene(canvas, subject);
+      const scene = this.studioScene(canvas, subject, medal ? Frost.zones[blueprint.sigil].color : 0x82cfff);
       const frame = new T.Box3();
       subject.updateMatrixWorld(true);
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = figure ? 1.248 : 4.07;
+      const radius = medal ? 1.08 : dragon ? 3.13 : figure ? 1.248 : 4.07;
       const foot = new Art.Form();
       for (let j = 0; j < 3; j++) {
         const d = 2 * radius * (1 - j * 0.038);
@@ -480,14 +545,34 @@ const FrostView = (() => {
       }
       foot.hoop(Art.alloy(0xb6995f), 0, -0.011, 0, radius * 0.872, radius * 0.009, pi / 2, 0, 0, 64);
       scene.add(foot.bake());
-      const center = figure ? 1.336 : frame.max.y * 0.35;
-      const height = figure ? 3.488 : Math.max(9.45, frame.max.y + 3.28);
+      const center = medal
+        ? 1.546
+        : dragon
+          ? 2.766
+          : beacon
+            ? frame.max.y * 0.462
+            : figure
+              ? 1.336
+              : frame.max.y * 0.35;
+      const height = medal
+        ? 3.476
+        : dragon
+          ? 8.43
+          : beacon
+            ? frame.max.y + 2.494
+            : figure
+              ? 3.488
+              : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
       const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
-      cam.position.set(0, center + (figure ? 3 : 8.45), figure ? 12 : 16);
+      cam.position.set(
+        0,
+        center + (medal ? 2.68 : dragon ? 6.79 : beacon ? 4.714 : figure ? 3 : 8.45),
+        figure ? 12 : 16,
+      );
       cam.lookAt(0, center, 0);
-      const initial = figure ? -0.36 : subject.rotation.y;
+      const initial = medal ? -0.228 : dragon ? -0.618 : beacon ? -0.461 : figure ? -0.36 : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -501,13 +586,7 @@ const FrostView = (() => {
         const factor = expanded
           ? Math.max(1, Math.min(2, (canvas.clientHeight * Math.max(devicePixelRatio, 1.5)) / dimensions[1]))
           : 1;
-        const height =
-          dragging && this.software
-            ? Math.min(
-                dimensions[1] * factor,
-                Math.max(320, Math.min(this.quality === "fine" ? 650 : 485, canvas.clientHeight)),
-              )
-            : dimensions[1] * factor;
+        const height = dimensions[1] * factor;
         const aspect = expanded
           ? canvas.clientWidth / Math.max(canvas.clientHeight, 1)
           : dimensions[0] / dimensions[1];
@@ -521,16 +600,21 @@ const FrostView = (() => {
         subject.rotation.y = angle;
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const limit = h * (1 - 1 / zoom);
+        const radius = dragon ? Math.max(h, (6.97 * canvas.height) / canvas.width) : h;
+        const limit = radius * (1 - 1 / zoom);
         offset = Frost.clamp(offset, -limit, limit);
-        const span = (h * canvas.width) / canvas.height;
+        const span = (radius * canvas.width) / canvas.height;
         Object.assign(cam, {
           left: -span / zoom,
           right: span / zoom,
-          top: h / zoom + offset,
-          bottom: -h / zoom + offset,
+          top: radius / zoom + offset,
+          bottom: -radius / zoom + offset,
         });
         cam.updateProjectionMatrix();
+        if (live) {
+          this.motion.render(scene, cam);
+          return;
+        }
         this.studio.render(scene, cam);
         const ctx = canvas.getContext("2d");
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -544,8 +628,47 @@ const FrostView = (() => {
         lens.querySelector('[data-act="detail:1"]').disabled = zoom === 2.5;
         paint(subject.rotation.y);
       };
+      // A direct WebGL layer during drags keeps the expensive GPU → CPU
+      // copy off the input path. Keep the 2D canvas for layout and hit testing.
+      // At rest, repaint the final angle once at full resolution.
+      let live = false,
+        scheduled = 0;
+      const detach = () => {
+        cancelAnimationFrame(scheduled);
+        scheduled = 0;
+        if (!live) return;
+        live = false;
+        this.motion.domElement.remove();
+        canvas.style.opacity = "";
+      };
+      const attach = () => {
+        this.motion ??= this.software ? new T.WebGLRenderer({ alpha: true, antialias: false }) : this.studio;
+        const layer = this.motion.domElement;
+        layer.setAttribute("aria-hidden", "true");
+        const width = canvas.clientWidth,
+          height = canvas.clientHeight;
+        const pixels = this.software ? Math.min(height, this.quality === "fine" ? 534 : 392) : canvas.height;
+        this.motion.setSize(Math.round((pixels * canvas.width) / canvas.height), Math.ceil(pixels), false);
+        Object.assign(layer.style, {
+          pointerEvents: "none",
+          position: "absolute",
+          margin: "0",
+          left: canvas.offsetLeft + "px",
+          top: canvas.offsetTop + "px",
+          width: width + "px",
+          height: height + "px",
+          objectFit: "contain",
+          maxWidth: "none",
+          maxHeight: "none",
+          background: getComputedStyle(canvas).background,
+        });
+        canvas.after(layer);
+        canvas.style.opacity = "0";
+        live = true;
+      };
       this.inspection = {
         scene,
+        detach,
         turn: (d) => paint(subject.rotation.y + d),
         magnify,
         resize: () => {
@@ -563,23 +686,26 @@ const FrostView = (() => {
       canvas.onpointerdown = (e) => {
         dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, base: subject.rotation.y, origin: offset };
         canvas.setPointerCapture(e.pointerId);
-        if (this.software) {
-          resolution();
-          paint(subject.rotation.y);
-        }
       };
       canvas.onpointermove = (e) => {
         if (dragging?.id !== e.pointerId) return;
         offset = dragging.origin + (height * (e.clientY - dragging.y)) / (zoom * canvas.clientHeight);
-        paint(dragging.base + (tau * (e.clientX - dragging.x)) / (zoom * canvas.clientWidth));
+        subject.rotation.y = dragging.base + (tau * (e.clientX - dragging.x)) / (zoom * canvas.clientWidth);
+        if (!scheduled)
+          scheduled = requestAnimationFrame(() => {
+            scheduled = 0;
+            if (!dragging || this.inspection?.scene !== scene) return;
+            if (!live) attach();
+            paint(subject.rotation.y);
+          });
       };
       canvas.onlostpointercapture = (e) => {
         if (dragging?.id !== e.pointerId) return;
         dragging = null;
-        if (this.inspection?.scene === scene && this.software) {
-          resolution();
-          paint(subject.rotation.y);
-        }
+        if (this.inspection?.scene !== scene) return;
+        detach();
+        this.studio.setSize(canvas.width, canvas.height, false);
+        paint(subject.rotation.y);
       };
       canvas.onwheel = (e) => {
         if (!expanded || e.ctrlKey) return;
@@ -626,6 +752,7 @@ const FrostView = (() => {
           [-3.45, 1.92, -1.86, 10.8, 13.6, 22, 14.4, 22.6],
           [17.83, 1.19, 1.64, 24, 17, 15, 20.5, 33.2],
           [0, 1.77, 0, -9, 25, 32, 49.9, 73.8],
+          [0, 4.01, -30.21, -13, 10, -22, 20.96, 30.18],
         ][this.vantage - 1];
         const h = Math.max(minH, minW / aspect) / 2,
           w = h * aspect;
@@ -651,7 +778,9 @@ const FrostView = (() => {
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
       const height = b
         ? Math.max(35.8, 41 / aspect)
-        : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+        : g.zone === 3
+          ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
+          : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
@@ -668,7 +797,14 @@ const FrostView = (() => {
           tz = Math.max(-10.7, Math.min(tz, g.h.z - shift / 0.621));
         }
       }
-      if (boss) {
+      if (g.zone === 3 && boss) {
+        const lift = boss.intent?.shape === "dive" ? Math.sin(pi * (1 - boss.intent.t / boss.intent.max)) : 0;
+        const dz = boss.z - g.h.z,
+          dx = boss.x - g.h.x;
+        tz += Frost.clamp(dz * 0.422 - 2.19 - 0.92 * lift, -h * 0.727, h * 0.419);
+        tx += Frost.clamp(dx * 0.44, -w * 0.43, w * 0.43);
+        tz = Frost.clamp(tz, -10.75, 10.75);
+      } else if (boss) {
         // Leave room for the crown and fixed health meter. Keep the player
         // within the middle third even if the boss is across the court.
         const dz = boss.z - g.h.z,
@@ -749,14 +885,19 @@ const FrostView = (() => {
         const [u, v] = this.project(e, boss ? 1.82 : 1.02);
         const dx = Math.abs(x - u),
           dy = Math.abs(y - v);
-        if (dx > Math.max(42, unit * (boss ? 4.23 : 2.48)) || dy > Math.max(54, unit * (boss ? 3.01 : 2.24)))
+        if (
+          this.game.zone !== 3 &&
+          (dx > Math.max(42, unit * (boss ? 4.23 : 2.48)) || dy > Math.max(54, unit * (boss ? 3.01 : 2.24)))
+        )
           continue;
         const model = this.units.get(e);
         if (model) {
-          const hit = this.cast.intersectObjects(
-            model.children.filter((o) => o.isMesh && o.castShadow),
-            false,
-          )[0];
+          const hit = this.cast
+            .intersectObjects(
+              this.game.zone === 3 ? model.children : model.children.filter((o) => o.isMesh && o.castShadow),
+              this.game.zone === 3,
+            )
+            .find((hit) => hit.object.castShadow);
           if (hit && hit.distance < depth) {
             depth = hit.distance;
             target = e;
@@ -886,6 +1027,15 @@ const FrostView = (() => {
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
+      if (type === "ward" || type === "absorb") FrostFX.tide.ward(this, p, type === "absorb");
+      if (type === "tidalCut") FrostFX.tide.splash(this, p, true);
+      if (type === "sigil") FrostFX.mark.burst(this, p);
+      if (type === "ember") FrostFX.mark.ember(this, p);
+      if (type === "blast" && p.shape) {
+        if (p.shape === "fan") FrostFX.tide.breath(this, p);
+        else FrostFX.tide.splash(this, p);
+        return;
+      }
       if (type === "blast") {
         FrostFX.eruption(this, p, false);
         this.pulse(p, 0xff280d, p.r);
@@ -915,7 +1065,7 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model = Art.warrior(e.kind, g.zone);
+          const model = g.zone === 3 ? Art.drake() : Art.warrior(e.kind, g.zone);
           this.units.set(e, model);
           this.scene.add(model);
         }
@@ -944,7 +1094,11 @@ const FrostView = (() => {
         }
       for (const p of active) {
         if (!this.items.has(p)) {
-          const m = p.gear ? FrostFX.drop(p.gear) : p.r ? FrostFX.warning(p) : FrostFX.missile(p, g.zone);
+          const m = p.gear
+            ? FrostFX.drop(p.gear)
+            : p.r
+              ? FrostFX.tide.telegraph(p)
+              : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
         }
@@ -972,8 +1126,23 @@ const FrostView = (() => {
       this.hero.visible = this.ring.visible = !this.build;
       this.light.position.set(h.x, 2.6, h.z + 1);
       this.ring.position.set(h.x, 0.049, h.z);
+      const shield = h.ward > 0;
+      this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
+      this.ring.material.depthTest = g.zone !== 3;
+      this.ring.renderOrder = g.zone === 3 ? 6 : 0;
+      if (g.zone === 3) {
+        const boss = g.enemies[0];
+        this.silhouette.visible =
+          !!boss && h.z - boss.z < 2.65 && Math.abs(h.x - boss.x) < 7.6 && h.z - boss.z > -10.9;
+      }
+      this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
+      if (g.zone === 3) this.seaTime.value = t;
       if (g.town) {
         this.gate.userData.spin(t);
+        if (this.beam) {
+          this.beam.rotation.y = -1.19 + t * 0.397;
+          this.beam.visible = !this.software || this.vantage === 5 || this.vantage === 4;
+        }
         this.seaTime.value = t;
         // A foreground roof can cover the portal in an oblique city view.
         const rotor = this.gate.userData.rotor;
@@ -1093,7 +1262,7 @@ const FrostView = (() => {
         this.gl.readRenderTargetPixels(target, 0, 0, w, h, rgba);
         this.gl.setRenderTarget(null);
         target.dispose();
-        const glints = this.game.town ? reflections(rgba, w, h) : [];
+        const glints = this.game.town || this.game.zone === 3 ? reflections(rgba, w, h) : [];
         for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
         this.scene.fog.far = oldFar;
         this.scene.fog.near = oldNear;
@@ -1136,7 +1305,10 @@ const FrostView = (() => {
       const y = (this.h + height * scale) / 2 - (build ? this.lens.y * height : this.focus.z * sy) * scale;
       const el = this.backdrop;
       const inSquare =
-        !build && Math.abs(this.focus.x) + cw * 0.5 < 18.7 && Math.abs(this.focus.z) + ch * 0.89 < 20;
+        !build &&
+        this.game.zone !== 3 &&
+        Math.abs(this.focus.x) + cw * 0.5 < 18.7 &&
+        Math.abs(this.focus.z) + ch * 0.89 < 20;
       this.shimmer =
         glints.length && !inSquare
           ? { x, y, sx: (width * scale) / el.width, sy: (height * scale) / el.height, glints }

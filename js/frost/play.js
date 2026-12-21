@@ -18,6 +18,8 @@
   } = Frost;
   const showcase = document.getElementById("showcaseProfile");
   const key = showcase ? "simlife.frost.showcase.v1" : "simlife.frost.v1";
+  const vault = frostVault(Frost, key, !!showcase);
+  let pending = null;
   function newCampaign(now) {
     if (!showcase) return Frost.initial(now);
     const profile = Frost.load(showcase.textContent, now);
@@ -58,13 +60,20 @@
     game,
     view,
     audio,
+    music,
     toastTimer,
     corrupt = false,
     storageError = false,
     screen = "",
     site = -1,
+    parcelFrom = -1,
+    parcelTo = -1,
     design = {},
-    rank = 1;
+    rank = 1,
+    tidePage = 0,
+    logTab = 0,
+    freshReceipt = false,
+    sigilPage = 0;
   let miniTime = 0,
     waveIntro = "";
   let last = performance.now(),
@@ -72,6 +81,9 @@
     hudTime = 0,
     atlasTime = 0,
     selected = 0,
+    category = -1,
+    discard = -1,
+    bagScroll = 0,
     tab = 0;
   const keys = new Set();
   let stick = null,
@@ -82,9 +94,13 @@
     toastTimer = setTimeout(() => ($("#notice").textContent = ""), duration);
   }
   function audioOn() {
-    if (!s.sound || !window.AudioContext) return;
-    if (!audio) audio = new AudioContext();
-    if (audio.state === "suspended") audio.resume();
+    if (!window.AudioContext || (!audio && !s.sound && !s.music)) return;
+    if (!audio) {
+      audio = new AudioContext();
+      music = FrostMusic.create(audio);
+    }
+    if (audio.state === "suspended" && !document.hidden) audio.resume().catch(() => {});
+    music.sync(game, screen, true);
   }
   function note(freq, end, duration = 0.16, type = "sine", volume = 0.048, delay = 0) {
     if (!s.sound || !audio) return;
@@ -97,9 +113,36 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(volume, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    o.connect(g).connect(audio.destination);
+    o.connect(g).connect(music.effects);
     o.start(t);
     o.stop(t + duration);
+  }
+  function roar(shape) {
+    if (!audio || !s.sound) return;
+    const len = shape === "ring" ? 1.09 : 0.91,
+      t = audio.currentTime;
+    const noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * len), audio.sampleRate);
+    const data = noise.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < data.length; i++) {
+      v = (v + (Math.random() - 0.5) * 0.092) * 0.981;
+      data[i] = v * (0.78 + 0.22 * Math.cos((i / audio.sampleRate) * 109));
+    }
+    const source = audio.createBufferSource(),
+      band = audio.createBiquadFilter(),
+      gain = audio.createGain();
+    source.buffer = noise;
+    source.connect(band).connect(gain).connect(music.effects);
+    band.type = "lowpass";
+    band.Q.value = 3.4;
+    band.frequency.setValueAtTime(236, t);
+    band.frequency.exponentialRampToValueAtTime(shape === "dive" ? 932 : 584, t + 0.23);
+    band.frequency.exponentialRampToValueAtTime(94, t + len);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.77, t + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    source.start(t);
+    note(shape === "dive" ? 124 : 78, 36, len, "sawtooth", 0.066, 0.01);
   }
   function chime() {
     [392, 587, 784, 988].forEach((n, i) => note(n, n, 0.52, "sine", 0.055, 0.09 * i));
@@ -125,7 +168,27 @@
         waveIntro = p === 3 ? zones[game.zone].boss + " 苏醒了" : "第 " + p + " 波 · 清除守卫";
         note(94, 42, 0.75, "triangle", 0.14);
         break;
+      case "omen":
+        roar(p.shape);
+        break;
+      case "ward":
+        note(497, 822, 0.19, "sine", 0.025);
+        break;
+      case "sigil":
+        note([287, 124, 931, 523][p.index], [638, 58, 1560, 814][p.index], 0.37, "triangle", 0.065);
+        $("#wornSigil").animate?.(
+          [
+            { filter: "brightness(2.46)", transform: "scale(1.34)" },
+            { filter: "brightness(1)", transform: "scale(1)" },
+          ],
+          527,
+        );
+        break;
+      case "tidalCut":
+        note(220, 782, 0.362, "triangle", 0.052);
+        break;
       case "cast":
+        music?.strike(p.i);
         note(
           [350, 840, 160, 510, 630, 630][p.i],
           p.i === 5 ? 840 : 49,
@@ -135,10 +198,12 @@
         );
         break;
       case "hit":
-        note(174, 45, 0.14, "triangle", 0.09);
+        music?.strike(6);
+        note(174, 45, 0.14, "triangle", 0.064);
         break;
       case "hurt":
-        note(100, 36, 0.22, "sawtooth", 0.065);
+        music?.strike(7);
+        note(100, 36, 0.22, "triangle", 0.062);
         $("#shade").animate?.([{ boxShadow: "inset 0 0 90px 24px #c91216bc" }, { boxShadow: "none" }], 300);
         break;
       case "level":
@@ -151,6 +216,8 @@
         break;
       case "supply":
         if (screen) wallet();
+        if (screen === "tide") FrostTide.refresh(game);
+        if (screen === "report") FrostReports.refresh(game, logTab, resource);
         break;
       case "end":
         if (p === "victory") chime();
@@ -161,7 +228,7 @@
   }
   function wallet() {
     $("#wallet").innerHTML =
-      screen && ["bag", "forge", "lot", "design", "party", "gates", "city"].includes(screen)
+      screen && ["bag", "forge", "lot", "design", "party", "gates", "city", "tide", "district"].includes(screen)
         ? s.stock
             .map(
               (n, i) =>
@@ -200,9 +267,7 @@
   function bag() {
     const tabs = `<div class="tabs">${btn("tab:0", "穿戴中", !tab ? "active" : "")}${btn("tab:1", `战利品  ${s.bag.length}/36`, tab ? "active" : "")}</div>`;
     const items = tab ? s.bag : s.equip;
-    const grid = items
-      .map((g, i) => btn("select:" + i, gear(g), "tile" + (selected === i ? " active" : "")))
-      .join("");
+    const grid = FrostLoot.grid(game, tab, selected, category, { gear, btn });
     const g = items[selected];
     const preview = s.equip.slice();
     let actions = "";
@@ -214,9 +279,11 @@
         "</div><div><small>试穿预览</small>" +
         row(gear(g), "") +
         "</div></div>" +
-        '<div class="pair">' +
+        FrostLoot.changes(game, preview) +
+        '<div class="pair loot-actions">' +
         btn("wear:" + selected, "确认穿戴", "primary") +
-        btn("scrap:" + selected, "分解为铁矿与金币") +
+        btn("lockItem:" + selected, g.locked ? "解除锁定" : "锁定", g.locked ? "active" : "") +
+        btn("scrap:" + selected, "分解", "", !!g.locked) +
         "</div>";
     } else if (!tab) actions = btn("forge", "前往铁匠铺", "cta", !game.town);
     title(
@@ -230,16 +297,12 @@
         `<small class="center">等级 ${s.level} · 经验 ${s.xp} / ${game.next} · 击杀 ${s.kills}</small>` +
         tabs +
         actions +
-        (grid
-          ? `<div class="grid">${grid}</div>`
-          : '<p class="center">尚未获得战利品，通关 3D 秘境可获得随机装备。</p>') +
-        (tab
-          ? "<small>背包满时优先分解较低品质的未强化装备。没有合适的旧装备时，新掉落会自动分解。</small>"
-          : "") +
+        grid +
         "</div></div>",
       true,
     );
     view.preview($("#mannequin"), null, preview);
+    if (tab && $(".loot-grid")) $(".loot-grid").scrollTop = bagScroll;
   }
   function forge() {
     title(
@@ -268,7 +331,8 @@
   function book() {
     title(
       "骑士战技",
-      `<p class="center">可用技能点　${s.points}　·　每级提升 16% 技能伤害</p>` +
+      btn("sigils", "首领战印　·　" + (Frost.sigils[s.sigil]?.name || "选择战印") + "　›", "cta sigil-link") +
+        `<p class="center">可用技能点　${s.points}　·　每级提升 16% 技能伤害</p>` +
         skills
           .map((sk, i) =>
             row(
@@ -288,6 +352,7 @@
       "秘境之门",
       `<div class="choice difficulty">${btn("rank:-1", "−", "", rank <= 1)} <b>难度 · 第 ${rank} 阶</b> ${btn("rank:1", "＋", "", rank >= max)}</div>
       <div class="guardians">${zones
+        .slice(0, 3)
         .map((z, i) => {
           const locked = (i > 0 && !s.wins[i - 1]) || rank > 1 + s.wins[i];
           return `<section class="guardian ${locked ? "locked" : ""}" style="--aura:${z.color}">
@@ -299,9 +364,11 @@
             </section>`;
         })
         .join("")}</div>
+      ${FrostTide.banner(game)}
       <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
       true,
     );
+    Expedition.postcard($("#seaView"), 3);
   }
   function party() {
     title(
@@ -313,20 +380,27 @@
           <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
         </svg>
       </button></div>
-      <div class="tabs">${jobs.map((j, i) => btn("route:" + i, j.name, s.route === i ? "active" : "")).join("")}</div>
-      <p class="center">每 ${game.period.toFixed(1)} 秒　${pay(game.yield)}</p>
+      <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, j.name, Frost.route(s) === i ? "active" : "")).join("")}</div>
+      <p class="center">每 ${game.period.toFixed(1)} 秒　${produce(game.yield)}${s.tide.sailing ? '　<b class="seaInk">潮晶 +1</b>' : ""}</p>
       <div class="pair">${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "primary", s.party >= 12)}</div>
-      ${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画", "cta")}
-      <p>小队独立作战，关闭窗口或进入 3D 秘境后仍会自动收取奖励。每 5 战额外获得 1 枚符文，离线结算最多 8 小时。切换路线从下一场完整战斗开始计时。</p>`,
+      <div class="pair log-actions">${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "战报 · 离线收获" : "远征战报", freshReceipt ? "new-receipt" : "")}</div>
+      <p>小队独立作战，关闭窗口或进入 3D 秘境后仍会自动收取奖励。月沉海峡独产潮晶，灯塔每级可提供 12 点战斗护盾。每 5 战多得 1 枚符文，在海峡还多得 2 枚潮晶。离线最多结算 8 小时。换线会重新开始本场战斗。</p>`,
       true,
     );
     Expedition($("#partyStage"), s);
   }
+  const produce = (arr) =>
+    arr
+      .map((n, i) => (n ? resources[i] + " " + n : ""))
+      .filter(Boolean)
+      .join("　");
   function city() {
     title(
       "城镇总览",
       `<p>议事厅 Lv.${game.hall}　工人 ${game.workers}/${game.population}　已建 ${s.buildings.length} / ${plots.filter((p) => p.need <= game.hall).length}</p>
-      <small>每次小队胜利　${pay(game.yield)}</small>
+      <small>每次小队胜利　${produce(game.yield)}</small>
+      ${btn("district", "街区规划　·　" + Frost.district(s.buildings).links.length + " 条商路", "cta")}
+      ${btn("tide", "北港　·　" + (s.tide.tower ? "潮汐灯塔 Lv." + s.tide.tower : "营造潮汐灯塔"), "cta")}
       ${s.buildings.map((b) => row(`<b>${plans[b.type].name}　Lv.${b.level}</b><small>${plans[b.type].effect}</small>`, btn("lot:" + b.site, "管理"), maquette(b.type, b.site))).join("")}
       ${btn("build", "选择地块", "cta primary")}`,
     );
@@ -355,6 +429,7 @@
         `<div class="center"><p>${p.effect}</p><p>${b.level < 4 ? "升级需要　" + pay(game.upgradeCost(b)) : "已达最高等级"}</p></div>
         ${btn("upgradeSite", "升级建筑", "primary cta", b.level >= 4)}
         <div class="pair" style="margin-top:10px">${btn("remodel", "改造外观")}${b.type ? btn("remove", "拆除建筑") : ""}</div>
+        ${btn("startMove", "搬迁或互换建筑", "cta")}
         ${btn("city", "查看全部建筑", "cta")}`,
       );
     }
@@ -386,15 +461,96 @@
   function result() {
     const win = game.result === "victory",
       m = game.summary;
+    const prize = FrostLoot.prize(game, { row, gear });
     title(
       win ? "秘境净化" : "战斗失利",
       `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="effigy">${portrait(game.zone)}</div><h2>${zones[game.zone].name} · 第 ${game.rank} 阶</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
-      <p>${win ? (game.zone === 2 ? "霜港的钟声再次响起。更高阶的永夜试炼已经开放。" : "新的秘境与挑战阶位已经开启。") : "已拾取的物品都会保留。升级战技、强化装备后再试。"}</p>
+      ${FrostSigils.notice(game)}
+      ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
+      ${prize}
+      ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
+      ${FrostReports.support(game)}
+      <p>${win ? (game.zone === 3 ? "海堤重归平静。返回灯塔可用龙鳞铭刻潮刃。" : game.zone === 2 ? "霜港的钟声再次响起。前往灯塔解锁沉潮海堤。" : "新的秘境与挑战阶位已经开启。") : "已拾取的物品都会保留。升级战技、强化装备后再试。"}</p>
       <div class="pair">${btn("retry", "再次挑战")}${btn("home", "返回霜港", "primary")}</div></div>`,
       false,
       false,
     );
+  }
+  function saveDetails(data, label) {
+    return `<section class="save-detail">
+      <h3>${label}　Lv.${data.level}</h3>
+      <p>港城建筑 ${data.buildings.length} 栋　·　小队 Lv.${data.party}</p>
+      <small>海龙讨伐 ${data.tide.kills} 次　·　潮晶 ${data.tide.glass}　·　龙鳞 ${data.tide.scales}</small>
+      <small>灯塔 Lv.${data.tide.tower}　·　潮刃 Lv.${data.tide.crest}　·　装备 ${data.bag.length + data.equip.length} 件</small>
+    </section>`;
+  }
+  function backups() {
+    let last = null;
+    try {
+      last = vault.prior(localStorage, Date.now());
+    } catch {}
+    pending = null;
+    title(
+      "存档管理",
+      `${saveDetails(s, showcase ? "繁荣体验" : "当前角色")}
+      <p>导出文件可在其他设备上恢复。${showcase ? "体验版存档只能导入体验版。" : "正式存档与繁荣体验分开保存。"}恢复时返回霜港，远征最多结算 8 小时离线收益。</p>
+      <div class="pair">${btn("exportSave", "导出存档", "primary")}${btn("pickSave", "选择存档文件")}</div>
+      <input type="file" accept=".json,application/json" aria-label="选择霜港存档" hidden id="restoreFile">
+      <p id="fileHint" role="status"></p>
+      ${last ? btn("undoSave", "查看上次替换前的存档　Lv." + last.level, "cta") : ""}
+      ${btn("menu", "返回设置", "cta")}`,
+    );
+    const file = $("#restoreFile");
+    file.onchange = async () => {
+      const input = file.files[0];
+      file.value = "";
+      if (!input) return;
+      try {
+        if (input.size > vault.maxBytes) throw Error("too large");
+        const text = await input.text();
+        if (!file.isConnected) return;
+        pending = vault.read(text, Date.now());
+        show("restore");
+      } catch {
+        if (file.isConnected)
+          $("#fileHint").textContent = "无法读取此文件。请选用同一版本类型导出的霜港存档。当前进度已保留。";
+      }
+    };
+  }
+  function restore() {
+    if (!pending) return show("backups");
+    title(
+      "确认恢复",
+      `<div class="save-pair">${saveDetails(s, "当前角色")}${saveDetails(pending, "待恢复角色")}</div>
+      <p>${corrupt ? "本机无法读取的旧档会另外保留。" : "当前进度会保留一份本地备份，可在存档管理中撤回本次替换。"}恢复后回到霜港。</p>
+      <div class="pair">${btn("backups", "取消")}${btn("applySave", "确认恢复", "primary")}</div>
+      <p id="fileHint" role="status"></p>`,
+    );
+  }
+  function applySave() {
+    const advanced = !!showcase && screen === "elite" && game.town;
+    if (!pending || (!advanced && screen !== "restore")) return;
+    let chosen;
+    try {
+      const now = Date.now();
+      if (advanced) pending.time = now;
+      chosen = vault.replace(localStorage, pending, s, now, corrupt);
+    } catch {
+      $("#fileHint").textContent = "无法保存到本机，请检查存储权限和可用空间。当前进度已保留。";
+      return;
+    }
+    s = chosen.data;
+    freshReceipt = !!chosen.idle;
+    pending = null;
+    corrupt = storageError = false;
+    game = new Frost.World(s, event);
+    view.game = game;
+    if (view.build) buildMode(false);
+    changeScene();
+    chime();
+    if (advanced) return say("暮星骑士已就绪 · 点无尽试炼挑战海龙", 3700);
+    say(chosen.idle ? "存档已恢复 · 离线远征 " + chosen.idle + " 战" : "存档已恢复");
   }
   function menu() {
     title(
@@ -403,8 +559,14 @@
       <div class="quality"><h3>画面精度</h3><div class="tabs">
       ${["流畅", "自动", "精细"].map((q, i) => btn("quality:" + i, q, ["fast", "auto", "fine"][i] === view.quality ? "active" : "")).join("")}
       </div><small>${view.quality === "fine" ? "优先保留盔甲、瓦片和阴影细节，适合高性能设备。" : view.quality === "fast" ? "减少渲染像素，优先保证动作流畅。" : "按设备和屏幕大小设定画面精度。"}</small></div>
+      <div class="music-settings">
+        <small>配乐　·　${FrostMusic.titles[FrostMusic.theme(game, screen)]}</small>
+        <div class="tabs">${["关闭", "轻柔", "适中", "响亮"].map((name, i) => btn("music:" + i, name, s.music === i ? "active" : "")).join("")}</div>
+      </div>
       ${btn("close", "继续游戏", "primary cta")}<div class="grid">
       ${btn("sound", "音效　" + (s.sound ? "开" : "关"))}${btn("manual", "操作指南")}${btn("zoom:-1", "拉远视野")}${btn("zoom:1", "拉近视野")}${btn("save", "保存进度")}${btn("reset", showcase ? "还原体验" : "重新开始")}</div>
+      ${showcase && game.town ? btn("journey", "冒险向导　·　进阶体验", "cta") : ""}
+      ${btn("backups", "存档管理　·　导出与恢复", "cta")}
       <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
     );
   }
@@ -412,6 +574,12 @@
     switch (screen) {
       case "bag":
         bag();
+        break;
+      case "scrap":
+        FrostLoot.quote(game, discard, { btn, gear, title, row, resource });
+        break;
+      case "sigils":
+        FrostSigils.panel(game, view, sigilPage, { btn, title, detailTools, portrait });
         break;
       case "book":
         book();
@@ -422,8 +590,17 @@
       case "gates":
         gates();
         break;
+      case "tide":
+        FrostTide.panel(game, view, tidePage, rank, { btn, title, detailTools });
+        break;
       case "party":
         party();
+        break;
+      case "report":
+        FrostReports.panel(game, logTab, { title, btn, resource });
+        break;
+      case "district":
+        FrostDistrict.panel(game, parcelFrom, parcelTo, { title, btn, maquette, resource });
         break;
       case "city":
         city();
@@ -436,6 +613,18 @@
         break;
       case "result":
         result();
+        break;
+      case "backups":
+        backups();
+        break;
+      case "journey":
+        journey();
+        break;
+      case "elite":
+        elite();
+        break;
+      case "restore":
+        restore();
         break;
       case "menu":
         menu();
@@ -466,7 +655,9 @@
         title(
           "操作指南",
           `<p>点击地面或 WASD 移动，触屏按住拖动。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、B 建城、U 锻造、P 横版远征、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、G 战印、B 建城、C 街区规划、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
+        <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
         <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
         );
         break;
@@ -483,10 +674,12 @@
   }
   function close() {
     clearInput();
+    pending = null;
     view.clearStudio();
     el.win.classList.remove("expanded", "inspecting");
     screen = "";
     el.veil.hidden = true;
+    music?.sync(game, screen);
     el.content.innerHTML = "";
     el.hud.inert = false;
     $("#buildHud").inert = false;
@@ -494,7 +687,7 @@
     save();
     hud();
   }
-  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺"];
+  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺", "北港灯塔"];
   const skies = ["暮色", "晴昼", "月夜"];
   let pan = null;
   function cameraInfo() {
@@ -508,10 +701,12 @@
   function viewpoint(n) {
     pan = null;
     view.vantage = n;
+    cityButton();
     if (!n && view.mood) view.cityLight(0);
     view.adjustLens(1);
     $("#sight").textContent = n ? "返回地块" : "城市观景";
     $("#plotTip").hidden = !!n;
+    $("#streetPlan").hidden = !!n;
     $("#landmarks").hidden = !n;
     $("#cameraTools").hidden = !n;
     $("#lookout").textContent = views[n];
@@ -551,10 +746,9 @@
     view.selected = -1;
     view.cameraStep(1);
     game.target = null;
-    $("#cityStatus").textContent = "城镇总览　Lv." + game.hall;
     close();
   }
-  function show(name) {
+  function show(name, origin = -1) {
     if (name === "map") name = game.town ? "gates" : "leave";
     if (name === "quest") {
       if (game.claim()) {
@@ -566,7 +760,7 @@
       }
       name = game.task[2];
     }
-    if (!game.town && ["build", "forge", "gates"].includes(name)) {
+    if (!game.town && ["build", "forge", "gates", "tide", "district", "city", "lot", "design"].includes(name)) {
       say("请先返回霜港");
       return;
     }
@@ -574,14 +768,39 @@
       buildMode(true);
       return;
     }
+    const guide = screen === "journey";
+    if (
+      showcase &&
+      view.build &&
+      ["bag", "party", "sigils", "district"].includes(name) &&
+      (guide || view.vantage)
+    )
+      buildMode(false);
+    if (name === "district") {
+      parcelFrom = origin;
+      parcelTo = -1;
+    }
+    if (name === "tide") {
+      if (view.build) buildMode(false);
+      tidePage = !s.tide.tower ? 0 : !guide && s.tide.kills && !s.tide.crest ? 2 : 1;
+      rank = 1;
+    }
+    if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
+    if (name === "report") {
+      logTab = freshReceipt ? 1 : game.town ? 0 : 2;
+      freshReceipt = false;
+    }
     if (name === "gates") rank = 1;
     if (name === "bag") {
+      category = -1;
+      bagScroll = 0;
       selected = 0;
       tab = s.bag.length ? 1 : 0;
     }
     clearInput();
     screen = name;
     el.veil.hidden = false;
+    music?.sync(game, screen);
     el.hud.inert = true;
     $("#buildHud").inert = true;
     display();
@@ -617,6 +836,7 @@
     const [cmd, param] = action.split(":"),
       n = Number(param);
     const building = s.buildings.find((b) => b.site === site);
+    if (screen === "bag" && tab) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
     switch (cmd) {
       case "close":
@@ -627,7 +847,7 @@
         return;
       case "angle":
         if (view.vantage) {
-          const count = views.length - 1;
+          const count = views.length - (s.tide.tower ? 1 : 2);
           viewpoint(1 + ((view.vantage - 1 + n + count) % count));
         }
         return;
@@ -671,7 +891,17 @@
         break;
       case "tab":
         tab = n;
+        category = -1;
+        bagScroll = 0;
         selected = 0;
+        break;
+      case "category":
+        category = n;
+        bagScroll = 0;
+        selected = FrostLoot.first(s, category);
+        break;
+      case "lockItem":
+        if (game.lockItem(n)) say(s.bag[n].locked ? "已锁定 · 不会自动分解" : "已解除锁定");
         break;
       case "select":
         selected = n;
@@ -684,11 +914,65 @@
         say("已更换装备");
         break;
       case "scrap":
-        game.salvage(n);
-        selected = 0;
+        if (!game.salvageQuote(n).targets.length) return;
+        discard = n;
+        show("scrap");
+        return;
+      case "confirmScrap":
+        if (!game.salvage(discard)) return;
+        say("已分解，材料已入库");
+        selected = FrostLoot.first(s, category);
+        if (selected < 0) {
+          category = -1;
+          selected = FrostLoot.first(s, category);
+        }
+        bagScroll = 0;
+        screen = "bag";
+        break;
+      case "backLoot":
+        screen = "bag";
         break;
       case "learn":
         if (game.learn(n)) chime();
+        break;
+      case "sigilPage":
+        sigilPage = n;
+        break;
+      case "equipMark":
+        if (game.equipSigil(n)) {
+          chime();
+          say(n < 0 ? "战印已卸下" : "已佩戴 · " + Frost.sigils[n].name);
+        }
+        break;
+      case "tidePage":
+        tidePage = n;
+        break;
+      case "logTab":
+        logTab = n;
+        break;
+      case "sail":
+        game.setRoute(3);
+        s.paused = false;
+        s.mini = true;
+        say("小队已启航 · 胜利后自动收取潮晶");
+        break;
+      case "improve":
+        if (!game.improveTide(param)) return;
+        if (param === "tower") view.city();
+        else view.dress();
+        chime();
+        say(param === "tower" ? "北港灯塔已点亮" : "潮刃铭刻成功");
+        break;
+      case "lookout":
+        if (!s.tide.tower) return;
+        buildMode(true);
+        viewpoint(5);
+        return;
+      case "dye":
+        if (!game.dye(n)) return;
+        if (s.tide.crest) view.dress();
+        if (s.tide.tower) view.city();
+        say("灯火与潮刃配色 · " + Frost.styles[n]);
         break;
       case "rank":
         rank += n;
@@ -708,9 +992,7 @@
         changeScene();
         return;
       case "route":
-        if (n !== s.route) {
-          s.tick = 0;
-          s.route = n;
+        if (game.setRoute(n)) {
           say("已切换远征路线");
         }
         break;
@@ -726,6 +1008,28 @@
         break;
       case "recruit":
         if (game.recruit()) chime();
+        break;
+      case "startMove":
+        show("district", site);
+        return;
+      case "clearParcel":
+        parcelFrom = parcelTo = -1;
+        break;
+      case "parcel":
+        if (parcelFrom < 0) {
+          if (!s.buildings.some((b) => b.site === n)) return;
+          parcelFrom = n;
+        } else if (parcelFrom === n) parcelFrom = parcelTo = -1;
+        else if (parcelTo === n) parcelTo = -1;
+        else if (game.layout(parcelFrom, n)) parcelTo = n;
+        break;
+      case "moveParcel":
+        if (!game.relocate(parcelFrom, parcelTo)) return;
+        view.selected = parcelTo;
+        view.city();
+        parcelFrom = parcelTo = -1;
+        chime();
+        say("街区已调整 · 商路收益已更新");
         break;
       case "lot":
         site = n;
@@ -767,16 +1071,49 @@
         s.zoom = clamp(s.zoom + 0.1 * n, 0.7, 1.5);
         say("视野 " + Math.round(s.zoom * 100) + "%");
         break;
+      case "music":
+        s.music = n;
+        audioOn();
+        break;
       case "sound":
         s.sound = !s.sound;
         audioOn();
         if (s.sound) chime();
         break;
+      case "pickSave":
+        $("#restoreFile").click();
+        return;
+      case "exportSave":
+        vault.download(s);
+        return;
+      case "undoSave":
+        try {
+          pending = vault.prior(localStorage, Date.now());
+        } catch {
+          pending = null;
+        }
+        if (pending) show("restore");
+        else say("未找到可用的本地备份");
+        return;
+      case "elite": {
+        if (!showcase || screen !== "journey" || !game.town) return;
+        const now = Date.now();
+        pending = Frost.load($("#eliteProfile").textContent, now);
+        pending.time = now;
+        pending.sound = s.sound;
+        pending.music = s.music;
+        show("elite");
+        return;
+      }
+      case "applySave":
+        applySave();
+        return;
       case "save":
         say(save() ? "进度已保存在本机" : "无法保存，请检查本机存储");
         return;
       case "erase":
         corrupt = false;
+        freshReceipt = false;
         s = newCampaign(Date.now());
         game = new Frost.World(s, event);
         view.game = game;
@@ -789,11 +1126,13 @@
     }
     save();
     display();
-    el.content.scrollTop = top;
+    el.content.scrollTop = ["sigilPage", "tidePage", "backLoot", "confirmScrap"].includes(cmd) ? 0 : top;
+    if (cmd === "parcel")
+      el.content.querySelector('[data-act="parcel:' + n + '"]')?.focus({ preventScroll: true });
   }
   function cityChange(msg) {
     view.city();
-    $("#cityStatus").textContent = "城镇总览　Lv." + game.hall;
+    cityButton();
     close();
     chime();
     say(msg);
@@ -809,6 +1148,19 @@
       $("#" + id + " i").style.width = (n / m) * 100 + "%";
       $("#" + id + " span").textContent = n + " / " + m;
     }
+    const worn = $("#wornSigil");
+    worn.hidden = s.sigil < 0;
+    if (!worn.hidden) {
+      const info = Frost.sigils[s.sigil];
+      worn.textContent = info.name.slice(0, 2);
+      worn.style.setProperty("--ink", zones[s.sigil].color);
+      worn.title = info.name + " Lv." + Frost.sigilRank(game.clears(s.sigil)) + " · " + info.detail;
+      if (!game.town) worn.title += "　·　本场触发 " + game.triggers + " 次";
+      worn.setAttribute("aria-label", worn.title);
+    }
+    $("#ward").hidden = !h.ward;
+    $("#ward b").textContent = h.ward;
+    $("#ward").setAttribute("aria-label", "潮汐护盾 " + h.ward);
     $("#xp i").style.width = Math.min(100, (s.xp / game.next) * 100) + "%";
     $("#objective").hidden = !game.town;
     $("#objective strong").textContent = game.task[0];
@@ -837,17 +1189,21 @@
       meter.querySelector("i").style.width = ratio * 100 + "%";
       meter.querySelector("span").textContent = boss.hp + " / " + boss.max;
       if (announcing) info = zones[game.zone].name + " · 第 " + game.rank + " 阶";
-      else if (rage) info += " · 狂暴";
+      else if (game.zone === 3) {
+        const intent = boss.intent;
+        const clue = { fan: "吐息 · 向两侧闪避", dive: "俯冲 · 离开红圈", ring: "浪墙 · 疾步穿越" };
+        info = intent ? clue[intent.shape] : "第 " + game.rank + " 阶 · " + (rage ? "狂暴" : "海龙讨伐");
+      } else if (rage) info += " · 狂暴";
     }
     $("#place b").textContent = game.town ? "霜港城" : boss ? zones[game.zone].boss : zones[game.zone].name;
-    $("#place small").classList.toggle("alert", announcing && !boss);
+    $("#place small").classList.toggle("alert", (announcing && !boss) || !!boss?.intent);
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
-    Expedition.postcard($("#postcard"), s.route);
+    Expedition.postcard($("#postcard"), Frost.route(s));
     $("#mini").hidden = !s.mini;
     $("#expedition").classList.toggle("preview", !!s.mini);
     $("#expedition span").textContent = s.paused ? "休整中" : "进行中";
-    $("#expedition small").textContent = jobs[s.route].name + "　·　第 " + (s.laps + 1) + " 战";
+    $("#expedition small").textContent = jobs[Frost.route(s)].name + "　·　第 " + (s.laps + 1) + " 战";
     $("#expedition i").style.width = s.tick * 100 + "%";
     for (let i = 0; i < 6; i++) {
       const b = $("#skill" + i);
@@ -908,6 +1264,9 @@
     if (game.result) return;
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
+    else if (screen === "scrap") act("backLoot");
+    else if (screen === "elite") show("journey");
+    else if (screen === "report") show("party");
     else if (screen) close();
     else if (view.vantage) viewpoint(0);
     else if (view.build) buildMode(false);
@@ -962,7 +1321,10 @@
         }
       }
       const r = Math.hypot(p.x, p.z);
-      if (!game.town && r > 10.4) {
+      if (game.zone === 3) {
+        p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
+        p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
+      } else if (!game.town && r > 10.4) {
         p.x *= 10.4 / r;
         p.z *= 10.4 / r;
       }
@@ -1072,10 +1434,13 @@
       }
       if (game.result) return;
       const go = {
+        KeyG: "sigils",
         KeyI: "bag",
         KeyK: "book",
         KeyP: "party",
+        KeyH: "tide",
         KeyM: "map",
+        KeyC: "district",
         KeyB: "build",
         KeyU: "forge",
         KeyT: game.town ? "gates" : "leave",
@@ -1087,6 +1452,12 @@
       if (go) {
         if (view.build) {
           if (go === "build") buildMode(false);
+          else if (
+            go === "tide" ||
+            (go === "district" && !view.vantage) ||
+            (showcase && view.vantage && ["district", "party", "bag", "sigils"].includes(go))
+          )
+            show(go);
         } else show(go);
         return;
       }
@@ -1121,10 +1492,19 @@
     };
     window.addEventListener("pagehide", save);
     document.addEventListener("visibilitychange", () => {
+      music?.sync(game, screen);
       if (document.hidden) save();
       else {
         last = performance.now();
-        game.advance(Date.now());
+        if (game.advance(Date.now(), true)) {
+          freshReceipt = true;
+          if (screen === "party") {
+            const button = $('[data-act="report"]');
+            button.textContent = "战报 · 离线收获";
+            button.classList.add("new-receipt");
+          }
+          save();
+        }
       }
     });
     window.onresize = () => {
@@ -1141,6 +1521,12 @@
   const transition = $("#transition");
   function frame(now) {
     if (stopped) return;
+    // Some browsers deliver throttled animation frames while hidden.
+    // Let visibilitychange account for the entire absence in one receipt.
+    if (document.hidden) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const preparing = !screen && view.needsBackdrop;
     if (preparing && transition.hidden) {
       // Give the browser a frame to display the destination before the
@@ -1201,6 +1587,66 @@
     $("#loading").innerHTML = `<h1>烬 誓</h1><p>霜港</p><small>${text}</small><br><button>重新载入</button>`;
     $("#loading button").onclick = () => location.reload();
   }
+  // The tour uses isolated progress. Its late-game loadout is a real set of
+  // earned items. Previewing the model never writes the second character.
+  function cityButton() {
+    const button = $("#cityStatus"),
+      active = showcase && view.vantage;
+    button.dataset.act = active ? "journey" : "city";
+    button.textContent = active ? "开始冒险　›" : "城镇总览　Lv." + game.hall;
+  }
+  function journey() {
+    pending = null;
+    if (!showcase || !game.town) return close();
+    const index = Frost.route(s);
+    const hall = s.buildings[0];
+    title(
+      "霜港 · 冒险向导",
+      `<div class="journey">
+      <p class="center">骑士 Lv.${s.level}　·　港城 ${s.buildings.length} 栋　·　潮刃 Lv.${s.tide.crest}</p>
+      <button data-act="tide" class="guide-dragon">
+        <span><strong>海龙讨伐</strong><small>3D 手动战斗　·　龙鳞与装备</small></span>${portrait(3)}
+      </button>
+      <button data-act="party" class="guide-party">
+        <canvas id="guideArt" width="1200" height="480" aria-hidden="true"></canvas>
+        <span><strong>横版远征</strong><small>${jobs[index].name}　·　${s.paused ? "小队休整" : "自动作战"}</small></span>
+      </button>
+      <div class="pair">
+         <button data-act="district">${maquette(0, hall.site)}<span>街区规划<small>搬迁与商路</small></span></button>
+         <button data-act="bag">${icon(8)}<span>骑士行装<small>试穿与强化</small></span></button>
+      </div>
+      ${btn("elite", "预览进阶体验　·　三级潮刃", "cta")}
+      <small class="center">体验版与正式版的存档相互独立。预览不会替换进度。</small>
+    </div>`,
+    );
+    Expedition.postcard($("#guideArt"), index);
+  }
+  function elite() {
+    if (!showcase || !pending || !game.town) return close();
+    const t = pending.tide;
+    title(
+      "进阶体验 · 暮星骑士",
+      `<div class="display-case elite-case">
+      <section class="showpiece">${detailTools}
+        <canvas id="mannequin" width="866" height="928" tabindex="0" aria-label="三级潮刃预览，拖动或使用方向键旋转"></canvas>
+        <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转骑士">↶</button><span>拖动查看细节</span><button data-act="spin:1" aria-label="向右旋转骑士">↷</button></div>
+      </section>
+      <section>
+        <h2>暮星　·　Lv.${pending.level}</h2>
+        <p class="elite-line">潮刃 Lv.${t.crest}　·　灯塔 Lv.${t.tower}　·　海龙 ${t.kills} 胜</p>
+        <p>按住焰刃（J）连斩，第三击释放潮汐斩。「地火余烬」让天陨（E）再次爆发。</p>
+        <p>海峡小队每胜一场，刷新 36 点秘境护盾。点「无尽试炼」或按 H 挑战海龙。</p>
+        <hr>
+        <small>确认后将替换当前 Lv.${s.level} 的体验进度，保留一份切换前的本地备份。可在「存档管理」撤回。正式角色不受影响。</small>
+        <div class="pair">${btn("journey", "返回向导")}${btn("applySave", "确认切换", "primary")}</div>
+        <p id="fileHint" role="status"></p>
+      </section>
+    </div>`,
+      true,
+    );
+    view.preview($("#mannequin"), null, pending.equip, t);
+  }
+
   function tour() {
     $('[data-act="cancelBuild"]').textContent = "回到广场";
     buildMode(true);
@@ -1227,8 +1673,8 @@
       say("旧档读取失败，已保留原档。可在设置中重置。");
     }
     game = new Frost.World(s, event);
-    const idle = game.advance(now);
-    if (idle) say("离线远征 " + idle + " 战 · 收益已入库");
+    const idle = game.advance(now, true);
+    freshReceipt = !!idle;
     view = new FrostView(game, el.world, $("#effects"), !!showcase);
     initHUD();
     controls();
@@ -1237,6 +1683,7 @@
     labels();
     view.draw(0);
     $("#loading").hidden = true;
+    if (idle) say("离线远征 " + idle + " 战 · 在横版远征查看战报", 4500);
     save();
     last = performance.now();
     requestAnimationFrame(frame);

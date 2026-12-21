@@ -7,6 +7,11 @@ The default composition root is `index.html`. Use `classic.html` for the previou
 | Path | Contents |
 |---|---|
 | `js/frost/` | Game rules, Three.js scene and models, combat effects, expedition and interface controllers |
+| `js/frost/coast.js`, `dragon.js`, `tide-effects.js`, `tide.js` | Northern pier, boss rig, hazard presentation and lighthouse panel |
+| `js/frost/district.js`, `loot.js`, `sigils.js` | Interactive street plan, inventory receipts, medals and combat responses |
+| `js/frost/music.js`, `scripts/score-frost.py` | Browser mixer and offline source for four locally bundled tracks |
+| `js/frost/reports.js` | Expedition receipts, support statistics and hourly forecast display |
+| `js/frost/vault.js` | Backup validation, import and one-step recovery |
 | `css/frost.css`, `assets/frost/` | Responsive overlays, local art, material sheets and transparent sprite atlases |
 | `vendor/three-180.min.js`, `vendor/three.LICENSE.txt` | Offline Three.js distribution and license |
 | `build/frost.svg`, `scripts/build-frost-icon.js` | Original compass and browser / desktop icon generator |

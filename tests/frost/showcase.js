@@ -55,10 +55,28 @@ async function main() {
     const profile = async (key) => JSON.parse(await get(key));
     const act = (act) => page.click('[data-act="' + act + '"]');
     const escape = () => page.keyboard.press("Escape");
+    const exportFile = async (slot) => {
+      const file = path.join(out, "save-" + slot + ".json");
+      const pending = page.waitForEvent("download");
+      await act("exportSave");
+      await (await pending).saveAs(file);
+      assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).slot, slot);
+      return file;
+    };
+    const pick = async (path) => {
+      const pending = page.waitForEvent("filechooser");
+      await act("pickSave");
+      await (await pending).setFiles(path);
+    };
     await open("/");
     assert.equal((await profile(normal)).buildings.length, 3);
     assert.equal(await get(demo), null);
     assert.equal(await page.locator("#showcaseProfile").count(), 0);
+    assert.equal(
+      await page.locator("#eliteProfile").count(),
+      0,
+      "advanced progress is not shipped in the regular game",
+    );
     await escape();
     await act("quality:0");
     await escape();
@@ -69,15 +87,39 @@ async function main() {
     assert.equal(initial.party, 5);
     assert.equal(initial.buildings.length, 18);
     assert.equal(initial.mini, true);
-    assert(initial.laps >= 297 && initial.laps < 315, "the preset does not collect an eight-hour windfall");
+    const fixture = require("./campaign")();
+    assert(
+      initial.laps >= fixture.laps && initial.laps < fixture.laps + 24,
+      "the preset does not collect an eight-hour windfall",
+    );
+    assert.equal(initial.tide.tower, 1);
+    assert.equal(initial.tide.sailing, true);
     assert.equal(await page.textContent("#lookout"), "环岛远眺");
     assert(await page.isVisible("#cameraTools"));
     assert.equal(await page.textContent('[data-act="cancelBuild"]'), "回到广场");
     await page.screenshot({ path: path.join(out, "showcase.png") });
+    assert(await page.isVisible('[data-act="journey"]'));
+    await act("journey");
+    await page.screenshot({ path: path.join(out, "guide.png") });
+    assert(await page.isVisible(".guide-dragon"));
+    await act("elite");
+    await page.screenshot({ path: path.join(out, "elite.png") });
+    assert.equal((await profile(demo)).tide.crest, 0, "opening the preview is read-only");
+    await act("examine");
+    await act("detail:1");
+    await escape();
+    await escape();
+    assert.match(await page.textContent("#title"), /冒险向导/);
+    await escape();
+    assert(await page.isVisible("#cameraTools"));
+
     await act("cancelBuild");
     await ready();
     await escape();
     assert(await page.isVisible('[data-act="quality:2"].active'), "showcase opens on fine quality");
+    await act("backups");
+    const tourFile = await exportFile("showcase");
+    await act("menu");
     await act("sound");
     await act("quality:1");
     await escape();
@@ -98,13 +140,78 @@ async function main() {
     assert.equal(await get(normal), protectedSave);
     assert.equal(await get("frost.quality"), "fast");
     assert.equal(await get("frost.showcase.quality"), "auto");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ready();
+    await act("journey");
+    await page.screenshot({ path: path.join(out, "guide-small.png") });
+    await act("elite");
+    await page.screenshot({ path: path.join(out, "elite-small.png") });
+    assert.equal(await page.locator("#content").evaluate((c) => c.scrollWidth <= c.clientWidth + 1), true);
+    await act("applySave");
+    await ready();
+    const late = await profile(demo);
+    assert.equal(late.tide.tower, 3);
+    assert.equal(late.tide.crest, 3);
+    assert.equal(late.sigil, 1);
+    assert.equal(late.tide.style, 2);
+    assert.equal(late.level, 10);
+    assert(late.bag.length < 36);
+    assert.equal(await get(normal), protectedSave);
+    assert(!(await page.isVisible("#cameraTools")));
+    assert(await page.isVisible("#expedition"));
+    await page.keyboard.press("h");
+    assert(await page.isEnabled('[data-act="enter:3"]'));
+    await escape();
+    await escape();
+    await act("backups");
+    await act("undoSave");
+    await act("applySave");
+    await ready();
+    assert.equal((await profile(demo)).level, 9);
+    assert.equal((await profile(demo)).tide.crest, 0);
+    assert.equal(await get(normal), protectedSave);
+    console.log(
+      "PASS mobile guide, expanded armor, preview cancellation, campaign separation and one-step rollback",
+    );
+    await page.setViewportSize({ width: 1152, height: 720 });
     await open("/");
     const restored = await profile(normal);
     assert.equal(restored.buildings.length, 3);
     assert.equal(restored.level, 1);
     assert.equal(await page.isVisible("#cameraTools"), false);
+    await escape();
+    await act("backups");
+    const normalFile = await exportFile("campaign");
+    await pick(tourFile);
+    await page.waitForSelector("#fileHint:not(:empty)");
+    assert.match(await page.textContent("#fileHint"), /当前进度已保留/);
+    assert.equal((await profile(normal)).level, 1);
+    await escape();
+    await page.keyboard.press("p");
+    await act("recruit");
+    await escape();
+    assert.equal((await profile(normal)).party, 2);
+    await escape();
+    await act("backups");
+    await pick(normalFile);
+    await page.waitForSelector('[data-act="applySave"]');
+    assert.equal((await profile(normal)).party, 2, "preview is not a write");
+    await page.screenshot({ path: path.join(out, "restore.png") });
+    await act("backups");
+    assert.equal((await profile(normal)).party, 2, "cancel leaves the current profile alone");
+    await pick(normalFile);
+    await act("applySave");
+    await ready();
+    assert.equal((await profile(normal)).party, 1);
+    await escape();
+    await act("backups");
+    await act("undoSave");
+    await act("applySave");
+    await ready();
+    assert.equal((await profile(normal)).party, 2);
+    assert.equal((await profile(demo)).level, 9);
     assert.deepEqual(problems, []);
-    console.log("PASS showcase opening, quality, reload, reset and same-origin save isolation");
+    console.log("PASS showcase, quality, reload, reset, isolation, export, preview, restore and undo");
   } finally {
     await browser.close();
     server.close();

@@ -11,19 +11,42 @@ const files = [
     "art",
     "view",
     "model",
+    "vault",
     "party",
+    "reports",
+    "tide",
+    "district",
+    "loot",
+    "music",
+    "sigils",
     "play",
     "town",
     "land",
     "sanctuary",
     "warrior",
+    "dragon",
+    "coast",
     "citizens",
     "effects",
+    "tide-effects",
     "navigation",
   ].map((n) => "js/frost/" + n + ".js"),
-  ...["path", "knights", "icons", "masonry", "biomes", "sprigs", "mine", "stars", "company", "compass"].map(
-    (n) => "assets/frost/" + n + ".png",
-  ),
+  ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
+  ...[
+    "path",
+    "knights",
+    "icons",
+    "masonry",
+    "biomes",
+    "sprigs",
+    "mine",
+    "stars",
+    "company",
+    "compass",
+    "forgework",
+    "drakes",
+    "strait",
+  ].map((n) => "assets/frost/" + n + ".png"),
 ];
 function build() {
   const dest = path.join(root, "dist/frost");
@@ -42,8 +65,9 @@ function build() {
       /<script src="([^"]+)"><\/script>/g,
       (_, name) => "<script>" + read(name).replace(/<\/script/gi, "<\\/script") + "</script>",
     );
-  for (const image of files.filter((name) => name.endsWith(".png"))) {
-    const data = "data:image/png;base64," + fs.readFileSync(path.join(root, image)).toString("base64");
+  for (const image of files.filter((name) => /\.(png|mp3)$/.test(name))) {
+    const type = image.endsWith(".mp3") ? "audio/mpeg" : "image/png";
+    const data = "data:" + type + ";base64," + fs.readFileSync(path.join(root, image)).toString("base64");
     html = html.replaceAll("../" + image, data).replaceAll(image, data);
   }
   html = html.replace("</body>", () => "<!-- " + read("vendor/three.LICENSE.txt") + " -->\n</body>");
@@ -51,13 +75,18 @@ function build() {
   fs.writeFileSync(path.join(root, "dist/FrostHarbor.html"), html);
 
   // Only the separate, portable showcase carries a starting profile.
-  const profile = JSON.stringify(require("../tests/frost/campaign")()).replaceAll("<", "\\u003c");
+  const campaign = require("../tests/frost/campaign");
+  const character = (id, state) =>
+    '<script type="application/json" id="' +
+    id +
+    '">' +
+    JSON.stringify(state).replaceAll("<", "\\u003c") +
+    "</script>";
+  const profile = character("showcaseProfile", campaign());
+  const late = character("eliteProfile", campaign.elite());
   const showcase = html
     .replace("<title>烬誓 · 霜港", "<title>烬誓 · 霜港繁荣体验")
-    .replace(
-      "<body>",
-      () => '<body>\n    <script type="application/json" id="showcaseProfile">' + profile + "</script>",
-    );
+    .replace("<body>", () => "<body>\n    " + profile + late);
   if (!showcase.includes('id="showcaseProfile"')) throw Error("Showcase profile missing");
   fs.writeFileSync(path.join(root, "dist/FrostHarbor-Showcase.html"), showcase);
   console.log("Built dist/frost, dist/FrostHarbor.html and dist/FrostHarbor-Showcase.html");

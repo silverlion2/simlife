@@ -9,12 +9,73 @@ const Frost = (() => {
     { name: "暮林遗迹", boss: "棘冠守门人", note: "双斧突袭 · 躲开赤色震地", color: "#84d5ba", lv: 1 },
     { name: "燎骨熔炉", boss: "熔心暴君", note: "熔岩禁区 · 留意脚下的火印", color: "#ffa466", lv: 3 },
     { name: "永夜王庭", boss: "无冕的霜王", note: "冰环弹幕 · 用疾步穿越", color: "#9fc8ff", lv: 5 },
+    { name: "沉潮海堤", boss: "覆潮海龙", note: "避开吐息，穿过浪墙", color: "#73efda", lv: 8 },
   ];
+  const sigils = [
+    {
+      name: "荆棘反刺",
+      cue: "受创反击",
+      range: 5.2,
+      damage: [120, 165, 210],
+      detail: "失去生命时反击周围敌人，每 2 秒最多触发一次。",
+    },
+    {
+      name: "地火余烬",
+      cue: "天陨追爆",
+      range: 4,
+      damage: [180, 240, 300],
+      detail: "施放天陨后，原落点会在 0.9 秒后再次爆发。",
+    },
+    {
+      name: "凛霜破阵",
+      cue: "霜旋接焰刃",
+      range: 4.6,
+      damage: [160, 215, 270],
+      detail: "焰刃击中仍被冰冻的敌人时引爆冰晶。每次霜旋可触发一次。",
+    },
+    {
+      name: "踏浪回潮",
+      cue: "疾步避伤",
+      range: 7,
+      damage: [165, 230, 295],
+      detail: "疾步无敌期间避开伤害时掀起涌浪，并回复 25 魔力。每次疾步只能触发一次。",
+    },
+  ];
+  const milestones = [1, 3, 6];
+  const sigilRank = (wins) => milestones.filter((count) => wins >= count).length;
   const jobs = [
     { name: "松影哨道", yield: [6, 2, 1] },
     { name: "沉铁矿道", yield: [2, 6, 1] },
     { name: "星语遗址", yield: [2, 2, 3] },
+    { name: "月沉海峡", yield: [1, 1, 1] },
   ];
+  // Keep the original three route indices, clear counters and five stock entries intact.
+  // The optional extension also lets an older build open a newer save on its previous route.
+  const tideState = () => ({ glass: 0, scales: 0, tower: 0, crest: 0, style: 0, kills: 0, sailing: false });
+  const route = (s) => (s.tide?.sailing ? 3 : s.route);
+  const styles = ["碧海", "焰金", "暮星"];
+  const tidePlans = {
+    tower: [
+      { glass: 4, scales: 0, cost: [24, 18, 2, 1, 30] },
+      { glass: 10, scales: 2, cost: [45, 35, 3, 1, 80] },
+      { glass: 22, scales: 4, cost: [80, 60, 5, 2, 160] },
+    ],
+    crest: [
+      { glass: 5, scales: 1, cost: [0, 15, 2, 0, 25] },
+      { glass: 12, scales: 2, cost: [0, 26, 4, 1, 65] },
+      { glass: 20, scales: 4, cost: [0, 40, 6, 2, 130] },
+    ],
+  };
+  const shore = { x: 9.65, z: 8.7 };
+  const isDrake = (zone, e) => zone === 3 && e?.kind === 2;
+  const ringRadius = (p) => p.r * clamp((p.max - p.t - 0.78) / (p.max - 0.78), 0, 1);
+  function dangerAt(p, unit) {
+    const d = distance(p, unit);
+    if (p.shape === "ring") return p.max - p.t >= 0.78 && Math.abs(d - ringRadius(p)) < 0.5;
+    if (p.shape === "fan")
+      return d < p.r && (d < 0.42 || Math.cos(bearing(p, unit) - p.angle) >= Math.cos(p.arc));
+    return d < p.r;
+  }
   const plans = [
     { name: "议事厅", roof: 1, cost: [40, 30, 3, 1], effect: "扩张地界，增加可用地块和人口" },
     { name: "铁匠铺", roof: 0, cost: [25, 20, 2, 0], effect: "提高装备强化上限，每级 +2" },
@@ -33,6 +94,33 @@ const Frost = (() => {
       plots.push({ x, z, need: Math.max(Math.abs(x) > 10 ? 2 : 1, z < -10 ? 3 : z > 12 ? 4 : 1) });
     }
   const portal = { x: 4.5, z: -3.6 };
+  // Producers take one order from the best adjacent partner. The central
+  // avenue is two plots wide and separates the east and west neighbourhoods.
+  const trades = [
+    { producer: 3, partner: 6, resource: 0, rate: 2 },
+    { producer: 4, partner: 1, resource: 1, rate: 2 },
+    { producer: 5, partner: 7, resource: 2, rate: 1 },
+    { producer: 2, partner: 0, resource: 4, rate: 3 },
+  ];
+  function district(buildings) {
+    const income = resources.map(() => 0);
+    const links = [];
+    for (const b of buildings) {
+      const trade = trades.find((t) => t.producer === b.type);
+      if (!trade) continue;
+      /** @type {{level:number, site:number} | null} */ let best = null;
+      for (const other of buildings) {
+        if (other.type !== trade.partner || distance(plots[b.site], plots[other.site]) > 8) continue;
+        if (!best || other.level > best.level || (other.level === best.level && other.site < best.site))
+          best = other;
+      }
+      if (!best) continue;
+      const amount = trade.rate * Math.min(b.level, best.level);
+      income[trade.resource] += amount;
+      links.push({ from: b.site, to: best.site, resource: trade.resource, amount });
+    }
+    return { income, links };
+  }
   const skills = [
     { name: "焰刃", cd: 0.46, cost: 0, key: "J", desc: "连斩近敌，第三击造成双倍伤害，命中回复魔力。" },
     { name: "霜旋", cd: 4, cost: 17, key: "Q", desc: "冻结周围敌人 2 秒，对首领持续 0.6 秒。" },
@@ -50,12 +138,40 @@ const Frost = (() => {
   const statText = (i, p) => stats[i] + " +" + Math.round(p * scale[i] * 10) / 10 + (i > 1 ? "%" : "");
   const power = (g) => g.base + g.plus * 3;
   const gearName = (g) => g.name + (g.plus ? " +" + g.plus : "");
+  const salvageValue = (g) => [0, 2 + g.tier, 0, 0, 8 + g.tier * 10 + g.plus * 5];
+  const ordinary = (g) => !g.locked && !g.plus && g.tier < 2;
+  // Route, settlement and support reports are views of the same deposit.
+  // Only the last offline receipt belongs to the campaign save.
+  const capacity = 999999999;
+  const report = () => ({
+    runs: jobs.map(() => 0),
+    leaders: 0,
+    cargo: resources.map(() => 0),
+    trade: resources.map(() => 0),
+    glass: 0,
+    wards: 0,
+    capped: false,
+    seconds: 0,
+    end: 0,
+  });
+  function appendReport(to, from) {
+    for (const key of ["runs", "cargo", "trade"]) from[key].forEach((amount, i) => (to[key][i] += amount));
+    to.leaders += from.leaders;
+    to.glass += from.glass;
+    to.wards += from.wards;
+    to.capped ||= from.capped;
+  }
+  const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
-  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number}} Gear */
-  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number}} Foe */
+  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean}} Gear */
+  /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean}} Hazard */
+  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position}} Foe */
   function initial(now) {
     return {
       version: 1,
+      tide: tideState(),
+      offline: /** @type {ReturnType<typeof report> | null} */ (null),
+      sigil: -1,
       time: now,
       tick: 0,
       laps: 0,
@@ -87,6 +203,7 @@ const Frost = (() => {
       bag: /** @type {Gear[]} */ ([]),
       mini: false,
       sound: true,
+      music: 1,
       zoom: 1,
       best: 0,
     };
@@ -94,20 +211,55 @@ const Frost = (() => {
   function load(raw, now) {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
+    if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
+    if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;
+    if (s?.mini === undefined && s && typeof s === "object") s.mini = false;
+    if (s?.sigil === undefined && s && typeof s === "object") s.sigil = -1;
+    if (s?.offline === undefined && s && typeof s === "object") s.offline = null;
     const ok = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
     const list = (a, len, check) => Array.isArray(a) && a.length === len && a.every((x) => check(x));
+    function receipt(o) {
+      return (
+        o === null ||
+        (!!o &&
+          list(o.runs, jobs.length, (n) => ok(n, 100000)) &&
+          o.runs.filter(Boolean).length === 1 &&
+          list(o.cargo, 5, (n) => ok(n)) &&
+          o.cargo[3] === 0 &&
+          list(o.trade, 5, (n) => ok(n)) &&
+          o.trade.every((n, i) => n <= o.cargo[i]) &&
+          ok(o.leaders, runCount(o)) &&
+          ok(o.glass, o.runs[3] ? o.runs[3] + o.leaders * 2 : 0) &&
+          ok(o.wards, 1) &&
+          ok(o.seconds, 28800) &&
+          ok(o.end, 8640000000000000) &&
+          typeof o.capped === "boolean")
+      );
+    }
     const item = (g) =>
+      !!g &&
       ok(g.slot, 3) &&
       ok(g.base, 100000) &&
       ok(g.plus, 20) &&
       ok(g.tier, 3) &&
       ok(g.bonus, 5000) &&
       ok(g.attr, 3) &&
+      (g.locked === undefined || typeof g.locked === "boolean") &&
+      typeof g.name === "string" &&
       /^[\u4e00-\u9fff·]{1,18}$/.test(g.name);
     if (
-      s.version !== 1 ||
+      s?.version !== 1 ||
+      !receipt(s.offline) ||
+      !s.tide ||
+      typeof s.tide.sailing !== "boolean" ||
+      ![s.tide.glass, s.tide.scales, s.tide.kills].every((n) => ok(n)) ||
+      !ok(s.tide.style, 2) ||
+      !ok(s.tide.tower, 3) ||
+      !ok(s.tide.crest, 3) ||
+      (s.tide.crest > 0 && !s.tide.tower) ||
       !list(s.stock, 5, (n) => ok(n)) ||
       !list(s.wins, 3, (n) => ok(n)) ||
+      (s.sigil !== -1 && (!ok(s.sigil, 3) || !(s.sigil === 3 ? s.tide.kills : s.wins[s.sigil]))) ||
       !list(s.talents, 4, (n) => ok(n, 8)) ||
       !list(s.equip, 4, item) ||
       s.equip.some((g, i) => g.slot !== i) ||
@@ -118,6 +270,7 @@ const Frost = (() => {
       s.buildings.length > plots.length ||
       !s.buildings.every(
         (b) =>
+          !!b &&
           ok(b.site, plots.length - 1) &&
           ok(b.type, 7) &&
           ok(b.level, 4) &&
@@ -129,9 +282,13 @@ const Frost = (() => {
       ) ||
       new Set(s.buildings.map((b) => b.site)).size !== s.buildings.length ||
       s.buildings[0]?.type !== 0 ||
+      s.buildings.slice(1).some((b) => !b.type) ||
+      s.buildings.some((b) => plots[b.site].need > s.buildings[0].level || b.level > s.buildings[0].level) ||
       !s.buildings.some((b) => b.type === 1) ||
+      typeof s.mini !== "boolean" ||
       typeof s.paused !== "boolean" ||
       typeof s.sound !== "boolean" ||
+      !ok(s.music, 3) ||
       !Number.isFinite(s.time) ||
       !Number.isFinite(s.tick) ||
       s.tick < 0 ||
@@ -147,14 +304,24 @@ const Frost = (() => {
     )
       throw Error("存档格式不符");
     s.zoom = clamp(s.zoom, 0.7, 1.5);
+    s.time = Math.min(s.time, now);
     return s;
   }
   class World {
     /** @type {Foe[]} */ enemies;
-    /** @type {Array<Position & {t:number,r:number,max:number}>} */ danger;
+    /** @type {Hazard[]} */ danger;
     /** @type {Array<Position & {vx:number,vz:number}>} */ shots;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
-    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number}} */ h;
+    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
+    /** @type {Position & {delay:number} | null} */ ember;
+    nextThorn = 0;
+    canShatter = false;
+    evading = 0;
+    /** @type {Gear[]} */ trophies;
+    recycled = 0;
+    triggers = 0;
+    online = report();
+    support = report();
     /** @type {Position | null} */ target;
     /** @type {Foe | null} */ lock;
     /** @type {Position} */ move;
@@ -165,7 +332,7 @@ const Frost = (() => {
     /** @type {number} */ combo;
     /** @type {number} */ zone;
     /** @type {"victory"|"defeat"|null} */ result;
-    summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0 };
+    summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
     /** @param {ReturnType<typeof initial>} save
      * @param {(name:string, payload:unknown)=>void} emit */
     constructor(save, emit = () => {}, random = Math.random) {
@@ -196,8 +363,12 @@ const Frost = (() => {
       return this.s.buildings.reduce((n, b) => n + (b.type === type ? b.level : 0), 0);
     }
     get attributes() {
+      return this.assess(this.s.equip);
+    }
+    /** @param {Gear[]} equipment */
+    assess(equipment) {
       const a = [0, 0, 0, 0];
-      for (const g of this.s.equip) {
+      for (const g of equipment) {
         a[g.slot] += power(g);
         a[g.attr] += g.bonus;
       }
@@ -213,30 +384,109 @@ const Frost = (() => {
       return 10 / (1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6));
     }
     get yield() {
-      const s = this.s,
-        r = jobs[s.route].yield;
-      return [r[0] + this.count(3) * 3, r[1] + this.count(4) * 3, r[2] + this.count(5), 0, 4 + s.party];
+      return this.output(route(this.s), district(this.s.buildings).income);
     }
-    advance(now) {
+    output(index, income) {
+      const s = this.s,
+        r = jobs[index].yield;
+      return [
+        r[0] + this.count(3) * 3 + income[0],
+        r[1] + this.count(4) * 3 + income[1],
+        r[2] + this.count(5) + income[2],
+        0,
+        4 + s.party + income[4],
+      ];
+    }
+    // Compute actual deposits at the storage limit. Ordinary supplies fill
+    // first. The trade column is the part of that deposit earned by adjacency.
+    shipment(index, n) {
+      const s = this.s,
+        { income } = district(s.buildings);
+      const batch = report();
+      batch.runs[index] = n;
+      batch.leaders = Math.floor(((s.laps % 5) + n) / 5);
+      const expected = index === 3 ? n + 2 * batch.leaders : 0;
+      batch.glass = clamp(expected, 0, Math.max(0, capacity - s.tide.glass));
+      batch.capped = expected > batch.glass;
+      this.output(index, income).forEach((amount, i) => {
+        const gross = amount * n + (i === 2 ? batch.leaders : 0);
+        const credit = clamp(gross, 0, Math.max(0, capacity - s.stock[i]));
+        batch.cargo[i] = credit;
+        batch.trade[i] = Math.max(0, credit - (gross - income[i] * n));
+        batch.capped ||= gross > credit;
+      });
+      return batch;
+    }
+    forecast(index) {
+      if (!Number.isInteger(index) || !jobs[index]) throw RangeError("未知远征路线");
+      // Switching routes resets the fractional fight, never the next captain.
+      const tick = index === route(this.s) ? this.s.tick : 0;
+      return this.shipment(index, Math.floor(3600 / this.period + tick));
+    }
+    advance(now, away = false) {
       const s = this.s;
       const dt = clamp((now - s.time) / 1000, 0, 28800);
-      s.time = now;
+      s.time = Math.max(s.time, now);
       if (s.paused) return 0;
       s.tick += dt / this.period;
       const n = Math.floor(s.tick);
       if (n) {
         s.tick -= n;
-        s.laps += n;
-        const gain = this.yield.map(
-          (x, i) => x * n + (i === 2 ? Math.floor(s.laps / 5) - Math.floor((s.laps - n) / 5) : 0),
-        );
-        this.gain(gain);
-        this.emit("supply", gain);
+        const batch = this.shipment(route(s), n);
+        s.laps = Math.min(capacity, s.laps + n);
+        this.gain(batch.cargo);
+        s.tide.glass += batch.glass;
+        if (!this.town && !this.result) {
+          this.summary.glass += batch.glass;
+          if (s.tide.sailing && s.tide.tower && this.h.ward < 12 * s.tide.tower) {
+            // A late frame or background tab can deliver only one non-stacking ward.
+            this.h.ward = 12 * s.tide.tower;
+            batch.wards = 1;
+            this.emit("ward", this.h.ward);
+          }
+          appendReport(this.support, batch);
+        }
+        if (away) {
+          batch.seconds = Math.floor(dt);
+          batch.end = Math.max(0, Math.floor(now));
+          s.offline = batch;
+        } else {
+          appendReport(this.online, batch);
+        }
+        this.emit("supply", batch.cargo);
       }
       return n;
     }
     gain(arr) {
-      arr.forEach((n, i) => (this.s.stock[i] = Math.min(999999999, this.s.stock[i] + n)));
+      arr.forEach((n, i) => (this.s.stock[i] = Math.min(capacity, this.s.stock[i] + n)));
+    }
+    setRoute(index) {
+      if (!Number.isInteger(index) || !jobs[index] || route(this.s) === index) return false;
+      const s = this.s;
+      s.tick = 0;
+      s.tide.sailing = index === 3;
+      if (!s.tide.sailing) s.route = index;
+      return true;
+    }
+    improveTide(kind) {
+      const t = this.s.tide;
+      if (!this.town || (kind !== "tower" && kind !== "crest")) return false;
+      const plan = tidePlans[kind][t[kind]];
+      if (!plan || (kind === "crest" && !t.tower)) return false;
+      if (t.glass < plan.glass || t.scales < plan.scales) {
+        this.say(t.glass < plan.glass ? "潮晶不足 · 派小队前往月沉海峡" : "龙鳞不足 · 挑战沉潮海堤");
+        return false;
+      }
+      if (!this.spend(plan.cost)) return false;
+      t.glass -= plan.glass;
+      t.scales -= plan.scales;
+      t[kind]++;
+      return true;
+    }
+    dye(style) {
+      if (!this.town || !Number.isInteger(style) || !styles[style]) return false;
+      this.s.tide.style = style;
+      return true;
     }
     spend(cost) {
       const missing = cost.findIndex((n, i) => n > this.s.stock[i]);
@@ -259,12 +509,19 @@ const Frost = (() => {
     build(site, design) {
       if (
         !this.town ||
+        !Number.isInteger(site) ||
         !plots[site] ||
         plots[site].need > this.hall ||
         this.s.buildings.some((b) => b.site === site)
       )
         return false;
-      if (!plans[design.type] || !design.type) return false;
+      if (!Number.isInteger(design?.type) || !plans[design.type] || !design.type) return false;
+      if (
+        ![design.style, design.skin, design.turn].every(
+          (n, i) => Number.isInteger(n) && n >= 0 && n <= (i === 0 ? 2 : 3),
+        )
+      )
+        return false;
       if (
         design.ornament !== undefined &&
         (!Number.isInteger(design.ornament) || design.ornament < 0 || design.ornament > 3)
@@ -276,6 +533,23 @@ const Frost = (() => {
       }
       if (!this.spend(plans[design.type].cost)) return false;
       this.s.buildings.push({ ...design, site, level: 1 });
+      this.home();
+      return true;
+    }
+    // Preview on copies only. Recheck the transaction when the player
+    // confirms so an obsolete selection can never delete a building.
+    layout(from, to) {
+      if (!this.town || from === to || !this.s.buildings.some((b) => b.site === from)) return null;
+      if (![from, to].every((i) => Number.isInteger(i) && plots[i]?.need <= this.hall)) return null;
+      return this.s.buildings.map((b) => ({
+        ...b,
+        site: b.site === from ? to : b.site === to ? from : b.site,
+      }));
+    }
+    relocate(from, to) {
+      const next = this.layout(from, to);
+      if (!next) return false;
+      this.s.buildings = next;
       this.home();
       return true;
     }
@@ -331,11 +605,34 @@ const Frost = (() => {
       this.h.hp = Math.min(this.attributes.hp, this.h.hp);
       if (this.town) this.home();
     }
-    salvage(i) {
-      const g = this.s.bag[i];
-      if (!g) return;
-      this.s.bag.splice(i, 1);
-      this.gain([0, 2 + g.tier, 0, 0, 8 + g.tier * 10 + g.plus * 5]);
+    lockItem(index) {
+      const item = this.s.bag[index];
+      if (!Number.isInteger(index) || !item) return false;
+      if (item.locked) delete item.locked;
+      else item.locked = true;
+      return true;
+    }
+    // Explicit requests may dismantle valuable pieces after confirmation.
+    // The quick action covers the whole bag, independent of the current filter.
+    salvageQuote(index) {
+      const bag = this.s.bag;
+      const targets =
+        index === -1
+          ? bag.filter(ordinary)
+          : Number.isInteger(index) && bag[index] && !bag[index].locked
+            ? [bag[index]]
+            : [];
+      const income = resources.map(() => 0);
+      for (const g of targets) salvageValue(g).forEach((n, i) => (income[i] += n));
+      return { targets, income };
+    }
+    salvage(index) {
+      const { targets, income } = this.salvageQuote(index);
+      if (!targets.length) return false;
+      if (index === -1) this.s.bag = this.s.bag.filter((item) => !ordinary(item));
+      else this.s.bag.splice(index, 1);
+      this.gain(income);
+      return true;
     }
     learn(i) {
       if (this.s.points > 0 && this.s.talents[i] < 8) {
@@ -347,6 +644,12 @@ const Frost = (() => {
     }
     get task() {
       const s = this.s;
+      if (s.quest === 6) {
+        if (!s.tide.tower) return ["海雾来信", "远征月沉海峡，点亮灯塔", "tide", false];
+        if (!s.tide.kills) return ["覆潮之翼", "挑战海堤上的巨龙", "tide", false];
+        if (!s.tide.crest) return ["铸于深海", "用龙鳞和潮晶铭刻潮刃", "tide", false];
+        return ["无尽试炼", "挑战更高阶的海堤", "tide", false];
+      }
       return [
         ["点燃炉火", "在铁匠铺强化一件装备", "forge", s.equip.some((g) => g.plus) || s.bag.some((g) => g.plus)],
         ["暮林的呼唤", "击败暮林遗迹的守门人", "gates", s.wins[0] > 0],
@@ -354,7 +657,6 @@ const Frost = (() => {
         ["远征之约", "将横版远征小队升至 2 级", "party", s.party >= 2],
         ["炉心余烬", "穿过熔炉，击败熔心暴君", "gates", s.wins[1] > 0],
         ["终夜破晓", "在永夜王庭击败霜王", "gates", s.wins[2] > 0],
-        ["无尽试炼", "挑战更高阶的王庭", "gates", false],
       ][s.quest];
     }
     claim() {
@@ -365,6 +667,7 @@ const Frost = (() => {
       return true;
     }
     home() {
+      this.support = report();
       this.zone = -1;
       this.rank = 1;
       this.wave = 0;
@@ -375,6 +678,13 @@ const Frost = (() => {
       this.shots = [];
       this.drops = [];
       this.result = null;
+      this.trophies = [];
+      this.recycled = 0;
+      this.triggers = 0;
+      this.ember = null;
+      this.nextThorn = 0;
+      this.canShatter = false;
+      this.evading = 0;
       this.h = {
         x: 0,
         z: 0,
@@ -388,26 +698,71 @@ const Frost = (() => {
         inv: 0,
         dash: 0,
         combo: 0,
+        ward: 0,
+        cast: -1,
       };
       this.target = null;
       this.lock = null;
       this.combo = 0;
       this.move = { x: 0, z: 0 };
     }
-    enter(zone, rank = 1) {
-      if (!this.town || !zones[zone] || (zone && !this.s.wins[zone - 1]) || rank > 1 + this.s.wins[zone])
+    clears(zone) {
+      return zone === 3 ? this.s.tide.kills : this.s.wins[zone];
+    }
+    equipSigil(index) {
+      if (!this.town || !Number.isInteger(index) || (index !== -1 && (!sigils[index] || !this.clears(index))))
         return false;
+      this.s.sigil = index;
+      return true;
+    }
+    // Damage here does not count as a weapon hit and cannot trigger
+    // another mark, grant weapon mana or extend the basic combo.
+    triggerSigil(index, origin) {
+      if (this.s.sigil !== index || this.town || this.result) return;
+      const rank = sigilRank(this.clears(index)),
+        entry = sigils[index];
+      if (!rank) return;
+      const damage = this.attributes.attack * entry.damage[rank - 1] * 0.01;
+      const point = { x: origin.x, z: origin.z, r: entry.range, index, rank };
+      this.triggers++;
+      this.emit("sigil", point);
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0 || distance(point, enemy) > entry.range + (isDrake(this.zone, enemy) ? 0.92 : 0))
+          continue;
+        this.hit(enemy, damage);
+      }
+    }
+    accessible(zone, rank = 1) {
+      return (
+        Number.isInteger(zone) &&
+        !!zones[zone] &&
+        Number.isInteger(rank) &&
+        rank >= 1 &&
+        rank <= 1 + this.clears(zone) &&
+        (!zone || !!this.s.wins[zone - 1]) &&
+        (zone !== 3 || this.s.tide.tower > 0)
+      );
+    }
+    enter(zone, rank = 1) {
+      if (!this.town || !this.accessible(zone, rank)) return false;
       this.home();
       this.zone = zone;
       this.rank = rank;
       this.h.z = 4;
-      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0 };
+      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      if (zone === 3) {
+        this.wave = 2;
+        this.h.z = 5;
+        this.h.angle = Math.PI;
+      }
       this.spawn();
       return true;
     }
     spawn() {
       this.wave++;
       this.intro = 1;
+      this.ember = null;
+      this.canShatter = false;
       this.shots = [];
       this.danger = [];
       const boss = this.wave === 3;
@@ -418,7 +773,9 @@ const Frost = (() => {
         const angle = offset + (Math.PI * (i + 0.5)) / num;
         const kind = boss ? 2 : i % 3 === 1 ? 1 : 0;
         const max = Math.ceil(
-          (boss ? 750 : kind ? 62 : 91) * (1 + this.zone * 0.91) * (1 + (this.rank - 1) * 0.36),
+          (this.zone === 3 ? 3550 : boss ? 750 : kind ? 62 : 91) *
+            (1 + this.zone * 0.91) *
+            (1 + (this.rank - 1) * 0.36),
         );
         this.enemies.push({
           x: boss ? 0 : Math.cos(angle) * 7,
@@ -428,7 +785,7 @@ const Frost = (() => {
           max,
           hp: max,
           turn: 0,
-          cool: 1 + i * 0.15,
+          cool: this.zone === 3 ? 0.48 : 1 + i * 0.15,
           stun: 0,
           swing: 0,
           flash: 0,
@@ -468,6 +825,11 @@ const Frost = (() => {
       return res;
     }
     moveBy(unit, x, z) {
+      if (this.zone === 3) {
+        unit.x = clamp(unit.x + x, -shore.x, shore.x);
+        unit.z = clamp(unit.z + z, -shore.z, shore.z);
+        return;
+      }
       const lim = this.town ? 18 : 10.7;
       const allowed = (x, z) =>
         this.town
@@ -496,7 +858,7 @@ const Frost = (() => {
         h.pots--;
       }
       const enemy = this.lock || this.nearest(h);
-      if (i === 0 && enemy && distance(h, enemy) > 2.85) {
+      if (i === 0 && enemy && distance(h, enemy) > (this.zone === 3 ? 3.86 : 2.85)) {
         this.lock = this.target = enemy;
         return;
       }
@@ -504,20 +866,29 @@ const Frost = (() => {
         if (this.move.x || this.move.z) h.angle = bearing({ x: 0, z: 0 }, this.move);
         else if (this.target) h.angle = bearing(h, this.target);
         h.inv = 0.42;
+        this.evading = 0.42;
         h.dash = 0.18;
       } else if (enemy) h.angle = bearing(h, enemy);
       h.cd[i] = i === 4 && this.s.equip[3].tier === 3 ? skill.cd * 0.5 : skill.cd;
       h.mp -= skill.cost;
-      if (i < 4) h.swing = 0.32;
+      if (i < 4) {
+        h.swing = 0.32;
+        h.cast = i;
+      }
       const dest =
         i === 2 ? point || enemy || { x: h.x + Math.sin(h.angle) * 4, z: h.z + Math.cos(h.angle) * 4 } : h;
-      this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle });
       let dmg = this.attributes.attack * (1 + (this.s.talents[i] || 0) * 0.16);
       if (i === 0) {
         h.combo = this.combo > 0 ? (h.combo + 1) % 3 : 0;
         this.combo = 1.2;
         if (h.combo === 2) dmg *= 2;
       }
+      this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo });
+      if (!this.town && i === 2 && this.s.sigil === 1) {
+        this.ember = { x: dest.x, z: dest.z, delay: 0.9 };
+        this.emit("ember", { x: dest.x, z: dest.z, r: sigils[1].range });
+      }
+      if (i === 1 && this.s.sigil === 2) this.canShatter = true;
       if (i === 3) {
         const sorted = [...this.enemies].sort((a, b) => distance(h, a) - distance(h, b));
         /** @type {Position} */ let last = h;
@@ -530,7 +901,7 @@ const Frost = (() => {
         }
       } else if (i < 3) {
         for (const e of this.enemies) {
-          if (distance(e, dest) > [3.15, 5.4, 4][i]) continue;
+          if (e.hp <= 0 || distance(e, dest) > [3.15, 5.4, 4][i] + (isDrake(this.zone, e) ? 1.15 : 0)) continue;
           if (i === 0 && Math.cos(bearing(h, e) - h.angle) < -0.18) continue;
           if (i === 1) e.stun = e.kind === 2 ? 0.6 : 2;
           if (i === 0) {
@@ -538,6 +909,17 @@ const Frost = (() => {
             if (this.s.equip[0].tier === 3) h.hp = Math.min(this.attributes.hp, h.hp + Math.ceil(dmg * 0.05));
           }
           this.hit(e, dmg * [1, 1.65, 3.9][i]);
+          if (i === 0 && e.stun > 0 && this.canShatter) {
+            this.canShatter = false;
+            this.triggerSigil(2, e);
+          }
+        }
+        if (i === 0 && h.combo === 2 && this.s.tide.crest) {
+          const radius = 4.8 + this.s.tide.crest * 0.55;
+          this.emit("tidalCut", { x: h.x, z: h.z, angle: h.angle, r: radius, style: this.s.tide.style });
+          for (const e of this.enemies) {
+            if (e.hp > 0 && distance(h, e) <= radius) this.hit(e, dmg * 0.35 * this.s.tide.crest);
+          }
         }
       }
     }
@@ -604,22 +986,42 @@ const Frost = (() => {
     collect(drop) {
       const s = this.s;
       if (s.bag.length >= 36) {
-        const i = s.bag.findIndex((g) => !g.plus && g.tier < drop.gear.tier);
-        if (i < 0) {
-          this.gain([0, 3, 0, 0, 18]);
+        // Keep locked and enhanced pieces. For equal rarity, only replace
+        // a strictly dominated version of the same slot and affix.
+        const next = drop.gear;
+        let index = -1;
+        s.bag.forEach((g, i) => {
+          if (g.locked || g.plus || g.tier > next.tier) return;
+          if (
+            g.tier === next.tier &&
+            (g.slot !== next.slot || g.attr !== next.attr || g.bonus > next.bonus || g.base >= next.base)
+          )
+            return;
+          const old = s.bag[index];
+          if (!old || old.tier > g.tier || (old.tier === g.tier && old.base > g.base)) index = i;
+        });
+        this.recycled++;
+        if (index < 0) {
+          this.gain(salvageValue(next));
           this.say("背包已满，新掉落已分解");
           return;
         }
-        this.salvage(i);
-        this.say("背包已满，已分解一件低品质装备");
+        this.salvage(index);
+        this.say("背包已满，已分解较弱的未锁定装备");
       }
+      this.trophies.push(drop.gear);
       s.bag.push(drop.gear);
       this.summary.gear++;
       this.emit("loot", drop.gear);
     }
     finish(win) {
+      if (this.town || this.result) return;
       if (win) {
-        this.s.wins[this.zone]++;
+        if (this.zone === 3) {
+          this.s.tide.kills++;
+          this.summary.scales = this.rank;
+          this.s.tide.scales = Math.min(999999999, this.s.tide.scales + this.rank);
+        } else this.s.wins[this.zone]++;
         this.summary.core = (this.zone + 1) * this.rank;
         this.gain([0, 0, 0, this.summary.core]);
         this.s.best = Math.max(this.s.best, this.rank);
@@ -630,14 +1032,29 @@ const Frost = (() => {
       this.emit("end", this.result);
     }
     hurt(dmg) {
-      if (this.h.inv > 0 || this.result) return;
+      if (this.result) return;
+      if (this.h.inv > 0) {
+        if (!this.town && this.evading > 0 && this.s.sigil === 3) {
+          this.evading = 0;
+          this.h.mp = Math.min(100, this.h.mp + 25);
+          this.triggerSigil(3, this.h);
+        }
+        return;
+      }
       const n = Math.round(
         dmg * (1 + this.zone * 0.3 + (this.rank - 1) * 0.22) * (this.s.equip[1].tier === 3 ? 0.88 : 1),
       );
-      this.h.hp = Math.max(0, this.h.hp - n);
+      const blocked = Math.min(n, this.h.ward);
+      this.h.ward -= blocked;
+      if (blocked) this.emit("absorb", blocked);
+      this.h.hp = Math.max(0, this.h.hp - (n - blocked));
       this.h.inv = 0.28;
-      this.emit("hurt", n);
+      if (n > blocked) this.emit("hurt", n - blocked);
       if (this.h.hp === 0) this.finish(false);
+      else if (n > blocked && this.s.sigil === 0 && this.time >= this.nextThorn) {
+        this.nextThorn = this.time + 2;
+        this.triggerSigil(0, this.h);
+      }
     }
     fire(from, angle, speed) {
       this.shots.push({ x: from.x, z: from.z, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed });
@@ -645,11 +1062,66 @@ const Frost = (() => {
     area(p, r, t) {
       this.danger.push({ x: p.x, z: p.z, r, t, max: t });
     }
+    // The same hazard drives telegraph, damage and animated rig. A cast locks
+    // the target at wind-up, so moving after the warning is always effective.
+    drake(e, dt) {
+      const h = this.h,
+        enraged = e.hp < e.max * enrageAt;
+      const pending = e.intent;
+      if (pending) {
+        if (pending.shape === "dive") {
+          const t = clamp((1 - pending.t / pending.max - 0.32) / 0.66, 0, 1);
+          const move = t * t * (3 - 2 * t);
+          e.x = e.from.x + (pending.x - e.from.x) * move;
+          e.z = e.from.z + (pending.z - e.from.z) * move;
+        }
+        if (pending.t > dt) return;
+        e.intent = null;
+        e.swing = 0.55;
+        e.cool = enraged ? 1.08 : 1.47;
+        if (pending.shape === "dive" || enraged) {
+          const count = enraged ? 12 : 8;
+          for (let i = 0; i < count; i++) this.fire(e, e.angle + (Math.PI * 2 * (i + 0.5)) / count, 4.45);
+        }
+        return;
+      }
+      if (e.stun > 0 || this.intro > 0) return;
+      e.cool -= dt;
+      const angle = bearing(e, h);
+      if (e.swing < 0.25) {
+        const delta = Math.atan2(Math.sin(angle - e.angle), Math.cos(angle - e.angle));
+        e.angle += clamp(delta, -4.4 * dt, 4.4 * dt);
+        const d = distance(e, h);
+        const speed = clamp((d - 3.84) * 1.75, -2.78, 3.78);
+        this.moveBy(e, Math.sin(e.angle) * speed * dt, Math.cos(e.angle) * speed * dt);
+        e.walk += dt * speed;
+      }
+      if (e.cool > 0) return;
+      e.angle = angle;
+      const shape = ["fan", "dive", "ring"][e.turn++ % 3];
+      const duration = (shape === "ring" ? 3.06 : shape === "fan" ? 1.4 : 1.65) * (enraged ? 0.88 : 1);
+      const target = shape === "dive" ? h : e;
+      const hazard = {
+        shape,
+        x: target.x,
+        z: target.z,
+        angle,
+        arc: enraged ? 0.642 : 0.5236,
+        t: duration,
+        max: duration,
+        r: shape === "ring" ? 16.5 : shape === "dive" ? 3.42 : 13.9,
+      };
+      e.from = { x: e.x, z: e.z };
+      e.intent = hazard;
+      this.danger.push(hazard);
+      this.emit("omen", hazard);
+    }
     ai(e, dt) {
       const h = this.h;
       e.stun -= dt;
       e.flash -= dt;
       e.swing -= dt;
+      if (isDrake(this.zone, e)) return this.drake(e, dt);
       if (e.stun > 0 || this.intro > 0) return;
       const d = distance(h, e),
         boss = e.kind === 2;
@@ -712,6 +1184,7 @@ const Frost = (() => {
       this.combo -= dt;
       h.cd = h.cd.map((x) => Math.max(0, x - dt));
       h.inv -= dt;
+      this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
       h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.s.equip[2].tier === 3 ? 9 : 5));
       if (h.dash > 0) {
@@ -721,7 +1194,7 @@ const Frost = (() => {
       } else {
         let { x, z } = this.move;
         if (this.target) {
-          if (distance(this.target, h) < (this.lock ? 2.6 : 0.18)) {
+          if (distance(this.target, h) < (this.lock ? (this.zone === 3 ? 3.65 : 2.6) : 0.18)) {
             if (this.lock) this.use(0);
             else this.target = null;
           } else {
@@ -737,6 +1210,10 @@ const Frost = (() => {
         } else h.walk = 0;
       }
       if (this.town) return;
+      if (this.ember && (this.ember.delay -= dt) <= 0) {
+        this.triggerSigil(1, this.ember);
+        this.ember = null;
+      }
       this.enemies = this.enemies.filter((e) => e.hp > 0);
       this.drops = this.drops.filter((d) => {
         if (distance(h, d) > 1.85) return true;
@@ -748,21 +1225,28 @@ const Frost = (() => {
         else this.spawn();
         return;
       }
-      for (const e of this.enemies) this.ai(e, dt);
+      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
       this.shots = this.shots.filter((p) => {
         p.x += dt * p.vx;
         p.z += dt * p.vz;
         if (distance(h, p) < 0.7) {
-          this.hurt(13);
+          this.hurt(this.zone === 3 ? 22 : 13);
           return false;
         }
-        return Math.hypot(p.x, p.z) < 12;
+        return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
       });
       this.danger = this.danger.filter((p) => {
         p.t -= dt;
+        if (p.shape === "ring") {
+          if (!p.spent && dangerAt(p, h)) {
+            p.spent = true;
+            this.hurt(48);
+          }
+          return p.t > 0;
+        }
         if (p.t > 0) return true;
         this.emit("blast", p);
-        if (distance(h, p) < p.r) this.hurt(34);
+        if (dangerAt(p, h)) this.hurt(p.shape === "fan" ? 58 : p.shape === "dive" ? 69 : 34);
         return false;
       });
     }
@@ -774,8 +1258,20 @@ const Frost = (() => {
     skills,
     zones,
     enrageAt,
+    sigils,
+    sigilRank,
+    milestones,
+    shore,
+    route,
+    styles,
+    tidePlans,
+    dangerAt,
+    ringRadius,
     jobs,
     plots,
+    trades,
+    district,
+    runCount,
     plans,
     resources,
     portal,

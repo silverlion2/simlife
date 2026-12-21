@@ -86,6 +86,7 @@ const FrostFX = (() => {
   }
   function strike(view, p, heavy) {
     const strokes = new Strokes();
+    const back = p.combo === 1 ? -1 : 1;
     const edge = heavy ? 0xff4810 : 0xff9128,
       bright = heavy ? 0xffb42d : 0xffed95;
     for (let j = 0; j < 3; j++) {
@@ -106,7 +107,7 @@ const FrostFX = (() => {
           return onFloor(
             a,
             2.86 - j * 0.18 + w * v * (heavy ? 1.44 : 1),
-            0.29 - 0.57 * u - 0.087 * j - 0.33 * w * v,
+            (heavy ? 0.811 - 1.22 * u : back * (0.29 - 0.57 * u)) - 0.087 * j - 0.33 * w * v,
           );
         },
       );
@@ -115,7 +116,7 @@ const FrostFX = (() => {
     blade.position.set(p.x, 1.08, p.z);
     view.timed(blade, heavy ? 0.42 : 0.34, (t) => {
       blade.scale.setScalar(0.68 + 0.39 * Math.sin(t * pi * 0.7));
-      blade.rotation.y = p.angle + 0.54 - t * 1.2;
+      blade.rotation.y = p.angle + back * (0.54 - t * 1.2);
       blade.material.opacity = 1 - t * t;
     });
   }
@@ -295,7 +296,7 @@ const FrostFX = (() => {
   function cast(view, p) {
     const i = p.i,
       color = colors[i];
-    if (i === 0) return strike(view, p, view.game.combo > 0 && view.game.h.combo === 1);
+    if (i === 0) return strike(view, p, p.combo === 2);
     if (i === 1) frost(view, p);
     else if (i === 2) eruption(view, p, true);
     else if (i === 4) dash(view, p);
@@ -345,7 +346,7 @@ const FrostFX = (() => {
   }
   function missile(p, zone) {
     const m = new Strokes(),
-      c = zone === 2 ? 0xff4a75 : 0xff5121;
+      c = zone === 3 ? 0x2fe7ff : zone === 2 ? 0xff4a75 : 0xff5121;
     for (let i = 0; i < 4; i++) {
       const a = i * pi * 0.5;
       m.ribbon(
@@ -520,7 +521,7 @@ const FrostFX = (() => {
     geo.setAttribute("color", shades);
     tint.set(fire ? 0xff9a31 : zone === 0 ? 0xc2ffba : 0xfff9f0);
     for (let i = 0; i < n; i++) shades.setXYZW(i, tint.r, tint.g, tint.b, 0.894);
-    const emberTint = new T.Color([0xa4ffad, 0xff9b39, 0x6addff][zone] ?? 0xffffff);
+    const emberTint = new T.Color([0xa4ffad, 0xff9b39, 0x6addff, 0xffac57][zone] ?? 0xffffff);
     geo.setAttribute("position", attr.setUsage(T.DynamicDrawUsage));
     const points = new T.Points(
       geo,
@@ -605,5 +606,5 @@ const FrostFX = (() => {
     };
     return plume;
   }
-  return { binding, weather, smoke, cast, lightning, eruption, warning, missile, drop };
+  return { Strokes, binding, weather, smoke, cast, lightning, eruption, warning, missile, drop };
 })();

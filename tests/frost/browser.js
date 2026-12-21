@@ -8,6 +8,7 @@ const files = require("../../scripts/build-frost");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".png": "image/png",
+  ".mp3": "audio/mpeg",
   ".js": "text/javascript",
   ".css": "text/css",
 };
@@ -91,13 +92,26 @@ async function main() {
       assert.notEqual((await digest()).hash, front.hash, selector + " rotates");
       await page.locator(selector).press("ArrowLeft");
       const turn = await digest();
+      const pixels = () => page.locator(selector).evaluate((c) => [c.width, c.height]);
+      const initialSize = await pixels();
       const box = await page.locator(selector).boundingBox();
       assert.ok(box);
       await page.mouse.move(box.x + box.width * 0.34, box.y + box.height * 0.45);
       await page.mouse.down();
       await page.mouse.move(box.x + box.width * 0.67, box.y + box.height * 0.45, { steps: 3 });
+      await page.waitForFunction((selector) => {
+        const c = document.querySelector(selector);
+        return c.style.opacity === "0" && c.nextElementSibling?.tagName === "CANVAS";
+      }, selector);
       await page.mouse.up();
-      assert.notEqual((await digest()).hash, turn.hash, selector + " drag changes the preview");
+      await page.waitForFunction(
+        (selector) => document.querySelector(selector).style.opacity !== "0",
+        selector,
+      );
+      const rested = await digest();
+      assert.notEqual(rested.hash, turn.hash, selector + " drag changes the preview");
+      assert.ok(rested.opaque > 800, selector + " final preview is visible");
+      assert.deepEqual(await pixels(), initialSize, selector + " restores full preview resolution");
       await action("examine");
       const enlarged = await page.locator(selector).boundingBox();
       assert.ok(enlarged.height > box.height);
@@ -154,13 +168,31 @@ async function main() {
     await page.waitForSelector("#loading", { state: "hidden" });
     assert(await page.evaluate(() => document.querySelector("#world").getContext("webgl2") !== null));
     await shot("town");
+    const hears = (index) =>
+      page.waitForFunction((i) => {
+        const score = document.querySelector('audio[data-score="' + i + '"]');
+        return score && !score.paused && !score.error && score.currentTime > 0.01 && score.readyState >= 2;
+      }, index);
+    assert.equal(await page.locator("audio").count(), 0, "no music request before the first user input");
     const resolution = () => page.locator("#world").evaluate((el) => el.width);
     assert.ok((await resolution()) >= 1100, "default view preserves desktop resolution");
     await click("#avatar");
     await inspect("#mannequin");
     await shot("wardrobe");
+    await hears(0);
     await close();
     await page.keyboard.press("Escape");
+    await action("music:0");
+    assert.equal((await save()).music, 0);
+    assert.equal((await save()).sound, true);
+    assert(await page.evaluate(() => [...document.querySelectorAll("audio")].every((a) => a.paused)));
+    await action("sound");
+    await action("music:2");
+    assert.equal((await save()).sound, false);
+    assert.equal((await save()).music, 2);
+    await hears(0);
+    await shot("audio");
+    await action("sound");
     await action("quality:0");
     const fast = await resolution();
     await action("quality:2");
@@ -183,6 +215,7 @@ async function main() {
       () => Number.parseFloat(document.getElementById("partyStage").dataset.progress) > 0.32,
     );
     await shot("party");
+    await hears(1);
     await action("expand");
     assert.equal(await page.getAttribute(".expand", "aria-pressed"), "true");
     assert.ok(!(await page.isVisible("#wallet")));
@@ -268,6 +301,8 @@ async function main() {
     const beforeFight = await save();
     await page.waitForSelector("#mini");
     await shot("fight");
+    await hears(2);
+    assert.equal((await save()).music, 2);
     await page.keyboard.down("j");
     let bossSeen = false;
     for (let i = 0; i < 140; i++) {

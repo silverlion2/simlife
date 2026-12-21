@@ -27,12 +27,22 @@ async function test() {
     assert.match(await page.title(), /霜港/);
     await page.click("#expedition");
     await page.click('[data-act="recruit"]');
+    const playing = (i) =>
+      page.waitForFunction(
+        (i) =>
+          [...document.querySelectorAll("audio")].some(
+            (a) => a.dataset.score === String(i) && !a.paused && a.currentTime > 0.01 && !a.error,
+          ),
+        i,
+      );
+    await playing(1);
     await page.click('[data-act="toggleMini"]');
     await page.waitForSelector("#mini");
     await page.click("#enter");
     await page.click('[data-act="enter:0"]');
     await page.waitForSelector("#return");
     await page.keyboard.press("r");
+    await playing(2);
     await page.waitForFunction(() => document.querySelector("#mana span").textContent !== "100 / 100");
     await page.screenshot({ path: path.join(out, "electron.png") });
     await page.reload();

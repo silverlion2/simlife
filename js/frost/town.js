@@ -1185,8 +1185,7 @@ Object.assign(
       };
       return g;
     }
-    function sea(f) {
-      // The whole sea surrounds the island in a single indexed draw.
+    function waveNoise() {
       // Periodic swell with a broad directional spectrum. Store analytic surface
       // slopes and height in a mipmapped texture, so distant ripples stay soft.
       const noise = texture(384, (c, w) => {
@@ -1225,6 +1224,10 @@ Object.assign(
       noise.colorSpace = T.NoColorSpace;
       noise.wrapS = noise.wrapT = T.RepeatWrapping;
       noise.repeat.set(5.87, 8.15);
+      return noise;
+    }
+    function sea(f) {
+      const noise = waveNoise();
       // Keep the original UV density but never shade water beneath the city.
       const geometry = new T.BufferGeometry();
       const pos = [],
@@ -1809,6 +1812,6 @@ Object.assign(
         }
       }
     }
-    return { barrel, lantern, flag, tower, house, gate, harbor };
+    return { barrel, lantern, flag, tower, house, gate, harbor, ship, waveNoise };
   })(),
 );

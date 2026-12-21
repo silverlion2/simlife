@@ -105,11 +105,203 @@ Art.warrior = (() => {
     geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -0.7), 1.7);
     return m;
   }
+  // Each rank keeps its earlier fittings. Twin reef hooks, webbed pauldrons
+  // and an outer crown are visible in combat as well as in the wardrobe.
+  function gorget(f, p) {
+    const { gem, edge, steel, crest } = p;
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < crest + 1; j++) {
+        const y = 0.27 + 0.065 * j;
+        const tip = [s * (0.321 + j * 0.067), y + 0.126, -0.221 - j * 0.084];
+        const base = [s * 0.186, -0.013 - 0.027 * j, 0.078 - 0.016 * j];
+        const knee = [s * (0.265 + 0.034 * j), y - 0.172, -0.018 - 0.069 * j];
+        const back = [s * 0.237, 0.099 - 0.028 * j, -0.148 - j * 0.036];
+        f.face(steel, [base, knee, tip, back]);
+        f.face(Art.lacquer(p.cloth), [
+          knee,
+          [s * (0.251 + j * 0.05), y - 0.009, -0.122 - j * 0.076],
+          tip,
+          back,
+        ]);
+        f.sweep(
+          edge,
+          [
+            [...base, 0.021],
+            [...knee, 0.031],
+            [...tip, 0.002],
+          ],
+          7,
+        );
+        f.sweep(
+          lit(gem),
+          [
+            [s * 0.241, 0.044 - j * 0.021, 0.027 - j * 0.043, 0.011],
+            [s * (0.269 + 0.036 * j), y - 0.163, -0.051 - 0.061 * j, 0.01],
+            [...tip, 0.001],
+          ],
+          6,
+        );
+      }
+      const cheek = s * 0.242;
+      f.rod(edge, cheek, -0.006, 0.018, 0.092, 0.031, 0.092, 0, 0, pi / 2);
+      f.rock(lit(gem), s * 0.266, -0.004, 0.016, 0.036, 0.077, 0.073);
+      f.glow(s * 0.167, -0.014, 0.218, gem, 0.17, 0.304);
+    }
+    for (let i = 0; i < crest; i++) {
+      const y = 0.151 + i * 0.041;
+      f.rock(edge, 0, y, 0.185 - i * 0.037, 0.048, 0.067, 0.069);
+      f.rock(lit(gem), 0, y, 0.211 - i * 0.037, 0.023, 0.043, 0.039);
+    }
+  }
+  function fins(f, p, d) {
+    for (let i = 0; i < p.crest + 1; i++) {
+      const s = d;
+      const low = [s * (0.111 + 0.037 * i), -0.129 - i * 0.042, 0.192];
+      const b = [s * (0.184 + 0.033 * i), 0.061 - i * 0.028, 0.158];
+      const high = [s * (0.284 + 0.067 * i), 0.257 - i * 0.042, -0.167 - i * 0.028];
+      const far = [s * (0.161 + 0.042 * i), -0.064 - i * 0.026, -0.2];
+      f.face(p.steel, [low, b, high, far]);
+      f.face(Art.lacquer(p.cloth), [b, [s * (0.123 + 0.013 * i), 0.177 - i * 0.057, 0.034], high]);
+      f.sweep(
+        p.edge,
+        [
+          [...low, 0.011],
+          [...b, 0.024],
+          [...high, 0.001],
+        ],
+        6,
+      );
+      f.sweep(
+        p.edge,
+        [
+          [...far, 0.011],
+          [s * (0.206 + 0.054 * i), 0.071 - i * 0.046, -0.154, 0.019],
+          [...high, 0.001],
+        ],
+        6,
+      );
+      f.rock(lit(p.gem), s * (0.197 + 0.034 * i), 0.056 - i * 0.032, 0.172, 0.041, 0.063, 0.043);
+    }
+  }
+  function tideSword(f, p, len) {
+    const { edge, gem, steel, crest } = p;
+    const silver = alloy(0xc8f3ee);
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < crest; j++) {
+        const x = side * (0.192 + 0.073 * j);
+        const y = 0.814 + 0.182 * j;
+        const a = [side * 0.062, 0.295, 0.021],
+          b = [x, 0.489 + 0.091 * j, 0.023],
+          tip = [x - side * 0.092, y, 0.029],
+          back = [x - side * 0.058, 0.495 + 0.094 * j, 0.021];
+        f.face(steel, [a, b, tip, back]);
+        f.sweep(
+          edge,
+          [
+            [...a, 0.021],
+            [...b, 0.027],
+            [x - side * 0.027, y - 0.119, 0.029, 0.014],
+            [...tip, 0.0001],
+          ],
+          6,
+        );
+        f.sweep(
+          lit(gem),
+          [
+            [side * 0.061, 0.346, 0.05, 0.011],
+            [x - side * 0.029, 0.504 + 0.115 * j, 0.037, 0.012],
+            [...tip, 0.001],
+          ],
+          5,
+        );
+      }
+      const t = len + 0.263;
+      f.sweep(
+        silver,
+        [
+          [side * 0.071, 0.519, 0, 0.017],
+          [side * 0.069, t - 0.339, 0, 0.013],
+          [0, t + 0.033, 0, 0.001],
+        ],
+        6,
+      );
+      f.sweep(
+        lit(gem),
+        [
+          [side * 0.039, 0.472, 0.038, 0.011],
+          [side * 0.041, 1.348, 0.038, 0.008],
+          [0, t, 0.026, 0.004],
+        ],
+        6,
+      );
+      f.sweep(
+        edge,
+        [
+          [side * 0.104, 0.239, 0.035, 0.022],
+          [side * 0.339, 0.216, 0.017, 0.037],
+          [side * 0.42, 0.306, 0.039, 0.026],
+          [side * 0.438, 0.461, 0.048, 0.002],
+        ],
+        7,
+      );
+      f.hoop(silver, side * 0.284, 0.238, 0.016, 0.051, 0.01, 0, 0, 0, 12);
+      f.rock(lit(gem), side * 0.285, 0.239, 0.018, 0.072, 0.073, 0.064);
+      f.rock(edge, side * 0.062, 1.41, 0.026, 0.073, 0.149, 0.038);
+      for (let j = 0; j < 5; j++) {
+        const a = 0.841 + j * 0.109;
+        f.beam(edge, [side * 0.01, a, 0.042], [side * 0.04, a + 0.027, 0.043], 0.0068);
+        f.beam(edge, [side * 0.04, a + 0.027, 0.043], [side * 0.017, a + 0.046, 0.044], 0.0068);
+      }
+    }
+    f.glow(0, 0.321, 0.107, gem, 0.52, 0.702);
+    f.glow(0, len - 0.512, 0.048, gem, 0.378, 0.436);
+  }
+  function tideBuckler(f, p) {
+    for (const s of [-1, 1]) {
+      const left = [s * 0.081, 0.084, 0.253],
+        mid = [s * 0.189, 0.184, 0.179],
+        tip = [s * 0.197, 0.341, 0.106];
+      f.sweep(
+        p.edge,
+        [
+          [...left, 0.013],
+          [...mid, 0.023],
+          [s * 0.221, 0.239, 0.151, 0.012],
+          [...tip, 0.001],
+        ],
+        7,
+      );
+      f.sweep(
+        lit(p.gem),
+        [
+          [s * 0.081, 0.106, 0.249, 0.007],
+          [s * 0.179, 0.189, 0.181, 0.01],
+          [...tip, 0.002],
+        ],
+        6,
+      );
+      f.sweep(
+        p.edge,
+        [
+          [s * 0.068, -0.091, 0.239, 0.011],
+          [s * 0.163, -0.163, 0.17, 0.019],
+          [s * 0.103, -0.289, 0.146, 0.011],
+          [s * 0.013, -0.394, 0.12, 0],
+        ],
+        6,
+      );
+      for (let j = 0; j < p.crest; j++) {
+        const x = s * (0.276 - 0.021 * j);
+        f.rock(lit(p.gem), x, 0.237 - 0.102 * j, 0.142 + 0.009 * j, 0.044, 0.072, 0.031, 0.117, 0.211 * s);
+      }
+    }
+  }
   function blade(f, p) {
     const { hero, boss, zone, steel, edge, gem, tier } = p;
     const long = hero || boss,
       len = long ? 1.62 : 0.98;
     const guard = long ? 0.34 : 0.24;
+    if (p.crest) tideSword(f, p, len);
     f.turn(
       leather,
       0,
@@ -745,13 +937,14 @@ Art.warrior = (() => {
         [1, 0.89, edge],
         [0.89, 0.8, steel],
         [0.8, 0.75, edge],
-        [0.75, 0, hero ? 0x751923 : cloth],
+        [0.75, 0, hero ? Art.lacquer(p.crest ? cloth : 0x751923) : cloth],
       ]) {
         f.face(c, [vert(a, r), vert(b, r), vert(b, s), vert(a, s)]);
       }
       if (hero || boss) f.rock(edge, ...vert(a, 0.943), 0.045, 0.045, 0.045);
     }
 
+    if (p.crest) tideBuckler(f, p);
     if (hero) {
       for (let i = 0; i < outline.length; i++) {
         const a = outline[i],
@@ -1000,7 +1193,7 @@ Art.warrior = (() => {
       for (let i = -2; i <= 2; i++) {
         const d = i * 0.031;
         f.sweep(
-          i % 2 ? 0xc12b26 : 0x8a1423,
+          p.crest ? (i % 2 ? p.cloth : { tint: p.cloth, scale: 1.52 }) : i % 2 ? 0xce3825 : 0x8a1423,
           [
             [0, 0.25, -0.036, 0.041],
             [d * 0.55, 0.34, -0.084, 0.046],
@@ -1013,7 +1206,8 @@ Art.warrior = (() => {
         );
       }
     }
-    if (hero && p.grade > 1) {
+    if (p.crest) gorget(f, p);
+    else if (hero && p.grade > 1) {
       // Tiered wing plates follow the sallet on turns.
       for (const d of [-1, 1])
         for (let i = 0; i < (p.grade === 3 ? 4 : 2); i++) {
@@ -1069,7 +1263,7 @@ Art.warrior = (() => {
       { hero, boss, steel, edge, cloth, gem, mage } = p;
     const n = hero ? 24 : boss ? 17 : 8;
     f.turn(
-      mage ? cloth : leather,
+      mage ? cloth : hero ? Art.links(0x656776) : leather,
       0,
       0,
       0,
@@ -1222,7 +1416,7 @@ Art.warrior = (() => {
       for (let j = 0; j < 4; j++) {
         const x = j * 0.031;
         f.sweep(
-          j % 2 ? 0x8e1423 : cloth,
+          j % 2 ? (p.crest ? { tint: cloth, scale: 0.634 } : 0x8e1423) : cloth,
           [
             [-0.291, 1.739 + x * 0.42, 0.118, 0.028],
             [0, 1.696 + x * 0.88, 0.245 - x * 0.19, 0.033],
@@ -1289,7 +1483,7 @@ Art.warrior = (() => {
       { hero, boss, steel, edge } = p;
     const n = hero || boss ? 10 : 7;
     f.turn(
-      leather,
+      hero ? Art.links(0x4c5164) : leather,
       0,
       0,
       0,
@@ -1397,8 +1591,9 @@ Art.warrior = (() => {
       fore = new Form(),
       item = new Form();
     const n = hero ? 20 : boss ? 16 : 7;
+    if (p.crest) fins(f, p, d);
     f.turn(
-      leather,
+      hero ? Art.links(0x645f65) : leather,
       0,
       0,
       0,
@@ -1595,16 +1790,21 @@ Art.warrior = (() => {
     lower.add(weapon);
     return { upper, lower, weapon, hasShield };
   }
-  return function warrior(kind = -1, zone = -1, equip = [], studio = false) {
+  return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null) {
     const hero = kind === -1,
       boss = kind === 2,
       mage = kind === 1;
     const tier = equip[0]?.tier || 0,
       grade = equip[1]?.tier || 0,
       temper = equip[0]?.plus || 0;
-    const gem = hero ? [0x9eecff, 0x45beff, 0xd698ff, 0xffb74e][tier] : [0xa5ff86, 0xff711f, 0x75faff][zone];
-    const cloth = hero ? 0xb41628 : [0x284b36, 0x912616, 0x214583][zone];
-    const border = hero ? 0xe2b45f : [0xb3a06e, 0xd68034, 0x97cdee][zone];
+    const crestLevel = hero ? tide?.crest || 0 : 0;
+    const sea = crestLevel ? Art.beaconFinishes[tide.style] : null;
+    const plate = grade === 0 ? 0x677d91 : [0, 0x365575, 0x343657, 0x282d48][grade];
+    const gem =
+      sea?.light ??
+      (hero ? [0x9eecff, 0x45beff, 0xd698ff, 0xffb74e][tier] : [0xa5ff86, 0xff711f, 0x75faff][zone]);
+    const cloth = sea?.cloth ?? (hero ? 0xb41628 : [0x284b36, 0x912616, 0x214583][zone]);
+    const border = hero ? (sea ? 0xf2c577 : 0xe2b45f) : [0xb3a06e, 0xd68034, 0x97cdee][zone];
     const p = {
       hero,
       boss,
@@ -1615,13 +1815,16 @@ Art.warrior = (() => {
       cloth,
       zone,
       temper,
+      crest: crestLevel,
       greaves: equip[3]?.tier || 0,
       sabaton: hero ? alloy([0x637482, 0x537e93, 0x786385, 0x967141][equip[3]?.tier || 0]) : link,
-      sigil: hero ? [0x8eddfe, 0x36c6ff, 0xcf8dff, 0xff9b3c][equip[2]?.tier || 0] : gem,
+      sigil: sea ? gem : hero ? [0x8eddfe, 0x36c6ff, 0xcf8dff, 0xff9b3c][equip[2]?.tier || 0] : gem,
       edge: alloy(grade === 3 ? 0xffce71 : border),
-      steel: alloy(
-        hero ? [0x718699, 0x527291, 0x595674, 0x3d465c][grade] : [0x4a5148, 0x44373b, 0x4d657a][zone],
-      ),
+      steel: hero
+        ? Art.chased(sea ? [0x183b52, 0x633640, 0x343061][tide.style] : plate)
+        : boss
+          ? Art.chased([0x324841, 0x44313b, 0x314d64][zone])
+          : alloy([0x4a5148, 0x44373b, 0x4d657a][zone]),
     };
     const actor = new T.Group(),
       body = new T.Group(),
@@ -1664,15 +1867,33 @@ Art.warrior = (() => {
         dash = unit.dash > 0 ? 1 : 0;
       const time = Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
-      const cut = thrust * (1.05 - 3.1 * time);
+      // Three separate strokes: forehand, return and a high finishing blow.
+      // The cast time and the rendered arc use the same combo index.
+      const index = hero && unit.cast === 0 ? unit.combo : 0;
+      const magical = hero && unit.cast > 0 && unit.cast < 4;
+      const returnCut = index === 1,
+        heavy = index === 2;
+      const progress = 1 - time;
+      const windup = Math.sin(time * pi);
+      const cut = magical ? 0 : windup * (1.05 - 3.1 * time) * (returnCut ? -0.95 : heavy ? 0.341 : 1);
+      const lift = heavy ? Math.sin(Math.min(1, progress * 1.57) * pi) * windup : 0;
+      const pull = magical ? windup * (unit.cast === 2 ? 1.257 : 0.836) : 0;
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
       actor.rotation.y = unit.angle;
       body.position.y = -0.017 - Math.abs(step) * 0.068 - 0.11 * dash;
       upper.position.y = breath - 0.029 * thrust;
-      upper.rotation.x = unit.stun > 0 ? 0.22 : 0.016 + 0.115 * run + 0.073 * thrust + 0.33 * dash;
-      upper.rotation.z = unit.flash > 0 ? -0.104 : -step * 0.038;
-      upper.rotation.y = 0.082 + step * 0.14 - cut * 0.58;
+      upper.rotation.x =
+        unit.stun > 0
+          ? 0.22
+          : 0.016 +
+            0.115 * run +
+            0.073 * thrust +
+            0.33 * dash +
+            (heavy ? 0.262 * thrust - 0.414 * lift : 0) -
+            0.147 * pull;
+      upper.rotation.z = unit.flash > 0 ? -0.104 : -step * 0.038 + (heavy ? -0.173 * thrust : -0.102 * cut);
+      upper.rotation.y = 0.082 + step * 0.14 - cut * 0.742 + 0.15 * pull;
       head.rotation.y = -upper.rotation.y * 0.63 + Math.sin(t * 1.55) * 0.052;
       head.rotation.x = -0.094 + dash * 0.115 + 0.085 * thrust;
       for (let i = 0; i < 2; i++) {
@@ -1688,12 +1909,17 @@ Art.warrior = (() => {
         leg.shin.rotation.x = 0.27 + bend * 0.95 + dash * 0.48;
         arm.upper.rotation.set(
           0.13 + step * d * 0.38 - thrust * (d < 0 ? 0.75 : 0.23),
-          -d * 0.067,
-          d * (0.163 + 0.095 * run),
+          -d * 0.067 + (d < 0 ? -0.47 * cut : 0.107 * cut),
+          d * (0.163 + 0.095 * run) + (d < 0 ? -0.35 * lift - 0.338 * pull + 0.177 * cut : 0.174 * pull),
         );
         const flex = (arm.lower.rotation.x =
           -1.074 - 0.088 * step * d + breath * 3 - (d < 0 ? 0.18 : 0.04) * thrust);
-        if (arm.hasShield) arm.weapon.rotation.set(-flex - 0.21, d * 0.26, -0.043);
+        if (hero && d < 0) {
+          arm.upper.rotation.x -= lift * 1.36 + pull * 1.023;
+          arm.lower.rotation.x += lift * 0.24;
+        }
+        if (arm.hasShield)
+          arm.weapon.rotation.set(-flex - 0.21 + 0.093 * pull, d * 0.26 - 0.21 * cut, -0.043 + 0.119 * pull);
         else {
           if (salutes) {
             arm.weapon.quaternion
@@ -1706,13 +1932,20 @@ Art.warrior = (() => {
           // The wrist counters elbow pitch and tracks through a horizontal cut.
           arm.weapon.rotation.order = "XYZ";
           arm.weapon.rotation.set(
-            -flex + (mage ? 0.102 : 1.19) + thrust * 0.84,
-            0,
-            (d < 0 ? 1 : -1) * (mage ? 0.131 : 0.791) + cut * 1.26,
+            -flex +
+              (mage ? 0.102 : 1.19) +
+              thrust * 0.84 +
+              (heavy ? 0.34 * thrust - 0.866 * lift : 0) -
+              0.38 * pull,
+            returnCut ? -0.786 * windup : 0,
+            (d < 0 ? 1 : -1) * (mage ? 0.131 : 0.791) +
+              cut * 1.26 -
+              (returnCut ? 1.146 : heavy ? 0.581 : 0) * windup -
+              0.431 * pull,
           );
         }
       }
-      cape.userData.fly(t, run, dash);
+      cape.userData.fly(t, run, dash + thrust * (heavy ? 0.514 : 0.21));
       updateMesh();
     };
     return actor;

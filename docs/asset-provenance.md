@@ -6,7 +6,7 @@ The resource icons and panel inlays are original inline SVG symbols in `index.ht
 
 The original compass on the application icon is in `build/frost.svg`. Run `npm run build:frost:icon` to render `build/frost.ico` and `assets/frost/compass.png` from it.
 
-The other nine local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
+The other twelve local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
 
 | File | Dimensions | Use |
 |---|---|---|
@@ -17,8 +17,20 @@ The other nine local PNGs in `assets/frost` are original artwork generated for t
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |
 | `sprigs.png` | 1254 × 1254 | Foliage and snow-covered branches with alpha |
+| `strait.png` | 1983 × 793 | Moonlit strait, ship, beacon and walkable platform |
+| `drakes.png` | 1536 × 1024 | Six flight and attack poses for the 2D strait with alpha |
+| `forgework.png` | 1254 × 1254 | Scales, wing membrane, ornamental engraving and mail |
 
 The meshes, character rigs, lighting, water, heraldry and visual effects are authored in `js/frost`. The local Three.js 0.180.0 library is distributed under the MIT notice in `vendor/three.LICENSE.txt`. That notice is also embedded in the portable HTML. No commercial game models, logos, characters or game maps are required.
+
+The original music is synthesized by `scripts/score-frost.py` from note sequences, oscillator partials, filtered noise, envelopes and stereo convolution. No sample library is required. To regenerate only the score, run `python3 scripts/score-frost.py` with NumPy, SciPy and an FFmpeg installation that includes libmp3lame. Ordinary builds use the four checked-in MP3 files. The game also generates weapon, ward, creature and interface sounds with Web Audio.
+
+| Track | Title | Location |
+|---|---|---|
+| `harbor.mp3` | 霜港长明 | Harbor and sightseeing |
+| `expedition.mp3` | 星帆与桨 | Side expedition theater |
+| `ruins.mp3` | 穿越永夜 | Three main dungeons |
+| `storm.mp3` | 覆潮 | Dragon encounter |
 
 ## Classic inventory
 

@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101319" />
+    <meta name="description" content="烬誓·霜港是一款离线单人动作角色扮演游戏。扩建你的港城，派遣小队横版远征，亲自进入 3D 秘境讨伐海龙。" />
     <title>烬誓 · 霜港 | EMBER OATH</title>
     <link rel="icon" type="image/png" href="assets/frost/compass.png" />
     <link rel="stylesheet" href="css/frost.css" />
@@ -115,6 +116,14 @@
           </button>
           <div id="vitals">
             <strong>烬誓骑士</strong>
+            <button data-go="sigils" id="wornSigil" hidden aria-label="已佩戴战印"></button>
+            <span id="ward" title="海峡小队 · 潮汐护盾" hidden>
+              <svg aria-hidden="true" viewBox="0 0 18 21" fill="#146987" stroke="#aefff2" stroke-width="1.2">
+                <path d="M9 1 17 4 16 12Q15 16 9 20Q3 16 2 12L1 4Z"/>
+                <path d="m9 4 3 5-3 6-3-6Z" fill="#84f5ec"/>
+              </svg>
+              <b></b>
+            </span>
             <div class="bar" id="health">
               <i></i>
               <span></span>
@@ -172,6 +181,7 @@
         <button data-act="city" id="cityStatus"></button>
         <button data-act="cancelBuild">退出规划</button>
         <button id="sight" data-act="panorama">城市观景</button>
+        <button id="streetPlan" data-go="district" title="街区规划 (C)">街区规划</button>
         <span id="plotTip">选择地块 · 建造或改造建筑</span>
         <div id="landmarks" hidden>
           <button data-act="angle:-1" aria-label="上一处景观">‹</button>
@@ -233,16 +243,26 @@
     </div>
     <script src="vendor/three-180.min.js"></script>
     <script src="js/frost/model.js"></script>
+    <script src="js/frost/vault.js"></script>
     <script src="js/frost/art.js"></script>
     <script src="js/frost/town.js"></script>
     <script src="js/frost/land.js"></script>
     <script src="js/frost/sanctuary.js"></script>
     <script src="js/frost/warrior.js"></script>
+    <script src="js/frost/dragon.js"></script>
+    <script src="js/frost/coast.js"></script>
     <script src="js/frost/citizens.js"></script>
     <script src="js/frost/effects.js"></script>
+    <script src="js/frost/tide-effects.js"></script>
+    <script src="js/frost/sigils.js"></script>
     <script src="js/frost/view.js"></script>
     <script src="js/frost/party.js"></script>
+    <script src="js/frost/reports.js"></script>
+    <script src="js/frost/tide.js"></script>
     <script src="js/frost/navigation.js"></script>
+    <script src="js/frost/district.js"></script>
+    <script src="js/frost/loot.js"></script>
+    <script src="js/frost/music.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

@@ -8,6 +8,7 @@ __pycache__/
 browser_*.txt
 *.py
 !scripts/extract-furniture-sheet.py
+!scripts/score-frost.py
 
 # Antigravity Persistent Memory
 .gemini/

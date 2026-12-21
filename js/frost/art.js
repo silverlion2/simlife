@@ -46,7 +46,12 @@ const Art = (() => {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
-  const paths = ["assets/frost/masonry.png", "assets/frost/biomes.png", "assets/frost/sprigs.png"];
+  const paths = [
+    "assets/frost/masonry.png",
+    "assets/frost/biomes.png",
+    "assets/frost/sprigs.png",
+    "assets/frost/forgework.png",
+  ];
   const maps = paths.map(() => {
     const t = new T.Texture();
     t.colorSpace = T.SRGBColorSpace;
@@ -154,6 +159,20 @@ const Art = (() => {
   }
   function lit(tint) {
     return { material: luminous, tint };
+  }
+  // These tags disappear into the articulated draw. The fractional finish
+  // distinguishes burnished steel, chased inlay and chain mail at no draw cost.
+  const engraved = keep(metal.clone()),
+    mail = keep(metal.clone()),
+    enamel = keep(metal.clone());
+  function chased(tint) {
+    return { material: engraved, tint };
+  }
+  function links(tint) {
+    return { material: mail, tint };
+  }
+  function lacquer(tint) {
+    return { material: enamel, tint };
   }
   function alloy(tint) {
     return { material: metal, tint };
@@ -399,6 +418,7 @@ const Art = (() => {
   );
   armour.onBeforeCompile = (shader) => {
     shader.uniforms.etchedSurface = { value: maps[0] };
+    shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
       "attribute float finish; attribute vec3 rest; varying float vFinish; varying vec3 vPlate;\n" +
       shader.vertexShader.replace(
@@ -406,7 +426,7 @@ const Art = (() => {
         "#include <begin_vertex>\n vFinish = finish; vPlate=rest;",
       );
     shader.fragmentShader =
-      "uniform sampler2D etchedSurface; varying float vFinish; varying vec3 vPlate;\n" +
+      "uniform sampler2D etchedSurface,chasing; varying float vFinish; varying vec3 vPlate;\n" +
       shader.fragmentShader
         .replace(
           "#include <color_fragment>",
@@ -429,6 +449,35 @@ const Art = (() => {
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
         if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
+        // Project cylindrical armour in the local rest pose so the central vine
+        // follows the breastplate as its wearer twists. Planar enamel sits on
+        // the shield. Both share the same marks in the studio and the world.
+        float chased=0.;
+        float chain=0.;
+        float lacquer=0.;
+        float emboss=0.;
+        vec2 relief=vec2(0.);
+        if(vFinish>1.06 && vFinish<1.5){
+          chain=step(1.19,vFinish)*(1.-step(1.31,vFinish));
+          lacquer=step(1.31,vFinish);
+          chased=1.-chain;
+          float cylinder=atan(castAt.x,castAt.z+.0001)*.213;
+          vec2 seat=vec2(cylinder,castAt.y);
+          if(lacquer>.5)seat=castAt.xy;
+          vec2 cellUV=vec2(.5,.43)+seat*mix(1.73,2.82,chain);
+          vec2 pattern=abs(fract(cellUV*.5)*2.-1.);
+          vec2 at=pattern*.479+vec2(.009+chain*.5,.01);
+          float value=texture2D(chasing,at).g;
+          float fine=1.-smoothstep(.009,.036,density);
+          emboss=mix(.003,value,fine);
+          relief=vec2(dFdx(value),dFdy(value))*fine;
+          vec3 inlay=vec3(.597,.359,.088);
+          float etch=smoothstep(.036,.652,emboss);
+          vec3 metalBase=diffuseColor.rgb*(.84+.15*metalDepth);
+          vec3 filigree=mix(metalBase,inlay,etch*mix(.614,.312,lacquer));
+          vec3 mesh=diffuseColor.rgb*(.315+.71*value)+vec3(.336,.38,.434)*value;
+          diffuseColor.rgb=mix(filigree,mesh,chain);
+        }
           `,
         )
         .replace(
@@ -437,6 +486,7 @@ const Art = (() => {
           #include <normal_fragment_maps>
           vec2 scratches=vec2(dFdx(metalDepth),dFdy(metalDepth));
           if(vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
+          normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
         )
         .replace(
@@ -466,6 +516,9 @@ const Art = (() => {
         float edgeGlint=pow(max(0.,1.-abs(r.y+.07)*5.2),2.);
         outgoingLight+=edgeGlint*vec3(.043,.065,.112);
         outgoingLight*=1.+metalDepth*grainMask*.15;
+        outgoingLight+=vec3(.49,.351,.162)*chased*(emboss*.241+max(0.,relief.y)*.29);
+        outgoingLight+=vec3(.052,.068,.129)*chain*emboss;
+        outgoingLight*=1.-.14*lacquer;
         vec3 excess=max(outgoingLight-.67,vec3(0.));
         outgoingLight+=excess/(1.+excess*3.)-excess;
       }
@@ -509,6 +562,7 @@ const Art = (() => {
   // Grain stays in the local coordinates of each part, independent of its pose.
   const tempered = keep(
     new T.ShaderMaterial({
+      uniforms: { chasing: { value: maps[3] } },
       vertexColors: true,
       side: T.DoubleSide,
       vertexShader: `
@@ -531,6 +585,7 @@ const Art = (() => {
       varying vec3 grainAt;
       varying vec3 base;
       varying float layer;
+      uniform sampler2D chasing;
       void main(){
         vec3 n=normalize(nView);
         if(n.z<0.) n=-n;
@@ -556,6 +611,18 @@ const Art = (() => {
           result+=(keyReflection*vec3(.71,.87,1.)+backReflection*vec3(1.,.84,.58))*(base*.79+.115);
           result+=glint*vec3(.58,.532,.491);
           result*=.94+.118*wear;
+          if(layer>1.06){
+            float mail=step(1.19,layer)*(1.-step(1.31,layer));
+            float enamel=step(1.31,layer);
+            vec2 panel=vec2(atan(grainAt.x,grainAt.z+.0001)*.213,grainAt.y);
+            if(enamel>.5)panel=grainAt.xy;
+            vec2 p=vec2(.5,.43)+panel*mix(1.73,2.82,mail);
+            vec2 uv=abs(fract(p*.5)*2.-1.)*.479+vec2(.009+mail*.5,.01);
+            float line=texture2D(chasing,uv).g;
+            result=mix(result,result*(.29+.712*line)+vec3(.31,.345,.398)*line,mail);
+            float fine=1.-smoothstep(.014,.049,length(fwidth(grainAt)));
+            result+=vec3(.366,.207,.063)*line*fine*(1.-mail)*(1.-enamel*.57);
+          }
           vec3 excess=max(result-.59,vec3(0.));
           result+=excess/(1.+excess*2.91)-excess;
         }
@@ -565,20 +632,28 @@ const Art = (() => {
     `,
     }),
   );
-  function articulate(actor, studio) {
+  function articulate(actor, studio, skin = null) {
+    const materials = [surface, metal, luminous, ...(skin?.materials ?? [engraved, mail, enamel])];
+    const uvs = [];
     const parts = [],
       colors = [],
       indices = [],
       finish = [];
     actor.traverse((o) => {
-      if (!o.isMesh || ![metal, surface, luminous].includes(o.material)) return;
+      if (!o.isMesh) return;
+      const kind = materials.indexOf(o.material);
+      if (kind < 0) return;
       const geom = o.geometry,
         { position, normal, color } = geom.attributes,
         offset = colors.length;
-      const kind = o.material === metal ? 1 : o.material === luminous ? 2 : 0;
+      if (skin) {
+        if (geom.attributes.uv) for (const value of geom.attributes.uv.array) uvs.push(value);
+        else for (let j = 0; j < position.count * 2; j++) uvs.push(0);
+      }
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
-      for (let i = 0; i < position.count; i++) finish.push(kind);
+      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38][kind];
+      for (let i = 0; i < position.count; i++) finish.push(treatment);
       parts.push({ joint: o.parent, offset, p: position.array, n: normal.array, mesh: o });
     });
     for (const part of parts) {
@@ -593,17 +668,22 @@ const Art = (() => {
     const nor = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
     geom.setAttribute("position", pos);
     geom.setAttribute("normal", nor);
-    geom.boundingSphere = new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
-    const rest = new Float32Array(colors.length);
-    for (const part of parts) rest.set(part.p, part.offset);
-    geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
-    const draw = new T.Mesh(geom, armour);
+    if (skin) {
+      geom.boundingSphere = skin.bounds;
+      geom.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+    } else {
+      geom.boundingSphere = new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
+      const rest = new Float32Array(colors.length);
+      for (const part of parts) rest.set(part.p, part.offset);
+      geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
+    }
+    const draw = new T.Mesh(geom, skin?.shader ?? armour);
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);
     const inv = new T.Matrix4(),
       joint = new T.Matrix4();
     return () => {
-      if (Art.software && !studio) {
+      if (!skin && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
         draw.material = high ? tempered : polished;
       }
@@ -663,6 +743,9 @@ const Art = (() => {
     lit,
     alloy,
     tile,
+    chased,
+    links,
+    lacquer,
     leaf,
     roofs,
   };

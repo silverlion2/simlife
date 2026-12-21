@@ -2,6 +2,11 @@
 
 ## Frost Harbor
 
+- Distinguish actual deposits from the one-hour forecast. Keep the trade column adjacent to the total and label it as included. Use the same route art on the party view and forecast. In the showcase, the rust-colored entrance opens an optional guide and a reversible character preview.
+- Lay out the districts north to south, preserving the actual east and west blocks. Teal links indicate current supply bonuses. Gold outlines identify the two parcels in a proposal. Signed differences and the confirmation label communicate the change alongside color.
+- Keep the same inspection controls on the four two-sided boss medals. Use each guardian's portrait for its tab and show current and next damage values with the victory milestones. In the inventory, display trial changes before the confirmation buttons and keep the dismantling receipt separate.
+- Start music on the first interaction. Fade between the town, expedition and two combat tracks. Never depend on audio to warn the player. The text cue, ground shape and tactical map remain visible when muted.
+
 The red enamel compass identifies the game in desktop launchers and browser tabs. Keep the gold four-point star legible from 16 px to 256 px.
 
 - Match the small illustrations in the construction menu and sanctuary selector to the actual 3D models. Raised weapon poses keep hammer heads and sword tips inside the frame. Use the same resource order and brass corner inlays in all dialogs. Cards stack in portrait mode.
@@ -9,7 +14,10 @@ The red enamel compass identifies the game in desktop launchers and browser tabs
 - Frame a warm brass compass and oblique playing field with a portrait, health and mana, task cue, route preview and six skill icons. Keep essential combat information away from the navigation and touch controls. The boss meter stays at the top with a marker for its enrage threshold.
 - Match dungeon colors to their floor emblems, enemy silhouettes and architecture. Green antlers mark the forest. Iron and amber distinguish the foundry. A silver star and cyan-lit lancets mark the winter court. Reserve the growing red circles for dangerous areas and ice crystals at the feet for active freeze.
 - In planning mode, mark open plots and show levels on occupied plots. Keep a three-quarter view of the selected building or equipment beside its controls. The rotatable previews accept pointer dragging and arrow keys. Expanded previews support up to 2.5× magnification, horizontal rotation and vertical panning. On narrow screens stack the controls and preserve scrolling.
-- Use a single active route in the inset and the full side view. Maintain sprite baselines when switching paths and crop around the duel in portrait. Sightseeing offers a 1–3× crop, four viewpoints and three lighting presets. Keep photography controls outside the exported image.
+- Use a single active route in the inset and the full side view. Maintain sprite baselines when switching paths and crop around the duel in portrait. Sightseeing offers a 1–3× crop, four permanent viewpoints, a lighthouse viewpoint and three lighting presets. Keep photography controls outside the exported image.
+
+- On the breakwater, distinguish the orange edge of an incoming attack from the turquoise foam, ward and engraved weapon. Mirror the warning geometry on the chart and show a short dodge cue below the boss meter. Preserve the character's outline under the wings.
+- Keep the lighthouse, dragon and engraving controls together. Different icons and names distinguish glass from scales. Show the preview level separately from the owned level. A compact first view on a portrait screen keeps the primary action in reach.
 
 ## Classic game
 

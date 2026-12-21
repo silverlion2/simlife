@@ -10,9 +10,11 @@ const Expedition = (() => {
     document.getElementById("loadingVista"),
     load("assets/frost/mine.png"),
     load("assets/frost/stars.png"),
+    load("assets/frost/strait.png"),
   ];
   const sheet = load("assets/frost/knights.png"),
-    company = load("assets/frost/company.png");
+    company = load("assets/frost/company.png"),
+    drakes = load("assets/frost/drakes.png");
   const tau = Math.PI * 2;
   const clamp = (n) => Frost.clamp(n, 0, 1);
   // Atlas rectangles followed by the ankle midpoint. All poses share a single scale.
@@ -47,8 +49,97 @@ const Expedition = (() => {
     [962, 642, 282, 329, 1089, 956],
     [1247, 656, 372, 315, 1386, 951],
   ];
-  const baseLine = [402, 356, 373];
-  const names = ["游魂斥候", "黑铁守卫", "星殿遗魂"];
+  const baseLine = [402, 356, 373, 362];
+  const names = ["游魂斥候", "黑铁守卫", "星殿遗魂", "潮翼幼龙"];
+  // The shoulder is the flight anchor. The wings may extend above or below
+  // this point. Two of the strike frames share a gutter with the next tail.
+  const wings = [
+    [0, 0, 507, 500, 209, 303],
+    [507, 0, 511, 500, 714, 293],
+    [1019, 0, 517, 504, 1238, 268],
+    [12, 509, 475, 502, 201, 809],
+    [435, 635, 590, 355, 702, 823],
+    [1025, 522, 511, 485, 1230, 808],
+  ];
+  function fly(c, x, y, t, phase, walk, boss) {
+    const up = (Math.cos(t * 10.3) + 1) / 2;
+    const wing = up > 0.7 ? 0 : up < 0.24 ? 2 : 1;
+    const index = walk || phase < 0.124 || phase > 0.84 ? wing : phase < 0.34 ? 3 : phase < 0.55 ? 4 : 5;
+    const [sx, sy, w, h, ax, ay] = wings[index];
+    const strike = index === 4 ? Math.sin(((phase - 0.34) / 0.21) * Math.PI) : 0;
+    const px = x + (boss ? 36 : 20) - strike * 26;
+    const py = y - (boss ? 122 : 105) + Math.sin(t * 5.15) * 6 + strike * 7;
+    c.fillStyle = "#04142477";
+    c.beginPath();
+    c.ellipse(px, y, 74, 7, 0, 0, tau);
+    c.fill();
+    c.save();
+    c.translate(px, py);
+    const scale = boss ? 0.513 : 0.423;
+    c.scale(scale, scale);
+    if (index === 3 || index === 4) {
+      c.beginPath();
+      if (index === 3) {
+        c.moveTo(-ax, -ay);
+        c.lineTo(434 - ax, -ay);
+        c.lineTo(434 - ax, 803 - ay);
+        c.lineTo(495 - ax, 814 - ay);
+        c.lineTo(495 - ax, 1024 - ay);
+        c.lineTo(-ax, 1024 - ay);
+      } else {
+        c.moveTo(438 - ax, -ay);
+        c.lineTo(1025 - ax, -ay);
+        c.lineTo(1025 - ax, 1024 - ay);
+        c.lineTo(498 - ax, 1024 - ay);
+        c.lineTo(498 - ax, 808 - ay);
+        c.lineTo(438 - ax, 805 - ay);
+      }
+      c.closePath();
+      c.clip();
+    }
+    c.drawImage(drakes, sx, sy, w, h, sx - ax, sy - ay, w, h);
+    c.restore();
+    if (index === 3) light(c, px - 154 * scale, py - 141 * scale, 17 + phase * 60, "#16d8dc", 0.85);
+    if (index === 4) {
+      const q = (phase - 0.34) / 0.21;
+      const x0 = px - 240 * scale,
+        y0 = py - 70 * scale;
+      light(c, x0, y0, 32, "#55edff", 0.78);
+      for (let i = 0; i < 5; i++) {
+        const a = (q + i * 0.2) % 1;
+        light(c, x0 - a * 88, y0 + a * (40 + 8 * Math.sin(t * 19 + i)), (1 - a) * 23 + 7, "#0ddfc8", 0.88);
+      }
+    }
+  }
+  function foam(c, t, pan, mini) {
+    const lx = 1030 - pan,
+      ly = 48;
+    light(c, lx, ly, 55 + 38 * (0.5 + 0.5 * Math.cos(t * 2.03)), "#ffbd61", 0.76);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = "#64fdf2";
+    for (let i = 0; i < (mini ? 35 : 122); i++) {
+      const u = (i * 0.1643 + t * (0.28 + (i % 6) * 0.066)) % 1;
+      const v = Math.sin(Math.PI * u);
+      c.globalAlpha = v * 0.51;
+      const x = ((i * 51.177) % 1240) + Math.sin(i * 14.1) * u * 31 - pan;
+      if (x > 198 && x < 1000) continue;
+      const y = 349 - v * (11 + 21 * Math.sin(i * 4.6)) * 2;
+      c.fillRect(x, y, 1 + (i % 3), 1 + (i % 2));
+    }
+    c.strokeStyle = "#bfebff";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.globalAlpha = 0.27;
+    for (let i = 0; i < (mini ? 29 : 120); i++) {
+      const y = (i * 71.1 + t * (223 + (i % 11) * 16)) % 480;
+      const x = ((i * 185.73) % 1382) - y * 0.32;
+      c.moveTo(x, y);
+      c.lineTo(x - 2, y + 6);
+    }
+    c.stroke();
+    c.restore();
+  }
   function light(c, x, y, r, color, intensity = 1) {
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -173,7 +264,7 @@ const Expedition = (() => {
   function air(c, route, t) {
     c.save();
     c.globalCompositeOperation = "lighter";
-    const color = ["#96eff3", "#ff862f", "#d6adff"][route];
+    const color = ["#96eff3", "#ff862f", "#d6adff", "#61e8eb"][route];
     c.fillStyle = color;
     for (let i = 0; i < 84; i++) {
       const speed = 0.51 + ((i * 67) % 120) * 0.008;
@@ -199,7 +290,7 @@ const Expedition = (() => {
     const c = canvas.getContext("2d"),
       k = s.tick,
       l = s.laps;
-    const route = s.route,
+    const route = Frost.route(s),
       image = backgrounds[route],
       boss = l % 5 === 4;
     if (!mini) canvas.dataset.progress = String(k);
@@ -227,6 +318,7 @@ const Expedition = (() => {
     c.imageSmoothingQuality = "high";
     c.clearRect(0, 0, 1200, 480);
     if (image.naturalWidth) c.drawImage(image, -a * 40, 0, 1240, 480);
+    if (route === 3) foam(c, t, a * 40, mini);
     air(c, route, t);
     if (s.party >= 4) ally(c, true, x - 236, y - 5, ex, t, phase, walk);
     if (s.party >= 2) ally(c, false, x - 124, y - 2, ex, t, phase, walk);
@@ -261,21 +353,29 @@ const Expedition = (() => {
       const fade = clamp((0.92 - k) / 0.06);
       c.save();
       c.globalAlpha = fade;
-      sprite(c, frame, ex + recoil, y, boss ? 1.57 : 1.12, -1);
+      if (route === 3) fly(c, ex + recoil, y, t, enemy, walk, boss);
+      else sprite(c, frame, ex + recoil, y, boss ? 1.57 : 1.12, -1);
       c.restore();
       if (!walk) {
-        slash(c, ex, y - 65, (enemy - 0.39) / 0.33, "#ff6327", false);
+        if (route !== 3) slash(c, ex, y - 65, (enemy - 0.39) / 0.33, "#ff6327", false);
         slash(c, hx, y - 59, (phase - 0.297) / 0.31, "#ffa530", true);
         burst(c, ex - 49, y - 68, (phase - 0.34) / 0.4, "#ffb13c");
       }
-      const top = y - (boss ? 222 : 167);
+      const top = route === 3 ? (boss ? 86 : 111) : y - (boss ? 222 : 167);
       c.fillStyle = "#0b0a0ce8";
       c.fillRect(ex - 72, top, 144, 14);
       c.fillStyle = "#75604c";
       c.fillRect(ex - 69, top + 3, 138, 8);
       c.fillStyle = boss ? "#ff8137" : "#e1463b";
       c.fillRect(ex - 69, top + 3, 138 * (1 - hit / 4), 8);
-      text(c, boss ? "熔甲魔将" : names[route], ex, top - 9, compact ? 26 : 22, boss ? "#ffce7f" : "#fff3d2");
+      text(
+        c,
+        boss ? (route === 3 ? "深海翼龙" : "熔甲魔将") : names[route],
+        ex,
+        top - 9,
+        compact ? 26 : 22,
+        boss ? "#ffce7f" : "#fff3d2",
+      );
       if (!walk && phase > 0.36) {
         const q = (phase - 0.36) / 0.64;
         c.globalAlpha = clamp(2 - 2 * q);
@@ -285,7 +385,14 @@ const Expedition = (() => {
     } else {
       const v = (k - 0.92) / 0.08;
       burst(c, ex, y - 80, v, "#ffab29");
-      text(c, "击破", ex, y - 102 - v * 39, 32, "#ffd478");
+      text(
+        c,
+        route === 3 ? "潮晶 ＋" + (boss ? 3 : 1) : "击破",
+        ex,
+        y - 102 - v * 39,
+        32,
+        route === 3 ? "#a6ffeb" : "#ffd478",
+      );
     }
     if (!mini) {
       c.fillStyle = "#0a101ba9";
@@ -301,7 +408,13 @@ const Expedition = (() => {
       );
       text(
         c,
-        s.paused ? "已休整" : boss ? "首领战 · 额外符文" : "自动战斗",
+        s.paused
+          ? "已休整"
+          : route === 3
+            ? "潮晶  " + s.tide.glass + "　·　" + (boss ? "首领战" : "自动战斗")
+            : boss
+              ? "首领战 · 额外符文"
+              : "自动战斗",
         1181 - skip,
         35,
         compact ? 27 : 23,
@@ -320,6 +433,6 @@ const Expedition = (() => {
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     canvas.dataset.route = String(route);
   };
-  paint.ready = () => Promise.all([...backgrounds, sheet, company].map((image) => image.decode()));
+  paint.ready = () => Promise.all([...backgrounds, sheet, company, drakes].map((image) => image.decode()));
   return paint;
 })();

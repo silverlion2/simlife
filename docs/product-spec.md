@@ -83,7 +83,7 @@ The release is considered fully playable when:
 
 ## Frost Harbor edition • 烬誓：霜港
 
-The new default game uses one persistent harbor shared by a manually controlled 3D action RPG and a concurrent 2D expedition. The player places and styles buildings, upgrades gear and skills, clears three bosses, then repeats harder expeditions. The side party earns building supplies and runes while the player hunts equipment and cores. The original Hearthbyte game remains available at classic.html with its existing storage.
+The new default game uses one persistent harbor shared by a manually controlled 3D action RPG and a concurrent 2D expedition. The player places and styles buildings, upgrades gear and skills, defeats three guardians and a flying sea dragon, then repeats harder encounters. The side party earns building supplies and runes while the player hunts equipment and cores. The original Hearthbyte game remains available at classic.html with its existing storage.
 
 A separate portable showcase opens above an 18-building city and lets players try the advanced knight and concurrent party immediately. It keeps its own progress, can be reset, and leaves the regular three-building start intact.
 
@@ -95,4 +95,12 @@ A separate portable showcase opens above an 18-building city and lets players tr
 - Preview changes to the knight and compare item stats before equipping. Preserve the four equipment slots, drop table and save key across rendering updates.
 - Recognize the three sanctuaries by the forest antlers, forge wheel and frost star. Enemies carry matching armor. The growing danger ring, ice around a rooted enemy and boss health meter reflect current combat state.
 - Show the active supply route in the live inset. Outfitting the party brings in an archer at level 2 and an arcanist at level 4. This presentation uses the same elapsed time that grants the supplies.
-- In sightseeing mode the player can pan a magnified city, compare lighting at four viewpoints and export the current scene without interface controls. Leaving restores normal lighting. Image exports remain local.
+- In sightseeing mode the player can pan a magnified city, compare lighting at four viewpoints plus a fifth when the beacon is built and export the current scene without interface controls. Leaving restores normal lighting. Image exports remain local.
+- At the northern pier, allow the player to spend sea-route glass and a soul core without replacing a building. After the court and the first beacon, open the dragon encounter at the breakwater. Dragon scales and glass improve the tower and the third melee strike. Both upgrades have three levels and share three color choices.
+- Offer a local export and a confirmed restore. Separate full campaign and showcase files. A player can cancel the comparison or roll back the last successful import.
+- Let players move a building onto a free site or trade locations without paying or losing customization. Show the post-move miniature layout, trade links and projected bonus changes before asking for confirmation. The expedition settles these bonuses online and offline.
+- Allow a player to pin loot, compare equipped and preview stats, filter by slot, and confirm a receipt for single or batch salvage. Protect pinned pieces from automatic replacement.
+- Reuse boss victories at thresholds of 1, 3 and 6 for four collectible medals. One active medal changes the combat style. Choosing a different medal requires returning to the harbor. Show triggered effects in combat and their count in the result.
+- Support independent controls for sound effects and music. Transition between the harbor, side expedition, dungeon and breakwater themes. Suspend the music in hidden tabs.
+- Let a player compare the next hour on each expedition route without leaving the active route. Show recently deposited offline supplies, a separate current session tally and the party's contribution to a dungeon result.
+- In the portable showcase, open the adventure guide from the initial island view. Let players inspect, accept or cancel a previously earned level 10 kit with a rank-three beacon, then restore the earlier demo progress.

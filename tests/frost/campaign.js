@@ -64,9 +64,66 @@ function progress() {
   while (g.task[3]) g.claim();
   for (let i = 0; i < 3; i++) g.forge(0);
   s.mini = true;
-  s.time = time + 2900000;
+  // Discover the strait and build its lighthouse using normal expedition income.
+  assert(g.setRoute(3));
+  g.advance(time + 2980000);
+  assert(g.improveTide("tower"));
+  s.time = time + 2980000;
   assert.deepEqual(s, load(JSON.stringify(s), s.time));
 
   return s;
 }
 module.exports = progress;
+
+// Reach the last two lighthouse forms with actual victories. Useful for
+// photo regression and inspecting a tower that cannot be built at day one.
+module.exports.seasoned = function seasoned(level = 3) {
+  assert([1, 2, 3].includes(level));
+  const s = progress();
+  let seed = 456,
+    time = s.time;
+  const g = new World(
+    s,
+    () => {},
+    () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
+  );
+  const { tidePlans } = require("../../js/frost/model");
+  for (const kind of ["crest", "tower", "crest", "tower", "crest"]) {
+    const t = s.tide;
+    if (t[kind] >= level) continue;
+    const plan = tidePlans[kind][t[kind]];
+    while (t.scales < plan.scales) {
+      assert(g.enter(3, t.kills + 1));
+      for (let j = 0; j < 4800 && !g.result; j++) {
+        const h = g.h;
+        if (h.hp < g.attributes.hp * 0.54 && h.pots) g.use(5);
+        if (g.nearest(h, 4)) g.use(1);
+        g.use(3);
+        g.use(2);
+        g.use(0);
+        g.step(0.025);
+        g.advance((time += 25));
+      }
+      assert.equal(g.result, "victory");
+      g.home();
+    }
+    g.advance((time += 152000));
+    assert(g.improveTide(kind));
+  }
+  assert.equal(s.tide.tower, level);
+  assert.equal(s.tide.crest, level);
+  assert.deepEqual(s, load(JSON.stringify(s), s.time));
+  return s;
+};
+
+// Recreate the recorded character via the same style and medal commands as
+// in the harbor. The regular campaign never embeds this showcase preset.
+module.exports.elite = function elite() {
+  const character = module.exports.seasoned(3);
+  const game = new World(character);
+  assert(game.dye(2));
+  assert(game.equipSigil(1));
+  game.salvage(-1);
+  assert(character.bag.length < 36);
+  return character;
+};
