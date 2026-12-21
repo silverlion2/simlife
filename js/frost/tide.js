@@ -62,7 +62,7 @@ const FrostTide = (() => {
     const plan = Frost.tidePlans[kind][target];
     const preview = { ...t };
     const style = Art.beaconFinishes[t.style];
-    const swatches = `<div class="dye-list" aria-label="灯火与盔甲配色">${Frost.styles
+    const swatches = `<div class="dye-list" role="group" aria-label="灯火与盔甲配色">${Frost.styles
       .map((name, i) => {
         const color = Art.beaconFinishes[i].light.toString(16).padStart(6, "0");
         return `<button data-act="dye:${i}" aria-pressed="${t.style === i}" style="--dye:#${color}"><i></i>${name}</button>`;

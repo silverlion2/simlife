@@ -101,7 +101,7 @@ const FrostDistrict = (() => {
       `<div class="district">
       <div class="district-map">
         <div class="avenue">${compass}</div>
-        <div class="quarter gateway" ${at(65.5, 30)} aria-label="秘境之门"><i></i><span>秘境之门</span></div>
+        <div class="quarter gateway" ${at(65.5, 30)}><i aria-hidden="true"></i><span>秘境之门</span></div>
         ${tiles}${lines}
       </div>
       <section class="trade-ledger">

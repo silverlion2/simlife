@@ -100,6 +100,7 @@ async function main() {
     await press("Escape");
     await page.tap("#objective");
     assert.equal(await page.textContent("#title"), "潮汐灯塔");
+    assert(await page.getByRole("group", { name: "灯火与盔甲配色" }).isVisible());
     await checkPanel();
     assert(await page.isDisabled('[data-act="improve:tower"]'));
     await shot("old-save");
@@ -156,6 +157,7 @@ async function main() {
     await click("report");
     assert.match(await page.textContent(".report-tabs .active"), /本场支援/);
     await page.waitForSelector("#supplyReport tbody");
+    assert.equal(await page.getAttribute("#ward", "role"), "img");
     await shot("support");
     await press("Escape");
     await press("Escape");
@@ -255,6 +257,7 @@ async function main() {
     await click("parcel:1");
     await click("parcel:7");
     assert.equal(await page.textContent(".trade-revenue span"), "4 条商路");
+    assert.equal(await page.textContent(".district-map .gateway"), "秘境之门");
     assert.deepEqual((await save()).buildings, old.buildings);
     await press("Escape");
     await ready();
