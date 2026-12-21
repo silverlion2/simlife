@@ -1,5 +1,19 @@
 # the-game Release Checklist
 
+## Frost Harbor
+
+- Capture the packaged web game in an isolated profile with `npm run capture:frost`. Review the initial game separately from the advanced test campaign. Compare boss equipment, portal previews and route transitions.
+
+- Run `npm run sop:doctor`, then `npm run sop:check` and `npm run sop:release` with Chromium and a display. Check the current audit results independently of the historical checklist below.
+- Run `npm run test:frost:portable` to exercise the bundled file over a temporary loopback server. Check local file access separately on target systems because browser policy can disable it.
+- Run `npm run test:frost:showcase` to exercise the playable city tour and verify the two save slots on one origin. Keep the showcase HTML separate from the default static site.
+- Review the current save through the raised city view, street, dock and whole-island cameras. Check camera limits and portrait input. Confirm that downloaded scenery matches the selected crop and lighting without HUD controls.
+- Package the allowlist in `scripts/build-frost.js` for web delivery. Keep the Three.js license. Serve `index.html` at a stable HTTPS origin and keep the previous bundle available for rollback. Test that origin with `node tests/frost/browser.js <url>` using an isolated test profile. Verify accelerated graphics on the target device.
+- Test unpacked desktop candidates using `node tests/frost/electron.js <executable>`. The Windows installer lifecycle below tests the classic journey through `--classic`. Retest Frost Harbor on Windows before distributing a Windows build. Resolve the repository license conflict documented in `docs/asset-provenance.md` before public distribution.
+
+## Classic game history
+
+
 ## Automated gates
 
 - [x] `npm run sop:doctor` runs from the pinned local `web-sop` 1.0.0 tool with the configured hard typecheck gate and no typecheck warning.

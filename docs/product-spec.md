@@ -80,3 +80,19 @@ The release is considered fully playable when:
 - Closing, backgrounding, or retrying renderer recovery makes a best-effort save without leaving a partial slot/index transaction.
 - The Electron runtime boots and renders with network access disabled.
 - Desktop and mobile screenshots show a readable world, objective, needs, and controls without blocking the central playfield.
+
+## Frost Harbor edition • 烬誓：霜港
+
+The new default game uses one persistent harbor shared by a manually controlled 3D action RPG and a concurrent 2D expedition. The player places and styles buildings, upgrades gear and skills, clears three bosses, then repeats harder expeditions. The side party earns building supplies and runes while the player hunts equipment and cores. The original Hearthbyte game remains available at classic.html with its existing storage.
+
+A separate portable showcase opens above an 18-building city and lets players try the advanced knight and concurrent party immediately. It keeps its own progress, can be reset, and leaves the regular three-building start intact.
+
+### Visual and interaction goals
+
+- Allow the player to inspect a boss before committing to combat and enlarge the running party view. Keep the progress clock shared across the regular view, the expanded view and the inset.
+
+- The city is one settlement with 19 fixed plots. It grows from a three-building save. Designs combine a building type, facade, roof color, optional side-wall decoration and orientation. The inspection camera can turn independently of the building.
+- Preview changes to the knight and compare item stats before equipping. Preserve the four equipment slots, drop table and save key across rendering updates.
+- Recognize the three sanctuaries by the forest antlers, forge wheel and frost star. Enemies carry matching armor. The growing danger ring, ice around a rooted enemy and boss health meter reflect current combat state.
+- Show the active supply route in the live inset. Outfitting the party brings in an archer at level 2 and an arcanist at level 4. This presentation uses the same elapsed time that grants the supplies.
+- In sightseeing mode the player can pan a magnified city, compare lighting at four viewpoints and export the current scene without interface controls. Leaving restores normal lighting. Image exports remain local.

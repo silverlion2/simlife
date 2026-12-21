@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>霜港 · 星芒罗盘</title>
+  <defs>
+    <radialGradient id="sea" fx=".32" fy=".28" r=".7">
+      <stop stop-color="#29869c"/><stop offset=".48" stop-color="#11405d"/>
+      <stop offset=".86" stop-color="#071221"/><stop offset="1" stop-color="#020409"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1=".12" y1=".06" x2=".72" y2="1">
+      <stop stop-color="#fff9c4"/><stop offset=".21" stop-color="#f0c57d"/>
+      <stop offset=".43" stop-color="#874522"/><stop offset=".64" stop-color="#f3d48d"/>
+      <stop offset=".87" stop-color="#af632b"/><stop offset="1" stop-color="#66331d"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".26" y1="0" x2=".77" y2=".98">
+      <stop stop-color="#fffde3"/><stop offset=".48" stop-color="#ffe9a8"/>
+      <stop offset="1" stop-color="#e59b36"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="1" y2="1">
+      <stop stop-color="#f5c269"/><stop offset=".42" stop-color="#cf762b"/>
+      <stop offset=".9" stop-color="#743116"/>
+    </linearGradient>
+    <linearGradient id="ruby" x1=".2" y1=".05" x2=".64" y2="1">
+      <stop stop-color="#ffcb87"/><stop offset=".38" stop-color="#ff5127"/>
+      <stop offset=".72" stop-color="#ac0a19"/><stop offset="1" stop-color="#550923"/>
+    </linearGradient>
+    <g id="rose">
+      <path d="M128 7 154 103 233 128 154 153 128 249 102 153 23 128 102 103Z"/>
+    </g>
+    <g id="minor">
+      <path d="m128 39 18 89h-36z" fill="url(#face)"/>
+      <path d="m128 39 18 89h-18z" fill="url(#edge)"/>
+    </g>
+    <g id="pin">
+      <circle cx="128" cy="22" r="7" fill="#321910"/>
+      <circle cx="128" cy="21" r="5.8" fill="url(#bevel)"/>
+      <circle cx="126" cy="19" r="1.5" fill="#fff9d8"/>
+    </g>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="#06090f"/>
+  <circle cx="128" cy="127" r="114" fill="url(#sea)" stroke="url(#bevel)" stroke-width="7"/>
+  <circle cx="128" cy="127" r="100" fill="none" stroke="url(#bevel)" stroke-width="4"/>
+  <circle cx="128" cy="127" r="89" fill="none" stroke="#e6c282" stroke-width="9" stroke-dasharray="2 9.65" opacity=".76"/>
+  <circle cx="128" cy="127" r="77" fill="none" stroke="#5fb7c5" stroke-width="2" opacity=".65"/>
+  <g transform="rotate(45 128 128)">
+    <use href="#minor"/><use href="#minor" transform="rotate(90 128 128)"/>
+    <use href="#minor" transform="rotate(180 128 128)"/><use href="#minor" transform="rotate(270 128 128)"/>
+    <use href="#pin"/><use href="#pin" transform="rotate(90 128 128)"/>
+    <use href="#pin" transform="rotate(180 128 128)"/><use href="#pin" transform="rotate(270 128 128)"/>
+  </g>
+  <use href="#rose" fill="#120e16" stroke="#120e16" stroke-width="10" stroke-linejoin="round"/>
+  <use href="#rose" fill="url(#face)"/>
+  <path fill="url(#edge)" d="M128 128V7l26 96ZM128 128h105l-79 25ZM128 128v121l-26-96ZM128 128H23l79-25Z"/>
+  <use href="#rose" fill="none" stroke="#ffda8a" stroke-width="2" stroke-linejoin="round"/>
+  <path fill="#241321" stroke="#632e21" stroke-width="4" d="m128 84 35 44-35 44-35-44Z"/>
+  <path fill="url(#ruby)" stroke="url(#face)" stroke-width="5" d="m128 91 28 37-28 37-28-37Z"/>
+  <path fill="#ff9a66" d="m128 96-11 32h-13Z"/>
+  <path fill="#ff653b" d="m128 160-11-32h-13Z"/>
+  <path fill="#890517" d="m128 96 11 32h13Z"/>
+  <path fill="#d81d24" d="m128 160 11-32h13Z"/>
+  <path fill="#ffe5b5" d="m124 109-5 13h-5Z"/>
+</svg>

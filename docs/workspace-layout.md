@@ -1,5 +1,23 @@
 # the-game Workspace Layout
 
+## Frost Harbor
+
+The default composition root is `index.html`. Use `classic.html` for the previous game or launch Electron with `--classic`. The two pages retain independent storage. The entries stay at repository root to preserve relative paths.
+
+| Path | Contents |
+|---|---|
+| `js/frost/` | Game rules, Three.js scene and models, combat effects, expedition and interface controllers |
+| `css/frost.css`, `assets/frost/` | Responsive overlays, local art, material sheets and transparent sprite atlases |
+| `vendor/three-180.min.js`, `vendor/three.LICENSE.txt` | Offline Three.js distribution and license |
+| `build/frost.svg`, `scripts/build-frost-icon.js` | Original compass and browser / desktop icon generator |
+| `scripts/build-frost.js` | Web distribution manifest and standalone builders for the normal and showcase campaigns |
+| `scripts/capture-frost.js`, `tests/frost/campaign.js` | Live gameplay capture and reproducible campaign fixture |
+| `tests/frost/` | Model, browser, portable HTML and desktop smoke tests |
+| `dist/`, `artifacts/` | Ignored release outputs and verification evidence |
+
+## Classic game
+
+
 ## Detected contract
 
 - Workspace kind: `single`

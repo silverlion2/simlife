@@ -45,6 +45,7 @@ function createWindow() {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 720,
+    icon: process.argv.includes('--classic') ? undefined : path.join(__dirname, 'assets', 'frost', 'compass.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -62,7 +63,7 @@ function createWindow() {
 
   const testRenderer = process.env.SIMLIFE_TEST_RENDERER;
   const loadOptions = testRenderer ? { query: { renderer: testRenderer } } : undefined;
-  mainWindow.loadFile('index.html', loadOptions);
+  mainWindow.loadFile(process.argv.includes('--classic') ? 'classic.html' : 'index.html', loadOptions);
 }
 
 app.whenReady().then(() => {

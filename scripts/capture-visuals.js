@@ -64,7 +64,7 @@ async function closePanel(page) {
 
   try {
     app = await electron.launch({
-      args: [root],
+      args: ["--classic", root],
       env: { ...process.env, SIMLIFE_TEST_USER_DATA: userData },
     });
     const page = await app.firstWindow({ timeout: 60000 });

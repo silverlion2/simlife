@@ -1,0 +1,1311 @@
+"use strict";
+const FrostView = (() => {
+  const T = THREE,
+    pi = Math.PI,
+    tau = pi * 2;
+  const v = new T.Vector3();
+  const { release } = Art;
+  function circle(r, color, weight = 0.045, opacity = 0.95) {
+    const g = new T.RingGeometry(r - weight, r, 72);
+    const m = new T.Mesh(
+      g,
+      new T.MeshBasicMaterial({ color, transparent: true, opacity, side: T.DoubleSide, depthWrite: false }),
+    );
+    m.rotation.x = -pi / 2;
+    return m;
+  }
+  // The cached pass carries a half-alpha tag for open water. Keep only a
+  // sparse list of unoccluded positions and return the backdrop to opaque.
+  function reflections(pixels, w, h) {
+    const stride = 38,
+      glints = [],
+      rand = Art.random(125);
+    const water = (i) => pixels[i] === 127 || pixels[i] === 128;
+    for (let y = 3; y < h - 3; y += stride) {
+      for (let x = 6; x < w - 6; x += stride) {
+        const u = x + Math.floor(rand() * stride),
+          v = y + Math.floor(rand() * stride);
+        if (u > w - 7 || v > h - 4) continue;
+        const i = (v * w + u) * 4 + 3;
+        if (water(i) && water(i - 24) && water(i + 24) && water(i - 8 * w) && water(i + 8 * w)) {
+          glints.push([u, v, rand() * tau, 0.95 + rand() * 1.38, rand()]);
+        }
+      }
+    }
+    return glints;
+  }
+  return class View {
+    constructor(game, canvas, overlay, showcase = false) {
+      this.game = game;
+      const context = canvas.getContext("webgl2", {
+        powerPreference: "high-performance",
+        alpha: true,
+        antialias: true,
+      });
+      if (!context) throw Error("WebGL 2 unavailable");
+      this.gl = new T.WebGLRenderer({ canvas, context, alpha: true, powerPreference: "high-performance" });
+      const gl = this.gl.getContext(),
+        info = gl.getExtension("WEBGL_debug_renderer_info");
+      this.software =
+        !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+      Art.configure(this.software);
+      this.surfaces = new Map();
+      this.qualityKey = showcase ? "frost.showcase.quality" : "frost.quality";
+      this.quality = showcase ? "fine" : "auto";
+      try {
+        const q = localStorage.getItem(this.qualityKey);
+        if (q === "fast" || q === "fine" || q === "auto") this.quality = q;
+      } catch {}
+      Art.detail = this.quality;
+      if (this.software) {
+        this.backdrop = document.createElement("canvas");
+        this.backdrop.id = "backdrop";
+        this.backdrop.setAttribute("aria-hidden", "true");
+        this.backdrop.style.cssText = "position:fixed;inset:0;pointer-events:none;transform-origin:top left";
+        canvas.before(this.backdrop);
+        this.gl.setClearColor(0, 0);
+      }
+      this.gl.shadowMap.enabled = true;
+      this.gl.shadowMap.autoUpdate = !this.software;
+      this.gl.shadowMap.type = this.software ? T.BasicShadowMap : T.PCFShadowMap;
+      this.overlay = overlay;
+      this.ctx = overlay.getContext("2d");
+      this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 105);
+      this.cast = new T.Raycaster();
+      this.floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
+      this.build = false;
+      this.vantage = 0;
+      this.mood = 0;
+      this.lens = { mag: 1, x: 0, y: 0 };
+      this.t = 0;
+      this.focus = { x: 0, z: 0 };
+      this.selected = -1;
+      this.resize();
+      this.reset();
+    }
+    resize() {
+      this.w = innerWidth;
+      this.h = innerHeight;
+      const ratio = Math.min(2, Math.max(1.25, devicePixelRatio), Math.sqrt(4147200 / (this.w * this.h)));
+      const pixels = this.w * this.h;
+      const target =
+        this.quality === "fast"
+          ? 0.75
+          : this.quality === "fine"
+            ? Math.max(1.5, ratio)
+            : this.software
+              ? Math.min(ratio, Math.max(1, Math.sqrt(990000 / pixels)))
+              : ratio;
+      const budget =
+        this.quality === "fast"
+          ? 1048576
+          : this.quality === "fine"
+            ? 5760000
+            : this.software
+              ? 2200000
+              : 4147200;
+      this.gl.setPixelRatio(Math.min(target, Math.sqrt(budget / pixels)));
+
+      this.surfaces.clear();
+      this.inspection?.resize();
+      this.gl.setSize(this.w, this.h, false);
+      this.overlay.width = this.w * ratio;
+      this.overlay.height = this.h * ratio;
+      this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    qualityMode(index) {
+      const q = ["fast", "auto", "fine"][index];
+      if (!q || q === this.quality) return;
+      this.quality = q;
+      Art.detail = q;
+      try {
+        localStorage.setItem(this.qualityKey, q);
+      } catch {}
+      const resolution = q === "fast" ? 768 : q === "fine" ? 2048 : this.software ? 1280 : 1536;
+      this.sun.shadow.mapSize.set(resolution, resolution);
+      this.sun.shadow.dispose();
+      this.sun.shadow.map = null;
+      this.gl.shadowMap.needsUpdate = true;
+      this.resize();
+    }
+    reset() {
+      if (this.scene) {
+        this.mirror?.dispose();
+        this.mirror = null;
+        release(this.scene);
+        this.hero = null;
+        this.houses = this.chimneys = this.people = null;
+        this.trees = null;
+
+        this.sun.shadow.dispose();
+        this.scene.environment?.dispose();
+      }
+      const zone = this.game.zone,
+        town = this.game.town;
+      this.planSignature = "";
+      this.units = new Map();
+      this.items = new Map();
+      this.lootLabels = [];
+      this.fx = [];
+      this.text = [];
+      this.gate = null;
+      this.scene = new T.Scene();
+      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95][zone + 1];
+      this.scene.background = new T.Color(fog);
+      this.scene.fog = new T.Fog(fog, 34, 55);
+      this.sky = new T.HemisphereLight(0xa4c5ff, 0x795f5b, 1.29);
+      this.scene.add(this.sky);
+      const sun = (this.sun = new T.DirectionalLight(town ? 0xffdaaa : 0xbfd6ff, 1.93));
+      sun.position.set(-9, 15, 7);
+      sun.castShadow = true;
+      Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, far: 57 });
+      sun.shadow.camera.updateProjectionMatrix();
+      const size = this.quality === "fast" ? 768 : this.quality === "fine" ? 2048 : this.software ? 1280 : 1536;
+      sun.shadow.mapSize.set(size, size);
+      sun.shadow.normalBias = 0.027;
+      sun.shadow.bias = -0.00028;
+      this.scene.add(sun, sun.target);
+      this.gl.shadowMap.needsUpdate = true;
+      const rim = (this.rim = new T.DirectionalLight(0x83bcff, 1.46));
+      rim.position.set(1, 4, -7);
+      this.scene.add(rim);
+      this.landscape = new T.Group();
+      this.scene.add(this.landscape);
+      const terrain = Art.terrain(zone);
+      this.landscape.add(terrain);
+      this.seaTime = terrain.userData.seaTime;
+      this.water = terrain.userData.water;
+      this.shimmer = null;
+      this.lamps = [];
+      const light = (x, y, z, c, n, d) => {
+        const l = new T.PointLight(c, n, d, 1.65);
+        l.position.set(x, y, z);
+        this.scene.add(l);
+        return l;
+      };
+      if (town) {
+        this.gate = Art.gate();
+        this.landscape.add(this.gate);
+        this.scene.add(this.gate.userData.rotor);
+        this.gateLight = light(4.2, 2.2, -2.81, 0x12baff, 31, 6);
+        this.torch = light(-4.14, 1.84, 1.78, 0xff7223, 41, 7);
+        this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
+        for (const l of this.lamps) l.userData.strength = l.intensity;
+        this.city();
+      } else {
+        const color = [0x2dff97, 0xff4713, 0x339dff][zone];
+        for (const x of [-1, 1]) for (const z of [-1, 1]) light(x * 7, 2.4, z * 7, color, 52, 9);
+      }
+      this.weather = FrostFX.weather(zone, terrain.userData.firepots);
+      this.scene.add(this.weather);
+      this.light = light(0, 2, 1, 0xffeccf, 3.6, 4);
+      this.dress();
+      this.ring = circle(0.86, 0xffd47e, 0.033);
+      this.ring.position.y = 0.047;
+      this.scene.add(this.ring);
+      this.focus = { x: this.game.h.x, z: this.game.h.z };
+      this.cameraStep(1);
+    }
+    dress() {
+      if (this.hero) release(this.hero);
+      this.hero = Art.warrior(-1, -1, this.game.s.equip);
+      this.scene.add(this.hero);
+      this.hero.userData.pose(this.game.h, this.t);
+    }
+    city() {
+      this.planSignature = JSON.stringify(this.game.s.buildings);
+      this.gl.shadowMap.needsUpdate = true;
+      if (this.people) release(this.people);
+      this.people = Art.residents(this.game);
+      this.scene.add(this.people);
+      if (this.chimneys) release(this.chimneys);
+      this.chimneys = new T.Group();
+      this.scene.add(this.chimneys);
+      if (this.houses) release(this.houses);
+      if (this.trees) release(this.trees);
+      this.trees = Art.grove(this.game.s.buildings);
+      this.landscape.add(this.trees);
+
+      this.houses = new T.Group();
+      this.landscape.add(this.houses);
+      for (const b of this.game.s.buildings) {
+        const g = Art.house(b);
+        g.userData.site = b.site;
+        this.houses.add(g);
+        if (g.userData.flue) this.chimneys.add(FrostFX.smoke(g.localToWorld(g.userData.flue.clone())));
+      }
+      this.cityLight(this.mood);
+    }
+    adjustLens(magnification, dx = 0, dy = 0) {
+      const lens = this.lens;
+      lens.mag = Frost.clamp(magnification, 1, 3);
+      const bound = 0.5 - 0.5 / lens.mag;
+      lens.x = Frost.clamp(lens.x + dx, -bound, bound);
+      lens.y = Frost.clamp(lens.y + dy, -bound, bound);
+      this.cameraStep(1);
+    }
+    zoomAt(amount, x = 0.5, y = 0.5) {
+      const scale = this.lens.mag,
+        next = Frost.clamp(scale + amount, 1, 3);
+      const offset = 1 / scale - 1 / next;
+      this.adjustLens(next, (x - 0.5) * offset, (y - 0.5) * offset);
+    }
+    cityLight(index) {
+      this.mood = index;
+      const [hemi, base, ambient, sun, key, x, y, z, rim, fill, fog, lamps] = [
+        [0xa4c5ff, 0x795f5b, 1.29, 0xffdaaa, 1.93, -9, 15, 7, 0x83bcff, 1.46, 0x60788d, 1],
+        [0xc6e0ff, 0xd8ba99, 1.71, 0xffecbf, 2.79, 12, 16, 5, 0xadcfff, 1.07, 0xc3ddec, 0.24],
+        [0x6683bb, 0x695058, 0.79, 0x7da6fd, 0.93, -12, 13, -8, 0x668bcb, 1.12, 0x203252, 1.34],
+      ][index];
+      this.sky.color.set(hemi);
+      this.sky.groundColor.set(base);
+      this.sky.intensity = ambient;
+      this.sun.color.set(sun);
+      this.sun.intensity = key;
+      this.sun.position.set(x, y, z);
+      this.rim.color.set(rim);
+      this.rim.intensity = fill;
+      this.scene.fog.color.set(fog);
+      this.lampScale = lamps;
+      Art.spill.opacity = [0.32, 0.04, 0.57][index];
+      for (const l of this.lamps) l.intensity = l.userData.strength * lamps;
+      this.landscape.traverse((o) => {
+        if (!o.isSprite || !o.userData.isLamp) return;
+        o.material.opacity = 0.89 * lamps;
+      });
+      this.gl.shadowMap.needsUpdate = true;
+    }
+    // An orthographic reflection is independent of pan and magnification.
+    // Only rebuild for a new viewing direction, light rig or city layout.
+    reflectHarbor() {
+      if (!this.water) return;
+      const key = [this.quality, this.mood, this.build, this.vantage, this.planSignature].join("/");
+      if (this.water.key === key) return;
+      const { sea, reflection } = this.water;
+      const width = this.quality === "fast" ? 512 : this.quality === "fine" ? 1536 : 960;
+      if (!this.mirror) this.mirror = new T.WebGLRenderTarget(width, width * 0.75);
+      else this.mirror.setSize(width, width * 0.75);
+      const mirror = new T.OrthographicCamera(-44, 44, 33, -33, 0.1, 163);
+      const direction = this.camera.getWorldDirection(new T.Vector3());
+      const surface = sea.geometry.attributes.position.getY(0);
+      mirror.position.copy(direction).multiplyScalar(-78);
+      mirror.position.y = surface - mirror.position.y;
+      mirror.lookAt(0, surface, 0);
+      mirror.updateMatrixWorld();
+      reflection.mirrorMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
+      reflection.lampLight.value = this.lampScale;
+      const { scene, gl, landscape } = this;
+      const previous = gl.getRenderTarget(),
+        sky = scene.background,
+        visible = landscape.visible;
+      const { near, far } = scene.fog,
+        { autoUpdate, needsUpdate } = gl.shadowMap;
+      const hidden = scene.children.filter((o) => o !== landscape && !o.isLight && o.visible);
+      try {
+        scene.background = null;
+        scene.fog.near = 112;
+        scene.fog.far = 148;
+        landscape.visible = true;
+        sea.visible = false;
+        for (const o of hidden) o.visible = false;
+        gl.shadowMap.autoUpdate = false;
+        gl.shadowMap.needsUpdate = false;
+        gl.setRenderTarget(this.mirror);
+        gl.render(scene, mirror);
+        reflection.reflected.value = this.mirror.texture;
+        this.water.key = key;
+      } finally {
+        gl.setRenderTarget(previous);
+        for (const o of hidden) o.visible = true;
+        gl.shadowMap.autoUpdate = autoUpdate;
+        gl.shadowMap.needsUpdate = needsUpdate;
+        scene.background = sky;
+        scene.fog.near = near;
+        scene.fog.far = far;
+        sea.visible = true;
+        landscape.visible = visible;
+      }
+    }
+    // Export the actual city and current crop from the WebGL scene. A temporary
+    // target also gives the software path a full-resolution, depth-tested view.
+    photograph() {
+      if (!this.build || !this.vantage) throw Error("No city camera selected");
+      this.cameraStep(1);
+      this.reflectHarbor();
+      const ratio = Math.min(
+        Math.min(3840, this.gl.capabilities.maxTextureSize) / Math.max(this.w, this.h),
+        Math.sqrt(8294400 / (this.w * this.h)),
+      );
+      const w = Math.max(1, Math.floor(this.w * ratio)),
+        h = Math.max(1, Math.floor(this.h * ratio));
+      const sky = this.scene.background,
+        visible = this.landscape.visible;
+      const target = new T.WebGLRenderTarget(w, h, {
+        colorSpace: T.SRGBColorSpace,
+        samples: this.quality === "fine" ? Math.min(4, this.gl.capabilities.maxSamples) : 0,
+      });
+      const current = this.gl.getRenderTarget();
+      const data = new Uint8Array(w * h * 4);
+      try {
+        this.scene.background = this.scene.fog.color;
+        this.landscape.visible = true;
+        this.gl.shadowMap.needsUpdate = true;
+        this.gl.setRenderTarget(target);
+        this.gl.render(this.scene, this.camera);
+        this.gl.readRenderTargetPixels(target, 0, 0, w, h, data);
+      } finally {
+        this.gl.setRenderTarget(current);
+        target.dispose();
+        this.landscape.visible = visible;
+        this.scene.background = sky;
+      }
+      // WebGL readback starts at the lower left. PNG scanlines begin at the top.
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const stride = w * 4;
+      const line = new Uint8Array(stride);
+      for (let y = 0; y < Math.floor(h / 2); y++) {
+        const start = y * stride,
+          end = (h - 1 - y) * stride;
+        line.set(data.subarray(start, start + stride));
+        data.copyWithin(start, end, end + stride);
+        data.set(line, end);
+      }
+      for (let i = 3; i < data.length; i += 4) data[i] = 255;
+      const pixels = new ImageData(new Uint8ClampedArray(data.buffer), w, h);
+      canvas.getContext("2d", { alpha: false }).putImageData(pixels, 0, 0);
+      return new Promise((resolve, reject) =>
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG export failed")))),
+      );
+    }
+    clearStudio() {
+      if (this.inspection) {
+        release(this.inspection.scene);
+        this.inspection = null;
+      }
+    }
+    // Render the world meshes for the codex and the construction menu. Only
+    // keep the 2D impressions, never a second army of WebGL objects.
+    miniature(canvas) {
+      const boss = canvas.dataset.boss !== undefined;
+      const id = Number(boss ? canvas.dataset.boss : canvas.dataset.plan);
+      this.portraits ??= new Map();
+      const plan = boss
+        ? null
+        : this.game.s.buildings.find((b) => b.site === Number(canvas.dataset.site)) || {
+            site: 0,
+            type: id,
+            style: 0,
+            skin: Frost.plans[id].roof,
+            level: 1,
+            turn: 0,
+          };
+      const key = boss ? "guardian" + id : JSON.stringify(plan);
+      if (this.portraits.has(key)) {
+        canvas.getContext("2d").drawImage(this.portraits.get(key), 0, 0, canvas.width, canvas.height);
+        return;
+      }
+      const model = boss ? Art.warrior(2, id, [], true) : Art.house(plan);
+      if (boss)
+        model.userData.pose(
+          { x: 0, z: 0, angle: id === 0 ? -0.05 : -0.18, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 },
+          0.7,
+        );
+      model.position.set(0, 0, 0);
+      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff][id] : 0x82cfff;
+      const scene = this.studioScene(canvas, model, rim);
+      try {
+        const box = new T.Box3();
+        model.updateMatrixWorld(true);
+        model.traverse((o) => {
+          if (o.isMesh && o.castShadow) box.expandByObject(o, true);
+        });
+        const scale = boss ? 1.13 : 1.46;
+        const h = (box.max.y - box.min.y) * scale * 0.5,
+          w = (h * canvas.width) / canvas.height;
+        const center = (box.min.y + box.max.y) * 0.495;
+        const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
+        cam.position.set(0, center + (boss ? 2.78 : 8), 16);
+        cam.lookAt(0, center, 0);
+        this.studio.render(scene, cam);
+        canvas.getContext("2d").drawImage(this.studio.domElement, 0, 0);
+        // A detached copy holds no event handlers or parent dialog.
+        const impression = canvas.cloneNode(false);
+        impression.getContext("2d").drawImage(canvas, 0, 0);
+        if (this.portraits.size >= 32) this.portraits.delete(this.portraits.keys().next().value);
+        this.portraits.set(key, impression);
+      } finally {
+        release(scene);
+      }
+    }
+    studioScene(canvas, subject, rimColor = 0x82cfff) {
+      if (!this.studio) this.studio = new T.WebGLRenderer({ antialias: true, alpha: true });
+      if (this.studio.domElement.width !== canvas.width || this.studio.domElement.height !== canvas.height)
+        this.studio.setSize(canvas.width, canvas.height, false);
+      const scene = new T.Scene();
+      const sun = new T.DirectionalLight(0xffdfa9, 2.63);
+      const rim = new T.DirectionalLight(rimColor, 3.45);
+      sun.position.set(-3, 6, 5);
+      rim.position.set(2, 4, -5);
+      scene.add(subject, sun, rim, new T.HemisphereLight(0xd6e4ff, 0x6e5154, 1.52));
+      return scene;
+    }
+    preview(canvas, blueprint, equip = this.game.s.equip) {
+      this.clearStudio();
+      const figure = !blueprint;
+      const subject = figure ? Art.warrior(-1, -1, equip, true) : Art.house(blueprint);
+      if (figure)
+        subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
+      subject.position.set(0, 0, 0);
+      const scene = this.studioScene(canvas, subject);
+      const frame = new T.Box3();
+      subject.updateMatrixWorld(true);
+      subject.traverse((o) => {
+        if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
+      });
+      const radius = figure ? 1.248 : 4.07;
+      const foot = new Art.Form();
+      for (let j = 0; j < 3; j++) {
+        const d = 2 * radius * (1 - j * 0.038);
+        foot.rod(
+          j === 1 ? Art.alloy(0xb68b4f) : Art.tile(4, 0x88879a),
+          0,
+          (j - 2.64) * radius * 0.054,
+          0,
+          d,
+          radius * 0.061,
+          d,
+        );
+      }
+      foot.hoop(Art.alloy(0xb6995f), 0, -0.011, 0, radius * 0.872, radius * 0.009, pi / 2, 0, 0, 64);
+      scene.add(foot.bake());
+      const center = figure ? 1.336 : frame.max.y * 0.35;
+      const height = figure ? 3.488 : Math.max(9.45, frame.max.y + 3.28);
+      const h = height / 2,
+        w = (h * canvas.width) / canvas.height;
+      const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
+      cam.position.set(0, center + (figure ? 3 : 8.45), figure ? 12 : 16);
+      cam.lookAt(0, center, 0);
+      const initial = figure ? -0.36 : subject.rotation.y;
+      const dimensions = [canvas.width, canvas.height];
+      const lens = canvas.parentElement.querySelector(".studio-tools");
+      const readout = lens.querySelector("output");
+      let expanded = false,
+        zoom = 1,
+        offset = 0,
+        dragging = null;
+      // Keep the high-resolution stationary image, but avoid shading
+      // invisible subpixels during a drag on CPU-only WebGL.
+      const resolution = () => {
+        const factor = expanded
+          ? Math.max(1, Math.min(2, (canvas.clientHeight * Math.max(devicePixelRatio, 1.5)) / dimensions[1]))
+          : 1;
+        const height =
+          dragging && this.software
+            ? Math.min(
+                dimensions[1] * factor,
+                Math.max(320, Math.min(this.quality === "fine" ? 650 : 485, canvas.clientHeight)),
+              )
+            : dimensions[1] * factor;
+        const aspect = expanded
+          ? canvas.clientWidth / Math.max(canvas.clientHeight, 1)
+          : dimensions[0] / dimensions[1];
+        const width = Math.round(aspect * height);
+        if (canvas.width === width && canvas.height === Math.round(height)) return;
+        canvas.width = width;
+        canvas.height = Math.round(height);
+        this.studio.setSize(width, canvas.height, false);
+      };
+      const paint = (angle) => {
+        subject.rotation.y = angle;
+        // Keep camera pitch fixed. Translate the cropped view in the camera
+        // plane so the player can inspect the helmet or the base of a tower.
+        const limit = h * (1 - 1 / zoom);
+        offset = Frost.clamp(offset, -limit, limit);
+        const span = (h * canvas.width) / canvas.height;
+        Object.assign(cam, {
+          left: -span / zoom,
+          right: span / zoom,
+          top: h / zoom + offset,
+          bottom: -h / zoom + offset,
+        });
+        cam.updateProjectionMatrix();
+        this.studio.render(scene, cam);
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(this.studio.domElement, 0, 0);
+      };
+      const magnify = (step) => {
+        zoom = step ? Frost.clamp(zoom + step * 0.25, 1, 2.5) : 1;
+        if (!step) offset = 0;
+        readout.textContent = Math.round(zoom * 100) + "%";
+        lens.querySelector('[data-act="detail:-1"]').disabled = zoom === 1;
+        lens.querySelector('[data-act="detail:1"]').disabled = zoom === 2.5;
+        paint(subject.rotation.y);
+      };
+      this.inspection = {
+        scene,
+        turn: (d) => paint(subject.rotation.y + d),
+        magnify,
+        resize: () => {
+          if (expanded) {
+            resolution();
+            paint(subject.rotation.y);
+          }
+        },
+        enlarge: (active) => {
+          expanded = active;
+          resolution();
+          magnify(0);
+        },
+      };
+      canvas.onpointerdown = (e) => {
+        dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, base: subject.rotation.y, origin: offset };
+        canvas.setPointerCapture(e.pointerId);
+        if (this.software) {
+          resolution();
+          paint(subject.rotation.y);
+        }
+      };
+      canvas.onpointermove = (e) => {
+        if (dragging?.id !== e.pointerId) return;
+        offset = dragging.origin + (height * (e.clientY - dragging.y)) / (zoom * canvas.clientHeight);
+        paint(dragging.base + (tau * (e.clientX - dragging.x)) / (zoom * canvas.clientWidth));
+      };
+      canvas.onlostpointercapture = (e) => {
+        if (dragging?.id !== e.pointerId) return;
+        dragging = null;
+        if (this.inspection?.scene === scene && this.software) {
+          resolution();
+          paint(subject.rotation.y);
+        }
+      };
+      canvas.onwheel = (e) => {
+        if (!expanded || e.ctrlKey) return;
+        e.preventDefault();
+        magnify(-Math.sign(e.deltaY));
+      };
+      canvas.onkeydown = (e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          this.inspection.turn(e.key === "ArrowLeft" ? -0.34 : 0.34);
+        } else if (expanded) {
+          if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+            e.preventDefault();
+            offset += (height * (e.key === "ArrowUp" ? 0.093 : -0.093)) / zoom;
+            paint(subject.rotation.y);
+          } else if (["+", "=", "-", "0"].includes(e.key)) {
+            e.preventDefault();
+            magnify(e.key === "0" ? 0 : e.key === "-" ? -1 : 1);
+          }
+        }
+      };
+      paint(initial);
+    }
+    // On portrait screens the lower screen edge can reach behind the camera.
+    // Retreat along the view axis, preserving framing, ray picks and fog distance.
+    pullBack(camera, amount) {
+      if (amount <= 0) return;
+      camera.position.addScaledVector(v.setFromMatrixColumn(camera.matrixWorld, 2), amount);
+      camera.far = 105 + amount * 2;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      this.scene.fog.near += amount;
+      this.scene.fog.far += amount;
+    }
+    cameraStep(dt) {
+      const g = this.game,
+        b = this.build,
+        aspect = this.w / this.h;
+      if (this.vantage && b) {
+        // Fixed viewpoints share the city's geometry and current building data.
+        // Keep the harbor in frame on both portrait and wide screens.
+        const [x, y, z, dx, dy, dz, minH, minW] = [
+          [0, 1.6, 0.82, 15.5, 25, 22, 29.6, 48.6],
+          [-3.45, 1.92, -1.86, 10.8, 13.6, 22, 14.4, 22.6],
+          [17.83, 1.19, 1.64, 24, 17, 15, 20.5, 33.2],
+          [0, 1.77, 0, -9, 25, 32, 49.9, 73.8],
+        ][this.vantage - 1];
+        const h = Math.max(minH, minW / aspect) / 2,
+          w = h * aspect;
+        const cam = this.camera;
+        const { mag, x: u, y: v } = this.lens;
+        Object.assign(cam, {
+          left: -w / mag + 2 * w * u,
+          right: w / mag + 2 * w * u,
+          top: h / mag - 2 * h * v,
+          bottom: -h / mag - 2 * h * v,
+        });
+        cam.updateProjectionMatrix();
+        cam.position.set(x + dx, y + dy, z + dz);
+        cam.lookAt(x, y, z);
+        cam.updateMatrixWorld();
+        this.scene.fog.near = this.vantage === 4 ? 52 : 35;
+        this.scene.fog.far = this.vantage === 4 ? 98 : 73;
+        this.pullBack(cam, h * 1.85 - 17);
+        this.focus.x = 0;
+        this.focus.z = 0;
+        return;
+      }
+      const k = b ? 1 : 1 - Math.exp(-12 * dt);
+      const height = b
+        ? Math.max(35.8, 41 / aspect)
+        : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+      const h = height / 2,
+        w = h * aspect;
+      let tx = b ? 0 : g.h.x,
+        tz = b ? 1 : g.h.z;
+      const boss = g.enemies.find((e) => e.kind === 2);
+      if (!g.town && !boss) {
+        // Give central enemies headroom under the wave announcement. Limit
+        // the camera movement to keep the knight above the controls.
+        const pad = this.w <= 550 ? 132 : this.h <= 520 ? 64 : this.w <= 760 ? 76 : 103;
+        for (const e of g.enemies) {
+          if (Math.abs(e.x - g.h.x) > 2.94) continue;
+          const top = h + (e.z - g.h.z) * 0.621 - 1.514;
+          const shift = Frost.clamp((height * pad) / this.h - top, 0, height * 0.101);
+          tz = Math.max(-10.7, Math.min(tz, g.h.z - shift / 0.621));
+        }
+      }
+      if (boss) {
+        // Leave room for the crown and fixed health meter. Keep the player
+        // within the middle third even if the boss is across the court.
+        const dz = boss.z - g.h.z,
+          dx = boss.x - g.h.x;
+        const pad = this.w <= 550 ? 157 : this.h <= 520 ? 67 : 118;
+        const top = h + dz * 0.621 - 3.29;
+        const adjust = Frost.clamp((height * pad) / this.h - top, 0, height * 0.143);
+        tz = Frost.clamp(tz - adjust / 0.621, -10.7, 10.7);
+        tx += Frost.clamp(dx, -w * 0.29, w * 0.29) * Frost.clamp(((Math.abs(dx) - w * 0.48) / w) * 2, 0, 1);
+      }
+      this.focus.x += (tx - this.focus.x) * k;
+      this.focus.z += (tz - this.focus.z) * k;
+      const cam = this.camera;
+      Object.assign(cam, { top: h, bottom: -h, left: -w, right: w });
+      cam.updateProjectionMatrix();
+      const { x, z } = this.focus;
+      cam.position.set(x, b ? 31 : 19, z + (b ? 19.2 : 23));
+      cam.lookAt(x, b ? 0 : 0.77, z);
+      cam.updateMatrixWorld();
+      this.scene.fog.near = b ? 49 : 34;
+      this.scene.fog.far = b ? 68 : 55;
+      if (b) this.pullBack(cam, h * 0.84 - 12);
+    }
+    project(p, y = 0) {
+      v.set(p.x, y, p.z).project(this.camera);
+      return [((v.x + 1) * this.w) / 2, ((1 - v.y) * this.h) / 2];
+    }
+    point(x, y) {
+      this.cast.setFromCamera({ x: (x / this.w) * 2 - 1, y: 1 - (y / this.h) * 2 }, this.camera);
+      const p = this.cast.ray.intersectPlane(this.floor, new T.Vector3());
+      return { x: p.x, z: p.z };
+    }
+    siteAt(x, y) {
+      if (this.build) {
+        if (this.vantage) return -1;
+        const p = this.point(x, y);
+        return Frost.plots.findIndex(
+          (q) => q.need <= this.game.hall && Math.abs(p.x - q.x) < 3.25 && Math.abs(p.z - q.z) < 3.45,
+        );
+      }
+      this.point(x, y);
+      let id = -1,
+        depth = Infinity;
+      for (const house of this.houses?.children || []) {
+        if (!house.visible) continue;
+        house.updateWorldMatrix(true, true);
+        const hit = this.cast.intersectObjects(
+          house.children.filter((m) => m.isMesh && m.castShadow),
+          false,
+        )[0];
+        if (hit && hit.distance < depth) {
+          depth = hit.distance;
+          id = house.userData.site;
+        }
+      }
+      return id;
+    }
+    // Request exact mesh hits first, then allow a small screen-space margin
+    // for a finger. Depth wins between overlapping meshes, distance between
+    // neighbours. Spawn order and the zoom factor must not pick the target.
+    combatAt(x, y) {
+      for (const label of this.lootLabels) {
+        if (
+          Math.abs(label.x - x) <= label.w &&
+          Math.abs(label.y - y) <= label.h &&
+          this.game.drops.includes(label.item)
+        )
+          return label.item;
+      }
+      this.cast.setFromCamera({ x: (x / this.w) * 2 - 1, y: 1 - (y / this.h) * 2 }, this.camera);
+      let target = null,
+        depth = Infinity,
+        close = null,
+        nearest = 1;
+      const unit = this.h / (this.camera.top * 2);
+      for (const e of this.game.enemies) {
+        const boss = e.kind === 2;
+        const [u, v] = this.project(e, boss ? 1.82 : 1.02);
+        const dx = Math.abs(x - u),
+          dy = Math.abs(y - v);
+        if (dx > Math.max(42, unit * (boss ? 4.23 : 2.48)) || dy > Math.max(54, unit * (boss ? 3.01 : 2.24)))
+          continue;
+        const model = this.units.get(e);
+        if (model) {
+          const hit = this.cast.intersectObjects(
+            model.children.filter((o) => o.isMesh && o.castShadow),
+            false,
+          )[0];
+          if (hit && hit.distance < depth) {
+            depth = hit.distance;
+            target = e;
+          }
+        }
+        const r = Math.max(21, unit * (boss ? 1.02 : 0.59));
+        const d = Math.hypot(dx / r, dy / Math.max(25, unit * (boss ? 1.76 : 1.01)));
+        if (d < nearest) {
+          nearest = d;
+          close = e;
+        }
+      }
+      return target || close;
+    }
+    dropLabels() {
+      this.lootLabels = [];
+      const g = this.game,
+        c = this.ctx;
+      if (!g.drops.length) return;
+      const compact = this.w < 640 || this.h < 520;
+      const sz = compact ? 11 : 13,
+        h = compact ? 10 : 12;
+      const unit = this.h / (this.camera.top * 2),
+        labels = this.lootLabels;
+      const occupied = [g.h, ...g.enemies].map((p) => {
+        const boss = p.kind === 2;
+        const [x, y] = this.project(p, boss ? 2.08 : 1.19);
+        return { x, y, w: unit * (boss ? 1.05 : 0.633), h: unit * (boss ? 1.79 : 1.17) };
+      });
+      c.save();
+      c.font = "bold " + sz + "px 'Noto Serif CJK SC',serif";
+      c.lineWidth = 1;
+      const byValue = g.drops.slice().sort((a, b) => b.gear.tier - a.gear.tier);
+      for (const item of byValue) {
+        const [x, y] = this.project(item, 1.46);
+        if (x < 0 || x > this.w || y < 0 || y > this.h) continue;
+        const { name, tier } = item.gear;
+        const w = Math.ceil(c.measureText(name).width / 2) + 9;
+        const gap = 2 * h + 3;
+        const color = ["#e6decb", "#88d8ff", "#e4abff", "#ffb444"][tier];
+        const candidates = [
+          [0, 0],
+          [0, -gap],
+          [-w - 9, 0],
+          [w + 9, 0],
+          [0, -2 * gap],
+          [-w - 9, -gap],
+          [w + 9, -gap],
+          [0, unit * 1.52 + h],
+        ];
+        for (const [dx, dy] of candidates) {
+          const u = Math.round(Frost.clamp(x + dx, w + 2, this.w - w - 2)) + 0.5,
+            v = Math.round(y + dy) + 0.5;
+          if (v < h + 6 || v > this.h - h - 11) continue;
+          if (occupied.some((o) => Math.abs(o.x - u) < o.w + w + 3 && Math.abs(o.y - v) < o.h + h + 1))
+            continue;
+          const tag = { x: u, y: v, w, h, item };
+          occupied.push(tag);
+          labels.push(tag);
+          if (dx || dy) {
+            c.strokeStyle = color + "73";
+            c.beginPath();
+            c.moveTo(x, y + 0.387 * unit);
+            c.lineTo(u, v);
+            c.stroke();
+          }
+          c.fillStyle = "#070b12da";
+          c.strokeStyle = color + (tier > 1 ? "c9" : "75");
+          c.beginPath();
+          c.roundRect(u - w, v - h, w * 2, h * 2, 3);
+          c.fill();
+          c.stroke();
+          c.fillStyle = color;
+          c.fillText(name, u, v + sz * 0.378);
+          break;
+        }
+      }
+      c.restore();
+    }
+    timed(o, life, tick) {
+      this.scene.add(o);
+      this.fx.push({ o, life, age: 0, tick });
+    }
+    pulse(p, color, r) {
+      const ring = circle(1, color, 0.095);
+      ring.position.set(p.x, 0.085, p.z);
+      this.timed(ring, 0.46, (t) => {
+        ring.scale.setScalar(r * (1 - (1 - t) ** 3));
+        ring.material.opacity = 1 - t;
+      });
+    }
+    sparks(p, color, n) {
+      const pts = [],
+        speeds = [];
+      for (let i = 0; i < n; i++) {
+        pts.push(p.x, 0.9, p.z);
+        speeds.push((Math.random() - 0.5) * 6, Math.random() * 6, (Math.random() - 0.5) * 6);
+      }
+      const geo = new T.BufferGeometry(),
+        a = new T.Float32BufferAttribute(pts, 3);
+      geo.setAttribute("position", a);
+      const m = new T.Points(
+        geo,
+        new T.PointsMaterial({
+          color,
+          size: 4.8,
+          map: Art.haze,
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      this.timed(m, 0.44, (t) => {
+        for (let i = 0; i < pts.length; i += 3)
+          a.setXYZ(
+            i / 3,
+            pts[i] + speeds[i] * t,
+            0.8 + speeds[i + 1] * t - 4 * t * t,
+            pts[i + 2] + speeds[i + 2] * t,
+          );
+        a.needsUpdate = true;
+        m.material.opacity = 1 - t;
+      });
+    }
+    event(type, p) {
+      const h = this.game.h;
+      if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
+      if (type === "cast") FrostFX.cast(this, p);
+      if (type === "bolt") FrostFX.lightning(this, p);
+      if (type === "blast") {
+        FrostFX.eruption(this, p, false);
+        this.pulse(p, 0xff280d, p.r);
+        this.sparks(p, 0xff6229, 45);
+      }
+      if (type === "death" || type === "level") this.sparks(type === "level" ? h : p, 0xffb938, 28);
+      if (type === "hit" || type === "hurt") {
+        const a = type === "hurt" ? h : p.unit;
+        if (type === "hit" && p.crit) this.sparks(a, 0xffca47, 13);
+        this.text.push({
+          x: a.x,
+          z: a.z,
+          t: 0,
+          crit: p.crit,
+          side: ((this.text.length % 3) - 1) * 17,
+          s: type === "hurt" ? "−" + p : "" + p.n,
+          c: type === "hurt" ? "#ff7962" : p.crit ? "#ffd363" : "#fff7e0",
+        });
+      }
+    }
+    objects(dt) {
+      const g = this.game;
+      for (const [e, o] of this.units)
+        if (!g.enemies.includes(e)) {
+          release(o);
+          this.units.delete(e);
+        }
+      for (const e of g.enemies) {
+        if (!this.units.has(e)) {
+          const model = Art.warrior(e.kind, g.zone);
+          this.units.set(e, model);
+          this.scene.add(model);
+        }
+        const actor = this.units.get(e);
+        const rig = actor.userData;
+        rig.pose(e, this.t);
+        // The simulation also shortens frost on bosses and may cancel it on
+        // death. Never let a cosmetic timer outlive the actual control effect.
+        if (e.stun > 0) {
+          if (!rig.binding) {
+            rig.binding = FrostFX.binding();
+            rig.arrival = this.t;
+            actor.add(rig.binding);
+          }
+          rig.binding.scale.y = Frost.clamp(Math.min((this.t - rig.arrival) * 8, e.stun * 6), 0.05, 1);
+        } else if (rig.binding) {
+          release(rig.binding);
+          rig.binding = null;
+        }
+      }
+      const active = [...g.shots, ...g.danger, ...g.drops];
+      for (const [e, o] of this.items)
+        if (!active.includes(e)) {
+          release(o);
+          this.items.delete(e);
+        }
+      for (const p of active) {
+        if (!this.items.has(p)) {
+          const m = p.gear ? FrostFX.drop(p.gear) : p.r ? FrostFX.warning(p) : FrostFX.missile(p, g.zone);
+          this.scene.add(m);
+          this.items.set(p, m);
+        }
+        const m = this.items.get(p);
+        m.position.set(p.x, p.gear || p.r ? 0.065 : 0.95, p.z);
+        m.userData.animate?.(this.t);
+      }
+      this.fx = this.fx.filter((f) => {
+        f.age += dt;
+        if (f.age >= f.life) {
+          release(f.o);
+          return false;
+        }
+        f.tick(f.age / f.life);
+        return true;
+      });
+    }
+    draw(dt) {
+      this.t += dt;
+      const t = this.t,
+        g = this.game,
+        h = g.h;
+      this.cameraStep(dt);
+      this.hero.userData.pose(h, t);
+      this.hero.visible = this.ring.visible = !this.build;
+      this.light.position.set(h.x, 2.6, h.z + 1);
+      this.ring.position.set(h.x, 0.049, h.z);
+      if (g.town) {
+        this.gate.userData.spin(t);
+        this.seaTime.value = t;
+        // A foreground roof can cover the portal in an oblique city view.
+        const rotor = this.gate.userData.rotor;
+        const parent = this.software && this.vantage ? this.landscape : this.scene;
+        if (rotor.parent !== parent) parent.add(rotor);
+        // In a fixed software panorama include pedestrians in the depth-tested
+        // city pass. On the road and on GPU they are articulated each frame.
+        if (this.people.parent !== parent) parent.add(this.people);
+        if (!this.software || !this.vantage) this.people.userData.walk(t);
+        else if (this.needsBackdrop) this.people.userData.walk(1.7);
+        for (const smoke of this.chimneys.children) smoke.userData.advance(t, this.camera);
+        this.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * this.lampScale;
+        this.gateLight.intensity = 32 + 5 * Math.sin(t * 2);
+        for (const m of this.houses.children) {
+          const dz = m.position.z - h.z;
+          const shown =
+            this.software || this.build || Math.abs(m.position.x - h.x) > 3.14 || dz < 1.9 || dz > 8.5;
+
+          m.visible = shown;
+        }
+      }
+      this.weather.visible = !this.build;
+      if (!this.build) this.weather.userData.advance(t);
+      this.objects(dt);
+      if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();
+      if (this.software) this.drawCached();
+      else {
+        this.scene.background = this.scene.fog.color;
+        this.landscape.visible = true;
+
+        this.gl.render(this.scene, this.camera);
+      }
+      this.labels(dt);
+    }
+    get surfaceKey() {
+      return this.build ? "plan" + this.vantage + "/" + this.mood : this.game.zone;
+    }
+    get needsBackdrop() {
+      if (!this.software) return false;
+      const last = this.surfaces.get(this.surfaceKey);
+      return !last || last.design !== this.planSignature || last.quality !== this.quality;
+    }
+    // An orthographic pan only translates a static layer. On software WebGL, rasterize
+    // the playable area once and composite it behind the live, transparent actors.
+    drawCached() {
+      const cam = this.camera,
+        build = this.build,
+        profile = this.quality;
+      const cw = cam.right - cam.left,
+        ch = cam.top - cam.bottom,
+        scale = this.h / ch;
+      const sy = cam.matrixWorld.elements[6] * -1;
+      const zoom = build ? this.lens.mag : this.game.s.zoom;
+      const key = this.surfaceKey,
+        design = this.planSignature;
+      // One bake covers all travel and wheel positions. Zoom no longer triggers a
+      // multi-megapixel readback while holding the wheel during a fight.
+      if (this.needsBackdrop) {
+        const c = document.createElement("canvas");
+        const extent = build ? 0 : this.game.town ? 18.14 : 10.86;
+        const spare = build ? zoom : zoom / 0.7;
+        const width = extent * 2 + cw * spare,
+          height = extent * 2 * sy + ch * spare;
+        const baseDpi = this.vantage
+          ? profile === "fine"
+            ? 2.33
+            : profile === "fast"
+              ? 1.17
+              : 1.74
+          : build
+            ? profile === "fine"
+              ? 1.65
+              : profile === "fast"
+                ? 1
+                : 1.35
+            : profile === "fine"
+              ? 1.54
+              : profile === "fast"
+                ? 0.75
+                : 1.12;
+        const dpi = profile === "fast" ? baseDpi : Math.max(baseDpi, Math.min(devicePixelRatio, 2));
+        const limit = this.game.town ? 8600000 : 5300000;
+        const ppm = Math.min(
+          (dpi * scale) / zoom,
+          Math.sqrt((profile === "fine" ? limit * 1.68 : limit) / (width * height)),
+          (this.gl.capabilities.maxTextureSize - 2) / Math.max(width, height),
+        );
+        const w = Math.ceil(width * ppm),
+          h = Math.ceil(height * ppm);
+        const large = cam.clone();
+        large.left = -width * 0.5;
+        large.right = width * 0.5;
+        large.top = height * 0.5;
+        large.bottom = -height * 0.5;
+        if (!build) {
+          large.position.x = 0;
+          large.position.z = 23;
+        }
+        large.updateProjectionMatrix();
+        large.updateMatrixWorld();
+        const target = new T.WebGLRenderTarget(w, h, { colorSpace: T.SRGBColorSpace });
+        target.texture.colorSpace = T.SRGBColorSpace;
+        this.scene.background = this.scene.fog.color;
+        const dynamic = this.scene.children.filter((o) => o !== this.landscape && !o.isLight && o.visible);
+        for (const o of dynamic) o.visible = false;
+        this.landscape.visible = true;
+        this.gl.shadowMap.needsUpdate = true;
+        const oldFar = this.scene.fog.far,
+          oldNear = this.scene.fog.near;
+        if (!build) {
+          this.scene.fog.far = 78;
+          this.pullBack(large, height * 0.69 - 18);
+        }
+        this.gl.setRenderTarget(target);
+        this.gl.render(this.scene, large);
+        const rgba = new Uint8Array(w * h * 4);
+        this.gl.readRenderTargetPixels(target, 0, 0, w, h, rgba);
+        this.gl.setRenderTarget(null);
+        target.dispose();
+        const glints = this.game.town ? reflections(rgba, w, h) : [];
+        for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
+        this.scene.fog.far = oldFar;
+        this.scene.fog.near = oldNear;
+        c.width = w;
+        c.height = h;
+        c.getContext("2d", { alpha: false }).putImageData(
+          new ImageData(new Uint8ClampedArray(rgba.buffer), w, h),
+          0,
+          0,
+        );
+        for (const o of dynamic) o.visible = true;
+
+        this.surfaces.delete(key);
+        this.surfaces.set(key, { c, design, width, height, glints, quality: profile });
+        // Bound storage by pixels, not the number of scenes. Small fixed views
+        // shouldn't evict a much larger town backdrop after a sightseeing trip.
+        let used = 0;
+        for (const { c } of this.surfaces.values()) used += c.width * c.height;
+        for (const [area, entry] of this.surfaces) {
+          if (used <= 28500000) break;
+          if (area === key || area === -1) continue;
+          used -= entry.c.width * entry.c.height;
+          this.surfaces.delete(area);
+        }
+      }
+      const { c, width, height, glints } = this.surfaces.get(key);
+      if (c !== this.backdrop) {
+        const entry = this.surfaces.get(key);
+        this.surfaces.delete(key);
+        this.surfaces.set(key, entry);
+        c.style.cssText = this.backdrop.style.cssText;
+        c.id = "backdrop";
+        c.setAttribute("aria-hidden", "true");
+        this.backdrop.replaceWith(c);
+        this.backdrop = c;
+      }
+      this.landscape.visible = false;
+      this.scene.background = null;
+      const x = (this.w - width * scale) / 2 - (build ? this.lens.x * width : this.focus.x) * scale;
+      const y = (this.h + height * scale) / 2 - (build ? this.lens.y * height : this.focus.z * sy) * scale;
+      const el = this.backdrop;
+      const inSquare =
+        !build && Math.abs(this.focus.x) + cw * 0.5 < 18.7 && Math.abs(this.focus.z) + ch * 0.89 < 20;
+      this.shimmer =
+        glints.length && !inSquare
+          ? { x, y, sx: (width * scale) / el.width, sy: (height * scale) / el.height, glints }
+          : null;
+      // Readback rows start at the bottom. Invert only the Y scale of the framebuffer copy.
+      el.style.transform =
+        "translate3d(" +
+        x +
+        "px," +
+        y +
+        "px,0) scale(" +
+        (width * scale) / el.width +
+        "," +
+        (-height * scale) / el.height +
+        ")";
+      this.gl.shadowMap.needsUpdate = false;
+      this.gl.render(this.scene, cam);
+    }
+    tide(c) {
+      const { x, y, sx, sy, glints } = this.shimmer;
+      c.save();
+      c.fillStyle = "#afecff";
+      for (const [u, v, phase, speed, k] of glints) {
+        const px = x + u * sx,
+          py = y - v * sy;
+        if (px < 0 || px > this.w || py < 0 || py > this.h) continue;
+        const t = this.t * speed + phase;
+        const wave = Math.sin(t);
+        if (wave < 0.4) continue;
+        const extent = (3 + k * 7) * sx * wave;
+        c.globalAlpha = (wave - 0.4) * 0.56;
+        c.fillRect(px - extent * 0.5 + Math.cos(t) * sx, py, extent, Math.min(1.41, 1.13 * sy));
+        c.globalAlpha *= 0.42;
+        c.fillRect(px - extent * 0.8, py + 1.99 * sy, extent * 0.59, 1);
+      }
+      c.restore();
+    }
+    labels(dt) {
+      const c = this.ctx,
+        g = this.game;
+      c.clearRect(0, 0, this.w, this.h);
+      if (this.shimmer) this.tide(c);
+      c.textAlign = "center";
+      const label = (text, x, y, color, sz) => {
+        c.font = "bold " + sz + "px 'Noto Serif CJK SC',serif";
+        c.lineWidth = 3;
+        c.strokeStyle = "#111016ee";
+        c.strokeText(text, x, y);
+        c.fillStyle = color;
+        c.fillText(text, x, y);
+      };
+      if (this.build) {
+        if (this.vantage) return;
+        const unit = this.h / (this.camera.top * 2);
+        for (const [i, p] of Frost.plots.entries()) {
+          if (p.need > g.hall) continue;
+          const b = g.s.buildings.find((b) => b.site === i);
+          const [x, y] = this.project(p),
+            active = i === this.selected;
+          const w = unit * 3.18,
+            h = unit * 2.91;
+          c.save();
+          c.translate(Math.round(x) + 0.5, Math.round(y) + 0.5);
+          if (!b || active) {
+            c.strokeStyle = active ? "#ffdb85" : "#efd497ac";
+            c.fillStyle = active ? "#f5b74d24" : "#080c1852";
+            c.lineWidth = active ? 1.5 : 1;
+            c.beginPath();
+            c.roundRect(-w, -h, w * 2, h * 2, 4);
+            c.fill();
+            c.stroke();
+            c.lineWidth = 2;
+            c.strokeStyle = active ? "#fff3b4" : "#f0c276";
+            for (const sx of [-1, 1])
+              for (const sy of [-1, 1]) {
+                c.beginPath();
+                c.moveTo(sx * w * 0.72, sy * h);
+                c.lineTo(sx * w, sy * h);
+                c.lineTo(sx * w, sy * h * 0.73);
+                c.stroke();
+              }
+          }
+          if (!b) {
+            const r = Math.min(unit * 1.28, 20);
+            c.fillStyle = "#14191adb";
+            c.strokeStyle = "#ffd07e";
+            c.beginPath();
+            c.moveTo(0, -r);
+            c.lineTo(r, 0);
+            c.lineTo(0, r);
+            c.lineTo(-r, 0);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.strokeStyle = "#ffe6a1";
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(-r * 0.44, 0);
+            c.lineTo(r * 0.44, 0);
+            c.moveTo(0, -r * 0.44);
+            c.lineTo(0, r * 0.44);
+            c.stroke();
+          } else {
+            const name = Frost.plans[b.type].name,
+              sz = Frost.clamp(unit * 0.66, 10, 15);
+            c.font = "bold " + sz + "px 'Noto Serif CJK SC',serif";
+            const m = Math.ceil(c.measureText(name).width),
+              r = sz * 0.69;
+            const width = m + 3.26 * sz;
+            c.translate(0, h - sz * 0.36);
+            c.fillStyle = "#0e121aee";
+            c.strokeStyle = active ? "#ffe59c" : "#c79b60";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(-width * 0.5, 0);
+            c.lineTo(-width * 0.5 + 6, -sz * 0.82);
+            c.lineTo(width * 0.5 - 6, -sz * 0.82);
+            c.lineTo(width * 0.5, 0);
+            c.lineTo(width * 0.5 - 6, sz * 0.82);
+            c.lineTo(-width * 0.5 + 6, sz * 0.82);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = "#ffebc8";
+            c.fillText(name, -sz * 0.78, sz * 0.38);
+            c.translate(m * 0.5 + sz * 0.21, 0);
+            c.fillStyle = "#513825";
+            c.beginPath();
+            c.arc(0, 0, r, 0, tau);
+            c.fill();
+            c.stroke();
+            c.fillStyle = "#ffe698";
+            c.font = "bold " + sz + "px Georgia,serif";
+            c.fillText(b.level, 0, sz * 0.35);
+          }
+          c.restore();
+        }
+        return;
+      }
+      for (const e of g.enemies) {
+        if (e.kind === 2) continue;
+        const [x, y] = this.project(e, 2.66);
+        const w = this.w < 650 ? 34 : 46;
+        c.fillStyle = "#130e10";
+        c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
+        c.fillStyle = e.stun > 0 ? "#83e7ff" : "#df4731";
+        c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
+        if (g.lock === e) {
+          c.fillStyle = "#ffdf88";
+          for (const d of [-1, 1]) {
+            const u = x + d * w * 0.5;
+            c.beginPath();
+            c.moveTo(u + d * 2, y + 2);
+            c.lineTo(u + d * 8, y - 3);
+            c.lineTo(u + d * 8, y + 7);
+            c.closePath();
+            c.fill();
+          }
+        }
+      }
+      this.dropLabels();
+      this.text = this.text.filter((n) => {
+        n.t += dt;
+        const [x, y] = this.project(n, 2.4 + n.t * 1.66);
+        c.globalAlpha = Frost.clamp((0.7 - n.t) * 4, 0, 1);
+        label(n.s, x + n.side, y - 9 - Math.sin(n.t * 4.5) * 12, n.c, n.crit ? 26 : 19);
+        c.globalAlpha = 1;
+        return n.t < 0.7;
+      });
+    }
+  };
+})();

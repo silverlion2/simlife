@@ -1,0 +1,177 @@
+"use strict";
+// Repaint the chart only when the city plan or dungeon changes. Moving pins
+// and telegraphs are drawn on top. Far corners taper into the compass bezel.
+const FrostMap = (() => {
+  const plate = document.createElement("canvas");
+  plate.width = plate.height = 320;
+  const c = plate.getContext("2d"),
+    tau = Math.PI * 2;
+  let key;
+  const at = (p, town) => {
+    const scale = town ? 7.63 : 12.04;
+    const r = scale * Math.hypot(p.x, p.z);
+    const zoom = town && r > 106 ? (scale * (106 + (r - 106) * 0.34)) / r : scale;
+    return [p.x * zoom, p.z * zoom];
+  };
+  function circle(ctx, x, y, r, fill, stroke, weight = 1) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = weight;
+      ctx.stroke();
+    }
+  }
+  function house(x, y, b) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((b.turn * tau) / 4);
+    const size = b.type === 0 ? 1.22 : b.type === 2 ? 0.85 : 1;
+    c.scale(size, size);
+    c.fillStyle = "#211c16";
+    c.fillRect(-13, -10, 27, 23);
+    c.fillStyle = "#e8c68b";
+    c.fillRect(-12, -10, 24, 20);
+    c.fillStyle = ["#933b1a", "#304972", "#185759", "#603850"][b.skin];
+    c.fillRect(-10, -8, 20, 16);
+    c.fillStyle = ["#d97945", "#6994bb", "#4cb599", "#aa70a0"][b.skin];
+    c.beginPath();
+    c.moveTo(-10, -8);
+    c.lineTo(10, -8);
+    c.lineTo(5, 0);
+    c.lineTo(-5, 0);
+    c.fill();
+    c.fillStyle = "#ffe4a0";
+    c.fillRect(-6, -1, 12, 2);
+    c.fillRect(-2, 6, 4, 5);
+    if (b.type === 0 || b.type === 7 || b.type === 5) {
+      circle(c, -8, -7, 5, "#543926", "#fbe0a4", 2);
+      if (b.type === 0) circle(c, 8, -7, 5, "#543926", "#fbe0a4", 2);
+    }
+    c.restore();
+  }
+  function build(game) {
+    const town = game.town,
+      zone = game.zone;
+    c.save();
+    c.translate(160, 160);
+    c.fillStyle = "#161d25";
+    c.fillRect(-160, -160, 320, 320);
+    const map = Art.maps[1].image;
+    const half = map.width / 2,
+      id = [1, 1, 2, 3][zone + 1];
+    c.globalAlpha = 0.51;
+    c.drawImage(map, (id % 2) * half, Math.floor(id / 2) * half, half, half, -160, -160, 320, 320);
+    c.globalAlpha = 1;
+    const rand = Art.random(14);
+    if (town) {
+      for (let i = 0; i < 381; i++) {
+        const x = rand() * 320 - 160,
+          y = rand() * 320 - 160;
+        circle(c, x, y, 2 + 4 * rand(), i % 2 ? "#18333099" : "#335b4099");
+      }
+      for (const [w, color] of [
+        [19, "#473b2b"],
+        [17, "#8d7955"],
+        [14, "#635541"],
+      ]) {
+        c.fillStyle = color;
+        c.fillRect(-w, -160, 2 * w, 320);
+        c.fillRect(-160, -w, 320, 2 * w);
+      }
+      for (const [i, p] of Frost.plots.entries()) {
+        if (p.need > game.hall) continue;
+        const [x, y] = at(p, true);
+        const b = game.s.buildings.find((b) => b.site === i);
+        if (b) {
+          house(x, y, b);
+          continue;
+        }
+        c.fillStyle = "#221e1dbb";
+        c.fillRect(x - 10, y - 9, 20, 18);
+        c.strokeStyle = "#a88b61";
+        c.lineWidth = 1.3;
+        c.strokeRect(x - 10, y - 9, 20, 18);
+        c.fillStyle = "#eac285";
+        c.fillRect(x - 5, y - 1, 10, 2);
+        c.fillRect(x - 1, y - 5, 2, 10);
+      }
+      circle(c, 0, 0, 26, "#4d3a29", "#d3af76", 2);
+      circle(c, 0, 0, 21, "#2e2a26", "#b69a6e");
+      circle(c, ...at(Frost.portal, true), 11, "#256294", "#5af6ff", 3);
+      circle(c, ...at(Frost.portal, true), 6, "#14284d", "#93efff", 1.2);
+    } else {
+      const trim = ["#69b690", "#d5753c", "#94cae1"][zone];
+      circle(c, 0, 0, 138, ["#10372977", "#4b151388", "#1d305894"][zone], trim, 2);
+      for (const r of [34, 39, 76, 107, 130]) circle(c, 0, 0, r, null, trim + "5e", 1.6);
+      c.save();
+      for (let i = 0; i < 16; i++) {
+        c.rotate(tau / 16);
+        c.fillStyle = i % 2 ? trim + "91" : trim;
+        c.fillRect(-2.5, 121, 5, i % 2 ? 8 : 13);
+      }
+      c.restore();
+    }
+    circle(c, 0, 0, 149, null, "#100e0e77", 16);
+    circle(c, 0, 0, 153, null, "#ccb37e", 1.7);
+    for (let i = 0; i < 48; i++) {
+      c.rotate(tau / 48);
+      c.fillStyle = i % 3 === 0 ? "#edd39a" : "#ab8a58";
+      c.fillRect(-1.2, 141, 2.4, i % 3 === 0 ? 11 : 5);
+    }
+    c.restore();
+  }
+  return function draw(canvas, game) {
+    const id = game.town ? JSON.stringify(game.s.buildings) : game.zone;
+    if (id !== key) {
+      build(game);
+      key = id;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(plate, 0, 0);
+    ctx.save();
+    ctx.translate(160, 160);
+    for (const p of game.danger) circle(ctx, ...at(p, false), p.r * 12.04, "#ff131127", "#ff9176aa", 2);
+    for (const p of game.shots) circle(ctx, ...at(p, false), 3, "#ff9f6f");
+    for (const d of game.drops) {
+      const [x, y] = at(d, false);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tau / 8);
+      ctx.fillStyle = ["#eee1bf", "#70dbfe", "#e3a4ff", "#ffce48"][d.gear.tier];
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.restore();
+    }
+    for (const foe of game.enemies) {
+      const [x, y] = at(foe, false);
+      circle(
+        ctx,
+        x,
+        y,
+        foe.kind === 2 ? 12 : 7,
+        foe.stun > 0 ? "#91e8ff" : foe.kind === 1 ? "#ff987a" : "#f24938",
+        "#481613",
+        2,
+      );
+      if (foe.kind === 2) circle(ctx, x, y, 8, "#7e2120", "#ffe080", 2);
+    }
+    ctx.translate(...at(game.h, game.town));
+    ctx.rotate(-game.h.angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 18);
+    ctx.lineTo(-11, -10);
+    ctx.lineTo(0, -5);
+    ctx.lineTo(11, -10);
+    ctx.closePath();
+    ctx.strokeStyle = "#1b150a";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = "#ffe99b";
+    ctx.fill();
+    ctx.restore();
+  };
+})();

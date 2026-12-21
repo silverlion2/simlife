@@ -1,0 +1,72 @@
+"use strict";
+// An isolated mid-campaign profile earned with the public game rules.
+// Fixed seed and elapsed time keep the city, knight and party reproducible.
+const assert = require("node:assert/strict");
+const { World, initial, load, power } = require("../../js/frost/model");
+function progress() {
+  let seed = 3,
+    time = 0;
+  const g = new World(
+      initial(0),
+      () => {},
+      () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
+    ),
+    s = g.s;
+  g.forge(0);
+  g.claim();
+  g.learn(0);
+  g.learn(0);
+  for (const zone of [0, 1, 2, 2, 2, 1]) {
+    assert.ok(g.enter(zone));
+    for (let i = 0; i < 2400 && !g.result; i++) {
+      if (g.hero.hp < g.attributes.hp * 0.5 && g.hero.pots) g.use(5);
+      if (g.nearest(g.hero, 4)) g.use(1);
+      g.use(3);
+      g.use(2);
+      g.use(0);
+      g.step(0.025);
+      time += 25;
+      g.advance(time);
+    }
+    assert.equal(g.result, "victory");
+    g.home();
+    for (let i = s.bag.length - 1; i >= 0; i--) {
+      const item = s.bag[i];
+      if (power(item) > power(s.equip[item.slot])) g.equip(i);
+    }
+    while (s.points && s.talents[0] < 8) g.learn(0);
+  }
+  g.advance(time + 2900000);
+  for (let i = 0; i < 3; i++) assert(g.upgrade(s.buildings[0]));
+  for (const [site, type, style, skin, turn] of [
+    [7, 2, 0, 2, 0],
+    [8, 2, 1, 0, 0],
+    [11, 2, 0, 3, 1],
+    [12, 2, 0, 1, 0],
+    [16, 2, 2, 2, 0],
+    [1, 3, 1, 0, 1],
+    [2, 4, 1, 3, 0],
+    [5, 5, 2, 2, 0],
+    [6, 7, 1, 0, 0],
+    [9, 6, 0, 1, 1],
+    [10, 3, 1, 2, 0],
+    [13, 4, 0, 1, 0],
+    [14, 2, 1, 2, 0],
+    [15, 5, 2, 1, 0],
+    [18, 6, 0, 3, 0],
+  ])
+    assert(
+      g.build(site, { type, style, skin, turn, ornament: 1 + ((site + type) % 3) }),
+      [site, type, style, skin, turn].join(" "),
+    );
+  for (const b of s.buildings.slice(1, 8)) g.upgrade(b);
+  for (let i = 0; i < 4; i++) g.recruit();
+  while (g.task[3]) g.claim();
+  for (let i = 0; i < 3; i++) g.forge(0);
+  s.mini = true;
+  s.time = time + 2900000;
+  assert.deepEqual(s, load(JSON.stringify(s), s.time));
+
+  return s;
+}
+module.exports = progress;

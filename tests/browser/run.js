@@ -57,6 +57,24 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// The classic renderer reprojects the house and its contents on the second
+// animation frame of a resize. A fixed delay can expire before that frame.
+async function resizeGameplay(page, viewport) {
+  const signal = await page.evaluateHandle(() => {
+    const state = { settled: false };
+    window.addEventListener("resize", () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => { state.settled = true; }));
+    }, { once: true });
+    return state;
+  });
+  try {
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(state => state.settled, signal, { timeout: 10000 });
+  } finally {
+    await signal.dispose();
+  }
+}
+
 async function main() {
   const executablePath = findBrowser();
   if (!executablePath) throw new Error("No supported Chrome/Chromium executable found. Set SIMLIFE_CHROME_PATH.");
@@ -71,7 +89,7 @@ async function main() {
   page.on("pageerror", error => pageErrors.push(String(error.message || error)));
 
   try {
-    await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
+    await page.goto(`http://127.0.0.1:${address.port}/classic.html`, { waitUntil: "domcontentloaded" });
     await page.click("#btn-mm-load");
     await page.waitForSelector("#load-game-screen:not(.hidden)");
     const emptySaves = await page.locator("#load-saves-list").textContent();
@@ -180,8 +198,7 @@ async function main() {
     assert(makeover.opened.closeLabel && makeover.opened.focused === "ec-sim-name" && makeover.opened.speed === 0 && makeover.opened.uiInert, "Expected Sim Makeover to pause, isolate input, and focus the name field");
     assert(makeover.restoredSpeed === 3 && makeover.uiRestored && makeover.focusRestored, `Expected Sim Makeover to restore speed, input, and trigger focus: ${JSON.stringify(makeover)}`);
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(100);
+    await resizeGameplay(page, { width: 390, height: 844 });
     const mobileGameplay = await page.evaluate(() => {
       const menu = document.querySelector(".menu-bar")?.getBoundingClientRect();
       const needs = document.getElementById("needs-bars")?.getBoundingClientRect();
@@ -197,8 +214,7 @@ async function main() {
     assert(!mobileGameplay.horizontalOverflow, "Expected no horizontal overflow at mobile width");
     assert(mobileGameplay.furniture.spriteCount >= 30 && mobileGameplay.furniture.missingSprites === 0 && mobileGameplay.furniture.positionMismatches === 0, `Expected furniture to stay synchronized through responsive resize: ${JSON.stringify(mobileGameplay.furniture)}`);
     await page.screenshot({ path: path.join(output, "gameplay-mobile.png"), animations: "disabled" });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.waitForTimeout(100);
+    await resizeGameplay(page, { width: 1440, height: 900 });
 
     await page.evaluate(() => {
       const event = new Event("webglcontextlost", { cancelable: true });

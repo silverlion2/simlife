@@ -1,0 +1,669 @@
+"use strict";
+// All measurements are in world metres. Rigid assemblies are baked per material, never per brick.
+const Art = (() => {
+  const T = THREE,
+    pi = Math.PI,
+    tau = pi * 2;
+  const roofs = [0xa94229, 0x355887, 0x1c7770, 0x713e67];
+  const shared = new Set();
+  function keep(material) {
+    shared.add(material);
+    return material;
+  }
+  function random(seed) {
+    return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  }
+  function texture(w, draw) {
+    const el = document.createElement("canvas");
+    el.width = el.height = w;
+    draw(el.getContext("2d"), w);
+    const t = new T.CanvasTexture(el);
+    t.colorSpace = T.SRGBColorSpace;
+    return t;
+  }
+  const haze = texture(128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [p, a] of [
+      [0, 1],
+      [0.12, 0.72],
+      [0.4, 0.2],
+      [0.78, 0.035],
+      [1, 0],
+    ])
+      g.addColorStop(p, "rgba(255,255,255," + a + ")");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const contact = texture(128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [p, a] of [
+      [0, 1],
+      [0.34, 0.86],
+      [0.69, 0.37],
+      [1, 0],
+    ])
+      g.addColorStop(p, "rgba(6,4,14," + a + ")");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const paths = ["assets/frost/masonry.png", "assets/frost/biomes.png", "assets/frost/sprigs.png"];
+  const maps = paths.map(() => {
+    const t = new T.Texture();
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  });
+  async function ready() {
+    await Promise.all(
+      paths.map(async (src, i) => {
+        const im = new Image();
+        im.src = src;
+        await im.decode();
+        maps[i].image = im;
+        maps[i].needsUpdate = true;
+      }),
+    );
+  }
+  const surface = keep(
+    new T.MeshPhongMaterial({ vertexColors: true, shininess: 10, specular: 0x17171b, side: T.DoubleSide }),
+  );
+  const spill = keep(
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      map: haze,
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      forceSinglePass: true,
+    }),
+  );
+  const luminous = keep(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const buildings = keep(
+    new T.MeshStandardMaterial({ vertexColors: true, map: maps[0], roughness: 0.82, side: T.DoubleSide }),
+  );
+  function configure(software) {
+    Art.software = software;
+    foliage.alphaToCoverage = !software;
+    for (const map of maps) map.anisotropy = software ? 1 : 4;
+  }
+  const foliage = keep(
+    new T.MeshLambertMaterial({
+      vertexColors: true,
+      map: maps[2],
+      side: T.DoubleSide,
+      alphaTest: 0.54,
+      alphaToCoverage: true,
+    }),
+  );
+  const metal = keep(
+    new T.MeshPhongMaterial({
+      vertexColors: true,
+      specular: 0x908883,
+      shininess: 34,
+      side: T.DoubleSide,
+    }),
+  );
+  // Narrow, camera-dependent reflected bands on polished edges, even in the unlit inventory studio.
+  metal.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 reflected = reflect(-normalize(vViewPosition), normal);
+      float strip = pow(max(0.0,1.0-abs(reflected.y-0.26)*2.2),3.0);
+      float rim = pow(1.0 - clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),3.0);
+      outgoingLight += diffuseColor.rgb * (strip * vec3(0.65,0.84,1.05) + rim * vec3(0.42,0.60,0.8));
+      outgoingLight += rim * vec3(0.035,0.05,0.08);
+      #include <opaque_fragment>
+    `,
+    );
+  };
+  // Ice samples the frozen quarter of the biome sheet. Facets use independent
+  // coordinates to keep their edges sharp while the interior fissures span faces.
+  const quartz = keep(
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      map: maps[1],
+      side: T.DoubleSide,
+    }),
+  );
+  quartz.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 vMineral;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMineral=position;");
+    shader.fragmentShader =
+      "varying vec3 vMineral;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+      vec2 veinUV=vec2(vMineral.x+vMineral.z*.36,vMineral.y*.55-vMineral.z*.18+vMineral.x*.41);
+      vec2 uvStone=abs(fract(veinUV*.25)*2.-1.)*.47+vec2(.515,.014);
+      vec3 grain=texture2D(map,uvStone).rgb;
+      vec3 ice=diffuseColor.rgb;
+      float bevel=min(vMapUv.x,1.-vMapUv.x);
+      float outer=1.-smoothstep(.0,max(fwidth(bevel),.012)*1.2,bevel);
+      float line=1.-smoothstep(.0,.014,abs(vMapUv.x-.14));
+      float inclusion=smoothstep(.08,.87,grain.b);
+      diffuseColor.rgb=ice*(.57+grain*1.19)+vec3(.052,.18,.32)*inclusion;
+      diffuseColor.rgb+=ice*(.56*outer+.32*line)+vec3(.018,.064,.112)*outer;
+    `,
+      );
+  };
+  function ice(tint) {
+    return { material: quartz, tint };
+  }
+  function lit(tint) {
+    return { material: luminous, tint };
+  }
+  function alloy(tint) {
+    return { material: metal, tint };
+  }
+  function tile(cell, tint = 0xffffff, scale = 1) {
+    return { material: buildings, tint, cell, scale };
+  }
+  function leaf(cell, tint = 0xffffff) {
+    return { material: foliage, tint, cell };
+  }
+  const forms = {
+    cube: new T.BoxGeometry(),
+    stone: new T.IcosahedronGeometry(0.5, 0),
+    orb: new T.SphereGeometry(0.5, 12, 8),
+    rod: new T.CylinderGeometry(0.5, 0.5, 1, 12),
+    spike: new T.ConeGeometry(0.5, 1, 9),
+    band: new T.TorusGeometry(0.5, 0.035, 5, 32),
+    slope: new T.CylinderGeometry(0.5, 0.5, 1, 3, 1, false, pi),
+  };
+  const pos = new T.Vector3(),
+    normal = new T.Vector3(),
+    rot = new T.Quaternion(),
+    size = new T.Vector3(),
+    matrix = new T.Matrix4(),
+    normalMatrix = new T.Matrix3(),
+    color = new T.Color(),
+    up = new T.Vector3(0, 1, 0),
+    angles = new T.Euler(),
+    edge = new T.Vector3(),
+    faceNormal = new T.Vector3();
+  const square = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  class Form {
+    constructor() {
+      this.group = new T.Group();
+      this.parts = new Map();
+    }
+    start(paint) {
+      const mat = paint.material || surface;
+      if (!this.parts.has(mat)) this.parts.set(mat, { p: [], n: [], c: [], uv: [], idx: [] });
+      const bucket = this.parts.get(mat);
+      color.set(paint.tint ?? paint).multiplyScalar(paint.scale ?? 1);
+      const id = paint.cell,
+        cols = mat === foliage ? 2 : 3;
+      if (id !== undefined) {
+        // Leave a gutter so the next cell can't bleed into the eaves at oblique angles.
+        this.u0 = ((id % cols) + 0.012) / cols;
+        this.v0 = (1 - Math.floor(id / cols) + 0.012) / 2;
+        this.su = 0.976 / cols;
+        this.sv = 0.976 / 2;
+      } else {
+        this.u0 = this.v0 = 0;
+        this.su = this.sv = 1;
+      }
+      return bucket;
+    }
+    vertex(b, v, n, u, w, intensity = 1) {
+      b.p.push(v.x, v.y, v.z);
+      b.c.push(color.r * intensity, color.g * intensity, color.b * intensity);
+      b.n.push(n.x, n.y, n.z);
+      b.uv.push(this.u0 + u * this.su, this.v0 + w * this.sv);
+    }
+    mesh(g, paint, x, y, z, w = 1, h = 1, d = 1, rx = 0, ry = 0, rz = 0) {
+      const b = this.start(paint),
+        base = b.p.length / 3;
+      if (rx?.isQuaternion) rot.copy(rx);
+      else rot.setFromEuler(angles.set(rx, ry, rz));
+      matrix.compose(pos.set(x, y, z), rot, size.set(w, h, d));
+      normalMatrix.getNormalMatrix(matrix);
+      const { position: a, normal: n, uv } = g.attributes;
+      for (let i = 0; i < a.count; i++) {
+        pos.fromBufferAttribute(a, i).applyMatrix4(matrix);
+        normal.fromBufferAttribute(n, i).applyNormalMatrix(normalMatrix);
+        let u = uv ? uv.getX(i) : 0,
+          v = uv ? uv.getY(i) : 0;
+        if (g === forms.cube && paint.cell !== undefined) {
+          // Sample only a plank-width of timber on beams. End and side grain follow the long axis.
+          const alongX = Math.abs(n.getX(i)) > 0.5,
+            alongY = Math.abs(n.getY(i)) > 0.5;
+          let width = alongX ? d : w,
+            height = alongY ? d : h;
+          if (paint.cell === 0 && height > width) {
+            [u, v] = [v, u];
+            [width, height] = [height, width];
+          }
+          const repeat = [3.13, 2.9, 3.21, 4.48, 2.66, 1.64][paint.cell];
+          const ox = 0.5 + 0.47 * Math.sin(x * 2 + y * 7 + z * 17),
+            oy = 0.5 + 0.46 * Math.cos(z * 29 + y * 5 - x * 11);
+          u = ox + (u - ox) * Math.min(1, width / repeat);
+          v = oy + (v - oy) * Math.min(1, height / repeat);
+        }
+        this.vertex(b, pos, normal, u, v);
+      }
+      if (g.index) for (const i of g.index.array) b.idx.push(base + i);
+      else for (let i = 0; i < a.count; i++) b.idx.push(base + i);
+    }
+    add(shape, c, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, unlit = false) {
+      this.mesh(forms[shape], unlit ? lit(c) : c, x, y, z, w, h, d, rx, ry, rz);
+    }
+    box(...args) {
+      this.add("cube", ...args);
+    }
+    rod(...args) {
+      this.add("rod", ...args);
+    }
+    rock(...args) {
+      this.add("stone", ...args);
+    }
+    orb(...args) {
+      this.add("orb", ...args);
+    }
+    tip(...args) {
+      this.add("spike", ...args);
+    }
+    light(c, ...args) {
+      this.box(lit(c), ...args);
+    }
+    // Counter-clockwise vertex order facing the viewer. Optional per-vertex ambient occlusion.
+    face(paint, pts, uv = square, ao) {
+      const b = this.start(paint),
+        base = b.p.length / 3;
+      pos.fromArray(pts[0]);
+      faceNormal.fromArray(pts[1]).sub(pos).cross(edge.fromArray(pts[2]).sub(pos)).normalize();
+      for (let j = 0; j < pts.length; j++) {
+        this.vertex(b, pos.fromArray(pts[j]), faceNormal, uv[j][0], uv[j][1], ao?.[j]);
+        if (j > 1) b.idx.push(base, base + j - 1, base + j);
+      }
+    }
+    beam(paint, a, b, width, depth = width, round = false) {
+      const v = edge.fromArray(b).sub(pos.fromArray(a)),
+        len = v.length();
+      if (len < 1e-6) return;
+      rot.setFromUnitVectors(up, v.normalize());
+      this.mesh(
+        round ? forms.rod : forms.cube,
+        paint,
+        (a[0] + b[0]) * 0.5,
+        (a[1] + b[1]) * 0.5,
+        (a[2] + b[2]) * 0.5,
+        width,
+        len,
+        depth,
+        rot,
+      );
+    }
+    // A swept, tapering tube for horns, plumes, branches and ropes. Path entries are [x,y,z,radius].
+    sweep(paint, path, sides = 7) {
+      const b = this.start(paint),
+        base = b.p.length / 3;
+      const axis = new T.Vector3(),
+        u = new T.Vector3(),
+        v = new T.Vector3();
+      for (let i = 0; i < path.length; i++) {
+        const center = path[i],
+          prev = path[Math.max(i - 1, 0)],
+          next = path[Math.min(i + 1, path.length - 1)];
+        axis.fromArray(next).sub(edge.fromArray(prev)).normalize();
+        if (!i) u.set(Math.abs(axis.x) < 0.9 ? 1 : 0, Math.abs(axis.x) < 0.9 ? 0 : 1, 0);
+        v.crossVectors(axis, u).normalize();
+        u.crossVectors(v, axis).normalize();
+        for (let j = 0; j <= sides; j++) {
+          const a = (j * tau) / sides;
+          normal.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+          pos.fromArray(center).addScaledVector(normal, center[3]);
+          this.vertex(b, pos, normal, j / sides, i / (path.length - 1));
+          if (i && j) {
+            const k = base + i * (sides + 1) + j;
+            b.idx.push(k - sides - 2, k - sides - 1, k, k - sides - 2, k, k - 1);
+          }
+        }
+      }
+    }
+    // Profile from bottom to top, [height,radius]. Elliptical section allowed.
+    turn(c, x, y, z, profile, ratio = 1, n = 14, rx = 0, ry = 0, rz = 0) {
+      const g = new T.LatheGeometry(
+        profile.map(([h, r]) => new T.Vector2(r, h)),
+        n,
+      );
+      this.mesh(g, c, x, y, z, 1, 1, ratio, rx, ry, rz);
+    }
+    hoop(c, x, y, z, r, thick, rx = 0, ry = 0, rz = 0, n = 24) {
+      this.mesh(new T.TorusGeometry(r, thick, 5, n), c, x, y, z, 1, 1, 1, rx, ry, rz);
+    }
+    glow(x, y, z, c, w, a = 0.7) {
+      const glow = halo(c, w, a);
+      glow.position.set(x, y, z);
+      this.group.add(glow);
+      return glow;
+    }
+    bake() {
+      for (const [mat, b] of this.parts) {
+        if (!b.p.length) continue;
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3));
+        g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3));
+        g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3));
+        if (mat.map) g.setAttribute("uv", new T.Float32BufferAttribute(b.uv, 2));
+        g.setIndex(b.idx);
+        const m = new T.Mesh(g, mat);
+        m.castShadow = m.receiveShadow = mat !== luminous && mat !== spill;
+        this.group.add(m);
+      }
+      this.parts.clear();
+      return this.group;
+    }
+  }
+  function halo(color, width, opacity) {
+    const sprite = new T.Sprite(
+      new T.SpriteMaterial({
+        map: haze,
+        color,
+        transparent: true,
+        opacity,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    sprite.scale.setScalar(width);
+    return sprite;
+  }
+  function shadow(w, h = w, a = 0.83) {
+    const m = new T.Mesh(
+      new T.PlaneGeometry(w, h),
+      new T.MeshBasicMaterial({
+        map: contact,
+        transparent: true,
+        depthWrite: false,
+        opacity: a,
+      }),
+    );
+    m.rotation.x = -pi / 2;
+    m.position.y = 0.031;
+    return m;
+  }
+  // Rigid skinning. A part keeps its local rest pose and its joint, but shares one indexed
+  // draw with the other armour plates. No per-bone material or shadow passes are necessary.
+  const armour = keep(
+    new T.MeshPhongMaterial({ vertexColors: true, specular: 0x807166, shininess: 36, side: T.DoubleSide }),
+  );
+  armour.onBeforeCompile = (shader) => {
+    shader.uniforms.etchedSurface = { value: maps[0] };
+    shader.vertexShader =
+      "attribute float finish; attribute vec3 rest; varying float vFinish; varying vec3 vPlate;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n vFinish = finish; vPlate=rest;",
+      );
+    shader.fragmentShader =
+      "uniform sampler2D etchedSurface; varying float vFinish; varying vec3 vPlate;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `
+        #include <color_fragment>
+        // The lower-right cell of the fittings sheet is hammered metal. Project
+        // in the rest frame so every scratch stays attached to its own plate.
+        vec3 castAt=vPlate;
+        vec3 axis=abs(cross(dFdx(castAt),dFdy(castAt)));
+        axis/=max(1e-9,dot(axis,vec3(1.)));
+        vec2 localUV=castAt.xy*axis.z+castAt.yz*axis.x+castAt.xz*axis.y;
+        vec2 repeatAt=localUV*.92+vec2(.181,.37);
+        vec2 etchedUV=vec2(.67,.004)+abs(fract(repeatAt*.5)*2.-1.)*vec2(.325,.492);
+        vec3 grain=texture2D(etchedSurface,etchedUV).rgb;
+        float metalDepth=clamp((grain.r+grain.g+grain.b)*2.74-.95,-.86,.92);
+        float density=length(fwidth(castAt));
+        float grainMask=1.-smoothstep(.006,.023,density);
+        float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
+        float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
+        float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
+        if(vFinish<.5)diffuseColor.rgb*=cotton;
+        else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
+          `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+          #include <normal_fragment_maps>
+          vec2 scratches=vec2(dFdx(metalDepth),dFdy(metalDepth));
+          if(vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
+        `,
+        )
+        .replace(
+          "#include <specularmap_fragment>",
+          "#include <specularmap_fragment>\n specularStrength = vFinish > 0.5 ? 0.63 : 0.06;",
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+      if(vFinish>1.5) {
+        vec3 cut=normalize(normal);
+        float crystal=pow(abs(dot(cut,normalize(vec3(-.4,.69,.7)))),8.);
+        float facet=.68+.37*cut.y+.3*cut.z;
+        outgoingLight=diffuseColor.rgb*(facet+.23)+vec3(1.,.91,.83)*crystal*.72;
+      }
+      else if(vFinish>0.5) {
+        vec3 r=reflect(-normalize(vViewPosition), normal);
+        float stripe=pow(max(0.0,1.0-abs(r.y-0.32)*2.4),3.);
+        float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+        float wear=fract(sin(dot(floor(vPlate*135.),vec3(12.15,17.29,74.7)))*3791.71);
+        float horizon=smoothstep(-.38,.05,r.y);
+        float key=pow(max(dot(r,normalize(vec3(.76,.61,-.24))),0.),7.);
+        float shine=pow(max(dot(r,normalize(vec3(-.65,.46,.6))),0.),6.);
+        outgoingLight=outgoingLight*(.33+horizon*.47)+diffuseColor.rgb*(stripe*vec3(.84,1.,1.26)+rim*.84)+rim*vec3(.055,.078,.13);
+        outgoingLight+= (vec3(.63,.83,.97)*key+vec3(1.,.83,.59)*shine)*(.12+diffuseColor.rgb*.544);
+        outgoingLight*=.912+.15*wear;
+        float edgeGlint=pow(max(0.,1.-abs(r.y+.07)*5.2),2.);
+        outgoingLight+=edgeGlint*vec3(.043,.065,.112);
+        outgoingLight*=1.+metalDepth*grainMask*.15;
+        vec3 excess=max(outgoingLight-.67,vec3(0.));
+        outgoingLight+=excess/(1.+excess*3.)-excess;
+      }
+      #include <opaque_fragment>
+    `,
+        );
+  };
+  // The software fallback lights each vertex once. Keep the reflective band and cool back
+  // light without sampling a shadow atlas at every moving fragment on the CPU.
+  const polished = keep(
+    new T.ShaderMaterial({
+      side: T.DoubleSide,
+      vertexColors: true,
+      vertexShader: `
+      attribute float finish;
+      varying vec3 tint;
+      void main() {
+        vec3 n=normalize(normalMatrix*normal);
+        vec3 reflection=reflect(vec3(0.,0.,-1.),n);
+        float shine=pow(max(0.,1.-abs(reflection.y-.29)*1.75),3.);
+        float glint=pow(max(0.,dot(n,normalize(vec3(-.4,.45,.8)))),36.);
+        float upper=max(0.,dot(n,normalize(vec3(-.62,.65,.65))));
+        float side=max(0.,dot(n,normalize(vec3(.42,.85,-.53))));
+        float rim=pow(1.-abs(n.z),3.);
+        vec3 env=vec3(.31,.34,.42)+upper*vec3(.99,.87,.69)+side*vec3(.42,.67,.94);
+        vec3 steel=color*(env+shine*.81+rim*.65)+glint*.44+vec3(.06,.096,.13)*rim;
+        tint=finish>1.5?color:finish>.5?steel:color*env;
+        tint*=.65+.35*smoothstep(.0,1.,position.y);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      fragmentShader: `
+      varying vec3 tint;
+      void main(){
+        gl_FragColor=vec4(tint,1.);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  );
+  // Detailed metal on software renderers. Interpolate the surface normal per
+  // fragment so a reflection can travel over a visor or blade as the joint turns.
+  // Grain stays in the local coordinates of each part, independent of its pose.
+  const tempered = keep(
+    new T.ShaderMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      vertexShader: `
+      attribute float finish;
+      attribute vec3 rest;
+      varying vec3 nView;
+      varying vec3 grainAt;
+      varying vec3 base;
+      varying float layer;
+      void main(){
+        base=color*(.64+.36*smoothstep(.0,1.,position.y));
+        layer=finish;
+        grainAt=rest;
+        nView=normalMatrix*normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }
+    `,
+      fragmentShader: `
+      varying vec3 nView;
+      varying vec3 grainAt;
+      varying vec3 base;
+      varying float layer;
+      void main(){
+        vec3 n=normalize(nView);
+        if(n.z<0.) n=-n;
+        vec3 key=normalize(vec3(-.52,.67,.54));
+        vec3 blue=normalize(vec3(.54,.76,-.42));
+        float upper=max(0.,dot(n,key));
+        float side=max(0.,dot(n,blue));
+        vec3 env=vec3(.242,.265,.33)+upper*vec3(1.14,.944,.75)+side*vec3(.48,.67,.97);
+        vec3 result=base*env;
+        if(layer>1.5)result=base;
+        else if(layer>.5){
+          vec3 r=reflect(vec3(0.,0.,-1.),n);
+          float horizon=smoothstep(-.21,.12,r.y);
+          float rim=pow(1.-clamp(n.z,0.,1.),3.);
+          float glint=pow(max(0.,dot(n,normalize(vec3(-.36,.48,.8)))),57.);
+          float line=pow(max(0.,1.-abs(r.y-.26)*2.2),3.);
+          float keyReflection=pow(max(dot(r,normalize(vec3(.6,.61,-.24))),0.),9.);
+          float backReflection=pow(max(dot(r,normalize(vec3(-.78,.207,.54))),0.),9.);
+          vec3 seed=fract(floor(grainAt*174.)*vec3(.1031,.103,.0973));
+          seed+=dot(seed,seed.yzx+33.33);
+          float wear=fract((seed.x+seed.y)*seed.z);
+          result=result*(.43+horizon*.532)+base*(line*vec3(.86,.99,1.17)+rim*.94)+vec3(.057,.083,.132)*rim;
+          result+=(keyReflection*vec3(.71,.87,1.)+backReflection*vec3(1.,.84,.58))*(base*.79+.115);
+          result+=glint*vec3(.58,.532,.491);
+          result*=.94+.118*wear;
+          vec3 excess=max(result-.59,vec3(0.));
+          result+=excess/(1.+excess*2.91)-excess;
+        }
+        gl_FragColor=vec4(result,1.);
+        #include <colorspace_fragment>
+      }
+    `,
+    }),
+  );
+  function articulate(actor, studio) {
+    const parts = [],
+      colors = [],
+      indices = [],
+      finish = [];
+    actor.traverse((o) => {
+      if (!o.isMesh || ![metal, surface, luminous].includes(o.material)) return;
+      const geom = o.geometry,
+        { position, normal, color } = geom.attributes,
+        offset = colors.length;
+      const kind = o.material === metal ? 1 : o.material === luminous ? 2 : 0;
+      for (const i of geom.index.array) indices.push(offset / 3 + i);
+      for (const c of color.array) colors.push(c);
+      for (let i = 0; i < position.count; i++) finish.push(kind);
+      parts.push({ joint: o.parent, offset, p: position.array, n: normal.array, mesh: o });
+    });
+    for (const part of parts) {
+      part.mesh.removeFromParent();
+      part.mesh = null;
+    }
+    const geom = new T.BufferGeometry();
+    geom.setIndex(indices);
+    geom.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geom.setAttribute("finish", new T.Float32BufferAttribute(finish, 1));
+    const pos = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
+    const nor = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
+    geom.setAttribute("position", pos);
+    geom.setAttribute("normal", nor);
+    geom.boundingSphere = new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
+    const rest = new Float32Array(colors.length);
+    for (const part of parts) rest.set(part.p, part.offset);
+    geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
+    const draw = new T.Mesh(geom, armour);
+    draw.receiveShadow = draw.castShadow = true;
+    actor.add(draw);
+    const inv = new T.Matrix4(),
+      joint = new T.Matrix4();
+    return () => {
+      if (Art.software && !studio) {
+        const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
+        draw.material = high ? tempered : polished;
+      }
+      actor.updateMatrixWorld(true);
+      inv.copy(actor.matrixWorld).invert();
+      const x = pos.array,
+        y = nor.array;
+      for (const { joint: node, offset, p, n } of parts) {
+        const a = joint.multiplyMatrices(inv, node.matrixWorld).elements;
+        for (let j = 0, k = offset; j < p.length; j += 3, k += 3) {
+          const u = p[j],
+            v = p[j + 1],
+            w = p[j + 2],
+            nx = n[j],
+            ny = n[j + 1],
+            nz = n[j + 2];
+          x[k] = u * a[0] + v * a[4] + w * a[8] + a[12];
+          x[k + 1] = u * a[1] + v * a[5] + w * a[9] + a[13];
+          x[k + 2] = u * a[2] + v * a[6] + w * a[10] + a[14];
+          y[k] = nx * a[0] + ny * a[4] + nz * a[8];
+          y[k + 1] = nx * a[1] + ny * a[5] + nz * a[9];
+          y[k + 2] = nx * a[2] + ny * a[6] + nz * a[10];
+        }
+      }
+      pos.needsUpdate = nor.needsUpdate = true;
+    };
+  }
+  function release(group) {
+    group.removeFromParent();
+    group.traverse((o) => {
+      if (!o.material) return;
+      if (!o.isSprite) o.geometry.dispose();
+      const m = o.material;
+      if (shared.has(m)) return;
+      if (!m.userData.sharedMap && m.map && m.map !== haze && m.map !== contact && !maps.includes(m.map))
+        m.map.dispose();
+      m.dispose();
+    });
+  }
+  return {
+    T,
+    pi,
+    tau,
+    random,
+    ready,
+    configure,
+    articulate,
+    release,
+    Form,
+    texture,
+    haze,
+    spill,
+    maps,
+    halo,
+    shadow,
+    ice,
+    lit,
+    alloy,
+    tile,
+    leaf,
+    roofs,
+  };
+})();

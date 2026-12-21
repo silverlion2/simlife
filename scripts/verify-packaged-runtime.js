@@ -353,6 +353,7 @@ async function main() {
   try {
     const launchArguments = [
       `--remote-debugging-port=${port}`,
+      "--classic",
       "--remote-debugging-address=127.0.0.1",
       "--host-rules=MAP * ~NOTFOUND",
       "--disable-background-networking",

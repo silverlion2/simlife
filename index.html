@@ -1,329 +1,248 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SimLife: Hearthbyte Edition</title>
-  <meta name="description" content="A complete retro-cozy life simulation. Build a home, grow a career, make friends, master skills, and finish the New Roots campaign.">
-  <meta name="theme-color" content="#4f9f8d">
-  <link rel="icon" type="image/png" href="assets/branding/hearthbyte-icon.png">
-  <link rel="stylesheet" href="css/main.css?v=6">
-  <link rel="stylesheet" href="css/pretty.css?v=3">
-  
-  <!-- Local runtime dependencies keep the Electron game fully playable offline. -->
-  <script src="vendor/phaser.min.js"></script>
-  <script src="vendor/easystar.min.js"></script>
-</head>
-<body>
-
-<div id="runtime-status" class="runtime-status hidden" role="status" aria-live="polite">
-  <div class="runtime-status-card" tabindex="-1" aria-labelledby="runtime-status-title" aria-describedby="runtime-status-message">
-    <strong id="runtime-status-title">Preparing your world…</strong>
-    <p id="runtime-status-message">Loading local game assets.</p>
-    <button id="btn-runtime-retry" class="hidden" type="button">Retry</button>
-  </div>
-</div>
-
-<!-- Main Menu Screen (Starts visible) -->
-<div id="main-menu-screen" class="fs-screen">
-  <div class="menu-content">
-    <section class="menu-brand" aria-label="SimLife Hearthbyte Edition">
-      <img class="menu-crest" src="assets/branding/hearthbyte-icon.png" alt="">
-      <div class="menu-brand-copy">
-        <div class="menu-kicker">A HEARTHBYTE STORY</div>
-        <h1 class="bounce-title">SimLife</h1>
-        <p class="subtitle">Build a little home. Grow a wonderfully big life.</p>
-      </div>
-      <div class="menu-feature-strip" aria-label="Game features">
-        <span>COZY BUILDING</span>
-        <span>8 CHAPTERS</span>
-        <span>OFFLINE PLAY</span>
-      </div>
-    </section>
-
-    <section class="menu-actions" aria-label="Main menu">
-      <div class="menu-actions-heading">
-        <span>Welcome home</span>
-        <strong>Where should we begin?</strong>
-      </div>
-      <div class="menu-btn-group">
-        <button id="btn-mm-new">✨ New Game</button>
-        <button id="btn-mm-load">📂 Load Game</button>
-
-        <div class="menu-utility-row">
-          <button id="btn-mm-export">💾 Export</button>
-          <button id="btn-mm-import">📥 Import</button>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101319" />
+    <title>烬誓 · 霜港 | EMBER OATH</title>
+    <link rel="icon" type="image/png" href="assets/frost/compass.png" />
+    <link rel="stylesheet" href="css/frost.css" />
+  </head>
+  <body>
+    <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
+    <svg
+      class="engravings"
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <linearGradient id="gild" x2=".24" y2="1">
+          <stop stop-color="#fffac4" />
+          <stop offset=".28" stop-color="#eaba6a" />
+          <stop offset=".58" stop-color="#9d6c36" />
+          <stop offset=".83" stop-color="#eac07e" />
+          <stop offset="1" stop-color="#a57440" />
+        </linearGradient>
+        <radialGradient id="wealth" cx=".33" cy=".25" r=".81">
+          <stop stop-color="#ffefab" />
+          <stop offset=".52" stop-color="#e8ac35" />
+          <stop offset=".84" stop-color="#aa570b" />
+          <stop offset="1" stop-color="#fcd752" />
+        </radialGradient>
+        <linearGradient id="sapphire" x2=".2" y2="1">
+          <stop stop-color="#d7fffc" />
+          <stop offset=".4" stop-color="#51eaeb" />
+          <stop offset="1" stop-color="#10527c" />
+        </linearGradient>
+        <symbol id="stock0" viewBox="0 0 32 32">
+          <g stroke="#432817" stroke-width="1.25" stroke-linejoin="round">
+            <path fill="#895031" d="M3 18 16 6Q20 3 24 7L30 14V20L18 30H7Z" />
+            <path fill="#c08440" d="M7 12 17 3Q24 1 25 8L14 20Z" />
+            <path fill="#f2c07c" d="M7 12 18 3 21 3 10 13ZM16 19 26 10 28 11 18 20Z" stroke="none" />
+            <path d="m15 14 10-8m-9 11 10-9m-6 15 10-9m-10 12 10-9M13 14l9 9M16 11l9 9" fill="none" />
+            <g fill="#d39554">
+              <circle cx="7" cy="22" r="5.6" />
+              <circle cx="16.5" cy="24" r="5.6" />
+              <circle cx="11.5" cy="14.5" r="5.6" />
+            </g>
+            <g fill="#744221" stroke="#ffc778">
+              <circle cx="7" cy="22" r="3.1" />
+              <circle cx="16.5" cy="24" r="3.1" />
+              <circle cx="11.5" cy="14.5" r="3.1" />
+            </g>
+          </g>
+        </symbol>
+        <symbol id="stock1" viewBox="0 0 32 32">
+          <path fill="#59606e" stroke="#262330" stroke-width="2" d="m1 23 4-12 6-2 4-6 10 2 5 14-6 7-12 3Z" />
+          <path fill="#aebbd2" d="m1 23 4-12 6-2 4-6 10 2-5 8-6 2-5 8Z" />
+          <path fill="#fff5db" d="m5 11 6-2 3 6ZM15 3l10 2-7 4ZM9 23l5-8 5 5Z" />
+          <path fill="#797e8f" d="m15 3 3 6-4 6-3-6zm5 10 5-8 5 14-5-2z" />
+          <path fill="#404459" d="M1 23h8l3 6zM12 29l7-9 5 6zM18 9l7-4-5 8-6 2z" />
+          <path fill="#daddeb" d="m19 20 6-3 5 2-6 1z" />
+        </symbol>
+        <symbol id="stock2" viewBox="0 0 32 32">
+          <path fill="#18354c" stroke="#09111a" stroke-width="2" d="M7 5 23 1 29 8 25 27 8 31 3 25Z" />
+          <path fill="#46738a" d="M7 5 23 1 29 8 23 5 9 8 5 24 3 25Z" />
+          <path fill="#092439" d="M8 31 5 24 20 21 28 8 25 27Z" />
+          <path fill="none" stroke="url(#gild)" stroke-width="1.2" d="m9 8 14-3 3 3-3 16-14 3-3-3Z" />
+          <path fill="#0d5e79" stroke="url(#sapphire)" stroke-width="2.4" d="m17 8 4 5-6 7-4-5Z" />
+          <path fill="none" stroke="#c6ffff" stroke-width="1.4" d="m17 8-2 12-5 4m5-4 4 2m-3-10-1 4" />
+        </symbol>
+        <symbol id="stock3" viewBox="0 0 32 32">
+          <path fill="#481c80" stroke="#220d37" stroke-width="1.7" d="M16 1 26 10 25 20 16 31 7 20 6 10Z" />
+          <path fill="#b084ff" d="M16 1 26 10 20 9 16 25 7 20 6 10Z" />
+          <path fill="#6d37c8" d="M16 1 20 9 26 10 19 18 16 29 12 17Z" />
+          <path fill="#edcbff" d="M16 1 12 17 6 10ZM16 4l4 5-4 12-2-7Z" />
+          <path
+            fill="#524072"
+            stroke="url(#gild)"
+            stroke-width="1.4"
+            d="M2 9 7 19 16 26 25 19 30 9 26 23 16 31 6 23Z"
+          />
+          <path fill="white" d="m20 2 1 5 6 1-6 1-1 5-1-5-6-1 6-1Z" />
+        </symbol>
+        <symbol id="stock4" viewBox="0 0 32 32">
+          <circle cx="16" cy="17" r="14" fill="#9c4810" stroke="#622908" stroke-width="2" />
+          <circle cx="16" cy="15" r="13" fill="url(#wealth)" stroke="#ffde7b" stroke-width="1.6" />
+          <circle cx="16" cy="15" r="10" fill="none" stroke="#9b580f" stroke-width="1.4" />
+          <path fill="#87410e" stroke="#f9d25a" stroke-width="1.1" d="m16 6 7 8-7 11-7-11Z" />
+          <path fill="#ffd957" d="m16 10 3 4-3 6-3-6Z" />
+          <path fill="white" d="m8 1 1 5 5 1-5 1-1 5-1-5-5-1 5-1Z" />
+        </symbol>
+        <symbol id="engraving" viewBox="0 0 85 85">
+          <g stroke="url(#gild)">
+            <path fill="#101520" stroke-width="1.3" d="M2 2h79l-7 3H38L27 16H16v11L5 38v36l-3 7Z" />
+            <path fill="none" stroke-width=".9" d="M64 8H41L30 19H19v11L8 41v23M42 7l10 4h7M7 42l4 10v7" />
+            <path fill="url(#gild)" d="M4 4h22L12 9 9 12 4 26ZM10 10l7 3-4 4zM8 29l13-10-5 5Z" />
+            <path stroke-width="1.3" fill="#74301b" d="m11 5 6 6-6 6-6-6Z" />
+            <path fill="#ffd899" d="m11 8 3 3-3 1-2-1Z" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+    <main id="game" aria-label="烬誓 · 霜港">
+      <canvas id="world" aria-label="三维游戏场景"></canvas>
+      <canvas id="effects"></canvas>
+      <div id="shade"></div>
+      <div id="hud">
+        <section id="status">
+          <button data-go="bag" id="avatar" aria-label="角色装备">
+            <i class="art"></i>
+            <b id="lv"></b>
+          </button>
+          <div id="vitals">
+            <strong>烬誓骑士</strong>
+            <div class="bar" id="health">
+              <i></i>
+              <span></span>
+            </div>
+            <div class="bar" id="mana">
+              <i></i>
+              <span></span>
+            </div>
+          </div>
+        </section>
+        <button id="objective" data-go="quest">
+          <strong></strong>
+          <span></span>
+        </button>
+        <div id="place">
+          <div><b></b></div>
+          <section id="bossMeter" role="meter" aria-label="首领生命" aria-valuemin="0" hidden>
+            <i></i>
+            <span></span>
+          </section>
+          <small></small>
         </div>
-        <input type="file" id="file-import" accept=".json" style="display:none">
-
-        <button id="btn-mm-wipe">🗑️ Wipe All Data</button>
+        <section id="navigation">
+          <button data-go="menu" aria-label="暂停与设置" title="暂停与设置 (Esc)" id="settings">
+            <svg viewBox="0 0 24 24">
+              <path fill="none" stroke="currentColor" stroke-width="2" d="M3 6H21M3 12H21M3 18H21" />
+            </svg>
+          </button>
+          <button id="compass" data-go="map" aria-label="城镇地图与副本">
+            <canvas id="map" width="320" height="320"></canvas>
+            <b>N</b>
+          </button>
+        </section>
+        <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
+        <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
+        <button id="return" data-go="leave" hidden>返回霜港　T</button>
+        <button id="expedition" data-go="party">
+          <canvas id="postcard" width="480" height="192" aria-hidden="true"></canvas>
+          <canvas id="mini" width="480" height="165" hidden></canvas>
+          <div>
+            <strong>横版远征</strong>
+            <span></span>
+          </div>
+          <small></small>
+          <i></i>
+        </button>
+        <section id="actions">
+          <div id="skills"></div>
+          <div id="xp"><i></i></div>
+        </section>
+        <nav id="nav"></nav>
+        <div id="stick"><i></i></div>
       </div>
-      <div class="menu-footer">
-        <span>v2.0</span>
-        <span>POINTER + KEYBOARD</span>
-        <span>LOCAL SAVES</span>
-      </div>
-    </section>
-  </div>
-</div>
-
-<!-- Character Creation Screen -->
-<div id="char-creation-screen" class="fs-screen hidden">
-  <div class="menu-content wide">
-    <button class="back-btn" id="btn-cc-back">← Back</button>
-    <div class="creator-heading">
-      <span>New beginnings</span>
-      <h2>Create Your Sim</h2>
-      <p>Choose a look, a name, and the little spark that makes them special.</p>
-    </div>
-    
-    <div class="cc-form">
-      <div class="cc-scroll-fields">
-        <div class="cc-field">
-          <label for="cc-world-name">World Name</label>
-          <input type="text" id="cc-world-name" value="My New Life" maxlength="20">
+      <div id="buildHud" hidden>
+        <button data-act="city" id="cityStatus"></button>
+        <button data-act="cancelBuild">退出规划</button>
+        <button id="sight" data-act="panorama">城市观景</button>
+        <span id="plotTip">选择地块 · 建造或改造建筑</span>
+        <div id="landmarks" hidden>
+          <button data-act="angle:-1" aria-label="上一处景观">‹</button>
+          <strong id="lookout"></strong>
+          <button data-act="angle:1" aria-label="下一处景观">›</button>
         </div>
-
-        <div class="cc-field">
-          <label for="cc-sim-name">Sim Name</label>
-          <input type="text" id="cc-sim-name" value="Alex" maxlength="15">
-        </div>
-
-        <div class="cc-field">
-          <label>Appearance</label>
-          <div id="cc-avatar-editor"></div>
-        </div>
-
-        <div class="cc-field">
-          <label>Primary Trait</label>
-          <div id="cc-trait-grid" class="trait-grid"></div>
+        <div id="cameraTools" hidden>
+          <button data-act="light" title="切换观景光照 (L)" id="sky">暮色</button>
+          <div id="optics">
+            <button data-act="lens:-1" aria-label="缩小景观">−</button>
+            <button data-act="lens:0" aria-label="重置观景镜头" id="magnification">100%</button>
+            <button data-act="lens:1" aria-label="放大景观">＋</button>
+          </div>
+          <button data-act="photograph" id="photograph" title="保存无界面的原景 PNG">保存风景</button>
         </div>
       </div>
-      <p id="cc-scroll-cue" class="creator-scroll-cue" aria-hidden="true">More appearance and trait options below ↓</p>
-      
-      <div class="creator-action-bar">
-        <button id="btn-cc-start" class="primary-btn" type="button">▶ Start Your Life</button>
+      <div id="veil" hidden>
+        <section id="window" role="dialog" aria-modal="true" aria-labelledby="title">
+          <svg class="corner c0" aria-hidden="true" viewBox="0 0 85 85"><use href="#engraving" /></svg>
+          <svg class="corner c1" aria-hidden="true" viewBox="0 0 85 85"><use href="#engraving" /></svg>
+          <svg class="corner c2" aria-hidden="true" viewBox="0 0 85 85"><use href="#engraving" /></svg>
+          <svg class="corner c3" aria-hidden="true" viewBox="0 0 85 85"><use href="#engraving" /></svg>
+          <header>
+            <h1 id="title"></h1>
+            <button id="close" aria-label="关闭" data-act="close">×</button>
+          </header>
+          <div id="wallet"></div>
+          <div id="content"></div>
+        </section>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- Load Game Screen -->
-<div id="load-game-screen" class="fs-screen hidden">
-  <div class="menu-content wide">
-    <button class="back-btn" id="btn-ls-back">← Back</button>
-    <h2>Load World</h2>
-    <div id="load-saves-list" class="saves-list"></div>
-  </div>
-</div>
-
-<!-- Edit Character Modal (In-game) -->
-<div id="edit-char-modal" class="rpg-dialog hidden" style="z-index: 151;" role="dialog" aria-modal="true" aria-labelledby="edit-char-title">
-  <div class="dialog-header">
-    <h3 id="edit-char-title">Sim Makeover</h3>
-    <button class="close-btn" id="btn-ec-close" type="button" aria-label="Close Sim Makeover">×</button>
-  </div>
-  <div class="dialog-content">
-    <div class="cc-field">
-      <label>Sim Name:</label>
-      <input type="text" id="ec-sim-name" maxlength="15">
-    </div>
-    <div class="cc-field">
-      <label>Appearance:</label>
-      <div id="ec-avatar-editor"></div>
-    </div>
-    <div class="cc-field">
-      <label>Change Trait (Free!):</label>
-      <div id="ec-trait-grid" class="trait-grid"></div>
-    </div>
-    <div class="dialog-actions">
-      <button id="btn-ec-cancel" class="secondary-btn" type="button">Cancel</button>
-      <button id="btn-ec-save" class="primary-btn" type="button">💾 Apply Changes</button>
-    </div>
-  </div>
-</div>
-
-<!-- Season Announcer Overlay -->
-<div id="announcer-overlay" class="hidden">
-  <h1 id="announcer-text">🌸 A New Day Begins!</h1>
-</div>
-
-<!-- Pause / settings shell -->
-<div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-  <div class="pause-card">
-    <div class="pause-kicker">A QUIET MOMENT</div>
-    <h2 id="pause-title">SimLife</h2>
-    <p class="pause-subtitle">Your little world is waiting.</p>
-    <div class="pause-actions">
-      <button id="btn-pause-resume" class="pause-primary" type="button">Resume</button>
-      <button id="btn-pause-save" type="button">Save world</button>
-      <button id="btn-pause-controls" type="button" aria-expanded="false">Controls</button>
-      <button id="btn-pause-settings" type="button" aria-expanded="false">Settings</button>
-      <button id="btn-pause-menu" class="pause-danger" type="button">Save &amp; main menu</button>
-    </div>
-    <div id="pause-controls-panel" class="pause-drawer hidden">
-      <h3>Controls</h3>
-      <div class="control-grid">
-        <span><kbd>CLICK</kbd> Move / interact</span>
-        <span><kbd>SHIFT+CLICK</kbd> Queue action</span>
-        <span><kbd>WASD</kbd> Pan camera</span>
-        <span><kbd>C</kbd> Center camera</span>
-        <span><kbd>SPACE</kbd> Pause time</span>
-        <span><kbd>1 2 3</kbd> Game speed</span>
-        <span><kbd>B</kbd> Build mode</span>
-        <span><kbd>J</kbd> Campaign journal</span>
-        <span><kbd>Q</kbd> Toggle autonomy</span>
-        <span><kbd>ESC</kbd> Pause / back</span>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <aside id="tip" hidden></aside>
+      <div id="transition" role="status" hidden>
+        <section>
+          <strong id="destination"></strong>
+          <div class="voyage"><i></i></div>
+          <small>正在准备场景…</small>
+        </section>
       </div>
+    </main>
+    <div id="loading" role="status">
+      <img id="loadingVista" src="assets/frost/path.png" alt="" fetchpriority="high" />
+      <section class="masthead">
+        <div class="crest" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
+            <circle cx="50" cy="50" r="36" />
+            <circle cx="50" cy="50" r="30" stroke-dasharray="2 6" />
+            <path d="M50 3 58 42 90 50 58 57 50 97 42 57 10 50 42 42Z" />
+            <path d="M50 3 50 97 42 57 10 50 90 50 58 42Z" fill="currentColor" />
+            <circle cx="50" cy="50" r="8" fill="#161b1e" />
+            <path d="M50 44 54 50 50 56 46 50Z" fill="currentColor" />
+          </svg>
+        </div>
+        <h1>烬誓</h1>
+        <p>霜 港</p>
+        <div class="voyage"><i></i></div>
+        <small>正在准备城镇与远征图景…</small>
+      </section>
     </div>
-    <div id="pause-settings-panel" class="pause-drawer hidden">
-      <h3>Game settings</h3>
-      <label class="setting-row" for="setting-volume">
-        <span>Master volume</span>
-        <input id="setting-volume" type="range" min="0" max="100" step="5" value="30">
-        <output id="setting-volume-value" for="setting-volume">30%</output>
-      </label>
-      <label class="setting-toggle"><input id="setting-muted" type="checkbox"><span>Mute audio</span></label>
-      <label class="setting-toggle"><input id="setting-scanlines" type="checkbox"><span>CRT scanlines</span></label>
-      <label class="setting-toggle"><input id="setting-reduced-motion" type="checkbox"><span>Reduced motion</span></label>
-      <label class="setting-toggle"><input id="setting-high-contrast" type="checkbox"><span>High contrast HUD</span></label>
-    </div>
-    <div class="pause-hint">ESC TO RESUME</div>
-  </div>
-</div>
-
-<div id="ui-layer" class="game-container">
-  
-  <!-- Content -->
-  <div class="canvas-area">
-    <canvas id="game-canvas"></canvas>
-  </div>
-
-  <!-- Post-processing overlays (CSS Filters) -->
-  <div id="vignette-overlay"></div>
-  <div id="color-grading-overlay"></div>
-  <div id="tilt-shift-overlay"></div>
-
-  <!-- RPG UI: Top Ribbon -->
-  <div class="rpg-hud-top">
-    <div class="hud-left">
-      <div class="hud-box">
-        <span id="time-display">Day 1 — 6:00 AM</span>
-      </div>
-      <div class="hud-box speed-controls">
-        <button class="speed-btn" data-speed="0">⏸</button>
-        <button class="speed-btn active" data-speed="1">1×</button>
-        <button class="speed-btn" data-speed="3">3×</button>
-        <button class="speed-btn" data-speed="10">10×</button>
-      </div>
-      <div class="hud-box zoom-controls" style="margin-top: 10px;">
-        <button id="btn-center-camera" class="speed-btn" title="Center Camera On Character (C / Home)" aria-label="Center camera on character">⌖</button>
-        <button id="btn-zoom-out" class="speed-btn" title="Zoom Out (Mouse Wheel Down)" aria-label="Zoom out">➖</button>
-        <button id="btn-zoom-in" class="speed-btn" title="Zoom In (Mouse Wheel Up)" aria-label="Zoom in">➕</button>
-        <button id="btn-toggle-graphics" class="speed-btn" title="Toggle Graphics (L)" aria-label="Toggle enhanced graphics" aria-pressed="true">🔆</button>
-      </div>
-    </div>
-    
-    <div class="hud-center">
-      <h1 class="game-title">SimLife</h1>
-      <button id="campaign-chip" class="campaign-chip" type="button" data-panel="campaign" aria-label="Open campaign journal">
-        <span class="campaign-chip-kicker">NEW ROOTS // CHAPTER 1</span>
-        <strong class="campaign-objective">Make your first move</strong>
-        <span class="campaign-progress"><i></i></span>
-      </button>
-    </div>
-
-    <div class="hud-right">
-      <div class="hud-box money">
-        <span id="money-display">$500</span>
-      </div>
-      <div class="hud-box mood">
-        <span id="mood-display">😊 Happy</span>
-      </div>
-      <div class="hud-box autonomy">
-        <span id="autonomy-indicator" title="Autonomy (Q to toggle)">🤖</span>
-      </div>
-    </div>
-  </div>
-  
-  <!-- RPG UI: Bottom Action Bar -->
-  <div class="rpg-hud-bottom" id="status-panel">
-    <div class="needs-section-rpg" id="needs-bars"></div>
-    
-    <div class="action-panel">
-      <div id="activity-display">Idle</div>
-      <button id="daily-focus" class="daily-focus" type="button" data-focus-panel="goals">
-        <span class="daily-focus-kicker">Today</span>
-        <span class="daily-focus-text">Choose a goal to start building momentum.</span>
-      </button>
-      <div id="moodlet-bar" class="moodlet-bar"></div>
-      <div id="queue-bar" class="queue-bar"></div>
-    </div>
-
-    <div class="menu-bar">
-      <button class="panel-btn" data-panel="build">🏗️ Build</button>
-      <button class="panel-btn" data-panel="market">Market</button>
-      <button class="panel-btn" data-panel="collections">Collections</button>
-      <button class="panel-btn" data-panel="goals">Goals</button>
-      <button class="panel-btn" data-panel="activities">🎯 Do</button>
-      <button class="panel-btn" data-panel="career">💼 Career</button>
-      <button class="panel-btn" data-panel="social">💬 Social</button>
-      <button class="panel-btn" data-panel="skills">📚 Skills</button>
-      <button class="panel-btn" data-panel="legacy">🌟 Legacy</button>
-      <button id="btn-ingame-menu" class="panel-btn" style="border-color: #EF5350; color: #EF5350;">⚙️ Menu</button>
-      <button id="btn-mobile-panels" class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="status-panel">+ More</button>
-    </div>
-  </div>
-
-  <!-- Detail Dialogs (Replaces side panel) -->
-  <div id="side-panel" class="rpg-dialog hidden" role="dialog" aria-modal="false" aria-label="Game panel" tabindex="-1"></div>
-  
-  <!-- Hover Tooltip -->
-  <div id="hover-tooltip" class="hidden" style="position: absolute; pointer-events: none; z-index: 9999; background: rgba(0,0,0,0.85); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 6px 10px; border-radius: 6px; font-family: 'Nunito', sans-serif; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transform: translate(-50%, -120%); white-space: nowrap;"></div>
-  <div id="interaction-hint" class="interaction-hint hidden"></div>
-  <div id="placement-actions" class="placement-actions hidden" aria-label="Placement controls">
-    <button id="btn-placement-rotate" type="button">Rotate</button>
-    <button id="btn-placement-cancel" type="button">Cancel</button>
-  </div>
-</div>
-
-<!-- Scripts in dependency order -->
-<script src="vendor/navmesh.js"></script>
-<script src="vendor/rexstatemanagerplugin.min.js"></script>
-<script src="js/random.js?v=1"></script>
-<script src="js/signals.js?v=1"></script>
-<script src="js/config.js?v=3"></script>
-<script src="js/avatar_catalog.js?v=1"></script>
-<script src="js/appearance.js?v=1"></script>
-<script src="js/state.js?v=4"></script>
-<script src="js/home_growth.js?v=1"></script>
-<script src="js/character.js?v=3"></script>
-<script src="js/economy.js?v=2"></script>
-<script src="js/object_market.js?v=1"></script>
-<script src="js/home_goals.js?v=1"></script>
-<script src="js/home_collections.js?v=1"></script>
-<script src="js/house.js?v=2"></script>
-<script src="js/object_crafting.js?v=1"></script>
-<script src="js/social.js?v=3"></script>
-<script src="js/family.js?v=1"></script>
-<script src="js/events.js?v=3"></script>
-<script src="js/prestige.js?v=2"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/assets.js?v=1"></script>
-<script src="js/world_assets.js?v=1"></script>
-<script src="js/avatar_assets.js?v=1"></script>
-<script src="js/asset_loader.js?v=1"></script>
-<script src="js/renderer_math.js?v=1"></script>
-<script src="js/renderer_helpers.js?v=1"></script>
-<script src="js/avatar_renderer.js?v=3"></script>
-<script src="js/renderer.js?v=17"></script>
-<script src="js/autonomy.js?v=3"></script>
-<script src="js/interaction.js?v=3"></script>
-<script src="js/avatar_editor.js?v=2"></script>
-<script src="js/ui.js?v=6"></script>
-<script src="js/campaign.js?v=2"></script>
-<script src="js/shell.js?v=1"></script>
-<script src="js/main.js?v=4"></script>
-
-</body>
+    <script src="vendor/three-180.min.js"></script>
+    <script src="js/frost/model.js"></script>
+    <script src="js/frost/art.js"></script>
+    <script src="js/frost/town.js"></script>
+    <script src="js/frost/land.js"></script>
+    <script src="js/frost/sanctuary.js"></script>
+    <script src="js/frost/warrior.js"></script>
+    <script src="js/frost/citizens.js"></script>
+    <script src="js/frost/effects.js"></script>
+    <script src="js/frost/view.js"></script>
+    <script src="js/frost/party.js"></script>
+    <script src="js/frost/navigation.js"></script>
+    <script src="js/frost/play.js"></script>
+  </body>
 </html>

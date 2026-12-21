@@ -1068,7 +1068,7 @@ function checkHomeGrowthAndFamilySystems() {
 
 function checkResources() {
   const context = loadBrowserGlobals(['js/assets.js', 'js/world_assets.js', 'js/avatar_catalog.js', 'js/avatar_assets.js', 'js/config.js']);
-  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(root, "classic.html"), 'utf8');
   const assetKeys = Object.keys(context.SIM_ASSETS || {});
   const avatarAssetKeys = Object.keys(context.SIM_AVATAR_ASSETS || {});
   const expectedAvatarKeys = Object.values(context.Game.AvatarCatalog.ITEMS)
@@ -1098,11 +1098,11 @@ function checkResources() {
       fail(`Expected the bundled runtime at vendor/${runtime}`);
     }
     if (!indexHtml.includes(`vendor/${runtime}`)) {
-      fail(`Expected index.html to load vendor/${runtime}`);
+      fail(`Expected classic.html to load vendor/${runtime}`);
     }
   }
 
-  if (!indexHtml.includes('js/world_assets.js')) fail('Expected index.html to load js/world_assets.js');
+  if (!indexHtml.includes('js/world_assets.js')) fail('Expected classic.html to load js/world_assets.js');
   if (assetKeys.length < 125) fail(`Expected at least 125 embedded render assets, found ${assetKeys.length}`);
   if (furnitureKeys.length < 70) fail(`Expected at least 70 furniture types, found ${furnitureKeys.length}`);
   if (pngCount < 1000) fail(`Expected an abundant PNG resource library, found ${pngCount}`);

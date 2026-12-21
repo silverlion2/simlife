@@ -17,6 +17,7 @@
     "tools/typecheck/simlife-globals.d.ts",
     "main.js",
     "preload.js",
+    "js/frost/model.js",
     "js/appearance.js",
     "js/asset_loader.js",
     "js/avatar_renderer.js",

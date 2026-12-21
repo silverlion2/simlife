@@ -1,5 +1,19 @@
 # SimLife Design System
 
+## Frost Harbor
+
+The red enamel compass identifies the game in desktop launchers and browser tabs. Keep the gold four-point star legible from 16 px to 256 px.
+
+- Match the small illustrations in the construction menu and sanctuary selector to the actual 3D models. Raised weapon poses keep hammer heads and sword tips inside the frame. Use the same resource order and brass corner inlays in all dialogs. Cards stack in portrait mode.
+
+- Frame a warm brass compass and oblique playing field with a portrait, health and mana, task cue, route preview and six skill icons. Keep essential combat information away from the navigation and touch controls. The boss meter stays at the top with a marker for its enrage threshold.
+- Match dungeon colors to their floor emblems, enemy silhouettes and architecture. Green antlers mark the forest. Iron and amber distinguish the foundry. A silver star and cyan-lit lancets mark the winter court. Reserve the growing red circles for dangerous areas and ice crystals at the feet for active freeze.
+- In planning mode, mark open plots and show levels on occupied plots. Keep a three-quarter view of the selected building or equipment beside its controls. The rotatable previews accept pointer dragging and arrow keys. Expanded previews support up to 2.5× magnification, horizontal rotation and vertical panning. On narrow screens stack the controls and preserve scrolling.
+- Use a single active route in the inset and the full side view. Maintain sprite baselines when switching paths and crop around the duel in portrait. Sightseeing offers a 1–3× crop, four viewpoints and three lighting presets. Keep photography controls outside the exported image.
+
+## Classic game
+
+
 ## Foundations
 
 - Visual tone: warm isometric life-sim with readable, game-like controls.

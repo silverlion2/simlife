@@ -668,6 +668,7 @@ function buildElectronLaunchArguments(port, softwareRendering, options = {}) {
     // bypass confined to the isolated test process instead of production code.
     ...(platform === 'linux' && ci ? ['--no-sandbox'] : []),
     `--remote-debugging-port=${port}`,
+    "--classic",
     '--remote-debugging-address=127.0.0.1',
     ...(softwareRendering ? ['--disable-gpu', '--enable-unsafe-swiftshader'] : []),
     root,
@@ -871,24 +872,29 @@ async function checkElectronRuntime() {
     if (!initialAvatarLayers.some(layer => layer.textureKey && layer.textureKey.startsWith('avatar_robot_'))) {
       fail(`Expected initial robot avatar layers to include avatar_robot_ texture keys: ${JSON.stringify(initialAvatarLayers)}`);
     }
-    await page.evaluate(() => {
+    // Pause simulation before setting the test target. Otherwise autonomous
+    // movement can replace it before Phaser renders the requested direction.
+    const avatarCheck = await page.evaluateHandle(() => {
       const character = window.Game.State.get().character;
+      const previous = {
+        speed: window.Game.Main.getSpeed(),
+        target: character.targetPosition,
+        activity: character.currentActivity,
+      };
+      window.Game.Main.setSpeed(0, { silent: true });
       character.targetPosition = {
         x: character.position.x - 1,
         y: character.position.y,
       };
+      return previous;
     });
     await waitForGameFunction(page, 'wait for avatar facing NE with flipX', () => {
       const debug = window.Game.Renderer.getAvatarDebug && window.Game.Renderer.getAvatarDebug();
       return debug && debug.direction === 'NE' && debug.flipX === true;
     }, null, { timeout: RENDER_TIMEOUT });
 
-    const glowCheckSpeed = await page.evaluate(() => {
-      const character = window.Game.State.get().character;
-      const speed = window.Game.Main.getSpeed();
-      window.Game.Main.setSpeed(0);
-      character.currentActivity = { type: 'verify_glow' };
-      return speed;
+    await page.evaluate(() => {
+      window.Game.State.get().character.currentActivity = { type: 'verify_glow' };
     });
     await waitForGameFunction(page, 'wait for avatar activity glow to activate', () => {
       const debug = window.Game.Renderer.getAvatarDebug && window.Game.Renderer.getAvatarDebug();
@@ -902,7 +908,13 @@ async function checkElectronRuntime() {
       const debug = window.Game.Renderer.getAvatarDebug && window.Game.Renderer.getAvatarDebug();
       return debug && debug.activityGlowActive === false;
     }, null, { timeout: RENDER_TIMEOUT });
-    await page.evaluate(speed => window.Game.Main.setSpeed(speed), glowCheckSpeed);
+    await page.evaluate(previous => {
+      const character = window.Game.State.get().character;
+      character.targetPosition = previous.target;
+      character.currentActivity = previous.activity;
+      window.Game.Main.setSpeed(previous.speed, { silent: true });
+    }, avatarCheck);
+    await avatarCheck.dispose();
 
     if (result.activeFurniture < 30) fail(`Expected starter world furniture, found ${result.activeFurniture}`);
     if (result.activeRooms < 3) fail(`Expected starter rooms, found ${result.activeRooms}`);

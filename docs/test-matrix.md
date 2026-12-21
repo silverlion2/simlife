@@ -1,5 +1,24 @@
 # the-game Test Matrix
 
+## Frost Harbor
+
+| Scenario | Check | Evidence |
+|---|---|---|
+| Rules | Test progression through all three bosses, rewards, defeat, cooldowns, gear, worker limits, rejected saves, exterior choices, legacy city loading, offline cap and rest | `node --test tests/frost/model.test.js` |
+| Desktop player | Run the forge, claim a task, recruit, change routes, open the inset, place a building and reload | `npm run test:frost` |
+| Game rendering | Check nonblank preview pixels, drag and keyboard rotation, enlarged inspection and vertical panning, building orientation, quality changes and the live boss meter | `tests/frost/browser.js` |
+| Menus | Confirm seven distinct building miniatures, three boss renders without cut edges, mobile fit and expanded expedition controls | `tests/frost/browser.js` |
+| Portable showcase | On one origin verify a separate high-detail campaign, city flyover, preferences, re-entry and reset without changing normal progress | `npm run test:frost:showcase` |
+| Screenshot review | Inspect the fresh game, developed city, downloads, 2D routes, three second-rank encounters and concurrent progression | `npm run capture:frost` |
+| Two combat modes | Verify that the 3D clear grants equipment and cores while the side party completes additional rounds | `tests/frost/browser.js` |
+| Equipment | Compare a drop, rotate the preview, ensure that the equipped state changes only on confirmation | `tests/frost/browser.js` |
+| City photography | Cycle viewpoints and lighting. Zoom, drag, reset and download a correctly proportioned PNG. Check for external subresource requests | `npm run test:frost:portable` |
+| Small screens | At 390 × 844 check portrait combat controls, building view, lens reset, party size and gear overflow. Review short landscape views separately | `artifacts/frost/` and manual visual review |
+| Desktop offline | Block external hosts, boot, recruit, cast a spell, reload and check persistence | `node tests/frost/electron.js [executable]` |
+
+## Classic game
+
+
 | Scenario | Input or precondition | Expected outcome | Type | Automated |
 |---|---|---|---|---|
 | Electron boot | New character from main menu | Gameplay state, visible canvas, loaded assets | E2E | Yes, deterministic software-rendered `npm run test:electron` plus installed-executable Windows CI lifecycle |

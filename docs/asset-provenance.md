@@ -1,5 +1,29 @@
 # Asset Provenance
 
+## Frost Harbor
+
+The resource icons and panel inlays are original inline SVG symbols in `index.html`. Building and boss miniatures are rendered from the game models on demand.
+
+The original compass on the application icon is in `build/frost.svg`. Run `npm run build:frost:icon` to render `build/frost.ico` and `assets/frost/compass.png` from it.
+
+The other nine local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
+
+| File | Dimensions | Use |
+|---|---|---|
+| `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
+| `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
+| `knights.png` | 1448 × 1086 | Knight and raider animation poses with alpha |
+| `company.png` | 1619 × 971 | Archer, arcanist and armored guardian poses with alpha |
+| `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
+| `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |
+| `sprigs.png` | 1254 × 1254 | Foliage and snow-covered branches with alpha |
+
+The meshes, character rigs, lighting, water, heraldry and visual effects are authored in `js/frost`. The local Three.js 0.180.0 library is distributed under the MIT notice in `vendor/three.LICENSE.txt`. That notice is also embedded in the portable HTML. No commercial game models, logos, characters or game maps are required.
+
+## Classic inventory
+
+The older manifest and source packs below are outside the Frost Harbor web distribution.
+
 `assets/provenance.json` is the machine-checked inventory for verified third-party source packs, selected generated runtime art, and explicitly unresolved third-party source material.
 
 ## Policy

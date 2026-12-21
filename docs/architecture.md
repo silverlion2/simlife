@@ -2,11 +2,11 @@
 
 ## System boundary
 
-SimLife is a static browser game that also runs inside Electron. The runtime loads `index.html`, CSS, and global `window.Game` modules under `js/`. Local save data is stored in browser localStorage through `Game.State`; there is no server dependency in normal play.
+SimLife is a static browser game that also runs inside Electron. The classic runtime loads `classic.html`, CSS, and global `window.Game` modules under `js/`. Local save data is stored in browser localStorage through `Game.State`; there is no server dependency in normal play.
 
 ## Data flows
 
-- Boot: Electron/browser loads `index.html`; guarded UI/controller initialization runs once, then `Game.Renderer` starts Phaser once and resolves a shared readiness promise.
+- Classic boot: Electron/browser loads `classic.html`; guarded UI/controller initialization runs once, then `Game.Renderer` starts Phaser once and resolves a shared readiness promise.
 - New game: character creation calls `Game.State.createSave`, then `Game.Main.init` starts simulation and rendering.
 - Activity click: `Game.UI.startActivityFromPanel` queries the central target-aware activity contract, then calls `Game.Character.startActivity` or queues a target-preserving entry through `Game.Character.queueActivity`. Interaction and autonomy use the same contract.
 - Build action: Build tab item calls `Game.UI.startBuild`, sets a build ghost in `Game.State.get().ui`, then placement calls `Game.House`.
@@ -86,3 +86,20 @@ The shipped HTML/CSS shell has no remote runtime dependency. Preferred display f
 
 - The latest performance audit found no P1/P2 issue in the current playability and rendering paths. Long-session frame-time telemetry and spatial furniture buckets remain deferred engineering work.
 - Revisit those investments if sustained frame-time p95 exceeds 33 ms, repeated stalls exceed 100 ms, or saves routinely approach thousands of objects. These are escalation thresholds, not current defects.
+
+## Migration to Frost Harbor
+
+Keep the classic page, globals and save namespace independently accessible at classic.html (Electron --classic). Point the original verification journeys there. The default index.html uses local scripts in js/frost. A renderer-independent model owns the town, equipment, timers and encounter rules. A Three.js scene builds modular meshes from those parameters. The side party's clock feeds a separate canvas and continues while the 3D battle runs. Only persistent progression is serialized, so reloading during combat returns to the harbor. Vendor three@0.180.0 from npm as an IIFE with esbuild@0.25.12, entry three/build/three.module.js, --bundle --minify --global-name=THREE. Keep its MIT notice alongside. The static distribution needs neither a CDN nor a backend.
+
+The portable showcase embeds the validated campaign fixture as inert JSON. The normal game omits this payload. The showcase reads a separate save (simlife.frost.showcase.v1) and quality preference (frost.showcase.quality), adjusts the initial time to the first launch and uses the same renderer and gameplay. Reset creates a fresh copy of that profile.
+
+### Frost Harbor renderer
+
+- Menus use the same studio for gear, buildings and combatant portraits. Up to 32 flattened previews are cached by boss or building design. Release their scene meshes after the first render. Armor texture coordinates follow each joint in its rest frame. The inspection renderer reduces resolution while dragging on software WebGL and restores the full buffer on release. Enlarging the side expedition changes only the presentation of the existing canvas and clock.
+
+- `model.js` owns rules and timers. `play.js` maps pointer, keyboard and touch input to model actions, maintains the two viewports and persists progression in `simlife.frost.v1`. Quality uses a separate `frost.quality` value. Inspection angles, camera crops and lighting remain transient.
+- `art.js` combines indexed geometry by material and uses shared atlases. `town.js`, `land.js` and `sanctuary.js` build the harbor, terrain and dungeon interiors. `warrior.js` and `citizens.js` attach armor and clothes to articulated figures. Static hardware lighting and dynamic joint transforms are handled separately. `effects.js` draws spell trajectories, enemy warnings, loot, smoke, weather and frost bindings. `navigation.js` draws the chart overlay.
+- `view.js` uses orthographic WebGL 2. Hardware renders the whole scene. Software WebGL caches the world behind the moving actors and reuses that image while panning. It keeps a 28.5-megapixel cache budget with separate keys for combat, building and sightseeing. Resizing and quality changes clear it. Changing buildings invalidates images of the old plan. Fixed software vistas include pedestrians and the portal in the static pass to preserve roof occlusion.
+- The harbor samples mipmapped surface slopes and a mirrored view of the current city. The reflection pass runs only for a new direction, quality level, lighting setup or layout. Fine-mode photography requests up to four coverage samples per pixel. A building may carry an optional exterior ornament index. Older cities without it keep their original bare side walls.
+- The equipment and building preview share an on-demand canvas renderer. Sightseeing maps the lens crop to the same projection as the full city camera. PNG export redraws the city from the current camera into a temporary target, releases it and downloads the result. Aspect ratio is preserved within 3,840 pixels per side and 8,294,400 total pixels.
+- `party.js` samples the model's expedition progress and aligns the sprite feet to each route's platform. The window and the inset use one clock. Closing the inset skips its draw calls and leaves settlement running.

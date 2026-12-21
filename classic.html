@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimLife: Hearthbyte Edition</title>
+  <meta name="description" content="A complete retro-cozy life simulation. Build a home, grow a career, make friends, master skills, and finish the New Roots campaign.">
+  <meta name="theme-color" content="#4f9f8d">
+  <link rel="icon" type="image/png" href="assets/branding/hearthbyte-icon.png">
+  <link rel="stylesheet" href="css/main.css?v=6">
+  <link rel="stylesheet" href="css/pretty.css?v=3">
+  
+  <!-- Local runtime dependencies keep the Electron game fully playable offline. -->
+  <script src="vendor/phaser.min.js"></script>
+  <script src="vendor/easystar.min.js"></script>
+</head>
+<body>
+
+<div id="runtime-status" class="runtime-status hidden" role="status" aria-live="polite">
+  <div class="runtime-status-card" tabindex="-1" aria-labelledby="runtime-status-title" aria-describedby="runtime-status-message">
+    <strong id="runtime-status-title">Preparing your world…</strong>
+    <p id="runtime-status-message">Loading local game assets.</p>
+    <button id="btn-runtime-retry" class="hidden" type="button">Retry</button>
+  </div>
+</div>
+
+<!-- Main Menu Screen (Starts visible) -->
+<div id="main-menu-screen" class="fs-screen">
+  <div class="menu-content">
+    <section class="menu-brand" aria-label="SimLife Hearthbyte Edition">
+      <img class="menu-crest" src="assets/branding/hearthbyte-icon.png" alt="">
+      <div class="menu-brand-copy">
+        <div class="menu-kicker">A HEARTHBYTE STORY</div>
+        <h1 class="bounce-title">SimLife</h1>
+        <p class="subtitle">Build a little home. Grow a wonderfully big life.</p>
+      </div>
+      <div class="menu-feature-strip" aria-label="Game features">
+        <span>COZY BUILDING</span>
+        <span>8 CHAPTERS</span>
+        <span>OFFLINE PLAY</span>
+      </div>
+    </section>
+
+    <section class="menu-actions" aria-label="Main menu">
+      <div class="menu-actions-heading">
+        <span>Welcome home</span>
+        <strong>Where should we begin?</strong>
+      </div>
+      <div class="menu-btn-group">
+        <button id="btn-mm-new">✨ New Game</button>
+        <button id="btn-mm-load">📂 Load Game</button>
+
+        <div class="menu-utility-row">
+          <button id="btn-mm-export">💾 Export</button>
+          <button id="btn-mm-import">📥 Import</button>
+        </div>
+        <input type="file" id="file-import" accept=".json" style="display:none">
+
+        <button id="btn-mm-wipe">🗑️ Wipe All Data</button>
+      </div>
+      <div class="menu-footer">
+        <span>v2.0</span>
+        <span>POINTER + KEYBOARD</span>
+        <span>LOCAL SAVES</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Character Creation Screen -->
+<div id="char-creation-screen" class="fs-screen hidden">
+  <div class="menu-content wide">
+    <button class="back-btn" id="btn-cc-back">← Back</button>
+    <div class="creator-heading">
+      <span>New beginnings</span>
+      <h2>Create Your Sim</h2>
+      <p>Choose a look, a name, and the little spark that makes them special.</p>
+    </div>
+    
+    <div class="cc-form">
+      <div class="cc-scroll-fields">
+        <div class="cc-field">
+          <label for="cc-world-name">World Name</label>
+          <input type="text" id="cc-world-name" value="My New Life" maxlength="20">
+        </div>
+
+        <div class="cc-field">
+          <label for="cc-sim-name">Sim Name</label>
+          <input type="text" id="cc-sim-name" value="Alex" maxlength="15">
+        </div>
+
+        <div class="cc-field">
+          <label>Appearance</label>
+          <div id="cc-avatar-editor"></div>
+        </div>
+
+        <div class="cc-field">
+          <label>Primary Trait</label>
+          <div id="cc-trait-grid" class="trait-grid"></div>
+        </div>
+      </div>
+      <p id="cc-scroll-cue" class="creator-scroll-cue" aria-hidden="true">More appearance and trait options below ↓</p>
+      
+      <div class="creator-action-bar">
+        <button id="btn-cc-start" class="primary-btn" type="button">▶ Start Your Life</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Load Game Screen -->
+<div id="load-game-screen" class="fs-screen hidden">
+  <div class="menu-content wide">
+    <button class="back-btn" id="btn-ls-back">← Back</button>
+    <h2>Load World</h2>
+    <div id="load-saves-list" class="saves-list"></div>
+  </div>
+</div>
+
+<!-- Edit Character Modal (In-game) -->
+<div id="edit-char-modal" class="rpg-dialog hidden" style="z-index: 151;" role="dialog" aria-modal="true" aria-labelledby="edit-char-title">
+  <div class="dialog-header">
+    <h3 id="edit-char-title">Sim Makeover</h3>
+    <button class="close-btn" id="btn-ec-close" type="button" aria-label="Close Sim Makeover">×</button>
+  </div>
+  <div class="dialog-content">
+    <div class="cc-field">
+      <label>Sim Name:</label>
+      <input type="text" id="ec-sim-name" maxlength="15">
+    </div>
+    <div class="cc-field">
+      <label>Appearance:</label>
+      <div id="ec-avatar-editor"></div>
+    </div>
+    <div class="cc-field">
+      <label>Change Trait (Free!):</label>
+      <div id="ec-trait-grid" class="trait-grid"></div>
+    </div>
+    <div class="dialog-actions">
+      <button id="btn-ec-cancel" class="secondary-btn" type="button">Cancel</button>
+      <button id="btn-ec-save" class="primary-btn" type="button">💾 Apply Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Season Announcer Overlay -->
+<div id="announcer-overlay" class="hidden">
+  <h1 id="announcer-text">🌸 A New Day Begins!</h1>
+</div>
+
+<!-- Pause / settings shell -->
+<div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="pause-card">
+    <div class="pause-kicker">A QUIET MOMENT</div>
+    <h2 id="pause-title">SimLife</h2>
+    <p class="pause-subtitle">Your little world is waiting.</p>
+    <div class="pause-actions">
+      <button id="btn-pause-resume" class="pause-primary" type="button">Resume</button>
+      <button id="btn-pause-save" type="button">Save world</button>
+      <button id="btn-pause-controls" type="button" aria-expanded="false">Controls</button>
+      <button id="btn-pause-settings" type="button" aria-expanded="false">Settings</button>
+      <button id="btn-pause-menu" class="pause-danger" type="button">Save &amp; main menu</button>
+    </div>
+    <div id="pause-controls-panel" class="pause-drawer hidden">
+      <h3>Controls</h3>
+      <div class="control-grid">
+        <span><kbd>CLICK</kbd> Move / interact</span>
+        <span><kbd>SHIFT+CLICK</kbd> Queue action</span>
+        <span><kbd>WASD</kbd> Pan camera</span>
+        <span><kbd>C</kbd> Center camera</span>
+        <span><kbd>SPACE</kbd> Pause time</span>
+        <span><kbd>1 2 3</kbd> Game speed</span>
+        <span><kbd>B</kbd> Build mode</span>
+        <span><kbd>J</kbd> Campaign journal</span>
+        <span><kbd>Q</kbd> Toggle autonomy</span>
+        <span><kbd>ESC</kbd> Pause / back</span>
+      </div>
+    </div>
+    <div id="pause-settings-panel" class="pause-drawer hidden">
+      <h3>Game settings</h3>
+      <label class="setting-row" for="setting-volume">
+        <span>Master volume</span>
+        <input id="setting-volume" type="range" min="0" max="100" step="5" value="30">
+        <output id="setting-volume-value" for="setting-volume">30%</output>
+      </label>
+      <label class="setting-toggle"><input id="setting-muted" type="checkbox"><span>Mute audio</span></label>
+      <label class="setting-toggle"><input id="setting-scanlines" type="checkbox"><span>CRT scanlines</span></label>
+      <label class="setting-toggle"><input id="setting-reduced-motion" type="checkbox"><span>Reduced motion</span></label>
+      <label class="setting-toggle"><input id="setting-high-contrast" type="checkbox"><span>High contrast HUD</span></label>
+    </div>
+    <div class="pause-hint">ESC TO RESUME</div>
+  </div>
+</div>
+
+<div id="ui-layer" class="game-container">
+  
+  <!-- Content -->
+  <div class="canvas-area">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Post-processing overlays (CSS Filters) -->
+  <div id="vignette-overlay"></div>
+  <div id="color-grading-overlay"></div>
+  <div id="tilt-shift-overlay"></div>
+
+  <!-- RPG UI: Top Ribbon -->
+  <div class="rpg-hud-top">
+    <div class="hud-left">
+      <div class="hud-box">
+        <span id="time-display">Day 1 — 6:00 AM</span>
+      </div>
+      <div class="hud-box speed-controls">
+        <button class="speed-btn" data-speed="0">⏸</button>
+        <button class="speed-btn active" data-speed="1">1×</button>
+        <button class="speed-btn" data-speed="3">3×</button>
+        <button class="speed-btn" data-speed="10">10×</button>
+      </div>
+      <div class="hud-box zoom-controls" style="margin-top: 10px;">
+        <button id="btn-center-camera" class="speed-btn" title="Center Camera On Character (C / Home)" aria-label="Center camera on character">⌖</button>
+        <button id="btn-zoom-out" class="speed-btn" title="Zoom Out (Mouse Wheel Down)" aria-label="Zoom out">➖</button>
+        <button id="btn-zoom-in" class="speed-btn" title="Zoom In (Mouse Wheel Up)" aria-label="Zoom in">➕</button>
+        <button id="btn-toggle-graphics" class="speed-btn" title="Toggle Graphics (L)" aria-label="Toggle enhanced graphics" aria-pressed="true">🔆</button>
+      </div>
+    </div>
+    
+    <div class="hud-center">
+      <h1 class="game-title">SimLife</h1>
+      <button id="campaign-chip" class="campaign-chip" type="button" data-panel="campaign" aria-label="Open campaign journal">
+        <span class="campaign-chip-kicker">NEW ROOTS // CHAPTER 1</span>
+        <strong class="campaign-objective">Make your first move</strong>
+        <span class="campaign-progress"><i></i></span>
+      </button>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-box money">
+        <span id="money-display">$500</span>
+      </div>
+      <div class="hud-box mood">
+        <span id="mood-display">😊 Happy</span>
+      </div>
+      <div class="hud-box autonomy">
+        <span id="autonomy-indicator" title="Autonomy (Q to toggle)">🤖</span>
+      </div>
+    </div>
+  </div>
+  
+  <!-- RPG UI: Bottom Action Bar -->
+  <div class="rpg-hud-bottom" id="status-panel">
+    <div class="needs-section-rpg" id="needs-bars"></div>
+    
+    <div class="action-panel">
+      <div id="activity-display">Idle</div>
+      <button id="daily-focus" class="daily-focus" type="button" data-focus-panel="goals">
+        <span class="daily-focus-kicker">Today</span>
+        <span class="daily-focus-text">Choose a goal to start building momentum.</span>
+      </button>
+      <div id="moodlet-bar" class="moodlet-bar"></div>
+      <div id="queue-bar" class="queue-bar"></div>
+    </div>
+
+    <div class="menu-bar">
+      <button class="panel-btn" data-panel="build">🏗️ Build</button>
+      <button class="panel-btn" data-panel="market">Market</button>
+      <button class="panel-btn" data-panel="collections">Collections</button>
+      <button class="panel-btn" data-panel="goals">Goals</button>
+      <button class="panel-btn" data-panel="activities">🎯 Do</button>
+      <button class="panel-btn" data-panel="career">💼 Career</button>
+      <button class="panel-btn" data-panel="social">💬 Social</button>
+      <button class="panel-btn" data-panel="skills">📚 Skills</button>
+      <button class="panel-btn" data-panel="legacy">🌟 Legacy</button>
+      <button id="btn-ingame-menu" class="panel-btn" style="border-color: #EF5350; color: #EF5350;">⚙️ Menu</button>
+      <button id="btn-mobile-panels" class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="status-panel">+ More</button>
+    </div>
+  </div>
+
+  <!-- Detail Dialogs (Replaces side panel) -->
+  <div id="side-panel" class="rpg-dialog hidden" role="dialog" aria-modal="false" aria-label="Game panel" tabindex="-1"></div>
+  
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="hidden" style="position: absolute; pointer-events: none; z-index: 9999; background: rgba(0,0,0,0.85); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 6px 10px; border-radius: 6px; font-family: 'Nunito', sans-serif; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transform: translate(-50%, -120%); white-space: nowrap;"></div>
+  <div id="interaction-hint" class="interaction-hint hidden"></div>
+  <div id="placement-actions" class="placement-actions hidden" aria-label="Placement controls">
+    <button id="btn-placement-rotate" type="button">Rotate</button>
+    <button id="btn-placement-cancel" type="button">Cancel</button>
+  </div>
+</div>
+
+<!-- Scripts in dependency order -->
+<script src="vendor/navmesh.js"></script>
+<script src="vendor/rexstatemanagerplugin.min.js"></script>
+<script src="js/random.js?v=1"></script>
+<script src="js/signals.js?v=1"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/avatar_catalog.js?v=1"></script>
+<script src="js/appearance.js?v=1"></script>
+<script src="js/state.js?v=4"></script>
+<script src="js/home_growth.js?v=1"></script>
+<script src="js/character.js?v=3"></script>
+<script src="js/economy.js?v=2"></script>
+<script src="js/object_market.js?v=1"></script>
+<script src="js/home_goals.js?v=1"></script>
+<script src="js/home_collections.js?v=1"></script>
+<script src="js/house.js?v=2"></script>
+<script src="js/object_crafting.js?v=1"></script>
+<script src="js/social.js?v=3"></script>
+<script src="js/family.js?v=1"></script>
+<script src="js/events.js?v=3"></script>
+<script src="js/prestige.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/assets.js?v=1"></script>
+<script src="js/world_assets.js?v=1"></script>
+<script src="js/avatar_assets.js?v=1"></script>
+<script src="js/asset_loader.js?v=1"></script>
+<script src="js/renderer_math.js?v=1"></script>
+<script src="js/renderer_helpers.js?v=1"></script>
+<script src="js/avatar_renderer.js?v=3"></script>
+<script src="js/renderer.js?v=17"></script>
+<script src="js/autonomy.js?v=3"></script>
+<script src="js/interaction.js?v=3"></script>
+<script src="js/avatar_editor.js?v=2"></script>
+<script src="js/ui.js?v=6"></script>
+<script src="js/campaign.js?v=2"></script>
+<script src="js/shell.js?v=1"></script>
+<script src="js/main.js?v=4"></script>
+
+</body>
+</html>
