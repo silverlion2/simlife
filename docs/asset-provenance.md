@@ -12,6 +12,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 |---|---|---|
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
+| `armory.png` | 1448 × 1086 | Equipment portraits in the twelve-slot inventory and blacksmith |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
 | `knights.png` | 1448 × 1086 | Knight and raider animation poses with alpha |

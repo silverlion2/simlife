@@ -85,6 +85,12 @@ const FrostCodex = (() => {
           ? "远程 · 直线"
           : "近战 · 扇形";
     const plot = lore[zone][zone > 2 || role === 4 ? 0 : role];
+    const defenses = FrostArsenal.schools
+      .map((name, i) => {
+        const n = FrostArsenal.resistance(zone, foe, i);
+        return `<span>${name} <b class="${n > 0 ? "resistant" : n < 0 ? "vulnerable" : ""}">${n}%</b></span>`;
+      })
+      .join("");
     title(
       "远征手记　·　敌人图鉴",
       `<div class="tabs codex-zones">${nav}</div>
@@ -97,6 +103,7 @@ const FrostCodex = (() => {
        <p class="folklore">${plot}</p>
        <h3>${technique[0]}</h3>
        <p>${technique[1]}</p>
+       <div class="resist-strip" title="基础抗性，负值是弱点。玩家的元素穿透会进一步降低火、冰和雷抗。"><small>抗性</small>${defenses}</div>
        <div class="weakness"><b>韧性　${I.limit(foe)}</b>　 <span>破防后承伤 +23%　·　${boss ? "1.66" : "1.25"} 秒</span></div>
        <small>${foe.vault ? "连续重击，在施法期间击破韧性可以打断守库绝技。" : boss ? "首领不会被击退。抓住破防时机，配合完美闪避后的反击。" : "连击累积韧性伤害，第三击更强。破防时敌人会短暂失衡。"}</small>
        <div class="pair">${btn("replay:0", "演示攻击") + btn("replay:1", "演示受击", "primary")}</div>

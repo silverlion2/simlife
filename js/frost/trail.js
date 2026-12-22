@@ -223,7 +223,7 @@ const FrostTrail = (() => {
       const boss = i === 0 && final;
       const elite = i === 0 && !boss && r.kind !== "rescue";
       const kind = boss ? 2 : i % 3 === 1 ? 1 : 0;
-      const size = boss ? 3120 : elite ? 985 : kind ? 209 : 285;
+      const size = boss ? 6380 : elite ? 1795 : kind ? 357 : 465;
       const max = Math.round(size * (1 + g.zone * 0.83) * (1 + (g.rank - 1) * 0.33));
       const a = angle + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.64;
       const radius = boss ? 1.7 : i === 0 ? 2.33 : 3.65;
@@ -248,10 +248,10 @@ const FrostTrail = (() => {
   }
   function cache(g, room) {
     const n = g.zone;
-    const slot = Math.floor(g.random() * 4);
+    const slot = Math.floor(g.random() * g.s.equip.length);
     const tier = g.random() < 0.3 ? 3 : 2;
     const gear = {
-      name: ["鹿角", "赤炉", "雪纹"][n] + "·" + ["引路剑", "守夜甲", "灯芯戒", "逐浪靴"][slot],
+      name: ["鹿角", "赤炉", "雪纹"][n] + "·" + g.s.equip[slot].name,
       tier,
       base: 12 + n * 5 + tier * 2 + g.rank * 2,
       plus: 0,
@@ -259,7 +259,7 @@ const FrostTrail = (() => {
       attr: Math.floor(g.random() * 4),
       slot,
     };
-    g.collect({ x: room.x, z: room.z, gear });
+    g.collect({ x: room.x, z: room.z, gear: g.roll(gear, true, room.id) });
     g.gain([0, 0, 0, 0, 45]);
     g.summary.gold += 45;
     g.trail.chest = true;
@@ -299,7 +299,7 @@ const FrostTrail = (() => {
       r.cleared = true;
       t.visible++;
       if (r.kind === "spring") {
-        g.h.hp = g.attributes.hp;
+        g.heal(g.attributes.hp);
         g.h.mp = 100;
         g.h.pots++;
         t.spring = true;

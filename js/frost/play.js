@@ -325,7 +325,7 @@
     return `<p class="center">攻击 ${a.attack}　生命 ${a.hp}　暴击 ${(a.crit * 100).toFixed(1)}%　移速 ${a.speed.toFixed(1)}</p>`;
   }
   function gear(g) {
-    return `${icon(8 + g.slot)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}</small></div>`;
+    return `${FrostArmory.icon(g.slot)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}</small></div>`;
   }
   const detailTools = `<button class="expand loupe" data-act="examine" aria-label="放大模型" title="放大模型" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -337,51 +337,23 @@
     <button data-act="detail:0" aria-label="还原模型视野"><output>100%</output></button>
     <button data-act="detail:1" aria-label="放大模型细节">＋</button>
   </div>`;
+  const wardrobe = FrostArmory.state();
+  const A = FrostArsenal;
   function bag() {
-    const tabs = `<div class="tabs">${btn("tab:0", "穿戴中", !tab ? "active" : "")}${btn("tab:1", `战利品  ${s.bag.length}/36`, tab ? "active" : "")}</div>`;
-    const items = tab ? s.bag : s.equip;
-    const grid = FrostLoot.grid(game, tab, selected, category, { gear, btn });
-    const g = items[selected];
-    const preview = s.equip.slice();
-    let actions = "";
-    if (g && tab) {
-      preview[g.slot] = g;
-      actions =
-        '<div class="comparison"><div><small>已穿戴</small>' +
-        row(gear(s.equip[g.slot]), "") +
-        "</div><div><small>试穿预览</small>" +
-        row(gear(g), "") +
-        "</div></div>" +
-        FrostLoot.changes(game, preview) +
-        '<div class="pair loot-actions">' +
-        btn("wear:" + selected, "确认穿戴", "primary") +
-        btn("lockItem:" + selected, g.locked ? "解除锁定" : "锁定", g.locked ? "active" : "") +
-        btn("scrap:" + selected, "分解", "", !!g.locked) +
-        "</div>";
-    } else if (!tab) actions = btn("forge", "前往铁匠铺", "cta", !game.town);
-    title(
-      "骑士行装",
-      `<div class="display-case">
-       <section class="showpiece">${detailTools}
-       <canvas id="mannequin" width="866" height="928" tabindex="0" aria-label="装备预览，拖动或使用方向键旋转"></canvas>
-       <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转骑士">↶</button><span>${tab && g ? "试穿 · 拖动查看" : "拖动查看装备"}</span><button data-act="spin:1" aria-label="向右旋转骑士">↷</button></div>
-       </section><div class="gear-list">` +
-        stats() +
-        `<small class="center">等级 ${s.level} · 经验 ${s.xp} / ${game.next} · 击杀 ${s.kills}</small>` +
-        tabs +
-        actions +
-        grid +
-        "</div></div>",
-      true,
-    );
-    view.preview($("#mannequin"), null, preview);
-    if (tab && $(".loot-grid")) $(".loot-grid").scrollTop = bagScroll;
+    FrostArmory.panel(game, view, wardrobe, tab, selected, category, bagScroll, {
+      title,
+      btn,
+      detailTools,
+      pay,
+    });
   }
   function forge() {
     title(
       "霜港铁匠铺",
       stats() +
         `<p class="center">强化上限 +${game.forgeLimit}　·　扩建铁匠铺可提高上限</p>` +
+        btn("openBench", "镶嵌符石　·　铭文　·　重铸", "cta") +
+        '<div class="smithy">' +
         s.equip
           .map((g, i) =>
             row(
@@ -393,12 +365,13 @@
                 "primary",
                 g.plus >= game.forgeLimit,
               ),
-              icon(8 + i),
+              FrostArmory.icon(i),
             ),
           )
           .join("") +
-        `<small>远征获得铁矿、符文与金币。强化 +3 起还需要 3D 首领掉落的魂核。</small>` +
+        `</div><small>远征获得铁矿、符文与金币。强化 +3 起还需要 3D 首领掉落的魂核。</small>` +
         btn("build", "规划城镇", "cta"),
+      true,
     );
   }
   function book() {
@@ -414,7 +387,7 @@
         skills
           .map((sk, i) =>
             row(
-              `<b>${sk.name}　${sk.key}</b><small>${sk.desc}</small><small>冷却 ${sk.cd} 秒 · 消耗 ${sk.cost} 魔力</small>`,
+              `<b>${sk.name}　${sk.key}</b><small>${sk.desc}</small><small>冷却 ${Number(game.cooldown(i).toFixed(2))} 秒 · 消耗 ${sk.cost} 魔力</small>`,
               i < 4
                 ? btn("learn:" + i, "等级 " + s.talents[i] + " ＋", "", !s.points || s.talents[i] >= 8)
                 : "",
@@ -554,14 +527,16 @@
               ? "长夜破晓"
               : "秘境净化"
         : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="effigy">${portrait(game.zone)}</div><h2>${end.name}</h2>
+      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread"><section><div class="effigy">${portrait(game.zone)}</div><h2>${end.name}</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
       ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
+      </section><section>
+      ${FrostArmory.recap(game)}
       ${FrostReports.support(game)}
-      ${end.summary}${end.actions}</div>`,
+      ${end.summary}</section></div>${end.actions}</div>`,
       false,
       false,
     );
@@ -939,7 +914,8 @@
       category = -1;
       bagScroll = 0;
       selected = 0;
-      tab = s.bag.length ? 1 : 0;
+      tab = origin === 3 ? 3 : s.bag.length ? 1 : 0;
+      Object.assign(wardrobe, FrostArmory.state());
     }
     clearInput();
     screen = name;
@@ -984,7 +960,7 @@
     const [cmd, param] = action.split(":"),
       n = Number(param);
     const building = s.buildings.find((b) => b.site === site);
-    if (screen === "bag" && tab) bagScroll = $(".loot-grid")?.scrollTop || 0;
+    if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
     switch (cmd) {
       case "close":
@@ -1152,7 +1128,95 @@
           say("装备强化成功");
         }
         break;
+      case "openBench":
+        show("bag", 3);
+        return;
+      case "outfit":
+        if (screen !== "bag" || !s.equip[n]) return;
+        wardrobe.slot = n;
+        wardrobe.style = wardrobe.operation = null;
+        if (tab === 1 || tab === 2) tab = 0;
+        break;
+      case "form":
+      case "finish":
+        if (screen !== "bag" || tab !== 0 || !(cmd === "finish" ? A.dyes[n] : A.names[wardrobe.slot][n]))
+          return;
+        wardrobe.style = { ...wardrobe.style, [cmd === "form" ? "skin" : "dye"]: n };
+        break;
+      case "fitFocus":
+        wardrobe.focus = !wardrobe.focus;
+        break;
+      case "testCut":
+        FrostArmory.cut(view);
+        return;
+      case "resetFit":
+        wardrobe.style = null;
+        break;
+      case "applyFit": {
+        if (screen !== "bag" || tab !== 0 || !wardrobe.style) return;
+        const i = wardrobe.slot;
+        const next = { ...A.profile(s.equip[i]), ...wardrobe.style };
+        if (A.refit(game, i, next.skin, next.dye)) {
+          view.dress();
+          say("已保存 · " + A.names[i][next.skin] + " · " + A.dyes[next.dye][0]);
+        }
+        wardrobe.style = null;
+        break;
+      }
+      case "recipe":
+        wardrobe.recipe = n;
+        wardrobe.operation = null;
+        break;
+      case "family":
+        if (!A.sets[n]) return;
+        wardrobe.family = n;
+        break;
+      case "craft":
+        if (screen !== "bag" || tab !== 4 || !A.craft(game, wardrobe.slot, wardrobe.family)) return;
+        selected = s.bag.length - 1;
+        category = -1;
+        bagScroll = 10000;
+        tab = 1;
+        say("锻造完成　·　" + gearName(s.bag[selected]));
+        chime();
+        break;
+      case "bore":
+      case "setStone":
+      case "removeStone":
+      case "letter":
+      case "refine": {
+        if (screen !== "bag" || tab !== 3 || !game.town) return;
+        const index = cmd === "bore" ? 0 : n;
+        if (!A.quote(game, wardrobe.slot, cmd, index)) return;
+        wardrobe.operation = { act: cmd, n: index };
+        break;
+      }
+      case "decline":
+        wardrobe.operation = null;
+        break;
+      case "temper": {
+        const q = wardrobe.operation;
+        if (screen !== "bag" || tab !== 3 || !q) return;
+        if (A.temper(game, wardrobe.slot, q.act, q.n)) {
+          view.dress();
+          chime();
+          say("加工完成　·　" + gearName(s.equip[wardrobe.slot]));
+        }
+        wardrobe.operation = null;
+        break;
+      }
+      case "train":
+        if (screen !== "bag" || tab !== 2 || !A.train(game, n)) return;
+        note(343, 721, 0.153);
+        break;
+      case "untrain":
+        if (screen !== "bag" || tab !== 2 || !A.respec(game)) return;
+        say("属性点已全数返还");
+        break;
       case "tab":
+        if (tab === 1 && s.bag[selected]) wardrobe.slot = s.bag[selected].slot;
+        wardrobe.style = wardrobe.operation = null;
+        wardrobe.focus = false;
         tab = n;
         category = -1;
         bagScroll = 0;
@@ -1170,7 +1234,10 @@
         selected = n;
         break;
       case "wear":
+        if (screen !== "bag" || tab !== 1 || !s.bag[n]) return;
         selected = s.bag[n].slot;
+        wardrobe.slot = selected;
+        wardrobe.style = wardrobe.operation = null;
         game.equip(n);
         tab = 0;
         view.dress();
@@ -1391,7 +1458,22 @@
     }
     save();
     display();
-    el.content.scrollTop = ["sigilPage", "tidePage", "backLoot", "confirmScrap"].includes(cmd) ? 0 : top;
+    el.content.scrollTop = [
+      "sigilPage",
+      "tidePage",
+      "backLoot",
+      "confirmScrap",
+      "tab",
+      "outfit",
+      "craft",
+      "setStone",
+      "removeStone",
+      "letter",
+      "refine",
+      "bore",
+    ].includes(cmd)
+      ? 0
+      : top;
     if (cmd === "parcel")
       el.content.querySelector('[data-act="parcel:' + n + '"]')?.focus({ preventScroll: true });
   }
@@ -1531,7 +1613,9 @@
       call.disabled = !ready;
     }
     $("#riposte").hidden = game.riposte <= 0;
-    if (game.riposte > 0) $("#riposte").textContent = "反击 +35%　" + game.riposte.toFixed(1);
+    if (game.riposte > 0)
+      $("#riposte").textContent =
+        (a.counts[4] >= 6 ? "反击 +80%　" : "反击 +35%　") + game.riposte.toFixed(1);
     Expedition.postcard($("#postcard"), Frost.route(s));
     $("#mini").hidden = !s.mini;
     $("#expedition").classList.toggle("preview", !!s.mini);
@@ -1544,7 +1628,7 @@
       b.style.filter = h.mp < skills[i].cost ? "saturate(.15) brightness(.65)" : "";
     }
     $("#skill5 b").textContent = h.pots;
-    const badges = [s.bag.length, s.points, 0, 0];
+    const badges = [s.bag.length || A.free(s), s.points, 0, 0];
     nav.forEach(([go], i) => {
       const el = $("#nav [data-go=" + go + "] em");
       el.hidden = !badges[i];

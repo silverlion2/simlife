@@ -288,7 +288,8 @@ const FrostVoyage = (() => {
   }
   function peril(g) {
     const l = g.leg;
-    return l ? 1.02 + (l.depth - 1) * 0.16 + (l.risk ? 0.22 : 0) : g.s.saga.aid ? 0.68 : 1;
+    const arena = g.zone === 4 ? 1.57 : g.trail ? 1.45 : g.zone === 3 ? 1.15 : 1;
+    return arena * (l ? 1.02 + (l.depth - 1) * 0.16 + (l.risk ? 0.22 : 0) : g.s.saga.aid ? 0.68 : 1);
   }
   function help(index, level, boost = false) {
     const n = [210 + level * 55, 420 + level * 110, 120 + level * 35, 20 + level * 5][index];
@@ -310,7 +311,7 @@ const FrostVoyage = (() => {
         g.say("生命与护盾已满");
         return false;
       }
-      h.hp = Math.min(a.hp, h.hp + Math.ceil((a.hp * pct) / 100));
+      g.heal(Math.ceil((a.hp * pct) / 100));
       h.ward = Math.max(h.ward, 12 * g.s.tide.tower);
       g.emit("ward", h.ward);
     } else {
@@ -320,7 +321,7 @@ const FrostVoyage = (() => {
       for (const e of targets) {
         if (index === 2) e.stun = Math.max(e.stun, e.kind === 2 ? 0.85 : 2.4);
         g.emit("volley", { x: e.x, z: e.z, index });
-        g.hit(e, (a.attack * pct) / 100,["volley","broadside","frost"][index]);
+        g.hit(e, (a.attack * pct) / 100, ["volley", "broadside", "frost"][index]);
       }
     }
     g.charge = 0;
@@ -397,7 +398,7 @@ const FrostVoyage = (() => {
     g.emit("squall", l.curse);
   }
   function sentinel(g) {
-    const max = Math.round(34500 * (1 + (g.rank - 1) * 0.34) * toughness(g));
+    const max = Math.round(50500 * (1 + (g.rank - 1) * 0.34) * toughness(g));
     return {
       x: 0,
       z: -1.24,

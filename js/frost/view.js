@@ -578,7 +578,8 @@ const FrostView = (() => {
     preview(canvas, blueprint, equip = this.game.s.equip, tide = this.game.s.tide) {
       this.clearStudio();
       const foe = blueprint?.foe;
-      const figure = !blueprint,
+      const fitting = Number.isInteger(blueprint?.part);
+      const figure = !blueprint || fitting,
         dragon = blueprint === "dragon",
         keeper = blueprint === "keeper",
         beacon = blueprint === "tower";
@@ -597,11 +598,11 @@ const FrostView = (() => {
                 : beacon
                   ? Art.beacon(tide, true)
                   : figure
-                    ? Art.warrior(-1, -1, equip, true, tide)
+                    ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
                     : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
-      if (figure || foe)
+      if ((figure && !fitting) || foe)
         subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
       subject.position.set(0, 0, 0);
       const scene = this.studioScene(canvas, subject, medal ? Frost.zones[blueprint.sigil].color : 0x82cfff);
@@ -694,21 +695,25 @@ const FrostView = (() => {
         figure ? 12 : 16,
       );
       cam.lookAt(0, center, 0);
-      const initial = foe
-        ? -0.271
-        : vessel
-          ? -1.29
-          : keeper
-            ? -0.12
-            : medal
-              ? -0.228
-              : dragon
-                ? -0.618
-                : beacon
-                  ? -0.461
-                  : figure
-                    ? -0.36
-                    : subject.rotation.y;
+      const initial = fitting
+        ? [0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253, -0.277][
+            blueprint.part
+          ]
+        : foe
+          ? -0.271
+          : vessel
+            ? -1.29
+            : keeper
+              ? -0.12
+              : medal
+                ? -0.228
+                : dragon
+                  ? -0.618
+                  : beacon
+                    ? -0.461
+                    : figure
+                      ? -0.36
+                      : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -716,6 +721,7 @@ const FrostView = (() => {
         zoom = 1,
         offset = 0,
         dragging = null;
+      const maxZoom = figure ? 5 : 2.5;
       // Keep the high-resolution stationary image, but avoid shading
       // invisible subpixels during a drag on CPU-only WebGL.
       const resolution = () => {
@@ -757,11 +763,11 @@ const FrostView = (() => {
         ctx.drawImage(this.studio.domElement, 0, 0);
       };
       const magnify = (step) => {
-        zoom = step ? Frost.clamp(zoom + step * 0.25, 1, 2.5) : 1;
+        zoom = step ? Frost.clamp(zoom + step * 0.25, 1, maxZoom) : 1;
         if (!step) offset = 0;
         readout.textContent = Math.round(zoom * 100) + "%";
         lens.querySelector('[data-act="detail:-1"]').disabled = zoom === 1;
-        lens.querySelector('[data-act="detail:1"]').disabled = zoom === 2.5;
+        lens.querySelector('[data-act="detail:1"]').disabled = zoom === maxZoom;
         paint(subject.rotation.y);
       };
       // A direct WebGL layer during drags keeps the expensive GPU → CPU

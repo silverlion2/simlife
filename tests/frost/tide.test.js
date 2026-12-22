@@ -318,7 +318,9 @@ test("legitimate campaign progress unlocks the dragon, the lighthouse and a pers
   enemy.cool = 60;
   for (let j = 0; j < 3; j++) {
     run.use(0);
-    advance(run, 0.5);
+    // A heavy hammer has a longer recovery than the old starting sword.
+    assert.equal(run.h.cd[0], run.cooldown(0));
+    advance(run, Math.ceil(run.h.cd[0] * 40 + 1) / 40);
     assert.equal(waves.length, j === 2 ? 1 : 0);
   }
   assert.equal(waves[0].style, 1);

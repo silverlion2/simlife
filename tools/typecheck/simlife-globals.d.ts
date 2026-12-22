@@ -15,4 +15,5 @@ interface Window {
   Phaser: any;
   webkitAudioContext?: typeof AudioContext;
 }
+declare var FrostArsenal: typeof import("../../js/frost/arsenal");
 declare var FrostImpact: typeof import("../../js/frost/impact");

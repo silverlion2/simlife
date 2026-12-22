@@ -1,0 +1,1061 @@
+"use strict";
+// All measurements are local to a named joint. A fitting never floats in
+// camera space. Both the dressing room and the live hero use the same kit.
+Art.attire = (() => {
+  const { Form, alloy, lit, pi, tau } = Art;
+  const { brooch, leaf, mount, chain, crest } = Art.craft;
+  const A = FrostArsenal;
+  const ink = 0x131825,
+    bright = alloy(0xd6e2ea),
+    leather = 0x47251c,
+    black = alloy(0x252435);
+  const both = [-1, 1];
+  function parts(root, equip) {
+    const ring = equip[2]?.imprint;
+    return A.slots.map((_, i) => {
+      const g = equip[i] || A.blank(i);
+      const m = g.imprint;
+      const dye = m?.dye || 0,
+        skin = m?.skin || 0,
+        tier = g.tier;
+      const [, shade, rim, jewel, drape] = A.dyes[dye];
+      const cloth = dye ? drape : root.cloth;
+      const border = dye ? rim : root.crest || tier === 3 ? 0xffce82 : 0xe0af5c;
+      const socket = m?.stones.at(-1);
+      const gem =
+        socket !== undefined
+          ? Number.parseInt(A.stones[socket][4].slice(1), 16)
+          : dye
+            ? jewel
+            : root.crest
+              ? root.gem
+              : [0x9cecff, 0x6bdbff, 0xc395ff, 0xffbe54][tier];
+      const steel = dye
+        ? Art.chased(shade)
+        : root.crest
+          ? root.steel
+          : tier
+            ? Art.chased([0, 0x42698e, 0x443962, 0x31374f][tier])
+            : root.steel;
+      return {
+        ...root,
+        skin,
+        dye,
+        cloth,
+        border,
+        tier,
+        grade: tier,
+        gem,
+        steel,
+        sigil: ring?.dye ? A.dyes[ring.dye][3] : root.sigil,
+        edge: alloy(border),
+        panel: Art.lacquer(cloth),
+        runes: m?.stones || [],
+        sabaton: i === 3 && dye ? steel : root.sabaton,
+        temper: g.plus,
+        word: A.word(m),
+      };
+    });
+  }
+  function socketMarks(f, p, x, y, z, vertical = true) {
+    for (let i = 0; i < p.runes.length; i++) {
+      const color = Number.parseInt(A.stones[p.runes[i]][4].slice(1), 16);
+      const shift = i * 0.078;
+      const px = x + (vertical ? 0 : shift),
+        py = y + (vertical ? shift : 0);
+      f.rock(black, px, py, z, 0.065, 0.078, 0.042);
+      f.rock(lit(color), px, py, z + 0.017, 0.042, 0.057, 0.03);
+    }
+  }
+  function haft(f, p) {
+    const { steel, edge, gem, panel } = p;
+    f.turn(
+      steel,
+      0,
+      0,
+      0,
+      [
+        [-0.441, 0],
+        [-0.375, 0.063],
+        [-0.296, 0.04],
+        [0.159, 0.053],
+        [0.31, 0.068],
+        [0.837, 0.055],
+        [1.166, 0.081],
+        [1.643, 0.059],
+        [1.719, 0],
+      ],
+      1,
+      10,
+    );
+    for (let j = 0; j < 13; j++) {
+      const y = -0.281 + j * 0.094;
+      f.rod(
+        j === 0 || j === 6 || j === 12 ? edge : j < 6 ? leather : panel,
+        0,
+        y,
+        0,
+        0.129,
+        0.064,
+        0.131,
+        0.071,
+        0,
+        0.254,
+      );
+    }
+    for (const s of both) {
+      f.sweep(
+        edge,
+        [
+          [0, 0.247, 0, 0.029],
+          [s * 0.137, 0.331, -0.024, 0.036],
+          [s * 0.213, 0.441, -0.044, 0.006],
+        ],
+        7,
+      );
+      f.sweep(
+        edge,
+        [
+          [s * 0.022, 0.687, 0.034, 0.018],
+          [s * 0.112, 0.928, 0.049, 0.022],
+          [s * 0.215, 1.102, 0.044, 0.003],
+        ],
+        6,
+      );
+    }
+    f.rock(edge, 0, -0.366, 0, 0.182, 0.251, 0.159);
+    f.rock(lit(gem), 0, -0.366, 0.077, 0.077, 0.149, 0.04);
+    brooch(f, edge, gem, 0, 0.284, 0.081, 0.083);
+    socketMarks(f, p, 0, 0.444, 0.081);
+    if (p.word >= 0) f.glow(0, 0.514, 0.131, gem, 0.813, 0.48);
+  }
+  function axe(f, p) {
+    const { steel, edge, gem, panel } = p;
+    haft(f, p);
+    // A concave double crescent with a distinct spine, hollow faces,
+    // polished bevel, sharpening edge and hooks swept back to the haft.
+    for (const s of both) {
+      const curve = (u, w, d) => {
+        const x = 0.446 + 0.128 * Math.sin(pi * u) - 0.047 * (u - 0.5);
+        return [s * x * w, 1.273 + (u - 0.5) * (0.316 + 0.65 * w) + 0.066 * Math.sin(pi * u), d];
+      };
+      for (const side of both) {
+        for (const [r, k, d1, d2, material] of [
+          [0, 0.28, 0.065, 0.076, steel],
+          [0.28, 0.52, 0.076, 0.054, edge],
+          [0.52, 0.78, 0.054, 0.091, panel],
+          [0.78, 0.837, 0.091, 0.067, edge],
+          [0.837, 1, 0.067, 0.001, bright],
+        ]) {
+          for (let j = 0; j < 12; j++) {
+            const a = j / 12,
+              b = (j + 1) / 12;
+            f.face(material, [
+              curve(a, r, side * d1),
+              curve(a, k, side * d2),
+              curve(b, k, side * d2),
+              curve(b, r, side * d1),
+            ]);
+          }
+        }
+        for (const u of [0, 1])
+          f.sweep(
+            edge,
+            [
+              [...curve(u, 0.05, side * 0.065), 0.026],
+              [...curve(u, 0.54, side * 0.069), 0.024],
+              [...curve(u, 1, 0), 0.004],
+            ],
+            5,
+          );
+        for (const u of [0.157, 0.36, 0.5, 0.64, 0.843]) {
+          const v = curve(u, 0.689, side * 0.08);
+          f.rock(lit(gem), ...v, 0.044, 0.079, 0.029, 0, 0, s * (u - 0.5) * 0.76);
+        }
+      }
+    }
+    f.rod(edge, 0, 1.279, 0, 0.201, 0.409, 0.219);
+    crest(f, panel, edge, gem, 0, 1.282, 0.113, 0.287, 8);
+    leaf(f, edge, bright, [0, 1.39, 0], [0, 1.874, 0.022], 0.096, lit(gem));
+    f.glow(0, 1.284, 0.197, gem, 0.561, 0.48);
+  }
+  function hammer(f, p) {
+    const { steel, edge, gem, panel } = p;
+    haft(f, p);
+    const y = 1.285;
+    // Octagonal faces with a shoulder, recessed collar and tooth inlays.
+    f.turn(
+      steel,
+      0,
+      y,
+      0,
+      [
+        [-0.566, 0.191],
+        [-0.533, 0.269],
+        [-0.488, 0.296],
+        [-0.406, 0.296],
+        [-0.364, 0.241],
+        [-0.255, 0.213],
+        [0, 0.351],
+        [0.255, 0.213],
+        [0.364, 0.241],
+        [0.406, 0.296],
+        [0.488, 0.296],
+        [0.533, 0.269],
+        [0.566, 0.191],
+        [0.571, 0],
+      ],
+      1,
+      8,
+      0,
+      0,
+      pi / 2,
+    );
+    for (const d of both) {
+      for (const [x, rad, w, mat] of [
+        [0.307, 0.254, 0.036, edge],
+        [0.343, 0.238, 0.039, lit(gem)],
+        [0.397, 0.286, 0.046, edge],
+        [0.519, 0.278, 0.029, bright],
+      ]) {
+        f.turn(
+          mat,
+          d * x,
+          y,
+          0,
+          [
+            [-w / 2, rad],
+            [w / 2, rad],
+          ],
+          1,
+          8,
+          0,
+          0,
+          pi / 2,
+        );
+      }
+      for (let j = 0; j < 8; j++) {
+        const a = ((j + 0.5) * pi) / 4;
+        const h = Math.sin(a),
+          z = Math.cos(a);
+        f.box(panel, d * 0.456, y + h * 0.273, z * 0.273, 0.062, 0.163, 0.013, -a);
+        f.rock(edge, d * 0.456, y + h * 0.279, z * 0.279, 0.048, 0.043, 0.043);
+        f.tip(bright, d * 0.586, y + h * 0.173, z * 0.173, 0.077, 0.131, 0.073, 0, 0, (-d * pi) / 2);
+      }
+      f.sweep(
+        edge,
+        [
+          [d * 0.208, 1.124, 0.186, 0.018],
+          [d * 0.304, 1.108, 0.241, 0.048],
+          [d * 0.324, 1.05, 0.191, 0.009],
+        ],
+        5,
+      );
+      f.sweep(
+        edge,
+        [
+          [d * 0.181, 1.399, 0.176, 0.026],
+          [d * 0.253, 1.528, 0.144, 0.042],
+          [d * 0.227, 1.722, 0.124, 0.006],
+        ],
+        6,
+      );
+      f.hoop(edge, 0, y, d * 0.289, 0.18, 0.039, 0, 0, 0, 12);
+      f.hoop(lit(gem), 0, y, d * 0.302, 0.141, 0.021, 0, 0, 0, 12);
+    }
+    crest(f, steel, edge, gem, 0, y, 0.337, 0.196, 6);
+    f.glow(0, y, 0.45, gem, 0.839, 0.46);
+    leaf(f, edge, steel, [0, 1.48, 0], [0, 1.839, 0], 0.079, lit(gem));
+  }
+  function shield(f, p) {
+    const { edge, gem, steel, skin, panel } = p;
+    const tower = skin === 2;
+    const sides = tower ? 10 : 24;
+    const corner = (i, r, z) => {
+      if (tower) {
+        const [x, y] = [
+          [-0.351, 0.439],
+          [-0.299, 0.537],
+          [0, 0.63],
+          [0.299, 0.537],
+          [0.351, 0.439],
+          [0.34, -0.333],
+          [0.231, -0.527],
+          [0, -0.672],
+          [-0.231, -0.527],
+          [-0.34, -0.333],
+        ][i % sides];
+        return [x * r, y * r, z];
+      }
+      const u = (i * tau) / sides;
+      return [0.469 * r * Math.sin(u), 0.469 * r * Math.cos(u), z];
+    };
+    for (let j = 0; j < sides; j++) {
+      for (const [r, s, z, q, mat] of [
+        [1, 1, -0.037, 0.098, steel],
+        [1, 0.946, 0.098, 0.13, edge],
+        [0.946, 0.819, 0.13, 0.129, steel],
+        [0.819, 0.786, 0.129, 0.152, edge],
+        [0.786, 0, 0.152, 0.206, panel],
+        [1, 0, -0.037, 0.011, leather],
+      ]) {
+        f.face(mat, [corner(j, r, z), corner(j + 1, r, z), corner(j + 1, s, q), corner(j, s, q)]);
+      }
+      f.rock(edge, ...corner(j, 0.895, 0.132), 0.036, 0.037, 0.033);
+      if (tower || j % 2 === 0) f.rock(lit(gem), ...corner(j, 0.893, 0.149), 0.017, 0.018, 0.012);
+    }
+    f.hoop(edge, 0, 0, 0.208, 0.173, 0.022);
+    if (tower) {
+      for (const d of both) {
+        leaf(f, bright, edge, [0, 0.046, 0.237], [0, d * 0.556, 0.186], 0.076, lit(gem));
+        for (let j = 0; j < 3; j++) {
+          const y = 0.048 - j * 0.103;
+          leaf(f, edge, steel, [0, y, 0.201], [d * 0.294, y + 0.29, 0.186], 0.047, j === 0 ? lit(gem) : null);
+        }
+      }
+      brooch(f, edge, gem, 0, 0, 0.298, 0.104, 12);
+    } else {
+      crest(f, edge, steel, gem, 0, 0, 0.227, 0.364, 12);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * pi) / 6;
+        leaf(
+          f,
+          steel,
+          edge,
+          [Math.sin(a) * 0.418, Math.cos(a) * 0.418, 0.13],
+          [Math.sin(a) * 0.533, Math.cos(a) * 0.533, 0.16],
+          0.05,
+        );
+      }
+    }
+    socketMarks(f, p, -0.078, -0.321, 0.197, false);
+    f.glow(0, 0, 0.337, gem, 0.491, 0.397);
+  }
+
+  function helmet(f, p) {
+    const { skin, edge, gem, steel, panel } = p;
+    if (skin === 1) {
+      for (const s of both) {
+        f.rock(panel, s * 0.208, 0.054, -0.062, 0.147, 0.254, 0.251);
+        for (let j = 0; j < 5; j++) {
+          const x = 0.376 + j * 0.046,
+            y = 0.538 - 0.079 * j;
+          leaf(
+            f,
+            j % 2 ? edge : bright,
+            panel,
+            [s * 0.19, 0.021, 0.056 - j * 0.033],
+            [s * x, y, -0.273 - j * 0.036],
+            0.073,
+            j % 2 ? edge : lit(gem),
+            0.438,
+          );
+          leaf(
+            f,
+            steel,
+            edge,
+            [s * 0.218, -0.033, 0.076 - j * 0.028],
+            [s * (x - 0.059), y * 0.61, -0.191 - j * 0.041],
+            0.046,
+          );
+        }
+        f.hoop(edge, s * 0.257, 0.027, -0.041, 0.081, 0.016, 0, pi / 2, 0, 12);
+        f.rock(lit(gem), s * 0.271, 0.03, -0.036, 0.057, 0.105, 0.094);
+      }
+      leaf(f, edge, bright, [0, 0.063, 0.257], [0, 0.361, 0.061], 0.067, lit(gem));
+    } else if (skin === 2) {
+      for (const d of both) {
+        f.sweep(
+          steel,
+          [
+            [d * 0.166, 0.074, 0.012, 0.071],
+            [d * 0.31, 0.169, -0.055, 0.094],
+            [d * 0.411, 0.281, -0.026, 0.077],
+            [d * 0.416, 0.383, 0.069, 0.047],
+            [d * 0.335, 0.451, 0.161, 0.008],
+          ],
+          9,
+        );
+        for (let j = 0; j < 4; j++) {
+          const x = d * (0.202 + 0.04 * j),
+            y = 0.103 + 0.037 * j;
+          f.turn(
+            j % 2 ? panel : edge,
+            x,
+            y,
+            -0.041,
+            [
+              [0, 0.107 - j * 0.006],
+              [0.026, 0.108 - j * 0.006],
+            ],
+            1.014,
+            10,
+            0,
+            0,
+            -d * 0.841,
+          );
+        }
+        f.sweep(
+          lit(gem),
+          [
+            [d * 0.262, 0.153, 0.021, 0.009],
+            [d * 0.391, 0.281, 0.053, 0.013],
+            [d * 0.405, 0.378, 0.109, 0.006],
+            [d * 0.337, 0.445, 0.164, 0.002],
+          ],
+          5,
+        );
+        leaf(f, edge, panel, [d * 0.212, 0.019, 0.083], [d * 0.084, -0.247, 0.201], 0.077, steel, 0.451);
+        f.sweep(
+          edge,
+          [
+            [d * 0.201, 0.035, 0.148, 0.021],
+            [d * 0.092, 0.007, 0.244, 0.027],
+            [0, 0.016, 0.277, 0.018],
+          ],
+          6,
+        );
+        for (let j = 0; j < 3; j++)
+          f.box(
+            ink,
+            d * (0.063 + 0.026 * j),
+            -0.121,
+            0.273 - j * 0.017,
+            0.012,
+            0.078,
+            0.022,
+            0,
+            d * 0.487,
+            0.077 * d,
+          );
+      }
+      f.turn(
+        steel,
+        0,
+        0.171,
+        0,
+        [
+          [0, 0.166],
+          [0.067, 0.154],
+          [0.111, 0],
+        ],
+        1.143,
+        13,
+      );
+      crest(f, steel, edge, gem, 0, 0.113, 0.223, 0.111, 6);
+    }
+    if (p.runes.length) socketMarks(f, p, -0.081, 0.119, 0.227, false);
+  }
+  function chest(root, p) {
+    const { edge, steel, skin, cloth, panel, gem } = p;
+    const f = new Form();
+    if (skin === 1) {
+      for (let j = 0; j < 3; j++) {
+        const y = 1.184 + 0.063 * j;
+        f.turn(
+          j % 2 ? panel : steel,
+          0,
+          y,
+          0,
+          [
+            [0, 0.313],
+            [0.036, 0.296],
+            [0.062, 0.302],
+          ],
+          0.861,
+          19,
+        );
+        f.turn(
+          edge,
+          0,
+          y,
+          0,
+          [
+            [0, 0.317],
+            [0.018, 0.308],
+          ],
+          0.868,
+          19,
+        );
+      }
+      // Chased pectoral with a raised lion mask in two metals.
+      for (const d of both) {
+        for (let i = 0; i < 4; i++)
+          leaf(
+            f,
+            edge,
+            steel,
+            [d * 0.056, 1.636 - i * 0.058, 0.323],
+            [d * (0.352 - 0.044 * i), 1.729 - i * 0.154, 0.216],
+            0.078,
+            i % 2 ? edge : null,
+          );
+        f.rock(edge, d * 0.087, 1.567, 0.352, 0.131, 0.168, 0.097);
+        f.rock(lit(gem), d * 0.062, 1.556, 0.402, 0.063, 0.027, 0.021, 0, 0, d * 0.447);
+        f.tip(bright, d * 0.044, 1.391, 0.383, 0.036, 0.099, 0.031, 0, 0, pi);
+        leaf(f, edge, panel, [d * 0.078, 1.613, 0.352], [d * 0.144, 1.741, 0.328], 0.039);
+      }
+      f.rock(edge, 0, 1.494, 0.371, 0.157, 0.211, 0.133);
+      f.rock(black, 0, 1.487, 0.421, 0.089, 0.064, 0.043);
+      f.rock(steel, 0, 1.413, 0.354, 0.14, 0.119, 0.111);
+    } else if (skin === 2) {
+      f.turn(
+        Art.links(0x706461),
+        0,
+        1.11,
+        0,
+        [
+          [0, 0.312],
+          [0.193, 0.278],
+          [0.472, 0.341],
+        ],
+        0.842,
+        20,
+      );
+      for (const d of both) {
+        const band = [
+          [d * 0.316, 1.752, 0.168, 0.043],
+          [d * 0.212, 1.641, 0.251, 0.049],
+          [0, 1.413, 0.306, 0.045],
+          [-d * 0.213, 1.203, 0.201, 0.044],
+          [-d * 0.294, 1.149, 0.088, 0.039],
+        ];
+        f.sweep(leather, band, 7);
+        for (const side of both)
+          f.sweep(
+            edge,
+            band.map(([x, y, z]) => [x + 0.024 * side, y, z + 0.039, 0.007]),
+            5,
+          );
+        for (let j = 0; j < 5; j++)
+          f.rock(edge, d * (0.186 - 0.03 * j), 1.288 + 0.028 * j, 0.253 + 0.022 * j, 0.022, 0.022, 0.013);
+        for (let j = 0; j < 4; j++)
+          leaf(
+            f,
+            panel,
+            steel,
+            [d * 0.202, 1.117 - j * 0.084, 0.221],
+            [d * (0.427 - 0.017 * j), 0.909 - j * 0.103, 0.236],
+            0.083,
+            edge,
+          );
+      }
+      brooch(f, edge, gem, 0, 1.419, 0.348, 0.091);
+    }
+    socketMarks(f, p, -0.078, 1.244, 0.294, false);
+    mount(root, f);
+  }
+  function shoulders(f, p, d) {
+    const { edge, steel, skin, cloth, panel, gem } = p;
+    if (skin === 0) return;
+    if (skin === 1) {
+      const x = d * 0.113;
+      f.rock(steel, x, 0.027, 0, 0.48, 0.446, 0.557);
+      for (const side of both) {
+        const dx = x + side * 0.123;
+        f.sweep(
+          panel,
+          [
+            [dx, 0.039, 0.161, 0.062],
+            [dx, 0.166, 0.084, 0.069],
+            [x + side * 0.178, 0.341, -0.109, 0.002],
+          ],
+          6,
+        );
+        leaf(f, edge, steel, [dx, 0.049, 0.19], [x + side * 0.191, 0.31, -0.081], 0.041);
+        f.sweep(
+          edge,
+          [
+            [x, 0.08, 0.28, 0.027],
+            [dx, 0.133, 0.229, 0.043],
+            [x + side * 0.213, 0.167, 0.099, 0.003],
+          ],
+          6,
+        );
+        f.rock(lit(gem), x + side * 0.077, 0.046, 0.27, 0.067, 0.041, 0.047, 0, 0, side * 0.31);
+        for (let j = 0; j < 3; j++) {
+          const base = [dx, 0.077 - j * 0.074, 0.119 - j * 0.041];
+          leaf(
+            f,
+            j === 1 ? panel : steel,
+            edge,
+            base,
+            [dx + side * (0.164 - 0.021 * j), -0.24 - j * 0.052, -0.133],
+            0.081,
+            edge,
+          );
+        }
+        f.tip(bright, x + side * 0.067, -0.093, 0.32, 0.047, 0.148, 0.046, 0, 0, pi + side * 0.12);
+      }
+      f.rock(edge, x, -0.011, 0.261, 0.172, 0.153, 0.23);
+      f.rock(black, x, 0.007, 0.361, 0.111, 0.063, 0.055);
+      f.rock(panel, x, -0.089, 0.286, 0.14, 0.116, 0.12);
+    } else {
+      for (let j = 0; j < 6; j++) {
+        const y = 0.432 - j * 0.091,
+          dx = 0.404 + j * 0.035;
+        leaf(
+          f,
+          j % 2 ? steel : bright,
+          panel,
+          [d * 0.031, 0.086 - j * 0.037, 0.097],
+          [d * dx, y, -0.241 - j * 0.044],
+          0.076,
+          j % 2 ? edge : lit(gem),
+          0.46,
+        );
+        leaf(
+          f,
+          edge,
+          panel,
+          [0, 0.061 - j * 0.037, 0.174],
+          [d * (dx - 0.127), y * 0.732, 0.091 - j * 0.053],
+          0.051,
+          null,
+          0.646,
+        );
+      }
+      crest(f, panel, edge, gem, d * 0.111, -0.029, 0.236, 0.141, 6);
+    }
+  }
+  function hands(f, p) {
+    const { edge, steel, skin, gem, panel } = p;
+    if (skin === 1) {
+      for (let j = 0; j < 3; j++)
+        leaf(
+          f,
+          steel,
+          bright,
+          [0, -0.346, 0.089],
+          [0.089 - j * 0.089, -0.126 + j * 0.046, 0.269],
+          0.047,
+          edge,
+          0.57,
+        );
+      leaf(f, steel, edge, [0, -0.287, 0.134], [0, 0.117, 0.218], 0.094, lit(gem));
+      f.rock(lit(gem), 0, -0.247, 0.182, 0.046, 0.109, 0.032);
+    } else if (skin === 2) {
+      for (let j = 0; j < 5; j++) {
+        const y = -0.333 + j * 0.057;
+        f.hoop(j % 2 ? edge : steel, 0, y, 0, 0.133 + j * 0.005, 0.021, pi / 2, 0, 0.193, 10);
+        f.rock(j % 2 ? panel : lit(gem), 0, y, 0.144 + j * 0.003, 0.074, 0.052, 0.048);
+      }
+    }
+  }
+  function ring(f, p, display = false) {
+    // A seal on the sword-side index finger. Keep it readable under the
+    // crossguard by extending the setting across the dorsal knuckle.
+    const { edge, steel, skin, gem, panel } = p;
+    const x = -0.086,
+      y = -0.376,
+      z = 0.117;
+    // In the glass case the back of the ring stays visible. A broad shank
+    // carries a darker enameled channel and two milled edges.
+    if (display && skin !== 1) {
+      f.turn(
+        steel,
+        x,
+        y,
+        0.01,
+        [
+          [-0.028, 0.092],
+          [-0.024, 0.104],
+          [0.024, 0.104],
+          [0.028, 0.092],
+          [0.021, 0.088],
+          [-0.021, 0.088],
+          [-0.028, 0.092],
+        ],
+        1,
+        48,
+      );
+      for (const s of both) {
+        f.hoop(edge, x, y + 0.023 * s, 0.01, 0.101, 0.005, pi / 2, 0, 0, 48);
+        f.sweep(
+          edge,
+          [
+            [x + s * 0.095, y, 0.049, 0.008],
+            [x + s * 0.071, y, 0.096, 0.014],
+            [x + s * 0.044, y, 0.134, 0.014],
+            [x, y, 0.141, 0.009],
+          ],
+          9,
+        );
+        leaf(f, edge, panel, [x + s * 0.084, y, 0.083], [x + s * 0.043, y + 0.034, 0.147], 0.016);
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = (i * tau) / 18,
+          dx = Math.sin(a),
+          dz = Math.cos(a);
+        f.rock(i % 2 ? edge : lit(gem), x + dx * 0.105, y, 0.01 + dz * 0.105, 0.015, 0.021, 0.013, 0, a, 0);
+      }
+    }
+    if (skin === 1) {
+      for (let i = -1; i <= 1; i++) {
+        const y0 = y + 0.043 * i;
+        f.hoop(edge, display ? x : -0.062, y0, 0.03, 0.099, 0.009, pi / 2, 0, 0, display ? 42 : 10);
+        if (display) {
+          f.hoop(steel, x, y0, 0.03, 0.106, 0.006, pi / 2, 0, 0, 42);
+          for (let j = 0; j < 20; j++) {
+            const a = (j * pi) / 10;
+            f.rock(
+              j % 4 ? edge : lit(gem),
+              x + 0.11 * Math.sin(a),
+              y0,
+              0.03 + 0.11 * Math.cos(a),
+              0.01,
+              0.012,
+              0.009,
+              0,
+              a,
+              0,
+            );
+          }
+          brooch(f, i ? steel : edge, gem, x, y0, z + 0.026, i ? 0.023 : 0.029, 12);
+          for (const s of both)
+            f.sweep(
+              edge,
+              [
+                [x + s * 0.061, y0, z + 0.003, 0.009],
+                [x + s * 0.031, y0, z + 0.023, 0.006],
+                [x, y0, z + 0.031, 0.007],
+              ],
+              6,
+            );
+        } else f.rock(lit(gem), x - 0.015 * i, y0, z + 0.012, 0.038, 0.041, 0.024);
+      }
+    } else if (skin === 2) {
+      for (const d of both)
+        leaf(f, edge, steel, [x, y, z], [x + d * 0.095, y + 0.109, z + 0.041], 0.034, lit(gem));
+      leaf(f, edge, bright, [x, y + 0.056, z], [x, y - 0.091, z + 0.066], 0.044);
+      if (display) {
+        for (const d of both) {
+          for (let j = 0; j < 4; j++) {
+            leaf(
+              f,
+              j % 2 ? edge : steel,
+              bright,
+              [x + d * 0.018, y + 0.019 - j * 0.009, z + 0.034],
+              [x + d * (0.093 - j * 0.009), y + 0.084 - j * 0.028, z + 0.039],
+              0.014,
+              j === 1 ? lit(gem) : null,
+            );
+          }
+          f.rock(edge, x + d * 0.015, y + 0.029, z + 0.057, 0.027, 0.048, 0.031, 0, 0, d * 0.66);
+          f.rock(lit(gem), x + d * 0.017, y + 0.026, z + 0.074, 0.013, 0.01, 0.007);
+        }
+        brooch(f, steel, gem, x, y - 0.009, z + 0.059, 0.024, 10);
+      } else f.rock(lit(gem), x, y + 0.011, z + 0.068, 0.037, 0.051, 0.021);
+    } else {
+      if (!display) f.hoop(edge, -0.066, y, 0.023, 0.103, 0.013, pi / 2, 0, 0, 13);
+      if (display) {
+        for (const s of both) {
+          f.hoop(s > 0 ? steel : edge, x, y, z + 0.026 + s * 0.004, 0.049, 0.006, 0, 0, pi * 0.125, 8);
+          for (let i = 0; i < 4; i++)
+            f.rock(edge, x + s * (0.027 - 0.003 * i), y - 0.032 + i * 0.021, z + 0.053, 0.009, 0.01, 0.007);
+        }
+      }
+      brooch(f, edge, gem, x, y, z + 0.029, 0.048, 7);
+    }
+    if (p.tier || p.dye) f.glow(x, y, z + 0.062, gem, 0.23, display ? 0.183 : 0.482);
+  }
+
+  function belt(root, p) {
+    const { skin, edge, gem, steel, cloth, panel } = p,
+      f = new Form();
+    f.turn(
+      panel,
+      0,
+      1.034,
+      0,
+      [
+        [0, 0.321],
+        [0.078, 0.322],
+        [0.133, 0.319],
+      ],
+      0.82,
+      20,
+    );
+    for (const y of [1.036, 1.169])
+      f.turn(
+        edge,
+        0,
+        y,
+        0,
+        [
+          [0, 0.321],
+          [0.012, 0.322],
+        ],
+        0.82,
+        20,
+      );
+    for (let i = 0; i < 28; i++) {
+      if (i === 0) continue;
+      const a = (i * tau) / 28,
+        dx = Math.sin(a),
+        dz = Math.cos(a);
+      for (const y of [1.061, 1.15]) f.rock(edge, dx * 0.321, y, dz * 0.267, 0.012, 0.012, 0.014);
+      if (i % 4 === 2) {
+        f.box(steel, dx * 0.324, 1.106, dz * 0.267, 0.039, 0.154, 0.025, 0, a);
+        f.rock(edge, dx * 0.335, 1.105, dz * 0.281, 0.033, 0.045, 0.021, 0, a);
+      }
+    }
+    if (skin === 0) {
+      for (const d of both)
+        for (let j = 0; j < 3; j++) {
+          leaf(
+            f,
+            edge,
+            steel,
+            [d * 0.027, 1.139 - 0.029 * j, 0.303],
+            [d * (0.163 - 0.021 * j), 1.158 - 0.039 * j, 0.235 + 0.012 * j],
+            0.017,
+          );
+        }
+      f.hoop(edge, 0, 1.109, 0.278, 0.074, 0.012, 0, 0, 0, 10);
+      brooch(f, edge, gem, 0, 1.109, 0.288, 0.048, 8);
+    } else if (skin === 1) {
+      for (const d of both) {
+        for (let k = 0; k < 2; k++) {
+          const x = d * (0.221 + 0.099 * k),
+            z = 0.309 - 0.089 * k;
+          const liquid = lit([gem, 0xff573d][k]);
+          f.rock(liquid, x, 0.982, z, 0.1, 0.17, 0.096);
+          f.rod(edge, x, 1.078, z, 0.064, 0.067, 0.059);
+          f.rod(leather, x, 1.112, z, 0.044, 0.024, 0.039);
+          for (const y of [0.936, 1.01]) f.hoop(steel, x, y, z, 0.048, 0.009, pi / 2, 0, 0, 9);
+        }
+        f.beam(edge, [d * 0.312, 1.094, 0.09], [d * 0.346, 1.098, 0.25], 0.024);
+      }
+      crest(f, panel, edge, gem, 0, 1.108, 0.287, 0.096, 4);
+    } else {
+      for (const d of both) {
+        f.box(leather, d * 0.299, 0.969, 0.164, 0.193, 0.236, 0.142, 0, d * 0.551, 0.05 * d);
+        f.box(panel, d * 0.314, 1.041, 0.224, 0.208, 0.123, 0.087, 0, d * 0.551, 0.05 * d);
+        f.box(edge, d * 0.362, 1.01, 0.257, 0.063, 0.039, 0.018, 0, d * 0.551);
+        chain(f, edge, [0, 1.114, 0.297], [0.308 * d, 1.043, 0.249], 0.172, 0.023, 14);
+      }
+      brooch(f, edge, gem, 0, 1.098, 0.281, 0.078);
+    }
+    mount(root, f);
+  }
+  function pendant(root, p, display = false) {
+    const { skin, edge, gem, steel, panel } = p,
+      f = new Form();
+    for (const d of both)
+      f.sweep(
+        edge,
+        [
+          [d * 0.207, 1.773, 0.234, 0.009],
+          [d * 0.168, 1.672, 0.291, 0.012],
+          [d * 0.093, 1.529, 0.331, 0.009],
+          [0, 1.394, 0.368, 0.012],
+        ],
+        6,
+      );
+    const y = 1.346,
+      z = 0.381;
+    if (display) {
+      for (const d of both) {
+        chain(f, edge, [0, 1.395, 0.37], [d * 0.09, 1.529, 0.336], 0.001, 0.009, 11);
+        chain(f, edge, [d * 0.09, 1.529, 0.336], [d * 0.173, 1.672, 0.292], 0.001, 0.009, 12);
+        chain(f, edge, [d * 0.173, 1.672, 0.292], [d * 0.209, 1.776, 0.235], 0.001, 0.009, 8);
+        brooch(f, edge, gem, d * 0.093, 1.529, 0.338, 0.021);
+        f.sweep(
+          edge,
+          [
+            [d * 0.209, 1.776, 0.235, 0.007],
+            [d * 0.166, 1.811, 0.191, 0.007],
+            [d * 0.071, 1.838, 0.167, 0.007],
+            [0, 1.839, 0.166, 0.006],
+          ],
+          7,
+        );
+        f.hoop(edge, d * 0.045, 1.839, 0.164, 0.018, 0.004, pi / 2);
+        f.hoop(edge, d * 0.107, 1.832, 0.178, 0.014, 0.003, pi / 2);
+      }
+      f.hoop(edge, 0, 1.429, 0.367, 0.023, 0.006, 0, 0, 0, 18);
+      f.rock(lit(gem), 0, 1.429, 0.366, 0.017, 0.024, 0.018);
+    }
+    if (skin === 0) crest(f, panel, edge, gem, 0, y, z, 0.088, 6);
+    if (skin === 1) {
+      f.sweep(
+        edge,
+        [
+          [-0.053, y + 0.081, z, 0.004],
+          [-0.079, y + 0.014, z, 0.014],
+          [-0.056, y - 0.047, z, 0.027],
+          [0.006, y - 0.071, z, 0.024],
+          [0.077, y - 0.027, z, 0.012],
+          [0.079, y + 0.027, z, 0.003],
+        ],
+        7,
+      );
+      leaf(f, steel, lit(gem), [0, y - 0.049, z], [0, y + 0.074, z], 0.037);
+    }
+    if (skin === 2) {
+      f.box(edge, 0, y, z, 0.051, 0.229, 0.036);
+      f.box(edge, 0, y + 0.029, z, 0.152, 0.049, 0.038);
+      brooch(f, steel, gem, 0, y + 0.039, z + 0.025, 0.041);
+    }
+    return mount(root, f);
+  }
+  function stride(f, p, d, boot) {
+    const { edge, steel, skin, gem, panel } = p;
+    if (boot) {
+      f.turn(
+        steel,
+        0,
+        -0.468,
+        0.008,
+        [
+          [-0.068, 0.12],
+          [0.043, 0.109],
+          [0.121, 0.102],
+          [0.188, 0.125],
+          [0.222, 0.118],
+          [0.221, 0.096],
+          [0.142, 0.084],
+        ],
+        1.051,
+        16,
+      );
+      f.turn(
+        panel,
+        0,
+        -0.326,
+        0.009,
+        [
+          [0, 0.112],
+          [0.01, 0.118],
+          [0.058, 0.131],
+          [0.072, 0.128],
+        ],
+        1.051,
+        16,
+      );
+      f.rod(ink, 0, -0.281, 0.009, 0.184, 0.007, 0.195);
+      for (const j of [-1, 1]) {
+        f.hoop(edge, 0, -0.296 + j * 0.032, 0.012, 0.124 + j * 0.006, 0.008, pi / 2, 0, 0, 16);
+        f.sweep(
+          edge,
+          [
+            [d * 0.016, -0.491, 0.236, 0.007],
+            [d * 0.113, -0.459, 0.085, 0.008],
+            [d * 0.103, -0.415, -0.032, 0.008],
+            [d * 0.078, -0.383, -0.044, 0.006],
+          ],
+          5,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        f.hoop(leather, 0, -0.396 - i * 0.033, 0.018, 0.109, 0.011, pi / 2 + 0.11, 0, 0, 14);
+        f.rock(edge, 0.09 * d, -0.389 - i * 0.033, 0.082, 0.024, 0.022, 0.024);
+      }
+      brooch(f, edge, gem, 0, -0.287, 0.151, 0.035);
+      if (skin === 0) {
+        leaf(f, steel, edge, [0, -0.469, 0.19], [0, -0.583, 0.396], 0.088);
+      } else if (skin === 1) {
+        for (let i = 0; i < 3; i++) {
+          f.turn(
+            steel,
+            0,
+            -0.557 + i * 0.023,
+            0.192 + i * 0.039,
+            [
+              [0, 0.143 - i * 0.016],
+              [0.039, 0.12 - i * 0.014],
+              [0.061, 0],
+            ],
+            1.337,
+            10,
+            0.584,
+          );
+          f.rock(edge, 0.081 * d, -0.482 - i * 0.031, 0.203 + i * 0.042, 0.037, 0.033, 0.032);
+        }
+        f.rod(edge, 0, -0.589, 0.082, 0.294, 0.028, 0.487);
+      } else {
+        for (let j = 0; j < 4; j++)
+          leaf(
+            f,
+            j % 2 ? steel : bright,
+            edge,
+            [d * 0.075, -0.538, 0.051],
+            [d * (0.163 + 0.038 * j), -0.196 - j * 0.06, -0.231],
+            0.041,
+            j === 1 ? lit(gem) : null,
+          );
+        f.rock(lit(gem), d * 0.119, -0.471, 0.058, 0.048, 0.061, 0.047);
+      }
+    } else if (skin === 1) {
+      for (let j = -1; j < 2; j++) {
+        leaf(
+          f,
+          panel,
+          edge,
+          [j * 0.087, -0.18, 0.155],
+          [j * 0.114, 0.139 - 0.06 * Math.abs(j), 0.171],
+          0.066,
+          lit(gem),
+        );
+        f.tip(bright, j * 0.071, -0.217, 0.173, 0.078, 0.233 - Math.abs(j) * 0.067, 0.051, 0, 0, pi);
+      }
+    } else if (skin === 2) {
+      for (let i = 0; i < 4; i++) {
+        leaf(
+          f,
+          panel,
+          bright,
+          [0, -0.146 - i * 0.069, 0.131],
+          [d * (0.19 + i * 0.037), 0.115 - i * 0.097, 0.093],
+          0.04,
+          edge,
+        );
+      }
+      brooch(f, edge, gem, 0, -0.036, 0.241, 0.069);
+    } else leaf(f, steel, edge, [0, -0.396, 0.1], [0, 0.016, 0.218], 0.053, edge, 0.704);
+  }
+  function dress(parts, torso, arms, legs) {
+    chest(torso, parts[1]);
+    belt(torso, parts[7]);
+    const pendantObject = pendant(torso, parts[10]);
+    for (let j = 0; j < 2; j++) {
+      const d = j ? 1 : -1;
+      const a = arms[j];
+      const shoulder = new Form(),
+        forearm = new Form(),
+        greaves = new Form(),
+        boot = new Form();
+      shoulders(shoulder, parts[5], d);
+      hands(forearm, parts[6]);
+      if (!j) ring(forearm, parts[2]);
+      stride(greaves, parts[11], d, false);
+      stride(boot, parts[3], d, true);
+      mount(a.upper, shoulder);
+      mount(a.lower, forearm);
+      mount(legs[j].shin, greaves);
+      mount(legs[j].shin, boot);
+    }
+    return (unit, t) => {
+      pendantObject.position.z =
+        unit.swing > 0 ? 0.014 * Math.sin((pi * unit.swing) / 0.32) : 0.004 * Math.sin(t * 2.3);
+      pendantObject.rotation.y = 0.049 * Math.sin(t * 4.2);
+    };
+  }
+  return {
+    parts,
+    helmet,
+    axe,
+    hammer,
+    shield,
+    dress,
+    socketMarks,
+    ring,
+    belt,
+    pendant,
+    chest,
+    shoulders,
+    hands,
+    stride,
+  };
+})();

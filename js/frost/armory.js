@@ -1,0 +1,414 @@
+"use strict";
+// Workbench edits are tentative until the player accepts the quote. The
+// selected bag index always refers to the full inventory, even when filtered.
+const FrostArmory = (() => {
+  const A = FrostArsenal;
+  const { gearName, power, statText, tiers, relics, slots } = Frost;
+  const state = () => ({ slot: 0, style: null, operation: null, focus: false, family: 1, recipe: 0 });
+  const trim = (n) => Number(n.toFixed(2));
+  const icon = (slot) =>
+    `<i aria-hidden="true" class="arm-icon" style="background-position:${((slot % 4) * 100) / 3}% ${Math.floor(slot / 4) * 50}%"></i>`;
+  const chip = (label, v) => `<div><small>${label}</small><strong>${v}</strong></div>`;
+  const stats = ([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`;
+  const active = (v, s) => (v === s ? "active" : "");
+  function sockets(g) {
+    const m = A.profile(g);
+    if (!m.holes) return "";
+    return `<span class="socket-row" aria-label="${m.stones.length} 颗符石，共 ${m.holes} 孔">${Array.from(
+      { length: m.holes },
+      (_, i) => {
+        const stone = A.stones[m.stones[i]];
+        return stone ? `<i style="--rune:${stone[4]}" title="${stone[0]}　${stone[1]}"></i>` : "<i></i>";
+      },
+    ).join("")}</span>`;
+  }
+  function tile(item, cmd, label, current = false) {
+    const m = A.profile(item);
+    const title = slots[item.slot] + " · " + gearName(item) + " · " + statText(item.slot, power(item));
+    return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item.slot)}
+    ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
+    ${sockets(item)}${label ? "<span>" + label + "</span>" : ""}</button>`;
+  }
+  function paperdoll(s, slot, preview, tools, label) {
+    const rack = (side, list) =>
+      `<div class="rack ${side}">${list.map((i) => tile(preview[i], "outfit:" + i, "", slot === i)).join("")}</div>`;
+    return `<section class="showpiece outfit-preview">${tools}
+    <div class="level-banner">Lv.${s.level}　<span>${label}</span></div>
+    <canvas id="mannequin" width="974" height="1062" tabindex="0" aria-label="骑士装备，拖动旋转，滚轮缩放"></canvas>
+    ${rack("weapon", [4, 5, 1, 6, 0, 2])}${rack("armor", [10, 8, 7, 11, 3, 9])}
+    <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
+   </section>`;
+  }
+  function info(piece, light = false) {
+    const m = A.profile(piece);
+    const main = statText(piece.slot, power(piece));
+    const affix = piece.bonus ? "　" + statText(piece.attr, piece.bonus) : "";
+    const mods = m.mods
+      .map(
+        (mod) =>
+          `<li><span>${A.describe(mod)}</span><small>${A.quality(mod, 0)}–${A.quality(mod, 100)}　T${mod.rank}</small></li>`,
+      )
+      .join("");
+    const word = A.words[A.word(m)],
+      family = A.sets[m.family];
+    return `<article class="dossier quality-${piece.tier}">
+     <div class="gear-heading">${icon(piece.slot)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}</small></div></div>
+     <p class="main-line">${main}${affix}</p>
+     ${mods ? `<ul>${mods}</ul>` : ""}
+     ${piece.tier === 3 ? "<div class='relic-line'>✦ " + relics[piece.slot] + "</div>" : ""}
+     ${family ? "<div class='family-line' style='color:" + family.color + "'>◇ " + family.name + " · 套装</div>" : ""}
+     <div class="socket-info">${sockets(piece)}<span>${m.holes ? m.stones.length + " / " + m.holes + " 孔" : "尚未开孔"}</span>
+     ${word ? "<b>「" + word.name + "」</b>" : ""}</div>
+     ${word && !light ? "<small>" + word.effect + "</small>" : ""}
+     ${!mods && !light ? "<small>可在工坊开孔并镶嵌符石。收集稀有装备，解锁更多随机词缀。</small>" : ""}
+   </article>`;
+  }
+  function swatches(part, btn) {
+    const m = A.profile(part);
+    return `<div class="dye-rack">${A.dyes.map(([name, color, rim, , cloth], i) => `<button data-act="finish:${i}" class="${active(m.dye, i)}" title="${name}" aria-label="${name}配色" aria-pressed="${m.dye === i}" style="--base:#${color.toString(16).padStart(6, "0")};--rim:#${rim.toString(16).padStart(6, "0")};--cloth:#${cloth.toString(16).padStart(6, "0")}"><i></i></button>`).join("")}</div>`;
+  }
+  function wardrobe(g, state, preview, btn) {
+    const slot = state.slot,
+      part = preview[slot],
+      old = g.s.equip[slot],
+      m = A.profile(part),
+      current = A.profile(old);
+    const dirty = m.dye !== current.dye || m.skin !== current.skin;
+    const name = A.names[slot][m.skin];
+    return `<div class="locker">
+      <div>${info(part)}
+        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", "试挥武器")}</div>
+      </div>
+      <div class="alter">
+        <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}</h3>
+        <small>${slot ? "独立定制造型与配色" : "更换武器类型会影响出手速度和伤害"}</small>
+        <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
+        ${swatches(part, btn)}
+        <p>${slot ? name + " · 保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
+        ${dirty && slot === 0 ? FrostLoot.changes(g, preview) : ""}
+        <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", "保存造型", "primary", !dirty || !g.town)}</div>
+        <small>${g.town ? "造型与染色免费，保存后随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>
+      </div>
+    </div>`;
+  }
+  function bag(g, state, preview, index, filter, btn) {
+    const { s } = g,
+      part = s.bag[index],
+      old = part && s.equip[part.slot];
+    const filters = ["全部", ...slots]
+      .map((label, i) => btn("category:" + (i - 1), label, active(filter, i - 1)))
+      .join("");
+    const cells = s.bag
+      .map((item, i) =>
+        filter >= 0 && item.slot !== filter ? "" : tile(item, "select:" + i, "", index === i),
+      )
+      .filter(Boolean);
+    const spare = Array.from(
+      {
+        length: Math.max(0, (filter < 0 ? 36 : Math.max(6, Math.ceil(cells.length / 6) * 6)) - cells.length),
+      },
+      () => "<i class='empty-slot'></i>",
+    ).join("");
+    const count = g.salvageQuote(-1).targets.length;
+    return `<div class="locker">
+    <section>${
+      part
+        ? `<div class="comparison"><div><small>${part.locked ? "◆ 已锁定　·　" : ""}试穿预览</small>${info(part, true)}</div></div>
+       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old)}</details>
+       ${FrostLoot.changes(g, preview)}
+       <div class="pair loot-actions">${btn("wear:" + index, "穿戴", "primary")}${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}${btn("scrap:" + index, "分解", "", !!part.locked)}</div>`
+        : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${s.bag.length ? "这个部位尚无战利品" : "尚无战利品"}</h3><p>在秘境里拾取发光的装备，或在工坊按部位锻造套装。</p>${btn("tab:4", "查看套装")}</div>`
+    }</section>
+    <section class="loot-shelf">
+    <div class="filters">${filters}${btn("scrap:-1", "批量分解", "", !count)}</div>
+    <div class="loot-grid">${cells.join("")}${spare}</div>
+    <small>◆ 为锁定，绿色角标为套装。批量分解保留稀有及以上、锁定、强化和加工过的物品。</small>
+    </section></div>`;
+  }
+
+  function sheet(g, btn) {
+    const s = g.s,
+      a = g.attributes,
+      m = a.m,
+      points = A.free(s),
+      sample = A.estimate(a, s.talents[0]);
+    const mult = (n) => trim(n * 100) + "%";
+    const bonus = (n) => "+" + trim(n) + "%";
+    const statsGroup = (title, entries) =>
+      `<section><h3>${title}</h3><div class="stats-block">${entries.map(stats).join("")}</div></section>`;
+    const matchups = Frost.zones
+      .map(
+        (z, i) =>
+          `<tr><th>${z.name}</th><td>${A.estimate(a, s.talents[0], i, 2).dps}</td>${[0, 1, 2, 3]
+            .map((j) => {
+              const value = A.resistance(i, { kind: 2 }, j);
+              return `<td class="${value > 0 ? "down" : value < 0 ? "up" : ""}">${value}%</td>`;
+            })
+            .join("")}</tr>`,
+      )
+      .join("");
+    return `<div class="traits">
+     <div class="aptitudes">${A.attributes.map(([name, hint], i) => btn("train:" + i, `<b>${name}　${s.arsenal.points[i]}</b><small>${hint}</small>`, "", !points || !g.town)).join("")}</div>
+     <div class="reset-training"><small>每级获得 2 点，回城后点击上方属性投入。剩余 <strong>${points}</strong> 点</small>${btn("untrain", "重置 · 35 金币", "", !g.town || !s.arsenal.points.some(Boolean))}</div>
+     <div class="traits-body">
+     ${statsGroup("斩击与法术", [
+       ["斩击范围", sample.min + "–" + sample.max],
+       ["终结斩", sample.finisher],
+       ["攻击间隔", trim(sample.step) + " 秒"],
+       ["暴击伤害", mult(a.critDamage)],
+       ["物理加成", bonus(m.steel)],
+       ["法术加成", bonus(m.magic)],
+       ["火 / 冰 / 雷", trim(m.fire) + " / " + trim(m.ice) + " / " + trim(m.storm) + "%"],
+       ["元素穿透", bonus(m.pierce)],
+       ["破防力", mult(a.weapon.force * (1 + m.force * 0.01))],
+       ["首领与精英", bonus(m.giant)],
+       ["破防增伤", bonus(23 + m.expose * 1.23)],
+       ["敌生命低于 25%", bonus(m.finish)],
+     ])}
+     ${statsGroup("防护与恢复", [
+       ["护甲", a.armor],
+       ["物理减伤", mult(A.mitigation(a, Math.max(0, g.zone), g.rank, 0))],
+       ["格挡率", mult(a.block)],
+       ["火 / 冰 / 雷抗", a.resistances.slice(1).map(trim).join(" / ") + "%"],
+       ["近战吸血", mult(a.leech)],
+       ["每秒回血", trim(m.regen)],
+       ["每秒回魔", trim(a.gain)],
+       ["斩击回魔", 6 + m.drain],
+       ["受击反伤", bonus(m.thorns)],
+       ["疾步间隔", trim(g.cooldown(4)) + " 秒"],
+       ["战技冷却缩短", mult(1 - a.cooldown)],
+       ["寻宝 / 金币", m.luck + " / " + m.wealth + "%"],
+     ])}
+     </div>
+     <details class="inside"><summary>按首领抗性估算连续斩击秒伤</summary>
+       <table class="matchups"><thead><tr>${["目标", "秒伤", ...A.schools].map((s) => "<th>" + s + "</th>").join("")}</tr></thead><tbody>${matchups}</tbody></table>
+       <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
+     </details></div>`;
+  }
+  function receipt(g, slot, op, btn, pay) {
+    if (!op) return "";
+    const q = A.quote(g, slot, op.act, op.n);
+    if (!q) return "";
+    const old = A.word(g.s.equip[slot].imprint);
+    const word = A.word(q.next),
+      warn = old >= 0 && old !== word ? "原铭文「" + A.words[old].name + "」将失效。" : "";
+    const ability = word >= 0 && word !== old ? "「" + A.words[word].name + "」" + A.words[word].effect : "";
+    const disabled = !g.town || q.cost.some((n, i) => n > g.s.stock[i]);
+    const preview = g.s.equip.slice();
+    preview[slot] = { ...preview[slot], imprint: q.next };
+    return `<section class="bill"><strong>${q.summary}</strong><small>${warn}${ability}</small>
+     ${op.act === "bore" ? "" : FrostLoot.changes(g, preview)}
+     <div class="estimate">${pay(q.cost) || "无需额外材料"}</div>
+     <div class="pair">${btn("decline", "取消")}${btn("temper", "确认加工", "primary", disabled)}</div></section>`;
+  }
+  function workbench(g, state, btn, pay) {
+    const piece = g.s.equip[state.slot],
+      m = A.profile(piece);
+    const w = A.words[A.word(m)];
+    const reserve = g.s.arsenal.stones;
+    const stones = A.stones
+      .map(([name, hint, , , ink], i) =>
+        btn(
+          "setStone:" + i,
+          `<span style="color:${ink}">${name}</span> ×${reserve[i]}<small>${hint}</small>`,
+          "",
+          m.holes <= m.stones.length || !g.town,
+        ),
+      )
+      .join("");
+    const fitted = Array.from({ length: 3 }, (_, i) => {
+      const k = m.stones[i],
+        filled = k !== undefined,
+        open = i < m.holes;
+      return btn(
+        filled ? "removeStone:" + i : "bore",
+        filled
+          ? `<span style="color:${A.stones[k][4]}">${A.stones[k][0]}</span><small>取回</small>`
+          : open
+            ? "空孔"
+            : "＋ 开孔",
+        "",
+        !g.town || (!filled && i !== m.holes),
+      );
+    }).join("");
+    const inscription = A.words
+      .map((w, i) =>
+        btn(
+          "letter:" + i,
+          `<b>${w.name}　<span>${w.code.map((k) => A.stones[k][0]).join(" · ")}</span></b><small>${w.effect}</small>`,
+          "",
+          !!m.stones.length || w.code.length > m.holes || !g.town,
+        ),
+      )
+      .join("");
+    const refine = m.mods
+      .map((mod, i) => btn("refine:" + i, `${A.describe(mod)} <span>重铸 ›</span>`, "", !g.town))
+      .join("");
+    let area = "";
+    if (state.recipe === 1)
+      area = `<small>空孔数量足够时可直接铭刻。顺序决定效果，重复铭文只激活一次。</small><div class="words">${inscription}</div>`;
+    else if (state.recipe === 2)
+      area = `<h3>重铸词缀</h3><small>挑选一条词缀，预览并替换。其余词缀、强化和铭文不变。每第三次需额外 1 个魂核。</small>
+     <div class="refine">${refine || "<p>这件装备还没有能重铸的词缀。魔法及以上掉落通常带有词缀。</p>"}</div>`;
+    else
+      area = `<h3>符石匣</h3><div class="stones">${stones}</div><small>从左到右镶入，点击已嵌入的符石可以完整取回。库存用尽时，可用 2 铁矿、1 符文和 9 金币制作一颗。</small>`;
+    return `<div class="locker"><div>${info(piece, true)}
+     <div class="sockets">${fitted}</div>
+     ${w ? `<p class="magic">${w.name}　·　${w.effect}</p>` : "<small>每件装备最多三孔。选中左侧部位切换装备。</small>"}
+     ${btn("forge", "强化装备　›", "cta", !g.town)}</div>
+     <section><div class="tabs bench-tabs">${["镶嵌", "铭文", "重铸"].map((s, i) => btn("recipe:" + i, s, active(i, state.recipe))).join("")}</div>
+     ${receipt(g, state.slot, state.operation, btn, pay)}
+     ${area}</section></div>`;
+  }
+  function collections(g, state, btn, pay) {
+    const counts = g.attributes.counts;
+    const id = state.family,
+      name = A.sets[id],
+      slot = state.slot;
+    const cost = A.craftCost(id);
+    const open = g.clears(id - 1) > 0;
+    const worn = g.s.equip.filter((item) => item.imprint?.family === id);
+    const available = g.s.bag.filter((item) => item.imprint?.family === id);
+    const choices = A.sets
+      .slice(1)
+      .map((s, i) => btn("family:" + (i + 1), s.name + "　" + counts[i + 1], active(i + 1, id)))
+      .join("");
+    const target = `<div class="pattern">${icon(slot)}<div><small>定向锻造</small><b style="color:${name.color}">${name.name} · ${slots[slot]}</b></div></div>`;
+    const powers = name.powers
+      .map(
+        ([line], i) =>
+          `<p class="${counts[id] >= 2 * (i + 1) ? "up" : ""}"><b>${2 * (i + 1)} 件</b>${line}</p>`,
+      )
+      .join("");
+    return `<div class="collection">
+    <div class="tabs">${choices}</div>
+    <div class="locker">
+    <div><h3 style="color:${name.color}">${name.name}　${worn.length} / 6</h3>${powers}
+    <small>穿戴中　${worn.map((g) => slots[g.slot]).join("、") || "暂无"}</small><small>背包中　${available.map((g) => slots[g.slot]).join("、") || "暂无"}</small>
+    </div><div class="patterns">${target}
+    <p>点击人偶旁的部位可换图样。固定产出稀有或传说品质，词缀随机，带 2 至 3 孔。</p>
+    <small>${open ? "已解锁 · " + Frost.zones[id - 1].name : "通关「" + Frost.zones[id - 1].name + "」解锁"}</small>
+    <div class="estimate">${pay(cost)}</div>
+    ${btn("craft", g.s.bag.length >= 36 ? "背包已满" : "锻造并收入背包", "cta primary", !open || !g.town || g.s.bag.length >= 36 || cost.some((n, i) => n > g.s.stock[i]))}
+    </div></div></div>`;
+  }
+
+  function panel(g, view, state, tab, index, filter, scroll, { title, btn, pay, detailTools }) {
+    const s = g.s;
+    const bagItem = tab === 1 ? s.bag[index] : null;
+    const worn = s.equip.slice();
+    let slot = state.slot;
+    if (bagItem) {
+      slot = bagItem.slot;
+      worn[slot] = bagItem;
+    }
+    if (tab === 0 && state.style) {
+      const active = worn[slot];
+      worn[slot] = { ...active, imprint: { ...A.profile(active), ...state.style } };
+    }
+    const stat = g.assess(worn);
+    const skill = A.estimate(stat, s.talents[0]);
+    const label = bagItem
+      ? "试穿预览"
+      : tab === 0 && state.style
+        ? "造型预览"
+        : A.names[slot][worn[slot].imprint?.skin || 0];
+    const nav = [
+      "穿戴中",
+      "战利品 " + s.bag.length + "/36",
+      "属性" + (A.free(s) ? " ＋" + A.free(s) : ""),
+      "工坊",
+      "套装",
+    ]
+      .map((v, i) => btn("tab:" + i, v, active(i, tab)))
+      .join("");
+    const detail =
+      tab === 1
+        ? bag(g, state, worn, index, filter, btn)
+        : tab === 2
+          ? sheet(g, btn)
+          : tab === 3
+            ? workbench(g, state, btn, pay)
+            : tab === 4
+              ? collections(g, state, btn, pay)
+              : wardrobe(g, state, worn, btn);
+    const overview =
+      chip("攻击", stat.attack) +
+      chip("生命", stat.hp) +
+      chip("护甲", stat.armor) +
+      chip("暴击", trim(stat.crit * 100) + "%") +
+      chip("斩击秒伤", skill.dps);
+    title(
+      "骑士行装",
+      `<div class="display-case armory">${paperdoll(s, slot, worn, detailTools, label)}
+     <section class="gear-list">
+       <div class="tabs gear-nav">${nav}</div>
+       <div class="quick-stats" title="按暮林普通近卫估算持续连斩平均秒伤">${overview}</div>
+       ${detail}
+     </section>
+   </div>`,
+      true,
+    );
+    view.preview(
+      document.querySelector("#mannequin"),
+      tab === 0 && state.focus ? { part: slot } : null,
+      worn,
+    );
+    if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
+    const grid = document.querySelector(".loot-grid");
+    if (grid) grid.scrollTop = scroll;
+  }
+  function cut(view) {
+    view.inspection?.replay((t) => {
+      const step = Math.min(2, Math.floor(t * 3));
+      return {
+        x: 0,
+        z: 0,
+        angle: 0,
+        walk: 0,
+        swing: 0.32 * Math.max(0, 1 - (3 * t - step) * 1.34),
+        cast: 0,
+        combo: step,
+        dash: 0,
+        stun: 0,
+        showCut: t < 0.979,
+      };
+    }, 1.861);
+  }
+  function recap(g) {
+    const log = g.tally,
+      total = log.dealt.reduce((a, b) => a + b, 0),
+      seconds = Math.max(g.time, 0.01);
+    const dps = Math.round(total / seconds);
+    const colors = ["#f0ca89", "#ff9157", "#6edfff", "#c9a1ff"];
+    const bars = A.schools
+      .map((school, i) => {
+        const amount = log.dealt[i],
+          pct = (amount * 100) / Math.max(1, total);
+        return `<tr style="--school:${colors[i]}"><th>${school}</th><td><div><i style="width:${pct}%"></i></div></td><td>${Math.round(amount)}</td><td>${Math.round(log.wounds[i])}</td></tr>`;
+      })
+      .join("");
+    const peak = log.wounds.indexOf(Math.max(...log.wounds));
+    const hint = [
+      "护甲与格挡可以抵挡物理攻击。",
+      "披风与避火词缀有助于对付火焰。",
+      "御寒词缀能减少寒冰伤害。",
+      "绝缘词缀可减少雷霆伤害。",
+    ][peak];
+    return `<details class="inside aftermath" open><summary>战斗记录　·　${trim(seconds)} 秒　　实战秒伤 ${dps}</summary>
+      <div><table><thead><tr><th>伤害</th><th>输出占比</th><th>造成</th><th>承受</th></tr></thead><tbody>${bars}</tbody></table>
+      <div class="stats-block">${[
+        ["有效伤害", Math.round(total)],
+        ["最高一击", log.peak],
+        ["暴击 / 命中", log.crits + " / " + log.hits],
+        ["生命损失", log.taken],
+        ["格挡次数", log.blocked],
+        ["护盾吸收", log.absorbed],
+        ["实际恢复", log.healed],
+      ]
+        .map(stats)
+        .join("")}</div></div>
+      <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。</small></details>`;
+  }
+  return { panel, icon, cut, state, info, recap };
+})();

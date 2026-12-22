@@ -215,6 +215,38 @@ FrostFX.contact = (() => {
     });
   }
   function event(view, type, p) {
+    if (type === "guarded") {
+      view.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "格挡", c: "#97e8ff", title: true });
+      view.pulse(p, 0x7ddfff, 1.28);
+      return;
+    }
+    if (type === "ignite") {
+      const ash = new Strokes();
+      for (let i = 0; i < 12; i++) {
+        const theta = (i * tau) / 12;
+        const r = 0.439 + 0.15 * Math.sin(i);
+        const path = [];
+        for (let k = 0; k < 7; k++) {
+          const a = theta + 0.137 * k;
+          path.push([
+            Math.sin(a) * r,
+            0.09 + k * (0.135 + 0.055 * Math.sin(i)),
+            Math.cos(a) * r,
+            k === 6 ? 0.004 : 0.217 - k * 0.031,
+          ]);
+        }
+        ash.ribbon(path, i % 3 === 0 ? 0xffbb21 : 0xff5426, 0.841);
+      }
+      const flame = ash.mesh();
+      const active = p.scorch;
+      view.timed(flame, 3.09, (u) => {
+        flame.visible = p.hp > 0 && p.scorch === active;
+        flame.position.set(p.x, 0.053, p.z);
+        flame.rotation.y = u * 8.97;
+        flame.scale.setScalar((p.kind === 2 ? 1.79 : 0.96) * (1 + 0.08 * Math.sin(u * 53)));
+      });
+      return;
+    }
     if (type === "instrument") {
       const zone = view.game.zone;
       view.pulse(p, [0xffbe63, 0xff4a11, 0x776aff][zone], 2.67);

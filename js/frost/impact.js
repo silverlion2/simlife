@@ -36,7 +36,7 @@ const FrostImpact = (() => {
       (special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) + (crit ? 0.29 : 0);
     const strength = cap(weight * (lethal ? 1.12 : 1), 0.24, 1.64);
     let broken = false;
-    if (!defender && !lethal && !e.shield && !e.anchor && !(e.breach > 0)) {
+    if (force > 0 && !defender && !lethal && !e.shield && !e.anchor && !(e.breach > 0)) {
       const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
       e.strain = Math.min(limit(e), (e.strain || 0) + amount);
       e.strainDelay = 1.25;

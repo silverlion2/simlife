@@ -391,7 +391,42 @@ const FrostFX = (() => {
       part = new Form(),
       gilt = 0xb48c47,
       silver = 0x536178;
-    if (gear.slot === 0) {
+    const skin = gear.imprint?.skin || 0;
+    // Loot shares the silhouette of its actual slot even before collection.
+    // Keep these miniatures cheap, since a room can hold many at once.
+    if (gear.slot === 0 && skin) {
+      part.rod(0x5a2f1a, 0, 0, 0, 0.053, 0.84, 0.059);
+      for (const y of [-0.399, -0.133, 0.114, 0.398]) part.rod(gilt, 0, y, 0, 0.081, 0.044, 0.081);
+      if (skin === 1) {
+        for (const d of [-1, 1]) {
+          const p = d * 0.147;
+          for (const z of [-0.018, 0.018]) {
+            part.face(silver, [
+              [0, 0.214, z],
+              [p, 0.113, z],
+              [p * 1.73, 0.26, z],
+              [0, 0.342, z],
+            ]);
+            part.face(gilt, [
+              [p, 0.113, z],
+              [p, 0.063, z],
+              [p * 1.833, 0.264, z],
+              [p * 1.73, 0.26, z],
+            ]);
+            part.face(silver, [
+              [0, 0.214, z],
+              [p * 1.73, 0.26, z],
+              [p, 0.418, z],
+              [0, 0.342, z],
+            ]);
+          }
+        }
+      } else {
+        part.box(silver, 0, 0.261, 0, 0.56, 0.261, 0.235);
+        for (const d of [-1, 1]) part.box(gilt, d * 0.216, 0.261, 0, 0.043, 0.287, 0.266);
+      }
+      part.rock(lit(c), 0, 0.265, 0, 0.126, 0.191, 0.297);
+    } else if (gear.slot === 0) {
       part.sweep(
         silver,
         [
@@ -441,6 +476,136 @@ const FrostFX = (() => {
     } else if (gear.slot === 2) {
       part.hoop(gilt, 0, 0, 0, 0.209, 0.053);
       part.rock(lit(c), 0, 0.236, 0, 0.209, 0.203, 0.218);
+    } else if (gear.slot === 4) {
+      part.turn(
+        silver,
+        0,
+        0,
+        0,
+        [
+          [-0.198, 0.188],
+          [0.039, 0.219],
+          [0.168, 0.138],
+          [0.21, 0.029],
+        ],
+        1.08,
+        9,
+      );
+      part.box(0x1a1923, 0, -0.034, 0.203, 0.28, 0.069, 0.054);
+      part.box(gilt, 0, -0.072, 0.229, 0.049, 0.252, 0.038);
+      part.rock(lit(c), 0, 0.059, 0.238, 0.095, 0.098, 0.043);
+      if (skin === 0) part.rock(lit(c), 0, 0.274, -0.073, 0.073, 0.216, 0.353);
+      else
+        for (const d of [-1, 1])
+          part.sweep(
+            gilt,
+            [
+              [d * 0.155, 0.083, 0, 0.054],
+              [d * 0.271, 0.196, -0.044, 0.064],
+              [d * (skin === 1 ? 0.351 : 0.253), 0.34, 0, 0.006],
+            ],
+            6,
+          );
+    } else if (gear.slot === 5) {
+      for (let i = 0; i < 3; i++) {
+        const r = 0.303 - i * 0.038;
+        part.turn(
+          i === 1 ? gilt : silver,
+          0,
+          i * 0.077 - 0.178,
+          0,
+          [
+            [0, r],
+            [0.049, r],
+            [0.173, r * 0.711],
+            [0.221, 0.013],
+          ],
+          0.771,
+          8,
+        );
+      }
+      for (let j = -1; j <= 1; j++)
+        part.tip(gilt, j * 0.175, 0.218 - 0.039 * Math.abs(j), 0, 0.139, 0.271, 0.124, -0.26, 0, -0.536 * j);
+      part.rock(lit(c), 0, 0.015, 0.208, 0.171, 0.158, 0.134);
+    } else if (gear.slot === 6 || gear.slot === 11) {
+      part.turn(
+        silver,
+        0,
+        0,
+        0,
+        [
+          [-0.188, 0.104],
+          [0.098, 0.147],
+          [0.213, 0.183],
+        ],
+        0.94,
+        9,
+      );
+      for (const y of [-0.143, 0.176])
+        part.rod(gilt, 0, y, 0, y > 0 ? 0.351 : 0.25, 0.046, y > 0 ? 0.341 : 0.246);
+      if (gear.slot === 6) {
+        part.rock(silver, 0, -0.199, 0.025, 0.269, 0.201, 0.223);
+        for (let i = 0; i < 4; i++) part.box(gilt, i * 0.053 - 0.08, -0.241, 0.066, 0.036, 0.093, 0.096);
+        part.rock(silver, -0.136, -0.153, 0.068, 0.095, 0.16, 0.111);
+      } else part.rock(gilt, 0, 0.189, 0.122, 0.271, 0.297, 0.133);
+      part.rock(lit(c), 0, 0.145, 0.182, 0.139, 0.176, 0.061);
+    } else if (gear.slot === 7) {
+      part.turn(
+        0x743e25,
+        0,
+        0,
+        0,
+        [
+          [-0.081, 0.31],
+          [0.081, 0.31],
+        ],
+        0.749,
+        16,
+      );
+      for (const y of [-0.072, 0.072])
+        part.turn(
+          gilt,
+          0,
+          y,
+          0,
+          [
+            [0, 0.311],
+            [0.019, 0.311],
+          ],
+          0.751,
+          16,
+        );
+      part.box(gilt, 0, 0, 0.248, 0.196, 0.209, 0.048);
+      part.rock(lit(c), 0, 0, 0.278, 0.144, 0.134, 0.054);
+    } else if (gear.slot === 8) {
+      const cloth = FrostArsenal.dyes[gear.imprint?.dye || 0][4];
+      for (let i = -2; i <= 2; i++) {
+        const x = 0.116 * i;
+        part.beam(cloth, [x * 0.61, 0.248, 0], [x, -0.237 + 0.039 * Math.abs(i), -0.087], 0.147, 0.102);
+        part.beam(gilt, [x, -0.237 + 0.039 * Math.abs(i), -0.032], [x * 0.61, 0.197, 0.045], 0.016);
+      }
+      part.rock(silver, 0, 0.239, 0, 0.431, 0.123, 0.213);
+      part.rock(lit(c), 0, 0.21, 0.098, 0.179, 0.173, 0.123);
+    } else if (gear.slot === 9) {
+      part.rod(silver, 0, 0.042, 0, 0.539, 0.101, 0.521, pi / 2);
+      part.hoop(gilt, 0, 0.042, 0.051, 0.243, 0.037);
+      if (skin !== 1) part.tip(gilt, 0, -0.201, 0, 0.411, 0.352, 0.109, 0, 0, pi);
+      part.rock(lit(c), 0, 0.046, 0.071, 0.141, 0.224, 0.107);
+      for (const d of [-1, 1]) part.beam(gilt, [0, -0.119, 0.074], [d * 0.177, 0.119, 0.081], 0.029);
+    } else if (gear.slot === 10) {
+      for (const d of [-1, 1])
+        part.sweep(
+          gilt,
+          [
+            [0, 0.293, -0.078, 0.014],
+            [d * 0.256, 0.214, 0, 0.019],
+            [d * 0.144, 0.019, 0.084, 0.014],
+            [0, -0.091, 0.113, 0.019],
+          ],
+          6,
+        );
+      part.hoop(gilt, 0, -0.157, 0.121, 0.111, 0.024, 0, 0, 0, 6);
+      part.rock(lit(c), 0, -0.157, 0.121, 0.14, 0.203, 0.119);
     } else {
       part.turn(
         silver,

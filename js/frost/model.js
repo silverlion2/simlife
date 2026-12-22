@@ -3,6 +3,7 @@
 const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
+  const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -135,19 +136,26 @@ const Frost = (() => {
     { name: "血瓶", cd: 5, cost: 0, key: "F", desc: "恢复 55% 最大生命，回城补满。" },
   ];
   const tiers = ["精制", "魔法", "稀有", "传说"];
-  const slots = ["长剑", "胸甲", "戒指", "战靴"];
-  const relics = ["斩击吸血 5%", "受创减伤 12%", "魔力回复 +4/秒", "疾步冷却减半"];
+  const { slots, relics, statText } = arsenal;
   const affix = ["赤锋", "守誓", "迅影", "霜息"];
-  const stats = ["攻击", "生命", "暴击", "移速"];
-  const scale = [1, 6, 0.45, 0.22];
-  const statText = (i, p) => stats[i] + " +" + Math.round(p * scale[i] * 10) / 10 + (i > 1 ? "%" : "");
   const power = (g) => g.base + g.plus * 3;
   const gearName = (g) => g.name + (g.plus ? " +" + g.plus : "");
   const salvageValue = (g) => [0, 2 + g.tier, 0, 0, 8 + g.tier * 10 + g.plus * 5];
-  const ordinary = (g) => !g.locked && !g.plus && g.tier < 2;
+  const ordinary = (g) => !arsenal.saved(g) && g.tier < 2;
   // Route, settlement and support reports are views of the same deposit.
   // Only the last offline receipt belongs to the campaign save.
   const capacity = 999999999;
+  const combatLog = () => ({
+    crits: 0,
+    hits: 0,
+    blocked: 0,
+    dealt: [0, 0, 0, 0],
+    wounds: [0, 0, 0, 0],
+    absorbed: 0,
+    taken: 0,
+    healed: 0,
+    peak: 0,
+  });
   const report = () => ({
     runs: jobs.map(() => 0),
     leaders: 0,
@@ -168,14 +176,15 @@ const Frost = (() => {
   }
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
-  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean}} Gear */
+  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
       tide: tideState(),
       saga: fleet.initial(),
+      arsenal: arsenal.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
       time: now,
@@ -197,15 +206,7 @@ const Frost = (() => {
         { site: 3, type: 1, level: 1, skin: 0, style: 0, turn: 0 },
         { site: 4, type: 2, level: 1, skin: 1, style: 0, turn: 0 },
       ],
-      equip: slots.map((s, i) => ({
-        slot: i,
-        base: i === 0 ? 6 : 3,
-        plus: 0,
-        tier: 0,
-        name: "旅者" + s,
-        bonus: 0,
-        attr: i,
-      })),
+      equip: /** @type {Gear[]} */ (slots.map((_, i) => arsenal.blank(i))),
       bag: /** @type {Gear[]} */ ([]),
       mini: false,
       sound: true,
@@ -217,6 +218,7 @@ const Frost = (() => {
   function load(raw, now) {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
+    arsenal.migrate(s);
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
     if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;
@@ -245,7 +247,8 @@ const Frost = (() => {
     }
     const item = (g) =>
       !!g &&
-      ok(g.slot, 3) &&
+      ok(g.slot, slots.length - 1) &&
+      arsenal.validItem(g) &&
       ok(g.base, 100000) &&
       ok(g.plus, 20) &&
       ok(g.tier, 3) &&
@@ -268,7 +271,8 @@ const Frost = (() => {
       !list(s.wins, 3, (n) => ok(n)) ||
       (s.sigil !== -1 && (!ok(s.sigil, 3) || !(s.sigil === 3 ? s.tide.kills : s.wins[s.sigil]))) ||
       !list(s.talents, 4, (n) => ok(n, 8)) ||
-      !list(s.equip, 4, item) ||
+      !arsenal.valid(s.arsenal, s.level) ||
+      !list(s.equip, slots.length, item) ||
       s.equip.some((g, i) => g.slot !== i) ||
       !Array.isArray(s.bag) ||
       s.bag.length > 36 ||
@@ -335,6 +339,10 @@ const Frost = (() => {
     signalCooldown = 0;
     dustGained = 0;
     breaks = 0;
+    healBank = 0;
+    /** @type {ReturnType<World["assess"]>|null} */
+    combatStats = null;
+    tally = combatLog();
     parries = 0;
     riposte = 0;
     surges = 0;
@@ -382,30 +390,40 @@ const Frost = (() => {
       return this.s.buildings.reduce((n, b) => n + (b.type === type ? b.level : 0), 0);
     }
     get attributes() {
-      return this.assess(this.s.equip);
+      // Town panels always calculate from the candidate items. During a run
+      // only level changes and manual equipment swaps invalidate the cache.
+      if (this.town) return this.assess(this.s.equip);
+      return (this.combatStats ??= this.assess(this.s.equip));
+    }
+    cooldown(i) {
+      return arsenal.interval(this.attributes, i, skills[i].cd) * (i < 5 && fleet.boon(this, 4) ? 0.7 : 1);
+    }
+    heal(n) {
+      const amount = Math.min(Math.max(0, this.attributes.hp - this.h.hp), Math.max(0, Math.floor(n)));
+      this.h.hp += amount;
+      this.tally.healed += amount;
+      return amount;
     }
     /** @param {Gear[]} equipment */
     assess(equipment) {
       const a = [0, 0, 0, 0];
       for (const g of equipment) {
-        a[g.slot] += power(g);
+        if (g.slot < 4) a[g.slot] += power(g);
         a[g.attr] += g.bonus;
       }
       const [blade, heart, eye, wind] = this.s.saga.gems;
-      return {
-        attack: Math.round((11 + this.s.level * 3 + a[0] + blade * 4) * (1 + 0.04 * this.count(6))),
-        hp: Math.floor(
-          (120 + this.s.level * 14 + 6 * a[1] + 28 * heart) *
-            (1 + 0.1 * this.count(7)) *
-            (fleet.boon(this, 6) ? 1.35 : 1),
-        ),
+      return arsenal.derive(equipment, this.s.arsenal.points, {
+        rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
+        attackRate: 1 + 0.04 * this.count(6),
+        rawLife: 120 + this.s.level * 14 + 6 * a[1] + 28 * heart,
+        lifeRate: (1 + 0.1 * this.count(7)) * (fleet.boon(this, 6) ? 1.35 : 1),
         crit: Math.min(
           0.8,
           0.06 + 0.0045 * a[2] + 0.05 * this.count(7) + eye * 0.02 + (fleet.boon(this, 3) ? 0.25 : 0),
         ),
         speed: 6.1 * (1 + Math.min(0.7, 0.0022 * a[3] + wind * 0.02)),
         pots: 3 + this.count(5) + (fleet.boon(this, 2) ? 2 : 0),
-      };
+      });
     }
     get period() {
       return 10 / (1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6));
@@ -630,6 +648,7 @@ const Frost = (() => {
       if (!g) return;
       s.bag[i] = s.equip[g.slot];
       s.equip[g.slot] = g;
+      this.combatStats = null;
       this.h.hp = Math.min(this.attributes.hp, this.h.hp);
       if (this.town) this.home();
     }
@@ -657,6 +676,9 @@ const Frost = (() => {
     salvage(index) {
       const { targets, income } = this.salvageQuote(index);
       if (!targets.length) return false;
+      for (const item of targets)
+        for (const stone of item.imprint?.stones || [])
+          this.s.arsenal.stones[stone] = Math.min(capacity, this.s.arsenal.stones[stone] + 1);
       if (index === -1) this.s.bag = this.s.bag.filter((item) => !ordinary(item));
       else this.s.bag.splice(index, 1);
       this.gain(income);
@@ -700,6 +722,9 @@ const Frost = (() => {
       return true;
     }
     home() {
+      this.combatStats = null;
+      this.healBank = 0;
+      this.tally = combatLog();
       this.breaks = this.parries = this.riposte = 0;
       this.leg = null;
       this.trail = null;
@@ -933,7 +958,7 @@ const Frost = (() => {
           this.say(!h.pots ? "药剂已用尽" : "生命已满");
           return;
         }
-        h.hp = Math.min(this.attributes.hp, h.hp + Math.ceil(this.attributes.hp * 0.55));
+        this.heal(Math.ceil(this.attributes.hp * Math.min(1, 0.55 + this.attributes.m.potion * 0.01)));
         h.pots--;
       }
       const enemy = this.lock || this.nearest(h);
@@ -948,8 +973,7 @@ const Frost = (() => {
         this.evading = 0.42;
         h.dash = 0.18;
       } else if (enemy) h.angle = bearing(h, enemy);
-      h.cd[i] = i === 4 && this.s.equip[3].tier === 3 ? skill.cd * 0.5 : skill.cd;
-      if (i < 5 && fleet.boon(this, 4)) h.cd[i] *= 0.7;
+      h.cd[i] = this.cooldown(i);
       h.mp -= cost;
       if (i < 4) {
         h.swing = 0.32;
@@ -975,11 +999,11 @@ const Frost = (() => {
           .filter((e) => !e.shield && e.hp > 0)
           .sort((a, b) => distance(h, a) - distance(h, b));
         /** @type {Position} */ let last = h;
-        for (const e of sorted.slice(0, 5)) {
+        for (const e of sorted.slice(0, this.attributes.active[5] ? 7 : 5)) {
           if (distance(h, e) > 14) break;
           this.emit("bolt", { a: last, b: e });
           this.hit(e, dmg * 2.5, "chain", last);
-          dmg *= 0.84;
+          dmg *= this.attributes.active[5] ? 0.92 : 0.84;
           last = e;
         }
       } else if (i < 3) {
@@ -991,11 +1015,8 @@ const Frost = (() => {
           )
             continue;
           if (i === 0 && Math.cos(bearing(h, e) - h.angle) < -0.18) continue;
-          if (i === 1) e.stun = e.kind === 2 ? 0.6 : 2;
-          if (i === 0) {
-            h.mp = Math.min(100, h.mp + 6);
-            if (this.s.equip[0].tier === 3) h.hp = Math.min(this.attributes.hp, h.hp + Math.ceil(dmg * 0.05));
-          }
+          if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
+          if (i === 0) h.mp = Math.min(100, h.mp + 6 + this.attributes.m.drain);
           this.hit(e, dmg * [1, 1.65, 3.9][i], ["blade", "frost", "meteor"][i], dest);
           if (i === 0 && e.stun > 0 && this.canShatter) {
             this.canShatter = false;
@@ -1013,20 +1034,42 @@ const Frost = (() => {
     }
     hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h)) {
       if (e.hp <= 0 || e.shield || this.result) return;
-      const crit = this.random() < this.attributes.crit;
+      const stats = this.attributes;
+      const school = source === "scorch" ? 1 : impact.typeFor(source, this.zone);
+      const crit = source !== "scorch" && this.random() < stats.crit;
+      const combo = this.h.combo === 2 && source === "blade";
+      const raw = arsenal.factor(stats, this.zone, e, school, source, combo);
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
         amount *
-          (this.riposte > 0 ? 1.35 : 1) *
+          raw *
+          (this.riposte > 0 ? (stats.counts[4] >= 6 ? 1.8 : 1.35) : 1) *
           multiplier *
           (e.breach > 0 ? 1.23 : 1) *
-          (crit ? 1.85 : 1) *
+          (crit ? stats.critDamage : 1) *
           (0.92 + this.random() * 0.16),
       );
-      const n = fleet.guard(this, e, damage);
+      const n = fleet.guard(this, e, Math.max(1, damage));
+      const dealt = Math.min(n, e.hp);
+      this.tally.hits++;
+      this.tally.dealt[school] += dealt;
+      this.tally.peak = Math.max(this.tally.peak, n);
+      if (crit) this.tally.crits++;
+      if (source === "blade" && stats.leech)
+        this.heal(Math.ceil(Math.min(dealt * stats.leech, stats.hp * 0.022)));
       e.hp -= n;
+      if (
+        e.hp > 0 &&
+        !e.shield &&
+        ((combo && stats.ignite) || (source === "meteor" && stats.counts[2] >= 6))
+      ) {
+        e.scorch = { amount: stats.attack * 0.41, t: 1, left: 3 };
+        this.emit("ignite", e);
+      }
       e.flash = 0.14;
-      const contact = impact.blow(this, e, origin, source, n, crit, impact.typeFor(source, this.zone));
+      const strain =
+        source === "scorch" ? 0 : (1 + stats.m.force * 0.01) * (source === "blade" ? stats.weapon.force : 1);
+      const contact = impact.blow(this, e, origin, source, n, crit, school, strain);
       this.emit("hit", { unit: e, n, crit, contact });
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
@@ -1034,13 +1077,17 @@ const Frost = (() => {
         else this.reward(e);
       }
     }
+    roll(gear, guaranteed = false, seed = 0) {
+      return arsenal.decorate(this, gear, guaranteed, seed);
+    }
     reward(e) {
       const boss = e.kind === 2,
         s = this.s;
       s.kills++;
       this.summary.kills++;
       const xp = (boss ? 80 : 17) + this.zone * 5;
-      const gold = (boss ? 35 : 5) * this.rank;
+      const mods = this.attributes.m;
+      const gold = Math.round((boss ? 35 : 5) * this.rank * (1 + mods.wealth * 0.01));
       this.summary.gold += gold;
       this.summary.xp += xp;
       s.xp += xp;
@@ -1048,13 +1095,17 @@ const Frost = (() => {
       while (s.xp >= this.next && s.level < 100) {
         s.xp -= this.next;
         s.level++;
+        this.combatStats = null;
         s.points++;
-        this.h.hp = this.attributes.hp;
+        this.heal(this.attributes.hp);
         this.emit("level", s.level);
       }
       if (boss || this.random() < 0.33 || this.summary.kills === 1) {
-        const slot = Math.floor(this.random() * 4);
-        const r = this.random();
+        const randomSlot = Math.floor(this.random() * slots.length);
+        // Early victories include a primary piece while the rest of a run
+        // rolls across every slot, including the new defensive pieces.
+        const slot = boss && this.zone < 3 && !this.clears(this.zone) ? [0, 1, 2][this.zone] : randomSlot;
+        const r = this.random() / (1 + Math.min(1.25, mods.luck * 0.01));
         const tier = boss
           ? r < 0.24 + this.zone * 0.13
             ? 3
@@ -1081,6 +1132,7 @@ const Frost = (() => {
           plus: 0,
           name: affix[attr] + "·" + ["灰烬", "幽蓝", "黎明", "神谕"][tier] + slots[slot],
         };
+        this.roll(gear, !!e.elite || !!(boss && this.trail), Math.floor(r * 1999));
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
       }
@@ -1094,12 +1146,7 @@ const Frost = (() => {
         const next = drop.gear;
         let index = -1;
         s.bag.forEach((g, i) => {
-          if (g.locked || g.plus || g.tier > next.tier) return;
-          if (
-            g.tier === next.tier &&
-            (g.slot !== next.slot || g.attr !== next.attr || g.bonus > next.bonus || g.base >= next.base)
-          )
-            return;
+          if (!arsenal.outranks(next, g)) return;
           const old = s.bag[index];
           if (!old || old.tier > g.tier || (old.tier === g.tier && old.base > g.base)) index = i;
         });
@@ -1145,6 +1192,7 @@ const Frost = (() => {
           this.evading = 0;
           this.parries++;
           this.riposte = 1.8;
+          if (this.attributes.counts[4] >= 6) this.heal(this.attributes.hp * 0.1);
           this.emit("parry", this.parries);
           if (this.s.sigil === 3) {
             this.h.mp = Math.min(100, this.h.mp + 25);
@@ -1153,16 +1201,37 @@ const Frost = (() => {
         }
         return;
       }
-      const n = Math.round(
-        dmg *
-          (1 + this.zone * 0.3 + (this.rank - 1) * 0.22) *
-          (this.s.equip[1].tier === 3 ? 0.88 : 1) *
-          fleet.peril(this) *
-          (fleet.boon(this, 1) ? 0.7 : 1),
+      const stats = this.attributes;
+      // Environmental and monster attacks carry a damage school. A direct
+      // loss is already denominated in life and bypasses armor and block.
+      const reduction =
+        source === "direct"
+          ? 0
+          : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
+      const guarded = source !== "direct" && stats.block > 0 && this.random() < stats.block;
+      const n = Math.max(
+        1,
+        Math.round(
+          dmg *
+            (1 + this.zone * 0.3 + (this.rank - 1) * 0.22) *
+            (1 - reduction) *
+            (guarded ? 0.39 : 1) *
+            fleet.peril(this) *
+            (fleet.boon(this, 1) ? 0.7 : 1),
+        ),
       );
+      if (guarded) {
+        this.tally.blocked++;
+        if (stats.blockHeal) this.heal(stats.hp * 0.05);
+        this.emit("guarded", this.h);
+      }
       const blocked = Math.min(n, this.h.ward);
       this.h.ward -= blocked;
       if (blocked) this.emit("absorb", blocked);
+      this.tally.absorbed += blocked;
+      const wound = Math.min(this.h.hp, n - blocked);
+      this.tally.taken += wound;
+      this.tally.wounds[impact.typeFor(source, this.zone)] += wound;
       this.h.hp = Math.max(0, this.h.hp - (n - blocked));
       this.h.inv = 0.28;
       if (n > blocked) {
@@ -1181,6 +1250,10 @@ const Frost = (() => {
       else if (n > blocked && this.s.sigil === 0 && this.time >= this.nextThorn) {
         this.nextThorn = this.time + 2;
         this.triggerSigil(0, this.h);
+      }
+      if (!this.result && source === "claw" && stats.m.thorns && origin && "kind" in origin) {
+        const attacker = /** @type {Foe} */ (origin);
+        if (attacker.hp > 0) this.hit(attacker, n * stats.m.thorns * 0.01, "reflect");
       }
     }
     fire(from, angle, speed) {
@@ -1329,7 +1402,14 @@ const Frost = (() => {
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
-      h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.s.equip[2].tier === 3 ? 9 : 5));
+      h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.attributes.gain));
+      if (!this.town && this.attributes.m.regen) {
+        this.healBank += dt * this.attributes.m.regen;
+        if (this.healBank >= 1) {
+          this.heal(this.healBank);
+          this.healBank %= 1;
+        }
+      }
       if (h.dash > 0) {
         const step = 22 * Math.min(h.dash, dt);
         h.dash -= dt;
@@ -1357,6 +1437,19 @@ const Frost = (() => {
       if (this.ember && (this.ember.delay -= dt) <= 0) {
         this.triggerSigil(1, this.ember);
         this.ember = null;
+      }
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || !e.scorch) continue;
+        if (e.shield) {
+          delete e.scorch;
+          continue;
+        }
+        if ((e.scorch.t -= dt) <= 0) {
+          const dot = e.scorch;
+          dot.t += 1;
+          if (--dot.left <= 0) delete e.scorch;
+          this.hit(e, dot.amount, "scorch");
+        }
       }
       this.enemies = this.enemies.filter((e) => e.hp > 0);
       this.drops = this.drops.filter((d) => {

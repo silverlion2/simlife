@@ -7,8 +7,8 @@ Art.warrior = (() => {
     link = alloy(0x40404a);
   const silk = new Map();
   // The same broken sun appears in the harbor mosaic and the knight's embroidered mantle.
-  function heraldry(tint, border, ice) {
-    const key = [tint, border, ice].join("/");
+  function heraldry(tint, border, ice, cut) {
+    const key = [tint, border, ice, cut].join("/");
     if (silk.has(key)) return silk.get(key);
     const map = Art.texture(512, (c, w) => {
       c.fillStyle = "#" + tint.toString(16).padStart(6, "0");
@@ -59,17 +59,31 @@ Art.warrior = (() => {
       c.lineTo(-51, 0);
       c.lineTo(-17, -15);
       c.fill();
+      if (cut) {
+        for (const side of [-1, 1]) {
+          for (let j = 0; j < 7; j++) {
+            c.beginPath();
+            const x = side * (82 + 13 * j);
+            c.moveTo(x, -11 - 5 * j);
+            c.quadraticCurveTo(x + 47 * side, -92 - 17 * j, side * (189 + j * 5), -95 - 17 * j);
+            c.quadraticCurveTo(side * (136 + 9 * j), -21 + 9 * j, x, 26 - 4 * j);
+            c.closePath();
+            c.fill();
+            if (cut === 1) c.strokeRect(side * 137 - 10, 121 + j * 13, 20, 6);
+          }
+        }
+      }
       c.fillStyle = "rgba(14,10,17,.12)";
       for (let j = -256; j < 256; j += 3) c.fillRect(j, -300, 1, 650);
     });
     silk.set(key, map);
     return map;
   }
-  function mantle(cloth, border, ice, royal) {
+  function mantle(cloth, border, ice, royal, cut = 0) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const map = heraldry(cloth, border, ice);
+    const map = heraldry(cloth, border, ice, cut);
     const mat = Art.software
       ? new T.MeshLambertMaterial({ map, side: T.DoubleSide })
       : new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x28151a, shininess: 9 });
@@ -78,7 +92,7 @@ Art.warrior = (() => {
     m.castShadow = true;
     const a = geometry.attributes.position;
     m.userData.fly = (t, run, wind) => {
-      const width = royal ? 0.58 : 0.45;
+      const width = royal ? (cut === 2 ? 0.687 : 0.58) : 0.45;
       for (let j = 0; j <= h; j++) {
         const d = j / h,
           amt = d * d,
@@ -87,10 +101,16 @@ Art.warrior = (() => {
           const k = (2 * i) / w - 1;
           const fold = Math.sin(k * 13 + Math.sin(2 * t - 4 * d) * 0.45) * (0.04 + d * 0.035);
           const edge = Math.abs(k);
+          const trim =
+            cut === 1
+              ? Math.max(0, 0.59 - 1.51 * edge)
+              : cut === 2
+                ? 0.112 + 0.141 * (i % 3 === 0 ? 0 : 1) + 0.076 * edge
+                : 0;
           a.setXYZ(
             i + j * (w + 1),
             k * width * (0.55 + 0.53 * Math.sqrt(d)) + 0.09 * amt * Math.sin(3 * t - 2 * d),
-            1.8 - d * (1.46 - 0.17 * edge - 0.14 * amt * edge) + amount(t, k, amt, travel),
+            1.8 - d * (1.46 - 0.17 * edge - 0.14 * amt * edge) + amount(t, k, amt, travel) + amt * trim,
             -0.19 - 0.11 * Math.sin(pi * d) - d * (0.44 + travel) + fold + (0.06 + 0.06 * amt) * edge * edge,
           );
         }
@@ -937,7 +957,7 @@ Art.warrior = (() => {
         [1, 0.89, edge],
         [0.89, 0.8, steel],
         [0.8, 0.75, edge],
-        [0.75, 0, hero ? Art.lacquer(p.crest ? cloth : 0x751923) : cloth],
+        [0.75, 0, hero ? Art.lacquer(p.crest || p.dye ? cloth : 0x751923) : cloth],
       ]) {
         f.face(c, [vert(a, r), vert(b, r), vert(b, s), vert(a, s)]);
       }
@@ -1189,25 +1209,34 @@ Art.warrior = (() => {
       }
       f.rock(edge, 0, 0.068, 0.246, 0.074, 0.098, 0.024);
       f.rock(lit(p.sigil), 0, 0.068, 0.258, 0.038, 0.062, 0.022);
-      f.rod(edge, 0, 0.231, -0.024, 0.087, 0.079, 0.084);
-      for (let i = -2; i <= 2; i++) {
-        const d = i * 0.031;
-        f.sweep(
-          p.crest ? (i % 2 ? p.cloth : { tint: p.cloth, scale: 1.52 }) : i % 2 ? 0xce3825 : 0x8a1423,
-          [
-            [0, 0.25, -0.036, 0.041],
-            [d * 0.55, 0.34, -0.084, 0.046],
-            [d, 0.356, -0.18, 0.052],
-            [d, 0.288 + d, -0.338, 0.032],
-            [d * 0.81, 0.135 + d, -0.435, 0.019],
-            [d * 0.25, -0.028, -0.48, 0.001],
-          ],
-          6,
-        );
+      if (!p.skin) {
+        f.rod(edge, 0, 0.231, -0.024, 0.087, 0.079, 0.084);
+        for (let i = -2; i <= 2; i++) {
+          const d = i * 0.031;
+          f.sweep(
+            p.crest || p.dye
+              ? i % 2
+                ? p.cloth
+                : { tint: p.cloth, scale: 1.52 }
+              : i % 2
+                ? 0xce3825
+                : 0x8a1423,
+            [
+              [0, 0.25, -0.036, 0.041],
+              [d * 0.55, 0.34, -0.084, 0.046],
+              [d, 0.356, -0.18, 0.052],
+              [d, 0.288 + d, -0.338, 0.032],
+              [d * 0.81, 0.135 + d, -0.435, 0.019],
+              [d * 0.25, -0.028, -0.48, 0.001],
+            ],
+            6,
+          );
+        }
       }
     }
-    if (p.crest) gorget(f, p);
-    else if (hero && p.grade > 1) {
+    if (hero) Art.attire.helmet(f, p);
+    if (p.crest && !p.skin) gorget(f, p);
+    else if (hero && !p.skin && p.grade > 1) {
       // Tiered wing plates follow the sallet on turns.
       for (const d of [-1, 1])
         for (let i = 0; i < (p.grade === 3 ? 4 : 2); i++) {
@@ -1258,7 +1287,7 @@ Art.warrior = (() => {
     if (!hero) crest(f, p);
     f.glow(0, -0.016, 0.27, gem, 0.38, hero ? 0.34 : 0.84);
   }
-  function breastplate(p) {
+  function breastplate(p, display = false) {
     const f = new Form(),
       { hero, boss, steel, edge, cloth, gem, mage } = p;
     const n = hero ? 24 : boss ? 17 : 8;
@@ -1459,7 +1488,38 @@ Art.warrior = (() => {
       }
       f.rock(edge, 0, 1.107, 0.285, 0.051, 0.064, 0.022);
     }
-    f.rod(black, 0, 1.865, 0, 0.284, 0.22, 0.294);
+    if (display) {
+      f.turn(
+        edge,
+        0,
+        1.86,
+        0,
+        [
+          [-0.009, 0.157],
+          [0.008, 0.154],
+          [0.017, 0.151],
+          [0.015, 0.136],
+          [0.008, 0.132],
+          [-0.008, 0.131],
+        ],
+        0.863,
+        24,
+      );
+      f.turn(
+        leather,
+        0,
+        1.86,
+        0,
+        [
+          [-0.079, 0.085],
+          [-0.077, 0.126],
+          [0.007, 0.134],
+        ],
+        0.863,
+        24,
+      );
+      f.rod(black, 0, 1.805, 0, 0.247, 0.023, 0.237);
+    } else f.rod(black, 0, 1.865, 0, 0.284, 0.22, 0.294);
     if (hero || boss) {
       f.sweep(
         edge,
@@ -1477,7 +1537,7 @@ Art.warrior = (() => {
     if (!hero) regalia(f, p);
     return f.bake();
   }
-  function leg(p, d) {
+  function leg(p, d, bootPart = p, stand = -1) {
     const f = new Form(),
       boot = new Form(),
       { hero, boss, steel, edge } = p;
@@ -1509,7 +1569,7 @@ Art.warrior = (() => {
       n,
     );
     boot.turn(
-      p.sabaton,
+      p.steel,
       0,
       0,
       0,
@@ -1526,7 +1586,8 @@ Art.warrior = (() => {
       boot.rod(edge, 0, y, 0, y === -0.397 ? 0.202 : 0.264, 0.034, y === -0.397 ? 0.22 : 0.292);
     boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
     boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
-    boot.turn(
+    const foot = stand === -1 ? boot : new Form();
+    foot.turn(
       black,
       0,
       0,
@@ -1541,8 +1602,8 @@ Art.warrior = (() => {
       1.831,
       n,
     );
-    boot.turn(
-      steel,
+    foot.turn(
+      bootPart.sabaton,
       0,
       0,
       0.15,
@@ -1567,7 +1628,7 @@ Art.warrior = (() => {
           ],
           5,
         );
-        boot.sweep(
+        foot.sweep(
           edge,
           [
             [-0.116, -0.487 - j * 0.018, 0.145 + 0.046 * j, 0.008],
@@ -1578,6 +1639,32 @@ Art.warrior = (() => {
         );
       }
     }
+    if (stand === 3 || stand === 11) {
+      const plate = stand === 3 ? foot : boot;
+      Art.attire.stride(plate, stand === 3 ? bootPart : p, d, stand === 3);
+      if (stand === 11) {
+        plate.rod(edge, 0, -0.447, 0, 0.217, 0.036, 0.216);
+        plate.turn(
+          leather,
+          0,
+          0,
+          0,
+          [
+            [-0.13, 0.114],
+            [0.02, 0.127],
+            [0.082, 0.13],
+            [0.087, 0.123],
+            [0.081, 0.108],
+            [0, 0.091],
+          ],
+          1.081,
+          20,
+        );
+        plate.rod(black, 0, 0.034, 0, 0.203, 0.021, 0.212);
+        plate.hoop(edge, 0, 0.083, 0, 0.132, 0.011, pi / 2, 0, 0, 20);
+      }
+      return plate.bake();
+    }
     const thigh = f.bake(),
       shin = boot.bake();
     thigh.position.set(d * 0.169, 1.097, 0);
@@ -1585,13 +1672,13 @@ Art.warrior = (() => {
     thigh.add(shin);
     return { thigh, shin };
   }
-  function arm(p, d) {
+  function arm(p, d, palm = p, held = p, stand = -1) {
     const { hero, boss, steel, edge, gem, mage, zone } = p;
     const f = new Form(),
       fore = new Form(),
       item = new Form();
     const n = hero ? 20 : boss ? 16 : 7;
-    if (p.crest) fins(f, p, d);
+    if (p.crest && !p.skin) fins(f, p, d);
     f.turn(
       hero ? Art.links(0x645f65) : leather,
       0,
@@ -1711,7 +1798,7 @@ Art.warrior = (() => {
         f.rock(link, 0.014, 0.011, 0.268, 0.056, 0.071, 0.029);
         f.rock(lit(p.sigil), 0.014, 0.011, 0.284, 0.032, 0.049, 0.022);
         f.rock(edge, 0.014, 0.018, 0.237, 0.078, 0.093, 0.06);
-        if (p.grade > 0) {
+        if (p.grade > 0 && !p.skin) {
           for (let j = 0; j < p.grade; j++) {
             const z = 0.199 - 0.121 * j;
             const high = 0.073 + 0.061 * j;
@@ -1743,7 +1830,7 @@ Art.warrior = (() => {
     }
     f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
     fore.turn(
-      steel,
+      palm.steel,
       0,
       0,
       0,
@@ -1757,17 +1844,17 @@ Art.warrior = (() => {
       1,
       n,
     );
-    fore.rod(edge, 0, -0.303, 0, 0.215, 0.049, 0.213);
-    fore.rod(edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
+    fore.rod(palm.edge, 0, -0.303, 0, 0.215, 0.049, 0.213);
+    fore.rod(palm.edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
     fore.rock(leather, 0, -0.422, 0, 0.219, 0.246, 0.207);
     if (hero || boss)
       for (let i = 0; i < 3; i++) fore.box(steel, 0.057 * d, -0.47 + i * 0.052, 0.03, 0.114, 0.043, 0.146);
     if (hero) {
       for (let i = 0; i < 3; i++) fore.rod(link, 0, -0.222 + 0.041 * i, 0, 0.259, 0.018, 0.251);
-      fore.rock(steel, 0, -0.419, 0.081, 0.18, 0.202, 0.079);
-      fore.rock(edge, 0, -0.419, 0.122, 0.077, 0.072, 0.041);
+      fore.rock(palm.steel, 0, -0.419, 0.081, 0.18, 0.202, 0.079);
+      fore.rock(palm.edge, 0, -0.419, 0.122, 0.077, 0.072, 0.041);
       const spur = d * 0.083;
-      fore.rock(edge, spur, -0.199, 0, 0.133, 0.16, 0.111);
+      fore.rock(palm.edge, spur, -0.199, 0, 0.133, 0.16, 0.111);
     }
     const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
     if (mage) {
@@ -1776,12 +1863,34 @@ Art.warrior = (() => {
         item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
         item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
       }
+    } else if (hero) {
+      if (hasShield) {
+        if (held.skin) Art.attire.shield(item, held);
+        else {
+          shield(item, held);
+          Art.attire.socketMarks(item, held, -0.078, -0.191, 0.201, false);
+        }
+      } else if (held.skin === 1) Art.attire.axe(item, held);
+      else if (held.skin === 2) Art.attire.hammer(item, held);
+      else {
+        blade(item, held);
+        Art.attire.socketMarks(item, held, 0, 0.471, 0.076);
+      }
     } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
       // The keeper carries the weapon shown on the seal.
     } else if (hasShield) shield(item, p);
     else if (!hero && zone === 0) axe(item, p);
     else if (zone === 1) (boss ? hammer : cleaver)(item, p);
     else blade(item, p);
+    if (stand === 0 || stand === 9) return item.bake();
+    if (stand === 5) {
+      Art.attire.shoulders(f, p, d);
+      return f.bake();
+    }
+    if (stand === 6) {
+      Art.attire.hands(fore, palm);
+      return fore.bake();
+    }
     const upper = f.bake(),
       lower = fore.bake(),
       weapon = item.bake();
@@ -1791,6 +1900,81 @@ Art.warrior = (() => {
     upper.add(lower);
     lower.add(weapon);
     return { upper, lower, weapon, hasShield };
+  }
+  // The case reuses the actual bind-pose equipment. Keep a single part
+  // centered on the spindle while orbiting, even for asymmetric shapes.
+  function fitting(kit, i) {
+    const p = kit[i],
+      A = Art.attire;
+    const model = new T.Group(),
+      tray = new T.Group(),
+      f = new Form();
+    let tilt = 0,
+      twist = 0;
+    switch (i) {
+      case 0:
+      case 5:
+      case 6:
+      case 9:
+        model.add(arm(kit[5], i === 9 ? 1 : -1, kit[6], p, i));
+        if (i === 0) twist = -0.31;
+        if (i === 6) twist = 0.344;
+        break;
+      case 1: {
+        const coat = breastplate(p, true);
+        A.chest(coat, p);
+        model.add(coat);
+        break;
+      }
+      case 2:
+        A.ring(f, p, true);
+        model.add(f.bake());
+        tilt = -0.525;
+        twist = 0.183;
+        break;
+      case 3:
+      case 11: {
+        for (const d of [-1, 1]) {
+          const piece = leg(kit[11], d, kit[3], i);
+          piece.position.set(0.198 * d, 0, -0.055 * d);
+          piece.rotation.y = 0.158 * d;
+          model.add(piece);
+        }
+        break;
+      }
+      case 4:
+        helm(f, p);
+        model.add(f.bake());
+        break;
+      case 7:
+        A.belt(model, p);
+        break;
+      case 8:
+        model.add(mantle(p.cloth, p.border, false, true, p.skin));
+        model.rotation.y = pi;
+        break;
+      case 10:
+        A.pendant(model, p, true);
+        break;
+    }
+    const actor = new T.Group();
+    model.rotation.x = tilt;
+    model.rotation.z = twist;
+    tray.add(model);
+    actor.add(tray);
+    // Exclude additive halos from the size of the object on display.
+    model.updateMatrixWorld(true);
+    const bounds = new T.Box3();
+    model.traverse((o) => {
+      if (o.isMesh && o.castShadow) bounds.expandByObject(o, true);
+    });
+    const size = bounds.getSize(new T.Vector3());
+    const scale = Math.min(2.098 / size.x, 2.317 / size.y, 2.181 / size.z);
+    bounds.getCenter(model.position).negate();
+    tray.scale.setScalar(scale);
+    tray.position.y = 1.392;
+    if (i !== 8) Art.articulate(actor, true)();
+    return actor;
   }
   return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null, variant = {}) {
     const hero = kind === -1,
@@ -1836,17 +2020,27 @@ Art.warrior = (() => {
           ? Art.chased([0x324841, 0x44313b, 0x314d64][zone])
           : alloy([0x4a5148, 0x44373b, 0x4d657a][zone]),
     };
+    const kit = hero ? Art.attire.parts(p, equip) : null;
+    if (kit && studio && Number.isInteger(variant.part)) return fitting(kit, variant.part);
     const actor = new T.Group(),
       body = new T.Group(),
-      upper = breastplate(p),
+      upper = breastplate(kit?.[1] || p),
       hat = new Form();
-    const legs = [leg(p, -1), leg(p, 1)],
-      arms = [arm(p, -1), arm(p, 1)];
-    helm(hat, p);
+    const legs = [-1, 1].map((d) => leg(kit?.[11] || p, d, kit?.[3] || p)),
+      arms = [-1, 1].map((d) => arm(kit?.[5] || p, d, kit?.[6] || p, kit?.[d < 0 ? 0 : 9] || p));
+    helm(hat, kit?.[4] || p);
     const head = hat.bake();
     head.position.set(0, 2.021, 0);
-    const armorMotion = hero ? null : Art.bestiary.dress(p, head, upper, arms, legs);
-    const cape = mantle(cloth, border, zone === 2, hero || boss);
+    const armorMotion = hero
+      ? Art.attire.dress(kit, upper, arms, legs)
+      : Art.bestiary.dress(p, head, upper, arms, legs);
+    const cape = mantle(
+      kit?.[8].cloth ?? cloth,
+      kit?.[8].border ?? border,
+      zone === 2,
+      hero || boss,
+      kit?.[8].skin,
+    );
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     actor.add(body, Art.shadow(1.98, 1.41, 0.86));
@@ -1860,7 +2054,7 @@ Art.warrior = (() => {
           new T.Quaternion().setFromUnitVectors(
             new T.Vector3(0, 1, 0),
             hero
-              ? new T.Vector3(-0.227, 0.919, 0.322).normalize()
+              ? new T.Vector3(kit[0].skin ? -0.384 : -0.244, 0.919, kit[0].skin ? 0.169 : 0.292).normalize()
               : new T.Vector3(side * (zone === 0 ? 0.56 : 0.34), 0.83, 0.42).normalize(),
           ),
         )
@@ -1933,7 +2127,7 @@ Art.warrior = (() => {
         if (arm.hasShield)
           arm.weapon.rotation.set(-flex - 0.21 + 0.093 * pull, d * 0.26 - 0.21 * cut, -0.043 + 0.119 * pull);
         else {
-          if (salutes) {
+          if (salutes && !unit.showCut) {
             arm.weapon.quaternion
               .copy(arm.upper.quaternion)
               .multiply(arm.lower.quaternion)
@@ -1957,7 +2151,7 @@ Art.warrior = (() => {
           );
         }
       }
-      if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
+      if (!studio || unit.showCut) Art.motion.arc(unit, upper, arms[0], p, progress);
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       cape.userData.fly(
         t,
