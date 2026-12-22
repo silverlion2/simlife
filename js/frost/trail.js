@@ -273,7 +273,7 @@ const FrostTrail = (() => {
         if (enemy) {
           t.allyCooldown = 2.65;
           g.emit("volley", { x: enemy.x, z: enemy.z, index: 0 });
-          g.hit(enemy, g.attributes.attack * 2.85);
+          g.hit(enemy, g.attributes.attack * 2.85,"volley");
         }
       }
       return;

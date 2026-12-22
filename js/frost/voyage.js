@@ -320,7 +320,7 @@ const FrostVoyage = (() => {
       for (const e of targets) {
         if (index === 2) e.stun = Math.max(e.stun, e.kind === 2 ? 0.85 : 2.4);
         g.emit("volley", { x: e.x, z: e.z, index });
-        g.hit(e, (a.attack * pct) / 100);
+        g.hit(e, (a.attack * pct) / 100,["volley","broadside","frost"][index]);
       }
     }
     g.charge = 0;

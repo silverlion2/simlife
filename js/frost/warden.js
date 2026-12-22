@@ -693,6 +693,14 @@
       weapon.rotation.x = -arms[0].lower.rotation.x + 0.34 - swing * 0.78;
       weapon.rotation.z = 0.51 + wind * 0.27;
       cogJoint.rotation.z = t * 2.15;
+      const m = Art.motion.sample(actor, e, 2.09);
+      body.rotation.z = -m.side * 0.141 - 0.214 * m.fall;
+      body.rotation.y = m.twist * 0.132;
+      body.rotation.x += m.along * 0.161 + m.collapse * 0.499;
+      body.position.y -= m.collapse * 1.59 + m.fall * 0.35 + m.sink * 4.61;
+      head.rotation.y += m.twist * 0.269;
+      head.rotation.x += m.k * 0.091 + m.collapse * 0.37;
+      for (const { jointA, s } of wings) jointA.rotation.z += s * (m.k * 0.165 - m.fall * 0.752);
       update();
     };
     actor.userData.pose({}, 0.87);

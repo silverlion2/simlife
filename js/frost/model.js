@@ -3,6 +3,7 @@
 const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
+  const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -169,7 +170,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,anchor?:boolean,chimes?:number,calling?:boolean}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -333,6 +334,7 @@ const Frost = (() => {
     salutes = 0;
     signalCooldown = 0;
     dustGained = 0;
+    breaks = 0;
     parries = 0;
     riposte = 0;
     surges = 0;
@@ -698,7 +700,7 @@ const Frost = (() => {
       return true;
     }
     home() {
-      this.parries = this.riposte = 0;
+      this.breaks = this.parries = this.riposte = 0;
       this.leg = null;
       this.trail = null;
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
@@ -765,7 +767,7 @@ const Frost = (() => {
       for (const enemy of this.enemies) {
         if (enemy.hp <= 0 || distance(point, enemy) > entry.range + (isDrake(this.zone, enemy) ? 0.92 : 0))
           continue;
-        this.hit(enemy, damage);
+        this.hit(enemy, damage, "sigil", origin);
       }
     }
     accessible(zone, rank = 1) {
@@ -976,7 +978,7 @@ const Frost = (() => {
         for (const e of sorted.slice(0, 5)) {
           if (distance(h, e) > 14) break;
           this.emit("bolt", { a: last, b: e });
-          this.hit(e, dmg * 2.5);
+          this.hit(e, dmg * 2.5, "chain", last);
           dmg *= 0.84;
           last = e;
         }
@@ -994,7 +996,7 @@ const Frost = (() => {
             h.mp = Math.min(100, h.mp + 6);
             if (this.s.equip[0].tier === 3) h.hp = Math.min(this.attributes.hp, h.hp + Math.ceil(dmg * 0.05));
           }
-          this.hit(e, dmg * [1, 1.65, 3.9][i]);
+          this.hit(e, dmg * [1, 1.65, 3.9][i], ["blade", "frost", "meteor"][i], dest);
           if (i === 0 && e.stun > 0 && this.canShatter) {
             this.canShatter = false;
             this.triggerSigil(2, e);
@@ -1004,12 +1006,12 @@ const Frost = (() => {
           const radius = 4.8 + this.s.tide.crest * 0.55;
           this.emit("tidalCut", { x: h.x, z: h.z, angle: h.angle, r: radius, style: this.s.tide.style });
           for (const e of this.enemies) {
-            if (e.hp > 0 && distance(h, e) <= radius) this.hit(e, dmg * 0.35 * this.s.tide.crest);
+            if (e.hp > 0 && distance(h, e) <= radius) this.hit(e, dmg * 0.35 * this.s.tide.crest, "echo");
           }
         }
       }
     }
-    hit(e, amount) {
+    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h)) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const crit = this.random() < this.attributes.crit;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
@@ -1017,13 +1019,15 @@ const Frost = (() => {
         amount *
           (this.riposte > 0 ? 1.35 : 1) *
           multiplier *
+          (e.breach > 0 ? 1.23 : 1) *
           (crit ? 1.85 : 1) *
           (0.92 + this.random() * 0.16),
       );
       const n = fleet.guard(this, e, damage);
       e.hp -= n;
       e.flash = 0.14;
-      this.emit("hit", { unit: e, n, crit });
+      const contact = impact.blow(this, e, origin, source, n, crit, impact.typeFor(source, this.zone));
+      this.emit("hit", { unit: e, n, crit, contact });
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
         if (e.anchor) this.emit("death", e);
@@ -1134,7 +1138,7 @@ const Frost = (() => {
       this.result = win ? "victory" : "defeat";
       this.emit("end", this.result);
     }
-    hurt(dmg) {
+    hurt(dmg, origin = /** @type {Position | null} */ (null), source = "direct") {
       if (this.result) return;
       if (this.h.inv > 0) {
         if (!this.town && this.evading > 0) {
@@ -1161,7 +1165,18 @@ const Frost = (() => {
       if (blocked) this.emit("absorb", blocked);
       this.h.hp = Math.max(0, this.h.hp - (n - blocked));
       this.h.inv = 0.28;
-      if (n > blocked) this.emit("hurt", n - blocked);
+      if (n > blocked) {
+        impact.blow(
+          this,
+          this.h,
+          origin || this.nearest(this.h) || this.h,
+          source,
+          n - blocked,
+          false,
+          impact.typeFor(source, this.zone),
+        );
+        this.emit("hurt", n - blocked);
+      }
       if (this.h.hp === 0) this.finish(false);
       else if (n > blocked && this.s.sigil === 0 && this.time >= this.nextThorn) {
         this.nextThorn = this.time + 2;
@@ -1233,6 +1248,7 @@ const Frost = (() => {
       e.stun -= dt;
       e.flash -= dt;
       e.swing -= dt;
+      if (impact.step(this, e, dt)) return;
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
       if (e.stun > 0 || this.intro > 0) return;
@@ -1296,12 +1312,7 @@ const Frost = (() => {
         if (d < 3.1) this.area(e, 3.05, 0.72);
         e.cool = enraged ? 1.7 : 2.25;
         e.swing = 0.55;
-      } else if (d <= reach) {
-        if (e.kind === 1) this.fire(e, e.angle, 5.5);
-        else this.hurt(9);
-        e.cool = e.kind ? 2.3 : 1.32;
-        e.swing = 0.32;
-      }
+      } else if (d <= reach) impact.prepare(this, e);
     }
     step(dt) {
       if (this.result) return;
@@ -1312,6 +1323,7 @@ const Frost = (() => {
       this.intro -= dt;
       this.combo -= dt;
       h.cd = h.cd.map((x) => Math.max(0, x - dt));
+      impact.decay(h, dt);
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
@@ -1362,7 +1374,7 @@ const Frost = (() => {
         p.x += dt * p.vx;
         p.z += dt * p.vz;
         if (distance(h, p) < 0.7) {
-          this.hurt(this.zone === 3 ? 22 : 13);
+          this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "spell");
           return false;
         }
         if (this.trail) return trails.inside(this.trail, p.x, p.z);
@@ -1373,7 +1385,7 @@ const Frost = (() => {
         if (p.shape === "ring" || p.shape === "hands") {
           if (!p.spent && dangerAt(p, h)) {
             p.spent = true;
-            this.hurt(p.shape === "hands" ? 57 : 48);
+            this.hurt(p.shape === "hands" ? 57 : 48, p, "spell");
           }
           return p.t > 0;
         }
@@ -1390,6 +1402,8 @@ const Frost = (() => {
                   : this.zone === 4
                     ? 58
                     : 34,
+            p,
+            "spell",
           );
         return false;
       });

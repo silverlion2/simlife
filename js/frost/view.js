@@ -36,6 +36,7 @@ const FrostView = (() => {
   }
   return class View {
     constructor(game, canvas, overlay, showcase = false) {
+      this.frostTint = new T.Color();
       this.game = game;
       const context = canvas.getContext("webgl2", {
         powerPreference: "high-performance",
@@ -52,7 +53,11 @@ const FrostView = (() => {
       this.surfaces = new Map();
       this.qualityKey = showcase ? "frost.showcase.quality" : "frost.quality";
       this.quality = showcase ? "fine" : "auto";
+      this.feedback = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+      this.feedbackKey = this.qualityKey + ".feedback";
       try {
+        const level = localStorage.getItem(this.feedbackKey);
+        if (level === "0" || level === "1" || level === "2") this.feedback = Number(level);
         const q = localStorage.getItem(this.qualityKey);
         if (q === "fast" || q === "fine" || q === "auto") this.quality = q;
       } catch {}
@@ -128,6 +133,20 @@ const FrostView = (() => {
       this.gl.shadowMap.needsUpdate = true;
       this.resize();
     }
+    feedbackMode(level) {
+      if (![0, 1, 2].includes(level)) return;
+      this.feedback = level;
+      this.hold = 0;
+      this.impulse = null;
+      try {
+        localStorage.setItem(this.feedbackKey, String(level));
+      } catch {}
+    }
+    consume(dt) {
+      const delay = Math.min(this.hold, dt);
+      this.hold -= delay;
+      return dt - delay;
+    }
     reset() {
       if (this.scene) {
         this.mirror?.dispose();
@@ -148,6 +167,10 @@ const FrostView = (() => {
       this.items = new Map();
       this.lootLabels = [];
       this.fx = [];
+      this.hold = this.freeAt = this.aftermath = this.impactId = 0;
+      this.impulse = null;
+      this.origin = this.focus;
+      this.flare = null;
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
@@ -904,7 +927,7 @@ const FrostView = (() => {
       const cam = this.camera;
       Object.assign(cam, { top: h, bottom: -h, left: -w, right: w });
       cam.updateProjectionMatrix();
-      const { x, z } = this.focus;
+      const { x, z } = (this.origin = FrostFX.contact.camera(this, dt));
       cam.position.set(x, b ? 31 : 19, z + (b ? 19.2 : 23));
       cam.lookAt(x, b ? 0 : 0.77, z);
       cam.updateMatrixWorld();
@@ -1109,6 +1132,7 @@ const FrostView = (() => {
     event(type, p) {
       const h = this.game.h;
       FrostFX.astral.event(this, type, p);
+      FrostFX.contact.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
@@ -1127,18 +1151,28 @@ const FrostView = (() => {
         this.pulse(p, 0xff280d, p.r);
         this.sparks(p, 0xff6229, 45);
       }
-      if (type === "death" || type === "level") this.sparks(type === "level" ? h : p, 0xffb938, 28);
+      if (type === "level") this.sparks(h, 0xffb938, 28);
+      if (type === "contact" && p.broken) {
+        this.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "破防", c: "#ffb04e", title: true });
+      }
       if (type === "hit" || type === "hurt") {
         const a = type === "hurt" ? h : p.unit;
-        if (type === "hit" && p.crit) this.sparks(a, 0xffca47, 13);
         this.text.push({
           x: a.x,
           z: a.z,
           t: 0,
           crit: p.crit,
-          side: ((this.text.length % 3) - 1) * 17,
+          side: type === "hurt" ? -18 : 0,
+          echo: type === "hit" && ["echo", "sigil", "scorch", "volley"].includes(p.contact?.source),
           s: type === "hurt" ? "−" + p : "" + p.n,
-          c: type === "hurt" ? "#ff7962" : p.crit ? "#ffd363" : "#fff7e0",
+          c:
+            type === "hurt"
+              ? "#ff7962"
+              : p.crit
+                ? "#ffd363"
+                : p.contact?.source === "echo"
+                  ? "#85ffef"
+                  : "#fff7e0",
         });
       }
     }
@@ -1146,8 +1180,19 @@ const FrostView = (() => {
       const g = this.game;
       for (const [e, o] of this.units)
         if (!g.enemies.includes(e)) {
-          release(o);
           this.units.delete(e);
+          if (e.hp <= 0) {
+            if (o.userData.binding) release(o.userData.binding);
+            const remnant = { ...e, wind: null, intent: null, stun: 0, swing: 0, walk: 0, breach: 0 };
+            this.timed(o, e.anchor ? 0.361 : e.kind === 2 ? 1.269 : 0.921, (u) => {
+              remnant.fall = u;
+              o.userData.pose(remnant, this.t);
+              if (e.anchor) {
+                o.rotation.y += 0.19;
+                o.scale.setScalar(Math.max(0.002, 1 - u * u));
+              }
+            });
+          } else release(o);
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
@@ -1167,7 +1212,7 @@ const FrostView = (() => {
         rig.pose(e, this.t);
         // The simulation also shortens frost on bosses and may cancel it on
         // death. Never let a cosmetic timer outlive the actual control effect.
-        if (e.stun > 0) {
+        if (e.stun > 0 && !(e.staggered > 0)) {
           if (!rig.binding) {
             rig.binding = FrostFX.binding();
             rig.arrival = this.t;
@@ -1215,9 +1260,24 @@ const FrostView = (() => {
         g = this.game,
         h = g.h;
       this.cameraStep(dt);
-      this.hero.userData.pose(h, t);
+      if (g.result) this.aftermath += dt;
+      this.hero.userData.pose(
+        g.result === "defeat" ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) } : h,
+        t,
+      );
       this.hero.visible = this.ring.visible = !this.build;
       this.light.position.set(h.x, 2.6, h.z + 1);
+      const f = this.flare;
+      if (f) {
+        const bright = Math.max(0, 1 - f.time / 0.178) ** 2;
+        this.light.position.lerp(v.set(f.x, f.y, f.z + 0.43), bright);
+        this.light.color.set(0xffeccf).lerp(this.frostTint.set(f.hot), bright);
+        this.light.intensity = 3.6 + (this.feedback ? 24 : 9) * f.strength * bright;
+        if ((f.time += dt) > 0.178) this.flare = null;
+      } else {
+        this.light.color.set(0xffeccf);
+        this.light.intensity = 3.6;
+      }
       this.ring.position.set(h.x, 0.049, h.z);
       const shield = h.ward > 0;
       this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
@@ -1403,8 +1463,8 @@ const FrostView = (() => {
       }
       this.landscape.visible = false;
       this.scene.background = null;
-      const x = (this.w - width * scale) / 2 - (build ? this.lens.x * width : this.focus.x) * scale;
-      const y = (this.h + height * scale) / 2 - (build ? this.lens.y * height : this.focus.z * sy) * scale;
+      const x = (this.w - width * scale) / 2 - (build ? this.lens.x * width : this.origin.x) * scale;
+      const y = (this.h + height * scale) / 2 - (build ? this.lens.y * height : this.origin.z * sy) * scale;
       const el = this.backdrop;
       const inSquare =
         !build &&
@@ -1566,6 +1626,17 @@ const FrostView = (() => {
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
         c.fillStyle = e.stun > 0 ? "#83e7ff" : "#df4731";
         c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
+        if (!e.anchor && (e.strain || e.breach > 0)) {
+          c.fillStyle = "#160f0d";
+          c.fillRect(x - w / 2 - 1, y + 4, w + 2, 4);
+          c.fillStyle = e.breach > 0 ? "#fff7b6" : "#ffac36";
+          c.fillRect(
+            x - w / 2,
+            y + 5,
+            w * (e.breach > 0 ? e.breach / 1.25 : e.strain / FrostImpact.limit(e)),
+            2,
+          );
+        }
         if (g.lock === e) {
           c.fillStyle = "#ffdf88";
           for (const d of [-1, 1]) {
@@ -1598,11 +1669,27 @@ const FrostView = (() => {
         }
       }
       this.dropLabels();
+      const drawn = [];
       this.text = this.text.filter((n) => {
         n.t += dt;
-        const [x, y] = this.project(n, 2.4 + n.t * 1.66);
+        const [x, y] = this.project(n, (n.title ? 3.39 : 2.4) + n.t * 1.66);
         c.globalAlpha = Frost.clamp((0.7 - n.t) * 4, 0, 1);
-        label(n.s, x + n.side, y - 9 - Math.sin(n.t * 4.5) * 12, n.c, n.crit ? 26 : 19);
+        const pop = 1 + 0.338 * Math.pow(Math.max(0, 1 - n.t / 0.141), 2);
+        const size = Math.round(pop * (n.crit ? 26 : n.title ? 21 : n.echo ? 15 : 19));
+        const w = size * 0.35 * n.s.length + 3;
+        let px = x + n.side * (1 + n.t * 0.92),
+          py = y - 16 - Math.sin(n.t * 4.5) * 12;
+        if (n.echo) px += 26;
+        for (let i = 0; i < 6; i++) {
+          const overlap = drawn.find(
+            (b) => Math.abs(px - b.x) < b.w + w && py - b.y < size + 4 && b.y - py < b.size + 4,
+          );
+          if (!overlap) break;
+          if (n.echo && i === 0) px = overlap.x + overlap.w + w;
+          else py = overlap.y - overlap.size - 4;
+        }
+        drawn.push({ x: px, y: py, w, size });
+        label(n.s, px, py, n.c, size);
         c.globalAlpha = 1;
         return n.t < 0.7;
       });

@@ -1,0 +1,263 @@
+"use strict";
+// Tangible contact comes from the point of impact. Sparks and chips follow
+// short ballistic arcs. Their tails are oriented to screen-space velocity.
+// This pass never consumes a combat roll or changes a hit box.
+FrostFX.contact = (() => {
+  const { T, pi, tau, random } = Art,
+    { Strokes } = FrostFX;
+  const metal = [0xffa232, 0xfff9b8],
+    gem = [0x52cfff, 0xd7fdff];
+  const palettes = {
+    plate: metal,
+    cloth: [0xf4774c, 0xffd3a1],
+    wood: [0xe38834, 0xffdf93],
+    scale: [0x35ffc5, 0xb0ffee],
+    crystal: gem,
+  };
+  const school = [null, [0xff4b1a, 0xffc452], gem, [0xae6dff, 0xffe4ff]];
+  function burst(view, p) {
+    const fade = p.source === "sigil" || p.source === "echo" || p.source === "scorch";
+    const style = p.defender ? [0xff4131, 0xffdc9d] : school[p.school] || palettes[p.material];
+    const [hot, bright] = style;
+    const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
+    const count =
+      (view.quality === "fast" ? 0.68 : 1) *
+      (fade ? 6 : p.broken ? 35 : p.heavy || p.lethal ? 28 : p.crit ? 22 : 16);
+    const s = Math.sin(p.angle),
+      c = Math.cos(p.angle);
+    const distance = p.boss ? (view.game.zone >= 3 ? 1.34 : 0.652) : 0.298;
+    const lift = p.boss ? (view.game.zone >= 3 ? 2.47 : 1.78) : 1.31;
+    const x = p.x - s * distance,
+      z = p.z - c * distance;
+    const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);
+    const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
+    const debris = new Strokes();
+    const stream = [];
+    for (let i = 0; i < count; i++) {
+      const chip = i % 4 === 3;
+      const a = (i % 3 === 0 ? seed() * tau : (seed() - 0.5) * 2.61) + p.angle;
+      const base = (i % 3 === 0 ? 2 + seed() * 4 : 4 + seed() * 7.8) * strength;
+      const speed = chip ? base * 0.81 : base * 1.23;
+      const dx = Math.sin(a) * speed,
+        dz = Math.cos(a) * speed,
+        dy = (seed() * 9.6 - 2.46) * strength;
+      const len = chip ? 0.023 : seed() * 0.051 + 0.018;
+      const width = chip ? 0.044 + seed() * 0.029 : seed() * 0.021 + 0.012;
+      const life = (0.49 + seed() * 0.51) * lifetime;
+      stream.push({ dx, dy, dz, len, width, life, chip });
+      const k = i * 4;
+      debris.point([0, 0, 0], chip ? bright : 0xffffff, 1);
+      debris.point([0, 0, 0], hot, 1);
+      debris.point([0, 0, 0], chip ? hot : bright, 0.96);
+      debris.point([0, 0, 0], hot, chip ? 0.93 : 0);
+      debris.indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
+    const mesh = debris.mesh();
+    mesh.position.set(x, lift, z);
+    mesh.frustumCulled = false;
+    const a = mesh.geometry.attributes.position;
+    view.timed(mesh, lifetime, (u) => {
+      const seconds = u * lifetime;
+      for (let i = 0; i < stream.length; i++) {
+        const { dx, dy, dz, len, width, life, chip } = stream[i],
+          k = i * 4;
+        const t = Math.min(seconds, life),
+          v = t / life;
+        const drag = chip ? 1 : 3.9;
+        const d = (1 - Math.exp(-t * drag)) / drag;
+        const px = dx * d,
+          pz = dz * d,
+          py = Math.max(-lift + 0.021, dy * d - 10.9 * t * t);
+        const h = dy - 21.8 * t;
+        const trail = len * (1 - 0.78 * v);
+        const angle = chip ? seconds * 17 + i : Math.atan2(h * 0.784 - dz * 0.621, dx);
+        const w = width * (1 - v * v);
+        const wx = Math.sin(angle) * w,
+          wy = -Math.cos(angle) * w;
+        const bx = px - dx * trail * 0.35,
+          by = py - h * trail * 0.35,
+          bz = pz - dz * trail * 0.35;
+        a.setXYZ(k, px, py, pz);
+        a.setXYZ(k + 1, bx + wx, by + wy * 0.784, bz - wy * 0.621);
+        a.setXYZ(k + 2, bx - wx, by - wy * 0.784, bz + wy * 0.621);
+        a.setXYZ(k + 3, px - dx * trail, py - h * trail, pz - dz * trail);
+      }
+      a.needsUpdate = true;
+      mesh.material.opacity = 1 - u * u;
+    });
+    if (fade) return;
+    if (!view.flare || view.flare.strength <= strength || view.flare.time > 0.055)
+      view.flare = { x, z, y: lift + 0.82, hot, strength, time: 0 };
+    const gleam = new Strokes();
+    const turns = p.heavy ? 9 : 6;
+    for (let j = 0; j < turns; j++) {
+      const theta = (j * tau) / turns + (p.heavy ? 1.38 : p.yaw * 0.38) + seed() * 0.067;
+      const L = j === 0 || j === turns / 2 ? 1.23 : 0.26 + seed() * 0.4;
+      const dx = Math.cos(theta) * L,
+        dy = Math.sin(theta) * L;
+      gleam.ribbon(
+        [
+          [0, 0, 0, 0.219],
+          [dx * 0.32, dy * 0.25, -dy * 0.2, 0.111],
+          [dx, dy * 0.784, -dy * 0.621, 0.002],
+        ],
+        j === 0 ? bright : hot,
+      );
+    }
+    const star = gleam.mesh();
+    star.position.set(x, lift, z + 0.125);
+    star.material.depthTest = false;
+    star.renderOrder = 6;
+    view.timed(star, p.heavy ? 0.193 : 0.142, (u) => {
+      star.scale.setScalar(strength * (0.63 + 1.46 * u));
+      star.material.opacity = (1 - u) ** 1.46;
+    });
+    if (!p.broken && !p.lethal && !p.heavy) return;
+    const shock = new Strokes();
+    for (let j = 0; j < 11; j++) {
+      const arc = seed() * 0.35 + 0.116;
+      const r = (1.12 + seed() * 0.68) * (p.broken ? 1.32 : 1);
+      const v = (j * tau) / 11;
+      shock.ring(
+        r,
+        [
+          [-0.36, hot, 0],
+          [-0.14, hot, 0.26],
+          [0, bright, 0.94],
+          [0.031, hot, 0],
+        ],
+        v,
+        arc,
+      );
+      for (let k = 0; k < 3; k++) {
+        const angle = v + seed() * arc,
+          l = 0.57 + seed();
+        const at = (a, d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];
+        shock.triangle(
+          at(angle - 0.014, r, 0.012),
+          at(angle + 0.021, r, 0.012),
+          at(angle, r + l * 0.48, l * seed() * 0.4),
+          hot,
+          0.81,
+        );
+      }
+    }
+    const floor = shock.mesh();
+    floor.position.set(p.x, 0.119, p.z);
+    view.timed(floor, 0.419, (u) => {
+      floor.scale.setScalar(strength * (1.1 - (1 - u) ** 3 * 0.74));
+      floor.material.opacity = (1 - u) ** 1.68;
+    });
+  }
+  function prepare(view, e) {
+    const wind = e.wind;
+    const cue = new Strokes();
+    const profile = [
+      [-0.78, 0xf12113, 0],
+      [-0.28, 0xf23b0d, 0.29],
+      [-0.057, 0xff6634, 0.66],
+      [0, 0xffdfa1, 1],
+      [0.061, 0xff4410, 0],
+    ];
+    if (wind.ranged) {
+      cue.ring(0.58, profile);
+      cue.ribbon(
+        [
+          [0, 0, 0.42, 0.2],
+          [0, 0, 1.1, 0.09],
+          [0, 0, wind.range, 0.023],
+        ],
+        0xff5329,
+        0.62,
+      );
+    } else {
+      // Collision uses the same reach and cos(angle) > .16.
+      const sweep = Math.acos(0.16);
+      cue.ring(wind.range, profile, -sweep, sweep * 2);
+      for (const a of [-sweep, sweep])
+        cue.ribbon(
+          [
+            [0, 0, 0, 0],
+            [Math.sin(a) * wind.range, 0, Math.cos(a) * wind.range, 0.068],
+          ],
+          0xff4723,
+        );
+    }
+    const arc = cue.mesh(false);
+    arc.rotation.y = wind.angle;
+    view.timed(arc, wind.max + 0.089, (u) => {
+      arc.position.set(e.x, 0.086, e.z);
+      arc.visible = e.wind === wind && e.hp > 0;
+      arc.material.opacity = 0.53 + 0.47 * u;
+    });
+  }
+  function swing(view, p) {
+    const cut = new Strokes();
+    cut.band(
+      27,
+      [
+        [-0.51, 0xfe3a12, 0],
+        [-0.07, 0xff692d, 0.61],
+        [0, 0xffe7ab, 0.94],
+        [0.047, 0xff4112, 0],
+      ],
+      (u, w) => {
+        const a = (u - 0.5) * 2.6,
+          r = p.range + w * Math.sin(Math.PI * u);
+        return [Math.sin(a) * r, 1.32 - 0.73 * u, Math.cos(a) * r];
+      },
+    );
+    const edge = cut.mesh();
+    edge.position.set(p.x, 0, p.z);
+    view.timed(edge, 0.216, (t) => {
+      edge.rotation.y = p.angle + 0.45 - 0.92 * t;
+      edge.material.opacity = 1 - t * t;
+    });
+  }
+  function event(view, type, p) {
+    if (type === "readyStrike") return prepare(view, p);
+    if (type === "counter") return swing(view, p);
+    if (type !== "contact") return;
+    burst(view, p);
+    if (!view.feedback || p.force < 0.48) return;
+    // Multiple enemies hit in one sweep share the largest impulse.
+    const power =
+      (view.feedback === 2 ? 1.57 : 1) * Math.min(1.53, p.force + (p.broken ? 0.39 : p.defender ? 0.131 : 0));
+    const duration = p.broken || p.heavy ? 0.223 : 0.16;
+    const amount = (p.broken ? 0.189 : p.lethal || p.crit ? 0.124 : 0.069) * power;
+    if (!view.impulse || view.impulse.amount < amount || view.impulse.age > 0.089) {
+      view.impulse = { age: 0, amount, duration, angle: p.angle + 0.245 * p.yaw };
+    }
+    const hold = p.broken
+      ? 0.061
+      : p.lethal && p.boss
+        ? 0.077
+        : p.heavy
+          ? 0.044
+          : p.crit
+            ? 0.03
+            : p.source === "blade"
+              ? 0.014
+              : 0;
+    if (hold && (view.t >= view.freeAt || view.hold > 0)) {
+      view.hold = Math.max(view.hold, hold * (view.feedback === 2 ? 1.24 : 1));
+      view.freeAt = view.t + 0.138;
+    }
+  }
+  function camera(view, dt) {
+    const j = view.impulse;
+    if (!j) return view.focus;
+    const u = j.age / j.duration;
+    j.age += dt;
+    if (u >= 1) {
+      view.impulse = null;
+      return view.focus;
+    }
+    const delta = j.amount * Math.cos(u * 10.12) * (1 - u) ** 2;
+    return {
+      x: view.focus.x + Math.sin(j.angle) * delta,
+      z: view.focus.z + Math.cos(j.angle) * delta * 1.33,
+    };
+  }
+  return { event, camera };
+})();

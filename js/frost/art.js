@@ -678,6 +678,9 @@ const Art = (() => {
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
     }
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
+    const tint = geom.getAttribute("color");
+    const original = new Float32Array(tint.array);
+    let lastPulse = 0;
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);
     const inv = new T.Matrix4(),
@@ -708,6 +711,18 @@ const Art = (() => {
           y[k + 2] = nx * a[2] + ny * a[6] + nz * a[10];
         }
       }
+      const pulse = actor.userData.lightPulse || 0;
+      if (pulse !== lastPulse) {
+        const rgb = actor.userData.flashHue || [1, 0.57, 0.21];
+        for (let i = 0; i < original.length; i += 3) {
+          const boost = pulse * (0.43 + Math.max(0, 0.57 * y[i + 2]));
+          tint.array[i] = original[i] + boost * rgb[0];
+          tint.array[i + 1] = original[i + 1] + boost * rgb[1];
+          tint.array[i + 2] = original[i + 2] + boost * rgb[2];
+        }
+        tint.needsUpdate = true;
+        lastPulse = pulse;
+      }
       pos.needsUpdate = nor.needsUpdate = true;
     };
   }
@@ -735,6 +750,7 @@ const Art = (() => {
     Form,
     texture,
     haze,
+    contact,
     spill,
     maps,
     halo,

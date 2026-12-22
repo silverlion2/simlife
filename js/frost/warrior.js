@@ -1892,7 +1892,8 @@ Art.warrior = (() => {
             0.33 * dash +
             (heavy ? 0.262 * thrust - 0.414 * lift : 0) -
             0.147 * pull;
-      upper.rotation.z = unit.flash > 0 ? -0.104 : -step * 0.038 + (heavy ? -0.173 * thrust : -0.102 * cut);
+      upper.rotation.z = -step * 0.038 + (heavy ? -0.173 * thrust : -0.102 * cut);
+      head.rotation.z = 0;
       upper.rotation.y = 0.082 + step * 0.14 - cut * 0.742 + 0.15 * pull;
       head.rotation.y = -upper.rotation.y * 0.63 + Math.sin(t * 1.55) * 0.052;
       head.rotation.x = -0.094 + dash * 0.115 + 0.085 * thrust;
@@ -1945,7 +1946,13 @@ Art.warrior = (() => {
           );
         }
       }
-      cape.userData.fly(t, run, dash + thrust * (heavy ? 0.514 : 0.21));
+      if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
+      Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
+      cape.userData.fly(
+        t,
+        run,
+        dash + thrust * (heavy ? 0.514 : 0.21) + Math.min(0.67, (unit.reaction?.life || 0) * 3),
+      );
       updateMesh();
     };
     return actor;

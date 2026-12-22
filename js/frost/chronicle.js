@@ -428,7 +428,7 @@ const FrostChronicle = (() => {
       if (a.ending) secondary = btn("home", "返回霜港");
     }
     if (!win && !leg && !a.aid) desc += " 也可在设置开启战斗援助。";
-    const stats = `<small>完美闪避 ${g.parries} 次${a.ship ? "　船队支援 " + g.salutes + " 次" : ""}${trail ? "　引航灯 " + trail.lamps + " / 2" : ""}</small>`;
+    const stats = `<small>击破防御 ${g.breaks} 次　完美闪避 ${g.parries} 次${a.ship ? "　船队支援 " + g.salutes + " 次" : ""}${trail ? "　引航灯 " + trail.lamps + " / 2" : ""}</small>`;
     return {
       name,
       summary: stats + "<p>" + desc + "</p>",

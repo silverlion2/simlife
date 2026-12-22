@@ -857,6 +857,19 @@ Art.drake = (() => {
         bone.rotation.x = -0.064 + 0.089 * Math.sin(t * 2.442 - i * 0.69) - 0.08 * flight;
         bone.rotation.y = 0.245 * Math.sin(t * 1.96 - i * 0.519) + 0.047 * (i - 3);
       });
+      const m = Art.motion.sample(actor, unit, 2.35);
+      head.rotation.x += m.along * 0.178 + m.collapse * 0.32;
+      head.rotation.y += m.twist * 0.182;
+      chest.position.y -= m.collapse * 1.52 + m.sink * 4.67;
+      chest.rotation.z += m.side * -0.141 + m.fall * 0.52;
+      neck.rotation.x += m.k * -0.167 + m.collapse * 0.61;
+      neck.rotation.y += m.side * 0.147;
+      jaw.rotation.x += m.k * 0.36 + m.fall * 0.33;
+      if (m.fall || m.k)
+        for (let i = 0; i < 2; i++) {
+          wings[i].rotation.z += sides[i] * (m.k * 0.141 - m.fall * 0.744);
+          wings[i].rotation.y += sides[i] * m.fall * 0.749;
+        }
       skin?.();
     };
     actor.userData.pose({ hp: 1, max: 1 }, 0);

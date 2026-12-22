@@ -81,3 +81,9 @@
 | Load-game menu journey | Seed a valid local save, open Load Game, select the first slot | Existing save enters gameplay with the expected character/world state | E2E | Yes, `npm run test:electron` and clean-runner installed-executable lifecycle |
 | Real browser gameplay smoke | Exercise empty Load Game, creator, live play, event, pause, side panel, mobile HUD, and renderer recovery in Chrome | Renderer starts, time advances, progression rules hold, focus/inert contracts hold, mobile content remains visible, and recovery blocks stacked input | Browser E2E | Yes, `npm run test:browser` |
 | Full quality composition | Run the repository test command | Structure, provenance, generated assets, syntax, typecheck, pure, and Electron gates all pass in sequence | Integration | Yes, `npm test` |
+
+### 武备与近战
+
+1. 测定轻击、回斩、重击、格挡、破防、元素触发与死亡的事件顺序，敌人和奖励只结算一次。核对冻结、首领免疫、打断与受击时的碰撞。
+2. 逐部位测试换装、上色、外观预览、词缀、套装、成组铭文、取下和重铸，预览值与穿上后数值一致。测试旧四槽档、错误孔位、伪造属性、溢出、余额不足、掉落与锁定保护。
+3. 桌面和手机覆盖角色工作台、图鉴、战斗、远征并行和存档往返。检查近景遮挡和受击动作，确认降低动态效果后仍能看到攻击预警。

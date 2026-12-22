@@ -121,7 +121,69 @@ const FrostMusic = (() => {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
       node.start(now, Math.random() * (1 - length), length);
     }
-    return { effects, sync, strike };
+    // One contact has three layers. The transients are intentionally short
+    // so footfalls and danger cues remain perceptible in a crowd.
+    let nextImpact = 0,
+      lastPower = 0;
+    const materials = {
+      plate: [3110, 796, 1021, 1.86, 0.305],
+      crystal: [5320, 1910, 2947, 4.7, 0.393],
+      wood: [1820, 381, 634, 1.41, 0.128],
+      cloth: [1140, 181, 264, 0.87, 0.103],
+      scale: [2740, 524, 883, 2.23, 0.252],
+    };
+    function impact(p) {
+      if (!effects.gain.value) return;
+      const now = ctx.currentTime;
+      const power = p.force + (p.broken ? 0.6 : p.lethal ? 0.3 : 0);
+      if (now < nextImpact && power <= lastPower + 0.4 && !p.defender) return;
+      nextImpact = now + 0.052;
+      lastPower = power;
+      const level = Math.min(1.42, 0.36 + power * 0.66);
+      const [tone, a, b, res, length] = materials[p.material];
+      const ratio = (0.96 + 0.082 * Math.random()) * (p.boss ? 0.815 : 1);
+      const bus = ctx.createStereoPanner();
+      bus.pan.value = Math.sin(p.angle) * 0.271;
+      bus.connect(effects);
+      function ring(freq, target, duration, amplitude, delay = 0) {
+        const oscillator = ctx.createOscillator(),
+          gain = ctx.createGain();
+        const t = now + delay;
+        oscillator.connect(gain).connect(bus);
+        oscillator.frequency.setValueAtTime(freq * ratio, t);
+        oscillator.frequency.exponentialRampToValueAtTime(target * ratio, t + duration * 0.67);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(amplitude * level, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        oscillator.start(t);
+        oscillator.stop(t + duration + 0.005);
+      }
+      const snap = ctx.createBufferSource(),
+        shape = ctx.createBiquadFilter(),
+        env = ctx.createGain();
+      snap.buffer = hiss;
+      snap.connect(shape).connect(env).connect(bus);
+      shape.type = "bandpass";
+      shape.Q.value = res;
+      shape.frequency.setValueAtTime(tone * ratio, now);
+      shape.frequency.exponentialRampToValueAtTime(tone * 0.147, now + 0.097);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.384 * level, now + 0.002);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.168);
+      snap.start(now, Math.random() * 0.72, 0.168);
+      ring(p.heavy ? 154 : 212, p.heavy ? 39 : 58, p.heavy ? 0.246 : 0.134, 0.197);
+      ring(a, a * 0.978, length, 0.064);
+      ring(b, b * 0.999, length * 1.24, 0.036, 0.006);
+      if (p.broken) {
+        ring(292, 62, 0.276, 0.212, 0.039);
+        for (let i = 0; i < 4; i++)
+          ring(1274 + i * 347, 619 + i * 395, 0.275, 0.064 - i * 0.012, 0.041 + i * 0.034);
+      } else if (p.school) {
+        const spark = [0, 335, 3310, 1057][p.school];
+        ring(spark, spark * [1, 0.18, 0.641, 0.194][p.school], 0.31, 0.061, 0.014);
+      }
+    }
+    return { effects, sync, strike, impact };
   }
   return { create, titles, theme };
 })();

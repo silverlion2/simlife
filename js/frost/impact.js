@@ -1,0 +1,158 @@
+"use strict";
+// An impact is expressed in the victim's coordinate frame so the same
+// strike can bend a guard, a plated commander and the knight differently.
+// The simulation owns interrupts, distance and protection windows.
+const FrostImpact = (() => {
+  const cap = (n, a, b) => Math.max(a, Math.min(b, n));
+  const schools = ["steel", "fire", "ice", "storm"];
+  const zones = [
+    ["荆藤斧卫", "渡林咒师", "棘冠守门人", "苔甲猎王"],
+    ["炉渣重卫", "熔火祭师", "熔心暴君", "铸链监工"],
+    ["霜锋守卫", "寒星法师", "无冕的霜王", "霜卷执笔者"],
+  ];
+  const limit = (e) => (e.anchor ? 0 : e.kind === 2 ? 430 : e.elite ? 162 : e.kind === 1 ? 74 : 94);
+  const typeFor = (source, zone) =>
+    source === "frost"
+      ? 2
+      : source === "meteor"
+        ? 1
+        : source === "chain"
+          ? 3
+          : source === "spell"
+            ? [0, 1, 2, 2, 3][zone]
+            : 0;
+  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1) {
+    const defender = e === g.h;
+    const combo = source === "blade" ? g.h.combo : -1;
+    const dx = e.x - origin.x,
+      dz = e.z - origin.z;
+    const direction =
+      Math.abs(dx) + Math.abs(dz) < 0.01 ? (defender ? g.h.angle + Math.PI : g.h.angle) : Math.atan2(dx, dz);
+    const boss = e.kind === 2;
+    const lethal = e.hp <= 0;
+    const special = source === "meteor" || source === "broadside" || combo === 2;
+    const muted = source === "echo" || source === "sigil" || source === "scorch";
+    const weight =
+      (special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) + (crit ? 0.29 : 0);
+    const strength = cap(weight * (lethal ? 1.12 : 1), 0.24, 1.64);
+    let broken = false;
+    if (!defender && !lethal && !e.shield && !e.anchor && !(e.breach > 0)) {
+      const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
+      e.strain = Math.min(limit(e), (e.strain || 0) + amount);
+      e.strainDelay = 1.25;
+      if (e.strain >= limit(e)) {
+        e.strain = 0;
+        broken = true;
+        e.breach = boss ? 1.66 : 1.25;
+        if (!boss) {
+          e.wind = null;
+          e.cool = Math.max(e.cool, 0.7);
+          e.stun = Math.max(0.51, e.stun);
+          e.staggered = 0.51;
+        }
+        g.breaks++;
+      }
+      if (!boss) {
+        // A short shove decays to zero in about a fifth of a second. It
+        // slides along hard edges using the exact player collision solver.
+        const kick =
+          (broken ? 6.6 : special ? 3.81 : crit ? 2.24 : combo >= 0 ? 1.12 : 0.54) / (e.elite ? 1.42 : 1);
+        e.knockX = Math.sin(direction) * kick;
+        e.knockZ = Math.cos(direction) * kick;
+      }
+    }
+    const sign = combo === 1 ? -1 : combo === 0 ? 1 : Math.cos(direction) > 0 ? 1 : -1;
+    const hit = {
+      x: e.x,
+      z: e.z,
+      angle: direction,
+      side: Math.sin(direction - e.angle) * 0.88 + sign * (special ? 0.17 : 0.32),
+      forward: Math.cos(direction - e.angle),
+      yaw: sign,
+      force: strength,
+      school,
+      source,
+      crit,
+      n,
+      lethal,
+      broken,
+      defender,
+      heavy: special || broken,
+      boss,
+      material: defender
+        ? "plate"
+        : e.anchor
+          ? "crystal"
+          : boss && g.zone === 3
+            ? "scale"
+            : e.kind === 1
+              ? "cloth"
+              : g.zone === 0
+                ? "wood"
+                : g.zone === 2
+                  ? "crystal"
+                  : "plate",
+    };
+    // A small tick cannot erase the longer motion of a recent heavy blow.
+    if (lethal || broken || !e.reaction || e.reaction.life <= 0.12 || e.reaction.hit.force <= strength) {
+      const span = broken ? 0.43 : special ? 0.316 : crit ? 0.258 : muted ? 0.143 : 0.213;
+      e.reaction = { hit, life: span, span };
+    }
+    g.emit("contact", hit);
+    return hit;
+  }
+  function decay(unit, dt) {
+    if (unit.reaction) {
+      unit.reaction.life -= dt;
+      if (unit.reaction.life <= 0) unit.reaction = null;
+    }
+    if (unit.breach > 0) unit.breach = Math.max(0, unit.breach - dt);
+    if (unit.strainDelay > 0) unit.strainDelay -= dt;
+    else if (unit.strain) unit.strain = Math.max(0, unit.strain - dt * limit(unit) * 0.225);
+    if (unit.staggered > 0) unit.staggered = Math.max(0, unit.staggered - dt);
+  }
+  function step(g, e, dt) {
+    decay(e, dt);
+    if (e.knockX || e.knockZ) {
+      const factor = Math.exp(-dt * 13);
+      g.moveBy(e, (e.knockX * (1 - factor)) / 13, (e.knockZ * (1 - factor)) / 13);
+      e.knockX *= factor;
+      e.knockZ *= factor;
+      if (Math.abs(e.knockX) + Math.abs(e.knockZ) < 0.062) e.knockX = e.knockZ = 0;
+    }
+    if (!e.wind) return false;
+    if (e.stun > 0) {
+      e.wind = null;
+      e.cool = 0.42;
+      return true;
+    }
+    if ((e.wind.t -= dt) > 0) return true;
+    const { angle, range, ranged } = e.wind;
+    e.wind = null;
+    const dist = Math.hypot(g.h.x - e.x, g.h.z - e.z);
+    const a = Math.atan2(g.h.x - e.x, g.h.z - e.z);
+    const rightWay = Math.cos(a - angle) > 0.16;
+    e.swing = 0.32;
+    if (ranged) g.fire(e, angle, 5.5);
+    else {
+      g.emit("counter", { angle, x: e.x, z: e.z, range });
+      if (dist < range && rightWay) g.hurt(10, e, "claw");
+    }
+    e.cool = ranged ? 1.933 : 1.037;
+    return true;
+  }
+  function prepare(g, e) {
+    const ranged = e.kind === 1;
+    const duration = ranged ? 0.401 : e.elite ? 0.29 : 0.328;
+    e.wind = {
+      angle: e.angle,
+      t: duration,
+      max: duration,
+      ranged,
+      range: ranged ? 7.5 : e.elite ? 2.32 : 1.912,
+    };
+    g.emit("readyStrike", e);
+  }
+  return { zones, schools, limit, typeFor, blow, decay, step, prepare };
+})();
+if (typeof module !== "undefined") module.exports = FrostImpact;

@@ -247,14 +247,17 @@
           0.08,
         );
         break;
+      case "contact":
+        if (s.sound && audio) music.impact(p);
+        break;
       case "hit":
-        music?.strike(6);
-        note(174, 45, 0.14, "triangle", 0.064);
+        if (p.contact?.lethal || p.contact?.heavy) music?.strike(6);
         break;
       case "hurt":
         music?.strike(7);
         note(100, 36, 0.22, "triangle", 0.062);
-        $("#shade").animate?.([{ boxShadow: "inset 0 0 90px 24px #c91216bc" }, { boxShadow: "none" }], 300);
+        if (view.feedback)
+          $("#shade").animate?.([{ boxShadow: "inset 0 0 90px 24px #c91216bc" }, { boxShadow: "none" }], 300);
         break;
       case "level":
         say("升至 " + p + " 级 · 获得技能点");
@@ -631,6 +634,9 @@
     title(
       showcase ? "霜港 · 繁荣体验" : "烬誓 · 霜港",
       `<p class="center">3D 世界已暂停 · 横版远征${s.paused ? "休整中" : "独立计时"}</p>
+      <div class="quality"><h3>打击反馈</h3><div class="tabs">
+      ${["静稳", "标准", "强烈"].map((name, i) => btn("feedback:" + i, name, view.feedback === i ? "active" : "")).join("")}
+      </div><small>调节命中瞬间的镜头震动与短暂停顿。静稳模式保留受击动作与破防提示。</small></div>
       <div class="quality"><h3>画面精度</h3><div class="tabs">
       ${["流畅", "自动", "精细"].map((q, i) => btn("quality:" + i, q, ["fast", "auto", "fine"][i] === view.quality ? "active" : "")).join("")}
       </div><small>${view.quality === "fine" ? "优先保留盔甲、瓦片和阴影细节，适合高性能设备。" : view.quality === "fast" ? "减少渲染像素，优先保证动作流畅。" : "按设备和屏幕大小设定画面精度。"}</small></div>
@@ -840,6 +846,7 @@
     close();
   }
   function show(name, origin = -1) {
+    if (game.result && name !== "result") return;
     if (name === "map") name = game.town ? "gates" : game.trail ? "rooms" : "leave";
     if (name === "rooms" && !game.trail) return;
     if (name === "quest") {
@@ -1096,6 +1103,9 @@
         }
         chime();
         say(V.gems[n].name + " 已镶嵌");
+        break;
+      case "feedback":
+        view.feedbackMode(n);
         break;
       case "quality":
         view.qualityMode(n);
@@ -1439,6 +1449,16 @@
           (game.danger.some((p) => p.r === 3.78) ? "余震 · 离开中心" : "日蚀钟庭 · 第 " + game.rank + " 阶");
     }
     if (game.leg && !boss && !announcing) info += " · " + V.currents[game.leg.curse].name;
+    if (boss) {
+      const broken = boss.breach > 0;
+      meter.classList.toggle("breach", broken);
+      meter.style.setProperty(
+        "--strain",
+        Math.min(100, (broken ? boss.breach / 1.66 : (boss.strain || 0) / FrostImpact.limit(boss)) * 100) +
+          "%",
+      );
+      if (broken) meter.querySelector("span").textContent += "　破防 +23%";
+    }
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
@@ -1559,6 +1579,7 @@
       }
     });
     document.addEventListener("click", (e) => {
+      if (game.result && !screen) return;
       const button = e.target.closest("button");
       if (!button) {
         if (e.target === el.veil && screen && !game.result) close();
@@ -1574,7 +1595,7 @@
       else if (button.dataset.act) act(button.dataset.act);
     });
     function tap(x, y) {
-      if (screen || view.vantage) return;
+      if (screen || view.vantage || game.result) return;
       const p = view.point(x, y);
       if (game.town) {
         if (!view.build && Frost.distance(p, Frost.portal) < 2.15) {
@@ -1832,14 +1853,14 @@
     last = now;
     game.advance(Date.now());
     if (!screen && !view.build) {
-      let remaining = dt;
+      let remaining = view.consume(dt);
       while (remaining > 0) {
         if (keys.has("KeyJ") || held === 0) game.use(0);
         const step = Math.min(0.025, remaining);
         game.step(step);
         remaining -= step;
       }
-      if (game.result) show("result");
+      if (game.result && view.aftermath >= 1.22) show("result");
     }
     if (!screen) {
       view.draw(dt);

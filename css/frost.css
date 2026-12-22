@@ -1670,6 +1670,20 @@ header h1 {
   height: 100%;
   background: linear-gradient(#71312b, #d65843 18%, #af301f 36%, #881c1a 74%, #4d090e);
 }
+#bossMeter i::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  right: -1px;
+  height: 3px;
+  background: linear-gradient(90deg, #ffb843 var(--strain, 0%), #130e0b var(--strain, 0%));
+}
+#bossMeter.breach i::after {
+  filter: brightness(1.55);
+  box-shadow: 0 0 9px #ffb945;
+}
+#bossMeter.breach span {color: #fff2ad}
 #bossMeter.rage {
   border-color: #ff9d68;
   box-shadow:

@@ -115,3 +115,11 @@ The harbor has been keeping its winter lamps lit for a fleet lost in a single mo
 - Support independent controls for sound effects and music. Transition between the harbor, side expedition, dungeon and breakwater themes. Suspend the music in hidden tabs.
 - Let a player compare the next hour on each expedition route without leaving the active route. Show recently deposited offline supplies, a separate current session tally and the party's contribution to a dungeon result.
 - In the portable showcase, open the adventure guide from the initial island view. Let players inspect, accept or cancel a previously earned level 10 kit with a rank-three beacon, then restore the earlier demo progress.
+
+## 霜港 · 武备与近战
+
+- 攻击的轻重、命中方向、材质和元素影响角色的头部、躯干、四肢、披风、伤害提示和声音。普通敌人有抬手、受创、失衡和死亡过程，首领保留特殊阶段。允许减弱镜头动效。
+- 各区域近战敌人、远程敌人、精英和首领应在轮廓、武器和防具上有明显差异，能在城内转动和放大观察。战斗镜头保留脚下危险区域和目标指示。
+- 装备有独立外形、材质、主属性、随机词缀、装备等级、套装、孔位、可组合的铭文与强化进度。玩家能改变每个部位的外观，预览更换后整套属性的变化，同时保留装备的战斗价值。
+- 物理和元素伤害分别结算。防御、抗性、暴击、攻速、技能、格挡和恢复要真正参与战斗。装备页能解释触发条件和上限，不能只显示战力分数。
+- 原有四件装备及背包原样迁移。锁定和已投入改造的物品在自动与批量回收时受到保护。组装、试穿、卸下和读档均应无复制、无重复费用。
