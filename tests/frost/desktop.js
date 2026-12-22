@@ -85,6 +85,8 @@ async function play() {
       // can silently invalidate a complete background declaration in Chromium.
       for (const selector of [
         ".ware-art",
+        ".watch-print",
+        ".crew-face",
         ".neighbor-art",
         ".party-art",
         ".chart-art",
@@ -119,6 +121,8 @@ async function play() {
     await ready();
     const marksman = () => require("./marksman").marksman({ page, ready, enter, press, save, check });
     const camera = () => require("./camera").camera({ page, dir, ready, press, enter, save, errors, check });
+    const patrol = () => require("./patrol").patrol({ page, dir, ready, press, enter, save, errors, check });
+    if (process.argv.includes("--watch")) return await patrol();
     if (process.argv.includes("--camera")) return await camera();
     if (process.argv.includes("--marksman")) return await marksman();
     if (process.argv.includes("--street"))
@@ -347,6 +351,7 @@ async function play() {
     await require("./street").street({ page, dir, ready, press, save, errors });
     await marksman();
     await camera();
+    await patrol();
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});

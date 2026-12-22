@@ -332,10 +332,33 @@ const FrostView = (() => {
         civic.open,
         FrostNeighbors.residents.map((_, i) => FrostNeighbors.known(this.game.s, i)),
         civic.works,
+        civic.watch?.active ? civic.watch.crews.map((c) => [c.post, c.rank]) : null,
         civic.paving,
         !!civic.festival,
         buildings.map((b) => [FrostCivic.band(b), FrostCivic.status(b)]),
       ]);
+    }
+    refreshCity() {
+      if (this.civicSignature !== this.civicChange()) return this.city();
+      if (this.people?.userData.refresh()) {
+        // No change to the street geometry. Only redraw software panoramas
+        // that actually include a group of pedestrians.
+        for (const [key, layer] of this.surfaces)
+          if (typeof key === "string" && key.startsWith("plan")) layer.design = null;
+        if (this.stroll?.inspect && !this.stroll.inspect.parent) this.stroll.inspect = null;
+        this.gl.shadowMap.needsUpdate = true;
+      }
+      this.workshops();
+    }
+    workshops() {
+      const { s } = this.game;
+      const inactive = new Set(
+        FrostWatch.running(s)
+          ? s.buildings.filter((b) => b.type >= 8 && FrostWatch.closed(b)).map((b) => b.site)
+          : [],
+      );
+      for (const hub of this.machines.children) hub.userData.stopped = inactive.has(hub.userData.site);
+      for (const plume of this.chimneys.children) plume.visible = !inactive.has(plume.userData.site);
     }
     city() {
       const { buildings, tide, saga } = this.game.s;
@@ -401,12 +424,18 @@ const FrostView = (() => {
           hub.position.copy(g.position);
           hub.rotation.copy(g.rotation);
           hub.userData.speed = b.type === 8 ? 0.491 : 1.532;
+          hub.userData.site = b.site;
           hub.add(turns);
           this.machines.add(hub);
         }
-        if (g.userData.flue && FrostCivic.status(b))
-          this.chimneys.add(FrostFX.smoke(g.localToWorld(g.userData.flue.clone())));
+        if (g.userData.flue && FrostCivic.status(b)) {
+          const plume = FrostFX.smoke(g.localToWorld(g.userData.flue.clone()));
+          plume.userData.site = b.site;
+          this.chimneys.add(plume);
+        }
       }
+      if (this.stroll) this.stroll.inspect = null;
+      this.workshops();
       this.cityLight(this.mood);
     }
     adjustLens(magnification, dx = 0, dy = 0) {
@@ -1526,7 +1555,7 @@ const FrostView = (() => {
         if (this.machines.parent !== parent) parent.add(this.machines);
         if (!this.software || !this.vantage || this.needsBackdrop)
           for (const hub of this.machines.children) {
-            hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
+            if (!hub.userData.stopped) hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
           }
         if (!this.software || !this.vantage) this.people.userData.walk(t);
         else if (this.needsBackdrop) this.people.userData.walk(1.7);

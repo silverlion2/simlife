@@ -138,7 +138,7 @@
 }
 #content .port-nav {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 11px 0 15px;
   gap: 6px;
 }
@@ -1114,5 +1114,257 @@
   #strollHud .street-help button,
   .street-help span {
     padding: 4px 9px;
+  }
+}
+
+/* The watch office uses the same street map and depots as the food ledger. */
+.watch-letter {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 407px;
+  background: linear-gradient(105deg, #21170e77, #121e27);
+  border: 1px solid #c6a16473;
+}
+.watch-print,
+.crew-face {
+  background-image: url("../assets/frost/watch.png");
+}
+.watch-print {
+  background-size: cover;
+  background-position: 50% 13%;
+  box-shadow: inset 0 0 20px #10131fcc;
+  outline: 1px solid #f9cf8078;
+  outline-offset: -7px;
+}
+.watch-letter article {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 17px 23px;
+  gap: 9px;
+  min-width: 0;
+}
+#content .watch-letter h2 {
+  margin: 0;
+  font: 700 25px var(--serif);
+  letter-spacing: 0.16em;
+  color: #ffe1a2;
+}
+#content .watch-letter p {
+  font: 15px/1.67 var(--serif);
+  margin: 0;
+}
+#content .watch-letter small {
+  font-size: 13px;
+  line-height: 1.58;
+}
+.watch-crews,
+.watch-meters,
+.watch-actions,
+.watch-totals {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+#content :is(.watch-actions, .watch-crews, .watch-meters) button {
+  flex: 1 1 0;
+  font-size: 14px;
+  padding: 5px;
+  letter-spacing: 0;
+}
+#content .watch-crews button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  background-color: #17242b;
+}
+#content .watch-crews button.active {
+  border-color: var(--tone);
+  box-shadow: inset 0 0 20px #911d165d;
+}
+#content .watch-crews button.active b {
+  color: var(--tone);
+}
+#content .watch-crews b {
+  font: 700 16px var(--serif);
+  text-align: left;
+}
+#content .watch-crews small,
+#content .watch-actions small {
+  display: block;
+  font: 12px/1.4 var(--sans);
+  margin: 1px 0 0;
+}
+.crew-face {
+  width: 45px;
+  aspect-ratio: 1;
+  background-size: 444% auto;
+  background-position: var(--face) 13%;
+  border: 1px solid #daa365;
+  border-radius: 50%;
+}
+#content .watch-map {
+  min-height: 349px;
+}
+.watch-map .active-line {
+  stroke: var(--tone);
+}
+.watch-map .projected {
+  stroke: #ead9b5;
+  stroke-width: 1.8;
+  stroke-dasharray: 4 4;
+}
+#content .watch-map .port-tile b {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  font: 700 13px var(--serif);
+  background: #071421df;
+  color: var(--tone);
+  padding: 1px 3px;
+}
+#content .watch-map .port-tile.visited {
+  outline: 1px solid var(--tone);
+  outline-offset: -4px;
+}
+#content .watch-map .port-tile.incident {
+  border-color: #ff5e4c;
+  background: #781e14;
+  color: #ffddd3;
+}
+#content .watch-map .port-tile.chosen {
+  border-color: #ffe78c;
+  box-shadow:
+    0 0 10px #ffe49277,
+    inset 0 0 21px #ce720880;
+}
+#content .watch-ledger {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+}
+#content .watch-ledger .port-headline h3 {
+  margin: 0;
+  font: 700 17px var(--serif);
+  color: #ffe1ab;
+}
+#content .watch-ledger .port-headline button {
+  padding: 3px 8px;
+  font-size: 13px;
+}
+#content .watch-ledger small {
+  font-size: 13px;
+  line-height: 1.56;
+}
+.watch-way,
+.watch-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.watch-way b,
+.watch-way i {
+  font-style: normal;
+  color: var(--tone);
+}
+.watch-local {
+  border-block: 1px solid #e6cb974d;
+  display: grid;
+  gap: 7px;
+  padding: 11px 0;
+}
+.watch-local .port-headline span {
+  color: var(--tone);
+  font-size: 13px;
+}
+#content .watch-meter {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #b9996829;
+  background:
+    linear-gradient(90deg, var(--bar) var(--percent), #3f464b var(--percent)) bottom/100% 3px no-repeat,
+    #080e15b8;
+}
+#content .watch-meter.reading,
+#content .watch-meter:hover {
+  border-color: var(--bar);
+}
+#content .watch-meter span {
+  font: 13px var(--serif);
+  color: var(--bar);
+}
+#content .watch-meter b {
+  font:
+    700 16px Georgia,
+    var(--serif);
+  margin-bottom: 4px;
+}
+#content .watch-meter i {
+  margin: 0 3px;
+  font-style: normal;
+  color: #b0915a;
+}
+#content .watch-result {
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.35;
+  padding: 7px;
+  background: #263738b8;
+  color: #a6e8d8;
+}
+.watch-totals > div {
+  flex: 1;
+  background: #0c151dcc;
+  padding: 7px;
+  font-size: 14px;
+  text-align: center;
+  color: #dbc89b;
+}
+.watch-totals b,
+.watch-totals span {
+  display: block;
+  font-weight: 400;
+  line-height: 1.65;
+}
+.watch-totals b {
+  color: #ffa88b;
+}
+.watch-totals span {
+  color: #91e4c2;
+}
+.watch-calls {
+  max-height: 94px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+}
+#content .watch-calls button {
+  font-size: 13px;
+  padding: 4px;
+}
+@media (max-height: 800px) {
+  #content .watch-letter {
+    min-height: 349px;
+  }
+  #content .watch-letter article {
+    padding: 12px 17px;
+    gap: 7px;
+  }
+  #content .watch-map {
+    min-height: 315px;
+  }
+  #content .watch-local {
+    padding: 6px 0;
+    gap: 6px;
+  }
+  #content .watch-ledger {
+    gap: 5px;
+  }
+  #content .watch-crews button {
+    padding: 3px;
   }
 }

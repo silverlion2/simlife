@@ -59,12 +59,12 @@ Art.neighbor = (() => {
       [pre[0] - 0.027 * s, pre[1] - 0.118, pre[2] + 0.017, 0.002],
     ]);
   }
-  function face(i) {
-    const [skin, hair, shine, coat, trim, lining, iris] = styles[i];
+  function face(i, palette = null, duty = -1) {
+    const [skin, hair, shine, coat, trim, lining, iris] = palette || styles[i];
     const old = i === 4,
       guard = i === 0 || i === 3,
       wide = i === 0 || i === 1 || old,
-      woman = i === 1 || i === 3 || i === 5;
+      woman = i === 1 || i === 3 || i === 5 || duty === 1;
     const f = new Form(),
       tone = Art.complexion(old ? 0x8c4c35 : i === 1 ? 0x673222 : 0xc47b58);
     const w = wide ? 1.071 : 1;
@@ -267,7 +267,7 @@ Art.neighbor = (() => {
     }
     // Helm, doctor's hood, flour-dusted kerchief, soft beret and sailor's badge.
     if (guard) {
-      const armor = i === 0 ? steel : chased(0x926339),
+      const armor = duty === 0 ? chased(0xb35c29) : i === 0 ? steel : chased(0x926339),
         crown = i === 0 ? pearl : gold;
       f.turn(
         armor,
@@ -299,7 +299,21 @@ Art.neighbor = (() => {
         ],
         7,
       );
-      if (i === 3) crest(f, gold, pearl, 0xffbe5d, 0, 0.125, 0.157, 0.033, 8);
+      if (i === 3 || duty === 0) crest(f, gold, pearl, 0xffbe5d, 0, 0.125, 0.157, 0.033, 8);
+      if (duty === 0) {
+        f.sweep(
+          gold,
+          [
+            [0, 0.118, 0.147, 0.009],
+            [0, 0.248, 0.086, 0.027],
+            [0, 0.255, -0.046, 0.028],
+            [0, 0.148, -0.137, 0.012],
+          ],
+          8,
+        );
+        f.hoop(gold, 0, 0.089, 0, 0.161, 0.006, pi * 0.5 - 0.093);
+        return f;
+      }
       brooch(f, gold, 0xda9241, -0.149, 0.127, 0.012, 0.034);
       const plume = i === 0 ? 0xffecc1 : 0xbd2e1d;
       for (let j = -2; j <= 2; j++) {
@@ -353,7 +367,7 @@ Art.neighbor = (() => {
         }
       }
     } else {
-      const cap = i === 1 ? 0xbc4a1b : coat;
+      const cap = i === 1 && !palette ? 0xbc4a1b : coat;
       f.turn(
         cap,
         0,
@@ -374,7 +388,7 @@ Art.neighbor = (() => {
         i === 5 ? -0.139 : 0.128,
       );
       f.hoop(
-        i === 1 ? 0xffb45b : lining,
+        i === 1 && !palette ? 0xffb45b : lining,
         0,
         0.109,
         -0.021,
@@ -851,7 +865,7 @@ Art.neighbor = (() => {
     const boot = mount(thigh, shin, 0, -0.39, 0);
     return { thigh, boot };
   }
-  return function neighbor(i) {
+  function neighbor(i) {
     const g = new T.Group(),
       hips = new T.Group();
     const body = mount(hips, torso(i)),
@@ -893,5 +907,6 @@ Art.neighbor = (() => {
     };
     g.userData.stride(0, 0, 0);
     return g;
-  };
+  }
+  return Object.assign(neighbor, { face, leg });
 })();

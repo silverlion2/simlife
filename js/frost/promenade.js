@@ -47,6 +47,7 @@ const FrostPromenade = (() => {
       interest: null,
       drag: null,
       focus: null,
+      inspect: null,
       fov: 61,
     });
     w.camera.position.y = y + P.floor(w.x, w.z);
@@ -69,6 +70,63 @@ const FrostPromenade = (() => {
     w.last = next.userData.neighbor;
     const h = 1.533 * next.scale.y;
     aim(view, x, 1.816, z, Math.atan2(x - p.x, z - p.z), Math.atan2(h - 2.038, 2.22));
+  }
+  // Branches can be walked through but the camera should avoid looking
+  // through them. This mask is built only if the player visits a crew.
+  function greenery(view) {
+    const trees = FrostFootways.make();
+    view.trees.updateWorldMatrix(true, true);
+    view.trees.traverse((o) => {
+      if (!o.isMesh || !o.material.alphaTest) return;
+      const g = o.geometry;
+      trees.mesh(g.attributes.position.array, g.index?.array, o.matrixWorld.elements);
+    });
+    return trees.finish();
+  }
+  // A crew will wait while the lord inspects its tools. Pick a clear
+  // three-quarter angle, then try the side and rear on narrow lanes.
+  function watch(view) {
+    const w = view.stroll;
+    if (!FrostWatch.running(view.game.s)) return false;
+    const id = ((w.crew ?? -1) + 1) % 3;
+    const person = view.people.children.find((p) => p.userData.delivery?.ward === id);
+    if (!person) return false;
+    const yaw = person.rotation.y;
+    const x = person.position.x + Math.sin(yaw) * 0.594;
+    const z = person.position.z + Math.cos(yaw) * 0.594;
+    w.branches ??= greenery(view);
+    const cart = { x: x + Math.sin(yaw) * 0.664, z: z + Math.cos(yaw) * 0.664 };
+    let lens = null,
+      merit = Infinity;
+    for (const dist of [2.739, 2.413, 3.219]) {
+      for (const angle of [0.868, -0.868, 1.235, -1.235, 1.63, -1.63, 0.47, -0.47, 2.11, -2.11, 0, Math.PI]) {
+        const a = yaw + angle,
+          p = { x: x + Math.sin(a) * dist, z: z + Math.cos(a) * dist };
+        if (!P.clear(w.grid, p.x, p.z)) continue;
+        const score =
+          Math.abs(dist - 2.739) +
+          Math.abs(Math.abs(angle) - 1.07) +
+          (Math.abs(angle) < 0.62 ? 1 : 0) +
+          (P.visible(w.grid, p, person.position, 0.47) ? 0 : 6) +
+          (P.visible(w.grid, p, cart, 0.381) ? 0 : 3) +
+          (P.visible(w.branches, p, person.position, 0.232) &&
+          P.visible(w.branches, p, cart, 0.236) &&
+          P.clear(w.branches, p.x, p.z)
+            ? 0
+            : 5);
+        if (score < merit) {
+          lens = p;
+          merit = score;
+        }
+      }
+    }
+    if (!lens) lens = P.nearest(w.grid, x * 0.837, z + 2.231);
+    const distance = Math.hypot(lens.x - x, lens.z - z);
+    aim(view, lens.x, 1.816, lens.z, Math.atan2(lens.x - x, lens.z - z), Math.atan2(-0.846, distance));
+    w.fov = 57;
+    w.inspect = person;
+    w.crew = id;
+    return true;
   }
   function start(view) {
     if (view.stroll || !view.build || !view.game.town) return;
@@ -146,6 +204,7 @@ const FrostPromenade = (() => {
     view.cameraStep(1);
   }
   function rotate(w, dx, dy) {
+    w.inspect = null;
     w.yaw = (w.yaw - dx) % (2 * Math.PI);
     w.pitch = clamp(w.pitch - dy, -1.21, 1.32);
     w.fresh = true;
@@ -176,6 +235,7 @@ const FrostPromenade = (() => {
   function focus(view) {
     const w = view.stroll,
       s = view.game.s;
+    if (w.inspect?.parent && w.inspect.visible) return { delivery: w.inspect.userData.delivery };
     const fx = -Math.sin(w.yaw),
       fz = -Math.cos(w.yaw);
     let best = null,
@@ -196,7 +256,8 @@ const FrostPromenade = (() => {
       if (!person.visible) continue;
       const { neighbor, delivery } = person.userData;
       if (neighbor != null) trySpot(person.position, { neighbor }, 3.726, -1.06);
-      else if (delivery) trySpot(person.position, { delivery }, 3.3, 0.33);
+      else if (delivery) trySpot(person.position, { delivery }, 3.3, delivery.ward != null ? -0.56 : 0.33);
+      else if (person.userData.notice) trySpot(person.position, person.userData.notice, 3.85, -0.81, 0.46);
     }
     trySpot(Frost.portal, { gate: true }, 5.29, -0.2, 1.97);
     if (w.z < -16.8) trySpot({ x: 0, z: -32.281 }, { beacon: true }, 16.04, 0, 6.11);
@@ -230,10 +291,11 @@ const FrostPromenade = (() => {
       detail = !s.civic.open ? "初访霜港 · 签署开市令" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
       button = "交谈";
     } else if (p.delivery) {
-      const { kind, from, to } = p.delivery;
-      label = "配送车　·　" + (cabs[kind] || "物资");
+      const { kind, from, to, ward } = p.delivery;
+      const spec = FrostWatch.services[ward];
+      label = spec ? spec.name + "　·　" + spec.title : "配送车　·　" + (cabs[kind] || "物资");
       detail = C.key(from) + " → " + C.key(to);
-      button = "查路线";
+      button = spec ? "调度" : "查路线";
     } else if (p.gate) {
       label = "裂隙之门";
       detail = "准备武器和军需，前往 3D 秘境。";
@@ -250,6 +312,7 @@ const FrostPromenade = (() => {
       const b = s.buildings.find((b) => b.site === p.site);
       if (!b) return "";
       label = Frost.plans[b.type].name + "　Lv." + b.level;
+      const id = FrostWatch.running(s) ? Art.patrol.warning(b) : -1;
       const extra = !s.civic.open
         ? "尚未开市"
         : b.type === 2
@@ -259,8 +322,15 @@ const FrostPromenade = (() => {
             : s.civic.paving[b.site]
               ? "石板路"
               : "土路";
-      detail = C.key(p.site) + "　·　" + extra;
-      button = b.type === 2 ? "查民情" : "管理";
+      detail =
+        C.key(p.site) +
+        "　·　" +
+        (id < 0
+          ? extra
+          : FrostWatch.closed(b)
+            ? FrostWatch.services[id].alarm + " · 剩余 " + (b.risk[id] - 99) + " 日"
+            : FrostWatch.services[id].risk + " " + b.risk[id] + "/100");
+      button = id >= 0 ? "处置" : b.type === 2 ? "查民情" : "管理";
     }
     return `${portrait}<span><strong>${label}</strong><small>${detail}</small></span><em><kbd>E</kbd> ${button}</em>`;
   }
@@ -301,9 +371,16 @@ const FrostPromenade = (() => {
       ctx.fillStyle = b.site === w.interest?.site ? "#ffdc8a" : b.type === 2 ? "#494437" : "#3a3228";
       ctx.fillRect(x - 2.44, z - 2.39, 4.88, 4.78);
       ctx.strokeRect(x - 2.44, z - 2.39, 4.88, 4.78);
+      const id = FrostWatch.running(view.game.s) ? Art.patrol.warning(b) : -1;
+      if (id >= 0) disc(x, z, FrostWatch.closed(b) ? 1.82 : 1.121, FrostWatch.services[id].tint);
     }
     for (const p of team.children) {
       const i = p.userData.neighbor;
+      const id = p.userData.delivery?.ward;
+      if (id != null) {
+        disc(p.position.x, p.position.z, 1.494, "#201d22");
+        disc(p.position.x, p.position.z, 1.107, FrostWatch.services[id].tint);
+      }
       if (i == null) continue;
       disc(p.position.x, p.position.z, 1.12, "#2d2b24");
       disc(p.position.x, p.position.z, 0.81, N.ready(view.game.s, i) ? "#ffdc76" : "#bcdfc0");
@@ -348,6 +425,7 @@ const FrostPromenade = (() => {
       c = view.game.s.civic;
     $("strollHud").hidden = w.hidden;
     if (w.hidden) return;
+    $("streetWatch").hidden = !c.watch?.active;
     const focusText = prompt(view);
     if (w.focus !== focusText) {
       $("strollAct").innerHTML = focusText;
@@ -386,6 +464,7 @@ const FrostPromenade = (() => {
     const run = Math.hypot(a, b);
     let dist = 0;
     if (run) {
+      w.inspect = null;
       const sn = Math.sin(w.yaw),
         cs = Math.cos(w.yaw);
       dist = P.move(
@@ -442,6 +521,7 @@ const FrostPromenade = (() => {
       cam = w.camera;
     if (w.plan !== view.planSignature) {
       w.grid = survey(view);
+      w.branches = null;
       Object.assign(w, P.nearest(w.grid, w.x, w.z));
       w.plan = view.planSignature;
       w.interest = null;
@@ -464,7 +544,8 @@ const FrostPromenade = (() => {
     for (const m of view.houses.children) m.visible = true;
     for (const obj of [view.gate.userData.rotor, view.people, view.machines])
       if (obj.parent !== view.scene) view.scene.add(obj);
-    for (const hub of view.machines.children) hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
+    for (const hub of view.machines.children)
+      if (!hub.userData.stopped) hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
     for (const smoke of view.chimneys.children) smoke.userData.advance(t, cam);
     view.gate.userData.spin(t);
     if (view.beam) {
@@ -487,5 +568,20 @@ const FrostPromenade = (() => {
     w.fov = amount === 0 ? 61 : clamp(w.fov + amount, 29, 79);
     w.fresh = true;
   }
-  return { survey, start, stop, draw, step, rotate, drag, press, release, lookout, visit, streets, zoom };
+  return {
+    survey,
+    start,
+    stop,
+    draw,
+    step,
+    rotate,
+    drag,
+    press,
+    release,
+    lookout,
+    visit,
+    watch,
+    streets,
+    zoom,
+  };
 })();

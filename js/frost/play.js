@@ -372,7 +372,7 @@
         say("拾取　" + p.name);
         break;
       case "cityDay":
-        if (p.days && view && game.town && view.civicSignature !== view.civicChange()) view.city();
+        if (p.days && view && game.town) view.refreshCity();
         break;
       case "supply":
         if (screen) wallet();
@@ -1204,6 +1204,11 @@
       last = performance.now();
       return;
     }
+    if (cmd === "watch") {
+      clearInput();
+      if (!street.watch(view)) say("开市后在城政厅设立巡务署");
+      return;
+    }
     if (cmd === "landmark" || cmd === "meet") {
       clearInput();
       if (cmd === "meet") street.visit(view);
@@ -1236,6 +1241,14 @@
       guild.tab = 4;
       guild.neighbor = p.neighbor;
       return show("civic");
+    }
+    if (FrostWatch.running(s)) {
+      const local = s.buildings.find((b) => b.site === p.site);
+      const service = p.delivery?.ward ?? (local ? Art.patrol.warning(local) : -1);
+      if (service >= 0) {
+        Object.assign(guild, { service, site: p.delivery?.to ?? p.site, tab: 5, chronicle: false });
+        return show("civic");
+      }
     }
     guild.overlay = 0;
     show("civic", p.delivery?.to ?? p.site);
@@ -1284,7 +1297,7 @@
     }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
       if (FrostGuild.act(game, guild, cmd, param, { say, chime })) {
-        if (view.civicSignature !== view.civicChange()) view.city();
+        view.refreshCity();
         save();
       }
       refreshLedger(["portTab", "portFound", "portManage"].includes(cmd));
@@ -2436,6 +2449,7 @@
           KeyE: "near",
           KeyR: "landmark",
           KeyG: "meet",
+          KeyJ: "watch",
           KeyL: "sky",
           KeyF: "snap",
           KeyH: "hide",

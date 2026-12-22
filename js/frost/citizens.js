@@ -70,12 +70,16 @@ Art.residents = (() => {
   function porter(delivery, index) {
     const g = new T.Group(),
       f = new Form(),
-      slate = 0x352934,
       boot = 0x49332a;
-    const coat = [0x6a3640, 0x365c56, 0x865134, 0x563956][index % 4],
+    const id = delivery.ward;
+    const coat = Art.patrol.coats[id] ?? [0x6a3640, 0x365c56, 0x865134, 0x563956][index % 4],
       linen = 0xd7ae7d;
-    const hair = [0x632f1d, 0x231b17, 0xa57b47, 0x663628][index % 4];
-    const skin = Art.complexion([0xecad78, 0x9c6342, 0xe9a873, 0xb3734c][index % 4]);
+    const hair = [0x502a1e, 0x261613, 0x1f1618][id] ?? [0x632f1d, 0x231b17, 0xa57b47, 0x663628][index % 4];
+    const skin = Art.complexion(
+      [0xcd845a, 0xe3a06f, 0x975134][id] ?? [0xecad78, 0x9c6342, 0xe9a873, 0xb3734c][index % 4],
+    );
+    const shine = [0xae7954, 0x68412b, 0x4d3027][id] ?? 0x996043;
+    const skull = [0, 2, 1][id] ?? [1, 5, 4, 5][index % 4];
     f.turn(
       coat,
       0,
@@ -105,27 +109,8 @@ Art.residents = (() => {
     );
     f.box(boot, 0, 1.013, 0.173, 0.296, 0.298, 0.061);
     f.box(linen, 0, 0.937, 0.219, 0.147, 0.079, 0.03);
-    f.rod(skin, 0, 1.24, 0, 0.144, 0.183, 0.152);
-    f.orb(skin, 0, 1.407, 0.029, 0.259, 0.329, 0.267);
-    f.rock(skin, 0, 1.382, 0.166, 0.046, 0.065, 0.052);
-    f.orb(hair, 0, 1.428, -0.044, 0.278, 0.358, 0.264);
-    f.turn(
-      coat,
-      0,
-      1.418,
-      0,
-      [
-        [0.053, 0.168],
-        [0.08, 0.184],
-        [0.115, 0.176],
-        [0.153, 0.148],
-        [0.171, 0],
-      ],
-      1.046,
-      11,
-    );
-    f.rod(linen, 0, 1.492, 0, 0.348, 0.028, 0.362);
-    f.rock(hair, 0, 1.359, -0.148, 0.151, 0.153, 0.13);
+    f.rod(skin, 0, 1.267, 0, 0.145, 0.208, 0.153);
+    if (id != null) Art.patrol.uniform(f, id, delivery.level);
     f.turn(
       linen,
       0,
@@ -142,48 +127,62 @@ Art.residents = (() => {
     const legs = [],
       arms = [];
     for (const d of [-1, 1]) {
-      f.rock(hair, d * 0.115, 1.419, 0.013, 0.048, 0.158, 0.122);
-      f.box(slate, d * 0.052, 1.418, 0.152, 0.036, 0.018, 0.022, 0, 0.32 * d);
       f.beam(boot, [d * 0.131, 1.236, 0.093], [d * 0.118, 1.094, 0.196], 0.038);
-      const leg = new Form(),
-        arm = new Form();
-      leg.rod(slate, 0, -0.16, 0, 0.157, 0.38, 0.159);
-      leg.turn(
-        boot,
-        0,
-        0,
-        0,
-        [
-          [-0.61, 0.067],
-          [-0.343, 0.084],
-          [-0.282, 0.098],
-        ],
-        1,
-        8,
-      );
-      leg.rod(0x854932, 0, -0.341, 0, 0.197, 0.062, 0.193);
-      leg.box(boot, 0, -0.628, 0.054, 0.158, 0.114, 0.247);
-      leg.box(slate, 0, -0.678, 0.054, 0.161, 0.03, 0.255);
-      legs.push(mount(g, leg, d * 0.108, 0.708, 0));
+      legs.push(Art.neighbor.leg(skull, d, g));
+      const arm = new Form();
       arm.beam(coat, [0, 0, 0], [0.053 * d, -0.279, 0.007], 0.149, 0.153, true);
       arm.rock(coat, 0, -0.028, 0, 0.203, 0.216, 0.22);
       arm.beam(linen, [0.054 * d, -0.269, 0.003], [d * 0.022, -0.348, 0.284], 0.127, 0.122, true);
-      arm.rock(boot, d * 0.022, -0.354, 0.319, 0.137, 0.147, 0.124);
+      arm.rod(boot, 0.053 * d, -0.247, 0.016, 0.169, 0.056, 0.169);
+      arm.rod(Art.alloy(0xba905c), 0.053 * d, -0.222, 0.016, 0.174, 0.014, 0.174);
+      arm.beam(boot, [d * 0.028, -0.335, 0.207], [d * 0.025, -0.36, 0.31], 0.131, 0.114, true);
+      arm.rock(boot, d * 0.025, -0.332, 0.319, 0.119, 0.091, 0.138);
+      for (let j = 0; j < 4; j++) {
+        const z = 0.284 + 0.027 * j;
+        arm.beam(boot, [d * 0.056, -0.337, z], [d * 0.071, -0.397, z], 0.026, 0.023, true);
+        arm.beam(boot, [d * 0.071, -0.397, z], [d * 0.027, -0.411, z], 0.024, 0.021, true);
+      }
+      arm.rock(boot, -0.01 * d, -0.358, 0.363, 0.049, 0.056, 0.078);
       arms.push(mount(g, arm, 0.208 * d, 1.151, 0));
     }
     const body = mount(g, f);
+    const head = mount(
+      body,
+      Art.neighbor.face(skull, [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422], id),
+      0,
+      1.458,
+      -0.024,
+    );
     g.add(Art.shadow(1.044, 0.822, 0.89));
     const move = Art.traffic.journey(g, delivery, index);
     const skinning = Art.articulate(g, false);
     g.userData.delivery = delivery;
-    g.userData.walk = (time) => {
-      const step = move(time);
+    let paused = 0,
+      previous = 0;
+    g.userData.walk = (time, visitor) => {
+      const held = id != null && visitor?.inspect === g;
+      if (time < previous) paused = 0;
+      if (held) paused += Math.max(0, time - previous);
+      previous = time;
+      const step = move(time - paused) * (held ? 0 : 1);
       body.position.y = 0.033 * Math.abs(step);
       body.rotation.y = 0.076 * step;
-      body.rotation.x = 0.065;
+      body.rotation.x = 0.042;
+      const offset = held
+        ? wrap(Math.atan2(visitor.x - g.position.x, visitor.z - g.position.z) - g.rotation.y)
+        : 0;
+      head.rotation.y =
+        (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(time * 1.257 + index)) -
+        0.038 * step;
+      head.rotation.x = held ? -0.138 + 0.078 * Math.sin(time * 2.343) : -0.022 + step * 0.037;
+      body.rotation.y += 0.169 * head.rotation.y;
+      g.userData.champion = held;
       for (let k = 0; k < 2; k++) {
-        legs[k].rotation.x = (k ? 1 : -1) * 0.448 * step;
-        arms[k].rotation.x = -(k ? 1 : -1) * 0.058 * step;
+        const direction = k ? 1 : -1,
+          bend = direction * (held ? 0 : g.userData.knee);
+        legs[k].thigh.rotation.x = -direction * 0.451 * step - 0.266 * Math.max(0, bend);
+        legs[k].boot.rotation.x = 0.564 * Math.max(0, bend) + 0.069 * Math.abs(step);
+        arms[k].rotation.x = -direction * 0.021 * step;
       }
       skinning();
     };
@@ -199,11 +198,47 @@ Art.residents = (() => {
       const neighbor = previous?.children.find((o) => o.userData.neighbor === i);
       people.add(neighbor || resident(i));
     }
-    if (game.s.civic.open) {
-      const deliveries = FrostCivic.inspect(game.s).carriers;
-      const limit = Art.software ? 4 : Art.detail === "fine" ? 12 : 8;
-      deliveries.slice(0, limit).forEach((delivery, j) => people.add(porter(delivery, j)));
-    }
+    // Midnight can change routes and warnings even when no facades change.
+    // Retain matching actors, including the one a visitor is inspecting.
+    people.userData.refresh = () => {
+      const stale = new Map(
+        people.children.filter((p) => p.userData.route).map((p) => [p.userData.route, p]),
+      );
+      let changed = false;
+      function keep(key, build) {
+        if (stale.delete(key)) return;
+        const actor = build();
+        actor.userData.route = key;
+        people.add(actor);
+        changed = true;
+      }
+      if (game.s.civic.open) {
+        const city = FrostCivic.inspect(game.s);
+        const limit = Art.software ? 4 : Art.detail === "fine" ? 12 : 8;
+        city.carriers
+          .slice(0, limit)
+          .forEach((delivery, j) =>
+            keep([j, delivery.kind, ...delivery.nodes].join("/"), () => porter(delivery, j)),
+          );
+        if (city.patrol) {
+          for (const route of city.patrol.patrols) {
+            const ward = route.id;
+            keep("patrol/" + JSON.stringify(route), () =>
+              porter({ ...route, ward, kind: "patrol" }, [12, 15, 17][ward]),
+            );
+          }
+          for (const { b, site } of city.patrol.risk) {
+            const id = Art.patrol.warning(b);
+            if (id < 0) continue;
+            const closed = FrostWatch.closed(b);
+            keep(["alert", site, id, closed].join("/"), () => Art.patrol.notice(site, id, closed));
+          }
+        }
+      }
+      for (const old of stale.values()) Art.release(old);
+      return changed || !!stale.size;
+    };
+    people.userData.refresh();
     people.userData.walk = (t, visitor = null, dt = undefined) => {
       for (const person of people.children) {
         person.userData.walk(t, visitor, dt);
@@ -216,6 +251,16 @@ Art.residents = (() => {
         person.visible =
           !visitor ||
           Math.hypot(p.x + dx - visitor.x, p.z + dz - visitor.z) > (data.delivery ? 0.985 : 0.436);
+        if (!visitor?.inspect || person === visitor.inspect || !person.visible || data.notice) continue;
+        // During a crew inspection, cut away any passers-by between the
+        // visitor and the cart. Everyone keeps walking on their own clock.
+        const target = visitor.inspect;
+        const X = target.position.x + Math.sin(target.rotation.y) * 0.588 - visitor.x;
+        const Z = target.position.z + Math.cos(target.rotation.y) * 0.588 - visitor.z;
+        const x = p.x + dx - visitor.x,
+          z = p.z + dz - visitor.z;
+        const u = Math.min(1, Math.max(0, (x * X + z * Z) / (X * X + Z * Z || 1)));
+        if (Math.hypot(x - X * u, z - Z * u) < (data.delivery ? 1.623 : 1.132)) person.visible = false;
       }
     };
     return people;

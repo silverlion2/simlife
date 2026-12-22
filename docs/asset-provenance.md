@@ -6,7 +6,7 @@ The resource icons and panel inlays are original inline SVG symbols in `index.ht
 
 The original compass on the application icon is in `build/frost.svg`. Run `npm run build:frost:icon` to render `build/frost.ico` and `assets/frost/compass.png` from it.
 
-The 1728 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered from the game's twelve 3D fittings. Run `npm run build:frost:items` to regenerate the 504 thumbnails for the three forms, four base tiers, seven additional dye schemes and three tidal colors. The workbench uses Playwright and the same WebGL equipment meshes as the player. Socket contents and upgrade markers are drawn separately.
+The 1824 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered from the game's twelve 3D fittings. Run `npm run build:frost:items` to regenerate the 532 thumbnails for the five weapons and three designs per other slot, four base tiers, seven additional dye schemes and three tidal colors. The workbench uses Playwright and the same WebGL equipment meshes as the player. Socket contents and upgrade markers are drawn separately.
 
 The remaining local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
 
@@ -15,6 +15,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
+| `watch.png` | 1536 × 1024 | Original guild painting with three volunteer captains for the civic patrols |
 | `wares.png` | 1774 × 887 | Eight original item portraits for market, household and wharf inventories |
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |

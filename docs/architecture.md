@@ -189,3 +189,8 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 ### Melee contact
 
 - Use one transient melee timeline for simulation, skeletal pose and trail. Store a set of struck actors for this swing only. Test the angular interval traversed by the blade during a substep against live positions and room geometry, with no RNG on a miss. End pending strikes at interruptions, wave and room boundaries. The hit pause does not hold the idle company clock.
+
+### Civic patrols
+
+- Keep an opt-in watch under the existing civic charter. Building conditions follow buildings through a swap. Posts and itineraries refer to the street grid. Use the same shortest paths as delivery and a deterministic exposure snapshot before spreading any accident. Forecast works on deep copies of mutable conditions and service history. Paused days and closed charters cannot generate watch rewards.
+- Service units share the arc-length street solver. Refresh dynamic incidents and routes without re-baking the whole city every day. Post positions must agree with first-person traversal.

@@ -249,6 +249,7 @@ const Frost = (() => {
     if (s?.offline && typeof s.offline === "object" && s.offline.spoils === undefined)
       s.offline.spoils = company.names.map(() => 0);
     if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
+    if (s?.civic && typeof s.civic === "object" && s.civic.watch === undefined) s.civic.watch = null;
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
     if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;

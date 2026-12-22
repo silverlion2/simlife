@@ -155,15 +155,21 @@ Art.traffic = (() => {
         }
       }
     }
+    Art.patrol.posts(f, s);
     return f.bake();
   }
 
-  function trolley(kind) {
+  function trolley(kind, ward) {
     const cart = new T.Group(),
       body = new Form(),
       wheels = [];
     for (const d of both) {
-      body.box(oak, d * 0.252, 0.411, -0.424, 0.064, 0.079, 1.728, 0.097);
+      const x = d * 0.234;
+      body.box(oak, x, 0.386, 0.012, 0.072, 0.083, 0.902);
+      body.beam(oak, [x, 0.396, -0.398], [x, 0.703, -0.818], 0.067, 0.07, true);
+      body.beam(0x8b5134, [x, 0.703, -0.814], [x, 0.714, -1.032], 0.05, 0.05, true);
+      body.rod(trim, x, 0.711, -1.037, 0.067, 0.036, 0.067, pi / 2);
+      body.rod(bronze, x, 0.695, -0.803, 0.074, 0.055, 0.074, pi / 2);
       body.box(post, d * 0.359, 0.473, 0.066, 0.052, 0.172, 0.883);
       body.box(bronze, d * 0.374, 0.567, 0.066, 0.063, 0.051, 0.911);
       body.box(post, 0, 0.501, 0.066 + d * 0.434, 0.743, 0.157, 0.073);
@@ -186,7 +192,8 @@ Art.traffic = (() => {
       cart.add(m);
     }
     body.box(pine, 0, 0.392, 0.061, 0.721, 0.086, 0.903);
-    if (kind === "food" || kind === "wheat") {
+    if (ward != null) Art.patrol.cargo(body, ward);
+    else if (kind === "food" || kind === "wheat") {
       for (let j = 0; j < 4; j++)
         for (let i = -1; i <= 1; i++) {
           const color = kind === "food" ? [0xe1ac4d, 0xa42e1a, 0x799348][i + 1] : 0xe9bd52;
@@ -235,6 +242,8 @@ Art.traffic = (() => {
   function journey(group, delivery, index) {
     const way = C.path(delivery.nodes),
       line = [way[0]];
+    // A watch assigned only to its own frontage still works along the curb.
+    if (way.length === 1) way.push({ ...way[0], z: way[0].z + 1.784 });
     const toward = (p, b) => {
       const k = Math.min(0.44 / Math.hypot(b.x - p.x, b.z - p.z), 0.39);
       return { x: p.x + (b.x - p.x) * k, z: p.z + (b.z - p.z) * k };
@@ -264,7 +273,7 @@ Art.traffic = (() => {
     const speed = 1.472 + 0.153 * (index % 3);
     const pause = 1.27,
       half = length / speed + pause;
-    const trolleyModel = trolley(delivery.kind);
+    const trolleyModel = trolley(delivery.kind, delivery.ward);
     trolleyModel.position.set(0, 0.078, 1.177);
     group.add(trolleyModel);
     return (time) => {
@@ -294,6 +303,7 @@ Art.traffic = (() => {
           (back ? length : 0) +
           2 * length * Math.floor((time + (((index + 3) * 0.347) % 1) * half * 2) / (2 * half)),
       );
+      group.userData.knee = delay ? 0 : Math.cos(travel * 6.4);
       return delay ? 0 : Math.sin(travel * 6.4);
     };
   }

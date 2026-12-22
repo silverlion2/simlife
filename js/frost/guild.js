@@ -5,7 +5,16 @@ const FrostGuild = (() => {
   const C = FrostCivic,
     D = FrostDistrict,
     { plans } = Frost;
-  const state = () => ({ tab: 0, overlay: 0, site: 4, plans: 0, qty: 1, neighbor: 0 });
+  const state = () => ({
+    tab: 0,
+    overlay: 0,
+    site: 4,
+    plans: 0,
+    qty: 1,
+    neighbor: 0,
+    service: 0,
+    chronicle: false,
+  });
   const titles = ["街道与居民", "工坊与仓库", "港口贸易", "议事与备战"];
   const layers = ["送货路线", "供水", "市集", "宜居度"];
   const art = (i) =>
@@ -267,11 +276,20 @@ const FrostGuild = (() => {
     if (!c.open) return title("霜港城政", welcome(api), true);
     const ctx = { ...C.inspect(g.s), prediction: C.forecast(g.s, Frost.route(g.s)) };
     const pending = FrostFolk.jobs(g.s);
-    const tabs = titles.concat("街坊委托" + (pending ? " · " + pending : ""));
+    const alerts = FrostWatch.running(g.s) ? FrostBrigade.count(g.s) : 0;
+    const tabs = titles.concat(
+      "街坊委托" + (pending ? " · " + pending : ""),
+      "巡务署" + (alerts ? " · " + alerts : ""),
+    );
     const content =
       ui.tab === 0
         ? `<div class="port-body">${streets(g, ui, ctx, api)}${plot(g, ui, ctx, api)}</div>`
-        : [null, production, market, provisions, FrostFolk.panel][ui.tab](g, ui, ctx, api);
+        : [null, production, market, provisions, FrostFolk.panel, FrostBrigade.panel][ui.tab](
+            g,
+            ui,
+            ctx,
+            api,
+          );
     title(
       "霜港城政",
       `<div class="port">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
@@ -290,11 +308,14 @@ const FrostGuild = (() => {
     };
     if (["portAsk", "portHand", "portCaptain", "portMeet"].includes(cmd))
       return FrostFolk.act(g, ui, cmd, n, val, confirm);
+    if (FrostBrigade.commands.includes(cmd)) return FrostBrigade.act(g, ui, cmd, n, val, confirm);
     switch (cmd) {
       case "portFound":
         return confirm(C.found(g), "霜港开市 · 首船货物已入仓");
       case "portTab":
-        if (!Number.isInteger(n) || n < 0 || n > 4) return false;
+        if (!Number.isInteger(n) || n < 0 || n > 5) return false;
+        if (n === 5 && C.plots[ui.site]?.need > g.hall) ui.site = g.s.buildings[0].site;
+        ui.chronicle = false;
         ui.tab = n;
         break;
       case "portLayer":

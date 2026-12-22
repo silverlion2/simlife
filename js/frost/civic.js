@@ -3,6 +3,7 @@
 // share one street network. No clock or rendering state enters this model.
 const FrostCivic = (() => {
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
+  const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const MAX = 999999999;
   const ok = (n, max = MAX) => Number.isInteger(n) && n >= 0 && n <= max;
   const clip = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -179,6 +180,7 @@ const FrostCivic = (() => {
   const initial = () => ({
     version: 1,
     open: false,
+    watch: /** @type {ReturnType<typeof watch.clone>} */ (null),
     day: 0,
     tick: 0,
     tax: 1,
@@ -201,6 +203,7 @@ const FrostCivic = (() => {
       !c ||
       c.version !== 1 ||
       typeof c.open !== "boolean" ||
+      !watch.valid(s, plots) ||
       !ok(c.day) ||
       !ok(c.tick, pace - 1) ||
       !ok(c.tax, 2) ||
@@ -270,7 +273,7 @@ const FrostCivic = (() => {
     hands.sort((a, b) => b.priority - a.priority || a.b.site - b.b.site);
     let free = Math.max(0, population - trades);
     for (const item of hands) {
-      if (!item.priority || free < 2) continue;
+      if (!item.priority || free < 2 || (watch.running(s) && watch.closed(item.b))) continue;
       item.assigned = 2;
       free -= 2;
     }
@@ -350,7 +353,8 @@ const FrostCivic = (() => {
       const dest = target(b, b.type === 8 ? 9 : b.type === 14 ? 0 : 10);
       serve(b.site, dest, b.type === 8 ? "wheat" : b.type === 12 ? "cloth" : "goods");
     }
-    return { team, service, roads, carriers };
+    const patrol = watch.schedule(s, roads, service, season(s.civic));
+    return { team, service, roads, carriers, patrol };
   }
   function quote(c, i) {
     const q = season(c);
@@ -364,7 +368,8 @@ const FrostCivic = (() => {
   function settle(s, roads, details = false) {
     const c = s.civic;
     const team = roster(s),
-      { water, market, amenities } = reach(s, team, roads);
+      service = reach(s, team, roads),
+      { water, market, amenities } = service;
     const out = emptyDay(),
       stock = c.goods;
     const ledgers =
@@ -459,9 +464,12 @@ const FrostCivic = (() => {
       }
       if (source?.main) out.served++;
       if (satisfied) out.happy++;
-      const tax = food
-        ? (home.level + tier * 2) * [2, 4, 7][c.tax] + (tier ? neighbors.benefit(s, 4) : 0)
-        : 0;
+      const emergency = watch.running(s) && watch.closed(home);
+      if (emergency) missing.push(watch.services[watch.crisis(home)].alarm + "停税");
+      const tax =
+        food && !emergency
+          ? (home.level + tier * 2) * [2, 4, 7][c.tax] + (tier ? neighbors.benefit(s, 4) : 0)
+          : 0;
       out.tax += tax;
       const standing = home.standing || 0;
       const gain = c.festival ? 2 : c.tax === 2 ? (c.day % 3 === 0 ? 1 : 0) : c.tax === 0 ? 2 : 1;
@@ -491,12 +499,13 @@ const FrostCivic = (() => {
     }
     out.tax = Math.min(MAX - c.bank, out.tax);
     c.bank += out.tax + out.sales;
+    const patrol = watch.advance(s, roads, service, season(c), out.tax);
     c.festival = Math.max(0, c.festival - 1);
     c.day = add(c.day, 1);
     neighbors.record(s, "bake", out.harvest[1]);
     neighbors.record(s, "happy", out.happy);
     c.last = out;
-    return { out, ledgers };
+    return { out, ledgers, patrol };
   }
 
   // Cargo arrives one skirmish at a time. Bulk offline simulation stops at
@@ -530,8 +539,8 @@ const FrostCivic = (() => {
   }
   function forecast(s, route, n = pace - s.civic.tick) {
     const copy = {
-      buildings: s.buildings.map((b) => ({ ...b })),
-      civic: { ...s.civic, goods: s.civic.goods.slice() },
+      buildings: s.buildings.map((b) => (b.risk ? { ...b, risk: b.risk.slice() } : { ...b })),
+      civic: { ...s.civic, goods: s.civic.goods.slice(), watch: watch.clone(s.civic.watch) },
       neighbors: s.neighbors
         ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
         : neighbors.initial(),
