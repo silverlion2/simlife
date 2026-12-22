@@ -214,7 +214,7 @@ const FrostFencing = (() => {
     h.mp = Math.min(100, h.mp + 12);
     g.riposte = 1.8;
     a.defense = 0.746;
-    const target = source === "claw" ? origin : owner?.hp > 0 ? owner : g.nearest(h, 13);
+    const target = owner?.hp > 0 ? owner : source === "claw" ? origin : g.nearest(h, 13);
     if (target && target.hp > 0 && !target.shield) {
       if (source === "missile") g.emit("bolt", { a: h, b: target });
       g.hit(target, g.attributes.attack * 1.47, "riposte", h);

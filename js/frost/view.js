@@ -176,6 +176,7 @@ const FrostView = (() => {
         town = this.game.town;
       this.planSignature = "";
       this.units = new Map();
+      this.barrage = new Map();
       this.items = new Map();
       this.lootLabels = [];
       this.fx = [];
@@ -186,7 +187,7 @@ const FrostView = (() => {
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
-      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024][zone + 1];
+      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024, 0x775959][zone + 1];
       this.scene.background = new T.Color(fog);
       this.scene.fog = new T.Fog(fog, 34, 55);
       this.sky = new T.HemisphereLight(0xa4c5ff, 0x795f5b, 1.29);
@@ -220,13 +221,20 @@ const FrostView = (() => {
         Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 33, bottom: -33, far: 93 });
         sun.shadow.camera.updateProjectionMatrix();
       }
-      const terrain = trail
-        ? Art.crossing(trail)
-        : zone === 4
-          ? Art.observatory()
-          : zone === 3
-            ? Art.seaFort()
-            : Art.terrain(zone);
+      if (this.game.siege) {
+        this.planSignature = "rampart/" + JSON.stringify(this.game.s.buildings.slice(0, 7));
+        this.monuments = Art.defenses(this.game);
+        this.scene.add(this.monuments);
+      }
+      const terrain = this.game.siege
+        ? Art.rampart(this.game)
+        : trail
+          ? Art.crossing(trail)
+          : zone === 4
+            ? Art.observatory()
+            : zone === 3
+              ? Art.seaFort()
+              : Art.terrain(zone);
       this.landscape.add(terrain);
       this.seaTime = terrain.userData.seaTime;
       this.water = terrain.userData.water;
@@ -248,9 +256,20 @@ const FrostView = (() => {
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
       } else {
-        const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e, 0x9754ff][zone];
+        const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e, 0x9754ff, 0xff8f33][zone];
         for (const x of [-1, 1])
-          for (const z of [-1, 1]) light(x * (zone === 3 ? 9.97 : 7), 2.4, z * 7, color, 52, 9);
+          for (const z of [-1, 1])
+            light(x * (zone === 3 || this.game.siege ? 9.97 : 7), 2.4, z * 7, color, 52, 9);
+        if (this.game.siege) {
+          this.sun.color.set(0xffdeae);
+          this.sun.position.set(-11, 12, 6);
+          this.rim.color.set(0xff8852);
+          this.rim.intensity = 1.862;
+          this.rim.position.set(4, 4, -11);
+          this.sky.color.set(0xace8ff);
+          this.sky.groundColor.set(0x7071a2);
+          for (const s of [-1, 1]) light(s * 10.33, 2, 0, 0xff9041, 44, 7.69);
+        }
         if (zone === 4) {
           this.rim.color.set(0xc097ff);
           this.rim.intensity = 2.28;
@@ -619,16 +638,19 @@ const FrostView = (() => {
         return;
       }
       const dragon = boss && id === 3;
-      const keeper = boss && id === 4;
-      const model = creature
-        ? Art.creature(id + 1, true)
-        : keeper
-          ? Art.keeper(true)
-          : dragon
-            ? Art.drake(true)
-            : boss
-              ? Art.warrior(2, id, [], true)
-              : Art.house(plan);
+      const keeper = boss && id === 4,
+        crab = boss && id === FrostBastion.zone;
+      const model = crab
+        ? Art.carapace(2, true)
+        : creature
+          ? Art.creature(id + 1, true)
+          : keeper
+            ? Art.keeper(true)
+            : dragon
+              ? Art.drake(true)
+              : boss
+                ? Art.warrior(2, id, [], true)
+                : Art.house(plan);
       if (boss)
         model.userData.pose(
           {
@@ -644,7 +666,7 @@ const FrostView = (() => {
           0.7,
         );
       model.position.set(0, 0, 0);
-      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff, 0x76f8eb, 0xb88aff][id] : 0x82cfff;
+      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff, 0x76f8eb, 0xb88aff, 0xffb278][id] : 0x82cfff;
       const scene = this.studioScene(canvas, model, rim);
       try {
         const box = new T.Box3();
@@ -653,12 +675,13 @@ const FrostView = (() => {
           if (o.isMesh && o.castShadow) box.expandByObject(o, true);
         });
         const scale = keeper ? 1.33 : dragon ? 1.73 : boss ? 1.13 : 1.46;
-        const h = creature
-            ? Math.max(
-                (box.max.y - box.min.y) * 0.625,
-                ((box.max.x - box.min.x) * 0.562 * canvas.height) / canvas.width,
-              )
-            : (box.max.y - box.min.y) * scale * 0.5,
+        const h =
+            crab || creature
+              ? Math.max(
+                  (box.max.y - box.min.y) * 0.625,
+                  ((box.max.x - box.min.x) * 0.562 * canvas.height) / canvas.width,
+                )
+              : (box.max.y - box.min.y) * scale * 0.5,
           w = (h * canvas.width) / canvas.height;
         const center = (box.min.y + box.max.y) * 0.495;
         const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
@@ -697,24 +720,29 @@ const FrostView = (() => {
         beacon = blueprint === "tower";
       const medal = blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
-      const pet = foe?.creature;
-      const subject = pet
-        ? Art.creature(pet, true)
-        : foe
-          ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
-          : vessel
-            ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
-            : keeper
-              ? Art.keeper(true)
-              : medal
-                ? Art.signet(blueprint.sigil)
-                : dragon
-                  ? Art.drake(true)
-                  : beacon
-                    ? Art.beacon(tide, true)
-                    : figure
-                      ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
-                      : Art.house(blueprint);
+      const pet = foe?.creature,
+        turret = Number.isInteger(blueprint?.battery);
+      const subject = turret
+        ? Art.battery(blueprint.battery, blueprint.tier)
+        : foe?.carapace
+          ? Art.carapace(foe.kind, true)
+          : pet
+            ? Art.creature(pet, true)
+            : foe
+              ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
+              : vessel
+                ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
+                : keeper
+                  ? Art.keeper(true)
+                  : medal
+                    ? Art.signet(blueprint.sigil)
+                    : dragon
+                      ? Art.drake(true)
+                      : beacon
+                        ? Art.beacon(tide, true)
+                        : figure
+                          ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
+                          : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if ((figure && !fitting) || foe)
@@ -726,23 +754,27 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = pet
-        ? [1.88, 1.986, 1.813][pet - 1]
-        : foe
-          ? foe.kind === 2
-            ? 2.113
-            : 1.213
-          : vessel
-            ? 4.46
-            : keeper
-              ? 2.46
-              : medal
-                ? 1.08
-                : dragon
-                  ? 3.13
-                  : figure
-                    ? 1.248
-                    : 4.07;
+      const radius = turret
+        ? 1.61
+        : foe?.carapace
+          ? [1.68, 1.488, 3.889][foe.kind]
+          : pet
+            ? [1.88, 1.986, 1.813][pet - 1]
+            : foe
+              ? foe.kind === 2
+                ? 2.113
+                : 1.213
+              : vessel
+                ? 4.46
+                : keeper
+                  ? 2.46
+                  : medal
+                    ? 1.08
+                    : dragon
+                      ? 3.13
+                      : figure
+                        ? 1.248
+                        : 4.07;
       const foot = new Art.Form();
       for (let j = 0; j < 3; j++) {
         const d = 2 * radius * (1 - j * 0.038);
@@ -760,41 +792,45 @@ const FrostView = (() => {
       const pedestal = foot.bake();
       if (vessel) pedestal.position.y = -1.021;
       scene.add(pedestal);
-      const center = foe
-        ? frame.max.y * 0.496
-        : vessel
-          ? frame.max.y * 0.441
-          : keeper
-            ? 3.15
-            : medal
-              ? 1.546
-              : dragon
-                ? 2.766
-                : beacon
-                  ? frame.max.y * 0.462
-                  : figure
-                    ? 1.336
-                    : frame.max.y * 0.35;
-      const height = pet
-        ? [3.718, 3.775, 4.911][pet - 1]
+      const center = turret
+        ? frame.max.y * 0.432
         : foe
-          ? Math.max(
-              frame.max.y * 1.251,
-              ((frame.max.x - frame.min.x) * 1.162 * canvas.height) / canvas.width,
-            )
+          ? frame.max.y * 0.496
           : vessel
-            ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
+            ? frame.max.y * 0.441
             : keeper
-              ? 9.077
+              ? 3.15
               : medal
-                ? 3.476
+                ? 1.546
                 : dragon
-                  ? 8.43
+                  ? 2.766
                   : beacon
-                    ? frame.max.y + 2.494
+                    ? frame.max.y * 0.462
                     : figure
-                      ? 3.488
-                      : Math.max(9.45, frame.max.y + 3.28);
+                      ? 1.336
+                      : frame.max.y * 0.35;
+      const height = turret
+        ? Math.max(3.996, frame.max.y + 1.24)
+        : pet
+          ? [3.718, 3.775, 4.911][pet - 1]
+          : foe
+            ? Math.max(
+                frame.max.y * 1.251,
+                ((frame.max.x - frame.min.x) * 1.162 * canvas.height) / canvas.width,
+              )
+            : vessel
+              ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
+              : keeper
+                ? 9.077
+                : medal
+                  ? 3.476
+                  : dragon
+                    ? 8.43
+                    : beacon
+                      ? frame.max.y + 2.494
+                      : figure
+                        ? 3.488
+                        : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
       const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
@@ -817,27 +853,31 @@ const FrostView = (() => {
         figure ? 12 : 16,
       );
       cam.lookAt(0, center, 0);
-      const initial = pet
-        ? [0.754, 0.398, -0.124][pet - 1]
-        : fitting
-          ? [0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253, -0.277][
-              blueprint.part
-            ]
-          : foe
-            ? -0.271
-            : vessel
-              ? -1.29
-              : keeper
-                ? -0.12
-                : medal
-                  ? -0.228
-                  : dragon
-                    ? -0.618
-                    : beacon
-                      ? -0.461
-                      : figure
-                        ? -0.36
-                        : subject.rotation.y;
+      const initial = turret
+        ? -0.599
+        : foe?.carapace
+          ? [0.282, -0.668, -0.289][foe.kind]
+          : pet
+            ? [0.754, 0.398, -0.124][pet - 1]
+            : fitting
+              ? [0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253, -0.277][
+                  blueprint.part
+                ]
+              : foe
+                ? -0.271
+                : vessel
+                  ? -1.29
+                  : keeper
+                    ? -0.12
+                    : medal
+                      ? -0.228
+                      : dragon
+                        ? -0.618
+                        : beacon
+                          ? -0.461
+                          : figure
+                            ? -0.36
+                            : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -866,11 +906,12 @@ const FrostView = (() => {
         subject.rotation.y = angle;
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const radius = pet
-          ? Math.max(h, (h * 0.941 * canvas.height) / canvas.width)
-          : dragon
-            ? Math.max(h, (6.97 * canvas.height) / canvas.width)
-            : h;
+        const radius =
+          turret || pet || foe?.carapace
+            ? Math.max(h, (h * 0.941 * canvas.height) / canvas.width)
+            : dragon
+              ? Math.max(h, (6.97 * canvas.height) / canvas.width)
+              : h;
         const limit = radius * (1 - 1 / zoom);
         offset = Frost.clamp(offset, -limit, limit);
         const span = (radius * canvas.width) / canvas.height;
@@ -1085,11 +1126,13 @@ const FrostView = (() => {
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
       const height = b
         ? Math.max(35.8, 41 / aspect)
-        : g.zone === 4
-          ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
-          : g.zone === 3
-            ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
-            : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+        : g.siege
+          ? Math.max(this.h < 700 ? 22.44 : 20.97, 26 / aspect) / g.s.zoom
+          : g.zone === 4
+            ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
+            : g.zone === 3
+              ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
+              : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
@@ -1107,7 +1150,12 @@ const FrostView = (() => {
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / 0.621));
         }
       }
-      if (g.zone === 4 && boss) {
+      if (g.siege) {
+        const follow = Frost.clamp((g.s.zoom - 1) * 0.98, 0, 0.88);
+        tx = g.h.x * (0.164 + follow * 0.94);
+        tz = g.h.z * (0.316 + follow * 0.78) + (this.h < 700 ? 0.414 : -0.23);
+        if (boss) tz += Frost.clamp(boss.z * 0.132 - 0.521, -1.58, 0.18) * (1 - follow);
+      } else if (g.zone === 4 && boss) {
         tx += Frost.clamp((boss.x - g.h.x) * 0.54, -w * 0.52, w * 0.52);
         tz += Frost.clamp((boss.z - g.h.z) * 0.49 - 2.32, -h * 0.68, h * 0.49);
       } else if (g.zone === 3 && boss) {
@@ -1342,6 +1390,7 @@ const FrostView = (() => {
     event(type, p) {
       const h = this.game.h;
       FrostFX.astral.event(this, type, p);
+      if (this.game.siege) FrostFX.barrage.event(this, type, p);
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       FrostFX.contact.event(this, type, p);
       if (type === "starBurst") FrostFX.starlight.erupt(this, p);
@@ -1427,15 +1476,17 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model = e.creature
-            ? Art.creature(e.creature)
-            : g.zone === 4
-              ? e.anchor
-                ? Art.clockAnchor()
-                : Art.keeper()
-              : g.zone === 3
-                ? Art.drake()
-                : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
+          const model = e.carapace
+            ? Art.carapace(e.kind)
+            : e.creature
+              ? Art.creature(e.creature)
+              : g.zone === 4
+                ? e.anchor
+                  ? Art.clockAnchor()
+                  : Art.keeper()
+                : g.zone === 3
+                  ? Art.drake()
+                  : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
           this.units.set(e, model);
           this.scene.add(model);
         }
@@ -1535,16 +1586,16 @@ const FrostView = (() => {
       this.ring.material.depthTest = g.zone < 3;
       this.ring.renderOrder = g.zone >= 3 ? 6 : 0;
       if (g.zone >= 3) {
-        const boss = g.enemies[0];
+        const boss = g.siege ? g.enemies.find((e) => e.kind === 2) : g.enemies[0];
         this.silhouette.visible =
           !!boss && h.z - boss.z < 2.65 && Math.abs(h.x - boss.x) < 7.6 && h.z - boss.z > -10.9;
       }
       this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
       if (this.monuments) {
-        this.monuments.userData.advance(t, h);
+        this.monuments.userData.advance(t, h, !!this.chase);
         this.weather.position.set(this.focus.x, 0, this.focus.z);
       }
-      if (g.zone === 3) this.seaTime.value = t;
+      if (g.zone === 3 || g.siege) this.seaTime.value = t;
       if (g.town) {
         this.gate.userData.spin(t);
         if (this.beam) {
@@ -1580,6 +1631,7 @@ const FrostView = (() => {
       this.weather.visible = !this.build;
       if (!this.build) this.weather.userData.advance(t);
       this.objects(dt);
+      if (g.siege) FrostFX.barrage.step(this);
       if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();
       if (this.software && !this.chase) this.drawCached();
       else {
@@ -1680,7 +1732,8 @@ const FrostView = (() => {
         this.gl.readRenderTargetPixels(target, 0, 0, w, h, rgba);
         this.gl.setRenderTarget(null);
         target.dispose();
-        const glints = this.game.town || this.game.zone === 3 ? reflections(rgba, w, h) : [];
+        const glints =
+          this.game.town || this.game.zone === 3 || this.game.siege ? reflections(rgba, w, h) : [];
         for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
         this.scene.fog.far = oldFar;
         this.scene.fog.near = oldNear;
@@ -1867,11 +1920,22 @@ const FrostView = (() => {
         return;
       }
       if (this.chase) FrostPursuit.pointers(this);
+      if (g.siege) FrostFX.barrage.labels(this, label);
       for (const e of g.enemies) {
         if (e.kind === 2) continue;
         const [x, y] = this.project(
           e,
-          e.creature ? [2.862, 2.398, 3.176][e.creature - 1] : e.anchor ? 2.97 : e.elite ? 3.557 : 2.921,
+          e.carapace
+            ? e.kind === 1
+              ? 2.442
+              : 1.785
+            : e.creature
+              ? [2.862, 2.398, 3.176][e.creature - 1]
+              : e.anchor
+                ? 2.97
+                : e.elite
+                  ? 3.557
+                  : 2.921,
         );
         if (e.anchor || e.elite)
           label(

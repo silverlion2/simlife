@@ -11,7 +11,7 @@ const FrostMusic = (() => {
   const titles = ["霜港长明", "星帆与桨", "穿越永夜", "覆潮"];
   const levels = [0, 0.29, 0.52, 0.82];
   const theme = (game, page) =>
-    ["party", "report", "camp"].includes(page) ? 1 : game.town ? 0 : game.zone === 3 ? 3 : 2;
+    ["party", "report", "camp"].includes(page) ? 1 : game.town ? 0 : game.zone === 3 || game.siege ? 3 : 2;
   function create(ctx) {
     const master = ctx.createDynamicsCompressor();
     master.threshold.value = -8;

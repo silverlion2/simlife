@@ -87,7 +87,7 @@ const FrostChase = (() => {
     const target = (m.follow = primary(g, m)),
       h = g.h;
     const boss = target?.kind === 2;
-    const size = boss ? (g.zone === 3 ? 2.53 : g.zone === 4 ? 1.791 : 1) : 0;
+    const size = boss ? (g.zone === 3 ? 2.53 : g.zone === 4 ? 1.791 : g.siege ? 2.041 : 1) : 0;
     const dist = target ? reach(h, target) : 5;
     const close = clamp((7.6 - dist) / 6, 0, 1);
     const first = !m.kicked;

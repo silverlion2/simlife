@@ -18,6 +18,7 @@
   } = Frost;
   const codex = FrostCodex.state(),
     guild = FrostGuild.state(),
+    wall = FrostDefense.state(),
     camp = FrostCamp.state(),
     school = FrostSchool.state(),
     D = FrostFencing,
@@ -187,8 +188,42 @@
       case "text":
         say(p);
         break;
+      case "windGate":
+        if (p.kind === 2) {
+          note(87, 45, p.aim.max * 0.79, "sawtooth", 0.049);
+          note(225, 64, p.aim.max * 0.504, "sine", 0.077, 0.07);
+        } else if (p.kind === 1) note(258, 665, 0.844, "sine", 0.044);
+        break;
+      case "launchGate":
+        if (p.kind === 4 && p.owner.kind === 2 && p.target.id !== -1) break;
+        note(
+          [544, 951, 164, 649, 278][p.kind],
+          [122, 483, 47, 967, 53][p.kind],
+          p.kind === 0 ? 0.167 : 0.421,
+          "triangle",
+          p.kind > 1 ? 0.076 : 0.047,
+        );
+        if (p.kind === 2 || p.kind === 4) note(87, 33, 0.53, "sine", 0.081);
+        break;
+      case "smashGate":
+        note(p.aim.kind === 2 ? 112 : 334, 44, 0.238, "triangle", 0.076);
+        break;
+      case "hitGate":
+        note(167, 40, 0.346, "sawtooth", 0.051);
+        if (!p.target.hp) say(FrostBastion.names[p.target.id] + "失守　·　守住余下的闸门");
+        break;
+      case "rallyGate":
+        [222, 330, 442, 668, 1108].forEach((pitch, i) =>
+          note(pitch, pitch * 0.988, 1.91 - i * 0.147, "sine", 0.118 / (1 + i * 0.45), 0.03 * i),
+        );
+        say("号令响起　·　修复 24%，射速翻倍 6 秒");
+        break;
       case "wave":
-        waveIntro = p === 3 ? zones[game.zone].boss + " 苏醒了" : "第 " + p + " 波 · 清除守卫";
+        waveIntro = game.siege
+          ? "第 " + p + " 波 · 守住两闸"
+          : p === 3
+            ? zones[game.zone].boss + " 苏醒了"
+            : "第 " + p + " 波 · 清除守卫";
         note(94, 42, 0.75, "triangle", 0.14);
         break;
       case "chime":
@@ -352,7 +387,7 @@
         );
         break;
       case "contact":
-        if (s.sound && audio) music.impact(p);
+        if (s.sound && audio && !p.source.endsWith("Gate")) music.impact(p);
         break;
       case "hit":
         if (p.contact?.lethal || p.contact?.heavy) music?.strike(6);
@@ -402,6 +437,7 @@
         "tide",
         "district",
         "civic",
+        "bastion",
         "ship",
         "gems",
       ].includes(screen)
@@ -507,7 +543,7 @@
         .join("")}</div>
       ${FrostGuild.banner(game, btn)}
       ${FrostTide.banner(game)}
-      <div class="pair chart-links">${btn("atlas", "航海图　·　九室遗迹　›")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
+      <div class="pair chart-links wall-charts">${btn("atlas", "航海图　·　九室遗迹　›")}${btn("bastion", "外闸守城　F4", "wall-link")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
       <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
       true,
     );
@@ -641,20 +677,25 @@
     const prize = FrostLoot.prize(game, { row, gear });
     const end = FrostChronicle.results(game, { btn });
     title(
-      win
-        ? game.leg
-          ? "航路打通"
-          : game.trail
-            ? "取回信物"
-            : game.zone === 4
-              ? "长夜破晓"
-              : "秘境净化"
-        : "战斗失利",
+      game.siege
+        ? win
+          ? "外闸守住了"
+          : "守城失利"
+        : win
+          ? game.leg
+            ? "航路打通"
+            : game.trail
+              ? "取回信物"
+              : game.zone === 4
+                ? "长夜破晓"
+                : "秘境净化"
+          : "战斗失利",
       `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread"><section><div class="effigy">${portrait(game.zone)}</div><h2>${end.name}</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
+      ${FrostDefense.recap(game)}
       ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
       </section><section>
       ${FrostArmory.recap(game)}
@@ -797,6 +838,9 @@
   }
   function display() {
     switch (screen) {
+      case "bastion":
+        FrostDefense.panel(game, view, wall, { title, btn, detailTools, pay });
+        break;
       case "atlas":
       case "ship":
       case "ledger":
@@ -919,7 +963,7 @@
       case "manual":
         title(
           "操作指南",
-          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
+          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
@@ -1053,6 +1097,7 @@
     }
     const harbor = [
       "atlas",
+      "bastion",
       "ship",
       "council",
       "ledger",
@@ -1125,15 +1170,17 @@
     if (name === "codex" && !game.town) {
       const foe = game.lock || game.nearest(game.h);
       codex.zone = game.zone;
-      codex.role = foe?.creature
-        ? 5
-        : game.zone >= 3
-          ? 2
-          : foe?.kind === 2 && game.trail
-            ? 3
-            : foe?.elite
-              ? 4
-              : foe?.kind || 0;
+      codex.role = game.siege
+        ? (foe?.kind ?? 2)
+        : foe?.creature
+          ? 5
+          : game.zone >= 3
+            ? 2
+            : foe?.kind === 2 && game.trail
+              ? 3
+              : foe?.elite
+                ? 4
+                : foe?.kind || 0;
       codex.elite = foe?.elite || 1;
     }
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
@@ -1142,6 +1189,7 @@
       freshReceipt = false;
     }
     if (name === "gates") rank = 1;
+    if (name === "bastion") FrostDefense.open(game, wall, origin);
     if (
       name === "yard" &&
       ((school.zone > 0 && !s.wins[school.zone - 1]) || (school.mode === 3 && !s.wins[school.zone]))
@@ -1307,6 +1355,26 @@
       refreshLedger(cmd === "campTab");
       return;
     }
+    if (cmd === "wallReport" && game.siege && game.result) {
+      const rank = game.rank;
+      game.home();
+      changeScene();
+      show("bastion", rank);
+      return;
+    }
+    if (cmd === "rally") {
+      if (!screen && FrostBastion.call(game)) hud();
+      return;
+    }
+    if (screen === "bastion" && cmd.startsWith("wall")) {
+      if (cmd === "wallGo") {
+        if (game.enter(FrostBastion.zone, wall.rank)) changeScene();
+        return;
+      }
+      if (FrostDefense.act(game, wall, cmd, n, { say, chime })) save();
+      refreshLedger(cmd === "wallSlot" || cmd === "wallBack");
+      return;
+    }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
       if (FrostGuild.act(game, guild, cmd, param, { say, chime })) {
         view.refreshCity();
@@ -1365,7 +1433,14 @@
         if (n > 2) codex.role = 2;
         break;
       case "role":
-        if (screen !== "codex" || n < 0 || n > 5 || codex.zone > 2) return;
+        if (
+          screen !== "codex" ||
+          !Number.isInteger(n) ||
+          n < 0 ||
+          n > 5 ||
+          (codex.zone === FrostBastion.zone ? n > 2 : codex.zone > 2)
+        )
+          return;
         codex.role = n;
         break;
       case "affix":
@@ -2027,6 +2102,15 @@
       }
     }
     if (trail && boss?.castTime > 0) info = T.specials[game.zone][0] + " · 破防可打断";
+    FrostDefense.hud(game, $("#wallWatch"));
+    if (game.siege && !announcing) {
+      const wind = boss?.aim;
+      info = wind
+        ? ["断桩钳 · 侧闪或架挡", "雷螺炮 · 入圈格挡", "撞城 · 破防打断", "沉船齐射 · 拦截炮火"][wind.kind]
+        : FrostBastion.fronts[game.rank - 1].name +
+          "　·　" +
+          (game.siege.broken ? "仅余两闸" : "第 " + game.wave + " / 3 波");
+    }
     if (boss && game.zone === 4) {
       const clue = { hands: "时针 · 疾步穿过金光", eclipse: "日蚀 · 进入青色圆心", hour: "落钟 · 离开红圈" };
       info = boss.shield
@@ -2061,7 +2145,7 @@
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
-      (announcing && !boss) || !!boss?.intent || !!boss?.shield || !!trail,
+      (announcing && !boss) || !!boss?.intent || !!boss?.aim || !!boss?.shield || !!trail,
     );
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
@@ -2280,7 +2364,11 @@
         }
       }
       const r = Math.hypot(p.x, p.z);
-      if (game.zone === 3) {
+      if (game.siege) {
+        const limit = FrostBastion.limit;
+        p.x = clamp(p.x, -limit.x, limit.x);
+        p.z = clamp(p.z, -limit.z, limit.z);
+      } else if (game.zone === 3) {
         p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
         p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
       } else if (!game.town && !game.trail && r > 10.4) {
@@ -2425,6 +2513,13 @@
         e.preventDefault();
         const command = FrostStill.commands[e.code];
         if (command) act("still:" + command);
+        return;
+      }
+      if (e.code === "F4" && !view.stroll && !e.altKey) {
+        e.preventDefault();
+        if (screen === "bastion") close();
+        else if (!screen && game.town) show("bastion");
+        else if (!screen && game.siege) act("rally");
         return;
       }
       if (!screen && !view.build && !game.town && e.code === "F3") {

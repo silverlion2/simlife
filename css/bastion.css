@@ -1,0 +1,506 @@
+/* Three shutters at the mouth of the harbour. */
+#content .wall-charts.pennants {
+  grid-template-columns: repeat(4, 1fr);
+}
+#content .wall-charts.pair {
+  grid-template-columns: repeat(3, 1fr);
+}
+#content .wall-charts .wall-link {
+  color: #ffdaa0;
+  border-color: #b4824b;
+  background: linear-gradient(#63482fba, #3f2116b0);
+}
+#window[data-page="bastion"]:not(.inspecting) {
+  width: min(1088px, 95vw);
+}
+.wall-desk,
+.wall-fitting {
+  display: grid;
+  gap: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.wall-desk nav,
+.wall-fitting nav,
+.wall-engines {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+#content .wall-desk nav button,
+#content .wall-fitting nav button {
+  padding: 10px 3px;
+  letter-spacing: 0.04em;
+}
+.wall-desk nav i {
+  font: 600 18px Georgia;
+  margin-right: 8px;
+  color: #f5c47c;
+}
+.wall-desk nav b {
+  font: 700 12px var(--sans);
+  color: #93ffcf;
+  margin-left: 8px;
+}
+#content .wall-desk nav .uncharted:not(.active) {
+  color: #aaa6a0;
+  border-color: #695d51;
+}
+.wall-desk nav .uncharted:not(.active) i {
+  color: #b8ae95;
+}
+.wall-halves {
+  display: grid;
+  grid-template-columns: 1.09fr 1fr;
+  gap: 22px;
+}
+.wall-paint {
+  background:
+    linear-gradient(180deg, #170f0700 36%, #110f100d 51%, #0a0c12b8 82%, #090b10ef),
+    url("../assets/frost/breakers.png") center 41% / cover;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(295px, 40vh, 366px);
+  position: relative;
+  border: 1px solid #ae854b96;
+  box-shadow: inset 0 0 29px #07060966;
+}
+.wall-paint:before {
+  inset: 6px;
+  position: absolute;
+  content: "";
+  border: 1px solid #d9c48d4d;
+  pointer-events: none;
+}
+.wall-paint > div {
+  padding: 18px 23px;
+  text-shadow: 0 1px 4px black;
+  color: #ffe7bf;
+}
+.wall-paint span {
+  font: 600 14px var(--sans);
+  color: #ffedd7;
+  letter-spacing: 0.087em;
+}
+#content .wall-paint h2 {
+  margin: 2px 0;
+  color: #ffdf99;
+  font: 700 clamp(25px, 4.1vh, 38px)/1.26 var(--serif);
+  letter-spacing: 0.16em;
+}
+#content .wall-paint small {
+  color: #fff2d1;
+}
+.wall-halves > section:nth-child(2) {
+  display: grid;
+  gap: 9px;
+  align-content: space-between;
+}
+.wall-line,
+.wall-desk footer {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  justify-content: space-between;
+}
+#content .wall-line h3 {
+  font-size: 20px;
+  margin: 0;
+}
+.wall-mark {
+  height: 1.72em;
+  width: 1.72em;
+  display: block;
+}
+.wall-currency {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffb774;
+  font-size: 15px;
+}
+.wall-lanes {
+  display: grid;
+  gap: 8px;
+}
+#content .wall-lanes button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 15px;
+  text-align: left;
+  padding: clamp(8px, 1.49vh, 15px);
+  background:
+    linear-gradient(115deg, #36282294, #1520299c 53%, #191f284b), linear-gradient(transparent, #161517);
+  letter-spacing: 0;
+  border-color: #967953a6;
+}
+#content .wall-lanes button:hover {
+  background: linear-gradient(124deg, #673c26a8, #5f412372);
+  border-color: #e5b76d;
+}
+.wall-lanes strong {
+  margin-left: auto;
+  color: #e5bf85;
+  font: 600 13px var(--serif);
+}
+.wall-lanes b {
+  color: #ffe5b6;
+  font-size: 16px;
+}
+.wall-lanes em,
+.wall-fitting em {
+  font:
+    13px Georgia,
+    var(--sans);
+  color: #c8b293;
+}
+.wall-lanes i,
+.wall-engines i {
+  flex: none;
+  color: var(--tone);
+  display: grid;
+  place-items: center;
+}
+.wall-lanes i {
+  height: 44px;
+  width: 44px;
+  font-size: 19px;
+  border: 1px solid #ad915982;
+  background: radial-gradient(#55402d, #131317 77%);
+  border-radius: 50%;
+  outline: 1px solid #cca8742e;
+  outline-offset: 3px;
+}
+#content .wall-lanes small {
+  font-family: var(--sans);
+  font-weight: 400;
+  margin-top: 2px;
+}
+.wall-waves {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font: 14px var(--sans);
+  color: #f0e0c7;
+  padding: 12px 0;
+  border-block: 1px solid #b18b552f;
+  background: #060d1370;
+}
+.wall-waves div {
+  display: flex;
+  gap: 13px;
+}
+.wall-waves b {
+  color: #d1a366;
+}
+#content .wall-desk p {
+  margin: 0;
+}
+#content .wall-desk kbd {
+  color: #f8d593;
+  font: 600 14px Georgia;
+}
+.wall-desk footer span {
+  margin-right: auto;
+  font-size: 14px;
+}
+#content .wall-desk footer button {
+  min-width: 134px;
+}
+.wall-fitting nav {
+  grid-template-columns: repeat(4, 1fr);
+}
+.wall-model {
+  grid-template-columns: 1fr 1.2fr;
+  align-items: start;
+}
+.wall-model article {
+  display: grid;
+  gap: 11px;
+  align-content: start;
+}
+.wall-engines {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#content .wall-engines button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 9px 2px;
+}
+.wall-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 25px;
+  border-block: 1px solid #8065485c;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #bfb3a2;
+}
+.wall-values b {
+  float: right;
+  color: #ffe1a8;
+}
+.wall-values b span,
+.wall-recap b {
+  color: #84edc1;
+}
+#content .wall-model p {
+  margin: 0;
+  color: #ece5d6;
+}
+.wall-cost {
+  background: linear-gradient(140deg, #513a203d, #090f1896);
+  border: 1px solid #80644287;
+  padding: 11px 16px;
+}
+.wall-cost b {
+  color: #eec588;
+}
+.wall-cost .cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 13px;
+  font-size: 14px;
+  margin: 3px 0;
+}
+.wall-cost .cost span {
+  white-space: nowrap;
+}
+#content .wall-cost .warning,
+#content .wall-desk .warning,
+#content .wall-fitting .warning {
+  color: #ff987b;
+}
+.wall-cost .pair {
+  margin-top: 9px;
+}
+#window.inspecting .wall-fitting nav {
+  display: none;
+}
+#window.inspecting .wall-fitting,
+#window.inspecting .wall-model {
+  display: block;
+}
+#window:not(.inspecting) .wall-model #blueprint {
+  height: min(388px, 47vh);
+  max-width: 100%;
+  object-fit: contain;
+  margin: auto;
+}
+#wallWatch {
+  position: absolute;
+  left: clamp(16px, 1.86vw, 36px);
+  top: 159px;
+  width: clamp(176px, 15.5vw, 224px);
+  border-left: 2px solid #d99550;
+  padding: 10px 16px;
+  color: #fff2dc;
+  background: linear-gradient(115deg, #0a111be8, #0a111bc4 76%, #07091170);
+  font: 14px/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.wall-head,
+.wall-hp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wall-head strong {
+  color: #ffdf98;
+  font: 600 16px var(--serif);
+}
+.wall-head span {
+  color: #d9bc91;
+  font-size: 13px;
+}
+.wall-hp {
+  margin-top: 7px;
+}
+.wall-hp div {
+  height: 7px;
+  background: #110f0f;
+  outline: 1px solid #a6936d7a;
+  flex: 1;
+}
+.wall-hp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#aceaa4, #16886e);
+}
+.wall-hp em {
+  font-style: normal;
+  font-size: 13px;
+  min-width: 27px;
+  text-align: right;
+}
+.wall-hp.low {
+  color: #ffaf74;
+}
+.wall-hp.low i {
+  background: linear-gradient(#ffa575, #c43216);
+}
+.wall-hp.broken {
+  color: #da7863;
+}
+.wall-hp.shaken i {
+  background: #fff4de;
+}
+#wallWatch button {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 2px;
+  background: #582916;
+  box-shadow:
+    0 0 13px #fd81276e,
+    inset 0 0 12px #e69532a4;
+  border: 1px solid #ffce6e;
+  color: #fff7cc;
+  font: 600 14px var(--sans);
+  text-shadow: 0 1px 2px black;
+  pointer-events: auto;
+}
+#wallWatch button:disabled {
+  opacity: 1;
+  box-shadow: none;
+  background: #10131c;
+  filter: none;
+  color: #e1ded2;
+  border-color: #948458;
+}
+#wallWatch button:disabled i {
+  background: linear-gradient(#755d36, #4f3727);
+}
+#wallWatch button i {
+  display: block;
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#b9731e, #924220);
+}
+#wallWatch button span,
+#wallWatch kbd {
+  position: relative;
+}
+#wallWatch kbd {
+  font: 600 14px Georgia;
+  color: #ffe1ad;
+}
+.wall-recap {
+  margin-top: 8px;
+  color: #ffc899;
+}
+@media (max-height: 790px), (max-width: 1140px) {
+  .wall-desk,
+  .wall-fitting,
+  .wall-model article {
+    gap: 9px;
+  }
+  .wall-halves {
+    gap: 16px;
+  }
+  .wall-model {
+    grid-template-columns: 1fr 1.36fr;
+    gap: 16px;
+  }
+  .wall-paint {
+    min-height: 262px;
+  }
+  .wall-waves {
+    font-size: 13px;
+    padding: 9px 0;
+  }
+  .wall-lanes i {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+  }
+  #content .wall-lanes button {
+    padding: 8px 11px;
+  }
+  #content .wall-desk nav button,
+  #content .wall-fitting nav button,
+  #content .wall-engines button {
+    font-size: 14px;
+    padding: 7px 2px;
+  }
+  #wallWatch {
+    left: 14px;
+    top: 135px;
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+  #content .wall-paint h2 {
+    font-size: 26px;
+  }
+}
+@media (max-height: 690px) {
+  .wall-halves > section:nth-child(2),
+  .wall-model article,
+  .wall-lanes {
+    gap: 5px;
+  }
+  #content .wall-lanes button {
+    padding: 5px 10px;
+  }
+  .wall-paint {
+    min-height: 238px;
+  }
+  .wall-cost {
+    padding: 7px 11px;
+  }
+  #content .wall-desk p,
+  #content .wall-model p,
+  .wall-desk footer span {
+    font-size: 13px;
+  }
+  .wall-values {
+    padding: 5px 0;
+    gap: 3px 15px;
+  }
+  .wall-waves {
+    padding: 7px 0;
+  }
+  .wall-engines i {
+    font-size: 11px;
+  }
+  #wallWatch {
+    top: 125px;
+    width: 161px;
+  }
+  .wall-hp {
+    margin-top: 4px;
+  }
+  .wall-head strong {
+    font-size: 14px;
+  }
+}
+@media (max-height: 690px) {
+  #window[data-page="bastion"]:not(.inspecting) {
+    padding-block: 15px 18px;
+  }
+  #window[data-page="bastion"] header h1 {
+    font-size: 19px;
+  }
+  #window[data-page="bastion"] #close {
+    top: -5px;
+    line-height: 32px;
+    width: 32px;
+  }
+  #window[data-page="bastion"] #wallet {
+    padding-block: 6px 9px;
+  }
+  #window[data-page="bastion"] #content {
+    margin-top: 6px;
+  }
+  #content .wall-desk footer button,
+  #content .wall-cost button {
+    padding-block: 6px;
+  }
+}

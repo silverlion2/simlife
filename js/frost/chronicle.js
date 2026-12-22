@@ -62,7 +62,7 @@ const FrostChronicle = (() => {
       side = T.regions[zone];
     const wins = j ? g.clears(zone) : 0,
       rank = ui.rank;
-    const lights = [true, ...zones.map((_, i) => g.accessible(i))];
+    const lights = [true, ...zones.slice(0, 5).map((_, i) => g.accessible(i))];
     const done = [false, ...s.wins.slice(0, 3).map(Boolean), !!s.tide.kills, !!a.wins];
     const voyage = a.ending;
     const sideCount = a.recovered.filter(Boolean).length;
@@ -78,7 +78,7 @@ const FrostChronicle = (() => {
       `<span>${task[0]}</span><small>${task[3] ? "领取技能点和物资" : task[1]}　›</small>`,
       "log-task" + (task[3] ? " earned" : ""),
     );
-    const bars = `<div class="pennants">${btn("ship", "东岸船坞")}${btn("tide", "北港灯塔")}${btn(voyage ? "voyage" : "party", voyage ? "星潮远航" : "横版远征")}</div>`;
+    const bars = `<div class="pennants wall-charts">${btn("bastion", "外闸守城", "wall-link")}${btn("ship", "东岸船坞")}${btn("tide", "北港灯塔")}${btn(voyage ? "voyage" : "party", voyage ? "星潮远航" : "横版远征")}</div>`;
     const teaser = `<div class="chart-art" aria-label="霜港与海上五处航点">
        <svg viewBox="0 0 780 488" aria-hidden="true">
          <path d="M119 377 Q42 261 148 174 Q246 216 391 150 Q477 226 364 372 Q492 472 554 298 Q620 291 664 167"/>
@@ -403,7 +403,17 @@ const FrostChronicle = (() => {
       : "已拾取的物品都会保留。升级战技、强化装备后再试。";
     let primary = btn("home", "返回霜港", "primary"),
       secondary = btn("retry", "再次挑战");
-    if (trail) {
+    if (g.siege) {
+      name = FrostBastion.fronts[g.rank - 1].name + "　·　第 " + g.rank + " 阶";
+      desc = win
+        ? g.siege.broken
+          ? "闸墙保住了。下次三闸全守可多得一枚铜螺。"
+          : "三闸全守。奖励已包含额外的铜螺。"
+        : g.siege.broken > 1
+          ? "两闸失守。用蓄力战技引开潮蟹，号令充满后按 F4 修补闸门。"
+          : "骑士倒下了。可为一座闸门改装济潮所，靠近它接受治疗。";
+      primary = btn("wallReport", "回城布防", "primary");
+    } else if (trail) {
       const r = T.regions[g.zone];
       name = r.name + " · 探索 " + trail.visited + "/9";
       desc = win

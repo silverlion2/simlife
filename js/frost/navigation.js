@@ -13,6 +13,7 @@ const FrostMap = (() => {
     const zoom = town && r > 106 ? (scale * (106 + (r - 106) * 0.34)) / r : scale;
     return [p.x * zoom, p.z * zoom];
   };
+  const ward = (p) => [p.x * 9.81, p.z * 9.81];
   function circle(ctx, x, y, r, fill, stroke, weight = 1) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, tau);
@@ -63,7 +64,7 @@ const FrostMap = (() => {
     c.fillRect(-160, -160, 320, 320);
     const map = Art.maps[1].image;
     const half = map.width / 2,
-      id = [1, 1, 2, 3, 0, 3][zone + 1];
+      id = [1, 1, 2, 3, 0, 3, 0][zone + 1];
     c.globalAlpha = 0.51;
     c.drawImage(map, (id % 2) * half, Math.floor(id / 2) * half, half, half, -160, -160, 320, 320);
     c.globalAlpha = 1;
@@ -104,6 +105,23 @@ const FrostMap = (() => {
       circle(c, 0, 0, 21, "#2e2a26", "#b69a6e");
       circle(c, ...at(Frost.portal, true), 11, "#256294", "#5af6ff", 3);
       circle(c, ...at(Frost.portal, true), 6, "#14284d", "#93efff", 1.2);
+    } else if (game.siege) {
+      const [x, y] = ward(FrostBastion.limit);
+      c.fillStyle = "#005263c9";
+      c.fillRect(-160, -160, 320, 320);
+      c.fillStyle = "#242125";
+      c.fillRect(-x, -y, 2 * x, 2 * y);
+      c.lineWidth = 3;
+      c.strokeStyle = "#e0b56f";
+      c.strokeRect(-x, -y, 2 * x, 2 * y);
+      for (const gate of game.siege.gates) {
+        const [u] = ward(gate);
+        c.fillStyle = "#52362f";
+        c.fillRect(u - 15, -y + 1, 30, 2 * y - 2);
+        c.strokeStyle = "#b48153";
+        c.strokeRect(u - 15, -y + 1, 30, 2 * y - 2);
+        circle(c, u, 0, 9, null, "#a5724c", 2);
+      }
     } else if (zone === 3) {
       const [x, y] = at(Frost.shore, false);
       c.fillStyle = "#09404ccf";
@@ -201,7 +219,7 @@ const FrostMap = (() => {
   }
   return function draw(canvas, game) {
     const trail = game.trail;
-    const place = (p, town) => (trail ? point(p) : at(p, town));
+    const place = (p, town) => (trail ? point(p) : game.siege ? ward(p) : at(p, town));
     const id = trail
       ? [game.zone, trail.seed, trail.visible].join("/")
       : game.town
@@ -226,6 +244,21 @@ const FrostMap = (() => {
       for (const p of [game.target, ...trail.path]) ctx.lineTo(...point(p));
       ctx.stroke();
       ctx.restore();
+    }
+    if (game.siege) {
+      for (const q of game.siege.gates) {
+        const [x, y] = ward(q);
+        ctx.fillStyle = q.hp === 0 ? "#782c1a" : q.hp / q.max < 0.33 ? "#ff5d31" : "#72e4ba";
+        ctx.fillRect(x - 11, y - 10, 22, 19);
+        ctx.strokeStyle = "#ffe0a2";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 11, y - 10, 22, 19);
+      }
+      for (const p of game.siege.flights) {
+        if (p.kind !== 4) continue;
+        circle(ctx, ...ward({ x: p.tx, z: p.tz }), 22, "#f86c612b", "#ff947d", 3);
+        circle(ctx, ...ward(p), 5, "#f692ff");
+      }
     }
     for (const p of game.danger) {
       const [x, y] = place(p, false);

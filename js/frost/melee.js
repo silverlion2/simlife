@@ -118,7 +118,7 @@ const FrostMelee = (() => {
         const x = e.x - h.x,
           z = e.z - h.z,
           d = Math.hypot(x, z);
-        if (d > reach + (g.zone === 3 && e.kind === 2 ? 1.15 : 0)) continue;
+        if (d > reach + ((g.zone === 3 || g.siege) && e.kind === 2 ? 1.15 : 0)) continue;
         const diff = Math.atan2(x, z) - c.angle;
         const a = d < 0.025 ? 0 : Math.atan2(Math.sin(diff), Math.cos(diff)) * c.sign;
         if (!c.wide && Math.abs(a) > halfArc) continue;

@@ -4,13 +4,14 @@
 const FrostPursuit = (() => {
   const { T, Form, pi, tau, lit } = Art,
     C = FrostChase;
-  const moods = [2, 0, 2, 1, 2];
+  const moods = [2, 0, 2, 1, 2, 0];
   const skies = [
     [0x071321, 0x194849, 0x94cc9e, 0xd2d481, 0x102f3b, 0x629e88, 0x092126, 0x79b7ab, 0x2d574e],
     [0x130c1b, 0x7b2a22, 0xff8c42, 0xff5318, 0x351529, 0xbd4c29, 0x211522, 0x784433, 0x722820],
     [0x030821, 0x2c4481, 0xb7deea, 0x83eaff, 0x24294c, 0x746ac2, 0x223857, 0xc2eeff, 0x556a95],
     [0x0c2141, 0x285583, 0xf3a576, 0xffbe8f, 0x23374f, 0xbcb8ad, 0x14243e, 0x84a6cc, 0x264365],
     [0x040418, 0x281539, 0x7d547a, 0xd598ff, 0x180c23, 0x633a78, 0x171125, 0x865d96, 0x241830],
+    [0x0d1b2a, 0x505777, 0xe98f58, 0xffc368, 0x27283a, 0xb37257, 0x272038, 0x82abb8, 0x775959],
   ];
   const near = new T.Vector3(),
     v = new T.Vector3();
@@ -102,7 +103,7 @@ const FrostPursuit = (() => {
     const ink = [0x143433, 0x271517, 0x274261, 0x203046, 0x231830][zone];
     const lamp = [0x69ffd2, 0xff5122, 0x75ecff, 0xffbc59, 0xd271ff][zone];
     const r = zone === 4 ? 57 : 34;
-    if (zone !== 3) {
+    if (zone !== 3 && !g.siege) {
       f.rod(ink, 0, -6.16, 0, 197, 1.31, 197);
       for (let i = 0; i < 48; i++) {
         const y = -4.42 + rnd() * 1.43,
@@ -257,8 +258,8 @@ const FrostPursuit = (() => {
     }
     cam.updateMatrixWorld();
     const fog = view.scene.fog;
-    fog.near = g.zone === 4 ? 13.64 : 9.82;
-    fog.far = g.trail ? 45 : g.zone === 4 ? 57 : 39.85;
+    fog.near = g.siege ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
+    fog.far = g.trail ? 45 : g.siege ? 48.39 : g.zone === 4 ? 57 : 39.85;
     c.sky.userData.advance(view.t, moods[g.zone]);
     c.trim.update(h, cam.position);
     // The optional markers are drawn in the view's labels pass.

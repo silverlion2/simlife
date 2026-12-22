@@ -199,3 +199,9 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 
 - Persist twelve bounded ranks plus at most one pose per owned charm. Derive the occupancy, flood-fill connectivity, contact bonus, elemental sockets and contributions from that data. Recheck the complete board and quoted rank on commit. A kit stores poses only. Legacy kits leave the player's board in place.
 - Use a single transient primer per foe. Only deliberate attacks can prime or consume it. The payoff is an independent damage source, routed through the normal resistance, knockback, fracture, death, tally and victory paths. Suppress recursion, duplicate rewards and accidental status refreshes. Limit overlapping area bursts on other targets and reset transient state between fights. Share settled stats between the paper doll, board preview, loadout and combat.
+
+## 外闸战场
+
+- FrostBastion 是依赖注入 World 的纯逻辑模块。持久 `s.bastion` 保存三座闸楼的类型和等级、通关记录和专属铜螺，没有计时器或战中状态。旧存档只在缺少字段时迁移。付费操作核对等级、类型、资源与城内状态。战斗使用一次性 `g.siege`，暂停、撤离与重置沿用主战斗。
+- 第六个战场由 World.enter 进入，三个批次使用常规动作、伤害、护甲、追踪、英雄和事件队列。敌人移动、炮塔目标、飞行时间、蓄力中的破防和召援是模拟的一部分。场景与动作读取同一组闸门、敌人和弹道。主线岛屿、海龙和钟庭的解锁与五张既有地图不变。
+- 外闸场景按同一真实比例摆放城墙、绞盘、炮架、残骸和海面。制作独立甲壳类关节、蟹钳与壳炮受击，并将脱落装甲、威胁指示和选中反馈纳入近身镜头与图鉴。

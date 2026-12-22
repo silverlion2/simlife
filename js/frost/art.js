@@ -51,6 +51,7 @@ const Art = (() => {
     "assets/frost/biomes.png",
     "assets/frost/sprigs.png",
     "assets/frost/forgework.png",
+    "assets/frost/reef.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();
@@ -656,7 +657,7 @@ const Art = (() => {
       const geom = o.geometry,
         { position, normal, color } = geom.attributes,
         offset = colors.length;
-      if (skin) {
+      if (skin && !skin.local) {
         if (geom.attributes.uv) for (const value of geom.attributes.uv.array) uvs.push(value);
         else for (let j = 0; j < position.count * 2; j++) uvs.push(0);
       }
@@ -678,11 +679,10 @@ const Art = (() => {
     const nor = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
     geom.setAttribute("position", pos);
     geom.setAttribute("normal", nor);
-    if (skin) {
-      geom.boundingSphere = skin.bounds;
+    geom.boundingSphere = skin?.bounds ?? new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
+    if (skin && !skin.local) {
       geom.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
     } else {
-      geom.boundingSphere = new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
       const rest = new Float32Array(colors.length);
       for (const part of parts) rest.set(part.p, part.offset);
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));

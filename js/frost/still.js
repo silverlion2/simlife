@@ -14,6 +14,7 @@ const FrostStill = (() => {
   function name(g, e) {
     if (e === g.h) return "烬誓骑士";
     if (e.creature) return FrostWild.beasts[e.creature - 1].name;
+    if (e.carapace) return FrostBastion.units[e.kind];
     if (e.anchor) return "钟摆";
     if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
     return FrostImpact.zones[Math.min(2, g.zone)][e.kind];
@@ -23,12 +24,12 @@ const FrostStill = (() => {
       g = view.game,
       e = p.all[p.index];
     const boss = e.kind === 2;
-    const r = boss ? [1.58, 1.68, 1.67, 3.78, 2.91][g.zone] : e.creature === 2 ? 0.796 : 1;
+    const r = boss ? [1.58, 1.68, 1.67, 3.78, 2.91, 2.188][g.zone] : e.creature === 2 ? 0.796 : 1;
     p.radius = 5.27 * r;
     p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle - 0.62;
     p.pitch = 0.205;
     p.x = e.x;
-    p.y = 1.279 * r;
+    p.y = e.carapace ? [0.717, 0.895, 2.219][e.kind] : 1.279 * r;
     p.z = e.z;
     p.panX = p.panY = 0;
     p.r = r;

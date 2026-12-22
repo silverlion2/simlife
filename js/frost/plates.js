@@ -274,6 +274,20 @@ Art.plates = (() => {
       pin(actor, arms[i].upper, p, d, [d * 0.214, 0.012, 0.358], [-0.203, d * 0.62, -d * 0.23], 2.074);
     pin(actor, body, p, 0, [0, -0.617, 0.56], [0.169, 0, 0], 1.613);
   }
+  function shellback(actor, body, snail) {
+    const p = palette(3, snail ? 0xcf99ff : 0x1ceadd, 2);
+    for (const d of sides)
+      pin(
+        actor,
+        body,
+        p,
+        d,
+        snail ? [d * 0.607, 0.463, 0.431] : [d * 1.171, 0.081, 0.64],
+        snail ? [-0.44, d * 1.08, -d * 0.321] : [-0.317, d * 0.736, -d * 0.207],
+        snail ? 1.23 : 1.396,
+      );
+    pin(actor, body, p, 0, [0, snail ? 0.56 : 0.254, snail ? 1.137 : 1.142], [-0.51, 0, 0], 0.974);
+  }
   function pose(actor, unit) {
     const rack = actor.userData.plates;
     if (!rack) return;
@@ -359,5 +373,5 @@ Art.plates = (() => {
         .slerp(settle, Math.min(1, ground / (end - landing + 0.089)));
     });
   }
-  return { soldier, wolf, spider, owl, drake, clock, pose, position, burst };
+  return { soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };
 })();

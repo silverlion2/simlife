@@ -88,6 +88,7 @@ async function play() {
         ".watch-print",
         ".crew-face",
         ".star-dial",
+        ".wall-paint",
         ".neighbor-art",
         ".party-art",
         ".chart-art",
@@ -124,6 +125,8 @@ async function play() {
     const camera = () => require("./camera").camera({ page, dir, ready, press, enter, save, errors, check });
     const patrol = () => require("./patrol").patrol({ page, dir, ready, press, enter, save, errors, check });
     const stars = () => require("./stars").stars({ page, ready, enter, save, errors, check, loc });
+    const gates = () => require("./sea-gates").gates({ page, ready, enter, save, errors, check, loc, press });
+    if (process.argv.includes("--siege")) return await gates();
     if (process.argv.includes("--stars")) return await stars();
     if (process.argv.includes("--watch")) return await patrol();
     if (process.argv.includes("--camera")) return await camera();
@@ -356,6 +359,7 @@ async function play() {
     await camera();
     await patrol();
     await stars();
+    await gates();
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});

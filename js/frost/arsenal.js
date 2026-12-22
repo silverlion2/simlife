@@ -365,10 +365,16 @@ const FrostArsenal = (() => {
     const m = profile(gear);
     m.level = Math.min(
       100,
-      Math.max(1, Math.round(2 + 3 * g.zone + 2 * (g.rank - 1) + (g.leg?.depth || 0) * 2 + rand(4))),
+      Math.max(
+        1,
+        Math.round(2 + 3 * (g.lootZone ?? g.zone) + 2 * (g.rank - 1) + (g.leg?.depth || 0) * 2 + rand(4)),
+      ),
     );
     m.skin = rand(names[slot].length);
-    m.family = tier >= 2 && (guaranteed || rand(100) < (tier === 3 ? 62 : 36)) ? Math.min(4, 1 + g.zone) : 0;
+    m.family =
+      tier >= 2 && (guaranteed || rand(100) < (tier === 3 ? 62 : 36))
+        ? Math.min(4, 1 + (g.lootZone ?? g.zone))
+        : 0;
     m.dye = m.family ? [0, 5, 2, 1, 6][m.family] : tier > 0 ? rand(dyes.length) : 0;
     m.holes = tier === 0 ? 0 : Math.min(3, 1 + rand(tier));
     const count = tier + (tier >= 2 && rand(100) < 36 ? 1 : 0);
@@ -662,6 +668,7 @@ const FrostArsenal = (() => {
       [6, 0, 31, -16],
       [7, -12, 18, 15],
       [12, 18, -8, 22],
+      [16, 3, 9, -17],
     ][zone];
     if (!base) return 0;
     const bonus = foe.kind === 2 ? 5 : foe.elite ? 4 : foe.kind === 1 ? (school ? 3 : -7) : 0;

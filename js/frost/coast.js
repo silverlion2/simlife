@@ -18,15 +18,26 @@ Object.assign(
     const sides = [-1, 1];
     // A turbulent shore with two counterpropagating wave trains. The cached
     // pass writes the same visibility tag for glints as the water in the port.
-    function surfWater(f) {
+    function surfWater(f, storm = false) {
       const noise = Art.waveNoise(),
         time = { value: 0 };
       noise.repeat.set(8, 11);
       f.group.userData.seaTime = time;
       const m = new T.MeshBasicMaterial({ map: noise });
-      m.defines = { CACHED: Art.software ? 1 : 0 };
+      m.defines = { CACHED: Art.software ? 1 : 0, GALE: storm ? 1 : 0 };
       m.onBeforeCompile = (s) => {
         s.uniforms.tide = time;
+        if (storm) {
+          s.vertexShader =
+            "uniform float tide;\n" +
+            s.vertexShader.replace(
+              "#include <begin_vertex>",
+              `#include <begin_vertex>
+            vec2 p=position.xy;
+            float wave=sin(p.x*1.32-p.y*.64+tide*2.4)*.36+sin(p.y*1.38+tide*2.21)*.42+sin(dot(p,vec2(.61,2.7))+tide*3.1)*.22;
+            transformed.z+=wave*mix(.194,.54,smoothstep(10.,21.,length(p))); `,
+            );
+        }
         s.fragmentShader =
           "uniform float tide;\n" +
           s.fragmentShader
@@ -58,6 +69,11 @@ Object.assign(
         float sky=smoothstep(.1,.43,slope.y*.82+slope.x*.42-chop.z);
         water+=vec3(.031,.08,.131)*sky+vec3(.65,.81,.94)*pow(glint,5.);
         water+=vec3(.53,.81,.89)*foam+vec3(.16,.34,.49)*glint*.45;
+        #if GALE == 1
+          float sun=clamp(.5+.43*sin(atan(pos.x+6.,pos.y+13.)*4.)+.55*depth,.0,1.);
+          water=water*vec3(.61,.84,.77)+vec3(.046,.22,.19)*(1.-depth)*max(.06,.4+crest);
+          water+=vec3(.54,.131,.046)*glint*sun*.78+vec3(.4,.13,.031)*pow(glint,5.)+.15*foam;
+        #endif
         float lamp=abs(mod(pos.y+.16+3.27,6.54)-3.27);
         float warm=exp(-abs(lamp+slope.y*1.1)*2.-max(0.,shore)*.51)*smoothstep(.012,.34,crest);
         diffuseColor.rgb=water+vec3(.98,.361,.09)*warm;
@@ -73,7 +89,8 @@ Object.assign(
       `,
             );
       };
-      const geo = new T.PlaneGeometry(120, 120);
+      const cuts = storm ? (Art.software ? 88 : 164) : 1;
+      const geo = new T.PlaneGeometry(120, 120, cuts, cuts);
       const sea = new T.Mesh(geo, m);
       sea.rotation.x = -pi / 2;
       sea.position.y = -0.62;
@@ -229,12 +246,14 @@ Object.assign(
       const h = high ? 3.76 * k : 1.44 * k;
       f.box(slate, x, -0.386, z, 1.97, 0.891, 1.92);
       f.box(block, x, h * 0.5, z, 1.263, h, 1.247);
-      for (const y of [0.046, 0.236, h - 0.141, h]) f.box(y === h ? salt : iron, x, y, z, 1.552, 0.179, 1.492);
+      for (const y of [0.046, 0.236, h - 0.141, h])
+        f.box(y === h ? salt : iron, x, y, z, 1.552, 0.179, 1.492);
       f.box(bronze, x, h - 0.219, z, 1.534, 0.071, 1.453);
       for (const s of sides)
         for (const d of sides) {
           f.rod(black, x + s * 0.569, h * 0.5, z + d * 0.576, 0.237, h + 0.052, 0.237);
-          for (const y of [0.338, h - 0.26]) f.rod(gold, x + s * 0.569, y, z + d * 0.576, 0.293, 0.074, 0.293);
+          for (const y of [0.338, h - 0.26])
+            f.rod(gold, x + s * 0.569, y, z + d * 0.576, 0.293, 0.074, 0.293);
         }
       if (high) {
         f.rod(iron, x, h + 0.23, z, 1.392, 0.423, 1.392);
@@ -471,7 +490,8 @@ Object.assign(
           box(iron, side * 0.492, 0.42, 0.141, 0.164, 0.886, 0.138);
           box(door ? gold : bronze, side * 0.38, 0.416, 0.167, 0.065, 0.784, 0.091);
           if (door) {
-            for (let i = 0; i < 3; i++) box(black, side * 0.223, 0.18 + i * 0.242, 0.154, 0.313, 0.032, 0.086);
+            for (let i = 0; i < 3; i++)
+              box(black, side * 0.223, 0.18 + i * 0.242, 0.154, 0.313, 0.032, 0.086);
             f.hoop(gold, ...point(side * 0.116, 0.481, 0.234), 0.053, 0.02, 0, a);
           }
           const c = point(side * 0.49, 0.814, 0.174),
@@ -524,7 +544,15 @@ Object.assign(
           frames(a, 0.441, 0.936, 1.919, true);
           const at = (x, y, z) => local(a, x, y, z);
           for (let j = 0; j < 4; j++)
-            f.box(i ? slate : salt, ...at(0, 0.046 + j * 0.106, 2.617 - j * 0.176), 1.394, 0.124, 0.248, 0, a);
+            f.box(
+              i ? slate : salt,
+              ...at(0, 0.046 + j * 0.106, 2.617 - j * 0.176),
+              1.394,
+              0.124,
+              0.248,
+              0,
+              a,
+            );
           f.beam(bronze, at(-0.76, 2.329, 1.83), at(0.76, 2.329, 1.83), 0.133);
           for (const d of sides) {
             f.beam(trim, at(d * 0.717, 2.286, 1.81), at(0, 2.872, 1.473), 0.154);
@@ -751,6 +779,6 @@ Object.assign(
       }
       return rig;
     }
-    return { seaFort, beacon, beaconFinishes, searchlight };
+    return { seaFort, surfWater, beacon, beaconFinishes, searchlight };
   })(),
 );

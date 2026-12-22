@@ -20,6 +20,7 @@ FrostFX.contact = (() => {
   const flatten = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.atan2(0.621, 0.784));
   function burst(view, p) {
     const fade =
+      p.source.endsWith("Gate") ||
       p.source === "starFire" ||
       p.source === "starArc" ||
       p.source === "sigil" ||
@@ -41,13 +42,15 @@ FrostFX.contact = (() => {
     const joint = Art.plates.position(view, p);
     const lift =
       joint?.y ??
-      (p.creature
-        ? [1.16, 0.915, 1.597][p.creature - 1]
-        : p.boss
-          ? view.game.zone >= 3
-            ? 2.47
-            : 1.78
-          : 1.31);
+      (p.shell
+        ? [0.783, 1.1, 1.472][p.shell - 1]
+        : p.creature
+          ? [1.16, 0.915, 1.597][p.creature - 1]
+          : p.boss
+            ? view.game.zone >= 3
+              ? 2.47
+              : 1.78
+            : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);
@@ -319,7 +322,7 @@ FrostFX.contact = (() => {
     if (type === "counter") return swing(view, p);
     if (type !== "contact") return;
     burst(view, p);
-    if (!view.feedback || p.force < 0.48) return;
+    if (!view.feedback || p.force < 0.48 || p.source.endsWith("Gate")) return;
     // Multiple enemies hit in one sweep share the largest impulse.
     const power =
       (view.feedback === 2 ? 1.57 : 1) * Math.min(1.53, p.force + (p.broken ? 0.39 : p.defender ? 0.131 : 0));

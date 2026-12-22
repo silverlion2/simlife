@@ -147,15 +147,17 @@ const FrostPC = (() => {
     if (el.hidden) return;
     const boss = t.kind === 2,
       zone = g.zone;
-    const name = t.creature
-      ? FrostWild.beasts[t.creature - 1].name
-      : t.anchor
-        ? "钟摆"
-        : boss
-          ? g.trail
-            ? FrostTrail.regions[zone].keeper
-            : Frost.zones[zone].boss
-          : FrostImpact.zones[Math.min(2, zone)][t.kind];
+    const name = t.carapace
+      ? FrostBastion.units[t.kind]
+      : t.creature
+        ? FrostWild.beasts[t.creature - 1].name
+        : t.anchor
+          ? "钟摆"
+          : boss
+            ? g.trail
+              ? FrostTrail.regions[zone].keeper
+              : Frost.zones[zone].boss
+            : FrostImpact.zones[Math.min(2, zone)][t.kind];
     const affix = t.elite ? FrostTrail.affixes[t.elite - 1] + " · " : "";
     const gap = Frost.distance(t, g.h);
     const vulnerable = t.breach > 0,
@@ -176,23 +178,27 @@ const FrostPC = (() => {
         ? "破防 +23%　" + t.breach.toFixed(1) + " 秒"
         : t.stun > 0
           ? "失衡　" + t.stun.toFixed(1) + " 秒"
-          : t.hunt
-            ? FrostWild.beasts[t.creature - 1].skill +
-              (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
-            : threat
-              ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
-              : t.mark > 0
-                ? "雷印　" + t.mark.toFixed(1) + " 秒"
-                : t.scorch
-                  ? "灼烧中"
-                  : armor
-                    ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
-                    : "打碎钟摆";
+          : t.aim
+            ? FrostBastion.moves[t.aim.kind] + " " + t.aim.t.toFixed(1) + " 秒"
+            : t.lured > 0
+              ? "挑衅 " + t.lured.toFixed(1) + " 秒"
+              : t.hunt
+                ? FrostWild.beasts[t.creature - 1].skill +
+                  (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
+                : threat
+                  ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
+                  : t.mark > 0
+                    ? "雷印　" + t.mark.toFixed(1) + " 秒"
+                    : t.scorch
+                      ? "灼烧中"
+                      : armor
+                        ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                        : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
     el.querySelector("small").textContent = gap.toFixed(1) + " 米　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     el.classList.toggle("open", vulnerable);
-    el.classList.toggle("threat", !!(threat || t.hunt));
+    el.classList.toggle("threat", !!(threat || t.hunt || t.aim));
   }
   return {
     target,

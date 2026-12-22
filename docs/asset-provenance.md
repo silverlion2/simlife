@@ -16,6 +16,8 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
 | `astrolabe.png` | 1254 × 1254 | Brass plate under the star lattice. Socket badges, traces and inlaid stones are live SVG and CSS. |
+| `reef.png` | 1254 × 1254 | A 2 × 2 material atlas for hard cuticle, nacre, engraved brass and ship planks. The game projects it on the animated models in their local coordinates. |
+| `breakers.png` | 1536 × 1024 | Siege chapter key art of a shipwreck on a king crab. The actual battlements, wreck and enemies are separate animated 3D meshes. |
 | `watch.png` | 1536 × 1024 | Original guild painting with three volunteer captains for the civic patrols |
 | `wares.png` | 1774 × 887 | Eight original item portraits for market, household and wharf inventories |
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |

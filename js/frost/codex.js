@@ -30,6 +30,11 @@ const FrostCodex = (() => {
     ],
     ["潮水退去时，海堤下方的鳞片像另一片海。"],
     ["船钟最后一声余响，困在司辰者背后的金轮之间。"],
+    [
+      "潮水一涨，斜走的六只脚能在湿石头上刻出一道道白线。",
+      "先听见壳里打雷，才看见它上岸。老炮手说，那是沉船的火药受了潮。",
+      "那艘船沉了足足七十年。夜里，艉楼的灯还是会一盏一盏亮起来。",
+    ],
   ];
   const boss = [
     ["棘冠震地", "第二次施法会沿正面掀起四道震波。避开红圈，绕到双斧背侧。"],
@@ -43,33 +48,48 @@ const FrostCodex = (() => {
     "向你射出五发扇形弹幕，稍退一步再从间隙穿过。",
     "每次引爆火印都会回复 6% 生命，优先击杀。",
   ];
+  const shore = [
+    ["断桩钳", "看准举钳方向架挡。蓄力武技可引它离开城门，趁机让炮台追击。"],
+    ["雷螺炮", "它偏爱在城墙外停下轰击。赶到紫圈里，面向炮螺完美架反，替闸门挡下炮弹。"],
+    ["沉船齐射", "船炮会同时轰击多座闸门。破防可截断齐射和撞城，架反可暂时把它引向自己。"],
+  ];
   const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0 });
   function details(s) {
     const zone = s.zone,
       role = s.role,
-      kind = zone > 2 || role === 2 || role === 3 ? 2 : role === 1 ? 1 : 0;
+      kind =
+        zone === FrostBastion.zone ? role : zone > 2 || role === 2 || role === 3 ? 2 : role === 1 ? 1 : 0;
     const beast = role === 5 ? FrostWild.beasts[zone] : null;
     const foe = {
       zone,
+      carapace: zone === FrostBastion.zone,
       kind,
       creature: beast ? zone + 1 : 0,
       vault: role === 3,
       elite: role === 4 ? s.elite : 0,
     };
     const region = Frost.zones[zone];
-    const name = beast ? beast.name : zone > 2 ? region.boss : I.zones[zone][role === 4 ? 0 : role];
+    const name = foe.carapace
+      ? FrostBastion.units[kind]
+      : beast
+        ? beast.name
+        : zone > 2
+          ? region.boss
+          : I.zones[zone][role === 4 ? 0 : role];
     const area = role >= 3 && role !== 5 ? T.regions[zone].name : region.name;
-    const technique = beast
-      ? [beast.skill, beast.tactic]
-      : role === 4
-        ? [T.affixes[s.elite - 1], elites[s.elite - 1]]
-        : foe.vault
-          ? T.specials[zone]
-          : kind === 2
-            ? boss[zone]
-            : kind === 1
-              ? ["引导法弹", "锁定方向后蓄力约 0.4 秒。横移避开法弹，或用霜旋冻结施法者。"]
-              : guards[zone];
+    const technique = foe.carapace
+      ? shore[kind]
+      : beast
+        ? [beast.skill, beast.tactic]
+        : role === 4
+          ? [T.affixes[s.elite - 1], elites[s.elite - 1]]
+          : foe.vault
+            ? T.specials[zone]
+            : kind === 2
+              ? boss[zone]
+              : kind === 1
+                ? ["引导法弹", "锁定方向后蓄力约 0.4 秒。横移避开法弹，或用霜旋冻结施法者。"]
+                : guards[zone];
     return { zone, region, foe, name, area, technique, role, beast };
   }
   function resistances(zone, foe, dents = 0) {
@@ -84,10 +104,10 @@ const FrostCodex = (() => {
     s.dents = 0;
     const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
-    const types = ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
+    const types = foe.carapace ? FrostBastion.units : ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
     const nav = Frost.zones.map((z, i) => btn("species:" + i, z.name, i === zone ? "active" : "")).join("");
     const roles =
-      zone > 2
+      zone > 2 && !foe.carapace
         ? ""
         : `<div class="tabs codex-roles">${types.map((k, i) => btn("role:" + i, k, role === i ? "active" : "")).join("")}</div>`;
     const suffix = foe.elite ? " · " + T.affixes[foe.elite - 1] : "";
@@ -101,9 +121,11 @@ const FrostCodex = (() => {
         : boss
           ? g.clears(zone) + " 次征服"
           : foe.kind
-            ? "远程 · 直线"
+            ? foe.carapace
+              ? "远程 · 抛射"
+              : "远程 · 直线"
             : "近战 · 扇形";
-    const plot = beast ? beast.lore : lore[zone][zone > 2 || role === 4 ? 0 : role];
+    const plot = beast ? beast.lore : lore[zone][foe.carapace ? role : zone > 2 || role === 4 ? 0 : role];
     const defenses = resistances(zone, foe);
     title(
       "远征手记　·　敌人图鉴",
@@ -190,12 +212,13 @@ const FrostCodex = (() => {
         } else {
           if (t < 0.438) {
             const k = 1 - t / 0.438;
-            if (zone > 2) base.intent = { shape: zone === 3 ? "fan" : "hands", t: k, max: 1 };
+            if (foe.carapace) base.aim = { kind: boss ? 3 : foe.kind, t: k, max: 1 };
+            else if (zone > 2) base.intent = { shape: zone === 3 ? "fan" : "hands", t: k, max: 1 };
             else if (foe.vault) {
               base.castTime = k;
               base.castLength = 1;
             } else base.wind = { t: k, max: 1 };
-          } else if (t < 0.834) base.swing = ((boss ? 0.55 : 0.32) * (0.834 - t)) / 0.396;
+          } else if (t < 0.834) base.swing = ((boss || foe.carapace ? 0.53 : 0.32) * (0.834 - t)) / 0.396;
         }
         return base;
       },

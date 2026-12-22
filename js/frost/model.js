@@ -6,6 +6,7 @@ const Frost = (() => {
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const lattice = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
+  const bastion = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
@@ -24,6 +25,7 @@ const Frost = (() => {
     { name: "永夜王庭", boss: "无冕的霜王", note: "冰环弹幕 · 用疾步穿越", color: "#9fc8ff", lv: 5 },
     { name: "沉潮海堤", boss: "覆潮海龙", note: "避开吐息，穿过浪墙", color: "#73efda", lv: 8 },
     { name: "日蚀钟庭", boss: "司辰者", note: "打碎钟摆，逃出时针的轨迹", color: "#ffcf83", lv: 9 },
+    { name: "霜港外闸", boss: bastion.units[2], note: "守住两闸，鸣钟抢修", color: "#f6a875", lv: 3 },
   ];
   const sigils = [
     {
@@ -207,6 +209,7 @@ const Frost = (() => {
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
       lattice: lattice.initial(),
+      bastion: bastion.initial(),
       kits: kits.initial(),
       civic: civic.initial(),
       neighbors: neighbors.initial(),
@@ -247,6 +250,7 @@ const Frost = (() => {
     const s = JSON.parse(raw);
     arsenal.migrate(s);
     if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
+    if (s && typeof s === "object" && s.bastion === undefined) s.bastion = bastion.initial();
     if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
@@ -363,6 +367,7 @@ const Frost = (() => {
       !s.level ||
       !ok(s.quest, 6) ||
       !fleet.valid(s) ||
+      !bastion.valid(s) ||
       !civic.valid(s) ||
       !neighbors.valid(s) ||
       !company.valid(s) ||
@@ -394,6 +399,7 @@ const Frost = (() => {
     triggers = 0;
     /** @type {ReturnType<typeof fleet.pick>} */ leg = null;
     /** @type {ReturnType<typeof trails.make>|null} */ trail = null;
+    /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
     charge = 0;
     salutes = 0;
     signalCooldown = 0;
@@ -823,6 +829,7 @@ const Frost = (() => {
     }
     ration = -1;
     home() {
+      this.siege = null;
       this.art = fencing.state();
       this.art.valor += neighbors.benefit(this.s, 3);
       this.practice = null;
@@ -875,6 +882,7 @@ const Frost = (() => {
       this.move = { x: 0, z: 0 };
     }
     clears(zone) {
+      if (zone === bastion.zone) return bastion.total(this.s.bastion);
       return zone === 4 ? this.s.saga.wins : zone === 3 ? this.s.tide.kills : this.s.wins[zone];
     }
     equipSigil(index) {
@@ -901,6 +909,7 @@ const Frost = (() => {
       }
     }
     accessible(zone, rank = 1) {
+      if (zone === bastion.zone) return bastion.available(this.s, rank);
       return (
         Number.isInteger(zone) &&
         !!zones[zone] &&
@@ -948,7 +957,11 @@ const Frost = (() => {
       this.rank = rank;
       this.h.z = 4;
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
-      if (zone >= 3) {
+      if (zone === bastion.zone) {
+        this.siege = bastion.begin(this);
+        this.h.z = 4.2;
+        this.h.angle = Math.PI;
+      } else if (zone >= 3) {
         this.wave = 2;
         this.h.z = 5;
         this.h.angle = Math.PI;
@@ -965,6 +978,7 @@ const Frost = (() => {
       this.canShatter = false;
       this.shots = [];
       this.danger = [];
+      if (this.siege) return bastion.spawn(this);
       if (this.zone === 4) {
         this.enemies.push(fleet.sentinel(this));
         this.emit("wave", this.wave);
@@ -1045,9 +1059,16 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
+      if (this.siege) return Math.abs(x) <= bastion.limit.x && Math.abs(z) <= bastion.limit.z;
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
+      if (this.siege) {
+        const b = bastion.limit;
+        unit.x = clamp(unit.x + x, -b.x, b.x);
+        unit.z = clamp(unit.z + z, -b.z, b.z);
+        return;
+      }
       if (this.trail) {
         if (trails.inside(this.trail, unit.x + x, unit.z)) unit.x += x;
         if (trails.inside(this.trail, unit.x, unit.z + z)) unit.z += z;
@@ -1096,7 +1117,11 @@ const Frost = (() => {
       const enemy = this.opponent;
       const id = fencing.weapon(this.s);
       const firing = i === 0 && shots.ranged(id);
-      const reach = firing ? shots.reach(id) : this.zone === 3 ? 3.86 : 2.85;
+      const reach = firing
+        ? shots.reach(id)
+        : this.zone === 3 || (this.siege && enemy?.kind === 2)
+          ? 3.86
+          : 2.85;
       if (
         i === 0 &&
         enemy &&
@@ -1163,7 +1188,8 @@ const Frost = (() => {
           if (
             e.hp <= 0 ||
             e.shield ||
-            distance(e, dest) > (i === 1 ? 5.4 : 4) + (isDrake(this.zone, e) ? 1.15 : 0)
+            distance(e, dest) >
+              (i === 1 ? 5.4 : 4) + (isDrake(this.zone, e) || (this.siege && e.kind === 2) ? 1.15 : 0)
           )
             continue;
           if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
@@ -1248,6 +1274,7 @@ const Frost = (() => {
         pulse?.id ?? -1,
       );
       if (contact.part !== null) this.tally.chips++;
+      if (this.siege) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
       if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
@@ -1271,6 +1298,10 @@ const Frost = (() => {
     roll(gear, guaranteed = false, seed = 0) {
       return arsenal.decorate(this, gear, guaranteed, seed);
     }
+    get lootZone() {
+      // An early defense should never bypass a chapter of item progression.
+      return this.siege ? Math.min(4, this.rank - 1) : this.zone;
+    }
     reward(e) {
       const boss = e.kind === 2,
         s = this.s;
@@ -1278,7 +1309,7 @@ const Frost = (() => {
       if (e.creature) neighbors.record(s, "beast" + e.creature);
       s.kills++;
       this.summary.kills++;
-      const xp = (boss ? 80 : 17) + this.zone * 5;
+      const xp = (boss ? 80 : 17) + this.lootZone * 5;
       const mods = this.attributes.m;
       const gold = Math.round((boss ? 35 : 5) * this.rank * (1 + mods.wealth * 0.01));
       this.summary.gold += gold;
@@ -1300,7 +1331,7 @@ const Frost = (() => {
         const slot = boss && this.zone < 3 && !this.clears(this.zone) ? [0, 1, 2][this.zone] : randomSlot;
         const r = this.random() / (1 + Math.min(1.25, mods.luck * 0.01));
         const tier = boss
-          ? r < 0.24 + this.zone * 0.13
+          ? r < 0.24 + this.lootZone * 0.13
             ? 3
             : 2
           : r < 0.03
@@ -1314,18 +1345,18 @@ const Frost = (() => {
         const bonus = this.leg ? 3 + this.leg.depth * 2 + (this.leg.risk ? 2 : 0) : 0;
         const base = Math.min(
           100000,
-          5 + this.zone * 4 + this.rank * 2 + tier * 3 + bonus + Math.floor(this.random() * 4),
+          5 + this.lootZone * 4 + this.rank * 2 + tier * 3 + bonus + Math.floor(this.random() * 4),
         );
         const gear = {
           slot,
           base,
           tier,
           attr,
-          bonus: tier * (1 + this.zone),
+          bonus: tier * (1 + this.lootZone),
           plus: 0,
           name: affix[attr] + "·" + ["灰烬", "幽蓝", "黎明", "神谕"][tier] + slots[slot],
         };
-        this.roll(gear, !!e.elite || !!(boss && this.trail), Math.floor(r * 1999));
+        this.roll(gear, !!e.elite || !!(boss && (this.trail || this.siege)), Math.floor(r * 1999));
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
       }
@@ -1363,7 +1394,9 @@ const Frost = (() => {
       melee.interrupt(this);
       shots.clear(this);
       if (win) {
-        if (this.trail) {
+        if (this.siege) {
+          if (!bastion.settle(this)) return;
+        } else if (this.trail) {
           if (this.trail.rescued) neighbors.record(this.s, "rescue");
           trails.recover(this);
         } else if (this.zone === 4) {
@@ -1374,7 +1407,7 @@ const Frost = (() => {
           this.summary.scales = this.rank;
           this.s.tide.scales = Math.min(999999999, this.s.tide.scales + this.rank);
         } else this.s.wins[this.zone]++;
-        this.summary.core = (this.zone + 1 + (this.trail ? 1 : 0)) * this.rank;
+        this.summary.core = this.siege ? this.rank : (this.zone + 1 + (this.trail ? 1 : 0)) * this.rank;
         this.gain([0, 0, 0, this.summary.core]);
         this.s.best = Math.max(this.s.best, this.rank);
         for (const d of this.drops) this.collect(d);
@@ -1556,6 +1589,7 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt)) return;
+      if (this.siege) return bastion.step(this, e, dt);
       if (e.creature) return wild.step(this, e, dt);
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
@@ -1656,7 +1690,13 @@ const Frost = (() => {
           const range = shots.reach(fencing.weapon(this.s));
           if (
             distance(this.target, h) <
-            (this.lock ? (range ? range - 0.2 : this.zone === 3 ? 3.65 : 2.6) : 0.18)
+            (this.lock
+              ? range
+                ? range - 0.2
+                : this.zone === 3 || (this.siege && this.lock.kind === 2)
+                  ? 3.65
+                  : 2.6
+              : 0.18)
           ) {
             if (this.lock) this.use(0);
             else this.target = this.trail?.path.shift() || null;
@@ -1691,6 +1731,10 @@ const Frost = (() => {
         h.angle = bearing(h, this.sight);
       }
       if (this.trail) trails.scout(this, dt);
+      if (this.siege) {
+        bastion.tick(this, dt);
+        if (this.result) return;
+      }
       if (this.ember && (this.ember.delay -= dt) <= 0) {
         this.triggerSigil(1, this.ember);
         this.ember = null;

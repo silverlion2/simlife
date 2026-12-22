@@ -30,7 +30,7 @@ const FrostBallistics = (() => {
     return true;
   }
   function extent(g, p, yaw, d) {
-    if (!g.trail) return d;
+    if (!g.trail && !g.siege) return d;
     for (let k = 0.08; k <= d; k += 0.106) {
       const stop = direction(p, yaw, k);
       if (!g.combatFloor(stop.x, stop.z)) return Math.max(0, k - 0.134);
@@ -73,7 +73,7 @@ const FrostBallistics = (() => {
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);
     let dest = direction(h, h.angle, d);
-    if (id === staff && !g.trail) {
+    if (id === staff && !g.trail && !g.siege) {
       if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
       else {
         const r = Math.hypot(dest.x, dest.z);
@@ -96,7 +96,7 @@ const FrostBallistics = (() => {
   }
   function radius(g, e) {
     if (e.anchor) return 0.724;
-    if (e.kind === 2) return g.zone === 3 ? 1.811 : g.zone === 4 ? 1.22 : 0.894;
+    if (e.kind === 2) return g.zone === 3 || g.siege ? 1.811 : g.zone === 4 ? 1.22 : 0.894;
     return e.creature ? (e.creature === 2 ? 0.856 : 0.729) : e.elite ? 0.673 : 0.501;
   }
   function offsets(n, half) {
