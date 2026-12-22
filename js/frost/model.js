@@ -12,6 +12,7 @@ const Frost = (() => {
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
+  const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
@@ -174,6 +175,9 @@ const Frost = (() => {
     glass: 0,
     wards: 0,
     spoils: company.names.map(() => 0),
+    hunts: 0,
+    catches: 0,
+    marks: quarry.beasts.map(() => 0),
     delivered: civic.goods.map(() => 0),
     cityDays: 0,
     revenue: 0,
@@ -182,9 +186,11 @@ const Frost = (() => {
     end: 0,
   });
   function appendReport(to, from) {
-    for (const key of ["runs", "cargo", "trade", "delivered", "spoils"])
+    for (const key of ["runs", "cargo", "trade", "delivered", "spoils", "marks"])
       from[key].forEach((amount, i) => (to[key][i] += amount));
     to.leaders += from.leaders;
+    to.hunts += from.hunts;
+    to.catches += from.catches;
     to.glass += from.glass;
     to.wards += from.wards;
     to.cityDays += from.cityDays;
@@ -214,6 +220,7 @@ const Frost = (() => {
       civic: civic.initial(),
       neighbors: neighbors.initial(),
       company: company.initial(),
+      quarry: quarry.initial(),
       discipline: fencing.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
@@ -262,6 +269,15 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
+    if (s && typeof s === "object" && s.quarry === undefined) s.quarry = quarry.initial();
+    if (
+      s?.offline &&
+      typeof s.offline === "object" &&
+      s.offline.hunts === undefined &&
+      s.offline.catches === undefined &&
+      s.offline.marks === undefined
+    )
+      Object.assign(s.offline, { hunts: 0, catches: 0, marks: quarry.beasts.map(() => 0) });
     if (s?.offline && typeof s.offline === "object" && s.offline.spoils === undefined)
       s.offline.spoils = company.names.map(() => 0);
     if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
@@ -298,6 +314,10 @@ const Frost = (() => {
           ok(o.wards, 1) &&
           list(o.spoils, 4, (n) => ok(n)) &&
           o.spoils.every((n, i) => n <= o.runs[i] * 16) &&
+          ok(o.hunts, o.leaders) &&
+          ok(o.catches, o.hunts) &&
+          list(o.marks, 4, (n) => ok(n, o.catches * 18)) &&
+          o.marks.every((n, i) => !n || o.runs[i]) &&
           list(o.delivered, civic.goods.length, (n) => ok(n)) &&
           o.delivered.every((count, i) => count <= (o.runs[civic.routeGoods.indexOf(i)] || 0)) &&
           ok(o.cityDays, Math.ceil(runCount(o) / civic.pace)) &&
@@ -378,6 +398,7 @@ const Frost = (() => {
       !civic.valid(s) ||
       !neighbors.valid(s) ||
       !company.valid(s) ||
+      !quarry.valid(s) ||
       !fencing.valid(s) ||
       !Number.isFinite(s.zoom) ||
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n)) ||
@@ -515,7 +536,10 @@ const Frost = (() => {
     }
     periodAt(index) {
       const speed = company.measure(this.s, index).speed;
-      return 10 / ((1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6)) * (1 + speed / 100));
+      return (
+        (10 * quarry.delay(this.s, index)) /
+        ((1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6)) * (1 + speed / 100))
+      );
     }
     get yield() {
       return this.output(route(this.s), district(this.s.buildings).income);
@@ -542,6 +566,7 @@ const Frost = (() => {
       const expected = index === 3 ? n + 2 * batch.leaders : 0;
       batch.glass = clamp(expected, 0, Math.max(0, capacity - s.tide.glass));
       batch.capped = expected > batch.glass;
+      quarry.settle(batch, s, index);
       const formation = company.measure(s, index);
       batch.spoils[index] = company.supply(s.company, index, n, batch.leaders, formation);
       batch.capped ||= batch.spoils[index] < n + batch.leaders * formation.captain;
@@ -576,6 +601,7 @@ const Frost = (() => {
         s.laps = Math.min(capacity, s.laps + n);
         this.gain(batch.cargo);
         company.receive(s, route(s), n, batch.spoils[route(s)]);
+        quarry.collect(s, route(s), batch);
         s.tide.glass += batch.glass;
         const delivery = civic.advance(s, route(s), n);
         recordDelivery(batch, delivery);

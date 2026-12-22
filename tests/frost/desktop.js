@@ -126,6 +126,9 @@ async function play() {
     const patrol = () => require("./patrol").patrol({ page, dir, ready, press, enter, save, errors, check });
     const stars = () => require("./stars").stars({ page, ready, enter, save, errors, check, loc });
     const gates = () => require("./sea-gates").gates({ page, ready, enter, save, errors, check, loc, press });
+    const hunters = () =>
+      require("./bounties").hunters({ page, ready, enter, save, errors, check, loc, press });
+    if (process.argv.includes("--hunt")) return await hunters();
     if (process.argv.includes("--siege")) return await gates();
     if (process.argv.includes("--stars")) return await stars();
     if (process.argv.includes("--watch")) return await patrol();
@@ -360,6 +363,7 @@ async function play() {
     await patrol();
     await stars();
     await gates();
+    await hunters();
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});

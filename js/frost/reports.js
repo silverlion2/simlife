@@ -26,6 +26,11 @@ const FrostReports = (() => {
     const items = record.spoils
       .map((amount, i) => (amount ? FrostCompany.names[i] + " +" + quantity(amount) : ""))
       .filter(Boolean);
+    if (record.hunts) {
+      items.push(`悬赏 ${quantity(record.catches)} / ${quantity(record.hunts)}`);
+      for (const [i, n] of record.marks.entries())
+        if (n) items.push(FrostQuarry.beasts[i].mark + " +" + quantity(n));
+    }
     const loot = items.length ? `<small class="supply-extra">远征　${items.join("　")}</small>` : "";
     if (record.cityDays) details.push(record.cityDays + " 天 · 金库 +" + quantity(record.revenue));
     return loot + (details.length ? `<small class="supply-extra">城镇　${details.join("　")}</small>` : "");

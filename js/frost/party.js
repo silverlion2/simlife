@@ -16,6 +16,7 @@ const Expedition = (() => {
     company = load("assets/frost/company.png"),
     companions = load("assets/frost/companions.png"),
     foes = load("assets/frost/foes.png"),
+    hides = load("assets/frost/quarry.png"),
     drakes = load("assets/frost/drakes.png");
   const tau = Math.PI * 2;
   const clamp = (n) => Frost.clamp(n, 0, 1);
@@ -493,7 +494,7 @@ const Expedition = (() => {
     c.restore();
     return rx;
   }
-  function impact(c, plan, x, y, p, mini, compact) {
+  function impact(c, plan, x, y, p, mini) {
     for (const hit of plan.hits) {
       const d = p - hit.at;
       if (d < 0 || d > 0.6) continue;
@@ -510,8 +511,8 @@ const Expedition = (() => {
       text(
         c,
         (hit.crit ? "暴击 " : "−") + hit.amount,
-        x + (mini ? 140 : compact ? 97 : 142) + 23 * q + hit.lane * 19,
-        y - 3 - 46 * q - hit.lane * 55,
+        x + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + hit.lane * 19,
+        plan.hunt ? Math.max(175, y + 55 - 38 * q - hit.lane * 47) : y - 3 - 46 * q - hit.lane * 55,
         (mini ? 44 : 27) * amount,
         hit.crit ? "#ffda78" : color,
       );
@@ -543,6 +544,199 @@ const Expedition = (() => {
     c.strokeText(value, x, y);
     c.fillText(value, x, y);
   }
+  // Each row-pair contains a walk, hovering idle, wind-up, follow-through,
+  // two impact strengths and the fully rigged fall. The pivot doesn't drift.
+  const H = FrostQuarry,
+    sheetWidth = 384,
+    sheetHeight = 272;
+  function hide(c, i, frame, x, y, scale = 1) {
+    const sx = (frame % 8) * sheetWidth,
+      sy = (2 * i + (frame >> 3)) * sheetHeight;
+    const anchor = [246, 254, 247, 252][i],
+      size = scale * [0.934, 0.931, 1.117, 0.887][i];
+    c.drawImage(
+      hides,
+      sx,
+      sy,
+      sheetWidth,
+      sheetHeight,
+      x - 192 * size,
+      y - anchor * size,
+      sheetWidth * size,
+      sheetHeight * size,
+    );
+  }
+  function quarry(c, plan, i, x, y, hero, t, p, age, dead, last, mini) {
+    const h = plan.hunt,
+      spec = H.beasts[i],
+      ended = p >= h.finish;
+    const walk = p < 0,
+      retreat = !h.win && ended ? clamp((p - h.finish) / 0.6) : 0;
+    const attack = h.responses.find((a) => p > a.at - 0.394 && p < a.at + 0.31);
+    const d = attack ? p - attack.at : 8,
+      ready = attack && !attack.broken;
+    const step = d < 0 ? clamp((d + 0.166) / 0.139) : 1 - clamp((d - 0.05) / 0.253);
+    const stagger = last?.shatter && age < 0.35;
+    const hurt = stagger || age < 0.151;
+    const leap = ready ? (i === 0 ? step : i === 2 ? step * 0.761 : 0.251 * step) : 0;
+    const hit = ready && d > -0.092 && d < 0.152;
+    const frame =
+      dead > 0.283
+        ? 15
+        : hurt && !hit
+          ? last.crit || stagger || last.finish
+            ? 14
+            : 13
+          : walk || retreat
+            ? Math.floor(t * 11) % 4
+            : ready
+              ? d < -0.102
+                ? 7 + Math.min(2, Math.floor((d + 0.394) * 10.24))
+                : d < -0.03
+                  ? 10
+                  : d < 0.08
+                    ? 11
+                    : 12
+              : 4 + (Math.floor(t * 6) % 3);
+    const ox =
+        x +
+        retreat * 227 +
+        (hurt ? Math.sin(Math.PI * clamp(age / (stagger ? 0.35 : 0.151))) * (stagger ? 29 : 18) : 0) -
+        leap * 66,
+      oy = y - Math.sin(leap * Math.PI) * 26 + dead * 16;
+    c.save();
+    c.globalAlpha = (1 - dead * dead) * (1 - retreat);
+    c.fillStyle = "#0906179c";
+    c.beginPath();
+    c.ellipse(ox, y + 2, (i === 2 ? 80 : 125) * (1 - 0.27 * leap), 10, 0, 0, tau);
+    c.fill();
+    const tone = spec.hue;
+    if (!mini) light(c, ox, y - 87, 175, tone, 0.118);
+    if (ready && d < -0.03) {
+      const u = clamp((d + 0.39) / 0.363);
+      light(c, ox - 59, oy - (i === 2 ? 162 : 81), 99, "#ff5228", 0.53 * u);
+      if (!mini) pulse(c, ox - 44, oy - 96, "#ff9b58", 1 - u, 87);
+    }
+    hide(c, i, frame, ox, oy);
+    if (ready) {
+      if (i === 2 || i === 1) {
+        const q = (d + 0.304) / 0.304;
+        if (q > 0 && q <= 1) {
+          const start = ox - 37,
+            end = hero + 59;
+          for (let j = -1; j <= 1; j++) {
+            const v = clamp(q - 0.053 * Math.abs(j));
+            const a = start + (end - start) * v,
+              b = oy - (i === 2 ? 143 : 89) * (1 - v) - 79 * v + j * 32 * Math.sin(v * Math.PI);
+            c.save();
+            c.translate(a, b);
+            c.rotate(i === 2 ? -0.389 : j * 0.18);
+            light(c, 0, 0, i === 2 ? 29 : 37, tone, 0.851);
+            c.fillStyle = i === 2 ? "#d8f5ff" : "#ffeec3";
+            c.beginPath();
+            c.moveTo(-28, 0);
+            c.lineTo(10, -5);
+            c.lineTo(24, 0);
+            c.lineTo(10, 5);
+            c.fill();
+            c.restore();
+          }
+        }
+      } else if (hit) slash(c, ox - 43, oy - (i === 0 ? 59 : 47), (d + 0.092) / 0.244, tone, false);
+    }
+    c.restore();
+    if (stagger) {
+      const u = clamp(age / 0.36);
+      for (let j = 0; j < 8; j++) {
+        const vx = Math.cos(j * 7.1) * u * 105;
+        const vy = -Math.sin(Math.PI * u) * (0.3 + j * 0.079) * 143 + 66 * u;
+        c.save();
+        c.translate(ox - 22 + vx, oy - 87 + vy);
+        c.rotate(j + 11 * u);
+        c.fillStyle = tone;
+        c.globalAlpha = 1 - u * u;
+        c.fillRect(-5, -11, 9, 18);
+        c.restore();
+      }
+      if (!mini) text(c, "破防", ox + 20, oy - 167 - u * 31, 26, "#ffdd8d");
+    }
+  }
+  function meter(c, x, y, w, h, u, tint, lag = u) {
+    c.fillStyle = "#050914ea";
+    c.fillRect(x - 3, y - 3, w + 6, h + 6);
+    c.fillStyle = "#4e3541";
+    c.fillRect(x, y, w, h);
+    c.fillStyle = "#ffe3bc";
+    c.fillRect(x, y, lag * w, h);
+    c.fillStyle = tint;
+    c.fillRect(x, y, u * w, h);
+    c.fillStyle = "#ffffff5c";
+    c.fillRect(x, y, u * w, 2);
+  }
+  function huntLedger(c, plan, i, p, last, age, mini) {
+    const h = plan.hunt,
+      spec = H.beasts[i];
+    const act = h.responses.filter((a) => p >= a.at).at(-1),
+      latest = act && (!last || act.at > last.at) ? act : last;
+    const morale = latest?.resolve ?? h.morale,
+      guard = latest?.poise ?? h.armor;
+    const hp = last?.hp ?? plan.health;
+    const lag = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.241))) / plan.health);
+    const y = mini ? 99 : 109;
+    const w = mini ? 287 : 285;
+    const name = (mini ? "" : H.traits[h.trait] + " · ") + spec.name;
+    text(c, name, 1163, y - 9, mini ? 35 : 25, spec.hue, "right");
+    if (!mini) text(c, hp, 1163 - w, y - 9, 22, "#ffe6be", "left");
+    meter(c, 1163 - w, y, w, 12, hp / plan.health, "#d4463a", lag);
+    meter(c, 1163 - w, y + 18, w, 6, guard / h.armor, "#f9bb5a");
+    meter(c, 37, y, mini ? 214 : 259, 12, morale / h.morale, "#58ccc8");
+    text(
+      c,
+      "士气" + (mini ? "" : "　" + morale + " / " + h.morale),
+      37,
+      y - 9,
+      mini ? 33 : 23,
+      "#b4fbdf",
+      "left",
+    );
+    if (!mini) {
+      const next = h.responses.find((a) => p < a.at);
+      const status =
+        act && p < act.at + 0.445
+          ? act.broken
+            ? "破防打断"
+            : act.parry
+              ? "架挡反击"
+              : "士气 −" + act.amount
+          : next && p > next.at - 0.44
+            ? spec.attack + "　蓄势"
+            : "";
+      if (status) text(c, status, 169, y + 51, 25, act && act.parry ? "#a5f9ef" : "#ffca88");
+      if (p < h.finish)
+        text(
+          c,
+          H.titles[h.tier] + "　·　" + (p < 0 ? "遭遇" : Math.min(4, 1 + Math.floor(p)) + " / 4 回合"),
+          600,
+          103,
+          22,
+          "#f0d79f",
+        );
+    }
+    if (p >= h.finish) {
+      const label = h.win ? "悬赏达成　" + spec.mark + " +" + h.prize : h.resolve ? "目标逃走" : "士气耗尽";
+      const tint = h.win ? "#ffdd93" : "#ffc2a3";
+      c.save();
+      const bg = c.createLinearGradient(360, 0, 840, 0);
+      bg.addColorStop(0, "#150e1100");
+      bg.addColorStop(0.22, "#0d111bf2");
+      bg.addColorStop(0.78, "#0d111bf2");
+      bg.addColorStop(1, "#150e1100");
+      c.fillStyle = bg;
+      c.fillRect(360, 69, 480, 64);
+      text(c, label, 600, 111, mini ? 37 : 30, tint);
+      c.restore();
+    }
+  }
   const scenes = new WeakMap();
   function paint(canvas, s, mini = false, cue = null, feedback = 1) {
     const c = canvas.getContext("2d"),
@@ -558,22 +752,23 @@ const Expedition = (() => {
       s.company.rank,
       s.company.trait,
       s.company.formation,
+      s.company.pennants,
+      s.quarry.tier,
     ].join("/");
     let scene = scenes.get(canvas);
     if (!scene || key !== scene.key) {
-      scene = { key, plan: Q.encounter(s, route), tick: k };
+      scene = { key, plan: H.fight(s, route), tick: k };
       scenes.set(canvas, scene);
     }
     const { plan } = scene,
-      { boss } = plan;
+      { boss, hunt } = plan;
     if (!mini) {
       canvas.dataset.progress = String(k);
       canvas.dataset.formation = plan.orders.name;
     }
     canvas.dataset.route = String(route);
-    const compact = !mini && innerWidth <= 550;
-    const width = compact ? 818 : 1200,
-      skip = (1200 - width) / 2;
+    canvas.dataset.hunt = String(hunt?.tier || 0);
+    const width = 1200;
     if (!mini && canvas.width !== width * 1.5) canvas.width = width * 1.5;
     const p = (k - 0.208) / 0.172;
     const last = plan.hits.filter((h) => h.at <= p).at(-1);
@@ -583,10 +778,10 @@ const Expedition = (() => {
     const a = clamp(k / 0.208),
       t = ((l % 1000) + k) * 8;
     const y = baseLine[route];
-    const x = 255 + a * 285 + plan.orders.offset[0] - (compact ? 17 : 0);
-    const ex = 965 - a * 246;
+    const x = 255 + a * 285 + plan.orders.offset[0] - (hunt ? 34 : 0);
+    const ex = 965 - a * (hunt ? 231 : 246);
     const advance = clamp((k - 0.91) / 0.09) * 94;
-    const ey = y - (route === 3 ? 110 : boss ? 101 : 75);
+    const ey = y - (hunt ? [96, 101, 138, 76][route] : route === 3 ? 110 : boss ? 101 : 75);
     const shake =
       !mini && last && (last.crit || last.finish) && age < 0.132 ? feedback * 3 * (1 - age / 0.132) : 0;
     const prev = (scene.tick - 0.208) / 0.172;
@@ -598,7 +793,7 @@ const Expedition = (() => {
     scene.tick = k;
     c.save();
     c.scale(canvas.width / width, canvas.height / (mini ? 412 : 480));
-    c.translate(-skip, mini ? -53 : 0);
+    c.translate(0, mini ? -53 : 0);
     c.imageSmoothingQuality = "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
@@ -613,10 +808,14 @@ const Expedition = (() => {
         ay = y - (lane === 1 ? 3 : 7);
       support(c, id, ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk);
     }
-    if (dead < 1) adversary(c, plan, route, ex, y, t, p, walk, age, dead);
+    if (dead < 1) {
+      if (hunt) quarry(c, plan, route, ex, y, x, t, p, age, dead, last, mini);
+      else adversary(c, plan, route, ex, y, t, p, walk, age, dead);
+    }
     duel(c, plan, x, y, t, p, walk, advance);
-    impact(c, plan, ex, ey, p, mini, compact);
-    if (!last?.finish) {
+    impact(c, plan, ex, ey, p, mini);
+    if (hunt) huntLedger(c, plan, route, p, last, age, mini);
+    else if (!last?.finish) {
       const top = route === 3 ? (boss ? 93 : 113) : y - (boss ? 221 : 183);
       const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.236))) / plan.health);
@@ -629,14 +828,7 @@ const Expedition = (() => {
       c.fillRect(ex - size / 2, top + 3, size * trail, 8);
       c.fillStyle = boss ? "#f77832" : "#c94439";
       c.fillRect(ex - size / 2, top + 3, (size * hp) / plan.health, 8);
-      text(
-        c,
-        plan.name + (mini ? "" : "  " + hp),
-        ex,
-        top - 9,
-        compact ? 26 : 22,
-        boss ? "#ffce7f" : "#fff3d2",
-      );
+      text(c, plan.name + (mini ? "" : "  " + hp), ex, top - 9, 22, boss ? "#ffce7f" : "#fff3d2");
     } else if (dead > 0) {
       const v = clamp(age / 0.76);
       light(c, ex, y - 34, 55, "#ffb240", 1 - v * 0.76);
@@ -665,40 +857,47 @@ const Expedition = (() => {
     if (!mini) {
       c.fillStyle = "#0a101bd6";
       c.fillRect(0, 0, 1200, 51);
+      text(c, Frost.jobs[route].name + "　·　第 " + (l + 1) + " 战", 19, 35, 23, "#ffe9b7", "left");
       text(
         c,
-        Frost.jobs[route].name + "　·　第 " + (l + 1) + " 战",
-        skip + 19,
-        35,
-        compact ? 27 : 23,
-        "#ffe9b7",
-        "left",
+        plan.orders.name + "　·　" + plan.actors.map((id) => Q.party[id].name).join("  "),
+        600,
+        34,
+        20,
+        "#ddd6bc",
       );
-      if (!compact)
-        text(
-          c,
-          plan.orders.name + "　·　" + plan.actors.map((id) => Q.party[id].name).join("  "),
-          600,
-          34,
-          20,
-          "#ddd6bc",
-        );
       text(
         c,
         s.paused
           ? "已休整"
-          : Q.names[route] + " " + s.company.loot[route] + "　·　" + (boss ? "首领战" : "自动战斗"),
-        1181 - skip,
+          : hunt
+            ? H.beasts[route].mark + " " + s.quarry.marks[route] + "　·　悬赏战"
+            : s.quarry.tier[route]
+              ? H.titles[s.quarry.tier[route]] + "　·　再战 " + (4 - (l % 5)) + " 场遇首领"
+              : Q.names[route] + " " + s.company.loot[route] + "　·　" + (boss ? "首领战" : "自动战斗"),
+        1181,
         35,
-        compact ? 27 : 23,
+        23,
         Q.colors[route],
         "right",
       );
       c.fillStyle = "#91ecbc";
-      c.fillRect(skip, 472, k * width, 8);
+      c.fillRect(0, 472, k * width, 8);
     }
     c.restore();
   }
+  paint.quarry = (canvas, i, n = 5) => {
+    const c = canvas.getContext("2d");
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    hide(
+      c,
+      i,
+      n,
+      canvas.width * 0.5,
+      canvas.height * 0.861,
+      Math.min(canvas.width / 331, canvas.height / 222),
+    );
+  };
   paint.member = (canvas, id, stance = 2) => {
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);
@@ -717,6 +916,8 @@ const Expedition = (() => {
     canvas.dataset.route = String(route);
   };
   paint.ready = () =>
-    Promise.all([...backgrounds, sheet, company, companions, foes, drakes].map((image) => image.decode()));
+    Promise.all(
+      [...backgrounds, sheet, company, companions, foes, drakes, hides].map((image) => image.decode()),
+    );
   return paint;
 })();

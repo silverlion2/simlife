@@ -20,6 +20,7 @@
     guild = FrostGuild.state(),
     wall = FrostDefense.state(),
     camp = FrostCamp.state(),
+    bounties = FrostBounties.state(),
     school = FrostSchool.state(),
     D = FrostFencing,
     street = FrostPromenade;
@@ -412,7 +413,11 @@
       case "supply":
         if (screen) wallet();
         if (screen === "civic" || screen === "camp") refreshLedger();
-        if (screen === "party") $("#campDoor").textContent = FrostCamp.call(s);
+        if (screen === "party") {
+          $("#campDoor").textContent = FrostCamp.call(s);
+          $("#huntDoor").textContent = huntName();
+        }
+        if (screen === "quarry") FrostBounties.refresh(game, bounties);
         if (screen === "tide") FrostTide.refresh(game);
         if (screen === "report") FrostReports.refresh(game, logTab, resource);
         break;
@@ -569,6 +574,10 @@
       boss: s.laps % 5 === 4,
     });
   }
+  function huntName() {
+    const i = Frost.route(s);
+    return "悬赏与战兽" + (FrostQuarry.quote(s, i)?.can ? " ◆" : "");
+  }
   function party() {
     const r = Frost.route(s),
       Q = FrostCompany,
@@ -587,6 +596,7 @@
       ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}</div>
       <div class="party-actions">
        <button data-act="camp" id="campDoor" class="primary">${FrostCamp.call(s)}</button>
+       <button data-act="quarry" id="huntDoor">${huntName()}</button>
        ${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "", s.party >= 12)}
        ${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "离线战报" : "远征战报", freshReceipt ? "new-receipt" : "")}
       </div>
@@ -886,6 +896,9 @@
       case "tide":
         FrostTide.panel(game, view, tidePage, rank, { btn, title, detailTools });
         break;
+      case "quarry":
+        FrostBounties.panel(game, view, bounties, { title, btn, detailTools });
+        break;
       case "camp":
         FrostCamp.panel(game, camp, { title, btn });
         break;
@@ -1183,6 +1196,7 @@
                 : foe?.kind || 0;
       codex.elite = foe?.elite || 1;
     }
+    if (name === "quarry") FrostBounties.open(s, bounties);
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
     if (name === "report") {
       logTab = freshReceipt ? 1 : game.town ? 0 : 2;
@@ -1344,6 +1358,14 @@
         field.focus({ preventScroll: true });
         field.select();
       }
+      return;
+    }
+    if (screen === "quarry" && cmd.startsWith("hunt")) {
+      if (FrostBounties.act(game, bounties, cmd, n, { say, chime })) {
+        save();
+        if (cmd === "huntSign") return show("party");
+      }
+      refreshLedger(cmd === "huntRoad" || cmd === "huntMode");
       return;
     }
     if (screen === "camp" && cmd.startsWith("camp") && cmd !== "camp") {
@@ -2285,7 +2307,7 @@
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
-    else if (screen === "report" || screen === "camp") show("party");
+    else if (screen === "report" || screen === "camp" || screen === "quarry") show("party");
     else if (screen) close();
     else if (view.stroll) walkAction("leave");
     else if (view.vantage) viewpoint(0);
@@ -2799,6 +2821,9 @@
         hud();
         hudTime = now;
       }
+    } else if (screen === "quarry" && bounties.tab === 0 && now - atlasTime > 30) {
+      FrostBounties.frame(bounties, now, view.feedback);
+      atlasTime = now;
     } else if (screen === "party" && now - atlasTime > 30) {
       Expedition($("#partyStage"), s, false, partyHit, view.feedback);
       atlasTime = now;

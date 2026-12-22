@@ -39,7 +39,7 @@
 }
 .party-actions {
   display: grid;
-  grid-template-columns: 1.4fr 2.4fr 1fr 1fr 1fr;
+  grid-template-columns: 1.27fr 1.25fr 2.55fr 1fr 1fr 1fr;
   gap: 6px;
 }
 #content .party-actions button {
@@ -100,7 +100,7 @@
   .party-actions {
     grid-template-columns: 1fr 1fr;
   }
-  #content .party-actions button:nth-child(2) {
+  #content .party-actions button:nth-child(3) {
     grid-column: 1/-1;
     grid-row: 1;
     white-space: normal;
@@ -449,4 +449,319 @@
 #content .supply-extra {
   margin-top: 6px;
   color: #b4dfd7;
+}
+
+/* The four contracts. No additional wallet row in rehearsal mode. */
+#content #huntDoor {
+  border-color: #69998f;
+  color: #c6ffe6;
+  background: linear-gradient(#335358, #192829);
+}
+#content #huntDoor:hover {
+  background: linear-gradient(#447374, #1d433f);
+}
+#window[data-page="quarry"]:not(.inspecting) {
+  width: min(1138px, 96vw);
+  padding: 23px 26px;
+}
+.bounties {
+  font-variant-numeric: tabular-nums;
+  --pad: clamp(10px, 1.84vh, 22px);
+}
+.bounties nav,
+.hunt-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+#content .bounties nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 5px;
+  text-align: left;
+  font: 600 16px var(--serif);
+}
+.bounties nav .party-art {
+  width: 39px;
+}
+#content .bounties nav small {
+  font: 12px var(--sans);
+  color: #d7ccb6;
+  margin-top: 2px;
+}
+#content .bounties nav small b {
+  color: #ffe09b;
+  font: 700 15px Georgia;
+}
+.hunt-tabs,
+.hunt-controls,
+.hunt-status,
+.hunt-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.hunt-tabs {
+  margin: var(--pad) 0;
+  padding-bottom: var(--pad);
+  border-bottom: 1px solid #a87b443e;
+}
+.hunt-tabs span {
+  flex: 1;
+  text-align: center;
+  color: var(--tone);
+  font-size: 14px;
+}
+#content .hunt-tabs button {
+  padding: 8px 21px;
+}
+#content .hunt-tabs [data-act^="huntMode"] {
+  min-width: 144px;
+}
+.hunt-halves {
+  display: grid;
+  grid-template-columns: 1.207fr 1fr;
+  gap: 24px;
+}
+.hunt-halves article,
+.hunt-view {
+  display: grid;
+  gap: 10px;
+  align-content: space-between;
+}
+.hunt-picture {
+  background: #0b1017;
+  border: 1px solid #ab8b53a6;
+  outline: 1px solid #b9875c42;
+  outline-offset: 3px;
+}
+#huntStage {
+  width: 100%;
+  display: block;
+}
+.hunt-controls {
+  gap: 6px;
+}
+#content .hunt-controls button {
+  padding: 5px 16px;
+  font-size: 14px;
+}
+#huntScrub {
+  flex: 1;
+  accent-color: var(--tone);
+  padding: 0;
+  margin: 0 7px 0 15px;
+  cursor: ew-resize;
+}
+.hunt-status {
+  font-size: 14px;
+  color: #e7d6b6;
+}
+.hunt-status strong {
+  font: 600 17px var(--serif);
+  color: var(--tone);
+}
+#content .bounties h3 {
+  font-size: 20px;
+  margin: 0;
+}
+#content .bounties p {
+  margin: 0;
+  color: #eadfcf;
+  font: 15px/1.58 var(--sans);
+}
+#content .bounties small {
+  margin: 0;
+  font: 13px/1.5 var(--sans);
+}
+#content .bounties .won {
+  color: #92f0cf;
+}
+#content .bounties .warning {
+  color: #ffa78c;
+}
+.hunt-details {
+  font: 14px var(--sans);
+  color: #ffdd9e;
+  padding: 10px 15px;
+  background: #0a0c1382;
+  border: 1px solid #946d3a3b;
+}
+#content .hunt-levels button {
+  padding: 8px 3px;
+  font-size: 15px;
+}
+#content .hunt-levels .locked:not(.active) {
+  color: #b6aea2;
+  border-color: #8e796284;
+}
+.hunt-cycle {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(12, 1fr);
+  padding-bottom: 3px;
+}
+#content .hunt-cycle button {
+  font: 600 15px Georgia;
+  letter-spacing: 0;
+  padding: 7px 1px;
+  background: #4c3927aa;
+  color: #e4be8a;
+  border-color: #985a38;
+  position: relative;
+}
+#content .hunt-cycle button.catch {
+  color: #a2f1cf;
+  background: linear-gradient(#304d44, #11282c);
+  border-color: #558675;
+}
+#content .hunt-cycle button.rout {
+  color: #ff9b87;
+  background: linear-gradient(#512329, #370e18);
+  border-color: #a2524e;
+}
+#content .hunt-cycle button.active,
+#content .hunt-cycle button:hover {
+  outline: 1px solid #ffe9b3;
+  outline-offset: 2px;
+}
+#content .hunt-cycle .next:after {
+  position: absolute;
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #ffd684;
+  border: 1px solid #946446;
+  transform: translateX(-50%) rotate(45deg);
+  bottom: -5px;
+  left: 50%;
+}
+.hunt-reward {
+  background: linear-gradient(112deg, #59402555, #12202999);
+  padding: 12px 15px;
+  border: 1px solid #ad824c70;
+  display: grid;
+  gap: 7px;
+}
+.hunt-reward b {
+  color: #ffda9b;
+  font-size: 16px;
+}
+#content .bounties .pair {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.hunt-model article {
+  gap: var(--pad);
+  align-content: start;
+}
+#window.inspecting .bounties nav,
+#window.inspecting .hunt-tabs {
+  display: none;
+}
+@media (max-height: 769px), (max-width: 1100px) {
+  #window[data-page="quarry"]:not(.inspecting) {
+    padding: 17px 22px;
+    max-height: 96dvh;
+  }
+  #window[data-page="quarry"]:not(.inspecting) #content {
+    margin-top: 8px;
+  }
+  .bounties {
+    --pad: 10px;
+  }
+  #content .bounties nav button {
+    padding: 6px 0;
+    font-size: 15px;
+    gap: 12px;
+  }
+  .hunt-halves {
+    gap: 18px;
+  }
+  #content .hunt-tabs button {
+    padding: 6px 15px;
+  }
+  .hunt-halves article,
+  .hunt-view {
+    gap: 7px;
+  }
+  #content .bounties p {
+    font-size: 14px;
+  }
+  #content .bounties h3 {
+    font-size: 18px;
+  }
+  .hunt-status strong,
+  .hunt-reward b {
+    font-size: 15px;
+  }
+  .hunt-status,
+  .hunt-details {
+    font-size: 13px;
+  }
+  .hunt-reward {
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .hunt-details {
+    padding: 7px 11px;
+  }
+  #content .bounties small {
+    font-size: 12px;
+  }
+  #content .bounties .pair button {
+    padding: 7px 3px;
+  }
+  #content .hunt-levels button {
+    padding: 6px 2px;
+  }
+  .hunt-cycle {
+    gap: 4px;
+  }
+  .bounties nav .party-art {
+    width: 32px;
+  }
+}
+@media (max-height: 655px) {
+  #window[data-page="quarry"]:not(.inspecting) header h1 {
+    font-size: 19px;
+  }
+  .bounties {
+    --pad: 7px;
+  }
+  #content .hunt-tabs button {
+    padding-block: 5px;
+  }
+  #content .bounties p {
+    font-size: 13px;
+  }
+  .hunt-halves article,
+  .hunt-view {
+    gap: 5px;
+  }
+  .hunt-picture {
+    display: grid;
+    justify-content: center;
+  }
+  #huntStage {
+    max-height: 32dvh;
+    object-fit: contain;
+  }
+  #content .hunt-reward small {
+    font-size: 12px;
+  }
+  .hunt-reward {
+    padding: 6px 9px;
+  }
+  #content .hunt-cycle button {
+    padding-block: 6px;
+  }
+  #content .hunt-tabs [data-act^="huntMode"] {
+    min-width: 120px;
+  }
 }
