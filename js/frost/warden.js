@@ -639,6 +639,7 @@
     const belt = joint(body, gyre, 0, -1.47, 0);
     actor.add(Art.shadow(5.2, 3.61, 0.89));
     actor.userData.champion = true;
+    Art.plates.clock(actor, body, arms);
     const update = Art.articulate(actor, studio);
     const shell = new T.Mesh(
       new T.IcosahedronGeometry(3.41, 1),
@@ -701,6 +702,7 @@
       head.rotation.y += m.twist * 0.269;
       head.rotation.x += m.k * 0.091 + m.collapse * 0.37;
       for (const { jointA, s } of wings) jointA.rotation.z += s * (m.k * 0.165 - m.fall * 0.752);
+      Art.plates.pose(actor, e);
       update();
     };
     actor.userData.pose({}, 0.87);

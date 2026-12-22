@@ -451,6 +451,7 @@ const FrostArmory = (() => {
         ["暴击 / 命中", log.crits + " / " + log.hits],
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
+        ["击落甲片", log.chips],
         ["护盾吸收", log.absorbed],
         ["实际恢复", log.healed],
         ["武技 / 架反", g.art.strikes + " / " + g.art.parried],

@@ -64,13 +64,17 @@ test("the third stroke breaks a guard, interrupts and exposes the target until r
   assert(lastHit.heavy && lastHit.forward < 0);
   const hp = e.hp;
   g.hit(e, 100, "echo");
-  assert.equal(hp - e.hp, 123);
+  assert.equal(e.dents, 1);
+  assert.equal(hp - e.hp, Math.round(100 * 1.23 * 1.03));
   assert.equal(e.reaction.hit, lastHit);
   assert.equal(g.breaks, 1);
   I.step(g, e, 0.05);
   assert(e.z < 0);
   I.step(g, e, 1.5);
   assert(!e.reaction && !e.breach);
+  const exposed = e.hp;
+  g.hit(e, 100, "echo");
+  assert.equal(exposed - e.hp, 103);
 });
 test("a boss can be exposed, but keeps its cast, feet and own recovery window", () => {
   const { g, h, e } = fight(2);
@@ -141,4 +145,79 @@ test("the three instruments have distinct hazards, and a timed guard break stops
     e.turn = 2;
     assert(!T.instrument(g, e));
   }
+});
+
+test("facing decides the first plate, two side plates unlock the core, and later hits see the gaps", () => {
+  const A = require("../../js/frost/arsenal");
+  for (const kind of [0, 1, 2])
+    for (const x of [-2, 2]) {
+      const { g, e, h, events } = fight(kind);
+      e.angle = 0;
+      h.x = x;
+      const resist = Array.from({ length: 4 }, (_, s) => A.resistance(2, e, s));
+      for (const [i, side] of [Math.sign(x), -Math.sign(x), 0, null].entries()) {
+        e.strain = I.limit(e) - 0.1;
+        g.hit(e, 10, "blade");
+        const hit = events.findLast(([type]) => type === "hit")[1].contact;
+        assert(hit.broken);
+        assert.equal(hit.part, side);
+        assert.equal(g.tally.chips, Math.min(i + 1, 3));
+        resist.forEach((base, s) => assert.equal(A.resistance(2, e, s), base - (s ? 1 : 3) * g.tally.chips));
+        I.step(g, e, 2);
+      }
+    }
+});
+test("a critical hit and a break take only one plate, partial health allows heavy removal, protected targets are immune", () => {
+  const { g, e, h, events } = fight();
+  e.hp = 0.75 * e.max;
+  g.random = () => 0;
+  e.strain = I.limit(e) - 0.1;
+  g.hit(e, 2, "blade");
+  const hit = events.find(([t]) => t === "hit")[1].contact;
+  assert(hit.crit && hit.broken && hit.part !== null);
+  assert.equal(g.tally.chips, 1);
+  g.hit(e, 2, "blade");
+  assert.equal(e.dents, 1);
+  e.hp = 0.454 * e.max;
+  g.hit(e, 2, "scorch");
+  g.hit(e, 2, "echo");
+  g.hit(e, 2, "direct");
+  assert.equal(e.dents, 1);
+  g.hit(e, 2, "blade");
+  assert.equal(e.dents, 2);
+  e.hp = 0.201 * e.max;
+  g.random = () => 0.5;
+  h.combo = 2;
+  e.shield = true;
+  g.hit(e, 2, "blade");
+  assert.equal(e.dents, 2);
+  e.shield = false;
+  e.anchor = true;
+  g.hit(e, 2, "blade");
+  assert.equal(e.dents, 2);
+  e.anchor = false;
+  g.hit(e, 2, "blade");
+  assert.equal(e.dents, 3);
+  assert.equal(events.findLast(([t]) => t === "hit")[1].contact.part, 0);
+  assert.equal(g.tally.chips, 3);
+});
+test("practice re-equips the suit on knockout, and neither gear nor damage survives a restart", () => {
+  const { g } = fight();
+  const D = require("../../js/frost/fencing");
+  g.home();
+  assert(D.practice(g, 0, 0));
+  const e = g.enemies[0];
+  e.strain = I.limit(e) - 0.1;
+  g.hit(e, 1, "blade");
+  assert(e.breach > 0);
+  g.hit(e, 1e6, "blade");
+  assert.equal(g.tally.chips, 2);
+  assert.equal(g.practice.downs, 1);
+  assert.equal(e.hp, e.max);
+  assert.equal(e.dents, 0);
+  assert.equal(e.firstBreak, undefined);
+  assert.equal(e.breach, 0);
+  assert(D.practice(g, 0, 0, true));
+  assert.equal(g.tally.chips, 0);
+  assert.equal(g.enemies[0].dents, undefined);
 });

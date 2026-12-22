@@ -185,6 +185,15 @@ async function play() {
     assert.equal(await page.textContent(".codex .entry h2"), "荆角猎狼");
     await enter("species:1", "replay:1");
     assert.equal(await page.textContent(".codex .entry h2"), "铜腹熔蛛");
+    for (const n of [1, 2, 3, 0]) {
+      await enter("replay:2");
+      const resist = await page.locator(".codex .resist-strip b").allTextContents();
+      assert.deepEqual(
+        resist,
+        [8 - 3 * n, 29 - n, -18 - n, -n].map((v) => v + "%"),
+      );
+      if (n === 3) await check("boiler-core");
+    }
     await enter("species:4", "replay:0", "$Escape", "$o", "portTab:2", "portDeliver:0,0");
     assert.equal((await save()).civic.orders[0], original.civic.orders[0] + 1);
     await enter("portTab:3", "portPack:0");

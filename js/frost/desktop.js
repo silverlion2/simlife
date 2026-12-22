@@ -181,7 +181,8 @@ const FrostPC = (() => {
                   : armor
                     ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
                     : "打碎钟摆";
-    el.querySelector("small").textContent = gap.toFixed(1) + " 米　·　" + detail;
+    const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
+    el.querySelector("small").textContent = gap.toFixed(1) + " 米　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     el.classList.toggle("open", vulnerable);
     el.classList.toggle("threat", !!(threat || t.hunt));

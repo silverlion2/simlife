@@ -178,6 +178,13 @@ const FrostMusic = (() => {
       ring(p.heavy ? 154 : 212, p.heavy ? 39 : 58, p.heavy ? 0.246 : 0.134, 0.197);
       ring(a, a * 0.978, length, 0.064);
       ring(b, b * 0.999, length * 1.24, 0.036, 0.006);
+      if (p.part != null) {
+        // The last buckle snaps lower and the free plate rings twice.
+        const pitch = p.part === 0 ? 0.69 : 1;
+        ring(2133 * pitch, 377 * pitch, 0.071, 0.106, 0.012);
+        ring(a * 1.73 * pitch, a * 1.68 * pitch, 0.201, 0.069, 0.068);
+        ring(b * 0.674 * pitch, b * 0.687 * pitch, 0.347, 0.046, 0.109);
+      }
       if (p.broken) {
         ring(292, 62, 0.276, 0.212, 0.039);
         for (let i = 0; i < 4; i++)

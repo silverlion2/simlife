@@ -181,3 +181,7 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 ### Combat photos
 
 - Keep the meshes, pose and particles from the frame on display. A separate, temporary orbit around the selected subject is not a gameplay camera or saved scene. Restore input, lights, software background and projection on exit. Reuse the scaled WebGL render target and omit labels, HUD, ring, and occluded-player ink.
+
+### Fracturable ornaments
+
+- Each joint carries a removable overlay and independent backing. Rebuild only the ejected shape at the last joint transform. Keep intact parts batched with the skin. The world stores a three-bit mask and derived resistance loss on the enemy for the lifetime of this encounter, independent of the transient reaction and particles. No extra combat random rolls or campaign data.

@@ -2050,6 +2050,7 @@ Art.warrior = (() => {
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
     const longarms = hero && kit[0].skin >= 3 ? Art.longarms.rig(upper, arms, kit[0], studio) : null;
+    if (!hero) Art.plates.soldier(actor, upper, arms, p);
     const updateMesh = Art.articulate(actor, studio);
     // Raise each weapon in the studio so wide swings fit in the portrait.
     const salutes = studio
@@ -2173,6 +2174,7 @@ Art.warrior = (() => {
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
       armorMotion?.(unit, t);
+      if (!hero) Art.plates.pose(actor, unit);
       updateMesh();
     };
     return actor;

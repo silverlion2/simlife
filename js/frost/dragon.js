@@ -798,6 +798,7 @@ Art.drake = (() => {
     const { jaw, mouth, fire, sparks } = head.userData;
     const shade = studio ? null : attach(actor, Art.shadow(7.68, 5.8, 0.93), 0, 0.04, -0.64);
     actor.userData.mouth = mouth;
+    Art.plates.drake(actor, chest, neck);
     const skin = Art.software && !studio ? combatSkin(actor, scale, web) : null;
     actor.userData.pose = (unit, t) => {
       actor.position.set(unit.x ?? 0, 0, unit.z ?? 0);
@@ -870,6 +871,7 @@ Art.drake = (() => {
           wings[i].rotation.z += sides[i] * (m.k * 0.141 - m.fall * 0.744);
           wings[i].rotation.y += sides[i] * m.fall * 0.749;
         }
+      Art.plates.pose(actor, unit);
       skin?.();
     };
     actor.userData.pose({ hp: 1, max: 1 }, 0);

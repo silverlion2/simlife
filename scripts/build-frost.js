@@ -20,6 +20,7 @@ const files = [
     "bestiary",
     "attire",
     "archer",
+    "plates",
     "view",
     "model",
     "voyage",

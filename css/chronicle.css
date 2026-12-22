@@ -1030,7 +1030,12 @@
   margin-bottom: 8px;
 }
 .codex .pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 14px;
+}
+#content .codex .pair button {
+  padding-inline: 5px;
 }
 #window:not(.inspecting) .codex .rotate span {
   font-size: 12px;

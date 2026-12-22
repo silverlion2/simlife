@@ -35,6 +35,20 @@ const FrostImpact = (() => {
           : source === "spell" || source === "missile"
             ? [0, 1, 2, 2, 3][zone]
             : 0;
+  // -1 and +1 are the two shoulder plates, 0 protects the core. Once
+  // both side plates are gone the central clasp can no longer hold.
+  // A breach and a critical on the same strike still tear off one piece.
+  function fracture(e, hit) {
+    const damage = e.dents || 0;
+    if (damage >= 3 || hit.defender || e.anchor || e.shield || !(e.max > 0)) return null;
+    const threshold = [0.764, 0.463, 0.219][damage];
+    if (!hit.broken && !hit.lethal && (!(hit.heavy || hit.crit) || e.hp / e.max > threshold)) return null;
+    const side = hit.side > 0 ? -1 : 1;
+    const part = damage === 2 ? 0 : damage === 1 ? -e.firstBreak : side;
+    if (!damage) e.firstBreak = part;
+    e.dents = damage + 1;
+    return part;
+  }
   function blow(g, e, origin, source, n, crit = false, school = 0, force = 1, stroke = -1) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
@@ -99,6 +113,7 @@ const FrostImpact = (() => {
       school,
       source,
       combo,
+      part: /** @type {null|number} */ (null),
       crit,
       n,
       lethal,
@@ -123,6 +138,7 @@ const FrostImpact = (() => {
                     ? "crystal"
                     : "plate",
     };
+    if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
     // A small tick cannot erase the longer motion of a recent heavy blow.
     if (lethal || broken || !e.reaction || e.reaction.life <= 0.12 || e.reaction.hit.force <= strength) {
       const span = broken ? 0.43 : special ? 0.316 : crit ? 0.258 : muted ? 0.143 : 0.213;

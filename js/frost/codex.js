@@ -43,7 +43,7 @@ const FrostCodex = (() => {
     "向你射出五发扇形弹幕，稍退一步再从间隙穿过。",
     "每次引爆火印都会回复 6% 生命，优先击杀。",
   ];
-  const state = () => ({ zone: 0, role: 0, elite: 1 });
+  const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0 });
   function details(s) {
     const zone = s.zone,
       role = s.role,
@@ -72,7 +72,16 @@ const FrostCodex = (() => {
               : guards[zone];
     return { zone, region, foe, name, area, technique, role, beast };
   }
+  function resistances(zone, foe, dents = 0) {
+    return FrostArsenal.schools
+      .map((name, i) => {
+        const n = FrostArsenal.resistance(zone, { ...foe, dents }, i);
+        return `<span>${name} <b class="${n > 0 ? "resistant" : n < 0 ? "vulnerable" : ""}">${n}%</b></span>`;
+      })
+      .join("");
+  }
   function panel(g, view, s, { btn, title, detailTools }) {
+    s.dents = 0;
     const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
     const types = ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
@@ -95,12 +104,7 @@ const FrostCodex = (() => {
             ? "远程 · 直线"
             : "近战 · 扇形";
     const plot = beast ? beast.lore : lore[zone][zone > 2 || role === 4 ? 0 : role];
-    const defenses = FrostArsenal.schools
-      .map((name, i) => {
-        const n = FrostArsenal.resistance(zone, foe, i);
-        return `<span>${name} <b class="${n > 0 ? "resistant" : n < 0 ? "vulnerable" : ""}">${n}%</b></span>`;
-      })
-      .join("");
+    const defenses = resistances(zone, foe);
     title(
       "远征手记　·　敌人图鉴",
       `<div class="tabs codex-zones">${nav}</div>
@@ -115,8 +119,8 @@ const FrostCodex = (() => {
        <p>${technique[1]}</p>
        <div class="resist-strip" title="基础抗性，负值是弱点。玩家的元素穿透会进一步降低火、冰和雷抗。"><small>抗性</small>${defenses}</div>
        <div class="weakness"><b>韧性　${I.limit(foe)}</b>　 <span>破防后承伤 +23%　·　${boss ? "1.66" : "1.25"} 秒</span></div>
-       <small>${foe.vault ? "连续重击，在施法期间击破韧性可以打断守库绝技。" : boss ? "首领不会被击退。抓住破防时机，配合完美闪避后的反击。" : "连击累积韧性伤害，第三击更强。破防时敌人会短暂失衡。"}</small>
-       <div class="pair">${btn("replay:0", "演示攻击") + btn("replay:1", "演示受击", "primary")}</div>
+       <small>${foe.vault ? "连续重击，在施法期间击破韧性可以打断守库绝技。" : boss ? "首领不会被击退。抓住破防时机，配合完美闪避后的反击。" : "第三击更易破防，能令敌人短暂失衡。"} 每卸下一片甲，物抗 −3、元素抗性各 −1，最多三片。</small>
+       <div class="pair">${btn("replay:0", "演示攻击") + btn("replay:1", "演示受击", "primary") + btn("replay:2", "碎甲 0/3")}</div>
        </section>
      </div>`,
       true,
@@ -129,9 +133,42 @@ const FrostCodex = (() => {
   function replay(view, s, impact) {
     const { zone, foe } = details(s);
     const boss = foe.kind === 2;
+    if (impact === 2) {
+      s.dents = (s.dents + 1) % 4;
+      document.querySelector('.codex [data-act="replay:2"]').textContent =
+        s.dents === 3 ? "重装 3/3" : `碎甲 ${s.dents}/3`;
+      document.querySelector(".codex .resist-strip").innerHTML =
+        "<small>抗性</small>" + resistances(zone, foe, s.dents);
+      view.inspection?.study({
+        hp: 1,
+        max: 1,
+        x: 0,
+        z: 0,
+        walk: 0,
+        swing: 0,
+        stun: 0,
+        flash: 0,
+        dash: 0,
+        dents: s.dents,
+        firstBreak: -1,
+      });
+      return;
+    }
     view.inspection?.replay(
       (t) => {
-        const base = { hp: 1, max: 1, x: 0, z: 0, walk: 0, swing: 0, dash: 0, flash: 0, stun: 0 };
+        const base = {
+          hp: 1,
+          max: 1,
+          x: 0,
+          z: 0,
+          walk: 0,
+          swing: 0,
+          dash: 0,
+          flash: 0,
+          stun: 0,
+          dents: s.dents,
+          firstBreak: -1,
+        };
         if (foe.creature && !impact) return { ...base, ...FrostWild.demo(foe.creature, t / 0.966) };
         if (impact) {
           const v = t < 0.44 ? (t - 0.1) / 0.286 : (t - 0.47) / 0.364;

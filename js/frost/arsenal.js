@@ -664,7 +664,10 @@ const FrostArsenal = (() => {
     ][zone];
     if (!base) return 0;
     const bonus = foe.kind === 2 ? 5 : foe.elite ? 4 : foe.kind === 1 ? (school ? 3 : -7) : 0;
-    return base[school] + bonus;
+    // Each lost plate opens a physical gap. Elemental attacks also
+    // benefit, but to a lesser extent. The hit which tore it off has
+    // already been resolved against the previous resistances.
+    return base[school] + bonus - (foe.dents || 0) * (school ? 1 : 3);
   }
   function mitigation(stat, zone, rank, school) {
     const armor = stat.armor;

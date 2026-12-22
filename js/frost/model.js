@@ -150,6 +150,7 @@ const Frost = (() => {
   const capacity = 999999999;
   const combatLog = () => ({
     crits: 0,
+    chips: 0,
     hits: 0,
     blocked: 0,
     dealt: [0, 0, 0, 0],
@@ -194,7 +195,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1208,10 +1209,6 @@ const Frost = (() => {
       if (source === "blade" && stats.leech)
         this.heal(Math.ceil(Math.min(dealt * stats.leech, stats.hp * 0.022)));
       e.hp -= n;
-      if (this.practice && e.hp <= 0) {
-        e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
-        this.practice.downs++;
-      }
       if (
         e.hp > 0 &&
         !e.shield &&
@@ -1235,8 +1232,18 @@ const Frost = (() => {
               ? stats.weapon.force
               : 1);
       const contact = impact.blow(this, e, origin, source, n, crit, school, strain, stroke);
+      if (contact.part !== null) this.tally.chips++;
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
+      // Resolve the last contact against the old suit, then re-fit the
+      // practice target before any follow-up hit can use the old breach.
+      if (this.practice && e.hp <= 0) {
+        e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
+        e.dents = e.breach = 0;
+        e.firstBreak = undefined;
+        e.strain = 0;
+        this.practice.downs++;
+      }
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
         if (e.anchor) this.emit("death", e);

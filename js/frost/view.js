@@ -914,6 +914,14 @@ const FrostView = (() => {
         scene,
         detach,
         turn: (d) => paint(subject.rotation.y + d),
+        study: (sample) => {
+          if (!subject.userData.pose || dragging) return;
+          const angle = subject.rotation.y;
+          detach();
+          this.studio.setSize(canvas.width, canvas.height, false);
+          subject.userData.pose({ ...sample, angle }, 0.76);
+          paint(angle);
+        },
         replay: (sample, duration = 1.42) => {
           if (!subject.userData.pose || dragging) return;
           detach();
@@ -1305,6 +1313,7 @@ const FrostView = (() => {
     event(type, p) {
       const h = this.game.h;
       FrostFX.astral.event(this, type, p);
+      if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       FrostFX.contact.event(this, type, p);
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);

@@ -150,6 +150,7 @@ const FrostSchool = (() => {
       ["最高一击", r.peak],
       ["命中 / 暴击", g.tally.hits + " / " + g.tally.crits],
       ["破防 / 架反", g.breaks + " / " + a.parried],
+      ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
     const dl = drill.querySelector("dl");

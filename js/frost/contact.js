@@ -15,6 +15,9 @@ FrostFX.contact = (() => {
     crystal: gem,
   };
   const school = [null, [0xff4b1a, 0xffc452], gem, [0xae6dff, 0xffe4ff]];
+  // Gleams are authored in the original oblique camera plane. Aim the
+  // plane at the active lens, including shoulder orbit and a photo freeze.
+  const flatten = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.atan2(0.621, 0.784));
   function burst(view, p) {
     const fade = p.source === "sigil" || p.source === "echo" || p.source === "scorch";
     const style = p.defender ? [0xff4131, 0xffdc9d] : school[p.school] || palettes[p.material];
@@ -26,15 +29,18 @@ FrostFX.contact = (() => {
     const s = Math.sin(p.angle),
       c = Math.cos(p.angle);
     const distance = p.boss ? (view.game.zone >= 3 ? 1.34 : 0.652) : 0.298;
-    const lift = p.creature
-      ? [1.16, 0.915, 1.597][p.creature - 1]
-      : p.boss
-        ? view.game.zone >= 3
-          ? 2.47
-          : 1.78
-        : 1.31;
-    const x = p.x - s * distance,
-      z = p.z - c * distance;
+    const joint = Art.plates.position(view, p);
+    const lift =
+      joint?.y ??
+      (p.creature
+        ? [1.16, 0.915, 1.597][p.creature - 1]
+        : p.boss
+          ? view.game.zone >= 3
+            ? 2.47
+            : 1.78
+          : 1.31);
+    const x = joint?.x ?? p.x - s * distance,
+      z = joint?.z ?? p.z - c * distance;
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);
     const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
     const debris = new Strokes();
@@ -64,6 +70,7 @@ FrostFX.contact = (() => {
     const a = mesh.geometry.attributes.position;
     view.timed(mesh, lifetime, (u) => {
       const seconds = u * lifetime;
+      const m = view.camera.matrixWorld.elements;
       for (let i = 0; i < stream.length; i++) {
         const { dx, dy, dz, len, width, life, chip } = stream[i],
           k = i * 4;
@@ -74,19 +81,27 @@ FrostFX.contact = (() => {
         const px = dx * d,
           pz = dz * d,
           py = Math.max(-lift + 0.021, dy * d - 10.9 * t * t);
-        const h = dy - 21.8 * t;
+        const slowing = 1 - d * drag;
+        const vx = dx * slowing,
+          vz = dz * slowing;
+        const h = py <= -lift + 0.021 ? 0 : dy * slowing - 21.8 * t;
         const trail = len * (1 - 0.78 * v);
-        const angle = chip ? seconds * 17 + i : Math.atan2(h * 0.784 - dz * 0.621, dx);
+        const angle = chip
+          ? seconds * 17 + i
+          : Math.atan2(vx * m[4] + h * m[5] + vz * m[6], vx * m[0] + h * m[1] + vz * m[2]);
         const w = width * (1 - v * v);
         const wx = Math.sin(angle) * w,
           wy = -Math.cos(angle) * w;
-        const bx = px - dx * trail * 0.35,
+        const bx = px - vx * trail * 0.35,
           by = py - h * trail * 0.35,
-          bz = pz - dz * trail * 0.35;
+          bz = pz - vz * trail * 0.35;
+        const sx = wx * m[0] + wy * m[4],
+          sy = wx * m[1] + wy * m[5],
+          sz = wx * m[2] + wy * m[6];
         a.setXYZ(k, px, py, pz);
-        a.setXYZ(k + 1, bx + wx, by + wy * 0.784, bz - wy * 0.621);
-        a.setXYZ(k + 2, bx - wx, by - wy * 0.784, bz + wy * 0.621);
-        a.setXYZ(k + 3, px - dx * trail, py - h * trail, pz - dz * trail);
+        a.setXYZ(k + 1, bx + sx, by + sy, bz + sz);
+        a.setXYZ(k + 2, bx - sx, by - sy, bz - sz);
+        a.setXYZ(k + 3, px - vx * trail, py - h * trail, pz - vz * trail);
       }
       a.needsUpdate = true;
       mesh.material.opacity = 1 - u * u;
@@ -111,10 +126,11 @@ FrostFX.contact = (() => {
       );
     }
     const star = gleam.mesh();
-    star.position.set(x, lift, z + 0.125);
+    star.position.set(x, lift, z);
     star.material.depthTest = false;
     star.renderOrder = 6;
     view.timed(star, p.heavy ? 0.193 : 0.142, (u) => {
+      star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(strength * (0.63 + 1.46 * u));
       star.material.opacity = (1 - u) ** 1.46;
     });
