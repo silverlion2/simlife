@@ -184,4 +184,8 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 
 ### Fracturable ornaments
 
-- Each joint carries a removable overlay and independent backing. Rebuild only the ejected shape at the last joint transform. Keep intact parts batched with the skin. The world stores a three-bit mask and derived resistance loss on the enemy for the lifetime of this encounter, independent of the transient reaction and particles. No extra combat random rolls or campaign data.
+- Each joint carries a removable overlay and independent backing. Rebuild only the ejected shape at the last joint transform. Keep intact parts batched with the skin. The world stores a broken-plate count and the first detached side on the enemy for the lifetime of this encounter, independent of the transient reaction and particles. No extra combat random rolls or campaign data.
+
+### Melee contact
+
+- Use one transient melee timeline for simulation, skeletal pose and trail. Store a set of struck actors for this swing only. Test the angular interval traversed by the blade during a substep against live positions and room geometry, with no RNG on a miss. End pending strikes at interruptions, wave and room boundaries. The hit pause does not hold the idle company clock.

@@ -7,6 +7,7 @@ const Frost = (() => {
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
@@ -948,6 +949,7 @@ const Frost = (() => {
       return true;
     }
     spawn() {
+      melee.interrupt(this);
       shots.clear(this);
       this.wave++;
       this.intro = 1;
@@ -1065,6 +1067,7 @@ const Frost = (() => {
       if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
       if (i === 4) {
         fencing.cancel(this);
+        melee.interrupt(this);
         this.art.volley.draw = null;
         this.art.guard = 0;
       } else if (i < 4 && (this.art.held || this.art.guard > 0 || this.art.released > 0.242)) return;
@@ -1121,6 +1124,10 @@ const Frost = (() => {
         if (!this.town) shots.draw(this, id, point, dmg);
         return;
       }
+      if (i === 0 && !this.town) {
+        melee.start(this, id, dmg);
+        return;
+      }
       this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo });
       if (!this.town && i === 2 && this.s.sigil === 1) {
         this.ember = { x: dest.x, z: dest.z, delay: 0.9 };
@@ -1142,43 +1149,23 @@ const Frost = (() => {
           last = e;
         }
         this.art.prime = null;
-      } else if (i < 3) {
-        const sweep = i === 0 && path[0] === 2;
-        if (sweep) {
-          dmg *= 0.9;
-          this.emit("sweep", { x: h.x, z: h.z, r: 3.6, angle: h.angle });
-        }
+      } else if (i === 1 || i === 2) {
         if (i === 2 && path[2] === 3) dmg *= 1.42;
         for (const e of this.enemies) {
           if (
             e.hp <= 0 ||
             e.shield ||
-            distance(e, dest) > [sweep ? 3.6 : 3.15, 5.4, 4][i] + (isDrake(this.zone, e) ? 1.15 : 0)
+            distance(e, dest) > (i === 1 ? 5.4 : 4) + (isDrake(this.zone, e) ? 1.15 : 0)
           )
             continue;
-          if (i === 0 && !sweep && Math.cos(bearing(h, e) - h.angle) < -0.18) continue;
           if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
-          if (i === 0) h.mp = Math.min(100, h.mp + 6 + this.attributes.m.drain);
-          const execute = i === 0 && path[0] === 3 && (e.hp / e.max < 0.35 || (e.breach || 0) > 0);
           this.hit(
             e,
-            dmg * [1, 1.65, 3.9][i] * (execute ? 1.4 : 1),
-            ["blade", "frost", "meteor"][i],
+            dmg * (i === 1 ? 1.65 : 3.9),
+            i === 1 ? "frost" : "meteor",
             dest,
             i === 2 && path[2] === 3 ? 1.6 : 1,
           );
-          if (execute) this.heal(Math.ceil(this.attributes.hp * 0.02));
-          if (i === 0 && e.stun > 0 && this.canShatter) {
-            this.canShatter = false;
-            this.triggerSigil(2, e);
-          }
-        }
-        if (i === 0 && h.combo === 2 && this.s.tide.crest) {
-          const radius = 4.8 + this.s.tide.crest * 0.55;
-          this.emit("tidalCut", { x: h.x, z: h.z, angle: h.angle, r: radius, style: this.s.tide.style });
-          for (const e of this.enemies) {
-            if (e.hp > 0 && distance(h, e) <= radius) this.hit(e, dmg * 0.35 * this.s.tide.crest, "echo");
-          }
         }
       }
     }
@@ -1343,6 +1330,7 @@ const Frost = (() => {
     finish(win) {
       if (this.practice) return;
       if (this.town || this.result) return;
+      melee.interrupt(this);
       shots.clear(this);
       if (win) {
         if (this.trail) {
@@ -1649,9 +1637,12 @@ const Frost = (() => {
         }
         if (this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
         if (x || z) {
-          if (!this.art.aim && !this.art.volley.draw) h.angle = Math.atan2(x, z);
+          const cut = this.art.cut;
+          const active = cut && cut.age < cut.wind + cut.half;
+          if (!this.art.aim && !this.art.volley.draw && !active) h.angle = Math.atan2(x, z);
           h.walk += dt * 12;
-          const n = (this.attributes.speed * dt * (this.art.held ? 0.32 : 1)) / Math.hypot(x, z);
+          const n =
+            (this.attributes.speed * dt * (this.art.held ? 0.32 : active ? 0.491 : 1)) / Math.hypot(x, z);
           this.moveBy(h, x * n, z * n);
         } else h.walk = 0;
       }
@@ -1694,6 +1685,7 @@ const Frost = (() => {
       if (!this.enemies.length) {
         if (this.practice) return;
         if (this.trail) {
+          melee.interrupt(this);
           shots.clear(this);
           trails.clear(this);
         } else if (this.wave === 3) this.finish(true);

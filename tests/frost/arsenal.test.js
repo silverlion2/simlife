@@ -206,7 +206,10 @@ test("a slow weapon hits harder and breaks more guard, a cosmetic finish never c
     const e = g.enemies[0];
     Object.assign(e, { x: 0, z: g.h.z - 1.5, hp: 5000, max: 5000 });
     g.use(0);
-    out.push([e.max - e.hp, e.strain, g.h.cd[0]]);
+    const recovery = g.h.cd[0];
+    assert.equal(e.hp, e.max);
+    for (let k = 0; k < 8; k++) g.step(0.025);
+    out.push([e.max - e.hp, e.strain, recovery]);
     const d = A.estimate(g.attributes, g.s.talents[0]);
     assert(d.min <= out[skin][0] && d.max >= out[skin][0]);
   }

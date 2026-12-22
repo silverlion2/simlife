@@ -1672,6 +1672,112 @@ Art.warrior = (() => {
     thigh.add(shin);
     return { thigh, shin };
   }
+  // The four curled fingers share the weapon's grip frame. Riveted caps
+  // sit on the proximal joints. The leather thumb wraps over from the
+  // other side. A caster instead opens the off hand around its light.
+  function glove(p, d, casting, archer) {
+    const f = new Form();
+    const plated = p.hero || p.boss || p.elite;
+    const metal = p.steel,
+      edge = p.edge;
+    const padding = p.hero ? 0x412526 : p.mage ? 0x291921 : 0x38271d;
+    const skin = p.hero ? 0x765143 : p.mage ? 0x55424a : 0x735543;
+    f.rock(padding, d * 0.068, -0.003, -0.014, 0.119, 0.221, 0.156);
+    f.rock(padding, 0, 0, -0.056, 0.169, 0.214, 0.11);
+    if (plated) {
+      // Gusset of oiled leather over the palm. Two crossed stays join
+      // the side seam under the heel where the guard cannot catch.
+      f.orb(skin, d * 0.018, -0.024, -0.081, 0.176, 0.166, 0.087, 0.113, 0, -d * 0.263);
+      f.orb(padding, d * 0.014, -0.019, -0.099, 0.146, 0.129, 0.072, 0.119, 0, -d * 0.271);
+      for (const k of [-1, 1]) {
+        f.sweep(
+          skin,
+          [
+            [-d * 0.055, 0.037 * k, -0.103, 0.009],
+            [d * 0.014, 0, -0.134, 0.009],
+            [d * 0.078, -0.062 * k, -0.101, 0.008],
+          ],
+          4,
+        );
+        for (let j = 0; j < 5; j++) {
+          const t = (j - 2) * 0.029;
+          f.beam(
+            0xc2976d,
+            [d * (0.035 + t), k * (0.061 - (0.034 * Math.abs(t)) / 0.06), -0.114],
+            [d * (0.041 + t), k * (0.057 - (0.034 * Math.abs(t)) / 0.06), -0.117],
+            0.004,
+          );
+        }
+      }
+      f.rock(edge, d * 0.013, 0, -0.133, 0.032, 0.033, 0.017);
+    }
+    if (plated) {
+      f.rock(metal, d * 0.104, 0, -0.018, 0.061, 0.211, 0.152);
+      f.beam(edge, [d * 0.124, -0.08, -0.024], [d * 0.133, 0.084, -0.029], 0.011);
+    }
+    for (let j = 0; j < 4; j++) {
+      const y = 0.068 - j * 0.046;
+      const r = j === 3 ? 0.018 : 0.0215;
+      const q = j === 3 ? 0.78 : j === 0 ? 0.93 : 1;
+      const loose = casting ? 1 : archer && j < 2 ? 0.399 : 0;
+      const joint = 0.071 + 0.024 * loose;
+      const z = (0.091 + 0.059 * loose) * q;
+      const x = d * (-0.038 + 0.125 * loose);
+      const end = (0.015 + 0.166 * loose) * q;
+      const tip = d * (-0.073 + 0.118 * loose);
+      const gap = (1.62 - j) * loose * 0.022;
+      f.sweep(
+        padding,
+        [
+          [d * 0.083, y, -0.028, r * 1.18],
+          [d * 0.081, y, 0.045, r * 1.16],
+          [d * 0.056, y + gap * 0.38, joint, r * 1.09],
+          [d * 0.015, y + gap * 0.54, z, r],
+          [x, y + gap, z - 0.012, r * 0.94],
+          [tip, y + gap * 1.3, end, r * 0.73],
+        ],
+        6,
+      );
+      f.rock(skin, tip, y + gap * 1.3, end, 0.032, 0.035, 0.029);
+      f.sweep(
+        plated ? metal : skin,
+        [
+          [d * 0.109, y, 0.009, 0.018],
+          [d * 0.102, y, 0.057, 0.022],
+          [d * 0.068, y + gap * 0.38, joint + 0.02, 0.021],
+          [d * 0.035, y + gap * 0.54, z + 0.016, 0.016],
+        ],
+        6,
+      );
+      f.beam(
+        plated ? metal : skin,
+        [d * 0.017, y + gap * 0.54, z + 0.011],
+        [x, y + gap, z + 0.004],
+        0.034,
+        0.021,
+      );
+      if (plated) {
+        f.rock(edge, d * 0.093, y, joint + 0.012, 0.018, 0.016, 0.016);
+        f.rock(edge, d * 0.055, y + gap * 0.42, joint + 0.034, 0.013, 0.015, 0.01);
+        f.beam(edge, [x, y + gap - 0.013, z + 0.016], [x, y + gap + 0.011, z + 0.016], 0.006);
+      }
+    }
+    const top = casting ? 0.143 : 0.096;
+    f.sweep(
+      padding,
+      [
+        [d * 0.023, 0.02, -0.073, 0.035],
+        [-d * 0.063, 0.043, -0.048, 0.038],
+        [-d * 0.093, top, -0.017, 0.033],
+        [-d * 0.086, top, 0.05, 0.029],
+        [-d * 0.058, 0.056, 0.086, 0.018],
+      ],
+      7,
+    );
+    f.rock(plated ? metal : skin, -d * 0.096, top, 0.035, 0.056, 0.055, 0.076, 0.086, d * 0.338);
+    f.rock(skin, -d * 0.061, 0.058, 0.086, 0.043, 0.057, 0.036);
+    return f;
+  }
   function arm(p, d, palm = p, held = p, stand = -1) {
     const { hero, boss, steel, edge, gem, mage, zone } = p;
     const f = new Form(),
@@ -1846,13 +1952,40 @@ Art.warrior = (() => {
     );
     fore.rod(palm.edge, 0, -0.303, 0, 0.215, 0.049, 0.213);
     fore.rod(palm.edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
-    fore.rock(leather, 0, -0.422, 0, 0.219, 0.246, 0.207);
-    if (hero || boss)
-      for (let i = 0; i < 3; i++) fore.box(steel, 0.057 * d, -0.47 + i * 0.052, 0.03, 0.114, 0.043, 0.146);
+    fore.rod(leather, 0, -0.36, 0, 0.157, 0.134, 0.16);
+    fore.rod(palm.edge, 0, -0.348, 0, 0.189, 0.019, 0.188);
+    if (stand !== 6) fore.rock(leather, 0, -0.379, 0, 0.175, 0.154, 0.168);
+    if (hero || boss) {
+      for (const k of [-1, 1]) {
+        fore.sweep(
+          palm.edge,
+          [
+            [k * 0.069, -0.307, 0.081, 0.007],
+            [k * 0.076, -0.212, 0.084, 0.007],
+            [k * 0.086, -0.091, 0.091, 0.007],
+          ],
+          5,
+        );
+        for (let i = 0; i < 3; i++)
+          fore.rock(palm.edge, k * (0.086 + 0.011 * i), -0.267 + i * 0.069, -0.063, 0.022, 0.02, 0.025);
+      }
+      fore.turn(
+        leather,
+        0,
+        -0.34,
+        0,
+        [
+          [0, 0.08],
+          [-0.021, 0.093],
+          [-0.028, 0.087],
+          [-0.042, 0.087],
+        ],
+        1,
+        14,
+      );
+    }
     if (hero) {
       for (let i = 0; i < 3; i++) fore.rod(link, 0, -0.222 + 0.041 * i, 0, 0.259, 0.018, 0.251);
-      fore.rock(palm.steel, 0, -0.419, 0.081, 0.18, 0.202, 0.079);
-      fore.rock(palm.edge, 0, -0.419, 0.122, 0.077, 0.072, 0.041);
       const spur = d * 0.083;
       fore.rock(palm.edge, spur, -0.199, 0, 0.133, 0.16, 0.111);
     }
@@ -1889,8 +2022,40 @@ Art.warrior = (() => {
       Art.attire.shoulders(f, p, d);
       return f.bake();
     }
+    const hand = glove(palm, d, mage && d > 0, hero && held.skin === 3 && d < 0);
     if (stand === 6) {
       Art.attire.hands(fore, palm);
+      fore.rod(black, 0, -0.097, 0, 0.223, 0.015, 0.223);
+      fore.turn(
+        palm.edge,
+        0,
+        0,
+        0,
+        [
+          [-0.063, 0.118],
+          [-0.043, 0.108],
+          [-0.039, 0.105],
+          [-0.039, 0.092],
+          [-0.052, 0.086],
+        ],
+        1,
+        24,
+      );
+      fore.turn(
+        leather,
+        0,
+        0,
+        0,
+        [
+          [-0.041, 0.092],
+          [-0.046, 0.088],
+          [-0.097, 0.099],
+        ],
+        1,
+        24,
+      );
+      fore.hoop(palm.edge, 0, -0.382, 0, 0.088, 0.004, pi / 2, 0, 0, 20);
+      Art.craft.mount(fore.group, hand, 0, -0.428, 0);
       return fore.bake();
     }
     const upper = f.bake(),
@@ -1901,7 +2066,8 @@ Art.warrior = (() => {
     weapon.position.set(hasShield ? 0.066 : 0, -0.428, hasShield ? 0.028 : 0);
     upper.add(lower);
     lower.add(weapon);
-    return { upper, lower, weapon, hasShield };
+    const fist = Art.craft.mount(lower, hand, 0, -0.428, 0);
+    return { upper, lower, weapon, hasShield, fist };
   }
   // The case reuses the actual bind-pose equipment. Keep a single part
   // centered on the spindle while orbiting, even for asymmetric shapes.
@@ -2092,6 +2258,7 @@ Art.warrior = (() => {
       actor.rotation.y = unit.angle;
       body.position.y = -0.017 - Math.abs(step) * 0.068 - 0.11 * dash;
       upper.position.y = breath - 0.029 * thrust;
+      upper.position.z = 0;
       upper.rotation.x =
         unit.stun > 0
           ? 0.22
@@ -2156,7 +2323,11 @@ Art.warrior = (() => {
         }
       }
       if (longarms) longarms(unit, t, run, step, legs, body, head);
-      else if (!studio || unit.showCut) Art.motion.arc(unit, upper, arms[0], p, progress);
+      else if (hero && (unit.cut || unit.showCut)) {
+        const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
+        if (!unit.cut) cut.age = progress * cut.life;
+        Art.longarms.cut(cut, upper, arms, legs, body, head);
+      } else if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       cape.userData.fly(
         t,
@@ -2172,6 +2343,13 @@ Art.warrior = (() => {
         arms[1].upper.rotation.z += q * 0.831;
         arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
+      }
+      // The archer holds the bow in the left hand and hooks the string
+      // with the right. The small shield remains strapped to the forearm.
+      if (hero && kit[0].skin === 3) {
+        arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
+      } else {
+        for (const arm of arms) arm.fist.quaternion.copy(arm.weapon.quaternion);
       }
       armorMotion?.(unit, t);
       if (!hero) Art.plates.pose(actor, unit);

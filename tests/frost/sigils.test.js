@@ -101,21 +101,25 @@ test("ice requires a melee hit before thaw and consumes only one charge per cast
   const { g, e, events } = fight(2);
   g.use(1);
   g.use(0);
+  wait(g, 0.225);
   assert.equal(events.length, 1);
   assert.equal(events[0].index, 2);
   assert.equal(events[0].rank, 2, "court has already been cleared three times");
   assert(e.stun > 0);
   wait(g, 0.5);
   g.use(0);
+  wait(g, 0.225);
   assert.equal(events.length, 1);
   wait(g, 3.6);
   g.use(1);
   wait(g, 0.675);
   g.use(0);
+  wait(g, 0.225);
   assert.equal(events.length, 1);
   wait(g, 3.5);
   g.use(1);
   g.use(0);
+  wait(g, 0.225);
   assert.equal(events.length, 2);
 });
 test("the sea mark demands a real dash dodge, restores mana once and cannot chain from damage immunity", () => {

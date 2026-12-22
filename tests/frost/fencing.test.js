@@ -123,6 +123,8 @@ test("each blade branch changes an actual attack", () => {
   g.combo = 1;
   h.combo = 1;
   g.use(0);
+  assert(!e.scorch);
+  wait(g, 0.22);
   assert(e.scorch);
   const other = g.enemies[1];
   other.x = 0;
@@ -131,16 +133,19 @@ test("each blade branch changes an actual attack", () => {
   const before = other.hp;
   g.lock = e;
   g.use(0);
+  wait(g, 0.22);
   assert.equal(other.hp, before);
   talent(s, 0, 2);
   h.cd[0] = 0;
   g.use(0);
+  wait(g, 0.22);
   assert(other.hp < before);
   talent(s, 0, 3);
   h.hp = 45;
   e.hp = e.max * 0.25;
   h.cd[0] = 0;
   g.use(0);
+  wait(g, 0.22);
   assert(h.hp > 45);
 });
 test("ice ward expires, suction moves enemies and a second frost pulse follows the caster", () => {
@@ -197,6 +202,8 @@ test("chain return, discharge and concentrated strike have distinct damage and m
     if (id === 2) {
       assert(e.mark > 0);
       g.use(0);
+      assert(!a.marks);
+      wait(g, 0.22);
       assert(a.marks > 0);
       assert(g.tally.dealt[3] > before);
       assert(!e.mark);
@@ -301,4 +308,99 @@ test("the tooltips sample the real blade penalty and mastery, and boss drills re
   assert(sweep < before);
   s.discipline.master[0] = 18;
   assert(A.estimate(g.attributes, D.preview(s)).dps > before);
+});
+
+test("the moving edge hits once in cut order in one large step or several tiny ones", () => {
+  const M = require("../../js/frost/melee");
+  for (const size of [0.005, 0.017, 0.2])
+    for (const reverse of [false, true]) {
+      const { g, h, a, events } = scenario(1);
+      const e = g.enemies;
+      const [center, left, right] = e;
+      h.x = h.z = h.angle = 0;
+      Object.assign(center, { x: 0, z: 1.6 });
+      Object.assign(left, { x: -1.67, z: 0.6 });
+      Object.assign(right, { x: 1.67, z: 0.6 });
+      if (reverse) {
+        g.combo = 0.55;
+        h.combo = 0;
+      }
+      g.lock = center;
+      g.use(0);
+      assert(a.cut);
+      assert.equal(g.tally.hits, 0);
+      assert.equal(M.sample(a.cut, a.cut.wind).arc, reverse ? -0 : 0);
+      for (let i = 0; i < Math.ceil(0.5 / size); i++) M.step(g, size);
+      assert(!a.cut);
+      assert.deepEqual(
+        events.filter(([type]) => type === "hit").map(([, p]) => e.indexOf(p.unit)),
+        reverse ? [2, 0, 1] : [1, 0, 2],
+      );
+    }
+});
+test("reach, empty space, obstructions, facing and impact time use current target positions", () => {
+  const M = require("../../js/frost/melee");
+  const delays = [];
+  for (let id = 0; id < 3; id++) {
+    const { g, h, e, a } = scenario(0, id);
+    const before = e.hp;
+    a.valor = 0;
+    h.mp = 1;
+    g.use(0);
+    const { wind } = a.cut;
+    delays.push(wind);
+    M.step(g, wind - 0.001);
+    assert.equal(e.hp, before);
+    assert.equal(a.valor, 0);
+    assert.equal(h.mp, 1);
+    M.step(g, 0.001);
+    assert(e.hp < before && a.valor > 0 && h.mp === 7);
+  }
+  assert(delays[0] < delays[1] && delays[1] < delays[2]);
+  for (const reason of ["far", "back", "wall", "ward", "hidden", "late", "near"]) {
+    const { g, h, e, a } = scenario();
+    a.valor = 0;
+    h.mp = 1;
+    let rolls = 0;
+    g.random = () => {
+      rolls++;
+      return 0.8;
+    };
+    g.use(0);
+    if (reason === "far" || reason === "late") e.z = h.z - 3.2;
+    if (reason === "back") e.z = h.z + 1;
+    if (reason === "wall") {
+      g.trail = {};
+      g.combatFloor = (x, z) => Math.abs(z - 1.45) > 0.16;
+    }
+    if (reason === "ward") e.shield = true;
+    if (reason === "hidden") g.enemies = [];
+    if (reason === "near") e.z = h.z - 3.13;
+    M.step(g, a.cut.wind + 0.001);
+    if (reason === "late") e.z = h.z - 1;
+    M.step(g, 0.6);
+    assert.equal(rolls, reason === "near" ? 2 : 0, reason);
+    assert.equal(a.valor > 0, reason === "near");
+    assert.equal(h.mp, reason === "near" ? 7 : 1);
+  }
+});
+test("guard, dodge, charge, new wave and town cancel a winding blow before it lands", () => {
+  for (const how of ["guard", "roll", "wind", "home", "spawn"]) {
+    const { g, e, h, a } = scenario();
+    g.use(0);
+    assert(a.cut);
+    if (how === "guard") assert(D.guard(g));
+    if (how === "roll") g.use(4);
+    if (how === "wind") assert(D.wind(g));
+    if (how === "home") g.home();
+    if (how === "spawn") {
+      g.enemies = [];
+      g.spawn();
+    }
+    wait(g, 0.25);
+    assert(!g.art.cut, how);
+    assert.equal(e.hp, e.max);
+    assert.equal(g.tally.hits, 0);
+    if (how !== "home") assert(h.cd[0] > 0);
+  }
 });

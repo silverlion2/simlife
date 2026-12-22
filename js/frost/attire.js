@@ -1028,7 +1028,11 @@ Art.attire = (() => {
         boot = new Form();
       shoulders(shoulder, parts[5], d);
       hands(forearm, parts[6]);
-      if (!j) ring(forearm, parts[2]);
+      if (!j) {
+        const seal = new Form();
+        ring(seal, parts[2]);
+        mount(a.fist, seal, 0, 0.428, 0);
+      }
       stride(greaves, parts[11], d, false);
       stride(boot, parts[3], d, true);
       mount(a.upper, shoulder);

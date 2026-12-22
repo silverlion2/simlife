@@ -286,6 +286,13 @@ async function play() {
     await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
     await page.click("#wind");
     await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
+    await page.keyboard.down("4");
+    await page.waitForFunction(() => {
+      const chips = document.querySelector("#drillScore dd:nth-of-type(5)");
+      return parseInt(chips.textContent, 10) >= 3;
+    });
+    await page.keyboard.up("4");
+    await check("shattered-guards");
     await enter("$t", "home");
     await ready();
     assert.equal((await save()).civic.packed, 0);

@@ -317,6 +317,16 @@
         music?.strike(10);
         note(1126, 148, 0.24, "sine", 0.072);
         break;
+      case "backswing":
+        music?.strike(0);
+        note(
+          [395, 281, 133][p.id],
+          p.overhead ? 37 : 62,
+          p.wind + 0.117,
+          "triangle",
+          p.overhead ? 0.116 : 0.067,
+        );
+        break;
       case "drawSteel":
         if (p.id >= 3) music?.strike(p.id === 3 ? 8 : 10);
         note(107, p.id === 4 ? 612 : 345, D.forms[p.id].wind * 0.741, "sine", 0.061);
@@ -2588,21 +2598,28 @@
       requestAnimationFrame(frame);
       return;
     }
+    let actionTime = dt;
     if (!screen && !view.build) {
-      let remaining = view.consume(dt);
+      let remaining = dt;
+      actionTime = 0;
       if (view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
       while (remaining > 0) {
+        // A hit in the middle of a long frame must stop the next substep.
+        // Keep the renderer on the impact pose until the pause ends.
+        remaining = view.consume(remaining);
+        if (remaining <= 0) break;
         if (keys.has("KeyJ") || held === 0) cast(0);
         const step = Math.min(0.025, remaining);
         game.step(step);
+        actionTime += step;
         remaining -= step;
       }
       if (game.result && view.aftermath >= 1.22) show("result");
     }
     if (!screen) {
       if (view.stroll) street.step(view, dt, keys, note);
-      view.draw(dt);
+      view.draw(actionTime);
       if (pc.meter) {
         frameCount++;
         const span = now - frameStart;

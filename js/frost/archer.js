@@ -502,6 +502,7 @@ Art.longarms = (() => {
         );
         resting.lerp(v, reachString);
         reach(main, upper, resting, pole.set(-0.793, -0.604 + 0.813 * reachString, -1.04));
+        main.fist.quaternion.copy(hand).multiply(ready);
         if (reachString > 0.001) {
           // Blend into the actual draw hand, not an idealized location.
           spot.set(leftX, leftY, leftZ);
@@ -548,5 +549,52 @@ Art.longarms = (() => {
       orbit.star.scale.setScalar(1 + 0.056 * Math.sin(t * 3.5) + 0.37 * drawing);
     };
   }
-  return { bow, staff, rig };
+  const upperRest = new T.Quaternion(),
+    foreRest = new T.Quaternion(),
+    restingBlade = new T.Quaternion();
+  const bladePose = new T.Euler(0, 0, 0, "YXZ");
+  // A cut drives the same two arm links as drawing a bow. Stop the hand
+  // at the reachable point and aim the cutting edge about the live wrist.
+  function cut(c, upper, arms, legs, body, head) {
+    const { blend: b, turn, drop, dip, shift, yaw, tilt, phase, x, y, z, clear } = FrostMelee.sample(c);
+    const [main, off] = arms;
+    const high = drop ? Math.max(0, -phase) : 0;
+    const landed = drop ? Math.max(0, phase) : 0;
+    const lean = (0.183 + landed * 0.328 - high * 0.427) * b;
+    upper.rotation.x += lean;
+    upper.rotation.y += turn * b;
+    upper.rotation.z += (c.sign * 0.055 - 0.129 * turn) * b;
+    upper.position.z = shift * b;
+    head.rotation.y -= turn * b * 0.816;
+    head.rotation.x -= lean * 0.717;
+    body.position.y -= dip * b;
+    // The lead knee takes the weight. The shield elbow opens away from
+    // the path of the haft during the follow-through.
+    for (let i = 0; i < 2; i++) {
+      const lead = (i === 0) === c.sign > 0;
+      const t = b * (lead ? 1 : 0.51);
+      legs[i].thigh.rotation.x -= (0.34 + 0.346 * landed) * t;
+      legs[i].shin.rotation.x += (0.43 + 0.294 * landed) * t;
+      legs[i].thigh.rotation.z += (i ? 1 : -1) * b * 0.119;
+    }
+    off.upper.rotation.x += (0.24 + 0.3 * turn + 0.283 * clear) * b;
+    off.upper.rotation.z += (0.324 + 0.32 * Math.max(0, turn)) * b;
+    off.lower.rotation.x += (0.25 + 0.211 * clear) * b;
+    off.weapon.rotation.y += 0.54 * b;
+    upperRest.copy(main.upper.quaternion);
+    foreRest.copy(main.lower.quaternion);
+    restingBlade.copy(main.weapon.quaternion);
+    const handX = -0.187 + 0.411 * Math.sin(yaw) + 0.086 * high;
+    const handY = 1.282 + 0.317 * Math.sin(tilt) + 0.417 * high - 0.16 * landed + 0.397 * clear;
+    const handZ = 0.757 * Math.cos(yaw * 0.809) + shift - 0.224 * high;
+    reach(main, upper, spot.set(handX, handY, handZ), pole.set(-1, -0.73 + 0.582 * high, -0.53));
+    v.set(x, y - body.position.y, z).sub(grip);
+    // Local X is the axe's cutting direction. Align it to the tangent.
+    ready.setFromEuler(bladePose.set(Math.atan2(Math.hypot(v.x, v.z), v.y), Math.atan2(v.x, v.z), 0));
+    main.weapon.quaternion.copy(hand).multiply(ready);
+    main.upper.quaternion.slerp(upperRest, 1 - b);
+    main.lower.quaternion.slerp(foreRest, 1 - b);
+    main.weapon.quaternion.slerp(restingBlade, 1 - b);
+  }
+  return { bow, staff, rig, cut };
 })();

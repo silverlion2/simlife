@@ -450,8 +450,66 @@ FrostFX.blades = (() => {
       m.material.opacity = Math.min(1, a.ice * 2) * 0.701;
     });
   }
+  // A time strip sampled in actor space. The head follows the same wrist
+  // and blade as the skeletal pose, including a left-handed return cut.
+  // Older samples retreat along the edge and lose incandescence.
+  function slash(v, cut) {
+    const h = v.game.h;
+    const sweep = new Strokes();
+    const width = cut.overhead ? 0.19 : 0.131;
+    const color = cut.id === 2 ? 0xff8f24 : cut.id === 1 ? 0xffb633 : 0xffdc82;
+    const rows = v.quality === "fast" ? 22 : 36;
+    const silk = [
+      [0.43, ember, 0],
+      [0.694, ember, 0.091],
+      [0.847, color, 0.226],
+      [0.972, color, 0.68],
+      [1, pearl, 1],
+      [1.019, color, 0.79],
+      [1.052, ember, 0.312],
+      [1.156, ember, 0.03],
+      [1.19, color, 0.287],
+      [1.202, pearl, 0.572],
+      [1.211, color, 0.57],
+      [1.255, ember, 0.068],
+      [1.329, ember, 0],
+    ];
+    sweep.band(rows, silk, () => [0, 0, 0]);
+    const mesh = sweep.mesh();
+    mesh.frustumCulled = false;
+    mesh.rotation.y = cut.angle;
+    const { position: pos, color: rgba } = mesh.geometry.attributes;
+    const start = cut.wind - cut.half,
+      end = cut.wind + cut.half,
+      lag = Math.min(cut.life - end, width);
+    v.timed(mesh, cut.life + 0.122, () => {
+      mesh.visible = v.game.art.cut === cut && cut.age >= start && cut.age < end + lag;
+      if (!mesh.visible) return;
+      mesh.position.set(h.x, 0, h.z);
+      const tip = Math.min(cut.age, end),
+        tail = Math.max(start, cut.age - lag);
+      const fading = Math.max(0, 1 - (cut.age - tip) / lag);
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows,
+          age = tail + (tip - tail) * t;
+        const { x, y, z, phase } = FrostMelee.sample(cut, age);
+        const fade = (1 - 0.841 * Math.abs(phase) ** 5) * fading * (0.07 + 0.93 * t) * Math.min(t * 6, 1);
+        for (let k = 0; k < silk.length; k++) {
+          const i = j * silk.length + k;
+          const [radius, , alpha] = silk[k];
+          const r = radius + (cut.wide && radius > 1.18 ? 0.157 : 0);
+          const wave = radius > 1.17 ? 0.022 * Math.sin(phase * 15 + cut.id) : 0;
+          pos.setXYZ(i, x * r, Math.max(0.086, 1.262 + (y - 1.262) * r + wave), z * r);
+          rgba.setW(i, alpha * fade);
+        }
+      }
+      pos.needsUpdate = rgba.needsUpdate = true;
+    });
+  }
   function event(v, type, p) {
     switch (type) {
+      case "backswing":
+        return slash(v, p);
       case "drawSteel":
         return wind(v, p);
       case "guard":

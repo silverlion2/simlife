@@ -3,6 +3,7 @@
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
+  const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
   const cost = 35,
@@ -147,6 +148,7 @@ const FrostFencing = (() => {
   const state = () => ({
     prime: /** @type {any} */ (null),
     volley: B.state(),
+    cut: /** @type {ReturnType<typeof melee.start>|null} */ (null),
     valor: cost,
     guard: 0,
     recoil: 0,
@@ -182,6 +184,7 @@ const FrostFencing = (() => {
       h = g.h;
     if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
     h.angle = direction(g, point);
+    melee.interrupt(g);
     a.volley.draw = null;
     a.guard = brace;
     a.defense = recovery;
@@ -226,6 +229,7 @@ const FrostFencing = (() => {
       g.say("战意不足 · 普攻命中或架挡来积攒");
       return false;
     }
+    melee.interrupt(g);
     a.volley.draw = null;
     a.aim = point;
     a.held = true;
@@ -262,6 +266,7 @@ const FrostFencing = (() => {
   }
   function pose(g) {
     const a = g.art;
+    if (a.cut) return { ...g.h, cut: a.cut, cast: 0, combo: a.cut.combo, swing: 0, angle: a.cut.angle };
     if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) return g.h;
     return {
       ...g.h,
@@ -398,7 +403,10 @@ const FrostFencing = (() => {
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
     if (!a.ice) a.barrier = 0;
-    if (!g.town) B.step(g, dt);
+    if (!g.town) {
+      melee.step(g, dt);
+      B.step(g, dt);
+    }
     if (a.held) {
       a.elapsed += dt;
       if (a.aim || g.move.x || g.move.z || g.sight) h.angle = direction(g, a.aim);

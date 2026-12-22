@@ -302,6 +302,7 @@ const FrostBallistics = (() => {
     unleash,
     step,
     offsets,
+    line,
   };
 })();
 if (typeof module !== "undefined") module.exports = FrostBallistics;

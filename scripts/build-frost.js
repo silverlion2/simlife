@@ -31,6 +31,7 @@ const files = [
     "civic",
     "company",
     "ballistics",
+    "melee",
     "chase",
     "fencing",
     "kits",
