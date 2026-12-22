@@ -1,7 +1,24 @@
 /* The sea chart and the captain's log */
-:root {
-  --sea-map: url("../assets/frost/atlas.png");
-  --return-art: url("../assets/frost/return.png");
+/* Keep multi-megabyte embedded PNGs out of computed custom properties.
+   A browser can discard an otherwise valid declaration when expanding var(). */
+:is(.chart-art, .chart-town, .passage, .log-intro, .ruin-map, .sunbreak, .acknowledge) {
+  position: relative;
+  isolation: isolate;
+  background-position: center;
+  background-size: cover;
+  background-image: url("../assets/frost/atlas.png");
+}
+:is(.sunbreak, .acknowledge) {
+  background-image: url("../assets/frost/return.png");
+}
+:is(.chart-art, .chart-town, .passage, .log-intro, .ruin-map, .sunbreak, .acknowledge)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--paper-wash);
 }
 #chart,
 #routeChart,
@@ -128,9 +145,8 @@
 .chart-art {
   position: relative;
   aspect-ratio: 1586/992;
-  background:
-    linear-gradient(180deg, #07152200 27%, #0b151926 60%, #02131a40),
-    var(--sea-map) center/cover;
+  --paper-wash: linear-gradient(180deg, #07152200 27%, #0b151926 60%, #02131a40);
+
   box-shadow:
     0 0 0 1px #96744a,
     0 0 0 3px #0a0b10,
@@ -349,9 +365,9 @@
   justify-content: end;
   flex-direction: column;
   padding: 18px 16px;
-  background:
-    linear-gradient(0deg, #0b131bfa, #111b2444 85%),
-    var(--sea-map) 0% 85%/195%;
+  --paper-wash: linear-gradient(0deg, #0b131bfa, #111b2444 85%);
+  background-position: 0% 85%;
+  background-size: 195%;
   text-shadow: 0 1px 4px #02070b;
 }
 #content .captains-log > p {
@@ -448,9 +464,8 @@
   border-left: 3px solid #d19e5b;
   padding: 9px 18px;
   margin-bottom: 9px;
-  background:
-    linear-gradient(90deg, #0d1723fa 5%, #141622ca),
-    var(--sea-map) center 58% / cover;
+  --paper-wash: linear-gradient(90deg, #0d1723fa 5%, #141622ca);
+  background-position: center 58%;
 }
 .log-entry {
   display: grid;
@@ -497,9 +512,8 @@
   grid-template-rows: repeat(3, 1fr);
   aspect-ratio: 1;
   gap: 10%;
-  background:
-    linear-gradient(#061322d1, #08121ec7),
-    var(--sea-map) center/cover;
+  --paper-wash: linear-gradient(#061322d1, #08121ec7);
+
   border: 1px solid #716044;
   outline: 1px solid #846f4880;
   outline-offset: -6px;
@@ -660,9 +674,8 @@
   justify-content: flex-end;
   min-height: 222px;
   aspect-ratio: 2.15;
-  background:
-    linear-gradient(0deg, #050a14ed 0%, transparent 42%),
-    var(--return-art) center 34% / cover;
+  --paper-wash: linear-gradient(0deg, #050a14ed 0%, transparent 42%);
+  background-position: center 34%;
   padding: 17px 22px;
   border: 1px solid #9c7447;
 }
@@ -681,9 +694,8 @@
 }
 .acknowledge {
   padding: 32px 23px;
-  background:
-    linear-gradient(#0d1521b5, #0c1421 63%),
-    var(--return-art) center top/cover;
+  --paper-wash: linear-gradient(#0d1521b5, #0c1421 63%);
+  background-position: center top;
 }
 #content .acknowledge h2 {
   font-size: 27px;

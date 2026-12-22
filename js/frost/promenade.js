@@ -1,0 +1,491 @@
+"use strict";
+// A street visit is local camera state. The avatar, combat camera, building
+// cursor and excursion timers are independent of the person walking here.
+const FrostPromenade = (() => {
+  const P = FrostFootways,
+    T = THREE,
+    C = FrostCivic,
+    N = FrostNeighbors;
+  function survey(view) {
+    const map = P.make();
+    for (const b of view.game.s.buildings) {
+      const { x, z } = Frost.plots[b.site];
+      map.block(x, z, 1.78, 1.74);
+    }
+    const gate = Frost.portal;
+    map.block(gate.x, gate.z, 1.18, 0.487);
+    const skip = new Set([view.water?.sea, view.gate.userData.rotor, view.people, view.machines]);
+    function add(o) {
+      if (skip.has(o)) return;
+      if (o.isMesh && o.material.depthWrite && !o.material.transparent && !o.material.alphaTest) {
+        const g = o.geometry;
+        map.mesh(g.attributes.position.array, g.index?.array, o.matrixWorld.elements);
+      }
+      for (const child of o.children) add(child);
+    }
+    view.landscape.updateWorldMatrix(true, true);
+    add(view.landscape);
+    if (view.standard) {
+      view.standard.updateWorldMatrix(true, true);
+      add(view.standard);
+    }
+    return map.finish();
+  }
+
+  const $ = (q) => document.getElementById(q);
+  const clamp = Frost.clamp,
+    skies = ["暮色", "晴昼", "月夜"];
+  const cabs = { water: "水桶", food: "餐食", wheat: "小麦", cloth: "布匹", goods: "货物" };
+  function aim(view, x, y, z, yaw, pitch) {
+    const w = view.stroll;
+    if (!w) return;
+    Object.assign(w, P.nearest(w.grid, x, z), {
+      yaw,
+      pitch,
+      bob: 0,
+      pace: 0,
+      interest: null,
+      drag: null,
+      focus: null,
+      fov: 61,
+    });
+    w.camera.position.y = y + P.floor(w.x, w.z);
+    w.fresh = true;
+  }
+  function lookout(view, step = 1) {
+    const w = view.stroll;
+    w.place = (w.place + step + P.lookouts.length) % P.lookouts.length;
+    const [, x, z, yaw, pitch] = P.lookouts[w.place];
+    aim(view, x, 1.816, z, yaw, pitch);
+  }
+  function visit(view) {
+    const w = view.stroll;
+    const people = view.people.children.filter((p) => p.userData.neighbor != null);
+    const current = people.findIndex((p) => p.userData.neighbor === (w.interest?.neighbor ?? w.last));
+    const next = people[(current + 1) % people.length],
+      p = next.position;
+    const x = p.x * 0.215,
+      z = p.z + 1.941;
+    w.last = next.userData.neighbor;
+    const h = 1.533 * next.scale.y;
+    aim(view, x, 1.816, z, Math.atan2(x - p.x, z - p.z), Math.atan2(h - 2.038, 2.22));
+  }
+  function start(view) {
+    if (view.stroll || !view.build || !view.game.town) return;
+    const camera = new T.PerspectiveCamera(61, view.w / view.h, 0.058, 176);
+    camera.rotation.order = "YXZ";
+    const fjord = Art.fjord();
+    const { near, far } = view.scene.fog;
+    const base = {
+      near,
+      far,
+      mood: view.mood,
+      sky: view.scene.background,
+      visible: view.landscape.visible,
+      pixel: view.gl.getPixelRatio(),
+      vantage: view.vantage,
+    };
+    const w = (view.stroll = {
+      camera,
+      fjord,
+      base,
+      grid: survey(view),
+      place: 0,
+      last: -1,
+      hidden: false,
+      focus: "",
+      age: 0,
+      travel: 0,
+      cool: 0,
+      nextBell: 6,
+      nextSurf: 2.5,
+      nextHammer: 1.08,
+    });
+    w.plan = view.planSignature;
+    view.vantage = 0;
+    view.scene.add(fjord);
+    view.scene.fog.near = 6.75;
+    view.scene.fog.far = 47.5;
+    view.scene.background = view.scene.fog.color;
+    view.landscape.visible = true;
+    view.hero.visible = view.ring.visible = view.weather.visible = false;
+    if (view.backdrop) view.backdrop.hidden = true;
+    view.gl.shadowMap.needsUpdate = true;
+    view.ctx.clearRect(0, 0, view.w, view.h);
+    if (view.software) view.gl.setPixelRatio(Math.min(base.pixel, Math.sqrt(1e6 / (view.w * view.h))));
+    $("game").classList.add("street");
+    $("strollHud").hidden = false;
+    $("buildHud").hidden = true;
+    $("world").style.cursor = "grab";
+    lookout(view, 0);
+  }
+  function stop(view) {
+    const w = view.stroll;
+    if (!w) return;
+    const { base } = w;
+    release(view, w.drag);
+    Art.release(w.fjord);
+    view.stroll = null;
+    view.scene.fog.near = base.near;
+    view.scene.fog.far = base.far;
+    view.scene.background = base.sky;
+    view.landscape.visible = base.visible;
+    view.vantage = base.vantage;
+    view.cityLight(base.mood);
+    if (view.water) {
+      view.water.key = null;
+      view.water.reflection.perspectiveSea.value = 0;
+    }
+    if (view.backdrop) view.backdrop.hidden = false;
+    if (view.software) view.gl.setPixelRatio(base.pixel);
+    for (const person of view.people.children) person.visible = true;
+    $("strollHud").hidden = true;
+    $("buildHud").hidden = !view.build;
+    $("game").classList.remove("street");
+    $("world").style.cursor = "";
+    view.cameraStep(1);
+  }
+  function rotate(w, dx, dy) {
+    w.yaw = (w.yaw - dx) % (2 * Math.PI);
+    w.pitch = clamp(w.pitch - dy, -1.21, 1.32);
+    w.fresh = true;
+  }
+  function press(view, e) {
+    if (e.button !== 0 && e.button !== 2) return;
+    e.preventDefault();
+    view.stroll.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    $("world").setPointerCapture(e.pointerId);
+    $("world").style.cursor = "grabbing";
+  }
+  function drag(view, e) {
+    const w = view.stroll,
+      d = w.drag;
+    if (e.pointerId !== d?.id) return;
+    const scale = (0.00377 * w.fov) / 61;
+    rotate(w, scale * (e.clientX - d.x), scale * (e.clientY - d.y));
+    d.x = e.clientX;
+    d.y = e.clientY;
+  }
+  function release(view, d) {
+    if (!d || !view.stroll) return;
+    const el = $("world");
+    if (el.hasPointerCapture(d.id)) el.releasePointerCapture(d.id);
+    view.stroll.drag = null;
+    el.style.cursor = "grab";
+  }
+  function focus(view) {
+    const w = view.stroll,
+      s = view.game.s;
+    const fx = -Math.sin(w.yaw),
+      fz = -Math.cos(w.yaw);
+    let best = null,
+      win = Infinity;
+    function trySpot(p, hit, radius, bias = 0, offset = 0.33) {
+      const x = p.x - w.x,
+        z = p.z - w.z,
+        d = Math.hypot(x, z);
+      if (d > radius || d < 0.228) return;
+      const dot = (x * fx + z * fz) / d;
+      if (dot < Math.cos((0.69 * w.fov) / 61 + 0.109)) return;
+      const merit = d * 0.46 + (1 - dot) * 4 + bias;
+      if (merit >= win || !P.visible(w.grid, w, p, offset)) return;
+      best = hit;
+      win = merit;
+    }
+    for (const person of view.people.children) {
+      if (!person.visible) continue;
+      const { neighbor, delivery } = person.userData;
+      if (neighbor != null) trySpot(person.position, { neighbor }, 3.726, -1.06);
+      else if (delivery) trySpot(person.position, { delivery }, 3.3, 0.33);
+    }
+    trySpot(Frost.portal, { gate: true }, 5.29, -0.2, 1.97);
+    if (w.z < -16.8) trySpot({ x: 0, z: -32.281 }, { beacon: true }, 16.04, 0, 6.11);
+    if (w.x > 15 && Math.abs(w.z - 0.614) < 4.23)
+      trySpot({ x: 26.49, z: 0.614 }, { ship: true }, 11.86, 0, 8.2);
+    for (const b of s.buildings) trySpot(Frost.plots[b.site], { site: b.site }, 7.12, 0.15, 3.87);
+    return best;
+  }
+  const streets = (w) => {
+    if (Math.abs(w.x) > 17.7) return w.x > 0 ? "东港船台" : "西港堤岸";
+    if (w.z < -16.62) return "灯塔栈道";
+    if (w.z > 19.32) return "南湾观潮";
+    if (Math.abs(w.x) > 4.35) return w.x > 0 ? "东岸工坊" : "西岸市巷";
+    return w.z < -9 ? "北门拱廊" : w.z < 2.57 ? "议事广场" : "灯市长街";
+  };
+  function prompt(view) {
+    const { stroll: w, game: g } = view,
+      { s } = g,
+      p = w.interest;
+    if (!p) return "";
+    let label = "",
+      detail = "",
+      portrait = "",
+      button = "查看";
+    if (p.neighbor != null) {
+      const i = p.neighbor,
+        r = N.residents[i],
+        job = N.mission(s, i);
+      portrait = FrostFolk.avatar(i);
+      label = r.name + "　·　" + r.job;
+      detail = !s.civic.open ? "初访霜港 · 签署开市令" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
+      button = "交谈";
+    } else if (p.delivery) {
+      const { kind, from, to } = p.delivery;
+      label = "配送车　·　" + (cabs[kind] || "物资");
+      detail = C.key(from) + " → " + C.key(to);
+      button = "查路线";
+    } else if (p.gate) {
+      label = "裂隙之门";
+      detail = "准备武器和军需，前往 3D 秘境。";
+      button = "选副本";
+    } else if (p.ship) {
+      label = s.saga.ship ? "远征旗舰" : "东港船坞";
+      detail = "航海图 · 查看归航进度";
+      button = "看海图";
+    } else if (p.beacon) {
+      label = "北港灯塔";
+      detail = s.tide.tower ? "灯塔 Lv." + s.tide.tower + "　·　风暴海域" : "点亮灯塔，引导船队归航。";
+      button = "看航路";
+    } else {
+      const b = s.buildings.find((b) => b.site === p.site);
+      if (!b) return "";
+      label = Frost.plans[b.type].name + "　Lv." + b.level;
+      const extra = !s.civic.open
+        ? "尚未开市"
+        : b.type === 2
+          ? C.homes[C.band(b)] + " · 安居 " + (b.standing || 0) + "/15"
+          : b.type >= 8
+            ? C.priority[C.status(b)]
+            : s.civic.paving[b.site]
+              ? "石板路"
+              : "土路";
+      detail = C.key(p.site) + "　·　" + extra;
+      button = b.type === 2 ? "查民情" : "管理";
+    }
+    return `${portrait}<span><strong>${label}</strong><small>${detail}</small></span><em><kbd>E</kbd> ${button}</em>`;
+  }
+  function map(view) {
+    const w = view.stroll,
+      team = view.people;
+    const ctx = $("harborRose").getContext("2d");
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, 154, 154);
+    ctx.save();
+    ctx.translate(77, 77);
+    ctx.scale(2.23, 2.23);
+    const line = (x, z, X, Z) => {
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      ctx.lineTo(X, Z);
+      ctx.stroke();
+    };
+    const disc = (x, z, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, z, r, 0, 2 * Math.PI);
+      ctx.fill();
+    };
+    const island = "#6d6750";
+    ctx.fillStyle = island;
+    ctx.fillRect(-19.64, -21.07, 39.28, 42.14);
+    ctx.fillRect(-1.89, -27.82, 3.78, 55.64);
+    for (const z of P.berths) ctx.fillRect(-24, z - 0.83, 48, 1.66);
+    ctx.strokeStyle = "#ac966799";
+    ctx.lineWidth = 0.62;
+    for (const x of [-11.4, 0, 11.4]) line(x, -20, x, 20);
+    for (const z of [-9.55, -2.03, 5.39, 12.97]) line(-19, z, 19, z);
+    ctx.lineWidth = 0.47;
+    ctx.strokeStyle = "#d1b987a6";
+    for (const b of view.game.s.buildings) {
+      const { x, z } = Frost.plots[b.site];
+      ctx.fillStyle = b.site === w.interest?.site ? "#ffdc8a" : b.type === 2 ? "#494437" : "#3a3228";
+      ctx.fillRect(x - 2.44, z - 2.39, 4.88, 4.78);
+      ctx.strokeRect(x - 2.44, z - 2.39, 4.88, 4.78);
+    }
+    for (const p of team.children) {
+      const i = p.userData.neighbor;
+      if (i == null) continue;
+      disc(p.position.x, p.position.z, 1.12, "#2d2b24");
+      disc(p.position.x, p.position.z, 0.81, N.ready(view.game.s, i) ? "#ffdc76" : "#bcdfc0");
+    }
+    disc(Frost.portal.x, Frost.portal.z, 1.34, "#43d6ff");
+    ctx.translate(w.x, w.z);
+    ctx.rotate(-w.yaw);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 8.5, ((-90 - w.fov * 0.71) * Math.PI) / 180, ((-90 + w.fov * 0.71) * Math.PI) / 180);
+    ctx.closePath();
+    ctx.fillStyle = "#ffe7a04a";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -3.62);
+    ctx.lineTo(1.87, 1.57);
+    ctx.lineTo(0, 0.73);
+    ctx.lineTo(-1.87, 1.57);
+    ctx.closePath();
+    ctx.strokeStyle = "#38250c";
+    ctx.lineWidth = 0.91;
+    ctx.stroke();
+    ctx.fillStyle = "#ffda7a";
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#d3b576";
+    ctx.fillStyle = "#ffe8ac";
+    for (let i = 0; i < 60; i++) {
+      const a = (Math.PI * i) / 30,
+        x = Math.sin(a),
+        z = -Math.cos(a);
+      const r = i % 5 === 0 ? 62 : 64.5;
+      ctx.lineWidth = i % 5 === 0 ? 1.13 : 0.816;
+      line(77 + r * x, 77 + r * z, 77 + 67 * x, 77 + 67 * z);
+    }
+    ctx.font = "bold 11px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText("N", 77, 10);
+  }
+  function display(view, dt) {
+    const w = view.stroll,
+      c = view.game.s.civic;
+    $("strollHud").hidden = w.hidden;
+    if (w.hidden) return;
+    const focusText = prompt(view);
+    if (w.focus !== focusText) {
+      $("strollAct").innerHTML = focusText;
+      $("strollAct").hidden = !focusText;
+      w.focus = focusText;
+    }
+    w.redraw = (w.redraw || 0) - dt;
+    if (w.redraw <= 0 || w.fresh) {
+      const line = [
+        streets(w),
+        c.open ? C.seasons[C.season(c)] + " " + (c.day + 1) + " 日" : "霜港城",
+        skies[view.mood],
+        w.fov,
+      ];
+      const text = line.join("/");
+      if (text !== w.calendar) {
+        $("streetTitle").textContent = line[0];
+        $("streetDay").textContent = line[1] + " · " + line[3] + "°";
+        $("streetLight").textContent = line[2];
+        w.calendar = text;
+      }
+      map(view);
+      w.redraw = 0.078;
+    }
+    w.fresh = false;
+  }
+  function step(view, dt, keys, note) {
+    const w = view.stroll;
+    const k = (code) => +keys.has(code);
+    const speed = k("ShiftLeft") || k("ShiftRight") ? 5.771 : 3.094;
+    const a = k("KeyD") - k("KeyA"),
+      b = k("KeyW") - k("KeyS");
+    const turn = k("ArrowRight") - k("ArrowLeft"),
+      tilt = k("ArrowDown") - k("ArrowUp");
+    if (turn || tilt) rotate(w, turn * dt * 1.83, tilt * dt * 1.191);
+    const run = Math.hypot(a, b);
+    let dist = 0;
+    if (run) {
+      const sn = Math.sin(w.yaw),
+        cs = Math.cos(w.yaw);
+      dist = P.move(
+        w.grid,
+        w,
+        ((a * cs - b * sn) * speed * dt) / run,
+        ((-b * cs - a * sn) * speed * dt) / run,
+      );
+    }
+    const step = dist > 0.0002;
+    w.pace += (+step - w.pace) * Math.min(1, dt * 12);
+    w.travel += dist;
+    w.bob += dist * 4.087;
+    if (note) {
+      w.nextSurf -= dt;
+      w.nextHammer -= dt;
+      w.nextBell -= dt;
+      const pier = Math.abs(w.x) > 17.45 || Math.abs(w.z) > 20.28;
+      if (w.travel > 0.823) {
+        w.travel %= 0.823;
+        note(pier ? 152 : 108, pier ? 61 : 36, 0.114, "triangle", 0.073);
+        note(pier ? 393 : 562, pier ? 171 : 242, 0.067, "triangle", 0.025, 0.022);
+      }
+      if (w.nextSurf < 0) {
+        w.nextSurf = 4 + Math.random() * 4;
+        if (pier) {
+          const n = 893 + Math.random() * 200;
+          note(n, n * 1.53, 0.21, "sine", 0.018);
+          note(n * 1.51, n * 0.76, 0.592, "sine", 0.016, 0.179);
+        }
+      }
+      if (w.nextBell < 0) {
+        w.nextBell = 15.2;
+        const density = 1 / (1 + 0.087 * Math.hypot(w.x, w.z + 11));
+        for (const h of [0, 0.651])
+          for (const q of [376, 763, 1142]) note(q, q * 0.995, 2.18, "sine", density * 0.022, h);
+      }
+      if (w.nextHammer < 0) {
+        w.nextHammer = 2.73;
+        const p = Frost.plots[view.game.s.buildings.find((b) => b.type === 1).site];
+        const volume = 0.057 * clamp(1 - Math.hypot(p.x - w.x, p.z - w.z) / 9, 0, 1);
+        if (volume > 0)
+          for (const h of [0, 0.382]) {
+            note(151, 74, 0.094, "triangle", volume, h);
+            note(1477, 1341, 0.615, "sine", volume * 0.582, h);
+            note(3145, 3136, 0.312, "sine", volume * 0.312, h);
+          }
+      }
+    }
+  }
+  function draw(view, dt) {
+    const w = view.stroll,
+      t = view.t,
+      cam = w.camera;
+    if (w.plan !== view.planSignature) {
+      w.grid = survey(view);
+      Object.assign(w, P.nearest(w.grid, w.x, w.z));
+      w.plan = view.planSignature;
+      w.interest = null;
+      w.fresh = true;
+    }
+    // Constrain head movement and disable walk sway for reduced motion.
+    const sway = view.feedback ? w.pace : 0;
+    const eye = 1.816 + P.floor(w.x, w.z) + sway * 0.023 * Math.cos(2 * w.bob);
+    w.age += dt;
+    cam.position.set(w.x, eye, w.z);
+    cam.rotation.set(w.pitch, w.yaw, sway * Math.sin(w.bob) * 0.006, "YXZ");
+    cam.aspect = view.w / view.h;
+    cam.fov = w.fov;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    view.scene.background = view.scene.fog.color;
+    view.landscape.visible = true;
+    view.hero.visible = view.ring.visible = view.weather.visible = false;
+    if (view.standard) view.standard.scale.setScalar(1);
+    for (const m of view.houses.children) m.visible = true;
+    for (const obj of [view.gate.userData.rotor, view.people, view.machines])
+      if (obj.parent !== view.scene) view.scene.add(obj);
+    for (const hub of view.machines.children) hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
+    for (const smoke of view.chimneys.children) smoke.userData.advance(t, cam);
+    view.gate.userData.spin(t);
+    if (view.beam) {
+      view.beam.visible = true;
+      view.beam.rotation.y = -1.19 + t * 0.397;
+    }
+    view.seaTime.value = t;
+    view.light.intensity = [2.11, 0.83, 3.08][view.mood];
+    view.light.position.set(w.x, eye + 0.54, w.z);
+    view.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * view.lampScale;
+    view.gateLight.intensity = 32 + 5 * Math.sin(t * 2);
+    w.fjord.userData.advance(t, view.mood);
+    view.people.userData.walk(t, w, dt);
+    w.interest = focus(view);
+    Art.reflectChannel(view);
+    view.gl.render(view.scene, cam);
+    display(view, dt);
+  }
+  function zoom(w, amount) {
+    w.fov = amount === 0 ? 61 : clamp(w.fov + amount, 29, 79);
+    w.fresh = true;
+  }
+  return { survey, start, stop, draw, step, rotate, drag, press, release, lookout, visit, streets, zoom };
+})();

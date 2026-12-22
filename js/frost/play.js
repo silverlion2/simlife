@@ -20,7 +20,8 @@
     guild = FrostGuild.state(),
     camp = FrostCamp.state(),
     school = FrostSchool.state(),
-    D = FrostFencing;
+    D = FrostFencing,
+    street = FrostPromenade;
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
     T = FrostTrail;
@@ -886,6 +887,7 @@
     }
   }
   function clearInput() {
+    if (view?.stroll) street.release(view, view.stroll.drag);
     keys.clear();
     mouse = null;
     request = -1;
@@ -907,6 +909,7 @@
     el.content.innerHTML = "";
     el.hud.inert = false;
     $("#buildHud").inert = false;
+    $("#strollHud").inert = false;
     last = performance.now();
     save();
     hud();
@@ -931,6 +934,7 @@
     $("#sight").textContent = n ? "返回地块" : "城市观景";
     $("#plotTip").hidden = !!n;
     $("#streetPlan").hidden = !!n;
+    $("#streetWalk").hidden = !!n;
     $("#portOffice").hidden = !!n;
     $("#landmarks").hidden = !n;
     $("#cameraTools").hidden = !n;
@@ -938,14 +942,17 @@
     cameraInfo();
   }
   async function photograph() {
-    const button = $("#photograph");
-    if (!view.vantage || button.disabled) return;
+    const walking = view.stroll;
+    const button = walking ? $('[data-act="street:snap"]') : $("#photograph");
+    if ((!view.vantage && !walking) || button.disabled) return;
+    const original = button.innerHTML;
     button.disabled = true;
     button.textContent = "正在渲染";
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (!view.vantage) return;
-      const title = "霜港-" + views[view.vantage] + "-" + skies[view.mood] + ".png";
+      if (walking ? view.stroll !== walking : !view.vantage) return;
+      const title =
+        "霜港-" + (walking ? street.streets(walking) : views[view.vantage]) + "-" + skies[view.mood] + ".png";
       const blob = await view.photograph();
       const a = document.createElement("a");
       const url = URL.createObjectURL(blob);
@@ -958,11 +965,12 @@
       say("风景导出失败，请降低画质后重试");
     } finally {
       button.disabled = false;
-      button.textContent = "保存风景";
+      button.innerHTML = original;
     }
   }
   function buildMode(flag) {
     if (!game.town) return;
+    if (view.stroll) street.stop(view);
     view.build = flag;
     $("#game").classList.toggle("planning", flag);
     viewpoint(0);
@@ -1044,7 +1052,7 @@
       buildMode(false);
     if (name === "civic") {
       if (view.vantage) buildMode(false);
-      if (!s.civic.open) Object.assign(guild, FrostGuild.state());
+      if (!s.civic.open && !view.stroll) Object.assign(guild, FrostGuild.state());
       if (origin >= 0) Object.assign(guild, { site: origin, tab: 0 });
       else if (!s.civic.open || plots[guild.site].need > game.hall)
         guild.site = s.buildings.find((b) => b.type === 2)?.site ?? s.buildings[0].site;
@@ -1096,11 +1104,13 @@
     music?.sync(game, screen);
     el.hud.inert = true;
     $("#buildHud").inert = true;
+    $("#strollHud").inert = true;
     display();
     el.content.scrollTop = 0;
     el.win.querySelector("button:not([hidden]):not([disabled])")?.focus({ preventScroll: true });
   }
   function changeScene() {
+    if (view.stroll) street.stop(view);
     view.build = false;
     view.vantage = 0;
     el.hud.hidden = false;
@@ -1128,6 +1138,52 @@
     toggle.setAttribute("aria-label", toggle.title);
     el.content.scrollTop = 0;
     toggle.focus({ preventScroll: true });
+  }
+  function walkAction(cmd) {
+    const w = view.stroll;
+    if (screen || !w) return;
+    if (cmd === "leave") {
+      clearInput();
+      street.stop(view);
+      cameraInfo();
+      last = performance.now();
+      return;
+    }
+    if (cmd === "landmark" || cmd === "meet") {
+      clearInput();
+      if (cmd === "meet") street.visit(view);
+      else street.lookout(view);
+      return;
+    }
+    if (cmd === "sky") {
+      view.cityLight((view.mood + 1) % 3);
+      w.fresh = true;
+      return;
+    }
+    if (cmd === "snap") {
+      photograph();
+      return;
+    }
+    if (cmd === "hide") {
+      w.hidden = !w.hidden;
+      return;
+    }
+    if (cmd !== "near") return;
+    const p = w.interest;
+    if (!p) {
+      say("靠近后面向街坊、送货车或建筑　·　按 G 拜访下一位街坊");
+      return;
+    }
+    if (p.gate) return show("gates");
+    if (p.ship) return show("atlas");
+    if (p.beacon) return show("tide");
+    if (p.neighbor != null) {
+      guild.tab = 4;
+      guild.neighbor = p.neighbor;
+      return show("civic");
+    }
+    guild.overlay = 0;
+    show("civic", p.delivery?.to ?? p.site);
   }
   function act(action) {
     const [cmd, param] = action.split(":"),
@@ -1166,6 +1222,15 @@
       return;
     }
     switch (cmd) {
+      case "stroll":
+        if (!view.build || screen || view.stroll) return;
+        clearInput();
+        street.start(view);
+        last = performance.now();
+        return;
+      case "street":
+        walkAction(param);
+        return;
       case "close":
         if (!game.result) close();
         return;
@@ -1990,6 +2055,7 @@
     else if (screen === "elite") show("journey");
     else if (screen === "report" || screen === "camp") show("party");
     else if (screen) close();
+    else if (view.stroll) walkAction("leave");
     else if (view.vantage) viewpoint(0);
     else if (view.build) buildMode(false);
     else show("menu");
@@ -2082,6 +2148,7 @@
     el.world.oncontextmenu = (e) => e.preventDefault();
     el.world.onpointerdown = (e) => {
       if (screen) return;
+      if (view.stroll) return street.press(view, e);
       if (e.button === 2) {
         if (view.build) return;
         mouse = { x: e.clientX, y: e.clientY };
@@ -2106,6 +2173,7 @@
       if (e.button === 0) tap(e.clientX, e.clientY);
     };
     el.world.onpointermove = (e) => {
+      if (view.stroll) return street.drag(view, e);
       if (!view.build && !screen) mouse = { x: e.clientX, y: e.clientY };
       if (view.vantage && pan?.id === e.pointerId) {
         const mag = view.lens.mag;
@@ -2124,6 +2192,7 @@
       }
     };
     function up(e) {
+      if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
       if (charging === e.pointerId) {
         if (e.type === "pointerup" && !screen && !view.build) D.release(game);
         else D.cancel(game);
@@ -2146,6 +2215,11 @@
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.world.onwheel = (e) => {
+      if (view.stroll && !screen) {
+        e.preventDefault();
+        street.zoom(view.stroll, Math.sign(e.deltaY) * 3);
+        return;
+      }
       if (view.vantage && !screen) {
         view.zoomAt(-Math.sign(e.deltaY) * 0.2, e.clientX / innerWidth, e.clientY / innerHeight);
         cameraInfo();
@@ -2179,7 +2253,7 @@
       }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
-        if (!screen && e.code === "Space") e.preventDefault();
+        if (!screen && (e.code === "Space" || (view.stroll && walk.includes(e.code)))) e.preventDefault();
         return;
       }
       audioOn();
@@ -2226,6 +2300,32 @@
       }[k];
       if (screen) {
         if (go === screen) close();
+        return;
+      }
+      if (view.stroll) {
+        const dispatch = {
+          KeyE: "near",
+          KeyR: "landmark",
+          KeyG: "meet",
+          KeyL: "sky",
+          KeyF: "snap",
+          KeyH: "hide",
+          KeyB: "leave",
+        };
+        if (walk.includes(k) || k === "ShiftLeft" || k === "ShiftRight") {
+          e.preventDefault();
+          keys.add(k);
+        } else if (dispatch[k]) {
+          e.preventDefault();
+          walkAction(dispatch[k]);
+        } else if (k === "Digit0" || k === "Minus" || k === "Equal")
+          street.zoom(view.stroll, k === "Digit0" ? 0 : k === "Equal" ? -4 : 4);
+        else if (k === "KeyO" || k === "KeyT" || k === "KeyN") show(go);
+        return;
+      }
+      if (view.build && k === "KeyW") {
+        e.preventDefault();
+        act("stroll");
         return;
       }
       if (go) {
@@ -2279,6 +2379,10 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      if (view.stroll) {
+        keys.delete(e.code);
+        return;
+      }
       const k = PC.action(pc, e.code);
       if (k === "KeyL" && !screen && !view.build && charging === null) D.release(game);
       keys.delete(k);
@@ -2293,8 +2397,10 @@
     window.addEventListener("pagehide", save);
     document.addEventListener("visibilitychange", () => {
       music?.sync(game, screen);
-      if (document.hidden) save();
-      else {
+      if (document.hidden) {
+        clearInput();
+        save();
+      } else {
         last = performance.now();
         if (game.advance(Date.now(), true)) {
           freshReceipt = true;
@@ -2359,6 +2465,7 @@
       if (game.result && view.aftermath >= 1.22) show("result");
     }
     if (!screen) {
+      if (view.stroll) street.step(view, dt, keys, note);
       view.draw(dt);
       if (pc.meter) {
         frameCount++;
@@ -2372,7 +2479,7 @@
           frameStart = now;
         }
       }
-      labels();
+      if (!view.stroll) labels();
       if (s.mini && now - miniTime > 62 && !view.build) {
         Expedition($("#mini"), s, true);
         miniTime = now;

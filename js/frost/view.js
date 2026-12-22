@@ -109,7 +109,11 @@ const FrostView = (() => {
             : this.software
               ? 2200000
               : 4147200;
-      this.gl.setPixelRatio(Math.min(target, Math.sqrt(budget / pixels)));
+      const density = Math.min(target, Math.sqrt(budget / pixels));
+      if (this.stroll) this.stroll.base.pixel = density;
+      this.gl.setPixelRatio(
+        this.stroll && this.software ? Math.min(density, Math.sqrt(1e6 / pixels)) : density,
+      );
 
       this.surfaces.clear();
       this.inspection?.resize();
@@ -148,6 +152,7 @@ const FrostView = (() => {
       return dt - delay;
     }
     reset() {
+      if (this.stroll) FrostPromenade.stop(this);
       if (this.scene) {
         this.mirror?.dispose();
         this.mirror = null;
@@ -317,6 +322,7 @@ const FrostView = (() => {
       const { civic, buildings } = this.game.s;
       return JSON.stringify([
         civic.open,
+        FrostNeighbors.residents.map((_, i) => FrostNeighbors.known(this.game.s, i)),
         civic.works,
         civic.paving,
         !!civic.festival,
@@ -357,14 +363,15 @@ const FrostView = (() => {
         this.scene.add(this.beam);
       }
       this.gl.shadowMap.needsUpdate = true;
-      if (this.people) release(this.people);
+      const previousPeople = this.people;
       if (this.traffic) release(this.traffic);
       if (this.machines) release(this.machines);
       this.traffic = this.game.s.civic.open ? Art.traffic.streets(this.game) : null;
       if (this.traffic) this.landscape.add(this.traffic);
       this.machines = new T.Group();
       this.scene.add(this.machines);
-      this.people = Art.residents(this.game);
+      this.people = Art.residents(this.game, previousPeople);
+      if (previousPeople) release(previousPeople);
       this.scene.add(this.people);
       if (this.chimneys) release(this.chimneys);
       this.chimneys = new T.Group();
@@ -487,9 +494,12 @@ const FrostView = (() => {
     // Export the actual city and current crop from the WebGL scene. A temporary
     // target also gives the software path a full-resolution, depth-tested view.
     photograph() {
-      if (!this.build || !this.vantage) throw Error("No city camera selected");
-      this.cameraStep(1);
-      this.reflectHarbor();
+      if (!this.build || (!this.vantage && !this.stroll)) throw Error("No city camera selected");
+      if (this.stroll) Art.reflectChannel(this, true);
+      else {
+        this.cameraStep(1);
+        this.reflectHarbor();
+      }
       const ratio = Math.min(
         Math.min(3840, this.gl.capabilities.maxTextureSize) / Math.max(this.w, this.h),
         Math.sqrt(8294400 / (this.w * this.h)),
@@ -509,7 +519,7 @@ const FrostView = (() => {
         this.landscape.visible = true;
         this.gl.shadowMap.needsUpdate = true;
         this.gl.setRenderTarget(target);
-        this.gl.render(this.scene, this.camera);
+        this.gl.render(this.scene, this.stroll?.camera ?? this.camera);
         this.gl.readRenderTargetPixels(target, 0, 0, w, h, data);
       } finally {
         this.gl.setRenderTarget(current);
@@ -1417,6 +1427,7 @@ const FrostView = (() => {
     }
     draw(dt) {
       this.t += dt;
+      if (this.stroll) return FrostPromenade.draw(this, dt);
       const t = this.t,
         g = this.game,
         h = g.h;
@@ -1519,7 +1530,7 @@ const FrostView = (() => {
           : this.game.zone;
     }
     get needsBackdrop() {
-      if (!this.software) return false;
+      if (!this.software || this.stroll) return false;
       const last = this.surfaces.get(this.surfaceKey);
       return !last || last.design !== this.planSignature || last.quality !== this.quality;
     }

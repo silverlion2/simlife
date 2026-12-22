@@ -4,7 +4,9 @@
   aspect-ratio: 1;
   width: 34px;
   flex: none;
-  background: url(../assets/frost/colors.png) var(--px) var(--py) / 400% 200%;
+  background-image: url("../assets/frost/colors.png");
+  background-position: var(--px) var(--py);
+  background-size: 400% 200%;
   vertical-align: middle;
 }
 .party-art.material {

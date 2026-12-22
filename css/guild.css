@@ -130,7 +130,9 @@
   aspect-ratio: 1;
   flex: none;
   box-shadow: inset 0 0 0 1px #997e4b9c;
-  background: url(../assets/frost/wares.png) var(--sx) var(--sy) / 400% 200%;
+  background-image: url("../assets/frost/wares.png");
+  background-position: var(--sx) var(--sy);
+  background-size: 400% 200%;
   vertical-align: middle;
   border-radius: 50%;
 }
@@ -639,7 +641,9 @@
   display: block;
   aspect-ratio: 1;
   flex: 0 0 auto;
-  background: url("../assets/frost/wardens.png") var(--col) var(--row) / 300% 200%;
+  background-image: url("../assets/frost/wardens.png");
+  background-position: var(--col) var(--row);
+  background-size: 300% 200%;
   border: 1px solid #aa844b;
   box-shadow:
     0 0 0 1px #100e0a,
@@ -844,5 +848,271 @@
   }
   .ward-person {
     display: none;
+  }
+}
+
+/* A visitor can still see the street while checking the route or greeting
+   a neighbor. The frame belongs to the HUD and never appears in a photo. */
+#buildHud #streetWalk {
+  left: calc(50% + 6px);
+  background: linear-gradient(180deg, #433622ee, #25190efa);
+  color: #ffda88;
+}
+#buildHud:has(#streetWalk:not([hidden])) #sight {
+  translate: -105%;
+}
+#strollHud {
+  --vellum: #f7dfae;
+  --brass: #c3a061;
+  --teal: #9eded0;
+  font-family: "Microsoft YaHei", sans-serif;
+  color: var(--vellum);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 2px 4px #000d;
+}
+#game.street #shade {
+  background: radial-gradient(ellipse at center, transparent 55%, #05091440 100%);
+}
+#strollHud button {
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+  text-shadow: inherit;
+  color: var(--vellum);
+}
+#strollHud button:hover {
+  color: #fff3d0;
+  filter: brightness(1.24);
+}
+.street-caption {
+  position: absolute;
+  top: 29px;
+  left: 35px;
+  padding: 5px 46px 7px 16px;
+  border-left: 2px solid var(--brass);
+  background: linear-gradient(90deg, #0d161df5, #0b152094 63%, transparent);
+}
+.street-caption:before,
+.street-caption:after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  left: -4px;
+  top: -2px;
+  background: #f3d28d;
+  box-shadow: 0 0 0 2px #392f1a;
+}
+.street-caption:after {
+  top: auto;
+  bottom: -2px;
+}
+.street-caption strong {
+  display: block;
+  font:
+    700 23px/1.45 "Songti SC",
+    "SimSun",
+    "Songti",
+    serif;
+  letter-spacing: 0.135em;
+}
+.street-caption small {
+  display: block;
+  margin-top: 2px;
+  color: #dddbce;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+#harborRose {
+  position: absolute;
+  left: 30px;
+  top: 116px;
+  width: 143px;
+  height: 143px;
+  border-radius: 50%;
+  background: radial-gradient(#153648b8, #102433da 59%, #0b171dde 62%, #141418e8 72%);
+  box-shadow:
+    0 0 0 1px #634527,
+    0 0 0 3px #29222596,
+    0 5px 14px #0505095e,
+    inset 0 0 0 2px #bd995a;
+}
+.street-bar,
+.street-help {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #192128f1, #0c1115ee);
+  border: 1px solid #a88b57a6;
+  outline: 2px solid #0d151cb0;
+  box-shadow:
+    inset 0 0 0 2px #161b1bc7,
+    0 3px 13px #03050954;
+  color: #eedcb9;
+  font-size: 14px;
+}
+.street-bar {
+  top: 26px;
+  right: 28px;
+  padding: 4px;
+}
+.street-help {
+  left: 50%;
+  bottom: 21px;
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  white-space: nowrap;
+  background: linear-gradient(120deg, #0a131adb 0%, #10171bf2 56%, #0a131adb);
+  border-color: #9e825068;
+}
+#strollHud .street-bar button,
+#strollHud .street-help button,
+.street-help span {
+  appearance: none;
+  background: none;
+  box-shadow: none;
+  min-width: 0;
+  border: none;
+  font-size: inherit;
+  padding: 4px 11px;
+  color: inherit;
+  border-radius: 0;
+}
+#strollHud .street-bar button + button,
+#strollHud .street-help button,
+.street-help span + span {
+  border-left: 1px solid #8878586b;
+}
+#strollHud .street-bar button:hover,
+#strollHud .street-help button:hover {
+  background: #ffd57e1f;
+}
+#strollHud kbd {
+  display: inline-block;
+  border: 1px solid #cfb77c91;
+  padding: 2px 5px;
+  min-width: 21px;
+  text-align: center;
+  font:
+    bold 12px/1.16 Georgia,
+    serif;
+  margin-right: 3px;
+  color: #fbd885;
+  background: #0a111ad9;
+  box-shadow: 0 1px 0 #cbb57d94;
+  border-radius: 3px;
+}
+.street-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #fff5c5;
+  box-shadow:
+    0 0 1px 1px #251713d8,
+    0 0 0 4px #a68f6414;
+}
+#strollHud #strollAct {
+  position: absolute;
+  bottom: 99px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  padding: 9px 17px 9px 13px;
+  gap: 14px;
+  text-align: left;
+  background: linear-gradient(118deg, #151e26f7, #10222df0 85%, #161916ed);
+  border: 1px solid #c9a466d9;
+  outline: 2px solid #24190ee6;
+  box-shadow:
+    inset 0 0 0 2px #5748318f,
+    0 5px 21px #0c10159c;
+  white-space: nowrap;
+}
+#strollAct::after,
+#strollAct::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  background: #e2b866;
+  box-shadow: 0 0 0 2px #4a3827;
+  transform: translateY(-50%) rotate(45deg);
+}
+#strollAct:before {
+  left: -4px;
+}
+#strollAct:after {
+  right: -4px;
+}
+#strollHud #strollAct .neighbor-art {
+  width: 53px;
+  height: 53px;
+  flex: none;
+}
+#strollAct strong {
+  display: block;
+  font:
+    700 18px/1.5 "SimSun",
+    serif;
+  letter-spacing: 0.06em;
+}
+#strollAct small {
+  display: block;
+  font-size: 13px;
+  color: #c8d3da;
+  line-height: 1.6;
+}
+#strollAct em {
+  font-style: normal;
+  line-height: 1.7;
+  border-left: 1px solid #aa915668;
+  padding-left: 15px;
+  color: #f8d686;
+}
+#strollHud #strollAct kbd {
+  font-size: 16px;
+  min-width: 25px;
+  background: #ecc775;
+  color: #25180e;
+  text-shadow: none;
+}
+@media (max-width: 1150px), (max-height: 730px) {
+  .street-help,
+  .street-bar {
+    font-size: 13px;
+  }
+  .street-help {
+    bottom: 14px;
+  }
+  #strollHud #strollAct {
+    bottom: 79px;
+  }
+  #harborRose {
+    width: 120px;
+    height: 120px;
+    left: 24px;
+    top: 102px;
+  }
+  .street-caption {
+    top: 20px;
+    left: 24px;
+  }
+  .street-bar {
+    top: 20px;
+    right: 23px;
+  }
+  #strollHud .street-bar button,
+  #strollHud .street-help button,
+  .street-help span {
+    padding: 4px 9px;
   }
 }

@@ -203,6 +203,7 @@
         <button data-act="city" id="cityStatus"></button>
         <button data-act="cancelBuild">退出规划</button>
         <button id="sight" data-act="panorama">城市观景</button>
+        <button id="streetWalk" data-act="stroll" title="走进同一座霜港城 (W)">步行巡城　W</button>
         <button id="streetPlan" data-go="district" title="街区规划 (C)">街区规划</button>
         <button id="portOffice" data-go="civic" title="霜港城政 (O)">霜港城政 · O</button>
         <span id="plotTip">选择地块 · 建造或改造建筑</span>
@@ -221,6 +222,24 @@
           <button data-act="photograph" id="photograph" title="保存无界面的原景 PNG">保存风景</button>
         </div>
       </div>
+      <aside id="strollHud" aria-label="步行巡城" hidden>
+        <div class="street-caption"><strong id="streetTitle">灯市长街</strong><small id="streetDay"></small></div>
+        <canvas id="harborRose" width="308" height="308" aria-label="港城位置图，金色箭头为你的位置，绿色圆点为街坊"></canvas>
+        <div class="street-bar">
+          <button data-act="street:sky" title="切换光照"><kbd>L</kbd> <span id="streetLight">暮色</span></button>
+          <button data-act="street:landmark"><kbd>R</kbd> 换景</button>
+          <button data-act="street:snap"><kbd>F</kbd> 保存风景</button>
+          <button data-act="street:leave"><kbd>Esc</kbd> 返回</button>
+        </div>
+        <i class="street-dot" aria-hidden="true"></i>
+        <button id="strollAct" data-act="street:near" hidden></button>
+        <div class="street-help">
+          <span><kbd>WASD</kbd> 行走</span><span><kbd>Shift</kbd> 快走</span><span>拖动环顾 · 滚轮变焦</span>
+          <button data-act="street:meet"><kbd>G</kbd> 拜访街坊</button>
+          <button data-go="civic"><kbd>O</kbd> 城政</button>
+          <button data-act="street:hide"><kbd>H</kbd> 隐藏</button>
+        </div>
+      </aside>
       <div id="veil" hidden>
         <section id="window" role="dialog" aria-modal="true" aria-labelledby="title">
           <svg class="corner c0" aria-hidden="true" viewBox="0 0 85 85"><use href="#engraving" /></svg>
@@ -295,6 +314,10 @@
     <script src="js/frost/crossing.js"></script>
     <script src="js/frost/flagship.js"></script>
     <script src="js/frost/coast.js"></script>
+    <script src="js/frost/fjord.js"></script>
+    <script src="js/frost/footways.js"></script>
+    <script src="js/frost/promenade.js"></script>
+    <script src="js/frost/townsfolk.js"></script>
     <script src="js/frost/citizens.js"></script>
     <script src="js/frost/effects.js"></script>
     <script src="js/frost/tide-effects.js"></script>

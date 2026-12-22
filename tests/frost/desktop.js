@@ -81,6 +81,24 @@ async function play() {
       assert.deepEqual(errors, []);
     };
     const check = async (name) => {
+      // Exercise the portable file. Long data URLs combined with CSS variables
+      // can silently invalidate a complete background declaration in Chromium.
+      for (const selector of [
+        ".ware-art",
+        ".neighbor-art",
+        ".party-art",
+        ".chart-art",
+        ".ruin-map",
+        ".passage",
+        ".sunbreak",
+      ]) {
+        const el = page.locator("#content " + selector).first();
+        if (await el.isVisible())
+          assert(
+            await el.evaluate((e) => getComputedStyle(e).backgroundImage.includes("data:image/png;base64,")),
+            name + " must show " + selector,
+          );
+      }
       const metrics = await page.evaluate(() => {
         const c = document.querySelector("#content"),
           h = document.querySelector("#hud"),
@@ -99,6 +117,8 @@ async function play() {
     };
     await page.goto(origin);
     await ready();
+    if (process.argv.includes("--street"))
+      return await require("./street").street({ page, dir, ready, press, save, errors });
     await enter("$i", "tab:0", "outfit:0", "form:2", "finish:6");
     const drawing = () => page.getAttribute('[data-act="outfit:0"] [data-fitting]', "data-fitting");
     assert.equal(Number(await drawing()), A.portrait({ slot: 0, imprint: { skin: 2, dye: 6 } }));
@@ -304,6 +324,7 @@ async function play() {
     assert(resumed.laps > original.laps, "side expedition kept running");
     assert.deepEqual(errors, []);
     console.log("PASS voyage atlas, nine rooms, supply usage, independent idle income and reload");
+    await require("./street").street({ page, dir, ready, press, save, errors });
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});

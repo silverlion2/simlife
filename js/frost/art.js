@@ -164,7 +164,11 @@ const Art = (() => {
   // distinguishes burnished steel, chased inlay and chain mail at no draw cost.
   const engraved = keep(metal.clone()),
     mail = keep(metal.clone()),
-    enamel = keep(metal.clone());
+    enamel = keep(metal.clone()),
+    skinTone = keep(surface.clone());
+  function complexion(tint) {
+    return { material: skinTone, tint };
+  }
   function chased(tint) {
     return { material: engraved, tint };
   }
@@ -447,7 +451,8 @@ const Art = (() => {
         float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
         float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
-        if(vFinish<.5)diffuseColor.rgb*=cotton;
+        if(vFinish<-.5)diffuseColor.rgb*=1.+.035*metalDepth;
+        else if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
         // Project cylindrical armour in the local rest pose so the central vine
         // follows the breastplate as its wearer twists. Planar enamel sits on
@@ -485,7 +490,7 @@ const Art = (() => {
           `
           #include <normal_fragment_maps>
           vec2 scratches=vec2(dFdx(metalDepth),dFdy(metalDepth));
-          if(vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
+          if(vFinish>-.5&&vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
         )
@@ -496,7 +501,12 @@ const Art = (() => {
         .replace(
           "#include <opaque_fragment>",
           `
-      if(vFinish>1.5) {
+      if(vFinish<-.5){
+        // Warm bounce on skin, with no woven thread or metallic highlights.
+        float softRim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
+        outgoingLight+=diffuseColor.rgb*vec3(.087,.051,.034)*(.67+softRim);
+      }
+      else if(vFinish>1.5) {
         vec3 cut=normalize(normal);
         float crystal=pow(abs(dot(cut,normalize(vec3(-.4,.69,.7)))),8.);
         float facet=.68+.37*cut.y+.3*cut.z;
@@ -633,7 +643,7 @@ const Art = (() => {
     }),
   );
   function articulate(actor, studio, skin = null) {
-    const materials = [surface, metal, luminous, ...(skin?.materials ?? [engraved, mail, enamel])];
+    const materials = [surface, metal, luminous, ...(skin?.materials ?? [engraved, mail, enamel, skinTone])];
     const uvs = [];
     const parts = [],
       colors = [],
@@ -652,7 +662,7 @@ const Art = (() => {
       }
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
-      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38][kind];
+      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1][kind];
       for (let i = 0; i < position.count; i++) finish.push(treatment);
       parts.push({ joint: o.parent, offset, p: position.array, n: normal.array, mesh: o });
     });
@@ -760,6 +770,7 @@ const Art = (() => {
     alloy,
     tile,
     chased,
+    complexion,
     links,
     lacquer,
     leaf,

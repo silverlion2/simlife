@@ -1277,19 +1277,22 @@ Object.assign(
         reflected: { value: null },
         mirrorMatrix: { value: new T.Matrix4() },
         lampLight: { value: 1 },
+        perspectiveSea: { value: 0 },
+        star: { value: new T.Vector3() },
+        shimmer: { value: new T.Color() },
       };
       material.defines = { WATER_CACHE: Art.software ? 1 : 0 };
       material.onBeforeCompile = (shader) => {
         shader.uniforms.tide = time;
         Object.assign(shader.uniforms, reflection);
         shader.vertexShader =
-          "varying vec2 vQuay, vMirror; uniform mat4 mirrorMatrix;\n" +
+          "varying vec2 vQuay; varying vec4 vMirror; uniform mat4 mirrorMatrix;\n" +
           shader.vertexShader.replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\n vQuay = position.xz; vMirror = (mirrorMatrix*vec4(position,1.)).xy*.5+.5;",
+            "#include <begin_vertex>\n vQuay = position.xz; vMirror = mirrorMatrix*vec4(position,1.);",
           );
         shader.fragmentShader =
-          "varying vec2 vQuay, vMirror; uniform float tide, lampLight; uniform sampler2D reflected;\n" +
+          "varying vec2 vQuay; varying vec4 vMirror; uniform vec3 star,shimmer; uniform float tide,lampLight,perspectiveSea; uniform sampler2D reflected;\n" +
           shader.fragmentShader
             .replace(
               "#include <map_fragment>",
@@ -1335,16 +1338,31 @@ Object.assign(
         // The reflected view is sampled in camera space. Small surface slopes
         // bend a continuous mast silhouette and dissolve it towards deep water.
         vec2 wobble=vec2(slope.x*.011,slope.y*.021+crest*.013);
-        vec2 at=vMirror+wobble*(.67+.79*smoothstep(0.,3.,edge));
+        vec2 uvMirror=vMirror.xy/max(.0001,vMirror.w)*.5+.5;
+        vec2 at=uvMirror+wobble*(.67+.79*smoothstep(0.,3.,edge));
         vec4 image=texture2D(reflected,clamp(at,.001,.999));
         float fade=1.-smoothstep(.456,.497,max(abs(at.x-.5),abs(at.y-.5)));
         float weight=fade*image.a*clamp(.532+.45*slope.y-.14*depth,.16,.79);
+        if(perspectiveSea>.5){
+           // The street camera sees the sea at a grazing angle. The line of
+           // light follows the celestial body, even without a reflection map.
+           vec3 ray=normalize(vec3(vQuay.x,-.119,vQuay.y)-cameraPosition);
+           vec2 flatRay=normalize(ray.xz);
+           float skim=1.-smoothstep(.065,.64,abs(ray.y));
+           float offset=length(flatRay-normalize(star.xz)+slope*.118);
+           float streak=exp(-offset*11.4);
+           float sparks=smoothstep(.04,.45,crest+slope.y*.6);
+           weight=perspectiveSea>1.5?fade*clamp(.13+.56*skim+.22*slope.x,.08,.88):0.;
+           outgoingLight*=vec3(.66,.72,.84);
+           outgoingLight+=shimmer*streak*(.088+skim*.435)*(.26+sparks);
+           outgoingLight+=shimmer*exp(-offset*29.)*skim*skim*2.3*sparks;
+        }
         vec3 harborReflection=image.rgb*vec3(.89,.87,.82)+vec3(.002,.009,.014);
         outgoingLight=mix(outgoingLight,harborReflection,weight);
         outgoingLight+=vec3(.45,.63,.76)*glint*(.083+warm*.19);
         #include <opaque_fragment>
         #if WATER_CACHE == 1
-          gl_FragColor.a=.5;
+          if(perspectiveSea<.5)gl_FragColor.a=.5;
         #endif
       `,
             );
@@ -1684,7 +1702,7 @@ Object.assign(
           const tide = rand() * 0.18;
           f.box(block, i, 0.099, z, 0.992, 0.666, 0.808);
           f.box(cut, i, 0.441, z, 0.982, 0.147, 0.957);
-          if (i % 4 === 0) f.box(granite, i, 0.628, z, 0.428, 0.606, 0.746);
+          if (i && i % 4 === 0) f.box(granite, i, 0.628, z, 0.428, 0.606, 0.746);
           if (Math.abs(i) > 3) {
             f.rock(granite, i, 0.026, z + d * (0.619 + tide), 1.551, 0.561, 1.446, 0, tide * 5);
             if (i % 6 === 0) lantern(f, i, z, 1.786);
@@ -1766,7 +1784,11 @@ Object.assign(
         for (let i = -21; i <= 21; i++) {
           f.box(block, x, 0.128, i, 0.73, 0.816, 0.982);
           f.box(cut, x, 0.555, i, 0.893, 0.139, 0.984);
-          if (i % 5 === 0) lantern(f, x, i, 1.84);
+          if (i % 5 === 0) {
+            const lightX = x + s * 0.957;
+            f.rod(post, lightX, 0.199, i, 0.347, 1.47, 0.347);
+            lantern(f, lightX, i, 2.39);
+          }
           if (i % 4 === 0) {
             f.rod(oak, x + s * 0.593, 0.287, i, 0.373, 1.023, 0.372);
             f.rod(iron, x + s * 0.593, 0.675, i, 0.401, 0.088, 0.41);
@@ -1784,6 +1806,20 @@ Object.assign(
             ],
             6,
           );
+        }
+        // Connect the three berths with a raised plank walk along the
+        // coping. Keep the lamps and mooring posts outside its clear lane.
+        for (let j = -60; j <= 60; j++) {
+          const p = j * 0.343;
+          f.box(j % 3 === 0 ? pine : oak, x + s * 0.097, 0.639, p, 1.697, 0.142, 0.333);
+          if (j % 3 === 0)
+            for (const edge of [-1, 1])
+              f.rod(iron, x + s * 0.097 + edge * 0.723, 0.715, p, 0.051, 0.028, 0.051);
+        }
+        for (const r of [-1, 1]) f.box(post, x + s * 0.1 + r * 0.695, 0.5, 0, 0.218, 0.216, 41.24);
+        for (const z of [-19.33, -15, -10.42, -2.34, 0.614, 6.25, 11.668, 19.95]) {
+          for (let j = 0; j < 3; j++)
+            f.box(j % 2 ? oak : pine, x - s * (0.88 + j * 0.292), 0.446 - 0.176 * j, z, 0.316, 0.233, 1.27);
         }
         let index = 0;
         for (const z of [-10.42, 0.614, 11.668]) {

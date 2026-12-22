@@ -166,3 +166,9 @@ A kit is a partial snapshot of choices, never of item power. Track membership wi
 Keep pedestrian navigation transient and separate from combat movement and the orthographic town camera. Bound motion to the same streets and piers as the rendered town. Clear all input when leaving street view, losing focus or talking. Render the same buildings, population, service paths and gate from eye level. Scope perspective scenery and fog to this camera. Restore camera, lights, water and cached ground when leaving street mode.
 
 The optional neighbors record stores one accepted job and a capped count per resident, a rank and a single active watch. State changes come from the real source of a feat, not a displayed estimate. Never pay on accept, on forecasts, in drills or twice. Step civic forecasts on a separate record. Derive benefits from the active watch at current rank. Both street dialogue and the civic panel share all commands.
+
+### Ranged forms
+
+Preserve the save format. The main weapon has five legal shapes, every other slot has three. Equity between forms comes from range, travel, attack speed, projectile force and the appropriate physical or elemental resistance. Keep aim, missile paths, per-volley targets and pending effects transient. Resolve each contact once in simulation time, under the existing freeze, shield, stagger, reward and practice rules. Use swept collision within substeps and clear queued shots when the target room or scene changes. Do not alter melee timing or previously earned gear.
+
+Build bows and staves from the live right and left arm assemblies. Align the arrow to both hands and update its string as the weapon is drawn. Use the weapon and offhand palettes in the world, armory and baked icons. Preview the same finite fan and vortex as the solver.
