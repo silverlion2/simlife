@@ -3,6 +3,7 @@
 // strike can bend a guard, a plated commander and the knight differently.
 // The simulation owns interrupts, distance and protection windows.
 const FrostImpact = (() => {
+  const wildlife = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const cap = (n, a, b) => Math.max(a, Math.min(b, n));
   const schools = ["steel", "fire", "ice", "storm"];
   const zones = [
@@ -10,7 +11,18 @@ const FrostImpact = (() => {
     ["炉渣重卫", "熔火祭师", "熔心暴君", "铸链监工"],
     ["霜锋守卫", "寒星法师", "无冕的霜王", "霜卷执笔者"],
   ];
-  const limit = (e) => (e.anchor ? 0 : e.kind === 2 ? 430 : e.elite ? 162 : e.kind === 1 ? 74 : 94);
+  const limit = (e) =>
+    e.anchor
+      ? 0
+      : e.kind === 2
+        ? 430
+        : e.elite
+          ? 162
+          : e.creature
+            ? wildlife.beasts[e.creature - 1].force
+            : e.kind === 1
+              ? 74
+              : 94;
   const typeFor = (source, zone) =>
     source === "frost" || source === "iceEcho"
       ? 2
@@ -57,7 +69,7 @@ const FrostImpact = (() => {
         }
         g.breaks++;
       }
-      if (!boss) {
+      if (!boss && (!e.hunt || broken)) {
         // A short shove decays to zero in about a fifth of a second. It
         // slides along hard edges using the exact player collision solver.
         const kick =
@@ -84,25 +96,29 @@ const FrostImpact = (() => {
       defender,
       heavy: special || broken,
       boss,
-      material: defender
-        ? "plate"
-        : e.anchor
-          ? "crystal"
-          : boss && g.zone === 3
-            ? "scale"
-            : e.kind === 1
-              ? "cloth"
-              : g.zone === 0
-                ? "wood"
-                : g.zone === 2
-                  ? "crystal"
-                  : "plate",
+      creature: e.creature || 0,
+      material: e.creature
+        ? ["wood", "plate", "crystal"][e.creature - 1]
+        : defender
+          ? "plate"
+          : e.anchor
+            ? "crystal"
+            : boss && g.zone === 3
+              ? "scale"
+              : e.kind === 1
+                ? "cloth"
+                : g.zone === 0
+                  ? "wood"
+                  : g.zone === 2
+                    ? "crystal"
+                    : "plate",
     };
     // A small tick cannot erase the longer motion of a recent heavy blow.
     if (lethal || broken || !e.reaction || e.reaction.life <= 0.12 || e.reaction.hit.force <= strength) {
       const span = broken ? 0.43 : special ? 0.316 : crit ? 0.258 : muted ? 0.143 : 0.213;
       e.reaction = { hit, life: span, span };
     }
+    if (e.hunt && (e.stun > 0 || broken || lethal)) wildlife.interrupt(g, e);
     g.emit("contact", hit);
     return hit;
   }

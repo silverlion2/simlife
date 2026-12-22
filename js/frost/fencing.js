@@ -385,12 +385,13 @@ const FrostFencing = (() => {
     ["群体试刃", "三名固定目标。检验连锁、爆发和不同的武器范围。"],
     ["格挡对练", "近战战士和法师会攻击，练习化解近战和飞弹。"],
     ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
+    ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
   ];
   function practice(g, zone, mode, restart = false) {
     if (
       (!g.town && !(restart && g.practice)) ||
       !ok(zone, 2) ||
-      !ok(mode, 3) ||
+      !ok(mode, 4) ||
       g.result ||
       (zone > 0 && !g.s.wins[zone - 1]) ||
       (mode === 3 && !g.s.wins[zone])
@@ -416,11 +417,13 @@ const FrostFencing = (() => {
         [1, 2.26, -3.31],
       ],
       [[2, 0, -1.16]],
+      [[0, 0, -2.11]],
     ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
       return {
         ...e,
+        creature: mode === 4 ? zone + 1 : 0,
         kind,
         x,
         z,

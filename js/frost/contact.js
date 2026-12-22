@@ -26,7 +26,13 @@ FrostFX.contact = (() => {
     const s = Math.sin(p.angle),
       c = Math.cos(p.angle);
     const distance = p.boss ? (view.game.zone >= 3 ? 1.34 : 0.652) : 0.298;
-    const lift = p.boss ? (view.game.zone >= 3 ? 2.47 : 1.78) : 1.31;
+    const lift = p.creature
+      ? [1.16, 0.915, 1.597][p.creature - 1]
+      : p.boss
+        ? view.game.zone >= 3
+          ? 2.47
+          : 1.78
+        : 1.31;
     const x = p.x - s * distance,
       z = p.z - c * distance;
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);

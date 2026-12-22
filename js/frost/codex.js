@@ -48,12 +48,20 @@ const FrostCodex = (() => {
     const zone = s.zone,
       role = s.role,
       kind = zone > 2 || role === 2 || role === 3 ? 2 : role === 1 ? 1 : 0;
-    const foe = { zone, kind, vault: role === 3, elite: role === 4 ? s.elite : 0 };
+    const beast = role === 5 ? FrostWild.beasts[zone] : null;
+    const foe = {
+      zone,
+      kind,
+      creature: beast ? zone + 1 : 0,
+      vault: role === 3,
+      elite: role === 4 ? s.elite : 0,
+    };
     const region = Frost.zones[zone];
-    const name = zone > 2 ? region.boss : I.zones[zone][role === 4 ? 0 : role];
-    const area = role >= 3 ? T.regions[zone].name : region.name;
-    const technique =
-      role === 4
+    const name = beast ? beast.name : zone > 2 ? region.boss : I.zones[zone][role === 4 ? 0 : role];
+    const area = role >= 3 && role !== 5 ? T.regions[zone].name : region.name;
+    const technique = beast
+      ? [beast.skill, beast.tactic]
+      : role === 4
         ? [T.affixes[s.elite - 1], elites[s.elite - 1]]
         : foe.vault
           ? T.specials[zone]
@@ -62,12 +70,12 @@ const FrostCodex = (() => {
             : kind === 1
               ? ["引导法弹", "锁定方向后蓄力约 0.4 秒。横移避开法弹，或用霜旋冻结施法者。"]
               : guards[zone];
-    return { zone, region, foe, name, area, technique, role };
+    return { zone, region, foe, name, area, technique, role, beast };
   }
   function panel(g, view, s, { btn, title, detailTools }) {
-    const { zone, region, foe, name, area, technique, role } = details(s);
+    const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
-    const types = ["近卫", "术士", "首领", "守库人", "精英"];
+    const types = ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
     const nav = Frost.zones.map((z, i) => btn("species:" + i, z.name, i === zone ? "active" : "")).join("");
     const roles =
       zone > 2
@@ -77,14 +85,16 @@ const FrostCodex = (() => {
     const elite = foe.elite
       ? `<div class="tabs codex-elite">${T.affixes.map((k, i) => btn("affix:" + (i + 1), k, i + 1 === s.elite ? "active" : "")).join("")}</div>`
       : "";
-    const mastery = foe.vault
-      ? T.regions[zone].heirloom
-      : boss
-        ? g.clears(zone) + " 次征服"
-        : foe.kind
-          ? "远程 · 直线"
-          : "近战 · 扇形";
-    const plot = lore[zone][zone > 2 || role === 4 ? 0 : role];
+    const mastery = beast
+      ? beast.trait
+      : foe.vault
+        ? T.regions[zone].heirloom
+        : boss
+          ? g.clears(zone) + " 次征服"
+          : foe.kind
+            ? "远程 · 直线"
+            : "近战 · 扇形";
+    const plot = beast ? beast.lore : lore[zone][zone > 2 || role === 4 ? 0 : role];
     const defenses = FrostArsenal.schools
       .map((name, i) => {
         const n = FrostArsenal.resistance(zone, foe, i);
@@ -122,6 +132,7 @@ const FrostCodex = (() => {
     view.inspection?.replay(
       (t) => {
         const base = { hp: 1, max: 1, x: 0, z: 0, walk: 0, swing: 0, dash: 0, flash: 0, stun: 0 };
+        if (foe.creature && !impact) return { ...base, ...FrostWild.demo(foe.creature, t / 0.966) };
         if (impact) {
           const v = t < 0.44 ? (t - 0.1) / 0.286 : (t - 0.47) / 0.364;
           if (v >= 0 && v <= 1) {

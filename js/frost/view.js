@@ -560,23 +560,35 @@ const FrostView = (() => {
             level: 1,
             turn: 0,
           };
-      const key = boss ? "guardian" + id : JSON.stringify(plan);
+      const creature = canvas.dataset.creature === "yes";
+      const key = creature ? "wild" + id : boss ? "guardian" + id : JSON.stringify(plan);
       if (this.portraits.has(key)) {
         canvas.getContext("2d").drawImage(this.portraits.get(key), 0, 0, canvas.width, canvas.height);
         return;
       }
       const dragon = boss && id === 3;
       const keeper = boss && id === 4;
-      const model = keeper
-        ? Art.keeper(true)
-        : dragon
-          ? Art.drake(true)
-          : boss
-            ? Art.warrior(2, id, [], true)
-            : Art.house(plan);
+      const model = creature
+        ? Art.creature(id + 1, true)
+        : keeper
+          ? Art.keeper(true)
+          : dragon
+            ? Art.drake(true)
+            : boss
+              ? Art.warrior(2, id, [], true)
+              : Art.house(plan);
       if (boss)
         model.userData.pose(
-          { x: 0, z: 0, angle: id === 0 ? -0.05 : -0.18, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 },
+          {
+            x: 0,
+            z: 0,
+            angle: creature ? (id === 2 ? -0.117 : -0.612) : id === 0 ? -0.05 : -0.18,
+            walk: 0,
+            swing: 0,
+            stun: 0,
+            flash: 0,
+            dash: 0,
+          },
           0.7,
         );
       model.position.set(0, 0, 0);
@@ -589,7 +601,12 @@ const FrostView = (() => {
           if (o.isMesh && o.castShadow) box.expandByObject(o, true);
         });
         const scale = keeper ? 1.33 : dragon ? 1.73 : boss ? 1.13 : 1.46;
-        const h = (box.max.y - box.min.y) * scale * 0.5,
+        const h = creature
+            ? Math.max(
+                (box.max.y - box.min.y) * 0.625,
+                ((box.max.x - box.min.x) * 0.562 * canvas.height) / canvas.width,
+              )
+            : (box.max.y - box.min.y) * scale * 0.5,
           w = (h * canvas.width) / canvas.height;
         const center = (box.min.y + box.max.y) * 0.495;
         const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
@@ -628,21 +645,24 @@ const FrostView = (() => {
         beacon = blueprint === "tower";
       const medal = blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
-      const subject = foe
-        ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
-        : vessel
-          ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
-          : keeper
-            ? Art.keeper(true)
-            : medal
-              ? Art.signet(blueprint.sigil)
-              : dragon
-                ? Art.drake(true)
-                : beacon
-                  ? Art.beacon(tide, true)
-                  : figure
-                    ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
-                    : Art.house(blueprint);
+      const pet = foe?.creature;
+      const subject = pet
+        ? Art.creature(pet, true)
+        : foe
+          ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
+          : vessel
+            ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
+            : keeper
+              ? Art.keeper(true)
+              : medal
+                ? Art.signet(blueprint.sigil)
+                : dragon
+                  ? Art.drake(true)
+                  : beacon
+                    ? Art.beacon(tide, true)
+                    : figure
+                      ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
+                      : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if ((figure && !fitting) || foe)
@@ -654,21 +674,23 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = foe
-        ? foe.kind === 2
-          ? 2.113
-          : 1.213
-        : vessel
-          ? 4.46
-          : keeper
-            ? 2.46
-            : medal
-              ? 1.08
-              : dragon
-                ? 3.13
-                : figure
-                  ? 1.248
-                  : 4.07;
+      const radius = pet
+        ? [1.88, 1.986, 1.813][pet - 1]
+        : foe
+          ? foe.kind === 2
+            ? 2.113
+            : 1.213
+          : vessel
+            ? 4.46
+            : keeper
+              ? 2.46
+              : medal
+                ? 1.08
+                : dragon
+                  ? 3.13
+                  : figure
+                    ? 1.248
+                    : 4.07;
       const foot = new Art.Form();
       for (let j = 0; j < 3; j++) {
         const d = 2 * radius * (1 - j * 0.038);
@@ -701,21 +723,26 @@ const FrostView = (() => {
                   : figure
                     ? 1.336
                     : frame.max.y * 0.35;
-      const height = foe
-        ? Math.max(frame.max.y * 1.251, ((frame.max.x - frame.min.x) * 1.162 * canvas.height) / canvas.width)
-        : vessel
-          ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
-          : keeper
-            ? 9.077
-            : medal
-              ? 3.476
-              : dragon
-                ? 8.43
-                : beacon
-                  ? frame.max.y + 2.494
-                  : figure
-                    ? 3.488
-                    : Math.max(9.45, frame.max.y + 3.28);
+      const height = pet
+        ? [3.718, 3.775, 4.911][pet - 1]
+        : foe
+          ? Math.max(
+              frame.max.y * 1.251,
+              ((frame.max.x - frame.min.x) * 1.162 * canvas.height) / canvas.width,
+            )
+          : vessel
+            ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
+            : keeper
+              ? 9.077
+              : medal
+                ? 3.476
+                : dragon
+                  ? 8.43
+                  : beacon
+                    ? frame.max.y + 2.494
+                    : figure
+                      ? 3.488
+                      : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
       const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
@@ -738,25 +765,27 @@ const FrostView = (() => {
         figure ? 12 : 16,
       );
       cam.lookAt(0, center, 0);
-      const initial = fitting
-        ? [0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253, -0.277][
-            blueprint.part
-          ]
-        : foe
-          ? -0.271
-          : vessel
-            ? -1.29
-            : keeper
-              ? -0.12
-              : medal
-                ? -0.228
-                : dragon
-                  ? -0.618
-                  : beacon
-                    ? -0.461
-                    : figure
-                      ? -0.36
-                      : subject.rotation.y;
+      const initial = pet
+        ? [0.754, 0.398, -0.124][pet - 1]
+        : fitting
+          ? [0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253, -0.277][
+              blueprint.part
+            ]
+          : foe
+            ? -0.271
+            : vessel
+              ? -1.29
+              : keeper
+                ? -0.12
+                : medal
+                  ? -0.228
+                  : dragon
+                    ? -0.618
+                    : beacon
+                      ? -0.461
+                      : figure
+                        ? -0.36
+                        : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -785,7 +814,11 @@ const FrostView = (() => {
         subject.rotation.y = angle;
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const radius = dragon ? Math.max(h, (6.97 * canvas.height) / canvas.width) : h;
+        const radius = pet
+          ? Math.max(h, (h * 0.941 * canvas.height) / canvas.width)
+          : dragon
+            ? Math.max(h, (6.97 * canvas.height) / canvas.width)
+            : h;
         const limit = radius * (1 - 1 / zoom);
         offset = Frost.clamp(offset, -limit, limit);
         const span = (radius * canvas.width) / canvas.height;
@@ -1246,6 +1279,7 @@ const FrostView = (() => {
       FrostFX.astral.event(this, type, p);
       FrostFX.contact.event(this, type, p);
       FrostFX.blades.event(this, type, p);
+      FrostFX.hunt.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
@@ -1320,8 +1354,9 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model =
-            g.zone === 4
+          const model = e.creature
+            ? Art.creature(e.creature)
+            : g.zone === 4
               ? e.anchor
                 ? Art.clockAnchor()
                 : Art.keeper()
@@ -1360,7 +1395,9 @@ const FrostView = (() => {
             ? FrostFX.drop(p.gear)
             : p.r
               ? FrostFX.astral.alarm(p)
-              : FrostFX.missile(p, g.zone);
+              : p.flight
+                ? FrostFX.hunt.feather(p)
+                : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
         }
@@ -1752,7 +1789,10 @@ const FrostView = (() => {
       }
       for (const e of g.enemies) {
         if (e.kind === 2) continue;
-        const [x, y] = this.project(e, e.anchor ? 2.97 : e.elite ? 3.557 : 2.921);
+        const [x, y] = this.project(
+          e,
+          e.creature ? [2.862, 2.398, 3.176][e.creature - 1] : e.anchor ? 2.97 : e.elite ? 3.557 : 2.921,
+        );
         if (e.anchor || e.elite)
           label(
             e.anchor ? "钟摆" : FrostTrail.affixes[e.elite - 1],

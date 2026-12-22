@@ -101,8 +101,8 @@ const FrostSchool = (() => {
     title(
       "霜港演武场",
       `<section class="academy">
-     <div class="yard-grid"><div class="drill-boss">${portrait(z)}
-       <div><b>${zones[z].boss}</b><small>${s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
+     <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4)}
+       <div><b>${u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
           <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>

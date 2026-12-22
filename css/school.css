@@ -234,7 +234,7 @@
 }
 .yard-menu > section {
   display: grid;
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-rows: repeat(5, 1fr);
   gap: 7px;
   flex: auto;
 }

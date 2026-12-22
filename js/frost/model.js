@@ -7,6 +7,7 @@ const Frost = (() => {
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
+  const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -190,7 +191,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -360,7 +361,7 @@ const Frost = (() => {
   class World {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,flight?:{r:number,left:number}}>} */ shots;
     art = fencing.state();
     /** @type {null|{mode:number,started:number,elapsed:number,downs:number,resets:number}} */
     practice = null;
@@ -959,6 +960,8 @@ const Frost = (() => {
           z: boss ? -4 : -Math.sin(angle) * 6,
           angle: 0,
           kind,
+          creature:
+            !boss && i === 2 && this.zone < 3 && (this.wave === 2 || this.rank > 1) ? this.zone + 1 : 0,
           max,
           hp: max,
           turn: 0,
@@ -1005,6 +1008,10 @@ const Frost = (() => {
       }
       return res;
     }
+    // Used for both creature targeting and collision in inland combat.
+    combatFloor(x, z) {
+      return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
+    }
     moveBy(unit, x, z) {
       if (this.trail) {
         if (trails.inside(this.trail, unit.x + x, unit.z)) unit.x += x;
@@ -1023,7 +1030,7 @@ const Frost = (() => {
               const p = plots[b.site];
               return Math.abs(p.x - x) < 2.55 && Math.abs(p.z - z) < 2.15;
             })
-          : Math.hypot(x, z) < lim;
+          : this.combatFloor(x, z);
       if (allowed(unit.x + x, unit.z)) unit.x = clamp(unit.x + x, -lim, lim);
       if (allowed(unit.x, unit.z + z)) unit.z = clamp(unit.z + z, -lim, lim);
     }
@@ -1391,13 +1398,15 @@ const Frost = (() => {
         if (attacker.hp > 0) this.hit(attacker, n * stats.m.thorns * 0.01, "reflect");
       }
     }
-    fire(from, angle, speed) {
+    /** @param {{r:number,left:number}} [flight] */
+    fire(from, angle, speed, flight = undefined) {
       this.shots.push({
         x: from.x,
         z: from.z,
         vx: Math.sin(angle) * speed,
         vz: Math.cos(angle) * speed,
         owner: from.hp > 0 ? from : undefined,
+        flight,
       });
     }
     area(p, r, t) {
@@ -1469,6 +1478,7 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt)) return;
+      if (e.creature) return wild.step(this, e, dt);
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
       if (this.trail && trails.channel(this, e, dt)) return;
@@ -1616,12 +1626,21 @@ const Frost = (() => {
       fleet.current(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
       this.shots = this.shots.filter((p) => {
-        p.x += dt * p.vx;
-        p.z += dt * p.vz;
-        if (distance(h, p) < 0.7) {
+        const f = p.flight;
+        let step = dt;
+        const before = f ? { x: p.x, z: p.z } : null;
+        if (f) {
+          const speed = Math.hypot(p.vx, p.vz);
+          step = Math.min(step, f.left / speed);
+          f.left -= step * speed;
+        }
+        p.x += step * p.vx;
+        p.z += step * p.vz;
+        if (f && before ? wild.swept(before, p, h) <= f.r : distance(h, p) < 0.7) {
           this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "missile", p.owner);
           return false;
         }
+        if (f) return f.left > 1e-5;
         if (this.trail) return trails.inside(this.trail, p.x, p.z);
         return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
       });

@@ -229,6 +229,7 @@ const FrostTrail = (() => {
       const radius = boss ? 1.7 : i === 0 ? 2.33 : 3.65;
       g.enemies.push({
         kind,
+        creature: i === 2 ? g.zone + 1 : 0,
         x: r.x + Math.sin(a) * radius,
         z: r.z + Math.cos(a) * radius,
         max,

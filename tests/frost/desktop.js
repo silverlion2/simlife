@@ -114,6 +114,13 @@ async function play() {
     assert.equal((await save()).arsenal.points[1], original.arsenal.points[1] + 1);
     await enter("$Escape", "$y", "species:2", "role:3", "replay:1");
     await check("vault-reaction");
+    await enter("role:5", "replay:1");
+    assert.equal(await page.textContent(".codex .entry h2"), "霜冠夜枭");
+    await check("owl-reaction");
+    await enter("species:0", "replay:0");
+    assert.equal(await page.textContent(".codex .entry h2"), "荆角猎狼");
+    await enter("species:1", "replay:1");
+    assert.equal(await page.textContent(".codex .entry h2"), "铜腹熔蛛");
     await enter("species:4", "replay:0", "$Escape", "$o", "portTab:2", "portDeliver:0,0");
     assert.equal((await save()).civic.orders[0], original.civic.orders[0] + 1);
     await enter("portTab:3", "portPack:0");
@@ -211,6 +218,20 @@ async function play() {
     console.log(
       "PASS two skill branches, keyboard wind and release, guard, practice reset, ration and reward isolation",
     );
+    await enter("$k", "yard", "practiceZone:2", "practiceMode:4");
+    assert.equal(await page.locator(".drill-boss canvas[data-creature=yes]").count(), 1);
+    await enter("practiceStart");
+    await ready();
+    await page.waitForFunction(() =>
+      document.querySelector("#focusFoe small").textContent.includes("折光飞羽"),
+    );
+    assert.equal(await page.textContent("#focusFoe b"), "霜冠夜枭");
+    await check("owl-warning");
+    await enter("$t", "home");
+    await ready();
+    assert.equal((await save()).kills, original.kills);
+    assert.equal((await save()).civic.packed, 0);
+    console.log("PASS three beast cards, creature practice and locked feather warning");
     await enter("$n", "isle:2");
     await check("charted");
     await enter("explore:1");

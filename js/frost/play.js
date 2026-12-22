@@ -51,7 +51,8 @@
     `<button data-act="${act}" class="${cls}" ${disabled ? "disabled" : ""}>${label}</button>`;
   const resource = (i) =>
     `<svg class="resource" aria-hidden="true" viewBox="0 0 32 32"><use href="#stock${i}"/></svg>`;
-  const portrait = (id) => `<canvas data-boss="${id}" width="600" height="544" aria-hidden="true"></canvas>`;
+  const portrait = (id, creature = false) =>
+    `<canvas data-boss="${id}"${creature ? ' data-creature="yes"' : ""} width="600" height="544" aria-hidden="true"></canvas>`;
   const maquette = (id, site = -1) =>
     `<canvas data-plan="${id}" data-site="${site}" width="192" height="192" aria-hidden="true"></canvas>`;
   const pay = (cost) =>
@@ -262,6 +263,17 @@
       case "guard":
         note(164, 361, 0.116, "triangle", 0.071);
         note(710, 478, 0.22, "sine", 0.044, 0.043);
+        break;
+      case "prowl": {
+        const kind = p.creature - 1;
+        note([126, 93, 688][kind], [197, 413, 1635][kind], p.hunt.max, "triangle", 0.037);
+        if (kind === 0) note(93, 62, 0.47, "sawtooth", 0.014);
+        if (kind === 1) note(232, 863, 0.933, "sine", 0.039);
+        break;
+      }
+      case "pounce":
+        music?.strike([4, 2, 3][p.creature - 1]);
+        if (p.creature === 2) note(92, 33, 0.531, "triangle", 0.194);
         break;
       case "deflect":
         music?.strike(6);
@@ -1042,7 +1054,15 @@
     if (name === "codex" && !game.town) {
       const foe = game.lock || game.nearest(game.h);
       codex.zone = game.zone;
-      codex.role = game.zone >= 3 ? 2 : foe?.kind === 2 && game.trail ? 3 : foe?.elite ? 4 : foe?.kind || 0;
+      codex.role = foe?.creature
+        ? 5
+        : game.zone >= 3
+          ? 2
+          : foe?.kind === 2 && game.trail
+            ? 3
+            : foe?.elite
+              ? 4
+              : foe?.kind || 0;
       codex.elite = foe?.elite || 1;
     }
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
@@ -1166,7 +1186,7 @@
         if (n > 2) codex.role = 2;
         break;
       case "role":
-        if (screen !== "codex" || n < 0 || n > 4 || codex.zone > 2) return;
+        if (screen !== "codex" || n < 0 || n > 5 || codex.zone > 2) return;
         codex.role = n;
         break;
       case "affix":

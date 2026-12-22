@@ -1,0 +1,221 @@
+"use strict";
+// A creature's telegraph is also its attack specification. It locks when the
+// animal plants its feet. A freeze or a guard break cancels the whole sequence.
+const FrostWild = (() => {
+  const beasts = [
+    {
+      name: "荆角猎狼",
+      trait: "野兽 · 突进",
+      skill: "逐影扑咬",
+      tactic: "盯住狼的前爪。它伏低时横移，或在扑到身前时正面架挡。",
+      lore: "林中守夜人曾给猎狼戴上黄铜铃环。狼群消失的那个冬天，枝角上长出了发光的青芽。",
+      wind: 0.621,
+      span: 0.331,
+      cool: 1.837,
+      reach: 6.61,
+      speed: 3.219,
+      r: 0.817,
+      force: 118,
+    },
+    {
+      name: "铜腹熔蛛",
+      trait: "机关 · 震波",
+      skill: "过炉震荡",
+      tactic: "躲进内圈或疾步穿过向外扩散的熔浪。地面震荡无法架挡。",
+      lore: "这批六足搬运机曾在码头挑拣铁矿。岁月封死了排气阀，炉膛的每次呼吸都会掀起热浪。",
+      wind: 1.176,
+      span: 0.573,
+      cool: 2.03,
+      reach: 4.318,
+      speed: 1.92,
+      r: 4.96,
+      inner: 1.08,
+      force: 146,
+    },
+    {
+      name: "霜冠夜枭",
+      trait: "飞禽 · 弹幕",
+      skill: "折光飞羽",
+      tactic: "展开双翼后向三条直线射出冰羽。靠近时远离中线，贴身举盾可以反弹。",
+      lore: "王庭信使留下的银环依然系在爪上。它不再送信，只在飞雪中守着一扇没有人敲响的门。",
+      wind: 0.759,
+      span: 0.369,
+      cool: 2.36,
+      reach: 8.52,
+      speed: 2.13,
+      r: 0.571,
+      force: 85,
+    },
+  ];
+  const volley = [-0.391, 0, 0.391];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  // Each locked combat room is convex. Clip against the same walls as
+  // movement before drawing the prediction, including the diagonal corners.
+  function ray(g, e, angle, length) {
+    const x = Math.sin(angle),
+      z = Math.cos(angle);
+    let lo = 0,
+      hi = length;
+    const fits = (d) => g.combatFloor(e.x + x * d, e.z + z * d);
+    if (fits(hi)) return hi;
+    for (let i = 0; i < 14; i++) {
+      const d = (lo + hi) / 2;
+      if (fits(d)) lo = d;
+      else hi = d;
+    }
+    return lo;
+  }
+  function begin(g, e) {
+    if (!e.creature || e.stun > 0 || e.hunt || e.hp <= 0) return false;
+    const id = e.creature,
+      entry = beasts[id - 1];
+    const angle = Math.atan2(g.h.x - e.x, g.h.z - e.z),
+      reach = dist(g.h, e);
+    const length =
+      id === 1 ? ray(g, e, angle, clamp(reach + 0.53, 0.84, entry.reach + 0.49)) : id === 2 ? entry.r : 10.93;
+    const flights = id === 3 ? volley.map((a) => ({ a, length: ray(g, e, angle + a, length) })) : [];
+    e.hunt = {
+      id,
+      angle,
+      x: e.x,
+      z: e.z,
+      length,
+      flights,
+      r: entry.r,
+      inner: entry.inner || 0,
+      time: entry.wind,
+      max: entry.wind,
+      span: entry.span,
+      active: 0,
+      spent: false,
+      fired: false,
+    };
+    e.knockX = e.knockZ = 0;
+    e.angle = angle;
+    e.turn++;
+    g.emit("prowl", e);
+    return true;
+  }
+  const charge = (p) => clamp(1 - p.time / p.max, 0, 1);
+  const progress = (p) => clamp(p.active / p.span, 0, 1);
+  const ring = (p) => p.inner + (p.r - p.inner) * progress(p);
+  // Distance to the segment actually traversed this tick. In particular a
+  // wall in a relic room stops the leap before damage is measured.
+  function swept(start, end, h) {
+    const dx = end.x - start.x,
+      dz = end.z - start.z;
+    const t = clamp(((h.x - start.x) * dx + (h.z - start.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(start.x + dx * t - h.x, start.z + dz * t - h.z);
+  }
+  function interrupt(g, e) {
+    if (!e.hunt) return;
+    e.hunt = null;
+    e.cool = Math.max(e.cool, 0.87);
+    e.swing = 0;
+    g.emit("disrupt", e);
+  }
+  function phase(g, e, dt) {
+    const p = e.hunt,
+      active = p.active;
+    if (p.time > 0) {
+      const used = Math.min(dt, p.time);
+      p.time -= used;
+      dt -= used;
+      if (p.time > 0) return;
+    }
+    p.active = Math.min(p.span, active + dt);
+    if (!p.fired) {
+      p.fired = true;
+      e.swing = p.span;
+      g.emit("pounce", e);
+      if (p.id === 3)
+        for (const { a, length } of p.flights) g.fire(e, p.angle + a, 5.871, { r: p.r, left: length });
+    }
+    if (p.id === 1) {
+      const before = { x: e.x, z: e.z };
+      const arc = (u) => u * u * (3 - 2 * u);
+      const d = (arc(progress(p)) - arc(active / p.span)) * p.length;
+      g.moveBy(e, Math.sin(p.angle) * d, Math.cos(p.angle) * d);
+      if (!p.spent && swept(before, e, g.h) <= p.r) {
+        p.spent = true;
+        g.hurt(14, e, "claw");
+      }
+    } else if (p.id === 2 && !p.spent) {
+      const h = dist(g.h, p),
+        previous = p.inner + ((p.r - p.inner) * active) / p.span;
+      if (h >= p.inner && h <= p.r && h >= previous - 0.236 && h <= ring(p) + 0.236) {
+        p.spent = true;
+        g.hurt(16, e, "spell");
+      }
+    }
+    if (e.hp <= 0 || e.stun > 0) {
+      interrupt(g, e);
+      return;
+    }
+    if (p.active >= p.span) {
+      e.hunt = null;
+      e.cool = beasts[p.id - 1].cool;
+      e.swing = 0.103;
+    }
+  }
+  function step(g, e, dt) {
+    const entry = beasts[e.creature - 1],
+      h = g.h;
+    if (e.hp <= 0 || e.stun > 0) {
+      interrupt(g, e);
+      return;
+    }
+    if (e.hunt) {
+      phase(g, e, dt);
+      return;
+    }
+    if (g.intro > 0) return;
+    e.cool -= dt;
+    const d = dist(h, e),
+      a = (e.angle = Math.atan2(h.x - e.x, h.z - e.z));
+    if (d <= entry.reach && e.cool <= 0) {
+      begin(g, e);
+      return;
+    }
+    const circling = e.creature !== 2 && d < entry.reach - 0.6;
+    let bearing = a;
+    if (circling) {
+      const sign = e.turn % 2 ? -1 : 1;
+      bearing += sign * (d < (e.creature === 1 ? 2.17 : 4.1) ? 2.16 : 1.313);
+    }
+    const speed = entry.speed * (circling ? 0.61 : 1);
+    if (e.swing <= 0 && (circling || d > 1.491)) {
+      g.moveBy(e, Math.sin(bearing) * dt * speed, Math.cos(bearing) * dt * speed);
+      e.walk += dt * speed * (e.creature === 2 ? 4.11 : 3.71);
+    }
+    for (const other of g.enemies) {
+      if (other === e || other.hp <= 0 || dist(other, e) > 1.39) continue;
+      const b = Math.atan2(e.x - other.x, e.z - other.z);
+      g.moveBy(e, Math.sin(b) * dt * 1.6, Math.cos(b) * dt * 1.6);
+    }
+  }
+  function demo(id, time) {
+    const b = beasts[id - 1],
+      t = time * (b.wind + b.span);
+    const e = { angle: 0, creature: id, walk: time < 0.117 ? t * 8 : 0 };
+    if (time >= 1) return e;
+    e.hunt = {
+      id,
+      angle: 0,
+      x: 0,
+      z: 0,
+      r: b.r,
+      length: b.reach,
+      max: b.wind,
+      span: b.span,
+      active: Math.max(0, t - b.wind),
+      time: Math.max(0, b.wind - t),
+      fired: t >= b.wind,
+    };
+    e.swing = e.hunt.fired ? b.span - e.hunt.active : 0;
+    return e;
+  }
+  return { beasts, volley, begin, charge, progress, ring, swept, step, interrupt, demo };
+})();
+if (typeof module !== "undefined") module.exports = FrostWild;

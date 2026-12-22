@@ -152,3 +152,7 @@ World owns defense, held actions, charge release, area effects and practice targ
 ### Keyboard and mouse
 
 Keep desktop controls in a local preference record independent of saves. Validate every binding and reserve interface shortcuts. Match physical key codes to actions before entering the existing input path. Resolve duplicate assignments as reversible swaps. Use the same lookup for combat labels and help. Keep practice, modifiers, focus and the charge button transient. Fullscreen requires a real user gesture and may be refused by a host.
+
+### Wildlife
+
+Creatures reuse the non-boss reward and stun lifecycle. Store their transient attack wind-up and follow-through on live foes. Calculate hit paths, active intervals and one-hit limits in the world simulation. The renderer consumes those parameters, including when a frozen or staggered target must lose its warning. Keep all three joint assemblies independent of the human rig. Reuse the live meshes in the codex.
