@@ -14,6 +14,23 @@ function field() {
   C.track(g, m, 0);
   return { s, g, m, all: g.enemies, h: g.h };
 }
+test("overhead Tab starts at nearest, moves independently and releases a shielded target", () => {
+  const { g, all } = field();
+  assert.equal(C.cycle(g, null), all[0]);
+  g.direction(0.51, 0.33);
+  g.step(0.025);
+  assert.equal(g.sight, all[0]);
+  assert(!g.lock && !g.target);
+  const next = C.cycle(g, null);
+  assert.notEqual(next, all[0]);
+  next.shield = true;
+  g.step(0.025);
+  assert(!g.sight);
+  assert.equal(g.tally.hits, 0);
+  assert(C.cycle(g, null));
+  g.click({ x: 6, z: 5 });
+  assert(!g.sight);
+});
 test("device camera settings can't inject simulation state or invalid scale", () => {
   for (const p of [
     { enabled: true, zoom: -12 },

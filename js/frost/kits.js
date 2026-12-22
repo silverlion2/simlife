@@ -3,6 +3,7 @@
 // carry no item value. A plan can never recreate a sword or duplicate a rune.
 const FrostKits = (() => {
   const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const L = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const count = 3,
     capacity = 72,
@@ -33,6 +34,7 @@ const FrostKits = (() => {
       D.valid(p) &&
       D.refund(p) <= s.points + D.refund(s) &&
       (p.sigil === -1 || (ok(p.sigil, 3) && (p.sigil === 3 ? s.tide.kills > 0 : s.wins[p.sigil] > 0))) &&
+      (p.poses === undefined || !!L.grid(s.lattice.ranks, p.poses)) &&
       ok(p.style, 2)
     );
   }
@@ -81,6 +83,7 @@ const FrostKits = (() => {
       name,
       looks,
       training: s.arsenal.points.slice(),
+      poses: s.lattice.poses.slice(),
       talents: s.talents.slice(),
       discipline: branches(s.discipline),
       sigil: s.sigil,
@@ -123,6 +126,7 @@ const FrostKits = (() => {
       discipline = full ? p.discipline : s.discipline;
     const training = full ? p.training : s.arsenal.points;
     const next = { talents, discipline, equip };
+    const poses = full && p.poses ? p.poses : s.lattice.poses;
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
     const fees = [
@@ -137,6 +141,7 @@ const FrostKits = (() => {
       looks ||
       p.sigil !== s.sigil ||
       p.style !== s.tide.style ||
+      !L.same(s.lattice.poses, poses) ||
       changed(s.arsenal.points, training) ||
       changed(s.talents, talents) ||
       changed(s.discipline.path, discipline.path) ||
@@ -156,7 +161,8 @@ const FrostKits = (() => {
       looks,
       differs,
       tide: { ...s.tide, style: p.style },
-      stat: g.assess(equip, training),
+      poses,
+      stat: g.assess(equip, training, poses),
     };
   }
   function apply(g, i, full = true) {
@@ -171,6 +177,7 @@ const FrostKits = (() => {
       s.equip[j] = piece;
     }
     s.arsenal.points = v.training.slice();
+    s.lattice.poses = v.poses.slice();
     s.talents = v.talents.slice();
     s.discipline = branches(v.discipline);
     s.points = v.free;

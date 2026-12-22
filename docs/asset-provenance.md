@@ -15,6 +15,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
+| `astrolabe.png` | 1254 × 1254 | Brass plate under the star lattice. Socket badges, traces and inlaid stones are live SVG and CSS. |
 | `watch.png` | 1536 × 1024 | Original guild painting with three volunteer captains for the civic patrols |
 | `wares.png` | 1774 × 887 | Eight original item portraits for market, household and wharf inventories |
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |

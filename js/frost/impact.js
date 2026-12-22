@@ -26,11 +26,11 @@ const FrostImpact = (() => {
   const typeFor = (source, zone) =>
     source === "frost" || source === "iceEcho"
       ? 2
-      : source === "meteor" || source === "afterburn"
+      : source === "meteor" || source === "afterburn" || source === "starFire"
         ? 1
         : source === "chain" ||
             source === "discharge" ||
-            ["spark", "splash", "gravity", "collapse"].includes(source)
+            ["spark", "splash", "gravity", "collapse", "starArc"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
             ? [0, 1, 2, 2, 3][zone]
@@ -49,7 +49,7 @@ const FrostImpact = (() => {
     e.dents = damage + 1;
     return part;
   }
-  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1, stroke = -1) {
+  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1, stroke = -1, star = -1) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
     const dx = e.x - origin.x,
@@ -59,6 +59,7 @@ const FrostImpact = (() => {
     const boss = e.kind === 2;
     const lethal = e.hp <= 0;
     const special =
+      star >= 0 ||
       source === "art" ||
       source === "riposte" ||
       source === "salvo" ||
@@ -69,6 +70,8 @@ const FrostImpact = (() => {
     const muted =
       source === "gravity" ||
       source === "splash" ||
+      source === "starArc" ||
+      source === "starFire" ||
       source === "echo" ||
       source === "sigil" ||
       source === "scorch";
@@ -110,6 +113,7 @@ const FrostImpact = (() => {
       forward: Math.cos(direction - e.angle),
       yaw: sign,
       force: strength,
+      star,
       school,
       source,
       combo,

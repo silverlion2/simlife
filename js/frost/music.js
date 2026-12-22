@@ -185,6 +185,11 @@ const FrostMusic = (() => {
         ring(a * 1.73 * pitch, a * 1.68 * pitch, 0.201, 0.069, 0.068);
         ring(b * 0.674 * pitch, b * 0.687 * pitch, 0.347, 0.046, 0.109);
       }
+      if (p.star >= 0) {
+        const pitch = [773, 181, 2402, 1494][p.star];
+        ring(pitch, pitch * [0.81, 0.24, 1.042, 0.26][p.star], 0.265, 0.079, 0.024);
+        ring(pitch * 1.506, pitch * 1.441, 0.318, 0.053, 0.061);
+      }
       if (p.broken) {
         ring(292, 62, 0.276, 0.212, 0.039);
         for (let i = 0; i < 4; i++)

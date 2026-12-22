@@ -453,6 +453,7 @@
   }
   function bag() {
     FrostArmory.panel(game, view, wardrobe, tab, selected, category, bagScroll, {
+      dispatch: act,
       title,
       btn,
       detailTools,
@@ -1273,6 +1274,17 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "bag" && tab === 6 && cmd.startsWith("star") && wardrobe.board) {
+      const button = document.activeElement?.dataset?.act;
+      if (FrostAstrolabe.act(game, wardrobe.board, cmd, param, { say, chime })) save();
+      display();
+      el.content.scrollTop = top;
+      if (button)
+        Array.from(el.content.querySelectorAll("button"))
+          .find((el) => el.dataset.act === button && !el.disabled)
+          ?.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "bag" && tab === 5 && cmd.startsWith("kit")) {
       const result = L.act(game, wardrobe, cmd, param, { say, chime, view });
       if (result === "focus") return;
@@ -1427,7 +1439,7 @@
         hud();
         return;
       case "cycle":
-        if (screen || !view.chase || game.result) return;
+        if (screen || game.town || game.result) return;
         FrostChase.cycle(game, view.chase);
         hud();
         return;
@@ -1579,7 +1591,12 @@
         say("属性点已全数返还");
         break;
       case "tab":
-        if (!Number.isInteger(n) || n < 0 || n > 5) return;
+        if (screen !== "bag" || !Number.isInteger(n) || n < 0 || n > 6) return;
+        if (wardrobe.board) {
+          wardrobe.board.ask = false;
+          wardrobe.board.drag = null;
+          if (!wardrobe.board.history.length) wardrobe.board = null;
+        }
         if (tab === 1 && L.source(s, wardrobe)[selected])
           wardrobe.slot = L.source(s, wardrobe)[selected].slot;
         Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "" });
@@ -2027,6 +2044,13 @@
           "%",
       );
       if (broken) meter.querySelector("span").textContent += "　破防 +23%";
+      if (boss.star)
+        meter.querySelector("span").textContent +=
+          "　" +
+          FrostLattice.paths[boss.star.id].name +
+          "痕 " +
+          Math.max(0, boss.star.until - game.time).toFixed(1) +
+          "s";
     }
     if (game.practice) {
       region = "演武场";
@@ -2045,9 +2069,13 @@
     if (!game.town) {
       $("#battleCam").setAttribute("aria-pressed", String(!!view.chase));
       $("#battleCam b").textContent = view.chase ? "俯视" : "近身";
-      $("#battleLock").hidden = !view.chase;
-      if (view.chase)
-        $("#battleLock b").textContent = view.chase.free ? "归位" : game.sight ? "切换" : "跟随";
+      $("#battleLock b").textContent = view.chase?.free
+        ? "归位"
+        : game.sight
+          ? "切换"
+          : view.chase
+            ? "跟随"
+            : "锁定";
     }
     $("#chart").hidden = !game.town;
     $("#routeChart").hidden = !trail;
@@ -2420,6 +2448,19 @@
       const k = view.build || screen ? e.code : PC.action(pc, e.code);
       if (!screen && !view.build && (PC.allowed(PC.canonical(e.code)) || walk.includes(k)))
         e.preventDefault();
+      if (screen === "bag" && tab === 6 && wardrobe.board) {
+        const cmd = {
+          KeyR: "starTurn",
+          Delete: "starOut",
+          KeyZ: "starUndo",
+          Escape: wardrobe.board.ask ? "starCancel" : null,
+        }[k];
+        if (cmd) {
+          e.preventDefault();
+          act(cmd);
+          return;
+        }
+      }
       if (k === "Escape") {
         escape();
         return;
@@ -2497,7 +2538,7 @@
         }
         return;
       }
-      if (!game.town && (k === "F2" || (k === "Tab" && view.chase))) {
+      if (!game.town && (k === "F2" || k === "Tab")) {
         e.preventDefault();
         act(k === "Tab" ? "cycle" : "chase");
         return;

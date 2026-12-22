@@ -5,6 +5,7 @@ const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const lattice = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
@@ -152,6 +153,8 @@ const Frost = (() => {
   const combatLog = () => ({
     crits: 0,
     chips: 0,
+    bursts: [0, 0, 0, 0],
+    released: 0,
     hits: 0,
     blocked: 0,
     dealt: [0, 0, 0, 0],
@@ -196,13 +199,14 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
       tide: tideState(),
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
+      lattice: lattice.initial(),
       kits: kits.initial(),
       civic: civic.initial(),
       neighbors: neighbors.initial(),
@@ -242,6 +246,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
     if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
@@ -318,6 +323,7 @@ const Frost = (() => {
       (s.sigil !== -1 && (!ok(s.sigil, 3) || !(s.sigil === 3 ? s.tide.kills : s.wins[s.sigil]))) ||
       !list(s.talents, 4, (n) => ok(n, 8)) ||
       !arsenal.valid(s.arsenal, s.level) ||
+      !lattice.valid(s.lattice) ||
       !list(s.equip, slots.length, item) ||
       s.equip.some((g, i) => g.slot !== i) ||
       !Array.isArray(s.bag) ||
@@ -464,7 +470,7 @@ const Frost = (() => {
       return amount;
     }
     /** @param {Gear[]} equipment */
-    assess(equipment, training = this.s.arsenal.points) {
+    assess(equipment, training = this.s.arsenal.points, poses = this.s.lattice.poses) {
       const a = [0, 0, 0, 0];
       for (const g of equipment) {
         if (g.slot < 4) a[g.slot] += power(g);
@@ -475,6 +481,7 @@ const Frost = (() => {
         provisions: this.provision?.stats,
         standard: company.bonus(this.s),
         watch: neighbors.stats(this.s),
+        lattice: lattice.read(this.s.lattice, poses),
         rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
         attackRate: 1 + 0.04 * this.count(6),
         rawLife: 120 + this.s.level * 14 + 6 * a[1] + 28 * heart,
@@ -1177,10 +1184,11 @@ const Frost = (() => {
       const crit = source !== "scorch" && this.random() < stats.crit;
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
       const raw = arsenal.factor(stats, this.zone, e, school, source, combo);
+      const pulse = lattice.strike(this, e, source, combo, stats.lattice?.channels);
+      const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
-        amount *
-          raw *
+        (amount * raw + burst) *
           (this.riposte > 0 ? (stats.counts[4] >= 6 ? 1.8 : 1.35) : 1) *
           multiplier *
           (e.breach > 0 ? 1.23 : 1) *
@@ -1191,7 +1199,14 @@ const Frost = (() => {
       const dealt = Math.min(n, e.hp);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
-      this.tally.dealt[school] += dealt;
+      const extra = burst ? Math.round((dealt * burst) / (amount * raw + burst)) : 0;
+      this.tally.dealt[school] += dealt - extra;
+      if (pulse) {
+        this.tally.bursts[pulse.id]++;
+        this.tally.dealt[pulse.id] += extra;
+        this.tally.released += extra;
+        if (!e.shield && pulse.id === 2 && e.kind !== 2) e.stun = Math.max(e.stun || 0, 0.8);
+      } else if (source === "starFire" || source === "starArc") this.tally.released += dealt;
       this.tally.peak = Math.max(this.tally.peak, n);
       if (crit) this.tally.crits++;
       if (source === "blade" && stats.leech)
@@ -1219,10 +1234,23 @@ const Frost = (() => {
             source === "collapse"
               ? stats.weapon.force
               : 1);
-      const contact = impact.blow(this, e, origin, source, n, crit, school, strain, stroke);
+      lattice.expire(this, e);
+      const contact = impact.blow(
+        this,
+        e,
+        origin,
+        source,
+        n,
+        crit,
+        school,
+        strain + (pulse?.id === 0 ? 2.4 : 0),
+        stroke,
+        pulse?.id ?? -1,
+      );
       if (contact.part !== null) this.tally.chips++;
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
+      if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
       // Resolve the last contact against the old suit, then re-fit the
       // practice target before any follow-up hit can use the old breach.
       if (this.practice && e.hp <= 0) {
@@ -1237,6 +1265,7 @@ const Frost = (() => {
         if (e.anchor) this.emit("death", e);
         else this.reward(e);
       }
+      if (pulse) lattice.burst(this, e, pulse);
       fencing.contact(this, e, source, amount, crit, combo);
     }
     roll(gear, guaranteed = false, seed = 0) {
@@ -1648,9 +1677,11 @@ const Frost = (() => {
         } else h.walk = 0;
       }
       if (this.town) return;
+      if (this.sight && (this.sight.hp <= 0 || this.sight.shield || !this.enemies.includes(this.sight)))
+        this.sight = null;
       if (
         this.sight &&
-        this.opponent === this.sight &&
+        !this.lock &&
         h.dash <= 0 &&
         h.swing <= 0 &&
         !this.art.held &&
@@ -1665,6 +1696,7 @@ const Frost = (() => {
         this.ember = null;
       }
       for (const e of this.enemies) {
+        lattice.expire(this, e);
         if (e.hp <= 0 || !e.scorch) continue;
         if (e.shield) {
           delete e.scorch;

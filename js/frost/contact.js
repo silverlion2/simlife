@@ -19,8 +19,17 @@ FrostFX.contact = (() => {
   // plane at the active lens, including shoulder orbit and a photo freeze.
   const flatten = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.atan2(0.621, 0.784));
   function burst(view, p) {
-    const fade = p.source === "sigil" || p.source === "echo" || p.source === "scorch";
-    const style = p.defender ? [0xff4131, 0xffdc9d] : school[p.school] || palettes[p.material];
+    const fade =
+      p.source === "starFire" ||
+      p.source === "starArc" ||
+      p.source === "sigil" ||
+      p.source === "echo" ||
+      p.source === "scorch";
+    const style = p.defender
+      ? [0xff4131, 0xffdc9d]
+      : p.star >= 0
+        ? school[p.star] || metal
+        : school[p.school] || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const count =

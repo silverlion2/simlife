@@ -1,0 +1,667 @@
+/* An engraved tray sits between the loose charms and the live readout.
+   All cells are real focusable buttons. No status depends on hue alone. */
+.starmap {
+  --dial: clamp(354px, min(39.8vw, 58.6vh), 526px);
+  --space: clamp(9px, 1.13vw, 18px);
+  --goldleaf: #f3d48e;
+  --line: #a7804266;
+}
+.star-tables,
+.star-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--dial) minmax(0, 1fr);
+  gap: var(--space);
+}
+#content .armory.starmap .gear-nav {
+  margin-bottom: var(--space);
+}
+.star-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--dial);
+  padding: 10px 12px;
+  background: linear-gradient(165deg, #15202be8, #0c141bb3);
+  border-block: 1px solid var(--line);
+  box-shadow: inset 0 10px 21px #040c1361;
+}
+.star-side header,
+.charm-name,
+.charm-cost,
+.star-legend h3,
+.star-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.star-side header {
+  padding-bottom: 8px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+  min-height: 34px;
+  color: var(--smoke);
+  font-size: 13px;
+}
+#content .starmap h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.star-side header span b {
+  color: var(--goldleaf);
+  font: 600 15px Georgia;
+}
+#content .star-side header button {
+  background: none;
+  padding: 1px 6px;
+  font-size: 13px;
+  border-color: var(--line);
+}
+.star-row > button {
+  min-width: 0;
+  flex: 1;
+}
+#content .starmap .star-row button {
+  padding: 6px 2px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.charm-shelf {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#content .star-cabinet button.charm {
+  padding: 2px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--tint) 12%, #0f151d), #0a1018 87%);
+  border-color: #97794b7a;
+  color: var(--tint);
+  overflow: hidden;
+  cursor: grab;
+  outline-offset: -3px;
+}
+.charm-pattern {
+  display: block;
+  pointer-events: none;
+  color: var(--tint);
+  width: 100%;
+  height: 0;
+  flex: 1;
+  min-height: 0;
+  filter: drop-shadow(0 1px 2px #020613);
+}
+.charm b {
+  color: #e9c983;
+  font-size: 8px;
+  position: absolute;
+  top: 0;
+  left: 4px;
+  text-shadow: 0 1px 2px #02040f;
+  letter-spacing: 1px;
+}
+#content .star-cabinet .charm small {
+  font: 500 13px/1.29 var(--serif);
+  color: #ded3b9;
+  margin: 0 0 2px;
+}
+#content .star-cabinet button.charm.sealed {
+  cursor: pointer;
+}
+.charm.sealed .charm-pattern {
+  opacity: 0.42;
+  filter: saturate(0.52);
+}
+#content .star-cabinet button.charm.sealed small {
+  color: #9b9b97;
+}
+.charm i {
+  position: absolute;
+  top: 8px;
+  right: 5px;
+  width: 8px;
+  height: 7px;
+  background: #baaa85;
+  border-radius: 1px;
+}
+.charm i::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 1px;
+  width: 4px;
+  height: 5px;
+  border: 1px solid #baaa85;
+  border-radius: 4px;
+}
+#content .star-cabinet .charm.linked {
+  border-color: color-mix(in srgb, var(--tint) 65%, #282319);
+}
+.charm.linked:after,
+.charm.dormant:after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  background: var(--tint);
+  box-shadow: 0 0 6px 2px var(--tint);
+}
+.charm.dormant:after {
+  background: #0a1117;
+  border: 1px solid #cf8256;
+  box-shadow: none;
+}
+#content .star-cabinet button.charm.picked {
+  box-shadow: inset 0 0 15px color-mix(in srgb, var(--tint) 37%, #0000);
+  border-color: var(--goldleaf);
+  outline: 1px solid #ffe19570;
+}
+.charm-name {
+  justify-content: flex-start;
+  margin-top: 10px;
+  color: var(--tint);
+}
+.charm-name strong {
+  font: 700 17px/1.53 var(--serif);
+}
+.charm-name small {
+  margin-left: auto;
+}
+.star-sign {
+  width: 22px;
+  height: 22px;
+  display: block;
+  pointer-events: none;
+}
+.charm-stat,
+.star-statline,
+.charm-cost {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  min-height: 26px;
+  color: #d5cfbf;
+  font: 13px/1.47 var(--sans);
+}
+.charm-stat b,
+.star-statline b {
+  color: var(--jade);
+}
+.charm-cost {
+  margin: 5px 0 7px;
+  padding: 5px 0;
+  border-block: 1px solid var(--line);
+  color: #bcbcb8;
+  font-size: 12px;
+  gap: 3px 5px;
+}
+.charm-cost b {
+  font: 600 14px Georgia;
+  color: var(--goldleaf);
+}
+.charm-cost .short b {
+  color: #ff9282;
+}
+.star-face {
+  position: relative;
+}
+.star-dial {
+  position: absolute;
+  inset: 0;
+  background: center/100% 100% url("../assets/frost/astrolabe.png");
+  border: 1px solid #a48146;
+  box-shadow:
+    0 4px 11px #000a,
+    0 0 0 2px #050709;
+}
+.star-grid {
+  position: absolute;
+  inset: 13.4% 13.52% 15.94% 13.52%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  background: radial-gradient(ellipse, #5a839529 4%, #1f425529 47%, #07111b49);
+  border: 1px solid #af864755;
+}
+#content .star-grid button {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 0.5px #f4dca540;
+  outline-offset: -3px;
+  color: var(--hue);
+  cursor: cell;
+}
+.star-grid .star-jewel {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 5%;
+  font-style: normal;
+  pointer-events: none;
+}
+.star-grid .star-sign {
+  width: 48%;
+  height: 48%;
+  filter: drop-shadow(0 2px 2px #080507);
+}
+.star-grid .open.socket .star-sign {
+  opacity: 0.45;
+}
+.star-grid .open.socket .star-jewel {
+  border: 1px dashed currentColor;
+  opacity: 0.82;
+}
+.star-grid .open .star-rivet {
+  width: 8%;
+  height: 8%;
+  rotate: 45deg;
+  background: #a4804aa6;
+}
+.star-grid .wick .star-jewel {
+  background: radial-gradient(circle, #fff6d2 3%, #ffcb4c52 25%, #ffcb4c00 68%);
+  cursor: help;
+}
+.star-grid .wick svg {
+  width: 87%;
+  height: 87%;
+  filter: drop-shadow(0 0 5px #f5b04488);
+}
+.star-grid .inlaid .star-jewel {
+  --light: color-mix(in srgb, var(--hue) 83%, #fff);
+  --shade: color-mix(in srgb, var(--hue) 40%, #040611);
+  --base: color-mix(in srgb, var(--hue) 22%, #070c16);
+  border: 2px solid;
+  border-color: var(--light) var(--shade) var(--shade) var(--hue);
+  border-radius: 8%;
+  box-shadow:
+    inset 0 0 0 2px var(--base),
+    0 0 0 1px #050613,
+    0 0 5px var(--shade);
+  background:
+    radial-gradient(ellipse, var(--hue), transparent 68%),
+    conic-gradient(from 45deg, var(--shade), var(--base), var(--hue), var(--shade));
+  cursor: grab;
+}
+.star-grid .inlaid .star-jewel:before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  background: radial-gradient(ellipse, var(--shade), var(--base) 70%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.star-grid .inlaid .gem-cut {
+  display: block;
+  position: absolute;
+  width: 22%;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  background: linear-gradient(153deg, #ffffffcd, var(--hue) 37%, var(--shade) 40%, var(--base) 90%);
+  border: 1px solid var(--hue);
+}
+.star-grid .inlaid .star-sign {
+  width: 57%;
+  height: 57%;
+  color: var(--light);
+  filter: drop-shadow(0 2px 1px #050b13) drop-shadow(0 0 4px var(--shade));
+}
+.star-grid .west .star-jewel {
+  left: 0;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.star-grid .east .star-jewel {
+  right: 0;
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.star-grid .north .star-jewel {
+  top: 0;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.star-grid .south .star-jewel {
+  bottom: 0;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.star-grid .dark .star-jewel {
+  opacity: 0.54;
+  filter: saturate(0.35);
+}
+.star-grid .dark:before {
+  content: "×";
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  color: #ffd8b0;
+  z-index: 2;
+}
+.star-grid .chosen .star-jewel {
+  outline: 1px solid #fff8d6b8;
+  outline-offset: -5px;
+}
+.star-grid [data-ghost]:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 2px;
+  border: 2px solid var(--ghost);
+  background: color-mix(in srgb, var(--ghost) 30%, transparent);
+  z-index: 2;
+}
+.star-grid [data-ghost="no"]:after {
+  --ghost: #ff5e4d;
+  background: linear-gradient(45deg, transparent 47%, #ff5e4da6 48% 52%, transparent 53%), #9a121236;
+}
+.socket-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 9.37%;
+  aspect-ratio: 1;
+  color: var(--hue);
+  background: radial-gradient(#202632, #070c13 70%);
+  border: 2px solid #cc9e52;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #351e14,
+    0 1px 5px 3px #000b;
+}
+.socket-pin .star-sign {
+  width: 57%;
+  height: 57%;
+  opacity: 0.55;
+}
+.socket-pin.on {
+  border-color: var(--hue);
+  box-shadow:
+    0 0 0 2px #401e14,
+    0 0 17px var(--hue),
+    inset 0 0 9px color-mix(in srgb, var(--hue) 50%, transparent);
+}
+.socket-pin.on .star-sign {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.socket-pin.p0,
+.socket-pin.p2 {
+  top: 44.13%;
+}
+.socket-pin.p0 {
+  left: 1.88%;
+}
+.socket-pin.p2 {
+  right: 1.88%;
+}
+.socket-pin.p1,
+.socket-pin.p3 {
+  left: 45.32%;
+}
+.socket-pin.p1 {
+  top: 1.93%;
+}
+.socket-pin.p3 {
+  bottom: 3.02%;
+}
+
+.star-manual {
+  display: flex;
+  flex-direction: column;
+}
+.star-paths {
+  display: grid;
+  gap: 5px;
+}
+#content .star-paths .star-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 7px 9px;
+  text-align: left;
+  color: var(--tint);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 8%, #0c1220), #0e1722);
+  border: 1px solid #68778046;
+}
+.star-rule i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #080f16;
+  border: 1px solid #c1aa7d69;
+  width: 36px;
+  height: 36px;
+  color: var(--tint);
+  opacity: 0.67;
+}
+.star-rule strong {
+  font: 600 13px var(--sans);
+  color: #969d9d;
+  margin-left: auto;
+}
+#content .star-paths .star-rule.alive {
+  border-color: color-mix(in srgb, var(--tint) 43%, #0000);
+}
+.star-rule.alive i {
+  opacity: 1;
+  border-color: var(--tint);
+}
+.star-rule.alive strong {
+  color: var(--tint);
+  font: 700 19px Georgia;
+}
+#content .star-paths .star-rule.picking {
+  box-shadow:
+    inset 3px 0 var(--tint),
+    inset 0 0 12px color-mix(in srgb, var(--tint) 12%, transparent);
+}
+#content .star-paths .star-rule small {
+  margin: 0;
+  font: 12px/1.35 var(--sans);
+  color: #d6d5c9;
+}
+#content .star-legend {
+  margin-block: 9px 6px;
+}
+#content .star-legend h3 {
+  color: var(--tint);
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.star-legend em {
+  font: 13px var(--sans);
+}
+#content .star-legend p,
+#content .star-help p {
+  font: 14px/1.59 var(--sans);
+  margin: 0.35em 0;
+  color: #ceccc1;
+}
+.star-statline,
+.star-help {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #976e4099 #05090c29;
+}
+.star-help b {
+  font: 700 16px var(--serif);
+  color: var(--goldleaf);
+}
+#content .star-help p {
+  margin-bottom: 12px;
+}
+.star-statline {
+  align-content: flex-start;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  min-height: 40px;
+  line-height: 1.56;
+  font-size: 13px;
+  gap: 1px 13px;
+}
+.star-count {
+  font-size: 14px;
+  text-align: center;
+  align-self: center;
+  color: #bfc7c7;
+}
+.star-count b {
+  color: var(--goldleaf);
+}
+.star-count em {
+  font-style: normal;
+  color: #ffad73;
+}
+.star-tools {
+  margin: var(--space) 0 0;
+}
+#content .starmap .star-foot {
+  font-size: 13px;
+  color: #a9b0b7;
+  text-align: center;
+  margin-top: 8px;
+}
+@media (max-height: 820px), (max-width: 1120px) {
+  .star-side {
+    padding: 7px 9px;
+  }
+  .star-side header {
+    min-height: 29px;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+  }
+  #content .star-paths .star-rule {
+    padding: 4px 7px;
+  }
+  #content .star-paths .star-rule small {
+    font-size: 12px;
+  }
+  .charm-name {
+    margin-top: 6px;
+  }
+  .charm-cost {
+    margin: 3px 0 5px;
+    padding: 4px 0;
+  }
+  .charm-stat {
+    min-height: 20px;
+    font-size: 12px;
+  }
+  .charm-name strong {
+    font-size: 16px;
+  }
+  .star-rule i {
+    width: 30px;
+    height: 30px;
+  }
+  .star-rule .star-sign {
+    width: 18px;
+    height: 18px;
+  }
+  #content .star-legend p {
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  #content .star-legend {
+    margin-block: 7px 4px;
+  }
+  .star-statline {
+    padding-top: 5px;
+  }
+}
+@media (max-width: 1050px), (max-height: 665px) {
+  .starmap {
+    --dial: clamp(330px, min(37.6vw, 56vh), 453px);
+    --space: 8px;
+  }
+  .star-side {
+    padding: 4px 7px;
+  }
+  .star-side header {
+    min-height: 25px;
+    margin-bottom: 5px;
+    padding-bottom: 3px;
+  }
+  .charm-shelf,
+  .star-paths {
+    gap: 3px;
+  }
+  #content .starmap h3,
+  #content .star-paths .star-rule {
+    font-size: 14px;
+  }
+  #content .star-cabinet .charm small {
+    font-size: 12px;
+    margin-bottom: 1px;
+  }
+  #content .star-paths .star-rule {
+    line-height: 1.16;
+    padding: 2px 6px;
+  }
+  #content .star-manual .star-rule i {
+    width: 26px;
+    height: 26px;
+  }
+  #content .starmap .star-legend {
+    margin-block: 6px 1px;
+  }
+  #content .starmap .star-row button {
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+  #content .starmap .star-legend p,
+  .star-statline,
+  .star-legend em {
+    font-size: 12px;
+  }
+  .star-statline {
+    line-height: 1.4;
+    min-height: 41px;
+    gap: 1px 8px;
+  }
+  .star-count {
+    font-size: 13px;
+  }
+  #window:has(.starmap) {
+    padding-block: 10px;
+  }
+  #window:has(.starmap) #wallet {
+    padding: 2px 0;
+  }
+  #window:has(.starmap) #content {
+    margin-top: 4px;
+  }
+  #window:has(.starmap) #close {
+    top: -1px;
+  }
+  #content .starmap .gear-nav button {
+    padding-block: 4px;
+  }
+  #content .starmap .star-foot {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+}

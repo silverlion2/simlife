@@ -463,6 +463,7 @@ const FrostArsenal = (() => {
     if (base.provisions) add(base.provisions);
     if (base.standard) add(base.standard);
     if (base.watch) add(base.watch);
+    if (base.lattice) add(base.lattice.stats);
     if (relic[0]) m.leech += 5;
     if (relic[2]) m.mana += 4;
     if (relic[4]) m.tempo += 8;
@@ -687,6 +688,8 @@ const FrostArsenal = (() => {
       "meteor",
       "chain",
       "iceEcho",
+      "starFire",
+      "starArc",
       "afterburn",
       "discharge",
       "spark",
@@ -694,7 +697,9 @@ const FrostArsenal = (() => {
       "gravity",
       "collapse",
     ].includes(source);
-    let n = (1 - effective * 0.01) * (1 + (m[schoolBonus[school]] + (spell ? m.magic : 0)) * 0.01);
+    let n =
+      (1 - effective * 0.01) *
+      (1 + (m[schoolBonus[school]] + (spell || (source === "star" && school > 0) ? m.magic : 0)) * 0.01);
     if (source === "art" || source === "returnCut" || source === "riposte") n *= stat.weapon.damage;
     if (["blade", "arrow", "spark", "splash"].includes(source))
       n *= stat.weapon.damage * (combo ? 1 + m.combo * 0.01 : 1);

@@ -8,6 +8,7 @@ const FrostArmory = (() => {
   const { gearName, power, statText, tiers, relics, slots } = Frost;
   const state = () => ({
     ...L.state(),
+    board: null,
     slot: 0,
     style: null,
     operation: null,
@@ -328,7 +329,7 @@ const FrostArmory = (() => {
     </div></div></div>`;
   }
 
-  function panel(g, view, state, tab, index, filter, scroll, { title, btn, pay, detailTools }) {
+  function panel(g, view, state, tab, index, filter, scroll, { title, btn, pay, detailTools, dispatch }) {
     const s = g.s;
     const bagItem = tab === 1 ? L.source(s, state)[index] : null;
     const kit = tab === 5 ? L.preview(g, state) : null;
@@ -362,9 +363,14 @@ const FrostArmory = (() => {
       "工坊",
       "套装",
       "配装",
+      "星痕盘",
     ]
       .map((v, i) => btn("tab:" + i, v, active(i, tab)))
       .join("");
+    if (tab === 6) {
+      state.board ??= FrostAstrolabe.state(s);
+      return FrostAstrolabe.panel(g, state.board, nav, { title, btn, dispatch });
+    }
     const detail =
       tab === 5
         ? L.plans(g, state, kit, slot, btn)
@@ -452,6 +458,12 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.bursts.some(Boolean)
+          ? [
+              ["星痕引爆", log.bursts.reduce((x, y) => x + y, 0) + " 次"],
+              ["引爆伤害", log.released],
+            ]
+          : []),
         ["护盾吸收", log.absorbed],
         ["实际恢复", log.healed],
         ["武技 / 架反", g.art.strikes + " / " + g.art.parried],

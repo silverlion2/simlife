@@ -222,7 +222,6 @@ const FrostPursuit = (() => {
     const c = view.chase;
     if (!c) return;
     release(view);
-    view.game.sight = null;
     c.trim.restore();
     Art.release(c.sky);
     view.camera = c.ortho;

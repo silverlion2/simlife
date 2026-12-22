@@ -1344,6 +1344,7 @@ const FrostView = (() => {
       FrostFX.astral.event(this, type, p);
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       FrostFX.contact.event(this, type, p);
+      if (type === "starBurst") FrostFX.starlight.erupt(this, p);
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);
       FrostFX.hunt.event(this, type, p);
@@ -1388,16 +1389,20 @@ const FrostView = (() => {
           t: 0,
           crit: p.crit,
           side: type === "hurt" ? -18 : 0,
-          echo: type === "hit" && ["echo", "sigil", "scorch", "volley"].includes(p.contact?.source),
+          echo:
+            type === "hit" &&
+            ["echo", "sigil", "scorch", "volley", "starFire", "starArc"].includes(p.contact?.source),
           s: type === "hurt" ? "−" + p : "" + p.n,
           c:
             type === "hurt"
               ? "#ff7962"
               : p.crit
                 ? "#ffd363"
-                : p.contact?.source === "echo"
-                  ? "#85ffef"
-                  : "#fff7e0",
+                : p.contact?.star >= 0
+                  ? FrostLattice.paths[p.contact.star].color
+                  : p.contact?.source === "echo"
+                    ? "#85ffef"
+                    : "#fff7e0",
         });
       }
     }
@@ -1408,6 +1413,7 @@ const FrostView = (() => {
           this.units.delete(e);
           if (e.hp <= 0) {
             if (o.userData.binding) release(o.userData.binding);
+            if (o.userData.trace) release(o.userData.trace);
             const remnant = { ...e, wind: null, intent: null, stun: 0, swing: 0, walk: 0, breach: 0 };
             this.timed(o, e.anchor ? 0.361 : e.kind === 2 ? 1.269 : 0.921, (u) => {
               remnant.fall = u;
@@ -1436,6 +1442,7 @@ const FrostView = (() => {
         const actor = this.units.get(e);
         const rig = actor.userData;
         rig.pose(e, this.t);
+        FrostFX.starlight.track(actor, e, g, this.t);
         // The simulation also shortens frost on bosses and may cancel it on
         // death. Never let a cosmetic timer outlive the actual control effect.
         if (e.stun > 0 && !(e.staggered > 0)) {
@@ -1879,6 +1886,7 @@ const FrostView = (() => {
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
         c.fillStyle = e.stun > 0 ? "#83e7ff" : "#df4731";
         c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
+        if (e.star) FrostFX.starlight.badge(c, x + w / 2 + 19, y + 2, e, g.time);
         if (!e.anchor && (e.strain || e.breach > 0)) {
           c.fillStyle = "#160f0d";
           c.fillRect(x - w / 2 - 1, y + 4, w + 2, 4);

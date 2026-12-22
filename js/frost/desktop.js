@@ -161,7 +161,14 @@ const FrostPC = (() => {
     const vulnerable = t.breach > 0,
       threat = t.wind,
       armor = FrostImpact.limit(t);
-    el.querySelector("b").textContent = affix + name;
+    const imprint = t.star
+      ? " · " +
+        FrostLattice.paths[t.star.id].name +
+        "痕 " +
+        Math.max(0, t.star.until - g.time).toFixed(1) +
+        "s"
+      : "";
+    el.querySelector("b").textContent = affix + name + imprint;
     el.querySelector("span").textContent = t.hp + " / " + t.max;
     const detail = t.shield
       ? "结界保护"

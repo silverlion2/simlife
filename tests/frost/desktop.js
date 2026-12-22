@@ -87,6 +87,7 @@ async function play() {
         ".ware-art",
         ".watch-print",
         ".crew-face",
+        ".star-dial",
         ".neighbor-art",
         ".party-art",
         ".chart-art",
@@ -122,6 +123,8 @@ async function play() {
     const marksman = () => require("./marksman").marksman({ page, ready, enter, press, save, check });
     const camera = () => require("./camera").camera({ page, dir, ready, press, enter, save, errors, check });
     const patrol = () => require("./patrol").patrol({ page, dir, ready, press, enter, save, errors, check });
+    const stars = () => require("./stars").stars({ page, ready, enter, save, errors, check, loc });
+    if (process.argv.includes("--stars")) return await stars();
     if (process.argv.includes("--watch")) return await patrol();
     if (process.argv.includes("--camera")) return await camera();
     if (process.argv.includes("--marksman")) return await marksman();
@@ -352,6 +355,7 @@ async function play() {
     await marksman();
     await camera();
     await patrol();
+    await stars();
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});

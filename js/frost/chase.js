@@ -51,6 +51,9 @@ const FrostChase = (() => {
   // Explicit selection never issues an auto-attack. A player who changes
   // targets during an older click order also cancels that order.
   function cycle(g, m) {
+    // Overhead play stores only the explicit selection on the world.
+    // Never start a perspective camera just to cycle combat targets.
+    m ??= state();
     const units = g.enemies.filter(valid);
     const at = m.free ? null : g.sight || g.lock || m.follow;
     refocus(m);

@@ -194,3 +194,8 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 
 - Keep an opt-in watch under the existing civic charter. Building conditions follow buildings through a swap. Posts and itineraries refer to the street grid. Use the same shortest paths as delivery and a deterministic exposure snapshot before spreading any accident. Forecast works on deep copies of mutable conditions and service history. Paused days and closed charters cannot generate watch rewards.
 - Service units share the arc-length street solver. Refresh dynamic incidents and routes without re-baking the whole city every day. Post positions must agree with first-person traversal.
+
+### Star lattice
+
+- Persist twelve bounded ranks plus at most one pose per owned charm. Derive the occupancy, flood-fill connectivity, contact bonus, elemental sockets and contributions from that data. Recheck the complete board and quoted rank on commit. A kit stores poses only. Legacy kits leave the player's board in place.
+- Use a single transient primer per foe. Only deliberate attacks can prime or consume it. The payoff is an independent damage source, routed through the normal resistance, knockback, fracture, death, tally and victory paths. Suppress recursion, duplicate rewards and accidental status refreshes. Limit overlapping area bursts on other targets and reset transient state between fights. Share settled stats between the paper doll, board preview, loadout and combat.
