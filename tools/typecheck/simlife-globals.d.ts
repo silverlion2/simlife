@@ -17,3 +17,4 @@ interface Window {
 }
 declare var FrostArsenal: typeof import("../../js/frost/arsenal");
 declare var FrostImpact: typeof import("../../js/frost/impact");
+declare var FrostCivic: typeof import("../../js/frost/civic");

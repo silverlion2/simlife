@@ -19,6 +19,13 @@ const FrostReports = (() => {
     if (!seconds) return "不足 1 秒";
     return [h ? h + " 小时" : "", m ? m + " 分" : "", !h && r ? r + " 秒" : ""].filter(Boolean).join(" ");
   }
+  function town(record) {
+    const details = record.delivered
+      .map((amount, i) => (amount ? FrostCivic.goods[i] + " +" + quantity(amount) : ""))
+      .filter(Boolean);
+    if (record.cityDays) details.push(record.cityDays + " 天 · 金库 +" + quantity(record.revenue));
+    return details.length ? `<small class="supply-note">城镇　${details.join("　")}</small>` : "";
+  }
   function forecast(game, resource) {
     const active = Frost.route(game.s);
     return `<div class="supply-grid">${Frost.jobs
@@ -32,7 +39,7 @@ const FrostReports = (() => {
           .map((c) => `<div>${mark(c, resource)} <b>${quantity(count(record, c))}</b></div>`)
           .join("")}</div>
         <small>${quantity(Frost.runCount(record))} 战　·　首领 ${quantity(record.leaders)} 次${record.capped ? "　·　仓库受限" : ""}</small>
-      </section>`;
+      ${town(record)}</section>`;
       })
       .join("")}</div>
     <small class="supply-note">按当前小队、建筑和仓库余量，估算从现在起连续远征一小时的入库量。已含商路和每五战首领奖励。${game.s.paused ? "小队正在休整，按恢复后计算。" : ""}预览不会换线。</small>`;
@@ -66,7 +73,7 @@ const FrostReports = (() => {
       </div>
       <table class="supply-table"><thead><tr><th scope="col">物资</th><th scope="col">已入库</th><th scope="col">其中商路</th></tr></thead>
       <tbody>${columns.map((i) => `<tr><th scope="row">${mark(i, resource)}</th><td>${quantity(count(record, i))}</td><td>${record.trade[i] ? "＋" + quantity(record.trade[i]) : "—"}</td></tr>`).join("")}</tbody></table>
-      <small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
+      ${town(record)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
   }
   function refresh(game, tab, resource) {
     const root = document.getElementById("supplyReport");
@@ -97,7 +104,7 @@ const FrostReports = (() => {
       .filter((i) => count(record, i))
       .map((i) => names[i] + " +" + quantity(count(record, i)))
       .join("　");
-    return `<div class="run-supply"><b>横版远征　·　${quantity(n)} 战${record.wards ? "　·　护盾刷新 " + quantity(record.wards) + " 次" : ""}</b><small>${total || "物资仓库已满"}</small></div>`;
+    return `<div class="run-supply"><b>横版远征　·　${quantity(n)} 战${record.wards ? "　·　护盾刷新 " + quantity(record.wards) + " 次" : ""}</b><small>${total || "物资仓库已满"}</small>${town(record)}</div>`;
   }
   return { panel, refresh, support };
 })();

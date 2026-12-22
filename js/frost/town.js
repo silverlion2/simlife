@@ -24,7 +24,11 @@ Object.assign(
       ember = lit(0xff7623);
     function slate(c) {
       const i = roofs.indexOf(c);
-      return tile(3, [0xff8147, 0x72a1c6, 0x51ccba, 0xcc7caa][i] ?? 0x9dabbc, [1.42, 1.13, 1.22, 1.32][i] ?? 1);
+      return tile(
+        3,
+        [0xff8147, 0x72a1c6, 0x51ccba, 0xcc7caa][i] ?? 0x9dabbc,
+        [1.42, 1.13, 1.22, 1.32][i] ?? 1,
+      );
     }
     function barrel(f, x, z, y = 0, r = 0.37) {
       f.turn(
@@ -667,7 +671,8 @@ Object.assign(
         f.light(0xd49a59, s * 1.41, 1.513, -d - 0.17, 0.631, 1.015, 0.047);
         f.box(iron, s * 1.41, 1.482, -d - 0.206, 0.071, 1.041, 0.038);
         f.box(iron, s * 1.41, 1.617, -d - 0.208, 0.711, 0.075, 0.056);
-        for (const k of [-1, 1]) f.box(post, s * 0.54, 1.493, -d - 0.088, 1.869, 0.114, 0.093, 0, 0, k * 0.916);
+        for (const k of [-1, 1])
+          f.box(post, s * 0.54, 1.493, -d - 0.088, 1.869, 0.114, 0.093, 0, 0, k * 0.916);
       }
       if (b.type === 2) {
         awning(f, 1.275, 2.288, d + 0.133, 1.746, c);
@@ -825,10 +830,19 @@ Object.assign(
         pane(f, s * 0.817, 2.309, 1.506, 0.473, 1.076, !bell);
         for (let j = 0; j < 3; j++) {
           f.box(char, s * 1.521, h - 0.878, j * 0.724 - 0.724, 0.144, 1.218, 0.465);
-          f.box(lit(bell ? 0xffab43 : 0x59e8e7), s * 1.614, h - 0.859, j * 0.724 - 0.724, 0.055, 1.008, 0.269);
+          f.box(
+            lit(bell ? 0xffab43 : 0x59e8e7),
+            s * 1.614,
+            h - 0.859,
+            j * 0.724 - 0.724,
+            0.055,
+            1.008,
+            0.269,
+          );
         }
       }
-      for (const r of [1.55, h - 1.75, h - 0.17, h]) f.box(r === h ? bronze : cut, 0, r, 0, 3.46, 0.179, 3.329);
+      for (const r of [1.55, h - 1.75, h - 0.17, h])
+        f.box(r === h ? bronze : cut, 0, r, 0, 3.46, 0.179, 3.329);
       for (const s of [-1, 1]) {
         f.box(cut, s * 1.473, 1.917, 0, 0.52, 0.272, 3.1);
         for (const dz of [-0.65, 0.65]) {
@@ -973,7 +987,8 @@ Object.assign(
       const h = (hall ? 3.71 : b.type === 1 ? 2.533 : 2.654) + 0.583 * (b.level - 1);
       const w = hall ? 2.31 : b.type === 1 ? 2.184 : 2.06,
         d = hall ? 1.955 : 1.765;
-      if (b.type === 5 || b.type === 7) guildTower(f, b, c);
+      if (b.type >= 8) Art.workshop.make(f, b, w, d, h, c);
+      else if (b.type === 5 || b.type === 7) guildTower(f, b, c);
       else {
         lodge(f, b, w, d, h, hall ? 2.263 : 1.961, c);
         if (b.type === 1) smithy(f, w, d, h);
@@ -988,7 +1003,8 @@ Object.assign(
           f.box(post, -1.49, 0.77, d + 0.714, 1.44, 0.372, 0.396);
         }
       }
-      if (b.ornament) fittings(f, b, w, d);
+      if (b.type === 2 && b.standing >= 4) Art.workshop.tenants(f, b, w, d, h, c);
+      if (b.ornament && ![8, 10, 11].includes(b.type)) fittings(f, b, w, d);
       const g = f.bake(),
         p = Frost.plots[b.site];
       g.rotation.y = (p.x < 0 ? 1 : -1) * (p.z > 0 ? 0.71 : 0.52) + (b.turn * pi) / 2;
@@ -1415,7 +1431,8 @@ Object.assign(
       f.box(oak, x, 1.86, z + 3.153 * a, 1.901, 0.08, 0.077);
       f.rod(iron, x, 1.762, z + 2.863 * a, 0.156, 0.566, 0.156);
       f.hoop(bronze, x, 2.04, z + 2.865 * a, 0.224, 0.038);
-      for (let j = 0; j < 4; j++) f.box(iron, x, 2.04, z + 2.865 * a, 0.568, 0.038, 0.039, 0, 0, (j * pi) / 4);
+      for (let j = 0; j < 4; j++)
+        f.box(iron, x, 2.04, z + 2.865 * a, 0.568, 0.038, 0.039, 0, 0, (j * pi) / 4);
       f.box(pine, x, 0.848, z - a * 2.274, 2.162, 0.111, 0.287);
       f.rod(iron, x, 0.989, z - a * 2.27, 0.57, 0.202, 0.57);
       f.rod(oak, x, 1.103, z - a * 2.27, 0.436, 0.091, 0.436);
@@ -1815,6 +1832,41 @@ Object.assign(
         }
       }
     }
-    return { barrel, lantern, flag, tower, house, gate, harbor, ship, waveNoise };
+    const townKit = {
+      slate,
+      barrel,
+      crate,
+      lantern,
+      lamp,
+      flag,
+      tower,
+      pane,
+      aperture,
+      arch,
+      door,
+      awning,
+      stacks,
+      planter,
+      lodge,
+      block,
+      ashlar,
+      granite,
+      cut,
+      cream,
+      post,
+      oak,
+      pine,
+      char,
+      iron,
+      trim,
+      bronze,
+      dark,
+      linen,
+      crimson,
+      red,
+      glass,
+      ember,
+    };
+    return { barrel, lantern, flag, tower, house, gate, harbor, ship, waveNoise, townKit };
   })(),
 );

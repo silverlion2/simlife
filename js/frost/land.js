@@ -299,6 +299,8 @@ Object.assign(
           Art.lantern(f, s * 2.83, z, 2.23);
           if (j < 0) Art.flag(f, s * 3.38, z - 0.98, 4.16);
           for (let k = 0; k < 7; k++) {
+            // Two breaks through the parapet connect the outer cross-streets.
+            if ((j < 0 && k === 2) || (j > 0 && k === 5)) continue;
             const p = z + j * (1.76 + k * 1.14);
             f.box(tile(2, 0xc3bbac), s * 3.61, 0.306, p, 1.03, 0.612, 1.129);
             f.box(iron, s * 3.61, 0.615, p, 1.07, 0.065, 1.139);
@@ -377,7 +379,9 @@ Object.assign(
           z = rand() * 38 - 19;
         const r = Math.hypot(x, z);
         if (
-          zone < 0 ? r < 3.6 || Math.hypot(x - Frost.portal.x, z - Frost.portal.z) < 2.37 : r < 8.6 || r > 13.6
+          zone < 0
+            ? r < 3.6 || Math.hypot(x - Frost.portal.x, z - Frost.portal.z) < 2.37
+            : r < 8.6 || r > 13.6
         )
           continue;
         const wild = zone < 0 ? Math.abs(x) > 2.84 && Math.abs(z) > 2.67 : r > 9.33;

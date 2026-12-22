@@ -4,6 +4,7 @@ const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -91,14 +92,10 @@ const Frost = (() => {
     { name: "炼金塔", roof: 3, cost: [25, 25, 4, 1], effect: "每级多携带 1 瓶药剂，每轮产出 1 符文" },
     { name: "哨兵营", roof: 1, cost: [30, 25, 3, 1], effect: "每级提升小队 15% 攻速与英雄 4% 伤害" },
     { name: "钟楼", roof: 2, cost: [40, 30, 6, 2], effect: "每级增加全城 10% 生命与 5% 暴击率" },
+    ...civic.plans,
   ];
   const resources = ["木材", "铁矿", "符文", "魂核", "金币"];
-  const plots = [];
-  for (const z of [-5.8, 1.7, 9.2, -13.3, 16.7])
-    for (const x of [-7.6, 7.6, -15.2, 15.2]) {
-      if (x === 7.6 && z === -5.8) continue;
-      plots.push({ x, z, need: Math.max(Math.abs(x) > 10 ? 2 : 1, z < -10 ? 3 : z > 12 ? 4 : 1) });
-    }
+  const plots = civic.plots;
   const portal = { x: 4.5, z: -3.6 };
   // Producers take one order from the best adjacent partner. The central
   // avenue is two plots wide and separates the east and west neighbourhoods.
@@ -163,16 +160,28 @@ const Frost = (() => {
     trade: resources.map(() => 0),
     glass: 0,
     wards: 0,
+    delivered: civic.goods.map(() => 0),
+    cityDays: 0,
+    revenue: 0,
     capped: false,
     seconds: 0,
     end: 0,
   });
   function appendReport(to, from) {
-    for (const key of ["runs", "cargo", "trade"]) from[key].forEach((amount, i) => (to[key][i] += amount));
+    for (const key of ["runs", "cargo", "trade", "delivered"])
+      from[key].forEach((amount, i) => (to[key][i] += amount));
     to.leaders += from.leaders;
     to.glass += from.glass;
     to.wards += from.wards;
+    to.cityDays += from.cityDays;
+    to.revenue += from.revenue;
     to.capped ||= from.capped;
+  }
+  function recordDelivery(batch, delivery) {
+    if (!delivery) return;
+    batch.delivered[delivery.kind] = delivery.received;
+    batch.cityDays = delivery.days;
+    batch.revenue = delivery.profit;
   }
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
@@ -185,6 +194,7 @@ const Frost = (() => {
       tide: tideState(),
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
+      civic: civic.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
       time: now,
@@ -219,12 +229,22 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
     if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;
     if (s?.mini === undefined && s && typeof s === "object") s.mini = false;
     if (s?.sigil === undefined && s && typeof s === "object") s.sigil = -1;
     if (s?.offline === undefined && s && typeof s === "object") s.offline = null;
+    if (
+      s?.offline &&
+      typeof s.offline === "object" &&
+      s.offline.delivered === undefined &&
+      s.offline.cityDays === undefined &&
+      s.offline.revenue === undefined
+    ) {
+      Object.assign(s.offline, { delivered: civic.goods.map(() => 0), cityDays: 0, revenue: 0 });
+    }
     const ok = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
     const list = (a, len, check) => Array.isArray(a) && a.length === len && a.every((x) => check(x));
     function receipt(o) {
@@ -240,6 +260,10 @@ const Frost = (() => {
           ok(o.leaders, runCount(o)) &&
           ok(o.glass, o.runs[3] ? o.runs[3] + o.leaders * 2 : 0) &&
           ok(o.wards, 1) &&
+          list(o.delivered, civic.goods.length, (n) => ok(n)) &&
+          o.delivered.every((count, i) => count <= (o.runs[civic.routeGoods.indexOf(i)] || 0)) &&
+          ok(o.cityDays, Math.ceil(runCount(o) / civic.pace)) &&
+          ok(o.revenue, o.cityDays ? capacity : 0) &&
           ok(o.seconds, 28800) &&
           ok(o.end, 8640000000000000) &&
           typeof o.capped === "boolean")
@@ -283,7 +307,7 @@ const Frost = (() => {
         (b) =>
           !!b &&
           ok(b.site, plots.length - 1) &&
-          ok(b.type, 7) &&
+          ok(b.type, plans.length - 1) &&
           ok(b.level, 4) &&
           b.level &&
           ok(b.skin, 3) &&
@@ -311,6 +335,7 @@ const Frost = (() => {
       !s.level ||
       !ok(s.quest, 6) ||
       !fleet.valid(s) ||
+      !civic.valid(s) ||
       !Number.isFinite(s.zoom) ||
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n))
     )
@@ -413,6 +438,7 @@ const Frost = (() => {
       }
       const [blade, heart, eye, wind] = this.s.saga.gems;
       return arsenal.derive(equipment, this.s.arsenal.points, {
+        provisions: this.provision?.stats,
         rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
         attackRate: 1 + 0.04 * this.count(6),
         rawLife: 120 + this.s.level * 14 + 6 * a[1] + 28 * heart,
@@ -424,6 +450,9 @@ const Frost = (() => {
         speed: 6.1 * (1 + Math.min(0.7, 0.0022 * a[3] + wind * 0.02)),
         pots: 3 + this.count(5) + (fleet.boon(this, 2) ? 2 : 0),
       });
+    }
+    get provision() {
+      return civic.recipes[this.town ? this.s.civic.packed : this.ration];
     }
     get period() {
       return 10 / (1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6));
@@ -466,7 +495,10 @@ const Frost = (() => {
       if (!Number.isInteger(index) || !jobs[index]) throw RangeError("未知远征路线");
       // Switching routes resets the fractional fight, never the next captain.
       const tick = index === route(this.s) ? this.s.tick : 0;
-      return this.shipment(index, Math.floor(3600 / this.period + tick));
+      const n = Math.floor(3600 / this.period + tick);
+      const batch = this.shipment(index, n);
+      if (this.s.civic.open) recordDelivery(batch, civic.forecast(this.s, index, n).result);
+      return batch;
     }
     advance(now, away = false) {
       const s = this.s;
@@ -481,6 +513,8 @@ const Frost = (() => {
         s.laps = Math.min(capacity, s.laps + n);
         this.gain(batch.cargo);
         s.tide.glass += batch.glass;
+        const delivery = civic.advance(s, route(s), n);
+        recordDelivery(batch, delivery);
         if (!this.town && !this.result) {
           this.summary.glass += batch.glass;
           this.charge = Math.min(fleet.reload(this), this.charge + n);
@@ -499,6 +533,7 @@ const Frost = (() => {
         } else {
           appendReport(this.online, batch);
         }
+        if (delivery) this.emit("cityDay", delivery);
         this.emit("supply", batch.cargo);
       }
       return n;
@@ -578,7 +613,17 @@ const Frost = (() => {
         return false;
       }
       if (!this.spend(plans[design.type].cost)) return false;
-      this.s.buildings.push({ ...design, site, level: 1 });
+      if (design.type >= 8) civic.found(this);
+      const { type, skin, style, turn, ornament } = design;
+      this.s.buildings.push({
+        type,
+        skin,
+        style,
+        turn,
+        site,
+        level: 1,
+        ...(ornament !== undefined ? { ornament } : {}),
+      });
       this.home();
       return true;
     }
@@ -721,7 +766,9 @@ const Frost = (() => {
       this.gain([15, 15, 2, 0, 35]);
       return true;
     }
+    ration = -1;
     home() {
+      this.ration = -1;
       this.combatStats = null;
       this.healBank = 0;
       this.tally = combatLog();
@@ -809,6 +856,7 @@ const Frost = (() => {
     explore(zone, rank = 1) {
       if (!this.town || zone >= 3 || !this.accessible(zone, rank) || !this.clears(zone)) return false;
       this.home();
+      this.ration = civic.depart(this);
       this.zone = zone;
       this.rank = rank;
       this.trail = trails.make(zone, Math.floor(this.random() * 4294967296) >>> 0);
@@ -834,6 +882,7 @@ const Frost = (() => {
       this.charge = fleet.reload(this);
       this.h.hp = this.attributes.hp;
       this.h.pots = this.attributes.pots;
+      this.ration = civic.depart(this);
       this.zone = zone;
       this.rank = rank;
       this.h.z = 4;

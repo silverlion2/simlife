@@ -8,7 +8,7 @@ Art.residents = (() => {
     iron = alloy(0x536171),
     gold = alloy(0xbf9657);
   const uniforms = [0x346388, 0x9a4a31, 0x5e7448, 0xbd8645, 0x7a3137, 0x427572];
-  function resident(i) {
+  function resident(i, delivery = null, index = 0) {
     const coat = uniforms[i % uniforms.length],
       guard = i % 3 === 0,
       carrier = i % 3 === 1;
@@ -165,7 +165,11 @@ Art.residents = (() => {
         0.81,
         8,
       );
-      if (carrier) {
+      if (carrier && delivery) {
+        f.box(leather, 0, 1.013, 0.207, 0.328, 0.347, 0.092);
+        f.box(0xd1ae71, 0, 0.866, 0.276, 0.142, 0.154, 0.049);
+        for (const d of [-1, 1]) f.beam(leather, [d * 0.151, 1.273, 0.09], [d * 0.138, 1.144, 0.22], 0.061);
+      } else if (carrier) {
         f.turn(
           wood,
           0,
@@ -201,14 +205,17 @@ Art.residents = (() => {
     const center = north ? -5.52 : 9.29;
     const len = north ? 2.12 : 5.77;
     const period = north ? 7.83 : 15.6;
+    const transport = delivery ? Art.traffic.journey(g, delivery, index) : null;
     g.userData.walk = (time) => {
       const phase = (time / period + [0, 0.434, 0.25, 0.569, 0.538, 0.036][i]) % 1;
       const u = 2 * pi * phase;
       const along = Math.asin(0.985 * Math.sin(u)) / 1.397;
       const lateral = Math.cos(u);
-      const step = Math.sin(time * 8.79 + i * 1.34);
-      g.position.set(lane * (1.55 + 0.376 * lateral), 0, center + len * along);
-      g.rotation.y = Math.atan2(-lane * Math.sin(u) * 0.376, len * lateral);
+      const step = transport ? transport(time) : Math.sin(time * 8.79 + i * 1.34);
+      if (!transport) {
+        g.position.set(lane * (1.55 + 0.376 * lateral), 0, center + len * along);
+        g.rotation.y = Math.atan2(-lane * Math.sin(u) * 0.376, len * lateral);
+      }
       torso.position.y = 0.037 * Math.abs(step);
       torso.rotation.y = step * 0.091;
       for (let k = 0; k < 2; k++) {
@@ -225,6 +232,13 @@ Art.residents = (() => {
     const people = new T.Group();
     const count = Math.min(6, 2 + Math.floor((game.population - 8) / 8));
     for (let i = 0; i < count; i++) people.add(resident([0, 2, 1, 3, 4, 5][i]));
+    if (game.s.civic.open) {
+      const deliveries = FrostCivic.inspect(game.s).carriers;
+      const limit = Art.software ? 4 : Art.detail === "fine" ? 12 : 8;
+      deliveries.slice(0, limit).forEach((delivery, j) => {
+        people.add(resident(j % 2 ? 4 : 1, delivery, j));
+      });
+    }
     people.userData.walk = (t) => {
       for (const person of people.children) person.userData.walk(t);
     };

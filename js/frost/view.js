@@ -155,7 +155,7 @@ const FrostView = (() => {
         this.hero = null;
         this.silhouette = null;
         this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
-        this.trees = this.fleet = null;
+        this.trees = this.fleet = this.traffic = this.machines = null;
 
         this.sun.shadow.dispose();
         this.scene.environment?.dispose();
@@ -298,9 +298,21 @@ const FrostView = (() => {
         this.hero.add(this.silhouette);
       }
     }
+    civicChange() {
+      const { civic, buildings } = this.game.s;
+      return JSON.stringify([
+        civic.open,
+        civic.works,
+        civic.paving,
+        !!civic.festival,
+        buildings.map((b) => [FrostCivic.band(b), FrostCivic.status(b)]),
+      ]);
+    }
     city() {
       const { buildings, tide, saga } = this.game.s;
+      this.civicSignature = this.civicChange();
       this.planSignature = JSON.stringify([
+        this.civicSignature,
         buildings,
         tide.tower,
         tide.tower ? tide.style : 0,
@@ -331,6 +343,12 @@ const FrostView = (() => {
       }
       this.gl.shadowMap.needsUpdate = true;
       if (this.people) release(this.people);
+      if (this.traffic) release(this.traffic);
+      if (this.machines) release(this.machines);
+      this.traffic = this.game.s.civic.open ? Art.traffic.streets(this.game) : null;
+      if (this.traffic) this.landscape.add(this.traffic);
+      this.machines = new T.Group();
+      this.scene.add(this.machines);
       this.people = Art.residents(this.game);
       this.scene.add(this.people);
       if (this.chimneys) release(this.chimneys);
@@ -347,7 +365,17 @@ const FrostView = (() => {
         const g = Art.house(b);
         g.userData.site = b.site;
         this.houses.add(g);
-        if (g.userData.flue) this.chimneys.add(FrostFX.smoke(g.localToWorld(g.userData.flue.clone())));
+        const turns = g.userData.turns;
+        if (turns && FrostCivic.status(b)) {
+          const hub = new T.Group();
+          hub.position.copy(g.position);
+          hub.rotation.copy(g.rotation);
+          hub.userData.speed = b.type === 8 ? 0.491 : 1.532;
+          hub.add(turns);
+          this.machines.add(hub);
+        }
+        if (g.userData.flue && FrostCivic.status(b))
+          this.chimneys.add(FrostFX.smoke(g.localToWorld(g.userData.flue.clone())));
       }
       this.cityLight(this.mood);
     }
@@ -1377,6 +1405,11 @@ const FrostView = (() => {
         // In a fixed software panorama include pedestrians in the depth-tested
         // city pass. On the road and on GPU they are articulated each frame.
         if (this.people.parent !== parent) parent.add(this.people);
+        if (this.machines.parent !== parent) parent.add(this.machines);
+        if (!this.software || !this.vantage || this.needsBackdrop)
+          for (const hub of this.machines.children) {
+            hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
+          }
         if (!this.software || !this.vantage) this.people.userData.walk(t);
         else if (this.needsBackdrop) this.people.userData.walk(1.7);
         for (const smoke of this.chimneys.children) smoke.userData.advance(t, this.camera);

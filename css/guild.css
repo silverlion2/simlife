@@ -1,0 +1,635 @@
+/* Harbor office. The plan uses the same parcel locations as the model. */
+#buildHud #portOffice {
+  left: auto;
+  right: 18px;
+  top: auto;
+  bottom: 16px;
+  padding: 7px 18px;
+  background: linear-gradient(180deg, #534534ef, #3b291eee);
+}
+#window[data-page="civic"] {
+  width: min(1016px, 96vw);
+  padding: 15px 22px 18px;
+  max-height: 96dvh;
+}
+#window[data-page="civic"] #wallet {
+  padding: 6px 0 9px;
+}
+#window[data-page="civic"] #content {
+  margin-top: 6px;
+}
+#content .port-catalog {
+  margin: 4px 0 16px;
+}
+#content .port,
+#content .port-ration {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #d3c9b8;
+}
+#content .port b,
+.port-ration strong {
+  color: #f6d999;
+}
+#content .port .river {
+  color: #8de2d4;
+}
+#content .port .ember {
+  color: #ffa184;
+}
+#content .port small {
+  font-size: 13px;
+  color: #c3c5c1;
+  line-height: 1.55;
+}
+#content .port button,
+#content .port-ration button {
+  font-size: 14px;
+  line-height: 1.42;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+#content .port h3 {
+  margin: 0;
+  font-size: 16px;
+}
+#content .port .resource {
+  height: 19px;
+  width: 19px;
+}
+.port-calendar,
+.port-calendar > div,
+.port-stock > div,
+.port-heading,
+.street-report,
+.port-headline,
+.port-census > div,
+.port-order > div,
+.port-work > div,
+.port-actions,
+.port-shifts > div,
+.port-ration,
+.guild-pick,
+.order-cost,
+.ware-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.port-calendar {
+  gap: 12px;
+  margin: 0 1px 7px;
+  font-size: 13px;
+}
+#content .port-calendar > div:first-child > b {
+  font: 700 18px var(--serif);
+  letter-spacing: 0.16em;
+  color: #ffdf97;
+}
+.port-calendar > div {
+  gap: 6px;
+  justify-content: normal;
+}
+.port-ration {
+  margin: 9px 0 6px;
+  background: #1b2b33;
+  border: 1px solid #86745677;
+  padding: 6px 12px;
+  color: #dbc898;
+}
+.port-stock {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  background: #0b1016c9;
+  border-block: 1px solid #caa46544;
+  gap: 1px;
+  padding: 6px 0;
+}
+.port-stock > div {
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  border-left: 1px solid #eacf9742;
+}
+.port-stock > div:first-child {
+  border: none;
+}
+.port-stock b {
+  display: block;
+  font: 700 17px Georgia;
+}
+.port-stock em {
+  font: 12px Georgia;
+  color: #a4a6a4;
+}
+.ware-art {
+  display: inline-block;
+  width: 40px;
+  aspect-ratio: 1;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #997e4b9c;
+  background: url(../assets/frost/wares.png) var(--sx) var(--sy) / 400% 200%;
+  vertical-align: middle;
+  border-radius: 50%;
+}
+#content .port-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 11px 0 15px;
+  gap: 6px;
+}
+#content .port-nav button {
+  padding: 7px;
+  letter-spacing: 0.14em;
+  font-size: 15px;
+}
+.port-body {
+  display: grid;
+  grid-template-columns: 1.32fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.port-survey {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  gap: 6px;
+}
+#content .port-map {
+  aspect-ratio: auto;
+  flex: 1;
+  min-height: 358px;
+}
+.port-map .avenue {
+  opacity: 0.73;
+}
+.port-map .avenue::before,
+.port-map .avenue::after {
+  height: 31%;
+}
+.port-ways {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.port-ways polyline {
+  stroke: #dbab5f;
+  stroke-width: 2.4;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 4 2;
+  opacity: 0.63;
+}
+.port-ways .water {
+  stroke: #82e2ff;
+}
+.port-ways .active-line {
+  stroke-width: 4;
+  opacity: 1;
+  stroke-dasharray: 5 1;
+  animation: freight 1.8s linear infinite;
+}
+@keyframes freight {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .port-ways .active-line {
+    animation: none;
+  }
+}
+#content .port-map .port-tile,
+.port-gate {
+  position: absolute;
+  translate: -50% -50%;
+  width: 17.1%;
+  height: 15.7%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: #f7e2ba;
+  border: 1px solid #8a764e;
+  background: radial-gradient(ellipse, #765b37, #263741 82%);
+  box-shadow:
+    inset 0 0 0 2px #080e16a6,
+    0 3px 5px #0009;
+}
+#content .port-map .port-tile canvas {
+  position: absolute;
+  top: -8%;
+  width: 100%;
+  height: 99%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(1px 2px 1px #0009);
+}
+#content .port-map .port-tile span {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #0c131ae3 15% 85%, transparent);
+  text-shadow: 0 1px 1px #000;
+}
+#content .port-tile em {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  line-height: 19px;
+  min-width: 19px;
+  background: #201914e0;
+  font-size: 12px;
+  color: #f8cf78;
+  font-style: normal;
+}
+#content .port-map .port-tile.empty,
+#content .port-map .port-tile.locked,
+.port-gate {
+  justify-content: center;
+  background: #0b1820d4;
+  border-style: dashed;
+  box-shadow: none;
+  color: #cabea1;
+}
+#content .port-map .port-tile.empty span,
+#content .port-map .port-tile.locked span {
+  background: none;
+}
+#content .port-map .port-tile.served {
+  border-color: #7ccbc2;
+  background: radial-gradient(#285852, #104051);
+}
+#content .port-map .port-tile.lacking {
+  border-color: #b37259;
+  background: radial-gradient(#553734, #2e2628);
+}
+#content .port-map .port-tile.lacking em {
+  color: #ffae8e;
+}
+#content .port-map .port-tile.served em {
+  color: #83f3ea;
+}
+#content .port-map .port-tile.chosen {
+  outline: 2px solid #ffdd87;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px #e49154a8;
+}
+.port-gate {
+  color: #80cdf0;
+  border: 1px solid #4891b6ab;
+  background: radial-gradient(ellipse, #1c4a72, #0d1b2b);
+}
+.port-ledger {
+  padding: 13px 16px 14px;
+  background: linear-gradient(132deg, #232b32a8, #171c20c9 61%), #0d141e;
+  border: 1px solid #a2875759;
+  box-shadow: inset 0 0 16px #0006;
+  min-width: 0;
+}
+.plot-note,
+.port-factory,
+.port-trade,
+.port-works .port-ledger {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+}
+.port-heading > div {
+  flex: 1;
+}
+.port-heading canvas {
+  height: 64px;
+  width: 64px;
+  filter: drop-shadow(1px 2px 2px #0008);
+}
+#content .port-heading h3 {
+  font-size: 18px;
+}
+.street-report {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  font-size: 13px;
+  background: #0b10156e;
+  border-block: 1px solid #8475546b;
+  padding: 9px;
+}
+.port-census > div + div {
+  margin: 9px 0;
+}
+.port-census small + small {
+  margin-top: 4px;
+}
+.port-standing {
+  height: 7px;
+  gap: 2px;
+}
+.port-standing i {
+  flex: 1;
+  height: 100%;
+  background: #40515b;
+}
+.port-standing i.lit {
+  background: linear-gradient(#ffe096, #b78548);
+}
+.port-standing i:nth-child(4n) {
+  margin-left: 6px;
+}
+.port-actions button,
+.guild-pick button {
+  flex: 1;
+}
+#content .port-actions button small {
+  font: 12px var(--sans);
+  color: #e7c998;
+  margin-top: 2px;
+}
+#content .guild-pick button {
+  font-size: 13px;
+  padding: 4px 9px;
+}
+.port-headline {
+  min-height: 30px;
+}
+.port-table {
+  font-size: 13px;
+  width: 100%;
+  text-align: center;
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+.port-table thead {
+  color: #d9bc86;
+  line-height: 28px;
+  background: #0c101646;
+}
+.port-table td {
+  padding: 4px 2px;
+  border-block: 1px solid #7a6d4b55;
+}
+.port-table tr:nth-child(even) {
+  background: #29353e55;
+}
+.port-table th:first-child {
+  text-align: left;
+  padding-left: 10px;
+}
+.port-table td:last-child {
+  color: #c2c0b5;
+}
+.ware-label {
+  justify-content: flex-start;
+  gap: 7px;
+}
+.ware-label .ware-art {
+  width: 29px;
+}
+.port-shifts {
+  max-height: 299px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8d704e #151b21;
+  flex: 1;
+}
+.port-shifts > div {
+  padding: 5px 8px 5px 0;
+  border-top: 1px solid #95815b52;
+  line-height: 1.4;
+}
+.port-shifts > div > span {
+  flex: 1;
+}
+.port-factory .port-actions {
+  margin-top: 7px;
+}
+.port-order,
+.port-work {
+  padding: 7px 0 3px;
+  border-top: 1px solid #87755375;
+}
+.port-order .order-cost,
+.port-work .order-cost {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #dbc9a9;
+  margin: 4px 0 0;
+}
+.order-cost span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.order-cost .ware-art {
+  width: 26px;
+}
+#content .port-order .order-cost .ware-art {
+  width: 31px;
+}
+.port-work small {
+  margin-top: 4px;
+}
+.port-work.packed {
+  background: linear-gradient(90deg, #533e2755, transparent);
+}
+.port-works {
+  grid-template-columns: 1fr 1fr;
+}
+#content .port-works .port-work h3 {
+  font-size: 15px;
+}
+.charter-intro {
+  text-align: center;
+  padding: 8px 26px 12px;
+}
+.charter-land {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  background: radial-gradient(ellipse at bottom, #67604873, transparent 65%);
+  border-bottom: 1px solid #a98b572e;
+}
+.charter-land canvas {
+  width: 192px;
+  filter: drop-shadow(0 3px 4px #0008);
+}
+.charter-land canvas:nth-child(2) {
+  width: 174px;
+  margin: 0 -48px -8px;
+  z-index: 2;
+}
+#content .charter-intro h2 {
+  font-size: 24px;
+  letter-spacing: 0.18em;
+}
+.charter-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  text-align: left;
+  margin: 26px 0;
+  color: var(--gold);
+  font: 700 16px var(--serif);
+}
+.charter-key {
+  display: inline-block;
+  width: 27px;
+  margin: 0 8px 0 0;
+  line-height: 27px;
+  border: 1px solid #b49655;
+  text-align: center;
+  background: #703b29;
+}
+#content .charter-steps small {
+  font: 14px/1.7 var(--sans);
+  margin-top: 10px;
+}
+#content .charter-intro > button {
+  min-width: 275px;
+  margin: 5px auto 10px;
+  padding: 11px;
+}
+@media (max-height: 790px) {
+  #window[data-page="civic"] {
+    padding: 10px 18px 12px;
+  }
+  #window[data-page="civic"] #content {
+    margin-top: 3px;
+  }
+  #window[data-page="civic"] #wallet {
+    padding: 4px 0 6px;
+  }
+  #window[data-page="civic"] header h1 {
+    font-size: 20px;
+  }
+  #content .port-nav {
+    margin: 7px 0 11px;
+  }
+  #content .port-nav button {
+    padding: 5px;
+  }
+  #content .port-ledger {
+    padding: 9px 13px;
+    gap: 6px;
+  }
+  .port-stock {
+    padding: 4px;
+  }
+  .port-stock .ware-art {
+    width: 35px;
+  }
+  .port-table {
+    margin: 6px 0;
+  }
+  .port-table td {
+    padding: 3px 2px;
+  }
+  .port-shifts {
+    max-height: 270px;
+  }
+  .port-work {
+    padding: 5px 0 1px;
+  }
+  .port-work small {
+    margin-top: 2px;
+  }
+  .port-work .order-cost {
+    margin: 2px 0 0;
+  }
+  .port-heading canvas {
+    height: 50px;
+    width: 50px;
+  }
+}
+@media (max-width: 940px) {
+  #window[data-page="civic"] {
+    width: 98vw;
+    padding-inline: 10px;
+  }
+  #content .port-body {
+    grid-template-columns: minmax(420px, 1.1fr) minmax(352px, 1fr);
+  }
+  .port {
+    min-width: 790px;
+  }
+  #content .port button {
+    padding-inline: 7px;
+  }
+}
+
+@media (max-height: 745px) {
+  #content .port-works .port-ledger {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  #content .port-works .port-work {
+    padding-top: 4px;
+    padding-bottom: 0;
+  }
+  .port-works .ware-art {
+    width: 24px;
+  }
+  #content .port-works .port-headline button {
+    padding-block: 3px;
+  }
+}
+
+@media (min-width: 1000px) {
+  #window.wide[data-page="lot"] {
+    width: min(990px, 95vw);
+    max-height: 96dvh;
+    padding: 14px 22px 18px;
+  }
+  #window.wide[data-page="lot"] #wallet {
+    padding: 6px 0 10px;
+  }
+  #window.wide[data-page="lot"] #content {
+    margin-top: 3px;
+  }
+  #window.wide[data-page="lot"] .plot-plan [data-plan] {
+    width: clamp(68px, 13dvh, 114px);
+  }
+  #window.wide[data-page="lot"] .plot-plan {
+    font-size: 16px;
+  }
+  #window.wide[data-page="lot"] .grid {
+    gap: 7px;
+  }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  #window.wide[data-page="lot"] .plot-plan [data-plan] {
+    width: 86px;
+  }
+  #window.wide[data-page="lot"] .plot-plan small {
+    margin-block: 3px;
+    font-size: 13px;
+  }
+  #window.wide[data-page="gates"] {
+    width: min(930px, 95vw);
+    padding: 12px 20px 14px;
+    max-height: 96dvh;
+  }
+  #window.wide[data-page="gates"] #wallet {
+    padding: 5px 0 7px;
+  }
+  #window.wide[data-page="gates"] #content {
+    margin-top: 4px;
+  }
+  #window.wide[data-page="gates"] .guardians {
+    margin: 8px 0 10px;
+  }
+  #window.wide[data-page="gates"] .guardian .effigy {
+    height: 140px;
+  }
+  #window.wide[data-page="gates"] .guardian h3 {
+    margin: 1px 0;
+  }
+}

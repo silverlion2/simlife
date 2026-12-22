@@ -16,7 +16,8 @@
     power,
     clamp,
   } = Frost;
-  const codex = FrostCodex.state();
+  const codex = FrostCodex.state(),
+    guild = FrostGuild.state();
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
     T = FrostTrail;
@@ -273,8 +274,12 @@
         note(730, 960);
         say("拾取　" + p.name);
         break;
+      case "cityDay":
+        if (p.days && view && game.town && view.civicSignature !== view.civicChange()) view.city();
+        break;
       case "supply":
         if (screen) wallet();
+        if (screen === "civic") refreshPort();
         if (screen === "tide") FrostTide.refresh(game);
         if (screen === "report") FrostReports.refresh(game, logTab, resource);
         break;
@@ -298,6 +303,7 @@
         "city",
         "tide",
         "district",
+        "civic",
         "ship",
         "gems",
       ].includes(screen)
@@ -415,6 +421,7 @@
             </section>`;
         })
         .join("")}</div>
+      ${FrostGuild.banner(game, btn)}
       ${FrostTide.banner(game)}
       <div class="pair chart-links">${btn("atlas", "航海图　·　九室遗迹　›")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
       <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
@@ -437,6 +444,7 @@
       <div class="pair">${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "primary", s.party >= 12)}</div>
       <div class="pair log-actions">${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "战报 · 离线收获" : "远征战报", freshReceipt ? "new-receipt" : "")}</div>
       ${s.saga.ship ? `<p class="center">战斗支援 X　·　${FrostChronicle.crewText(game, Frost.route(s), s.saga.ship)}</p>` : ""}
+      ${s.civic.open ? `<small class="center">货物 · ${FrostCivic.goods[FrostCivic.routeGoods[Frost.route(s)]]} 每胜一件，仓满停收。每五胜推进城镇一天。</small>` : ""}
       <p>小队独立作战，关闭窗口或进入 3D 秘境后仍会自动收取奖励。月沉海峡独产潮晶，灯塔每级可提供 12 点战斗护盾。每 5 战多得 1 枚符文，在海峡还多得 2 枚潮晶。离线最多结算 8 小时。换线会重新开始本场战斗。</p>`,
       true,
     );
@@ -452,6 +460,7 @@
       "城镇总览",
       `<p>议事厅 Lv.${game.hall}　工人 ${game.workers}/${game.population}　已建 ${s.buildings.length} / ${plots.filter((p) => p.need <= game.hall).length}</p>
       <small>每次小队胜利　${produce(game.yield)}</small>
+      ${btn("civic", "城政厅 O　·　" + (s.civic.open ? "仓库、居民与贸易" : "签署开市令"), "cta primary")}
       ${btn("district", "街区规划　·　" + Frost.district(s.buildings).links.length + " 条商路", "cta")}
       ${btn("tide", "北港　·　" + (s.tide.tower ? "潮汐灯塔 Lv." + s.tide.tower : "营造潮汐灯塔"), "cta")}
       ${btn("ship", "东岸　·　" + (s.saga.ship ? V.hulls[s.saga.ship] : "建造座舰"), "cta")}
@@ -462,18 +471,22 @@
   function lot() {
     const b = s.buildings.find((b) => b.site === site);
     if (!b) {
+      const base = guild.plans ? 8 : 1;
       title(
         "新建建筑",
-        `<p>空闲工人 ${game.population - game.workers} 人 · 民居以外的建筑各需 2 人</p><div class="grid">${plans
-          .slice(1)
-          .map((p, i) =>
-            btn(
-              "plan:" + (i + 1),
-              maquette(i + 1) + `<div>${p.name}<small>${p.effect}</small><small>${pay(p.cost)}</small></div>`,
-              "plot-plan",
-            ),
-          )
-          .join("")}</div>`,
+        `<p>空闲工人 ${game.population - game.workers} 人 · 民居以外的建筑各需 2 人</p>
+          <div class="tabs port-catalog">${["基础与防御", "民生与贸易"].map((t, i) => btn("catalog:" + i, t, i === guild.plans ? "active" : "")).join("")}</div>
+          <div class="grid">${plans
+            .slice(base, base + 7)
+            .map((p, i) =>
+              btn(
+                "plan:" + (i + base),
+                maquette(i + base) +
+                  `<div>${p.name}<small>${p.effect}</small><small>${pay(p.cost)}</small></div>`,
+                "plot-plan",
+              ),
+            )
+            .join("")}</div>`,
         true,
       );
     } else {
@@ -484,6 +497,7 @@
         ${btn("upgradeSite", "升级建筑", "primary cta", b.level >= 4)}
         <div class="pair" style="margin-top:10px">${btn("remodel", "改造外观")}${b.type ? btn("remove", "拆除建筑") : ""}</div>
         ${btn("startMove", "搬迁或互换建筑", "cta")}
+        ${btn("portFocus", "城政厅 · 查看本街", "cta")}
         ${btn("city", "查看全部建筑", "cta")}`,
       );
     }
@@ -635,9 +649,22 @@
       ${showcase && game.town ? btn("journey", "冒险向导　·　进阶体验", "cta") : ""}
       ${btn("aid", "战斗援助　" + (s.saga.aid ? "开" : "关") + "<small>承伤 −32% · 伤害 +20% · 星潮远航除外</small>", "cta" + (s.saga.aid ? " active" : ""))}
       ${btn("backups", "存档管理　·　导出与恢复", "cta")}
-      ${game.town ? btn("atlas", "航海图　·　主线与遗迹", "cta") : ""}
+      ${game.town ? btn("atlas", "航海图　·　主线与遗迹", "cta") + btn("civic", "城政厅　·　民生贸易与备战", "cta") : ""}
       <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
     );
+  }
+  function refreshPort(reset = false) {
+    const pos = reset ? 0 : el.content.scrollTop,
+      scroll = reset ? 0 : el.content.querySelector("[data-scroll]")?.scrollTop || 0;
+    const action = el.content.contains(document.activeElement) ? document.activeElement?.dataset.act : null;
+    display();
+    el.content.scrollTop = pos;
+    const inner = el.content.querySelector("[data-scroll]");
+    if (inner) inner.scrollTop = scroll;
+    if (action)
+      Array.from(el.content.querySelectorAll("button"))
+        .find((b) => b.dataset.act === action && !b.disabled)
+        ?.focus({ preventScroll: true });
   }
   function display() {
     switch (screen) {
@@ -682,6 +709,9 @@
         break;
       case "report":
         FrostReports.panel(game, logTab, { title, btn, resource });
+        break;
+      case "civic":
+        FrostGuild.panel(game, guild, { title, btn, pay, maquette, resource });
         break;
       case "district":
         FrostDistrict.panel(game, parcelFrom, parcelTo, { title, btn, maquette, resource });
@@ -739,12 +769,13 @@
         title(
           "操作指南",
           `<p>点击地面或用 WASD 移动，右键指定天陨落点。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
         <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
         <p>议事厅升至二级可在东岸造船，战斗中按 X 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
+        <p>在城政厅开市，小队每胜五场推进一天。建市集和水塔，送餐给民居。码头交货可领港印，提取金库收入后可在市集采购。军需效果持续整次冒险。</p>
         <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
         );
         break;
@@ -792,6 +823,7 @@
     $("#sight").textContent = n ? "返回地块" : "城市观景";
     $("#plotTip").hidden = !!n;
     $("#streetPlan").hidden = !!n;
+    $("#portOffice").hidden = !!n;
     $("#landmarks").hidden = !n;
     $("#cameraTools").hidden = !n;
     $("#lookout").textContent = views[n];
@@ -861,7 +893,9 @@
     ];
     if (
       !game.town &&
-      ["build", "forge", "gates", "tide", "district", "city", "lot", "design", ...harbor].includes(name)
+      ["build", "forge", "gates", "tide", "district", "civic", "city", "lot", "design", ...harbor].includes(
+        name,
+      )
     ) {
       say("请先返回霜港");
       return;
@@ -889,6 +923,13 @@
       (guide || view.vantage)
     )
       buildMode(false);
+    if (name === "civic") {
+      if (view.vantage) buildMode(false);
+      if (!s.civic.open) Object.assign(guild, FrostGuild.state());
+      if (origin >= 0) Object.assign(guild, { site: origin, tab: 0 });
+      else if (!s.civic.open || plots[guild.site].need > game.hall)
+        guild.site = s.buildings.find((b) => b.type === 2)?.site ?? s.buildings[0].site;
+    }
     if (name === "district") {
       parcelFrom = origin;
       parcelTo = -1;
@@ -962,6 +1003,14 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
+      if (FrostGuild.act(game, guild, cmd, param, { say, chime })) {
+        if (view.civicSignature !== view.civicChange()) view.city();
+        save();
+      }
+      refreshPort(["portTab", "portFound", "portManage"].includes(cmd));
+      return;
+    }
     switch (cmd) {
       case "close":
         if (!game.result) close();
@@ -1363,7 +1412,19 @@
         chime();
         say("街区已调整 · 商路收益已更新");
         break;
+      case "supplies":
+        guild.tab = 3;
+        show("civic");
+        return;
+      case "portFocus":
+        show("civic", site);
+        return;
+      case "catalog":
+        guild.plans = n;
+        break;
+      case "portLot":
       case "lot":
+        guild.plans = cmd === "portLot" ? 1 : 0;
         site = n;
         view.selected = n;
         show("lot");
@@ -1839,6 +1900,7 @@
         KeyM: game.trail ? "rooms" : "map",
         KeyN: "atlas",
         KeyC: "district",
+        KeyO: "civic",
         KeyB: "build",
         KeyU: "forge",
         KeyT: game.town ? "gates" : "leave",
@@ -1853,6 +1915,7 @@
           else if (
             go === "tide" ||
             go === "atlas" ||
+            go === "civic" ||
             (go === "district" && !view.vantage) ||
             (showcase && view.vantage && ["district", "party", "bag", "sigils"].includes(go))
           )

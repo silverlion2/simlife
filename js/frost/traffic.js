@@ -1,0 +1,301 @@
+"use strict";
+// Street furnishings and shared tracks. Service area, cart signs and workers
+// are all derived from the current city, including after a relocation.
+Art.traffic = (() => {
+  const { T, pi, tau, Form, lit, alloy, tile } = Art;
+  const {
+    block,
+    ashlar,
+    granite,
+    cut,
+    oak,
+    pine,
+    iron,
+    post,
+    trim,
+    bronze,
+    crimson,
+    lamp,
+    flag,
+    lantern,
+    crate,
+    barrel,
+    slate,
+  } = Art.townKit;
+  const C = FrostCivic;
+  const both = [-1, 1];
+  function fountain(f, x, z) {
+    for (const [y, r, h, m] of [
+      [0.044, 0.882, 0.087, granite],
+      [0.123, 0.813, 0.12, cut],
+      [0.249, 0.726, 0.231, ashlar],
+      [0.337, 0.781, 0.067, bronze],
+      [0.381, 0.744, 0.091, cut],
+      [0.409, 0.652, 0.083, 0x397d97],
+    ])
+      f.rod(m, x, y, z, r * 2, h, r * 2);
+    f.turn(
+      cut,
+      x,
+      0.364,
+      z,
+      [
+        [0, 0.248],
+        [0.29, 0.132],
+        [0.64, 0.087],
+        [0.767, 0.298],
+        [0.829, 0.364],
+        [0.894, 0.364],
+        [0.897, 0.272],
+        [0.81, 0.152],
+      ],
+      1,
+      16,
+    );
+    f.rod(trim, x, 1.219, z, 0.732, 0.051, 0.732);
+    f.orb(trim, x, 1.311, z, 0.194, 0.312, 0.194);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6,
+        d = Math.cos(a),
+        u = Math.sin(a);
+      f.sweep(
+        lit(0x89d9f4),
+        [
+          [x + 0.111 * d, 1.274, z + 0.111 * u, 0.013],
+          [x + 0.32 * d, 1.324, z + 0.32 * u, 0.02],
+          [x + 0.411 * d, 1.199, z + 0.411 * u, 0.021],
+          [x + 0.504 * d, 0.956, z + 0.504 * u, 0.017],
+          [x + 0.578 * d, 0.45, z + 0.578 * u, 0.019],
+        ],
+        5,
+      );
+      f.hoop(lit(0xb6efff), x + 0.538 * d, 0.462, z + 0.538 * u, 0.073, 0.009, pi / 2, 0, 0, 9);
+    }
+    f.glow(x, 1.331, z, 0x83edff, 1.131, 0.482);
+  }
+  function streets(g) {
+    const s = g.s,
+      c = s.civic;
+    const f = new Form();
+    // Pavers beside every improved lot remain when the building moves.
+    for (let i = 0; i < C.plots.length; i++) {
+      const p = C.plots[i];
+      if (p.need > g.hall) continue;
+      const curb = C.curb(i),
+        r = Math.sign(curb.x),
+        outer = Math.abs(curb.x) > 5;
+      const improved = c.paving[i];
+      const x = curb.x,
+        z = curb.z;
+      if (outer || improved) {
+        for (let j = -5; j <= 5; j++) {
+          const dz = z + j * 0.671;
+          f.box(improved ? cut : granite, x, 0.037, dz, 1.097, 0.062, 0.639);
+          if (improved) for (const d of both) f.box(bronze, x + 0.481 * d, 0.075, dz, 0.051, 0.014, 0.682);
+        }
+        if (improved) {
+          f.box(iron, x, 0.091, z, 0.503, 0.042, 0.503, 0, pi * 0.25);
+          f.box(trim, x, 0.109, z, 0.339, 0.044, 0.339, 0, pi * 0.25);
+          f.rock(iron, x, 0.139, z, 0.255, 0.074, 0.255);
+        }
+      }
+      if (outer) {
+        const zz = C.crossing(z);
+        // Cross the avenue through the same gates used by deliveries.
+        for (let j = 0; j < 14; j++)
+          f.box(improved ? ashlar : granite, r * (2.597 + j * 0.628), 0.048, zz, 0.601, 0.082, 0.756);
+      }
+    }
+    if (c.works[0]) for (const d of both) fountain(f, d * 2.782, 3.318);
+    if (c.works[1]) {
+      for (const d of both) {
+        f.rod(oak, d * 2.368, 1.937, 16.697, 0.227, 3.881, 0.226);
+        f.rod(granite, d * 2.368, 0.46, 16.697, 0.413, 0.961, 0.413);
+        f.beam(post, [d * 2.36, 2.35, 16.697], [d * 1.403, 3.431, 16.697], 0.146);
+        lamp(f, d * 1.829, 2.929, 16.736, 1.12);
+        flag(f, d * 2.366, 16.69, 3.61, 1.846);
+      }
+      f.box(oak, 0, 3.623, 16.7, 5.276, 0.299, 0.558);
+      f.box(trim, 0, 3.633, 16.989, 5.334, 0.063, 0.081);
+      for (const d of both)
+        f.box(slate(Art.roofs[1]), 0, 4.011, 16.701 + d * 0.286, 5.434, 0.117, 1.114, d * 0.931);
+      f.hoop(trim, 0, 3.313, 17.087, 0.413, 0.057);
+      f.rock(lit(0xf4ad43), 0, 3.323, 17.079, 0.312, 0.483, 0.231);
+    }
+    if (c.works[2]) {
+      for (const d of both)
+        for (const k of [-1, 1]) {
+          const x = 18.981 * d,
+            z = k * 7.711;
+          f.rod(post, x, 1.482, z, 0.127, 3.001, 0.127);
+          f.sweep(bronze, [
+            [x, 2.931, z, 0.084],
+            [x + d * 0.616, 3.742, z, 0.059],
+            [x + d * 2.01, 4.212, z, 0.012],
+          ]);
+          flag(f, x, z, 2.711, 3.128);
+          f.box(0x15565b, x, 1.551, z, 0.098, 1.739, 1.123);
+          for (let j = -1; j <= 1; j++) f.rock(trim, x, 1.463 + j * 0.443, z, 0.18, 0.297, 0.438);
+          lamp(f, x + d * 1.849, 4.049, z, 1.27);
+        }
+    }
+    if (c.festival) {
+      for (const z of [-5.4, 5.5, 12.04]) {
+        for (const d of both) f.rod(post, d * 2.933, 2.257, z, 0.091, 4.511, 0.091);
+        const node = (t) => [t * 2.927, 3.712 + t * t * 0.77, z];
+        const colors = [crimson, 0xdab253, 0x356881, 0xea8843];
+        for (let i = 0; i < 16; i++) {
+          const v = i * 0.125 - 1;
+          const a = node(v),
+            b = node(v + 0.125),
+            u = node(v + 0.063);
+          f.beam(bronze, a, b, 0.029);
+          if (i % 4 === 1) lamp(f, u[0], u[1] - 0.23, z, 0.671);
+          else f.face(colors[i % 4], [a, b, [u[0], u[1] - 0.494, z + 0.106]]);
+        }
+      }
+    }
+    return f.bake();
+  }
+
+  function trolley(kind) {
+    const cart = new T.Group(),
+      body = new Form(),
+      wheels = [];
+    for (const d of both) {
+      body.box(oak, d * 0.252, 0.411, -0.424, 0.064, 0.079, 1.728, 0.097);
+      body.box(post, d * 0.359, 0.473, 0.066, 0.052, 0.172, 0.883);
+      body.box(bronze, d * 0.374, 0.567, 0.066, 0.063, 0.051, 0.911);
+      body.box(post, 0, 0.501, 0.066 + d * 0.434, 0.743, 0.157, 0.073);
+      const wheel = new Form();
+      for (const [r, m] of [
+        [0.307, iron],
+        [0.27, oak],
+      ])
+        wheel.hoop(m, 0, 0, 0, r, 0.031, 0, pi / 2, 0, 17);
+      wheel.rod(bronze, 0, 0, 0, 0.145, 0.126, 0.151, 0, 0, pi / 2);
+      for (let j = 0; j < 4; j++) {
+        const a = (pi * j) / 4,
+          y = 0.27 * Math.sin(a),
+          z = 0.27 * Math.cos(a);
+        wheel.beam(oak, [0, y, z], [0, -y, -z], 0.034);
+      }
+      const m = wheel.bake();
+      m.position.set(d * 0.431, 0.339, 0.078);
+      wheels.push(m);
+      cart.add(m);
+    }
+    body.box(pine, 0, 0.392, 0.061, 0.721, 0.086, 0.903);
+    if (kind === "food" || kind === "wheat") {
+      for (let j = 0; j < 4; j++)
+        for (let i = -1; i <= 1; i++) {
+          const color = kind === "food" ? [0xe1ac4d, 0xa42e1a, 0x799348][i + 1] : 0xe9bd52;
+          body.rock(
+            color,
+            i * 0.201,
+            0.574 + 0.031 * Math.sin(i + j),
+            -0.249 + j * 0.203,
+            0.237,
+            kind === "food" ? 0.259 : 0.394,
+            0.249,
+            0.16,
+          );
+        }
+    } else if (kind === "cloth") {
+      for (let j = 0; j < 5; j++)
+        body.rod(
+          [0xd78b44, 0x368e8e, 0x674b85, 0xa32031, 0x293866][j],
+          0,
+          0.564 + (j > 2 ? 0.196 : 0),
+          -0.193 + (j % 3) * 0.259 + (j > 2 ? 0.134 : 0),
+          0.237,
+          0.66,
+          0.249,
+          0,
+          0,
+          pi / 2,
+        );
+    } else if (kind === "water") {
+      const bucket = new Form();
+      barrel(bucket, 0, 0, 0, 0.342);
+      const g = bucket.bake();
+      g.position.set(0, 0.417, -0.213);
+      g.scale.setScalar(0.683);
+      cart.add(g);
+      for (const d of both) body.rod(0x5e96b7, d * 0.19, 0.851, 0.231, 0.247, 0.757, 0.244);
+    } else crate(body, 0, 0.061, 0.443, 0.563);
+    cart.add(body.bake());
+    cart.userData.roll = (distance) => {
+      for (const m of wheels) m.rotation.x = distance / 0.309;
+    };
+    return cart;
+  }
+  // Arc-length traversal with rounded corners. Drivers turn at the curb,
+  // pause briefly to unload and follow the same route back to their depot.
+  function journey(group, delivery, index) {
+    const way = C.path(delivery.nodes),
+      line = [way[0]];
+    const toward = (p, b) => {
+      const k = Math.min(0.44 / Math.hypot(b.x - p.x, b.z - p.z), 0.39);
+      return { x: p.x + (b.x - p.x) * k, z: p.z + (b.z - p.z) * k };
+    };
+    for (let j = 1; j < way.length - 1; j++) {
+      const p = way[j],
+        a = toward(p, way[j - 1]),
+        b = toward(p, way[j + 1]);
+      for (let i = 0; i <= 4; i++) {
+        const u = i * 0.25,
+          v = 1 - u;
+        line.push({
+          x: v * v * a.x + 2 * v * u * p.x + u * u * b.x,
+          z: v * v * a.z + 2 * v * u * p.z + u * u * b.z,
+        });
+      }
+    }
+    line.push(way.at(-1));
+    const legs = line
+      .slice(1)
+      .map((b, i) => {
+        const a = line[i];
+        return { a, b, len: Math.hypot(b.x - a.x, b.z - a.z), angle: Math.atan2(b.x - a.x, b.z - a.z) };
+      })
+      .filter((l) => l.len > 0.0001);
+    const length = legs.reduce((n, l) => n + l.len, 0);
+    const speed = 1.472 + 0.153 * (index % 3);
+    const pause = 1.27,
+      half = length / speed + pause;
+    const trolleyModel = trolley(delivery.kind);
+    trolleyModel.position.set(0, 0.078, 1.177);
+    group.add(trolleyModel);
+    return (time) => {
+      const tick = (time + (((index + 3) * 0.347) % 1) * half * 2) % (2 * half);
+      const back = tick > half,
+        t = tick % half;
+      const delay = Math.max(0, t - length / speed) / pause;
+      let dist = back ? Math.max(0, length - t * speed) : Math.min(length, t * speed);
+      let step = legs[0];
+      for (const item of legs) {
+        step = item;
+        if (dist <= step.len) break;
+        dist -= step.len;
+      }
+      const { a, b, len, angle } = step;
+      const k = Math.min(1, dist / len);
+      const yaw = angle + (back ? pi : 0) + pi * delay * delay * (3 - 2 * delay);
+      group.position.set(
+        a.x + (b.x - a.x) * k + 0.21 * Math.cos(yaw),
+        0.038,
+        a.z + (b.z - a.z) * k - 0.21 * Math.sin(yaw),
+      );
+      group.rotation.y = yaw;
+      const travel = Math.min(t * speed, length);
+      trolleyModel.userData.roll(
+        travel +
+          (back ? length : 0) +
+          2 * length * Math.floor((time + (((index + 3) * 0.347) % 1) * half * 2) / (2 * half)),
+      );
+      return delay ? 0 : Math.sin(travel * 6.4);
+    };
+  }
+  return { streets, journey };
+})();

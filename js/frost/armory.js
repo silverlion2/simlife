@@ -148,6 +148,7 @@ const FrostArmory = (() => {
       )
       .join("");
     return `<div class="traits">
+     ${g.provision ? `<small class="center">军需 · ${g.provision.name}　${g.provision.text}</small>` : ""}
      <div class="aptitudes">${A.attributes.map(([name, hint], i) => btn("train:" + i, `<b>${name}　${s.arsenal.points[i]}</b><small>${hint}</small>`, "", !points || !g.town)).join("")}</div>
      <div class="reset-training"><small>每级获得 2 点，回城后点击上方属性投入。剩余 <strong>${points}</strong> 点</small>${btn("untrain", "重置 · 35 金币", "", !g.town || !s.arsenal.points.some(Boolean))}</div>
      <div class="traits-body">

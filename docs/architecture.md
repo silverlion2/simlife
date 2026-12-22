@@ -134,3 +134,13 @@ The portable showcase embeds the validated campaign fixture as inert JSON. The n
 The simulation owns hit outcomes, damage school, critical strikes, windups, stagger and collision. It publishes immutable contact data for directional animation. The renderer may briefly hold its camera, draw a fallen actor, or add sound after the simulation removes a target. It cannot delay a loot grant or mutate a second simulation clock. Actor poses are sampled on the same articulated joints as the studio.
 
 Wearable stat sources are reduced into a single derived sheet. A preview uses the same reducer. Upgrade, socket, dye and dismantle commands validate their inputs and final balances before committing. Rendering derives its palette and attachments from the item data and save cosmetics. Older gear lacking extension data uses explicit legacy defaults.
+
+## Frost Harbor urban simulation
+
+A pure city model shares the existing housing plots and receives completed party battles from World.advance. One shift is five victories. Only elapsed whole shifts settle resources. Inventory, taxes held at the hall, seasonal state, residential standing and paving are saved. The city forecast runs the same settlement on copies. It cannot award cargo, alter the active route or modify the clock. Roads and the couriers' paths use the same shortest path distances as service coverage. Household status belongs to buildings while road work belongs to the plot. Economic actions are validated before any payment. Town supplies are charged once on a successful 3D departure.
+
+The separate desktop controller owns transient map selection, overlay choice and tab state. The 3D presentation consumes the calculated household/service state. It cannot generate taxes. The new stock atlas ships locally in all PC formats.
+
+### 远征编队
+
+横版远征使用纯逻辑模块管理队员、阵形、路线战利品、战斗节奏与每一击的时间。模拟仍由 World.advance 推进。Canvas 渲染器仅采样现有战局，在暂停或后台时不会发放奖励。时长由当前编队决定，材料到账和次数使用同一份结算。预估通过只读副本使用相同算法。旧档补上空编队，使未操作新功能的游戏保留原始产量和时长。

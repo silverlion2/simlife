@@ -434,6 +434,7 @@ const FrostArsenal = (() => {
       magic: int,
       mana: int * 0.2,
     });
+    if (base.provisions) add(base.provisions);
     if (relic[0]) m.leech += 5;
     if (relic[2]) m.mana += 4;
     if (relic[4]) m.tempo += 8;

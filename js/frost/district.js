@@ -114,5 +114,5 @@ const FrostDistrict = (() => {
       true,
     );
   }
-  return { panel };
+  return { panel, spot, ordered, compass, at };
 })();
