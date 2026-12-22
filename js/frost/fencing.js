@@ -87,10 +87,11 @@ const FrostFencing = (() => {
     return true;
   };
   const refund = (s) => [...s.talents, ...s.discipline.master].reduce((n, v) => n + v, 0);
+  const respecFee = 45;
   function reset(g) {
     const s = g.s,
       n = refund(s);
-    if (!g.town || !n || s.points + n > 1e9 || !g.spend([0, 0, 0, 0, 45])) return false;
+    if (!g.town || !n || s.points + n > 1e9 || !g.spend([0, 0, 0, 0, respecFee])) return false;
     s.points += n;
     s.talents.fill(0);
     s.discipline = initial();
@@ -457,6 +458,7 @@ const FrostFencing = (() => {
     valid,
     select,
     reset,
+    respecFee,
     advance,
     refund,
     reaches,

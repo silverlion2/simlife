@@ -2,12 +2,29 @@
 // Workbench edits are tentative until the player accepts the quote. The
 // selected bag index always refers to the full inventory, even when filtered.
 const FrostArmory = (() => {
-  const A = FrostArsenal;
+  const A = FrostArsenal,
+    L = FrostLocker,
+    K = FrostKits;
   const { gearName, power, statText, tiers, relics, slots } = Frost;
-  const state = () => ({ slot: 0, style: null, operation: null, focus: false, family: 1, recipe: 0 });
+  const state = () => ({
+    ...L.state(),
+    slot: 0,
+    style: null,
+    operation: null,
+    focus: false,
+    family: 1,
+    recipe: 0,
+  });
   const trim = (n) => Number(n.toFixed(2));
-  const icon = (slot) =>
-    `<i aria-hidden="true" class="arm-icon" style="background-position:${((slot % 4) * 100) / 3}% ${Math.floor(slot / 4) * 50}%"></i>`;
+  function icon(piece, tide = null) {
+    if (typeof piece === "number")
+      return `<i aria-hidden="true" class="arm-icon" style="background-position:${((piece % 4) * 100) / 3}% ${Math.floor(piece / 4) * 50}%"></i>`;
+    const { columns, rows } = A.portraits;
+    const n = A.portrait(piece, tide);
+    const x = (100 * (n % columns)) / (columns - 1),
+      y = (100 * Math.floor(n / columns)) / (rows - 1);
+    return `<i aria-hidden="true" class="arm-icon miniature" data-fitting="${n}" style="background-position:${x}% ${y}%;background-size:${100 * columns}% ${100 * rows}%"></i>`;
+  }
   const chip = (label, v) => `<div><small>${label}</small><strong>${v}</strong></div>`;
   const stats = ([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`;
   const active = (v, s) => (v === s ? "active" : "");
@@ -22,16 +39,16 @@ const FrostArmory = (() => {
       },
     ).join("")}</span>`;
   }
-  function tile(item, cmd, label, current = false) {
+  function tile(item, cmd, label, current = false, tide = null) {
     const m = A.profile(item);
     const title = slots[item.slot] + " · " + gearName(item) + " · " + statText(item.slot, power(item));
-    return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item.slot)}
-    ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
+    return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item, tide)}
+    ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${item.kit ? '<i class="kit-tab" aria-label="配装保护"></i>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
     ${sockets(item)}${label ? "<span>" + label + "</span>" : ""}</button>`;
   }
-  function paperdoll(s, slot, preview, tools, label) {
+  function paperdoll(s, slot, preview, tools, label, tide) {
     const rack = (side, list) =>
-      `<div class="rack ${side}">${list.map((i) => tile(preview[i], "outfit:" + i, "", slot === i)).join("")}</div>`;
+      `<div class="rack ${side}">${list.map((i) => tile(preview[i], "outfit:" + i, "", slot === i, tide)).join("")}</div>`;
     return `<section class="showpiece outfit-preview">${tools}
     <div class="level-banner">Lv.${s.level}　<span>${label}</span></div>
     <canvas id="mannequin" width="974" height="1062" tabindex="0" aria-label="骑士装备，拖动旋转，滚轮缩放"></canvas>
@@ -39,20 +56,20 @@ const FrostArmory = (() => {
     <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
    </section>`;
   }
-  function info(piece, light = false) {
+  function info(piece, light = false, tide = null) {
     const m = A.profile(piece);
     const main = statText(piece.slot, power(piece));
     const affix = piece.bonus ? "　" + statText(piece.attr, piece.bonus) : "";
     const mods = m.mods
       .map(
         (mod) =>
-          `<li><span>${A.describe(mod)}</span><small>${A.quality(mod, 0)}–${A.quality(mod, 100)}　T${mod.rank}</small></li>`,
+          `<li title="${A.table[mod.id].name} · 词缀阶级 ${mod.rank} · 本阶随机区间"><span>${A.describe(mod)}</span><small>${A.quality(mod, 0)}–${A.quality(mod, 100)}　T${mod.rank}</small></li>`,
       )
       .join("");
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece.slot)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}</small></div></div>
      <p class="main-line">${main}${affix}</p>
      ${mods ? `<ul>${mods}</ul>` : ""}
      ${piece.tier === 3 ? "<div class='relic-line'>✦ " + relics[piece.slot] + "</div>" : ""}
@@ -76,7 +93,7 @@ const FrostArmory = (() => {
     const dirty = m.dye !== current.dye || m.skin !== current.skin;
     const name = A.names[slot][m.skin];
     return `<div class="locker">
-      <div>${info(part)}
+      <div>${info(part, false, g.s.tide)}
         <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", "试挥武器")}</div>
       </div>
       <div class="alter">
@@ -93,36 +110,49 @@ const FrostArmory = (() => {
   }
   function bag(g, state, preview, index, filter, btn) {
     const { s } = g,
-      part = s.bag[index],
+      stored = state.stored,
+      source = L.source(s, state),
+      part = source[index],
       old = part && s.equip[part.slot];
     const filters = ["全部", ...slots]
       .map((label, i) => btn("category:" + (i - 1), label, active(filter, i - 1)))
       .join("");
-    const cells = s.bag
-      .map((item, i) =>
-        filter >= 0 && item.slot !== filter ? "" : tile(item, "select:" + i, "", index === i),
-      )
-      .filter(Boolean);
-    const spare = Array.from(
-      {
-        length: Math.max(0, (filter < 0 ? 36 : Math.max(6, Math.ceil(cells.length / 6) * 6)) - cells.length),
-      },
-      () => "<i class='empty-slot'></i>",
-    ).join("");
+    const ids = L.listed(s, state, filter);
+    const cells = ids.map((i) => tile(source[i], "select:" + i, "", index === i, s.tide));
+    const empty = Math.max(
+      0,
+      (filter < 0 && !state.query ? 36 : Math.max(6, Math.ceil(cells.length / 6) * 6)) - cells.length,
+    );
+    const spare = "<i class='empty-slot'></i>".repeat(empty);
     const count = g.salvageQuote(-1).targets.length;
-    return `<div class="locker">
-    <section>${
-      part
-        ? `<div class="comparison"><div><small>${part.locked ? "◆ 已锁定　·　" : ""}试穿预览</small>${info(part, true)}</div></div>
-       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old)}</details>
-       ${FrostLoot.changes(g, preview)}
-       <div class="pair loot-actions">${btn("wear:" + index, "穿戴", "primary")}${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}${btn("scrap:" + index, "分解", "", !!part.locked)}</div>`
-        : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${s.bag.length ? "这个部位尚无战利品" : "尚无战利品"}</h3><p>在秘境里拾取发光的装备，或在工坊按部位锻造套装。</p>${btn("tab:4", "查看套装")}</div>`
-    }</section>
+    const move = stored ? "取回" : "存入";
+    const limit = stored ? K.carry - s.bag.length : K.capacity - s.kits.chest.length;
+    const label = stored ? "私库" : "背包";
+    const placeholder = source.length ? "未找到相符装备" : stored ? "私库尚空" : "尚无战利品";
+    const extra = source.length
+      ? "可按部位、品质、词缀名称、符石和铭文筛选。多个关键词以空格分隔。"
+      : stored
+        ? "回到背包页，选择需要收藏的装备存入私库。"
+        : "在秘境拾取装备，或在工坊按部位锻造套装。";
+    const classes = ["原序", "倒序", "品质", "部位"];
+    return `<div class="locker inventory">
+    <section>
+      <div class="pair depot">${btn("store:0", "背包 " + s.bag.length + "/36", active(stored, false))}${btn("store:1", g.town ? "私库 " + s.kits.chest.length + "/72" : "私库 · 回城", active(stored, true), !g.town)}</div>
+      ${
+        part
+          ? `<div class="comparison">${info(part, true, s.tide)}</div>
+       ${part.kit ? `<small class="kit-safe">配装保护　${L.references(s, part)}</small>` : ""}
+       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>
+       <div class="pair loot-actions">${btn("wear:" + index, "穿戴", "primary")}${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}${stored ? "" : btn("scrap:" + index, "分解", "", !!part.locked || !!part.kit)}${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}</div>`
+          : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
+      }</section>
     <section class="loot-shelf">
-    <div class="filters">${filters}${btn("scrap:-1", "批量分解", "", !count)}</div>
-    <div class="loot-grid">${cells.join("")}${spare}</div>
-    <small>◆ 为锁定，绿色角标为套装。批量分解保留稀有及以上、锁定、强化和加工过的物品。</small>
+    <div class="loot-tools"><input id="lootQuery" maxlength="24" type="search" autocomplete="off" spellcheck="false" placeholder="装备、词缀、符石…" data-submit="findLoot" aria-label="检索装备">${btn("findLoot", "查找")}${btn("sortLoot", classes[state.order], "sort-gear")}</div>
+    <div class="filters">${filters}${stored ? btn("clearLoot", "清除筛选", "", !state.query && filter === -1) : btn("scrap:-1", "全包分解", "", !count)}</div>
+    <div class="loot-grid" role="region" aria-label="${label}物品" tabindex="0">${cells.join("")}${spare}</div>
+    <div class="depot-foot"><small>${state.query || filter >= 0 ? btn("clearLoot", "显示全部", "compact") : "共 " + ids.length + " 件"}</small>
+    ${g.town && ids.length ? btn("relocate:-1", ids.length > limit ? "对侧仅余 " + limit + " 格" : move + "所示 " + ids.length + " 件", "compact", ids.length > limit) : ""}</div>
+    ${part ? `<div class="kit-delta"><small>与身上装备对比</small>${FrostLoot.changes(g, preview)}</div>` : `<small>◆ 锁定　·　青签为配装保护。${stored ? "私库物品不会被分解。" : "全包分解保留稀有、传说和已加工的装备。"}</small>`}
     </section></div>`;
   }
 
@@ -254,7 +284,7 @@ const FrostArmory = (() => {
      <div class="refine">${refine || "<p>这件装备还没有能重铸的词缀。魔法及以上掉落通常带有词缀。</p>"}</div>`;
     else
       area = `<h3>符石匣</h3><div class="stones">${stones}</div><small>从左到右镶入，点击已嵌入的符石可以完整取回。库存用尽时，可用 2 铁矿、1 符文和 9 金币制作一颗。</small>`;
-    return `<div class="locker"><div>${info(piece, true)}
+    return `<div class="locker"><div>${info(piece, true, g.s.tide)}
      <div class="sockets">${fitted}</div>
      ${w ? `<p class="magic">${w.name}　·　${w.effect}</p>` : "<small>每件装备最多三孔。选中左侧部位切换装备。</small>"}
      ${btn("forge", "强化装备　›", "cta", !g.town)}</div>
@@ -297,8 +327,9 @@ const FrostArmory = (() => {
 
   function panel(g, view, state, tab, index, filter, scroll, { title, btn, pay, detailTools }) {
     const s = g.s;
-    const bagItem = tab === 1 ? s.bag[index] : null;
-    const worn = s.equip.slice();
+    const bagItem = tab === 1 ? L.source(s, state)[index] : null;
+    const kit = tab === 5 ? L.preview(g, state) : null;
+    const worn = kit?.equip || s.equip.slice();
     let slot = state.slot;
     if (bagItem) {
       slot = bagItem.slot;
@@ -308,32 +339,40 @@ const FrostArmory = (() => {
       const active = worn[slot];
       worn[slot] = { ...active, imprint: { ...A.profile(active), ...state.style } };
     }
-    const stat = g.assess(worn);
-    const skill = A.estimate(stat, FrostFencing.preview(s));
-    const label = bagItem
-      ? "试穿预览"
-      : tab === 0 && state.style
-        ? "造型预览"
-        : A.names[slot][worn[slot].imprint?.skin || 0];
+    const stat = kit?.stat || g.assess(worn);
+    const skill = A.estimate(stat, FrostFencing.preview(kit || s));
+    const label =
+      tab === 5
+        ? kit
+          ? kit.p.name + (kit.differs ? " · 试穿" : " · 已穿戴")
+          : "当前配装"
+        : bagItem
+          ? "试穿预览"
+          : tab === 0 && state.style
+            ? "造型预览"
+            : A.names[slot][worn[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
       "属性" + (A.free(s) ? " ＋" + A.free(s) : ""),
       "工坊",
       "套装",
+      "配装",
     ]
       .map((v, i) => btn("tab:" + i, v, active(i, tab)))
       .join("");
     const detail =
-      tab === 1
-        ? bag(g, state, worn, index, filter, btn)
-        : tab === 2
-          ? sheet(g, btn)
-          : tab === 3
-            ? workbench(g, state, btn, pay)
-            : tab === 4
-              ? collections(g, state, btn, pay)
-              : wardrobe(g, state, worn, btn);
+      tab === 5
+        ? L.plans(g, state, kit, slot, btn)
+        : tab === 1
+          ? bag(g, state, worn, index, filter, btn)
+          : tab === 2
+            ? sheet(g, btn)
+            : tab === 3
+              ? workbench(g, state, btn, pay)
+              : tab === 4
+                ? collections(g, state, btn, pay)
+                : wardrobe(g, state, worn, btn);
     const overview =
       chip("攻击", stat.attack) +
       chip("生命", stat.hp) +
@@ -342,7 +381,7 @@ const FrostArmory = (() => {
       chip("斩击秒伤", skill.dps);
     title(
       "骑士行装",
-      `<div class="display-case armory">${paperdoll(s, slot, worn, detailTools, label)}
+      `<div class="display-case armory">${paperdoll(s, slot, worn, detailTools, label, kit?.tide || s.tide)}
      <section class="gear-list">
        <div class="tabs gear-nav">${nav}</div>
        <div class="quick-stats" title="按暮林普通近卫估算持续连斩平均秒伤">${overview}</div>
@@ -355,7 +394,10 @@ const FrostArmory = (() => {
       document.querySelector("#mannequin"),
       tab === 0 && state.focus ? { part: slot } : null,
       worn,
+      kit?.tide || s.tide,
     );
+    const query = document.querySelector("#lootQuery");
+    if (query) query.value = state.query;
     if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
     const grid = document.querySelector(".loot-grid");
     if (grid) grid.scrollTop = scroll;

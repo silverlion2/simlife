@@ -382,7 +382,7 @@
     return `<p class="center">攻击 ${a.attack}　生命 ${a.hp}　暴击 ${(a.crit * 100).toFixed(1)}%　移速 ${a.speed.toFixed(1)}</p>`;
   }
   function gear(g) {
-    return `${FrostArmory.icon(g.slot)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}</small></div>`;
+    return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}</small></div>`;
   }
   const detailTools = `<button class="expand loupe" data-act="examine" aria-label="放大模型" title="放大模型" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -395,7 +395,14 @@
     <button data-act="detail:1" aria-label="放大模型细节">＋</button>
   </div>`;
   const wardrobe = FrostArmory.state();
-  const A = FrostArsenal;
+  const A = FrostArsenal,
+    L = FrostLocker,
+    K = FrostKits;
+  function filterLoot(preferred = -1) {
+    const ids = L.listed(s, wardrobe, category);
+    selected = ids.includes(preferred) ? preferred : (ids[0] ?? -1);
+    bagScroll = 0;
+  }
   function bag() {
     FrostArmory.panel(game, view, wardrobe, tab, selected, category, bagScroll, {
       title,
@@ -422,7 +429,7 @@
                 "primary",
                 g.plus >= game.forgeLimit,
               ),
-              FrostArmory.icon(i),
+              FrostArmory.icon(g, s.tide),
             ),
           )
           .join("") +
@@ -1128,6 +1135,19 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "bag" && tab === 5 && cmd.startsWith("kit")) {
+      const result = L.act(game, wardrobe, cmd, param, { say, chime, view });
+      if (result === "focus") return;
+      if (result === "save") save();
+      display();
+      el.content.scrollTop = top;
+      const field = $("#kitName");
+      if (field && !field.disabled && (cmd === "kitEdit" || cmd === "kitPick")) {
+        field.focus({ preventScroll: true });
+        field.select();
+      }
+      return;
+    }
     if (screen === "camp" && cmd.startsWith("camp") && cmd !== "camp") {
       if (FrostCamp.act(game, camp, cmd, param, { say, chime })) {
         if ((cmd === "campRaise" || (cmd === "campTrain" && param.startsWith("banner,"))) && game.town)
@@ -1357,6 +1377,7 @@
       case "craft":
         if (screen !== "bag" || tab !== 4 || !A.craft(game, wardrobe.slot, wardrobe.family)) return;
         selected = s.bag.length - 1;
+        Object.assign(wardrobe, L.state());
         category = -1;
         bagScroll = 10000;
         tab = 1;
@@ -1397,7 +1418,10 @@
         say("属性点已全数返还");
         break;
       case "tab":
-        if (tab === 1 && s.bag[selected]) wardrobe.slot = s.bag[selected].slot;
+        if (!Number.isInteger(n) || n < 0 || n > 5) return;
+        if (tab === 1 && L.source(s, wardrobe)[selected])
+          wardrobe.slot = L.source(s, wardrobe)[selected].slot;
+        Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "" });
         wardrobe.style = wardrobe.operation = null;
         wardrobe.focus = false;
         tab = n;
@@ -1405,41 +1429,71 @@
         bagScroll = 0;
         selected = 0;
         break;
+      case "store":
+        if (screen !== "bag" || tab !== 1 || (n === 1 && !game.town)) return;
+        wardrobe.stored = n === 1;
+        wardrobe.query = "";
+        category = -1;
+        filterLoot();
+        break;
+      case "findLoot":
+        wardrobe.query = $("#lootQuery").value.trim().slice(0, 24);
+        filterLoot();
+        break;
+      case "clearLoot":
+        wardrobe.query = "";
+        category = -1;
+        filterLoot();
+        break;
+      case "sortLoot":
+        wardrobe.order = (wardrobe.order + 1) % 4;
+        filterLoot();
+        break;
+      case "relocate": {
+        if (screen !== "bag" || tab !== 1) return;
+        const ids = n === -1 ? L.listed(s, wardrobe, category) : [n];
+        if (!K.transfer(game, wardrobe.stored, ids)) return;
+        say((wardrobe.stored ? "已取回 " : "已存入私库 ") + ids.length + " 件装备");
+        filterLoot(n);
+        break;
+      }
       case "category":
         category = n;
-        bagScroll = 0;
-        selected = FrostLoot.first(s, category);
+        filterLoot();
         break;
       case "lockItem":
-        if (game.lockItem(n)) say(s.bag[n].locked ? "已锁定 · 不会自动分解" : "已解除锁定");
+        if (game.lockItem(n, wardrobe.stored)) {
+          say(L.source(s, wardrobe)[n].locked ? "已锁定 · 不会自动分解" : "已解除手动锁定");
+          if (wardrobe.query) filterLoot(n);
+        }
         break;
       case "select":
         selected = n;
         break;
       case "wear":
-        if (screen !== "bag" || tab !== 1 || !s.bag[n]) return;
-        selected = s.bag[n].slot;
+        if (screen !== "bag" || tab !== 1 || !L.source(s, wardrobe)[n]) return;
+        selected = L.source(s, wardrobe)[n].slot;
         wardrobe.slot = selected;
         wardrobe.style = wardrobe.operation = null;
-        game.equip(n);
+        if (!game.equip(n, wardrobe.stored)) return;
         tab = 0;
         view.dress();
         say("已更换装备");
         break;
       case "scrap":
-        if (!game.salvageQuote(n).targets.length) return;
+        if (wardrobe.stored || !game.salvageQuote(n).targets.length) return;
         discard = n;
         show("scrap");
         return;
       case "confirmScrap":
         if (!game.salvage(discard)) return;
         say("已分解，材料已入库");
-        selected = FrostLoot.first(s, category);
+        filterLoot();
         if (selected < 0) {
           category = -1;
-          selected = FrostLoot.first(s, category);
+          wardrobe.query = "";
+          filterLoot();
         }
-        bagScroll = 0;
         screen = "bag";
         break;
       case "backLoot":
@@ -2106,6 +2160,23 @@
       );
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
+      if (
+        e.target instanceof HTMLInputElement &&
+        e.target.dataset.submit &&
+        screen === "bag" &&
+        e.code !== "F11"
+      ) {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && !e.repeat) {
+          e.preventDefault();
+          act(e.target.dataset.submit);
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.target.blur();
+        }
+        return;
+      }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         if (!screen && e.code === "Space") e.preventDefault();

@@ -1,0 +1,250 @@
+"use strict";
+// Bookmarks on physical gear survive swaps, reforging and sorting. The bits
+// carry no item value. A plan can never recreate a sword or duplicate a rune.
+const FrostKits = (() => {
+  const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const count = 3,
+    capacity = 72,
+    carry = 36;
+  const initial = () => ({ version: 1, plans: Array(count).fill(null), chest: /** @type {any[]} */ ([]) });
+  const ok = (n, m) => Number.isInteger(n) && n >= 0 && n <= m;
+  const slot = (i) => ok(i, count - 1);
+  const nameOK = (v) =>
+    typeof v === "string" && v === v.trim() && /^[\u3400-\u9fffA-Za-z0-9 ·_-]{1,12}$/u.test(v);
+  const all = (s) => [...s.equip, ...s.bag, ...s.kits.chest];
+  const member = (item, i) => !!(item.kit & (1 << i));
+  const list = (a, len, rule) => Array.isArray(a) && a.length === len && a.every(rule);
+  function planOK(s, p) {
+    return (
+      !!p &&
+      nameOK(p.name) &&
+      list(
+        p.looks,
+        A.slots.length,
+        (v) => list(v, 2, (n) => Number.isInteger(n)) && ok(v[0], 2) && ok(v[1], A.dyes.length - 1),
+      ) &&
+      list(p.training, 4, (n) => ok(n, 198)) &&
+      p.training.reduce((n, v) => n + v, 0) <= (s.level - 1) * 2 &&
+      list(p.talents, 4, (n) => ok(n, 8)) &&
+      D.valid(p) &&
+      D.refund(p) <= s.points + D.refund(s) &&
+      (p.sigil === -1 || (ok(p.sigil, 3) && (p.sigil === 3 ? s.tide.kills > 0 : s.wins[p.sigil] > 0))) &&
+      ok(p.style, 2)
+    );
+  }
+  function valid(s, item) {
+    const k = s.kits;
+    if (
+      !k ||
+      k.version !== 1 ||
+      !list(k.plans, count, (p) => p === null || planOK(s, p)) ||
+      !Array.isArray(k.chest) ||
+      k.chest.length > capacity ||
+      !k.chest.every(item)
+    )
+      return false;
+    // An empty plan owns no item. An occupied one owns exactly one
+    // item per body slot across the three containers.
+    const flags = k.plans.reduce((n, p, i) => n | (p ? 1 << i : 0), 0);
+    const seen = A.slots.map(() => 0);
+    for (const g of all(s)) {
+      if (g.kit === undefined) continue;
+      if (!ok(g.kit, (1 << count) - 1) || !g.kit || g.kit & seen[g.slot]) return false;
+      seen[g.slot] |= g.kit;
+    }
+    return seen.every((mask) => mask === flags);
+  }
+  function mark(g, i, p) {
+    const s = g.s;
+    for (const piece of all(s)) {
+      if (!member(piece, i)) continue;
+      piece.kit &= ~(1 << i);
+      if (!piece.kit) delete piece.kit;
+    }
+    if (p) for (const piece of s.equip) piece.kit = (piece.kit || 0) | (1 << i);
+    s.kits.plans[i] = p;
+    return true;
+  }
+  const branches = (d) => ({ version: 1, path: d.path.slice(), master: d.master.slice() });
+  function save(g, i, name) {
+    if (!g.town || !slot(i) || !nameOK(name)) return false;
+    const s = g.s;
+    const looks = s.equip.map((piece) => {
+      const m = A.profile(piece);
+      return [m.skin, m.dye];
+    });
+    const p = {
+      name,
+      looks,
+      training: s.arsenal.points.slice(),
+      talents: s.talents.slice(),
+      discipline: branches(s.discipline),
+      sigil: s.sigil,
+      style: s.tide.style,
+    };
+    return planOK(s, p) && mark(g, i, p);
+  }
+  function rename(g, i, name) {
+    if (!g.town || !slot(i) || !nameOK(name) || !g.s.kits.plans[i]) return false;
+    g.s.kits.plans[i].name = name;
+    return true;
+  }
+  const remove = (g, i) => !!(g.town && slot(i) && g.s.kits.plans[i] && mark(g, i, null));
+  const reduced = (before, after) => before.some((n, i) => n > after[i]);
+  const changed = (a, b) => a.some((n, i) => n !== b[i]);
+  function sources(s) {
+    return [s.equip, s.bag, s.kits.chest];
+  }
+  function resolve(s, i) {
+    const parts = Array(A.slots.length).fill(null);
+    for (const [from, items] of sources(s).entries())
+      for (const [at, piece] of items.entries()) {
+        if (!member(piece, i)) continue;
+        if (parts[piece.slot]) return null;
+        parts[piece.slot] = { from, at, piece };
+      }
+    return parts.every(Boolean) ? parts : null;
+  }
+  // Recalculate from live ownership, training, upgrade levels and stones.
+  // Never accept caller-supplied fees, item indices, or a stale preview.
+  function preview(g, i, full = true) {
+    if (!slot(i)) return null;
+    const s = g.s,
+      p = s.kits.plans[i];
+    if (!planOK(s, p)) return null;
+    const parts = resolve(s, i);
+    if (!parts) return null;
+    const equip = parts.map(({ piece }, j) => A.styled(piece, p.looks[j][0], p.looks[j][1]));
+    const talents = full ? p.talents : s.talents,
+      discipline = full ? p.discipline : s.discipline;
+    const training = full ? p.training : s.arsenal.points;
+    const next = { talents, discipline, equip };
+    const free = s.points + D.refund(s) - D.refund(next);
+    if (!ok(free, 1e9)) return null;
+    const fees = [
+      reduced(s.arsenal.points, training) ? A.respecFee : 0,
+      reduced(s.talents, talents) || reduced(s.discipline.master, discipline.master) ? D.respecFee : 0,
+    ];
+    const cost = fees[0] + fees[1];
+    const items = parts.filter(({ from }) => from !== 0).length;
+    const looks = parts.filter(({ piece }, j) => equip[j] !== piece).length;
+    const differs = !!(
+      items ||
+      looks ||
+      p.sigil !== s.sigil ||
+      p.style !== s.tide.style ||
+      changed(s.arsenal.points, training) ||
+      changed(s.talents, talents) ||
+      changed(s.discipline.path, discipline.path) ||
+      changed(s.discipline.master, discipline.master)
+    );
+    return {
+      p,
+      parts,
+      equip,
+      training,
+      talents,
+      discipline,
+      free,
+      fees,
+      cost,
+      items,
+      looks,
+      differs,
+      tide: { ...s.tide, style: p.style },
+      stat: g.assess(equip, training),
+    };
+  }
+  function apply(g, i, full = true) {
+    if (!g.town || typeof full !== "boolean") return false;
+    const v = preview(g, i, full);
+    if (!v || !v.differs || !g.spend([0, 0, 0, 0, v.cost])) return false;
+    const s = g.s,
+      stores = sources(s);
+    for (const [j, { from, at, piece }] of v.parts.entries()) {
+      if (from) stores[from][at] = s.equip[j];
+      Object.assign(piece, v.equip[j]);
+      s.equip[j] = piece;
+    }
+    s.arsenal.points = v.training.slice();
+    s.talents = v.talents.slice();
+    s.discipline = branches(v.discipline);
+    s.points = v.free;
+    s.tide.style = v.tide.style;
+    s.sigil = v.p.sigil;
+    g.home();
+    return true;
+  }
+  // A batch moves precisely the visible items in their displayed order.
+  // Reject the entire operation when the destination cannot hold them.
+  function transfer(g, stored, indices) {
+    if (!g.town || typeof stored !== "boolean" || !Array.isArray(indices) || !indices.length) return false;
+    const s = g.s,
+      from = stored ? s.kits.chest : s.bag,
+      to = stored ? s.bag : s.kits.chest;
+    const set = new Set(indices);
+    if (
+      to.length + indices.length > (stored ? carry : capacity) ||
+      !indices.every((i) => ok(i, from.length - 1)) ||
+      set.size !== indices.length
+    )
+      return false;
+    to.push(...indices.map((i) => from[i]));
+    for (const i of [...indices].sort((a, b) => b - a)) from.splice(i, 1);
+    return true;
+  }
+  function matches(item, text, extra) {
+    if (!text) return true;
+    const q = A.profile(item);
+    const haystack = [
+      extra,
+      item.name,
+      A.slots[item.slot],
+      A.names[item.slot][q.skin],
+      A.dyes[q.dye][0],
+      item.locked ? "锁定" : "",
+      item.kit ? "配装" : "",
+      item.tier === 3 ? A.relics[item.slot] : "",
+      A.words[A.word(q)]?.name,
+      A.sets[q.family]?.name,
+      ...q.mods.map((m) => A.table[m.id].name + A.describe(m)),
+      ...q.stones.map((i) => A.stones[i].slice(0, 2).join(" ")),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return text
+      .trim()
+      .toLowerCase()
+      .split(/\s+/u)
+      .every((word) => haystack.includes(word));
+  }
+  function find(items, filter, query, order, tiers = []) {
+    const ids = [];
+    for (const [i, item] of items.entries()) {
+      if (filter !== -1 && item.slot !== filter) continue;
+      if (matches(item, query, tiers[item.tier])) ids.push(i);
+    }
+    if (order === 1) ids.reverse();
+    if (order === 2) ids.sort((a, b) => items[b].tier - items[a].tier || items[b].base - items[a].base);
+    if (order === 3) ids.sort((a, b) => items[a].slot - items[b].slot || items[b].tier - items[a].tier);
+    return ids;
+  }
+  return {
+    initial,
+    valid,
+    count,
+    capacity,
+    carry,
+    nameOK,
+    save,
+    remove,
+    rename,
+    preview,
+    apply,
+    member,
+    transfer,
+    find,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostKits;

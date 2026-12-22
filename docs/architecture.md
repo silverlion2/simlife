@@ -156,3 +156,7 @@ Keep desktop controls in a local preference record independent of saves. Validat
 ### Wildlife
 
 Creatures reuse the non-boss reward and stun lifecycle. Store their transient attack wind-up and follow-through on live foes. Calculate hit paths, active intervals and one-hit limits in the world simulation. The renderer consumes those parameters, including when a frozen or staggered target must lose its warning. Keep all three joint assemblies independent of the human rig. Reuse the live meshes in the codex.
+
+### Equipment plans and storage
+
+A kit is a partial snapshot of choices, never of item power. Track membership with three bits on actual items. Each occupied bit must occur once in each of the twelve slots across equipment, carried loot and town storage. The optional plans record is validated after inventory, points and combat branches. Derive previews from those same objects and reuse the stat and training rules. Charge for reductions at existing attribute or skill reset prices. Resolve all references, the budget, the destination and space before any mutation. Town storage does not affect automatic pickup priorities, and cannot be accessed during an excursion.

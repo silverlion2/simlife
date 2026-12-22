@@ -1,0 +1,164 @@
+"use strict";
+// Dressing-room controller. Previewing is read-only, including when an
+// existing plan draws one of its twelve pieces from the private chest.
+const FrostLocker = (() => {
+  const A = FrostArsenal,
+    D = FrostFencing,
+    K = FrostKits;
+  const numerals = ["Ⅰ", "Ⅱ", "Ⅲ"];
+  const active = (on) => (on ? "active" : "");
+  const state = () => ({ plan: 0, whole: true, mode: "", stored: false, query: "", order: 0 });
+  const source = (s, u) => (u.stored ? s.kits.chest : s.bag);
+  const listed = (s, u, filter) => K.find(source(s, u), filter, u.query, u.order, Frost.tiers);
+  const preview = (g, u) => (u.mode === "write" ? null : K.preview(g, u.plan, u.whole));
+  const references = (s, item) =>
+    s.kits.plans
+      .filter((p, i) => p && K.member(item, i))
+      .map((p) => p.name)
+      .join("、");
+  function description(g, u, v, slot) {
+    const s = g.s;
+    const piece = (v?.equip || s.equip)[slot];
+    const wt = A.profile(piece);
+    const mark = v ? v.p.sigil : s.sigil;
+    const choice = v || s;
+    const stats = (v?.training || s.arsenal.points)
+      .map((n, i) => `<span>${A.attributes[i][0]} <b>${n}</b></span>`)
+      .join("");
+    const skills = choice.talents
+      .map((n, i) => {
+        const path = D.variant(choice, i);
+        const master = choice.discipline.master[i];
+        return `<div title="${path ? path[1] : Frost.skills[i].desc}"><span>${Frost.skills[i].name}　${n}${master ? " +" + master : ""}</span><b>${path ? path[0] : "原式"}</b></div>`;
+      })
+      .join("");
+    const part = v ? v.parts[slot].from : 0;
+    const name = A.names[slot][wt.skin];
+    return `<div class="kit-facts">
+      <div class="kit-detail">${FrostArmory.icon(piece, v?.tide || s.tide)}<div><strong class="t${piece.tier}">${Frost.gearName(piece)}</strong><small>${["身上", "背包", "私库"][part]} · ${name} · ${A.dyes[wt.dye][0]}</small></div></div>
+      <div class="kit-points">${stats}</div>
+      <div class="stats-block">${skills}<div><span>战印</span><b>${mark >= 0 ? Frost.sigils[mark].name : "未装备"}</b></div>
+      ${s.tide.crest ? `<div><span>潮刃</span><b>${Frost.styles[(v?.tide || s.tide).style]}</b></div>` : ""}
+      </div>
+      <small>从人偶两旁的部位查看装备来源。</small>
+    </div>`;
+  }
+  function book(g, u, v, btn) {
+    const { s } = g,
+      id = u.plan,
+      p = s.kits.plans[id],
+      mode = u.mode;
+    const pair = (x, y) => `<div class="pair">${x}${y}</div>`;
+    const confirm = (cmd, label) => pair(btn("kitCancel", "取消"), btn(cmd, label, "primary", !g.town));
+    if (!p || mode === "write" || mode === "rename") {
+      const renaming = mode === "rename";
+      const name = p?.name || D.forms[D.weapon(s)].name + " " + (id + 1);
+      const submit = renaming ? "kitName" : "kitWrite";
+      const action = renaming ? "保存名称" : p ? "确认覆盖" : "记录身上配装";
+      return `<h3>${renaming ? "重命名" : p ? "用身上配装替换" : "记录当前配装"}</h3>
+       <label class="kit-label" for="kitName">方案名称　·　最多 12 个字</label>
+       <input id="kitName" data-submit="${submit}" autocomplete="off" spellcheck="false" maxlength="12" value="${name}" ${g.town ? "" : "disabled"}>
+       ${p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
+       <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技与战印。先试穿再确认，切换需回城。"}</p>
+       <small>方案共用实物。强化、镶嵌或重铸后，所有方案都会用到最新属性。</small>`;
+    }
+    if (mode === "forget")
+      return `<h3>删除「${p.name}」</h3><p>物品不会被删除。未被其他方案使用的装备将解除配装保护，已有的手动锁定会保留。</p>${confirm("kitForget", "确认删除")}`;
+    if (!v)
+      return `<p>当前技能点已达上限，请先分配多余点数。</p>${btn("kitEdit:forget", "删除方案", "", !g.town)}`;
+    const costs = ["属性重置", "战技重置"]
+      .map((name, i) => (v.fees[i] ? name + " " + v.fees[i] : ""))
+      .filter(Boolean)
+      .join(" · ");
+    const free = (s.level - 1) * 2 - v.training.reduce((n, x) => n + x, 0);
+    const tip = u.whole
+      ? `切换后剩余 ${free} 属性点、${v.free} 技能点。`
+      : "保留属性与战技。更换装备、造型、战印和潮刃颜色。";
+    const apply = mode === "confirm";
+    const title = apply ? "确认切换 · " + p.name : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
+    return `${apply ? "" : pair(btn("kitWhole:1", "整套切换", active(u.whole)), btn("kitWhole:0", "只换装备", active(!u.whole)))}
+     <h3>${title}</h3>
+     ${FrostLoot.delta(g, v.stat, v)}
+     <p>${tip}</p>
+     ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}
+     ${
+       apply
+         ? confirm("kitApply", v.cost ? "支付并切换" : "确定切换")
+         : btn(
+             "kitEdit:confirm",
+             !g.town
+               ? "回城后切换"
+               : !v.differs
+                 ? "与当前一致"
+                 : v.cost > s.stock[4]
+                   ? "金币不足"
+                   : "应用此方案",
+             "primary cta",
+             !v.differs || !g.town || v.cost > s.stock[4],
+           )
+     }
+     ${apply ? "" : `<div class="kit-options">${btn("kitEdit:write", "覆盖", "", !g.town)}${btn("kitEdit:rename", "改名", "", !g.town)}${btn("kitEdit:forget", "删除", "", !g.town)}</div>`}`;
+  }
+  function plans(g, u, v, slot, btn) {
+    const { s } = g;
+    const options = s.kits.plans
+      .map((p, id) => {
+        const skin = p ? p.looks[0][0] : 0;
+        const detail = p ? A.weapons[skin].name + " · " + D.forms[skin].name : "记录身上装备";
+        return btn(
+          "kitPick:" + id,
+          `<span>${numerals[id]}</span><b>${p ? p.name : "空位"}</b><small>${detail}</small>`,
+          active(id === u.plan),
+        );
+      })
+      .join("");
+    return `<div class="kit-tabs">${options}</div><div class="locker plans">
+    ${description(g, u, v, slot)}<div class="kit-right">${book(g, u, v, btn)}</div></div>`;
+  }
+  // Return "focus" to keep an invalid text field and its selection intact.
+  function act(g, u, cmd, param, { say, chime, view }) {
+    const i = u.plan;
+    const n = Number(param);
+    const p = g.s.kits.plans[i];
+    let message = "";
+    if (cmd === "kitPick" && Number.isInteger(n) && n >= 0 && n < K.count) {
+      u.plan = n;
+      u.mode = "";
+    } else if (cmd === "kitCancel") u.mode = "";
+    else if (cmd === "kitWhole" && [0, 1].includes(n)) {
+      u.mode = "";
+      u.whole = !!n;
+    } else if (!g.town) return;
+    else if (cmd === "kitEdit" && p && ["confirm", "rename", "forget", "write"].includes(param))
+      u.mode = param;
+    else if (
+      (cmd === "kitName" && u.mode === "rename") ||
+      (cmd === "kitWrite" && (!p || u.mode === "write"))
+    ) {
+      const field = document.querySelector("#kitName");
+      if (!field) return;
+      const name = field.value.trim();
+      if (!K.nameOK(name)) {
+        field.focus();
+        field.setCustomValidity("请输入 1 至 12 个汉字、字母、数字、空格或 · - _");
+        field.reportValidity();
+        field.oninput = () => field.setCustomValidity("");
+        return "focus";
+      }
+      if ((cmd === "kitName" ? K.rename : K.save)(g, i, name)) message = "已保存 · " + name;
+    } else if (cmd === "kitForget" && u.mode === "forget" && K.remove(g, i))
+      message = "已移除方案 · 物品已保留";
+    else if (cmd === "kitApply" && u.mode === "confirm" && K.apply(g, i, u.whole)) {
+      view.dress();
+      message = "已切换 · " + p.name;
+    }
+    if (message) {
+      u.mode = "";
+      say(message);
+      chime();
+      return "save";
+    }
+    return "draw";
+  }
+  return { state, source, listed, preview, references, plans, act };
+})();

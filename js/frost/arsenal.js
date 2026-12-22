@@ -253,6 +253,14 @@ const FrostArsenal = (() => {
       ...g.imprint,
     };
   }
+  // Two rows of 18 thumbnails per finish in the in-engine sprite sheet.
+  const portraits = { columns: 18, rows: (dyes.length + 6) * 2 };
+  /** @param {{crest:number,style:number}|null} [tide] */
+  function portrait(piece, tide = null) {
+    const m = piece.imprint;
+    const finish = m?.dye ? 3 + m.dye : tide?.crest ? dyes.length + 3 + tide.style : piece.tier;
+    return finish * slots.length * 3 + piece.slot * 3 + (m?.skin || 0);
+  }
   function valid(a, lvl) {
     return (
       a &&
@@ -359,7 +367,7 @@ const FrostArsenal = (() => {
       : -1;
   }
   const saved = (g) =>
-    !!(g.locked || g.plus || g.imprint?.family || g.imprint?.forged || g.imprint?.stones.length);
+    !!(g.kit || g.locked || g.plus || g.imprint?.family || g.imprint?.forged || g.imprint?.stones.length);
   function outranks(candidate, old) {
     if (saved(old) || old.tier > candidate.tier) return false;
     if (old.tier < candidate.tier) return true;
@@ -385,9 +393,10 @@ const FrostArsenal = (() => {
     g.home();
     return true;
   }
+  const respecFee = 35;
   function respec(g) {
     const pts = g.s.arsenal.points;
-    if (!g.town || !pts.some(Boolean) || !g.spend([0, 0, 0, 0, 35])) return false;
+    if (!g.town || !pts.some(Boolean) || !g.spend([0, 0, 0, 0, respecFee])) return false;
     pts.fill(0);
     g.home();
     return true;
@@ -561,11 +570,13 @@ const FrostArsenal = (() => {
     g.home();
     return true;
   }
-  function refit(g, slot, skin, dye) {
-    if (!g.town || !ok(slot, slots.length - 1) || !ok(skin, 2) || !ok(dye, dyes.length - 1)) return false;
-    const piece = g.s.equip[slot];
-    const old = profile(piece);
-    if (old.skin === skin && old.dye === dye) return false;
+  // Only appearance is copied between plans. The real item retains
+  // its current rolls, upgrades and socket contents.
+  function styled(item, skin, dye) {
+    const slot = item.slot;
+    const old = profile(item);
+    if (old.skin === skin && old.dye === dye) return item;
+    const piece = { ...item };
     if (old.skin !== skin) {
       const prefix = piece.name.split("·")[0];
       const name = names[slot][skin];
@@ -573,6 +584,14 @@ const FrostArsenal = (() => {
       piece.name = title.slice(0, 17 - name.length) + "·" + name;
     }
     piece.imprint = { ...old, skin, dye, forged: true };
+    return piece;
+  }
+  function refit(g, slot, skin, dye) {
+    if (!g.town || !ok(slot, slots.length - 1) || !ok(skin, 2) || !ok(dye, dyes.length - 1)) return false;
+    const item = g.s.equip[slot],
+      next = styled(item, skin, dye);
+    if (next === item) return false;
+    Object.assign(item, next);
     g.home();
     return true;
   }
@@ -672,9 +691,9 @@ const FrostArsenal = (() => {
   // Compare the completed builds, not the raw values on two items. A small
   // loss of a capped stat can have no effect while taking off one piece
   // might disable both a set bonus and an inscription.
-  function compare(base, next, level) {
+  function compare(base, next, level, toLevel = level) {
     const before = estimate(base, level),
-      after = estimate(next, level);
+      after = estimate(next, toLevel);
     const changes = /** @type {{text:string,positive:boolean}[]} */ ([]);
     const effect = (name, on, old) => {
       if (on !== old) changes.push({ text: (on ? "获得" : "失去") + name, positive: on });
@@ -756,6 +775,8 @@ const FrostArsenal = (() => {
     initial,
     blank,
     profile,
+    portraits,
+    portrait,
     valid,
     validItem,
     migrate,
@@ -768,6 +789,8 @@ const FrostArsenal = (() => {
     free,
     train,
     respec,
+    respecFee,
+    styled,
     derive,
     quote,
     temper,

@@ -4,6 +4,7 @@ const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
@@ -189,7 +190,7 @@ const Frost = (() => {
   }
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
-  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
+  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
   /** @typedef {Position & {kind:number,max:number,hp:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,breach?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
@@ -198,6 +199,7 @@ const Frost = (() => {
       tide: tideState(),
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
+      kits: kits.initial(),
       civic: civic.initial(),
       company: company.initial(),
       discipline: fencing.initial(),
@@ -235,6 +237,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
     if (s?.offline && typeof s.offline === "object" && s.offline.spoils === undefined)
@@ -351,7 +354,8 @@ const Frost = (() => {
       !company.valid(s) ||
       !fencing.valid(s) ||
       !Number.isFinite(s.zoom) ||
-      ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n))
+      ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n)) ||
+      !kits.valid(s, item)
     )
       throw Error("存档格式不符");
     s.zoom = clamp(s.zoom, 0.7, 1.5);
@@ -451,14 +455,14 @@ const Frost = (() => {
       return amount;
     }
     /** @param {Gear[]} equipment */
-    assess(equipment) {
+    assess(equipment, training = this.s.arsenal.points) {
       const a = [0, 0, 0, 0];
       for (const g of equipment) {
         if (g.slot < 4) a[g.slot] += power(g);
         a[g.attr] += g.bonus;
       }
       const [blade, heart, eye, wind] = this.s.saga.gems;
-      return arsenal.derive(equipment, this.s.arsenal.points, {
+      return arsenal.derive(equipment, training, {
         provisions: this.provision?.stats,
         standard: company.bonus(this.s),
         rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
@@ -717,18 +721,22 @@ const Frost = (() => {
       this.home();
       return true;
     }
-    equip(i) {
+    equip(i, stored = false) {
+      if (!Number.isInteger(i) || typeof stored !== "boolean" || (stored && !this.town)) return false;
       const s = this.s,
-        g = s.bag[i];
-      if (!g) return;
-      s.bag[i] = s.equip[g.slot];
+        source = stored ? s.kits.chest : s.bag,
+        g = source[i];
+      if (!g) return false;
+      source[i] = s.equip[g.slot];
       s.equip[g.slot] = g;
       this.combatStats = null;
       this.h.hp = Math.min(this.attributes.hp, this.h.hp);
       if (this.town) this.home();
+      return true;
     }
-    lockItem(index) {
-      const item = this.s.bag[index];
+    lockItem(index, stored = false) {
+      if (typeof stored !== "boolean" || (stored && !this.town)) return false;
+      const item = (stored ? this.s.kits.chest : this.s.bag)[index];
       if (!Number.isInteger(index) || !item) return false;
       if (item.locked) delete item.locked;
       else item.locked = true;
@@ -741,7 +749,7 @@ const Frost = (() => {
       const targets =
         index === -1
           ? bag.filter(ordinary)
-          : Number.isInteger(index) && bag[index] && !bag[index].locked
+          : Number.isInteger(index) && bag[index] && !bag[index].locked && !bag[index].kit
             ? [bag[index]]
             : [];
       const income = resources.map(() => 0);

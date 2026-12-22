@@ -4,7 +4,15 @@
 const FrostLoot = (() => {
   const first = (s, filter) => s.bag.findIndex((g) => filter < 0 || g.slot === filter);
   function changes(game, preview) {
-    const list = FrostArsenal.compare(game.attributes, game.assess(preview), FrostFencing.preview(game.s));
+    return delta(game, game.assess(preview), game.s);
+  }
+  function delta(game, stat, plan) {
+    const list = FrostArsenal.compare(
+      game.attributes,
+      stat,
+      FrostFencing.preview(game.s),
+      FrostFencing.preview(plan),
+    );
     if (!list.length) return '<div class="trial-stats">实战属性相同</div>';
     const rows = (entries) =>
       entries.map((e) => `<b class="${e.positive ? "up" : "down"}">${e.text}</b>`).join("");
@@ -26,7 +34,7 @@ const FrostLoot = (() => {
       `<div class="center scrap-total"><h3>${targets.length} 件装备　·　回收所得</h3>
       <p>${total}</p>
       ${stones.length ? "<p>返还符石　" + stones.join(" · ") + "</p>" : ""}
-      <small>${batch ? "检查整个背包，保留稀有、传说、已锁定、强化或加工过的装备。" : "分解后无法找回装备，强化材料不会全部返还。"}</small></div>
+      <small>${batch ? "检查整个背包，保留稀有、传说、已锁定、配装引用、强化或加工过的装备。" : "分解后无法找回装备，强化材料不会全部返还。"}</small></div>
       <div class="scrap-list" tabindex="0" role="region" aria-label="待分解装备">${list}</div>
       <div class="pair">${btn("backLoot", "取消")}${btn("confirmScrap", "确认分解 " + targets.length + " 件", "primary", !targets.length)}</div>`,
     );
@@ -39,5 +47,5 @@ const FrostLoot = (() => {
     const scrap = game.recycled ? "<small>背包已满，本场自动分解 " + game.recycled + " 件装备</small>" : "";
     return found + scrap;
   }
-  return { changes, quote, first, prize };
+  return { changes, delta, quote, first, prize };
 })();
