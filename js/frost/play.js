@@ -2147,7 +2147,7 @@
       const index = Number(e.target.closest("button")?.dataset.skill),
         skill = D.skill(s, index, skills[index]),
         branch = index < 4 && D.variant(s, index);
-      if (skill && e.pointerType !== "touch") {
+      if (skill) {
         el.tip.hidden = false;
         el.tip.innerHTML = `<b>${skill.name}　·　${skill.cost} 魔力</b><br>${skill.desc}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}`;
       }

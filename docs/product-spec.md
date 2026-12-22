@@ -1,6 +1,8 @@
-# SimLife Product Specification
+# SimLife and Frost Harbor product specification
 
-## Outcome
+Frost Harbor is the default desktop game. Target keyboard and mouse, resizable computer windows and fullscreen, with the Electron minimum window of 960 × 600 and a recommended 1280 × 720 or larger display. There is no phone client, virtual joystick or mobile release. The following historical SimLife requirements apply only to classic.html.
+
+## Classic game outcome
 
 Make a single-player life-sim that is readable at a glance, pleasant to play in Electron, and easy to continue in short sessions. The immediate quality bar is: boot reliably, show an inviting home scene, make the next useful action obvious, and keep the HUD from blocking play on desktop or mobile-sized windows.
 

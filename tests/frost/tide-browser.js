@@ -28,7 +28,7 @@ async function main() {
   try {
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const origin = "http://127.0.0.1:" + server.address().port;
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
@@ -98,7 +98,7 @@ async function main() {
     await press("Escape");
     assert.equal(await page.textContent("#title"), "横版远征");
     await press("Escape");
-    await page.tap("#objective");
+    await page.click("#objective");
     assert.equal(await page.textContent("#title"), "潮汐灯塔");
     assert(await page.getByRole("group", { name: "灯火与盔甲配色" }).isVisible());
     await checkPanel();
@@ -126,7 +126,7 @@ async function main() {
     assert.equal(built.stock[3], old.stock[3] - 1);
     await click("tidePage:1");
     await checkPanel();
-    await shot("dragon-portrait");
+    await shot("dragon-wide");
     await click("examine");
     await click("detail:1");
     await page.locator("#blueprint").press("ArrowLeft");
@@ -264,16 +264,16 @@ async function main() {
     assert.deepEqual((await save()).buildings, old.buildings);
     await press("b");
     await ready();
-    await page.tap("#streetPlan");
+    await page.click("#streetPlan");
     assert.equal(await page.textContent("#title"), "街区规划");
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 1024, height: 640 });
     await checkPanel();
-    await page.tap('[data-act="parcel:1"]');
-    await page.tap('[data-act="parcel:7"]');
+    await page.click('[data-act="parcel:1"]');
+    await page.click('[data-act="parcel:7"]');
     await shot("district-small");
     assert.equal(await page.locator(".trade-line").count(), 4);
     assert.deepEqual(await page.locator(".trade-ledger .gain").allTextContents(), ["+2", "+6"]);
-    await page.tap('[data-act="moveParcel"]');
+    await page.click('[data-act="moveParcel"]');
     const moved = await save();
     const swapped = old.buildings.map((b) => ({ ...b, site: b.site === 1 ? 7 : b.site === 7 ? 1 : b.site }));
     assert.deepEqual(moved.buildings, swapped);
@@ -360,9 +360,9 @@ async function main() {
     assert.deepEqual(errors, []);
     console.log("PASS idle receipt, forecast, support and keyboard salvage scroll");
     console.log("PASS meteor aftershock, mark restrictions, inventory filter, item lock and bulk salvage");
-    console.log("PASS district map, cancellation, mobile swap, clear and reload");
+    console.log("PASS district map, cancellation, compact window swap, clear and reload");
     console.log(
-      "PASS migration, portrait, 2D route, 3D dragon, ward, upgrade, lookout and reload",
+      "PASS migration, widescreen, 2D route, 3D dragon, ward, upgrade, lookout and reload",
       Array.from(hints),
     );
   } finally {

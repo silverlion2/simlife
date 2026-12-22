@@ -140,7 +140,7 @@ async function main() {
     assert.equal(await get(normal), protectedSave);
     assert.equal(await get("frost.quality"), "fast");
     assert.equal(await get("frost.showcase.quality"), "auto");
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 960, height: 600 });
     await ready();
     await act("journey");
     await page.screenshot({ path: path.join(out, "guide-small.png") });
@@ -171,7 +171,7 @@ async function main() {
     assert.equal((await profile(demo)).tide.crest, 0);
     assert.equal(await get(normal), protectedSave);
     console.log(
-      "PASS mobile guide, expanded armor, preview cancellation, campaign separation and one-step rollback",
+      "PASS compact PC guide, expanded armor, preview cancellation, campaign separation and one-step rollback",
     );
     await page.setViewportSize({ width: 1152, height: 720 });
     await open("/");

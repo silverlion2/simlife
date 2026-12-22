@@ -12,15 +12,17 @@
 
 The red enamel compass identifies the game in desktop launchers and browser tabs. Keep the gold four-point star legible from 16 px to 256 px.
 
-- Match the small illustrations in the construction menu and sanctuary selector to the actual 3D models. Raised weapon poses keep hammer heads and sword tips inside the frame. Use the same resource order and brass corner inlays in all dialogs. Cards stack in portrait mode.
+- Match the small illustrations in the construction menu and sanctuary selector to the actual 3D models. Raised weapon poses keep hammer heads and sword tips inside the frame. Use the same resource order and brass corner inlays in all dialogs. Check both a compact PC window and a widescreen monitor.
 
-- Frame a warm brass compass and oblique playing field with a portrait, health and mana, task cue, route preview and six skill icons. Keep essential combat information away from the navigation and touch controls. The boss meter stays at the top with a marker for its enrage threshold.
+- Frame a warm brass compass and oblique playing field with a portrait, health and mana, task cue, route preview and six skill icons. Keep essential combat information clear of the navigation and shortcut labels. The boss meter stays at the top with a marker for its enrage threshold.
 - Match dungeon colors to their floor emblems, enemy silhouettes and architecture. Green antlers mark the forest. Iron and amber distinguish the foundry. A silver star and cyan-lit lancets mark the winter court. Reserve the growing red circles for dangerous areas and ice crystals at the feet for active freeze.
 - In planning mode, mark open plots and show levels on occupied plots. Keep a three-quarter view of the selected building or equipment beside its controls. The rotatable previews accept pointer dragging and arrow keys. Expanded previews support up to 2.5× magnification, horizontal rotation and vertical panning. On narrow screens stack the controls and preserve scrolling.
-- Use a single active route in the inset and the full side view. Maintain sprite baselines when switching paths and crop around the duel in portrait. Sightseeing offers a 1–3× crop, four permanent viewpoints, a lighthouse viewpoint and three lighting presets. Keep photography controls outside the exported image.
+- Use a single active route in the inset and the full side view. Maintain sprite baselines when switching paths across different desktop aspect ratios. Sightseeing offers a 1–3× crop, four permanent viewpoints, a lighthouse viewpoint and three lighting presets. Keep photography controls outside the exported image.
 
 - On the breakwater, distinguish the orange edge of an incoming attack from the turquoise foam, ward and engraved weapon. Mirror the warning geometry on the chart and show a short dodge cue below the boss meter. Preserve the character's outline under the wings.
-- Keep the lighthouse, dragon and engraving controls together. Different icons and names distinguish glass from scales. Show the preview level separately from the owned level. A compact first view on a portrait screen keeps the primary action in reach.
+- Keep the lighthouse, dragon and engraving controls together. Different icons and names distinguish glass from scales. Show the preview level separately from the owned level. Keep the primary action within reach of the mouse in a compact window.
+
+- Show a fire, medicine or maintenance badge in the corresponding guild colors on the cart, inspection map and watch post. Use labels and countdowns in addition to hue for a closure.
 
 ## Classic game
 

@@ -95,7 +95,7 @@
 
 `npm run capture:frost` 使用独立 Chromium 环境实拍单文件版，输出到 `artifacts/fidelity/`。首批截图来自新存档，其余使用测试脚本按游戏规则打通六次副本后扩建的城市。只拍部分场景可用 `npm run capture:frost -- new city menus`，三场首领战分别为 `grove`、`foundry`、`court`。战斗和拍摄均实时进行，耗时受设备性能影响。新章节的实拍命令是 `npm run capture:frost -- tide strait beacon2 beacon3 breakwater district sigils`，输出在 `artifacts/upgrade/shots/`。二、三级演示角色按规则累计打赢 3 场、5 场海龙战。
 
-`npm run test:frost` 使用系统 Chromium 完成建造、并行远征、3D 战斗、换装、读档和移动布局检查。`npm run test:frost:portable` 会重新构建并检查单文件版、图片下载和资源自包含。`npm run test:frost:showcase` 会在同一站点测试体验版和常规版的画质、还原、存档隔离、导出、恢复和撤回。运行 `npm run test:frost:tide` 用旧格式存档建塔，实战挑战海龙、收取潮晶、佩戴战印、调整街区、锁定装备并测试重载。可以用 `SIMLIFE_CHROME_PATH` 指定浏览器。完整 Linux 检查使用带显示服务的 `npm run sop:release`。原版和新版各有测试。旧版保留在 `classic.html` 或 `npm run start:desktop -- --classic`，存档独立。
+`npm run test:frost` 使用系统 Chromium 完成建造、并行远征、3D 战斗、换装、读档和电脑窗口缩放检查。`npm run test:frost:portable` 会重新构建并检查单文件版、图片下载和资源自包含。`npm run test:frost:showcase` 会在同一站点测试体验版和常规版的画质、还原、存档隔离、导出、恢复和撤回。运行 `npm run test:frost:tide` 用旧格式存档建塔，实战挑战海龙、收取潮晶、佩戴战印、调整街区、锁定装备并测试重载。可以用 `SIMLIFE_CHROME_PATH` 指定浏览器。完整 Linux 检查使用带显示服务的 `npm run sop:release`。原版和新版各有测试。旧版保留在 `classic.html` 或 `npm run start:desktop -- --classic`，存档独立。
 
 ---
 

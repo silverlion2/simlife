@@ -5,27 +5,27 @@
 | Scenario | Check | Evidence |
 |---|---|---|
 | Homeward fleet | Start with a new knight. Reach the observatory, interrupt both barriers, see the homecoming, resume town life and finish a repeat voyage. Exercise retreat, defeat and a load between stages | Model simulations and isolated campaign browser test |
-| Fleet compatibility | Import an existing city with no saga, preserve its progress, verify a single dispatch per charge and reject impossible voyage choices. Check a portrait chart and a wide screen battle | Save fixtures and interaction captures |
-| Expedition reports | Forecast all four routes, cap a deposit, refresh the ward and separate online and away income. Reopen a nine-hour-old profile on mobile | `node --test tests/frost/report.test.js` and `npm run test:frost:tide` |
-| Showcase guide | Confirm the campaign contains neither preset. Inspect and cancel an advanced loadout, switch on mobile, then roll back to the initial knight | `npm run test:frost:showcase` |
+| Fleet compatibility | Import an existing city with no saga, preserve its progress, verify a single dispatch per charge and reject impossible voyage choices. Check a compact desktop chart and a widescreen battle | Save fixtures and interaction captures |
+| Expedition reports | Forecast all four routes, cap a deposit, refresh the ward and separate online and away income. Reopen a nine-hour-old profile in a window | `node --test tests/frost/report.test.js` and `npm run test:frost:tide` |
+| Showcase guide | Confirm the campaign contains neither preset. Inspect and cancel an advanced loadout, switch in a small desktop window, then roll back to the initial knight | `npm run test:frost:showcase` |
 | Trade | Valid moves, level caps, ambiguous neighbors, offline yields, cancellation and old saves | `node --test tests/frost/district.test.js` |
 | Inventory | Preview, locked gear, bulk receipt, full bag and equivalent affix checks | `node --test tests/frost/loot.test.js` |
 | Boss medals | Victory thresholds, individual triggers, delayed strikes, dash overlap and duplicate rewards | `node --test tests/frost/sigils.test.js` |
-| Integration | Mouse and touch planning, preserving gear, unlocking a new medal, disabling combat swaps, active effects, reload | `npm run test:frost:tide` |
+| Integration | Mouse and keyboard planning, preserving gear, unlocking a new medal, disabling combat swaps, active effects, reload | `npm run test:frost:tide` |
 | Music | No request before gesture, independent mute, preference persistence, licensed local files playing in all four scenes and desktop playback | Browser, portable, tide and Electron tests |
 | Rules | Test progression through all three bosses, rewards, defeat, cooldowns, gear, worker limits, rejected saves, exterior choices, legacy city loading, offline cap and rest | `node --test tests/frost/model.test.js` |
 | Tide rules | Validate migration, exact cost deductions, offline limits, concurrent shields, telegraph geometry, evasion, ranked victories, all upgrades, file isolation and rollback on quota failure | `node --test tests/frost/tide.test.js` |
-| Breakwater | Load an older city in portrait, earn glass, build the beacon, turn the model, complete the fight using keyboard input, engrave, change colors, visit the pier and reload | `npm run test:frost:tide` |
+| Breakwater | Load an older city on a widescreen display, earn glass, build the beacon, turn the model, complete the fight using keyboard input, engrave, change colors, visit the pier and reload | `npm run test:frost:tide` |
 | Save files | Export both campaign types. Reject an incompatible file, preview, cancel, replace, undo and verify the other profile is intact | `npm run test:frost:showcase` |
 | Desktop player | Run the forge, claim a task, recruit, change routes, open the inset, place a building and reload | `npm run test:frost` |
 | Game rendering | Check nonblank preview pixels, drag and keyboard rotation, enlarged inspection and vertical panning, building orientation, quality changes and the live boss meter | `tests/frost/browser.js` |
-| Menus | Confirm seven distinct building miniatures, three boss renders without cut edges, mobile fit and expanded expedition controls | `tests/frost/browser.js` |
+| Menus | Confirm seven distinct building miniatures, three boss renders without cut edges, compact window fit and expanded expedition controls | `tests/frost/browser.js` |
 | Portable showcase | On one origin verify a separate high-detail campaign, city flyover, preferences, re-entry and reset without changing normal progress | `npm run test:frost:showcase` |
 | Screenshot review | Inspect the fresh game, developed city, downloads, 2D routes, three second-rank encounters and concurrent progression | `npm run capture:frost` |
 | Two combat modes | Verify that the 3D clear grants equipment and cores while the side party completes additional rounds | `tests/frost/browser.js` |
 | Equipment | Compare a drop, rotate the preview, ensure that the equipped state changes only on confirmation | `tests/frost/browser.js` |
 | City photography | Cycle viewpoints and lighting. Zoom, drag, reset and download a correctly proportioned PNG. Check for external subresource requests | `npm run test:frost:portable` |
-| Small screens | At 390 × 844 check portrait combat controls, building view, lens reset, party size and gear overflow. Review short landscape views separately | `artifacts/frost/` and manual visual review |
+| PC window sizes | Exercise combat controls, building view, lens reset, party size and gear overflow at 960 × 600. Test the wide district map and dragon at larger sizes | `artifacts/frost/` and manual visual review |
 | Desktop offline | Block external hosts, boot, recruit, cast a spell, reload and check persistence | `node tests/frost/electron.js [executable]` |
 
 ## Classic game
