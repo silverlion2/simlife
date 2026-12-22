@@ -5,12 +5,15 @@ const root = path.resolve(__dirname, "..");
 const files = [
   "index.html",
   "css/frost.css",
+  "css/chronicle.css",
   "vendor/three-180.min.js",
   "vendor/three.LICENSE.txt",
   ...[
     "art",
     "view",
     "model",
+    "voyage",
+    "trail",
     "vault",
     "party",
     "reports",
@@ -25,11 +28,17 @@ const files = [
     "sanctuary",
     "warrior",
     "dragon",
+    "warden",
+    "observatory",
+    "crossing",
+    "flagship",
     "coast",
     "citizens",
     "effects",
+    "astral",
     "tide-effects",
     "navigation",
+    "chronicle",
   ].map((n) => "js/frost/" + n + ".js"),
   ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
   ...[
@@ -46,6 +55,8 @@ const files = [
     "forgework",
     "drakes",
     "strait",
+    "atlas",
+    "return",
   ].map((n) => "assets/frost/" + n + ".png"),
 ];
 function build() {

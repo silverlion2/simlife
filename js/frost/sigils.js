@@ -354,7 +354,7 @@ const FrostSigils = (() => {
     view.preview(document.getElementById("blueprint"), { sigil: index });
   }
   const notice = (game) => {
-    if (game.result !== "victory") return "";
+    if (game.result !== "victory" || !Frost.sigils[game.zone]) return "";
     const count = game.clears(game.zone);
     const rank = Frost.milestones.indexOf(count) + 1;
     if (!rank) return "";

@@ -4,6 +4,8 @@
 
 | Scenario | Check | Evidence |
 |---|---|---|
+| Homeward fleet | Start with a new knight. Reach the observatory, interrupt both barriers, see the homecoming, resume town life and finish a repeat voyage. Exercise retreat, defeat and a load between stages | Model simulations and isolated campaign browser test |
+| Fleet compatibility | Import an existing city with no saga, preserve its progress, verify a single dispatch per charge and reject impossible voyage choices. Check a portrait chart and a wide screen battle | Save fixtures and interaction captures |
 | Expedition reports | Forecast all four routes, cap a deposit, refresh the ward and separate online and away income. Reopen a nine-hour-old profile on mobile | `node --test tests/frost/report.test.js` and `npm run test:frost:tide` |
 | Showcase guide | Confirm the campaign contains neither preset. Inspect and cancel an advanced loadout, switch on mobile, then roll back to the initial knight | `npm run test:frost:showcase` |
 | Trade | Valid moves, level caps, ambiguous neighbors, offline yields, cancellation and old saves | `node --test tests/frost/district.test.js` |

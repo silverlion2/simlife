@@ -63,7 +63,7 @@ const FrostMap = (() => {
     c.fillRect(-160, -160, 320, 320);
     const map = Art.maps[1].image;
     const half = map.width / 2,
-      id = [1, 1, 2, 3, 0][zone + 1];
+      id = [1, 1, 2, 3, 0, 3][zone + 1];
     c.globalAlpha = 0.51;
     c.drawImage(map, (id % 2) * half, Math.floor(id / 2) * half, half, half, -160, -160, 320, 320);
     c.globalAlpha = 1;
@@ -116,8 +116,8 @@ const FrostMap = (() => {
       for (const r of [27, 37, 78]) circle(c, 0, 0, r, null, "#adac8999", 2);
       for (const side of [-1, 1]) for (let i = -1; i <= 1; i++) circle(c, x * side, 78 * i, 5, "#ffb761");
     } else {
-      const trim = ["#69b690", "#d5753c", "#94cae1"][zone];
-      circle(c, 0, 0, 138, ["#10372977", "#4b151388", "#1d305894"][zone], trim, 2);
+      const trim = ["#69b690", "#d5753c", "#94cae1", "", "#f1b86a"][zone];
+      circle(c, 0, 0, 138, ["#10372977", "#4b151388", "#1d305894", "", "#321b50aa"][zone], trim, 2);
       for (const r of [34, 39, 76, 107, 130]) circle(c, 0, 0, r, null, trim + "5e", 1.6);
       c.save();
       for (let i = 0; i < 16; i++) {
@@ -136,19 +136,113 @@ const FrostMap = (() => {
     }
     c.restore();
   }
+  const pitch = 4.61;
+  const point = (p) => [p.x * pitch, p.z * pitch];
+  function trailMap(game) {
+    c.save();
+    c.translate(160, 160);
+    c.fillStyle = ["#0d2322", "#201319", "#111929"][game.zone];
+    c.fillRect(-160, -160, 320, 320);
+    const t = game.trail;
+    const known = FrostTrail.regions[game.zone].aura;
+    for (const { a, b } of t.spans) {
+      const r = t.rooms[a],
+        s = t.rooms[b];
+      if (!r.visited && !s.visited) continue;
+      c.beginPath();
+      c.moveTo(...point(r));
+      c.lineTo(...point(s));
+      c.lineWidth = 13;
+      c.strokeStyle = "#ad9167";
+      c.stroke();
+    }
+    for (const r of t.rooms) {
+      const [x, y] = point(r);
+      if (!r.known) {
+        circle(c, x, y, 4, "#827368");
+        continue;
+      }
+      c.beginPath();
+      c.roundRect(x - 29, y - 29, 58, 58, 9);
+      c.fillStyle = r.cleared ? "#164a43" : r.visited ? "#39272c" : "#2d3541";
+      c.fill();
+      c.strokeStyle = t.active === r.id ? "#ff5433" : r.cleared ? known : r.visited ? "#ef9c64" : "#af9b7e";
+      c.lineWidth = 3;
+      c.stroke();
+      if (t.active === r.id) continue;
+      const sym = {
+        dock: "港",
+        guard: "哨",
+        spring: "泉",
+        rescue: "援",
+        light: "灯",
+        chest: "宝",
+        vault: "印",
+      };
+      c.fillStyle = r.cleared
+        ? "#85fcca"
+        : r.kind === "light"
+          ? "#ffcd5b"
+          : r.kind === "vault"
+            ? "#ffae98"
+            : "#f4e9dd";
+      c.font = "bold 32px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(r.cleared && r.kind !== "dock" ? "✓" : sym[r.kind], x, y + 3);
+    }
+    circle(c, 0, 0, 142, null, "#a38b6499", 2);
+    for (let i = 0; i < 48; i++) {
+      c.rotate(tau / 48);
+      c.fillStyle = "#efc68a";
+      c.fillRect(-2, 144, 4, i % 3 === 0 ? 10 : 4);
+    }
+    c.restore();
+  }
   return function draw(canvas, game) {
-    const id = game.town ? JSON.stringify(game.s.buildings) : game.zone;
+    const trail = game.trail;
+    const place = (p, town) => (trail ? point(p) : at(p, town));
+    const id = trail
+      ? [game.zone, trail.seed, trail.visible].join("/")
+      : game.town
+        ? JSON.stringify(game.s.buildings)
+        : game.zone;
     if (id !== key) {
-      build(game);
+      if (trail) trailMap(game);
+      else build(game);
       key = id;
     }
     const ctx = canvas.getContext("2d");
     ctx.drawImage(plate, 0, 0);
     ctx.save();
     ctx.translate(160, 160);
+    if (trail && game.target) {
+      ctx.save();
+      ctx.strokeStyle = "#ffdc83";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(...point(game.h));
+      for (const p of [game.target, ...trail.path]) ctx.lineTo(...point(p));
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const p of game.danger) {
-      const [x, y] = at(p, false);
-      if (p.shape === "fan") {
+      const [x, y] = place(p, false);
+      if (p.shape === "hands") {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-FrostVoyage.dialAngle(p));
+        ctx.fillStyle = p.spent ? "#ffbb6a56" : "#ff874aeb";
+        for (let i = 0; i < 4; i++) {
+          ctx.fillRect(-p.width * 12.04, p.inner * 12.04, p.width * 24.08, 12.04 * (p.r - p.inner));
+          ctx.rotate(tau / 4);
+        }
+        ctx.restore();
+      } else if (p.shape === "eclipse") {
+        circle(ctx, x, y, 6.02 * (p.r + p.inner), null, "#ff432e77", 12.04 * (p.r - p.inner));
+        circle(ctx, x, y, p.inner * 12.04, "#53ffbc27", "#71f7d9", 3.5);
+      } else if (p.shape === "fan") {
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.arc(x, y, 12.04 * p.r, tau / 4 - p.angle - p.arc, tau / 4 - p.angle + p.arc);
@@ -159,11 +253,11 @@ const FrostMap = (() => {
         ctx.lineWidth = 2;
         ctx.stroke();
       } else if (p.shape === "ring") circle(ctx, x, y, Frost.ringRadius(p) * 12.04, null, "#fe967b", 7);
-      else circle(ctx, x, y, p.r * 12.04, "#ff131127", "#ff9176aa", 2);
+      else circle(ctx, x, y, p.r * (trail ? pitch : 12.04), "#ff131127", "#ff9176aa", 2);
     }
-    for (const p of game.shots) circle(ctx, ...at(p, false), 3, "#ff9f6f");
+    for (const p of game.shots) circle(ctx, ...place(p, false), 3, "#ff9f6f");
     for (const d of game.drops) {
-      const [x, y] = at(d, false);
+      const [x, y] = place(d, false);
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tau / 8);
@@ -172,7 +266,7 @@ const FrostMap = (() => {
       ctx.restore();
     }
     for (const foe of game.enemies) {
-      const [x, y] = at(foe, false);
+      const [x, y] = place(foe, false);
       circle(
         ctx,
         x,
@@ -184,7 +278,7 @@ const FrostMap = (() => {
       );
       if (foe.kind === 2) circle(ctx, x, y, 8, "#7e2120", "#ffe080", 2);
     }
-    ctx.translate(...at(game.h, game.town));
+    ctx.translate(...place(game.h, game.town));
     ctx.rotate(-game.h.angle);
     ctx.beginPath();
     ctx.moveTo(0, 18);

@@ -1792,7 +1792,10 @@ Object.assign(
           }
           crate(f, x + s * 2.471, z + 0.536, 0.386, 0.64);
           barrel(f, x + s * 4.61, z - 0.404, 0.389, 0.289);
-          ship(f, x + s * 7.49, z, s, index++);
+          // The middle east berth is rebuilt by View.city as the shipwright
+          // changes the flagship, independently of the permanent quay.
+          if (s === -1 || index !== 1) ship(f, x + s * 7.49, z, s, index);
+          index++;
           // A gangway spans the water gap from the tip of each pier.
           for (let j = 0; j < 7; j++) {
             const u = j / 6;

@@ -6,10 +6,12 @@ The resource icons and panel inlays are original inline SVG symbols in `index.ht
 
 The original compass on the application icon is in `build/frost.svg`. Run `npm run build:frost:icon` to render `build/frost.ico` and `assets/frost/compass.png` from it.
 
-The other twelve local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
+The remaining local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
 
 | File | Dimensions | Use |
 |---|---|---|
+| `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
+| `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
 | `knights.png` | 1448 × 1086 | Knight and raider animation poses with alpha |

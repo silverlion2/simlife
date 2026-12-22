@@ -7,6 +7,7 @@ The default composition root is `index.html`. Use `classic.html` for the previou
 | Path | Contents |
 |---|---|
 | `js/frost/` | Game rules, Three.js scene and models, combat effects, expedition and interface controllers |
+| `js/frost/voyage.js` | Campaign progress, fleet construction, signals, observatory encounters and repeat voyage rules |
 | `js/frost/coast.js`, `dragon.js`, `tide-effects.js`, `tide.js` | Northern pier, boss rig, hazard presentation and lighthouse panel |
 | `js/frost/district.js`, `loot.js`, `sigils.js` | Interactive street plan, inventory receipts, medals and combat responses |
 | `js/frost/music.js`, `scripts/score-frost.py` | Browser mixer and offline source for four locally bundled tracks |

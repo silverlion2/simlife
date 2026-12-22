@@ -1,3 +1,5 @@
+declare var FrostTrail: typeof import("../../js/frost/trail");
+declare var FrostVoyage: typeof import("../../js/frost/voyage");
 declare var Game: any;
 declare var Phaser: any;
 declare var EasyStar: any;

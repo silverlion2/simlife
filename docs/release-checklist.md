@@ -2,6 +2,8 @@
 
 ## Frost Harbor
 
+- Finish the homeward fleet with the full campaign controls and a separate late-game fixture. Confirm that the ending is replayable, the reward cannot be claimed again, the 2D party keeps working and voyage checkpoints survive export. Test the ship and the observatory on the actual distribution.
+
 - Capture the packaged web game in an isolated profile with `npm run capture:frost`. Review the initial game separately from the advanced test campaign. Compare boss equipment, portal previews and route transitions.
 
 - Run `npm run sop:doctor`, then `npm run sop:check` and `npm run sop:release` with Chromium and a display. Check the current audit results independently of the historical checklist below.

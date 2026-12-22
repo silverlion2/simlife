@@ -16,6 +16,9 @@
     power,
     clamp,
   } = Frost;
+  const chronicle = FrostChronicle.state(),
+    V = FrostVoyage,
+    T = FrostTrail;
   const showcase = document.getElementById("showcaseProfile");
   const key = showcase ? "simlife.frost.showcase.v1" : "simlife.frost.v1";
   const vault = frostVault(Frost, key, !!showcase);
@@ -37,7 +40,9 @@
     `<canvas data-plan="${id}" data-site="${site}" width="192" height="192" aria-hidden="true"></canvas>`;
   const pay = (cost) =>
     cost
-      .map((n, i) => (n ? `<span class="${n > s.stock[i] ? "warning" : ""}">${resources[i]} ${n}</span>` : ""))
+      .map((n, i) =>
+        n ? `<span class="${n > s.stock[i] ? "warning" : ""}">${resources[i]} ${n}</span>` : "",
+      )
       .filter(Boolean)
       .join("　");
   const value = (x) => (x > 99999 ? (x / 1e4).toFixed(1) + "万" : x);
@@ -168,6 +173,51 @@
         waveIntro = p === 3 ? zones[game.zone].boss + " 苏醒了" : "第 " + p + " 波 · 清除守卫";
         note(94, 42, 0.75, "triangle", 0.14);
         break;
+      case "chime":
+        [196, 293.66, 394, 586].forEach((n, i) =>
+          note(n, n * 0.989, 1.21, "sine", 0.079 / (1 + i * 0.26), i * 0.03),
+        );
+        break;
+      case "barrier":
+        say(p ? "钟摆结界 · 先摧毁 " + (p + 1) + " 个钟摆" : "结界已碎 · 全力攻击");
+        if (p) note(71, 137, 0.59, "triangle", 0.156);
+        else chime();
+        break;
+      case "room":
+        waveIntro = p.kind === "vault" ? T.regions[game.zone].keeper + " 苏醒了" : T.kinds[p.kind][1];
+        note(121, 58, 0.45, "triangle", 0.106);
+        break;
+      case "secured":
+        say(
+          p.kind === "light"
+            ? "引航灯 " +
+                game.trail.lamps +
+                " / 2" +
+                (game.trail.lamps === 2 ? " · 北面的封印已解开" : " · 继续寻找另一盏灯")
+            : p.kind === "rescue"
+              ? T.regions[game.zone].ally + " 加入战斗"
+              : "哨塔已清理 · 通道开放",
+        );
+        chime();
+        break;
+      case "spring":
+        say("饮下清泉 · 生命与魔力已满 · 药剂 +1");
+        chime();
+        break;
+      case "cache":
+        say("找到沉箱 · 收下装备和 45 枚金币");
+        chime();
+        break;
+      case "parry":
+        note(928, 1342, 0.39, "triangle", 0.073);
+        break;
+      case "squall":
+        note(135, 102, 0.452, "sine", 0.112);
+        break;
+      case "signal":
+        note(277, 309, 0.64, "triangle", 0.124);
+        note(415, 463, 0.71, "sine", 0.085, 0.151);
+        break;
       case "omen":
         roar(p.shape);
         break;
@@ -228,7 +278,20 @@
   }
   function wallet() {
     $("#wallet").innerHTML =
-      screen && ["bag", "forge", "lot", "design", "party", "gates", "city", "tide", "district"].includes(screen)
+      screen &&
+      [
+        "bag",
+        "forge",
+        "lot",
+        "design",
+        "party",
+        "gates",
+        "city",
+        "tide",
+        "district",
+        "ship",
+        "gems",
+      ].includes(screen)
         ? s.stock
             .map(
               (n, i) =>
@@ -244,7 +307,8 @@
     $("#close").hidden = !closable;
     el.win.dataset.page = screen;
     el.content.innerHTML = html;
-    for (const tile of el.content.querySelectorAll("canvas[data-boss],canvas[data-plan]")) view.miniature(tile);
+    for (const tile of el.content.querySelectorAll("canvas[data-boss],canvas[data-plan]"))
+      view.miniature(tile);
     wallet();
   }
   function stats() {
@@ -365,6 +429,7 @@
         })
         .join("")}</div>
       ${FrostTide.banner(game)}
+      <div class="pair chart-links">${btn("atlas", "航海图　·　九室遗迹　›")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
       <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
       true,
     );
@@ -384,6 +449,7 @@
       <p class="center">每 ${game.period.toFixed(1)} 秒　${produce(game.yield)}${s.tide.sailing ? '　<b class="seaInk">潮晶 +1</b>' : ""}</p>
       <div class="pair">${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "primary", s.party >= 12)}</div>
       <div class="pair log-actions">${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "战报 · 离线收获" : "远征战报", freshReceipt ? "new-receipt" : "")}</div>
+      ${s.saga.ship ? `<p class="center">战斗支援 X　·　${FrostChronicle.crewText(game, Frost.route(s), s.saga.ship)}</p>` : ""}
       <p>小队独立作战，关闭窗口或进入 3D 秘境后仍会自动收取奖励。月沉海峡独产潮晶，灯塔每级可提供 12 点战斗护盾。每 5 战多得 1 枚符文，在海峡还多得 2 枚潮晶。离线最多结算 8 小时。换线会重新开始本场战斗。</p>`,
       true,
     );
@@ -401,6 +467,7 @@
       <small>每次小队胜利　${produce(game.yield)}</small>
       ${btn("district", "街区规划　·　" + Frost.district(s.buildings).links.length + " 条商路", "cta")}
       ${btn("tide", "北港　·　" + (s.tide.tower ? "潮汐灯塔 Lv." + s.tide.tower : "营造潮汐灯塔"), "cta")}
+      ${btn("ship", "东岸　·　" + (s.saga.ship ? V.hulls[s.saga.ship] : "建造座舰"), "cta")}
       ${s.buildings.map((b) => row(`<b>${plans[b.type].name}　Lv.${b.level}</b><small>${plans[b.type].effect}</small>`, btn("lot:" + b.site, "管理"), maquette(b.type, b.site))).join("")}
       ${btn("build", "选择地块", "cta primary")}`,
     );
@@ -462,17 +529,25 @@
     const win = game.result === "victory",
       m = game.summary;
     const prize = FrostLoot.prize(game, { row, gear });
+    const end = FrostChronicle.results(game, { btn });
     title(
-      win ? "秘境净化" : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="effigy">${portrait(game.zone)}</div><h2>${zones[game.zone].name} · 第 ${game.rank} 阶</h2>
+      win
+        ? game.leg
+          ? "航路打通"
+          : game.trail
+            ? "取回信物"
+            : game.zone === 4
+              ? "长夜破晓"
+              : "秘境净化"
+        : "战斗失利",
+      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="effigy">${portrait(game.zone)}</div><h2>${end.name}</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
-      ${FrostSigils.notice(game)}
+      ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
       ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
       ${FrostReports.support(game)}
-      <p>${win ? (game.zone === 3 ? "海堤重归平静。返回灯塔可用龙鳞铭刻潮刃。" : game.zone === 2 ? "霜港的钟声再次响起。前往灯塔解锁沉潮海堤。" : "新的秘境与挑战阶位已经开启。") : "已拾取的物品都会保留。升级战技、强化装备后再试。"}</p>
-      <div class="pair">${btn("retry", "再次挑战")}${btn("home", "返回霜港", "primary")}</div></div>`,
+      ${end.summary}${end.actions}</div>`,
       false,
       false,
     );
@@ -566,12 +641,26 @@
       ${btn("close", "继续游戏", "primary cta")}<div class="grid">
       ${btn("sound", "音效　" + (s.sound ? "开" : "关"))}${btn("manual", "操作指南")}${btn("zoom:-1", "拉远视野")}${btn("zoom:1", "拉近视野")}${btn("save", "保存进度")}${btn("reset", showcase ? "还原体验" : "重新开始")}</div>
       ${showcase && game.town ? btn("journey", "冒险向导　·　进阶体验", "cta") : ""}
+      ${btn("aid", "战斗援助　" + (s.saga.aid ? "开" : "关") + "<small>承伤 −32% · 伤害 +20% · 星潮远航除外</small>", "cta" + (s.saga.aid ? " active" : ""))}
       ${btn("backups", "存档管理　·　导出与恢复", "cta")}
+      ${game.town ? btn("atlas", "航海图　·　主线与遗迹", "cta") : ""}
       <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
     );
   }
   function display() {
     switch (screen) {
+      case "atlas":
+      case "ship":
+      case "ledger":
+      case "rooms":
+      case "clock":
+      case "ending":
+      case "credits":
+      case "gems":
+      case "voyage":
+      case "abandon":
+        FrostChronicle.panel(game, view, chronicle, screen, { title, btn, portrait, detailTools, pay });
+        break;
       case "bag":
         bag();
         break;
@@ -658,6 +747,8 @@
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、G 战印、B 建城、C 街区规划、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
+        <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
+        <p>议事厅升至二级可在东岸造船，战斗中按 X 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
         <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
         );
         break;
@@ -749,7 +840,8 @@
     close();
   }
   function show(name, origin = -1) {
-    if (name === "map") name = game.town ? "gates" : "leave";
+    if (name === "map") name = game.town ? "gates" : game.trail ? "rooms" : "leave";
+    if (name === "rooms" && !game.trail) return;
     if (name === "quest") {
       if (game.claim()) {
         chime();
@@ -760,9 +852,35 @@
       }
       name = game.task[2];
     }
-    if (!game.town && ["build", "forge", "gates", "tide", "district", "city", "lot", "design"].includes(name)) {
+    const harbor = [
+      "atlas",
+      "ship",
+      "council",
+      "ledger",
+      "ending",
+      "clock",
+      "voyage",
+      "gems",
+      "credits",
+      "abandon",
+    ];
+    if (
+      !game.town &&
+      ["build", "forge", "gates", "tide", "district", "city", "lot", "design", ...harbor].includes(name)
+    ) {
       say("请先返回霜港");
       return;
+    }
+    if (harbor.includes(name)) {
+      if (view.build) buildMode(false);
+      if (["voyage", "gems", "credits", "abandon"].includes(name) && !s.saga.ending) return;
+      if (name === "ending" && !s.saga.wins) return;
+      FrostChronicle.open(game, chronicle, name, origin);
+      if (name === "council") {
+        site = s.buildings[0].site;
+        view.selected = site;
+        name = "lot";
+      }
     }
     if (name === "build") {
       buildMode(true);
@@ -809,6 +927,10 @@
   }
   function changeScene() {
     view.build = false;
+    view.vantage = 0;
+    el.hud.hidden = false;
+    $("#buildHud").hidden = true;
+    $("#game").classList.remove("planning");
     view.reset();
     close();
   }
@@ -879,6 +1001,102 @@
       case "spin":
         view.inspection?.turn((n * Math.PI) / 4);
         return;
+      case "aid":
+        s.saga.aid = !s.saga.aid;
+        say(s.saga.aid ? "战斗援助已开启 · 远航除外" : "已切换标准战斗");
+        break;
+      case "logTask":
+        if (game.task[3]) {
+          show("quest");
+          show("atlas");
+        } else show("quest");
+        return;
+      case "isle":
+        if (Number.isInteger(n) && n >= 0 && n <= 5) show("atlas", n);
+        return;
+      case "chartRank":
+        chronicle.rank = clamp(chronicle.rank + n, 1, 1 + game.clears(chronicle.index - 1));
+        break;
+      case "chartEnter":
+      case "explore":
+        if (cmd === "explore" ? game.explore(n, chronicle.rank) : game.enter(n, chronicle.rank))
+          changeScene();
+        return;
+      case "travel": {
+        const room = game.trail?.rooms[n];
+        if (room?.known && T.travel(game, room)) close();
+        return;
+      }
+      case "berth":
+        buildMode(true);
+        viewpoint(3);
+        return;
+      case "flag":
+      case "crest":
+        chronicle[cmd] = n;
+        break;
+      case "hull":
+        chronicle.ship = n;
+        break;
+      case "paint":
+      case "commission":
+        if (!V.commission(game, chronicle.flag, chronicle.crest, cmd === "commission")) {
+          say("物资或议事厅等级不足，检查船坞清单");
+          return;
+        }
+        view.city();
+        chronicle.ship = s.saga.ship;
+        chime();
+        say(cmd === "commission" ? V.hulls[s.saga.ship] + " 已停靠东岸" : "船帆与纹章已更新");
+        break;
+      case "signal":
+        if (screen || game.town || game.result) return;
+        if (game.dispatch()) hud();
+        return;
+      case "nextChart":
+      case "continueRun":
+      case "watchEnd":
+        if (!game.result) return;
+        game.home();
+        changeScene();
+        show(cmd === "nextChart" ? "atlas" : cmd === "watchEnd" ? "ending" : "voyage");
+        return;
+      case "ringBell":
+        if (!V.homecoming(game)) return;
+        view.city();
+        [261.63, 329.63, 392, 523.25, 493.88, 392, 523.25].forEach((freq, i) =>
+          note(freq, freq, 1.57, "sine", 0.126, 0.273 * i),
+        );
+        say("船队已归港　·　星尘 +4");
+        break;
+      case "depth":
+        chronicle.depth = clamp(chronicle.depth + n, 1, Math.min(V.maximum, s.saga.best + 1));
+        break;
+      case "weigh":
+        if (!V.start(game, chronicle.depth)) return;
+        chime();
+        break;
+      case "leg":
+        if (game.sail(n)) changeScene();
+        return;
+      case "boon":
+        if (!V.choose(game, n)) return;
+        chime();
+        break;
+      case "endRun":
+        if (V.abandon(game)) {
+          save();
+          show("voyage");
+        }
+        return;
+      case "socket":
+        if (!V.socket(game, n)) {
+          say("星尘或物资不足");
+          return;
+        }
+        chime();
+        say(V.gems[n].name + " 已镶嵌");
+        break;
       case "quality":
         view.qualityMode(n);
         break;
@@ -981,9 +1199,11 @@
         if (game.enter(n, rank)) changeScene();
         return;
       case "retry": {
-        const { zone, rank: level } = game;
+        if (game.leg) return;
+        const { zone, rank: level, trail } = game;
         game.home();
-        game.enter(zone, level);
+        if (trail) game.explore(zone, level);
+        else game.enter(zone, level);
         changeScene();
         return;
       }
@@ -1195,10 +1415,67 @@
         info = intent ? clue[intent.shape] : "第 " + game.rank + " 阶 · " + (rage ? "狂暴" : "海龙讨伐");
       } else if (rage) info += " · 狂暴";
     }
-    $("#place b").textContent = game.town ? "霜港城" : boss ? zones[game.zone].boss : zones[game.zone].name;
-    $("#place small").classList.toggle("alert", (announcing && !boss) || !!boss?.intent);
+    let region = game.town ? "霜港城" : boss ? zones[game.zone].boss : zones[game.zone].name;
+    const trail = game.trail;
+    if (trail) {
+      const area = T.regions[game.zone];
+      region = boss ? area.keeper : area.name;
+      if (!announcing) {
+        const room = trail.rooms[trail.active];
+        info = room
+          ? boss
+            ? "守护者" + (boss.hp / boss.max < Frost.enrageAt ? " · 狂暴" : "")
+            : "清除" + T.kinds[room.kind][0] + "守卫 · 剩 " + game.enemies.length
+          : trail.lamps === 2
+            ? "前往北部封印厅"
+            : "引航灯 " + trail.lamps + " / 2　·　探索 " + trail.visited + " / 9";
+      }
+    }
+    if (boss && game.zone === 4) {
+      const clue = { hands: "时针 · 疾步穿过金光", eclipse: "日蚀 · 进入青色圆心", hour: "落钟 · 离开红圈" };
+      info = boss.shield
+        ? "先击碎钟摆 × " + game.enemies.filter((e) => e.anchor && e.hp > 0).length
+        : clue[boss.intent?.shape] ||
+          (game.danger.some((p) => p.r === 3.78) ? "余震 · 离开中心" : "日蚀钟庭 · 第 " + game.rank + " 阶");
+    }
+    if (game.leg && !boss && !announcing) info += " · " + V.currents[game.leg.curse].name;
+    $("#place b").textContent = region;
+    $("#place small").classList.toggle(
+      "alert",
+      (announcing && !boss) || !!boss?.intent || !!boss?.shield || !!trail,
+    );
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
+    $("#chart").hidden = !game.town;
+    $("#routeChart").hidden = !trail;
+    $("#compass").setAttribute(
+      "aria-label",
+      game.town ? "城镇地图与副本" : trail ? "遗迹路线与房间" : "返回霜港",
+    );
+    const call = $("#signal");
+    call.hidden = game.town || !s.saga.ship;
+    if (!call.hidden) {
+      const crew = V.crew[Frost.route(s)],
+        cool = game.signalCooldown;
+      const total = V.reload(game),
+        full = game.charge >= total;
+      const ready = full && cool <= 0;
+      call.classList.toggle("ready", ready);
+      call.style.setProperty("--tone", crew.tone);
+      call.querySelector("b").textContent = crew.name;
+      call.querySelector("small").textContent = ready
+        ? crew.cue
+        : !full
+          ? s.paused
+            ? "远征休整"
+            : "充能 " + game.charge + " / " + total
+          : cool.toFixed(1) + " 秒";
+      call.querySelector("i").style.width =
+        100 * clamp((game.charge + (s.paused ? 0 : s.tick)) / total, 0, 1) + "%";
+      call.disabled = !ready;
+    }
+    $("#riposte").hidden = game.riposte <= 0;
+    if (game.riposte > 0) $("#riposte").textContent = "反击 +35%　" + game.riposte.toFixed(1);
     Expedition.postcard($("#postcard"), Frost.route(s));
     $("#mini").hidden = !s.mini;
     $("#expedition").classList.toggle("preview", !!s.mini);
@@ -1324,7 +1601,7 @@
       if (game.zone === 3) {
         p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
         p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
-      } else if (!game.town && r > 10.4) {
+      } else if (!game.town && !game.trail && r > 10.4) {
         p.x *= 10.4 / r;
         p.z *= 10.4 / r;
       }
@@ -1416,7 +1693,8 @@
     };
     const movement = () =>
       game.direction(
-        Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")),
+        Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+          Number(keys.has("KeyA") || keys.has("ArrowLeft")),
         Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")),
       );
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
@@ -1439,7 +1717,8 @@
         KeyK: "book",
         KeyP: "party",
         KeyH: "tide",
-        KeyM: "map",
+        KeyM: game.trail ? "rooms" : "map",
+        KeyN: "atlas",
         KeyC: "district",
         KeyB: "build",
         KeyU: "forge",
@@ -1454,6 +1733,7 @@
           if (go === "build") buildMode(false);
           else if (
             go === "tide" ||
+            go === "atlas" ||
             (go === "district" && !view.vantage) ||
             (showcase && view.vantage && ["district", "party", "bag", "sigils"].includes(go))
           )
@@ -1471,6 +1751,10 @@
           e.preventDefault();
           act(k === "ArrowRight" ? "angle:1" : "angle:-1");
         }
+        return;
+      }
+      if (k === "KeyX") {
+        act("signal");
         return;
       }
       const i = ["KeyJ", "KeyQ", "KeyE", "KeyR", "Space", "KeyF"].indexOf(k);
@@ -1537,7 +1821,9 @@
           : view.build
             ? "城建规划"
             : "霜港城"
-        : zones[game.zone].name;
+        : game.trail
+          ? T.regions[game.zone].name
+          : zones[game.zone].name;
       transition.hidden = false;
       requestAnimationFrame(frame);
       return;
@@ -1615,6 +1901,7 @@
          <button data-act="district">${maquette(0, hall.site)}<span>街区规划<small>搬迁与商路</small></span></button>
          <button data-act="bag">${icon(8)}<span>骑士行装<small>试穿与强化</small></span></button>
       </div>
+      ${btn("atlas", "航海图　·　九室遗迹与船坞", "cta")}
       ${btn("elite", "预览进阶体验　·　三级潮刃", "cta")}
       <small class="center">体验版与正式版的存档相互独立。预览不会替换进度。</small>
     </div>`,

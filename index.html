@@ -8,6 +8,7 @@
     <title>烬誓 · 霜港 | EMBER OATH</title>
     <link rel="icon" type="image/png" href="assets/frost/compass.png" />
     <link rel="stylesheet" href="css/frost.css" />
+    <link rel="stylesheet" href="css/chronicle.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -145,6 +146,7 @@
             <span></span>
           </section>
           <small></small>
+          <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
         </div>
         <section id="navigation">
           <button data-go="menu" aria-label="暂停与设置" title="暂停与设置 (Esc)" id="settings">
@@ -160,6 +162,9 @@
         <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
         <button id="return" data-go="leave" hidden>返回霜港　T</button>
+        <button id="routeChart" data-go="rooms" hidden>遗迹地图 <kbd>M</kbd></button>
+        <button id="signal" data-act="signal" hidden><kbd>X</kbd><b></b><small></small><i></i></button>
+        <span id="riposte" hidden>反击</span>
         <button id="expedition" data-go="party">
           <canvas id="postcard" width="480" height="192" aria-hidden="true"></canvas>
           <canvas id="mini" width="480" height="165" hidden></canvas>
@@ -242,6 +247,8 @@
       </section>
     </div>
     <script src="vendor/three-180.min.js"></script>
+    <script src="js/frost/voyage.js"></script>
+    <script src="js/frost/trail.js"></script>
     <script src="js/frost/model.js"></script>
     <script src="js/frost/vault.js"></script>
     <script src="js/frost/art.js"></script>
@@ -250,16 +257,22 @@
     <script src="js/frost/sanctuary.js"></script>
     <script src="js/frost/warrior.js"></script>
     <script src="js/frost/dragon.js"></script>
+    <script src="js/frost/warden.js"></script>
+    <script src="js/frost/observatory.js"></script>
+    <script src="js/frost/crossing.js"></script>
+    <script src="js/frost/flagship.js"></script>
     <script src="js/frost/coast.js"></script>
     <script src="js/frost/citizens.js"></script>
     <script src="js/frost/effects.js"></script>
     <script src="js/frost/tide-effects.js"></script>
+    <script src="js/frost/astral.js"></script>
     <script src="js/frost/sigils.js"></script>
     <script src="js/frost/view.js"></script>
     <script src="js/frost/party.js"></script>
     <script src="js/frost/reports.js"></script>
     <script src="js/frost/tide.js"></script>
     <script src="js/frost/navigation.js"></script>
+    <script src="js/frost/chronicle.js"></script>
     <script src="js/frost/district.js"></script>
     <script src="js/frost/loot.js"></script>
     <script src="js/frost/music.js"></script>

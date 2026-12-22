@@ -136,7 +136,7 @@ const FrostView = (() => {
         this.hero = null;
         this.silhouette = null;
         this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
-        this.trees = null;
+        this.trees = this.fleet = null;
 
         this.sun.shadow.dispose();
         this.scene.environment?.dispose();
@@ -151,7 +151,7 @@ const FrostView = (() => {
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
-      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365][zone + 1];
+      const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024][zone + 1];
       this.scene.background = new T.Color(fog);
       this.scene.fog = new T.Fog(fog, 34, 55);
       this.sky = new T.HemisphereLight(0xa4c5ff, 0x795f5b, 1.29);
@@ -161,7 +161,8 @@ const FrostView = (() => {
       sun.castShadow = true;
       Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, far: 57 });
       sun.shadow.camera.updateProjectionMatrix();
-      const size = this.quality === "fast" ? 768 : this.quality === "fine" ? 2048 : this.software ? 1280 : 1536;
+      const size =
+        this.quality === "fast" ? 768 : this.quality === "fine" ? 2048 : this.software ? 1280 : 1536;
       sun.shadow.mapSize.set(size, size);
       sun.shadow.normalBias = 0.027;
       sun.shadow.bias = -0.00028;
@@ -172,7 +173,25 @@ const FrostView = (() => {
       this.scene.add(rim);
       this.landscape = new T.Group();
       this.scene.add(this.landscape);
-      const terrain = zone === 3 ? Art.seaFort() : Art.terrain(zone);
+      this.monuments = null;
+      const trail = this.game.trail;
+      if (trail) {
+        this.planSignature = "road/" + trail.seed;
+        this.monuments = Art.toll(trail);
+        this.scene.add(this.monuments);
+        this.sky.color.set([0xaee9d5, 0xffbf95, 0xabcaff][zone]);
+        this.rim.color.set([0x74ffac, 0xff5a21, 0x78b2ff][zone]);
+        sun.position.multiplyScalar(2.13);
+        Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 33, bottom: -33, far: 93 });
+        sun.shadow.camera.updateProjectionMatrix();
+      }
+      const terrain = trail
+        ? Art.crossing(trail)
+        : zone === 4
+          ? Art.observatory()
+          : zone === 3
+            ? Art.seaFort()
+            : Art.terrain(zone);
       this.landscape.add(terrain);
       this.seaTime = terrain.userData.seaTime;
       this.water = terrain.userData.water;
@@ -194,9 +213,15 @@ const FrostView = (() => {
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
       } else {
-        const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e][zone];
+        const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e, 0x9754ff][zone];
         for (const x of [-1, 1])
           for (const z of [-1, 1]) light(x * (zone === 3 ? 9.97 : 7), 2.4, z * 7, color, 52, 9);
+        if (zone === 4) {
+          this.rim.color.set(0xc097ff);
+          this.rim.intensity = 2.28;
+          this.sun.color.set(0xffdaae);
+          for (const side of [-1, 1]) light(side * 9.88, 3.6, 1.2, 0xe78444, 45, 8);
+        }
         if (zone === 3) {
           this.rim.color.set(0x85fff6);
           this.rim.intensity = 1.8;
@@ -218,7 +243,7 @@ const FrostView = (() => {
       this.hero = Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide);
       this.scene.add(this.hero);
       this.hero.userData.pose(this.game.h, this.t);
-      if (this.game.zone === 3) {
+      if (this.game.zone >= 3) {
         // Draw a sparse silhouette only where the dragon has already filled
         // the depth buffer. Visible fragments are painted by the knight last.
         this.hero.traverse((o) => {
@@ -251,8 +276,24 @@ const FrostView = (() => {
       }
     }
     city() {
-      const { buildings, tide } = this.game.s;
-      this.planSignature = JSON.stringify([buildings, tide.tower, tide.tower ? tide.style : 0]);
+      const { buildings, tide, saga } = this.game.s;
+      this.planSignature = JSON.stringify([
+        buildings,
+        tide.tower,
+        tide.tower ? tide.style : 0,
+        saga.ship,
+        saga.flag,
+        saga.crest,
+        saga.ending,
+      ]);
+      if (this.fleet) release(this.fleet);
+      if (saga.ship) this.fleet = Art.flotilla(saga);
+      else {
+        const launch = new Art.Form();
+        Art.ship(launch, 26.49, 0.614, 1, 1);
+        this.fleet = launch.bake();
+      }
+      this.landscape.add(this.fleet);
       if (this.beam) release(this.beam);
       if (this.beacon) release(this.beacon);
       this.beacon = this.beam = null;
@@ -459,14 +500,21 @@ const FrostView = (() => {
         return;
       }
       const dragon = boss && id === 3;
-      const model = dragon ? Art.drake(true) : boss ? Art.warrior(2, id, [], true) : Art.house(plan);
+      const keeper = boss && id === 4;
+      const model = keeper
+        ? Art.keeper(true)
+        : dragon
+          ? Art.drake(true)
+          : boss
+            ? Art.warrior(2, id, [], true)
+            : Art.house(plan);
       if (boss)
         model.userData.pose(
           { x: 0, z: 0, angle: id === 0 ? -0.05 : -0.18, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 },
           0.7,
         );
       model.position.set(0, 0, 0);
-      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff, 0x76f8eb][id] : 0x82cfff;
+      const rim = boss ? [0x70ffaa, 0xff8a40, 0x7cdeff, 0x76f8eb, 0xb88aff][id] : 0x82cfff;
       const scene = this.studioScene(canvas, model, rim);
       try {
         const box = new T.Box3();
@@ -474,7 +522,7 @@ const FrostView = (() => {
         model.traverse((o) => {
           if (o.isMesh && o.castShadow) box.expandByObject(o, true);
         });
-        const scale = dragon ? 1.73 : boss ? 1.13 : 1.46;
+        const scale = keeper ? 1.33 : dragon ? 1.73 : boss ? 1.13 : 1.46;
         const h = (box.max.y - box.min.y) * scale * 0.5,
           w = (h * canvas.width) / canvas.height;
         const center = (box.min.y + box.max.y) * 0.495;
@@ -508,17 +556,24 @@ const FrostView = (() => {
       this.clearStudio();
       const figure = !blueprint,
         dragon = blueprint === "dragon",
+        keeper = blueprint === "keeper",
         beacon = blueprint === "tower";
       const medal = blueprint?.sigil !== undefined;
-      const subject = medal
-        ? Art.signet(blueprint.sigil)
-        : dragon
-          ? Art.drake(true)
-          : beacon
-            ? Art.beacon(tide, true)
-            : figure
-              ? Art.warrior(-1, -1, equip, true, tide)
-              : Art.house(blueprint);
+      const vessel = blueprint?.ship > 0;
+      const subject = vessel
+        ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
+        : keeper
+          ? Art.keeper(true)
+          : medal
+            ? Art.signet(blueprint.sigil)
+            : dragon
+              ? Art.drake(true)
+              : beacon
+                ? Art.beacon(tide, true)
+                : figure
+                  ? Art.warrior(-1, -1, equip, true, tide)
+                  : Art.house(blueprint);
+      if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if (figure)
         subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
@@ -529,7 +584,7 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = medal ? 1.08 : dragon ? 3.13 : figure ? 1.248 : 4.07;
+      const radius = vessel ? 4.46 : keeper ? 2.46 : medal ? 1.08 : dragon ? 3.13 : figure ? 1.248 : 4.07;
       const foot = new Art.Form();
       for (let j = 0; j < 3; j++) {
         const d = 2 * radius * (1 - j * 0.038);
@@ -544,35 +599,58 @@ const FrostView = (() => {
         );
       }
       foot.hoop(Art.alloy(0xb6995f), 0, -0.011, 0, radius * 0.872, radius * 0.009, pi / 2, 0, 0, 64);
-      scene.add(foot.bake());
-      const center = medal
-        ? 1.546
-        : dragon
-          ? 2.766
-          : beacon
-            ? frame.max.y * 0.462
-            : figure
-              ? 1.336
-              : frame.max.y * 0.35;
-      const height = medal
-        ? 3.476
-        : dragon
-          ? 8.43
-          : beacon
-            ? frame.max.y + 2.494
-            : figure
-              ? 3.488
-              : Math.max(9.45, frame.max.y + 3.28);
+      const pedestal = foot.bake();
+      if (vessel) pedestal.position.y = -1.021;
+      scene.add(pedestal);
+      const center = vessel
+        ? frame.max.y * 0.441
+        : keeper
+          ? 3.15
+          : medal
+            ? 1.546
+            : dragon
+              ? 2.766
+              : beacon
+                ? frame.max.y * 0.462
+                : figure
+                  ? 1.336
+                  : frame.max.y * 0.35;
+      const height = vessel
+        ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
+        : keeper
+          ? 9.077
+          : medal
+            ? 3.476
+            : dragon
+              ? 8.43
+              : beacon
+                ? frame.max.y + 2.494
+                : figure
+                  ? 3.488
+                  : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
       const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
       cam.position.set(
         0,
-        center + (medal ? 2.68 : dragon ? 6.79 : beacon ? 4.714 : figure ? 3 : 8.45),
+        center +
+          (vessel ? 4.88 : keeper ? 3.91 : medal ? 2.68 : dragon ? 6.79 : beacon ? 4.714 : figure ? 3 : 8.45),
         figure ? 12 : 16,
       );
       cam.lookAt(0, center, 0);
-      const initial = medal ? -0.228 : dragon ? -0.618 : beacon ? -0.461 : figure ? -0.36 : subject.rotation.y;
+      const initial = vessel
+        ? -1.29
+        : keeper
+          ? -0.12
+          : medal
+            ? -0.228
+            : dragon
+              ? -0.618
+              : beacon
+                ? -0.461
+                : figure
+                  ? -0.36
+                  : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -778,14 +856,17 @@ const FrostView = (() => {
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
       const height = b
         ? Math.max(35.8, 41 / aspect)
-        : g.zone === 3
-          ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
-          : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+        : g.zone === 4
+          ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
+          : g.zone === 3
+            ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
+            : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
         tz = b ? 1 : g.h.z;
       const boss = g.enemies.find((e) => e.kind === 2);
+      const limit = g.trail ? 23.04 : 10.7;
       if (!g.town && !boss) {
         // Give central enemies headroom under the wave announcement. Limit
         // the camera movement to keep the knight above the controls.
@@ -794,10 +875,13 @@ const FrostView = (() => {
           if (Math.abs(e.x - g.h.x) > 2.94) continue;
           const top = h + (e.z - g.h.z) * 0.621 - 1.514;
           const shift = Frost.clamp((height * pad) / this.h - top, 0, height * 0.101);
-          tz = Math.max(-10.7, Math.min(tz, g.h.z - shift / 0.621));
+          tz = Math.max(-limit, Math.min(tz, g.h.z - shift / 0.621));
         }
       }
-      if (g.zone === 3 && boss) {
+      if (g.zone === 4 && boss) {
+        tx += Frost.clamp((boss.x - g.h.x) * 0.54, -w * 0.52, w * 0.52);
+        tz += Frost.clamp((boss.z - g.h.z) * 0.49 - 2.32, -h * 0.68, h * 0.49);
+      } else if (g.zone === 3 && boss) {
         const lift = boss.intent?.shape === "dive" ? Math.sin(pi * (1 - boss.intent.t / boss.intent.max)) : 0;
         const dz = boss.z - g.h.z,
           dx = boss.x - g.h.x;
@@ -812,7 +896,7 @@ const FrostView = (() => {
         const pad = this.w <= 550 ? 157 : this.h <= 520 ? 67 : 118;
         const top = h + dz * 0.621 - 3.29;
         const adjust = Frost.clamp((height * pad) / this.h - top, 0, height * 0.143);
-        tz = Frost.clamp(tz - adjust / 0.621, -10.7, 10.7);
+        tz = Frost.clamp(tz - adjust / 0.621, -limit, limit);
         tx += Frost.clamp(dx, -w * 0.29, w * 0.29) * Frost.clamp(((Math.abs(dx) - w * 0.48) / w) * 2, 0, 1);
       }
       this.focus.x += (tx - this.focus.x) * k;
@@ -886,7 +970,7 @@ const FrostView = (() => {
         const dx = Math.abs(x - u),
           dy = Math.abs(y - v);
         if (
-          this.game.zone !== 3 &&
+          this.game.zone < 3 &&
           (dx > Math.max(42, unit * (boss ? 4.23 : 2.48)) || dy > Math.max(54, unit * (boss ? 3.01 : 2.24)))
         )
           continue;
@@ -894,8 +978,8 @@ const FrostView = (() => {
         if (model) {
           const hit = this.cast
             .intersectObjects(
-              this.game.zone === 3 ? model.children : model.children.filter((o) => o.isMesh && o.castShadow),
-              this.game.zone === 3,
+              this.game.zone >= 3 ? model.children : model.children.filter((o) => o.isMesh && o.castShadow),
+              this.game.zone >= 3,
             )
             .find((hit) => hit.object.castShadow);
           if (hit && hit.distance < depth) {
@@ -1024,6 +1108,7 @@ const FrostView = (() => {
     }
     event(type, p) {
       const h = this.game.h;
+      FrostFX.astral.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
@@ -1031,7 +1116,8 @@ const FrostView = (() => {
       if (type === "tidalCut") FrostFX.tide.splash(this, p, true);
       if (type === "sigil") FrostFX.mark.burst(this, p);
       if (type === "ember") FrostFX.mark.ember(this, p);
-      if (type === "blast" && p.shape) {
+      if (type === "blast" && p.shape === "eclipse") return;
+      if (type === "blast" && (p.shape === "fan" || p.shape === "dive")) {
         if (p.shape === "fan") FrostFX.tide.breath(this, p);
         else FrostFX.tide.splash(this, p);
         return;
@@ -1065,7 +1151,14 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model = g.zone === 3 ? Art.drake() : Art.warrior(e.kind, g.zone);
+          const model =
+            g.zone === 4
+              ? e.anchor
+                ? Art.clockAnchor()
+                : Art.keeper()
+              : g.zone === 3
+                ? Art.drake()
+                : Art.warrior(e.kind, g.zone);
           this.units.set(e, model);
           this.scene.add(model);
         }
@@ -1097,7 +1190,7 @@ const FrostView = (() => {
           const m = p.gear
             ? FrostFX.drop(p.gear)
             : p.r
-              ? FrostFX.tide.telegraph(p)
+              ? FrostFX.astral.alarm(p)
               : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
@@ -1128,14 +1221,18 @@ const FrostView = (() => {
       this.ring.position.set(h.x, 0.049, h.z);
       const shield = h.ward > 0;
       this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
-      this.ring.material.depthTest = g.zone !== 3;
-      this.ring.renderOrder = g.zone === 3 ? 6 : 0;
-      if (g.zone === 3) {
+      this.ring.material.depthTest = g.zone < 3;
+      this.ring.renderOrder = g.zone >= 3 ? 6 : 0;
+      if (g.zone >= 3) {
         const boss = g.enemies[0];
         this.silhouette.visible =
           !!boss && h.z - boss.z < 2.65 && Math.abs(h.x - boss.x) < 7.6 && h.z - boss.z > -10.9;
       }
       this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
+      if (this.monuments) {
+        this.monuments.userData.advance(t, h);
+        this.weather.position.set(this.focus.x, 0, this.focus.z);
+      }
       if (g.zone === 3) this.seaTime.value = t;
       if (g.town) {
         this.gate.userData.spin(t);
@@ -1178,7 +1275,11 @@ const FrostView = (() => {
       this.labels(dt);
     }
     get surfaceKey() {
-      return this.build ? "plan" + this.vantage + "/" + this.mood : this.game.zone;
+      return this.game.trail
+        ? "crossing"
+        : this.build
+          ? "plan" + this.vantage + "/" + this.mood
+          : this.game.zone;
     }
     get needsBackdrop() {
       if (!this.software) return false;
@@ -1202,7 +1303,7 @@ const FrostView = (() => {
       // multi-megapixel readback while holding the wheel during a fight.
       if (this.needsBackdrop) {
         const c = document.createElement("canvas");
-        const extent = build ? 0 : this.game.town ? 18.14 : 10.86;
+        const extent = build ? 0 : this.game.town ? 18.14 : this.game.trail ? 23.21 : 10.86;
         const spare = build ? zoom : zoom / 0.7;
         const width = extent * 2 + cw * spare,
           height = extent * 2 * sy + ch * spare;
@@ -1224,7 +1325,7 @@ const FrostView = (() => {
                 ? 0.75
                 : 1.12;
         const dpi = profile === "fast" ? baseDpi : Math.max(baseDpi, Math.min(devicePixelRatio, 2));
-        const limit = this.game.town ? 8600000 : 5300000;
+        const limit = this.game.town ? 8600000 : this.game.trail ? 11200000 : 5300000;
         const ppm = Math.min(
           (dpi * scale) / zoom,
           Math.sqrt((profile === "fine" ? limit * 1.68 : limit) / (width * height)),
@@ -1253,7 +1354,8 @@ const FrostView = (() => {
         const oldFar = this.scene.fog.far,
           oldNear = this.scene.fog.near;
         if (!build) {
-          this.scene.fog.far = 78;
+          this.scene.fog.far = this.game.trail ? 83 : 78;
+          if (this.game.trail) this.scene.fog.near = 46;
           this.pullBack(large, height * 0.69 - 18);
         }
         this.gl.setRenderTarget(target);
@@ -1450,7 +1552,15 @@ const FrostView = (() => {
       }
       for (const e of g.enemies) {
         if (e.kind === 2) continue;
-        const [x, y] = this.project(e, 2.66);
+        const [x, y] = this.project(e, e.anchor ? 2.97 : e.elite ? 3.05 : 2.66);
+        if (e.anchor || e.elite)
+          label(
+            e.anchor ? "钟摆" : FrostTrail.affixes[e.elite - 1],
+            x,
+            y - 5,
+            e.anchor ? "#ddbdff" : "#ffcb6c",
+            12,
+          );
         const w = this.w < 650 ? 34 : 46;
         c.fillStyle = "#130e10";
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
@@ -1467,6 +1577,24 @@ const FrostView = (() => {
             c.closePath();
             c.fill();
           }
+        }
+      }
+      if (g.trail) {
+        const t = g.trail;
+        for (const r of t.rooms) {
+          if (!r.known || r.cleared || t.active !== -1) continue;
+          const [x, y] = this.project(
+            r,
+            r.kind === "vault" || r.kind === "light" || r.kind === "rescue" ? 4 : 2.42,
+          );
+          if (Math.hypot(r.x - g.h.x, r.z - g.h.z) > 1.5)
+            label(
+              r.kind === "vault" && t.lamps < 2 ? "封印厅 · " + t.lamps + "/2" : FrostTrail.kinds[r.kind][0],
+              x,
+              y,
+              r.kind === "vault" ? "#ffe598" : "#c8ffef",
+              this.w < 550 ? 12 : 15,
+            );
         }
       }
       this.dropLabels();

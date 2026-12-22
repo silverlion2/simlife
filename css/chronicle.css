@@ -1,0 +1,960 @@
+/* The sea chart and the captain's log */
+:root {
+  --sea-map: url("../assets/frost/atlas.png");
+  --return-art: url("../assets/frost/return.png");
+}
+#chart,
+#routeChart,
+#signal,
+#riposte {
+  color: #f5dda5;
+  background: linear-gradient(#212d34ee, #0a111cf2), #10141a;
+  border: 1px solid #ad8953;
+  box-shadow:
+    inset 0 0 0 2px #13171c,
+    0 2px 7px #020810a8;
+  padding: 6px 12px;
+  font: 600 14px/1.25 var(--serif);
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+#chart {
+  display: block;
+  margin: 4px auto 0;
+  padding: 5px 24px;
+  background: linear-gradient(90deg, #15151b22, #121620df 19% 81%, #15151b22);
+  border-inline: 0;
+  box-shadow: none;
+  text-shadow: 0 1px 3px #090712;
+  color: #f5d298;
+}
+#chart:before,
+#chart:after {
+  content: "✧";
+  font-size: 14px;
+  color: #ecc079;
+  padding: 0 6px;
+}
+#chart kbd,
+#signal kbd,
+#routeChart kbd {
+  font:
+    600 13px/1.24 Georgia,
+    serif;
+  color: #e0bf88;
+}
+#routeChart {
+  position: absolute;
+  right: 36px;
+  top: 239px;
+}
+#signal {
+  position: absolute;
+  z-index: 2;
+  right: 32px;
+  bottom: 138px;
+  text-align: left;
+  font-size: 16px;
+  min-width: 144px;
+  padding: 9px 11px 10px 45px;
+  border-color: #948160;
+  background: linear-gradient(110deg, #12252b, #12141ef0 78%);
+  color: var(--tone);
+}
+#signal.ready {
+  border-color: color-mix(in srgb, var(--tone), #d7af71 60%);
+  box-shadow:
+    0 2px 9px #0009,
+    inset 0 1px 16px #82f7db1e;
+}
+#signal kbd {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  width: 28px;
+  text-align: center;
+  border: 1px solid #cdb181;
+  background: #1d2128;
+  color: #ffe9b1;
+  font-size: 16px;
+  line-height: 26px;
+}
+#signal small {
+  display: block;
+  margin-top: 4px;
+  color: #ded7c4;
+  font: 12px var(--sans);
+}
+#signal i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--tone);
+}
+#signal:disabled {
+  opacity: 0.88;
+  filter: saturate(0.58);
+}
+#chart:hover,
+#routeChart:hover,
+#signal:not(:disabled):hover {
+  color: #fff5df;
+  border-color: #ffdf9a;
+  background-color: #191d26;
+}
+#riposte {
+  position: absolute;
+  top: 133px;
+  left: 32px;
+  color: #9dfcd9;
+  font: 600 14px var(--sans);
+  letter-spacing: 0.01em;
+}
+#window[data-page="atlas"] {
+  width: min(1220px, 95vw);
+}
+.sea-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 2.34fr) minmax(287px, 1fr);
+  gap: 19px;
+  align-items: start;
+}
+.chart-paper,
+.captains-log {
+  min-width: 0;
+}
+.chart-art {
+  position: relative;
+  aspect-ratio: 1586/992;
+  background:
+    linear-gradient(180deg, #07152200 27%, #0b151926 60%, #02131a40),
+    var(--sea-map) center/cover;
+  box-shadow:
+    0 0 0 1px #96744a,
+    0 0 0 3px #0a0b10,
+    inset 0 0 25px #1e0f06c4;
+  outline: 1px solid #efce8777;
+  outline-offset: -6px;
+  isolation: isolate;
+}
+.chart-art svg,
+.ruin-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: #ffdf98cc;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 2 8;
+  filter: drop-shadow(0 1px 2px #101417);
+}
+#content .chart-art .chartPin {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 1px 4px;
+  letter-spacing: 0.09em;
+  color: #ffefcb;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  white-space: nowrap;
+  font: 600 clamp(12px, 1.15vw, 15px)/1.44 var(--serif);
+}
+.chartPin i {
+  position: relative;
+  background: #171d24ef;
+  width: 29px;
+  aspect-ratio: 1;
+  border: 2px solid #edc486;
+  color: var(--tone);
+  border-radius: 50%;
+  margin-bottom: -1px;
+  font:
+    700 15px Georgia,
+    serif;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 0 0 1px #141419,
+    0 2px 4px #06060c;
+}
+.chartPin span {
+  background: linear-gradient(#202731f2, #090e19f4);
+  border: 1px solid #ccaa73;
+  padding: 4px 13px;
+  box-shadow:
+    inset 0 0 0 2px #120d0b82,
+    0 3px 4px #0a0e12ab;
+  text-shadow: 0 1px 4px #000;
+}
+.chartPin.closed span {
+  color: #ccc2af;
+  border-color: #938571;
+}
+.chartPin.closed i {
+  border-color: #ad9d82;
+}
+.chartPin.closed i:before {
+  content: "";
+  width: 9px;
+  height: 7px;
+  background: #bbaf98;
+  position: absolute;
+  top: 12px;
+  border-radius: 1px;
+}
+.chartPin.closed i:after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 5px;
+  height: 8px;
+  border-radius: 7px;
+  border: 1px solid #bbaf98;
+}
+.chartPin.closed b {
+  visibility: hidden;
+}
+.chartPin:is(:hover, .is-here) {
+  z-index: 2;
+}
+.chartPin:is(:hover, .is-here) span {
+  border-color: #ffe4a9;
+  color: #fff3c2;
+  background: linear-gradient(#a26332, #613018);
+  box-shadow:
+    0 0 0 2px #392719,
+    0 0 18px 2px #ffbc5377;
+}
+.chartPin:is(:hover, .is-here) i {
+  background: #35282a;
+  border-color: #ffeeaa;
+  box-shadow:
+    0 0 0 2px #4b3620,
+    0 0 0 3px #ffdc92ad,
+    0 0 18px 4px #ffca4cba;
+  color: #fff7bb;
+}
+.pennants {
+  display: grid;
+  margin-top: 13px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#content .pennants button {
+  padding-inline: 3px;
+  letter-spacing: 0.08em;
+}
+.chart-footer,
+.passage-head,
+.chart-rank,
+.dial-setting,
+.set-course,
+.log-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chart-footer {
+  margin-top: 13px;
+  border-top: 1px solid #9c734060;
+  padding-top: 9px;
+  color: #b8ada1;
+  font: 13px var(--sans);
+}
+#content .chart-footer button {
+  font-size: 14px;
+  color: #e1c08a;
+  background: none;
+  border: none;
+  padding: 3px;
+  box-shadow: none;
+}
+.chart-footer span {
+  margin-left: auto;
+  text-align: right;
+}
+.captains-log {
+  border: 1px solid #a6844c70;
+  background: linear-gradient(155deg, #1a2835c9, #090f19);
+  padding: 12px 15px 14px;
+  box-shadow: inset 0 0 11px #0005;
+}
+.chart-foe,
+.chart-town {
+  margin: -12px -15px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 17px;
+  min-height: 128px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 88% 42%, color-mix(in srgb, var(--aura), transparent 69%), transparent 64%),
+    #101620;
+  border-bottom: 1px solid #b394645e;
+  position: relative;
+  overflow: hidden;
+}
+.chart-foe > div {
+  position: relative;
+  z-index: 1;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 7px #04070f;
+}
+.chart-foe canvas {
+  max-width: 55%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  z-index: -1;
+  filter: drop-shadow(0 2px 7px #02101f);
+}
+#content .chart-foe span,
+.chart-town span,
+.passage span,
+.passage-head,
+.sunbreak span {
+  color: #e7c590;
+  font: 600 13px var(--serif);
+  letter-spacing: 0.112em;
+}
+#content .chart-foe span {
+  color: var(--aura);
+}
+#content :is(.chart-foe, .chart-town, .passage, .sunbreak) h2 {
+  font: 700 clamp(19px, 1.54vw, 24px)/1.43 var(--serif);
+  margin: 0.19em 0 0.22em;
+  letter-spacing: 0.075em;
+  color: #ffedc5;
+}
+.chart-town,
+.passage {
+  display: flex;
+  align-items: start;
+  justify-content: end;
+  flex-direction: column;
+  padding: 18px 16px;
+  background:
+    linear-gradient(0deg, #0b131bfa, #111b2444 85%),
+    var(--sea-map) 0% 85%/195%;
+  text-shadow: 0 1px 4px #02070b;
+}
+#content .captains-log > p {
+  font: 15px/1.9 var(--serif);
+  color: #e1d7c3;
+  margin: 8px 2px 14px;
+}
+#content .captains-log .chart-warning {
+  color: #ffb894;
+}
+.chart-rank,
+.log-count,
+.passage-head,
+.set-course {
+  padding-block: 10px;
+  margin-block: 10px;
+  border-block: 1px solid #a7895659;
+  color: #c5bcaa;
+  flex-wrap: wrap;
+}
+#content .chart-rank small {
+  color: #f1d598;
+}
+.dial-setting {
+  gap: 10px;
+}
+.dial-setting b {
+  white-space: nowrap;
+  font: 600 15px var(--serif);
+  color: #eadcbc;
+}
+#content .dial-setting button {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-family: var(--sans);
+}
+.log-count b {
+  color: #ffe1a4;
+  font: 700 15px var(--serif);
+}
+.log-count {
+  font-size: 13px;
+}
+.log-count span {
+  white-space: nowrap;
+}
+.relic-route,
+.signal-copy {
+  padding: 10px;
+  margin-top: 14px;
+  border-left: 2px solid #9ebea3;
+  background: linear-gradient(90deg, #294d4b8c, #13222b8c);
+}
+#content .relic-route small,
+#content .signal-copy small {
+  color: #d1eee6;
+}
+#content .relic-route button {
+  margin-top: 6px;
+}
+#content .log-task {
+  width: 100%;
+  text-align: left;
+  color: #efd491;
+  padding: 11px 12px;
+  border-color: #a58556;
+  background: linear-gradient(99deg, #35353388, #22283499);
+}
+#content .log-task small {
+  margin-top: 3px;
+  color: #ebe2ce;
+}
+#content .log-task.earned {
+  border-color: #a7cea2;
+  background: linear-gradient(105deg, #204336, #1b2e2b);
+}
+.log-stamps {
+  display: flex;
+  gap: 3px;
+  margin: 11px 0;
+}
+#content .log-stamps button {
+  flex: 1;
+  font: 13px var(--serif);
+  padding: 10px 2px;
+}
+#content .log-stamps button.found {
+  color: #a2efcb;
+  border-color: #739877;
+}
+
+#content .log-intro {
+  border-left: 3px solid #d19e5b;
+  padding: 9px 18px;
+  margin-bottom: 9px;
+  background:
+    linear-gradient(90deg, #0d1723fa 5%, #141622ca),
+    var(--sea-map) center 58% / cover;
+}
+.log-entry {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid #9c734042;
+}
+.log-medal,
+.gift i,
+.stone i {
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  color: var(--tone);
+  border: 1px solid #cea666;
+  outline: 1px solid #b2976fab;
+  outline-offset: -5px;
+  box-shadow: 0 3px 6px #0007;
+  background: radial-gradient(color-mix(in srgb, var(--tone), #0c1720 79%), #0f171f);
+  font: 600 23px var(--serif);
+}
+#content .log-entry small {
+  color: var(--tone);
+}
+#content .log-entry h3 {
+  margin: 0;
+}
+.ruin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(222px, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+.ruin-map {
+  padding: 5%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  aspect-ratio: 1;
+  gap: 10%;
+  background:
+    linear-gradient(#061322d1, #08121ec7),
+    var(--sea-map) center/cover;
+  border: 1px solid #716044;
+  outline: 1px solid #846f4880;
+  outline-offset: -6px;
+}
+.ruin-map svg {
+  stroke: #d3a563;
+  stroke-width: 6;
+  stroke-dasharray: none;
+  z-index: -1;
+}
+#content .ruin-map button {
+  padding: 3px 1px;
+  font-size: clamp(13px, 1.54vw, 17px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #eadbbb;
+}
+#content .ruin-map button.lit {
+  color: var(--tone);
+  border-color: var(--tone);
+}
+#content .ruin-map button.beacon:not(.lit) {
+  background: radial-gradient(#6c4e2d, #382e2b);
+  color: #ffedaa;
+  border-color: #ffc567;
+  box-shadow: 0 0 10px #f8be531c;
+}
+#content .ruin-map button:disabled {
+  opacity: 0.78;
+  filter: none;
+}
+#content .ruin-layout aside small {
+  margin-top: 7px;
+  line-height: 1.75;
+}
+.ruin-layout .pair {
+  margin-top: 19px;
+}
+#content .vessel-case .dye-list {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 0 8px;
+}
+#content .vessel-case .dye-list button {
+  padding-inline: 3px;
+}
+#content .vessel-case .hulls button {
+  font-size: 14px;
+}
+.vessel-case {
+  --glint: #8ad0df;
+}
+#content .vessel-case .dock-cost {
+  margin: 11px 0 7px;
+  color: #e6d9bf;
+  line-height: 1.92;
+}
+#content .signal-copy small + small {
+  margin-top: 5px;
+  color: #c3d0ce;
+}
+.vessel-case .dial-setting {
+  justify-content: center;
+  margin: 22px auto 9px;
+}
+.vessel-case .pair {
+  margin-top: 8px;
+}
+.passage.prologue {
+  min-height: 166px;
+  background-position: 85% 17%;
+}
+#content .passage.prologue h2 {
+  font-size: 25px;
+  margin: 6px 0;
+}
+#content .passage.prologue p {
+  max-width: 35em;
+  color: #dbd6c7;
+  margin: 0;
+}
+.passage-head,
+.set-course {
+  border-top: none;
+  margin-top: 0;
+  color: #f3d09d;
+}
+#content .set-course > button {
+  min-width: 44%;
+}
+.forks,
+.gift-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 12px 5px;
+}
+.fork {
+  padding: 12px 15px 15px;
+  background: #101823;
+  border: 1px solid #ae906063;
+}
+.fork .chart-foe {
+  min-height: 165px;
+}
+#content .fork p {
+  margin-block: 12px;
+}
+.gift-offers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#content .gift {
+  --tone: #ffe5ae;
+  padding: 23px 15px;
+  background: radial-gradient(ellipse at 50% 30%, #303a47, #0e1621 96%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+#content .gift:nth-child(2) {
+  --tone: #8de3dc;
+}
+#content .gift:nth-child(3) {
+  --tone: #d7adf8;
+}
+#content .gift i {
+  font: 29px serif;
+  margin-bottom: 12px;
+}
+#content .gift b {
+  color: var(--tone);
+  font-size: 21px;
+}
+#content .gift small {
+  color: #e8dfce;
+  margin-top: 6px;
+}
+#content .boons {
+  text-align: center;
+  color: #98e2db;
+  margin-block: 13px;
+}
+#content .stone i {
+  width: 38px;
+  height: 38px;
+  border-radius: 0;
+  rotate: 45deg;
+  border: 2px solid #eac175;
+  margin: 6px;
+  background:
+    conic-gradient(from 45deg, #fff9, var(--tone) 22%, #241928 45%, var(--tone) 78%, #fffa), var(--tone);
+}
+.sunbreak {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 222px;
+  aspect-ratio: 2.15;
+  background:
+    linear-gradient(0deg, #050a14ed 0%, transparent 42%),
+    var(--return-art) center 34% / cover;
+  padding: 17px 22px;
+  border: 1px solid #9c7447;
+}
+#content .sunbreak h2 {
+  font-size: clamp(24px, 3.08vw, 36px);
+  margin: 0;
+  text-shadow: 0 2px 9px #000;
+}
+#content .finale section > p {
+  font: 16px/1.85 var(--serif);
+  color: #e6d7c1;
+  margin-block: 12px;
+}
+#content .finale .log-count {
+  margin: 14px 0;
+}
+.acknowledge {
+  padding: 32px 23px;
+  background:
+    linear-gradient(#0d1521b5, #0c1421 63%),
+    var(--return-art) center top/cover;
+}
+#content .acknowledge h2 {
+  font-size: 27px;
+  margin-bottom: 27px;
+}
+#content .acknowledge small {
+  line-height: 2.3;
+}
+@media (max-width: 1070px), (max-height: 670px) {
+  #signal {
+    bottom: 103px;
+    right: 23px;
+  }
+  #routeChart {
+    top: 194px;
+    right: 24px;
+  }
+  #riposte {
+    top: 99px;
+    left: 18px;
+  }
+  .sea-chart {
+    gap: 13px;
+  }
+  .chart-footer {
+    margin-top: 9px;
+    padding-top: 6px;
+  }
+  .chart-foe,
+  .chart-town {
+    min-height: 98px;
+    margin-bottom: 6px;
+  }
+  #content .captains-log > p {
+    font-size: 14px;
+    line-height: 1.65;
+    margin-block: 5px;
+  }
+  .pennants,
+  .log-count,
+  .chart-rank {
+    margin-top: 7px;
+  }
+  #content .relic-route {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 860px) {
+  .sea-chart {
+    grid-template-columns: 1.53fr minmax(249px, 1fr);
+  }
+  .chartPin i {
+    scale: 0.82;
+  }
+  .chartPin span {
+    padding: 3px 6px;
+    letter-spacing: 0.02em;
+  }
+  #content .pennants button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #chart {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+  #routeChart {
+    top: 145px;
+    font-size: 12px;
+    right: 15px;
+  }
+  #signal {
+    right: 13px;
+    bottom: 96px;
+    min-width: 104px;
+    font-size: 13px;
+    padding: 7px 5px 7px 34px;
+  }
+  #signal kbd {
+    font-size: 12px;
+    line-height: 19px;
+    width: 21px;
+    left: 7px;
+  }
+  #signal small {
+    font-size: 11px;
+    margin-top: 1px;
+  }
+  #riposte {
+    left: 16px;
+    top: 95px;
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  #content .pennants button,
+  #content .chart-links button {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+  .chart-footer span {
+    display: none;
+  }
+  #content .dock-cost,
+  #content .signal-copy small {
+    font-size: 12px;
+  }
+  .forks,
+  .gift-offers {
+    gap: 7px;
+  }
+  .fork .chart-foe {
+    min-height: 105px;
+  }
+  #content .gift {
+    padding: 15px 8px;
+  }
+  .ruin-layout {
+    gap: 13px;
+  }
+  .log-entry {
+    gap: 11px;
+  }
+  .log-medal {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 686px) {
+  .sea-chart,
+  .ruin-layout {
+    grid-template-columns: 1fr;
+  }
+  .chart-foe,
+  .chart-town {
+    min-height: 85px;
+    padding: 8px 13px;
+  }
+  .chart-town {
+    background-position: 0 79%;
+  }
+  .ruin-map {
+    width: min(418px, 100%);
+    margin: auto;
+  }
+  #content .ruin-layout aside h2 {
+    margin: 0;
+  }
+  .captains-log .pair {
+    margin-block: 7px;
+  }
+  .chartPin i {
+    margin-bottom: -4px;
+  }
+  .chartPin span {
+    padding: 2px 4px;
+  }
+  .chart-footer {
+    justify-content: space-around;
+  }
+  .sunbreak {
+    aspect-ratio: 1.62;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+  #content .finale section > p {
+    font-size: 14px;
+  }
+  .log-entry {
+    grid-template-columns: 1fr auto;
+  }
+  .log-medal {
+    display: none;
+  }
+  .log-count {
+    padding-block: 7px;
+  }
+  .forks {
+    grid-template-columns: 1fr;
+  }
+  .gift-offers {
+    grid-template-columns: 1fr;
+  }
+  #content .gift {
+    display: grid;
+    grid-template-columns: 49px 46px 1fr;
+    gap: 8px;
+    padding: 14px;
+  }
+  #content .gift i {
+    width: 45px;
+    height: 45px;
+    margin: 0;
+    line-height: 1;
+  }
+  #content .gift b {
+    font-size: 16px;
+  }
+  #content .gift small {
+    margin: 0;
+    justify-self: start;
+    text-align: left;
+  }
+  #content .passage-head {
+    font-size: 13px;
+    letter-spacing: 0;
+    gap: 5px;
+  }
+}
+@media (max-width: 550px) {
+  #place:not(.encounter) {
+    left: auto;
+    right: 11px;
+    top: 106px;
+    translate: 0;
+  }
+  #place:not(.encounter) > div {
+    display: none;
+  }
+  #chart {
+    font-size: 12px;
+    padding: 6px 8px;
+    margin: 0;
+  }
+  #chart:before,
+  #chart:after {
+    padding: 0 3px;
+  }
+  #place.encounter:not(.duel) small {
+    letter-spacing: 0;
+  }
+  #signal {
+    bottom: 166px;
+  }
+  #riposte {
+    top: 151px;
+    left: 12px;
+  }
+}
+@media (max-height: 520px) {
+  #signal {
+    right: 9px;
+    bottom: 80px;
+  }
+  #place:not(.encounter) #chart {
+    margin-top: 0;
+  }
+  #chart:before,
+  #chart:after {
+    padding: 0 3px;
+  }
+}
+@media (max-width: 380px) {
+  #content .chart-art .chartPin {
+    font-size: 11px;
+  }
+  .captains-log {
+    padding-inline: 11px;
+  }
+  .chart-foe,
+  .chart-town {
+    margin-inline: -11px;
+  }
+  #content .ruin-map button small {
+    font-size: 11px;
+  }
+  #content .vessel-case .hulls button {
+    font-size: 12px;
+  }
+  .log-count {
+    font-size: 12px;
+  }
+}

@@ -87,6 +87,17 @@ The new default game uses one persistent harbor shared by a manually controlled 
 
 A separate portable showcase opens above an 18-building city and lets players try the advanced knight and concurrent party immediately. It keeps its own progress, can be reset, and leaves the regular three-building start intact.
 
+### The homeward fleet • 归航之夜
+
+The harbor has been keeping its winter lamps lit for a fleet lost in a single moment of time. A returned ship's bell gives the knight a way to find the missing sailors. The campaign ends when the player breaks the watch over the clock, brings the fleet home and sees what changed on the quay. Keep the city playable afterwards. Make the last scene replayable without paying out the first victory twice.
+
+- Keep the knight's first action, the forge and the running expedition available from the first morning. Let the player open an illustrated sea chart to see the six locations, read recovered entries and navigate to a specific unfinished objective. Do not require reading, daily rewards or waiting for a real-world date.
+- Connect each system to the main campaign. Expand the council hall, launch a customizable flagship from a dedicated berth, and sail past the breakwater with an engraved blade. In battle, choose when to spend a loaded signal. Each of the four 2D routes calls a different crew action. Victories recharge the signal while the player is fighting.
+- Return to the first three islands in exploration mode. In each region, recover one part of the missing ship's bell. Read the chart to find two beacons, seek help at optional rooms and fight for the relic in the vault. Preserve quick rematches at the gate.
+- Give the last guardian its own observatory, mechanical movements, readable attacks, two distinct shield breaks and a final stand. Keep a viable route for players who want a little help. Let players replay victories at higher difficulty.
+- After the homecoming, allow repeat voyages with a choice of encounters, hazards, temporary powers, a limited number of attempts and lasting rewards. Show the risk before a player sets sail. A voyage can be suspended between encounters without suspending the independent town.
+- Keep completed cities, gear and older characters. The campaign should be completable from a fresh profile using the shipped controls, without importing a demonstration save or modifying time.
+
 ### Visual and interaction goals
 
 - Allow the player to inspect a boss before committing to combat and enlarge the running party view. Keep the progress clock shared across the regular view, the expanded view and the inset.

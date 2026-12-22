@@ -2,6 +2,9 @@
 
 ## Frost Harbor
 
+- The fleet's chart is an engraved, ink-blue illustrated atlas. Lighthouse gold identifies the current harbor and available destination. Use a readable chapter name, a short human voice from the fleet and one next action. Keep the old world visible while playing.
+- Carry a six-spoke brass mechanism, luminous violet enamel and ivory dial marks from the chart into the final observatory. Separate warm warning shapes from cyan aid and indicate danger in words as well. Model the flagship in the same worn wood, colored canvas, brass and lamplight as the docks.
+
 - Distinguish actual deposits from the one-hour forecast. Keep the trade column adjacent to the total and label it as included. Use the same route art on the party view and forecast. In the showcase, the rust-colored entrance opens an optional guide and a reversible character preview.
 - Lay out the districts north to south, preserving the actual east and west blocks. Teal links indicate current supply bonuses. Gold outlines identify the two parcels in a proposal. Signed differences and the confirmation label communicate the change alongside color.
 - Keep the same inspection controls on the four two-sided boss medals. Use each guardian's portrait for its tab and show current and next damage values with the victory milestones. In the inventory, display trial changes before the confirmation buttons and keep the dismantling receipt separate.
