@@ -2017,6 +2017,7 @@ Art.warrior = (() => {
     else if (!hero && zone === 0) axe(item, p);
     else if (zone === 1) (boss ? hammer : cleaver)(item, p);
     else blade(item, p);
+    if (hasShield && held.honor) Art.insignia.shield(item, held);
     if (stand === 0 || stand === 9) return item.bake();
     if (stand === 5) {
       Art.attire.shoulders(f, p, d);
@@ -2118,6 +2119,7 @@ Art.warrior = (() => {
         A.belt(model, p);
         break;
       case 8:
+        if (p.honor) Art.insignia.sails(model, p)(0.62, 0);
         model.add(mantle(p.cloth, p.border, false, true, p.skin));
         model.rotation.y = pi;
         break;
@@ -2189,6 +2191,7 @@ Art.warrior = (() => {
           : alloy([0x4a5148, 0x44373b, 0x4d657a][zone]),
     };
     const kit = hero ? Art.attire.parts(p, equip) : null;
+    if (kit && variant.regalia?.badges) Art.insignia.bind(kit, variant.regalia);
     if (kit && studio && Number.isInteger(variant.part)) return fitting(kit, variant.part);
     const actor = new T.Group(),
       body = new T.Group(),
@@ -2209,6 +2212,7 @@ Art.warrior = (() => {
       hero || boss,
       kit?.[8].skin,
     );
+    const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     actor.add(body, Art.shadow(1.98, 1.41, 0.86));
@@ -2352,6 +2356,7 @@ Art.warrior = (() => {
         for (const arm of arms) arm.fist.quaternion.copy(arm.weapon.quaternion);
       }
       armorMotion?.(unit, t);
+      sails?.(t, run);
       if (!hero) Art.plates.pose(actor, unit);
       updateMesh();
     };

@@ -3,7 +3,7 @@
 // damage rolls or settlement are computed by the panel.
 const FrostDefense = (() => {
   const W = FrostBastion;
-  const state = () => ({ rank: 1, id: -1, kind: -1, quote: null });
+  const state = () => ({ rank: 1, id: -1, kind: -1, quote: null, look: null, angle: 0.204 });
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"];
   const paths = [
     "M5 27L25 7M8 13C13 14 17 18 19 24M4 10L10 12L20 22L22 28M4 10L6 26L22 28M20 6L27 5L26 12M4 23L9 28",
@@ -18,6 +18,7 @@ const FrostDefense = (() => {
   function open(g, ui, rank) {
     const recommended = W.fronts.filter((_, i) => W.available(g.s, i + 1)).length;
     Object.assign(ui, state(), { rank: W.fronts[rank - 1] ? rank : Math.max(1, recommended) });
+    if (rank === "honors") fit(ui, g.s.bastion);
   }
   function front(g, ui, { title, btn }) {
     const s = g.s,
@@ -60,8 +61,9 @@ const FrostDefense = (() => {
       })
       .join("");
     const stage = `<section class="wall-paint">
+        ${btn("wallHonors", "战功甲饰　" + o.wins.filter(Boolean).length + " / " + W.prizes.length + "　›", "wall-medals")}
         <div><span>第 ${r} 阶　 /　推荐 Lv.${front.lv}</span><h2>${front.name}</h2>
-        <small>${wins ? `守城 ${wins} 次　·　最佳总耐久 ${(o.best[r - 1] / 10).toFixed(1)}%` : "首次守住外闸，多得 2 枚铜螺"}</small></div>
+        <small>${wins ? `胜 ${wins} 次　·　三闸全守 ${o.intact[r - 1]} 次　·　最佳耐久 ${(o.best[r - 1] / 10).toFixed(1)}%` : "首胜解锁「" + W.prizes[r - 1][0] + "」并多得 2 枚铜螺"}</small></div>
       </section>`;
     title(
       "霜港外闸　·　城防议事",
@@ -142,8 +144,63 @@ const FrostDefense = (() => {
     );
     view.preview(document.querySelector("#blueprint"), { battery: k, tier: preview });
   }
+  function honors(g, view, ui, { title, btn, detailTools }) {
+    const s = g.s,
+      o = s.bastion;
+    const { badges, patina } = ui.look;
+    const earned = W.unlocked(o),
+      locked = badges & ~earned;
+    const dirty = badges !== o.badges || patina !== o.patina;
+    const panels = W.prizes
+      .map(([name, slot], i) => {
+        const active = !!(badges & (1 << i)),
+          won = !!o.wins[i];
+        const hint = won ? "已解锁" : "首胜解锁";
+        return `<button data-act="wallPiece:${i}" class="${active ? "active" : ""} ${won ? "earned" : ""}" aria-pressed="${active}" title="第 ${i + 1} 阶 · ${W.fronts[i].name}　${hint}">
+       <i>${numerals[i]}</i><span>${name}<small>${Frost.slots[slot]}　·　${won ? "已获得" : W.fronts[i].name}</small></span>
+       <b aria-hidden="true">${active ? "✓" : ""}</b></button>`;
+      })
+      .join("");
+    const finishes = W.finishes
+      .map(
+        (name, i) =>
+          `<button data-act="wallTint:${i}" aria-pressed="${patina === i}" class="${patina === i ? "active" : ""}"><i></i>${name}</button>`,
+      )
+      .join("");
+    const hint = locked
+      ? "仅供试穿。首胜对应阶次即可解锁，点选甲饰可以取下。"
+      : dirty
+        ? "保存后可随配装方案切换。甲饰不改变装备属性。"
+        : "当前造型。选择任意甲饰试穿，战功由各阶首胜获得。";
+    title(
+      "霜港外闸　·　战功甲饰",
+      `<div class="wall-fitting wall-honors">
+      <nav>${btn("wallShow", "整套预览")}${btn("wallEarned", "试穿已解锁", "", !earned)}${btn("wallClear", "卸下全部", "", !badges)}${btn("wallBack", "返回布防")}</nav>
+      <div class="display-case wall-model">
+        <section class="showpiece">${detailTools}
+          <canvas id="blueprint" tabindex="0" width="994" height="1006" aria-label="骑士甲饰预览，拖动旋转，滚轮缩放"></canvas>
+          <div class="rotate">${btn("spin:-1", "↶")}${btn("wallTurn", "转身 180°")}${btn("spin:1", "↷")}</div>
+        </section>
+        <article>
+         <div class="wall-line"><h3>守潮者　<em>${dirty ? "试穿" : "当前"}</em></h3><strong>已解锁　${o.wins.filter(Boolean).length} / ${W.prizes.length}</strong></div>
+         <div class="wall-pieces">${panels}</div>
+         <div class="wall-finishes">${finishes}</div>
+         <small class="${locked ? "warning" : ""}">${hint}</small>
+         <div class="pair">${btn("wallUndo", "恢复原样", "", !dirty)}${btn("wallWear", "保存甲饰", "primary", !!locked || !dirty)}</div>
+        </article>
+      </div></div>`,
+      true,
+    );
+    view.preview(document.querySelector("#blueprint"), null, s.equip, { ...s.tide, ...ui.look }, ui.angle);
+  }
+  function fit(ui, o) {
+    ui.id = -2;
+    ui.angle = 0.204;
+    ui.look = { badges: o.badges, patina: o.patina };
+  }
   function panel(g, view, ui, h) {
-    if (ui.id < 0) front(g, ui, h);
+    if (ui.id === -2) honors(g, view, ui, h);
+    else if (ui.id < 0) front(g, ui, h);
     else works(g, view, ui, h);
   }
   function act(g, ui, cmd, n, h) {
@@ -154,6 +211,36 @@ const FrostDefense = (() => {
       ui.kind = o.kinds[id] ?? -1;
       ui.quote = null;
     };
+    if (cmd === "wallHonors" || (ui.id === -2 && cmd === "wallUndo")) {
+      fit(ui, o);
+      return false;
+    }
+    if (ui.id === -2 && cmd !== "wallBack") {
+      const look = ui.look;
+      switch (cmd) {
+        case "wallPiece":
+          if (W.prizes[n]) look.badges ^= 1 << n;
+          break;
+        case "wallTint":
+          if (W.finishes[n]) look.patina = n;
+          break;
+        case "wallShow":
+          look.badges = (1 << W.prizes.length) - 1;
+          break;
+        case "wallEarned":
+          look.badges = W.unlocked(o);
+          break;
+        case "wallClear":
+          look.badges = 0;
+          break;
+        case "wallWear":
+          if (!W.wear(g, look.badges, look.patina)) return false;
+          h.say(look.badges ? "守潮者甲饰已佩戴" : "已卸下战功甲饰");
+          h.chime();
+          return true;
+      }
+      return false;
+    }
     switch (cmd) {
       case "wallRank":
         if (W.fronts[n - 1]) ui.rank = n;
@@ -228,7 +315,13 @@ const FrostDefense = (() => {
     const score = s.settled
       ? `<b>铜螺 +${s.award}　·　总耐久 ${(s.record / 10).toFixed(1)}%${s.newBest ? "　新纪录" : ""}</b>`
       : "";
-    return `<div class="wall-recap">${score}
+    const i = g.rank - 1,
+      o = g.s.bastion;
+    const reward =
+      s.settled && o.wins[i] === 1
+        ? `<strong>首胜解锁　${W.prizes[i][0]}　·　回城布防后打开「战功甲饰」</strong>`
+        : "";
+    return `<div class="wall-recap">${score}${reward}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;
   }
   return { state, open, panel, act, hud, recap };

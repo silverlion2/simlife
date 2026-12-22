@@ -56,6 +56,15 @@ const FrostBastion = (() => {
     { name: "沉船舰队", need: "击败司辰者", hp: 9.8, force: 1.92, lv: 11 },
     { name: "不沉之夜", need: "完成归航之夜", hp: 15.21, force: 2.29, lv: 14 },
   ];
+  const prizes = [
+    ["锯潮肩甲", 5],
+    ["螺旋战冠", 4],
+    ["破浪盾徽", 9],
+    ["赤礁胫鳍", 11],
+    ["镇港胸铠", 1],
+    ["归航背帆", 8],
+  ];
+  const finishes = ["鎏金", "海蓝", "珊瑚", "沿用装备"];
   const zero = () => fronts.map(() => 0);
   const initial = () => ({
     version: 1,
@@ -63,7 +72,10 @@ const FrostBastion = (() => {
     tiers: [1, 1, 1],
     wins: zero(),
     best: zero(),
+    intact: zero(),
     shells: 0,
+    badges: 0,
+    patina: 0,
   });
   const int = (n, hi, lo = 0) => Number.isInteger(n) && n >= lo && n <= hi;
   const list = (a, n, max, min = 0) => Array.isArray(a) && a.length === n && a.every((x) => int(x, max, min));
@@ -71,6 +83,16 @@ const FrostBastion = (() => {
     int(r, fronts.length, 1) &&
     s.buildings[0].level >= 2 &&
     !![s.wins[0], s.wins[1], s.wins[2], s.tide.kills, s.saga.wins, s.saga.ending][r - 1];
+  const unlocked = (o) => o.wins.reduce((mask, n, i) => (n ? mask | (1 << i) : mask), 0);
+  const wearable = (o, badges, patina) =>
+    int(badges, (1 << prizes.length) - 1) && !(badges & ~unlocked(o)) && int(patina, finishes.length - 1);
+  function wear(g, badges, patina) {
+    const o = g.s.bastion;
+    if (!g.town || !wearable(o, badges, patina) || (o.badges === badges && o.patina === patina)) return false;
+    o.badges = badges;
+    o.patina = patina;
+    return true;
+  }
   function valid(s) {
     const o = s.bastion;
     if (
@@ -80,6 +102,9 @@ const FrostBastion = (() => {
       !list(o.tiers, 3, 4, 1) ||
       !list(o.wins, fronts.length, cap) ||
       !list(o.best, fronts.length, 1000) ||
+      !list(o.intact, fronts.length, cap) ||
+      o.intact.some((n, i) => n > o.wins[i]) ||
+      !wearable(o, o.badges, o.patina) ||
       !int(o.shells, cap)
     )
       return false;
@@ -232,6 +257,7 @@ const FrostBastion = (() => {
     );
     s.newBest = s.record > o.best[r];
     s.award = g.rank + (s.broken ? 0 : 1) + (o.wins[r] ? 0 : 2);
+    if (!s.broken) o.intact[r] = Math.min(cap, o.intact[r] + 1);
     o.wins[r] = Math.min(cap, o.wins[r] + 1);
     o.best[r] = Math.max(o.best[r], s.record);
     o.shells = Math.min(cap, o.shells + s.award);
@@ -557,6 +583,11 @@ const FrostBastion = (() => {
     fronts,
     moves,
     engines,
+    prizes,
+    finishes,
+    unlocked,
+    wearable,
+    wear,
     initial,
     valid,
     available,

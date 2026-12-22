@@ -4,6 +4,7 @@
 const FrostKits = (() => {
   const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const L = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
+  const W = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const count = 3,
     capacity = 72,
@@ -35,6 +36,7 @@ const FrostKits = (() => {
       D.refund(p) <= s.points + D.refund(s) &&
       (p.sigil === -1 || (ok(p.sigil, 3) && (p.sigil === 3 ? s.tide.kills > 0 : s.wins[p.sigil] > 0))) &&
       (p.poses === undefined || !!L.grid(s.lattice.ranks, p.poses)) &&
+      ((p.badges === undefined && p.patina === undefined) || W.wearable(s.bastion, p.badges, p.patina)) &&
       ok(p.style, 2)
     );
   }
@@ -88,6 +90,8 @@ const FrostKits = (() => {
       discipline: branches(s.discipline),
       sigil: s.sigil,
       style: s.tide.style,
+      badges: s.bastion.badges,
+      patina: s.bastion.patina,
     };
     return planOK(s, p) && mark(g, i, p);
   }
@@ -126,6 +130,8 @@ const FrostKits = (() => {
       discipline = full ? p.discipline : s.discipline;
     const training = full ? p.training : s.arsenal.points;
     const next = { talents, discipline, equip };
+    const badges = p.badges ?? s.bastion.badges,
+      patina = p.patina ?? s.bastion.patina;
     const poses = full && p.poses ? p.poses : s.lattice.poses;
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
@@ -141,6 +147,8 @@ const FrostKits = (() => {
       looks ||
       p.sigil !== s.sigil ||
       p.style !== s.tide.style ||
+      badges !== s.bastion.badges ||
+      patina !== s.bastion.patina ||
       !L.same(s.lattice.poses, poses) ||
       changed(s.arsenal.points, training) ||
       changed(s.talents, talents) ||
@@ -160,7 +168,7 @@ const FrostKits = (() => {
       items,
       looks,
       differs,
-      tide: { ...s.tide, style: p.style },
+      tide: { ...s.tide, style: p.style, badges, patina },
       poses,
       stat: g.assess(equip, training, poses),
     };
@@ -182,6 +190,8 @@ const FrostKits = (() => {
     s.discipline = branches(v.discipline);
     s.points = v.free;
     s.tide.style = v.tide.style;
+    s.bastion.badges = v.tide.badges;
+    s.bastion.patina = v.tide.patina;
     s.sigil = v.p.sigil;
     g.home();
     return true;

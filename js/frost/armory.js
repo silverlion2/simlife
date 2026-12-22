@@ -105,7 +105,7 @@ const FrostArmory = (() => {
         <p>${slot ? name + " · 保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
         ${dirty && slot === 0 ? FrostLoot.changes(g, preview) : ""}
         <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", "保存造型", "primary", !dirty || !g.town)}</div>
-        <small>${g.town ? "造型与染色免费，保存后随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>
+        ${g.town && !dirty && g.s.bastion.wins[0] ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${g.town ? "造型与染色免费，保存后随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>`}
       </div>
     </div>`;
   }

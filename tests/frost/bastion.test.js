@@ -309,3 +309,49 @@ test("a real opening campaign can survive the siege. The same unstaffed line fal
   assert(s.bastion.shells > 0);
   assert.deepEqual(reload(s), s);
 });
+
+test("victory unlocks one ornament. Previews never earn cosmetics and stored looks recheck rank", () => {
+  const K = require("../../js/frost/kits");
+  const g = city(),
+    s = g.s,
+    o = s.bastion;
+  assert(!W.wear(g, 1, 0));
+  assert(!W.wear(g, 0, 4));
+  assert(!W.wear(g, -1, 0));
+  assert(g.enter(5));
+  assert(!W.wear(g, 0, 2));
+  wave(g, 3);
+  for (const e of g.enemies) g.hit(e, 1e6);
+  march(g, 2);
+  assert.equal(o.intact[0], 1);
+  assert.equal(W.unlocked(o), 1);
+  assert(!W.wear(g, 1, 2));
+  g.home();
+  const stats = g.attributes;
+  assert(W.wear(g, 1, 2));
+  assert(!W.wear(g, 2, 2));
+  assert.deepEqual(g.attributes, stats);
+  assert(K.save(g, 0, "守门人"));
+  assert(W.wear(g, 0, 3));
+  const plan = K.preview(g, 0, false);
+  assert(plan.differs);
+  assert.equal(plan.tide.badges, 1);
+  assert(K.apply(g, 0, false));
+  assert.equal(s.bastion.badges, 1);
+  assert.equal(s.bastion.patina, 2);
+  assert.deepEqual(reload(s), s);
+  const fake = structuredClone(s);
+  fake.kits.plans[0].badges = 63;
+  assert.throws(() => reload(fake), /存档格式/);
+  fake.kits.plans[0].badges = 1;
+  fake.bastion.badges = 6;
+  assert.throws(() => reload(fake), /存档格式/);
+  fake.bastion.badges = 1;
+  fake.bastion.intact[0] = 2;
+  assert.throws(() => reload(fake), /存档格式/);
+  const old = structuredClone(s);
+  for (const k of ["badges", "patina", "intact"]) delete old.bastion[k];
+  delete old.kits.plans[0].badges;
+  delete old.kits.plans[0].patina;
+  assert.equal(reload(old).bastion.badges, 0);
+});

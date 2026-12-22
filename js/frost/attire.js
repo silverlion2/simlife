@@ -333,6 +333,7 @@ Art.attire = (() => {
   }
 
   function helmet(f, p) {
+    if (p.honor) return Art.insignia.crown(f, p);
     const { skin, edge, gem, steel, panel } = p;
     if (skin === 1) {
       for (const s of both) {
@@ -543,9 +544,11 @@ Art.attire = (() => {
       brooch(f, edge, gem, 0, 1.419, 0.348, 0.091);
     }
     socketMarks(f, p, -0.078, 1.244, 0.294, false);
+    if (p.honor) Art.insignia.coat(f, p);
     mount(root, f);
   }
   function shoulders(f, p, d) {
+    if (p.honor) return Art.insignia.shoulder(f, p, d);
     const { edge, steel, skin, cloth, panel, gem } = p;
     if (skin === 0) return;
     if (skin === 1) {
@@ -901,6 +904,7 @@ Art.attire = (() => {
     return mount(root, f);
   }
   function stride(f, p, d, boot) {
+    if (!boot && p.honor) Art.insignia.greaves(f, p, d);
     const { edge, steel, skin, gem, panel } = p;
     if (boot) {
       f.turn(

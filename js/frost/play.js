@@ -1366,13 +1366,21 @@
       if (!screen && FrostBastion.call(game)) hud();
       return;
     }
+    if (screen === "bag" && cmd === "honors" && game.town) return show("bastion", "honors");
     if (screen === "bastion" && cmd.startsWith("wall")) {
       if (cmd === "wallGo") {
         if (game.enter(FrostBastion.zone, wall.rank)) changeScene();
         return;
       }
-      if (FrostDefense.act(game, wall, cmd, n, { say, chime })) save();
-      refreshLedger(cmd === "wallSlot" || cmd === "wallBack");
+      if (wall.id === -2 && view.inspection) {
+        if (cmd === "wallTurn") return view.inspection.turn(Math.PI);
+        wall.angle = view.inspection.angle();
+      }
+      if (FrostDefense.act(game, wall, cmd, n, { say, chime })) {
+        if (cmd === "wallWear") view.dress();
+        save();
+      }
+      refreshLedger(cmd === "wallSlot" || cmd === "wallBack" || cmd === "wallHonors");
       return;
     }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {

@@ -21,6 +21,7 @@ const files = [
     "smith",
     "bestiary",
     "attire",
+    "insignia",
     "archer",
     "plates",
     "view",

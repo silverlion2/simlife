@@ -310,7 +310,9 @@ const FrostView = (() => {
     }
     dress() {
       if (this.hero) release(this.hero);
-      this.hero = Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide);
+      this.hero = Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
+        regalia: this.game.s.bastion,
+      });
       this.scene.add(this.hero);
       this.hero.userData.pose(this.game.h, this.t);
       if (this.game.zone >= 3) {
@@ -710,8 +712,9 @@ const FrostView = (() => {
       scene.add(subject, sun, rim, new T.HemisphereLight(0xd6e4ff, 0x6e5154, 1.52));
       return scene;
     }
-    preview(canvas, blueprint, equip = this.game.s.equip, tide = this.game.s.tide) {
+    preview(canvas, blueprint, equip = this.game.s.equip, tide = this.game.s.tide, angle) {
       this.clearStudio();
+      const regalia = tide?.badges === undefined ? this.game.s.bastion : tide;
       const foe = blueprint?.foe;
       const fitting = Number.isInteger(blueprint?.part);
       const figure = !blueprint || fitting,
@@ -741,7 +744,7 @@ const FrostView = (() => {
                       : beacon
                         ? Art.beacon(tide, true)
                         : figure
-                          ? Art.warrior(-1, -1, equip, true, tide, blueprint || {})
+                          ? Art.warrior(-1, -1, equip, true, tide, { ...blueprint, regalia })
                           : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
@@ -829,7 +832,9 @@ const FrostView = (() => {
                     : beacon
                       ? frame.max.y + 2.494
                       : figure
-                        ? 3.488
+                        ? regalia.badges & 32 && !fitting && canvas.id === "mannequin"
+                          ? 3.96
+                          : 3.488
                         : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
@@ -983,6 +988,7 @@ const FrostView = (() => {
       this.inspection = {
         scene,
         detach,
+        angle: () => subject.rotation.y,
         turn: (d) => paint(subject.rotation.y + d),
         study: (sample) => {
           if (!subject.userData.pose || dragging) return;
@@ -1074,7 +1080,7 @@ const FrostView = (() => {
           }
         }
       };
-      paint(initial);
+      paint(angle ?? initial);
     }
     // On portrait screens the lower screen edge can reach behind the camera.
     // Retreat along the view axis, preserving framing, ray picks and fog distance.

@@ -504,3 +504,165 @@
     padding-block: 6px;
   }
 }
+
+/* Fitting the six trophies is independent from the equipment beneath. */
+#content button.wall-medals {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  background: linear-gradient(120deg, #3f291ee8, #141720f2);
+  border-color: #cfa467;
+  color: #ffe7a8;
+  box-shadow: 0 3px 15px #1118;
+  padding: 8px 14px;
+}
+#content button.wall-medals:hover,
+#content button.wardrobe-honors:hover {
+  color: #fff2c1;
+  background: #593c23;
+}
+#content button.wardrobe-honors {
+  margin-top: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  font-size: 13px;
+  color: #f4cc92;
+  border-color: #b5804966;
+}
+.wall-recap strong {
+  display: block;
+  color: #ffd689;
+  margin-top: 6px;
+}
+.wall-honors .wall-line strong {
+  font: 600 14px var(--sans);
+  color: #8fe6c3;
+}
+.wall-honors article {
+  gap: clamp(10px, 1.8vh, 22px);
+}
+.wall-pieces,
+.wall-finishes {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+#content .wall-pieces button {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  padding: clamp(10px, 1.92vh, 21px) 15px;
+  justify-content: flex-start;
+  align-items: center;
+  letter-spacing: 0.036em;
+  background: linear-gradient(112deg, #50362061, transparent 46%), #15181df0;
+  border-color: #866444a8;
+  color: #e3d9be;
+  font-size: 17px;
+}
+#content .wall-pieces button.active {
+  background: linear-gradient(115deg, #7856396b, #39241f77), #212229;
+  color: #ffe5a5;
+  border-color: #d9ae6b;
+  box-shadow: inset 0 0 12px #c5a27424;
+}
+#content .wall-pieces button:hover {
+  border-color: #fff1b6;
+}
+#content .wall-pieces small {
+  font: 13px var(--sans);
+  color: #baa992;
+  margin: 4px 0 0;
+}
+#content .wall-pieces .earned small {
+  color: #92e5ca;
+}
+.wall-pieces i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #d1a76b66;
+  background: radial-gradient(#654932, #190f10);
+  color: #efc782;
+  font: 600 19px Georgia;
+}
+.wall-pieces b {
+  margin-left: auto;
+  font: 700 16px var(--sans);
+  width: 21px;
+  height: 21px;
+  box-shadow: inset 0 1px 8px #03020899;
+  border: 1px solid #817053;
+  color: #ffde92;
+  text-align: center;
+}
+.wall-finishes {
+  grid-template-columns: repeat(4, 1fr);
+}
+#content .wall-finishes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 2px;
+}
+.wall-finishes i {
+  height: 14px;
+  width: 14px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #fce0a0 35%, #136968 50%);
+  box-shadow: 0 0 0 1px #d7bc8e;
+}
+.wall-finishes button:nth-child(2) i {
+  background: linear-gradient(135deg, #e6f1fe 35%, #346bb2 50%);
+}
+.wall-finishes button:nth-child(3) i {
+  background: linear-gradient(135deg, #ffcc8c 35%, #a53822 50%);
+}
+.wall-finishes button:nth-child(4) i {
+  background: conic-gradient(#c7cbe0, #8dbabb, #e6b26d, #be3e2c, #ccc);
+}
+#content .wall-honors .rotate button[data-act="wallTurn"] {
+  width: auto;
+  height:32px;
+  white-space:nowrap;
+  border-radius:2px;
+  padding: 0 12px;
+  color: #f6d6a3;
+  font: 14px var(--sans);
+}
+@media (max-height: 740px), (max-width: 1080px) {
+  #content .wall-pieces button {
+    font-size: 15px;
+    padding: 9px 10px;
+    gap: 9px;
+  }
+  .wall-honors article {
+    gap: 10px;
+  }
+  #content .wall-finishes button {
+    font-size: 14px;
+    padding: 8px 2px;
+  }
+  .wall-pieces i {
+    width: 31px;
+    height: 31px;
+    font-size: 17px;
+  }
+  .wall-pieces b {
+    height: 18px;
+    width: 18px;
+    font-size: 14px;
+  }
+  #content .wall-honors article small {
+    font-size: 12px;
+  }
+  #content button.wall-medals {
+    right: 12px;
+    top: 12px;
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+}

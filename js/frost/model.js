@@ -251,6 +251,13 @@ const Frost = (() => {
     arsenal.migrate(s);
     if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
     if (s && typeof s === "object" && s.bastion === undefined) s.bastion = bastion.initial();
+    if (
+      s?.bastion?.version === 1 &&
+      s.bastion.intact === undefined &&
+      s.bastion.patina === undefined &&
+      s.bastion.badges === undefined
+    )
+      Object.assign(s.bastion, { intact: bastion.initial().intact, patina: 0, badges: 0 });
     if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
