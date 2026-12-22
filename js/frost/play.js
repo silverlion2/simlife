@@ -189,6 +189,25 @@
       case "text":
         say(p);
         break;
+      case "pactWind":
+        note([108, 247, 418, 131][p.id], [223, 501, 1398, 79][p.id], p.craft.max, "triangle", 0.049);
+        break;
+      case "pactStrike":
+        note(
+          [290, 305, 1020, 483][p.id],
+          [59, 78, 713, 106][p.id],
+          p.span,
+          p.id === 1 ? "sawtooth" : "triangle",
+          0.061,
+        );
+        if (p.id === 2) note(897, 1384, 0.187, "sine", 0.047, 0.054);
+        break;
+      case "pactGuard":
+        note(351, 619, 0.271, "triangle", 0.063);
+        break;
+      case "pactBurn":
+        note(121, 53, 0.176, "triangle", 0.084);
+        break;
       case "windGate":
         if (p.kind === 2) {
           note(87, 45, p.aim.max * 0.79, "sawtooth", 0.049);
@@ -787,7 +806,11 @@
     if (view.build) buildMode(false);
     changeScene();
     chime();
-    if (advanced) return say("暮星骑士已就绪 · 点无尽试炼挑战海龙", 3700);
+    if (advanced)
+      return say(
+        s.saga.ending ? "守港领主已就绪 · F4 守城　I 换装　P 悬赏" : "暮星骑士已就绪 · 点无尽试炼挑战海龙",
+        3700,
+      );
     say(chosen.idle ? "存档已恢复 · 离线远征 " + chosen.idle + " 战" : "存档已恢复");
   }
   function storePC() {
@@ -897,7 +920,7 @@
         FrostTide.panel(game, view, tidePage, rank, { btn, title, detailTools });
         break;
       case "quarry":
-        FrostBounties.panel(game, view, bounties, { title, btn, detailTools });
+        FrostBounties.panel(game, view, bounties, { title, btn, detailTools, hot });
         break;
       case "camp":
         FrostCamp.panel(game, camp, { title, btn });
@@ -979,6 +1002,7 @@
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
+        <p>按 P 训练小队至 Lv.2，进入「悬赏与战兽」签约。每五战狩猎一只头目。集齐兽印和远征材料，在驯兽场结契。副本中战兽可自动协攻，按 ${hot(14)} 能手动出击。整套配装会记住战兽。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
@@ -1548,6 +1572,11 @@
         FrostChase.cycle(game, view.chase);
         hud();
         return;
+      case "pact":
+        if (screen || game.town || game.result) return;
+        if (!game.pet) say("按 P 进入悬赏与战兽，在驯兽场选择一只战兽。");
+        else if (game.command()) hud();
+        return;
       case "signal":
         if (screen || game.town || game.result) return;
         if (game.dispatch()) hud();
@@ -2000,10 +2029,18 @@
         if (pending) show("restore");
         else say("未找到可用的本地备份");
         return;
+      case "harborKit": {
+        if (!showcase || screen !== "elite" || !pending?.saga.ending || !game.town) return;
+        const trial = new Frost.World(pending);
+        const v = FrostKits.preview(trial, n);
+        if (v?.cost === 0 && FrostKits.apply(trial, n)) elite();
+        return;
+      }
+      case "harborProfile":
       case "elite": {
         if (!showcase || screen !== "journey" || !game.town) return;
         const now = Date.now();
-        pending = Frost.load($("#eliteProfile").textContent, now);
+        pending = Frost.load($(cmd === "elite" ? "#eliteProfile" : "#harborProfile").textContent, now);
         pending.time = now;
         pending.sound = s.sound;
         pending.music = s.music;
@@ -2219,6 +2256,7 @@
         100 * clamp((game.charge + (s.paused ? 0 : s.tick)) / total, 0, 1) + "%";
       call.disabled = !ready;
     }
+    FrostBounties.hud(game, $("#pact"), hot);
     $("#riposte").hidden = game.riposte <= 0;
     if (game.riposte > 0)
       $("#riposte").textContent =
@@ -2680,6 +2718,11 @@
         D.guard(game, cursorPoint());
         return;
       }
+      if (k === "KeyV" && !game.town) {
+        e.preventDefault();
+        if (!e.repeat) act("pact");
+        return;
+      }
       if (k === "KeyX") {
         act("signal");
         return;
@@ -2874,14 +2917,56 @@
          <button data-act="bag">${icon(8)}<span>骑士行装<small>试穿与强化</small></span></button>
       </div>
       ${btn("atlas", "航海图　·　九室遗迹与船坞", "cta")}
-      ${btn("elite", "预览进阶体验　·　三级潮刃", "cta")}
+      <div class="pair tour-start">
+      ${btn("elite", "<span>暮星骑士<small>三级潮刃 · 海龙</small></span>")}
+      ${btn("harborProfile", "<span>守港领主<small>三套配装 · 战兽 · 外闸</small></span>")}
+      </div>
       <small class="center">体验版与正式版的存档相互独立。预览不会替换进度。</small>
     </div>`,
     );
     Expedition.postcard($("#guideArt"), index);
   }
+  function harborPreview(p) {
+    const id = p.quarry.active,
+      partner = FrostQuarry.beasts[id];
+    const choices = p.kits.plans
+      .map((kit, i) => {
+        const beast = kit.bond.active;
+        return `<button data-act="harborKit:${i}" aria-pressed="${id === beast}" class="${id === beast ? "active" : ""}"><canvas data-bond="${beast}" width="174" height="110" aria-hidden="true"></canvas><b>${kit.name}</b><small>${FrostArsenal.weapons[kit.looks[0][0]].name}</small></button>`;
+      })
+      .join("");
+    title(
+      "守港领主　·　选一套配装",
+      `<div class="display-case elite-case harbor-case">
+          <section class="showpiece">${detailTools}
+            <canvas id="mannequin" width="866" height="928" tabindex="0" aria-label="守港领主配装，拖动或使用方向键旋转"></canvas>
+            <div class="rotate">${btn("spin:-1", "↶")}<span>${D.forms[D.weapon(p)].name}　·　${FrostArsenal.dyes[p.equip[8].imprint.dye][0]}</span>${btn("spin:1", "↷")}</div>
+          </section>
+          <section>
+             <h2>骑士 Lv.${p.level}　·　全境守卫</h2>
+             <p class="elite-line">港城 ${p.buildings.length} 栋　·　外闸六阶　·　四只战兽</p>
+             <div class="tour-kits">${choices}</div>
+             <p class="tour-beast"><b>${partner.name} · ${partner.ally}</b>　${partner.help}</p>
+             <p>按 F4 进入外闸。按 ${hot(14)} 指挥战兽，长按 ${hot(7)} 蓄力。回城按 I 切换配装，P 查看悬赏，O 处理城务。</p>
+             <hr>
+             <small>确认后替换当前 Lv.${s.level} 的体验进度，可在「存档管理」撤回上次替换。正式角色不受影响。</small>
+             <div class="pair">${btn("journey", "返回向导")}${btn("applySave", "使用这套配装", "primary")}</div>
+             <p id="fileHint" role="status"></p>
+          </section>
+        </div>`,
+      true,
+    );
+    for (const canvas of el.content.querySelectorAll("canvas[data-bond]"))
+      Expedition.quarry(canvas, +canvas.dataset.bond);
+    view.preview($("#mannequin"), null, p.equip, {
+      ...p.tide,
+      badges: p.bastion.badges,
+      patina: p.bastion.patina,
+    });
+  }
   function elite() {
     if (!showcase || !pending || !game.town) return close();
+    if (pending.saga.ending) return harborPreview(pending);
     const t = pending.tide;
     title(
       "进阶体验 · 暮星骑士",

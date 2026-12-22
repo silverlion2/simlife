@@ -24,9 +24,13 @@ const FrostImpact = (() => {
               ? 74
               : 94;
   const typeFor = (source, zone) =>
-    source === "frost" || source === "iceEcho" || source === "frostGate"
+    source === "frost" || source === "iceEcho" || source === "frostGate" || source === "beastFrost"
       ? 2
-      : source === "meteor" || source === "afterburn" || source === "starFire" || source === "bombGate"
+      : source === "meteor" ||
+          source === "afterburn" ||
+          source === "starFire" ||
+          source === "bombGate" ||
+          source === "beastFire"
         ? 1
         : source === "chain" ||
             source === "discharge" ||
@@ -66,9 +70,11 @@ const FrostImpact = (() => {
       source === "collapse" ||
       source === "meteor" ||
       source === "broadside" ||
+      source === "beastClaw" ||
       combo === 2;
     const muted =
       source.endsWith("Gate") ||
+      source === "beastFire" ||
       source === "gravity" ||
       source === "splash" ||
       source === "starArc" ||

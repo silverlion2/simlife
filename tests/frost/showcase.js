@@ -72,6 +72,7 @@ async function main() {
     assert.equal((await profile(normal)).buildings.length, 3);
     assert.equal(await get(demo), null);
     assert.equal(await page.locator("#showcaseProfile").count(), 0);
+    assert.equal(await page.locator("#harborProfile").count(), 0);
     assert.equal(
       await page.locator("#eliteProfile").count(),
       0,
@@ -173,6 +174,54 @@ async function main() {
     console.log(
       "PASS compact PC guide, expanded armor, preview cancellation, campaign separation and one-step rollback",
     );
+    await escape();
+    await act("journey");
+    await act("harborProfile");
+    await page.screenshot({ path: path.join(out, "harbor-small.png") });
+    assert.equal(await page.getAttribute('[data-act="harborKit:0"]', "aria-pressed"), "true");
+    await act("harborKit:2");
+    assert.match(await page.textContent(".tour-beast"), /霜冠夜枭/);
+    assert.equal((await profile(demo)).quarry.active, -1);
+    await escape();
+    assert.equal((await profile(demo)).level, 9);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await act("harborProfile");
+    await act("harborKit:1");
+    await page.screenshot({ path: path.join(out, "harbor-hunter.png") });
+    assert.equal(await get(normal), protectedSave);
+    await act("applySave");
+    await ready();
+    const lord = await profile(demo);
+    assert.equal(lord.quarry.active, 0);
+    assert.deepEqual(lord.quarry.rank, [3, 3, 3, 3]);
+    assert.equal(lord.equip[0].imprint.skin, 3);
+    assert.equal(lord.buildings.length, 19);
+    assert.equal(lord.bastion.badges, 13);
+    assert(lord.bastion.wins.every(Boolean));
+    assert.equal(lord.kits.plans.length, 3);
+    await open("/tour");
+    assert.equal((await profile(demo)).quarry.active, 0);
+    await act("cancelBuild");
+    await ready();
+    await page.screenshot({ path: path.join(out, "harbor-loaded.png") });
+    await page.keyboard.press("i");
+    await act("tab:5");
+    await act("kitPick:2");
+    assert.match(await page.textContent(".kit-facts"), /霜冠夜枭/);
+    await page.screenshot({ path: path.join(out, "harbor-locker.png") });
+    await act("kitEdit:confirm");
+    await act("kitApply");
+    assert.equal((await profile(demo)).quarry.active, 2);
+    await escape();
+    await escape();
+    await act("backups");
+    await act("undoSave");
+    await act("applySave");
+    await ready();
+    assert.equal((await profile(demo)).level, 9);
+    assert.equal((await profile(demo)).quarry.active, -1);
+    assert.equal(await get(normal), protectedSave);
+    console.log("PASS harbormaster, three loadouts, four beast bonds, camera, cold boot and undo");
     await page.setViewportSize({ width: 1152, height: 720 });
     await open("/");
     const restored = await profile(normal);

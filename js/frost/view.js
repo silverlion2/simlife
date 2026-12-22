@@ -165,6 +165,7 @@ const FrostView = (() => {
         this.mirror = null;
         release(this.scene);
         this.hero = null;
+        this.companion = null;
         this.silhouette = null;
         this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
         this.trees = this.fleet = this.traffic = this.machines = null;
@@ -725,27 +726,29 @@ const FrostView = (() => {
       const vessel = blueprint?.ship > 0;
       const pet = foe?.creature,
         turret = Number.isInteger(blueprint?.battery);
-      const subject = turret
-        ? Art.battery(blueprint.battery, blueprint.tier)
-        : foe?.carapace
-          ? Art.carapace(foe.kind, true)
-          : pet
-            ? Art.creature(pet, true)
-            : foe
-              ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
-              : vessel
-                ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
-                : keeper
-                  ? Art.keeper(true)
-                  : medal
-                    ? Art.signet(blueprint.sigil)
-                    : dragon
-                      ? Art.drake(true)
-                      : beacon
-                        ? Art.beacon(tide, true)
-                        : figure
-                          ? Art.warrior(-1, -1, equip, true, tide, { ...blueprint, regalia })
-                          : Art.house(blueprint);
+      const subject = blueprint?.livery
+        ? FrostFX.companions.actor(blueprint.livery, true)
+        : turret
+          ? Art.battery(blueprint.battery, blueprint.tier)
+          : foe?.carapace
+            ? Art.carapace(foe.kind, true)
+            : pet
+              ? Art.creature(pet, true)
+              : foe
+                ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
+                : vessel
+                  ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
+                  : keeper
+                    ? Art.keeper(true)
+                    : medal
+                      ? Art.signet(blueprint.sigil)
+                      : dragon
+                        ? Art.drake(true)
+                        : beacon
+                          ? Art.beacon(tide, true)
+                          : figure
+                            ? Art.warrior(-1, -1, equip, true, tide, { ...blueprint, regalia })
+                            : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if ((figure && !fitting) || foe)
@@ -1403,6 +1406,7 @@ const FrostView = (() => {
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);
       FrostFX.hunt.event(this, type, p);
+      if (type.startsWith("pact")) FrostFX.companions.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
@@ -1565,6 +1569,7 @@ const FrostView = (() => {
         t,
       );
       this.hero.visible = this.ring.visible = !this.build;
+      FrostFX.companions.draw(this, t);
       if (this.standard) {
         // Keep the rally marker from obscuring characters and floor warnings.
         const pole = this.standard.position;

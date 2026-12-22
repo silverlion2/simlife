@@ -37,6 +37,10 @@ const FrostKits = (() => {
       (p.sigil === -1 || (ok(p.sigil, 3) && (p.sigil === 3 ? s.tide.kills > 0 : s.wins[p.sigil] > 0))) &&
       (p.poses === undefined || !!L.grid(s.lattice.ranks, p.poses)) &&
       ((p.badges === undefined && p.patina === undefined) || W.wearable(s.bastion, p.badges, p.patina)) &&
+      (p.bond === undefined ||
+        (p.bond &&
+          typeof p.bond.auto === "boolean" &&
+          (p.bond.active === -1 || (ok(p.bond.active, 3) && s.quarry.rank[p.bond.active] > 0)))) &&
       ok(p.style, 2)
     );
   }
@@ -92,6 +96,7 @@ const FrostKits = (() => {
       style: s.tide.style,
       badges: s.bastion.badges,
       patina: s.bastion.patina,
+      bond: { active: s.quarry.active, auto: s.quarry.auto },
     };
     return planOK(s, p) && mark(g, i, p);
   }
@@ -133,6 +138,7 @@ const FrostKits = (() => {
     const badges = p.badges ?? s.bastion.badges,
       patina = p.patina ?? s.bastion.patina;
     const poses = full && p.poses ? p.poses : s.lattice.poses;
+    const { active, auto } = full && p.bond ? p.bond : s.quarry;
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
     const fees = [
@@ -149,6 +155,8 @@ const FrostKits = (() => {
       p.style !== s.tide.style ||
       badges !== s.bastion.badges ||
       patina !== s.bastion.patina ||
+      active !== s.quarry.active ||
+      auto !== s.quarry.auto ||
       !L.same(s.lattice.poses, poses) ||
       changed(s.arsenal.points, training) ||
       changed(s.talents, talents) ||
@@ -169,6 +177,7 @@ const FrostKits = (() => {
       looks,
       differs,
       tide: { ...s.tide, style: p.style, badges, patina },
+      bond: { active, auto },
       poses,
       stat: g.assess(equip, training, poses),
     };
@@ -193,6 +202,8 @@ const FrostKits = (() => {
     s.bastion.badges = v.tide.badges;
     s.bastion.patina = v.tide.patina;
     s.sigil = v.p.sigil;
+    s.quarry.active = v.bond.active;
+    s.quarry.auto = v.bond.auto;
     g.home();
     return true;
   }

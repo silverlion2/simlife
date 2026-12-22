@@ -459,6 +459,7 @@ const FrostFencing = (() => {
     g.intro = 0.67;
     g.h.z = 2.55;
     g.h.angle = Math.PI;
+    g.recall();
     const layout = [
       [[0, 0, 0.431]],
       [

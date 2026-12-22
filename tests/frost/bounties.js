@@ -33,7 +33,7 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   await enter("quarry", "huntLevel:2");
   await page.waitForSelector('[data-act="huntSign"]:enabled');
   await check("hunt-signed");
-  await enter("huntStop", "party", "report");
+  await enter("huntStop", "party", "report", "logTab:0");
   assert.match(await page.textContent("#supplyReport"), /棘牙 \+\d/);
   await check("hunt-ledger");
   await enter("$Escape", "quarry", "huntMode:1", "huntQuote:0", "huntCancel", "huntQuote:0");
@@ -48,6 +48,12 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   assert.equal(after.quarry.active, 0);
   assert.equal(await loc("huntTrain:0").count(), 0);
   await check("hunt-friend");
+  await page.setViewportSize({ width: 960, height: 600 });
+  await enter("huntAuto");
+  assert.equal((await save()).quarry.auto, false);
+  await check("hunt-tamed");
+  assert((await fits()) < 2);
+  await enter("huntAuto");
   await enter("huntEquip");
   assert.equal((await save()).quarry.active, -1);
   await enter("huntEquip");
@@ -55,6 +61,44 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   await ready();
   assert.deepEqual((await save()).quarry, after.quarry);
   await check("hunt-town");
+  await enter("$k", "yard", "practiceZone:0", "practiceMode:0", "practiceStart");
+  await ready();
+  await page.waitForSelector("#pact");
+  assert.equal(await page.textContent("#pact kbd"), "V");
+  assert.equal(await page.getAttribute("#pact", "data-casts"), "0");
+  await check("hunt-yard");
+  const hit = () => page.waitForFunction(() => Number(document.getElementById("pact").dataset.hits) > 0);
+  await press("v");
+  await hit();
+  await check("hunt-claw");
+  assert.equal(await page.getAttribute("#pact", "data-casts"), "1");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await enter("$F2");
+  await ready();
+  await enter("$F3");
+  await page.waitForSelector("#stillHud");
+  await enter("$Tab", "$Tab", "$l");
+  assert.match(await page.textContent("#stillTitle"), /荆角猎狼/);
+  await check("hunt-still");
+  await enter("$Escape", "$F2");
+  await ready();
+  await enter("$t", "home");
+  await ready();
+  assert(!(await page.isVisible("#pact")));
+  await enter("$F4", "wallGo");
+  await ready();
+  // Continuous weapon contacts avoid a full lightning wipe before the
+  // companion's wind-up when this character rolls three critical strikes.
+  await press("Tab");
+  await page.keyboard.down("j");
+  await hit();
+  await page.keyboard.up("j");
+  await check("hunt-assist");
+  await enter("$p", "quarry", "huntMode:1");
+  assert(await loc("huntEquip").isDisabled());
+  await enter("$Escape", "$Escape", "$t", "home");
+  await ready();
+  assert.equal((await save()).quarry.active, 0);
   assert.deepEqual(errors, []);
   console.log("PASS PC signed contract, rehearsal, combat, promotion, payment and persistent companion");
 }

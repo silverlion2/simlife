@@ -765,3 +765,219 @@
     min-width: 120px;
   }
 }
+
+.hunt-model p small {
+  display: block;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+.hunt-command {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: 13px/1.55 var(--sans);
+  color: #dccfb6;
+}
+.hunt-command kbd {
+  color: var(--tone);
+  font: 600 14px var(--sans);
+}
+#content .hunt-command button {
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+#content .hunt-command button[aria-pressed="true"] {
+  border-color: #8eb09f;
+  color: #a4f5ca;
+  background: linear-gradient(#23423b, #0c2523);
+}
+#pact {
+  position: absolute;
+  z-index: 2;
+  bottom: 138px;
+  right: 32px;
+  width: 144px;
+  min-height: 57px;
+  padding: 7px 5px 6px 57px;
+  text-align: left;
+  color: var(--hue);
+  background: linear-gradient(107deg, #253337ed, #0d121cf3 73%);
+  border: 1px solid color-mix(in srgb, var(--hue), #9e723b 66%);
+  box-shadow:
+    inset 1px 1px #d8c09c1c,
+    inset 0 0 14px #050207bd,
+    0 3px 12px #0304108a;
+  font: 15px/1.35 var(--serif);
+}
+#signal:not([hidden]) + #pact {
+  bottom: 206px;
+}
+#pact canvas {
+  position: absolute;
+  left: -8px;
+  top: 1px;
+  width: 71px;
+  height: 52px;
+  filter: drop-shadow(0 2px 2px #070a0e);
+}
+#pact kbd {
+  position: absolute;
+  bottom: 0;
+  left: 5px;
+  padding: 0 4px;
+  min-width: 25px;
+  text-align: center;
+  font: 600 14px/20px var(--serif);
+  background: #10131bda;
+  border: 1px solid #bf995b;
+  color: #ffe8ae;
+}
+#pact small {
+  font: 12px var(--sans);
+  display: block;
+  white-space: nowrap;
+  color: #eee5d4;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+#pact:disabled {
+  opacity: 0.92;
+  color: #e2ceb2;
+  filter: saturate(0.67);
+}
+#pact:not(:disabled):hover {
+  border-color: var(--hue);
+  color: #fff;
+}
+#pact i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--hue);
+}
+@media (max-width: 1070px), (max-height: 670px) {
+  #pact {
+    right: 23px;
+    bottom: 103px;
+  }
+  #signal:not([hidden]) + #pact {
+    bottom: 171px;
+  }
+}
+@media (max-width: 1040px), (max-height: 650px) {
+  #content .hunt-command button {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .hunt-command {
+    font-size: 12px;
+  }
+  .hunt-model article {
+    gap: 6px;
+  }
+  .hunt-model p small {
+    margin-top: 2px;
+  }
+}
+
+#content .journey .tour-start {
+  margin: 3px 0 8px;
+}
+#content .journey .tour-start button {
+  min-height: 64px;
+  text-align: center;
+  color: #ecd7ff;
+  background: linear-gradient(115deg, #362748, #231b28);
+  border-color: #836389;
+}
+#content .journey .tour-start button:last-child {
+  color: #ffe2a5;
+  border-color: #a9793d;
+  background: linear-gradient(115deg, #633920, #30201c);
+}
+#content .journey .tour-start button:hover {
+  border-color: #ffda9f;
+  color: #fff;
+}
+#content .journey .tour-start button small {
+  display: block;
+  margin-top: 2px;
+}
+#content .harbor-case .showpiece {
+  background: radial-gradient(ellipse at 50% 50%, #284754, #0b1019 80%);
+}
+#content .harbor-case .elite-line {
+  color: #89decf;
+}
+#content .harbor-case .tour-beast b {
+  color: #ffd69b;
+}
+.tour-kits {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#content .tour-kits button {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 5px 9px;
+  border: 1px solid #706250;
+  background: radial-gradient(ellipse at 50% 40%, #293f4c, #0d131d);
+}
+#content .tour-kits button.active,
+#content .tour-kits button:hover {
+  border-color: #f3c478;
+  background: radial-gradient(ellipse at 50% 40%, #85421e, #271819);
+  color: #ffedc0;
+  box-shadow:
+    inset 0 0 0 2px #100e11,
+    inset 0 0 0 3px #8f5628;
+}
+#content .tour-kits button small {
+  margin: 0;
+  font-size: 13px;
+}
+.tour-kits canvas {
+  width: 100%;
+  height: clamp(42px, 10dvh, 85px);
+  grid-column: 1/-1;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 3px #0008);
+}
+#content .harbor-case hr {
+  margin: 10px 0;
+}
+#content .harbor-case p:empty {
+  display: none;
+}
+@media (max-height: 690px) {
+  #content .journey .tour-start button {
+    min-height: 47px;
+    padding: 4px;
+    font-size: 14px;
+  }
+  #content .journey .tour-start button small {
+    font-size: 12px;
+  }
+  #content .harbor-case p {
+    font-size: 14px;
+    line-height: 1.42;
+    margin: 8px 0;
+  }
+  #content .harbor-case .pair {
+    margin-top: 10px;
+  }
+  #content .harbor-case .tour-kits button {
+    font-size: 14px;
+    gap: 2px;
+  }
+  .tour-kits canvas {
+    height: 46px;
+  }
+}

@@ -56,7 +56,7 @@ const FrostBounties = (() => {
     if (ui.tab) {
       ui.preview = null;
       const foe = i === 3 ? { kind: 0, zone: 5, carapace: true } : { kind: 0, zone: i, creature: i + 1 };
-      view.preview(document.getElementById("blueprint"), { foe });
+      view.preview(document.getElementById("blueprint"), { foe, livery: FrostFX.companions.livery(s, i) });
     } else {
       const trial = {
         ...s,
@@ -134,7 +134,7 @@ const FrostBounties = (() => {
     return `<div class="hunt-halves">${preview}${desc}</div>`;
   }
 
-  function stable(g, ui, { btn, detailTools }) {
+  function stable(g, ui, { btn, detailTools, hot }) {
     const { s } = g,
       a = s.quarry,
       i = ui.index,
@@ -166,11 +166,11 @@ const FrostBounties = (() => {
       <article>
         <div class="hunt-status"><h3>${b.name}　${badge(rank)}</h3><strong>${active ? "出战中" : rank ? "待命" : "野生"}</strong></div>
         <div class="hunt-details"><span data-hunt-wins></span><span data-hunt-best></span></div>
-        <div class="hunt-status"><strong>${b.ally}</strong><span>${rank ? "战兽等级 " + rank + " / 5" : a.rank.some(Boolean) ? "结契后可出战" : "初次结契自动出战"}</span></div>
-        <p>${b.help}</p>
+        <div class="hunt-status"><strong>${b.ally}</strong><span>${rank ? "披风同色 · " + FrostArsenal.dyes[s.equip[8]?.imprint?.dye || 0][0] : a.rank.some(Boolean) ? "结契后可出战" : "初次结契自动出战"}</span></div>
+        <p>${b.help}<small>${holding ? "升阶后 · " : ""}${FrostPartners.describe(i, holding ? rank + 1 : rank)}</small></p>
         ${price}
         <div class="pair">${action}</div>
-        <small>${a.active < 0 ? "还没有战兽出战。" : "同行 · " + H.beasts[a.active].name + " Lv." + a.rank[a.active] + "。"}战兽随行只占一个位置。升级后强度提高，出手更快。</small>
+        ${active ? `<div class="hunt-command"><button data-act="huntAuto" aria-pressed="${a.auto}">${a.auto ? "协攻已开" : "手动出击"}</button><span>${a.auto ? "命中后自动协攻。" : "只听从指令。"}按 <kbd>${hot(14)}</kbd> 主动出击。演武场仅手动。</span></div>` : `<small>${a.active < 0 ? "还没有战兽出战。" : "同行 · " + H.beasts[a.active].name + " Lv." + a.rank[a.active] + "。"}战兽只可带一只，最高可升至 Lv.5。</small>`}
       </article>
     </div>`;
   }
@@ -301,14 +301,53 @@ const FrostBounties = (() => {
         if (ui.order !== n || !H.train(g, i, n)) return false;
         ui.order = -1;
         h.chime();
+        if (a.active === i) g.recall();
         h.say(H.beasts[i].name + " Lv." + a.rank[i]);
+        return true;
+      case "huntAuto":
+        if (a.active !== i || g.result) return false;
+        a.auto = !a.auto;
+        if (g.pet) {
+          g.pet.auto = a.auto;
+          g.pet.intent = 0;
+          g.pet.order = null;
+        }
+        h.say(a.auto ? "战兽会在你命中后出击" : "战兽改为手动出击");
         return true;
       case "huntEquip":
         if (!H.equip(g, a.active === i ? -1 : i)) return false;
+        g.recall();
         h.say(a.active === -1 ? "战兽返回营地" : H.beasts[i].name + "已出战");
         return true;
     }
     return false;
   }
-  return { state, open, panel, refresh, frame, act };
+  function hud(g, button, hot) {
+    const p = g.pet;
+    button.hidden = g.town || !p;
+    if (button.hidden) return;
+    const info = H.beasts[p.id],
+      ready = !p.craft && p.cd <= 0;
+    const mode = g.practice || !p.auto ? "手动" : "协攻";
+    const label = info.name + " Lv." + p.rank + " · " + info.ally + "　" + hot(14) + " · " + mode;
+    if (button.title !== label) {
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.style.setProperty("--hue", info.hue);
+      button.querySelector("b").textContent = info.ally;
+      Expedition.quarry(button.querySelector("canvas"), p.id, [4, 6, 6, 6][p.id]);
+    }
+    button.dataset.casts = String(g.tally.beastCasts);
+    button.dataset.hits = String(g.tally.beastHits);
+    button.disabled = !ready;
+    button.querySelector("small").textContent = p.shield
+      ? "护盾 " + p.shield + " · " + p.expires.toFixed(1) + "秒"
+      : p.craft
+        ? "出击中"
+        : ready
+          ? mode + " · 就绪"
+          : mode + " " + p.cd.toFixed(1) + " 秒";
+    button.querySelector("i").style.width = 100 * (1 - p.cd / p.stats.wait) + "%";
+  }
+  return { state, open, panel, refresh, frame, act, hud };
 })();

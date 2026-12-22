@@ -18,6 +18,7 @@ const FrostPC = (() => {
     "KeyA",
     "KeyS",
     "KeyD",
+    "KeyV",
   ];
   const names = [
     "武器普攻",
@@ -34,6 +35,7 @@ const FrostPC = (() => {
     "向左移动",
     "向下移动",
     "向右移动",
+    "战兽出击",
   ];
   const presets = [
     ["aim", 2],
@@ -66,6 +68,10 @@ const FrostPC = (() => {
   function read(raw) {
     try {
       const p = JSON.parse(raw);
+      // Preserve all mapped actions on devices that already use V for a
+      // different skill. An older layout has at least one free default.
+      if (Array.isArray(p?.keys) && p.keys.length === 14)
+        p.keys.push(["KeyV", ...defaults].find((k) => !p.keys.includes(k)));
       if (
         p.version !== 1 ||
         !Array.isArray(p.keys) ||

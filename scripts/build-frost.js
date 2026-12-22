@@ -39,6 +39,7 @@ const files = [
     "ballistics",
     "quarry",
     "melee",
+    "partners",
     "chase",
     "fencing",
     "kits",
@@ -94,6 +95,7 @@ const files = [
     "starlight",
     "barrage",
     "hunt",
+    "companions",
     "tide-effects",
     "navigation",
     "chronicle",
@@ -167,9 +169,10 @@ function build() {
     "</script>";
   const profile = character("showcaseProfile", campaign());
   const late = character("eliteProfile", campaign.elite());
+  const harbor = character("harborProfile", require("../tests/frost/harbormaster")());
   const showcase = html
     .replace("<title>烬誓 · 霜港", "<title>烬誓 · 霜港繁荣体验")
-    .replace("<body>", () => "<body>\n    " + profile + late);
+    .replace("<body>", () => "<body>\n    " + profile + late + harbor);
   if (!showcase.includes('id="showcaseProfile"')) throw Error("Showcase profile missing");
   fs.writeFileSync(path.join(root, "dist/FrostHarbor-Showcase.html"), showcase);
   console.log("Built dist/frost, dist/FrostHarbor.html and dist/FrostHarbor-Showcase.html");

@@ -901,6 +901,7 @@ Art.carapace = (() => {
       sight = mask(body, false, fine),
       swing = claws(body, fine);
     Art.plates.shellback(actor, body, false);
+    actor.userData.tack = body;
     const vessel = boss ? wreck(body, actor) : null;
     return (u, t, m, pulse, bite, run, crack) => {
       const phase = (u.walk || 0) * 0.976,
@@ -1552,7 +1553,7 @@ Art.carapace = (() => {
       mortar.position.z = 0.334 - 0.282 * bite;
     };
   }
-  function create(kind, studio = false) {
+  function create(kind, studio = false, tack = null) {
     const actor = new T.Group(),
       root = attach(actor);
     const boss = kind === 2,
@@ -1561,6 +1562,7 @@ Art.carapace = (() => {
     const scale = boss ? 1.211 : snail ? 0.659 : 0.494;
     root.scale.setScalar(scale);
     const model = snail ? conch(actor, root, fine) : crab(actor, root, boss, fine);
+    const tackPose = tack?.(actor.userData.tack);
     const shadow = Art.shadow(snail ? 2.38 : 5.74 * scale, snail ? 2.76 : 4.36 * scale, 0.84);
     shadow.position.y = 0.048;
     actor.add(shadow);
@@ -1589,6 +1591,7 @@ Art.carapace = (() => {
       model(u, t, m, pulse, bite, speed, crack);
       shadow.material.opacity = 0.83 * (1 - m.sink);
       Art.plates.pose(actor, u);
+      tackPose?.(t, speed, bite);
       bake();
     };
     actor.userData.pose({ walk: 0 }, 0);

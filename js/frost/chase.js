@@ -128,6 +128,53 @@ const FrostChase = (() => {
       tz: z - c * m.lead - s * m.offset,
     };
   }
+  // Pick an unobstructed three-quarter view once, when changing photo
+  // subjects. The player owns the camera again immediately after that.
+  function portrait(g, target, yaw, radius, height) {
+    const candidates = [g.h, ...g.enemies, ...(g.pet ? [g.pet] : [])].filter(
+      (e) => e !== target && (e === g.pet || e.hp > 0),
+    );
+    const focus = target === g.pet ? 0.44 : target.kind === 2 ? 1.1 : 0.6;
+    const bodies = candidates.map((e) => {
+      const w =
+        e === g.pet
+          ? 0.57
+          : e.kind === 2
+            ? [1.05, 1.19, 1.19, 3.04, 1.8, 2.63][g.zone]
+            : e.creature || e.carapace
+              ? 0.968
+              : 0.739;
+      const h = e === g.pet ? 1.412 : e.kind === 2 ? Math.max(3.44, w * 2.48) : 2.421;
+      return { x: e.x - target.x, z: e.z - target.z, w, h };
+    });
+    let best = { yaw, pitch: 0.205 },
+      least = Infinity;
+    for (const pitch of [0.205, 0.371, 0.58, 0.789]) {
+      const distance = radius * Math.cos(pitch);
+      for (let n = -18; n < 18; n++) {
+        const y = wrap(yaw + (n * Math.PI) / 18);
+        let score =
+          Math.abs(n) * 0.163 + Math.abs(wrap(y - (target.angle || 0))) * 0.546 + (pitch - 0.205) * 4.93;
+        if (score >= least) continue;
+        const s = Math.sin(y),
+          c = Math.cos(y);
+        for (const b of bodies) {
+          const along = s * b.x + c * b.z;
+          if (along < 0.002 || along > distance + b.w) continue;
+          const across = Math.abs(c * b.x - s * b.z);
+          const size = focus * Math.max(0.1, 1 - along / distance);
+          const horizontal = b.w + size - across;
+          const vertical = b.h + size - height - Math.tan(pitch) * along;
+          if (horizontal > 0 && vertical > 0) score += Math.min(1, horizontal) * Math.min(1, vertical) * 13;
+        }
+        if (score < least) {
+          least = score;
+          best = { yaw: y, pitch };
+        }
+      }
+    }
+    return best;
+  }
   // Offscreen indications stay on a HUD-safe ellipse. No perspective
   // division is used here, including for targets directly behind the lens.
   function indicator(m, h, e) {
@@ -137,6 +184,6 @@ const FrostChase = (() => {
       c = Math.cos(m.azimuth);
     return Math.atan2(x * c - z * s, -x * s - z * c);
   }
-  return { prefs, read, state, track, pose, cycle, movement, orbit, refocus, indicator, wrap };
+  return { prefs, read, state, track, pose, cycle, movement, orbit, refocus, indicator, wrap, portrait };
 })();
 if (typeof module !== "undefined") module.exports = FrostChase;

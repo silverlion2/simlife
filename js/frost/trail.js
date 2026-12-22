@@ -429,6 +429,7 @@ const FrostTrail = (() => {
     make,
     nearest,
     inside,
+    line,
     path,
     travel,
     scout,

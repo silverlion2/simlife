@@ -130,3 +130,19 @@ test("stable follow does not ping-pong across equal-distance foes, turn in free 
   assert(!m.follow);
   assert.equal(C.cycle(g, m), null);
 });
+
+test("a photograph finds a clear flank without issuing a camera or unit order", () => {
+  const { g, h } = field();
+  g.enemies.length = 1;
+  const e = g.enemies[0];
+  e.angle = 0;
+  h.x = e.x;
+  h.z = e.z + 1.6;
+  const before = [h.x, h.z, e.x, e.z];
+  const clear = C.portrait(g, e, 0, 4, 1.28);
+  assert(Math.abs(clear.yaw) > 0.62);
+  assert.deepEqual(before, [h.x, h.z, e.x, e.z]);
+  assert(!g.sight && !g.lock && !g.target);
+  h.z = e.z - 1.6;
+  assert.deepEqual(C.portrait(g, e, 0, 4, 1.28), { yaw: 0, pitch: 0.205 });
+});

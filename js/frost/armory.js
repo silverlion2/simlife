@@ -458,6 +458,13 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.beastCasts
+          ? [
+              ["战兽出击 / 命中", log.beastCasts + " / " + log.beastHits],
+              ["战兽伤害", log.beastDamage],
+              ...(log.beastGuard ? [["铁潮抵挡", log.beastGuard]] : []),
+            ]
+          : []),
         ...(log.bursts.some(Boolean)
           ? [
               ["星痕引爆", log.bursts.reduce((x, y) => x + y, 0) + " 次"],

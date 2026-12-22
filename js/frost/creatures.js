@@ -182,6 +182,7 @@ Art.creature = (() => {
     brooch(armor, bronze, wild, 0, -0.427, 0.462, 0.118);
     mount(throat, armor);
     Art.plates.wolf(actor, throat);
+    actor.userData.tack = body;
     face.orb(coat, 0, 0.051, 0.019, 0.714, 0.679, 0.667, -0.079);
     face.orb(rust, 0, 0.038, 0.076, 0.58, 0.496, 0.692, -0.231);
     face.orb(coal, 0, -0.086, 0.372, 0.342, 0.209, 0.574, -0.097);
@@ -504,9 +505,10 @@ Art.creature = (() => {
       }
     };
   }
-  function create(id, studio = false) {
+  function create(id, studio = false, tack = null) {
     const actor = new T.Group();
     const routine = [canine, automaton, raptor][id - 1](actor, studio);
+    const tackPose = tack?.(actor.userData.tack);
     const footprint = Art.shadow(
       ...[
         [1.96, 3.19, 0.875],
@@ -537,6 +539,7 @@ Art.creature = (() => {
       routine({ t, unit, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall });
       footprint.material.opacity = (id === 3 ? 0.52 : 0.817) * (1 - burst * 0.327) * (1 - m.sink);
       Art.plates.pose(actor, unit);
+      tackPose?.(t, speed, burst);
       skin();
     };
     actor.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, hp: 1, max: 1 }, 0);
@@ -813,6 +816,7 @@ Art.creature = (() => {
     }
     const head = mount(frame, visor, 0, 0.089, 0.514);
     Art.plates.spider(actor, chamber, head);
+    actor.userData.tack = chamber;
     const legs = [];
     for (const d of sides)
       for (const n of [-1, 0, 1]) {
@@ -1035,6 +1039,7 @@ Art.creature = (() => {
     leaf(breast, steel, rim, [0, -0.085, 0.557], [0, -0.378, 0.496], 0.078, jewel);
     mount(body, breast);
     Art.plates.owl(actor, body);
+    actor.userData.tack = body;
     // Concave facial disks, nested irises, ear tufts and a hooked brass beak.
     mask.orb(navy, 0, 0, 0, 0.921, 0.869, 0.826);
     for (const d of sides) {

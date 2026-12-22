@@ -84,3 +84,18 @@ test("free aim is independent of movement, tracks the cursor, and clears on canc
   assert.equal(g.art.aim, null);
   assert.equal(h.angle, 0);
 });
+
+test("existing fourteen-key layouts keep V when bound to another action", () => {
+  const old = PC.fresh();
+  old.keys.pop();
+  old.keys[0] = "KeyV";
+  old.meter = 1;
+  const p = PC.read(JSON.stringify(old));
+  assert.deepEqual(p.keys.slice(0, 14), old.keys);
+  assert.equal(p.meter, 1);
+  assert.equal(PC.action(p, "KeyV"), "KeyJ");
+  assert.equal(PC.action(p, "KeyJ"), "KeyV");
+  assert.equal(new Set(p.keys).size, 15);
+  assert(PC.assign(p, 14, "Numpad1"));
+  assert.equal(PC.action(p, "Numpad1"), "KeyV");
+});

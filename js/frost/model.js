@@ -12,6 +12,7 @@ const Frost = (() => {
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
+  const partners = typeof module !== "undefined" ? require("./partners") : FrostPartners;
   const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
@@ -158,6 +159,10 @@ const Frost = (() => {
     chips: 0,
     bursts: [0, 0, 0, 0],
     released: 0,
+    beastDamage: 0,
+    beastCasts: 0,
+    beastGuard: 0,
+    beastHits: 0,
     hits: 0,
     blocked: 0,
     dealt: [0, 0, 0, 0],
@@ -413,6 +418,7 @@ const Frost = (() => {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,flight?:{r:number,left:number}}>} */ shots;
+    /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
     /** @type {null|{mode:number,started:number,elapsed:number,downs:number,resets:number}} */
     practice = null;
@@ -861,6 +867,12 @@ const Frost = (() => {
       return true;
     }
     ration = -1;
+    recall() {
+      this.pet = partners.create(this);
+    }
+    command() {
+      return partners.command(this);
+    }
     home() {
       this.siege = null;
       this.art = fencing.state();
@@ -913,6 +925,7 @@ const Frost = (() => {
       this.lock = this.sight = null;
       this.combo = 0;
       this.move = { x: 0, z: 0 };
+      this.recall();
     }
     clears(zone) {
       if (zone === bastion.zone) return bastion.total(this.s.bastion);
@@ -962,6 +975,7 @@ const Frost = (() => {
       this.trail = trails.make(zone, Math.floor(this.random() * 4294967296) >>> 0);
       this.h.z = trails.span;
       this.h.angle = Math.PI;
+      this.recall();
       this.provisionShip();
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
       return true;
@@ -1000,6 +1014,7 @@ const Frost = (() => {
         this.h.angle = Math.PI;
       }
       this.spawn();
+      this.recall();
       return true;
     }
     spawn() {
@@ -1258,6 +1273,11 @@ const Frost = (() => {
       const dealt = Math.min(n, e.hp);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
+      const assisted = partners.contact(source);
+      if (assisted) {
+        this.tally.beastDamage += dealt;
+        this.tally.beastHits++;
+      } else partners.mark(this, e, source);
       const extra = burst ? Math.round((dealt * burst) / (amount * raw + burst)) : 0;
       this.tally.dealt[school] += dealt - extra;
       if (pulse) {
@@ -1326,7 +1346,7 @@ const Frost = (() => {
         else this.reward(e);
       }
       if (pulse) lattice.burst(this, e, pulse);
-      fencing.contact(this, e, source, amount, crit, combo);
+      if (!assisted) fencing.contact(this, e, source, amount, crit, combo);
     }
     roll(gear, guaranteed = false, seed = 0) {
       return arsenal.decorate(this, gear, guaranteed, seed);
@@ -1502,10 +1522,11 @@ const Frost = (() => {
         if (stats.blockHeal) this.heal(stats.hp * 0.05);
         this.emit("guarded", this.h);
       }
-      const frost = Math.min(n, this.art.barrier);
+      const shell = partners.absorb(this, n);
+      const frost = Math.min(n - shell, this.art.barrier);
       this.art.barrier -= frost;
-      const ward = Math.min(n - frost, this.h.ward);
-      const blocked = frost + ward;
+      const ward = Math.min(n - shell - frost, this.h.ward);
+      const blocked = shell + frost + ward;
       this.h.ward -= ward;
       if (blocked) this.emit("absorb", blocked);
       this.tally.absorbed += blocked;
@@ -1749,6 +1770,7 @@ const Frost = (() => {
           this.moveBy(h, x * n, z * n);
         } else h.walk = 0;
       }
+      partners.step(this, dt);
       if (this.town) return;
       if (this.sight && (this.sight.hp <= 0 || this.sight.shield || !this.enemies.includes(this.sight)))
         this.sight = null;
