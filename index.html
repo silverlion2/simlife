@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="css/armory.css" />
     <link rel="stylesheet" href="css/guild.css" />
     <link rel="stylesheet" href="css/camp.css" />
+    <link rel="stylesheet" href="css/school.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -168,6 +169,12 @@
         <button id="routeChart" data-go="rooms" hidden>遗迹地图 <kbd>M</kbd></button>
         <button id="signal" data-act="signal" hidden><kbd>X</kbd><b></b><small></small><i></i></button>
         <span id="riposte" hidden>反击</span>
+        <section id="drillScore" aria-label="对练记录" hidden>
+          <strong></strong><b></b>
+          <dl></dl>
+          <button data-act="practiceReset">重新对练 <kbd>Z</kbd></button>
+          <button data-go="leave">结束 <kbd>T</kbd></button>
+        </section>
         <button id="expedition" data-go="party">
           <canvas id="postcard" width="480" height="192" aria-hidden="true"></canvas>
           <canvas id="mini" width="480" height="165" hidden></canvas>
@@ -179,6 +186,11 @@
           <i></i>
         </button>
         <section id="actions">
+          <div id="martial" hidden>
+            <button id="brace" data-steel="guard" title="举盾架挡，前 0.18 秒成功可反击"><kbd>Shift</kbd> <b>架挡</b> <span></span></button>
+            <div id="fervor"><i></i><b></b></div>
+            <button id="wind" data-steel="wind"><kbd>L</kbd> <b></b> <span></span></button>
+          </div>
           <div id="skills"></div>
           <div id="xp"><i></i></div>
         </section>
@@ -256,6 +268,7 @@
     <script src="js/frost/arsenal.js"></script>
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/company.js"></script>
+    <script src="js/frost/fencing.js"></script>
     <script src="js/frost/model.js"></script>
     <script src="js/frost/vault.js"></script>
     <script src="js/frost/art.js"></script>
@@ -280,6 +293,7 @@
     <script src="js/frost/tide-effects.js"></script>
     <script src="js/frost/astral.js"></script>
     <script src="js/frost/contact.js"></script>
+    <script src="js/frost/blades.js"></script>
     <script src="js/frost/sigils.js"></script>
     <script src="js/frost/view.js"></script>
     <script src="js/frost/party.js"></script>
@@ -291,6 +305,7 @@
     <script src="js/frost/district.js"></script>
     <script src="js/frost/guild.js"></script>
     <script src="js/frost/camp.js"></script>
+    <script src="js/frost/school.js"></script>
     <script src="js/frost/loot.js"></script>
     <script src="js/frost/armory.js"></script>
     <script src="js/frost/music.js"></script>

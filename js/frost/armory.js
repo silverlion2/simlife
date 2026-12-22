@@ -131,7 +131,7 @@ const FrostArmory = (() => {
       a = g.attributes,
       m = a.m,
       points = A.free(s),
-      sample = A.estimate(a, s.talents[0]);
+      sample = A.estimate(a, FrostFencing.preview(s));
     const mult = (n) => trim(n * 100) + "%";
     const bonus = (n) => "+" + trim(n) + "%";
     const statsGroup = (title, entries) =>
@@ -139,7 +139,7 @@ const FrostArmory = (() => {
     const matchups = Frost.zones
       .map(
         (z, i) =>
-          `<tr><th>${z.name}</th><td>${A.estimate(a, s.talents[0], i, 2).dps}</td>${[0, 1, 2, 3]
+          `<tr><th>${z.name}</th><td>${A.estimate(a, FrostFencing.preview(s), i, 2).dps}</td>${[0, 1, 2, 3]
             .map((j) => {
               const value = A.resistance(i, { kind: 2 }, j);
               return `<td class="${value > 0 ? "down" : value < 0 ? "up" : ""}">${value}%</td>`;
@@ -309,7 +309,7 @@ const FrostArmory = (() => {
       worn[slot] = { ...active, imprint: { ...A.profile(active), ...state.style } };
     }
     const stat = g.assess(worn);
-    const skill = A.estimate(stat, s.talents[0]);
+    const skill = A.estimate(stat, FrostFencing.preview(s));
     const label = bagItem
       ? "试穿预览"
       : tab === 0 && state.style
@@ -407,6 +407,7 @@ const FrostArmory = (() => {
         ["格挡次数", log.blocked],
         ["护盾吸收", log.absorbed],
         ["实际恢复", log.healed],
+        ["武技 / 架反", g.art.strikes + " / " + g.art.parried],
       ]
         .map(stats)
         .join("")}</div></div>

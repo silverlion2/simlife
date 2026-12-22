@@ -1,0 +1,158 @@
+"use strict";
+// The knight's skill book and drill hall share the current build, including
+// inscriptions, food, banners and weapon shape. The yard never writes a score
+// or an inventory reward to the player's save.
+const FrostSchool = (() => {
+  const D = FrostFencing,
+    { skills, zones } = Frost;
+  const state = () => ({ skill: 0, zone: 0, mode: 0 });
+  const fmt = (n) => Number(n.toFixed(2));
+  const colors = ["#ffbf63", "#88e4ff", "#ff9755", "#d2a4fc"];
+  function raid(g) {
+    const f = D.forms[D.weapon(g.s)];
+    return `<div class="maneuvers" style="--hue:${f.color}">
+       <div><kbd>L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
+       <small>${f.detail}消耗 ${D.cost} 战意，冷却 ${fmt(f.cool * g.attributes.cooldown)} 秒。</small></span></div>
+       <div><kbd>Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。背袭和地面攻击需疾步闪避。</small></span></div>
+    </div>`;
+  }
+  function book(g, u, { title, btn, icon }) {
+    const s = g.s,
+      d = s.discipline,
+      focus = u.skill,
+      active = skills[focus],
+      path = d.path[focus];
+    const skillTabs = skills
+      .slice(0, 4)
+      .map((sk, i) => {
+        const branch = D.variant(s, i);
+        const rank = s.talents[i],
+          level = d.master[i];
+        const disabled = !s.points || level >= D.masterLimit;
+        const learned = rank === 8 ? "精通 " + level : "等级 " + rank;
+        const select = btn(
+          "skillTab:" + i,
+          `${icon(i + 1)}<span><b>${sk.name} <kbd>${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
+          i === focus ? "active" : "",
+        );
+        const next = rank < 8 ? "+16%" : "+3%";
+        const plus = btn(
+          "learn:" + i,
+          `<span aria-label="升级${sk.name}">＋</span><small>${level >= D.masterLimit ? "已满" : next}</small>`,
+          "drill-plus",
+          disabled,
+        );
+        return `<div style="--hue:${colors[i]}">${select}${plus}</div>`;
+      })
+      .join("");
+    const base = `<div class="study-intro"><div><h3>${active.name}　·　${D.variant(s, focus)?.[0] || "原式"}</h3>
+      <small>${fmt(g.cooldown(focus))} 秒冷却　·　${active.cost} 魔力　·　伤害 +${Math.round((D.strength(s, focus) - 1) * 100)}%</small></div>
+      ${btn("skillPath:0", "恢复原式", "", !path || !g.town)}</div>
+      <p>${active.desc}</p>`;
+    const selection = D.schools[focus]
+      .map(([name, hint], j) => {
+        const ready = s.talents[focus] >= D.reaches[j],
+          wear = path === j + 1;
+        return btn(
+          "skillPath:" + (j + 1),
+          `<b>${name}</b><span>${hint}</span><em>${wear ? "已选" : !ready ? D.reaches[j] + " 级" : g.town ? "选用" : "回城"}</em>`,
+          wear ? "active" : "",
+          !ready || !g.town || wear,
+        );
+      })
+      .join("");
+    title(
+      "骑士战技",
+      `<section class="academy" style="--hue:${colors[focus]}">
+      <div class="study-tools"><span>可用技能点　<strong>${s.points}</strong></span>
+      ${btn("unlearn", "洗点 · 45 金币", "", !g.town || !D.refund(s) || s.stock[4] < 45)}
+      ${btn("codex", "敌人图鉴　Y")}
+      ${btn("sigils", "战印 · " + (Frost.sigils[s.sigil]?.name || "未佩戴"), "sigil-link")}
+      ${btn("yard", "进入演武场", "primary", !g.town)}</div>
+      <div class="study-grid">
+        <div class="study-skills">${skillTabs}</div>
+        <section class="study-panel">${base}<div class="study-path">${selection}</div></section>
+      </div>
+      <small class="study-note">${g.town ? "在城内可自由更换已解锁分支，每招可选一种。" : "战斗中可以升级，回城后再切换分支或洗点。"}技能升至 8 级后可再投入 18 点精通，每点增伤 3%。</small>
+      ${raid(g)}
+      <div class="study-keys"><span>空格　疾步 · 冷却 ${fmt(g.cooldown(4))} 秒</span><span>命中、架挡、精准闪避可积攒战意</span><span>F　血瓶 × ${g.h.pots}</span></div>
+    </section>`,
+      true,
+    );
+  }
+  function yard(g, u, { title, btn, portrait }) {
+    const z = u.zone,
+      s = g.s;
+    const zonesBar = zones
+      .slice(0, 3)
+      .map((area, i) => btn("practiceZone:" + i, area.name, i === z ? "active" : "", !!i && !s.wins[i - 1]))
+      .join("");
+    const scenarios = D.drills
+      .map(([label, text], i) => {
+        const closed = i === 3 && !s.wins[z];
+        return btn(
+          "practiceMode:" + i,
+          `<b>${label}</b><small>${text}</small>`,
+          u.mode === i ? "active" : "",
+          closed,
+        );
+      })
+      .join("");
+    title(
+      "霜港演武场",
+      `<section class="academy">
+     <div class="yard-grid"><div class="drill-boss">${portrait(z)}
+       <div><b>${zones[z].boss}</b><small>${s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
+       <div class="yard-menu"><div>${zonesBar}</div>
+          <section>${scenarios}</section>
+          <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
+       </div>
+     </div>
+     <p>第一击开始计时，按 Z 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
+     ${raid(g)}</section>`,
+      true,
+    );
+  }
+  function update(g, $) {
+    const drill = $("#drillScore"),
+      row = $("#martial"),
+      a = g.art;
+    drill.hidden = !g.practice;
+    row.hidden = g.town;
+    if (g.town) return;
+    const w = D.weapon(g.s),
+      f = D.forms[w],
+      power = Math.floor(D.amount(g) * 100);
+    const flash = a.guard > D.brace - D.perfect;
+    const guard = $("#brace"),
+      weapon = $("#wind");
+    guard.querySelector("b").textContent = a.guard ? (flash ? "架反" : "架挡") : "架挡";
+    guard.querySelector("span").textContent = a.guard ? "◆" : a.defense > 0 ? a.defense.toFixed(1) : "";
+    guard.classList.toggle("active", a.guard > 0);
+    guard.classList.toggle("spent", a.defense > 0 && !a.guard);
+    guard.style.setProperty("--hue", flash ? "#fff5c3" : "#89e4ff");
+    row.style.setProperty("--hue", f.color);
+    weapon.querySelector("b").textContent = f.name;
+    weapon.querySelector("span").textContent = a.held ? power + "%" : a.wait > 0 ? a.wait.toFixed(1) : "蓄力";
+    weapon.classList.toggle("active", a.held);
+    weapon.classList.toggle("spent", a.valor < D.cost || a.wait > 0);
+    weapon.title = `按住 L 蓄力，松开或蓄满出手 · 消耗 ${D.cost} 战意。${f.detail}`;
+    $("#fervor b").textContent = `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
+    $("#fervor i").style.width = (a.held ? power : a.valor) + "%";
+    if (!g.practice) return;
+    const r = D.score(g);
+    drill.querySelector("strong").textContent = "对练　" + r.elapsed.toFixed(1) + " s";
+    drill.querySelector("b").textContent = "秒伤 " + r.perSecond;
+    const pairs = [
+      ["总伤害", r.total],
+      ["最高一击", r.peak],
+      ["命中 / 暴击", g.tally.hits + " / " + g.tally.crits],
+      ["破防 / 架反", g.breaks + " / " + a.parried],
+      ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
+    ];
+    const dl = drill.querySelector("dl");
+    if (!dl.children.length) dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
+    pairs.forEach((p, i) => (dl.children[2 * i + 1].textContent = p[1]));
+  }
+  return { state, book, yard, update };
+})();

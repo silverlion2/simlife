@@ -12,13 +12,13 @@ const FrostImpact = (() => {
   ];
   const limit = (e) => (e.anchor ? 0 : e.kind === 2 ? 430 : e.elite ? 162 : e.kind === 1 ? 74 : 94);
   const typeFor = (source, zone) =>
-    source === "frost"
+    source === "frost" || source === "iceEcho"
       ? 2
-      : source === "meteor"
+      : source === "meteor" || source === "afterburn"
         ? 1
-        : source === "chain"
+        : source === "chain" || source === "discharge"
           ? 3
-          : source === "spell"
+          : source === "spell" || source === "missile"
             ? [0, 1, 2, 2, 3][zone]
             : 0;
   function blow(g, e, origin, source, n, crit = false, school = 0, force = 1) {
@@ -30,7 +30,12 @@ const FrostImpact = (() => {
       Math.abs(dx) + Math.abs(dz) < 0.01 ? (defender ? g.h.angle + Math.PI : g.h.angle) : Math.atan2(dx, dz);
     const boss = e.kind === 2;
     const lethal = e.hp <= 0;
-    const special = source === "meteor" || source === "broadside" || combo === 2;
+    const special =
+      source === "art" ||
+      source === "riposte" ||
+      source === "meteor" ||
+      source === "broadside" ||
+      combo === 2;
     const muted = source === "echo" || source === "sigil" || source === "scorch";
     const weight =
       (special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) + (crit ? 0.29 : 0);

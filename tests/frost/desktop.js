@@ -1,0 +1,208 @@
+"use strict";
+// Exercise real keyboard, mouse, supply and save paths against the generated
+// file. Prepare the advanced save using public simulation commands only.
+const assert = require("node:assert/strict");
+const fs = require("node:fs"),
+  path = require("node:path"),
+  http = require("node:http");
+const { chromium } = require("playwright");
+const { metropolis } = require("./metropolis");
+const F = require("../../js/frost/model"),
+  A = require("../../js/frost/arsenal");
+const key = "simlife.frost.v1";
+const root = path.resolve(__dirname, "../..");
+const dir = path.join(root, "artifacts/frost/desktop");
+const file = path.join(root, "dist/FrostHarbor.html");
+async function play() {
+  const g = metropolis(),
+    s = g.s;
+  while (s.party < 6) assert(g.recruit());
+  const original = JSON.parse(JSON.stringify(s));
+  assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
+  const server = http.createServer((req, res) => {
+    if (req.url !== "/") return res.writeHead(404).end();
+    res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" });
+    fs.createReadStream(file).pipe(res);
+  });
+  fs.mkdirSync(dir, { recursive: true });
+  assert(fs.existsSync(file), "Run npm run build:web first");
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.SIMLIFE_CHROME_PATH || ["/usr/bin/chromium", "/usr/bin/google-chrome"].find(fs.existsSync),
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  let page,
+    last = "";
+  const errors = [];
+  try {
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const origin = "http://127.0.0.1:" + server.address().port + "/";
+    page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    page.setDefaultTimeout(90000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (req) => {
+      if (/^https?:/.test(req.url()) && req.url() !== origin) errors.push(req.url().slice(0, 120));
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text().slice(0, 500));
+    });
+    await page.addInitScript(
+      ({ key, s }) => {
+        if (!localStorage.getItem(key)) {
+          s.time = Date.now();
+          localStorage.setItem(key, JSON.stringify(s));
+          localStorage.setItem("frost.quality", "fast");
+        }
+      },
+      { key, s },
+    );
+    const save = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const loc = (cmd) => page.locator('[data-act="' + cmd + '"]');
+    const click = async (cmd) => {
+      last = cmd;
+      const el = loc(cmd).first();
+      await el.waitFor();
+      assert(!(await el.isDisabled()), cmd + " should be available");
+      await el.click();
+    };
+    const press = (k) => page.keyboard.press(k);
+    const enter = async (...steps) => {
+      for (const cmd of steps) {
+        if (cmd[0] === "$") await press(cmd.slice(1));
+        else await click(cmd);
+      }
+    };
+    const ready = async () => {
+      await page.waitForSelector("#loading", { state: "hidden" });
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
+      await page.waitForSelector("#transition", { state: "hidden" });
+      assert.deepEqual(errors, []);
+    };
+    const check = async (name) => {
+      const metrics = await page.evaluate(() => {
+        const c = document.querySelector("#content"),
+          h = document.querySelector("#hud"),
+          v = document.querySelector("#veil"),
+          b = document.querySelector("#window").getBoundingClientRect();
+        return [c.scrollWidth - c.clientWidth, Math.round(b.bottom) - innerHeight, h.inert === !v.hidden];
+      });
+      assert(
+        metrics[0] <= 1 && metrics[1] <= 1 && metrics[2],
+        name + " panel fits desktop and captures input " + metrics.join("/"),
+      );
+      await page.mouse.move(5, 5);
+      await page.screenshot({ path: path.join(dir, name + ".png") });
+      assert.deepEqual(errors, []);
+      console.log("Captured", name);
+    };
+    await page.goto(origin);
+    await ready();
+    await enter("$i", "tab:0", "outfit:0", "form:2", "finish:6");
+    await check("try-on");
+    assert.deepEqual((await save()).equip, original.equip);
+    await enter("resetFit", "form:2", "finish:6", "applyFit", "tab:3", "setStone:3", "decline");
+    assert.deepEqual(A.profile((await save()).equip[0]).stones, []);
+    await enter("setStone:3", "temper", "setStone:0", "temper");
+    const blade = A.profile((await save()).equip[0]);
+    assert.equal(blade.skin, 2);
+    assert.equal(blade.dye, 6);
+    assert.equal(A.word(blade), 0);
+    await check("inscribed");
+    await enter("tab:2", "train:1");
+    assert.equal((await save()).arsenal.points[1], original.arsenal.points[1] + 1);
+    await enter("$Escape", "$y", "species:2", "role:3", "replay:1");
+    await check("vault-reaction");
+    await enter("species:4", "replay:0", "$Escape", "$o", "portTab:2", "portDeliver:0,0");
+    assert.equal((await save()).civic.orders[0], original.civic.orders[0] + 1);
+    await enter("portTab:3", "portPack:0");
+    await check("provisioned");
+    assert.equal((await save()).civic.packed, 0);
+    await enter(
+      "$Escape",
+      "$p",
+      "camp",
+      "campMember:3",
+      "campTrain:member,3,0",
+      "campDeploy:3",
+      "campTab:1",
+      "campOrder:3",
+      "campTab:3",
+      "campFlag:2",
+      "campTrain:banner,2,0",
+      "campRaise:2",
+    );
+    const trained = (await save()).company;
+    assert.equal(trained.banner, 2);
+    assert.equal(trained.active[0], 3);
+    assert.equal(trained.formation, 3);
+    await check("pennant");
+    console.log(
+      "PASS forged weapon, canceled previews, codex, city deliveries, food, party recruits and standards",
+    );
+    await enter("$Escape", "$Escape", "$k", "skillPath:2", "skillTab:2", "skillPath:3");
+    assert.deepEqual((await save()).discipline.path, [2, 0, 3, 0]);
+    await check("mastery");
+    await enter("yard", "practiceZone:2", "practiceMode:1", "practiceStart");
+    await ready();
+    await page.waitForSelector("#drillScore");
+    assert.match(await page.textContent("#wind"), /断城/);
+    assert.equal(await page.textContent("#fervor b"), "战意 100");
+    await page.keyboard.down("l");
+    await page.waitForFunction(() => document.querySelector("#fervor b").textContent === "战意 65");
+    await page.keyboard.up("l");
+    assert.equal(await page.textContent("#fervor b"), "战意 65");
+    const total = async () => Number(await page.textContent("#drillScore dd:first-of-type"));
+    assert((await total()) > 0);
+    await check("hammer");
+    await press("z");
+    await ready();
+    await page.waitForFunction(() => document.querySelector("#drillScore dd").textContent === "0");
+    await press("Shift");
+    await page.waitForFunction(() => document.querySelector("#brace span").textContent !== "");
+    await press("j");
+    await page.click("#wind");
+    await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
+    await enter("$t", "home");
+    await ready();
+    assert.equal((await save()).civic.packed, 0);
+    assert.deepEqual((await save()).wins, original.wins);
+    assert.equal((await save()).kills, original.kills);
+    console.log(
+      "PASS two skill branches, keyboard wind and release, guard, practice reset, ration and reward isolation",
+    );
+    await enter("$n", "isle:2");
+    await check("charted");
+    await enter("explore:1");
+    await ready();
+    await enter("$m");
+    await check("rooms");
+    assert.equal(await page.locator(".waypoint").count(), 9);
+    assert.equal((await save()).civic.packed, -1);
+    await enter("$Escape", "$t", "home");
+    await ready();
+    await page.reload();
+    await ready();
+    const resumed = await save();
+    assert.deepEqual(resumed.equip[0].imprint, blade);
+    assert.deepEqual(resumed.discipline.path, [2, 0, 3, 0]);
+    assert.equal(resumed.company.banner, 2);
+    assert.equal(resumed.civic.packed, -1);
+    assert(resumed.laps > original.laps, "side expedition kept running");
+    assert.deepEqual(errors, []);
+    console.log("PASS voyage atlas, nine rooms, supply usage, independent idle income and reload");
+  } catch (e) {
+    console.error("Last command", last, errors);
+    await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});
+    throw e;
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+if (require.main === module)
+  play().catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });

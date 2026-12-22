@@ -4,6 +4,7 @@ const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
@@ -198,6 +199,7 @@ const Frost = (() => {
       arsenal: arsenal.initial(),
       civic: civic.initial(),
       company: company.initial(),
+      discipline: fencing.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
       time: now,
@@ -232,6 +234,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
     if (s?.offline && typeof s.offline === "object" && s.offline.spoils === undefined)
       s.offline.spoils = company.names.map(() => 0);
@@ -345,6 +348,7 @@ const Frost = (() => {
       !fleet.valid(s) ||
       !civic.valid(s) ||
       !company.valid(s) ||
+      !fencing.valid(s) ||
       !Number.isFinite(s.zoom) ||
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n))
     )
@@ -356,7 +360,10 @@ const Frost = (() => {
   class World {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe}>} */ shots;
+    art = fencing.state();
+    /** @type {null|{mode:number,started:number,elapsed:number,downs:number,resets:number}} */
+    practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
     /** @type {Position & {delay:number} | null} */ ember;
@@ -430,7 +437,11 @@ const Frost = (() => {
       return (this.combatStats ??= this.assess(this.s.equip));
     }
     cooldown(i) {
-      return arsenal.interval(this.attributes, i, skills[i].cd) * (i < 5 && fleet.boon(this, 4) ? 0.7 : 1);
+      return (
+        arsenal.interval(this.attributes, i, skills[i].cd) *
+        (i === 2 && this.s.discipline.path[2] === 3 ? 1.25 : 1) *
+        (i < 5 && fleet.boon(this, 4) ? 0.7 : 1)
+      );
     }
     heal(n) {
       const amount = Math.min(Math.max(0, this.attributes.hp - this.h.hp), Math.max(0, Math.floor(n)));
@@ -786,6 +797,8 @@ const Frost = (() => {
     }
     ration = -1;
     home() {
+      this.art = fencing.state();
+      this.practice = null;
       this.ration = -1;
       this.combatStats = null;
       this.healBank = 0;
@@ -880,13 +893,16 @@ const Frost = (() => {
       this.trail = trails.make(zone, Math.floor(this.random() * 4294967296) >>> 0);
       this.h.z = trails.span;
       this.h.angle = Math.PI;
-      this.charge = fleet.reload(this);
+      this.provisionShip();
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
       return true;
     }
     sail(index) {
       const leg = fleet.pick(this, index);
       return !!leg && this.enter(leg.zone, 1, index);
+    }
+    provisionShip() {
+      this.charge = fleet.reload(this);
     }
     dispatch() {
       return fleet.dispatch(this, route(this.s));
@@ -897,7 +913,7 @@ const Frost = (() => {
       if (fork !== -1 && (!leg || leg.zone !== zone || rank !== 1)) return false;
       this.home();
       this.leg = leg;
-      this.charge = fleet.reload(this);
+      this.provisionShip();
       this.h.hp = this.attributes.hp;
       this.h.pots = this.attributes.pots;
       this.ration = civic.depart(this);
@@ -1015,6 +1031,11 @@ const Frost = (() => {
       const h = this.h,
         skill = skills[i];
       if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
+      if (i === 4) {
+        fencing.cancel(this);
+        this.art.guard = 0;
+      } else if (i < 4 && (this.art.held || this.art.guard > 0 || this.art.released > 0.242)) return;
+      const path = this.s.discipline.path;
       const cost = fleet.boon(this, 2) ? Math.ceil(skill.cost / 2) : skill.cost;
       if (h.mp < cost) {
         this.say("魔力不足，使用焰刃回能");
@@ -1048,7 +1069,7 @@ const Frost = (() => {
       }
       const dest =
         i === 2 ? point || enemy || { x: h.x + Math.sin(h.angle) * 4, z: h.z + Math.cos(h.angle) * 4 } : h;
-      let dmg = this.attributes.attack * (1 + (this.s.talents[i] || 0) * 0.16);
+      let dmg = this.attributes.attack * fencing.strength(this.s, i);
       if (fleet.boon(this, i === 0 ? 8 : 7)) dmg *= i === 0 ? 1.6 : 1.65;
       if (i === 0) {
         h.combo = this.combo > 0 ? (h.combo + 1) % 3 : 0;
@@ -1061,30 +1082,47 @@ const Frost = (() => {
         this.emit("ember", { x: dest.x, z: dest.z, r: sigils[1].range });
       }
       if (i === 1 && this.s.sigil === 2) this.canShatter = true;
+      if (i === 1 || i === 2) fencing.element(this, i, dmg, dest);
       if (i === 3) {
         const sorted = this.enemies
           .filter((e) => !e.shield && e.hp > 0)
           .sort((a, b) => distance(h, a) - distance(h, b));
         /** @type {Position} */ let last = h;
-        for (const e of sorted.slice(0, this.attributes.active[5] ? 7 : 5)) {
+        this.art.prime = sorted[0] || null;
+        for (const e of sorted.slice(0, path[3] === 3 ? 2 : this.attributes.active[5] ? 7 : 5)) {
           if (distance(h, e) > 14) break;
           this.emit("bolt", { a: last, b: e });
           this.hit(e, dmg * 2.5, "chain", last);
           dmg *= this.attributes.active[5] ? 0.92 : 0.84;
           last = e;
         }
+        this.art.prime = null;
       } else if (i < 3) {
+        const sweep = i === 0 && path[0] === 2;
+        if (sweep) {
+          dmg *= 0.9;
+          this.emit("sweep", { x: h.x, z: h.z, r: 3.6, angle: h.angle });
+        }
+        if (i === 2 && path[2] === 3) dmg *= 1.42;
         for (const e of this.enemies) {
           if (
             e.hp <= 0 ||
             e.shield ||
-            distance(e, dest) > [3.15, 5.4, 4][i] + (isDrake(this.zone, e) ? 1.15 : 0)
+            distance(e, dest) > [sweep ? 3.6 : 3.15, 5.4, 4][i] + (isDrake(this.zone, e) ? 1.15 : 0)
           )
             continue;
-          if (i === 0 && Math.cos(bearing(h, e) - h.angle) < -0.18) continue;
+          if (i === 0 && !sweep && Math.cos(bearing(h, e) - h.angle) < -0.18) continue;
           if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
           if (i === 0) h.mp = Math.min(100, h.mp + 6 + this.attributes.m.drain);
-          this.hit(e, dmg * [1, 1.65, 3.9][i], ["blade", "frost", "meteor"][i], dest);
+          const execute = i === 0 && path[0] === 3 && (e.hp / e.max < 0.35 || (e.breach || 0) > 0);
+          this.hit(
+            e,
+            dmg * [1, 1.65, 3.9][i] * (execute ? 1.4 : 1),
+            ["blade", "frost", "meteor"][i],
+            dest,
+            i === 2 && path[2] === 3 ? 1.6 : 1,
+          );
+          if (execute) this.heal(Math.ceil(this.attributes.hp * 0.02));
           if (i === 0 && e.stun > 0 && this.canShatter) {
             this.canShatter = false;
             this.triggerSigil(2, e);
@@ -1099,7 +1137,7 @@ const Frost = (() => {
         }
       }
     }
-    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h)) {
+    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h), impulse = 1) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
       const school = source === "scorch" ? 1 : impact.typeFor(source, this.zone);
@@ -1118,6 +1156,7 @@ const Frost = (() => {
       );
       const n = fleet.guard(this, e, Math.max(1, damage));
       const dealt = Math.min(n, e.hp);
+      if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
       this.tally.dealt[school] += dealt;
       this.tally.peak = Math.max(this.tally.peak, n);
@@ -1125,17 +1164,26 @@ const Frost = (() => {
       if (source === "blade" && stats.leech)
         this.heal(Math.ceil(Math.min(dealt * stats.leech, stats.hp * 0.022)));
       e.hp -= n;
+      if (this.practice && e.hp <= 0) {
+        e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
+        this.practice.downs++;
+      }
       if (
         e.hp > 0 &&
         !e.shield &&
-        ((combo && stats.ignite) || (source === "meteor" && stats.counts[2] >= 6))
+        ((combo && (stats.ignite || this.s.discipline.path[0] === 1)) ||
+          (source === "meteor" && stats.counts[2] >= 6))
       ) {
         e.scorch = { amount: stats.attack * 0.41, t: 1, left: 3 };
         this.emit("ignite", e);
       }
       e.flash = 0.14;
       const strain =
-        source === "scorch" ? 0 : (1 + stats.m.force * 0.01) * (source === "blade" ? stats.weapon.force : 1);
+        source === "scorch"
+          ? 0
+          : impulse *
+            (1 + stats.m.force * 0.01) *
+            (source === "blade" || source === "art" ? stats.weapon.force : 1);
       const contact = impact.blow(this, e, origin, source, n, crit, school, strain);
       this.emit("hit", { unit: e, n, crit, contact });
       if (e.hp <= 0) {
@@ -1143,6 +1191,7 @@ const Frost = (() => {
         if (e.anchor) this.emit("death", e);
         else this.reward(e);
       }
+      fencing.contact(this, e, source, amount, crit, combo);
     }
     roll(gear, guaranteed = false, seed = 0) {
       return arsenal.decorate(this, gear, guaranteed, seed);
@@ -1232,6 +1281,7 @@ const Frost = (() => {
       this.emit("loot", drop.gear);
     }
     finish(win) {
+      if (this.practice) return;
       if (this.town || this.result) return;
       if (win) {
         if (this.trail) trails.recover(this);
@@ -1252,12 +1302,18 @@ const Frost = (() => {
       this.result = win ? "victory" : "defeat";
       this.emit("end", this.result);
     }
-    hurt(dmg, origin = /** @type {Position | null} */ (null), source = "direct") {
+    hurt(
+      dmg,
+      origin = /** @type {Position | null} */ (null),
+      source = "direct",
+      owner = /** @type {Foe|undefined} */ (undefined),
+    ) {
       if (this.result) return;
       if (this.h.inv > 0) {
         if (!this.town && this.evading > 0) {
           this.evading = 0;
           this.parries++;
+          fencing.fill(this, 15);
           this.riposte = 1.8;
           if (this.attributes.counts[4] >= 6) this.heal(this.attributes.hp * 0.1);
           this.emit("parry", this.parries);
@@ -1275,13 +1331,16 @@ const Frost = (() => {
         source === "direct"
           ? 0
           : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
-      const guarded = source !== "direct" && stats.block > 0 && this.random() < stats.block;
+      const manual = fencing.defend(this, origin, source, owner);
+      if (!manual) return;
+      const guarded = manual === 1 && source !== "direct" && stats.block > 0 && this.random() < stats.block;
       const n = Math.max(
         1,
         Math.round(
           dmg *
             (1 + this.zone * 0.3 + (this.rank - 1) * 0.22) *
             (1 - reduction) *
+            manual *
             (guarded ? 0.39 : 1) *
             fleet.peril(this) *
             (fleet.boon(this, 1) ? 0.7 : 1),
@@ -1292,8 +1351,11 @@ const Frost = (() => {
         if (stats.blockHeal) this.heal(stats.hp * 0.05);
         this.emit("guarded", this.h);
       }
-      const blocked = Math.min(n, this.h.ward);
-      this.h.ward -= blocked;
+      const frost = Math.min(n, this.art.barrier);
+      this.art.barrier -= frost;
+      const ward = Math.min(n - frost, this.h.ward);
+      const blocked = frost + ward;
+      this.h.ward -= ward;
       if (blocked) this.emit("absorb", blocked);
       this.tally.absorbed += blocked;
       const wound = Math.min(this.h.hp, n - blocked);
@@ -1313,7 +1375,13 @@ const Frost = (() => {
         );
         this.emit("hurt", n - blocked);
       }
-      if (this.h.hp === 0) this.finish(false);
+      if (this.practice && this.h.hp === 0) {
+        this.practice.resets++;
+        this.h.hp = stats.hp;
+        this.h.mp = 100;
+        this.h.inv = 1.25;
+        this.say("演武继续 · 已恢复生命");
+      } else if (this.h.hp === 0) this.finish(false);
       else if (n > blocked && this.s.sigil === 0 && this.time >= this.nextThorn) {
         this.nextThorn = this.time + 2;
         this.triggerSigil(0, this.h);
@@ -1324,7 +1392,13 @@ const Frost = (() => {
       }
     }
     fire(from, angle, speed) {
-      this.shots.push({ x: from.x, z: from.z, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed });
+      this.shots.push({
+        x: from.x,
+        z: from.z,
+        vx: Math.sin(angle) * speed,
+        vz: Math.cos(angle) * speed,
+        owner: from.hp > 0 ? from : undefined,
+      });
     }
     area(p, r, t) {
       this.danger.push({ x: p.x, z: p.z, r, t, max: t });
@@ -1388,6 +1462,12 @@ const Frost = (() => {
       e.stun -= dt;
       e.flash -= dt;
       e.swing -= dt;
+      if (this.practice && this.practice.mode < 2) {
+        e.knockX = e.knockZ = 0;
+        impact.decay(e, dt);
+        e.angle = bearing(e, h);
+        return;
+      }
       if (impact.step(this, e, dt)) return;
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
@@ -1469,6 +1549,7 @@ const Frost = (() => {
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
+      fencing.step(this, dt);
       h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.attributes.gain));
       if (!this.town && this.attributes.m.regen) {
         this.healBank += dt * this.attributes.m.regen;
@@ -1483,7 +1564,7 @@ const Frost = (() => {
         this.moveBy(h, step * Math.sin(h.angle), step * Math.cos(h.angle));
       } else {
         let { x, z } = this.move;
-        if (this.target) {
+        if (this.target && !this.art.held && !this.art.guard) {
           if (distance(this.target, h) < (this.lock ? (this.zone === 3 ? 3.65 : 2.6) : 0.18)) {
             if (this.lock) this.use(0);
             else this.target = this.trail?.path.shift() || null;
@@ -1492,10 +1573,11 @@ const Frost = (() => {
             z = this.target.z - h.z;
           }
         }
+        if (this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
         if (x || z) {
           h.angle = Math.atan2(x, z);
           h.walk += dt * 12;
-          const n = (this.attributes.speed * dt) / Math.hypot(x, z);
+          const n = (this.attributes.speed * dt * (this.art.held ? 0.32 : 1)) / Math.hypot(x, z);
           this.moveBy(h, x * n, z * n);
         } else h.walk = 0;
       }
@@ -1525,6 +1607,7 @@ const Frost = (() => {
         return false;
       });
       if (!this.enemies.length) {
+        if (this.practice) return;
         if (this.trail) trails.clear(this);
         else if (this.wave === 3) this.finish(true);
         else this.spawn();
@@ -1536,7 +1619,7 @@ const Frost = (() => {
         p.x += dt * p.vx;
         p.z += dt * p.vz;
         if (distance(h, p) < 0.7) {
-          this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "spell");
+          this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "missile", p.owner);
           return false;
         }
         if (this.trail) return trails.inside(this.trail, p.x, p.z);

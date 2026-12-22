@@ -4,7 +4,7 @@
 const FrostLoot = (() => {
   const first = (s, filter) => s.bag.findIndex((g) => filter < 0 || g.slot === filter);
   function changes(game, preview) {
-    const list = FrostArsenal.compare(game.attributes, game.assess(preview), game.s.talents[0]);
+    const list = FrostArsenal.compare(game.attributes, game.assess(preview), FrostFencing.preview(game.s));
     if (!list.length) return '<div class="trial-stats">实战属性相同</div>';
     const rows = (entries) =>
       entries.map((e) => `<b class="${e.positive ? "up" : "down"}">${e.text}</b>`).join("");

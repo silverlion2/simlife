@@ -1245,6 +1245,7 @@ const FrostView = (() => {
       const h = this.game.h;
       FrostFX.astral.event(this, type, p);
       FrostFX.contact.event(this, type, p);
+      FrostFX.blades.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
@@ -1374,18 +1375,20 @@ const FrostView = (() => {
       this.cameraStep(dt);
       if (g.result) this.aftermath += dt;
       this.hero.userData.pose(
-        g.result === "defeat" ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) } : h,
+        g.result === "defeat"
+          ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) }
+          : FrostFencing.pose(g),
         t,
       );
       this.hero.visible = this.ring.visible = !this.build;
       if (this.standard) {
         // Keep the rally marker from obscuring characters and floor warnings.
-        const pole=this.standard.position;
-        const behind=u=>Math.abs(u.x-pole.x)<1.12&&u.z>pole.z-2.45&&u.z<pole.z+.63;
-        const lower=behind(h)||(!g.town&&(g.enemies.some(behind)||g.danger.some(behind)));
-        const target=lower?.047:g.town?1:.823;
-        const scale=this.standard.scale.x;
-        this.standard.scale.setScalar(scale+(target-scale)*Math.min(1,dt*22));
+        const pole = this.standard.position;
+        const behind = (u) => Math.abs(u.x - pole.x) < 1.12 && u.z > pole.z - 2.45 && u.z < pole.z + 0.63;
+        const lower = behind(h) || (!g.town && (g.enemies.some(behind) || g.danger.some(behind)));
+        const target = lower ? 0.047 : g.town ? 1 : 0.823;
+        const scale = this.standard.scale.x;
+        this.standard.scale.setScalar(scale + (target - scale) * Math.min(1, dt * 22));
       }
       this.light.position.set(h.x, 2.6, h.z + 1);
       const f = this.flare;

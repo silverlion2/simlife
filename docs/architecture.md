@@ -144,3 +144,7 @@ The separate desktop controller owns transient map selection, overlay choice and
 ### 远征编队
 
 横版远征使用纯逻辑模块管理队员、阵形、路线战利品、战斗节奏与每一击的时间。模拟仍由 World.advance 推进。Canvas 渲染器仅采样现有战局，在暂停或后台时不会发放奖励。时长由当前编队决定，材料到账和次数使用同一份结算。预估通过只读副本使用相同算法。旧档补上空编队，使未操作新功能的游戏保留原始产量和时长。
+
+### Combat inputs and drills
+
+World owns defense, held actions, charge release, area effects and practice targets. The view samples their timing. Each telegraph uses the same direction and reach as damage resolution. Suppress attack input when a dialog opens or focus leaves the window. Defeat and victory cannot occur in practice. Training uses the character's equipment, a separate short-lived score and the live expedition clock. It does not clone a new campaign or write any practice kills into the original save.

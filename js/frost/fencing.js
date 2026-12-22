@@ -1,0 +1,484 @@
+"use strict";
+// PC combat actions and their hit shapes. The same strike specification is
+// used for the floor trace, animation pose and the actual damage queries.
+const FrostFencing = (() => {
+  const reaches = [1, 3, 5],
+    masterLimit = 18;
+  const cost = 35,
+    brace = 0.46,
+    perfect = 0.18,
+    recovery = 2.2;
+  const forms = [
+    {
+      name: "贯日",
+      wind: 0.645,
+      cool: 2.6,
+      color: "#74dcff",
+      power: 3.27,
+      force: 1.1,
+      detail: "剑气沿直线穿透敌群，蓄满可达 9 米。",
+    },
+    {
+      name: "回锋",
+      wind: 0.776,
+      cool: 3.12,
+      color: "#ffb762",
+      power: 3.02,
+      force: 1.28,
+      detail: "绕身横扫，半径最多 5 米。蓄满后再回旋一次。",
+    },
+    {
+      name: "断城",
+      wind: 0.916,
+      cool: 3.54,
+      color: "#ff7646",
+      power: 3.53,
+      force: 1.84,
+      detail: "向前重砸，震波覆盖 4 米。蓄力会大幅提高破防力。",
+    },
+  ];
+  const schools = [
+    [
+      ["赤痕", "第三击点燃目标，接下来三秒每秒再造成 41% 攻击力的火焰伤害。"],
+      ["环刃", "每一击都横扫身前身后 3.6 米，斩击伤害降低 10%。"],
+      ["断罪", "命中破防或生命低于 35% 的敌人时提高 40% 伤害，并恢复 2% 生命。"],
+    ],
+    [
+      ["冰铠", "命中后形成持续六秒的冰甲，吸收相当于最大生命 12% 的伤害，最高 90 点。"],
+      ["聚潮", "将周围普通敌人拉向自己，精英受到的牵引减半。"],
+      ["寒星", "一秒后跟随骑士再爆发一次霜旋，造成首轮 70% 伤害，不再冻结。"],
+    ],
+    [
+      ["余火", "灼热地面持续两秒，分四次造成共 180% 战技攻击力的额外火焰伤害。"],
+      ["陨星雨", "三枚次级陨石先后落在外围，各造成 130% 战技攻击力的伤害。"],
+      ["震地", "陨石直接伤害提高 42%，破防力提高 60%，冷却延长 25%。"],
+    ],
+    [
+      ["导流", "每个被雷链命中的敌人返还 5 魔力。"],
+      ["引雷", "雷链留下四秒雷印。用斩击引爆，至多传导给附近两个敌人。"],
+      ["天罚", "雷链仅击中两个目标。首个目标在 0.36 秒后再承受首击 82% 的伤害。"],
+    ],
+  ];
+  const ok = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  const initial = () => ({ version: 1, path: [0, 0, 0, 0], master: [0, 0, 0, 0] });
+  function valid(s) {
+    const d = s.discipline;
+    return (
+      !!d &&
+      d.version === 1 &&
+      Array.isArray(d.path) &&
+      d.path.length === 4 &&
+      Array.isArray(d.master) &&
+      d.master.length === 4 &&
+      d.path.every((v, i) => ok(v, 3) && (!v || s.talents[i] >= reaches[v - 1])) &&
+      d.master.every((v, i) => ok(v, masterLimit) && (!v || s.talents[i] === 8))
+    );
+  }
+  const select = (g, id, path) => {
+    if (
+      !g.town ||
+      !ok(id, 3) ||
+      !ok(path, 3) ||
+      g.s.discipline.path[id] === path ||
+      (path > 0 && g.s.talents[id] < reaches[path - 1])
+    )
+      return false;
+    g.s.discipline.path[id] = path;
+    return true;
+  };
+  const refund = (s) => [...s.talents, ...s.discipline.master].reduce((n, v) => n + v, 0);
+  function reset(g) {
+    const s = g.s,
+      n = refund(s);
+    if (!g.town || !n || s.points + n > 1e9 || !g.spend([0, 0, 0, 0, 45])) return false;
+    s.points += n;
+    s.talents.fill(0);
+    s.discipline = initial();
+    g.home();
+    return true;
+  }
+  function advance(g, i) {
+    const s = g.s;
+    if (!ok(i, 3) || s.points <= 0) return false;
+    if (s.talents[i] < 8) s.talents[i]++;
+    else if (s.discipline.master[i] < masterLimit) s.discipline.master[i]++;
+    else return false;
+    s.points--;
+    return true;
+  }
+  const strength = (s, i) => 1 + (s.talents[i] || 0) * 0.16 + (s.discipline.master[i] || 0) * 0.03;
+  const preview = (s) => ({ multiplier: strength(s, 0) * (s.discipline.path[0] === 2 ? 0.9 : 1) });
+  const variant = (s, i) => schools[i]?.[s.discipline.path[i] - 1];
+  const weapon = (s) => s.equip[0].imprint?.skin || 0;
+  const state = () => ({
+    prime: /** @type {any} */ (null),
+    valor: cost,
+    guard: 0,
+    recoil: 0,
+    defense: 0,
+    parried: 0,
+    held: false,
+    serial: 0,
+    elapsed: 0,
+    wait: 0,
+    released: 0,
+    strikes: 0,
+    barrier: 0,
+    ice: 0,
+    marks: 0,
+    follow:
+      /** @type {{x:number,z:number,delay:number,r:number,kind:string,power:number,follow?:any}[]} */ ([]),
+  });
+  const fill = (g, n) => (g.art.valor = Math.min(100, g.art.valor + n));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const angle = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+  const direction = (g, point) => {
+    const { h } = g,
+      d = g.move;
+    if (point && dist(point, h) > 0.05) return angle(h, point);
+    if (d.x || d.z) return Math.atan2(d.x, d.z);
+    const e = g.lock || g.nearest(h);
+    return e ? angle(h, e) : h.angle;
+  };
+  function guard(g, point = null) {
+    const a = g.art,
+      h = g.h;
+    if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
+    h.angle = direction(g, point);
+    a.guard = brace;
+    a.defense = recovery;
+    h.swing = 0;
+    h.cast = -1;
+    g.emit("guard", h);
+    return true;
+  }
+  function defend(g, origin, source, owner) {
+    const { art: a, h } = g;
+    if (
+      a.guard <= 0 ||
+      !origin ||
+      (source !== "claw" && source !== "missile") ||
+      Math.cos(angle(h, origin) - h.angle) < 0.058
+    )
+      return 1;
+    const strong = a.guard >= brace - perfect;
+    a.guard = 0;
+    a.recoil = 0.238;
+    g.tally.blocked++;
+    fill(g, strong ? 28 : 11);
+    g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong });
+    if (!strong) return 0.32;
+    a.parried++;
+    h.inv = Math.max(h.inv, 0.176);
+    h.mp = Math.min(100, h.mp + 12);
+    g.riposte = 1.8;
+    a.defense = 0.746;
+    const target = source === "claw" ? origin : owner?.hp > 0 ? owner : g.nearest(h, 13);
+    if (target && target.hp > 0 && !target.shield) {
+      if (source === "missile") g.emit("bolt", { a: h, b: target });
+      g.hit(target, g.attributes.attack * 1.47, "riposte", h);
+      if (target.kind !== 2) target.stun = Math.max(target.stun, 0.491);
+    }
+    return 0;
+  }
+  function wind(g, point = null) {
+    const a = g.art;
+    if (g.town || g.result || a.held || a.wait > 0 || a.guard > 0 || g.h.dash > 0) return false;
+    if (a.valor < cost) {
+      g.say("战意不足 · 斩击命中或架挡来积攒");
+      return false;
+    }
+    a.held = true;
+    a.elapsed = 0;
+    a.serial++;
+    g.h.swing = 0;
+    g.h.cast = -1;
+    g.h.angle = direction(g, point);
+    g.emit("drawSteel", { id: weapon(g.s), h: g.h });
+    return true;
+  }
+  function cancel(g) {
+    g.art.held = false;
+    g.art.elapsed = 0;
+  }
+  const amount = (g) => Math.min(1, g.art.elapsed / forms[weapon(g.s)].wind);
+  function shape(g) {
+    const id = weapon(g.s),
+      charge = amount(g),
+      { x, z, angle } = g.h;
+    const forward = id === 2 ? 2.26 : 0,
+      r = id === 0 ? 0.88 + charge * 0.71 : id === 1 ? 3.41 + charge * 1.59 : 2.78 + charge * 1.22;
+    return {
+      x: x + Math.sin(angle) * forward,
+      z: z + Math.cos(angle) * forward,
+      angle,
+      id,
+      r,
+      charge,
+      length: 5.2 + 3.8 * charge,
+    };
+  }
+  function pose(g) {
+    const a = g.art;
+    if (!a.guard && !a.held && !a.released && !a.recoil) return g.h;
+    return {
+      ...g.h,
+      action: {
+        id: weapon(g.s),
+        guard: a.guard / brace,
+        recoil: a.recoil / 0.238,
+        held: a.held,
+        weight: amount(g),
+        strike: a.released / 0.425,
+      },
+    };
+  }
+  function covers(p, e) {
+    if (p.id !== 0) return dist(p, e) <= p.r;
+    const x = e.x - p.x,
+      z = e.z - p.z,
+      axis = Math.sin(p.angle),
+      side = Math.cos(p.angle);
+    const reach = x * axis + z * side;
+    return reach >= -0.25 && reach <= p.length && Math.abs(x * side - z * axis) <= p.r;
+  }
+  function release(g) {
+    const a = g.art;
+    if (!a.held || g.result || g.town || a.valor < cost) return false;
+    const p = shape(g),
+      style = forms[p.id];
+    cancel(g);
+    a.valor -= cost;
+    a.wait = style.cool * g.attributes.cooldown;
+    a.released = 0.425;
+    a.strikes++;
+    const h = g.h;
+    h.swing = 0.32;
+    h.cast = 0;
+    h.combo = p.id === 1 ? 1 : 2;
+    h.cd[0] = Math.max(0.286, h.cd[0]);
+    g.combo = 0;
+    g.emit("warArt", p);
+    const dmg = g.attributes.attack * style.power * (0.532 + 0.815 * p.charge) * strength(g.s, 0);
+    for (const e of g.enemies)
+      if (e.hp > 0 && !e.shield && covers(p, e)) {
+        g.hit(e, dmg, "art", h, style.force * (0.73 + 1.24 * p.charge));
+      }
+    if (p.id === 1 && p.charge >= 0.999) {
+      a.follow.push({ ...p, power: dmg * 0.47, delay: 0.286, kind: "returnCut" });
+    }
+    return true;
+  }
+  function element(g, i, dmg, dest) {
+    const id = g.s.discipline.path[i];
+    if (!id || g.town) return;
+    const after = (kind, x, z, delay, r, power, follow = null) => {
+      const pulse = { kind, x, z, delay, r, power, follow };
+      g.art.follow.push(pulse);
+      g.emit("echoZone", pulse);
+    };
+    if (i === 1 && id === 3) after("iceEcho", g.h.x, g.h.z, 1, 5.4, dmg * 1.65 * 0.7, g.h);
+    if (i !== 2) return;
+    if (id === 1) for (let j = 1; j <= 4; j++) after("embers", dest.x, dest.z, 0.5 * j, 3.74, dmg * 0.45);
+    if (id === 2) {
+      for (let j = 0; j < 3; j++) {
+        const a = g.h.angle + (j * Math.PI * 2) / 3;
+        after(
+          "stars",
+          dest.x + 2.43 * Math.sin(a),
+          dest.z + 2.43 * Math.cos(a),
+          0.24 + j * 0.194,
+          2.29,
+          dmg * 1.3,
+        );
+      }
+    }
+  }
+  function contact(g, e, source, dmg, crit, combo) {
+    const a = g.art,
+      { path } = g.s.discipline;
+    if (source === "blade") {
+      fill(g, (combo ? 13 : 7) + (crit ? 3 : 0));
+      if (e.mark > 0) {
+        e.mark = 0;
+        a.marks++;
+        const nearby = g.enemies
+          .filter((other) => other !== e && other.hp > 0 && !other.shield && dist(e, other) < 5.6)
+          .sort((a, b) => dist(e, a) - dist(e, b))
+          .slice(0, 2);
+        if (e.hp > 0 && !e.shield) nearby.unshift(e);
+        for (const other of nearby) {
+          g.emit("bolt", { a: g.h, b: other });
+          g.hit(other, g.attributes.attack * strength(g.s, 3) * 1.375, "discharge", g.h);
+        }
+      }
+    } else if (source === "frost") {
+      if (path[1] === 1) {
+        const refresh = a.ice < 6;
+        a.ice = 6;
+        a.barrier = Math.min(90, Math.ceil(g.attributes.hp * 0.12));
+        if (refresh) g.emit("rime", g.h);
+      }
+      if (path[1] === 2 && !e.anchor && e.kind !== 2 && e.hp > 0) {
+        const d = dist(g.h, e),
+          pull = Math.max(0, d - 1.25) * (e.elite ? 0.5 : 1);
+        if (pull > 0) {
+          e.knockX = ((g.h.x - e.x) * pull * 13) / d;
+          e.knockZ = ((g.h.z - e.z) * pull * 13) / d;
+        }
+      }
+    } else if (source === "chain") {
+      if (path[3] === 1) g.h.mp = Math.min(100, g.h.mp + 5);
+      if (path[3] === 2 && e.hp > 0 && !e.shield) {
+        e.mark = 4;
+        g.emit("chargeMark", e);
+      }
+      if (path[3] === 3 && e.hp > 0 && !e.shield && g.art.prime === e)
+        a.follow.push({
+          kind: "thunder",
+          x: e.x,
+          z: e.z,
+          r: 0.01,
+          delay: 0.36,
+          power: dmg * 0.82,
+          follow: e,
+        });
+    }
+  }
+  function step(g, dt) {
+    const a = g.art,
+      h = g.h;
+    for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
+    if (!a.ice) a.barrier = 0;
+    if (a.held) {
+      a.elapsed += dt;
+      if (g.move.x || g.move.z) h.angle = direction(g, null);
+      if (amount(g) === 1) release(g);
+    }
+    for (const e of g.enemies) if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
+    a.follow = a.follow.filter((b) => {
+      b.delay -= dt;
+      if (b.delay > 0) return true;
+      if (b.follow?.hp <= 0) return false;
+      const at = b.kind === "returnCut" ? h : b.follow || b;
+      if (b.kind === "thunder") {
+        if (g.enemies.includes(at) && !at.shield) {
+          g.emit("bolt", { a: h, b: at });
+          g.hit(at, b.power, "discharge", h);
+        }
+        return false;
+      }
+      const kind = b.kind;
+      g.emit("reprise", { x: at.x, z: at.z, r: b.r, kind });
+      const src = kind === "returnCut" ? "returnCut" : kind === "iceEcho" ? "iceEcho" : "afterburn";
+      for (const e of g.enemies) {
+        if (e.hp > 0 && !e.shield && dist(e, at) <= b.r) g.hit(e, b.power, src, at);
+      }
+      return false;
+    });
+  }
+  const drills = [
+    ["单体试刃", "一名固定近战守卫。适合比较单体伤害和斩击节奏。"],
+    ["群体试刃", "三名固定目标。检验连锁、爆发和不同的武器范围。"],
+    ["格挡对练", "近战战士和法师会攻击，练习化解近战和飞弹。"],
+    ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
+  ];
+  function practice(g, zone, mode, restart = false) {
+    if (
+      (!g.town && !(restart && g.practice)) ||
+      !ok(zone, 2) ||
+      !ok(mode, 3) ||
+      g.result ||
+      (zone > 0 && !g.s.wins[zone - 1]) ||
+      (mode === 3 && !g.s.wins[zone])
+    )
+      return false;
+    g.home();
+    g.zone = zone;
+    g.practice = { mode, started: -1, downs: 0, resets: 0 };
+    g.wave = mode === 3 ? 2 : 0;
+    g.spawn();
+    g.intro = 0.67;
+    g.h.z = 2.55;
+    g.h.angle = Math.PI;
+    const layout = [
+      [[0, 0, 0.431]],
+      [
+        [0, 0, 0.67],
+        [0, -1.61, 0.26],
+        [1, 1.74, 0.37],
+      ],
+      [
+        [0, 0, 0.45],
+        [1, 2.26, -3.31],
+      ],
+      [[2, 0, -1.16]],
+    ][mode];
+    g.enemies = layout.map(([kind, x, z], i) => {
+      const e = g.enemies[i];
+      return {
+        ...e,
+        kind,
+        x,
+        z,
+        walk: 0,
+        angle: angle({ x, z }, g.h),
+        hp: mode === 3 ? 100000 : 250000,
+        max: 250000,
+      };
+    });
+    g.ration = g.s.civic.packed;
+    g.provisionShip();
+    g.combatStats = null;
+    g.h.hp = g.attributes.hp;
+    g.h.pots = g.attributes.pots;
+    g.art.valor = 100;
+    return true;
+  }
+  function score(g) {
+    const t = g.practice,
+      log = g.tally;
+    if (!t) return null;
+    const total = log.dealt.reduce((n, r) => n + r, 0);
+    const elapsed = t.started < 0 ? 0 : g.time - t.started;
+    return { total, elapsed, perSecond: Math.round(total / Math.max(1, elapsed)), peak: log.peak };
+  }
+  return {
+    practice,
+    drills,
+    score,
+    initial,
+    valid,
+    select,
+    reset,
+    advance,
+    refund,
+    reaches,
+    masterLimit,
+    strength,
+    preview,
+    variant,
+    weapon,
+    cost,
+    brace,
+    perfect,
+    recovery,
+    forms,
+    schools,
+    state,
+    fill,
+    guard,
+    defend,
+    wind,
+    cancel,
+    amount,
+    pose,
+    shape,
+    covers,
+    release,
+    element,
+    contact,
+    step,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostFencing;

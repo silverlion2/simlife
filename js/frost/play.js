@@ -18,7 +18,9 @@
   } = Frost;
   const codex = FrostCodex.state(),
     guild = FrostGuild.state(),
-    camp = FrostCamp.state();
+    camp = FrostCamp.state(),
+    school = FrostSchool.state(),
+    D = FrostFencing;
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
     T = FrostTrail;
@@ -94,7 +96,8 @@
     bagScroll = 0,
     tab = 0;
   const keys = new Set();
-  let held = -1;
+  let held = -1,
+    charging = null;
   function say(text, duration = 2450) {
     $("#notice").textContent = text;
     clearTimeout(toastTimer);
@@ -245,6 +248,28 @@
       case "tidalCut":
         note(220, 782, 0.362, "triangle", 0.052);
         break;
+      case "guard":
+        note(164, 361, 0.116, "triangle", 0.071);
+        note(710, 478, 0.22, "sine", 0.044, 0.043);
+        break;
+      case "deflect":
+        music?.strike(6);
+        for (const [i, hz] of (p.strong ? [986, 1480, 1859, 2531] : [406, 793]).entries())
+          note(hz, hz * 0.943, p.strong ? 0.623 : 0.248, "sine", 0.073 / (1 + i * 0.61), 0.009 * i);
+        note(185, 44, 0.208, "triangle", 0.103);
+        break;
+      case "drawSteel":
+        note(107, 345, 0.23, "sine", 0.061);
+        break;
+      case "warArt":
+        music?.strike(p.id === 2 ? 2 : 0);
+        note([823, 436, 165][p.id], 54, 0.291, "triangle", 0.106);
+        note(114, 34, 0.479, "sine", 0.133, 0.037);
+        break;
+      case "reprise":
+        if (p.kind === "returnCut") music?.strike(0);
+        note(p.kind === "iceEcho" ? 783 : 212, 79, 0.157, "triangle", 0.033);
+        break;
       case "cast":
         music?.strike(p.i);
         note(
@@ -380,29 +405,6 @@
         `</div><small>远征获得铁矿、符文与金币。强化 +3 起还需要 3D 首领掉落的魂核。</small>` +
         btn("build", "规划城镇", "cta"),
       true,
-    );
-  }
-  function book() {
-    title(
-      "骑士战技",
-      btn("codex", "敌人图鉴　·　Y", "cta") +
-        btn(
-          "sigils",
-          "首领战印　·　" + (Frost.sigils[s.sigil]?.name || "选择战印") + "　›",
-          "cta sigil-link",
-        ) +
-        `<p class="center">可用技能点　${s.points}　·　每级提升 16% 技能伤害</p>` +
-        skills
-          .map((sk, i) =>
-            row(
-              `<b>${sk.name}　${sk.key}</b><small>${sk.desc}</small><small>冷却 ${Number(game.cooldown(i).toFixed(2))} 秒 · 消耗 ${sk.cost} 魔力</small>`,
-              i < 4
-                ? btn("learn:" + i, "等级 " + s.talents[i] + " ＋", "", !s.points || s.talents[i] >= 8)
-                : "",
-              icon(1 + i),
-            ),
-          )
-          .join(""),
     );
   }
   function gates() {
@@ -720,7 +722,16 @@
         FrostCodex.panel(game, view, codex, { title, btn, detailTools });
         break;
       case "book":
-        book();
+        FrostSchool.book(game, school, { title, btn, icon });
+        break;
+      case "yard":
+        FrostSchool.yard(game, school, { title, btn, portrait });
+        break;
+      case "unlearn":
+        title(
+          "重置战技",
+          `<p>花费 45 金币，返还 ${D.refund(s)} 点。所有战技分支和精通将重置，装备与属性点保持不变。</p><div class="pair">${btn("book", "保留当前战技")}${btn("clearSkills", "确认洗点", "primary")}</div>`,
+        );
         break;
       case "forge":
         forge();
@@ -774,6 +785,13 @@
         menu();
         break;
       case "leave":
+        if (game.practice) {
+          title(
+            "结束对练",
+            `${FrostArmory.recap(game)}<p>军需已保留。练习不计入通关，横版远征照常结算。</p><div class="pair">${btn("close", "继续练习")}${btn("home", "结束对练", "primary")}</div>`,
+          );
+          break;
+        }
         title(
           "离开秘境",
           `<p>已拾取的物品会保留，当前战斗进度将重置。</p><div class="pair">${btn("close", "继续战斗")}${btn("home", "返回霜港", "primary")}</div>`,
@@ -800,6 +818,7 @@
           "操作指南",
           `<p>点击地面或用 WASD 移动，右键指定天陨落点。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>在秘境中按住 L 蓄力，松开或蓄满发动武技。按 Shift 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
@@ -814,6 +833,8 @@
   }
   function clearInput() {
     keys.clear();
+    D.cancel(game);
+    charging = null;
     held = -1;
     pan = null;
     game.direction(0, 0);
@@ -924,9 +945,20 @@
     ];
     if (
       !game.town &&
-      ["build", "forge", "gates", "tide", "district", "civic", "city", "lot", "design", ...harbor].includes(
-        name,
-      )
+      [
+        "yard",
+        "unlearn",
+        "build",
+        "forge",
+        "gates",
+        "tide",
+        "district",
+        "civic",
+        "city",
+        "lot",
+        "design",
+        ...harbor,
+      ].includes(name)
     ) {
       say("请先返回霜港");
       return;
@@ -982,6 +1014,11 @@
       freshReceipt = false;
     }
     if (name === "gates") rank = 1;
+    if (
+      name === "yard" &&
+      ((school.zone > 0 && !s.wins[school.zone - 1]) || (school.mode === 3 && !s.wins[school.zone]))
+    )
+      Object.assign(school, { zone: 0, mode: 0 });
     if (name === "bag") {
       category = -1;
       bagScroll = 0;
@@ -1351,8 +1388,32 @@
       case "backLoot":
         screen = "bag";
         break;
+      case "skillTab":
+        school.skill = n;
+        break;
+      case "skillPath":
+        if (D.select(game, school.skill, n)) chime();
+        break;
+      case "clearSkills":
+        if (D.reset(game)) chime();
+        screen = "book";
+        break;
+      case "practiceZone":
+        school.zone = n;
+        if (school.mode === 3 && !s.wins[n]) school.mode = 0;
+        break;
+      case "practiceMode":
+        school.mode = n;
+        break;
+      case "practiceStart":
+        if (D.practice(game, school.zone, school.mode)) changeScene();
+        return;
+      case "practiceReset":
+        if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
+        return;
       case "learn":
-        if (game.learn(n)) chime();
+        school.skill = n;
+        if (D.advance(game, n)) chime();
         break;
       case "sigilPage":
         sigilPage = n;
@@ -1678,6 +1739,11 @@
       );
       if (broken) meter.querySelector("span").textContent += "　破防 +23%";
     }
+    if (game.practice) {
+      region = "演武场";
+      info = zones[game.zone].name + " · " + D.drills[game.practice.mode][0];
+    }
+    FrostSchool.update(game, $);
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
@@ -1725,6 +1791,10 @@
     $("#expedition i").style.width = s.tick * 100 + "%";
     for (let i = 0; i < 6; i++) {
       const b = $("#skill" + i);
+      const branch = i < 4 && D.variant(s, i);
+      const name = branch ? branch[0] : skills[i].name;
+      b.querySelector("kbd").dataset.label = name;
+      b.setAttribute("aria-label", branch ? skills[i].name + " · " + name : name);
       b.querySelector("span").textContent = h.cd[i] > 0 ? h.cd[i].toFixed(1) : "";
       b.style.filter = h.mp < skills[i].cost ? "saturate(.15) brightness(.65)" : "";
     }
@@ -1767,10 +1837,12 @@
       )
       .join("");
     $("#skills").addEventListener("pointerover", (e) => {
-      const skill = skills[e.target.closest("button")?.dataset.skill];
+      const index = Number(e.target.closest("button")?.dataset.skill),
+        skill = skills[index],
+        branch = index < 4 && D.variant(s, index);
       if (skill && e.pointerType !== "touch") {
         el.tip.hidden = false;
-        el.tip.innerHTML = `<b>${skill.name}　·　${skill.cost} 魔力</b><br>${skill.desc}`;
+        el.tip.innerHTML = `<b>${skill.name}　·　${skill.cost} 魔力</b><br>${skill.desc}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}`;
       }
     });
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
@@ -1783,6 +1855,7 @@
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
     else if (screen === "scrap") act("backLoot");
+    else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
     else if (screen === "report" || screen === "camp") show("party");
     else if (screen) close();
@@ -1794,6 +1867,14 @@
     document.addEventListener("pointerdown", (e) => {
       audioOn();
       const button = e.target.closest("button");
+      if (button?.dataset.steel && !screen && !view.build && e.button === 0) {
+        if (button.dataset.steel === "guard") D.guard(game);
+        else if (D.wind(game)) {
+          charging = e.pointerId;
+          button.setPointerCapture(e.pointerId);
+        }
+        return;
+      }
       if (button?.dataset.skill != null) {
         held = Number(button.dataset.skill);
         cast(held);
@@ -1807,6 +1888,13 @@
         return;
       }
       if (button.disabled) return;
+      if (button.dataset.steel) {
+        if (e.detail === 0 && !view.build && !screen) {
+          if (button.dataset.steel === "guard") D.guard(game);
+          else if (D.wind(game)) D.release(game);
+        }
+        return;
+      }
       if (button.dataset.skill != null) {
         if (e.detail === 0) cast(Number(button.dataset.skill));
         return;
@@ -1887,6 +1975,11 @@
       }
     };
     function up(e) {
+      if (charging === e.pointerId) {
+        if (e.type === "pointerup" && !screen && !view.build) D.release(game);
+        else D.cancel(game);
+        charging = null;
+      }
       if (pan?.id === e.pointerId) {
         if (
           e.type === "pointerup" &&
@@ -1975,6 +2068,18 @@
         }
         return;
       }
+      if (k === "KeyZ" && game.practice) {
+        act("practiceReset");
+        return;
+      }
+      if (k === "KeyL") {
+        D.wind(game);
+        return;
+      }
+      if (k === "ShiftLeft" || k === "ShiftRight") {
+        D.guard(game);
+        return;
+      }
       if (k === "KeyX") {
         act("signal");
         return;
@@ -1988,6 +2093,7 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      if (e.code === "KeyL" && !screen && !view.build && charging === null) D.release(game);
       keys.delete(e.code);
       if (walk.includes(e.code)) movement();
     };

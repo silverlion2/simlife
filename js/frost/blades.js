@@ -1,0 +1,480 @@
+"use strict";
+// All ranges are written in world units. The amber/blue arc is an actual
+// guard cone. The blade traces read the *live* hit query as it turns and grows.
+FrostFX.blades = (() => {
+  const { pi, tau } = Art,
+    { Strokes } = FrostFX,
+    D = FrostFencing;
+  const polar = (a, r, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
+  const gold = 0xffab38,
+    cyan = 0x65e8ff,
+    ember = 0xff5314,
+    pearl = 0xfffada;
+  const ease = (u) => 1 - (1 - u) ** 3;
+  const thin = (c, w = 1) => [
+    [-0.063 * w, c, 0],
+    [-0.018 * w, c, 0.55],
+    [0, pearl, 0.91],
+    [0.009 * w, c, 0.98],
+    [0.03 * w, c, 0],
+  ];
+  function show(v, strokes, x, y, z, duration, tick, add = true) {
+    const mesh = strokes.mesh(add);
+    mesh.position.set(x, y, z);
+    v.timed(mesh, duration, (u) => tick(mesh, u));
+    return mesh;
+  }
+  function wheel(s, c, n, small = false) {
+    s.ring(1, [[-0.99, c, 0.018], [-0.29, c, 0.045], [-0.11, c, 0.115], [-0.058, c, 0.07], ...thin(c, 0.51)]);
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n;
+      s.ring(0.916, thin(c, 0.31), a + 0.019, tau / n - 0.081);
+      s.triangle(polar(a, 0.978), polar(a - 0.019, 0.94), polar(a, 0.819), c, 0.54);
+      s.triangle(polar(a, 0.978), polar(a + 0.019, 0.94), polar(a, 0.819), pearl, 0.87);
+      if (!small && i % 2 === 0)
+        s.ring(
+          0.624,
+          [
+            [-0.02, c, 0],
+            [0, c, 0.26],
+            [0.005, c, 0],
+          ],
+          a + 0.124,
+          (tau / n) * 2 - 0.218,
+        );
+    }
+  }
+  function wind(v, p) {
+    const g = v.game,
+      a = g.art,
+      serial = a.serial,
+      f = D.forms[p.id];
+    const s = new Strokes(),
+      c = f.color;
+    if (!p.id) {
+      for (const d of [-1, 1]) {
+        s.band(1, [[-1, c, 0.05], [-0.55, c, 0.038], [-0.12, c, 0.211], ...thin(c, 1.42)], (u, w) => [
+          d * (1 + w),
+          0,
+          u,
+        ]);
+        s.band(1, thin(c, 0.37), (u, w) => [d * u, 0, 1 + w]);
+        for (let i = 0; i < 5; i++) {
+          const z = i * 0.17;
+          s.triangle([d * 0.87, 0, z], [d * 0.87, 0, z + 0.027], [d * 0.17, 0, z + 0.092], c, 0.521);
+        }
+      }
+    } else wheel(s, c, p.id === 1 ? 10 : 8);
+    show(v, s, 0, 0.092, 0, f.wind + 0.13, (m) => {
+      m.visible = a.held && a.serial === serial;
+      if (!m.visible) return;
+      const b = D.shape(g);
+      m.position.set(b.x, 0.092, b.z);
+      m.scale.set(b.r, 1, b.id ? b.r : b.length);
+      m.rotation.y = b.angle + (b.id === 1 ? 0.56 * b.charge : 0);
+      m.material.opacity = 0.4 + 0.54 * b.charge;
+    });
+    const coil = new Strokes();
+    for (let j = 0; j < 3; j++) {
+      coil.band(
+        27,
+        [
+          [-0.121, c, 0],
+          [-0.02, c, 0.68],
+          [0, pearl, 0.92],
+          [0.064, c, 0],
+        ],
+        (u, w) => {
+          const k = Math.sin(u * pi);
+          return polar((tau * j) / 3 + 2.98 * u, 0.94 - 0.118 * u, 0.19 + u * 1.27 + w * k);
+        },
+      );
+    }
+    show(v, coil, 0, 0, 0, f.wind + 0.13, (m) => {
+      m.visible = a.held && a.serial === serial;
+      if (!m.visible) return;
+      const q = D.amount(g);
+      m.position.set(p.h.x, 0, p.h.z);
+      m.rotation.y = p.h.angle - q * 7.2;
+      m.material.opacity = 0.18 + q * 0.58;
+      m.scale.y = 0.52 + q * 0.69;
+    });
+  }
+  function guard(v) {
+    const { h, art: a } = v.game;
+    const s = new Strokes();
+    const half = Math.acos(0.058),
+      n = 9;
+    s.ring(1.43, [[-0.977, cyan, 0], [-0.14, cyan, 0.133], ...thin(cyan)], -half, half * 2);
+    for (let i = 0; i < n; i++) {
+      const start = -half + (half * 2 * i) / n,
+        l = (half * 2) / n;
+      s.band(
+        6,
+        [
+          [0.09, cyan, 0.021],
+          [0.42, cyan, 0.046],
+          [1, cyan, 0.235],
+          [1.027, 0xffffff, 0.98],
+          [1.062, cyan, 0],
+        ],
+        (u, y) => {
+          const angle = start + l * (0.026 + u * 0.948);
+          return polar(
+            angle,
+            1.43 - 0.16 * y,
+            0.052 + y * (1.105 + 0.396 * Math.cos(angle) + 0.087 * Math.sin(u * pi)),
+          );
+        },
+      );
+      const mid = start + l / 2;
+      s.triangle(polar(mid - 0.044, 1.416), polar(mid + 0.044, 1.416), polar(mid, 1.591), pearl, 0.89);
+    }
+    show(v, s, h.x, 0.087, h.z, D.brace + 0.02, (m, u) => {
+      m.visible = a.guard > 0;
+      m.rotation.y = h.angle;
+      const r = ease(Math.min(1, u * 4));
+      m.scale.set(0.79 + 0.21 * r, 0.58 + 0.42 * r, 0.79 + 0.21 * r);
+      m.material.opacity = a.guard > D.brace - D.perfect ? 0.967 : 0.441;
+    });
+  }
+  function deflect(v, p) {
+    const s = new Strokes(),
+      c = p.strong ? gold : cyan,
+      b = p.strong ? 1 : 0.65;
+    for (let i = 0; i < 14; i++) {
+      const k = (i * tau) / 14,
+        d = 0.61 + 0.38 * Math.sin(i * 4.27);
+      s.ribbon(
+        [
+          [0, 0, 0, 0.188],
+          [Math.sin(k) * 0.24, Math.cos(k) * 0.24, 0.083, 0.123],
+          [Math.sin(k) * d, Math.cos(k) * d, 0.334 + 0.521 * d, 0.003],
+        ],
+        i % 2 ? c : pearl,
+        0.925,
+      );
+    }
+    show(v, s, p.x + Math.sin(p.angle), 1.21, p.z + Math.cos(p.angle), 0.364, (m, u) => {
+      m.rotation.y = p.angle;
+      m.scale.setScalar((0.19 + 1.18 * ease(u)) * b);
+      m.material.opacity = (1 - u) ** 2;
+    });
+    v.text.push({
+      x: p.x,
+      z: p.z,
+      t: 0,
+      side: 0,
+      s: p.strong ? "完美架反" : "架挡",
+      c: p.strong ? "#ffdc75" : "#72e5ff",
+      title: true,
+    });
+    v.pulse(p, c, p.strong ? 2.49 : 1.52);
+    v.sparks(p, c, p.strong ? 21 : 7);
+    if (p.strong && v.feedback) v.hold = Math.max(v.hold, v.feedback === 2 ? 0.091 : 0.062);
+  }
+  function thrust(v, p) {
+    const arc = new Strokes(),
+      base = new Strokes();
+    for (const d of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        arc.band(
+          32,
+          [
+            [-0.29, 0x238edf, 0],
+            [-0.11, cyan, 0.31],
+            [-0.038, cyan, 0.878],
+            [0, 0xffffff, 0.965],
+            [0.019, cyan, 0.55],
+            [0.097, 0x5abbff, 0],
+          ],
+          (u, w) => {
+            const h = Math.sin(u * pi);
+            return [
+              d * (0.066 + (p.r * (0.98 - i * 0.303) + w) * h ** 0.72),
+              1.12 + (0.29 + u * 0.37) * Math.sin(u * 4.23 + i * 2.24) * h + d * w,
+              (0.361 + u * (p.length - 0.32)) * (1 - i * 0.051),
+            ];
+          },
+        );
+      }
+      base.band(
+        18,
+        [
+          [-0.412, 0x5aabff, 0],
+          [-0.098, 0x5aabff, 0.167],
+          [-0.024, cyan, 0.81],
+          [0, 0xfffeda, 0.893],
+          [0.078, cyan, 0],
+        ],
+        (u, w) => [d * (0.169 + w + 0.714 * p.r * Math.sin(pi * u)), 0, p.length * u],
+      );
+    }
+    arc.ribbon(
+      [
+        [0, 1.12, 0.47, 0.021],
+        [0, 1.18, p.length * 0.285, 0.31],
+        [0, 1.2, p.length * 0.83, 0.112],
+        [0, 1.21, p.length, 0.023],
+      ],
+      0xf7feff,
+      0.924,
+    );
+    show(v, arc, p.x, 0, p.z, 0.412, (m, u) => {
+      m.rotation.y = p.angle;
+      m.scale.z = 0.45 + 0.55 * ease(Math.min(1, u * 3.6));
+      m.scale.x = 0.26 + ease(u) * 0.84;
+      m.material.opacity = 1 - u ** 1.32;
+    });
+    show(v, base, p.x, 0.091, p.z, 0.7, (m, u) => {
+      m.rotation.y = p.angle;
+      m.material.opacity = (1 - u) ** 1.6;
+      m.scale.x = 0.93 + u * 0.49;
+    });
+  }
+  function cyclone(v, p, second = false, light = false) {
+    const s = new Strokes(),
+      n = light ? 1 : 2,
+      d = second ? -1 : 1;
+    const hot = second ? 0xffdfaa : gold;
+    for (let j = 0; j < n; j++) {
+      const a = (p.angle || 0) + j * pi;
+      s.band(
+        63,
+        [
+          [-1.372, 0xe84411, 0],
+          [-0.613, 0xff5219, 0.114],
+          [-0.176, hot, 0.496],
+          [-0.03, 0xffeda7, 0.94],
+          [0, 0xfffbea, 0.914],
+          [0.078, hot, 0.817],
+          [0.257, ember, 0],
+        ],
+        (u, w) => {
+          const k = Math.sin(u * pi),
+            turn = a + u * (light ? tau : 4.27) * d;
+          return polar(
+            turn,
+            p.r * (1 - 0.36 * (1 - u) ** 2) + w * k,
+            k * 0.36 - 0.518 * (u - 0.5) + w * (0.169 - u * 0.28),
+          );
+        },
+      );
+      for (let i = 0; i < 4; i++) {
+        const path = [];
+        for (let l = 0; l <= 23; l++) {
+          const u = l / 23,
+            k = Math.sin(pi * u),
+            turn = a + (u * 2.2 + 1.269 - 0.427 * i) * d;
+          path.push([
+            ...polar(turn, p.r * (0.764 + i * 0.053) - 0.488 * (1 - u) ** 2, 0.098 * i + 0.57 * (0.53 - u)),
+            0.054 * k,
+          ]);
+        }
+        s.ribbon(path, i % 2 ? hot : pearl, 0.82);
+      }
+    }
+    show(v, s, p.x, second ? 0.446 : 0.878, p.z, light ? 0.29 : 0.421, (m, u) => {
+      m.rotation.y = (ease(u) * 4.699 - 1.4) * d;
+      const k = 0.641 + 0.473 * ease(u);
+      m.scale.set(k, 1, k);
+      m.material.opacity = (1 - u ** 1.5) * (light ? 0.611 : 1);
+    });
+    if (!light) v.pulse(p, second ? gold : ember, p.r);
+  }
+  function hammer(v, p) {
+    const floor = new Strokes(),
+      tail = new Strokes();
+    for (let j = 0; j < 13; j++) {
+      const a = (j * tau) / 13,
+        k = j % 2 ? 0.791 : 0.992,
+        path = [];
+      for (let i = 0; i <= 8; i++) {
+        const r = i / 8,
+          pt = polar(a + Math.sin(6.27 * j + 3.57 * i) * 0.119, p.r * r * k);
+        path.push([...pt, 0.307 * (1 - r) + 0.021]);
+        if (i > 2 && i % 3 === 0) {
+          floor.ribbon(
+            [
+              [...pt, 0.081],
+              [...polar(a + 0.224, p.r * (r + 0.124) * k), 0.053],
+              [...polar(a + 0.32, p.r * (r + 0.23) * k), 0.003],
+            ],
+            gold,
+            0.916,
+          );
+        }
+      }
+      floor.ribbon(path, j % 3 ? ember : gold, 1);
+      const rise = 0.73 + 1.74 * (0.52 + Math.cos(7.4 * j) * 0.49);
+      tail.ribbon(
+        [
+          [...polar(a, 0.091), 0.312],
+          [...polar(a, 0.75, rise * 0.44), 0.154],
+          [...polar(a, 1.45, rise), 0.005],
+        ],
+        j % 2 ? gold : ember,
+      );
+    }
+    floor.ring(p.r, thin(ember, 2.36));
+    show(v, floor, p.x, 0.114, p.z, 0.924, (m, u) => {
+      const k = 0.423 + 0.58 * ease(Math.min(1, u * 4.2));
+      m.scale.set(k, 1, k);
+      m.material.opacity = (1 - u * u) * 0.937;
+    });
+    show(v, tail, p.x, 0.14, p.z, 0.462, (m, u) => {
+      m.scale.setScalar(0.17 + 1.25 * ease(u));
+      m.material.opacity = (1 - u) ** 2;
+    });
+    v.sparks(p, gold, 42);
+    v.pulse(p, ember, p.r);
+  }
+  function warArt(v, p) {
+    if (!p.id) thrust(v, p);
+    else if (p.id === 1) cyclone(v, p);
+    else hammer(v, p);
+    if (p.charge >= 0.999)
+      v.text.push({
+        x: v.game.h.x,
+        z: v.game.h.z,
+        t: 0,
+        side: 0,
+        title: true,
+        c: D.forms[p.id].color,
+        s: D.forms[p.id].name,
+      });
+  }
+  function zone(v, p) {
+    // Four embers share one footprint and a single timer on screen.
+    const cold = p.kind === "iceEcho";
+    if (p.kind === "embers" && p.delay < 2) return;
+    const s = new Strokes(),
+      c = cold ? cyan : ember;
+    wheel(s, c, cold ? 6 : 9, true);
+    if (!cold) {
+      for (let i = 0; i < 49; i++) {
+        const a = i * 2.4,
+          r = 0.148 + (i % 13) * 0.059;
+        s.triangle(
+          polar(a, r),
+          polar(a + 0.079, r + 0.066),
+          polar(a - 0.081, r + 0.001, 0.062 + 0.234 * (i % 5)),
+          i % 2 ? gold : ember,
+          0.41,
+        );
+      }
+    }
+    const life = p.delay;
+    show(v, s, p.x, 0.073, p.z, life + 0.09, (m, u) => {
+      const at = p.follow || p;
+      m.visible = p.delay > 0;
+      m.position.set(at.x, 0.073, at.z);
+      m.scale.set(p.r, 1, p.r);
+      m.rotation.y = u * 0.66;
+      m.material.opacity = 0.33 + 0.236 * Math.sin(1.47 + life * 12.57 * u);
+    });
+    if (p.kind === "stars") {
+      const comet = new Strokes();
+      comet.ribbon(
+        [
+          [0, 0, 0, 0.27],
+          [0.4, 1.18, -0.09, 0.396],
+          [1.05, 3.12, -0.13, 0.046],
+        ],
+        gold,
+      );
+      show(v, comet, p.x, 0.07, p.z, life, (m) => {
+        const h = (p.delay / life) * 6.32;
+        m.position.set(p.x + h * 0.37, h, p.z - h * 0.064);
+      });
+    }
+  }
+  function seal(v, p) {
+    const s = new Strokes(),
+      electric = 0xb38eff;
+    s.ribbon(
+      [
+        [-0.12, 0.41, 0, 0.074],
+        [0.22, 0.054, 0, 0.077],
+        [-0.23, -0.006, 0, 0.073],
+        [0.081, -0.496, 0, 0.045],
+      ],
+      electric,
+    );
+    for (const side of [-1, 1]) {
+      s.ribbon(
+        [
+          [0, 0.61, 0, 0.021],
+          [side * 0.386, 0, 0, 0.086],
+          [0, -0.61, 0, 0.021],
+        ],
+        electric,
+      );
+    }
+    const marker = {};
+    p.resonance = marker;
+    show(v, s, p.x, 1, p.z, 4.2, (m, u) => {
+      m.visible = p.mark > 0 && p.hp > 0 && p.resonance === marker;
+      m.position.set(p.x, (p.kind === 2 ? 3.31 : 2.36) + 0.1 * Math.sin(u * 28), p.z + 0.29);
+      m.rotation.x = -0.454;
+      m.material.opacity = 0.823 + 0.12 * Math.cos(u * 19);
+    });
+  }
+  function rime(v, h) {
+    const s = new Strokes(),
+      a = v.game.art;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * tau) / 6;
+      const x = polar(angle, 0.91, 1.53),
+        l = polar(angle - 0.167, 0.92, 0.964),
+        r = polar(angle + 0.167, 0.92, 0.964),
+        low = polar(angle, 0.86, 0.567);
+      s.triangle(l, x, low, cyan, 0.22);
+      s.triangle(r, x, low, 0x99ebff, 0.69);
+      s.ribbon(
+        [
+          [...low, 0.03],
+          [...r, 0.064],
+          [...x, 0.036],
+        ],
+        cyan,
+      );
+    }
+    const generation = (v.rime = (v.rime || 0) + 1);
+    show(v, s, h.x, 0.07, h.z, 6.19, (m, u) => {
+      m.visible = a.barrier > 0 && generation === v.rime;
+      m.position.set(h.x, 0.132 * Math.sin(u * 28), h.z);
+      m.rotation.y = u * tau;
+      m.material.opacity = Math.min(1, a.ice * 2) * 0.701;
+    });
+  }
+  function event(v, type, p) {
+    switch (type) {
+      case "drawSteel":
+        return wind(v, p);
+      case "guard":
+        return guard(v);
+      case "deflect":
+        return deflect(v, p);
+      case "warArt":
+        return warArt(v, p);
+      case "sweep":
+        return cyclone(v, p, false, true);
+      case "echoZone":
+        return zone(v, p);
+      case "chargeMark":
+        return seal(v, p);
+      case "rime":
+        return rime(v, p);
+      case "reprise": {
+        if (p.kind === "returnCut") return cyclone(v, p, true);
+        const c = p.kind === "iceEcho" ? cyan : gold;
+        v.pulse(p, c, p.r);
+        v.sparks(p, c, p.kind === "embers" ? 7 : 18);
+        if (p.kind === "stars") FrostFX.eruption(v, p, false);
+        break;
+      }
+    }
+  }
+  return { event };
+})();

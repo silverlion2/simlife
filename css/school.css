@@ -1,0 +1,460 @@
+/* Knight's book · the technique and its active branch share a hue. */
+#window:is([data-page="book"], [data-page="yard"]) {
+  width: min(990px, 94vw);
+}
+.academy {
+  --hue: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.academy kbd,
+#martial kbd,
+#drillScore kbd {
+  color: var(--paper);
+  border: 1px solid #aa9064;
+  font:
+    600 14px/1.48 Georgia,
+    serif;
+  padding: 1px 5px;
+  background: linear-gradient(#343539, #181829);
+  box-shadow: inset 0 0 0 1px #0d1013;
+  border-radius: 3px;
+}
+.study-tools,
+.study-keys,
+.study-intro,
+.maneuvers > div,
+.yard-menu > div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+}
+#content .study-tools button,
+#content .study-intro button {
+  font-size: 14px;
+  padding: 6px 14px;
+}
+.study-tools span {
+  font: 600 17px var(--serif);
+  margin-right: auto;
+}
+.study-tools strong {
+  color: var(--hue);
+  font: 700 22px Georgia;
+}
+.study-grid,
+.yard-grid {
+  display: grid;
+  grid-template-columns: minmax(247px, 31%) 1fr;
+  gap: 16px;
+  margin-top: 14px;
+}
+.study-skills {
+  display: grid;
+  gap: 7px;
+}
+.study-skills > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  gap: 4px;
+}
+#content .study-skills button {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 13px;
+  padding: 7px;
+  background: linear-gradient(110deg, #292930, #161a22);
+  border-color: #806941a3;
+}
+#content .study-skills button:is(:hover, .active) {
+  border-color: var(--hue);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--hue) 26%, #15151f), #15151f);
+}
+#content .study-skills button b {
+  font-size: 17px;
+  color: var(--hue);
+}
+.study-skills kbd {
+  font-size: 12px;
+  margin-left: 6px;
+}
+#content .study-skills button small {
+  color: #d2c9b8;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+#content button.drill-plus {
+  display: grid;
+  justify-items: center;
+  place-content: center;
+  gap: 0;
+  color: #fcd483;
+  font-size: 21px;
+  line-height: 1.1;
+}
+#content .study-skills .drill-plus small {
+  font:
+    600 12px Georgia,
+    var(--sans);
+  color: var(--hue);
+}
+.study-panel {
+  padding: 14px 19px;
+  border-block: 1px solid #b28f5759;
+  background:
+    radial-gradient(at left top, color-mix(in srgb, var(--hue) 12%, transparent), transparent 69%), #0e131a;
+  display: flex;
+  flex-direction: column;
+}
+#content .study-intro h3 {
+  color: var(--hue);
+  font-size: 20px;
+  margin: 0;
+  letter-spacing: 0.08em;
+}
+#content .study-panel p {
+  color: #ece2ce;
+  margin: 5px 0 10px;
+}
+.study-path {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  grid-template-rows: repeat(3, 1fr);
+}
+#content .study-path button {
+  padding: 7px 12px;
+  display: grid;
+  gap: 13px;
+  grid-template-columns: 52px auto 42px;
+  align-items: center;
+  text-align: left;
+  border-color: #b28a514e;
+  background: #20222a;
+}
+#content .study-path button:is(:hover, .active) {
+  border-color: var(--hue);
+}
+#content .study-path button.active {
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 15%, #252129), #191b20);
+}
+#content .study-path button b {
+  color: var(--hue);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  border-right: 1px solid #efd7ac45;
+}
+.study-path button span {
+  font: 400 14px/1.57 var(--sans);
+  color: #e7dfd1;
+}
+.study-path button em {
+  font: 500 13px var(--sans);
+  text-align: right;
+  color: var(--hue);
+}
+#content .study-path button:disabled:not(.active) {
+  opacity: 0.71;
+}
+.study-note {
+  padding: 9px 0 10px;
+  text-align: center;
+}
+.maneuvers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid #8e754d7d;
+  background: #0b1119;
+}
+.maneuvers > div {
+  padding: 10px 15px;
+  gap: 14px;
+  justify-content: start;
+}
+.maneuvers > div + div {
+  border-left: 1px solid #8e754d63;
+  --hue: #93def8;
+}
+.maneuvers b {
+  font: 600 15px/1.47 var(--serif);
+  color: var(--hue);
+}
+.maneuvers kbd {
+  min-width: 38px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 2.16;
+  border-color: var(--hue);
+}
+.study-keys {
+  color: #c4bbac;
+  font: 13px/1.5 var(--sans);
+  margin: 10px 2px 0;
+}
+.yard-grid {
+  grid-template-columns: minmax(238px, 0.72fr) 1fr;
+  margin: 0;
+}
+.drill-boss {
+  position: relative;
+  display: grid;
+  align-items: center;
+  background: radial-gradient(ellipse at center, #384454, #121927 69%), #0a1018;
+  border: 1px solid #ac905467;
+  overflow: hidden;
+}
+.drill-boss canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: 43px;
+}
+.drill-boss div {
+  text-align: center;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, #000a 41%, #080b10);
+  padding: 32px 12px 13px;
+  color: var(--gold);
+  font: 700 20px/1.76 var(--serif);
+  letter-spacing: 0.07em;
+}
+.yard-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.yard-menu > div button {
+  flex: 1;
+  white-space: nowrap;
+}
+.yard-menu > section {
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 7px;
+  flex: auto;
+}
+#content .yard-menu > section button {
+  text-align: left;
+  display: grid;
+  grid-template-columns: 76px auto;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(125deg, #282e34, #171c27);
+  border-color: #9373448c;
+}
+#content .yard-menu > section button.active {
+  border-color: #f1c578;
+  color: #ffdaa0;
+  background: linear-gradient(125deg, #734122, #211d1a);
+}
+#content .yard-menu > section small {
+  color: #d5cebf;
+  margin: 0;
+}
+#content .yard-grid + p {
+  padding: 4px 0;
+}
+#martial {
+  margin-bottom: 11px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffebbf;
+  background: linear-gradient(90deg, #0c1020dd, #252833ed, #0c1020dd);
+  border: 1px solid #847557;
+  box-shadow: 0 0 0 2px #0809099c;
+  line-height: 1;
+}
+#martial button {
+  flex: 1 0 auto;
+  height: 34px;
+  white-space: nowrap;
+  min-width: 101px;
+  font: 600 14px/1.4 var(--serif);
+  border: 1px solid transparent;
+  color: var(--hue);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  padding-inline: 4px;
+}
+#martial span {
+  color: var(--paper);
+  font: 500 12px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#martial span:empty {
+  display: none;
+}
+#martial .spent {
+  color: #b8b1a7;
+  opacity: 0.79;
+}
+#martial button:is(:hover, .active) {
+  border: 1px solid var(--hue);
+  background: linear-gradient(#7d849733, #373e4c95);
+}
+#fervor {
+  position: relative;
+  text-align: center;
+  flex: 3 1 30%;
+  padding-bottom: 6px;
+  white-space: nowrap;
+  color: var(--paper);
+  font: 500 13px/1.35 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#fervor i,
+#fervor:before,
+#fervor:after {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  left: 0;
+  content: "";
+}
+#fervor:before {
+  right: 0;
+  background: #06090b;
+  box-shadow: 0 0 0 1px #94723d75;
+}
+#fervor i {
+  background: var(--hue);
+  box-shadow: 0 0 5px var(--hue);
+}
+#fervor:after {
+  background: #fff5cb;
+  left: 35%;
+  height: 7px;
+  bottom: -1px;
+  width: 2px;
+  box-shadow: 0 0 1px 1px #190d06;
+}
+#drillScore {
+  position: absolute;
+  left: 30px;
+  top: 180px;
+  width: 224px;
+  color: var(--paper);
+  border-left: 2px solid #dda963;
+  padding: 12px 14px;
+  background: linear-gradient(100deg, #0f121cef, #0e141dda 78%, #10151b9c);
+  font: 14px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#drillScore strong {
+  color: var(--gold);
+}
+#drillScore b {
+  float: right;
+  color: var(--jade);
+}
+#drillScore dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin: 10px 0;
+  padding-block: 6px;
+  border-block: 1px solid #cfb57446;
+}
+#drillScore dt {
+  color: #cad1d7;
+}
+#drillScore dd {
+  margin: 0;
+  text-align: right;
+}
+#drillScore button {
+  color: var(--gold);
+  font-size: 14px;
+}
+#drillScore button + button {
+  float: right;
+}
+#drillScore kbd {
+  font-size: 12px;
+}
+#game:has(#martial:not([hidden])) #tip {
+  bottom: 164px;
+  z-index: 4;
+}
+@media (max-height: 824px) {
+  #content .study-skills .art {
+    width: 49px;
+    height: 49px;
+  }
+  #content .study-panel {
+    padding: 10px 14px;
+  }
+  .study-grid {
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .maneuvers > div {
+    padding: 6px 12px;
+  }
+  #drillScore {
+    top: 161px;
+    padding: 10px 13px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1080px) {
+  .study-tools {
+    flex-wrap: wrap;
+  }
+  #content .study-tools button {
+    padding: 6px;
+  }
+  .study-grid {
+    grid-template-columns: 247px 1fr;
+  }
+  #content .study-path button {
+    gap: 7px;
+    padding: 6px;
+  }
+  #martial button {
+    font-size: 13px;
+    gap: 3px;
+    min-width: 88px;
+  }
+  #martial kbd {
+    font-size: 12px;
+  }
+  #fervor {
+    font-size: 12px;
+  }
+  #drillScore {
+    top: 146px;
+    left: 12px;
+    width: 194px;
+    padding: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 810px) {
+  .study-grid,
+  .maneuvers,
+  .yard-grid {
+    grid-template-columns: 1fr;
+  }
+  .study-keys {
+    flex-wrap: wrap;
+  }
+  .study-tools span {
+    width: 100%;
+  }
+  #martial button {
+    min-width: auto;
+    font-size: 11px;
+  }
+  #martial button span {
+    display: none;
+  }
+}

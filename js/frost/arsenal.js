@@ -634,8 +634,9 @@ const FrostArsenal = (() => {
     const m = stat.m;
     const res = resistance(zone, e, school);
     const effective = school ? Math.max(-45, res - m.pierce) : res;
-    const spell = source === "frost" || source === "meteor" || source === "chain";
+    const spell = ["frost", "meteor", "chain", "iceEcho", "afterburn", "discharge"].includes(source);
     let n = (1 - effective * 0.01) * (1 + (m[schoolBonus[school]] + (spell ? m.magic : 0)) * 0.01);
+    if (source === "art" || source === "returnCut" || source === "riposte") n *= stat.weapon.damage;
     if (source === "blade") n *= stat.weapon.damage * (combo ? 1 + m.combo * 0.01 : 1);
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
@@ -654,7 +655,10 @@ const FrostArsenal = (() => {
   function estimate(stat, level, zone = 0, kind = 0) {
     const e = { kind, hp: 1, max: 1 },
       res = stat.crit * (stat.critDamage - 1) + 1;
-    const n = stat.attack * (1 + level * 0.16) * factor(stat, zone, e, 0, "blade");
+    const n =
+      stat.attack *
+      (typeof level === "number" ? 1 + level * 0.16 : level.multiplier) *
+      factor(stat, zone, e, 0, "blade");
     const step = interval(stat, 0, 0.46);
     const finisher = n * 2 * (1 + stat.m.combo * 0.01);
     return {

@@ -52,6 +52,7 @@ Art.motion = (() => {
         l.shin.rotation.x += 0.412 * q;
       }
     }
+    if (u.action) technique(u.action, body, upper, head, legs, arms);
     if (m === rest && !(u.breach > 0)) return;
     const buckle = u.breach > 0 ? Math.min(1, u.breach * 2.5) * (p.boss ? 0.32 : 0.79) : 0;
     const { along, side, twist, k, collapse, fall, sink } = m;
@@ -109,6 +110,64 @@ Art.motion = (() => {
     point = new Vector3(),
     orient = new Quaternion(),
     correction = new Quaternion();
+  // Brace through the left leg and shoulder. The shield stays vertical as
+  // the elbow bends. During a wind-up the point tracks a fixed direction in
+  // actor space, independent of chest twist, run cycle and weapon finish.
+  function technique(a, body, upper, head, legs, arms) {
+    const [main, off] = arms;
+    const brace =
+      a.recoil > 0
+        ? smooth(a.recoil * 1.46)
+        : Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
+    const recover = smooth(a.strike * 2);
+    const draw = a.held ? 0.18 + 0.82 * smooth(a.weight * 1.48) : 0;
+    const slam = a.id === 2;
+    const cut = a.id === 1;
+    const impact = a.strike > 0 ? Math.sin(Math.PI * smooth((1 - a.strike) * 1.8)) : 0;
+    const load = (slam ? 0.64 : 0.78) * draw + (slam ? 0.43 : 0.24) * recover + 0.83 * brace;
+    const turn = -(cut ? 1.04 : slam ? 0.33 : 0.67) * draw - 0.64 * brace + impact * (cut ? 0.86 : 0.321);
+    body.position.y -= 0.119 * load + 0.082 * impact;
+    upper.rotation.y += turn;
+    upper.rotation.x += (slam ? -0.241 : 0.141) * draw + 0.16 * brace - 0.337 * (a.recoil || 0) ** 3;
+    upper.rotation.z -= (slam ? 0.182 : 0.073) * draw;
+    head.rotation.y -= 0.735 * turn;
+    head.rotation.x += 0.132 * draw;
+    for (let i = 0; i < 2; i++) {
+      legs[i].thigh.rotation.x -= load * (i ? 0.55 : 0.21);
+      legs[i].shin.rotation.x += load * (i ? 0.73 : 0.46);
+    }
+    if (brace > 0) {
+      off.upper.rotation.x -= 1.238 * brace;
+      off.upper.rotation.z -= 0.216 * brace;
+      off.upper.rotation.y += 0.18 * brace;
+      off.lower.rotation.x += 0.295 * brace;
+      off.weapon.rotation.x += 0.918 * brace;
+      off.weapon.rotation.y += 0.246 * brace;
+      main.upper.rotation.x -= 0.46 * brace;
+      main.upper.rotation.z -= 0.57 * brace;
+      main.lower.rotation.x -= 0.332 * brace;
+      main.weapon.rotation.z -= 0.31 * brace;
+    }
+    if (draw) {
+      main.upper.rotation.x += (slam ? -2.095 : cut ? 0.198 : 0.459) * draw;
+      main.upper.rotation.z -= (slam ? 0.184 : cut ? 1.09 : 0.576) * draw;
+      main.lower.rotation.x -= (slam ? 0.081 : 0.4) * draw;
+      off.upper.rotation.x -= 0.56 * draw;
+      off.weapon.rotation.x += 0.53 * draw;
+      off.upper.rotation.z += 0.14 * draw;
+      if (slam) point.set(-0.216, 0.417, -0.955);
+      else if (cut) point.set(-0.89, 0.26, -0.603);
+      else point.set(0.138, 0.189, 0.992);
+      orient.setFromUnitVectors(up, point.normalize());
+      correction
+        .copy(upper.quaternion)
+        .multiply(main.upper.quaternion)
+        .multiply(main.lower.quaternion)
+        .invert()
+        .multiply(orient);
+      main.weapon.quaternion.slerp(correction, draw);
+    }
+  }
   // Solve the hand orientation in chest space. In the first few frames the
   // point travels through the target line. Follow-through and recovery take
   // longer. A second attack reverses the cutting edge, the third drops it.
