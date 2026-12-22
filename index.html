@@ -154,6 +154,11 @@
           <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
         </div>
         <section id="navigation">
+          <div id="combatCameras" hidden>
+            <button data-act="still" id="stillButton" title="定格拍照　F3"><b>定格</b> <kbd>F3</kbd></button>
+            <button data-act="chase" id="battleCam" aria-label="切换第三人称战斗视角" aria-pressed="false" title="切换战斗视角　F2"><b>近身</b> <kbd>F2</kbd></button>
+            <button data-act="cycle" id="battleLock" title="中键拖动环视，滚轮缩放，Tab 恢复跟随或切换目标" hidden><b>跟随</b> <kbd>Tab</kbd></button>
+          </div>
           <button data-go="menu" aria-label="暂停与设置" title="暂停与设置 (Esc)" id="settings">
             <svg viewBox="0 0 24 24">
               <path fill="none" stroke="currentColor" stroke-width="2" d="M3 6H21M3 12H21M3 18H21" />
@@ -199,6 +204,18 @@
         </section>
         <nav id="nav"></nav>
       </div>
+      <aside id="stillHud" aria-label="战场定格" hidden>
+        <header><span>战场定格</span><strong id="stillTitle"></strong><small id="stillSite"></small></header>
+        <div class="still-ribbon">
+          <p>拖动环视　右拖平移　滚轮变焦</p>
+          <button data-act="still:subject"><kbd>Tab</kbd> 换主体</button>
+          <button data-act="still:lighting"><kbd>L</kbd> <span id="stillTone">原光</span></button>
+          <button data-act="still:reset"><kbd>R</kbd> 复位</button>
+          <button data-act="still:hide"><kbd>H</kbd> 隐藏</button>
+          <button data-act="still:save" id="captureStill"><kbd>F</kbd> 保存原图</button>
+          <button data-act="still:exit"><kbd>Esc</kbd> 返回</button>
+        </div>
+      </aside>
       <div id="buildHud" hidden>
         <button data-act="city" id="cityStatus"></button>
         <button data-act="cancelBuild">退出规划</button>
@@ -293,6 +310,7 @@
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/company.js"></script>
     <script src="js/frost/ballistics.js"></script>
+    <script src="js/frost/chase.js"></script>
     <script src="js/frost/fencing.js"></script>
     <script src="js/frost/kits.js"></script>
     <script src="js/frost/model.js"></script>
@@ -317,6 +335,8 @@
     <script src="js/frost/flagship.js"></script>
     <script src="js/frost/coast.js"></script>
     <script src="js/frost/fjord.js"></script>
+    <script src="js/frost/pursuit.js"></script>
+    <script src="js/frost/still.js"></script>
     <script src="js/frost/footways.js"></script>
     <script src="js/frost/promenade.js"></script>
     <script src="js/frost/townsfolk.js"></script>

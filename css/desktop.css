@@ -201,3 +201,124 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+#combatCameras {
+  display: grid;
+  gap: 6px;
+}
+#combatCameras button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 6px 9px;
+  color: #dfceb0;
+  background: linear-gradient(#1f2935db, #0b1119db);
+  border: 1px solid #a08b60aa;
+  box-shadow: 0 2px 5px #070b1482;
+  border-radius: 3px;
+  font: 14px var(--sans);
+}
+#combatCameras button[aria-pressed="true"],
+#combatCameras button:hover {
+  color: var(--gold);
+  border-color: #f0cc83;
+}
+#combatCameras b {
+  font-weight: 500;
+}
+#combatCameras kbd {
+  padding: 1px 4px;
+  border: 1px solid #867454;
+  background: #05060ab5;
+  border-radius: 3px;
+  font:
+    13px Georgia,
+    serif;
+}
+
+/* Dedicated photo surface, independent of the combat and planning HUDs. */
+.framed :is(#shade, #effects, #notice) {
+  display: none;
+}
+#stillHud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  color: #f1ddac;
+  font: 14px var(--sans);
+}
+#stillHud header {
+  position: absolute;
+  top: 26px;
+  left: 32px;
+  display: grid;
+  gap: 5px;
+  padding: 9px 76px 13px 20px;
+  border-left: 2px solid #ffc782;
+  background: linear-gradient(90deg, #08101ae6 12%, #060f19a6 62%, transparent);
+  text-shadow: 1px 2px 3px #000;
+}
+#stillHud header span {
+  letter-spacing: 5px;
+  font-size: 13px;
+}
+#stillHud header strong {
+  font:
+    700 25px/1.5 "Noto Serif CJK SC",
+    serif;
+  color: #fff2ce;
+}
+#stillHud small {
+  font-size: 14px;
+  color: #bbccda;
+}
+.still-ribbon {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: max-content;
+  max-width: 95vw;
+  padding: 12px 14px;
+  background: linear-gradient(#121e2af2, #070d16fa);
+  border: 1px solid #ab935e91;
+  border-radius: 3px;
+  box-shadow: 0 5px 18px #0009;
+}
+.still-ribbon p {
+  margin: 0 11px 0 2px;
+  color: #d4dbe4;
+}
+.still-ribbon button {
+  padding: 7px 10px;
+  font-size: 14px;
+  pointer-events: auto;
+  color: #e5dcc7;
+  background: #212630;
+  border: 1px solid #70634f;
+}
+.still-ribbon button:hover {
+  color: #ffeca7;
+  border-color: var(--gold);
+}
+.still-ribbon kbd {
+  display: inline-block;
+  border: 1px solid #b7975c75;
+  border-radius: 2px;
+  padding: 1px 4px;
+  margin-right: 4px;
+  background: #0b1016c9;
+  color: var(--gold);
+  font: 14px Georgia;
+}
+#captureStill {
+  background: linear-gradient(#854a23, #532812);
+  border-color: #ce9247;
+}

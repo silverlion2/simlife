@@ -1,0 +1,139 @@
+"use strict";
+// Angles describe the camera's backward vector in the x,z plane, not the
+// knight's heading. A free orbit and a selected opponent are independent.
+const FrostChase = (() => {
+  const clamp = (v, l, h) => Math.max(l, Math.min(h, v));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const wrap = (y) => Math.atan2(Math.sin(y), Math.cos(y));
+  const reach = (h, t) => Math.hypot(h.x - t.x, h.z - t.z);
+  const heading = (h, t) => Math.atan2(h.x - t.x, h.z - t.z);
+  const valid = (e) => e && e.hp > 0 && !e.shield;
+  const prefs = () => ({ enabled: false, zoom: 1 });
+  function read(raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (typeof p?.enabled === "boolean" && Number.isFinite(p.zoom) && p.zoom >= 0.62 && p.zoom <= 1.55)
+        return { enabled: p.enabled, zoom: p.zoom };
+    } catch {}
+    return prefs();
+  }
+  const state = () => ({
+    yaw: 0,
+    pitch: 0,
+    free: false,
+    drag: /** @type {any} */ (null),
+    follow: /** @type {any} */ (null),
+    kicked: false,
+    arm: 6,
+    up: 4,
+    lead: 1,
+    offset: 0,
+    aim: 1,
+    scale: 1,
+    azimuth: 0,
+  });
+  function movement(m, x, z) {
+    if (!m) return { x, z };
+    const a = m.azimuth,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    return { x: x * c + z * s, z: -x * s + z * c };
+  }
+  function orbit(m, dx, dy) {
+    m.free = true;
+    m.yaw = wrap(m.yaw - dx * 0.005);
+    m.pitch = clamp(m.pitch + dy * 0.0036, -0.305, 0.663);
+  }
+  function refocus(m) {
+    m.pitch = 0;
+    m.free = false;
+  }
+  // Explicit selection never issues an auto-attack. A player who changes
+  // targets during an older click order also cancels that order.
+  function cycle(g, m) {
+    const units = g.enemies.filter(valid);
+    const at = m.free ? null : g.sight || g.lock || m.follow;
+    refocus(m);
+    if (!units.length) {
+      if (!g.trail || g.h.walk) m.yaw = wrap(g.h.angle + Math.PI);
+      g.sight = m.follow = null;
+      return null;
+    }
+    if (g.lock) g.lock = g.target = null;
+    const byAngle = (e) => Math.atan2(e.x - g.h.x, e.z - g.h.z);
+    units.sort((a, b) => byAngle(a) - byAngle(b) || reach(g.h, a) - reach(g.h, b));
+    const i = units.indexOf(at);
+    const pick = i < 0 ? g.nearest(g.h) : units[(i + 1) % units.length];
+    return (g.sight = m.follow = pick);
+  }
+  function primary(g, m) {
+    const alive = (e) => valid(e) && g.enemies.includes(e);
+    if (g.sight && !alive(g.sight)) g.sight = null;
+    if (alive(g.lock)) return g.lock;
+    if (g.sight) return g.sight;
+    const closest = g.nearest(g.h);
+    if (!closest) return null;
+    if (alive(m.follow)) {
+      const near = reach(g.h, closest),
+        gap = reach(g.h, m.follow);
+      if (gap <= near * 1.24 + 0.72 || (m.follow.kind === 2 && near > 3.57)) return m.follow;
+    }
+    return closest;
+  }
+  function track(g, m, dt, magnification = 1) {
+    const target = (m.follow = primary(g, m)),
+      h = g.h;
+    const boss = target?.kind === 2;
+    const size = boss ? (g.zone === 3 ? 2.53 : g.zone === 4 ? 1.791 : 1) : 0;
+    const dist = target ? reach(h, target) : 5;
+    const close = clamp((7.6 - dist) / 6, 0, 1);
+    const first = !m.kicked;
+    const speed = first ? 1 : 1 - Math.exp(-dt * 6.2);
+    const k = first ? 1 : 1 - Math.exp(-dt * 4.1);
+    // At melee distance open the angle until both silhouettes read in
+    // profile. Keep the horizontal offset on the same side across blows.
+    if (target && !m.free && dist > 0.4) {
+      const bias = 0.083 + close * (boss ? 0.493 : 0.772);
+      const diff = wrap(heading(h, target) + bias - m.yaw);
+      const max = first ? Math.PI : 3.694 * dt;
+      m.yaw = wrap(m.yaw + clamp(diff * speed, -max, max));
+    }
+    const zoom = clamp(magnification, 0.62, 1.55);
+    const boom = 6.118 / zoom + size * 1.562;
+    const rise = 3.334 / zoom + size * 0.612;
+    const turn = m.pitch;
+    m.arm = mix(m.arm, Math.max(1.418, boom * Math.cos(turn) - rise * Math.sin(turn)), k);
+    m.up = mix(m.up, Math.max(1.68, 1.176 + boom * Math.sin(turn) + rise * Math.cos(turn)), k);
+    m.lead = mix(m.lead, (target ? clamp(0.266 * dist, 1.003, 2.97) : 1.6) / Math.sqrt(zoom), k);
+    m.offset = mix(m.offset, (m.free ? 0.571 : target ? 0.701 + 0.225 * close : 0.476) / Math.sqrt(zoom), k);
+    m.aim = mix(m.aim, 1.073 + Math.min(1.527, size * 0.473) + 0.041 * close, k);
+    m.kicked = true;
+    m.azimuth = wrap(m.yaw - Math.atan2(m.offset, m.arm + m.lead));
+    return target;
+  }
+  function pose(m, center) {
+    const x = center.x,
+      z = center.z;
+    const s = Math.sin(m.yaw),
+      c = Math.cos(m.yaw);
+    return {
+      x: x + s * m.arm,
+      y: m.up,
+      z: z + c * m.arm,
+      tx: x - s * m.lead + c * m.offset,
+      ty: m.aim,
+      tz: z - c * m.lead - s * m.offset,
+    };
+  }
+  // Offscreen indications stay on a HUD-safe ellipse. No perspective
+  // division is used here, including for targets directly behind the lens.
+  function indicator(m, h, e) {
+    const x = e.x - h.x,
+      z = e.z - h.z;
+    const s = Math.sin(m.azimuth),
+      c = Math.cos(m.azimuth);
+    return Math.atan2(x * c - z * s, -x * s - z * c);
+  }
+  return { prefs, read, state, track, pose, cycle, movement, orbit, refocus, indicator, wrap };
+})();
+if (typeof module !== "undefined") module.exports = FrostChase;

@@ -202,7 +202,7 @@ Art.fjord = (() => {
     [0x05091e, 0x142348, 0x62789a, 0x455796, 0x151c39, 0x304369, 0x090f22, 0x667bb3, 0x203252],
   ];
   const keys = ["zenith", "midair", "horizon", "light", "under", "fringe", "shade", "glacier", "fogColor"];
-  return function fjord() {
+  return function fjord(tint = null) {
     const ridge = new T.Group();
     const rng = Art.random(8455);
     const data = Uint8Array.from({ length: 256 * 256 * 2 }, () => Math.floor(rng() * 256));
@@ -252,7 +252,7 @@ Art.fjord = (() => {
             ][mood],
           )
           .normalize();
-        keys.forEach((key, i) => uniforms[key].value.set(sets[mood][i]));
+        keys.forEach((key, i) => uniforms[key].value.set((tint || sets[mood])[i]));
       }
     };
     ridge.userData.sun = uniforms.sun.value;

@@ -402,6 +402,7 @@ const Frost = (() => {
     support = report();
     /** @type {Position | null} */ target;
     /** @type {Foe | null} */ lock;
+    /** @type {Foe | null} */ sight = null;
     /** @type {Position} */ move;
     /** @type {number} */ time;
     /** @type {number} */ rank;
@@ -859,7 +860,7 @@ const Frost = (() => {
         cast: -1,
       };
       this.target = null;
-      this.lock = null;
+      this.lock = this.sight = null;
       this.combo = 0;
       this.move = { x: 0, z: 0 };
     }
@@ -1003,6 +1004,7 @@ const Frost = (() => {
     }
     click(point) {
       if (this.result) return;
+      this.sight = null;
       const tagged = this.drops.find((drop) => drop === point);
       const near = tagged ? null : this.nearest(point, 1.35);
       const loot = tagged || this.drops.find((d) => distance(d, point) < 1);
@@ -1012,6 +1014,12 @@ const Frost = (() => {
       this.lock = near;
       this.target = near || loot || point;
       this.emit("mark", this.target);
+    }
+    // A camera focus may guide an attack, but must never start one or
+    // keep the hero walking. Movement cancels click orders independently.
+    get opponent() {
+      const e = this.lock || this.sight;
+      return e && e.hp > 0 && !e.shield && this.enemies.includes(e) ? e : this.nearest(this.h);
     }
     nearest(from, r = 100) {
       /** @type {Foe|null} */ let res = null;
@@ -1073,7 +1081,7 @@ const Frost = (() => {
         this.heal(Math.ceil(this.attributes.hp * Math.min(1, 0.55 + this.attributes.m.potion * 0.01)));
         h.pots--;
       }
-      const enemy = this.lock || this.nearest(h);
+      const enemy = this.opponent;
       const id = fencing.weapon(this.s);
       const firing = i === 0 && shots.ranged(id);
       const reach = firing ? shots.reach(id) : this.zone === 3 ? 3.86 : 2.85;
@@ -1641,6 +1649,17 @@ const Frost = (() => {
         } else h.walk = 0;
       }
       if (this.town) return;
+      if (
+        this.sight &&
+        this.opponent === this.sight &&
+        h.dash <= 0 &&
+        h.swing <= 0 &&
+        !this.art.held &&
+        !this.art.guard &&
+        !this.art.released
+      ) {
+        h.angle = bearing(h, this.sight);
+      }
       if (this.trail) trails.scout(this, dt);
       if (this.ember && (this.ember.delay -= dt) <= 0) {
         this.triggerSigil(1, this.ember);

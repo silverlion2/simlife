@@ -695,6 +695,7 @@ const FrostFX = (() => {
         transparent: true,
         vertexColors: true,
         size: fire ? 6.9 : snow ? 5.7 : 4.8,
+        sizeAttenuation: false,
         opacity: fire ? 0.93 : snow ? 0.84 : 0.73,
         depthWrite: false,
         blending: T.AdditiveBlending,

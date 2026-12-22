@@ -172,3 +172,12 @@ The optional neighbors record stores one accepted job and a capped count per res
 Preserve the save format. The main weapon has five legal shapes, every other slot has three. Equity between forms comes from range, travel, attack speed, projectile force and the appropriate physical or elemental resistance. Keep aim, missile paths, per-volley targets and pending effects transient. Resolve each contact once in simulation time, under the existing freeze, shield, stagger, reward and practice rules. Use swept collision within substeps and clear queued shots when the target room or scene changes. Do not alter melee timing or previously earned gear.
 
 Build bows and staves from the live right and left arm assemblies. Align the arrow to both hands and update its string as the weapon is drawn. Use the weapon and offhand palettes in the world, armory and baked icons. Preview the same finite fan and vortex as the solver.
+
+### Ground-level combat
+
+- The optional F2 camera uses the existing Three scene, a perspective projection and the same floor picking and hit pipeline. Pure follow, target selection, movement bases and camera bounds remain separate from the renderer. Store preferences per device. A camera target is not an attack or pathfinding order. Middle-button look cancels on blur and should never leak to the city or gear studio.
+- Render full terrain when in perspective. Orthographic software rendering retains the independent static cache. Do not project labels, drops or automatic picks through the back of a perspective camera.
+
+### Combat photos
+
+- Keep the meshes, pose and particles from the frame on display. A separate, temporary orbit around the selected subject is not a gameplay camera or saved scene. Restore input, lights, software background and projection on exit. Reuse the scaled WebGL render target and omit labels, HUD, ring, and occluded-player ink.

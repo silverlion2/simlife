@@ -1,0 +1,94 @@
+"use strict";
+// Validate PC camera ownership in the standalone build. This covers a
+// temporary photo from overhead as well as an already-active follow view.
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path");
+async function camera({ page, dir, ready, press, enter, save, errors, check }) {
+  const before = await save();
+  const shot = async (name) => {
+    assert.deepEqual(errors, []);
+    await page.screenshot({ path: path.join(dir, name + ".png") });
+    console.log("Captured", name);
+  };
+  const drag = async (button, x, y, u, v) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(u, v, { steps: 3 });
+    await page.mouse.up({ button });
+  };
+  const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem("frost.quality.camera")));
+  await enter("$k", "yard", "practiceZone:1", "practiceMode:4", "practiceStart");
+  await ready();
+  await page.waitForSelector("#battleCam");
+  const active = () => page.getAttribute("#battleCam", "aria-pressed");
+  assert.equal(await active(), "false");
+  await press("F3");
+  await page.waitForSelector("#stillHud");
+  await press("Tab");
+  await ready();
+  assert.match(await page.textContent("#stillTitle"), /蛛/);
+  await press("Escape");
+  await ready();
+  assert.equal(await active(), "false");
+  assert(!(await page.isVisible("#stillHud")));
+  await press("F2");
+  await ready();
+  assert.equal(await active(), "true");
+  assert((await prefs()).enabled);
+  await press("Tab");
+  await page.waitForFunction(() => document.querySelector("#battleLock b").textContent === "切换");
+  await shot("near-foundry");
+  await drag("middle", 524, 292, 846, 368);
+  await page.waitForFunction(() => document.querySelector("#battleLock b").textContent === "归位");
+  await page.mouse.wheel(0, -100);
+  await ready();
+  assert((await prefs()).zoom > 1);
+  await press("Tab");
+  await press("j");
+  await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
+  await press("F3");
+  await page.waitForSelector("#stillHud");
+  await press("Tab");
+  await press("l");
+  await page.mouse.wheel(0, -104);
+  await drag("left", 513, 362, 641, 313);
+  await drag("right", 647, 319, 690, 323);
+  await ready();
+  assert.equal(await page.textContent("#stillTone"), "金辉");
+  const read = () => page.textContent("#drillScore dl");
+  const score = await read();
+  assert(!(await page.isVisible("#hud")));
+  await shot("still-foundry");
+  await press("h");
+  assert(!(await page.isVisible("#stillHud")));
+  const download = page.waitForEvent("download", { timeout: 125000 });
+  await press("f");
+  const png = await download;
+  assert.match(png.suggestedFilename(), /演武场.*蛛.*png/);
+  const dest = path.join(dir, "foundry-print.png");
+  await png.saveAs(dest);
+  const data = fs.readFileSync(dest);
+  assert(data.readUInt32BE(16) >= 3700 && data.readUInt32BE(20) > 2000);
+  assert(data.length > 1e6);
+  assert.equal(await read(), score);
+  await press("h");
+  await press("F3");
+  await ready();
+  assert.equal(await active(), "true");
+  assert(await page.isVisible("#hud"));
+  await page.click("#battleCam");
+  await ready();
+  assert.equal(await active(), "false");
+  await check("from-chase");
+  await enter("$t", "home");
+  await ready();
+  assert(!(await page.isVisible("#combatCameras")));
+  const after = await save();
+  assert.equal(after.kills, before.kills);
+  assert.deepEqual(after.equip, before.equip);
+  assert(after.laps > before.laps);
+  assert.deepEqual(errors, []);
+  console.log("PASS free orbit, focus, frozen hero and enemy, 4K export, unfreeze, port and idle progress");
+}
+module.exports = { camera };

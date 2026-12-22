@@ -1,0 +1,115 @@
+"use strict";
+const { test } = require("node:test"),
+  assert = require("node:assert/strict");
+const C = require("../../js/frost/chase"),
+  F = require("../../js/frost/model"),
+  D = require("../../js/frost/fencing"),
+  A = require("../../js/frost/arsenal");
+function field() {
+  const s = F.initial(12),
+    g = new F.World(s);
+  assert(A.refit(g, 0, 3, 6));
+  assert(D.practice(g, 0, 1));
+  const m = C.state();
+  C.track(g, m, 0);
+  return { s, g, m, all: g.enemies, h: g.h };
+}
+test("device camera settings can't inject simulation state or invalid scale", () => {
+  for (const p of [
+    { enabled: true, zoom: -12 },
+    { enabled: 0, zoom: 1 },
+    null,
+    { enabled: false, zoom: 1.56 },
+    { zoom: 1.25 },
+  ]) {
+    assert.deepEqual(C.read(JSON.stringify(p)), C.prefs());
+  }
+  assert.deepEqual(C.read("bad"), C.prefs());
+  assert.deepEqual(C.read('{"enabled":true,"zoom":1.51,"units":5}'), { enabled: true, zoom: 1.51 });
+});
+test("Tab switches viable enemies without attacking, movement or save changes; released shots follow the selected opponent", () => {
+  const { g, m, all, h, s } = field();
+  const before = JSON.stringify(s);
+  const first = m.follow;
+  assert.equal(first, all[0]);
+  all[2].shield = true;
+  const second = C.cycle(g, m);
+  assert.equal(second, all[1]);
+  assert.equal(g.opponent, second);
+  assert(!g.target && !g.lock);
+  for (let j = 0; j < 28; j++) {
+    g.step(0.025);
+    C.track(g, m, 0.025);
+  }
+  assert.equal(h.z, 2.55);
+  assert.equal(g.tally.hits, 0);
+  assert.equal(JSON.stringify(s), before);
+  g.direction(0.25, 1);
+  g.use(0);
+  assert.equal(g.art.volley.draw.target, second);
+  g.direction(0, 0);
+  for (let j = 0; j < 28; j++) g.step(0.025);
+  assert(second.hp < second.max && first.hp === first.max);
+  second.shield = true;
+  C.track(g, m, 0.1);
+  assert.equal(m.follow, first);
+  assert.equal(g.sight, null);
+  assert.equal(g.opponent, first);
+  second.shield = false;
+  g.click(second);
+  assert.equal(g.lock, second);
+  C.cycle(g, m);
+  assert.equal(g.sight, first);
+  assert(!g.target && !g.lock);
+  g.click({ x: 4, z: 4 });
+  assert.equal(g.sight, null);
+  g.home();
+  assert(!g.sight);
+});
+test("rotated keyboard vectors always agree with the projected camera axes, including both pitch limits", () => {
+  const { g, m, h } = field();
+  for (const d of [-6000, 0, 6000]) {
+    for (let i = 0; i < 38; i++) {
+      C.orbit(m, 129, d);
+      C.track(g, m, 0.212, 0.62 + i / 41);
+      const p = C.pose(m, h),
+        front = C.movement(m, 0, -1),
+        right = C.movement(m, 1, 0);
+      const dx = p.tx - p.x,
+        dz = p.tz - p.z;
+      assert(Math.hypot(p.x - h.x, p.z - h.z) > 1);
+      assert(p.y > 1.65);
+      assert(Math.abs(C.wrap(Math.atan2(dx, dz) - Math.atan2(front.x, front.z))) < 1e-7);
+      assert(Math.abs(front.x * right.x + front.z * right.z) < 1e-7);
+      assert(Math.abs(Math.hypot(front.x, front.z) - 1) < 1e-7);
+      assert(Math.abs(C.indicator(m, h, { x: h.x + front.x, z: h.z + front.z })) < 1e-7);
+      assert(Math.abs(C.indicator(m, h, { x: h.x + right.x, z: h.z + right.z }) - Math.PI / 2) < 1e-7);
+    }
+  }
+  assert.deepEqual(C.movement(null, 1, -1), { x: 1, z: -1 });
+});
+test("stable follow does not ping-pong across equal-distance foes, turn in free orbit or jump on a kill", () => {
+  const { g, m, h, all } = field();
+  all[1].x = 2;
+  all[1].z = h.z;
+  C.track(g, m, 0.02);
+  assert.equal(m.follow, all[0]);
+  all[0].hp = 0;
+  const yaw = m.yaw;
+  C.track(g, m, 0.02);
+  assert.equal(m.follow, all[1]);
+  assert(Math.abs(C.wrap(yaw - m.yaw)) < 0.078);
+  C.orbit(m, 242, 0);
+  const bearing = m.yaw;
+  for (let j = 0; j < 20; j++) {
+    all[1].z = j * 0.55;
+    C.track(g, m, 0.04);
+  }
+  assert.equal(m.yaw, bearing);
+  C.cycle(g, m);
+  assert(!m.free);
+  g.enemies = [];
+  C.track(g, m, 0.12);
+  assert(!m.follow);
+  assert.equal(C.cycle(g, m), null);
+});

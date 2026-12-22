@@ -141,7 +141,8 @@ const FrostPC = (() => {
       node.textContent = hot(p, Number(node.dataset.keycap));
   }
   function target(g, p, el) {
-    const t = g.lock || (p.focus === 2 ? g.nearest(g.h, 11) : null);
+    const t =
+      g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
     el.hidden = !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
     if (el.hidden) return;
     const boss = t.kind === 2,

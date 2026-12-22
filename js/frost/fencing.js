@@ -172,8 +172,9 @@ const FrostFencing = (() => {
     const { h } = g,
       d = g.move;
     if (point && dist(point, h) > 0.05) return angle(h, point);
+    if (g.sight && g.sight === g.opponent) return angle(h, g.sight);
     if (d.x || d.z) return Math.atan2(d.x, d.z);
-    const e = g.lock || g.nearest(h);
+    const e = g.opponent;
     return e ? angle(h, e) : h.angle;
   };
   function guard(g, point = null) {
@@ -400,7 +401,7 @@ const FrostFencing = (() => {
     if (!g.town) B.step(g, dt);
     if (a.held) {
       a.elapsed += dt;
-      if (a.aim || g.move.x || g.move.z) h.angle = direction(g, a.aim);
+      if (a.aim || g.move.x || g.move.z || g.sight) h.angle = direction(g, a.aim);
       if (amount(g) === 1) release(g);
     }
     for (const e of g.enemies) if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);

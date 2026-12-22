@@ -908,7 +908,7 @@
       case "manual":
         title(
           "操作指南",
-          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
+          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
@@ -924,7 +924,9 @@
     }
   }
   function clearInput() {
+    if (view?.frozen) FrostStill.release(view);
     if (view?.stroll) street.release(view, view.stroll.drag);
+    if (view?.chase) FrostPursuit.release(view);
     keys.clear();
     mouse = null;
     request = -1;
@@ -979,17 +981,23 @@
     cameraInfo();
   }
   async function photograph() {
-    const walking = view.stroll;
-    const button = walking ? $('[data-act="street:snap"]') : $("#photograph");
-    if ((!view.vantage && !walking) || button.disabled) return;
+    const walking = view.stroll,
+      photo = view.frozen;
+    const button = photo ? $("#captureStill") : walking ? $('[data-act="street:snap"]') : $("#photograph");
+    if ((!view.vantage && !walking && !photo) || button.disabled) return;
     const original = button.innerHTML;
     button.disabled = true;
     button.textContent = "正在渲染";
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (walking ? view.stroll !== walking : !view.vantage) return;
-      const title =
-        "霜港-" + (walking ? street.streets(walking) : views[view.vantage]) + "-" + skies[view.mood] + ".png";
+      if (photo ? view.frozen !== photo : walking ? view.stroll !== walking : !view.vantage) return;
+      const title = photo
+        ? "烬誓-" + FrostStill.site(game) + "-" + FrostStill.name(game, photo.all[photo.index]) + ".png"
+        : "霜港-" +
+          (walking ? street.streets(walking) : views[view.vantage]) +
+          "-" +
+          skies[view.mood] +
+          ".png";
       const blob = await view.photograph();
       const a = document.createElement("a");
       const url = URL.createObjectURL(blob);
@@ -1225,6 +1233,20 @@
   function act(action) {
     const [cmd, param] = action.split(":"),
       n = Number(param);
+    if (cmd === "still" && !screen && !game.town && !view.build) {
+      if (!view.frozen) {
+        clearInput();
+        FrostStill.start(view);
+      } else if (param === "exit" || !param) {
+        FrostStill.stop(view);
+        clearInput();
+        last = performance.now();
+        hud();
+      } else if (param === "save") photograph();
+      else FrostStill.act(view, param);
+      return;
+    }
+    if (view.frozen) return;
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
@@ -1372,6 +1394,20 @@
         chime();
         say(cmd === "commission" ? V.hulls[s.saga.ship] + " 已停靠东岸" : "船帆与纹章已更新");
         break;
+      case "chase":
+        if (screen || game.town || game.result || view.build) return;
+        if (view.chase) FrostPursuit.stop(view, true);
+        else FrostPursuit.start(view, true);
+        mouse = null;
+        syncMovement();
+        say(view.chase ? "近身视角 · 中键环视　滚轮缩放　Tab 切换目标" : "俯视战场");
+        hud();
+        return;
+      case "cycle":
+        if (screen || !view.chase || game.result) return;
+        FrostChase.cycle(game, view.chase);
+        hud();
+        return;
       case "signal":
         if (screen || game.town || game.result) return;
         if (game.dispatch()) hud();
@@ -1982,6 +2018,14 @@
     );
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
+    $("#combatCameras").hidden = game.town;
+    if (!game.town) {
+      $("#battleCam").setAttribute("aria-pressed", String(!!view.chase));
+      $("#battleCam b").textContent = view.chase ? "俯视" : "近身";
+      $("#battleLock").hidden = !view.chase;
+      if (view.chase)
+        $("#battleLock b").textContent = view.chase.free ? "归位" : game.sight ? "切换" : "跟随";
+    }
     $("#chart").hidden = !game.town;
     $("#routeChart").hidden = !trail;
     $("#compass").setAttribute(
@@ -2108,6 +2152,14 @@
   function cursorPoint() {
     return mouse && pc.aim ? view.point(mouse.x, mouse.y) : null;
   }
+  function syncMovement() {
+    const d = FrostChase.movement(
+      view.chase,
+      Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")),
+      Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")),
+    );
+    game.direction(d.x, d.z);
+  }
   function controls() {
     document.addEventListener("fullscreenchange", () => {
       view.resize();
@@ -2130,7 +2182,7 @@
       }
     });
     document.addEventListener("click", (e) => {
-      if (game.result && !screen) return;
+      if (game.result && !screen && !view.frozen) return;
       const button = e.target.closest("button");
       if (!button) {
         if (e.target === el.veil && screen && !game.result) close();
@@ -2193,7 +2245,9 @@
     el.world.oncontextmenu = (e) => e.preventDefault();
     el.world.onpointerdown = (e) => {
       if (screen) return;
+      if (view.frozen) return FrostStill.press(view, e);
       if (view.stroll) return street.press(view, e);
+      if (view.chase && FrostPursuit.press(view, e)) return;
       if (e.button === 2) {
         if (view.build) return;
         mouse = { x: e.clientX, y: e.clientY };
@@ -2218,7 +2272,9 @@
       if (e.button === 0) tap(e.clientX, e.clientY);
     };
     el.world.onpointermove = (e) => {
+      if (view.frozen) return FrostStill.drag(view, e);
       if (view.stroll) return street.drag(view, e);
+      if (view.chase && FrostPursuit.drag(view, e)) return;
       if (!view.build && !screen) mouse = { x: e.clientX, y: e.clientY };
       if (view.vantage && pan?.id === e.pointerId) {
         const mag = view.lens.mag;
@@ -2237,6 +2293,8 @@
       }
     };
     function up(e) {
+      if (view.frozen?.drag?.id === e.pointerId) return FrostStill.release(view);
+      if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
       if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
       if (charging === e.pointerId) {
         if (e.type === "pointerup" && !screen && !view.build) D.release(game);
@@ -2260,6 +2318,16 @@
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.world.onwheel = (e) => {
+      if (view.frozen) {
+        e.preventDefault();
+        FrostStill.zoom(view, Math.sign(e.deltaY));
+        return;
+      }
+      if (view.chase && !screen) {
+        e.preventDefault();
+        FrostPursuit.zoom(view, Math.sign(e.deltaY));
+        return;
+      }
       if (view.stroll && !screen) {
         e.preventDefault();
         street.zoom(view.stroll, Math.sign(e.deltaY) * 3);
@@ -2271,12 +2339,7 @@
       }
       if (!screen && !view.build) s.zoom = clamp(s.zoom - Math.sign(e.deltaY) * 0.08, 0.7, 1.5);
     };
-    const movement = () =>
-      game.direction(
-        Number(keys.has("KeyD") || keys.has("ArrowRight")) -
-          Number(keys.has("KeyA") || keys.has("ArrowLeft")),
-        Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")),
-      );
+    const movement = syncMovement;
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
       if (
@@ -2305,6 +2368,17 @@
       if (e.code === "F11") {
         e.preventDefault();
         toggleFullscreen();
+        return;
+      }
+      if (view.frozen) {
+        e.preventDefault();
+        const command = FrostStill.commands[e.code];
+        if (command) act("still:" + command);
+        return;
+      }
+      if (!screen && !view.build && !game.town && e.code === "F3") {
+        e.preventDefault();
+        act("still");
         return;
       }
       if (screen === "controls" && request !== -1) {
@@ -2399,6 +2473,11 @@
         }
         return;
       }
+      if (!game.town && (k === "F2" || (k === "Tab" && view.chase))) {
+        e.preventDefault();
+        act(k === "Tab" ? "cycle" : "chase");
+        return;
+      }
       if (k === "KeyZ" && game.practice) {
         act("practiceReset");
         return;
@@ -2424,6 +2503,7 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      if (view.frozen) return;
       if (view.stroll) {
         keys.delete(e.code);
         return;
@@ -2436,7 +2516,7 @@
     window.onblur = () => {
       clearInput();
       if (screen === "controls") display();
-      if (!screen && !game.town && !game.result) show("menu");
+      if (!screen && !game.town && !game.result && !view.frozen) show("menu");
       save();
     };
     window.addEventListener("pagehide", save);
@@ -2460,7 +2540,8 @@
     });
     window.onresize = () => {
       view.resize();
-      view.cameraStep(1);
+      if (view.frozen) view.frozen.dirty = true;
+      else view.cameraStep(1);
     };
     el.world.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
@@ -2498,8 +2579,18 @@
     const dt = preparing ? 0 : clamp((now - last) / 1000, 0, 0.18);
     last = now;
     game.advance(Date.now());
+    if (view.frozen) {
+      FrostStill.draw(view);
+      if (now - saved > 5000) {
+        save();
+        saved = now;
+      }
+      requestAnimationFrame(frame);
+      return;
+    }
     if (!screen && !view.build) {
       let remaining = view.consume(dt);
+      if (view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
       while (remaining > 0) {
         if (keys.has("KeyJ") || held === 0) cast(0);

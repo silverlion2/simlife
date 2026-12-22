@@ -38,7 +38,7 @@ const FrostBallistics = (() => {
     return d;
   }
   function choose(g, id, p) {
-    const enemy = live(g.lock) ? g.lock : g.nearest(g.h);
+    const enemy = g.opponent;
     const free = p && distance(g.h, p) > 0.168;
     const target = free ? g.nearest(p, 1.36) : enemy;
     const aim = free ? p : enemy;
@@ -68,7 +68,7 @@ const FrostBallistics = (() => {
   }
   function shape(g, id, charge) {
     const { h, art: a } = g;
-    const target = a.aim || g.lock || g.nearest(h);
+    const target = a.aim || g.opponent;
     const span = id === bow ? 13.7 : 10.65;
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);

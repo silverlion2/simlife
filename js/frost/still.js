@@ -1,0 +1,205 @@
+"use strict";
+// Pause the 3D timeline, not the port clock. Neither drawing nor exporting
+// poses the actors again, so a projectile, a recoil and debris stay in place.
+const FrostStill = (() => {
+  const T = Art.T;
+  const $ = (id) => document.getElementById(id);
+  const { clamp } = Frost;
+  const names = ["原光", "金辉", "月蓝"];
+  const center = new T.Vector3(),
+    offset = new T.Vector3();
+  function site(g) {
+    return g.practice ? "霜港演武场" : g.trail ? FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
+  }
+  function name(g, e) {
+    if (e === g.h) return "烬誓骑士";
+    if (e.creature) return FrostWild.beasts[e.creature - 1].name;
+    if (e.anchor) return "钟摆";
+    if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
+    return FrostImpact.zones[Math.min(2, g.zone)][e.kind];
+  }
+  function reset(view) {
+    const p = view.frozen,
+      g = view.game,
+      e = p.all[p.index];
+    const boss = e.kind === 2;
+    const r = boss ? [1.58, 1.68, 1.67, 3.78, 2.91][g.zone] : e.creature === 2 ? 0.796 : 1;
+    p.radius = 5.27 * r;
+    p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle - 0.62;
+    p.pitch = 0.205;
+    p.x = e.x;
+    p.y = 1.279 * r;
+    p.z = e.z;
+    p.panX = p.panY = 0;
+    p.r = r;
+    p.roll = 0;
+    $("stillTitle").textContent = name(g, e);
+    $("stillSite").textContent = site(g);
+    p.dirty = true;
+  }
+  function start(view) {
+    if (view.frozen || view.game.town) return;
+    const g = view.game,
+      was = !!view.chase;
+    if (!was) FrostPursuit.start(view);
+    FrostPursuit.release(view);
+    const lamp = new T.DirectionalLight(0xffdfa2, 0),
+      fill = new T.DirectionalLight(0x93a3ff, 0);
+    view.scene.add(lamp, lamp.target, fill, fill.target);
+    const p = (view.frozen = {
+      was,
+      pose: view.camera.clone(),
+      lamp,
+      fill,
+      index: 0,
+      all: [g.h, ...g.enemies.filter((e) => e.hp > 0)],
+      light: 0,
+      drag: null,
+      ring: view.ring.visible,
+      silhouette: !!view.silhouette?.visible,
+      hidden: false,
+    });
+    p.finish = Art.studioSurface(view.scene);
+    view.ring.visible = false;
+    if (view.silhouette) view.silhouette.visible = false;
+    reset(view);
+    // Start exactly on the combat camera if the player was already using
+    // it. Orbit about the visible aim point instead of snapping to a face.
+    const c = view.chase;
+    const q = FrostChase.pose(c, view.focus);
+    const eye = view.camera.position;
+    const lens = view.camera.getWorldDirection(offset);
+    const d = eye.distanceTo(center.set(q.tx, q.ty, q.tz));
+    center.copy(eye).addScaledVector(lens, d);
+    p.x = center.x;
+    p.y = center.y;
+    p.z = center.z;
+    p.radius = d;
+    p.yaw = Math.atan2(-lens.x, -lens.z);
+    p.pitch = Math.asin(-lens.y);
+    $("stillTone").textContent = names[0];
+    $("hud").hidden = true;
+    $("stillHud").hidden = false;
+    $("game").classList.add("framed");
+    $("world").style.cursor = "grab";
+    view.ctx.clearRect(0, 0, view.w, view.h);
+    draw(view);
+  }
+  function release(view) {
+    const p = view.frozen,
+      canvas = $("world");
+    if (!p?.drag) return;
+    if (canvas.hasPointerCapture(p.drag.id)) canvas.releasePointerCapture(p.drag.id);
+    p.drag = null;
+    canvas.style.cursor = "grab";
+  }
+  function stop(view) {
+    const p = view.frozen;
+    if (!p) return;
+    release(view);
+    for (const lamp of [p.lamp, p.fill]) {
+      lamp.removeFromParent();
+      lamp.target.removeFromParent();
+      lamp.dispose();
+    }
+    p.finish();
+    view.ring.visible = p.ring;
+    if (view.silhouette) view.silhouette.visible = p.silhouette;
+    view.frozen = null;
+    $("stillHud").hidden = true;
+    $("hud").hidden = false;
+    $("game").classList.remove("framed");
+    $("world").style.cursor = "";
+    view.camera.copy(p.pose);
+    if (!p.was) FrostPursuit.stop(view);
+    view.cameraStep(0);
+  }
+  function draw(view) {
+    const p = view.frozen;
+    if (!p.dirty) return;
+    p.dirty = false;
+    const cam = view.camera,
+      s = Math.sin(p.yaw),
+      c = Math.cos(p.yaw);
+    const x = p.x + c * p.panX,
+      y = p.y + p.panY,
+      z = p.z - s * p.panX,
+      r = p.radius * Math.cos(p.pitch);
+    const height = Math.max(0.156, y + p.radius * Math.sin(p.pitch));
+    cam.position.set(x + r * s, height, z + r * c);
+    cam.lookAt(x, y, z);
+    cam.rotateZ(p.roll);
+    cam.aspect = view.w / view.h;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const l = p.lamp,
+      b = p.fill;
+    l.position.set(x + 4 * s + 4 * c, y + 3.749, z + 4 * c - 4 * s);
+    b.position.set(x - 2 * s - 4 * c, y + 2.26, z - 2 * c + 4 * s);
+    l.target.position.set(x, y, z);
+    b.target.position.set(x, y, z);
+    l.color.set(p.light === 1 ? 0xffd6a6 : 0xa0d9ff);
+    b.color.set(p.light === 1 ? 0xa7e1ff : 0xe4aaff);
+    l.intensity = p.light ? 1.983 : 0;
+    b.intensity = p.light ? 1.257 : 0;
+    view.chase.trim.update({ x, z }, cam.position);
+    view.gl.render(view.scene, cam);
+  }
+  function press(view, e) {
+    const p = view.frozen;
+    if (p.drag) return;
+    e.preventDefault();
+    p.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+    $("world").setPointerCapture(e.pointerId);
+    $("world").style.cursor = p.drag.pan ? "move" : "grabbing";
+  }
+  function drag(view, e) {
+    const p = view.frozen,
+      d = p.drag;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    if (d.pan) {
+      const speed = p.radius / Math.max(view.h, 300);
+      p.panX = clamp(p.panX - dx * speed, -p.r * 5, p.r * 5);
+      p.panY = clamp(p.panY + dy * speed, -p.y + 0.243, 5.54 * p.r);
+    } else {
+      p.yaw = FrostChase.wrap(p.yaw - 0.005 * dx);
+      p.pitch = clamp(p.pitch + dy * 0.0041, -0.34, 1.431);
+    }
+    p.dirty = true;
+  }
+  function zoom(view, d) {
+    const p = view.frozen;
+    p.radius = clamp(p.radius * Math.pow(1.143, d), 1.14, Math.max(14, p.r * 7.3));
+    p.dirty = true;
+  }
+  const commands = {
+    KeyR: "reset",
+    KeyL: "lighting",
+    KeyH: "hide",
+    Tab: "subject",
+    Escape: "exit",
+    F3: "exit",
+    KeyF: "save",
+    Equal: "in",
+    Minus: "out",
+  };
+  function act(view, cmd) {
+    const p = view.frozen;
+    if (cmd === "hide") {
+      $("stillHud").hidden = p.hidden = !p.hidden;
+    } else if (cmd === "lighting") {
+      p.light = (p.light + 1) % 3;
+      $("stillTone").textContent = names[p.light];
+    } else if (cmd === "subject") {
+      p.index = (p.index + 1) % p.all.length;
+      reset(view);
+    } else if (cmd === "reset") reset(view);
+    else if (cmd === "in" || cmd === "out") zoom(view, cmd === "in" ? -1 : 1);
+    p.dirty = true;
+  }
+  return { start, stop, draw, act, site, name, press, release, drag, zoom, commands };
+})();

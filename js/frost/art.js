@@ -736,6 +736,19 @@ const Art = (() => {
       pos.needsUpdate = nor.needsUpdate = true;
     };
   }
+  // Rest-coordinate engraving, chainmail and metal highlights can be
+  // enabled for a stopped pose without advancing the motion a second time.
+  function studioSurface(scene) {
+    const saved = [];
+    scene.traverse((o) => {
+      if (!o.isMesh || !(o.material === polished || o.material === tempered)) return;
+      saved.push([o, o.material]);
+      o.material = armour;
+    });
+    return () => {
+      for (const [o, m] of saved) o.material = m;
+    };
+  }
   function release(group) {
     group.removeFromParent();
     group.traverse((o) => {
@@ -756,6 +769,7 @@ const Art = (() => {
     ready,
     configure,
     articulate,
+    studioSurface,
     release,
     Form,
     texture,

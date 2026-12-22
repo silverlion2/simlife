@@ -55,7 +55,10 @@ const FrostView = (() => {
       this.quality = showcase ? "fine" : "auto";
       this.feedback = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
       this.feedbackKey = this.qualityKey + ".feedback";
+      this.chaseKey = this.qualityKey + ".camera";
+      this.lens3 = FrostChase.prefs();
       try {
+        this.lens3 = FrostChase.read(localStorage.getItem(this.chaseKey));
         const level = localStorage.getItem(this.feedbackKey);
         if (level === "0" || level === "1" || level === "2") this.feedback = Number(level);
         const q = localStorage.getItem(this.qualityKey);
@@ -110,9 +113,12 @@ const FrostView = (() => {
               ? 2200000
               : 4147200;
       const density = Math.min(target, Math.sqrt(budget / pixels));
+      if (this.chase) this.chase.pixel = density;
       if (this.stroll) this.stroll.base.pixel = density;
       this.gl.setPixelRatio(
-        this.stroll && this.software ? Math.min(density, Math.sqrt(1e6 / pixels)) : density,
+        (this.stroll || this.chase) && this.software
+          ? Math.min(density, Math.sqrt((this.stroll ? 1e6 : 1.17e6) / pixels))
+          : density,
       );
 
       this.surfaces.clear();
@@ -152,6 +158,7 @@ const FrostView = (() => {
       return dt - delay;
     }
     reset() {
+      if (this.chase) FrostPursuit.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
       if (this.scene) {
         this.mirror?.dispose();
@@ -266,6 +273,7 @@ const FrostView = (() => {
       this.ring.position.y = 0.047;
       this.scene.add(this.ring);
       this.focus = { x: this.game.h.x, z: this.game.h.z };
+      if (!town && this.lens3.enabled) FrostPursuit.start(this);
       this.cameraStep(1);
     }
     raiseStandard() {
@@ -494,8 +502,10 @@ const FrostView = (() => {
     // Export the actual city and current crop from the WebGL scene. A temporary
     // target also gives the software path a full-resolution, depth-tested view.
     photograph() {
-      if (!this.build || (!this.vantage && !this.stroll)) throw Error("No city camera selected");
-      if (this.stroll) Art.reflectChannel(this, true);
+      if (!this.frozen && (!this.build || (!this.vantage && !this.stroll)))
+        throw Error("No photo view selected");
+      if (this.frozen) FrostStill.draw(this);
+      else if (this.stroll) Art.reflectChannel(this, true);
       else {
         this.cameraStep(1);
         this.reflectHarbor();
@@ -510,7 +520,10 @@ const FrostView = (() => {
         visible = this.landscape.visible;
       const target = new T.WebGLRenderTarget(w, h, {
         colorSpace: T.SRGBColorSpace,
-        samples: this.quality === "fine" ? Math.min(4, this.gl.capabilities.maxSamples) : 0,
+        samples:
+          this.quality === "fine" || (this.frozen && !this.software)
+            ? Math.min(4, this.gl.capabilities.maxSamples)
+            : 0,
       });
       const current = this.gl.getRenderTarget();
       const data = new Uint8Array(w * h * 4);
@@ -997,6 +1010,7 @@ const FrostView = (() => {
       this.scene.fog.far += amount;
     }
     cameraStep(dt) {
+      if (this.chase) return FrostPursuit.step(this, dt);
       const g = this.game,
         b = this.build,
         aspect = this.w / this.h;
@@ -1091,11 +1105,13 @@ const FrostView = (() => {
       if (b) this.pullBack(cam, h * 0.84 - 12);
     }
     project(p, y = 0) {
+      if (this.chase && !FrostPursuit.visible(this, p, y)) return [-1e5, -1e5];
       v.set(p.x, y, p.z).project(this.camera);
       return [((v.x + 1) * this.w) / 2, ((1 - v.y) * this.h) / 2];
     }
     point(x, y) {
       this.cast.setFromCamera({ x: (x / this.w) * 2 - 1, y: 1 - (y / this.h) * 2 }, this.camera);
+      if (this.chase) return FrostPursuit.pick(this, x, y);
       const p = this.cast.ray.intersectPlane(this.floor, new T.Vector3());
       return { x: p.x, z: p.z };
     }
@@ -1141,8 +1157,8 @@ const FrostView = (() => {
         depth = Infinity,
         close = null,
         nearest = 1;
-      const unit = this.h / (this.camera.top * 2);
       for (const e of this.game.enemies) {
+        const unit = FrostPursuit.unit(this, e);
         const boss = e.kind === 2;
         const [u, v] = this.project(e, boss ? 1.82 : 1.02);
         const dx = Math.abs(x - u),
@@ -1182,9 +1198,9 @@ const FrostView = (() => {
       const compact = this.w < 640 || this.h < 520;
       const sz = compact ? 11 : 13,
         h = compact ? 10 : 12;
-      const unit = this.h / (this.camera.top * 2),
-        labels = this.lootLabels;
+      const labels = this.lootLabels;
       const occupied = [g.h, ...g.enemies].map((p) => {
+        const unit = FrostPursuit.unit(this, p);
         const boss = p.kind === 2;
         const [x, y] = this.project(p, boss ? 2.08 : 1.19);
         return { x, y, w: unit * (boss ? 1.05 : 0.633), h: unit * (boss ? 1.79 : 1.17) };
@@ -1195,6 +1211,7 @@ const FrostView = (() => {
       const byValue = g.drops.slice().sort((a, b) => b.gear.tier - a.gear.tier);
       for (const item of byValue) {
         const [x, y] = this.project(item, 1.46);
+        const unit = FrostPursuit.unit(this, item);
         if (x < 0 || x > this.w || y < 0 || y > this.h) continue;
         const { name, tier } = item.gear;
         const w = Math.ceil(c.measureText(name).width / 2) + 9;
@@ -1266,6 +1283,7 @@ const FrostView = (() => {
         new T.PointsMaterial({
           color,
           size: 4.8,
+          sizeAttenuation: false,
           map: Art.haze,
           transparent: true,
           depthWrite: false,
@@ -1518,7 +1536,7 @@ const FrostView = (() => {
       if (!this.build) this.weather.userData.advance(t);
       this.objects(dt);
       if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();
-      if (this.software) this.drawCached();
+      if (this.software && !this.chase) this.drawCached();
       else {
         this.scene.background = this.scene.fog.color;
         this.landscape.visible = true;
@@ -1535,7 +1553,7 @@ const FrostView = (() => {
           : this.game.zone;
     }
     get needsBackdrop() {
-      if (!this.software || this.stroll) return false;
+      if (!this.software || this.stroll || this.chase) return false;
       const last = this.surfaces.get(this.surfaceKey);
       return !last || last.design !== this.planSignature || last.quality !== this.quality;
     }
@@ -1803,6 +1821,7 @@ const FrostView = (() => {
         }
         return;
       }
+      if (this.chase) FrostPursuit.pointers(this);
       for (const e of g.enemies) {
         if (e.kind === 2) continue;
         const [x, y] = this.project(
@@ -1833,7 +1852,7 @@ const FrostView = (() => {
             2,
           );
         }
-        if (g.lock === e) {
+        if (g.lock === e || g.sight === e) {
           c.fillStyle = "#ffdf88";
           for (const d of [-1, 1]) {
             const u = x + d * w * 0.5;
