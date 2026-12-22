@@ -136,7 +136,7 @@
 }
 #content .port-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   margin: 11px 0 15px;
   gap: 6px;
 }
@@ -631,5 +631,218 @@
   }
   #window.wide[data-page="gates"] .guardian h3 {
     margin: 1px 0;
+  }
+}
+
+/* Guild hall / neighbor portraits */
+.neighbor-art {
+  display: block;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  background: url("../assets/frost/wardens.png") var(--col) var(--row) / 300% 200%;
+  border: 1px solid #aa844b;
+  box-shadow:
+    0 0 0 1px #100e0a,
+    inset 0 0 7px #090809a8;
+}
+.ward-book {
+  display: grid;
+  grid-template-columns: minmax(182px, 0.9fr) minmax(200px, 1.18fr) minmax(310px, 1.89fr);
+  align-items: stretch;
+  gap: 18px;
+}
+.ward-list {
+  display: grid;
+  gap: 4px;
+}
+#content .ward-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 4px 8px;
+  letter-spacing: 0.023em;
+  font-size: 13px;
+  white-space: normal;
+  line-height: 1.38;
+}
+#content .ward-list button b {
+  font-size: 15px;
+  color: #fff0c8;
+}
+#content .ward-list button small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.32;
+}
+#content .ward-list button.fulfilled small {
+  color: #8aefc8;
+}
+#content .ward-list button.remote:not(.active) {
+  filter: saturate(0.38);
+  color: #aeada4;
+}
+.ward-list .neighbor-art {
+  width: 42px;
+}
+.ward-person {
+  text-align: center;
+  align-self: center;
+  background: radial-gradient(ellipse at center, #92622b38, transparent 70%);
+}
+.ward-person .framed {
+  width: min(96%, 28vh);
+  margin: 4px auto 16px;
+  box-shadow:
+    inset 0 0 20px #0d0e10a6,
+    0 0 0 3px #080e16,
+    0 0 0 4px #d2a76098,
+    0 13px 25px #0005;
+}
+#content .ward-person h3 {
+  font-size: 18px;
+  margin-top: 8px;
+}
+.friendship {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  margin: 9px 0;
+  color: #e9d2a3;
+}
+.friendship i {
+  display: block;
+  transform: rotate(45deg);
+  width: 10px;
+  height: 10px;
+  border: 1px solid #ab8d5d;
+}
+.friendship i:last-child {
+  margin-right: 6px;
+}
+.friendship .filled {
+  background: linear-gradient(135deg, #fff6c3, #f2bc68 57%, #ba692e);
+  box-shadow: 0 0 8px #fda7557c;
+}
+.ward-task {
+  background: linear-gradient(115deg, #18202a93, #070d17bd);
+  display: flex;
+  flex-direction: column;
+  padding: 15px 18px;
+  border: 1px solid #967f554f;
+}
+.ward-chapters {
+  display: flex;
+  gap: 4px;
+  text-align: center;
+  margin: 0 0 14px;
+}
+.ward-chapters span {
+  flex: auto;
+  font-size: 12px;
+  color: #abb3bc;
+  border-bottom: 2px solid #6f7b8863;
+  padding-bottom: 6px;
+}
+.ward-chapters .done {
+  border-color: #649b8c;
+  color: #86dfcb;
+}
+.ward-chapters .now {
+  border-color: #d2a760;
+  color: #f9dda2;
+}
+#content .port .ward-task h3 {
+  font-size: 20px;
+  letter-spacing: 0.16em;
+  color: #f6d999;
+}
+.ward-task blockquote {
+  font: 16px/1.75 var(--serif);
+  color: #e8e2d2;
+  margin: 8px 0 12px;
+}
+#content .port p.ward-target {
+  color: #9ed5e9;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.ward-track {
+  height: 5px;
+  background: #24373e;
+  margin-top: 7px;
+}
+.ward-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #208168, #8ddfc7);
+}
+.ward-reward,
+.ward-task footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  line-height: 1.69;
+}
+.ward-reward {
+  margin: 11px 0 13px;
+}
+.ward-task footer {
+  margin-top: auto;
+  padding-top: 13px;
+  border-top: 1px solid #957e5766;
+}
+#content .ward-task small {
+  display: block;
+}
+#content .ward-task footer b {
+  color: #92dacc;
+}
+#content .ward-task button {
+  white-space: nowrap;
+  min-width: 94px;
+  padding: 9px 12px;
+}
+@media (max-height: 800px) {
+  #content .ward-list button {
+    padding-block: 3px;
+  }
+  .ward-task {
+    padding: 10px 15px;
+  }
+  .ward-task blockquote {
+    font-size: 15px;
+    line-height: 1.65;
+    margin: 7px 0 9px;
+  }
+  .ward-list .neighbor-art {
+    width: 38px;
+  }
+  .ward-book {
+    gap: 14px;
+  }
+  .ward-chapters {
+    margin-bottom: 10px;
+  }
+  #content .ward-task small {
+    font-size: 12px;
+  }
+  .ward-task footer {
+    padding-top: 9px;
+  }
+}
+@media (max-width: 960px) {
+  #content .port-nav button {
+    font-size: 14px;
+    letter-spacing: normal;
+  }
+  .ward-book {
+    grid-template-columns: 178px minmax(0, 1fr);
+  }
+  .ward-person {
+    display: none;
   }
 }

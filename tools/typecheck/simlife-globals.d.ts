@@ -22,3 +22,4 @@ declare var FrostCompany: typeof import("../../js/frost/company");
 declare var FrostFencing: typeof import("../../js/frost/fencing");
 declare var FrostWild: typeof import("../../js/frost/wild");
 declare var FrostKits: typeof import("../../js/frost/kits");
+declare var FrostNeighbors: typeof import("../../js/frost/neighbors");

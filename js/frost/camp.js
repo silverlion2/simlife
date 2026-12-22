@@ -103,7 +103,7 @@ const FrostCamp = (() => {
      ${shows}<small>每五战遭遇一次首领，掉落额外材料。选择新阵形将重开当前一战。</small></section>
      <section class="camp-book">
       <div class="formations">${[2, 1, 0].map((lane) => (field[lane] === undefined ? `<small>${Q.lanes[lane]}<br>Lv.${Q.unlock[lane]}</small>` : image(field[lane], 2))).join("")}</div>
-      <div class="camp-row"><h3>${Q.orders[a.formation].name}　·　${measure.speed >= 0 ? "+" : ""}${measure.speed}%</h3><small>首领额外 ${Q.names[r]} ${measure.captain}　符文 ${1 + measure.extra}</small></div>
+      <div class="camp-row"><h3>${Q.orders[a.formation].name}　·　${measure.speed >= 0 ? "+" : ""}${measure.speed}%</h3><small>${FrostFolk.duty(s, [5])}　首领额外 ${Q.names[r]} ${measure.captain}　符文 ${1 + measure.extra}</small></div>
       <div class="camp-bonds">${Q.bonds.map(({ name, text }, i) => `<div class="${measure.links[i] ? "lit" : ""}"><b>${name}</b><small>${text}</small></div>`).join("")}</div>
       <small>亮起的组合已经生效。三名队员可以同时激活多种配合。</small>
      </section></div>`;

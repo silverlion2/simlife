@@ -2,6 +2,7 @@
 // One day per five party victories. Travel times and delivery animations
 // share one street network. No clock or rendering state enters this model.
 const FrostCivic = (() => {
+  const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const MAX = 999999999;
   const ok = (n, max = MAX) => Number.isInteger(n) && n >= 0 && n <= max;
   const clip = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -397,6 +398,12 @@ const FrostCivic = (() => {
       );
       take(i, batches * 2);
       produce(i + 1, batches * amount);
+      if (t === 9 && batches) {
+        // Extra loaves use the remaining capacity and count as baked
+        // only if they actually reached a shelf.
+        const bonus = neighbors.benefit(s, 1);
+        if (bonus) produce(1, Math.min(bonus, Math.max(0, team.capacity - stock[1])));
+      }
     }
     const housing = team.housing.sort((a, b) => a.site - b.site);
     const start = c.day % Math.max(1, housing.length);
@@ -452,7 +459,9 @@ const FrostCivic = (() => {
       }
       if (source?.main) out.served++;
       if (satisfied) out.happy++;
-      const tax = (food ? 1 : 0) * (home.level + tier * 2) * [2, 4, 7][c.tax];
+      const tax = food
+        ? (home.level + tier * 2) * [2, 4, 7][c.tax] + (tier ? neighbors.benefit(s, 4) : 0)
+        : 0;
       out.tax += tax;
       const standing = home.standing || 0;
       const gain = c.festival ? 2 : c.tax === 2 ? (c.day % 3 === 0 ? 1 : 0) : c.tax === 0 ? 2 : 1;
@@ -484,6 +493,8 @@ const FrostCivic = (() => {
     c.bank += out.tax + out.sales;
     c.festival = Math.max(0, c.festival - 1);
     c.day = add(c.day, 1);
+    neighbors.record(s, "bake", out.harvest[1]);
+    neighbors.record(s, "happy", out.happy);
     c.last = out;
     return { out, ledgers };
   }
@@ -521,6 +532,9 @@ const FrostCivic = (() => {
     const copy = {
       buildings: s.buildings.map((b) => ({ ...b })),
       civic: { ...s.civic, goods: s.civic.goods.slice() },
+      neighbors: s.neighbors
+        ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
+        : neighbors.initial(),
     };
     const result = advance(copy, route, n, n <= pace);
     return { next: copy, result };
@@ -593,6 +607,7 @@ const FrostCivic = (() => {
     c.bank += offer.payout;
     c.seals += offer.seals;
     c.orders[i]++;
+    neighbors.record(g.s, "order");
     return true;
   }
   function trade(g, i, count, price) {

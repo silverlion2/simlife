@@ -5,7 +5,7 @@ const FrostGuild = (() => {
   const C = FrostCivic,
     D = FrostDistrict,
     { plans } = Frost;
-  const state = () => ({ tab: 0, overlay: 0, site: 4, plans: 0, qty: 1 });
+  const state = () => ({ tab: 0, overlay: 0, site: 4, plans: 0, qty: 1, neighbor: 0 });
   const titles = ["街道与居民", "工坊与仓库", "港口贸易", "议事与备战"];
   const layers = ["送货路线", "供水", "市集", "宜居度"];
   const art = (i) =>
@@ -184,11 +184,12 @@ const FrostGuild = (() => {
       })
       .join("");
     const gone = next.waste.reduce((n, a) => n + a, 0);
+    const duty = FrostFolk.duty(s, [1, 4]);
     return `<div class="port-body">
      <section class="port-ledger"><div class="port-headline"><h3>换班预报</h3>${receipt(next)}</div>
      <table class="port-table"><thead><tr><th>货物</th><th>现存</th><th>入库</th><th>消耗</th><th>出口</th><th>结余</th><th>主要来源</th></tr></thead>
      <tbody>${body}</tbody></table>
-     <small>${gone ? tint("麦仓将溢出 " + gone + " 袋。", false) : ""}商栈自动出口超过单品仓容 65% 的余货，每班最多五件。</small>
+     <small>${gone ? tint("麦仓将溢出 " + gone + " 袋。", false) : ""}${duty ? tint(duty + "。", true) : ""}商栈出口超出仓容 65% 的余货，每班最多五件。</small>
      <div class="port-headline">${c.last ? "昨日账册 " + receipt(c.last) : "首日结算后将记入账册"}</div></section>
      <section class="port-ledger port-factory">
        <div><div class="port-headline"><h3>排班表</h3><span>专职 ${team.trades}　住户帮工 ${team.guests}</span></div>
@@ -265,13 +266,15 @@ const FrostGuild = (() => {
       c = g.s.civic;
     if (!c.open) return title("霜港城政", welcome(api), true);
     const ctx = { ...C.inspect(g.s), prediction: C.forecast(g.s, Frost.route(g.s)) };
+    const pending = FrostFolk.jobs(g.s);
+    const tabs = titles.concat("街坊委托" + (pending ? " · " + pending : ""));
     const content =
       ui.tab === 0
         ? `<div class="port-body">${streets(g, ui, ctx, api)}${plot(g, ui, ctx, api)}</div>`
-        : [null, production, market, provisions][ui.tab](g, ui, ctx, api);
+        : [null, production, market, provisions, FrostFolk.panel][ui.tab](g, ui, ctx, api);
     title(
       "霜港城政",
-      `<div class="port">${manifest(g, ctx, api)}${group(btn, "portTab", titles, ui.tab, "tabs port-nav")}${content}</div>`,
+      `<div class="port">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
       true,
     );
   }
@@ -285,10 +288,13 @@ const FrostGuild = (() => {
       } else say(fail);
       return !!success;
     };
+    if (["portAsk", "portHand", "portCaptain", "portMeet"].includes(cmd))
+      return FrostFolk.act(g, ui, cmd, n, val, confirm);
     switch (cmd) {
       case "portFound":
         return confirm(C.found(g), "霜港开市 · 首船货物已入仓");
       case "portTab":
+        if (!Number.isInteger(n) || n < 0 || n > 4) return false;
         ui.tab = n;
         break;
       case "portLayer":

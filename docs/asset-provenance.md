@@ -14,6 +14,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 |---|---|---|
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
+| `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
 | `wares.png` | 1774 × 887 | Eight original item portraits for market, household and wharf inventories |
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |

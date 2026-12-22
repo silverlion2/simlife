@@ -2,6 +2,7 @@
 // All routes settle without a graphics clock. The screen can ask for a
 // deterministic action sequence at any point in the fight, including on load.
 const FrostCompany = (() => {
+  const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const MAX = 999999999,
     topRank = 8,
     topBanner = 5;
@@ -233,7 +234,7 @@ const FrostCompany = (() => {
       stats[0] += 2;
       stats[4] += 2;
     }
-    speed += attuned(s, route) * 2;
+    speed += attuned(s, route) * 2 + neighbors.benefit(s, 5);
     return { speed, stats, captain, extra, links };
   }
   const supply = (a, route, n, leaders, bonus) => {
@@ -242,6 +243,7 @@ const FrostCompany = (() => {
   };
   function receive(s, route, n, count) {
     const a = s.company;
+    neighbors.record(s, "route" + route, n);
     a.wins[route] = award(a.wins[route], n);
     a.loot[route] = award(a.loot[route], count);
   }

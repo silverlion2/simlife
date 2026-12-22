@@ -160,3 +160,9 @@ Creatures reuse the non-boss reward and stun lifecycle. Store their transient at
 ### Equipment plans and storage
 
 A kit is a partial snapshot of choices, never of item power. Track membership with three bits on actual items. Each occupied bit must occur once in each of the twelve slots across equipment, carried loot and town storage. The optional plans record is validated after inventory, points and combat branches. Derive previews from those same objects and reuse the stat and training rules. Charge for reductions at existing attribute or skill reset prices. Resolve all references, the budget, the destination and space before any mutation. Town storage does not affect automatic pickup priorities, and cannot be accessed during an excursion.
+
+### Street patrol and neighbors
+
+Keep pedestrian navigation transient and separate from combat movement and the orthographic town camera. Bound motion to the same streets and piers as the rendered town. Clear all input when leaving street view, losing focus or talking. Render the same buildings, population, service paths and gate from eye level. Scope perspective scenery and fog to this camera. Restore camera, lights, water and cached ground when leaving street mode.
+
+The optional neighbors record stores one accepted job and a capped count per resident, a rank and a single active watch. State changes come from the real source of a feat, not a displayed estimate. Never pay on accept, on forecasts, in drills or twice. Step civic forecasts on a separate record. Derive benefits from the active watch at current rank. Both street dialogue and the civic panel share all commands.

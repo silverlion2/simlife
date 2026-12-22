@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
@@ -201,6 +202,7 @@ const Frost = (() => {
       arsenal: arsenal.initial(),
       kits: kits.initial(),
       civic: civic.initial(),
+      neighbors: neighbors.initial(),
       company: company.initial(),
       discipline: fencing.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
@@ -237,6 +239,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
@@ -351,6 +354,7 @@ const Frost = (() => {
       !ok(s.quest, 6) ||
       !fleet.valid(s) ||
       !civic.valid(s) ||
+      !neighbors.valid(s) ||
       !company.valid(s) ||
       !fencing.valid(s) ||
       !Number.isFinite(s.zoom) ||
@@ -465,6 +469,7 @@ const Frost = (() => {
       return arsenal.derive(equipment, training, {
         provisions: this.provision?.stats,
         standard: company.bonus(this.s),
+        watch: neighbors.stats(this.s),
         rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
         attackRate: 1 + 0.04 * this.count(6),
         rawLife: 120 + this.s.level * 14 + 6 * a[1] + 28 * heart,
@@ -807,6 +812,7 @@ const Frost = (() => {
     ration = -1;
     home() {
       this.art = fencing.state();
+      this.art.valor += neighbors.benefit(this.s, 3);
       this.practice = null;
       this.ration = -1;
       this.combatStats = null;
@@ -1200,6 +1206,7 @@ const Frost = (() => {
             (1 + stats.m.force * 0.01) *
             (source === "blade" || source === "art" ? stats.weapon.force : 1);
       const contact = impact.blow(this, e, origin, source, n, crit, school, strain);
+      if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
@@ -1214,6 +1221,8 @@ const Frost = (() => {
     reward(e) {
       const boss = e.kind === 2,
         s = this.s;
+      neighbors.record(s, "kill");
+      if (e.creature) neighbors.record(s, "beast" + e.creature);
       s.kills++;
       this.summary.kills++;
       const xp = (boss ? 80 : 17) + this.zone * 5;
@@ -1299,8 +1308,11 @@ const Frost = (() => {
       if (this.practice) return;
       if (this.town || this.result) return;
       if (win) {
-        if (this.trail) trails.recover(this);
-        else if (this.zone === 4) {
+        if (this.trail) {
+          if (this.trail.rescued) neighbors.record(this.s, "rescue");
+          trails.recover(this);
+        } else if (this.zone === 4) {
+          neighbors.record(this.s, "clock");
           this.s.saga.wins = Math.min(capacity, this.s.saga.wins + 1);
         } else if (this.zone === 3) {
           this.s.tide.kills++;
@@ -1347,7 +1359,10 @@ const Frost = (() => {
           ? 0
           : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
       const manual = fencing.defend(this, origin, source, owner);
-      if (!manual) return;
+      if (!manual) {
+        if (!this.practice && !this.town) neighbors.record(this.s, "parry");
+        return;
+      }
       const guarded = manual === 1 && source !== "direct" && stats.block > 0 && this.random() < stats.block;
       const n = Math.max(
         1,

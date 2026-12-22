@@ -25,6 +25,7 @@ const files = [
     "trail",
     "impact",
     "arsenal",
+    "neighbors",
     "civic",
     "company",
     "fencing",
@@ -35,6 +36,7 @@ const files = [
     "reports",
     "tide",
     "district",
+    "folk",
     "guild",
     "camp",
     "school",
@@ -91,6 +93,7 @@ const files = [
     "armory",
     "fittings",
     "wares",
+    "wardens",
     "return",
   ].map((n) => "assets/frost/" + n + ".png"),
 ];

@@ -166,6 +166,9 @@ async function play() {
     await enter("portTab:3", "portPack:0");
     await check("provisioned");
     assert.equal((await save()).civic.packed, 0);
+    await enter("portTab:4", "portMeet:1", "portAsk:1,0", "portHand:1,0", "portCaptain:1", "portAsk:1,1");
+    await check("neighbor");
+    assert.equal((await save()).neighbors.post, 1);
     await enter(
       "$Escape",
       "$p",
@@ -295,6 +298,9 @@ async function play() {
     assert.deepEqual(resumed.discipline.path, [2, 0, 3, 0]);
     assert.equal(resumed.company.banner, 2);
     assert.equal(resumed.civic.packed, -1);
+    assert.equal(resumed.neighbors.post, 1);
+    assert.equal(resumed.neighbors.rank[1], 1);
+    assert.equal(resumed.neighbors.active[1], true);
     assert(resumed.laps > original.laps, "side expedition kept running");
     assert.deepEqual(errors, []);
     console.log("PASS voyage atlas, nine rooms, supply usage, independent idle income and reload");
