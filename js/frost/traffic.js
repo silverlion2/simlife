@@ -297,5 +297,144 @@ Art.traffic = (() => {
       return delay ? 0 : Math.sin(travel * 6.4);
     };
   }
-  return { streets, journey };
+  // Marks the rally point, so the equipped pennant remains visible after
+  // leaving the register. All four blazons follow the folds of the fabric.
+  function standard(company) {
+    const id = company.banner,
+      level = company.pennants[id],
+      f = new Form();
+    const fabric = tile(1, [0x186944, 0xb92b13, 0x623593, 0x155caa][id]);
+    const edge = alloy(0xffc668),
+      pearl = alloy(0xfff3c2),
+      ink = lit([0x91ffc2, 0xffb741, 0xf1dbff, 0x95ffff][id]);
+    const z = (u, y) =>
+      0.14 +
+      0.021 * Math.sin(u * 17 + 0.5 * y) +
+      0.036 * Math.sin(u * 8 - y * 1.33) +
+      0.07 * Math.cos(y * 1.59);
+    const p = (x, y, d = 0) => [x, y, z(x, y) + d];
+    f.rod(iron, 0, 0.086, 0, 0.67, 0.15, 0.67);
+    f.rod(bronze, 0, 0.176, 0, 0.551, 0.08, 0.551);
+    f.rod(oak, 0, 1.697, 0, 0.096, 3.15, 0.096);
+    for (const [height, r, h] of [
+      [0.27, 0.219, 0.16],
+      [0.41, 0.182, 0.069],
+      [0.64, 0.14, 0.045],
+      [2.98, 0.17, 0.14],
+      [3.25, 0.17, 0.09],
+    ]) {
+      f.rod(edge, 0, height, 0, r, h, r);
+    }
+    f.box(bronze, 0, 3.081, 0, 1.97, 0.097, 0.093);
+    for (const s of both) {
+      f.tip(edge, s * 1.009, 3.081, 0, 0.172, 0.275, 0.172, 0, 0, (-s * pi) / 2);
+      f.hoop(edge, s * 0.803, 3.035, 0, 0.07, 0.021, 0, pi / 2, 0, 12);
+      f.sweep(
+        edge,
+        [
+          [s * 0.804, 3.058, 0, 0.015],
+          [s * 0.863, 2.868, 0.032, 0.013],
+          [s * 0.786, 2.623, 0.111, 0.013],
+        ],
+        6,
+      );
+      f.orb(bronze, s * 0.786, 2.604, 0.12, 0.081, 0.107, 0.083);
+      f.tip(edge, s * 0.789, 2.484, 0.126, 0.111, 0.239, 0.111);
+    }
+    f.tip(edge, 0, 3.452, 0, 0.214, 0.447, 0.214);
+    f.orb(ink, 0, 3.075, 0.081, 0.145, 0.142, 0.163);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.289;
+      f.hoop(edge, x, 3.02, 0.051, 0.095, 0.021, 0, pi / 2);
+      f.beam(edge, [x, 3.04, 0.143], p(x, 2.807), 0.074, 0.029);
+    }
+    const bottom = (x) => 1.327 - 0.51 * Math.abs(x);
+    const stitch = (color, a, b, r = 0.018) => f.beam(color, p(...a, 0.021), p(...b, 0.021), r, r);
+    const patch = (material, coords) =>
+      f.face(
+        material,
+        coords.map(([x, y]) => p(x, y, 0.027)),
+      );
+    for (let i = -12; i < 12; i++) {
+      const x = i * 0.053,
+        b = x + 0.053;
+      const row = (x, k) => p(x, bottom(x) + ((2.968 - bottom(x)) * k) / 13);
+      for (let n = 0; n < 13; n++) f.face(fabric, [row(x, n), row(b, n), row(b, n + 1), row(x, n + 1)]);
+      for (const height of [2.922, 2.804]) stitch(edge, [x, height], [b, height]);
+      for (const off of [0.023, 0.086])
+        stitch(edge, [x, bottom(x) + off], [b, bottom(b) + off], off * 0.21 + 0.009);
+    }
+    for (const s of both)
+      for (const x of [0.553, 0.616]) {
+        const u = s * x,
+          min = bottom(u);
+        for (let i = 0; i < 12; i++) {
+          const at = (v) => [u, min + ((2.964 - min) * v) / 12];
+          stitch(edge, at(i), at(i + 1), x === 0.616 ? 0.031 : 0.014);
+        }
+      }
+    if (id === 0) {
+      for (let i = 0; i < 4; i++) {
+        const u = 0.169 + i * 0.088,
+          y = 2.618 - i * 0.18;
+        for (const d of both)
+          patch(edge, [
+            [0, y + 0.1],
+            [u * d, y - 0.254],
+            [d * 0.04, y - 0.134],
+            [0, y - 0.183],
+          ]);
+      }
+      stitch(edge, [0, 2.56], [0, 1.606], 0.058);
+    } else if (id === 1) {
+      const rot = ([x, y]) => [x * 0.785 + y * 0.62, y * 0.785 - x * 0.62 + 2.094];
+      const block = (x, y, w, h, color) =>
+        patch(
+          color,
+          [
+            [x - w, y - h],
+            [x + w, y - h],
+            [x + w, y + h],
+            [x - w, y + h],
+          ].map(rot),
+        );
+      block(0.047, 0, 0.491, 0.059, edge);
+      block(-0.197, 0, 0.138, 0.372, edge);
+      for (const d of both) block(-0.197, d * 0.316, 0.161, 0.05, pearl);
+      block(-0.197, 0, 0.068, 0.075, pearl);
+    } else if (id === 2) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * tau) / 8,
+          r = k % 2 ? 0.291 : 0.475;
+        const pt = (t, u) => [Math.sin(t) * u, 2.269 + Math.cos(t) * u];
+        patch(pearl, [[0, 2.269], pt(a - 0.642, 0.122), pt(a, r), pt(a + 0.642, 0.122)]);
+      }
+      const moon = (i, v) => [Math.sin(i * 0.108) * 0.41, 2.05 - Math.cos(i * 0.108) * (0.33 + v * 0.1)];
+      for (let i = -12; i < 12; i++) patch(edge, [moon(i, 0), moon(i, 1), moon(i + 1, 1), moon(i + 1, 0)]);
+    } else {
+      for (const s of both) {
+        patch(edge, [
+          [0, 1.821],
+          [0, 2.2],
+          [0.22 * s, 2.439],
+          [0.486 * s, 2.457],
+        ]);
+        patch(edge, [
+          [0, 1.823],
+          [0.486 * s, 2.456],
+          [0.316 * s, 2.139],
+          [0.088 * s, 2.011],
+        ]);
+      }
+      const q = (j, n) => [j * 0.075, 1.702 + 0.094 * n + 0.05 * Math.cos(j * 1.1 + n)];
+      for (let n = 0; n < 2; n++) for (let j = -6; j < 6; j++) stitch(pearl, q(j, n), q(j + 1, n), 0.037);
+    }
+    for (let i = 0; i < level; i++) {
+      const x = (i - (level - 1) / 2) * 0.136;
+      f.rock(ink, ...p(x, 1.485, 0.034), 0.075, 0.108, 0.045);
+    }
+    f.glow(0, 3.096, 0.136, [0x4affaa, 0xff7724, 0x9b51ff, 0x51caff][id], 0.698, 0.44);
+    return f.bake();
+  }
+  return { streets, journey, standard };
 })();

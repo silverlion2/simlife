@@ -251,6 +251,8 @@ const FrostView = (() => {
           for (const s of [-1, 1]) light(s * 9.96, 2.42, 0, 0xff8a37, 36, 8);
         }
       }
+      this.standard = null;
+      this.raiseStandard();
       this.weather = FrostFX.weather(zone, terrain.userData.firepots);
       this.scene.add(this.weather);
       this.light = light(0, 2, 1, 0xffeccf, 3.6, 4);
@@ -260,6 +262,19 @@ const FrostView = (() => {
       this.scene.add(this.ring);
       this.focus = { x: this.game.h.x, z: this.game.h.z };
       this.cameraStep(1);
+    }
+    raiseStandard() {
+      if (this.standard) release(this.standard);
+      this.standard = null;
+      if (this.game.s.company.banner < 0) return;
+      const m = Art.traffic.standard(this.game.s.company),
+        town = this.game.town;
+      m.position.set(town ? 0.933 : -3.14, town ? 0.065 : 0.02, town ? -3.295 : this.game.h.z + 1.246);
+      m.rotation.y = town ? 0.285 : 0.46;
+      if (!town) m.scale.setScalar(0.823);
+      this.standard = m;
+      this.scene.add(m);
+      this.gl.shadowMap.needsUpdate = true;
     }
     dress() {
       if (this.hero) release(this.hero);
@@ -1363,6 +1378,15 @@ const FrostView = (() => {
         t,
       );
       this.hero.visible = this.ring.visible = !this.build;
+      if (this.standard) {
+        // Keep the rally marker from obscuring characters and floor warnings.
+        const pole=this.standard.position;
+        const behind=u=>Math.abs(u.x-pole.x)<1.12&&u.z>pole.z-2.45&&u.z<pole.z+.63;
+        const lower=behind(h)||(!g.town&&(g.enemies.some(behind)||g.danger.some(behind)));
+        const target=lower?.047:g.town?1:.823;
+        const scale=this.standard.scale.x;
+        this.standard.scale.setScalar(scale+(target-scale)*Math.min(1,dt*22));
+      }
       this.light.position.set(h.x, 2.6, h.z + 1);
       const f = this.flare;
       if (f) {

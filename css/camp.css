@@ -1,0 +1,450 @@
+/* Expedition theater and the company register */
+.party-art {
+  display: inline-block;
+  aspect-ratio: 1;
+  width: 34px;
+  flex: none;
+  background: url(../assets/frost/colors.png) var(--px) var(--py) / 400% 200%;
+  vertical-align: middle;
+}
+.party-art.material {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #b69551a4;
+}
+.party-aside,
+.party-income,
+.camp-row,
+.camp-bonds > div,
+.scrip,
+.camp-price,
+.camp-price span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#content .party-income {
+  font-size: 13px;
+  color: #e2cea6;
+  justify-content: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin: 10px auto;
+}
+.party-income .resource {
+  height: 20px;
+  width: 20px;
+}
+.party-actions {
+  display: grid;
+  grid-template-columns: 1.4fr 2.4fr 1fr 1fr 1fr;
+  gap: 6px;
+}
+#content .party-actions button {
+  font-size: 14px;
+  padding: 6px;
+  white-space: nowrap;
+}
+#content .party-actions button small {
+  font-size: 12px;
+  margin-top: 1px;
+}
+#content .party-aside {
+  gap: 7px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+#content .routes button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px;
+  gap: 8px;
+}
+.routes .party-art {
+  width: 27px;
+}
+.routes button span {
+  font: 12px var(--sans);
+  color: #ecd4ab;
+}
+@media (min-width: 950px) {
+  #window.wide[data-page="party"]:not(.expanded) {
+    width: min(1120px, 95vw, max(796px, calc(240dvh - 746px)));
+    max-height: 96dvh;
+    padding: 14px 18px 18px;
+  }
+  #window[data-page="party"] #content {
+    margin-top: 5px;
+  }
+  #window[data-page="party"] #wallet {
+    padding: 6px 0 7px;
+  }
+  #window[data-page="party"] #partyStage {
+    max-height: none;
+  }
+  #window[data-page="party"] .routes {
+    margin: 9px 0;
+  }
+  #window[data-page="party"].expanded #content {
+    margin: 0;
+  }
+}
+@media (max-width: 820px) {
+  .routes button span,
+  .routes .party-art {
+    display: none;
+  }
+  .party-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  #content .party-actions button:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 1;
+    white-space: normal;
+  }
+  #content .routes button {
+    white-space: normal;
+    font-size: 13px;
+  }
+}
+#window[data-page="camp"] {
+  width: min(996px, 96vw);
+  max-height: 96dvh;
+  padding: 16px 24px 21px;
+}
+#content .camp {
+  font: 14px/1.6 var(--sans);
+  color: #d0c9bd;
+}
+#content .camp b,
+#content .camp strong {
+  color: #efcc87;
+}
+#content .camp small {
+  font-size: 13px;
+  color: #c6c6c4;
+  line-height: 1.55;
+}
+#content .camp button {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+#content .camp h3 {
+  margin-block: 0;
+  letter-spacing: 0.06em;
+}
+#content .camp h2 {
+  font-size: 22px;
+  margin: 3px 0;
+}
+#content .camp-stock {
+  padding: 7px 12px;
+  background: linear-gradient(90deg, #131b21, #0b1219, #131b21);
+  border-block: 1px solid #dfbd775e;
+}
+.camp-stock strong {
+  font: 700 16px var(--serif);
+}
+.scrip b {
+  font: 700 17px Georgia;
+}
+#content .camp-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 12px 0 17px;
+  gap: 7px;
+}
+#content .camp-tabs button {
+  letter-spacing: 0.08em;
+  font-size: 16px;
+}
+.camp-duo {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  gap: 18px;
+}
+.camp-roster,
+.camp-book,
+.camp-march {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.camp-book {
+  padding: 14px 18px;
+  background: linear-gradient(155deg, #252b30, #141e28 65%, #131923);
+  border: 1px solid #9d7c4a88;
+  box-shadow: inset 0 0 30px #091017ad;
+}
+.camp-note {
+  padding: 8px 12px;
+  border-left: 2px solid #c29257;
+  background: linear-gradient(90deg, #62452848, #0d14194a);
+}
+.camp-traits {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  align-items: stretch;
+}
+.camp-traits small {
+  grid-column: 1/-1;
+}
+#content .camp-traits button {
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.camp-price {
+  justify-content: flex-start;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.camp-price span {
+  gap: 5px;
+  font: 700 15px Georgia;
+}
+.camp-price i {
+  width: 26px;
+}
+.camp-price .warning {
+  color: #ff9b76;
+}
+.camp-offer {
+  gap: 5px;
+}
+.camp-offer button {
+  white-space: nowrap;
+}
+.camp-max {
+  color: #9bdec5;
+  text-align: center;
+}
+.squad-grid,
+.pennant-list,
+.camp-milestones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  flex: 1;
+}
+.camp-feature {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 24% 71%, color-mix(in srgb, var(--light) 18%, transparent), transparent 51%),
+    linear-gradient(175deg, #192636, #0c1017);
+  border: 1px solid #9c7d4e61;
+  min-height: 198px;
+}
+.camp-feature > div {
+  flex: 1;
+}
+#content .camp-feature button {
+  margin-top: 8px;
+}
+.camp-feature canvas {
+  width: 53%;
+  height: 201px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 4px #0008);
+}
+#content .camp .squad-member {
+  display: flex;
+  position: relative;
+  align-items: center;
+  text-align: left;
+  padding: 4px 2px;
+  background:
+    radial-gradient(ellipse at 35% 70%, color-mix(in srgb, var(--light) 16%, transparent), transparent 50%),
+    linear-gradient(120deg, #101722, #222c34);
+  border-color: #7f746088;
+}
+#content .camp .squad-member.selected,
+#content .camp .pennant-card.selected {
+  border-color: #efbc6c;
+  box-shadow:
+    inset 0 0 0 2px #eab05636,
+    inset 0 0 24px #df94452b;
+}
+.squad-member canvas {
+  width: 51%;
+  height: 126px;
+  object-fit: contain;
+  filter: drop-shadow(1px 4px 3px #0008);
+}
+.squad-member span {
+  flex: 1;
+}
+.squad-member em {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font: 12px var(--sans);
+  color: #bbb7b4;
+}
+.squad-member.march em {
+  color: #80e5c1;
+}
+#content .camp .squad-member small {
+  font: 12px var(--sans);
+  color: #bdbcb8;
+}
+#content .camp .company-order {
+  text-align: left;
+  padding: 13px 17px;
+}
+.company-order b {
+  font-size: 17px;
+}
+.company-order span {
+  float: right;
+  font-weight: 400;
+  font-size: 13px;
+}
+#content .camp .company-order small {
+  font-family: var(--sans);
+  margin: 3px 0;
+}
+.formations {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  background: radial-gradient(ellipse at bottom, #54545a, transparent 69%), #0a121a;
+  padding-bottom: 6px;
+  border: 1px solid #ac92574d;
+}
+.formations canvas {
+  width: 32%;
+  height: 154px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 2px #000b);
+}
+.camp-bonds > div {
+  padding: 5px 0;
+  border-bottom: 1px solid #7b73614b;
+  justify-content: start;
+  gap: 14px;
+}
+#content .camp .camp-bonds .lit small {
+  color: #a9efcc;
+}
+#content .camp .camp-bonds div:not(.lit) b {
+  color: #bdbbb588;
+}
+.camp-milestones {
+  margin-bottom: 12px;
+  gap: 13px;
+}
+.camp-route {
+  padding: 0 0 12px;
+  background: #121b24;
+  border: 1px solid #c5a46a70;
+}
+.camp-land {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 126px;
+  padding: 10px 16px;
+  background: linear-gradient(transparent 40%, #060b13f2);
+  text-shadow: 0 1px 2px #000;
+}
+.camp-land canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.camp-land:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 25%, #050911ed);
+  z-index: -1;
+}
+.camp-sum {
+  padding: 10px 14px 0;
+}
+.camp-track {
+  height: 5px;
+  background: #0c1116;
+  margin: 6px 0 8px;
+}
+.camp-track i {
+  display: block;
+  background: linear-gradient(90deg, #a4713f, #fbd67b);
+  height: 100%;
+}
+#content .camp button.pennant-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#070c10, #14191f);
+  border-color: #92805c60;
+  font-size: 17px;
+}
+.pennant-card .party-art {
+  width: 151px;
+  max-width: 80%;
+  margin: 5px auto;
+}
+.banner-book .camp-feature {
+  background: #0a0f13;
+}
+.banner-book .party-art {
+  width: 49%;
+  max-width: 178px;
+  margin: 0 10px;
+}
+@media (max-height: 765px) {
+  #window[data-page="camp"] {
+    padding: 12px 20px 18px;
+  }
+  #window[data-page="camp"] #content {
+    margin-top: 5px;
+  }
+  .camp-feature {
+    min-height: 165px;
+  }
+  .camp-feature canvas {
+    height: 165px;
+  }
+  .squad-member canvas,
+  .formations canvas {
+    height: 114px;
+  }
+  .pennant-card .party-art {
+    width: 136px;
+  }
+  .camp-book {
+    padding: 10px 14px;
+  }
+  .camp-land {
+    height: 109px;
+  }
+  #content .camp .company-order {
+    padding-block: 10px;
+  }
+  #content .camp-tabs {
+    margin-block: 9px 12px;
+  }
+  .camp-book,
+  .camp-roster,
+  .camp-march {
+    gap: 8px;
+  }
+}
+
+#content .supply-extra {
+  margin-top: 6px;
+  color: #b4dfd7;
+}

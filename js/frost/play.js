@@ -17,7 +17,8 @@
     clamp,
   } = Frost;
   const codex = FrostCodex.state(),
-    guild = FrostGuild.state();
+    guild = FrostGuild.state(),
+    camp = FrostCamp.state();
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
     T = FrostTrail;
@@ -279,7 +280,8 @@
         break;
       case "supply":
         if (screen) wallet();
-        if (screen === "civic") refreshPort();
+        if (screen === "civic" || screen === "camp") refreshLedger();
+        if (screen === "party") $("#campDoor").textContent = FrostCamp.call(s);
         if (screen === "tide") FrostTide.refresh(game);
         if (screen === "report") FrostReports.refresh(game, logTab, resource);
         break;
@@ -429,7 +431,30 @@
     );
     Expedition.postcard($("#seaView"), 3);
   }
+  function partyHit(id, finish, crit) {
+    if (!s.sound || !audio || !music) return;
+    if (id === -2) {
+      note(202, 42, 0.214, "triangle", 0.068);
+      music.strike(2);
+      return;
+    }
+    if (id === 5)
+      for (const [i, hz] of [440, 553, 659].entries()) note(hz, hz * 0.992, 0.34, "triangle", 0.04, i * 0.04);
+    const material = id === -1 ? "plate" : ["wood", "plate", "crystal", "scale"][Frost.route(s)];
+    music.impact({
+      material,
+      force: finish ? 1.17 : crit ? 0.669 : 0.32,
+      lethal: finish,
+      heavy: finish || id === 3,
+      angle: id < 0 ? -0.91 : 0.78,
+      school: id === 2 ? 2 : 0,
+      boss: s.laps % 5 === 4,
+    });
+  }
   function party() {
+    const r = Frost.route(s),
+      Q = FrostCompany,
+      formation = Q.measure(s, r);
     title(
       "横版远征",
       `<div class="theater">
@@ -439,13 +464,15 @@
           <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
         </svg>
       </button></div>
-      <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, j.name, Frost.route(s) === i ? "active" : "")).join("")}</div>
-      <p class="center">每 ${game.period.toFixed(1)} 秒　${produce(game.yield)}${s.tide.sailing ? '　<b class="seaInk">潮晶 +1</b>' : ""}</p>
-      <div class="pair">${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "primary", s.party >= 12)}</div>
-      <div class="pair log-actions">${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "战报 · 离线收获" : "远征战报", freshReceipt ? "new-receipt" : "")}</div>
-      ${s.saga.ship ? `<p class="center">战斗支援 X　·　${FrostChronicle.crewText(game, Frost.route(s), s.saga.ship)}</p>` : ""}
-      ${s.civic.open ? `<small class="center">货物 · ${FrostCivic.goods[FrostCivic.routeGoods[Frost.route(s)]]} 每胜一件，仓满停收。每五胜推进城镇一天。</small>` : ""}
-      <p>小队独立作战，关闭窗口或进入 3D 秘境后仍会自动收取奖励。月沉海峡独产潮晶，灯塔每级可提供 12 点战斗护盾。每 5 战多得 1 枚符文，在海峡还多得 2 枚潮晶。离线最多结算 8 小时。换线会重新开始本场战斗。</p>`,
+      <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + Q.names[i] + "</span>", r === i ? "active" : "")).join("")}</div>
+      <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
+      ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}</div>
+      <div class="party-actions">
+       <button data-act="camp" id="campDoor" class="primary">${FrostCamp.call(s)}</button>
+       ${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "", s.party >= 12)}
+       ${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "离线战报" : "远征战报", freshReceipt ? "new-receipt" : "")}
+      </div>
+      <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>3D 副本中照常战斗。离线最多结算 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　换线会重开本场</small></div>`,
       true,
     );
     Expedition($("#partyStage"), s);
@@ -653,7 +680,7 @@
       <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
     );
   }
-  function refreshPort(reset = false) {
+  function refreshLedger(reset = false) {
     const pos = reset ? 0 : el.content.scrollTop,
       scroll = reset ? 0 : el.content.querySelector("[data-scroll]")?.scrollTop || 0;
     const action = el.content.contains(document.activeElement) ? document.activeElement?.dataset.act : null;
@@ -703,6 +730,9 @@
         break;
       case "tide":
         FrostTide.panel(game, view, tidePage, rank, { btn, title, detailTools });
+        break;
+      case "camp":
+        FrostCamp.panel(game, camp, { title, btn });
         break;
       case "party":
         party();
@@ -775,6 +805,7 @@
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
         <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
         <p>议事厅升至二级可在东岸造船，战斗中按 X 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
+        <p>在横版远征中点「编队与战旗」，可用各地材料培养队员。每五战挑战首领。小队 2 级开放射手，4 级开放后援。骑士可以携带一面永久战旗。</p>
         <p>在城政厅开市，小队每胜五场推进一天。建市集和水塔，送餐给民居。码头交货可领港印，提取金库收入后可在市集采购。军需效果持续整次冒险。</p>
         <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
         );
@@ -1003,12 +1034,21 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "camp" && cmd.startsWith("camp") && cmd !== "camp") {
+      if (FrostCamp.act(game, camp, cmd, param, { say, chime })) {
+        if ((cmd === "campRaise" || (cmd === "campTrain" && param.startsWith("banner,"))) && game.town)
+          view.raiseStandard();
+        save();
+      }
+      refreshLedger(cmd === "campTab");
+      return;
+    }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
       if (FrostGuild.act(game, guild, cmd, param, { say, chime })) {
         if (view.civicSignature !== view.civicChange()) view.city();
         save();
       }
-      refreshPort(["portTab", "portFound", "portManage"].includes(cmd));
+      refreshLedger(["portTab", "portFound", "portManage"].includes(cmd));
       return;
     }
     switch (cmd) {
@@ -1744,7 +1784,7 @@
     else if (el.win.classList.contains("inspecting")) examine(false);
     else if (screen === "scrap") act("backLoot");
     else if (screen === "elite") show("journey");
-    else if (screen === "report") show("party");
+    else if (screen === "report" || screen === "camp") show("party");
     else if (screen) close();
     else if (view.vantage) viewpoint(0);
     else if (view.build) buildMode(false);
@@ -2035,7 +2075,7 @@
         hudTime = now;
       }
     } else if (screen === "party" && now - atlasTime > 30) {
-      Expedition($("#partyStage"), s);
+      Expedition($("#partyStage"), s, false, partyHit, view.feedback);
       atlasTime = now;
     }
     if (!transition.hidden) {

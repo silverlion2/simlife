@@ -23,8 +23,12 @@ const FrostReports = (() => {
     const details = record.delivered
       .map((amount, i) => (amount ? FrostCivic.goods[i] + " +" + quantity(amount) : ""))
       .filter(Boolean);
+    const items = record.spoils
+      .map((amount, i) => (amount ? FrostCompany.names[i] + " +" + quantity(amount) : ""))
+      .filter(Boolean);
+    const loot = items.length ? `<small class="supply-extra">远征　${items.join("　")}</small>` : "";
     if (record.cityDays) details.push(record.cityDays + " 天 · 金库 +" + quantity(record.revenue));
-    return details.length ? `<small class="supply-note">城镇　${details.join("　")}</small>` : "";
+    return loot + (details.length ? `<small class="supply-extra">城镇　${details.join("　")}</small>` : "");
   }
   function forecast(game, resource) {
     const active = Frost.route(game.s);

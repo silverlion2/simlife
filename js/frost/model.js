@@ -4,6 +4,7 @@ const Frost = (() => {
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -160,6 +161,7 @@ const Frost = (() => {
     trade: resources.map(() => 0),
     glass: 0,
     wards: 0,
+    spoils: company.names.map(() => 0),
     delivered: civic.goods.map(() => 0),
     cityDays: 0,
     revenue: 0,
@@ -168,7 +170,7 @@ const Frost = (() => {
     end: 0,
   });
   function appendReport(to, from) {
-    for (const key of ["runs", "cargo", "trade", "delivered"])
+    for (const key of ["runs", "cargo", "trade", "delivered", "spoils"])
       from[key].forEach((amount, i) => (to[key][i] += amount));
     to.leaders += from.leaders;
     to.glass += from.glass;
@@ -195,6 +197,7 @@ const Frost = (() => {
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
       civic: civic.initial(),
+      company: company.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
       time: now,
@@ -229,6 +232,9 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
+    if (s?.offline && typeof s.offline === "object" && s.offline.spoils === undefined)
+      s.offline.spoils = company.names.map(() => 0);
     if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
@@ -260,6 +266,8 @@ const Frost = (() => {
           ok(o.leaders, runCount(o)) &&
           ok(o.glass, o.runs[3] ? o.runs[3] + o.leaders * 2 : 0) &&
           ok(o.wards, 1) &&
+          list(o.spoils, 4, (n) => ok(n)) &&
+          o.spoils.every((n, i) => n <= o.runs[i] * 16) &&
           list(o.delivered, civic.goods.length, (n) => ok(n)) &&
           o.delivered.every((count, i) => count <= (o.runs[civic.routeGoods.indexOf(i)] || 0)) &&
           ok(o.cityDays, Math.ceil(runCount(o) / civic.pace)) &&
@@ -336,6 +344,7 @@ const Frost = (() => {
       !ok(s.quest, 6) ||
       !fleet.valid(s) ||
       !civic.valid(s) ||
+      !company.valid(s) ||
       !Number.isFinite(s.zoom) ||
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n))
     )
@@ -439,6 +448,7 @@ const Frost = (() => {
       const [blade, heart, eye, wind] = this.s.saga.gems;
       return arsenal.derive(equipment, this.s.arsenal.points, {
         provisions: this.provision?.stats,
+        standard: company.bonus(this.s),
         rawAttack: 11 + this.s.level * 3 + a[0] + blade * 4,
         attackRate: 1 + 0.04 * this.count(6),
         rawLife: 120 + this.s.level * 14 + 6 * a[1] + 28 * heart,
@@ -455,12 +465,16 @@ const Frost = (() => {
       return civic.recipes[this.town ? this.s.civic.packed : this.ration];
     }
     get period() {
-      return 10 / (1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6));
+      return this.periodAt(route(this.s));
+    }
+    periodAt(index) {
+      const speed = company.measure(this.s, index).speed;
+      return 10 / ((1 + 0.17 * (this.s.party - 1) + 0.15 * this.count(6)) * (1 + speed / 100));
     }
     get yield() {
       return this.output(route(this.s), district(this.s.buildings).income);
     }
-    output(index, income) {
+    output(index, income, formation = company.measure(this.s, index)) {
       const s = this.s,
         r = jobs[index].yield;
       return [
@@ -469,7 +483,7 @@ const Frost = (() => {
         r[2] + this.count(5) + income[2],
         0,
         4 + s.party + income[4],
-      ];
+      ].map((v, i) => v + formation.stats[i]);
     }
     // Compute actual deposits at the storage limit. Ordinary supplies fill
     // first. The trade column is the part of that deposit earned by adjacency.
@@ -482,8 +496,11 @@ const Frost = (() => {
       const expected = index === 3 ? n + 2 * batch.leaders : 0;
       batch.glass = clamp(expected, 0, Math.max(0, capacity - s.tide.glass));
       batch.capped = expected > batch.glass;
-      this.output(index, income).forEach((amount, i) => {
-        const gross = amount * n + (i === 2 ? batch.leaders : 0);
+      const formation = company.measure(s, index);
+      batch.spoils[index] = company.supply(s.company, index, n, batch.leaders, formation);
+      batch.capped ||= batch.spoils[index] < n + batch.leaders * formation.captain;
+      this.output(index, income, formation).forEach((amount, i) => {
+        const gross = amount * n + (i === 2 ? batch.leaders * (1 + formation.extra) : 0);
         const credit = clamp(gross, 0, Math.max(0, capacity - s.stock[i]));
         batch.cargo[i] = credit;
         batch.trade[i] = Math.max(0, credit - (gross - income[i] * n));
@@ -495,7 +512,7 @@ const Frost = (() => {
       if (!Number.isInteger(index) || !jobs[index]) throw RangeError("未知远征路线");
       // Switching routes resets the fractional fight, never the next captain.
       const tick = index === route(this.s) ? this.s.tick : 0;
-      const n = Math.floor(3600 / this.period + tick);
+      const n = Math.floor(3600 / this.periodAt(index) + tick);
       const batch = this.shipment(index, n);
       if (this.s.civic.open) recordDelivery(batch, civic.forecast(this.s, index, n).result);
       return batch;
@@ -512,6 +529,7 @@ const Frost = (() => {
         const batch = this.shipment(route(s), n);
         s.laps = Math.min(capacity, s.laps + n);
         this.gain(batch.cargo);
+        company.receive(s, route(s), n, batch.spoils[route(s)]);
         s.tide.glass += batch.glass;
         const delivery = civic.advance(s, route(s), n);
         recordDelivery(batch, delivery);

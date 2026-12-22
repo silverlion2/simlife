@@ -14,6 +14,8 @@ const Expedition = (() => {
   ];
   const sheet = load("assets/frost/knights.png"),
     company = load("assets/frost/company.png"),
+    companions = load("assets/frost/companions.png"),
+    foes = load("assets/frost/foes.png"),
     drakes = load("assets/frost/drakes.png");
   const tau = Math.PI * 2;
   const clamp = (n) => Frost.clamp(n, 0, 1);
@@ -48,9 +50,40 @@ const Expedition = (() => {
     [643, 655, 312, 316, 773, 952],
     [962, 642, 282, 329, 1089, 956],
     [1247, 656, 372, 315, 1386, 951],
+    // The three volunteers. One common scale, pivots on the ground plane.
+    [13, 0, 266, 320, 155, 310],
+    [350, 0, 254, 320, 488, 307],
+    [669, 0, 251, 320, 806, 310],
+    [994, 0, 257, 320, 1126, 310],
+    [1291, 0, 328, 320, 1427, 310],
+    [20, 330, 293, 308, 150, 623],
+    [347, 326, 298, 310, 477, 617],
+    [686, 332, 252, 308, 801, 625],
+    [970, 364, 315, 276, 1090, 625],
+    [1319, 350, 290, 291, 1460, 625],
+    [3, 644, 286, 327, 146, 958],
+    [334, 641, 277, 330, 476, 958],
+    [665, 640, 256, 331, 795, 960],
+    [974, 644, 287, 327, 1118, 960],
+    [1284, 667, 327, 304, 1438, 960],
+    // Northern adversaries. Last slot per row is a genuine recoil pose.
+    [8, 0, 309, 312, 155, 305],
+    [335, 0, 310, 312, 480, 307],
+    [650, 0, 302, 311, 807, 307],
+    [957, 3, 356, 310, 1115, 307],
+    [1314, 3, 299, 310, 1457, 307],
+    [7, 344, 322, 285, 152, 620],
+    [330, 339, 315, 290, 473, 622],
+    [646, 311, 286, 317, 802, 622],
+    [931, 348, 373, 281, 1097, 622],
+    [1296, 351, 316, 278, 1476, 622],
+    [0, 632, 301, 339, 133, 958],
+    [301, 631, 320, 340, 464, 958],
+    [619, 628, 301, 343, 780, 960],
+    [928, 645, 386, 326, 1094, 960],
+    [1292, 639, 327, 332, 1464, 960],
   ];
   const baseLine = [402, 356, 373, 362];
-  const names = ["游魂斥候", "黑铁守卫", "星殿遗魂", "潮翼幼龙"];
   // The shoulder is the flight anchor. The wings may extend above or below
   // this point. Two of the strike frames share a gutter with the next tail.
   const wings = [
@@ -210,7 +243,7 @@ const Expedition = (() => {
     c.stroke();
   }
   function sprite(c, index, x, y, scale = 1, face = 1) {
-    const atlas = index >= 12 ? company : sheet;
+    const atlas = index >= 42 ? foes : index >= 27 ? companions : index >= 12 ? company : sheet;
     if (!atlas.naturalWidth) return;
     const [sx, sy, w, h, ax, ay] = frames[index];
     c.save();
@@ -220,46 +253,270 @@ const Expedition = (() => {
     c.beginPath();
     c.ellipse(0, 0, 62, 6, 0, 0, tau);
     c.fill();
+    // Adjacent blade tips and a crown share one narrow diagonal gutter.
+    if (index >= 55) {
+      const mask =
+        index === 55
+          ? [
+              [928, 645],
+              [1314, 645],
+              [1314, 732],
+              [1295, 790],
+              [1295, 971],
+              [928, 971],
+            ]
+          : [
+              [1314, 639],
+              [1619, 639],
+              [1619, 971],
+              [1295, 971],
+              [1295, 790],
+              [1314, 732],
+            ];
+      c.beginPath();
+      for (const [u, v] of mask) c.lineTo((u - ax) * 0.394, (v - ay) * 0.394);
+      c.closePath();
+      c.clip();
+    }
     c.drawImage(atlas, sx, sy, w, h, (sx - ax) * 0.394, (sy - ay) * 0.394, w * 0.394, h * 0.394);
     if (index === 16) bow(c);
     c.restore();
   }
-  function ally(c, isMage, x, y, ex, time, phase, walk) {
-    const t = (phase + (isMage ? 0.68 : 0.17)) % 1;
-    const slot = walk ? Math.floor(time * 9) % 2 : t < 0.14 || t > 0.78 ? 2 : t < 0.38 ? 3 : 4;
-    const scale = isMage ? 1.05 : 0.974;
-    sprite(c, (isMage ? 17 : 12) + slot, x, y, scale);
-    if (walk) return;
-    const color = isMage ? "#50bdff" : "#cdf788";
-    if (isMage && slot === 3) light(c, x + 46, y - 120, 24, color, 0.91);
-    const q = (t - 0.38) / 0.228;
-    if (q >= 0 && q <= 1) {
-      const start = x + 62;
-      const px = start + (ex - start) * q,
-        py = y - (isMage ? 89 : 83) + q * 11 - Math.sin(q * Math.PI) * 16;
-      c.save();
-      c.translate(px, py);
-      c.rotate(-0.08 + 0.23 * q);
-      c.strokeStyle = color;
-      c.shadowColor = color;
-      c.shadowBlur = 8;
-      c.lineWidth = 2;
+  const Q = FrostCompany;
+  const start = [0, 12, 17, 27, 32, 37],
+    sizes = [1.18, 1.035, 1.125, 1.165, 1.12, 1.125];
+  const combatFrame = (id, v) => start[id] + (id === 0 ? 2 : 0) + v;
+  function soldier(c, id, v, x, y, stance = false) {
+    const index = stance ? combatFrame(id, v) : start[id] + v;
+    sprite(c, index, x, y, sizes[id]);
+  }
+  function flare(c, x, y, color, u, wide = 1) {
+    if (u < 0 || u > 1) return;
+    c.save();
+    c.translate(x, y);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha *= (1 - u) * (1 - u);
+    c.rotate(-0.36 + u * 0.8);
+    for (let j = 0; j < 6; j++) {
+      c.rotate(Math.PI / 3);
+      const h = wide * (u + 0.43) * (j % 3 === 0 ? 104 : 57);
       c.beginPath();
-      c.moveTo(-62, 0);
-      c.lineTo(4, 0);
-      c.stroke();
-      if (isMage) light(c, 0, 0, 20, color);
-      else {
-        c.fillStyle = "#fff5ae";
+      c.moveTo(-5, 0);
+      c.lineTo(0, h);
+      c.lineTo(5, 0);
+      c.fillStyle = j % 2 ? color : "#ffefb6";
+      c.fill();
+    }
+    c.restore();
+  }
+  function pulse(c, x, y, color, u, size = 55) {
+    if (u < 0 || u > 1) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha *= (1 - u) * 0.8;
+    c.strokeStyle = color;
+    c.lineWidth = 5 * (1 - u) + 0.4;
+    c.beginPath();
+    c.arc(x, y, 9 + size * Math.sqrt(u), 0, tau);
+    c.stroke();
+    c.restore();
+  }
+  function projectile(c, id, x, y, ex, ey, q) {
+    if (q < 0 || q > 1) return;
+    const color = Q.party[id].color;
+    const px = x + (ex - x) * q,
+      py = y + (ey - y) * q;
+    if (id === 5) {
+      for (let i = 0; i < 3; i++) {
+        const a = q - i * 0.078;
+        if (a <= 0) continue;
+        const cx = x + (ex - x) * a,
+          cy = y + (ey - y) * a;
+        light(c, cx, cy, 23, color, 0.65);
+        c.save();
+        c.lineWidth = 4 - i;
+        c.strokeStyle = color;
+        c.shadowColor = "#ad6cff";
+        c.shadowBlur = 6;
         c.beginPath();
-        c.moveTo(10, 0);
-        c.lineTo(-4, -4);
-        c.lineTo(-4, 4);
-        c.fill();
+        c.arc(cx - 17, cy, 22 + 8 * a, -0.86, 0.86);
+        c.stroke();
+        c.restore();
       }
+      return;
+    }
+    const arc = id === 1 ? 17 : id === 2 ? 39 : 0;
+    const y0 = py - arc * Math.sin(q * Math.PI);
+    c.save();
+    c.translate(px, y0);
+    c.rotate(Math.atan2(ey - y - arc * Math.PI * Math.cos(q * Math.PI), ex - x));
+    c.globalCompositeOperation = "lighter";
+    const g = c.createLinearGradient(-92, 0, 0, 0);
+    g.addColorStop(0, color + "00");
+    g.addColorStop(1, color);
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(-97, 0);
+    c.lineTo(0, -3);
+    c.lineTo(0, 3);
+    c.closePath();
+    c.fill();
+    if (id === 2) {
+      light(c, 0, 0, 26, color, 0.9);
+      for (let k = 0; k < 3; k++) {
+        c.fillStyle = k ? "#61d7ff" : "#d9ffff";
+        c.beginPath();
+        c.moveTo(13, 0);
+        c.lineTo(-3, -7);
+        c.lineTo(-36, 0);
+        c.lineTo(-6, 4);
+        c.closePath();
+        c.fill();
+        c.translate(-14, k ? 29 : -14);
+        c.scale(0.69, 0.69);
+      }
+    } else if (id === 4) {
+      light(c, 0, 0, 15, color);
+      c.fillStyle = "#ffed99";
+      c.fillRect(-73, -1, 73, 2);
+    } else {
+      c.fillStyle = "#fffec1";
+      c.beginPath();
+      c.moveTo(10, 0);
+      c.lineTo(-7, -4);
+      c.lineTo(-4, 0);
+      c.lineTo(-7, 4);
+      c.fill();
+      c.fillStyle = "#dced9e";
+      c.fillRect(-51, -1, 50, 2);
+    }
+    c.restore();
+  }
+  function support(c, id, x, y, ex, ey, t, p, plan, walk) {
+    if (walk) {
+      soldier(c, id, Math.floor(t * 9) % 2, x, y);
+      return;
+    }
+    const color = Q.party[id].color;
+    const shot = plan.hits.find((h) => h.id === id && p > h.launch - 0.26 && p < h.at + 0.23);
+    const d = shot ? p - shot.launch : -1;
+    const frame = !shot ? 2 : d < 0 ? 3 : d < 0.32 ? 4 : 2;
+    const recoil = frame === 4 && id === 4 ? Math.sin((d * Math.PI) / 0.32) * 7 : 0;
+    soldier(c, id, frame, x - recoil, y, true);
+    if (!shot) return;
+    const sx = x + (id === 1 ? 61 : id === 4 ? 75 : id === 2 ? 89 : 30),
+      sy = y - (id === 1 ? 77 : id === 4 ? 78 : id === 2 ? 87 : 72);
+    if (d < 0) {
+      if (id === 2) light(c, x + 55, y - 134, 29, color, clamp(4 * (d + 0.25)));
+      if (id === 5) pulse(c, x + 5, y - 74, color, (d + 0.26) / 0.31, 49);
+    }
+    if (id === 4) {
+      burst(c, sx, sy, d / 0.31, "#ed9229");
+      flare(c, sx, sy, color, d / 0.16, 0.8);
+    }
+    if (id === 5) pulse(c, sx - 20, sy, color, d / 0.46, 80);
+    projectile(c, id, sx, sy, ex, ey, d / (shot.at - shot.launch));
+  }
+  function duel(c, plan, x, y, t, p, walking, advance) {
+    const id = plan.actors[0],
+      shot = plan.hits.find((h) => h.lane === 0 && p > h.at - 0.39 && p < h.at + 0.43);
+    const counter = plan.counters.find((a) => p >= a && p < a + 0.24);
+    const d = shot ? p - shot.at : 2;
+    const forward = d < 0 ? clamp((d + 0.105) / 0.09) : 1 - clamp((d - 0.05) / 0.276);
+    const hurt = counter === undefined ? 0 : Math.sin(((p - counter) / 0.24) * Math.PI);
+    const hx = x + forward * (id === 0 ? 36 : 50) - hurt * (plan.guard ? 8 : 19) - 6 * clamp((-d - 0.1) * 4);
+    if (walking) soldier(c, id, Math.floor(t * (id === 0 ? 12 : 9)) % (id === 0 ? 4 : 2), x + advance, y);
+    else {
+      const frame = !shot ? 2 : d < -0.034 ? 3 : d < 0.18 || id !== 0 ? 4 : 5;
+      if (d < -0.04 && shot?.finish) {
+        const r = (d + 0.38) / 0.34;
+        light(c, hx - 3, y - 141, 57, "#ffac46", 0.5);
+        pulse(c, hx, y - 74, "#ffbc63", r, 93);
+      }
+      soldier(c, id, frame, hx, y, true);
+      if (!id) slash(c, hx - 3, y - 58, (d + 0.082) / 0.288, shot?.finish ? "#fff3a4" : "#ff9b31", true);
+      else if (shot) slash(c, hx - 15, y - 71, (d + 0.108) / 0.293, "#ffe0a1", true);
+    }
+    if (counter !== undefined) {
+      const u = (p - counter) / 0.26,
+        sx = x + 55,
+        sy = y - 81;
+      if (plan.guard) {
+        pulse(c, sx, sy, "#83ebff", u, 43);
+        text(c, "格挡", x - 5, y - 154 - 32 * u, 20, "#81e7ff");
+      }
+      burst(c, sx, sy, u, plan.guard ? "#7cddff" : "#fe9948");
+    }
+  }
+  function adversary(c, plan, route, x, y, t, p, walk, age, dead) {
+    const hurt = clamp(age / 0.225);
+    const attack = plan.counters.find((a) => p > a - 0.33 && p < a + 0.271);
+    const d = attack === undefined ? 1 : p - attack;
+    const wind = attack !== undefined && d < -0.047;
+    const step = d < 0 ? clamp((d + 0.095) / 0.082) : 1 - clamp((d - 0.03) / 0.22);
+    const struck = age < 0.172 && Math.abs(d) > 0.08;
+    const recoil = hurt > 0 && hurt < 1 ? Math.sin((0.1 + 0.9 * hurt) * Math.PI) * 23 : 0;
+    const rx = x - step * 37 + recoil + 52 * dead;
+    c.save();
+    c.globalAlpha = 1 - dead * dead;
+    if (dead > 0) c.translate(0, 25 * dead);
+    if (route === 3) {
+      fly(c, rx, y, t, attack === undefined ? 0.05 : 0.36 + d, walk, plan.boss);
+    } else {
+      const ancient = route === 2 || (route === 0 && plan.boss);
+      const iron = route === 1;
+      const index = ancient
+        ? (route === 0 ? 42 : plan.boss ? 52 : 47) +
+          (walk ? 0 : struck || dead ? 4 : wind ? 2 : attack ? 3 : 1)
+        : iron
+          ? walk
+            ? 22 + (Math.floor(t * 8) % 2)
+            : wind
+              ? 25
+              : attack
+                ? 26
+                : 24
+          : walk
+            ? 8
+            : wind
+              ? 9
+              : attack
+                ? 10
+                : struck
+                  ? 11
+                  : 9;
+      const dy = walk && !iron ? -Math.abs(Math.sin(t * 9)) * 5 : 0;
+      if (wind) light(c, x - 31, y - 136, 57, route === 2 ? "#7be3ff" : "#ff8443", 0.32);
+      sprite(c, index, rx, y + dy, plan.boss ? 1.55 : route === 2 ? 1.35 : 1.167, -1);
+      if (attack) slash(c, rx + 5, y - 57, (d + 0.097) / 0.279, route === 2 ? "#5fe1fd" : "#fc5726", false);
+    }
+    c.restore();
+    return rx;
+  }
+  function impact(c, plan, x, y, p, mini, compact) {
+    for (const hit of plan.hits) {
+      const d = p - hit.at;
+      if (d < 0 || d > 0.6) continue;
+      const color = Q.party[hit.id].color,
+        amount = hit.finish ? 1.55 : hit.crit ? 1.26 : 1;
+      burst(c, x - 41, y, d / 0.32, color);
+      flare(c, x - 35, y, color, d / 0.213, amount);
+      if (hit.crit || hit.finish) pulse(c, x - 35, y, color, d / 0.32, 97);
+      if (hit.finish) burst(c, x + 16, y - 31, (d - 0.044) / 0.4, "#ffd880");
+      if (mini && hit.lane) continue;
+      const q = d / 0.6;
+      c.save();
+      c.globalAlpha *= clamp(1.88 - 1.95 * q);
+      text(
+        c,
+        (hit.crit ? "暴击 " : "−") + hit.amount,
+        x + (mini ? 140 : compact ? 97 : 142) + 23 * q + hit.lane * 19,
+        y - 3 - 46 * q - hit.lane * 55,
+        (mini ? 44 : 27) * amount,
+        hit.crit ? "#ffda78" : color,
+      );
       c.restore();
     }
-    burst(c, ex - 21, y - 69, (t - 0.608) / 0.264, color);
   }
   function air(c, route, t) {
     c.save();
@@ -286,116 +543,127 @@ const Expedition = (() => {
     c.strokeText(value, x, y);
     c.fillText(value, x, y);
   }
-  function paint(canvas, s, mini = false) {
+  const scenes = new WeakMap();
+  function paint(canvas, s, mini = false, cue = null, feedback = 1) {
     const c = canvas.getContext("2d"),
       k = s.tick,
-      l = s.laps;
-    const route = Frost.route(s),
-      image = backgrounds[route],
-      boss = l % 5 === 4;
-    if (!mini) canvas.dataset.progress = String(k);
+      l = s.laps,
+      route = Frost.route(s),
+      image = backgrounds[route];
+    const key = [
+      route,
+      l,
+      s.party,
+      s.company.active,
+      s.company.rank,
+      s.company.trait,
+      s.company.formation,
+    ].join("/");
+    let scene = scenes.get(canvas);
+    if (!scene || key !== scene.key) {
+      scene = { key, plan: Q.encounter(s, route), tick: k };
+      scenes.set(canvas, scene);
+    }
+    const { plan } = scene,
+      { boss } = plan;
+    if (!mini) {
+      canvas.dataset.progress = String(k);
+      canvas.dataset.formation = plan.orders.name;
+    }
     canvas.dataset.route = String(route);
     const compact = !mini && innerWidth <= 550;
     const width = compact ? 818 : 1200,
       skip = (1200 - width) / 2;
     if (!mini && canvas.width !== width * 1.5) canvas.width = width * 1.5;
-    const walk = k < 0.26 || k > 0.92,
-      progress = clamp((k - 0.26) / 0.66) * 4;
-    const hit = Math.floor(progress + 0.62);
-    const a = clamp(k / 0.26),
+    const p = (k - 0.208) / 0.172;
+    const last = plan.hits.filter((h) => h.at <= p).at(-1);
+    const age = last ? p - last.at : 1;
+    const dead = last?.finish ? clamp((age - 0.066) / 0.345) : 0;
+    const walk = k < 0.208 || dead >= 1;
+    const a = clamp(k / 0.208),
       t = ((l % 1000) + k) * 8;
-    const y = baseLine[route],
-      phase = progress % 1;
-    const reach = Math.max(0, Math.sin(phase * tau));
-    const x = 226 + a * 300 + Math.max(0, k - 0.92) * 672;
-    const ex = 931 - a * 222 + Math.sin(phase * Math.PI) * 9;
-    const enemy = (phase + 0.554) % 1;
-    const heavy = route === 1 || boss;
+    const y = baseLine[route];
+    const x = 255 + a * 285 + plan.orders.offset[0] - (compact ? 17 : 0);
+    const ex = 965 - a * 246;
+    const advance = clamp((k - 0.91) / 0.09) * 94;
+    const ey = y - (route === 3 ? 110 : boss ? 101 : 75);
+    const shake =
+      !mini && last && (last.crit || last.finish) && age < 0.132 ? feedback * 3 * (1 - age / 0.132) : 0;
+    const prev = (scene.tick - 0.208) / 0.172;
+    if (!s.paused && cue && k >= scene.tick && k - scene.tick < 0.13) {
+      if (last && last.at > prev && age < 0.2) cue(last.id, last.finish, last.crit);
+      else if (plan.counters.some((h) => prev < h && p >= h && p - h < 0.2)) cue(-1, false, plan.guard);
+      else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && p >= h.launch)) cue(-2);
+    }
+    scene.tick = k;
     c.save();
     c.scale(canvas.width / width, canvas.height / (mini ? 412 : 480));
-    c.translate(-skip, 0);
-    if (mini) c.translate(0, -53);
+    c.translate(-skip, mini ? -53 : 0);
     c.imageSmoothingQuality = "high";
     c.clearRect(0, 0, 1200, 480);
-    if (image.naturalWidth) c.drawImage(image, -a * 40, 0, 1240, 480);
-    if (route === 3) foam(c, t, a * 40, mini);
+    c.save();
+    c.translate(Math.sin(97 * age) * shake, Math.cos(age * 145) * shake * 0.76);
+    if (image.naturalWidth) c.drawImage(image, -9 - a * 31, -6, 1250, 491);
+    if (route === 3) foam(c, t, 9 + a * 31, mini);
     air(c, route, t);
-    if (s.party >= 4) ally(c, true, x - 236, y - 5, ex, t, phase, walk);
-    if (s.party >= 2) ally(c, false, x - 124, y - 2, ex, t, phase, walk);
-    const pose = walk
-      ? Math.floor(t * 12) % 4
-      : phase < 0.17 || phase > 0.79
-        ? 4
-        : phase < 0.33
-          ? 5
-          : phase < 0.56
-            ? 6
-            : 7;
-    const hx = x + reach * 37;
-    sprite(c, pose, hx, y, 1.17);
-    if (k < 0.92) {
-      const frame = heavy
-        ? walk
-          ? 22 + (Math.floor(t * 8) % 2)
-          : enemy < 0.24 || enemy > 0.74
-            ? 24
-            : enemy < 0.44
-              ? 25
-              : 26
-        : walk
-          ? 8
-          : enemy < 0.36 || enemy > 0.84
-            ? 9
-            : enemy < 0.65
-              ? 10
-              : 11;
-      const recoil = Math.max(0, Math.sin((phase - 0.39) * Math.PI * 5)) * (phase < 0.61 ? 18 : 0);
-      const fade = clamp((0.92 - k) / 0.06);
-      c.save();
-      c.globalAlpha = fade;
-      if (route === 3) fly(c, ex + recoil, y, t, enemy, walk, boss);
-      else sprite(c, frame, ex + recoil, y, boss ? 1.57 : 1.12, -1);
-      c.restore();
-      if (!walk) {
-        if (route !== 3) slash(c, ex, y - 65, (enemy - 0.39) / 0.33, "#ff6327", false);
-        slash(c, hx, y - 59, (phase - 0.297) / 0.31, "#ffa530", true);
-        burst(c, ex - 49, y - 68, (phase - 0.34) / 0.4, "#ffb13c");
-      }
-      const top = route === 3 ? (boss ? 86 : 111) : y - (boss ? 222 : 167);
-      c.fillStyle = "#0b0a0ce8";
-      c.fillRect(ex - 72, top, 144, 14);
-      c.fillStyle = "#75604c";
-      c.fillRect(ex - 69, top + 3, 138, 8);
-      c.fillStyle = boss ? "#ff8137" : "#e1463b";
-      c.fillRect(ex - 69, top + 3, 138 * (1 - hit / 4), 8);
+    for (let lane = 2; lane >= 1; lane--) {
+      const id = plan.actors[lane];
+      if (id === undefined) continue;
+      const ax = x + plan.orders.offset[lane] + advance,
+        ay = y - (lane === 1 ? 3 : 7);
+      support(c, id, ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk);
+    }
+    if (dead < 1) adversary(c, plan, route, ex, y, t, p, walk, age, dead);
+    duel(c, plan, x, y, t, p, walk, advance);
+    impact(c, plan, ex, ey, p, mini, compact);
+    if (!last?.finish) {
+      const top = route === 3 ? (boss ? 93 : 113) : y - (boss ? 221 : 183);
+      const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
+      const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.236))) / plan.health);
+      const size = boss ? 210 : 162;
+      c.fillStyle = "#0b0a0cea";
+      c.fillRect(ex - size / 2 - 3, top, size + 6, 14);
+      c.fillStyle = "#514355";
+      c.fillRect(ex - size / 2, top + 3, size, 8);
+      c.fillStyle = "#ffd18b";
+      c.fillRect(ex - size / 2, top + 3, size * trail, 8);
+      c.fillStyle = boss ? "#f77832" : "#c94439";
+      c.fillRect(ex - size / 2, top + 3, (size * hp) / plan.health, 8);
       text(
         c,
-        boss ? (route === 3 ? "深海翼龙" : "熔甲魔将") : names[route],
+        plan.name + (mini ? "" : "  " + hp),
         ex,
         top - 9,
         compact ? 26 : 22,
         boss ? "#ffce7f" : "#fff3d2",
       );
-      if (!walk && phase > 0.36) {
-        const q = (phase - 0.36) / 0.64;
-        c.globalAlpha = clamp(2 - 2 * q);
-        text(c, "−" + (24 + s.party * 5 + hit), ex + 107, top + 45 - 71 * q, 32, "#fff7c4");
-        c.globalAlpha = 1;
+    } else if (dead > 0) {
+      const v = clamp(age / 0.76);
+      light(c, ex, y - 34, 55, "#ffb240", 1 - v * 0.76);
+      for (let j = 0; j < 7; j++) {
+        const px = ex + Math.sin(j * 32.86) * v * 89,
+          py = y - 9 - Math.abs(Math.sin(Math.PI * Math.min(1, v * (1 + 0.081 * j)))) * (47 + j * 8);
+        c.fillStyle = "#ffd16d";
+        c.beginPath();
+        c.ellipse(px, py, 3.3 + Math.cos(j + v * 12), 5.4, j + v * 6, 0, tau);
+        c.fill();
       }
-    } else {
-      const v = (k - 0.92) / 0.08;
-      burst(c, ex, y - 80, v, "#ffab29");
-      text(
-        c,
-        route === 3 ? "潮晶 ＋" + (boss ? 3 : 1) : "击破",
-        ex,
-        y - 102 - v * 39,
-        32,
-        route === 3 ? "#a6ffeb" : "#ffd478",
-      );
+      if (dead > 0.39)
+        text(
+          c,
+          Q.names[route] +
+            " +" +
+            plan.bounty +
+            (mini ? "" : route === 3 ? "　潮晶 +" + (boss ? 3 : 1) : boss ? "　首领击破" : ""),
+          ex + 30,
+          y - 99 - v * 31,
+          29,
+          Q.colors[route],
+        );
     }
+    c.restore();
     if (!mini) {
-      c.fillStyle = "#0a101ba9";
+      c.fillStyle = "#0a101bd6";
       c.fillRect(0, 0, 1200, 51);
       text(
         c,
@@ -406,19 +674,24 @@ const Expedition = (() => {
         "#ffe9b7",
         "left",
       );
+      if (!compact)
+        text(
+          c,
+          plan.orders.name + "　·　" + plan.actors.map((id) => Q.party[id].name).join("  "),
+          600,
+          34,
+          20,
+          "#ddd6bc",
+        );
       text(
         c,
         s.paused
           ? "已休整"
-          : route === 3
-            ? "潮晶  " + s.tide.glass + "　·　" + (boss ? "首领战" : "自动战斗")
-            : boss
-              ? "首领战 · 额外符文"
-              : "自动战斗",
+          : Q.names[route] + " " + s.company.loot[route] + "　·　" + (boss ? "首领战" : "自动战斗"),
         1181 - skip,
         35,
         compact ? 27 : 23,
-        "#aeebcc",
+        Q.colors[route],
         "right",
       );
       c.fillStyle = "#91ecbc";
@@ -426,6 +699,16 @@ const Expedition = (() => {
     }
     c.restore();
   }
+  paint.member = (canvas, id, stance = 2) => {
+    const c = canvas.getContext("2d");
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.save();
+    c.translate(canvas.width / 2, canvas.height * 0.935);
+    const scale = Math.min(canvas.height / 165, canvas.width / 151);
+    c.scale(scale, scale);
+    soldier(c, id, stance, 0, 0, true);
+    c.restore();
+  };
   // A reduced live card instead of a second copy of a large embedded texture.
   paint.postcard = (canvas, route) => {
     const image = backgrounds[route];
@@ -433,6 +716,7 @@ const Expedition = (() => {
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     canvas.dataset.route = String(route);
   };
-  paint.ready = () => Promise.all([...backgrounds, sheet, company, drakes].map((image) => image.decode()));
+  paint.ready = () =>
+    Promise.all([...backgrounds, sheet, company, companions, foes, drakes].map((image) => image.decode()));
   return paint;
 })();

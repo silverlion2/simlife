@@ -18,6 +18,9 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
 | `knights.png` | 1448 × 1086 | Knight and raider animation poses with alpha |
 | `company.png` | 1619 × 971 | Archer, arcanist and armored guardian poses with alpha |
+| `companions.png` | 1619 × 971 | Fifteen animation poses for the knight, musketeer and musician |
+| `foes.png` | 1619 × 971 | Forest giant, reaper and crystal priest, including distinct recoil frames |
+| `colors.png` | 1774 × 887 | The four company banners and four route materials |
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |
 | `sprigs.png` | 1254 × 1254 | Foliage and snow-covered branches with alpha |
