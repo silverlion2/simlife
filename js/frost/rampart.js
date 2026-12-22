@@ -155,6 +155,61 @@ Art.rampart = (() => {
       6,
     );
   }
+  // Shallow hatch covers for the sea wall. A recessed grille, salt-dark
+  // boards and copper dogs break up the flat polished faces in plan view.
+  function hatch(f, x, y, z, w, d, ornate = false) {
+    f.box(iron, x, y - 0.073, z, w, 0.146, d);
+    f.box(bronze, x, y + 0.006, z, w - 0.049, 0.049, d - 0.049);
+    f.box(ornate ? basalt : stone, x, y + 0.043, z, w - 0.121, 0.052, d - 0.126);
+    const bw = w - 0.227,
+      bd = d - 0.208;
+    for (let j = 0; j < 4; j++) {
+      const a = j - 1.5;
+      f.box(j % 3 ? oak : tar, x, y + 0.071, z + (bd * a) / 4, bw, 0.041, bd / 4 - 0.026);
+    }
+    for (const sign of signs) {
+      f.box(patina, x + sign * bw * 0.389, y + 0.097, z, 0.098, 0.039, bd + 0.037);
+      for (const side of signs) {
+        const xx = x + sign * bw * 0.389,
+          zz = z + side * bd * 0.367;
+        f.box(bronze, xx, y + 0.118, zz, 0.147, 0.033, 0.117);
+        f.box(gold, xx, y + 0.146, zz, 0.062, 0.048, 0.062, 0, pi / 4);
+      }
+    }
+    if (ornate) {
+      f.rod(iron, x, y + 0.124, z, 0.528, 0.085, 0.528);
+      f.hoop(bronze, x, y + 0.177, z, 0.233, 0.039, pi / 2, 0, 0, 10);
+      f.hoop(gold, x, y + 0.221, z, 0.122, 0.031, 0, pi / 2, 0, 9);
+      f.box(patina, x, y + 0.181, z, 0.196, 0.072, 0.196, 0, pi / 4);
+    }
+  }
+  function plinth(f, x, z) {
+    f.turn(
+      basalt,
+      x,
+      0,
+      z,
+      [
+        [0.078, 0.648],
+        [0.153, 0.631],
+        [0.201, 0.519],
+        [0.384, 0.49],
+        [0.453, 0.526],
+        [0.529, 0.37],
+        [0.56, 0.226],
+        [0.566, 0.002],
+      ],
+      0.927,
+      8,
+    );
+    for (const y of [0.186, 0.435]) f.hoop(bronze, x, y, z, 0.531, 0.043, pi / 2, 0, 0, 8);
+    f.hoop(iron, x, 0.526, z, 0.359, 0.044, pi / 2, 0, 0, 10);
+    for (let j = 0; j < 8; j++) {
+      const a = (tau * j) / 8;
+      f.box(iron, x + 0.479 * Math.sin(a), 0.308, z + 0.479 * Math.cos(a), 0.087, 0.264, 0.095, 0, a);
+      f.rock(gold, x + 0.485 * Math.sin(a), 0.393, z + 0.485 * Math.cos(a), 0.099, 0.11, 0.095);
+    }
+  }
   function waveGate(f, x, z, s) {
     // Bracketed sea wall and the wheel that raises the boom chain.
     f.box(basalt, x, -0.73, z, 3.65, 2.41, 3.8);
@@ -200,7 +255,12 @@ Art.rampart = (() => {
       for (let k = -4; k <= 4; k++) {
         const b = k % 3 === 0;
         f.box(b ? block : stone, x + s * 0.48, 0.293, v + k, b ? 1.629 : 1.278, b ? 1.147 : 0.67, 0.982);
-        f.box(b ? patina : basalt, x + s * 0.48, b ? 0.936 : 0.674, v + k, b ? 1.658 : 1.387, 0.193, 0.995);
+        if (b) hatch(f, x + s * 0.48, 0.962, v + k, 1.694, 0.989, k !== 0);
+        else {
+          f.box(basalt, x + s * 0.48, 0.674, v + k, 1.387, 0.193, 0.996);
+          for (const side of signs)
+            f.box(iron, x + s * 0.48 + side * 0.539, 0.773, v + k, 0.073, 0.074, 0.998);
+        }
         f.beam(tar, [x - s * 0.243, 0.084, v + k], [x - s * 0.619, -0.64, v + k + 0.622], 0.12);
       }
       Art.lantern(f, x + s * 0.279, v, 1.914);
@@ -232,8 +292,7 @@ Art.rampart = (() => {
       const z = i * 6.54;
       for (const a of signs) bollard(f, x, z + a * 0.691, i === 1 ? 0.956 : 1.52);
       Art.lantern(f, x, z, i === 1 ? 1.43 : 2.345);
-      f.box(patina, x, 0.289, z, 1.266, 0.416, 0.929);
-      f.box(gold, x, 0.478, z, 1.289, 0.094, 0.955);
+      plinth(f, x, z);
       if (i < 1) {
         cable(f, iron, [x, 1.28, z + 0.691], [x, i ? 0.707 : 1.27, z + 5.85], 0.551, 0.066);
         cable(f, bronze, [x, 1.41, z + 0.691], [x, i ? 0.86 : 1.38, z + 5.85], 0.476, 0.031);
@@ -293,6 +352,23 @@ Art.rampart = (() => {
         s * [0.259, 0.589, -1.061, 0.592][j],
         s * (j === 0 ? 0.691 : 0.16),
       );
+      if (s > 0) {
+        if (j === 2) {
+          // Mast down on the eastern breakwater. Leave the gangway clear.
+          boat.position.set(8.78, -1.429, -16.15);
+          boat.rotation.set(-0.169, -0.611, -0.549);
+          boat.scale.setScalar(0.895);
+          for (let i = 0; i < 5; i++) {
+            const x = 4.13 + rand() * 2.48,
+              z = -14.6 - rand() * 2.28;
+            f.box(i % 2 ? oak : tar, x, -0.718, z, 1.863, 0.178, 0.301, 0.03, rand() * pi, 0.133);
+          }
+        } else if (j === 0) boat.rotation.z = 0.467;
+        else boat.rotation.y += 0.496;
+      } else if (j === 2) {
+        boat.position.set(-7.041, -0.832, -16.704);
+        boat.rotation.y = 0.681;
+      }
       f.group.add(boat);
     }
   }
@@ -307,7 +383,10 @@ Art.rampart = (() => {
         f.box(raised ? basalt : tar, u, 0.109, 10.123, 0.991, 0.211, 0.721);
         if (raised) {
           f.box(stone, u, 0.201, 10.21, 0.959, 0.67, 0.633);
-          f.box(patina, u, 0.562, 10.21, 1, 0.104, 0.661);
+          f.box(basalt, u, 0.571, 10.21, 0.986, 0.141, 0.646);
+          f.box(iron, u, 0.632, 10.426, 0.983, 0.108, 0.131);
+          f.box(bronze, u, 0.619, 9.984, 0.993, 0.071, 0.074);
+          for (const dir of signs) f.box(bronze, u + dir * 0.397, 0.674, 10.184, 0.076, 0.079, 0.476);
         }
       }
       bollard(f, x, 10.114, 0.738);
@@ -323,9 +402,21 @@ Art.rampart = (() => {
           f.box(basalt, u, -0.329, 12.15, 1.622, 1.661, 4.539);
           for (let k = 0; k < 3; k++) {
             f.box(stone, u, 0.375, 10.846 + k * 1.37, 1.61, 0.65, 1.363);
-            f.box(patina, u, 0.682, 10.846 + k * 1.37, 1.667, 0.193, 1.383);
+            hatch(f, u, 0.764, 10.846 + k * 1.37, 1.661, 1.363, k !== 2);
           }
-          Art.lantern(f, u, 13.258, 1.491);
+          for (const d of signs) {
+            const ax = u + d * 0.713;
+            for (let j = 0; j < 4; j++) {
+              const lz = 10.374 + j * 1.264;
+              f.rod(iron, ax, 0.916, lz, 0.126, 0.467, 0.126);
+              f.rod(bronze, ax, 1.128, lz, 0.198, 0.136, 0.198);
+              f.rock(gold, ax, 1.204, lz, 0.123, 0.127, 0.132);
+              if (j) cable(f, iron, [ax, 1.115, lz - 1.264], [ax, 1.115, lz], 0.132, 0.037);
+            }
+          }
+          f.rod(iron, u, 0.984, 13.258, 0.468, 0.306, 0.468);
+          f.hoop(bronze, u, 1.092, 13.258, 0.235, 0.059, pi / 2, 0, 0, 12);
+          Art.lantern(f, u, 13.258, 1.991);
           if (i === 0) chain(f, bronze, [u, 0.671, 13.62], [u + s * 6.25, 0.671, 13.62], 0.469, 0.175, 23);
         }
         Art.lantern(f, u, 23.417, 2.156);
@@ -367,8 +458,20 @@ Art.rampart = (() => {
         for (const z of [-5.572, 4.962])
           f.box(bronze, x + 0.227 * s, 0.013, z, 0.592, 0.019, 0.086, 0, s * 0.602);
       }
-      for (let k = 0; k < 10; k++)
-        f.box(k % 3 ? oak : tar, x, -0.137 - 0.038 * k, -10.147 - 0.311 * k, 3.269, 0.221, 0.306, -0.121);
+      for (let k = 0; k < 10; k++) {
+        const z = -10.147 - 0.311 * k,
+          y = -0.137 - 0.038 * k;
+        f.box(k % 3 ? oak : tar, x, y, z, 3.269, 0.221, 0.302, -0.121);
+        for (const d of signs) {
+          f.box(iron, x + d * 1.296, y + 0.116, z, 0.139, 0.067, 0.328, -0.121);
+          f.box(bronze, x + d * 1.296, y + 0.155, z, 0.084, 0.051, 0.106, -0.121);
+        }
+      }
+      for (const s of signs) {
+        f.box(bronze, x + s * 1.619, -0.19, -11.541, 0.071, 0.162, 3.16, -0.117);
+        for (const z of [-10.641, -12.327])
+          f.box(patina, x, -0.038 - (-z - 10.3) * 0.127, z, 3.24, 0.052, 0.089, -0.121);
+      }
       for (const s of signs)
         for (let i = 0; i < 5; i++) {
           const v = x + s * (2.22 + i * 0.2);

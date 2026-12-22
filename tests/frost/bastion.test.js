@@ -266,6 +266,10 @@ test("ballista tracks, frost slows, mortar has a fixed ground impact and clinic 
   assert.equal(bolt.kind, 0);
   assert.equal(cold.kind, 1);
   assert.equal(bomb.kind, 2);
+  for (const p of s.flights) {
+    assert.equal(p.sz, p.owner.z + W.setback);
+    assert.equal(p.owner.angle, Math.atan2(p.tx - p.sx, p.tz - p.sz));
+  }
   e.x = 1;
   march(g, 4);
   assert.equal(bolt.tx, 1);

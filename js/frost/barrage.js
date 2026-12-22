@@ -178,6 +178,9 @@ FrostFX.barrage = (() => {
     }
     return alarm;
   }
+  // Each launch captures the actual mouth of the weapon once, just before
+  // recoil. Never move the launch point when a turret targets another unit.
+  const muzzles = new WeakMap();
   function shot(p) {
     const group = new T.Group(),
       f = new Form(),
@@ -227,6 +230,7 @@ FrostFX.barrage = (() => {
     group.add(mesh, orb);
     const marker = k === 4 ? approaching(2.28, p) : null;
     if (marker) group.add(marker);
+    const { x: sx, y: sy, z: sz } = muzzles.get(p) || { x: p.sx, y: p.sy, z: p.sz };
     const dt = Math.min(0.37, p.life * 0.73);
     group.userData.advance = (view) => {
       if (marker) {
@@ -234,21 +238,21 @@ FrostFX.barrage = (() => {
         marker.position.set(p.tx, 0.159, p.tz);
       }
       const phase = 1 - p.left / p.life,
-        dx = p.tx - p.sx,
-        dz = p.tz - p.sz;
-      orb.position.set(p.x, p.y, p.z);
+        dx = p.tx - sx,
+        dz = p.tz - sz;
       view.camera.getWorldDirection(eye);
       for (let j = 0; j <= parts; j++) {
         const q = j / parts;
         const u = phase - Math.min(phase, dt / p.life) * (1 - q);
-        direction.set(dx, p.end - p.sy + 4 * (1 - 2 * u) * W.lift[k], dz).normalize();
+        direction.set(dx, p.end - sy + 4 * (1 - 2 * u) * W.lift[k], dz).normalize();
         right
           .crossVectors(direction, eye)
           .normalize()
           .multiplyScalar(size * (0.11 + 1.861 * q));
-        const x = p.sx + dx * u,
-          z = p.sz + dz * u,
-          y = p.sy + (p.end - p.sy) * u + 4 * u * (1 - u) * W.lift[k];
+        const x = sx + dx * u,
+          z = sz + dz * u,
+          y = sy + (p.end - sy) * u + 4 * u * (1 - u) * W.lift[k];
+        if (j === parts) orb.position.set(x, y, z);
         for (let m = 0; m < profile.length; m++) {
           const w = profile[m][0];
           pos.setXYZ(j * profile.length + m, x + right.x * w, y + right.y * w, z + right.z * w);
@@ -336,25 +340,16 @@ FrostFX.barrage = (() => {
       const hostile = p.kind === 4,
         k = p.kind,
         size = [0.471, 0.861, 1.179, 0.75, 0.88][k];
+      tip.set(p.sx, p.sy, p.sz);
       if (hostile) {
-        const muzzles = view.units.get(p.owner)?.userData.muzzles;
-        if (muzzles?.length) {
-          const site = muzzles[Math.max(0, Math.min(muzzles.length - 1, p.target.id + 1 || 0))];
+        const guns = view.units.get(p.owner)?.userData.muzzles;
+        if (guns?.length) {
+          const site = guns[Math.max(0, Math.min(guns.length - 1, p.target.id + 1 || 0))];
           site.getWorldPosition(tip);
-          blaze(view, tip.x, tip.y, tip.z, k, size, true);
-          return;
         }
-      }
-      const lead = [1.074, 0, 1.24, 0, 0.419][k];
-      blaze(
-        view,
-        p.x + Math.sin(p.owner.angle) * lead,
-        p.y + (k === 1 ? 0.624 : k === 2 ? 0.34 : 0),
-        p.z + Math.cos(p.owner.angle) * lead,
-        k,
-        size,
-        true,
-      );
+      } else view.monuments?.userData.muzzle?.(p.owner, tip);
+      muzzles.set(p, tip.clone());
+      blaze(view, tip.x, tip.y, tip.z, k, size, true);
     } else if (type === "landGate") {
       blaze(
         view,

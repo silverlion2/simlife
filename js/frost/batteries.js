@@ -382,6 +382,18 @@ Object.assign(
       swivel.position.y = 1.879;
       swivel.add(head);
       const cycle = [ballista, lens, cannon, bell][kind](head, tier);
+      // Sample the swivel before recoil, at the firing angle of this shot.
+      const muzzle = new T.Object3D();
+      muzzle.position.set(
+        0,
+        [0.137, 0.709, 0.106 + 1.32 * Math.sin(0.209), 0.296][kind],
+        [1.448, 0, 1.32 * Math.cos(0.209), 0][kind],
+      );
+      swivel.add(muzzle);
+      root.userData.muzzle = (angle, point) => {
+        swivel.rotation.y = angle;
+        return muzzle.getWorldPosition(point);
+      };
       root.userData.advance = (t, gate) => {
         const kick = (gate?.kick || 0) / 0.28;
         swivel.rotation.y = gate?.angle ?? 0;
@@ -390,6 +402,58 @@ Object.assign(
       };
       root.userData.advance(0);
       return root;
+    }
+    // A screen-door cutaway keeps the gun and its launch point in place,
+    // and doesn't require sorting transparent metal over the deck or actors.
+    function cutaway(live) {
+      const shaded = new Map(),
+        fade = { value: 0 },
+        glows = [];
+      live.traverse((part) => {
+        if (part.isSprite) {
+          glows.push([part.material, part.material.opacity]);
+          return;
+        }
+        if (!part.isMesh) return;
+        const source = part.material;
+        let m = shaded.get(source);
+        if (!m) {
+          m = source.clone();
+          m.onBeforeCompile = (shader, renderer) => {
+            source.onBeforeCompile(shader, renderer);
+            shader.uniforms.wallFade = fade;
+            shader.fragmentShader =
+              "uniform float wallFade;\n" +
+              shader.fragmentShader.replace(
+                "#include <clipping_planes_fragment>",
+                `#include <clipping_planes_fragment>
+              if(wallFade>0.) {
+                // Same threshold for all faces at a pixel, including backfaces.
+                float n=fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+                if(n<wallFade) discard;
+              }`,
+              );
+          };
+          m.customProgramCacheKey = () => source.customProgramCacheKey() + "/gate-cut";
+          shaded.set(source, m);
+        }
+        part.material = m;
+      });
+      return (amount) => {
+        fade.value = amount;
+        for (const [m, strength] of glows) m.opacity = strength * (1 - amount);
+      };
+    }
+    function obscures(p, gate, eye) {
+      const dx = gate.x - p.x,
+        dz = gate.z + W.setback - p.z;
+      if (!eye) return Math.abs(dx) < 1.592 && dz > -0.41 && dz < 3.38;
+      const ux = eye.x - p.x,
+        uz = eye.z - p.z,
+        u = Math.min(1, Math.max(0, (dx * ux + dz * uz) / (ux * ux + uz * uz + 0.001)));
+      const x = dx - u * ux,
+        z = dz - u * uz;
+      return x * x + z * z < 2.756 && (eye.y - 0.56) * u < 2.394;
     }
     function defenses(g) {
       const group = new T.Group(),
@@ -430,27 +494,25 @@ Object.assign(
         const site = new T.Group(),
           shade = Art.shadow(4.741, 3.993, 0.927);
         shade.position.y = 0.074;
-        site.position.set(x, 0, z + 1.13);
+        site.position.set(x, 0, z + W.setback);
         site.add(live, ruin, shade);
         group.add(site);
-        sites.push({ gate, live, ruin, model });
+        sites.push({ gate, live, ruin, model, fade: cutaway(live), amount: 0, updated: null });
       }
-      group.userData.advance = (t, h, chase = false) => {
-        for (const { gate, live, ruin, model } of sites) {
+      group.userData.muzzle = (gate, point) => sites[gate.id].model.userData.muzzle(gate.angle, point);
+      group.userData.advance = (t, h, eye = null) => {
+        for (const site of sites) {
+          const { gate, live, ruin, model } = site;
           ruin.visible = gate.hp <= 0;
           live.visible = !ruin.visible;
           if (!live.visible) continue;
           model.userData.advance(t, gate);
-          // Pull the gun into its pit when it would mask a nearby combatant.
-          // The gun's reach, cooldown, integrity and position never change.
-          const behind = (p) =>
-            Math.abs(gate.x - p.x) < 1.577 && p.z > gate.z - 1.844 && p.z < gate.z + 1.494;
-          const near = !chase && (behind(h) || g.enemies.some(behind));
-          const target = near ? -0.9 : 0;
-          const last = live.userData.updated ?? t - 0.09;
-          live.position.y += (target - live.position.y) * Math.min(1, 17 * Math.max(0, t - last));
-          model.children.find((o) => o.isGroup).visible = live.position.y > -0.773;
-          live.userData.updated = t;
+          const near = obscures(h, gate, eye) || g.enemies.some((p) => p.hp > 0 && obscures(p, gate, eye));
+          const target = near ? 0.817 : 0,
+            dt = t - (site.updated ?? t - 0.09);
+          site.amount += (target - site.amount) * Math.min(1, 17 * Math.max(0, dt));
+          site.fade(site.amount);
+          site.updated = t;
         }
       };
       group.userData.advance(0, g.h);

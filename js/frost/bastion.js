@@ -9,7 +9,8 @@ const FrostBastion = (() => {
   const units = ["锯足潮蟹", "负雷炮螺", "铸潮巨螯"];
   const lanes = [-6.25, 0, 6.25],
     limit = { x: 10.38, z: 9.64 },
-    line = 8.47;
+    line = 8.47,
+    setback = 1.13;
   const engines = [
     {
       name: "重弩台",
@@ -339,7 +340,7 @@ const FrostBastion = (() => {
   }
   const lift = [0.24, 1.03, 3.16, 1.71, 3.4];
   function launch(g, kind, owner, target, n) {
-    const from = kind === 4 ? owner : { x: owner.x, z: owner.z + 1.13 };
+    const from = kind === 4 ? owner : { x: owner.x, z: owner.z + setback };
     const flight = Math.max(0.19, gap(from, target) / [28, 16, 15, 13, 11][kind]) + (kind === 4 ? 0.491 : 0);
     const start = kind === 4 ? (owner.kind === 2 ? 2.77 : 1.21) : 1.96;
     const p = {
@@ -430,7 +431,7 @@ const FrostBastion = (() => {
       gate.clock = Math.max(0, gate.clock - dt * (s.boost ? 2 : 1));
       const victim = target(g, gate);
       if (!victim) continue;
-      gate.angle = victim === gate ? Math.PI : bearing(gate, victim);
+      gate.angle = victim === gate ? Math.PI : Math.atan2(victim.x - gate.x, victim.z - gate.z - setback);
       if (gate.clock > 0) continue;
       gate.clock = engines[k].period;
       gate.kick = 0.28;
@@ -579,6 +580,7 @@ const FrostBastion = (() => {
     units,
     lift,
     line,
+    setback,
     limit,
     fronts,
     moves,

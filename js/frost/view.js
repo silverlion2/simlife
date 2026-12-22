@@ -1598,7 +1598,7 @@ const FrostView = (() => {
       }
       this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
       if (this.monuments) {
-        this.monuments.userData.advance(t, h, !!this.chase);
+        this.monuments.userData.advance(t, h, this.chase ? this.camera.position : null);
         this.weather.position.set(this.focus.x, 0, this.focus.z);
       }
       if (g.zone === 3 || g.siege) this.seaTime.value = t;
