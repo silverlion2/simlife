@@ -11,6 +11,8 @@ const files = [
   ...[
     "art",
     "motion",
+    "smith",
+    "bestiary",
     "view",
     "model",
     "voyage",
@@ -42,6 +44,7 @@ const files = [
     "tide-effects",
     "navigation",
     "chronicle",
+    "codex",
   ].map((n) => "js/frost/" + n + ".js"),
   ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
   ...[

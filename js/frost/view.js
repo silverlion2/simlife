@@ -577,28 +577,31 @@ const FrostView = (() => {
     }
     preview(canvas, blueprint, equip = this.game.s.equip, tide = this.game.s.tide) {
       this.clearStudio();
+      const foe = blueprint?.foe;
       const figure = !blueprint,
         dragon = blueprint === "dragon",
         keeper = blueprint === "keeper",
         beacon = blueprint === "tower";
       const medal = blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
-      const subject = vessel
-        ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
-        : keeper
-          ? Art.keeper(true)
-          : medal
-            ? Art.signet(blueprint.sigil)
-            : dragon
-              ? Art.drake(true)
-              : beacon
-                ? Art.beacon(tide, true)
-                : figure
-                  ? Art.warrior(-1, -1, equip, true, tide)
-                  : Art.house(blueprint);
+      const subject = foe
+        ? Art.warrior(foe.kind, foe.zone, [], true, null, foe)
+        : vessel
+          ? Art.flagship(blueprint.ship, blueprint.flag, blueprint.crest, true)
+          : keeper
+            ? Art.keeper(true)
+            : medal
+              ? Art.signet(blueprint.sigil)
+              : dragon
+                ? Art.drake(true)
+                : beacon
+                  ? Art.beacon(tide, true)
+                  : figure
+                    ? Art.warrior(-1, -1, equip, true, tide)
+                    : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
-      if (figure)
+      if (figure || foe)
         subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
       subject.position.set(0, 0, 0);
       const scene = this.studioScene(canvas, subject, medal ? Frost.zones[blueprint.sigil].color : 0x82cfff);
@@ -607,7 +610,21 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = vessel ? 4.46 : keeper ? 2.46 : medal ? 1.08 : dragon ? 3.13 : figure ? 1.248 : 4.07;
+      const radius = foe
+        ? foe.kind === 2
+          ? 2.113
+          : 1.213
+        : vessel
+          ? 4.46
+          : keeper
+            ? 2.46
+            : medal
+              ? 1.08
+              : dragon
+                ? 3.13
+                : figure
+                  ? 1.248
+                  : 4.07;
       const foot = new Art.Form();
       for (let j = 0; j < 3; j++) {
         const d = 2 * radius * (1 - j * 0.038);
@@ -625,55 +642,73 @@ const FrostView = (() => {
       const pedestal = foot.bake();
       if (vessel) pedestal.position.y = -1.021;
       scene.add(pedestal);
-      const center = vessel
-        ? frame.max.y * 0.441
-        : keeper
-          ? 3.15
-          : medal
-            ? 1.546
-            : dragon
-              ? 2.766
-              : beacon
-                ? frame.max.y * 0.462
-                : figure
-                  ? 1.336
-                  : frame.max.y * 0.35;
-      const height = vessel
-        ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
-        : keeper
-          ? 9.077
-          : medal
-            ? 3.476
-            : dragon
-              ? 8.43
-              : beacon
-                ? frame.max.y + 2.494
-                : figure
-                  ? 3.488
-                  : Math.max(9.45, frame.max.y + 3.28);
+      const center = foe
+        ? frame.max.y * 0.496
+        : vessel
+          ? frame.max.y * 0.441
+          : keeper
+            ? 3.15
+            : medal
+              ? 1.546
+              : dragon
+                ? 2.766
+                : beacon
+                  ? frame.max.y * 0.462
+                  : figure
+                    ? 1.336
+                    : frame.max.y * 0.35;
+      const height = foe
+        ? Math.max(frame.max.y * 1.251, ((frame.max.x - frame.min.x) * 1.162 * canvas.height) / canvas.width)
+        : vessel
+          ? Math.max(frame.max.y + 2.88, ((blueprint.ship * 1.2 + 8.81) * canvas.height) / canvas.width)
+          : keeper
+            ? 9.077
+            : medal
+              ? 3.476
+              : dragon
+                ? 8.43
+                : beacon
+                  ? frame.max.y + 2.494
+                  : figure
+                    ? 3.488
+                    : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
       const cam = new T.OrthographicCamera(-w, w, h, -h, 0.1, 64);
       cam.position.set(
         0,
         center +
-          (vessel ? 4.88 : keeper ? 3.91 : medal ? 2.68 : dragon ? 6.79 : beacon ? 4.714 : figure ? 3 : 8.45),
+          (vessel
+            ? 4.88
+            : keeper
+              ? 3.91
+              : medal
+                ? 2.68
+                : dragon
+                  ? 6.79
+                  : beacon
+                    ? 4.714
+                    : figure || foe
+                      ? 3
+                      : 8.45),
         figure ? 12 : 16,
       );
       cam.lookAt(0, center, 0);
-      const initial = vessel
-        ? -1.29
-        : keeper
-          ? -0.12
-          : medal
-            ? -0.228
-            : dragon
-              ? -0.618
-              : beacon
-                ? -0.461
-                : figure
-                  ? -0.36
-                  : subject.rotation.y;
+      const initial = foe
+        ? -0.271
+        : vessel
+          ? -1.29
+          : keeper
+            ? -0.12
+            : medal
+              ? -0.228
+              : dragon
+                ? -0.618
+                : beacon
+                  ? -0.461
+                  : figure
+                    ? -0.36
+                    : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
@@ -734,7 +769,10 @@ const FrostView = (() => {
       // At rest, repaint the final angle once at full resolution.
       let live = false,
         scheduled = 0;
+      let animation = 0;
       const detach = () => {
+        cancelAnimationFrame(animation);
+        animation = 0;
         cancelAnimationFrame(scheduled);
         scheduled = 0;
         if (!live) return;
@@ -771,6 +809,30 @@ const FrostView = (() => {
         scene,
         detach,
         turn: (d) => paint(subject.rotation.y + d),
+        replay: (sample, duration = 1.42) => {
+          if (!subject.userData.pose || dragging) return;
+          detach();
+          attach();
+          let age = 0,
+            previous = performance.now();
+          const tick = (now) => {
+            if (this.inspection?.scene !== scene) return;
+            age += Math.max(0, Math.min(0.067, (now - previous) / 1000));
+            previous = now;
+            const target = Math.min(age / duration, 1),
+              angle = subject.rotation.y;
+            subject.userData.pose({ ...sample(target), angle }, 0.76 + age);
+            if (target >= 1) {
+              detach();
+              this.studio.setSize(canvas.width, canvas.height, false);
+              paint(angle);
+            } else {
+              paint(angle);
+              animation = requestAnimationFrame(tick);
+            }
+          };
+          animation = requestAnimationFrame(tick);
+        },
         magnify,
         resize: () => {
           if (expanded) {
@@ -785,6 +847,7 @@ const FrostView = (() => {
         },
       };
       canvas.onpointerdown = (e) => {
+        if (animation) detach();
         dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, base: subject.rotation.y, origin: offset };
         canvas.setPointerCapture(e.pointerId);
       };
@@ -809,7 +872,7 @@ const FrostView = (() => {
         paint(subject.rotation.y);
       };
       canvas.onwheel = (e) => {
-        if (!expanded || e.ctrlKey) return;
+        if ((!expanded && !foe && !figure) || e.ctrlKey) return;
         e.preventDefault();
         magnify(-Math.sign(e.deltaY));
       };
@@ -1203,7 +1266,7 @@ const FrostView = (() => {
                 : Art.keeper()
               : g.zone === 3
                 ? Art.drake()
-                : Art.warrior(e.kind, g.zone);
+                : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
           this.units.set(e, model);
           this.scene.add(model);
         }
@@ -1612,7 +1675,7 @@ const FrostView = (() => {
       }
       for (const e of g.enemies) {
         if (e.kind === 2) continue;
-        const [x, y] = this.project(e, e.anchor ? 2.97 : e.elite ? 3.05 : 2.66);
+        const [x, y] = this.project(e, e.anchor ? 2.97 : e.elite ? 3.557 : 2.921);
         if (e.anchor || e.elite)
           label(
             e.anchor ? "钟摆" : FrostTrail.affixes[e.elite - 1],

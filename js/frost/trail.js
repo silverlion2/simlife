@@ -273,7 +273,7 @@ const FrostTrail = (() => {
         if (enemy) {
           t.allyCooldown = 2.65;
           g.emit("volley", { x: enemy.x, z: enemy.z, index: 0 });
-          g.hit(enemy, g.attributes.attack * 2.85,"volley");
+          g.hit(enemy, g.attributes.attack * 2.85, "volley");
         }
       }
       return;
@@ -328,6 +328,71 @@ const FrostTrail = (() => {
     if (room.kind === "rescue") t.rescued = true;
     g.emit("secured", room);
   }
+  // Odd casts belong to the stolen instrument. The bronze bell traces a
+  // double hunting line, the hammer drags before impact and the spring
+  // traces a moving spiral. A breach during preparation cancels the cast.
+  const specials = [
+    ["回声猎阵", "两条震波向外扩散，向斜侧翻滚。"],
+    ["坠锤牵引", "锁链会把你拉向锤心，落锤前向外疾步。"],
+    ["倒卷星页", "弹幕交替旋转，贴着空隙横移。"],
+  ];
+  function instrument(g, e) {
+    if (e.turn % 2 === 0) return false;
+    e.castTime = [1.37, 1.28, 1.662][g.zone];
+    e.castLength = e.castTime;
+    e.aim = e.angle;
+    e.stage = 0;
+    e.cool = e.castTime + 1.047;
+    g.emit("instrument", e);
+    return true;
+  }
+  function channel(g, e, dt) {
+    if (!e.castTime) return false;
+    e.cool -= dt;
+    if (e.breach > 0) {
+      e.castTime = 0;
+      if (e.hammer) {
+        g.danger = g.danger.filter((p) => p !== e.hammer);
+        e.hammer = null;
+      }
+      e.cool = 0.801;
+      g.emit("silenced", e);
+      return false;
+    }
+    e.castTime = Math.max(0, e.castTime - dt);
+    const elapsed = e.castLength - e.castTime;
+    const length = Math.hypot(g.h.x - e.x, g.h.z - e.z);
+    if (g.zone === 1) {
+      if (!e.stage) {
+        g.area(e, 3.278, e.castLength);
+        e.stage++;
+        e.hammer = g.danger.at(-1);
+      }
+      if (elapsed < 0.94 && length > 0.38 && length < 8 && g.h.dash <= 0 && g.h.inv <= 0) {
+        const factor = (dt * Math.min(4.8, length * 2.31)) / length;
+        g.moveBy(g.h, (e.x - g.h.x) * factor, (e.z - g.h.z) * factor);
+      }
+    } else if (g.zone === 0) {
+      if (elapsed >= e.stage * 0.217 && e.stage < 6) {
+        const r = 1.126 + e.stage * 1.375;
+        for (const a of [e.aim, e.aim + Math.PI]) {
+          const x = e.x + Math.sin(a) * r,
+            z = e.z + Math.cos(a) * r;
+          if (inside(g.trail, x, z)) g.area({ x, z }, 1.552, 0.65);
+        }
+        e.stage++;
+      }
+    } else if (elapsed >= 0.223 + e.stage * 0.211 && e.stage < 7) {
+      for (let j = 0; j < 4; j++)
+        g.fire(e, e.aim + j * Math.PI * 0.5 + e.stage * 0.289, 4.05 + e.stage * 0.2);
+      e.stage++;
+    }
+    if (!e.castTime) {
+      e.swing = 0.55;
+      e.hammer = null;
+    }
+    return true;
+  }
   function ability(g, e, dt) {
     if (!e.elite || (e.pulse -= dt) > 0) return;
     e.pulse = 3.4;
@@ -357,6 +422,9 @@ const FrostTrail = (() => {
     regions,
     kinds,
     affixes,
+    specials,
+    instrument,
+    channel,
     make,
     nearest,
     inside,

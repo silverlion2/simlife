@@ -797,25 +797,6 @@ header h1 {
   border: 1px solid #81684a;
   background: #09101a;
 }
-#stick {
-  display: none;
-  position: absolute;
-  translate: -50% -50%;
-  width: 94px;
-  height: 94px;
-  border: 2px solid #eee4ba7a;
-  border-radius: 50%;
-  background: #16171855;
-}
-#stick i {
-  display: block;
-  margin: 25px;
-  background: #d1bd8e96;
-  border: 1px solid #fff2c9;
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-}
 @media (max-width: 1040px) {
   #expedition {
     min-width: 180px;

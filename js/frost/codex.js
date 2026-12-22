@@ -1,0 +1,151 @@
+"use strict";
+// The field guide renders the same articulated meshes as a live encounter.
+// Its samples are isolated from World and never grant kills or drops.
+const FrostCodex = (() => {
+  const I = FrostImpact,
+    T = FrostTrail;
+  const guards = [
+    ["荆棘横斩", "赤弧浮起时绕向圆盾背面。斧刃只会劈中面前的目标。"],
+    ["铸炉挥斩", "当炉栅亮起，退到赤弧外。重击累积破防值，能截断挥刀。"],
+    ["霜剑突刺", "看准迎面亮起的红弧，侧移至盾侧，再回身连击。"],
+  ];
+  const lore = [
+    [
+      "林卫以枯枝代替双角。折断的角每逢新月就会再生。",
+      "面具下没有喉咙。喙间的低语来自松枝里被困的风。",
+      "他扼守渡口的誓言，比岸边最古老的橡树还要久。",
+      "猎王曾替船队敲钟，如今只在追猎时拨动钟舌。",
+    ],
+    [
+      "两根铜管一直通向心口的炉火。它从不知疲倦。",
+      "祭师把第一团炉火藏在掌中，让飞轮永远旋转。",
+      "他的盔甲由熔毁的船锚铸成，炉心至今滚烫。",
+      "监工攥着陨铁钟锤。最后一条锚链仍缠在他左腕上。",
+    ],
+    [
+      "守卫肩头的蓝冰里，还能看见王庭坍塌前的星空。",
+      "法书上只有一行字。那是冰封当夜的潮汐时刻。",
+      "霜王从未戴上王冠。冰晶从他的额骨中穿了出来。",
+      "他以冰羽笔划掉了航海日志上所有的黎明。",
+    ],
+    ["潮水退去时，海堤下方的鳞片像另一片海。"],
+    ["船钟最后一声余响，困在司辰者背后的金轮之间。"],
+  ];
+  const boss = [
+    ["棘冠震地", "第二次施法会沿正面掀起四道震波。避开红圈，绕到双斧背侧。"],
+    ["六柱熔火", "外围六座熔井逐次亮起。向空隙移动，小心身旁追加的两道火印。"],
+    ["冰环弹幕", "每轮射出十枚霜弹。每三轮封锁内环，用疾步穿越弹幕。"],
+    ["覆潮三式", "横移避开吐息，等俯冲锁定再走出红圈。迎着浪墙疾步即可穿过。"],
+    ["停摆与日蚀", "生命降至 67% 和 32% 时先击碎钟摆。日蚀时进圆心，随后躲开余震。"],
+  ];
+  const elites = [
+    "数道地裂沿施法方向依次引爆，向侧面移动。",
+    "向你射出五发扇形弹幕，稍退一步再从间隙穿过。",
+    "每次引爆火印都会回复 6% 生命，优先击杀。",
+  ];
+  const state = () => ({ zone: 0, role: 0, elite: 1 });
+  function details(s) {
+    const zone = s.zone,
+      role = s.role,
+      kind = zone > 2 || role === 2 || role === 3 ? 2 : role === 1 ? 1 : 0;
+    const foe = { zone, kind, vault: role === 3, elite: role === 4 ? s.elite : 0 };
+    const region = Frost.zones[zone];
+    const name = zone > 2 ? region.boss : I.zones[zone][role === 4 ? 0 : role];
+    const area = role >= 3 ? T.regions[zone].name : region.name;
+    const technique =
+      role === 4
+        ? [T.affixes[s.elite - 1], elites[s.elite - 1]]
+        : foe.vault
+          ? T.specials[zone]
+          : kind === 2
+            ? boss[zone]
+            : kind === 1
+              ? ["引导法弹", "锁定方向后蓄力约 0.4 秒。横移避开法弹，或用霜旋冻结施法者。"]
+              : guards[zone];
+    return { zone, region, foe, name, area, technique, role };
+  }
+  function panel(g, view, s, { btn, title, detailTools }) {
+    const { zone, region, foe, name, area, technique, role } = details(s);
+    const boss = foe.kind === 2;
+    const types = ["近卫", "术士", "首领", "守库人", "精英"];
+    const nav = Frost.zones.map((z, i) => btn("species:" + i, z.name, i === zone ? "active" : "")).join("");
+    const roles =
+      zone > 2
+        ? ""
+        : `<div class="tabs codex-roles">${types.map((k, i) => btn("role:" + i, k, role === i ? "active" : "")).join("")}</div>`;
+    const suffix = foe.elite ? " · " + T.affixes[foe.elite - 1] : "";
+    const elite = foe.elite
+      ? `<div class="tabs codex-elite">${T.affixes.map((k, i) => btn("affix:" + (i + 1), k, i + 1 === s.elite ? "active" : "")).join("")}</div>`
+      : "";
+    const mastery = foe.vault
+      ? T.regions[zone].heirloom
+      : boss
+        ? g.clears(zone) + " 次征服"
+        : foe.kind
+          ? "远程 · 直线"
+          : "近战 · 扇形";
+    const plot = lore[zone][zone > 2 || role === 4 ? 0 : role];
+    title(
+      "远征手记　·　敌人图鉴",
+      `<div class="tabs codex-zones">${nav}</div>
+     <div class="display-case codex" style="--glint:${region.color}">
+       <section class="showpiece">${detailTools}<canvas id="blueprint" width="958" height="918" tabindex="0" aria-label="${name}的立体模型，拖动或用方向键旋转"></canvas>
+         <div class="rotate"><button data-act="spin:-1" aria-label="向左观察">↶</button><span>拖动环视　·　点按放大查看细节</span><button data-act="spin:1" aria-label="向右观察">↷</button></div>
+       </section>
+       <section class="entry">${roles}${elite}
+       <small>${area}　 /　${mastery}</small><h2>${name}${suffix}</h2>
+       <p class="folklore">${plot}</p>
+       <h3>${technique[0]}</h3>
+       <p>${technique[1]}</p>
+       <div class="weakness"><b>韧性　${I.limit(foe)}</b>　 <span>破防后承伤 +23%　·　${boss ? "1.66" : "1.25"} 秒</span></div>
+       <small>${foe.vault ? "连续重击，在施法期间击破韧性可以打断守库绝技。" : boss ? "首领不会被击退。抓住破防时机，配合完美闪避后的反击。" : "连击累积韧性伤害，第三击更强。破防时敌人会短暂失衡。"}</small>
+       <div class="pair">${btn("replay:0", "演示攻击") + btn("replay:1", "演示受击", "primary")}</div>
+       </section>
+     </div>`,
+      true,
+    );
+    view.preview(
+      document.querySelector("#blueprint"),
+      zone === 3 ? "dragon" : zone === 4 ? "keeper" : { foe },
+    );
+  }
+  function replay(view, s, impact) {
+    const { zone, foe } = details(s);
+    const boss = foe.kind === 2;
+    view.inspection?.replay(
+      (t) => {
+        const base = { hp: 1, max: 1, x: 0, z: 0, walk: 0, swing: 0, dash: 0, flash: 0, stun: 0 };
+        if (impact) {
+          const v = t < 0.44 ? (t - 0.1) / 0.286 : (t - 0.47) / 0.364;
+          if (v >= 0 && v <= 1) {
+            const sign = t < 0.44 ? 1 : -1;
+            base.reaction = {
+              life: 1 - v,
+              span: 1,
+              hit: {
+                school: 0,
+                side: 0.679 * sign,
+                forward: -0.79,
+                yaw: sign,
+                force: sign > 0 ? 0.886 : 1.512,
+              },
+            };
+          }
+          if (t >= 0.47) base.breach = Math.max(0, 0.88 - t) * 1.731;
+        } else {
+          if (t < 0.438) {
+            const k = 1 - t / 0.438;
+            if (zone > 2) base.intent = { shape: zone === 3 ? "fan" : "hands", t: k, max: 1 };
+            else if (foe.vault) {
+              base.castTime = k;
+              base.castLength = 1;
+            } else base.wind = { t: k, max: 1 };
+          } else if (t < 0.834) base.swing = ((boss ? 0.55 : 0.32) * (0.834 - t)) / 0.396;
+        }
+        return base;
+      },
+      impact ? 1.39 : 1.58,
+    );
+  }
+  return { state, panel, replay };
+})();

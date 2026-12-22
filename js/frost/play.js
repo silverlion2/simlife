@@ -16,6 +16,7 @@
     power,
     clamp,
   } = Frost;
+  const codex = FrostCodex.state();
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
     T = FrostTrail;
@@ -91,8 +92,7 @@
     bagScroll = 0,
     tab = 0;
   const keys = new Set();
-  let stick = null,
-    held = -1;
+  let held = -1;
   function say(text, duration = 2450) {
     $("#notice").textContent = text;
     clearTimeout(toastTimer);
@@ -182,6 +182,12 @@
         say(p ? "钟摆结界 · 先摧毁 " + (p + 1) + " 个钟摆" : "结界已碎 · 全力攻击");
         if (p) note(71, 137, 0.59, "triangle", 0.156);
         else chime();
+        break;
+      case "instrument":
+        note([533, 138, 826][game.zone], 78, 0.838, "triangle", 0.141);
+        break;
+      case "silenced":
+        say("破防打断 · " + T.specials[game.zone][0]);
         break;
       case "room":
         waveIntro = p.kind === "vault" ? T.regions[game.zone].keeper + " 苏醒了" : T.kinds[p.kind][1];
@@ -398,7 +404,12 @@
   function book() {
     title(
       "骑士战技",
-      btn("sigils", "首领战印　·　" + (Frost.sigils[s.sigil]?.name || "选择战印") + "　›", "cta sigil-link") +
+      btn("codex", "敌人图鉴　·　Y", "cta") +
+        btn(
+          "sigils",
+          "首领战印　·　" + (Frost.sigils[s.sigil]?.name || "选择战印") + "　›",
+          "cta sigil-link",
+        ) +
         `<p class="center">可用技能点　${s.points}　·　每级提升 16% 技能伤害</p>` +
         skills
           .map((sk, i) =>
@@ -676,6 +687,9 @@
       case "sigils":
         FrostSigils.panel(game, view, sigilPage, { btn, title, detailTools, portrait });
         break;
+      case "codex":
+        FrostCodex.panel(game, view, codex, { title, btn, detailTools });
+        break;
       case "book":
         book();
         break;
@@ -749,8 +763,9 @@
       case "manual":
         title(
           "操作指南",
-          `<p>点击地面或 WASD 移动，触屏按住拖动。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、G 战印、B 建城、C 街区规划、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+          `<p>点击地面或用 WASD 移动，右键指定天陨落点。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
         <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
@@ -763,9 +778,7 @@
   function clearInput() {
     keys.clear();
     held = -1;
-    stick = null;
     pan = null;
-    $("#stick").style.display = "none";
     game.direction(0, 0);
     el.tip.hidden = true;
   }
@@ -910,6 +923,12 @@
       tidePage = !s.tide.tower ? 0 : !guide && s.tide.kills && !s.tide.crest ? 2 : 1;
       rank = 1;
     }
+    if (name === "codex" && !game.town) {
+      const foe = game.lock || game.nearest(game.h);
+      codex.zone = game.zone;
+      codex.role = game.zone >= 3 ? 2 : foe?.kind === 2 && game.trail ? 3 : foe?.elite ? 4 : foe?.kind || 0;
+      codex.elite = foe?.elite || 1;
+    }
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
     if (name === "report") {
       logTab = freshReceipt ? 1 : game.town ? 0 : 2;
@@ -1001,6 +1020,22 @@
         return;
       case "examine":
         examine(!el.win.classList.contains("inspecting"));
+        return;
+      case "species":
+        if (screen !== "codex" || !zones[n]) return;
+        codex.zone = n;
+        if (n > 2) codex.role = 2;
+        break;
+      case "role":
+        if (screen !== "codex" || n < 0 || n > 4 || codex.zone > 2) return;
+        codex.role = n;
+        break;
+      case "affix":
+        if (screen !== "codex" || n < 1 || n > 3) return;
+        codex.elite = n;
+        break;
+      case "replay":
+        if (screen === "codex") FrostCodex.replay(view, codex, n);
         return;
       case "detail":
         view.inspection?.magnify(n);
@@ -1441,6 +1476,7 @@
             : "引航灯 " + trail.lamps + " / 2　·　探索 " + trail.visited + " / 9";
       }
     }
+    if (trail && boss?.castTime > 0) info = T.specials[game.zone][0] + " · 破防可打断";
     if (boss && game.zone === 4) {
       const clue = { hands: "时针 · 疾步穿过金光", eclipse: "日蚀 · 进入青色圆心", hour: "落钟 · 离开红圈" };
       info = boss.shield
@@ -1646,12 +1682,7 @@
         if (view.lens.mag > 1) el.world.style.cursor = "grabbing";
         return;
       }
-      if (e.pointerType === "mouse" || view.build) {
-        tap(e.clientX, e.clientY);
-        return;
-      }
-      stick = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
-      el.world.setPointerCapture(e.pointerId);
+      if (e.button === 0) tap(e.clientX, e.clientY);
     };
     el.world.onpointermove = (e) => {
       if (view.vantage && pan?.id === e.pointerId) {
@@ -1669,19 +1700,6 @@
         view.selected = view.siteAt(e.clientX, e.clientY);
         el.world.style.cursor = view.selected < 0 ? "default" : "pointer";
       }
-      if (!stick || e.pointerId !== stick.id) return;
-      const x = e.clientX - stick.x,
-        y = e.clientY - stick.y,
-        len = Math.hypot(x, y);
-      if (len < 9) {
-        if (stick.drag) game.direction(0, 0);
-        return;
-      }
-      stick.drag = true;
-      const k = Math.min(1, 37 / len);
-      Object.assign($("#stick").style, { display: "block", left: stick.x + "px", top: stick.y + "px" });
-      $("#stick i").style.transform = `translate(${x * k}px,${y * k}px)`;
-      game.direction(x, y);
     };
     function up(e) {
       if (pan?.id === e.pointerId) {
@@ -1696,12 +1714,7 @@
         pan = null;
         return;
       }
-      if (stick?.id === e.pointerId) {
-        if (!stick.drag && e.type === "pointerup") tap(e.clientX, e.clientY);
-        stick = null;
-        $("#stick").style.display = "none";
-        game.direction(0, 0);
-      } else held = -1;
+      held = -1;
     }
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
@@ -1733,6 +1746,7 @@
       }
       if (game.result) return;
       const go = {
+        KeyY: "codex",
         KeyG: "sigils",
         KeyI: "bag",
         KeyK: "book",

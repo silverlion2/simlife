@@ -112,3 +112,33 @@ test("countered, shielded and lethal hits never produce extra contact or a false
   assert.equal(g.h.reaction, undefined);
   assert.equal(g.breaks, 0);
 });
+
+test("the three instruments have distinct hazards, and a timed guard break stops the hammer", () => {
+  const T = require("../../js/frost/trail");
+  for (const zone of [0, 1, 2]) {
+    const { g, h, e, events } = fight(2);
+    g.zone = zone;
+    g.trail = { active: 0, rooms: [{ x: 0, z: 0 }] };
+    h.z = 4;
+    e.turn = 1;
+    assert(T.instrument(g, e));
+    for (let i = 0; i < 29; i++) T.channel(g, e, 0.025);
+    assert(e.castTime > 0);
+    if (zone === 0) {
+      assert.equal(g.danger.length, 8);
+      assert(Math.abs(g.danger[0].z + g.danger[1].z) < 0.00001);
+    } else if (zone === 1) {
+      assert.equal(g.danger.length, 1);
+      assert(h.z < 2);
+      e.breach = 1.66;
+      assert(!T.channel(g, e, 0.025));
+      assert.equal(events.at(-1)[0], "silenced");
+      assert.equal(g.danger.length, 0);
+    } else {
+      assert.equal(g.shots.length, 12);
+      assert.notEqual(g.shots[0].vx, g.shots[4].vx);
+    }
+    e.turn = 2;
+    assert(!T.instrument(g, e));
+  }
+});

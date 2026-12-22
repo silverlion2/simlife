@@ -958,3 +958,81 @@
     font-size: 12px;
   }
 }
+
+/* Field guide */
+#window[data-page="codex"]:not(.inspecting) {
+  width: min(1068px, 94vw);
+}
+.codex-zones {
+  margin: 2px 0 17px;
+}
+.inspecting .codex-zones {
+  display: none;
+}
+#window:not(.inspecting) .codex {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+}
+#window:not(.inspecting) .codex .showpiece {
+  background: radial-gradient(ellipse at 47% 48%, color-mix(in srgb, var(--glint) 17%, #131e29), #09101a 77%);
+  box-shadow: inset 0 0 60px #050910a8;
+}
+#window:not(.inspecting) .codex #blueprint {
+  max-height: 53vh;
+  object-fit: contain;
+}
+#content .codex h2 {
+  font: 700 28px var(--serif);
+  letter-spacing: 0.13em;
+  color: var(--glint);
+  margin: 4px 0 9px;
+}
+#content .codex h3 {
+  font-size: 17px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  margin: 3px 0 0;
+}
+#content .codex p {
+  font: 15px/1.76 var(--serif);
+  margin: 3px 0 11px;
+}
+#content .codex .folklore {
+  border-bottom: 1px solid #b9905343;
+  padding: 0 0 10px;
+  color: #b6c1bf;
+}
+.codex .tabs {
+  margin: 0 0 13px;
+  gap: 5px;
+}
+#content .codex .tabs button {
+  padding-inline: 5px;
+}
+.codex .weakness {
+  border-left: 3px solid #bb964a;
+  color: #e6c484;
+  font-size: 14px;
+  background: #070d1378;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.codex .pair {
+  margin-top: 14px;
+}
+#window:not(.inspecting) .codex .rotate span {
+  font-size: 12px;
+}
+@media (max-width: 820px) {
+  #window:not(.inspecting) .codex {
+    display: block;
+  }
+  #window:not(.inspecting) .codex .showpiece {
+    position: relative;
+    margin: 0 0 8px;
+  }
+  .codex-zones {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

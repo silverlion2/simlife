@@ -1251,6 +1251,7 @@ const Frost = (() => {
       if (impact.step(this, e, dt)) return;
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
+      if (this.trail && trails.channel(this, e, dt)) return;
       if (e.stun > 0 || this.intro > 0) return;
       if (this.trail) trails.ability(this, e, dt);
       const d = distance(h, e),
@@ -1272,6 +1273,7 @@ const Frost = (() => {
       if (boss) {
         const enraged = e.hp < e.max * enrageAt;
         e.turn++;
+        if (this.trail && trails.instrument(this, e)) return;
         if (this.zone === 2 || enraged) {
           for (let i = 0; i < 10; i++) this.fire(e, e.angle + (i * Math.PI) / 5 + e.turn * 0.31, 4.1);
         }

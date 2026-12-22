@@ -215,6 +215,43 @@ FrostFX.contact = (() => {
     });
   }
   function event(view, type, p) {
+    if (type === "instrument") {
+      const zone = view.game.zone;
+      view.pulse(p, [0xffbe63, 0xff4a11, 0x776aff][zone], 2.67);
+      if (zone === 1) {
+        const link = new Strokes();
+        for (let i = 0; i < 28; i++) {
+          const x = i / 28;
+          const w = i % 2 ? 0.021 : 0.052;
+          link.ribbon(
+            [
+              [x, 0, 0, 0.011],
+              [x + 0.013, w, 0, 0.052],
+              [x + 0.033, 0, 0, 0.011],
+            ],
+            0xff703c,
+          );
+          link.ribbon(
+            [
+              [x, 0, 0, 0.011],
+              [x + 0.013, -w, 0, 0.044],
+              [x + 0.033, 0, 0, 0.011],
+            ],
+            0xffac3a,
+          );
+        }
+        const o = link.mesh(),
+          h = view.game.h;
+        view.timed(o, p.castLength, (u) => {
+          o.visible = p.castTime > 0 && p.hp > 0 && h.inv <= 0 && Frost.distance(p, h) < 8;
+          o.position.set(p.x, 1.279, p.z);
+          o.scale.x = Frost.distance(p, h);
+          o.rotation.y = Math.atan2(p.z - h.z, h.x - p.x);
+          o.material.opacity = 0.8 + 0.18 * Math.cos(u * 53);
+        });
+      }
+      return;
+    }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return swing(view, p);
     if (type !== "contact") return;

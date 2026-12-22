@@ -1769,13 +1769,15 @@ Art.warrior = (() => {
       const spur = d * 0.083;
       fore.rock(edge, spur, -0.199, 0, 0.133, 0.16, 0.111);
     }
-    const hasShield = d > 0 && !mage && !(boss && zone === 0);
+    const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
     if (mage) {
       if (d < 0) staff(item, p);
       else {
         item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
         item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
       }
+    } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
+      // The keeper carries the weapon shown on the seal.
     } else if (hasShield) shield(item, p);
     else if (!hero && zone === 0) axe(item, p);
     else if (zone === 1) (boss ? hammer : cleaver)(item, p);
@@ -1790,7 +1792,7 @@ Art.warrior = (() => {
     lower.add(weapon);
     return { upper, lower, weapon, hasShield };
   }
-  return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null) {
+  return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null, variant = {}) {
     const hero = kind === -1,
       boss = kind === 2,
       mage = kind === 1;
@@ -1802,11 +1804,19 @@ Art.warrior = (() => {
     const plate = grade === 0 ? 0x677d91 : [0, 0x365575, 0x343657, 0x282d48][grade];
     const gem =
       sea?.light ??
-      (hero ? [0x9eecff, 0x45beff, 0xd698ff, 0xffb74e][tier] : [0xa5ff86, 0xff711f, 0x75faff][zone]);
-    const cloth = sea?.cloth ?? (hero ? 0xb41628 : [0x284b36, 0x912616, 0x214583][zone]);
+      (hero
+        ? [0x9eecff, 0x45beff, 0xd698ff, 0xffb74e][tier]
+        : (boss && variant.vault ? [0xffc166, 0xff4643, 0xd295ff] : [0xa5ff86, 0xff711f, 0x75faff])[zone]);
+    const cloth =
+      sea?.cloth ??
+      (hero
+        ? 0xb41628
+        : (boss && variant.vault ? [0x67402a, 0x632448, 0x543987] : [0x284b36, 0x912616, 0x214583])[zone]);
     const border = hero ? (sea ? 0xf2c577 : 0xe2b45f) : [0xb3a06e, 0xd68034, 0x97cdee][zone];
     const p = {
       hero,
+      elite: variant.elite || 0,
+      vault: boss && !!variant.vault,
       boss,
       mage,
       tier,
@@ -1835,12 +1845,13 @@ Art.warrior = (() => {
     helm(hat, p);
     const head = hat.bake();
     head.position.set(0, 2.021, 0);
+    const armorMotion = hero ? null : Art.bestiary.dress(p, head, upper, arms, legs);
     const cape = mantle(cloth, border, zone === 2, hero || boss);
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     actor.add(body, Art.shadow(1.98, 1.41, 0.86));
-    if (boss) actor.scale.setScalar(1.68);
-    else if (!hero) actor.scale.setScalar(0.91);
+    if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
+    else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
     const updateMesh = Art.articulate(actor, studio);
     // Raise each weapon in the studio so wide swings fit in the portrait.
@@ -1953,6 +1964,17 @@ Art.warrior = (() => {
         run,
         dash + thrust * (heavy ? 0.514 : 0.21) + Math.min(0.67, (unit.reaction?.life || 0) * 3),
       );
+      if (unit.castTime > 0 && !unit.fall) {
+        const u = unit.castTime / unit.castLength;
+        const q = Math.min(1, u * 3, (1 - u) * 6);
+        upper.rotation.y += 0.582 * q;
+        head.rotation.y -= 0.531 * q;
+        arms[0].upper.rotation.x -= q * 0.897;
+        arms[1].upper.rotation.z += q * 0.831;
+        arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
+        body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
+      }
+      armorMotion?.(unit, t);
       updateMesh();
     };
     return actor;
