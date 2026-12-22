@@ -94,7 +94,7 @@ const FrostArmory = (() => {
     const name = A.names[slot][m.skin];
     return `<div class="locker">
       <div>${info(part, false, g.s.tide)}
-        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", "试挥武器")}</div>
+        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", A.profile(preview[0]).skin >= 3 ? "试射武器" : "试挥武器")}</div>
       </div>
       <div class="alter">
         <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}</h3>
@@ -184,10 +184,12 @@ const FrostArmory = (() => {
      <div class="aptitudes">${A.attributes.map(([name, hint], i) => btn("train:" + i, `<b>${name}　${s.arsenal.points[i]}</b><small>${hint}</small>`, "", !points || !g.town)).join("")}</div>
      <div class="reset-training"><small>每级获得 2 点，回城后点击上方属性投入。剩余 <strong>${points}</strong> 点</small>${btn("untrain", "重置 · 35 金币", "", !g.town || !s.arsenal.points.some(Boolean))}</div>
      <div class="traits-body">
-     ${statsGroup("斩击与法术", [
-       ["斩击范围", sample.min + "–" + sample.max],
-       ["终结斩", sample.finisher],
+     ${statsGroup("普攻与法术", [
+       ["普攻伤害", sample.min + "–" + sample.max],
+       ["第三击", sample.finisher],
        ["攻击间隔", trim(sample.step) + " 秒"],
+       ["普攻属性", FrostFencing.weapon(s) === 4 ? "雷霆" : "物理"],
+       ["锁定距离", (FrostBallistics.reach(FrostFencing.weapon(s)) || 2.85) + " 米"],
        ["暴击伤害", mult(a.critDamage)],
        ["物理加成", bonus(m.steel)],
        ["法术加成", bonus(m.magic)],
@@ -206,14 +208,14 @@ const FrostArmory = (() => {
        ["近战吸血", mult(a.leech)],
        ["每秒回血", trim(m.regen)],
        ["每秒回魔", trim(a.gain)],
-       ["斩击回魔", 6 + m.drain],
+       ["普攻回魔", 6 + m.drain],
        ["受击反伤", bonus(m.thorns)],
        ["疾步间隔", trim(g.cooldown(4)) + " 秒"],
        ["战技冷却缩短", mult(1 - a.cooldown)],
        ["寻宝 / 金币", m.luck + " / " + m.wealth + "%"],
      ])}
      </div>
-     <details class="inside"><summary>按首领抗性估算连续斩击秒伤</summary>
+     <details class="inside"><summary>按首领抗性估算连续普攻秒伤</summary>
        <table class="matchups"><thead><tr>${["目标", "秒伤", ...A.schools].map((s) => "<th>" + s + "</th>").join("")}</tr></thead><tbody>${matchups}</tbody></table>
        <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
      </details></div>`;
@@ -338,7 +340,8 @@ const FrostArmory = (() => {
     }
     if (tab === 0 && state.style) {
       const active = worn[slot];
-      worn[slot] = { ...active, imprint: { ...A.profile(active), ...state.style } };
+      const { skin, dye } = { ...A.profile(active), ...state.style };
+      worn[slot] = A.styled(active, skin, dye);
     }
     const stat = kit?.stat || g.assess(worn);
     const skill = A.estimate(stat, FrostFencing.preview(kit || s));
@@ -379,13 +382,13 @@ const FrostArmory = (() => {
       chip("生命", stat.hp) +
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
-      chip("斩击秒伤", skill.dps);
+      chip("普攻秒伤", skill.dps);
     title(
       "骑士行装",
       `<div class="display-case armory">${paperdoll(s, slot, worn, detailTools, label, kit?.tide || s.tide)}
      <section class="gear-list">
        <div class="tabs gear-nav">${nav}</div>
-       <div class="quick-stats" title="按暮林普通近卫估算持续连斩平均秒伤">${overview}</div>
+       <div class="quick-stats" title="按暮林普通近卫估算持续普攻的单体平均秒伤">${overview}</div>
        ${detail}
      </section>
    </div>`,

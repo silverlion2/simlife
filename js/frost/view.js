@@ -1289,6 +1289,7 @@ const FrostView = (() => {
       FrostFX.astral.event(this, type, p);
       FrostFX.contact.event(this, type, p);
       FrostFX.blades.event(this, type, p);
+      FrostFX.volley.event(this, type, p);
       FrostFX.hunt.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
       if (type === "cast") FrostFX.cast(this, p);
@@ -1393,7 +1394,8 @@ const FrostView = (() => {
           rig.binding = null;
         }
       }
-      const active = [...g.shots, ...g.danger, ...g.drops];
+      const { flying, wells } = g.art.volley;
+      const active = [...g.shots, ...g.danger, ...g.drops, ...flying, ...wells];
       for (const [e, o] of this.items)
         if (!active.includes(e)) {
           release(o);
@@ -1401,13 +1403,16 @@ const FrostView = (() => {
         }
       for (const p of active) {
         if (!this.items.has(p)) {
-          const m = p.gear
-            ? FrostFX.drop(p.gear)
-            : p.r
-              ? FrostFX.astral.alarm(p)
-              : p.flight
-                ? FrostFX.hunt.feather(p)
-                : FrostFX.missile(p, g.zone);
+          const m =
+            flying.includes(p) || wells.includes(p)
+              ? FrostFX.volley.build(p)
+              : p.gear
+                ? FrostFX.drop(p.gear)
+                : p.r
+                  ? FrostFX.astral.alarm(p)
+                  : p.flight
+                    ? FrostFX.hunt.feather(p)
+                    : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
         }

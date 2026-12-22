@@ -28,14 +28,16 @@ const FrostImpact = (() => {
       ? 2
       : source === "meteor" || source === "afterburn"
         ? 1
-        : source === "chain" || source === "discharge"
+        : source === "chain" ||
+            source === "discharge" ||
+            ["spark", "splash", "gravity", "collapse"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
             ? [0, 1, 2, 2, 3][zone]
             : 0;
-  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1) {
+  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1, stroke = -1) {
     const defender = e === g.h;
-    const combo = source === "blade" ? g.h.combo : -1;
+    const combo = source === "blade" ? g.h.combo : stroke;
     const dx = e.x - origin.x,
       dz = e.z - origin.z;
     const direction =
@@ -45,10 +47,17 @@ const FrostImpact = (() => {
     const special =
       source === "art" ||
       source === "riposte" ||
+      source === "salvo" ||
+      source === "collapse" ||
       source === "meteor" ||
       source === "broadside" ||
       combo === 2;
-    const muted = source === "echo" || source === "sigil" || source === "scorch";
+    const muted =
+      source === "gravity" ||
+      source === "splash" ||
+      source === "echo" ||
+      source === "sigil" ||
+      source === "scorch";
     const weight =
       (special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) + (crit ? 0.29 : 0);
     const strength = cap(weight * (lethal ? 1.12 : 1), 0.24, 1.64);
@@ -89,6 +98,7 @@ const FrostImpact = (() => {
       force: strength,
       school,
       source,
+      combo,
       crit,
       n,
       lethal,

@@ -7,6 +7,7 @@ const Frost = (() => {
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
@@ -39,10 +40,10 @@ const Frost = (() => {
     },
     {
       name: "凛霜破阵",
-      cue: "霜旋接焰刃",
+      cue: "霜旋接普攻",
       range: 4.6,
       damage: [160, 215, 270],
-      detail: "焰刃击中仍被冰冻的敌人时引爆冰晶。每次霜旋可触发一次。",
+      detail: "普攻击中仍被冰冻的敌人时引爆冰晶。每次霜旋可触发一次。",
     },
     {
       name: "踏浪回潮",
@@ -945,6 +946,7 @@ const Frost = (() => {
       return true;
     }
     spawn() {
+      shots.clear(this);
       this.wave++;
       this.intro = 1;
       this.ember = null;
@@ -1054,12 +1056,13 @@ const Frost = (() => {
       if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
       if (i === 4) {
         fencing.cancel(this);
+        this.art.volley.draw = null;
         this.art.guard = 0;
       } else if (i < 4 && (this.art.held || this.art.guard > 0 || this.art.released > 0.242)) return;
       const path = this.s.discipline.path;
       const cost = fleet.boon(this, 2) ? Math.ceil(skill.cost / 2) : skill.cost;
       if (h.mp < cost) {
-        this.say("魔力不足，使用焰刃回能");
+        this.say("魔力不足，使用普攻回能");
         return;
       }
       if (i === 5) {
@@ -1071,7 +1074,15 @@ const Frost = (() => {
         h.pots--;
       }
       const enemy = this.lock || this.nearest(h);
-      if (i === 0 && enemy && distance(h, enemy) > (this.zone === 3 ? 3.86 : 2.85)) {
+      const id = fencing.weapon(this.s);
+      const firing = i === 0 && shots.ranged(id);
+      const reach = firing ? shots.reach(id) : this.zone === 3 ? 3.86 : 2.85;
+      if (
+        i === 0 &&
+        enemy &&
+        distance(h, enemy) > reach &&
+        !(firing && (point || this.move.x || this.move.z))
+      ) {
         this.lock = this.target = enemy;
         return;
       }
@@ -1096,6 +1107,10 @@ const Frost = (() => {
         h.combo = this.combo > 0 ? (h.combo + 1) % 3 : 0;
         this.combo = 1.2;
         if (h.combo === 2) dmg *= 2;
+      }
+      if (firing) {
+        if (!this.town) shots.draw(this, id, point, dmg);
+        return;
       }
       this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo });
       if (!this.town && i === 2 && this.s.sigil === 1) {
@@ -1158,12 +1173,12 @@ const Frost = (() => {
         }
       }
     }
-    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h), impulse = 1) {
+    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h), impulse = 1, stroke = -1) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
       const school = source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
-      const combo = this.h.combo === 2 && source === "blade";
+      const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
       const raw = arsenal.factor(stats, this.zone, e, school, source, combo);
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
@@ -1204,8 +1219,14 @@ const Frost = (() => {
           ? 0
           : impulse *
             (1 + stats.m.force * 0.01) *
-            (source === "blade" || source === "art" ? stats.weapon.force : 1);
-      const contact = impact.blow(this, e, origin, source, n, crit, school, strain);
+            (source === "blade" ||
+            source === "art" ||
+            shots.basic(source) ||
+            source === "salvo" ||
+            source === "collapse"
+              ? stats.weapon.force
+              : 1);
+      const contact = impact.blow(this, e, origin, source, n, crit, school, strain, stroke);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
       if (e.hp <= 0) {
@@ -1307,6 +1328,7 @@ const Frost = (() => {
     finish(win) {
       if (this.practice) return;
       if (this.town || this.result) return;
+      shots.clear(this);
       if (win) {
         if (this.trail) {
           if (this.trail.rescued) neighbors.record(this.s, "rescue");
@@ -1598,7 +1620,11 @@ const Frost = (() => {
       } else {
         let { x, z } = this.move;
         if (this.target && !this.art.held && !this.art.guard) {
-          if (distance(this.target, h) < (this.lock ? (this.zone === 3 ? 3.65 : 2.6) : 0.18)) {
+          const range = shots.reach(fencing.weapon(this.s));
+          if (
+            distance(this.target, h) <
+            (this.lock ? (range ? range - 0.2 : this.zone === 3 ? 3.65 : 2.6) : 0.18)
+          ) {
             if (this.lock) this.use(0);
             else this.target = this.trail?.path.shift() || null;
           } else {
@@ -1608,7 +1634,7 @@ const Frost = (() => {
         }
         if (this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
         if (x || z) {
-          if (!this.art.aim) h.angle = Math.atan2(x, z);
+          if (!this.art.aim && !this.art.volley.draw) h.angle = Math.atan2(x, z);
           h.walk += dt * 12;
           const n = (this.attributes.speed * dt * (this.art.held ? 0.32 : 1)) / Math.hypot(x, z);
           this.moveBy(h, x * n, z * n);
@@ -1641,8 +1667,10 @@ const Frost = (() => {
       });
       if (!this.enemies.length) {
         if (this.practice) return;
-        if (this.trail) trails.clear(this);
-        else if (this.wave === 3) this.finish(true);
+        if (this.trail) {
+          shots.clear(this);
+          trails.clear(this);
+        } else if (this.wave === 3) this.finish(true);
         else this.spawn();
         return;
       }

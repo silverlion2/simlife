@@ -20,11 +20,12 @@ const FrostSchool = (() => {
     const s = g.s,
       d = s.discipline,
       focus = u.skill,
-      active = skills[focus],
+      active = D.skill(s, focus, skills[focus]),
       path = d.path[focus];
     const skillTabs = skills
       .slice(0, 4)
-      .map((sk, i) => {
+      .map((baseSkill, i) => {
+        const sk = D.skill(s, i, baseSkill);
         const branch = D.variant(s, i);
         const rank = s.talents[i],
           level = d.master[i];
@@ -32,7 +33,7 @@ const FrostSchool = (() => {
         const learned = rank === 8 ? "精通 " + level : "等级 " + rank;
         const select = btn(
           "skillTab:" + i,
-          `${icon(i + 1)}<span><b>${sk.name} <kbd data-keycap="${i}">${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
+          `${i === 0 && D.weapon(s) >= 3 ? FrostArmory.icon(s.equip[0], s.tide) : icon(i + 1)}<span><b>${sk.name} <kbd data-keycap="${i}">${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
           i === focus ? "active" : "",
         );
         const next = rank < 8 ? "+16%" : "+3%";
@@ -50,7 +51,8 @@ const FrostSchool = (() => {
       ${btn("skillPath:0", "恢复原式", "", !path || !g.town)}</div>
       <p>${active.desc}</p>`;
     const selection = D.schools[focus]
-      .map(([name, hint], j) => {
+      .map((_, j) => {
+        const [name, hint] = D.variant(s, focus, j + 1);
         const ready = s.talents[focus] >= D.reaches[j],
           wear = path === j + 1;
         return btn(

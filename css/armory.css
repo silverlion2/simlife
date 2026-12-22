@@ -1164,3 +1164,22 @@
     padding-block: 2px;
   }
 }
+
+/* The primary slot has five classes. Keep all of them above the preview
+   changes and confirm row on 1366×768 desktop monitors. */
+.shapes:has(> button:nth-child(5)) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.shapes:has(> button:nth-child(5)) button {
+  grid-column: span 2;
+}
+.shapes:has(> button:nth-child(5)) button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.skill i.miniature {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #18283b;
+  filter: drop-shadow(0 0 3px #dabd764d);
+}

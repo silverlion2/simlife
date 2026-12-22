@@ -38,6 +38,7 @@ async function bake() {
       "motion",
       "smith",
       "attire",
+      "archer",
       "bestiary",
       "coast",
       "warrior",
@@ -129,9 +130,9 @@ async function bake() {
         gl.setScissorTest(false);
         gl.clear();
         gl.setScissorTest(true);
-        for (let i = 0; i < 36; i++) {
-          const slot = Math.floor(i / 3),
-            skin = i % 3;
+        for (let i = 0; i < columns * 2; i++) {
+          const slot = i >= 36 ? 0 : Math.floor(i / 3),
+            skin = i >= 36 ? i - 33 : i % 3;
           const equip = A.slots.map((_, j) => A.blank(j));
           const piece = equip[slot],
             dye = finish > 3 && finish < 3 + A.dyes.length ? finish - 3 : 0;
@@ -139,7 +140,7 @@ async function bake() {
           piece.imprint = { ...A.profile(piece), skin, dye };
           const tide = finish >= A.dyes.length + 3 ? { crest: 1, style: finish - A.dyes.length - 3 } : null;
           const index = A.portrait(piece, tide);
-          if (index !== finish * 36 + i || seen.has(index)) throw Error("Wrong item index " + index);
+          if (index !== finish * columns * 2 + i || seen.has(index)) throw Error("Wrong item index " + index);
           seen.add(index);
           const actor = Art.warrior(-1, -1, equip, true, tide, { part: slot });
           // Disable floating light sprites at small sizes. The gemstones

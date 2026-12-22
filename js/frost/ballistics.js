@@ -1,0 +1,307 @@
+"use strict";
+// World-space shots, separate from hostile missiles. A volley shares a hit
+// set so even point-blank fan shots cannot multiply a single-target hit.
+// Flight and gravity wells live only for the current encounter.
+const FrostBallistics = (() => {
+  const bow = 3,
+    staff = 4;
+  const ranged = (id) => id === bow || id === staff;
+  const basic = (source) => source === "arrow" || source === "spark";
+  const reach = (id) => (id === bow ? 12.6 : id === staff ? 10.45 : 0);
+  const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  const angle = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
+  const clamp = (n, l, h) => Math.min(h, Math.max(l, n));
+  const direction = (p, a, d) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d });
+  const live = (e) => e && e.hp > 0 && !e.shield;
+  const state = () => ({
+    draw: /** @type {any} */ (null),
+    flying: /** @type {any[]} */ ([]),
+    wells: /** @type {any[]} */ ([]),
+    serial: 0,
+  });
+  const clear = (g) => {
+    g.art.volley = state();
+  };
+  function line(g, a, b) {
+    if (!g.trail) return true;
+    const n = Math.ceil(distance(a, b) / 0.162);
+    for (let i = 1; i <= n; i++)
+      if (!g.combatFloor(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
+    return true;
+  }
+  function extent(g, p, yaw, d) {
+    if (!g.trail) return d;
+    for (let k = 0.08; k <= d; k += 0.106) {
+      const stop = direction(p, yaw, k);
+      if (!g.combatFloor(stop.x, stop.z)) return Math.max(0, k - 0.134);
+    }
+    return d;
+  }
+  function choose(g, id, p) {
+    const enemy = live(g.lock) ? g.lock : g.nearest(g.h);
+    const free = p && distance(g.h, p) > 0.168;
+    const target = free ? g.nearest(p, 1.36) : enemy;
+    const aim = free ? p : enemy;
+    const yaw = aim ? angle(g.h, aim) : g.h.angle;
+    return { yaw, target, free, enemy, range: reach(id) };
+  }
+  // Short anticipation for the arms. Damage, mana, hit sounds, hit stop and
+  // marks occur at impact, even when the target has moved in the meantime.
+  function draw(g, id, p, power) {
+    const { h } = g,
+      a = g.art.volley;
+    const start = id === bow ? 0.097 : 0.128;
+    const aim = choose(g, id, p);
+    h.angle = aim.yaw;
+    a.draw = {
+      id,
+      combo: h.combo,
+      yaw: h.angle,
+      target: aim.target,
+      power,
+      life: start,
+      span: start,
+      kind: g.s.discipline.path[0],
+      serial: ++a.serial,
+    };
+    g.emit("nock", { id, combo: h.combo });
+  }
+  function shape(g, id, charge) {
+    const { h, art: a } = g;
+    const target = a.aim || g.lock || g.nearest(h);
+    const span = id === bow ? 13.7 : 10.65;
+    let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
+    d = extent(g, h, h.angle, d);
+    let dest = direction(h, h.angle, d);
+    if (id === staff && !g.trail) {
+      if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
+      else {
+        const r = Math.hypot(dest.x, dest.z);
+        if (r > 10.6) dest = { x: (dest.x * 10.6) / r, z: (dest.z * 10.6) / r };
+      }
+    }
+    const half = 0.344 + 0.298 * charge;
+    const count = charge >= 0.999 ? 9 : 7;
+    return {
+      ...dest,
+      id,
+      angle: h.angle,
+      r: id === bow ? 0.268 + 0.14 * charge : 2.54 + 1.8 * charge,
+      origin: { x: h.x, z: h.z },
+      charge,
+      length: span,
+      half,
+      count,
+    };
+  }
+  function radius(g, e) {
+    if (e.anchor) return 0.724;
+    if (e.kind === 2) return g.zone === 3 ? 1.811 : g.zone === 4 ? 1.22 : 0.894;
+    return e.creature ? (e.creature === 2 ? 0.856 : 0.729) : e.elite ? 0.673 : 0.501;
+  }
+  function offsets(n, half) {
+    const a = [0],
+      k = Math.floor(n / 2);
+    for (let i = 1; i <= k; i++) a.push((-i * half) / k, (i * half) / k);
+    return a;
+  }
+  function covers(p, e, r = 0.501) {
+    if (p.id === staff) return distance(e, p) <= p.r;
+    const dx = e.x - p.x,
+      dz = e.z - p.z,
+      d = distance(p, e);
+    return offsets(p.count, p.half).some((turn) => {
+      const u = p.angle + turn,
+        s = Math.sin(u),
+        c = Math.cos(u);
+      return dx * s + dz * c >= -0.14 && Math.abs(dx * c - dz * s) <= p.r + r && d <= p.length + p.r + r;
+    });
+  }
+  function loose(g, o) {
+    const { h } = g,
+      a = g.art.volley;
+    const arc = o.id === bow;
+    const mult = o.kind === 2;
+    const finisher = o.combo === 2;
+    const taken = new Set();
+    const turns = o.charged ? offsets(o.count, o.half) : mult ? offsets(3, 0.281) : [0];
+    for (const turn of turns) {
+      const heading = o.yaw + turn;
+      a.flying.push({
+        id: o.id,
+        serial: o.serial,
+        x: h.x,
+        z: h.z,
+        ox: h.x,
+        oz: h.z,
+        yaw: heading,
+        t: 0,
+        left: o.charged ? o.length : reach(o.id) + 0.61,
+        speed: o.charged ? 31 : arc ? 27.4 : 16.85,
+        r: o.charged ? o.r : arc ? 0.143 : 0.277,
+        combo: o.combo,
+        kind: o.kind,
+        charge: o.charged ? o.charge : -1,
+        force: o.force || (arc ? 0.843 : 0.736),
+        power: o.power * (mult && (turn || !o.charged) ? 0.822 : 1),
+        penetrate: o.charged ? (o.charge >= 0.999 ? 4 : 2) : arc && finisher ? 3 : 1,
+        taken,
+        target: turn || arc ? null : o.target,
+        origin: { x: h.x, z: h.z },
+        source: o.charged ? "salvo" : arc ? "arrow" : "spark",
+      });
+    }
+    g.emit("loose", { id: o.id, x: h.x, z: h.z, angle: o.yaw, combo: o.combo, charged: !!o.charged });
+  }
+  function unleash(g, p, power, force) {
+    const a = g.art.volley;
+    if (p.id === bow) {
+      loose(g, { ...p, yaw: p.angle, serial: ++a.serial, charged: true, kind: 0, combo: 2, power, force });
+    } else {
+      const well = { ...p, serial: ++a.serial, life: 1.47, t: 0, next: 0, power, force, step: 0 };
+      a.wells.push(well);
+      g.emit("vortex", well);
+    }
+  }
+  function contact(g, shot, e) {
+    const basicHit = basic(shot.source),
+      final = shot.combo === 2;
+    const execute = shot.kind === 3 && (e.hp / e.max < 0.35 || e.breach > 0);
+    const origin = direction(shot, shot.yaw, -1.51);
+    // Store the combo on the missile. The attacker can begin the next
+    // stroke (or turn around) before a projectile reaches its target.
+    shot.taken.add(e);
+    g.hit(e, shot.power * (execute ? 1.4 : 1), shot.source, origin, shot.force, shot.combo);
+    if (basicHit) {
+      g.h.mp = Math.min(100, g.h.mp + 6 + g.attributes.m.drain);
+      if (execute) g.heal(Math.ceil(g.attributes.hp * 0.02));
+      if (e.stun > 0 && g.canShatter) {
+        g.canShatter = false;
+        g.triggerSigil(2, e);
+      }
+      if (final && shot.id === staff) {
+        const r = 2.891;
+        g.emit("starburst", { x: e.x, z: e.z, r });
+        for (const other of g.enemies) {
+          if (!live(other) || shot.taken.has(other) || distance(e, other) > r || !line(g, e, other)) continue;
+          shot.taken.add(other);
+          g.hit(other, shot.power * 0.498, "splash", e, 0.67);
+        }
+      }
+      const crest = g.s.tide.crest;
+      if (final && crest && !shot.taken.has(g.h)) {
+        shot.taken.add(g.h);
+        const r = 3.21 + crest * 0.51;
+        g.emit("tidalCut", { x: e.x, z: e.z, angle: shot.yaw, r, style: g.s.tide.style });
+        for (const other of g.enemies)
+          if (live(other) && distance(e, other) <= r && line(g, e, other))
+            g.hit(other, shot.power * 0.35 * crest, "echo", e);
+      }
+    }
+    shot.power *= 0.794;
+    return --shot.penetrate > 0;
+  }
+  // Walk the projectile in increments shorter than a target radius. Find
+  // the first surface intersection within each increment instead of using
+  // enemy creation order. Dead units and sealed shields cannot award credit.
+  function fly(g, o, dt) {
+    const travel = Math.min(o.left, dt * o.speed);
+    const steps = Math.max(1, Math.ceil(travel / 0.178)),
+      d = travel / steps;
+    o.t += dt;
+    for (let k = 0; k < steps; k++) {
+      if (o.target && live(o.target) && g.enemies.includes(o.target)) {
+        const turn = angle(o, o.target) - o.yaw;
+        const cap = d * 0.366;
+        o.yaw += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -cap, cap);
+      }
+      const sn = Math.sin(o.yaw),
+        cs = Math.cos(o.yaw),
+        x = o.x + sn * d,
+        z = o.z + cs * d;
+      if (g.trail && !g.combatFloor(x, z)) return false;
+      let next = null,
+        best = Infinity;
+      for (const e of g.enemies) {
+        if (!live(e) || o.taken.has(e)) continue;
+        const dx = e.x - o.x,
+          dz = e.z - o.z,
+          r = radius(g, e) + o.r;
+        const along = dx * sn + dz * cs,
+          cross = dx * cs - dz * sn;
+        if (along < -0.126 || along > d + r || Math.abs(cross) > r) continue;
+        const at = along - Math.sqrt(Math.max(0, r * r - cross * cross));
+        if (at <= d && at < best && line(g, o, e)) {
+          best = at;
+          next = e;
+        }
+      }
+      o.x = x;
+      o.z = z;
+      o.left -= d;
+      if (next && !contact(g, o, next)) return false;
+    }
+    return o.left > 0.00001;
+  }
+  function pulse(g, w, burst) {
+    const scale = burst ? 0.724 : 0.162;
+    g.emit("pulseStar", { x: w.x, z: w.z, r: w.r, burst });
+    for (const e of g.enemies) {
+      if (!live(e) || distance(e, w) > w.r || !line(g, w, e)) continue;
+      g.hit(e, w.power * scale, burst ? "collapse" : "gravity", w, w.force * (burst ? 1.07 : 0.17));
+      if (!burst && live(e) && !e.anchor && e.kind !== 2) {
+        const d = distance(e, w);
+        if (d < 0.512) continue;
+        const step = Math.min(0.679, d - 0.423) * (e.elite ? 0.47 : 1);
+        g.moveBy(e, ((w.x - e.x) * step) / d, ((w.z - e.z) * step) / d);
+      }
+    }
+  }
+  function step(g, dt) {
+    const a = g.art.volley;
+    if (a.flying.length) a.flying = a.flying.filter((o) => fly(g, o, dt));
+    if (a.draw) {
+      a.draw.life -= dt;
+      if (a.draw.life <= 1e-8) {
+        const current = a.draw;
+        a.draw = null;
+        const n = a.flying.length;
+        loose(g, current);
+        if (current.life < 0) {
+          // Integrate just the time remaining after the release frame.
+          const fresh = a.flying.splice(n);
+          for (const o of fresh) if (fly(g, o, -current.life)) a.flying.push(o);
+        }
+      }
+    }
+    if (a.wells.length)
+      a.wells = a.wells.filter((w) => {
+        w.t += dt;
+        while (w.step < 4 && w.t >= 0.063 + 0.321 * w.step) {
+          pulse(g, w, false);
+          w.step++;
+        }
+        if (w.t < w.life) return true;
+        pulse(g, w, true);
+        return false;
+      });
+  }
+  return {
+    bow,
+    staff,
+    ranged,
+    basic,
+    reach,
+    state,
+    clear,
+    extent,
+    choose,
+    draw,
+    shape,
+    covers,
+    unleash,
+    step,
+    offsets,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostBallistics;

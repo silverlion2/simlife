@@ -1872,6 +1872,8 @@ Art.warrior = (() => {
         }
       } else if (held.skin === 1) Art.attire.axe(item, held);
       else if (held.skin === 2) Art.attire.hammer(item, held);
+      else if (held.skin === 3) Art.longarms.bow(item, held, stand === 0);
+      else if (held.skin === 4) Art.longarms.staff(item, held);
       else {
         blade(item, held);
         Art.attire.socketMarks(item, held, 0, 0.471, 0.076);
@@ -2047,6 +2049,7 @@ Art.warrior = (() => {
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
+    const longarms = hero && kit[0].skin >= 3 ? Art.longarms.rig(upper, arms, kit[0], studio) : null;
     const updateMesh = Art.articulate(actor, studio);
     // Raise each weapon in the studio so wide swings fit in the portrait.
     const salutes = studio
@@ -2151,7 +2154,8 @@ Art.warrior = (() => {
           );
         }
       }
-      if (!studio || unit.showCut) Art.motion.arc(unit, upper, arms[0], p, progress);
+      if (longarms) longarms(unit, t, run, step, legs, body, head);
+      else if (!studio || unit.showCut) Art.motion.arc(unit, upper, arms[0], p, progress);
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       cape.userData.fly(
         t,

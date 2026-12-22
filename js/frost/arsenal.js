@@ -20,7 +20,7 @@ const FrostArsenal = (() => {
     "胫甲",
   ];
   const names = [
-    ["长剑", "战斧", "重锤"],
+    ["长剑", "战斧", "重锤", "长弓", "星杖"],
     ["骑士胸甲", "狮纹重铠", "巡林锁甲"],
     ["嵌石戒", "三环戒", "鹰首戒"],
     ["尖头靴", "钢趾靴", "飞翼靴"],
@@ -58,6 +58,20 @@ const FrostArsenal = (() => {
       delay: 1.393,
       force: 1.62,
       detail: "斩击伤害 ×1.341，破防力 +62%，间隔 ×1.393",
+    },
+    {
+      name: "长弓",
+      damage: 1.04,
+      delay: 1.13,
+      force: 0.874,
+      detail: "射程 12.6 米，第三箭可穿透三名敌人，身法强化箭矢。",
+    },
+    {
+      name: "星杖",
+      damage: 0.994,
+      delay: 1.204,
+      force: 0.931,
+      detail: "追踪 10.45 米内的目标，第三发引爆星雷，受意志和雷伤加成。",
     },
   ];
   const relics = [
@@ -115,7 +129,7 @@ const FrostArsenal = (() => {
     ["leech", "血誓", "近战吸血", 2, edge],
     ["regen", "春泉", "每秒恢复生命", 2, shell, ""],
     ["mana", "澄澈", "每秒恢复魔力", 2, focus, ""],
-    ["drain", "汲取", "斩击回魔", 2, edge, ""],
+    ["drain", "汲取", "普攻回魔", 2, edge, ""],
     ["force", "崩裂", "破防力", 13, edge],
     ["steel", "劈山", "物理伤害", 7, edge],
     ["fire", "余烬", "火焰伤害", 11, focus],
@@ -135,7 +149,7 @@ const FrostArsenal = (() => {
     ["dash", "灵巧", "疾步冷却缩短", 6, [3, 7, 8, 11]],
     ["freeze", "永冬", "冻结时间", 11, focus],
     ["thorns", "荆棘", "反射近战伤害", 28, shell],
-    ["combo", "碎石", "终结斩伤害", 16, edge],
+    ["combo", "碎石", "第三击伤害", 16, edge],
     ["wind", "疾风", "移速", 4, [3, 4, 7, 8, 11]],
     ["magic", "贤者", "法术伤害", 6, focus],
     ["potion", "复苏", "药剂额外恢复", 6, [1, 3, 7, 11]],
@@ -160,7 +174,7 @@ const FrostArsenal = (() => {
     ["泉", "每秒回魔 +1", "mana", 1, "#81edc1"],
   ];
   const words = [
-    { name: "燎原", code: [3, 0], bonus: { fire: 16 }, effect: "烈焰强化 16%，终结斩点燃目标 3 秒" },
+    { name: "燎原", code: [3, 0], bonus: { fire: 16 }, effect: "烈焰强化 16%，第三击点燃目标 3 秒" },
     { name: "寒潮", code: [5, 1], bonus: { ice: 16, freeze: 25 }, effect: "寒冰伤害 +16%，冻结时间 +25%" },
     { name: "鸣雷", code: [2, 3], bonus: { storm: 16, haste: 9 }, effect: "雷霆伤害 +16%，攻速 +9%" },
     { name: "返锋", code: [4, 3], bonus: { thorns: 55, block: 6 }, effect: "反射近战伤害 +55%，格挡率 +6%" },
@@ -200,8 +214,8 @@ const FrostArsenal = (() => {
       color: "#ff946a",
       powers: [
         ["物理伤害 +10%，火焰伤害 +18%", { steel: 10, fire: 18 }],
-        ["近战吸血 +4%，终结斩点燃目标 3 秒", { leech: 4 }],
-        ["终结斩伤害 +55%，天陨点燃目标 3 秒", { combo: 55 }],
+        ["近战吸血 +4%，第三击点燃目标 3 秒", { leech: 4 }],
+        ["第三击伤害 +55%，天陨点燃目标 3 秒", { combo: 55 }],
       ],
     },
     {
@@ -253,13 +267,15 @@ const FrostArsenal = (() => {
       ...g.imprint,
     };
   }
-  // Two rows of 18 thumbnails per finish in the in-engine sprite sheet.
-  const portraits = { columns: 18, rows: (dyes.length + 6) * 2 };
+  // Each finish occupies two rows. The final two cells are the ranged forms.
+  const portraits = { columns: 19, rows: (dyes.length + 6) * 2 };
   /** @param {{crest:number,style:number}|null} [tide] */
   function portrait(piece, tide = null) {
     const m = piece.imprint;
     const finish = m?.dye ? 3 + m.dye : tide?.crest ? dyes.length + 3 + tide.style : piece.tier;
-    return finish * slots.length * 3 + piece.slot * 3 + (m?.skin || 0);
+    const cell =
+      piece.slot === 0 && m?.skin >= 3 ? slots.length * 3 + m.skin - 3 : piece.slot * 3 + (m?.skin || 0);
+    return finish * portraits.columns * 2 + cell;
   }
   function valid(a, lvl) {
     return (
@@ -276,6 +292,7 @@ const FrostArsenal = (() => {
     );
   }
   function validItem(g) {
+    if (!g || !ok(g.slot, slots.length - 1)) return false;
     const m = g.imprint;
     if (m === undefined) return g.slot < 4 || !g.tier;
     return (
@@ -284,7 +301,7 @@ const FrostArsenal = (() => {
       !Array.isArray(m) &&
       ok(m.level, 100) &&
       m.level > 0 &&
-      ok(m.skin, 2) &&
+      ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
       ok(m.family, sets.length - 1) &&
       (!m.family || g.tier >= 2) &&
@@ -350,7 +367,7 @@ const FrostArsenal = (() => {
       100,
       Math.max(1, Math.round(2 + 3 * g.zone + 2 * (g.rank - 1) + (g.leg?.depth || 0) * 2 + rand(4))),
     );
-    m.skin = rand(3);
+    m.skin = rand(names[slot].length);
     m.family = tier >= 2 && (guaranteed || rand(100) < (tier === 3 ? 62 : 36)) ? Math.min(4, 1 + g.zone) : 0;
     m.dye = m.family ? [0, 5, 2, 1, 6][m.family] : tier > 0 ? rand(dyes.length) : 0;
     m.holes = tier === 0 ? 0 : Math.min(3, 1 + rand(tier));
@@ -462,6 +479,8 @@ const FrostArsenal = (() => {
     }
     const weapon = weapons[equipment[0].imprint?.skin || 0];
     if (weapon === weapons[1]) m.fury += 22;
+    if (weapon === weapons[3]) m.steel += dex * 0.62;
+    if (weapon === weapons[4]) m.pierce += 7;
     const resistances = [0, m.resFire, m.resIce, m.resStorm].map((v, i) =>
       i ? Math.min(75, m.resist + v) : 0,
     );
@@ -588,7 +607,13 @@ const FrostArsenal = (() => {
     return piece;
   }
   function refit(g, slot, skin, dye) {
-    if (!g.town || !ok(slot, slots.length - 1) || !ok(skin, 2) || !ok(dye, dyes.length - 1)) return false;
+    if (
+      !g.town ||
+      !ok(slot, slots.length - 1) ||
+      !ok(skin, names[slot].length - 1) ||
+      !ok(dye, dyes.length - 1)
+    )
+      return false;
     const item = g.s.equip[slot],
       next = styled(item, skin, dye);
     if (next === item) return false;
@@ -616,7 +641,7 @@ const FrostArsenal = (() => {
     };
     const m = profile(gear);
     a.serial = (a.serial + 1) % 999999999;
-    m.skin = rand(3);
+    m.skin = rand(names[slot].length);
     m.dye = [0, 5, 2, 1, 6][family];
     m.family = family;
     m.level = Math.min(100, 3 * family + g.s.level + rand(3));
@@ -654,10 +679,23 @@ const FrostArsenal = (() => {
     const m = stat.m;
     const res = resistance(zone, e, school);
     const effective = school ? Math.max(-45, res - m.pierce) : res;
-    const spell = ["frost", "meteor", "chain", "iceEcho", "afterburn", "discharge"].includes(source);
+    const spell = [
+      "frost",
+      "meteor",
+      "chain",
+      "iceEcho",
+      "afterburn",
+      "discharge",
+      "spark",
+      "splash",
+      "gravity",
+      "collapse",
+    ].includes(source);
     let n = (1 - effective * 0.01) * (1 + (m[schoolBonus[school]] + (spell ? m.magic : 0)) * 0.01);
     if (source === "art" || source === "returnCut" || source === "riposte") n *= stat.weapon.damage;
-    if (source === "blade") n *= stat.weapon.damage * (combo ? 1 + m.combo * 0.01 : 1);
+    if (["blade", "arrow", "spark", "splash"].includes(source))
+      n *= stat.weapon.damage * (combo ? 1 + m.combo * 0.01 : 1);
+    if (["salvo", "gravity", "collapse"].includes(source)) n *= stat.weapon.damage;
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
     if (e.breach > 0) n *= 1 + m.expose * 0.01;
@@ -675,10 +713,14 @@ const FrostArsenal = (() => {
   function estimate(stat, level, zone = 0, kind = 0) {
     const e = { kind, hp: 1, max: 1 },
       res = stat.crit * (stat.critDamage - 1) + 1;
+    const staff = stat.weapon.name === weapons[4].name,
+      bow = stat.weapon.name === weapons[3].name;
+    const distribution = typeof level !== "number" && level.spread ? (staff || bow ? 0.822 : 0.9) : 1;
     const n =
       stat.attack *
+      distribution *
       (typeof level === "number" ? 1 + level * 0.16 : level.multiplier) *
-      factor(stat, zone, e, 0, "blade");
+      factor(stat, zone, e, staff ? 3 : 0, staff ? "spark" : bow ? "arrow" : "blade");
     const step = interval(stat, 0, 0.46);
     const finisher = n * 2 * (1 + stat.m.combo * 0.01);
     return {
@@ -707,7 +749,7 @@ const FrostArsenal = (() => {
           positive: reverse ? value < 0 : value > 0,
         });
     };
-    diff("斩击秒伤", before.dps, after.dps);
+    diff("普攻秒伤", before.dps, after.dps);
     diff("生命", base.hp, next.hp);
     diff("护甲", base.armor, next.armor);
     for (let i = 1; i < sets.length; i++)
@@ -715,7 +757,7 @@ const FrostArsenal = (() => {
         effect(sets[i]?.name + " " + n + " 件", next.counts[i] >= n, base.counts[i] >= n);
     for (const [i, w] of words.entries()) effect("「" + w.name + "」", next.active[i], base.active[i]);
     for (const [i, label] of relics.entries()) effect("传说 · " + label, next.relic[i], base.relic[i]);
-    diff("终结斩", before.finisher, after.finisher);
+    diff("第三击", before.finisher, after.finisher);
     diff("攻击", base.attack, next.attack);
     diff("暴击", base.crit, next.crit, 100, "%");
     diff("暴伤", base.critDamage, next.critDamage, 100, "%");

@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const reaches = [1, 3, 5],
     masterLimit = 18;
   const cost = 35,
@@ -35,6 +36,24 @@ const FrostFencing = (() => {
       power: 3.53,
       force: 1.84,
       detail: "向前重砸，震波覆盖 4 米。蓄力会大幅提高破防力。",
+    },
+    {
+      name: "穿云",
+      wind: 0.814,
+      cool: 3.247,
+      color: "#80f6b2",
+      power: 3.228,
+      force: 1.31,
+      detail: "七箭扇射。蓄满后九箭同发，每箭最多穿透四人。单次齐射对同一目标只命中一次。",
+    },
+    {
+      name: "星涡",
+      wind: 0.908,
+      cool: 4.141,
+      color: "#d8a8ff",
+      power: 2.846,
+      force: 1.32,
+      detail: "在目标处展开星涡。四次伤害牵引非首领，1.47 秒后坍缩。蓄满半径 4.34 米。",
     },
   ];
   const schools = [
@@ -108,11 +127,26 @@ const FrostFencing = (() => {
     return true;
   }
   const strength = (s, i) => 1 + (s.talents[i] || 0) * 0.16 + (s.discipline.master[i] || 0) * 0.03;
-  const preview = (s) => ({ multiplier: strength(s, 0) * (s.discipline.path[0] === 2 ? 0.9 : 1) });
-  const variant = (s, i) => schools[i]?.[s.discipline.path[i] - 1];
+  const preview = (s) => ({ multiplier: strength(s, 0), spread: s.discipline.path[0] === 2 });
+  const shotNames = [
+    ["连矢", "向前射箭，射程 12.6 米。第三箭伤害翻倍，至多穿透三人。命中回复魔力。"],
+    ["星火", "追踪 10.45 米内的目标。第三发雷伤翻倍，并波及周围 2.89 米内的敌人。命中回复魔力。"],
+  ];
+  function skill(s, i, base) {
+    const spec = i === 0 && shotNames[weapon(s) - 3];
+    return spec ? { ...base, name: spec[0], desc: spec[1] } : base;
+  }
+  const variant = (s, i, path = s.discipline.path[i]) => {
+    if (i === 0 && path === 2 && B.ranged(weapon(s)))
+      return ["散射", "向三个方向射击。伤害为单发的 82.2%，同一目标只命中一次。"];
+    if (i === 3 && path === 2 && B.ranged(weapon(s)))
+      return ["引雷", "雷链留下四秒雷印。用普通射击引爆，至多传导给附近两个敌人。"];
+    return schools[i]?.[path - 1];
+  };
   const weapon = (s) => s.equip[0].imprint?.skin || 0;
   const state = () => ({
     prime: /** @type {any} */ (null),
+    volley: B.state(),
     valor: cost,
     guard: 0,
     recoil: 0,
@@ -147,6 +181,7 @@ const FrostFencing = (() => {
       h = g.h;
     if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
     h.angle = direction(g, point);
+    a.volley.draw = null;
     a.guard = brace;
     a.defense = recovery;
     h.swing = 0;
@@ -187,9 +222,10 @@ const FrostFencing = (() => {
     const a = g.art;
     if (g.town || g.result || a.held || a.wait > 0 || a.guard > 0 || g.h.dash > 0) return false;
     if (a.valor < cost) {
-      g.say("战意不足 · 斩击命中或架挡来积攒");
+      g.say("战意不足 · 普攻命中或架挡来积攒");
       return false;
     }
+    a.volley.draw = null;
     a.aim = point;
     a.held = true;
     a.elapsed = 0;
@@ -210,6 +246,7 @@ const FrostFencing = (() => {
     const id = weapon(g.s),
       charge = amount(g),
       { x, z, angle } = g.h;
+    if (B.ranged(id)) return B.shape(g, id, charge);
     const forward = id === 2 ? 2.26 : 0,
       r = id === 0 ? 0.88 + charge * 0.71 : id === 1 ? 3.41 + charge * 1.59 : 2.78 + charge * 1.22;
     return {
@@ -224,7 +261,7 @@ const FrostFencing = (() => {
   }
   function pose(g) {
     const a = g.art;
-    if (!a.guard && !a.held && !a.released && !a.recoil) return g.h;
+    if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) return g.h;
     return {
       ...g.h,
       action: {
@@ -234,10 +271,12 @@ const FrostFencing = (() => {
         held: a.held,
         weight: amount(g),
         strike: a.released / 0.425,
+        drawing: a.volley.draw ? 1 - a.volley.draw.life / a.volley.draw.span : 0,
       },
     };
   }
   function covers(p, e) {
+    if (B.ranged(p.id)) return B.covers(p, e);
     if (p.id !== 0) return dist(p, e) <= p.r;
     const x = e.x - p.x,
       z = e.z - p.z,
@@ -264,6 +303,10 @@ const FrostFencing = (() => {
     g.combo = 0;
     g.emit("warArt", p);
     const dmg = g.attributes.attack * style.power * (0.532 + 0.815 * p.charge) * strength(g.s, 0);
+    if (B.ranged(p.id)) {
+      B.unleash(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));
+      return true;
+    }
     for (const e of g.enemies)
       if (e.hp > 0 && !e.shield && covers(p, e)) {
         g.hit(e, dmg, "art", h, style.force * (0.73 + 1.24 * p.charge));
@@ -301,7 +344,7 @@ const FrostFencing = (() => {
   function contact(g, e, source, dmg, crit, combo) {
     const a = g.art,
       { path } = g.s.discipline;
-    if (source === "blade") {
+    if (source === "blade" || B.basic(source)) {
       fill(g, (combo ? 13 : 7) + (crit ? 3 : 0));
       if (e.mark > 0) {
         e.mark = 0;
@@ -354,6 +397,7 @@ const FrostFencing = (() => {
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
     if (!a.ice) a.barrier = 0;
+    if (!g.town) B.step(g, dt);
     if (a.held) {
       a.elapsed += dt;
       if (a.aim || g.move.x || g.move.z) h.angle = direction(g, a.aim);
@@ -382,7 +426,7 @@ const FrostFencing = (() => {
     });
   }
   const drills = [
-    ["单体试刃", "一名固定近战守卫。适合比较单体伤害和斩击节奏。"],
+    ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
     ["群体试刃", "三名固定目标。检验连锁、爆发和不同的武器范围。"],
     ["格挡对练", "近战战士和法师会攻击，练习化解近战和飞弹。"],
     ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
@@ -466,6 +510,7 @@ const FrostFencing = (() => {
     strength,
     preview,
     variant,
+    skill,
     weapon,
     cost,
     brace,

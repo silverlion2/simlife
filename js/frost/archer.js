@@ -1,0 +1,552 @@
+"use strict";
+// The bow and the armillary staff are fitted from the same metal, lacquer,
+// stones and smithing options as a blade. Shapes are in local hand space.
+Art.longarms = (() => {
+  const { T, pi, tau, lit, alloy, Form } = Art;
+  const { mount, brooch, leaf, crest, chain } = Art.craft;
+  const both = [-1, 1],
+    ivory = alloy(0xe8edf2),
+    oak = 0x553024,
+    hide = 0x372027;
+  const up = new T.Vector3(0, 1, 0),
+    down = new T.Vector3(0, -1, 0);
+  function binding(f, p, y, span, r, steps = 8) {
+    f.rod(hide, 0, y, 0, r * 2, span, r * 2);
+    for (let k = 0; k <= steps; k++) {
+      const offset = (k / steps - 0.5) * span;
+      f.hoop(
+        !k || k === steps ? p.edge : k % 2 ? oak : p.panel,
+        0,
+        y + offset,
+        0,
+        r,
+        Math.min(0.014, (0.57 * span) / steps),
+        pi * 0.5,
+        !k || k === steps ? 0 : 0.17,
+        0,
+        9,
+      );
+    }
+  }
+  // Centre of a nocked arrow is the notch. Shafts also fit in the leather
+  // quiver. The two faces on each vane have different flashes as it turns.
+  function arrow(f, p, shaft = true) {
+    if (shaft) {
+      f.rod(0x956449, 0, 0, 0.531, 0.026, 1.088, 0.026, pi / 2);
+      f.rod(p.edge, 0, 0, 0.979, 0.043, 0.091, 0.043, pi / 2);
+      f.tip(p.steel, 0, 0, 1.084, 0.099, 0.239, 0.09, pi / 2);
+      for (const d of both) {
+        f.sweep(
+          ivory,
+          [
+            [0, 0, 1.201, 0.002],
+            [d * 0.059, 0, 1.021, 0.015],
+            [d * 0.069, 0, 0.997, 0.001],
+          ],
+          4,
+        );
+        f.sweep(
+          lit(p.gem),
+          [
+            [0, d * 0.02, 0.997, 0.009],
+            [0, d * 0.024, 1.064, 0.01],
+            [0, 0, 1.21, 0.001],
+          ],
+          4,
+        );
+      }
+    }
+    f.rod(p.edge, 0, 0, 0.041, 0.036, 0.112, 0.036, pi / 2);
+    f.rod(p.panel, 0, 0, 0.184, 0.035, 0.173, 0.035, pi / 2);
+    for (let i = 0; i < 3; i++) {
+      const x = Math.sin((i * tau) / 3),
+        y = Math.cos((i * tau) / 3);
+      const path = [
+        [0.011, 0.054],
+        [0.051, 0.028],
+        [0.054, 0.139],
+        [0.013, 0.267],
+      ].map(([r, z]) => [r * x, r * y, z]);
+      f.face(p.panel, path);
+      f.face(p.steel, path.slice().reverse());
+      f.beam(p.edge, path[1], path[2], 0.009);
+      f.beam(ivory, path[2], path[3], 0.009);
+    }
+  }
+  const cordMarker = [0, 1.043, -0.361];
+  function tension(lines, nock) {
+    for (let i = 0; i < 2; i++) {
+      const l = lines[i],
+        v = vector.copy(nock).sub(l.position);
+      l.scale.y = v.length();
+      l.quaternion.setFromUnitVectors(up, v.normalize());
+    }
+  }
+  const vector = new T.Vector3();
+  function bow(f, p, display) {
+    const { edge, steel, gem, panel } = p;
+    binding(f, p, 0, 0.331, 0.046, 11);
+    f.beam(edge, [-0.094, 0.123, 0], [0, 0.123, 0], 0.023);
+    const lines = [];
+    for (const d of both) {
+      const limb = [
+        [0.156, 0, 0.062],
+        [0.219, 0.017, 0.079],
+        [0.356, 0.048, 0.066],
+        [0.483, 0.028, 0.053],
+        [0.578, -0.053, 0.043],
+        [0.694, -0.207, 0.035],
+        [0.853, -0.345, 0.031],
+        [0.951, -0.384, 0.029],
+        [1.032, -0.37, 0.026],
+        [1.103, -0.324, 0.012],
+      ];
+      f.sweep(
+        steel,
+        limb.map(([y, z, r]) => [0, y * d, z, r]),
+        10,
+      );
+      for (const a of both) {
+        f.sweep(
+          a === 1 ? edge : panel,
+          limb.map(([y, z, r]) => [0, y * d, z + r * a * 0.91, r * 0.317]),
+          6,
+        );
+        f.sweep(
+          edge,
+          limb.slice(1, -1).map(([y, z, r]) => [a * r * 0.91, y * d, z, r * 0.202]),
+          5,
+        );
+      }
+      f.sweep(
+        panel,
+        [
+          [0, d * 0.187, 0.027, 0.056],
+          [0, d * 0.264, 0.11, 0.069],
+          [0, d * 0.351, 0.123, 0.052],
+          [0, d * 0.541, 0.044, 0.004],
+        ],
+        7,
+      );
+      for (const a of both) {
+        // Tines face away from the shooter's forearm, leaving the
+        // interior of the bow and the line of the shaft clear.
+        f.sweep(
+          edge,
+          [
+            [0, d * 0.21, 0.014, 0.027],
+            [a * 0.101, d * 0.282, 0.074, 0.028],
+            [a * 0.052, d * 0.374, 0.112, 0.017],
+            [0, d * 0.463, 0.112, 0.003],
+          ],
+          6,
+        );
+        leaf(f, edge, steel, [a * 0.051, d * 0.336, 0.088], [a * 0.097, d * 0.607, 0.011], 0.044, ivory);
+        leaf(f, edge, panel, [a * 0.044, d * 0.256, 0.104], [a * 0.149, d * 0.473, 0.052], 0.038, lit(gem));
+        f.sweep(
+          edge,
+          [
+            [a * 0.029, d * 0.896, -0.358, 0.02],
+            [a * 0.046, d * 0.978, -0.38, 0.025],
+            [a * 0.014, d * 1.072, -0.345, 0.011],
+          ],
+          6,
+        );
+      }
+      f.sweep(
+        edge,
+        [
+          [0, d * 0.984, -0.382, 0.033],
+          [0, d * 1.047, -0.361, 0.034],
+          [0, d * 1.128, -0.303, 0.026],
+          [0, d * 1.155, -0.211, 0.002],
+        ],
+        7,
+      );
+      f.sweep(
+        lit(gem),
+        [
+          [0, d * 0.53, 0.017, 0.012],
+          [0, d * 0.604, -0.009, 0.017],
+          [0, d * 0.734, -0.176, 0.01],
+          [0, d * 0.821, -0.271, 0.002],
+        ],
+        5,
+      );
+      brooch(f, edge, gem, 0, d * 0.298, 0.182, 0.059);
+      f.rod(edge, 0, d * 0.165, 0, 0.154, 0.039, 0.15);
+      for (let j = 0; j < 4; j++)
+        f.hoop(
+          j === 2 ? panel : edge,
+          0,
+          d * (0.667 + j * 0.027),
+          -0.17 - 0.029 * j,
+          0.043,
+          0.011,
+          pi / 2 + d * 0.84,
+          0,
+          0,
+          9,
+        );
+      const string = new Form();
+      string.rod(0xf3dec3, 0, 0.5, 0, 0.011, 1, 0.011);
+      for (const k of [0.047, 0.91]) string.rod(edge, 0, k, 0, 0.018, 0.086, 0.018);
+      lines.push(mount(f.group, string, 0, d * cordMarker[1], cordMarker[2]));
+    }
+    Art.attire.socketMarks(f, p, 0, 0.396, 0.173);
+    f.glow(0, 0.301, 0.205, gem, 0.354, 0.39);
+    if (display) f.group.rotation.y = -1.098;
+    tension(lines, new T.Vector3(0, 0, cordMarker[2]));
+    f.group.userData.lines = lines;
+  }
+  function quiver(torso, p) {
+    const { steel, edge, gem, panel } = p;
+    const f = new Form();
+    f.turn(
+      panel,
+      0,
+      0,
+      0,
+      [
+        [-0.462, 0.094],
+        [-0.298, 0.118],
+        [0.136, 0.124],
+        [0.337, 0.149],
+        [0.402, 0.165],
+      ],
+      1,
+      14,
+    );
+    for (const [y, r] of [
+      [-0.45, 0.109],
+      [-0.34, 0.124],
+      [0.252, 0.151],
+      [0.357, 0.165],
+      [0.4, 0.171],
+    ]) {
+      f.rod(steel, 0, y, 0, r * 2, 0.052, 2 * r);
+      f.hoop(edge, 0, y, 0, r, 0.015, pi * 0.5, 0, 0, 12);
+    }
+    f.rod(hide, 0, 0.423, 0, 0.296, 0.008, 0.296);
+    for (let j = 0; j < 6; j++) {
+      const a = (j * tau) / 6 + 0.3;
+      f.sweep(
+        edge,
+        [
+          [-0.1 * Math.sin(a), -0.38, 0.1 * Math.cos(a), 0.009],
+          [-0.143 * Math.sin(a), 0.254, 0.143 * Math.cos(a), 0.012],
+        ],
+        5,
+      );
+      const bolt = new Form();
+      arrow(bolt, p, false);
+      bolt.rod(0x99664c, 0, 0, 0.397, 0.029, 0.334, 0.029, pi / 2);
+      const tail = mount(f.group, bolt, 0.142 * Math.sin(a), 0.796 + (j % 3) * 0.062, 0.142 * Math.cos(a));
+      tail.rotation.set(pi / 2 + 0.157 * Math.cos(a), -0.164 * Math.sin(a), j * 2);
+    }
+    brooch(f, edge, gem, 0, 0.007, -0.124, 0.067);
+    const q = mount(torso, f, -0.014, 1.509, -0.429);
+    q.rotation.set(-0.078, 0, 0.822);
+    return q;
+  }
+  // A nested astrolabe with two free axes. Along with the stone, each band
+  // moves as a rigid joint in the shared player skin, even in combat.
+  function staff(f, p) {
+    const { edge, steel, gem, panel } = p;
+    f.turn(
+      steel,
+      0,
+      0,
+      0,
+      [
+        [-0.958, 0.001],
+        [-0.849, 0.059],
+        [-0.782, 0.064],
+        [-0.72, 0.038],
+        [-0.416, 0.041],
+        [-0.234, 0.049],
+        [0.273, 0.057],
+        [0.521, 0.041],
+        [0.731, 0.057],
+        [0.811, 0.084],
+        [0.923, 0.117],
+        [0.946, 0.026],
+      ],
+      1,
+      11,
+    );
+    binding(f, p, 0, 0.469, 0.057, 15);
+    for (const d of both) {
+      for (const a of both) {
+        f.sweep(
+          edge,
+          [
+            [d * 0.041, -0.706, a * 0.016, 0.011],
+            [d * 0.031, -0.387, a * 0.029, 0.014],
+            [d * 0.055, -0.25, 0, 0.01],
+          ],
+          5,
+        );
+        f.sweep(
+          edge,
+          [
+            [d * 0.051, 0.237, 0, 0.013],
+            [d * 0.041, 0.479, a * 0.026, 0.012],
+            [d * 0.026, 0.649, a * 0.046, 0.014],
+            [0, 0.788, a * 0.078, 0.019],
+          ],
+          5,
+        );
+        f.sweep(
+          a < 0 ? edge : steel,
+          [
+            [d * 0.047, 0.677, a * 0.017, 0.029],
+            [d * 0.126, 0.803, a * 0.046, 0.046],
+            [d * 0.221, 0.868, a * 0.093, 0.021],
+            [d * 0.291, 0.989, a * 0.066, 0.001],
+          ],
+          7,
+        );
+      }
+      leaf(f, edge, panel, [0, -0.891, 0.018], [d * 0.045, -0.596, 0.028], 0.036, lit(gem));
+      leaf(f, edge, panel, [d * 0.019, 0.781, 0.083], [d * 0.194, 0.629, 0.021], 0.08, ivory);
+      leaf(f, steel, edge, [d * 0.055, 0.86, 0.111], [d * 0.212, 0.738, 0.046], 0.056, lit(gem));
+      leaf(f, edge, steel, [d * 0.071, 0.877, 0.079], [d * 0.276, 0.859, 0], 0.061, ivory);
+    }
+    for (const [y, r] of [
+      [-0.834, 0.063],
+      [-0.749, 0.064],
+      [-0.259, 0.073],
+      [0.258, 0.075],
+      [0.683, 0.061],
+      [0.746, 0.087],
+      [0.814, 0.101],
+      [0.896, 0.109],
+    ]) {
+      f.rod(edge, 0, y, 0, r * 2, 0.027, r * 2);
+      f.hoop(panel, 0, y + 0.02, 0, r, 0.008, pi * 0.5, 0, 0, 11);
+    }
+    const y = 1.214;
+    const gear = new Form(),
+      gemstone = new Form();
+    f.hoop(steel, 0, y, 0, 0.322, 0.039, 0, 0, 0, 40);
+    for (const d of both) f.hoop(edge, 0, y, d * 0.031, 0.32, 0.011, 0, 0, 0, 40);
+    for (let i = 0; i < 24; i++) {
+      const a = (i * tau) / 24,
+        x = Math.sin(a),
+        v = Math.cos(a);
+      f.box(edge, x * 0.329, y + v * 0.329, 0.022, 0.018, i % 3 ? 0.047 : 0.077, 0.068, 0, 0, -a);
+      if (i % 3) continue;
+      const span = i % 6 ? 0.429 : i === 0 ? 0.564 : 0.475;
+      leaf(f, edge, steel, [x * 0.304, y + v * 0.304, 0.004], [x * span, y + v * span, 0], 0.038, ivory);
+      brooch(f, edge, gem, x * 0.329, y + v * 0.329, 0.047, 0.034, 5);
+      if (v > 0 || !x || i === 12) continue;
+      const from = [0.33 * x, y + 0.33 * v, 0.012],
+        to = [x * 0.352, from[1] - 0.136, 0.018];
+      chain(f, edge, from, to, 0.001, 0.016, 6);
+      leaf(f, edge, lit(gem), to, [to[0], to[1] - 0.122, 0.018], 0.022);
+    }
+    f.rod(edge, 0, y, 0, 0.022, 0.592, 0.022);
+    gear.hoop(edge, 0, 0, 0, 0.242, 0.017, 0, 0, 0, 28);
+    gear.hoop(steel, 0, 0, 0, 0.269, 0.011, 0, 0, 0, 28);
+    gear.hoop(ivory, 0, 0, 0, 0.234, 0.009, 0.847, 0, 0, 28);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      gear.rock(i % 3 ? steel : lit(gem), 0.256 * Math.sin(a), 0.256 * Math.cos(a), 0, 0.035, 0.036, 0.033);
+    }
+    for (const d of both) {
+      gemstone.tip(lit(gem), 0, d * 0.081, 0, 0.217, 0.217, 0.217, d === 1 ? 0 : pi);
+      gemstone.hoop(edge, 0, d * 0.025, 0, 0.096, 0.012, pi / 2, 0, 0, 9);
+      gemstone.hoop(ivory, 0, d * 0.079, 0, 0.059, 0.008, pi / 2, 0, 0, 9);
+    }
+    gemstone.rock(lit(gem), 0, 0, 0, 0.237, 0.138, 0.252);
+    gemstone.glow(0, 0, 0, gem, 1.035, 0.852);
+    gemstone.glow(0, 0, 0.101, 0xffffff, 0.295, 0.773);
+    const ring = mount(f.group, gear, 0, y, 0);
+    ring.rotation.y = 0.903;
+    const star = mount(f.group, gemstone, 0, y, 0);
+    f.group.userData.orbit = { ring, star };
+    crest(f, steel, edge, gem, 0, 0.832, 0.064, 0.102, 7);
+    Art.attire.socketMarks(f, p, 0, 0.31, 0.061);
+  }
+  const v = new T.Vector3(),
+    elbow = new T.Vector3(),
+    axis = new T.Vector3(),
+    grip = new T.Vector3(),
+    orient = new T.Quaternion(),
+    inv = new T.Quaternion(),
+    hand = new T.Quaternion(),
+    ready = new T.Quaternion(),
+    euler = new T.Euler(),
+    nock = new T.Vector3(),
+    spot = new T.Vector3(),
+    pole = new T.Vector3();
+  // Solve the two links without stretching a hand to reach a desired point.
+  // Targets are relative to the actor. The shoulder offset and the elbow
+  // guide are expressed in chest coordinates before the solve.
+  function reach(arm, chest, dest, guide) {
+    const shoulder = arm.upper.position;
+    inv.copy(chest.quaternion).invert();
+    v.copy(dest).sub(chest.position).applyQuaternion(inv).sub(shoulder);
+    const distance = Math.min(0.842, Math.max(0.157, v.length()));
+    axis.copy(v).normalize();
+    const along = (0.416 * 0.416 - 0.428 * 0.428 + distance * distance) / (2 * distance);
+    elbow.copy(guide).applyQuaternion(inv);
+    elbow
+      .addScaledVector(axis, -elbow.dot(axis))
+      .normalize()
+      .multiplyScalar(Math.sqrt(Math.max(0, 0.416 * 0.416 - along * along)))
+      .addScaledVector(axis, along);
+    arm.upper.quaternion.setFromUnitVectors(down, v.copy(elbow).normalize());
+    v.copy(axis).multiplyScalar(distance).sub(elbow);
+    orient.copy(arm.upper.quaternion).invert();
+    arm.lower.quaternion.setFromUnitVectors(down, v.applyQuaternion(orient).normalize());
+    // Local orientation of a held implement relative to actor space.
+    hand.copy(chest.quaternion).multiply(arm.upper.quaternion).multiply(arm.lower.quaternion).invert();
+    grip
+      .copy(axis)
+      .multiplyScalar(distance)
+      .add(shoulder)
+      .applyQuaternion(chest.quaternion)
+      .add(chest.position);
+  }
+  function ease(t) {
+    const x = Math.min(1, Math.max(0, t));
+    return x * x * (3 - 2 * x);
+  }
+  function rig(upper, arms, p, studio) {
+    const [main, off] = arms,
+      weapon = main.weapon,
+      buckler = off.weapon;
+    const archery = p.skin === 3;
+    const orbit = weapon.userData.orbit;
+    let shaft, pack;
+    if (archery) {
+      off.lower.add(weapon);
+      const f = new Form();
+      arrow(f, p);
+      shaft = mount(weapon, f);
+      pack = quiver(upper, p);
+      buckler.scale.setScalar(0.649);
+    }
+    return (u, t, run, step, legs, body, head) => {
+      const phase = 1 - Math.max(0, u.swing / 0.32);
+      const act = u.showCut
+        ? {
+            held: phase < 0.57,
+            weight: phase / 0.561,
+            strike: phase >= 0.57 ? (1 - phase) / 0.43 : 0,
+            drawing: 0,
+            guard: 0,
+            recoil: 0,
+          }
+        : u.action;
+      const brace = act ? Math.max(ease(act.guard * 3.46), ease(act.recoil)) : 0;
+      const casting = u.cast > 0 && u.cast < 4;
+      const swing = casting ? 0 : Math.max(0, u.swing / 0.32);
+      const wind = act?.held ? ease(act.weight * 1.6) : 0;
+      const drawing = act?.held ? 0.39 + 0.61 * wind : act?.drawing ? ease(act.drawing * 1.21) : 0;
+      const recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;
+      const aim = Math.max(drawing, ease(recoil * 1.46)) * (1 - brace);
+      const spell = casting ? Math.sin(pi * Math.min(1, Math.max(0, u.swing / 0.32))) : 0;
+      const pace = run * (1 - aim);
+      const bounce = step * (1 - aim) * 0.109;
+      const sway = Math.sin(2.42 * t) * 0.012;
+      const push = Math.sin(pi * ease(1 - recoil));
+      const moving = u.dash > 0 ? 1 : 0;
+      upper.rotation.set(
+        0.018 + sway + pace * 0.108 + moving * 0.29 + aim * 0.027 - push * 0.041 + brace * 0.144,
+        (archery ? -0.217 : 0.078) +
+          (archery ? -0.837 : 0.581) * aim +
+          step * 0.113 * (1 - aim) -
+          brace * 0.643,
+        -bounce * 0.45 - 0.104 * aim,
+      );
+      head.rotation.y = -upper.rotation.y * (0.65 + 0.296 * aim) + sway;
+      head.rotation.x = -0.049 + aim * 0.051 + moving * 0.137;
+      body.position.y -= 0.07 * (brace + aim) + push * 0.023;
+      for (let i = 0; i < 2; i++) {
+        legs[i].thigh.rotation.x -= (brace + aim) * (i ? 0.379 : 0.068);
+        legs[i].shin.rotation.x += (brace + aim) * (i ? 0.524 : 0.249);
+      }
+      if (archery) {
+        const extension = Math.min(1, aim + spell * 0.312);
+        const pass = studio ? 0.697 : 0.508;
+        const x = 0.558 - extension * 0.781 - 0.269 * brace,
+          y = 1.161 + 0.495 * extension + bounce + 0.289 * brace;
+        const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
+        reach(off, upper, spot.set(x, y, z), pole.set(1, -0.56, -0.37));
+        ready.setFromEuler(
+          euler.set(
+            0.164 * (1 - extension) - 0.062 * push,
+            -0.586 * (1 - extension) + 0.74 * brace,
+            -0.365 + 0.291 * extension + brace * 0.923 + bounce,
+          ),
+        );
+        weapon.quaternion.copy(hand).multiply(ready);
+        const leftX = grip.x,
+          leftY = grip.y,
+          leftZ = grip.z;
+        // The buckler sits on the outside of the bow arm. On a parry
+        // the forearm comes across and presents its face to the attacker.
+        orient.setFromEuler(euler.set(-0.032, 1.293 - brace * 1.238, 0.074));
+        buckler.quaternion.copy(hand).multiply(orient);
+        buckler.position.copy(v.set(0.134, 0.053, -0.163).applyQuaternion(hand)).addScaledVector(down, 0.428);
+        nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
+        v.copy(nock).applyQuaternion(ready).add(grip);
+        const reachString = act?.held ? 1 : ease(drawing * 2);
+        const resting = spot.set(
+          -0.491 - 0.131 * brace,
+          1.169 + 0.274 * spell - bounce + 0.474 * aim,
+          0.526 + 0.241 * spell - 0.429 * aim,
+        );
+        resting.lerp(v, reachString);
+        reach(main, upper, resting, pole.set(-0.793, -0.604 + 0.813 * reachString, -1.04));
+        if (reachString > 0.001) {
+          // Blend into the actual draw hand, not an idealized location.
+          spot.set(leftX, leftY, leftZ);
+          v.copy(grip).sub(spot).applyQuaternion(inv.copy(ready).invert());
+          nock.lerp(v, reachString);
+        } else nock.set(0, 0, cordMarker[2]);
+        tension(weapon.userData.lines, nock);
+        shaft.position.copy(nock);
+        shaft.scale.setScalar(reachString > 0.024 ? 1 : 0.0001);
+        pack.rotation.z = 0.837 + bounce * 0.292;
+        return;
+      }
+      reach(
+        main,
+        upper,
+        spot.set(
+          -0.543 + 0.437 * aim,
+          1.194 + 0.33 * aim + spell * 0.241 - bounce + 0.224 * brace,
+          0.546 + 0.483 * aim + 0.151 * spell - 0.237 * brace,
+        ),
+        pole.set(-1, -0.469, -0.57),
+      );
+      orient.setFromEuler(
+        euler.set(
+          0.178 + 0.577 * spell + 1.219 * push + 0.324 * aim - 0.312 * wind,
+          0.087,
+          0.236 + 0.133 * brace + 0.112 * spell - 0.189 * aim,
+        ),
+      );
+      weapon.quaternion.copy(hand).multiply(orient);
+      const y = 1.195 + 0.287 * brace + 0.15 * aim + bounce + 0.367 * spell;
+      reach(
+        off,
+        upper,
+        spot.set(0.524 - 0.412 * brace + 0.181 * aim, y, 0.534 + 0.274 * brace - 0.193 * aim),
+        pole.set(0.573, -0.324, -1),
+      );
+      buckler.quaternion
+        .copy(hand)
+        .multiply(orient.setFromEuler(euler.set(-0.153, 0.471 - 0.464 * brace, 0.072 + 0.194 * aim)));
+      orbit.ring.rotation.y = 0.743 + t * 1.37 + wind * 2.15;
+      orbit.ring.rotation.x = Math.sin(1.45 * t) * 0.356 + wind * 0.36;
+      orbit.star.rotation.y = -t * 1.163;
+      orbit.star.scale.setScalar(1 + 0.056 * Math.sin(t * 3.5) + 0.37 * drawing);
+    };
+  }
+  return { bow, staff, rig };
+})();

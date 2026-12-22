@@ -52,7 +52,7 @@ Art.motion = (() => {
         l.shin.rotation.x += 0.412 * q;
       }
     }
-    if (u.action) technique(u.action, body, upper, head, legs, arms);
+    if (u.action && u.action.id < 3) technique(u.action, body, upper, head, legs, arms);
     if (m === rest && !(u.breach > 0)) return;
     const buckle = u.breach > 0 ? Math.min(1, u.breach * 2.5) * (p.boss ? 0.32 : 0.79) : 0;
     const { along, side, twist, k, collapse, fall, sink } = m;

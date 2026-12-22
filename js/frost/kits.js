@@ -22,7 +22,10 @@ const FrostKits = (() => {
       list(
         p.looks,
         A.slots.length,
-        (v) => list(v, 2, (n) => Number.isInteger(n)) && ok(v[0], 2) && ok(v[1], A.dyes.length - 1),
+        (v, i) =>
+          list(v, 2, (n) => Number.isInteger(n)) &&
+          ok(v[0], A.names[i].length - 1) &&
+          ok(v[1], A.dyes.length - 1),
       ) &&
       list(p.training, 4, (n) => ok(n, 198)) &&
       p.training.reduce((n, v) => n + v, 0) <= (s.level - 1) * 2 &&

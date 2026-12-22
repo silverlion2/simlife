@@ -51,7 +51,8 @@ FrostFX.blades = (() => {
       f = D.forms[p.id];
     const s = new Strokes(),
       c = f.color;
-    if (!p.id) {
+    if (p.id === 3) FrostFX.volley.fan(v, p, f);
+    else if (!p.id) {
       for (const d of [-1, 1]) {
         s.band(1, [[-1, c, 0.05], [-0.55, c, 0.038], [-0.12, c, 0.211], ...thin(c, 1.42)], (u, w) => [
           d * (1 + w),
@@ -65,15 +66,16 @@ FrostFX.blades = (() => {
         }
       }
     } else wheel(s, c, p.id === 1 ? 10 : 8);
-    show(v, s, 0, 0.092, 0, f.wind + 0.13, (m) => {
-      m.visible = a.held && a.serial === serial;
-      if (!m.visible) return;
-      const b = D.shape(g);
-      m.position.set(b.x, 0.092, b.z);
-      m.scale.set(b.r, 1, b.id ? b.r : b.length);
-      m.rotation.y = b.angle + (b.id === 1 ? 0.56 * b.charge : 0);
-      m.material.opacity = 0.4 + 0.54 * b.charge;
-    });
+    if (p.id !== 3)
+      show(v, s, 0, 0.092, 0, f.wind + 0.13, (m) => {
+        m.visible = a.held && a.serial === serial;
+        if (!m.visible) return;
+        const b = D.shape(g);
+        m.position.set(b.x, 0.092, b.z);
+        m.scale.set(b.r, 1, b.id ? b.r : b.length);
+        m.rotation.y = b.angle + (b.id === 1 ? 0.56 * b.charge : 0);
+        m.material.opacity = 0.4 + 0.54 * b.charge;
+      });
     const coil = new Strokes();
     for (let j = 0; j < 3; j++) {
       coil.band(
@@ -332,7 +334,7 @@ FrostFX.blades = (() => {
   function warArt(v, p) {
     if (!p.id) thrust(v, p);
     else if (p.id === 1) cyclone(v, p);
-    else hammer(v, p);
+    else if (p.id === 2) hammer(v, p);
     if (p.charge >= 0.999)
       v.text.push({
         x: v.game.h.x,

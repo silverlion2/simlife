@@ -75,7 +75,7 @@ test("every slot receives legal affixes at each tier with no duplicate stat, and
       const gear = { ...A.blank(slot), tier: i % 4 };
       g.roll(gear);
       assert(A.validItem(gear));
-      assert.equal(gear.imprint.skin >= 0 && gear.imprint.skin <= 2, true);
+      assert.equal(gear.imprint.skin >= 0 && gear.imprint.skin < A.names[slot].length, true);
       assert.equal(gear.imprint.mods.length >= gear.tier, true);
       for (const m of gear.imprint.mods) {
         assert(A.quality(m) >= A.quality(m, 0));

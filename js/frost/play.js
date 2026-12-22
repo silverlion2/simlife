@@ -282,10 +282,47 @@
           note(hz, hz * 0.943, p.strong ? 0.623 : 0.248, "sine", 0.073 / (1 + i * 0.61), 0.009 * i);
         note(185, 44, 0.208, "triangle", 0.103);
         break;
+      case "nock":
+        if (p.id === 3) {
+          music?.strike(8);
+          note(297, 686, 0.099, "triangle", 0.027);
+        } else note(582, 1251, 0.147, "sine", 0.037);
+        break;
+      case "loose":
+        music?.strike(p.id === 3 ? 9 : 10);
+        if (p.id === 3) {
+          const f = p.charged ? 208 : p.combo === 2 ? 247 : 326;
+          for (let j = 1; j <= 4; j++)
+            note(f * j, f * j * 0.841, 0.273 / j + 0.06, "triangle", 0.113 / j, 0.003 * j);
+          note(116, 52, 0.124, "sine", 0.097);
+        } else {
+          for (const [j, hz] of [522, 782, 1048].entries())
+            note(hz, hz * 0.526, 0.321, "sine", 0.077 / (1 + j), 0.014 * j);
+        }
+        break;
+      case "vortex":
+        music?.strike(11);
+        note(73, 218, 1.472, "triangle", 0.15);
+        note(147, 421, 1.471, "sine", 0.068);
+        break;
+      case "pulseStar":
+        if (!p.burst) {
+          note(106, 312, 0.257, "sine", 0.092);
+          break;
+        }
+        music?.strike(2);
+        note(244, 33, 0.518, "triangle", 0.192);
+        break;
+      case "starburst":
+        music?.strike(10);
+        note(1126, 148, 0.24, "sine", 0.072);
+        break;
       case "drawSteel":
-        note(107, 345, 0.23, "sine", 0.061);
+        if (p.id >= 3) music?.strike(p.id === 3 ? 8 : 10);
+        note(107, p.id === 4 ? 612 : 345, D.forms[p.id].wind * 0.741, "sine", 0.061);
         break;
       case "warArt":
+        if (p.id >= 3) break;
         music?.strike(p.id === 2 ? 2 : 0);
         note([823, 436, 165][p.id], 54, 0.291, "triangle", 0.106);
         note(114, 34, 0.479, "sine", 0.133, 0.037);
@@ -871,7 +908,7 @@
       case "manual":
         title(
           "操作指南",
-          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${["焰刃", "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。点击敌人自动追击，按住 ${hot(0)} 连斩。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
+          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
@@ -1986,9 +2023,17 @@
     for (let i = 0; i < 6; i++) {
       const b = $("#skill" + i);
       const branch = i < 4 && D.variant(s, i);
-      const name = branch ? branch[0] : skills[i].name;
+      const sk = D.skill(s, i, skills[i]);
+      const name = branch ? branch[0] : sk.name;
+      if (!i) {
+        const id = D.weapon(s) >= 3 ? A.portrait(s.equip[0], s.tide) : -1;
+        if (String(id) !== b.dataset.weapon) {
+          b.dataset.weapon = String(id);
+          b.querySelector("i").outerHTML = id < 0 ? icon(1) : FrostArmory.icon(s.equip[0], s.tide);
+        }
+      }
       b.querySelector("kbd").dataset.label = name;
-      b.setAttribute("aria-label", branch ? skills[i].name + " · " + name : name);
+      b.setAttribute("aria-label", branch ? sk.name + " · " + name : name);
       b.querySelector("span").textContent = h.cd[i] > 0 ? h.cd[i].toFixed(1) : "";
       b.style.filter = h.mp < skills[i].cost ? "saturate(.15) brightness(.65)" : "";
     }
@@ -2033,7 +2078,7 @@
     PC.labels(pc, el.hud);
     $("#skills").addEventListener("pointerover", (e) => {
       const index = Number(e.target.closest("button")?.dataset.skill),
-        skill = skills[index],
+        skill = D.skill(s, index, skills[index]),
         branch = index < 4 && D.variant(s, index);
       if (skill && e.pointerType !== "touch") {
         el.tip.hidden = false;
@@ -2043,7 +2088,7 @@
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
   }
   function cast(i) {
-    if (!screen && !view.build) game.use(i);
+    if (!screen && !view.build) game.use(i, i === 0 && D.weapon(s) >= 3 ? cursorPoint() : null);
   }
   function escape() {
     if (game.result) return;
@@ -2457,7 +2502,7 @@
       let remaining = view.consume(dt);
       if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
       while (remaining > 0) {
-        if (keys.has("KeyJ") || held === 0) game.use(0);
+        if (keys.has("KeyJ") || held === 0) cast(0);
         const step = Math.min(0.025, remaining);
         game.step(step);
         remaining -= step;
@@ -2557,7 +2602,7 @@
       <section>
         <h2>暮星　·　Lv.${pending.level}</h2>
         <p class="elite-line">潮刃 Lv.${t.crest}　·　灯塔 Lv.${t.tower}　·　海龙 ${t.kills} 胜</p>
-        <p>按住焰刃（${hot(0)}）连斩，第三击释放潮汐斩。「地火余烬」让天陨（${hot(2)}）再次爆发。</p>
+        <p>按住 ${hot(0)} 连续普攻，第三击释放潮汐斩。「地火余烬」让天陨（${hot(2)}）再次爆发。</p>
         <p>海峡小队每胜一场，刷新 36 点秘境护盾。点「无尽试炼」或按 H 挑战海龙。</p>
         <hr>
         <small>确认后将替换当前 Lv.${s.level} 的体验进度，保留一份切换前的本地备份。可在「存档管理」撤回。正式角色不受影响。</small>

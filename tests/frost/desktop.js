@@ -117,6 +117,8 @@ async function play() {
     };
     await page.goto(origin);
     await ready();
+    const marksman = () => require("./marksman").marksman({ page, ready, enter, press, save, check });
+    if (process.argv.includes("--marksman")) return await marksman();
     if (process.argv.includes("--street"))
       return await require("./street").street({ page, dir, ready, press, save, errors });
     await enter("$i", "tab:0", "outfit:0", "form:2", "finish:6");
@@ -325,6 +327,7 @@ async function play() {
     assert.deepEqual(errors, []);
     console.log("PASS voyage atlas, nine rooms, supply usage, independent idle income and reload");
     await require("./street").street({ page, dir, ready, press, save, errors });
+    await marksman();
   } catch (e) {
     console.error("Last command", last, errors);
     await page?.screenshot({ path: path.join(dir, "error.png"), timeout: 10000 }).catch(() => {});
