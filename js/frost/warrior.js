@@ -548,7 +548,8 @@ Art.warrior = (() => {
     f.glow(0, 1.28, 0, p.gem, 1.22, 0.89);
   }
   // Shields use the same motifs as the tiled emblems at the center of each hall.
-  function roundShield(f, { edge, steel, gem, cloth }) {
+  function roundShield(f, p) {
+    const { edge, steel, gem, cloth } = p;
     const pt = (i, r, z) => [r * Math.cos((tau * i) / 18), r * Math.sin((tau * i) / 18), z];
     for (let i = 0; i < 18; i++) {
       const a = pt(i, 0.389, 0.126),
@@ -557,6 +558,11 @@ Art.warrior = (() => {
       f.face(steel, [a, b, pt(i + 1, 0.386, -0.02), pt(i, 0.386, -0.02)]);
       if (i % 2 === 0) f.rock(edge, ...pt(i, 0.322, 0.144), 0.048, 0.048, 0.038);
     }
+    Art.craft.lining(
+      f,
+      p,
+      Array.from({ length: 18 }, (_, i) => pt(i, 0.386, -0.02)),
+    );
     f.hoop(edge, 0, 0, 0.125, 0.391, 0.029, 0, 0, 0, 18);
     f.hoop(edge, 0, 0, 0.186, 0.174, 0.021, 0, 0, 0, 16);
     f.rock(steel, 0, 0, 0.176, 0.298, 0.277, 0.207);
@@ -582,7 +588,8 @@ Art.warrior = (() => {
       );
     }
   }
-  function heater(f, { edge, steel, gem, boss }) {
+  function heater(f, p) {
+    const { edge, steel, gem, boss } = p;
     const wide = boss ? 0.427 : 0.341,
       tall = boss ? 0.63 : 0.518;
     const pts = [
@@ -597,6 +604,11 @@ Art.warrior = (() => {
       [-1, 0.82],
     ];
     const v = ([x, y], u, z) => [wide * x * u, tall * y * u, z - 0.114 * Math.abs(x) * u];
+    Art.craft.lining(
+      f,
+      p,
+      pts.map((q) => v(q, 1, 0.041)),
+    );
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length];
@@ -949,6 +961,11 @@ Art.warrior = (() => {
       [-0.31, -0.1],
     ];
     const vert = ([x, y], k) => [x * k, y * k, 0.06 + (1 - k) * 0.185];
+    Art.craft.lining(
+      f,
+      p,
+      outline.map(([x, y]) => [x, y, -0.026]),
+    );
     for (let i = 0; i < 8; i++) {
       const a = outline[i],
         b = outline[(i + 1) % 8];
@@ -2353,7 +2370,17 @@ Art.warrior = (() => {
       if (hero && kit[0].skin === 3) {
         arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
       } else {
-        for (const arm of arms) arm.fist.quaternion.copy(arm.weapon.quaternion);
+        for (const arm of arms) {
+          arm.fist.quaternion.copy(arm.weapon.quaternion);
+          if (arm.hasShield && !p.vault) {
+            // Rotate around the centre of the wrapped grip, rather than
+            // rotating the plate through the fingers during a block.
+            arm.weapon.position
+              .set(0, 0, Art.craft.gripDepth)
+              .applyQuaternion(arm.weapon.quaternion)
+              .add(arm.fist.position);
+          }
+        }
       }
       armorMotion?.(unit, t);
       sails?.(t, run);

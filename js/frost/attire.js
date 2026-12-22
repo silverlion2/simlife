@@ -297,13 +297,17 @@ Art.attire = (() => {
         [0.946, 0.819, 0.13, 0.129, steel],
         [0.819, 0.786, 0.129, 0.152, edge],
         [0.786, 0, 0.152, 0.206, panel],
-        [1, 0, -0.037, 0.011, leather],
       ]) {
         f.face(mat, [corner(j, r, z), corner(j + 1, r, z), corner(j + 1, s, q), corner(j, s, q)]);
       }
       f.rock(edge, ...corner(j, 0.895, 0.132), 0.036, 0.037, 0.033);
       if (tower || j % 2 === 0) f.rock(lit(gem), ...corner(j, 0.893, 0.149), 0.017, 0.018, 0.012);
     }
+    Art.craft.lining(
+      f,
+      p,
+      Array.from({ length: sides }, (_, j) => corner(j, 1, -0.037)),
+    );
     f.hoop(edge, 0, 0, 0.208, 0.173, 0.022);
     if (tower) {
       for (const d of both) {

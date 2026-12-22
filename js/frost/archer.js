@@ -491,7 +491,10 @@ Art.longarms = (() => {
         // the forearm comes across and presents its face to the attacker.
         orient.setFromEuler(euler.set(-0.032, 1.293 - brace * 1.238, 0.074));
         buckler.quaternion.copy(hand).multiply(orient);
-        buckler.position.copy(v.set(0.134, 0.053, -0.163).applyQuaternion(hand)).addScaledVector(down, 0.428);
+        buckler.position
+          .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
+          .addScaledVector(down, 0.428)
+          .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
         nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
