@@ -3,7 +3,7 @@
 Art.warrior = (() => {
   const { T, pi, tau, Form, lit, alloy } = Art;
   const black = 0x141520,
-    leather = 0x422721,
+    leather = Art.hide(0x422721),
     link = alloy(0x40404a);
   const silk = new Map();
   // The same broken sun appears in the harbor mosaic and the knight's embroidered mantle.
@@ -1697,8 +1697,8 @@ Art.warrior = (() => {
     const plated = p.hero || p.boss || p.elite;
     const metal = p.steel,
       edge = p.edge;
-    const padding = p.hero ? 0x412526 : p.mage ? 0x291921 : 0x38271d;
-    const skin = p.hero ? 0x765143 : p.mage ? 0x55424a : 0x735543;
+    const padding = Art.hide(p.hero ? 0x412526 : p.mage ? 0x291921 : 0x38271d);
+    const skin = Art.hide(p.hero ? 0x765143 : p.mage ? 0x55424a : 0x735543);
     f.rock(padding, d * 0.068, -0.003, -0.014, 0.119, 0.221, 0.156);
     f.rock(padding, 0, 0, -0.056, 0.169, 0.214, 0.11);
     if (plated) {

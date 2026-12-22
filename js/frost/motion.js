@@ -34,6 +34,17 @@ Art.motion = (() => {
       sink: smooth((fall - 0.715) / 0.29),
     };
   }
+  // Breach outlasts the interruption. Travel with the initial shove,
+  // brace at the end of the skid, then recover before acting again.
+  // Mannequins can pass just the desired bend in breach.
+  function stagger(u) {
+    if (!(u.breach > 0) || u.fall) return 0;
+    if (u.staggered == null) return smooth(u.breach * 2.88);
+    const lift = smooth((0.51 - u.staggered) / 0.124);
+    const brace = smooth(u.staggered / 0.19);
+    const exposed = 0.133 * smooth(u.breach / 0.31);
+    return exposed + (1 - exposed) * lift * brace;
+  }
   function person(actor, u, body, upper, head, legs, arms, p) {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
@@ -54,7 +65,7 @@ Art.motion = (() => {
     }
     if (u.action && u.action.id < 3) technique(u.action, body, upper, head, legs, arms);
     if (m === rest && !(u.breach > 0)) return;
-    const buckle = u.breach > 0 ? Math.min(1, u.breach * 2.5) * (p.boss ? 0.32 : 0.79) : 0;
+    const buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
     const { along, side, twist, k, collapse, fall, sink } = m;
     upper.rotation.x += along * 0.214 + buckle * 0.484;
     upper.rotation.z += -side * 0.341 + twist * 0.101 + buckle * 0.105;
@@ -195,5 +206,5 @@ Art.motion = (() => {
       .multiply(orient);
     arm.weapon.quaternion.slerp(correction, push);
   }
-  return { sample, person, arc };
+  return { sample, person, arc, stagger };
 })();

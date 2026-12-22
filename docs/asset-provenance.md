@@ -6,6 +6,8 @@ The resource icons and panel inlays are original inline SVG symbols in `index.ht
 
 The original compass on the application icon is in `build/frost.svg`. Run `npm run build:frost:icon` to render `build/frost.ico` and `assets/frost/compass.png` from it.
 
+The wolves' coats, feather barbs, horn rings and hide grain are original procedural materials. The renderer packs four seeded height fields into a single mipmapped texture. No network fetch or third-party texture is involved.
+
 The 3072 × 2176 transparent atlas in `assets/frost/quarry.png` is rendered entirely from the original wolf, automaton, owl and crab models. `npm run build:frost:quarry` bakes 64 poses and checks the opaque bounds and coverage in each cell. The expedition and bounty screens use the same atlas.
 
 The 1824 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered from the game's twelve 3D fittings. Run `npm run build:frost:items` to regenerate the 532 thumbnails for the five weapons and three designs per other slot, four base tiers, seven additional dye schemes and three tidal colors. The workbench uses Playwright and the same WebGL equipment meshes as the player. Socket contents and upgrade markers are drawn separately.

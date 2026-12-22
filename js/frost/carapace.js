@@ -1581,7 +1581,7 @@ Art.carapace = (() => {
       const frac = u.aim && !m.fall ? clamp(1 - u.aim.t / u.aim.max) : 0;
       const pulse = sin(frac * pi * 0.51);
       const bite = sin(pi * Math.pow(clamp((u.swing || 0) / 0.53), 2.91));
-      const crack = clamp((u.breach || 0) * 2.714);
+      const crack = Art.motion.stagger(u);
       const running = !!(u.walk !== step && !(u.stun > 0) && !u.fall);
       speed += (Number(running) - speed) * (1 - Math.exp(-23 * clamp(t - time, 0, 0.105)));
       time = t;

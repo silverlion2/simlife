@@ -166,7 +166,16 @@ const Art = (() => {
   const engraved = keep(metal.clone()),
     mail = keep(metal.clone()),
     enamel = keep(metal.clone()),
-    skinTone = keep(surface.clone());
+    skinTone = keep(surface.clone()),
+    wool = keep(surface.clone()),
+    feather = keep(surface.clone()),
+    keratin = keep(surface.clone()),
+    leather = keep(surface.clone());
+  const strand = new Set([wool, feather, keratin, leather]);
+  const pelt = (tint) => ({ material: wool, tint });
+  const quill = (tint) => ({ material: feather, tint });
+  const horn = (tint) => ({ material: keratin, tint });
+  const hide = (tint) => ({ material: leather, tint });
   function complexion(tint) {
     return { material: skinTone, tint };
   }
@@ -247,6 +256,12 @@ const Art = (() => {
     mesh(g, paint, x, y, z, w = 1, h = 1, d = 1, rx = 0, ry = 0, rz = 0) {
       const b = this.start(paint),
         base = b.p.length / 3;
+      // Keep the density of hairs consistent between the long back,
+      // muzzle and toes. Integer wraps keep the back seam closed.
+      if (paint.material === wool && g === forms.orb) {
+        this.su = Math.max(1, Math.round(Math.max(w, d) * 6.25));
+        this.sv = Math.max(0.62, h * 3.16);
+      }
       if (rx?.isQuaternion) rot.copy(rx);
       else rot.setFromEuler(angles.set(rx, ry, rz));
       matrix.compose(pos.set(x, y, z), rot, size.set(w, h, d));
@@ -331,6 +346,9 @@ const Art = (() => {
     sweep(paint, path, sides = 7) {
       const b = this.start(paint),
         base = b.p.length / 3;
+      if (paint.material === wool) {
+        this.su = Math.max(1, Math.round(path[0][3] * 15));
+      }
       const axis = new T.Vector3(),
         u = new T.Vector3(),
         v = new T.Vector3();
@@ -378,7 +396,7 @@ const Art = (() => {
         g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3));
         g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3));
         g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3));
-        if (mat.map) g.setAttribute("uv", new T.Float32BufferAttribute(b.uv, 2));
+        if (mat.map || strand.has(mat)) g.setAttribute("uv", new T.Float32BufferAttribute(b.uv, 2));
         g.setIndex(b.idx);
         const m = new T.Mesh(g, mat);
         m.castShadow = m.receiveShadow = mat !== luminous && mat !== spill;
@@ -418,10 +436,103 @@ const Art = (() => {
   }
   // Rigid skinning. A part keeps its local rest pose and its joint, but shares one indexed
   // draw with the other armour plates. No per-bone material or shadow passes are necessary.
+  // Each channel is a height field. Keep the animal coats, fletching,
+  // growth rings and leather together, including one shared mip pyramid.
+  function finishingMap() {
+    const width = 256,
+      rand = random(85203);
+    const grain = Float32Array.from({ length: width * width }, () => rand() * 2 - 1);
+    const pixels = new Uint8ClampedArray(width * width * 4);
+    const mix = (a, b, k) => a + (b - a) * k;
+    const sample = (i, j, cols, rows) =>
+      grain[(((j % rows) + rows) % rows) * width + (((i % cols) + cols) % cols)];
+    const smooth = (t) => t * t * (3 - 2 * t);
+    function noise(x, y, cols, rows) {
+      const u = cols * x,
+        v = rows * y;
+      const i = Math.floor(u),
+        j = Math.floor(v),
+        a = smooth(u - i),
+        b = smooth(v - j);
+      return mix(
+        mix(sample(i, j, cols, rows), sample(i + 1, j, cols, rows), a),
+        mix(sample(i, j + 1, cols, rows), sample(i + 1, j + 1, cols, rows), a),
+        b,
+      );
+    }
+    for (let y = 0; y < width; y++)
+      for (let x = 0; x < width; x++) {
+        const index = y * width + x,
+          u = (x + 0.5) / width,
+          v = (y + 0.5) / width;
+        const broad = noise(u, v, 9, 6),
+          flint = grain[index];
+        // A kink travels along a lock, independent of the motion of its joint.
+        const tuft = u + 0.025 * broad + 0.014 * noise(u, v, 15, 4);
+        const hair = noise(tuft, v, 192, 13),
+          plume = noise(tuft, v, 79, 5);
+        pixels[index * 4] = 126 + 89 * hair + 55 * plume + 42 * noise(tuft, v, 26, 7) + 11 * flint;
+        // Barbs grow to either side of the shaft. Short breaks and the
+        // darker secondary bands are visible in an owl's spread wing.
+        const h = Math.abs(u - 0.5),
+          rib = v - 0.562 * h + 0.108 * h * h + 0.006 * broad;
+        const barbs = noise(u, rib, 6, 168);
+        const spots = noise(u, rib, 7, 20);
+        const bars = Math.cos(tau * (v * 3.0 - h * 0.97));
+        pixels[index * 4 + 1] =
+          133 +
+          54 * barbs +
+          30 * spots +
+          26 * bars -
+          52 * Math.max(0, bars) ** 5 +
+          99 * (1 - smooth(Math.min(1, h * 55))) +
+          8 * flint;
+        const ring = v + 0.021 * noise(u, v, 4, 4) + 0.009 * broad;
+        pixels[index * 4 + 2] =
+          131 +
+          27 * noise(u, ring, 68, 3) +
+          47 * noise(u, ring, 2, 62) +
+          22 * Math.sin(tau * 18 * ring) +
+          15 * flint;
+        pixels[index * 4 + 3] =
+          131 +
+          19 * broad +
+          42 * noise(u, v, 46, 41) +
+          42 * noise(u, v, 92, 117) +
+          22 * flint -
+          55 * Math.max(0, noise(u, v, 99, 78)) ** 3;
+      }
+    const t = new T.DataTexture(new Uint8Array(pixels.buffer), width, width);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.magFilter = T.LinearFilter;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
+  const fibres = finishingMap();
+  // Values below -1.5 carry a parametric coordinate in the existing rest
+  // stream. The CPU animation path and all other shaders stay unchanged.
+  const organic = `
+    uniform sampler2D fibres;
+    float growth(float kind,vec2 coord){
+      vec4 detail=texture2D(fibres,coord);
+      float h=kind< -4.5?detail.a:kind< -3.5?detail.b:kind< -2.5?detail.g:detail.r;
+      return (h-.5)*(1.-smoothstep(.058,.38,length(fwidth(coord))));
+    }
+    vec3 scatter(vec3 base, float kind, float profile, float facing){
+      float rim=pow(1.-clamp(abs(facing),0.,1.),2.);
+      if(kind< -4.5) return base*(.94+.96*profile)+vec3(.052,.04,.029)*rim;
+      if(kind< -3.5) return base*(.96+.87*profile)+vec3(.131,.096,.058)*rim;
+      vec3 edge=kind< -2.5?vec3(.088,.168,.21):vec3(.14,.112,.082);
+      return base*max(.16,.991+profile*1.51)+edge*rim*(.67+profile);
+    }
+  `;
   const armour = keep(
     new T.MeshPhongMaterial({ vertexColors: true, specular: 0x807166, shininess: 36, side: T.DoubleSide }),
   );
   armour.onBeforeCompile = (shader) => {
+    shader.uniforms.fibres = { value: fibres };
     shader.uniforms.etchedSurface = { value: maps[0] };
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
@@ -431,6 +542,7 @@ const Art = (() => {
         "#include <begin_vertex>\n vFinish = finish; vPlate=rest;",
       );
     shader.fragmentShader =
+      organic +
       "uniform sampler2D etchedSurface,chasing; varying float vFinish; varying vec3 vPlate;\n" +
       shader.fragmentShader
         .replace(
@@ -452,7 +564,9 @@ const Art = (() => {
         float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
         float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
-        if(vFinish<-.5)diffuseColor.rgb*=1.+.035*metalDepth;
+        float coatHeight=0.;
+        if(vFinish< -1.5)coatHeight=growth(vFinish,castAt.xy);
+        else if(vFinish<-.5)diffuseColor.rgb*=1.+.035*metalDepth;
         else if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
         // Project cylindrical armour in the local rest pose so the central vine
@@ -492,17 +606,19 @@ const Art = (() => {
           #include <normal_fragment_maps>
           vec2 scratches=vec2(dFdx(metalDepth),dFdy(metalDepth));
           if(vFinish>-.5&&vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
+          if(vFinish< -1.5)normal=normalize(normal+vec3(dFdx(coatHeight),dFdy(coatHeight),0.)*.312);
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
         )
         .replace(
           "#include <specularmap_fragment>",
-          "#include <specularmap_fragment>\n specularStrength = vFinish > 0.5 ? 0.63 : 0.06;",
+          "#include <specularmap_fragment>\n specularStrength = vFinish > 0.5 ? 0.63 : (vFinish< -3.5 ? .22 : .06);",
         )
         .replace(
           "#include <opaque_fragment>",
           `
-      if(vFinish<-.5){
+      if(vFinish< -1.5)outgoingLight=scatter(outgoingLight,vFinish,coatHeight,dot(normal,normalize(vViewPosition)));
+      else if(vFinish<-.5){
         // Warm bounce on skin, with no woven thread or metallic highlights.
         float softRim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
         outgoingLight+=diffuseColor.rgb*vec3(.087,.051,.034)*(.67+softRim);
@@ -573,7 +689,7 @@ const Art = (() => {
   // Grain stays in the local coordinates of each part, independent of its pose.
   const tempered = keep(
     new T.ShaderMaterial({
-      uniforms: { chasing: { value: maps[3] } },
+      uniforms: { chasing: { value: maps[3] }, fibres: { value: fibres } },
       vertexColors: true,
       side: T.DoubleSide,
       vertexShader: `
@@ -591,7 +707,9 @@ const Art = (() => {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }
     `,
-      fragmentShader: `
+      fragmentShader:
+        organic +
+        `
       varying vec3 nView;
       varying vec3 grainAt;
       varying vec3 base;
@@ -606,7 +724,8 @@ const Art = (() => {
         float side=max(0.,dot(n,blue));
         vec3 env=vec3(.242,.265,.33)+upper*vec3(1.14,.944,.75)+side*vec3(.48,.67,.97);
         vec3 result=base*env;
-        if(layer>1.5)result=base;
+        if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy),n.z);
+        else if(layer>1.5)result=base;
         else if(layer>.5){
           vec3 r=reflect(vec3(0.,0.,-1.),n);
           float horizon=smoothstep(-.21,.12,r.y);
@@ -644,7 +763,12 @@ const Art = (() => {
     }),
   );
   function articulate(actor, studio, skin = null) {
-    const materials = [surface, metal, luminous, ...(skin?.materials ?? [engraved, mail, enamel, skinTone])];
+    const materials = [
+      surface,
+      metal,
+      luminous,
+      ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather]),
+    ];
     const uvs = [];
     const parts = [],
       colors = [],
@@ -663,9 +787,16 @@ const Art = (() => {
       }
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
-      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1][kind];
+      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5][kind];
       for (let i = 0; i < position.count; i++) finish.push(treatment);
-      parts.push({ joint: o.parent, offset, p: position.array, n: normal.array, mesh: o });
+      parts.push({
+        joint: o.parent,
+        offset,
+        p: position.array,
+        n: normal.array,
+        uv: treatment < -1.5 ? geom.attributes.uv.array : null,
+        mesh: o,
+      });
     });
     for (const part of parts) {
       part.mesh.removeFromParent();
@@ -684,7 +815,18 @@ const Art = (() => {
       geom.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
     } else {
       const rest = new Float32Array(colors.length);
-      for (const part of parts) rest.set(part.p, part.offset);
+      for (const part of parts) {
+        const off = part.offset;
+        if (finish[off / 3] >= -1.5) rest.set(part.p, off);
+        else {
+          const a = part.uv;
+          for (let j = 0, k = off; j < a.length; j += 2, k += 3) {
+            rest[k] = a[j];
+            rest[k + 1] = a[j + 1];
+          }
+          part.uv = null;
+        }
+      }
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
     }
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
@@ -785,6 +927,10 @@ const Art = (() => {
     tile,
     chased,
     complexion,
+    pelt,
+    quill,
+    horn,
+    hide,
     links,
     lacquer,
     leaf,

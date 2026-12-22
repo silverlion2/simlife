@@ -99,8 +99,8 @@ Art.craft = (() => {
     const iron = alloy(0x382d2b),
       clasp = alloy(0x90603b),
       fine = alloy(0xd7ae72);
-    const wrap = 0x3b231f,
-      buff = 0x89563a,
+    const wrap = Art.hide(0x3b231f),
+      buff = Art.hide(0x89563a),
       raw = 0xb18358;
     const n = rim.length;
     const sample = (i, r, shift) => {
@@ -108,7 +108,7 @@ Art.craft = (() => {
       return [x * r, y * r, z * r + 0.009 * (1 - r) + shift];
     };
     for (let i = 0; i < n; i++) {
-      const hide = i % 2 ? 0x53291d : 0x673625;
+      const hide = Art.hide(i % 2 ? 0x53291d : 0x673625);
       for (const [r, s, z, q, mat] of [
         [1, 0.949, 0, -0.022, steel],
         [0.949, 0.882, -0.022, -0.022, iron],

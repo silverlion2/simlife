@@ -208,7 +208,10 @@ const FrostCodex = (() => {
               },
             };
           }
-          if (t >= 0.47) base.breach = Math.max(0, 0.88 - t) * 1.731;
+          if (t >= 0.47) {
+            base.breach = Math.max(0, 0.95 - t) * 2.21;
+            if (!boss) base.staggered = Math.max(0, 0.51 - (t - 0.47) * 1.32);
+          }
         } else {
           if (t < 0.438) {
             const k = 1 - t / 0.438;
