@@ -148,3 +148,7 @@ The separate desktop controller owns transient map selection, overlay choice and
 ### Combat inputs and drills
 
 World owns defense, held actions, charge release, area effects and practice targets. The view samples their timing. Each telegraph uses the same direction and reach as damage resolution. Suppress attack input when a dialog opens or focus leaves the window. Defeat and victory cannot occur in practice. Training uses the character's equipment, a separate short-lived score and the live expedition clock. It does not clone a new campaign or write any practice kills into the original save.
+
+### Keyboard and mouse
+
+Keep desktop controls in a local preference record independent of saves. Validate every binding and reserve interface shortcuts. Match physical key codes to actions before entering the existing input path. Resolve duplicate assignments as reversible swaps. Use the same lookup for combat labels and help. Keep practice, modifiers, focus and the charge button transient. Fullscreen requires a real user gesture and may be refused by a host.

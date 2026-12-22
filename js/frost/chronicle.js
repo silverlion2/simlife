@@ -264,7 +264,7 @@ const FrostChronicle = (() => {
       <div class="tide-ledger"><div class="tabs hulls">${stages}</div>
        <h3>帆色与纹章</h3><div class="dye-list">${choices}</div><div class="tabs">${crests}</div>
        <div class="signal-copy"><small>${crewText(g, Frost.route(s), level)}</small>
-       <small>进场即可按 X 支援。横版小队每胜 ${level === 3 ? 1 : 2} 场补满一次，换路线可更换支援。</small></div>
+       <small>进场即可按 <span data-keycap="8">X</span> 支援。横版小队每胜 ${level === 3 ? 1 : 2} 场补满一次，换路线可更换支援。</small></div>
        ${cost}${upgrade}${actions}
        <div class="pair">${btn("atlas", "航海图")}${btn("party", "远征路线")}</div>
       </div></div>`,

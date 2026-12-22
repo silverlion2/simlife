@@ -117,6 +117,7 @@ const FrostFencing = (() => {
     recoil: 0,
     defense: 0,
     parried: 0,
+    aim: /** @type {{x:number,z:number}|null} */ (null),
     held: false,
     serial: 0,
     elapsed: 0,
@@ -188,6 +189,7 @@ const FrostFencing = (() => {
       g.say("战意不足 · 斩击命中或架挡来积攒");
       return false;
     }
+    a.aim = point;
     a.held = true;
     a.elapsed = 0;
     a.serial++;
@@ -199,6 +201,7 @@ const FrostFencing = (() => {
   }
   function cancel(g) {
     g.art.held = false;
+    g.art.aim = null;
     g.art.elapsed = 0;
   }
   const amount = (g) => Math.min(1, g.art.elapsed / forms[weapon(g.s)].wind);
@@ -352,7 +355,7 @@ const FrostFencing = (() => {
     if (!a.ice) a.barrier = 0;
     if (a.held) {
       a.elapsed += dt;
-      if (g.move.x || g.move.z) h.angle = direction(g, null);
+      if (a.aim || g.move.x || g.move.z) h.angle = direction(g, a.aim);
       if (amount(g) === 1) release(g);
     }
     for (const e of g.enemies) if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);

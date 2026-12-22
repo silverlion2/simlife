@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/guild.css" />
     <link rel="stylesheet" href="css/camp.css" />
     <link rel="stylesheet" href="css/school.css" />
+    <link rel="stylesheet" href="css/desktop.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -167,12 +168,14 @@
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
         <button id="return" data-go="leave" hidden>返回霜港　T</button>
         <button id="routeChart" data-go="rooms" hidden>遗迹地图 <kbd>M</kbd></button>
-        <button id="signal" data-act="signal" hidden><kbd>X</kbd><b></b><small></small><i></i></button>
+        <button id="signal" data-act="signal" hidden><kbd data-keycap="8">X</kbd><b></b><small></small><i></i></button>
         <span id="riposte" hidden>反击</span>
+        <span id="perfReadout" hidden></span>
+        <section id="focusFoe" aria-label="目标情报" hidden><b></b><span></span><small></small><div><i></i></div></section>
         <section id="drillScore" aria-label="对练记录" hidden>
           <strong></strong><b></b>
           <dl></dl>
-          <button data-act="practiceReset">重新对练 <kbd>Z</kbd></button>
+          <button data-act="practiceReset">重新对练 <kbd data-keycap="9">Z</kbd></button>
           <button data-go="leave">结束 <kbd>T</kbd></button>
         </section>
         <button id="expedition" data-go="party">
@@ -187,9 +190,9 @@
         </button>
         <section id="actions">
           <div id="martial" hidden>
-            <button id="brace" data-steel="guard" title="举盾架挡，前 0.18 秒成功可反击"><kbd>Shift</kbd> <b>架挡</b> <span></span></button>
+            <button id="brace" data-steel="guard" title="举盾架挡，前 0.18 秒成功可反击"><kbd data-keycap="6">Shift</kbd> <b>架挡</b> <span></span></button>
             <div id="fervor"><i></i><b></b></div>
-            <button id="wind" data-steel="wind"><kbd>L</kbd> <b></b> <span></span></button>
+            <button id="wind" data-steel="wind"><kbd data-keycap="7">L</kbd> <b></b> <span></span></button>
           </div>
           <div id="skills"></div>
           <div id="xp"><i></i></div>
@@ -306,6 +309,7 @@
     <script src="js/frost/guild.js"></script>
     <script src="js/frost/camp.js"></script>
     <script src="js/frost/school.js"></script>
+    <script src="js/frost/desktop.js"></script>
     <script src="js/frost/loot.js"></script>
     <script src="js/frost/armory.js"></script>
     <script src="js/frost/music.js"></script>

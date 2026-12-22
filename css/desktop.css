@@ -1,0 +1,203 @@
+/* Local keyboard profile and optional combat readouts. */
+#window[data-page="controls"] {
+  width: min(939px, 94vw);
+}
+.pc-panel {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: linear-gradient(116deg, #14202b91, #0b0f17c7);
+  border-block: 1px solid #99774580;
+  padding: 17px 19px;
+  gap: 23px;
+}
+.pc-side {
+  border-left: 1px solid #a3895666;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+}
+.pc-shortcuts > section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+#content .pc-panel h3 {
+  font-size: 16px;
+  margin: 0 0 6px;
+  color: var(--gold);
+}
+#content .pc-panel button {
+  font-size: 14px;
+  padding: 6px 11px;
+}
+.pc-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+#content .pc-keys button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 7px 6px 11px;
+  border-color: #8066449d;
+  background: linear-gradient(115deg, #252d34, #151824);
+  text-align: left;
+  color: #e1daca;
+}
+#content .pc-keys button:is(.active, :hover) {
+  border-color: var(--gold);
+}
+#content .pc-keys button.active {
+  background: linear-gradient(110deg, #73331a, #432d20);
+}
+.pc-keys kbd {
+  min-width: 46px;
+  line-height: 22px;
+  text-align: center;
+  border: 1px solid #93805b;
+  border-radius: 3px;
+  background: linear-gradient(#2d3034, #0c121b);
+  font:
+    600 14px/1.66 Georgia,
+    var(--serif);
+  color: #ffd691;
+}
+.pc-options {
+  display: flex;
+  gap: 4px;
+}
+#content .pc-options button {
+  flex: 1;
+  padding: 5px 1px;
+  white-space: nowrap;
+}
+#content .pc-shortcuts p {
+  margin: 13px 0 7px;
+  line-height: 1.48;
+}
+#content .pc-shortcuts .pc-record {
+  color: #9cffd1;
+}
+.pc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 13px;
+}
+#perfReadout {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  color: #ceefdc;
+  bottom: 2px;
+  background: #0a121cc7;
+  line-height: 1;
+  font: 12px/1.1 monospace;
+  z-index: 2;
+  padding-inline: 7px;
+}
+#focusFoe {
+  position: absolute;
+  top: 106px;
+  left: 50%;
+  translate: -50%;
+  min-width: 221px;
+  text-align: center;
+  background: linear-gradient(90deg, #11141b00, #0b0e15e3 14% 86%, #11141b00);
+  padding: 5px 30px 9px;
+  font: 13px/1.34 var(--sans);
+  color: #ffebc0;
+  text-shadow: 0 2px 2px #080704;
+  --tint: #df8962;
+}
+#hud:has(#place.duel) #focusFoe {
+  top: 151px;
+}
+#focusFoe b {
+  font: 600 14px var(--serif);
+  color: var(--gold);
+}
+#focusFoe small {
+  display: block;
+  color: var(--paper);
+  font: 13px/1.46 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#focusFoe span {
+  margin-left: 13px;
+  font: 600 13px Georgia;
+}
+#focusFoe div {
+  height: 3px;
+  background: #181318;
+  margin-top: 4px;
+}
+#focusFoe i {
+  display: block;
+  height: 100%;
+  background: var(--tint);
+}
+#focusFoe.open {
+  --tint: #ffdf7e;
+}
+#focusFoe.threat {
+  --tint: #ff9567;
+}
+#focusFoe:is(.open, .threat) small {
+  color: var(--tint);
+}
+#content .pc-menu {
+  margin-block: 9px;
+}
+@media (max-height: 760px) {
+  #content .pc-keys button {
+    padding-block: 3px;
+  }
+  .pc-panel {
+    padding-block: 9px;
+  }
+  .pc-side {
+    gap: 7px;
+  }
+  #content .pc-panel h3 {
+    margin: 0 0 3px;
+  }
+  #content .pc-options button {
+    padding-block: 4px;
+  }
+  #focusFoe {
+    top: 97px;
+  }
+}
+@media (max-width: 860px) {
+  .pc-panel {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pc-side {
+    padding-left: 0;
+    border: 0;
+  }
+  .pc-actions {
+    gap: 4px;
+  }
+}
+@media (max-width: 520px) {
+  .pc-panel {
+    padding: 5px;
+  }
+  .pc-keys {
+    grid-template-columns: 1fr;
+  }
+  .pc-options {
+    flex-wrap: wrap;
+  }
+  .pc-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}

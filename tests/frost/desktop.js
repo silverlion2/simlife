@@ -150,8 +150,45 @@ async function play() {
     assert.match(await page.textContent("#wind"), /断城/);
     assert.equal(await page.textContent("#fervor b"), "战意 100");
     await page.keyboard.down("l");
-    await page.waitForFunction(() => document.querySelector("#fervor b").textContent === "战意 65");
+    await press("Escape");
     await page.keyboard.up("l");
+    await enter(
+      "controls",
+      "rebind:7",
+      "$Escape",
+      "rebind:7",
+      "$1",
+      "rebind:0",
+      "$4",
+      "adjust:right,4",
+      "adjust:numbers,1",
+      "adjust:focus,2",
+    );
+    await check("keys");
+    if (await page.evaluate(() => document.fullscreenEnabled)) {
+      await click("fullscreen");
+      await page.waitForFunction(() => !!document.fullscreenElement);
+      await press("F11");
+      await page.waitForFunction(() => !document.fullscreenElement);
+    }
+    await click("close");
+    await page.waitForSelector("#focusFoe");
+    assert.equal(await page.textContent("#wind kbd"), "1");
+    assert.equal(await page.textContent("#fervor b"), "战意 100", "a menu canceled the wind-up");
+    await page.keyboard.down("1");
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await page.keyboard.up("1");
+    await click("close");
+    await ready();
+    await press("l");
+    assert.equal(
+      await page.textContent("#fervor b"),
+      "战意 100",
+      "blur cancels a wind-up and old keys are inactive",
+    );
+    await page.keyboard.down("1");
+    await page.waitForFunction(() => document.querySelector("#fervor b").textContent === "战意 65");
+    await page.keyboard.up("1");
     assert.equal(await page.textContent("#fervor b"), "战意 65");
     const total = async () => Number(await page.textContent("#drillScore dd:first-of-type"));
     assert((await total()) > 0);
@@ -159,9 +196,11 @@ async function play() {
     await press("z");
     await ready();
     await page.waitForFunction(() => document.querySelector("#drillScore dd").textContent === "0");
-    await press("Shift");
+    await page.click("#world", { button: "right", position: { x: 624, y: 362 } });
     await page.waitForFunction(() => document.querySelector("#brace span").textContent !== "");
-    await press("j");
+    await page.waitForFunction(() => !document.querySelector("#brace").classList.contains("active"));
+    await press("4");
+    await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
     await page.click("#wind");
     await page.waitForFunction(() => Number(document.querySelector("#drillScore dd").textContent) > 0);
     await enter("$t", "home");
@@ -184,6 +223,10 @@ async function play() {
     await ready();
     await page.reload();
     await ready();
+    assert.equal(await page.textContent("#wind kbd"), "1");
+    assert.equal(await page.textContent("#skill0 kbd"), "4");
+    await enter("$Escape", "controls", "defaultKeys", "close");
+    assert.equal(await page.textContent("#wind kbd"), "L");
     const resumed = await save();
     assert.deepEqual(resumed.equip[0].imprint, blade);
     assert.deepEqual(resumed.discipline.path, [2, 0, 3, 0]);

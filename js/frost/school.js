@@ -11,9 +11,9 @@ const FrostSchool = (() => {
   function raid(g) {
     const f = D.forms[D.weapon(g.s)];
     return `<div class="maneuvers" style="--hue:${f.color}">
-       <div><kbd>L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
+       <div><kbd data-keycap="7">L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
        <small>${f.detail}消耗 ${D.cost} 战意，冷却 ${fmt(f.cool * g.attributes.cooldown)} 秒。</small></span></div>
-       <div><kbd>Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。背袭和地面攻击需疾步闪避。</small></span></div>
+       <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。背袭和地面攻击需疾步闪避。</small></span></div>
     </div>`;
   }
   function book(g, u, { title, btn, icon }) {
@@ -32,7 +32,7 @@ const FrostSchool = (() => {
         const learned = rank === 8 ? "精通 " + level : "等级 " + rank;
         const select = btn(
           "skillTab:" + i,
-          `${icon(i + 1)}<span><b>${sk.name} <kbd>${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
+          `${icon(i + 1)}<span><b>${sk.name} <kbd data-keycap="${i}">${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
           i === focus ? "active" : "",
         );
         const next = rank < 8 ? "+16%" : "+3%";
@@ -75,7 +75,7 @@ const FrostSchool = (() => {
       </div>
       <small class="study-note">${g.town ? "在城内可自由更换已解锁分支，每招可选一种。" : "战斗中可以升级，回城后再切换分支或洗点。"}技能升至 8 级后可再投入 18 点精通，每点增伤 3%。</small>
       ${raid(g)}
-      <div class="study-keys"><span>空格　疾步 · 冷却 ${fmt(g.cooldown(4))} 秒</span><span>命中、架挡、精准闪避可积攒战意</span><span>F　血瓶 × ${g.h.pots}</span></div>
+      <div class="study-keys"><span><span data-keycap="4">空格</span>　疾步 · 冷却 ${fmt(g.cooldown(4))} 秒</span><span>命中、架挡、精准闪避可积攒战意</span><span><span data-keycap="5">F</span>　血瓶 × ${g.h.pots}</span></div>
     </section>`,
       true,
     );
@@ -108,12 +108,12 @@ const FrostSchool = (() => {
           <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
        </div>
      </div>
-     <p>第一击开始计时，按 Z 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
+     <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
      ${raid(g)}</section>`,
       true,
     );
   }
-  function update(g, $) {
+  function update(g, $, chargeKey) {
     const drill = $("#drillScore"),
       row = $("#martial"),
       a = g.art;
@@ -136,7 +136,7 @@ const FrostSchool = (() => {
     weapon.querySelector("span").textContent = a.held ? power + "%" : a.wait > 0 ? a.wait.toFixed(1) : "蓄力";
     weapon.classList.toggle("active", a.held);
     weapon.classList.toggle("spent", a.valor < D.cost || a.wait > 0);
-    weapon.title = `按住 L 蓄力，松开或蓄满出手 · 消耗 ${D.cost} 战意。${f.detail}`;
+    weapon.title = `按住 ${chargeKey} 蓄力，松开或蓄满出手 · 消耗 ${D.cost} 战意。${f.detail}`;
     $("#fervor b").textContent = `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
     $("#fervor i").style.width = (a.held ? power : a.valor) + "%";
     if (!g.practice) return;

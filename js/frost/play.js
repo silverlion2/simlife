@@ -25,6 +25,17 @@
     V = FrostVoyage,
     T = FrostTrail;
   const showcase = document.getElementById("showcaseProfile");
+  const PC = FrostPC,
+    pcKey = showcase ? "frost.showcase.pc.v1" : "frost.pc.v1";
+  let pc = PC.fresh(),
+    request = -1,
+    mouse = null,
+    frameCount = 0,
+    frameStart = 0;
+  try {
+    pc = PC.read(localStorage.getItem(pcKey));
+  } catch {}
+  const hot = (i) => PC.hot(pc, i);
   const key = showcase ? "simlife.frost.showcase.v1" : "simlife.frost.v1";
   const vault = frostVault(Frost, key, !!showcase);
   let pending = null;
@@ -349,6 +360,7 @@
     $("#close").hidden = !closable;
     el.win.dataset.page = screen;
     el.content.innerHTML = html;
+    PC.labels(pc, el.content);
     for (const tile of el.content.querySelectorAll("canvas[data-boss],canvas[data-plan]"))
       view.miniature(tile);
     wallet();
@@ -659,10 +671,30 @@
     if (advanced) return say("暮星骑士已就绪 · 点无尽试炼挑战海龙", 3700);
     say(chosen.idle ? "存档已恢复 · 离线远征 " + chosen.idle + " 战" : "存档已恢复");
   }
+  function storePC() {
+    try {
+      localStorage.setItem(pcKey, JSON.stringify(pc));
+    } catch {
+      say("电脑设置仅在本次游戏中生效");
+    }
+    PC.labels(pc, el.hud);
+    $("#perfReadout").hidden = !pc.meter;
+    frameStart = performance.now();
+    frameCount = 0;
+  }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      say("当前窗口不允许进入全屏，请使用桌面客户端");
+    }
+  }
   function menu() {
     title(
       showcase ? "霜港 · 繁荣体验" : "烬誓 · 霜港",
       `<p class="center">3D 世界已暂停 · 横版远征${s.paused ? "休整中" : "独立计时"}</p>
+      <div class="pair pc-menu">${btn("controls", "键鼠与战场")}${btn("fullscreen", document.fullscreenElement ? "退出全屏　F11" : "全屏游戏　F11", "", !document.fullscreenEnabled)}</div>
       <div class="quality"><h3>打击反馈</h3><div class="tabs">
       ${["静稳", "标准", "强烈"].map((name, i) => btn("feedback:" + i, name, view.feedback === i ? "active" : "")).join("")}
       </div><small>调节命中瞬间的镜头震动与短暂停顿。静稳模式保留受击动作与破防提示。</small></div>
@@ -781,6 +813,9 @@
       case "restore":
         restore();
         break;
+      case "controls":
+        PC.panel(pc, request, { btn, title });
+        break;
       case "menu":
         menu();
         break;
@@ -816,14 +851,14 @@
       case "manual":
         title(
           "操作指南",
-          `<p>点击地面或用 WASD 移动，右键指定天陨落点。点击敌人自动追击，按住 J 连斩。Q 霜旋、E 天陨、R 雷链、空格疾步、F 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
+          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${["焰刃", "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。点击敌人自动追击，按住 ${hot(0)} 连斩。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
-        <p>在秘境中按住 L 蓄力，松开或蓄满发动武技。按 Shift 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
+        <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
         <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
         <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
-        <p>议事厅升至二级可在东岸造船，战斗中按 X 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
+        <p>议事厅升至二级可在东岸造船，战斗中按 ${hot(8)} 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
         <p>在横版远征中点「编队与战旗」，可用各地材料培养队员。每五战挑战首领。小队 2 级开放射手，4 级开放后援。骑士可以携带一面永久战旗。</p>
         <p>在城政厅开市，小队每胜五场推进一天。建市集和水塔，送餐给民居。码头交货可领港印，提取金库收入后可在市集采购。军需效果持续整次冒险。</p>
         <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
@@ -833,6 +868,8 @@
   }
   function clearInput() {
     keys.clear();
+    mouse = null;
+    request = -1;
     D.cancel(game);
     charging = null;
     held = -1;
@@ -1561,6 +1598,23 @@
       case "demolish":
         if (game.remove(building)) cityChange("已拆除并回收材料");
         return;
+      case "fullscreen":
+        toggleFullscreen();
+        return;
+      case "adjust": {
+        const [name, value] = param.split(",");
+        if (PC.setting(pc, name, Number(value))) storePC();
+        request = -1;
+        break;
+      }
+      case "rebind":
+        request = request === n ? -1 : n;
+        break;
+      case "defaultKeys":
+        pc.keys = PC.defaults.slice();
+        request = -1;
+        storePC();
+        break;
       case "zoom":
         s.zoom = clamp(s.zoom + 0.1 * n, 0.7, 1.5);
         say("视野 " + Math.round(s.zoom * 100) + "%");
@@ -1743,7 +1797,8 @@
       region = "演武场";
       info = zones[game.zone].name + " · " + D.drills[game.practice.mode][0];
     }
-    FrostSchool.update(game, $);
+    FrostSchool.update(game, $, hot(7));
+    PC.target(game, pc, $("#focusFoe"));
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
@@ -1827,7 +1882,7 @@
     $("#skills").innerHTML = skills
       .map(
         (sk, i) =>
-          `<button class="skill" id="skill${i}" aria-label="${sk.name}" data-skill="${i}">${icon(i + 1)}<kbd data-label="${sk.name}">${sk.key}</kbd><b></b><span></span></button>`,
+          `<button class="skill" id="skill${i}" aria-label="${sk.name}" data-skill="${i}">${icon(i + 1)}<kbd data-keycap="${i}" data-label="${sk.name}">${hot(i)}</kbd><b></b><span></span></button>`,
       )
       .join("");
     $("#nav").innerHTML = nav
@@ -1836,6 +1891,7 @@
           `<button class="orb" data-go="${go}" title="${label} (${key})">${icon(i)}<span>${label}</span><em hidden></em></button>`,
       )
       .join("");
+    PC.labels(pc, el.hud);
     $("#skills").addEventListener("pointerover", (e) => {
       const index = Number(e.target.closest("button")?.dataset.skill),
         skill = skills[index],
@@ -1854,6 +1910,7 @@
     if (game.result) return;
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
+    else if (screen === "controls") show("menu");
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
@@ -1863,7 +1920,14 @@
     else if (view.build) buildMode(false);
     else show("menu");
   }
+  function cursorPoint() {
+    return mouse && pc.aim ? view.point(mouse.x, mouse.y) : null;
+  }
   function controls() {
+    document.addEventListener("fullscreenchange", () => {
+      view.resize();
+      if (screen === "menu" || screen === "controls") display();
+    });
     document.addEventListener("pointerdown", (e) => {
       audioOn();
       const button = e.target.closest("button");
@@ -1875,7 +1939,7 @@
         }
         return;
       }
-      if (button?.dataset.skill != null) {
+      if (button?.dataset.skill != null && e.button === 0) {
         held = Number(button.dataset.skill);
         cast(held);
       }
@@ -1946,7 +2010,17 @@
       if (screen) return;
       if (e.button === 2) {
         if (view.build) return;
-        game.use(2, view.point(e.clientX, e.clientY));
+        mouse = { x: e.clientX, y: e.clientY };
+        if (pc.right === 4) D.guard(game, cursorPoint());
+        else if (pc.right === 5) {
+          if (D.wind(game, cursorPoint())) {
+            charging = e.pointerId;
+            el.world.setPointerCapture(e.pointerId);
+          }
+        } else if (pc.right === 0) {
+          held = 0;
+          cast(0);
+        } else game.use(pc.right, pc.right === 2 ? view.point(e.clientX, e.clientY) : undefined);
         return;
       }
       if (view.vantage) {
@@ -1958,6 +2032,7 @@
       if (e.button === 0) tap(e.clientX, e.clientY);
     };
     el.world.onpointermove = (e) => {
+      if (!view.build && !screen) mouse = { x: e.clientX, y: e.clientY };
       if (view.vantage && pan?.id === e.pointerId) {
         const mag = view.lens.mag;
         view.adjustLens(
@@ -2017,7 +2092,27 @@
         return;
       }
       audioOn();
-      const k = e.code;
+      if (e.code === "F11") {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+      if (screen === "controls" && request !== -1) {
+        e.preventDefault();
+        if (e.code !== "Escape") {
+          if (!PC.assign(pc, request, e.code)) {
+            say("请使用可分配的战斗键、数字键或小键盘");
+            return;
+          }
+          storePC();
+        }
+        request = -1;
+        display();
+        return;
+      }
+      const k = view.build || screen ? e.code : PC.action(pc, e.code);
+      if (!screen && !view.build && (PC.allowed(PC.canonical(e.code)) || walk.includes(k)))
+        e.preventDefault();
       if (k === "Escape") {
         escape();
         return;
@@ -2073,18 +2168,18 @@
         return;
       }
       if (k === "KeyL") {
-        D.wind(game);
+        D.wind(game, cursorPoint());
         return;
       }
-      if (k === "ShiftLeft" || k === "ShiftRight") {
-        D.guard(game);
+      if (k === "ShiftLeft") {
+        D.guard(game, cursorPoint());
         return;
       }
       if (k === "KeyX") {
         act("signal");
         return;
       }
-      const i = ["KeyJ", "KeyQ", "KeyE", "KeyR", "Space", "KeyF"].indexOf(k);
+      const i = PC.defaults.slice(0, 6).indexOf(k);
       if (i >= 0) {
         e.preventDefault();
         cast(i);
@@ -2093,12 +2188,14 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
-      if (e.code === "KeyL" && !screen && !view.build && charging === null) D.release(game);
-      keys.delete(e.code);
-      if (walk.includes(e.code)) movement();
+      const k = PC.action(pc, e.code);
+      if (k === "KeyL" && !screen && !view.build && charging === null) D.release(game);
+      keys.delete(k);
+      if (walk.includes(k)) movement();
     };
     window.onblur = () => {
       clearInput();
+      if (screen === "controls") display();
       if (!screen && !game.town && !game.result) show("menu");
       save();
     };
@@ -2161,6 +2258,7 @@
     game.advance(Date.now());
     if (!screen && !view.build) {
       let remaining = view.consume(dt);
+      if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
       while (remaining > 0) {
         if (keys.has("KeyJ") || held === 0) game.use(0);
         const step = Math.min(0.025, remaining);
@@ -2171,6 +2269,18 @@
     }
     if (!screen) {
       view.draw(dt);
+      if (pc.meter) {
+        frameCount++;
+        const span = now - frameStart;
+        if (span >= 670) {
+          const readout = $("#perfReadout");
+          readout.hidden = false;
+          readout.textContent =
+            Math.round((frameCount * 1000) / span) + " FPS　·　" + el.world.width + " × " + el.world.height;
+          frameCount = 0;
+          frameStart = now;
+        }
+      }
       labels();
       if (s.mini && now - miniTime > 62 && !view.build) {
         Expedition($("#mini"), s, true);
@@ -2249,7 +2359,7 @@
       <section>
         <h2>暮星　·　Lv.${pending.level}</h2>
         <p class="elite-line">潮刃 Lv.${t.crest}　·　灯塔 Lv.${t.tower}　·　海龙 ${t.kills} 胜</p>
-        <p>按住焰刃（J）连斩，第三击释放潮汐斩。「地火余烬」让天陨（E）再次爆发。</p>
+        <p>按住焰刃（${hot(0)}）连斩，第三击释放潮汐斩。「地火余烬」让天陨（${hot(2)}）再次爆发。</p>
         <p>海峡小队每胜一场，刷新 36 点秘境护盾。点「无尽试炼」或按 H 挑战海龙。</p>
         <hr>
         <small>确认后将替换当前 Lv.${s.level} 的体验进度，保留一份切换前的本地备份。可在「存档管理」撤回。正式角色不受影响。</small>
@@ -2291,6 +2401,7 @@
     const idle = game.advance(now, true);
     freshReceipt = !!idle;
     view = new FrostView(game, el.world, $("#effects"), !!showcase);
+    view.pc = pc;
     initHUD();
     controls();
     if (showcase) tour();

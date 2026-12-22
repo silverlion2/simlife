@@ -1575,7 +1575,7 @@ const Frost = (() => {
         }
         if (this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
         if (x || z) {
-          h.angle = Math.atan2(x, z);
+          if (!this.art.aim) h.angle = Math.atan2(x, z);
           h.walk += dt * 12;
           const n = (this.attributes.speed * dt * (this.art.held ? 0.32 : 1)) / Math.hypot(x, z);
           this.moveBy(h, x * n, z * n);

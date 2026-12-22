@@ -1269,6 +1269,17 @@ const FrostView = (() => {
         this.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "破防", c: "#ffb04e", title: true });
       }
       if (type === "hit" || type === "hurt") {
+        const density = this.pc?.numbers;
+        if (
+          density === 2 ||
+          (density === 1 &&
+            type === "hit" &&
+            !p.crit &&
+            !p.contact?.broken &&
+            !p.contact?.lethal &&
+            !p.contact?.heavy)
+        )
+          return;
         const a = type === "hurt" ? h : p.unit;
         this.text.push({
           x: a.x,
@@ -1804,7 +1815,9 @@ const FrostView = (() => {
         const [x, y] = this.project(n, (n.title ? 3.39 : 2.4) + n.t * 1.66);
         c.globalAlpha = Frost.clamp((0.7 - n.t) * 4, 0, 1);
         const pop = 1 + 0.338 * Math.pow(Math.max(0, 1 - n.t / 0.141), 2);
-        const size = Math.round(pop * (n.crit ? 26 : n.title ? 21 : n.echo ? 15 : 19));
+        const size = Math.round(
+          (this.pc?.ink ? 1.24 : 1) * pop * (n.crit ? 26 : n.title ? 21 : n.echo ? 15 : 19),
+        );
         const w = size * 0.35 * n.s.length + 3;
         let px = x + n.side * (1 + n.t * 0.92),
           py = y - 16 - Math.sin(n.t * 4.5) * 12;

@@ -42,10 +42,18 @@ if (Number.isInteger(steamAppId) && steamAppId > 0) {
 }
 
 function createWindow() {
+  const classic = process.argv.includes('--classic');
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 720,
-    icon: process.argv.includes('--classic') ? undefined : path.join(__dirname, 'assets', 'frost', 'compass.png'),
+    ...(!classic ? {
+      backgroundColor: '#08141e',
+      autoHideMenuBar: true,
+      useContentSize: true,
+      minWidth: 960,
+      minHeight: 600,
+    } : {}),
+    icon: classic ? undefined : path.join(__dirname, 'assets', 'frost', 'compass.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -54,6 +62,7 @@ function createWindow() {
     }
   });
 
+  if (!classic) mainWindow.setMenu(null);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', event => event.preventDefault());
 
@@ -63,7 +72,7 @@ function createWindow() {
 
   const testRenderer = process.env.SIMLIFE_TEST_RENDERER;
   const loadOptions = testRenderer ? { query: { renderer: testRenderer } } : undefined;
-  mainWindow.loadFile(process.argv.includes('--classic') ? 'classic.html' : 'index.html', loadOptions);
+  mainWindow.loadFile(classic ? 'classic.html' : 'index.html', loadOptions);
 }
 
 app.whenReady().then(() => {

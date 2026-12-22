@@ -10,6 +10,7 @@ const files = [
   "css/guild.css",
   "css/camp.css",
   "css/school.css",
+  "css/desktop.css",
   "vendor/three-180.min.js",
   "vendor/three.LICENSE.txt",
   ...[
@@ -35,6 +36,7 @@ const files = [
     "guild",
     "camp",
     "school",
+    "desktop",
     "loot",
     "armory",
     "music",

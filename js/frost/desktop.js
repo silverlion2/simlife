@@ -1,0 +1,199 @@
+"use strict";
+// Local device preferences have no effect on the shape or portability of
+// campaign saves. Logical key names keep movement and cooldown code shared
+// between the factory and custom layouts.
+const FrostPC = (() => {
+  const defaults = [
+    "KeyJ",
+    "KeyQ",
+    "KeyE",
+    "KeyR",
+    "Space",
+    "KeyF",
+    "ShiftLeft",
+    "KeyL",
+    "KeyX",
+    "KeyZ",
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+  ];
+  const names = [
+    "焰刃连击",
+    "霜旋",
+    "天陨",
+    "雷链",
+    "疾步",
+    "饮用血瓶",
+    "正面架挡",
+    "蓄力武技",
+    "呼叫支援",
+    "重置对练",
+    "向上移动",
+    "向左移动",
+    "向下移动",
+    "向右移动",
+  ];
+  const presets = [
+    ["aim", 2],
+    ["right", 6],
+    ["numbers", 3],
+    ["focus", 3],
+    ["meter", 2],
+    ["ink", 2],
+  ];
+  const fresh = () => ({
+    version: 1,
+    keys: defaults.slice(),
+    aim: 0,
+    right: 2,
+    numbers: 0,
+    focus: 1,
+    meter: 0,
+    ink: 0,
+  });
+  const canonical = (k) => (k === "ShiftRight" ? "ShiftLeft" : k);
+  const allowed = (k) =>
+    typeof k === "string" && /^(?:Key[ADEFJLQRSVWXZ]|Digit[0-9]|Numpad[0-9]|Space|ShiftLeft)$/.test(k);
+  const valid = (key, id) => Number.isInteger(id) && id >= 0 && presets.some(([k, n]) => k === key && id < n);
+  const label = (k) =>
+    k === "Space"
+      ? "空格"
+      : k === "ShiftLeft"
+        ? "Shift"
+        : k.replace(/^Key|^Digit/, "").replace("Numpad", "N");
+  function read(raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (
+        p.version !== 1 ||
+        !Array.isArray(p.keys) ||
+        p.keys.length !== defaults.length ||
+        !p.keys.every(allowed) ||
+        new Set(p.keys).size !== defaults.length ||
+        !presets.every(([k]) => valid(k, p[k]))
+      )
+        return fresh();
+      const r = fresh();
+      r.keys = p.keys;
+      for (const [k] of presets) r[k] = p[k];
+      return r;
+    } catch {
+      return fresh();
+    }
+  }
+  function assign(p, i, key) {
+    const k = canonical(key);
+    if (!allowed(k) || !Number.isInteger(i) || i < 0 || i >= p.keys.length) return false;
+    const before = p.keys.indexOf(k);
+    if (before >= 0) p.keys[before] = p.keys[i];
+    p.keys[i] = k;
+    return true;
+  }
+  function action(p, key) {
+    const k = canonical(key);
+    return allowed(k) ? defaults[p.keys.indexOf(k)] || "" : k;
+  }
+  function setting(p, k, v) {
+    if (!valid(k, v)) return false;
+    p[k] = v;
+    return true;
+  }
+  const hot = (p, i) => label(p.keys[i]);
+  function panel(p, request, { title, btn }) {
+    const options = (name, key, items) =>
+      `<div><h3>${name}</h3><div class="pc-options">${items.map((item, i) => btn("adjust:" + key + "," + i, item, p[key] === i ? "active" : "")).join("")}</div></div>`;
+    const raised = request !== -1;
+    const note = raised
+      ? `按下「${names[request]}」的新按键，Esc 取消。已占用的按键会互换。`
+      : "选择要修改的按键。可用战斗键、数字或小键盘，已占用的键会互换。";
+    const buttons = names
+      .map((n, i) =>
+        btn(
+          "rebind:" + i,
+          `<span>${n}</span><kbd>${request === i ? "…" : hot(p, i)}</kbd>`,
+          request === i ? "active" : "",
+        ),
+      )
+      .join("");
+    title(
+      "键鼠与战场",
+      `<div class="pc-panel">
+       <div class="pc-shortcuts"><section><h3>战斗与移动</h3>${btn("defaultKeys", "还原键位")}</section>
+       <div class="pc-keys">${buttons}</div>
+       <p class="${raised ? "pc-record" : ""}">${note}</p>
+       <small>方向键始终可用。界面快捷键保持固定，观景模式下仍用 V 和 L。左键点击敌人追击，滚轮缩放。</small></div>
+       <div class="pc-side">
+         ${options("架挡与蓄力方向", "aim", ["移动或锁定", "朝鼠标"])}
+         ${options("鼠标右键", "right", ["焰刃", "霜旋", "天陨", "雷链", "架挡", "蓄力"])}
+         ${options("伤害飘字", "numbers", ["全部", "关键打击", "关闭数值"])}
+         ${options("目标情报", "focus", ["关闭", "锁定时", "最近敌人"])}
+         ${options("战斗提示字号", "ink", ["标准", "加大"])}
+         ${options("帧率读数", "meter", ["关闭", "显示"])}
+       </div></div>
+       <div class="pc-actions">${btn("menu", "返回设置")}${btn("fullscreen", document.fullscreenElement ? "退出全屏　F11" : "全屏游戏　F11", "", !document.fullscreenEnabled)}${btn("close", "继续游戏", "primary")}</div>`,
+      true,
+    );
+  }
+  function labels(p, root) {
+    for (const node of root.querySelectorAll("[data-keycap]"))
+      node.textContent = hot(p, Number(node.dataset.keycap));
+  }
+  function target(g, p, el) {
+    const t = g.lock || (p.focus === 2 ? g.nearest(g.h, 11) : null);
+    el.hidden = !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
+    if (el.hidden) return;
+    const boss = t.kind === 2,
+      zone = g.zone;
+    const name = t.anchor
+      ? "钟摆"
+      : boss
+        ? g.trail
+          ? FrostTrail.regions[zone].keeper
+          : Frost.zones[zone].boss
+        : FrostImpact.zones[Math.min(2, zone)][t.kind];
+    const affix = t.elite ? FrostTrail.affixes[t.elite - 1] + " · " : "";
+    const gap = Frost.distance(t, g.h);
+    const vulnerable = t.breach > 0,
+      threat = t.wind,
+      armor = FrostImpact.limit(t);
+    el.querySelector("b").textContent = affix + name;
+    el.querySelector("span").textContent = t.hp + " / " + t.max;
+    const detail = t.shield
+      ? "结界保护"
+      : vulnerable
+        ? "破防 +23%　" + t.breach.toFixed(1) + " 秒"
+        : t.stun > 0
+          ? "失衡　" + t.stun.toFixed(1) + " 秒"
+          : threat
+            ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
+            : t.mark > 0
+              ? "雷印　" + t.mark.toFixed(1) + " 秒"
+              : t.scorch
+                ? "灼烧中"
+                : armor
+                  ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                  : "打碎钟摆";
+    el.querySelector("small").textContent = gap.toFixed(1) + " 米　·　" + detail;
+    el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
+    el.classList.toggle("open", vulnerable);
+    el.classList.toggle("threat", !!threat);
+  }
+  return {
+    target,
+    defaults,
+    names,
+    fresh,
+    canonical,
+    allowed,
+    hot,
+    setting,
+    action,
+    read,
+    assign,
+    panel,
+    labels,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostPC;
