@@ -111,7 +111,7 @@ Art.patrol = (() => {
   const bootColor = 0x4a2e21;
   function bottle(f, x, y, z, tint, scale) {
     f.turn(
-      lit(tint),
+      Art.lacquer(tint),
       x,
       y,
       z,
@@ -125,6 +125,8 @@ Art.patrol = (() => {
       1,
       8,
     );
+    f.hoop(brass, x, y + 0.077 * scale, z, 0.081 * scale, 0.006 * scale, pi / 2, 0, 0, 8);
+    f.orb(lit(tint), x, y + 0.087 * scale, z + 0.063 * scale, 0.047 * scale, 0.052 * scale, 0.036 * scale);
     f.rod(brass, x, y + 0.211 * scale, z, 0.081 * scale, 0.048 * scale, 0.081 * scale);
     f.rod(oak, x, y + 0.24 * scale, z, 0.053 * scale, 0.035 * scale, 0.053 * scale);
   }
