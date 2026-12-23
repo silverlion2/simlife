@@ -48,7 +48,7 @@ const FrostPhysics = (() => {
     return u.elite ? elite : u.kind === 1 ? mage : guard;
   }
   const fixed = (g, e) => e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || g.practice?.mode < 2;
-  const bound = (e) => !!(e.hunt || e.order || e.wind || e.rush || e.intent || e.charging);
+  const bound = (e) => !!(e.hunt || e.order || e.sweep || e.wind || e.rush || e.intent || e.charging);
   const phase = (e) => e.rush || e.intent?.shape === "dive" || e.hunt?.leap;
   const materials = ["plate", "cloth", "bone", "plate", "bronze", "crystal"];
   const core = ["leather", "cloth", "bone", "bronze", "stone", "cloth"];
@@ -322,6 +322,8 @@ const FrostPhysics = (() => {
   function hardSurface(g, x, z) {
     if (training(g)) return drills(x, z, 0.492)?.material || "stone";
     if (g.delve) {
+      const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+      if (g.delve.map.blocks[cells.index(x, z)] === 3) return "bronze";
       for (const b of g.delve.map.columns) {
         if (abs(x - b.x) < 1.064 && abs(z - b.z) < 1.064) return b.kind === 2 ? "wood" : "stone";
       }
@@ -369,6 +371,27 @@ const FrostPhysics = (() => {
       defender: e === g.h,
       heavy: speed > 3.45,
     });
+  }
+  function crash(g, e, point, vx, vz) {
+    const { nx, nz } = point;
+    const speed = Math.max(0, vx * nx + vz * nz);
+    // Drive velocity before compression is higher than the recoil of
+    // a loose body. Saturate only the response, not the travel distance.
+    if (speed < 1.72) return false;
+    const impact = Math.min(10.1, speed * 0.41 + 1.132);
+    bump(g, e, point.x + 0.012 * nx, point.z + 0.012 * nz, nx, nz, impact);
+    const heavy = e.kind === 2;
+    const hold = clamp(0.114 + impact * (heavy ? 0.057 : 0.075), 0.173, 0.853);
+    e.stun = Math.max(e.stun || 0, hold);
+    e.staggered = Math.max(e.staggered || 0, hold);
+    e.recover = Math.max(e.recover, hold + (heavy ? 0.326 : 0.205));
+    e.cool = Math.max(e.cool, e.recover + 0.316);
+    if (!fixed(g, e)) {
+      const bounce = Math.min(4.46, speed * 0.153);
+      e.knockX = -nx * bounce;
+      e.knockZ = -nz * bounce;
+    }
+    return true;
   }
   function travel(g, e, dt) {
     const vx = e.knockX || 0,
@@ -610,6 +633,7 @@ const FrostPhysics = (() => {
     decay,
     grip,
     clear,
+    crash,
     travel,
     separate,
     advance,

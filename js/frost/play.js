@@ -187,6 +187,7 @@
   function event(type, p) {
     view?.event(type, p);
     if (game?.wreck && s.sound) music?.sea(game, type, p);
+    if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
     switch (type) {
       case "haul":
         say(FrostWreck.goods[p.id] + "　·　" + FrostWreck.assistance[p.id], 1550);

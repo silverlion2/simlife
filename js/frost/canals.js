@@ -53,17 +53,19 @@ Art.canals = (() => {
   ];
   // Derive tiny bevels from the same cracks that are visible in the
   // albedo. Pooled water is locked to the ground under both cameras.
-  function materials(n) {
+  function materials(n, clock = { value: 0 }) {
     const floor = new T.MeshPhongMaterial({
       map: Art.maps[9],
       vertexColors: true,
       side: T.DoubleSide,
-      shininess: 28,
+      shininess: 22,
       bumpMap: Art.maps[9],
-      bumpScale: 0.062,
-      specular: 0x434b59,
+      bumpScale: 0.104,
+      specular: 0x2e323d,
     });
     floor.onBeforeCompile = (shader) => {
+      shader.uniforms.tideClock = clock;
+      shader.uniforms.waterTint = { value: new T.Color([0x58959d, 0x9c6642, 0x608bc6][n]) };
       shader.vertexShader =
         "varying vec3 vPlace;\n" +
         shader.vertexShader.replace(
@@ -71,18 +73,40 @@ Art.canals = (() => {
           "#include <project_vertex>\nvPlace=(modelMatrix*vec4(transformed,1.)).xyz;",
         );
       shader.fragmentShader =
-        "varying vec3 vPlace;\n" +
+        `varying vec3 vPlace; uniform vec3 waterTint; uniform float tideClock;
+         float rainHash(vec2 p){
+           vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+           q+=dot(q,q.yzx+33.33);
+           return fract((q.x+q.y)*q.z);
+         }
+         float rain(vec2 p){
+           vec2 h=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+           return mix(mix(rainHash(h),rainHash(h+vec2(1.,0.)),f.x),
+           mix(rainHash(h+vec2(0.,1.)),rainHash(h+1.),f.x),f.y);
+         }\n` +
         shader.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
         vec2 p=vPlace.xz;
-        float ripple=sin(p.x*.956+sin(p.y*.74))+cos(p.y*1.14-p.x*.35)+.347*sin(p.x*6.31+p.y*2.59)+.084*cos(p.y*31.77);
-        float wet=smoothstep(.53,.77,ripple);
-        float sky=clamp(pow(1.0-abs(dot(normal,normalize(vViewPosition))),1.41),0.,1.);
-        float sheen=.48+.4*sin(p.y*.444+sin(p.x*.91))+.06*sin(p.x*8.4+p.y*18.);
-        outgoingLight*=1.-.244*wet;
-        outgoingLight+=vec3(.154,.267,.298)*wet*(sky*1.469+.097)*sheen;
-        outgoingLight+=vec3(.004,.01,.016)*smoothstep(.1,1.69,ripple);
+        float b=rain(p*.357);
+        float pore=rain(p*3.68)*.6+rain(p*1.389)*.4;
+        float rock=dot(sampledDiffuseColor.rgb,vec3(.2126,.7152,.0722));
+        float pool=b*.71+pore*.29-.408*rock+.028*rain(p*22.);
+        float wet=smoothstep(.526,.706,pool);
+        float edge=1.-smoothstep(.004,.021,abs(pool-.65));
+        // Damp flags darken before they begin to reflect. As the eye
+        // descends, disturbed reflections of windows cross the grooves.
+        float nv=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        float grazing=pow(1.-nv,2.631);
+        float drift=.049*sin(tideClock*.852+p.x*3.312+pore*4.);
+        vec3 eye=normalize(cameraPosition-vPlace);
+        vec2 mirror=p+eye.xz*(pore+.357)*1.971+vec2(drift,-drift);
+        float fenestration=smoothstep(.681,.969,sin(mirror.x*3.64+rain(mirror*.34)*4.11));
+        float line=pow(max(0.,cos(mirror.y*16.561+pore*8.726+tideClock*.38)),5.);
+        outgoingLight*=mix(.947,1.176,pore)*(1.-wet*.249);
+        outgoingLight+=wet*(.018+.486*grazing)*waterTint*(.411+pore+.52*line);
+        outgoingLight+=vec3(1.,.523,.226)*wet*fenestration*(.019+.198*grazing)*(.657+.52*line);
+        outgoingLight+=edge*waterTint*.026;
         #include <opaque_fragment>
       `,
         );
@@ -419,8 +443,7 @@ Art.canals = (() => {
     f.box(ash, x, 0.601, z, w + 0.212, 0.272, d + 0.212);
     const layers = eave > 6 ? 2 : 1;
     const rise = (eave - 0.621) / layers;
-    const endX = x + w / 2,
-      endZ = z + d / 2;
+    const endZ = z + d / 2;
     const trim = works ? brass : oak;
     for (let j = 0; j < layers; j++) {
       const b = 0.64 + rise * j;
@@ -537,13 +560,26 @@ Art.canals = (() => {
       if (high < 3.621) continue;
       const X = C.axis(x + (w - 1) * 0.5),
         Z = C.axis(z + (d - 1) * 0.5);
+      const keep = s.rooms[C.keep];
+      if (Math.abs(X - keep.x) < 16.67 && Z < keep.z - 8.881) continue;
       const height = Math.min(high, cell * w * (1.002 + rng() * 1.184));
       house(f, p, m, X, Z, w * cell - 0.394, cell * d - 0.372, height, s.floor, rng);
       for (let i = x; i < x + w; i++) for (let j = z; j < z + d; j++) occupied[C.hash(i, j)] = 1;
     }
     for (let i = -10; i <= 10; i++) {
       const x = i * 5.749 + rng();
-      house(f, p, m, x, -58 - rng() * 3.1, 4.265 + rng(), 4.76, 6.51 + Math.pow(rng(), 2) * 13, s.floor, rng);
+      house(
+        f,
+        p,
+        m,
+        x,
+        -(Math.abs(i) < 4 ? 62 : 58) - rng() * 3.1,
+        4.265 + rng(),
+        4.76,
+        6.51 + Math.pow(rng(), 2) * 13,
+        s.floor,
+        rng,
+      );
       if (Math.abs(i) < 10)
         for (const a of signs) {
           house(f, p, m, a * (57 + 2 * rng()), x, 5.001, 5.127, 6.03 + rng() * 7.93, s.floor, rng);
@@ -561,7 +597,6 @@ Art.canals = (() => {
       columnBase(f, p, X, z, height, dx * 1.58);
       f.box(brick, X, height + 0.02, z, dx * 2.27, 0.296, dx * 2.33);
       f.box(chalk, X, height + 0.191, z, dx * 2.396, 0.137, dx * 2.431);
-      const edge = [X, height + 0.123, z];
       for (let j = 0; j < 12; j++) {
         const k = (j * pi) / 24,
           l = ((j + 1) * pi) / 24;
@@ -586,10 +621,10 @@ Art.canals = (() => {
     const d = g.delve,
       s = d.map,
       p = hues[s.floor],
-      m = materials(s.floor),
+      time = { value: 0 },
+      m = materials(s.floor, time),
       rng = random(s.seed ^ 412324);
     const root = new T.Group();
-    const time = { value: 0 };
     root.userData.seaTime = time;
     root.add(canalBed(time, p), skyline(s, m, p, rng));
     const f = new Form();
@@ -625,7 +660,7 @@ Art.canals = (() => {
         wash(f, x - side * 0.381, b, color, 3.751);
       }
     }
-    root.add(f.bake());
+    root.add(f.bake(), Art.precinct.square(s, m, p));
     return root;
   }
   return { scene, materials, flare, wash, light, columnBase, barrel, crate, arch, hues, surface };

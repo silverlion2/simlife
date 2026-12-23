@@ -143,13 +143,16 @@ async function render() {
 
   const frames = [];
   Art.configure(false);
-  for (const coast of [false, true, "wreck"]) {
+  for (const coast of [false, true, "wreck", "delve"]) {
     const deep = coast === "wreck";
-    const labels = deep
-      ? FrostWreck.names
-      : coast
-        ? ["锯足潮蟹", "负雷炮螺", "铸潮巨螯"]
-        : FrostWild.beasts.map((e) => e.name);
+    const descent = coast === "delve";
+    const labels = descent
+      ? FrostHollows.names
+      : deep
+        ? FrostWreck.names
+        : coast
+          ? ["锯足潮蟹", "负雷炮螺", "铸潮巨螯"]
+          : FrostWild.beasts.map((e) => e.name);
     const sheet = document.createElement("canvas");
     sheet.width = W * poses.length;
     sheet.height = H * labels.length + 86;
@@ -163,13 +166,15 @@ async function render() {
       ctx.fillText(s, (i + 0.5) * W, 47),
     );
     for (let i = 0; i < labels.length; i++) {
-      const model = deep
-        ? i < 2
-          ? Art.reefHunter(i, true)
-          : Art.leviathan(i, true)
-        : coast
-          ? Art.carapace(i, true)
-          : Art.creature(i + 1, true);
+      const model = descent
+        ? Art.hollow(i, true)
+        : deep
+          ? i < 2
+            ? Art.reefHunter(i, true)
+            : Art.leviathan(i, true)
+          : coast
+            ? Art.carapace(i, true)
+            : Art.creature(i + 1, true);
       take(labels[i], model);
       for (let j = 0; j < poses.length; j++) {
         const pose = poses[j],
@@ -200,10 +205,214 @@ async function render() {
       Art.release(model);
     }
     frames.push({
-      name: deep ? "rigs-wreck" : coast ? "rigs-tide" : "rigs-forest",
+      name: descent ? "rigs-delve" : deep ? "rigs-wreck" : coast ? "rigs-tide" : "rigs-forest",
       data: sheet.toDataURL().split(",")[1],
     });
   }
+  // Exercise all thirteen moves at the actual map scale, including
+  // the clipped chain, moving edge and a full fan of moving shots.
+  function checkDischarge(g, foe, actor, o) {
+    const pool = new T.Scene();
+    const camera = new T.OrthographicCamera(-8, 8, 6, -6, 0.01, 96);
+    camera.position.set(foe.x, 14, foe.z + 8);
+    camera.lookAt(foe.x, 0, foe.z);
+    const timed = [];
+    const v = {
+      game: g,
+      t: 1,
+      scene: pool,
+      units: new Map([[foe, actor]]),
+      barrage: new Map(),
+      timed(m, t, fn) {
+        pool.add(m);
+        timed.push(fn);
+      },
+    };
+    g.enemies = [foe];
+    FrostFX.phosphor.step(v);
+    ensure(v.barrage.size === 1, "missing underport warning " + o.id);
+    gl.render(pool, camera);
+    const cast = foe.order;
+    foe.order = null;
+    FrostFX.phosphor.step(v);
+    ensure(!v.barrage.size, "stale warning " + o.id);
+    o.progress = 0.428;
+    FrostFX.discharge.event(v, "hollowCast", o);
+    for (const fn of timed) fn(0.281);
+    if (o.id !== 0) ensure(timed.length > 0, "missing release " + o.id);
+    pool.traverse((node) => {
+      if (!node.geometry) return;
+      for (const a of Object.values(node.geometry.attributes)) {
+        ensure(a.count === node.geometry.attributes.position.count, "incomplete effect " + o.id);
+        ensure(a.array.every(Number.isFinite), "invalid shader input " + o.id);
+      }
+    });
+    gl.render(pool, camera);
+    ensure(!gl.getContext().getError(), "WebGL on move " + o.id);
+    for (const node of [...pool.children]) Art.release(node);
+    foe.order = cast;
+  }
+  function checkHollows() {
+    const C = FrostCatacomb,
+      H = FrostHollows;
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.338,
+    );
+    FrostDelve.camp(g);
+    const map = g.delve.map;
+    const root = map.rooms[C.dock];
+    g.h.x = root.x;
+    g.h.z = root.z + 2.81;
+    const motion = new T.Vector3(),
+      where = new T.Vector3();
+    const families = [[0], [1], [2], [3, 4, 0, 5], [6, 7, 8], [9, 10, 11, 12]];
+    let t = 0;
+    for (const [i, ids] of families.entries()) {
+      const name = H.names[i];
+      const actor = Art.hollow(i, true);
+      const a = actor.userData;
+      ensure(a.plates?.size === 3, name + " missing breakable mounts");
+      const foe = H.unit(g.delve, root, i, root.x, root.z, 0);
+      const drawPose = () => {
+        a.pose(foe, (t += 1 / 30), g);
+        actor.updateMatrixWorld(true);
+        const coords = a.hitSurface.geom.attributes.position.array;
+        let bottom = 100;
+        for (let i = 1; i < coords.length; i += 3) bottom = Math.min(bottom, coords[i] * actor.scale.x);
+        ensure(Number.isFinite(bottom), name + " invalid pose");
+        return bottom;
+      };
+      drawPose();
+      for (const id of ids) {
+        H.begin(g, foe, id);
+        const o = foe.order;
+        const aim = o.marks[0];
+        for (const u of [0.123, 0.514, 0.772, 0.918, 0.998]) {
+          o.t = o.max * (1 - u);
+          const floor = drawPose();
+          ensure(floor > -0.121, name + " " + H.titles[id] + " floor " + floor);
+        }
+        checkDischarge(g, foe, actor, o);
+        if (id === 0) {
+          a.grapple.getWorldPosition(where);
+          ensure(Math.hypot(where.x - g.h.x, where.z - g.h.z) < 0.033, name + " grapple misses chest");
+        }
+        if (id === 3) {
+          foe.last = o;
+          foe.order = null;
+          for (let k = 0; k <= 20; k++) {
+            const n = k / 20;
+            o.progress = n;
+            foe.recover = 0.63 - n * 0.292;
+            drawPose();
+            const yaw = H.blade(aim, n);
+            a.emitter.getWorldPosition(where);
+            const p = motion.set(aim.x + Math.sin(yaw) * aim.r, where.y, aim.z + Math.cos(yaw) * aim.r);
+            ensure(
+              p.distanceTo(where) < 0.141 && where.y > 0.905 && where.y < 1.53,
+              "sickle at " + n + " missed damage by " + p.distanceTo(where),
+            );
+          }
+        }
+        if (id === 1 || id === 9) {
+          const { angle, r, limit } = o.flights[0];
+          const p = {
+            owner: foe,
+            x: aim.x,
+            z: aim.z,
+            vx: 6 * Math.sin(angle),
+            vz: 6 * Math.cos(angle),
+            flight: { r, left: limit.r, limit },
+          };
+          const projectile = FrostFX.phosphor.bolt({ units: new Map([[foe, actor]]) }, p);
+          projectile.userData.animate(t);
+          const actual = a.emitter.getWorldPosition(where);
+          projectile.children[0].getWorldPosition(motion);
+          ensure(actual.distanceTo(motion) < 0.001, name + " launch detached");
+          p.flight.left -= 1.22;
+          p.x += 1.22 * Math.sin(angle);
+          p.z += 1.22 * Math.cos(angle);
+          projectile.userData.animate(t + 0.21);
+          projectile.children[0].getWorldPosition(motion);
+          ensure(Math.hypot(motion.x - p.x, motion.z - p.z) < 0.001, name + " shot diverged");
+          Art.release(projectile);
+        }
+        if (id === 7) {
+          const count = () => a.vents.filter((p) => p.scale.x > 0.05).length;
+          ensure(count() === 6, "first phase missing a burner");
+          foe.phase = 1;
+          drawPose();
+          ensure(count() === 8, "second phase missing a burner");
+          for (const [j, ray] of H.telegraph(g, foe, 7).marks.entries()) {
+            const p = a.vents[j].getWorldPosition(where);
+            const along = (p.x - foe.x) * Math.cos(ray.angle) - (p.z - foe.z) * Math.sin(ray.angle);
+            ensure(Math.abs(along) < 0.02, "jet left its warning");
+          }
+        }
+        foe.order = foe.last = null;
+        foe.recover = 0;
+      }
+      for (const side of [-1, 1]) {
+        Object.assign(foe, { reaction: strike(side), dents: 1, firstBreak: side });
+        drawPose();
+        ensure(
+          !a.plates.get(side).node.visible && a.plates.get(-side).node.visible,
+          "wrong shoulder dropped " + i,
+        );
+      }
+      if (a.hilt) a.hilt.scale.setScalar(0.0001);
+      foe.hp = 0;
+      for (const u of [0.127, 0.286, 0.49, 0.627, 0.711]) {
+        foe.fall = u;
+        const low = drawPose();
+        if (u > 0.513) ensure(low > -0.27 && low < 0.411, name + " fall " + low);
+      }
+      Art.release(actor);
+    }
+  }
+  checkHollows();
+  async function checkUnderportSound() {
+    // No media elements or speakers. Compare energy, not a brittle
+    // waveform hash: the friction layer is filtered random noise.
+    const sampleRate = 32000;
+    const run = async (x, sign, cut = false, attack = false) => {
+      const ctx = new OfflineAudioContext(2, Math.floor(sampleRate * 1.193), sampleRate);
+      const score = FrostMusic.create(ctx),
+        source = { x, z: 0 };
+      const g = { h: { x: 0, z: 0 }, delve: { floor: 1 } };
+      const play = (type, p) => score.underground(g, type, p, [sign, 0, 0]);
+      const order = { id: 7, source, max: 1.415, x, z: 0, marks: [source] };
+      if (attack) {
+        for (let id = 0; id < 13; id++) play("hollowCast", { ...order, id });
+        for (const type of ["hollowCrash", "hollowFury", "delveKeep", "trapBurst", "hollowCheck"])
+          play(type, source);
+        play("tone", 2);
+      } else {
+        play("hollowWind", order);
+        if (cut) play("hollowStop", source);
+      }
+      const out = await ctx.startRendering();
+      return [0, 1].map((i) => {
+        const a = out.getChannelData(i);
+        let sum = 0;
+        for (let k = Math.floor(sampleRate * 0.51); k < a.length; k++) sum += a[k] * a[k];
+        ensure(Number.isFinite(sum), "invalid underground sound");
+        return Math.sqrt(sum / a.length);
+      });
+    };
+    const [l, r] = await run(6, 1),
+      [a, b] = await run(6, -1),
+      [muted] = await run(6, -1, true);
+    const [far] = await run(30, -1);
+    const [level] = await run(0, 1, false, true);
+    ensure(l < r * 0.37 && b < a * 0.37 && a > 0.0004, "where is the burner relative to the listener?");
+    ensure(muted < a * 0.023, "interrupted burner still winding up");
+    ensure(far < a * 0.65 && far > a * 0.017, "incorrect distance attenuation");
+    ensure(level > 0.0001 && level < 0.7, "no audible release");
+  }
+  await checkUnderportSound();
   // Strike the same guard with every weapon. Query the posed triangles
   // and bone transforms rather than judging a spark against a 2D bounding box.
   function contactPass(id, fracture) {

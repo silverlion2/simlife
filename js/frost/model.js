@@ -441,7 +441,7 @@ const Frost = (() => {
   class World {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,flight?:{r:number,left:number}}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
     /** @type {null|{mode:number,started:number,elapsed:number,downs:number,resets:number}} */
@@ -1768,11 +1768,11 @@ const Frost = (() => {
         if (attacker.hp > 0) this.hit(attacker, n * stats.m.thorns * 0.01, "reflect");
       }
     }
-    /** @param {{r:number,left:number}} [flight] */
+    /** @param {{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}} [flight] */
     fire(from, angle, speed, flight = undefined) {
       this.shots.push({
-        x: from.x,
-        z: from.z,
+        x: flight?.limit?.x ?? from.x,
+        z: flight?.limit?.z ?? from.z,
         vx: Math.sin(angle) * speed,
         vz: Math.cos(angle) * speed,
         owner: from.hp > 0 ? from : undefined,
@@ -1952,6 +1952,7 @@ const Frost = (() => {
         this.moveBy(h, step * Math.sin(h.angle), step * Math.cos(h.angle));
       } else {
         let { x, z } = this.move;
+        if (this.delve && this.target && !this.lock) delve.redirect(this);
         if (this.target && !this.art.held && !this.art.guard) {
           const range = shots.reach(fencing.weapon(this.s));
           const test = physics.training(this) && physics.yard.some((b) => b === this.target);
@@ -2098,7 +2099,10 @@ const Frost = (() => {
           );
           return false;
         }
-        if (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7) {
+        if (
+          (!f?.limit || hollows.covers(f.limit, h)) &&
+          (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7)
+        ) {
           this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "missile", p.owner);
           return false;
         }

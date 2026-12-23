@@ -154,20 +154,24 @@ const FrostPC = (() => {
     const boss = t.kind === 2,
       zone = g.zone;
     const name =
-      t.deep != null
-        ? FrostWreck.names[t.deep]
-        : t.carapace
-          ? FrostBastion.units[t.kind]
-          : t.creature
-            ? FrostWild.beasts[t.creature - 1].name
-            : t.anchor
-              ? "钟摆"
-              : boss
-                ? g.trail
-                  ? FrostTrail.regions[zone].keeper
-                  : Frost.zones[zone].boss
-                : FrostImpact.zones[Math.min(2, zone)][t.kind];
-    const affix = t.elite ? FrostTrail.affixes[t.elite - 1] + " · " : "";
+      t.hollow != null
+        ? FrostHollows.names[t.hollow]
+        : t.deep != null
+          ? FrostWreck.names[t.deep]
+          : t.carapace
+            ? FrostBastion.units[t.kind]
+            : t.creature
+              ? FrostWild.beasts[t.creature - 1].name
+              : t.anchor
+                ? "钟摆"
+                : boss
+                  ? g.trail
+                    ? FrostTrail.regions[zone].keeper
+                    : Frost.zones[zone].boss
+                  : FrostImpact.zones[Math.min(2, zone)][t.kind];
+    const affix = t.elite
+      ? (t.hollow != null ? FrostHollows.temper[t.elite] : FrostTrail.affixes[t.elite - 1]) + " · "
+      : "";
     const gap = Frost.distance(t, g.h);
     const vulnerable = t.breach > 0,
       threat = t.wind,
@@ -187,24 +191,30 @@ const FrostPC = (() => {
         ? "破防 +23%　" + t.breach.toFixed(1) + " 秒"
         : t.stun > 0
           ? "失衡　" + t.stun.toFixed(1) + " 秒"
-          : t.deep != null && t.cast
-            ? FrostWreck.castNames[t.cast.id] + "　" + t.cast.t.toFixed(2) + " 秒"
-            : t.aim
-              ? FrostBastion.moves[t.aim.kind] + " " + t.aim.t.toFixed(1) + " 秒"
-              : t.lured > 0
-                ? "挑衅 " + t.lured.toFixed(1) + " 秒"
-                : t.hunt
-                  ? FrostWild.beasts[t.creature - 1].skill +
-                    (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
-                  : threat
-                    ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
-                    : t.mark > 0
-                      ? "雷印　" + t.mark.toFixed(1) + " 秒"
-                      : t.scorch
-                        ? "灼烧中"
-                        : armor
-                          ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
-                          : "打碎钟摆";
+          : t.order
+            ? FrostHollows.titles[t.order.id] + "　" + t.order.t.toFixed(2) + " 秒"
+            : t.sweep
+              ? "横镰 · 挥击中"
+              : t.rush
+                ? FrostHollows.titles[t.rush.o.id] + " · 冲刺中"
+                : t.deep != null && t.cast
+                  ? FrostWreck.castNames[t.cast.id] + "　" + t.cast.t.toFixed(2) + " 秒"
+                  : t.aim
+                    ? FrostBastion.moves[t.aim.kind] + " " + t.aim.t.toFixed(1) + " 秒"
+                    : t.lured > 0
+                      ? "挑衅 " + t.lured.toFixed(1) + " 秒"
+                      : t.hunt
+                        ? FrostWild.beasts[t.creature - 1].skill +
+                          (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
+                        : threat
+                          ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
+                          : t.mark > 0
+                            ? "雷印　" + t.mark.toFixed(1) + " 秒"
+                            : t.scorch
+                              ? "灼烧中"
+                              : armor
+                                ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                                : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
     const T = FrostTechniques,
       id = FrostFencing.weapon(g.s);
@@ -218,7 +228,7 @@ const FrostPC = (() => {
     el.querySelector("small").textContent = gap.toFixed(1) + " 米" + cue + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     el.classList.toggle("open", vulnerable);
-    el.classList.toggle("threat", !!(threat || t.hunt || t.aim));
+    el.classList.toggle("threat", !!(threat || t.hunt || t.aim || t.order || t.rush || t.sweep));
   }
   return {
     target,

@@ -408,6 +408,7 @@ FrostFX.surface = (() => {
       normals = [],
       rgb = [],
       indices = [];
+    hilt.userData.detach?.();
     hilt.updateWorldMatrix(true, true);
     inv.copy(hilt.matrixWorld).invert();
     const frame = new T.Matrix4(),

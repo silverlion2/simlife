@@ -262,6 +262,8 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.delve) {
+        this.monuments = Art.tribute(this.game);
+        this.scene.add(this.monuments);
         this.planSignature = "canal/" + zone + "/" + this.game.delve.seed;
         const shade = [0x194552, 0x5a2d32, 0x212d50][zone];
         this.scene.background.set(shade);
@@ -1550,6 +1552,7 @@ const FrostView = (() => {
       FrostFX.astral.event(this, type, p);
       if (this.game.siege) FrostFX.barrage.event(this, type, p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);
+      if (this.game.delve) FrostFX.discharge.event(this, type, p);
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       if ((type === "obstacle" || type === "collision") && p.block)
         this.monuments?.userData.bump?.(p, this.t);
@@ -1667,28 +1670,30 @@ const FrostView = (() => {
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
           const model =
-            e.deep != null
-              ? e.deep < 2
-                ? Art.reefHunter(e.deep, false, g.wreck.port)
-                : Art.leviathan(e.deep, false, g.wreck.port)
-              : e.carapace
-                ? Art.carapace(e.kind)
-                : e.creature
-                  ? Art.creature(e.creature)
-                  : g.zone === 4
-                    ? e.anchor
-                      ? Art.clockAnchor()
-                      : Art.keeper()
-                    : g.zone === 3
-                      ? Art.drake()
-                      : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
+            e.hollow != null
+              ? Art.hollow(e.hollow, false, e.elite)
+              : e.deep != null
+                ? e.deep < 2
+                  ? Art.reefHunter(e.deep, false, g.wreck.port)
+                  : Art.leviathan(e.deep, false, g.wreck.port)
+                : e.carapace
+                  ? Art.carapace(e.kind)
+                  : e.creature
+                    ? Art.creature(e.creature)
+                    : g.zone === 4
+                      ? e.anchor
+                        ? Art.clockAnchor()
+                        : Art.keeper()
+                      : g.zone === 3
+                        ? Art.drake()
+                        : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
           this.units.set(e, model);
           this.scene.add(model);
         }
         const actor = this.units.get(e);
         const rig = actor.userData;
         if (g.wreck) rig.occlude(g.h, this.chase ? 2 : 1);
-        rig.pose(e, this.t);
+        rig.pose(e, this.t, g);
         FrostFX.starlight.track(actor, e, g, this.t);
         // The simulation also shortens frost on bosses and may cancel it on
         // death. Never let a cosmetic timer outlive the actual control effect.
@@ -1720,9 +1725,11 @@ const FrostView = (() => {
                 ? FrostFX.drop(p.gear)
                 : p.r
                   ? FrostFX.astral.alarm(p)
-                  : p.flight
-                    ? FrostFX.hunt.feather(p)
-                    : FrostFX.missile(p, g.zone);
+                  : p.flight?.limit
+                    ? FrostFX.phosphor.bolt(this, p)
+                    : p.flight
+                      ? FrostFX.hunt.feather(p)
+                      : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
         }
@@ -1860,6 +1867,7 @@ const FrostView = (() => {
       this.objects(dt);
       if (g.siege) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);
+      if (g.delve) FrostFX.phosphor.step(this);
       if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();
       if (this.software && !this.chase) this.drawCached();
       else {
@@ -2179,23 +2187,29 @@ const FrostView = (() => {
         if (e.kind === 2) continue;
         const [x, y] = this.project(
           e,
-          e.deep != null
-            ? [2.211, 3.223, 5.181, 4.318][e.deep]
-            : e.carapace
-              ? e.kind === 1
-                ? 2.442
-                : 1.785
-              : e.creature
-                ? [2.862, 2.398, 3.176][e.creature - 1]
-                : e.anchor
-                  ? 2.97
-                  : e.elite
-                    ? 3.557
-                    : 2.921,
+          e.hollow != null
+            ? [2.811, 2.914, 1.511][e.hollow] * (e.elite ? 1.166 : 1)
+            : e.deep != null
+              ? [2.211, 3.223, 5.181, 4.318][e.deep]
+              : e.carapace
+                ? e.kind === 1
+                  ? 2.442
+                  : 1.785
+                : e.creature
+                  ? [2.862, 2.398, 3.176][e.creature - 1]
+                  : e.anchor
+                    ? 2.97
+                    : e.elite
+                      ? 3.557
+                      : 2.921,
         );
         if (e.anchor || e.elite)
           label(
-            e.anchor ? "钟摆" : FrostTrail.affixes[e.elite - 1],
+            e.anchor
+              ? "钟摆"
+              : e.hollow != null
+                ? FrostHollows.temper[e.elite]
+                : FrostTrail.affixes[e.elite - 1],
             x,
             y - 5,
             e.anchor ? "#ddbdff" : "#ffcb6c",

@@ -15,7 +15,7 @@ const FrostMusic = (() => {
       ? 1
       : game.town
         ? 0
-        : game.zone === 3 || game.siege || game.wreck
+        : game.zone === 3 || game.siege || game.wreck || (game.delve && game.delve.stations[1].spawned)
           ? 3
           : 2;
   function create(ctx) {
@@ -241,16 +241,85 @@ const FrostMusic = (() => {
     // double strike warns of the coming shock even with labels disabled.
     // Mixed after a short attack so the first metal click is still heard.
     let lastMortar = 0;
+    // A short early reflection and a low-passed return give these buried
+    // streets a different scale from combat on the open sea.
+    let gallery,
+      ventAt = -Infinity;
+    const winding = new WeakMap();
+    function chamber() {
+      if (gallery) return gallery;
+      const early = ctx.createDelay(0.25),
+        late = ctx.createDelay(0.25);
+      const stone = ctx.createBiquadFilter(),
+        wet = ctx.createGain(),
+        tail = ctx.createGain();
+      early.delayTime.value = 0.074;
+      late.delayTime.value = 0.129;
+      stone.type = "lowpass";
+      stone.frequency.value = 2860;
+      wet.gain.value = 0.159;
+      tail.gain.value = 0.488;
+      early.connect(stone).connect(wet).connect(effects);
+      wet.connect(late).connect(tail).connect(effects);
+      gallery = early;
+      return early;
+    }
+    function underground(g, type, p, right) {
+      if (!g.delve) return;
+      if (
+        !type.startsWith("hollow") &&
+        !["delveKeep", "delveSite", "chainPull", "trapBurst", "tone", "inscription", "delveWax"].includes(
+          type,
+        )
+      )
+        return;
+      if (type === "trapBurst") {
+        if (ctx.currentTime - ventAt < 0.058) return;
+        ventAt = ctx.currentTime;
+      }
+      // Stop the preceding telegraph if its owner was staggered or
+      // killed. A discarded voice must not produce a phantom release.
+      if (type === "hollowStop" || type === "hollowCast" || type === "hollowWind") {
+        const actor = type === "hollowStop" ? p : p.source;
+        const old = winding.get(actor);
+        if (old) {
+          const t = ctx.currentTime;
+          old.gain.cancelScheduledValues(t);
+          old.gain.setTargetAtTime(0.00001, t, 0.012);
+          winding.delete(actor);
+        }
+      }
+      acoustic(g, type, p, right || [1, 0, 0]);
+    }
     function sea(g, type, p) {
-      if (!effects.gain.value || ctx.state !== "running") return;
+      acoustic(g, type, p, null);
+    }
+    function acoustic(g, type, p, right) {
+      if (!effects.gain.value || (ctx.state !== "running" && typeof ctx.startRendering !== "function"))
+        return;
       const now = ctx.currentTime;
       let mixer;
       const output = () => {
         if (!mixer) {
-          mixer = ctx.createStereoPanner();
-          const x = (p?.x ?? g.h.x) - g.h.x;
-          mixer.pan.value = Math.max(-0.67, Math.min(0.67, x / 11));
-          mixer.connect(effects);
+          const rail = ctx.createStereoPanner();
+          // Aim at the source of the sound (the descending hammer can
+          // land behind the listener). The pan follows a rotated camera.
+          const center = type === "hollowCast" && (p.id === 4 || p.id === 12) ? p.marks[0] : (p?.at ?? p);
+          const x = (center?.x ?? g.h.x) - g.h.x,
+            z = (center?.z ?? g.h.z) - g.h.z;
+          const front = right ? (x * right[0] + z * right[2]) / 7.491 : x / 11;
+          const width = right ? 0.76 : 0.67;
+          rail.pan.value = Math.max(-width, Math.min(width, front));
+          rail.connect(effects);
+          if (right) {
+            const vol = ctx.createGain();
+            const distance = Math.hypot(x, z);
+            vol.gain.value = 1 / Math.sqrt(1 + (distance * distance) / 81);
+            vol.connect(rail);
+            rail.connect(chamber());
+            mixer = vol;
+            if (type === "hollowWind") winding.set(p.source, vol);
+          } else mixer = rail;
         }
         return mixer;
       };
@@ -295,6 +364,130 @@ const FrostMusic = (() => {
           if (i <= 3) hit(body * 0.989, body * 0.996, 0.32 * l, 2.14 - 0.296 * i, 0.147);
         }
         rush(2917, 731, 0.141, 0.18, 0.003);
+      }
+      if (right) {
+        const { id, max } = p || {};
+        const metal = (base, gain, length = 0.62) => {
+          hit(base * 1.119, base, gain, length);
+          hit(base * 2.514, base * 2.362, gain * 0.431, length * 0.7, 0.014);
+          hit(base * 3.618, base * 3.569, gain * 0.267, length * 0.41, 0.005);
+          rush(4193, 661, gain * 1.782, 0.172, 0.003);
+        };
+        switch (type) {
+          case "delveKeep":
+            bell([137, 111, 288][g.delve.floor], 0.072);
+            break;
+          case "hollowAlert":
+            if (p.kind === 2) break;
+            if (!p.hollow) metal(276, 0.044);
+            if (p.hollow === 1) {
+              hit(397, 533, 0.044, 0.71);
+              hit(391, 516, 0.032, 0.611, 0.043);
+            }
+            if (p.hollow === 2) for (let i = 0; i < 3; i++) rush(2082, 746, 0.164, 0.134, 0.009, 0.052 * i);
+            break;
+          case "hollowWind":
+            if (id === 0) {
+              for (let i = 0; i < 4; i++) {
+                hit(1703, 1277, 0.023 - i * 0.002, 0.084, 0.093 * i);
+                rush(3122, 1972, 0.064, 0.146, 0.006, 0.093 * i);
+              }
+              rush(268, 1655, 0.043, max, max * 0.75);
+            } else if (id === 1 || id === 9 || id >= 10) {
+              const pitch = id === 1 ? 567 : id === 9 ? 792 : id === 10 ? 213 : id === 11 ? 411 : 369;
+              hit(pitch * 0.88, pitch, 0.041, max * 0.94);
+              hit(pitch * 1.187, pitch * 1.512, 0.027, max, 0.06);
+              rush(711, 4518, 0.075, max * 0.97, max * 0.69);
+              if (id === 10) bell(264, 0.039);
+            } else if (id === 2 || id === 8) {
+              const level = id === 2 ? 1 : 1.33;
+              for (let i = 0; i < 3; i++) hit(237 - i * 32, 92 - i * 13, 0.056 * level, 0.161, 0.109 * i);
+              rush(165, 1461, 0.154 * level, max, max * 0.772);
+            } else if (id === 3) {
+              metal(387, 0.032);
+              rush(184, 1721, 0.161, max, max * 0.739);
+            } else if (id === 4 || id === 5) {
+              metal(id === 4 ? 511 : 311, 0.063, 0.754);
+              rush(2863, 247, 0.131, max, 0.784 * max);
+            } else {
+              hit(112, 92, 0.087, max);
+              rush(id === 6 ? 197 : 266, 3838, 0.169, max, max * 0.837);
+              for (let i = 0; i < (id === 7 ? 6 : 3); i++)
+                hit(839 + i * 154, 513 + i * 87, 0.025, 0.118, 0.089 * i);
+            }
+            break;
+          case "hollowCast":
+            if (id === 0) {
+              hit(3011, 1317, 0.044, 0.132);
+              rush(2537, 193, 0.148, 0.235, 0.007);
+            } else if (id === 1 || id === 9) {
+              for (let i = 0; i < (id === 9 ? 5 : 2); i++)
+                hit(1211 + 316 * i, 527 + 233 * i, 0.026, 0.314, i * 0.035);
+              rush(3197, 694, 0.124, 0.429, 0.011);
+            } else if (id === 2 || id === 8) {
+              rush(742, 107, id === 2 ? 0.279 : 0.391, 0.461, 0.018);
+              hit(id === 2 ? 166 : 106, 42, 0.166, 0.452);
+            } else if (id === 3) {
+              rush(327, 2454, 0.216, 0.271, 0.112);
+              rush(2133, 163, 0.339, 0.381, 0.083, 0.062);
+              hit(209, 54, 0.091, 0.324);
+            } else if (id === 4 || id === 5 || id === 6) {
+              metal(id === 4 ? 195 : id === 5 ? 418 : 122, 0.129, 0.991);
+              hit(117, 34, 0.285, 0.603);
+              rush(3138, 99, 0.313, 0.716, 0.006);
+              if (id === 6) rush(817, 2814, 0.121, 0.527, 0.116, 0.031);
+            } else if (id === 7) {
+              rush(108, 649, 0.451, 0.612, 0.022);
+              rush(1612, 277, 0.296, 0.721, 0.056);
+              hit(157, 48, 0.19, 0.411);
+            } else if (id === 10) {
+              bell(154, 0.084);
+              rush(2191, 113, 0.37, 1.031, 0.026);
+              hit(193, 43, 0.201, 0.816);
+            } else {
+              const f = id === 11 ? 1451 : 617;
+              hit(f, f * 0.428, 0.057, 0.419);
+              hit(f * 1.5, 499, 0.031, 0.522, 0.058);
+              rush(2571, 188, 0.263, 0.526, 0.019);
+              hit(149, 43, 0.13, 0.422);
+            }
+            break;
+          case "hollowFury":
+            if (p.kind === 2) bell([168, 120, 411][g.delve.floor], 0.058);
+            rush(85, 1467, 0.166, 0.816, 0.317);
+            break;
+          case "hollowCrash":
+            rush(2771, 158, 0.24, 0.341, 0.006);
+            hit(p.kind === 2 ? 97 : 181, 39, 0.214, 0.413);
+            break;
+          case "hollowCheck":
+            metal(663, 0.073);
+            break;
+          case "chainPull":
+            for (let i = 0; i < 4; i++) hit(977 - i * 94, 323, 0.038, 0.128, i * 0.052);
+            break;
+          case "trapBurst":
+            rush(p.kind ? 1543 : 582, 106, 0.187, 0.371, 0.014);
+            hit(109, 43, 0.093, 0.326);
+            break;
+          case "tone":
+            metal([392, 493.88, 587.33][p], 0.087, 0.891);
+            break;
+          case "delveSite":
+            if (p.kind === "sluice") {
+              metal(121, 0.079);
+              rush(627, 109, 0.214, 1.136, 0.243);
+            } else hit(519, 1137, 0.038, 0.635);
+            break;
+          case "delveWax":
+            hit(1193, 1527, 0.022, 0.202);
+            break;
+          case "inscription":
+            rush(6433, 3123, 0.039, 0.496, 0.064);
+            hit(739, 622, 0.036, 0.63);
+            break;
+        }
+        return;
       }
       if (type === "wreckCast") {
         if (p.id === 4) bell(211, 0.061);
@@ -341,7 +534,7 @@ const FrostMusic = (() => {
       }
       if (type === "bronze" || type === "redBell") bell(type === "bronze" ? 283 : 182, 0.129);
     }
-    return { effects, sync, strike, impact, sea };
+    return { effects, sync, strike, impact, sea, underground };
   }
   return { create, titles, theme };
 })();

@@ -131,6 +131,7 @@ Art.warrior = (() => {
     silk.set(key, map);
     return map;
   }
+  Art.mantle = mantle;
   function mantle(cloth, border, ice, royal, cut = 0, soul = 0) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;

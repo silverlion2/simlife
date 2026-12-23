@@ -245,6 +245,9 @@ const FrostDelve = (() => {
         order: null,
         wind: null,
         rush: null,
+        sweep: null,
+        recover: 0,
+        last: null,
         cool: 1,
         stun: 0,
         knockX: 0,
@@ -522,6 +525,19 @@ const FrostDelve = (() => {
     g.emit("mark", p);
     return true;
   }
+  // A dash or a shove can invalidate a previously clear segment. Keep
+  // the destination, but rebuild the turns from the actual position.
+  // Avoid re-emitting the click marker and chart discovery events.
+  function redirect(g) {
+    const d = g.delve,
+      next = g.target;
+    if (!d || g.lock || !next || C.distance(g.h, next) < 0.18 || C.line(d.map, g.h, next, 0.216)) return;
+    const last = d.path.at(-1) || next;
+    const path = C.path(d.map, g.h, last);
+    g.target = path.shift() || null;
+    d.path = path;
+    if (!g.target) d.goal = -1;
+  }
   function walkTo(g, id) {
     const s = g.delve?.stations[id];
     if (!num(id, 13) || !s || s.sealed || !s.room.known) return false;
@@ -565,6 +581,7 @@ const FrostDelve = (() => {
     settle,
     travel,
     walkTo,
+    redirect,
     clear,
     offense,
   };

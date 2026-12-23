@@ -343,7 +343,7 @@ Art.motion = (() => {
     shade.rotation.z = fall * Math.atan2(tilt, alongFall);
     shade.scale.set(1 + 0.389 * fall, 1 + 0.51 * collapse + 1.31 * fall * (1 - brace), 1);
     shade.material.opacity = (0.74 - 0.42 * (u.height || 0)) * (1 - sink);
-    cape.userData.drape((0.019 - lower) * scale, relax, scale);
+    cape?.userData.drape((0.019 - lower) * scale, relax, scale);
   }
   const { Vector3, Quaternion } = Art.T;
   const up = new Vector3(0, 1, 0),
@@ -435,5 +435,13 @@ Art.motion = (() => {
       .multiply(orient);
     arm.weapon.quaternion.slerp(correction, push);
   }
-  return { sample, person, arc, stagger, settle };
+  function stopAtGround(actor, bone, ground = 0.009) {
+    const parts = (bone.userData.sole ??= actor.userData.hitSurface.parts.filter(({ joint }) => {
+      for (let n = joint; n; n = n.parent) if (n === bone) return true;
+      return false;
+    }));
+    bone.updateWorldMatrix(true, true);
+    if (support(parts) < ground) restLimb(bone, parts, ground, 1);
+  }
+  return { sample, person, arc, stagger, settle, support, stopAtGround };
 })();

@@ -59,6 +59,7 @@ const Art = (() => {
     "assets/frost/flags.png",
     "assets/frost/ashlar.png",
     "assets/frost/ferrule.png",
+    "assets/frost/lintel.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();

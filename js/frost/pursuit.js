@@ -40,6 +40,7 @@ const FrostPursuit = (() => {
         copy.onBeforeCompile = (shader, renderer) => {
           src.onBeforeCompile(shader, renderer);
           shader.uniforms.knight = { value: center };
+          shader.uniforms.district = { value: view.game.delve ? 1 : 0 };
           shader.vertexShader =
             "varying vec3 vArchway;\n" +
             shader.vertexShader.replace(
@@ -47,7 +48,7 @@ const FrostPursuit = (() => {
               "#include <project_vertex>\nvArchway=(modelMatrix*vec4(transformed,1.0)).xyz;",
             );
           shader.fragmentShader =
-            "varying vec3 vArchway; uniform vec3 knight;\n" +
+            "varying vec3 vArchway; uniform vec3 knight; uniform float district;\n" +
             shader.fragmentShader.replace(
               "#include <clipping_planes_fragment>",
               `
@@ -60,6 +61,12 @@ const FrostPursuit = (() => {
                         vec3 q=sight-clamp(f,.0,1.)*boom;
                         q.y*=.72;
                         float rim=mix(.82,1.88,smoothstep(.03,.81,f));
+                        if(district>.5){
+                           // A room arch can be just in front of the lens.
+                           // Clear the full near plane and both shoulders.
+                           if(f<.524)discard;
+                           rim+=.632+1.312*(1.-smoothstep(.52,1.,f));
+                        }
                         float coverage=smoothstep(rim-.26,rim+.31,length(q));
                         float pick=fract(dot(gl_FragCoord.xy,vec2(.754877666,.569840296)));
                         if(coverage<pick) discard;
@@ -279,6 +286,9 @@ const FrostPursuit = (() => {
     const fog = view.scene.fog;
     fog.near = g.siege || g.wreck ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
     fog.far = g.trail ? 45 : g.siege || g.wreck ? 48.39 : g.zone === 4 ? 57 : 39.85;
+    // The canals extend outside the coastline used by the small arenas.
+    // Keep all three rings of distant peaks behind the walkable district.
+    if (g.delve) c.sky.position.set(h.x, 0, h.z);
     c.sky.userData.advance(view.t, moods[g.zone]);
     c.trim.update(h, cam.position);
     // The optional markers are drawn in the view's labels pass.

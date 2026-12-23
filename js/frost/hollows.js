@@ -3,6 +3,7 @@
 // before animating. Every warning and resolution uses that exact shape.
 const FrostHollows = (() => {
   const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+  const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const I = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const { distance: dist } = C,
     angle = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -27,9 +28,9 @@ const FrostHollows = (() => {
   const tip = [
     "钩链会把你拉到近处。横移到钩索之外，或朝潜夫精准架挡。",
     "举灯照出扇形后，射出三枚磷火。柱子能截住磷火，可以逐枚架挡。",
-    "脊甲压低后会沿预告轨迹冲刺。侧身闪开再近身。",
-    "感应到金锤坠地的第一声就离开印记，后续烫印锁定旧位置。横镰可以反击。",
-    "卸压冲击只打内圈，熔流沿六道管路喷出。留在两条管路之间。",
+    "脊甲压低后会沿预告轨迹冲刺。站在柱前诱它冲来，侧闪后趁它撞晕再近身。",
+    "感应到金锤坠地的第一声就离开印记，后续烫印锁定旧位置。横镰能用架挡接下，也会被石柱卡住。",
+    "卸压冲击只打内圈，熔流沿六道管路喷出。躲到管路之间，冲锋时引它撞墙。",
     "长明使合拢羽冠时贴身，空心蚀会留下安全内圈。逐光锁定位置后横移。",
   ];
   const atlas = [[0], [1], [2], [3, 4, 0, 5], [6, 7, 8, 7], [9, 10, 11, 12]];
@@ -100,6 +101,29 @@ const FrostHollows = (() => {
     }
     return { shape: "ray", x: p.x, z: p.z, angle: yaw, length: len, r };
   }
+  function track(g, e, yaw, range, r) {
+    const map = g.delve.map;
+    const body = P.profile(g, e)[0] * 0.874;
+    const wall = C.sweep(map, e, yaw, range, body);
+    const travel = wall ? wall.distance : range;
+    const q = ray(map, e, yaw, Math.min(range, travel + body), r);
+    return { ...q, wall, travel: Math.min(travel, q.length), range };
+  }
+  // Once a sickle hits the pillar or the portcullis the remainder of
+  // the sweep is safe. Sample less than a hand's width along its tip.
+  function cleave(g, e, yaw) {
+    const span = 1.716,
+      r = 3.94;
+    const q = arc(e, yaw, span, r);
+    const n = Math.ceil((2 * span * r) / 0.081);
+    for (let i = 0; i <= n; i++) {
+      const offset = (i / n) * 2 * span;
+      const end = shape(e, r, yaw - span + offset);
+      const block = P.obstacle(g, e, end);
+      if (block) return { ...q, extent: offset, block };
+    }
+    return q;
+  }
   function ring(center, r, inner = 0) {
     return { shape: "ring", x: center.x, z: center.z, r, inner };
   }
@@ -114,7 +138,27 @@ const FrostHollows = (() => {
       return d >= -0.085 && d <= q.length && Math.abs(x * Math.cos(q.angle) - z * Math.sin(q.angle)) <= q.r;
     const w = Math.hypot(x, z);
     if (q.shape === "ring") return w <= q.r && w >= q.inner;
-    return w <= q.r && (w < 0.022 || d >= Math.cos(q.span) * w);
+    if (w > q.r) return false;
+    if (q.extent != null) {
+      const other = q.angle - q.span + q.extent * 0.5;
+      return (
+        q.extent > 0 &&
+        (w < 0.022 || x * Math.sin(other) + z * Math.cos(other) >= Math.cos(q.extent * 0.5) * w)
+      );
+    }
+    return w < 0.022 || d >= Math.cos(q.span) * w;
+  }
+  // Both the warning rays and the missiles use the same locked fan. Preserve
+  // its origin if another enemy pushes the caster during the final frames.
+  function volley(id, mark, fierce) {
+    if (id !== 1 && id !== 9) return [];
+    const n = id === 1 ? 3 : fierce ? 11 : 7;
+    const span = mark.span - 0.11;
+    return Array.from({ length: n }, (_, i) => ({
+      angle: mark.angle + span * ((2 * i) / (n - 1) - 1),
+      r: id === 1 ? 0.476 : 0.514,
+      limit: mark,
+    }));
   }
   function telegraph(g, e, id) {
     const yaw = angle(e, g.h),
@@ -138,10 +182,10 @@ const FrostHollows = (() => {
         marks.push(arc(e, yaw, 0.518, 9.25));
         break;
       case 2:
-        marks.push(ray(s, e, yaw, 7.43, 1.047));
+        marks.push(track(g, e, yaw, 7.43, 1.047));
         break;
       case 3:
-        marks.push(arc(e, yaw, 1.716, 4.72));
+        marks.push(cleave(g, e, yaw));
         break;
       case 4:
         marks.push(ring(mark, fierce ? 3.78 : 3.124));
@@ -159,7 +203,7 @@ const FrostHollows = (() => {
         break;
       }
       case 8:
-        marks.push(ray(s, e, yaw, 9.683, 1.739));
+        marks.push(track(g, e, yaw, 9.683, 1.739));
         break;
       case 9:
         marks.push(arc(e, yaw, 1.42, 14.23));
@@ -180,7 +224,17 @@ const FrostHollows = (() => {
       }
     }
     const max = lens[id] * (fierce ? 0.833 : 1);
-    return { id, x: e.x, z: e.z, angle: yaw, t: max, max, marks, source: e };
+    return {
+      id,
+      x: e.x,
+      z: e.z,
+      angle: yaw,
+      t: max,
+      max,
+      marks,
+      flights: volley(id, marks[0], fierce),
+      source: e,
+    };
   }
   function begin(g, e, id) {
     e.order = telegraph(g, e, id);
@@ -218,7 +272,8 @@ const FrostHollows = (() => {
     d.fields = d.fields.filter((o) => o.t > 0);
   }
   function stop(g, e) {
-    if (!e.order) return;
+    if (!e.order && !e.sweep) return;
+    e.sweep = null;
     e.order = null;
     e.recover = 0;
     e.cool = 0.754;
@@ -245,16 +300,17 @@ const FrostHollows = (() => {
     e.cool = stats[e.hollow][4] * (e.phase ? 0.778 : 1);
     g.emit("hollowCast", o);
     if (id === 1 || id === 9) {
-      const n = id === 1 ? 3 : e.phase ? 11 : 7;
-      const span = o.marks[0].span - 0.11;
-      for (let i = 0; i < n; i++) {
-        const yaw = o.angle + span * ((2 * i) / (n - 1) - 1);
-        g.fire(e, yaw, (id === 1 ? 6.416 : 7.523) * (run.hard & 4 ? 1.23 : 1));
-      }
+      const speed = (id === 1 ? 6.416 : 7.523) * (run.hard & 4 ? 1.23 : 1);
+      for (const { angle, r, limit } of o.flights) g.fire(e, angle, speed, { r, limit, left: limit.r });
+      return;
+    }
+    if (id === 3) {
+      o.progress = 0;
+      e.sweep = { o, span: e.phase ? 0.247 : 0.292, age: 0, x: h.x, z: h.z, struck: false };
       return;
     }
     if (id === 2 || id === 8) {
-      e.rush = { o, age: 0, life: id === 2 ? 0.361 : 0.43, struck: false };
+      e.rush = { o, age: 0, life: id === 2 ? 0.361 : 0.43, struck: false, x: h.x, z: h.z, cover: 0 };
       return;
     }
     // Multiple overlapping branches of one attack can only hit once.
@@ -262,7 +318,13 @@ const FrostHollows = (() => {
     if (landed) {
       const before = h.hp,
         covered = g.art.guard > 0 && Math.cos(h.angle - angle(h, e)) >= 0.058;
-      g.hurt(damage[id], e, id === 0 || id === 3 ? "claw" : "spell", e);
+      if (id === 0) {
+        // Once the hook meets a shield it can only return from that
+        // position, even if the defender immediately moves away.
+        const reach = Math.min(covered ? 0.56 : 0.21, dist(e, h) * 0.43);
+        o.intercept = { ...shape(h, -reach, o.angle), covered };
+      }
+      g.hurt(damage[id], e, id === 0 ? "claw" : "spell", e);
       if (
         id === 0 &&
         h.hp > 0 &&
@@ -272,6 +334,7 @@ const FrostHollows = (() => {
         dist(e, h) > 2.2 &&
         !g.art.assault
       ) {
+        o.caught = true;
         run.pull = { ...shape(e, 1.871, angle(e, h)), t: 0.279 };
         g.lock = g.target = null;
         run.path = [];
@@ -280,32 +343,143 @@ const FrostHollows = (() => {
     }
     if (id === 4 && e.phase) for (const m of o.marks) pool(g, m, 2.268, 0.85, 15);
   }
+  // One angular clock for the sickle, the hot edge on the flagstones
+  // and the damage test. Centre of the arc is reached at half a stroke.
+  function blade(mark, progress) {
+    const t = Math.max(0, Math.min(1, progress));
+    return mark.angle + mark.span * (2 * t * t * (3 - 2 * t) - 1);
+  }
+  function sweep(g, e, dt) {
+    const s = e.sweep,
+      h = g.h,
+      o = s.o,
+      q = o.marks[0];
+    const start = s.age / s.span;
+    s.age = Math.min(s.age + dt, s.span);
+    const end = s.age / s.span;
+    const a = blade(q, start),
+      b = blade(q, end);
+    const stop = q.block ? q.angle - q.span + q.extent : Infinity;
+    o.progress = end;
+    if (!s.struck) {
+      // Sample both the moving defender and edge. The distance between
+      // samples is bounded by a fraction of the contact radius at the tip.
+      const n = Math.max(1, Math.ceil(((b - a) * q.r + dist(s, h)) / 0.087));
+      for (let i = 0; i <= n; i++) {
+        const k = i / n,
+          point = { x: s.x + k * (h.x - s.x), z: s.z + k * (h.z - s.z) };
+        if (!covers(q, point)) continue;
+        const at = start + (end - start) * k;
+        const yaw = blade(q, at);
+        if (yaw >= stop) break;
+        const x = point.x - q.x,
+          z = point.z - q.z;
+        if (
+          x * Math.sin(yaw) + z * Math.cos(yaw) < -0.03 ||
+          Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) > 0.232
+        )
+          continue;
+        if (!C.line(g.delve.map, q, point, 0.059)) continue;
+        s.struck = true;
+        const before = g.art.parried;
+        g.hurt(damage[3], e, "claw", e);
+        if (g.art.parried > before) {
+          o.checked = o.progress = at;
+          e.sweep = null;
+          e.cool += 0.477;
+          g.emit("hollowCheck", o);
+        }
+        break;
+      }
+    }
+    s.x = h.x;
+    s.z = h.z;
+    if (q.block && b + 1e-8 >= stop) {
+      let lo = start,
+        hi = end;
+      for (let i = 0; i < 13; i++) {
+        const u = (lo + hi) * 0.5;
+        if (blade(q, u) < stop) lo = u;
+        else hi = u;
+      }
+      o.checked = o.progress = lo;
+      e.sweep = null;
+      e.cool += 0.377;
+      P.clash(g, q.block, stop, 2, true);
+      P.kick(e, stop - pi / 2, 2.233, -1.073, -0.461, P.profile(g, e)[1]);
+      g.emit("hollowCheck", o);
+      return;
+    }
+    if (end >= 1) e.sweep = null;
+  }
   function rush(g, e, dt) {
     const a = e.rush,
       o = a.o,
-      q = o.marks[0];
-    const d = g.delve,
-      h = g.h,
-      old = { x: e.x, z: e.z };
-    a.age += dt;
-    const k = Math.min(a.age / a.life, 1);
-    const p = shape(q, q.length * (1 - (1 - k) ** 2));
-    C.move(d.map, e, p.x - e.x, p.z - e.z);
-    const vx = e.x - old.x,
-      vz = e.z - old.z;
-    const t = Math.max(
-      0,
-      Math.min(1, ((h.x - old.x) * vx + (h.z - old.z) * vz) / Math.max(0.0001, vx * vx + vz * vz)),
-    );
-    const contact = { x: old.x + vx * t, z: old.z + vz * t };
-    if (!a.struck && dist(contact, h) <= q.r && covers(q, h) && C.line(d.map, contact, h, 0.069)) {
-      a.struck = true;
-      g.hurt(damage[o.id], o, o.id === 2 ? "claw" : "spell", e);
+      q = o.marks[0],
+      d = g.delve,
+      h = g.h;
+    const old = { x: e.x, z: e.z };
+    const until = 1 - Math.sqrt(Math.max(0, 1 - q.travel / q.range));
+    const prev = a.age;
+    a.age = Math.min(until * a.life, prev + dt);
+    const k = a.age / a.life;
+    const distance = q.range * k * (2 - k);
+    const p = shape(q, distance);
+    a.cover = q.length > 0 ? Math.min(1, distance / q.length) : 0;
+    const part = dt > 0 ? Math.min(1, (a.age - prev) / dt) : 0;
+    const dx = p.x - e.x,
+      dz = p.z - e.z;
+    let parried = false;
+    C.move(d.map, e, dx, dz);
+    // Solve relative motion so a sidestep or a low frame rate cannot
+    // put either body through the other between two simulation steps.
+    if (!a.struck) {
+      const sx = e.x - old.x,
+        sz = e.z - old.z;
+      const hx = (h.x - a.x) * part,
+        hz = (h.z - a.z) * part;
+      const steps = Math.max(1, Math.ceil(Math.hypot(sx - hx, sz - hz) / 0.074));
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const foot = { x: old.x + sx * u, z: old.z + sz * u };
+        const hero = { x: a.x + hx * u, z: a.z + hz * u };
+        if (dist(foot, hero) > q.r || !covers(q, hero) || !C.line(d.map, foot, hero, 0.069)) continue;
+        a.struck = true;
+        const before = g.art.parried;
+        e.x = foot.x;
+        e.z = foot.z;
+        g.hurt(damage[o.id], o, o.id === 2 ? "claw" : "spell", e);
+        if (g.art.parried > before) {
+          parried = true;
+          o.checked = (prev + (a.age - prev) * u) / a.life;
+          g.emit("hollowCheck", o);
+        } else if (!g.result && e.hp > 0 && e.rush && e.stun <= 0) {
+          e.x = old.x + sx;
+          e.z = old.z + sz;
+        }
+        break;
+      }
     }
-    if (k >= 1 || e.stun > 0) {
+    a.x = h.x;
+    a.z = h.z;
+    if (!e.rush || e.hp <= 0 || g.result || parried || e.stun > 0) {
       e.rush = null;
+      return;
+    }
+    if (a.age >= until * a.life) {
+      e.rush = null;
+      if (q.wall) {
+        const speed = ((2 * q.range) / a.life) * (1 - k);
+        if (P.crash(g, e, q.wall, speed * Math.sin(q.angle), speed * Math.cos(q.angle))) {
+          o.crash = q.wall;
+          g.emit("hollowCrash", e);
+        }
+      }
       if (o.id === 8 && e.phase)
-        for (let i = 1; i <= 3; i++) pool(g, shape(q, q.length * (0.24 * i)), 1.661, 0.92, 16);
+        for (let i = 1; i <= 3; i++) {
+          const t = q.range * 0.24 * i;
+          if (t <= distance + 0.001) pool(g, shape(q, t), 1.661, 0.92, 16);
+        }
     }
   }
   const guard = (e, origin) =>
@@ -326,6 +500,7 @@ const FrostHollows = (() => {
       }
       return;
     }
+    if (e.sweep) return sweep(g, e, dt);
     if (e.rush) return rush(g, e, dt);
     if (e.order) {
       if ((e.order.t -= dt) <= 0) release(g, e);
@@ -365,7 +540,7 @@ const FrostHollows = (() => {
       attack === 0
         ? 7.17
         : attack === 3
-          ? 4.19
+          ? 3.702
           : attack === 4 || attack === 5
             ? 9.77
             : attack === 6
@@ -418,6 +593,7 @@ const FrostHollows = (() => {
     ring,
     ray,
     covers,
+    blade,
     begin,
     telegraph,
     pool,

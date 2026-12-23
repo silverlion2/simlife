@@ -295,6 +295,75 @@ const FrostCatacomb = (() => {
       if (!inside(s, a.x + (dx * i) / steps, a.z + (dz * i) / steps, pad)) return false;
     return inside(s, b.x, b.z, pad);
   }
+  // Intersect a moving disc with the rounded outline of each solid
+  // cell. A short charge must be able to hit the side of a pillar even
+  // when its centre line is clear. Normals point into the obstruction.
+  function sweep(s, p, yaw, length, radius) {
+    const vx = Math.sin(yaw),
+      vz = Math.cos(yaw),
+      h = world * 0.5;
+    const endX = p.x + vx * length,
+      endZ = p.z + vz * length;
+    const left = Math.max(0, cell(Math.min(p.x, endX) - radius)),
+      right = Math.min(N - 1, cell(Math.max(p.x, endX) + radius));
+    const top = Math.max(0, cell(Math.min(p.z, endZ) - radius)),
+      bottom = Math.min(N - 1, cell(Math.max(p.z, endZ) + radius));
+    let limit = length + 1e-6;
+    let hit = /** @type {{id:number,distance:number,nx:number,nz:number,x:number,z:number}|null} */ (null);
+    for (let j = top; j <= bottom; j++)
+      for (let i = left; i <= right; i++) {
+        const id = hash(i, j);
+        if (free(s, id)) continue;
+        const x = axis(i),
+          z = axis(j),
+          dx = x - p.x,
+          dz = z - p.z;
+        const test = (t, nx, nz) => {
+          if (t < 0 || t >= limit || nx * vx + nz * vz <= 1e-6) return;
+          limit = t;
+          hit = {
+            id,
+            distance: t,
+            nx,
+            nz,
+            x: clamp(p.x + vx * t + nx * radius, x - h, x + h),
+            z: clamp(p.z + vz * t + nz * radius, z - h, z + h),
+          };
+        };
+        // A body may already be brushing the wall in a narrow corridor.
+        // Allow tangential or outward motion from that pose.
+        const ox = dx - clamp(dx, -h, h),
+          oz = dz - clamp(dz, -h, h);
+        const overlap = Math.hypot(ox, oz);
+        if (overlap <= radius + 1e-7) {
+          if (overlap > 1e-8) test(0, ox / overlap, oz / overlap);
+          continue;
+        }
+        if (Math.abs(vx) > 1e-8) {
+          const sign = Math.sign(vx);
+          const t = (dx - sign * (h + radius)) / vx;
+          if (Math.abs(dz - vz * t) <= h) test(t, sign, 0);
+        }
+        if (Math.abs(vz) > 1e-8) {
+          const sign = Math.sign(vz);
+          const t = (dz - sign * (h + radius)) / vz;
+          if (Math.abs(dx - vx * t) <= h) test(t, 0, sign);
+        }
+        for (const a of [-h, h])
+          for (const b of [-h, h]) {
+            const cx = dx + a,
+              cz = dz + b;
+            const u = cx * vx + cz * vz,
+              v = cx * vz - cz * vx;
+            if (u <= 0 || Math.abs(v) > radius) continue;
+            const t = u - Math.sqrt(Math.max(0, radius * radius - v * v));
+            const nx = (cx - vx * t) / radius,
+              nz = (cz - vz * t) / radius;
+            if (a * nx <= 0 && b * nz <= 0) test(t, nx, nz);
+          }
+      }
+    return hit;
+  }
   function move(s, obj, x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     const n = clamp(Math.ceil(Math.max(Math.abs(x), Math.abs(z)) / 0.357), 1, 512);
@@ -458,6 +527,7 @@ const FrostCatacomb = (() => {
     inside,
     nearest,
     line,
+    sweep,
     move,
     field,
     path,
