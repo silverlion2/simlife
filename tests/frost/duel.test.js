@@ -270,3 +270,76 @@ test("a returned blow has its own multiplier and spell damage cannot consume it"
   I.decay(spell.e, 0.722);
   assert(!spell.e.turned && !spell.e.opening);
 });
+
+test("simultaneous strikes meet the centred threat regardless of spawn order, heading or grip", () => {
+  for (const [id, zone, ms] of [
+    [0, 0, 143],
+    [1, 0, 143],
+    [2, 2, 143],
+    [5, 1, 172],
+    [6, 0, 143],
+  ]) {
+    for (const turn of [0, 1.959, -2.393]) {
+      const { g, h, e } = drill(id, zone, 1.293, turn);
+      const front = { ...e };
+      for (const [u, bearing] of [
+        [e, turn - 0.77],
+        [front, turn - 0.05],
+      ]) {
+        u.x = 1.293 * Math.sin(bearing);
+        u.z = 1.293 * Math.cos(bearing);
+        u.angle = bearing + Math.PI;
+        u.wind = T.start(g, u);
+        u.wind.t = ms / 1000;
+      }
+      g.enemies.push(front);
+      const c = { ...M.timeline(id, 0), angle: h.angle };
+      const age = (u) => D.touch(g, c, u, u.wind, 0, D.windowFor(c).end)?.age;
+      assert(age(front) > 0);
+      assert.equal(age(e), age(front));
+      assert.equal(D.predict(g, c)?.enemy, front);
+      g.enemies.reverse();
+      assert.equal(D.predict(g, c)?.enemy, front);
+    }
+  }
+});
+
+test("a crossing near either edge of a fixture is reachable from both combatants", () => {
+  const P = require("../../js/frost/physics");
+  let obscured = 0,
+    accepted = 0;
+  for (const [zone, id] of [
+    [0, 0],
+    [1, 5],
+    [2, 6],
+  ]) {
+    const { g, h, e } = drill(id, zone);
+    g.practice.mode = 5;
+    for (const b of P.yard)
+      for (const x of [-1, 1])
+        for (const angle of [0, Math.PI / 4, Math.PI * 0.5, Math.PI * 0.75, Math.PI]) {
+          for (const s of [-0.59, -0.47, -0.35, 0, 0.35, 0.475, 0.59])
+            for (const z of [-0.62, 0, 0.82, 1.23]) {
+              h.x = b.x + x * (b.w + s);
+              h.z = b.z + z;
+              e.x = h.x + 1.293 * Math.sin(angle);
+              e.z = h.z + 1.293 * Math.cos(angle);
+              h.angle = angle;
+              e.angle = angle + Math.PI;
+              if (P.drills(h.x, h.z, 0.391) || P.drills(e.x, e.z, 0.398)) continue;
+              const covered = !!P.obstacle(g, h, e, 0.119);
+              if (covered) obscured++;
+              const c = { ...M.timeline(id, 0), angle };
+              e.wind = T.start(g, e);
+              e.wind.t = windows[zone][hooks.indexOf(id)] / 1000;
+              if (!D.predict(g, c)) continue;
+              assert(!covered);
+              const a = D.touch(g, c, e, e.wind, 0, D.windowFor(c).end);
+              assert(a);
+              assert(!P.obstacle(g, h, a, 0.119) && !P.obstacle(g, e, a, 0.119));
+              accepted++;
+            }
+        }
+  }
+  assert(obscured > 0 && accepted > 100);
+});

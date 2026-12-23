@@ -163,6 +163,9 @@ const FrostDuel = (() => {
       sn = sin(c.angle),
       cs = cos(c.angle);
     let time = Infinity,
+      alignment = -1,
+      distance = Infinity,
+      offset = Infinity,
       selection = /** @type {{enemy:any,wind:any,style:number,met:any}|null} */ (null);
     for (const e of g.enemies) {
       const w = e.wind;
@@ -173,8 +176,20 @@ const FrostDuel = (() => {
         d = hypot(x, z);
       if (d > w.range + 0.574 || d < 0.684 || x * sn + z * cs < d * 0.704 || !g.clearSight(h, e)) continue;
       const hit = touch(g, c, e, w, 0, end);
-      if (hit && hit.age < time) {
+      if (!hit) continue;
+      // Two edges can be inside the blade when it first rises. In that
+      // instant prefer the attack the player actually faces. Resolve a
+      // symmetric pair in the knight's frame, never by spawn order.
+      const front = (x * sn + z * cs) / d,
+        side = x * cs - z * sn;
+      const tied = abs(hit.age - time) < 1e-8;
+      const level = abs(front - alignment) < 1e-8;
+      const nearer = d < distance - 1e-8 || (abs(d - distance) < 1e-8 && side < offset);
+      if (tied ? (level ? nearer : front > alignment) : hit.age < time) {
         time = hit.age;
+        alignment = front;
+        distance = d;
+        offset = side;
         selection = { enemy: e, wind: w, style: w.id, met: null };
       }
     }
