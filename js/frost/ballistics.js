@@ -126,9 +126,8 @@ const FrostBallistics = (() => {
       return dx * s + dz * c >= -0.14 && Math.abs(dx * c - dz * s) <= p.r + r && d <= p.length + p.r + r;
     });
   }
-  function loose(g, o) {
-    const { h } = g,
-      a = g.art.volley;
+  function loose(g, o, h = g.h) {
+    const a = g.art.volley;
     const arc = o.id === bow;
     const mult = o.kind === 2;
     const finisher = o.combo === 2;
@@ -177,11 +176,10 @@ const FrostBallistics = (() => {
     const f = Math.min(1, t * (arc ? 4.18 : 2.53));
     return (arc ? 1.684 : 1.775) - 0.643 * f + 0.118 * Math.sin(Math.PI * f);
   }
-  function contact(g, shot, e, ray) {
+  function contact(g, shot, e, origin) {
     const basicHit = basic(shot.source),
       final = shot.combo === 2;
     const execute = shot.kind === 3 && (e.hp / e.max < 0.35 || e.breach > 0);
-    const origin = { ...direction(shot, shot.yaw, -1.51), shieldRay: ray };
     // Store the combo on the missile. The attacker can begin the next
     // stroke (or turn around) before a projectile reaches its target.
     shot.taken.add(e);
@@ -216,17 +214,34 @@ const FrostBallistics = (() => {
     shot.power *= 0.794;
     return --shot.penetrate > 0;
   }
-  // Walk the projectile in increments shorter than a target radius. Find
-  // the first surface intersection within each increment instead of using
-  // enemy creation order. Dead units and sealed shields cannot award credit.
-  function fly(g, o, dt) {
+  // Flights are broken into short straight segments for steering and
+  // scenery. The body intersection inside each segment is continuous:
+  // v is the relative displacement per metre of projectile travel.
+  function touch(x, z, vx, vz, r) {
+    const c = x * x + z * z - r * r,
+      dot = x * vx + z * vz;
+    if (c <= 0) return 0;
+    if (dot <= 0) return Infinity;
+    const square = vx * vx + vz * vz;
+    const det = dot * dot - square * c;
+    return det < 0 ? Infinity : c / (dot + Math.sqrt(det));
+  }
+  function fly(g, o, dt, previous, span) {
+    if (dt <= 0 || span <= 0) return true;
     const travel = Math.min(o.left, dt * o.speed);
     const steps = Math.max(1, Math.ceil(travel / 0.178)),
       d = travel / steps;
+    const rate = 1 / (span * o.speed);
     o.t += dt;
     for (let k = 0; k < steps; k++) {
+      const remaining = dt * o.speed - d * k;
       if (o.target && live(o.target) && g.enemies.includes(o.target)) {
-        const turn = angle(o, o.target) - o.yaw;
+        const t = o.target,
+          start = previous?.get(t);
+        const aim = start
+          ? { x: t.x + (start.x - t.x) * rate * remaining, z: t.z + (start.z - t.z) * rate * remaining }
+          : t;
+        const turn = angle(o, aim) - o.yaw;
         const cap = d * 0.366;
         o.yaw += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -cap, cap);
       }
@@ -249,39 +264,46 @@ const FrostBallistics = (() => {
           );
         return false;
       }
-      let next = null,
-        ray = /** @type {{x:number,y:number,z:number,side:number}|null} */ (null),
-        best = Infinity;
+      const contacts = [];
       for (const e of g.enemies) {
         if (!live(e) || o.taken.has(e)) continue;
+        const prior = previous?.get(e);
+        const vx = prior ? (e.x - prior.x) * rate : 0,
+          vz = prior ? (e.z - prior.z) * rate : 0;
+        const dx = e.x - o.x - vx * remaining,
+          dz = e.z - o.z - vz * remaining;
+        let ray = /** @type {{x:number,y:number,z:number,side:number}|null} */ (null),
+          at = Infinity;
         if (o.id === bow && e.buckler) {
-          const hit = bulwark.flight(e, o, sn, cs, height);
+          const change = e.angle - (prior?.angle ?? e.angle);
+          const drift = { vx, vz, remaining, spin: Math.atan2(Math.sin(change), Math.cos(change)) * rate };
+          const hit = bulwark.flight(e, o, sn, cs, height, drift);
           if (hit) {
-            if (hit.at <= d && hit.at < best && line(g, o, e)) {
-              best = hit.at;
-              next = e;
-              ray = hit.mark;
-            }
-            continue;
+            if (hit.at > d + 1e-9) continue;
+            ray = hit.mark;
+            at = hit.at;
           }
         }
-        const dx = e.x - o.x,
-          dz = e.z - o.z,
-          r = radius(g, e) + o.r;
-        const along = dx * sn + dz * cs,
-          cross = dx * cs - dz * sn;
-        if (along < -0.126 || along > d + r || Math.abs(cross) > r) continue;
-        const at = along - Math.sqrt(Math.max(0, r * r - cross * cross));
-        if (at <= d && at < best && line(g, o, e)) {
-          best = at;
-          ray = null;
-          next = e;
+        if (!ray) {
+          if (dx * sn + dz * cs < -0.126) continue;
+          at = touch(dx, dz, sn - vx, cs - vz, radius(g, e) + o.r);
+          if (at > d + 1e-9) continue;
         }
+        const tx = (remaining - at) * vx,
+          tz = (remaining - at) * vz;
+        if (!line(g, o, { x: e.x - tx, z: e.z - tz })) continue;
+        const origin = { x: o.x + sn * (at - 1.51) + tx, z: o.z + cs * (at - 1.51) + tz, shieldRay: ray };
+        contacts.push({ at, e, origin });
       }
       o.x = x;
       o.z = z;
       o.left -= d;
-      if (next && !contact(g, o, next, ray)) return false;
+      if (contacts.length > 1) contacts.sort((a, b) => a.at - b.at);
+      for (const { e, origin } of contacts) {
+        if (g.result) return false;
+        if (!live(e) || o.taken.has(e)) continue;
+        if (!contact(g, o, e, origin)) return false;
+      }
     }
     return o.left > 0.00001;
   }
@@ -299,20 +321,28 @@ const FrostBallistics = (() => {
       }
     }
   }
-  function step(g, dt) {
+  function step(g, dt, previous = /** @type {Map<any,any>|null} */ (null)) {
     const a = g.art.volley;
-    if (a.flying.length) a.flying = a.flying.filter((o) => fly(g, o, dt));
+    if (a.flying.length) a.flying = a.flying.filter((o) => fly(g, o, dt, previous, dt));
     if (a.draw) {
       a.draw.life -= dt;
       if (a.draw.life <= 1e-8) {
         const current = a.draw;
         a.draw = null;
         const n = a.flying.length;
-        loose(g, current);
+        // A release in the middle of a step starts at the moving grip.
+        const end = g.h,
+          start = previous?.get(end);
+        const back = dt > 0 ? clamp(-current.life / dt, 0, 1) : 0;
+        loose(
+          g,
+          current,
+          start ? { x: end.x + (start.x - end.x) * back, z: end.z + (start.z - end.z) * back } : end,
+        );
         if (current.life < 0) {
           // Integrate just the time remaining after the release frame.
           const fresh = a.flying.splice(n);
-          for (const o of fresh) if (fly(g, o, -current.life)) a.flying.push(o);
+          for (const o of fresh) if (fly(g, o, -current.life, previous, dt)) a.flying.push(o);
         }
       }
     }

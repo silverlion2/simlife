@@ -2099,6 +2099,9 @@ const Frost = (() => {
       if (this.result) return;
       const h = this.h;
       const previous = missiles.poses(this);
+      // Share one set of starting poses for projectiles and blades.
+      // Intercepts retain priority before enemy blades can reach a body.
+      const sweep = !this.town && fencing.capture(this, dt, previous);
       this.time += dt;
       this.riposte = Math.max(0, this.riposte - dt);
       talismans.step(this, dt);
@@ -2111,7 +2114,7 @@ const Frost = (() => {
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
-      fencing.step(this, dt);
+      fencing.step(this, dt, sweep);
       channel.step(this, dt);
       kits.drawStep(this, dt);
       heritage.step(this, dt);
@@ -2242,6 +2245,7 @@ const Frost = (() => {
         return;
       }
       if (!this.enemies.length && !this.delve) {
+        if (sweep) fencing.crossings(this, dt, sweep);
         if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
         this.art.press = null;
         if (this.practice) return;
@@ -2264,6 +2268,7 @@ const Frost = (() => {
       fleet.current(this, dt);
       formation.arrange(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
+      if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);
       this.shots = this.shots.filter((p) => {

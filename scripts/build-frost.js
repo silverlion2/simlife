@@ -68,6 +68,7 @@ const files = [
     "ballistics",
     "temper",
     "channel",
+    "sweep",
     "techniques",
     "duel",
     "engram",

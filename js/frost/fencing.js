@@ -514,7 +514,11 @@ const FrostFencing = (() => {
         });
     }
   }
-  function step(g, dt) {
+  function crossings(g, dt, sweep) {
+    if (sweep.cut && sweep.cut === g.art.cut) melee.step(g, dt, sweep.old);
+    if (sweep.shots && sweep.shots === g.art.volley && !g.result) B.step(g, dt, sweep.old);
+  }
+  function step(g, dt, sweep = /** @type {any} */ (null)) {
     const a = g.art,
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
@@ -523,8 +527,8 @@ const FrostFencing = (() => {
     if (!a.ice) a.barrier = 0;
     if (!g.town) {
       T.step(g, dt);
-      melee.step(g, dt);
-      B.step(g, dt);
+      if (!sweep?.cut) melee.step(g, dt);
+      if (!sweep?.shots) B.step(g, dt);
     }
     if (a.held) {
       a.elapsed += dt;
@@ -741,6 +745,8 @@ const FrostFencing = (() => {
     cancelChange,
     drive: rush.start,
     resolve: rush.resolve,
+    capture: melee.capture,
+    crossings,
     defend,
     wind,
     cancel,

@@ -3,6 +3,7 @@
 // cutting edge crosses the centre line. The renderer also samples between
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
+  const S = typeof module !== "undefined" ? require("./sweep") : FrostSweep;
   const D = typeof module !== "undefined" ? require("./duel") : FrostDuel;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
@@ -129,6 +130,7 @@ const FrostMelee = (() => {
     force = 1,
     second = false,
     pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+    origin = g.h,
   ) {
     const h = g.h,
       stat = g.attributes;
@@ -139,7 +141,7 @@ const FrostMelee = (() => {
       e,
       c.power * ratio * (execute ? 1.4 : 1),
       second ? "cross" : "blade",
-      h,
+      origin,
       force * (c.id === T.pair ? ratio : 1),
       second ? 1 : -1,
       pass,
@@ -256,7 +258,7 @@ const FrostMelee = (() => {
     P.grip(g, hit);
     g.emit("groundStrike", hit);
   }
-  function step(g, dt) {
+  function step(g, dt, previous = null) {
     const c = g.art.cut;
     if (!c) return;
     const h = g.h,
@@ -264,33 +266,27 @@ const FrostMelee = (() => {
     c.age += dt;
     if (D.step(g, c, from, dt)) return;
     if (c.age < c.wind + c.half) h.angle = c.angle;
-    if (T.uses(c.id)) T.basic(g, c, from, strike);
+    if (T.uses(c.id)) T.basic(g, c, from, strike, previous);
     else if (!c.stopped && from < c.wind + c.half && c.age >= c.wind - c.half) {
-      const reach = c.wide ? 3.6 : 3.15;
-      const over = c.overhead && !c.wide;
+      const p = {
+        wind: c.wind,
+        half: c.half,
+        mode: c.overhead && !c.wide ? "drop" : "sweep",
+        span: c.wide ? Math.PI : halfArc,
+        hand: -c.sign,
+        reach: c.wide ? 3.6 : 3.15,
+      };
       const hit = [];
       for (const e of g.enemies) {
         if (e.hp <= 0 || e.shield || c.taken.has(e)) continue;
-        const x = e.x - h.x,
-          z = e.z - h.z,
-          d = Math.hypot(x, z);
-        if (d > reach + ((g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2 ? 1.15 : 0))
-          continue;
-        const diff = Math.atan2(x, z) - c.angle;
-        const a = d < 0.025 ? 0 : Math.atan2(Math.sin(diff), Math.cos(diff)) * c.sign;
-        if (!c.wide && Math.abs(a) > halfArc) continue;
-        // An overhead stroke spreads outwards from the landing point.
-        const time =
-          c.wind + c.half * (over ? (Math.abs(a) / halfArc) * 0.586 : a / (c.wide ? Math.PI : halfArc));
-        if (time + 1e-8 < from || time > c.age + 1e-8 || !B.line(g, h, e)) continue;
-        hit.push({ e, time });
+        const contact = S.trace(g, c, p, from, e, previous);
+        if (contact) hit.push({ e, ...contact });
       }
-      // Several bodies can fall into one substep. Use the same order as
-      // the blade, independent of their insertion order in the room.
-      hit.sort((a, b) => a.time - b.time);
-      for (const { e } of hit) {
-        if (c.stopped) break;
-        if (e.hp > 0 && !e.shield) strike(g, c, e);
+      // Time then distance along the same edge, never render order.
+      hit.sort((a, b) => a.at - b.at || a.edge - b.edge);
+      for (const { e, origin } of hit) {
+        if (c.stopped || g.result) break;
+        if (e.hp > 0 && !e.shield) strike(g, c, e, 1, 1, false, null, origin);
       }
     }
     obstruction(g, c, from);
@@ -310,6 +306,6 @@ const FrostMelee = (() => {
     }
     if (c.age >= c.life) g.art.cut = null;
   }
-  return { timeline, start, interrupt, sample, step, obstruction };
+  return { timeline, start, interrupt, sample, step, obstruction, capture: S.capture };
 })();
 if (typeof module !== "undefined") module.exports = FrostMelee;

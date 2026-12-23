@@ -377,3 +377,7 @@
 - Run `node --test tests/frost/balance.test.js` for old saves, validation, materials, quotes, search, paces at maximum haste, physical kit references, in-combat draws, live impacts, shield wear and 75 timed interceptions across 24/90/180 Hz. Compare ordinary attacks against unmodified charged techniques and spells.
 - `npm run test:frost:rigs` checks both model paths for all 35 positions, 90 mounting points and 1,015 moving poses. Inspect near and far bands on the hammer, both bow limbs and paired curved blades.
 - `npm run test:frost:balance` exercises the single-file PC game. Inspect all five estimates, cancel, confirm, tune again, change to a bow, trial the new speed, reload and check physical gear persistence and button placement at 960×600, 1280×720 and 1366×768.
+
+### Moving blade, missile and shield
+- Run `node --test tests/frost/sweep.test.js`. Cover different simulation steps, range boundaries, angle wrap, two edges, a thrust, momentary occlusion, moving release and a moving shield with local attachment.
+- In the yard, release while strafing, then parry, sidestep and turn a guard against a wall. Check that an arrow stays on its original side of a rotating shield. Confirm a piercing volley spends only one contact per target.

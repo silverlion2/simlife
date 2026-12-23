@@ -158,49 +158,80 @@ const FrostBulwark = (() => {
   // body capsule. Estimate the arrow height at the actual crossing, not
   // at the end of the current frame. All distances are measured from
   // the leading end of the arrow (8.8 cm ahead of the draw origin).
-  function flight(e, o, dx, dz, height) {
+  function flight(
+    e,
+    o,
+    dx,
+    dz,
+    height,
+    drift = /** @type {{vx:number,vz:number,remaining:number,spin:number}|null} */ (null),
+  ) {
     if (!ready(e)) return null;
-    const sn = sin(e.angle),
-      cs = cos(e.angle);
-    const toward = -(dx * sn + dz * cs);
+    const vx = drift?.vx || 0,
+      vz = drift?.vz || 0,
+      remaining = drift?.remaining || 0,
+      spin = drift?.spin || 0;
     const nose = o.nose ?? 0.088,
       width = o.radius ?? 0.04;
-    if (toward < 0.178) return null;
     const p = centre(e);
-    const x = o.x - e.x,
-      z = o.z - e.z;
-    const start = x * sn + z * cs;
-    if (start < p.z - 0.322) return null;
-    const lateral = x * cs - z * sn - p.x;
-    const cross = dx * cs - dz * sn;
-    const zone = e.buckler.zone;
-    const curve = p.curve;
-    // Solve the left root of the parabola for this sheet of armour.
-    const qa = curve * (cross / p.w) ** 2;
-    const qb = -toward + (2 * curve * cross * lateral) / (p.w * p.w);
-    const qc = start - p.z + curve * (lateral / p.w) ** 2;
-    let rise = 0,
-      t = 0,
-      y = p.y;
-    for (let i = 0; i < 4; i++) {
-      const c = qc + rise;
-      const disc = qb * qb - 4 * qa * c;
+    // t includes the arrowhead. Gravity stays in the world frame.
+    // Translation and yaw are relative to the moving convex plate.
+    const x = o.x - e.x + vx * (remaining + nose),
+      z = o.z - e.z + vz * (remaining + nose);
+    const zone = e.buckler.zone,
+      curve = p.curve;
+    let t = 0,
+      y = p.y,
+      rise = 0,
+      u = 0,
+      side = 0,
+      facing = e.angle;
+    // Refine the surface height and angle at contact. Do not turn a
+    // shield past the end of this frame when checking a future ray.
+    for (let i = 0; i < (spin ? 6 : 4); i++) {
+      facing = e.angle - spin * max(0, remaining - max(0, t - nose));
+      const sn = sin(facing),
+        cs = cos(facing);
+      const toward = -((dx - vx) * sn + (dz - vz) * cs);
+      const start = x * sn + z * cs;
+      if (toward < 0.178 || start < p.z - 0.322) return null;
+      const lateral = x * cs - z * sn - p.x;
+      const cross = (dx - vx) * cs - (dz - vz) * sn;
+      // Entry root of the parabola at this height.
+      const qa = curve * (cross / p.w) ** 2;
+      const qb = -toward + (2 * curve * cross * lateral) / (p.w * p.w);
+      const qc = start - p.z + curve * (lateral / p.w) ** 2 + rise;
+      const disc = qb * qb - 4 * qa * qc;
       if (disc < 0 || qb >= 0) return null;
-      t = (2 * c) / (-qb + Math.sqrt(disc));
+      t = (2 * qc) / (-qb + Math.sqrt(disc));
       if (!Number.isFinite(t) || t < -nose + 0.004 || t > 16.5) return null;
       const length = hypot(o.x + dx * t - o.ox, o.z + dz * t - o.oz);
-      y = height(o.id, Math.max(0, length - nose) / o.speed);
+      y = height(o.id, max(0, length - nose) / o.speed);
       rise = curve * ((y - p.y) / p.h) ** 2;
+      u = abs(lateral + cross * t) / (p.w + width);
+      side = clamp((lateral + cross * t) / p.w, -1, 1);
     }
-    const u = abs(lateral + cross * t) / (p.w + width);
     const v = (y - p.y) / (p.h + width + 0.005);
     if (abs(v) > 1 || u > 1) return null;
     if (zone === 0 && u * u + v * v > 1) return null;
     if (zone === 1 && ((v > 0.8 && u > 1 - 1.363 * (v - 0.8)) || (v < -0.623 && u > 2.63 * (1 + v))))
       return null;
     if (zone === 2 && u > 1 - 1.818 * max(0, abs(v) - 0.473)) return null;
-    const side = clamp((lateral + cross * t) / p.w, -1, 1);
-    return { at: max(0, t - nose), mark: { x: o.x + dx * t, z: o.z + dz * t, y, side } };
+    const at = max(0, t - nose);
+    // Keep the dent and pinned shaft attached to that point as the
+    // shield finishes the rest of its motion, including a yaw wrap.
+    const theta = e.angle - facing;
+    const mx = o.x + dx * t - e.x + vx * (remaining - at),
+      mz = o.z + dz * t - e.z + vz * (remaining - at);
+    return {
+      at,
+      mark: {
+        x: e.x + mx * cos(theta) + mz * sin(theta),
+        z: e.z + mz * cos(theta) - mx * sin(theta),
+        y,
+        side,
+      },
+    };
   }
   function hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, school) {
     const s = styles[a.zone];

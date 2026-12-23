@@ -3,6 +3,7 @@
 // Distances, arcs and times are in world units, radians and seconds. The
 // model, floor projection, trails and combat consume the same coordinates.
 const FrostTechniques = (() => {
+  const S = typeof module !== "undefined" ? require("./sweep") : FrostSweep;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const pole = 5,
     pair = 6,
@@ -55,46 +56,27 @@ const FrostTechniques = (() => {
   }
   // Use the radius of the body, not the centre of a large creature behind
   // the far edge of the weapon. No bonus for being inside an enemy model.
-  function basic(g, c, from, hit) {
-    const h = g.h,
-      contacts = [];
+  function basic(g, c, from, hit, previous = null) {
+    const contacts = [];
     c.hands ??= c.parts.map(() => new Set());
     for (const [i, p] of c.parts.entries()) {
       if (from > p.wind + p.half || c.age + 1e-8 < p.wind - p.half) continue;
       const struck = c.hands[i];
       for (const e of g.enemies) {
         if (e.hp <= 0 || e.shield || struck.has(e)) continue;
-        const d = dist(h, e),
-          big = large(g, e);
-        const radial = edge(g, e);
-        if (radial > p.reach) continue;
-        const a = d < 0.025 ? 0 : wrap(Math.atan2(e.x - h.x, e.z - h.z) - c.angle);
-        let phase;
-        if (p.mode === "sweep") {
-          if (Math.abs(a) > p.span) continue;
-          phase = (-p.hand * a) / p.span;
-        } else {
-          const projection = Math.cos(a) * d;
-          const band = (p.mode === "jab" ? 0.68 : 1.02) + radial * 0.121 + (big ? 0.891 : 0);
-          if (projection < -0.126 || Math.abs(Math.sin(a) * d) > band) continue;
-          phase =
-            p.mode === "jab"
-              ? clamp((radial - 1.69) / 2.47, -0.76, 0.94)
-              : clamp((radial - 3.12) * -0.23, -0.572, 0.336);
-        }
-        const at = p.wind + p.half * phase;
-        if (at < from - 1e-8 || at > c.age + 1e-8 || !B.line(g, h, e)) continue;
+        const contact = S.trace(g, c, p, from, e, previous);
+        if (!contact) continue;
         struck.add(e);
-        contacts.push({ i, at, e, p, edge: radial });
+        contacts.push({ i, e, p, ...contact });
       }
     }
     contacts.sort((a, b) => a.at - b.at || a.edge - b.edge || a.i - b.i);
-    for (const { e, p, edge, i } of contacts) {
+    for (const { e, p, edge, i, origin } of contacts) {
       if (e.hp <= 0 || e.shield || g.result) continue;
       const keen = c.id === pole && edge >= tip;
       const seen = c.taken.has(e);
       const ratio = p.ratio * (keen ? 1.22 : 1);
-      hit(g, c, e, ratio, keen ? 1.5 : 1, seen, pass(c, i));
+      hit(g, c, e, ratio, keen ? 1.5 : 1, seen, pass(c, i), origin);
       if (keen) g.emit("halberdTip", { x: e.x, z: e.z, angle: c.angle, part: i });
     }
   }
