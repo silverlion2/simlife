@@ -337,3 +337,25 @@
 #focusFoe em.live {
   color: #d2b7fa;
 }
+
+#skills .skill.gathering {
+  box-shadow:
+    0 0 0 2px #17120e,
+    0 0 0 3px var(--cast-light),
+    0 0 18px -4px var(--cast-light);
+}
+#skills .skill.gathering span {
+  inset: 2px 2px 3px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--cast-light) 51%, #151523da) var(--charge),
+    #0b141eca var(--charge)
+  );
+  color: #fff6dd;
+  font: 700 15px var(--serif);
+  text-shadow: 0 1px 3px #130a03;
+  border-radius: 3px;
+}
+#skills .skill.gathering kbd {
+  z-index: 1;
+}

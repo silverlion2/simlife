@@ -457,7 +457,6 @@ Art.longarms = (() => {
       const drawing = act?.held ? 0.39 + 0.61 * wind : act?.drawing ? ease(act.drawing * 1.21) : 0;
       const recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;
       const aim = Math.max(drawing, ease(recoil * 1.46)) * (1 - brace);
-      const spell = casting ? Math.sin(pi * Math.min(1, Math.max(0, u.swing / 0.32))) : 0;
       const pace = run * (1 - aim);
       const bounce = step * (1 - aim) * 0.109;
       const sway = Math.sin(2.42 * t) * 0.012;
@@ -479,7 +478,7 @@ Art.longarms = (() => {
         legs[i].shin.rotation.x += (brace + aim) * (i ? 0.524 : 0.249);
       }
       if (archery) {
-        const extension = Math.min(1, aim + spell * 0.312);
+        const extension = aim;
         const pass = studio ? 0.697 : 0.508;
         const x = 0.558 - extension * 0.781 - 0.536 * brace,
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
@@ -507,11 +506,7 @@ Art.longarms = (() => {
         nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
-        const resting = spot.set(
-          -0.491 - 0.131 * brace,
-          1.169 + 0.274 * spell - bounce + 0.474 * aim,
-          0.526 + 0.241 * spell - 0.429 * aim,
-        );
+        const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);
         resting.lerp(v, reachString);
         reach(main, upper, resting, pole.set(-0.793, -0.604 + 0.813 * reachString, -1.04));
         main.fist.quaternion.copy(hand).multiply(ready);
@@ -532,20 +527,20 @@ Art.longarms = (() => {
         upper,
         spot.set(
           -0.543 + 0.437 * aim,
-          1.194 + 0.33 * aim + spell * 0.241 - bounce + 0.224 * brace,
-          0.546 + 0.483 * aim + 0.151 * spell - 0.237 * brace,
+          1.194 + 0.33 * aim - bounce + 0.224 * brace,
+          0.546 + 0.483 * aim - 0.237 * brace,
         ),
         pole.set(-1, -0.469, -0.57),
       );
       orient.setFromEuler(
         euler.set(
-          0.178 + 0.577 * spell + 1.219 * push + 0.324 * aim - 0.312 * wind,
+          0.178 + 1.219 * push + 0.324 * aim - 0.312 * wind,
           0.087,
-          0.236 + 0.133 * brace + 0.112 * spell - 0.189 * aim,
+          0.236 + 0.133 * brace - 0.189 * aim,
         ),
       );
       weapon.quaternion.copy(hand).multiply(orient);
-      const y = 1.195 + 0.287 * brace + 0.15 * aim + bounce + 0.367 * spell;
+      const y = 1.195 + 0.287 * brace + 0.15 * aim + bounce;
       reach(
         off,
         upper,

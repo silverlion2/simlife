@@ -2273,19 +2273,18 @@ Art.warrior = (() => {
       if (gait) run = gait.run;
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
-      const time = Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
+      const spell = hero && !studio ? Art.invocation.sample(unit) : null;
+      const time = spell ? 0 : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
       // Three separate strokes: forehand, return and a high finishing blow.
       // The cast time and the rendered arc use the same combo index.
       const index = hero && unit.cast === 0 ? unit.combo : 0;
-      const magical = hero && unit.cast > 0 && unit.cast < 4;
       const returnCut = index === 1,
         heavy = index === 2;
       const progress = 1 - time;
       const windup = Math.sin(time * pi);
-      const cut = magical ? 0 : windup * (1.05 - 3.1 * time) * (returnCut ? -0.95 : heavy ? 0.341 : 1);
+      const cut = windup * (1.05 - 3.1 * time) * (returnCut ? -0.95 : heavy ? 0.341 : 1);
       const lift = heavy ? Math.sin(Math.min(1, progress * 1.57) * pi) * windup : 0;
-      const pull = magical ? windup * (unit.cast === 2 ? 1.257 : 0.836) : 0;
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
       actor.rotation.y = unit.angle;
@@ -2304,15 +2303,10 @@ Art.warrior = (() => {
       upper.rotation.x =
         unit.stun > 0
           ? 0.22
-          : 0.016 +
-            0.115 * run +
-            0.073 * thrust +
-            0.33 * dash +
-            (heavy ? 0.262 * thrust - 0.414 * lift : 0) -
-            0.147 * pull;
+          : 0.016 + 0.115 * run + 0.073 * thrust + 0.33 * dash + (heavy ? 0.262 * thrust - 0.414 * lift : 0);
       upper.rotation.z = -step * 0.038 + (heavy ? -0.173 * thrust : -0.102 * cut);
       head.rotation.z = 0;
-      upper.rotation.y = 0.082 + step * 0.14 - cut * 0.742 + 0.15 * pull;
+      upper.rotation.y = 0.082 + step * 0.14 - cut * 0.742;
       head.rotation.y = -upper.rotation.y * 0.63 + Math.sin(t * 1.55) * 0.052;
       head.rotation.x = -0.094 + dash * 0.115 + 0.085 * thrust;
       for (let i = 0; i < 2; i++) {
@@ -2330,19 +2324,23 @@ Art.warrior = (() => {
         arm.upper.rotation.set(
           0.13 + step * d * 0.38 - thrust * (d < 0 ? 0.75 : 0.23),
           -d * 0.067 + (d < 0 ? -0.47 * cut : 0.107 * cut),
-          d * (0.163 + 0.095 * run) + (d < 0 ? -0.35 * lift - 0.338 * pull + 0.177 * cut : 0.174 * pull),
+          d * (0.163 + 0.095 * run) + (d < 0 ? -0.35 * lift + 0.177 * cut : 0),
         );
-        const flex = (arm.lower.rotation.x =
-          -1.074 - 0.088 * step * d + breath * 3 - (d < 0 ? 0.18 : 0.04) * thrust);
+        const flex = -1.074 - 0.088 * step * d + breath * 3 - (d < 0 ? 0.18 : 0.04) * thrust;
+        // Reset all axes before a new IK solution. An elbow's lateral
+        // bend from a previous frame must not alter its next rest pose.
+        arm.lower.rotation.set(flex, 0, 0);
         if (hero && d < 0) {
-          arm.upper.rotation.x -= lift * 1.36 + pull * 1.023;
+          // Leave a palm-width for the sword pommel or the axe ferrule
+          // between the idle wrist and the belt.
+          if (!studio && !longarms && !unit.action) arm.upper.rotation.z -= 0.262;
+          arm.upper.rotation.x -= lift * 1.36;
           arm.lower.rotation.x += lift * 0.24;
         }
         // The lower ferrule has to clear the ground when a wizard
         // leans on the front leg. Raise the elbow without rotating the shaft.
         if (mage && d < 0) arm.upper.rotation.x -= 0.341;
-        if (arm.hasShield)
-          arm.weapon.rotation.set(-flex - 0.21 + 0.093 * pull, d * 0.26 - 0.21 * cut, -0.043 + 0.119 * pull);
+        if (arm.hasShield) arm.weapon.rotation.set(-flex - 0.21, d * 0.26 - 0.21 * cut, -0.043);
         else {
           if (salutes && !unit.showCut) {
             arm.weapon.quaternion
@@ -2358,13 +2356,11 @@ Art.warrior = (() => {
             -flex +
               (mage ? (d < 0 ? 0.443 : 0.102) : 1.19) +
               thrust * 0.84 +
-              (heavy ? 0.34 * thrust - 0.866 * lift : 0) -
-              0.38 * pull,
+              (heavy ? 0.34 * thrust - 0.866 * lift : 0),
             returnCut ? -0.786 * windup : 0,
             (d < 0 ? 1 : -1) * (mage ? 0.131 : 0.791) +
               cut * 1.26 -
-              (returnCut ? 1.146 : heavy ? 0.581 : 0) * windup -
-              0.431 * pull,
+              (returnCut ? 1.146 : heavy ? 0.581 : 0) * windup,
           );
         }
       }
@@ -2374,12 +2370,18 @@ Art.warrior = (() => {
         if (!unit.cut) cut.age = progress * cut.life;
         Art.longarms.cut(cut, upper, arms, legs, body, head);
       } else if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
+      const surge = spell
+        ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
+        : 0;
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
       cape.userData.fly(
         t,
         run,
-        dash + thrust * (heavy ? 0.514 : 0.21) + Math.min(0.67, (unit.reaction?.life || 0) * 3),
+        dash +
+          surge * 0.319 +
+          thrust * (heavy ? 0.514 : 0.21) +
+          Math.min(0.67, (unit.reaction?.life || 0) * 3),
       );
       if (unit.castTime > 0 && !unit.fall && !p.pole) {
         const u = unit.castTime / unit.castLength;

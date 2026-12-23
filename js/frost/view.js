@@ -1701,6 +1701,7 @@ const FrostView = (() => {
       if (type.startsWith("pact")) FrostFX.companions.event(this, type, p);
       if (type === "awaken" || type === "ore" || type.startsWith("soul")) FrostFX.souls.event(this, type, p);
       if (type === "mark") this.pulse(p, 0xffdf8d, 0.54);
+      if (type === "gather") FrostFX.conduit.gather(this, p);
       if (type === "cast") FrostFX.cast(this, p);
       if (type === "bolt") FrostFX.lightning(this, p);
       if (type === "ward" || type === "absorb") FrostFX.tide.ward(this, p, type === "absorb");

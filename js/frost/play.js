@@ -25,6 +25,7 @@
     bounties = FrostBounties.state(),
     school = FrostSchool.state(),
     D = FrostFencing,
+    channel = FrostChannel,
     street = FrostPromenade;
   const chronicle = FrostChronicle.state(),
     V = FrostVoyage,
@@ -489,7 +490,17 @@
         if (p.kind === "returnCut") music?.strike(0);
         note(p.kind === "iceEcho" ? 783 : 212, 79, 0.157, "triangle", 0.033);
         break;
+      case "resonate": {
+        const pitch = [0, 392, 110, 247][p.id] * [0, 1, 1.5, 2][p.beat];
+        note(pitch * 0.79, pitch, 0.249, p.id === 2 ? "triangle" : "sine", 0.036);
+        note(pitch * 2.004, pitch * 2.991, 0.209, "sine", 0.012, 0.007);
+        break;
+      }
       case "cast":
+        if (p.charge > 0.48) {
+          note(117 + p.charge * 68, 38, 0.427, "sine", 0.064 * p.charge);
+          note([0, 1480, 183, 935][p.i], 84, 0.282, "triangle", 0.051 * p.charge, 0.012);
+        }
         music?.strike(p.i);
         note(
           [350, 840, 160, 510, 630, 630][p.i],
@@ -1155,7 +1166,8 @@
         break;
     }
   }
-  function clearInput() {
+  function clearInput(keepSpell = false) {
+    if (!keepSpell) channel.clear(game);
     if (view?.frozen) FrostStill.release(view);
     if (view?.south) FrostSouth.release(view.south);
     if (view?.stroll) street.release(view, view.stroll.drag);
@@ -1559,7 +1571,7 @@
       n = Number(param);
     if (cmd === "still" && !screen && !game.town && !view.build) {
       if (!view.frozen) {
-        clearInput();
+        clearInput(true);
         FrostStill.start(view);
       } else if (param === "exit" || !param) {
         FrostStill.stop(view);
@@ -2618,8 +2630,25 @@
       }
       b.querySelector("kbd").dataset.label = name;
       b.setAttribute("aria-label", branch ? sk.name + " · " + name : name);
-      b.querySelector("span").textContent = h.cd[i] > 0 ? h.cd[i].toFixed(1) : "";
-      b.style.filter = h.mp < skills[i].cost ? "saturate(.15) brightness(.65)" : "";
+      const spell = game.art.casting.pending.find((p) => p.id === i);
+      b.classList.toggle("gathering", !!spell);
+      const cover = spell?.ready && channel.blocked(game, spell);
+      if (spell) {
+        b.style.setProperty("--cast-light", cover ? "#ff775e" : "#" + spell.style.tint.toString(16));
+        b.style.setProperty("--charge", Math.round(100 * channel.gather(spell)) + "%");
+      }
+      b.querySelector("span").textContent = spell
+        ? !spell.ready
+          ? "衔接"
+          : cover
+            ? "遮挡"
+            : spell.age < 0.185
+              ? "起手"
+              : Math.floor(100 * channel.gather(spell)) + "%"
+        : h.cd[i] > 0
+          ? h.cd[i].toFixed(1)
+          : "";
+      b.style.filter = h.mp < game.skillCost(i) ? "saturate(.15) brightness(.65)" : "";
     }
     $("#skill5 b").textContent = h.pots;
     const badges = [s.bag.length || A.free(s), s.points, 0, 0];
@@ -2666,14 +2695,15 @@
         branch = index < 4 && D.variant(s, index);
       if (skill) {
         el.tip.hidden = false;
-        el.tip.innerHTML = `<b>${skill.name}　·　${skill.cost} 魔力</b><br>${skill.desc}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}`;
+        el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}`;
       }
     });
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
   }
-  function cast(i) {
-    if (!screen && !view.build)
-      game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? cursorPoint() : null);
+  function cast(i, source = null, point = null) {
+    if (screen || view.build || view.frozen) return;
+    if (!game.town && channel.forms[i]) return channel.begin(game, i, source, point);
+    game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? cursorPoint() : point);
   }
   function escape() {
     if (game.result) return;
@@ -2722,7 +2752,7 @@
       }
       if (button?.dataset.skill != null && e.button === 0) {
         held = Number(button.dataset.skill);
-        cast(held);
+        cast(held, "bar" + e.pointerId);
       }
     });
     document.addEventListener("click", (e) => {
@@ -2818,7 +2848,10 @@
         } else if (pc.right === 0) {
           held = 0;
           cast(0);
-        } else game.use(pc.right, pc.right === 2 ? view.point(e.clientX, e.clientY) : undefined);
+        } else if (
+          cast(pc.right, "right" + e.pointerId, pc.right === 2 ? view.point(e.clientX, e.clientY) : null)
+        )
+          el.world.setPointerCapture(e.pointerId);
         return;
       }
       if (view.vantage) {
@@ -2834,7 +2867,11 @@
       if (view.south) return FrostSouth.move(view, e);
       if (view.stroll) return street.drag(view, e);
       if (view.chase && FrostPursuit.drag(view, e)) return;
-      if (!view.build && !screen) mouse = { x: e.clientX, y: e.clientY };
+      if (!view.build && !screen) {
+        mouse = { x: e.clientX, y: e.clientY };
+        if (pc.right === 2 && game.art.casting.pending.length && e.buttons & 2)
+          channel.pointAt(game, "right" + e.pointerId, view.point(e.clientX, e.clientY));
+      }
       if (view.vantage && pan?.id === e.pointerId) {
         const mag = view.lens.mag;
         view.adjustLens(
@@ -2856,6 +2893,8 @@
       if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
       if (view.south) return FrostSouth.up(view, e);
       if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
+      if (e.type === "pointercancel") channel.clear(game);
+      else channel.lift(game, (e.button === 2 ? "right" : "bar") + e.pointerId);
       if (charging === e.pointerId) {
         if (e.type === "pointerup" && !screen && !view.build) D.release(game);
         else D.cancel(game);
@@ -3152,7 +3191,7 @@
       const i = PC.defaults.slice(0, 6).indexOf(k);
       if (i >= 0) {
         e.preventDefault();
-        cast(i);
+        cast(i, k);
       }
       keys.add(k);
       if (walk.includes(k)) movement();
@@ -3169,6 +3208,7 @@
       }
       const k = PC.action(pc, e.code);
       if (k === "KeyL" && !screen && !view.build && charging === null) D.release(game);
+      channel.lift(game, k);
       keys.delete(k);
       if (walk.includes(k)) movement();
     };

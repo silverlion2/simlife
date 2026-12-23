@@ -7,17 +7,25 @@ FrostFX.caldera = (() => {
   const range = 4,
     sectors = 144;
   const heat = FrostFX.cinders;
-  function footprint(g, p) {
-    const lengths = new Float32Array(sectors).fill(range);
-    if (!g.delve && !g.trail && !FrostPhysics.training(g) && !g.wreck) return lengths;
+  function footprint(g, p, radius = range, count = sectors) {
+    const lengths = new Float32Array(count).fill(radius);
+    const training = FrostPhysics.training(g);
+    if (!g.delve && !g.trail && !training && !g.wreck) return lengths;
     for (let i = 0; i < lengths.length; i++) {
       const a = (i * tau) / lengths.length,
         x = sin(a),
         z = cos(a);
+      if (training) {
+        // The motion hull includes the radius of a boot. A spell instead
+        // stops where its line of sight hits the face of a fixture.
+        const hit = FrostPhysics.obstacle(g, p, { x: p.x + x * radius, z: p.z + z * radius }, 0.119);
+        if (hit) lengths[i] = max(0, Math.hypot(hit.x - p.x, hit.z - p.z) - 0.006);
+        continue;
+      }
       for (let j = 1; j <= 36; j++) {
-        const r = (range * j) / 36;
+        const r = (radius * j) / 36;
         if (!g.combatFloor(p.x + x * r, p.z + z * r)) {
-          lengths[i] = max(0, r - 0.117);
+          lengths[i] = max(0, r - radius / 36 - 0.006);
           break;
         }
       }

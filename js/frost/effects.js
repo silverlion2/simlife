@@ -123,62 +123,6 @@ const FrostFX = (() => {
   function lightning(view, p) {
     FrostFX.thunder.bolt(view, p);
   }
-  function frost(view, p) {
-    const ring = new Strokes(),
-      shards = new Strokes();
-    ring.ring(5.4, [
-      [-1.51, 0x308fff, 0],
-      [-0.3, 0x299dff, 0.24],
-      [-0.062, 0x81faff, 0.71],
-      [-0.021, 0xffffff, 0.94],
-      [0, 0x8fdaff, 0.38],
-      [0.32, 0x5fbfff, 0],
-    ]);
-    for (let j = 0; j < 6; j++) {
-      const a = (j * pi) / 3;
-      ring.ring(
-        4.88,
-        [
-          [-0.066, 0x4d9fff, 0],
-          [0, 0xb2f5ff, 0.85],
-          [0.044, 0x385fff, 0],
-        ],
-        a + 0.09,
-        0.87,
-      );
-      ring.triangle(onFloor(a - 0.074, 4.86), onFloor(a + 0.074, 4.86), onFloor(a, 4.01), 0x5ad8ff, 0.67);
-    }
-    for (let j = 0; j < 39; j++) {
-      const a = (j * tau) / 39,
-        rad = 3.91 + Math.random() * 0.67;
-      const peak = onFloor(a, rad + 0.62, 0.44 + Math.random() * 1.1);
-      const left = onFloor(a - 0.048, rad),
-        right = onFloor(a + 0.048, rad);
-      const mid = onFloor(a, rad + 0.27);
-      shards.triangle(left, mid, peak, 0x348fd3, 0.71);
-      shards.triangle(mid, right, peak, 0x9feeff, 0.84);
-      shards.ribbon(
-        [
-          [...mid, 0.052],
-          [...peak, 0.014],
-        ],
-        0x9afcff,
-      );
-    }
-    const nova = ring.mesh(),
-      ice = shards.mesh();
-    for (const m of [nova, ice]) m.position.set(p.x, 0.123, p.z);
-    view.timed(nova, 0.64, (t) => {
-      nova.scale.setScalar(1 - (1 - t) ** 4);
-      nova.rotation.y = t * 1.06;
-      nova.material.opacity = 1 - t * t;
-    });
-    view.timed(ice, 0.75, (t) => {
-      const r = 1 - (1 - t) ** 4;
-      ice.scale.set(r, Math.sin(pi * t) * 1.24, r);
-      ice.material.opacity = 1 - t * t;
-    });
-  }
   function eruption(view, p, meteor) {
     if (meteor) return FrostFX.caldera.strike(view, p);
     const radius = p.r;
@@ -236,7 +180,7 @@ const FrostFX = (() => {
     const i = p.i,
       color = colors[i];
     if (i === 0) return strike(view, p, p.combo === 2);
-    if (i === 1) frost(view, p);
+    if (i === 1) FrostFX.rime.nova(view, p);
     else if (i === 2) return eruption(view, p, true);
     else if (i === 4) dash(view, p);
     if (i !== 1) view.pulse(p, color, [0, 0, 4, 1.8, 1.24, 1.31][i]);

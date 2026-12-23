@@ -1783,7 +1783,29 @@ async function render() {
       },
     };
     FrostFX.cast(v, p);
-    for (const t of [0, 0.22, 0.61, 0.971]) {
+    FrostFX.rime.nova(v, { ...p, i: 1, charge: 1 });
+    const sheet = v.fx.find((f) => f.o.name === "Frost wave").o;
+    const ice = sheet.geometry.attributes.position;
+    let maxSouth = 0,
+      maxNorth = 0;
+    for (let j = 0; j < ice.count; j++) {
+      const x = ice.getX(j),
+        z = ice.getZ(j);
+      ensure(Number.isFinite(x + z) && Math.hypot(x, z) <= 5.401, "invalid wave");
+      if (Math.abs(x) < 0.5) {
+        maxSouth = Math.max(maxSouth, z);
+        maxNorth = Math.max(maxNorth, -z);
+      }
+    }
+    ensure(
+      maxNorth > 1.088 && maxNorth < 1.103 && maxSouth > 5.399,
+      "ice ignored wooden barricade " + maxNorth,
+    );
+    ensure(
+      v.fx.some(({ o }) => o.name === "Frost ridge" && o.count > 55),
+      "missing ridges",
+    );
+    for (const t of [0, 0.22, 0.54, 0.61, 0.971]) {
       for (const { o, tick } of v.fx) {
         tick(t);
         if (o.instanceMatrix) ensure(o.instanceMatrix.array.every(Number.isFinite), "bad ember path");
@@ -1861,6 +1883,148 @@ async function render() {
     totals.finishMixes = combinations;
   }
   checkFinishes();
+
+  function checkGestures() {
+    const C = FrostChannel;
+    const f = new T.Vector3(),
+      m = new T.Matrix4(),
+      inv = new T.Matrix4();
+    const rear = f.clone(),
+      tip = f.clone();
+    let steps = 0,
+      contacts = 0,
+      maxGap = 0;
+    let head = 2,
+      torso = 2,
+      ground = 2;
+    for (let skin = 0; skin < 7; skin++) {
+      const s = Frost.initial(18),
+        items = s.equip;
+      items[0] = FrostArsenal.styled(items[0], skin, 1, 4);
+      items[9] = FrostArsenal.styled(items[9], skin % 3, 1, 1);
+      const actor = Art.warrior(-1, -1, items);
+      const { hilt, buckler, footsteps, hitSurface } = actor.userData;
+      const chest = hilt.parent.parent.parent;
+      const parts = hitSurface.parts.filter((p) => p.joint === hilt);
+      const shell = hitSurface.parts.filter((p) => {
+        for (let joint = p.joint; joint; joint = joint.parent)
+          if (footsteps.soles.some((k) => k.leg.thigh === joint)) return false;
+        return true;
+      });
+      // Stride, lateral step and planted cast. Check all three phases
+      // continuously instead of checking a single pleasing key pose.
+      for (let move = 0; move < 3; move++) {
+        const signals = [];
+        for (let id = 1; id <= 3; id++) {
+          for (let k = 0; k <= 36; k++) {
+            const n = 37 * (id - 1) + k;
+            const spell = { id, age: (k - 16) / 60, level: Math.min(1, k / 16), opening: Math.min(1, k / 8) };
+            actor.userData.pose(
+              {
+                ...unit,
+                angle: 0,
+                walk: move ? n * 0.202 : 0,
+                x: move === 2 ? 0.051 * n : 0,
+                z: move === 1 ? 0.053 * n : 0,
+                dash: 0,
+                swing: 0.32 - spell.age,
+                cast: id,
+                spell,
+              },
+              move * 3 + n / 60,
+            );
+            const floor = Art.motion.support(shell);
+            ensure(
+              Number.isFinite(floor) && floor >= -0.004,
+              "gesture through floor " + [skin, move, id, k, floor],
+            );
+            ground = Math.min(ground, floor);
+            inv.copy(chest.matrixWorld).invert();
+            m.multiplyMatrices(inv, hilt.matrixWorld);
+            for (const part of parts) {
+              for (let i = 0; i < part.p.length; i += 6) {
+                f.fromArray(part.p, i).applyMatrix4(m);
+                if (f.y >= 0.94 && f.y <= 1.686) torso = Math.min(torso, Math.hypot(f.x, f.z * 1.13));
+                if (f.y > 1.683) head = Math.min(head, Math.hypot(f.x, f.y - 2.02, f.z));
+              }
+            }
+            if (skin === 5) {
+              rear.set(0, -0.428, 0).applyMatrix4(buckler.parent.matrixWorld);
+              hilt.worldToLocal(rear);
+              const d = Math.hypot(rear.x, rear.z);
+              ensure(
+                d < 0.00001 && rear.y < -0.301 && rear.y > -0.886,
+                "rear grip missed pole " + [move, id, k, rear.y, d],
+              );
+              maxGap = Math.max(maxGap, d);
+            }
+            if (k === 20) signals.push(tip.set(0, 1.341, 0).applyMatrix4(m).clone());
+            steps++;
+          }
+        }
+        if (skin !== 3)
+          for (let i = 0; i < 3; i++)
+            ensure(
+              signals[i].distanceTo(signals[(i + 1) % 3]) > 0.08,
+              "indistinct weapon follow-through " + skin,
+            );
+      }
+      scene.add(actor);
+      for (let id = 1; id <= 3; id++) {
+        const v = {
+          game: null,
+          hero: actor,
+          feedback: skin % 2,
+          group: null,
+          update: null,
+          timed(o, life, fn) {
+            this.group = o;
+            this.update = fn;
+            scene.add(o);
+          },
+        };
+        const g = (v.game = new Frost.World(
+          s,
+          (event, p) => {
+            if (event === "gather") FrostFX.conduit.gather(v, p);
+          },
+          () => 0.5,
+        ));
+        ensure(FrostFencing.practice(g, 0, 1), "channel drill");
+        ensure(C.begin(g, id, "held"), "channel start");
+        const target = C.active(g);
+        g.step(0.024);
+        for (let j = 0; j < 14; j++) g.step(0.023);
+        actor.userData.pose(FrostFencing.pose(g), 4.62 + id);
+        v.update(0.37);
+        ensure(v.group.visible && v.group.children.every((child) => child.visible), "channel invisible");
+        for (const child of v.group.children) {
+          if (child.isMesh)
+            ensure(child.geometry.attributes.position.array.every(Number.isFinite), "spell NaN");
+        }
+        draw();
+        if (skin % 2) {
+          C.lift(g, "held");
+          g.step(0.017);
+          actor.userData.pose(FrostFencing.pose(g), 4.67 + id);
+          v.update(0.4);
+          ensure(target.committed && g.tally.hits === 3 && v.group.visible, "release afterimage");
+          for (let j = 0; j < 10; j++) g.step(0.024);
+        } else C.interrupt(g);
+        v.update(0.62);
+        ensure(!v.group.visible, "left a charge mesh after cancel");
+        Art.release(v.group);
+        contacts++;
+      }
+      Art.release(actor);
+    }
+    ensure(head > 0.31 && torso > 0.288, "weapon passed through helmet or harness " + [head, torso]);
+    totals.spellPoses = steps;
+    totals.channels = contacts;
+    totals.channelClearance = [ground, head, torso, maxGap].map((n) => Math.round(n * 1000));
+    Art.detail = "fast";
+  }
+  checkGestures();
 
   function checkDepth() {
     const g = new Frost.World(

@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
@@ -179,6 +180,7 @@ const FrostFencing = (() => {
   const state = () => ({
     prime: /** @type {any} */ (null),
     volley: B.state(),
+    casting: channel.state(),
     assault: /** @type {ReturnType<typeof T.begin>|null} */ (null),
     cut: /** @type {ReturnType<typeof melee.start>|null} */ (null),
     valor: cost,
@@ -217,6 +219,7 @@ const FrostFencing = (() => {
       h = g.h;
     if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
     h.angle = direction(g, point);
+    channel.interrupt(g);
     melee.interrupt(g);
     a.volley.draw = null;
     a.guard = brace;
@@ -299,6 +302,7 @@ const FrostFencing = (() => {
       g.say("战意不足 · 普攻命中或架挡来积攒");
       return false;
     }
+    channel.interrupt(g);
     melee.interrupt(g);
     a.volley.draw = null;
     a.aim = point;
@@ -339,7 +343,10 @@ const FrostFencing = (() => {
     const a = g.art;
     if (a.assault) return { ...g.h, cut: a.assault, cast: 0, combo: 2, swing: 0, angle: a.assault.angle };
     if (a.cut) return { ...g.h, cut: a.cut, cast: 0, combo: a.cut.combo, swing: 0, angle: a.cut.angle };
-    if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) return g.h;
+    if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
+      const spell = channel.pose(g);
+      return spell ? { ...g.h, cast: spell.id, spell } : g.h;
+    }
     return {
       ...g.h,
       action: {

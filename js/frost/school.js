@@ -49,7 +49,7 @@ const FrostSchool = (() => {
     const base = `<div class="study-intro"><div><h3>${active.name}　·　${D.variant(s, focus)?.[0] || "原式"}</h3>
       <small>${fmt(g.cooldown(focus))} 秒冷却　·　${active.cost} 魔力　·　伤害 +${Math.round((D.strength(s, focus) - 1) * 100)}%</small></div>
       ${btn("skillPath:0", "恢复原式", "", !path || !g.town)}</div>
-      <p>${active.desc}</p>`;
+      <p>${active.desc}${FrostChannel.forms[focus] ? "<br>按住蓄力，松开发动。" + FrostChannel.forms[focus].detail : ""}</p>`;
     const selection = D.schools[focus]
       .map((_, j) => {
         const [name, hint] = D.variant(s, focus, j + 1);

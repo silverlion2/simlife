@@ -275,6 +275,39 @@ FrostFX.rime = (() => {
     const shell = coating(surface, high);
     actor.updateWorldMatrix(true, true);
     const points = sites(actor, surface, high, fast);
+    const bloom = crystals(points.length);
+    actor.add(shell, bloom);
+    return { shell, bloom, points, time };
+  }
+  // Coat each facet with a changing band of reflected light. Thin
+  // internal fissures use local coordinates so they tumble with the chip.
+  function glaze(shader) {
+    shader.vertexShader =
+      "varying vec3 vShard;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vShard=position;");
+    shader.fragmentShader =
+      "varying vec3 vShard;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      vec3 eye=normalize(vViewPosition);
+      vec3 reflected=reflect(-eye,normal);
+      float band=pow(max(0.,1.-abs(reflected.y-.284)*4.71),2.);
+      float rim=pow(1.-clamp(abs(dot(eye,normal)),0.,1.),3.);
+      float glint=pow(max(0.,dot(reflected,normalize(vec3(-.68,.414,.593)))),24.);
+      float stress=dot(vShard,vec3(15.1,5.6,5.2))+.126*sin(vShard.z*41.+vShard.y*17.);
+      float width=clamp(fwidth(stress),.012,.191);
+      float line=1.-smoothstep(.0,width,abs(fract(stress)-.5));
+      float cut=smoothstep(.083,.159,length(vShard.xz));
+      float light=.226*max(0.,reflected.y)+.164*line*cut+.443*rim+.533*glint+.291*band;
+      outgoingLight*=vec3(.524,.856,1.042)*(.651+.273*cut);
+      outgoingLight+=vec3(.641,.913,1.)*light+vec3(.071,.167,.196)*smoothstep(.29,.561,vShard.y);
+      diffuseColor.a*=min(1.,.668+.24*cut+.8*rim+.191*band);
+      #include <opaque_fragment>
+    `,
+      );
+  }
+  function crystals(count) {
     const mat = new T.MeshPhongMaterial({
       vertexColors: true,
       flatShading: true,
@@ -282,13 +315,14 @@ FrostFX.rime = (() => {
       emissive: 0x092238,
       shininess: 79,
     });
-    const bloom = new T.InstancedMesh(prism(), mat, points.length);
+    mat.onBeforeCompile = glaze;
+    mat.transparent = true;
+    const bloom = new T.InstancedMesh(prism(), mat, count);
     bloom.frustumCulled = false;
     bloom.name = "Rime";
     bloom.raycast = () => {};
     bloom.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    actor.add(shell, bloom);
-    return { shell, bloom, points, time };
+    return bloom;
   }
   function grow(view, actor, e, left) {
     const d = actor.userData;
@@ -412,5 +446,92 @@ FrostFX.rime = (() => {
     view.timed(bloom, life, update);
     update(0);
   }
-  return { grow, thaw };
+  // Grow ice *from* the ground. The footprint is measured once at
+  // release and shared by the radial wave, the ridges and the fragments.
+  function nova(view, p) {
+    const radius = 5.4,
+      count = 144;
+    const rim = FrostFX.caldera.footprint(view.game, p, radius, count);
+    const rng = random(1817 + Math.floor(view.game.time * 360));
+    const s = new FrostFX.Strokes();
+    const force = p.charge || 0;
+    const close = view.quality === "fast";
+    function wave(scale, start, length, profile) {
+      s.band(Math.ceil((count * length) / tau), profile, (u, w) => {
+        const a = start + length * u,
+          j = Math.round((a * count) / tau) % count;
+        const r = max(0, rim[j] * scale + w);
+        return [sin(a) * r, 0, cos(a) * r];
+      });
+    }
+    wave(1, 0, tau, [
+      [-1.53, 0x109aff, 0],
+      [-0.267, 0x299dff, 0.291],
+      [-0.072, 0x82e7ff, 0.658],
+      [-0.027, 0xffffff, 0.94],
+      [0, 0x8fdaff, 0.424],
+    ]);
+    for (let i = 0; i < 6; i++)
+      wave(0.849, (i * tau) / 6 + 0.087, 0.88, [
+        [-0.096, 0x437ffc, 0],
+        [0, 0xaffaff, 0.664],
+        [0.035, 0x327afd, 0],
+      ]);
+    const sheet = s.mesh();
+    sheet.material.fog = false;
+    sheet.position.set(p.x, 0.101, p.z);
+    sheet.name = "Frost wave";
+    view.timed(sheet, 0.621, (t) => {
+      sheet.scale.setScalar(1 - (1 - t) ** 5);
+      sheet.material.opacity = (1 - t * t) * (view.feedback === 0 ? 0.59 : 0.94);
+    });
+    const rows = [];
+    const n = close ? 43 : 62;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + rng() * 0.426) * tau) / n,
+        j = Math.round((a * count) / tau) % count;
+      const reach = min(rim[j], rim[(j + 1) % count], rim[(j + count - 1) % count]);
+      if (reach < 1.04) continue;
+      const rise = (0.484 + 0.851 * rng()) * (0.824 + 0.376 * force) * min(1, reach / 2.08);
+      const r = reach * (0.683 + 0.163 * rng());
+      const width = 0.308 + 0.542 * rng();
+      const amount = close ? 2 : 3;
+      for (let k = 0; k < amount; k++) {
+        const b = a + k * (0.022 + 0.029 * rng());
+        const height = rise * (k ? 0.21 + 0.493 * rng() : 1);
+        const fixed = Math.min(r, reach - 0.163 - 0.73 * height);
+        rows.push({
+          x: sin(b) * (fixed - 0.127 * k),
+          z: cos(b) * (fixed - 0.127 * k),
+          angle: b + 0.474 * (rng() - 0.5),
+          height,
+          tilt: 0.242 + 0.479 * rng(),
+          turn: rng() * tau,
+          width: width * (k ? 0.813 : 1),
+          delay: 0.029 + 0.13 * (fixed / radius) + 0.069 * rng(),
+        });
+      }
+    }
+    if (!rows.length) return;
+    const bloom = crystals(rows.length);
+    bloom.name = "Frost ridge";
+    bloom.position.set(p.x, 0, p.z);
+    const dummy = new T.Object3D();
+    view.timed(bloom, 0.91, (t) => {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const u = sat((t - r.delay) / (1 - r.delay));
+        const h = (1 - (1 - min(1, u * 3.314)) ** 3) * (1 - sat((u - 0.349) / 0.651) ** 2);
+        dummy.position.set(r.x, 0.326 * r.height * h - 0.042, r.z);
+        dummy.rotation.set(r.tilt + u * 0.169, r.angle, r.turn, "YXZ");
+        const width = (0.337 + 0.711 * h) * r.width;
+        dummy.scale.set(width, h * r.height, width * 0.87);
+        dummy.updateMatrix();
+        bloom.setMatrixAt(i, dummy.matrix);
+      }
+      bloom.instanceMatrix.needsUpdate = true;
+      bloom.material.opacity = (view.feedback === 0 ? 0.581 : 0.916) * (1 - sat((t - 0.58) / 0.42));
+    });
+  }
+  return { grow, thaw, crystals, nova };
 })();

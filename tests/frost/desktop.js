@@ -14,9 +14,14 @@ const root = path.resolve(__dirname, "../..");
 const dir = path.join(root, "artifacts/frost/desktop");
 const file = path.join(root, "dist/FrostHarbor.html");
 async function play() {
-  const g = process.argv.includes("--delve") ? require("./underport").departed() : metropolis(),
+  const casting = process.argv.includes("--casting");
+  const g = casting
+      ? new F.World(F.initial(Date.now()))
+      : process.argv.includes("--delve")
+        ? require("./underport").departed()
+        : metropolis(),
     s = g.s;
-  if (!process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
+  if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -152,6 +157,7 @@ async function play() {
         loc,
         original,
       });
+    if (casting) return await require("./casting").casting({ page, ready, enter, press, save, errors, dir });
     if (process.argv.includes("--loom"))
       return await require("./loom").loom({ page, ready, enter, press, save, errors, check, loc });
     if (process.argv.includes("--rescue"))

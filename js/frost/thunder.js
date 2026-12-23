@@ -260,5 +260,5 @@ FrostFX.thunder = (() => {
     view.looseSound?.("arc", b.x, b.z, hot ? 1.3 : 1, hot ? 1.141 : 0.897);
     view.timed(mesh, hot ? 0.453 : 0.378, tick);
   }
-  return { bolt, sample, socket };
+  return { bolt, sample, socket, channel };
 })();

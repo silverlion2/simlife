@@ -342,7 +342,7 @@ Art.polearms = (() => {
     }
     return { blend, strongest, samples };
   }
-  function holdPole(arms, chest, state, studio, t, step, run, guard, weight, cast) {
+  function holdPole(arms, chest, state, studio, t, step, run, guard, weight, magic = null) {
     const [front, back] = arms;
     const { strongest: s, blend: b } = state;
     const swing = s?.mode === "sweep";
@@ -351,8 +351,12 @@ Art.polearms = (() => {
     const push = s ? s.shift * b : 0;
     // Non-attacking posture. The pole crosses the breastplate diagonally
     // and points away from the head and the front knee during a run.
-    const tilt = (studio ? 0.717 : 0.527) - 0.284 * wind - 0.307 * guard + step * 0.069 + 0.29 * cast;
-    const yaw = (studio ? -0.566 : -1.379) + wind * 1.12 + 0.213 * guard + step * 0.072;
+    let tilt = (studio ? 0.717 : 0.527) - 0.284 * wind - 0.307 * guard + step * 0.069;
+    let yaw = (studio ? -0.566 : -1.379) + wind * 1.12 + 0.213 * guard + step * 0.072;
+    if (magic) {
+      tilt = mix(tilt, magic.tilt, magic.blend);
+      yaw = mix(yaw, magic.yaw, magic.blend);
+    }
     axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
     if (s) {
       normal.set(sin(s.yaw) * cos(s.tilt), sin(s.tilt), cos(s.yaw) * cos(s.tilt));
@@ -370,11 +374,17 @@ Art.polearms = (() => {
       1.36 + float + sway + 0.131 * guard + 0.362 * high - 0.063 * b,
       0.406 + 0.049 * guard + 0.052 * wind + 0.091 * push - 0.071 * high,
     );
+    if (magic) {
+      centre.x += magic.side * magic.blend;
+      centre.y += magic.high * magic.blend;
+      centre.z += magic.front * magic.blend;
+    }
     centre.applyQuaternion(chest.quaternion).add(chest.position);
     centre.z += 0.197 * push;
     guide.set(-1.218, -0.932, -0.684 + 0.177 * run);
     goal.copy(centre).addScaledVector(axis, gap * 0.5);
     gripAt(chest, front, goal, guide, front.grip);
+    if (magic) Art.invocation.keepClear(chest, front.grip, axis, 1.194, true);
     guide.set(1.365, -1.038, -0.316);
     goal.copy(front.grip).addScaledVector(axis, -gap);
     gripAt(chest, back, goal, guide, back.grip);
@@ -448,7 +458,7 @@ Art.polearms = (() => {
     [0.437, 2.688],
     [0, 3.246],
   ];
-  function paired(arms, chest, state, studio, t, step, run, guard, weight, cast) {
+  function paired(arms, chest, state, studio, t, step, run, guard, weight) {
     const { samples } = state;
     for (let i = 0; i < 2; i++) {
       const arm = arms[i],
@@ -462,11 +472,11 @@ Art.polearms = (() => {
       const drift = run * step * d * open;
       goal.set(
         d * (x - 0.301 * guard + 0.084 * winding),
-        y + 0.214 * guard + 0.241 * winding + 0.236 * cast + wave + 0.112 * drift,
-        z + 0.071 * guard + 0.072 * cast - 0.066 * winding + 0.236 * drift,
+        y + 0.214 * guard + 0.241 * winding + wave + 0.112 * drift,
+        z + 0.071 * guard - 0.066 * winding + 0.236 * drift,
       );
       const held = studio ? 0.652 : 0.624;
-      const tilt = (studio ? 0.896 : 0.19) - 0.379 * run + 0.449 * guard + 0.34 * winding + 0.743 * cast;
+      const tilt = (studio ? 0.896 : 0.19) - 0.379 * run + 0.449 * guard + 0.34 * winding;
       const yaw = d * (held - 1.357 * guard + 0.723 * winding) + 0.067 * drift;
       axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
       let slice = 0;
@@ -517,7 +527,6 @@ Art.polearms = (() => {
       const action = u.action;
       const guard = action ? Math.max(ease(action.guard * 3.46), ease(action.recoil)) : 0;
       const weight = action?.held ? ease(0.29 + 0.71 * action.weight) : 0;
-      const cast = u.cast > 0 && u.cast < 4 ? sin(pi * sat(u.swing / 0.32)) : 0;
       let c = u.cut;
       if (!c && u.showCut) {
         c = FrostTechniques.timeline(p.skin, u.combo ?? 0, 1);
@@ -525,8 +534,11 @@ Art.polearms = (() => {
       }
       const post = stance(c, chest, legs, body, head, t, step, run, guard, weight, u.dash > 0 ? 1 : 0, twin);
       const hold = twin ? paired : holdPole;
-      hold(arms, chest, post, studio, t, step, run, guard, weight, cast);
+      hold(arms, chest, post, studio, t, step, run, guard, weight);
     };
   }
-  return { halberd, twins, rig, setEdge };
+  function raise(arms, chest, t, step, run, magic) {
+    holdPole(arms, chest, { strongest: null, blend: 0 }, false, t, step, run, 0, 0, magic);
+  }
+  return { halberd, twins, rig, setEdge, raise };
 })();

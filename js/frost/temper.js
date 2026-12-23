@@ -64,9 +64,24 @@ const FrostTemper = (() => {
     }
     return chosen;
   }
-  function cast(g, dmg) {
+  const count = (g) => (g.s.discipline.path[3] === 3 ? 2 : g.attributes.active[5] ? 7 : 5);
+  // A forecast does not consume a hop or trigger a secondary power.
+  // Contacts are queried again at the instant the bolt jumps.
+  function route(g) {
+    const limit = count(g),
+      seen = new Set();
+    let last = g.h;
+    while (seen.size < limit) {
+      const e = next(g, last, seen);
+      if (!e) break;
+      seen.add(e);
+      last = e;
+    }
+    return [...seen];
+  }
+  function cast(g, dmg, charge = 0) {
     const extended = g.attributes.active[5];
-    const limit = g.s.discipline.path[3] === 3 ? 2 : extended ? 7 : 5;
+    const limit = count(g);
     const seen = new Set();
     let last = g.h;
     g.art.prime = null;
@@ -78,13 +93,13 @@ const FrostTemper = (() => {
         seen.add(e);
         g.emit("bolt", { a: last, b: e, hop: i, power: current(g, e) });
         g.hit(e, dmg * 2.5, "chain", last);
-        dmg *= extended ? 0.92 : 0.84;
+        dmg *= 1 - (extended ? 0.08 : 0.16) * (1 - charge);
         last = e;
       }
     } finally {
       g.art.prime = null;
     }
   }
-  return { hotLife, dewLife, hot, dew, support, metal, current, reset, strike, next, cast };
+  return { hotLife, dewLife, hot, dew, support, metal, current, reset, strike, next, route, cast };
 })();
 if (typeof module !== "undefined") module.exports = FrostTemper;

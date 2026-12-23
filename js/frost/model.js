@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const temper = typeof module !== "undefined" ? require("./temper") : FrostTemper;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
@@ -545,6 +546,10 @@ const Frost = (() => {
       // only level changes and manual equipment swaps invalidate the cache.
       if (this.town) return this.assess(this.s.equip);
       return (this.combatStats ??= this.assess(this.s.equip));
+    }
+    skillCost(i) {
+      const base = skills[i].cost;
+      return fleet.boon(this, 2) ? Math.ceil(base / 2) : base;
     }
     cooldown(i) {
       return (
@@ -1095,6 +1100,7 @@ const Frost = (() => {
     }
     spawn() {
       melee.interrupt(this);
+      channel.interrupt(this);
       shots.clear(this);
       heritage.clear(this);
       this.wave++;
@@ -1254,11 +1260,14 @@ const Frost = (() => {
       if (allowed(unit.x + x, unit.z)) unit.x = clamp(unit.x + x, -lim, lim);
       if (allowed(unit.x, unit.z + z)) unit.z = clamp(unit.z + z, -lim, lim);
     }
-    use(i, point) {
+    use(i, point, charge = 0) {
       const h = this.h,
         skill = skills[i];
       if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
+      if (i === 0 && channel.occupied(this)) return;
+      charge = i >= 1 && i <= 3 && Number.isFinite(charge) ? clamp(charge, 0, 1) : 0;
       if (i === 4) {
+        channel.interrupt(this);
         fencing.cancel(this);
         melee.interrupt(this);
         this.art.volley.draw = null;
@@ -1269,7 +1278,7 @@ const Frost = (() => {
       )
         return;
       const path = this.s.discipline.path;
-      const cost = fleet.boon(this, 2) ? Math.ceil(skill.cost / 2) : skill.cost;
+      const cost = this.skillCost(i);
       if (h.mp < cost) {
         this.say("魔力不足，使用普攻回能");
         return;
@@ -1302,9 +1311,9 @@ const Frost = (() => {
         this.lock = this.target = enemy;
         return;
       }
-      if ((this.delve || physics.training(this)) && i === 2) {
-        const p = point || enemy;
-        if (p && !shots.line(this, h, p)) {
+      const dest = i === 2 ? channel.marker(this, { id: i, point }) : h;
+      if (i === 2) {
+        if (!shots.line(this, h, dest)) {
           this.say("落点被墙体遮挡");
           return;
         }
@@ -1316,17 +1325,19 @@ const Frost = (() => {
         this.evading = 0.42;
         h.dash = 0.18;
         heritage.dash(this);
-      } else if (fixture) h.angle = bearing(h, point);
-      else if (enemy) h.angle = bearing(h, enemy);
+      } else if (fixture || (i === 2 && point)) h.angle = bearing(h, point);
+      else if (i === 3) {
+        const prime = temper.next(this, h, new Set());
+        if (prime) h.angle = bearing(h, prime);
+      } else if (enemy) h.angle = bearing(h, enemy);
       h.cd[i] = this.cooldown(i);
       h.mp -= cost;
       if (i < 4) {
         h.swing = 0.32;
         h.cast = i;
       }
-      const dest =
-        i === 2 ? point || enemy || { x: h.x + Math.sin(h.angle) * 4, z: h.z + Math.cos(h.angle) * 4 } : h;
       let dmg = this.attributes.attack * fencing.strength(this.s, i);
+      if (charge) dmg *= 1 + (channel.forms[i]?.bonus || 0) * charge;
       if (fleet.boon(this, i === 0 ? 8 : 7)) dmg *= i === 0 ? 1.6 : 1.65;
       if (i === 0) {
         h.combo = this.combo > 0 ? (h.combo + 1) % 3 : 0;
@@ -1341,7 +1352,7 @@ const Frost = (() => {
         melee.start(this, id, dmg, fixture ? point : null);
         return;
       }
-      this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo });
+      this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo, charge });
       if (!this.town && i === 2 && this.s.sigil === 1) {
         this.ember = { x: dest.x, z: dest.z, delay: 0.9 };
         this.emit("ember", { x: dest.x, z: dest.z, r: sigils[1].range });
@@ -1349,7 +1360,7 @@ const Frost = (() => {
       if (i === 1 && this.s.sigil === 2) this.canShatter = true;
       if (i === 1 || i === 2) fencing.element(this, i, dmg, dest);
       if (i === 3) {
-        temper.cast(this, dmg);
+        temper.cast(this, dmg, charge);
       } else if (i === 1 || i === 2) {
         if (i === 2 && path[2] === 3) dmg *= 1.42;
         for (const e of this.enemies) {
@@ -1364,16 +1375,18 @@ const Frost = (() => {
                   : 0)
           )
             continue;
-          if (i === 1) conditions.freeze(e, (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze);
+          if (i === 1)
+            conditions.freeze(e, (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze * (1 + charge * 0.5));
           this.hit(
             e,
             dmg * (i === 1 ? 1.65 : 3.9),
             i === 1 ? "frost" : "meteor",
             dest,
-            i === 2 && path[2] === 3 ? 1.6 : 1,
+            i === 2 ? (path[2] === 3 ? 1.6 : 1) * (1 + charge * 0.75) : 1,
           );
         }
       }
+      return true;
     }
     hit(
       e,
@@ -1658,6 +1671,7 @@ const Frost = (() => {
       if (this.town || this.result) return;
       if (this.delve && !delve.settle(this, win)) return;
       melee.interrupt(this);
+      channel.interrupt(this);
       shots.clear(this);
       heritage.clear(this);
       if (win) {
@@ -1955,6 +1969,7 @@ const Frost = (() => {
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
       fencing.step(this, dt);
+      channel.step(this, dt);
       heritage.step(this, dt);
       h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.attributes.gain));
       if (!this.town && this.attributes.m.regen) {
@@ -1971,7 +1986,7 @@ const Frost = (() => {
       } else {
         let { x, z } = this.move;
         if (this.delve && this.target && !this.lock) delve.redirect(this);
-        if (this.target && !this.art.held && !this.art.guard) {
+        if (this.target && !this.art.held && !this.art.guard && !channel.occupied(this)) {
           const range = shots.reach(fencing.weapon(this.s));
           const test = physics.training(this) && physics.yard.some((b) => b === this.target);
           const detour = this.delve && this.lock && !shots.line(this, h, this.lock);
@@ -2007,10 +2022,14 @@ const Frost = (() => {
         if (x || z) {
           const cut = this.art.cut;
           const active = cut && cut.age < cut.wind + cut.half;
-          if (!this.art.aim && !this.art.volley.draw && !active) h.angle = Math.atan2(x, z);
+          if (!this.art.aim && !this.art.volley.draw && !active && !channel.occupied(this))
+            h.angle = Math.atan2(x, z);
           h.walk += dt * 12;
           const n =
-            (this.attributes.speed * dt * (this.art.held ? 0.32 : active ? 0.491 : 1)) / Math.hypot(x, z);
+            (this.attributes.speed *
+              dt *
+              (this.art.held ? 0.32 : channel.active(this) ? 0.556 : active ? 0.491 : 1)) /
+            Math.hypot(x, z);
           const step = this.delve && this.target ? Math.min(1, n) : n;
           this.moveBy(h, x * step, z * step);
         } else h.walk = 0;
@@ -2024,6 +2043,7 @@ const Frost = (() => {
         !this.lock &&
         h.dash <= 0 &&
         h.swing <= 0 &&
+        !channel.occupied(this) &&
         !this.art.held &&
         !this.art.assault &&
         !this.art.guard &&
@@ -2077,6 +2097,7 @@ const Frost = (() => {
         }
         if (this.trail) {
           melee.interrupt(this);
+          channel.interrupt(this);
           shots.clear(this);
           heritage.clear(this);
           trails.clear(this);
