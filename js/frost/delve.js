@@ -544,9 +544,49 @@ const FrostDelve = (() => {
     d.path = path;
     if (!g.target) d.goal = -1;
   }
-  function walkTo(g, id) {
+  // Surveyed destinations may be reached directly. An uncharted exit
+  // only leads to the threshold of the next street. Its name, encounter
+  // and position inside the street are still undiscovered.
+  function destination(g, id) {
+    const d = g.delve,
+      site = d?.stations[id];
+    if (!d || !num(id, 13) || !site || g.result || site.sealed) return null;
+    if (site.room.known) return { x: site.x, z: site.z };
+    if (!site.room.links.some((n) => d.map.rooms[n].visited)) return null;
+    const path = C.path(d.map, g.h, site);
+    let from = g.h;
+    for (const to of path) {
+      const steps = Math.max(1, Math.ceil(dist(from, to) / 0.351));
+      for (let j = 1; j <= steps; j++) {
+        const x = from.x + ((to.x - from.x) * j) / steps,
+          z = from.z + ((to.z - from.z) * j) / steps;
+        const slot = C.index(x, z);
+        if (d.map.owners[slot] !== id || !C.inside(d.map, x, z, 0.294)) continue;
+        // Be far enough over the boundary that the movement tolerance
+        // cannot leave the player in the previous street.
+        const owns = (dx, dz) => d.map.owners[C.index(x + dx, z + dz)] === id;
+        const pad = 0.203;
+        if (owns(pad, pad) && owns(-pad, pad) && owns(-pad, -pad) && owns(pad, -pad)) return { x, z };
+      }
+      from = to;
+    }
+    return null;
+  }
+  function approach(g, id) {
+    const p = destination(g, id);
+    return !!p && travel(g, p, id);
+  }
+  function walkTo(g, id, glyph = -1) {
     const s = g.delve?.stations[id];
     if (!num(id, 13) || !s || s.sealed || !s.room.known) return false;
+    if (glyph !== -1) {
+      if (!num(glyph, 2) || s.kind !== "sanctum" || s.done) return false;
+      return travel(
+        g,
+        s.glyphs.find((p) => p.id === glyph),
+        id,
+      );
+    }
     return travel(g, s, id);
   }
   function offense(g, e, source, origin) {
@@ -587,6 +627,8 @@ const FrostDelve = (() => {
     settle,
     travel,
     walkTo,
+    destination,
+    approach,
     redirect,
     clear,
     offense,

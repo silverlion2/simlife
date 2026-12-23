@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="css/bastion.css" />
     <link rel="stylesheet" href="css/quayside.css" />
     <link rel="stylesheet" href="css/charter.css" />
+    <link rel="stylesheet" href="css/lantern.css" />
+    <link rel="stylesheet" href="css/rubbings.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -181,6 +183,8 @@
         <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
         <button id="return" data-go="leave" hidden>返回霜港　T</button>
+        <button id="dpTracker" data-go="depths" hidden><b>沉城舆图 <kbd>M</kbd></b><span></span></button>
+        <button id="dpUse" data-act="dpUse" hidden><kbd data-keycap="9">Z</kbd><span></span></button>
         <button id="routeChart" data-go="rooms" hidden>遗迹地图 <kbd>M</kbd></button>
         <button id="signal" data-act="signal" hidden><kbd data-keycap="8">X</kbd><b></b><small></small><i></i></button>
         <button id="pact" data-act="pact" hidden>
@@ -430,6 +434,9 @@
     <script src="js/frost/codex.js"></script>
     <script src="js/frost/defense.js"></script>
     <script src="js/frost/charter.js"></script>
+    <script src="js/frost/lantern.js"></script>
+    <script src="js/frost/canalchart.js"></script>
+    <script src="js/frost/rubbings.js"></script>
     <script src="js/frost/district.js"></script>
     <script src="js/frost/folk.js"></script>
     <script src="js/frost/brigade.js"></script>

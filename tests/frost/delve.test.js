@@ -142,3 +142,73 @@ test("the merchant, spring, blessing, seal riddle and alarmed vault recheck thei
   assert.equal(d.vaults, 1);
   assert(g.drops.some((x) => x.gear.imprint.holes >= 2));
 });
+
+test("exploration orders reach only a neighboring unknown street, not its prize or a locked gate", () => {
+  for (let seed = 0; seed < 45; seed++) {
+    const g = dive(71 + seed),
+      d = g.delve,
+      s = d.map;
+    for (const site of d.stations) {
+      const id = site.id;
+      if (id === C.dock) continue;
+      assert(!site.room.known);
+      const p = D.destination(g, id);
+      if (!s.rooms[C.dock].links.includes(id)) {
+        assert.equal(p, null);
+        assert(!D.approach(g, id));
+        continue;
+      }
+      assert(p && C.inside(s, p.x, p.z, 0.289));
+      assert.equal(s.owners[C.index(p.x, p.z)], id);
+      assert(C.distance(site, p) > 2.1);
+      assert(!D.walkTo(g, id));
+      assert(D.approach(g, id));
+      const target = d.path.at(-1) || g.target;
+      assert(C.distance(target, p) < 0.1);
+      assert(!site.room.visited && !site.done && !site.room.known);
+      g.direction(0, -1);
+      assert.equal(d.goal, -1);
+      assert.equal(g.target, null);
+    }
+    for (const site of d.stations) site.room.known = true;
+    assert(!D.approach(g, C.keep));
+    for (const site of d.stations)
+      if (!site.sealed) {
+        assert(D.approach(g, site.id));
+        assert(C.distance(site, d.path.at(-1) || g.target) < 0.1);
+      }
+  }
+});
+
+test("off-centre orders cross the threshold before the movement tolerance stops the hero", () => {
+  for (let seed = 0; seed < 56; seed++) {
+    const g = dive(7 + seed),
+      d = g.delve,
+      s = d.map,
+      from = d.stations[C.dock];
+    const id = from.room.links[seed % from.room.links.length];
+    const x = from.x + Math.sin(seed * 0.32) * 1.68,
+      z = from.z + Math.cos(seed * 0.32) * 1.68;
+    if (C.inside(s, x, z, 0.48)) point(g, { x, z });
+    assert(D.approach(g, id));
+    for (let n = 0; n < 510 && g.target && !g.result && !s.rooms[id].visited; n++) g.step(0.025);
+    assert(s.rooms[id].visited, "Never entered " + id + " on seed " + seed);
+    assert(!d.stations[id].done);
+  }
+});
+test("a walk to a glyph stops at the selected stone without touching it or accepting another action", () => {
+  const g = dive(93),
+    d = g.delve,
+    u = post(g, "sanctum");
+  assert(!D.walkTo(g, u.id, 0));
+  C.visit(d.map, u.room);
+  for (const p of u.glyphs) {
+    assert(D.walkTo(g, u.id, p.id));
+    assert(C.distance(p, d.path.at(-1) || g.target) < 0.01);
+  }
+  assert.equal(d.codeAt, 0);
+  assert(!D.walkTo(g, C.dock, 0));
+  assert(!D.walkTo(g, u.id, 3));
+  u.done = true;
+  assert(!D.walkTo(g, u.id, 0));
+});

@@ -20,6 +20,7 @@
     guild = FrostGuild.state(),
     wall = FrostDefense.state(),
     trade = FrostCharter.state(),
+    lantern = FrostLantern.state(),
     camp = FrostCamp.state(),
     bounties = FrostBounties.state(),
     school = FrostSchool.state(),
@@ -189,6 +190,27 @@
     if (game?.wreck && s.sound) music?.sea(game, type, p);
     if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
     switch (type) {
+      case "inscription":
+        say(p.label + "　·　已收录到旧港手记", 2568);
+        break;
+      case "delveKeep":
+        say(FrostHollows.names[p.hollow] + "　·　" + FrostHollows.tip[p.hollow], 4320);
+        break;
+      case "chainPull":
+        say("被钩链拉近　·　横移或迎击架挡", 1340);
+        break;
+      case "hollowFury":
+        say(FrostHollows.names[p.hollow] + "进入狂暴　·　起手加快", 1510);
+        break;
+      case "hollowCheck":
+        say("截住" + FrostHollows.titles[p.id], 830);
+        break;
+      case "hollowCrash":
+        say("撞壁失衡　·　趁机反击", 921);
+        break;
+      case "hollowStop":
+        if (p.hp > 0) say("打断" + FrostHollows.names[p.hollow], 833);
+        break;
       case "haul":
         say(FrostWreck.goods[p.id] + "　·　" + FrostWreck.assistance[p.id], 1550);
         note(394 + p.id * 98, 790 + p.id * 197, 0.338, "sine", 0.064);
@@ -518,6 +540,7 @@
         break;
       case "end":
         if (p === "victory") chime();
+        else if (game.delve?.left) note(220, 440, 0.563);
         else note(180, 36, 0.96);
         save();
         break;
@@ -533,6 +556,7 @@
         "design",
         "party",
         "gates",
+        "provision",
         "city",
         "tide",
         "district",
@@ -602,6 +626,7 @@
       stats() +
         `<p class="center">强化上限 +${game.forgeLimit}　·　扩建铁匠铺可提高上限</p>` +
         btn("openBench", "镶嵌符石　·　铭文　·　重铸", "cta") +
+        btn("rwWorkshop", "拓印工坊　·　定向铭刻　 F8", "ln-link") +
         '<div class="smithy">' +
         s.equip
           .map((g, i) =>
@@ -641,6 +666,7 @@
             </section>`;
         })
         .join("")}</div>
+      ${btn("lantern", FrostLantern.wax + " 灯下沉城　·　三层探索与装备拓印　 F8　›", "ln-link")}
       ${FrostGuild.banner(game, btn)}
       ${FrostTide.banner(game)}
       <div class="pair chart-links wall-charts">${btn("atlas", "航海图　·　九室遗迹　›")}${btn("bastion", "外闸守城　F4", "wall-link")}${btn("trade", FrostCharter.trouble(s.civic.convoy) ? "货船求援　F7" : "四海航会　F7", "co-enter")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
@@ -780,6 +806,7 @@
     const win = game.result === "victory",
       m = game.summary;
     const prize = FrostLoot.prize(game, { row, gear });
+    if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
     const end = FrostChronicle.results(game, { btn });
     title(
       game.wreck
@@ -951,6 +978,15 @@
   }
   function display() {
     switch (screen) {
+      case "depths":
+        FrostCanalChart.panel(game, lantern, { title, btn });
+        break;
+      case "provision":
+        FrostCanalChart.provision(game, lantern, { title, btn, pay });
+        break;
+      case "lantern":
+        FrostLantern.panel(game, view, lantern, { title, btn, detailTools, pay, resource });
+        break;
       case "trade":
         FrostCharter.panel(game, trade, { title, btn, resource });
         break;
@@ -1051,6 +1087,10 @@
         menu();
         break;
       case "leave":
+        if (game.delve) {
+          FrostCanalChart.leave(game, { title, btn });
+          break;
+        }
         if (game.practice) {
           title(
             "结束对练",
@@ -1083,8 +1123,9 @@
         title(
           "操作指南",
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、F8 灯下沉城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
+        <p>在城里按 F8 前往灯下沉城。按 M 查看地图，走近设施按 <span data-keycap="9">Z</span>。打开两座引水闸，击败北侧守关者。按 T 可在脱离战斗后撤离。升降井带回全部灯髓，街巷撤离带回一半，战败或关闭游戏会失去本层未入库的灯髓。回城后在拓印工坊改造装备。</p>
         <p>开市并将议事厅升到二级后，按 F7 签航单。沿岸航行最稳，护航需要小队沿指定路线战斗。深海遇险时可亲自登船，先抢甲板上的三只货箱，再打断双腕击碎心钟。战斗胜利拿装备，船队入港结算贸易收入。</p>
         <p>按 P 训练小队至 Lv.2，进入「悬赏与战兽」签约。每五战狩猎一只头目。集齐兽印和远征材料，在驯兽场结契。副本中战兽可自动协攻，按 ${hot(14)} 能手动出击。整套配装会记住战兽。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
@@ -1250,7 +1291,20 @@
   }
   function show(name, origin = -1) {
     if (game.result && name !== "result") return;
-    if (name === "map") name = game.town ? "gates" : game.trail ? "rooms" : "leave";
+    if (name === "codex" && game.delve) {
+      name = "lantern";
+      origin = 1;
+    }
+    if (name === "lantern") {
+      if (!game.town && !game.delve) return;
+      if (view.build) buildMode(false);
+      FrostLantern.open(game, lantern, origin >= 0 ? origin : game.delve ? 1 : 0);
+    }
+    if (name === "map") name = game.town ? "gates" : game.delve ? "depths" : game.trail ? "rooms" : "leave";
+    if (name === "depths" || name === "provision") {
+      if (!game.delve) return;
+      FrostCanalChart.open(game, lantern, origin);
+    }
     if (name === "rooms" && !game.trail) return;
     if (name === "quest") {
       if (game.claim()) {
@@ -1580,6 +1634,33 @@
       return;
     }
     if (screen === "bag" && cmd === "honors" && game.town) return show("bastion", "honors");
+    if (game.delve && /^dp[A-Z]/.test(cmd)) {
+      return FrostCanalChart.act(game, lantern, screen, cmd, n, {
+        changeScene,
+        show,
+        say,
+        close,
+        display,
+        save,
+        hud,
+      });
+    }
+    if (cmd === "rwWorkshop" || cmd === "rwFrom" || cmd === "rwWear") {
+      if (!game.town) return say("回到霜港后才能拓印");
+      show("lantern", 3);
+      if (cmd !== "rwWorkshop") {
+        FrostRubbings.open(game, lantern, cmd === "rwWear" ? 1 : 0, n);
+        refreshLedger(true);
+        document.querySelector(".rw-source .chosen")?.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (screen === "lantern" && /^rw[A-Z]/.test(cmd)) {
+      return FrostRubbings.act(game, lantern, cmd, n, { view, save, refreshLedger, say, chime });
+    }
+    if (screen === "lantern" && /^ln[A-Z]/.test(cmd)) {
+      return FrostLantern.act(game, view, lantern, cmd, n, { say, chime, changeScene, refreshLedger });
+    }
     if (screen === "trade" && /^co[A-Z]/.test(cmd)) {
       if (cmd === "coMarket") {
         guild.tab = 2;
@@ -2338,11 +2419,14 @@
         : "第 " + game.rank + " 阶 · " + game.wave + " / 3";
     if (boss) {
       const ratio = clamp(boss.hp / boss.max, 0, 1),
-        rage = game.wreck ? game.wreck.fury : ratio < Frost.enrageAt;
+        rage = game.delve ? !!boss.phase : game.wreck ? game.wreck.fury : ratio < Frost.enrageAt;
       meter.classList.toggle("rage", rage);
       meter.setAttribute("aria-valuemax", boss.max);
       meter.setAttribute("aria-valuenow", Math.max(0, boss.hp));
-      meter.style.setProperty("--phase", (game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%");
+      meter.style.setProperty(
+        "--phase",
+        (game.delve?.map ? 0.496 : game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%",
+      );
       meter.querySelector("i").style.width = ratio * 100 + "%";
       meter.querySelector("span").textContent = boss.hp + " / " + boss.max;
       if (announcing) info = zones[game.zone].name + " · 第 " + game.rank + " 阶";
@@ -2411,12 +2495,14 @@
       region = "演武场";
       info = zones[game.zone].name + " · " + D.drills[game.practice.mode][0];
     }
+    if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
+    FrostCanalChart.hud(game, $, hot);
     FrostSchool.update(game, $, hot(7));
     PC.target(game, pc, $("#focusFoe"));
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
-      (announcing && !boss) || !!boss?.intent || !!boss?.aim || !!boss?.shield || !!trail,
+      (announcing && !boss) || !!boss?.order || !!boss?.intent || !!boss?.aim || !!boss?.shield || !!trail,
     );
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
@@ -2437,7 +2523,7 @@
     $("#routeChart").hidden = !trail;
     $("#compass").setAttribute(
       "aria-label",
-      game.town ? "城镇地图与副本" : trail ? "遗迹路线与房间" : "返回霜港",
+      game.town ? "城镇地图与副本" : game.delve ? "沉城舆图与寻路" : trail ? "遗迹路线与房间" : "返回霜港",
     );
     const call = $("#signal");
     call.hidden = game.town || !s.saga.ship;
@@ -2548,6 +2634,7 @@
     if (game.result) return;
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
+    else if (screen === "lantern" && lantern.tab === 3 && lantern.gear?.pending) act("rwBack");
     else if (screen === "controls") show("menu");
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
@@ -2634,6 +2721,10 @@
       if (!game.town) {
         const focus = view.combatAt(x, y);
         if (focus) {
+          if (game.delve && focus.station != null) {
+            if (!FrostDelve.walkTo(game, focus.station, focus.glyph)) say("暂时没有可行的路线");
+            return;
+          }
           game.click(focus);
           return;
         }
@@ -2805,6 +2896,16 @@
         if (command) act("still:" + command);
         return;
       }
+      if (e.code === "F8" && (game.town || game.delve) && !view.stroll) {
+        e.preventDefault();
+        if (screen === "lantern") close();
+        else if (!screen) show("lantern");
+        return;
+      }
+      if (screen === "lantern" && lantern.tab === 0 && /^Digit[1-3]$/.test(e.code)) {
+        e.preventDefault();
+        return act("lnFloor:" + (Number(e.code.at(-1)) - 1));
+      }
       if (e.code === "F7" && game.town && !view.stroll) {
         e.preventDefault();
         if (screen === "trade") close();
@@ -2896,7 +2997,7 @@
         KeyK: "book",
         KeyP: "party",
         KeyH: "tide",
-        KeyM: game.trail ? "rooms" : "map",
+        KeyM: game.delve ? "depths" : game.trail ? "rooms" : "map",
         KeyN: "atlas",
         KeyC: "district",
         KeyO: "civic",
@@ -2965,6 +3066,11 @@
       if (!game.town && (k === "F2" || k === "Tab")) {
         e.preventDefault();
         act(k === "Tab" ? "cycle" : "chase");
+        return;
+      }
+      if (k === "KeyZ" && game.delve) {
+        e.preventDefault();
+        act("dpUse");
         return;
       }
       if (k === "KeyZ" && game.practice) {
@@ -3067,9 +3173,11 @@
           : view.build
             ? "城建规划"
             : "霜港城"
-        : game.trail
-          ? T.regions[game.zone].name
-          : zones[game.zone].name;
+        : game.delve
+          ? FrostDelve.regions[game.zone][0]
+          : game.trail
+            ? T.regions[game.zone].name
+            : zones[game.zone].name;
       transition.hidden = false;
       requestAnimationFrame(frame);
       return;

@@ -16,6 +16,8 @@ const files = [
   "css/bastion.css",
   "css/quayside.css",
   "css/charter.css",
+  "css/lantern.css",
+  "css/rubbings.css",
   "vendor/three-180.min.js",
   "vendor/three.LICENSE.txt",
   ...[
@@ -145,6 +147,9 @@ const files = [
     "codex",
     "defense",
     "charter",
+    "lantern",
+    "canalchart",
+    "rubbings",
   ].map((n) => "js/frost/" + n + ".js"),
   "assets/frost/harbor-dusk.webp",
   ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
@@ -192,14 +197,24 @@ const files = [
   ].map((n) => "assets/frost/" + n + ".png"),
 ];
 function build() {
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+  const source = read("index.html");
+  const linked = Array.from(
+    source.matchAll(/<(?:link rel="stylesheet" href|script src)="([^"]+)"/g),
+    (m) => m[1],
+  );
+  const runtime = files.filter((name) => /\.(?:js|css)$/.test(name));
+  if (new Set(files).size !== files.length || new Set(linked).size !== linked.length)
+    throw Error("Duplicate game file in script manifest or index");
+  if (linked.length !== runtime.length || !linked.every((name) => runtime.includes(name)))
+    throw Error("Script and style dependencies in index and package disagree");
   const dest = path.join(root, "dist/frost");
   for (const file of files) {
     const out = path.join(dest, file);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.copyFileSync(path.join(root, file), out);
   }
-  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-  let html = read("index.html")
+  let html = source
     .replace(
       /<link rel="stylesheet" href="([^"]+)"\s*\/?\s*>/g,
       (_, name) => "<style>" + read(name) + "</style>",

@@ -278,3 +278,9 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 
 - Catacomb 在交互点北侧放置实体格，保留交互面和到达路径。战斗层沿移动圆和单元格的边、圆角求最先接触点。碰撞法向与接触点驱动材质、法向恢复、相切摩擦和器械振动。表面细化仅检测现场可见实体网格，不参与伤害结算。
 - Art.tribute 持有各个地点的图形节点。离开视域只停止逐帧绘制，时间与开关由当前副本统一维护。重新构建场景时同步已改变的状态。固定视角下的遮挡着色只改局部材质，跟随视角依据战斗目标与自由旋转状态决定取景。
+
+### Underport navigation, guard studies and imprints
+
+- FrostLantern uses the encounter's telegraph and coverage functions to illustrate the current attack and phase. Rehearsals use isolated rig poses. The gallery stops a collapse on contact with the display stand, ahead of combat corpse removal.
+- FrostCanalChart projects the room graph, local field of view, route, threats and interactive furniture. Labels and renderable meshes submit an ID to FrostDelve.walkTo. Movement, approach, physical interaction and withdrawal are distinct commands. The map only offers the threshold for an uncharted branch. The final position includes enough tolerance for movement stopping short.
+- FrostRubbings collects a quote from FrostEngram at confirmation and presents a real equipment stat difference. The core validates the source object, current record, item limits and balance again at commit. HUD and equipment views read the existing save. The package builder checks that the source and build manifest describe exactly the same script and CSS set.

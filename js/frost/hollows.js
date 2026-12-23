@@ -586,6 +586,7 @@ const FrostHollows = (() => {
     names,
     titles,
     tip,
+    atlas,
     stats,
     temper,
     iron,

@@ -218,3 +218,8 @@
 
 - 在三层的 213 个种子上检查设施格、站位和路径。在每种掩体上检查擦边命中、速度很高的斜撞、接触平面和材质。检查闸门左右边在开闸前后以及无高栏的水沿。
 - 在真实 WebGL 中测试木器留箭、轮盘受力、掀盖、囚车开门与脱出、卷宗和碑阵消失、远处升闸与重建后状态。切换两种镜头，检查走到摊位正后方和贴近箱盖时能看清角色及物件。
+
+### Offline underport and engraving
+
+- `npm run test:frost:delve` clears a district through the simulation and loads the resulting hero in the portable release. It checks all thirteen attack diagrams and the alternate phases, preview collapse on its plinth, keyboard entry and withdrawal, web requests, large background art, compact desktop, cancel, actual item loss, re-engraving and reload.
+- `tests/frost/delve.test.js` includes off-axis walk orders and redirects to the individual stones. The interaction must never spend currency or solve a sequence during navigation.

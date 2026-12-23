@@ -244,6 +244,7 @@ const FrostMap = (() => {
     c.restore();
   }
   return function draw(canvas, game) {
+    if (game.delve) return FrostCanalChart.mini(canvas, game);
     const trail = game.trail;
     const place = (p, town) => (trail ? point(p) : game.siege || game.wreck ? ward(p) : at(p, town));
     const id = trail

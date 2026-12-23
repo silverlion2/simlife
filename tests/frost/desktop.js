@@ -14,9 +14,9 @@ const root = path.resolve(__dirname, "../..");
 const dir = path.join(root, "artifacts/frost/desktop");
 const file = path.join(root, "dist/FrostHarbor.html");
 async function play() {
-  const g = metropolis(),
+  const g = process.argv.includes("--delve") ? require("./underport").departed() : metropolis(),
     s = g.s;
-  while (s.party < 6) assert(g.recruit());
+  if (!process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -99,6 +99,13 @@ async function play() {
         ".co-canvas",
         ".co-loss",
         ".co-medal",
+        ".ln-paint",
+        ".ln-ledger article",
+        ".ln-show .showpiece",
+        ".dp-ending",
+        ".rw-bill",
+        ".rw-confirm",
+        ".rw-empty",
       ]) {
         const el = page.locator("#content " + selector).first();
         if (await el.isVisible())
@@ -133,6 +140,18 @@ async function play() {
     const gates = () => require("./sea-gates").gates({ page, ready, enter, save, errors, check, loc, press });
     const hunters = () =>
       require("./bounties").hunters({ page, ready, enter, save, errors, check, loc, press });
+    if (process.argv.includes("--delve"))
+      return await require("./underport").underport({
+        page,
+        ready,
+        enter,
+        press,
+        save,
+        errors,
+        check,
+        loc,
+        original,
+      });
     if (process.argv.includes("--rescue"))
       return await require("./rescue").rescue({ page, ready, enter, press, save, errors, check, loc });
     if (process.argv.includes("--south"))

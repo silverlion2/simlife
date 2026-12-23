@@ -152,6 +152,7 @@ const FrostArmory = (() => {
         part
           ? `<div class="comparison">${info(part, true, s.tide)}</div>
        ${part.kit ? `<small class="kit-safe">配装保护　${L.references(s, part)}</small>` : ""}
+       ${g.town && !stored && part.imprint?.mods.length ? btn("rwFrom:" + index, "拆解拓印预览　›", "compact rw-via", !!part.locked || !!part.kit) : ""}
        <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>
        <div class="pair loot-actions">${btn("wear:" + index, "穿戴", "primary")}${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}${stored ? "" : btn("scrap:" + index, "分解", "", !!part.locked || !!part.kit)}${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}</div>`
           : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
@@ -316,7 +317,8 @@ const FrostArmory = (() => {
     return `<div class="locker"><div>${info(piece, true, g.s.tide)}
      <div class="sockets">${fitted}</div>
      ${w ? `<p class="magic">${w.name}　·　${w.effect}</p>` : "<small>每件装备最多三孔。选中左侧部位切换装备。</small>"}
-     ${btn("forge", "强化装备　›", "cta", !g.town)}</div>
+     ${btn("forge", "强化装备　›", "cta", !g.town)}
+     ${g.town ? btn("rwWear:" + state.slot, "铭刻词缀　·　灯髓 " + g.s.delve.wax, "cta rw-via") : ""}</div>
      <section><div class="tabs bench-tabs">${["镶嵌", "铭文", "重铸"].map((s, i) => btn("recipe:" + i, s, active(i, state.recipe))).join("")}</div>
      ${receipt(g, state.slot, state.operation, btn, pay)}
      ${area}</section></div>`;
