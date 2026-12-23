@@ -107,7 +107,6 @@ const FrostMissiles = (() => {
       z = p.z - prev.z;
     const dx = p.vx * step + prev.x - e.x,
       dz = p.vz * step + prev.z - e.z;
-    const speed = hypot(dx, dz);
     const [radius, , , cap] = P.profile(g, e);
     const near = radius + bead;
     let fraction = Infinity;
@@ -128,19 +127,27 @@ const FrostMissiles = (() => {
         fraction = dip <= q.age + step && hypot(x + t * dx, z + t * dz) <= near ? t : Infinity;
       }
     }
-    if (speed > 1e-6 && B.ready(e)) {
+    const distance = hypot(p.vx, p.vz) * step;
+    if (distance > 1e-6 && B.ready(e)) {
       const o = {
-        x: e.x + x,
-        z: e.z + z,
-        ox: e.x + x,
-        oz: e.z + z,
-        speed: speed / step,
+        x: p.x,
+        z: p.z,
+        ox: p.x,
+        oz: p.z,
+        speed: distance / step,
         nose: bead,
         radius: bead * 0.723,
       };
-      const contact = B.flight(e, o, dx / speed, dz / speed, (_, t) => height(q, q.age + t));
-      if (contact && contact.at / speed <= min(fraction, 1)) {
-        fraction = contact.at / speed;
+      const turn = e.angle - (prev.angle ?? e.angle);
+      const drift = {
+        vx: (e.x - prev.x) / distance,
+        vz: (e.z - prev.z) / distance,
+        spin: atan2(sin(turn), cos(turn)) / distance,
+        remaining: distance,
+      };
+      const contact = B.flight(e, o, p.vx / o.speed, p.vz / o.speed, (_, t) => height(q, q.age + t), drift);
+      if (contact && contact.at / distance <= min(fraction, 1)) {
+        fraction = contact.at / distance;
         mark = contact.mark;
       }
     }

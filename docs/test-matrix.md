@@ -465,3 +465,7 @@ Test six shove directions at 24, 30, 60, 120 and 165 Hz, reduced scale and rotat
 ### Sabaton fitting
 
 Run test:frost:sole for compare, cancel, audible preview, proof print, turnover, one payment, free refit, 960 by 600 controls, cold reload, ice tooltip and field lock. Run test:frost:rigs for 15 physical combinations across 1,005 poses, retained footprint UVs on five consecutive changes and a stereo offline audition. The pure traction and foley suites cover all terrain groups, part validation, kit identity, equipment modifiers, inertial travel and impact isolation.
+
+### Deflecting guard
+
+Use the bulwark suite for 1,344 foot contact samples during recoil, 1,680 moving arrow pins and 1,680 slow shots checked against independent 12 kHz separations. Include both hands of twist, both guard sizes, three materials and fresh impulses inside a frame. Run test:frost:rigs for plate alignment and surface proximity, shield drive and falling supports. Run test:frost:shield for PC drill wear, F3 metrics, restore and front drive at 960 by 600.

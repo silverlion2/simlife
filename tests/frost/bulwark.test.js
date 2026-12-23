@@ -326,3 +326,178 @@ test("a dash or a broken plate lets the player through while an impulse rings th
     assert.equal(P.shieldContact(fresh.e, 0, 1, 0.424), null);
   }
 });
+
+// Sample a marker in the plate frame at the current recoil angle.
+const framePoint = (p, u, v = 0) => {
+  const x = p.x + p.w * u,
+    z = p.z - p.curve * (u * u + v * v),
+    cs = Math.cos(p.angle),
+    sn = Math.sin(p.angle);
+  return { x: cs * x + sn * z, y: p.y + p.h * v, z: cs * z - sn * x };
+};
+
+test("a second blow pushes the moving face without resetting the wrist", () => {
+  const compression = new Set();
+  for (let zone = 0; zone < 3; zone++) {
+    const { e, a } = yard(zone);
+    const rest = B.centre(e);
+    P.strikeShield(a, 1.33, 1);
+    assert.deepEqual(B.centre(e), rest);
+    a.age = 0.037;
+    const moment = B.centre(e);
+    compression.add(moment.z - rest.z);
+    assert(moment.yaw > 0.18 && moment.z < rest.z - 0.04 && moment.x > rest.x + 0.018);
+    P.strikeShield(a, 1.33, -1);
+    assert.deepEqual(B.centre(e), moment);
+    a.age = 0.043;
+    assert(B.centre(e).yaw < 0);
+    a.age = 1;
+    assert.deepEqual(B.centre(e), rest);
+  }
+  assert.equal(compression.size, 3);
+});
+test("the turning edge gains and loses real coverage while a step tracks either side", () => {
+  let count = 0;
+  for (let zone = 0; zone < 3; zone++)
+    for (const elite of [0, 1])
+      for (const angle of [0, 0.652, 3.126, -2.7]) {
+        const { e, a } = yard(zone);
+        Object.assign(e, { angle, elite });
+        const offset = (d) => ({ x: e.x + 2 * Math.sin(angle + d), z: e.z + 2 * Math.cos(angle + d) });
+        assert(!B.meet(e, offset(0.68), 0));
+        assert(B.meet(e, offset(0.22), 0));
+        P.strikeShield(a, 1.33, 1);
+        a.age = 0.037;
+        assert(B.meet(e, offset(0.68), 0), [elite, zone, angle].join());
+        for (const t of [0.015, 0.029, 0.038, 0.057, 0.084, 0.108, 0.211, 0.53]) {
+          a.age = t;
+          const p = P.shieldFrame(e);
+          for (const u of [-0.992, -0.724, -0.41, 0, 0.36, 0.53, 0.995]) {
+            const q = framePoint(p, u);
+            const theta = p.angle + Math.atan2(2 * p.curve * u, p.w);
+            const nx = Math.sin(theta),
+              nz = Math.cos(theta);
+            const foot = (d) => P.shieldContact(e, q.x + d * nx, q.z + d * nz, 0.424);
+            const h = foot(0.408);
+            assert(h);
+            assert(Math.abs(h.depth - 0.016) < 1e-6);
+            assert(Math.hypot(h.nx - nx, h.nz - nz) < 1e-6);
+            assert(Math.hypot(h.x - e.x - q.x, h.z - e.z - q.z) < 1e-6);
+            assert(!foot(0.425));
+            count++;
+          }
+        }
+        a.age = 0.95;
+        assert(!B.meet(e, offset(0.68), 0));
+      }
+  assert.equal(count, 1344);
+});
+test("a flying arrow retains its local pin as the plate recoils, travels and turns past pi", () => {
+  const speed = 27.4,
+    nose = 0.088;
+  let total = 0;
+  // Compute the future contact first, then fire such that it falls
+  // between frames and observe the pin at the end of the frame.
+
+  for (const zone of [0, 1, 2])
+    for (const radius of [-0.91, -0.66, -0.32, 0.03, 0.41, 0.72, 0.91])
+      for (const twist of [-1, 1])
+        for (const lag of [0.009, 0.017, 0.043, 0.059, 0.077, 0.138, 0.211, 0.358])
+          for (const hz of [12, 24, 60, 120, 240]) {
+            const a = B.create(zone, true),
+              e = { angle: Math.PI - 0.003, x: 0, z: 0, buckler: a, hp: 5 };
+            P.strikeShield(a, 1.33, twist);
+            a.age = lag;
+            const p = P.shieldFrame(e);
+            const start = framePoint(p, radius, 0.12);
+            const sn = Math.sin(p.angle),
+              cs = Math.cos(p.angle);
+            const t = 0.593 / hz;
+            const during = 0.407 / hz;
+            const span = t * speed + nose;
+            const x = start.x + sn * span,
+              z = start.z + cs * span;
+            const yaw = 1.115,
+              dx = 1.773,
+              dz = -0.983;
+            a.age = lag + during;
+            e.angle += yaw * during;
+            e.x = dx * during;
+            e.z = dz * during;
+            const hit = B.flight(e, { x, z, ox: x, oz: z, speed, nose }, -sn, -cs, () => start.y, {
+              vx: dx / speed,
+              vz: dz / speed,
+              spin: yaw / speed,
+              remaining: speed / hz,
+            });
+
+            assert(hit);
+            const actual = framePoint(P.shieldFrame(e), radius, 0.12);
+            const distance = Math.hypot(
+              e.x + actual.x - hit.mark.x,
+              e.z + actual.z - hit.mark.z,
+              hit.at - t * speed,
+            );
+            assert(distance < 1e-6, [zone, radius, twist, lag, hz, distance].join());
+            total++;
+          }
+  assert.equal(total, 1680);
+});
+test("a slow orb stops on entry even when a turning rim crosses its path twice", () => {
+  const speed = 5.5,
+    nose = 0.167;
+  let samples = 0,
+    earlier = 0,
+    embedded = 0;
+  for (const zone of [0, 1, 2])
+    for (const u of [-0.91, -0.66, -0.32, 0.03, 0.41, 0.72, 0.91])
+      for (const twist of [-1, 1])
+        for (const lag of [0.009, 0.017, 0.043, 0.059, 0.077, 0.138, 0.211, 0.358])
+          for (const hz of [12, 24, 60, 120, 240]) {
+            const a = B.create(zone, true),
+              e = { angle: 2.93, x: 0, z: 0, buckler: a, hp: 5 };
+            P.strikeShield(a, 1.33, twist);
+            const t = 0.593 / hz,
+              duration = 1 / hz;
+            a.age = lag;
+            const plane = P.shieldFrame(e);
+            const intended = framePoint(plane, u, 0.12);
+            const sn = Math.sin(plane.angle),
+              cs = Math.cos(plane.angle);
+            const x = intended.x + sn * (t * speed + nose),
+              z = intended.z + cs * (t * speed + nose);
+            // Independently scan signed separations at 12 kHz. A later
+            // zero may only be the shield retreating from the projectile.
+            function gap(seconds) {
+              a.age = lag - t + seconds;
+              const p = P.shieldFrame(e),
+                s = Math.sin(p.angle),
+                c = Math.cos(p.angle);
+              const X = x - sn * (nose + speed * seconds),
+                Z = z - cs * (nose + speed * seconds);
+              return X * s + Z * c - p.z + p.curve * (((X * c - Z * s - p.x) / p.w) ** 2 + 0.12 ** 2);
+            }
+            let first = 0;
+            while (first < t && gap(first) > 0) first += 1 / 12000;
+            a.age = lag + duration - t;
+            const hit = B.flight(
+              e,
+              { x, z, ox: x, oz: z, nose, speed, radius: nose * 0.723 },
+              -sn,
+              -cs,
+              () => intended.y,
+              { vx: 0, vz: 0, spin: 0, remaining: speed * duration },
+            );
+            assert(hit);
+            const at = hit.at / speed;
+            assert(
+              at <= t + 1e-6 && Math.abs(first - at) < 1 / 12000 + 1e-6,
+              [zone, u, twist, lag, hz, first, at].join(),
+            );
+            if (at === 0) embedded++;
+            else if (at < t - 0.0001) earlier++;
+            samples++;
+          }
+  assert.equal(samples, 1680);
+  assert(earlier >= 60 && embedded >= 60);
+});

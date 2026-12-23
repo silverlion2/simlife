@@ -406,14 +406,22 @@ const FrostRewind = (() => {
       move && view.game.time - move.at < 0.94
         ? { distance: move.distance, speed: move.speed, initial: move.initial }
         : null;
+    const opponent = view.game.practice.mode === 7 && view.game.enemies[0];
+    const guard = opponent?.buckler;
+    let plate = null;
+    if (guard?.hp > 0 && guard.lift > 0.887) {
+      const p = FrostPhysics.shieldFace(opponent);
+      plate = { travel: p.travel, turn: p.yaw };
+    }
     const shot = {
       time: view.t,
       hit,
       rigs,
       effects: fx,
-      bytes: bytes + (drift ? 64 : 0),
+      bytes: bytes + (drift ? 64 : 0) + (plate ? 48 : 0),
       light: light(view),
       drift,
+      plate,
     };
     append(tape, shot);
   }

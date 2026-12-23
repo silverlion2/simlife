@@ -746,6 +746,7 @@ Art.warrior = (() => {
   }
   function shield(f, p) {
     if (p.zone === 0) return roundShield(f, p);
+    if (!p.hero && !p.boss && (p.zone === 1 || p.zone === 2)) return Art.craft.ward(f, p);
     if (p.zone === 1) return heater(f, p);
     const { steel, edge, cloth, gem, boss, hero } = p;
     const outline = [

@@ -38,15 +38,15 @@ const FrostShieldRush = (() => {
     const dx = e.x - h.x,
       dz = e.z - h.z;
     if (dx * dx + dz * dz > 6.25 || !B.ready(e)) return null;
+    const g = P.shieldFrame(e);
     const a = sin(h.angle),
       b = cos(h.angle),
-      c = sin(e.angle),
-      d = cos(e.angle);
+      c = sin(g.angle),
+      d = cos(g.angle);
     if (a * c + b * d > -0.465 || dx * a + dz * b < 0.52 || dx * c + dz * d > -0.469) return null;
-    const g = P.shieldFace(e);
     // A weapon can find a recess to either side of the raised ornament.
     // Two broad boards touch the boss first. The rim stays in place.
-    const relief = [0.116, 0.024, 0.076][e.buckler.zone] * P.guardScale(e);
+    const relief = P.shields[e.buckler.zone].relief * P.guardScale(e);
     g.z += relief;
     g.curve += relief;
     // Hold the projection along the knight's extension axis fixed.

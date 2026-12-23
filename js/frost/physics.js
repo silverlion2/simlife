@@ -515,9 +515,7 @@ const FrostPhysics = (() => {
     if (other) kick(other, a, force, 0.44 * sin(a - other.angle), -0.153, profile(g, other)[1]);
     if (plate) {
       const shield = plate.holder.buckler;
-      shield.age = 0;
-      shield.back = clamp(speed * 0.116, 0.23, 1.23);
-      shield.twist = plate.side;
+      strikeShield(shield, clamp(speed * 0.116, 0.23, 1.23), plate.side);
     }
     const material = plate
       ? shields[plate.holder.buckler.zone].material
@@ -647,23 +645,127 @@ const FrostPhysics = (() => {
 
   // In the horizontal plane a raised shield is a finite curved plate.
   // These are the same dimensions seen by the grip and projectile solvers.
+  // Relief measures the projected support of the raised decoration
+  // against a second curved guard, including its tilt at the grip.
+  // A blade can enter the gaps and uses the bare working surface.
   const shields = [
-    { material: "wood", friction: 0.148, curve: 0.087, width: 0.408, height: 0.414, depth: 0.201 },
-    { material: "bronze", friction: 0.109, curve: 0.075, width: 0.401, height: 0.491, depth: 0.224 },
-    { material: "crystal", friction: 0.127, curve: 0.153, width: 0.338, height: 0.447, depth: 0.256 },
+    {
+      material: "wood",
+      relief: 0.116,
+      friction: 0.148,
+      curve: 0.087,
+      width: 0.408,
+      height: 0.414,
+      depth: 0.201,
+    },
+    {
+      material: "bronze",
+      relief: 0.061,
+      friction: 0.109,
+      curve: 0.075,
+      width: 0.401,
+      height: 0.491,
+      depth: 0.224,
+    },
+    {
+      material: "crystal",
+      relief: 0.096,
+      friction: 0.127,
+      curve: 0.153,
+      width: 0.338,
+      height: 0.447,
+      depth: 0.256,
+    },
   ];
+  // Horizontal half-span in units of the plate's nominal width at
+  // signed height v. Reuse these exact corners in the smith's mesh.
+  function guardSpan(zone, v) {
+    if (abs(v) > 1) return 0;
+    if (zone === 0) return sqrt(max(0, 1 - v * v));
+    if (zone === 1) return v >= 0 ? 1 - 1.363 * max(0, v - 0.8) : min(1, (1 + v) / 0.377);
+    return min(1, (1 - abs(v)) / 0.527);
+  }
+  function guardRim(zone) {
+    const heights =
+      zone === 1
+        ? [-1, -0.83, -0.623, -0.29, 0, 0.39, 0.8, 1]
+        : [-1, -0.749, -0.473, -0.218, 0, 0.218, 0.473, 0.749, 1];
+    const right = heights.map((y) => [guardSpan(zone, y), y]);
+    const left = right
+      .filter(([x]) => x > 0)
+      .reverse()
+      .map(([x, y]) => [-x, y]);
+    if (zone === 1) right.push([0, 1]);
+    return right.concat(left);
+  }
   const guardScale = (e) => (e.elite ? 1.038 : 0.91);
-  function shieldFace(e) {
-    const style = shields[e.buckler.zone],
-      k = guardScale(e);
+  // A rigid plate held at the knuckles has both a normal and a torsional
+  // mode. Keep the two modal coordinates and their quadratures so another
+  // hit adds momentum without teleporting the plate to the rest pose.
+  // Values are angular frequency (rad/s), damping (/s) and compliance.
+  const modes = [
+    [33.4, 11.36, 1.09], // bent wood
+    [39.8, 13.41, 0.824], // heavy bronze
+    [48.1, 12.76, 0.959], // stiff crystal
+  ];
+  function shieldMode(a, ago = 0) {
+    const t = max(0, (a.age || 0) - ago);
+    if (!(a.back > 0) || t > 0.814) return { bend: 0, turn: 0, velocity: 0, spin: 0 };
+    const [rate, damp, compliance] = modes[a.zone];
+    const decay = exp(-damp * t);
+    const sn = sin(rate * t) * decay,
+      cs = cos(rate * t) * decay;
+    const twist = rate * 0.871 * t;
+    const s = sin(twist) * decay,
+      c = cos(twist) * decay;
+    const pulse = a.back * compliance;
+    const { bend = 0, turn = 0, velocity = pulse, spin = pulse * a.twist } = a.ring || {};
     return {
+      bend: bend * cs + velocity * sn,
+      turn: turn * c + spin * s,
+      velocity: velocity * cs - bend * sn,
+      spin: spin * c - turn * s,
+    };
+  }
+  function strikeShield(a, back, twist) {
+    const state = shieldMode(a);
+    const pulse = back * modes[a.zone][2];
+    state.velocity = clamp(state.velocity + pulse, -1.9, 1.9);
+    state.spin = clamp(state.spin + pulse * twist, -1.64, 1.64);
+    a.ring = state;
+    a.age = 0;
+    a.back = back;
+    a.twist = twist;
+  }
+  function shieldFace(e, ago = 0) {
+    const a = e.buckler,
+      style = shields[a.zone],
+      k = guardScale(e);
+    const state = shieldMode(a, ago);
+    // Soft handle travel is bounded at the forearm. Keep the vertical
+    // boss height fixed as the elbow takes up the normal displacement.
+    const bend = clamp(state.bend, -0.51, 1.07),
+      turn = clamp(state.turn, -0.93, 0.93);
+    return {
+      bend,
+      turn,
+      yaw: 0.355 * turn,
+      travel: 0.134 * bend * k,
       curve: style.curve * k,
-      x: 0.032 * k,
+      x: (0.032 + 0.047 * turn) * k,
       y: 1.379 * k,
-      z: (0.431 + 0.201 + style.depth) * k,
+      z: (0.431 + 0.201 + style.depth - 0.134 * bend) * k,
       w: style.width * k,
       h: style.height * k,
     };
+  }
+  // Express the centre and a finite convex horizontal slice in the
+  // plate's current orthonormal frame, relative to the soldier's root.
+  function shieldFrame(e, ago = 0) {
+    const p = shieldFace(e, ago);
+    const s = sin(p.yaw),
+      c = cos(p.yaw);
+    return { ...p, x: c * p.x - s * p.z, z: s * p.x + c * p.z, angle: e.angle + p.yaw };
   }
   // The closest point on z(u)=tip-curve*u*u gives a cubic. Fold the
   // profile about its centre so the positive outer root is unique, even
@@ -673,12 +775,12 @@ const FrostPhysics = (() => {
     const a = e.buckler;
     if (!a || a.hp <= 0 || !(a.lift > 0.23) || e.hp <= 0 || e.stun > 0 || e.breach > 0 || e.opening > 0)
       return null;
-    const sn = sin(e.angle),
-      cs = cos(e.angle);
+    const face = shieldFrame(e);
+    const sn = sin(face.angle),
+      cs = cos(face.angle);
     const forward = dx * sn + dz * cs;
     if (forward <= 0.145) return null;
-    const face = shieldFace(e),
-      k = clamp((a.lift - 0.23) / 0.77);
+    const k = clamp((a.lift - 0.23) / 0.77);
     const weight = k * k * (3 - 2 * k);
     const reach = face.z * weight;
     if (forward >= reach + radius) return null;
@@ -1017,8 +1119,12 @@ const FrostPhysics = (() => {
     drag,
     travel,
     shields,
+    guardSpan,
+    guardRim,
     guardScale,
     shieldFace,
+    shieldFrame,
+    strikeShield,
     shieldContact,
     distanceToBody,
     stride,

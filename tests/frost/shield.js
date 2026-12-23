@@ -18,6 +18,19 @@ async function lesson({ page, ready, enter, check, save, errors }) {
   assert.equal(await cells.nth(0).textContent(), "0");
   assert.equal(await cells.nth(1).textContent(), "52 / 89");
   await check("shield-stop");
+  await enter("$F3");
+  const motion = page.locator("#reviewTravel");
+  await page.locator("#reviewBar").waitFor();
+  await enter("still:lastHit");
+  await motion.waitFor();
+  const strike = await motion.textContent();
+  assert.match(strike, /盾面回[缩弹].*厘米.*偏转.*°/);
+  await enter("$ArrowRight", "$ArrowRight");
+  await page.waitForFunction((s) => document.querySelector("#reviewTravel").textContent !== s, strike);
+  await check("shield-recoil");
+  await enter("still:exit");
+  await ready();
+  assert.equal(await cells.nth(1).textContent(), "52 / 89");
   await page.keyboard.down("j");
   try {
     await page.waitForFunction(() =>

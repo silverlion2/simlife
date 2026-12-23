@@ -68,10 +68,17 @@ const FrostReview = (() => {
     const live = r.pinned && !r.active;
     const hit = live ? null : frames[last]?.hit;
     const motion = $("reviewTravel");
-    const drift = frames[i].drift;
-    motion.hidden = live || !drift;
-    if (!motion.hidden)
-      motion.textContent = `位移 ${drift.distance.toFixed(2)} 米　速度 ${drift.speed.toFixed(2)} 米/秒`;
+    const { drift, plate } = frames[i];
+    motion.hidden = live || (!drift && !plate);
+    if (!motion.hidden) {
+      if (plate) {
+        const turn = Math.round((plate.turn * 1800) / Math.PI) * 0.1;
+        const travel = Math.round(plate.travel * 1000) * 0.1;
+        const action = travel < 0 ? "回弹" : "回缩";
+        motion.textContent = `盾面${action} ${Math.abs(travel).toFixed(1)} 厘米　偏转 ${turn > 0 ? "+" : ""}${turn.toFixed(1)}°`;
+      } else
+        motion.textContent = `位移 ${drift.distance.toFixed(2)} 米　速度 ${drift.speed.toFixed(2)} 米/秒`;
+    }
     read.classList.toggle("landed", !!hit);
     read.classList.toggle("received", !!hit?.defender);
     if (hit) {

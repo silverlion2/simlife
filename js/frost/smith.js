@@ -207,5 +207,193 @@ Art.craft = (() => {
     }
     f.rock(fine, 0.172, 0, -0.063, 0.039, 0.046, 0.012);
   }
-  return { mount, leaf, brooch, chain, crest, lining, gripDepth };
+  // These two guards share their paraboloid, scale and edge coordinates
+  // with the physical plate. A chased boss sits proud of the working face.
+  function ward(f, p) {
+    const cold = p.zone === 2;
+    const { width: w, height: h, depth, curve } = FrostPhysics.shields[p.zone];
+    const rim = FrostPhysics.guardRim(p.zone);
+    // Each successive bead follows the same dish. The raised outer lip,
+    // shadow reveal and bevel are part of the mesh even at low detail.
+    const at = (u, v, d = 0) => [w * u, h * v, depth - curve * (u * u + v * v) + d];
+    const vertex = ([u, v], r, z = 0) => at(r * u, r * v, z);
+    const flank = cold ? alloy(0x355169) : Art.verdigris(0x764231);
+    const dark = alloy(cold ? 0x19233e : 0x322328);
+    const burnish = alloy(cold ? 0xe2eaff : 0xffcf86);
+    const band = cold ? Art.chased(0x42729a) : Art.chased(0xb9602d);
+    const panel = cold ? Art.lacquer(0x153865) : Art.verdigris(0x753b2b);
+    const cap = cold ? alloy(0x509eba) : alloy(0xce723b);
+    const rear = rim.map(([x, y]) => at(x, y, -0.11));
+    lining(f, p, rear);
+    // Centre the two grip bosses on their leather pads. The lining
+    // rises toward the lip instead of filling a flat rectangular slab.
+    for (const y of [-0.179, 0.179]) f.rod(p.steel, 0, y, 0.018, 0.104, 0.114, 0.104, pi / 2);
+    const rings = [
+      [1, -0.018, p.steel],
+      [0.974, -0.002, burnish],
+      [0.946, 0.006, p.edge],
+      [0.868, 0.006, band],
+      [0.851, -0.007, dark],
+      [0.817, -0.006, cap],
+      [0.799, 0.002, p.edge],
+      [0.776, -0.009, dark],
+      [0.55, -0.008, panel],
+      [0.285, -0.004, panel],
+    ];
+    for (let i = 0; i < rim.length; i++) {
+      const j = (i + 1) % rim.length;
+      const a = rim[i],
+        b = rim[j];
+      const A = (r, z) => vertex(a, r, z),
+        B = (r, z) => vertex(b, r, z);
+      f.face(dark, [rear[i], rear[j], B(1, -0.093), A(1, -0.093)]);
+      f.face(flank, [A(1, -0.093), B(1, -0.093), B(1, -0.061), A(1, -0.061)]);
+      f.face(p.edge, [A(1, -0.061), B(1, -0.061), B(1, -0.052), A(1, -0.052)]);
+      f.face(p.steel, [A(1, -0.052), B(1, -0.052), B(1, -0.018), A(1, -0.018)]);
+      for (let q = 1; q < rings.length; q++) {
+        const [lo, z] = rings[q - 1],
+          [hi, y, paint] = rings[q];
+        f.face(paint, [A(lo, z), B(lo, z), B(hi, y), A(hi, y)]);
+      }
+      f.face(panel, [A(0.285, -0.004), B(0.285, -0.004), at(0, 0, -0.003)]);
+      const stud = A(0.904, 0.009);
+      f.rock(dark, ...stud, 0.039, 0.038, 0.013);
+      f.rock(i % 2 ? p.edge : burnish, ...A(0.904, 0.017), 0.029, 0.029, 0.027);
+      if (p.elite) {
+        const m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+        const lo = A(0.891, 0.009),
+          hi = B(0.891, 0.009);
+        f.face(cap, [lo, hi, vertex(m, 0.922, 0.011)]);
+      }
+    }
+    // Build the crest from ridged lamellae. A thin contact shadow behind
+    // each blade separates the polished leading edge from its return.
+    const bar = (paint, points, size = 0.012) => {
+      for (let j = 1; j < points.length; j++) f.beam(paint, at(...points[j - 1]), at(...points[j]), size);
+    };
+    const feather = (a, b, c, d, light, shadow) => {
+      for (const [start, end] of [
+        [a, b],
+        [b, c],
+        [c, d],
+        [d, a],
+      ]) {
+        const m = [(a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5, 0.036];
+        f.face(start[0] + end[0] > m[0] * 2 ? light : shadow, [at(...start), at(...end), at(...m)]);
+      }
+    };
+    const bright = lit(cold ? 0x78dafa : 0xff822d);
+    if (cold) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i * pi) / 4,
+          s = Math.sin(a),
+          c = Math.cos(a);
+        const x = i % 2 ? 0.504 : i % 4 ? 0.753 : 0.703;
+        const point = (u, v, z) => [(s * u + c * v) * 1.066, (c * u - s * v) * 0.964, z];
+        const tip = point(x, 0, 0.011);
+        feather(
+          point(0.105, 0, 0.029),
+          point(0.357, -0.071, 0.009),
+          tip,
+          point(0.357, 0.071, 0.009),
+          burnish,
+          cap,
+        );
+        for (const d of [-1, 1]) {
+          const fin = point(0.431, d * 0.123, 0.012);
+          bar(p.edge, [point(0.282, 0, 0.026), fin, point(0.491, d * 0.146, 0.013)], 0.014);
+          if (!(i % 2)) bar(bright, [point(0.368, 0, 0.031), point(0.604, 0, 0.022)], 0.009);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const q = (j, r, z) => at(r * Math.sin((pi * j) / 4), (r * Math.cos((pi * j) / 4) * w) / h, z);
+        f.face(i % 2 ? cap : p.edge, [
+          q(i, 0.356, 0.023),
+          q(i + 1, 0.356, 0.023),
+          q(i + 1, 0.252, 0.05),
+          q(i, 0.252, 0.05),
+        ]);
+        f.face(i % 2 ? bright : Art.lacquer(0x49acce), [
+          q(i, 0.252, 0.05),
+          q(i + 1, 0.252, 0.05),
+          at(0, 0, 0.077),
+        ]);
+      }
+    } else {
+      // The copper guard has an arched firebox with individual slats,
+      // rolled hems and folded copper wings, dark at the trailing edge.
+      for (const s of [-1, 1]) {
+        const xy = (x, y, d = 0.011) => [s * x, y, d];
+        for (let j = 0; j < 4; j++) {
+          const y = 0.233 - 0.175 * j,
+            reach = 0.742 - 0.026 * j;
+          feather(
+            xy(0.24, y - 0.178),
+            xy(0.356, y + 0.025),
+            xy(reach, y + 0.302),
+            xy(0.561, y + 0.024),
+            band,
+            cap,
+          );
+          bar(
+            burnish,
+            [xy(0.301, y - 0.096, 0.03), xy(0.477, y + 0.063, 0.04), xy(reach, y + 0.302, 0.012)],
+            0.009,
+          );
+        }
+        bar(p.edge, [xy(0.259, -0.207), xy(0.378, -0.377), xy(0.106, -0.654), xy(0, -0.714)], 0.031);
+        bar(cap, [xy(0.299, 0.255), xy(0.377, 0.437), xy(0, 0.71)], 0.037);
+        bar(burnish, [xy(0.298, 0.244, 0.021), xy(0.365, 0.423, 0.027), xy(0, 0.69, 0.025)], 0.009);
+        f.rock(p.edge, ...at(s * 0.198, 0.468, 0.019), 0.047, 0.047, 0.028);
+      }
+      const arch = [];
+      for (let j = -5; j <= 5; j++) {
+        const u = j / 5,
+          x = u * 0.278,
+          y = 0.127 + 0.24 * Math.sqrt(1 - u * u);
+        arch.push([x, y, 0.018]);
+        const q = at(x, y * 0.5 - 0.094, 0.007);
+        f.light(j % 2 ? 0xf55c21 : 0xffb445, ...q, 0.023, (y + 0.225) * h, 0.011);
+        if (j % 2)
+          bar(
+            dark,
+            [
+              [x, -0.229, 0.015],
+              [x, 0.087, 0.019],
+              [x, y, 0.018],
+            ],
+            0.016,
+          );
+      }
+      bar(dark, arch, 0.054);
+      bar(
+        p.edge,
+        arch.map(([x, y]) => [x, y, 0.039]),
+        0.022,
+      );
+      for (const v of [-0.21, -0.133, 0.056]) {
+        bar(
+          v === -0.21 ? burnish : cap,
+          [
+            [-0.307, v, 0.009],
+            [0, v, 0.022],
+            [0.307, v, 0.009],
+          ],
+          v === -0.21 ? 0.033 : 0.019,
+        );
+      }
+      for (const s of [-1, 1])
+        bar(
+          band,
+          [
+            [s * 0.302, -0.263, 0.014],
+            [s * 0.298, 0.138, 0.014],
+          ],
+          0.045,
+        );
+      f.rock(burnish, ...at(0, -0.354, 0.016), 0.116, 0.111, 0.041);
+      f.rock(bright, ...at(0, -0.354, 0.034), 0.077, 0.073, 0.04);
+    }
+  }
+  return { mount, leaf, brooch, chain, crest, lining, gripDepth, ward };
 })();

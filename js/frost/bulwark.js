@@ -102,6 +102,7 @@ const FrostBulwark = (() => {
       a.hold = a.lesson ? 1 : 1.014;
       a.age = 0;
       a.twist = a.back = 0;
+      a.ring = null;
     }
     if (a.hold > 0) {
       const pivot = styles[a.zone].turn * dt;
@@ -132,31 +133,119 @@ const FrostBulwark = (() => {
     const high = strong && arm !== 3 && arm !== 6;
     if (!ready(e)) return null;
     const a = e.buckler;
-    const sn = sin(e.angle),
-      cs = cos(e.angle);
+    const p = P.shieldFrame(e);
+    const sn = sin(p.angle),
+      cs = cos(p.angle);
     const dx = origin.x - e.x,
       dz = origin.z - e.z;
     const toward = dx * sn + dz * cs;
-    if (toward <= 0.241) return null;
-    const shape = centre(e);
-    const x = ((dx * cs - dz * sn) / toward) * shape.z;
+    if (toward <= 0.241 || dx * sin(e.angle) + dz * cos(e.angle) <= 0.241) return null;
     const radius = [0.063, 0.129, 0.185, 0.024, 0.045, 0.073, 0.051][arm] || 0.04;
     const y = high ? 0.265 : arm === 3 ? 0.046 : -0.014;
-    const dy = abs(y) / shape.h;
-    const fade =
-      a.zone === 0
-        ? Math.sqrt(max(0, 1 - dy * dy))
-        : a.zone === 1
-          ? 1 - 0.134 * dy
-          : 1 - 0.631 * max(0, dy - 0.39);
-    const half = shape.w * fade;
-    if (abs(x - shape.x) > half + radius) return null;
-    const side = clamp((x - shape.x) / half, -0.977, 0.977);
-    const across = shape.x + side * half;
-    const depth = shape.z - shape.curve * side * side - (high ? 0.061 : 0);
-    return { x: e.x + across * cs + depth * sn, z: e.z - across * sn + depth * cs, y: shape.y + y, side };
+    const dy = abs(y) / p.h;
+    const half = p.w * P.guardSpan(a.zone, y / p.h);
+    // Solve z + curve*((slope*z-x)/w)^2 = zBoss - rise.
+    // A flat projection at the boss misses an edge once the grip turns.
+    const slope = (dx * cs - dz * sn) / toward,
+      curve = p.curve / (p.w * p.w);
+    const rise = p.curve * dy * dy;
+    const b = 1 - 2 * curve * slope * p.x,
+      c = p.z - rise - curve * p.x * p.x;
+    const disc = b * b + 4 * curve * slope * slope * c;
+    if (disc < 0) return null;
+    const depth = (2 * c) / (b + Math.sqrt(disc));
+    if (!(depth > 0)) return null;
+    const x = slope * depth - p.x;
+    if (abs(x) > half + radius) return null;
+    const offset = clamp(x, -half, half);
+    const across = p.x + offset,
+      side = offset / p.w;
+    const reach = p.z - p.curve * side * side - rise;
+    return { x: e.x + across * cs + reach * sn, z: e.z - across * sn + reach * cs, y: p.y + y, side };
   }
   const charged = (source) => source === "art" || source === "salvo" || source === "riposte";
+  // A slow projectile and the rebounding rim can cross more than once
+  // in a tick. Follow time forward. Search only for an entering root,
+  // testing the outline at that instant, before carrying a pin with the
+  // same plate coordinate to the pose at the end of the frame.
+  function sweptFace(e, o, dx, dz, height, drift, now) {
+    const { remaining, spin, vx, vz } = drift;
+    const nose = o.nose ?? 0.088,
+      width = o.radius ?? 0.04;
+    const X = o.x - e.x + dx * nose + vx * remaining;
+    const Z = o.z - e.z + dz * nose + vz * remaining;
+    const ux = dx - vx,
+      uz = dz - vz;
+    const length = hypot(ux, uz) * remaining;
+    if (hypot(X, Z) > 1.469 + width + length) return null;
+    let across = 0,
+      depth = 0,
+      y = 0;
+    const at = (t) => {
+      const tail = remaining - max(0, t);
+      const p = P.shieldFrame(e, tail / o.speed);
+      const facing = p.angle - spin * tail;
+      const sn = sin(facing),
+        cs = cos(facing);
+      const x = X + ux * t,
+        z = Z + uz * t;
+      const dist = hypot(o.x - o.ox + dx * (t + nose), o.z - o.oz + dz * (t + nose));
+      y = height(o.id, (o.after?.age ?? 0) + max(0, dist - nose) / o.speed);
+      across = x * cs - z * sn - p.x;
+      depth = x * sn + z * cs - p.z;
+      return depth + p.curve * ((across / p.w) ** 2 + ((y - p.y) / p.h) ** 2);
+    };
+    const steps = Math.min(
+      512,
+      Math.max(1, Math.ceil(max((remaining / o.speed) * 480, length / 0.079, abs(spin * remaining) * 32))),
+    );
+    let lo = 0,
+      left = at(lo);
+    // A release inside one arrowhead's length of the board can start
+    // slightly embedded. Never catch a shot entering through the back.
+    if (left <= 0) {
+      lo = -max(0, 2 * nose - 0.004);
+      left = at(lo);
+    }
+    // The instant of the impulse is a corner of this curve. Its
+    // one-sided velocities can straddle zero even when both endpoint
+    // separations are positive. Visit that point explicitly.
+    const impulse = remaining - e.buckler.age * o.speed;
+    for (let i = lo < 0 ? 0 : 1; i <= steps; i++) {
+      let upper = (i * remaining) / steps;
+      if (impulse > lo && impulse < upper) {
+        upper = impulse;
+        i--;
+      }
+      const right = at(upper);
+      if (left > 0 && right <= 0) {
+        let a = lo,
+          b = upper;
+        for (let j = 0; j < 22; j++) {
+          const m = (a + b) * 0.5;
+          if (at(m) > 0) a = m;
+          else b = m;
+        }
+        const t = (a + b) * 0.5;
+        at(t);
+        const u = abs(across) / (now.w + width),
+          v = (y - now.y) / (now.h + width + 0.005);
+        if (abs(v) <= 1 && u <= P.guardSpan(e.buckler.zone, v)) {
+          const c = cos(now.angle),
+            s = sin(now.angle);
+          const X = now.x + across,
+            Z = now.z + depth;
+          return {
+            at: max(0, t),
+            mark: { x: e.x + X * c + Z * s, z: e.z - X * s + Z * c, y, side: clamp(across / now.w, -1, 1) },
+          };
+        }
+      }
+      lo = upper;
+      left = right;
+    }
+    return null;
+  }
   // Intersect a straight arrow with the convex face before testing a
   // body capsule. Estimate the arrow height at the actual crossing, not
   // at the end of the current frame. All distances are measured from
@@ -176,7 +265,9 @@ const FrostBulwark = (() => {
       spin = drift?.spin || 0;
     const nose = o.nose ?? 0.088,
       width = o.radius ?? 0.04;
-    const p = centre(e);
+    const p = P.shieldFrame(e);
+    const recoil = e.buckler.back > 0 && e.buckler.age < 0.814 + remaining / o.speed;
+    if (drift && remaining > 0 && (spin || recoil)) return sweptFace(e, o, dx, dz, height, drift, p);
     // t includes the arrowhead. Gravity stays in the world frame.
     // Translation and yaw are relative to the moving convex plate.
     const x = o.x - e.x + vx * (remaining + nose),
@@ -187,22 +278,19 @@ const FrostBulwark = (() => {
       y = p.y,
       rise = 0,
       u = 0,
-      side = 0,
-      facing = e.angle;
-    // Refine the surface height and angle at contact. Do not turn a
-    // shield past the end of this frame when checking a future ray.
-    for (let i = 0; i < (spin ? 6 : 4); i++) {
-      facing = e.angle - spin * max(0, remaining - max(0, t - nose));
-      const sn = sin(facing),
-        cs = cos(facing);
-      const toward = -((dx - vx) * sn + (dz - vz) * cs);
-      const start = x * sn + z * cs;
-      if (toward < 0.178 || start < p.z - 0.322) return null;
-      const lateral = x * cs - z * sn - p.x;
-      const cross = (dx - vx) * cs - (dz - vz) * sn;
-      // Entry root of the parabola at this height.
-      const qa = curve * (cross / p.w) ** 2;
-      const qb = -toward + (2 * curve * cross * lateral) / (p.w * p.w);
+      side = 0;
+    const sn = sin(p.angle),
+      cs = cos(p.angle);
+    const toward = -((dx - vx) * sn + (dz - vz) * cs);
+    const start = x * sn + z * cs;
+    if (toward < 0.178 || start < p.z - 0.322) return null;
+    const lateral = x * cs - z * sn - p.x;
+    const cross = (dx - vx) * cs - (dz - vz) * sn;
+    const qa = curve * (cross / p.w) ** 2;
+    const qb = -toward + (2 * curve * cross * lateral) / (p.w * p.w);
+    // Refine the entry root of the parabola at the crossing height.
+    for (let i = 0; i < 5; i++) {
+      const last = t;
       const qc = start - p.z + curve * (lateral / p.w) ** 2 + rise;
       const disc = qb * qb - 4 * qa * qc;
       if (disc < 0 || qb >= 0) return null;
@@ -213,27 +301,15 @@ const FrostBulwark = (() => {
       rise = curve * ((y - p.y) / p.h) ** 2;
       u = abs(lateral + cross * t) / (p.w + width);
       side = clamp((lateral + cross * t) / p.w, -1, 1);
+      if (i >= 3 && abs(t - last) < 1e-9) break;
     }
     const v = (y - p.y) / (p.h + width + 0.005);
     if (abs(v) > 1 || u > 1) return null;
-    if (zone === 0 && u * u + v * v > 1) return null;
-    if (zone === 1 && ((v > 0.8 && u > 1 - 1.363 * (v - 0.8)) || (v < -0.623 && u > 2.63 * (1 + v))))
-      return null;
-    if (zone === 2 && u > 1 - 1.818 * max(0, abs(v) - 0.473)) return null;
+    if (u > P.guardSpan(zone, v)) return null;
     const at = max(0, t - nose);
-    // Keep the dent and pinned shaft attached to that point as the
-    // shield finishes the rest of its motion, including a yaw wrap.
-    const theta = e.angle - facing;
-    const mx = o.x + dx * t - e.x + vx * (remaining - at),
-      mz = o.z + dz * t - e.z + vz * (remaining - at);
     return {
       at,
-      mark: {
-        x: e.x + mx * cos(theta) + mz * sin(theta),
-        z: e.z + mz * cos(theta) - mx * sin(theta),
-        y,
-        side,
-      },
+      mark: { x: o.x + dx * t + vx * (remaining - at), z: o.z + dz * t + vz * (remaining - at), y, side },
     };
   }
   function hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, school) {
@@ -278,7 +354,8 @@ const FrostBulwark = (() => {
     q.x = mark.x;
     q.y = mark.y;
     q.z = mark.z;
-    q.normal = drive ? angle : e.angle + Math.PI;
+    const face = centre(e);
+    q.normal = drive ? angle : e.angle + face.yaw + Math.atan2(2 * face.curve * mark.side, face.w) + Math.PI;
     const push = drive ? angle : angle + mark.side * 0.222;
     if (drive) {
       q.push = angle;
@@ -286,9 +363,7 @@ const FrostBulwark = (() => {
     }
     const weight = P.profile(g, e)[1];
     const speed = clamp(q.speed, 0.667, 2.761) / Math.sqrt(weight);
-    a.age = 0;
-    a.back = clamp(speed * 0.776, 0.46, 1.33);
-    a.twist = clamp(mark.side + 0.37 * side, -1, 1);
+    P.strikeShield(a, clamp(speed * 0.776, 0.46, 1.33), clamp(mark.side + 0.37 * side, -1, 1));
     P.transmit(e, { point: { ...q, push, speed: 0.652 * speed }, local: 1, yaw: a.twist });
     P.kick(e, push, 0.652 * speed, a.twist * 0.481, -0.07, weight);
     if (drive) {
@@ -343,7 +418,7 @@ const FrostBulwark = (() => {
           a.hp,
           source,
           from,
-          { x: e.x + q.z * sn, y: q.y, z: e.z + q.z * cs, side: 0 },
+          { x: e.x + q.z * sn + q.x * cs, y: q.y, z: e.z + q.z * cs - q.x * sn, side: 0 },
           true,
           -1,
           null,

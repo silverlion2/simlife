@@ -4150,6 +4150,9 @@ async function render() {
       caught = 0,
       pins = 0,
       roll = 0;
+    let azimuth = 0,
+      rim = 0,
+      rimSamples = 0;
     let placement = 0,
       worst = 0,
       plane = 0,
@@ -4223,6 +4226,30 @@ async function render() {
           ref.multiplyScalar(actor.scale.x);
           const error = ref.distanceTo(test.set(centre.x, centre.y, centre.z));
           placement = Math.max(placement, error);
+          // The facing of the mesh must agree with the horizontal slice,
+          // including the wrist's first return and the smaller overshoot.
+          point.set(0, 0, style.depth + 1);
+          actor.worldToLocal(plate.localToWorld(point));
+          point.multiplyScalar(actor.scale.x).sub(ref);
+          azimuth = Math.max(azimuth, Math.abs(Math.atan2(point.x, point.z) - centre.yaw));
+          const planeFrame = FrostPhysics.shieldFrame(e);
+          for (const side of [-0.867, 0.867]) {
+            const x = planeFrame.x + planeFrame.w * side;
+            const z = planeFrame.z - planeFrame.curve * side * side;
+            const sn = Math.sin(planeFrame.angle),
+              cs = Math.cos(planeFrame.angle);
+            const sample = {
+              x: e.x + x * cs + z * sn,
+              y: planeFrame.y,
+              z: e.z + z * cs - x * sn,
+              vertical: 0,
+              normal: planeFrame.angle + Math.PI,
+            };
+            const surface = P.find(actor, sample, parts, false);
+            ensure(surface, "no triangle at displaced rim");
+            rim = Math.max(rim, surface.world.distanceTo(test.set(sample.x, sample.y, sample.z)));
+            rimSamples++;
+          }
           if (!a.back || a.age > 0.363) plane = Math.max(plane, error);
           const mark = B.meet(e, { x: e.x + Math.sin(e.angle) * 2, z: e.z + Math.cos(e.angle) * 2 }, 0);
           const impact = P.find(
@@ -4305,13 +4332,20 @@ async function render() {
         for (const f of view.fx) Art.release(f.o);
         Art.release(actor);
       }
-    ensure(plane < 0.005 && placement < 0.15 && worst < 0.125, "shield mesh drifted from guard plane");
+    ensure(
+      plane < 1e-5 && placement < 1e-5 && azimuth < 1e-5 && worst < 0.125,
+      "shield mesh drifted from guard plane " + [plane, placement, azimuth, worst],
+    );
+    ensure(rimSamples === 516 && rim < 0.035, "gap at turning rim " + [rimSamples, rim]);
     ensure(
       caught === 12 && pins === 4 && reflected === 8 && material.size === 3,
       "shield deflection or pin lost",
     );
     ensure(minFloor >= 0.021 && roll === 336 && glances === 304, "lost post-impact support");
     totals.shields = {
+      azimuth,
+      rim,
+      rimSamples,
       reflected,
       glances,
       raised,

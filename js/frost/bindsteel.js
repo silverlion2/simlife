@@ -597,7 +597,6 @@ Art.bindSteel = (() => {
     if (unit.fall) return;
     const w = smooth(a.lift),
       t = a.age;
-    const kick = a.back * Math.exp(-13 * t) * sin(t * 41.8);
     if (a.hp <= 0) {
       const spring = smooth(t / 0.189) * (1 - smooth((t - 0.215) / 0.4));
       off.upper.rotation.x += 0.342 * spring;
@@ -608,8 +607,9 @@ Art.bindSteel = (() => {
       return;
     }
     if (!w) return;
-    const k = w * kick;
-    const yaw = a.twist * k;
+    const centre = FrostBulwark.centre(unit);
+    const k = w * centre.bend;
+    const yaw = w * centre.turn;
     upper.rotation.y += 0.26 * w + 0.177 * yaw;
     upper.rotation.x += 0.062 * w - 0.108 * k;
     head.rotation.y -= 0.234 * w + 0.128 * yaw;
@@ -634,14 +634,13 @@ Art.bindSteel = (() => {
     oldUpper.copy(off.upper.quaternion);
     oldLower.copy(off.lower.quaternion);
     oldHilt.copy(off.weapon.quaternion);
-    const centre = FrostBulwark.centre(unit);
     const inv = 1 / FrostBulwark.scale(unit);
     facing.copy(body.quaternion).invert();
-    orient.setFromEuler(pivot.set(-0.062 - 0.146 * k, 0.355 * yaw, -0.072 - 0.216 * yaw, "YXZ"));
+    orient.setFromEuler(pivot.set(-0.062 - 0.146 * k, w * centre.yaw, -0.072 - 0.216 * yaw, "YXZ"));
     // Place the actual crown of the shield, then solve backwards to
     // the knuckles. A twisting wrist should not translate the boss by
     // a second lever arm or lift the intercept off the simulated plane.
-    point.set(centre.x * inv + 0.047 * yaw, centre.y * inv - 0.04 * k, centre.z * inv - 0.134 * k);
+    point.set(centre.x * inv, centre.y * inv, centre.z * inv);
     point.sub(
       desired.set(0, 0, Art.craft.gripDepth + FrostBulwark.styles[a.zone].depth).applyQuaternion(orient),
     );
