@@ -2,6 +2,7 @@
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
+  const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const temper = typeof module !== "undefined" ? require("./temper") : FrostTemper;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
@@ -1209,7 +1210,13 @@ const Frost = (() => {
     click(point) {
       if (this.result) return;
       this.sight = null;
-      if (physics.training(this) && physics.yard.includes(point)) {
+      if (this.delve && crates.has(this, point)) {
+        delve.clear(this);
+        this.lock = this.target = null;
+        if (!delve.travel(this, point)) this.say("货堆前没有可走的路");
+        return;
+      }
+      if (physics.training(this) && (physics.yard.includes(point) || crates.has(this, point))) {
         this.lock = null;
         this.target = point;
         this.emit("mark", point);
@@ -1261,7 +1268,7 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
-      if (physics.training(this) && physics.drills(x, z)) return false;
+      if (physics.training(this) && (physics.drills(x, z) || crates.near(this, x, z, 0.402))) return false;
       if (this.delve) return cave.inside(this.delve.map, x, z);
       if (this.wreck) return wreck.inside(x, z);
       if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
@@ -1343,10 +1350,13 @@ const Frost = (() => {
         this.heal(Math.ceil(this.attributes.hp * Math.min(1, 0.55 + this.attributes.m.potion * 0.01)));
         h.pots--;
       }
-      const fixture = i === 0 && physics.training(this) && physics.yard.includes(point);
-      const enemy = fixture ? null : this.opponent;
       const id = fencing.weapon(this.s);
       const firing = i === 0 && shots.ranged(id);
+      if (i === 0 && !point && (this.delve || physics.training(this)))
+        point = crates.facing(this, firing ? shots.reach(id) : 2.072) || point;
+      const fixture =
+        i === 0 && ((physics.training(this) && physics.yard.includes(point)) || crates.has(this, point));
+      const enemy = fixture ? null : this.opponent;
       const reach = firing
         ? shots.reach(id)
         : this.zone === 3 || ((this.siege || this.wreck || this.delve) && enemy?.kind === 2)
@@ -2135,7 +2145,9 @@ const Frost = (() => {
         if (this.delve && this.target && !this.lock) delve.redirect(this);
         if (this.target && !this.art.held && !this.art.guard && !channel.occupied(this)) {
           const range = shots.reach(fencing.weapon(this.s));
-          const test = physics.training(this) && physics.yard.some((b) => b === this.target);
+          const test =
+            (physics.training(this) && physics.yard.some((b) => b === this.target)) ||
+            crates.has(this, this.target);
           const detour = this.delve && this.lock && !shots.line(this, h, this.lock);
           if (
             !detour &&

@@ -31,7 +31,7 @@ const FrostCanalChart = (() => {
   const symbol = (key) =>
     `<svg class="dp-symbol" viewBox="0 0 32 32" fill="none" stroke-width="2.18" stroke-linejoin="round" stroke-linecap="round" stroke="currentColor" aria-hidden="true"><path d="${positions[key]}"/></svg>`;
   const entries = {
-    dock: "回到升降井，脱离追击后可带走本层全部灯髓。已经收入背包的物品随身保留。",
+    dock: "地图上的金色菱形是封蜡箱，每堆藏 1 份灯髓。回升降井脱离追击，可带走全部灯髓。",
     keep: "穿过北侧高桥，击败深庭的守关者，带走灯髓并解锁下一段旅程。",
     sluice: "消灭驻守者，拉下闸柄。恢复部分生命与全部魔力，并获得一份灯髓。",
     prison: "击退守卫救出水手。获得两份灯髓和一则证词，标出税库与两座闸门。",
@@ -198,6 +198,20 @@ const FrostCanalChart = (() => {
   function blips(ctx, g, small = false) {
     const d = g.delve,
       s = d.map;
+    // The location is revealed only after the player has seen the tile.
+    for (const q of d.freight) {
+      if (!q.hp || !q.sealed || !s.seen[q.id]) continue;
+      ctx.save();
+      ctx.translate(point(q.x), point(q.z));
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#3a1b13";
+      ctx.fillRect(-8, -8, 16, 16);
+      ctx.fillStyle = "#ffce6d";
+      ctx.fillRect(-6, -6, 12, 12);
+      ctx.fillStyle = "#8c351d";
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+    }
     for (const e of g.enemies) {
       if (e.hp <= 0 || (!s.visible[C.index(e.x, e.z)] && !e.awake)) continue;
       dot(

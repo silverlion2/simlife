@@ -455,3 +455,8 @@ Each weight is part of the baked joint mesh. The turntable projects markers from
 FrostSweep.capture shares the initial missile pose map with active melee windows. An active frame records the attack phase before motion and tests crossings after AI motion. A target is traced in the moving attack frame with unwrapped bearings. Critical times partition radial limits, turning points and the two sides of a point thrust. Each candidate checks visibility at the crossing and is processed by time and distance.
 
 Friendly projectiles begin at the interpolated release position. Each flight segment is relative to the target during its own interval. A moving shield reports the plate contact in local space, which survives the rest of the rotation. The sweep is limited to the attacking windows and actual projectiles. Saves and combat cost tables are unchanged.
+
+### Freight impacts
+A live freight load belongs to one drill or one descent. Only solid kind-2 columns are eligible. The dock's existing corner is preferred. Missing corners use one spare free cell away from the roads. Paying loads occupy distinct streets. Rewards enter the existing unbanked cargo counter and the ordinary retreat, victory and defeat rules apply.
+
+FrostCrates commits one durability change per physical contact. A lethal contact consumes the arrow or swing and clears the block, flow field and chart together. Independent construction plans in the view rebuild the same six sides per chest, four barrel shells and two lids for the debris integrator. Embedded shafts detach in world space. On the software renderer these destructibles stay out of the cached streetscape. Neither particles nor their contacts modify combat outcomes.

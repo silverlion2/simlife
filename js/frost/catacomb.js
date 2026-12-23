@@ -290,6 +290,18 @@ const FrostCatacomb = (() => {
       for (let j = -w; j <= w; j++) s.blocks[base + j] = 2;
       q.fixture = { ...point(base), base };
     }
+    // A dockside practice load uses one existing corner, preserving the
+    // procedural routes, number of obstructions and random sequence.
+    const sample = s.columns.find((c) => s.owners[c.id] === dock && s.blocks[c.id] === 1);
+    if (sample && !s.columns.some((c) => s.owners[c.id] === dock && c.kind === 2)) sample.kind = 2;
+    if (!sample) {
+      const r = rooms[dock];
+      const id = hash(r.cx - 4, r.cz + 3);
+      if (free(s, id) && !s.lanes[id] && s.owners[id] === dock) {
+        s.columns.push({ id, kind: 2, ...point(id) });
+        s.blocks[id] = 1;
+      }
+    }
     reveal(s, rooms[dock]);
     return s;
   }
@@ -297,11 +309,14 @@ const FrostCatacomb = (() => {
     if (s.opened) return false;
     s.opened = true;
     for (const d of s.door) s.blocks[d] = 0;
+    invalidate(s);
+    return true;
+  }
+  function invalidate(s) {
     s.revision++;
     s.version++;
     s.chartAt = -1;
     s.flow = null;
-    return true;
   }
   const free = (s, n) => !!s.tiles[n] && !s.blocks[n];
   function inside(s, x, z, pad = 0.216) {
@@ -553,6 +568,7 @@ const FrostCatacomb = (() => {
     make,
     free,
     unlock,
+    invalidate,
     inside,
     nearest,
     line,

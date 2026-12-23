@@ -216,6 +216,8 @@ FrostFX.surface = (() => {
   // Simulation sweeps the solid footprints. Locate the visible plank,
   // bevel or swinging gong inside that footprint before making a spark.
   function fixture(view, p) {
+    const cargo = p.block && view.freight?.userData.contact(p);
+    if (cargo) return cargo;
     const court = view.game.delve ? view.monuments?.userData.fixture?.(p) : view.monuments;
     if (!p.block || !court || (!view.game.delve && !FrostPhysics.training(view.game))) return p;
     court.updateWorldMatrix(true, true);
@@ -589,6 +591,7 @@ FrostFX.surface = (() => {
   }
   return {
     find,
+    arrow,
     fixture,
     resolve,
     splinters,

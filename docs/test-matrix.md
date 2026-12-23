@@ -381,3 +381,8 @@
 ### Moving blade, missile and shield
 - Run `node --test tests/frost/sweep.test.js`. Cover different simulation steps, range boundaries, angle wrap, two edges, a thrust, momentary occlusion, moving release and a moving shield with local attachment.
 - In the yard, release while strafing, then parry, sidestep and turn a guard against a wall. Check that an arrow stays on its original side of a rotating shield. Confirm a piercing volley spends only one contact per target.
+
+### Cargo and material response
+- Run `node --test tests/frost/crates.test.js`. Cover seven weapon types, a disrupted wind-up, a closing target, an opening in the map, the next arrow, lateral collision, escrow, protected fixtures and alternate street layouts.
+- `npm run test:frost:rigs` checks the nearest hit at 48 angles, arrow attachment through recoil and the finite floor contact of 18 timber pieces and four pinned shafts.
+- `npm run test:frost:freight` uses a fresh PC profile, K, real pointer clicks and Z to break and reset the load. Inspect the counter, the separate action of the fixed posts and the clean save after leaving.

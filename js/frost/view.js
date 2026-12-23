@@ -270,6 +270,11 @@ const FrostView = (() => {
       this.landscape = new T.Group();
       this.scene.add(this.landscape);
       this.monuments = null;
+      this.freight = null;
+      if (FrostCrates.stacks(this.game).length) {
+        this.freight = Art.freight(this);
+        this.scene.add(this.freight);
+      }
       const trail = this.game.trail;
       if (FrostPhysics.training(this.game)) {
         this.monuments = Art.buttress(this.game);
@@ -1681,6 +1686,10 @@ const FrostView = (() => {
           close = e;
         }
       }
+      if (this.freight) {
+        const cargo = this.freight.userData.pick(this.cast, depth, x, y);
+        if (cargo) return cargo;
+      }
       if (FrostPhysics.training(this.game) && this.monuments) {
         const hit = this.cast.intersectObject(this.monuments, true).find((c) => c.object.userData.fixture);
         if (hit && hit.distance < depth) return hit.object.userData.fixture;
@@ -1825,6 +1834,7 @@ const FrostView = (() => {
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       if ((type === "obstacle" || type === "collision") && p.block)
         this.monuments?.userData.bump?.(p, this.t);
+      if (type === "splinter") this.freight?.userData.impact(p);
       FrostFX.contact.event(this, type, p);
       if (type === "contact" && p.lethal && !p.defender) {
         if (this.chase && !p.boss && Math.hypot(p.x - h.x, p.z - h.z) < 4.17) {
@@ -2142,6 +2152,7 @@ const FrostView = (() => {
           (!!boss && h.z - boss.z < 2.65 && Math.abs(h.x - boss.x) < 7.6 && h.z - boss.z > -10.9);
       }
       this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
+      this.freight?.userData.advance(t, h);
       if (this.monuments) {
         this.monuments.userData.advance(t, h, this.chase ? this.camera.position : null);
         this.weather.position.set(this.focus.x, 0, this.focus.z);
@@ -2600,6 +2611,7 @@ const FrostView = (() => {
             );
         }
       }
+      this.freight?.userData.labels(label);
       this.dropLabels();
       const drawn = [];
       this.text = this.text.filter((n) => {

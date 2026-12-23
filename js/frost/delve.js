@@ -3,6 +3,7 @@
 // discoveries and banked wax persist. No objects from an ended dive are
 // retained by the town, the patrol or the side-scrolling expedition.
 const FrostDelve = (() => {
+  const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
   const H = typeof module !== "undefined" ? require("./hollows") : FrostHollows;
   const P = typeof module !== "undefined" ? require("./engram") : FrostEngram;
@@ -123,6 +124,7 @@ const FrostDelve = (() => {
       hard,
       code,
       cargo: 0,
+      freight: crates.load(map),
       banked: 0,
       losing: 0,
       sluices: 0,
@@ -522,7 +524,7 @@ const FrostDelve = (() => {
   function travel(g, p, goal = -1) {
     if (!g.delve || g.result || !p) return false;
     const d = g.delve;
-    const path = C.path(d.map, g.h, p);
+    const path = crates.has(g, p) ? crates.path(d.map, g.h, p) : C.path(d.map, g.h, p);
     if (!path.length) return false;
     d.goal = goal;
     g.target = path.shift();
@@ -539,7 +541,17 @@ const FrostDelve = (() => {
       next = g.target;
     if (!d || g.lock || !next || C.distance(g.h, next) < 0.18 || C.line(d.map, g.h, next, 0.216)) return;
     const last = d.path.at(-1) || next;
-    const path = C.path(d.map, g.h, last);
+    if (crates.has(g, next)) {
+      const first = C.sweep(
+        d.map,
+        g.h,
+        Math.atan2(next.x - g.h.x, next.z - g.h.z),
+        C.distance(next, g.h),
+        0.231,
+      );
+      if (first?.id === next.id) return;
+    }
+    const path = crates.has(g, last) ? crates.path(d.map, g.h, last) : C.path(d.map, g.h, last);
     g.target = path.shift() || null;
     d.path = path;
     if (!g.target) d.goal = -1;
@@ -625,6 +637,7 @@ const FrostDelve = (() => {
     retreat,
     salvage,
     settle,
+    cargo,
     travel,
     walkTo,
     destination,

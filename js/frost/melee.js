@@ -161,7 +161,15 @@ const FrostMelee = (() => {
     if ((!g.delve && !P.training(g)) || c.wall) return;
     if (c.fixture) {
       if (c.age >= c.wind) {
+        // A shove or a side-step during the wind-up may put a clicked
+        // fixture out of reach. Never extend the weapon to its target.
         const block = P.obstacle(g, g.h, c.fixture);
+        if (
+          !block ||
+          Math.hypot(block.x - g.h.x, block.z - g.h.z) > (c.reach ?? 2.12) ||
+          (block.x - g.h.x) * Math.sin(c.angle) + (block.z - g.h.z) * Math.cos(c.angle) < 0
+        )
+          return;
         c.wall = c.wind;
         P.clash(g, block, c.angle, c.id, c.overhead, false, c);
       }
@@ -266,8 +274,9 @@ const FrostMelee = (() => {
     c.age += dt;
     if (D.step(g, c, from, dt)) return;
     if (c.age < c.wind + c.half) h.angle = c.angle;
-    if (T.uses(c.id)) T.basic(g, c, from, strike, previous);
-    else if (!c.stopped && from < c.wind + c.half && c.age >= c.wind - c.half) {
+    const free = !c.fixture && !c.stopped && !c.blockedByCargo;
+    if (free && T.uses(c.id)) T.basic(g, c, from, strike, previous);
+    else if (free && from < c.wind + c.half && c.age >= c.wind - c.half) {
       const p = {
         wind: c.wind,
         half: c.half,
@@ -295,7 +304,7 @@ const FrostMelee = (() => {
       c.crossed = true;
       if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: c.parts?.[0].reach ?? 3.6, angle: c.angle });
       const tide = g.s.tide;
-      if (c.overhead && tide.crest && !c.stopped) {
+      if (c.overhead && tide.crest && free && !c.stopped && !c.blockedByCargo) {
         const radius = 4.8 + tide.crest * 0.55;
         g.emit("tidalCut", { x: h.x, z: h.z, angle: c.angle, r: radius, style: tide.style });
         for (const e of g.enemies) {

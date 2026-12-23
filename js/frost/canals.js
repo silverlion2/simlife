@@ -390,12 +390,7 @@ Art.canals = (() => {
       columnBase(f, p, x, z, h, 0.872);
       if (q.id % 3 === 0) light(f, x, h + 0.423, z, s.floor === 0 ? 0xffc652 : p.light, 0.361);
       else f.tip(iron, x, h + 0.281, z, 0.693, 0.581, 0.693);
-    } else if (q.kind === 2) {
-      crate(f, x - 0.224, 0.022, z + 0.105, 1.028);
-      barrel(f, x + 0.503, 0.023, z - 0.223, 1.09);
-      if (q.id % 2 === 0) crate(f, x - 0.311, 1.049, z + 0.126, 0.649);
-      else barrel(f, x - 0.258, 1.071, z + 0.185, 0.823);
-    } else {
+    } else if (q.kind !== 2) {
       for (let i = 0; i < 7; i++) {
         const y = i * 0.197;
         const k = 1 - 0.079 * i;

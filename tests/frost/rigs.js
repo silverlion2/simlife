@@ -3851,6 +3851,111 @@ async function render() {
     totals.coverage = { rounds, before, after, differences, worst, lit, allocated, alive };
   }
   testCoverage();
+  function testFreight() {
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.55,
+    );
+    FrostFencing.practice(g, 0, 5);
+    const q = FrostCrates.stacks(g)[0];
+    const tray = new T.Group();
+    const ticks = [];
+    const view = {
+      game: g,
+      t: 0,
+      gl,
+      pc: { numbers: 2 },
+      quality: "fine",
+      timed(o, life, tick) {
+        ticks.push({ o, life, tick });
+        tray.add(o);
+      },
+    };
+    const panel = (view.freight = Art.freight(view));
+    tray.add(panel);
+    const art = panel.userData;
+    const subject = panel.children[0];
+    const aim = new T.Raycaster();
+    let shots = 0,
+      touches = 0,
+      worst = 0;
+    const up = new T.Vector3(0, 1, 0);
+    const v = new T.Vector3(),
+      reference = new T.Vector3();
+    const grip = new T.Quaternion();
+    for (let i = 0; i < 48; i++) {
+      const angle = (i * Math.PI) / 24;
+      const to = new T.Vector3(q.x, 0.967 + 0.237 * (i % 4), q.z);
+      const from = to.clone().add(new T.Vector3(2.673 * Math.sin(angle), 0, 2.673 * Math.cos(angle)));
+      const p = FrostPhysics.obstacle(g, from, to);
+      ensure(p?.crate === q, "cargo obstacle " + i);
+      Object.assign(p, { y: to.y, angle, block: true });
+      const h = FrostFX.surface.fixture(view, p);
+      ensure(h.facet, "timber face " + i);
+      const d = from.distanceTo(new T.Vector3(h.x, h.y, h.z));
+      aim.set(from, to.clone().sub(from).normalize());
+      ensure(art.pick(aim, d + 0.002, 0, 0) === q && !art.pick(aim, d - 0.002, 0, 0), "nearest strike " + i);
+      touches++;
+      if (i % 12 === 0) {
+        const mark = {
+          x: p.x - q.x,
+          y: p.y,
+          z: p.z - q.z,
+          n: 19,
+          arm: 3,
+          yaw: angle + Math.PI,
+          face: angle,
+          rank: i / 12,
+        };
+        art.impact({ q, mark, hp: 81, drive: 1 });
+        const pin = subject.children.at(-1);
+        ensure(pin.userData.shaft, "arrow " + i);
+        subject.updateWorldMatrix(true, true);
+        const off = subject.worldToLocal(new T.Vector3(h.x, h.y, h.z));
+        for (const time of [0, 0.017, 0.131, 0.351, 0.77]) {
+          art.advance(time, g.h);
+          const expected = subject.localToWorld(reference.copy(off));
+          worst = Math.max(worst, pin.getWorldPosition(v).distanceTo(expected));
+          ensure(
+            v.copy(up).applyQuaternion(pin.getWorldQuaternion(grip)).dot(from.clone().sub(to).normalize()) >
+              0.934,
+            "pin direction " + i,
+          );
+        }
+        shots++;
+      }
+    }
+    ensure(worst < 0.00001, "pin drift " + worst);
+    q.hp = 0;
+    art.impact({
+      q,
+      mark: { x: 0, y: 1.27, z: q.d, n: 54, arm: 2, yaw: Math.PI, face: 0, rank: 4, heavy: true },
+      drive: 1.012,
+      hp: 0,
+    });
+    ensure(panel.children.length === 0 && !art.pick(aim, Infinity, 0, 0), "invisible unbroken wood");
+    ensure(ticks.length === 22, "18 pieces plus 4 pins, got " + ticks.length);
+    const floor = new T.Box3();
+    let lowest = 1,
+      extent = 0;
+    for (const f of ticks) {
+      const body = f.o.children[0];
+      for (let i = 1; i <= 42; i++) {
+        f.tick(i / 42);
+        body.updateWorldMatrix(true, true);
+        floor.setFromObject(body, true);
+        lowest = Math.min(lowest, floor.min.y);
+        floor.getCenter(v);
+        extent = Math.max(extent, Math.hypot(v.x - q.x, v.z - q.z));
+        ensure(Number.isFinite(v.x + v.y + v.z), "nonfinite cargo");
+      }
+    }
+    Art.release(tray);
+    ensure(lowest > -0.065 && extent > 1.2 && extent < 8.1, "floor / extent " + [lowest, extent]);
+    totals.freight = { touches, shots, worst, pieces: ticks.length, lowest, extent };
+  }
+  testFreight();
   gl.dispose();
   return { frames, totals };
 }

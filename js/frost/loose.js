@@ -298,14 +298,14 @@ FrostFX.loose = (() => {
       wy: 0.412 * side * rate,
       wz: -dx * rate,
     });
-    const { thrown, splinter, shaft } = piece.userData;
+    const { thrown, splinter, shaft, freight } = piece.userData;
     const base = piece.scale.clone(),
       size = max(0.291, base.x);
     const length = long.length();
     const width = (shaft ? 0.091 : thrown ? 0.289 : 0.581) * size;
     const shell = new T.Group();
     const shade = Art.shadow(1, 1, 0.642);
-    shell.userData = { thrown, splinter, shaft };
+    shell.userData = { thrown, splinter, shaft, freight };
     shell.add(piece, shade);
     let tick = 0,
       nextRing = 0,
@@ -315,6 +315,7 @@ FrostFX.loose = (() => {
     const life =
       (shaft ? 1.962 : thrown ? 4.881 : view.quality === "fast" ? 2.673 : 3.821) + min(0.653, p.y * 0.081);
     const onBench = FrostPhysics.training(game);
+    const barriers = onBench ? [...FrostPhysics.yard, ...FrostCrates.stacks(game)] : [];
     function roll(u) {
       const stop = Math.floor((u * life) / D.dt + 1e-7);
       while (!p.rest && tick < stop) {
@@ -328,7 +329,8 @@ FrostFX.loose = (() => {
         let pt = wall > ground ? touch : null;
         currentFloor = floor;
         if (onBench) {
-          for (const b of FrostPhysics.yard) {
+          for (const b of barriers) {
+            if (b.hp === 0) continue;
             const [flex, slip] = paving[b.material];
             for (let j = 0; j < 4; j++) {
               const x0 = p.x,

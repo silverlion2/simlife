@@ -3,6 +3,7 @@
 // set so even point-blank fan shots cannot multiply a single-target hit.
 // Flight and gravity wells live only for the current encounter.
 const FrostBallistics = (() => {
+  const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
@@ -44,7 +45,7 @@ const FrostBallistics = (() => {
   function choose(g, id, p) {
     const enemy = g.opponent;
     const free = p && distance(g.h, p) > 0.168;
-    const target = free ? g.nearest(p, 1.36) : enemy;
+    const target = free ? (crates.has(g, p) ? null : g.nearest(p, 1.36)) : enemy;
     const aim = free ? p : enemy;
     const yaw = aim ? angle(g.h, aim) : g.h.angle;
     return { yaw, target, free, enemy, range: reach(id) };
@@ -249,21 +250,24 @@ const FrostBallistics = (() => {
         cs = Math.cos(o.yaw),
         x = o.x + sn * d,
         z = o.z + cs * d;
-      if ((g.trail || g.delve || physics.training(g)) && !g.combatFloor(x, z)) {
-        const block = physics.obstacle(g, o, { x: x + sn * 0.519, z: z + cs * 0.519 }, 0.067);
-        if (block)
-          physics.clash(
-            g,
-            block,
-            o.yaw,
-            o.id,
-            false,
-            false,
-            null,
-            basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1,
-          );
+      // The missile grazes a much smaller margin than a walking hero.
+      // Process nearer creatures first even on the final short segment.
+      const yard = physics.training(g);
+      const block = g.delve || yard ? physics.obstacle(g, o, { x, z }, 0.067) : null;
+      const stop = block ? Math.min(d, distance(o, block)) : d;
+      if (
+        !block &&
+        ((g.trail && !g.combatFloor(x, z)) ||
+          (yard && Math.hypot(x, z) >= 10.7) ||
+          (g.delve &&
+            !(typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb).inside(
+              g.delve.map,
+              x,
+              z,
+              0.056,
+            )))
+      )
         return false;
-      }
       const contacts = [];
       for (const e of g.enemies) {
         if (!live(e) || o.taken.has(e)) continue;
@@ -289,6 +293,7 @@ const FrostBallistics = (() => {
           at = touch(dx, dz, sn - vx, cs - vz, radius(g, e) + o.r);
           if (at > d + 1e-9) continue;
         }
+        if (block && at >= stop) continue;
         const tx = (remaining - at) * vx,
           tz = (remaining - at) * vz;
         if (!line(g, o, { x: e.x - tx, z: e.z - tz })) continue;
@@ -303,6 +308,21 @@ const FrostBallistics = (() => {
         if (g.result) return false;
         if (!live(e) || o.taken.has(e)) continue;
         if (!contact(g, o, e, origin)) return false;
+      }
+      if (block) {
+        const time = Math.max(0, o.t - (remaining - stop) / o.speed);
+        physics.clash(
+          g,
+          block,
+          o.yaw,
+          o.id,
+          o.source === "salvo" && o.charge >= 0.999,
+          false,
+          null,
+          basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1,
+          height(o.id, time),
+        );
+        return false;
       }
     }
     return o.left > 0.00001;

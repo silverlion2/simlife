@@ -18,7 +18,8 @@ async function play() {
   const duel = process.argv.includes("--duel");
   const shield = process.argv.includes("--shield");
   const misfire = process.argv.includes("--misfire");
-  const casting = arms || misfire || shield || duel || process.argv.includes("--casting");
+  const crates = process.argv.includes("--freight");
+  const casting = crates || arms || misfire || shield || duel || process.argv.includes("--casting");
   const g = casting
       ? new F.World(F.initial(Date.now()))
       : process.argv.includes("--delve")
@@ -166,6 +167,7 @@ async function play() {
         original,
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
+    if (crates) return await require("./freight").lesson({ page, ready, enter, check, save, errors });
     if (process.argv.includes("--balance"))
       return await require("./balance").lesson({ page, ready, enter, check, save, loc, errors });
     if (process.argv.includes("--giants"))

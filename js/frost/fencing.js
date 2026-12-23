@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
@@ -621,7 +622,7 @@ const FrostFencing = (() => {
     ["格挡对练", "侧移躲开挥击，趁空门用武器反打，伤害 +32%。也可架反飞弹。"],
     ["首领对练", "击败对应首领后可练狂暴阶段。侧闪、架反或交锋，慢练可选。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
-    ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
+    ["碰撞试炼", "重击前排撞墙。可试击铜锣、石柱，拆散右侧货堆。"],
     ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
     ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
@@ -648,6 +649,7 @@ const FrostFencing = (() => {
     g.h.angle = Math.PI;
     if (mode === 8) Object.assign(g.h, { x: 0.531, z: 0, angle: -Math.PI / 2 });
     if (mode === 6) Object.assign(g.h, { x: -0.746, z: 0.149, angle: Math.atan2(1.492, -0.298) });
+    if (mode === 5) g.practice.freight = crates.load();
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
     const layout = [

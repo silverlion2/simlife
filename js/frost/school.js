@@ -124,7 +124,7 @@ const FrostSchool = (() => {
       hint = "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。";
     } else if (u.mode === 5) {
       heading = "借力破阵";
-      hint = "前排接近破防。正面命中，观察后排如何撞墙。";
+      hint = "重击前排撞墙，点击右侧货堆试拆。Z 复原。";
     } else if (u.mode === 4) {
       heading = FrostWild.beasts[z].name;
       hint = FrostWild.beasts[z].skill;
@@ -424,6 +424,8 @@ const FrostSchool = (() => {
     if (g.practice.mode === 2)
       pairs.splice(4, 1, ["空门 / 趁隙", g.tally.openings + " / " + g.tally.counters]);
     if (FrostPhysics.training(g)) {
+      const integrity = FrostCrates.stacks(g)[0]?.hp ?? 0;
+      pairs[1] = ["货堆耐久", integrity ? integrity + " / 100" : "已破拆"];
       pairs.splice(
         3,
         3,

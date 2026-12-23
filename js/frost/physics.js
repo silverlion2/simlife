@@ -3,6 +3,7 @@
 // of the feet and excites a damped joint above them. Ground, shoulder and
 // weapon reactions consume the very same impulse. No RNG or rendering here.
 const FrostPhysics = (() => {
+  const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const { sin, cos, hypot, min, max, abs, exp, sqrt } = Math;
   const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
   // Horizontal support radius, inertial mass (guard = 1), centre of chest,
@@ -269,7 +270,8 @@ const FrostPhysics = (() => {
     if (training(g)) {
       let t = 2,
         post;
-      for (const block of yard) {
+      const extra = g.practice?.freight?.[0];
+      for (const block of extra?.hp ? [...yard, extra] : yard) {
         const x = a.x - block.x,
           z = a.z - block.z;
         const w = block.w + pad,
@@ -282,7 +284,14 @@ const FrostPhysics = (() => {
           post = block;
         }
       }
-      if (post) return { x: a.x + t * dx, z: a.z + t * dz, height: post.y, material: post.material };
+      if (post)
+        return {
+          x: a.x + t * dx,
+          z: a.z + t * dz,
+          height: post.y,
+          material: post.material,
+          crate: post === extra ? extra : null,
+        };
     } else {
       const map = g.delve.map;
       const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
@@ -295,9 +304,17 @@ const FrostPhysics = (() => {
       const x = contact.x + 0.002 * nx,
         z = contact.z + 0.002 * nz;
       const fitting = cells.furnishing(map, id);
-      if (fitting) return { x, z, height: fitting.height, material: fitting.material };
+      if (fitting) return { x, z, height: fitting.height, material: fitting.material, crate: null };
+      const crate = g.delve.freight?.find((q) => q.id === id && q.hp);
+      if (crate) return { x, z, height: crate.y, material: "wood", crate };
       const gate = map.blocks[id] === 3;
-      return { x, z, height: gate ? 4.18 : 2.47, material: gate ? "bronze" : hardSurface(g, x, z) };
+      return {
+        x,
+        z,
+        height: gate ? 4.18 : 2.47,
+        material: gate ? "bronze" : hardSurface(g, x, z),
+        crate: null,
+      };
     }
     return null;
   }
@@ -310,9 +327,10 @@ const FrostPhysics = (() => {
     defender = false,
     cut = /** @type {any} */ (null),
     momentum = sqrt(cut?.inertia ?? 1),
+    elevation = /** @type {number|null} */ (null),
   ) {
     if (!block) return;
-    const y = min(heavy ? 1.477 : arm === 3 ? 0.974 : 1.182, block.height - 0.113);
+    const y = min(elevation ?? (heavy ? 1.477 : arm === 3 ? 0.974 : 1.182), block.height - 0.113);
     const material = block.material;
     const force = defender
       ? 0.487
@@ -349,9 +367,13 @@ const FrostPhysics = (() => {
     if (cut) grip(g, hit);
     if (training(g)) g.kinetics.latest = material;
     g.emit("obstacle", hit);
+    if (block.crate) {
+      if (cut) cut.blockedByCargo = true;
+      crates.strike(g, block.crate, hit, theta, arm, defender ? 0.791 : momentum);
+    }
   }
   function hardSurface(g, x, z) {
-    if (training(g)) return drills(x, z, 0.492)?.material || "stone";
+    if (training(g)) return drills(x, z, 0.492)?.material || crates.near(g, x, z, 0.188)?.material || "stone";
     if (g.delve) {
       const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
       const key = cells.index(x, z);
@@ -359,7 +381,8 @@ const FrostPhysics = (() => {
       const fitting = cells.furnishing(g.delve.map, key);
       if (fitting) return fitting.material;
       for (const b of g.delve.map.columns) {
-        if (abs(x - b.x) < 1.064 && abs(z - b.z) < 1.064) return b.kind === 2 ? "wood" : "stone";
+        if (g.delve.map.blocks[b.id] === 1 && abs(x - b.x) < 1.064 && abs(z - b.z) < 1.064)
+          return b.kind === 2 ? "wood" : "stone";
       }
       return "stone";
     }
@@ -425,6 +448,10 @@ const FrostPhysics = (() => {
       defender: e === g.h,
       heavy: speed > 3.45,
     });
+    if (block && material === "wood" && (g.delve || training(g))) {
+      const q = crates.near(g, x, z, training(g) ? 0.161 : 0.007);
+      if (q) crates.strike(g, q, { x, z, y: y * 0.861, heavy: speed > 3.45 }, a, -1, speed, true);
+    }
   }
   function crash(g, e, point, vx, vz) {
     const { nx, nz } = point;

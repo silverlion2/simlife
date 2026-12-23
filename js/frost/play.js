@@ -584,6 +584,14 @@
           0.08,
         );
         break;
+      case "splinter":
+        if (!p.hp) {
+          note(119, 38, 0.228, "triangle", 0.073);
+          note(187, 61, 0.164, "triangle", 0.051, 0.048);
+          for (let i = 0; i < 3; i++)
+            note(463 + i * 251, 71 + 43 * i, 0.087, "sawtooth", 0.011, 0.022 + 0.053 * i);
+        }
+        break;
       case "collision":
       case "obstacle":
       case "groundStrike":
