@@ -1403,17 +1403,34 @@ const FrostView = (() => {
         return;
       }
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
-      const height = b
-        ? Math.max(35.8, 41 / aspect)
-        : g.wreck
-          ? Math.max(g.wave === 3 ? 25.882 : 21.823, 27.13 / aspect) / g.s.zoom
-          : g.siege
-            ? Math.max(this.h < 700 ? 22.44 : 20.97, 26 / aspect) / g.s.zoom
-            : g.zone === 4
-              ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
-              : g.zone === 3
-                ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
-                : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+      const duelist = g.practice?.mode === 6 && g.enemies[0];
+      // The duel begins in profile. Give both blades headroom and pull
+      // back smoothly if an evasion or knockback separates the fighters.
+      if (duelist) {
+        const dx = Math.abs(duelist.x - g.h.x),
+          dz = Math.abs(duelist.z - g.h.z);
+        const height = Math.max(
+          5.62,
+          6.914 / g.s.zoom,
+          Math.min(16.7, (dx * 1.571) / aspect + 3.2),
+          Math.min(16.7, dz * 1.057 + 4.8),
+        );
+        this.duelFrame =
+          this.duelFrame == null || dt >= 1 ? height : this.duelFrame + (height - this.duelFrame) * k;
+      } else this.duelFrame = null;
+      const height = duelist
+        ? this.duelFrame
+        : b
+          ? Math.max(35.8, 41 / aspect)
+          : g.wreck
+            ? Math.max(g.wave === 3 ? 25.882 : 21.823, 27.13 / aspect) / g.s.zoom
+            : g.siege
+              ? Math.max(this.h < 700 ? 22.44 : 20.97, 26 / aspect) / g.s.zoom
+              : g.zone === 4
+                ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
+                : g.zone === 3
+                  ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
+                  : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
@@ -1462,6 +1479,10 @@ const FrostView = (() => {
         const adjust = Frost.clamp((height * pad) / this.h - top, 0, height * 0.143);
         tz = Frost.clamp(tz - adjust / 0.621, -limit, limit);
         tx += Frost.clamp(dx, -w * 0.29, w * 0.29) * Frost.clamp(((Math.abs(dx) - w * 0.48) / w) * 2, 0, 1);
+      }
+      if (duelist) {
+        tx = g.h.x + Frost.clamp((duelist.x - g.h.x) * 0.5, -0.58 * w, 0.58 * w) - 0.072 * w;
+        tz = g.h.z + Frost.clamp((duelist.z - g.h.z) * 0.5, -0.73 * h, 0.73 * h) - 0.354;
       }
       this.focus.x += (tx - this.focus.x) * k;
       this.focus.z += (tz - this.focus.z) * k;
@@ -1756,7 +1777,7 @@ const FrostView = (() => {
           z: p.z,
           t: 0,
           side: riposte ? 19 : -9,
-          s: riposte ? "趁隙" : "空门",
+          s: riposte ? (p.turned ? "追斩" : "趁隙") : "空门",
           c: riposte ? "#ffcb7a" : "#88ffe0",
           title: true,
         });
@@ -1962,6 +1983,7 @@ const FrostView = (() => {
           ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) }
           : knight,
         t,
+        g,
       );
       if (this.floorHit) {
         this.treads.strike(this.floorHit);

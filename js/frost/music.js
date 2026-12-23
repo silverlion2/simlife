@@ -281,6 +281,39 @@ const FrostMusic = (() => {
       } else partial(412, 0.009, 0.192, 0.032);
       if (missile) partial(3136, 0.04, 0.253, 0.029);
     }
+    // The two edges vibrate at different pitches and separate in
+    // stereo. The fast transient is carried by the actual contact material.
+    function cross(p, pan) {
+      impact({ ...p, heavy: true, block: true, material: p.point.material }, pan);
+      if (!effects.gain.value) return;
+      const t = ctx.currentTime;
+      const a = [1382, 869, 604, 0, 0, 438, 1793][p.arm],
+        b = [1078, 727, 1417][p.style];
+      for (const j of [0, 1]) {
+        const bus = ctx.createStereoPanner(),
+          hz = j ? b : a;
+        bus.pan.value = Math.max(-0.922, Math.min(0.922, pan + (j ? 0.227 : -0.227)));
+        bus.connect(effects);
+        for (const [ratio, gain, life] of [
+          [1, 0.046, 0.372],
+          [1.631, 0.031, 0.323],
+          [2.753, 0.013, 0.197],
+        ]) {
+          const osc = ctx.createOscillator(),
+            fade = ctx.createGain();
+          const onset = t + (j ? 0.003 : 0.008);
+          const duration = life * (p.arm === 5 && !j ? 0.428 : 1);
+          osc.frequency.setValueAtTime(hz * ratio, onset);
+          osc.frequency.exponentialRampToValueAtTime(hz * ratio * 0.982, onset + duration);
+          fade.gain.setValueAtTime(0.0001, onset);
+          fade.gain.linearRampToValueAtTime(gain * Math.sqrt(p.force), onset + 0.002);
+          fade.gain.exponentialRampToValueAtTime(0.0001, onset + duration);
+          osc.connect(fade).connect(bus);
+          osc.start(onset);
+          osc.stop(onset + duration + 0.01);
+        }
+      }
+    }
     // The salvage fight has its own acoustic landmarks. The inharmonic
     // double strike warns of the coming shock even with labels disabled.
     // Mixed after a short attack so the first metal click is still heard.
@@ -667,7 +700,7 @@ const FrostMusic = (() => {
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, deflect, sea, underground, foot, ground, loose };
+    return { effects, sync, strike, impact, deflect, cross, sea, underground, foot, ground, loose };
   }
   return { create, titles, theme };
 })();

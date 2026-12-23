@@ -85,13 +85,16 @@ const FrostSchool = (() => {
   function yard(g, u, { title, btn, portrait }) {
     const z = u.zone,
       s = g.s;
+    const ranged = FrostBallistics.ranged(D.weapon(s));
+    if (ranged && u.mode === 6) u.mode = 2;
     const zonesBar = zones
       .slice(0, 3)
       .map((area, i) => btn("practiceZone:" + i, area.name, i === z ? "active" : "", !!i && !s.wins[i - 1]))
       .join("");
     const scenarios = D.drills
       .map(([label, text], i) => {
-        const closed = i === 3 && !s.wins[z];
+        const closed = (i === 6 && ranged) || (i === 3 && !s.wins[z]);
+        if (i === 6 && ranged) text = "请先在装备栏选用近战兵器。弓与法杖可在格挡对练练习架反。";
         return btn(
           "practiceMode:" + i,
           `<b>${label}</b><small>${text}</small>`,
@@ -104,7 +107,7 @@ const FrostSchool = (() => {
       "霜港演武场",
       `<section class="academy">
      <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4)}
-       <div><b>${u.mode === 5 ? "借力破阵" : u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 5 ? "前排接近破防。正面命中，观察后排如何撞墙。" : u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
+       <div><b>${u.mode === 6 ? FrostThreat.moves[z].name + " · 交锋" : u.mode === 5 ? "借力破阵" : u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 6 ? "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。" : u.mode === 5 ? "前排接近破防。正面命中，观察后排如何撞墙。" : u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
           <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
@@ -115,11 +118,61 @@ const FrostSchool = (() => {
       true,
     );
   }
-  function update(g, $, chargeKey) {
+  // Scale both pose and combat clocks. Supply and song cues continue
+  // at real time. Simulation steps inside a slowed lesson remain bounded.
+  function tempo(g) {
+    if (!g.practice?.slow || g.practice.mode !== 6) return 1;
+    const e = g.enemies[0];
+    if (!e) return 1;
+    if (e.wind?.move || (g.art.cut?.crossing?.met && e.turned)) return 0.27;
+    return e.turned && e.opening > 0 ? 0.56 : 1;
+  }
+  function guide(g, el, key) {
+    const t = g.tally,
+      h = g.h,
+      e = g.enemies[0],
+      w = e?.wind;
+    const a = g.art.cut?.crossing;
+    let label = "等候来招",
+      state = "watch",
+      fraction = 0;
+    if (e?.turned && e.opening > 0) {
+      fraction = Math.min(1, e.opening);
+      label = h.cd[0] > 0 ? "交锋成功" : "按 " + key + " 追斩 +82%";
+      state = "return";
+    } else if (a && !a.missed && !a.met) {
+      state = "bind";
+      label = "截击中";
+      fraction = 1;
+    } else if (w?.move) {
+      fraction = Math.min(1, 1 - w.t / w.max);
+      if (D.intercept(g) === e) {
+        state = "bind";
+        label = "按 " + key + " 交锋";
+      } else
+        label = h.cd[0] > 0 ? "挥击恢复中" : w.move.name + (w.t <= w.span ? " · 疾步避开" : " · 等待金光");
+    } else if (t.returns && e?.cool > 0.24 && h.cd[0] > 0) {
+      state = "return";
+      label = "追斩命中";
+      fraction = 1;
+    } else if (a?.missed) label = "扑空 · 再试一次";
+    else if (e && Frost.distance(e, h) > 2.15) label = "靠近对手";
+    el.dataset.beat = state;
+    el.querySelector("span").textContent = label;
+    el.querySelector("i").style.transform = "scaleX(" + fraction + ")";
+    const toggle = el.querySelector("button");
+    toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
+    toggle.setAttribute("aria-pressed", String(g.practice.slow));
+  }
+  function update(g, $, chargeKey, key = "J") {
     const drill = $("#drillScore"),
       row = $("#martial"),
       a = g.art;
     drill.hidden = !g.practice;
+    const tutor = $("#clashTutor");
+    const lesson = g.practice?.mode === 6;
+    tutor.hidden = !lesson;
+    if (lesson) guide(g, tutor, key);
     row.hidden = g.town;
     if (g.town) return;
     const w = D.weapon(g.s),
@@ -153,6 +206,9 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
+    if (lesson)
+      pairs.splice(1, 4, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns], ["最高一击", r.peak]);
+    else if (g.tally.binds) pairs.splice(3, 1, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns]);
     if (g.practice.mode === 1)
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
     if (g.practice.mode === 2)
@@ -175,5 +231,5 @@ const FrostSchool = (() => {
     dl.dataset.scenario = kind;
     pairs.forEach((p, i) => (dl.children[2 * i + 1].textContent = p[1]));
   }
-  return { state, book, yard, update };
+  return { state, book, yard, update, tempo };
 })();

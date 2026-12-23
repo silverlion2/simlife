@@ -147,15 +147,15 @@ const FrostThreat = (() => {
     }
     return null;
   }
-  function advance(g, e, w, dt) {
+  // Read-only first contact is shared with opposing weapon sweeps.
+  // A crossing after the body or a solid obstacle has no effect.
+  function trace(g, e, w, dt) {
     const old = w.t;
-    w.t -= dt;
     const x = g.h.x - e.x,
       z = g.h.z - e.z;
     const dx = x - w.x,
       dz = z - w.z;
-    if (w.t <= w.span && dt > 0) {
-      if (old > w.span) g.emit("cutAir", { x: e.x, z: e.z, id: w.id });
+    if (old - dt <= w.span && dt > 0) {
       // Interpolate both actors. Bound travel per test including lateral
       // movement and height, then refine the first contact to within 1 mm.
       const a = clamp((old - w.span) / dt),
@@ -185,20 +185,29 @@ const FrostThreat = (() => {
             } else lo = mid;
           }
         }
-        return resolve(g, e, w, edge, w.x + dx * k, w.z + dz * k, cover(g, e, w, edge));
+        return { time: dt * k, x: w.x + dx * k, z: w.z + dz * k, edge, block: cover(g, e, w, edge) };
       }
     }
-    w.x = x;
-    w.z = z;
-    if (w.t <= 1e-10) return resolve(g, e, w, blade(w, 1), x, z, null);
+    return null;
+  }
+  function advance(g, e, w, dt) {
+    const old = w.t,
+      hit = trace(g, e, w, dt);
+    w.t -= dt;
+    if (old > w.span && w.t <= w.span && dt > 0) g.emit("cutAir", { x: e.x, z: e.z, id: w.id });
+    if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block);
+    w.x = g.h.x - e.x;
+    w.z = g.h.z - e.z;
+    if (w.t <= 1e-10) return resolve(g, e, w, blade(w, 1), w.x, w.z, null);
     return true;
   }
   const opened = (e) => e.opening > 0;
   function punish(e, source) {
     if (!opened(e) || !["blade", "art", "arrow", "spark", "riposte"].includes(source)) return false;
     e.opening = 0;
+    e.turned = false;
     return true;
   }
-  return { moves, start, phase, blade, reach, distance, sample, forecast, advance, opened, punish };
+  return { moves, start, phase, blade, reach, distance, sample, forecast, trace, advance, opened, punish };
 })();
 if (typeof module !== "undefined") module.exports = FrostThreat;

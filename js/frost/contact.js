@@ -332,7 +332,24 @@ FrostFX.contact = (() => {
     }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return FrostFX.hostile.finish(view, p);
-    if (type === "collision" || type === "obstacle" || type === "groundStrike")
+    if (type === "bind") {
+      const point = FrostFX.surface.crossing(view, p) ?? p.point;
+      p = {
+        ...p,
+        point,
+        source: type,
+        x: point.x,
+        z: point.z,
+        star: -1,
+        school: 0,
+        n: 42 + p.arm,
+        caught: { strong: true },
+        material: point.material,
+        heavy: true,
+      };
+      if (view.pc?.numbers !== 2)
+        view.text.push({ x: p.e.x, z: p.e.z, t: 0, side: -14, s: "交锋", c: "#ffe9a2", title: true });
+    } else if (type === "collision" || type === "obstacle" || type === "groundStrike")
       p = { ...p, source: type, star: -1, school: 0, n: Math.round(p.speed * 11), bump: true };
     else if (type !== "contact") return;
     burst(view, p);

@@ -14,7 +14,8 @@ const root = path.resolve(__dirname, "../..");
 const dir = path.join(root, "artifacts/frost/desktop");
 const file = path.join(root, "dist/FrostHarbor.html");
 async function play() {
-  const casting = process.argv.includes("--casting");
+  const duel = process.argv.includes("--duel");
+  const casting = duel || process.argv.includes("--casting");
   const g = casting
       ? new F.World(F.initial(Date.now()))
       : process.argv.includes("--delve")
@@ -161,6 +162,7 @@ async function play() {
         original,
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
+    if (duel) return await require("./duel").lesson({ page, ready, enter, check, save, loc });
     if (casting) return await require("./casting").casting({ page, ready, enter, press, save, errors, dir });
     if (process.argv.includes("--loom"))
       return await require("./loom").loom({ page, ready, enter, press, save, errors, check, loc });

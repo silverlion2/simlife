@@ -229,6 +229,7 @@ const FrostImpact = (() => {
       if (unit.reaction.life <= 0) unit.reaction = null;
     }
     if (unit.opening > 0) unit.opening = Math.max(0, unit.opening - dt);
+    if (unit.turned && !unit.opening) unit.turned = false;
     if (unit.breach > 0) unit.breach = Math.max(0, unit.breach - dt);
     if (unit.strainDelay > 0) unit.strainDelay -= dt;
     else if (unit.strain) unit.strain = Math.max(0, unit.strain - dt * limit(unit) * 0.225);
@@ -254,6 +255,7 @@ const FrostImpact = (() => {
   }
   function prepare(g, e) {
     e.opening = 0;
+    e.turned = false;
     e.wind =
       e.kind === 1 ? { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 } : threat.start(g, e);
     g.emit("readyStrike", e);

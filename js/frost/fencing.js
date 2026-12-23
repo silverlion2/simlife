@@ -527,6 +527,35 @@ const FrostFencing = (() => {
       return false;
     });
   }
+  // A hint is a read-only query against the same angle and timing the
+  // next basic attack would use. Never schedule an automatic attack here.
+  function intercept(g) {
+    const h = g.h,
+      id = weapon(g.s),
+      a = g.art;
+    if (
+      g.town ||
+      g.result ||
+      B.ranged(id) ||
+      h.cd[0] > 0 ||
+      h.dash > 0 ||
+      a.guard ||
+      a.assault ||
+      a.released > 0.242 ||
+      a.held ||
+      channel.occupied(g) ||
+      g.skillCost(0) > h.mp
+    )
+      return null;
+    const e = g.opponent;
+    if (!e) return null;
+    const reach = g.zone === 3 ? T.lock(id) + 1.01 : T.lock(id);
+    if (dist(h, e) > reach || !B.line(g, h, e)) return null;
+    const combo = g.combo > 0 ? (h.combo + 1) % 3 : 0;
+    const c = melee.timeline(id, combo, g.cooldown(0), g.s.discipline.path[0] === 2);
+    const duel = typeof module !== "undefined" ? require("./duel") : FrostDuel;
+    return duel.predict(g, { ...c, angle: angle(h, e) })?.enemy ?? null;
+  }
   const drills = [
     ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
@@ -534,12 +563,14 @@ const FrostFencing = (() => {
     ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
     ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
+    ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
   ];
   function practice(g, zone, mode, restart = false) {
     if (
       (!g.town && !(restart && g.practice)) ||
       !ok(zone, 2) ||
-      !ok(mode, 5) ||
+      !ok(mode, drills.length - 1) ||
+      (mode === 6 && B.ranged(weapon(g.s))) ||
       g.result ||
       (zone > 0 && !g.s.wins[zone - 1]) ||
       (mode === 3 && !g.s.wins[zone])
@@ -547,12 +578,13 @@ const FrostFencing = (() => {
       return false;
     g.home();
     g.zone = zone;
-    g.practice = { mode, started: -1, downs: 0, resets: 0 };
+    g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 };
     g.wave = mode === 3 ? 2 : 0;
     g.spawn();
     g.intro = 0.67;
     g.h.z = 2.55;
     g.h.angle = Math.PI;
+    if (mode === 6) Object.assign(g.h, { x: -0.746, z: 0.149, angle: Math.atan2(1.492, -0.298) });
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
     const layout = [
@@ -572,6 +604,7 @@ const FrostFencing = (() => {
         [0, 0.204, 0.083],
         [1, -0.396, -0.743],
       ],
+      [[0, 0.746, -0.149]],
     ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
@@ -589,6 +622,7 @@ const FrostFencing = (() => {
         max: 250000,
       };
     });
+    if (mode === 6) Object.assign(g.enemies[0], { cool: 0.342, elite: 0 });
     g.ration = g.s.civic.packed;
     g.provisionShip();
     g.combatStats = null;
@@ -607,6 +641,7 @@ const FrostFencing = (() => {
   }
   return {
     practice,
+    intercept,
     drills,
     score,
     initial,

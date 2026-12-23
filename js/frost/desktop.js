@@ -186,43 +186,48 @@ const FrostPC = (() => {
     el.querySelector("b").textContent = affix + name + imprint;
     el.querySelector("span").textContent = t.hp + " / " + t.max;
     const ice = FrostConditions.ice(t);
-    const detail = t.shield
-      ? "结界保护"
-      : vulnerable
-        ? "破防 +23%　" + t.breach.toFixed(1) + " 秒"
-        : ice > 0
-          ? "冻结　" + ice.toFixed(1) + " 秒"
-          : t.stun > 0
-            ? "失衡　" + t.stun.toFixed(1) + " 秒"
-            : t.order
-              ? FrostHollows.titles[t.order.id] + "　" + t.order.t.toFixed(2) + " 秒"
-              : t.sweep
-                ? "横镰 · 挥击中"
-                : t.rush
-                  ? FrostHollows.titles[t.rush.o.id] + " · 冲刺中"
-                  : t.deep != null && t.cast
-                    ? FrostWreck.castNames[t.cast.id] + "　" + t.cast.t.toFixed(2) + " 秒"
-                    : t.aim
-                      ? FrostBastion.moves[t.aim.kind] + " " + t.aim.t.toFixed(1) + " 秒"
-                      : t.lured > 0
-                        ? "挑衅 " + t.lured.toFixed(1) + " 秒"
-                        : t.hunt
-                          ? FrostWild.beasts[t.creature - 1].skill +
-                            (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
-                          : threat
-                            ? (threat.ranged ? "飞弹" : threat.move?.name || "近战") +
-                              "　" +
-                              threat.t.toFixed(2) +
-                              " 秒"
-                            : t.opening > 0
-                              ? "空门 +32%　" + t.opening.toFixed(2) + " 秒"
-                              : t.mark > 0
-                                ? "雷印　" + t.mark.toFixed(1) + " 秒"
-                                : t.scorch
-                                  ? "灼烧中"
-                                  : armor
-                                    ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
-                                    : "打碎钟摆";
+    const readyToBind = threat?.move && FrostFencing.intercept(g) === t;
+    const detail = readyToBind
+      ? "交锋　按 " + hot(p, 0)
+      : t.opening > 0 && t.turned
+        ? "追斩 +82%　" + t.opening.toFixed(2) + " 秒"
+        : t.shield
+          ? "结界保护"
+          : vulnerable
+            ? "破防 +23%　" + t.breach.toFixed(1) + " 秒"
+            : ice > 0
+              ? "冻结　" + ice.toFixed(1) + " 秒"
+              : t.stun > 0
+                ? "失衡　" + t.stun.toFixed(1) + " 秒"
+                : t.order
+                  ? FrostHollows.titles[t.order.id] + "　" + t.order.t.toFixed(2) + " 秒"
+                  : t.sweep
+                    ? "横镰 · 挥击中"
+                    : t.rush
+                      ? FrostHollows.titles[t.rush.o.id] + " · 冲刺中"
+                      : t.deep != null && t.cast
+                        ? FrostWreck.castNames[t.cast.id] + "　" + t.cast.t.toFixed(2) + " 秒"
+                        : t.aim
+                          ? FrostBastion.moves[t.aim.kind] + " " + t.aim.t.toFixed(1) + " 秒"
+                          : t.lured > 0
+                            ? "挑衅 " + t.lured.toFixed(1) + " 秒"
+                            : t.hunt
+                              ? FrostWild.beasts[t.creature - 1].skill +
+                                (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
+                              : threat
+                                ? (threat.ranged ? "飞弹" : threat.move?.name || "近战") +
+                                  "　" +
+                                  threat.t.toFixed(2) +
+                                  " 秒"
+                                : t.opening > 0
+                                  ? "空门 +32%　" + t.opening.toFixed(2) + " 秒"
+                                  : t.mark > 0
+                                    ? "雷印　" + t.mark.toFixed(1) + " 秒"
+                                    : t.scorch
+                                      ? "灼烧中"
+                                      : armor
+                                        ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                                        : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
     const T = FrostTechniques,
       id = FrostFencing.weapon(g.s);

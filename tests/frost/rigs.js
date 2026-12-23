@@ -1643,6 +1643,236 @@ async function render() {
     totals.maxErrorMM = Number((maximum * 1000).toFixed(3));
   }
   await checkInterception();
+  function checkEngage() {
+    const keys = [
+        [161, 174, 201, 202, 173],
+        [202, 217, 234, 251, 209],
+        [134, 145, 165, 168, 138],
+      ],
+      hooks = [0, 1, 2, 5, 6];
+    let count = 0,
+      frames = 0,
+      grips = 0,
+      largest = 0,
+      peak = 0,
+      heel = 100,
+      eddy = 100,
+      flat = 100;
+
+    const main = new T.Vector3(),
+      rear = main.clone(),
+      aim = main.clone(),
+      m = new T.Matrix4();
+    for (let i = 0; i < hooks.length; i++) {
+      const id = hooks[i];
+      for (let zone = 0; zone < 3; zone++) {
+        const s = Frost.initial(10);
+        s.equip[0] = FrostArsenal.styled(s.equip[0], id, 1, 4);
+        s.equip[9] = FrostArsenal.styled(s.equip[9], zone, 1, 4);
+        s.wins = [1, 1, 1];
+        const hero = Art.warrior(-1, -1, s.equip),
+          foe = Art.warrior(0, zone, [], false, null, { elite: 0 });
+        scene.add(hero, foe);
+        const front = hero.userData.hilt;
+        const edge = hero.userData.hitSurface.parts.filter((p) => p.joint === front);
+        const upper = front.parent.parent.parent;
+        for (const offset of [-5, 0, 6]) {
+          let clash = null;
+          const g = new Frost.World(
+            s,
+            (evt, p) => {
+              if (evt === "bind") clash = p;
+            },
+            () => 0.5,
+          );
+          ensure(FrostFencing.practice(g, zone, 2), "practice");
+          g.intro = 0;
+          const e = g.enemies[0],
+            h = g.h;
+          g.enemies = [e];
+          const yaw = offset * 0.42;
+          const d = 1.293;
+          Object.assign(h, { x: -1, z: 0.237, angle: yaw });
+          Object.assign(e, {
+            x: h.x + d * Math.sin(yaw),
+            z: h.z + d * Math.cos(yaw),
+            angle: yaw + Math.PI,
+            elite: 0,
+            kind: 0,
+            cool: 0,
+            stun: 0,
+          });
+          FrostImpact.prepare(g, e);
+          e.wind.t = (keys[zone][i] + offset) * 0.001;
+          const view = { game: g, hero, units: new Map([[e, foe]]), fx: [], quality: "fast", t: 2 };
+          g.use(0);
+          const c = g.art.cut;
+          ensure(c.crossing, "no window " + [id, zone, offset]);
+          for (let n = 0; n < 78; n++) {
+            view.t = 2 + n / 180;
+            if (!clash) g.step(1 / 180);
+            else c.age += 1 / 180;
+            if (c.age >= c.life) break;
+            if (clash && !foe.userData.bind?.crossed) {
+              const q = FrostFX.surface.crossing(view, clash);
+              ensure(q, "no fitted surface " + [id, zone, offset]);
+              foe.userData.pose(e, view.t);
+              const data = foe.userData,
+                lock = data.bind;
+              ensure(lock?.solution, "no fitted foe " + [id, zone, offset]);
+              const tip = data.hilt.localToWorld(lock.solution.edge.clone());
+              const gap = tip.distanceTo(lock.hit);
+              const drift = lock.hit.distanceTo(aim.copy(clash.point));
+              largest = Math.max(largest, gap);
+              peak = Math.max(peak, drift);
+              ensure(
+                gap < 0.001 && drift < 0.151,
+                "physical edge lost the stop " + [id, zone, offset, gap, drift],
+              );
+              count++;
+            }
+            hero.userData.pose(FrostFencing.pose(g), view.t);
+            main.set(0, 0, 0).applyMatrix4(front.matrixWorld);
+            m.copy(upper.matrixWorld).invert().multiply(front.matrixWorld);
+            for (const part of edge)
+              for (let j = 0; j < part.p.length; j += 15) {
+                aim.fromArray(part.p, j).applyMatrix4(m);
+                if (aim.y > 1.71) eddy = Math.min(eddy, Math.hypot(aim.x, aim.y - 2.013, aim.z));
+                if (aim.y > 1.13 && aim.y <= 1.71) flat = Math.min(flat, Math.hypot(aim.x, aim.z));
+              }
+            if (id === 5) {
+              rear.set(0, -0.428, 0).applyMatrix4(hero.userData.buckler.parent.matrixWorld);
+              front.worldToLocal(rear);
+              const error = Math.hypot(rear.x, rear.z);
+              ensure(error < 0.0001, "axe shaft left hand " + [id, zone, offset, n, rear.y, error]);
+              grips++;
+            }
+            heel = Math.min(heel, Art.motion.support(edge));
+            frames++;
+          }
+          foe.userData.bind = null;
+          FrostFX.wear.clear(hero);
+        }
+        draw();
+        Art.release(hero);
+        Art.release(foe);
+      }
+    }
+    ensure(count === 45 && grips > 530, "missing live contacts or second hand");
+    ensure(
+      heel > 0.048 && eddy > 0.29 && flat > 0.27,
+      "crossguard inside floor, helm or coat " + [heel, eddy, flat],
+    );
+    const mm = (n) => Number((n * 1000).toFixed(2));
+    totals.engage = {
+      count,
+      frames,
+      grips,
+      gap: mm(largest),
+      adjustment: mm(peak),
+      clearance: [heel, eddy, flat].map(mm),
+    };
+  }
+  checkEngage();
+  async function checkCrossSound() {
+    for (const arm of [0, 1, 2, 5, 6]) {
+      const ctx = new OfflineAudioContext(2, 21024, 32000);
+      const sign = arm % 2 ? 1 : -1;
+      const music = FrostMusic.create(ctx);
+      music.cross(
+        {
+          arm,
+          style: arm % 3,
+          angle: 0.21,
+          force: 1.51,
+          point: { arm, material: arm === 5 ? "wood" : "plate" },
+        },
+        sign * 0.627,
+      );
+      const clip = await ctx.startRendering();
+      const [left, right] = [0, 1].map((i) => {
+        const row = clip.getChannelData(i);
+        let peak = 0,
+          power = 0;
+        for (const n of row) {
+          power += n * n;
+          peak = Math.max(peak, Math.abs(n));
+        }
+        ensure(peak < 0.939 && peak > 0.006, "clipped or silent blade " + [arm, i, peak]);
+        return Math.sqrt(power / row.length);
+      });
+      ensure(
+        sign > 0 ? right > left * 1.5 : left > right * 1.5,
+        "clash sound on wrong side " + [arm, left, right],
+      );
+    }
+  }
+  await checkCrossSound();
+  function checkReadyPositions() {
+    const point = new T.Vector3();
+    let clearance = 10,
+      inner = 10,
+      positions = 0;
+    const body = (art) => art.userData.hitSurface.parts.filter((p) => p.joint === art.userData.hilt);
+    const minDist = (parts, x, z) => {
+      let gap = 9,
+        torso = 9;
+      for (const part of parts) {
+        const o = part.joint.matrixWorld;
+        for (let k = 0; k < part.p.length; k += 3) {
+          point.fromArray(part.p, k).applyMatrix4(o);
+          if (point.y < 0.54 || point.y > 2.122) continue;
+          gap = Math.min(gap, (point.x - x) ** 2 + (point.z - z) ** 2);
+          if (point.y < 1.81 && point.y > 1.1) torso = Math.min(torso, point.x ** 2 + point.z ** 2);
+        }
+      }
+      return [Math.sqrt(gap), Math.sqrt(torso)];
+    };
+    for (const id of [0, 1, 2, 3, 4, 5, 6]) {
+      const s = Frost.initial(1);
+      s.equip[0] = FrostArsenal.styled(s.equip[0], id, id % 4);
+      const hero = Art.warrior(-1, -1, s.equip);
+      const steel = body(hero);
+      if (id === 6)
+        steel.push(
+          ...hero.userData.hitSurface.parts.filter(
+            (p) =>
+              p.joint.parent === hero.userData.buckler.parent &&
+              p.joint !== hero.userData.buckler &&
+              p.joint.position.y < -0.416,
+          ),
+        );
+
+      for (const space of [1.12, 1.32, 1.58, 1.81, 2.11, 2.51]) {
+        const u = { ...unit, x: 0, z: 0, angle: 0 },
+          e = { ...unit, kind: 0 };
+        const g = { h: u, enemies: [e] };
+
+        for (let j = 0; j <= 90; j++) {
+          const yaw = ((j - 45) * Math.PI) / 45;
+          e.x = space * Math.sin(yaw);
+          e.z = space * Math.cos(yaw);
+          hero.userData.pose(u, j * 0.0181, g);
+          const [d, q] = minDist(steel, e.x, e.z);
+          ensure(d > 0.4 && q > 0.269, "crowded ready stance " + [id, space, yaw, d, q]);
+          clearance = Math.min(clearance, d);
+          inner = Math.min(inner, q);
+          if (id === 5) {
+            const rear = point.set(0, -0.428, 0).applyMatrix4(hero.userData.buckler.parent.matrixWorld);
+            hero.userData.hilt.worldToLocal(rear);
+            ensure(
+              Math.hypot(rear.x, rear.z) < 0.0001 && rear.y < -0.271 && rear.y > -0.965,
+              "pole grip lost " + [space, yaw, rear.toArray()],
+            );
+          }
+          positions++;
+        }
+      }
+      Art.release(hero);
+    }
+    totals.ready = { positions, clearance: Math.round(clearance * 1000), inner: Math.round(inner * 1000) };
+  }
+  checkReadyPositions();
   function checkEquipment() {
     let exercised = 0;
     // Run the true bound shell of every hero rig and each 3x3 guard

@@ -2266,7 +2266,7 @@ Art.warrior = (() => {
     let lastStep = 0,
       run = 0,
       clock = 0;
-    actor.userData.pose = (unit, t) => {
+    actor.userData.pose = (unit, t, world) => {
       const stride = unit.walk !== lastStep && unit.walk !== 0;
       const dt = Math.min(0.12, t - clock);
       clock = t;
@@ -2367,16 +2367,21 @@ Art.warrior = (() => {
           );
         }
       }
-      if (longarms) longarms(unit, t, run, step, legs, body, head);
-      else if (hero && (unit.cut || unit.showCut)) {
+      const crossing = hero && unit.cut?.crossing;
+      if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
+      if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin);
+      if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
         const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
         if (!unit.cut) cut.age = progress * cut.life;
         Art.longarms.cut(cut, upper, arms, legs, body, head);
-      } else if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
+      } else if (!longarms && !studio && !crossing) Art.motion.arc(unit, upper, arms[0], p, progress);
       const surge = spell
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
+      const fixedGrip = !!actor.userData.bind?.crossed;
+      if (fixedGrip) soles?.place(unit);
+      if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
       cape.userData.fly(
         t,
@@ -2413,15 +2418,15 @@ Art.warrior = (() => {
           }
         }
       }
-      if (gait && !unit.cut && !unit.action) {
+      if (gait && !unit.cut && !unit.action && !fixedGrip) {
         // Let a hard stop catch the chest a moment after the heel.
         upper.rotation.x += gait.lean + 0.386 * gait.compression;
         upper.rotation.z += gait.bank;
         head.rotation.x -= 0.31 * gait.lean;
         head.rotation.z -= 0.453 * gait.bank;
       }
-      soles?.place(unit);
-      if (p.pole && !unit.fall && !studio) Art.polearms.setEdge(unit.cut, upper, arms);
+      if (!fixedGrip) soles?.place(unit);
+      if (p.pole && !unit.fall && !studio && !crossing) Art.polearms.setEdge(unit.cut, upper, arms);
       if (!studio) skirt(actor, upper, legs, unit, t, run);
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.

@@ -256,5 +256,102 @@ Art.bindSteel = (() => {
     arm.lower.quaternion.slerp(oldLower, 1 - w);
     arm.weapon.quaternion.slerp(oldHilt, 1 - w);
   }
-  return { intercept, approach, resolve, finish };
+  const saved = [0, 1].map(() => ({
+    shoulder: q(),
+    elbow: q(),
+    hand: q(),
+    wrist: v(),
+    local: q(),
+    palm: v(),
+  }));
+  const hold = v(),
+    tilted = v(),
+    fore = v(),
+    arc = q(),
+    hGrip = v(),
+    hFist = v();
+  const down = v().set(0, -1, 0);
+  // One-handed arms roll the blade across the cut. A two-handed weapon
+  // catches with the steel collar of the shaft between both palms.
+  function receive(c, upper, arms, legs, body, head) {
+    const r = FrostDuel.pose(c);
+    if (!r.blend) return;
+    const pole = c.id === 5,
+      pair = c.id === 6;
+    const high = r.high,
+      b = r.blend;
+    // Preserve the old wrist and blade basis before rotating the torso.
+    for (let i = 0; i < 2; i++) {
+      const s = saved[i],
+        a = arms[i];
+      s.shoulder.copy(a.upper.quaternion);
+      s.elbow.copy(a.lower.quaternion);
+      arc.copy(upper.quaternion).multiply(s.shoulder);
+      s.wrist.copy(a.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
+      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), 0.416);
+      arc.multiply(s.elbow);
+      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), 0.428);
+      s.hand.copy(arc).multiply(a.weapon.quaternion);
+    }
+    const lean = high ? -0.035 : 0.017;
+    body.position.y -= b * (high ? 0.013 : 0.089 + r.kick * 0.15);
+    legs[0].thigh.rotation.x -= 0.461 * b;
+    legs[0].shin.rotation.x += 0.513 * b;
+    legs[1].thigh.rotation.x -= 0.14 * b;
+    legs[1].shin.rotation.x += 0.25 * b;
+    upper.rotation.x += (lean - upper.rotation.x) * b;
+    upper.rotation.y += ((pole ? 0.025 : high ? 0.092 : 0.157) - upper.rotation.y) * b;
+    upper.rotation.z += ((high ? -0.104 : 0.043) - upper.rotation.z) * b;
+    upper.position.z += ((high ? 0.037 : -0.019) - upper.position.z) * b;
+    head.rotation.x -= (lean + 0.088) * b;
+    head.rotation.y -= 0.187 * b;
+    if (!pole && !pair) {
+      // Keep the shield away from the haft and the short backswing.
+      arms[1].upper.rotation.z += 0.434 * b;
+      arms[1].lower.rotation.x += 0.349 * b;
+      arms[1].weapon.rotation.x -= 0.713 * b;
+      arms[1].weapon.rotation.y += 0.956 * b;
+    }
+    Y.set(r.dx, r.dy, r.dz).normalize();
+    // Present the flat of the sword without driving the long crossguard
+    // into the cuirass. The shorter axe and hammer guards turn edge-on.
+    X.set(0, high ? 1 : c.id === 0 ? 0.932 : 0.142, high ? 0.183 : c.id === 0 ? 0.365 : 1);
+    Z.crossVectors(X, Y).normalize();
+    X.crossVectors(Y, Z);
+    orient.setFromRotationMatrix(m.makeBasis(X, Y, Z));
+    hGrip.set(r.x, r.y - body.position.y, r.z);
+    if (pole) hFist.copy(hGrip).addScaledVector(Y, -0.607);
+    else if (pair) hFist.set(0.631, high ? 1.273 : 1.139, 0.397);
+    for (let i = 0; i < (pole || pair ? 2 : 1); i++) {
+      const a = arms[i],
+        s = saved[i];
+      desired.copy(i ? hFist : hGrip);
+      if (pole) desired.lerp(s.wrist, 1 - b);
+      guide.set(i ? 1.34 : -1.34, high ? -0.468 : -0.851, -0.789);
+      Art.longarms.grasp(a, upper, desired, guide, s.palm, s.local);
+      if (!pole) {
+        a.upper.quaternion.slerp(s.shoulder, 1 - b);
+        a.lower.quaternion.slerp(s.elbow, 1 - b);
+        arc.copy(upper.quaternion).multiply(a.upper.quaternion).multiply(a.lower.quaternion).invert();
+        swing.copy(i ? hand.setFromUnitVectors(up, fore.set(0.553, 0.319, 0.772).normalize()) : orient);
+        fore.copy(up).applyQuaternion(s.hand);
+        hold.copy(up).applyQuaternion(swing);
+        fore.lerp(hold, b);
+        fore.z += 1.673 * b * (1 - b);
+        fore.normalize();
+        swing.slerp(s.hand, 1 - b);
+        hold.copy(up).applyQuaternion(swing);
+        swing.premultiply(hand.setFromUnitVectors(hold, fore));
+        a.weapon.quaternion.copy(arc).multiply(swing);
+      }
+    }
+    if (pole) {
+      tilted.subVectors(saved[0].palm, saved[1].palm).normalize();
+      orient.slerp(saved[0].hand, 1 - b);
+      fore.copy(up).applyQuaternion(orient);
+      orient.premultiply(hand.setFromUnitVectors(fore, tilted));
+      for (let i = 0; i < 2; i++) arms[i].weapon.quaternion.copy(saved[i].local).multiply(orient);
+    }
+  }
+  return { intercept, approach, resolve, finish, receive };
 })();

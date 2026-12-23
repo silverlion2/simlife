@@ -3,6 +3,7 @@
 // cutting edge crosses the centre line. The renderer also samples between
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
+  const D = typeof module !== "undefined" ? require("./duel") : FrostDuel;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const feet = typeof module !== "undefined" ? require("./footwork") : FrostFootwork;
@@ -48,7 +49,9 @@ const FrostMelee = (() => {
       power: power * (motion.wide ? 0.9 : 1),
       taken: new Set(),
       crossed: false,
+      crossing: /** @type {any} */ (null),
     };
+    cut.crossing = D.predict(g, cut);
     g.art.cut = cut;
     h.swing = cut.life;
     g.emit("backswing", cut);
@@ -256,6 +259,7 @@ const FrostMelee = (() => {
     const h = g.h,
       from = c.age;
     c.age += dt;
+    if (D.step(g, c, from, dt)) return;
     if (c.age < c.wind + c.half) h.angle = c.angle;
     if (T.uses(c.id)) T.basic(g, c, from, strike);
     else if (from < c.wind + c.half && c.age >= c.wind - c.half) {

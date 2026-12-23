@@ -413,6 +413,14 @@
         music?.strike([4, 2, 3][p.creature - 1]);
         if (p.creature === 2) note(92, 33, 0.531, "triangle", 0.194);
         break;
+      case "bind": {
+        if (s.sound && audio) {
+          const m = view?.camera.matrixWorld.elements;
+          const pan = m ? (m[0] * Math.sin(p.angle) + m[2] * Math.cos(p.angle)) * 0.657 : 0;
+          music.cross(p, pan);
+        }
+        break;
+      }
       case "deflect": {
         if (s.sound && audio) {
           const m = view?.camera.matrixWorld.elements;
@@ -2221,6 +2229,9 @@
       case "practiceStart":
         if (D.practice(game, school.zone, school.mode)) changeScene();
         return;
+      case "duelTempo":
+        if (game.practice?.mode === 6) game.practice.slow = !game.practice.slow;
+        return;
       case "practiceReset":
         if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
         return;
@@ -2611,7 +2622,7 @@
     }
     if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
     FrostCanalChart.hud(game, $, hot);
-    FrostSchool.update(game, $, hot(7));
+    FrostSchool.update(game, $, hot(7), hot(0));
     PC.target(game, pc, $("#focusFoe"));
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
@@ -3360,8 +3371,9 @@
         if (remaining <= 0) break;
         if (keys.has("KeyJ") || held === 0) cast(0);
         const step = Math.min(0.025, remaining);
-        game.step(step);
-        actionTime += step;
+        const sim = step * FrostSchool.tempo(game);
+        game.step(sim);
+        actionTime += sim;
         remaining -= step;
       }
       if (game.result && view.aftermath >= 1.22) show("result");

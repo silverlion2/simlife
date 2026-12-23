@@ -198,6 +198,9 @@ const Frost = (() => {
     quenches: 0,
     conducted: 0,
     openings: 0,
+    binds: 0,
+    slips: 0,
+    returns: 0,
     counters: 0,
     chips: 0,
     bursts: [0, 0, 0, 0],
@@ -1439,12 +1442,13 @@ const Frost = (() => {
       const crit = source !== "scorch" && this.random() < stats.crit;
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
       const state = temper.strike(this, e, source);
+      const turned = e.turned && e.opening > 0;
       const exposed = threat.punish(e, source);
       const pursuit = talismans.follow(this, e, source);
       const raw =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
         (1 + (state?.power || 0) / 100) *
-        (exposed ? 1.32 : 1) *
+        (exposed ? (turned ? 1.82 : 1.32) : 1) *
         (1 + (pursuit?.bonus || 0) * 0.01);
       const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
@@ -1515,7 +1519,8 @@ const Frost = (() => {
         n,
         crit,
         school,
-        strain * (exposed ? 1.611 : 1) * (pursuit && !pursuit.pressure ? 2 : 1) + (pulse?.id === 0 ? 2.4 : 0),
+        strain * (exposed ? (turned ? 2.15 : 1.611) : 1) * (pursuit && !pursuit.pressure ? 2 : 1) +
+          (pulse?.id === 0 ? 2.4 : 0),
         stroke,
         pulse?.id ?? -1,
         pass,
@@ -1523,9 +1528,10 @@ const Frost = (() => {
         pursuit?.pressure || 0,
       );
       if (exposed) {
+        if (turned) this.tally.returns++;
         this.tally.counters++;
         talismans.dodge(this);
-        this.emit("punish", { x: e.x, z: e.z, damage: dealt });
+        this.emit("punish", { x: e.x, z: e.z, damage: dealt, turned });
       }
       if (state?.shock) this.tally.quenches++;
       if (state?.power) this.tally.conducted++;

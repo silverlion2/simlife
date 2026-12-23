@@ -605,6 +605,7 @@ FrostFX.blades = (() => {
       case "halberdTip":
         return tipSpark(v, p);
       case "backswing":
+        if (p.crossing) return;
         return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);

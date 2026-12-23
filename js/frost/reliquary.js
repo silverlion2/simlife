@@ -264,10 +264,10 @@ const FrostReliquary = (() => {
     const { id, tier, form } = look(g.s, u),
       site = R.sites[id];
     const intro = [
-      "灯焰穿过铜肋，鹿角护住灯芯。侧移躲过敌方挥击，趁破绽尚在用武器还击。也可按 Shift 迎着攻击闪避。",
+      "灯焰穿过铜肋，鹿角护住灯芯。侧移躲过敌方挥击，趁破绽尚在用武器还击。也可按 <span data-keycap='4'>空格</span> 迎着攻击疾步。",
       "击退的敌人正面撞上障碍物或另一名敌人才能鸣钟。撞击速度至少 3 米每秒，擦边滑过无效。可在 K 的碰撞训练中试验。",
-      "瞄准后按住 Q、E 或 R，蓄力条过半再松开。Q 以自己为中心，E 以落点为中心，R 以第一个目标为中心。",
-      "面对近战或飞弹，在命中前的一瞬按 L 架反。较早举盾只会减伤，背后攻击和地面法术无法触发。",
+      "按住 <span data-keycap='1'>Q</span>、<span data-keycap='2'>E</span> 或 <span data-keycap='3'>R</span>，蓄力过半后释放。雷场以霜旋中心、天陨落点或雷链的首个目标为中心。",
+      "面对近战或飞弹，在命中前的一瞬按 <span data-keycap='6'>Shift</span> 架反。较早举盾只会减伤，背后攻击和地面法术无法触发。",
     ][id];
     const variants = site.procs
       .map(

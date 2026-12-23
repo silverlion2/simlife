@@ -250,6 +250,28 @@ FrostFX.surface = (() => {
     );
   }
   const clashes = new WeakMap();
+  function crossing(view, p) {
+    const hero = view.hero,
+      cut = p.cut;
+    if (!hero || !p.e) return null;
+    const { hilt, hitSurface } = hero.userData;
+    if (!hitSurface) return null;
+    const frame = { ...cut, age: p.record.age };
+    hero.userData.pose({ ...FrostFencing.pose(view.game), cut: frame }, view.t);
+    const blade = (hero.userData.bladeParts ??= hitSurface.parts.filter((o) => o.joint === hilt));
+    const spot = find(hero, { ...p.point, mass: 1 }, blade);
+    if (!spot) return null;
+    const { x, y, z } = spot.world;
+    const point = { ...p.point, x, y, z, facet: true };
+    clashes.set(p.record, point);
+    const actor = view.units.get(p.e);
+    if (actor?.userData.canBind) {
+      const angle = Math.atan2(x - p.e.x, z - p.e.z);
+      actor.userData.bind = { hit: spot.world, angle, caught: true, crossed: true, style: p.style };
+    }
+    attach(view, { source: "bind", heavy: false, force: p.force }, point, hero, spot);
+    return point;
+  }
   function parry(view, p) {
     const actor = view.hero,
       b = p.block;
@@ -479,5 +501,17 @@ FrostFX.surface = (() => {
       material: e.kind === 1 ? "wood" : e.hollow === 0 ? "bronze" : "plate",
     });
   }
-  return { find, fixture, resolve, splinters, fragmentMesh, weapon, disarm, intercept, parry, clashes };
+  return {
+    find,
+    fixture,
+    resolve,
+    splinters,
+    fragmentMesh,
+    weapon,
+    disarm,
+    intercept,
+    parry,
+    crossing,
+    clashes,
+  };
 })();

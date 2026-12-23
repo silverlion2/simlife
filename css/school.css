@@ -234,7 +234,7 @@
 }
 .yard-menu > section {
   display: grid;
-  grid-template-rows: repeat(6, 1fr);
+  grid-template-rows: repeat(7, 1fr);
   gap: 7px;
   flex: auto;
 }
@@ -494,5 +494,66 @@
   }
   #content .yard-grid + p + .maneuvers {
     margin-top: 6px;
+  }
+}
+
+#clashTutor {
+  --beat: #ff9370;
+  margin-top: 7px;
+  border-top: 1px solid #dabe8646;
+  padding-top: 6px;
+  color: var(--beat);
+}
+#clashTutor[data-beat="bind"] {
+  --beat: #ffe39a;
+  background: linear-gradient(90deg, #bd602944, transparent);
+  text-shadow: 0 0 12px #f5a535a9;
+}
+#clashTutor[data-beat="return"] {
+  --beat: #88f3cf;
+}
+#clashTutor span {
+  font: 700 15px/1.48 var(--serif);
+}
+#clashTutor > div {
+  margin: 5px 0;
+  height: 5px;
+  border: 1px solid #95704c;
+  background: #0c0b0f;
+}
+#clashTutor i {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background: var(--beat);
+  box-shadow: 0 0 6px var(--beat);
+}
+#drillScore #clashTutor button {
+  text-align: left;
+  padding: 2px 5px;
+  min-height: 24px;
+  background: #211d1f;
+  border: 1px solid #725431;
+  color: var(--paper);
+  font-size: 13px;
+}
+#drillScore #clashTutor button:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#drillScore:has(#clashTutor:not([hidden])) dl {
+  margin: 6px 0;
+}
+@media (max-height: 647px) {
+  #content .yard-grid + p + .maneuvers {
+    display: none;
+  }
+}
+@media (max-height: 675px) {
+  #drillScore:has(#clashTutor:not([hidden])) {
+    top: 132px;
+  }
+  #drillScore:has(#clashTutor:not([hidden])) dl {
+    padding-block: 4px;
   }
 }
