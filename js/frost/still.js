@@ -57,6 +57,13 @@ const FrostStill = (() => {
               : 1.279 * r;
     p.z = e.z;
     Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
+    if (p.review?.active) {
+      const root = FrostReview.target(view);
+      if (root) {
+        p.x += root.x - e.x;
+        p.z += root.z - e.z;
+      }
+    }
     p.panX = p.panY = 0;
     p.r = r;
     p.roll = 0;
@@ -109,6 +116,7 @@ const FrostStill = (() => {
     $("stillTone").textContent = names[0];
     $("hud").hidden = true;
     $("stillHud").hidden = false;
+    FrostReview.open(view);
     $("game").classList.add("framed");
     $("world").style.cursor = "grab";
     view.ctx.clearRect(0, 0, view.w, view.h);
@@ -126,6 +134,7 @@ const FrostStill = (() => {
     const p = view.frozen;
     if (!p) return;
     release(view);
+    FrostReview.close(view);
     for (const lamp of [p.lamp, p.fill]) {
       lamp.removeFromParent();
       lamp.target.removeFromParent();
@@ -208,6 +217,15 @@ const FrostStill = (() => {
     p.dirty = true;
   }
   const commands = {
+    Space: "play",
+    ArrowLeft: "previous",
+    ArrowRight: "next",
+    ArrowUp: "lastHit",
+    ArrowDown: "nextHit",
+    Home: "first",
+    End: "latest",
+    KeyG: "slower",
+    KeyC: "focus",
     KeyR: "reset",
     KeyL: "lighting",
     KeyH: "hide",
@@ -220,6 +238,7 @@ const FrostStill = (() => {
   };
   function act(view, cmd) {
     const p = view.frozen;
+    if (FrostReview.act(view, cmd)) return;
     if (cmd === "hide") {
       $("stillHud").hidden = p.hidden = !p.hidden;
     } else if (cmd === "lighting") {

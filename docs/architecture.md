@@ -483,3 +483,9 @@ FrostSparks uses the material at the strike to redirect the spray. Its bounded p
 
 ### Tools with offset heads
 Art.haft uses the grip-to-face distance and the reach of the arm to define a cone of attainable shaft directions. It ranks grip positions and twists by clearance of both the knight's armour and the visible defence. It reuses the corner cloud and triangle checks in Art.glance. The grasp, edge and live trail share one tool-space position. Corrections stay in presentation caches and leave damage timing, attack decisions and game randomness unchanged. Guarded, wide and obstructed sweeps retain their existing constraints.
+
+### Contact presentation and training history
+
+FrostCadence bounds wall-clock integration to 180 ms in steps up to 25 ms. World step durations use the drill tempo. Present a physical hit before spending the remaining time on recovery. Consume hit stop once, carry eligible wall time to the next display frame and offset new effect ages by the simulated time preceding their birth.
+
+FrostRewind is transient view state. Only a practice arena records poses. Store joint transforms, cloth, effects, point light, contact facets and revisioned local wear, keeping a rolling lead-in when the last exchange is pinned. Shared queues have 244 pose slots and a 24 MiB sample budget. Actor geometry, shared material resources and JS object overhead are outside that budget. Cap transient effect data per sample. Repose the existing inspection meshes and recreate short-lived effects under a separate group. Restore exact live transforms, material wear and dynamic buffers on return. No replay input reaches the World simulation. Normal saving and background progression remain independent.

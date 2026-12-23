@@ -83,6 +83,8 @@ FrostFX.contact = (() => {
               : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
+    if (!fade) FrostCadence.contact(view, p);
+    if (view.game.practice) FrostRewind.mark(view, p, joint ?? { x, y: lift, z });
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
     const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
     if (

@@ -1695,8 +1695,10 @@
         clearInput();
         last = performance.now();
         hud();
-      } else if (param === "save") photograph();
-      else FrostStill.act(view, param);
+      } else if (param === "save") {
+        FrostReview.pause(view);
+        photograph();
+      } else FrostStill.act(view, param);
       return;
     }
     if (view.frozen) return;
@@ -2725,6 +2727,12 @@
           Math.max(0, boss.star.until - game.time).toFixed(1) +
           "s";
     }
+    const stillButton = $("#stillButton");
+    if (stillButton.dataset.review !== String(!!game.practice)) {
+      stillButton.dataset.review = String(!!game.practice);
+      stillButton.querySelector("b").textContent = game.practice ? "回看" : "定格";
+      stillButton.title = game.practice ? "回看上次交锋　F3　空格播放　方向键逐帧" : "定格拍照　F3";
+    }
     if (game.practice) {
       region = "演武场";
       info =
@@ -3177,6 +3185,11 @@
         return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
+        if (view.frozen?.review && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+          e.preventDefault();
+          act("still:" + FrostStill.commands[e.code]);
+          return;
+        }
         if (!screen && (e.code === "Space" || (view.stroll && walk.includes(e.code)))) e.preventDefault();
         return;
       }
@@ -3462,6 +3475,12 @@
   }
   let stopped = false;
   const transition = $("#transition");
+  function combatStep(step) {
+    if (keys.has("KeyJ") || held === 0) cast(0);
+    const sim = step * FrostSchool.tempo(game);
+    game.step(sim);
+    return sim;
+  }
   function frame(now) {
     if (stopped) return;
     // Some browsers deliver throttled animation frames while hidden.
@@ -3493,6 +3512,7 @@
     last = now;
     game.advance(Date.now());
     if (view.frozen) {
+      FrostReview.advance(view, dt);
       FrostStill.draw(view);
       if (now - saved > 5000) {
         save();
@@ -3503,22 +3523,9 @@
     }
     let actionTime = dt;
     if (!screen && !view.build) {
-      let remaining = dt;
-      actionTime = 0;
       if (view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
-      while (remaining > 0) {
-        // A hit in the middle of a long frame must stop the next substep.
-        // Keep the renderer on the impact pose until the pause ends.
-        remaining = view.consume(remaining);
-        if (remaining <= 0) break;
-        if (keys.has("KeyJ") || held === 0) cast(0);
-        const step = Math.min(0.025, remaining);
-        const sim = step * FrostSchool.tempo(game);
-        game.step(sim);
-        actionTime += sim;
-        remaining -= step;
-      }
+      actionTime = FrostCadence.run(view, dt, combatStep);
       if (game.result && view.aftermath >= 1.22) show("result");
     }
     if (!screen) {

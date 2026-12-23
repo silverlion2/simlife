@@ -30,6 +30,7 @@ async function lesson({ page, ready, enter, save, check, errors }) {
   assert.equal(partial.filter((v) => v.includes("100")).length, 1);
   assert(!partial.some((v) => v.includes("缺口")));
   await check("armor-first");
+  await require("./review").inspect({ page, ready, check, enter, errors });
   await page.keyboard.down("j");
   try {
     await page.waitForFunction(

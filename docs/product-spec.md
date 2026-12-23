@@ -462,3 +462,7 @@ Metal impacts scatter from the visible face. An incandescent filing briefly brig
 
 ### Striking faces and constrained recovery
 On normal single-target swings the player should see the leading face of a hammer or the appropriate side of a double axe meet the exposed armour. The return cut uses the opposite edge. A strike that breaks a fastening lands on the visible plate before it falls. A stagger should let the body recoil before folding at the waist.
+
+### Inspect the last exchange
+
+Use F3 in a drill to freeze and inspect up to four seconds of motion. Holding fire retains the last contact with its follow-through. The next attack brings its own lead-in. Changing the encounter or equipped model clears the take. Choose an impact, focus the actual contact with C and press again for the other side. Use Space to play or pause, G for speed, the arrows for poses and contacts, Home for the first pose, End for the live pose, and Esc to resume. Keep all photo tools available. Inspection never awards items or advances 3D gameplay. Port production and the side expedition continue. Outside training, F3 remains a single-pose photo mode.

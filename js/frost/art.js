@@ -1055,9 +1055,13 @@ const Art = (() => {
     actor.add(draw);
     const inv = new T.Matrix4(),
       joint = new T.Matrix4();
-    return () => {
-      if (reduced) Art.contours.choose(draw, Art.detail);
-      if (!skin?.shader && Art.software && !studio) {
+    // Photo review restores recorded joints. It must not advance the
+    // controller, choose a combat LOD or replace the inspection material.
+    actor.userData.hitSurface.repose = (coating) => bake(true, coating);
+    return () => bake(false);
+    function bake(review, coating) {
+      if (!review && reduced) Art.contours.choose(draw, Art.detail);
+      if (!review && !skin?.shader && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
         draw.material = high ? lightRoom.select(draw, tempered) : polished;
       }
@@ -1085,7 +1089,7 @@ const Art = (() => {
       const data = actor.userData.hitSurface;
       if (data.wear) FrostFX.wear.follow(data.wear, x);
       const pulse = actor.userData.lightPulse || 0;
-      const film = actor.userData.cinders;
+      const film = review ? coating : actor.userData.cinders;
       const temperature = film?.strength || 0;
       if (
         pulse !== lastPulse ||
@@ -1137,7 +1141,7 @@ const Art = (() => {
         previous = film;
       }
       pos.needsUpdate = nor.needsUpdate = true;
-    };
+    }
   }
   // Rest-coordinate engraving, chainmail and metal highlights can be
   // enabled for a stopped pose without advancing the motion a second time.

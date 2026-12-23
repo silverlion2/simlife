@@ -1,0 +1,469 @@
+"use strict";
+// Short, local motion history for a single training encounter. No World
+// objects are cloned or stepped here. A pose contains transforms, not a
+// framebuffer, so even a stopped impact can be examined from behind.
+const FrostRewind = (() => {
+  const T = Art.T;
+  const horizon = 4,
+    frames = 244,
+    framePeriod = 1 / 60;
+  const byteLimit = 24 * 1024 * 1024,
+    maxFX = 152 * 1024;
+  const stride = 11;
+  function fittings(actor) {
+    const { cinders, binding, rime, trace } = actor.userData;
+    return [cinders?.jets, rime?.shell, rime?.bloom, binding, trace].filter(Boolean);
+  }
+  function recordables(view, tape) {
+    const all = tape.tracks.flatMap((t) => fittings(t.actor));
+    if (view.freight) all.push(view.freight);
+    for (let j = view.fx.length - 1; j >= 0; j--) all.push(view.fx[j].o);
+    all.push(...view.items.values());
+    if (view.treads?.mesh) all.push(view.treads.mesh);
+    return all;
+  }
+  function track(root, actor = root) {
+    const nodes = [],
+      cloth = [];
+    const extra = new Set(fittings(actor));
+    root.traverse((node) => {
+      if (node.name === "Battle wear" || node.userData.surfaceCopy || extra.has(node)) return;
+      nodes.push(node);
+      if (node.userData.fly && node.geometry?.attributes?.position) cloth.push(node.geometry);
+    });
+    return { root, actor, nodes, cloth, revision: null, shown: null };
+  }
+  function saveRig(track, live = false) {
+    const { nodes, actor, cloth } = track;
+    const data = actor.userData.hitSurface;
+    const pose = live ? new Float64Array(stride * nodes.length) : new Float32Array(stride * nodes.length);
+    let bytes = pose.byteLength;
+    let j = 0;
+    for (const n of nodes) {
+      n.position.toArray(pose, j);
+      n.quaternion.toArray(pose, j + 3);
+      n.scale.toArray(pose, j + 7);
+      pose[j + 10] = +n.visible;
+      j += stride;
+    }
+    // Cloth is the small non-rigid part of the figure. Keeping its vertices
+    // lets the solver itself (including its velocity) stay absolutely still.
+    const wraps = cloth.map((g) => {
+      const { position, normal } = g.attributes;
+      bytes += position.array.byteLength + normal.array.byteLength;
+      return [position.array.slice(), normal.array.slice()];
+    });
+    const { lightPulse, flashHue } = actor.userData;
+    const spot = data?.spot;
+    const pulse = lightPulse ?? 0;
+    let wear = track.revision;
+    if (live) wear = FrostFX.wear.capture(data, true);
+    else if (track.lastWear !== data?.wear || data?.wear?.revision !== wear?.revision) {
+      track.lastWear = data?.wear;
+      wear = track.revision = FrostFX.wear.capture(data);
+    }
+    const film = actor.userData.cinders;
+    // The exposure map never changes. Share it, but preserve the heat
+    // and moisture of each sample without mutating the live condition.
+    if (film?.field !== track.film?.field || film?.strength !== track.film?.strength)
+      track.film = film ? { field: film.field, strength: film.strength } : null;
+    const coating = live ? film : track.film;
+    return { pose, wraps, wear, pulse, flashHue, spot, bytes, coating };
+  }
+  function restoreRig(track, state) {
+    const { actor, nodes, cloth } = track;
+    const { pose, wraps, wear, pulse, flashHue, spot } = state;
+    let j = 0;
+    for (const n of nodes) {
+      n.position.fromArray(pose, j);
+      n.quaternion.fromArray(pose, j + 3);
+      n.scale.fromArray(pose, j + 7);
+      n.visible = !!pose[j + 10];
+      j += stride;
+    }
+    for (let i = 0; i < cloth.length; i++) {
+      const { position, normal } = cloth[i].attributes;
+      position.array.set(wraps[i][0]);
+      normal.array.set(wraps[i][1]);
+      position.needsUpdate = normal.needsUpdate = true;
+    }
+    if (track.root !== actor) track.root.updateMatrixWorld(true);
+    const data = actor.userData.hitSurface;
+    if (!data) return;
+    if (track.shown !== wear) {
+      FrostFX.wear.display(actor, wear);
+      track.shown = wear;
+    }
+    data.restored ||= actor.userData.flashHue !== flashHue || data.spot !== spot;
+    actor.userData.lightPulse = pulse;
+    actor.userData.flashHue = flashHue;
+    data.spot = spot;
+    data.repose(state.coating);
+  }
+  // Released effects lose their GPU allocations as usual. Only the small
+  // CPU buffers in use by the selected frame are needed for review. Copy
+  // the live prefix of the footprint atlas rather than its full capacity.
+  function effects(view, tape) {
+    const entries = [];
+    let bytes = 0;
+    const treads = view.treads?.mesh;
+    function capture(node) {
+      if (!node.isMesh && !node.isSprite && !node.isPoints && !node.isLine) return;
+      const g = node.geometry,
+        m = node.material;
+      if (!m || Array.isArray(m) || !m.visible || m.opacity < 0.001 || node.isSkinnedMesh) return;
+      if (entries.length >= 110 || bytes >= maxFX) return;
+      const sprite = node.isSprite,
+        borrow = node.userData.surfaceCopy;
+      let source = tape.shapes.get(node);
+      if (!source || source.geometry !== g || source.material !== m) {
+        if (!sprite && !borrow && (!g?.attributes.position || g.attributes.position.count > 65536)) return;
+        source = {
+          geometry: g,
+          material: m,
+          sprite,
+          borrow,
+          capacity: node.instanceMatrix?.count,
+          points: node.isPoints,
+          line: node.isLineSegments,
+          order: node.renderOrder,
+        };
+        tape.shapes.set(node, source);
+      }
+      const count = g?.drawRange?.count;
+      const arrays = [];
+      let size = 128;
+      // A frost coating borrows the articulated draw buffer. Its own
+      // geometry is the pose of that frame, already restored by repose.
+      if (!sprite && !borrow) {
+        for (const [key, attr] of Object.entries(g.attributes)) {
+          if (attr.isInterleavedBufferAttribute) continue;
+          if (!attr.version && attr.usage === T.StaticDrawUsage) continue;
+          const n = node === treads ? Math.min(attr.count, Math.ceil(count / 6) * 4) : attr.count;
+          size += n * attr.itemSize * attr.array.BYTES_PER_ELEMENT;
+          if (bytes + size > maxFX) return;
+          arrays.push([key, attr.array.slice(0, n * attr.itemSize)]);
+        }
+      }
+      let copies = null,
+        tints = null;
+      if (node.isInstancedMesh) {
+        size += node.count * (node.instanceColor ? 76 : 64);
+        if (bytes + size > maxFX) return;
+        copies = node.instanceMatrix.array.slice(0, node.count * 16);
+        tints = node.instanceColor?.array.slice(0, node.count * 3);
+      }
+      const uniforms = [];
+      for (const [key, u] of Object.entries(m.uniforms ?? {})) {
+        const v = u.value;
+        if (typeof v === "number") uniforms.push([key, v]);
+        else if (v?.isColor || v?.isVector2 || v?.isVector3 || v?.isVector4) uniforms.push([key, v.clone()]);
+      }
+      bytes += size + uniforms.length * 24;
+      const matrix = new Float32Array(16);
+      node.matrixWorld.toArray(matrix);
+      entries.push({
+        source,
+        arrays,
+        matrix,
+        uniforms,
+        copies,
+        tints,
+        start: g?.drawRange.start,
+        count,
+        opacity: m.opacity,
+        angle: m.rotation,
+        color: m.color?.getHex(),
+      });
+    }
+    for (const o of recordables(view, tape)) {
+      if (!o?.visible) continue;
+      o.updateWorldMatrix(true, true);
+      o.traverseVisible(capture);
+    }
+    return { entries, bytes };
+  }
+  function makeEffect(o) {
+    const material = o.material.clone();
+    material.onBeforeCompile = o.material.onBeforeCompile;
+    material.customProgramCacheKey = o.material.customProgramCacheKey;
+    // Reuse the grain and frost textures owned by the renderer. Per-clone
+    // time and colour uniforms are independent.
+    for (const [key, u] of Object.entries(o.material.uniforms ?? {})) {
+      if (u.value?.isTexture) material.uniforms[key].value = u.value;
+    }
+    if (o.sprite) return new T.Sprite(material);
+    if (o.borrow) return new T.Mesh(o.borrow.geometry, material);
+    const g = o.geometry.clone();
+    if (o.capacity) return new T.InstancedMesh(g, material, o.capacity);
+    if (o.points) return new T.Points(g, material);
+    if (o.line) return new T.LineSegments(g, material);
+    return new T.Mesh(g, material);
+  }
+  function showEffects(ui, frame) {
+    for (const o of ui.batch.values()) o.visible = false;
+    for (const part of frame.effects.entries) {
+      const { source: s, matrix, arrays } = part;
+      let o = ui.batch.get(s);
+      if (!o) {
+        o = makeEffect(s);
+        o.matrixAutoUpdate = false;
+        o.frustumCulled = false;
+        o.renderOrder = s.order;
+        ui.group.add(o);
+        ui.batch.set(s, o);
+      }
+      o.visible = true;
+      o.matrix.fromArray(matrix);
+      o.matrixWorldNeedsUpdate = true;
+      o.material.opacity = part.opacity;
+      if (part.angle != null) o.material.rotation = part.angle;
+      if (part.color != null) o.material.color.setHex(part.color);
+      for (const [name, v] of part.uniforms) {
+        const u = o.material.uniforms[name];
+        if (typeof v === "number") u.value = v;
+        else u.value.copy(v);
+      }
+      if (part.copies) {
+        o.count = part.copies.length / 16;
+        o.instanceMatrix.array.set(part.copies);
+        o.instanceMatrix.needsUpdate = true;
+        if (part.tints) {
+          o.instanceColor ??= new T.InstancedBufferAttribute(new Float32Array(s.capacity * 3), 3);
+          o.instanceColor.array.set(part.tints);
+          o.instanceColor.needsUpdate = true;
+        }
+      }
+      if (!s.sprite && !s.borrow) {
+        for (const [key, array] of arrays) {
+          const attr = o.geometry.attributes[key];
+          attr.array.set(array);
+          attr.needsUpdate = true;
+        }
+        o.geometry.setDrawRange(part.start, part.count);
+      }
+    }
+  }
+  // A different opponent or a different model in hand starts a new take.
+  // Each revision of a damaged plate is counted only once in the budget.
+  function current(view, tape) {
+    if (
+      !tape ||
+      tape.encounter !== view.game.practice ||
+      view.hero !== tape.hero ||
+      view.companion?.body !== tape.pet ||
+      view.units.size !== tape.enemies.length
+    )
+      return false;
+    for (const [unit, model] of tape.enemies) if (view.units.get(unit) !== model) return false;
+    return true;
+  }
+  function create(view) {
+    const enemies = Array.from(view.units);
+    const tracks = [track(view.hero), ...enemies.map(([, m]) => track(m))];
+    const pet = view.companion?.body;
+    if (pet) tracks.push(track(pet, view.companion.rig));
+    return {
+      encounter: view.game.practice,
+      hero: view.hero,
+      pet,
+      enemies,
+      tracks,
+      shapes: new WeakMap(),
+      fields: new Map(),
+      clips: [],
+      lead: [],
+      lastHit: Infinity,
+      cut: false,
+      bytes: 0,
+    };
+  }
+  function account(tape, sample, change) {
+    tape.bytes += change * sample.bytes;
+    for (const { wear, coating } of sample.rigs) {
+      const field = coating?.field;
+      if (field) {
+        const refs = tape.fields.get(field) || 0;
+        if (!refs || !(refs + change)) tape.bytes += change * field.byteLength;
+        if (refs + change) tape.fields.set(field, refs + change);
+        else tape.fields.delete(field);
+      }
+      if (!wear) continue;
+      const prev = wear.refs || 0;
+      wear.refs = prev + change;
+      if (!prev || !wear.refs) tape.bytes += wear.size * change;
+    }
+  }
+  function mark(view, hit, q = hit.point) {
+    if (!view.game.practice) return;
+    // Bind, block and scenery events use synthetic numbers to seed
+    // debris. Never present them as damage dealt.
+    const value = hit.caught || hit.bump ? 0 : hit.n || 0;
+    const e = {
+      value,
+      kind: hit.shieldFace
+        ? hit.broken
+          ? "盾裂"
+          : "击盾"
+        : hit.source === "bind"
+          ? "交锋"
+          : hit.source === "obstacle"
+            ? "击中障碍"
+            : hit.source === "collision"
+              ? hit.block
+                ? "撞墙"
+                : "碰撞"
+              : hit.source === "groundStrike"
+                ? "砸地"
+                : hit.source === "deflect"
+                  ? hit.strong
+                    ? "架反"
+                    : "格挡"
+                  : null,
+      gap: hit.gap,
+      angle: hit.angle ?? 0,
+      large: !!hit.boss,
+      nx: q?.nx || 0,
+      ny: q?.ny || 0,
+      nz: q?.nz || 0,
+      beast: !!(hit.creature || hit.shell),
+      part: hit.part ?? hit.local,
+      armor: hit.part != null,
+      block: !!hit.block,
+      stagger: !!hit.broken,
+      critical: !!hit.crit,
+      defender: !!hit.defender || hit.source === "deflect",
+      material: q?.material ?? hit.material,
+      x: q?.x ?? hit.x,
+      y: q?.y ?? 1.25,
+      z: q?.z ?? hit.z,
+    };
+    // Multiple elemental packets can share a tick. Label the strongest
+    // contact and keep the total separately so there is one stop per frame.
+    const prior = view.rewindImpact;
+    e.total = value + (prior?.total || 0);
+    if (prior && prior.value > value) prior.total = e.total;
+    else view.rewindImpact = e;
+  }
+  function light(view) {
+    return {
+      position: view.light.position.clone(),
+      color: view.light.color.clone(),
+      intensity: view.light.intensity,
+    };
+  }
+  // Keep the last exchange when the player has stopped to inspect a hit.
+  // After the recovery, a separate rolling lead-in follows movement for
+  // the next attack. Both queues share the same byte and frame budgets.
+  function append(tape, shot) {
+    const { clips, lead } = tape;
+    if (shot.hit) {
+      if (tape.cut) {
+        while (clips.length) account(tape, clips.pop(), -1);
+      }
+      clips.push(...lead);
+      lead.length = 0;
+      tape.cut = false;
+      tape.lastHit = shot.time;
+    }
+    const hold = !shot.hit && shot.time > tape.lastHit + 0.98;
+    const live = hold ? lead : clips;
+    if (live.at(-1)?.time === shot.time) account(tape, live.pop(), -1);
+    live.push(shot);
+    account(tape, shot, 1);
+    while (
+      clips.length + lead.length > 1 &&
+      ((live.length > 1 && shot.time - live[0].time > (hold ? 1.72 : horizon)) ||
+        tape.bytes > byteLimit ||
+        clips.length + lead.length > frames)
+    ) {
+      // Prefer the swing, impact and follow-through over old idle poses.
+      if (!hold || (clips.length > 1 && clips[0].time < tape.lastHit - 0.96)) {
+        account(tape, clips.shift(), -1);
+      } else {
+        account(tape, lead.shift(), -1);
+        tape.cut = true;
+        if (!lead.length) break;
+      }
+    }
+  }
+  function record(view) {
+    if (!view.game.practice || view.frozen || !view.hero || view.build) return;
+    let tape = view.rewind;
+    if (!current(view, tape)) tape = view.rewind = create(view);
+    const last = tape.lead.at(-1) ?? tape.clips.at(-1);
+    const hit = view.rewindImpact;
+    if (last && view.t - last.time < framePeriod - 1e-6 && !hit) return;
+    view.rewindImpact = null;
+    const rigs = tape.tracks.map((o) => saveRig(o));
+    const fx = effects(view, tape);
+    const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320);
+    const shot = { time: view.t, hit, rigs, effects: fx, bytes, light: light(view) };
+    append(tape, shot);
+  }
+  function open(view) {
+    const tape = view.rewind;
+    if (!view.game.practice || !current(view, tape) || tape.clips.length < 2) return null;
+    const live = tape.tracks.map((o) => saveRig(o, true));
+    const hide = recordables(view, tape).filter((o) => o?.visible);
+    const group = new T.Group();
+    for (const tr of tape.tracks) tr.shown = tr.revision;
+    view.scene.add(group);
+    return {
+      tape,
+      live,
+      pinned: view.t - tape.clips.at(-1).time > framePeriod,
+      hide,
+      group,
+      batch: new Map(),
+      index: tape.clips.length - 1,
+      light: light(view),
+      playing: false,
+      active: false,
+    };
+  }
+  function apply(view, ui, rigs, light) {
+    ui.tape.tracks.forEach((tr, i) => restoreRig(tr, rigs[i]));
+    if (view.companion) view.companion.mark.visible = false;
+    view.light.position.copy(light.position);
+    view.light.color.copy(light.color);
+    view.light.intensity = light.intensity;
+    view.gl.shadowMap.needsUpdate = true;
+    view.frozen.dirty = true;
+  }
+  function resume(view, ui) {
+    if (!ui.active) return;
+    ui.active = false;
+    ui.group.visible = false;
+    for (const o of ui.hide) o.visible = true;
+    apply(view, ui, ui.live, ui.light);
+  }
+  function seek(view, ui, index, live = false) {
+    ui.index = Math.min(ui.tape.clips.length - 1, Math.max(0, Math.round(index)));
+    const clip = ui.tape.clips[ui.index];
+    if (ui.index === ui.tape.clips.length - 1 && (live || !ui.pinned)) {
+      resume(view, ui);
+    } else {
+      if (!ui.active) {
+        for (const o of ui.hide) o.visible = false;
+        ui.active = true;
+        ui.group.visible = true;
+      }
+      apply(view, ui, clip.rigs, clip.light);
+      showEffects(ui, clip);
+    }
+    return clip;
+  }
+  function close(view, ui) {
+    if (!ui) return;
+    resume(view, ui);
+    ui.group.removeFromParent();
+    for (const [s, o] of ui.batch) {
+      if (o.isInstancedMesh) o.dispose();
+      if (!o.isSprite && !s.borrow) o.geometry.dispose();
+      o.material.dispose();
+    }
+    ui.batch.clear();
+  }
+  return { record, mark, open, seek, close, horizon, frames, byteLimit };
+})();

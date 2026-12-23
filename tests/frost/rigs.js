@@ -2000,6 +2000,276 @@ async function render() {
     Art.release(enemy);
   }
   for (const id of [0, 1, 2]) exerciseEdge(id);
+  function testRewind(id) {
+    let view;
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (!view) return;
+        if (type === "backswing") FrostFX.blades.event(view, type, p);
+        if (type === "contact") FrostFX.contact.event(view, type, p);
+      },
+      () => 0.594,
+    );
+    g.s.wins[0] = g.s.wins[1] = 1;
+    FrostArsenal.refit(g, 0, id, 3);
+    FrostFencing.practice(g, 1, 0);
+    const e = g.enemies[0],
+      h = g.h;
+    Object.assign(e, { x: 0, z: 1.792, angle: Math.PI + 0.224, elite: 0, ward: 0 });
+    Object.assign(h, { x: 0, z: 0, angle: 0, combo: id ? 1 : 2 });
+    g.combo = id ? 1 : 0;
+    g.intro = 0;
+    g.sight = e;
+    const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
+    const enemy = Art.contours.actor(() => Art.warrior(0, 1, [], false, null, { elite: 0 }));
+    scene.add(hero, enemy);
+    const camera = new T.PerspectiveCamera();
+    camera.position.set(-2, 3, 6);
+    camera.lookAt(0, 1, 0);
+    camera.updateMatrixWorld(true);
+    view = {
+      scene,
+      gl,
+      game: g,
+      hero,
+      units: new Map([[e, enemy]]),
+      items: new Map(),
+      camera,
+      t: 0,
+      impactId: 0,
+      quality: "fine",
+      feedback: 0,
+      light: new T.PointLight(),
+      fx: [],
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick, start: this.t });
+        scene.add(o);
+      },
+    };
+    view.treads = FrostFX.treads.create(view);
+    const edge = () => hero.userData.hilt.localToWorld(new T.Vector3(0.576, 1.285, 0));
+    function frame(dt) {
+      view.t += dt;
+      enemy.userData.pose(e, view.t, g);
+      hero.userData.pose(FrostFencing.pose(g), view.t, g);
+      view.fx = view.fx.filter((f) => {
+        const s = (view.t - f.start) / f.life;
+        if (s >= 1) {
+          Art.release(f.o);
+          return false;
+        }
+        f.tick(s);
+        return true;
+      });
+      view.treads.update();
+      FrostRewind.record(view);
+    }
+    frame(0);
+    const positions = (actor) => actor.userData.hitSurface.geom.attributes.position.array;
+    const diff = (current, expected) =>
+      current.reduce((d, x, i) => Math.max(d, Math.abs(x - expected[i])), 0);
+    const start = positions(enemy).slice();
+    const initial = edge();
+    g.use(0, e);
+    let hitAt = 0,
+      hit,
+      metal;
+    for (let k = 0; k < 54; k++) {
+      g.step(1 / 60);
+      frame(1 / 60);
+      if (view.rewind.clips.at(-1).hit && !hit) {
+        hitAt = view.rewind.clips.length - 1;
+        hit = edge();
+        metal = positions(enemy).slice();
+      }
+    }
+    ensure(hitAt && hit && view.rewind.clips[hitAt].hit.total > 0, "no review marker");
+    const surface = enemy.userData.hitSurface;
+    const wear = surface.wear;
+    const dent = wear?.deformed.keys().next().value;
+    const liveNormals = dent?.n;
+    const tint = surface.geom.attributes.color.array.slice();
+    if (!id) ensure(wear?.shade.size && wear.patches.length && dent, "no training dent");
+    const end = edge(),
+      before = JSON.stringify([g.s, g.tally, e.hp, h.hp, g.time]);
+    const heroEnd = positions(hero).slice(),
+      enemyEnd = positions(enemy).slice();
+    const visible = view.fx.map((f) => f.o.visible);
+    view.frozen = {};
+    const r = FrostRewind.open(view);
+    ensure(r && r.index === view.rewind.clips.length - 1, "did not open at the latest pose");
+    FrostRewind.seek(view, r, hitAt);
+    ensure(
+      hit.distanceTo(edge()) < 0.0001 && diff(positions(enemy), metal) < 0.0001,
+      "interpolated past contact",
+    );
+    ensure(r.batch.size > 0, "lost impact sparks");
+    FrostRewind.seek(view, r, 0);
+    ensure(
+      initial.distanceTo(edge()) < 0.0001 && diff(positions(enemy), start) < 0.0001,
+      "earlier pose did not match",
+    );
+    if (!id) ensure(!wear.mesh.visible && dent.n !== liveNormals, "a later hit scarred earlier frames");
+    FrostRewind.seek(view, r, hitAt);
+    if (!id) ensure(wear.mesh.visible && diff(dent.n, liveNormals) < 1e-6, "dent lost on replay");
+    ensure(hit.distanceTo(edge()) < 0.0001, "roundtrip grip");
+    FrostRewind.close(view, r);
+    view.frozen = null;
+    ensure(
+      !r.batch.size && !r.group.parent && view.fx.every((f, i) => f.o.visible === visible[i]),
+      "review effects leaked",
+    );
+    ensure(
+      end.distanceTo(edge()) < 0.00001 &&
+        diff(heroEnd, positions(hero)) < 0.00001 &&
+        diff(enemyEnd, positions(enemy)) < 0.00001,
+      "review changed live state",
+    );
+    if (!id)
+      ensure(
+        wear.mesh.visible && dent.n === liveNormals && !diff(tint, surface.geom.attributes.color.array),
+        "changed live metal on exit",
+      );
+    ensure(JSON.stringify([g.s, g.tally, e.hp, h.hp, g.time]) === before, "scrub advanced world");
+    const used = view.rewind.bytes;
+    for (let j = 0; j < 270; j++) {
+      view.t += 1 / 60;
+      FrostRewind.record(view);
+    }
+    const old = view.rewind;
+    ensure(
+      old.bytes <= FrostRewind.byteLimit && old.lead.length + old.clips.length <= FrostRewind.frames,
+      "review overflow",
+    );
+    ensure(old.clips.some((q) => q.hit) && old.lead.length > 0, "recovery expired during idle");
+    hero.position.x += 0.73;
+    view.frozen = {};
+    const replay = FrostRewind.open(view);
+    ensure(replay?.pinned, "no pinned exchange");
+    const last = old.clips.length - 1;
+    FrostRewind.seek(view, replay, last);
+    ensure(
+      replay.active && Math.abs(hero.position.x - old.clips[last].rigs[0].pose[0]) < 1e-5,
+      "recovery replaced by live",
+    );
+    FrostRewind.seek(view, replay, last, true);
+    ensure(!replay.active && Math.abs(hero.position.x - replay.live[0].pose[0]) < 1e-5, "could not see live");
+    FrostRewind.close(view, replay);
+    view.frozen = null;
+    view.t += 1 / 60;
+    FrostRewind.mark(view, { n: 4, local: 1 });
+    FrostRewind.mark(view, { n: 8, local: -1 });
+    FrostRewind.record(view);
+    ensure(
+      old.clips[0].time >= view.t - 1.76 &&
+        old.clips.length > 5 &&
+        !old.lead.length &&
+        old.clips.at(-1).hit.total === 12 &&
+        old.clips.at(-1).hit.part === -1,
+      "next attack lead-in or marker aggregation lost",
+    );
+    g.practice = { ...g.practice };
+    FrostRewind.record(view);
+    ensure(old !== view.rewind && view.rewind.clips.length === 1, "review shared between drills");
+    if (!id) {
+      FrostFX.wear.clear(enemy);
+      view.t += 0.05;
+      FrostRewind.record(view);
+      view.frozen = {};
+      const back = FrostRewind.open(view);
+      FrostRewind.seek(view, back, 0);
+      ensure(surface.wear?.mesh.visible, "rearm erased recorded wear");
+      FrostRewind.close(view, back);
+      view.frozen = null;
+      ensure(!surface.wear && !enemy.getObjectByName("Battle wear"), "rearmed target inherited damage");
+      checkReviewCoatings(view, enemy, e);
+    }
+    (totals.review ??= []).push({ id, frames: old.clips.length, hitAt, used });
+    for (const f of view.fx) Art.release(f.o);
+    Art.release(view.treads.mesh);
+    Art.release(hero);
+    Art.release(enemy);
+  }
+  function checkReviewCoatings(view, enemy, e) {
+    const { game: g, camera } = view;
+    const { cinders, rime } = FrostFX;
+    const rig = enemy.userData;
+    const geom = rig.hitSurface.geom;
+    const colors = () => geom.attributes.color.array;
+    const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.00001);
+    const temperature = (dt) => {
+      view.t += dt;
+      cinders.prepare(view, enemy, e);
+      rig.pose(e, view.t, g);
+      cinders.attach(view, enemy, e);
+    };
+    e.hotUntil = g.time + 3;
+    temperature(0.045);
+    const jets = rig.cinders.jets;
+    const fire = jets.instanceMatrix.array.slice();
+    const tint = colors().slice();
+    const clock = jets.material.uniforms.clock.value;
+    FrostRewind.record(view);
+    const flame = view.rewind.clips.length - 1;
+    temperature(0.154);
+    delete e.hotUntil;
+    temperature(0.031);
+    rime.grow(view, enemy, e, 0.78);
+    temperature(0.14);
+    rime.grow(view, enemy, e, 0.64);
+    const { shell, bloom } = rig.rime;
+    const cold = bloom.instanceMatrix.array.slice(),
+      line = shell.material.uniforms.line.value;
+    FrostRewind.record(view);
+    const frozen = view.rewind.clips.length - 1;
+    temperature(0.3);
+    rime.grow(view, enemy, e, 0.14);
+    FrostRewind.record(view);
+    const current = bloom.instanceMatrix.array.slice();
+    let disposed = false;
+    geom.addEventListener("dispose", () => (disposed = true));
+    const restore = Art.studioSurface(view.scene);
+    view.frozen = {};
+    const replay = FrostRewind.open(view);
+    const visible = () => [...replay.batch.values()].filter((o) => o.visible);
+    const play = (k) => {
+      FrostRewind.seek(view, replay, k);
+      gl.render(view.scene, camera);
+    };
+    play(flame);
+    const burn = visible().find((o) => o.material.uniforms?.heat);
+    ensure(
+      burn && same(fire, burn.instanceMatrix.array) && burn.material.uniforms.clock.value === clock,
+      "lost fire instances or time",
+    );
+    ensure(!shell.visible && !bloom.visible, "frost on burning target");
+    ensure(
+      same(tint, colors()),
+      "flame tint mismatch " + colors().reduce((d, v, i) => Math.max(d, Math.abs(tint[i] - v)), 0),
+    );
+    play(frozen);
+    const ice = visible().find((o) => o.material.uniforms?.line);
+    ensure(
+      ice && ice.geometry === rig.hitSurface.draw.geometry && ice.material.uniforms.line.value === line,
+      "ice shell drifted from review",
+    );
+    ensure(
+      !burn.visible && visible().some((o) => o.isInstancedMesh && same(cold, o.instanceMatrix.array)),
+      "incorrect shard growth",
+    );
+    play(flame);
+    FrostRewind.close(view, replay);
+    view.frozen = null;
+    restore();
+    ensure(
+      !disposed && shell.visible && bloom.visible && same(current, bloom.instanceMatrix.array),
+      "damaged live frost",
+    );
+    rime.thaw(view, enemy);
+  }
+  testRewind(0);
+  testRewind(2);
   function testSparkTracks() {
     const cam = new T.PerspectiveCamera();
     cam.position.set(-2, 3, 6);

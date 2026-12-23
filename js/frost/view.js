@@ -203,12 +203,10 @@ const FrostView = (() => {
         localStorage.setItem(this.feedbackKey, String(level));
       } catch {}
     }
-    consume(dt) {
-      const delay = Math.min(this.hold, dt);
-      this.hold -= delay;
-      return dt - delay;
-    }
     reset() {
+      FrostCadence.reset(this);
+      this.rewind = null;
+      this.rewindImpact = null;
       this.floorHit = null;
       if (this.chase) FrostPursuit.stop(this);
       if (this.south) FrostSouth.stop(this);
@@ -1771,7 +1769,8 @@ const FrostView = (() => {
     }
     timed(o, life, tick) {
       this.scene.add(o);
-      this.fx.push({ o, life, age: 0, tick });
+      // Do not age freshly spawned sparks by the earlier substeps.
+      this.fx.push({ o, life, age: -this.elapsed, tick });
     }
     pulse(p, color, r) {
       const ring = circle(1, color, 0.095);
@@ -2220,6 +2219,7 @@ const FrostView = (() => {
       if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
       this.treads.update();
+      if (g.practice) FrostRewind.record(this);
       if (g.siege) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);
       if (g.delve) FrostFX.phosphor.step(this);

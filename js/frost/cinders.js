@@ -200,6 +200,9 @@ FrostFX.cinders = (() => {
         age: view.t,
         drift: V(),
       };
+      // The heat field needs the current pose to select its pins. Apply
+      // its first tint now so the lights and jets ignite on the same draw.
+      s.repose(t);
     }
     if (t.strength <= 0 || !t.pins.length) return;
     if (!t.jets) {

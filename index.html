@@ -232,7 +232,27 @@
       </div>
       <aside id="stillHud" aria-label="战场定格" hidden>
         <header><span>战场定格</span><strong id="stillTitle"></strong><small id="stillSite"></small></header>
+        <div id="reviewHead" hidden>
+          <span>演武回看</span><small id="reviewCount"></small>
+          <div><strong id="reviewValue"></strong><b id="reviewInfo"></b></div>
+        </div>
         <div class="still-ribbon">
+          <div id="reviewBar" role="group" aria-label="演武回看" hidden>
+            <button data-act="still:play" id="reviewPlay" title="播放或暂停　空格">▶  播放</button>
+            <button data-act="still:slower" id="reviewSpeed" title="切换播放速度　G">0.25×</button>
+            <div class="review-track">
+              <div id="reviewMarks"></div>
+              <input id="reviewSeek" type="range" min="0" max="100" step="1" value="100" aria-label="回看时间轴" />
+            </div>
+            <span id="reviewTime"></span>
+            <div class="review-group">
+              <button data-act="still:previous" id="reviewBack" aria-label="上一帧" title="上一帧　←">←</button>
+              <button data-act="still:next" id="reviewAhead" aria-label="下一帧" title="下一帧　→">→</button>
+            </div>
+            <button data-act="still:lastHit" id="reviewHit" title="上次命中　↑　　下次命中　↓">上次命中</button>
+            <button data-act="still:focus" id="reviewFocus" title="看最近的落点，再按换边　C"><kbd>C</kbd> 特写</button>
+            <button data-act="still:latest" title="当前画面　End">现场</button>
+          </div>
           <p>拖动环视　右拖平移　滚轮变焦</p>
           <button data-act="still:subject"><kbd>Tab</kbd> 换主体</button>
           <button data-act="still:lighting"><kbd>L</kbd> <span id="stillTone">原光</span></button>
@@ -348,6 +368,7 @@
     <script src="js/frost/fabric.js"></script>
     <script src="js/frost/footwork.js"></script>
     <script src="js/frost/sparks.js"></script>
+    <script src="js/frost/cadence.js"></script>
     <script src="js/frost/foley.js"></script>
     <script src="js/frost/debris.js"></script>
     <script src="js/frost/heraldry.js"></script>
@@ -447,6 +468,8 @@
     <script src="js/frost/batteries.js"></script>
     <script src="js/frost/fjord.js"></script>
     <script src="js/frost/pursuit.js"></script>
+    <script src="js/frost/rewind.js"></script>
+    <script src="js/frost/review.js"></script>
     <script src="js/frost/still.js"></script>
     <script src="js/frost/footways.js"></script>
     <script src="js/frost/promenade.js"></script>

@@ -393,6 +393,7 @@ FrostFX.wear = (() => {
     if (r.scale < 0.149 || !r.m.every(Number.isFinite)) return false;
     const s = (data.wear ??= create(fast));
     s.fast = fast;
+    s.revision = (s.revision || 0) + 1;
     stencil(s, data, spot, r, field);
     // Keep the working length of a sword or a spear exact on a parry.
     if (spot.joint !== actor.userData.hilt) {
@@ -402,10 +403,7 @@ FrostFX.wear = (() => {
     follow(s, data.geom.attributes.position.array);
     return true;
   }
-  function clear(actor) {
-    const data = actor?.userData.hitSurface;
-    const s = data?.wear;
-    if (!s) return;
+  function resetSurface(data, s) {
     for (const [part, old] of s.deformed) {
       part.p = old.p;
       part.n = old.n;
@@ -415,9 +413,89 @@ FrostFX.wear = (() => {
       data.base[id + 1] = shade[1];
       data.base[id + 2] = shade[2];
     }
+  }
+  function clear(actor) {
+    const data = actor?.userData.hitSurface;
+    const s = data?.wear;
+    if (!s) return;
+    resetSurface(data, s);
     if (s.mesh) Art.release(s.mesh);
     data.wear = null;
     data.restored = true;
   }
-  return { apply, clear, follow };
+  // Only a strike changes the local surface. Reuse that revision across
+  // the intervening frames. Borrow the live part buffers for restoration.
+  function capture(data, live = false) {
+    const s = data?.wear;
+    if (!s) return null;
+    const changed = [];
+    let size = 0;
+    for (const part of s.deformed.keys()) {
+      changed.push([part, live ? part.p : part.p.slice(), live ? part.n : part.n.slice()]);
+      size += part.p.byteLength + part.n.byteLength;
+    }
+    const colors = new Float32Array(s.shade.size * 4);
+    let i = 0;
+    for (const id of s.shade.keys()) {
+      colors[i++] = id;
+      colors[i++] = data.base[id];
+      colors[i++] = data.base[id + 1];
+      colors[i++] = data.base[id + 2];
+    }
+    return {
+      changed,
+      colors,
+      patches: s.patches.slice(),
+      revision: s.revision,
+      size:
+        size +
+        colors.byteLength +
+        s.patches.reduce((n, p) => n + p.stamp.byteLength + p.offsets.byteLength, 0),
+    };
+  }
+  function display(actor, sample) {
+    const data = actor.userData.hitSurface;
+    if (!sample && data.wear?.temporary) {
+      clear(actor);
+      return;
+    }
+    if (!data.wear && !sample) return;
+    // A training target can have been rearmed since the recording.
+    // Keep any changes from that earlier armour set outside the live maps.
+    const s = (data.wear ??= { ...create(false), temporary: true });
+    resetSurface(data, s);
+    if (s.restore) {
+      resetSurface(data, s.restore);
+      s.restore = null;
+    }
+    if (s.mesh) s.mesh.visible = !!sample?.patches.length;
+    if (sample) {
+      const restore = s.temporary ? s : (s.restore = { deformed: new Map(), shade: new Map() });
+      for (const [part, p, n] of sample.changed) {
+        if (!s.deformed.has(part)) restore.deformed.set(part, { p: part.p, n: part.n });
+        part.p = p;
+        part.n = n;
+      }
+      const c = sample.colors;
+      for (let i = 0; i < c.length; i += 4) {
+        const id = c[i];
+        if (!s.shade.has(id)) restore.shade.set(id, [data.base[id], data.base[id + 1], data.base[id + 2]]);
+        data.base[id] = c[i + 1];
+        data.base[id + 1] = c[i + 2];
+        data.base[id + 2] = c[i + 3];
+      }
+      if (!restore.shade.size && !restore.deformed.size) s.restore = null;
+      if (sample.patches.length) {
+        const original = s.patches;
+        try {
+          s.patches = sample.patches;
+          pack(s, actor);
+        } finally {
+          s.patches = original;
+        }
+      }
+    }
+    data.restored = true;
+  }
+  return { apply, clear, follow, capture, display };
 })();
