@@ -1888,111 +1888,123 @@ async function render() {
       tmp = vec(),
       rot = new T.Quaternion(),
       prev = new T.Quaternion();
-    for (const combo of [0, 1, 2])
-      for (const dist of id
-        ? [1.183, 1.425, 1.792, 2.351, 2.84, 2.949]
-        : [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949]) {
-        ensure(FrostFencing.practice(g, 1, 0, !!g.practice), "training");
-        const e = g.enemies[0],
-          h = g.h;
-        g.intro = 0;
-        Object.assign(e, { x: 0, z: dist, angle: Math.PI + 0.224, elite: 0, ward: 0 });
-        Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
-        g.combo = combo ? 0.93 : 0;
-        g.sight = e;
-        hero.userData.pose(h, 0, g);
-        enemy.userData.pose(e, 0, g);
-        hero.updateMatrixWorld(true);
-        enemy.updateMatrixWorld(true);
-        view = {
-          game: g,
-          hero,
-          impactId: 0,
-          quality: "fine",
-          units: new Map([[e, enemy]]),
-          fx: [],
-          timed(o, life, tick) {
-            this.fx.push({ o, life, tick });
-            scene.add(o);
-          },
-        };
-        landed = null;
-        g.use(0, e);
-        const trail = view.fx[0];
-        if (dist > 2.9) {
-          ensure(!trail && !g.art.cut && g.target === e, "attacked beyond approach distance");
-          approaches++;
-          continue;
-        }
-        ensure(trail, "missing edge trail " + [id, combo, dist]);
-        if (!id) expected.set(0, 1.92, 0);
-        else expected.set((combo === 1 ? -1 : 1) * (id === 2 ? 0.576 : 0.571), id === 2 ? 1.285 : 1.327, 0);
-        hilt.getWorldQuaternion(prev);
-        for (let i = 0; i < 80; i++) {
-          g.step(id ? 1 / 90 : 1 / 120);
-          const cut = g.art.cut;
-          if (!cut) break;
-          enemy.userData.pose(e, cut.age, g);
-          hero.userData.pose(FrostFencing.pose(g), cut.age, g);
+    // Angled pauldron, head on, under the other arm, behind the shield.
+    // Oblique guards also expose the back of the striking head.
+    const directions = id ? [0.224, 0, -0.648, 1.761] : [0.224];
+    const gaps = id
+      ? [1.183, 1.425, 1.792, 2.351, 2.84, 2.949]
+      : [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949];
+    for (const yaw of directions)
+      for (const combo of [0, 1, 2])
+        for (const dist of gaps) {
+          ensure(FrostFencing.practice(g, 1, 0, !!g.practice), "training");
+          const e = g.enemies[0],
+            h = g.h;
+          g.intro = 0;
+          Object.assign(e, { x: 0, z: dist, angle: Math.PI + yaw, elite: 0, ward: 0 });
+          Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+          g.combo = combo ? 0.93 : 0;
+          g.sight = e;
+          hero.userData.pose(h, 0, g);
+          enemy.userData.pose(e, 0, g);
           hero.updateMatrixWorld(true);
           enemy.updateMatrixWorld(true);
-          base.setFromMatrixPosition(hilt.matrixWorld);
-          hilt.localToWorld(tip.copy(expected));
-          hilt.getWorldQuaternion(rot);
-          const u = cut.age - (cut.bite?.at ?? cut.wind);
-          const label = [id, combo, dist, u];
-          ensure(rot.angleTo(prev) < 0.85, "blade twist " + label);
-          prev.copy(rot);
-          for (const body of bodies) {
-            let depth;
-            if (id) {
-              const length = id === 1 ? 1.87 : 1.53;
-              hilt.localToWorld(end.set(0, length, 0));
-              hilt.localToWorld(back.set(-expected.x, expected.y, 0));
-              depth =
-                check(base, end, body, 0.25, length) ||
-                check(
-                  back,
-                  tip,
-                  body,
-                  0.012,
-                  2 * Math.abs(expected.x) - (body.actor === hero ? 0.003 : 0.04),
-                );
-            } else depth = check(base, tip, body);
-            ensure(
-              !depth,
-              "blade crossed " + (body.actor === hero ? "self" : "target") + " at " + depth + " for " + label,
-            );
+          view = {
+            game: g,
+            hero,
+            impactId: 0,
+            quality: "fine",
+            units: new Map([[e, enemy]]),
+            fx: [],
+            timed(o, life, tick) {
+              this.fx.push({ o, life, tick });
+              scene.add(o);
+            },
+          };
+          landed = null;
+          g.use(0, e);
+          const trail = view.fx[0];
+          if (dist > 2.9) {
+            ensure(!trail && !g.art.cut && g.target === e, "attacked beyond approach distance");
+            approaches++;
+            continue;
           }
-          poses++;
-          trail.tick(cut.age / trail.life);
-          if (trail.o.visible && cut.age <= cut.wind + cut.half) {
-            const pos = trail.o.geometry.attributes.position;
-            tmp.fromBufferAttribute(pos, pos.count - 1);
-            ensure(tip.distanceTo(tmp) < 0.004, "detached sword trail " + label);
-            traces++;
+          ensure(trail, "missing edge trail " + [id, combo, dist]);
+          if (!id) expected.set(0, 1.92, 0);
+          else expected.set((combo === 1 ? -1 : 1) * (id === 2 ? 0.576 : 0.571), id === 2 ? 1.285 : 1.327, 0);
+          hilt.getWorldQuaternion(prev);
+          for (let i = 0; i < 80; i++) {
+            g.step(id ? 1 / 90 : 1 / 120);
+            const cut = g.art.cut;
+            if (!cut) break;
+            enemy.userData.pose(e, cut.age, g);
+            hero.userData.pose(FrostFencing.pose(g), cut.age, g);
+            hero.updateMatrixWorld(true);
+            enemy.updateMatrixWorld(true);
+            base.setFromMatrixPosition(hilt.matrixWorld);
+            hilt.localToWorld(tip.copy(expected));
+            hilt.getWorldQuaternion(rot);
+            const u = cut.age - (cut.bite?.at ?? cut.wind);
+            const label = [id, combo, dist, yaw, u];
+            ensure(rot.angleTo(prev) < 0.85, "blade twist " + label);
+            prev.copy(rot);
+            for (const body of bodies) {
+              let depth;
+              if (id) {
+                const length = id === 1 ? 1.87 : 1.53;
+                hilt.localToWorld(end.set(0, length, 0));
+                hilt.localToWorld(back.set(-expected.x, expected.y, 0));
+                depth =
+                  check(base, end, body, 0.25, length) ||
+                  check(
+                    back,
+                    tip,
+                    body,
+                    0.012,
+                    2 * Math.abs(expected.x) - (body.actor === hero ? 0.003 : 0.04),
+                  );
+              } else depth = check(base, tip, body);
+              ensure(
+                !depth,
+                "blade crossed " +
+                  (body.actor === hero ? "self" : "target") +
+                  " at " +
+                  depth +
+                  " for " +
+                  label,
+              );
+            }
+            poses++;
+            trail.tick(cut.age / trail.life);
+            if (trail.o.visible && cut.age <= cut.wind + cut.half) {
+              const pos = trail.o.geometry.attributes.position;
+              tmp.fromBufferAttribute(pos, pos.count - 1);
+              ensure(tip.distanceTo(tmp) < 0.004, "detached sword trail " + label);
+              traces++;
+            }
+            if (!u && cut.bite) {
+              const spot = enemy.userData.hitSurface.spot;
+              ensure(spot, "missing blade contact " + label);
+              hilt.worldToLocal(diff.copy(spot.world));
+              ensure(
+                id
+                  ? diff.distanceTo(expected) < 0.008
+                  : Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
+                "edge missed " + label + " " + diff.toArray(),
+              );
+              contacts++;
+            }
           }
-          if (!u && cut.bite) {
-            const spot = enemy.userData.hitSurface.spot;
-            ensure(spot, "missing blade contact " + label);
-            hilt.worldToLocal(diff.copy(spot.world));
-            ensure(
-              id
-                ? diff.distanceTo(expected) < 0.008
-                : Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
-              "edge missed " + label + " " + diff.toArray(),
-            );
-            contacts++;
-          }
+          ensure(landed, "sword passed through target");
+          trail.tick(1);
+          ensure(!trail.o.visible, "trail outlived cut");
+          FrostFX.wear.clear(enemy);
+          for (const f of view.fx) Art.release(f.o);
         }
-        ensure(landed, "sword passed through target");
-        trail.tick(1);
-        ensure(!trail.o.visible, "trail outlived cut");
-        FrostFX.wear.clear(enemy);
-        for (const f of view.fx) Art.release(f.o);
-      }
     ensure(
-      contacts === (id ? 15 : 18) && approaches === 3 && traces > 150,
+      contacts === (gaps.length - 1) * 3 * directions.length &&
+        approaches === 3 * directions.length &&
+        traces > 150 * directions.length,
       "incomplete arc coverage " + [contacts, approaches, traces],
     );
     totals[["swords", "axes", "hammers"][id]] = { contacts, approaches, traces, poses };
@@ -2887,6 +2899,37 @@ async function render() {
     Art.detail = "fast";
   }
   checkConduction();
+
+  // A second strike on a moved or dented plate cannot reuse its former bounds.
+  function checkClearanceCache() {
+    const actor = new T.Group();
+    actor.scale.setScalar(1.46);
+    const geom = new T.BufferGeometry();
+    const pos = new T.Float32BufferAttribute(
+      [-1, -1, 0.21, 1, -1, 0.21, 0, 1, 0.21, -1, -1, 0.53, 1, -1, 0.53, 0, 1, 0.53],
+      3,
+    );
+    geom.setIndex([0, 1, 2, 3, 4, 5]);
+    geom.setAttribute("position", pos);
+    geom.setAttribute("finish", new T.Float32BufferAttribute([2, 2, 2, 1, 1, 1], 1));
+    const parts = [0, 1].map((i) => ({
+      offset: i * 9,
+      p: pos.array.subarray(i * 9, i * 9 + 9),
+      indexStart: i * 3,
+      indexCount: 3,
+    }));
+    actor.userData.hitSurface = { geom, parts };
+    const skin = { actor, pick: new T.Matrix4().makeScale(1 / 1.46, 1 / 1.46, 1 / 1.46) };
+    const probe = (x, d) => Art.glance.clearLine(skin, new T.Vector3(x, 0, 0), new T.Vector3(0, 0, 1), d);
+    ensure(probe(0, 0.68), "glow stopped an edge or segment overran its end");
+    ensure(!probe(0, 0.79) && probe(2, 0.79), "wrong plate bounds");
+    for (let i = 3; i < 6; i++) pos.setX(i, pos.getX(i) + 2);
+    pos.needsUpdate = true;
+    ensure(probe(0, 0.79) && !probe(2.92, 0.79), "baked pose kept old contact envelope");
+    geom.dispose();
+    totals.clearance = true;
+  }
+  checkClearanceCache();
 
   function checkStrikingFaces() {
     let checked = 0,

@@ -29,6 +29,7 @@ Art.haft = (() => {
     shoulder = v(),
     wanted = v(),
     hip = v(),
+    leadKnee = v(),
     axis = v(),
     bend = v(),
     forearm = v();
@@ -89,6 +90,7 @@ Art.haft = (() => {
       piece(shield, 0.294, length) +
       piece(elbow, 0.365, length) +
       piece(hip, 0.292, length) +
+      piece(leadKnee, 0.185, length) +
       piece(bend, 0.148, length) +
       piece(forearm, 0.118, length)
     );
@@ -106,6 +108,10 @@ Art.haft = (() => {
     head.set(0, 1.955, 0.04).applyQuaternion(pose).add(arm);
     shield.set(0.663, 1.117, 0.039);
     hip.set(0.151, 0.936, 0.059).applyQuaternion(pose).add(arm);
+    // The greave moves ahead of the hip as the thigh bends. The rear
+    // cheek of a rising backhand has to pass on the outside of it.
+    const leg = 0.273 + 0.34 * (c.sign > 0 ? 1 : 0.51);
+    leadKnee.set(-0.243, 1.097 - 0.475 * cos(leg), 0.475 * sin(leg));
     elbow.set(0.41, 1.64, 0).applyQuaternion(pose).add(arm);
     point.set(aim.x, aim.y + 0.017 + f.dip, aim.z);
     line.subVectors(point, shoulder);
@@ -128,7 +134,7 @@ Art.haft = (() => {
     const result = { grip: v(), side: v(), rod: v(), frame: q() };
     const leadElbow = v(),
       leadForearm = v();
-    const length = c.id === 1 ? 1.87 : 1.53;
+    const length = Art.armaments.faces[c.id].shaft;
     for (let i = 0; i <= 3; i++) {
       const angle = (maxAngle * i) / 3,
         count = i ? 20 : 1;
@@ -173,6 +179,7 @@ Art.haft = (() => {
             base +
             102 * own +
             0.35 * (1 - side.dot(toward)) +
+            (aim.normal ? 4.72 * max(0, 0.458 + aim.normal.dot(side)) ** 2 : 0) +
             0.21 * max(0, 0.342 - hand.z) ** 2 +
             0.41 * max(0, 0.138 - side.z) ** 2;
           if (guess >= cost) continue;
@@ -271,11 +278,75 @@ Art.haft = (() => {
     rotation.setFromUnitVectors(link.rod, rod).multiply(link.frame);
     return f;
   }
-  function apply(grip, face, f, ready) {
+  // Project the tip out of the local supporting plane as it approaches
+  // and rebounds from the shoulder. Stay on the grip-to-face sphere.
+  function skim(grip, face, f, ready, body, aim, normal) {
+    if (!normal || abs(normal.x) < 0.697 || f < 0.641) return;
+    target.copy(face).applyQuaternion(ready);
+    const radius = face.length();
+    const limit = -sep
+      .copy(grip)
+      .add(body.position)
+      .sub(point.set(aim.x, aim.y, aim.z))
+      .dot(normal);
+    const depth = limit - target.dot(normal);
+    if (depth <= 0.0001 || limit >= radius) return;
+    const lateral2 = radius * radius - limit * limit;
+    pivot.copy(target).projectOnPlane(normal);
+    if (pivot.lengthSq() < 1e-7) return;
+    pivot.setLength(sqrt(lateral2)).addScaledVector(normal, limit).normalize();
+    follow.setFromUnitVectors(target.normalize(), pivot);
+    const ramp = ease((f - 0.641) / 0.305) * ease((abs(normal.x) - 0.697) / 0.269);
+    ready.premultiply(pose.identity().slerp(follow, ramp));
+  }
+  const touch = { actor: null, pick: new T.Matrix4() };
+  const tilt = q(),
+    proposed = q(),
+    start = v();
+  // Follow the animated defender and the solved elbow, not just the
+  // opening stance. A twist about grip → striking face preserves both.
+  function deflect(grip, face, f, ready, body, actor, length) {
+    if (f < 0.815 || !actor?.userData.hitSurface) return;
+    body.updateWorldMatrix(true, false);
+    touch.actor = actor;
+    touch.pick.copy(actor.matrixWorld).invert().multiply(body.matrixWorld);
+    pivot.copy(face).normalize().applyQuaternion(ready);
+    const span = abs(face.x);
+    for (let i = 0; i <= 18; i++) {
+      const twist = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.048;
+      proposed.copy(ready).premultiply(tilt.setFromAxisAngle(pivot, twist));
+      rod.copy(up).applyQuaternion(proposed);
+      side.set(Math.sign(face.x), 0, 0).applyQuaternion(proposed);
+      start
+        .copy(grip)
+        .addScaledVector(rod, face.y)
+        .addScaledVector(side, 0.01 - span);
+      if (!Art.glance.clearLine(touch, start, side, 2 * span - 0.039)) continue;
+      if (
+        i &&
+        !Art.glance.clearLine(touch, start.copy(grip).addScaledVector(rod, 0.212), rod, length - 0.212)
+      )
+        continue;
+      ready.copy(proposed);
+      break;
+    }
+    touch.actor = null;
+  }
+  function apply(grip, face, f, ready, body, aim, forecast, id) {
     pivot.subVectors(socket, grip).normalize();
     target.copy(face).normalize().applyQuaternion(rotation);
     follow.setFromUnitVectors(target, pivot);
     ready.copy(rotation).premultiply(pose.identity().slerp(follow, f ** 5));
+    skim(grip, face, f, ready, body, aim, aim.normal || forecast?.normal);
+    deflect(
+      grip,
+      face,
+      f,
+      ready,
+      body,
+      aim.skin?.actor || forecast?.skin?.actor,
+      Art.armaments.faces[id].shaft,
+    );
   }
   function orient(ready, axis, resting, b, ref) {
     const from = Art.glance.roll(resting);

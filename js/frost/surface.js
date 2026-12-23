@@ -315,7 +315,14 @@ FrostFX.surface = (() => {
     attach(view, p, q, actor, spot);
     if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
-    Art.longarms.constrain(view.game, q, spot.world, Art.glance.capture(view.game, actor, p, spot));
+    Art.longarms.constrain(
+      view.game,
+      q,
+      spot.world,
+      Art.glance.capture(view.game, actor, p, spot),
+      actor,
+      spot,
+    );
     const { x, y, z } = spot.world;
     return facet({ ...q, x, y, z }, spot.surface);
   }
@@ -591,7 +598,7 @@ FrostFX.surface = (() => {
     const spot = find(actor, q, guardPieces, true, true);
     if (spot) {
       attach(view, p, q, actor, spot);
-      Art.longarms.constrain(view.game, q, spot.world);
+      Art.longarms.constrain(view.game, q, spot.world, null, actor, spot);
     }
     if (p.broken) {
       const prop = weapon(actor, guardPlate);

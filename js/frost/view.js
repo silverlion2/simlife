@@ -2105,9 +2105,9 @@ const FrostView = (() => {
           };
         }
       }
-      // The sword needs the defender's current armature for clearance.
+      // Swords and heavy tools need the live defender for clearance.
       // A bind resolves in the opposite direction, with the hero first.
-      const posed = knight.cut?.id === 0 && !knight.cut.crossing && !knight.cut.wide;
+      const posed = knight.cut?.id <= 2 && !knight.cut.crossing && !knight.cut.wide;
       if (posed) this.poseUnits();
       this.hero.userData.pose(
         g.result === "defeat" && !g.delve?.left

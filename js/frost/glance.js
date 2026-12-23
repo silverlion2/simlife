@@ -133,6 +133,65 @@ Art.glance = (() => {
   function clearEdge(skin) {
     return clearLine(skin, rayStart.subVectors(hand, socket), axis, 1.928);
   }
+  // A single contact pose may test several plausible wrist angles.
+  // Build tight boxes in the same coordinates as the actual triangles,
+  // including dents, once per baked pose. Skip glows before scanning.
+  const envelopes = new WeakMap();
+  function bands(data) {
+    const { parts, geom } = data;
+    const { position, finish } = geom.attributes;
+    let cache = envelopes.get(data);
+    if (!cache) {
+      cache = { version: -1, ready: false, spans: null };
+      envelopes.set(data, cache);
+    }
+    // Most poses need one query. Defer the index until a second ray.
+    if (cache.version !== position.version) {
+      cache.version = position.version;
+      cache.ready = false;
+      return null;
+    }
+    if (cache.ready) return cache.spans;
+    if (!cache.spans) {
+      const spans = parts
+        .filter((part) => finish.array[part.offset / 3] !== 2)
+        .map((part) => ({
+          offset: part.offset,
+          end: part.offset + part.p.length,
+          first: part.indexStart,
+          last: part.indexStart + part.indexCount,
+          box: new T.Box3(),
+        }));
+      cache.spans = spans;
+    }
+    const spans = cache.spans;
+    cache.ready = true;
+    const p = position.array;
+    for (let j = 0; j < spans.length; j++) {
+      const { offset, end, box } = spans[j];
+      let x0 = Infinity,
+        y0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity,
+        z1 = -Infinity;
+      for (let i = offset; i < end; i += 3) {
+        const x = p[i],
+          y = p[i + 1],
+          z = p[i + 2];
+        x0 = min(x0, x);
+        y0 = min(y0, y);
+        z0 = min(z0, z);
+        x1 = max(x1, x);
+        y1 = max(y1, y);
+        z1 = max(z1, z);
+      }
+      box.min.set(x0, y0, z0);
+      box.max.set(x1, y1, z1);
+    }
+    return spans;
+  }
+  const segment = new T.Box3(low, high);
   function clearLine(skin, start, direction, length) {
     const { actor, pick } = skin;
     const geom = actor.userData.hitSurface.geom;
@@ -145,28 +204,39 @@ Art.glance = (() => {
     extreme.copy(line.origin).addScaledVector(line.direction, reach);
     low.copy(line.origin).min(extreme);
     high.copy(line.origin).max(extreme);
-    for (let i = 0; i < indices.length; i += 3) {
-      const a = indices[i] * 3,
-        b = indices[i + 1] * 3,
-        c = indices[i + 2] * 3;
-      if (
-        (points[a] < low.x && points[b] < low.x && points[c] < low.x) ||
-        (points[a] > high.x && points[b] > high.x && points[c] > high.x) ||
-        (points[a + 1] < low.y && points[b + 1] < low.y && points[c + 1] < low.y) ||
-        (points[a + 1] > high.y && points[b + 1] > high.y && points[c + 1] > high.y) ||
-        (points[a + 2] < low.z && points[b + 2] < low.z && points[c + 2] < low.z) ||
-        (points[a + 2] > high.z && points[b + 2] > high.z && points[c + 2] > high.z) ||
-        finish[indices[i]] === 2
-      )
-        continue;
-      cornerA.fromArray(points, a);
-      cornerB.fromArray(points, b);
-      cornerC.fromArray(points, c);
-      if (
-        line.intersectTriangle(cornerA, cornerB, cornerC, false, crossing) &&
-        line.origin.distanceToSquared(crossing) < reach * reach
-      )
-        return false;
+    const segments = bands(actor.userData.hitSurface);
+    for (let j = 0, n = segments ? segments.length : 1; j < n; j++) {
+      let first = 0,
+        last = indices.length;
+      if (segments) {
+        const span = segments[j];
+        if (!segment.intersectsBox(span.box) || !line.intersectsBox(span.box)) continue;
+        first = span.first;
+        last = span.last;
+      }
+      for (let i = first; i < last; i += 3) {
+        const a = indices[i] * 3,
+          b = indices[i + 1] * 3,
+          c = indices[i + 2] * 3;
+        if (
+          (points[a] < low.x && points[b] < low.x && points[c] < low.x) ||
+          (points[a] > high.x && points[b] > high.x && points[c] > high.x) ||
+          (points[a + 1] < low.y && points[b + 1] < low.y && points[c + 1] < low.y) ||
+          (points[a + 1] > high.y && points[b + 1] > high.y && points[c + 1] > high.y) ||
+          (points[a + 2] < low.z && points[b + 2] < low.z && points[c + 2] < low.z) ||
+          (points[a + 2] > high.z && points[b + 2] > high.z && points[c + 2] > high.z) ||
+          finish[indices[i]] === 2
+        )
+          continue;
+        cornerA.fromArray(points, a);
+        cornerB.fromArray(points, b);
+        cornerC.fromArray(points, c);
+        if (
+          line.intersectTriangle(cornerA, cornerB, cornerC, false, crossing) &&
+          line.origin.distanceToSquared(crossing) < reach * reach
+        )
+          return false;
+      }
     }
     return true;
   }

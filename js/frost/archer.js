@@ -575,12 +575,21 @@ Art.longarms = (() => {
   }
   function lead(g, c, at, actor, facet) {
     const spot = target(g, c, facet.world);
-    if (spot.z > 0.33) forecasts.set(c, { at, ...spot, skin: Art.glance.cloud(actor, facet, c.angle) });
+    if (spot.z > 0.33) {
+      const normal = facet.surface.clone().applyAxisAngle(upTool, -c.angle);
+      forecasts.set(c, { at, ...spot, skin: Art.glance.cloud(actor, facet, c.angle), normal });
+    }
   }
-  function constrain(g, q, point, skin = null) {
+  function constrain(g, q, point, skin = null, actor = null, facet = null) {
     const c = g.art.cut;
     if (!c?.bite || c.bite.point !== q) return;
-    stops.set(c, { ...c.bite, skin, ...target(g, c, point) });
+    const mark = { ...c.bite, skin, ...target(g, c, point) };
+    if (actor && facet && (c.id === 1 || c.id === 2)) {
+      // A flanking guard may move into the blow after the windup.
+      if (forecasts.get(c)?.skin.actor !== actor) lead(g, c, c.bite.at, actor, facet);
+      mark.normal = facet.surface.clone().applyAxisAngle(upTool, -c.angle);
+    }
+    stops.set(c, mark);
   }
   const shoulderAt = new T.Vector3(),
     projected = new T.Vector3(),
@@ -726,7 +735,7 @@ Art.longarms = (() => {
       if (axisStart.lengthSq() < 1e-6) axisStart.copy(upTool);
       ready.setFromUnitVectors(upTool, axisStart.normalize());
     }
-    if (aim) Art.haft.apply(grip, face, guided, ready);
+    if (aim) Art.haft.apply(grip, face, guided, ready, body, aim, forecast, c.id);
     else if (tool) {
       const turned = face.applyQuaternion(ready).normalize();
       strikeAlign.setFromUnitVectors(turned, v.normalize());

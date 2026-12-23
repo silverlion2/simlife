@@ -618,6 +618,6 @@ Art.armaments = (() => {
     }
   }
   // Model and grip solver share the centre of each striking face.
-  const faces = { 1: { x: 0.571, y: 1.327 }, 2: { x: 0.576, y: 1.285 } };
+  const faces = { 1: { x: 0.571, y: 1.327, shaft: 1.87 }, 2: { x: 0.576, y: 1.285, shaft: 1.53 } };
   return { staff, weapon, kit, longsword, spiral, collar, faces };
 })();

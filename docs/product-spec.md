@@ -474,3 +474,7 @@ Use the broken viaduct and the three lit gatehouse windows as fixed landmarks in
 ### Functional weapon silhouettes
 
 The longest visible point of a sword, axe or hammer belongs to a striking surface. Use different steel profiles at the two visual tiers. Keep the reach of a weapon and the timing of its chain stable across cosmetics, including the second, reversed strike.
+
+### Angled heavy attacks
+
+An axe or hammer starts with a shoulder-aware backswing. Account for the advancing greave when the knight plants the leading foot. On the flank, skim the pauldron without following the plane across the entire enemy. At contact the leading edge and the hand grip stay fixed while the back face clears the guard.

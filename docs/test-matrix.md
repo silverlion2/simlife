@@ -421,3 +421,7 @@ On both arena and trail radii, check finite vertices, clearance from gameplay, e
 ### Striking faces
 
 `checkStrikingFaces` in the WebGL rig suite projects every solid vertex in each wielded tool onto the intended strike direction. Test the ordinary and high-tier sword points and both leading faces of both tiers of axe and hammer. Require a vertex at each intended contact and reject ornaments that stick out farther.
+
+### Frontal and flanking clearance
+
+Run `exerciseEdge` in the WebGL rig suite with head-on, oblique, opposing and rear-shoulder guards. Cover 60 impacts and 12 out-of-range approaches for each heavy tool. Check both faces, the length of the haft, trail attachment, continuity and alignment with the measured facet. `checkClearanceCache` checks that light-only triangles and intersections past a finite segment do not block the edge, then moves a scaled plate and repeats both rays with the same lookup object.

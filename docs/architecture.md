@@ -497,3 +497,7 @@ The shoulder and inspection cameras share deterministic folded branch sprays att
 ### Weapon profile and contact convention
 
 `Art.armaments.faces` specifies the reach of each face in grip space. The camera model, silhouette, trail and pose constraints share this frame. Sword sections taper the ridge, fuller and paired bevels to one point. The axe closes both shoulders of its swept edge. Blunt teeth sit inside the faces of the hammer. Keep decorative geometry outside the damage calculation.
+
+### Heavy edge contact and lookup
+
+`Art.haft` scores the measured outward normal and bent lead leg while fitting a one-handed pose. Oblique grazes project the tip back onto its grip sphere. At contact it tests small rotations about the actual grip-to-contact line against the current defender. Pose defenders first for these strokes and keep the reverse dependency for a bind. `Art.glance` defers a triangle range index to the second ray against an unchanged vertex buffer. The version comes from the live baked positions and invalidates after a dent, replay or other pose. These adjustments never feed damage, range or rewards.
