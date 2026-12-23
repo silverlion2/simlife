@@ -231,6 +231,135 @@ const FrostKits = (() => {
     g.home();
     return true;
   }
+  // Combat can reach only the two items worn on the hands or physically
+  // carried. A bookmark on the same item can also recall another grip,
+  // patina and colour without duplicating an enchantment or a rune.
+  const pairSlots = [0, 9],
+    handover = 0.194,
+    drawTime = 0.43,
+    interval = 1.36;
+  function hands(s, i) {
+    const p = slot(i) && s.kits.plans[i];
+    if (!p || !planOK(s, p)) return null;
+    const parts = resolve(s, i);
+    if (!parts) return null;
+    const pair = pairSlots.map((j) => {
+      const { piece, from, at } = parts[j];
+      const [skin, dye] = p.looks[j];
+      return { j, from, at, piece, next: A.styled(piece, skin, dye, p.polish?.[j]) };
+    });
+    return {
+      pair,
+      name: p.name,
+      id: p.looks[0][0],
+      shield: p.looks[9][0],
+      locked: pair.some((q) => q.from === 2),
+      worn: pair.every((q) => q.from === 0 && q.next === q.piece),
+    };
+  }
+  const stable = (g) =>
+    !g.town &&
+    !g.result &&
+    g.h.hp > 0 &&
+    g.h.dash <= 0 &&
+    !g.evading &&
+    !(g.h.stun > 0) &&
+    !g.art.held &&
+    !g.art.guard &&
+    !g.art.recoil;
+  // Don't let a flying arrow, pulse, pending spell or returning edge roll
+  // its crit against a different weapon. A short buffer accepts the tap
+  // just before a real attack finishes without generating another attack.
+  function busy(g) {
+    const a = g.art,
+      v = a.volley;
+    return !!(
+      a.cut ||
+      a.assault ||
+      a.released ||
+      a.casting.pending.length ||
+      a.casting.echo ||
+      v.draw ||
+      v.flying.length ||
+      v.wells.length ||
+      a.follow.length ||
+      g.h.swing > 0
+    );
+  }
+  function refusal(g, v) {
+    if (!v) return "回港后在行装里记录配装";
+    if (v.locked) return "武器或盾牌在仓库，回港后取到背包";
+    if (v.worn) return "已持有这组兵装";
+    if (!stable(g)) return "动作结束后才能换手";
+    return "";
+  }
+  function draw(g, i) {
+    if (!slot(i) || g.town || g.result || g.h.hp <= 0) return false;
+    const a = g.art;
+    if (a.change || a.drawWait > 0) return false;
+    const v = hands(g.s, i);
+    const why = refusal(g, v);
+    if (why || !v) {
+      g.say(why);
+      return false;
+    }
+    a.change = { i, age: 0, wait: 0, ready: !busy(g), taken: false, handover, span: drawTime };
+    if (a.change.ready) beginDraw(g);
+    return true;
+  }
+  function beginDraw(g) {
+    const a = g.art;
+    a.change.ready = true;
+    a.drawWait = interval;
+    g.emit("sheathe", g.h);
+  }
+  function equipPair(g, v) {
+    const s = g.s;
+    // All validation is done at the transfer instant. Source slots can
+    // change while the game is paused for bag inspection or after loot.
+    for (const q of v.pair) {
+      if (q.from === 1) s.bag[q.at] = s.equip[q.j];
+      Object.assign(q.piece, q.next);
+      s.equip[q.j] = q.piece;
+    }
+    g.combatStats = null;
+    g.h.hp = Math.min(g.h.hp, g.attributes.hp);
+    g.combo = g.h.combo = 0;
+    g.h.cast = -1;
+  }
+  function drawStep(g, dt) {
+    const a = g.art,
+      c = a.change;
+    a.drawWait = Math.max(0, a.drawWait - dt);
+    if (!c) return;
+    if (!stable(g)) return D.cancelChange(g);
+    if (!c.ready) {
+      c.wait += dt;
+      if (busy(g)) {
+        if (c.wait > 2.381) {
+          D.cancelChange(g);
+          g.say("武器尚未收回，可稍后换手");
+        }
+        return;
+      }
+      beginDraw(g);
+    }
+    c.age += dt;
+    if (c.age >= handover && !c.taken) {
+      const v = hands(g.s, c.i);
+      const why = refusal(g, v);
+      if (why || !v || busy(g)) {
+        D.cancelChange(g);
+        g.say(why || "攻击尚未结束");
+        return;
+      }
+      equipPair(g, v);
+      c.taken = true;
+      g.tally.draws++;
+      g.emit("drawArms", { i: c.i, id: v.id, name: v.name, shield: v.shield });
+    }
+    if (c.age >= drawTime) a.change = null;
+  }
   // A batch moves precisely the visible items in their displayed order.
   // Reject the entire operation when the destination cannot hold them.
   function transfer(g, stored, indices) {
@@ -309,6 +438,9 @@ const FrostKits = (() => {
     preview,
     apply,
     member,
+    hands,
+    draw,
+    drawStep,
     transfer,
     find,
   };

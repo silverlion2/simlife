@@ -2406,6 +2406,7 @@ Art.warrior = (() => {
       const surge = spell
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
+      if (hero && unit.change) Art.measure.change(unit, world, body, upper, head, legs, arms, kit[0].skin);
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =

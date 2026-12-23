@@ -188,6 +188,11 @@ const FrostFencing = (() => {
     assault: /** @type {ReturnType<typeof T.begin>|null} */ (null),
     cut: /** @type {ReturnType<typeof melee.start>|null} */ (null),
     valor: cost,
+    change:
+      /** @type {{i:number,age:number,handover:number,span:number,wait:number,ready:boolean,taken:boolean}|null} */ (
+        null
+      ),
+    drawWait: 0,
     guard: 0,
     press: /** @type {ReturnType<typeof rush.mount>} */ (null),
     recoil: 0,
@@ -219,10 +224,19 @@ const FrostFencing = (() => {
     const e = g.opponent;
     return e ? angle(h, e) : h.angle;
   };
+  function cancelChange(g) {
+    // A dodge or guard can interrupt either half of the motion. The
+    // second half must never undo an already committed item exchange.
+    const a = g.art;
+    if (!a.change) return;
+    if (!a.change.taken) a.drawWait = Math.min(a.drawWait, 0.215);
+    a.change = null;
+  }
   function guard(g, point = null) {
     const a = g.art,
       h = g.h;
     if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
+    cancelChange(g);
     h.angle = direction(g, point);
     channel.interrupt(g);
     melee.interrupt(g);
@@ -305,7 +319,8 @@ const FrostFencing = (() => {
   }
   function wind(g, point = null) {
     const a = g.art;
-    if (g.town || g.result || a.held || a.assault || a.wait > 0 || a.guard > 0 || g.h.dash > 0) return false;
+    if (g.town || g.result || a.held || a.assault || a.change || a.wait > 0 || a.guard > 0 || g.h.dash > 0)
+      return false;
     if (a.valor < cost) {
       g.say("战意不足 · 普攻命中或架挡来积攒");
       return false;
@@ -349,6 +364,7 @@ const FrostFencing = (() => {
   }
   function pose(g) {
     const a = g.art;
+    if (a.change?.ready) return { ...g.h, change: a.change, cast: -1, swing: 0 };
     if (a.assault) return { ...g.h, cut: a.assault, cast: 0, combo: 2, swing: 0, angle: a.assault.angle };
     if (a.cut) return { ...g.h, cut: a.cut, cast: 0, combo: a.cut.combo, swing: 0, angle: a.cut.angle };
     if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
@@ -704,6 +720,7 @@ const FrostFencing = (() => {
     fill,
     guard,
     incomingGuard,
+    cancelChange,
     drive: rush.start,
     resolve: rush.resolve,
     defend,

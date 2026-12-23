@@ -3393,6 +3393,105 @@ async function render() {
     totals.rush = { poses, blows, free, minY, overlap, impact, boss, rim };
   }
   testShieldRush();
+  function testDraw() {
+    const point = new T.Vector3();
+    let shots = 0,
+      parked = 0,
+      minimum = 9,
+      max = 0,
+      low = "",
+      disposed = 0;
+    for (const [ids, zone] of [
+      [[0, 1, 2], 0],
+      [[3, 4, 5], 0],
+      [[2, 6, 3], 3],
+    ]) {
+      const s = Frost.initial(1),
+        g = new Frost.World(
+          s,
+          () => {},
+          () => 0.74,
+        );
+      for (let i = 0; i < 3; i++) {
+        const skin = ids[i];
+        FrostArsenal.refit(g, 0, skin, i, 2);
+        FrostArsenal.refit(g, 9, i, i, 1);
+        ensure(FrostKits.save(g, i, "持用" + i), "plan");
+      }
+      FrostFencing.practice(g, 0, 1);
+      g.intro = 0;
+      g.zone = zone;
+      const stage = Object.create(FrostView.prototype);
+      Object.assign(stage, { game: g, t: 0, scene: new T.Scene(), hero: null });
+      stage.dress();
+      const roster = [...stage.actorsByArms.values()].map((k) => k.actor);
+      ensure(roster.length === 3, "missing preload " + roster.length);
+      const seen = new Map();
+      for (const actor of roster) {
+        actor.userData.hitSurface.geom.addEventListener("dispose", () => disposed++);
+        seen.set(
+          actor,
+          actor.userData.hitSurface.parts.filter((p) => {
+            for (let group = p.joint; group; group = group.parent)
+              if (group === actor.userData.hilt || group === actor.userData.buckler) return true;
+            return false;
+          }),
+        );
+      }
+      g.emit = (name) => {
+        if (name === "drawArms") stage.drawArms();
+      };
+      for (const i of [0, 1, 2, 0]) {
+        ensure(FrostKits.draw(g, i), "missing swap input " + i);
+        for (let j = 0; j < 26; j++) {
+          const dt = 1 / 60;
+          FrostKits.drawStep(g, dt);
+          const actor = stage.hero;
+          const p = FrostFencing.pose(g);
+          stage.t += dt;
+          actor.userData.pose(p, stage.t, g);
+          actor.updateMatrixWorld(true);
+          ensure(
+            roster.includes(actor) && roster.filter((o) => o.parent === stage.scene).length === 1,
+            "duplicate actor",
+          );
+          ensure(
+            !!stage.silhouette === (zone === 3) &&
+              (!stage.silhouette ||
+                (stage.silhouette.parent === actor &&
+                  stage.silhouette.userData.surfaceCopy === actor.userData.hitSurface.draw)),
+            "occlusion stayed with old actor",
+          );
+          const parts = seen.get(actor);
+          ensure(parts.length > 0, "no equipped weapon");
+          for (const part of parts) {
+            for (let n = 0; n < part.p.length; n += 3) {
+              point.fromArray(part.p, n).applyMatrix4(part.joint.matrixWorld);
+              if (point.y < minimum) {
+                minimum = point.y;
+                low = [ids, i, j, FrostFencing.weapon(g.s)].join("/");
+              }
+              max = Math.max(max, point.y);
+            }
+          }
+          shots++;
+        }
+        ensure(FrostFencing.weapon(g.s) === ids[i], "wrong grip");
+        FrostKits.drawStep(g, 1.28);
+      }
+      ensure(disposed === parked, "cached surface destroyed");
+      stage.clearRacks();
+      Art.release(stage.hero);
+      parked += roster.length;
+    }
+    ensure(
+      shots === 312 && minimum > 0.084 && max < 5.12,
+      "bad clearance in handover " + [shots, minimum, low, max],
+    );
+    ensure(disposed === 9, "staged rigs were disposed more than once " + disposed);
+    totals.draw = { shots, minimum, max, disposed };
+  }
+  testDraw();
   function testCoverage() {
     const prior = Art.software,
       quality = Art.detail;

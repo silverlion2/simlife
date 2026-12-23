@@ -214,5 +214,40 @@ Art.measure = (() => {
   function withdraw(arm, upper, id, blend) {
     tucked(arm, upper, blend, false, id === 4, true);
   }
-  return { ready, sentry, withdraw };
+  // Stow weapons against the outside of the hip. Bow and pole grips
+  // use the paired solver so the shaft and its two palms remain rigid.
+  function change(u, g, body, upper, head, legs, arms, id) {
+    const c = u.change;
+    if (!c || u.fall || u.dash > 0 || !g) return;
+    const t = c.taken ? 1 - (c.age - c.handover) / (c.span - c.handover) : c.age / c.handover;
+    const f = ease(t),
+      reach = ease((t - 0.111) / 0.839);
+    const load = Math.sin(Math.PI * t) * 0.126 * (c.taken ? -1 : 1);
+    const turn = id === 5 ? -0.282 : -0.554;
+    upper.rotation.y += turn * f;
+    upper.rotation.x += 0.085 * f + load;
+    upper.rotation.z -= 0.074 * f;
+    head.rotation.y -= turn * f * 0.811;
+    head.rotation.x += 0.148 * f;
+    body.position.y -= 0.038 * f;
+    legs[1].thigh.rotation.x -= 0.073 * f;
+    legs[1].shin.rotation.x += 0.129 * f;
+    if (id === 3 || id === 5) {
+      settle(u, g, upper, arms, id, 0, reach, 1);
+      return;
+    }
+    const shift = (arm, side) => {
+      project(arm, upper, hand, start);
+      next.set(side * (0.657 + 0.056 * Math.sin(Math.PI * t)), id === 4 ? 1.46 : 1.122, -0.227 - 0.078 * f);
+      elbow.set(side * 1.183, -0.482, -1.289);
+      Art.longarms.grasp(arm, upper, hand.lerp(next, reach), elbow, grip, inv);
+      normal.set(0.167 * side, 1, id === 4 ? -0.225 : -0.419).normalize();
+      turned.setFromUnitVectors(up, normal).multiply(base.setFromAxisAngle(up, side * 1.316));
+      arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, reach));
+    };
+    shift(arms[0], -1);
+    if (id === 6) shift(arms[1], 1);
+    else tucked(arms[1], upper, reach, true);
+  }
+  return { ready, sentry, withdraw, change };
 })();

@@ -14,10 +14,11 @@ const root = path.resolve(__dirname, "../..");
 const dir = path.join(root, "artifacts/frost/desktop");
 const file = path.join(root, "dist/FrostHarbor.html");
 async function play() {
+  const arms = process.argv.includes("--arms");
   const duel = process.argv.includes("--duel");
   const shield = process.argv.includes("--shield");
   const misfire = process.argv.includes("--misfire");
-  const casting = misfire || shield || duel || process.argv.includes("--casting");
+  const casting = arms || misfire || shield || duel || process.argv.includes("--casting");
   const g = casting
       ? new F.World(F.initial(Date.now()))
       : process.argv.includes("--delve")
@@ -27,6 +28,7 @@ async function play() {
   if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
   const relics = process.argv.includes("--relics");
   if (relics) require("./relics").prepare(g);
+  if (arms) require("./handset").prepare(g);
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -165,6 +167,7 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (misfire) return await require("./misfire").lesson({ page, ready, enter, check, save, loc });
+    if (arms) return await require("./handset").lesson({ page, ready, enter, check, save, errors });
     if (shield) return await require("./shield").lesson({ page, ready, enter, check, save, errors });
     if (duel) return await require("./duel").lesson({ page, ready, enter, check, save, loc });
     if (casting) return await require("./casting").casting({ page, ready, enter, press, save, errors, dir });

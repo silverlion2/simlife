@@ -359,3 +359,25 @@
 #skills .skill.gathering kbd {
   z-index: 1;
 }
+
+@media (min-width: 900px) and (max-height: 820px) {
+  .pc-panel { padding:10px 13px; gap:16px; }
+  .pc-keys {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #content .pc-keys button {padding:6px 6px 6px 8px;font-size:14px;gap:3px;line-height:1.25}
+  .pc-keys kbd {min-width:29px;padding-inline:3px;line-height:1.6}
+  #content .pc-shortcuts p {margin:9px 0 3px;font-size:14px}
+  .pc-shortcuts small {font:13px/1.4 var(--sans)}
+  .pc-side {gap:8px;padding-left:12px}
+  #content .pc-panel h3 {margin:0 0 4px;line-height:1.35}
+  #content .pc-options button {line-height:1.4;padding-block:4px}
+  .pc-actions {margin-top:9px}
+}
+@media (min-width: 900px) and (max-height: 650px) {
+  .pc-panel {padding-block:7px}
+  #content .pc-keys button {padding:4px 5px 4px 6px;font-size:13px}
+  .pc-side {gap:5px}
+  #content .pc-panel h3 {font-size:15px;margin-bottom:2px;}
+  #content .pc-options button {padding-block:3px;font-size:14px}
+  .pc-actions {margin-top:7px}
+  #content .pc-actions button {padding-block:6px}
+}

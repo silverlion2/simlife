@@ -214,6 +214,7 @@ const FrostView = (() => {
       if (this.south) FrostSouth.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
       if (this.scene) {
+        this.clearRacks();
         this.mirror?.dispose();
         this.mirror = null;
         release(this.scene);
@@ -431,24 +432,42 @@ const FrostView = (() => {
       // panorama keys. Revisiting the same harbour can reuse both.
       this.planSignature = FrostCivic.panorama(this.game.s, this.civicSignature);
     }
-    dress() {
-      this.flags();
-      if (this.hero) release(this.hero);
-      this.hero = Art.contours.actor(() =>
-        Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
+    // A keyed off-scene actor retains the old item's nicks and cloth.
+    // Only the worn set and up to three carried pairs can enter this map.
+    // Any ordinary wardrobe change or a scene reset invalidates it all.
+    clearRacks() {
+      if (!this.actorsByArms) return;
+      for (const entry of this.actorsByArms.values()) {
+        if (entry.actor !== this.hero) release(entry.actor);
+      }
+      this.actorsByArms.clear();
+    }
+    armsKey(equip) {
+      return JSON.stringify(
+        [0, 9].map((slot) => {
+          const q = equip[slot];
+          const m = FrostArsenal.profile(q);
+          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.stones];
+        }),
+      );
+    }
+    readyKnight(equip) {
+      const key = this.armsKey(equip);
+      if (this.actorsByArms.has(key)) return this.actorsByArms.get(key);
+      const actor = Art.contours.actor(() =>
+        Art.warrior(-1, -1, equip, false, this.game.s.tide, {
           regalia: this.game.s.bastion,
           talisman: FrostTalismans.outfit(this.game.s),
         }),
       );
-      this.scene.add(this.hero);
-      this.hero.userData.pose(this.game.h, this.t);
+      let outline = null;
       if (this.game.zone >= 3 || this.game.delve) {
         // Draw a sparse silhouette only where an obstruction already filled
         // the depth buffer. Visible fragments are painted by the knight last.
-        this.hero.traverse((o) => {
+        actor.traverse((o) => {
           if (o.isGroup) o.renderOrder = 3;
         });
-        const rig = this.hero.children.find((o) => o.isMesh && o.geometry.attributes.finish);
+        const rig = actor.children.find((o) => o.isMesh && o.geometry.attributes.finish);
         const ink = new T.ShaderMaterial({
           depthFunc: T.GreaterDepth,
           depthWrite: false,
@@ -469,10 +488,44 @@ const FrostView = (() => {
             }
           `,
         });
-        this.silhouette = new T.Mesh(rig.geometry, ink);
-        this.silhouette.renderOrder = -1;
-        this.hero.add(this.silhouette);
+        outline = new T.Mesh(rig.geometry, ink);
+        // The counter-outline borrows the live rig's geometry.
+        outline.userData.surfaceCopy = rig;
+        outline.renderOrder = -1;
+        actor.add(outline);
       }
+      const entry = { actor, outline };
+      this.actorsByArms.set(key, entry);
+      return entry;
+    }
+    attachKnight(entry) {
+      this.hero?.removeFromParent();
+      this.hero = entry.actor;
+      this.silhouette = entry.outline;
+      this.scene.add(this.hero);
+      this.hero.userData.pose(FrostFencing.pose(this.game), this.t, this.game);
+    }
+    drawArms() {
+      const next = this.actorsByArms.get(this.armsKey(this.game.s.equip));
+      if (next) this.attachKnight(next);
+      else this.dress();
+    }
+    dress() {
+      this.flags();
+      this.clearRacks();
+      if (this.hero) release(this.hero);
+      this.actorsByArms = new Map();
+      const { s, town } = this.game;
+      this.attachKnight(this.readyKnight(s.equip));
+      if (!town)
+        for (let i = 0; i < FrostKits.count; i++) {
+          if (!s.kits.plans[i]) continue;
+          const v = FrostKits.hands(s, i);
+          if (!v || v.worn || v.locked) continue;
+          const gear = s.equip.slice();
+          for (const q of v.pair) gear[q.j] = q.next;
+          this.readyKnight(gear);
+        }
     }
     refreshCity() {
       if (this.civicSignature !== FrostCivic.streets(this.game.s)) return this.city();

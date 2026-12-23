@@ -203,6 +203,7 @@ const Frost = (() => {
     openings: 0,
     binds: 0,
     blockedByShield: 0,
+    draws: 0,
     bashes: 0,
     bashWear: 0,
     shieldsBroken: 0,
@@ -883,6 +884,7 @@ const Frost = (() => {
         source = stored ? s.kits.chest : s.bag,
         g = source[i];
       if (!g) return false;
+      fencing.cancelChange(this);
       source[i] = s.equip[g.slot];
       s.equip[g.slot] = g;
       this.combatStats = null;
@@ -1311,6 +1313,7 @@ const Frost = (() => {
       if (i === 0 && channel.occupied(this)) return;
       charge = i >= 1 && i <= 3 && Number.isFinite(charge) ? clamp(charge, 0, 1) : 0;
       if (i === 4) {
+        fencing.cancelChange(this);
         channel.interrupt(this);
         fencing.cancel(this);
         melee.interrupt(this);
@@ -1319,7 +1322,11 @@ const Frost = (() => {
         this.art.press = null;
       } else if (
         i < 4 &&
-        (this.art.held || this.art.assault || this.art.guard > 0 || this.art.released > 0.242)
+        (this.art.held ||
+          this.art.change ||
+          this.art.assault ||
+          this.art.guard > 0 ||
+          this.art.released > 0.242)
       )
         return;
       const path = this.s.discipline.path;
@@ -2083,6 +2090,7 @@ const Frost = (() => {
       h.swing -= dt;
       fencing.step(this, dt);
       channel.step(this, dt);
+      kits.drawStep(this, dt);
       heritage.step(this, dt);
       h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.attributes.gain));
       if (!this.town && this.attributes.m.regen) {
@@ -2141,7 +2149,15 @@ const Frost = (() => {
           const n =
             (this.attributes.speed *
               dt *
-              (this.art.held ? 0.32 : channel.active(this) ? 0.556 : active ? 0.491 : 1)) /
+              (this.art.held
+                ? 0.32
+                : this.art.change?.ready
+                  ? 0.623
+                  : channel.active(this)
+                    ? 0.556
+                    : active
+                      ? 0.491
+                      : 1)) /
             Math.hypot(x, z);
           const step = this.delve && this.target ? Math.min(1, n) : n;
           physics.stride(this, x * step, z * step);

@@ -35,11 +35,11 @@ test("the keyboard map is unique and reserved shortcuts are outside the profile"
     assert(!PC.assign(p, 1, code));
     assert.equal(PC.action(p, code), code);
   }
-  for (const code of ["Digit3", "Numpad7", "Space", "ShiftRight", "KeyV"]) assert(PC.assign(p, 7, code));
+  for (const code of ["Digit7", "Numpad7", "Space", "ShiftRight", "KeyV"]) assert(PC.assign(p, 7, code));
   assert.equal(PC.action(p, "KeyL"), "");
   assert.equal(new Set(p.keys).size, PC.defaults.length);
   assert.deepEqual(PC.read(JSON.stringify(p)), p);
-  assert(!PC.assign(p, 15, "Space"));
+  assert(!PC.assign(p, PC.defaults.length, "Space"));
   assert(!PC.setting(p, "right", -1));
   assert(PC.setting(p, "right", 5));
   assert(PC.setting(p, "focus", 2));
@@ -87,7 +87,7 @@ test("free aim is independent of movement, tracks the cursor, and clears on canc
 
 test("existing fourteen-key layouts keep V when bound to another action", () => {
   const old = PC.fresh();
-  old.keys.pop();
+  old.keys.length = 14;
   old.keys[0] = "KeyV";
   old.meter = 1;
   const p = PC.read(JSON.stringify(old));
@@ -95,7 +95,33 @@ test("existing fourteen-key layouts keep V when bound to another action", () => 
   assert.equal(p.meter, 1);
   assert.equal(PC.action(p, "KeyV"), "KeyJ");
   assert.equal(PC.action(p, "KeyJ"), "KeyV");
-  assert.equal(new Set(p.keys).size, 15);
+  assert.equal(new Set(p.keys).size, PC.defaults.length);
   assert(PC.assign(p, 14, "Numpad1"));
   assert.equal(PC.action(p, "Numpad1"), "KeyV");
+});
+
+test("fifteen-key profiles preserve numeric attacks and still reach every new loadout", () => {
+  const p = PC.fresh();
+  const swapped = PC.fresh();
+  assert(PC.assign(swapped, 7, "Digit3"));
+  assert.equal(PC.action(swapped, "KeyL"), "Digit3");
+  assert.equal(PC.action(swapped, "Digit3"), "KeyL");
+  p.keys.length = 15;
+  p.keys[0] = "Digit2";
+  p.keys[1] = "Digit1";
+  p.keys[5] = "Numpad3";
+  p.focus = 2;
+  const mapped = PC.read(JSON.stringify(p));
+  assert.deepEqual(mapped.keys.slice(0, 15), p.keys);
+  assert.equal(PC.action(mapped, "Digit1"), "KeyQ");
+  assert.equal(PC.action(mapped, "Digit2"), "KeyJ");
+  assert.equal(PC.action(mapped, "Numpad3"), "KeyF");
+  assert.equal(mapped.focus, 2);
+  assert.equal(new Set(mapped.keys).size, 18);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(PC.action(mapped, mapped.keys[15 + i]), "Digit" + (i + 1));
+    assert(PC.assign(mapped, 15 + i, "Numpad" + (1 + i)));
+    assert.equal(PC.action(mapped, "Numpad" + (1 + i)), "Digit" + (i + 1));
+  }
+  assert.deepEqual(PC.read(JSON.stringify(mapped)), mapped);
 });

@@ -19,6 +19,9 @@ const FrostPC = (() => {
     "KeyS",
     "KeyD",
     "KeyV",
+    "Digit1",
+    "Digit2",
+    "Digit3",
   ];
   const names = [
     "武器普攻",
@@ -36,6 +39,9 @@ const FrostPC = (() => {
     "向下移动",
     "向右移动",
     "战兽出击",
+    "切换兵装 Ⅰ",
+    "切换兵装 Ⅱ",
+    "切换兵装 Ⅲ",
   ];
   const presets = [
     ["aim", 2],
@@ -68,10 +74,14 @@ const FrostPC = (() => {
   function read(raw) {
     try {
       const p = JSON.parse(raw);
-      // Preserve all mapped actions on devices that already use V for a
-      // different skill. An older layout has at least one free default.
-      if (Array.isArray(p?.keys) && p.keys.length === 14)
-        p.keys.push(["KeyV", ...defaults].find((k) => !p.keys.includes(k)));
+      // Upgrade only complete older layouts. Keep every physical binding,
+      // including digits previously used for skills or movement.
+      if (Array.isArray(p?.keys) && [14, 15].includes(p.keys.length)) {
+        for (let i = p.keys.length; i < defaults.length; i++) {
+          const next = [defaults[i], ...defaults.slice(0, i)].find((k) => !p.keys.includes(k));
+          p.keys.push(next);
+        }
+      }
       if (
         p.version !== 1 ||
         !Array.isArray(p.keys) ||

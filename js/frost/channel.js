@@ -135,6 +135,7 @@ const FrostChannel = (() => {
       h.hp <= 0 ||
       h.cd[id] > 0 ||
       a.guard ||
+      a.change ||
       h.dash > 0 ||
       a.held ||
       a.assault ||

@@ -300,3 +300,210 @@ test("independent metal and weave selections round-trip on twelve live parts wit
     assert.throws(() => F.load(JSON.stringify(gear), 1));
   }
 });
+
+function frames(g, seconds) {
+  for (let i = 0; i < Math.round(seconds * 100); i++) g.step(0.01);
+}
+test("only a carried weapon and shield move on the handover frame, preserving rolls, resources and cooldowns", () => {
+  const g = hero(),
+    s = g.s;
+  assert(A.refit(g, 0, 4, 4, 1));
+  assert(A.refit(g, 9, 2, 6, 2));
+  assert(A.temper(g, 0, "bore"));
+  assert(A.temper(g, 0, "setStone", 0));
+  assert(K.save(g, 0, "星杖"));
+  const weapon = s.equip[0],
+    shield = s.equip[9];
+  for (const i of [0, 1, 8, 9]) assert(g.equip(i));
+  assert(A.refit(g, 0, 6, 2, 3));
+  assert(A.refit(g, 9, 1, 3, 2));
+  assert(K.save(g, 1, "双刃"));
+  const blade = s.equip[0];
+  const others = s.equip.filter((q) => q.slot !== 0 && q.slot !== 9);
+  const inventory = new Set([...s.equip, ...s.bag]);
+  assert(!K.draw(g, 0));
+  assert(D.practice(g, 0, 1));
+  const events = [];
+  g.emit = (kind, p) => events.push({ kind, p });
+  g.h.hp = 39;
+  g.h.mp = 43;
+  g.h.cd[1] = 3.712;
+  const stats = g.attributes;
+  const valor = g.art.valor,
+    pots = g.h.pots;
+  const record = () =>
+    JSON.stringify([
+      s.stock,
+      s.tide,
+      s.kits.plans,
+      s.arsenal,
+      s.talents,
+      s.discipline,
+      s.bastion,
+      s.heritage,
+    ]);
+  const saved = record();
+  assert(!K.draw(g, 1));
+  assert(!K.draw(g, 2));
+  assert(!K.draw(g, -1));
+  assert(K.draw(g, 0));
+  assert(!K.draw(g, 0));
+  assert(!D.wind(g));
+  g.use(0);
+  assert(!g.art.cut);
+  frames(g, 0.18);
+  assert.equal(g.attributes, stats);
+  assert.equal(s.equip[0], blade);
+  s.bag.reverse();
+  const at = s.bag.indexOf(weapon);
+  round(s);
+  frames(g, 0.03);
+  assert(g.art.change.taken);
+  assert.equal(D.weapon(s), 4);
+  assert.equal(s.equip[0], weapon);
+  assert.equal(s.equip[9], shield);
+  assert.equal(s.bag[at], blade);
+  assert.deepEqual(A.profile(weapon).stones, [0]);
+  assert.deepEqual(g.attributes, g.assess(s.equip));
+  assert.notEqual(g.attributes, stats);
+  assert.equal(g.h.hp, 39);
+  assert.equal(g.h.pots, pots);
+  assert.equal(g.art.valor, valor);
+  assert(g.h.mp < 47 && g.h.mp >= 43);
+  assert(g.h.cd[1] > 3.48);
+  for (const piece of others) assert.equal(s.equip[piece.slot], piece);
+  assert.deepEqual(new Set([...s.equip, ...s.bag]), inventory);
+  assert.equal(record(), saved);
+  round(s);
+  frames(g, 0.34);
+  assert(!g.art.change);
+  assert(!K.draw(g, 1));
+  frames(g, 0.88);
+  assert(K.draw(g, 1));
+  frames(g, 0.46);
+  assert.equal(s.equip[0], blade);
+  assert.equal(g.tally.draws, 2);
+  assert.equal(events.filter((q) => q.kind === "sheathe").length, 2);
+  assert.deepEqual(
+    events.filter((q) => q.kind === "drawArms").map((q) => q.p.id),
+    [4, 6],
+  );
+  assert.deepEqual(new Set([...s.equip, ...s.bag]), inventory);
+  assert.equal(record(), saved);
+  round(s);
+});
+test("stored hands stay at the harbour while unrelated stored pieces never block a carried pair", () => {
+  const g = hero(),
+    s = g.s;
+  const item = s.equip[9];
+  assert(K.save(g, 0, "远航"));
+  assert(g.equip(9));
+  assert(g.equip(1));
+  assert(K.transfer(g, false, [9, 1]));
+  assert(K.hands(s, 0).locked);
+  assert(D.practice(g, 0, 1));
+  assert(!K.draw(g, 0));
+  assert(s.kits.chest.includes(item));
+  g.home();
+  assert(K.transfer(g, true, [s.kits.chest.indexOf(item)]));
+  assert(!K.hands(s, 0).locked);
+  assert(D.practice(g, 0, 1));
+  assert(K.draw(g, 0));
+  frames(g, 0.31);
+  assert.equal(s.equip[9], item);
+  assert.equal(s.kits.chest.length, 1);
+  assert.equal(s.kits.chest[0].slot, 1);
+  round(s);
+});
+
+function paired(id = 3) {
+  const g = hero(),
+    s = g.s;
+  assert(K.save(g, 0, "剑盾"));
+  assert(A.refit(g, 0, id, 2, 1));
+  assert(A.refit(g, 9, 1, 4, 2));
+  assert(K.save(g, 1, "弓手"));
+  assert(D.practice(g, 0, 0));
+  g.intro = 0;
+  return g;
+}
+test("the outgoing bow owns its flight while a buffered draw blocks repeat fire", () => {
+  const g = paired(),
+    s = g.s,
+    e = g.enemies[0];
+  const events = [];
+  g.emit = (kind, p) => events.push([kind, p.source]);
+  g.h.x = e.x = 0;
+  e.z = g.h.z - 8.57;
+  g.use(0, e);
+  assert(g.art.volley.draw);
+  assert(K.draw(g, 0));
+  assert.equal(g.art.change.ready, false);
+  let flight = 0;
+  for (let j = 0; j < 160; j++) {
+    g.use(0, e);
+    frames(g, 0.01);
+    if (g.art.volley.flying.length) {
+      flight++;
+      assert.equal(D.weapon(s), 3);
+      assert(g.art.change && !g.art.change.ready);
+    }
+    if (g.art.change?.taken) break;
+  }
+  assert(flight > 19);
+  const hit = events.findIndex((q) => q[0] === "contact" && q[1] === "arrow");
+  assert(hit >= 0 && hit < events.findIndex((q) => q[0] === "sheathe"), JSON.stringify(events));
+  assert.equal(g.tally.draws, 1);
+  assert.equal(g.tally.hits, 1);
+  assert.equal(D.weapon(s), 0);
+  assert.equal(A.profile(s.equip[9]).skin, 0);
+  frames(g, 0.56);
+  assert.equal(g.tally.hits, 1);
+  round(s);
+});
+test("emergency actions interrupt the draw without cloning or rewinding an already equipped item", () => {
+  for (const early of [true, false])
+    for (const action of ["dash", "guard", "bag", "home"]) {
+      const g = paired(),
+        s = g.s,
+        weapon = s.equip[0];
+      assert(K.draw(g, 0));
+      frames(g, early ? 0.16 : 0.23);
+      if (action === "guard") assert(D.guard(g));
+      if (action === "dash") g.use(4);
+      if (action === "bag") assert(g.equip(1));
+      if (action === "home") g.home();
+      assert(!g.art.change);
+      frames(g, 0.69);
+      assert.equal(D.weapon(s), early ? 3 : 0);
+      assert.equal(s.equip[0], weapon);
+      assert.equal(s.bag.filter((x) => x === weapon).length, 0);
+      if (action !== "home") assert.equal(g.tally.draws, early ? 0 : 1);
+      round(s);
+    }
+});
+test("a long-lived field holds a queued swap and settles before the drawn weapon is live", () => {
+  const g = paired(4),
+    a = g.art;
+  a.follow.push({ x: 9, z: 9, r: 0.15, power: 7, kind: "returnCut", delay: 0.82 });
+  assert(K.draw(g, 0));
+  frames(g, 0.7);
+  assert(!a.change.ready);
+  frames(g, 0.16);
+  assert(a.change.ready);
+  frames(g, 0.31);
+  assert.equal(D.weapon(g.s), 0);
+  frames(g, 1.44);
+  a.follow.push({ x: 9, z: 9, r: 0.14, power: 1, kind: "afterburn", delay: 3.46 });
+  assert(K.draw(g, 1));
+  frames(g, 2.51);
+  assert(!a.change);
+  assert.equal(g.tally.draws, 1);
+  frames(g, 1.25);
+  assert.equal(D.weapon(g.s), 0);
+  assert(K.draw(g, 1));
+  g.result = { win: false };
+  K.drawStep(g, 0.38);
+  assert(!g.art.change);
+  assert.equal(D.weapon(g.s), 0);
+});

@@ -77,7 +77,7 @@ const FrostLocker = (() => {
        <input id="kitName" data-submit="${submit}" autocomplete="off" spellcheck="false" maxlength="12" value="${name}" ${g.town ? "" : "disabled"}>
        ${p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
        <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技、战印、星痕盘、遗器、魂印与战兽出战方式。先试穿再确认，切换需回城。"}</p>
-       <small>方案共用实物。强化、镶嵌或重铸后，所有方案都会用到最新属性。</small>`;
+       <small>方案共用实物，沿用最新的强化和镶嵌。副本中按方案旁的快捷键可换上身上或背包里的主手和盾牌。</small>`;
     }
     if (mode === "forget")
       return `<h3>删除「${p.name}」</h3><p>物品不会被删除。未被其他方案使用的装备将解除配装保护，已有的手动锁定会保留。</p>${confirm("kitForget", "确认删除")}`;
@@ -136,10 +136,12 @@ const FrostLocker = (() => {
     const options = s.kits.plans
       .map((p, id) => {
         const skin = p ? p.looks[0][0] : 0;
-        const detail = p ? A.weapons[skin].name + " · " + D.forms[skin].name : "记录身上装备";
+        const detail = p
+          ? A.weapons[skin].name + " · " + (K.hands(s, id)?.locked ? "武器在仓库" : D.forms[skin].name)
+          : "记录身上装备";
         return btn(
           "kitPick:" + id,
-          `<span>${numerals[id]}</span><b>${p ? p.name : "空位"}</b><small>${detail}</small>`,
+          `<span>${numerals[id]}<kbd data-keycap="${id + 15}">${id + 1}</kbd></span><b>${p ? p.name : "空位"}</b><small>${detail}</small>`,
           active(id === u.plan),
         );
       })
@@ -193,5 +195,59 @@ const FrostLocker = (() => {
     }
     return "draw";
   }
-  return { state, source, listed, preview, references, plans, act };
+  // The field rack is an at-a-glance view of the same three bookmarks.
+  // Rebuild its icons only when the equipment or its physical location changes.
+  function rack(g, root, hot) {
+    const s = g.s;
+    root.hidden = g.town || !s.kits.plans.some(Boolean);
+    if (root.hidden) return;
+    const items = s.kits.plans.map((p, i) => p && K.hands(s, i));
+    const code = JSON.stringify(
+      items.map(
+        (q, i) =>
+          q && [
+            q.name,
+            q.worn,
+            q.locked,
+            hot(i + 15),
+            ...q.pair.map((r) => [A.portrait(r.next, s.tide), r.next.imprint?.polish, r.next.tier]),
+          ],
+      ),
+    );
+    if (root.dataset.rack !== code) {
+      root.dataset.rack = code;
+      root.innerHTML = items
+        .map((v, i) => {
+          if (!v) return "";
+          const [main, off] = v.pair.map((q) => FrostArmory.icon(q.next, s.tide));
+          const desc = [
+            v.name,
+            A.names[0][v.id],
+            A.names[9][v.shield],
+            v.locked ? "需从仓库取出" : v.worn ? "已持用" : "切换武器和盾",
+          ].join(" · ");
+          return `<button data-arms="${i}" aria-pressed="${v.worn}" title="${desc}" aria-label="${desc}" ${v.locked ? "disabled" : ""}>
+        ${main}${off}<kbd data-keycap="${15 + i}">${hot(15 + i)}</kbd><b ${v.locked ? "" : "hidden"}>${v.locked ? "仓" : ""}</b></button>`;
+        })
+        .join("");
+    }
+    const a = g.art;
+    for (const button of root.children) {
+      const i = Number(button.dataset.arms);
+      if (items[i].locked) continue;
+      const on = a.change?.i === i;
+      button.classList.toggle("pending", on);
+      const label = on
+        ? a.change.ready
+          ? "换"
+          : "候"
+        : a.drawWait > 0 && !items[i].worn
+          ? a.drawWait.toFixed(1)
+          : "";
+      const fg = button.querySelector("b");
+      if (fg.textContent !== label) fg.textContent = label;
+      fg.hidden = !label;
+    }
+  }
+  return { state, source, listed, preview, references, plans, act, rack };
 })();

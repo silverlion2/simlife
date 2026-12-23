@@ -1334,3 +1334,93 @@
 .arm-icon.miniature[data-polish="4"] {
   filter: contrast(1.275) saturate(0.6) drop-shadow(0 1px 2px #04070f);
 }
+
+/* Field loadouts sit beside the action bar, away from the minimap. */
+#fieldArms {
+  --rack-size: clamp(38px,3.28vw,56px);
+  position:absolute;
+  left: calc(100% + clamp(16px,1.66vw,42px));
+  bottom: 12px;
+  display:flex;
+  gap:9px;
+  pointer-events:auto;
+}
+#fieldArms button {
+  position:relative;
+  display:block;
+  width:var(--rack-size);
+  height:var(--rack-size);
+  padding:0;
+  border:1px solid #a78c5f;
+  border-radius:3px;
+  background:#151a20;
+  box-shadow:0 0 0 2px #0e1117, 0 1px 6px #000;
+  color:#ffeec9;
+}
+#fieldArms button:hover,
+#fieldArms [aria-pressed="true"] {
+  border-color:#ffe391;
+  box-shadow:0 0 0 2px #694a26,0 0 10px #edb44894;
+}
+#fieldArms [aria-pressed="true"]::before {
+  content:"";
+  position:absolute;
+  top:-10px;
+  left:calc(50% - 3px);
+  width:6px;
+  height:6px;
+  transform:rotate(45deg);
+  background:#fff2b2;
+  box-shadow:0 0 6px #ffa93e;
+}
+#fieldArms i {
+  width:100%;
+  height:100%;
+  box-shadow:none;
+}
+#fieldArms i+i {
+  position:absolute;
+  right:-3px;
+  bottom:-4px;
+  width:47%;
+  height:47%;
+  border:1px solid #b99c6a;
+  border-radius:50%;
+}
+#fieldArms kbd, .kit-tabs kbd {
+  display:block;
+  min-width:18px;
+  padding:1px 4px;
+  color:#ffe8c6;
+  border:1px solid #846b44;
+  border-radius:3px;
+  background:#100f15;
+  font:600 12px/1.2 var(--sans);
+}
+#fieldArms kbd {
+  position:absolute;
+  bottom:-6px;
+  left:-4px;
+  z-index:1;
+}
+#fieldArms button b {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  font:600 15px/1.1 var(--serif);
+  color:#ffebac;
+  background:#090b14b8;
+}
+#fieldArms button.pending {
+  border-color:#9ddeff;
+  box-shadow:0 0 9px #8cddff;
+}
+#fieldArms button.pending b {color:#caf5ff}
+#fieldArms button:disabled {opacity:.75}
+@media(max-width:1070px) {
+ #fieldArms{left:calc(100% + 12px);gap:7px;--rack-size:34px}
+}
+@media(max-width:920px) {
+ #fieldArms{bottom:calc(100% - 36px)}
+}
