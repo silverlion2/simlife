@@ -26,6 +26,7 @@ const files = [
     "daylight",
     "art",
     "contours",
+    "coverage",
     "harbor-pass",
     "motion",
     "bindsteel",

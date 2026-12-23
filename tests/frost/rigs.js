@@ -3275,6 +3275,141 @@ async function render() {
     totals.carriage = { poses, blade, offhand, sole };
   }
   testCarriage();
+  function testCoverage() {
+    const prior = Art.software,
+      quality = Art.detail;
+    Art.configure(true);
+    Art.detail = "fast";
+    const renderer = new T.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(0.75);
+    renderer.setSize(562, 371, false);
+    const camera = new T.OrthographicCamera(-6.1, 6.1, 4, -4, 0.01, 80);
+    const stage = new T.Scene();
+    stage.add(new T.HemisphereLight(0xf7f3da, 0x8892d4, 1.18));
+    const key = new T.DirectionalLight(0xfce6ca, 1.21);
+    key.position.set(-1.736, 4.69, 1.349);
+    stage.add(key);
+    const s = Frost.initial(1);
+    const make = (id, zone) => Art.contours.actor(() => Art.warrior(id, zone, id < 0 ? s.equip : [], false));
+    const actors = [make(-1, -1), make(0, 1), make(1, 0), make(0, 2)];
+    stage.add(...actors);
+    const view = {
+      scene: stage,
+      gl: renderer,
+      hero: actors[0],
+      units: new Map(actors.slice(1).map((a, i) => [i, a])),
+    };
+    const ctx = renderer.getContext();
+    const measure = () => {
+      const { drawingBufferWidth: w, drawingBufferHeight: h } = ctx;
+      const out = new Uint8Array(w * h * 4);
+      ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, out);
+      return out;
+    };
+    let before = 0,
+      after = 0,
+      differences = 0,
+      worst = 0,
+      lit = 0,
+      rounds = 0;
+    const temporary = new Set();
+    let checking = false;
+    const drawScene = renderer.render;
+    renderer.render = function (scene, viewCamera) {
+      if (checking)
+        for (const actor of actors) {
+          const { draw, geom } = actor.userData.hitSurface;
+          if (draw.geometry !== geom && !temporary.has(draw.geometry)) {
+            const current = draw.geometry;
+            temporary.add(current);
+            current.addEventListener("dispose", () => temporary.delete(current));
+          }
+        }
+      drawScene.call(this, scene, viewCamera);
+    };
+    const compare = () => {
+      renderer.render(stage, camera);
+      const reference = measure(),
+        original = renderer.info.render.triangles;
+      const shapes = actors.map((a) => a.userData.hitSurface.draw.geometry);
+      checking = true;
+      Art.coverage.render(view, camera);
+      checking = false;
+      const actual = measure(),
+        covered = renderer.info.render.triangles;
+      for (let i = 0; i < actual.length; i++) {
+        const diff = Math.abs(actual[i] - reference[i]);
+        if (diff) {
+          differences++;
+          worst = Math.max(worst, diff);
+        }
+        if (i % 4 === 3 && actual[i]) lit++;
+      }
+      ensure(
+        actors.every((a, i) => a.userData.hitSurface.draw.geometry === shapes[i]),
+        "raster changed the hit topology",
+      );
+      before += original;
+      after += covered;
+      rounds++;
+    };
+    for (let i = 0; i < 20; i++) {
+      const age = i * 0.087;
+      Art.detail = i < 12 ? "fast" : "auto";
+      for (let j = 0; j < actors.length; j++) {
+        const u = {
+          ...unit,
+          x: (j - 1.5) * 1.59 + 0.172 * Math.sin(age * 3),
+          z: 0.421 * Math.sin(age * 3.17 + j),
+          angle: (i + j) * 0.46,
+          walk: 7 * age,
+          swing: i % 6 < 4 ? 0.32 - 0.083 * (i % 6) : 0,
+          combo: i % 3,
+          flash: i % 5 === 0 ? 0.11 : 0,
+        };
+        if (j === 3) u.buckler = FrostBulwark.create(2, true);
+        actors[j].userData.pose(u, age);
+      }
+      camera.position.set(Math.sin(age) * 9.2, 6.813, Math.cos(age) * 10.3);
+      camera.lookAt(0, 1.278, 0);
+      camera.zoom = [0.73, 1, 1.37, 2.007][i % 4];
+      camera.updateProjectionMatrix();
+      compare();
+    }
+    // The same render can be interrupted by a lost context. Always restore
+    // draw geometry so the next full-resolution portrait remains valid.
+    const original = view.hero.userData.hitSurface.draw.geometry;
+    const draw = renderer.render;
+    renderer.render = () => {
+      throw Error("test reset");
+    };
+    let caught = false;
+    try {
+      Art.coverage.render(view, camera);
+    } catch (e) {
+      caught = e.message === "test reset";
+    } finally {
+      renderer.render = draw;
+    }
+    ensure(caught && view.hero.userData.hitSurface.draw.geometry === original, "reset left a partial mesh");
+    const allocated = temporary.size;
+    for (const actor of actors) Art.release(actor);
+    ensure(
+      allocated === 4 && temporary.size === 0,
+      "coverage buffers were not released: " + [allocated, temporary.size],
+    );
+    const alive = renderer.info.memory.geometries;
+    renderer.dispose();
+    Art.configure(prior);
+    Art.detail = quality;
+    // A shared THREE.Sprite quad may stay alive for the renderer lifetime.
+    ensure(
+      rounds === 20 && lit > 15000 && after < before * 0.77 && differences === 0 && alive <= 1,
+      "incorrect visibility pass " + [rounds, lit, after, before, differences, worst, alive],
+    );
+    totals.coverage = { rounds, before, after, differences, worst, lit, allocated, alive };
+  }
+  testCoverage();
   gl.dispose();
   return { frames, totals };
 }

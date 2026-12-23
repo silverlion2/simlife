@@ -2278,7 +2278,8 @@ const FrostView = (() => {
         (-height * scale) / el.height +
         ")";
       this.gl.shadowMap.needsUpdate = false;
-      this.gl.render(this.scene, cam);
+      if (!this.game.town && !this.frozen && this.quality !== "fine") Art.coverage.render(this, cam);
+      else this.gl.render(this.scene, cam);
     }
     tide(c) {
       const { x, y, sx, sy, glints } = this.shimmer;

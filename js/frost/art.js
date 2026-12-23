@@ -1040,7 +1040,14 @@ const Art = (() => {
     if (reduced) Art.contours.attach(draw, reduced, lowest);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
-    actor.userData.hitSurface = { geom, parts, draw, base: original, spot: null };
+    actor.userData.hitSurface = {
+      geom,
+      parts,
+      draw,
+      base: original,
+      spot: null,
+      opaque: !!reduced && !skin?.shader,
+    };
     let lastPulse = 0,
       lastHeat = 0,
       previous = null;
@@ -1161,6 +1168,7 @@ const Art = (() => {
       if (!o.material) return;
       if (o.isSkinnedMesh) o.skeleton.dispose();
       if (o.isInstancedMesh) o.dispose();
+      Art.coverage?.dispose(o);
       Art.contours?.dispose(o);
       if (!o.isSprite && !o.userData.surfaceCopy) o.geometry.dispose();
       const m = o.material;
