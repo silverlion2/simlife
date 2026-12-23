@@ -297,7 +297,6 @@ Object.assign(
         for (const j of [-1, 1]) {
           const z = j * 5.51;
           Art.lantern(f, s * 2.83, z, 2.23);
-          if (j < 0) Art.flag(f, s * 3.38, z - 0.98, 4.16);
           for (let k = 0; k < 7; k++) {
             // Two breaks through the parapet connect the outer cross-streets.
             if ((j < 0 && k === 2) || (j > 0 && k === 5)) continue;
@@ -365,12 +364,13 @@ Object.assign(
         f.box(iron, 0, 0.043 + k * 0.064, -7.872 - k * 0.39, 5.75, 0.054, 0.017);
       }
     }
-    function terrain(zone) {
+    function terrain(zone, omitPoles = false) {
       const f = new Form(),
         rand = random(4877 + zone);
       if (zone === -1) {
         compass(f);
         quay(f, rand);
+        if (!omitPoles) for (const s of [-1, 1]) Art.flag(f, s * 3.38, -6.49, 4.16);
       } else {
         Art.sanctuary(f, zone, rand);
       }

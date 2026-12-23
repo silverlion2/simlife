@@ -12,6 +12,7 @@ const FrostArmory = (() => {
     soul: null,
     slot: 0,
     style: null,
+    loom: null,
     operation: null,
     focus: false,
     family: 1,
@@ -105,6 +106,7 @@ const FrostArmory = (() => {
     return `<div class="locker">
       <div>${info(part, false, g.s.tide)}
         <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
+        ${FrostLoom.entry(g.s, btn)}
       </div>
       <div class="alter">
         <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}</h3>
@@ -371,6 +373,7 @@ const FrostArmory = (() => {
       const { skin, dye } = { ...A.profile(active), ...state.style };
       worn[slot] = A.styled(active, skin, dye);
     }
+    if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
     const stat = kit?.stat || g.assess(worn);
     const skill = A.estimate(stat, FrostFencing.preview(kit || s));
     const label =

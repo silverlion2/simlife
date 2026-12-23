@@ -1,0 +1,296 @@
+/* The pattern book uses the same turntable and inspection lens as gear. */
+#content .locker .loom-open {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 8px;
+  padding: 7px 10px;
+  margin: 10px 0 0;
+  color: #ffdd98;
+  border-color: #997546;
+  background: radial-gradient(ellipse at 15% 0, #7144294d, transparent 74%), #171a21;
+}
+#content .loom-open svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+#content .loom-open small {
+  color: #bcae93;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.loom-open b {
+  margin-left: auto;
+  font:
+    21px Georgia,
+    serif;
+}
+#content .loom-open:hover {
+  border-color: #f0c779;
+  background-color: #3e291e;
+}
+#window[data-page="bag"]:not(.inspecting) .display-case.loom {
+  grid-template-columns: minmax(0, 0.81fr) minmax(0, 1.19fr);
+}
+.loom {
+  --gap: clamp(6px, 1.29vh, 14px);
+  --hair: #91785557;
+}
+.loom-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  color: #d6c8ad;
+}
+.loom-choices section {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 50px 1fr;
+}
+#content .loom-choices section h3 {
+  color: #e2c68c;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  margin: 0;
+  font-size: 15px;
+}
+.loom .loom-row,
+.loom-header,
+.loom-foot,
+.loom-code {
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+}
+#content .loom :is(.loom-row, .loom-header, .loom-foot, .loom-code) button {
+  padding: 6px 4px;
+  font-size: 14px;
+  min-width: 0;
+  font-weight: 500;
+  line-height: 1.32;
+  white-space: nowrap;
+}
+#content .loom .loom-row button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  text-align: center;
+  border: 1px solid var(--hair);
+  background: linear-gradient(#23272bd4, #10151a);
+  color: #cbbea5;
+  gap: 4px;
+}
+#content .loom .loom-row button:hover {
+  color: #fff2c8;
+  background: linear-gradient(#3e3429, #30221e);
+  border-color: #b7925d;
+}
+#content .loom .loom-row button.chosen {
+  color: #ffdf9c;
+  border-color: #ecb259;
+  background: radial-gradient(ellipse at bottom, #70422185, transparent), #341d19;
+  box-shadow:
+    inset 0 0 0 2px #160f0a,
+    inset 0 0 0 3px #c382454a,
+    0 0 10px #f2b36113;
+}
+#content .loom .loom-row button:focus-visible {
+  outline: 2px solid #87e5ff;
+  outline-offset: 1px;
+}
+.loom-symbol svg {
+  width: clamp(27px, min(2.95vw, 4.68vh), 46px);
+  height: clamp(27px, min(2.95vw, 4.68vh), 46px);
+  filter: drop-shadow(0 2px 2px #0d0704);
+}
+.loom-choices span {
+  font-size: 13px;
+}
+#content .loom .loom-division button {
+  flex-direction: row;
+  gap: 7px;
+}
+.loom-division svg {
+  width: 25px;
+  height: 28px;
+  clip-path: polygon(0 0, 100% 0, 94% 66%, 78% 84%, 50% 99%, 22% 84%, 6% 66%);
+  background: #130f1a;
+}
+.loom .loom-row i {
+  display: block;
+  height: clamp(13px, 2.58vh, 24px);
+  box-shadow:
+    inset 0 0 0 1px #ffe1ae55,
+    0 2px 5px #040305;
+  background:
+    repeating-linear-gradient(135deg, #fcdeb313 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #fff1ce33, transparent 61%, #04000a77), var(--color);
+  width: 85%;
+}
+.loom .loom-metal i {
+  background:
+    linear-gradient(
+      123deg,
+      #1d141650 0%,
+      #fff8d18a 27%,
+      transparent 35%,
+      #2313264a 64%,
+      #fff5eee3 74%,
+      transparent 78%
+    ),
+    var(--color);
+}
+.loom-header {
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: var(--gap);
+  align-items: center;
+}
+.loom-header span {
+  flex: 1;
+  color: #a8c9d1;
+  text-align: center;
+  letter-spacing: 0.12em;
+}
+#content .loom .loom-header button,
+#content .loom .loom-code button {
+  padding-inline: 16px;
+}
+.loom-code {
+  padding-top: var(--gap);
+  border-top: 1px solid var(--hair);
+  align-items: center;
+}
+.loom-code label {
+  white-space: nowrap;
+  padding-right: 0.4em;
+  font-size: 14px;
+}
+.loom-code button {
+  flex: none;
+}
+#content .loom-code input {
+  flex: 1 1 0;
+  padding: 6px 12px;
+  color: #b3e5ed;
+  font:
+    15px/1.35 ui-monospace,
+    monospace;
+  letter-spacing: 0.11em;
+}
+.loom-status {
+  font-size: 13px;
+  color: #b3b5b0;
+  text-align: right;
+}
+#content .loom .loom-foot button {
+  flex: 1;
+  padding: 9px 5px;
+  font-size: 15px;
+}
+#content .loom .loom-foot button.primary {
+  flex: 1.56;
+}
+.loom .loom-samples {
+  margin: 12px 12px 0;
+}
+.inspecting .loom-samples {
+  display: none;
+}
+#window:not(.inspecting) .loom #mannequin {
+  height: clamp(309px, 52vh, 579px);
+  margin-block: 5px 0;
+}
+@media (max-height: 810px) {
+  .loom {
+    --gap: clamp(5px, 1.07vh, 9px);
+  }
+  #content .loom .loom-row button {
+    padding: 5px 3px;
+    gap: 3px;
+  }
+  #content .loom .loom-header button,
+  #content .loom .loom-code button {
+    padding: 6px 12px;
+  }
+}
+@media (max-width: 1100px), (max-height: 680px) {
+  .loom .loom-row {
+    gap: 3px;
+  }
+  .loom-choices span {
+    font-size: 12px;
+  }
+  .loom-choices section {
+    grid-template-columns: 39px 1fr;
+  }
+  #content .loom-choices section h3 {
+    font-size: 13px;
+  }
+  #content .loom .loom-row button {
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+  .loom-division svg {
+    width: 17px;
+    height: 21px;
+  }
+  #content .loom .loom-row i {
+    height: 14px;
+  }
+  #content .loom .loom-header button,
+  #content .loom .loom-code button {
+    padding: 5px 10px;
+  }
+  #content .loom .loom-division button {
+    gap: 3px;
+  }
+  #content .loom .loom-foot button {
+    padding: 6px 5px;
+  }
+  #content .locker .loom-open {
+    gap: 5px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  #content .loom-open small {
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 750px) {
+  .loom {
+    --gap: 6px;
+  }
+  #window:not(.inspecting) .loom #mannequin {
+    height: clamp(235px, calc(100vh - 348px), 371px);
+  }
+  #content .loom .loom-foot button {
+    padding-block: 7px;
+  }
+}
+@media (max-height: 680px) {
+  .loom {
+    --gap: clamp(2px, calc(6vh - 33px), 6px);
+  }
+  .loom .loom-samples {
+    margin: 6px 8px 0;
+  }
+  #content .loom .loom-row button {
+    gap: 1px;
+    padding-block: 3px;
+  }
+  #content .loom .loom-foot button {
+    padding-block: 5px;
+  }
+  #content .loom .loom-code input {
+    padding-block: 4px;
+  }
+  #content .loom .loom-header button,
+  #content .loom .loom-code button {
+    padding-block: 4px;
+  }
+}

@@ -290,6 +290,7 @@ const Frost = (() => {
     )
       Object.assign(s.bastion, { intact: bastion.initial().intact, patina: 0, badges: 0 });
     if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
+    if (s?.bastion?.version === 1 && s.bastion.device === undefined) s.bastion.device = 0;
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();

@@ -50,9 +50,12 @@ Art.brocade = (() => {
       g.stroke();
     }
   }
-  function ground(c, w, tint) {
-    c.fillStyle = css(tint);
-    c.fillRect(0, 0, w, w);
+  function ground(c, w, tint, device) {
+    if (device) Art.emblems.weave(c, device, w);
+    else {
+      c.fillStyle = css(tint);
+      c.fillRect(0, 0, w, w);
+    }
     const shade = c.createLinearGradient(0, 0, 0, 512);
     shade.addColorStop(0, "rgba(12,9,17,.59)");
     shade.addColorStop(0.247, "rgba(76,21,32,.121)");
@@ -318,19 +321,21 @@ Art.brocade = (() => {
     c.fillRect(0, 0, w, w);
   }
   let inset;
-  function cloth(tint, border, ice, cut, soul) {
+  function cloth(tint, border, ice, cut, soul, code) {
+    const device = code ? FrostHeraldry.read(code) : null;
     twill();
     if (!inset) {
       inset = document.createElement("canvas");
       inset.width = inset.height = 512;
     }
     const map = Art.texture(512, (c, w) => {
-      ground(c, w, tint);
+      ground(c, w, tint, device);
       const s = inset.getContext("2d");
       s.clearRect(0, 0, w, w);
       s.save();
-      gold(s, border, ice, cut, soul);
-      couching(s, w, border);
+      if (device) Art.emblems.stitch(s, device, soul, cut);
+      else gold(s, border, ice, cut, soul);
+      couching(s, w, device ? Art.emblems.colors(device)[0] : border);
       s.restore();
       // A half-stitch contact shadow and the polished upper edge.
       // Clip the dark side to the wool coverage channel.
@@ -391,10 +396,10 @@ Art.brocade = (() => {
       if (silk.size <= 16) break;
     }
   }
-  function material(tint, border, ice, cut, soul, royal) {
-    const key = [tint, border, ice, cut, soul].join("/");
+  function material(tint, border, ice, cut, soul, royal, code = 0) {
+    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul].join("/");
     let e = silk.get(key);
-    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul) };
+    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code) };
     else silk.delete(key);
     silk.set(key, e);
     const opts = { map: e.map, side: T.DoubleSide };

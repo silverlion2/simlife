@@ -199,6 +199,7 @@ Art.insignia = (() => {
       f.hoop(silver, d * 0.116, 0.195, 0.267, 0.065, 0.012, 0, 0, 0, 12);
       f.rock(lit(gem), d * 0.106, 0.186, 0.28, 0.071, 0.086, 0.068);
     }
+    if (p.device) return;
     leaf(f, edge, silver, [0, -0.396, 0.199], [0, 0.468, 0.225], 0.052, lit(gem));
     brooch(f, edge, gem, 0, 0, 0.339, 0.134, 10);
     f.hoop(edge, 0, 0, 0.349, 0.156, 0.011);

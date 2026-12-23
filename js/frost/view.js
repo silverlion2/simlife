@@ -228,6 +228,8 @@ const FrostView = (() => {
       }
       const zone = this.game.zone,
         town = this.game.town;
+      this.ensign = null;
+      this.flagCode = -1;
       this.planSignature = "";
       this.units = new Map();
       this.waymarks = [];
@@ -316,7 +318,7 @@ const FrostView = (() => {
                 ? Art.observatory()
                 : zone === 3
                   ? Art.seaFort()
-                  : Art.terrain(zone);
+                  : Art.terrain(zone, town);
       this.landscape.add(terrain);
       this.seaTime = terrain.userData.seaTime;
       this.water = terrain.userData.water;
@@ -407,7 +409,30 @@ const FrostView = (() => {
       this.scene.add(m);
       this.gl.shadowMap.needsUpdate = true;
     }
+    flags() {
+      if (!this.game.town) return;
+      const code = FrostHeraldry.worn(this.game.s.bastion.device, FrostHeraldry.gate);
+      if (this.flagCode === code) return;
+      if (this.ensign) release(this.ensign);
+      this.flagCode = code;
+      const f = new Art.Form();
+      for (const s of [-1, 1]) {
+        if (!code) Art.flag(f, 3.38 * s, -6.49, 4.16);
+        else {
+          const pole = Art.emblems.banner(code, true, s);
+          pole.position.set(3.38 * s, 0, -6.49);
+          f.group.add(pole);
+        }
+      }
+      this.ensign = f.bake();
+      this.landscape.add(this.ensign);
+      this.gl.shadowMap.needsUpdate = true;
+      // Include the poles in both the harbour reflection and the software
+      // panorama keys. Revisiting the same harbour can reuse both.
+      this.planSignature = this.townDesign + "/" + code;
+    }
     dress() {
+      this.flags();
       if (this.hero) release(this.hero);
       this.hero = Art.contours.actor(() =>
         Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
@@ -485,7 +510,7 @@ const FrostView = (() => {
     city() {
       const { buildings, tide, saga } = this.game.s;
       this.civicSignature = this.civicChange();
-      this.planSignature = JSON.stringify([
+      this.townDesign = JSON.stringify([
         this.civicSignature,
         buildings,
         tide.tower,
@@ -495,6 +520,7 @@ const FrostView = (() => {
         saga.crest,
         saga.ending,
       ]);
+      this.planSignature = this.townDesign + "/" + this.flagCode;
       if (this.fleet) release(this.fleet);
       if (saga.ship) this.fleet = Art.flotilla(saga);
       else {
@@ -1951,6 +1977,8 @@ const FrostView = (() => {
       if (g.zone === 3 || g.siege || g.wreck || g.delve) this.seaTime.value = t;
       if (g.town) {
         this.gate.userData.spin(t);
+        if (this.flagCode && (!this.software || this.needsBackdrop))
+          for (const pole of this.ensign.children) pole.userData.gust(t);
         if (this.beam) {
           this.beam.rotation.y = -1.19 + t * 0.397;
           this.beam.visible = !this.software || this.vantage === 5 || this.vantage === 4;

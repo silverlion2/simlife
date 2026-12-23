@@ -1562,6 +1562,24 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "bag" && tab === 0 && cmd.startsWith("loom")) {
+      const button = document.activeElement?.dataset?.act;
+      const result = FrostLoom.act(game, view, wardrobe, cmd, n, { say, chime });
+      if (!result) return;
+      if (result === "save") save();
+      display();
+      el.content.scrollTop = cmd === "loomOpen" || !wardrobe.loom ? 0 : top;
+      const focus = !wardrobe.loom
+        ? "loomOpen"
+        : cmd === "loomOpen"
+          ? "loomsymbol:" + wardrobe.loom.draft.symbol
+          : button;
+      if (focus)
+        Array.from(el.content.querySelectorAll("button"))
+          .find((b) => b.dataset.act === focus && !b.disabled)
+          ?.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "bag" && tab === 7 && cmd.startsWith("soul") && wardrobe.soul) {
       const button = document.activeElement?.dataset?.act;
       if (FrostSoulbook.act(game, wardrobe.soul, cmd, param, { say, chime })) {
@@ -2008,6 +2026,7 @@
       case "tab":
         if (screen !== "bag" || !Number.isInteger(n) || n < 0 || n > 7) return;
         wardrobe.soul = null;
+        wardrobe.loom = null;
         if (wardrobe.board) {
           wardrobe.board.ask = false;
           wardrobe.board.drag = null;
@@ -2637,6 +2656,8 @@
     if (game.result) return;
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
+    else if (screen === "bag" && tab === 0 && wardrobe.loom)
+      act(wardrobe.loom.remove ? "loomCancel" : "loomBack");
     else if (screen === "lantern" && lantern.tab === 3 && lantern.gear?.pending) act("rwBack");
     else if (screen === "controls") show("menu");
     else if (screen === "scrap") act("backLoot");
@@ -2882,6 +2903,14 @@
         }
         return;
       }
+      if (
+        screen === "bag" &&
+        tab === 0 &&
+        wardrobe.loom &&
+        !el.win.classList.contains("inspecting") &&
+        FrostLoom.key(e, act)
+      )
+        return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         if (!screen && (e.code === "Space" || (view.stroll && walk.includes(e.code)))) e.preventDefault();

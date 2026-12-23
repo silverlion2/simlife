@@ -408,6 +408,10 @@ Art.attire = (() => {
       p,
       Array.from({ length: sides }, (_, j) => corner(j, 1, -0.037)),
     );
+    if (p.device) {
+      socketMarks(f, p, -0.078, tower ? -0.321 : -0.344, 0.193, false);
+      return;
+    }
     f.hoop(edge, 0, 0, 0.208, 0.173, 0.022);
     if (tower) {
       for (const d of both) {

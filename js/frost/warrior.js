@@ -6,15 +6,16 @@ Art.warrior = (() => {
     leather = Art.hide(0x422721),
     link = alloy(0x40404a);
   Art.mantle = mantle;
-  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false) {
+  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false, device = 0) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal);
+    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device);
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
     m.userData.harness = harness;
+    m.userData.device = device;
     m.userData.fly = (t, run, wind) => {
       const width = royal ? (cut === 2 ? 0.687 : 0.58) : 0.45;
       for (let j = 0; j <= h; j++) {
@@ -967,6 +968,7 @@ Art.warrior = (() => {
         f.rock(link, ...center, 0.03, 0.03, 0.029);
         f.rock(edge, center[0], center[1], center[2] + 0.013, 0.015, 0.015, 0.011);
       }
+      if (p.device) return;
       f.hoop(link, 0, 0, 0.207, 0.126, 0.013, 0, 0, 0, 20);
       for (let i = 0; i < 8; i++) {
         const a = ((i + 0.5) * pi) / 4;
@@ -2085,6 +2087,7 @@ Art.warrior = (() => {
     else if (zone === 1) (boss ? hammer : cleaver)(item, p);
     else blade(item, p);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
+    if (hasShield && held.device) Art.emblems.relief(item, held);
     if (hero && held.soul) Art.attire.bindSeal(item, held, hasShield);
     if (stand === 0 || stand === 9) return item.bake();
     if (stand === 5) {
@@ -2140,7 +2143,7 @@ Art.warrior = (() => {
   }
   // The case reuses the actual bind-pose equipment. Keep a single part
   // centered on the spindle while orbiting, even for asymmetric shapes.
-  function fitting(kit, i) {
+  function fitting(kit, i, flag) {
     const p = kit[i],
       A = Art.attire;
     const model = new T.Group(),
@@ -2187,8 +2190,12 @@ Art.warrior = (() => {
         A.belt(model, p);
         break;
       case 8:
+        if (flag) {
+          model.add(Art.emblems.banner(flag, false));
+          break;
+        }
         if (p.honor) Art.insignia.sails(model, p)(0.62, 0);
-        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul));
+        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul, false, p.device));
         model.rotation.y = pi;
         break;
       case 10:
@@ -2260,7 +2267,13 @@ Art.warrior = (() => {
     };
     const kit = hero ? Art.attire.parts(p, equip) : null;
     if (kit && variant.regalia?.badges) Art.insignia.bind(kit, variant.regalia);
-    if (kit && studio && Number.isInteger(variant.part)) return fitting(kit, variant.part);
+    if (kit && variant.regalia?.device) {
+      const H = FrostHeraldry;
+      kit[8].device = H.worn(variant.regalia.device, H.cloth);
+      kit[9].device = H.worn(variant.regalia.device, H.shield);
+    }
+    if (kit && studio && Number.isInteger(variant.part))
+      return fitting(kit, variant.part, variant.deviceFlag);
     const actor = new T.Group(),
       body = new T.Group(),
       upper = breastplate(kit?.[1] || p),
@@ -2281,6 +2294,7 @@ Art.warrior = (() => {
       kit?.[8].skin,
       kit?.[8].soul,
       kit?.[0].skin === 3,
+      kit?.[8].device,
     );
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     const settleCloth = studio

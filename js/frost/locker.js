@@ -90,12 +90,24 @@ const FrostLocker = (() => {
     const tip = u.whole
       ? `切换后剩余 ${free} 属性点、${v.free} 技能点。`
       : "保留属性、战技、星痕盘、魂印选择与战兽。更换装备、造型、战印和潮刃颜色。";
+    const H = FrostHeraldry,
+      device = H.read(v.tide.device);
+    const heraldry =
+      v.tide.device === s.bastion.device
+        ? ""
+        : device
+          ? "纹章 · " +
+            H.threads[device.metal][0] +
+            H.symbols[device.symbol] +
+            "　" +
+            ["披风", "盾牌", "城旗"].filter((_, i) => device.apply & (1 << i)).join("、")
+          : "卸下纹章，恢复装备原有花纹和城旗。";
     const apply = mode === "confirm";
     const title = apply ? "确认切换 · " + p.name : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
     return `${apply ? "" : pair(btn("kitWhole:1", "整套切换", active(u.whole)), btn("kitWhole:0", "只换装备", active(!u.whole)))}
      <h3>${title}</h3>
      ${FrostLoot.delta(g, v.stat, v)}
-     <p>${tip}</p>
+     <p>${tip}${heraldry ? `<br>${heraldry}` : ""}</p>
      ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}
      ${
        apply

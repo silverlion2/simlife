@@ -1001,6 +1001,55 @@ async function render() {
     totals.boots = 4;
   }
   testDrape();
+  function testHeraldry() {
+    const H = FrostHeraldry;
+    for (const [symbol, fig] of Art.emblems.charges.entries()) {
+      for (const { xy } of fig) {
+        const around = xy.map(([x, y]) => new T.Vector2(x, y));
+        const area = Math.abs(T.ShapeUtils.area(around));
+        const tris = T.ShapeUtils.triangulateShape(around, []);
+        const cut = tris.reduce(
+          (sum, tri) => sum + Math.abs(T.ShapeUtils.area(tri.map((i) => around[i]))),
+          0,
+        );
+        ensure(
+          area > 0 && Math.abs(area - cut) < 1e-5,
+          "crossed edges on shield charge " + H.symbols[symbol],
+        );
+      }
+      const device = H.encode({
+        ...H.initial(),
+        symbol,
+        division: symbol % 6,
+        trim: symbol % 4,
+        metal: symbol % 6,
+      });
+      const armor = Frost.initial(102).equip;
+      armor[9] = FrostArsenal.styled(armor[9], symbol % 3, symbol % 8);
+      const crest = Art.warrior(-1, -1, armor, true, null, {
+        regalia: { device, badges: symbol % 2 ? 63 : 0, patina: symbol % 4 },
+        part: 9,
+      });
+      const pole = Art.emblems.banner(device, true, symbol % 2 ? -1 : 1);
+      const sail = pole.children.find((o) => o.userData.device === device);
+      const { position, normal } = sail.geometry.attributes;
+      const still = position.array.slice();
+      pole.userData.gust(0.92);
+      ensure(
+        still[0] === position.getX(0) &&
+          still[2] === position.getZ(0) &&
+          Math.abs(still.at(-1) - position.array.at(-1)) > 0.001,
+        "loose flagpole or frozen cloth",
+      );
+      ensure(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), "invalid fabric");
+      scene.add(crest, pole);
+      draw();
+      Art.release(crest);
+      Art.release(pole);
+    }
+    totals.charges = Art.emblems.charges.length;
+  }
+  testHeraldry();
   function checkEquipment() {
     let exercised = 0;
     // Run the true bound shell of every hero rig and each 3x3 guard

@@ -152,6 +152,8 @@ async function play() {
         loc,
         original,
       });
+    if (process.argv.includes("--loom"))
+      return await require("./loom").loom({ page, ready, enter, press, save, errors, check, loc });
     if (process.argv.includes("--rescue"))
       return await require("./rescue").rescue({ page, ready, enter, press, save, errors, check, loc });
     if (process.argv.includes("--south"))

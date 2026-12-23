@@ -3,6 +3,7 @@
 // Battle state never goes into the save. Each bolt has a release time,
 // flight and point of impact shared by the effects and the simulation.
 const FrostBastion = (() => {
+  const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const zone = 5,
     cap = 999999999;
   const names = ["西闸", "中闸", "东闸"];
@@ -77,6 +78,7 @@ const FrostBastion = (() => {
     shells: 0,
     badges: 0,
     patina: 0,
+    device: 0,
   });
   const int = (n, hi, lo = 0) => Number.isInteger(n) && n >= lo && n <= hi;
   const list = (a, n, max, min = 0) => Array.isArray(a) && a.length === n && a.every((x) => int(x, max, min));
@@ -106,6 +108,7 @@ const FrostBastion = (() => {
       !list(o.intact, fronts.length, cap) ||
       o.intact.some((n, i) => n > o.wins[i]) ||
       !wearable(o, o.badges, o.patina) ||
+      !arms.valid(o.device) ||
       !int(o.shells, cap)
     )
       return false;

@@ -243,3 +243,8 @@
 
 ### 碎片验证
 - `tests/frost/debris.test.js` 检查 11 种材料断片的网格封闭性、固定步长、总能量上界、支撑点与地面高度以及拐角阻挡。在 `tests/frost/rigs.js` 中取 WebGL 实例矩阵和顶点，检查实际渲染的断片、阴影和地面接触。
+
+### Personal heraldry
+
+- `tests/frost/heraldry.test.js` checks bounds, tickets, assignment, save and plan migration, and isolation from gear and combat stats. `npm run test:frost:loom` drives the real desktop editor, tests disabled previews, undo and redo, checks six distinct fields, navigates at 960 × 600, rejects invalid tickets, reloads and removes an applied pattern.
+- Rig fixtures compare outline area with the sum of enamel triangles for all charges and exercise three shield profiles with and without trophies. Top seam vertices must stay still while free banner hems move under wind.

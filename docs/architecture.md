@@ -309,3 +309,8 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 ### 碎片碰撞
 - `FrostDebris` 按材质和局部随机流切出带倒角的断片，碰撞试算和 WebGL 实例共用顶点。每 1/120 秒推进姿态，求最低支撑点的线速度与角速度合量，以近似转动惯量和切向摩擦计算冲量。碎片不伤人或阻挡移动，不参与掉落随机数。
 - 一次撞击共用一份几何体、一个实例批次。按实例改变轴向比例、旋转、速度、色调和着地点。仅在非流畅画质下附加一批随高度缩放的接触阴影。
+
+### Personal heraldry
+
+- `FrostHeraldry` packs bounded mixed-radix digits into a positive integer on `bastion.device`. Zero disables the device. Missing fields in older saves and kits have different meanings, an unmarked hero and inheritance of the current mark respectively. A checked, case-insensitive base-36 ticket cannot contain save data. The workshop holds history in memory and only applies changes in port.
+- `Art.emblems` supplies common heraldic paths for SVG, canvas and the triangulated enamel and metal mesh. `Art.brocade` maps the design onto the deforming garment or the flag. In town the two wind-driven standards are independent of the terrain. Their code participates in the reflection and software backdrop keys. Changing a banner does not rebuild the city or invalidate dungeon frames.

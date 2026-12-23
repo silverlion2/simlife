@@ -112,3 +112,7 @@ The center of the playfield stays clear. The campaign chip replaces the decorati
 - Generated household sprites use transparent 256x256 bottom-aligned canvases. Curated Kenney assets retain directional east/north variants and the renderer chooses them from furniture rotation state.
 - Decorative repetition is broken with library, dungeon, and farm subfamilies. The first playable home must show indoor greenery, distinct fixtures, varied storage, cultivated plots, and a recognizable courtyard focal point.
 - Build cards preview normalized household sprites directly; legacy assets retain their readable semantic icon until their transparent source canvases are normalized for catalog use.
+
+### Heraldry
+
+Use the chosen dye, thread and metal in each swatch. Render division previews from the same paths used by the cloth and the enamel, with captions for every color. Preserve the gold outline and pressed state for selections. Place the real garment, shield or standard on the gear turntable at the left. Label a temporarily re-enabled sample as 仅供预览. The 960 × 600 desktop layout keeps the preview controls and save row visible together.
