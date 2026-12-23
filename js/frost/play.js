@@ -469,6 +469,15 @@
       case "cutAir":
         note([348, 166, 672][p.id], [71, 42, 129][p.id], 0.151, "triangle", 0.041);
         break;
+      case "castHigh":
+      case "castLow": {
+        const high = type === "castHigh";
+        const root = [376, 179, 651][high ? p.zone : p.comet.zone];
+        note(root * 0.73, high ? root * 2.71 : root * 1.551, high ? 0.327 : 0.159, "triangle", 0.048);
+        note(root * 1.5, root * 0.513, 0.233, "sine", 0.052, 0.02);
+        if (high) note(root * 1.49, root * 0.404, 0.369, "sine", 0.04, Math.max(0, p.t - 0.381));
+        break;
+      }
       case "counter":
         if (p.wind?.move && !p.struck && !p.blocked) {
           note([334, 168, 597][p.wind.id], 44, 0.138, "triangle", 0.036);
@@ -2236,7 +2245,7 @@
         if (D.practice(game, school.zone, school.mode)) changeScene();
         return;
       case "duelTempo":
-        if (game.practice?.mode === 6) game.practice.slow = !game.practice.slow;
+        if (game.practice?.mode === 6 || game.practice?.mode === 8) game.practice.slow = !game.practice.slow;
         return;
       case "practiceReset":
         if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
@@ -2628,7 +2637,7 @@
     }
     if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
     FrostCanalChart.hud(game, $, hot);
-    FrostSchool.update(game, $, hot(7), hot(0));
+    FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4));
     PC.target(game, pc, $("#focusFoe"));
     $("#place b").textContent = region;
     $("#place small").classList.toggle(

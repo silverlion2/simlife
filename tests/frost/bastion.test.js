@@ -126,7 +126,7 @@ test("six assaults pay the first clear once per rank and leave the main story un
   assert.deepEqual([s.tide.kills, s.saga.wins], bosses);
 });
 test("a perfect guard inside the incoming shell protects the lock and draws the firing snail", () => {
-  for (const mode of ["early", "away", "perfect"]) {
+  for (const mode of ["early", "away", "perfect", "finisher"]) {
     const g = field();
     wave(g, 2);
     silence(g);
@@ -140,15 +140,26 @@ test("a perfect guard inside the incoming shell protects the lock and draws the 
     march(g, 43);
     const p = g.siege.flights[0];
     assert(p?.kind === 4 && p.y > 0 && p.left > 1);
+    // The campaign fixture can now crit for more than a gunner's full
+    // health. Check aggro on a durable target and death on a wounded one.
+    if (mode === "perfect") e.hp = e.max = Math.max(e.max, g.attributes.attack * 20);
+    if (mode === "finisher") e.hp = 1;
     const from = e.hp;
     while (p.left > (mode === "early" ? 0.34 : 0.079)) g.step(0.025);
     assert(D.guard(g, mode === "away" ? { x: 0, z: 12 } : e));
     march(g, 18);
-    if (mode === "perfect") {
+    if (mode === "perfect" || mode === "finisher") {
       assert.equal(gate.hp, gate.max);
       assert.equal(g.siege.stops, 1);
       assert(e.hp < from);
-      assert(e.lured > 0);
+      if (mode === "perfect") {
+        assert(e.hp > 0);
+        assert(e.lured > 0);
+      } else {
+        assert(e.hp <= 0);
+        assert.equal(e.lured, 0);
+        assert(!g.enemies.includes(e));
+      }
       assert.equal(g.art.parried, 1);
     } else {
       assert.equal(gate.hp, gate.max - 17);

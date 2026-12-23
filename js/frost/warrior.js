@@ -2403,7 +2403,9 @@ Art.warrior = (() => {
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
-      const fixedGrip = !!actor.userData.bind?.crossed || (unit.buckler?.lift > 0 && unit.buckler.hp > 0);
+      const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
+      const fixedGrip =
+        !!actor.userData.bind?.crossed || (unit.buckler?.lift > 0 && unit.buckler.hp > 0) || spellGrip;
       if (fixedGrip) soles?.place(unit);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
@@ -2425,6 +2427,7 @@ Art.warrior = (() => {
         arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
+      if (spellGrip) Art.bindSteel.project(unit, body, upper, head, arms);
       if (actor.userData.guardPlate && unit.buckler) Art.bindSteel.brace(unit, body, upper, head, arms);
       // The archer holds the bow in the left hand and hooks the string
       // with the right. The small shield remains strapped to the forearm.

@@ -8,6 +8,8 @@ const FrostFencing = (() => {
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
+  const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
@@ -561,6 +563,7 @@ const FrostFencing = (() => {
   // thrust can be read across several 180 ms display frames. Only the
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
+    if (g.practice?.mode === 8) return missiles.slow(g);
     if (!g.practice?.slow || g.practice.mode !== 6) return 1;
     const e = g.enemies[0];
     if (!e) return 1;
@@ -577,6 +580,7 @@ const FrostFencing = (() => {
     ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
     ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
+    ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
   ];
   function practice(g, zone, mode, restart = false) {
     if (
@@ -591,12 +595,13 @@ const FrostFencing = (() => {
       return false;
     g.home();
     g.zone = zone;
-    g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 };
+    g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 };
     g.wave = mode === 3 ? 2 : 0;
     g.spawn();
     g.intro = 0.67;
     g.h.z = 2.55;
     g.h.angle = Math.PI;
+    if (mode === 8) Object.assign(g.h, { x: 0.531, z: 0, angle: -Math.PI / 2 });
     if (mode === 6) Object.assign(g.h, { x: -0.746, z: 0.149, angle: Math.atan2(1.492, -0.298) });
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
@@ -619,6 +624,10 @@ const FrostFencing = (() => {
       ],
       [[0, 0.746, -0.149]],
       [[0, 0, 0.319]],
+      [
+        [1, -5.201, 0],
+        [0, 3.366, 0],
+      ],
     ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
@@ -638,6 +647,10 @@ const FrostFencing = (() => {
     });
     if (mode === 6) Object.assign(g.enemies[0], { cool: 0.342, elite: 0 });
     if (mode === 7) Object.assign(g.enemies[0], { buckler: bulwark.create(zone, true), cool: 0.462 });
+    if (mode === 8) {
+      g.sight = g.enemies[0];
+      Object.assign(g.enemies[0], { cool: 0.579, squad: formation.create(0) });
+    }
     g.ration = g.s.civic.packed;
     g.provisionShip();
     g.combatStats = null;
@@ -651,7 +664,7 @@ const FrostFencing = (() => {
       log = g.tally;
     if (!t) return null;
     const total = log.dealt.reduce((n, r) => n + r, 0);
-    const elapsed = t.started < 0 ? 0 : g.time - t.started;
+    const elapsed = t.started < 0 ? 0 : (t.finished ?? g.time) - t.started;
     return { total, elapsed, perSecond: Math.round(total / Math.max(1, elapsed)), peak: log.peak };
   }
   return {

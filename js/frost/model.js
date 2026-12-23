@@ -31,6 +31,7 @@ const Frost = (() => {
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
   const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -205,6 +206,9 @@ const Frost = (() => {
     shieldsBroken: 0,
     flanks: 0,
     ambushes: 0,
+    stray: 0,
+    strayDamage: 0,
+    avoidedLobs: 0,
     slips: 0,
     returns: 0,
     counters: 0,
@@ -493,10 +497,10 @@ const Frost = (() => {
   class World {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
-    /** @type {null|{mode:number,started:number,elapsed:number,downs:number,resets:number}} */
+    /** @type {null|{mode:number,started:number,slow:boolean,finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
@@ -1559,6 +1563,29 @@ const Frost = (() => {
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
       if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
+      if (e.hp <= 0) this.down(e);
+      if (pulse) lattice.burst(this, e, pulse);
+      if (!assisted && seal < 0) fencing.contact(this, e, source, amount, crit, combo);
+    }
+    // A misdirected hostile shot can finish a guard. It does not roll
+    // player affixes, lifesteal, weapon chains, sigils or a second crit.
+    crossfire(e, origin) {
+      if (e.hp <= 0 || e.shield || e.kind === 2 || this.result) return;
+      const n = Math.max(1, Math.round(e.max * (e.elite ? 0.078 : e.creature ? 0.102 : 0.178)));
+      this.tally.strayDamage += Math.min(e.hp, n);
+      e.hp -= n;
+      e.flash = 0.154;
+      if (e.hp > 0) {
+        e.wind = null;
+        e.stun = Math.max(e.stun, 0.417);
+        e.cool = Math.max(e.cool, 0.573);
+      }
+      const contact = impact.blow(this, e, origin, "stray", n, false, this.zone, 1.91);
+      if (contact.part !== null) this.tally.chips++;
+      this.emit("hit", { unit: e, n, crit: false, contact });
+      if (e.hp <= 0) this.down(e);
+    }
+    down(e) {
       // Resolve the last contact against the old suit, then re-fit the
       // practice target before any follow-up hit can use the old breach.
       if (e.hp <= 0 && this.relic.marked === e) talismans.clear(this);
@@ -1579,8 +1606,6 @@ const Frost = (() => {
         if (e.anchor || e.deep === 2 || e.deep === 3) this.emit("death", e);
         else this.reward(e);
       }
-      if (pulse) lattice.burst(this, e, pulse);
-      if (!assisted && seal < 0) fencing.contact(this, e, source, amount, crit, combo);
     }
     roll(gear, guaranteed = false, seed = 0) {
       return arsenal.decorate(this, gear, guaranteed, seed);
@@ -1964,6 +1989,10 @@ const Frost = (() => {
       if (this.trail && trails.channel(this, e, dt)) return;
       if (e.stun > 0 || this.intro > 0) return;
       if (this.trail) trails.ability(this, e, dt);
+      if (this.practice?.mode === 8) {
+        if (missiles.instruct(this, e, dt)) impact.prepare(this, e);
+        return;
+      }
       if (e.squad) {
         if (formation.walk(this, e, dt)) impact.prepare(this, e);
         return;
@@ -2036,6 +2065,7 @@ const Frost = (() => {
     step(dt) {
       if (this.result) return;
       const h = this.h;
+      const previous = missiles.poses(this);
       this.time += dt;
       this.riposte = Math.max(0, this.riposte - dt);
       talismans.step(this, dt);
@@ -2192,6 +2222,7 @@ const Frost = (() => {
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
       physics.settle(this, dt);
       this.shots = this.shots.filter((p) => {
+        if (p.comet) return !this.result && missiles.fly(this, p, dt, previous);
         const f = p.flight;
         let step = dt;
         const before = f || this.delve || physics.training(this) ? { x: p.x, z: p.z } : null;
@@ -2230,7 +2261,7 @@ const Frost = (() => {
         return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
       });
       this.danger = this.danger.filter((p) => {
-        p.t -= dt;
+        p.t -= p.shape === "lob" ? missiles.elapsed(p, dt) : dt;
         if (p.shape === "ring" || p.shape === "hands") {
           if (!p.spent && dangerAt(p, h)) {
             p.spent = true;
@@ -2240,17 +2271,23 @@ const Frost = (() => {
         }
         if (p.t > 0) return true;
         this.emit("blast", p);
+        if (p.shape === "lob") {
+          if (!dangerAt(p, h)) this.tally.avoidedLobs++;
+          if (this.practice?.mode === 8) this.practice.finished = this.time;
+        }
         if (dangerAt(p, h))
           this.hurt(
-            p.shape === "fan"
-              ? 58
-              : p.shape === "dive"
-                ? 69
-                : p.shape === "eclipse"
-                  ? 72
-                  : this.zone === 4
-                    ? 58
-                    : 34,
+            p.shape === "lob"
+              ? 17
+              : p.shape === "fan"
+                ? 58
+                : p.shape === "dive"
+                  ? 69
+                  : p.shape === "eclipse"
+                    ? 72
+                    : this.zone === 4
+                      ? 58
+                      : 34,
             p,
             "spell",
           );

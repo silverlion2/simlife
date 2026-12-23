@@ -3101,6 +3101,85 @@ async function render() {
     totals.pivot = { pose, steps, base, slip, glance, together, most };
   }
   turns();
+  function channelStaff() {
+    const A = FrostMissiles;
+    let release = 0,
+      floor = 100,
+      moving = 0,
+      which = 0,
+      steps = 0,
+      drift = 0;
+    for (let zone = 0; zone < 3; zone++)
+      for (const elite of [0, 1]) {
+        const actor = Art.contours.actor(() => Art.warrior(1, zone, [], false, null, { elite }));
+        const { hilt, pose, hitSurface } = actor.userData;
+        const parts = hitSurface.parts.filter((p) => p.joint === hilt);
+        const g = new Frost.World(
+          Frost.initial(1),
+          () => {},
+          () => 0.5,
+        );
+        g.s.wins = [3, 3, 3];
+        g.enter(zone, 1);
+        g.intro = 0;
+        const e = g.enemies[1];
+        g.enemies = [e];
+        e.elite = elite;
+        e.x = 0.196;
+        e.z = 0.098;
+        const end = new T.Vector3(),
+          world = new T.Vector3();
+        scene.add(actor);
+        let stamp = 0;
+        for (const high of [false, true])
+          for (const distance of [0.91, 1.341, 4.66, 7.18]) {
+            e.angle = distance * 0.62 - 1.775;
+            Object.assign(g.h, {
+              x: e.x + distance * Math.sin(e.angle),
+              z: e.z + distance * Math.cos(e.angle),
+            });
+            e.squad = FrostFormation.create(0);
+            e.squad.loft = high;
+            e.wind = A.channel(g, e);
+            e.swing = 0;
+            e.arcCast = null;
+            const { orb } = e.wind,
+              start = A.socket(e, orb);
+            world.set(start.x, start.y, start.z);
+            for (let i = 0; i <= 36; i++) {
+              if (i <= 24) e.wind.t = e.wind.max * (1 - i / 24);
+              else {
+                e.swing = 0.32 * (1 - (i - 24) / 12);
+                e.wind = null;
+                e.arcCast = orb;
+              }
+              pose(e, (stamp += 0.02));
+              actor.updateMatrixWorld(true);
+              const low = Art.motion.support(parts);
+              floor = Math.min(floor, low);
+              end.set(0, A.gem, 0);
+              hilt.localToWorld(end);
+              if (i === 24) {
+                const err = end.distanceTo(world);
+                if (err > release) {
+                  release = err;
+                  which = [zone, elite, high, distance, end.toArray(), world.toArray()];
+                }
+              }
+              if (i === 25) drift = Math.max(drift, end.distanceTo(world));
+              if (i <= 24) moving = Math.max(moving, end.distanceTo(world));
+              steps++;
+            }
+          }
+        Art.release(actor);
+      }
+    ensure(
+      steps === 1776 && release < 0.002 && floor >= 0.02 && drift < 0.111,
+      "casting socket or floor drifted " + [steps, release, floor, drift],
+    );
+    totals.focus = { release, floor, steps, moving, drift, which };
+  }
+  channelStaff();
   gl.dispose();
   return { frames, totals };
 }

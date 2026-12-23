@@ -796,7 +796,7 @@ const FrostView = (() => {
       const keeper = boss && !hollow && id === 4,
         crab = boss && !hollow && id === FrostBastion.zone;
       const model = guard
-        ? Art.warrior(0, id, [], true)
+        ? Art.warrior(guard === "mage" ? 1 : 0, id, [], true)
         : hollow
           ? Art.hollow(id, true)
           : crab
@@ -1411,7 +1411,8 @@ const FrostView = (() => {
         return;
       }
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
-      const duelist = (g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
+      const castingLane = g.practice?.mode === 8;
+      const duelist = (castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
       // The duel begins in profile. Give both blades headroom and pull
       // back smoothly if an evasion or knockback separates the fighters.
       if (duelist) {
@@ -1420,6 +1421,7 @@ const FrostView = (() => {
         const height = Math.max(
           5.62,
           6.914 / g.s.zoom,
+          castingLane ? 16.86 / aspect : 0,
           Math.min(16.7, (dx * 1.571) / aspect + 3.2),
           Math.min(16.7, dz * 1.057 + 4.8),
         );
@@ -1491,6 +1493,10 @@ const FrostView = (() => {
       if (duelist) {
         tx = g.h.x + Frost.clamp((duelist.x - g.h.x) * 0.5, -0.58 * w, 0.58 * w) - 0.072 * w;
         tz = g.h.z + Frost.clamp((duelist.z - g.h.z) * 0.5, -0.73 * h, 0.73 * h) - 0.354;
+      }
+      if (castingLane && Math.abs(g.h.x) < 5.83 && Math.abs(g.h.z) < 4.42) {
+        tx = -0.884 - 0.087 * w;
+        tz = -0.23 + g.h.z * 0.37;
       }
       this.focus.x += (tx - this.focus.x) * k;
       this.focus.z += (tz - this.focus.z) * k;
@@ -1766,6 +1772,7 @@ const FrostView = (() => {
       if (type === "tidalCut") FrostFX.tide.splash(this, p, true);
       if (type === "sigil") FrostFX.mark.burst(this, p);
       if (type === "ember") FrostFX.mark.ember(this, p);
+      if (type === "orbStop" || (type === "blast" && p.shape === "lob")) return FrostFX.orbs.burst(this, p);
       if (type === "blast" && p.shape === "eclipse") return;
       if (type === "blast" && (p.shape === "fan" || p.shape === "dive")) {
         if (p.shape === "fan") FrostFX.tide.breath(this, p);
@@ -1924,22 +1931,24 @@ const FrostView = (() => {
       for (const p of active) {
         if (!this.items.has(p)) {
           const m =
-            flying.includes(p) || wells.includes(p)
-              ? FrostFX.volley.build(p)
-              : p.gear
-                ? FrostFX.drop(p.gear)
-                : p.r
-                  ? FrostFX.astral.alarm(p)
-                  : p.flight?.limit
-                    ? FrostFX.phosphor.bolt(this, p)
-                    : p.flight
-                      ? FrostFX.hunt.feather(p)
-                      : FrostFX.missile(p, g.zone);
+            p.shape === "lob" || p.comet
+              ? FrostFX.orbs.projectile(p)
+              : flying.includes(p) || wells.includes(p)
+                ? FrostFX.volley.build(p)
+                : p.gear
+                  ? FrostFX.drop(p.gear)
+                  : p.r
+                    ? FrostFX.astral.alarm(p)
+                    : p.flight?.limit
+                      ? FrostFX.phosphor.bolt(this, p)
+                      : p.flight
+                        ? FrostFX.hunt.feather(p)
+                        : FrostFX.missile(p, g.zone);
           this.scene.add(m);
           this.items.set(p, m);
         }
         const m = this.items.get(p);
-        m.position.set(p.x, p.gear || p.r ? 0.065 : 0.95, p.z);
+        m.position.set(p.x, p.gear || p.r ? 0.065 : p.comet ? p.y : 0.95, p.z);
         m.userData.animate?.(this.t);
       }
       this.fx = this.fx.filter((f) => {

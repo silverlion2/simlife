@@ -232,6 +232,7 @@ FrostFX.contact = (() => {
   }
   function prepare(view, e) {
     const wind = e.wind;
+    if (wind.orb) return FrostFX.orbs.wind(view, e);
     const cue = new Strokes();
     const profile = [
       [-0.78, 0xf12113, 0],

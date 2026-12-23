@@ -104,10 +104,14 @@ const FrostSchool = (() => {
       })
       .join("");
     const style = FrostBulwark.styles[z];
-    const opponent = u.mode === 7 ? "shield" : u.mode === 6 || u.mode === 2 ? "blade" : "";
+    const opponent =
+      u.mode === 8 ? "mage" : u.mode === 7 ? "shield" : u.mode === 6 || u.mode === 2 ? "blade" : "";
     let heading = zones[z].boss;
     let hint = s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练";
-    if (u.mode === 7) {
+    if (u.mode === 8) {
+      heading = FrostImpact.zones[z][1];
+      hint = "面向法师。先练架反，再疾步让飞弹击中身后守卫。第三发高抛不会追踪。";
+    } else if (u.mode === 7) {
       heading = style.name + "　" + style.hp;
       const first = FrostBulwark.pressure(g.attributes, D.weapon(s), z);
       hint =
@@ -179,6 +183,65 @@ const FrostSchool = (() => {
     el.dataset.beat = state;
     el.querySelector("span").textContent = label;
     el.querySelector("i").style.transform = "scaleX(" + fraction + ")";
+    speed(g, el);
+  }
+  function volleyScore(g) {
+    return Number(!!g.art.parried) + Number(!!g.tally.stray) + Number(!!g.tally.avoidedLobs);
+  }
+  function casterLesson(g, el, guard, dash) {
+    const { task, eta, off, approach, at } = FrostMissiles.cue(g);
+    const e = g.enemies[0],
+      p = g.danger.find((p) => p.shape === "lob");
+    const q = e.wind?.orb;
+    let label = "面向法师 · 准备架挡",
+      beat = "watch",
+      ratio = 0;
+    if (g.practice.finished != null) {
+      const complete = volleyScore(g) === 3;
+      label = (complete ? "三项达成" : "本轮结束") + " · Z 重练";
+      beat = complete ? "return" : "watch";
+      ratio = volleyScore(g) / 3;
+    } else if (p || q?.high) {
+      const target = p || q;
+      if (Frost.distance(g.h, target) < target.r) {
+        label = "高抛 · 离开红圈";
+        beat = "bind";
+      } else {
+        label = "已移出落点";
+        beat = "return";
+      }
+      ratio = p ? 1 - p.t / p.max : 1 - e.wind.t / e.wind.max;
+    } else if (approach) {
+      const slip = task === 1;
+      const early = eta > (slip ? 0.285 : 0.159);
+      beat = off ? "return" : early ? "watch" : "bind";
+      ratio = at;
+      label = off
+        ? "飞弹越过身侧"
+        : early
+          ? slip
+            ? "准备引火"
+            : "准备架反"
+          : slip
+            ? "按 " + dash + " 疾步"
+            : "按 " + guard + " 架反";
+      if (!off && !slip && g.art.guard > 0) label = "架挡中";
+    } else if (q) {
+      label = task === 1 ? "让出射线 · 准备疾步" : "第一发 · 迎面架反";
+      ratio = 1 - e.wind.t / e.wind.max;
+    } else if (Frost.distance(g.h, e) > 7.53) {
+      label = "靠近法师";
+    } else if (e.turn > 0) {
+      if (task === 2) label = "出手中断 · Z 重练";
+      else if (task === 1) label = "即将高抛 · 留意红圈";
+      else label = "下一发 · 疾步引火";
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = label;
+    el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
+    speed(g, el);
+  }
+  function speed(g, el) {
     const toggle = el.querySelector("button");
     toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
     toggle.setAttribute("aria-pressed", String(g.practice.slow));
@@ -206,7 +269,7 @@ const FrostSchool = (() => {
             ? "法术可越盾"
             : shield.name + " · 弱" + shield.weak;
   }
-  function update(g, $, chargeKey, key = "J") {
+  function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格") {
     const drill = $("#drillScore"),
       row = $("#martial"),
       a = g.art;
@@ -214,8 +277,10 @@ const FrostSchool = (() => {
     const tutor = $("#clashTutor");
     const lesson = g.practice?.mode === 6;
     const shield = g.practice?.mode === 7;
-    tutor.hidden = !lesson && !shield;
-    if (lesson || shield) tutor.querySelector("button").hidden = shield;
+    const lane = g.practice?.mode === 8;
+    tutor.hidden = !lesson && !shield && !lane;
+    if (lesson || shield || lane) tutor.querySelector("button").hidden = shield;
+    if (lane) casterLesson(g, tutor, guardKey, dashKey);
     if (lesson) guide(g, tutor, key);
     if (shield) guardLesson(g, tutor);
     row.hidden = g.town;
@@ -242,7 +307,7 @@ const FrostSchool = (() => {
     if (!g.practice) return;
     const r = D.score(g);
     drill.querySelector("strong").textContent = "对练　" + r.elapsed.toFixed(1) + " s";
-    drill.querySelector("b").textContent = "秒伤 " + r.perSecond;
+    drill.querySelector("b").textContent = lane ? "达成 " + volleyScore(g) + " / 3" : "秒伤 " + r.perSecond;
     const pairs = [
       ["总伤害", r.total],
       ["最高一击", r.peak],
@@ -251,7 +316,15 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
-    if (shield) {
+    if (lane) {
+      pairs.splice(
+        0,
+        6,
+        ["架反 / 引火", a.parried + " / " + g.tally.stray],
+        ["避开高抛", g.tally.avoidedLobs],
+        ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
+      );
+    } else if (shield) {
       const a = g.enemies[0].buckler;
       pairs.splice(
         1,

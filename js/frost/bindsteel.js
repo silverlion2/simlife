@@ -417,5 +417,52 @@ Art.bindSteel = (() => {
     off.lower.quaternion.slerp(oldLower, 1 - w);
     off.weapon.quaternion.slerp(oldHilt, 1 - w);
   }
-  return { intercept, approach, resolve, finish, receive, brace };
+  // The same finite staff socket launches both a level shot and a
+  // falling shot. Lift the heel of the staff outside the hip before
+  // aiming the luminous head over the knuckles.
+  function project(unit, body, upper, head, arms) {
+    const w = unit.wind;
+    const orb = w?.orb || (unit.swing > 0 ? unit.arcCast : null);
+    if (!orb || unit.fall || unit.stun > 0) return;
+    const t = w ? 1 - w.t / w.max : 1;
+    const age = w ? 0 : 0.32 - unit.swing;
+    const b = smooth(t / 0.692) * (1 - smooth((age - 0.044) / 0.253));
+    if (b <= 0.0001) return;
+    const raise = smooth((t - 0.151) / 0.71);
+    const settle = smooth((t - 0.586) / 0.405);
+    const rise = (1 - settle) * Math.sin(Math.PI * raise);
+    const kick = Math.sin(age * 32.21) * Math.exp(-age * 14.632);
+    const handoff = b * (0.58 + 0.42 * settle);
+    // Open the channeling hand while the other fist points the staff.
+    const carry = 0.212 + 0.114 * rise + 0.091 * kick;
+    upper.rotation.y += b * (carry - upper.rotation.y);
+    upper.rotation.x += b * ((orb.high ? -0.021 : 0.073) - 0.082 * kick - upper.rotation.x);
+    head.rotation.y += b * (-0.92 * carry - head.rotation.y);
+    head.rotation.x += b * ((orb.high ? -0.286 : -0.142) - 0.074 * rise - head.rotation.x);
+    const off = arms[1];
+    off.upper.rotation.x -= 0.528 * handoff;
+    off.upper.rotation.z += 0.446 * handoff;
+    off.lower.rotation.x -= 0.38 * handoff;
+    const arm = arms[0];
+    oldUpper.copy(arm.upper.quaternion);
+    oldLower.copy(arm.lower.quaternion);
+    oldHilt.copy(arm.weapon.quaternion);
+    const lean = min(1, max(0, (orb.z0 - 0.937) / 0.493));
+    const dx = orb.high ? 0.443 : 0.557 - 0.093 * lean;
+    const dz = orb.high ? 0.501 : 0.483 + 0.251 * lean;
+    desired
+      .set(dx - 0.26 * rise, Math.sqrt(1 - dx * dx - dz * dz) + rise * 0.157, dz - rise * 0.155)
+      .normalize();
+    orient.setFromUnitVectors(up, desired);
+    facing.copy(body.quaternion).invert();
+    point.set(-0.368 * rise, orb.y - 0.038 * kick + 0.273 * rise, orb.z0 - 0.131 * kick - 0.244 * rise);
+    point.addScaledVector(desired, -FrostMissiles.gem).sub(body.position).applyQuaternion(facing);
+    orient.premultiply(facing);
+    Art.longarms.grasp(arm, upper, point, guide.set(-0.871, -0.76, -0.389), wrist, hand);
+    arm.weapon.quaternion.copy(hand).multiply(orient);
+    arm.upper.quaternion.slerp(oldUpper, 1 - b);
+    arm.lower.quaternion.slerp(oldLower, 1 - b);
+    arm.weapon.quaternion.slerp(oldHilt, 1 - b);
+  }
+  return { intercept, approach, resolve, finish, receive, brace, project };
 })();

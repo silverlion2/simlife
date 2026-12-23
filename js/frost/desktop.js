@@ -221,7 +221,11 @@ const FrostPC = (() => {
                                   ? FrostWild.beasts[t.creature - 1].skill +
                                     (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
                                   : threat
-                                    ? (threat.ranged ? "飞弹" : threat.move?.name || "近战") +
+                                    ? (threat.orb?.high
+                                        ? "高抛 · 离开圆环"
+                                        : threat.ranged
+                                          ? "飞弹"
+                                          : threat.move?.name || "近战") +
                                       "　" +
                                       threat.t.toFixed(2) +
                                       " 秒"

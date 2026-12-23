@@ -5,6 +5,7 @@
 const FrostImpact = (() => {
   const dynamics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
+  const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
   const wildlife = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const cap = (n, a, b) => Math.max(a, Math.min(b, n));
   const schools = ["steel", "fire", "ice", "storm"];
@@ -246,18 +247,26 @@ const FrostImpact = (() => {
     }
     if (!e.wind.ranged) return threat.advance(g, e, e.wind, dt);
     if ((e.wind.t -= dt) > 0) return true;
-    const angle = e.wind.angle;
+    const w = e.wind;
     e.wind = null;
-    e.swing = 0.32;
-    g.fire(e, angle, 5.5);
-    e.cool = 1.933;
+    if (w.orb) missiles.loose(g, e, w);
+    else {
+      e.swing = 0.32;
+      g.fire(e, w.angle, 5.5);
+      e.cool = 1.933;
+    }
     return true;
   }
   function prepare(g, e) {
     e.opening = 0;
     e.turned = false;
+    e.arcCast = null;
     e.wind =
-      e.kind === 1 ? { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 } : threat.start(g, e);
+      e.kind !== 1
+        ? threat.start(g, e)
+        : e.squad
+          ? missiles.channel(g, e)
+          : { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 };
     g.emit("readyStrike", e);
   }
   return { zones, schools, limit, typeFor, armour, blow, decay, step, prepare };

@@ -176,6 +176,8 @@ const FrostBulwark = (() => {
     const sn = sin(e.angle),
       cs = cos(e.angle);
     const toward = -(dx * sn + dz * cs);
+    const nose = o.nose ?? 0.088,
+      width = o.radius ?? 0.04;
     if (toward < 0.178) return null;
     const p = centre(e);
     const x = o.x - e.x,
@@ -198,20 +200,20 @@ const FrostBulwark = (() => {
       const disc = qb * qb - 4 * qa * c;
       if (disc < 0 || qb >= 0) return null;
       t = (2 * c) / (-qb + Math.sqrt(disc));
-      if (!Number.isFinite(t) || t < -0.084 || t > 16.5) return null;
+      if (!Number.isFinite(t) || t < -nose + 0.004 || t > 16.5) return null;
       const length = hypot(o.x + dx * t - o.ox, o.z + dz * t - o.oz);
-      y = height(o.id, Math.max(0, length - 0.088) / o.speed);
+      y = height(o.id, Math.max(0, length - nose) / o.speed);
       rise = curve * ((y - p.y) / p.h) ** 2;
     }
-    const u = abs(lateral + cross * t) / (p.w + 0.04);
-    const v = (y - p.y) / (p.h + 0.045);
+    const u = abs(lateral + cross * t) / (p.w + width);
+    const v = (y - p.y) / (p.h + width + 0.005);
     if (abs(v) > 1 || u > 1) return null;
     if (zone === 0 && u * u + v * v > 1) return null;
     if (zone === 1 && ((v > 0.8 && u > 1 - 1.363 * (v - 0.8)) || (v < -0.623 && u > 2.63 * (1 + v))))
       return null;
     if (zone === 2 && u > 1 - 1.818 * max(0, abs(v) - 0.473)) return null;
     const side = clamp((lateral + cross * t) / p.w, -1, 1);
-    return { at: max(0, t - 0.088), mark: { x: o.x + dx * t, z: o.z + dz * t, y, side } };
+    return { at: max(0, t - nose), mark: { x: o.x + dx * t, z: o.z + dz * t, y, side } };
   }
   function hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, school) {
     const s = styles[a.zone];
@@ -261,7 +263,7 @@ const FrostBulwark = (() => {
     a.back = clamp(speed * 0.776, 0.46, 1.33);
     a.twist = clamp(mark.side + 0.37 * side, -1, 1);
     P.kick(e, push, 0.652 * speed, a.twist * 0.481, -0.07, weight);
-    if (!school) {
+    if (!school && source !== "stray") {
       P.grip(g, { ...hit, point: q });
       if (g.art.cut?.id < 3 && source === "blade") g.art.cut.stopped = true;
       g.tally.blockedByShield++;
@@ -343,6 +345,10 @@ const FrostBulwark = (() => {
     hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, 0);
     return -1;
   }
-  return { styles, pressure, create, centre, ready, scale, step, meet, flight, receive, smooth };
+  function stray(g, e, origin, mark) {
+    const i = e.buckler.zone;
+    hurt(g, e, e.buckler, [26, 34, 32][i], "stray", origin, mark, false, -1, null, i);
+  }
+  return { styles, pressure, create, centre, ready, scale, step, meet, flight, receive, stray, smooth };
 })();
 if (typeof module !== "undefined") module.exports = FrostBulwark;

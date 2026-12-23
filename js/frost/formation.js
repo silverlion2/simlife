@@ -34,6 +34,8 @@ const FrostFormation = (() => {
       waiting: false,
       retreat: false,
       press: 0,
+      held: 0,
+      loft: false,
     };
   }
   // The feet have to brake when a target crosses the rear hemisphere.
@@ -180,7 +182,9 @@ const FrostFormation = (() => {
     const back = r < 3.61 && !loaded && floor(g, e, -0.54 * sin(t.aim), -0.54 * cos(t.aim));
     t.blocked = !!avoid;
     t.retreat = back;
-    t.attack = loaded && r <= 7.5 && edge > 0.9981 && !avoid && e.swing <= 0;
+    t.held = avoid && loaded && r <= 7.48 ? t.held + dt : 0;
+    t.loft = t.held >= 2.735;
+    t.attack = loaded && r <= 7.5 && edge > 0.9981 && (!avoid || t.loft) && e.swing <= 0;
     if (t.attack) return;
     const approach =
       (back ? -1.207 : avoid ? max(dist, clamp((r - 3.847) * 1.731, 0, 0.961)) : dist) *

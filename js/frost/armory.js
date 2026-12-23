@@ -507,6 +507,11 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.blockedByShield || log.shieldsBroken
+          ? [["削盾 / 破盾", log.blockedByShield + " / " + log.shieldsBroken]]
+          : []),
+        ...(log.flanks || log.ambushes ? [["绕盾 / 背袭", log.flanks + " / " + log.ambushes]] : []),
+        ...(log.stray ? [["引火 / 误伤", log.stray + " / " + log.strayDamage]] : []),
         ...(log.binds ? [["交锋 / 追斩", log.binds + " / " + log.returns]] : []),
         ...(log.openings ? [["空门 / 趁隙", log.openings + " / " + log.counters]] : []),
         ...(log.quenches || log.conducted ? [["热裂 / 导电", log.quenches + " / " + log.conducted]] : []),
@@ -531,7 +536,7 @@ const FrostArmory = (() => {
         .join("")}</div></div>
       ${FrostSoulbook.receipt(g)}
       ${FrostReliquary.receipt(g)}
-      <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。</small></details>`;
+      <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。${log.stray ? "敌军误伤单独统计。" : ""}</small></details>`;
   }
   return { panel, icon, cut, state, info, recap };
 })();
