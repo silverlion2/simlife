@@ -429,3 +429,7 @@ Run `exerciseEdge` in the WebGL rig suite with head-on, oblique, opposing and re
 ### Optical finish check
 
 `checkMetalReflection` renders an isolated hammer five times under fixed lighting through the inspection shader. Read back fully covered pixels only. Each pair must differ by more than 1.6 levels per channel on average, with one mesh draw and at least 4,900 shared solid pixels. The separate rig checks still cover mixed finish IDs, geometry and gear slots.
+
+### Audible contact
+
+Test camera reversal, zero tangential or normal motion, inactive tools and two sample rates. Compare deterministic impulse energy for five weapon families and nine kinds of ground. Verify the actual trajectories supply the audible landing points. The WebGL suite uses OfflineAudioContext to check stereo direction, cutoff, overlapping impulses and mute. Advance and resample the spark mesh without doubling any sounds.

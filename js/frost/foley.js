@@ -196,6 +196,95 @@ const FrostFoley = (() => {
     }
     return finish(data, rate);
   }
-  return { rows, render, scatter };
+  // Project the blade velocity into the facet normal and tangent.
+  // 'right' comes from the current camera, so a glancing stroke travels
+  // in the same direction as the edge in either orbit.
+  function stroke(q, facet, right) {
+    if (!q || ![0, 1, 2, 5, 6].includes(q.arm) || !(q.speed > 0) || !Number.isFinite(q.edge + q.speed))
+      return null;
+    const { nx, ny, nz } = facet ?? {};
+    const n = Math.hypot(nx, ny, nz);
+    const x = n > 1e-6 ? nx / n : Math.sin(q.normal ?? q.edge);
+    const y = n > 1e-6 ? ny / n : 0;
+    const z = n > 1e-6 ? nz / n : Math.cos(q.normal ?? q.edge);
+    const vertical = q.vertical || 0;
+    const scale = 1 / Math.hypot(1, vertical);
+    const vx = Math.sin(q.edge) * scale,
+      vy = vertical * scale,
+      vz = Math.cos(q.edge) * scale;
+    const dot = vx * x + vy * y + vz * z;
+    const side =
+      (vx - dot * x) * (right?.[0] ?? 1) +
+      (vy - dot * y) * (right?.[1] ?? 0) +
+      (vz - dot * z) * (right?.[2] ?? 0);
+    const closing = Math.min(1, Math.abs(dot));
+    const slide = Math.sqrt(Math.max(0, 1 - closing * closing));
+    const speed = Math.min(2.52, q.speed);
+    return { arm: q.arm, closing, slide, speed, travel: side * Math.min(0.319, 0.067 + 0.119 * speed) };
+  }
+  // The steel answers in its own modes as well as the plate it touches.
+  // The haft damps the heavier tools. Scrape noise follows stick and slip.
+  const modes = {
+    0: [628, 1.972, 3.318, 6.145, 0.14],
+    1: [449, 2.54, 4.24, 6.12, 0.101],
+    2: [321, 2.11, 3.083, 5.38, 0.059],
+    5: [518, 2.708, 4.617, 7.189, 0.097],
+    6: [966, 1.87, 2.877, 4.713, 0.088],
+  };
+  function steel(rate, arm, sliding) {
+    const [hz, a, b, c, tail] = modes[arm];
+    const { tone, rasp, random, data } = instrument(
+      rate,
+      1,
+      1317 + arm * 11 + (sliding ? 79 : 0),
+      sliding ? 0.277 : tail * 3.9,
+    );
+    if (sliding) {
+      const peak = hz * (arm === 2 ? 4.1 : 5.72);
+      rasp(0, peak, 0.053, 0.695, 0.0034);
+      let t = 0.005;
+      for (let i = 0; i < 13; i++) {
+        const fade = (1 - i / 13) ** 1.124;
+        const scale = (0.713 + random() * 0.681) * fade;
+        rasp(t, peak * (0.781 + random() * 0.43), 0.003 + random() * 0.007, 0.679 * scale, 0.0009);
+        tone(t, hz * b * (0.796 + fade * 0.183), 0.011, 0.069 * scale, 0.043);
+        t += 0.003 + random() * 0.006 + 0.01 * (1 - fade);
+      }
+      tone(0.008, hz * a, 0.044, 0.087, -0.186);
+    } else {
+      rasp(0, hz * 3.65, 0.009, 0.68, 0.0006);
+      tone(0, hz, tail, 0.257, 0.014);
+      tone(0.001, hz * a, tail * 0.785, 0.154, 0.007);
+      tone(0.002, hz * b, tail * 0.563, 0.116, 0.018);
+      tone(0, hz * c, tail * 0.315, 0.096, -0.005);
+      tone(0.006, hz * 1.009, tail * 0.711, 0.046);
+      if (arm === 2 || arm === 1) tone(0.004, hz * 0.389, 0.041, 0.204, 0.418);
+    }
+    return finish(data, rate);
+  }
+  function filing(rate, ground) {
+    const [lo, hi, tail, filter] = rows[ground] ?? rows.stone;
+    const soft = ground === "ash" || ground === "snow" || ground === "earth";
+    const wet = ground === "water";
+    const { tone, rasp, random, data } = instrument(rate, 1, 7132 + hi, 0.246);
+    if (wet) {
+      // Brief steam hiss, without a sustained hard impact.
+      rasp(0, 6612, 0.04, 0.65, 0.002);
+      for (let i = 0; i < 5; i++) rasp(random() * 0.046, 4106 + random() * 2903, 0.009, 0.392, 0.0007);
+    } else if (soft) {
+      rasp(0, filter, 0.014, 0.314, 0.001);
+      rasp(0.003, filter * 2.17, 0.018, 0.152, 0.003);
+    } else {
+      const hard = ground === "bronze" || ground === "ice" || ground === "stone";
+      const f = hard ? 2474 + hi : 1661 + hi;
+      rasp(0, filter * 1.48, 0.008, 0.672, 0.0006);
+      tone(0, f, hard ? 0.021 : 0.011, 0.25, 0.012);
+      tone(0.001, f * 1.546, 0.018, 0.083, -0.046);
+      tone(0, hi, tail * 0.467, 0.106);
+      tone(0.002, lo * 2.41, 0.011, 0.103);
+    }
+    return finish(data, rate);
+  }
+  return { rows, render, scatter, filing, steel, stroke };
 })();
 if (typeof module !== "undefined") module.exports = FrostFoley;

@@ -482,3 +482,7 @@ An axe or hammer starts with a shoulder-aware backswing. Account for the advanci
 ### Forged surface response
 
 The five equipment finishes are visible in a close inspection and while striking. Mirror polish keeps narrow glints. Hammered metal carries overlapping tool impressions. Darkened steel still shows highlights and the laminated steel pattern softens with distance.
+
+### Steel and fragments
+
+When an edge scrapes a shoulder, hear it move across the stereo image. A direct hit has more of the weapon's own ringing pitch. Hot fragments landing on brass, wet decks, snow and water have distinct sounds at the actual contact, limited to a few audible particles per hit. All layers obey the effects switch.

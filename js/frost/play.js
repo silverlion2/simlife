@@ -624,6 +624,9 @@
               type === "contact" || type === "shieldHit" ? p : { ...p, bump: true },
               pan,
               distance,
+              FrostFX.contact.measured(p.point),
+              m,
+              !!game.delve,
             );
         }
         break;
@@ -3710,6 +3713,13 @@
     view = new FrostView(game, el.world, $("#effects"), !!showcase);
     view.footSound = (p) => {
       if (!screen && s.sound) music?.foot(p);
+    };
+    view.filingSound = (note) => {
+      if (screen || !s.sound || !music || view.frozen) return;
+      const dx = note.x - game.h.x,
+        dz = note.z - game.h.z;
+      const m = view.camera.matrixWorld.elements;
+      music.filing(note, (m[0] * dx + m[2] * dz) / 5.22, Math.hypot(dx, dz), !!game.delve);
     };
     view.looseSound = (kind, x, z, force, size, groundAtContact) => {
       if (screen || !s.sound || !music) return;

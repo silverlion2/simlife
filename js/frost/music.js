@@ -148,7 +148,90 @@ const FrostMusic = (() => {
       stone: [1733, 333, 552, 1.32, 0.226],
       scale: [2740, 524, 883, 2.23, 0.252],
     };
-    function impact(p, pan = Math.sin(p.angle) * 0.271, distance = 0) {
+    const steelClips = new Map();
+    const side = (x) => Math.max(-0.958, Math.min(0.958, x));
+    function layer(key, compose, level, pitch, pan, drift, indoors) {
+      if (level < 0.002 || !effects.gain.value) return;
+      let audio = steelClips.get(key);
+      if (!audio) {
+        const pcm = compose();
+        audio = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+        audio.copyToChannel(pcm, 0);
+        steelClips.set(key, audio);
+      }
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        stereo = ctx.createStereoPanner();
+      const now = ctx.currentTime;
+      source.buffer = audio;
+      source.playbackRate.value = pitch;
+      gain.gain.value = level;
+      stereo.pan.setValueAtTime(side(pan), now);
+      if (drift) stereo.pan.linearRampToValueAtTime(side(pan + drift), now + 0.099 / pitch);
+      source.connect(gain).connect(stereo).connect(effects);
+      if (indoors) stereo.connect(chamber());
+      source.start(now);
+    }
+    function steel(motion, p, level, pan, indoors) {
+      const { arm, closing, slide, speed, travel } = motion;
+      const material = p.point.material || p.material;
+      const metal = material === "plate" || material === "bronze" || material === "bell";
+      const crisp = metal
+        ? 1
+        : material === "stone" || material === "crystal"
+          ? 0.796
+          : material === "bone" || material === "scale"
+            ? 0.558
+            : 0.232;
+      const volume = level * crisp * (0.452 + Math.min(0.769, speed * 0.436));
+      const pitch = (0.937 + Math.min(0.141, speed * 0.073)) * (p.broken ? 0.924 : 1);
+      layer(
+        "peal" + arm,
+        () => FrostFoley.steel(ctx.sampleRate, arm, false),
+        volume * (0.041 + 0.119 * closing),
+        pitch,
+        pan,
+        travel * 0.36,
+        indoors,
+      );
+      if (slide > 0.117) {
+        const gain = volume * slide * slide * (arm === 2 ? 0.089 : 0.206);
+        layer(
+          "rasp" + arm,
+          () => FrostFoley.steel(ctx.sampleRate, arm, true),
+          gain,
+          0.698 + speed * 0.262,
+          pan,
+          travel,
+          indoors,
+        );
+      }
+    }
+    let nextFiling = 0;
+    function filing(note, pan, distance, indoors) {
+      if (!effects.gain.value || distance > 11.83 || ctx.currentTime < nextFiling || !(note.energy > 0))
+        return;
+      nextFiling = ctx.currentTime + 0.034;
+      const { material, energy, chip } = note;
+      const gain = ((material === "water" ? 0.062 : 0.116) * Math.min(1.2, energy)) / (1 + 0.126 * distance);
+      layer(
+        "filing/" + material,
+        () => FrostFoley.filing(ctx.sampleRate, material),
+        gain,
+        (chip ? 0.832 : 1.113) + energy * 0.163,
+        pan,
+        0,
+        indoors,
+      );
+    }
+    function impact(
+      p,
+      pan = Math.sin(p.angle) * 0.271,
+      distance = 0,
+      facet = null,
+      right = null,
+      indoors = false,
+    ) {
       if (!effects.gain.value) return;
       const now = ctx.currentTime;
       const power = p.force + (p.broken ? 0.6 : p.lethal ? 0.3 : 0);
@@ -159,6 +242,8 @@ const FrostMusic = (() => {
         (Math.min(1.42, 0.36 + power * 0.66) * (p.bump ? 0.77 : 1)) /
         (1 + Math.max(0, distance - 3.5) * 0.061);
       const contact = p.point;
+      const motion = !p.bump && !p.defender && FrostFoley.stroke(contact, facet, right);
+      if (motion) steel(motion, p, level, pan, indoors);
       const hard = FrostPhysics.surfaces[p.material]?.[0] > 0.18;
       const [tone, a, b, res, length] = materials[p.material];
       const ratio =
@@ -191,7 +276,7 @@ const FrostMusic = (() => {
       shape.frequency.setValueAtTime(tone * ratio, now);
       shape.frequency.exponentialRampToValueAtTime(tone * 0.147, now + 0.097);
       env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(0.384 * level, now + 0.002);
+      env.gain.linearRampToValueAtTime((motion ? 0.279 : 0.384) * level, now + 0.002);
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.168);
       snap.start(now, Math.random() * 0.72, 0.168);
       ring(p.heavy ? 154 : 212, p.heavy ? 39 : 58, p.heavy ? 0.246 : 0.134, 0.197);
@@ -204,7 +289,7 @@ const FrostMusic = (() => {
       } else if (contact?.arm === 3) {
         ring(816, 162, 0.086, 0.074);
         ring(802, 539, 0.115, 0.042, 0.058);
-      } else if (contact?.across && hard) {
+      } else if (contact?.across && hard && !motion) {
         ring(3041, 1416, 0.098, 0.036, 0.012);
         ring(4084, 2394, 0.122, 0.021, 0.027);
       } else if (!hard) {
@@ -700,7 +785,7 @@ const FrostMusic = (() => {
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, deflect, cross, sea, underground, foot, ground, loose };
+    return { effects, sync, strike, impact, deflect, cross, sea, underground, foot, ground, loose, filing };
   }
   return { create, titles, theme };
 })();

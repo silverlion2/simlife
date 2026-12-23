@@ -89,3 +89,43 @@ test("ice fracture, loose armour and the actual landing surface colour the impac
     }
   }
 });
+
+test("normal incidence, tangential edge travel and camera handedness are independent", () => {
+  const point = { arm: 1, edge: 0, vertical: 0, speed: 1.37, normal: 0 };
+  const front = F.stroke(point, { nx: 0, ny: 0, nz: -1 }, [1, 0, 0]);
+  assert.equal(front.closing, 1);
+  assert.equal(front.slide, 0);
+  assert.equal(front.travel, 0);
+  const skim = { ...point, edge: Math.PI / 2 };
+  const left = F.stroke(skim, { nx: 0, ny: 0, nz: -3 }, [-1, 0, 0]);
+  const right = F.stroke(skim, {}, [1, 0, 0]);
+  assert(left.slide > 0.999 && left.closing < 1e-6);
+  assert(left.travel < 0 && right.travel === -left.travel);
+  const upward = F.stroke({ ...point, vertical: 1 }, { nx: 0, ny: 1, nz: 0 }, [0, 1, 0]);
+  assert(Math.abs(upward.closing - Math.SQRT1_2) < 1e-6);
+  assert.equal(upward.travel, 0);
+  assert(F.stroke({ ...skim, speed: 0.41 }).travel < right.travel);
+  for (const arm of [-1, 3, 4, 8]) assert.equal(F.stroke({ ...point, arm }), null);
+  assert.equal(F.stroke({ ...point, speed: NaN }), null);
+  assert.equal(F.stroke(null), null);
+});
+test("filed steel, ploughing and the impact on each floor are deterministic, finite and damped", () => {
+  for (const rate of [32000, 48000]) {
+    const set = new Set();
+    const inspect = (a, b) => {
+      assert.deepEqual(a, b);
+      assert(a.every((z) => Number.isFinite(z) && Math.abs(z) < 1));
+      assert.equal(Math.abs(a.at(-1)), 0);
+      const energy = a.reduce((s, f) => s + f * f, 0) / a.length;
+      assert(energy > 0.00005 && energy < 0.041);
+      set.add(Math.round(energy * 1e10));
+      return energy;
+    };
+    for (const arm of [0, 1, 2, 5, 6])
+      for (const sliding of [true, false]) inspect(F.steel(rate, arm, sliding), F.steel(rate, arm, sliding));
+    const floors = {};
+    for (const k in F.rows) floors[k] = inspect(F.filing(rate, k), F.filing(rate, k));
+    assert.equal(set.size, 19);
+    assert(floors.snow < floors.ice * 0.1 && floors.earth < floors.stone * 0.2);
+  }
+});

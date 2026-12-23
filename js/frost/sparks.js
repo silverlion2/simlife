@@ -112,9 +112,11 @@ const FrostSparks = (() => {
       dz *= slow;
       dy = dy * slow - gravity * d;
       let rebound;
+      s.strike = max(0, -dy);
       if (face && face.y === null) {
         s.wall = true;
         const dot = max(0, dx * face.nx + dz * face.nz);
+        s.strike = dot;
         dx = dx * slide - (e + slide) * dot * face.nx;
         dz = dz * slide - (e + slide) * dot * face.nz;
         dy *= slide;
@@ -155,6 +157,34 @@ const FrostSparks = (() => {
     out.flash = !done && i > 0 ? cap(1 - t / 0.043) : 0;
     return out;
   }
-  return { scatter, trace, sample, floor };
+  // A ringing fragment has to reach a solid, a wall or a quenching
+  // surface while it is still visible. Prefer distinct, energetic hits.
+  function landings(stream) {
+    const notes = [];
+    for (const { track, chip } of stream) {
+      const { path, rest, span } = track;
+      for (let i = 0; i < path.length; i++) {
+        const flight = path[i],
+          next = path[i + 1] ?? rest;
+        if (!next || flight.end < 0.027 || flight.end > span * 0.941 || !flight.material) continue;
+        const energy =
+          flight.heat *
+          (chip ? 1 : 0.649) *
+          (1 - (flight.end / span) ** 2) *
+          min(1.28, flight.strike / 6.417);
+        if (energy < 0.091) continue;
+        const { x, y, z, at } = next;
+        notes.push({ at, x, y, z, material: flight.material, energy, chip });
+      }
+    }
+    notes.sort((a, b) => b.energy - a.energy || a.at - b.at);
+    const heard = [];
+    for (const note of notes) {
+      if (heard.every((other) => Math.abs(other.at - note.at) > 0.049)) heard.push(note);
+      if (heard.length === 3) break;
+    }
+    return heard.sort((a, b) => a.at - b.at);
+  }
+  return { scatter, trace, sample, floor, landings };
 })();
 if (typeof module !== "undefined") module.exports = FrostSparks;

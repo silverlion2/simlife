@@ -2329,6 +2329,64 @@ async function render() {
   }
   testRewind(0);
   testRewind(2);
+  async function checkSteelSound() {
+    const render = async (kind, pan, n = 1) => {
+      const ctx = new OfflineAudioContext(2, 22050, 44100);
+      const music = FrostMusic.create(ctx);
+      const note = { energy: 1.07, material: "bronze", chip: true };
+      if (kind === "mute") music.effects.gain.value = 0;
+      if (kind === "strike" || kind === "mute") {
+        music.impact(
+          {
+            angle: 0,
+            source: "blade",
+            force: 1.43,
+            heavy: true,
+            material: "plate",
+            point: { arm: 1, edge: 1.227, speed: 1.407, normal: 0.37, vertical: -0.311 },
+          },
+          pan,
+          1.78,
+          { nx: 0.1, ny: 0.34, nz: -0.934 },
+          [1, 0, 0],
+          true,
+        );
+      } else if (kind === "far") music.filing(note, pan, 18, false);
+      if (kind === "filing" || kind === "mute")
+        for (let i = 0; i < n; i++) music.filing(note, pan, 1.78, true);
+      const clip = await ctx.startRendering();
+      const energy = [];
+      for (let i = 0; i < 2; i++) {
+        const data = clip.getChannelData(i);
+        ensure(
+          data.every((x) => Number.isFinite(x) && Math.abs(x) < 0.998),
+          "invalid steel level " + kind,
+        );
+        energy.push(data.reduce((s, x) => s + x * x, 0));
+      }
+      return energy;
+    };
+    for (const kind of ["mute", "far"])
+      ensure(
+        (await render(kind, 0.4)).every((x) => x === 0),
+        "unexpected sound " + kind,
+      );
+    for (const kind of ["strike", "filing"]) {
+      const [l, r] = await render(kind, -0.691);
+      const [a, b] = await render(kind, 0.691);
+      ensure(
+        l > 0.0001 && l > r * 2 && b > 0.0001 && b > a * 2,
+        "wrong contact stereo " + [kind, l, r, a, b],
+      );
+      if (kind === "filing") {
+        const [l2, r2] = await render(kind, -0.691, 18);
+        ensure(Math.abs(l - l2) + Math.abs(r - r2) < 0.00001, "unbounded simultaneous pings");
+      }
+    }
+    totals.contactAudio = true;
+  }
+  await checkSteelSound();
+
   function testSparkTracks() {
     const cam = new T.PerspectiveCamera();
     cam.position.set(-2, 3, 6);
@@ -2355,6 +2413,13 @@ async function render() {
           },
         };
         view.treads = FrostFX.treads.create(view);
+        const heard = [];
+        view.filingSound = (note) => {
+          ensure(view.t >= note.at && view.t - note.at < 0.012, "sound not aligned with landing");
+          ensure(!heard.length || note.at - heard.at(-1).at > 0.049, "stacked filing sound");
+          ensure(note.energy > 0 && note.y === FrostSparks.floor, "invalid audible landing");
+          heard.push(note);
+        };
         const filing = view.treads.filing;
         const surfaces = new Set();
         view.treads.filing = (p, m, ...rest) => {
@@ -2406,7 +2471,9 @@ async function render() {
           surfaces.has(["", "stone", "ice", "water"][zone]),
           "wrong material for hot filings " + [zone, ...surfaces],
         );
-        const before = marks;
+        const before = marks,
+          sounds = heard.length;
+        ensure(sounds > 0 && sounds <= 3, "filing sound budget " + [quality, zone, sounds]);
         tick(0.68);
         const slow = position.array.slice(),
           light = color.array.slice();
@@ -2420,7 +2487,7 @@ async function render() {
           light.every((x, i) => x === color.array[i]),
           "frame-dependent glow",
         );
-        ensure(marks === before, "duplicate landing when rewinding");
+        ensure(marks === before && sounds === heard.length, "duplicate landing when rewinding");
         view.t += 1;
         view.treads.update();
         ensure(!view.treads.mesh.visible, "lingering steam");

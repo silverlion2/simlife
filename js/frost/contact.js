@@ -24,6 +24,8 @@ FrostFX.contact = (() => {
   // Gleams are authored in the original oblique camera plane. Aim the
   // plane at the active lens, including shoulder orbit and a photo freeze.
   const flatten = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.atan2(0.621, 0.784));
+  const surfaces = new WeakMap();
+  const measured = (point) => surfaces.get(point);
   function burst(view, p) {
     const fade =
       p.source.endsWith("Gate") ||
@@ -106,6 +108,7 @@ FrostFX.contact = (() => {
         : p.bump
           ? { nx: s, ny: 0, nz: c }
           : null;
+    if (facet && dot && !p.bump) surfaces.set(dot, facet);
     for (let i = 0; i < count; i++) {
       const chip = i % 4 === 3;
       const a =
@@ -151,6 +154,10 @@ FrostFX.contact = (() => {
       debris.point([0, 0, 0], hot, chip ? 0.93 : 0);
       debris.indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
     }
+    // The FX clock stops with the game. Scrubbing a stored pose or
+    // jumping past an expired fragment must not retrigger the sound.
+    const notes = temper && !fade && view.filingSound ? FrostSparks.landings(stream) : [];
+    let heard = 0;
     const mesh = debris.mesh();
     mesh.position.set(x, lift, z);
     mesh.frustumCulled = false;
@@ -161,6 +168,10 @@ FrostFX.contact = (() => {
       tail = {};
     view.timed(mesh, lifetime, (u) => {
       const seconds = u * lifetime;
+      while (heard < notes.length && notes[heard].at <= seconds) {
+        const note = notes[heard++];
+        if (!view.frozen && seconds - note.at < 0.115) view.filingSound?.(note);
+      }
       const m = view.camera.matrixWorld.elements;
       for (let i = 0; i < stream.length; i++) {
         const { track, len, width, life, chip, touch } = stream[i],
@@ -487,5 +498,5 @@ FrostFX.contact = (() => {
       z: view.focus.z + Math.cos(j.angle) * delta * 1.33,
     };
   }
-  return { event, camera };
+  return { event, camera, measured };
 })();

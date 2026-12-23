@@ -102,3 +102,46 @@ test("sampling a bounce after pause or slow motion cannot leak energy or tunnel 
     for (let j = 128; j >= 0; j -= 5) assert.deepEqual(at(t, (0.791 * j) / 128), values[j]);
   }
 });
+
+test("filing sounds use the physical contact time, speed, material and point", () => {
+  for (const [game, material] of [
+    [stone, "stone"],
+    [ice, "ice"],
+    [sea, "water"],
+  ]) {
+    const track = S.trace(game, origin, down, 0.615, true);
+    const first = track.path[0],
+      hit = track.path[1] ?? track.rest;
+    const events = S.landings([{ track, chip: true }]);
+    assert(events.length > 0 && events.length <= 3);
+    assert.equal(events[0].material, material);
+    close(events[0].at, first.end);
+    close(events[0].x, hit.x);
+    close(events[0].z, hit.z);
+    close(events[0].y, hit.y);
+    assert(first.strike > 0 && events[0].energy > 0);
+  }
+});
+test("crowd the effects clock without inventing contacts or doubling the same ping", () => {
+  const high = S.trace(stone, { x: 0, y: 2, z: 0 }, { dx: 0, dy: 9, dz: 0 }, 0.1);
+  assert.deepEqual(S.landings([{ track: high, chip: true }]), []);
+  const rows = Array.from({ length: 31 }, (_, i) => ({
+    track: S.trace(stone, { x: 0, z: 0, y: 0.28 + 0.13 * i }, down, 0.62, i % 2 === 0),
+    chip: i % 2 === 0,
+  }));
+  const heard = S.landings(rows);
+  assert.equal(heard.length, 3);
+  for (let i = 0; i < heard.length; i++) {
+    if (i) assert(heard[i].at - heard[i - 1].at > 0.049);
+    assert(
+      rows.some(({ track }) =>
+        track.path.some((f) => f.end === heard[i].at && f.material === heard[i].material),
+      ),
+    );
+  }
+  assert.deepEqual(heard, S.landings(rows));
+  assert.equal(
+    S.landings(Array(8).fill({ track: S.trace(sea, origin, down, 0.6, true), chip: true })).length,
+    1,
+  );
+});

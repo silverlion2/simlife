@@ -505,3 +505,7 @@ The shoulder and inspection cameras share deterministic folded branch sprays att
 ### Plate relief in a moving frame
 
 `Art` creates one tiling two-channel texture for peening and directional grinding from a fixed seed. Heights live in the equipment's rest frame. Both the studio and detailed combat shaders reconstruct a bounded surface gradient in view space from world derivatives. Profiles use separate relief depths and mipmapped scratches without altering silhouettes, attributes or batching.
+
+### Material sound and the FX clock
+
+`FrostFX.contact` associates the measured facet with its originating point in a weak map. `FrostFoley.stroke` projects blade motion into the normal and tangent, then the camera's right vector. `FrostMusic` mixes cached weapon modes and friction with the target response, pan, distance and undercroft reflections. `FrostSparks` scores real impacts along the ballistic path by remaining heat, speed and fragment weight. Up to three sufficiently separated transients are consumed once by the running effect. A jump, review or stale hit never schedules a delayed sound on return.
