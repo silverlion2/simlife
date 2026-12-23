@@ -2187,6 +2187,223 @@ async function render() {
   exerciseSabers(1, false);
   for (const zone of [0, 1, 2]) exerciseSabers(zone, true);
 
+  // Observe the actual end that struck. Dimensions are the outer
+  // points of the forged crescent and the two end caps of the stave.
+  const workingEdges = [
+    [0, 3.246],
+    [0, -1.072],
+    [-0.513, 2.418],
+    [-0.488, 2.554],
+    [-0.437, 2.688],
+    [-0.321, 2.818],
+    [-0.256, 2.886],
+  ];
+  function exercisePole(zone, guard, angles, distances, combos = [0, 1, 2]) {
+    const vec = () => new T.Vector3();
+    let view, hero, enemy;
+    const impacts = [];
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (type === "backswing") FrostFX.blades.event(view, type, p);
+        if (type === "halberdTip") {
+          const at = enemy.userData.hitSurface.spot;
+          const count = view.fx.length;
+          FrostFX.blades.event(view, type, p);
+          ensure(at && view.fx.length === count + 1, "missing edge glint");
+          const flash = view.fx.at(-1).o;
+          ensure(
+            flash.position.distanceTo(at.world) < 0.001 &&
+              flash.getWorldDirection(vec()).dot(at.surface) > 0.999,
+            "edge glint inside armour",
+          );
+          flashes++;
+        }
+        if (type === "contact" || type === "shieldHit") {
+          if (p.point?.arm !== 5) return;
+          if (p.block) FrostFX.surface.shield(view, p);
+          else FrostFX.surface.resolve(view, p);
+          const at = enemy.userData.hitSurface.spot;
+          impacts.push({ age: g.art.cut.age, point: at?.world.clone(), shield: !!p.block });
+        }
+      },
+      () => 0.594,
+    );
+    g.s.wins.fill(1);
+    FrostArsenal.refit(g, 0, 5, 3);
+    hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
+    enemy = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite: 0 }));
+    const { hilt, buckler } = hero.userData;
+    const { bodies, check } = bladeBodies(hero, enemy, [hilt]);
+    const local = vec(),
+      a = vec(),
+      b = vec(),
+      tmp = vec(),
+      tip = vec(),
+      front = vec(),
+      back = vec(),
+      grip = vec(),
+      other = vec();
+    const last = vec(),
+      prior = vec(),
+      rot = new T.Quaternion(),
+      prev = rot.clone();
+    const gap = (x) => Math.round(x * 1000) / 1000;
+    let poses = 0,
+      hit = 0,
+      heel = 0,
+      point = 0,
+      axe = 0,
+      flashes = 0,
+      traces = 0,
+      block = 0;
+    for (const yaw of angles)
+      for (const combo of combos)
+        for (const dist of distances) {
+          ensure(FrostFencing.practice(g, zone, guard ? 7 : 0, !!g.practice), "pole practice");
+          const e = g.enemies[0],
+            h = g.h;
+          g.intro = 0;
+          Object.assign(e, { x: 0, z: dist, angle: Math.PI + yaw, elite: 0, ward: 0 });
+          Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+          g.combo = combo ? 0.93 : 0;
+          g.sight = e;
+          if (guard) {
+            e.buckler.hp = 600;
+            g.ai = () => {};
+          }
+          hero.userData.pose(h, 0, g);
+          enemy.userData.pose(e, 0, g);
+          hero.updateMatrixWorld(true);
+          enemy.updateMatrixWorld(true);
+          view = {
+            game: g,
+            hero,
+            impactId: 0,
+            quality: "fine",
+            units: new Map([[e, enemy]]),
+            fx: [],
+            timed(o, life, tick) {
+              this.fx.push({ o, life, tick });
+              scene.add(o);
+            },
+          };
+          const key = [yaw, combo, dist];
+          impacts.length = 0;
+          g.use(0, e);
+          const c = g.art.cut;
+          ensure(c?.id === 5, "no pole " + key);
+          hilt.getWorldQuaternion(prev);
+          hilt.getWorldPosition(last);
+          prior.set(0, -0.428, 0).applyMatrix4(hilt.parent.matrixWorld);
+          for (let j = 0; j < 86; j++) {
+            g.step(1 / 120);
+            if (!g.art.cut) break;
+            enemy.userData.pose(e, c.age, g);
+            hero.userData.pose(FrostFencing.pose(g), c.age, g);
+            hero.updateMatrixWorld(true);
+            enemy.updateMatrixWorld(true);
+            hilt.getWorldQuaternion(rot);
+            hilt.getWorldPosition(tmp);
+            front.set(0, -0.428, 0).applyMatrix4(hilt.parent.matrixWorld);
+            back.set(0, -0.428, 0).applyMatrix4(buckler.parent.matrixWorld);
+            hilt.worldToLocal(grip.copy(front));
+            hilt.worldToLocal(other.copy(back));
+            const label = [zone, guard, ...key, gap(c.age)];
+            const delta = rot.angleTo(prev),
+              step = tmp.distanceTo(last),
+              hands = front.distanceTo(prior);
+            ensure(
+              delta < 0.87 && step < 0.45 && hands < 0.4,
+              "abrupt halberd movement " + [...label, delta, step, hands],
+            );
+            prev.copy(rot);
+            last.copy(tmp);
+            prior.copy(front);
+            ensure(
+              Math.max(Math.hypot(grip.x, grip.z), Math.hypot(other.x, other.z)) < 0.001 &&
+                grip.y - other.y > 0.288 &&
+                grip.y - other.y < 0.98 &&
+                other.y > -0.965 &&
+                grip.y < 1.69,
+              "lost grip " + [...label, grip.toArray(), other.toArray()],
+            );
+            const marker = impacts.find((m) => m.age === c.age);
+            if (marker) {
+              ensure(marker.point, "missing halberd contact " + label);
+              hilt.worldToLocal(local.copy(marker.point));
+              const offset = Math.min(
+                ...workingEdges.map(([x, y]) => Math.hypot(local.x - x, local.y - y, local.z)),
+              );
+              ensure(offset < 0.004, "halberd missed surface " + [...label, offset]);
+              if (local.y < 0) heel++;
+              else if (local.y > 3) point++;
+              else axe++;
+              hit++;
+              if (marker.shield) block++;
+            }
+            for (const [x, y] of [...workingEdges, [0.459, 2.063]]) {
+              hilt.localToWorld(a.set(x, y, 0));
+              ensure(a.y > 0.011, "halberd through paving " + [...label, a.y]);
+            }
+            for (const body of bodies) {
+              // Leave room for each closed glove. Test the segments beyond
+              // the grips and the portion between them, including the butt.
+              const ranges =
+                body.actor === hero
+                  ? [
+                      [-1.047, other.y - 0.165],
+                      [other.y + 0.165, grip.y - 0.165],
+                      [grip.y + 0.165, 3.201],
+                    ]
+                  : [[-1.047, 3.201]];
+              for (const [low, high] of ranges) {
+                if (high <= low) continue;
+                hilt.localToWorld(a.set(0, low, 0));
+                hilt.localToWorld(b.set(0, high, 0));
+                const depth = check(a, b, body, 0, high - low);
+                ensure(
+                  !depth,
+                  "shaft crossed " +
+                    (body.actor === hero ? "wielder" : "target") +
+                    " " +
+                    [...label, depth + low],
+                );
+              }
+            }
+            const f = view.fx[0];
+            f.tick(c.age / f.life);
+            if (f.o.visible && c.age <= c.wind + c.half) {
+              const pos = f.o.geometry.attributes.position;
+              tmp.fromBufferAttribute(pos, pos.count - 1);
+              hilt.localToWorld(tip.copy(Art.staffwork.active(c)));
+              ensure(tip.distanceTo(tmp) < 0.004, "halberd trail detached " + label);
+              traces++;
+            }
+            poses++;
+          }
+          ensure(impacts.length === 1, "missed " + [...key, impacts.length]);
+          FrostFX.wear.clear(enemy);
+          for (const f of view.fx) Art.release(f.o);
+        }
+    ensure(
+      hit === angles.length * distances.length * combos.length &&
+        heel > 0 &&
+        point > 0 &&
+        axe > 0 &&
+        (guard ? block === hit : !block) &&
+        flashes > 0 &&
+        traces > hit * 5,
+      "pole coverage " + [hit, heel, point, axe, traces, block],
+    );
+    totals[guard ? "raisedGuard" + zone : "pole"] = { hit, block, heel, point, axe, flashes, poses, traces };
+    Art.release(hero);
+    Art.release(enemy);
+  }
+  const poleDistances = [1.193, 1.51, 1.797, 2.17, 2.493, 2.812, 3.241, 3.551, 3.977, 4.122];
+  exercisePole(1, false, [0, 0.224, -0.648, 1.761], poleDistances);
+  for (const z of [0, 1, 2]) exercisePole(z, true, [0], poleDistances);
+
   // Every crown stays fixed in world space when the photo camera moves.
   // The trail needs a wider ring and shares the same spray atlas.
   function checkWoodline() {

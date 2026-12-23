@@ -122,10 +122,17 @@ test("filed steel, ploughing and the impact on each floor are deterministic, fin
       return energy;
     };
     for (const arm of [0, 1, 2, 5, 6])
-      for (const sliding of [true, false]) inspect(F.steel(rate, arm, sliding), F.steel(rate, arm, sliding));
+      for (const sliding of [true, false]) {
+        inspect(F.steel(rate, arm, sliding), F.steel(rate, arm, sliding));
+        if (arm === 5) {
+          const butt = F.steel(rate, arm, sliding, true);
+          inspect(butt, F.steel(rate, arm, sliding, true));
+          assert.notDeepEqual(butt, F.steel(rate, arm, sliding));
+        }
+      }
     const floors = {};
     for (const k in F.rows) floors[k] = inspect(F.filing(rate, k), F.filing(rate, k));
-    assert.equal(set.size, 19);
+    assert.equal(set.size, 12 + Object.keys(F.rows).length);
     assert(floors.snow < floors.ice * 0.1 && floors.earth < floors.stone * 0.2);
   }
 });

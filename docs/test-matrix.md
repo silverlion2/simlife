@@ -445,3 +445,7 @@ The rig suite renders one plane per arena through both material paths. Verify th
 ### Paired contact coverage
 
 The pure sweep and guard tests exercise separate forecasts and the height of both blows against all three shields. The WebGL rig runs 72 normal and 108 guarded combinations at 120 Hz. Check 96 body contacts and 144 blocks within 4 mm of an edge, each live trail within 4 mm of its own tip and three chords through each blade against the rendered triangles of both actors. Exclude glow and the two blades, with 29 mm of allowance at the tip. Check wrist position and angular change through recovery, including the idle hand. Compare the existing sword, axe and hammer poses with the same independent triangle walker.
+
+### Halberd pressure and clearance
+
+Test close versus normal damage and strain, compare the third swing after one and 32 physics steps, check the 2.40 m boundary and a stationary boss. Check forecast purity, close ferrule audio and both grip centres. Run 120 regular and 90 raised-shield drills on the actual articulated models in the rig suite. Verify four facings, ten distances, all swings, all three shield materials, shaft clearance between and beyond both fists, legal spacing, planted floor clearance, a measured working end at each contact, glints along the outward normal and trails within 4 mm of the posed metal.

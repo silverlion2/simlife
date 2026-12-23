@@ -105,6 +105,7 @@ const FrostPhysics = (() => {
           ? 4
           : -1;
     const swing = arm >= 0 && arm !== 3 && arm !== 4;
+    const pommel = arm === 5 && p.pommel === true;
     const thrust = (arm === 5 && (p.combo === 0 || p.source === "art")) || arm === 3 || arm === 4;
     const drop = !thrust && swing && arm !== 6 && (p.combo === 2 || (p.source === "art" && arm === 2));
     const material = p.shieldFace
@@ -141,10 +142,11 @@ const FrostPhysics = (() => {
       across,
       normal,
       push,
-      edge: p.angle + p.yaw * (across ? 1.205 : thrust ? 0.061 : 0.276),
+      pommel,
+      edge: pommel ? p.angle + 0.344 : p.angle + p.yaw * (across ? 1.205 : thrust ? 0.061 : 0.276),
       angle: u.angle || 0,
       speed: p.force * (arm < 0 ? 1 : arms[arm]) * (p.heavy ? 1.173 : 1),
-      vertical: drop ? -1.354 : across ? p.yaw * -0.294 : thrust ? 0.03 : 0.179,
+      vertical: pommel ? -0.061 : drop ? -1.354 : across ? p.yaw * -0.294 : thrust ? 0.03 : 0.179,
     };
   }
 

@@ -2417,7 +2417,14 @@ Art.warrior = (() => {
         head.rotation.z -= 0.453 * gait.bank;
       }
       if (!fixedGrip) soles?.place(unit);
-      if (p.pole && !unit.fall && !studio && !crossing) Art.polearms.setEdge(unit.cut, upper, arms);
+      if (
+        p.pole &&
+        !unit.fall &&
+        !studio &&
+        !crossing &&
+        !Art.staffwork.pose(unit.cut, actor, upper, head, arms, world, unit)
+      )
+        Art.polearms.setEdge(unit.cut, upper, arms);
       if (hero && unit.cut?.id === 6 && !unit.fall && !studio && !crossing)
         Art.sabers.pose(unit.cut, actor, upper, arms);
       if (!studio) skirt(actor, upper, legs, unit, t, run);

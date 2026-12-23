@@ -272,6 +272,7 @@ const FrostBulwark = (() => {
       material: s.material,
       block: true,
       shieldFace: true,
+      pommel: origin.pommel === true,
     };
     const q = P.contact(g, e, hit);
     q.x = mark.x;

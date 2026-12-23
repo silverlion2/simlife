@@ -336,6 +336,8 @@ Art.polearms = (() => {
   }
   function holdPole(arms, chest, state, studio, t, step, run, guard, weight, magic = null) {
     const [front, back] = arms;
+    // A shortened grip slides along the stave only for that stroke.
+    front.weapon.position.set(0, -0.428, 0);
     const { strongest: s, blend: b } = state;
     const swing = s?.mode === "sweep";
     const high = s?.mode === "cleave" ? Math.max(0, -s.phase) : 0;
@@ -502,7 +504,7 @@ Art.polearms = (() => {
     // Keep the actual off-hand item. It is now strapped to the forearm,
     // including its sockets, dye, seal and any campaign ornament.
     buckler.scale.setScalar(0.592);
-    buckler.position.set(twin ? 0.176 : 0.149, twin ? -0.116 : -0.232, 0.018);
+    buckler.position.set(twin ? 0.176 : 0.196, twin ? -0.116 : -0.121, 0.018);
     buckler.rotation.set(0.21, 1.384, -0.108, "YXZ");
     off.hasShield = false;
     const other = new Form();

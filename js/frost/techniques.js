@@ -10,7 +10,8 @@ const FrostTechniques = (() => {
     pi = Math.PI;
   const uses = (id) => id === pole || id === pair;
   const lock = (id) => (id === pole ? 4.13 : id === pair ? 2.35 : 2.85);
-  const tip = 2.81,
+  const pommelRange = 2.4,
+    tip = 2.81,
     reach = 4.41,
     short = 2.58,
     fan = 1.64;
@@ -76,7 +77,11 @@ const FrostTechniques = (() => {
       const keen = c.id === pole && edge >= tip;
       const seen = c.taken.has(e);
       const ratio = p.ratio * (keen ? 1.22 : 1);
-      hit(g, c, e, ratio, keen ? 1.5 : 1, seen, pass(c, i), origin);
+      // The same distance at the swept contact drives timing, the
+      // visible end of the stave and the momentum of a short finisher.
+      const close = c.id === pole && !c.wide && edge < pommelRange;
+      const from = close ? { ...origin, pommel: true } : origin;
+      hit(g, c, e, ratio, keen ? 1.5 : 1, seen, pass(c, i), from);
       if (keen) g.emit("halberdTip", { x: e.x, z: e.z, angle: c.angle, part: i });
     }
   }
@@ -295,6 +300,7 @@ const FrostTechniques = (() => {
     lock,
     edge,
     tip,
+    pommelRange,
     reach,
     short,
     timeline,

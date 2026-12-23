@@ -2112,7 +2112,7 @@ const FrostView = (() => {
       // A blade or haft needs the live defender for clearance.
       // A bind resolves in the opposite direction, with the hero first.
       const posed =
-        (knight.cut?.id <= 2 || knight.cut?.id === FrostTechniques.pair) &&
+        (knight.cut?.id <= 2 || FrostTechniques.uses(knight.cut?.id)) &&
         !knight.cut.crossing &&
         !knight.cut.wide;
       if (posed) this.poseUnits();

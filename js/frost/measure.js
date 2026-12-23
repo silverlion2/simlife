@@ -155,6 +155,7 @@ Art.measure = (() => {
       (u.swing > 0 && !u.cut)
     )
       return;
+    if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, crowded(g, u, false));
     if (id === 6 && u.cut?.parts && !u.cut.crossing) {
       const contact = crowded(g, u, false);
       for (let j = 0; j < 2; j++) {
@@ -194,7 +195,10 @@ Art.measure = (() => {
     const a0 = 1.657 - 1.416 * turn;
     const dist = (id === 3 ? 0.509 : 0.539) + 0.035 * Math.abs(turn * 2 - 1);
     next.set(side * sin(a0) * dist, 1.266 + (id === 3 ? 0.112 : 0.037), cos(a0) * dist);
-    if (id === 6) next.set(side * (0.704 - 0.246 * turn), 1.178, 0.252 + 0.238 * turn);
+    // A foe on the flank needs the point tucked vertically. Keep
+    // the broader counter stance for an opponent directly in front.
+    const twin = id === 6 ? 1 - ease((angle - 0.18) / 0.49) : 0;
+    if (twin) next.lerp(armLine.set(side * (0.704 - 0.246 * turn), 1.178, 0.252 + 0.238 * turn), twin);
     // Leave the raised rim room to pass the crossguard in a shield line.
     const guard = (1 - ease((angle - 0.259) / 0.394)) * ease((gapAhead - 0.44) / 0.208);
     if (id === 1 || id === 2) {
@@ -212,7 +216,10 @@ Art.measure = (() => {
     normal.set(side * (0.039 - 0.09 * turn), 1, id === 4 ? 0.024 : -0.147 + 0.284 * turn).normalize();
     if (id === 1 || id === 2)
       normal.lerp(armLine.set(-0.189, 1, 0.018).normalize(), 1 - ease((angle - 0.268) / 0.407)).normalize();
-    if (id === 6) normal.set(side * (0.321 - 0.546 * turn), 0.804, 0.227 + 0.224 * turn).normalize();
+    if (twin)
+      normal
+        .lerp(armLine.set(side * (0.321 - 0.546 * turn), 0.804, 0.227 + 0.224 * turn).normalize(), twin)
+        .normalize();
     if (id === 0) normal.lerp(armLine.set(-0.249, 1, 0.122).normalize(), guard).normalize();
     turned.setFromUnitVectors(up, normal);
     if (id === 3) turned.multiply(base.setFromAxisAngle(up, angle + 1.442));
@@ -334,5 +341,5 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
-  return { ready, tucked, sentry, withdraw, change, lord };
+  return { ready, crowded, tucked, sentry, withdraw, change, lord };
 })();

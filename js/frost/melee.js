@@ -282,7 +282,7 @@ const FrostMelee = (() => {
   // The live sweep tests motion and obstructions again at impact.
   function anticipate(g, c, p = /** @type {ReturnType<typeof lane>|null} */ (null)) {
     if (!c || c.fixture || c.wide || c.crossing || c.special) return null;
-    if (p ? c.id !== T.pair || !c.parts?.includes(p) : !(c.id >= 0 && c.id <= 2)) return null;
+    if (p ? !T.uses(c.id) || !c.parts?.includes(p) : !(c.id >= 0 && c.id <= 2)) return null;
     p ??= lane(c);
     const preview = { ...c, age: p.wind + p.half };
     /** @type {(NonNullable<ReturnType<typeof S.trace>> & {e:any})|null} */

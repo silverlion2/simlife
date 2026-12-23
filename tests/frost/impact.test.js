@@ -221,3 +221,18 @@ test("practice re-equips the suit on knockout, and neither gear nor damage survi
   assert.equal(g.tally.chips, 0);
   assert.equal(g.enemies[0].dents, undefined);
 });
+
+test("previewing a heavy break follows the surviving fasteners without mutating armour or strain", () => {
+  for (const side of [-0.54, 0.23]) {
+    const first = side > 0 ? -1 : 1;
+    for (const dents of [0, 1, 2, 3]) {
+      const e = { hp: 200, max: 200, kind: 0, strain: 15, dents, firstBreak: dents ? first : undefined };
+      const before = structuredClone(e);
+      assert.equal(I.projectedPlate(e, side, 1), null);
+      assert.equal(I.projectedPlate(e, side, 2), [first, -first, 0, null][dents]);
+      for (const flag of ["shield", "anchor", "breach"])
+        assert.equal(I.projectedPlate({ ...e, [flag]: 1 }, side, 2), null);
+      assert.deepEqual(e, before);
+    }
+  }
+});

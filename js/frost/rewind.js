@@ -322,6 +322,7 @@ const FrostRewind = (() => {
                   : null,
       gap: hit.gap,
       leverage: hit.leverage,
+      pommel: hit.pommel,
       range: hit.range,
       angle: hit.angle ?? 0,
       large: !!hit.boss,

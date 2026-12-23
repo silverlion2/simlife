@@ -231,8 +231,11 @@ const FrostFoley = (() => {
     5: [518, 2.708, 4.617, 7.189, 0.097],
     6: [966, 1.87, 2.877, 4.713, 0.088],
   };
-  function steel(rate, arm, sliding) {
-    const [hz, a, b, c, tail] = modes[arm];
+  // The iron shoe is tied to the dense butt of the ash shaft. It
+  // sounds lower and dies away sooner than the thin crescent.
+  const ferrule = [286, 2.259, 3.27, 5.147, 0.057];
+  function steel(rate, arm, sliding, pommel = false) {
+    const [hz, a, b, c, tail] = arm === 5 && pommel ? ferrule : modes[arm];
     const { tone, rasp, random, data } = instrument(
       rate,
       1,
@@ -258,7 +261,7 @@ const FrostFoley = (() => {
       tone(0.002, hz * b, tail * 0.563, 0.116, 0.018);
       tone(0, hz * c, tail * 0.315, 0.096, -0.005);
       tone(0.006, hz * 1.009, tail * 0.711, 0.046);
-      if (arm === 2 || arm === 1) tone(0.004, hz * 0.389, 0.041, 0.204, 0.418);
+      if (arm === 2 || arm === 1 || pommel) tone(0.004, hz * 0.389, 0.041, 0.204, 0.418);
     }
     return finish(data, rate);
   }

@@ -414,3 +414,30 @@ test("a twin finisher forecasts its hands independently and never spends a live 
   assert.equal(M.anticipate(g, cut, cut.parts[1]).e, middle);
   assert.deepEqual(cut, before);
 });
+
+test("a polearm forecast belongs to the current stroke and leaves the shaft available to the live sweep", () => {
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => 0.557,
+  );
+  assert(D.practice(g, 0, 0));
+  g.intro = 0;
+  Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+  const target = g.enemies[0];
+  Object.assign(target, { x: 0, z: 3.917 });
+  for (const combo of [0, 1, 2]) {
+    const c = { ...M.timeline(5, combo), angle: 0, taken: new Set() };
+    const part = c.parts[0],
+      prev = structuredClone(c);
+    const forecast = M.anticipate(g, c, part);
+    assert.equal(forecast.e, target);
+    assert(forecast.at >= part.wind - part.half && forecast.at <= part.wind + part.half);
+    assert(forecast.edge > 2.81);
+    assert.equal(M.anticipate(g, c), null);
+    assert.equal(M.anticipate(g, c, { ...part }), null);
+    for (const flag of ["special", "fixture", "wide", "crossing"])
+      assert.equal(M.anticipate(g, { ...c, [flag]: true }, part), null);
+    assert.deepEqual(c, prev);
+  }
+});

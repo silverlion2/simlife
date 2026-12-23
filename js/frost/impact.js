@@ -47,6 +47,16 @@ const FrostImpact = (() => {
   // -1 and +1 are the two shoulder plates, 0 protects the core. Once
   // both side plates are gone the central clasp can no longer hold.
   // A breach and a critical on the same strike still tear off one piece.
+  // A forecast must not spend strain or detach a plate. Use the
+  // ordinary load without crits or conditional bonuses. The actual
+  // hit remains authoritative if the guard changes during windup.
+  const heavyLoad = 1.18;
+  const nextPlate = (e, side) => (e.dents === 2 ? 0 : e.dents === 1 ? -e.firstBreak : side);
+  function projectedPlate(e, side, load) {
+    if (e.anchor || e.shield || e.breach > 0 || e.dents >= 3 || e.hp <= 0) return null;
+    if ((e.strain || 0) + heavyLoad * 53 * load < limit(e)) return null;
+    return nextPlate(e, side > 0 ? -1 : 1);
+  }
   function fracture(e, hit) {
     const damage = e.dents || 0;
     if (damage >= 3 || hit.defender || e.anchor || e.shield || !(e.max > 0)) return null;
@@ -59,7 +69,7 @@ const FrostImpact = (() => {
     )
       return null;
     const side = hit.wear?.broken ? hit.wear.part : hit.side > 0 ? -1 : 1;
-    const part = damage === 2 ? 0 : damage === 1 ? -e.firstBreak : side;
+    const part = nextPlate(e, side);
     if (!damage) e.firstBreak = part;
     e.dents = damage + 1;
     return part;
@@ -136,8 +146,17 @@ const FrostImpact = (() => {
       source === "sigil" ||
       source === "scorch";
     const weight =
-      (returning ? 0.921 : special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) +
-      (crit ? 0.29 : 0);
+      (returning
+        ? 0.921
+        : special
+          ? heavyLoad
+          : combo === 1
+            ? 0.75
+            : combo === 0
+              ? 0.68
+              : muted
+                ? 0.32
+                : 0.73) + (crit ? 0.29 : 0);
     const strength = cap(weight * momentum * (lethal ? 1.12 : 1), 0.24, 1.64);
     let broken = false;
     const solid = force > 0 && !defender && !lethal && !e.shield && !e.anchor;
@@ -188,6 +207,7 @@ const FrostImpact = (() => {
       fromX: origin.x,
       fromZ: origin.z,
       heavy: special || broken,
+      pommel: origin.pommel === true,
       boss,
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
@@ -207,7 +227,20 @@ const FrostImpact = (() => {
     }
     const edge = dynamics.respond(g, e, hit, muted);
     if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
-      const strength = broken ? 9.156 : special ? 5.131 : crit ? 2.863 : combo >= 0 ? 1.316 : 0.54;
+      // A short finisher uses the ferrule as a lever. This enters the
+      // normal impulse path, including mass, drag, walls and other bodies.
+      const press = hit.pommel && combo === 2;
+      const strength = press
+        ? 12.24
+        : broken
+          ? 9.156
+          : special
+            ? 5.131
+            : crit
+              ? 2.863
+              : combo >= 0
+                ? 1.316
+                : 0.54;
       const speed = returning
         ? Math.min(1.32, strength)
         : (strength * momentum * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
@@ -281,6 +314,6 @@ const FrostImpact = (() => {
             : { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 };
     g.emit("readyStrike", e);
   }
-  return { zones, schools, limit, typeFor, armour, blow, decay, step, prepare };
+  return { zones, schools, limit, projectedPlate, typeFor, armour, blow, decay, step, prepare };
 })();
 if (typeof module !== "undefined") module.exports = FrostImpact;

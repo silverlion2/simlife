@@ -174,6 +174,8 @@ const FrostMusic = (() => {
     }
     function steel(motion, p, level, pan, indoors) {
       const { arm, closing, slide, speed, travel } = motion;
+      const pommel = arm === 5 && p.point.pommel;
+      const profile = pommel ? "ferrule" : arm;
       const material = p.point.material || p.material;
       const metal = material === "plate" || material === "bronze" || material === "bell";
       const crisp = metal
@@ -186,8 +188,8 @@ const FrostMusic = (() => {
       const volume = level * crisp * (0.452 + Math.min(0.769, speed * 0.436));
       const pitch = (0.937 + Math.min(0.141, speed * 0.073)) * (p.broken ? 0.924 : 1);
       layer(
-        "peal" + arm,
-        () => FrostFoley.steel(ctx.sampleRate, arm, false),
+        "peal" + profile,
+        () => FrostFoley.steel(ctx.sampleRate, arm, false, pommel),
         volume * (0.041 + 0.119 * closing),
         pitch,
         pan,
@@ -195,10 +197,10 @@ const FrostMusic = (() => {
         indoors,
       );
       if (slide > 0.117) {
-        const gain = volume * slide * slide * (arm === 2 ? 0.089 : 0.206);
+        const gain = volume * slide * slide * (arm === 2 || pommel ? 0.089 : 0.206);
         layer(
-          "rasp" + arm,
-          () => FrostFoley.steel(ctx.sampleRate, arm, true),
+          "rasp" + profile,
+          () => FrostFoley.steel(ctx.sampleRate, arm, true, pommel),
           gain,
           0.698 + speed * 0.262,
           pan,

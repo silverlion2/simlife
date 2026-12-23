@@ -474,6 +474,10 @@ FrostFX.blades = (() => {
       const mesh = stroke.mesh();
       mesh.frustumCulled = false;
       mesh.visible = false;
+      if (!twin && !c.special && !c.wide && v.hero?.userData.hilt) {
+        steelTrace(v, c, mesh, rows, silk, p.wind - p.half, p.wind + p.half);
+        continue;
+      }
       if (twin && !c.special && !c.wide && v.hero?.userData.secondBlade) {
         steelTrace(v, c, mesh, rows, silk, p.wind - p.half, p.wind + p.half, p.hand);
         continue;
@@ -525,13 +529,20 @@ FrostFX.blades = (() => {
     }
   }
   function tipSpark(v, p) {
+    const cut = v.game.art?.cut;
+    const measured = Art.staffwork.spark(cut, p);
+    // A regular contact already ejects ballistic sparks. Keep the short
+    // edge glint on the same triangle, fanning out of the armour.
+    if (!measured && cut?.id === FrostTechniques.pole && !cut.wide && !cut.special) return;
+    const { x, y, z } = measured?.world ?? { x: p.x, y: 1.13, z: p.z };
+    const n = measured?.surface;
     const s = new Strokes();
     for (let i = 0; i < 7; i++) {
       const turn = (tau * i) / 7;
       const r = 0.49 + 0.432 * (i % 2);
       s.ribbon(
         [
-          [0, 0, -0.261, 0.066],
+          [0, 0, measured ? 0 : -0.261, 0.066],
           [0.116 * Math.cos(turn), 0.137 * Math.sin(turn), 0.193, 0.121],
           [r * Math.cos(turn), r * Math.sin(turn), i % 2 ? 0.652 : 1.293, 0.001],
         ],
@@ -539,12 +550,15 @@ FrostFX.blades = (() => {
         0.881,
       );
     }
-    show(v, s, p.x, 1.13, p.z, 0.223, (m, u) => {
-      m.rotation.y = p.angle;
-      m.scale.setScalar(0.191 + 0.977 * ease(u));
+    const flash = show(v, s, x, y, z, measured ? 0.158 : 0.223, (m, u) => {
+      m.scale.setScalar((measured ? 0.541 : 1) * (0.191 + 0.977 * ease(u)));
       m.material.opacity = (1 - u) ** 1.57;
     });
-    v.sparks(p, gold, 7);
+    if (n) flash.rotation.set(-Math.asin(Math.max(-1, Math.min(1, n.y))), Math.atan2(n.x, n.z), 0, "YXZ");
+    else {
+      flash.rotation.y = p.angle;
+      v.sparks(p, gold, 7);
+    }
   }
   // Keep the wake on the posed steel even where a close parry or
   // shoulder strike changes its arc. Store world positions so running
@@ -553,11 +567,20 @@ FrostFX.blades = (() => {
     const { T } = Art;
     const { position, color } = mesh.geometry.attributes;
     const history = [];
-    const contact = hand ? null : Art.longarms.edgePoint(new T.Vector3(), cut);
-    const section = profile.map(([length]) => {
-      const t = length / profile.at(-1)[0];
-      return hand ? Art.sabers.edge(t, new T.Vector3()) : contact.clone().multiplyScalar(t);
-    });
+    const pole = cut.id === FrostTechniques.pole;
+    const contact = hand || pole ? null : Art.longarms.edgePoint(new T.Vector3(), cut);
+    const section = (mark = null) =>
+      profile.map(([length]) => {
+        if (pole)
+          return Art.staffwork.trail(
+            mark,
+            (length - profile[0][0]) / (profile.at(-1)[0] - profile[0][0]),
+            new T.Vector3(),
+          );
+        const t = length / profile.at(-1)[0];
+        return hand ? Art.sabers.edge(t, new T.Vector3()) : contact.clone().multiplyScalar(t);
+      });
+    const curves = new Map();
     const root = new T.Vector3(),
       offset = new T.Vector3(),
       orientation = new T.Quaternion();
@@ -570,13 +593,16 @@ FrostFX.blades = (() => {
         history.length >= 32
           ? history.shift()
           : { origin: new T.Vector3(), rotation: new T.Quaternion(), t: 0 };
+      const mark = pole ? Art.staffwork.active(cut) : null;
+      if (!curves.has(mark)) curves.set(mark, section(mark));
+      point.band = curves.get(mark);
       point.t = t;
       point.origin.setFromMatrixPosition(hilt.matrixWorld);
       point.rotation.setFromRotationMatrix(hilt.matrixWorld);
       history.push(point);
     }
     record(0);
-    const lag = Math.min(hand ? 0.074 : 0.104, cut.life - end);
+    const lag = Math.min(pole ? 0.081 : hand ? 0.074 : 0.104, cut.life - end);
     v.timed(mesh, cut.life + 0.122, () => {
       mesh.visible = false;
       if (v.game.art.cut !== cut || cut.age >= end + lag) return;
@@ -599,7 +625,7 @@ FrostFX.blades = (() => {
         const fade = fading * (0.066 + 0.934 * t) * Math.min(1, t * 6) * Math.min(1, (age - start) * 47);
         for (let k = 0; k < profile.length; k++) {
           const id = j * profile.length + k;
-          offset.copy(section[k]).applyQuaternion(orientation).add(root);
+          offset.lerpVectors(a.band[k], b.band[k], u).applyQuaternion(orientation).add(root);
           position.setXYZ(id, offset.x, Math.max(0.044, offset.y), offset.z);
           color.setW(id, profile[k][2] * fade * (hand ? 0.817 : 1));
         }
@@ -671,7 +697,7 @@ FrostFX.blades = (() => {
         return tipSpark(v, p);
       case "backswing":
         if (p.crossing) return;
-        if (p.id <= 2 || p.id === FrostTechniques.pair) FrostFX.surface.windup(v, p);
+        if (p.id <= 2 || FrostTechniques.uses(p.id)) FrostFX.surface.windup(v, p);
         return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);

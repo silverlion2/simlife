@@ -261,3 +261,31 @@ test("all seven starter weapon classes can clear the forest with the same upgrad
     assert(g.tally.hits > 0 && g.s.bag.length > 0);
   }
 });
+
+test("a short pole finisher pushes a mobile foe into tip range without adding damage or strain", () => {
+  const P = require("../../js/frost/physics");
+  function run(d, branch = 0, frames = 1, kind = 0) {
+    const { g, e, events } = yard(pole, d, branch);
+    e.kind = kind;
+    combo(g);
+    M.step(g, 0.319);
+    const hit = events.find(([key]) => key === "contact")[1];
+    assert.equal(hit.pommel, hit.point.pommel);
+    // Leave the fixed dummy lane to integrate the normal travel path.
+    g.practice = null;
+    for (let i = 0; i < frames; i++) P.advance(g, 0.32 / frames);
+    return { g, e, hit, drift: e.z - d };
+  }
+  const close = run(2.15),
+    medium = run(2.4);
+  assert.equal(close.hit.pommel, true);
+  assert.equal(medium.hit.pommel, false);
+  assert.equal(close.hit.n, medium.hit.n);
+  assert.equal(close.e.strain, medium.e.strain);
+  assert.equal(run(2.399).hit.pommel, true);
+  assert.equal(run(2.15, 2).hit.pommel, false);
+  assert(close.drift > 2 * medium.drift);
+  assert(T.edge(close.g, close.e) >= T.tip);
+  assert(Math.abs(run(2.15, 0, 32).drift - close.drift) < 0.00001);
+  assert.equal(run(2.15, 0, 1, 2).drift, 0);
+});

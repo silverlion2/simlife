@@ -498,3 +498,7 @@ The three close-combat courts use different recessed motifs, a hart, a cooling h
 ### Paired contact
 
 A normal paired attack has one physical blade per hand. The finisher can strike successive faces of a guard or find a gap on the return. Make both beats legible in the field and the F3 practice recording. A cold or warm trail follows the weapon that swung. A prediction can steer a shoulder without spending a hit, changing charge, moving a body, or affecting protection.
+
+### Working ends of the halberd
+
+Normal halberd attacks have a short grip below 2.40 m. End a three-hit combo there to push an unguarded, mobile target toward the sweet spot for a follow-up. Momentum goes through mass, drag and scenery, with no extra health damage from the shove itself. Raised shields, planted targets, heavy bosses, charged arts and the circular attack retain their own rules. At 2.81 m and beyond, a successful long hit keeps the 22% damage bonus and 1.5× force. The lock-on display indicates the current range. Training review labels short hits.

@@ -18,15 +18,15 @@ FrostFX.wear = (() => {
         : q.material === "wood"
           ? 1
           : 3;
-    const kind = q.thrust ? 2 : q.arm === 2 || (q.drop && q.arm === -1) ? 1 : 0;
+    const kind = q.pommel ? 1 : q.thrust ? 2 : q.arm === 2 || (q.drop && q.arm === -1) ? 1 : 0;
     const iron = layer > 0.5 && layer < 1.5;
     const stress = min(1.609, 0.628 + q.speed * 0.349 + (p.crit ? 0.215 : 0) + (p.heavy ? 0.173 : 0));
     const size = min(1.26, 0.786 + stress * 0.217);
     const wide = kind === 1;
-    const a = (wide ? 0.224 : kind === 2 ? 0.126 : 0.278) * size;
-    const b = (wide ? 0.19 : kind === 2 ? 0.114 : 0.09) * size;
+    const a = (q.pommel ? 0.134 : wide ? 0.224 : kind === 2 ? 0.126 : 0.278) * size;
+    const b = (q.pommel ? 0.117 : wide ? 0.19 : kind === 2 ? 0.114 : 0.09) * size;
     const depth =
-      (wide ? 0.0396 : kind === 2 ? 0.012 : 0.0143) *
+      (q.pommel ? 0.026 : wide ? 0.0396 : kind === 2 ? 0.012 : 0.0143) *
       stress *
       [1, 0.621, 0.367, 0.288][type] *
       (iron ? 1 : 0.817);
