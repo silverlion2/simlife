@@ -105,7 +105,26 @@ const FrostPhysics = (() => {
     if (u.kind === 2) return g.zone >= 3 ? dragon : lord;
     return u.elite ? elite : u.kind === 1 ? mage : guard;
   }
-  const fixed = (g, e) => e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || g.practice?.mode < 2;
+  // Only the free-standing solo target participates in normal inertial
+  // movement. The knight cannot walk it across the yard between blows.
+  const freeTarget = (g, e) => g.practice?.mode === 0 && g.practice.dummy > 0 && g.enemies[0] === e;
+  const fixed = (g, e) =>
+    e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || (g.practice?.mode < 2 && !freeTarget(g, e));
+  function startThrow(g, e, speed) {
+    if (!freeTarget(g, e)) return;
+    const kick = { x: e.x, z: e.z, initial: speed, distance: 0, speed, angle: 0, at: g.time };
+    g.practice.displacement = kick;
+    g.emit("targetDrift", kick);
+  }
+  function measureThrow(g) {
+    const reading = g.practice?.displacement;
+    if (!reading || !reading.speed) return;
+    const e = g.enemies[0];
+    if (!freeTarget(g, e)) return;
+    reading.distance = hypot(e.x - reading.x, e.z - reading.z);
+    if (reading.distance > 0.001) reading.angle = Math.atan2(e.x - reading.x, e.z - reading.z);
+    reading.speed = hypot(e.knockX || 0, e.knockZ || 0);
+  }
   const bound = (e) => !!(e.hunt || e.order || e.sweep || e.wind || e.rush || e.intent || e.charging);
   const phase = (e) => e.rush || e.intent?.shape === "dive" || e.hunt?.leap;
   const materials = ["plate", "cloth", "bone", "plate", "bronze", "crystal"];
@@ -852,7 +871,7 @@ const FrostPhysics = (() => {
       if (fixed(g, e) || e.rush || !grounded(g, e)) e.knockX = e.knockZ = 0;
       else speed = max(speed, hypot(e.knockX || 0, e.knockZ || 0));
     }
-    if (!speed) return;
+    if (!speed) return measureThrow(g);
     let time = min(1, dt);
     const step = min(0.011, 0.079 / speed);
     for (let j = 0; time > 1e-8 && j < 256; j++) {
@@ -862,6 +881,7 @@ const FrostPhysics = (() => {
       pairs(g, part, false);
       time -= part;
     }
+    measureThrow(g);
   }
   function settle(g, dt) {
     if (!g.result && !g.town && !(g.practice?.mode < 2)) pairs(g, dt, true);
@@ -970,6 +990,8 @@ const FrostPhysics = (() => {
     clash,
     profile,
     fixed,
+    freeTarget,
+    startThrow,
     backing,
     contact,
     materials,

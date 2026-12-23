@@ -628,7 +628,13 @@ const FrostFencing = (() => {
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
     ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
   ];
-  function practice(g, zone, mode, restart = false, range = false, profile = false) {
+  // A change of target is a fresh pass, just like a reset. The type
+  // and lock travel with this yard session and never enter a save.
+  function switchTarget(g, kind) {
+    if (g.practice?.mode !== 0 || !ok(kind, 2) || kind === (g.practice.dummy || 0)) return false;
+    return practice(g, g.zone, 0, true, false, false, kind);
+  }
+  function practice(g, zone, mode, restart = false, range = false, profile = false, dummy = -1) {
     // Rotate the starting pair about their midpoint, keeping sword reach
     // and the player's screen-space movement axes unchanged.
     const paired = mode === 0 && (restart ? !!g.practice?.profile : profile);
@@ -641,12 +647,20 @@ const FrostFencing = (() => {
       (!g.town && !(restart && g.practice)) ||
       !ok(zone, 2) ||
       !ok(mode, drills.length - 1) ||
+      (dummy !== -1 && (mode !== 0 || !ok(dummy, 2))) ||
       (mode === 6 && B.ranged(weapon(g.s))) ||
       g.result ||
       (zone > 0 && !g.s.wins[zone - 1]) ||
       (mode === 3 && !g.s.wins[zone])
     )
       return false;
+    const target =
+      mode === 0 ? (dummy !== -1 ? dummy : restart && g.practice?.mode === 0 ? g.practice.dummy || 0 : 0) : 0;
+    // Tab selects a point of attention. A click also issues an attack
+    // order. Retarget each independently so a passive lesson stays passive.
+    const carry = mode === 0 && restart && (target !== 0 || dummy !== -1);
+    const lock = carry && g.lock === g.enemies[0],
+      sight = carry && g.sight === g.enemies[0];
     const keepSlow = mode === 3 && restart && g.practice?.mode === 3 && !!g.practice.slow;
     g.home();
     g.zone = zone;
@@ -705,6 +719,12 @@ const FrostFencing = (() => {
         max: 250000,
       };
     });
+    if (mode === 0) {
+      g.practice.dummy = target;
+      g.enemies[0].elite = target === 2 ? 1 : 0;
+      if (lock) g.lock = g.enemies[0];
+      if (sight) g.sight = g.enemies[0];
+    }
     if (mode === 6) Object.assign(g.enemies[0], { cool: 0.342, elite: 0 });
     if (mode === 7) Object.assign(g.enemies[0], { buckler: bulwark.create(zone, true), cool: 0.462 });
     if (mode === 8) {
@@ -730,6 +750,7 @@ const FrostFencing = (() => {
   }
   return {
     practice,
+    switchTarget,
     intercept,
     tempo,
     drills,

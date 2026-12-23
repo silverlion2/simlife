@@ -179,32 +179,59 @@ const FrostPC = (() => {
   // extra radius of oversized enemies before testing the moving edge.
   function distanceGuide(g, t, el, gap) {
     const guide = el.querySelector(".strike-band");
+    const id = FrostFencing.weapon(g.s),
+      T = FrostTechniques;
+    const pole = id === T.pole && g.s.discipline.path[0] !== 2;
     const zone = g.attributes.balance?.bandRange;
     const pad = FrostSweep.padding(g, t);
     const edge = Math.max(0, gap - pad);
+    const extent = pole ? T.reach + 0.62 : 4.22;
     guide.hidden =
-      !zone ||
-      edge > 4.22 ||
-      !!(t.shield || t.anchor || FrostBulwark.meet(t, g.h, FrostFencing.weapon(g.s), g.art.cut?.overhead));
+      (!zone && !pole) ||
+      edge > extent ||
+      !!(t.shield || t.anchor || FrostBulwark.meet(t, g.h, id, g.art.cut?.overhead));
     if (guide.hidden) return false;
-    const ready = FrostArsenal.leverage(zone, edge);
-    const state = ready ? "sweet" : edge < zone.low ? "near" : "far";
-    const caption = "发力区　" + (zone.low + pad).toFixed(2) + " – " + (zone.high + pad).toFixed(2) + " 米";
-    const guidance = ready
-      ? t.breach > 0
-        ? "握柄减震"
-        : "削韧 +" + ready + "%"
-      : edge < zone.low
-        ? "退半步"
-        : "再靠近";
+    let state, caption, guidance, low, high;
+    if (pole) {
+      const working = T.bearing(t, g.h, edge);
+      const offset = edge - working;
+      low = T.tip + offset;
+      high = T.reach;
+      const heel = T.pommelRange + offset;
+      guide.style.setProperty("--heel", (100 * heel) / extent + "%");
+      state = edge > high ? "far" : edge >= low ? "sweet" : edge < heel ? "heel" : "near";
+      caption = "戟尖　" + (low + pad).toFixed(2) + " – " + (high + pad).toFixed(2) + " 米";
+      guidance =
+        state === "far"
+          ? "再靠近"
+          : state === "sweet"
+            ? "伤害 +22%"
+            : state === "heel"
+              ? "杆尾短击"
+              : "退半步";
+    } else {
+      const ready = FrostArsenal.leverage(zone, edge);
+      low = zone.low;
+      high = zone.high;
+      state = ready ? "sweet" : edge < low ? "near" : "far";
+      caption = "发力区　" + (low + pad).toFixed(2) + " – " + (high + pad).toFixed(2) + " 米";
+      guidance = ready
+        ? t.breach > 0
+          ? "握柄减震"
+          : "削韧 +" + ready + "%"
+        : edge < low
+          ? "退半步"
+          : "再靠近";
+    }
     if (guide.firstElementChild.textContent !== caption) {
       guide.firstElementChild.textContent = caption;
-      guide.style.setProperty("--begin", (100 * zone.low) / 4.22 + "%");
-      guide.style.setProperty("--end", (100 * zone.high) / 4.22 + "%");
+      guide.style.setProperty("--begin", (100 * low) / extent + "%");
+      guide.style.setProperty("--end", (100 * high) / extent + "%");
+      guide.classList.toggle("pole", pole);
     }
     if (guide.lastElementChild.textContent !== guidance) guide.lastElementChild.textContent = guidance;
     if (guide.dataset.range !== state) guide.dataset.range = state;
-    guide.style.setProperty("--here", ((100 * edge) / 4.22).toFixed(2) + "%");
+    guide.style.setProperty("--here", ((100 * edge) / extent).toFixed(2) + "%");
     return true;
   }
   function target(g, p, el, m) {
@@ -326,7 +353,7 @@ const FrostPC = (() => {
     }
     const guided = distanceGuide(g, t, el, gap);
     el.querySelector("small").textContent =
-      gap.toFixed(guided ? 2 : 1) + " 米" + cue + "　·　" + detail + damaged;
+      gap.toFixed(guided ? 2 : 1) + " 米" + (guided ? "" : cue) + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     clasps(t, el.querySelector(".armor-meter"), m);
     const state = el.querySelector("em");

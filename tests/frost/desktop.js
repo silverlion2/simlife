@@ -20,7 +20,9 @@ async function play() {
   const misfire = process.argv.includes("--misfire");
   const crates = process.argv.includes("--freight");
   const armor = process.argv.includes("--armor");
-  const casting = armor || crates || arms || misfire || shield || duel || process.argv.includes("--casting");
+  const pressure = process.argv.includes("--pressure");
+  const casting =
+    pressure || armor || crates || arms || misfire || shield || duel || process.argv.includes("--casting");
   const g = casting
       ? new F.World(F.initial(Date.now()))
       : process.argv.includes("--delve")
@@ -34,6 +36,7 @@ async function play() {
   const relics = process.argv.includes("--relics");
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
+  if (pressure) assert(A.refit(g, 0, 5, 1));
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -172,6 +175,7 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
+    if (pressure) return await require("./pressure").lesson({ page, ready, enter, save, check, errors });
     if (armor) return await require("./armor").lesson({ page, ready, enter, save, check, errors });
     if (crates) return await require("./freight").lesson({ page, ready, enter, check, save, errors });
     if (process.argv.includes("--balance"))

@@ -200,6 +200,11 @@
         <section id="wallWatch" aria-label="三闸战况" hidden></section>
         <section id="drillScore" aria-label="对练记录" hidden>
           <strong></strong><b></b>
+          <div id="dummyMode" role="group" aria-label="选择试刃靶，切换后重新计分" hidden>
+            <button data-act="practiceTarget:0" title="固定站位，练习打落甲片。切换后重新对练">固定靶</button>
+            <button data-act="practiceTarget:1" title="轻装守卫可以被击退。切换后重新对练">轻甲靶</button>
+            <button data-act="practiceTarget:2" title="重装守卫质量更大。切换后重新对练">重甲靶</button>
+          </div>
           <div id="clashTutor" hidden>
             <span></span><div><i></i></div>
             <button data-act="duelTempo" title="切换对练速度"></button>
@@ -235,6 +240,7 @@
         <div id="reviewHead" hidden>
           <span>演武回看</span><small id="reviewCount"></small>
           <div><strong id="reviewValue"></strong><b id="reviewInfo"></b></div>
+          <output id="reviewTravel" aria-live="off" hidden></output>
         </div>
         <div class="still-ribbon">
           <div id="reviewBar" role="group" aria-label="演武回看" hidden>

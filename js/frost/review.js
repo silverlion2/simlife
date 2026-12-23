@@ -67,6 +67,11 @@ const FrostReview = (() => {
     const last = r.marks.findLast((j) => j <= i && now - frames[j].time < 0.184);
     const live = r.pinned && !r.active;
     const hit = live ? null : frames[last]?.hit;
+    const motion = $("reviewTravel");
+    const drift = frames[i].drift;
+    motion.hidden = live || !drift;
+    if (!motion.hidden)
+      motion.textContent = `位移 ${drift.distance.toFixed(2)} 米　速度 ${drift.speed.toFixed(2)} 米/秒`;
     read.classList.toggle("landed", !!hit);
     read.classList.toggle("received", !!hit?.defender);
     if (hit) {

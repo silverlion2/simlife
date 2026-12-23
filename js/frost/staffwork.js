@@ -411,12 +411,18 @@ Art.staffwork = (() => {
     slew = Q(),
     swing = Q(),
     brace = V();
-  function ready(arms, upper, rise = 1) {
+  let restSpan = 0.619;
+  function ready(arms, upper, world, unit) {
     const y = upper.position.y;
+    const rise = world?.enemies ? Art.measure.crowded(world, unit, false) : 1;
+    const tight = Art.measure.clearance(world, unit);
     neutral.set(-0.145 + 0.043 * rise, 1.478 + y + 0.177 * rise, 0.515 - 0.059 * rise);
     restAxis.set(-0.838 + 0.422 * rise, 0.513 + 0.396 * rise, 0.156 - 0.148 * rise).normalize();
+    neutral.lerp(brace.set(-0.457, 1.819 + y, 0.186), tight);
+    restAxis.lerp(brace.set(-0.471, 0.882, -0.022), tight).normalize();
+    restSpan = mix(0.619, 0.528, tight);
     rest.setFromUnitVectors(up, restAxis).multiply(roll.setFromAxisAngle(up, 0.243));
-    if (arms) solve(upper, arms, neutral, rest, 0, 0.619);
+    if (arms) solve(upper, arms, neutral, rest, 0, restSpan);
   }
   function swivel(hand, weapon, p, k, slide, short, mode, animal) {
     const heading = atan2(axis.x, axis.z);
@@ -672,7 +678,7 @@ Art.staffwork = (() => {
       );
     }
     anchor.applyMatrix4(inverse);
-    ready(null, upper, world?.enemies ? Art.measure.crowded(world, unit, false) : 1);
+    ready(null, upper, world, unit);
     const d = hypot(anchor.x, anchor.z);
     const saved = m.plan ?? m.previous;
     const center = test.setFromMatrixPosition(m.actor.matrixWorld).applyMatrix4(inverse);
@@ -726,7 +732,7 @@ Art.staffwork = (() => {
     previous = bendHistory.get(c);
     if (previous?.age > c.age) previous = null;
     drag = previous ? min(18, 0.107 / max(0.002, c.age - previous.age)) : 0;
-    solve(upper, arms, grip, planned, offset, mix(0.619, slide - trail, k));
+    solve(upper, arms, grip, planned, offset, mix(restSpan, slide - trail, k));
     if (m.preview || age) clearPath(m, body, upper, arms, offset);
     braceAgainst(actor, upper, arms);
     if (m.preview || age) liftClear(arms);

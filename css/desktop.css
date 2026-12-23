@@ -669,3 +669,20 @@
 #focusFoe .strike-band[data-range="sweet"]::after {
   box-shadow: 0 0 0 1px #082723,0 0 7px #62ffd6;
 }
+
+#reviewTravel {
+  grid-column: 1 / -1;
+  font: 500 13px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+  color: #a6e7d8;
+}
+
+#focusFoe .strike-band.pole::before {
+  background: linear-gradient(90deg,
+    #b77745 0 var(--heel),
+    #9d96865c var(--heel) var(--begin),
+    #54b69e var(--begin) var(--end),
+    #9d96865c var(--end));
+}
+#focusFoe .strike-band[data-range="heel"] { --marker: #ffbb7d; }

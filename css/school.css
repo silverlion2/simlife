@@ -557,3 +557,55 @@
     padding-block: 4px;
   }
 }
+
+/* Solo sparring. Each type is a fresh test on the same mark. */
+#dummyMode:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin: 8px 0 0;
+}
+#drillScore #dummyMode button {
+  padding: 5px 1px;
+  font: 500 13px/1.28 var(--sans);
+  border: 1px solid #afa18b59;
+  background: #161e2ae6;
+  color: #eddfc9;
+}
+#drillScore #dummyMode button:hover,
+#drillScore #dummyMode button:focus-visible {
+  border-color: #efd599;
+  color: white;
+}
+#drillScore #dummyMode button[aria-pressed="true"] {
+  border-color: #dda963;
+  background: linear-gradient(#734923, #442e1b);
+  box-shadow: inset 0 0 0 2px #22151166;
+  color: #fff2c9;
+}
+#drillScore:has(#dummyMode:not([hidden])) dl {
+  margin: 6px 0;
+}
+#dummyMode:not([hidden],[data-selected="0"]) ~ dl dd:nth-of-type(3) {
+  color: var(--jade);
+  font-weight: 700;
+}
+@media (max-height: 680px) {
+  #drillScore:has(#dummyMode:not([hidden])) {
+    top: 134px;
+    padding-block: 6px;
+    font: 12px/1.34 var(--sans);
+  }
+  #drillScore #dummyMode {
+    margin-top: 5px;
+  }
+  #drillScore #dummyMode button {
+    font-size: 12px;
+    padding-block: 3px;
+  }
+  #drillScore:has(#dummyMode:not([hidden])) dl {
+    padding-block: 4px;
+    margin-block: 5px;
+    row-gap: 1px;
+  }
+}

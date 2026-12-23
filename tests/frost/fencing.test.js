@@ -501,3 +501,114 @@ test("a parried shot cannot stun or zap a shooter who stepped behind the trainin
   assert(!events.some(([type]) => type === "bolt"));
   assert(events.find(([type]) => type === "deflect")[1].block.missile);
 });
+
+test("a fresh solo pass retains the chosen armour, sight and stance but clears motion and score", () => {
+  const { s, g } = scenario(0, 5);
+  const saved = JSON.stringify(s);
+  assert(D.practice(g, 0, 0, true));
+  g.lock = g.enemies[0];
+  assert.equal(g.practice.dummy, 0);
+  for (const n of [-1, 3, 0.5, NaN, "1", 0]) assert(!D.switchTarget(g, n));
+  assert(D.switchTarget(g, 1));
+  const e = g.enemies[0];
+  assert.equal(g.lock, e);
+  assert(!g.sight);
+  assert(!e.elite);
+  assert(!D.switchTarget(g, 1));
+  g.intro = 0;
+  g.use(0, e);
+  wait(g, 0.82);
+  assert(g.practice.displacement.distance > 0);
+  assert(g.tally.hits);
+  assert(D.switchTarget(g, 2));
+  assert.equal(g.lock, g.enemies[0]);
+  assert(g.enemies[0].elite);
+  assert.equal(g.tally.hits, 0);
+  assert(!g.practice.displacement);
+  const reset = g.enemies[0].x;
+  g.enemies[0].x += 1;
+  assert(D.practice(g, 0, 0, true));
+  assert.equal(g.practice.dummy, 2);
+  assert(g.enemies[0].elite);
+  assert.equal(g.enemies[0].x, reset);
+  assert.equal(g.lock, g.enemies[0]);
+  g.lock = null;
+  g.sight = g.enemies[0];
+  assert(D.switchTarget(g, 1));
+  assert.equal(g.sight, g.enemies[0]);
+  assert(!g.lock);
+  wait(g, 2);
+  assert(!g.tally.hits);
+  assert(D.practice(g, 0, 1, true));
+  assert(!D.switchTarget(g, 1));
+  assert(!g.practice.dummy);
+  g.home();
+  assert(!D.switchTarget(g, 2));
+  const snapshot = JSON.parse(saved);
+  for (const key of ["equip", "bag", "gold", "xp", "wins", "party", "kits"])
+    assert.deepEqual(s[key], snapshot[key]);
+  assert(!("dummy" in s || "displacement" in s));
+});
+
+test("the short halberd chain has real displacement on two masses and can continue at the point", () => {
+  const drill = (kind) => {
+    const { g, events } = scenario(0, 5);
+    if (kind) assert(D.switchTarget(g, kind));
+    g.intro = 0;
+    const e = g.enemies[0],
+      h = g.h;
+    const distance = () => Math.hypot(e.x - h.x, e.z - h.z);
+    g.lock = e;
+    const start = distance();
+    for (let i = 0; i < 3; i++) {
+      g.use(0, e);
+      wait(g, 0.81);
+    }
+    const contacts = events.filter(([k]) => k === "contact").map(([, p]) => p);
+    assert.equal(contacts.length, 3);
+    assert(contacts.every((c) => c.pommel));
+    const shift = g.practice.displacement;
+    if (!kind) {
+      assert(!shift);
+      assert.equal(distance(), start);
+      return null;
+    }
+    assert.equal(events.filter(([k]) => k === "targetDrift").length, 3);
+    assert.equal(shift.speed, 0);
+    assert(Math.abs(shift.distance - Math.hypot(e.x - shift.x, e.z - shift.z)) < 1e-9);
+    assert(distance() >= 2.81);
+    g.use(0, e);
+    wait(g, 0.63);
+    assert.equal(events.filter(([k]) => k === "halberdTip").length, 1);
+    return shift;
+  };
+  drill(0);
+  const light = drill(1),
+    heavy = drill(2);
+  assert(light.distance > 0.94 && heavy.distance > 0.74);
+  assert(light.distance > heavy.distance * 1.22);
+  assert(light.initial > heavy.initial * 1.22);
+});
+
+test("the yard ruler records net travel after a wall rebound", () => {
+  const { g } = scenario(0, 5);
+  assert(D.switchTarget(g, 1));
+  g.intro = 0;
+  const h = g.h,
+    e = g.enemies[0];
+  Object.assign(h, { x: 0, z: 8.421, angle: 0, combo: 1 });
+  Object.assign(e, { x: 0, z: 10.54, angle: Math.PI });
+  g.combo = 0.72;
+  g.lock = e;
+  g.use(0, e);
+  wait(g, 0.92);
+  const drift = g.practice.displacement;
+  assert(g.kinetics.walls > 0);
+  assert.equal(drift.speed, 0);
+  assert(drift.initial > 11 && drift.distance < 0.27);
+  assert(Math.abs(drift.distance - Math.hypot(e.x - drift.x, e.z - drift.z)) < 1e-9);
+  const still = drift.distance;
+  g.moveBy(e, 0, -0.42);
+  wait(g, 0.2);
+  assert.equal(drift.distance, still);
+});

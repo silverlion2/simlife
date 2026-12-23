@@ -506,3 +506,7 @@ Normal halberd attacks have a short grip below 2.40 m. End a three-hit combo the
 ### Reach around living opponents
 
 A wolf's snout, an automaton's rigid body and a frost owl's breast occupy different amounts of space head on and side on. Walking can slide along their flanks. Dodges and telegraphed moves keep their routes, including the safe interior of the spider's wave. Turning a beast changes the part of the halberd that carries the blow. Attack reach, warning times and loot are unchanged.
+
+### Movable targets and pressure
+
+Players can keep a stationary practice partner or switch to a light or armoured opponent without leaving the solo yard. Compare measured launch speed, displacement after collision, armour wear and the reach of a follow-up. Repeating a round with Z keeps the partner type. A passive Tab lock remains passive. Carry no test results or costs back to the campaign. In a shield line, bring the haft and the two sabers back beside the shoulder before a blow.

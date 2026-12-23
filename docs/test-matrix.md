@@ -453,3 +453,7 @@ Test close versus normal damage and strain, compare the third swing after one an
 ### Walking into an animal
 
 The physics tests approach all three animals along three axes under four world rotations, compare one movement with 30 slices, test tangential sliding, crossing spines, a collision near the snout, the open inner ring, dead actors and evasion. The wild tests compare predicted closing speed with actual gait. The pole suite warms up and then attacks each moving animal at ten distances with all three swings. Require a real facet within 4 mm of the working end, a continuous two-hand grip, clearance on both sides and above the floor and a matching trail.
+
+### Free partner in the yard
+
+Run `npm run test:frost:pressure` with desktop Chromium. Lock without attacking, switch targets, hold J, watch the tip band, replay the shove with F3 and inspect time-varying speed. At 960 × 600 select the heavier partner, check the panel clears nearby controls, reset with Z and exit without changing the inventory. In pure tests compare the same four attacks on all three partners, deflect off the edge and preserve passive focus. Check every weapon at a shield line plus all paired blade and halberd strikes against the three shield materials in `test:frost:rigs`.

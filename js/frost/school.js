@@ -365,6 +365,16 @@ const FrostSchool = (() => {
       row = $("#martial"),
       a = g.art;
     drill.hidden = !g.practice;
+    const selector = $("#dummyMode");
+    selector.hidden = g.practice?.mode !== 0;
+    if (!selector.hidden) {
+      const selected = String(g.practice.dummy || 0);
+      if (selector.dataset.selected !== selected) {
+        for (const [i, button] of Array.from(selector.children).entries())
+          button.setAttribute("aria-pressed", String(String(i) === selected));
+        selector.dataset.selected = selected;
+      }
+    }
     const tutor = $("#clashTutor");
     const giant = g.practice?.mode === 3;
     const lesson = g.practice?.mode === 6;
@@ -457,6 +467,12 @@ const FrostSchool = (() => {
           .map((i) => (!i && !(e.dents >= 2) ? "锁" : FrostArmor.left(e, i) || "破"))
           .join(" · "),
       ];
+    }
+    if (g.practice.dummy) {
+      const r = g.practice.displacement;
+      // Keep the previous impulse visible after a glancing follow-up.
+      pairs.splice(1, 1, ["击退初速", r ? r.initial.toFixed(2) + " 米/秒" : "—"]);
+      pairs.splice(2, 1, ["上次击退", r ? r.distance.toFixed(2) + " 米" : "—"]);
     }
     if (g.practice.mode === 0 && (g.attributes.balance?.bandRange || g.tally.measuredHits))
       pairs.push(["发力 / 近战命中", g.tally.sweetHits + " / " + g.tally.measuredHits]);

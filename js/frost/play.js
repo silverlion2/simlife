@@ -2344,6 +2344,9 @@
       case "duelTempo":
         if ([3, 6, 8].includes(game.practice?.mode)) game.practice.slow = !game.practice.slow;
         return;
+      case "practiceTarget":
+        if (D.switchTarget(game, n)) changeScene();
+        return;
       case "practiceReset":
         if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
         return;

@@ -334,7 +334,57 @@ FrostFX.contact = (() => {
       arc.material.opacity = 0.53 + 0.47 * u;
     });
   }
+  // A brass rule beside the landing prints. The current end follows
+  // displacement of the feet, including clipping and rebound. These
+  // vertices are ordinary replay effects, never a prediction of range.
+  function rule(view, kick) {
+    const strokes = new Strokes(),
+      gold = 0xffcc78,
+      jade = 0x89ffe1;
+    // Shaft, two endpoint brackets, and a tick every 25 cm.
+    const intervals = 16;
+    for (let i = 0; i < intervals + 3; i++) {
+      const tint = i === 2 ? jade : gold;
+      strokes.band(
+        1,
+        [
+          [-1, tint, 0.85],
+          [1, tint, 0.9],
+        ],
+        () => [0, 0, 0],
+      );
+    }
+    const mesh = strokes.mesh(),
+      attr = mesh.geometry.attributes.position;
+    mesh.frustumCulled = false;
+    mesh.position.set(kick.x, 0.067, kick.z);
+    mesh.visible = false;
+    function strip(i, x, z, w, l) {
+      const n = i * 4;
+      attr.setXYZ(n, x - w, 0, z - l);
+      attr.setXYZ(n + 1, x + w, 0, z - l);
+      attr.setXYZ(n + 2, x - w, 0, z + l);
+      attr.setXYZ(n + 3, x + w, 0, z + l);
+    }
+    view.timed(mesh, 0.94, (t) => {
+      const d = kick.distance;
+      mesh.visible = d > 0.066 && view.game.practice?.displacement === kick;
+      if (!mesh.visible) return;
+      mesh.rotation.y = kick.angle;
+      const side = view.game.practice.dummy === 2 ? 0.678 : 0.584;
+      strip(0, side, d * 0.5, 0.008, d * 0.5);
+      strip(1, side, 0, 0.114, 0.012);
+      strip(2, side, d, 0.117, 0.019);
+      const bars = Math.min(intervals, Math.floor((d - 0.044) * 4));
+      for (let i = 1; i <= bars; i++)
+        strip(2 + i, side, 0.25 * i, i % 4 === 0 ? 0.096 : i % 2 === 0 ? 0.072 : 0.039, 0.009);
+      mesh.geometry.setDrawRange(0, (bars + 3) * 6);
+      mesh.material.opacity = Math.min(1, 4 * (1 - t));
+      attr.needsUpdate = true;
+    });
+  }
   function event(view, type, p) {
+    if (type === "targetDrift") return rule(view, p);
     if (type === "deflect" && p.block) {
       const point = FrostFX.surface.parry(view, p);
       if (!point) return;

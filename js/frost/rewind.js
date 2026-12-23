@@ -401,7 +401,20 @@ const FrostRewind = (() => {
     const rigs = tape.tracks.map((o) => saveRig(o));
     const fx = effects(view, tape);
     const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320);
-    const shot = { time: view.t, hit, rigs, effects: fx, bytes, light: light(view) };
+    const move = view.game.practice.displacement;
+    const drift =
+      move && view.game.time - move.at < 0.94
+        ? { distance: move.distance, speed: move.speed, initial: move.initial }
+        : null;
+    const shot = {
+      time: view.t,
+      hit,
+      rigs,
+      effects: fx,
+      bytes: bytes + (drift ? 64 : 0),
+      light: light(view),
+      drift,
+    };
     append(tape, shot);
   }
   function open(view) {

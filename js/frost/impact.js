@@ -249,6 +249,7 @@ const FrostImpact = (() => {
         : direction + (edge.push - direction) * (edge.drop ? 0.287 : 0.477);
       e.knockX = Math.sin(theta) * speed;
       e.knockZ = Math.cos(theta) * speed;
+      dynamics.startThrow(g, e, speed);
     }
     // A small tick cannot erase the longer motion of a recent heavy blow.
     if (

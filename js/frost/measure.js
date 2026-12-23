@@ -132,6 +132,30 @@ Art.measure = (() => {
     }
     return weight;
   }
+  // A shield can occupy the space between the fighters long before the
+  // mail touches. Bring the shaft upright outside the lead shoulder as
+  // that gap closes. Reuse this rest pose at both ends of the swing.
+  const mix = (a, b, k) => a + (b - a) * k;
+  function clearance(world, unit) {
+    if (!world?.enemies || !unit) return 0;
+    const sn = sin(unit.angle),
+      cs = cos(unit.angle);
+    let pressure = 0;
+    for (const e of world.enemies) {
+      if (!e.buckler || e.buckler.hp <= 0 || e.hp <= 0 || e.shield) continue;
+      const x = e.x - unit.x,
+        z = e.z - unit.z,
+        d = hypot(x, z);
+      if (d > 2) continue;
+      const front = ease((x * sn + z * cs - 0.221) / 0.517);
+      if (!front) continue;
+      const face = FrostPhysics.shieldFace(e);
+      const facing = ease((-x * sin(e.angle) - z * cos(e.angle)) / max(0.001, d));
+      const edge = mix(FrostPhysics.profile(world, e)[0], face.z, facing * e.buckler.lift);
+      pressure = max(pressure, front * ease((0.836 + edge - d) / 0.375));
+    }
+    return pressure;
+  }
   function sentry(u, g, upper, arms, mage, scale) {
     if (!g || g.town || !g.enemies || u.fall || u.showCut || u.castTime > 0) return 0;
     let f = crowded(g, u, true, scale);
@@ -157,7 +181,7 @@ Art.measure = (() => {
       (u.swing > 0 && !u.cut)
     )
       return;
-    if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, crowded(g, u, false));
+    if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
     if (id === 6 && u.cut?.parts && !u.cut.crossing) {
       const contact = crowded(g, u, false);
       for (let j = 0; j < 2; j++) {
@@ -199,7 +223,7 @@ Art.measure = (() => {
     next.set(side * sin(a0) * dist, 1.266 + (id === 3 ? 0.112 : 0.037), cos(a0) * dist);
     // A foe on the flank needs the point tucked vertically. Keep
     // the broader counter stance for an opponent directly in front.
-    const twin = id === 6 ? 1 - ease((angle - 0.18) / 0.49) : 0;
+    const twin = id === 6 ? (1 - ease((angle - 0.18) / 0.49)) * (1 - clearance(g, u)) : 0;
     if (twin) next.lerp(armLine.set(side * (0.704 - 0.246 * turn), 1.178, 0.252 + 0.238 * turn), twin);
     // Leave the raised rim room to pass the crossguard in a shield line.
     const guard = (1 - ease((angle - 0.259) / 0.394)) * ease((gapAhead - 0.44) / 0.208);
@@ -343,5 +367,5 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
-  return { ready, crowded, tucked, sentry, withdraw, change, lord };
+  return { ready, crowded, clearance, tucked, sentry, withdraw, change, lord };
 })();

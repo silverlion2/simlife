@@ -515,7 +515,7 @@ const Frost = (() => {
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
-    /** @type {null|{mode:number,started:number,slow:boolean,profile?:boolean,finished?:number,downs:number,resets:number}} */
+    /** @type {null|{mode:number,started:number,slow:boolean,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
@@ -2033,7 +2033,7 @@ const Frost = (() => {
       e.flash -= dt;
       e.swing -= dt;
       if (this.practice && this.practice.mode < 2) {
-        e.knockX = e.knockZ = 0;
+        if (!physics.freeTarget(this, e)) e.knockX = e.knockZ = 0;
         impact.decay(e, dt);
         // Keep the solo dummy facing its original bearing to practise flanks.
         if (this.practice.mode !== 0) e.angle = bearing(e, h);
