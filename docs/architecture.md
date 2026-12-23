@@ -517,3 +517,9 @@ FrostArsenal.balance returns a centimetre-rounded band around the centre of perc
 ### Inlaid paving
 
 Art.intaglio stamps a deterministic 6.24 m field for the current arena. A single linear mask provides joints, brushed metal and enamel beneath the same ground normals as the worn stone. The existing ground draw owns the texture and releases it on scene disposal. Only the outer rings and circular waymarks use geometry.
+
+### Twin curved blades
+
+Art.sabers owns the cross sections used for forging, sampling the edge and planning the grip. FrostMelee.anticipate queries each part with isolated state. The renderer keeps per-hand plans in a WeakMap keyed by the live stroke. On the first confirmed contact for a hand it replaces that prediction with the visible facet. If the first recoil has been replaced, refresh the opponent's pose before picking the follow-up. FrostBulwark.meet decides strike height for both previews and hit resolution.
+
+The planner samples tangents about surface and approach normals and constrains the supported edge to the reachable annulus of the shoulder. During recovery it probes the neutral curve and nearby bands against the current opponent and the wielder's individual joint meshes. Retain a continuous quaternion branch for turns across half a revolution. Both blade histories sample world-space grips and spherical interpolation, including during hit stop. Neither plan nor history is serialized. Charged, bound and broad attacks retain their authored techniques.

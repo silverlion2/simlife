@@ -1814,29 +1814,12 @@ async function render() {
   // Exercise rendered triangles, independent of the solver's simplified
   // blade and its grid. Omit glow and the sword itself, including its
   // guard. Include the wearer's plate, shoulders, hood and gauntlets.
-  function exerciseEdge(id) {
+  function bladeBodies(hero, enemy, arms) {
     const vec = () => new T.Vector3();
-    let view, landed;
-    const g = new Frost.World(
-      Frost.initial(0),
-      (type, p) => {
-        if (type === "backswing") FrostFX.blades.event(view, type, p);
-        if (type === "contact" && !landed) {
-          landed = p;
-          FrostFX.surface.resolve(view, p);
-        }
-      },
-      () => 0.594,
-    );
-    g.s.wins[0] = g.s.wins[1] = 1;
-    FrostArsenal.refit(g, 0, id, 3);
-    const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
-    const enemy = Art.contours.actor(() => Art.warrior(0, 1, [], false, null, { elite: 0 }));
-    const { hilt } = hero.userData;
     const shape = (m) => {
       const { geom, parts } = m.userData.hitSurface;
       const groups = parts
-        .filter((p) => p.joint !== hilt && geom.attributes.finish.getX(p.offset / 3) !== 2)
+        .filter((p) => !arms.includes(p.joint) && geom.attributes.finish.getX(p.offset / 3) !== 2)
         .map((p) => ({
           joint: p.joint,
           box: new T.Box3().setFromArray(p.p),
@@ -1875,6 +1858,28 @@ async function render() {
       }
       return 0;
     }
+    return { bodies, check };
+  }
+  function exerciseEdge(id) {
+    const vec = () => new T.Vector3();
+    let view, landed;
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (type === "backswing") FrostFX.blades.event(view, type, p);
+        if (type === "contact" && !landed) {
+          landed = p;
+          FrostFX.surface.resolve(view, p);
+        }
+      },
+      () => 0.594,
+    );
+    g.s.wins[0] = g.s.wins[1] = 1;
+    FrostArsenal.refit(g, 0, id, 3);
+    const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
+    const enemy = Art.contours.actor(() => Art.warrior(0, 1, [], false, null, { elite: 0 }));
+    const { hilt } = hero.userData;
+    const { bodies, check } = bladeBodies(hero, enemy, [hilt]);
     let poses = 0,
       contacts = 0,
       approaches = 0,
@@ -2012,6 +2017,176 @@ async function render() {
     Art.release(enemy);
   }
   for (const id of [0, 1, 2]) exerciseEdge(id);
+  function exerciseSabers(zone, guard) {
+    const vec = () => new T.Vector3();
+    let view, hero, enemy;
+    const impacts = [];
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (type === "backswing") FrostFX.blades.event(view, type, p);
+        if (type === "contact" || type === "shieldHit") {
+          if (p.point?.arm !== 6) return;
+          if (p.block) {
+            blocks++;
+            FrostFX.surface.shield(view, p);
+          } else FrostFX.surface.resolve(view, p);
+          const at = enemy.userData.hitSurface.spot;
+          impacts.push({ age: g.art.cut.age, point: at?.world.clone(), side: p.yaw < 0 ? 1 : 0 });
+        }
+      },
+      () => 0.594,
+    );
+    g.s.wins.fill(1);
+    FrostArsenal.refit(g, 0, 6, 3);
+    hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
+    enemy = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite: 0 }));
+    const arms = [hero.userData.hilt, hero.userData.secondBlade];
+    const local = vec(),
+      a = vec(),
+      b = vec(),
+      tmp = vec(),
+      near = vec(),
+      tip = vec();
+    const { bodies, check } = bladeBodies(hero, enemy, arms);
+    // Sample three chords through the actual curved metal in the grip
+    // frame. Leave 29 mm of the tapered point free to embed on a hit.
+    const chords = [
+      [0, 0.296, 0],
+      [0.017, 0.735, 0],
+      [-0.064, 1.027, 0],
+      [-0.171, 1.186, 0],
+    ].map((v) => new T.Vector3(...v));
+    const line = new T.Line3(a, b);
+    const prev = arms.map(() => new T.Quaternion()),
+      rot = prev[0].clone();
+    const last = arms.map(() => vec());
+    let hit = 0,
+      samples = 0,
+      poses = 0,
+      blocks = 0;
+    const angles = guard ? [0, 0.29, -0.31] : [0.224, 0, -0.648, 1.761];
+    const distances = guard ? [1.502, 1.821, 2.113, 2.329] : [1.183, 1.425, 1.792, 2.119, 2.241, 2.339];
+    const gap = (a) => Math.round(a * 1e4) / 1e4;
+    for (const yaw of angles)
+      for (const combo of [0, 1, 2])
+        for (const dist of distances) {
+          ensure(FrostFencing.practice(g, zone, guard ? 7 : 0, !!g.practice), "dual practice");
+          const e = g.enemies[0],
+            h = g.h;
+          g.intro = 0;
+          Object.assign(e, { x: 0, z: dist, angle: Math.PI + yaw, elite: 0, ward: 0 });
+          Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+          g.combo = combo ? 0.93 : 0;
+          g.sight = e;
+          if (guard) {
+            e.buckler.hp = 600;
+            g.ai = () => {};
+          }
+          hero.userData.pose(h, 0, g);
+          enemy.userData.pose(e, 0, g);
+          hero.updateMatrixWorld(true);
+          enemy.updateMatrixWorld(true);
+          view = {
+            game: g,
+            hero,
+            impactId: 0,
+            quality: "fine",
+            units: new Map([[e, enemy]]),
+            fx: [],
+            timed(o, life, tick) {
+              this.fx.push({ o, life, tick });
+              scene.add(o);
+            },
+          };
+          const key = [zone, guard, yaw, combo, dist];
+          impacts.length = 0;
+          g.use(0, e);
+          const c = g.art.cut;
+          ensure(c?.id === 6, "no pair " + key);
+          for (const [i, arm] of arms.entries()) {
+            arm.getWorldQuaternion(prev[i]);
+            arm.getWorldPosition(last[i]);
+          }
+          for (let j = 0; j < 80; j++) {
+            g.step(1 / 120);
+            if (!g.art.cut) break;
+            enemy.userData.pose(e, c.age, g);
+            hero.userData.pose(FrostFencing.pose(g), c.age, g);
+            hero.updateMatrixWorld(true);
+            enemy.updateMatrixWorld(true);
+            for (const [i, arm] of arms.entries()) {
+              arm.getWorldQuaternion(rot);
+              arm.getWorldPosition(tmp);
+              const label = [...key, i, gap(c.age)];
+              const delta = rot.angleTo(prev[i]),
+                step = tmp.distanceTo(last[i]);
+              ensure(delta < 0.87 && step < 0.41, "discontinuous saber " + [...label, delta, step]);
+              prev[i].copy(rot);
+              last[i].copy(tmp);
+              const marker = impacts.find((m) => m.side === i && m.age === c.age);
+              for (let k = 1; k < chords.length; k++) {
+                arm.localToWorld(a.copy(chords[k - 1]));
+                arm.localToWorld(b.copy(chords[k]));
+                const range = a.distanceTo(b) - (k === chords.length - 1 ? 0.029 : 0);
+                for (const body of bodies) {
+                  const depth = check(a, b, body, 0, range);
+                  ensure(
+                    !depth,
+                    "saber crossed " +
+                      (body.actor === hero ? "self" : "opponent") +
+                      " " +
+                      [...label, k, depth],
+                  );
+                }
+              }
+              poses++;
+              if (marker) {
+                ensure(marker.point, "contact absent " + label);
+                local.copy(marker.point);
+                arm.worldToLocal(local);
+                let offset = Infinity;
+                for (let k = 1; k < Art.sabers.sections.length; k++) {
+                  const q = Art.sabers.sections[k - 1],
+                    r = Art.sabers.sections[k];
+                  a.set(q[2], q[3], 0);
+                  b.set(r[2], r[3], 0);
+                  line.closestPointToPoint(local, true, near);
+                  offset = Math.min(offset, local.distanceTo(near));
+                }
+                ensure(offset < 0.004, "saber missed triangle " + [...label, offset]);
+                hit++;
+              }
+            }
+            for (const [n, p] of c.parts.entries()) {
+              const f = view.fx[n];
+              f.tick(c.age / f.life);
+              if (!f.o.visible || c.age > p.wind + p.half) continue;
+              const pos = f.o.geometry.attributes.position;
+              const blade = arms[p.hand > 0 ? 1 : 0];
+              blade.localToWorld(tip.set(-0.17, 1.189, 0));
+              tmp.fromBufferAttribute(pos, pos.count - 1);
+              ensure(tmp.distanceTo(tip) < 0.004, "saber trail " + [...key, n, j, tmp.distanceTo(tip)]);
+              samples++;
+            }
+          }
+          ensure(impacts.length === c.parts.length, "missing edge " + [...key, impacts.length]);
+          FrostFX.wear.clear(enemy);
+          for (const f of view.fx) Art.release(f.o);
+        }
+    ensure(
+      hit === 4 * angles.length * distances.length &&
+        samples > hit * 4 &&
+        (guard ? blocks > hit / 2 : blocks === 0),
+      "saber coverage " + [zone, guard, hit, blocks, samples],
+    );
+    totals[guard ? "shieldSabers" + zone : "sabers"] = { hit, poses, blocks, samples };
+    Art.release(hero);
+    Art.release(enemy);
+  }
+  exerciseSabers(1, false);
+  for (const zone of [0, 1, 2]) exerciseSabers(zone, true);
+
   // Every crown stays fixed in world space when the photo camera moves.
   // The trail needs a wider ring and shares the same spray atlas.
   function checkWoodline() {

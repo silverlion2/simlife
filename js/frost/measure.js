@@ -51,7 +51,13 @@ Art.measure = (() => {
       angle = 0,
       weight = 0;
     rod.copy(up).applyQuaternion(start);
-    const d2 = max(1e-5, rod.x * rod.x + rod.z * rod.z);
+    // A returning saber crosses the line to the opponent again. Base
+    // idle clearance on its resting bearing, not that passing sweep.
+    // Otherwise the hilt can tuck, reopen and tuck again in one beat.
+    const rest = id === 6 && unit.cut?.parts && !unit.cut.crossing;
+    const rx = rest ? side * sin(0.624) * cos(0.19) : rod.x,
+      rz = rest ? cos(0.624) * cos(0.19) : rod.z;
+    const d2 = max(1e-5, rx * rx + rz * rz);
     for (const e of g.enemies) {
       if (e.hp <= 0 || e.shield) continue;
       const dx = e.x - unit.x,
@@ -61,10 +67,10 @@ Art.measure = (() => {
         z = dz * cs + dx * sn;
       const radius = FrostPhysics.profile(g, e)[0];
       if (x * side < -0.479 - radius || z < -0.539 - radius) continue;
-      const u = x - hand.x,
-        w = z - hand.z;
-      const along = max(lo, min(hi, (rod.x * u + rod.z * w) / d2));
-      const gap = hypot(u - rod.x * along, w - rod.z * along) - thick - radius;
+      const u = x - (rest ? side * 0.522 : hand.x),
+        w = z - (rest ? 0.402 : hand.z);
+      const along = max(lo, min(hi, (rx * u + rz * w) / d2));
+      const gap = hypot(u - rx * along, w - rz * along) - thick - radius;
       const yaw = Math.atan2(side * x, z);
       const lateral = ease((yaw + 0.154) / 0.494) * (1 - ease((yaw - 1.693) / 0.695));
       const distance = hypot(x, z) - radius;
@@ -149,6 +155,18 @@ Art.measure = (() => {
       (u.swing > 0 && !u.cut)
     )
       return;
+    if (id === 6 && u.cut?.parts && !u.cut.crossing) {
+      const contact = crowded(g, u, false);
+      for (let j = 0; j < 2; j++) {
+        let free = 1;
+        for (let i = 0; i < u.cut.parts.length; i++) {
+          const p = u.cut.parts[i];
+          if (p.hand > 0 === j > 0) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
+        }
+        if (free > 0.001) settle(u, g, upper, arms, id, j, free, contact);
+      }
+      return;
+    }
     let free = 1;
     if (u.cut?.parts && !u.cut.crossing) {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
@@ -176,6 +194,7 @@ Art.measure = (() => {
     const a0 = 1.657 - 1.416 * turn;
     const dist = (id === 3 ? 0.509 : 0.539) + 0.035 * Math.abs(turn * 2 - 1);
     next.set(side * sin(a0) * dist, 1.266 + (id === 3 ? 0.112 : 0.037), cos(a0) * dist);
+    if (id === 6) next.set(side * (0.704 - 0.246 * turn), 1.178, 0.252 + 0.238 * turn);
     // Leave the raised rim room to pass the crossguard in a shield line.
     const guard = (1 - ease((angle - 0.259) / 0.394)) * ease((gapAhead - 0.44) / 0.208);
     if (id === 1 || id === 2) {
@@ -193,6 +212,7 @@ Art.measure = (() => {
     normal.set(side * (0.039 - 0.09 * turn), 1, id === 4 ? 0.024 : -0.147 + 0.284 * turn).normalize();
     if (id === 1 || id === 2)
       normal.lerp(armLine.set(-0.189, 1, 0.018).normalize(), 1 - ease((angle - 0.268) / 0.407)).normalize();
+    if (id === 6) normal.set(side * (0.321 - 0.546 * turn), 0.804, 0.227 + 0.224 * turn).normalize();
     if (id === 0) normal.lerp(armLine.set(-0.249, 1, 0.122).normalize(), guard).normalize();
     turned.setFromUnitVectors(up, normal);
     if (id === 3) turned.multiply(base.setFromAxisAngle(up, angle + 1.442));

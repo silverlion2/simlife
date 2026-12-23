@@ -386,3 +386,31 @@ test("the strike band improves strain and fastener wear while raw health damage 
     assert(wears(b) > wears(a));
   }
 });
+
+test("a twin finisher forecasts its hands independently and never spends a live hit", () => {
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => 0.52,
+  );
+  assert(D.practice(g, 0, 1));
+  g.intro = 0;
+  Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+  const [middle, left, right] = g.enemies;
+  Object.assign(middle, { x: 0, z: 1.27 });
+  Object.assign(left, { x: -0.81, z: 1.91 });
+  Object.assign(right, { x: 0.81, z: 1.91 });
+  const cut = { ...M.timeline(6, 2), angle: 0, taken: new Set() };
+  const before = structuredClone(cut);
+  const [a, b] = cut.parts.map((p) => M.anticipate(g, cut, p));
+  assert.equal(a.e, left);
+  assert.equal(b.e, right);
+  assert(a.at < b.at && a.at < cut.parts[0].wind && b.at < cut.parts[1].wind);
+  assert.equal(M.anticipate(g, cut), null);
+  assert.equal(M.anticipate(g, cut, { ...cut.parts[1] }), null);
+  for (const skip of [{ crossing: {} }, { fixture: {} }, { wide: true }])
+    assert.equal(M.anticipate(g, { ...cut, ...skip }, cut.parts[0]), null);
+  right.shield = true;
+  assert.equal(M.anticipate(g, cut, cut.parts[1]).e, middle);
+  assert.deepEqual(cut, before);
+});

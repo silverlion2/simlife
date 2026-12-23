@@ -494,3 +494,7 @@ The forge previews a different effective interval per grip. The lock panel ident
 ### Floor relief
 
 The three close-combat courts use different recessed motifs, a hart, a cooling hub and a cut crystal. Keep bright waymarks outside the main duel so the attack, its shadow and the edge remain distinct from the ground.
+
+### Paired contact
+
+A normal paired attack has one physical blade per hand. The finisher can strike successive faces of a guard or find a gap on the return. Make both beats legible in the field and the F3 practice recording. A cold or warm trail follows the weapon that swung. A prediction can steer a shoulder without spending a hit, changing charge, moving a body, or affecting protection.

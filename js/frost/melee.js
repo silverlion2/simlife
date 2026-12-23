@@ -280,10 +280,11 @@ const FrostMelee = (() => {
   }
   // A stationary estimate is used only to shape the visible windup.
   // The live sweep tests motion and obstructions again at impact.
-  function anticipate(g, c) {
-    if (!c || !(c.id >= 0 && c.id <= 2) || c.fixture || c.wide || c.crossing) return null;
-    const p = lane(c),
-      preview = { ...c, age: c.wind + c.half };
+  function anticipate(g, c, p = /** @type {ReturnType<typeof lane>|null} */ (null)) {
+    if (!c || c.fixture || c.wide || c.crossing || c.special) return null;
+    if (p ? c.id !== T.pair || !c.parts?.includes(p) : !(c.id >= 0 && c.id <= 2)) return null;
+    p ??= lane(c);
+    const preview = { ...c, age: p.wind + p.half };
     /** @type {(NonNullable<ReturnType<typeof S.trace>> & {e:any})|null} */
     let first = null;
     for (const e of g.enemies) {

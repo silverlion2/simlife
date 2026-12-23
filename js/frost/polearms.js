@@ -193,16 +193,7 @@ Art.polearms = (() => {
     );
     f.hoop(rim, 0.02, -0.193, 0, 0.068, 0.009, 0, 0, 0, 14);
     f.rock(lit(gem), 0, -0.17, 0.048, 0.052, 0.071, 0.027);
-    edge(f, p, [
-      [-0.062, 0.149, 0.064, 0.148, 0.032],
-      [-0.086, 0.291, 0.109, 0.284, 0.057],
-      [-0.058, 0.383, 0.087, 0.405, 0.049],
-      [-0.066, 0.533, 0.126, 0.558, 0.041],
-      [-0.097, 0.731, 0.148, 0.736, 0.049],
-      [-0.139, 0.841, 0.102, 0.947, 0.035],
-      [-0.137, 1.013, -0.016, 1.086, 0.022],
-      [-0.174, 1.187, -0.17, 1.189, 0.002],
-    ]);
+    edge(f, p, Art.sabers.sections);
     f.sweep(rim, [
       [0, 0.174, 0, 0.041],
       [-0.136, 0.243, 0, 0.028],
@@ -511,7 +502,7 @@ Art.polearms = (() => {
     // Keep the actual off-hand item. It is now strapped to the forearm,
     // including its sockets, dye, seal and any campaign ornament.
     buckler.scale.setScalar(0.592);
-    buckler.position.set(0.149, -0.232, 0.018);
+    buckler.position.set(twin ? 0.176 : 0.149, twin ? -0.116 : -0.232, 0.018);
     buckler.rotation.set(0.21, 1.384, -0.108, "YXZ");
     off.hasShield = false;
     const other = new Form();

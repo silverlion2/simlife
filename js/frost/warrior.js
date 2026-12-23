@@ -2172,6 +2172,7 @@ Art.warrior = (() => {
           : Art.polearms.rig(upper, arms, kit[0], studio);
     if (!hero) Art.plates.soldier(actor, upper, arms, p);
     actor.userData.hilt = arms[0].weapon;
+    if (hero && kit[0].skin === 6) actor.userData.secondBlade = arms[1].weapon;
     if (!hero && !mage && !studio) actor.userData.canBind = true;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
@@ -2417,6 +2418,8 @@ Art.warrior = (() => {
       }
       if (!fixedGrip) soles?.place(unit);
       if (p.pole && !unit.fall && !studio && !crossing) Art.polearms.setEdge(unit.cut, upper, arms);
+      if (hero && unit.cut?.id === 6 && !unit.fall && !studio && !crossing)
+        Art.sabers.pose(unit.cut, actor, upper, arms);
       if (!studio) skirt(actor, upper, legs, unit, t, run);
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.

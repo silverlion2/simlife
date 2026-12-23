@@ -126,7 +126,10 @@ const FrostBulwark = (() => {
   }
   // Resolve the ray through the front plane. The lower corners of a
   // heater and rim of a round shield are hollow outside their outline.
-  function meet(e, origin, arm, high = false) {
+  function meet(e, origin, arm, strong = false) {
+    // A paired finisher crosses the face at chest height on both beats.
+    // Prediction, HUD and impact must use the same point on a raised guard.
+    const high = strong && arm !== 3 && arm !== 6;
     if (!ready(e)) return null;
     const a = e.buckler;
     const sn = sin(e.angle),
@@ -351,10 +354,7 @@ const FrostBulwark = (() => {
     const arm = source === "arrow" || source === "salvo" ? 3 : g.s.equip[0]?.imprint?.skin || 0;
     const combo = source === "blade" ? g.h.combo : stroke;
     const strong = charged(source) || (combo === 2 && (!pass || pass.last));
-    const mark =
-      arm === 3 && "shieldRay" in origin
-        ? origin.shieldRay
-        : meet(e, origin, arm, strong && arm !== 3 && arm !== 6);
+    const mark = arm === 3 && "shieldRay" in origin ? origin.shieldRay : meet(e, origin, arm, strong);
     if (!mark) {
       // One chance per committed stance. Sidestepping doesn't also
       // deplete the shield or apply an unearned break stun.

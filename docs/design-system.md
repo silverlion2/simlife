@@ -128,3 +128,7 @@ Reserve one thin line in the desktop lock panel between health and clasp wear. P
 ### Stone under the duel
 
 Keep the centre of the training circle low in contrast. Reveal the heraldic motif through recessed seams, patchy brass and a few enamel details. The outer waymarks are round with dark bezels so oblique angles do not turn them into floating rectangles.
+
+### 双刃的轨迹
+
+主手留一层暖金，另一手留冷蓝。闪光只落在实际碰到的外层金属。挥空时也让拖尾跟着这把刀的弧刃移动。两把刀错开时要留出能看清对方盾边和手指的空隙。

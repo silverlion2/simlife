@@ -36,7 +36,7 @@ FrostFX.surface = (() => {
     const x = target.x,
       y = target.y,
       z = target.z;
-    const pad = only ? 1.02 : point.mass >= 4 ? 0.837 : 0.543;
+    const pad = only ? 1.02 : point.mass >= 4 || point.arm === 6 ? 0.837 : 0.543;
     let score = pad * pad;
     let match = -1,
       limit = pad;
@@ -260,15 +260,42 @@ FrostFX.surface = (() => {
     if (faceNormal.dot(cast.ray.direction) > 0) faceNormal.negate();
     return facet({ x: point.x, y: point.y, z: point.z }, faceNormal);
   }
+  // Aim into the target from the attacking shoulder. Casting from
+  // the opposite side of the arc can put the first hit behind the ribs.
+  function pairedAim(g, p, q) {
+    const c = g.art?.cut;
+    if (q.arm !== 6 || c?.id !== 6 || c.crossing || c.special || c.wide) return q;
+    const sign = p.yaw < 0 ? 1 : -1,
+      a = c.angle;
+    const x = p.x + sign * 0.16 * cos(a),
+      z = p.z - sign * 0.16 * sin(a);
+    const normal = Math.atan2(x - g.h.x - sign * 0.42 * cos(a), z - g.h.z + sign * 0.42 * sin(a));
+    return {
+      ...q,
+      x: x - 0.22 * sin(normal),
+      z: z - 0.22 * cos(normal),
+      normal,
+      vertical: (q.y - 1.584) * 2.42,
+    };
+  }
   function windup(view, cut) {
+    if (cut.special || cut.wide || cut.crossing) return;
+    if (cut.id === FrostTechniques.pair) {
+      for (const part of cut.parts || []) forecast(view, cut, part);
+    } else forecast(view, cut, null);
+  }
+  function forecast(view, cut, part) {
     const g = view.game;
-    const contact = FrostMelee.anticipate(g, cut);
+    const contact = FrostMelee.anticipate(g, cut, part);
     if (!contact) return;
     const { e, at, origin } = contact;
-    if (e.buckler?.hp && e.buckler.lift > 0.1) return;
+    const guarded = e.buckler?.hp && e.buckler.lift > 0.1;
+    if (guarded && !part) return;
     const actor = view.units?.get(e);
     if (!actor?.userData.hitSurface) return;
-    const aim = FrostArmor.frame(g, e, origin, "blade", -1, null, -1);
+    const pass = part && cut.parts.length > 1 ? { hand: part.hand, last: part.hand > 0 } : null;
+    const follow = !!pass?.last;
+    const aim = FrostArmor.frame(g, e, origin, follow ? "cross" : "blade", follow ? 1 : -1, pass, -1);
     const p = {
       x: e.x,
       z: e.z,
@@ -286,9 +313,14 @@ FrostFX.surface = (() => {
     const q = (p.point = FrostPhysics.contact(g, e, p));
     const joint = FrostArmor.gone(e, p.local) ? null : Art.plates.position(view, p);
     const target = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const spot = find(actor, target, null, false, true);
+    const shield = guarded && FrostBulwark.meet(e, origin, cut.id, cut.overhead);
+    const point = shield
+      ? { ...q, x: shield.x, y: shield.y, z: shield.z, normal: e.angle + pi }
+      : pairedAim(g, p, target);
+    const spot = find(actor, point, shield ? actor.userData.guardPieces : null, false, true);
     if (!spot) return;
-    if (cut.id === 0) Art.glance.plan(g, cut, at, actor, p, spot);
+    if (part) Art.sabers.remember(cut, part.hand, at, actor, spot, true);
+    else if (cut.id === 0) Art.glance.plan(g, cut, at, actor, p, spot);
     else Art.longarms.lead(g, cut, at, actor, spot);
   }
   function resolve(view, p) {
@@ -296,23 +328,33 @@ FrostFX.surface = (() => {
     if (!q) return null;
     const actor = actorFor(view, p);
     if (!actor) return q;
+    // A follow-up can replace a recoil on the same simulation tick.
+    // Refresh that pose before taking the second impression so the
+    // second blade cannot land inside the first blow's old silhouette.
+    const paired = q.arm === FrostTechniques.pair && (p.source === "blade" || p.source === "cross");
+    if (paired && p.source === "cross" && p.part == null && actor.userData.pose) {
+      const target = view.game.enemies.find((e) => view.units.get(e) === actor);
+      if (target && target.hp > 0) actor.userData.pose(target, view.t ?? view.game.time, view.game);
+    }
     const data = actor.userData.hitSurface;
     if (data) data.spot = null;
-    if (p.source === "direct" || (p.force < 0.438 && !p.lethal)) return q;
+    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired)) return q;
     const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
     const spot = find(
       actor,
-      aim,
+      pairedAim(view.game, p, aim),
       null,
       true,
       // The pin can already have failed in simulation. The armour is
       // still attached on this frame, so hit its visible face first.
       (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
+        paired ||
         (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
     );
     if (!spot) return aim;
     attach(view, p, q, actor, spot);
+    if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
     if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
     Art.longarms.constrain(
@@ -595,9 +637,12 @@ FrostFX.surface = (() => {
     const q = p.point;
     if (!actor?.userData.guardPieces?.length) return q;
     const { guardPlate, guardPieces } = actor.userData;
+    if (q.arm === 6 && p.source === "cross" && !p.broken && actor.userData.pose)
+      actor.userData.pose(p.e, view.t ?? view.game.time, view.game);
     const spot = find(actor, q, guardPieces, true, true);
     if (spot) {
       attach(view, p, q, actor, spot);
+      if (q.arm === 6) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
       Art.longarms.constrain(view.game, q, spot.world, null, actor, spot);
     }
     if (p.broken) {

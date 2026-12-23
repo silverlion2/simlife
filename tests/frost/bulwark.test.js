@@ -33,6 +33,9 @@ test("a raised shield has finite width in the enemy frame and cannot cover its b
     const { g, e, a, h } = yard(i);
     assert(B.ready(e));
     assert(B.meet(e, h, 0));
+    assert.deepEqual(B.meet(e, h, 6, true), B.meet(e, h, 6));
+    assert.deepEqual(B.meet(e, h, 3, true), B.meet(e, h, 3));
+    assert(B.meet(e, h, 5, true).y > B.meet(e, h, 5).y + 0.25);
     assert(!B.meet(e, { x: 0, z: -1.7 }, 0));
     for (let j = 0; j < 36; j++) {
       e.angle = (j * Math.PI) / 18;

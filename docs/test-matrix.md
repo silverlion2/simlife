@@ -441,3 +441,7 @@ Use sweep and balance unit tests for both boundaries and 2 mm misses at 24, 60 a
 ### Inlaid paving
 
 The rig suite renders one plane per arena through both material paths. Verify three distinct inlays, coverage of all mask channels, a single ground draw and disposal of the texture. Compare the tilted sword replay to a low side view. The eight outer bearings should look like metal bezels.
+
+### Paired contact coverage
+
+The pure sweep and guard tests exercise separate forecasts and the height of both blows against all three shields. The WebGL rig runs 72 normal and 108 guarded combinations at 120 Hz. Check 96 body contacts and 144 blocks within 4 mm of an edge, each live trail within 4 mm of its own tip and three chords through each blade against the rendered triangles of both actors. Exclude glow and the two blades, with 29 mm of allowance at the tip. Check wrist position and angular change through recovery, including the idle hand. Compare the existing sword, axe and hammer poses with the same independent triangle walker.

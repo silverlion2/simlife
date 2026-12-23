@@ -474,6 +474,10 @@ FrostFX.blades = (() => {
       const mesh = stroke.mesh();
       mesh.frustumCulled = false;
       mesh.visible = false;
+      if (twin && !c.special && !c.wide && v.hero?.userData.secondBlade) {
+        steelTrace(v, c, mesh, rows, silk, p.wind - p.half, p.wind + p.half, p.hand);
+        continue;
+      }
       mesh.rotation.y = c.angle;
       const { position: pos, color: rgba } = mesh.geometry.attributes;
       const start = lunge ? 0.048 : p.wind - p.half,
@@ -545,28 +549,34 @@ FrostFX.blades = (() => {
   // Keep the wake on the posed steel even where a close parry or
   // shoulder strike changes its arc. Store world positions so running
   // cannot drag the old trail forward with the next step.
-  function steelTrace(v, cut, mesh, rows, profile, start, end) {
+  function steelTrace(v, cut, mesh, rows, profile, start, end, hand = 0) {
     const { T } = Art;
     const { position, color } = mesh.geometry.attributes;
     const history = [];
-    const contact = Art.longarms.edgePoint(new T.Vector3(), cut);
-    const extent = contact.length() / profile[profile.length - 1][0];
+    const contact = hand ? null : Art.longarms.edgePoint(new T.Vector3(), cut);
+    const section = profile.map(([length]) => {
+      const t = length / profile.at(-1)[0];
+      return hand ? Art.sabers.edge(t, new T.Vector3()) : contact.clone().multiplyScalar(t);
+    });
     const root = new T.Vector3(),
-      axis = new T.Vector3();
+      offset = new T.Vector3(),
+      orientation = new T.Quaternion();
     function record(t) {
       if (history.length && history[history.length - 1].t >= t) return;
-      const hilt = v.hero?.userData.hilt;
+      const hilt = hand > 0 ? v.hero?.userData.secondBlade : v.hero?.userData.hilt;
       if (!hilt) return;
       hilt.updateWorldMatrix(true, false);
       const point =
-        history.length >= 32 ? history.shift() : { origin: new T.Vector3(), edge: new T.Vector3(), t: 0 };
+        history.length >= 32
+          ? history.shift()
+          : { origin: new T.Vector3(), rotation: new T.Quaternion(), t: 0 };
       point.t = t;
       point.origin.setFromMatrixPosition(hilt.matrixWorld);
-      point.edge.copy(contact).transformDirection(hilt.matrixWorld);
+      point.rotation.setFromRotationMatrix(hilt.matrixWorld);
       history.push(point);
     }
     record(0);
-    const lag = Math.min(0.104, cut.life - end);
+    const lag = Math.min(hand ? 0.074 : 0.104, cut.life - end);
     v.timed(mesh, cut.life + 0.122, () => {
       mesh.visible = false;
       if (v.game.art.cut !== cut || cut.age >= end + lag) return;
@@ -585,18 +595,13 @@ FrostFX.blades = (() => {
           b = history[index];
         const u = Math.max(0, Math.min(1, (age - a.t) / (b.t - a.t)));
         root.lerpVectors(a.origin, b.origin, u);
-        axis.lerpVectors(a.edge, b.edge, u).normalize();
+        orientation.slerpQuaternions(a.rotation, b.rotation, u);
         const fade = fading * (0.066 + 0.934 * t) * Math.min(1, t * 6) * Math.min(1, (age - start) * 47);
         for (let k = 0; k < profile.length; k++) {
           const id = j * profile.length + k;
-          const length = profile[k][0] * extent;
-          position.setXYZ(
-            id,
-            root.x + axis.x * length,
-            Math.max(0.044, root.y + axis.y * length),
-            root.z + axis.z * length,
-          );
-          color.setW(id, profile[k][2] * fade);
+          offset.copy(section[k]).applyQuaternion(orientation).add(root);
+          position.setXYZ(id, offset.x, Math.max(0.044, offset.y), offset.z);
+          color.setW(id, profile[k][2] * fade * (hand ? 0.817 : 1));
         }
       }
       position.needsUpdate = color.needsUpdate = true;
@@ -666,7 +671,7 @@ FrostFX.blades = (() => {
         return tipSpark(v, p);
       case "backswing":
         if (p.crossing) return;
-        if (p.id <= 2) FrostFX.surface.windup(v, p);
+        if (p.id <= 2 || p.id === FrostTechniques.pair) FrostFX.surface.windup(v, p);
         return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);

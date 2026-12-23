@@ -44,6 +44,7 @@ const files = [
     "archer",
     "glance",
     "haft",
+    "sabers",
     "polearms",
     "invocation",
     "brocade",
