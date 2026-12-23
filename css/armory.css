@@ -1585,3 +1585,69 @@
   #content .armory:has(.weight-bench) .gear-nav { margin-bottom: 10px; }
   .weight-bench .weight-result { padding-block: 7px; }
 }
+
+/* The ground selector changes the estimate and leaves the quote intact. */
+.boot-bench { --gauge: 1.04fr 1fr 1.39fr 1.04fr; }
+.sole-floor { display: flex; align-items: center; gap: 5px; margin: 8px 0 6px; }
+#content .sole-floor button {
+  padding: 4px 13px;
+  border-color: #71919866;
+  color: #a9d4d2;
+  font-size: 14px;
+}
+#content .sole-floor button[aria-pressed="true"] {
+  background: linear-gradient(#254543,#132825);
+  border-color: #85d0bd;
+  color: #c5ffe7;
+}
+#content .sole-floor small { margin: 0 0 0 6px; color: #b7c8c8; }
+.boot-bench .balance-readout {justify-content:flex-start}
+#proofPrint {width:48px;height:48px;transform:rotate(-12deg);margin-left:auto;flex:0 0 auto}
+#content .boot-bench .test-sole {margin-left:auto;white-space:nowrap;color:#f2d494;border-color:#94753c9e}
+.boot-bench .glide {
+  display:grid;
+  grid-template-columns: minmax(24px,1fr) 2.3em;
+  align-items:center;
+}
+#content .boot-bench .glide small {
+  position: relative;
+  height:9px;
+  isolation: isolate;
+  margin: 0 6px;
+  background: linear-gradient(#060b10aa,#13212955);
+  border: 1px solid #668b852b;
+}
+#content .boot-bench .glide i {
+  margin: 0;
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg,#3f706d62,#60abb189);
+  border-right: 1px solid #a0ebd2;
+  z-index: -1;
+}
+.boot-bench .glide b { color: #fff8db; text-shadow: 0 1px 2px #060a0a; }
+#content .boot-bench .weight-choice { padding-block: 5px; }
+#skill4 b:not(:empty) {
+  top: 0;
+  left: 0;
+  right: auto;
+  padding: 1px 4px;
+  font: 600 11px/15px var(--serif);
+  color: #ffc595;
+  background: #130e0ce3;
+  border-bottom-right-radius: 4px;
+  white-space: nowrap;
+}
+#skill4.braced b:not(:empty) { color: #9cecd8; background: #04171be3; }
+@media(max-width:1120px),(max-height:710px) {
+  #content .weight-bench .bench-tabs button { padding: 4px 7px; font-size: 13px; }
+  #content .boot-bench .weight-choice { padding-block: 3px; }
+  #content .sole-floor button { padding: 3px 8px; font-size: 13px; }
+  #proofPrint {width:38px;height:38px}
+  #content .sole-floor small{margin-left:1px;white-space:nowrap}
+  .boot-bench .balance-readout { padding-block: 4px; margin-top: 6px; }
+  .sole-floor { margin: 5px 0; }
+  .boot-bench .weight-result { padding: 5px 0; }
+  .boot-bench .weight-label { font-size:12px; }
+  #content .boot-bench .weight-help { margin-top: 4px; }
+}

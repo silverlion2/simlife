@@ -3,6 +3,7 @@
 // of the feet and excites a damped joint above them. Ground, shoulder and
 // weapon reactions consume the very same impulse. No RNG or rendering here.
 const FrostPhysics = (() => {
+  const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const limbs = typeof module !== "undefined" ? require("./limbs") : FrostLimbs;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
@@ -331,6 +332,7 @@ const FrostPhysics = (() => {
   function clear(e) {
     e.knockX = e.knockZ = 0;
     e.scrape = e.bruise = 0;
+    if (e.bootDrag) e.bootDrag = 0;
     e.grip = e.flex = e.shocks = null;
   }
   // A drill uses the same collision routines as expeditions, with three
@@ -592,8 +594,16 @@ const FrostPhysics = (() => {
     const vx = e.knockX || 0,
       vz = e.knockZ || 0;
     if (!vx && !vz) return;
-    const factor = exp(-dt * drag),
-      length = (1 - factor) / drag;
+    // Drag, not the launch velocity, belongs to the sole. Deflect and
+    // transfer the full impulse on an immediate collision, while the
+    // wearer comes to rest sooner on a surface the tread bites into.
+    let friction = drag;
+    if (e === g.h) {
+      friction = drag / traction.travel(g);
+      e.bootDrag = friction;
+    }
+    const factor = exp(-dt * friction),
+      length = (1 - factor) / friction;
     const x = e.x,
       z = e.z,
       dx = vx * length,

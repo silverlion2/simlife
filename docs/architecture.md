@@ -543,3 +543,9 @@ Only an explicitly selected mobile partner receives ordinary mass-scaled impulse
 ### Support under knockback
 
 Footwork reads real displacement in the actor frame and the residual knockback velocity. Reconstruct the launch magnitude from the shared exponential drag. The falling-side boot swings while the other stays locked to its last stamp. Release only the excess translation past a bounded hip-to-ankle reach. Keep the recovered stance until another action calls for a change. The renderer batches the measured scuff into the existing footprint mesh, looks up substrate at the contact and plays one positional scrape, independently rate limited from heel strikes. No game impulses or rewards originate in the foot solver.
+
+### Terrain-dependent footwear
+
+FrostTraction owns the existing deterministic footing field and maps nine surfaces to four tread responses. A validated optional imprint.sole on forged slot 3 distinguishes never-modified boots from paid stock tread (0). Equipment quote, travel, step speed, dash recovery, player stats and the workshop use the same rows. Travel applies exponential decay with inverse scaling on the character's free impulse. Initial speed, mass and collision response stay in the physics system. The quote models 6 m/s on flat, unobstructed terrain.
+
+Each boot carries its own underside geometry on the existing articulating foot. Foot support measures the entire dressed boot. Treads resolve their atlas cell at emission and retain it after a wardrobe change. Proof prints crop the identical atlas. Audition plays the positional step and skid synthesis through the effects bus. Equipped footwear is in the audio cache key, with a separate neutral path for metal debris.

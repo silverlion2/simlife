@@ -17,6 +17,8 @@ const FrostArmory = (() => {
     focus: false,
     family: 1,
     recipe: 0,
+    floor: 0,
+    underside: false,
   });
   const trim = (n) => Number(n.toFixed(2));
   function icon(piece, tide = null) {
@@ -53,6 +55,7 @@ const FrostArmory = (() => {
       " · " +
       statText(item.slot, power(item)) +
       (m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重") +
+      (m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
     return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item, tide)}
     ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${item.kit ? '<i class="kit-tab" aria-label="配装保护"></i>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
@@ -83,7 +86,7 @@ const FrostArmory = (() => {
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}</small></div></div>
      <p class="main-line">${main}${affix}</p>
      ${FrostSoulbook.itemLine(piece)}
      ${mods ? `<ul>${mods}</ul>` : ""}
@@ -228,6 +231,14 @@ const FrostArmory = (() => {
            ]
          : []),
        ["攻击间隔", sample.step.toFixed(3) + " 秒"],
+       ...(a.sole
+         ? [
+             ["靴底", A.traction.plates[a.sole].name],
+             ["脚下地面", treadInfo(g, true)],
+             ["步速", (a.speed * A.traction.step(g)).toFixed(2) + " 米/秒"],
+             ["受击滑移", (A.traction.sample(g)[1] > 0 ? "+" : "") + A.traction.sample(g)[1] + "%"],
+           ]
+         : []),
        ...(a.balance.fitted ? [["武器配重", A.stations[a.balance.band]]] : []),
        ["普攻属性", FrostFencing.weapon(s) === 4 ? "雷霆" : "物理"],
        [
@@ -271,7 +282,7 @@ const FrostArmory = (() => {
        <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
      </details></div>`;
   }
-  const recipes = ["镶嵌", "铭文", "重铸", "配重"];
+  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底"];
   const recipeTabs = (btn, current) =>
     '<div class="tabs bench-tabs">' +
     recipes.map((s, i) => btn("recipe:" + i, s, active(i, current))).join("") +
@@ -340,6 +351,71 @@ const FrostArmory = (() => {
     </div>
     <small class="weight-help">${bandHelp}</small>
     </section>`;
+  }
+  function bootBench(g, state, stat, btn, pay, proposal) {
+    const T = A.traction,
+      key = state.floor ?? 0;
+    const worn = g.s.equip[3],
+      current = T.worn(g),
+      id = stat.sole;
+    const fitted = worn.imprint?.sole !== undefined;
+    const expensive = !fitted && T.cost.some((n, i) => n > g.s.stock[i]);
+    const ground = T.grounds[key],
+      active = T.plates[id];
+    const base = g.cooldown(4) / T.dash(g);
+    const desc = proposal ? "试装" : fitted ? "已装" : "原装";
+    const groundButtons = T.grounds
+      .map(
+        ({ name, label }, j) =>
+          `<button data-act="footing:${j}" title="${label}" aria-pressed="${j === key}">${name}</button>`,
+      )
+      .join("");
+    const rows = T.plates
+      .map((p, j) => {
+        const [pace, slide, wait] = T.row(j, key),
+          here = j === current,
+          chosen = id === j;
+        const speed = (stat.speed * T.factor(pace)).toFixed(2);
+        const cooldown = (base * T.factor(wait)).toFixed(2);
+        const cm = Math.round((600 / FrostPhysics.drag) * T.factor(slide));
+        const title = p.name + " · " + p.note;
+        return `<button class="weight-choice${chosen ? " selected" : ""}" data-act="${here ? "decline" : "sole:" + j}" aria-pressed="${chosen}" title="${title}" ${here && !proposal ? "disabled" : ""}>
+        <strong>${p.name}${here ? "<i>现</i>" : ""}</strong><span>${speed}</span>
+        <span class="glide"><small><i style="width:${Math.min(100, cm / 0.64)}%"></i></small><b>${cm}</b></span>
+        <span>${cooldown}</span></button>`;
+      })
+      .join("");
+    const cost = !g.town
+      ? "回到霜港后可加工"
+      : fitted
+        ? "已安装 · 更换免费"
+        : (expensive ? "材料不足" : "首装") + "　" + pay(T.cost);
+    const flip = state.focus ? btn("flipSole", state.underside ? "查看侧面" : "翻看靴底") : "";
+    const choose = btn("fitFocus", state.focus ? "全身" : "特写");
+    const change = proposal ? proposal.summary : fitted ? "选择新靴底试装" : "首装后这双靴可免费换底";
+    return `<section class="weight-bench boot-bench">
+     <div class="bench-bar">${recipeTabs(btn, 4)}<div class="weight-actions">${flip + choose}</div></div>
+     <div class="balance-readout">${icon(worn, g.s.tide)}<div><b class="t${worn.tier}">${gearName(worn)}　·　${active.name}</b>
+      <small>${desc}　${active.note}</small></div><canvas width="128" height="128" id="proofPrint" aria-label="${active.name}足迹"></canvas></div>
+     <div class="sole-floor" role="group" aria-label="预览地面">${groundButtons}<small>${ground.label}</small>${btn("testSole", g.s.sound ? "试听脚步" : "音效已关", "test-sole", !g.s.sound)}</div>
+     <div class="weight-table" role="group" aria-label="战靴改装">
+      <div class="weight-label"><span>靴底</span><span>移速 米/秒</span><span>滑移 厘米</span><span>疾步冷却 秒</span></div>${rows}
+     </div>
+     <div class="weight-result" aria-live="polite"><div>${cost}<small>${change}</small></div>
+      <div class="weight-actions">${btn("decline", "取消", "", !proposal)}${btn("temper", fitted ? "确认换底" : "确认安装", "primary", !g.town || !proposal || expensive)}</div>
+     </div>
+     <small class="weight-help"><strong>初速 6 米/秒</strong>　滑移按平地无阻挡估算。实战以脚下地面为准。</small>
+    </section>`;
+  }
+  function treadInfo(g, short = false) {
+    const T = A.traction,
+      id = T.worn(g);
+    if (!id) return "";
+    const material = T.paving(g, g.h.x, g.h.z);
+    const name = T.label(material);
+    const [pace, slide] = T.row(id, T.group(material));
+    if (short) return name;
+    return `${T.plates[id].name} · ${name}　移速 ${(g.attributes.speed * T.factor(pace)).toFixed(2)} 米/秒<br>受击滑移 ${slide > 0 ? "+" : ""}${slide}%　疾步冷却 ${g.cooldown(4).toFixed(2)} 秒`;
   }
   function receipt(g, slot, op, btn, pay) {
     if (!op) return "";
@@ -466,6 +542,9 @@ const FrostArmory = (() => {
       worn[slot] = A.styled(active, skin, dye, polish);
     }
     if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
+    const boot = tab === 3 && slot === 3 && state.recipe === 4;
+    const solePlan = boot && state.operation?.act === "sole" && A.quote(g, 3, "sole", state.operation.n);
+    if (solePlan) worn[3] = { ...worn[3], imprint: solePlan.next };
     const weighing = tab === 3 && slot === 0 && state.recipe === 3;
     const proposal =
       weighing && state.operation?.act === "weight" && A.quote(g, 0, "weight", state.operation.n);
@@ -481,9 +560,11 @@ const FrostArmory = (() => {
           ? "试穿预览"
           : tab === 0 && state.style
             ? "造型预览"
-            : weighing
-              ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
-              : A.names[slot][worn[slot].imprint?.skin || 0];
+            : boot
+              ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
+              : weighing
+                ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
+                : A.names[slot][worn[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
@@ -512,9 +593,11 @@ const FrostArmory = (() => {
           : tab === 2
             ? sheet(g, btn)
             : tab === 3
-              ? weighing
-                ? counterweights(g, state, stat, btn, pay)
-                : workbench(g, state, btn, pay)
+              ? boot
+                ? bootBench(g, state, stat, btn, pay, solePlan)
+                : weighing
+                  ? counterweights(g, state, stat, btn, pay)
+                  : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
                 : wardrobe(g, state, worn, btn);
@@ -524,9 +607,11 @@ const FrostArmory = (() => {
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
       chip("普攻秒伤", skill.dps);
-    const focused = (tab === 0 || weighing) && state.focus;
+    const focused = (tab === 0 || weighing || boot) && state.focus;
     const angle =
-      weighing && view.inspection?.weighing && view.inspection.focused === focused
+      ((weighing && view.inspection?.weighing) ||
+        (boot && view.inspection?.boot && view.inspection.underside === state.underside)) &&
+      view.inspection.focused === focused
         ? view.inspection.angle()
         : undefined;
     title(
@@ -542,13 +627,15 @@ const FrostArmory = (() => {
     );
     view.preview(
       document.querySelector("#mannequin"),
-      focused ? { part: slot, weighing } : null,
+      focused ? { part: slot, weighing, underside: boot && state.underside } : null,
       worn,
       kit?.tide || s.tide,
       angle,
     );
     if (view.inspection) {
       view.inspection.weighing = weighing;
+      view.inspection.boot = boot;
+      view.inspection.underside = state.underside;
       view.inspection.focused = focused;
       view.inspection.trial = {
         id: A.profile(worn[0]).skin,
@@ -557,6 +644,7 @@ const FrostArmory = (() => {
         beat: stat.balance.beat,
       };
     }
+    if (boot) FrostFX.treads.sample(document.querySelector("#proofPrint"), stat.sole);
     const query = document.querySelector("#lootQuery");
     if (query) query.value = state.query;
     if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
@@ -668,5 +756,5 @@ const FrostArmory = (() => {
       ${FrostReliquary.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。${log.stray ? "敌军误伤单独统计。" : ""}</small></details>`;
   }
-  return { panel, icon, cut, state, info, recap };
+  return { panel, icon, cut, state, info, recap, treadInfo };
 })();

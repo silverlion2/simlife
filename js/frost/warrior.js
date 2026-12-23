@@ -1490,14 +1490,17 @@ Art.warrior = (() => {
     if (hero || boss) {
       // Segmented soles and recessed hobnails under the moving foot.
       // Leave the arch unsupported between heel and forefoot.
-      const tread = Art.hide(0x352525);
-      for (const side of [-1, 1]) {
-        for (const z of [-0.112, -0.07, 0.034, 0.083, 0.132, 0.181, 0.224]) {
-          const width = 0.105 - Math.max(0, Math.abs(z - 0.061) - 0.088) * 0.314;
-          foot.box(tread, side * width * 0.57, -0.616, z, width, 0.022, 0.035, 0, side * 0.213, 0);
-        }
-        for (const z of [-0.097, 0.038, 0.135, 0.209]) {
-          foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
+      if (hero && bootPart.sole) Art.attire.outsole(foot, bootPart);
+      else {
+        const tread = Art.hide(0x352525);
+        for (const side of [-1, 1]) {
+          for (const z of [-0.112, -0.07, 0.034, 0.083, 0.132, 0.181, 0.224]) {
+            const width = 0.105 - Math.max(0, Math.abs(z - 0.061) - 0.088) * 0.314;
+            foot.box(tread, side * width * 0.57, -0.616, z, width, 0.022, 0.035, 0, side * 0.213, 0);
+          }
+          for (const z of [-0.097, 0.038, 0.135, 0.209]) {
+            foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
+          }
         }
       }
       boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
@@ -1994,7 +1997,7 @@ Art.warrior = (() => {
   }
   // The case reuses the actual bind-pose equipment. Keep a single part
   // centered on the spindle while orbiting, even for asymmetric shapes.
-  function fitting(kit, i, flag) {
+  function fitting(kit, i, flag, underside = false) {
     const p = kit[i],
       A = Art.attire;
     const model = new T.Group(),
@@ -2027,6 +2030,10 @@ Art.warrior = (() => {
       case 11: {
         for (const d of [-1, 1]) {
           const piece = leg(kit[11], d, kit[3], i);
+          if (i === 3 && underside) {
+            tilt = -1.286;
+            twist = -0.143;
+          }
           piece.position.set(0.198 * d, 0, -0.055 * d);
           piece.rotation.y = 0.158 * d;
           model.add(piece);
@@ -2124,7 +2131,7 @@ Art.warrior = (() => {
       kit[9].device = H.worn(variant.regalia.device, H.shield);
     }
     if (kit && studio && Number.isInteger(variant.part))
-      return fitting(kit, variant.part, variant.deviceFlag);
+      return fitting(kit, variant.part, variant.deviceFlag, variant.underside);
     const actor = new T.Group(),
       body = new T.Group(),
       upper = breastplate(kit?.[1] || p),

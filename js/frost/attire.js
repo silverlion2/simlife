@@ -47,6 +47,7 @@ Art.attire = (() => {
         school: g.soul ? FrostHeritage.bySlot[i].school : 0,
         soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
+        sole: i === 3 ? m?.sole : undefined,
         balance: i === 0 ? A.balance(skin, m?.weight) : null,
         dye,
         cloth,
@@ -1188,6 +1189,184 @@ Art.attire = (() => {
     seal(f, p, 0, y, z + 0.094, 0.069);
     return mount(root, f);
   }
+  // The sole is bound to the shoe below the ankle hinge. Model its
+  // contact faces too: the supporting hull is extracted from these same
+  // triangles in the yard and the complete pair can turn over at the bench.
+  function outsole(f, p) {
+    const id = p.sole,
+      rim = p.edge,
+      iron = Art.chased(0x444c5c),
+      brass = alloy(0xe1a94e),
+      silver = alloy(0xc3d9e1),
+      blue = alloy(0x5ba3c6),
+      lined = Art.hide(0x483026);
+    const sole = id === 2 ? lined : iron;
+    // Bevel the edge of the welt. Keep the instep clear of the floor.
+    f.turn(
+      sole,
+      0,
+      0,
+      0.067,
+      [
+        [-0.629, 0],
+        [-0.629, 0.119],
+        [-0.616, 0.136],
+        [-0.583, 0.139],
+        [-0.574, 0.13],
+      ],
+      1.786,
+      18,
+    );
+    f.turn(
+      rim,
+      0,
+      0,
+      0.067,
+      [
+        [-0.608, 0.134],
+        [-0.602, 0.141],
+        [-0.595, 0.141],
+        [-0.59, 0.132],
+      ],
+      1.8,
+      18,
+    );
+    const lug = (x, y, z, r) => {
+      f.rod(iron, x, y, z, r * 1.49, 0.009, r * 1.49);
+      f.rod(brass, x, y - 0.005, z, r, 0.008, r);
+    };
+    const stud = (x, y, z, r) => {
+      f.rod(brass, x, y, z, r, 0.02, r, 0, 0, pi * 0.5);
+    };
+    if (id === 1) {
+      // Open crampon rails with a pair of toe points, tapered heel
+      // teeth and riveted blue cheeks. Leave a gap under the arch.
+      for (const side of both) {
+        const x = side * 0.091;
+        f.beam(blue, [x * 0.69, -0.628, -0.127], [x, -0.626, 0.057], 0.047, 0.022);
+        f.beam(silver, [x, -0.627, 0.057], [x * 0.783, -0.624, 0.256], 0.041, 0.024);
+        for (const z of [-0.107, -0.044, 0.096, 0.166, 0.239]) {
+          const r = x * (z < -0.06 || z > 0.2 ? 0.79 : 0.96);
+          f.tip(silver, r, -0.645, z, 0.041, 0.051, 0.047, pi, 0, -side * 0.132);
+        }
+        f.sweep(
+          blue,
+          [
+            [side * 0.041, -0.631, 0.236, 0.018],
+            [side * 0.083, -0.581, 0.285, 0.016],
+            [side * 0.126, -0.512, 0.175, 0.017],
+            [side * 0.109, -0.447, 0.021, 0.018],
+          ],
+          6,
+        );
+        f.tip(silver, 0.084 * side, -0.606, 0.315, 0.038, 0.123, 0.061, pi * 0.599);
+        for (const z of [-0.086, 0.097]) {
+          f.beam(iron, [side * 0.087, -0.622, z], [side * 0.141, -0.541, z + 0.02], 0.027, 0.044);
+          stud(side * 0.144, -0.548, z + 0.017, 0.029);
+        }
+      }
+      for (const z of [-0.084, 0.139]) f.box(blue, 0, -0.631, z, 0.184, 0.013, 0.032);
+    } else if (id === 2) {
+      const cord = Art.hide(0xdbaa6b),
+        hemp = Art.hide(0x965b32);
+      // Two bundles cross the vamp. Angled strands run into the brass
+      // ferrules and continue across the underside as draining channels.
+      for (const side of both) {
+        for (let j = 0; j < 9; j++) {
+          const z = j * 0.045 - 0.108;
+          const x = side * (0.122 - 0.059 * Math.abs((j - 4) * 0.25) ** 2);
+          const y = -0.632 + (j === 2 ? 0.008 : 0);
+          f.beam(j % 2 ? cord : hemp, [x, y, z], [0, y, z + 0.031], 0.031, 0.022);
+          f.beam(j % 2 ? hemp : cord, [x, y - 0.002, z - 0.012], [0, y - 0.002, z + 0.019], 0.014, 0.011);
+        }
+        for (let j = 0; j < 3; j++) {
+          const h = (j - 1) * 0.013;
+          f.sweep(
+            j === 1 ? hemp : cord,
+            [
+              [side * 0.112, -0.61, 0.187 + h, 0.009],
+              [side * 0.145, -0.524, 0.157 + h, 0.008],
+              [side * 0.089, -0.46, 0.149 + h, 0.008],
+              [0, -0.436 + (side > 0 ? 0.018 : 0), 0.148 + h, 0.009],
+              [-side * 0.094, -0.426, 0.082 + h, 0.008],
+              [-side * 0.128, -0.453, 0.026 + h, 0.009],
+            ],
+            6,
+          );
+        }
+        stud(side * 0.13, -0.454, 0.032, 0.043);
+      }
+    } else if (id === 3) {
+      // Broad iron toe and heel plates with a centre channel.
+      for (const [z, w, len] of [
+        [-0.088, 0.178, 0.09],
+        [0.068, 0.248, 0.099],
+        [0.181, 0.217, 0.095],
+        [0.253, 0.132, 0.041],
+      ]) {
+        f.box(iron, 0, -0.629, z, w, 0.046, len);
+        for (const side of both) {
+          f.box(silver, side * w * 0.284, -0.651, z, w * 0.396, 0.011, len * 0.82);
+          lug(side * w * 0.292, -0.658, z, 0.024);
+        }
+      }
+      f.turn(
+        iron,
+        0,
+        0,
+        -0.066,
+        [
+          [-0.633, 0.112],
+          [-0.608, 0.144],
+          [-0.522, 0.14],
+          [-0.487, 0.094],
+        ],
+        0.864,
+        12,
+      );
+      for (const side of both) {
+        f.box(iron, side * 0.126, -0.567, 0.062, 0.033, 0.086, 0.228);
+        f.box(brass, side * 0.145, -0.579, 0.061, 0.007, 0.032, 0.224);
+        for (const z of [-0.076, 0.012, 0.077, 0.152]) stud(side * 0.151, -0.552, z, 0.03);
+      }
+      f.sweep(
+        brass,
+        [
+          [-0.081, -0.489, -0.113, 0.009],
+          [0, -0.498, -0.17, 0.014],
+          [0.081, -0.489, -0.113, 0.009],
+        ],
+        6,
+      );
+    } else {
+      // Twin curved leaf springs span the free arch. The heel pin,
+      // leather spacer and forward rivets are carried by the same foot.
+      for (const side of both) {
+        const x = side * 0.119;
+        for (let j = 0; j < 2; j++) {
+          const y = -0.598 + 0.029 * j;
+          const arc = [
+            [x * 0.728, y + 0.093, -0.22],
+            [x * 1.18, y + 0.005, -0.137],
+            [x * 1.19, y - 0.049, -0.067],
+            [x * 1.216, y - 0.013, 0.042],
+            [x * 1.157, y - 0.051, 0.171],
+            [x * 0.79, y - 0.016, 0.254],
+          ];
+          for (let k = 1; k < arc.length; k++) f.beam(j ? brass : blue, arc[k - 1], arc[k], 0.019, 0.024);
+        }
+        f.rod(iron, side * 0.128, -0.515, -0.095, 0.089, 0.051, 0.089, 0, 0, pi * 0.5);
+        stud(side * 0.155, -0.515, -0.095, 0.057);
+        f.beam(silver, [side * 0.136, -0.515, -0.077], [side * 0.114, -0.485, -0.224], 0.028);
+        f.beam(rim, [side * 0.146, -0.598, 0.153], [side * 0.119, -0.481, 0.081], 0.02, 0.024);
+      }
+      for (const z of [-0.074, 0.159]) {
+        f.box(iron, 0, -0.643, z, 0.265, 0.033, 0.076);
+        f.box(blue, 0, -0.658, z, 0.201, 0.013, 0.031);
+        for (const side of both) lug(side * 0.103, -0.656, z, 0.018);
+      }
+    }
+  }
   function stride(f, p, d, boot, toe = f) {
     if (boot) seal(f, p, 0, -0.341, 0.147, 0.062);
     else seal(f, p, 0, -0.039, p.skin === 2 ? 0.273 : 0.215, 0.068);
@@ -1357,5 +1536,6 @@ Art.attire = (() => {
     shoulders,
     hands,
     stride,
+    outsole,
   };
 })();

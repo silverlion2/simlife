@@ -10,6 +10,7 @@ const Frost = (() => {
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
+  const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const lattice = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const wreck = typeof module !== "undefined" ? require("./wreck") : FrostWreck;
@@ -603,6 +604,7 @@ const Frost = (() => {
     cooldown(i) {
       return (
         arsenal.interval(this.attributes, i, skills[i].cd) *
+        (i === 4 ? traction.dash(this) : 1) *
         (i === 2 && this.s.discipline.path[2] === 3 ? 1.25 : 1) *
         (i < 5 && fleet.boon(this, 4) ? 0.7 : 1) *
         (i >= 1 && i <= 3 && delve.lit(this, 2) ? 0.72 : i === 4 && delve.lit(this, 7) ? 0.74 : 1)
@@ -2228,6 +2230,7 @@ const Frost = (() => {
           h.walk += dt * 12;
           const n =
             (this.attributes.speed *
+              traction.step(this) *
               dt *
               (this.art.held
                 ? 0.32

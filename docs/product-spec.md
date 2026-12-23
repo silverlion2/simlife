@@ -514,3 +514,7 @@ Players can keep a stationary practice partner or switch to a light or armoured 
 ### Footwork under a blow
 
 A hard shove drives one leg into a recovery step. The supporting shoe resists until the ankle reaches its limit, then slides under load. A small check uses one step. A stronger shove uses a second. Ice, snow, masonry, metal, water and timber carry different scrapes. A stopped body, a freeze or a second photo pass cannot generate a mark.
+
+### Plan footing before a fight
+
+Players can inspect both sides of a boot, audition its two steps and skid, and compare all five soles over four terrain groups before committing. Preview is free even in a dungeon. Only the harbor permits fitting. Each pair costs five iron, two runes, one core and 16 gold to modify once. The owner may subsequently swap soles, including the standard tread, at no cost. The same pair retains the modification through cosmetic changes, storage, loadouts and reload. The dash button identifies the current surface on a modified pair. Its tooltip shows speed, percentage change in slide and current dash cooldown. No sole changes the travel or protection window of a dash.

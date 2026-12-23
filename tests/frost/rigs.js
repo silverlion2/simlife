@@ -5060,6 +5060,150 @@ async function render() {
   }
   testLords();
 
+  function testBoots() {
+    let models = 0,
+      frames = 0,
+      worst = 0,
+      height = 0;
+    const all = new Set();
+    for (const skin of [0, 1, 2]) {
+      const heights = new Set();
+      for (let id = 0; id < 5; id++) {
+        const s = Frost.initial(257);
+        s.equip[3] = FrostArsenal.styled(s.equip[3], skin, 3, 2);
+        s.equip[3].imprint.sole = id;
+        for (const underside of [true, false]) {
+          const v = Art.warrior(-1, -1, s.equip, true, s.tide, { part: 3, underside });
+          const box = new T.Box3().setFromObject(v, true);
+          const size = box.getSize(new T.Vector3());
+          ensure(
+            size.x > 1 && size.y > 0.6 && size.z > 0.7,
+            "empty boot model " + [id, skin, underside, size.x, size.y, size.z],
+          );
+          models++;
+          Art.release(v);
+        }
+        const actor = Art.contours.actor(() => Art.warrior(-1, -1, s.equip, false, s.tide));
+        models++;
+        const { footsteps: gait, hitSurface, pose } = actor.userData;
+        const boots = gait.soles.map(({ leg }) =>
+          hitSurface.parts.filter(({ joint }) => {
+            for (let j = joint; j; j = j.parent) if (j === leg.ankle) return true;
+            return false;
+          }),
+        );
+        const stamp = gait.soles[0].rim;
+        all.add([...stamp].map((x) => Math.round(x * 1e4)).join(","));
+        const base = stamp.reduce((v, n, i) => (i % 2 ? Math.min(v, n) : v), 0);
+        heights.add(Math.round(-base * 1e4));
+        const u = { ...unit };
+        for (let i = 0; i <= 66; i++) {
+          if (i < 24) {
+            u.walk += 0.2;
+            u.x += 0.023;
+            u.z += 0.077;
+          } else if (i === 24) {
+            u.dash = 0.173;
+          } else if (i < 36) {
+            u.dash = Math.max(0, u.dash - 1 / 60);
+            u.z += 0.287;
+          } else if (i >= 40) {
+            u.knockZ = -7.97 * Math.exp((-(i - 40) * FrostPhysics.drag) / 60);
+            u.z += u.knockZ / 60;
+          }
+          pose(u, i / 60);
+          actor.updateMatrixWorld(true);
+          for (let j = 0; j < 2; j++) {
+            const boot = boots[j],
+              f = gait.state.feet[j];
+            const y = Art.motion.support(boot) / actor.scale.y;
+            height = Math.max(height, y);
+            worst = Math.max(worst, Math.abs(y - f.clearance - 0.011));
+            ensure(
+              y > -0.001 && Math.abs(y - f.clearance - 0.011) < 0.003,
+              "fitted sole detached " + [skin, id, i, j, y, f.clearance],
+            );
+          }
+          frames++;
+        }
+        Art.release(actor);
+      }
+      ensure(heights.size >= 4, "identical reliefs " + [skin, ...heights]);
+    }
+    ensure(all.size === 15, "same contact profiles " + all.size);
+    totals.soles = { models, frames, profiles: all.size, worst, height };
+  }
+  testBoots();
+  async function testTreads() {
+    const rate = 44100;
+    const ctx = new OfflineAudioContext(2, rate, rate);
+    const music = FrostMusic.create(ctx);
+    music.fitting(2, "deck");
+    const audio = await ctx.startRendering();
+    const power = (a, b) =>
+      [0, 1].map((i) =>
+        audio
+          .getChannelData(i)
+          .subarray(a * rate, b * rate)
+          .reduce((s, p) => s + p * p, 0),
+      );
+    const pan = [
+      [0, 0.23],
+      [0.297, 0.53],
+      [0.579, 0.99],
+    ].map(([a, b]) => {
+      const [left, right] = power(a, b);
+      ensure(left + right > 0.001, "silent step " + a);
+      return left / right;
+    });
+    ensure(pan[0] > 1.9 && pan[1] < 0.53 && pan[2] > 1.6, "sole audition out of order " + pan);
+    const v = {
+      scene: new T.Scene(),
+      camera: new T.PerspectiveCamera(52, 1, 0.02, 100),
+      t: 0,
+      feedback: true,
+      game: { h: { x: 0, z: 0 }, s: Frost.initial(21), zone: 2 },
+    };
+    const batch = FrostFX.treads.create(v),
+      geometry = batch.mesh.geometry;
+    const state = { steps: 1, feet: [{ d: 1, kind: "plant", strike: 1, stampX: 8, stampZ: 0, heading: 0 }] };
+    const actor = { userData: { footsteps: { state } }, scale: { y: 1 } };
+    const log = [];
+    v.footSound = (o) => log.push([o.material, o.sole]);
+    const patterns = new Set();
+    for (let sole = 0; sole < 5; sole++) {
+      v.game.s.equip[3].imprint = { sole };
+      state.steps++;
+      state.feet[0].stampZ = sole;
+      batch.contact(actor, true);
+      batch.contact(actor, true);
+      const proof = document.createElement("canvas");
+      proof.width = proof.height = 128;
+      FrostFX.treads.sample(proof, sole);
+      patterns.add(proof.toDataURL());
+      v.t += 0.115;
+    }
+    ensure(
+      patterns.size === 5 && log.length === 5 && log.every(([m, j], i) => m === "snow" && i === j),
+      "mismatched sole " + [patterns.size, ...log],
+    );
+    batch.update();
+    const uv = geometry.attributes.uv;
+    const stamps = [];
+    for (let i = 0; i < geometry.drawRange.count / 6; i++) {
+      const u = uv.getX(i * 4),
+        t = uv.getY(i * 4);
+      if (u < 0.5 && t > 0.5) stamps.push(Math.floor(u * 6) + Math.floor((1 - t) * 4) * 3);
+    }
+    ensure(stamps.join() === "0,0,1,1,2,2,3,3,4,4", "redressed previous prints " + stamps);
+    v.t += 7;
+    batch.update();
+    ensure(!batch.mesh.visible, "stale sole marks");
+    Art.release(v.scene);
+    totals.fitting = { pan, patterns: patterns.size, stamps };
+  }
+  await testTreads();
+
   function testWeights() {
     // Inspect both the forge turntable and the moving field mesh. Each
     // detent must have actual metal there, on both limbs / both knives.

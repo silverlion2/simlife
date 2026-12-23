@@ -7,13 +7,69 @@ FrostFX.treads = (() => {
   const { min, max, sin, cos, hypot } = Math;
   const N = 256;
   let atlas;
-  function atlasMap() {
-    if (atlas) return atlas;
-    atlas = Art.texture(512, (c) => {
-      // Top left. Staggered tread blocks, heel nails and the iron band.
-      c.save();
-      c.fillStyle = "white";
-      c.translate(128, 130);
+  // First quadrant of the shared footprint atlas. Keep every pattern
+  // resident, so prints made before an equipment change stay unchanged.
+  function relief(c, id) {
+    c.save();
+    c.translate(((id % 3) * 256) / 3, Math.floor(id / 3) * 128);
+    c.scale(1 / 3, 0.5);
+    c.translate(128, 130);
+    c.fillStyle = c.strokeStyle = "white";
+    const dot = (x, y, r) => {
+      c.beginPath();
+      c.arc(x, y, r, 0, tau);
+      c.fill();
+    };
+    const bar = (x, y, u, v, w) => {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(u, v);
+      c.lineWidth = w;
+      c.stroke();
+    };
+    c.lineCap = "round";
+    const rng = Art.random(2831 + id);
+    if (id === 1) {
+      for (const d of [-1, 1]) {
+        bar(25 * d, -108, 59 * d, -78, 12);
+        bar(59 * d, -78, 67 * d, -29, 14);
+        bar(67 * d, -29, 45 * d, -12, 13);
+        bar(45 * d, 48, 47 * d, 85, 12);
+        for (const [x, y] of [
+          [23, -105],
+          [57, -73],
+          [65, -37],
+          [48, 48],
+          [45, 87],
+        ])
+          dot(x * d, y, 11);
+      }
+      bar(-57, -69, 57, -69, 13);
+      bar(-45, 52, 45, 52, 12);
+    } else if (id === 3 || id === 4) {
+      const beds =
+        id === 3
+          ? [
+              [-84, 41, 31],
+              [-43, 62, 41],
+              [2, 68, 34],
+              [68, 51, 52],
+            ]
+          : [
+              [-51, 68, 48],
+              [68, 59, 48],
+            ];
+      for (const [y, w, h] of beds) {
+        c.fillRect(-w, y - h / 2, w * 2, h);
+        if (id === 4) for (const d of [-1, 1]) bar(d * 62, y - 17, d * 62, y + 17, 14);
+      }
+      c.globalCompositeOperation = "destination-out";
+      if (id === 3) bar(0, -102, 0, 105, 9);
+      for (const [y, w] of beds) {
+        if (id === 4) bar(-46, y, 46, y, 10);
+        for (const d of [-1, 1]) dot(d * w * 0.68, y, id === 3 ? 7 : 6);
+      }
+    } else {
       c.beginPath();
       c.moveTo(-61, -1);
       c.bezierCurveTo(-98, -64, -56, -118, -1, -118);
@@ -28,25 +84,42 @@ FrostFX.treads = (() => {
       c.quadraticCurveTo(0, 128, -55, 94);
       c.fill();
       c.globalCompositeOperation = "destination-out";
-      c.strokeStyle = "white";
-      c.lineWidth = 8;
-      for (let j = -98; j < 125; j += 23) {
-        c.beginPath();
-        c.moveTo(-73, j - 19);
-        c.lineTo(-1, j + 5);
-        c.lineTo(84, j - 21);
-        c.stroke();
+      if (id === 2) {
+        for (let y = -91; y < 144; y += 25)
+          for (const d of [-1, 1]) {
+            bar(0, y - 19, d * 85, y + 2, 8);
+            bar(0, y - 10, d * 85, y + 11, 4);
+          }
+      } else {
+        for (let y = -97; y < 132; y += 26) for (const d of [-1, 1]) bar(0, y + 5, d * 83, y - 20, 8);
+        c.fillRect(-4, -86, 8, 166);
+        for (const d of [-1, 1]) for (const z of [52, 84, -37, -72]) dot(d * 31, z, 6);
       }
-      c.fillRect(-4, -86, 8, 166);
-      for (const d of [-1, 1])
-        for (const z of [52, 84, -37, -72]) {
-          c.beginPath();
-          c.arc(d * 31, z, 6, 0, tau);
-          c.fill();
-        }
-      const r = Art.random(2831);
-      for (let j = 0; j < 980; j++) c.fillRect(r() * 166 - 83, r() * 240 - 120, 1 + r() * 7, 1 + r() * 4);
-      c.restore();
+    }
+    c.globalCompositeOperation = "destination-out";
+    for (let j = 0; j < 426; j++)
+      c.fillRect(rng() * 166 - 83, rng() * 240 - 120, 1 + rng() * 6, 1 + rng() * 4);
+    c.restore();
+  }
+  function sample(canvas, id) {
+    if (!canvas || !FrostTraction.valid(id)) return;
+    const ctx = canvas.getContext("2d");
+    const tile = atlasMap().image;
+    const w = tile.width / 6,
+      h = tile.height / 4;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(tile, (id % 3) * w, Math.floor(id / 3) * h, w, h, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#eaca8e";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  function atlasMap() {
+    if (atlas) return atlas;
+    atlas = Art.texture(768, (c) => {
+      c.scale(1.5, 1.5);
+      for (let id = 0; id < 5; id++) relief(c, id);
+      const r = Art.random(67619);
       // Top right. A double wave front, broken by grit in the stone.
       c.save();
       c.translate(384, 128);
@@ -167,10 +240,11 @@ FrostFX.treads = (() => {
       const soft = k === "stone" || k === "earth" || k === "ash" || snow;
       const heavy = land || boss;
       if (o.actor && (imprint || heavy)) {
+        const sole = o.sole || 0;
         const X = x + 0.06 * sin(heading),
           Z = z + 0.06 * cos(heading);
         // Catch a rim of compressed powder on the far side.
-        if (snow) add(X - 0.019, Z + 0.013, heading, size, 0.454, 0.529, 0, 6.124, light, 0.471);
+        if (snow) add(X - 0.019, Z + 0.013, heading, size, 0.454, 0.529, 0, 6.124, light, 0.471).sole = sole;
         add(
           X,
           Z,
@@ -182,7 +256,7 @@ FrostFX.treads = (() => {
           wet ? 2.861 : snow ? 6.737 : 4.23,
           dark,
           snow ? 0.782 : wet ? 0.509 : carry ? 0.468 : fade,
-        );
+        ).sole = sole;
       }
       if (wet) {
         add(x, z, heading, size, 1, 1, 1, 0.491, light, land ? 0.97 : 0.744);
@@ -396,6 +470,7 @@ FrostFX.treads = (() => {
         const pan = ((x - h.x) * m[0] + (z - h.z) * m[2]) / (hero ? 2.718 : 6.16);
         view.footSound?.({
           scrape: true,
+          sole: hero ? FrostTraction.worn(view.game) : 0,
           x,
           z,
           distance: dist,
@@ -520,6 +595,7 @@ FrostFX.treads = (() => {
           distance,
           right: f.d > 0,
           heading: f.heading,
+          sole: hero ? FrostTraction.worn(view.game) : 0,
           size,
           force: f.strike,
           land,
@@ -675,7 +751,12 @@ FrostFX.treads = (() => {
             z + sign * wz + front * dz,
           );
           color.setXYZW(index, p.rgb.r, p.rgb.g, p.rgb.b, alpha);
-          if (p.type === 6) uv.setXY(index, u ? 0.977 : 0.523, t ? 0.271 : 0.229);
+          if (p.type === 0) {
+            const id = p.sole ?? 0;
+            const x = (id % 3) / 6,
+              z = 0.75 - Math.floor(id / 3) * 0.25;
+            uv.setXY(index, x + (u ? 1 / 6 - 0.002 : 0.002), z + (t ? 0.248 : 0.002));
+          } else if (p.type === 6) uv.setXY(index, u ? 0.977 : 0.523, t ? 0.271 : 0.229);
           else uv.setXY(index, U + (u ? 0.496 : 0.004), V + (t ? 0.496 : 0.004));
           index++;
         }
@@ -687,5 +768,5 @@ FrostFX.treads = (() => {
     }
     return { contact, strike, filing, update, mesh };
   }
-  return { create };
+  return { create, sample };
 })();

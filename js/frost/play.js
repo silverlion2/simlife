@@ -2119,7 +2119,7 @@
       case "outfit":
         if (screen !== "bag" || !s.equip[n]) return;
         wardrobe.slot = n;
-        if (n !== 0 && wardrobe.recipe === 3) {
+        if ((n !== 0 && wardrobe.recipe === 3) || (n !== 3 && wardrobe.recipe === 4)) {
           wardrobe.recipe = 0;
           wardrobe.focus = false;
         }
@@ -2168,10 +2168,48 @@
         wardrobe.style = null;
         break;
       }
+      case "testSole": {
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 4 || !s.sound) return;
+        const id = wardrobe.operation?.act === "sole" ? wardrobe.operation.n : A.traction.worn(game);
+        const floor = ["stone", "ice", "deck", "earth"][wardrobe.floor];
+        if (!floor) return;
+        audioOn();
+        music?.fitting(id, floor);
+        if (view.feedback)
+          $("#proofPrint")?.animate(
+            [
+              { transform: "rotate(-14deg) scale(.84)" },
+              { transform: "rotate(-4deg) scale(1.07)" },
+              { transform: "rotate(-12deg)" },
+            ],
+            { duration: 332, iterations: 2 },
+          );
+        return;
+      }
+      case "flipSole":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 4 || !wardrobe.focus) return;
+        wardrobe.underside = !wardrobe.underside;
+        break;
+      case "footing":
+        if (
+          screen !== "bag" ||
+          tab !== 3 ||
+          wardrobe.recipe !== 4 ||
+          !Number.isInteger(n) ||
+          !A.traction.grounds[n]
+        )
+          return;
+        wardrobe.floor = n;
+        break;
       case "recipe":
-        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 3) return;
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 4) return;
         if (n === 3) wardrobe.slot = 0;
-        wardrobe.focus = n === 3;
+        if (n === 4) {
+          wardrobe.slot = 3;
+          wardrobe.underside = false;
+          wardrobe.floor = A.traction.group(A.traction.paving(game, game.h.x, game.h.z));
+        }
+        wardrobe.focus = n === 3 || n === 4;
         wardrobe.recipe = n;
         wardrobe.operation = null;
         break;
@@ -2189,13 +2227,15 @@
         say("锻造完成　·　" + gearName(s.bag[selected]));
         chime();
         break;
+      case "sole":
       case "weight":
       case "bore":
       case "setStone":
       case "removeStone":
       case "letter":
       case "refine": {
-        if (screen !== "bag" || tab !== 3 || (!game.town && cmd !== "weight")) return;
+        if (screen !== "bag" || tab !== 3 || (!game.town && cmd !== "weight" && cmd !== "sole")) return;
+        if ((cmd === "sole") !== (wardrobe.recipe === 4)) return;
         if ((cmd === "weight") !== (wardrobe.recipe === 3)) return;
         const index = cmd === "bore" ? 0 : n;
         if (!A.quote(game, wardrobe.slot, cmd, index)) return;
@@ -2239,7 +2279,7 @@
         Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "" });
         wardrobe.style = wardrobe.operation = null;
         wardrobe.focus = false;
-        if (wardrobe.recipe === 3) wardrobe.recipe = 0;
+        if (wardrobe.recipe >= 3) wardrobe.recipe = 0;
         tab = n;
         category = -1;
         bagScroll = 0;
@@ -2599,6 +2639,7 @@
       "letter",
       "refine",
       "weight",
+      "sole",
       "recipe",
       "bore",
     ].includes(cmd)
@@ -2854,6 +2895,10 @@
           : "";
       b.style.filter = h.mp < game.skillCost(i) ? "saturate(.15) brightness(.65)" : "";
     }
+    const boot = $("#skill4"),
+      sole = FrostArmory.treadInfo(game, true);
+    boot.querySelector("b").textContent = sole;
+    boot.classList.toggle("braced", !!sole && A.traction.sample(game)[1] < 0);
     $("#skill5 b").textContent = h.pots;
     const badges = [s.bag.length || A.free(s), s.points, 0, 0];
     nav.forEach(([go], i) => {
@@ -2904,7 +2949,7 @@
         branch = index < 4 && D.variant(s, index);
       if (skill) {
         el.tip.hidden = false;
-        el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}`;
+        el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}${index === 4 && A.traction.worn(game) ? "<br>" + FrostArmory.treadInfo(game) : ""}`;
       }
     });
     $("#skills").onpointerleave = () => (el.tip.hidden = true);

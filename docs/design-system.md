@@ -144,3 +144,7 @@ Keep the centre of the training circle low in contrast. Reveal the heraldic moti
 ### 受力后的脚步
 
 积雪和土上留两个压痕，冰和硬石上的鞋钉划出细线，水面上留下涟漪。擦痕走向取自支撑脚位移，颜色来自脚下材质。摩擦声与落脚声分开，避免响两次重低音。关闭强化画面反馈后保留动作和量距。
+
+### Boot comparison
+
+The existing smith frame keeps the item in the left viewport and puts all five choices on the right. Give travel in centimetres a fixed numeric column separate from its bar. Mark equipped and previewed rows independently. Ground names, impact speed and units remain visible at 960 by 600. The print swatch shares its mask with tracks in 3D. The audition honors the effects setting and reduced feedback disables the swatch animation. Only a modified boot adds a ground caption to the dash key.

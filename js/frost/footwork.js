@@ -178,7 +178,7 @@ const FrostFootwork = (() => {
       if (speed < 0.79 || dist < dt * 2.67 || dot < dist * speed * scale * 0.6 || dist < 0.001) return false;
       // Recover the magnitude at the start of this sample from the
       // observed displacement and residual speed of a damped shove.
-      const start = speed + dist * P.drag;
+      const start = speed + dist * (u.bootDrag || P.drag);
       if (start < 4.31) return false;
       const forward = dx * s + dz * c,
         side = dx * c - dz * s;
@@ -544,52 +544,7 @@ const FrostFootwork = (() => {
     g.walk = u.walk;
     return g;
   }
-  // Match the world-space rain field in Art.canals. Rock albedo affects
-  // the engraved paving, so sample the central pool, away from that edge.
-  function rain(x, z) {
-    const fract = (v) => v - Math.floor(v);
-    function hash(i, j) {
-      const a = fract(i * 0.1031),
-        b = fract(j * 0.103),
-        c = fract(i * 0.0973);
-      const q = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-      return fract((a + b + q * 2) * (c + q));
-    }
-    const i = Math.floor(x),
-      j = Math.floor(z);
-    const u = smooth(x - i),
-      v = smooth(z - j);
-    const top = hash(i, j) * (1 - u) + hash(i + 1, j) * u;
-    const base = hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u;
-    return top + (base - top) * v;
-  }
-  function paving(g, x, z) {
-    if (g.delve) {
-      const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
-      const m = g.delve.map,
-        n = C.index(x, z),
-        tile = m.tiles[n];
-      if (!tile) return null;
-      if (tile === 2) return "wood";
-      if (tile === 3) return "bronze";
-      const depth =
-        0.71 * rain(x * 0.357, z * 0.357) +
-        0.174 * rain(x * 3.68, z * 3.68) +
-        0.116 * rain(x * 1.389, z * 1.389);
-      return depth > 0.664 ? "water" : "stone";
-    }
-    if (g.wreck) return "deck";
-    if (g.town) return min(abs(x) - 2.8, abs(z) - 2.45) > 0.341 ? "earth" : "stone";
-    if (g.zone === 3) return "water";
-    if (g.zone === 4) return "bronze";
-    if (g.zone === 5) return "stone";
-    const r = hypot(x, z);
-    const noise = 0.5 + 0.27 * sin(x * 1.24 - sin(z * 2.9)) + 0.23 * sin(-z * 0.91 + sin(x * 2.23));
-    if (g.zone === 0) return noise > 0.446 ? "earth" : "stone";
-    if (g.zone === 1) return r + noise > 7.2 ? "ash" : "stone";
-    if (g.zone === 2) return r + noise * 1.43 > 6.32 ? "snow" : "ice";
-    return "stone";
-  }
+  const { paving } = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   // The contact transient dies much sooner in packed earth than ice.
   // A short dwell keeps the edge on the object through a coarse frame.
   function bounce(landing, age) {

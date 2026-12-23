@@ -768,13 +768,38 @@ const FrostMusic = (() => {
       if (indoors) stereo.connect(chamber());
       source.start(now);
     }
+    let tryAt = -Infinity;
+    function fitting(sole, material) {
+      const now = ctx.currentTime;
+      if (
+        !effects.gain.value ||
+        now < tryAt ||
+        !FrostTraction.valid(sole) ||
+        !Object.hasOwn(FrostFoley.rows, material)
+      )
+        return;
+      tryAt = now + 0.719;
+      for (const [id, when, pan, scrape, force] of [
+        [0, 0, -0.32, false, 1.04],
+        [1, 0.297, 0.28, false, 0.86],
+        [2, 0.579, -0.24, true, 0.997],
+      ]) {
+        substrate(
+          { id, material, sole, right: id === 1, distance: 0, pan, size: 1, hero: true, force, scrape },
+          now + when,
+          false,
+        );
+      }
+    }
     function substrate(p, now, strike) {
-      const id = p.material + (p.scrape ? "-skid" : "") + (strike ? "-hit" : p.right ? "-R" : "-L");
+      const sole = strike ? 0 : p.sole || 0;
+      const id =
+        p.material + "/" + sole + (p.scrape ? "-skid" : "") + (strike ? "-hit" : p.right ? "-R" : "-L");
       let buffer = footsteps.get(id);
       if (!buffer) {
         const pcm = p.scrape
-          ? FrostFoley.scrape(ctx.sampleRate, p.material, p.right)
-          : FrostFoley.render(ctx.sampleRate, p.material, p.right, strike);
+          ? FrostFoley.scrape(ctx.sampleRate, p.material, p.right, sole)
+          : FrostFoley.render(ctx.sampleRate, p.material, p.right, strike, sole);
         buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
         buffer.copyToChannel(pcm, 0);
         footsteps.set(id, buffer);
@@ -801,7 +826,21 @@ const FrostMusic = (() => {
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, deflect, cross, sea, underground, foot, ground, loose, filing };
+    return {
+      effects,
+      sync,
+      strike,
+      impact,
+      deflect,
+      cross,
+      sea,
+      underground,
+      foot,
+      ground,
+      loose,
+      filing,
+      fitting,
+    };
   }
   return { create, titles, theme };
 })();

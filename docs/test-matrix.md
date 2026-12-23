@@ -461,3 +461,7 @@ Run `npm run test:frost:pressure` with desktop Chromium. Lock without attacking,
 ### Plant and slide
 
 Test six shove directions at 24, 30, 60, 120 and 165 Hz, reduced scale and rotated world frames, a weak tap and a shove constrained by a wall. Check signed skid segments, no support loss, no duplicate stamp and bounded take-up. Compare the 18 left/right scrape recordings with the corresponding heel samples. Pose actual hero, mage and guard boots in three regions, including duplicate view passes, and verify 36 slides, 72 landings, floor contact and batch expiry.
+
+### Sabaton fitting
+
+Run test:frost:sole for compare, cancel, audible preview, proof print, turnover, one payment, free refit, 960 by 600 controls, cold reload, ice tooltip and field lock. Run test:frost:rigs for 15 physical combinations across 1,005 poses, retained footprint UVs on five consecutive changes and a stereo offline audition. The pure traction and foley suites cover all terrain groups, part validation, kit identity, equipment modifiers, inertial travel and impact isolation.

@@ -154,3 +154,21 @@ test("scrape, plant and recovery are separate sources, the two shoes slow differ
   }
   assert.equal(keys.size, 2 * Object.keys(F.rows).length);
 });
+
+test("mounted soles color landings and scrapes on each walking surface without revoicing a dropped weapon", () => {
+  for (const material of Object.keys(F.rows)) {
+    const strike = F.render(24000, material, true, true);
+    for (const scrape of [false, true]) {
+      const sounds = new Set();
+      for (let id = 0; id < 5; id++) {
+        const pcm = scrape ? F.scrape(24000, material, true, id) : F.render(24000, material, true, false, id);
+        assert(pcm.every((n) => Number.isFinite(n) && Math.abs(n) < 1));
+        const rms = Math.sqrt(pcm.reduce((n, x) => n + x * x, 0) / pcm.length);
+        assert(rms > 0.024 && rms < 0.21);
+        sounds.add(Math.round(rms * 1e8));
+        if (!scrape) assert.deepEqual(F.render(24000, material, true, true, id), strike);
+      }
+      assert.equal(sounds.size, 5);
+    }
+  }
+});

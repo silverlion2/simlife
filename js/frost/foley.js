@@ -51,7 +51,38 @@ const FrostFoley = (() => {
   // Stick-slip of steel hobnails. Space the ridges along the scuff,
   // slowing the clicks as the boot comes to rest. Hard paving rings,
   // snow breaks up and the water sheet outlasts the metal.
-  function scrape(rate, ground, right) {
+  // Keep the substrate impulse and excite the parts actually mounted
+  // on the boot. A woven sole damps the heel, the two leaves ring in
+  // succession and a pair of studs catches twice on a hard surface.
+  function hardware(sound, id, roll, scraping, ground) {
+    if (!id) return;
+    const { tone, rasp, data } = sound;
+    const soft = ground === "snow" || ground === "water" || ground === "ash" || ground === "earth";
+    const level = (soft ? 0.54 : 1) * (scraping ? 0.81 : 1);
+    if (id === 1) {
+      for (const t of [0.002, 0.007, roll, roll + 0.013]) {
+        tone(t, 2918, 0.012, 0.133 * level, -0.103);
+        rasp(t, 5911, 0.006, 0.205 * level, 0.0008);
+      }
+      tone(0.006, 1917, 0.049, 0.056 * level);
+    } else if (id === 2) {
+      for (let i = 0; i < data.length; i++) data[i] *= 0.684;
+      rasp(0.004, 756, 0.035, 0.282, 0.0032);
+      rasp(roll, 1274, 0.023, 0.163, 0.004);
+      tone(0.006, 157, 0.038, 0.11, 0.312);
+    } else if (id === 3) {
+      tone(0.001, 91, 0.068, 0.326 * level, 0.81);
+      tone(0.009, 283, 0.051, 0.211 * level, 0.042);
+      tone(roll, 146, 0.062, 0.188 * level, -0.042);
+      rasp(0.003, 1707, 0.023, 0.287 * level, 0.001);
+    } else if (id === 4) {
+      tone(0.001, 527, 0.054, 0.141 * level, -0.219);
+      tone(0.017, 847, 0.039, 0.124 * level, -0.148);
+      tone(roll, 1053, 0.067, 0.071 * level, 0.181);
+      rasp(roll, 2711, 0.017, 0.199 * level, 0.0012);
+    }
+  }
+  function scrape(rate, ground, right, sole = 0) {
     const [lo, hi, tail, cutoff, bits] = rows[ground];
     const wet = ground === "water" || ground === "deck";
     const soft = ground === "earth" || ground === "snow" || ground === "ash";
@@ -85,9 +116,10 @@ const FrostFoley = (() => {
     }
     if (hard) tone(0.009, hi + 712, 0.361 * tail, 0.082, -0.068);
     if (soft) rasp(0.023, cutoff * 0.823, 0.046, Math.min(0.341, 0.006 * bits), 0.021);
+    hardware({ tone, rasp, data }, sole, 0.047, true, ground);
     return finish(data, rate);
   }
-  function render(rate, kind, right, strike = false) {
+  function render(rate, kind, right, strike = false, sole = 0) {
     const [lo, hi, tail, filter, bits] = rows[kind];
     const wet = kind === "water" || kind === "deck";
     const soft = kind === "earth" || kind === "snow" || kind === "ash";
@@ -147,6 +179,7 @@ const FrostFoley = (() => {
       tone(clip, 1664, 0.019, 0.025, 0.012);
       tone(clip + 0.017, 2401, 0.022, 0.016);
     }
+    if (!strike) hardware({ tone, rasp, data }, sole, roll, false, kind);
     return finish(data, rate);
   }
   function finish(data, rate) {

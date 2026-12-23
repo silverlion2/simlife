@@ -450,7 +450,7 @@ const FrostView = (() => {
         [0, 9].map((slot) => {
           const q = equip[slot];
           const m = FrostArsenal.profile(q);
-          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.weight, m.stones];
+          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.weight, m.sole, m.stones];
         }),
       );
     }
@@ -1128,10 +1128,12 @@ const FrostView = (() => {
                 : pet
                   ? [0.754, 0.398, -0.124][pet - 1]
                   : fitting
-                    ? [
-                        0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253,
-                        -0.277,
-                      ][blueprint.part]
+                    ? blueprint.underside
+                      ? -0.312
+                      : [
+                          0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253,
+                          -0.277,
+                        ][blueprint.part]
                     : foe
                       ? -0.271
                       : vessel

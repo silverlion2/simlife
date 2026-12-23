@@ -175,6 +175,8 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
+    if (process.argv.includes("--sole"))
+      return await require("./outsole").lesson({ page, ready, enter, save, check, loc, errors });
     if (pressure) return await require("./pressure").lesson({ page, ready, enter, save, check, errors });
     if (armor) return await require("./armor").lesson({ page, ready, enter, save, check, errors });
     if (crates) return await require("./freight").lesson({ page, ready, enter, check, save, errors });

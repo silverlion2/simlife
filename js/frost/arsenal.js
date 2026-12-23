@@ -3,6 +3,7 @@
 // and stones. All derived effects are rebuilt from the worn items. The same
 // functions power combat, inspection, item comparison and the smith's quotes.
 const FrostArsenal = (() => {
+  const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const clamp = (n, l, h) => Math.max(l, Math.min(h, n));
   const ok = (x, max = 999999999) => Number.isInteger(x) && x >= 0 && x <= max;
@@ -401,6 +402,7 @@ const FrostArsenal = (() => {
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
       (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
+      (m.sole === undefined || (g.slot === 3 && m.forged === true && traction.valid(m.sole))) &&
       (m.weight === undefined || (g.slot === 0 && m.forged === true && ok(m.weight, stations.length - 1))) &&
       ok(m.family, sets.length - 1) &&
       (!m.family || g.tier >= 2) &&
@@ -609,6 +611,7 @@ const FrostArsenal = (() => {
       counts,
       active,
       weapon,
+      sole: equipment[3]?.imprint?.sole ?? 0,
       balance: balance(equipment[0].imprint?.skin || 0, equipment[0].imprint?.weight),
       relic,
       resistances,
@@ -646,6 +649,15 @@ const FrostArsenal = (() => {
     next.stones = next.stones.slice();
     next.mods = next.mods.slice();
     switch (act) {
+      case "sole": {
+        const current = next.sole ?? 0;
+        if (slot !== 3 || !traction.valid(n) || current === n) return null;
+        if (next.sole === undefined) cost = traction.cost.slice();
+        summary = traction.plates[current].name + " → " + traction.plates[n].name;
+        next.sole = n;
+        next.forged = true;
+        break;
+      }
       case "weight":
         if (slot !== 0 || n >= stations.length || n === next.weight) return null;
         if (next.weight === undefined) cost = fittingCost.slice();
@@ -913,6 +925,10 @@ const FrostArsenal = (() => {
     diff("战技冷却", base.cooldown, next.cooldown, 100, "%", 1, true);
     diff("疾步冷却", base.evasion, next.evasion, 100, "%", 1, true);
     diff("移速", base.speed, next.speed, 1, "", 2);
+    if (base.sole !== next.sole) {
+      effect("战靴 · " + traction.plates[base.sole ?? 0].name, false, true);
+      effect("战靴 · " + traction.plates[next.sole ?? 0].name, true, false);
+    }
     diff("冻结时间", base.freeze, next.freeze, 100, "%");
     diff("吸血", base.leech, next.leech, 100, "%");
     diff("格挡", base.block, next.block, 100, "%");
@@ -954,6 +970,7 @@ const FrostArsenal = (() => {
     pressure,
     ordinary,
     stations,
+    traction,
     fittingCost,
     relics,
     attributes,
