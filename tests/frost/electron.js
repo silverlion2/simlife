@@ -4,26 +4,85 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
+// Exercise the real profile lock with a second OS process. Only the
+// disposable renderer started by this test is ever interrupted.
+async function recovery(app, executablePath, args, env) {
+  const execFile = require("node:util").promisify(require("node:child_process").execFile);
+  const before = await app.evaluate(({ app, BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    win.hide();
+    return { locked: app.hasSingleInstanceLock(), id: win.id };
+  });
+  assert.equal(before.locked, true);
+  await execFile(executablePath, args, {
+    env,
+    timeout: 45000,
+    windowsHide: true,
+  });
+  const front = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((win) => [win.id, win.isVisible()]),
+  );
+  assert.deepEqual(front, [[before.id, true]]);
+  console.log("Second launch returned to the original game window.");
+  const saved = await app.evaluate(async ({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0].webContents;
+    const loaded = new Promise((resolve, reject) => {
+      const alarm = setTimeout(() => reject(Error("Renderer did not reload")), 80000);
+      wc.once("did-finish-load", () => {
+        clearTimeout(alarm);
+        resolve(true);
+      });
+    });
+    wc.forcefullyCrashRenderer();
+    await loaded;
+    return wc.executeJavaScript(`
+      new Promise((resolve, reject) => {
+        const deadline = performance.now() + 120000;
+        const ready = () => {
+          if (!document.querySelector("#loading")?.hidden) {
+            if (performance.now() > deadline) return reject(Error("Port did not recover"));
+            return setTimeout(ready, 150);
+          }
+          resolve({
+            notice: document.querySelector("#notice").textContent,
+            party: JSON.parse(localStorage.getItem("simlife.frost.v1")).party,
+            combat: !document.querySelector("#return").hidden
+          });
+        };
+        ready();
+      })
+    `);
+  });
+  assert.match(saved.notice, /画面已恢复/);
+  assert.equal(saved.party, 2);
+  assert.equal(saved.combat, false);
+  console.log("Renderer recovered to the harbour with the saved expedition.");
+}
+
 async function test() {
   const root = path.resolve(__dirname, "../..");
   const out = path.join(root, "artifacts/frost");
   fs.mkdirSync(out, { recursive: true });
   const profile = fs.mkdtempSync(path.join(out, "electron-profile-"));
-  const executablePath = process.argv[2] ? path.resolve(process.argv[2]) : require("electron");
+  const checkRecovery = process.argv.includes("--recovery");
+  const packaged = process.argv.slice(2).find((a) => a !== "--recovery");
+  const executablePath = packaged ? path.resolve(packaged) : require("electron");
   const args = ["--host-rules=MAP * ~NOTFOUND", "--disable-background-networking"];
   if (process.platform === "linux" && process.env.CI) args.push("--no-sandbox", "--enable-unsafe-swiftshader");
-  if (!process.argv[2]) args.push(root);
+  if (!packaged) args.push(root);
+  const env = { ...process.env, SIMLIFE_TEST_USER_DATA: profile };
   let app;
   try {
     app = await _electron.launch({
       executablePath,
       args,
-      env: { ...process.env, SIMLIFE_TEST_USER_DATA: profile },
+      env,
     });
     const page = await app.firstWindow({ timeout: 60000 });
+    const loaded = () => page.waitForSelector("#loading", { state: "hidden", timeout: 120000 });
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.waitForSelector("#loading", { state: "hidden", timeout: 60000 });
+    await loaded();
     assert.match(await page.title(), /霜港/);
     await page.click("#expedition");
     await page.click('[data-act="recruit"]');
@@ -45,10 +104,12 @@ async function test() {
     await playing(2);
     await page.waitForFunction(() => document.querySelector("#mana span").textContent !== "100 / 100");
     await page.screenshot({ path: path.join(out, "electron.png") });
-    await page.reload();
+    await page.reload({ timeout: 90000 });
+    await loaded();
     await page.waitForSelector("#mini");
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem("simlife.frost.v1")));
     assert.equal(state.party, 2);
+    if (checkRecovery) await recovery(app, executablePath, args, env);
     assert.deepEqual(errors, []);
     console.log("Frost Harbor offline Electron passed, expedition and combat verified.");
   } finally {

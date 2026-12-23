@@ -3593,7 +3593,15 @@
     labels();
     view.draw(0);
     $("#loading").hidden = true;
-    if (idle) say("离线远征 " + idle + " 战 · 在横版远征查看战报", 4500);
+    const recovery = new URLSearchParams(location.search).get("recovery") === "port";
+    if (recovery && !corrupt) {
+      say("画面已恢复，已回到最近存档的港城" + (idle ? " · 离线远征 " + idle + " 战" : ""), 5800);
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete("recovery");
+        history.replaceState(history.state, "", url);
+      } catch {}
+    } else if (idle && !corrupt) say("离线远征 " + idle + " 战 · 在横版远征查看战报", 4500);
     save();
     last = performance.now();
     requestAnimationFrame(frame);
