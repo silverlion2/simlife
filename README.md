@@ -133,6 +133,8 @@
 
 ## 构建与验证
 
+使用 `python3 scripts/package-frost.py --archives-only linux windows` 生成并校验两个平台的离线游戏包。省略平台名时只构建当前支持的平台。保留解包目录时去掉 `--archives-only`。跨平台工具链与签名注意事项见 [发行检查表](docs/release-checklist.md)。
+
 使用 Node.js 22 和 `npm ci` 安装开发工具。桌面版通过 `npm run start:desktop` 启动。运行 `npm run build:web` 可得到三个独立输出。
 
 - `dist/FrostHarbor.html` 内嵌全部资源，可供单文件试玩。受管理的浏览器可能禁用本地页面。

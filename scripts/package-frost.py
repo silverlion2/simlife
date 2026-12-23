@@ -92,10 +92,10 @@ def archive(folder, target, windows):
     print(target, len(entries), "verified files,", target.stat().st_size, "bytes")
 
 
-def build(platform, destination):
+def build(platform, destination, stage):
     windows = platform == "windows"
     short = "win" if windows else "linux"
-    out = destination / short
+    out = stage / short
     command = [
         "node", "node_modules/electron-builder/cli.js", "--" + short, "dir", "--x64",
         "--publish=never", "--config.directories.output=" + out.relative_to(ROOT).as_posix(),
@@ -132,7 +132,10 @@ def build(platform, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("systems", nargs="*", metavar="linux|windows")
-    systems = parser.parse_args().systems or [HOST]
+    parser.add_argument("--archives-only", action="store_true",
+                        help="Keep verified archives and checksums without unpacked build trees")
+    args = parser.parse_args()
+    systems = args.systems or [HOST]
     if len(set(systems)) != len(systems) or not set(systems) <= {"linux", "windows"}:
         parser.error("Choose linux and/or windows")
     os.chdir(ROOT)
@@ -140,7 +143,11 @@ def main():
     base.mkdir(parents=True, exist_ok=True)
     prefix = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-")
     destination = Path(tempfile.mkdtemp(dir=base, prefix=prefix))
-    files = [build(platform, destination) for platform in systems]
+    if args.archives_only:
+        with tempfile.TemporaryDirectory(dir=destination, prefix="stage-") as temporary:
+            files = [build(platform, destination, Path(temporary)) for platform in systems]
+    else:
+        files = [build(platform, destination, destination) for platform in systems]
     (destination / "SHA256SUMS.txt").write_text(
         "".join(f"{digest(path)}  {path.name}\n" for path in files), encoding="ascii"
     )
