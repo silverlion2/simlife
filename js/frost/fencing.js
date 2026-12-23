@@ -4,6 +4,7 @@
 const FrostFencing = (() => {
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
+  const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
@@ -56,6 +57,25 @@ const FrostFencing = (() => {
       power: 2.846,
       force: 1.32,
       detail: "在目标处展开星涡。四次伤害牵引非首领，1.47 秒后坍缩。蓄满半径 4.34 米。",
+    },
+    {
+      name: "破阵",
+      wind: 0.86,
+      cool: 3.324,
+      color: "#ffcf72",
+      power: 3.236,
+      force: 1.463,
+      detail: "挺戟突进，贯穿直线上的敌人。蓄满前冲 5.55 米，连戟尖可达 9.5 米，在墙前或首领身前停步。",
+    },
+    {
+      name: "燕返",
+      wind: 0.684,
+      cool: 2.879,
+      color: "#6de9ea",
+      power: 4.283,
+      force: 1.761,
+      detail:
+        "锁定朝向，蓄力过半增加一刀，蓄满共五刀。末刀全周扫击占 41% 伤害。蓄满范围 3.42 米，疾步或架挡可中断。",
     },
   ];
   const schools = [
@@ -133,12 +153,21 @@ const FrostFencing = (() => {
   const shotNames = [
     ["连矢", "向前射箭，射程 12.6 米。第三箭伤害翻倍，至多穿透三人。命中回复魔力。"],
     ["星火", "追踪 10.45 米内的目标。第三发雷伤翻倍，并波及周围 2.89 米内的敌人。命中回复魔力。"],
+    ["点锋", "直刺、横扫、劈落。戟尖距离 2.81 至 4.41 米，增伤 22%，破防力提高 50%。第三击伤害翻倍。"],
+    ["相错", "左右手交替斩击。第三击交叉切入，两刀各造成 95% 和 105% 伤害。每次出手对同一目标只回能一次。"],
   ];
   function skill(s, i, base) {
     const spec = i === 0 && shotNames[weapon(s) - 3];
     return spec ? { ...base, name: spec[0], desc: spec[1] } : base;
   }
   const variant = (s, i, path = s.discipline.path[i]) => {
+    if (i === 0 && path === 2 && T.uses(weapon(s)))
+      return [
+        "环刃",
+        weapon(s) === T.pole
+          ? "三击改为全周横扫，半径 4.41 米，保留戟尖加成，伤害降低 10%。"
+          : "两刃绕身回扫，半径 2.94 米，伤害降低 10%。",
+      ];
     if (i === 0 && path === 2 && B.ranged(weapon(s)))
       return ["散射", "向三个方向射击。伤害为单发的 82.2%，同一目标只命中一次。"];
     if (i === 3 && path === 2 && B.ranged(weapon(s)))
@@ -149,6 +178,7 @@ const FrostFencing = (() => {
   const state = () => ({
     prime: /** @type {any} */ (null),
     volley: B.state(),
+    assault: /** @type {ReturnType<typeof T.begin>|null} */ (null),
     cut: /** @type {ReturnType<typeof melee.start>|null} */ (null),
     valor: cost,
     guard: 0,
@@ -226,7 +256,7 @@ const FrostFencing = (() => {
   }
   function wind(g, point = null) {
     const a = g.art;
-    if (g.town || g.result || a.held || a.wait > 0 || a.guard > 0 || g.h.dash > 0) return false;
+    if (g.town || g.result || a.held || a.assault || a.wait > 0 || a.guard > 0 || g.h.dash > 0) return false;
     if (a.valor < cost) {
       g.say("战意不足 · 普攻命中或架挡来积攒");
       return false;
@@ -253,6 +283,7 @@ const FrostFencing = (() => {
     const id = weapon(g.s),
       charge = amount(g),
       { x, z, angle } = g.h;
+    if (T.uses(id)) return T.shape(g, id, charge);
     if (B.ranged(id)) return B.shape(g, id, charge);
     const forward = id === 2 ? 2.26 : 0,
       r = id === 0 ? 0.88 + charge * 0.71 : id === 1 ? 3.41 + charge * 1.59 : 2.78 + charge * 1.22;
@@ -268,6 +299,7 @@ const FrostFencing = (() => {
   }
   function pose(g) {
     const a = g.art;
+    if (a.assault) return { ...g.h, cut: a.assault, cast: 0, combo: 2, swing: 0, angle: a.assault.angle };
     if (a.cut) return { ...g.h, cut: a.cut, cast: 0, combo: a.cut.combo, swing: 0, angle: a.cut.angle };
     if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) return g.h;
     return {
@@ -284,6 +316,7 @@ const FrostFencing = (() => {
     };
   }
   function covers(p, e) {
+    if (T.uses(p.id)) return T.covers(p, e);
     if (B.ranged(p.id)) return B.covers(p, e);
     if (p.id !== 0) return dist(p, e) <= p.r;
     const x = e.x - p.x,
@@ -312,6 +345,10 @@ const FrostFencing = (() => {
     g.emit("warArt", p);
     g.echo.full = p.charge >= 0.999 && H.equipped(g.s, 1) ? 2.8 : 0;
     const dmg = g.attributes.attack * style.power * (0.532 + 0.815 * p.charge) * strength(g.s, 0);
+    if (T.uses(p.id)) {
+      T.begin(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));
+      return true;
+    }
     if (B.ranged(p.id)) {
       B.unleash(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));
       return true;
@@ -407,6 +444,7 @@ const FrostFencing = (() => {
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
     if (!a.ice) a.barrier = 0;
     if (!g.town) {
+      T.step(g, dt);
       melee.step(g, dt);
       B.step(g, dt);
     }

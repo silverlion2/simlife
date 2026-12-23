@@ -206,7 +206,16 @@ const FrostPC = (() => {
                           ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
                           : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
-    el.querySelector("small").textContent = gap.toFixed(1) + " 米　·　" + detail + damaged;
+    const T = FrostTechniques,
+      id = FrostFencing.weapon(g.s);
+    let cue = "";
+    if (!t.shield && T.uses(id)) {
+      const edge = T.edge(g, t);
+      const wide = g.s.discipline.path[0] === 2;
+      const reach = id === T.pole ? T.reach : T.short + (wide ? 0.362 : 0);
+      if (edge <= reach) cue = id === T.pole ? (edge >= T.tip ? " · 戟尖 +22%" : " · 近身") : " · 刃距内";
+    }
+    el.querySelector("small").textContent = gap.toFixed(1) + " 米" + cue + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     el.classList.toggle("open", vulnerable);
     el.classList.toggle("threat", !!(threat || t.hunt || t.aim));

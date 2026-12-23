@@ -801,6 +801,8 @@ const FrostView = (() => {
         dragon = blueprint === "dragon",
         keeper = blueprint === "keeper",
         beacon = blueprint === "tower";
+      const pole = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pole;
+      const pair = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pair;
       const medal = blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
       const pet = foe?.creature,
@@ -906,7 +908,9 @@ const FrostView = (() => {
                       : beacon
                         ? frame.max.y * 0.462
                         : figure
-                          ? 1.336
+                          ? pole
+                            ? 1.579
+                            : 1.336
                           : frame.max.y * 0.35;
       const height =
         deep != null
@@ -934,9 +938,11 @@ const FrostView = (() => {
                         : beacon
                           ? frame.max.y + 2.494
                           : figure
-                            ? regalia.badges & 32 && !fitting && canvas.id === "mannequin"
-                              ? 3.96
-                              : 3.488
+                            ? pole
+                              ? 4.133
+                              : regalia.badges & 32 && !fitting && canvas.id === "mannequin"
+                                ? 3.96
+                                : 3.488
                             : Math.max(9.45, frame.max.y + 3.28);
       const h = height / 2,
         w = (h * canvas.width) / canvas.height;
@@ -987,7 +993,11 @@ const FrostView = (() => {
                             : beacon
                               ? -0.461
                               : figure
-                                ? -0.36
+                                ? pole
+                                  ? 0.13
+                                  : pair
+                                    ? -0.056
+                                    : -0.36
                                 : subject.rotation.y;
       const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");

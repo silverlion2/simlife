@@ -10,7 +10,7 @@ The wolves' coats, feather barbs, horn rings and hide grain are original procedu
 
 The 3072 × 2176 transparent atlas in `assets/frost/quarry.png` is rendered entirely from the original wolf, automaton, owl and crab models. `npm run build:frost:quarry` bakes 64 poses and checks the opaque bounds and coverage in each cell. The expedition and bounty screens use the same atlas.
 
-The 1824 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered from the game's twelve 3D fittings. Run `npm run build:frost:items` to regenerate the 532 thumbnails for the five weapons and three designs per other slot, four base tiers, seven additional dye schemes and three tidal colors. The workbench uses Playwright and the same WebGL equipment meshes as the player. Socket contents and upgrade markers are drawn separately.
+The 1920 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered from the game's twelve 3D fittings. Run `npm run build:frost:items` to regenerate the 560 thumbnails for the seven weapons and three designs per other slot, four base tiers, seven additional dye schemes and three tidal colors. The workbench uses Playwright and the same WebGL equipment meshes as the player. Socket contents and upgrade markers are drawn separately.
 
 The software WebGL fallback can display `assets/frost/harbor-dusk.webp` (5353 × 2700), an orthographic lighting pass generated from the actual starting harbor by `npm run build:frost:harbor`. The generated `js/frost/harbor-pass.js` includes its projection, layout signature and water sampling mask. Regenerate both after changing the starting harbor geometry, its lights, or the glint sampler.
 

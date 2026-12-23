@@ -312,6 +312,10 @@ test("legitimate campaign progress unlocks the dragon, the lighthouse and a pers
     },
     () => 0.93,
   );
+  // Pin the melee variant. The campaign may now end with a ranged loot drop,
+  // whose smaller wave starts at the projectile's destination.
+  const A = require("../../js/frost/arsenal");
+  if (A.profile(run.s.equip[0]).skin !== 2) assert(A.refit(run, 0, 2, 1));
   assert(run.enter(3));
   const enemy = run.enemies[0];
   enemy.z = run.h.z - 3;

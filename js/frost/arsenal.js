@@ -20,7 +20,7 @@ const FrostArsenal = (() => {
     "胫甲",
   ];
   const names = [
-    ["长剑", "战斧", "重锤", "长弓", "星杖"],
+    ["长剑", "战斧", "重锤", "长弓", "星杖", "战戟", "双刃"],
     ["骑士胸甲", "狮纹重铠", "巡林锁甲"],
     ["嵌石戒", "三环戒", "鹰首戒"],
     ["尖头靴", "钢趾靴", "飞翼靴"],
@@ -72,6 +72,20 @@ const FrostArsenal = (() => {
       delay: 1.204,
       force: 0.931,
       detail: "追踪 10.45 米内的目标，第三发引爆星雷，受意志和雷伤加成。",
+    },
+    {
+      name: "战戟",
+      damage: 1.061,
+      delay: 1.243,
+      force: 1.24,
+      detail: "长柄 · 锁定 4.13 米。2.81 米以外用戟尖命中，伤害再加 22%，破防力再加 50%。",
+    },
+    {
+      name: "双刃",
+      damage: 0.793,
+      delay: 0.802,
+      force: 0.77,
+      detail: "左右交替 · 锁定 2.35 米。第三击分两次命中，身法每点提供 0.1% 额外暴击率。",
     },
   ];
   const relics = [
@@ -267,8 +281,8 @@ const FrostArsenal = (() => {
       ...g.imprint,
     };
   }
-  // Each finish occupies two rows. The final two cells are the ranged forms.
-  const portraits = { columns: 19, rows: (dyes.length + 6) * 2 };
+  // Each finish occupies two rows. Extra weapon forms follow the 36 standard fittings.
+  const portraits = { columns: 20, rows: (dyes.length + 6) * 2 };
   /** @param {{crest:number,style:number}|null} [tide] */
   function portrait(piece, tide = null) {
     const m = piece.imprint;
@@ -496,6 +510,7 @@ const FrostArsenal = (() => {
     if (weapon === weapons[1]) m.fury += 22;
     if (weapon === weapons[3]) m.steel += dex * 0.62;
     if (weapon === weapons[4]) m.pierce += 7;
+    if (weapon === weapons[6]) m.crit += dex * 0.1;
     const resistances = [0, m.resFire, m.resIce, m.resStorm].map((v, i) =>
       i ? Math.min(75, m.resist + v) : 0,
     );
@@ -724,9 +739,10 @@ const FrostArsenal = (() => {
     let n =
       (1 - effective * 0.01) *
       (1 + (m[schoolBonus[school]] + (spell || (source === "star" && school > 0) ? m.magic : 0)) * 0.01);
-    if (source === "art" || source === "returnCut" || source === "riposte") n *= stat.weapon.damage;
-    if (["blade", "arrow", "spark", "splash"].includes(source))
-      n *= stat.weapon.damage * (combo ? 1 + m.combo * 0.01 : 1);
+    if (source === "art" || source === "returnCut" || source === "riposte" || source === "flurry")
+      n *= stat.weapon.damage;
+    if (["blade", "arrow", "spark", "splash", "cross"].includes(source))
+      n *= stat.weapon.damage * (combo || source === "cross" ? 1 + m.combo * 0.01 : 1);
     if (["salvo", "gravity", "collapse"].includes(source)) n *= stat.weapon.damage;
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
@@ -758,6 +774,9 @@ const FrostArsenal = (() => {
     return {
       min: Math.round(n * 0.92),
       max: Math.round(n * 1.08),
+      ...(stat.weapon.name === weapons[5].name
+        ? { tipMin: Math.round(n * 0.92 * 1.22), tipMax: Math.round(n * 1.08 * 1.22) }
+        : {}),
       finisher: Math.round(finisher),
       step,
       dps: Math.round(((2 * n + finisher) * res) / (3 * step)),

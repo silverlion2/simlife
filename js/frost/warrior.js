@@ -2076,6 +2076,8 @@ Art.warrior = (() => {
       else if (held.skin === 2) Art.attire.hammer(item, held);
       else if (held.skin === 3) Art.longarms.bow(item, held, stand === 0);
       else if (held.skin === 4) Art.longarms.staff(item, held);
+      else if (held.skin === 5) Art.polearms.halberd(item, held);
+      else if (held.skin === 6) Art.polearms.twins(item, held, stand === 0);
       else {
         blade(item, held);
         Art.attire.socketMarks(item, held, 0, 0.471, 0.076);
@@ -2290,9 +2292,20 @@ Art.warrior = (() => {
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
-    const longarms = hero && kit[0].skin >= 3 ? Art.longarms.rig(upper, arms, kit[0], studio) : null;
+    const longarms =
+      !hero || kit[0].skin < 3
+        ? null
+        : kit[0].skin < 5
+          ? Art.longarms.rig(upper, arms, kit[0], studio)
+          : Art.polearms.rig(upper, arms, kit[0], studio);
     if (!hero) Art.plates.soldier(actor, upper, arms, p);
-    const updateMesh = Art.articulate(actor, studio);
+    // Paired grips remain rigid relative to the chest on recoil.
+    p.pole = hero && kit[0].skin === 5;
+    const updateMesh = Art.articulate(
+      actor,
+      studio,
+      p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
+    );
     // Raise each weapon in the studio so wide swings fit in the portrait.
     const salutes = studio
       ? [-1, 1].map((side) =>
@@ -2409,7 +2422,7 @@ Art.warrior = (() => {
         run,
         dash + thrust * (heavy ? 0.514 : 0.21) + Math.min(0.67, (unit.reaction?.life || 0) * 3),
       );
-      if (unit.castTime > 0 && !unit.fall) {
+      if (unit.castTime > 0 && !unit.fall && !p.pole) {
         const u = unit.castTime / unit.castLength;
         const q = Math.min(1, u * 3, (1 - u) * 6);
         upper.rotation.y += 0.582 * q;

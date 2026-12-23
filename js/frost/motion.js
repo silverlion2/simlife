@@ -78,10 +78,12 @@ Art.motion = (() => {
       const d = j ? 1 : -1,
         { thigh, shin } = legs[j],
         arm = arms[j];
-      arm.upper.rotation.z += d * (k * 0.359 + buckle * 0.18);
-      arm.upper.rotation.x += along * 0.253 + twist * d * 0.298 + buckle * 0.42;
-      arm.lower.rotation.x += k * 0.335 + buckle * 0.43;
-      arm.weapon.rotation.z += d * 0.137 * k;
+      if (!p.pole) {
+        arm.upper.rotation.z += d * (k * 0.359 + buckle * 0.18);
+        arm.upper.rotation.x += along * 0.253 + twist * d * 0.298 + buckle * 0.42;
+        arm.lower.rotation.x += k * 0.335 + buckle * 0.43;
+        arm.weapon.rotation.z += d * 0.137 * k;
+      }
       thigh.rotation.x -= k * (0.111 + d * 0.113) + buckle * 0.391;
       shin.rotation.x += k * (0.194 + d * 0.153) + buckle * 0.54;
     }
@@ -107,6 +109,7 @@ Art.motion = (() => {
       l.thigh.rotation.x -= collapse * (i ? 0.973 : 0.48) - (backwards ? -0.56 : 0.46) * fall;
       l.shin.rotation.x += collapse * (i ? 1.73 : 0.891) - fall * (i ? 0.79 : 0.41);
       l.thigh.rotation.z += side * (0.29 * fall + 0.095 * collapse);
+      if (p.pole) return;
       const arm = arms[i];
       arm.upper.rotation.z += side * (0.816 * collapse - 0.579 * fall);
       arm.upper.rotation.x += collapse * 0.4 + restOnGround;

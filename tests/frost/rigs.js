@@ -205,11 +205,28 @@ async function render() {
     });
   }
   const items = Frost.initial(0).equip;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < FrostArsenal.names[0].length; i++) {
     const gear = items.map((item, j) => FrostArsenal.styled(item, j === 0 ? i : (i + j) % 3, (j + i) % 8));
     const knight = Art.warrior(-1, -1, gear, true);
     take("knight " + i, knight);
     draw();
+    if (FrostTechniques.uses(i)) {
+      for (let combo = 0; combo <= 2; combo++) {
+        const cut = FrostTechniques.timeline(i, combo, 0.41);
+        for (const part of cut.parts)
+          for (const k of [-1, 0, 1]) {
+            cut.age = part.wind + k * part.half;
+            knight.userData.pose({ ...unit, cut, combo }, 0.45);
+            knight.updateMatrixWorld(true);
+            knight.traverse((o) => {
+              const a = o.geometry?.attributes;
+              if (a?.finish)
+                ensure(a.position.array.every(Number.isFinite), "Invalid wrist during " + i + "/" + combo);
+            });
+            draw();
+          }
+      }
+    }
     Art.release(knight);
   }
   for (let zone = 0; zone < 3; zone++) {

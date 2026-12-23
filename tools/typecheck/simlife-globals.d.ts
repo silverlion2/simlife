@@ -35,3 +35,4 @@ declare var FrostChase: typeof import("../../js/frost/chase");
 declare var FrostHeritage: typeof import("../../js/frost/heritage");
 declare var FrostConvoy: typeof import("../../js/frost/convoy");
 declare var FrostWreck: typeof import("../../js/frost/wreck");
+declare var FrostTechniques: typeof import("../../js/frost/techniques");

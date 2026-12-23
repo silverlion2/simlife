@@ -52,7 +52,7 @@ FrostFX.blades = (() => {
     const s = new Strokes(),
       c = f.color;
     if (p.id === 3) FrostFX.volley.fan(v, p, f);
-    else if (!p.id) {
+    else if (!p.id || p.id === FrostTechniques.pole) {
       for (const d of [-1, 1]) {
         s.band(1, [[-1, c, 0.05], [-0.55, c, 0.038], [-0.12, c, 0.211], ...thin(c, 1.42)], (u, w) => [
           d * (1 + w),
@@ -72,7 +72,7 @@ FrostFX.blades = (() => {
         if (!m.visible) return;
         const b = D.shape(g);
         m.position.set(b.x, 0.092, b.z);
-        m.scale.set(b.r, 1, b.id ? b.r : b.length);
+        m.scale.set(b.r, 1, b.id && b.id !== FrostTechniques.pole ? b.r : b.length);
         m.rotation.y = b.angle + (b.id === 1 ? 0.56 * b.charge : 0);
         m.material.opacity = 0.4 + 0.54 * b.charge;
       });
@@ -450,6 +450,119 @@ FrostFX.blades = (() => {
       m.material.opacity = Math.min(1, a.ice * 2) * 0.701;
     });
   }
+  // Twin blades leave separate warm and cold afterimages. A two-hand
+  // thrust draws a spear of light *along* the path, instead of describing
+  // a fictitious fan. Use animation time so hit stop freezes the light too.
+  function technique(v, c) {
+    const T = FrostTechniques,
+      a = v.game.art,
+      h = v.game.h;
+    const twin = c.id === T.pair;
+    for (const [i, p] of c.parts.entries()) {
+      const lunge = p.mode === "couch",
+        straight = lunge || p.mode === "jab";
+      const tint = twin && p.hand > 0 ? cyan : gold,
+        glow = tint === cyan ? 0x2374f0 : ember;
+      const stroke = new Strokes(),
+        rows = v.quality === "fast" ? 22 : 36;
+      const silk = straight
+        ? [
+            [-1, glow, 0],
+            [-0.53, tint, 0.21],
+            [-0.446, pearl, 0.72],
+            [-0.351, tint, 0.17],
+            [-0.084, tint, 0.725],
+            [0, pearl, 1],
+            [0.093, tint, 0.926],
+            [0.311, glow, 0.35],
+            [0.446, pearl, 0.673],
+            [0.508, tint, 0.169],
+            [1, glow, 0],
+          ]
+        : [
+            [0.422, glow, 0],
+            [0.687, glow, 0.171],
+            [0.824, tint, 0.377],
+            [0.897, tint, 0.918],
+            [0.922, pearl, 1],
+            [0.947, tint, 0.628],
+            [0.973, glow, 0.101],
+            [1, pearl, 0.946],
+            [1.018, tint, 0.413],
+            [1.078, glow, 0],
+          ];
+      stroke.band(rows, silk, () => [0, 0, 0]);
+      const mesh = stroke.mesh();
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.rotation.y = c.angle;
+      const { position: pos, color: rgba } = mesh.geometry.attributes;
+      const start = lunge ? 0.048 : p.wind - p.half,
+        end = p.wind + p.half;
+      const lag = lunge ? 0.173 : twin ? 0.117 : 0.143;
+      v.timed(mesh, c.life + 0.214, () => {
+        mesh.visible = (c.special ? a.assault : a.cut) === c && c.age >= start && c.age < end + lag;
+        if (!mesh.visible) return;
+        mesh.position.set(c.special ? c.x : h.x, 0, c.special ? c.z : h.z);
+        const tip = Math.min(c.age, end),
+          tail = Math.max(start, c.age - lag);
+        const fading = Math.max(0, 1 - (c.age - tip) / lag);
+        for (let j = 0; j <= rows; j++) {
+          const t = j / rows,
+            age = tail + (tip - tail) * t;
+          const s = T.sample(c, i, age);
+          const head = lunge
+            ? Math.min(c.length, 1.231 + 2.719 * T.extend(age) + T.advance(c, age))
+            : 1.561 + 2.849 * (s.phase * 0.5 + 0.5);
+          const ring = Math.sin(pi * t);
+          const fade =
+            fading *
+            (0.153 + 0.847 * t) *
+            Math.min(1, 6 * t) *
+            (straight ? 1 : 1 - 0.681 * Math.abs(s.phase) ** 5);
+          const reach = p.reach / (c.blade + (twin ? 0.829 : 0.679));
+          for (let k = 0; k < silk.length; k++) {
+            const n = j * silk.length + k,
+              [radius, , alpha] = silk[k];
+            if (straight) {
+              const w = radius * (lunge ? 0.784 : 0.521) * Math.sqrt(ring);
+              const spin = t * 1.841 + age * 18;
+              const x = s.x * (lunge ? 0.535 : 0.681) + w * Math.cos(spin);
+              pos.setXYZ(n, x, s.y + w * Math.sin(spin), head);
+            } else {
+              const r = radius * (1 + (reach - 1) * Math.min(1, Math.max(0, (radius - 0.53) / 0.47)));
+              const ripple = radius > 0.963 ? 0.049 * Math.sin(s.phase * 13.8 + p.hand * 1.97) : 0;
+              pos.setXYZ(n, s.x * r, Math.max(0.081, 1.29 + (s.y - 1.29) * r + ripple), s.z * r);
+            }
+            rgba.setW(n, alpha * fade);
+          }
+        }
+        pos.needsUpdate = rgba.needsUpdate = true;
+      });
+    }
+  }
+  function tipSpark(v, p) {
+    const s = new Strokes();
+    for (let i = 0; i < 7; i++) {
+      const turn = (tau * i) / 7;
+      const r = 0.49 + 0.432 * (i % 2);
+      s.ribbon(
+        [
+          [0, 0, -0.261, 0.066],
+          [0.116 * Math.cos(turn), 0.137 * Math.sin(turn), 0.193, 0.121],
+          [r * Math.cos(turn), r * Math.sin(turn), i % 2 ? 0.652 : 1.293, 0.001],
+        ],
+        gold,
+        0.881,
+      );
+    }
+    show(v, s, p.x, 1.13, p.z, 0.223, (m, u) => {
+      m.rotation.y = p.angle;
+      m.scale.setScalar(0.191 + 0.977 * ease(u));
+      m.material.opacity = (1 - u) ** 1.57;
+    });
+    v.sparks(p, gold, 7);
+  }
   // A time strip sampled in actor space. The head follows the same wrist
   // and blade as the skeletal pose, including a left-handed return cut.
   // Older samples retreat along the edge and lose incandescence.
@@ -508,8 +621,12 @@ FrostFX.blades = (() => {
   }
   function event(v, type, p) {
     switch (type) {
+      case "technique":
+        return technique(v, p);
+      case "halberdTip":
+        return tipSpark(v, p);
       case "backswing":
-        return slash(v, p);
+        return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);
       case "guard":

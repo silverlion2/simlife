@@ -599,5 +599,10 @@ Art.longarms = (() => {
     main.lower.quaternion.slerp(foreRest, 1 - b);
     main.weapon.quaternion.slerp(restingBlade, 1 - b);
   }
-  return { bow, staff, rig, cut };
+  function grasp(arm, chest, dest, guide, point, local) {
+    reach(arm, chest, dest, guide);
+    point.copy(grip);
+    local.copy(hand);
+  }
+  return { bow, staff, rig, cut, grasp };
 })();

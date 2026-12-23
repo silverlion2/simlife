@@ -54,7 +54,19 @@ const FrostImpact = (() => {
     e.dents = damage + 1;
     return part;
   }
-  function blow(g, e, origin, source, n, crit = false, school = 0, force = 1, stroke = -1, star = -1) {
+  function blow(
+    g,
+    e,
+    origin,
+    source,
+    n,
+    crit = false,
+    school = 0,
+    force = 1,
+    stroke = -1,
+    star = -1,
+    pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+  ) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
     const dx = e.x - origin.x,
@@ -63,16 +75,21 @@ const FrostImpact = (() => {
       Math.abs(dx) + Math.abs(dz) < 0.01 ? (defender ? g.h.angle + Math.PI : g.h.angle) : Math.atan2(dx, dz);
     const boss = e.kind === 2;
     const lethal = e.hp <= 0;
-    const special =
-      star >= 0 ||
-      source === "art" ||
-      source === "riposte" ||
-      source === "salvo" ||
-      source === "collapse" ||
-      source === "meteor" ||
-      source === "broadside" ||
-      source === "beastClaw" ||
-      combo === 2;
+    // Alternate shoulders on a cross cut or flurry. Early edges pull
+    // across the body so their own recoil cannot push the target out
+    // of the next edge. The last pass carries the full outward shove.
+    const returning = pass && !pass.last;
+    const special = pass
+      ? !!pass.last
+      : star >= 0 ||
+        source === "art" ||
+        source === "riposte" ||
+        source === "salvo" ||
+        source === "collapse" ||
+        source === "meteor" ||
+        source === "broadside" ||
+        source === "beastClaw" ||
+        combo === 2;
     const muted =
       source.endsWith("Gate") ||
       source.startsWith("soul") ||
@@ -85,10 +102,13 @@ const FrostImpact = (() => {
       source === "sigil" ||
       source === "scorch";
     const weight =
-      (special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) + (crit ? 0.29 : 0);
+      (returning ? 0.921 : special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) +
+      (crit ? 0.29 : 0);
     const strength = cap(weight * (lethal ? 1.12 : 1), 0.24, 1.64);
     let broken = false;
-    if (force > 0 && !defender && !lethal && !e.shield && !e.anchor && !(e.breach > 0)) {
+    const solid = force > 0 && !defender && !lethal && !e.shield && !e.anchor;
+    const canPush = solid && !boss && !(e.deep >= 2);
+    if (solid && !(e.breach > 0)) {
       const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
       e.strain = Math.min(limit(e), (e.strain || 0) + amount);
       e.strainDelay = 1.25;
@@ -104,16 +124,18 @@ const FrostImpact = (() => {
         }
         g.breaks++;
       }
-      if (!boss && !(e.deep >= 2) && (!e.hunt || broken)) {
-        // A short shove decays to zero in about a fifth of a second. It
-        // slides along hard edges using the exact player collision solver.
-        const kick =
-          (broken ? 6.6 : special ? 3.81 : crit ? 2.24 : combo >= 0 ? 1.12 : 0.54) / (e.elite ? 1.42 : 1);
-        e.knockX = Math.sin(direction) * kick;
-        e.knockZ = Math.cos(direction) * kick;
-      }
     }
-    const sign = combo === 1 ? -1 : combo === 0 ? 1 : Math.cos(direction) > 0 ? 1 : -1;
+    if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
+      // A short shove decays to zero in about a fifth of a second. It
+      // slides along hard edges using the exact player collision solver.
+      const kick =
+        (broken ? 6.6 : special ? 3.81 : crit ? 2.24 : combo >= 0 ? 1.12 : 0.54) / (e.elite ? 1.42 : 1);
+      const theta = returning ? direction - pass.hand * 1.61 : direction;
+      const speed = returning ? Math.min(1.32, kick) : kick;
+      e.knockX = Math.sin(theta) * speed;
+      e.knockZ = Math.cos(theta) * speed;
+    }
+    const sign = pass ? -pass.hand : combo === 1 ? -1 : combo === 0 ? 1 : Math.cos(direction) > 0 ? 1 : -1;
     const hit = {
       x: e.x,
       z: e.z,
@@ -168,7 +190,14 @@ const FrostImpact = (() => {
     };
     if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
     // A small tick cannot erase the longer motion of a recent heavy blow.
-    if (lethal || broken || !e.reaction || e.reaction.life <= 0.12 || e.reaction.hit.force <= strength) {
+    if (
+      lethal ||
+      broken ||
+      !e.reaction ||
+      e.reaction.life <= 0.12 ||
+      e.reaction.hit.force <= strength ||
+      (pass && !e.reaction.hit.broken)
+    ) {
       const span = broken ? 0.43 : special ? 0.316 : crit ? 0.258 : muted ? 0.143 : 0.213;
       e.reaction = { hit, life: span, span };
     }

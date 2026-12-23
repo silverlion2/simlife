@@ -104,7 +104,7 @@ const FrostArmory = (() => {
     const name = A.names[slot][m.skin];
     return `<div class="locker">
       <div>${info(part, false, g.s.tide)}
-        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", A.profile(preview[0]).skin >= 3 ? "试射武器" : "试挥武器")}</div>
+        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
       </div>
       <div class="alter">
         <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}</h3>
@@ -196,10 +196,26 @@ const FrostArmory = (() => {
      <div class="traits-body">
      ${statsGroup("普攻与法术", [
        ["普攻伤害", sample.min + "–" + sample.max],
-       ["第三击", sample.finisher],
+       [FrostFencing.weapon(s) === 6 ? "第三击合计" : "第三击", sample.finisher],
+       ...(FrostFencing.weapon(s) === 5
+         ? [
+             ["戟尖伤害", sample.tipMin + "–" + sample.tipMax],
+             ["戟尖破防力", mult(a.weapon.force * 1.5 * (1 + m.force * 0.01))],
+           ]
+         : []),
+       ...(FrostFencing.weapon(s) === 6
+         ? [
+             ["交叉 · 第一刀", Math.round(sample.finisher * 0.475)],
+             ["交叉 · 第二刀", Math.round(sample.finisher * 0.525)],
+           ]
+         : []),
        ["攻击间隔", trim(sample.step) + " 秒"],
        ["普攻属性", FrostFencing.weapon(s) === 4 ? "雷霆" : "物理"],
-       ["锁定距离", (FrostBallistics.reach(FrostFencing.weapon(s)) || 2.85) + " 米"],
+       [
+         "锁定距离",
+         (FrostBallistics.reach(FrostFencing.weapon(s)) || FrostTechniques.lock(FrostFencing.weapon(s))) +
+           " 米",
+       ],
        ["暴击伤害", mult(a.critDamage)],
        ["物理加成", bonus(m.steel)],
        ["法术加成", bonus(m.magic)],

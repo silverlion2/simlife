@@ -39,6 +39,7 @@ async function bake() {
       "smith",
       "attire",
       "archer",
+      "polearms",
       "bestiary",
       "coast",
       "warrior",

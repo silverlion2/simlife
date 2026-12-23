@@ -412,20 +412,48 @@
         break;
       case "backswing":
         music?.strike(0);
+        if (p.id === 6) {
+          note(p.parts[0].hand < 0 ? 736 : 621, 137, p.wind + 0.061, "triangle", 0.062);
+          if (p.parts.length > 1) note(866, 116, 0.154, "triangle", 0.081, p.parts[1].wind - p.wind);
+          break;
+        }
         note(
-          [395, 281, 133][p.id],
+          p.id === 5 ? (p.combo === 0 ? 529 : 183) : [395, 281, 133][p.id],
           p.overhead ? 37 : 62,
           p.wind + 0.117,
           "triangle",
           p.overhead ? 0.116 : 0.067,
         );
         break;
+      case "techPass":
+        if (p.c.id === 6) {
+          const last = p.i === p.c.parts.length - 1;
+          music?.strike(0);
+          note(
+            (p.p.hand < 0 ? 731 : 592) + p.i * 68,
+            last ? 44 : 163,
+            last ? 0.233 : 0.158,
+            "triangle",
+            last ? 0.105 : 0.047,
+          );
+        } else {
+          music?.strike(2);
+          note(224, 41, 0.358, "triangle", 0.129);
+          note(151, 55, 0.414, "sine", 0.14, 0.036);
+        }
+        break;
+      case "halberdTip":
+        if (!p.part) {
+          note(1840, 1591, 0.215, "sine", 0.054);
+          note(3040, 2826, 0.144, "sine", 0.034, 0.012);
+        }
+        break;
       case "drawSteel":
-        if (p.id >= 3) music?.strike(p.id === 3 ? 8 : 10);
+        if (FrostBallistics.ranged(p.id)) music?.strike(p.id === 3 ? 8 : 10);
         note(107, p.id === 4 ? 612 : 345, D.forms[p.id].wind * 0.741, "sine", 0.061);
         break;
       case "warArt":
-        if (p.id >= 3) break;
+        if (FrostBallistics.ranged(p.id) || FrostTechniques.uses(p.id)) break;
         music?.strike(p.id === 2 ? 2 : 0);
         note([823, 436, 165][p.id], 54, 0.291, "triangle", 0.106);
         note(114, 34, 0.479, "sine", 0.133, 0.037);
@@ -2503,7 +2531,8 @@
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
   }
   function cast(i) {
-    if (!screen && !view.build) game.use(i, i === 0 && D.weapon(s) >= 3 ? cursorPoint() : null);
+    if (!screen && !view.build)
+      game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? cursorPoint() : null);
   }
   function escape() {
     if (game.result) return;

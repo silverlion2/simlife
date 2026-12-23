@@ -229,7 +229,7 @@ test("swapping plans across both full containers never changes the holdings", ()
   round(s);
 });
 
-test("all 532 inventory portraits reference their own slot, shape and finish inside the baked sheet", () => {
+test("all 560 inventory portraits reference their own slot, shape and finish inside the baked sheet", () => {
   const fs = require("node:fs"),
     path = require("node:path");
   const image = fs.readFileSync(path.join(__dirname, "../../assets/frost/fittings.png"));
@@ -255,6 +255,6 @@ test("all 532 inventory portraits reference their own slot, shape and finish ins
         assert.equal(A.portrait(item, { style: 2, crest: 3 }), A.portrait(item));
       }
     }
-  assert.equal(cells.size, 532);
+  assert.equal(cells.size, 560);
   assert.equal(cells.size, rows * columns);
 });

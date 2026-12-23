@@ -1165,16 +1165,16 @@
   }
 }
 
-/* The primary slot has five classes. Keep all of them above the preview
+/* The primary slot has seven classes. Keep all of them above the preview
    changes and confirm row on 1366×768 desktop monitors. */
 .shapes:has(> button:nth-child(5)) {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 .shapes:has(> button:nth-child(5)) button {
-  grid-column: span 2;
-}
-.shapes:has(> button:nth-child(5)) button:nth-child(n + 4) {
   grid-column: span 3;
+}
+.shapes:has(> button:nth-child(5)) button:nth-child(n + 5) {
+  grid-column: span 4;
 }
 .skill i.miniature {
   display: block;

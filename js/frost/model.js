@@ -10,6 +10,7 @@ const Frost = (() => {
   const bastion = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const techniques = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
@@ -1150,6 +1151,7 @@ const Frost = (() => {
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
       if (this.wreck) return wreck.inside(x, z);
+      if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
       if (this.siege) return Math.abs(x) <= bastion.limit.x && Math.abs(z) <= bastion.limit.z;
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
@@ -1191,7 +1193,11 @@ const Frost = (() => {
         melee.interrupt(this);
         this.art.volley.draw = null;
         this.art.guard = 0;
-      } else if (i < 4 && (this.art.held || this.art.guard > 0 || this.art.released > 0.242)) return;
+      } else if (
+        i < 4 &&
+        (this.art.held || this.art.assault || this.art.guard > 0 || this.art.released > 0.242)
+      )
+        return;
       const path = this.s.discipline.path;
       const cost = fleet.boon(this, 2) ? Math.ceil(skill.cost / 2) : skill.cost;
       if (h.mp < cost) {
@@ -1212,8 +1218,8 @@ const Frost = (() => {
       const reach = firing
         ? shots.reach(id)
         : this.zone === 3 || ((this.siege || this.wreck) && enemy?.kind === 2)
-          ? 3.86
-          : 2.85;
+          ? techniques.lock(id) + 1.01
+          : techniques.lock(id);
       if (
         i === 0 &&
         enemy &&
@@ -1297,7 +1303,15 @@ const Frost = (() => {
         }
       }
     }
-    hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h), impulse = 1, stroke = -1) {
+    hit(
+      e,
+      amount,
+      source = "direct",
+      origin = /** @type {Position} */ (this.h),
+      impulse = 1,
+      stroke = -1,
+      pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+    ) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
       const seal = heritage.sourceIndex(source);
@@ -1356,6 +1370,8 @@ const Frost = (() => {
             (1 + stats.m.force * 0.01) *
             (source === "blade" ||
             source === "art" ||
+            source === "cross" ||
+            source === "flurry" ||
             shots.basic(source) ||
             source === "salvo" ||
             source === "collapse"
@@ -1373,6 +1389,7 @@ const Frost = (() => {
         strain + (pulse?.id === 0 ? 2.4 : 0),
         stroke,
         pulse?.id ?? -1,
+        pass,
       );
       if (contact.part !== null) this.tally.chips++;
       if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
@@ -1854,8 +1871,8 @@ const Frost = (() => {
               ? range
                 ? range - 0.2
                 : this.zone === 3 || ((this.siege || this.wreck) && this.lock.kind === 2)
-                  ? 3.65
-                  : 2.6
+                  ? techniques.lock(fencing.weapon(this.s)) + 0.8
+                  : techniques.lock(fencing.weapon(this.s)) - 0.25
               : 0.18)
           ) {
             if (this.lock) this.use(0);
@@ -1865,7 +1882,7 @@ const Frost = (() => {
             z = this.target.z - h.z;
           }
         }
-        if (this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
+        if (this.art.assault || this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
         if (x || z) {
           const cut = this.art.cut;
           const active = cut && cut.age < cut.wind + cut.half;
@@ -1886,6 +1903,7 @@ const Frost = (() => {
         h.dash <= 0 &&
         h.swing <= 0 &&
         !this.art.held &&
+        !this.art.assault &&
         !this.art.guard &&
         !this.art.released
       ) {

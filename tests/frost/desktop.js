@@ -125,7 +125,8 @@ async function play() {
     };
     await page.goto(origin);
     await ready();
-    const marksman = () => require("./marksman").marksman({ page, ready, enter, press, save, check });
+    const marksman = (closeRange = false) =>
+      require("./marksman").marksman({ page, ready, enter, press, save, check }, closeRange);
     const camera = () => require("./camera").camera({ page, dir, ready, press, enter, save, errors, check });
     const patrol = () => require("./patrol").patrol({ page, dir, ready, press, enter, save, errors, check });
     const stars = () => require("./stars").stars({ page, ready, enter, save, errors, check, loc });
@@ -143,6 +144,7 @@ async function play() {
     if (process.argv.includes("--stars")) return await stars();
     if (process.argv.includes("--watch")) return await patrol();
     if (process.argv.includes("--camera")) return await camera();
+    if (process.argv.includes("--techniques")) return await marksman(true);
     if (process.argv.includes("--marksman")) return await marksman();
     if (process.argv.includes("--street"))
       return await require("./street").street({ page, dir, ready, press, save, errors });
@@ -369,6 +371,7 @@ async function play() {
     console.log("PASS voyage atlas, nine rooms, supply usage, independent idle income and reload");
     await require("./street").street({ page, dir, ready, press, save, errors });
     await marksman();
+    await marksman(true);
     await camera();
     await patrol();
     await stars();

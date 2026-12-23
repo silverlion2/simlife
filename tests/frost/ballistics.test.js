@@ -34,8 +34,8 @@ function line(all) {
 const hits = (events) => events.filter(([n]) => n === "hit").map((x) => x[1]);
 test("ranged shapes extend only the primary slot. Named kits retain both modes in existing saves", () => {
   const { g, s } = make(3, -1);
-  assert.equal(A.weapons.length, 5);
-  assert(!A.refit(g, 0, 5, 1));
+  assert.equal(A.weapons.length, 7);
+  assert(!A.refit(g, 0, 7, 1));
   assert(!A.refit(g, 1, 3, 1));
   assert(!A.refit(g, 9, 4, 1));
   assert(K.save(g, 0, "猎弓"));

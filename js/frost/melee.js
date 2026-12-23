@@ -4,6 +4,7 @@
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
+  const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
   const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
   const halfArc = Math.acos(-0.18);
@@ -11,6 +12,7 @@ const FrostMelee = (() => {
   const follow = [0.228, 0.269, 0.294];
   const lengths = [1.633, 1.667, 1.581];
   function timeline(id, combo, cooldown = 1, wide = false) {
+    if (T.uses(id)) return T.timeline(id, combo, cooldown, wide);
     // Haste shortens the preparation and recovery together. The active
     // interval still fits entirely inside even a fully hastened attack.
     const overhead = combo === 2;
@@ -49,6 +51,7 @@ const FrostMelee = (() => {
     return cut;
   }
   function interrupt(g) {
+    T.cancel(g);
     const c = g.art.cut;
     if (!c) return;
     if (!c.crossed && !c.taken.size) g.combo = 0;
@@ -89,13 +92,22 @@ const FrostMelee = (() => {
     const y = 1.324 + Math.sin(tilt) * (drop ? 1.86 : 1.64) - dip + 0.593 * clear;
     return { blend, phase, arc, yaw, tilt, turn, dip, shift: drive, drop, x, y, z, clear };
   }
-  function strike(g, c, e) {
+  function strike(g, c, e, ratio = 1, force = 1, second = false, pass = /** @type {{hand:number,last:boolean}|null} */ (null)) {
     const h = g.h,
       stat = g.attributes;
     c.taken.add(e);
-    h.mp = Math.min(100, h.mp + 6 + stat.m.drain);
+    if (!second) h.mp = Math.min(100, h.mp + 6 + stat.m.drain);
     const execute = c.branch === 3 && (e.hp / e.max < 0.35 || e.breach > 0);
-    g.hit(e, c.power * (execute ? 1.4 : 1), "blade", h);
+    g.hit(
+      e,
+      c.power * ratio * (execute ? 1.4 : 1),
+      second ? "cross" : "blade",
+      h,
+      force * (c.id === T.pair ? ratio : 1),
+      second ? 1 : -1,
+      pass,
+    );
+    if (second) return;
     if (execute) g.heal(Math.ceil(stat.hp * 0.02));
     if (e.stun > 0 && g.canShatter) {
       g.canShatter = false;
@@ -109,7 +121,8 @@ const FrostMelee = (() => {
       from = c.age;
     c.age += dt;
     if (c.age < c.wind + c.half) h.angle = c.angle;
-    if (from < c.wind + c.half && c.age >= c.wind - c.half) {
+    if (T.uses(c.id)) T.basic(g, c, from, strike);
+    else if (from < c.wind + c.half && c.age >= c.wind - c.half) {
       const reach = c.wide ? 3.6 : 3.15;
       const over = c.overhead && !c.wide;
       const hit = [];
@@ -135,7 +148,7 @@ const FrostMelee = (() => {
     }
     if (!c.crossed && c.age + 1e-8 >= c.wind) {
       c.crossed = true;
-      if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: 3.6, angle: c.angle });
+      if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: c.parts?.[0].reach ?? 3.6, angle: c.angle });
       const tide = g.s.tide;
       if (c.overhead && tide.crest) {
         const radius = 4.8 + tide.crest * 0.55;
