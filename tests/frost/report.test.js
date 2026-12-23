@@ -91,8 +91,15 @@ test("combat support counts actual shield refreshes and deposits, excluding town
   assert.equal(g.support.glass, before);
   g.finish(false);
   const done = structuredClone(g.support);
+  const receipt = structuredClone(g.summary);
+  const glass = s.tide.glass;
+  const online = g.online.glass;
+  g.setRoute(3);
   g.advance(s.time + 30000);
+  assert(s.tide.glass > glass);
+  assert.equal(g.online.glass - online, s.tide.glass - glass);
   assert.deepEqual(g.support, done);
+  assert.deepEqual(g.summary, receipt);
   g.home();
   assert.equal(runCount(g.support), 0);
   assert.equal(g.support.wards, 0);

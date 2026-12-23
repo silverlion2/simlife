@@ -279,3 +279,9 @@
 
 - `tests/frost/rigs.js` compares hits on three display levels, restores the ice pass through a still, checks shared geometry and static lamp rendering in the foundry, and verifies the full canal panorama after a turn.
 - Compare six live fighters while standing, orbiting and icing the group in the fast CPU setting. Check depth around unbroken pillars, legible ground warnings and the return to the tactical camera. Report machine and renderer with any frame rate.
+
+### Climate and elemental combat
+
+- `tests/frost/temper.test.js` checks heat and freeze in both orders, expiry, guard pressure on exposed backing, deck and surface bonuses, shield gates, target locks and occlusion. A lethal training hit must reset the temporary coating.
+- `tests/frost/rigs.js` animates seven weapon sockets. Test pin displacement and colour recovery, steam, lightning endpoints, floor clipping and late shrapnel. Render a moving target and pause it. `tests/frost/foley.test.js` checks pressure release and current separately.
+- Play the campaign with `World.advance` before `World.step`, as in the desktop loop. Verify a post-result shipment changes online cargo without altering the closed summary or support report.

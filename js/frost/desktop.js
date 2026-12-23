@@ -230,6 +230,21 @@ const FrostPC = (() => {
     }
     el.querySelector("small").textContent = gap.toFixed(1) + " 米" + cue + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
+    const state = el.querySelector("em");
+    const heat = FrostTemper.hot(g, t),
+      wet = FrostTemper.dew(g, t);
+    const power = FrostTemper.current(g, t);
+    const phase = wet ? "dew" : heat ? "hot" : power ? "live" : "";
+    state.hidden = !phase;
+    if (phase) {
+      state.className = phase;
+      const caption = wet
+        ? "凝露 " + wet.toFixed(1) + " 秒　·　导电 +20%"
+        : heat
+          ? "灼热 " + heat.toFixed(1) + " 秒　·　霜旋热裂"
+          : "地面导电　·　导电 +10%";
+      if (state.textContent !== caption) state.textContent = caption;
+    }
     el.classList.toggle("open", vulnerable);
     el.classList.toggle("threat", !!(threat || t.hunt || t.aim || t.order || t.rush || t.sweep));
   }

@@ -21,7 +21,7 @@ FrostFX.surface = (() => {
     for (const [e, m] of view.units) if (e.x === p.x && e.z === p.z) return m;
     return null;
   }
-  function find(actor, point, only = null) {
+  function find(actor, point, only = null, remember = true) {
     const data = actor.userData.hitSurface;
     if (!data) return null;
     const { geom, parts } = data;
@@ -91,7 +91,7 @@ FrostFX.surface = (() => {
     inv.copy(joint.matrixWorld).invert();
     const local = world.clone().applyMatrix4(inv);
     const spot = { world, surface, part, match, joint, at: V(), local, focus: point.mass > 3 ? 6.4 : 11.43 };
-    data.spot = spot;
+    if (remember) data.spot = spot;
     return spot;
   }
   // Small cut decals are clipped against the triangles of one rigid
@@ -554,5 +554,5 @@ FrostFX.surface = (() => {
       material: e.kind === 1 ? "wood" : e.hollow === 0 ? "bronze" : "plate",
     });
   }
-  return { find, fixture, resolve, splinters, weapon, disarm, intercept, parry, clashes };
+  return { find, fixture, resolve, splinters, fragmentMesh, weapon, disarm, intercept, parry, clashes };
 })();

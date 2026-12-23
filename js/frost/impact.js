@@ -55,6 +55,37 @@ const FrostImpact = (() => {
     e.dents = damage + 1;
     return part;
   }
+  function armour(g, e) {
+    const defender = e === g.h,
+      boss = e.kind === 2;
+    return e.deep != null
+      ? e.deep === 4
+        ? "bell"
+        : e.deep === 0 || (e.deep >= 2 && e.dents >= 2)
+          ? "scale"
+          : e.deep === 1
+            ? "wood"
+            : "plate"
+      : e.carapace
+        ? e.kind === 1
+          ? "crystal"
+          : "plate"
+        : e.creature
+          ? ["wood", "plate", "crystal"][e.creature - 1]
+          : defender
+            ? "plate"
+            : e.anchor
+              ? "crystal"
+              : boss && g.zone === 3
+                ? "scale"
+                : e.kind === 1
+                  ? "cloth"
+                  : g.zone === 0
+                    ? "wood"
+                    : g.zone === 2
+                      ? "crystal"
+                      : "plate";
+  }
   function blow(
     g,
     e,
@@ -67,6 +98,7 @@ const FrostImpact = (() => {
     stroke = -1,
     star = -1,
     pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+    temper = /** @type {{shock:boolean,power:number,pressure:number,material:string}|null} */ (null),
   ) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
@@ -111,7 +143,7 @@ const FrostImpact = (() => {
     const canPush = solid && !boss && !(e.deep >= 2);
     if (solid && !(e.breach > 0)) {
       const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
-      e.strain = Math.min(limit(e), (e.strain || 0) + amount);
+      e.strain = Math.min(limit(e), (e.strain || 0) + amount + (temper?.pressure || 0));
       e.strainDelay = 1.25;
       if (e.strain >= limit(e)) {
         e.strain = 0;
@@ -153,34 +185,8 @@ const FrostImpact = (() => {
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
       deep: e.deep,
-      material:
-        e.deep != null
-          ? e.deep === 4
-            ? "bell"
-            : e.deep === 0 || (e.deep >= 2 && e.dents >= 2)
-              ? "scale"
-              : e.deep === 1
-                ? "wood"
-                : "plate"
-          : e.carapace
-            ? e.kind === 1
-              ? "crystal"
-              : "plate"
-            : e.creature
-              ? ["wood", "plate", "crystal"][e.creature - 1]
-              : defender
-                ? "plate"
-                : e.anchor
-                  ? "crystal"
-                  : boss && g.zone === 3
-                    ? "scale"
-                    : e.kind === 1
-                      ? "cloth"
-                      : g.zone === 0
-                        ? "wood"
-                        : g.zone === 2
-                          ? "crystal"
-                          : "plate",
+      material: armour(g, e),
+      temper,
     };
     if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
     const edge = dynamics.respond(g, e, hit, muted);
@@ -258,6 +264,6 @@ const FrostImpact = (() => {
     };
     g.emit("readyStrike", e);
   }
-  return { zones, schools, limit, typeFor, blow, decay, step, prepare };
+  return { zones, schools, limit, typeFor, armour, blow, decay, step, prepare };
 })();
 if (typeof module !== "undefined") module.exports = FrostImpact;

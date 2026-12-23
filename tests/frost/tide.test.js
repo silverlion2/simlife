@@ -26,6 +26,9 @@ function advance(g, seconds, clock = false) {
 function fight(g, zone, rank = 1) {
   assert(g.enter(zone, rank));
   for (let j = 0; j < 4800 && !g.result; j++) {
+    // Follow play.js. A shipment after the killing step belongs to the
+    // online report, outside the frozen combat receipt.
+    g.advance(g.s.time + 25);
     const h = g.h;
     if (h.hp < g.attributes.hp * 0.54 && h.pots) g.use(5);
     if (g.nearest(h, 4)) g.use(1);
@@ -33,7 +36,6 @@ function fight(g, zone, rank = 1) {
     g.use(2);
     g.use(0);
     g.step(0.025);
-    g.advance(g.s.time + 25);
   }
   assert.equal(g.result, "victory");
 }
@@ -284,6 +286,7 @@ test("legitimate campaign progress unlocks the dragon, the lighthouse and a pers
       assert.equal(g.summary.scales, rank);
       assert.equal(t.scales, scales + rank);
       assert.equal(t.glass - glass, g.summary.glass);
+      assert.equal(g.support.glass, g.summary.glass);
       assert(g.summary.glass > 0);
       const snapshot = JSON.stringify(s);
       g.finish(true);

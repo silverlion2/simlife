@@ -1693,6 +1693,7 @@ const FrostView = (() => {
         if (this.game.art.cut && ["blade", "cross"].includes(p.source))
           this.finishStroke = { cut: this.game.art.cut, time: this.t, age: this.game.art.cut.age };
       }
+      if (type === "hit" && p.contact?.temper?.shock) FrostFX.cinders.quench(this, p);
       if (type === "starBurst") FrostFX.starlight.erupt(this, p);
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);
@@ -1763,6 +1764,7 @@ const FrostView = (() => {
         if (!g.enemies.includes(e)) {
           this.units.delete(e);
           if (e.hp <= 0) {
+            if (o.userData.cinders) FrostFX.cinders.remove(o);
             if (o.userData.rime) FrostFX.rime.thaw(this, o, true);
             if (o.userData.binding) release(o.userData.binding);
             if (o.userData.trace) release(o.userData.trace);
@@ -1819,7 +1821,9 @@ const FrostView = (() => {
         const rig = actor.userData;
         if (g.wreck) rig.occlude(g.h, this.chase ? 2 : 1);
         if (rig.canBind && e.wind) Art.bindSteel.approach(this, e, actor);
+        FrostFX.cinders.prepare(this, actor, e);
         rig.pose(e, this.t, g);
+        FrostFX.cinders.attach(this, actor, e);
         this.treads.contact(actor, false, e.kind === 2);
         FrostFX.starlight.track(actor, e, g, this.t);
         // The simulation also shortens frost on bosses and may cancel it on

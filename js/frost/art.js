@@ -938,7 +938,9 @@ const Art = (() => {
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
     actor.userData.hitSurface = { geom, parts, draw, base: original, spot: null };
-    let lastPulse = 0;
+    let lastPulse = 0,
+      lastHeat = 0,
+      previous = null;
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);
     const inv = new T.Matrix4(),
@@ -971,7 +973,9 @@ const Art = (() => {
         }
       }
       const pulse = actor.userData.lightPulse || 0;
-      if (pulse !== lastPulse) {
+      const film = actor.userData.cinders;
+      const temperature = film?.strength || 0;
+      if (pulse !== lastPulse || temperature !== lastHeat || film !== previous) {
         const rgb = actor.userData.flashHue || [1, 0.57, 0.21];
         const spot = actor.userData.hitSurface.spot;
         if (spot) spot.at.copy(spot.local).applyMatrix4(spot.joint.matrixWorld).applyMatrix4(inv);
@@ -986,9 +990,31 @@ const Art = (() => {
           tint.array[i] = original[i] + boost * rgb[0];
           tint.array[i + 1] = original[i + 1] + boost * rgb[1];
           tint.array[i + 2] = original[i + 2] + boost * rgb[2];
+          if (temperature) {
+            const exposure = film.field[i / 3] * temperature;
+            // Heat makes bare metal glow. Cloth blackens at its charred
+            // fringes. Quenched drops catch the sky as the joint moves.
+            if (temperature < 0) {
+              const wet = Math.abs(exposure);
+              const gleam = wet * Math.max(0, y[i + 1] * 0.72 + y[i + 2] * 0.31);
+              tint.array[i] += 0.167 * gleam;
+              tint.array[i + 1] += 0.088 * wet + 0.416 * gleam;
+              tint.array[i + 2] += 0.16 * wet + 0.59 * gleam;
+            } else if (exposure > 0) {
+              tint.array[i] += 1.77 * exposure;
+              tint.array[i + 1] += 0.373 * exposure * exposure;
+              tint.array[i + 2] += 0.031 * exposure;
+            } else if (exposure < 0) {
+              tint.array[i] = tint.array[i] * (1 + 0.285 * exposure) + exposure * exposure * 0.792;
+              tint.array[i + 1] = tint.array[i + 1] * (1 + 0.522 * exposure) + exposure * exposure * 0.088;
+              tint.array[i + 2] *= 1 + 0.674 * exposure;
+            }
+          }
         }
         tint.needsUpdate = true;
         lastPulse = pulse;
+        lastHeat = temperature;
+        previous = film;
       }
       pos.needsUpdate = nor.needsUpdate = true;
     };

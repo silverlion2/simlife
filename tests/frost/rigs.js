@@ -1655,6 +1655,147 @@ async function render() {
     totals.landings = runs;
   }
   await checkLanding();
+  function checkConduction() {
+    let total = 0;
+    for (const skin of [0, 1, 2, 3, 4, 5, 6]) {
+      const quality = skin % 2 ? "fine" : "fast";
+      Art.detail = quality;
+      const g = new Frost.World(
+        Frost.initial(99),
+        () => {},
+        () => 0.556,
+      );
+      const e = { ...unit, kind: 0, z: 2.66, angle: Math.PI, hotUntil: 3.5, stun: 0 };
+      g.zone = 1;
+      Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+      g.s.equip[0] = FrostArsenal.styled(g.s.equip[0], skin, 3);
+      g.enemies = [e];
+      const foe = Art.contours.actor(() => Art.warrior(0, 1, [], false));
+      const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false));
+      const d = foe.userData,
+        s = d.hitSurface;
+      const sounds = [];
+      const v = {
+        game: g,
+        hero,
+        units: new Map([[e, foe]]),
+        quality,
+        t: 0,
+        feedback: 1,
+        fx: [],
+        timed(o, life, tick) {
+          scene.add(o);
+          this.fx.push({ o, life, tick });
+        },
+        looseSound(type) {
+          sounds.push(type);
+        },
+      };
+      scene.add(foe, hero);
+      const hpose = { ...unit, angle: 0 };
+      hero.userData.pose(hpose, 0);
+      const c = FrostFX.cinders;
+      const pose = (t, extra = {}) => {
+        v.t = g.time = t;
+        c.prepare(v, foe, e);
+        d.pose({ ...e, ...extra }, t);
+        c.attach(v, foe, e);
+      };
+      pose(0);
+      pose(0.17);
+      const { jets, pins } = d.cinders;
+      ensure(!!jets && pins.length >= 5, "no anchored flames " + skin);
+      const tint = s.geom.attributes.color.array;
+      ensure(
+        tint.some((x, i) => Math.abs(x - s.base[i]) > 0.318),
+        "missing hot tint",
+      );
+      function testPins() {
+        const { normal, position } = s.geom.attributes;
+        const a = jets.instanceMatrix.array;
+        for (let k = 0; k < pins.length; k++) {
+          const j = pins[k].i * 3;
+          for (let i = 0; i < 3; i++)
+            ensure(
+              Math.abs(position.array[j + i] + 0.014 * normal.array[j + i] - a[k * 48 + 12 + i]) < 1e-5,
+              "flame detached",
+            );
+        }
+      }
+      testPins();
+      pose(0.233, { reaction: strike(1) });
+      testPins();
+      draw();
+      delete e.hotUntil;
+      e.dewUntil = 4.4;
+      c.quench(v, { unit: e, n: 120 });
+      pose(0.45);
+      ensure(!jets.parent && !d.cinders.jets && d.cinders.strength < 0, "heat survived quenching");
+      const anchor = s.spot;
+      const thunder = FrostFX.thunder;
+      const source = thunder.socket(v, g.h, e);
+      const sink = thunder.socket(v, e, g.h);
+      ensure(source.joint && sink.joint && s.spot === anchor, "arc moved the strike marker");
+      FrostFX.lightning(v, { a: g.h, b: e, power: 20 });
+      const arc = v.fx.find((f) => f.o.name === "Conduction");
+      const a = arc.o.geometry.attributes.position;
+      const p = new T.Vector3(),
+        q = new T.Vector3();
+      const start = thunder.sample(source, p).clone();
+      const end = thunder.sample(sink, q).clone();
+      ensure(p.fromBufferAttribute(a, 0).distanceTo(start) < 0.001, "wrong arc source");
+      ensure(
+        a.array.some((_, i) => i % 3 === 0 && p.fromArray(a.array, i).distanceTo(end) < 0.001),
+        "wrong arc sink",
+      );
+      hero.userData.pose({ ...hpose, swing: 0.26, combo: 2 }, 0.522);
+      pose(0.537, { reaction: strike(-1) });
+      for (const f of v.fx) f.tick(0.32);
+      ensure(thunder.sample(source, p).distanceTo(start) > 0.01, "static weapon source");
+      ensure(q.fromBufferAttribute(a, 0).distanceTo(p) < 0.001, "weapon lag in moving arc");
+      ensure(a.array.every(Number.isFinite), "nonfinite chain branch");
+      ensure(sounds.join("/") === "steam/arc", "incorrect thermal cues");
+      draw();
+      pose(5.112);
+      ensure(!d.cinders && tint.every((x, i) => x === s.base[i]), "thermal colour did not recover");
+      for (const f of v.fx) Art.release(f.o);
+      Art.release(foe);
+      Art.release(hero);
+      total++;
+    }
+    const g = new Frost.World(
+      Frost.initial(2),
+      () => {},
+      () => 0.5,
+    );
+    FrostFencing.practice(g, 0, 5);
+    const p = { x: 0, z: 0, i: 2 };
+    const lengths = FrostFX.caldera.footprint(g, p);
+    ensure(lengths[0] === 4 && lengths[lengths.length / 2] < 1.45, "unclipped heat");
+    const v = {
+      game: g,
+      quality: "auto",
+      feedback: 1,
+      fx: [],
+      timed(o, life, tick) {
+        scene.add(o);
+        this.fx.push({ o, life, tick });
+      },
+    };
+    FrostFX.cast(v, p);
+    for (const t of [0, 0.22, 0.61, 0.971]) {
+      for (const { o, tick } of v.fx) {
+        tick(t);
+        if (o.instanceMatrix) ensure(o.instanceMatrix.array.every(Number.isFinite), "bad ember path");
+      }
+      draw();
+    }
+    for (const { o } of v.fx) Art.release(o);
+    totals.conductors = total;
+    Art.detail = "fast";
+  }
+  checkConduction();
+
   function checkDepth() {
     const g = new Frost.World(
       Frost.initial(7),

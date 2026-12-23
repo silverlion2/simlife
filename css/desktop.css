@@ -322,3 +322,18 @@
   background: linear-gradient(#854a23, #532812);
   border-color: #ce9247;
 }
+
+#focusFoe em:not([hidden]) {
+  display: block;
+  width: max-content;
+  margin: 3px auto -5px;
+  color: #a0e7ff;
+  font: 600 12px/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#focusFoe em.hot {
+  color: #ffb979;
+}
+#focusFoe em.live {
+  color: #d2b7fa;
+}

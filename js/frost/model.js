@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const temper = typeof module !== "undefined" ? require("./temper") : FrostTemper;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
@@ -154,9 +155,27 @@ const Frost = (() => {
   }
   const skills = [
     { name: "焰刃", cd: 0.46, cost: 0, key: "J", desc: "连斩近敌，第三击造成双倍伤害，命中回复魔力。" },
-    { name: "霜旋", cd: 4, cost: 17, key: "Q", desc: "冻结周围敌人 2 秒，对首领持续 0.6 秒。" },
-    { name: "天陨", cd: 5, cost: 23, key: "E", desc: "在目标处引爆陨石，重创聚集的敌人。" },
-    { name: "雷链", cd: 7, cost: 28, key: "R", desc: "闪电跳向附近多个目标，对首个敌人伤害最高。" },
+    {
+      name: "霜旋",
+      cd: 4,
+      cost: 17,
+      key: "Q",
+      desc: "冻结周围敌人 2 秒，首领 0.6 秒。命中灼热目标触发热裂。",
+    },
+    {
+      name: "天陨",
+      cd: 5,
+      cost: 23,
+      key: "E",
+      desc: "陨石使目标灼热 3.5 秒。与冻结相遇会重创韧性，凝露持续 4 秒。",
+    },
+    {
+      name: "雷链",
+      cd: 7,
+      cost: 28,
+      key: "R",
+      desc: "先击中锁定目标，再沿近处导体跳跃。凝露时雷链伤害提高 20%。",
+    },
     { name: "疾步", cd: 2.1, cost: 0, key: "空格", desc: "向移动方向闪避，短暂无敌。" },
     { name: "血瓶", cd: 5, cost: 0, key: "F", desc: "恢复 55% 最大生命，回城补满。" },
   ];
@@ -172,6 +191,8 @@ const Frost = (() => {
   const capacity = 999999999;
   const combatLog = () => ({
     crits: 0,
+    quenches: 0,
+    conducted: 0,
     chips: 0,
     bursts: [0, 0, 0, 0],
     released: 0,
@@ -228,7 +249,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1328,27 +1349,14 @@ const Frost = (() => {
       if (i === 1 && this.s.sigil === 2) this.canShatter = true;
       if (i === 1 || i === 2) fencing.element(this, i, dmg, dest);
       if (i === 3) {
-        const sorted = this.enemies
-          .filter((e) => !e.shield && e.hp > 0)
-          .sort((a, b) => distance(h, a) - distance(h, b));
-        /** @type {Position} */ let last = h;
-        this.art.prime = sorted[0] || null;
-        for (const e of sorted.slice(0, path[3] === 3 ? 2 : this.attributes.active[5] ? 7 : 5)) {
-          if (distance(h, e) > 14) break;
-          if (this.delve && !shots.line(this, last, e)) continue;
-          this.emit("bolt", { a: last, b: e });
-          this.hit(e, dmg * 2.5, "chain", last);
-          dmg *= this.attributes.active[5] ? 0.92 : 0.84;
-          last = e;
-        }
-        this.art.prime = null;
+        temper.cast(this, dmg);
       } else if (i === 1 || i === 2) {
         if (i === 2 && path[2] === 3) dmg *= 1.42;
         for (const e of this.enemies) {
           if (
             e.hp <= 0 ||
             e.shield ||
-            (this.delve && !shots.line(this, dest, e)) ||
+            !shots.line(this, dest, e) ||
             distance(e, dest) >
               (i === 1 ? 5.4 : 4) +
                 (isDrake(this.zone, e) || ((this.siege || this.wreck || this.delve) && e.kind === 2)
@@ -1389,7 +1397,10 @@ const Frost = (() => {
       const school = seal >= 0 ? seal % 4 : source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
-      const raw = arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo);
+      const state = temper.strike(this, e, source);
+      const raw =
+        arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
+        (1 + (state?.power || 0) / 100);
       const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
@@ -1462,7 +1473,10 @@ const Frost = (() => {
         stroke,
         pulse?.id ?? -1,
         pass,
+        state,
       );
+      if (state?.shock) this.tally.quenches++;
+      if (state?.power) this.tally.conducted++;
       if (contact.part !== null) this.tally.chips++;
       if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
       if (this.delve) hollows.contact(this, e, contact);
@@ -1477,6 +1491,7 @@ const Frost = (() => {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
         e.dents = e.breach = e.staggered = 0;
         conditions.cap(e, 0);
+        temper.reset(e);
         physics.clear(e);
         e.firstBreak = undefined;
         e.strain = 0;
@@ -2035,11 +2050,8 @@ const Frost = (() => {
       }
       for (const e of this.enemies) {
         lattice.expire(this, e);
+        if (e.shield || e.hp <= 0) temper.reset(e);
         if (e.hp <= 0 || !e.scorch) continue;
-        if (e.shield) {
-          delete e.scorch;
-          continue;
-        }
         if ((e.scorch.t -= dt) <= 0) {
           const dot = e.scorch;
           dot.t += 1;

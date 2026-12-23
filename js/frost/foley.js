@@ -129,9 +129,31 @@ const FrostFoley = (() => {
       rate,
       1,
       low * 19 + kind.charCodeAt(1),
-      crack ? 0.371 : 0.46,
+      kind === "steam" ? 0.695 : crack ? 0.371 : 0.46,
     );
-    if (crack) {
+    if (kind === "steam") {
+      // Compressive tick, escaping vapour, then individual droplets.
+      tone(0, 649, 0.033, 0.151, 0.473);
+      tone(0.002, 1701, 0.041, 0.103, 0.134);
+      rasp(0.0006, 7054, 0.018, 0.627, 0.001);
+      rasp(0.014, 4716, 0.172, 0.683, 0.041);
+      rasp(0.052, 1847, 0.138, 0.493, 0.046);
+      for (let i = 0; i < 9; i++) {
+        const delay = 0.126 + random() * 0.32;
+        tone(delay, 1107 + random() * 1482, 0.006, 0.024, -0.63);
+        rasp(delay, 4338, 0.004, 0.214, 0.001);
+      }
+    } else if (kind === "arc") {
+      tone(0, 91, 0.082, 0.218, 2.42);
+      rasp(0.001, 8641, 0.024, 0.861, 0.0007);
+      tone(0.003, 313, 0.024, 0.187, 0.411);
+      for (let j = 0; j < 12; j++) {
+        const t = 0.006 + random() ** 1.981 * 0.251;
+        const s = 0.161 + 0.785 * random();
+        rasp(t, 2484 + random() * 5816, 0.003 + 0.009 * random(), s * 0.721, 0.00024);
+        tone(t, 783 + random() * 1427, 0.004, s * 0.048, 0.751);
+      }
+    } else if (crack) {
       const broken = kind === "split";
       const n = broken ? 18 : 8;
       tone(0, broken ? 361 : 1728, 0.043, 0.216, 0.685);

@@ -153,6 +153,8 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
+    if (g.practice.mode === 1)
+      pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
     if (FrostPhysics.training(g)) {
       pairs.splice(
         3,

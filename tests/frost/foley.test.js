@@ -73,7 +73,7 @@ test("blades hitting soil, snow and hard paving have no second footfall or harne
 
 test("ice fracture, loose armour and the actual landing surface colour the impact independently", () => {
   const compare = new Set();
-  for (const kind of ["split", "thaw", "crystal", "plate", "bronze", "scale"]) {
+  for (const kind of ["split", "thaw", "steam", "arc", "crystal", "plate", "bronze", "scale"]) {
     const rate = 32000;
     for (const area of ["stone", "water", "snow", "wood"]) {
       const a = F.scatter(rate, kind, area);
@@ -85,7 +85,7 @@ test("ice fracture, loose armour and the actual landing surface colour the impac
       const id = Math.round(power * 1e8);
       assert(!compare.has(id));
       compare.add(id);
-      if (kind === "split" || kind === "thaw") break;
+      if (["split", "thaw", "steam", "arc"].includes(kind)) break;
     }
   }
 });

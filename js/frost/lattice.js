@@ -227,6 +227,7 @@ const FrostLattice = (() => {
   function burst(g, e, pulse) {
     const { id, amount } = pulse;
     if (id !== 1 && id !== 3) return;
+    const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
     const seen = new Set([e]);
     const available = (q) => !seen.has(q) && q.hp > 0 && !q.shield && !q.anchor && !(q.starEcho > g.time);
     function arc(from, q, scale) {
@@ -236,13 +237,13 @@ const FrostLattice = (() => {
       g.hit(q, amount * scale, splash[id], from, 0.42);
     }
     if (id === 1) {
-      for (const q of g.enemies) if (available(q) && distance(e, q) <= 3.8) arc(e, q, 0.6);
+      for (const q of g.enemies) if (available(q) && distance(e, q) <= 3.8 && B.line(g, e, q)) arc(e, q, 0.6);
     } else {
       let from = e;
       for (const scale of [0.7, 0.49]) {
         const next = g.enemies
           .filter(available)
-          .filter((q) => distance(from, q) <= 6)
+          .filter((q) => distance(from, q) <= 6 && B.line(g, from, q))
           .sort((a, b) => distance(from, a) - distance(from, b))[0];
         if (!next) break;
         arc(from, next, scale);

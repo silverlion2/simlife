@@ -121,49 +121,7 @@ const FrostFX = (() => {
     });
   }
   function lightning(view, p) {
-    const bounce = p.rebound && FrostFX.surface.clashes.get(p.rebound);
-    const strokes = new Strokes(),
-      a = bounce || p.a,
-      b = p.b;
-    const y1 = bounce ? bounce.y : a.kind === 2 ? 2.45 : 1.35,
-      y2 = b.kind === 2 ? 2.45 : 1.35;
-    const distance = Frost.distance(a, b);
-    const count = Math.max(5, Math.ceil(distance * 3.1));
-    const rand = () => Math.random() - 0.5;
-    const path = [];
-    for (let i = 0; i <= count; i++) {
-      const u = i / count,
-        d = Math.sin(u * pi);
-      const x = a.x + (b.x - a.x) * u + rand() * 0.44 * d;
-      const y = y1 + (y2 - y1) * u + rand() * 0.86 * d;
-      const z = a.z + (b.z - a.z) * u + rand() * 0.61 * d;
-      path.push([x, y, z, 0.32 + rand() * 0.16]);
-      if (i % 4 === 2 && i !== count) {
-        const dx = rand() * 1.68,
-          dz = rand() * 1.77;
-        strokes.ribbon(
-          [
-            [x, y, z, 0.14],
-            [x + dx * 0.43, y - 0.28, z + dz * 0.45, 0.102],
-            [x + dx * 0.3, y - 0.47, z + dz * 0.61, 0.081],
-            [x + dx, y - 0.69, z + dz, 0.002],
-          ],
-          0xc380ff,
-        );
-      }
-    }
-    strokes.ribbon(path, 0x9c40ff);
-    const core = path.map(([x, y, z, w]) => [x, y + 0.021, z, w * 0.39]);
-    strokes.ribbon(core, 0xf2cdff);
-    const arc = strokes.mesh();
-    const flash = halo(0xad65ff, 2.9, 0.81);
-    flash.position.set(b.x, y2, b.z);
-    arc.add(flash);
-    view.timed(arc, 0.51, (t) => {
-      const d = (1 - t * t) * (0.84 + 0.16 * Math.cos(t * 31));
-      arc.material.opacity = d;
-      flash.material.opacity = d * 0.83;
-    });
+    FrostFX.thunder.bolt(view, p);
   }
   function frost(view, p) {
     const ring = new Strokes(),
@@ -222,10 +180,11 @@ const FrostFX = (() => {
     });
   }
   function eruption(view, p, meteor) {
-    const radius = meteor ? 4 : p.r;
+    if (meteor) return FrostFX.caldera.strike(view, p);
+    const radius = p.r;
     const fire = new Strokes(),
-      h = meteor ? 1.92 : 0.95;
-    const n = meteor ? 54 : 17;
+      h = 0.95;
+    const n = 17;
     for (let j = 0; j < n; j++) {
       const a = (j * tau) / n,
         r = radius * (0.03 + 0.85 * Math.random());
@@ -239,34 +198,13 @@ const FrostFX = (() => {
         j % 3 ? 0xff5c0b : 0xffbc31,
         0.95,
       );
-      if (meteor) fire.triangle(u, onFloor(a + 0.069, r - 0.21), peak, 0xff872b, 0.48);
     }
     const flames = fire.mesh();
     flames.position.set(p.x, 0.11, p.z);
-    view.timed(flames, meteor ? 0.67 : 0.48, (t) => {
+    view.timed(flames, 0.48, (t) => {
       const k = 1 - (1 - t) ** 3;
       flames.scale.set(k, 0.16 + 0.84 * Math.sin(t * pi), k);
       flames.material.opacity = 1 - t * t;
-    });
-    if (!meteor) return;
-    const tail = new Strokes();
-    for (let j = 0; j < 10; j++) {
-      const dx = (Math.random() - 0.5) * 2.1,
-        dz = (Math.random() - 0.5) * 1.5;
-      tail.ribbon(
-        [
-          [dx * 0.18, 0.2, dz * 0.18, 1],
-          [dx + 1.72, 3.8, dz - 0.87, 0.6],
-          [3.8 + dx, 8, dz - 1.77, 0.05],
-        ],
-        j ? 0xff5316 : 0xffdb69,
-        0.63,
-      );
-    }
-    const plume = tail.mesh();
-    plume.position.set(p.x, 0.08, p.z);
-    view.timed(plume, 0.32, (t) => {
-      plume.material.opacity = (1 - t) ** 1.3;
     });
   }
   function dash(view, p) {
@@ -299,11 +237,11 @@ const FrostFX = (() => {
       color = colors[i];
     if (i === 0) return strike(view, p, p.combo === 2);
     if (i === 1) frost(view, p);
-    else if (i === 2) eruption(view, p, true);
+    else if (i === 2) return eruption(view, p, true);
     else if (i === 4) dash(view, p);
     if (i !== 1) view.pulse(p, color, [0, 0, 4, 1.8, 1.24, 1.31][i]);
-    view.sparks(p, color, i === 2 ? 65 : 33);
-    const flash = halo(color, i === 2 ? 9 : 5, 0.82);
+    view.sparks(p, color, 33);
+    const flash = halo(color, 5, 0.82);
     flash.position.set(p.x, 1, p.z);
     view.timed(flash, 0.42, (t) => (flash.material.opacity = 0.88 * (1 - t)));
   }

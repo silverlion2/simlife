@@ -435,13 +435,18 @@ const FrostFencing = (() => {
         e.mark = 0;
         a.marks++;
         const nearby = g.enemies
-          .filter((other) => other !== e && other.hp > 0 && !other.shield && dist(e, other) < 5.6)
+          .filter(
+            (other) =>
+              other !== e && other.hp > 0 && !other.shield && dist(e, other) < 5.6 && B.line(g, e, other),
+          )
           .sort((a, b) => dist(e, a) - dist(e, b))
           .slice(0, 2);
         if (e.hp > 0 && !e.shield) nearby.unshift(e);
         for (const other of nearby) {
-          g.emit("bolt", { a: g.h, b: other });
-          g.hit(other, g.attributes.attack * strength(g.s, 3) * 1.375, "discharge", g.h);
+          const origin = other === e ? g.h : e;
+          if (!B.line(g, origin, other)) continue;
+          g.emit("bolt", { a: origin, b: other });
+          g.hit(other, g.attributes.attack * strength(g.s, 3) * 1.375, "discharge", origin);
         }
       }
     } else if (source === "frost") {
@@ -500,7 +505,7 @@ const FrostFencing = (() => {
       if (b.follow?.hp <= 0) return false;
       const at = b.kind === "returnCut" ? h : b.follow || b;
       if (b.kind === "thunder") {
-        if (g.enemies.includes(at) && !at.shield) {
+        if (g.enemies.includes(at) && !at.shield && B.line(g, h, at)) {
           g.emit("bolt", { a: h, b: at });
           g.hit(at, b.power, "discharge", h);
         }
@@ -517,7 +522,7 @@ const FrostFencing = (() => {
   }
   const drills = [
     ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
-    ["群体试刃", "三名固定目标。检验连锁、爆发和不同的武器范围。"],
+    ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
     ["格挡对练", "近战战士和法师会攻击，练习化解近战和飞弹。"],
     ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],

@@ -613,8 +613,9 @@ const FrostMusic = (() => {
     function loose(kind, ground, force, size, pan, distance, indoors) {
       if (!effects.gain.value || distance > 13.68) return;
       const now = ctx.currentTime,
-        air = kind === "split" || kind === "thaw";
-      const group = air ? "open" : kind === "crystal" ? "shard" : "plate";
+        air = kind === "split" || kind === "thaw" || kind === "steam" || kind === "arc";
+      const group =
+        kind === "steam" || kind === "arc" ? kind : air ? "open" : kind === "crystal" ? "shard" : "plate";
       if (now < (nextLoose.get(group) ?? -Infinity)) return;
       nextLoose.set(group, now + (air ? 0.116 : kind === "crystal" ? 0.057 : 0.046));
       const key = kind + "/" + (air ? "air" : ground);
