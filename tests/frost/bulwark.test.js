@@ -226,3 +226,100 @@ test("force on equipped gear increases actual shield wear by the amount shown at
   assert.equal(B.styles[1].hp - g.enemies[0].buckler.hp, expected);
   assert(e !== g.enemies[0] && a.hp === B.styles[1].hp);
 });
+
+const P = require("../../js/frost/physics");
+test("the feet, shield contact and incoming shot all use the same finite curved face", () => {
+  let samples = 0;
+  const radius = 0.424;
+  for (let zone = 0; zone < 3; zone++)
+    for (const elite of [0, 1]) {
+      const { e } = yard(zone);
+      Object.assign(e, { elite, x: -0.317, z: 0.691 });
+      const face = B.centre(e);
+      for (let i = 0; i < 24; i++) {
+        e.angle = (2 * Math.PI * i) / 24;
+        const sn = Math.sin(e.angle),
+          cs = Math.cos(e.angle);
+        for (const side of [-0.99, -0.71, -0.38, 0, 0.22, 0.681, 0.995]) {
+          const x = face.x + face.w * side,
+            z = face.z - face.curve * side * side;
+          const slope = (2 * face.curve * side) / face.w;
+          const nx = (slope * cs + sn) / Math.hypot(slope, 1);
+          const nz = (cs - slope * sn) / Math.hypot(slope, 1);
+          const dx = x * cs + z * sn,
+            dz = z * cs - x * sn;
+          const hit = P.shieldContact(e, dx + nx * (radius - 0.023), dz + nz * (radius - 0.023), radius);
+          assert(hit);
+          assert(Math.abs(hit.depth - 0.023) < 1e-7);
+          assert(Math.hypot(hit.nx - nx, hit.nz - nz) < 1e-6);
+          assert(Math.hypot(hit.x - e.x - dx, hit.z - e.z - dz) < 1e-6);
+          assert.equal(
+            P.shieldContact(e, dx + nx * (radius + 0.001), dz + nz * (radius + 0.001), radius),
+            null,
+          );
+          samples++;
+        }
+        assert.equal(P.shieldContact(e, -sn, -cs, radius), null);
+        assert.equal(P.shieldContact(e, 0.974 * cs + 0.572 * sn, 0.572 * cs - 0.974 * sn, radius), null);
+      }
+    }
+  assert.equal(samples, 1008);
+});
+test("the shield stops a head-on approach while an angled step slides past the rim", () => {
+  for (let zone = 0; zone < 3; zone++)
+    for (const offset of [-0.46, 0, 0.46]) {
+      let last = null;
+      for (const hz of [40, 60, 120, 240]) {
+        const { h, e, g, get, a } = yard(zone);
+        h.x = offset;
+        const z = e.z;
+        g.direction(0, -1);
+        wait(g, 1.35, hz);
+        g.direction(0, 0);
+        assert.equal(get("collision").length, 0);
+        assert.equal(get("shieldHit").length, 0);
+        assert.equal(g.tally.taken, 0);
+        if (offset === 0) {
+          assert.equal(e.z, z);
+          assert(Math.abs(h.x) < 1e-4);
+          assert(Math.abs(h.z - e.z - B.centre(e).z - P.profile(g, h)[0]) < 0.003);
+          g.use(0);
+          wait(g, 0.36, hz);
+          assert.equal(get("shieldHit").length, 1);
+          assert(a.hp < B.styles[zone].hp);
+        } else {
+          // Brushing a shoulder after passing the narrow crystal rim
+          // can move the unbraced defender a few millimetres.
+          assert(Math.abs(e.z - z) < 0.01);
+          assert(h.z < e.z - 3);
+          assert(h.x * offset > 0);
+        }
+        if (last)
+          assert(Math.hypot(h.x - last.x, h.z - last.z) < 0.048, "frame-rate drift at " + [zone, offset, hz]);
+        last = h;
+      }
+    }
+});
+test("a dash or a broken plate lets the player through while an impulse rings the shield itself", () => {
+  for (let zone = 0; zone < 3; zone++) {
+    const { h, e, a, g, get } = yard(zone);
+    h.x = 0.16;
+    h.z = 1.52;
+    h.knockZ = -8.4;
+    wait(g, 0.196);
+    const hits = get("collision");
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].material, B.styles[zone].material);
+    assert.equal(hits[0].y, B.centre(e).y);
+    assert(a.back > 0.37 && a.twist > 0.1 && e.z < 0.23);
+    assert.equal(a.hp, B.styles[zone].hp);
+    const fresh = yard(zone);
+    fresh.g.direction(0, -1);
+    fresh.g.use(4);
+    wait(fresh.g, 0.22);
+    assert(fresh.h.z < fresh.e.z);
+    assert.equal(fresh.get("collision").length, 0);
+    fresh.a.hp = 0;
+    assert.equal(P.shieldContact(fresh.e, 0, 1, 0.424), null);
+  }
+});

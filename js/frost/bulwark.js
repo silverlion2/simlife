@@ -10,31 +10,22 @@ const FrostBulwark = (() => {
   const styles = [
     {
       name: "藤木圆盾",
-      material: "wood",
+      ...P.shields[0],
       hp: 89,
-      width: 0.408,
-      height: 0.414,
-      depth: 0.201,
       turn: 0.775,
       weak: "天陨",
     },
     {
       name: "赤炉铜盾",
-      material: "bronze",
+      ...P.shields[1],
       hp: 123,
-      width: 0.401,
-      height: 0.491,
-      depth: 0.224,
       turn: 0.531,
       weak: "雷链",
     },
     {
       name: "霜晶鸢盾",
-      material: "crystal",
+      ...P.shields[2],
       hp: 99,
-      width: 0.338,
-      height: 0.447,
-      depth: 0.256,
       turn: 0.633,
       weak: "重击",
     },
@@ -65,13 +56,8 @@ const FrostBulwark = (() => {
       twist: 0,
     };
   }
-  const scale = (e) => (e.elite ? 1.038 : 0.91);
-  function centre(e) {
-    const a = e.buckler;
-    const s = styles[a.zone];
-    const k = scale(e);
-    return { x: 0.032 * k, y: 1.379 * k, z: (0.431 + 0.201 + s.depth) * k, w: s.width * k, h: s.height * k };
-  }
+  const scale = P.guardScale,
+    centre = P.shieldFace;
   function ready(e) {
     const a = e.buckler;
     return !!(
@@ -163,7 +149,7 @@ const FrostBulwark = (() => {
     if (abs(x - shape.x) > half + radius) return null;
     const side = clamp((x - shape.x) / half, -0.977, 0.977);
     const across = shape.x + side * half;
-    const depth = shape.z - 0.109 * side * side - (high ? 0.061 : 0);
+    const depth = shape.z - shape.curve * side * side - (high ? 0.061 : 0);
     return { x: e.x + across * cs + depth * sn, z: e.z - across * sn + depth * cs, y: shape.y + y, side };
   }
   const charged = (source) => source === "art" || source === "salvo" || source === "riposte";
@@ -187,7 +173,7 @@ const FrostBulwark = (() => {
     const lateral = x * cs - z * sn - p.x;
     const cross = dx * cs - dz * sn;
     const zone = e.buckler.zone;
-    const curve = (zone === 0 ? 0.087 : zone === 1 ? 0.075 : 0.153) * scale(e);
+    const curve = p.curve;
     // Solve the left root of the parabola for this sheet of armour.
     const qa = curve * (cross / p.w) ** 2;
     const qb = -toward + (2 * curve * cross * lateral) / (p.w * p.w);

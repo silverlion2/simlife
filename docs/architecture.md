@@ -414,3 +414,7 @@ The 120 Hz point impulse includes torque and tangential friction. The full mesh 
 ### 初始港城背景
 
 FrostCivic.streets 记录会改变街道的状态，FrostCivic.panorama 同时纳入建筑外观、灯塔、舰船与城门旗号。生成器和实际画面复用这个标识。修改初始城景后用 `npm run build:frost:harbor` 重新生成背景 WebP 和水面样本，提交两者。
+
+### 近身碰撞
+
+FrostPhysics 统一三种盾的宽、高、隆起深度、曲率和摩擦参数。脚步贴近时在盾卫局部坐标解二次曲面上的最近点，折合圆形碰撞体半径，边缘采用有限端点。每步最多走 19 毫米再测试一次，接触后的切向位移受静摩擦约束。击退仍用双体逆质量求冲量。普通走路不扣耐久，也不额外结算撞击。Art.measure 根据接近程度调整手腕姿态，以两手解出的实际位置校正长戟方向。交锋、箭矢、主动攻击和法杖瞄准有各自的轨迹。

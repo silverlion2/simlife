@@ -353,7 +353,17 @@ const FrostPhysics = (() => {
     if (g.wreck || g.zone === 3 || (g.zone === 0 && !g.siege)) return "wood";
     return g.zone === 2 ? "crystal" : g.zone === 4 ? "bronze" : "stone";
   }
-  function bump(g, e, x, z, nx, nz, speed, other = /** @type {any} */ (null)) {
+  function bump(
+    g,
+    e,
+    x,
+    z,
+    nx,
+    nz,
+    speed,
+    other = /** @type {any} */ (null),
+    plate = /** @type {any} */ (null),
+  ) {
     const block = !other;
     if (speed < 1.72 || e.bruise > 0 || (e.scrape > 0 && block)) return;
     const a = Math.atan2(nx, nz),
@@ -368,22 +378,30 @@ const FrostPhysics = (() => {
     }
     kick(e, a + Math.PI, force * 1.394, sin(a - e.angle) * 0.693, -0.387, mass);
     if (other) kick(other, a, force, 0.44 * sin(a - other.angle), -0.153, profile(g, other)[1]);
-    const material = other
-      ? other.hollow != null
-        ? materials[other.hollow]
-        : other.creature
-          ? "hide"
-          : other.kind === 1
-            ? "cloth"
-            : "plate"
-      : hardSurface(g, x, z);
+    if (plate) {
+      const shield = plate.holder.buckler;
+      shield.age = 0;
+      shield.back = clamp(speed * 0.116, 0.23, 1.23);
+      shield.twist = plate.side;
+    }
+    const material = plate
+      ? shields[plate.holder.buckler.zone].material
+      : other
+        ? other.hollow != null
+          ? materials[other.hollow]
+          : other.creature
+            ? "hide"
+            : other.kind === 1
+              ? "cloth"
+              : "plate"
+        : hardSurface(g, x, z);
     if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
     g.relicCollision?.(e, other, speed);
     if (training(g)) g.kinetics.latest = material;
     g.emit("collision", {
       x,
       z,
-      y: y * 0.861,
+      y: plate?.y ?? y * 0.861,
       angle: a + Math.PI,
       material,
       force,
@@ -478,6 +496,131 @@ const FrostPhysics = (() => {
     if (abs(e.knockX) + abs(e.knockZ) < 0.035) e.knockX = e.knockZ = 0;
   }
 
+  // In the horizontal plane a raised shield is a finite curved plate.
+  // These are the same dimensions seen by the grip and projectile solvers.
+  const shields = [
+    { material: "wood", friction: 0.148, curve: 0.087, width: 0.408, height: 0.414, depth: 0.201 },
+    { material: "bronze", friction: 0.109, curve: 0.075, width: 0.401, height: 0.491, depth: 0.224 },
+    { material: "crystal", friction: 0.127, curve: 0.153, width: 0.338, height: 0.447, depth: 0.256 },
+  ];
+  const guardScale = (e) => (e.elite ? 1.038 : 0.91);
+  function shieldFace(e) {
+    const style = shields[e.buckler.zone],
+      k = guardScale(e);
+    return {
+      curve: style.curve * k,
+      x: 0.032 * k,
+      y: 1.379 * k,
+      z: (0.431 + 0.201 + style.depth) * k,
+      w: style.width * k,
+      h: style.height * k,
+    };
+  }
+  // The closest point on z(u)=tip-curve*u*u gives a cubic. Fold the
+  // profile about its centre so the positive outer root is unique, even
+  // when the knight started this tick inside the face. At the rim use
+  // a round contact instead of extending the plate into an infinite wall.
+  function shieldContact(e, dx, dz, radius) {
+    const a = e.buckler;
+    if (!a || a.hp <= 0 || !(a.lift > 0.23) || e.hp <= 0 || e.stun > 0 || e.breach > 0 || e.opening > 0)
+      return null;
+    const sn = sin(e.angle),
+      cs = cos(e.angle);
+    const forward = dx * sn + dz * cs;
+    if (forward <= 0.145) return null;
+    const face = shieldFace(e),
+      k = clamp((a.lift - 0.23) / 0.77);
+    const weight = k * k * (3 - 2 * k);
+    const reach = face.z * weight;
+    if (forward >= reach + radius) return null;
+    const x = dx * cs - dz * sn - face.x * weight;
+    if (abs(x) >= face.w + radius) return null;
+    const z = forward - reach;
+    const curve = face.curve * weight,
+      w = face.w,
+      side = x < 0 ? -1 : 1;
+    const c = 2 * curve * curve,
+      b = w * w + 2 * curve * z,
+      h = w * abs(x);
+    let u = 1;
+    if (h < 1e-7) u = 0;
+    else if (b + c > h) {
+      for (let i = 0; i < 6; i++) {
+        const q = c * u * u;
+        u = (2 * q * u + h) / (3 * q + b);
+      }
+    }
+    const px = side * w * u,
+      pz = -curve * u * u;
+    let localX, localZ, depth;
+    if (u >= 1) {
+      // Sliding past the tip should never tug a player sideways,
+      // even if the contact passes just behind the rounded rim.
+      const sx = x - px,
+        sz = z - pz,
+        d = hypot(sx, sz);
+      if (d >= radius || d < 0.000001 || sz < -0.181) return null;
+      localX = sx / d;
+      localZ = sz / d;
+      depth = radius - d;
+    } else {
+      const n = (2 * curve * u * side) / w;
+      localZ = 1 / hypot(1, n);
+      localX = n * localZ;
+      depth = radius - (x - px) * localX - (z - pz) * localZ;
+      if (depth <= 0) return null;
+    }
+    const xx = px + weight * face.x,
+      zz = pz + reach;
+    return {
+      depth,
+      holder: e,
+      side: u * side,
+      nx: localX * cs + localZ * sn,
+      nz: -localX * sn + localZ * cs,
+      y: face.y,
+      x: e.x + xx * cs + zz * sn,
+      z: e.z - xx * sn + zz * cs,
+    };
+  }
+  // Walk against the raised plate in short spatial increments. Resolving
+  // once after a long step sends a perfectly centred approach sliding
+  // around the rim on a slow frame. Static friction holds a direct push,
+  // while deliberate lateral movement still slides past the finite edge.
+  function stride(g, dx, dz) {
+    const h = g.h;
+    if (
+      g.evading > 0 ||
+      h.dash > 0 ||
+      g.art?.assault ||
+      !g.enemies.some((e) => e.buckler?.lift > 0.23 && abs(e.x - h.x) < 2 && abs(e.z - h.z) < 2)
+    )
+      return g.moveBy(h, dx, dz);
+    const n = clamp(Math.ceil(hypot(dx, dz) / 0.019), 1, 96);
+    const x = dx / n,
+      z = dz / n;
+    for (let i = 0; i < n; i++) {
+      const ox = h.x,
+        oz = h.z;
+      g.moveBy(h, x, z);
+      for (const e of g.enemies) {
+        if (!e.buckler) continue;
+        const hit = shieldContact(e, h.x - e.x, h.z - e.z, knight[0]);
+        if (!hit) continue;
+        const { nx, nz } = hit;
+        const vx = h.x - ox,
+          vz = h.z - oz;
+        const incoming = -(vx * nx + vz * nz);
+        if (incoming <= 0) continue;
+        const load = min(incoming, hit.depth);
+        const across = vx * nz - vz * nx;
+        const friction = shields[e.buckler.zone].friction * load;
+        // Only the part of the stride after contact experiences friction.
+        const stick = clamp((across * load) / incoming, -friction, friction);
+        g.moveBy(h, load * nx - stick * nz, load * nz + stick * nx);
+      }
+    }
+  }
   // Inverse-mass projection gives heavy bodies a firm foothold. An actor
   // following an authored attack path is kinematic until it lands. Ordinary
   // walking steers monsters around the player without carrying them along.
@@ -490,18 +633,38 @@ const FrostPhysics = (() => {
       B = profile(g, b),
       sum = A[0] + B[0];
     const d2 = dx * dx + dz * dz;
-    if (d2 >= sum * sum || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
+    // The live plate is only on the approach side. Passing the rim
+    // or breaking the shield restores the ordinary capsule immediately.
+    let plate = /** @type {ReturnType<typeof shieldContact>} */ (null);
+    if ((a.buckler || b.buckler) && d2 < (sum + 0.624) ** 2) {
+      const left = shieldContact(a, dx, dz, B[0]);
+      const right = shieldContact(b, -dx, -dz, A[0]);
+      if (left && (!right || left.depth >= right.depth)) plate = left;
+      else if (right) {
+        plate = right;
+        plate.nx *= -1;
+        plate.nz *= -1;
+      }
+    }
+    if ((!plate && d2 >= sum * sum) || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
     const hero = a === g.h;
-    const d = sqrt(d2),
-      nx = d < 0.0001 ? cos(a.angle) : dx / d,
-      nz = d < 0.0001 ? -sin(a.angle) : dz / d;
+    const d = sqrt(d2);
+    if (plate && (plate.depth < sum - d || plate.nx * dx + plate.nz * dz < 0.035)) plate = null;
+    if (!plate && d >= sum) return;
+    const nx = plate ? plate.nx : d < 0.0001 ? cos(a.angle) : dx / d,
+      nz = plate ? plate.nz : d < 0.0001 ? -sin(a.angle) : dz / d;
     const approach = ((a.knockX || 0) - (b.knockX || 0)) * nx + ((a.knockZ || 0) - (b.knockZ || 0)) * nz;
     const body = hero && approach < 0.92;
-    const kinematic = fixed(g, b) || bound(b);
+    // Walking into a planted plate deflects the knight. A real impulse
+    // still moves both bodies according to the carried masses.
+    const kinematic = fixed(g, b) || bound(b) || (body && plate?.holder === b);
     const ma = fixed(g, a) || bound(a) || (body && !kinematic) ? 0 : 1 / A[1];
     const mb = kinematic ? 0 : 1 / B[1];
     if (!ma && !mb) return;
-    const correction = min(max(0, sum - d - 0.001) * 0.91, dt * (passive ? 3.14 : 8.87)) / (ma + mb);
+    const push = plate
+      ? min(max(0, plate.depth - 0.0007) * 0.995, dt * 14.9)
+      : min(max(0, sum - d - 0.001) * 0.91, dt * (passive ? 3.14 : 8.87));
+    const correction = push / (ma + mb);
     if (ma) g.moveBy(a, -nx * ma * correction, -nz * ma * correction);
     if (mb) g.moveBy(b, nx * mb * correction, nz * mb * correction);
     if (approach <= 0.09 || passive) return;
@@ -514,14 +677,14 @@ const FrostPhysics = (() => {
       b.knockX = (b.knockX || 0) + nx * impulse * mb;
       b.knockZ = (b.knockZ || 0) + nz * impulse * mb;
     }
-    const contactX = a.x + nx * A[0],
-      contactZ = a.z + nz * A[0];
+    const contactX = plate?.x ?? a.x + nx * A[0],
+      contactZ = plate?.z ?? a.z + nz * A[0];
     const flip =
       !ma ||
       (mb > 0 &&
         (a.knockX || 0) * nx + (a.knockZ || 0) * nz + (b.knockX || 0) * nx + (b.knockZ || 0) * nz < 0);
-    if (flip) bump(g, b, contactX, contactZ, -nx, -nz, approach, a);
-    else bump(g, a, contactX, contactZ, nx, nz, approach, b);
+    if (flip) bump(g, b, contactX, contactZ, -nx, -nz, approach, a, plate);
+    else bump(g, a, contactX, contactZ, nx, nz, approach, b, plate);
   }
   const grounded = (g, e) => e.hp > 0 && !e.anchor && (!g.delve || e.awake);
   function pairs(g, dt, passive) {
@@ -677,6 +840,11 @@ const FrostPhysics = (() => {
     clear,
     crash,
     travel,
+    shields,
+    guardScale,
+    shieldFace,
+    shieldContact,
+    stride,
     separate,
     advance,
     settle,

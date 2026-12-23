@@ -77,6 +77,60 @@ Art.measure = (() => {
     }
     return { pressure, angle: weight ? angle / weight : 0 };
   }
+  // Keep the belt and grip clear in a packed line. The shield rotates
+  // around the knuckles. Its offset is applied after the final wrist pose.
+  const pitch = new T.Euler();
+  function tucked(arm, upper, f, plate, mage = false) {
+    if (f < 0.001) return;
+    project(arm, upper, hand, start);
+    if (plate) {
+      next.set(0.659, 1.103, -0.102);
+      turned.setFromEuler(pitch.set(-0.169, 0.464, -0.117, "YXZ"));
+      elbow.set(1.041, -0.611, -1.34);
+    } else {
+      next.set(-0.666, mage ? 1.352 : 1.177, mage ? 0.153 : 0.041);
+      normal.set(mage ? -0.169 : -0.264, 1, mage ? -0.035 : 0.065).normalize();
+      turned.setFromUnitVectors(up, normal);
+      turned.multiply(base.setFromAxisAngle(up, mage ? 0.191 : 0.059));
+      elbow.set(-1.034, -0.579, -1.31);
+    }
+    Art.longarms.grasp(arm, upper, hand.lerp(next, f), elbow, grip, inv);
+    arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, f));
+  }
+  function crowded(g, u, enemy, scale = 1) {
+    const sn = sin(u.angle),
+      cs = cos(u.angle);
+    let weight = 0;
+    const check = (e) => {
+      if (!e || e === u || e.hp <= 0 || e.shield) return;
+      const x = e.x - u.x,
+        z = e.z - u.z;
+      const d = x * x + z * z;
+      if (d > 10.32) return;
+      const forward = (x * sn + z * cs) / scale;
+      if (forward < -0.343) return;
+      const gap = (Math.sqrt(d) - FrostPhysics.profile(g, e)[0]) / scale;
+      const clearance = e.buckler?.hp > 0 ? 0.116 * e.buckler.lift : 0;
+      const w = ease((1.735 + clearance - gap) / 0.736) * ease((forward + 0.343) / 0.612);
+      weight = max(weight, w);
+    };
+    if (enemy) check(g.h);
+    for (const e of g.enemies) {
+      if (weight >= 1) break;
+      check(e);
+    }
+    return weight;
+  }
+  function sentry(u, g, upper, arms, mage, scale) {
+    if (!g || g.town || !g.enemies || u.fall || u.showCut || u.castTime > 0) return 0;
+    let f = crowded(g, u, true, scale);
+    if (u.wind) f *= 1 - ease((u.wind.max - u.wind.t) / 0.173);
+    if (u.swing > 0) f *= 1 - ease(u.swing / 0.146);
+    if (f < 0.001) return 0;
+    tucked(arms[0], upper, f, false, mage);
+    if (arms[1].hasShield) tucked(arms[1], upper, f, true);
+    return f;
+  }
   function ready(u, g, upper, arms, id) {
     if (
       !g ||
@@ -97,21 +151,23 @@ Art.measure = (() => {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
     }
     if (free < 0.001) return;
-    settle(u, g, upper, arms, id, 0, free);
-    if (id === 6) settle(u, g, upper, arms, id, 1, free);
+    const contact = crowded(g, u, false);
+    if (id < 3 || id === 4) tucked(arms[1], upper, contact * free, true);
+    settle(u, g, upper, arms, id, 0, free, contact);
+    if (id === 6) settle(u, g, upper, arms, id, 1, free, contact);
   }
-  function settle(u, g, upper, arms, id, index, free) {
+  function settle(u, g, upper, arms, id, index, free, contact) {
     const a = arms[id === 3 ? 1 : index],
       side = id === 3 || index ? 1 : -1;
     const item = arms[index].weapon;
     project(a, upper, hand, start);
     if (id === 3) start.copy(base).multiply(item.quaternion);
     const { pressure, angle } = near(g, u, id, side);
-    const f = free * pressure;
+    const f = free * max(pressure, contact);
     if (f <= 0.001) return;
     // Move the palm slightly behind the elbow. Keep the crossguard on
     // the far side of the bracer and project the haft away from the cheek.
-    if (id === 5) return post(arms, upper, f);
+    if (id === 5) return post(arms, upper, f, contact);
     current.copy(hand);
     const turn = ease((angle - 0.912) / 0.416);
     const a0 = 1.657 - 1.416 * turn;
@@ -133,13 +189,20 @@ Art.measure = (() => {
   const rear = q(),
     mate = v(),
     result = v();
-  function post(arms, upper, f) {
+  function post(arms, upper, f, contact) {
     project(arms[1], upper, mate, rear);
-    next.set(-0.262, 1.692, 0.444);
+    // Slide the rear palm toward the lead hand as the shaft rises.
+    // Keep the lower end outside the cuirass throughout the transition.
+    const close = ease((contact - 0.395) / 0.605);
+    next.set(
+      -0.262 - 0.099 * close,
+      1.692 + 0.047 * close,
+      0.444 - 0.243 * close + 0.119 * close * (1 - close),
+    );
     current.copy(hand).lerp(next, f);
     Art.longarms.grasp(arms[0], upper, current, elbow.set(-1.41, -0.47, -0.813), grip, inv);
-    normal.set(-0.362, 0.925, 0.041).normalize();
-    next.addScaledVector(normal, -0.634);
+    normal.set(-0.362 + 0.264 * close, 0.925 + 0.075 * close, 0.041 - 0.054 * close).normalize();
+    next.addScaledVector(normal, -0.634 + 0.113 * close);
     mate.lerp(next, f);
     Art.longarms.grasp(arms[1], upper, mate, elbow.set(1.386, -0.816, -0.444), result, rear);
     axis.subVectors(grip, result).normalize();
@@ -147,5 +210,5 @@ Art.measure = (() => {
     arms[0].weapon.quaternion.copy(inv).multiply(track);
     arms[1].weapon.quaternion.copy(rear).multiply(track);
   }
-  return { ready };
+  return { ready, sentry };
 })();

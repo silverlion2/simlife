@@ -3180,6 +3180,101 @@ async function render() {
     totals.focus = { release, floor, steps, moving, drift, which };
   }
   channelStaff();
+  function testCarriage() {
+    const held = new T.Vector3();
+    function surface(actor, joint) {
+      const parts = actor.userData.hitSurface.parts.filter((part) => {
+        for (let node = part.joint; node; node = node.parent) if (node === joint) return true;
+        return false;
+      });
+      ensure(parts.length, "missing grip");
+      return parts;
+    }
+    function plane(parts) {
+      let zmin = Infinity,
+        zmax = -Infinity,
+        ymin = Infinity;
+      for (const part of parts) {
+        for (let i = 0; i < part.p.length; i += 3) {
+          held.fromArray(part.p, i).applyMatrix4(part.joint.matrixWorld);
+          if (held.y > 0.733 && held.y < 1.867) {
+            zmin = Math.min(zmin, held.z);
+            zmax = Math.max(zmax, held.z);
+          }
+          ymin = Math.min(ymin, held.y);
+        }
+      }
+      return { zmax, zmin, ymin };
+    }
+    let poses = 0,
+      blade = 10,
+      offhand = 10,
+      sole = 10;
+    const knights = [];
+    for (let skin = 0; skin < 7; skin++) {
+      const s = Frost.initial(1);
+      s.equip = s.equip.map((q, i) => FrostArsenal.styled(q, i === 0 ? skin : i === 9 ? skin % 3 : 0, 2));
+      const actor = Art.contours.actor(() =>
+        Art.warrior(-1, -1, s.equip, false, s.tide, { regalia: s.bastion }),
+      );
+      const { hilt, buckler } = actor.userData;
+      knights.push({
+        actor,
+        main: surface(actor, hilt),
+        off: skin < 3 || skin === 4 ? surface(actor, buckler) : null,
+      });
+    }
+    for (let zone = 0; zone < 3; zone++)
+      for (const elite of [0, 1]) {
+        const s = Frost.initial(1);
+        s.wins = [3, 3, 3];
+        const g = new Frost.World(
+          s,
+          () => {},
+          () => 0.53,
+        );
+        FrostFencing.practice(g, zone, 7);
+        const e = g.enemies[0],
+          h = g.h;
+        h.x = h.z = h.angle = 0;
+        e.angle = Math.PI;
+        e.elite = elite;
+        const foe = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite }));
+        const plate = surface(foe, foe.userData.guardPlate),
+          axe = surface(foe, foe.userData.hilt);
+        for (const lifted of [0, 1]) {
+          e.buckler.lift = lifted;
+          e.z = 0.424 + (lifted ? FrostBulwark.centre(e).z : FrostPhysics.profile(g, e)[0]);
+          for (const x of [0, 0.131, -0.131]) {
+            e.x = x;
+            foe.userData.pose(e, 0.613, g);
+            foe.updateMatrixWorld(true);
+            const shield = plane(plate),
+              edge = plane(axe);
+            for (let skin = 0; skin < 7; skin++) {
+              const { actor, main, off } = knights[skin];
+              actor.userData.pose(h, 0.613, g);
+              actor.updateMatrixWorld(true);
+              const tool = plane(main),
+                guard = off ? plane(off) : null;
+              blade = Math.min(blade, shield.zmin - tool.zmax);
+              if (guard) offhand = Math.min(offhand, edge.zmin - guard.zmax);
+              sole = Math.min(sole, tool.ymin);
+              ensure(
+                blade > 0.028 && offhand > 0.175 && sole > 0.19,
+                "tangled grips " + [zone, elite, skin, x, lifted, blade, offhand, sole],
+              );
+              poses++;
+            }
+          }
+        }
+        Art.release(foe);
+      }
+    for (const { actor } of knights) Art.release(actor);
+    ensure(poses === 252, "missing paired formations");
+    totals.carriage = { poses, blade, offhand, sole };
+  }
+  testCarriage();
   gl.dispose();
   return { frames, totals };
 }

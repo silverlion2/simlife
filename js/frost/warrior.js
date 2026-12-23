@@ -2393,6 +2393,10 @@ Art.warrior = (() => {
       }
       const crossing = hero && unit.cut?.crossing;
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
+      const crowded =
+        !hero && !boss && !p.vault && !studio && world
+          ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x)
+          : 0;
       if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
         const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
@@ -2428,7 +2432,8 @@ Art.warrior = (() => {
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
       if (spellGrip) Art.bindSteel.project(unit, body, upper, head, arms);
-      if (actor.userData.guardPlate && unit.buckler) Art.bindSteel.brace(unit, body, upper, head, arms);
+      if (actor.userData.guardPlate && unit.buckler)
+        Art.bindSteel.brace(unit, body, upper, head, arms, crowded);
       // The archer holds the bow in the left hand and hooks the string
       // with the right. The small shield remains strapped to the forearm.
       if (hero && kit[0].skin === 3) {

@@ -357,7 +357,7 @@ Art.bindSteel = (() => {
   // The knuckles clasp the handle 201 mm behind the metal boss. Solve the
   // hand first, then rotate the shield around that grip. A strike away
   // from the centre also twists the wrist before the shoulder settles.
-  function brace(unit, body, upper, head, arms) {
+  function brace(unit, body, upper, head, arms, crowded = 0) {
     const a = unit.buckler;
     const off = arms[1],
       main = arms[0];
@@ -388,8 +388,12 @@ Art.bindSteel = (() => {
     oldHilt.copy(main.weapon.quaternion);
     const spread = a.zone === 0 ? -0.536 : a.zone === 1 ? -0.385 : -0.306;
     const rake = a.zone === 2 ? 0.736 : 0.483;
-    orient.setFromUnitVectors(up, desired.set(spread, 0.713 - 0.144 * k, rake).normalize());
-    point.set(-0.619, 1.196 - 0.06 * k, 0.527);
+    desired.set(spread, 0.713 - 0.144 * k, rake).normalize();
+    // Fold the free weapon behind the plane before the elbow and
+    // the blade pass through a nearby opponent's guard.
+    desired.lerp(guide.set(-0.241, 1, 0.059).normalize(), crowded).normalize();
+    orient.setFromUnitVectors(up, desired);
+    point.set(-0.619 - 0.068 * crowded, 1.196 - 0.06 * k, 0.527 - 0.424 * crowded);
     Art.longarms.grasp(main, upper, point, guide.set(-0.82, -0.54, -0.472), wrist, hand);
     main.weapon.quaternion.copy(hand).multiply(orient);
     main.upper.quaternion.slerp(oldUpper, 1 - w);

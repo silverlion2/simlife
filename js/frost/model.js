@@ -2141,7 +2141,7 @@ const Frost = (() => {
               (this.art.held ? 0.32 : channel.active(this) ? 0.556 : active ? 0.491 : 1)) /
             Math.hypot(x, z);
           const step = this.delve && this.target ? Math.min(1, n) : n;
-          this.moveBy(h, x * step, z * step);
+          physics.stride(this, x * step, z * step);
         } else h.walk = 0;
       }
       partners.step(this, dt);
