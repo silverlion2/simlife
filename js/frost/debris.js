@@ -184,33 +184,51 @@ const FrostDebris = (() => {
     p.qz = (c + w * d + u * b - v * a) * n;
     p.qw = (d - u * a - v * b - w * c) * n;
   }
-  function collide(p, bounce, friction) {
-    // Velocity of the contacting corner is v + omega cross radius.
-    // An offset impulse trades linear speed for spin. The angular term
-    // in effective mass prevents a thin shard gaining energy on edge.
-    const x = p.ox,
-      y = p.oy,
-      z = p.oz,
-      I = p.invI;
-    const down = p.vy + p.wz * x - p.wx * z;
+  // General point impulse for a tumbling body against an immovable
+  // plane. Use velocity at the actual lever, including angular speed.
+  function rebound(p, x, y, z, nx, ny, nz, bounce, friction) {
+    const I = p.invI;
+    const rx = y * nz - z * ny,
+      ry = z * nx - x * nz,
+      rz = x * ny - y * nx;
+    const down = p.vx * nx + p.vy * ny + p.vz * nz + p.wx * rx + p.wy * ry + p.wz * rz;
     if (down >= 0) return 0;
-    const hit = (-(1 + (down < -0.621 ? bounce : 0)) * down) / (1 + (x * x + z * z) * I);
-    if (down < -0.781) p.bounces++;
-    p.vy += hit;
-    p.wx -= z * I * hit;
-    p.wz += x * I * hit;
-    const a = p.vx + p.wy * z - p.wz * y,
-      b = p.vz + p.wx * y - p.wy * x;
-    const speed2 = a * a + b * b;
-    if (speed2 > 0.0000001) {
-      const torque = a * z - b * x;
-      const f = min((hit * friction) / sqrt(speed2), 1 / (1 + I * (y * y + (torque * torque) / speed2)));
+    const hit = (-(1 + (down < -0.621 ? bounce : 0)) * down) / (1 + (rx * rx + ry * ry + rz * rz) * I);
+    p.vx += nx * hit;
+    p.vy += ny * hit;
+    p.vz += nz * hit;
+    p.wx += rx * hit * I;
+    p.wy += ry * hit * I;
+    p.wz += rz * hit * I;
+    // The normal impulse can create new slip at a corner. Re-evaluate
+    // after applying it and clamp the tangential impulse by friction.
+    const vx = p.vx + p.wy * z - p.wz * y,
+      vy = p.vy + p.wz * x - p.wx * z,
+      vz = p.vz + p.wx * y - p.wy * x;
+    const dot = vx * nx + vy * ny + vz * nz;
+    const a = vx - nx * dot,
+      b = vy - ny * dot,
+      c = vz - nz * dot;
+    const v2 = a * a + b * b + c * c;
+    if (v2 > 1e-7) {
+      const u = y * c - z * b,
+        v = z * a - x * c,
+        w = x * b - y * a;
+      const f = min((hit * friction) / sqrt(v2), 1 / (1 + (I * (u * u + v * v + w * w)) / v2));
       p.vx -= a * f;
-      p.vz -= b * f;
-      p.wx -= b * f * y * I;
-      p.wy -= torque * f * I;
-      p.wz += a * f * y * I;
+      p.vy -= b * f;
+      p.vz -= c * f;
+      p.wx -= u * f * I;
+      p.wy -= v * f * I;
+      p.wz -= w * f * I;
     }
+    return -down;
+  }
+  function collide(p, bounce, friction) {
+    const I = p.invI;
+    const speed = rebound(p, p.ox, p.oy, p.oz, 0, 1, 0, bounce, friction);
+    if (!speed) return 0;
+    if (speed > 0.781) p.bounces++;
     p.wx *= 0.966;
     p.wy *= 0.944;
     p.wz *= 0.966;
@@ -220,7 +238,7 @@ const FrostDebris = (() => {
       p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0;
       p.rest = true;
     }
-    return -down;
+    return speed;
   }
   /** @param {((x:number,z:number)=>boolean)|null} [inside] */
   function step(p, floor, bounce, friction, inside = null) {
@@ -248,6 +266,6 @@ const FrostDebris = (() => {
     }
     return 0;
   }
-  return { flake, part, body, support, step, dt };
+  return { flake, part, body, support, rebound, collide, step, dt };
 })();
 if (typeof module !== "undefined") module.exports = FrostDebris;

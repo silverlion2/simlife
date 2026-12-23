@@ -264,3 +264,8 @@
 
 - `tests/frost/rigs.js` checks nine model families through frost growth, posed geometry, software indices, photography, thaw, crystal collision, reduced motion and release. An offline stereo context checks pan and duplicate voice suppression.
 - `tests/frost/{debris,foley}.test.js` cover asymmetric contact vertices, collision speed and separate waveforms. In the forge, freeze a guard under the camera, inspect the eyes and grille, then kill one while frozen and let another thaw. Confirm that strikes after thaw still hit the rendered model.
+
+### Equipment hitting scenery
+
+- Throw armour and weapons at 24, 60 and 144 Hz in `tests/frost/rigs.js`. Check 47 free drops, 32 flights toward inside corners and 18 around the yard rail. Inspect rendered vertices against contact planes, fixture tops and sides. Check landing sounds, repose and deletion. Retain coverage over the surface and weapon variants as the models change.
+- `tests/frost/debris.test.js` verifies the tangential and normal impulse against a range of oblique angles, including an already separating body. Repeat a heavy strike near timber, check the first clang, short soft bounce and final weapon orientation.

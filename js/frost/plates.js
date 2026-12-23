@@ -3,7 +3,7 @@
 // The mounts remain part of the articulated skeleton even when the skin is
 // batched into a single draw. Never split the main armour mesh on impact.
 Art.plates = (() => {
-  const { Form, T, alloy, lit, pi, tau } = Art;
+  const { Form, T, alloy, lit, tau } = Art;
   const { mount, leaf, brooch, crest } = Art.craft;
   const sides = [-1, 1];
   const enamel = [0x355542, 0x642920, 0x21537f, 0x13565b, 0x373458];
@@ -319,6 +319,7 @@ Art.plates = (() => {
     if (!plate || !plate.node.visible) return;
     if (view.fx.filter((f) => f.o.userData.splinter).length >= (view.quality === "fast" ? 5 : 10)) return;
     const o = plate.forge();
+    Art.articulate(o, false)();
     o.userData.splinter = true;
     const start = new T.Vector3(),
       initial = new T.Quaternion();
@@ -334,43 +335,13 @@ Art.plates = (() => {
       rz = start.z - unit.z;
     const out = Math.hypot(rx, rz) > 0.025 ? Math.atan2(rx, rz) : unit.angle + side * 0.94;
     const theta = out + 0.61 * Math.sin(hit.angle - out) + side * (hit.part ? 0.258 : 0.79);
-    const dx = Math.sin(theta),
-      dz = Math.cos(theta);
-    const speed = (3.1 + 1.25 * hit.force) / Math.sqrt(weight);
-    const radius = 0.081 * weight + 0.025;
-    const h = Math.max(0.02, start.y - radius);
-    const gravity = 20.5,
-      vy = 2.16 + 0.71 * hit.force;
-    const impact = Math.sqrt(vy * vy + 2 * gravity * h);
-    const landing = (vy + impact) / gravity;
-    const bounce = impact * 0.318;
-    const end = landing + (2 * bounce) / gravity;
-    const life = end + (view.quality === "fast" ? 1.17 : 2.38);
-    const spin = new T.Quaternion(),
-      axis = new T.Vector3(dz, 0.412 * side, -dx).normalize();
-    const settle = new T.Quaternion().setFromEuler(new T.Euler(-pi * 0.5, 0, theta + pi * 0.54));
-    view.timed(o, life, (u) => {
-      const t = u * life;
-      // Closed form flight, energy loss on first bounce and friction on
-      // landing. Identical flight at 30 and 144 Hz and under frame holds.
-      const air = Math.min(t, landing);
-      const ground = Math.max(0, t - landing);
-      const slide =
-        speed *
-        ((1 - Math.exp(-0.92 * air)) / 0.92 + Math.exp(-0.92 * air) * 0.152 * (1 - Math.exp(-4.56 * ground)));
-      const height = ground
-        ? Math.max(0, bounce * ground - gravity * 0.5 * ground * ground)
-        : h + vy * t - gravity * 0.5 * t * t;
-      const sink = Math.max(0, (u - 0.822) / 0.178) ** 2;
-      o.position.set(
-        start.x + dx * slide,
-        radius + height - sink * (radius + 0.487 * weight),
-        start.z + dz * slide,
-      );
-      spin.setFromAxisAngle(axis, (-(air + 0.51 * ground) * 12.9) / Math.sqrt(weight));
-      o.quaternion
-        .multiplyQuaternions(spin, initial)
-        .slerp(settle, Math.min(1, ground / (end - landing + 0.089)));
+    return FrostFX.loose.throwPiece(view, o, unit, {
+      angle: theta,
+      speed: (2.461 + 1.062 * hit.force) / Math.sqrt(weight),
+      lift: 1.847 + 0.766 * hit.force,
+      spin: -12.9 / Math.sqrt(weight),
+      side,
+      material: hit.material === "bronze" ? "bronze" : hit.material === "scale" ? "scale" : "plate",
     });
   }
   return { pin, palette, soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };

@@ -112,3 +112,35 @@ test("an asymmetric detached mesh reports the contact point speed only at impact
   assert(p.rest);
   assert.equal(D.step(p, 0.014, 0.178, 0.632), 0);
 });
+
+test("oblique impulses transfer spin at the actual tip, with no energy added by friction", () => {
+  const rng = stream(8573),
+    vertices = new Float32Array([0.814, 0.14, 0.041, -0.742, -0.031, -0.147, 0.154, 0.18, 0.037]);
+  for (let i = 0; i < 320; i++) {
+    const p = D.body(vertices);
+    const t = rng() * Math.PI * 2,
+      nx = Math.cos(t),
+      nz = Math.sin(t);
+    const ry = rng() * 0.143 + 0.012,
+      rx = 0.12 + rng() * 0.62,
+      rz = 0.134 - rng() * 0.37;
+    Object.assign(p, {
+      vx: -nx * (3 + rng() * 4),
+      vz: -nz * (3 + rng() * 4),
+      vy: -0.632 + rng() * 1.9,
+      wx: rng() * 2,
+      wy: rng() * 2,
+      wz: rng() * 2,
+    });
+    const before = energy(p);
+    const incoming = D.rebound(p, rx, ry, rz, nx, 0, nz, 0.311, 0.416);
+    assert(incoming > 0 && energy(p) < before);
+    assert(Number.isFinite(p.wx + p.wy + p.wz));
+  }
+  const p = D.body(vertices);
+  p.vx = 3.4;
+  const still = { ...p };
+  assert.equal(D.rebound(p, 0, 0.72, 0, 1, 0, 0, 0.321, 0.44), 0);
+  assert.deepEqual(p, still);
+  assert(D.rebound(p, 0, 0.72, 0, -1, 0, 0, 0.321, 0.44) > 3.39 && p.wz > 0);
+});

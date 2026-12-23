@@ -882,7 +882,7 @@ const Art = (() => {
     if (reduced) Art.contours.attach(draw, reduced);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
-    actor.userData.hitSurface = { geom, parts, draw, spot: null };
+    actor.userData.hitSurface = { geom, parts, draw, base: original, spot: null };
     let lastPulse = 0;
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);

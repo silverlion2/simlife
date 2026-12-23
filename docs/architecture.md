@@ -330,3 +330,9 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 `FrostFX.rime` borrows the animated draw buffers, including the photo and software contour switches. The coating uses the rest coordinates for procedural dendrites where available and attenuates emissive panels. Clusters are sampled at outward facing vertices and stored in joint space. Their prism vertices become contact hulls in `FrostDebris` on thaw. Disposing an overlay releases its material and instances only. The rig owns both live body geometries.
 
 `FrostFoley` renders short modal and granular PCM impulses locally. `FrostMusic.loose` caches the buffers and applies a cooldown per family. Ice first separates from the actor, then sounds at rigid contacts, with camera-relative pan, material under the fragment, distance attenuation and underground delay. These callbacks never alter simulation state.
+
+### Detaching equipment
+
+`FrostFX.loose` builds a one-off point cloud from the dropped model, using triangle area to estimate the centre and preserving world scale. Shoulder and chest fittings use their mounted design. Weapon vertices keep the authored rest coordinates, finish, original colour and shared surface material. The release takes its velocity from the actual attack and direction of the blow.
+
+The 120 Hz point impulse includes torque and tangential friction. The full mesh supplies floor contact. Wall tests combine directional samples with exact extrema along the world axes. Yard fixtures resolve the top separately from the sides. Contact shadows follow the projected length. Ground material changes energy loss, rolling resistance and panned sound. Release remains local to the view.

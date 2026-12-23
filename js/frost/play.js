@@ -3440,12 +3440,12 @@
     view.footSound = (p) => {
       if (!screen && s.sound) music?.foot(p);
     };
-    view.looseSound = (kind, x, z, force, size) => {
+    view.looseSound = (kind, x, z, force, size, groundAtContact) => {
       if (screen || !s.sound || !music) return;
       const dx = x - game.h.x,
         dz = z - game.h.z;
       const m = view.camera.matrixWorld.elements;
-      const ground = FrostFootwork.paving(game, x, z);
+      const ground = groundAtContact || FrostFootwork.paving(game, x, z);
       if (ground)
         music.loose(
           kind,

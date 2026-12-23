@@ -1039,6 +1039,144 @@ async function render() {
     totals.rime = runs;
   }
   await checkRime();
+  function checkDetached() {
+    let tests = 0,
+      last = 0,
+      railSounds = 0;
+    const b = FrostPhysics.yard[0],
+      limit = 2.561;
+    let shelf = 0,
+      clear = 0,
+      lean = 0;
+    const wall = (x, z) => x <= limit && z <= limit;
+    function test(k, mode) {
+      const base = mode === 0,
+        corner = mode === 1,
+        rail = mode === 2;
+      const kind = base ? (k < 9 ? Math.floor(k / 3) : k > 10 ? 2 : k - 9) : k % 2;
+      const zone = base && k >= 9 ? 2 : k % 3;
+      const actor = Art.contours.actor(() =>
+        !base || k < 9 ? Art.warrior(kind, zone) : Art.hollow([0, 1, 3, 5][k - 9]),
+      );
+      const id = { ...unit, kind, angle: k * (base ? 0.173 : 0.53) };
+      actor.userData.pose(id, 0.81);
+      scene.add(actor);
+      for (const part of base ? [-1, 1, 0, null] : [null]) {
+        if (part === null && (kind === 2 || !actor.userData.hilt)) continue;
+        const view = {
+          game: corner ? { zone, combatFloor: wall } : rail ? { zone, practice: { mode: 5 } } : { zone },
+          quality: "fine",
+          units: new Map([[id, actor]]),
+          fx: [],
+          sounds: [],
+          looseSound(...p) {
+            this.sounds.push(p);
+          },
+          timed(o, life, tick) {
+            scene.add(o);
+            this.fx.push({ o, life, tick });
+          },
+        };
+        const theta = (k / 31) * Math.PI * 0.71;
+        id.reaction = {
+          hit: {
+            angle: base ? Math.sin(k) * 3 : theta,
+            force: 1.272,
+            yaw: base && k % 2 ? -1 : 1,
+            part,
+            material: k % 2 ? "plate" : "bronze",
+            source: "blade",
+            point: { speed: base ? 1.344 : 2.344, push: base ? 0.72 * k : theta - 1.315 },
+          },
+          life: 0.22,
+          span: 0.32,
+        };
+        const release = () => {
+          if (part != null) return Art.plates.burst(view, id, id.reaction.hit);
+          if (!rail) return FrostFX.surface.disarm(view, id, actor);
+          const loose = FrostFX.surface.weapon(actor);
+          ensure(loose.material === actor.userData.hitSurface.draw.material, "weapon finish lost on release");
+          loose.position.set(((k % 6) - 3) * 0.641, 1.26 + (k % 4) * 0.318, -0.25);
+          return FrostFX.loose.throwPiece(view, loose, id, {
+            angle: Math.PI - 0.2 + 0.016 * k,
+            speed: 1.46 + 0.124 * k,
+            lift: 1.47 + k * 0.111,
+            spin: -6.2 + k / 3,
+            side: 1,
+            material: "plate",
+          });
+        };
+        const { p } = release();
+        const { o, life, tick } = view.fx[0];
+        const m = o.children[0];
+        ensure(o.userData.thrown || o.userData.splinter, "no loose object tag");
+        const label = mode + " / " + k + " / " + part;
+        const interval = 1 / (base ? [24, 60, 144][tests % 3] : 120);
+        let low = Infinity,
+          above = -Infinity,
+          clipped = 0;
+        for (let age = interval; age < life * 0.845; age += interval) {
+          tick(age / life);
+          m.updateWorldMatrix(true, true);
+          if (!p.bounces && base) continue;
+          low = Infinity;
+          m.traverse((n) => {
+            if (!n.isMesh) return;
+            const a = n.matrixWorld.elements,
+              q = n.geometry.attributes.position;
+            for (let i = 0; i < q.count; i++) {
+              const u = q.getX(i),
+                v = q.getY(i),
+                w = q.getZ(i);
+              const y = u * a[1] + v * a[5] + w * a[9] + a[13];
+              low = Math.min(low, y);
+              if (base) continue;
+              const x = u * a[0] + v * a[4] + w * a[8] + a[12],
+                z = u * a[2] + v * a[6] + w * a[10] + a[14];
+              if (corner) above = Math.max(above, x - limit, z - limit);
+              if (rail)
+                clipped = Math.max(
+                  clipped,
+                  Math.min(b.w - Math.abs(x - b.x), b.d - Math.abs(z - b.z), b.y - y),
+                );
+            }
+          });
+          ensure(low > 0.0247, "sank into ground " + label);
+          if (p.rest) {
+            last = Math.max(last, age);
+            break;
+          }
+        }
+        ensure(p.rest && p.bounces, "never settled " + label);
+        ensure(
+          clipped < 0.00021 && above < 0.00021,
+          "crossed a wall " + label + " by " + Math.max(clipped, above),
+        );
+        ensure(view.sounds.length && view.sounds.length <= 4, "missing or unlimited clatter " + label);
+        if (base) ensure(Math.abs(low - 0.025) < 0.0001, "floating item " + label);
+        if (corner && above > -0.1) lean++;
+        if (rail) {
+          if (p.y > b.y) shelf++;
+          if (p.z < b.z - b.d) clear++;
+          if (view.sounds.some((q) => q[5] === "wood")) railSounds++;
+        }
+        tests++;
+        if (k === 0) draw();
+        Art.release(o);
+      }
+      Art.release(actor);
+    }
+    for (let i = 0; i < 13; i++) test(i, 0);
+    for (let i = 0; i < 32; i++) test(i, 1);
+    for (let i = 0; i < 18; i++) test(i, 2);
+    ensure(
+      shelf && clear && lean >= 28 && railSounds,
+      "missing shelf, overflight, wall contact or wood sound",
+    );
+    totals.drops = tests;
+    totals.lastDrop = Number(last.toFixed(3));
+  }
+  checkDetached();
   function testDrape() {
     const hit = strike(1, 1.46).hit;
     for (const id of [0, 1, 2, 3, 4, 5]) {

@@ -484,7 +484,11 @@ FrostFX.surface = (() => {
     if (!rack || !hilt || hilt.scale.x < 0.045) return null;
     const { geom, parts } = rack;
     const index = geom.index.array,
-      colors = geom.attributes.color.array;
+      colors = rack.base,
+      finish = geom.attributes.finish.array;
+    const grain = geom.attributes.rest.array;
+    const finishes = [],
+      rest = [];
     const vertices = [],
       normals = [],
       rgb = [],
@@ -508,6 +512,8 @@ FrostFX.surface = (() => {
         normals.push(normal.x, normal.y, normal.z);
         const k = part.offset + j;
         rgb.push(colors[k], colors[k + 1], colors[k + 2]);
+        rest.push(grain[k], grain[k + 1], grain[k + 2]);
+        finishes.push(finish[k / 3]);
       }
       for (let j = part.indexStart; j < part.indexStart + part.indexCount; j++)
         indices.push(index[j] + origin);
@@ -517,18 +523,16 @@ FrostFX.surface = (() => {
     geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
     geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    geo.setAttribute("rest", new T.Float32BufferAttribute(rest, 3));
+    geo.setAttribute("finish", new T.Float32BufferAttribute(finishes, 1));
     geo.setIndex(indices);
     geo.computeBoundingBox();
-    const centre = geo.boundingBox.getCenter(V()),
-      span = geo.boundingBox.getSize(V());
+    const centre = geo.boundingBox.getCenter(V());
     geo.translate(-centre.x, -centre.y, -centre.z);
-    const piece = new T.Mesh(
-      geo,
-      new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess: 37, specular: 0x9e886c }),
-    );
+    const piece = new T.Mesh(geo, rack.draw.material);
+    piece.castShadow = piece.receiveShadow = true;
     hilt.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale);
     piece.position.copy(centre).applyMatrix4(hilt.matrixWorld);
-    piece.userData.height = max(0.033, min(0.256, span.z * 0.43)) * piece.scale.z;
     piece.userData.thrown = true;
     hilt.scale.setScalar(0.0001);
     return piece;
@@ -540,47 +544,14 @@ FrostFX.surface = (() => {
     if (view.fx.filter((f) => f.o.userData.thrown).length >= (view.quality === "fast" ? 3 : 8)) return;
     const m = weapon(actor);
     if (!m) return;
-    const g = view.game,
-      dir = h.yaw || 1;
-    const start = m.position.clone();
-    const theta = p.push + dir * 1.315;
-    const x = sin(theta),
-      z = cos(theta);
-    const speed = min(6.223, 2.52 + p.speed * 1.637);
-    const floor = m.userData.height;
-    const spin = new T.Quaternion(),
-      initial = m.quaternion.clone();
-    const scale = m.scale.x;
-    const settle = new T.Quaternion().setFromEuler(new T.Euler(pi * 0.5, theta + 1.298, 0, "YXZ"));
-    const rot = V()
-      .set(z, dir * 0.335, -x)
-      .normalize();
-    const lift = min(4, 1.841 + p.speed * 0.91),
-      base = max(0.13, start.y - floor),
-      gravity = 16.9;
-    const strike = Math.sqrt(lift * lift + 2 * gravity * base);
-    const flight = (lift + strike) / gravity;
-    const time = flight + (2 * strike * 0.261) / gravity;
-    if (!g.combatFloor(start.x, start.z)) {
-      start.x = e.x;
-      start.z = e.z;
-    }
-    const track = FrostPhysics.slide(g, start.x, start.z, x * speed, z * speed, 0.437, 1.731);
-    const life = time + (view.quality === "fast" ? 0.592 : 1.55);
-    view.timed(m, life, (u) => {
-      const t = life * u,
-        air = min(flight, t),
-        ground = max(0, t - flight);
-      const bounce = max(0, strike * 0.261 * ground - gravity * 0.5 * ground * ground);
-      const move = air + 0.088 * (1 - exp(-ground * 8.831));
-      FrostPhysics.position(track, move, m.position);
-      m.position.y = floor + (ground > 0 ? bounce : max(0, base + lift * t - 0.5 * gravity * t * t));
-      m.quaternion.multiplyQuaternions(
-        spin.setFromAxisAngle(rot, (-air * 9.741 - ground * 3.41) * dir),
-        initial,
-      );
-      m.quaternion.slerp(settle, Math.min(1, ground / (time - flight + 0.024)));
-      m.scale.setScalar(scale * min(1, (1 - u) * 5.931));
+    const side = h.yaw || 1;
+    return FrostFX.loose.throwPiece(view, m, e, {
+      angle: p.push + side * 1.315,
+      speed: min(5.019, 1.866 + p.speed * 1.219),
+      lift: min(4, 1.841 + p.speed * 0.91),
+      spin: -9.741 * side,
+      side,
+      material: e.kind === 1 ? "wood" : e.hollow === 0 ? "bronze" : "plate",
     });
   }
   return { find, fixture, resolve, splinters, weapon, disarm, intercept, parry, clashes };

@@ -147,6 +147,7 @@ const files = [
     "discharge",
     "surface",
     "rime",
+    "loose",
     "treads",
     "astral",
     "contact",
