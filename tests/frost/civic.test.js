@@ -376,3 +376,21 @@ test("town deliveries appear exactly once in offline and combat receipts", () =>
   broken.offline.delivered[3] = 1;
   assert.throws(() => reload(broken), /存档/);
 });
+
+test("the baked harbour matches a new save and only a visible change invalidates the scene", () => {
+  const harbor = require("../../js/frost/harbor-pass");
+  const H = require("../../js/frost/heraldry");
+  const s = F.initial(1);
+  const expected = harbor.design;
+  assert.equal(C.panorama(s), expected, "run npm run build:frost:harbor when the starter scene changes");
+  assert.equal(C.panorama(reload(s)), expected);
+  s.stock[0] += 10;
+  s.bastion.device = H.encode({ ...H.initial(), apply: H.cloth | H.shield });
+  assert.equal(C.panorama(s), expected);
+  s.bastion.device = H.encode({ ...H.initial(), apply: H.gate });
+  assert.notEqual(C.panorama(s), expected);
+  s.bastion.device = 0;
+  assert.equal(C.panorama(s), expected);
+  s.buildings.push({ site: 7, type: 3, style: 1, level: 1, skin: 1, turn: 0 });
+  assert.notEqual(C.panorama(s), expected);
+});

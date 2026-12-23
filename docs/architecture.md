@@ -410,3 +410,7 @@ The 120 Hz point impulse includes torque and tangential friction. The full mesh 
 ### 法杖与飞弹
 
 编队中的法师在视线被挡满 2.735 秒后可以高抛。FrostMissiles 在前摇开始时锁定地面或发射方向。法术起点来自同一套世界坐标，FrostFX.orbs 读取腕部与法杖宝石的实际位置。发射帧只走前摇剩余时间，之后直射按每秒 5.5 米前进，高抛在固定重力 9.81 下运动到锁定点。扫掠使用相对位移，比对敌人高度、举盾曲面和骑士的架挡距离，最先接触的表面消耗飞弹。疾步只登记一次躲避，之后仍可命中后排。误伤经由 World.crossfire 和公共的 World.down 处理，不触发骑士暴击、吸血或叠层。演武使用同一套判定和弹道，只有发招次序与慢练计时单独处理，不序列化投射物。
+
+### 初始港城背景
+
+FrostCivic.streets 记录会改变街道的状态，FrostCivic.panorama 同时纳入建筑外观、灯塔、舰船与城门旗号。生成器和实际画面复用这个标识。修改初始城景后用 `npm run build:frost:harbor` 重新生成背景 WebP 和水面样本，提交两者。

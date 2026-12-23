@@ -429,7 +429,7 @@ const FrostView = (() => {
       this.gl.shadowMap.needsUpdate = true;
       // Include the poles in both the harbour reflection and the software
       // panorama keys. Revisiting the same harbour can reuse both.
-      this.planSignature = this.townDesign + "/" + code;
+      this.planSignature = FrostCivic.panorama(this.game.s, this.civicSignature);
     }
     dress() {
       this.flags();
@@ -474,20 +474,8 @@ const FrostView = (() => {
         this.hero.add(this.silhouette);
       }
     }
-    civicChange() {
-      const { civic, buildings } = this.game.s;
-      return JSON.stringify([
-        civic.open,
-        FrostNeighbors.residents.map((_, i) => FrostNeighbors.known(this.game.s, i)),
-        civic.works,
-        civic.watch?.active ? civic.watch.crews.map((c) => [c.post, c.rank]) : null,
-        civic.paving,
-        !!civic.festival,
-        buildings.map((b) => [FrostCivic.band(b), FrostCivic.status(b)]),
-      ]);
-    }
     refreshCity() {
-      if (this.civicSignature !== this.civicChange()) return this.city();
+      if (this.civicSignature !== FrostCivic.streets(this.game.s)) return this.city();
       if (this.people?.userData.refresh()) {
         // No change to the street geometry. Only redraw software panoramas
         // that actually include a group of pedestrians.
@@ -509,19 +497,9 @@ const FrostView = (() => {
       for (const plume of this.chimneys.children) plume.visible = !inactive.has(plume.userData.site);
     }
     city() {
-      const { buildings, tide, saga } = this.game.s;
-      this.civicSignature = this.civicChange();
-      this.townDesign = JSON.stringify([
-        this.civicSignature,
-        buildings,
-        tide.tower,
-        tide.tower ? tide.style : 0,
-        saga.ship,
-        saga.flag,
-        saga.crest,
-        saga.ending,
-      ]);
-      this.planSignature = this.townDesign + "/" + this.flagCode;
+      const { tide, saga } = this.game.s;
+      this.civicSignature = FrostCivic.streets(this.game.s);
+      this.planSignature = FrostCivic.panorama(this.game.s, this.civicSignature);
       if (this.fleet) release(this.fleet);
       if (saga.ship) this.fleet = Art.flotilla(saga);
       else {

@@ -2,6 +2,7 @@
 // One day per five party victories. Travel times and delivery animations
 // share one street network. No clock or rendering state enters this model.
 const FrostCivic = (() => {
+  const heraldry = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const convoy = typeof module !== "undefined" ? require("./convoy") : FrostConvoy;
   const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
@@ -711,7 +712,38 @@ const FrostCivic = (() => {
     c.packed = -1;
     return recipe;
   }
+  // Only changes that affect the fixed streets need a new panorama.
+  // Goods, residents on the move and the knight are drawn separately.
+  function streets(s) {
+    const { civic, buildings } = s;
+    return JSON.stringify([
+      civic.open,
+      neighbors.residents.map((_, i) => neighbors.known(s, i)),
+      civic.works,
+      civic.watch?.active ? civic.watch.crews.map((c) => [c.post, c.rank]) : null,
+      civic.paving,
+      !!civic.festival,
+      buildings.map((b) => [band(b), status(b)]),
+    ]);
+  }
+  function panorama(s, signature = streets(s)) {
+    const { buildings, tide, saga } = s;
+    const gate = heraldry.worn(s.bastion.device, heraldry.gate);
+    const town = JSON.stringify([
+      signature,
+      buildings,
+      tide.tower,
+      tide.tower ? tide.style : 0,
+      saga.ship,
+      saga.flag,
+      saga.crest,
+      saga.ending,
+    ]);
+    return town + "/" + gate;
+  }
   return {
+    streets,
+    panorama,
     plans,
     plots,
     street,
