@@ -22,6 +22,7 @@ const files = [
   "vendor/three.LICENSE.txt",
   ...[
     "art",
+    "contours",
     "harbor-pass",
     "motion",
     "smith",
@@ -107,6 +108,7 @@ const files = [
     "observatory",
     "crossing",
     "canals",
+    "depthpass",
     "precinct",
     "buttress",
     "tribute",

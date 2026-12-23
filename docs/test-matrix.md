@@ -223,3 +223,7 @@
 
 - `npm run test:frost:delve` clears a district through the simulation and loads the resulting hero in the portable release. It checks all thirteen attack diagrams and the alternate phases, preview collapse on its plinth, keyboard entry and withdrawal, web requests, large background art, compact desktop, cancel, actual item loss, re-engraving and reload.
 - `tests/frost/delve.test.js` includes off-axis walk orders and redirects to the individual stones. The interaction must never spend currency or solve a sequence during navigation.
+
+### 渲染分层和切换
+- `npm run test:frost:rigs` also checks thirteen live fallback meshes. Assert finite indices, shared pose attributes, identical hit faces and distances, restoration of full detail and successful return to live geometry. Turn the camera against the street batches, restore, then compare every original material and index. The portable underport run enters F2 and F3 at the lift and restores the map.
+- For frame timing record GPU or software backend, world state, dimensions, camera motion and draw submissions separately. A fixed scene does not measure sustained orbit throughput. Avoid concurrent render jobs when comparing frame rates.

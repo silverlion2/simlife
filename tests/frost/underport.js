@@ -90,6 +90,18 @@ async function underport({ page, ready, enter, press, save, errors, check, loc, 
   await check("imprints-reloaded");
   await enter("$Escape", "$F8", "lnFloor:0", "lnVow:0", "lnVow:0", "lnStart");
   await ready();
+  await press("F2");
+  await ready();
+  assert.equal(await page.getAttribute("#battleCam", "aria-pressed"), "true");
+  await check("underport-follow");
+  await press("F3");
+  await page.waitForSelector("#stillHud");
+  assert.equal(await page.textContent("#stillSite"), D.regions[0][0]);
+  await press("Escape");
+  await ready();
+  assert.equal(await page.getAttribute("#battleCam", "aria-pressed"), "true");
+  await press("F2");
+  await ready();
   await enter("$m", "dpPick:12");
   await check("underport-bridges");
   await enter("dpNear");

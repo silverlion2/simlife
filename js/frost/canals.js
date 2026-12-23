@@ -173,6 +173,8 @@ Art.canals = (() => {
     const m = new T.Mesh(new T.PlaneGeometry(242, 242), shader);
     m.rotation.x = -pi / 2;
     m.position.y = -1.436;
+    // Let the solid quay fill depth before shading the water below it.
+    m.renderOrder = 1;
     return m;
   }
   const xz = (x, y, z, w, d) => [

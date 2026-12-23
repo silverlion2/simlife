@@ -271,6 +271,7 @@ const Art = (() => {
     mesh(g, paint, x, y, z, w = 1, h = 1, d = 1, rx = 0, ry = 0, rz = 0) {
       const b = this.start(paint),
         base = b.p.length / 3;
+      Art.contours?.section(b, base, g, w, h, d);
       // Keep the density of hairs consistent between the long back,
       // muzzle and toes. Integer wraps keep the back seam closed.
       if (paint.material === wool && g === forms.orb) {
@@ -361,6 +362,7 @@ const Art = (() => {
     sweep(paint, path, sides = 7) {
       const b = this.start(paint),
         base = b.p.length / 3;
+      Art.contours?.sweep(b, base, sides, path);
       if (paint.material === wool) {
         this.su = Math.max(1, Math.round(path[0][3] * 15));
       }
@@ -413,6 +415,7 @@ const Art = (() => {
         g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3));
         if (mat.map || strand.has(mat)) g.setAttribute("uv", new T.Float32BufferAttribute(b.uv, 2));
         g.setIndex(b.idx);
+        Art.contours?.note(b, g);
         const m = new T.Mesh(g, mat);
         m.castShadow = m.receiveShadow = mat !== luminous && mat !== spill;
         this.group.add(m);
@@ -802,6 +805,7 @@ const Art = (() => {
     }),
   );
   function articulate(actor, studio, skin = null) {
+    const reduced = !studio && Art.contours?.measuring() ? [] : null;
     const materials = [
       surface,
       metal,
@@ -824,6 +828,7 @@ const Art = (() => {
         if (geom.attributes.uv) for (const value of geom.attributes.uv.array) uvs.push(value);
         else for (let j = 0; j < position.count * 2; j++) uvs.push(0);
       }
+      if (reduced) Art.contours.append(reduced, geom, offset / 3);
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
       const treatment = skin?.shader ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816][kind];
@@ -874,6 +879,7 @@ const Art = (() => {
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
     }
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
+    if (reduced) Art.contours.attach(draw, reduced);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
     actor.userData.hitSurface = { geom, parts, spot: null };
@@ -883,6 +889,7 @@ const Art = (() => {
     const inv = new T.Matrix4(),
       joint = new T.Matrix4();
     return () => {
+      if (reduced) Art.contours.choose(draw, Art.detail === "fine");
       if (!skin?.shader && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
         draw.material = high ? tempered : polished;
@@ -934,6 +941,7 @@ const Art = (() => {
   // Rest-coordinate engraving, chainmail and metal highlights can be
   // enabled for a stopped pose without advancing the motion a second time.
   function studioSurface(scene) {
+    const restore = Art.contours?.photo(scene);
     const saved = [];
     scene.traverse((o) => {
       if (!o.isMesh || !(o.material === polished || o.material === tempered)) return;
@@ -941,6 +949,7 @@ const Art = (() => {
       o.material = armour;
     });
     return () => {
+      restore?.();
       for (const [o, m] of saved) o.material = m;
     };
   }
@@ -950,6 +959,7 @@ const Art = (() => {
       if (!o.material) return;
       if (o.isSkinnedMesh) o.skeleton.dispose();
       if (o.isInstancedMesh) o.dispose();
+      Art.contours?.dispose(o);
       if (!o.isSprite) o.geometry.dispose();
       const m = o.material;
       if (shared.has(m)) return;

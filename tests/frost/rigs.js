@@ -803,6 +803,131 @@ async function render() {
     ensure(merged.material === old, quality + " studio restore");
     Art.release(model);
   }
+  // The live fallback can submit fewer triangles, but its raycasts
+  // must produce the exact full-mesh face the studio would pick.
+  function verifyTopology(model, id) {
+    model.userData.pose({ ...unit }, 0.13);
+    model.updateMatrixWorld(true);
+    const full = model.userData.hitSurface.geom;
+    const merged = model.children.find((o) => o.isMesh && o.geometry.attributes.finish);
+    const trim = merged.geometry;
+    ensure(trim !== full && trim.index.count < full.index.count, "No reduction " + id);
+    ensure(trim.attributes.position === full.attributes.position, "pose copy " + id);
+    ensure(
+      trim.index.count % 3 === 0 && trim.index.array.every((i) => i < trim.attributes.position.count),
+      "invalid coarse triangle " + id,
+    );
+    const box = new T.Box3()
+      .setFromBufferAttribute(full.attributes.position)
+      .applyMatrix4(merged.matrixWorld);
+    const mid = box.getCenter(new T.Vector3());
+    const ray = new T.Raycaster();
+    function faces() {
+      const result = [];
+      for (let i = 1; i < 8; i++) {
+        ray.set(
+          new T.Vector3(0, box.min.y + ((box.max.y - box.min.y) * i) / 8, mid.z + 16),
+          new T.Vector3(0, 0, -1),
+        );
+        const p = ray.intersectObject(merged, false)[0];
+        if (p) result.push([p.faceIndex, p.distance]);
+      }
+      ensure(result.length > 0, "Missed entire rig " + id);
+      return JSON.stringify(result);
+    }
+    const hits = faces();
+    ensure(merged.geometry === trim, "live mesh not restored " + id);
+    scene.add(model);
+    draw();
+    const finish = Art.studioSurface(scene);
+    ensure(merged.geometry === full && hits === faces(), "camera changed pick " + id);
+    draw();
+    finish();
+    ensure(merged.geometry === trim, "studio did not restore " + id);
+    Art.detail = "fine";
+    model.userData.pose({ ...unit }, 0.19);
+    ensure(merged.geometry === full, "quality did not restore " + id);
+    Art.detail = "fast";
+    model.userData.pose({ ...unit }, 0.26);
+    ensure(merged.geometry === trim, "quality did not reduce " + id);
+    Art.release(model);
+  }
+  Art.detail = "fast";
+  for (let i = 0; i < 7; i++) {
+    const gear = items.map((item, j) => FrostArsenal.styled(item, j === 0 ? i : (j + i) % 3, (j + i) % 8));
+    verifyTopology(
+      Art.contours.actor(() => Art.warrior(-1, -1, gear, false)),
+      "gear " + i,
+    );
+  }
+  for (let i = 0; i < 6; i++)
+    verifyTopology(
+      Art.contours.actor(() => Art.hollow(i)),
+      "guard " + i,
+    );
+  function checkDepth() {
+    const g = new Frost.World(
+      Frost.initial(7),
+      () => {},
+      () => 0.37,
+    );
+    FrostDelve.camp(g);
+    const world = Art.canals.scene(g);
+    const pool = new T.Scene();
+    pool.fog = new T.Fog(0x405050, 9.82, 39.85);
+    const sun = new T.DirectionalLight(),
+      sky = new T.HemisphereLight(),
+      rim = new T.DirectionalLight();
+    sun.position.set(-6, 13, 8);
+    rim.position.set(5, 4, -7);
+    sun.castShadow = true;
+    pool.add(world, sun, sky, rim);
+    const v = { game: g, seaTime: world.userData.seaTime, quality: "fast", scene: pool, sun, rim, sky };
+    const rows = [];
+    world.traverse((o) => {
+      const geom = o.geometry;
+      if (o.isMesh && geom.index) rows.push({ o, geom, index: geom.index.array.slice(), mat: o.material });
+    });
+    const check = () => {
+      for (const { o, geom, index, mat } of rows) {
+        ensure(
+          o.material === mat &&
+            geom.drawRange.count === Infinity &&
+            geom.index.array.every((value, i) => value === index[i]),
+          "camera damaged the panorama",
+        );
+      }
+    };
+    const camera = new T.PerspectiveCamera(51, W / H, 0.093, 184);
+    camera.position.set(g.h.x, 5, g.h.z + 6);
+    camera.lookAt(g.h.x, 1, g.h.z);
+    camera.updateMatrixWorld();
+    const prev = gl.shadowMap.enabled;
+    gl.shadowMap.enabled = true;
+    gl.render(pool, camera);
+    const base = gl.info.render.triangles;
+    const clip = Art.depthPass.create(world, v);
+    for (let i = 0; i < 3; i++) {
+      camera.rotateY(1.311);
+      camera.updateMatrixWorld();
+      clip.update(camera);
+      gl.render(pool, camera);
+      ensure(gl.info.render.triangles > 0 && gl.info.render.triangles < base, "camera did not clip terrain");
+      ensure(
+        rows.some((q) => q.o.material !== q.mat),
+        "camera did not select follow shader",
+      );
+      clip.restore();
+      check();
+    }
+    clip.update(camera);
+    clip.dispose();
+    check();
+    gl.shadowMap.enabled = prev;
+    sun.shadow.dispose();
+    Art.release(world);
+  }
+  checkDepth();
   gl.dispose();
   return { frames, totals };
 }

@@ -5,6 +5,10 @@ const FrostView = (() => {
     tau = pi * 2;
   const v = new T.Vector3();
   const { release } = Art;
+  function cpuRenderer(gl) {
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    return !!ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+  }
   function circle(r, color, weight = 0.045, opacity = 0.95) {
     const g = new T.RingGeometry(r - weight, r, 72);
     const m = new T.Mesh(
@@ -44,21 +48,27 @@ const FrostView = (() => {
       this.frostTint = new T.Color();
       this.game = game;
       this.showcase = showcase;
-      const context = canvas.getContext("webgl2", {
-        powerPreference: "high-performance",
-        alpha: true,
-        antialias: true,
-      });
-      if (!context) throw Error("WebGL 2 unavailable");
-      this.gl = new T.WebGLRenderer({ canvas, context, alpha: true, powerPreference: "high-performance" });
-      const gl = this.gl.getContext(),
-        info = gl.getExtension("WEBGL_debug_renderer_info");
-      this.software =
-        !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-      Art.configure(this.software);
-      this.surfaces = new Map();
+      // Antialias is fixed for the lifetime of a context. Query the
+      // equipment studio first, reusing it when the player opens a panel.
+      // Keep MSAA on hardware, portraits, captures and the fine preset.
       this.qualityKey = showcase ? "frost.showcase.quality" : "frost.quality";
       this.quality = showcase ? "fine" : "auto";
+      try {
+        const q = localStorage.getItem(this.qualityKey);
+        if (q === "fast" || q === "fine" || q === "auto") this.quality = q;
+      } catch {}
+      const options = { powerPreference: "high-performance", alpha: true, antialias: true };
+      let aa = true;
+      if (this.quality !== "fine") {
+        this.studio = new T.WebGLRenderer(options);
+        aa = !cpuRenderer(this.studio.getContext());
+      }
+      const context = canvas.getContext("webgl2", { ...options, antialias: aa });
+      if (!context) throw Error("WebGL 2 unavailable");
+      this.gl = new T.WebGLRenderer({ canvas, context, alpha: true, powerPreference: "high-performance" });
+      this.software = cpuRenderer(context);
+      Art.configure(this.software);
+      this.surfaces = new Map();
       this.feedback = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
       this.feedbackKey = this.qualityKey + ".feedback";
       this.chaseKey = this.qualityKey + ".camera";
@@ -67,8 +77,6 @@ const FrostView = (() => {
         this.lens3 = FrostChase.read(localStorage.getItem(this.chaseKey));
         const level = localStorage.getItem(this.feedbackKey);
         if (level === "0" || level === "1" || level === "2") this.feedback = Number(level);
-        const q = localStorage.getItem(this.qualityKey);
-        if (q === "fast" || q === "fine" || q === "auto") this.quality = q;
       } catch {}
       Art.detail = this.quality;
       if (this.software) {
@@ -399,9 +407,11 @@ const FrostView = (() => {
     }
     dress() {
       if (this.hero) release(this.hero);
-      this.hero = Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
-        regalia: this.game.s.bastion,
-      });
+      this.hero = Art.contours.actor(() =>
+        Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
+          regalia: this.game.s.bastion,
+        }),
+      );
       this.scene.add(this.hero);
       this.hero.userData.pose(this.game.h, this.t);
       if (this.game.zone >= 3 || this.game.delve) {
@@ -1750,7 +1760,7 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model =
+          const model = Art.contours.actor(() =>
             e.hollow != null
               ? Art.hollow(e.hollow, false, e.elite)
               : e.deep != null
@@ -1767,7 +1777,8 @@ const FrostView = (() => {
                         : Art.keeper()
                       : g.zone === 3
                         ? Art.drake()
-                        : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail });
+                        : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail }),
+          );
           this.units.set(e, model);
           this.scene.add(model);
         }
@@ -1896,7 +1907,23 @@ const FrostView = (() => {
       this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
       this.ring.material.depthTest = g.zone < 3 && !g.delve;
       this.ring.renderOrder = g.zone >= 3 || g.delve ? 6 : 0;
-      if (g.zone >= 3) {
+      if (g.delve) {
+        // The foreground cutaway already clears roofs and furniture.
+        // A second pass over the entire knight is only needed if
+        // another actor or the closed portcullis can be in the way.
+        const dx = this.camera.position.x - h.x,
+          dz = this.camera.position.z - h.z;
+        const length = Math.max(0.01, Math.hypot(dx, dz));
+        const blocks = (p, r) => {
+          const x = p.x - h.x,
+            z = p.z - h.z;
+          const ahead = (x * dx + z * dz) / length;
+          return ahead > -r && ahead < Math.min(length, 5 + r) && Math.abs(z * dx - x * dz) < r * length;
+        };
+        this.silhouette.visible =
+          g.enemies.some((e) => blocks(e, e.kind === 2 ? 4.37 : 1.814)) ||
+          (!g.delve.map.opened && blocks(FrostCatacomb.point(g.delve.map.door[1]), 3.33));
+      } else if (g.zone >= 3) {
         const boss = g.siege || g.wreck ? g.enemies.find((e) => e.kind === 2) : g.enemies[0];
         this.silhouette.visible =
           (!!g.wreck &&
@@ -1954,8 +1981,12 @@ const FrostView = (() => {
       else {
         this.scene.background = this.scene.fog.color;
         this.landscape.visible = true;
-
-        this.gl.render(this.scene, this.camera);
+        const cut = this.chase?.clipped;
+        if (cut) {
+          if (this.gl.shadowMap.needsUpdate) cut.restore();
+          else cut.update(this.camera);
+          cut.render(this.camera);
+        } else this.gl.render(this.scene, this.camera);
       }
       this.labels(dt);
     }
