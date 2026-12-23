@@ -2234,10 +2234,12 @@ Art.warrior = (() => {
     if (!hero && !boss && !mage && !studio) actor.userData.canBind = true;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
+    const shadowAnchors = FrostDaylight.harness(upper, head, arms, legs);
     const updateMesh = Art.articulate(
       actor,
       studio,
       p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
+      shadowAnchors,
     );
     if (hero && !studio) {
       const receiver =

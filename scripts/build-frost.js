@@ -23,6 +23,7 @@ const files = [
   "vendor/three-180.min.js",
   "vendor/three.LICENSE.txt",
   ...[
+    "daylight",
     "art",
     "contours",
     "harbor-pass",

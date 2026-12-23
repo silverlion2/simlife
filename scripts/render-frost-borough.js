@@ -30,7 +30,7 @@ async function bake() {
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto("http://south.invalid/");
-    for (const name of ["three", "borough", "art", "town", "land", "parcels"]) {
+    for (const name of ["three", "borough", "daylight", "art", "town", "land", "parcels"]) {
       await page.addScriptTag({
         url: name === "three" ? "/vendor/three-180.min.js" : "/js/frost/" + name + ".js",
       });

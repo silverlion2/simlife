@@ -476,7 +476,7 @@ FrostFX.surface = (() => {
     geo.computeBoundingBox();
     const centre = geo.boundingBox.getCenter(V());
     geo.translate(-centre.x, -centre.y, -centre.z);
-    const piece = new T.Mesh(geo, rack.draw.material);
+    const piece = new T.Mesh(geo, FrostDaylight.original(rack.draw.material));
     piece.castShadow = piece.receiveShadow = true;
     hilt.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale);
     piece.position.copy(centre).applyMatrix4(hilt.matrixWorld);

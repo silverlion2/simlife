@@ -1304,7 +1304,10 @@ async function render() {
           if (part != null) return Art.plates.burst(view, id, id.reaction.hit);
           if (!rail) return FrostFX.surface.disarm(view, id, actor);
           const loose = FrostFX.surface.weapon(actor);
-          ensure(loose.material === actor.userData.hitSurface.draw.material, "weapon finish lost on release");
+          ensure(
+            loose.material === FrostDaylight.original(actor.userData.hitSurface.draw.material),
+            "loose weapon retained body shadows or lost finish",
+          );
           loose.position.set(((k % 6) - 3) * 0.641, 1.26 + (k % 4) * 0.318, -0.25);
           return FrostFX.loose.throwPiece(view, loose, id, {
             angle: Math.PI - 0.2 + 0.016 * k,
@@ -2728,6 +2731,119 @@ async function render() {
     Art.release(court);
   }
   checkDepth();
+  function testDaylight() {
+    const quality = Art.detail,
+      software = Art.software;
+    const room = new T.Scene(),
+      focus = new T.OrthographicCamera(-1.6, 1.6, 1.3, -1.3, 0.04, 20);
+    focus.position.set(0, 1.264, 6);
+    focus.lookAt(0, 1.264, 0);
+    const sun = new T.DirectionalLight(0xffddb0, 1.42),
+      sky = new T.HemisphereLight(0xfaceaa, 0x936879, 1.15);
+    sun.position.set(-5, 9, 4);
+    const flame = new T.PointLight(0xff6343, 12, 4.2, 1.65);
+    const L = FrostDaylight;
+    room.add(sun, sky, flame);
+    const units = [0, 1].map((id) => {
+      const a = Art.warrior(0, 1, [], false);
+      a.userData.pose({ ...unit, x: (id - 0.5) * 1.55 }, 0.61);
+      room.add(a);
+      return a;
+    });
+    const ctx = gl.getContext(),
+      pixels = () => {
+        const w = ctx.drawingBufferWidth,
+          h = ctx.drawingBufferHeight;
+        gl.render(room, focus);
+        const image = new Uint8Array(w * h * 4);
+        ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, image);
+        ensure(ctx.getError() === ctx.NO_ERROR, "room lighting draw failed");
+        return image;
+      };
+    const delta = (a, b, l = 0, r = 1) => {
+      const w = ctx.drawingBufferWidth;
+      let diff = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const u = ((i / 4) % w) / w;
+        if (u < l || u > r) continue;
+        diff += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+      }
+      return diff;
+    };
+    const cloth = (a) => a.userData.hitSurface.draw;
+    const counts = [];
+    for (const fast of [false, true]) {
+      Art.configure(fast);
+      Art.detail = "fine";
+      units.forEach((a, i) => a.userData.pose({ ...unit, x: (i - 0.5) * 1.55 }, 0.72));
+      flame.position.set(-1.3, 1.729, 1.48);
+      const restore = fast ? null : Art.studioSurface(room);
+      const left = pixels();
+      const mats = units.map((a) => cloth(a).material);
+      ensure(
+        mats[0] !== mats[1] && L.original(mats[1]) === L.original(mats[0]),
+        "collision shadows were shared across rigs",
+      );
+      flame.position.x = 1.3;
+      const right = pixels();
+      ensure(delta(left, right) > 900, "stationary gauntlet ignored moving lantern");
+      flame.visible = false;
+      const still = pixels();
+      ensure(delta(still, right) > 730 && !L.uniforms.roomGlow.value[0].w, "torch did not go out");
+      ensure(delta(still, pixels()) === 0, "lighting flicker at rest");
+      // Roll only the camera. A highlight glued to the screen would move.
+      focus.rotation.z = Math.PI;
+      const roll = pixels();
+      focus.rotation.z = 0;
+      let error = 0,
+        level = 0;
+      for (let i = 0; i < still.length; i += 4) {
+        const j = still.length - i - 4;
+        if (still[i + 3] < 254 || roll[j + 3] < 254) continue;
+        for (let c = 0; c < 3; c++) {
+          error += Math.abs(still[i + c] - roll[j + c]);
+          level += still[i + c];
+        }
+      }
+      ensure(level > 1e6 && error / level < 0.029, "camera-relative highlight " + error / level);
+      const look = units[1];
+      look.userData.pose({ ...unit, x: 0.775, angle: 0.678, swing: 0.221 }, 1.352);
+      const turn = pixels();
+      const held = delta(still, turn, 0, 0.272);
+      ensure(held === 0, "second knight shadow moved on first knight");
+      ensure(delta(still, turn, 0.654, 1) > 11000, "second model did not move");
+      const draw = cloth(look);
+      draw.material = L.original(draw.material);
+      const separated = pixels();
+      draw.material = mats[1];
+      const loss = delta(turn, separated, 0.638, 1);
+      ensure(loss > 5800, "no contact shading");
+      counts.push({ change: delta(left, right), loss, held, roll: error / level });
+      restore?.();
+      flame.visible = true;
+    }
+    const a = units[0],
+      mesh = cloth(a),
+      fine = mesh.material;
+    Art.detail = "fast";
+    a.userData.pose({ ...unit, x: -0.775 }, 1.92);
+    const quick = mesh.material;
+    ensure(quick !== fine && L.original(quick) === quick, "fast path retained full shading");
+    const restore = Art.studioSurface(room),
+      full = mesh.material;
+    ensure(full !== fine && full !== quick && L.original(full) !== full, "studio missed anchors");
+    pixels();
+    restore();
+    ensure(mesh.material === quick, "studio did not return the original material");
+    let freed = 0;
+    for (const q of [fine, full]) q.addEventListener("dispose", () => freed++);
+    for (const a of units) Art.release(a);
+    ensure(freed === 2, "leaked per-knight material");
+    Art.detail = quality;
+    Art.configure(software);
+    totals.daylight = counts;
+  }
+  testDaylight();
   gl.dispose();
   return { frames, totals };
 }

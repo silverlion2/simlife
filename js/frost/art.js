@@ -121,12 +121,13 @@ const Art = (() => {
       side: T.DoubleSide,
     }),
   );
-  // Narrow, camera-dependent reflected bands on polished edges, even in the unlit inventory studio.
+  // Keep the bright horizontal band level with the world on unrigged fittings.
   metal.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
-      vec3 reflected = reflect(-normalize(vViewPosition), normal);
+      vec3 incident = isOrthographic ? vec3(0.,0.,-1.) : -normalize(vViewPosition);
+      vec3 reflected = (vec4(reflect(incident, normal),0.)*viewMatrix).xyz;
       float strip = pow(max(0.0,1.0-abs(reflected.y-0.26)*2.2),3.0);
       float rim = pow(1.0 - clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),3.0);
       outgoingLight += diffuseColor.rgb * (strip * vec3(0.65,0.84,1.05) + rim * vec3(0.42,0.60,0.8));
@@ -537,7 +538,10 @@ const Art = (() => {
   const fibres = finishingMap();
   // Values below -1.5 carry a parametric coordinate in the existing rest
   // stream. The CPU animation path and all other shaders stay unchanged.
-  const organic = `
+  const lightRoom = FrostDaylight;
+  const organic =
+    lightRoom.fragment +
+    `
     // The surface ID travels with each vertex. Material changes never
     // split an articulated actor into more draws.
     varying float vPolish;
@@ -656,15 +660,18 @@ const Art = (() => {
   const armour = keep(
     new T.MeshPhongMaterial({ vertexColors: true, specular: 0x807166, shininess: 36, side: T.DoubleSide }),
   );
+  armour.onBeforeRender = lightRoom.sample;
   armour.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, lightRoom.uniforms);
     shader.uniforms.fibres = { value: fibres };
     shader.uniforms.foundry = { value: maps[11] };
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
+      lightRoom.vertex +
       "attribute float finish; attribute float polish; attribute vec3 rest; varying float vFinish; varying float vPolish; varying vec3 vPlate;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n vFinish = finish; vPlate=rest; vPolish=polish;",
+        "#include <begin_vertex>\n vFinish = finish; vPlate=rest; vPolish=polish; bodyLight();",
       );
     shader.fragmentShader =
       organic +
@@ -743,33 +750,27 @@ const Art = (() => {
         outgoingLight+=diffuseColor.rgb*vec3(.087,.051,.034)*(.67+softRim);
       }
       else if(vFinish>1.5) {
-        vec3 cut=normalize(normal);
-        float crystal=pow(abs(dot(cut,normalize(vec3(-.4,.69,.7)))),8.);
-        float facet=.68+.37*cut.y+.3*cut.z;
-        outgoingLight=diffuseColor.rgb*(facet+.23)+vec3(1.,.91,.83)*crystal*.72;
+        outgoingLight=jewel(diffuseColor.rgb,normal);
       }
       else if(vFinish>0.5) {
-        vec3 r=reflect(-normalize(vViewPosition), normal);
-        float stripe=pow(max(0.0,1.0-abs(r.y-0.32)*2.4),3.);
-        float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
-        float wear=fract(sin(dot(floor(vPlate*135.),vec3(12.15,17.29,74.7)))*3791.71);
-        float horizon=smoothstep(-.38,.05,r.y);
-        float key=pow(max(dot(r,normalize(vec3(.76,.61,-.24))),0.),7.);
-        float shine=pow(max(dot(r,normalize(vec3(-.65,.46,.6))),0.),6.);
-        outgoingLight=outgoingLight*(.33+horizon*.47)+diffuseColor.rgb*(stripe*vec3(.84,1.,1.26)+rim*.84)+rim*vec3(.055,.078,.13);
-        outgoingLight+= (vec3(.63,.83,.97)*key+vec3(1.,.83,.59)*shine)*(.12+diffuseColor.rgb*.544);
-        outgoingLight*=.912+.15*wear;
-        float edgeGlint=pow(max(0.,1.-abs(r.y+.07)*5.2),2.);
-        outgoingLight+=edgeGlint*vec3(.043,.065,.112);
-        outgoingLight*=1.+metalDepth*grainMask*.219;
+        vec3 r=roomRay(normal);
+        float face=dot(normal,normalize(vViewPosition));
+        float rim=pow(1.-clamp(abs(face),0.,1.),4.);
+        float horizon=smoothstep(-.407,.125,r.y);
+        float grit=fract(sin(dot(floor(vPlate*135.),vec3(12.15,17.29,74.7)))*3791.71);
+        vec3 sky=surroundings(r,diffuseColor.rgb,vFinish,coat,metalDepth,method(),rim);
+        outgoingLight=outgoingLight*(.453+horizon*.298)+sky;
+        outgoingLight*=1.+.154*grainMask*(grit-.5)+metalDepth*grainMask*.219;
         if(vFinish<.85)outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.91,.87,.51),smoothstep(.06,.59,metalDepth)*.711);
-        outgoingLight+=vec3(.49,.351,.162)*chased*(emboss*.241+max(0.,relief.y)*.29);
+        outgoingLight+=vec3(.49,.351,.162)*chased*(emboss*.241+max(0.,dot(relief,(mat3(viewMatrix)*roomSun).xy))*.29);
         outgoingLight+=vec3(.052,.068,.129)*chain*emboss;
         outgoingLight*=1.-.14*lacquer;
         outgoingLight=smith(outgoingLight,diffuseColor.rgb,r,dot(normal,normalize(vViewPosition)),coat,metalDepth,vFinish);
+        outgoingLight*=vContact;
         vec3 excess=max(outgoingLight-.67,vec3(0.));
         outgoingLight+=excess/(1.+excess*3.)-excess;
       }
+      if(vFinish<=.5)outgoingLight*=.183+.817*vContact;
       #include <opaque_fragment>
     `,
         );
@@ -870,10 +871,18 @@ const Art = (() => {
   // Grain stays in the local coordinates of each part, independent of its pose.
   const tempered = keep(
     new T.ShaderMaterial({
-      uniforms: { chasing: { value: maps[3] }, fibres: { value: fibres }, foundry: { value: maps[11] } },
+      uniforms: {
+        ...lightRoom.uniforms,
+        chasing: { value: maps[3] },
+        fibres: { value: fibres },
+        foundry: { value: maps[11] },
+      },
       vertexColors: true,
       side: T.DoubleSide,
-      vertexShader: `
+      vertexShader:
+        lightRoom.vertex +
+        lightRoom.bounce +
+        `
       attribute float finish;
       attribute float polish;
       varying float vPolish;
@@ -883,7 +892,9 @@ const Art = (() => {
       varying vec3 base;
       varying float layer;
       void main(){
-        base=color*(.64+.36*smoothstep(.0,1.,position.y));
+        bodyLight();
+        roomDiffuse();
+        base=color*(.73+.27*smoothstep(.0,1.,position.y));
         layer=finish;
         vPolish=polish;
         grainAt=rest;
@@ -898,6 +909,7 @@ const Art = (() => {
       varying vec3 grainAt;
       varying vec3 base;
       varying float layer;
+      varying vec3 vSoft;
       uniform sampler2D chasing;
       void main(){
         vec3 n=normalize(nView);
@@ -906,29 +918,15 @@ const Art = (() => {
         float grain=tooling(layer,layer< -1.5?grainAt.xy:facePlane(grainAt),detail);
         float coat=workshop(grainAt,facePlane(grainAt),detail,grain);
         if(layer>-.5 && layer<1.5)n=etchedNormal(n,grain+(method()>1.5?coat*1.86:0.),step(.5,layer));
-        vec3 key=normalize(vec3(-.52,.67,.54));
-        vec3 blue=normalize(vec3(.54,.76,-.42));
-        float upper=max(0.,dot(n,key));
-        float side=max(0.,dot(n,blue));
-        vec3 env=vec3(.242,.265,.33)+upper*vec3(1.14,.944,.75)+side*vec3(.48,.67,.97);
-        vec3 result=base*env;
+        vec3 result=base*vSoft;
         if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
-        else if(layer>1.5)result=base;
+        else if(layer>1.5)result=jewel(base,n);
         else if(layer>.5){
-          vec3 r=reflect(vec3(0.,0.,-1.),n);
-          float horizon=smoothstep(-.21,.12,r.y);
-          float rim=pow(1.-clamp(n.z,0.,1.),3.);
-          float glint=pow(max(0.,dot(n,normalize(vec3(-.36,.48,.8)))),57.);
-          float line=pow(max(0.,1.-abs(r.y-.26)*2.2),3.);
-          float keyReflection=pow(max(dot(r,normalize(vec3(.6,.61,-.24))),0.),9.);
-          float backReflection=pow(max(dot(r,normalize(vec3(-.78,.207,.54))),0.),9.);
-          vec3 seed=fract(floor(grainAt*174.)*vec3(.1031,.103,.0973));
-          seed+=dot(seed,seed.yzx+33.33);
-          float wear=fract((seed.x+seed.y)*seed.z);
-          result=result*(.43+horizon*.532)+base*(line*vec3(.86,.99,1.17)+rim*.94)+vec3(.057,.083,.132)*rim;
-          result+=(keyReflection*vec3(.71,.87,1.)+backReflection*vec3(1.,.84,.58))*(base*.79+.115);
-          result+=glint*vec3(.58,.532,.491);
-          result*=(.95+.094*wear)*(1.+grain*.485);
+          vec3 r=roomRay(n);
+          float horizon=smoothstep(-.43,.147,r.y);
+          float rim=pow(1.-clamp(n.z,0.,1.),4.);
+          result=result*(.427+horizon*.335)+surroundings(r,base,layer,coat,grain,method(),rim);
+          result*=1.+grain*.485;
           if(layer<.85) result=mix(result,result*vec3(1.91,.87,.51),smoothstep(.06,.59,grain)*.711);
           if(layer>1.06){
             float mail=step(1.19,layer)*(1.-step(1.31,layer));
@@ -943,17 +941,20 @@ const Art = (() => {
             result+=vec3(.366,.207,.063)*line*fine*(1.-mail)*(1.-enamel*.57)*veneer(layer,grainAt);
           }
           result=smith(result,base,r,n.z,coat,grain,layer);
+          result*=vContact;
           vec3 excess=max(result-.571,vec3(0.));
           result+=excess/(1.+excess*2.91)-excess;
         }
         else if(layer>-.5)result*=1.+grain*.438;
+        if(layer<=.5)result*=.183+.817*vContact;
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>
       }
     `,
     }),
   );
-  function articulate(actor, studio, skin = null) {
+  tempered.onBeforeRender = lightRoom.sample;
+  function articulate(actor, studio, skin = null, anchors = null) {
     const reduced = !studio && Art.contours?.measuring() ? [] : null;
     const lowest = reduced ? [] : null;
     const materials = [
@@ -1035,6 +1036,7 @@ const Art = (() => {
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
     }
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
+    if (anchors) lightRoom.dress(draw, actor, anchors, armour, tempered);
     if (reduced) Art.contours.attach(draw, reduced, lowest);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
@@ -1050,7 +1052,7 @@ const Art = (() => {
       if (reduced) Art.contours.choose(draw, Art.detail);
       if (!skin?.shader && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
-        draw.material = high ? tempered : polished;
+        draw.material = high ? lightRoom.select(draw, tempered) : polished;
       }
       actor.updateMatrixWorld(true);
       inv.copy(actor.matrixWorld).invert();
@@ -1136,11 +1138,14 @@ const Art = (() => {
     const restore = Art.contours?.photo(scene);
     const saved = [];
     scene.traverse((o) => {
-      if (!o.isMesh || !(o.material === polished || o.material === tempered || o.material === hoarfrost))
+      if (
+        !o.isMesh ||
+        !(o.material === polished || lightRoom.original(o.material) === tempered || o.material === hoarfrost)
+      )
         return;
       if (o.material === hoarfrost) o.parent.userData.rime.shell.visible = true;
       saved.push([o, o.material]);
-      o.material = armour;
+      o.material = lightRoom.select(o, armour);
     });
     return () => {
       restore?.();
@@ -1159,7 +1164,7 @@ const Art = (() => {
       Art.contours?.dispose(o);
       if (!o.isSprite && !o.userData.surfaceCopy) o.geometry.dispose();
       const m = o.material;
-      if (shared.has(m)) return;
+      if (shared.has(lightRoom.original(m))) return;
       if (!m.userData.sharedMap && m.map && m.map !== haze && m.map !== contact && !maps.includes(m.map))
         m.map.dispose();
       m.dispose();

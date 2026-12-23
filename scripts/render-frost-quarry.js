@@ -30,7 +30,17 @@ async function bake() {
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto("http://bestiary.invalid/");
-    for (const name of ["three", "wild", "art", "motion", "smith", "plates", "creatures", "carapace"]) {
+    for (const name of [
+      "three",
+      "wild",
+      "daylight",
+      "art",
+      "motion",
+      "smith",
+      "plates",
+      "creatures",
+      "carapace",
+    ]) {
       await page.addScriptTag({
         url: name === "three" ? "/vendor/three-180.min.js" : "/js/frost/" + name + ".js",
       });
