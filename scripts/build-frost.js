@@ -174,6 +174,7 @@ const files = [
     "underport",
     "flags",
     "ashlar",
+    "ferrule",
     "return",
   ].map((n) => "assets/frost/" + n + ".png"),
 ];

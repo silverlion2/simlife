@@ -202,7 +202,7 @@ function yard(id = 0) {
 }
 test("the impact drill demonstrates one chain, one wall bounce and one hit from fresh equipment at every tested rate", () => {
   for (const hz of [30, 60, 75, 120, 144]) {
-    const { g, hits, e, b } = yard();
+    const { g, hits, e, b, events } = yard();
     assert(P.training(g));
     const saved = JSON.stringify(g.s);
     g.use(0);
@@ -211,6 +211,7 @@ test("the impact drill demonstrates one chain, one wall bounce and one hit from 
     assert.equal(b.hp, b.max);
     assert.equal(e.dents, 1);
     assert.equal(g.kinetics.latest, "wood");
+    assert.equal(events.filter(([type]) => type === "obstacle").length, 0, "forward attack clipped a post");
     assert.deepEqual(
       hits().map((p) => p.block),
       [false, true],

@@ -383,6 +383,11 @@ async function render() {
   for (let i = 0; i < FrostArsenal.names[0].length; i++) {
     const gear = items.map((item, j) => FrostArsenal.styled(item, j === 0 ? i : (i + j) % 3, (j + i) % 8));
     const knight = Art.warrior(-1, -1, gear, true);
+    const finish = knight.userData.hitSurface.geom.attributes.finish.array;
+    ensure(
+      finish.every((value) => value <= 2 && value >= -5) && finish.includes(-5),
+      "lost material mapping for weapon " + i,
+    );
     take("knight " + i, knight);
     draw();
     if (FrostTechniques.uses(i)) {

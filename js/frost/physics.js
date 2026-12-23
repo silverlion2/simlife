@@ -235,8 +235,8 @@ const FrostPhysics = (() => {
   // reusable samples of the port's construction. Half-extents in metres.
   const yard = [
     { x: 0, z: -1.587, w: 1.751, d: 0.369, y: 1.362, material: "wood" },
-    { x: -3.747, z: -0.183, w: 0.631, d: 0.631, y: 2.645, material: "stone" },
-    { x: 3.747, z: -0.183, w: 0.671, d: 0.671, y: 2.061, material: "bronze" },
+    { x: -4.857, z: -0.183, w: 0.631, d: 0.631, y: 2.645, material: "stone" },
+    { x: 4.857, z: -0.183, w: 0.671, d: 0.671, y: 2.061, material: "bronze" },
   ];
   const training = (g) => g.practice?.mode === 5;
   const drills = (x, z, pad = 0.402) =>

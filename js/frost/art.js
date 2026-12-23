@@ -58,6 +58,7 @@ const Art = (() => {
     "assets/frost/gundeck.png",
     "assets/frost/flags.png",
     "assets/frost/ashlar.png",
+    "assets/frost/ferrule.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();
@@ -172,7 +173,8 @@ const Art = (() => {
   }
   // These tags disappear into the articulated draw. The fractional finish
   // distinguishes burnished steel, chased inlay and chain mail at no draw cost.
-  const engraved = keep(metal.clone()),
+  const patina = keep(metal.clone()),
+    engraved = keep(metal.clone()),
     mail = keep(metal.clone()),
     enamel = keep(metal.clone()),
     skinTone = keep(surface.clone()),
@@ -187,6 +189,9 @@ const Art = (() => {
   const hide = (tint) => ({ material: leather, tint });
   function complexion(tint) {
     return { material: skinTone, tint };
+  }
+  function verdigris(tint) {
+    return { material: patina, tint };
   }
   function chased(tint) {
     return { material: engraved, tint };
@@ -524,6 +529,32 @@ const Art = (() => {
   // stream. The CPU animation path and all other shaders stay unchanged.
   const organic = `
     uniform sampler2D fibres;
+    // Each swatch is a patch of real material, not a light source. Sample
+    // with mirrored repeats inside its cell. Unlit vertex colour selects
+    // the alloy before highlighting, so a white hit never changes brass
+    // into steel. Bind-space gradients follow the entire rigid part.
+    uniform sampler2D foundry;
+    vec2 facePlane(vec3 pos){
+      vec3 n=abs(cross(dFdx(pos),dFdy(pos)));
+      if(n.x>max(n.z,n.y))return pos.zy;
+      return n.y>n.z?pos.xz:pos.xy;
+    }
+    float tooling(float kind,vec2 uv,float fade){
+      bool hard=kind>.5;
+      float x=hard?(kind<.85?2.:kind<.965?1.:0.):(kind< -4.5?0.:kind< -3.5?2.:1.);
+      float repeatScale=kind< -3.5?1.432:hard?1.671:1.094;
+      vec2 tile=abs(fract((uv*repeatScale+vec2(.291,.819))*.5)*2.-1.);
+      vec2 tc=(vec2(x,hard?1.:0.)+.027+.946*tile)*vec2(1./3.,.5);
+      vec3 texel=texture2D(foundry,tc).rgb;
+      float luma=dot(texel,vec3(.34,.47,.19));
+      float level=hard?(x<.5?.113:x<1.5?.129:.146):(x<.5?.061:x<1.5?.091:.656);
+      float height=(sqrt(max(.001,luma)/level)-1.);
+      return clamp(height,-.685,.914)*fade;
+    }
+    vec3 etchedNormal(vec3 n,float v,float metal){
+      vec2 slope=clamp(vec2(dFdx(v),dFdy(v)),vec2(-.65),vec2(.65));
+      return normalize(n-vec3(slope,0.)*mix(.221,.137,metal));
+    }
     float growth(float kind,vec2 coord){
       vec4 detail=texture2D(fibres,coord);
       float h=kind< -4.5?detail.a:kind< -3.5?detail.b:kind< -2.5?detail.g:detail.r;
@@ -542,7 +573,7 @@ const Art = (() => {
   );
   armour.onBeforeCompile = (shader) => {
     shader.uniforms.fibres = { value: fibres };
-    shader.uniforms.etchedSurface = { value: maps[0] };
+    shader.uniforms.foundry = { value: maps[11] };
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
       "attribute float finish; attribute vec3 rest; varying float vFinish; varying vec3 vPlate;\n" +
@@ -552,29 +583,22 @@ const Art = (() => {
       );
     shader.fragmentShader =
       organic +
-      "uniform sampler2D etchedSurface,chasing; varying float vFinish; varying vec3 vPlate;\n" +
+      "uniform sampler2D chasing; varying float vFinish; varying vec3 vPlate;\n" +
       shader.fragmentShader
         .replace(
           "#include <color_fragment>",
           `
         #include <color_fragment>
-        // The lower-right cell of the fittings sheet is hammered metal. Project
-        // in the rest frame so every scratch stays attached to its own plate.
         vec3 castAt=vPlate;
-        vec3 axis=abs(cross(dFdx(castAt),dFdy(castAt)));
-        axis/=max(1e-9,dot(axis,vec3(1.)));
-        vec2 localUV=castAt.xy*axis.z+castAt.yz*axis.x+castAt.xz*axis.y;
-        vec2 repeatAt=localUV*.92+vec2(.181,.37);
-        vec2 etchedUV=vec2(.67,.004)+abs(fract(repeatAt*.5)*2.-1.)*vec2(.325,.492);
-        vec3 grain=texture2D(etchedSurface,etchedUV).rgb;
-        float metalDepth=clamp((grain.r+grain.g+grain.b)*2.74-.95,-.86,.92);
+        vec2 localUV=vFinish< -1.5?castAt.xy:facePlane(castAt);
         float density=length(fwidth(castAt));
-        float grainMask=1.-smoothstep(.006,.023,density);
+        float grainMask=1.-smoothstep(.009,.053,density);
+        float metalDepth=tooling(vFinish,localUV,1.-smoothstep(.018,.104,density));
         float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
         float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
         float coatHeight=0.;
-        if(vFinish< -1.5)coatHeight=growth(vFinish,castAt.xy);
+        if(vFinish< -1.5)coatHeight=growth(vFinish,castAt.xy)+(vFinish< -3.5?metalDepth*.493:0.);
         else if(vFinish<-.5)diffuseColor.rgb*=1.+.035*metalDepth;
         else if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
@@ -613,8 +637,7 @@ const Art = (() => {
           "#include <normal_fragment_maps>",
           `
           #include <normal_fragment_maps>
-          vec2 scratches=vec2(dFdx(metalDepth),dFdy(metalDepth));
-          if(vFinish>-.5&&vFinish<1.5)normal=normalize(normal+vec3(scratches*grainMask*.045,0.));
+          if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,metalDepth,step(.5,vFinish));
           if(vFinish< -1.5)normal=normalize(normal+vec3(dFdx(coatHeight),dFdy(coatHeight),0.)*.312);
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
@@ -651,7 +674,8 @@ const Art = (() => {
         outgoingLight*=.912+.15*wear;
         float edgeGlint=pow(max(0.,1.-abs(r.y+.07)*5.2),2.);
         outgoingLight+=edgeGlint*vec3(.043,.065,.112);
-        outgoingLight*=1.+metalDepth*grainMask*.15;
+        outgoingLight*=1.+metalDepth*grainMask*.219;
+        if(vFinish<.85)outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.91,.87,.51),smoothstep(.06,.59,metalDepth)*.711);
         outgoingLight+=vec3(.49,.351,.162)*chased*(emboss*.241+max(0.,relief.y)*.29);
         outgoingLight+=vec3(.052,.068,.129)*chain*emboss;
         outgoingLight*=1.-.14*lacquer;
@@ -698,7 +722,7 @@ const Art = (() => {
   // Grain stays in the local coordinates of each part, independent of its pose.
   const tempered = keep(
     new T.ShaderMaterial({
-      uniforms: { chasing: { value: maps[3] }, fibres: { value: fibres } },
+      uniforms: { chasing: { value: maps[3] }, fibres: { value: fibres }, foundry: { value: maps[11] } },
       vertexColors: true,
       side: T.DoubleSide,
       vertexShader: `
@@ -727,13 +751,16 @@ const Art = (() => {
       void main(){
         vec3 n=normalize(nView);
         if(n.z<0.) n=-n;
+        float detail=1.-smoothstep(.018,.104,length(fwidth(grainAt)));
+        float grain=tooling(layer,layer< -1.5?grainAt.xy:facePlane(grainAt),detail);
+        if(layer>-.5 && layer<1.5)n=etchedNormal(n,grain,step(.5,layer));
         vec3 key=normalize(vec3(-.52,.67,.54));
         vec3 blue=normalize(vec3(.54,.76,-.42));
         float upper=max(0.,dot(n,key));
         float side=max(0.,dot(n,blue));
         vec3 env=vec3(.242,.265,.33)+upper*vec3(1.14,.944,.75)+side*vec3(.48,.67,.97);
         vec3 result=base*env;
-        if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy),n.z);
+        if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
         else if(layer>1.5)result=base;
         else if(layer>.5){
           vec3 r=reflect(vec3(0.,0.,-1.),n);
@@ -749,7 +776,8 @@ const Art = (() => {
           result=result*(.43+horizon*.532)+base*(line*vec3(.86,.99,1.17)+rim*.94)+vec3(.057,.083,.132)*rim;
           result+=(keyReflection*vec3(.71,.87,1.)+backReflection*vec3(1.,.84,.58))*(base*.79+.115);
           result+=glint*vec3(.58,.532,.491);
-          result*=.94+.118*wear;
+          result*=(.95+.094*wear)*(1.+grain*.485);
+          if(layer<.85) result=mix(result,result*vec3(1.91,.87,.51),smoothstep(.06,.59,grain)*.711);
           if(layer>1.06){
             float mail=step(1.19,layer)*(1.-step(1.31,layer));
             float enamel=step(1.31,layer);
@@ -762,9 +790,10 @@ const Art = (() => {
             float fine=1.-smoothstep(.014,.049,length(fwidth(grainAt)));
             result+=vec3(.366,.207,.063)*line*fine*(1.-mail)*(1.-enamel*.57);
           }
-          vec3 excess=max(result-.59,vec3(0.));
+          vec3 excess=max(result-.571,vec3(0.));
           result+=excess/(1.+excess*2.91)-excess;
         }
+        else if(layer>-.5)result*=1.+grain*.438;
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>
       }
@@ -776,7 +805,7 @@ const Art = (() => {
       surface,
       metal,
       luminous,
-      ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather]),
+      ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather, patina]),
     ];
     const uvs = [];
     const parts = [],
@@ -796,8 +825,11 @@ const Art = (() => {
       }
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
-      const treatment = skin ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5][kind];
-      for (let i = 0; i < position.count; i++) finish.push(treatment);
+      const treatment = skin?.shader ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816][kind];
+      for (let i = 0; i < position.count; i++) {
+        const bronze = !skin?.shader && kind === 1 && color.getX(i) > 1.48 * color.getZ(i) + 0.012;
+        finish.push(bronze ? 0.911 : treatment);
+      }
       parts.push({
         joint: o.parent,
         indexStart: indices.length - geom.index.count,
@@ -850,7 +882,7 @@ const Art = (() => {
     const inv = new T.Matrix4(),
       joint = new T.Matrix4();
     return () => {
-      if (!skin && Art.software && !studio) {
+      if (!skin?.shader && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
         draw.material = high ? tempered : polished;
       }
@@ -951,6 +983,7 @@ const Art = (() => {
     tile,
     chased,
     complexion,
+    verdigris,
     pelt,
     quill,
     horn,

@@ -18,6 +18,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 
 | File | Dimensions | Use |
 |---|---|---|
+| `ferrule.png` | 1536 × 1024 | Six original surface textures for ground steel, hammered bronze, verdigris, leather, cloth and ivory. The shader derives local variation in colour and surface normals. |
 | `flags.png` | 1254 × 1254 | Original stone paving for the flooded borough. Its relief, waterline and wear are rendered on the 3D geometry. |
 | `ashlar.png` | 1254 × 1254 | Original blockwork texture for walls, bridges and arches. |
 | `underport.png` | 1942 × 809 | Original painting of the flooded harbor beneath the city, for the descent map. |
