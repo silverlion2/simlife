@@ -98,6 +98,7 @@ const files = [
     "missiles",
     "fabric",
     "footwork",
+    "sparks",
     "foley",
     "debris",
     "heraldry",

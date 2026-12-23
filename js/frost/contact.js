@@ -94,6 +94,16 @@ FrostFX.contact = (() => {
     const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
     const debris = new Strokes();
     const stream = [];
+    const origin = { x, y: lift, z };
+    const temper = !p.school && !(p.star >= 0) && ["plate", "bell", "bronze"].includes(p.material);
+    let glints = view.quality === "fast" ? 2 : 5;
+    const facet = p.ground
+      ? { nx: 0, ny: 1, nz: 0 }
+      : joint?.nx != null
+        ? joint
+        : p.bump
+          ? { nx: s, ny: 0, nz: c }
+          : null;
     for (let i = 0; i < count; i++) {
       const chip = i % 4 === 3;
       const a =
@@ -112,7 +122,26 @@ FrostFX.contact = (() => {
       const len = chip ? 0.023 : seed() * 0.051 + 0.018;
       const width = chip ? 0.044 + seed() * 0.029 : seed() * 0.021 + 0.012;
       const life = (0.49 + seed() * 0.51) * lifetime;
-      stream.push({ dx, dy, dz, len, width, life, chip });
+      const velocity = FrostSparks.scatter({ dx, dy, dz }, facet, p.material);
+      const track = FrostSparks.trace(view.game, origin, velocity, life, chip);
+      let touch = null;
+      if (temper && glints && view.treads?.filing) {
+        for (let j = 0; j < track.path.length; j++) {
+          const flight = track.path[j],
+            target = track.path[j + 1] ?? track.rest;
+          if (flight.wall || !target || target.y > FrostSparks.floor + 0.002 || flight.end > life * 0.856)
+            continue;
+          touch = {
+            target,
+            material: flight.material,
+            angle: Math.atan2(flight.dx, flight.dz),
+            energy: flight.heat * (1 - (flight.end / life) * 0.56),
+          };
+          glints--;
+          break;
+        }
+      }
+      stream.push({ track, len, width, life, chip, touch });
       const k = i * 4;
       debris.point([0, 0, 0], chip ? bright : 0xffffff, 1);
       debris.point([0, 0, 0], hot, 1);
@@ -124,41 +153,73 @@ FrostFX.contact = (() => {
     mesh.position.set(x, lift, z);
     mesh.frustumCulled = false;
     const a = mesh.geometry.attributes.position;
+    const colors = mesh.geometry.attributes.color;
+    const original = temper ? colors.array.slice() : null;
+    const point = {},
+      tail = {};
     view.timed(mesh, lifetime, (u) => {
       const seconds = u * lifetime;
       const m = view.camera.matrixWorld.elements;
       for (let i = 0; i < stream.length; i++) {
-        const { dx, dy, dz, len, width, life, chip } = stream[i],
+        const { track, len, width, life, chip, touch } = stream[i],
           k = i * 4;
-        const t = Math.min(seconds, life),
-          v = t / life;
-        const drag = chip ? 1 : 3.9;
-        const d = (1 - Math.exp(-t * drag)) / drag;
-        const px = dx * d,
-          pz = dz * d,
-          py = Math.max(-lift + 0.021, dy * d - 10.9 * t * t);
-        const slowing = 1 - d * drag;
-        const vx = dx * slowing,
-          vz = dz * slowing;
-        const h = py <= -lift + 0.021 ? 0 : dy * slowing - 21.8 * t;
-        const trail = len * (1 - 0.78 * v);
+        if (touch && seconds >= touch.target.at) {
+          view.treads.filing(
+            touch.target,
+            touch.material,
+            touch.angle,
+            touch.energy,
+            seconds - touch.target.at,
+          );
+          stream[i].touch = null;
+        }
+        const age = Math.min(seconds, life);
+        FrostSparks.sample(track, age, point);
+        const { vx, vy, vz, heat, since, flash } = point;
+        const px = point.x - x,
+          py = point.y - lift,
+          pz = point.z - z;
         const angle = chip
           ? seconds * 17 + i
-          : Math.atan2(vx * m[4] + h * m[5] + vz * m[6], vx * m[0] + h * m[1] + vz * m[2]);
-        const w = width * (1 - v * v);
+          : Math.atan2(vx * m[4] + vy * m[5] + vz * m[6], vx * m[0] + vy * m[1] + vz * m[2]);
+        const w = width * Math.sqrt(heat) * (1 + flash * 0.61);
+        // Clip the tail to this flight. A new glint begins at the
+        // rebound instead of drawing a diagonal through the floor.
+        const trail = Math.min(since, len * (1 - (0.764 * age) / life));
+        FrostSparks.sample(track, age - trail, tail);
         const wx = Math.sin(angle) * w,
           wy = -Math.cos(angle) * w;
-        const bx = px - vx * trail * 0.35,
-          by = py - h * trail * 0.35,
-          bz = pz - vz * trail * 0.35;
         const sx = wx * m[0] + wy * m[4],
           sy = wx * m[1] + wy * m[5],
           sz = wx * m[2] + wy * m[6];
+        const bead = w * 0.663;
+        const tx = tail.x - x - bead * (Math.cos(angle) * m[0] + Math.sin(angle) * m[4]);
+        const ty = Math.max(
+          FrostSparks.floor - lift,
+          tail.y - lift - bead * (Math.cos(angle) * m[1] + Math.sin(angle) * m[5]),
+        );
+        const tz = tail.z - z - bead * (Math.cos(angle) * m[2] + Math.sin(angle) * m[6]);
+        const bx = px * 0.65 + tx * 0.35,
+          by = py * 0.65 + ty * 0.35,
+          bz = pz * 0.65 + tz * 0.35;
         a.setXYZ(k, px, py, pz);
-        a.setXYZ(k + 1, bx + sx, by + sy, bz + sz);
-        a.setXYZ(k + 2, bx - sx, by - sy, bz - sz);
-        a.setXYZ(k + 3, px - vx * trail, py - h * trail, pz - vz * trail);
+        a.setXYZ(k + 1, bx + sx, Math.max(FrostSparks.floor - lift, by + sy), bz + sz);
+        a.setXYZ(k + 2, bx - sx, Math.max(FrostSparks.floor - lift, by - sy), bz - sz);
+        a.setXYZ(k + 3, tx, ty, tz);
+        // White core to orange to dull red. Ice crystals, magic, cloth
+        // and wood retain their own colour while they settle.
+        if (original) {
+          const warm = Math.min(1, heat * (1.32 - (0.54 * age) / life) + flash * 0.38);
+          const red = 0.48 + warm * 0.52;
+          const green = warm * warm,
+            blue = green * green;
+          for (let j = k; j < k + 4; j++) {
+            const off = j * 4;
+            colors.setXYZ(j, original[off] * red, original[off + 1] * green, original[off + 2] * blue);
+          }
+        }
       }
+      if (original) colors.needsUpdate = true;
       a.needsUpdate = true;
       mesh.material.opacity = 1 - u * u;
     });

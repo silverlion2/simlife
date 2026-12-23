@@ -1977,6 +1977,108 @@ async function render() {
     Art.release(enemy);
   }
   exerciseSword();
+  function testSparkTracks() {
+    const cam = new T.PerspectiveCamera();
+    cam.position.set(-2, 3, 6);
+    cam.lookAt(0, 1, 0);
+    cam.updateMatrixWorld(true);
+    let flashes = 0,
+      frames = 0,
+      heads = 0,
+      marks = 0;
+    for (const zone of [1, 2, 3])
+      for (const quality of ["fine", "fast"]) {
+        const fx = [];
+        const view = {
+          game: { zone },
+          scene,
+          t: 0,
+          camera: cam,
+          quality,
+          feedback: 0,
+          impactId: 0,
+          timed(o, life, tick) {
+            fx.push({ o, life, tick });
+            scene.add(o);
+          },
+        };
+        view.treads = FrostFX.treads.create(view);
+        const filing = view.treads.filing;
+        const surfaces = new Set();
+        view.treads.filing = (p, m, ...rest) => {
+          ensure(p.y === FrostSparks.floor, "floating filing contact");
+          surfaces.add(m);
+          marks++;
+          filing(p, m, ...rest);
+        };
+        FrostFX.contact.event(view, "contact", {
+          x: 0,
+          z: 0,
+          force: 1,
+          star: -1,
+          n: 11,
+          angle: 0.33,
+          yaw: 1,
+          source: "blade",
+          material: "plate",
+          caught: { strong: true },
+          point: { x: 0, y: 0.161, z: 0, nx: -1, ny: 0, nz: 0, edge: 0.51, vertical: -0.311, across: true },
+        });
+        ensure(fx.length === 2, "spark and gleam");
+        const { o, tick } = fx[0];
+        const { position, color } = o.geometry.attributes;
+        const original = color.array.slice();
+        const last = new Float32Array(position.count);
+        last.fill(-1);
+        let cool = false;
+        for (let j = 0; j <= 60; j++) {
+          view.t = (j / 60) * fx[0].life;
+          tick(j / 60);
+          view.treads.update();
+          for (let k = 0; k < position.count; k++) {
+            const y = position.getY(k) + o.position.y;
+            ensure(Number.isFinite(y + position.getX(k) + position.getZ(k)), "invalid spark coordinate");
+            ensure(y >= FrostSparks.floor - 0.00001, "spark or tail tunneled");
+            if (k % 4) continue;
+            ensure(position.getX(k) <= 0.00001, "spray through facet");
+            const b = color.getZ(k);
+            if (b < original[k * 4 + 2] * 0.57) cool = true;
+            if (last[k] >= 0 && b > last[k] + 0.001) flashes++;
+            last[k] = b;
+            heads++;
+          }
+          frames++;
+        }
+        ensure(cool, "metal never cooled");
+        ensure(
+          surfaces.has(["", "stone", "ice", "water"][zone]),
+          "wrong material for hot filings " + [zone, ...surfaces],
+        );
+        const before = marks;
+        tick(0.68);
+        const slow = position.array.slice(),
+          light = color.array.slice();
+        tick(0.716);
+        tick(0.68);
+        ensure(
+          slow.every((x, i) => x === position.array[i]),
+          "frame-dependent trail",
+        );
+        ensure(
+          light.every((x, i) => x === color.array[i]),
+          "frame-dependent glow",
+        );
+        ensure(marks === before, "duplicate landing when rewinding");
+        view.t += 1;
+        view.treads.update();
+        ensure(!view.treads.mesh.visible, "lingering steam");
+        Art.release(view.treads.mesh);
+        for (const item of fx) Art.release(item.o);
+      }
+    ensure(flashes > 0, "no hot fragments bounced");
+    totals.sparks = { frames, heads, flashes, marks };
+  }
+  testSparkTracks();
   function checkReadyPositions() {
     const point = new T.Vector3();
     let clearance = 10,

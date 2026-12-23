@@ -477,3 +477,6 @@ FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientati
 
 ### Blade placement
 FrostMelee.anticipate reuses the sweep intervals without committing any targets. The renderer samples the foe's current pose and keeps a short-lived plan keyed by the cut. The real impact wins over that estimate. Art.glance projects a neighbourhood of the articulated defence into the fighter's heading. The shoulder reach sphere bounds each candidate line. Test support along the cutting edge and at its tapered point separately. Reuse the hand solver for the chosen grip. During recovery, test the moving opposing weapon in the plane transverse to the sword. Changes to these poses, trail history and local impulses have no authority over hits, drops or save data.
+
+### Material response of filings
+FrostSparks uses the material at the strike to redirect the spray. Its bounded piecewise trajectory combines drag and gravity with the existing obstacle sweep and paving lookup. A landing can occur on a crate top. Each trail samples the same flight twice, so its tail cannot cross a bounce. The first few hot contacts reuse the tread batch for ground reflections, ripples and steam. Expiry and rendering never call combat RNG.

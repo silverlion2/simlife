@@ -403,3 +403,6 @@ Compare the timing of the shoulder, elbow and wrist on steel and hide. Check sym
 
 ### Sword placement
 Check that predicting the first contact keeps the simulation and random stream untouched. Sweep an actual sword across articulated geometry at several distances through the full chain. Check approach, contact, deflection, withdrawal, misses, the bounded world-space trail and its cleanup. Check crowded ready positions for all grips. Use the PC soul transfer test to confirm that a weapon awarded and equipped by the campaign can also be used as a donor.
+
+### Particle paths
+Check the outgoing hemisphere, energy ceiling, cooling, quenching, crate rims and tops including vertical drops. Compare fixed-time resampling in reverse. Inspect the actual ribbon vertices against the ground in both PC quality modes, check that cooled metal loses blue and ensure a repeated camera sample cannot generate duplicate contact marks.

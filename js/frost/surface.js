@@ -224,6 +224,11 @@ FrostFX.surface = (() => {
     update(0);
   }
   const cast = new T.Raycaster(V(), V(), 0, 1.934);
+  const faceNormal = V(),
+    normalMatrix = new T.Matrix3();
+  function facet(point, n) {
+    return { ...point, facet: true, nx: n.x, ny: n.y, nz: n.z };
+  }
   // Simulation sweeps the solid footprints. Locate the visible plank,
   // bevel or swinging gong inside that footprint before making a spark.
   function fixture(view, p) {
@@ -251,7 +256,9 @@ FrostFX.surface = (() => {
         attach(view, p, q, court, { joint: object, local });
       }
     }
-    return { x: point.x, y: point.y, z: point.z, facet: true };
+    faceNormal.copy(hit.face.normal).applyNormalMatrix(normalMatrix.getNormalMatrix(object.matrixWorld));
+    if (faceNormal.dot(cast.ray.direction) > 0) faceNormal.negate();
+    return facet({ x: point.x, y: point.y, z: point.z }, faceNormal);
   }
   function windup(view, cut) {
     const g = view.game;
@@ -305,7 +312,7 @@ FrostFX.surface = (() => {
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
     Art.longarms.constrain(view.game, q, spot.world, Art.glance.capture(view.game, actor, p, spot));
     const { x, y, z } = spot.world;
-    return { ...q, x, y, z, facet: true, nx: spot.surface.x, ny: spot.surface.y, nz: spot.surface.z };
+    return facet({ ...q, x, y, z }, spot.surface);
   }
 
   // Aim at the outer face of the actual raised guard. Two-hand grips
@@ -348,7 +355,7 @@ FrostFX.surface = (() => {
     const spot = find(hero, { ...p.point, mass: 1 }, blade);
     if (!spot) return null;
     const { x, y, z } = spot.world;
-    const point = { ...p.point, x, y, z, facet: true };
+    const point = facet({ ...p.point, x, y, z }, spot.surface);
     clashes.set(p.record, point);
     const actor = view.units.get(p.e);
     if (actor?.userData.canBind) {
@@ -371,21 +378,23 @@ FrostFX.surface = (() => {
     const theta = p.angle + b.angle;
     const normal = Math.atan2(impact.surface.x, impact.surface.z);
     const edge = theta + 1.174 * (b.side > 0 ? -1 : 1);
-    const point = {
-      x: world.x,
-      y: world.y,
-      z: world.z,
-      facet: true,
-      material: "plate",
-      arm: b.missile ? 4 : -1,
-      elastic: 0.325,
-      normal,
-      edge,
-      vertical: -0.551,
-      across: !b.missile,
-      thrust: b.missile,
-      speed: b.load,
-    };
+    const point = facet(
+      {
+        x: world.x,
+        y: world.y,
+        z: world.z,
+        material: "plate",
+        arm: b.missile ? 4 : -1,
+        elastic: 0.325,
+        normal,
+        edge,
+        vertical: -0.551,
+        across: !b.missile,
+        thrust: b.missile,
+        speed: b.load,
+      },
+      impact.surface,
+    );
     clashes.set(b, point);
     if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
@@ -610,7 +619,7 @@ FrostFX.surface = (() => {
         });
       }
     }
-    return spot ? { ...q, x: spot.world.x, y: spot.world.y, z: spot.world.z, facet: true } : q;
+    return spot ? facet({ ...q, x: spot.world.x, y: spot.world.y, z: spot.world.z }, spot.surface) : q;
   }
   function disarm(view, e, actor) {
     const h = e.reaction?.hit,

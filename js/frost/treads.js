@@ -401,6 +401,38 @@ FrostFX.treads = (() => {
         if (!hero) enemyAt = view.t + 0.086;
       }
     }
+    // Reuse the footprint batch for the first touch of a hot filing.
+    // Reflections lie in the floor plane. A steam puff faces the lens.
+    function filing(point, material, angle, energy, age) {
+      const size = 0.69 + 0.5 * energy;
+      if (material === "water" || material === "snow") {
+        if (material === "water") {
+          const ring = add(point.x, point.z, angle, size, 0.42, 0.42, 1, 0.312, 0xc9f6ff, 0.681 * energy);
+          ring.start -= age;
+        }
+        const steam = add(point.x, point.z, angle, size, 0.132, 0.215, 2, 0.348, 0xc4e2ea, 0.573 * energy);
+        steam.start -= age;
+        steam.y = 0.047;
+        steam.dy = 0.596;
+        steam.dx = 0.131 * sin(angle);
+        steam.dz = 0.131 * cos(angle);
+      } else if (material === "bronze" || material === "stone" || material === "ice") {
+        const ice = material === "ice";
+        const glow = add(
+          point.x,
+          point.z,
+          angle,
+          size,
+          0.185,
+          ice ? 0.538 : 0.286,
+          5,
+          ice ? 0.13 : 0.108,
+          ice ? 0xffedc2 : 0xffac32,
+          (material === "stone" ? 0.403 : 0.576) * energy,
+        );
+        glow.start -= age;
+      }
+    }
     function update() {
       mesh.visible = false;
       if (view.build) return;
@@ -475,7 +507,7 @@ FrostFX.treads = (() => {
           dx = (h * (m[0] * sx + m[4] * sy)) / speed;
           dy = (h * (m[1] * sx + m[5] * sy)) / speed;
           dz = (h * (m[2] * sx + m[6] * sy)) / speed;
-        } else if (p.type >= 2) {
+        } else if (p.type === 2) {
           wx = m[0] * w;
           wy = m[1] * w;
           wz = m[2] * w;
@@ -488,6 +520,9 @@ FrostFX.treads = (() => {
             w *= r;
             h *= r;
             alpha *= (1 - u) ** 1.86;
+          } else if (p.type === 5) {
+            h *= 1 + 0.65 * u;
+            alpha *= (1 - u) ** 1.51;
           } else alpha *= min(1, 1.406 * (1 - u));
           wx = cos(p.heading) * w;
           wy = dy = 0;
@@ -495,7 +530,7 @@ FrostFX.treads = (() => {
           dx = sin(p.heading) * h;
           dz = cos(p.heading) * h;
         }
-        const U = (p.type % 2) * 0.5,
+        const U = p.type === 5 ? 0 : (p.type % 2) * 0.5,
           V = p.type >= 2 ? 0 : 0.5;
         for (let j = 0; j < 4; j++) {
           const u = j === 1 || j === 2,
@@ -518,7 +553,7 @@ FrostFX.treads = (() => {
       mesh.visible = true;
       position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
     }
-    return { contact, strike, update, mesh };
+    return { contact, strike, filing, update, mesh };
   }
   return { create };
 })();

@@ -456,3 +456,6 @@ A strike sends a visible response through the near shoulder, elbow and hand. A s
 
 ### Sword contact and follow-through
 On a regular three-hit sword chain, the knight should meet the visible surface with the cutting edge or point, guard the shield arm on recovery and let the point trace its own path in space. A turning defender can shift the contact. A sidestep, interruption or missed strike must never produce an extra hit from the preview. The first instant of an impact preserves the position of the struck facet.
+
+### Hot filings
+Metal impacts scatter from the visible face. An incandescent filing briefly brightens when bouncing off a hard floor. It cools as it travels and dies in water or snow, with a small ripple or puff of steam. The effect does not move the struck unit or collect a second reward.

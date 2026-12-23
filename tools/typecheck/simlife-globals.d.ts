@@ -63,3 +63,4 @@ declare var FrostRicochet: typeof import("../../js/frost/ricochet");
 declare var FrostArmor: typeof import("../../js/frost/armor");
 declare var FrostJournal: typeof import("../../js/frost/journal");
 declare var FrostLimbs: typeof import("../../js/frost/limbs");
+declare var FrostSparks: typeof import("../../js/frost/sparks");
