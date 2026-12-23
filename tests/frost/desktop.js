@@ -30,6 +30,7 @@ async function play() {
   if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
   const journal = process.argv.includes("--journal");
   if (journal) require("./battles").prepare(g);
+  if (process.argv.includes("--souls")) require("./souls").prepare(g);
   const relics = process.argv.includes("--relics");
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);

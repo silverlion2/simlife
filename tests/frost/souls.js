@@ -1,6 +1,23 @@
 "use strict";
 const assert = require("node:assert/strict"),
   H = require("../../js/frost/heritage");
+// Campaign rewards can already be equipped. Choose a real pair of
+// weapons whose seals can trade places and leave room to preview a rank.
+function prepare(g) {
+  const s = g.s;
+  function available() {
+    const donor = H.donors(s, 0)[0];
+    return donor && s.bag.includes(donor) && donor.soul < H.limit(s.equip[0]);
+  }
+  if (available()) return;
+  for (let i = 0; i < s.bag.length; i++) {
+    if (s.bag[i].slot !== 0) continue;
+    assert(g.equip(i));
+    if (available()) return;
+    assert(g.equip(i));
+  }
+  assert.fail("Expected two weapons with compatible seals after the campaign");
+}
 async function souls({ page, ready, enter, save, errors, check, loc }) {
   const before = await save(),
     donors = H.donors(before, 0);
@@ -18,7 +35,7 @@ async function souls({ page, ready, enter, save, errors, check, loc }) {
   await enter("$Escape", "soulReceive", "soulDonor:0", "soulOK");
   const swapped = await save();
   assert.equal(swapped.equip[0].soul, donors[0].soul);
-  assert(!swapped.bag[from].soul);
+  assert.equal(swapped.bag[from].soul, before.equip[0].soul);
   assert.deepEqual(swapped.heritage.ore, before.heritage.ore);
   await page.setViewportSize({ width: 960, height: 600 });
   await enter("soulAsk");
@@ -94,4 +111,4 @@ async function souls({ page, ready, enter, save, errors, check, loc }) {
     "PASS physical soul exchange, costs, desktop controls, saved seals, cooldown HUD, practice and siege",
   );
 }
-module.exports = { souls };
+module.exports = { souls, prepare };
