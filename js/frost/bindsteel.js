@@ -101,30 +101,64 @@ Art.bindSteel = (() => {
       break;
     }
   }
-  const advance = 0.157;
-  function approach(view, e, actor) {
-    const data = actor.userData,
-      g = view.game,
-      h = g.h;
-    const wind = e.wind;
-    if (!wind || wind.ranged || wind.t > advance || e.stun > 0) return;
-    const bearing = Math.atan2(h.x - e.x, h.z - e.z);
-    const ahead = Math.cos(bearing - wind.angle) > 0.16;
-    const range = Frost.distance(e, h);
-    // After a dodge, continue into the space that was threatened.
-    const miss = !ahead || range > wind.range;
-    const angle = miss ? wind.angle : bearing;
-    const block = !miss && FrostFencing.incomingGuard(g, e);
-    let hit = null;
-    if (block) {
-      const surf = view.hero.userData.hitSurface;
-      const spot = surf.spot;
-      hit = FrostFX.surface.intercept(view.hero, { block, angle: h.angle })?.world;
-      surf.spot = spot;
+  const drawBack = 0.131;
+  function finish(view, p) {
+    if (!p.wind?.move) return;
+    const m = p.mark;
+    for (const [e, actor] of view.units) {
+      if (e.x !== p.x || e.z !== p.z || !(e.swing > 0) || !actor.userData.canBind) continue;
+      actor.userData.bind = {
+        hit: v().set(e.x + m.x, m.y, e.z + m.z),
+        angle: m.a,
+        miss: !p.struck && !p.blocked,
+        style: p.wind.id,
+        caught: p.blocked,
+        wind: p.wind,
+      };
+      break;
     }
-    const distance = miss ? wind.range * 0.726 : range - 0.391;
-    hit ??= v().set(e.x + sin(angle) * distance, 1.33, e.z + cos(angle) * distance);
-    data.bind = { hit, angle, caught: !!block, wind, miss };
+  }
+  // Drive the edge through the same world-space profile as the combat
+  // simulation. Do not rotate the swing if the knight steps behind it.
+  function pursue(view, actor, e, wind) {
+    const b = FrostThreat.blade(wind);
+    const hit = v().set(e.x + b.x * b.l, b.y, e.z + b.z * b.l);
+    const lock = (actor.userData.bind = { hit, angle: b.a, wind, style: wind.id, caught: false });
+    const g = view.game,
+      h = g.h;
+    if (!view.hero || wind.t > wind.span + 0.103) return;
+    const forecast = FrostThreat.forecast(g, e, wind);
+    if (!forecast || forecast.eta > 0.117) return;
+    const { edge, eta, normal, mark } = forecast;
+    // Shorten the last inches of the stroke towards the receiving
+    // surface. Never alter the arc for an out-of-range defender.
+    const block = g.art.guard > eta && FrostFencing.incomingGuard(g, e);
+    const surface = view.hero.userData.hitSurface;
+    let contact = null;
+    if (block && surface) {
+      const spot = surface.spot;
+      contact = FrostFX.surface.intercept(view.hero, { block, angle: h.angle })?.world;
+      surface.spot = spot;
+    }
+    if (!contact) {
+      const [radius, , , cap, width] = FrostPhysics.profile(g, h);
+      contact = v().set(
+        h.x - min(radius, width) * sin(normal),
+        min(cap + 0.266, mark.y),
+        h.z - min(radius, width) * cos(normal),
+      );
+    }
+    const blend = smooth(1 - eta / 0.112);
+    hit.x += blend * (contact.x - e.x - edge.x * edge.l);
+    hit.y += blend * (contact.y - edge.y);
+    hit.z += blend * (contact.z - e.z - edge.z * edge.l);
+    const shift = Math.atan2(h.x - e.x, h.z - e.z) - edge.a;
+    lock.angle += blend * Math.atan2(sin(shift), cos(shift));
+  }
+  function approach(view, e, actor) {
+    const wind = e.wind;
+    if (!wind?.move || wind.ranged || e.stun > 0) return;
+    if (wind.t < wind.span + drawBack) pursue(view, actor, e, wind);
   }
   function resolve(actor, unit, t, body, upper, arms, p) {
     const data = actor.userData,
@@ -141,8 +175,9 @@ Art.bindSteel = (() => {
     const b = lock.caught,
       arm = arms[0],
       other = arms[1];
-    const pull = max(0, -age / advance);
-    const w = preparing ? smooth(1 - pull) : 1 - smooth((age - 0.097) / 0.2);
+    const w = preparing
+      ? smooth(1 - max(0, unit.wind.t - lock.wind.span) / drawBack)
+      : 1 - smooth((age - 0.097) / 0.2);
     // Clear the defender's space as the weapon arm comes forward.
     const incident = lock.angle - unit.angle;
     facing.setFromAxisAngle(up, incident);
@@ -181,11 +216,13 @@ Art.bindSteel = (() => {
     const o = lock.solution;
     // An edge caught by a successful parry recoils laterally. Otherwise
     // let it scrape a short distance and roll off the contact plane.
-    const recoil = (b ? 0.648 : 0.224) * time + 0.652 * pull;
-    const slip = (b ? -0.293 : 0.411) * time - 0.452 * pull;
-    const rise = (b ? 0.427 : -0.298) * time + 0.671 * pull;
+    const jab = lock.miss && lock.style === 2;
+    const chop = lock.miss && lock.style === 1;
+    const recoil = (b ? 0.648 : jab ? 0.39 : 0.224) * time;
+    const slip = (b ? -0.293 : jab || chop ? 0.097 : 0.411) * time;
+    const rise = (b ? 0.427 : jab ? 0.203 : chop ? 0.046 : -0.298) * time;
     const bounce = preparing ? 0 : (b ? 0.104 : 0.035) * sin(age * 65) * Math.exp(-age * 16);
-    const turn = incident + (b ? 0.563 : 0.22) * time + pull * 0.723;
+    const turn = incident + (b ? 0.563 : 0.22) * time;
     orient.setFromAxisAngle(up, turn).multiply(o.orientation);
     point.x += slip;
     point.y += rise;
@@ -219,5 +256,5 @@ Art.bindSteel = (() => {
     arm.lower.quaternion.slerp(oldLower, 1 - w);
     arm.weapon.quaternion.slerp(oldHilt, 1 - w);
   }
-  return { intercept, approach, resolve };
+  return { intercept, approach, resolve, finish };
 })();

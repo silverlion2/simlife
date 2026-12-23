@@ -210,14 +210,19 @@ const FrostPC = (() => {
                           ? FrostWild.beasts[t.creature - 1].skill +
                             (t.hunt.fired ? "" : " " + t.hunt.time.toFixed(2) + " 秒")
                           : threat
-                            ? (threat.ranged ? "飞弹" : "近战") + "　" + threat.t.toFixed(2) + " 秒"
-                            : t.mark > 0
-                              ? "雷印　" + t.mark.toFixed(1) + " 秒"
-                              : t.scorch
-                                ? "灼烧中"
-                                : armor
-                                  ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
-                                  : "打碎钟摆";
+                            ? (threat.ranged ? "飞弹" : threat.move?.name || "近战") +
+                              "　" +
+                              threat.t.toFixed(2) +
+                              " 秒"
+                            : t.opening > 0
+                              ? "空门 +32%　" + t.opening.toFixed(2) + " 秒"
+                              : t.mark > 0
+                                ? "雷印　" + t.mark.toFixed(1) + " 秒"
+                                : t.scorch
+                                  ? "灼烧中"
+                                  : armor
+                                    ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                                    : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
     const T = FrostTechniques,
       id = FrostFencing.weapon(g.s);

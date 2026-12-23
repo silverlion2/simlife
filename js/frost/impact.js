@@ -4,6 +4,7 @@
 // The simulation owns interrupts, distance and protection windows.
 const FrostImpact = (() => {
   const dynamics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
   const wildlife = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const cap = (n, a, b) => Math.max(a, Math.min(b, n));
   const schools = ["steel", "fire", "ice", "storm"];
@@ -185,6 +186,7 @@ const FrostImpact = (() => {
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
       deep: e.deep,
+      incoming: defender && source === "claw" ? origin.striking : null,
       material: armour(g, e),
       temper,
     };
@@ -223,6 +225,7 @@ const FrostImpact = (() => {
       unit.reaction.life -= dt;
       if (unit.reaction.life <= 0) unit.reaction = null;
     }
+    if (unit.opening > 0) unit.opening = Math.max(0, unit.opening - dt);
     if (unit.breach > 0) unit.breach = Math.max(0, unit.breach - dt);
     if (unit.strainDelay > 0) unit.strainDelay -= dt;
     else if (unit.strain) unit.strain = Math.max(0, unit.strain - dt * limit(unit) * 0.225);
@@ -232,36 +235,24 @@ const FrostImpact = (() => {
     decay(e, dt);
     if (!integrated) dynamics.travel(g, e, dt);
     if (!e.wind) return false;
-    if (e.stun > 0) {
+    if (e.stun > 0 || e.hp <= 0) {
       e.wind = null;
       e.cool = 0.42;
       return true;
     }
+    if (!e.wind.ranged) return threat.advance(g, e, e.wind, dt);
     if ((e.wind.t -= dt) > 0) return true;
-    const { angle, range, ranged } = e.wind;
+    const angle = e.wind.angle;
     e.wind = null;
-    const dist = Math.hypot(g.h.x - e.x, g.h.z - e.z);
-    const a = Math.atan2(g.h.x - e.x, g.h.z - e.z);
-    const rightWay = Math.cos(a - angle) > 0.16;
     e.swing = 0.32;
-    if (ranged) g.fire(e, angle, 5.5);
-    else {
-      g.emit("counter", { angle, x: e.x, z: e.z, range });
-      if (dist < range && rightWay && (!g.delve || g.clearSight(e, g.h))) g.hurt(10, e, "claw");
-    }
-    e.cool = ranged ? 1.933 : 1.037;
+    g.fire(e, angle, 5.5);
+    e.cool = 1.933;
     return true;
   }
   function prepare(g, e) {
-    const ranged = e.kind === 1;
-    const duration = ranged ? 0.401 : e.elite ? 0.29 : 0.328;
-    e.wind = {
-      angle: e.angle,
-      t: duration,
-      max: duration,
-      ranged,
-      range: ranged ? 7.5 : e.elite ? 2.32 : 1.912,
-    };
+    e.opening = 0;
+    e.wind =
+      e.kind === 1 ? { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 } : threat.start(g, e);
     g.emit("readyStrike", e);
   }
   return { zones, schools, limit, typeFor, armour, blow, decay, step, prepare };

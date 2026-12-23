@@ -506,6 +506,7 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.openings ? [["空门 / 趁隙", log.openings + " / " + log.counters]] : []),
         ...(log.quenches || log.conducted ? [["热裂 / 导电", log.quenches + " / " + log.conducted]] : []),
         ...(log.beastCasts
           ? [

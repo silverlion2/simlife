@@ -49,3 +49,4 @@ declare var FrostHeraldry: typeof import("../../js/frost/heraldry");
 declare var FrostConditions: typeof import("../../js/frost/conditions");
 declare var FrostTemper: typeof import("../../js/frost/temper");
 declare var FrostChannel: typeof import("../../js/frost/channel");
+declare var FrostThreat: typeof import("../../js/frost/threat");

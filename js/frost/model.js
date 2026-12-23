@@ -27,6 +27,7 @@ const Frost = (() => {
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -194,6 +195,8 @@ const Frost = (() => {
     crits: 0,
     quenches: 0,
     conducted: 0,
+    openings: 0,
+    counters: 0,
     chips: 0,
     bursts: [0, 0, 0, 0],
     released: 0,
@@ -250,7 +253,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1411,9 +1414,11 @@ const Frost = (() => {
       const crit = source !== "scorch" && this.random() < stats.crit;
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
       const state = temper.strike(this, e, source);
+      const exposed = threat.punish(e, source);
       const raw =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
-        (1 + (state?.power || 0) / 100);
+        (1 + (state?.power || 0) / 100) *
+        (exposed ? 1.32 : 1);
       const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
@@ -1482,12 +1487,16 @@ const Frost = (() => {
         n,
         crit,
         school,
-        strain + (pulse?.id === 0 ? 2.4 : 0),
+        strain * (exposed ? 1.611 : 1) + (pulse?.id === 0 ? 2.4 : 0),
         stroke,
         pulse?.id ?? -1,
         pass,
         state,
       );
+      if (exposed) {
+        this.tally.counters++;
+        this.emit("punish", { x: e.x, z: e.z, damage: dealt });
+      }
       if (state?.shock) this.tally.quenches++;
       if (state?.power) this.tally.conducted++;
       if (contact.part !== null) this.tally.chips++;
@@ -1502,7 +1511,8 @@ const Frost = (() => {
       // practice target before any follow-up hit can use the old breach.
       if (this.practice && e.hp <= 0) {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
-        e.dents = e.breach = e.staggered = 0;
+        e.dents = e.breach = e.staggered = e.opening = 0;
+        e.wind = null;
         conditions.cap(e, 0);
         temper.reset(e);
         physics.clear(e);

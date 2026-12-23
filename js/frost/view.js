@@ -1720,6 +1720,18 @@ const FrostView = (() => {
         this.sparks(p, 0xff6229, 45);
       }
       if (type === "level") this.sparks(h, 0xffb938, 28);
+      if ((type === "opening" || type === "punish") && this.pc?.numbers !== 2) {
+        const riposte = type === "punish";
+        this.text.push({
+          x: p.x,
+          z: p.z,
+          t: 0,
+          side: riposte ? 19 : -9,
+          s: riposte ? "趁隙" : "空门",
+          c: riposte ? "#ffcb7a" : "#88ffe0",
+          title: true,
+        });
+      }
       if (type === "contact" && p.broken) {
         this.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "破防", c: "#ffb04e", title: true });
       }

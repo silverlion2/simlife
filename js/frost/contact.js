@@ -239,59 +239,23 @@ FrostFX.contact = (() => {
       [0, 0xffdfa1, 1],
       [0.061, 0xff4410, 0],
     ];
-    if (wind.ranged) {
-      cue.ring(0.58, profile);
-      cue.ribbon(
-        [
-          [0, 0, 0.42, 0.2],
-          [0, 0, 1.1, 0.09],
-          [0, 0, wind.range, 0.023],
-        ],
-        0xff5329,
-        0.62,
-      );
-    } else {
-      // Collision uses the same reach and cos(angle) > .16.
-      const sweep = Math.acos(0.16);
-      cue.ring(wind.range, profile, -sweep, sweep * 2);
-      for (const a of [-sweep, sweep])
-        cue.ribbon(
-          [
-            [0, 0, 0, 0],
-            [Math.sin(a) * wind.range, 0, Math.cos(a) * wind.range, 0.068],
-          ],
-          0xff4723,
-        );
-    }
+    if (!wind.ranged) return FrostFX.hostile.tell(view, e);
+    cue.ring(0.58, profile);
+    cue.ribbon(
+      [
+        [0, 0, 0.42, 0.2],
+        [0, 0, 1.1, 0.09],
+        [0, 0, wind.range, 0.023],
+      ],
+      0xff5329,
+      0.62,
+    );
     const arc = cue.mesh(false);
     arc.rotation.y = wind.angle;
     view.timed(arc, wind.max + 0.089, (u) => {
       arc.position.set(e.x, 0.086, e.z);
       arc.visible = e.wind === wind && e.hp > 0;
       arc.material.opacity = 0.53 + 0.47 * u;
-    });
-  }
-  function swing(view, p) {
-    const cut = new Strokes();
-    cut.band(
-      27,
-      [
-        [-0.51, 0xfe3a12, 0],
-        [-0.07, 0xff692d, 0.61],
-        [0, 0xffe7ab, 0.94],
-        [0.047, 0xff4112, 0],
-      ],
-      (u, w) => {
-        const a = (u - 0.5) * 2.6,
-          r = p.range + w * Math.sin(Math.PI * u);
-        return [Math.sin(a) * r, 1.32 - 0.73 * u, Math.cos(a) * r];
-      },
-    );
-    const edge = cut.mesh();
-    edge.position.set(p.x, 0, p.z);
-    view.timed(edge, 0.216, (t) => {
-      edge.rotation.y = p.angle + 0.45 - 0.92 * t;
-      edge.material.opacity = 1 - t * t;
     });
   }
   function event(view, type, p) {
@@ -367,7 +331,7 @@ FrostFX.contact = (() => {
       return;
     }
     if (type === "readyStrike") return prepare(view, p);
-    if (type === "counter") return swing(view, p);
+    if (type === "counter") return FrostFX.hostile.finish(view, p);
     if (type === "collision" || type === "obstacle" || type === "groundStrike")
       p = { ...p, source: type, star: -1, school: 0, n: Math.round(p.speed * 11), bump: true };
     else if (type !== "contact") return;

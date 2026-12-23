@@ -209,6 +209,22 @@ const FrostPhysics = (() => {
   }
   function respond(g, e, p, muted) {
     const q = contact(g, e, p);
+    const strike = p.incoming;
+    if (strike) {
+      const [radius, , , cap, width] = profile(g, e);
+      const attack = strike.id;
+      q.normal = strike.normal;
+      q.edge = strike.angle + (attack === 0 ? 1.17 : 0);
+      q.x = p.x - sin(q.normal) * min(radius, width);
+      q.y = clamp(strike.y, 0.511, cap + 0.266);
+      q.z = p.z - cos(q.normal) * min(radius, width);
+      q.drop = attack === 1;
+      q.across = attack === 0;
+      q.thrust = attack === 2;
+      q.speed *= [1.109, 1.458, 1.02][attack];
+      q.vertical = [-0.347, -1.588, 0.143][attack];
+      q.push = attack === 0 ? strike.angle + 1.068 : strike.angle;
+    }
     p.point = q;
     p.material = q.material;
     if (training(g)) g.kinetics.latest = p.material;

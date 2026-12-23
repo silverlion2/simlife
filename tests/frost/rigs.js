@@ -1431,13 +1431,19 @@ async function render() {
               const view = { units: new Map([[foe, actor]]), t: 1, game: g, hero };
               const context = [zone, id, elite, angle, range].join("/");
               if (angle === 0) {
-                const preview = {
-                  ...foe,
-                  wind: { t: 0.031, max: 0.328, angle: Math.PI, range: 2.32, ranged: false },
-                };
+                g.zone = zone;
+                const incoming = { ...foe, swing: 0, angle: Math.PI };
+                const attack = FrostThreat.start(g, incoming);
+                const preview = { ...incoming, wind: attack };
+                const prediction = FrostThreat.forecast(g, incoming, attack);
+                ensure(prediction, "missed a standing guard " + context);
+                attack.t = attack.max - prediction.eta + 0.0005;
                 Art.bindSteel.approach(view, preview, actor);
-                actor.userData.pose(preview, 0.969);
+                actor.userData.pose(preview, 0.9995);
                 ensure(d.bind?.solution, "missing last frames of windup " + context);
+                const near = d.hilt.localToWorld(d.bind.solution.edge.clone());
+                const closingGap = near.distanceTo(stop);
+                ensure(closingGap < 0.039, "jumped at interception " + context + " by " + closingGap);
               }
               Art.bindSteel.intercept(view, foe.x, foe.z, stop, Math.PI, true);
               actor.userData.pose(foe, 1);
@@ -1655,6 +1661,94 @@ async function render() {
     totals.landings = runs;
   }
   await checkLanding();
+  function checkWeaponPath() {
+    let positions = 0,
+      biggest = 0,
+      displacement = 0;
+    const M = FrostThreat;
+    for (let zone = 0; zone < 3; zone++)
+      for (const elite of [0, 2]) {
+        const g = new Frost.World(
+          Frost.initial(224),
+          () => {},
+          () => 0.4,
+        );
+        g.zone = zone;
+        Object.assign(g.h, { x: -0.32, z: -1.36 });
+        const e = { ...unit, elite, x: 0.149, z: 0.26, kind: 0, angle: 2.719, wind: null };
+        const actor = Art.warrior(0, zone, [], false, null, { elite });
+        scene.add(actor);
+        const data = actor.userData;
+        const v = {
+          game: g,
+          units: new Map([[e, actor]]),
+          fx: [],
+          feedback: 1,
+          timed(o, life, tick) {
+            scene.add(o);
+            this.fx.push({ o, life, tick });
+          },
+        };
+        const w = (e.wind = M.start(g, e));
+        FrostFX.hostile.tell(v, e);
+        const warning = v.fx.find((f) => f.o.name === "Blade warning").o;
+        const trail = v.fx.find((f) => f.o.name === "Travelling edge").o;
+        ensure(warning.visible && !trail.visible, "edge visible too early");
+        let last;
+        for (let i = -14; i <= 100; i++) {
+          const u = i / 100;
+          const b = M.blade(w, u);
+          w.t = (1 - u) * w.span;
+          const age = w.max - w.t;
+          Art.bindSteel.approach(v, e, actor);
+          data.pose(e, age);
+          for (const f of v.fx) f.tick(age / f.life);
+          const lock = data.bind;
+          ensure(lock?.solution, "missing binding");
+          const edge = data.hilt.localToWorld(lock.solution.edge.clone());
+          const expected = new T.Vector3(e.x + b.x * b.l, b.y, e.z + b.z * b.l);
+          const dist = edge.distanceTo(expected);
+          if (i >= 0) {
+            if (last) displacement = Math.max(displacement, last.distanceTo(edge));
+            biggest = Math.max(biggest, dist);
+            ensure(dist < 0.001, "misaligned incoming blade " + zone + " / " + elite + " @ " + i);
+            positions++;
+            const r = trail.geometry.attributes.position;
+            if (i > 0) {
+              const j = r.count - 3;
+              const q = new T.Vector3().fromBufferAttribute(r, j).add(trail.position);
+              ensure(q.distanceTo(expected) < 0.045, "ribbon drifted from path");
+            }
+          }
+          last = edge;
+          if ([12, 51, 97].includes(i)) {
+            draw();
+            ensure(trail.visible && warning.visible, "missing active warning");
+          }
+        }
+        ensure(displacement < 0.041, "edge jumped between samples");
+        const b = M.blade(w, 1);
+        e.wind = null;
+        e.swing = 0.32;
+        FrostFX.hostile.finish(v, {
+          wind: w,
+          mark: { x: b.x * b.l, y: b.y, z: b.z * b.l, a: b.a, q: 1 },
+          x: e.x,
+          z: e.z,
+        });
+        data.pose(e, w.max + 0.01);
+        for (const f of v.fx) f.tick(w.max / f.life);
+        ensure(trail.visible && !warning.visible, "miss leaves stale warning");
+        data.pose(e, w.max + 0.19);
+        for (const f of v.fx) f.tick((w.max + 0.19) / f.life);
+        ensure(!trail.visible, "trail did not fade");
+        for (const { o } of v.fx) Art.release(o);
+        Art.release(actor);
+      }
+    totals.enemyEdges = positions;
+    totals.traceError = [biggest, displacement].map((n) => Math.round(n * 1000));
+  }
+  checkWeaponPath();
   function checkConduction() {
     let total = 0;
     for (const skin of [0, 1, 2, 3, 4, 5, 6]) {

@@ -438,6 +438,18 @@
         music?.strike(10);
         note(1126, 148, 0.24, "sine", 0.072);
         break;
+      case "cutAir":
+        note([348, 166, 672][p.id], [71, 42, 129][p.id], 0.151, "triangle", 0.041);
+        break;
+      case "counter":
+        if (p.wind?.move && !p.struck && !p.blocked) {
+          note([334, 168, 597][p.wind.id], 44, 0.138, "triangle", 0.036);
+        }
+        break;
+      case "punish":
+        note(159, 54, 0.151, "triangle", 0.086);
+        note(737, 874, 0.156, "sine", 0.041);
+        break;
       case "backswing":
         music?.strike(0);
         if (p.id === 6) {

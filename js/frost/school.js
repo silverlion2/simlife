@@ -155,6 +155,8 @@ const FrostSchool = (() => {
     ];
     if (g.practice.mode === 1)
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
+    if (g.practice.mode === 2)
+      pairs.splice(4, 1, ["空门 / 趁隙", g.tally.openings + " / " + g.tally.counters]);
     if (FrostPhysics.training(g)) {
       pairs.splice(
         3,
