@@ -425,3 +425,7 @@ On both arena and trail radii, check finite vertices, clearance from gameplay, e
 ### Frontal and flanking clearance
 
 Run `exerciseEdge` in the WebGL rig suite with head-on, oblique, opposing and rear-shoulder guards. Cover 60 impacts and 12 out-of-range approaches for each heavy tool. Check both faces, the length of the haft, trail attachment, continuity and alignment with the measured facet. `checkClearanceCache` checks that light-only triangles and intersections past a finite segment do not block the edge, then moves a scaled plate and repeats both rays with the same lookup object.
+
+### Optical finish check
+
+`checkMetalReflection` renders an isolated hammer five times under fixed lighting through the inspection shader. Read back fully covered pixels only. Each pair must differ by more than 1.6 levels per channel on average, with one mesh draw and at least 4,900 shared solid pixels. The separate rig checks still cover mixed finish IDs, geometry and gear slots.

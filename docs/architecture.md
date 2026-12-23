@@ -501,3 +501,7 @@ The shoulder and inspection cameras share deterministic folded branch sprays att
 ### Heavy edge contact and lookup
 
 `Art.haft` scores the measured outward normal and bent lead leg while fitting a one-handed pose. Oblique grazes project the tip back onto its grip sphere. At contact it tests small rotations about the actual grip-to-contact line against the current defender. Pose defenders first for these strokes and keep the reverse dependency for a bind. `Art.glance` defers a triangle range index to the second ray against an unchanged vertex buffer. The version comes from the live baked positions and invalidates after a dent, replay or other pose. These adjustments never feed damage, range or rewards.
+
+### Plate relief in a moving frame
+
+`Art` creates one tiling two-channel texture for peening and directional grinding from a fixed seed. Heights live in the equipment's rest frame. Both the studio and detailed combat shaders reconstruct a bounded surface gradient in view space from world derivatives. Profiles use separate relief depths and mipmapped scratches without altering silhouettes, attributes or batching.

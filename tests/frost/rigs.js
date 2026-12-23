@@ -3041,6 +3041,54 @@ async function render() {
   }
   checkFinishes();
 
+  // Compare the actual surface on a rigid, identically lit hammer.
+  // Vertex finish IDs alone cannot catch a disconnected shader uniform.
+  function checkMetalReflection() {
+    const sample = new T.Scene();
+    for (const light of scene.children) if (light.isLight) sample.add(light.clone());
+    const w = (1.29 * W) / H;
+    const eye = new T.OrthographicCamera(-w, w, 1.29, -1.29, 0.1, 90);
+    eye.position.set(0, 2, 24);
+    eye.lookAt(0, 0, 0);
+    const ctx = gl.getContext();
+    const captures = [];
+    let closest = 255;
+    for (let mode = 0; mode < 5; mode++) {
+      const gear = Frost.initial(1).equip;
+      gear[0] = FrostArsenal.styled(gear[0], 2, 1, mode);
+      const hero = Art.warrior(-1, -1, gear, true);
+      hero.userData.pose(unit, 0.12);
+      const m = FrostFX.surface.weapon(hero);
+      m.position.set(0, 0, 0);
+      m.scale.setScalar(1);
+      m.rotation.set(-0.117, -0.481, -0.082);
+      sample.add(m);
+      const restore = Art.studioSurface(sample);
+      gl.render(sample, eye);
+      const rgba = new Uint8Array(W * H * 4);
+      ctx.readPixels(0, 0, W, H, ctx.RGBA, ctx.UNSIGNED_BYTE, rgba);
+      ensure(ctx.getError() === ctx.NO_ERROR && gl.info.render.calls === 1, "finish readback or batch");
+      for (const other of captures) {
+        let diff = 0,
+          covered = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+          if (rgba[i + 3] < 250 || other[i + 3] < 250) continue;
+          for (let k = i; k < i + 3; k++) diff += Math.abs(rgba[k] - other[k]);
+          covered++;
+        }
+        ensure(covered > 4900, "no solid metal sample");
+        closest = Math.min(closest, diff / (3 * covered));
+      }
+      captures.push(rgba);
+      restore();
+      Art.release(m);
+      Art.release(hero);
+    }
+    ensure(closest > 1.6, "indistinguishable finishes in studio " + closest);
+    totals.finishSeparation = +closest.toFixed(2);
+  }
+  checkMetalReflection();
+
   function checkGestures() {
     const C = FrostChannel;
     const f = new T.Vector3(),

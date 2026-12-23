@@ -535,6 +535,59 @@ const Art = (() => {
     t.needsUpdate = true;
     return t;
   }
+  // Wrapped strikes of a rounded peen and narrower grinding scratches.
+  // Store height in two linear channels. Mips average out distant marks.
+  function toolMarks() {
+    const size = 256,
+      mask = size - 1;
+    const rng = random(0xa21b5);
+    const pixels = new Uint8ClampedArray(size * size * 2);
+    for (let i = 0; i < pixels.length; i += 2) {
+      pixels[i] = 214;
+      pixels[i + 1] = 127;
+    }
+    function stamp(x, y, a, b, angle, depth, channel) {
+      const co = Math.cos(angle),
+        si = Math.sin(angle);
+      const w = Math.abs(a * co) + Math.abs(b * si),
+        h = Math.abs(a * si) + Math.abs(b * co);
+      for (let j = Math.ceil(y - h); j <= y + h; j++)
+        for (let i = Math.ceil(x - w); i <= x + w; i++) {
+          const near = ((i - x) * co + (j - y) * si) / a;
+          const across = ((j - y) * co - (i - x) * si) / b;
+          const d = near * near + across * across;
+          if (d >= 1) continue;
+          const k = ((j & mask) * size + (i & mask)) * 2 + channel;
+          const f = 1 - d;
+          if (channel) pixels[k] += depth * f * f * (1 - 4.78 * d);
+          else pixels[k] = Math.min(pixels[k], 214 - depth * f * (1 + 0.33 * d));
+        }
+    }
+    for (let i = 0; i < 671; i++) {
+      const r = 5.18 + rng() * 7.54;
+      stamp(rng() * size, rng() * size, r, r * (0.56 + 0.41 * rng()), rng() * pi, 81 + 108 * rng(), 0);
+    }
+    for (let i = 0; i < 1481; i++) {
+      const wide = i < 136;
+      const angle = wide ? rng() * pi : pi / 2 + (rng() - 0.5) * 0.096;
+      stamp(
+        rng() * size,
+        rng() * size,
+        1.86 + rng() * (wide ? 13 : 23),
+        0.493 + rng() * (wide ? 1.26 : 0.43),
+        angle,
+        -rng() * (wide ? 109 : 49),
+        1,
+      );
+    }
+    const tex = new T.DataTexture(new Uint8Array(pixels.buffer), size, size, T.RGFormat);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.magFilter = T.LinearFilter;
+    tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.generateMipmaps = tex.needsUpdate = true;
+    return tex;
+  }
+  const toolingMap = toolMarks();
   const fibres = finishingMap();
   // Values below -1.5 carry a parametric coordinate in the existing rest
   // stream. The CPU animation path and all other shaders stay unchanged.
@@ -558,28 +611,21 @@ const Art = (() => {
       if(id==9.)return .821;
       return .48;
     }
-    // A shallow peened dimple grid and laminated bands, all in the
+    uniform sampler2D workMarks;
+    // Overlapping blows of the peen and laminated bands, all in the
     // local frame. Filter the small grooves before they become subpixel.
-    float workshop(vec3 q,vec2 uv,float fade,float cut){
+    float workshop(vec3 q,float fade,float cut,vec2 marks){
       float mode=method();
       if(vPolish<.5||mode<.5)return 0.;
       if(mode<1.5)return cut*.115;
-      if(mode<2.5){
-        vec2 p=uv*34.3;
-        p.x+=.45*mod(floor(p.y),2.);
-        vec2 cell=floor(p);
-        vec2 seed=fract(sin(vec2(dot(cell,vec2(12.,7.)),dot(cell,vec2(4.,11.))))*1218.31);
-        vec2 d=fract(p)-.5+(seed-.5)*.186;
-        float dent=1.-smoothstep(.05,.489,dot(d,d)*2.193);
-        return (dent*(.852+.304*seed.y)-.413)*fade+.26*cut;
-      }
-      if(mode<3.5)return cut;
+      if(mode<2.5)return (marks.x*.564+marks.y*.076)*fade+.126*cut;
+      if(mode<3.5)return cut+marks.y*.71;
       vec3 u=q*vec3(26.,16.,37.);
       float direction=sin(u.x+.73*sin(u.z))+.718*sin(u.y+u.z*.62);
       float fold=(u.y+.341*u.x+.621*u.z+direction*.782)*9.76+2.86*sin(dot(u,vec3(1.2,.77,.28)));
       float f=length(vec2(dFdx(fold),dFdy(fold)));
-      float grain=.56*cos(fold)+.248*cos(fold*2.1)+.196*sin(fold*.348);
-      return (1.-smoothstep(.862,4.389,f))*grain*fade+.122*cut;
+      float grain=.429*cos(fold)+.138*cos(fold*2.1)+.22*sin(fold*.348);
+      return (1.-smoothstep(.862,3.286,f))*grain*fade+.113*cut;
     }
     vec3 smith(vec3 color,vec3 base,vec3 r,float face,float textureHeight,float cut,float kind){
       if(vPolish<.5)return color;
@@ -589,7 +635,7 @@ const Art = (() => {
       float windowLight=exp(-61.*abs(r.y-.21+.041*r.x));
       float upper=pow(max(0.,dot(r,normalize(vec3(-.713,.276,.38)))),19.);
       float edge=pow(max(0.,dot(r,normalize(vec3(.565,.147,-.647)))),48.);
-      vec3 environment=mix(vec3(.036,.022,.016),vec3(.122,.193,.278),horizon);
+      vec3 environment=mix(vec3(.058,.046,.042),vec3(.122,.193,.278),horizon);
       environment+=vec3(.19,.276,.331)*windowLight+vec3(.326,.251,.177)*upper+vec3(.463,.514,.636)*edge;
       float enamel=step(1.319,kind);
       float brass=1.-step(1.,kind);
@@ -601,19 +647,19 @@ const Art = (() => {
         color*=mix(.55,1.042,horizon)*mix(.953,1.11,brass);
         color+=glint*1.21+sheen*.044*f;
       }else if(mode<1.5){
-        float valley=.24+.823*horizon;
+        float valley=.327+.736*horizon;
         color=color*valley+film*1.326+sheen*(.216*windowLight+.092*f);
       }else if(mode<2.5){
-        vec3 bloom=vec3(.164,.083,.028)*max(0.,textureHeight);
-        color=color*(.897-.629*textureHeight)+glint*.843+bloom;
-        color*=vec3(1.062,.92,.803);
+        vec3 bloom=vec3(.164,.083,.028)*max(0.,-textureHeight);
+        color=color*(.913+1.062*textureHeight)+glint*.843+bloom*.49;
+        color*=vec3(1.139,.903,.738);
       }else if(mode<3.5){
         vec3 blue=vec3(.026,.057,.088)*horizon;
         float worn=smoothstep(.178,.58,cut)+.66*f;
         color=mix(color*vec3(.113,.142,.216)+blue+glint*.382,color*.794+glint,clamp(worn,0.,1.));
       }else{
         float pale=smoothstep(-.513,.578,textureHeight);
-        color=color*(.557+.61*pale)+(.356+.783*pale)*glint+sheen*.067*pale;
+        color=color*(.714+.343*pale)+(.491+.56*pale)*glint+sheen*.033*pale;
       }
       return mix(color,origin,enamel*.41);
     }
@@ -640,9 +686,29 @@ const Art = (() => {
       float height=(sqrt(max(.001,luma)/level)-1.);
       return clamp(height,-.685,.914)*fade;
     }
-    vec3 etchedNormal(vec3 n,float v,float metal){
-      vec2 slope=clamp(vec2(dFdx(v),dFdy(v)),vec2(-.65),vec2(.65));
-      return normalize(n-vec3(slope,0.)*mix(.221,.137,metal));
+    vec3 etchedNormal(vec3 n,vec2 uv,float grain,float coat,float metal,vec2 marks){
+      if(metal<.5){
+        vec2 slope=clamp(vec2(dFdx(grain),dFdy(grain)),vec2(-.65),vec2(.65));
+        return normalize(n-vec3(slope,0.)*.221);
+      }
+      // Work in metres. The projected gradient of a stamped surface
+      // follows the plate while the camera and the arm move independently.
+      float mode=method();
+      float gauge=mode<.5?.00037:mode<1.5?.000053:mode<2.5?.00028:mode<3.5?.000192:.00022;
+      float relief=mode<1.5?0.:mode<2.5?.004681:mode<3.5?.000139:.000306;
+      float height=grain*gauge+coat*relief;
+      // Raking light catches the lengthwise grind. Narrow grooves fade
+      // out before the pixel footprint reaches the distance between cuts.
+      float grind=uv.x*1068.+uv.y*13.54;
+      float fine=1.-smoothstep(.83,3.32,fwidth(grind));
+      float lines=sin(grind+.93*sin(uv.x*328.))+.362*sin(grind*1.78-uv.y*6.46);
+      height+=lines*fine*gauge*.057+marks.y*gauge*1.43;
+      vec3 dx=mat3(viewMatrix)*dFdx(vRoomPoint);
+      vec3 dy=mat3(viewMatrix)*dFdy(vRoomPoint);
+      vec3 sx=cross(dy,n), sy=cross(n,dx);
+      float det=dot(dx,sx);
+      vec3 g=(sx*dFdx(height)+sy*dFdy(height))*sign(det)/max(1.e-10,abs(det));
+      return normalize(n-g*inversesqrt(1.+dot(g,g)*20.));
     }
     float growth(float kind,vec2 coord){
       vec4 detail=texture2D(fibres,coord);
@@ -665,6 +731,7 @@ const Art = (() => {
     Object.assign(shader.uniforms, lightRoom.uniforms);
     shader.uniforms.fibres = { value: fibres };
     shader.uniforms.foundry = { value: maps[11] };
+    shader.uniforms.workMarks = { value: toolingMap };
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
       lightRoom.vertex +
@@ -686,7 +753,8 @@ const Art = (() => {
         float density=length(fwidth(castAt));
         float grainMask=1.-smoothstep(.009,.053,density);
         float metalDepth=tooling(vFinish,localUV,1.-smoothstep(.018,.104,density));
-        float coat=workshop(castAt,localUV,grainMask,metalDepth);
+        vec2 marks=texture2D(workMarks,localUV*1.46).rg-vec2(.42,.498);
+        float coat=workshop(castAt,grainMask,metalDepth,marks);
         float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
         float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
@@ -731,7 +799,7 @@ const Art = (() => {
           "#include <normal_fragment_maps>",
           `
           #include <normal_fragment_maps>
-          if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,metalDepth+(method()>1.5?coat*1.86:0.),step(.5,vFinish));
+          if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,localUV,metalDepth,coat,step(.5,vFinish),marks);
           if(vFinish< -1.5)normal=normalize(normal+vec3(dFdx(coatHeight),dFdy(coatHeight),0.)*.312);
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
@@ -876,6 +944,7 @@ const Art = (() => {
         chasing: { value: maps[3] },
         fibres: { value: fibres },
         foundry: { value: maps[11] },
+        workMarks: { value: toolingMap },
       },
       vertexColors: true,
       side: T.DoubleSide,
@@ -915,9 +984,11 @@ const Art = (() => {
         vec3 n=normalize(nView);
         if(n.z<0.) n=-n;
         float detail=1.-smoothstep(.018,.104,length(fwidth(grainAt)));
-        float grain=tooling(layer,layer< -1.5?grainAt.xy:facePlane(grainAt),detail);
-        float coat=workshop(grainAt,facePlane(grainAt),detail,grain);
-        if(layer>-.5 && layer<1.5)n=etchedNormal(n,grain+(method()>1.5?coat*1.86:0.),step(.5,layer));
+        vec2 localUV=layer< -1.5?grainAt.xy:facePlane(grainAt);
+        float grain=tooling(layer,localUV,detail);
+        vec2 marks=texture2D(workMarks,localUV*1.46).rg-vec2(.42,.498);
+        float coat=workshop(grainAt,detail,grain,marks);
+        if(layer>-.5 && layer<1.5)n=etchedNormal(n,localUV,grain,coat,step(.5,layer),marks);
         vec3 result=base*vSoft;
         if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
         else if(layer>1.5)result=jewel(base,n);

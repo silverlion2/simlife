@@ -478,3 +478,7 @@ The longest visible point of a sword, axe or hammer belongs to a striking surfac
 ### Angled heavy attacks
 
 An axe or hammer starts with a shoulder-aware backswing. Account for the advancing greave when the knight plants the leading foot. On the flank, skim the pauldron without following the plane across the entire enemy. At contact the leading edge and the hand grip stay fixed while the back face clears the guard.
+
+### Forged surface response
+
+The five equipment finishes are visible in a close inspection and while striking. Mirror polish keeps narrow glints. Hammered metal carries overlapping tool impressions. Darkened steel still shows highlights and the laminated steel pattern softens with distance.
