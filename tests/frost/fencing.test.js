@@ -404,3 +404,53 @@ test("guard, dodge, charge, new wave and town cancel a winding blow before it la
     if (how !== "home") assert(h.cd[0] > 0);
   }
 });
+
+test("committed misses land once on a real floor with no extra damage rolls, even over a single long frame", () => {
+  const M = require("../../js/frost/melee");
+  for (const id of [0, 1, 2, 5, 6]) {
+    for (const dt of [1 / 180, 0.02, 0.791]) {
+      const { g, h, a, events } = scenario(0, id);
+      Object.assign(h, { x: 0, z: 0, angle: 0, combo: 2 });
+      g.enemies.forEach((e) => {
+        e.x = -2.8;
+        e.z = -4;
+      });
+      let rolls = 0;
+      g.random = () => {
+        rolls++;
+        return 0.5;
+      };
+      h.cd[0] = 0.41;
+      M.start(g, id, 110);
+      const c = a.cut;
+      while (a.cut) M.step(g, dt);
+      const hits = events.filter(([type]) => type === "groundStrike");
+      assert.equal(hits.length, id === 6 ? 0 : 1);
+      assert.equal(rolls, 0);
+      assert.equal(g.tally.hits, 0);
+      if (id === 6) continue;
+      const p = hits[0][1];
+      assert.equal(c.landed.at, c.wind + c.half);
+      assert(p.z > 1.8 && p.force > 0.2 && p.point.arm === id && p.ground);
+      assert(!c.bite && !c.wall && h.grip?.drop);
+      const pose = (t) => (id === 5 ? require("../../js/frost/techniques").sample(c, 0, t) : M.sample(c, t));
+      assert(pose(c.landed.at + 0.063).y > pose(c.landed.at).y);
+    }
+  }
+});
+test("a real hit, a blocked stroke, a horizontal sweep and the edge of the arena never duplicate a ground contact", () => {
+  const M = require("../../js/frost/melee");
+  for (const why of ["enemy", "fixture", "wide", "edge", "interrupted"]) {
+    const { g, h, events, e } = scenario(0, 2);
+    Object.assign(h, { x: 0, z: why === "edge" ? 10 : 0, angle: 0, combo: 2 });
+    Object.assign(e, { x: 0, z: why === "enemy" ? 1.6 : -4 });
+    h.cd[0] = 0.41;
+    M.start(g, 2, 15);
+    if (why === "wide") g.art.cut.wide = true;
+    if (why === "fixture") g.art.cut.wall = 0.03;
+    if (why === "interrupted") M.interrupt(g);
+    M.step(g, 0.761);
+    assert(!events.some(([name]) => name === "groundStrike"), why);
+    if (why === "enemy") assert(events.some(([name]) => name === "hit"));
+  }
+});

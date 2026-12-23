@@ -543,10 +543,33 @@ const FrostMusic = (() => {
       if (p.hero ? now < ownStep : now < nearStep) return;
       if (p.hero) ownStep = now + 0.064;
       else nearStep = now + 0.118;
-      const id = p.material + (p.right ? "-R" : "-L");
+      substrate(p, now, false);
+    }
+    function ground(p, pan, distance, inside) {
+      if (!effects.gain.value) return;
+      if (!p.soft) impact({ ...p, bump: true }, pan, distance);
+      substrate(
+        {
+          material: p.ground,
+          hero: true,
+          land: true,
+          right: false,
+          force: p.force,
+          pan,
+          distance,
+          id: p.point.arm,
+          size: p.point.arm === 2 ? 1.54 : 1,
+          inside,
+        },
+        ctx.currentTime,
+        true,
+      );
+    }
+    function substrate(p, now, strike) {
+      const id = p.material + (strike ? "-hit" : p.right ? "-R" : "-L");
       let buffer = footsteps.get(id);
       if (!buffer) {
-        const pcm = FrostFoley.render(ctx.sampleRate, p.material, p.right);
+        const pcm = FrostFoley.render(ctx.sampleRate, p.material, p.right, strike);
         buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
         buffer.copyToChannel(pcm, 0);
         footsteps.set(id, buffer);
@@ -560,13 +583,14 @@ const FrostMusic = (() => {
         0.633,
         Math.min(1.27, (1.015 + 0.035 * Math.cos(p.id * 3.88) - (p.land ? 0.164 : 0)) / Math.sqrt(p.size)),
       );
-      gain.gain.value = ((p.hero ? 0.157 : 0.127) * force) / (1 + 0.282 * p.distance);
+      gain.gain.value =
+        ((strike ? 0.26 : p.hero ? 0.157 : 0.127) * force) / (1 + (strike ? 0.097 : 0.282) * p.distance);
       pan.pan.value = Math.max(-0.91, Math.min(0.91, p.pan));
       source.connect(gain).connect(pan).connect(effects);
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, sea, underground, foot };
+    return { effects, sync, strike, impact, sea, underground, foot, ground };
   }
   return { create, titles, theme };
 })();

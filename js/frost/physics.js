@@ -183,7 +183,7 @@ const FrostPhysics = (() => {
     const q = hit.point;
     if (q.arm < 0 || q.arm === 3 || q.arm === 4 || !g.h) return;
     const cut = g.art?.cut;
-    if (cut && q.arm === cut.id && q.arm < 3 && !cut.wide && !cut.bite) {
+    if (!hit.ground && cut && q.arm === cut.id && q.arm < 3 && !cut.wide && !cut.bite) {
       const sn = sin(cut.angle),
         cs = cos(cut.angle);
       const dx = q.x - g.h.x,

@@ -92,7 +92,9 @@ FrostFX.contact = (() => {
       const dx = Math.sin(a) * speed,
         dz = Math.cos(a) * speed,
         dy =
-          (seed() * 9.6 - 2.46 + (dot?.drop ? -3.24 : dot?.across ? dot.vertical * 3 : 0)) *
+          (p.ground
+            ? 1.57 + seed() * 6.63
+            : seed() * 9.6 - 2.46 + (dot?.drop ? -3.24 : dot?.across ? dot.vertical * 3 : 0)) *
           strength *
           (sparks ? 1 : 0.711);
       const len = chip ? 0.023 : seed() * 0.051 + 0.018;
@@ -351,7 +353,7 @@ FrostFX.contact = (() => {
     }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return swing(view, p);
-    if (type === "collision" || type === "obstacle")
+    if (type === "collision" || type === "obstacle" || type === "groundStrike")
       p = { ...p, source: type, star: -1, school: 0, n: Math.round(p.speed * 11), bump: true };
     else if (type !== "contact") return;
     burst(view, p);

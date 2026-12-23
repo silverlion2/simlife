@@ -324,7 +324,7 @@ FrostFX.surface = (() => {
       const speed = (1.14 + 4.271 * rng()) * strength;
       const size = (0.42 + 0.71 * rng()) * min(1.3, 0.41 + strength * 0.54);
       const drop = p.point?.drop;
-      const air = drop ? -3.37 : 1.438;
+      const air = p.ground ? 1.77 : drop ? -3.37 : 1.438;
       const q = {
         x: 0,
         y: 0,

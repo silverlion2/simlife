@@ -209,6 +209,7 @@ const FrostView = (() => {
       return dt - delay;
     }
     reset() {
+      this.floorHit = null;
       if (this.chase) FrostPursuit.stop(this);
       if (this.south) FrostSouth.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
@@ -1637,6 +1638,10 @@ const FrostView = (() => {
       });
     }
     event(type, p) {
+      if (type === "groundStrike") {
+        this.floorHit = p;
+        return;
+      }
       const h = this.game.h;
       FrostFX.astral.event(this, type, p);
       if (this.game.siege) FrostFX.barrage.event(this, type, p);
@@ -1881,6 +1886,10 @@ const FrostView = (() => {
           : knight,
         t,
       );
+      if (this.floorHit) {
+        this.treads.strike(this.floorHit);
+        this.floorHit = null;
+      }
       this.hero.visible = this.ring.visible = !this.build;
       FrostFX.companions.draw(this, t);
       if (this.standard) {

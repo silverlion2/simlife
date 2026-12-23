@@ -56,3 +56,17 @@ test("terrain foley reads the paving under each foot including galleries, boardw
   }
   assert.deepEqual([...seen].sort(), ["bronze", "stone", "water", "wood"]);
 });
+
+test("blades hitting soil, snow and hard paving have no second footfall or harness click", () => {
+  const hiss = new Set();
+  for (const surface of Object.keys(F.rows)) {
+    const sample = F.render(48000, surface, false, true);
+    assert.notDeepEqual(sample, F.render(48000, surface, false));
+    assert(sample.every((n) => Number.isFinite(n) && Math.abs(n) <= 1));
+    assert(Math.abs(sample.at(-1)) < 0.0001);
+    const energy = (t, n) => sample.slice(t * 48, (t + n) * 48).reduce((sum, v) => sum + v * v, 0);
+    assert(energy(0, 30) > energy(130, 30) * 1.2);
+    hiss.add(Math.round(energy(0, 132) * 1e6));
+  }
+  assert.equal(hiss.size, 9);
+});

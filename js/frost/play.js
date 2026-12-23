@@ -497,13 +497,16 @@
         break;
       case "collision":
       case "obstacle":
+      case "groundStrike":
       case "contact": {
         if (s.sound && audio && !p.source?.endsWith("Gate")) {
           const dx = p.x - game.h.x,
             dz = p.z - game.h.z;
           const m = view?.camera.matrixWorld.elements;
           const pan = m ? (m[0] * dx + m[2] * dz) / 4.96 : dx / 5;
-          music.impact(type === "contact" ? p : { ...p, bump: true }, pan, Math.hypot(dx, dz));
+          const distance = Math.hypot(dx, dz);
+          if (type === "groundStrike") music.ground(p, pan, distance, !!game.delve);
+          else music.impact(type === "contact" ? p : { ...p, bump: true }, pan, distance);
         }
         break;
       }

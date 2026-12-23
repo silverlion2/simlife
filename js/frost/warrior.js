@@ -794,12 +794,12 @@ Art.warrior = (() => {
       }
     }
   }
-  function regalia(f, p) {
+  function regalia(f, p, gown) {
     const { zone, boss, mage, steel, edge, gem } = p;
     if (mage) {
       for (let j = 0; j < 3; j++) {
         const y = 0.286 + j * 0.086;
-        f.turn(
+        gown.turn(
           j === 2 ? edge : steel,
           0,
           y,
@@ -818,6 +818,13 @@ Art.warrior = (() => {
           [
             [s * 0.204, 1.756, 0.162, 0.028],
             [s * 0.091, 1.494, 0.247, 0.019],
+            [s * 0.079, 1.11, 0.274, 0.016],
+          ],
+          6,
+        );
+        gown.sweep(
+          edge,
+          [
             [s * 0.079, 1.11, 0.274, 0.016],
             [s * 0.165, 0.226, 0.349, 0.019],
           ],
@@ -1273,10 +1280,53 @@ Art.warrior = (() => {
     if (!hero) crest(f, p);
     f.glow(0, -0.016, 0.27, gem, 0.38, hero ? 0.34 : 0.84);
   }
+  // Rigid tassets use the belt as their pivot. The mage's long skirt
+  // hangs from the same belt but can gather when its owner crouches.
+  function suspended(root, panel, x, y, z) {
+    const pivot = new T.Group(),
+      mesh = panel.bake();
+    pivot.position.set(x, y, z);
+    mesh.position.set(-x, -y, -z);
+    pivot.add(mesh);
+    root.add(pivot);
+    return pivot;
+  }
+  function skirt(actor, upper, legs, u, t, run) {
+    if (u.fall) return;
+    const hem = upper.userData.hem;
+    if (hem) {
+      // Counter-rotate the collar independently from a rotating chest.
+      hem.quaternion.copy(upper.quaternion).invert();
+      hem.rotateX(0.081 * run + 0.027 * Math.sin(2.14 * t));
+      hem.rotateZ(0.031 * Math.sin(u.walk || 0) * run);
+      hem.scale.y = 1;
+      hem.updateWorldMatrix(true, false);
+      const m = hem.matrixWorld.elements;
+      const scale = actor.scale.y;
+      const dip = 0.418 * Math.hypot(m[1], m[9]);
+      hem.scale.y = Math.max(0.17, Math.min(1, (m[13] - 0.069 * scale - dip) / Math.max(0.06, m[5] * 0.944)));
+    }
+    for (let i = 0; i < 2; i++) {
+      const plate = upper.userData.flaps[i];
+      const leg = legs[i],
+        s = i ? 1 : -1;
+      // The thigh raises the plate. The free side drops away from its
+      // counterpart while the knee on the other side is in extension.
+      const stride = Math.min(1.29, Math.max(0.061, -leg.thigh.rotation.x));
+      plate.rotation.set(
+        -0.057 - 0.67 * stride - 0.318 * Math.max(0, upper.rotation.x),
+        -s * 0.087,
+        s * (0.044 + 0.127 * stride) + 0.051 * Math.sin(2.45 * t),
+      );
+      if (upper.rotation.x > 0.289 || upper.parent.position.y < -0.17)
+        Art.motion.stopAtGround(actor, plate, 0.071);
+    }
+  }
   function breastplate(p, display = false) {
     const f = new Form(),
       { hero, boss, steel, edge, cloth, gem, mage } = p;
     const n = hero ? 24 : boss ? 17 : 8;
+    const flaps = (f.group.userData.flaps = []);
     f.turn(
       mage ? cloth : hero ? Art.links(0x656776) : leather,
       0,
@@ -1307,8 +1357,9 @@ Art.warrior = (() => {
       0.731,
       n,
     );
+    const gown = mage ? new Form() : null;
     if (mage) {
-      f.turn(
+      gown.turn(
         cloth,
         0,
         0,
@@ -1321,7 +1372,7 @@ Art.warrior = (() => {
         0.87,
         11,
       );
-      for (const y of [0.212, 0.28]) f.rod(edge, 0, y, 0, 0.8, 0.033, 0.71);
+      for (const y of [0.212, 0.28]) gown.rod(edge, 0, y, 0, 0.8, 0.033, 0.71);
     } else {
       for (let i = 0; i < 3; i++) {
         const r = 0.274 + i * 0.021;
@@ -1404,13 +1455,25 @@ Art.warrior = (() => {
     for (const d of [-1, 1]) {
       f.box(leather, d * 0.207, 1.058, 0.211, 0.124, 0.141, 0.093, 0, d * 0.69);
       f.rock(edge, d * 0.217, 1.071, 0.259, 0.034, 0.035, 0.022);
-      f.face(cloth, [
+      const flap = new Form();
+      flap.face(cloth, [
         [d * 0.014, 1.04, 0.252],
         [d * 0.15, 1.04, 0.245],
         [d * 0.206, 0.691, 0.304],
         [d * 0.03, 0.58, 0.336],
       ]);
-      f.beam(edge, [d * 0.03, 0.59, 0.338], [d * 0.146, 0.668, 0.319], 0.026);
+      flap.beam(edge, [d * 0.03, 0.59, 0.338], [d * 0.146, 0.668, 0.319], 0.026);
+      if (hero) {
+        const a = d;
+        flap.beam(edge, [a * 0.034, 1.032, 0.256], [a * 0.045, 0.632, 0.336], 0.012);
+        flap.beam(edge, [a * 0.128, 1.032, 0.25], [a * 0.187, 0.702, 0.31], 0.012);
+        flap.beam(edge, [a * 0.045, 0.632, 0.337], [a * 0.187, 0.702, 0.311], 0.012);
+        for (const s of [-1, 1]) {
+          flap.beam(edge, [a * 0.093, 0.885, 0.285], [a * (0.095 + s * 0.042), 0.799, 0.306], 0.012);
+          flap.beam(edge, [a * 0.104, 0.714, 0.321], [a * (0.095 + s * 0.042), 0.799, 0.306], 0.01);
+        }
+      }
+      flaps.push(suspended(f.group, flap, d * 0.083, 1.04, 0.246));
     }
     f.turn(
       cloth,
@@ -1459,13 +1522,6 @@ Art.warrior = (() => {
         );
         f.rock(link, a * 0.299, 1.753, 0.185, 0.083, 0.083, 0.036);
         f.rock(lit(p.sigil), a * 0.3, 1.753, 0.201, 0.049, 0.051, 0.019);
-        f.beam(edge, [a * 0.034, 1.032, 0.256], [a * 0.045, 0.632, 0.336], 0.012);
-        f.beam(edge, [a * 0.128, 1.032, 0.25], [a * 0.187, 0.702, 0.31], 0.012);
-        f.beam(edge, [a * 0.045, 0.632, 0.337], [a * 0.187, 0.702, 0.311], 0.012);
-        for (const s of [-1, 1]) {
-          f.beam(edge, [a * 0.093, 0.885, 0.285], [a * (0.095 + s * 0.042), 0.799, 0.306], 0.012);
-          f.beam(edge, [a * 0.104, 0.714, 0.321], [a * (0.095 + s * 0.042), 0.799, 0.306], 0.01);
-        }
         for (let i = 0; i < 3; i++) {
           f.rock(edge, a * 0.21, 1.226 + i * 0.093, 0.145 + i * 0.02, 0.022, 0.022, 0.019);
           f.rock(edge, a * 0.086, 1.235 + i * 0.093, 0.22 + i * 0.016, 0.017, 0.017, 0.017);
@@ -1520,7 +1576,8 @@ Art.warrior = (() => {
       );
       for (const d of [-1, 1]) f.rock(edge, d * 0.293, 1.754, 0.151, 0.127, 0.132, 0.068);
     }
-    if (!hero) regalia(f, p);
+    if (!hero) regalia(f, p, gown);
+    if (mage) f.group.userData.hem = suspended(f.group, gown, 0, 1.12, 0);
     return f.bake();
   }
   function leg(p, d, bootPart = p, stand = -1) {
@@ -2341,6 +2398,9 @@ Art.warrior = (() => {
           arm.upper.rotation.x -= lift * 1.36 + pull * 1.023;
           arm.lower.rotation.x += lift * 0.24;
         }
+        // The lower ferrule has to clear the ground when a wizard
+        // leans on the front leg. Raise the elbow without rotating the shaft.
+        if (mage && d < 0) arm.upper.rotation.x -= 0.341;
         if (arm.hasShield)
           arm.weapon.rotation.set(-flex - 0.21 + 0.093 * pull, d * 0.26 - 0.21 * cut, -0.043 + 0.119 * pull);
         else {
@@ -2356,7 +2416,7 @@ Art.warrior = (() => {
           arm.weapon.rotation.order = "XYZ";
           arm.weapon.rotation.set(
             -flex +
-              (mage ? 0.102 : 1.19) +
+              (mage ? (d < 0 ? 0.443 : 0.102) : 1.19) +
               thrust * 0.84 +
               (heavy ? 0.34 * thrust - 0.866 * lift : 0) -
               0.38 * pull,
@@ -2415,6 +2475,14 @@ Art.warrior = (() => {
         head.rotation.z -= 0.453 * gait.bank;
       }
       soles?.place(unit);
+      if (p.pole && !unit.fall && !studio) Art.polearms.setEdge(unit.cut, upper, arms);
+      if (!studio) skirt(actor, upper, legs, unit, t, run);
+      // Apply terrain clearance after planting the heels. Rotating at
+      // the elbow keeps the wrist straps, grip and fingers in one frame.
+      if (!unit.fall && !studio && !p.pole) {
+        Art.motion.stopAtGround(actor, arms[0].lower, 0.023);
+        Art.motion.stopAtGround(actor, arms[1].lower, 0.023);
+      }
       armorMotion?.(unit, t);
       sails?.(t, run);
       if (!hero) Art.plates.pose(actor, unit);

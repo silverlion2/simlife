@@ -4,6 +4,7 @@
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const feet = typeof module !== "undefined" ? require("./footwork") : FrostFootwork;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -63,6 +64,7 @@ const FrostMelee = (() => {
   function sample(c, age = c.age, mark = c.bite) {
     let phase = clamp((age - c.wind) / c.half, -1, 1);
     let press = 0;
+    if (c.landed && age > c.landed.at) phase -= feet.bounce(c.landed, age);
     if (mark && age >= mark.at) {
       const t = age - mark.at;
       const returning = mark.drop || mark.solid;
@@ -177,6 +179,76 @@ const FrostMelee = (() => {
       return;
     }
   }
+  // Only the committed final downswing reaches the paving. A blocked
+  // stroke or one that buried itself in an enemy cannot strike it again.
+  // Detect the crossing in simulation time, even when no frame is drawn.
+  function land(g, c, from) {
+    if (
+      !c.overhead ||
+      c.wide ||
+      c.landed ||
+      c.taken.size ||
+      c.bite ||
+      c.wall ||
+      c.fixture ||
+      g.result ||
+      (T.uses(c.id) && c.parts[0].mode !== "cleave")
+    )
+      return;
+    const at = c.wind + c.half;
+    if (from >= at || c.age < at) return;
+    const pole = c.id === T.pole;
+    // Grip to outer edge of each rigid profile, at the end of the arc.
+    const dx = pole ? -0.013 : [0.443, 0.278, 0.164][c.id],
+      dz = pole ? 3.411 : [2.53, 2.069, 2.172][c.id];
+    const sn = Math.sin(c.angle),
+      cs = Math.cos(c.angle);
+    const x = g.h.x + dx * cs + dz * sn,
+      z = g.h.z - dx * sn + dz * cs;
+    if (!g.combatFloor(x, z) || !B.line(g, g.h, { x, z })) return;
+    const paving = feet.paving(g, x, z);
+    if (!paving) return;
+    const hard = !(paving === "snow" || paving === "earth" || paving === "ash");
+    const material =
+      paving === "ice" || paving === "snow"
+        ? "crystal"
+        : paving === "deck" || paving === "wood"
+          ? "wood"
+          : paving === "bronze"
+            ? "bronze"
+            : "stone";
+    const elastic = P.surfaces[material][0] * (hard ? 1 : 0.193);
+    const strength = (pole ? 1.11 : [0.609, 0.849, 1.196][c.id]) * (hard ? 1 : 0.723);
+    c.landed = { at, elastic };
+    const point = {
+      x,
+      y: 0.036,
+      z,
+      arm: c.id,
+      drop: true,
+      normal: c.angle,
+      edge: c.angle,
+      material,
+      elastic,
+      speed: strength * 1.46,
+    };
+    const hit = {
+      x,
+      y: point.y,
+      z,
+      material,
+      point,
+      angle: c.angle,
+      force: strength,
+      speed: strength * 4.53,
+      heavy: true,
+      yaw: c.sign,
+      ground: paving,
+      soft: !hard,
+    };
+    P.grip(g, hit);
+    g.emit("groundStrike", hit);
+  }
   function step(g, dt) {
     const c = g.art.cut;
     if (!c) return;
@@ -211,6 +283,7 @@ const FrostMelee = (() => {
       for (const { e } of hit) if (e.hp > 0 && !e.shield) strike(g, c, e);
     }
     obstruction(g, c, from);
+    land(g, c, from);
     if (!c.crossed && c.age + 1e-8 >= c.wind) {
       c.crossed = true;
       if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: c.parts?.[0].reach ?? 3.6, angle: c.angle });

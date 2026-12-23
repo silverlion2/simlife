@@ -248,6 +248,15 @@ Art.motion = (() => {
     }
     return y;
   }
+  // Locate the actual striking surface, including attachments on the hilt.
+  // MatrixWorld is already current after posing the arms.
+  function edge(actor) {
+    const grip = actor.userData.hilt;
+    if (!grip) return null;
+    const pieces = (actor.userData.groundParts ??= descendants(actor, grip));
+    grip.updateWorldMatrix(true, true);
+    return support(pieces) < 0.222 ? lowest.clone() : null;
+  }
   function contacts(actor, arms, legs) {
     const list = { core: [], arms: [[], []], feet: [[], []] };
     for (const part of actor.userData.hitSurface.parts) {
@@ -435,13 +444,16 @@ Art.motion = (() => {
       .multiply(orient);
     arm.weapon.quaternion.slerp(correction, push);
   }
-  function stopAtGround(actor, bone, ground = 0.009) {
-    const parts = (bone.userData.sole ??= actor.userData.hitSurface.parts.filter(({ joint }) => {
+  function descendants(actor, bone) {
+    return actor.userData.hitSurface.parts.filter(({ joint }) => {
       for (let n = joint; n; n = n.parent) if (n === bone) return true;
       return false;
-    }));
+    });
+  }
+  function stopAtGround(actor, bone, ground = 0.009) {
+    const parts = (bone.userData.sole ??= descendants(actor, bone));
     bone.updateWorldMatrix(true, true);
     if (support(parts) < ground) restLimb(bone, parts, ground, 1);
   }
-  return { sample, person, arc, stagger, settle, support, stopAtGround };
+  return { sample, person, arc, stagger, settle, support, edge, stopAtGround };
 })();

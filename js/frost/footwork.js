@@ -335,6 +335,12 @@ const FrostFootwork = (() => {
     if (g.zone === 2) return r + noise * 1.43 > 6.32 ? "snow" : "ice";
     return "stone";
   }
-  return { create, advance, paving };
+  // The contact transient dies much sooner in packed earth than ice.
+  // A short dwell keeps the edge on the object through a coarse frame.
+  function bounce(landing, age) {
+    const t = max(0, age - landing.at - 0.012);
+    return (0.069 + 1.247 * landing.elastic) * smooth(t / 0.074) * Math.exp(-7.62 * t);
+  }
+  return { create, advance, paving, bounce };
 })();
 if (typeof module !== "undefined") module.exports = FrostFootwork;

@@ -381,9 +381,73 @@ Art.polearms = (() => {
     // Both wrists must lie on the pole even at the limit of the forward
     // arm. Re-project on the line between the *solved* hand positions.
     axis.subVectors(front.grip, back.grip).normalize();
-    turn(track, axis, 0.194 + guard * 0.894 - 0.921 * b * (swing ? -0.811 : 1));
+    const curl = s?.mode === "cleave" ? b * ease((s.phase + 1) * 0.892) : 0;
+    turn(track, axis, mix(0.194 + guard * 0.894 - 0.921 * b * (swing ? -0.811 : 1), 1.476, curl));
     for (const arm of arms) arm.weapon.quaternion.copy(arm.inverse).multiply(track);
   }
+  // Both hands must stay on the shaft. Solve its pitch *after* planting
+  // the leading knee. The first contact belongs to the convex cutting
+  // edge of the crescent, not the point or the reverse boarding hook.
+  const shaft = new T.Matrix4(),
+    basis = new T.Matrix4();
+  const world = q(),
+    rear = v(),
+    lead = v(),
+    along = v(),
+    handle = q();
+  function setEdge(c, chest, arms) {
+    if (c?.parts?.[0]?.mode !== "cleave") return;
+    const s = FrostTechniques.sample(c),
+      blend = ease((s.phase - 0.12) / 0.67) * ease((s.blend - 0.29) / 0.6);
+    if (!blend) return;
+    const body = chest.parent,
+      [front, back] = arms;
+    front.weapon.getWorldPosition(lead);
+    back.weapon.getWorldPosition(rear);
+    front.weapon.getWorldQuaternion(handle);
+    const gap = lead.distanceTo(rear);
+    // The lower hull vertices, in the forward wrist frame. Keep a
+    // little air under the cutting edge during approach and recovery.
+    const wanted = 0.029 + (1 - s.phase) * 0.663 + (1 - s.blend) * 1.813;
+    const pitch = Math.max(
+      ...facets.map(
+        ([x, y]) =>
+          Math.asin(Math.max(-0.931, Math.min(0.931, (wanted - lead.y) / Math.hypot(x, y)))) +
+          Math.atan2(x, y),
+      ),
+    );
+    normal.subVectors(lead, rear).setY(0).normalize();
+    normal.multiplyScalar(cos(pitch)).setY(sin(pitch));
+    along.copy(up).projectOnPlane(normal).normalize();
+    move.crossVectors(along, normal);
+    hint.setFromRotationMatrix(basis.makeBasis(along, normal, move));
+    handle.slerp(hint, blend);
+    // Move only the rear elbow. Re-project the shaft onto the solved
+    // wrists if the rear shoulder limits its reach during a recoil.
+    shaft.copy(body.matrixWorld).invert();
+    world.setFromRotationMatrix(shaft);
+    goal.copy(lead).addScaledVector(axis.copy(up).applyQuaternion(handle), -gap).applyMatrix4(shaft);
+    guide.set(1.365, -1.038, -0.316);
+    gripAt(chest, back, goal, guide, back.grip);
+    normal.copy(lead).applyMatrix4(shaft).sub(back.grip).normalize();
+    axis.applyQuaternion(world);
+    handle.premultiply(world).premultiply(hint.setFromUnitVectors(axis, normal));
+    front.inverse
+      .copy(chest.quaternion)
+      .multiply(front.upper.quaternion)
+      .multiply(front.lower.quaternion)
+      .invert();
+    for (const arm of arms) {
+      arm.weapon.quaternion.copy(arm.inverse).multiply(handle);
+      arm.fist.quaternion.copy(arm.weapon.quaternion);
+    }
+  }
+  const facets = [
+    [0.513, 2.418],
+    [0.488, 2.554],
+    [0.437, 2.688],
+    [0, 3.246],
+  ];
   function paired(arms, chest, state, studio, t, step, run, guard, weight, cast) {
     const { samples } = state;
     for (let i = 0; i < 2; i++) {
@@ -464,5 +528,5 @@ Art.polearms = (() => {
       hold(arms, chest, post, studio, t, step, run, guard, weight, cast);
     };
   }
-  return { halberd, twins, rig };
+  return { halberd, twins, rig, setEdge };
 })();

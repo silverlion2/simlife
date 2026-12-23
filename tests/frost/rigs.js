@@ -1001,6 +1001,141 @@ async function render() {
     totals.boots = 4;
   }
   testDrape();
+  function checkEquipment() {
+    let exercised = 0;
+    // Run the true bound shell of every hero rig and each 3x3 guard
+    // variant through a stride, three attacks, a dash and a hard recoil.
+    for (let id = 0; id < 16; id++) {
+      const equip = Frost.initial(137).equip;
+      equip[0] = FrostArsenal.styled(equip[0], id % 7, 3);
+      const m = id < 7 ? Art.warrior(-1, -1, equip) : Art.warrior((id - 7) % 3, Math.floor((id - 7) / 3));
+      const { hitSurface, footsteps } = m.userData;
+      const shell = hitSurface.parts.filter(({ joint }) => {
+        for (let n = joint; n; n = n.parent) if (footsteps.soles.some((s) => s.leg.thigh === n)) return false;
+        return true;
+      });
+      let z = 0;
+      for (let j = 0; j < 6; j++) {
+        const cut =
+          (id < 3 || id === 5 || id === 6) && j >= 1 && j <= 3 ? FrostMelee.timeline(id, j % 3) : null;
+        for (let i = 0; i <= 24; i++) {
+          const q = i / 24,
+            t = (j * 25 + i) / 36;
+          if (cut) cut.age = q * cut.life;
+          z += j === 0 ? 0.168 : j === 4 && i < 7 ? 0.612 : 0;
+          m.userData.pose(
+            {
+              ...unit,
+              z,
+              angle: 0,
+              walk: j === 0 ? t * 12 : 0,
+              swing: j > 0 && j < 4 ? 0.32 * (1 - q) : 0,
+              cut,
+              dash: j === 4 && i < 7 ? 0.18 - i / 36 : 0,
+              reaction: j === 5 ? { ...strike(1, 1.67), life: 0.61 * (1 - q), span: 0.61 } : null,
+              combo: j % 3,
+            },
+            t,
+          );
+          const y = Art.motion.support(shell);
+          ensure(Number.isFinite(y) && y > -0.004, "Gear underground " + [id, j, i, y]);
+          exercised++;
+        }
+      }
+      Art.release(m);
+    }
+    totals.gearPoses = exercised;
+  }
+  checkEquipment();
+  async function checkLanding() {
+    const ctx = new OfflineAudioContext(2, 32000, 32000),
+      sounds = FrostMusic.create(ctx);
+    const camera = new T.PerspectiveCamera(45, 1, 0.012, 19);
+    camera.position.set(-2, 1.63, 4);
+    camera.lookAt(0, 0.8, 1);
+    camera.updateMatrixWorld(true);
+    let runs = 0;
+    for (const id of [0, 1, 2, 5]) {
+      for (const speed of [0, 1, -1, 2, -2]) {
+        const kit = Frost.initial(21).equip;
+        kit[0] = FrostArsenal.styled(kit[0], id, 3);
+        const m = Art.warrior(-1, -1, kit);
+        let strike;
+        const game = new Frost.World(
+          Frost.initial(31),
+          (name, p) => {
+            if (name === "groundStrike") {
+              ensure(!strike, "duplicated ground strike");
+              strike = p;
+            }
+          },
+          () => 0.317,
+        );
+        game.zone = id === 2 ? 3 : id === 5 ? 2 : 1;
+        game.enemies = [];
+        const h = game.h;
+        h.cd[0] = 0.59;
+        Object.assign(h, { x: 0, z: 0, angle: 0, combo: 2, walk: 0 });
+        const c = FrostMelee.start(game, id, 119);
+        const at = c.wind + c.half;
+        for (let n = -32; n < 20; n++) {
+          const dt = 1 / 120,
+            t = (n + 43) * dt;
+          const x = Math.abs(speed) > 1 ? speed * t * 3.1 : 0,
+            z = Math.abs(speed) === 1 ? speed * t * 6.2 : 0;
+          Object.assign(h, { x, z, walk: speed ? t * 13 : 0 });
+          FrostPhysics.decay(h, dt);
+          FrostMelee.step(game, Math.max(0, at + n * dt - c.age + (n === 0 ? 0.0000001 : 0)));
+          m.userData.pose({ ...unit, x, z, walk: h.walk, combo: 2, cut: c, grip: h.grip }, t);
+          const tip = Art.motion.edge(m);
+          ensure(!tip || tip.y >= 0.012, "running cut through floor " + [id, speed, n, tip?.y]);
+          if (n !== 0) continue;
+          ensure(
+            tip && tip.y < 0.049 && strike && Math.hypot(tip.x - strike.x, tip.z - strike.z) < 0.28,
+            "landing drift " + [id, speed, tip?.y, strike?.z],
+          );
+          if (speed !== 0) continue;
+          const v = {
+            scene: new T.Scene(),
+            hero: m,
+            quality: "fine",
+            impactId: 0,
+            t,
+            camera,
+            game,
+            feedback: 0,
+            fx: [],
+            timed(o, life, tick) {
+              this.fx.push({ o, life, tick });
+              this.scene.add(o);
+            },
+          };
+          const marks = FrostFX.treads.create(v);
+          marks.strike(strike);
+          const scar = v.fx.find((f) => f.o.userData.gouge);
+          ensure(
+            scar && Math.hypot(scar.o.position.x - tip.x, scar.o.position.z - tip.z) < 0.008,
+            "blade and mark separated " + id,
+          );
+          ensure(!v.impulse && !v.freeze, "ground shake bypassed preference");
+          for (const f of v.fx) f.tick(0.114 / f.life);
+          v.t += 0.114;
+          marks.update();
+          gl.render(v.scene, camera);
+          ensure(marks.mesh.visible, "missing ground debris");
+          if (id === 5) sounds.ground(strike, 0.932, 3.1, true);
+          Art.release(v.scene);
+        }
+        runs++;
+        Art.release(m);
+      }
+    }
+    const pcm = await ctx.startRendering();
+    const energy = [0, 1].map((i) => pcm.getChannelData(i).reduce((sum, q) => sum + q * q, 0));
+    ensure(energy[1] > 0.001 && energy[1] > energy[0] * 3, "ground sound pan " + energy);
+    totals.landings = runs;
+  }
+  await checkLanding();
   function checkDepth() {
     const g = new Frost.World(
       Frost.initial(7),

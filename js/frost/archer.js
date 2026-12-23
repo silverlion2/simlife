@@ -482,7 +482,7 @@ Art.longarms = (() => {
         const extension = Math.min(1, aim + spell * 0.312);
         const pass = studio ? 0.697 : 0.508;
         const x = 0.558 - extension * 0.781 - 0.269 * brace,
-          y = 1.161 + 0.495 * extension + bounce + 0.289 * brace;
+          y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
         const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
         reach(off, upper, spot.set(x, y, z), pole.set(1, -0.56, -0.37));
         ready.setFromEuler(
@@ -563,7 +563,10 @@ Art.longarms = (() => {
   }
   const upperRest = new T.Quaternion(),
     foreRest = new T.Quaternion(),
-    restingBlade = new T.Quaternion();
+    restingBlade = new T.Quaternion(),
+    armPose = new T.Quaternion(),
+    axisStart = new T.Vector3(),
+    axisEnd = new T.Vector3();
   const stops = new WeakMap();
   function constrain(g, q, point) {
     const c = g.art.cut;
@@ -676,10 +679,24 @@ Art.longarms = (() => {
       edgeRoll.identity().slerp(strikeAlign, drop ? 0.831 + 0.169 * press : 0.363 + 0.637 * press);
       ready.premultiply(edgeRoll);
     }
-    main.weapon.quaternion.copy(hand).multiply(ready);
     main.upper.quaternion.slerp(upperRest, 1 - b);
     main.lower.quaternion.slerp(foreRest, 1 - b);
-    main.weapon.quaternion.slerp(restingBlade, 1 - b);
+    if (b < 0.99999) {
+      // Blend the edge in the fighter's frame. Independently blending
+      // shoulder, elbow and wrist can send a backswing through the floor.
+      restingBlade.premultiply(foreRest).premultiply(upperRest).premultiply(upper.quaternion);
+      axisStart.copy(upTool).applyQuaternion(restingBlade);
+      axisEnd.copy(upTool).applyQuaternion(ready);
+      axisStart.lerp(axisEnd, b);
+      axisStart.y += b * (1 - b) * (drop ? 0.849 : 1.32);
+      if (axisStart.lengthSq() < 1e-7) axisStart.copy(upTool);
+      axisStart.normalize();
+      ready.slerp(restingBlade, 1 - b);
+      axisEnd.copy(upTool).applyQuaternion(ready);
+      ready.premultiply(strikeAlign.setFromUnitVectors(axisEnd, axisStart));
+    }
+    armPose.copy(upper.quaternion).multiply(main.upper.quaternion).multiply(main.lower.quaternion);
+    main.weapon.quaternion.copy(armPose.invert()).multiply(ready);
   }
   function grasp(arm, chest, dest, guide, point, local) {
     reach(arm, chest, dest, guide);

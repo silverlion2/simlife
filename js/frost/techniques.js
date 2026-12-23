@@ -269,7 +269,11 @@ const FrostTechniques = (() => {
   function sample(c, index = 0, age = c.age) {
     const p = c.parts[index],
       twin = c.id === pair;
-    const phase = clamp((age - p.wind) / p.half, -1, 1);
+    let phase = clamp((age - p.wind) / p.half, -1, 1);
+    if (c.landed && p.mode === "cleave") {
+      const feet = typeof module !== "undefined" ? require("./footwork") : FrostFootwork;
+      phase -= feet.bounce(c.landed, age);
+    }
     const hand = p.hand;
     const start = p.wind - p.half,
       end = p.wind + p.half;
@@ -288,8 +292,8 @@ const FrostTechniques = (() => {
       shift = (twin ? 0.207 : 0.183) * (1 - Math.abs(phase) * 0.67);
       dip = (twin ? 0.072 : 0.096) + 0.056 * full;
     } else if (p.mode === "cleave") {
-      yaw = -0.073 + 0.092 * full;
-      tilt = phase < 0 ? -phase * 1.462 : -phase * 0.198;
+      yaw = -0.073 - 0.037 * full;
+      tilt = phase < 0 ? -phase * 1.462 : -phase * 0.139;
       turn = 0.524 * phase;
       shift = 0.263 * full;
       dip = 0.088 + 0.219 * full;

@@ -161,12 +161,12 @@ FrostFX.treads = (() => {
         snow = k === "snow";
       const fade = land ? 0.39 : 0.263;
       const carry = recent.get(o.actor) > view.t;
-      if (wet) recent.set(o.actor, view.t + 2.061);
+      if (o.actor && wet) recent.set(o.actor, view.t + 2.061);
       const imprint = wet || carry || snow || k === "earth" || k === "ash";
       const r = Art.random(id * 163733 + 73);
       const soft = k === "stone" || k === "earth" || k === "ash" || snow;
       const heavy = land || boss;
-      if (imprint || heavy) {
+      if (o.actor && (imprint || heavy)) {
         const X = x + 0.06 * sin(heading),
           Z = z + 0.06 * cos(heading);
         // Catch a rim of compressed powder on the far side.
@@ -244,6 +244,99 @@ FrostFX.treads = (() => {
         dot.dy = (wet ? 0.986 + r() * 1.762 : 0.439 + r() * 1.053) * force * (heavy ? 1.32 : 1);
         dot.y = 0.051;
       }
+    }
+    function strike(p) {
+      const material = p.ground,
+        id = ++serial;
+      // When available, refine the visible mark with the posed blade tip.
+      // Never move it onto another surface or through a wall after a skip.
+      const tip = Art.motion.edge(view.hero);
+      const snapped =
+        tip &&
+        hypot(tip.x - p.x, tip.z - p.z) < 0.51 &&
+        view.game.combatFloor(tip.x, tip.z) &&
+        FrostFootwork.paving(view.game, tip.x, tip.z) === material &&
+        FrostBallistics.line(view.game, view.game.h, tip);
+      const { x, z } = snapped ? tip : p;
+      if (!p.soft) FrostFX.contact.event(view, "groundStrike", { ...p, x, z });
+      emit({ x, z, id, material, force: p.force, land: true, size: 1.163, heading: p.angle });
+      if (view.fx.reduce((n, f) => n + Number(!!f.o.userData.gouge), 0) >= (view.quality === "fast" ? 4 : 9))
+        return;
+
+      const [dark, light] = palette[material];
+      const wood = material === "wood" || material === "deck",
+        smooth = material === "bronze" || wood,
+        hammer = p.point.arm === 2,
+        wet = material === "water" || material === "deck";
+      const scratch = new FrostFX.Strokes(),
+        r = Art.random(71 * id + 43);
+      const width = hammer ? 0.172 : p.soft ? 0.087 : 0.048,
+        length = hammer ? 0.203 : p.point.arm === 1 ? 0.237 : 0.331;
+      // Compressed centre, chipped light-catching lip and raised far rim.
+      const rim = Array.from({ length: 23 }, () => 0.856 + r() * 0.31);
+      scratch.band(
+        23,
+        [
+          [0.006, 0x0d0808, 0.952],
+          [0.618, dark, 0.931],
+          [0.927, dark, 0.817],
+          [1, light, p.soft ? 0.641 : 0.85],
+          [1.154, light, 0.277],
+          [1.528, dark, 0],
+        ],
+        (a, w, j) => {
+          const radius = w * rim[j % 23];
+          const angle = a * tau;
+          return [sin(angle) * width * radius, w === 1 ? 0.007 : 0, cos(angle) * length * radius];
+        },
+      );
+      // Wood splits with the grain. Bronze scores locally. Stone and ice
+      // develop longer branches that taper away from the impact.
+      const n = smooth ? 4 : p.soft ? 8 : hammer ? 13 : 9;
+      for (let j = 0; j < n; j++) {
+        const a = wood
+          ? j * pi - p.angle + 0.071 * r()
+          : smooth
+            ? (j % 2) * pi + r() * 0.493
+            : (tau * (j + r() * 0.614)) / n;
+        const offsetX = sin(a) * width * 0.72,
+          offsetZ = cos(a) * length * 0.76;
+        const count = 4 + Math.round(r() * 4),
+          distance =
+            (0.377 + 0.681 * r()) * (wood ? 0.433 : smooth ? 0.214 : p.soft ? 0.204 : hammer ? 0.621 : 0.448);
+        const depth = Array.from(
+          { length: count + 1 },
+          () => (r() - 0.5) * (smooth ? 0.013 : p.soft ? 0.08 : 0.056),
+        );
+        scratch.band(
+          count,
+          [
+            [-1.4, dark, 0],
+            [-0.742, 0x0a0810, 0.67],
+            [0.169, dark, 0.947],
+            [0.37, light, 0.645],
+            [1.21, light, 0],
+          ],
+          (t, w, k) => {
+            const turn = depth[k] + w * (1 - t) * (0.021 + width * 0.044);
+            return [
+              offsetX + sin(a) * distance * t + cos(a) * turn,
+              0.002,
+              offsetZ + cos(a) * distance * t - sin(a) * turn,
+            ];
+          },
+        );
+      }
+      const scar = scratch.mesh(false);
+      scar.userData.gouge = true;
+      scar.position.set(x, 0.037, z);
+      scar.rotation.y = p.angle;
+      scar.scale.setScalar(0.907 + 0.139 * p.force);
+      scar.renderOrder = 1;
+      const value = wet ? 0.547 : 0.987;
+      view.timed(scar, wet ? 2.72 : p.soft ? 6.412 : 8.906, (t) => {
+        scar.material.opacity = value * min(1, (1 - t) * 3.23);
+      });
     }
     function contact(actor, hero = false, boss = false) {
       const g = actor?.userData.footsteps?.state;
@@ -403,7 +496,7 @@ FrostFX.treads = (() => {
       mesh.visible = true;
       position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
     }
-    return { contact, update, mesh };
+    return { contact, strike, update, mesh };
   }
   return { create };
 })();
