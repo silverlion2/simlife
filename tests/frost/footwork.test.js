@@ -93,3 +93,93 @@ test("a dash releases both anchors and braces on landing, the front knee leads a
   }
   assert(g.feet[0].z - g.feet[1].z > 0.281);
 });
+
+// Exponential travel in the physics solver. A hit has no walk cycle.
+const P = require("../../js/frost/physics");
+function shoveFixture(speed, yaw, hz, scale = 1, angle = 0, stop = Infinity) {
+  const g = F.create(),
+    u = unit();
+  u.angle = angle;
+  const hx = Math.sin(angle + yaw),
+    hz0 = Math.cos(angle + yaw);
+  F.advance(g, u, 0, scale);
+  const stamps = [],
+    scuffs = [];
+  let planted = false,
+    excursion = 0,
+    lag = 0,
+    phase = -1;
+  for (let i = 1; i <= hz; i++) {
+    const t = i / hz,
+      v = speed * Math.exp(-t * P.drag);
+    const dist = Math.min(stop, (speed - v) / P.drag);
+    const prev = g.feet.map((f) => ({ ...f }));
+    u.x = dist * scale * hx;
+    u.z = dist * scale * hz0;
+    u.knockX = dist >= stop ? 0 : v * hx * scale;
+    u.knockZ = dist >= stop ? 0 : v * hz0 * scale;
+    F.advance(g, u, t, scale);
+    const down = g.feet.filter((f) => f.down);
+    assert(down.length >= 1, "airborne pair");
+    if (g.catch) {
+      phase = Math.max(phase, i);
+      for (const [j, f] of g.feet.entries()) {
+        excursion = Math.max(excursion, f.clearance);
+        const old = prev[j];
+        assert(f.x * f.d >= 0.094 && Math.abs(f.z) < 0.49, "support crosses the hips");
+        lag = Math.max(lag, Math.hypot(f.x - old.x, f.z - old.z));
+        if (!f.down) continue;
+        assert(f.locked && !f.clearance);
+        if (t < 0.06 && old.down && Math.hypot(f.stampX - old.stampX, f.stampZ - old.stampZ) < 1e-7)
+          planted = true;
+        const x = u.x + scale * (f.x * Math.cos(angle) + f.z * Math.sin(angle));
+        const z = u.z + scale * (f.z * Math.cos(angle) - f.x * Math.sin(angle));
+        assert(Math.hypot(x - f.stampX, z - f.stampZ) < 1e-7);
+      }
+    }
+    for (const [j, f] of g.feet.entries()) {
+      if (f.kind === "plant" && f.strike) stamps.push([f.d, t, f.strike]);
+      if (!f.scuff) continue;
+      const a = f.scuff;
+      assert(f.locked && f.down && a.speed > 0 && a.id === 1);
+      assert(Math.hypot(a.x - prev[j].stampX, a.z - prev[j].stampZ) < 1e-7);
+      assert(Math.hypot(a.x + a.dx - f.stampX, a.z + a.dz - f.stampZ) < 1e-7);
+      assert(a.dx * hx + a.dz * hz0 > 0);
+      scuffs.push(Math.hypot(a.dx, a.dz) / scale);
+    }
+  }
+  assert(!g.catch && g.feet.every((f) => f.down && f.locked));
+  return { planted, excursion, stamps, lag, phase, steps: g.steps, skid: scuffs.reduce((a, b) => a + b, 0) };
+}
+test("a heavy check lifts the falling-side boot, drags the support only at full reach, then plants twice", () => {
+  for (const [yaw, first] of [
+    [0, -1],
+    [Math.PI, 1],
+    [Math.PI / 2, 1],
+    [-Math.PI / 2, -1],
+    [2.133, 1],
+    [-1.998, -1],
+  ]) {
+    for (const hz of [24, 30, 60, 120, 165]) {
+      const k = shoveFixture(13.8, yaw, hz, 1.317, 2.411);
+      assert.deepEqual(
+        k.stamps.map((v) => v[0]),
+        [first, -first],
+      );
+      assert.equal(k.steps, 2);
+      assert(k.stamps[0][2] > k.stamps[1][2] && k.excursion > 0.135);
+      assert(k.skid > 0.43 && k.skid < 0.94, "skid " + k.skid + " yaw " + yaw + " at " + hz);
+      assert(k.stamps[0][1] >= 0.18 && k.stamps[1][1] < 0.399);
+      if (hz >= 120) assert(k.planted && k.lag < 0.119);
+    }
+  }
+});
+test("a small shove or blocked impulse cannot stamp or score the surface", () => {
+  const soft = shoveFixture(1.457, 0.013, 60),
+    wall = shoveFixture(14, Math.PI, 60, 1, 0.627, 0.009);
+  for (const k of [soft, wall]) assert(!k.skid && !k.stamps.length && k.phase < 0);
+  const stop = shoveFixture(12.5, Math.PI, 120, 1, 1.331, 0.14);
+  assert(!stop.skid && stop.steps === 2);
+  const check = shoveFixture(5.2, Math.PI, 60);
+  assert.equal(check.steps, 1);
+});

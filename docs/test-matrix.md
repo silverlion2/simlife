@@ -457,3 +457,7 @@ The physics tests approach all three animals along three axes under four world r
 ### Free partner in the yard
 
 Run `npm run test:frost:pressure` with desktop Chromium. Lock without attacking, switch targets, hold J, watch the tip band, replay the shove with F3 and inspect time-varying speed. At 960 × 600 select the heavier partner, check the panel clears nearby controls, reset with Z and exit without changing the inventory. In pure tests compare the same four attacks on all three partners, deflect off the edge and preserve passive focus. Check every weapon at a shield line plus all paired blade and halberd strikes against the three shield materials in `test:frost:rigs`.
+
+### Plant and slide
+
+Test six shove directions at 24, 30, 60, 120 and 165 Hz, reduced scale and rotated world frames, a weak tap and a shove constrained by a wall. Check signed skid segments, no support loss, no duplicate stamp and bounded take-up. Compare the 18 left/right scrape recordings with the corresponding heel samples. Pose actual hero, mage and guard boots in three regions, including duplicate view passes, and verify 36 slides, 72 landings, floor contact and batch expiry.

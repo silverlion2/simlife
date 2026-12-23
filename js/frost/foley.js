@@ -48,6 +48,45 @@ const FrostFoley = (() => {
     };
     return { tone, rasp, random, data };
   }
+  // Stick-slip of steel hobnails. Space the ridges along the scuff,
+  // slowing the clicks as the boot comes to rest. Hard paving rings,
+  // snow breaks up and the water sheet outlasts the metal.
+  function scrape(rate, ground, right) {
+    const [lo, hi, tail, cutoff, bits] = rows[ground];
+    const wet = ground === "water" || ground === "deck";
+    const soft = ground === "earth" || ground === "snow" || ground === "ash";
+    const hard = ground === "ice" || ground === "stone" || ground === "bronze";
+    const { tone, rasp, random, data } = instrument(
+      rate,
+      right ? 1.027 : 0.979,
+      lo * 2377 + (right ? 17 : 0),
+      wet ? 0.316 : soft ? 0.248 : 0.291,
+    );
+    const span = wet ? 0.153 : soft ? 0.132 : 0.143;
+    rasp(0, cutoff * 0.706, span * 0.528, wet ? 0.369 : 0.542, 0.007);
+    rasp(0.007, cutoff * (hard ? 1.696 : 0.823), span * 0.742, wet ? 0.451 : 0.223, 0.012);
+    const teeth = soft ? 36 : wet ? 19 : 15;
+    for (let i = 0; i < teeth; i++) {
+      const p = (i + random() * 0.63) / teeth;
+      const t = span * (1 - Math.sqrt(1 - p));
+      const pressure = (0.861 + 0.225 * random()) * (1 - p * 0.73);
+      const grain = 0.761 + random() * 0.651;
+      rasp(t, cutoff * grain, soft ? 0.0051 : 0.0038, pressure * (wet ? 0.227 : 0.341), 0.00071);
+      if (hard)
+        tone(
+          t,
+          (hi * 0.658 + 1491) * (0.953 + grain * 0.049),
+          0.003 + 0.077 * tail,
+          0.054 * pressure,
+          -0.032,
+        );
+      if (wet) tone(t + 0.014, 441 + random() * 1679, 0.0038, 0.078 * pressure, -0.362);
+      if (!wet && (i % 4 === 1 || soft)) tone(t, lo * grain * 1.971, 0.009, pressure * 0.066, 0.157);
+    }
+    if (hard) tone(0.009, hi + 712, 0.361 * tail, 0.082, -0.068);
+    if (soft) rasp(0.023, cutoff * 0.823, 0.046, Math.min(0.341, 0.006 * bits), 0.021);
+    return finish(data, rate);
+  }
   function render(rate, kind, right, strike = false) {
     const [lo, hi, tail, filter, bits] = rows[kind];
     const wet = kind === "water" || kind === "deck";
@@ -288,6 +327,6 @@ const FrostFoley = (() => {
     }
     return finish(data, rate);
   }
-  return { rows, render, scatter, filing, steel, stroke };
+  return { rows, render, scrape, scatter, filing, steel, stroke };
 })();
 if (typeof module !== "undefined") module.exports = FrostFoley;

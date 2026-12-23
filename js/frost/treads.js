@@ -360,9 +360,140 @@ FrostFX.treads = (() => {
         scar.material.opacity = value * min(1, (1 - t) * 3.23);
       });
     }
+    // One short, signed track for each loaded boot. The strip terminates at
+    // the measured contact, so a wall truncates it and a lifting toe never
+    // paints a line in mid-air. Keep it in the ordinary replay batch.
+    const scratches = new WeakMap();
+    function scrape(f, hero, actor) {
+      const a = f.scuff;
+      let line = scratches.get(f);
+      if (!a || line?.sample === a) return;
+      const size = actor.scale.y;
+      if (!line || line.id !== a.id) {
+        line = { sample: null, id: a.id, heard: false, x: a.x, z: a.z, span: 0, next: 0.047 * size };
+        scratches.set(f, line);
+      }
+      line.sample = a;
+      const x = a.x + a.dx,
+        z = a.z + a.dz;
+      const dx = x - line.x,
+        dz = z - line.z,
+        d = hypot(dx, dz);
+      if (d < 0.012 * size) return;
+      const h = view.game.h,
+        dist = hypot(x - h.x, z - h.z);
+      const mx = (line.x + x) * 0.5,
+        mz = (line.z + z) * 0.5;
+      line.x = x;
+      line.z = z;
+      const material = FrostFootwork.paving(view.game, mx, mz);
+      if (!material || (!hero && dist > 8.42)) return;
+      const force = min(1, 0.151 + 0.119 * a.speed);
+      line.span += d;
+      if (!line.heard && line.span > 0.026 * size) {
+        line.heard = true;
+        const m = view.camera.matrixWorld.elements;
+        const pan = ((x - h.x) * m[0] + (z - h.z) * m[2]) / (hero ? 2.718 : 6.16);
+        view.footSound?.({
+          scrape: true,
+          x,
+          z,
+          distance: dist,
+          material,
+          pan,
+          hero,
+          force,
+          size,
+          right: f.d > 0,
+          inside: !!view.game.delve,
+          id: ++serial,
+        });
+      }
+      if (!view.feedback && !hero) return;
+      const wet = material === "water" || material === "deck";
+      const cold = material === "ice" || material === "snow";
+      const soft = material === "ash" || material === "snow" || material === "earth";
+      const angle = Math.atan2(dx, dz);
+      const [dark, light] = palette[material];
+      const toward = sin(f.heading) * dx + cos(f.heading) * dz;
+      const ox = sin(f.heading) * (toward < 0 ? 0.113 : -0.061) * size;
+      const oz = cos(f.heading) * (toward < 0 ? 0.113 : -0.061) * size;
+      if (material !== "water") {
+        const life = soft ? 3.197 : wet ? 1.366 : cold ? 2.443 : 1.937;
+        const count = soft || wet ? 2 : 3;
+        for (let j = 0; j < count; j++) {
+          const field = (j ? (j === 1 ? -0.066 : 0.014) : 0.061) * size;
+          const side = soft ? 0.142 : wet ? 0.094 : j === 2 ? 0.012 : 0.024;
+          const tint = soft || wet ? dark : j === 1 ? dark : light;
+          const strength = (soft ? 0.675 : wet ? 0.549 : j === 2 ? 0.75 : 0.856) * (0.53 + 0.47 * force);
+          add(
+            mx + ox + (field * dz) / d,
+            mz + oz - (field * dx) / d,
+            angle,
+            1,
+            side * size,
+            d + 0.0031,
+            6,
+            life,
+            tint,
+            strength,
+          );
+        }
+      }
+      // Eject powder at regular distances, independent of render rate.
+      while (line.next <= line.span) {
+        const back = (line.span - line.next) / d;
+        const X = x + ox - back * dx,
+          Z = z + oz - back * dz;
+        line.next += 0.113 * size;
+        const r = Art.random(++serial * 1769);
+        const grit = wet || soft ? 4 : 2;
+        if (wet) add(X, Z, angle, size, 0.52, 0.28, 1, 0.496, light, 0.569);
+        else {
+          const puff = add(
+            X,
+            Z,
+            angle,
+            size,
+            0.329,
+            0.213,
+            2,
+            soft ? 0.421 : 0.267,
+            material === "ash" ? 0xb5a79b : light,
+            (soft ? 0.71 : 0.412) * force,
+          );
+          puff.y = 0.054;
+          puff.dy = 0.21 * force;
+          puff.dx = (-dx * 0.134) / d;
+          puff.dz = (-dz * 0.134) / d;
+        }
+        for (let i = 0; i < grit; i++) {
+          const theta = angle + (i % 2 ? 1 : -1) * (0.798 + r() * 1.027);
+          const q = (0.427 + r() * 0.986) * force;
+          const bead = add(
+            X,
+            Z,
+            theta,
+            size,
+            0.019 + r() * 0.013,
+            wet ? 0.057 : 0.031,
+            3,
+            0.465,
+            cold || wet || i === 0 ? light : dark,
+            0.93 * force,
+          );
+          bead.y = 0.047;
+          bead.dx = q * sin(theta);
+          bead.dz = q * cos(theta);
+          bead.dy = (0.471 + r() * (wet ? 1.771 : 1.191)) * force;
+        }
+      }
+    }
     function contact(actor, hero = false, boss = false) {
       const g = actor?.userData.footsteps?.state;
-      if (!g || g.freeze || view.build || (!hero && view.t < enemyAt) || seen.get(actor) === g.steps) return;
+      if (!g || g.freeze || view.build) return;
+      for (const f of g.feet) if (f.scuff) scrape(f, hero, actor);
+      if ((!hero && view.t < enemyAt) || seen.get(actor) === g.steps) return;
       seen.set(actor, g.steps);
       const h = view.game.h;
       const m = view.camera.matrixWorld.elements;
@@ -544,7 +675,8 @@ FrostFX.treads = (() => {
             z + sign * wz + front * dz,
           );
           color.setXYZW(index, p.rgb.r, p.rgb.g, p.rgb.b, alpha);
-          uv.setXY(index, U + (u ? 0.496 : 0.004), V + (t ? 0.496 : 0.004));
+          if (p.type === 6) uv.setXY(index, u ? 0.977 : 0.523, t ? 0.271 : 0.229);
+          else uv.setXY(index, U + (u ? 0.496 : 0.004), V + (t ? 0.496 : 0.004));
           index++;
         }
       }

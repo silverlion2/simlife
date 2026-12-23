@@ -539,3 +539,7 @@ FrostWild.gait supplies the bearing and speed used by both locomotion and the vi
 ### Yard displacement and confined guards
 
 Only an explicitly selected mobile partner receives ordinary mass-scaled impulse in solo practice. At launch capture the origin and initial speed. Sample position and velocity after the motion solver, including deflection, so the brass marks and the score always report net travel. The replay ring stores numeric copies while the marks are fresh. A target swap replaces the encounter, remaps sight and click focus independently and clears the prior kick. Hero preparation and the entry and exit of a halberd cut blend from the same guard. Measure free space against the projected reach, orientation and lift of nearby shields. Use it to narrow the grip and withdraw the resting sabers.
+
+### Support under knockback
+
+Footwork reads real displacement in the actor frame and the residual knockback velocity. Reconstruct the launch magnitude from the shared exponential drag. The falling-side boot swings while the other stays locked to its last stamp. Release only the excess translation past a bounded hip-to-ankle reach. Keep the recovered stance until another action calls for a change. The renderer batches the measured scuff into the existing footprint mesh, looks up substrate at the contact and plays one positional scrape, independently rate limited from heel strikes. No game impulses or rewards originate in the foot solver.

@@ -3,6 +3,7 @@
 // stored in world space during stance, while swing targets are relative
 // to the hips. Input alone never drives the cycle.
 const FrostFootwork = (() => {
+  const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const { PI, abs, sin, cos, min, max, hypot, exp } = Math,
     tau = 2 * PI;
   const cap = (q, a = 0, b = 1) => max(a, min(b, q));
@@ -21,6 +22,8 @@ const FrostFootwork = (() => {
       bearing: 0,
       hip: 0,
       swivel: null,
+      catch: null,
+      nextCatch: 0,
       carry: 0,
       run: 0,
       step: 0,
@@ -51,6 +54,8 @@ const FrostFootwork = (() => {
         heading: 0,
         air: 0,
         strike: 0,
+        scuff: null,
+        braced: false,
         kind: "",
       })),
     };
@@ -82,6 +87,147 @@ const FrostFootwork = (() => {
     if (style === "land") g.downward = max(g.downward, 3.17);
     else if (style === "plant") g.downward = max(g.downward, force * 0.982);
   }
+  // The support shoe sticks until the ankle would overextend. Once the
+  // body has carried it past that point only the excess travel leaves
+  // a scrape. Measure travel from the previous world anchor, never dt*v.
+  function hold(f, u, s, c, scale, dt, r) {
+    const x = f.stampX,
+      z = f.stampZ;
+    const last = f.locked && f.down;
+    const tx = last ? ((x - u.x) * c - (z - u.z) * s) / scale : f.x;
+    const tz = last ? ((z - u.z) * c + (x - u.x) * s) / scale : f.z;
+    const away = cap(tx * f.d, 0.141, 0.452);
+    const room = Math.sqrt(max(0.025, 0.422 ** 2 - (away - 0.212) ** 2));
+    f.x = f.d * away;
+    f.z = cap(tz, -room, room);
+    f.turn = last ? cap(wrap(f.heading - u.angle), -0.412, 0.412) : f.turn;
+    f.down = true;
+    f.clearance = f.air = 0;
+    lock(f, u.x, u.z, s, c, scale, u.angle);
+    const slipX = f.stampX - x,
+      slipZ = f.stampZ - z;
+    const d = hypot(slipX, slipZ);
+    if (last && d > 0.001 * scale && dt > 0) {
+      const speed = d / (dt * scale);
+      const dot = (slipX * r.dx + slipZ * r.dz) / d;
+      if (speed > 0.166 && dot > 0.43) {
+        f.scuff = { id: r.id, x, z, dx: slipX, dz: slipZ, speed };
+        f.pitch +=
+          (cap(((slipX * s + slipZ * c) / (dt * scale)) * -0.041, -0.136, 0.179) - f.pitch) *
+          (1 - exp(-dt * 62));
+        return;
+      }
+    }
+    f.pitch *= exp(-dt * 36);
+  }
+  function reachStep(f, r, k, first, u, s, c, scale) {
+    const swing = sin(PI * k),
+      alpha = smooth(k);
+    const lateral = cap((r.dx * c - r.dz * s) * f.d, -0.217, 1);
+    const z = r.dx * s + r.dz * c;
+    const distance = first ? 0.104 + 0.182 * r.force : 0.032;
+    const target = f.d * (0.244 + lateral * distance);
+    const forward = -0.091 * f.d + distance * z;
+    f.x = r.x + (target - r.x) * alpha;
+    f.z = r.z + (forward - r.z) * alpha;
+    f.turn = r.turn + wrap(f.d * (0.143 + 0.148 * lateral) - r.turn) * alpha;
+    f.pitch = r.pitch * (1 - alpha) + swing * ((0.246 - 0.46 * k) * z + 0.057 * f.d);
+    f.clearance = r.clearance * (1 - alpha) + swing * swing * (first ? 0.096 + 0.081 * r.force : 0.084);
+    f.down = f.locked = false;
+    if (k >= 1) {
+      f.pitch = f.clearance = f.air = 0;
+      f.down = true;
+      lock(f, u.x, u.z, s, c, scale, u.angle);
+    }
+  }
+  function lift(r, f) {
+    r.x = f.x;
+    r.z = f.z;
+    r.pitch = f.pitch;
+    r.turn = f.turn;
+    r.clearance = f.clearance;
+  }
+  // One recovery step for a check, two for a full shove. Pick the leg
+  // on the falling side, plant it, then free the first support. Velocity
+  // alone cannot trigger a step when a wall cancels the displacement.
+  function catchStep(g, u, dt, s, c, scale, dx, dz, moving) {
+    const dist = hypot(dx, dz);
+    const vx = u.knockX || 0,
+      vz = u.knockZ || 0;
+    const speed = hypot(vx, vz) / scale;
+    const dot = vx * dx + vz * dz;
+    let r = g.catch;
+    if (
+      !dt ||
+      g.dash ||
+      u.dash > 0 ||
+      u.fall ||
+      u.rush ||
+      u.sweep ||
+      u.hunt ||
+      u.intent ||
+      u.kind === 2 ||
+      dt > 0.134 ||
+      dist > 1.46 ||
+      (moving && (!r || r.age > 0.102))
+    ) {
+      g.catch = null;
+      return false;
+    }
+    if (!r) {
+      if (speed < 0.79 || dist < dt * 2.67 || dot < dist * speed * scale * 0.6 || dist < 0.001) return false;
+      // Recover the magnitude at the start of this sample from the
+      // observed displacement and residual speed of a damped shove.
+      const start = speed + dist * P.drag;
+      if (start < 4.31) return false;
+      const forward = dx * s + dz * c,
+        side = dx * c - dz * s;
+      const j = side - 0.28 * forward > 0 ? 1 : 0;
+      const force = cap((start - 3.11) / 10.64, 0.164, 1);
+      g.nextCatch++;
+      r = g.catch = {
+        age: 0,
+        id: g.nextCatch,
+        dx: dx / dist,
+        dz: dz / dist,
+        j,
+        force,
+        first: 0.139 + 0.058 * force,
+        second: force > 0.336 ? 0.149 : 0,
+        landed: false,
+      };
+      lift(r, g.feet[j]);
+    }
+    r.age += dt;
+    const f = g.feet[r.j],
+      b = g.feet[r.j ^ 1];
+    if (!r.landed) {
+      hold(b, u, s, c, scale, dt, r);
+      const k = cap(r.age / r.first);
+      reachStep(f, r, k, true, u, s, c, scale);
+      f.air = k === 1 ? 0 : f.air + dt;
+      if (k < 1) return true;
+      r.landed = true;
+      touchdown(g, f, "plant", 0.68 + 0.54 * r.force);
+      f.braced = b.braced = true;
+      if (!r.second) {
+        g.catch = null;
+        return true;
+      }
+      lift(r, b);
+      // Keep the supporting shoe down for the contact sample, then
+      // release it. A scrape must end on the floor, even at 24 Hz.
+      return true;
+    } else hold(f, u, s, c, scale, dt, r);
+    const k = cap((r.age - r.first) / r.second);
+    reachStep(b, r, k, false, u, s, c, scale);
+    b.air = k === 1 ? 0 : b.air + dt;
+    if (k === 1) {
+      touchdown(g, b, "plant", 0.394 + 0.31 * r.force);
+      g.catch = null;
+    }
+    return true;
+  }
   // A resting pose can be braced, recovering or winding a strike. Transfer
   // the weight to one planted foot and advance just the leading one.
   function stand(g, f, u, scale, s, c, dt, reset, slip) {
@@ -109,6 +255,23 @@ const FrostFootwork = (() => {
     let weightShift = 0;
     const past = f.locked && f.down;
     const near = past && plant(f, u.x, u.z, s, c, scale, u.angle);
+    // Keep the recovered stance until a new action or a turn actually
+    // calls for a foot change. Never pay a second, phantom landing for
+    // interpolating back to the default pose.
+    if (
+      f.braced &&
+      near &&
+      !reset &&
+      !slip &&
+      !f.recover &&
+      !brace &&
+      !cut &&
+      !(u.wind || u.swing > 0 || a?.held || a?.strike > 0)
+    ) {
+      f.pitch *= exp(-dt * 31);
+      return;
+    }
+    f.braced = false;
     const offset = hypot(f.x - target, f.z - next);
     if (reset) {
       f.x = target;
@@ -277,6 +440,7 @@ const FrostFootwork = (() => {
     for (const f of g.feet) {
       f.strike = 0;
       f.kind = "";
+      f.scuff = null;
     }
     if (g.freeze) return g;
     const stride = dt > 0 && u.walk !== g.walk && !!u.walk && dist > 0.00053;
@@ -315,7 +479,9 @@ const FrostFootwork = (() => {
     g.step = -sin(tau * (0.5 * duty - old)) * g.run;
     g.drop = g.run * (0.043 + power * 0.067 + (0.019 + 0.046 * power) * cos(2 * tau * (old - duty * 0.5)));
     g.hip = 0;
+    const catching = catchStep(g, u, dt, s, c, scale, dx, dz, moving);
     const turning = !!(
+      !catching &&
       u.squad &&
       !u.wind &&
       !moving &&
@@ -333,7 +499,8 @@ const FrostFootwork = (() => {
       g.carry = 0;
     }
     for (const f of g.feet) {
-      if (turning) continue;
+      if (!catching && (turning || reset || moving || dash)) f.braced = false;
+      if (turning || catching) continue;
       if (dash) {
         leap(g, f, u, dt, u.combo === 1 ? 1 : -1);
         f.recover = true;

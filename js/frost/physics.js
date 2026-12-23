@@ -1004,6 +1004,7 @@ const FrostPhysics = (() => {
     transmit: limbs.strike,
     clear,
     crash,
+    drag,
     travel,
     shields,
     guardScale,

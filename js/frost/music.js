@@ -701,9 +701,15 @@ const FrostMusic = (() => {
     const footsteps = new Map();
     let nearStep = -Infinity,
       ownStep = -Infinity;
+    let nextScrape = -Infinity;
     function foot(p) {
       if (!effects.gain.value) return;
       const now = ctx.currentTime;
+      if (p.scrape) {
+        if (now < nextScrape) return;
+        nextScrape = now + 0.074;
+        return substrate(p, now, false);
+      }
       if (p.hero ? now < ownStep : now < nearStep) return;
       if (p.hero) ownStep = now + 0.064;
       else nearStep = now + 0.118;
@@ -763,10 +769,12 @@ const FrostMusic = (() => {
       source.start(now);
     }
     function substrate(p, now, strike) {
-      const id = p.material + (strike ? "-hit" : p.right ? "-R" : "-L");
+      const id = p.material + (p.scrape ? "-skid" : "") + (strike ? "-hit" : p.right ? "-R" : "-L");
       let buffer = footsteps.get(id);
       if (!buffer) {
-        const pcm = FrostFoley.render(ctx.sampleRate, p.material, p.right, strike);
+        const pcm = p.scrape
+          ? FrostFoley.scrape(ctx.sampleRate, p.material, p.right)
+          : FrostFoley.render(ctx.sampleRate, p.material, p.right, strike);
         buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
         buffer.copyToChannel(pcm, 0);
         footsteps.set(id, buffer);
@@ -778,10 +786,16 @@ const FrostMusic = (() => {
       const force = 0.41 + 0.69 * p.force;
       source.playbackRate.value = Math.max(
         0.633,
-        Math.min(1.27, (1.015 + 0.035 * Math.cos(p.id * 3.88) - (p.land ? 0.164 : 0)) / Math.sqrt(p.size)),
+        Math.min(
+          1.27,
+          (p.scrape
+            ? 0.763 + 0.347 * p.force
+            : 1.015 + 0.035 * Math.cos(p.id * 3.88) - (p.land ? 0.164 : 0)) / Math.sqrt(p.size),
+        ),
       );
       gain.gain.value =
-        ((strike ? 0.26 : p.hero ? 0.157 : 0.127) * force) / (1 + (strike ? 0.097 : 0.282) * p.distance);
+        ((strike ? 0.26 : p.scrape ? 0.21 : p.hero ? 0.157 : 0.127) * force) /
+        (1 + (strike ? 0.097 : 0.282) * p.distance);
       pan.pan.value = Math.max(-0.91, Math.min(0.91, p.pan));
       source.connect(gain).connect(pan).connect(effects);
       if (p.inside) pan.connect(chamber());

@@ -510,3 +510,7 @@ A wolf's snout, an automaton's rigid body and a frost owl's breast occupy differ
 ### Movable targets and pressure
 
 Players can keep a stationary practice partner or switch to a light or armoured opponent without leaving the solo yard. Compare measured launch speed, displacement after collision, armour wear and the reach of a follow-up. Repeating a round with Z keeps the partner type. A passive Tab lock remains passive. Carry no test results or costs back to the campaign. In a shield line, bring the haft and the two sabers back beside the shoulder before a blow.
+
+### Footwork under a blow
+
+A hard shove drives one leg into a recovery step. The supporting shoe resists until the ankle reaches its limit, then slides under load. A small check uses one step. A stronger shove uses a second. Ice, snow, masonry, metal, water and timber carry different scrapes. A stopped body, a freeze or a second photo pass cannot generate a mark.

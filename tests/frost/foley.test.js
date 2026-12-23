@@ -136,3 +136,21 @@ test("filed steel, ploughing and the impact on each floor are deterministic, fin
     assert(floors.snow < floors.ice * 0.1 && floors.earth < floors.stone * 0.2);
   }
 });
+
+test("scrape, plant and recovery are separate sources, the two shoes slow differently on every floor", () => {
+  const keys = new Set();
+  for (const ground of Object.keys(F.rows)) {
+    for (const right of [true, false]) {
+      const a = F.scrape(32000, ground, right);
+      const b = F.scrape(32000, ground, right);
+      assert.deepEqual(a, b);
+      assert(a.every((v) => Number.isFinite(v) && Math.abs(v) < 1));
+      assert.equal(Math.abs(a.at(-1)), 0);
+      const rms = Math.sqrt(a.reduce((n, k) => n + k * k, 0) / a.length);
+      assert(rms > 0.026 && rms < 0.19);
+      assert.notDeepEqual(a, F.render(32000, ground, right));
+      keys.add(Math.round(rms * 1e8));
+    }
+  }
+  assert.equal(keys.size, 2 * Object.keys(F.rows).length);
+});

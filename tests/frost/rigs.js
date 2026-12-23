@@ -4397,6 +4397,129 @@ async function render() {
     totals.pivot = { pose, steps, base, slip, glance, together, most };
   }
   turns();
+  function checkBraking() {
+    let poses = 0,
+      landings = 0,
+      slides = 0,
+      marks = 0,
+      peak = 0,
+      miss = 0,
+      unsupported = 0,
+      drift = 0,
+      travel = 0;
+    const point = new T.Vector3();
+    for (const zone of [0, 1, 2])
+      for (const kind of [-1, 0, 1]) {
+        const equip = Frost.initial(5).equip;
+        const actor = Art.contours.actor(() =>
+          Art.warrior(kind, kind === -1 ? -1 : zone, kind === -1 ? equip : [], false, null, { elite: 0 }),
+        );
+        const { footsteps: gait, hitSurface, pose } = actor.userData;
+        const boots = gait.soles.map(({ leg }) =>
+          hitSurface.parts.filter(({ joint }) => {
+            for (let j = joint; j; j = j.parent) if (j === leg.ankle) return true;
+            return false;
+          }),
+        );
+        const scene = new T.Scene();
+        scene.add(actor);
+        const camera = new T.PerspectiveCamera(48, 1, 0.02, 40);
+        camera.position.set(3, 1.78, -2.1);
+        camera.lookAt(0, 0.9, 0);
+        camera.updateMatrixWorld(true);
+        const view = { scene, camera, t: 0, game: { zone, h: { x: 0, z: 0 } }, feedback: true };
+        const treads = FrostFX.treads.create(view);
+        const seen = new Set();
+        view.footSound = (p) => {
+          if (p.scrape) {
+            slides++;
+            ensure(!seen.has(gait.state.nextCatch), "duplicate scuff");
+            seen.add(gait.state.nextCatch);
+          } else landings++;
+        };
+        for (const yaw of [0, Math.PI, Math.PI / 2, -2.013]) {
+          const u = {
+            ...unit,
+            x: 0,
+            z: 0,
+            angle: 2.01,
+            kind,
+            elite: 0,
+            walk: 0,
+            swing: 0,
+            dash: 0,
+            combo: 0,
+          };
+          const a = yaw + u.angle,
+            s = Math.sin(a),
+            c = Math.cos(a);
+          const scale = actor.scale.y;
+          let last = null;
+          const offset = view.t + 0.4;
+          for (let i = 0; i < 45; i++) {
+            const t = i / 72,
+              speed = 13.7 * Math.exp(-t * FrostPhysics.drag),
+              d = (13.7 - speed) / FrostPhysics.drag;
+            view.t = offset + t;
+            Object.assign(u, {
+              x: d * s * scale,
+              z: d * c * scale,
+              knockX: speed * s * scale,
+              knockZ: speed * c * scale,
+            });
+            pose(u, view.t);
+            actor.updateMatrixWorld(true);
+            treads.contact(actor, kind === -1);
+            treads.contact(actor, kind === -1);
+            treads.update();
+            const state = gait.state;
+            if (i && state.catch && !state.feet.some((f) => f.locked)) unsupported++;
+            for (let j = 0; j < 2; j++) {
+              const f = state.feet[j];
+              const y = Art.motion.support(boots[j]) / scale;
+              miss = Math.max(miss, Math.abs(y - f.clearance - 0.011));
+              const shoe = gait.soles[j];
+              shoe.leg.ankle.getWorldPosition(point);
+              if (f.locked) {
+                const x =
+                  u.x + scale * (Math.sin(u.angle) * shoe.target.z + Math.cos(u.angle) * shoe.target.x);
+                const z =
+                  u.z + scale * (Math.cos(u.angle) * shoe.target.z - Math.sin(u.angle) * shoe.target.x);
+                drift = Math.max(drift, Math.hypot(point.x - x, point.z - z) / scale);
+              }
+              if (f.scuff) travel += Math.hypot(f.scuff.dx, f.scuff.dz) / scale;
+              if (last?.[j]) peak = Math.max(peak, point.distanceTo(last[j]) / scale);
+              (last ??= [])[j] = point.clone();
+            }
+            if (treads.mesh.visible && i === 9) {
+              marks++;
+              const geo = treads.mesh.geometry;
+              ensure(
+                geo.drawRange.count <= 6 * 256 &&
+                  Object.values(geo.attributes).every((a) => a.array.every(Number.isFinite)),
+                "scuff overflow",
+              );
+            }
+            poses++;
+          }
+        }
+        view.t += 10;
+        treads.update();
+        ensure(!treads.mesh.visible, "scrape failed to expire");
+        Art.release(actor);
+        Art.release(treads.mesh);
+      }
+    ensure(
+      !unsupported && miss < 0.001 && drift < 0.002 && peak < 0.231,
+      "support lifted, slipped or jumped " + [miss, drift, peak, unsupported],
+    );
+    ensure(
+      slides === 36 && landings === 72 && marks === 36 && travel > 19 && travel < 32,
+      "wrong scuff/landing count " + [slides, landings, marks, travel],
+    );
+    totals.braking = { poses, landings, slides, marks, peak, miss, unsupported, drift, travel };
+  }
+  checkBraking();
   function channelStaff() {
     const A = FrostMissiles;
     let release = 0,
