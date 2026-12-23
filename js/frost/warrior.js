@@ -6,11 +6,11 @@ Art.warrior = (() => {
     leather = Art.hide(0x422721),
     link = alloy(0x40404a);
   Art.mantle = mantle;
-  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false, device = 0) {
+  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false, device = 0, polish = 0) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device);
+    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish);
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
@@ -291,6 +291,8 @@ Art.warrior = (() => {
     const long = hero || boss,
       len = long ? 1.62 : 0.98;
     const guard = long ? 0.34 : 0.24;
+    // Both flanks take the same treatment. The honed edge stays bright.
+    const flank = { ...alloy(0xcbdae2), polish: steel.polish };
     if (p.crest) tideSword(f, p, len);
     f.turn(
       leather,
@@ -342,7 +344,7 @@ Art.warrior = (() => {
         const [a, wa] = shape[i - 1],
           [b, wb] = shape[i];
         for (const d of [-1, 1])
-          f.face(i === 1 ? edge : d * s === 1 ? steel : alloy(0xcbdae2), [
+          f.face(i === 1 ? edge : d * s === 1 ? steel : flank, [
             [s * wa, a, 0],
             [s * wb, b, 0],
             [0, b, d * 0.035],
@@ -1822,16 +1824,40 @@ Art.warrior = (() => {
             6,
           );
         }
-        for (let i = 0; i < 3; i++) {
-          f.sweep(
+        // Roll the edge of the two exposed lames using the same
+        // elliptical profile and segment angles as the steel beneath.
+        for (let i = 0; i < 2; i++) {
+          const y = -0.244 + 0.095 * i,
+            r = 0.145 + i * 0.019;
+          f.turn(
             edge,
+            0,
+            y,
+            0,
             [
-              [d * (0.108 + i * 0.018), 0.018 - i * 0.092, 0.194, 0.009],
-              [d * (0.194 + i * 0.018), 0.012 - i * 0.092, 0.02, 0.012],
-              [d * (0.115 + i * 0.01), 0.029 - i * 0.092, -0.156, 0.008],
+              [0.011, r + 0.006],
+              [0.021, r + 0.014],
+              [0.027, r + 0.014],
+              [0.037, r + 0.009],
             ],
-            5,
+            1.082,
+            n,
           );
+          for (let k = -1; k < 4; k++) {
+            const a = (k * tau) / n;
+            const x = d * (r + 0.007) * Math.sin(a),
+              z = (r + 0.007) * 1.082 * Math.cos(a);
+            f.rock(link, x, y + 0.049, z, 0.021, 0.019, 0.021);
+            f.rock(
+              edge,
+              x + d * 0.004 * Math.sin(a),
+              y + 0.049,
+              z + 0.004 * Math.cos(a),
+              0.012,
+              0.012,
+              0.012,
+            );
+          }
         }
 
         // Rolled ribs on each shoulder and an inset enamel boss.
@@ -2079,7 +2105,7 @@ Art.warrior = (() => {
           break;
         }
         if (p.honor) Art.insignia.sails(model, p)(0.62, 0);
-        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul, false, p.device));
+        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul, false, p.device, p.polish));
         model.rotation.y = pi;
         break;
       case 10:
@@ -2179,6 +2205,7 @@ Art.warrior = (() => {
       kit?.[8].soul,
       kit?.[0].skin === 3,
       kit?.[8].device,
+      kit?.[8].polish,
     );
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     const settleCloth = studio

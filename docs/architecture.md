@@ -348,3 +348,9 @@ The 120 Hz point impulse includes torque and tangential friction. The full mesh 
 ### Element contacts and heat
 
 `FrostTemper` resolves one elemental contact within `World.hit`. The underlying physical strike, elemental bonus and star release share a mitigation and critical roll. The core armour map lives in `FrostImpact.armour`. Centre-line exposure uses `FrostPhysics.backing`. Footsteps and conductive floors use `FrostFootwork.paving`. The four-second condensation window is exclusive with the smaller floor bonus. Expiry follows encounter time. `FrostFX.cinders` samples the posed vertices once for each new coating and binds ignition to the animated surface. Steam separates into the world. `FrostFX.caldera` projects a bounded heat field and uses contact hulls for basalt, timber, frost or bronze. `FrostFX.thunder` binds to a point on a weapon and a separate target-joint anchor. Reading a lightning socket cannot replace the current physical impact marker. Gameplay RNG, contact order and the receipt are independent of FX quality.
+
+### 每件装备独立的金属加工和织物
+
+- 工艺代码 `imprint.polish` 位于 0 到 4，老实物缺省为 0。方案的平行数组 `polish` 可省，缺省时保留当前实物工艺。施加工艺不修改物品属性、阶级或资源。
+- `Art.Form` 对需要处理的金属或漆面写入一个无符号字节。高位存部位加一，低三位选择工艺。沿用角色合批、关节局部坐标以及脱落部件的顶点对应关系。完整着色以视角、氧化、凹坑和折叠钢层调制反射，距离较远时衰减细纹。快速软件渲染以顶点近似色调。披风由材质参数控制，复用纹章贴图、褶皱与碰撞网格。
+- 背包小图沿用 560 张造型、阶级与染色缩略图，按工艺调明暗。全身和部位特写用实物网格。

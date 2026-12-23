@@ -285,3 +285,9 @@
 - `tests/frost/temper.test.js` checks heat and freeze in both orders, expiry, guard pressure on exposed backing, deck and surface bonuses, shield gates, target locks and occlusion. A lethal training hit must reset the temporary coating.
 - `tests/frost/rigs.js` animates seven weapon sockets. Test pin displacement and colour recovery, steam, lightning endpoints, floor clipping and late shrapnel. Render a moving target and pause it. `tests/frost/foley.test.js` checks pressure release and current separately.
 - Play the campaign with `World.advance` before `World.step`, as in the desktop loop. Verify a post-result shipment changes online cargo without altering the closed summary or support report.
+
+### 装备工艺
+
+- `kits.test.js` 检查十二部位混搭、方案还原、共用装备、统计值、负数及越界资料、旧方案和按工艺搜寻。
+- `npm run test:frost:rigs` 校验 40 个单品造型和整套装备的工艺编码，轮换 15 组完整试衣、细致及快速渲染。
+- `npm run test:frost:loom` 用实际按钮预览、还原、保存工艺，更改长剑及披风，刷新后检查盾面纹章和其余部位。新档 960×600 选披风部位并试穿斜纹，保存按钮应可直接看见。

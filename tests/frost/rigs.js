@@ -1796,6 +1796,72 @@ async function render() {
   }
   checkConduction();
 
+  function checkFinishes() {
+    const A = FrostArsenal;
+    let parts = 0,
+      combinations = 0;
+    const address = (i, polish) => (i + 1) * 8 + polish;
+    const check = (model, i, n) => {
+      if (i === 8) {
+        let count = 0;
+        model.traverse((o) => {
+          if (o.material?.userData.weave === n) count++;
+        });
+        ensure(count === 1, "missing or duplicated cloak weave " + n);
+      } else {
+        const { polish, position } = model.userData.hitSurface.geom.attributes;
+        ensure(
+          polish.count === position.count && polish.array.includes(address(i, n)),
+          "missing finish " + i + "/" + n,
+        );
+      }
+    };
+    // Each alternate shape is forged in isolation, then fitted with all
+    // the other parts. The same shader must serve every part of the rig.
+    const kit = Frost.initial(909).equip;
+    for (let i = 0; i < kit.length; i++) {
+      for (let j = 0; j < A.names[i].length; j++) {
+        const n = ((j + i) % 4) + 1,
+          worn = kit.slice();
+        worn[i] = A.styled(kit[i], j, (i + j) % A.dyes.length, n);
+        const item = Art.warrior(-1, -1, worn, true, null, { part: i });
+        check(item, i, n);
+        Art.release(item);
+        const model = Art.warrior(-1, -1, worn, true);
+        model.userData.pose(unit, 0.571);
+        check(model, i, n);
+        Art.release(model);
+        parts++;
+      }
+    }
+    let count = 0;
+    for (const quality of ["studio", "fine", "fast"]) {
+      Art.detail = quality === "studio" ? "auto" : quality;
+      for (let n = 0; n < 5; n++) {
+        const equipped = kit.map((e, i) => A.styled(e, 0, 0, (i + n) % 5));
+        const model = Art.warrior(-1, -1, equipped, quality === "studio");
+        model.userData.pose(unit, 0.861);
+        for (let i = 0; i < equipped.length; i++) check(model, i, (i + n) % 5);
+        const data = model.userData.hitSurface.geom.attributes;
+        for (const id of data.polish.array) {
+          if (!id) continue;
+          const k = Math.floor(id / 8) - 1;
+          ensure(k >= 0 && k < kit.length && k !== 8 && id === address(k, (k + n) % 5), "crossed part codes");
+        }
+        if (!count) count = data.position.count;
+        ensure(data.position.count === count, "cosmetic finish altered topology");
+        scene.add(model);
+        draw();
+        Art.release(model);
+        combinations++;
+      }
+    }
+    Art.detail = "fast";
+    totals.finishForms = parts;
+    totals.finishMixes = combinations;
+  }
+  checkFinishes();
+
   function checkDepth() {
     const g = new Frost.World(
       Frost.initial(7),

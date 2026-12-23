@@ -487,7 +487,8 @@ FrostFX.surface = (() => {
       colors = rack.base,
       finish = geom.attributes.finish.array;
     const grain = geom.attributes.rest.array;
-    const finishes = [],
+    const polish = [],
+      finishes = [],
       rest = [];
     const vertices = [],
       normals = [],
@@ -514,6 +515,7 @@ FrostFX.surface = (() => {
         rgb.push(colors[k], colors[k + 1], colors[k + 2]);
         rest.push(grain[k], grain[k + 1], grain[k + 2]);
         finishes.push(finish[k / 3]);
+        polish.push(geom.attributes.polish.getX(k / 3));
       }
       for (let j = part.indexStart; j < part.indexStart + part.indexCount; j++)
         indices.push(index[j] + origin);
@@ -525,6 +527,7 @@ FrostFX.surface = (() => {
     geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
     geo.setAttribute("rest", new T.Float32BufferAttribute(rest, 3));
     geo.setAttribute("finish", new T.Float32BufferAttribute(finishes, 1));
+    geo.setAttribute("polish", new T.Uint8BufferAttribute(polish, 1));
     geo.setIndex(indices);
     geo.computeBoundingBox();
     const centre = geo.boundingBox.getCenter(V());

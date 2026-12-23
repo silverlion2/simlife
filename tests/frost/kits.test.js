@@ -258,3 +258,45 @@ test("all 560 inventory portraits reference their own slot, shape and finish ins
   assert.equal(cells.size, 560);
   assert.equal(cells.size, rows * columns);
 });
+
+test("independent metal and weave selections round-trip on twelve live parts without affecting combat stats", () => {
+  const g = hero(),
+    s = g.s;
+  const before = g.attributes;
+  const roster = s.equip.slice();
+  assert(K.save(g, 0, "原装"));
+  for (let i = 0; i < 12; i++) {
+    const id = 1 + (i % 4);
+    assert(A.refit(g, i, 0, 0, id));
+    assert.equal(A.profile(s.equip[i]).polish, id);
+    assert(!A.refit(g, i, 0, 0, id));
+    assert(!A.refit(g, i, 0, 0, 5));
+  }
+  assert.deepEqual(g.attributes, before);
+  assert(K.save(g, 1, "百炼"));
+  assert.deepEqual(K.find(s.equip, -1, "缎面 披风", 0), [8]);
+  assert.deepEqual(K.find(s.equip, -1, "镜磨", 0), [0, 4]);
+  assert.deepEqual(K.find(s.equip, -1, "锤纹", 0), [1, 5, 9]);
+  assert.equal(K.preview(g, 0).looks, 12);
+  assert(K.apply(g, 0));
+  assert(s.equip.every((o) => !A.profile(o).polish));
+  assert(K.apply(g, 1));
+  assert(s.equip.every((o, i) => o === roster[i] && A.profile(o).polish === 1 + (i % 4)));
+  assert(A.refit(g, 1, 1, 2));
+  assert.equal(A.profile(s.equip[1]).polish, 2);
+  assert(K.apply(g, 1));
+  const old = round(s);
+  delete old.kits.plans[1].polish;
+  delete old.equip[3].imprint.polish;
+  const legacy = round(old);
+  assert.equal(A.profile(legacy.equip[3]).polish, 0);
+  assert.equal(A.profile(legacy.equip[4]).polish, 1);
+  for (const n of [null, -1, 1.252, 5, "2", {}, []]) {
+    const data = structuredClone(s);
+    data.kits.plans[0].polish[8] = n;
+    assert.throws(() => F.load(JSON.stringify(data), 1));
+    const gear = structuredClone(s);
+    gear.equip[3].imprint.polish = n;
+    assert.throws(() => F.load(JSON.stringify(gear), 1));
+  }
+});

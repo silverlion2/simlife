@@ -1183,3 +1183,154 @@
   background-color: #18283b;
   filter: drop-shadow(0 0 3px #dabd764d);
 }
+
+.alter h3 span {
+  margin-left: 12px;
+  color: var(--paper);
+  font: 14px/1.2 var(--sans);
+  letter-spacing: 0.04em;
+}
+.alter .dye-rack {
+  margin: 11px 0 9px;
+}
+.alter .shapes {
+  margin: 10px 0;
+}
+.surface-choice {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+#content .surface-choice button {
+  padding: 4px 1px 5px;
+  font: 13px/1.2 var(--sans);
+  min-width: 0;
+  color: #d4d4ce;
+}
+#content .surface-choice button:is(.active, :hover) {
+  background: #5b3925;
+  color: #ffdfa2;
+  border-color: #d2a565;
+}
+.surface-choice i {
+  display: block;
+  height: 10px;
+  margin: 0 4px 4px;
+  background: linear-gradient(135deg, #303e4b, #b8bbc0 52%, #6c7286 63%, #505c76);
+  box-shadow: 0 1px 3px #11090355;
+}
+.surface-choice :nth-child(2) i {
+  background: linear-gradient(
+    122deg,
+    #333848 16%,
+    #cadde8 29%,
+    #fff 33%,
+    #37395a 41%,
+    #86b7df 60%,
+    #ded6ab 80%,
+    #555
+  );
+}
+.surface-choice :nth-child(3) i {
+  background: radial-gradient(circle at 44% 42%, #61472f, #a58a72 42%, #ecdbb7 55%, #745745 70%) 0/7px 7px;
+}
+.surface-choice :nth-child(4) i {
+  background: linear-gradient(115deg, #0e141f 28%, #3b5060 49%, #141a29 57%, #111423);
+}
+.surface-choice :nth-child(5) i {
+  background: repeating-radial-gradient(ellipse at 9% 98%, #867c7e 2px, #e2d8c8 3px, #494246 4px);
+}
+.surface-choice.woven i {
+  filter: sepia(0.84) hue-rotate(-43deg) saturate(1.9);
+}
+
+.surface-choice.woven :nth-child(3) i {
+  background: repeating-linear-gradient(116deg, #9f735b 0 2px, #c6a38d 2px 3px, #7e5852 3px 5px);
+}
+.surface-choice.woven :nth-child(5) i {
+  background:
+    linear-gradient(135deg, #90606a 33%, transparent 34% 67%, #90606a 68%) 0 0/8px 8px,
+    linear-gradient(45deg, #90606a 33%, #d5b5b5 34% 67%, #90606a 68%) 4px 0/8px 8px;
+}
+@media (min-width: 851px) and (max-height: 840px) {
+  .alter .shapes:not(:has(> button:nth-child(5))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #content .alter .shapes button {
+    padding: 6px 0;
+    letter-spacing: 0;
+  }
+  #content .armory .alter {
+    padding-block: 2px;
+  }
+  #content .alter .pair {
+    margin: 10px 0;
+  }
+}
+@media (min-width: 851px) and (max-height: 700px) {
+  #window:not(.inspecting) .armory #mannequin {
+    height: clamp(284px, 52dvh, 344px);
+  }
+  #content .armory:has(.locker) .quick-stats {
+    margin: 4px 0 8px;
+    padding: 4px 0;
+  }
+  #content .armory:has(.locker) .quick-stats strong {
+    font-size: 18px;
+  }
+  #content .armory:has(.locker) .gear-nav {
+    margin-bottom: 5px;
+  }
+  #content .armory:has(.locker) .gear-nav button {
+    padding-block: 5px;
+  }
+  #content .locker .pair {
+    margin-block: 7px;
+  }
+  #content .locker .pair button {
+    padding-block: 6px;
+  }
+  #content .locker .dossier {
+    padding: 8px 10px;
+  }
+  #content .locker .main-line {
+    margin-block: 6px;
+    padding-block: 5px;
+  }
+  #content .armory .alter > h3 {
+    font-size: 18px;
+    margin-bottom: 1px;
+  }
+  #content .alter .shapes button {
+    padding: 4px 0;
+    font-size: 13px;
+  }
+  #content .alter p {
+    margin: 5px 0;
+  }
+  .alter .dye-rack,
+  .alter .shapes {
+    margin-block: 7px;
+  }
+  .alter .shapes {
+    gap: 4px;
+  }
+  #content .armory .alter .dye-rack button {
+    height: 31px;
+    aspect-ratio: auto;
+  }
+}
+
+/* Miniatures reuse the shape and dye atlas. The studio lights the actual finish. */
+.arm-icon.miniature[data-polish="1"] {
+  filter: brightness(1.28) contrast(1.15) drop-shadow(0 1px 2px #04070f);
+}
+.arm-icon.miniature[data-polish="2"] {
+  filter: sepia(0.32) saturate(1.2) drop-shadow(0 1px 2px #04070f);
+}
+.arm-icon.miniature[data-polish="3"] {
+  filter: brightness(0.64) saturate(0.72) drop-shadow(0 1px 2px #04070f);
+}
+.arm-icon.miniature[data-polish="4"] {
+  filter: contrast(1.275) saturate(0.6) drop-shadow(0 1px 2px #04070f);
+}

@@ -355,10 +355,13 @@ Art.brocade = (() => {
   // lights. Don't oversample the ply. At a distance its mean colour and
   // coverage come from the texture's mip chain.
   function finish(s) {
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        "#include <map_fragment>",
-        `
+    s.uniforms.weave = { value: this.userData.weave };
+    s.fragmentShader =
+      "uniform float weave;\n" +
+      s.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
         #include <map_fragment>
         float braid=smoothstep(.37,.945,diffuseColor.a);
         diffuseColor.a=1.;
@@ -367,25 +370,61 @@ Art.brocade = (() => {
         float strand=1.-smoothstep(.18,.72,max(extent.x,extent.y));
         vec2 ply=sin(fiberUV*6.2831853);
         diffuseColor.rgb*=1.+strand*.087*(ply.y+.682*ply.x);
+        // The backing, the raised gold thread and its cast shadow share the
+        // same UVs. Keep dyed cloth finishes below the embroidery.
+        float body=1.-braid;
+        vec2 spool=vMapUv*vec2(194.,161.);
+        float detail=1.-smoothstep(.176,.81,length(fwidth(spool)));
+        vec2 bias=vMapUv*vec2(7.,11.);
+        float course=6.2831853*(abs(fract(bias.x)-.5)*3.+bias.y);
+        float alias=length(fwidth(bias*vec2(3.,1.)));
+        if(weave>.5&&weave<1.5) {
+          diffuseColor.rgb*=1.-.18*body;
+        }else if(weave>1.5&&weave<2.5) {
+          vec2 knot=floor(spool);
+          float fleck=fract(sin(dot(vec2(17.112,53.739),knot))*7176.758)-.5;
+          float wool=sin(6.2831853*spool.y+fleck*1.422)+.678*cos(6.2831853*spool.x);
+          diffuseColor.rgb=mix(diffuseColor.rgb,.817*diffuseColor.rgb+vec3(.022,.017,.014),body);
+          diffuseColor.rgb*=1.+detail*body*(.49*fleck+.102*wool);
+        }else if(weave>2.5&&weave<3.5) {
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.196,.244,.36)+vec3(.004,.007,.018),body);
+        }else if(weave>3.5) {
+          float chevron=.5+.5*cos(course);
+          float band=mix(.5,smoothstep(.195,.611,chevron),1.-smoothstep(.171,.74,alias));
+          diffuseColor.rgb*=1.+body*(band-.649)*.639;
+          diffuseColor.rgb+=vec3(.063,.045,.025)*band*body;
+        }
+
         `,
-      )
-      .replace(
-        "#include <lights_phong_fragment>",
-        `
+        )
+        .replace(
+          "#include <lights_phong_fragment>",
+          `
         #include <lights_phong_fragment>
         material.specularColor=mix(vec3(.0155,.0115,.015),.073+diffuseColor.rgb*.432,braid);
-        material.specularShininess=mix(6.81,36.71,braid);
+        material.specularShininess=mix(weave==1.?29.:6.81,36.71,braid);
+        if(weave==1.)material.specularColor+=body*(vec3(.064,.043,.037)+diffuseColor.rgb*.173);
+        if(weave==2.)material.specularColor*=1.-.811*body;
         `,
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
         float grazing=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         vec3 warp=vec3(.72,.84,1.)*sqrt(max(diffuseColor.rgb,vec3(.001)));
         outgoingLight+=warp*min(.27,grazing*grazing*.391)*(1.-braid)*min(1.,dot(outgoingLight,vec3(2.)));
+
+        if(weave>.5&&weave<1.5) {
+          vec3 v=normalize(vViewPosition);
+          float ribbon=dot(reflect(-v,normal),normalize(vec3(-.244,.105,.94)));
+          float shine=exp(-38.*abs(ribbon-.632))+.54*pow(max(.001,ribbon),24.);
+          outgoingLight+=body*(.074+.725*warp)*(.149+.656*shine+.236*grazing)*min(1.,dot(outgoingLight,vec3(4.)));
+        }else if(weave>1.5&&weave<3.5) {
+          outgoingLight+=body*grazing*pow(grazing,1.26)*(.076+.274*warp)*min(1.,dot(outgoingLight,vec3(5.)));
+        }
         #include <opaque_fragment>
         `,
-      );
+        );
   }
   function collect() {
     if (silk.size <= 16) return;
@@ -396,15 +435,16 @@ Art.brocade = (() => {
       if (silk.size <= 16) break;
     }
   }
-  function material(tint, border, ice, cut, soul, royal, code = 0) {
+  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0) {
     const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul].join("/");
     let e = silk.get(key);
     if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code) };
     else silk.delete(key);
     silk.set(key, e);
     const opts = { map: e.map, side: T.DoubleSide };
-    const cheap = Art.software && !royal;
+    const cheap = Art.software && !royal && !polish;
     const mat = cheap ? new T.MeshLambertMaterial(opts) : new T.MeshPhongMaterial(opts);
+    mat.userData.weave = polish;
     if (!cheap) mat.onBeforeCompile = finish;
     mat.userData.sharedMap = true;
     e.users++;

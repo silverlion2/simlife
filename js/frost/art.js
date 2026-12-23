@@ -247,6 +247,7 @@ const Art = (() => {
       const mat = paint.material || surface;
       if (!this.parts.has(mat)) this.parts.set(mat, { p: [], n: [], c: [], uv: [], idx: [] });
       const bucket = this.parts.get(mat);
+      this.polish = paint.polish || 0;
       color.set(paint.tint ?? paint).multiplyScalar(paint.scale ?? 1);
       const id = paint.cell,
         cols = paint.cols ?? (mat === foliage || mat === orchard ? 2 : 3);
@@ -263,6 +264,10 @@ const Art = (() => {
       return bucket;
     }
     vertex(b, v, n, u, w, intensity = 1) {
+      if (this.polish) {
+        if (!b.polish) b.polish = [];
+        b.polish[b.p.length / 3] = this.polish;
+      }
       b.p.push(v.x, v.y, v.z);
       b.c.push(color.r * intensity, color.g * intensity, color.b * intensity);
       b.n.push(n.x, n.y, n.z);
@@ -415,6 +420,7 @@ const Art = (() => {
         g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3));
         if (mat.map || strand.has(mat)) g.setAttribute("uv", new T.Float32BufferAttribute(b.uv, 2));
         g.setIndex(b.idx);
+        if (b.polish) g.userData.polish = b.polish;
         Art.contours?.note(b, g);
         const m = new T.Mesh(g, mat);
         m.castShadow = m.receiveShadow = mat !== luminous && mat !== spill;
@@ -532,6 +538,81 @@ const Art = (() => {
   // Values below -1.5 carry a parametric coordinate in the existing rest
   // stream. The CPU animation path and all other shaders stay unchanged.
   const organic = `
+    // The surface ID travels with each vertex. Material changes never
+    // split an articulated actor into more draws.
+    varying float vPolish;
+    float method(){return mod(floor(vPolish+.5),8.);}
+    float piece(){return floor((vPolish+.5)*.125)-1.;}
+    float veneer(float kind,vec3 pos){
+      if(vPolish<.5)return 1.;
+      if(kind>1.19&&kind<1.31)return 1.;
+      float id=piece(),mode=method();
+      if(mode>.5)return kind>1.31?.52:.095;
+      if(id==1.)return .26+.461*smoothstep(.08,.238,abs(pos.x));
+      if(id==4.)return .157+.477*smoothstep(.10,.176,abs(pos.x));
+      if(id==5.)return .51;
+      if(id==9.)return .821;
+      return .48;
+    }
+    // A shallow peened dimple grid and laminated bands, all in the
+    // local frame. Filter the small grooves before they become subpixel.
+    float workshop(vec3 q,vec2 uv,float fade,float cut){
+      float mode=method();
+      if(vPolish<.5||mode<.5)return 0.;
+      if(mode<1.5)return cut*.115;
+      if(mode<2.5){
+        vec2 p=uv*34.3;
+        p.x+=.45*mod(floor(p.y),2.);
+        vec2 cell=floor(p);
+        vec2 seed=fract(sin(vec2(dot(cell,vec2(12.,7.)),dot(cell,vec2(4.,11.))))*1218.31);
+        vec2 d=fract(p)-.5+(seed-.5)*.186;
+        float dent=1.-smoothstep(.05,.489,dot(d,d)*2.193);
+        return (dent*(.852+.304*seed.y)-.413)*fade+.26*cut;
+      }
+      if(mode<3.5)return cut;
+      vec3 u=q*vec3(26.,16.,37.);
+      float direction=sin(u.x+.73*sin(u.z))+.718*sin(u.y+u.z*.62);
+      float fold=(u.y+.341*u.x+.621*u.z+direction*.782)*9.76+2.86*sin(dot(u,vec3(1.2,.77,.28)));
+      float f=length(vec2(dFdx(fold),dFdy(fold)));
+      float grain=.56*cos(fold)+.248*cos(fold*2.1)+.196*sin(fold*.348);
+      return (1.-smoothstep(.862,4.389,f))*grain*fade+.122*cut;
+    }
+    vec3 smith(vec3 color,vec3 base,vec3 r,float face,float textureHeight,float cut,float kind){
+      if(vPolish<.5)return color;
+      float mode=method();
+      float f=pow(clamp(1.-abs(face),0.,1.),4.);
+      float horizon=smoothstep(-.174,.32,r.y);
+      float windowLight=exp(-61.*abs(r.y-.21+.041*r.x));
+      float upper=pow(max(0.,dot(r,normalize(vec3(-.713,.276,.38)))),19.);
+      float edge=pow(max(0.,dot(r,normalize(vec3(.565,.147,-.647)))),48.);
+      vec3 environment=mix(vec3(.036,.022,.016),vec3(.122,.193,.278),horizon);
+      environment+=vec3(.19,.276,.331)*windowLight+vec3(.326,.251,.177)*upper+vec3(.463,.514,.636)*edge;
+      float enamel=step(1.319,kind);
+      float brass=1.-step(1.,kind);
+      vec3 glint=(.041+.338*base)*environment;
+      vec3 sheen=mix(vec3(.39,.71,1.),vec3(1.,.614,.296),brass);
+      vec3 film=environment*(.285+1.72*base+f*.27);
+      vec3 origin=color;
+      if(mode<.5){
+        color*=mix(.55,1.042,horizon)*mix(.953,1.11,brass);
+        color+=glint*1.21+sheen*.044*f;
+      }else if(mode<1.5){
+        float valley=.24+.823*horizon;
+        color=color*valley+film*1.326+sheen*(.216*windowLight+.092*f);
+      }else if(mode<2.5){
+        vec3 bloom=vec3(.164,.083,.028)*max(0.,textureHeight);
+        color=color*(.897-.629*textureHeight)+glint*.843+bloom;
+        color*=vec3(1.062,.92,.803);
+      }else if(mode<3.5){
+        vec3 blue=vec3(.026,.057,.088)*horizon;
+        float worn=smoothstep(.178,.58,cut)+.66*f;
+        color=mix(color*vec3(.113,.142,.216)+blue+glint*.382,color*.794+glint,clamp(worn,0.,1.));
+      }else{
+        float pale=smoothstep(-.513,.578,textureHeight);
+        color=color*(.557+.61*pale)+(.356+.783*pale)*glint+sheen*.067*pale;
+      }
+      return mix(color,origin,enamel*.41);
+    }
     uniform sampler2D fibres;
     // Each swatch is a patch of real material, not a light source. Sample
     // with mirrored repeats inside its cell. Unlit vertex colour selects
@@ -580,10 +661,10 @@ const Art = (() => {
     shader.uniforms.foundry = { value: maps[11] };
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
-      "attribute float finish; attribute vec3 rest; varying float vFinish; varying vec3 vPlate;\n" +
+      "attribute float finish; attribute float polish; attribute vec3 rest; varying float vFinish; varying float vPolish; varying vec3 vPlate;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n vFinish = finish; vPlate=rest;",
+        "#include <begin_vertex>\n vFinish = finish; vPlate=rest; vPolish=polish;",
       );
     shader.fragmentShader =
       organic +
@@ -598,6 +679,7 @@ const Art = (() => {
         float density=length(fwidth(castAt));
         float grainMask=1.-smoothstep(.009,.053,density);
         float metalDepth=tooling(vFinish,localUV,1.-smoothstep(.018,.104,density));
+        float coat=workshop(castAt,localUV,grainMask,metalDepth);
         float fiber=sin(localUV.x*704.)*sin(localUV.y*1060.);
         float thread=sin(dot(castAt,vec3(320.,-365.,225.)));
         float cotton=.93+.145*metalDepth+grainMask*(.123*fiber+.073*thread);
@@ -626,8 +708,9 @@ const Art = (() => {
           vec2 at=pattern*.479+vec2(.009+chain*.5,.01);
           float value=texture2D(chasing,at).g;
           float fine=1.-smoothstep(.009,.036,density);
-          emboss=mix(.003,value,fine);
-          relief=vec2(dFdx(value),dFdy(value))*fine;
+          float engrave=veneer(vFinish,castAt);
+          emboss=mix(.003,value,fine)*engrave;
+          relief=vec2(dFdx(value),dFdy(value))*fine*engrave;
           vec3 inlay=vec3(.597,.359,.088);
           float etch=smoothstep(.036,.652,emboss);
           vec3 metalBase=diffuseColor.rgb*(.84+.15*metalDepth);
@@ -641,7 +724,7 @@ const Art = (() => {
           "#include <normal_fragment_maps>",
           `
           #include <normal_fragment_maps>
-          if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,metalDepth,step(.5,vFinish));
+          if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,metalDepth+(method()>1.5?coat*1.86:0.),step(.5,vFinish));
           if(vFinish< -1.5)normal=normalize(normal+vec3(dFdx(coatHeight),dFdy(coatHeight),0.)*.312);
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
@@ -683,6 +766,7 @@ const Art = (() => {
         outgoingLight+=vec3(.49,.351,.162)*chased*(emboss*.241+max(0.,relief.y)*.29);
         outgoingLight+=vec3(.052,.068,.129)*chain*emboss;
         outgoingLight*=1.-.14*lacquer;
+        outgoingLight=smith(outgoingLight,diffuseColor.rgb,r,dot(normal,normalize(vViewPosition)),coat,metalDepth,vFinish);
         vec3 excess=max(outgoingLight-.67,vec3(0.));
         outgoingLight+=excess/(1.+excess*3.)-excess;
       }
@@ -698,6 +782,7 @@ const Art = (() => {
       vertexColors: true,
       vertexShader: `
       attribute float finish;
+      attribute float polish;
       varying vec3 tint;
       #ifdef RIME
         attribute vec3 rest;
@@ -715,6 +800,14 @@ const Art = (() => {
         float rim=pow(1.-abs(n.z),3.);
         vec3 env=vec3(.31,.34,.42)+upper*vec3(.99,.87,.69)+side*vec3(.42,.67,.94);
         vec3 steel=color*(env+shine*.81+rim*.65)+glint*.44+vec3(.06,.096,.13)*rim;
+        float mode=mod(polish,8.);
+        if(polish>.5){
+          if(mode<.5)steel*=.789+.255*smoothstep(-.19,.23,reflection.y);
+          else if(mode<1.5)steel+=vec3(.226,.294,.391)*(shine+.43*rim);
+          else if(mode<2.5)steel*=vec3(1.025,.814,.645);
+          else if(mode<3.5)steel=steel*.28+vec3(.07,.127,.213)*(rim+shine);
+          else steel=steel*vec3(.77,.866,.984)+vec3(.071,.148,.187)*rim;
+        }
         tint=finish>1.5?color:finish>.5?steel:color*env;
         tint*=.65+.35*smoothstep(.0,1.,position.y);
         #ifdef RIME
@@ -782,6 +875,8 @@ const Art = (() => {
       side: T.DoubleSide,
       vertexShader: `
       attribute float finish;
+      attribute float polish;
+      varying float vPolish;
       attribute vec3 rest;
       varying vec3 nView;
       varying vec3 grainAt;
@@ -790,6 +885,7 @@ const Art = (() => {
       void main(){
         base=color*(.64+.36*smoothstep(.0,1.,position.y));
         layer=finish;
+        vPolish=polish;
         grainAt=rest;
         nView=normalMatrix*normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -808,7 +904,8 @@ const Art = (() => {
         if(n.z<0.) n=-n;
         float detail=1.-smoothstep(.018,.104,length(fwidth(grainAt)));
         float grain=tooling(layer,layer< -1.5?grainAt.xy:facePlane(grainAt),detail);
-        if(layer>-.5 && layer<1.5)n=etchedNormal(n,grain,step(.5,layer));
+        float coat=workshop(grainAt,facePlane(grainAt),detail,grain);
+        if(layer>-.5 && layer<1.5)n=etchedNormal(n,grain+(method()>1.5?coat*1.86:0.),step(.5,layer));
         vec3 key=normalize(vec3(-.52,.67,.54));
         vec3 blue=normalize(vec3(.54,.76,-.42));
         float upper=max(0.,dot(n,key));
@@ -843,8 +940,9 @@ const Art = (() => {
             float line=texture2D(chasing,uv).g;
             result=mix(result,result*(.29+.712*line)+vec3(.31,.345,.398)*line,mail);
             float fine=1.-smoothstep(.014,.049,length(fwidth(grainAt)));
-            result+=vec3(.366,.207,.063)*line*fine*(1.-mail)*(1.-enamel*.57);
+            result+=vec3(.366,.207,.063)*line*fine*(1.-mail)*(1.-enamel*.57)*veneer(layer,grainAt);
           }
+          result=smith(result,base,r,n.z,coat,grain,layer);
           vec3 excess=max(result-.571,vec3(0.));
           result+=excess/(1.+excess*2.91)-excess;
         }
@@ -868,7 +966,8 @@ const Art = (() => {
     const parts = [],
       colors = [],
       indices = [],
-      finish = [];
+      finish = [],
+      polish = [];
     actor.traverse((o) => {
       if (!o.isMesh) return;
       const kind = materials.indexOf(o.material);
@@ -890,6 +989,7 @@ const Art = (() => {
       for (let i = 0; i < position.count; i++) {
         const bronze = !skin?.shader && kind === 1 && color.getX(i) > 1.48 * color.getZ(i) + 0.012;
         finish.push(bronze ? 0.911 : treatment);
+        polish.push(geom.userData.polish?.[i] || 0);
       }
       parts.push({
         joint: o.parent,
@@ -910,6 +1010,7 @@ const Art = (() => {
     geom.setIndex(indices);
     geom.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
     geom.setAttribute("finish", new T.Float32BufferAttribute(finish, 1));
+    geom.setAttribute("polish", new T.Uint8BufferAttribute(polish, 1));
     const pos = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
     const nor = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
     geom.setAttribute("position", pos);

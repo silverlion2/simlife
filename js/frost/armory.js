@@ -26,7 +26,7 @@ const FrostArmory = (() => {
     const n = A.portrait(piece, tide);
     const x = (100 * (n % columns)) / (columns - 1),
       y = (100 * Math.floor(n / columns)) / (rows - 1);
-    return `<i aria-hidden="true" class="arm-icon miniature" data-fitting="${n}" style="background-position:${x}% ${y}%;background-size:${100 * columns}% ${100 * rows}%"></i>`;
+    return `<i aria-hidden="true" class="arm-icon miniature" data-fitting="${n}" data-polish="${piece.imprint?.polish || 0}" style="background-position:${x}% ${y}%;background-size:${100 * columns}% ${100 * rows}%"></i>`;
   }
   const chip = (label, v) => `<div><small>${label}</small><strong>${v}</strong></div>`;
   const stats = ([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`;
@@ -48,6 +48,8 @@ const FrostArmory = (() => {
       slots[item.slot] +
       " · " +
       gearName(item) +
+      " · " +
+      A.surface(item.slot)[m.polish][0] +
       " · " +
       statText(item.slot, power(item)) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
@@ -79,7 +81,7 @@ const FrostArmory = (() => {
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}</small></div></div>
      <p class="main-line">${main}${affix}</p>
      ${FrostSoulbook.itemLine(piece)}
      ${mods ? `<ul>${mods}</ul>` : ""}
@@ -95,28 +97,39 @@ const FrostArmory = (() => {
     const m = A.profile(part);
     return `<div class="dye-rack">${A.dyes.map(([name, color, rim, , cloth], i) => `<button data-act="finish:${i}" class="${active(m.dye, i)}" title="${name}" aria-label="${name}配色" aria-pressed="${m.dye === i}" style="--base:#${color.toString(16).padStart(6, "0")};--rim:#${rim.toString(16).padStart(6, "0")};--cloth:#${cloth.toString(16).padStart(6, "0")}"><i></i></button>`).join("")}</div>`;
   }
+  function finishTools(part) {
+    const index = A.profile(part).polish;
+    const names = A.surface(part.slot);
+    const swatches = names
+      .map(
+        ([name, desc], i) =>
+          `<button class="${active(index, i)}" data-act="polish:${i}" aria-label="${name}" aria-pressed="${i === index}" title="${desc}"><i></i>${name}</button>`,
+      )
+      .join("");
+    return `<div class="surface-choice${part.slot === 8 ? " woven" : ""}" role="group" aria-label="${part.slot === 8 ? "织法" : "表面工艺"}">${swatches}</div>`;
+  }
   function wardrobe(g, state, preview, btn) {
     const slot = state.slot,
       part = preview[slot],
       old = g.s.equip[slot],
       m = A.profile(part),
       current = A.profile(old);
-    const dirty = m.dye !== current.dye || m.skin !== current.skin;
-    const name = A.names[slot][m.skin];
+    const dirty = m.dye !== current.dye || m.skin !== current.skin || m.polish !== current.polish;
     return `<div class="locker">
       <div>${info(part, false, g.s.tide)}
         <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
         ${FrostLoom.entry(g.s, btn)}
       </div>
       <div class="alter">
-        <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}</h3>
-        <small>${slot ? "独立定制造型与配色" : "更换武器类型会影响出手速度和伤害"}</small>
+        <h3>${slots[slot]}　·　${A.dyes[m.dye][0]}<span>${A.surface(slot)[m.polish][0]}</span></h3>
+        ${slot ? "" : `<small>更换类型会影响出手速度和伤害</small>`}
         <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
         ${swatches(part, btn)}
-        <p>${slot ? name + " · 保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
-        ${dirty && slot === 0 ? FrostLoot.changes(g, preview) : ""}
+        ${finishTools(part)}
+        <p>${slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
+        ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
         <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", "保存造型", "primary", !dirty || !g.town)}</div>
-        ${g.town && !dirty && g.s.bastion.wins[0] ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${g.town ? "造型与染色免费，保存后随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>`}
+        ${g.town && !dirty && g.s.bastion.wins[0] ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${g.town ? "工艺、造型和配色免费，随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>`}
       </div>
     </div>`;
   }
@@ -370,8 +383,8 @@ const FrostArmory = (() => {
     }
     if (tab === 0 && state.style) {
       const active = worn[slot];
-      const { skin, dye } = { ...A.profile(active), ...state.style };
-      worn[slot] = A.styled(active, skin, dye);
+      const { skin, dye, polish } = { ...A.profile(active), ...state.style };
+      worn[slot] = A.styled(active, skin, dye, polish);
     }
     if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
     const stat = kit?.stat || g.assess(worn);

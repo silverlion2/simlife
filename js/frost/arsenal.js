@@ -34,6 +34,23 @@ const FrostArsenal = (() => {
     ["北星坠", "新月坠", "十字坠"],
     ["银边胫甲", "兽牙胫甲", "飞羽胫甲"],
   ];
+  // Each garment keeps its finish even while packed or moved between
+  // loadouts. Saved profiles from before the atelier use the first entry.
+  const finishes = [
+    ["原锻", "缎磨钢面，保留浅色刻花。"],
+    ["镜磨", "精磨高光，倒影随动作掠过甲片。"],
+    ["锤纹", "错落的锤窝打散反光，凹处留有氧化色。"],
+    ["发黑", "乌蓝保护层，凸棱和擦痕透出金属底色。"],
+    ["叠锻", "交叠的明暗钢层形成起伏的水波纹。"],
+  ];
+  const weaves = [
+    ["原织", "传统织锦，绣边带有细小金属丝。"],
+    ["缎面", "细密亮缎，光带会随褶皱移动。"],
+    ["粗呢", "粗纺短绒，暗部柔和，反光分散。"],
+    ["烟染", "烟熏深色织物，保留绣边的金线。"],
+    ["斜纹", "在底色上织入交替斜纹。"],
+  ];
+  const surface = (slot) => (slot === 8 ? weaves : finishes);
   const dyes = [
     ["原色", 0x687d95, 0xc7ac79, 0xadcfff, 0x921a2a],
     ["冬海", 0x245473, 0xc6e1ea, 0x73ffff, 0x0c5069],
@@ -273,6 +290,7 @@ const FrostArsenal = (() => {
       level: 1,
       skin: 0,
       dye: 0,
+      polish: 0,
       family: 0,
       holes: 0,
       stones: /** @type {number[]} */ ([]),
@@ -318,6 +336,7 @@ const FrostArsenal = (() => {
       m.level > 0 &&
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
+      (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
       ok(m.family, sets.length - 1) &&
       (!m.family || g.tier >= 2) &&
       ok(m.holes, 3) &&
@@ -623,10 +642,10 @@ const FrostArsenal = (() => {
   }
   // Only appearance is copied between plans. The real item retains
   // its current rolls, upgrades and socket contents.
-  function styled(item, skin, dye) {
+  function styled(item, skin, dye, polish = item.imprint?.polish ?? 0) {
     const slot = item.slot;
     const old = profile(item);
-    if (old.skin === skin && old.dye === dye) return item;
+    if (old.skin === skin && old.dye === dye && old.polish === polish) return item;
     const piece = { ...item };
     if (old.skin !== skin) {
       const prefix = piece.name.split("·")[0];
@@ -634,19 +653,20 @@ const FrostArsenal = (() => {
       const title = piece.name.includes("·") ? prefix : piece.name.startsWith("旅者") ? "旅者" : "古铸";
       piece.name = title.slice(0, 17 - name.length) + "·" + name;
     }
-    piece.imprint = { ...old, skin, dye, forged: true };
+    piece.imprint = { ...old, skin, dye, polish, forged: true };
     return piece;
   }
-  function refit(g, slot, skin, dye) {
+  function refit(g, slot, skin, dye, polish = undefined) {
     if (
       !g.town ||
       !ok(slot, slots.length - 1) ||
       !ok(skin, names[slot].length - 1) ||
-      !ok(dye, dyes.length - 1)
+      !ok(dye, dyes.length - 1) ||
+      (polish !== undefined && !ok(polish, finishes.length - 1))
     )
       return false;
     const item = g.s.equip[slot],
-      next = styled(item, skin, dye);
+      next = styled(item, skin, dye, polish);
     if (next === item) return false;
     Object.assign(item, next);
     g.home();
@@ -857,6 +877,7 @@ const FrostArsenal = (() => {
     slots,
     names,
     dyes,
+    surface,
     weapons,
     relics,
     attributes,

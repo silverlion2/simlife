@@ -17,6 +17,7 @@ Art.attire = (() => {
       const m = g.imprint;
       const dye = m?.dye || 0,
         skin = m?.skin || 0,
+        polish = m?.polish || 0,
         tier = g.tier;
       const [, shade, rim, jewel, drape] = A.dyes[dye];
       const cloth = dye ? drape : root.cloth;
@@ -30,13 +31,16 @@ Art.attire = (() => {
             : root.crest
               ? root.gem
               : [0x9cecff, 0x6bdbff, 0xc395ff, 0xffbe54][tier];
-      const steel = dye
+      const source = dye
         ? Art.chased(shade)
         : root.crest
           ? root.steel
           : tier
             ? Art.chased([0, 0x42698e, 0x443962, 0x31374f][tier])
-            : root.steel;
+            : Art.chased(0x677d91);
+      const address = (i + 1) * 8 + polish;
+      const tag = (paint) => ({ ...paint, polish: address });
+      const steel = tag(source);
       return {
         ...root,
         soul: g.soul || 0,
@@ -48,13 +52,14 @@ Art.attire = (() => {
         border,
         tier,
         grade: tier,
+        polish,
         gem,
         steel,
         sigil: ring?.dye ? A.dyes[ring.dye][3] : root.sigil,
-        edge: alloy(border),
-        panel: Art.lacquer(cloth),
+        edge: tag(alloy(border)),
+        panel: tag(Art.lacquer(cloth)),
         runes: m?.stones || [],
-        sabaton: i === 3 && dye ? steel : root.sabaton,
+        sabaton: i === 3 && dye ? steel : tag(root.sabaton),
         temper: g.plus,
         word: A.word(m),
       };

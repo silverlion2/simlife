@@ -55,6 +55,34 @@ async function loom({ page, ready, enter, press, save, errors, check, loc }) {
   await ready();
   await panel();
   assert.equal(await code.inputValue(), original);
+  // Finishes are individual and free. Staging, resetting, then saving
+  // must leave the chosen crest and the other gear slots intact.
+  await enter("$Escape", "outfit:0", "polish:2");
+  assert.equal(await loc("polish:2").getAttribute("aria-pressed"), "true");
+  assert.deepEqual((await save()).equip, before.equip);
+  await enter("resetFit");
+  assert(await loc("applyFit").isDisabled());
+  await enter("polish:2", "applyFit", "outfit:8", "polish:4", "fitFocus");
+  assert.equal(await loc("polish:4").getAttribute("aria-label"), "斜纹");
+  assert.equal((await save()).equip[0].imprint.polish, 2);
+  assert.deepEqual((await save()).equip[8], before.equip[8]);
+  await check("armory-weave");
+  await enter("applyFit", "$Escape");
+  await ready();
+  await page.reload();
+  await ready();
+  await enter("$i", "tab:0", "outfit:8");
+  assert.equal(await loc("polish:4").getAttribute("aria-pressed"), "true");
+  await enter("outfit:0");
+  assert.equal(await loc("polish:2").getAttribute("aria-pressed"), "true");
+  const fitted = await save();
+  assert.equal(fitted.bastion.device, n);
+  assert.equal(fitted.equip[0].imprint.polish, 2);
+  assert.equal(fitted.equip[8].imprint.polish, 4);
+  for (let i = 1; i < 12; i++) if (i !== 8) assert.deepEqual(fitted.equip[i], before.equip[i]);
+  await enter("fitFocus");
+  await check("armory-hammered");
+  await enter("loomOpen");
   await enter("loomRemove", "$Escape");
   assert.equal((await save()).bastion.device, n);
   await enter("loomRemove", "loomClear");
@@ -62,7 +90,7 @@ async function loom({ page, ready, enter, press, save, errors, check, loc }) {
   await press("Escape");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS heraldry editing, assignment, invalid and valid imports, undo, preview, save and removal",
+    "PASS metal and weave fitting, heraldry editing, assignment, invalid and valid imports, undo, preview, save and removal",
   );
 }
 module.exports = { loom };

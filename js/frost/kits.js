@@ -31,6 +31,7 @@ const FrostKits = (() => {
           ok(v[0], A.names[i].length - 1) &&
           ok(v[1], A.dyes.length - 1),
       ) &&
+      (p.polish === undefined || list(p.polish, A.slots.length, (n) => ok(n, A.surface(0).length - 1))) &&
       list(p.training, 4, (n) => ok(n, 198)) &&
       p.training.reduce((n, v) => n + v, 0) <= (s.level - 1) * 2 &&
       list(p.talents, 4, (n) => ok(n, 8)) &&
@@ -92,6 +93,7 @@ const FrostKits = (() => {
     const p = {
       name,
       looks,
+      polish: s.equip.map((item) => A.profile(item).polish),
       training: s.arsenal.points.slice(),
       poses: s.lattice.poses.slice(),
       talents: s.talents.slice(),
@@ -136,7 +138,7 @@ const FrostKits = (() => {
     if (!planOK(s, p)) return null;
     const parts = resolve(s, i);
     if (!parts) return null;
-    const equip = parts.map(({ piece }, j) => A.styled(piece, p.looks[j][0], p.looks[j][1]));
+    const equip = parts.map(({ piece }, j) => A.styled(piece, p.looks[j][0], p.looks[j][1], p.polish?.[j]));
     const talents = full ? p.talents : s.talents,
       discipline = full ? p.discipline : s.discipline;
     const training = full ? p.training : s.arsenal.points;
@@ -247,6 +249,7 @@ const FrostKits = (() => {
       A.slots[item.slot],
       A.names[item.slot][q.skin],
       A.dyes[q.dye][0],
+      A.surface(item.slot)[q.polish][0],
       item.locked ? "锁定" : "",
       item.kit ? "配装" : "",
       item.soul

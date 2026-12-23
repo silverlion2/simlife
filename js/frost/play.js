@@ -1958,6 +1958,10 @@
         wardrobe.style = wardrobe.operation = null;
         if (tab === 1 || tab === 2) tab = 0;
         break;
+      case "polish":
+        if (screen !== "bag" || tab !== 0 || !A.surface(wardrobe.slot)[n]) return;
+        wardrobe.style = { ...wardrobe.style, polish: n };
+        break;
       case "form":
       case "finish":
         if (screen !== "bag" || tab !== 0 || !(cmd === "finish" ? A.dyes[n] : A.names[wardrobe.slot][n]))
@@ -1977,9 +1981,16 @@
         if (screen !== "bag" || tab !== 0 || !wardrobe.style) return;
         const i = wardrobe.slot;
         const next = { ...A.profile(s.equip[i]), ...wardrobe.style };
-        if (A.refit(game, i, next.skin, next.dye)) {
+        if (A.refit(game, i, next.skin, next.dye, next.polish)) {
           view.dress();
-          say("已保存 · " + A.names[i][next.skin] + " · " + A.dyes[next.dye][0]);
+          say(
+            "已保存 · " +
+              A.names[i][next.skin] +
+              " · " +
+              A.dyes[next.dye][0] +
+              " · " +
+              A.surface(i)[next.polish][0],
+          );
         }
         wardrobe.style = null;
         break;
