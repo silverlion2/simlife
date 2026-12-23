@@ -725,6 +725,7 @@
     <button data-act="detail:0" aria-label="还原模型视野"><output>100%</output></button>
     <button data-act="detail:1" aria-label="放大模型细节">＋</button>
   </div>`;
+  const historyUI = FrostBattles.state();
   const wardrobe = FrostArmory.state();
   const A = FrostArsenal,
     L = FrostLocker,
@@ -1087,6 +1088,7 @@
       ${btn("sound", "音效　" + (s.sound ? "开" : "关"))}${btn("manual", "操作指南")}${btn("zoom:-1", "拉远视野")}${btn("zoom:1", "拉近视野")}${btn("save", "保存进度")}${btn("reset", showcase ? "还原体验" : "重新开始")}</div>
       ${showcase && game.town ? btn("journey", "冒险向导　·　进阶体验", "cta") : ""}
       ${btn("aid", "战斗援助　" + (s.saga.aid ? "开" : "关") + "<small>承伤 −32% · 伤害 +20% · 星潮远航除外</small>", "cta" + (s.saga.aid ? " active" : ""))}
+      ${game.town ? btn("battles", "战斗记录　·　配装对比　F9", "cta") : ""}
       ${btn("backups", "存档管理　·　导出与恢复", "cta")}
       ${game.town ? btn("atlas", "航海图　·　主线与遗迹", "cta") + btn("civic", "城政厅　·　民生贸易与备战", "cta") : ""}
       <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
@@ -1145,6 +1147,9 @@
         break;
       case "codex":
         FrostCodex.panel(game, view, codex, { title, btn, detailTools });
+        break;
+      case "battles":
+        FrostBattles.panel(game, historyUI, { title, btn, dispatch: act });
         break;
       case "book":
         FrostSchool.book(game, school, { title, btn, icon });
@@ -1255,7 +1260,7 @@
         title(
           "操作指南",
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、F8 灯下沉城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、F8 灯下沉城、F9 战斗记录、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。持盾贴近举盾敌人时，架挡后点按 ${hot(0)} 可改用盾击，消耗本次架挡并削减对方盾耐久。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>在行装的配装页记录装备。出战后按 ${[15, 16, 17].map(hot).join(" / ")} 或点击兵装位，即可切换随身主手和盾牌。仓库物品需回城取出。飞箭和持续武技会先结算，疾步或架挡可中断换手。</p>
         <p>在城里按 F8 前往灯下沉城。按 M 查看地图，走近设施按 <span data-keycap="9">Z</span>。打开两座引水闸，击败北侧守关者。按 T 可在脱离战斗后撤离。升降井带回全部灯髓，街巷撤离带回一半，战败或关闭游戏会失去本层未入库的灯髓。回城后在拓印工坊改造装备。</p>
@@ -1545,6 +1550,10 @@
     if (name === "reliquary") FrostReliquary.open(s, relicUI, screen);
     if (name === "quarry") FrostBounties.open(s, bounties);
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
+    if (name === "battles") {
+      if (!game.town) return;
+      FrostBattles.open(historyUI, game, screen === "bag" && tab === 2);
+    }
     if (name === "report") {
       logTab = freshReceipt ? 1 : game.town ? 0 : 2;
       freshReceipt = false;
@@ -1694,6 +1703,26 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "battles" && cmd.startsWith("battle")) {
+      if (cmd === "battleBack") {
+        if (!historyUI.fromBag) return close();
+        screen = "bag";
+        tab = 2;
+        display();
+        el.content.scrollTop = 0;
+        el.content.querySelector('[data-act="battles"]')?.focus({ preventScroll: true });
+        return;
+      }
+      if (cmd === "battlePick") FrostBattles.pick(historyUI, s.fights, n);
+      else if (cmd === "battleCompare" && (n === -1 || (s.fights[n] && n !== historyUI.index)))
+        historyUI.compare = n;
+      else if (cmd === "battleMode") historyUI.gear = n === 1;
+      else if (cmd === "battleSlot" && A.slots[n]) historyUI.slot = n;
+      else return;
+      refreshLedger(false);
+      if (cmd === "battleCompare") $("#battleCompare")?.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "bag" && tab === 0 && cmd.startsWith("loom")) {
       const button = document.activeElement?.dataset?.act;
       const result = FrostLoom.act(game, view, wardrobe, cmd, n, { say, chime });
@@ -2879,6 +2908,7 @@
     else if (screen === "bag" && tab === 0 && wardrobe.loom)
       act(wardrobe.loom.remove ? "loomCancel" : "loomBack");
     else if (screen === "lantern" && lantern.tab === 3 && lantern.gear?.pending) act("rwBack");
+    else if (screen === "battles") act("battleBack");
     else if (screen === "controls") show("menu");
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
@@ -3160,6 +3190,12 @@
         e.preventDefault();
         const command = FrostStill.commands[e.code];
         if (command) act("still:" + command);
+        return;
+      }
+      if (e.code === "F9" && game.town && !view.stroll && !view.build) {
+        e.preventDefault();
+        if (screen === "battles") act("battleBack");
+        else if (!screen || (screen === "bag" && tab === 2)) show("battles");
         return;
       }
       if (e.code === "F8" && (game.town || game.delve) && !view.stroll) {

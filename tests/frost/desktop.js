@@ -28,6 +28,8 @@ async function play() {
         : metropolis(),
     s = g.s;
   if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
+  const journal = process.argv.includes("--journal");
+  if (journal) require("./battles").prepare(g);
   const relics = process.argv.includes("--relics");
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
@@ -168,6 +170,7 @@ async function play() {
         original,
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
+    if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
     if (armor) return await require("./armor").lesson({ page, ready, enter, save, check, errors });
     if (crates) return await require("./freight").lesson({ page, ready, enter, check, save, errors });
     if (process.argv.includes("--balance"))

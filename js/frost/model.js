@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const journal = typeof module !== "undefined" ? require("./journal") : FrostJournal;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
@@ -285,6 +286,7 @@ const Frost = (() => {
   function initial(now) {
     return {
       version: 1,
+      fights: journal.initial(),
       tide: tideState(),
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
@@ -333,6 +335,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.fights === undefined) s.fights = journal.initial();
     if (s && typeof s === "object" && s.delve === undefined) s.delve = engram.initial();
     if (s && typeof s === "object" && s.heritage === undefined) s.heritage = heritage.initial();
     if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
@@ -444,6 +447,7 @@ const Frost = (() => {
       !list(s.wins, 3, (n) => ok(n)) ||
       (s.sigil !== -1 && (!ok(s.sigil, 3) || !(s.sigil === 3 ? s.tide.kills : s.wins[s.sigil]))) ||
       !list(s.talents, 4, (n) => ok(n, 8)) ||
+      !journal.valid(s.fights) ||
       !arsenal.valid(s.arsenal, s.level) ||
       !lattice.valid(s.lattice) ||
       !engram.valid(s.delve) ||
@@ -534,6 +538,7 @@ const Frost = (() => {
     /** @type {ReturnType<World["assess"]>|null} */
     combatStats = null;
     tally = combatLog();
+    trace = journal.begin();
     echo = heritage.state();
     relic = talismans.state();
     parries = 0;
@@ -988,6 +993,7 @@ const Frost = (() => {
       this.healBank = 0;
       this.kinetics = { walls: 0, clashes: 0 };
       this.tally = combatLog();
+      this.trace = journal.begin();
       this.echo = heritage.state();
       this.relic = talismans.state();
       this.breaks = this.parries = this.riposte = 0;
@@ -1835,6 +1841,7 @@ const Frost = (() => {
       this.drops = [];
       fleet.resolve(this, win);
       this.result = win ? "victory" : "defeat";
+      journal.record(this, win);
       this.emit("end", this.result);
     }
     hurt(
@@ -1903,6 +1910,10 @@ const Frost = (() => {
       this.tally.absorbed += blocked;
       const wound = Math.min(this.h.hp, n - blocked);
       this.tally.taken += wound;
+      if (wound > 0) {
+        this.trace.last = Math.round(wound);
+        this.trace.school = impact.typeFor(source, this.zone);
+      }
       this.tally.wounds[impact.typeFor(source, this.zone)] += wound;
       this.h.hp = Math.max(0, this.h.hp - (n - blocked));
       this.h.inv = 0.28;
@@ -2126,6 +2137,7 @@ const Frost = (() => {
     step(dt) {
       if (this.result) return;
       const h = this.h;
+      journal.mark(this);
       const previous = missiles.poses(this);
       // Share one set of starting poses for projectiles and blades.
       // Intercepts retain priority before enemy blades can reach a body.

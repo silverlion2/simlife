@@ -394,3 +394,6 @@
 
 ### PC armour
 Test six physical grips on both shoulders, load sharing and the two-to-one support transition, critical hits with simultaneous global and local failure, material and rank variation, correct attribution of rune damage, no protected wear, shortest angle interpolation, and offset arrows against moving turns at 24–180 Hz. test:frost:rigs checks loose, absent and refitted transforms on twelve rigs. test:frost:armor uses K, Tab, J, Z and T in the portable build and checks equipment in the returned save.
+
+### Battle journal
+Exercise half-second and long timelines, a lethal hit on a sample boundary, rune-safe totals, settlement idempotence, exact wax after withdrawal, bounded rollover, cancellation, hostile input, migration, and a 36-item pack plus 72-item chest export and rollback. test:frost:journal takes an axe victory and a genuine rematch defeat through the portable UI at 1366×768 and 1024×720. Assert the neutral duration comparison, slot details, mouse timeline, keyboard navigation, safe return to attributes, reload and preserved loadout.

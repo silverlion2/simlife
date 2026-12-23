@@ -447,3 +447,6 @@ F8 的三层沉城都能遇到同样的货堆。地图用金色菱形标出已�
 
 ### Local armour in PC combat
 Practise on a fixed-bearing solo guard or read three fastenings on a locked foe. Use blunt blows to loosen the armour and agile weapons to attack the exposed spot. Stage two shoulder losses before centre failure. Keep stagger, carried weapon choices and the original threshold breaks available. Moving projectiles must strike the shoulder they actually reached.
+
+### PC combat journal
+Retain six settled combat receipts across sessions. Give city players F9, a link from attributes and access from the pause menu. Compare similar outings automatically or pick another one. Read combat timing with a keyboard or mouse, identify final damage and compare starting gear at all twelve slots. Separate training, withdrawals, defeats, ordinary cancellations and rewards.

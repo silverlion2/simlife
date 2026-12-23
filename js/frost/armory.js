@@ -210,7 +210,7 @@ const FrostArmory = (() => {
      ${FrostFolk.duty(s, [0, 2, 3]) ? `<small class="center">值守 · ${FrostFolk.duty(s, [0, 2, 3])}</small>` : ""}
      ${g.provision ? `<small class="center">军需 · ${g.provision.name}　${g.provision.text}</small>` : ""}
      <div class="aptitudes">${A.attributes.map(([name, hint], i) => btn("train:" + i, `<b>${name}　${s.arsenal.points[i]}</b><small>${hint}</small>`, "", !points || !g.town)).join("")}</div>
-     <div class="reset-training"><small>每级获得 2 点，回城后点击上方属性投入。剩余 <strong>${points}</strong> 点</small>${btn("untrain", "重置 · 35 金币", "", !g.town || !s.arsenal.points.some(Boolean))}</div>
+     <div class="reset-training"><small>每级获得 2 点，回城后点击上方属性投入。剩余 <strong>${points}</strong> 点</small>${g.town ? btn("battles", "战斗记录　F9") : ""}${btn("untrain", "重置 · 35 金币", "", !g.town || !s.arsenal.points.some(Boolean))}</div>
      <div class="traits-body">
      ${statsGroup("普攻与法术", [
        ["普攻伤害", sample.min + "–" + sample.max],

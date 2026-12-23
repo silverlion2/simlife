@@ -468,3 +468,6 @@ The bay is an optional configuration of the collision drill. The switch is avail
 
 ### Body-local wear
 FrostArmor owns the victim frame, per-grip strain and bonuses. FrostSweep and FrostBallistics provide instant-of-contact bearing and, for a bow, the arrow entry point and actual path. Translate the pin with the rotating target. The direct physical term alone can gain from a pre-existing gap. Whole-body poise, global resistance and weapon-specific hit stop remain independent. The two attached shoulders support the chest. Collapse two failure causes on one hit to one detached assembly. The fasteners live on the encounter, and the existing articulated sockets carry a reversible, nonlinear sag without new geometry or draw calls.
+
+### Read-only combat history
+FrostJournal samples cumulative totals, held weapon and life against simulation time. It keeps the final sample of adjacent pairs when it reaches forty endpoints, then doubles the interval. A numeric loadout summary captures twelve slots without any item ownership, free text or future claim. The validated save array is written once after settlement and before the end callback. A fresh trace follows each return to port. Older campaigns start with empty history. FrostBattles owns ephemeral selection, comparisons and the pointer or keyboard timeline.

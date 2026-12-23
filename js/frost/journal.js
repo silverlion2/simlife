@@ -1,0 +1,292 @@
+"use strict";
+// Combat history is a small numerical receipt. No actors, DOM text,
+// inventories, replayable drops or random draws belong in a receipt.
+const FrostJournal = (() => {
+  const gear = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const cargo = typeof module !== "undefined" ? require("./crates") : FrostCrates;
+  const limit = 6,
+    capacity = 40;
+  const counters = [
+    "hits",
+    "crits",
+    "peak",
+    "blocked",
+    "absorbed",
+    "healed",
+    "chips",
+    "fatigueBreaks",
+    "gaps",
+    "binds",
+    "counters",
+    "returns",
+    "draws",
+    "shieldsBroken",
+    "bashes",
+    "bankShots",
+    "bankHits",
+    "flanks",
+    "ambushes",
+    "stray",
+    "quenches",
+    "conducted",
+    "beastDamage",
+    "released",
+    "slips",
+  ];
+  const extra = [
+    "zone",
+    "mode",
+    "tier",
+    "result",
+    "level",
+    "crest",
+    "grip",
+    "band",
+    "attack",
+    "armor",
+    "life",
+    "crit",
+    "ms",
+    "kills",
+    "gear",
+    "gold",
+    "core",
+    "wax",
+    "breaks",
+    "parries",
+    "clashes",
+    "walls",
+    "cargo",
+    "sealed",
+    "aid",
+    "last",
+    "school",
+  ];
+  const names = [...counters, ...extra];
+  const bound = { crest: 3, zone: 6, mode: 5, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
+  const num = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+  const size = (a, n) => Array.isArray(a) && a.length === n;
+  const positive = (v) =>
+    Number.isFinite(v) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(v))) : 0;
+  const sum = (a) => a[0] + a[1] + a[2] + a[3];
+  const total = (r) => sum(r.dealt);
+  const dps = (r) => Math.round((1000 * total(r)) / Math.max(10, r.ms));
+  const loss = (r) => sum(r.wounds);
+  const hp = (g) =>
+    g.h.hp > 0 ? Math.min(100, Math.max(1, Math.round((100 * g.h.hp) / Math.max(1, g.attributes.hp)))) : 0;
+  const grip = (g) => g.s.equip[0].imprint?.skin ?? 0;
+  const initial = () => /** @type {ReturnType<typeof receipt>[]} */ ([]);
+  const begin = () => ({
+    delta: 500,
+    next: 0,
+    frames: /** @type {number[][]} */ ([]),
+    start: /** @type {null|ReturnType<typeof loadout>} */ (null),
+    last: 0,
+    school: 0,
+  });
+  // Opening appearance and key attributes for all twelve slots. The
+  // record omits names, instance keys, stack ownership and rolled modifiers.
+  function equipment(items) {
+    return items.map((piece) => {
+      const m = gear.profile(piece);
+      return [
+        piece.tier,
+        m.skin,
+        m.dye,
+        m.polish || 0,
+        piece.plus,
+        piece.base + piece.plus * 3,
+        m.family,
+        gear.word(m) + 1,
+        m.holes,
+        m.stones.length,
+      ];
+    });
+  }
+  function outfit(row, i) {
+    return (
+      size(row, 10) &&
+      row.every((n) => num(n)) &&
+      row[0] <= 3 &&
+      row[1] < gear.names[i].length &&
+      row[2] < gear.dyes.length &&
+      row[3] < gear.surface(i).length &&
+      row[4] <= 20 &&
+      row[5] <= 100060 &&
+      row[6] < gear.sets.length &&
+      row[7] <= gear.words.length &&
+      row[8] <= 3 &&
+      row[9] <= row[8]
+    );
+  }
+  function loadout(g) {
+    const a = g.attributes;
+    return {
+      level: g.s.level,
+      suit: equipment(g.s.equip),
+      crest: g.s.tide.crest ? 1 + g.s.tide.style : 0,
+      grip: grip(g),
+      band: g.s.equip[0].imprint?.weight ?? 5,
+      attack: positive(a.attack),
+      armor: positive(a.armor),
+      life: positive(a.hp),
+      crit: positive(1000 * a.crit),
+    };
+  }
+  // Cumulative totals prevent lost damage when adjoining samples merge.
+  // Keep the newest endpoint of each pair. A 40-minute fight costs the
+  // same space as a 20-second one. Sample against simulation time only.
+  function mark(g, end = false) {
+    if (g.town || g.practice || (!end && g.result)) return;
+    const b = g.trace;
+    if (!b.start) b.start = loadout(g);
+    const ms = positive(g.time * 1000);
+    if (!end && ms < b.next) return;
+    const t = g.tally;
+    const row = [ms, hp(g), positive(sum(t.dealt)), positive(sum(t.wounds)), g.breaks, t.gaps, grip(g)];
+    const a = b.frames;
+    const old = a[a.length - 1];
+    if (old && ms === old[0]) {
+      a[a.length - 1] = row;
+      return;
+    }
+    if (!end && ms === 0) {
+      b.next = b.delta;
+      return;
+    }
+    if (a.length === capacity) {
+      for (let i = 0; i < a.length / 2; i++) a[i] = a[2 * i + 1];
+      a.length /= 2;
+      b.delta *= 2;
+    }
+    a.push(row);
+    b.next = (Math.floor(ms / b.delta) + 1) * b.delta;
+  }
+  function receipt(g, win) {
+    mark(g, true);
+    const t = g.tally,
+      b = g.trace;
+    const stacks = cargo.stacks(g).filter((q) => !q.hp);
+    const r = {
+      ...b.start,
+      zone: g.zone,
+      mode: g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
+      tier: g.leg?.depth ?? g.rank,
+      result: win ? 1 : g.delve?.left ? 2 : 0,
+      ms: b.frames.at(-1)[0],
+      kills: positive(g.summary.kills),
+      gear: positive(g.summary.gear),
+      gold: positive(g.summary.gold),
+      core: positive(g.summary.core),
+      wax: g.delve?.banked || 0,
+      breaks: g.breaks,
+      parries: g.art.parried,
+      clashes: g.kinetics.clashes,
+      walls: g.kinetics.walls,
+      cargo: stacks.length,
+      sealed: stacks.filter((q) => q.sealed).length,
+      aid: g.support.runs.reduce((n, m) => n + m, 0),
+      last: b.last,
+      school: b.school,
+      dealt: t.dealt.map(positive),
+      wounds: t.wounds.map(positive),
+      frames: b.frames.map((row) => row.slice()),
+    };
+    for (const name of counters) r[name] = positive(t[name]);
+    return r;
+  }
+  function record(g, win) {
+    if (g.town || g.practice) return;
+    const r = receipt(g, win);
+    // An out-of-contract host stat should not invalidate a working save.
+    if (!wellFormed(r)) return;
+    const history = g.s.fights;
+    history.unshift(r);
+    if (history.length > limit) history.length = limit;
+  }
+  function wellFormed(r) {
+    if (
+      !r ||
+      typeof r !== "object" ||
+      Object.keys(r).length !== names.length + 4 ||
+      !names.every((k) => num(r[k], bound[k]))
+    )
+      return false;
+    if (
+      !r.tier ||
+      !r.level ||
+      !r.life ||
+      r.crits > r.hits ||
+      r.fatigueBreaks > r.chips ||
+      r.sealed > r.cargo ||
+      r.gaps > r.hits
+    )
+      return false;
+    if (
+      r.zone > [4, 2, 4, 5, 6, 2][r.mode] ||
+      (r.mode === 3 && r.zone !== 5) ||
+      (r.mode === 4 && r.zone !== 6) ||
+      (r.result === 2 && r.mode !== 5)
+    )
+      return false;
+    if (!size(r.suit, gear.names.length) || !r.suit.every(outfit) || r.suit[0][1] !== r.grip) return false;
+    if (
+      !size(r.dealt, 4) ||
+      !size(r.wounds, 4) ||
+      !r.dealt.every((n) => num(n)) ||
+      !r.wounds.every((n) => num(n))
+    )
+      return false;
+    if (!Array.isArray(r.frames) || !r.frames.length || r.frames.length > capacity) return false;
+    let prev = [-1, 0, 0, 0, 0, 0, 0];
+    for (const a of r.frames) {
+      if (!size(a, 7) || !a.every((n) => num(n)) || a[1] > 100 || a[6] > 6 || a[0] <= prev[0]) return false;
+      for (let j = 2; j <= 5; j++) if (a[j] < prev[j]) return false;
+      prev = a;
+    }
+    return (
+      prev[0] === r.ms &&
+      prev[2] === total(r) &&
+      prev[3] === loss(r) &&
+      prev[4] === r.breaks &&
+      prev[5] === r.gaps
+    );
+  }
+  const valid = (list) => Array.isArray(list) && list.length <= limit && list.every(wellFormed);
+  function similar(list, index) {
+    const a = list[index];
+    if (!a) return -1;
+    return list.findIndex((b, i) => i > index && b.zone === a.zone && b.tier === a.tier && b.mode === a.mode);
+  }
+  function slice(r, i) {
+    const a = r.frames[i],
+      prev = r.frames[i - 1] ?? [0, 100, 0, 0, 0, 0, r.grip];
+    if (!a) return null;
+    return {
+      start: prev[0],
+      end: a[0],
+      hp: a[1],
+      dealt: a[2] - prev[2],
+      wounds: a[3] - prev[3],
+      breaks: a[4] - prev[4],
+      gaps: a[5] - prev[5],
+      grip: a[6],
+    };
+  }
+  return {
+    limit,
+    capacity,
+    equipment,
+    initial,
+    begin,
+    mark,
+    record,
+    total,
+    loss,
+    dps,
+    valid,
+    similar,
+    slice,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostJournal;
