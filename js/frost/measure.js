@@ -173,10 +173,16 @@ Art.measure = (() => {
     const a0 = 1.657 - 1.416 * turn;
     const dist = (id === 3 ? 0.509 : 0.539) + 0.035 * Math.abs(turn * 2 - 1);
     next.set(side * sin(a0) * dist, 1.266 + (id === 3 ? 0.112 : 0.037), cos(a0) * dist);
+    const guard = 1 - ease((angle - 0.259) / 0.394);
+    if (id === 0) {
+      next.x -= 0.143 * guard;
+      next.z += 0.179 * guard;
+    }
     current.lerp(next, f);
     elbow.set(side * 1.41, -0.474, -1.116);
     Art.longarms.grasp(a, upper, current, elbow, grip, inv);
     normal.set(side * (0.039 - 0.09 * turn), 1, id === 4 ? 0.024 : -0.147 + 0.284 * turn).normalize();
+    if (id === 0) normal.lerp(armLine.set(-0.249, 1, 0.122).normalize(), guard).normalize();
     turned.setFromUnitVectors(up, normal);
     if (id === 3) turned.multiply(base.setFromAxisAngle(up, angle + 1.442));
     else turned.multiply(base.setFromAxisAngle(up, id === 0 || id === 6 ? side * a0 : -angle));
@@ -297,5 +303,5 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
-  return { ready, sentry, withdraw, change, lord };
+  return { ready, tucked, sentry, withdraw, change, lord };
 })();

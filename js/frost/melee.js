@@ -266,6 +266,35 @@ const FrostMelee = (() => {
     P.grip(g, hit);
     g.emit("groundStrike", hit);
   }
+  function lane(c) {
+    return {
+      wind: c.wind,
+      half: c.half,
+      mode: c.overhead && !c.wide ? "drop" : "sweep",
+      span: c.wide ? Math.PI : halfArc,
+      hand: -c.sign,
+      reach: c.wide ? 3.6 : 3.15,
+    };
+  }
+  // A stationary estimate is used only to shape the visible windup.
+  // The live sweep tests motion and obstructions again at impact.
+  function anticipate(g, c) {
+    if (!c || c.id !== 0 || c.fixture || c.wide || c.crossing) return null;
+    const p = lane(c),
+      preview = { ...c, age: c.wind + c.half };
+    /** @type {(NonNullable<ReturnType<typeof S.trace>> & {e:any})|null} */
+    let first = null;
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || e.shield) continue;
+      const contact = S.trace(g, preview, p, 0, e, null);
+      if (
+        contact &&
+        (!first || contact.at < first.at || (contact.at === first.at && contact.edge < first.edge))
+      )
+        first = { ...contact, e };
+    }
+    return first;
+  }
   function step(g, dt, previous = null) {
     const c = g.art.cut;
     if (!c) return;
@@ -277,14 +306,7 @@ const FrostMelee = (() => {
     const free = !c.fixture && !c.stopped && !c.blockedByCargo;
     if (free && T.uses(c.id)) T.basic(g, c, from, strike, previous);
     else if (free && from < c.wind + c.half && c.age >= c.wind - c.half) {
-      const p = {
-        wind: c.wind,
-        half: c.half,
-        mode: c.overhead && !c.wide ? "drop" : "sweep",
-        span: c.wide ? Math.PI : halfArc,
-        hand: -c.sign,
-        reach: c.wide ? 3.6 : 3.15,
-      };
+      const p = lane(c);
       const hit = [];
       for (const e of g.enemies) {
         if (e.hp <= 0 || e.shield || c.taken.has(e)) continue;
@@ -315,6 +337,6 @@ const FrostMelee = (() => {
     }
     if (c.age >= c.life) g.art.cut = null;
   }
-  return { timeline, start, interrupt, sample, step, obstruction, capture: S.capture };
+  return { timeline, start, interrupt, sample, anticipate, step, obstruction, capture: S.capture };
 })();
 if (typeof module !== "undefined") module.exports = FrostMelee;

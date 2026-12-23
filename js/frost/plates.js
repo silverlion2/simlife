@@ -315,10 +315,13 @@ Art.plates = (() => {
     }
   }
   function position(view, hit) {
-    if (hit.part == null) return null;
+    const weapon = hit.point?.arm;
+    const aimed = hit.source === "blade" && weapon >= 0 && weapon <= 2 && !hit.defender && !hit.block;
+    const part = hit.part ?? (aimed ? hit.local : null);
+    if (part == null) return null;
     for (const [unit, actor] of view.units) {
       if (unit.x !== hit.x || unit.z !== hit.z) continue;
-      const node = actor.userData.plates?.get(hit.part)?.node;
+      const node = actor.userData.plates?.get(part)?.node;
       if (node?.visible) return node.getWorldPosition(new T.Vector3());
     }
     return null;

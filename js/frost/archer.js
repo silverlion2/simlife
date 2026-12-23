@@ -565,14 +565,14 @@ Art.longarms = (() => {
     axisStart = new T.Vector3(),
     axisEnd = new T.Vector3();
   const stops = new WeakMap();
-  function constrain(g, q, point) {
+  function constrain(g, q, point, skin = null) {
     const c = g.art.cut;
     if (!c?.bite || c.bite.point !== q) return;
     const dx = point.x - g.h.x,
       dz = point.z - g.h.z,
       sn = Math.sin(c.angle),
       cs = Math.cos(c.angle);
-    stops.set(c, { ...c.bite, x: dx * cs - dz * sn, z: dx * sn + dz * cs, y: point.y });
+    stops.set(c, { ...c.bite, skin, x: dx * cs - dz * sn, z: dx * sn + dz * cs, y: point.y });
   }
   const shoulderAt = new T.Vector3(),
     projected = new T.Vector3(),
@@ -622,10 +622,11 @@ Art.longarms = (() => {
     const high = drop ? Math.max(0, -phase) : 0;
     const landed = drop ? Math.max(0, phase) : 0;
     const lean = (0.183 + landed * 0.328 - high * 0.427) * b;
-    upper.rotation.x += lean;
-    upper.rotation.y += turn * b;
+    const room = c.id === 0 ? Art.glance.space(c, stops.get(c) || c.bite) : 0;
+    upper.rotation.x += lean - 0.219 * room * b;
+    upper.rotation.y += turn * b * (1 - 0.45 * room);
     upper.rotation.z += (c.sign * 0.055 - 0.129 * turn) * b;
-    upper.position.z = shift * b;
+    upper.position.z = (shift - 0.097 * room) * b;
     head.rotation.y -= turn * b * 0.816;
     head.rotation.x -= lean * 0.717;
     body.position.y -= dip * b;
@@ -642,6 +643,7 @@ Art.longarms = (() => {
     off.upper.rotation.z += (0.324 + 0.32 * Math.max(0, turn)) * b;
     off.lower.rotation.x += (0.25 + 0.211 * clear) * b;
     off.weapon.rotation.y += 0.54 * b;
+    if (c.id === 0 && !c.wide) Art.measure.tucked(off, upper, (0.763 + 0.237 * room) * b, true);
     upperRest.copy(main.upper.quaternion);
     foreRest.copy(main.lower.quaternion);
     restingBlade.copy(main.weapon.quaternion);
@@ -665,11 +667,42 @@ Art.longarms = (() => {
         spot.lerp(v, press);
       }
     }
+    const approach = c.id === 0 && Art.glance.approach(c, spot);
+    const edge = !tool && (stops.get(c) || c.bite);
+    const skim = edge?.skin && c.age >= edge.at && Art.glance.solve(edge, body, upper, main, spot);
+    const elapsed = skim ? c.age - edge.at : 0;
+    const hold = skim ? 1 - ease((elapsed - 0.014) / (drop ? 0.122 : 0.116)) : 0;
+    let bounce = 0;
+    if (skim) {
+      spot.set(-0.631, 1.423 + (drop ? 0.041 : 0), 0.783 - 0.357 * room).lerp(skim.hand, hold);
+      const t = Math.min(1, Math.max(0, (c.age - edge.at) / (drop ? 0.188 : 0.129)));
+      bounce = Math.sin(Math.PI * Math.sqrt(t));
+      spot.z +=
+        bounce *
+        (0.081 - (0.119 + 0.038 * edge.elastic) * room + 0.096 * Math.max(0, 1 - skim.hand.z / 0.51));
+      spot.y += bounce * (drop ? 0.148 : 0.046);
+    }
     reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53));
     v.set(x, y - body.position.y, z).sub(grip);
     // Local X is the axe's cutting direction. Align it to the tangent.
     ready.setFromEuler(bladePose.set(Math.atan2(Math.hypot(v.x, v.z), v.y), Math.atan2(v.x, v.z), 0));
     if (drop) ready.multiply(edgeRoll.setFromAxisAngle(upTool, -Math.PI * 0.5));
+    if (skim || approach) {
+      const frame = skim ? skim.rotation : approach.rotation;
+      const amount = skim ? hold : approach.weight;
+      axisStart.copy(upTool).applyQuaternion(ready);
+      axisEnd.copy(upTool).applyQuaternion(frame);
+      if (skim) axisStart.set(0.502 * c.sign, 0.92, 0.134).normalize();
+      const curl = Math.max(0, 0.687 - axisStart.dot(axisEnd));
+      axisStart.lerp(axisEnd, amount);
+      // If the two poses point in opposite directions, bring the tip
+      // over the guard instead of flipping around a zero-length axis.
+      axisStart.y += amount * (1 - amount) * curl * 1.73 + 0.079 * bounce;
+      const forward = Math.min(1, Math.max(0, (axisStart.z - 0.186) * 2.98));
+      axisStart.z -= bounce * forward * (drop ? 0.245 : 0.134);
+      if (axisStart.lengthSq() < 1e-6) axisStart.copy(upTool);
+      ready.setFromUnitVectors(upTool, axisStart.normalize());
+    }
     if (tool) {
       const turned = face.applyQuaternion(ready).normalize();
       strikeAlign.setFromUnitVectors(turned, v.normalize());
@@ -678,10 +711,11 @@ Art.longarms = (() => {
     }
     main.upper.quaternion.slerp(upperRest, 1 - b);
     main.lower.quaternion.slerp(foreRest, 1 - b);
+    if (c.id === 0 || b < 0.99999)
+      restingBlade.premultiply(foreRest).premultiply(upperRest).premultiply(upper.quaternion);
     if (b < 0.99999) {
       // Blend the edge in the fighter's frame. Independently blending
       // shoulder, elbow and wrist can send a backswing through the floor.
-      restingBlade.premultiply(foreRest).premultiply(upperRest).premultiply(upper.quaternion);
       axisStart.copy(upTool).applyQuaternion(restingBlade);
       axisEnd.copy(upTool).applyQuaternion(ready);
       axisStart.lerp(axisEnd, b);
@@ -692,6 +726,7 @@ Art.longarms = (() => {
       axisEnd.copy(upTool).applyQuaternion(ready);
       ready.premultiply(strikeAlign.setFromUnitVectors(axisEnd, axisStart));
     }
+    if (c.id === 0) Art.glance.orient(c, stops.get(c) || c.bite, ready, restingBlade, b);
     armPose.copy(upper.quaternion).multiply(main.upper.quaternion).multiply(main.lower.quaternion);
     main.weapon.quaternion.copy(armPose.invert()).multiply(ready);
   }

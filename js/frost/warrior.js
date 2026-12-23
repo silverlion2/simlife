@@ -2441,6 +2441,8 @@ Art.warrior = (() => {
         arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
+      if (hero && unit.cut?.id === 0 && !unit.cut.crossing && !unit.cut.wide && !unit.fall)
+        Art.glance.bound(unit.cut, actor, upper, arms[0]);
       if (spellGrip) Art.bindSteel.project(unit, body, upper, head, arms);
       if (actor.userData.guardPlate && unit.buckler)
         Art.bindSteel.brace(unit, body, upper, head, arms, crowded);

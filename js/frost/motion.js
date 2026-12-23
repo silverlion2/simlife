@@ -36,7 +36,12 @@ Art.motion = (() => {
       roll = x * cs - z * sn;
     const twist = spring ? spring.r : 0;
     const thrust = spring ? Math.max(-0.144, Math.min(0.122, spring.y)) : 0;
-    const impulse = spring ? recoil * 0.581 : recoil;
+    // Contact changes velocity immediately, not position. Let the
+    // animated part of a spring-loaded reaction catch up to the impulse
+    // over its first few milliseconds, leaving the contacted facet in
+    // place during hit stop.
+    const onset = spring && impact ? smooth((impact.span - impact.life) / 0.029) : 1;
+    const impulse = spring ? recoil * 0.581 * onset : recoil;
     const rise = spring ? Math.min(0.675, Math.hypot(x, z) * 2.34 + Math.abs(thrust) * 1.16) : 0;
     const close = (q) => Math.max(-1.68, Math.min(1.68, q));
     return {
@@ -163,12 +168,13 @@ Art.motion = (() => {
       const impulse = u.flex;
       const sn = Math.sin(u.angle),
         cs = Math.cos(u.angle);
-      const velocity = impulse.vx * sn + impulse.vz * cs;
+      const coupling = smooth(impulse.age / 0.023);
+      const velocity = (impulse.vx * sn + impulse.vz * cs) * coupling;
       const slip = (u.knockX || 0) * cs - (u.knockZ || 0) * sn;
       const shift = Math.max(-0.189, Math.min(0.189, m.roll * 1.22 + slip * 0.018));
       head.rotation.x -= velocity * 0.017;
-      head.rotation.z += (impulse.vx * cs - impulse.vz * sn) * 0.016;
-      head.rotation.y -= impulse.vr * 0.015;
+      head.rotation.z += (impulse.vx * cs - impulse.vz * sn) * 0.016 * coupling;
+      head.rotation.y -= impulse.vr * 0.015 * coupling;
       body.position.y += m.thrust * 0.53;
       upper.position.z += m.pitch * 0.334;
       for (let i = 0; i < 2; i++) {

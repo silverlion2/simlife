@@ -289,3 +289,59 @@ test("a piercing arrow orders multiple hits in the same flight segment and spend
     assert.equal(g.art.volley.flying.length, 0);
   }
 });
+
+test("aiming a backswing is read-only and a moving target can still evade it", () => {
+  let calls = 0;
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => {
+      calls++;
+      return 0.561;
+    },
+  );
+  assert(D.practice(g, 0, 0));
+  g.intro = 0;
+  const [e] = g.enemies;
+  Object.assign(g.h, { x: 0, z: 0, angle: 0, combo: 0 });
+  Object.assign(e, { x: 0, z: 1.88, angle: Math.PI });
+  g.h.cd[0] = g.cooldown(0);
+  const c = M.start(g, 0, 1);
+  const old = JSON.stringify([e, g.h, g.s, g.tally, c]),
+    before = calls;
+  for (let i = 0; i < 4; i++) {
+    const hit = M.anticipate(g, c);
+    assert.equal(hit.e, e);
+    assert(Math.abs(hit.at - c.wind) < 1e-7);
+  }
+  assert.equal(calls, before);
+  assert.equal(JSON.stringify([e, g.h, g.s, g.tally, c]), old);
+  assert.equal(c.taken.size, 0);
+  e.z = 4;
+  assert.equal(M.anticipate(g, c), null);
+  M.step(g, c.wind + c.half);
+  assert.equal(c.taken.size, 0);
+  assert.equal(e.hp, e.max);
+  assert(!c.bite);
+});
+test("a forehand prepares for the first crossed unshielded target, leaving a duel or wide sweep free", () => {
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => 0.52,
+  );
+  assert(D.practice(g, 0, 1));
+  g.intro = 0;
+  Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+  const [a, b, c] = g.enemies;
+  Object.assign(a, { x: 0, z: 1.67 });
+  Object.assign(b, { x: -0.41, z: 2.11 });
+  Object.assign(c, { x: -0.59, z: 1.93, shield: true });
+  const cut = { ...M.timeline(0, 0), angle: 0 };
+  assert.equal(M.anticipate(g, cut).e, b);
+  assert.equal(M.anticipate(g, { ...cut, sign: -1 }).e, a);
+  b.x = 0;
+  assert.equal(M.anticipate(g, cut).e, a);
+  for (const extra of [{ id: 1 }, { fixture: {} }, { wide: true }, { crossing: {} }])
+    assert.equal(M.anticipate(g, { ...cut, ...extra }), null);
+});

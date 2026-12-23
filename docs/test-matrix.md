@@ -400,3 +400,6 @@ Exercise half-second and long timelines, a lethal hit on a sample boundary, rune
 
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
+
+### Sword placement
+Check that predicting the first contact keeps the simulation and random stream untouched. Sweep an actual sword across articulated geometry at several distances through the full chain. Check approach, contact, deflection, withdrawal, misses, the bounded world-space trail and its cleanup. Check crowded ready positions for all grips. Use the PC soul transfer test to confirm that a weapon awarded and equipped by the campaign can also be used as a donor.

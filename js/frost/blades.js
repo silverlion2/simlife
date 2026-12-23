@@ -545,6 +545,64 @@ FrostFX.blades = (() => {
   // A time strip sampled in actor space. The head follows the same wrist
   // and blade as the skeletal pose, including a left-handed return cut.
   // Older samples retreat along the edge and lose incandescence.
+  // Keep the wake on the posed steel even where a close parry or
+  // shoulder strike changes its arc. Store world positions so running
+  // cannot drag the old trail forward with the next step.
+  function steelTrace(v, cut, mesh, rows, profile, start, end) {
+    const { T } = Art;
+    const { position, color } = mesh.geometry.attributes;
+    const history = [];
+    const root = new T.Vector3(),
+      axis = new T.Vector3();
+    function record(t) {
+      if (history.length && history[history.length - 1].t >= t) return;
+      const hilt = v.hero?.userData.hilt;
+      if (!hilt) return;
+      hilt.updateWorldMatrix(true, false);
+      const point =
+        history.length >= 32 ? history.shift() : { origin: new T.Vector3(), edge: new T.Vector3(), t: 0 };
+      point.t = t;
+      point.origin.setFromMatrixPosition(hilt.matrixWorld);
+      point.edge.set(0, 1, 0).transformDirection(hilt.matrixWorld);
+      history.push(point);
+    }
+    record(0);
+    const lag = Math.min(0.104, cut.life - end);
+    v.timed(mesh, cut.life + 0.122, () => {
+      mesh.visible = false;
+      if (v.game.art.cut !== cut || cut.age >= end + lag) return;
+      record(Math.min(cut.age, end));
+      if (history.length < 2 || cut.age < start) return;
+      mesh.visible = true;
+      const tip = Math.min(cut.age, end),
+        tail = Math.max(start, history[0].t, cut.age - lag);
+      const fading = 1 - (cut.age - tip) / lag;
+      let index = 1;
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows,
+          age = tail + (tip - tail) * t;
+        while (index < history.length - 1 && history[index].t < age) index++;
+        const a = history[index - 1],
+          b = history[index];
+        const u = Math.max(0, Math.min(1, (age - a.t) / (b.t - a.t)));
+        root.lerpVectors(a.origin, b.origin, u);
+        axis.lerpVectors(a.edge, b.edge, u).normalize();
+        const fade = fading * (0.066 + 0.934 * t) * Math.min(1, t * 6) * Math.min(1, (age - start) * 47);
+        for (let k = 0; k < profile.length; k++) {
+          const id = j * profile.length + k;
+          const length = profile[k][0] * 1.445;
+          position.setXYZ(
+            id,
+            root.x + axis.x * length,
+            Math.max(0.044, root.y + axis.y * length),
+            root.z + axis.z * length,
+          );
+          color.setW(id, profile[k][2] * fade);
+        }
+      }
+      position.needsUpdate = color.needsUpdate = true;
+    });
+  }
   function slash(v, cut) {
     const h = v.game.h;
     const sweep = new Strokes();
@@ -569,6 +627,9 @@ FrostFX.blades = (() => {
     sweep.band(rows, silk, () => [0, 0, 0]);
     const mesh = sweep.mesh();
     mesh.frustumCulled = false;
+    if (cut.id === 0 && !cut.wide && v.hero?.userData.hilt) {
+      return steelTrace(v, cut, mesh, rows, silk, cut.wind - cut.half, cut.wind + cut.half);
+    }
     mesh.rotation.y = cut.angle;
     const { position: pos, color: rgba } = mesh.geometry.attributes;
     const start = cut.wind - cut.half,
@@ -606,6 +667,7 @@ FrostFX.blades = (() => {
         return tipSpark(v, p);
       case "backswing":
         if (p.crossing) return;
+        if (p.id === 0) FrostFX.surface.windup(v, p);
         return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);

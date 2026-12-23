@@ -453,3 +453,6 @@ Retain six settled combat receipts across sessions. Give city players F9, a link
 
 ### Directional joint reactions
 A strike sends a visible response through the near shoulder, elbow and hand. A shoulder charge or knockback into masonry does the same without dealing extra contact damage. Bare backing gives more than plated metal. Heavy foes recover more slowly. Constrained weapon grips, sighted arrows, raised guards, grounded staves and death poses keep their respective contacts. Wolves brace one leg and lower their ears. Spiders compress successive supports. An owl folds the near wing and its outer primaries trail the wrist.
+
+### Sword contact and follow-through
+On a regular three-hit sword chain, the knight should meet the visible surface with the cutting edge or point, guard the shield arm on recovery and let the point trace its own path in space. A turning defender can shift the contact. A sidestep, interruption or missed strike must never produce an extra hit from the preview. The first instant of an impact preserves the position of the struck facet.

@@ -253,6 +253,35 @@ FrostFX.surface = (() => {
     }
     return { x: point.x, y: point.y, z: point.z, facet: true };
   }
+  function windup(view, cut) {
+    const g = view.game;
+    const contact = FrostMelee.anticipate(g, cut);
+    if (!contact) return;
+    const { e, at, origin } = contact;
+    if (e.buckler?.hp && e.buckler.lift > 0.1) return;
+    const actor = view.units?.get(e);
+    if (!actor?.userData.hitSurface) return;
+    const aim = FrostArmor.frame(g, e, origin, "blade", -1, null, -1);
+    const p = {
+      x: e.x,
+      z: e.z,
+      angle: aim.direction,
+      combo: aim.combo,
+      side: aim.side,
+      yaw: aim.sign,
+      heavy: aim.special,
+      local: aim.part,
+      material: FrostImpact.armour(g, e),
+      source: "blade",
+      force: 1,
+      point: null,
+    };
+    const q = (p.point = FrostPhysics.contact(g, e, p));
+    const joint = FrostArmor.gone(e, p.local) ? null : Art.plates.position(view, p);
+    const target = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
+    const spot = find(actor, target, null, false, true);
+    if (spot) Art.glance.plan(g, cut, at, actor, p, spot);
+  }
   function resolve(view, p) {
     const q = p.point;
     if (!q) return null;
@@ -274,7 +303,7 @@ FrostFX.surface = (() => {
     attach(view, p, q, actor, spot);
     if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
-    Art.longarms.constrain(view.game, q, spot.world);
+    Art.longarms.constrain(view.game, q, spot.world, Art.glance.capture(view.game, actor, p, spot));
     const { x, y, z } = spot.world;
     return { ...q, x, y, z, facet: true, nx: spot.surface.x, ny: spot.surface.y, nz: spot.surface.z };
   }
@@ -604,6 +633,7 @@ FrostFX.surface = (() => {
     find,
     arrow,
     fixture,
+    windup,
     resolve,
     splinters,
     fragmentMesh,

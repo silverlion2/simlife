@@ -1943,7 +1943,7 @@ const FrostView = (() => {
         });
       }
     }
-    objects(dt) {
+    poseUnits() {
       const g = this.game;
       for (const [e, o] of this.units)
         if (!g.enemies.includes(e)) {
@@ -2028,6 +2028,10 @@ const FrostView = (() => {
           rig.binding = null;
         }
       }
+    }
+    objects(dt, posed = false) {
+      const g = this.game;
+      if (!posed) this.poseUnits();
       const { flying, wells } = g.art.volley;
       const active = [...g.shots, ...g.danger, ...g.drops, ...flying, ...wells];
       for (const [e, o] of this.items)
@@ -2102,6 +2106,10 @@ const FrostView = (() => {
           };
         }
       }
+      // The sword needs the defender's current armature for clearance.
+      // A bind resolves in the opposite direction, with the hero first.
+      const posed = knight.cut?.id === 0 && !knight.cut.crossing && !knight.cut.wide;
+      if (posed) this.poseUnits();
       this.hero.userData.pose(
         g.result === "defeat" && !g.delve?.left
           ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) }
@@ -2210,7 +2218,7 @@ const FrostView = (() => {
       this.weather.visible = !this.build;
       if (!this.build) this.weather.userData.advance(t);
       if (!g.result) this.treads.contact(this.hero, true);
-      this.objects(dt);
+      this.objects(dt, posed);
       this.treads.update();
       if (g.siege) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);

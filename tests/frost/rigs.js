@@ -1811,6 +1811,172 @@ async function render() {
     }
   }
   await checkCrossSound();
+  // Exercise rendered triangles, independent of the solver's simplified
+  // blade and its grid. Omit glow and the sword itself, including its
+  // guard. Include the wearer's plate, shoulders, hood and gauntlets.
+  function exerciseSword() {
+    const vec = () => new T.Vector3();
+    let view, landed;
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (type === "backswing") FrostFX.blades.event(view, type, p);
+        if (type === "contact" && !landed) {
+          landed = p;
+          FrostFX.surface.resolve(view, p);
+        }
+      },
+      () => 0.594,
+    );
+    g.s.wins[0] = g.s.wins[1] = 1;
+    FrostArsenal.refit(g, 0, 0, 3);
+    const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
+    const enemy = Art.contours.actor(() => Art.warrior(0, 1, [], false, null, { elite: 0 }));
+    const { hilt } = hero.userData;
+    const shape = (m) => {
+      const { geom, parts } = m.userData.hitSurface;
+      const groups = parts
+        .filter((p) => p.joint !== hilt && geom.attributes.finish.getX(p.offset / 3) !== 2)
+        .map((p) => ({
+          joint: p.joint,
+          box: new T.Box3().setFromArray(p.p),
+          start: p.indexStart,
+          end: p.indexStart + p.indexCount,
+        }));
+      return { actor: m, pos: geom.attributes.position, indices: geom.index.array, groups };
+    };
+    const bodies = [shape(hero), shape(enemy)],
+      ray = new T.Ray(),
+      a = vec(),
+      b = vec(),
+      c = vec(),
+      point = vec(),
+      inv = new T.Matrix4();
+    const worldBox = new T.Box3(),
+      rayBox = new T.Box3();
+    function check(from, to, body) {
+      const { actor, pos, indices, groups } = body;
+      inv.copy(actor.matrixWorld).invert();
+      ray.origin.copy(from).applyMatrix4(inv);
+      ray.direction.subVectors(to, from).transformDirection(inv);
+      const scale = actor.scale.x;
+      rayBox.setFromPoints([from, to]);
+      for (const { joint, box, start, end } of groups) {
+        worldBox.copy(box).applyMatrix4(joint.matrixWorld);
+        if (!rayBox.intersectsBox(worldBox)) continue;
+        for (let i = start; i < end; i += 3) {
+          a.fromBufferAttribute(pos, indices[i]);
+          b.fromBufferAttribute(pos, indices[i + 1]);
+          c.fromBufferAttribute(pos, indices[i + 2]);
+          if (!ray.intersectTriangle(a, b, c, false, point)) continue;
+          const t = ray.origin.distanceTo(point) * scale;
+          if (t >= 0.25 && t <= 1.92) return t;
+        }
+      }
+      return 0;
+    }
+    let poses = 0,
+      contacts = 0,
+      approaches = 0,
+      traces = 0;
+    const base = vec(),
+      tip = vec(),
+      diff = vec(),
+      tmp = vec(),
+      rot = new T.Quaternion(),
+      prev = new T.Quaternion();
+    for (const combo of [0, 1, 2])
+      for (const dist of [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949]) {
+        ensure(FrostFencing.practice(g, 1, 0, !!g.practice), "training");
+        const e = g.enemies[0],
+          h = g.h;
+        g.intro = 0;
+        Object.assign(e, { x: 0, z: dist, angle: Math.PI + 0.224, elite: 0, ward: 0 });
+        Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+        g.combo = combo ? 0.93 : 0;
+        g.sight = e;
+        hero.userData.pose(h, 0, g);
+        enemy.userData.pose(e, 0, g);
+        hero.updateMatrixWorld(true);
+        enemy.updateMatrixWorld(true);
+        view = {
+          game: g,
+          hero,
+          impactId: 0,
+          quality: "fine",
+          units: new Map([[e, enemy]]),
+          fx: [],
+          timed(o, life, tick) {
+            this.fx.push({ o, life, tick });
+            scene.add(o);
+          },
+        };
+        landed = null;
+        g.use(0, e);
+        const trail = view.fx[0];
+        if (dist > 2.9) {
+          ensure(!trail && !g.art.cut && g.target === e, "attacked beyond approach distance");
+          approaches++;
+          continue;
+        }
+        ensure(trail, "missing sword trail " + [combo, dist]);
+        hilt.getWorldQuaternion(prev);
+        for (let i = 0; i < 62; i++) {
+          g.step(1 / 120);
+          const cut = g.art.cut;
+          if (!cut) break;
+          enemy.userData.pose(e, cut.age, g);
+          hero.userData.pose(FrostFencing.pose(g), cut.age, g);
+          hero.updateMatrixWorld(true);
+          enemy.updateMatrixWorld(true);
+          base.setFromMatrixPosition(hilt.matrixWorld);
+          hilt.localToWorld(tip.set(0, 1.92, 0));
+          hilt.getWorldQuaternion(rot);
+          const u = cut.age - (cut.bite?.at ?? cut.wind);
+          const label = [combo, dist, u];
+          ensure(rot.angleTo(prev) < 0.85, "blade twist " + label);
+          prev.copy(rot);
+          for (const body of bodies) {
+            const depth = check(base, tip, body);
+            ensure(
+              !depth,
+              "blade crossed " + (body.actor === hero ? "self" : "target") + " at " + depth + " for " + label,
+            );
+          }
+          poses++;
+          trail.tick(cut.age / trail.life);
+          if (trail.o.visible && cut.age <= cut.wind + cut.half) {
+            const pos = trail.o.geometry.attributes.position;
+            tmp.fromBufferAttribute(pos, pos.count - 1);
+            ensure(tip.distanceTo(tmp) < 0.004, "detached sword trail " + label);
+            traces++;
+          }
+          if (!u && cut.bite) {
+            const spot = enemy.userData.hitSurface.spot;
+            ensure(spot, "missing blade contact " + label);
+            hilt.worldToLocal(diff.copy(spot.world));
+            ensure(
+              Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
+              "edge missed " + label + " " + diff.toArray(),
+            );
+            contacts++;
+          }
+        }
+        ensure(landed, "sword passed through target");
+        trail.tick(1);
+        ensure(!trail.o.visible, "trail outlived cut");
+        FrostFX.wear.clear(enemy);
+        for (const f of view.fx) Art.release(f.o);
+      }
+    ensure(
+      contacts === 18 && approaches === 3 && traces > 150,
+      "incomplete arc coverage " + [contacts, approaches, traces],
+    );
+    totals.swords = { contacts, approaches, traces, poses };
+    Art.release(hero);
+    Art.release(enemy);
+  }
+  exerciseSword();
   function checkReadyPositions() {
     const point = new T.Vector3();
     let clearance = 10,
