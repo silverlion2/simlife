@@ -460,3 +460,8 @@ Friendly projectiles begin at the interpolated release position. Each flight seg
 A live freight load belongs to one drill or one descent. Only solid kind-2 columns are eligible. The dock's existing corner is preferred. Missing corners use one spare free cell away from the roads. Paying loads occupy distinct streets. Rewards enter the existing unbanked cargo counter and the ordinary retreat, victory and defeat rules apply.
 
 FrostCrates commits one durability change per physical contact. A lethal contact consumes the arrow or swing and clears the block, flow field and chart together. Independent construction plans in the view rebuild the same six sides per chest, four barrel shells and two lids for the debris integrator. Embedded shafts detach in world space. On the software renderer these destructibles stay out of the cached streetscape. Neither particles nor their contacts modify combat outcomes.
+
+### Shallow arrow impacts
+A segment reports its first distance and inward normal. FrostRicochet decomposes velocity into normal and tangential components. The surface supplies restitution, sliding friction and an incidence limit. Remaining flight time is preserved. The speed ratio scales push and range, its square scales base damage. Integration continues from the collision in the same step, with the original target set. The moving shield calculation carries flight age across the corner.
+
+The bay is an optional configuration of the collision drill. The switch is available with a bow. The calibrated plate, guide and projected turn use the same dimensions as the physical obstacle. Practice and the descent display different guidance. Shaft halves use the existing floor and wall solver and cause no secondary damage.

@@ -594,6 +594,7 @@ const FrostArmory = (() => {
       total = log.dealt.reduce((a, b) => a + b, 0),
       seconds = Math.max(g.time, 0.01);
     const dps = Math.round(total / seconds);
+    const cleared = FrostCrates.stacks(g).filter((q) => !q.hp);
     const colors = ["#f0ca89", "#ff9157", "#6edfff", "#c9a1ff"];
     const bars = A.schools
       .map((school, i) => {
@@ -618,6 +619,10 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(cleared.length
+          ? [["破拆 / 封蜡箱", cleared.length + " / " + cleared.filter((q) => q.sealed).length]]
+          : []),
+        ...(log.bankShots ? [["反弹箭 / 命中", log.bankShots + " / " + log.bankHits]] : []),
         ...(log.draws ? [["战中换手", String(log.draws)]] : []),
         ...(log.bashes ? [["盾击 / 削盾", log.bashes + " / " + log.bashWear]] : []),
         ...(log.blockedByShield || log.shieldsBroken

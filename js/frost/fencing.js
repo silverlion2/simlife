@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const reflect = typeof module !== "undefined" ? require("./ricochet") : FrostRicochet;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
@@ -627,7 +628,9 @@ const FrostFencing = (() => {
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
     ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
   ];
-  function practice(g, zone, mode, restart = false) {
+  function practice(g, zone, mode, restart = false, range = false) {
+    const bank = mode === 5 && (range || (restart && g.practice?.range));
+    if (range && (!bank || weapon(g.s) !== B.bow)) return false;
     if (
       (!g.town && !(restart && g.practice)) ||
       !ok(zone, 2) ||
@@ -698,6 +701,7 @@ const FrostFencing = (() => {
       g.sight = g.enemies[0];
       Object.assign(g.enemies[0], { cool: 0.579, squad: formation.create(0) });
     }
+    if (bank && weapon(g.s) === B.bow) reflect.drill(g);
     g.ration = g.s.civic.packed;
     g.provisionShip();
     g.combatStats = null;

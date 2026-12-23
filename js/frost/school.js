@@ -86,15 +86,23 @@ const FrostSchool = (() => {
     const z = u.zone,
       s = g.s;
     const ranged = FrostBallistics.ranged(D.weapon(s));
-    if (ranged && u.mode === 6) u.mode = 2;
+    const bow = D.weapon(s) === FrostBallistics.bow;
+    const range = bow && u.mode === 6;
+    if (!bow && ranged && u.mode === 6) u.mode = 2;
     const zonesBar = zones
       .slice(0, 3)
       .map((area, i) => btn("practiceZone:" + i, area.name, i === z ? "active" : "", !!i && !s.wins[i - 1]))
       .join("");
     const scenarios = D.drills
       .map(([label, text], i) => {
-        const closed = (i === 6 && ranged) || (i === 3 && !s.wins[z]);
-        if (i === 6 && ranged) text = "请先在装备栏选用近战兵器。弓与法杖可在格挡对练练习架反。";
+        const closed = (i === 6 && ranged && !bow) || (i === 3 && !s.wins[z]);
+        if (i === 6 && ranged) {
+          if (bow) {
+            label = "反弹射击";
+            text = "让箭擦过铜板，绕过货堆击中守卫。浅角只能反弹一次。";
+          } else text = "换近战武器可练交锋，换长弓可练反弹射击。";
+        }
+        if (i === 5 && !bow) text = "重击前排撞墙，拆散货堆。装备长弓可练反弹射击。";
         return btn(
           "practiceMode:" + i,
           `<b>${label}</b><small>${text}</small>`,
@@ -119,6 +127,9 @@ const FrostSchool = (() => {
         (FrostShieldRush.freeHand(D.weapon(s))
           ? "。贴近后架挡，再点普攻。正面盾击约削 " + FrostShieldRush.strength(g.attributes) + "。"
           : "。疾步绕侧后，武器伤害提高 45%。");
+    } else if (range) {
+      heading = "借铜板绕过货堆";
+      hint = "左键点击铜板，沿金线反弹。用鼠标瞄准，按普攻键试不同角度。";
     } else if (u.mode === 6) {
       heading = FrostThreat.moves[z].name + " · 交锋";
       hint = "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。";
@@ -142,7 +153,7 @@ const FrostSchool = (() => {
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
-          <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
+          <div>${btn("book", "返回战技") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
        </div>
      </div>
      <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
@@ -423,7 +434,18 @@ const FrostSchool = (() => {
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
     if (g.practice.mode === 2)
       pairs.splice(4, 1, ["空门 / 趁隙", g.tally.openings + " / " + g.tally.counters]);
-    if (FrostPhysics.training(g)) {
+    if (g.practice.range) {
+      const q = FrostCrates.stacks(g)[0];
+      pairs.splice(
+        1,
+        5,
+        ["上次接触", FrostPhysics.labels[g.kinetics.latest] || "待命"],
+        ["反弹次数", g.tally.bankShots],
+        ["反弹命中", g.tally.bankHits],
+        ["货堆耐久", q.hp ? q.hp + " / 100" : "已破拆"],
+        ["试射", "左键点铜板"],
+      );
+    } else if (FrostPhysics.training(g)) {
       const integrity = FrostCrates.stacks(g)[0]?.hp ?? 0;
       pairs[1] = ["货堆耐久", integrity ? integrity + " / 100" : "已破拆"];
       pairs.splice(
@@ -438,10 +460,18 @@ const FrostSchool = (() => {
     }
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     const dl = drill.querySelector("dl");
-    const kind = g.practice.mode + "/" + pairs.length;
-    if (dl.dataset.scenario !== kind) dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
-    dl.dataset.scenario = kind;
-    pairs.forEach((p, i) => (dl.children[2 * i + 1].textContent = p[1]));
+    // Two drills may share a yard and row count, and a first successful
+    // intercept may replace a row without changing either.
+    const kind = pairs.map((row) => row[0]).join("/");
+    if (dl.dataset.scenario !== kind) {
+      dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
+      dl.dataset.scenario = kind;
+    }
+    pairs.forEach((p, i) => {
+      const value = dl.children[2 * i + 1];
+      const text = String(p[1]);
+      if (value.textContent !== text) value.textContent = text;
+    });
   }
   return { state, book, yard, update, tempo };
 })();

@@ -259,8 +259,9 @@ const FrostPhysics = (() => {
     { x: 4.857, z: -0.183, w: 0.671, d: 0.671, y: 2.061, material: "bronze" },
   ];
   const training = (g) => g.practice?.mode === 5;
-  const drills = (x, z, pad = 0.402) =>
-    yard.find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
+  const posts = (g) => g?.practice?.posts || yard;
+  const drills = (x, z, pad = 0.402, g = /** @type {any} */ (null)) =>
+    posts(g).find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
   function obstacle(g, a, b, pad = 0.029) {
     if (!training(g) && !g.delve) return null;
     const dx = b.x - a.x,
@@ -269,19 +270,26 @@ const FrostPhysics = (() => {
     if (size > 138 || !Number.isFinite(size)) return null;
     if (training(g)) {
       let t = 2,
+        nx = 0,
+        nz = 0,
         post;
+      const fixtures = posts(g);
       const extra = g.practice?.freight?.[0];
-      for (const block of extra?.hp ? [...yard, extra] : yard) {
+      for (const block of extra?.hp ? [...fixtures, extra] : fixtures) {
         const x = a.x - block.x,
           z = a.z - block.z;
         const w = block.w + pad,
           r = block.d + pad;
         if ((!dx && abs(x) > w) || (!dz && abs(z) > r)) continue;
-        const enter = max(0, !dx ? 0 : ((dx > 0 ? -w : w) - x) / dx, !dz ? 0 : ((dz > 0 ? -r : r) - z) / dz);
+        const tx = dx ? ((dx > 0 ? -w : w) - x) / dx : -Infinity;
+        const tz = dz ? ((dz > 0 ? -r : r) - z) / dz : -Infinity;
+        const enter = max(0, tx, tz);
         const leave = min(1, !dx ? 1 : ((dx > 0 ? w : -w) - x) / dx, !dz ? 1 : ((dz > 0 ? r : -r) - z) / dz);
         if (enter <= leave && enter < t) {
           t = enter;
           post = block;
+          nx = tx > tz ? Math.sign(dx) : 0;
+          nz = tx > tz ? 0 : Math.sign(dz);
         }
       }
       if (post)
@@ -289,6 +297,9 @@ const FrostPhysics = (() => {
           x: a.x + t * dx,
           z: a.z + t * dz,
           height: post.y,
+          nx,
+          nz,
+          at: t * hypot(dx, dz),
           material: post.material,
           crate: post === extra ? extra : null,
         };
@@ -303,14 +314,17 @@ const FrostPhysics = (() => {
       const { id, nx, nz } = contact;
       const x = contact.x + 0.002 * nx,
         z = contact.z + 0.002 * nz;
+      const normal = { nx, nz, at: contact.distance };
       const fitting = cells.furnishing(map, id);
-      if (fitting) return { x, z, height: fitting.height, material: fitting.material, crate: null };
+      if (fitting)
+        return { x, z, ...normal, height: fitting.height, material: fitting.material, crate: null };
       const crate = g.delve.freight?.find((q) => q.id === id && q.hp);
-      if (crate) return { x, z, height: crate.y, material: "wood", crate };
+      if (crate) return { x, z, ...normal, height: crate.y, material: "wood", crate };
       const gate = map.blocks[id] === 3;
       return {
         x,
         z,
+        ...normal,
         height: gate ? 4.18 : 2.47,
         material: gate ? "bronze" : hardSurface(g, x, z),
         crate: null,
@@ -373,7 +387,8 @@ const FrostPhysics = (() => {
     }
   }
   function hardSurface(g, x, z) {
-    if (training(g)) return drills(x, z, 0.492)?.material || crates.near(g, x, z, 0.188)?.material || "stone";
+    if (training(g))
+      return drills(x, z, 0.492, g)?.material || crates.near(g, x, z, 0.188)?.material || "stone";
     if (g.delve) {
       const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
       const key = cells.index(x, z);
@@ -861,6 +876,7 @@ const FrostPhysics = (() => {
     position,
     tumble,
     yard,
+    posts,
     labels,
     training,
     drills,

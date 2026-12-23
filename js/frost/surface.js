@@ -116,16 +116,27 @@ FrostFX.surface = (() => {
     if (remember) data.spot = spot;
     return spot;
   }
-  function arrow() {
+  function arrow(section = 0) {
     const f = new Form(),
       shaft = alloy(0x915023),
       collar = alloy(0xe6c281);
-    f.rod(shaft, 0, 0.336, 0, 0.026, 0.93, 0.026);
-    for (const d of [-1, 1]) {
-      f.box(0x942719, d * 0.029, 0.708, 0, 0.059, 0.183, 0.018, 0, 0.247, d * 0.171);
-      f.box(0xe9dac4, 0, 0.692, d * 0.028, 0.011, 0.189, 0.059, -d * 0.21);
+    // Keep the same local pivot on both sides of a snapped shaft.
+    if (section === 0) f.rod(shaft, 0, 0.336, 0, 0.026, 0.93, 0.026);
+    else {
+      const front = section === 1;
+      f.rod(shaft, 0, front ? 0.145 : 0.551, 0, 0.026, front ? 0.298 : 0.493, 0.026);
+      f.tip(0xf1c486, 0, 0.298, 0, 0.023, 0.087, 0.019, front ? 0 : pi, 0, 0.057);
     }
-    for (const y of [0.063, 0.572, 0.811]) f.rod(collar, 0, y, 0, 0.036, 0.035, 0.036);
+    if (section !== 2) f.tip(alloy(0x828990), 0, -0.037, 0, 0.077, 0.109, 0.043, pi);
+    if (section !== 1)
+      for (const d of [-1, 1]) {
+        f.box(0x942719, d * 0.029, 0.708, 0, 0.059, 0.183, 0.018, 0, 0.247, d * 0.171);
+        f.box(0xe9dac4, 0, 0.692, d * 0.028, 0.011, 0.189, 0.059, -d * 0.21);
+      }
+    for (const y of [0.063, 0.572, 0.811]) {
+      if ((section === 1 && y > 0.3) || (section === 2 && y < 0.3)) continue;
+      f.rod(collar, 0, y, 0, 0.036, 0.035, 0.036);
+    }
     return f.bake();
   }
   // Resolve an oblique arrow in the struck facet's frame. Energy in

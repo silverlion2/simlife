@@ -204,6 +204,8 @@ const Frost = (() => {
     openings: 0,
     binds: 0,
     blockedByShield: 0,
+    bankShots: 0,
+    bankHits: 0,
     draws: 0,
     bashes: 0,
     bashWear: 0,
@@ -1216,7 +1218,7 @@ const Frost = (() => {
         if (!delve.travel(this, point)) this.say("货堆前没有可走的路");
         return;
       }
-      if (physics.training(this) && (physics.yard.includes(point) || crates.has(this, point))) {
+      if (physics.training(this) && (physics.posts(this).includes(point) || crates.has(this, point))) {
         this.lock = null;
         this.target = point;
         this.emit("mark", point);
@@ -1268,7 +1270,8 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
-      if (physics.training(this) && (physics.drills(x, z) || crates.near(this, x, z, 0.402))) return false;
+      if (physics.training(this) && (physics.drills(x, z, 0.402, this) || crates.near(this, x, z, 0.402)))
+        return false;
       if (this.delve) return cave.inside(this.delve.map, x, z);
       if (this.wreck) return wreck.inside(x, z);
       if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
@@ -1355,7 +1358,8 @@ const Frost = (() => {
       if (i === 0 && !point && (this.delve || physics.training(this)))
         point = crates.facing(this, firing ? shots.reach(id) : 2.072) || point;
       const fixture =
-        i === 0 && ((physics.training(this) && physics.yard.includes(point)) || crates.has(this, point));
+        i === 0 &&
+        ((physics.training(this) && physics.posts(this).includes(point)) || crates.has(this, point));
       const enemy = fixture ? null : this.opponent;
       const reach = firing
         ? shots.reach(id)
@@ -2146,7 +2150,7 @@ const Frost = (() => {
         if (this.target && !this.art.held && !this.art.guard && !channel.occupied(this)) {
           const range = shots.reach(fencing.weapon(this.s));
           const test =
-            (physics.training(this) && physics.yard.some((b) => b === this.target)) ||
+            (physics.training(this) && physics.posts(this).some((b) => b === this.target)) ||
             crates.has(this, this.target);
           const detour = this.delve && this.lock && !shots.line(this, h, this.lock);
           if (

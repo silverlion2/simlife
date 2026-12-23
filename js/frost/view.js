@@ -1499,7 +1499,9 @@ const FrostView = (() => {
       }
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
       const castingLane = g.practice?.mode === 8;
-      const duelist = (castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
+      const range = g.practice?.range;
+      const duelist =
+        (range || castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
       // The duel begins in profile. Give both blades headroom and pull
       // back smoothly if an evasion or knockback separates the fighters.
       if (duelist) {
@@ -1508,7 +1510,7 @@ const FrostView = (() => {
         const height = Math.max(
           5.62,
           6.914 / g.s.zoom,
-          castingLane ? 16.86 / aspect : 0,
+          castingLane ? 16.86 / aspect : range ? 19.7 / aspect : 0,
           Math.min(16.7, (dx * 1.571) / aspect + 3.2),
           Math.min(16.7, dz * 1.057 + 4.8),
         );
@@ -1853,6 +1855,7 @@ const FrostView = (() => {
       if (type === "starBurst") FrostFX.starlight.erupt(this, p);
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);
+      FrostFX.bank.event(this, type, p);
       FrostFX.hunt.event(this, type, p);
       if (type.startsWith("pact")) FrostFX.companions.event(this, type, p);
       if (type === "awaken" || type === "ore" || type.startsWith("soul")) FrostFX.souls.event(this, type, p);
@@ -2611,7 +2614,8 @@ const FrostView = (() => {
             );
         }
       }
-      this.freight?.userData.labels(label);
+      if (g.practice?.range) FrostFX.bank.guide(this, label);
+      else this.freight?.userData.labels(label);
       this.dropLabels();
       const drawn = [];
       this.text = this.text.filter((n) => {

@@ -315,7 +315,7 @@ FrostFX.loose = (() => {
     const life =
       (shaft ? 1.962 : thrown ? 4.881 : view.quality === "fast" ? 2.673 : 3.821) + min(0.653, p.y * 0.081);
     const onBench = FrostPhysics.training(game);
-    const barriers = onBench ? [...FrostPhysics.yard, ...FrostCrates.stacks(game)] : [];
+    const barriers = onBench ? [...FrostPhysics.posts(game), ...FrostCrates.stacks(game)] : [];
     function roll(u) {
       const stop = Math.floor((u * life) / D.dt + 1e-7);
       while (!p.rest && tick < stop) {

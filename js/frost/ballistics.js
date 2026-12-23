@@ -3,6 +3,7 @@
 // set so even point-blank fan shots cannot multiply a single-target hit.
 // Flight and gravity wells live only for the current encounter.
 const FrostBallistics = (() => {
+  const reflect = typeof module !== "undefined" ? require("./ricochet") : FrostRicochet;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
@@ -46,7 +47,11 @@ const FrostBallistics = (() => {
     const enemy = g.opponent;
     const free = p && distance(g.h, p) > 0.168;
     const target = free ? (crates.has(g, p) ? null : g.nearest(p, 1.36)) : enemy;
-    const aim = free ? p : enemy;
+    const aim = free
+      ? g.practice?.range && p === reflect.board
+        ? { x: p.x, z: p.z + p.d + reflect.margin }
+        : p
+      : enemy;
     const yaw = aim ? angle(g.h, aim) : g.h.angle;
     return { yaw, target, free, enemy, range: reach(id) };
   }
@@ -184,7 +189,12 @@ const FrostBallistics = (() => {
     // Store the combo on the missile. The attacker can begin the next
     // stroke (or turn around) before a projectile reaches its target.
     shot.taken.add(e);
+    const before = e.hp;
     const blocked = g.hit(e, shot.power * (execute ? 1.4 : 1), shot.source, origin, shot.force, shot.combo);
+    if (shot.after && e.hp < before) {
+      g.tally.bankHits++;
+      g.emit("bankHit", { e, energy: shot.after.energy });
+    }
     if (blocked) return false;
     if (basicHit) {
       g.h.mp = Math.min(100, g.h.mp + 6 + g.attributes.m.drain);
@@ -253,8 +263,8 @@ const FrostBallistics = (() => {
       // The missile grazes a much smaller margin than a walking hero.
       // Process nearer creatures first even on the final short segment.
       const yard = physics.training(g);
-      const block = g.delve || yard ? physics.obstacle(g, o, { x, z }, 0.067) : null;
-      const stop = block ? Math.min(d, distance(o, block)) : d;
+      const block = g.delve || yard ? physics.obstacle(g, o, { x, z }, reflect.margin) : null;
+      const stop = block ? Math.min(d, block.at) : d;
       if (
         !block &&
         ((g.trail && !g.combatFloor(x, z)) ||
@@ -296,8 +306,22 @@ const FrostBallistics = (() => {
         if (block && at >= stop) continue;
         const tx = (remaining - at) * vx,
           tz = (remaining - at) * vz;
-        if (!line(g, o, { x: e.x - tx, z: e.z - tz })) continue;
-        const origin = { x: o.x + sn * (at - 1.51) + tx, z: o.z + cs * (at - 1.51) + tz, shieldRay: ray };
+        const centre = { x: e.x - tx, z: e.z - tz };
+        if (
+          yard
+            ? physics.obstacle(g, o, centre, 0.057)
+            : g.delve
+              ? !(typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb).line(
+                  g.delve.map,
+                  o,
+                  centre,
+                  0.057,
+                )
+              : !line(g, o, centre)
+        )
+          continue;
+        const back = o.after ? Math.min(1.51, Math.max(0, at + distance(o, o.after) - 0.198)) : 1.51;
+        const origin = { x: o.x + sn * (at - back) + tx, z: o.z + cs * (at - back) + tz, shieldRay: ray };
         contacts.push({ at, e, origin });
       }
       o.x = x;
@@ -322,6 +346,22 @@ const FrostBallistics = (() => {
           basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1,
           height(o.id, time),
         );
+        const at = { x: x - sn * (d - stop), z: z - cs * (d - stop) };
+        const left = o.left + d - stop,
+          tail = (remaining - stop) / o.speed;
+        if (reflect.skip(g, o, block, at, left, time)) return fly(g, o, tail, previous, span);
+        if (o.id === bow && block.material !== "wood") {
+          const dot = sn * block.nx + cs * block.nz;
+          g.emit("arrowFall", {
+            ...block,
+            block: true,
+            angle: o.yaw + Math.PI,
+            y: Math.min(block.height - 0.113, height(o.id, time)),
+            split: dot * o.speed > 16.27,
+            speed: o.speed,
+            dot,
+          });
+        }
         return false;
       }
     }

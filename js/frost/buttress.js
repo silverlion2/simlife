@@ -113,14 +113,53 @@ Art.buttress = (() => {
       }
     }
   }
+  function reflector(ground, face) {
+    // Riveted bronze liners on the beam at the exact rehearsal plane.
+    for (const s of pair) {
+      ground.box(black, 1.49 * s, 0.093, 0, 0.523, 0.185, 0.758);
+      ground.box(beam, 1.49 * s, 0.951, -0.123, 0.308, 1.654, 0.331);
+      for (const h of [0.286, 1.597]) ground.box(brass, 1.49 * s, h, -0.126, 0.367, 0.137, 0.374);
+      ground.tip(gold, s * 1.49, 1.879, -0.096, 0.322, 0.273, 0.331, 0, pi / 4);
+    }
+    face.box(black, 0, 0.955, 0.181, 3.501, 1.638, 0.233);
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.485;
+      face.box(i % 2 ? copper : brass, x, 0.954, 0.298, 0.467, 1.472, 0.124);
+      for (const s of pair) {
+        face.box(gold, x, 0.954 + s * 0.699, 0.363, 0.45, 0.022, 0.012);
+        for (const u of pair)
+          face.rod(black, x + 0.174 * u, 0.954 + s * 0.613, 0.369, 0.044, 0.02, 0.044, pi / 2);
+      }
+      if (i) {
+        const side = Math.sign(i);
+        for (const v of pair)
+          face.beam(
+            gold,
+            [x + side * 0.1, 1.026 + v * 0.166, 0.368],
+            [x - side * 0.073, 1.026, 0.368],
+            0.027,
+            0.016,
+          );
+      }
+    }
+    for (const y of [0.172, 1.742]) face.box(brass, 0, y, 0.269, 3.496, 0.073, 0.209);
+    for (const [i, w, m] of [
+      [0, 0.517, black],
+      [1, 0.449, gold],
+      [2, 0.367, copper],
+      [3, 0.198, light],
+    ])
+      face.box(m, 0, 1.041, 0.368 + i * 0.008, w, w, 0.012, 0, 0, pi / 4);
+  }
   function court(g) {
     const root = new T.Group(),
       fixtures = [];
-    for (const b of FrostPhysics.yard) {
+    for (const b of FrostPhysics.posts(g)) {
       const ground = new Form(),
         face = new Form();
-      const bell = b.material === "bronze";
-      if (bell) gong(ground, face);
+      const bell = b.material === "bronze" && !b.bank;
+      if (b.bank) reflector(ground, face);
+      else if (bell) gong(ground, face);
       else if (b.material === "wood") rail(ground, face);
       else {
         const hues = Art.canals.hues[g.zone];

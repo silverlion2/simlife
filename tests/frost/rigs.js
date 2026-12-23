@@ -2616,12 +2616,25 @@ async function render() {
         const p = { id, x, z, r, form: 0, phase: "release" };
         const cap = FrostFX.amulets.radius(g, p, ray);
         ensure(cap <= d + 0.002 && d - cap < r / 124, "unclipped field " + [x, cap, d]);
-        ensure(FrostFX.amulets.radius(g, p, 0) === r, "open ground dark");
+        const open = x > 3 ? -0.692 : 0;
+        ensure(FrostFX.amulets.radius(g, p, open) === r, "open ground dark");
+        if (x > 3) {
+          const crate = FrostCrates.stacks(g)[0];
+          const limit = crate.z - crate.d - 0.119 - z;
+          const clipped = FrostFX.amulets.radius(g, p, 0);
+          ensure(clipped <= limit + 0.001 && limit - clipped < r / 124, "light leaked through cargo");
+        }
         FrostFX.amulets.event(v, p);
         if (id === 2) FrostFX.amulets.event(v, { ...p, delay: 0.56 });
       }
     }
     ensure(fields === 12 && samples > 5000, "missing field");
+    const stack = FrostCrates.stacks(g)[0];
+    FrostCrates.strike(g, stack, { x: stack.x, y: 1.17, z: stack.z - stack.d, heavy: true }, 0, 2, 1);
+    ensure(
+      !stack.hp && FrostFX.amulets.radius(g, { x: 3.693, z: -0.103, r: 5 }, 0) === 5,
+      "ghost light obstruction",
+    );
     totals.relicCover = { fields, samples };
   }
   checkRelicCover();
@@ -3956,6 +3969,63 @@ async function render() {
     totals.freight = { touches, shots, worst, pieces: ticks.length, lowest, extent };
   }
   testFreight();
+  function testRicochet() {
+    const effects = [],
+      root = new T.Group();
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.8,
+    );
+    FrostArsenal.refit(g, 0, 3, 1);
+    ensure(FrostFencing.practice(g, 0, 5, false, true), "range access");
+    const view = {
+      game: g,
+      gl,
+      quality: "fine",
+      fx: effects,
+      monuments: Art.buttress(g),
+      timed(o, life, tick) {
+        effects.push({ o, life, tick });
+        root.add(o);
+      },
+    };
+    root.add(view.monuments);
+    let shots = 0,
+      maxOffset = 0,
+      pointCount = 0;
+    const { x, z, d } = FrostRicochet.board;
+    const box = new T.Box3();
+    let lowest = 1;
+    for (const i of [-1, 0, 1]) {
+      const h = { x: x + i * 0.876, z: z + 1.27 };
+      const start = FrostPhysics.obstacle(g, h, { x: h.x, z }, 0.067);
+      const p = { ...start, y: 1.041, block: true, angle: 0, speed: 27.4, dot: 1, split: i !== 1 };
+      const q = FrostFX.surface.fixture(view, p);
+      ensure(q.facet && q.z > z, "panel side " + [i, p.material, q.facet, q.z]);
+      maxOffset = Math.max(maxOffset, Math.abs(q.z - z - d));
+      const n = effects.length;
+      FrostFX.bank.event(view, "arrowFall", p);
+      ensure(effects.length === n + (p.split ? 2 : 1), "missing broken shaft");
+      shots++;
+    }
+    for (const f of effects) {
+      ensure(f.o.userData.shaft, "shaft not collectible");
+      const body = f.o.children[0];
+      for (let i = 1; i <= 56; i++) {
+        f.tick(i / 56);
+        body.updateWorldMatrix(true, true);
+        box.setFromObject(body, true);
+        lowest = Math.min(lowest, box.min.y);
+        ensure(box.min.z > z + d - 0.044, "split arrow went through plate " + [i, box.min.z, z + d]);
+        pointCount++;
+      }
+    }
+    ensure(lowest > -0.02 && maxOffset < 0.052, "panel detachment " + [lowest, maxOffset]);
+    totals.bank = { shots, maxOffset, pointCount, lowest };
+    Art.release(root);
+  }
+  testRicochet();
   gl.dispose();
   return { frames, totals };
 }

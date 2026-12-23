@@ -386,3 +386,8 @@
 - Run `node --test tests/frost/crates.test.js`. Cover seven weapon types, a disrupted wind-up, a closing target, an opening in the map, the next arrow, lateral collision, escrow, protected fixtures and alternate street layouts.
 - `npm run test:frost:rigs` checks the nearest hit at 48 angles, arrow attachment through recoil and the finite floor contact of 18 timber pieces and four pinned shafts.
 - `npm run test:frost:freight` uses a fresh PC profile, K, real pointer clicks and Z to break and reset the load. Inspect the counter, the separate action of the fixed posts and the clean save after leaving.
+
+### Ricochet
+- `node --test tests/frost/ricochet.test.js` exercises normal and shallow hits, eight frame intervals, one reflection per arrow, a second obstacle, actual street geometry, staff isolation and persistence.
+- Run `npm run test:frost:freight` to fit the bow through the equipment screen and hit the guardian behind an intact crate with PC input. Compare the two counters and the recorded durability before and after a restart.
+- Run `npm run test:frost:rigs` to sample 280 shaft poses and 14,788 field vertices around fixed and removable cover.

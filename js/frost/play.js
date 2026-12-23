@@ -584,6 +584,13 @@
           0.08,
         );
         break;
+      case "redirectArrow":
+        note(1387, 553, 0.147, "triangle", 0.032);
+        note(2191, 809, 0.168, "sine", 0.017, 0.031);
+        break;
+      case "arrowFall":
+        note(p.split ? 293 : 715, p.split ? 79 : 213, 0.111, "triangle", 0.026);
+        break;
       case "splinter":
         if (!p.hp) {
           note(119, 38, 0.228, "triangle", 0.073);
@@ -2291,6 +2298,9 @@
       case "practiceMode":
         school.mode = n;
         break;
+      case "practiceRange":
+        if (D.practice(game, school.zone, 5, false, true)) changeScene();
+        return;
       case "practiceStart":
         if (D.practice(game, school.zone, school.mode)) changeScene();
         return;
@@ -2685,7 +2695,8 @@
     }
     if (game.practice) {
       region = "演武场";
-      info = zones[game.zone].name + " · " + D.drills[game.practice.mode][0];
+      info =
+        zones[game.zone].name + " · " + (game.practice.range ? "反弹射击" : D.drills[game.practice.mode][0]);
     }
     const iron = boss?.wind?.lord ? boss.wind : null;
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;
@@ -2856,7 +2867,7 @@
     if (screen || view.build || view.frozen) return;
     if (i === 0 && source !== null && D.drive(game)) return true;
     if (!game.town && channel.forms[i]) return channel.begin(game, i, source, point);
-    game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? cursorPoint() : point);
+    game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? shotPoint() : point);
   }
   function escape() {
     if (game.result) return;
@@ -2876,6 +2887,10 @@
     else if (view.vantage) viewpoint(0);
     else if (view.build) buildMode(false);
     else show("menu");
+  }
+  function shotPoint() {
+    if (!game.practice?.range) return cursorPoint();
+    return mouse && pc.aim ? FrostFX.bank.point(view, mouse) : FrostRicochet.board;
   }
   function cursorPoint() {
     return mouse && pc.aim ? view.point(mouse.x, mouse.y) : null;
@@ -3668,6 +3683,7 @@
         );
     };
     view.pc = pc;
+    view.shotPoint = shotPoint;
     await view.primeHarbor();
     initHUD();
     controls();
