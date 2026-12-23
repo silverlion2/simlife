@@ -686,7 +686,7 @@ Art.seraph = (() => {
       turn = -1.331 + 0.221 * nod + 1.436 * cast + 0.342 * eclipse;
       parts.cape.userData.fly(t, speed, 0.231 + 0.211 * wave + spread * 0.637);
     }
-    function late(u, m) {
+    function late(u, m, shock) {
       const { t, game } = m;
       const force = Art.motion.sample(actor, u, 1.68);
       const knock = force.k;
@@ -737,7 +737,14 @@ Art.seraph = (() => {
           d * ((0.067 * lag - 0.132 * flinch + 0.208 * fold) * (1 - tuck) + 0.471 * tuck),
           "YXZ",
         );
-        if (!u.fall && (rank === 2 || knock)) Art.motion.stopAtGround(actor, shoulder, 0.048);
+        if (shock) {
+          const a = shock.arms[d < 0 ? 0 : 1];
+          shoulder.rotation.x += 0.35 * a.pitch;
+          shoulder.rotation.z += 0.45 * [a.roll, d * a.flex, a.tilt][rank];
+          fan.rotation.y += a.forearm * 0.57;
+          fan.rotation.z += a.tilt * (0.69 - 0.15 * rank);
+        }
+        if (!u.fall && (rank === 2 || knock || shock)) Art.motion.stopAtGround(actor, shoulder, 0.048);
       }
     }
     // Soften the wing roots when the shoulders land. Rest the six

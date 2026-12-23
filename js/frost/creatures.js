@@ -705,7 +705,7 @@ Art.creature = (() => {
           foot = mount(c, paw, 0, -ankle, 0);
         legs.push({ d, front, high, low, ankle, a, b, c, foot });
       }
-    return ({ unit, t, pre, burst, progress, m, buckle, run, fall, side }) => {
+    return ({ unit, t, pre, burst, progress, wave, m, buckle, run, fall, side }) => {
       const leap = Math.sin(progress * pi),
         gait = unit.walk || 0;
       const h =
@@ -732,6 +732,11 @@ Art.creature = (() => {
         -0.089 * Math.sin(t * 1.61) + 0.317 * m.twist,
         -0.159 * m.side,
       );
+      if (wave) {
+        throat.rotation.y += wave.yaw * 0.58;
+        head.rotation.z += wave.bank;
+        head.rotation.x += wave.nod;
+      }
       const blink = Math.max(0, 1 - Math.abs((t % 4.59) - 3.28) * 13);
       const flinch = clamp(buckle * 0.7 + 0.86 * Math.abs(m.k) + fall);
       for (const eye of lids) {
@@ -745,8 +750,14 @@ Art.creature = (() => {
           d * (0.22 - 0.38 * alert - 0.35 * pre),
           -d * (0.22 + 0.24 * burst + 0.57 * flinch),
         );
+        if (wave) {
+          const j = wave.arms[d < 0 ? 0 : 1];
+          joint.rotation.x -= Math.abs(j.flex) * 0.87;
+          joint.rotation.z -= d * Math.abs(j.tilt) * 0.74;
+        }
       }
       mouth.rotation.x = 0.066 + 0.019 * Math.cos(t * 5.28) + 0.266 * pre + 0.57 * burst + 0.147 * m.k;
+      if (wave) mouth.rotation.x += 0.44 * Math.max(...wave.arms.map((a) => Math.abs(a.wrist)));
       tail.forEach((joint, j) => {
         joint.rotation.set(
           j ? -0.112 + 0.154 * Math.cos(t * 4 + j) : -0.42 + 0.654 * pre + 0.25 * leap,
@@ -761,7 +772,9 @@ Art.creature = (() => {
         const f = front ? 1 : -1;
         const phase = gait + (f * d > 0 ? pi : 0),
           lift = Math.max(0, Math.sin(phase)) * run;
-        const y = h - 0.153 * f * nose + (front ? 0 : -0.026) + side * fall * d * 0.117;
+        const weight = wave?.arms[d < 0 ? 0 : 1];
+        const bend = weight ? Math.abs(front ? weight.pitch : weight.flex) * (front ? 0.164 : 0.07) : 0;
+        const y = h - bend - 0.153 * f * nose + (front ? 0 : -0.026) + side * fall * d * 0.117;
         a.position.y = y;
         a.position.z = (front ? 0.433 : -0.505) + body.position.z;
         const tilt = front ? -0.083 : -0.319;
@@ -818,7 +831,8 @@ Art.creature = (() => {
       step = unit.walk;
       clock = t;
       const side = (unit.reaction?.hit.side ?? 1) < 0 ? -1 : 1;
-      routine({ t, unit, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall });
+      const wave = FrostLimbs.sample(unit);
+      routine({ t, unit, wave, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall });
       footprint.material.opacity = (id === 3 ? 0.52 : 0.817) * (1 - burst * 0.327) * (1 - m.sink);
       Art.plates.pose(actor, unit);
       tackPose?.(t, speed, burst);
@@ -1311,7 +1325,7 @@ Art.creature = (() => {
           foot = mount(b, pincer, d * tibia);
         legs.push({ d, n, femur, tibia, hip, a, b, foot, ram, rod });
       }
-    return ({ unit, t, progress, pre, burst, m, buckle, run, fall, side }) => {
+    return ({ unit, t, progress, pre, burst, wave, m, buckle, run, fall, side }) => {
       const gait = unit.walk || 0,
         drop = progress > 0 ? (1 - progress) ** 2 * 0.379 : 0;
       const y =
@@ -1342,13 +1356,27 @@ Art.creature = (() => {
       head.rotation.y = 0.096 * Math.sin(t * 2.114) + m.twist * 0.542;
       head.rotation.x =
         0.057 * run * Math.cos(gait) - 0.277 * pre + 0.183 * burst + 0.341 * buckle + 0.423 * fall;
-      for (const [d, j] of mandibles)
+      if (wave) {
+        head.rotation.x += wave.nod;
+        head.rotation.y += wave.yaw;
+        chamber.rotation.z += wave.bank;
+        rotor.rotation.y += wave.yaw * 1.47;
+        // Valve and pointer follow the short ring of the brass bell.
+        arm.rotation.z += 0.46 * (wave.arms[0].tilt - wave.arms[1].tilt);
+        valves.position.y -= 0.035 * Math.abs(wave.arms[0].flex + wave.arms[1].flex);
+      }
+      for (const [d, j] of mandibles) {
+        const a = wave?.arms[d < 0 ? 0 : 1];
         j.rotation.y = d * (0.061 + 0.09 * Math.sin(t * 6.94) + 0.645 * pre - 0.237 * burst);
+        if (a) j.rotation.y += d * Math.abs(a.flex) * 0.66 + a.tilt * 0.44;
+      }
       for (const l of legs) {
         const { d, n, hip, a, b, foot, femur, tibia } = l;
         const phase = gait + (d > 0 ? 0 : pi) + pi * n;
         const lift = run * 0.311 * Math.max(0, Math.sin(phase));
-        const h = y - 0.069 * n - pitch * n * 0.44 + d * side * fall * 0.131;
+        const aSide = wave?.arms[d < 0 ? 0 : 1];
+        const compress = aSide ? Math.abs(n > 0 ? aSide.pitch : n < 0 ? aSide.wrist : aSide.flex) * 0.24 : 0;
+        const h = y - compress - 0.069 * n - pitch * n * 0.44 + d * side * fall * 0.131;
         hip.position.set((n ? 0.311 : 0.389) * d, h, n * 0.459);
         hip.rotation.y = -d * (n * 0.734 + 0.271 * run * Math.cos(phase));
         const radius =
@@ -1690,7 +1718,8 @@ Art.creature = (() => {
       }
       feet.push([d, mount(body, foot, 0.203 * d, -0.354, 0.128)]);
       const arm = new Form(),
-        wing = new Form();
+        wing = new Form(),
+        primaries = [];
       arm.sweep(
         navy,
         [
@@ -1742,19 +1771,23 @@ Art.creature = (() => {
         const a = [d * (0.03 + 0.41 * q), 0, 0.074 * q];
         const b = [d * (0.438 + 0.849 * Math.sin(q * 1.385)), -0.186 + 0.162 * q, -0.934 + 0.925 * q * q];
         const spread = [1 - q * 0.56, 0.287, q];
-        tuft(wing, navy, j % 2 ? sky : dusk, a, b, spread, 0.131, 0.411, 0.71);
+        // Each primary pivots at its own socket on the flight bone.
+        // Keep the barbs, quill, gem and gold tip on the same pivot.
+        const feather = new Form();
+        primaries.push({ a, feather, q });
+        tuft(feather, navy, j % 2 ? sky : dusk, a, b, spread, 0.131, 0.411, 0.71);
         const end = b.map((x, i) => x + (x - a[i]) * 0.106);
         const top = b.map((x, i) => a[i] + 0.611 * (x - a[i]));
-        tuft(wing, rim, j % 2 ? snow : white, top, end, spread, 0.084, 0.69, 0.539);
-        wing.sweep(
+        tuft(feather, rim, j % 2 ? snow : white, top, end, spread, 0.084, 0.69, 0.539);
+        feather.sweep(
           j % 2 ? rim : gold,
           [...[a, top, end].map((p, i) => [p[0], p[1] + 0.045 - i * 0.011, p[2], i === 2 ? 0.003 : 0.012])],
           4,
         );
-        if (j % 2 === 0) wing.rock(jewel, b[0], b[1] + 0.043, b[2], 0.046, 0.049, 0.093, 0.03, -d * q, 0);
+        if (j % 2 === 0) feather.rock(jewel, b[0], b[1] + 0.043, b[2], 0.046, 0.049, 0.093, 0.03, -d * q, 0);
         if (j < 9)
           tuft(
-            wing,
+            feather,
             steel,
             rim,
             [a[0], 0.088, a[2]],
@@ -1791,9 +1824,14 @@ Art.creature = (() => {
       wing.rock(jewel, 0, 0.057, 0.034, 0.198, 0.116, 0.207);
       const shoulder = mount(body, arm, d * 0.309, 0.172, -0.042);
       const wrist = mount(shoulder, wing, d * 0.717, 0.064, 0.072);
-      wings.push([d, shoulder, wrist]);
+      const feathers = primaries.map(({ a, feather, q }) => {
+        const pivot = attach(wrist, a[0], a[1], a[2]);
+        mount(pivot, feather, -a[0], -a[1], -a[2]);
+        return { pivot, q };
+      });
+      wings.push([d, shoulder, wrist, feathers]);
     }
-    return ({ t, unit, pre, progress, burst, m, buckle, run, side, fall }) => {
+    return ({ t, unit, pre, progress, burst, wave, m, buckle, run, side, fall }) => {
       const beat = Math.sin(t * 5.663),
         lag = Math.sin(t * 5.663 - 0.728),
         shock = m.k;
@@ -1837,10 +1875,16 @@ Art.creature = (() => {
       );
       for (const [d, j] of feet)
         j.rotation.set(0.148 - 0.534 * pre - 0.591 * burst + 0.1 * lag, d * 0.14, d * (0.128 + 0.194 * pre));
-      for (const [d, upper, lower] of wings) {
+      if (wave) {
+        face.rotation.z += wave.bank;
+        face.rotation.x += wave.nod;
+        face.rotation.y += wave.yaw;
+      }
+      for (const [d, upper, lower, feathers] of wings) {
         const active = hover * (1 - pre) * (1 - burst) * (1 - buckle);
         const fold = 0.917 * buckle + 0.931 * fall;
-        const flick = (d * m.side < 0 ? 0.392 : -0.171) * Math.abs(shock);
+        const response = wave?.arms[d < 0 ? 0 : 1];
+        const flick = (d * m.side < 0 ? 0.392 : -0.171) * Math.abs(shock) * (response ? 0.42 : 1);
         const downstroke = 0.462 * beat * active + 0.771 * pre - 0.843 * burst;
         upper.rotation.set(
           -0.144 + 0.179 * lag * active + shock * 0.114,
@@ -1852,6 +1896,24 @@ Art.creature = (() => {
           d * (0.139 + 0.687 * fold - 0.154 * pre - 0.471 * dive),
           d * (-0.237 + 0.497 * lag * active - 1.087 * fold + 0.096 * pre + 0.29 * burst) + 0.311 * m.side,
         );
+        if (response) {
+          upper.rotation.x += 0.46 * response.pitch;
+          upper.rotation.z += 0.74 * response.roll;
+          lower.rotation.x += 0.59 * response.flex;
+          lower.rotation.y += 0.52 * response.forearm;
+          lower.rotation.z -= d * 0.51 * response.flex;
+        }
+        // Outer primaries lag the joint and splay on the upstroke.
+        for (const { pivot, q } of feathers) {
+          const lift = active * Math.cos(t * 5.663 - 0.881 - 0.71 * q);
+          const drag = (0.257 + 0.743 * q) * (0.134 * lift + 0.086 * burst);
+          const flutter = response ? response.tilt * d * q + response.wrist * (1 - q) : 0;
+          pivot.rotation.set(
+            -drag * (1 - q) - 0.53 * flutter,
+            d * (0.093 * q * drag + (0.5 - q) * (0.065 * lift + 0.21 * Math.abs(flutter))),
+            d * (drag * q + 0.68 * q * flutter),
+          );
+        }
       }
     };
   }

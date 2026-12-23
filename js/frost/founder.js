@@ -776,6 +776,12 @@ Art.founder = (() => {
         0.099 * sin(t * 1.848) - 0.068 * roll + 0.14 * twist,
         0.11 * side - 0.052 * roll,
       );
+      const shock = FrostLimbs.sample(u);
+      if (shock) {
+        skull.rotation.z += shock.bank;
+        skull.rotation.x += shock.nod;
+        skull.rotation.y += shock.yaw;
+      }
       turbine.rotation.z = rpm;
       core.scale.setScalar(2.117 + 0.437 * sin(t * 5.716) + 1.482 * pressure + 1.033 * burst + 0.708 * phase);
       core.material.opacity = (0.692 + 0.119 * sin(t * 9.061) + 0.161 * pressure) * (1 - sink);
@@ -811,6 +817,16 @@ Art.founder = (() => {
         punch.position.y = -0.894 + 0.127 * prep - 0.319 * burst - 0.381 * stroke;
         punch.rotation.y = d * (0.12 * sin(rpm * 1.278) + 1.005 * burst + 0.916 * stroke);
         flank.rotation.z = d * rpm * 0.61;
+        if (shock) {
+          const a = shock.arms[d < 0 ? 0 : 1];
+          const free = 1 - 0.79 * brace;
+          shoulder.rotation.x += a.pitch * free;
+          shoulder.rotation.z += a.roll * free;
+          elbow.rotation.x += a.flex * free;
+          punch.position.y += 0.241 * Math.abs(a.wrist);
+          punch.rotation.y += a.tilt;
+          flank.rotation.z -= a.tilt;
+        }
       }
       for (const { glow, stack, d } of stacks) {
         stack.position.y = 0.377 + pressure * 0.191 - 0.21 * collapse + 0.019 * cos(t * 7.24 + d);
@@ -820,7 +836,7 @@ Art.founder = (() => {
         glow.scale.setScalar(0.834 + 0.761 * prep + 1.331 * burst + 0.481 * power);
       }
       Art.plates.pose(actor, u);
-      if (drop > 0.287 || collapse || k || stroke) bed(0.021 - 3.916 * sink, 0.864 * fall);
+      if (drop > 0.287 || collapse || k || stroke || shock) bed(0.021 - 3.916 * sink, 0.864 * fall);
       for (const { active: l, d, z, anchor, rod } of pins) {
         anchor
           .set(d * 0.557, -0.669, z * 0.457)

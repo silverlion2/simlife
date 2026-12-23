@@ -853,6 +853,7 @@ Art.carapace = (() => {
     const arms = sides.map((d) => crusher(body, d, fine));
     return (u, t, m, brace, bite, fall) => {
       const drive = u.aim?.kind === 2;
+      const wave = FrostLimbs.sample(u);
       for (const { d, elbow, wrist, thumb } of arms) {
         const phase = t * 2.293 + d * 0.972,
           leading = d < 0 ? 0.885 : 1.07;
@@ -876,6 +877,14 @@ Art.carapace = (() => {
           0.39 * bite +
           0.173 * m.k -
           0.277 * fall;
+        if (wave) {
+          const a = wave.arms[d < 0 ? 0 : 1];
+          elbow.rotation.x += a.pitch * 0.71;
+          elbow.rotation.z += a.roll * 0.59;
+          wrist.rotation.x += a.flex * 0.58;
+          wrist.rotation.y += a.forearm;
+          thumb.rotation.x -= Math.abs(a.wrist) * 0.81;
+        }
       }
     };
   }
@@ -1542,13 +1551,24 @@ Art.carapace = (() => {
         0.133 * m.twist,
         -0.14 * m.side,
       );
+      const wave = FrostLimbs.sample(u);
+      if (wave) {
+        neck.rotation.x += wave.nod;
+        neck.rotation.z += wave.bank;
+      }
       lens(t, m, crack, bite, fall);
-      for (const [d, s] of stalks)
+      for (const [d, s] of stalks) {
         s.rotation.set(
           0.176 * run + 0.12 * cos(t * 3.21 + d) + 0.363 * pre,
           0.138 * d * sin(t * 2.18),
           -0.129 * m.side,
         );
+        if (wave) {
+          const a = wave.arms[d < 0 ? 0 : 1];
+          s.rotation.z += a.tilt * 0.89;
+          s.rotation.x -= Math.abs(a.flex) * 0.77;
+        }
+      }
       mortar.rotation.x = -0.126 - 0.521 * pre + 0.169 * bite + 0.573 * fall;
       mortar.position.z = 0.334 - 0.282 * bite;
     };

@@ -702,6 +702,28 @@
       head.rotation.y += m.twist * 0.269;
       head.rotation.x += m.k * 0.091 + m.collapse * 0.37;
       for (const { jointA, s } of wings) jointA.rotation.z += s * (m.k * 0.165 - m.fall * 0.752);
+      const shock = FrostLimbs.sample(e);
+      if (shock) {
+        const free = 1 - 0.77 * Math.min(1, wind + swing);
+        head.rotation.y += shock.yaw;
+        head.rotation.x += shock.nod;
+        clock.rotation.z -= shock.bank * 0.86;
+        for (const { jointA, wheelJoint, s } of wings) {
+          const a = shock.arms[s < 0 ? 0 : 1];
+          jointA.rotation.z += a.roll * 0.81;
+          wheelJoint.rotation.z += a.tilt * 1.56;
+        }
+        for (const { upper, lower, s } of arms) {
+          const a = shock.arms[s < 0 ? 0 : 1];
+          upper.rotation.x += a.pitch * free;
+          upper.rotation.z += a.roll * free;
+          lower.rotation.x += a.flex * free;
+          lower.rotation.z += a.forearm * free;
+        }
+        const a = shock.arms[arms[0].s < 0 ? 0 : 1];
+        weapon.rotation.x += a.wrist * free;
+        weapon.rotation.z += a.tilt * free;
+      }
       Art.plates.pose(actor, e);
       update();
     };

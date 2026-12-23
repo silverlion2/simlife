@@ -479,6 +479,7 @@ Art.grub = (() => {
       pace += ((walk ? 1 : 0) - pace) * (1 - Math.exp(-22.34 * dt));
       prev = step;
       const dmg = Art.motion.sample(actor, u, 1.07);
+      const shock = FrostLimbs.sample(u);
       const { k, side, along, twist, collapse, fall, sink } = dmg;
       const cv = Art.motion.stagger(u);
       const order = D.command(u);
@@ -525,6 +526,11 @@ Art.grub = (() => {
         sin(t * 2.078) * alive * 0.11 + 0.16 * wobble + 0.383 * twist + tilt * fall * 0.159,
         side * 0.35 - tilt * collapse * 1.61,
       );
+      if (shock) {
+        head.rotation.y += shock.yaw;
+        head.rotation.x += shock.nod;
+        head.rotation.z += shock.bank;
+      }
       for (const [i, d] of sides.entries()) {
         const open = 0.061 + sin(t * 4.81) * 0.053 + gather * 0.618 + 0.247 * burst + 0.191 * k;
         jaws[i].rotation.set(
@@ -537,9 +543,16 @@ Art.grub = (() => {
           d * (0.135 * sin(t * 3.883) + 0.287 * gather - 0.781 * collapse),
           d * (0.091 + 0.137 * wobble) + tilt * 0.686 * collapse,
         );
+        if (shock) {
+          const a = shock.arms[d < 0 ? 0 : 1];
+          jaws[i].rotation.y += d * Math.abs(a.pitch) * 0.79;
+          jaws[i].rotation.z += a.forearm;
+          feelers[i].rotation.x += a.flex;
+          feelers[i].rotation.z += a.tilt * 1.23;
+        }
       }
       Art.plates.pose(actor, u);
-      if (gather || cv || k || collapse) contact(0.019 - 0.866 * sink, 0.873 * fall);
+      if (gather || cv || k || collapse || shock) contact(0.019 - 0.866 * sink, 0.873 * fall);
       for (const l of limbs) {
         const { d, j } = l,
           q = back[j * 2];

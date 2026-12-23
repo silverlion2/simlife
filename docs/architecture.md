@@ -471,3 +471,6 @@ FrostArmor owns the victim frame, per-grip strain and bonuses. FrostSweep and Fr
 
 ### Read-only combat history
 FrostJournal samples cumulative totals, held weapon and life against simulation time. It keeps the final sample of adjacent pairs when it reaches forty endpoints, then doubles the interval. A numeric loadout summary captures twelve slots without any item ownership, free text or future claim. The validated save array is written once after settlement and before the end callback. A fresh trace follows each return to port. Older campaigns start with empty history. FrostBattles owns ephemeral selection, comparisons and the pointer or keyboard timeline.
+
+### Joint response
+FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.

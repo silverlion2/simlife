@@ -644,7 +644,7 @@ Art.leviathan = (() => {
       const rear = arm(body, 10.83, 0.841, { side: s, fine, shade: port });
       const target = new T.Vector3(),
         inverse = new T.Quaternion();
-      arms.push((t, p, m, b, u) => {
+      arms.push((t, p, m, b, u, shock) => {
         const wave = sin(t * 1.486 + s * 1.507),
           q = sin(t * 2.108 - 0.72 * s),
           j = sin(t * 1.332 + 0.327 * s);
@@ -681,6 +681,18 @@ Art.leviathan = (() => {
         ];
         // Snap the near-side arm along the exact locked line. All points
         // are transformed back into the moving and recoiling head's space.
+        if (shock) {
+          const a = shock.arms[s < 0 ? 0 : 1];
+          // Excite the free curl before the directed slam overrides
+          // its trajectory. The submerged root stays on the mantle.
+          for (let i = 1; i < curve.length; i++) {
+            const k = i / (curve.length - 1);
+            const swell = sin(pi * k);
+            curve[i][0] += swell * 1.37 * a.roll + 0.74 * k * a.tilt;
+            curve[i][1] += swell * 0.82 * a.pitch - 0.51 * k * a.flex;
+            curve[i][2] -= k * k * 1.14 * a.wrist;
+          }
+        }
         const c = u.cast ?? (u.swing > 0 ? u.fired : null);
         if (c?.id === 5 && s === (sin(c.angle) < 0 ? -1 : 1)) {
           const wind = u.cast ? clamp(1 - c.t / 0.181) : clamp(u.swing / 0.413);
@@ -741,7 +753,12 @@ Art.leviathan = (() => {
       pipes.rotation.x = 0.012 * sin(2.89 * t) + p * 0.021 - m.along * 0.061 - 0.062 * salvo;
       bell(t, u, m, b);
       expression(t, m, p, look, b);
-      for (const sway of arms) sway(t, p, m, b, u);
+      const shock = FrostLimbs.sample(u);
+      if (shock) {
+        body.rotation.z += shock.bank * 0.44;
+        pipes.rotation.x += shock.nod;
+      }
+      for (const sway of arms) sway(t, p, m, b, u, shock);
     };
   }
   // Each fluke is forged around a recessed bronze channel. The links
@@ -1145,6 +1162,16 @@ Art.leviathan = (() => {
         0.356 * sin(yaw) + 0.283 * m.twist,
         0.187 * wave - 0.32 * m.side + s * 0.967 * fall,
       );
+      const shock = FrostLimbs.sample(u);
+      if (shock) {
+        const weight = 1 - 0.83 * clamp(p + b);
+        const a = shock.arms[s < 0 ? 0 : 1],
+          other = shock.arms[s < 0 ? 1 : 0];
+        cuff.rotation.z += (a.roll + other.roll) * weight * 0.84;
+        cuff.rotation.x += (a.pitch + other.pitch) * weight * 0.63;
+        wrist.rotation.z += (a.tilt + other.tilt) * weight * 0.76;
+        wrist.rotation.x += (a.flex + other.flex) * weight * 0.57;
+      }
       const contact = [];
       for (const [x, y, z] of [
         [s * 0.517, -0.943, -0.266],

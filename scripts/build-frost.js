@@ -52,6 +52,7 @@ const files = [
     "model",
     "conditions",
     "armor",
+    "limbs",
     "crates",
     "voyage",
     "trail",

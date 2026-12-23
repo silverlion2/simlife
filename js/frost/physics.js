@@ -4,6 +4,7 @@
 // weapon reactions consume the very same impulse. No RNG or rendering here.
 const FrostPhysics = (() => {
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
+  const limbs = typeof module !== "undefined" ? require("./limbs") : FrostLimbs;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const { sin, cos, hypot, min, max, abs, exp, sqrt } = Math;
   const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
@@ -161,6 +162,7 @@ const FrostPhysics = (() => {
     k.vy = clamp(k.vy + down * drive, -12, 9);
   }
   function decay(e, dt) {
+    limbs.step(e, dt);
     const k = e.flex;
     if (k) {
       if ((k.age += dt) > 0.857) e.flex = null;
@@ -234,6 +236,7 @@ const FrostPhysics = (() => {
     p.material = q.material;
     if (training(g)) g.kinetics.latest = p.material;
     if (!muted && p.source !== "direct") {
+      limbs.strike(e, p);
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
       if (!p.defender) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
@@ -252,7 +255,7 @@ const FrostPhysics = (() => {
   function clear(e) {
     e.knockX = e.knockZ = 0;
     e.scrape = e.bruise = 0;
-    e.grip = e.flex = null;
+    e.grip = e.flex = e.shocks = null;
   }
   // A drill uses the same collision routines as expeditions, with three
   // reusable samples of the port's construction. Half-extents in metres.
@@ -449,6 +452,8 @@ const FrostPhysics = (() => {
               ? "cloth"
               : "plate"
         : hardSurface(g, x, z);
+    limbs.collide(e, a + Math.PI, force, surfaces[material][0], mass);
+    if (other) limbs.collide(other, a, force, surfaces[material][0], profile(g, other)[1]);
     if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
     g.relicCollision?.(e, other, speed);
     if (training(g)) g.kinetics.latest = material;
@@ -896,6 +901,7 @@ const FrostPhysics = (() => {
     respond,
     decay,
     grip,
+    transmit: limbs.strike,
     clear,
     crash,
     travel,

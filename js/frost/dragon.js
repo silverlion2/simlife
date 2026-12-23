@@ -838,6 +838,7 @@ Art.drake = (() => {
       for (const spark of sparks) spark.material.opacity = 0.59 + 0.27 * surge;
       scale.material.emissive.setRGB((enraged ? 0.097 : 0) + hit * 0.226, 0.025 * hit, enraged ? 0.012 : 0);
       web.material.emissive.setRGB((enraged ? 0.23 : 0) + hit * 0.2, 0.074 * surge, 0.116 * surge);
+      const shock = FrostLimbs.sample(unit);
       wings.forEach((w, i) => {
         const s = sides[i];
         w.rotation.set(
@@ -845,7 +846,15 @@ Art.drake = (() => {
           s * (0.135 + 0.127 * Math.cos(phase) + flight * 0.61),
           s * (beat * (studio ? 0.143 : 0.279) + 0.24 * breath - 0.125 * flight - 0.226 * attack),
         );
-        w.userData.bend(Math.sin(phase - 1.7) * (studio ? 0.227 : 0.371) - flight * 0.22);
+        const j = shock?.arms[s < 0 ? 0 : 1];
+        if (j) {
+          w.rotation.x += j.pitch * 0.44;
+          w.rotation.z += j.roll * 0.61;
+          w.rotation.y += j.forearm;
+        }
+        w.userData.bend(
+          Math.sin(phase - 1.7) * (studio ? 0.227 : 0.371) - flight * 0.22 + (j ? j.tilt * s * 0.76 : 0),
+        );
       });
       legs.forEach((leg, i) => {
         const factor = leg.userData.rear;
@@ -866,6 +875,12 @@ Art.drake = (() => {
       neck.rotation.x += m.k * -0.167 + m.collapse * 0.61;
       neck.rotation.y += m.side * 0.147;
       jaw.rotation.x += m.k * 0.36 + m.fall * 0.33;
+      if (shock) {
+        head.rotation.z += shock.bank;
+        neck.rotation.y += shock.yaw;
+        head.rotation.x += shock.nod;
+        jaw.rotation.x += 0.46 * Math.abs(shock.arms[0].flex + shock.arms[1].flex);
+      }
       if (m.fall || m.k)
         for (let i = 0; i < 2; i++) {
           wings[i].rotation.z += sides[i] * (m.k * 0.141 - m.fall * 0.744);

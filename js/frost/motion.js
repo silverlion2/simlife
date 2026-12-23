@@ -63,6 +63,48 @@ Art.motion = (() => {
     const exposed = 0.133 * smooth(u.breach / 0.31);
     return exposed + (1 - exposed) * lift * brace;
   }
+  function follow(arm, a, weight) {
+    arm.upper.rotation.x += a.pitch * weight;
+    arm.upper.rotation.y += a.turn * weight;
+    arm.upper.rotation.z += a.roll * weight;
+    const x = arm.lower.rotation.x;
+    // Add only the available flexion, leaving an authored end pose or
+    // a previously constrained elbow untouched at either joint limit.
+    const room = a.flex > 0 ? -0.048 - x : x + 2.495;
+    arm.lower.rotation.x += Math.sign(a.flex) * Math.min(Math.max(0, room), weight * Math.abs(a.flex));
+    arm.lower.rotation.y += a.forearm * weight;
+    arm.weapon.rotation.x += a.wrist * weight;
+    arm.weapon.rotation.z += a.tilt * weight;
+  }
+  function compliance(u, p, arm, i, bind) {
+    // The active grip, charged shot and shield surface are constraints.
+    // Keep both hands planted through the bind. Pose solvers follow.
+    if (
+      p.pole ||
+      p.bow ||
+      bind?.crossed ||
+      u.change ||
+      u.dash > 0 ||
+      u.castTime > 0 ||
+      (p.boss && (bind || u.wind || u.swing > 0))
+    )
+      return 0;
+    if (i && (u.buckler?.lift > 0 || u.action?.guard || u.action?.recoil || u.action?.press)) return 0;
+    if (!i && (bind || u.cut || u.wind || u.swing > 0 || u.spell || u.action?.held || u.action?.strike))
+      return 0;
+    return arm.hasShield ? 0.59 : 1;
+  }
+  // Ready poses for the great weapons use a final two-link hand solve.
+  // Apply free joint offsets afterwards, before the final contact and
+  // terrain constraints. This also lets the same response drive enemies
+  // whose arms do not use the soldier's ready pose.
+  function transfer(actor, u, arms, p, shock) {
+    if (!shock) return;
+    for (let i = 0; i < 2; i++) {
+      const weight = compliance(u, p, arms[i], i, actor.userData.bind);
+      if (weight) follow(arms[i], shock.arms[i], weight);
+    }
+  }
   function person(actor, u, body, upper, head, legs, arms, p) {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
@@ -100,7 +142,8 @@ Art.motion = (() => {
     }
     if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0))
       rebound(u.grip, body, upper, head, arms, legs, p);
-    if (m === rest && !(u.breach > 0)) return;
+    const shock = FrostLimbs.sample(u);
+    if (m === rest && !(u.breach > 0) && !shock) return;
     const buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
     const { along, side, twist, k, collapse, fall, sink } = m;
     upper.rotation.x += along * 0.214 + buckle * 0.484;
@@ -109,6 +152,11 @@ Art.motion = (() => {
     head.rotation.y += twist * 0.257;
     head.rotation.x += along * 0.235 + buckle * 0.329;
     head.rotation.z = -side * 0.142;
+    if (shock) {
+      head.rotation.x += shock.nod;
+      head.rotation.y += shock.yaw;
+      head.rotation.z += shock.bank;
+    }
     // Moving feet resist a skid before replanting. The far leg can
     // straighten, the near knee folds, shoulders recover before the jaw.
     if (u.flex && !u.fall) {
@@ -137,16 +185,18 @@ Art.motion = (() => {
       const d = j ? 1 : -1,
         { thigh, shin } = legs[j],
         arm = arms[j];
-      if (!p.pole) {
-        arm.upper.rotation.z += d * (k * 0.359 + buckle * 0.18);
-        arm.upper.rotation.x += along * 0.253 + twist * d * 0.298 + buckle * 0.42;
-        arm.lower.rotation.x += k * 0.335 + buckle * 0.43;
-        arm.weapon.rotation.z += d * 0.137 * k;
+      if (!p.pole && (!p.bow || u.fall)) {
+        const weight = shock ? compliance(u, p, arm, j, actor.userData.bind) : 1;
+        const sway = shock ? 0.202 * weight : 1;
+        arm.upper.rotation.z += d * (sway * k * 0.359 + buckle * 0.18);
+        arm.upper.rotation.x += (along * 0.253 + twist * d * 0.298) * sway + buckle * 0.42;
+        arm.lower.rotation.x += sway * k * 0.335 + buckle * 0.43;
+        arm.weapon.rotation.z += sway * d * 0.137 * k;
       }
       thigh.rotation.x -= k * (0.111 + d * 0.113) + buckle * 0.391;
       shin.rotation.x += k * (0.194 + d * 0.153) + buckle * 0.54;
     }
-    if (!u.fall) return;
+    if (!u.fall) return shock;
     const h = u.reaction?.hit;
     const tilt = Math.max(-1, Math.min(1, h?.side ?? 0.22));
     const backwards = (h?.forward ?? -1) <= 0;
@@ -613,5 +663,5 @@ Art.motion = (() => {
     bone.updateWorldMatrix(true, true);
     if (support(parts) < ground) restLimb(bone, parts, ground, 1);
   }
-  return { sample, person, arc, stagger, settle, support, edge, stopAtGround };
+  return { sample, person, transfer, arc, stagger, settle, support, edge, stopAtGround };
 })();

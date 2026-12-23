@@ -2235,6 +2235,7 @@ Art.warrior = (() => {
     if (!hero && !mage && !studio) actor.userData.canBind = true;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
+    p.bow = hero && kit[0].skin === 3;
     const shadowAnchors = FrostDaylight.harness(upper, head, arms, legs);
     const updateMesh = Art.articulate(
       actor,
@@ -2409,7 +2410,7 @@ Art.warrior = (() => {
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
       if (hero && unit.change) Art.measure.change(unit, world, body, upper, head, legs, arms, kit[0].skin);
-      Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
+      const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =
         !!actor.userData.bind?.crossed ||
@@ -2421,6 +2422,7 @@ Art.warrior = (() => {
       if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
       if (boss && !studio) Art.measure.lord(unit, upper, arms[1], p, true);
+      Art.motion.transfer(actor, unit, arms, p, shock);
       cape.userData.fly(
         t,
         run,

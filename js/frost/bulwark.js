@@ -285,6 +285,7 @@ const FrostBulwark = (() => {
     a.age = 0;
     a.back = clamp(speed * 0.776, 0.46, 1.33);
     a.twist = clamp(mark.side + 0.37 * side, -1, 1);
+    P.transmit(e, { point: { ...q, push, speed: 0.652 * speed }, local: 1, yaw: a.twist });
     P.kick(e, push, 0.652 * speed, a.twist * 0.481, -0.07, weight);
     if (drive) {
       g.tally.bashes++;

@@ -75,6 +75,7 @@ const FrostArmor = (() => {
       defender,
       combo,
       direction,
+      facing: angle,
       special,
       sign,
       side,

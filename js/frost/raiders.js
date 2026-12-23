@@ -322,12 +322,18 @@ Art.reefHunter = (() => {
     );
     mount(parent, top);
     const jaw = mount(parent, bottom, 0, -0.175, -0.099);
-    return (t, m, p, b) => {
+    return (t, m, p, b, shock) => {
       jaw.rotation.x =
         (0.198 + 0.099 * sin(t * 3.666) + 0.829 * p + 0.349 * m.k) * (1 - 0.99 * b) + 0.346 * m.fall;
       for (const [i, s] of sides.entries()) {
         wings[i].rotation.z = s * (0.09 * sin(t * 6.179 + s) + p * 0.398 - 0.667 * b - 0.326 * m.fall);
         wings[i].rotation.y = s * (0.231 + 0.097 * cos(t * 4.316 + s) - 0.367 * p + 0.423 * b);
+        if (shock) {
+          const a = shock.arms[s < 0 ? 0 : 1];
+          wings[i].rotation.z += a.roll;
+          wings[i].rotation.y += a.tilt;
+          jaw.rotation.x += 0.39 * Math.abs(a.flex);
+        }
       }
     };
   }
@@ -355,7 +361,13 @@ Art.reefHunter = (() => {
         -0.11 * q + 0.176 * sin(w) + 0.343 * m.twist,
         0.071 * q - 0.213 * m.side + 1.764 * m.fall,
       );
-      move(t, m, p, b);
+      const shock = FrostLimbs.sample(u);
+      if (shock) {
+        head.rotation.z += shock.bank;
+        head.rotation.y += shock.yaw;
+        head.rotation.x += shock.nod;
+      }
+      move(t, m, p, b, shock);
       const pts = [];
       for (let j = 0; j <= 12; j++) {
         const k = j / 12;
@@ -512,7 +524,7 @@ Art.reefHunter = (() => {
       );
     }
     const lower = mount(pincer, d, -0.103 * s, -0.154, 0.32);
-    return (t, p, b, m) => {
+    return (t, p, b, m, shock) => {
       const breathe = sin(2.787 * t + s);
       shoulder.rotation.set(
         -0.066 + 0.116 * breathe - p * 0.821 + 0.452 * b + 0.274 * m.k,
@@ -525,6 +537,14 @@ Art.reefHunter = (() => {
         s * (0.346 + 0.19 * breathe) - m.twist * 0.557,
       );
       lower.rotation.x = 0.234 + 0.223 * sin(t * 4.69 + s * 0.919) + 0.317 * p + 0.184 * m.k - 0.37 * b;
+      if (shock) {
+        const a = shock.arms[s < 0 ? 0 : 1];
+        shoulder.rotation.x += a.pitch;
+        shoulder.rotation.z += a.roll;
+        pincer.rotation.x += a.flex;
+        pincer.rotation.y += a.forearm;
+        lower.rotation.x += 0.711 * Math.abs(a.wrist);
+      }
     };
   }
   function scuttle(o, s, i) {
@@ -845,7 +865,8 @@ Art.reefHunter = (() => {
         eyes[i].rotation.z =
           s * (0.069 * sin(3.197 * t + s) + 0.364 * p - 0.462 * m.collapse) - 0.462 * m.side;
       for (const move of legs) move(u, t, m, p, b, run);
-      for (const move of claws) move(t, p, b, m);
+      const shock = FrostLimbs.sample(u);
+      for (const move of claws) move(t, p, b, m, shock);
       powder(t, m, p, b);
     };
   }

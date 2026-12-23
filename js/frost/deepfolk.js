@@ -361,9 +361,10 @@ Art.deepfolk = (() => {
           body.position.z,
         );
       }
-      Art.motion.person(actor, u, body, upper, head, legs, arms, pose);
+      const shock = Art.motion.person(actor, u, body, upper, head, legs, arms, pose);
+      Art.motion.transfer(actor, u, arms, pose, shock);
       Art.plates.pose(actor, u);
-      if (late) late(u, motion);
+      if (late) late(u, motion, shock);
       if (!u.fall) {
         for (let i = 0; i < 2; i++) {
           const { ankle, shin } = legs[i];

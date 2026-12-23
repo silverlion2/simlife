@@ -161,6 +161,7 @@ const FrostImpact = (() => {
       x: e.x,
       z: e.z,
       angle: direction,
+      facing: aim.facing,
       side,
       forward,
       gap,

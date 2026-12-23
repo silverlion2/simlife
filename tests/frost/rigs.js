@@ -4086,6 +4086,223 @@ async function render() {
     totals.fasteners = { actors: count, samples, sag, restored: remaining };
   }
   testFasteners();
+  function testLimbShock() {
+    let tests = 0,
+      grips = 0,
+      handMax = 0,
+      turnMax = 0,
+      plateMax = 0,
+      staffCorrections = 0,
+      minHeight = Infinity;
+    const make = (part) => {
+      const u = { ...unit };
+      FrostLimbs.strike(u, {
+        local: part,
+        yaw: -part,
+        point: { angle: 0, push: Math.PI, vertical: 0, speed: 1.22, elastic: 0.327, mass: 1 },
+      });
+      return u;
+    };
+    const pose = (actor, u) => {
+      actor.userData.pose(u, 0.488);
+      actor.updateMatrixWorld(true);
+    };
+    const point = (o) => o.getWorldPosition(new T.Vector3());
+    const grab = (o) => [o.parent.parent, o.parent, o].map((j) => j.quaternion.clone());
+    const delta = (a, b) => a.map((q, i) => q.angleTo(b[i]));
+    function check(weapon, shield) {
+      const lower = weapon.parent;
+      const fist = lower.children.find((c) => c !== weapon && Math.abs(c.position.y + 0.428) < 1e-4);
+      ensure(fist && fist.quaternion.angleTo(weapon.quaternion) < 1e-5, "shock moved grip away from hand");
+      const hold = new T.Vector3(0, 0, shield ? Art.craft.gripDepth : 0)
+        .applyQuaternion(weapon.quaternion)
+        .add(fist.position);
+      ensure(hold.distanceTo(weapon.position) < 1e-5, "shock separated fist from hilt");
+      ensure(point(weapon).y > 0.14, "weapon grip below ground");
+      grips++;
+    }
+    for (const kind of [0, 1, 2]) {
+      const enemy = Art.contours.actor(() => Art.warrior(kind, 1, [], false, null, { elite: 0 }));
+      const { hilt, guardPlate } = enemy.userData;
+      const base = { ...unit, kind };
+      pose(enemy, base);
+      const q = grab(hilt);
+      const o = guardPlate && grab(guardPlate);
+      const wrist = point(hilt);
+      for (const sign of [-1, 0, 1]) {
+        const u = { ...make(sign), kind };
+        let last = 0;
+        for (const t of [0, 0.014, 0.032, 0.052, 0.076, 0.092, 0.183, 0.278, 0.56, 0.73]) {
+          FrostLimbs.step(u, t - last);
+          last = t;
+          pose(enemy, u);
+          const a = delta(q, grab(hilt));
+          const height = Art.motion.support(hilt.parent.userData.sole);
+          minHeight = Math.min(minHeight, height);
+          ensure(height >= 0.002, "rim below ground " + [kind, sign, t, height]);
+          const foot = kind === 1 && height < 0.055;
+          if (foot) staffCorrections++;
+          const b = guardPlate && delta(o, grab(guardPlate));
+          const reach = wrist.distanceTo(point(hilt));
+          ensure(
+            a.every((v) => Number.isFinite(v) && v < 0.81),
+            "unsafe joint angle " + [kind, sign, t, a],
+          );
+          if (t === 0 || t === 0.73) ensure(reach < 1e-6, "shock never settled " + [kind, reach]);
+          if (t === 0.014 && sign === -1) {
+            ensure(
+              a[0] > 0.085 && (a[1] < 1e-6 || foot) && a[2] < 1e-6,
+              "wrist moved before shoulder " + [kind, a],
+            );
+            if (b) ensure(Math.max(...b) < 1e-6, "opposite side synced");
+          }
+          if (t === 0.032 && sign === -1)
+            ensure((a[1] > 0.07 || foot) && a[2] < 1e-6, "elbow did not lead wrist " + a);
+          if (t === 0.076 && sign === -1) ensure(a[2] > 0.09, "no hand response " + a);
+          if (t === 0.032 && sign === 1 && b)
+            ensure(b[0] > 0.06 && b[0] > a[0] * 3, "shield shoulder did not react");
+          handMax = Math.max(handMax, reach);
+          turnMax = Math.max(turnMax, ...a);
+          if (b) plateMax = Math.max(plateMax, ...b);
+          check(hilt, false);
+          if (guardPlate) check(guardPlate, true);
+          const repeat = grab(hilt);
+          pose(enemy, u);
+          ensure(
+            delta(repeat, grab(hilt)).every((v) => v < 1e-6),
+            "stale joint",
+          );
+          tests++;
+        }
+      }
+      Art.release(enemy);
+    }
+    ensure(handMax > 0.11 && turnMax > 0.19 && plateMax > 0.09, "missing shock");
+    totals.limbs = { tests, grips, handMax, turnMax, plateMax, staffCorrections, minHeight };
+  }
+  testLimbShock();
+  function testHeldLimbs() {
+    let count = 0,
+      free = 0,
+      locked = 0;
+    for (let id = 0; id < 7; id++) {
+      const s = Frost.initial(213);
+      s.equip[0] = FrostArsenal.styled(s.equip[0], id, 2, 1);
+      const actor = Art.contours.actor(() => Art.warrior(-1, -1, s.equip, false, s.tide));
+      const data = actor.userData;
+      const pose = (u) => {
+        data.pose(u, 0.42);
+        actor.updateMatrixWorld(true);
+        const parts = [data.hilt, data.buckler];
+        return parts.map((weapon) => {
+          const upper = weapon.parent.parent;
+          return [upper, weapon.parent, weapon].map((j) => j.quaternion.clone());
+        });
+      };
+      const same = (a, b) => a.every((q, i) => q.angleTo(b[i]) < 1e-5);
+      for (const active of [false, true]) {
+        const g = new Frost.World(
+          s,
+          () => {},
+          () => 0.45,
+        );
+        ensure(FrostFencing.practice(g, 0, 0), "shield range");
+        g.intro = 0;
+        if (active) {
+          if (id < 3) ensure(FrostFencing.guard(g), "blocking");
+          else if (id !== 3 && id !== 5) g.use(0, g.enemies[0]);
+        }
+        const u = { ...FrostFencing.pose(g) };
+        const ref = pose(u);
+        for (const part of [1, -1]) {
+          u.shocks = null;
+          FrostLimbs.strike(u, {
+            local: part,
+            yaw: -part,
+            point: {
+              angle: 0,
+              push: Math.PI - 0.12,
+              vertical: -0.267,
+              speed: 1.61,
+              elastic: 0.242,
+              mass: 1.32,
+            },
+          });
+          FrostLimbs.step(u, 0.087);
+          const hit = pose(u);
+          const guards = hit.map((a, i) => same(a, ref[i]));
+          if (id === 3 || id === 5) {
+            ensure(guards.every(Boolean), "two-hand support drift " + [id, active, part]);
+            locked += 2;
+          } else if (active && id < 3) {
+            ensure(guards[1], "guard rotated off grip " + [id, active, part]);
+            locked++;
+          } else if (!active) {
+            ensure(!guards[part === 1 ? 1 : 0], "no recoil in free hand " + [id, active, part]);
+            free++;
+          }
+          FrostLimbs.step(u, 1);
+          ensure(
+            pose(u).every((a, i) => same(a, ref[i])),
+            "grip stayed bent " + [id, active, part],
+          );
+          count++;
+        }
+      }
+      Art.release(actor);
+    }
+    totals.heldShocks = { count, locked, free };
+  }
+  testHeldLimbs();
+  function testWildShock() {
+    const changes = [];
+    const models = [
+      ...[1, 2, 3].map((id) => () => Art.creature(id)),
+      ...[0, 1, 2].map((id) => () => Art.carapace(id)),
+      ...[0, 1, 2, 3, 4, 5].map((id) => () => Art.hollow(id)),
+      () => Art.drake(),
+      () => Art.keeper(),
+      ...[0, 1].map((id) => () => Art.reefHunter(id, false, 3)),
+      ...[2, 3, 4].map((id) => () => Art.leviathan(id, false, 3)),
+    ];
+    for (const [i, build] of models.entries()) {
+      const actor = Art.contours.actor(build);
+      const data = actor.userData;
+      const u = { ...unit };
+      const pose = () => {
+        data.pose(u, 0.83);
+        return data.hitSurface.geom.attributes.position.array;
+      };
+      const rest = pose().slice();
+      const changed = (buf) => {
+        let count = 0;
+        for (let j = 0; j < buf.length; j++) {
+          ensure(Number.isFinite(buf[j]), "non-finite shock displacement " + i);
+          if (Math.abs(rest[j] - buf[j]) > 0.004) count++;
+        }
+        return count / rest.length;
+      };
+      FrostLimbs.strike(u, {
+        local: -1,
+        yaw: 1,
+        point: { angle: 0, push: Math.PI - 0.23, vertical: -0.3, speed: 1.481, elastic: 0.257, mass: 1.397 },
+      });
+      ensure(!changed(pose()), "pre-emptive flinch " + i);
+      FrostLimbs.step(u, 0.083);
+      const bent = pose().slice();
+      const amount = changed(bent);
+      ensure(amount > 0.001, "no distinct flinch " + [i, amount]);
+      changes.push(+amount.toFixed(4));
+      const repeat = pose();
+      for (let j = 0; j < repeat.length; j++)
+        ensure(Math.abs(repeat[j] - bent[j]) < 1e-5, "render accumulates shock " + i);
+      FrostLimbs.step(u, 1);
+      ensure(!changed(pose()), "stale flinch " + i);
+      Art.release(actor);
+    }
+    totals.wildShocks = changes;
+  }
+  testWildShock();
   gl.dispose();
   return { frames, totals };
 }
