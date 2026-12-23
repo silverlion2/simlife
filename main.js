@@ -84,6 +84,7 @@ function createWindow() {
   mainWindow.webContents.on('will-navigate', event => event.preventDefault());
 
   const testRenderer = process.env.SIMLIFE_TEST_RENDERER;
+  /** @type {Record<string, string>} */
   const query = testRenderer ? { renderer: testRenderer } : {};
   const file = classic ? 'classic.html' : 'index.html';
   let lastRecovery = 0;
