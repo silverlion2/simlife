@@ -33,6 +33,34 @@ async function lesson({ page, ready, enter, check, save, errors }) {
   await ready();
   assert.equal(await cells.nth(1).textContent(), "89 / 89");
   assert.equal(await cells.nth(3).textContent(), "0 / 0");
+  // Latch the front of the buckler, then use real key events. A single
+  // press between frames must be distinguishable from holding J to auto-attack.
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(() => document.querySelector("#clashTutor span").textContent.includes("盾击"));
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await page.keyboard.down("Shift");
+  try {
+    await page.keyboard.press("j");
+  } finally {
+    await page.keyboard.up("Shift");
+  }
+  await page.waitForFunction(() =>
+    document.querySelectorAll("#drillScore dd")[4]?.textContent.startsWith("1 / "),
+  );
+  assert.equal(await cells.nth(0).textContent(), "0");
+  assert.equal(await cells.nth(2).textContent(), "0 / 0");
+  const hp = Number((await cells.nth(1).textContent()).split(" / ")[0]);
+  assert(hp > 0 && hp < 42, "a single shove only spent durability: " + hp);
+  assert.equal(await cells.nth(4).textContent(), "1 / " + (89 - hp));
+  await check("shield-drive");
+  await enter("$z");
+  await ready();
+  assert.equal(await cells.nth(1).textContent(), "89 / 89");
+  assert.equal(await cells.nth(2).textContent(), "0 / 0");
+  assert.equal(await cells.nth(4).textContent(), "0 / 0");
   await enter("$t", "home");
   await ready();
   await enter("$k", "yard", "practiceMode:7");

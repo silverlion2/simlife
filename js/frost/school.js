@@ -116,7 +116,9 @@ const FrostSchool = (() => {
       const first = FrostBulwark.pressure(g.attributes, D.weapon(s), z);
       hint =
         (first ? "首击削盾 " + Math.min(first, style.hp) + "，弱" + style.weak : "星杖能穿过盾面") +
-        "。疾步绕侧后，武器伤害提高 45%。";
+        (FrostShieldRush.freeHand(D.weapon(s))
+          ? "。贴近后架挡，再点普攻。正面盾击约削 " + FrostShieldRush.strength(g.attributes) + "。"
+          : "。疾步绕侧后，武器伤害提高 45%。");
     } else if (u.mode === 6) {
       heading = FrostThreat.moves[z].name + " · 交锋";
       hint = "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。";
@@ -246,7 +248,7 @@ const FrostSchool = (() => {
     toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
     toggle.setAttribute("aria-pressed", String(g.practice.slow));
   }
-  function guardLesson(g, el) {
+  function guardLesson(g, el, guardKey, key) {
     const e = g.enemies[0],
       a = e?.buckler;
     if (!a) return;
@@ -255,6 +257,7 @@ const FrostSchool = (() => {
     const active = FrostBulwark.ready(e);
     const gap = !FrostBulwark.meet(e, g.h, D.weapon(g.s)) && D.weapon(g.s) !== 4;
     const broken = a.hp <= 0;
+    const pushing = g.art.press?.stroke >= 0;
     el.dataset.beat = broken || gap ? "return" : "bind";
     el.querySelector("i").style.transform = "scaleX(" + a.hp / shield.hp + ")";
     text.textContent = broken
@@ -263,11 +266,19 @@ const FrostSchool = (() => {
         : "已破盾 · 可重练"
       : !active
         ? "盾面已移开"
-        : gap
-          ? "侧翼 · 绕袭 +45%"
-          : D.weapon(g.s) === 4
-            ? "法术可越盾"
-            : shield.name + " · 弱" + shield.weak;
+        : pushing
+          ? "盾击 · 出手"
+          : FrostShieldRush.available(g)
+            ? "点 " + key + " 顶开盾面"
+            : gap
+              ? "侧翼 · 绕袭 +45%"
+              : !g.art.defense &&
+                  FrostShieldRush.freeHand(D.weapon(g.s)) &&
+                  Math.hypot(g.h.x - e.x, g.h.z - e.z) < 1.83
+                ? "盾击 · " + guardKey + " → " + key
+                : D.weapon(g.s) === 4
+                  ? "法术可越盾"
+                  : shield.name + " · 弱" + shield.weak;
   }
   function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格") {
     const drill = $("#drillScore"),
@@ -282,7 +293,7 @@ const FrostSchool = (() => {
     if (lesson || shield || lane) tutor.querySelector("button").hidden = shield;
     if (lane) casterLesson(g, tutor, guardKey, dashKey);
     if (lesson) guide(g, tutor, key);
-    if (shield) guardLesson(g, tutor);
+    if (shield) guardLesson(g, tutor, guardKey, key);
     row.hidden = g.town;
     if (g.town) return;
     const w = D.weapon(g.s),
@@ -291,11 +302,20 @@ const FrostSchool = (() => {
     const flash = a.guard > D.brace - D.perfect;
     const guard = $("#brace"),
       weapon = $("#wind");
-    guard.querySelector("b").textContent = a.guard ? (flash ? "架反" : "架挡") : "架挡";
-    guard.querySelector("span").textContent = a.guard ? "◆" : a.defense > 0 ? a.defense.toFixed(1) : "";
+    const press = FrostShieldRush.available(g),
+      pushing = a.press?.stroke >= 0;
+    guard.querySelector("b").textContent =
+      press || pushing ? "盾击" : a.guard ? (flash ? "架反" : "架挡") : "架挡";
+    guard.querySelector("span").textContent = press
+      ? key
+      : a.guard
+        ? "◆"
+        : a.defense > 0
+          ? a.defense.toFixed(1)
+          : "";
     guard.classList.toggle("active", a.guard > 0);
     guard.classList.toggle("spent", a.defense > 0 && !a.guard);
-    guard.style.setProperty("--hue", flash ? "#fff5c3" : "#89e4ff");
+    guard.style.setProperty("--hue", press || pushing ? "#ffda89" : flash ? "#fff5c3" : "#89e4ff");
     row.style.setProperty("--hue", f.color);
     weapon.querySelector("b").textContent = f.name;
     weapon.querySelector("span").textContent = a.held ? power + "%" : a.wait > 0 ? a.wait.toFixed(1) : "蓄力";
@@ -332,6 +352,7 @@ const FrostSchool = (() => {
         ["盾耐久", a.hp + " / " + FrostBulwark.styles[a.zone].hp],
         ["被挡 / 绕袭", g.tally.blockedByShield + " / " + g.tally.flanks],
         ["破盾 / 趁隙", g.tally.shieldsBroken + " / " + g.tally.counters],
+        ["盾击 / 削盾", g.tally.bashes + " / " + g.tally.bashWear],
       );
     } else if (lesson)
       pairs.splice(1, 4, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns], ["最高一击", r.peak]);

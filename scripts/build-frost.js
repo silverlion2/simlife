@@ -85,6 +85,7 @@ const files = [
     "physics",
     "threat",
     "bulwark",
+    "shieldrush",
     "formation",
     "missiles",
     "fabric",

@@ -356,7 +356,7 @@ FrostFX.contact = (() => {
           z: p.e.z,
           t: 0,
           side: -14,
-          s: p.broken ? "盾裂" : "盾 −" + p.n,
+          s: p.broken ? "盾裂" : (p.source === "shieldDrive" ? "盾击 −" : "盾 −") + p.n,
           c: p.broken ? "#ffdb83" : "#b4eaff",
           title: true,
         });

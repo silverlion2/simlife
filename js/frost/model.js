@@ -203,6 +203,8 @@ const Frost = (() => {
     openings: 0,
     binds: 0,
     blockedByShield: 0,
+    bashes: 0,
+    bashWear: 0,
     shieldsBroken: 0,
     flanks: 0,
     ambushes: 0,
@@ -1314,6 +1316,7 @@ const Frost = (() => {
         melee.interrupt(this);
         this.art.volley.draw = null;
         this.art.guard = 0;
+        this.art.press = null;
       } else if (
         i < 4 &&
         (this.art.held || this.art.assault || this.art.guard > 0 || this.art.released > 0.242)
@@ -2200,6 +2203,8 @@ const Frost = (() => {
         return;
       }
       if (!this.enemies.length && !this.delve) {
+        if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
+        this.art.press = null;
         if (this.practice) return;
         if (this.wreck) {
           wreck.cleared(this);
@@ -2220,6 +2225,7 @@ const Frost = (() => {
       fleet.current(this, dt);
       formation.arrange(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
+      fencing.resolve(this, dt);
       physics.settle(this, dt);
       this.shots = this.shots.filter((p) => {
         if (p.comet) return !this.result && missiles.fly(this, p, dt, previous);

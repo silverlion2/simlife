@@ -507,8 +507,9 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.bashes ? [["盾击 / 削盾", log.bashes + " / " + log.bashWear]] : []),
         ...(log.blockedByShield || log.shieldsBroken
-          ? [["削盾 / 破盾", log.blockedByShield + " / " + log.shieldsBroken]]
+          ? [["被挡 / 破盾", log.blockedByShield + " / " + log.shieldsBroken]]
           : []),
         ...(log.flanks || log.ambushes ? [["绕盾 / 背袭", log.flanks + " / " + log.ambushes]] : []),
         ...(log.stray ? [["引火 / 误伤", log.stray + " / " + log.strayDamage]] : []),

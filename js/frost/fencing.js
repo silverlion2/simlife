@@ -8,6 +8,7 @@ const FrostFencing = (() => {
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const rush = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
   const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
@@ -188,6 +189,7 @@ const FrostFencing = (() => {
     cut: /** @type {ReturnType<typeof melee.start>|null} */ (null),
     valor: cost,
     guard: 0,
+    press: /** @type {ReturnType<typeof rush.mount>} */ (null),
     recoil: 0,
     block: /** @type {ReturnType<typeof bracing>|null} */ (null),
     defense: 0,
@@ -226,6 +228,7 @@ const FrostFencing = (() => {
     melee.interrupt(g);
     a.volley.draw = null;
     a.guard = brace;
+    a.press = rush.mount(g, weapon(g.s));
     a.defense = recovery;
     h.swing = 0;
     h.cast = -1;
@@ -267,6 +270,7 @@ const FrostFencing = (() => {
   }
   const canBlock = (g, origin, source) =>
     g.art.guard > 0 &&
+    !(g.art.press?.stroke >= 0) &&
     origin &&
     (source === "claw" || source === "missile") &&
     Math.cos(angle(g.h, origin) - g.h.angle) >= 0.058;
@@ -278,6 +282,7 @@ const FrostFencing = (() => {
     if (!canBlock(g, origin, source)) return 1;
     const strong = a.guard >= brace - perfect;
     a.guard = 0;
+    a.press = null;
     a.recoil = 0.238;
     g.tally.blocked++;
     fill(g, strong ? 28 : 11);
@@ -357,6 +362,7 @@ const FrostFencing = (() => {
         guard: a.guard / brace,
         recoil: a.recoil / 0.238,
         block: a.block,
+        press: a.press,
         held: a.held,
         weight: amount(g),
         strike: a.released / 0.425,
@@ -497,6 +503,7 @@ const FrostFencing = (() => {
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
     if (!a.recoil) a.block = null;
+    if (!a.guard) a.press = null;
     if (!a.ice) a.barrier = 0;
     if (!g.town) {
       T.step(g, dt);
@@ -697,6 +704,8 @@ const FrostFencing = (() => {
     fill,
     guard,
     incomingGuard,
+    drive: rush.start,
+    resolve: rush.resolve,
     defend,
     wind,
     cancel,

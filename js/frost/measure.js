@@ -80,7 +80,7 @@ Art.measure = (() => {
   // Keep the belt and grip clear in a packed line. The shield rotates
   // around the knuckles. Its offset is applied after the final wrist pose.
   const pitch = new T.Euler();
-  function tucked(arm, upper, f, plate, mage = false) {
+  function tucked(arm, upper, f, plate, mage = false, brace = false) {
     if (f < 0.001) return;
     project(arm, upper, hand, start);
     if (plate) {
@@ -88,8 +88,8 @@ Art.measure = (() => {
       turned.setFromEuler(pitch.set(-0.169, 0.464, -0.117, "YXZ"));
       elbow.set(1.041, -0.611, -1.34);
     } else {
-      next.set(-0.666, mage ? 1.352 : 1.177, mage ? 0.153 : 0.041);
-      normal.set(mage ? -0.169 : -0.264, 1, mage ? -0.035 : 0.065).normalize();
+      next.set(-0.666, mage ? 1.352 : 1.177, mage ? 0.153 : brace ? -0.074 : 0.041);
+      normal.set(mage ? -0.169 : -0.264, 1, mage ? -0.035 : brace ? -0.065 : 0.065).normalize();
       turned.setFromUnitVectors(up, normal);
       turned.multiply(base.setFromAxisAngle(up, mage ? 0.191 : 0.059));
       elbow.set(-1.034, -0.579, -1.31);
@@ -210,5 +210,9 @@ Art.measure = (() => {
     arms[0].weapon.quaternion.copy(inv).multiply(track);
     arms[1].weapon.quaternion.copy(rear).multiply(track);
   }
-  return { ready, sentry };
+  // Clear the front of the plate when the off hand leads a shove.
+  function withdraw(arm, upper, id, blend) {
+    tucked(arm, upper, blend, false, id === 4, true);
+  }
+  return { ready, sentry, withdraw };
 })();

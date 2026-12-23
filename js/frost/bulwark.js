@@ -207,7 +207,8 @@ const FrostBulwark = (() => {
     a.hp -= n;
     const broken = a.hp <= 0;
     if (g.practice && g.practice.started < 0) g.practice.started = g.time;
-    const angle = atan2(e.x - origin.x, e.z - origin.z);
+    const drive = source === "shieldDrive";
+    const angle = drive ? mark.angle : atan2(e.x - origin.x, e.z - origin.z);
     const side = pass ? -pass.hand : combo === 1 ? -1 : 1;
     const force = clamp(0.617 + loss / 174, 0.523, 1.683);
     const hit = {
@@ -241,15 +242,22 @@ const FrostBulwark = (() => {
     q.x = mark.x;
     q.y = mark.y;
     q.z = mark.z;
-    q.normal = e.angle + Math.PI;
-    const push = angle + mark.side * 0.222;
+    q.normal = drive ? angle : e.angle + Math.PI;
+    const push = drive ? angle : angle + mark.side * 0.222;
+    if (drive) {
+      q.push = angle;
+      q.speed = mark.speed;
+    }
     const weight = P.profile(g, e)[1];
     const speed = clamp(q.speed, 0.667, 2.761) / Math.sqrt(weight);
     a.age = 0;
     a.back = clamp(speed * 0.776, 0.46, 1.33);
     a.twist = clamp(mark.side + 0.37 * side, -1, 1);
     P.kick(e, push, 0.652 * speed, a.twist * 0.481, -0.07, weight);
-    if (!school && source !== "stray") {
+    if (drive) {
+      g.tally.bashes++;
+      g.tally.bashWear += n;
+    } else if (!school && source !== "stray") {
       P.grip(g, { ...hit, point: q });
       if (g.art.cut?.id < 3 && source === "blade") g.art.cut.stopped = true;
       g.tally.blockedByShield++;
@@ -270,6 +278,10 @@ const FrostBulwark = (() => {
     } else {
       e.knockX = sin(push) * speed * 0.637;
       e.knockZ = cos(push) * speed * 0.637;
+    }
+    if (drive) {
+      e.knockX = sin(push) * mark.speed;
+      e.knockZ = cos(push) * mark.speed;
     }
     g.emit("shieldHit", { ...hit, point: q });
   }
@@ -331,10 +343,13 @@ const FrostBulwark = (() => {
     hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, 0);
     return -1;
   }
+  function bash(g, e, mark, loss) {
+    hurt(g, e, e.buckler, loss, "shieldDrive", g.h, mark, true, -1, null, 0);
+  }
   function stray(g, e, origin, mark) {
     const i = e.buckler.zone;
     hurt(g, e, e.buckler, [26, 34, 32][i], "stray", origin, mark, false, -1, null, i);
   }
-  return { styles, pressure, create, centre, ready, scale, step, meet, flight, receive, stray, smooth };
+  return { styles, pressure, create, centre, ready, scale, step, meet, flight, receive, stray, bash, smooth };
 })();
 if (typeof module !== "undefined") module.exports = FrostBulwark;

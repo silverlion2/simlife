@@ -3275,6 +3275,124 @@ async function render() {
     totals.carriage = { poses, blade, offhand, sole };
   }
   testCarriage();
+  function testShieldRush() {
+    const held = new T.Vector3();
+    const pieces = (actor, joint) =>
+      actor.userData.hitSurface.parts.filter((part) => {
+        for (let node = part.joint; node; node = node.parent) if (node === joint) return true;
+        return false;
+      });
+    function scan(parts, sign, point) {
+      let far = -Infinity,
+        dist = Infinity;
+      for (const part of parts) {
+        for (let i = 0; i < part.p.length; i += 3) {
+          held.fromArray(part.p, i).applyMatrix4(part.joint.matrixWorld);
+          const { x, y, z } = held;
+          if (y < 0.7 || y > 1.85 || Math.abs(x) > 0.322) continue;
+          far = Math.max(far, sign * z);
+          if (point) dist = Math.min(dist, (x - point.x) ** 2 + (y - point.y) ** 2 + (z - point.z) ** 2);
+        }
+      }
+      return [far, Math.sqrt(dist)];
+    }
+    let poses = 0,
+      blows = 0,
+      overlap = 0,
+      rest = 0,
+      impact = 0,
+      release = 0,
+      boss = 0,
+      rim = 0,
+      weak = "",
+      glitch = "";
+    let free = 5,
+      where = "",
+      minY = 10;
+    for (const id of [0, 1, 2, 4])
+      for (const skin of [0, 1, 2]) {
+        const s = Frost.initial(1);
+        s.equip = s.equip.map((q, i) => FrostArsenal.styled(q, i === 0 ? id : i === 9 ? skin : 0, 2));
+        s.wins = [1, 1, 1];
+        const actor = Art.contours.actor(() =>
+          Art.warrior(-1, -1, s.equip, false, s.tide, { regalia: s.bastion }),
+        );
+        const parts = pieces(actor, actor.userData.buckler),
+          weapon = pieces(actor, actor.userData.hilt);
+        for (const zone of [0, 1, 2]) {
+          const foe = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite: 0 }));
+          const plate = pieces(foe, foe.userData.guardPlate);
+          for (const d of [0.424, 0.83, 1.088]) {
+            let mark = null;
+            const g = new Frost.World(
+              s,
+              (k, p) => {
+                if (k === "shieldHit") mark = p.point;
+              },
+              () => 0.53,
+            );
+            FrostFencing.practice(g, zone, 7);
+            g.intro = 0;
+            Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+            const e = g.enemies[0];
+            Object.assign(e, { x: 0, z: d + FrostBulwark.centre(e).z, angle: Math.PI });
+            FrostFencing.guard(g, e);
+
+            for (let j = 0; j <= 27; j++) {
+              if (j === 10) ensure(FrostFencing.drive(g), "missing drive");
+              g.step(1 / 72);
+              actor.userData.pose(FrostFencing.pose(g), g.time, g);
+              actor.updateMatrixWorld(true);
+              foe.userData.pose(e, g.time, g);
+              foe.updateMatrixWorld(true);
+              const [f, here] = scan(parts, 1, mark),
+                [t, there] = scan(plate, -1, mark);
+              const depth = f + t;
+              if (g.art.press || g.art.block?.press) {
+                let front = -99;
+                for (const part of weapon)
+                  for (let i = 0; i < part.p.length; i += 3) {
+                    held.fromArray(part.p, i).applyMatrix4(part.joint.matrixWorld);
+                    if (held.y > 0.88 && held.y < 2.11) front = Math.max(front, held.z);
+                    minY = Math.min(minY, held.y);
+                  }
+                if (-t - front < free) {
+                  free = -t - front;
+                  where = [id, skin, zone, d, j].join("/");
+                }
+              }
+              poses++;
+              if (depth > overlap) {
+                overlap = depth;
+                weak = [id, skin, zone, d, j].join("/");
+              }
+              if (j >= 7 && j < 10) rest = Math.max(rest, depth);
+              if (g.tally.bashes && g.art.recoil > 0.237) {
+                blows++;
+                if (Math.abs(depth) > impact) {
+                  impact = Math.abs(depth);
+                  glitch = [id, skin, zone, d, j, depth].join("/");
+                }
+                boss = Math.max(boss, here);
+                rim = Math.max(rim, there);
+              }
+              if (g.tally.bashes && g.art.recoil <= 0.237) release = Math.max(release, depth);
+            }
+          }
+          Art.release(foe);
+        }
+        Art.release(actor);
+      }
+    ensure(poses === 3024 && blows === 108, "missing shield drives");
+    ensure(free > 0.062 && minY > 0.157, "crowded main hand " + [free, where, minY]);
+    ensure(
+      overlap < 0.018 && rest < 0.017 && impact < 0.021 && release === 0,
+      "shield overlap " + [overlap, rest, impact, release, weak, glitch],
+    );
+    ensure(boss < 0.057 && rim < 0.148, "boss outside the contact area " + [boss, rim]);
+    totals.rush = { poses, blows, free, minY, overlap, impact, boss, rim };
+  }
+  testShieldRush();
   function testCoverage() {
     const prior = Art.software,
       quality = Art.detail;

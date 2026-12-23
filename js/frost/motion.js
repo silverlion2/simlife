@@ -85,7 +85,8 @@ Art.motion = (() => {
     if (u.action && !u.fall) {
       const a = u.action;
       if (a.block && a.recoil > 0) receive(a, body, upper, head, legs, arms);
-      if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil)) braceShield(a, upper, arms[1]);
+      if (a.press || a.block?.press) pressShield(a, body, upper, head, legs, arms);
+      else if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil)) braceShield(a, upper, arms[1]);
     }
     if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0))
       rebound(u.grip, body, upper, head, arms, legs, p);
@@ -431,6 +432,55 @@ Art.motion = (() => {
     wRest = new Quaternion();
   const fromHand = new Quaternion(),
     handAngle = new Art.T.Euler();
+  const plateInverse = new Quaternion();
+  // Opposed shields have a contact point in the fighter's local frame.
+  // Move the weight onto the lead leg first and keep both the elbow and
+  // the boss in world space as the ribs turn past the grip.
+  function pressShield(a, body, upper, head, legs, arms) {
+    const r = a.press,
+      b = a.block;
+    const s = r?.front || b.press;
+    const off = arms[1];
+    const t = r ? r.stroke : (1 - a.recoil) * 0.238;
+    const held = r ? 1 : smooth(a.recoil * 1.84);
+    const sink = r ? smooth(r.age / 0.039) : 1;
+    const wind = r && t >= 0 ? smooth(t / 0.042) * (1 - smooth((t - 0.047) / 0.047)) : 0;
+    const drive = r ? (t >= 0 ? smooth((t - 0.043) / 0.061) : 0) : 1 - smooth(t / 0.127);
+    const k = r ? 0 : b.load * Math.exp(-17 * t) * Math.sin(53 * t);
+    const yaw = r ? 0 : b.angle * held * 0.34;
+    const side = r ? 0 : b.side;
+    const forward = 0.049 * sink - 0.085 * wind + 0.137 * drive;
+    body.position.z += held * forward;
+    body.position.y -= held * (0.045 * sink + 0.036 * wind + 0.041 * drive);
+    upper.rotation.x += held * (0.041 + 0.115 * drive - 0.132 * wind);
+    upper.rotation.y += held * (0.124 + 0.188 * wind - 0.222 * drive);
+    head.rotation.x -= held * (0.07 + 0.053 * drive);
+    legs[1].thigh.rotation.x -= held * (0.133 * sink + 0.129 * drive);
+    legs[1].shin.rotation.x += held * (0.234 * sink + 0.184 * drive);
+    legs[0].shin.rotation.x += held * 0.103 * wind;
+    Art.measure.withdraw(arms[0], upper, a.id, held);
+    handAngle.set(
+      -0.062 + 0.096 * k,
+      yaw - 0.254 * k * side - 0.396 * s.fold,
+      0.031 - 0.104 * k * side,
+      "YXZ",
+    );
+    orient.setFromEuler(handAngle);
+    plateInverse.copy(body.quaternion).invert();
+    const at = s.z - 0.119 * k - s.back;
+    bracePoint.set(s.x + 0.4 * s.fold + 0.053 * (1 - sink), s.y - 0.055 * wind + 0.023 * k, at);
+    bracePoint.sub(leftGuide.set(0, 0, Art.craft.gripDepth + s.cap).applyQuaternion(orient));
+    bracePoint.sub(body.position).applyQuaternion(plateInverse);
+    orient.premultiply(plateInverse);
+    uRest.copy(off.upper.quaternion);
+    lRest.copy(off.lower.quaternion);
+    wRest.copy(off.weapon.quaternion);
+    Art.longarms.grasp(off, upper, bracePoint, leftGuide.set(0.81, -0.694, -0.484), heldAt, fromHand);
+    off.weapon.quaternion.copy(fromHand).multiply(orient);
+    off.upper.quaternion.slerp(uRest, 1 - held);
+    off.lower.quaternion.slerp(lRest, 1 - held);
+    off.weapon.quaternion.slerp(wRest, 1 - held);
+  }
   // The guard must fit *between* the two bodies, including the boss
   // and the grip on its underside. Solve the elbow rather than scaling
   // the arm. Socket ornaments and alternate rims stay on that mount.
