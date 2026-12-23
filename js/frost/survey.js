@@ -594,7 +594,7 @@ Art.survey = (() => {
           { gl, scene } = v;
         const size = gl.getDrawingBufferSize(new T.Vector2());
         const key = d.frameKey + "/" + size.x + "x" + size.y;
-        const moving = [d.life, ...d.docks.userData.mills.values()];
+        const moving = d.moving ?? [d.life, ...d.docks.userData.mills.values()];
         const lights = scene.children.filter((o) => o.isLight);
         const oldTarget = gl.getRenderTarget(),
           clear = gl.autoClear,
@@ -603,7 +603,10 @@ Art.survey = (() => {
         const visible = moving.filter((o) => o.visible);
         try {
           if (cache.key !== key) {
-            buffer.samples = Math.min(v.quality === "fast" ? 2 : 4, gl.capabilities.maxSamples);
+            buffer.samples = Math.min(
+              v.quality === "fast" ? (d.moving ? 0 : 2) : 4,
+              gl.capabilities.maxSamples,
+            );
             buffer.setSize(size.x, size.y);
             for (const obj of visible) obj.visible = false;
             gl.setRenderTarget(buffer);
@@ -624,6 +627,7 @@ Art.survey = (() => {
           gl.autoClear = clear;
           scene.background = sky;
           camera.layers.mask = mask;
+          for (const o of moving) o.traverse((obj) => obj.layers.disable(8));
           for (const lamp of lights) lamp.layers.disable(8);
           for (const obj of visible) obj.visible = true;
         }
@@ -680,6 +684,7 @@ Art.survey = (() => {
     focus,
     marks,
     paint,
+    scenery,
     tones,
   };
 })();

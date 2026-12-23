@@ -940,3 +940,23 @@
     padding: 0;
   }
 }
+#southHud .sq-trek {
+  color: var(--sq-green);
+  border-color: #579582;
+}
+@media (max-width: 1080px) {
+  #southHud .sq-top {
+    gap: 6px;
+  }
+  #southHud .sq-stock {
+    gap: 8px;
+    padding: 0 7px;
+  }
+  #southHud .sq-leave,
+  #southHud .sq-trek {
+    padding: 4px 7px;
+  }
+  .street-help:has(#streetQuay:not([hidden])) > span:nth-child(3) {
+    display: none;
+  }
+}

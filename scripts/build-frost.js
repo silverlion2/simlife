@@ -95,6 +95,7 @@ const files = [
     "citizens",
     "procession",
     "survey",
+    "quaywalk",
     "quayside",
     "south",
     "effects",

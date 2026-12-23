@@ -1136,7 +1136,7 @@
       button.innerHTML = original;
     }
   }
-  function southPlan() {
+  function southPlan(at = -1) {
     if (!game.town || screen || view.south || view.stroll || view.frozen) return;
     const original = view.build;
     buildMode(true);
@@ -1149,7 +1149,15 @@
       chime,
       save,
       snap: photograph,
-      leave: (destination) => {
+      initialLot: at,
+      leave: (destination, viewingLot) => {
+        if (destination === "walk") {
+          buildMode(true);
+          street.start(view);
+          street.quay(view, viewingLot);
+          last = performance.now();
+          return;
+        }
         buildMode(destination ? false : original);
         if (destination) show(destination);
       },
@@ -1342,6 +1350,11 @@
       last = performance.now();
       return;
     }
+    if (cmd === "quay") {
+      clearInput();
+      if (!street.quay(view)) say("先在城内按 F6 开辟南堤街区");
+      return;
+    }
     if (cmd === "watch") {
       clearInput();
       if (!street.watch(view)) say("开市后在城政厅设立巡务署");
@@ -1371,6 +1384,11 @@
     if (!p) {
       say("靠近后面向街坊、送货车或建筑　·　按 G 拜访下一位街坊");
       return;
+    }
+    if (p.quay != null) {
+      clearInput();
+      street.stop(view);
+      return southPlan(p.quay);
     }
     if (p.gate) return show("gates");
     if (p.ship) return show("atlas");
@@ -2756,6 +2774,7 @@
           KeyR: "landmark",
           KeyG: "meet",
           KeyJ: "watch",
+          F6: "quay",
           KeyL: "sky",
           KeyF: "snap",
           KeyH: "hide",

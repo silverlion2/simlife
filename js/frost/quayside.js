@@ -84,6 +84,7 @@ const FrostQuayside = (() => {
       <div class="sq-stock">${g.s.stock.map((n, i) => (i === 3 ? "" : money(d, i, gap(n), q.payment[i] > n))).join("")}</div>
       <div class="sq-day" title="横版小队每胜五场推进一天">${time}</div>
       <div class="sq-manpower" title="街区人口 · 在岗人数 / 可用劳力">人口 <b>${occupants(d)}</b>　派工 <b class="${w.vacancies ? "short" : ""}">${w.workers - w.left}/${w.workers}</b></div>
+      ${c.south ? btn("walk", "步行巡城 " + key("J"), "sq-trek", "从当前地块步行巡城 (J)") : ""}
       ${btn("exit", "返回霜港 " + key("F6"), "sq-leave", "返回霜港 (F6)")}`;
   }
   function tools(d) {
@@ -389,6 +390,7 @@ const FrostQuayside = (() => {
       ["Ctrl+Z / Y", "撤销 / 重做"],
       ["Tab · G · X", "图层 · 网格 · 遮挡处理"],
       ["L · H · F", "光照 · 隐藏界面 · 原图"],
+      ["J · 到街上", "选中楼房后从临街侧步行巡城"],
       ["Enter · F6", "确认施工 · 离开南堤"],
     ]
       .map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`)

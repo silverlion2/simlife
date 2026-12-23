@@ -61,6 +61,11 @@ async function south({ page, ready, press, save, errors, check, dir }) {
     // Only observe the world projection to turn a named lot into a screen
     // point. All edits, confirmations and travel use real desktop input.
     await page.evaluate(() => {
+      const visit = FrostPromenade.draw;
+      FrostPromenade.draw = (view, dt) => {
+        visit(view, dt);
+        window.walkScene = view.stroll;
+      };
       const draw = FrostSouth.draw;
       FrostSouth.draw = (view, dt) => {
         window.currentProjection = (at) => {
@@ -187,7 +192,25 @@ async function south({ page, ready, press, save, errors, check, dir }) {
   assert.equal(await page.locator("#southHud").isVisible(), false);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: path.join(dir, "south-view.png") });
-  await run("$h", "$F6");
+  await run("$h", "$j");
+  await page.locator("#strollAct").waitFor();
+  await check("south-bridge");
+  assert.match(await page.innerText("#strollAct"), /南堤桥门/);
+  // Sample the walkability data of the visible, player-built street.
+  const traversal = await page.evaluate(() => {
+    const w = window.walkScene,
+      p = { x: 0, z: 24 };
+    FrostFootways.move(w.grid, p, 0, 32);
+    return [p.z, w.interest?.quay, w.quay.net.sites.length];
+  });
+  assert(Math.abs(traversal[0] - 56) < 0.01, "missing bridge or a blocked gate");
+  assert.equal(traversal[1], B.gate);
+  assert.equal(traversal[2], advanced.civic.south.tiles.filter((t) => t.k).length);
+  await press("e");
+  await sq("goods").waitFor();
+  assert.match(await page.innerText("#southHud"), /桥头街/);
+  await screen("at-gate");
+  await run("$F6");
   await ready();
   assert(await page.locator("#southPlan").isVisible());
   await page.locator('[data-act="cancelBuild"]').click();

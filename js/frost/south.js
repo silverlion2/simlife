@@ -245,7 +245,7 @@ const FrostSouth = (() => {
   function done(d) {
     const { api, destination } = d;
     stop(d.view);
-    api.leave(destination);
+    api.leave(destination, d.arrival);
   }
   function undo(d, back) {
     const take = back ? d.history : d.futureOps,
@@ -342,6 +342,13 @@ const FrostSouth = (() => {
         return back(d);
       case "exit":
         return requestExit(d);
+      case "walk":
+        if (!d.view.game.s.civic.south) {
+          d.api.say("确认施工后可以步行入城");
+          return;
+        }
+        d.arrival = d.selected >= 0 ? d.selected : B.gate;
+        return requestExit(d, "walk");
       case "office":
         return requestExit(d, "civic");
       case "dismiss":
@@ -525,6 +532,7 @@ const FrostSouth = (() => {
     }
     const commands = {
       F6: "exit",
+      KeyJ: "walk",
       Escape: "back",
       F1: "help",
       Enter: "confirm",
@@ -620,6 +628,7 @@ const FrostSouth = (() => {
       }
     };
     update(d, true);
+    if (B.land(api.initialLot)) select(d, api.initialLot, true);
   }
   function stop(v) {
     const d = v.south;
