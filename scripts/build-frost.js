@@ -43,6 +43,7 @@ const files = [
     "insignia",
     "archer",
     "glance",
+    "haft",
     "polearms",
     "invocation",
     "brocade",

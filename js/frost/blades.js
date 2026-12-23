@@ -542,9 +542,6 @@ FrostFX.blades = (() => {
     });
     v.sparks(p, gold, 7);
   }
-  // A time strip sampled in actor space. The head follows the same wrist
-  // and blade as the skeletal pose, including a left-handed return cut.
-  // Older samples retreat along the edge and lose incandescence.
   // Keep the wake on the posed steel even where a close parry or
   // shoulder strike changes its arc. Store world positions so running
   // cannot drag the old trail forward with the next step.
@@ -552,6 +549,8 @@ FrostFX.blades = (() => {
     const { T } = Art;
     const { position, color } = mesh.geometry.attributes;
     const history = [];
+    const contact = Art.longarms.edgePoint(new T.Vector3(), cut);
+    const extent = contact.length() / profile[profile.length - 1][0];
     const root = new T.Vector3(),
       axis = new T.Vector3();
     function record(t) {
@@ -563,7 +562,7 @@ FrostFX.blades = (() => {
         history.length >= 32 ? history.shift() : { origin: new T.Vector3(), edge: new T.Vector3(), t: 0 };
       point.t = t;
       point.origin.setFromMatrixPosition(hilt.matrixWorld);
-      point.edge.set(0, 1, 0).transformDirection(hilt.matrixWorld);
+      point.edge.copy(contact).transformDirection(hilt.matrixWorld);
       history.push(point);
     }
     record(0);
@@ -590,7 +589,7 @@ FrostFX.blades = (() => {
         const fade = fading * (0.066 + 0.934 * t) * Math.min(1, t * 6) * Math.min(1, (age - start) * 47);
         for (let k = 0; k < profile.length; k++) {
           const id = j * profile.length + k;
-          const length = profile[k][0] * 1.445;
+          const length = profile[k][0] * extent;
           position.setXYZ(
             id,
             root.x + axis.x * length,
@@ -627,7 +626,7 @@ FrostFX.blades = (() => {
     sweep.band(rows, silk, () => [0, 0, 0]);
     const mesh = sweep.mesh();
     mesh.frustumCulled = false;
-    if (cut.id === 0 && !cut.wide && v.hero?.userData.hilt) {
+    if (cut.id <= 2 && !cut.wide && v.hero?.userData.hilt) {
       return steelTrace(v, cut, mesh, rows, silk, cut.wind - cut.half, cut.wind + cut.half);
     }
     mesh.rotation.y = cut.angle;
@@ -667,7 +666,7 @@ FrostFX.blades = (() => {
         return tipSpark(v, p);
       case "backswing":
         if (p.crossing) return;
-        if (p.id === 0) FrostFX.surface.windup(v, p);
+        if (p.id <= 2) FrostFX.surface.windup(v, p);
         return p.parts ? technique(v, p) : slash(v, p);
       case "drawSteel":
         return wind(v, p);

@@ -287,7 +287,9 @@ FrostFX.surface = (() => {
     const joint = FrostArmor.gone(e, p.local) ? null : Art.plates.position(view, p);
     const target = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
     const spot = find(actor, target, null, false, true);
-    if (spot) Art.glance.plan(g, cut, at, actor, p, spot);
+    if (!spot) return;
+    if (cut.id === 0) Art.glance.plan(g, cut, at, actor, p, spot);
+    else Art.longarms.lead(g, cut, at, actor, spot);
   }
   function resolve(view, p) {
     const q = p.point;
@@ -304,7 +306,10 @@ FrostFX.surface = (() => {
       aim,
       null,
       true,
-      p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw"),
+      // The pin can already have failed in simulation. The armour is
+      // still attached on this frame, so hit its visible face first.
+      (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
+        (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
     );
     if (!spot) return aim;
     attach(view, p, q, actor, spot);

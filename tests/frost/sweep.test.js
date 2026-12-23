@@ -342,6 +342,7 @@ test("a forehand prepares for the first crossed unshielded target, leaving a due
   assert.equal(M.anticipate(g, { ...cut, sign: -1 }).e, a);
   b.x = 0;
   assert.equal(M.anticipate(g, cut).e, a);
-  for (const extra of [{ id: 1 }, { fixture: {} }, { wide: true }, { crossing: {} }])
+  for (const id of [1, 2]) assert.equal(M.anticipate(g, { ...M.timeline(id, 0), angle: 0 }).e, a);
+  for (const extra of [{ id: 3 }, { id: 6 }, { fixture: {} }, { wide: true }, { crossing: {} }])
     assert.equal(M.anticipate(g, { ...cut, ...extra }), null);
 });

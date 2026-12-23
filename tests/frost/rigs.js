@@ -1814,7 +1814,7 @@ async function render() {
   // Exercise rendered triangles, independent of the solver's simplified
   // blade and its grid. Omit glow and the sword itself, including its
   // guard. Include the wearer's plate, shoulders, hood and gauntlets.
-  function exerciseSword() {
+  function exerciseEdge(id) {
     const vec = () => new T.Vector3();
     let view, landed;
     const g = new Frost.World(
@@ -1829,7 +1829,7 @@ async function render() {
       () => 0.594,
     );
     g.s.wins[0] = g.s.wins[1] = 1;
-    FrostArsenal.refit(g, 0, 0, 3);
+    FrostArsenal.refit(g, 0, id, 3);
     const hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
     const enemy = Art.contours.actor(() => Art.warrior(0, 1, [], false, null, { elite: 0 }));
     const { hilt } = hero.userData;
@@ -1854,7 +1854,7 @@ async function render() {
       inv = new T.Matrix4();
     const worldBox = new T.Box3(),
       rayBox = new T.Box3();
-    function check(from, to, body) {
+    function check(from, to, body, first = 0.25, last = 1.92) {
       const { actor, pos, indices, groups } = body;
       inv.copy(actor.matrixWorld).invert();
       ray.origin.copy(from).applyMatrix4(inv);
@@ -1870,7 +1870,7 @@ async function render() {
           c.fromBufferAttribute(pos, indices[i + 2]);
           if (!ray.intersectTriangle(a, b, c, false, point)) continue;
           const t = ray.origin.distanceTo(point) * scale;
-          if (t >= 0.25 && t <= 1.92) return t;
+          if (t >= first && t <= last) return t;
         }
       }
       return 0;
@@ -1879,6 +1879,9 @@ async function render() {
       contacts = 0,
       approaches = 0,
       traces = 0;
+    const end = vec(),
+      back = vec(),
+      expected = vec();
     const base = vec(),
       tip = vec(),
       diff = vec(),
@@ -1886,7 +1889,9 @@ async function render() {
       rot = new T.Quaternion(),
       prev = new T.Quaternion();
     for (const combo of [0, 1, 2])
-      for (const dist of [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949]) {
+      for (const dist of id
+        ? [1.183, 1.425, 1.792, 2.351, 2.84, 2.949]
+        : [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949]) {
         ensure(FrostFencing.practice(g, 1, 0, !!g.practice), "training");
         const e = g.enemies[0],
           h = g.h;
@@ -1919,10 +1924,12 @@ async function render() {
           approaches++;
           continue;
         }
-        ensure(trail, "missing sword trail " + [combo, dist]);
+        ensure(trail, "missing edge trail " + [id, combo, dist]);
+        if (!id) expected.set(0, 1.92, 0);
+        else expected.set((combo === 1 ? -1 : 1) * (id === 2 ? 0.576 : 0.571), id === 2 ? 1.285 : 1.327, 0);
         hilt.getWorldQuaternion(prev);
-        for (let i = 0; i < 62; i++) {
-          g.step(1 / 120);
+        for (let i = 0; i < 80; i++) {
+          g.step(id ? 1 / 90 : 1 / 120);
           const cut = g.art.cut;
           if (!cut) break;
           enemy.userData.pose(e, cut.age, g);
@@ -1930,14 +1937,28 @@ async function render() {
           hero.updateMatrixWorld(true);
           enemy.updateMatrixWorld(true);
           base.setFromMatrixPosition(hilt.matrixWorld);
-          hilt.localToWorld(tip.set(0, 1.92, 0));
+          hilt.localToWorld(tip.copy(expected));
           hilt.getWorldQuaternion(rot);
           const u = cut.age - (cut.bite?.at ?? cut.wind);
-          const label = [combo, dist, u];
+          const label = [id, combo, dist, u];
           ensure(rot.angleTo(prev) < 0.85, "blade twist " + label);
           prev.copy(rot);
           for (const body of bodies) {
-            const depth = check(base, tip, body);
+            let depth;
+            if (id) {
+              const length = id === 1 ? 1.87 : 1.53;
+              hilt.localToWorld(end.set(0, length, 0));
+              hilt.localToWorld(back.set(-expected.x, expected.y, 0));
+              depth =
+                check(base, end, body, 0.25, length) ||
+                check(
+                  back,
+                  tip,
+                  body,
+                  0.012,
+                  2 * Math.abs(expected.x) - (body.actor === hero ? 0.003 : 0.04),
+                );
+            } else depth = check(base, tip, body);
             ensure(
               !depth,
               "blade crossed " + (body.actor === hero ? "self" : "target") + " at " + depth + " for " + label,
@@ -1956,7 +1977,9 @@ async function render() {
             ensure(spot, "missing blade contact " + label);
             hilt.worldToLocal(diff.copy(spot.world));
             ensure(
-              Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
+              id
+                ? diff.distanceTo(expected) < 0.008
+                : Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
               "edge missed " + label + " " + diff.toArray(),
             );
             contacts++;
@@ -1969,14 +1992,14 @@ async function render() {
         for (const f of view.fx) Art.release(f.o);
       }
     ensure(
-      contacts === 18 && approaches === 3 && traces > 150,
+      contacts === (id ? 15 : 18) && approaches === 3 && traces > 150,
       "incomplete arc coverage " + [contacts, approaches, traces],
     );
-    totals.swords = { contacts, approaches, traces, poses };
+    totals[["swords", "axes", "hammers"][id]] = { contacts, approaches, traces, poses };
     Art.release(hero);
     Art.release(enemy);
   }
-  exerciseSword();
+  for (const id of [0, 1, 2]) exerciseEdge(id);
   function testSparkTracks() {
     const cam = new T.PerspectiveCamera();
     cam.position.set(-2, 3, 6);

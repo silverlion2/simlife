@@ -480,3 +480,6 @@ FrostMelee.anticipate reuses the sweep intervals without committing any targets.
 
 ### Material response of filings
 FrostSparks uses the material at the strike to redirect the spray. Its bounded piecewise trajectory combines drag and gravity with the existing obstacle sweep and paving lookup. A landing can occur on a crate top. Each trail samples the same flight twice, so its tail cannot cross a bounce. The first few hot contacts reuse the tread batch for ground reflections, ripples and steam. Expiry and rendering never call combat RNG.
+
+### Tools with offset heads
+Art.haft uses the grip-to-face distance and the reach of the arm to define a cone of attainable shaft directions. It ranks grip positions and twists by clearance of both the knight's armour and the visible defence. It reuses the corner cloud and triangle checks in Art.glance. The grasp, edge and live trail share one tool-space position. Corrections stay in presentation caches and leave damage timing, attack decisions and game randomness unchanged. Guarded, wide and obstructed sweeps retain their existing constraints.

@@ -15,17 +15,7 @@ Art.glance = (() => {
   const matrix = new T.Matrix4();
   const center = vec(),
     local = vec();
-  function capture(g, actor, p, spot, preview = false) {
-    const cut = g.art?.cut;
-    if (
-      p.defender ||
-      p.source !== "blade" ||
-      p.block ||
-      cut?.id !== 0 ||
-      (!preview && cut.bite?.point !== p.point)
-    )
-      return null;
-    const angle = cut.angle;
+  function cloud(actor, spot, angle) {
     const v = actor.userData.hitSurface.geom.attributes;
     const data = v.position.array;
     if (++tag > 65535) {
@@ -59,6 +49,20 @@ Art.glance = (() => {
       work[count++] = y;
       work[count++] = z;
     }
+    return { actor, cloud: work.slice(0, count), pick: matrix.clone().invert() };
+  }
+  function capture(g, actor, p, spot, preview = false) {
+    const cut = g.art?.cut;
+    if (
+      p.defender ||
+      p.source !== "blade" ||
+      p.block ||
+      cut?.id !== 0 ||
+      (!preview && cut.bite?.point !== p.point)
+    )
+      return null;
+    const angle = cut.angle;
+    const { cloud: points, pick } = cloud(actor, spot, angle);
     const dx = spot.world.x - p.x,
       dz = spot.world.z - p.z;
     local
@@ -75,11 +79,11 @@ Art.glance = (() => {
       !preview && old?.actor === actor && spot.world.distanceTo(old.point) < 0.427 ? old.result : null;
     return {
       actor,
-      pick: matrix.clone().invert(),
+      pick,
       lead,
       sign: cut.sign,
       overhead: cut.overhead,
-      cloud: work.slice(0, count),
+      cloud: points,
       normal: local.clone(),
       rare: g.s.equip[0]?.tier === 3,
     };
@@ -125,15 +129,19 @@ Art.glance = (() => {
   const low = vec(),
     high = vec(),
     extreme = vec();
+  const rayStart = vec();
   function clearEdge(skin) {
+    return clearLine(skin, rayStart.subVectors(hand, socket), axis, 1.928);
+  }
+  function clearLine(skin, start, direction, length) {
     const { actor, pick } = skin;
     const geom = actor.userData.hitSurface.geom;
     const points = geom.attributes.position.array,
       indices = geom.index.array,
       finish = geom.attributes.finish.array;
-    const reach = 1.928 / actor.scale.x;
-    line.origin.subVectors(hand, socket).applyMatrix4(pick);
-    line.direction.copy(axis).transformDirection(pick);
+    const reach = length / actor.scale.x;
+    line.origin.copy(start).applyMatrix4(pick);
+    line.direction.copy(direction).transformDirection(pick);
     extreme.copy(line.origin).addScaledVector(line.direction, reach);
     low.copy(line.origin).min(extreme);
     high.copy(line.origin).max(extreme);
@@ -548,5 +556,5 @@ Art.glance = (() => {
     clash.set(amount * sides[best], 1, amount * depths[best]).normalize();
     weapon.quaternion.multiply(adjust.setFromUnitVectors(up, clash));
   }
-  return { capture, solve, plan, approach, orient, space, bound };
+  return { roll, clearLine, cloud, capture, solve, plan, approach, orient, space, bound };
 })();

@@ -65,7 +65,7 @@ Art.motion = (() => {
     if (u.staggered == null) return smooth(u.breach * 2.88);
     const lift = smooth((0.51 - u.staggered) / 0.124);
     const brace = smooth(u.staggered / 0.19);
-    const exposed = 0.133 * smooth(u.breach / 0.31);
+    const exposed = 0.133 * smooth(u.breach / 0.31) * smooth((0.51 - u.staggered) / 0.073);
     return exposed + (1 - exposed) * lift * brace;
   }
   function follow(arm, a, weight) {

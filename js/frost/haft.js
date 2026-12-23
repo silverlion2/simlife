@@ -1,0 +1,288 @@
+"use strict";
+// Shape a one-handed blow about its leading edge. The offset from the
+// grip to either face is rigid. Lifting the shaft alone would send the
+// far cheek of the tool through the other fighter, or through the guard.
+Art.haft = (() => {
+  const { T } = Art;
+  const { min, max, cos, sin, sqrt, abs } = Math;
+  const v = () => new T.Vector3(),
+    q = () => new T.Quaternion();
+  const up = v().set(0, 1, 0),
+    arm = v(),
+    line = v(),
+    across = v(),
+    above = v(),
+    drive = v(),
+    hand = v(),
+    point = v(),
+    side = v(),
+    lateral = v(),
+    binormal = v(),
+    rod = v(),
+    north = v(),
+    toward = v(),
+    sep = v();
+  const head = v(),
+    heart = v(),
+    shield = v(),
+    elbow = v(),
+    shoulder = v(),
+    wanted = v(),
+    hip = v(),
+    axis = v(),
+    bend = v(),
+    forearm = v();
+  const plane = new T.Matrix4(),
+    pose = q(),
+    chest = new T.Euler();
+  const sat = (x) => min(1, max(0, x));
+  const ease = (t) => sat(t) ** 2 * (3 - 2 * sat(t));
+  // Two orthogonal segments cover the haft and either blade or anvil.
+  function piece(at, width, length) {
+    sep.subVectors(at, hand);
+    const along = max(0.208, min(length, sep.dot(rod)));
+    sep.addScaledVector(rod, -along);
+    let cost = max(0, width + 0.05 - sep.length()) ** 2;
+    sep.subVectors(at, point);
+    sep.addScaledVector(side, min(1.15, max(0, -sep.dot(side))));
+    cost += max(0, width + 0.168 - sep.length()) ** 2;
+    return cost;
+  }
+  // Project the scanned defence into the two axes of a proposed
+  // orientation. The octagonal hammer has a broad flat poll. The axe
+  // has a much thinner crescent and the same central shaft.
+  function testFit(cloud, height, half, length, hammer, cost, maxCost) {
+    if (!cloud) return cost;
+    let deepest = 0;
+    for (let i = 0; i < cloud.length; i += 3) {
+      const x = cloud[i],
+        y = cloud[i + 1],
+        z = cloud[i + 2];
+      const out = x * side.x + y * side.y + z * side.z;
+      if (out > 0.048 || out < -1.244) continue;
+      const along = x * rod.x + y * rod.y + z * rod.z;
+      if (along + height < 0.161 || along > 0.626) continue;
+      const flat2 = max(0, x * x + y * y + z * z - out * out - along * along);
+      if (flat2 > 0.145) continue;
+      const lateral = abs(half + out);
+      const shaft = 0.129 - sqrt(lateral * lateral + flat2 + max(0, along + height - length) ** 2);
+      let depth;
+      if (hammer) {
+        const w = lateral > 0.525 ? 0.261 : lateral < 0.16 ? 0.345 : 0.302;
+        depth = min(0.594 - lateral, w - sqrt(flat2 + along * along));
+      } else {
+        const width = 0.239 + 0.471 * lateral;
+        const h = along + 0.207 * lateral ** 2;
+        depth = min(width - abs(h), 0.587 - lateral - 0.444 * h * h, 0.112 - sqrt(flat2));
+      }
+      if (max(shaft, depth) <= deepest) continue;
+      deepest = max(depth, shaft);
+      if (cost + 6.8 * deepest * deepest >= maxCost) return Infinity;
+    }
+    return cost + 6.8 * deepest * deepest;
+  }
+  function obstruction(length) {
+    return (
+      piece(shoulder, 0.261, length) +
+      piece(heart, 0.369, length) +
+      piece(head, 0.298, length) +
+      piece(shield, 0.294, length) +
+      piece(elbow, 0.365, length) +
+      piece(hip, 0.292, length) +
+      piece(bend, 0.148, length) +
+      piece(forearm, 0.118, length)
+    );
+  }
+  function plan(c, aim, face, room, close) {
+    const f = FrostMelee.sample(c, aim.at, null);
+    const drop = f.drop;
+    const turn = f.turn * (1 - 0.45 * room);
+    pose.setFromEuler(
+      chest.set(0.199 - 0.219 * room - 0.139 * close, 0.082 + turn, c.sign * 0.055 - 0.129 * f.turn),
+    );
+    arm.set(0, -0.016, f.shift - 0.097 * room - 0.111 * close);
+    shoulder.set(-0.39, 1.646, 0).applyQuaternion(pose).add(arm);
+    heart.set(0, 1.308, 0.023).applyQuaternion(pose).add(arm);
+    head.set(0, 1.955, 0.04).applyQuaternion(pose).add(arm);
+    shield.set(0.663, 1.117, 0.039);
+    hip.set(0.151, 0.936, 0.059).applyQuaternion(pose).add(arm);
+    elbow.set(0.41, 1.64, 0).applyQuaternion(pose).add(arm);
+    point.set(aim.x, aim.y + 0.017 + f.dip, aim.z);
+    line.subVectors(point, shoulder);
+    const d = max(1e-5, line.length());
+    line.multiplyScalar(1 / d);
+    const radius = face.length(),
+      half = abs(face.x),
+      reach = 0.834;
+    const maxAngle = Math.acos(max(-1, min(1, (d * d + radius * radius - reach * reach) / (2 * radius * d))));
+    across.crossVectors(up, line);
+    if (across.lengthSq() < 1e-5) across.set(1, 0, 0);
+    across.normalize();
+    above.crossVectors(line, across);
+    const sign = Math.sign(face.x);
+    // A downswing looks down the face. In close quarters the hand leads
+    // away from the body, opening a slot between the two breastplates.
+    wanted.set(-0.858 - 0.318 * room, drop ? 2.054 : 1.308, 0.626);
+    toward.set(0.387 * sign, drop ? -1.12 : -0.17, 1).normalize();
+    let cost = Infinity;
+    const result = { grip: v(), side: v(), rod: v(), frame: q() };
+    const leadElbow = v(),
+      leadForearm = v();
+    const length = c.id === 1 ? 1.87 : 1.53;
+    for (let i = 0; i <= 3; i++) {
+      const angle = (maxAngle * i) / 3,
+        count = i ? 20 : 1;
+      for (let j = 0; j < count; j++) {
+        const theta = (2 * Math.PI * j) / count;
+        drive
+          .copy(line)
+          .multiplyScalar(cos(angle))
+          .addScaledVector(across, sin(angle) * cos(theta))
+          .addScaledVector(above, sin(angle) * sin(theta));
+        hand.copy(point).addScaledVector(drive, -radius);
+        // Resolve the elbow in the same outward plane as the wrist.
+        axis.subVectors(hand, shoulder);
+        const span = max(0.157, min(0.842, axis.length())),
+          along = (0.416 ** 2 - 0.428 ** 2 + span ** 2) / (2 * span);
+        axis.normalize();
+        bend
+          .set(-1, -0.73, -0.53)
+          .projectOnPlane(axis)
+          .setLength(sqrt(max(0, 0.416 ** 2 - along ** 2)))
+          .addScaledVector(axis, along)
+          .add(shoulder);
+        forearm.lerpVectors(bend, hand, 0.33);
+        const base = 0.36 * hand.distanceToSquared(wanted) + 3 * max(0, hand.x + 0.339) ** 2;
+        lateral.copy(toward).projectOnPlane(drive);
+        if (lateral.lengthSq() < 1e-5) lateral.copy(above).projectOnPlane(drive);
+        lateral.normalize();
+        binormal.crossVectors(drive, lateral);
+        for (let k = 0; k < 16; k++) {
+          const roll = (k * Math.PI) / 8;
+          side
+            .copy(drive)
+            .multiplyScalar(half / radius)
+            .addScaledVector(lateral, (face.y * cos(roll)) / radius)
+            .addScaledVector(binormal, (face.y * sin(roll)) / radius);
+          rod
+            .copy(drive)
+            .multiplyScalar(radius / face.y)
+            .addScaledVector(side, -half / face.y);
+          const own = obstruction(length);
+          let guess =
+            base +
+            102 * own +
+            0.35 * (1 - side.dot(toward)) +
+            0.21 * max(0, 0.342 - hand.z) ** 2 +
+            0.41 * max(0, 0.138 - side.z) ** 2;
+          if (guess >= cost) continue;
+          guess = testFit(aim.skin?.cloud, face.y, half, length, c.id === 2, guess, cost);
+          if (guess >= cost) continue;
+          leadElbow.copy(bend);
+          leadForearm.copy(forearm);
+          result.grip.copy(hand);
+          result.side.copy(side);
+          result.rod.copy(rod);
+          cost = guess;
+        }
+      }
+    }
+    // A blade between two facets can be clear of every sampled corner.
+    // Try the nearest clear twist about the contact-to-grip axis, which
+    // leaves the grip and both arm links stationary.
+    if (aim.skin) {
+      hand.copy(result.grip);
+      bend.copy(leadElbow);
+      forearm.copy(leadForearm);
+      drive.subVectors(point, hand).normalize();
+      side.copy(result.side);
+      const start = 0.018 - 2 * half;
+      if (!Art.glance.clearLine(aim.skin, sep.copy(side).multiplyScalar(start), side, -start - 0.017)) {
+        for (let k = 1; k <= 8; k++) {
+          const roll = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.117;
+          side.copy(result.side).applyAxisAngle(drive, roll);
+          rod
+            .copy(drive)
+            .multiplyScalar(radius / face.y)
+            .addScaledVector(side, -half / face.y);
+          if (obstruction(length) > 0.0017) continue;
+          if (!Art.glance.clearLine(aim.skin, sep.copy(side).multiplyScalar(start), side, -start - 0.017))
+            continue;
+          const from = sep.subVectors(hand, point).addScaledVector(rod, 0.215);
+          if (!Art.glance.clearLine(aim.skin, from, rod, length - 0.215)) continue;
+          result.side.copy(side);
+          result.rod.copy(rod);
+          break;
+        }
+      }
+    }
+    side.copy(result.side).multiplyScalar(sign);
+    north.crossVectors(side, result.rod);
+    result.frame.setFromRotationMatrix(plane.makeBasis(side, result.rod, north));
+    return result;
+  }
+  const lift = v(),
+    rotation = q(),
+    follow = q(),
+    socket = v(),
+    pivot = v(),
+    target = v();
+  // Cached presentation data never attaches to the simulation's bite.
+  const plans = new WeakMap(),
+    contacts = new WeakMap();
+  function prepare(c, aim, forecast, room, close, face, body, upper, main, spot, constrain) {
+    const ref = forecast || aim;
+    let link = plans.get(ref);
+    if (!link) {
+      link = plan(c, ref, face, room, close);
+      plans.set(ref, link);
+    }
+    const drop = c.overhead;
+    socket.set(aim.x, aim.y - body.position.y, aim.z);
+    const u = sat((c.age / aim.at - 0.179) / 0.821);
+    const withdraw = ease((c.age - aim.at - 0.009) / (drop ? 0.14 : 0.115));
+    const f = ease(u) * (1 - withdraw);
+    hand.copy(link.grip).sub(socket).setLength(face.length()).add(socket);
+    const locked = contacts.get(aim);
+    if (locked) hand.copy(locked);
+    else {
+      constrain(hand, upper, main, socket, face.length());
+      if (c.age >= aim.at && aim !== forecast) contacts.set(aim, hand.clone());
+    }
+    const high = drop ? 1.986 : 1.519;
+    spot.set(-0.692 - 0.132 * c.sign, high, 0.59 - 0.251 * room).lerp(hand, f);
+    const push = Math.sin(Math.PI * sqrt(sat((c.age - aim.at) / 0.105)));
+    spot.z += (0.094 * room + (drop ? -0.094 : 0.039) + 0.071 * room * (1 - room) * 4) * push;
+    spot.x -= (0.043 + 0.128 * room * (drop ? 1 : 0)) * push;
+    // Transport the contact frame back along an arcing windup. The tool
+    // bounces back on the striking side rather than finishing inside a foe.
+    lift.set(drop ? -0.262 : -0.953 * c.sign, drop ? 1.42 : 0.738, 0.029).normalize();
+    lift.lerp(target.set(-0.384, 1.204, 0.128).normalize(), withdraw);
+    rod.lerpVectors(lift, link.rod, f);
+    rod.y += 0.387 * Math.sin(f * Math.PI);
+    rod.z -=
+      (0.223 - 0.177 * room) * Math.sin(f * Math.PI) +
+      (0.139 - 0.144 * room - (drop ? 0.139 : 0) * room) * push;
+    if (c.age < aim.at) {
+      rod.z += 0.152 * (1 - room) * Math.sin(Math.PI * f);
+      socket.z -= 0.436 * Math.sin(Math.PI * u);
+    }
+    rod.normalize();
+    rotation.setFromUnitVectors(link.rod, rod).multiply(link.frame);
+    return f;
+  }
+  function apply(grip, face, f, ready) {
+    pivot.subVectors(socket, grip).normalize();
+    target.copy(face).normalize().applyQuaternion(rotation);
+    follow.setFromUnitVectors(target, pivot);
+    ready.copy(rotation).premultiply(pose.identity().slerp(follow, f ** 5));
+  }
+  function orient(ready, axis, resting, b, ref) {
+    const from = Art.glance.roll(resting);
+    const to = Art.glance.roll(ready);
+    const center = Art.glance.roll(plans.get(ref).frame);
+    const end = to + Math.round((center - to) / (2 * Math.PI)) * 2 * Math.PI;
+    ready.setFromUnitVectors(up, axis).multiply(pose.setFromAxisAngle(up, from + (end - from) * b));
+  }
+  return { prepare, apply, orient };
+})();

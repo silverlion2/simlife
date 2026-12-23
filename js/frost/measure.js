@@ -46,6 +46,7 @@ Art.measure = (() => {
     const sn = sin(unit.angle),
       cs = cos(unit.angle);
     const [lo, hi, thick] = ranges[id];
+    let gapAhead = 1;
     let pressure = 0,
       angle = 0,
       weight = 0;
@@ -67,6 +68,8 @@ Art.measure = (() => {
       const yaw = Math.atan2(side * x, z);
       const lateral = ease((yaw + 0.154) / 0.494) * (1 - ease((yaw - 1.693) / 0.695));
       const distance = hypot(x, z) - radius;
+      if (id <= 2 && z > 0)
+        gapAhead = min(gapAhead, distance - (e.buckler?.hp > 0 ? 0.237 + 0.29 * (e.buckler.lift ?? 0) : 0));
       const extent = id === 5 ? 2.427 : id < 3 ? 1.95 : 1.481;
       const avoid = ease((extent + 0.534 - distance) / 0.691) * lateral;
       const level = max(avoid, ease((0.473 - gap) / 0.451));
@@ -75,7 +78,7 @@ Art.measure = (() => {
       weight += own;
       angle += own * yaw;
     }
-    return { pressure, angle: weight ? angle / weight : 0 };
+    return { pressure, angle: weight ? angle / weight : 0, gapAhead };
   }
   // Keep the belt and grip clear in a packed line. The shield rotates
   // around the knuckles. Its offset is applied after the final wrist pose.
@@ -162,7 +165,7 @@ Art.measure = (() => {
     const item = arms[index].weapon;
     project(a, upper, hand, start);
     if (id === 3) start.copy(base).multiply(item.quaternion);
-    const { pressure, angle } = near(g, u, id, side);
+    const { pressure, angle, gapAhead } = near(g, u, id, side);
     const f = free * max(pressure, contact);
     if (f <= 0.001) return;
     // Move the palm slightly behind the elbow. Keep the crossguard on
@@ -173,7 +176,13 @@ Art.measure = (() => {
     const a0 = 1.657 - 1.416 * turn;
     const dist = (id === 3 ? 0.509 : 0.539) + 0.035 * Math.abs(turn * 2 - 1);
     next.set(side * sin(a0) * dist, 1.266 + (id === 3 ? 0.112 : 0.037), cos(a0) * dist);
-    const guard = 1 - ease((angle - 0.259) / 0.394);
+    // Leave the raised rim room to pass the crossguard in a shield line.
+    const guard = (1 - ease((angle - 0.259) / 0.394)) * ease((gapAhead - 0.44) / 0.208);
+    if (id === 1 || id === 2) {
+      const tuck = 1 - ease((angle - 0.268) / 0.407);
+      next.x -= 0.242 * tuck;
+      next.z += 0.091 * guard;
+    }
     if (id === 0) {
       next.x -= 0.143 * guard;
       next.z += 0.179 * guard;
@@ -182,6 +191,8 @@ Art.measure = (() => {
     elbow.set(side * 1.41, -0.474, -1.116);
     Art.longarms.grasp(a, upper, current, elbow, grip, inv);
     normal.set(side * (0.039 - 0.09 * turn), 1, id === 4 ? 0.024 : -0.147 + 0.284 * turn).normalize();
+    if (id === 1 || id === 2)
+      normal.lerp(armLine.set(-0.189, 1, 0.018).normalize(), 1 - ease((angle - 0.268) / 0.407)).normalize();
     if (id === 0) normal.lerp(armLine.set(-0.249, 1, 0.122).normalize(), guard).normalize();
     turned.setFromUnitVectors(up, normal);
     if (id === 3) turned.multiply(base.setFromAxisAngle(up, angle + 1.442));

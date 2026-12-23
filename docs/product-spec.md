@@ -459,3 +459,6 @@ On a regular three-hit sword chain, the knight should meet the visible surface w
 
 ### Hot filings
 Metal impacts scatter from the visible face. An incandescent filing briefly brightens when bouncing off a hard floor. It cools as it travels and dies in water or snow, with a small ripple or puff of steam. The effect does not move the struck unit or collect a second reward.
+
+### Striking faces and constrained recovery
+On normal single-target swings the player should see the leading face of a hammer or the appropriate side of a double axe meet the exposed armour. The return cut uses the opposite edge. A strike that breaks a fastening lands on the visible plate before it falls. A stagger should let the body recoil before folding at the waist.

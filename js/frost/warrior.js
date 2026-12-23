@@ -2318,9 +2318,14 @@ Art.warrior = (() => {
       upper.position.y = breath - 0.029 * thrust;
       upper.position.z = 0;
       upper.rotation.x =
-        unit.stun > 0
-          ? 0.22
-          : 0.016 + 0.115 * run + 0.073 * thrust + 0.33 * dash + (heavy ? 0.262 * thrust - 0.414 * lift : 0);
+        0.016 + 0.115 * run + 0.073 * thrust + 0.33 * dash + (heavy ? 0.262 * thrust - 0.414 * lift : 0);
+      if (unit.stun > 0) {
+        // Let the strike land before the trunk folds. An instantaneous
+        // lean would move the helmet through a hammer still on the pad.
+        const elapsed = unit.staggered != null ? 0.51 - unit.staggered : (unit.flex?.age ?? 0.1);
+        const yieldToHit = Math.max(0, Math.min(1, elapsed / 0.098, unit.stun / 0.065));
+        upper.rotation.x += (0.22 - upper.rotation.x) * yieldToHit ** 2 * (3 - 2 * yieldToHit);
+      }
       upper.rotation.z = -step * 0.038 + (heavy ? -0.173 * thrust : -0.102 * cut);
       head.rotation.z = 0;
       upper.rotation.y = 0.082 + step * 0.14 - cut * 0.742;

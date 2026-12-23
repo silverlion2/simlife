@@ -564,15 +564,23 @@ Art.longarms = (() => {
     armPose = new T.Quaternion(),
     axisStart = new T.Vector3(),
     axisEnd = new T.Vector3();
-  const stops = new WeakMap();
+  const stops = new WeakMap(),
+    forecasts = new WeakMap();
+  function target(g, c, point) {
+    const dx = point.x - g.h.x,
+      dz = point.z - g.h.z;
+    const sn = Math.sin(c.angle),
+      cs = Math.cos(c.angle);
+    return { x: dx * cs - dz * sn, z: dx * sn + dz * cs, y: point.y };
+  }
+  function lead(g, c, at, actor, facet) {
+    const spot = target(g, c, facet.world);
+    if (spot.z > 0.33) forecasts.set(c, { at, ...spot, skin: Art.glance.cloud(actor, facet, c.angle) });
+  }
   function constrain(g, q, point, skin = null) {
     const c = g.art.cut;
     if (!c?.bite || c.bite.point !== q) return;
-    const dx = point.x - g.h.x,
-      dz = point.z - g.h.z,
-      sn = Math.sin(c.angle),
-      cs = Math.cos(c.angle);
-    stops.set(c, { ...c.bite, skin, x: dx * cs - dz * sn, z: dx * sn + dz * cs, y: point.y });
+    stops.set(c, { ...c.bite, skin, ...target(g, c, point) });
   }
   const shoulderAt = new T.Vector3(),
     projected = new T.Vector3(),
@@ -600,33 +608,44 @@ Art.longarms = (() => {
     upTool = new T.Vector3(0, 1, 0);
   const strikeAlign = new T.Quaternion(),
     edgeRoll = new T.Quaternion();
+  // The grip, cutting edge and wake use the same local-space point.
+  // The return stroke leads with the other face of a paired head.
+  function edgePoint(out, c) {
+    if (c.id === 0) return out.set(0, 1.92, 0);
+    return out.set((c.overhead ? 1 : c.sign) * (c.id === 2 ? 0.576 : 0.571), c.id === 2 ? 1.285 : 1.327, 0);
+  }
   // A cut drives the same two arm links as drawing a bow. Stop the hand
   // at the reachable point and aim the cutting edge about the live wrist.
   function cut(c, upper, arms, legs, body, head) {
-    const {
-      blend: b,
-      turn,
-      drop,
-      dip,
-      shift,
-      yaw,
-      tilt,
-      phase,
-      x,
-      y,
-      z,
-      clear,
-      press,
-    } = FrostMelee.sample(c, c.age, stops.get(c));
+    const tool = c.id === 1 || c.id === 2;
+    const hit = stops.get(c) || c.bite;
+    const forecast = forecasts.get(c);
+    const aim = tool && !c.wide && !hit?.solid && (hit || forecast);
+    const pose = FrostMelee.sample(c, c.age, aim ? null : hit);
+    const { blend, drop, yaw, tilt, x, y, z, clear, press } = pose;
+    let { turn, phase, dip, shift } = pose;
+    if (aim && drop && c.age > aim.at) {
+      // After contact the shoulders absorb the stroke before turning
+      // back. Driving on through the unrestricted arc folds the grip.
+      const stop = FrostMelee.sample(c, aim.at, null);
+      const recover = ease((c.age - aim.at - 0.054) / 0.143);
+      phase = stop.phase * (1 - recover);
+      dip = stop.dip * (1 - recover) + dip * recover;
+      shift = stop.shift * (1 - recover) + shift * recover;
+      turn = stop.turn * (1 - recover) + turn * 0.47 * recover;
+    }
+    const b = aim ? Math.min(blend, ease(c.age / (aim.at * 0.661))) : blend;
     const [main, off] = arms;
     const high = drop ? Math.max(0, -phase) : 0;
     const landed = drop ? Math.max(0, phase) : 0;
     const lean = (0.183 + landed * 0.328 - high * 0.427) * b;
-    const room = c.id === 0 ? Art.glance.space(c, stops.get(c) || c.bite) : 0;
-    upper.rotation.x += lean - 0.219 * room * b;
+    const room =
+      c.id === 0 ? Art.glance.space(c, hit) : aim ? ease((1.986 - (forecast || aim).z) / 1.057) : 0;
+    const close = aim ? ease((1.169 - (forecast || aim).z) / 0.638) : 0;
+    upper.rotation.x += lean - (0.219 * room + 0.139 * close) * b;
     upper.rotation.y += turn * b * (1 - 0.45 * room);
     upper.rotation.z += (c.sign * 0.055 - 0.129 * turn) * b;
-    upper.position.z = (shift - 0.097 * room) * b;
+    upper.position.z = (shift - 0.097 * room - 0.111 * close) * b;
     head.rotation.y -= turn * b * 0.816;
     head.rotation.x -= lean * 0.717;
     body.position.y -= dip * b;
@@ -643,7 +662,7 @@ Art.longarms = (() => {
     off.upper.rotation.z += (0.324 + 0.32 * Math.max(0, turn)) * b;
     off.lower.rotation.x += (0.25 + 0.211 * clear) * b;
     off.weapon.rotation.y += 0.54 * b;
-    if (c.id === 0 && !c.wide) Art.measure.tucked(off, upper, (0.763 + 0.237 * room) * b, true);
+    if ((c.id === 0 && !c.wide) || aim) Art.measure.tucked(off, upper, (0.763 + 0.237 * room) * b, true);
     upperRest.copy(main.upper.quaternion);
     foreRest.copy(main.lower.quaternion);
     restingBlade.copy(main.weapon.quaternion);
@@ -651,12 +670,15 @@ Art.longarms = (() => {
     const handY = 1.282 + 0.317 * Math.sin(tilt) + 0.417 * high - 0.16 * landed + 0.397 * clear;
     const handZ = 0.757 * Math.cos(yaw * 0.809) + shift - 0.224 * high;
     spot.set(handX, handY, handZ);
-    const tool = c.id === 2 || c.id === 1;
-    if (tool) {
+    let guided = 0;
+    if (aim) {
+      edgePoint(face, c);
+      guided = Art.haft.prepare(c, aim, forecast, room, close, face, body, upper, main, spot, constrainHand);
+    } else if (tool) {
       // Solve to the leading hammer face or crescent, not the tip of
       // the handle. Place the grip on the sphere of valid contact, then
       // solve shoulder and elbow limits before orienting the rigid head.
-      face.set((drop ? 1 : c.sign) * (c.id === 2 ? 0.576 : 0.571), c.id === 2 ? 1.285 : 1.327, 0);
+      edgePoint(face, c);
       if (press > 0) {
         socket.set(x, y - body.position.y, z);
         v.copy(spot).sub(socket);
@@ -682,7 +704,7 @@ Art.longarms = (() => {
         (0.081 - (0.119 + 0.038 * edge.elastic) * room + 0.096 * Math.max(0, 1 - skim.hand.z / 0.51));
       spot.y += bounce * (drop ? 0.148 : 0.046);
     }
-    reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53));
+    reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53 - 0.247 * close));
     v.set(x, y - body.position.y, z).sub(grip);
     // Local X is the axe's cutting direction. Align it to the tangent.
     ready.setFromEuler(bladePose.set(Math.atan2(Math.hypot(v.x, v.z), v.y), Math.atan2(v.x, v.z), 0));
@@ -703,7 +725,8 @@ Art.longarms = (() => {
       if (axisStart.lengthSq() < 1e-6) axisStart.copy(upTool);
       ready.setFromUnitVectors(upTool, axisStart.normalize());
     }
-    if (tool) {
+    if (aim) Art.haft.apply(grip, face, guided, ready);
+    else if (tool) {
       const turned = face.applyQuaternion(ready).normalize();
       strikeAlign.setFromUnitVectors(turned, v.normalize());
       edgeRoll.identity().slerp(strikeAlign, drop ? 0.831 + 0.169 * press : 0.363 + 0.637 * press);
@@ -722,9 +745,12 @@ Art.longarms = (() => {
       axisStart.y += b * (1 - b) * (drop ? 0.849 : 1.32);
       if (axisStart.lengthSq() < 1e-7) axisStart.copy(upTool);
       axisStart.normalize();
-      ready.slerp(restingBlade, 1 - b);
-      axisEnd.copy(upTool).applyQuaternion(ready);
-      ready.premultiply(strikeAlign.setFromUnitVectors(axisEnd, axisStart));
+      if (aim) Art.haft.orient(ready, axisStart, restingBlade, b, forecast || aim);
+      else {
+        ready.slerp(restingBlade, 1 - b);
+        axisEnd.copy(upTool).applyQuaternion(ready);
+        ready.premultiply(strikeAlign.setFromUnitVectors(axisEnd, axisStart));
+      }
     }
     if (c.id === 0) Art.glance.orient(c, stops.get(c) || c.bite, ready, restingBlade, b);
     armPose.copy(upper.quaternion).multiply(main.upper.quaternion).multiply(main.lower.quaternion);
@@ -735,5 +761,5 @@ Art.longarms = (() => {
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, cut, grasp, constrain, stops };
+  return { bow, staff, rig, cut, grasp, constrain, stops, edgePoint, lead };
 })();

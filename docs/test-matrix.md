@@ -406,3 +406,6 @@ Check that predicting the first contact keeps the simulation and random stream u
 
 ### Particle paths
 Check the outgoing hemisphere, energy ceiling, cooling, quenching, crate rims and tops including vertical drops. Compare fixed-time resampling in reverse. Inspect the actual ribbon vertices against the ground in both PC quality modes, check that cooled metal loses blue and ensure a repeated camera sample cannot generate duplicate contact marks.
+
+### Axe and hammer contact
+Run actual three-stroke chains at five distances per tool including a guard break. Compare the measured surface with both striking faces in world coordinates. Test the shaft, cross section, trail endpoint and wrist rotation on every frame and check the long approach case. Repeat ready-stance checks against raised shields after adjusting the grip.
