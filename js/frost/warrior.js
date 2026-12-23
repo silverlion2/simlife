@@ -2307,6 +2307,8 @@ Art.warrior = (() => {
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
+    // Capture the physical shield before fitting a two-hand grip or bow.
+    if (hero) actor.userData.buckler = arms[1].weapon;
     const longarms =
       !hero || kit[0].skin < 3
         ? null
@@ -2315,6 +2317,7 @@ Art.warrior = (() => {
           : Art.polearms.rig(upper, arms, kit[0], studio);
     if (!hero) Art.plates.soldier(actor, upper, arms, p);
     actor.userData.hilt = arms[0].weapon;
+    if (!hero && !boss && !mage && !studio) actor.userData.canBind = true;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
     const updateMesh = Art.articulate(
@@ -2322,6 +2325,18 @@ Art.warrior = (() => {
       studio,
       p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
     );
+    if (hero && !studio) {
+      const receiver =
+        kit[0].skin === 5
+          ? [arms[0].weapon]
+          : kit[0].skin === 6
+            ? arms.map((a) => a.weapon)
+            : [actor.userData.buckler];
+      actor.userData.catchers = actor.userData.hitSurface.parts.filter((part) => {
+        for (let o = part.joint; o; o = o.parent) if (receiver.includes(o)) return true;
+        return false;
+      });
+    }
     // Raise each weapon in the studio so wide swings fit in the portrait.
     const salutes = studio
       ? [-1, 1].map((side) =>
@@ -2363,8 +2378,8 @@ Art.warrior = (() => {
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
       actor.rotation.y = unit.angle;
+      body.position.x = body.position.z = 0;
       if (actor.userData.resting) {
-        body.position.x = body.position.z = 0;
         body.rotation.set(0, 0, 0);
         shade.rotation.z = 0;
         shade.position.x = shade.position.z = 0;
@@ -2449,6 +2464,7 @@ Art.warrior = (() => {
         Art.longarms.cut(cut, upper, arms, legs, body, head);
       } else if (!studio) Art.motion.arc(unit, upper, arms[0], p, progress);
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
+      if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
       cape.userData.fly(
         t,
         run,

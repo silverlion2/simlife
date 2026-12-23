@@ -146,6 +146,8 @@ const FrostImpact = (() => {
       lethal,
       broken,
       defender,
+      fromX: origin.x,
+      fromZ: origin.z,
       heavy: special || broken,
       boss,
       creature: e.creature || 0,

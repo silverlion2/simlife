@@ -141,27 +141,7 @@ FrostFX.blades = (() => {
     });
   }
   function deflect(v, p) {
-    const s = new Strokes(),
-      c = p.strong ? gold : cyan,
-      b = p.strong ? 1 : 0.65;
-    for (let i = 0; i < 14; i++) {
-      const k = (i * tau) / 14,
-        d = 0.61 + 0.38 * Math.sin(i * 4.27);
-      s.ribbon(
-        [
-          [0, 0, 0, 0.188],
-          [Math.sin(k) * 0.24, Math.cos(k) * 0.24, 0.083, 0.123],
-          [Math.sin(k) * d, Math.cos(k) * d, 0.334 + 0.521 * d, 0.003],
-        ],
-        i % 2 ? c : pearl,
-        0.925,
-      );
-    }
-    show(v, s, p.x + Math.sin(p.angle), 1.21, p.z + Math.cos(p.angle), 0.364, (m, u) => {
-      m.rotation.y = p.angle;
-      m.scale.setScalar((0.19 + 1.18 * ease(u)) * b);
-      m.material.opacity = (1 - u) ** 2;
-    });
+    const c = p.strong ? gold : cyan;
     v.text.push({
       x: p.x,
       z: p.z,
@@ -172,7 +152,6 @@ FrostFX.blades = (() => {
       title: true,
     });
     v.pulse(p, c, p.strong ? 2.49 : 1.52);
-    v.sparks(p, c, p.strong ? 21 : 7);
     if (p.strong && v.feedback) v.hold = Math.max(v.hold, v.feedback === 2 ? 0.091 : 0.062);
   }
   function thrust(v, p) {

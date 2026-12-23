@@ -26,6 +26,7 @@ const files = [
     "contours",
     "harbor-pass",
     "motion",
+    "bindsteel",
     "drape",
     "footing",
     "smith",

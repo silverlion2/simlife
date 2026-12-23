@@ -1050,6 +1050,118 @@ async function render() {
     totals.charges = Art.emblems.charges.length;
   }
   testHeraldry();
+  async function checkInterception() {
+    const defaults = { ...unit, stun: 0 };
+    const H = FrostHeraldry;
+    let runs = 0,
+      maximum = 0;
+    for (const elite of [0, 2]) {
+      const guards = [0, 1, 2].map((zone) => Art.warrior(0, zone, [], false, null, { elite }));
+      for (let id = 0; id < 7; id++) {
+        const kit = Frost.initial(100).equip;
+        kit[0] = FrostArsenal.styled(kit[0], id, 3);
+        kit[9] = FrostArsenal.styled(kit[9], id % 3, 3);
+        const regalia = elite ? { device: H.max - 2, badges: 63, patina: 1 } : null;
+        const hero = Art.warrior(-1, -1, kit, false, null, { regalia });
+        scene.add(hero);
+        for (const angle of [-1.491, -0.58, 0, 0.63, 1.462]) {
+          for (const range of elite ? [0.99, 1.384, 2.318] : [0.891, 1.305, 1.91]) {
+            const h = { ...defaults, angle, x: 1.257, z: -1.44 };
+            const foe = {
+              ...defaults,
+              x: h.x,
+              z: h.z + range,
+              angle: Math.PI + (elite ? 0.788 : 0),
+              swing: 0.32,
+              elite,
+              kind: 0,
+            };
+            const g = { art: { guard: 0.335 }, h, s: { equip: kit } };
+            const block = FrostFencing.incomingGuard(g, foe);
+            const action = { id, guard: 0, recoil: 1, block, weight: 0, strike: 0, drawing: 0, held: false };
+            hero.userData.pose({ ...h, action }, 1);
+            const hit = FrostFX.surface.intercept(hero, { block, angle });
+            ensure(
+              hit && hero.userData.catchers.includes(hit.part),
+              "blow missed the receiving equipment " + id,
+            );
+            const stop = hit.world;
+            for (const [zone, actor] of guards.entries()) {
+              const d = actor.userData;
+              const view = { units: new Map([[foe, actor]]), t: 1, game: g, hero };
+              const context = [zone, id, elite, angle, range].join("/");
+              if (angle === 0) {
+                const preview = {
+                  ...foe,
+                  wind: { t: 0.031, max: 0.328, angle: Math.PI, range: 2.32, ranged: false },
+                };
+                Art.bindSteel.approach(view, preview, actor);
+                actor.userData.pose(preview, 0.969);
+                ensure(d.bind?.solution, "missing last frames of windup " + context);
+              }
+              Art.bindSteel.intercept(view, foe.x, foe.z, stop, Math.PI, true);
+              actor.userData.pose(foe, 1);
+              const point = d.hilt.localToWorld(d.bind.solution.edge.clone());
+              const gap = point.distanceTo(stop);
+              ensure(gap < 0.018, "steel missed the guard " + context + " by " + gap);
+              maximum = Math.max(maximum, gap);
+              if (angle === 0 && zone === 0) {
+                scene.add(actor);
+                draw();
+                actor.removeFromParent();
+                actor.userData.pose({ ...foe, swing: 0.25 }, 1.07);
+                const recoil = d.hilt.localToWorld(d.bind.solution.edge.clone());
+                ensure(recoil.distanceTo(stop) > 0.023, "no blade recoil " + context);
+                actor.userData.pose({ ...foe, swing: 0 }, 1.39);
+                ensure(!d.bind, "stale attacker pose " + context);
+              }
+              runs++;
+            }
+            hero.userData.pose({ ...h, action: { ...action, recoil: 0.73 } }, 1.064);
+            const peak = hero.userData.buckler.getWorldPosition(new T.Vector3());
+            hero.userData.pose({ ...h, action: { ...action, recoil: 0.73 } }, 1.064);
+            ensure(
+              peak.distanceTo(hero.userData.buckler.getWorldPosition(new T.Vector3())) < 0.00001,
+              "shoulder drift " + id,
+            );
+          }
+        }
+        Art.release(hero);
+      }
+      for (const actor of guards) Art.release(actor);
+    }
+    const sounds = async (id, sign) => {
+      const ctx = new OfflineAudioContext(2, 21200, 32000);
+      const music = FrostMusic.create(ctx);
+      music.deflect(
+        { id, shield: id % 3, strong: id !== 6, missile: id === 3, load: 0.94, boss: false },
+        sign * 0.71,
+      );
+      const clip = await ctx.startRendering();
+      return [0, 1].map((i) => {
+        const wave = clip.getChannelData(i);
+        let power = 0;
+        for (const sample of wave) power += sample * sample;
+        return Math.sqrt(power / wave.length);
+      });
+    };
+    for (const [id, side] of [
+      [0, 1],
+      [2, -1],
+      [3, 1],
+      [5, -1],
+      [6, 1],
+    ]) {
+      const [l, r] = await sounds(id, side);
+      ensure(
+        Math.min(l, r) > 0.001 && (side > 0 ? r > 2 * l : l > 2 * r),
+        "guard panned away from contact " + id,
+      );
+    }
+    totals.binds = runs;
+    totals.maxErrorMM = Number((maximum * 1000).toFixed(3));
+  }
+  await checkInterception();
   function checkEquipment() {
     let exercised = 0;
     // Run the true bound shell of every hero rig and each 3x3 guard

@@ -5,6 +5,7 @@ const FrostFencing = (() => {
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
+  const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
@@ -183,6 +184,7 @@ const FrostFencing = (() => {
     valor: cost,
     guard: 0,
     recoil: 0,
+    block: /** @type {ReturnType<typeof bracing>|null} */ (null),
     defense: 0,
     parried: 0,
     aim: /** @type {{x:number,z:number}|null} */ (null),
@@ -224,21 +226,57 @@ const FrostFencing = (() => {
     g.emit("guard", h);
     return true;
   }
+  // Record the bearing at interception, before an instant counter can
+  // move the attacker. The mount and mass only affect the presentation.
+  function bracing(g, origin, source, owner, strong) {
+    const id = weapon(g.s);
+    const incident = angle(g.h, origin) - g.h.angle;
+    const relative = Math.atan2(Math.sin(incident), Math.cos(incident));
+    const side = Math.sin(relative);
+    const attacker = owner ?? origin;
+    const missile = source === "missile";
+    const boss = attacker.kind === 2;
+    const [radius, mass, chest] = physics.profile(g, attacker);
+    const rise = missile ? 0.043 : Math.max(-0.169, Math.min(0.197, (chest - 1.112) * 0.601));
+    const space = missile ? 1.09 : Math.min(1.103, Math.max(0.782, dist(g.h, origin) - radius * 1.09));
+    const load =
+      (missile ? 0.812 : Math.min(1.384, Math.pow(mass, 0.286))) *
+      (strong ? 0.882 : 1.086) *
+      (1 - 0.325 * side * side);
+    const shield = g.s.equip[9].imprint?.skin || 0;
+    return {
+      id,
+      angle: relative,
+      side,
+      rise,
+      missile,
+      boss,
+      strong,
+      load,
+      shield,
+      space,
+      x: attacker.x,
+      z: attacker.z,
+    };
+  }
+  const canBlock = (g, origin, source) =>
+    g.art.guard > 0 &&
+    origin &&
+    (source === "claw" || source === "missile") &&
+    Math.cos(angle(g.h, origin) - g.h.angle) >= 0.058;
+  function incomingGuard(g, e) {
+    return canBlock(g, e, "claw") ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect) : null;
+  }
   function defend(g, origin, source, owner) {
     const { art: a, h } = g;
-    if (
-      a.guard <= 0 ||
-      !origin ||
-      (source !== "claw" && source !== "missile") ||
-      Math.cos(angle(h, origin) - h.angle) < 0.058
-    )
-      return 1;
+    if (!canBlock(g, origin, source)) return 1;
     const strong = a.guard >= brace - perfect;
     a.guard = 0;
     a.recoil = 0.238;
     g.tally.blocked++;
     fill(g, strong ? 28 : 11);
-    g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong });
+    const block = (a.block = bracing(g, origin, source, owner, strong));
+    g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong, block });
     if (!strong) return 0.32;
     a.parried++;
     H.parry(g);
@@ -247,8 +285,8 @@ const FrostFencing = (() => {
     g.riposte = 1.8;
     a.defense = 0.746;
     const target = owner?.hp > 0 ? owner : source === "claw" ? origin : g.nearest(h, 13);
-    if (target && target.hp > 0 && !target.shield) {
-      if (source === "missile") g.emit("bolt", { a: h, b: target });
+    if (target && target.hp > 0 && !target.shield && B.line(g, h, target)) {
+      if (source === "missile") g.emit("bolt", { a: h, b: target, rebound: block });
       g.hit(target, g.attributes.attack * 1.47, "riposte", h);
       if (target.kind !== 2) target.stun = Math.max(target.stun, 0.491);
     }
@@ -308,6 +346,7 @@ const FrostFencing = (() => {
         id: weapon(g.s),
         guard: a.guard / brace,
         recoil: a.recoil / 0.238,
+        block: a.block,
         held: a.held,
         weight: amount(g),
         strike: a.released / 0.425,
@@ -442,6 +481,7 @@ const FrostFencing = (() => {
     const a = g.art,
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
+    if (!a.recoil) a.block = null;
     if (!a.ice) a.barrier = 0;
     if (!g.town) {
       T.step(g, dt);
@@ -580,6 +620,7 @@ const FrostFencing = (() => {
     state,
     fill,
     guard,
+    incomingGuard,
     defend,
     wind,
     cancel,

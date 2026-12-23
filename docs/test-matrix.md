@@ -248,3 +248,9 @@
 
 - `tests/frost/heraldry.test.js` checks bounds, tickets, assignment, save and plan migration, and isolation from gear and combat stats. `npm run test:frost:loom` drives the real desktop editor, tests disabled previews, undo and redo, checks six distinct fields, navigates at 960 × 600, rejects invalid tickets, reloads and removes an applied pattern.
 - Rig fixtures compare outline area with the sum of enamel triangles for all charges and exercise three shield profiles with and without trophies. Top seam vertices must stay still while free banner hems move under wind.
+
+### Interception
+
+- `tests/frost/fencing.test.js` exercises both bearings across the angle wrap for all seven weapons, verifies the appearance and equipment stay intact, and checks that a reflected missile does not hit or stun the shooter behind the drill wall.
+- In `tests/frost/rigs.js`, the shield, two blades or pole must own the struck face. Exercise 630 contact combinations of weapon, attacker, angle, range and elite status. Reject a gap of 18 mm or more. Check for recoil, release, stable double posing, audio direction and missing windups.
+- In the guard course, try Shift just before a hit and then again early enough to get a glancing block. Rotate F3 to inspect the joint. A counter should have one bright contact and a quieter response on the attacker.

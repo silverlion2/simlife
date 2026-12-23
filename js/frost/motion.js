@@ -82,6 +82,11 @@ Art.motion = (() => {
       }
     }
     if (u.action && u.action.id < 3) technique(u.action, body, upper, head, legs, arms);
+    if (u.action && !u.fall) {
+      const a = u.action;
+      if (a.block && a.recoil > 0) receive(a, body, upper, head, legs, arms);
+      if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil)) braceShield(a, upper, arms[1]);
+    }
     if (u.grip && !u.fall && !u.stun && !(u.dash > 0)) rebound(u.grip, body, upper, head, arms, legs, p);
     if (m === rest && !(u.breach > 0)) return;
     const buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
@@ -377,7 +382,7 @@ Art.motion = (() => {
     const turn = -(cut ? 1.04 : slam ? 0.33 : 0.67) * draw - 0.64 * brace + impact * (cut ? 0.86 : 0.321);
     body.position.y -= 0.119 * load + 0.082 * impact;
     upper.rotation.y += turn;
-    upper.rotation.x += (slam ? -0.241 : 0.141) * draw + 0.16 * brace - 0.337 * (a.recoil || 0) ** 3;
+    upper.rotation.x += (slam ? -0.241 : 0.141) * draw + 0.16 * brace;
     upper.rotation.z -= (slam ? 0.182 : 0.073) * draw;
     head.rotation.y -= 0.735 * turn;
     head.rotation.x += 0.132 * draw;
@@ -416,6 +421,98 @@ Art.motion = (() => {
         .multiply(orient);
       main.weapon.quaternion.slerp(correction, draw);
     }
+  }
+  const bracePoint = new Vector3(),
+    leftGuide = new Vector3(),
+    heldAt = new Vector3();
+  const uRest = new Quaternion(),
+    lRest = new Quaternion(),
+    wRest = new Quaternion();
+  const fromHand = new Quaternion(),
+    handAngle = new Art.T.Euler();
+  // The guard must fit *between* the two bodies, including the boss
+  // and the grip on its underside. Solve the elbow rather than scaling
+  // the arm. Socket ornaments and alternate rims stay on that mount.
+  function braceShield(a, upper, off) {
+    const w =
+      a.recoil > 0
+        ? smooth(a.recoil * 1.62)
+        : Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
+    if (w <= 0) return;
+    const b = a.block;
+    const t = Math.max(0, (1 - a.recoil) * 0.238);
+    const yaw = b ? b.angle * 0.622 : 0;
+    const spring = b ? b.load * Math.sin(49 * t) * Math.exp(-18 * t) : 0;
+    const delay = b ? b.load * Math.sin(89 * t) * Math.exp(-23 * t) : 0;
+    const swing = b?.side || 0;
+    const reach =
+      (b?.space ?? 1.001) - Art.craft.gripDepth - (b?.shield === 2 ? 0.283 : 0.236) - 0.147 * spring;
+    const height = 1.418 + (b?.rise || 0) * 0.496 + 0.068 * spring;
+    bracePoint.set(Math.sin(yaw) * reach + 0.073, height, Math.cos(yaw) * reach);
+    uRest.copy(off.upper.quaternion);
+    lRest.copy(off.lower.quaternion);
+    wRest.copy(off.weapon.quaternion);
+    Art.longarms.grasp(off, upper, bracePoint, leftGuide.set(0.841, -0.683, -0.621), heldAt, fromHand);
+    orient.setFromEuler(
+      handAngle.set(
+        -0.071 + 0.095 * delay,
+        yaw + 0.146 * swing - 0.359 * swing * spring,
+        0.051 - 0.136 * delay * swing,
+        "YXZ",
+      ),
+    );
+    off.weapon.quaternion.copy(fromHand).multiply(orient);
+    off.upper.quaternion.slerp(uRest, 1 - w);
+    off.lower.quaternion.slerp(lRest, 1 - w);
+    off.weapon.quaternion.slerp(wRest, 1 - w);
+  }
+  // A small torsional load in the wrist arrives before the shoulders
+  // and knees yield. Keep both hands coupled for a stave or bow.
+  function receive(a, body, upper, head, legs, arms) {
+    const { side, angle, rise, load, strong } = a.block;
+    const t = (1 - a.recoil) * 0.238;
+    const hold = smooth(a.recoil * 1.84);
+    const twist = angle * 0.513 * hold;
+    const wave = (lag, frequency, damping) => {
+      const age = Math.max(0, t - lag);
+      return load * Math.sin(frequency * age) * Math.exp(-age * damping) * hold;
+    };
+    const snap = wave(0, 62, 19.6);
+    const bend = wave(0.012, 34, 13.4);
+    const foot = wave(0.036, 25, 13.75);
+    const lift = rise * hold;
+    const recoil = bend * 0.223 + snap * 0.064;
+    const sweep = strong ? Math.sin(Math.PI * smooth((t - 0.037) / 0.18)) : 0;
+    upper.rotation.y += twist + side * (0.19 * snap + 0.23 * bend - 0.191 * sweep);
+    upper.rotation.x -= recoil + lift * 0.361;
+    upper.rotation.z += side * (0.136 * bend - 0.076 * snap);
+    head.rotation.y += 0.291 * twist - side * 0.181 * bend;
+    head.rotation.x += recoil * 0.598 - 0.079 * foot;
+    head.rotation.z -= side * 0.184 * snap;
+    body.position.z -= 0.117 * foot;
+    body.position.x -= side * 0.068 * foot;
+    body.position.y -= 0.072 * foot;
+    for (let i = 0; i < 2; i++) {
+      const push = foot * (1 + side * (i ? -0.38 : 0.38));
+      legs[i].thigh.rotation.x -= 0.205 * push;
+      legs[i].shin.rotation.x += 0.361 * push;
+      legs[i].thigh.rotation.z += side * 0.08 * foot;
+    }
+    // A two-handed haft and the crossing blades already form a rigid
+    // span. A bare shield hand can turn further and return the edge.
+    if (a.id >= 5) return;
+    const [main, off] = arms;
+    if (a.id !== 3) {
+      off.upper.rotation.y += angle * 0.143 * hold + 0.162 * snap * side;
+      off.upper.rotation.x += 0.103 * snap;
+      off.lower.rotation.x -= 0.327 * snap;
+      off.weapon.rotation.x += 0.333 * snap - 0.064 * sweep;
+      main.upper.rotation.x -= 0.292 * sweep;
+      main.upper.rotation.z += 0.425 * sweep;
+      main.weapon.rotation.z += 0.43 * sweep;
+    }
+    off.weapon.rotation.y += 0.192 * angle * hold - 0.247 * side * snap;
+    off.weapon.rotation.z -= side * (0.17 * snap + 0.061 * bend);
   }
   // Solve the hand orientation in chest space. In the first few frames the
   // point travels through the target line. Follow-through and recovery take

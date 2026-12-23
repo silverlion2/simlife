@@ -481,7 +481,7 @@ Art.longarms = (() => {
       if (archery) {
         const extension = Math.min(1, aim + spell * 0.312);
         const pass = studio ? 0.697 : 0.508;
-        const x = 0.558 - extension * 0.781 - 0.269 * brace,
+        const x = 0.558 - extension * 0.781 - 0.536 * brace,
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
         const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
         reach(off, upper, spot.set(x, y, z), pole.set(1, -0.56, -0.37));

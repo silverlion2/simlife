@@ -1817,6 +1817,7 @@ const FrostView = (() => {
         const actor = this.units.get(e);
         const rig = actor.userData;
         if (g.wreck) rig.occlude(g.h, this.chase ? 2 : 1);
+        if (rig.canBind && e.wind) Art.bindSteel.approach(this, e, actor);
         rig.pose(e, this.t, g);
         this.treads.contact(actor, false, e.kind === 2);
         FrostFX.starlight.track(actor, e, g, this.t);

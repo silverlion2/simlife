@@ -392,12 +392,16 @@
         music?.strike([4, 2, 3][p.creature - 1]);
         if (p.creature === 2) note(92, 33, 0.531, "triangle", 0.194);
         break;
-      case "deflect":
-        music?.strike(6);
-        for (const [i, hz] of (p.strong ? [986, 1480, 1859, 2531] : [406, 793]).entries())
-          note(hz, hz * 0.943, p.strong ? 0.623 : 0.248, "sine", 0.073 / (1 + i * 0.61), 0.009 * i);
-        note(185, 44, 0.208, "triangle", 0.103);
+      case "deflect": {
+        if (s.sound && audio) {
+          const m = view?.camera.matrixWorld.elements;
+          const theta = p.angle + p.block.angle;
+          const pan = m ? (m[0] * Math.sin(theta) + m[2] * Math.cos(theta)) * 0.684 : p.block.side * 0.62;
+          music.strike(6);
+          music.deflect(p.block, pan);
+        }
         break;
+      }
       case "nock":
         if (p.id === 3) {
           music?.strike(8);
@@ -499,6 +503,14 @@
       case "obstacle":
       case "groundStrike":
       case "contact": {
+        if (
+          type === "contact" &&
+          p.defender &&
+          game.art.block &&
+          game.art.recoil > 0 &&
+          (p.source === "claw" || p.source === "missile")
+        )
+          break;
         if (s.sound && audio && !p.source?.endsWith("Gate")) {
           const dx = p.x - game.h.x,
             dz = p.z - game.h.z;

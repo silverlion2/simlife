@@ -121,10 +121,11 @@ const FrostFX = (() => {
     });
   }
   function lightning(view, p) {
+    const bounce = p.rebound && FrostFX.surface.clashes.get(p.rebound);
     const strokes = new Strokes(),
-      a = p.a,
+      a = bounce || p.a,
       b = p.b;
-    const y1 = a.kind === 2 ? 2.45 : 1.35,
+    const y1 = bounce ? bounce.y : a.kind === 2 ? 2.45 : 1.35,
       y2 = b.kind === 2 ? 2.45 : 1.35;
     const distance = Frost.distance(a, b);
     const count = Math.max(5, Math.ceil(distance * 3.1));

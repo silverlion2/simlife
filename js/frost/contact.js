@@ -32,17 +32,22 @@ FrostFX.contact = (() => {
       p.source === "sigil" ||
       p.source === "echo" ||
       p.source === "scorch";
-    const style = p.defender
-      ? [0xff4131, 0xffdc9d]
-      : p.star >= 0
-        ? school[p.star] || metal
-        : school[p.school] || palettes[p.material];
+    const style = p.caught
+      ? p.caught.strong
+        ? [0xffab38, 0xfffada]
+        : [0x65e8ff, 0xfcfeff]
+      : p.defender
+        ? [0xff4131, 0xffdc9d]
+        : p.star >= 0
+          ? school[p.star] || metal
+          : school[p.school] || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const dot = p.point;
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
-    const multiplier = p.bump ? 0.66 : sparks ? 1 : 0.573;
+    const returned = p.source === "riposte";
+    const multiplier = returned ? 0.27 : p.bump ? 0.66 : sparks ? 1 : 0.573;
     const count =
       multiplier *
       (view.quality === "fast" ? 0.68 : 1) *
@@ -57,9 +62,11 @@ FrostFX.contact = (() => {
             ? 1.34
             : 0.652
           : 0.298;
-    const joint = p.bump
-      ? FrostFX.surface.fixture(view, p)
-      : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
+    const joint = p.caught
+      ? p.point
+      : p.bump
+        ? FrostFX.surface.fixture(view, p)
+        : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
     const lift =
       joint?.y ??
       (p.deep != null
@@ -77,7 +84,11 @@ FrostFX.contact = (() => {
       z = joint?.z ?? p.z - c * distance;
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
     const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
-    if (!fade && (p.bump || !sparks || p.heavy || p.crit || p.broken || p.part != null))
+    if (
+      !fade &&
+      (!returned || p.part != null) &&
+      (p.bump || !sparks || p.heavy || p.crit || p.broken || p.part != null)
+    )
       FrostFX.surface.splinters(view, p, x, lift, z, spread, strength, seed);
     const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
     const debris = new Strokes();
@@ -150,7 +161,7 @@ FrostFX.contact = (() => {
       a.needsUpdate = true;
       mesh.material.opacity = 1 - u * u;
     });
-    if (fade) return;
+    if (fade || (returned && !p.lethal && !p.broken)) return;
     if (!view.flare || view.flare.strength <= strength || view.flare.time > 0.055)
       view.flare = { x, z, y: lift + 0.82, hot, strength, time: 0 };
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
@@ -174,12 +185,14 @@ FrostFX.contact = (() => {
     star.position.set(x, lift, z);
     star.material.depthTest = false;
     star.renderOrder = 6;
-    view.timed(star, p.heavy ? 0.193 : 0.142, (u) => {
+    view.timed(star, p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
-      star.scale.setScalar((p.bump ? 0.43 : sparks ? 0.819 : 0.594) * strength * (0.63 + 1.46 * u));
+      star.scale.setScalar(
+        (p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) * strength * (0.63 + 1.46 * u),
+      );
       star.material.opacity = (1 - u) ** 1.46;
     });
-    if (p.bump || (!p.broken && !p.lethal && !p.heavy)) return;
+    if (p.caught || p.bump || (!p.broken && !p.lethal && !p.heavy)) return;
     const shock = new Strokes();
     for (let j = 0; j < 11; j++) {
       const arc = seed() * 0.35 + 0.116;
@@ -282,6 +295,35 @@ FrostFX.contact = (() => {
     });
   }
   function event(view, type, p) {
+    if (type === "deflect" && p.block) {
+      const point = FrostFX.surface.parry(view, p);
+      if (!point) return;
+      const b = p.block;
+      p = {
+        ...p,
+        source: type,
+        caught: b,
+        point,
+        angle: p.angle + b.angle,
+        force: (p.strong ? 1.05 : 0.83) * b.load,
+        n: 31 + b.id,
+        yaw: b.side || 0.13,
+        material: point.material,
+        star: -1,
+        school: 0,
+        heavy: p.strong,
+      };
+      burst(view, p);
+      return;
+    }
+    if (
+      type === "contact" &&
+      p.defender &&
+      view.game.art.block &&
+      view.game.art.recoil > 0 &&
+      (p.source === "claw" || p.source === "missile")
+    )
+      return;
     if (type === "guarded") {
       view.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "格挡", c: "#97e8ff", title: true });
       view.pulse(p, 0x7ddfff, 1.28);

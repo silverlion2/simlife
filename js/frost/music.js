@@ -237,6 +237,50 @@ const FrostMusic = (() => {
         ring(spark, spark * [1, 0.18, 0.641, 0.194][p.school], 0.31, 0.061, 0.014);
       }
     }
+    // The circular bowl rings longer than the braced tower shield.
+    // A pole receives the blow across its shaft, paired edges answer
+    // each other at different pitches. Keep the first transient dry.
+    function deflect(block, pan) {
+      const { id, strong, missile, boss, load, shield } = block;
+      const crossed = id === 6;
+      const factor = id === 5 ? 0.76 : crossed ? 1.17 : id === 3 ? 1.23 : [0.994, 1.134, 0.873][shield];
+      impact(
+        {
+          angle: 0,
+          force: load * 0.838,
+          heavy: !missile,
+          defender: true,
+          boss,
+          material: id === 5 ? "wood" : shield === 1 && id < 5 ? "bronze" : "plate",
+          point: { across: !missile, arm: crossed ? 6 : id === 5 ? 5 : -1 },
+          block: true,
+        },
+        pan,
+      );
+      if (!effects.gain.value) return;
+      const t = ctx.currentTime;
+      const bus = ctx.createStereoPanner();
+      bus.pan.value = Math.max(-0.83, Math.min(0.83, pan));
+      bus.connect(effects);
+      const partial = (hz, delay, length, gain) => {
+        const osc = ctx.createOscillator(),
+          fade = ctx.createGain();
+        osc.connect(fade).connect(bus);
+        osc.frequency.value = hz * factor;
+        fade.gain.setValueAtTime(0.0001, t + delay);
+        fade.gain.linearRampToValueAtTime(gain * load, t + delay + 0.002);
+        fade.gain.exponentialRampToValueAtTime(0.0001, t + delay + length);
+        osc.start(t + delay);
+        osc.stop(t + delay + length + 0.01);
+      };
+      if (crossed) partial(1536, 0.021, 0.241, 0.038);
+      if (strong) {
+        partial(987, 0.016, 0.492, 0.056);
+        partial(1479, 0.023, 0.569, 0.033);
+        partial(2428, 0.031, 0.417, 0.021);
+      } else partial(412, 0.009, 0.192, 0.032);
+      if (missile) partial(3136, 0.04, 0.253, 0.029);
+    }
     // The salvage fight has its own acoustic landmarks. The inharmonic
     // double strike warns of the coming shock even with labels disabled.
     // Mixed after a short attack so the first metal click is still heard.
@@ -590,7 +634,7 @@ const FrostMusic = (() => {
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, sea, underground, foot, ground };
+    return { effects, sync, strike, impact, deflect, sea, underground, foot, ground };
   }
   return { create, titles, theme };
 })();

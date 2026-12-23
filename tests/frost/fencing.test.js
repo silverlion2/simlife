@@ -454,3 +454,50 @@ test("a real hit, a blocked stroke, a horizontal sweep and the edge of the arena
     if (why === "enemy") assert(events.some(([name]) => name === "hit"));
   }
 });
+
+test("the guard carries the angle, mount, mass and room between bodies into one reaction", () => {
+  for (const id of [0, 1, 2, 3, 4, 5, 6]) {
+    for (const side of [-1, 1]) {
+      const { g, h, e, events, s, a } = scenario(0, id);
+      const heading = side * 2.79,
+        impact = heading + 0.93 * side;
+      Object.assign(e, { x: h.x + Math.sin(impact) * 1.26, z: h.z + Math.cos(impact) * 1.26 });
+      s.equip[9] = A.styled(s.equip[9], id % 3, 0);
+      const before = JSON.stringify(s.equip);
+      assert(D.guard(g, { x: h.x + Math.sin(heading), z: h.z + Math.cos(heading) }));
+      g.hurt(32, e, "claw");
+      const hit = events.find(([type]) => type === "deflect")[1];
+      const { block } = hit;
+      assert.equal(block.strong, true);
+      assert.equal(block.missile, false);
+      assert(Math.abs(block.angle - 0.93 * side) < 1e-6);
+      assert(block.load > 0);
+      assert.equal(block.space, 0.782, "shield cannot fold into the chest");
+      const mount = { x: h.x + Math.sin(impact) * 1.47, z: h.z + Math.cos(impact) * 1.47, kind: 0 };
+      const next = D.incomingGuard({ ...g, art: { guard: D.brace } }, mount);
+      assert(Math.abs(next.space - (1.47 - 0.449 * 1.09)) < 1e-7);
+      assert.equal(block.shield, id % 3);
+      assert.equal(block.id, id);
+      assert.equal(D.pose(g).action.block, block);
+      assert.equal(JSON.stringify(s.equip), before);
+      assert.equal(D.pose(g).action.recoil, 1);
+      D.step(g, 0.238);
+      assert.equal(a.block, null);
+      assert(!D.pose(g).action);
+    }
+  }
+});
+test("a parried shot cannot stun or zap a shooter who stepped behind the training wall", () => {
+  const { g, h, e, events } = scenario(5);
+  Object.assign(h, { x: 0, z: 1.2 });
+  Object.assign(e, { x: 0, z: -3.3, hp: 1278, stun: 0 });
+  const life = h.hp;
+  assert(D.guard(g, e));
+  g.hurt(18, { x: 0, z: 0.31 }, "missile", e);
+  assert.equal(h.hp, life);
+  assert.equal(g.art.parried, 1);
+  assert.equal(e.hp, 1278);
+  assert.equal(e.stun, 0);
+  assert(!events.some(([type]) => type === "bolt"));
+  assert(events.find(([type]) => type === "deflect")[1].block.missile);
+});

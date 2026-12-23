@@ -21,7 +21,7 @@ FrostFX.surface = (() => {
     for (const [e, m] of view.units) if (e.x === p.x && e.z === p.z) return m;
     return null;
   }
-  function find(actor, point) {
+  function find(actor, point, only = null) {
     const data = actor.userData.hitSurface;
     if (!data) return null;
     const { geom, parts } = data;
@@ -35,12 +35,23 @@ FrostFX.surface = (() => {
     const x = target.x,
       y = target.y,
       z = target.z;
-    const pad = point.mass >= 4 ? 0.837 : 0.543;
+    const pad = only ? 1.02 : point.mass >= 4 ? 0.837 : 0.543;
     let score = pad * pad;
     let match = -1,
       limit = pad;
     const { a, b, c } = tri;
-    for (let i = 0; i < indices.length; i += 3) {
+    // Optional ranges are in the same order as the full pick buffer.
+    // A blow stopped by the shield cannot slip onto the fingers behind it.
+    if (only && !only.length) return null;
+    let band = 0;
+    let end = only ? only[0].indexStart + only[0].indexCount : indices.length;
+    for (let i = only ? only[0].indexStart : 0; i < indices.length; i += 3) {
+      if (i >= end) {
+        const range = only[++band];
+        if (!range) break;
+        i = range.indexStart;
+        end = i + range.indexCount;
+      }
       const u = indices[i] * 3,
         v = indices[i + 1] * 3,
         w = indices[i + 2] * 3;
@@ -281,11 +292,75 @@ FrostFX.surface = (() => {
     if (!spot) return aim;
     const rng = random((view.impactId + 1) * 10639 + p.n);
     attach(view, p, q, actor, spot, rng);
+    if (p.defender && p.source === "claw")
+      Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
     Art.longarms.constrain(view.game, q, spot.world);
     const { x, y, z } = spot.world;
     return { ...q, x, y, z, facet: true, nx: spot.surface.x, ny: spot.surface.y, nz: spot.surface.z };
   }
 
+  // Aim at the outer face of the actual raised guard. Two-hand grips
+  // instead intercept on the haft or the steel between the two hands.
+  function intercept(actor, p) {
+    const { buckler, catchers } = actor.userData;
+    if (!catchers?.length) return null;
+    const b = p.block;
+    if (b.id >= 5) {
+      target.set(b.side * 0.149, 1.418 + b.rise * 0.59, 0.812);
+      target.applyAxisAngle(at.set(0, 1, 0), b.angle * 0.524);
+      actor.localToWorld(target);
+    } else {
+      target.set(b.side * 0.232, b.rise, 0.384);
+      buckler.localToWorld(target);
+    }
+    return find(
+      actor,
+      {
+        x: target.x,
+        y: target.y,
+        z: target.z,
+        normal: b.angle + p.angle + pi,
+        vertical: -b.rise * 1.6,
+        mass: 1,
+      },
+      catchers,
+    );
+  }
+  const clashes = new WeakMap();
+  function parry(view, p) {
+    const actor = view.hero,
+      b = p.block;
+    if (!actor || !b) return;
+    // A press and an interception can share one simulation step.
+    // Refit the raised arms even if the preceding frame was idle.
+    actor.userData.pose(FrostFencing.pose(view.game), view.t);
+    const impact = intercept(actor, p);
+    if (!impact) return;
+    const world = impact.world;
+    const theta = p.angle + b.angle;
+    const normal = Math.atan2(impact.surface.x, impact.surface.z);
+    const edge = theta + 1.174 * (b.side > 0 ? -1 : 1);
+    const point = {
+      x: world.x,
+      y: world.y,
+      z: world.z,
+      facet: true,
+      material: "plate",
+      arm: b.missile ? 4 : -1,
+      elastic: 0.325,
+      normal,
+      edge,
+      vertical: -0.551,
+      across: !b.missile,
+      thrust: b.missile,
+      speed: b.load,
+    };
+    clashes.set(b, point);
+    if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong);
+    if (!b.missile)
+      attach(view, { source: "claw" }, point, actor, impact, random((view.impactId + 53) * 11903));
+    return point;
+  }
   const chips = {
     wood: [0x994e28, 0xe8ae62, 0.029, 0.187, 0.036],
     plate: [0x443638, 0xf5cf87, 0.068, 0.149, 0.019],
@@ -508,5 +583,5 @@ FrostFX.surface = (() => {
       m.scale.setScalar(scale * min(1, (1 - u) * 5.931));
     });
   }
-  return { find, fixture, resolve, splinters, weapon, disarm };
+  return { find, fixture, resolve, splinters, weapon, disarm, intercept, parry, clashes };
 })();

@@ -314,3 +314,9 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 
 - `FrostHeraldry` packs bounded mixed-radix digits into a positive integer on `bastion.device`. Zero disables the device. Missing fields in older saves and kits have different meanings, an unmarked hero and inheritance of the current mark respectively. A checked, case-insensitive base-36 ticket cannot contain save data. The workshop holds history in memory and only applies changes in port.
 - `Art.emblems` supplies common heraldic paths for SVG, canvas and the triangulated enamel and metal mesh. `Art.brocade` maps the design onto the deforming garment or the flag. In town the two wind-driven standards are independent of the terrain. Their code participates in the reflection and software backdrop keys. Changing a banner does not rebuild the city or invalidate dungeon frames.
+
+### Interception
+
+- `FrostFencing` snapshots the bearing, free distance and mass of one incoming hit. It exposes a read-only anticipation query. The defensive arc, timers, attacker stun and line of sight remain in the simulation. No part of the rendering path calls a damage action.
+- The renderer selects triangles from the raised shield, shaft or two crossing blades. The receiver's inverse kinematics keep grip depth and arm lengths fixed. `Art.bindSteel` samples supporting points of the attacking rigid tool and chooses a feasible shoulder, elbow and wrist pose in the attacker frame. The weapon has a short approach and two recovery curves. Only the current actor holds the animation state. Missiles use the same point via a weak lookup. No world or actor references are serialized.
+- The impact transient, shield vibration and hand response all use the bearing at impact. The first rendered pose shows the stop even when more than one simulation tick completed. The global feedback setting still controls hit stop and camera motion.
