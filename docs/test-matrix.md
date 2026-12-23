@@ -230,3 +230,5 @@
 
 ### 披风
 - `tests/frost/fabric.test.js` 验证弯折方向、回落、领口固定、受击、停顿、变帧长、碰撞和应变上限。 `tests/frost/rigs.js` 驱动六套骨架与装备经过冲刺、急转、攻击、受击、死亡，检查箭筒背带、离地间隙、布面拉伸、停帧及倒地衔接。
+
+运行 `node scripts/render-frost-items.js` 从现役角色模型烘焙并检查全部 560 个装备图标，运行 `npm run test` 检查三种裁片、染色和模型。

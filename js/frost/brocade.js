@@ -1,0 +1,416 @@
+"use strict";
+// Dyed wool and couching thread share a single opaque draw. The alpha
+// channel stores the metallic embroidery coverage, never transparency.
+Art.brocade = (() => {
+  const { T, tau } = Art;
+  const silk = new Map();
+  const css = (tint) => "#" + tint.toString(16).padStart(6, "0");
+  let warp, stitch;
+  function twill() {
+    if (warp) return;
+    const rand = Art.random(1727);
+    warp = document.createElement("canvas");
+    warp.width = warp.height = 128;
+    const ctx = warp.getContext("2d"),
+      rows = ctx.createImageData(128, 128),
+      color = rows.data;
+    for (let j = 0; j < 128; j++) {
+      const band = rand() * 0.034;
+      for (let i = 0; i < 128; i++) {
+        const n = 4 * (j * 128 + i),
+          k = (i + j * 3) % 8;
+        const light = ((i + j * 3) % 6 < 3 ? i % 2 : j % 2) === 0;
+        const fuzz = rand();
+        const offset = light ? 0.052 : -0.107;
+        const thread = offset + band + (fuzz - 0.53) * 0.166 + (k < 3 ? 0.02 : -0.02);
+        color[n] = thread > 0 ? 255 : 19;
+        color[n + 1] = thread > 0 ? 214 : 13;
+        color[n + 2] = thread > 0 ? 165 : 21;
+        color[n + 3] = Math.round(255 * Math.abs(thread));
+      }
+    }
+    ctx.putImageData(rows, 0, 0);
+    stitch = document.createElement("canvas");
+    stitch.width = stitch.height = 24;
+    const g = stitch.getContext("2d");
+    for (let y = -24; y < 48; y += 4) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(12, y + 12);
+      g.lineTo(24, y);
+      g.strokeStyle = "rgba(38,16,26,.27)";
+      g.lineWidth = 1.25;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, y + 1.1);
+      g.lineTo(12, y + 13.1);
+      g.lineTo(24, y + 1.1);
+      g.strokeStyle = "rgba(255,249,218,.8)";
+      g.lineWidth = 0.83;
+      g.stroke();
+    }
+  }
+  function ground(c, w, tint) {
+    c.fillStyle = css(tint);
+    c.fillRect(0, 0, w, w);
+    const shade = c.createLinearGradient(0, 0, 0, 512);
+    shade.addColorStop(0, "rgba(12,9,17,.59)");
+    shade.addColorStop(0.247, "rgba(76,21,32,.121)");
+    shade.addColorStop(0.43, "rgba(243,191,167,.073)");
+    shade.addColorStop(0.907, "rgba(10,8,18,.14)");
+    shade.addColorStop(1, "rgba(44,24,22,.389)");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, w, w);
+    // Shallow tone-on-tone lozenges inside the braid.
+    c.save();
+    c.beginPath();
+    c.rect(39, 0, 434, 473);
+    c.clip();
+    c.strokeStyle = "rgba(255,204,155,.135)";
+    c.lineWidth = 1.42;
+    for (let j = 0; j < 13; j++)
+      for (let i = 0; i < 9; i++) {
+        const x = i * 54 + 40 + (j % 2) * 27,
+          y = j * 39;
+        c.beginPath();
+        c.moveTo(x, y - 33);
+        c.quadraticCurveTo(x + 5, y - 12, x + 23, y);
+        c.quadraticCurveTo(x + 5, y + 12, x, y + 33);
+        c.quadraticCurveTo(x - 5, y + 12, x - 23, y);
+        c.quadraticCurveTo(x - 5, y - 12, x, y - 33);
+        c.stroke();
+        c.fillStyle = "rgba(248,182,129,.083)";
+        c.fillRect(x - 2.4, y - 3.3, 4.8, 6.6);
+      }
+    c.restore();
+    c.fillStyle = c.createPattern(warp, "repeat");
+    c.fillRect(0, 0, w, w);
+    // Keep enough alpha for accurate browser colour conversion.
+    c.globalCompositeOperation = "destination-in";
+    c.fillStyle = "rgba(255,255,255,.34)";
+    c.fillRect(0, 0, w, w);
+    c.globalCompositeOperation = "source-over";
+  }
+  function gold(c, border, ice, cut, soul, w = 512) {
+    const edge = css(border);
+    c.save();
+    c.strokeStyle = edge;
+    c.fillStyle = edge;
+    for (const [d, line] of [
+      [9, 8],
+      [22, 2],
+      [35, 2],
+    ]) {
+      c.lineWidth = line;
+      c.strokeRect(d, -2, w - 2 * d, w + 2 - d);
+    }
+    for (let i = 0; i < 24; i++) {
+      const y = 8 + 20 * i;
+      c.fillRect(26, y, 5, 8);
+      c.fillRect(w - 31, y, 5, 8);
+      c.fillRect(y, w - 31, 8, 5);
+    }
+    c.translate(256, 238);
+    c.scale(1, 0.81);
+    c.lineWidth = 7;
+    for (const r of [59, 77]) {
+      c.beginPath();
+      c.arc(0, 0, r, 0, tau);
+      c.stroke();
+    }
+    for (let j = 0; j < 12; j++) {
+      c.beginPath();
+      c.moveTo(0, j === 0 ? 212 : j % 3 === 0 ? 159 : j % 2 === 0 ? 128 : 104);
+      c.lineTo(-14, 75);
+      c.lineTo(0, 45);
+      c.lineTo(14, 75);
+      c.closePath();
+      c.fill();
+      if (ice) c.strokeRect(-9, 104, 18, 18);
+      c.rotate(tau / 12);
+    }
+    c.beginPath();
+    c.moveTo(0, -57);
+    c.lineTo(17, -15);
+    c.lineTo(51, 0);
+    c.lineTo(13, 12);
+    c.lineTo(0, 46);
+    c.lineTo(-13, 12);
+    c.lineTo(-51, 0);
+    c.lineTo(-17, -15);
+    c.fill();
+    if (cut) {
+      for (const side of [1, -1]) {
+        c.save();
+        c.scale(side, 1);
+        // Let a strip of dyed fabric show between the feather vanes.
+        for (let j = 0; j < 6; j++) {
+          const y = 85 - 28 * j,
+            x = 158 + 10 * j;
+          c.beginPath();
+          c.moveTo(73, y - 19);
+          c.quadraticCurveTo(123 + 8 * j, y - 36, x, y - 86 - j * 5);
+          c.quadraticCurveTo(119 + 11 * j, y - 23, 73, y - 5);
+          c.lineTo(81, y - 13);
+          c.fill();
+        }
+        c.lineWidth = 7;
+        c.beginPath();
+        c.moveTo(72, -67);
+        c.quadraticCurveTo(90, 12, 72, 81);
+        c.stroke();
+        c.save();
+        c.translate(95, 0);
+        c.scale(0.7, 1);
+        c.lineWidth = 6;
+        c.beginPath();
+        c.arc(12, -15, 19, 0, tau);
+        c.stroke();
+        c.restore();
+        if (cut === 1) {
+          c.translate(135, 148);
+          c.lineWidth = 4.5;
+          c.beginPath();
+          c.moveTo(0, -60);
+          c.lineTo(20, -12);
+          c.lineTo(0, 65);
+          c.lineTo(-20, -12);
+          c.closePath();
+          c.stroke();
+          for (const k of [-1, 1]) {
+            c.beginPath();
+            c.moveTo(k * 7, 55);
+            c.quadraticCurveTo(k * 10, 20, k * 37, 7);
+            c.lineTo(k * 18, 39);
+            c.fill();
+          }
+          c.beginPath();
+          c.moveTo(0, -29);
+          c.lineTo(9, -11);
+          c.lineTo(0, 22);
+          c.lineTo(-9, -11);
+          c.fill();
+        }
+        c.restore();
+      }
+    }
+    if (soul) {
+      // Green hunting hound stitched into the cloth. The UVs deform with
+      // every fold, and the lower braid has one star per rank.
+      c.save();
+      c.strokeStyle = edge;
+      c.fillStyle = "#102932";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.arc(0, 0, 66, 0, tau);
+      c.fill();
+      c.stroke();
+      for (const d of [-1, 1]) {
+        c.save();
+        c.scale(d, 1);
+        c.fillStyle = "#81f7bc";
+        c.beginPath();
+        for (const [x, y] of [
+          [0, -36],
+          [22, -31],
+          [52, -65],
+          [44, -12],
+          [52, 4],
+          [29, 18],
+          [11, 54],
+          [2, 56],
+          [14, 13],
+          [37, -18],
+          [9, -7],
+        ])
+          c.lineTo(x, y);
+        c.fill();
+        c.beginPath();
+        c.moveTo(10, -2);
+        c.lineTo(24, -5);
+        c.lineTo(12, 5);
+        c.fill();
+        c.restore();
+      }
+      for (let i = 0; i < soul; i++) {
+        const x = 44 * (i - (soul - 1) * 0.5);
+        c.fillStyle = "#8bf3b0";
+        c.beginPath();
+        c.moveTo(x, 247);
+        c.lineTo(x - 11, 219);
+        c.lineTo(x, 196);
+        c.lineTo(x + 11, 219);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  // A double-laid seam, soutache curls and the two folded corner knots.
+  // These are drawn on the pattern before lighting so the fine seam follows
+  // the silhouette of every cut, including the two tails.
+  function couching(c, w, border) {
+    c.lineJoin = "round";
+    c.strokeStyle = css(border);
+    c.fillStyle = css(border);
+    for (let d = 0; d < 3; d++) {
+      c.save();
+      if (d === 1) {
+        c.translate(w, 0);
+        c.scale(-1, 1);
+      }
+      if (d === 2) {
+        c.translate(0, w);
+        c.rotate(-tau / 4);
+      }
+      c.lineWidth = 1.7;
+      c.setLineDash([1, 4]);
+      c.strokeRect(2, 1, 14, w);
+      c.setLineDash([]);
+      for (let y = 8; y < w - 41; y += 20) {
+        c.beginPath();
+        c.moveTo(22, y + 2);
+        c.lineTo(29, y - 4);
+        c.lineTo(35, y + 2);
+        c.lineTo(29, y + 11);
+        c.closePath();
+        c.lineWidth = 1.8;
+        c.stroke();
+      }
+      c.restore();
+    }
+    for (const side of [1, -1]) {
+      c.save();
+      c.translate(side === 1 ? 34 : w - 34, w - 34);
+      c.scale(side, 1);
+      for (const flip of [0, 1]) {
+        if (flip) c.transform(0, -1, -1, 0, 0, 0);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.bezierCurveTo(9, -40, 54, -33, 34, -8);
+        c.bezierCurveTo(26, -1, 17, -9, 25, -14);
+        c.lineWidth = 3.1;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(2, 0);
+        c.quadraticCurveTo(26, -42, 87, -21);
+        c.quadraticCurveTo(66, -21, 52, -7);
+        c.quadraticCurveTo(63, -21, 2, 0);
+        c.fill();
+        c.beginPath();
+        c.moveTo(45, -37);
+        c.lineTo(63, -43);
+        c.lineTo(85, -38);
+        c.lineTo(63, -34);
+        c.fill();
+      }
+      c.restore();
+    }
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = c.createPattern(stitch, "repeat");
+    c.fillRect(0, 0, w, w);
+    const g = c.createLinearGradient(0, 0, w * 0.66, w);
+    for (let i = 0; i <= 12; i++)
+      g.addColorStop(i / 12, i % 3 ? "rgba(105,55,29,.24)" : "rgba(255,249,218,.6)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, w);
+  }
+  let inset;
+  function cloth(tint, border, ice, cut, soul) {
+    twill();
+    if (!inset) {
+      inset = document.createElement("canvas");
+      inset.width = inset.height = 512;
+    }
+    const map = Art.texture(512, (c, w) => {
+      ground(c, w, tint);
+      const s = inset.getContext("2d");
+      s.clearRect(0, 0, w, w);
+      s.save();
+      gold(s, border, ice, cut, soul);
+      couching(s, w, border);
+      s.restore();
+      // A half-stitch contact shadow and the polished upper edge.
+      // Clip the dark side to the wool coverage channel.
+      c.globalCompositeOperation = "source-atop";
+      c.shadowColor = "rgba(5,1,17,.97)";
+      c.shadowOffsetY = 2.56;
+      c.shadowBlur = 3;
+      c.drawImage(inset, 0, 0);
+      c.globalCompositeOperation = "source-over";
+      c.shadowColor = "transparent";
+      c.drawImage(inset, 0, 0);
+    });
+    map.anisotropy = Art.software ? 1 : 4;
+    return map;
+  }
+  // Differentiate the lacquered thread from matte wool using real scene
+  // lights. Don't oversample the ply. At a distance its mean colour and
+  // coverage come from the texture's mip chain.
+  function finish(s) {
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `
+        #include <map_fragment>
+        float braid=smoothstep(.37,.945,diffuseColor.a);
+        diffuseColor.a=1.;
+        vec2 fiberUV=vMapUv*vec2(382.,421.);
+        vec2 extent=fwidth(fiberUV);
+        float strand=1.-smoothstep(.18,.72,max(extent.x,extent.y));
+        vec2 ply=sin(fiberUV*6.2831853);
+        diffuseColor.rgb*=1.+strand*.087*(ply.y+.682*ply.x);
+        `,
+      )
+      .replace(
+        "#include <lights_phong_fragment>",
+        `
+        #include <lights_phong_fragment>
+        material.specularColor=mix(vec3(.0155,.0115,.015),.073+diffuseColor.rgb*.432,braid);
+        material.specularShininess=mix(6.81,36.71,braid);
+        `,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `
+        float grazing=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        vec3 warp=vec3(.72,.84,1.)*sqrt(max(diffuseColor.rgb,vec3(.001)));
+        outgoingLight+=warp*min(.27,grazing*grazing*.391)*(1.-braid)*min(1.,dot(outgoingLight,vec3(2.)));
+        #include <opaque_fragment>
+        `,
+      );
+  }
+  function collect() {
+    if (silk.size <= 16) return;
+    for (const [key, entry] of silk) {
+      if (entry.users) continue;
+      entry.map.dispose();
+      silk.delete(key);
+      if (silk.size <= 16) break;
+    }
+  }
+  function material(tint, border, ice, cut, soul, royal) {
+    const key = [tint, border, ice, cut, soul].join("/");
+    let e = silk.get(key);
+    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul) };
+    else silk.delete(key);
+    silk.set(key, e);
+    const opts = { map: e.map, side: T.DoubleSide };
+    const cheap = Art.software && !royal;
+    const mat = cheap ? new T.MeshLambertMaterial(opts) : new T.MeshPhongMaterial(opts);
+    if (!cheap) mat.onBeforeCompile = finish;
+    mat.userData.sharedMap = true;
+    e.users++;
+    const release = () => {
+      mat.removeEventListener("dispose", release);
+      e.users--;
+      collect();
+    };
+    mat.addEventListener("dispose", release);
+    collect();
+    return mat;
+  }
+  return { material };
+})();

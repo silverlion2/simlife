@@ -32,6 +32,7 @@ const files = [
     "insignia",
     "archer",
     "polearms",
+    "brocade",
     "plates",
     "view",
     "model",
