@@ -36,7 +36,7 @@ FrostFX.surface = (() => {
     const x = target.x,
       y = target.y,
       z = target.z;
-    const pad = only ? 1.02 : point.mass >= 4 || point.arm === 6 ? 0.837 : 0.543;
+    const pad = point.pad ?? (only ? 1.02 : point.mass >= 4 || point.arm === 6 ? 0.837 : 0.543);
     let score = pad * pad;
     let match = -1,
       limit = pad;
@@ -267,6 +267,39 @@ FrostFX.surface = (() => {
     // At grappling range the pommel comes forward from the braced
     // palm. Cast from that side, not from the far side of a wide axe arc.
     if (q.arm === 5 && c?.id === 5 && !c.crossing && !c.special && !c.wide && p.source === "blade") {
+      if (p.creature) {
+        // Cast from outside the whole animal. At close quarters bring
+        // the ferrule onto the cheek or high shroud, above the muzzle
+        // and pincers. The owl's breast sits higher than either.
+        const a = c.angle,
+          close = p.pommel;
+        const wolf = close && p.creature === 1,
+          spider = p.creature === 2;
+        const reach = wolf ? max(0, min(1, (Math.hypot(g.h.x - p.x, g.h.z - p.z) - 2.06) / 0.48)) : 0;
+        const across = (p.x - g.h.x) * cos(a) - (p.z - g.h.z) * sin(a);
+        const lead = wolf ? max(-0.518, min(0.518, across)) : 0.0;
+        const side = wolf
+          ? 0.524 - 0.053 * reach - lead
+          : spider
+            ? close
+              ? 0.354
+              : -0.128
+            : close
+              ? 0.232
+              : 0.083;
+        const height = (close ? [1.418, 1.155, 1.525] : [1.344, 1.287, 1.581])[p.creature - 1];
+        const axial = close ? 0.112 : 0.049;
+        const normal = wolf ? a + 0.622 - 0.122 * reach : spider ? a + (close ? 0.418 : -0.162) : a;
+        return {
+          ...q,
+          x: p.x + side * cos(a) - axial * sin(normal),
+          z: p.z - side * sin(a) - axial * cos(normal),
+          y: height,
+          normal,
+          vertical: 0,
+          pad: 1.854,
+        };
+      }
       if (p.pommel && !p.boss) {
         const a = c.angle,
           shift = 0.249;
@@ -306,6 +339,8 @@ FrostFX.surface = (() => {
     const contact = FrostMelee.anticipate(g, cut, part);
     if (!contact) return;
     const { e, at, origin } = contact;
+    const closing = FrostWild.closing(g, e, at);
+    const working = FrostTechniques.bearing(e, origin, contact.edge) - closing;
     const guarded = e.buckler?.hp && e.buckler.lift > 0.1;
     if (guarded && !part) return;
     const actor = view.units?.get(e);
@@ -321,8 +356,10 @@ FrostFX.surface = (() => {
       side: aim.side,
       yaw: aim.sign,
       heavy: aim.special,
-      pommel: cut.id === FrostTechniques.pole && contact.edge < FrostTechniques.pommelRange,
+      pommel: cut.id === FrostTechniques.pole && working < FrostTechniques.pommelRange,
       boss: e.kind === 2,
+      creature: e.creature || 0,
+      closing,
       local: aim.part,
       material: FrostImpact.armour(g, e),
       source: "blade",
@@ -332,7 +369,7 @@ FrostFX.surface = (() => {
     if (cut.id === FrostTechniques.pole && cut.overhead && !guarded) {
       const stats = g.attributes;
       const load =
-        (contact.edge >= FrostTechniques.tip ? 1.5 : 1) *
+        (working >= FrostTechniques.tip ? 1.5 : 1) *
         (stats.balance?.load ?? 1) *
         (1 + stats.m.force * 0.01) *
         stats.weapon.force;
@@ -347,7 +384,7 @@ FrostFX.surface = (() => {
       : approach(g, p, target);
     const spot = find(actor, point, shield ? actor.userData.guardPieces : null, false, true);
     if (!spot) return;
-    if (cut.id === FrostTechniques.pole) Art.staffwork.remember(cut, at, actor, spot, true);
+    if (cut.id === FrostTechniques.pole) Art.staffwork.remember(cut, at, actor, spot, true, p);
     else if (part) Art.sabers.remember(cut, part.hand, at, actor, spot, true);
     else if (cut.id === 0) Art.glance.plan(g, cut, at, actor, p, spot);
     else Art.longarms.lead(g, cut, at, actor, spot);

@@ -289,3 +289,28 @@ test("a short pole finisher pushes a mobile foe into tip range without adding da
   assert(Math.abs(run(2.15, 0, 32).drift - close.drift) < 0.00001);
   assert.equal(run(2.15, 0, 1, 2).drift, 0);
 });
+
+test("halberd short grip and tip force read a turning animal's actual bearing", () => {
+  const run = (angle, d) => {
+    const { g, e, events } = yard(pole, d);
+    Object.assign(e, { creature: 1, angle });
+    const edge = T.bearing(e, g.h, T.edge(g, e));
+    g.use(0, e);
+    assert.equal(g.art.cut.id, pole);
+    M.step(g, 0.29);
+    const hit = events.find(([key]) => key === "contact")[1];
+    assert.equal(hit.pommel, edge < T.pommelRange);
+    const flashes = events.filter(([key]) => key === "halberdTip").length;
+    assert.equal(flashes, Number(edge >= T.tip));
+    return { edge, hit };
+  };
+  const face = run(Math.PI, 2.832),
+    side = run(Math.PI / 2, 2.832),
+    rear = run(0, 2.832);
+  assert(face.hit.pommel);
+  assert(!side.hit.pommel);
+  assert(!rear.hit.pommel);
+  assert(side.hit.n > face.hit.n);
+  assert(rear.edge > face.edge && rear.edge < side.edge);
+  assert(run(Math.PI, 3.8).edge > T.tip);
+});

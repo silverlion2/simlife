@@ -118,7 +118,9 @@ Art.measure = (() => {
       if (d > 10.32) return;
       const forward = (x * sn + z * cs) / scale;
       if (forward < -0.343) return;
-      const gap = (Math.sqrt(d) - FrostPhysics.profile(g, e)[0]) / scale;
+      const gap =
+        ((e.creature ? FrostPhysics.distanceToBody(u, e) : Math.sqrt(d)) - FrostPhysics.profile(g, e)[0]) /
+        scale;
       const clearance = e.buckler?.hp > 0 ? 0.116 * e.buckler.lift : 0;
       const w = ease((1.735 + clearance - gap) / 0.736) * ease((forward + 0.343) / 0.612);
       weight = max(weight, w);

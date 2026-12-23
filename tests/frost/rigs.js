@@ -2198,7 +2198,8 @@ async function render() {
     [-0.321, 2.818],
     [-0.256, 2.886],
   ];
-  function exercisePole(zone, guard, angles, distances, combos = [0, 1, 2]) {
+  function exercisePole(zone, guard, angles, distances, animal = false) {
+    const combos = [0, 1, 2];
     const vec = () => new T.Vector3();
     let view, hero, enemy;
     const impacts = [];
@@ -2232,7 +2233,9 @@ async function render() {
     g.s.wins.fill(1);
     FrostArsenal.refit(g, 0, 5, 3);
     hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide));
-    enemy = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite: 0 }));
+    enemy = Art.contours.actor(() =>
+      animal ? Art.creature(zone + 1) : Art.warrior(0, zone, [], false, null, { elite: 0 }),
+    );
     const { hilt, buckler } = hero.userData;
     const { bodies, check } = bladeBodies(hero, enemy, [hilt]);
     const local = vec(),
@@ -2260,7 +2263,7 @@ async function render() {
     for (const yaw of angles)
       for (const combo of combos)
         for (const dist of distances) {
-          ensure(FrostFencing.practice(g, zone, guard ? 7 : 0, !!g.practice), "pole practice");
+          ensure(FrostFencing.practice(g, zone, animal ? 4 : guard ? 7 : 0, !!g.practice), "pole practice");
           const e = g.enemies[0],
             h = g.h;
           g.intro = 0;
@@ -2268,6 +2271,11 @@ async function render() {
           Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
           g.combo = combo ? 0.93 : 0;
           g.sight = e;
+          if (animal) {
+            // Leave the actual AI, locomotion, armour and secondary motion running.
+            e.cool = 21;
+            for (let warm = 0; warm < 3; warm++) g.step(0.018);
+          }
           if (guard) {
             e.buckler.hp = 600;
             g.ai = () => {};
@@ -2309,7 +2317,7 @@ async function render() {
             back.set(0, -0.428, 0).applyMatrix4(buckler.parent.matrixWorld);
             hilt.worldToLocal(grip.copy(front));
             hilt.worldToLocal(other.copy(back));
-            const label = [zone, guard, ...key, gap(c.age)];
+            const label = [zone, guard, animal, ...key, gap(c.age)];
             const delta = rot.angleTo(prev),
               step = tmp.distanceTo(last),
               hands = front.distanceTo(prior);
@@ -2396,13 +2404,28 @@ async function render() {
         traces > hit * 5,
       "pole coverage " + [hit, heel, point, axe, traces, block],
     );
-    totals[guard ? "raisedGuard" + zone : "pole"] = { hit, block, heel, point, axe, flashes, poses, traces };
+    totals[animal ? "runningAnimal" + zone : guard ? "raisedGuard" + zone : "pole"] = {
+      hit,
+      block,
+      heel,
+      point,
+      axe,
+      flashes,
+      poses,
+      traces,
+    };
     Art.release(hero);
     Art.release(enemy);
   }
   const poleDistances = [1.193, 1.51, 1.797, 2.17, 2.493, 2.812, 3.241, 3.551, 3.977, 4.122];
   exercisePole(1, false, [0, 0.224, -0.648, 1.761], poleDistances);
   for (const z of [0, 1, 2]) exercisePole(z, true, [0], poleDistances);
+  const beastRanges = [
+    [1.846, 1.919, 2.17, 2.493, 2.812, 3.08, 3.241, 3.431, 3.693, 4.122],
+    [1.604, 1.797, 1.964, 2.17, 2.493, 2.812, 3.174, 3.491, 3.851, 4.122],
+    [1.205, 1.51, 1.797, 2.17, 2.493, 2.812, 3.241, 3.551, 3.977, 4.122],
+  ];
+  for (const [zone, distances] of beastRanges.entries()) exercisePole(zone, false, [0], distances, true);
 
   // Every crown stays fixed in world space when the photo camera moves.
   // The trail needs a wider ring and shares the same spray atlas.

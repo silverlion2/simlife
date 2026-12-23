@@ -449,3 +449,7 @@ The pure sweep and guard tests exercise separate forecasts and the height of bot
 ### Halberd pressure and clearance
 
 Test close versus normal damage and strain, compare the third swing after one and 32 physics steps, check the 2.40 m boundary and a stationary boss. Check forecast purity, close ferrule audio and both grip centres. Run 120 regular and 90 raised-shield drills on the actual articulated models in the rig suite. Verify four facings, ten distances, all swings, all three shield materials, shaft clearance between and beyond both fists, legal spacing, planted floor clearance, a measured working end at each contact, glints along the outward normal and trails within 4 mm of the posed metal.
+
+### Walking into an animal
+
+The physics tests approach all three animals along three axes under four world rotations, compare one movement with 30 slices, test tangential sliding, crossing spines, a collision near the snout, the open inner ring, dead actors and evasion. The wild tests compare predicted closing speed with actual gait. The pole suite warms up and then attacks each moving animal at ten distances with all three swings. Require a real facet within 4 mm of the working end, a continuous two-hand grip, clearance on both sides and above the floor and a matching trail.

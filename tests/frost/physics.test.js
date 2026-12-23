@@ -356,3 +356,86 @@ test("swept contacts respect both edges of the portcullis until unlock, never sp
   assert(index > 0);
   assert.equal(P.obstacle(g, C.point(index), C.point(index - 1)), null);
 });
+
+test("animal spines turn with the body and walking can slide along their sides", () => {
+  for (const [animal, nose, back, width] of [
+    [1, 0.917, 0.369, 0.501],
+    [2, 0.539, 0.416, 0.638],
+    [3, 0.277, 0.096, 0.489],
+  ]) {
+    for (const yaw of [0, 0.921, Math.PI, -1.893]) {
+      const { g, h, e } = setup();
+      e.creature = animal;
+      e.angle = yaw;
+      const z = Math.cos(yaw),
+        x = Math.sin(yaw),
+        sum = width + P.profile(g, h)[0];
+      const check = (dx, dz, distance, n) => {
+        h.x = dx * 2.41;
+        h.z = dz * 2.41;
+        for (let i = 0; i < n; i++) P.stride(g, (-dx * 2.35) / n, (-dz * 2.35) / n);
+        close(h.x, dx * distance, 0.0001);
+        close(h.z, dz * distance, 0.0001);
+        close(P.distanceToBody(h, e), sum, 0.0001);
+      };
+      check(x, z, sum + nose, 1);
+      check(x, z, sum + nose, 30);
+      check(-x, -z, sum + back, 1);
+      check(z, -x, sum, 1);
+      // Approach at an angle. The normal motion stops, tangent remains.
+      P.stride(g, 0.195 * x - 0.21 * z, 0.195 * z + 0.21 * x);
+      close(P.distanceToBody(h, e), sum, 0.001);
+      assert(h.x * x + h.z * z > 0.162);
+    }
+  }
+});
+
+test("the spine cannot close the spider's inner ring or catch an evading hero", () => {
+  for (const key of ["hunt", "dash", "dead", "roll"]) {
+    const { g, h, e } = setup();
+    e.creature = 2;
+    if (key === "hunt") e.hunt = { id: 2, time: 0.6 };
+    if (key === "dash") h.dash = 0.1;
+    if (key === "dead") e.hp = 0;
+    if (key === "roll") g.evading = 0.2;
+    P.stride(g, 0, -1.03);
+    close(h.z, 0.97);
+  }
+});
+
+test("a blow arriving at a long animal's head transfers momentum before its centre touches", () => {
+  const { g, e, b, hits, h } = setup(2);
+  h.x = 5;
+  Object.assign(e, { x: 0, z: 0, angle: 0, creature: 1 });
+  Object.assign(b, { x: 0, z: 1.84, angle: Math.PI, knockZ: -6 });
+  assert.equal(hits().length, 0);
+  P.separate(g, e, b, 0.002);
+  assert(e.knockZ < 0);
+  assert(b.knockZ > -6);
+  assert.equal(hits().length, 1);
+  assert(hits()[0].z > 1.35 && hits()[0].z < 1.46);
+});
+
+test("two finite spines separate symmetrically at the ends and on a flank", () => {
+  for (const [x, z, a] of [
+    [0, 2.51, Math.PI],
+    [0.953, 0, 0],
+    [1.26, 0.493, -Math.PI / 2],
+    [0, 1.459, 0],
+  ]) {
+    function solve(reverse) {
+      const { g, e, b } = setup(2);
+      Object.assign(e, { creature: 1, x: 0, z: 0, angle: 0 });
+      Object.assign(b, { creature: 2, x, z, angle: a });
+      for (let i = 0; i < 28; i++) P.separate(g, reverse ? b : e, reverse ? e : b, 1 / 60, true);
+      assert(Math.hypot(e.x, e.z) > 0.023);
+      close(e.x * 0.941 + (b.x - x) * 1.384, 0, 0.0001);
+      close(e.z * 0.941 + (b.z - z) * 1.384, 0, 0.0001);
+      return e;
+    }
+    const p = solve(false),
+      q = solve(true);
+    close(p.x, q.x, 0.001);
+    close(p.z, q.z, 0.001);
+  }
+});

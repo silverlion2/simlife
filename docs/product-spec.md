@@ -502,3 +502,7 @@ A normal paired attack has one physical blade per hand. The finisher can strike 
 ### Working ends of the halberd
 
 Normal halberd attacks have a short grip below 2.40 m. End a three-hit combo there to push an unguarded, mobile target toward the sweet spot for a follow-up. Momentum goes through mass, drag and scenery, with no extra health damage from the shove itself. Raised shields, planted targets, heavy bosses, charged arts and the circular attack retain their own rules. At 2.81 m and beyond, a successful long hit keeps the 22% damage bonus and 1.5× force. The lock-on display indicates the current range. Training review labels short hits.
+
+### Reach around living opponents
+
+A wolf's snout, an automaton's rigid body and a frost owl's breast occupy different amounts of space head on and side on. Walking can slide along their flanks. Dodges and telegraphed moves keep their routes, including the safe interior of the spider's wave. Turning a beast changes the part of the halberd that carries the blow. Attack reach, warning times and loot are unchanged.

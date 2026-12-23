@@ -313,12 +313,13 @@ const FrostPC = (() => {
       const edge = T.edge(g, t);
       const wide = g.s.discipline.path[0] === 2;
       const reach = id === T.pole ? T.reach : T.short + (wide ? 0.362 : 0);
+      const working = id === T.pole && !wide ? T.bearing(t, g.h, edge) : edge;
       if (edge <= reach)
         cue =
           id === T.pole
-            ? edge >= T.tip
+            ? working >= T.tip
               ? " · 戟尖 +22%"
-              : !wide && edge < T.pommelRange
+              : !wide && working < T.pommelRange
                 ? " · 杆尾短击"
                 : " · 近身"
             : " · 刃距内";

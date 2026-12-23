@@ -159,6 +159,21 @@ const FrostWild = (() => {
       e.swing = 0.103;
     }
   }
+  // The same bearing guides the animal's next stride and the visual
+  // windup of an incoming weapon. Only an actual step can move it.
+  function gait(e, d) {
+    const entry = beasts[e.creature - 1];
+    const circle = e.creature !== 2 && d < entry.reach - 0.6;
+    const turn = circle ? (e.turn % 2 ? -1 : 1) * (d < (e.creature === 1 ? 2.17 : 4.1) ? 2.16 : 1.313) : 0;
+    const speed = e.swing <= 0 && (circle || d > 1.491) ? entry.speed * (circle ? 0.61 : 1) : 0;
+    return { turn, speed };
+  }
+  function closing(g, e, time) {
+    if (!e.creature || !e.walk || e.stun > 0 || e.hunt || !(e.cool > 0) || g.intro > 0) return 0;
+    const d = dist(g.h, e),
+      { turn, speed } = gait(e, d);
+    return Math.cos(turn) * speed * Math.min(e.cool, time);
+  }
   function step(g, e, dt) {
     const entry = beasts[e.creature - 1],
       h = g.h;
@@ -178,14 +193,9 @@ const FrostWild = (() => {
       begin(g, e);
       return;
     }
-    const circling = e.creature !== 2 && d < entry.reach - 0.6;
-    let bearing = a;
-    if (circling) {
-      const sign = e.turn % 2 ? -1 : 1;
-      bearing += sign * (d < (e.creature === 1 ? 2.17 : 4.1) ? 2.16 : 1.313);
-    }
-    const speed = entry.speed * (circling ? 0.61 : 1);
-    if (e.swing <= 0 && (circling || d > 1.491)) {
+    const { turn, speed } = gait(e, d);
+    const bearing = a + turn;
+    if (speed > 0) {
       g.moveBy(e, Math.sin(bearing) * dt * speed, Math.cos(bearing) * dt * speed);
       e.walk += dt * speed * (e.creature === 2 ? 4.11 : 3.71);
     }
@@ -216,6 +226,6 @@ const FrostWild = (() => {
     e.swing = e.hunt.fired ? b.span - e.hunt.active : 0;
     return e;
   }
-  return { beasts, volley, begin, charge, progress, ring, swept, step, interrupt, demo };
+  return { beasts, volley, begin, charge, progress, ring, swept, closing, step, interrupt, demo };
 })();
 if (typeof module !== "undefined") module.exports = FrostWild;

@@ -4,6 +4,7 @@
 // model, floor projection, trails and combat consume the same coordinates.
 const FrostTechniques = (() => {
   const S = typeof module !== "undefined" ? require("./sweep") : FrostSweep;
+  const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const pole = 5,
     pair = 6,
@@ -21,6 +22,12 @@ const FrostTechniques = (() => {
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const { padding } = S;
   const edge = (g, e) => Math.max(0, dist(g.h, e) - padding(g, e));
+  // The active end depends on where a long animal is turned. Keep
+  // timing and maximum reach on the original, swept body range.
+  // The contact bears through the middle of the supported section,
+  // between the shoulder pivot and the nearest point of the spine.
+  const bearing = (e, origin, edge) =>
+    e.creature ? (edge + P.distanceToBody(origin, e, origin.facingAtHit)) * 0.5 : edge;
   const pass = (c, i) =>
     c.parts.length > 1 ? { hand: c.parts[i].hand, last: i === c.parts.length - 1 } : null;
   function stroke(hand, wind, half, mode, span, reach, ratio = 1) {
@@ -74,12 +81,11 @@ const FrostTechniques = (() => {
     contacts.sort((a, b) => a.at - b.at || a.edge - b.edge || a.i - b.i);
     for (const { e, p, edge, i, origin } of contacts) {
       if (e.hp <= 0 || e.shield || g.result) continue;
-      const keen = c.id === pole && edge >= tip;
+      const working = c.id === pole && !c.wide ? bearing(e, origin, edge) : edge;
+      const keen = c.id === pole && working >= tip;
       const seen = c.taken.has(e);
       const ratio = p.ratio * (keen ? 1.22 : 1);
-      // The same distance at the swept contact drives timing, the
-      // visible end of the stave and the momentum of a short finisher.
-      const close = c.id === pole && !c.wide && edge < pommelRange;
+      const close = c.id === pole && !c.wide && working < pommelRange;
       const from = close ? { ...origin, pommel: true } : origin;
       hit(g, c, e, ratio, keen ? 1.5 : 1, seen, pass(c, i), from);
       if (keen) g.emit("halberdTip", { x: e.x, z: e.z, angle: c.angle, part: i });
@@ -300,6 +306,7 @@ const FrostTechniques = (() => {
     lock,
     edge,
     tip,
+    bearing,
     pommelRange,
     reach,
     short,

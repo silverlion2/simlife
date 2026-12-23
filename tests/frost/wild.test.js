@@ -194,3 +194,21 @@ test("a lunge cannot slide around the corners of a locked chamber", () => {
   for (let i = 0; i < 100; i++) W.step(g, enemy, 0.01);
   assert(Math.hypot(enemy.x - dest(p.length)[0], enemy.z - dest(p.length)[1]) < 0.001);
 });
+
+test("windup forecasts use actual radial gait, without starting the animal's next attack", () => {
+  for (const id of [1, 2, 3])
+    for (const gap of [1.86, 3.19, 4.51]) {
+      const { g, e, h } = yard(id);
+      Object.assign(e, { walk: 0.23, swing: 0, z: h.z - gap, x: h.x, cool: 0.12, turn: 2 });
+      g.intro = 0;
+      const before = JSON.stringify(e);
+      const rate = W.closing(g, e, 0.09) / 0.09;
+      assert.equal(W.closing(g, e, 0.26), W.closing(g, e, e.cool));
+      assert.equal(JSON.stringify(e), before);
+      const start = e.z;
+      W.step(g, e, 0.001);
+      assert(Math.abs(e.z - start - rate * 0.001) < 0.000001);
+      e.stun = 1;
+      assert.equal(W.closing(g, e, 0.09), 0);
+    }
+});

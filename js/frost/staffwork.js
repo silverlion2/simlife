@@ -11,14 +11,23 @@ Art.staffwork = (() => {
   const mix = (a, b, t) => a + (b - a) * t;
   const ease = (t) => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t));
   const marks = new WeakMap();
-  function remember(c, at, actor, spot, preview = false) {
+  function remember(c, at, actor, spot, preview = false, hit = null) {
     const old = marks.get(c);
     if (old && !old.preview) return;
-    marks.set(c, { at, actor, spot, preview, previous: old?.actor === actor ? old.plan : null });
+    marks.set(c, {
+      at,
+      actor,
+      spot,
+      preview,
+      animal: hit?.creature,
+      press: hit?.pommel,
+      closing: hit?.closing ?? 0,
+      previous: old?.actor === actor ? old.plan : null,
+    });
   }
   function contact(c, hit, actor, spot) {
     if (c?.id !== 5 || hit.source !== "blade" || c.crossing || c.special || c.wide || c.fixture) return;
-    remember(c, c.age, actor, spot);
+    remember(c, c.age, actor, spot, false, hit);
     // A sweep may hit several guards on one tick. The hands follow
     // the first bearing, while every flash belongs to its own facet.
     marks.get(c).spark = { age: c.age, x: hit.x, z: hit.z, spot };
@@ -172,6 +181,7 @@ Art.staffwork = (() => {
             armSpace(frontShoulder, fore, axis) +
             armSpace(rearShoulder, rear, axis) +
             (cutting && mark === point ? 0.33 : 0) +
+            (m.animal && !lowGrip ? 28 * max(0, -b - 0.64) ** 2 : 0) +
             0.018 * lift * lift +
             68 * trunk(station, axis, 0.491) ** 2 +
             64 *
@@ -408,7 +418,7 @@ Art.staffwork = (() => {
     rest.setFromUnitVectors(up, restAxis).multiply(roll.setFromAxisAngle(up, 0.243));
     if (arms) solve(upper, arms, neutral, rest, 0, 0.619);
   }
-  function swivel(hand, weapon, p, k, slide, short, mode) {
+  function swivel(hand, weapon, p, k, slide, short, mode, animal) {
     const heading = atan2(axis.x, axis.z);
     const from = atan2(restAxis.x, restAxis.z);
     const yaw = short && heading > 0 ? heading - 2 * PI : heading;
@@ -433,10 +443,18 @@ Art.staffwork = (() => {
     hand.lerp(neutral, 1 - k);
     // Circle the cuirass as the shaft comes across the leading shoulder.
     brace.set(cos(t), 0, -sin(t));
-    const gap = 0.547 - hand.dot(brace);
+    const gap = (animal && !short ? 0.607 : 0.547) - hand.dot(brace);
     if (gap > 0) hand.addScaledVector(brace, min(1, step * 24) * gap);
     hand.y += step * (rollIn ? 0.746 : short ? 0.144 : 0.282);
-    const limit = advance.y > 0.01 ? (hand.y - 0.087) / advance.y - 1.072 : 1.603;
+    const limit =
+      advance.y > 0.01 ? (hand.y - (animal && !short ? 0.218 : 0.087)) / advance.y - 1.072 : 1.603;
+    // A long muzzle or braced foreleg can catch the middle of the
+    // stave before the point comes around. Choke up first, then lower
+    // the head into the line. Reverse that order on recovery.
+    if (animal && !short && slide > 0) {
+      const catchUp = 1 - (1 - k) ** 2.72;
+      return min(catchUp * slide, limit);
+    }
     return min(k * slide, limit);
   }
   const saveRotation = Q(),
@@ -593,6 +611,24 @@ Art.staffwork = (() => {
     upper.position.copy(centreAt);
     solve(upper, arms, baseHand, saveRotation, slide, span);
   }
+  // Wrist extension can tilt the final line away from the planned
+  // shaft. Slip the wrap a few centimetres through both closed palms
+  // if that tilt would put either end below the actual stone surface.
+  function liftClear(arms) {
+    const [a, b] = arms,
+      haft = a.weapon;
+    haft.updateWorldMatrix(true, false);
+    const M = haft.matrixWorld.elements;
+    if (abs(M[5]) < 0.08) return;
+    let y = Infinity;
+    for (const p of mask) y = min(y, M[13] + p.x * M[1] + p.y * M[5]);
+    if (y >= 0.047) return;
+    const slide = nudge
+      .subVectors(a.fist.position, haft.position)
+      .dot(probePoint.copy(up).applyQuaternion(haft.quaternion));
+    const next = clamp(slide - (0.047 - y) / M[5], a.grip.distanceTo(b.grip) - 0.874, 1.628);
+    haft.position.set(0, -next, 0).applyQuaternion(haft.quaternion).add(a.fist.position);
+  }
   const originalChest = Q();
   function pose(c, actor, upper, head, arms, world, unit) {
     const m = marks.get(c);
@@ -610,7 +646,30 @@ Art.staffwork = (() => {
     if ((age > 0 || m.preview) && m.spot.joint?.scale.x > 0.1) {
       m.spot.joint.updateWorldMatrix(true, false);
       socket.copy(m.spot.local).applyMatrix4(m.spot.joint.matrixWorld);
-      if (socket.distanceToSquared(anchor) < 0.522) anchor.lerp(socket, m.preview ? 1 : ease(age / 0.081));
+      // Follow the beginning of a recoil, then let the target go.
+      // A hard distance cutoff makes the hands snap backwards when a
+      // ferrule launches a light creature past that cutoff in one beat.
+      socket.sub(anchor);
+      if (m.preview && m.animal === 1 && m.press) {
+        const dx = sin(c.angle),
+          dz = cos(c.angle);
+        const side = socket.x * dz - socket.z * dx;
+        socket.x -= side * dz * 0.829;
+        socket.z += side * dx * 0.829;
+        socket.y *= 0.234;
+      }
+      if (m.preview && m.animal === 2) {
+        // A walking automaton closes several hand widths during the
+        // lift. Reserve that space when choosing the initial grip.
+        const drift = m.closing * max(0, 1 - c.age / max(m.at, 0.001));
+        anchor.x -= sin(c.angle) * drift;
+        anchor.z -= cos(c.angle) * drift;
+      }
+      const bind = m.preview ? 1 : ease(age / 0.071) * (1 - ease((age - 0.047) / 0.107));
+      anchor.addScaledVector(
+        socket,
+        bind * min(1, (m.preview ? 0.543 : 0.262) / max(0.001, socket.length())),
+      );
     }
     anchor.applyMatrix4(inverse);
     ready(null, upper, world?.enemies ? Art.measure.crowded(world, unit, false) : 1);
@@ -619,7 +678,9 @@ Art.staffwork = (() => {
     const center = test.setFromMatrixPosition(m.actor.matrixWorld).applyMatrix4(inverse);
     const short = saved
       ? saved.point === cap
-      : d < 1.96 || hypot(center.x, center.z) < FrostTechniques.pommelRange;
+      : m.animal
+        ? m.press || d < 1.771
+        : d < 1.96 || hypot(center.x, center.z) < FrostTechniques.pommelRange;
     const yaw = short ? -0.654 : 0.933;
     const chestZ = upper.position.z,
       look = head.rotation.y;
@@ -661,13 +722,14 @@ Art.staffwork = (() => {
       trail = gap(trail, slide);
     }
     grip.copy(station).addScaledVector(axis, slide);
-    const offset = swivel(grip, planned, p, k, slide, short, c.parts[0].mode);
+    const offset = swivel(grip, planned, p, k, slide, short, c.parts[0].mode, m.animal);
     previous = bendHistory.get(c);
     if (previous?.age > c.age) previous = null;
     drag = previous ? min(18, 0.107 / max(0.002, c.age - previous.age)) : 0;
     solve(upper, arms, grip, planned, offset, mix(0.619, slide - trail, k));
     if (m.preview || age) clearPath(m, body, upper, arms, offset);
     braceAgainst(actor, upper, arms);
+    if (m.preview || age) liftClear(arms);
     track(c, upper, arms);
     probe.actor = null;
     return true;

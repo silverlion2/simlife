@@ -596,6 +596,10 @@ FrostFX.blades = (() => {
       const mark = pole ? Art.staffwork.active(cut) : null;
       if (!curves.has(mark)) curves.set(mark, section(mark));
       point.band = curves.get(mark);
+      // When a turning target changes the striking end, the old samples
+      // still describe valid poses. Trace the newly exposed metal along
+      // those poses instead of drawing a chord through both hands.
+      if (pole && history.at(-1)?.band !== point.band) for (const prior of history) prior.band = point.band;
       point.t = t;
       point.origin.setFromMatrixPosition(hilt.matrixWorld);
       point.rotation.setFromRotationMatrix(hilt.matrixWorld);

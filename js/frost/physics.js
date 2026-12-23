@@ -21,6 +21,61 @@ const FrostPhysics = (() => {
     [0.638, 1.384, 0.742, 1.111, 0.615],
     [0.489, 0.764, 1.492, 1.758, 0.432],
   ];
+  // Finite spines for solid parts of a long animal. The head and
+  // haunches extend the familiar support disc. Antlers, tail, swinging
+  // feet and flying feathers remain soft. Distances are from the pivot.
+  const spines = [
+    [0.369, 0.917],
+    [0.416, 0.539],
+    [0.096, 0.277],
+  ];
+  const span = (e) => (e.creature ? spines[e.creature - 1] : null);
+  // Minimise |b + v t - a - u s| over both spines. A point body has
+  // a zero interval. When the spines are parallel either endpoint can
+  // start the projection. Refitting s after clamping t handles the rim.
+  function closest(a, b, dx, dz) {
+    const A = span(a),
+      B = span(b);
+    const sa = A ? sin(a.angle || 0) : 0,
+      ca = A ? cos(a.angle || 0) : 0;
+    const sb = B ? sin(b.angle || 0) : 0,
+      cb = B ? cos(b.angle || 0) : 0;
+    const along = dx * sa + dz * ca,
+      across = dx * sb + dz * cb,
+      c = sa * sb + ca * cb;
+    const det = 1 - c * c;
+    let s = A ? clamp(det > 1e-8 ? (along - c * across) / det : along, -A[0], A[1]) : 0;
+    const t = B ? clamp(s * c - across, -B[0], B[1]) : 0;
+    if (A) s = clamp(along + t * c, -A[0], A[1]);
+    const x = dx + t * sb - s * sa,
+      z = dz + t * cb - s * ca;
+    return { x, z, r2: x * x + z * z, ax: a.x + s * sa, az: a.z + s * ca };
+  }
+  // Relative to its pivot the same wolf is long head on and narrow on
+  // the flank. Query the finite axis for walks, range cues and grip.
+  function toSpine(e, dx, dz, facing) {
+    const span = spines[e.creature - 1];
+    const sn = sin(facing),
+      cs = cos(facing);
+    const along = clamp(dx * sn + dz * cs, -span[0], span[1]);
+    const x = dx - along * sn,
+      z = dz - along * cs;
+    return { x, z, d: hypot(x, z) };
+  }
+  function distanceToBody(h, e, facing = e.angle || 0) {
+    const x = h.x - e.x,
+      z = h.z - e.z;
+    return span(e) ? toSpine(e, x, z, facing).d : hypot(x, z);
+  }
+  function animalContact(e, dx, dz, radius) {
+    // Leave the safe space open inside a planted spider's wave and
+    // preserve the authored path of a charging animal.
+    if (!span(e) || e.hunt || e.hp <= 0 || e.shield) return null;
+    const { x, z, d } = toSpine(e, dx, dz, e.angle || 0);
+    const depth = radius + wild[e.creature - 1][0] - d;
+    if (depth <= 0 || d < 0.00001) return null;
+    return { nx: x / d, nz: z / d, depth };
+  }
   const deep = [
     [0.509, 0.927, 1.103, 1.373, 0.476],
     [0.649, 1.311, 0.967, 1.267, 0.629],
@@ -658,7 +713,12 @@ const FrostPhysics = (() => {
       g.evading > 0 ||
       h.dash > 0 ||
       g.art?.assault ||
-      !g.enemies.some((e) => e.buckler?.lift > 0.23 && abs(e.x - h.x) < 2 && abs(e.z - h.z) < 2)
+      !g.enemies.some(
+        (e) =>
+          (e.buckler?.lift > 0.23 || (e.creature && !e.hunt && e.hp > 0)) &&
+          abs(e.x - h.x) < 2 + abs(dx) &&
+          abs(e.z - h.z) < 2 + abs(dz),
+      )
     )
       return g.moveBy(h, dx, dz);
     const n = clamp(Math.ceil(hypot(dx, dz) / 0.019), 1, 96);
@@ -669,8 +729,10 @@ const FrostPhysics = (() => {
         oz = h.z;
       g.moveBy(h, x, z);
       for (const e of g.enemies) {
-        if (!e.buckler) continue;
-        const hit = shieldContact(e, h.x - e.x, h.z - e.z, knight[0]);
+        if (!e.buckler && !e.creature) continue;
+        const hit = e.buckler
+          ? shieldContact(e, h.x - e.x, h.z - e.z, knight[0])
+          : animalContact(e, h.x - e.x, h.z - e.z, knight[0]);
         if (!hit) continue;
         const { nx, nz } = hit;
         const vx = h.x - ox,
@@ -679,7 +741,7 @@ const FrostPhysics = (() => {
         if (incoming <= 0) continue;
         const load = min(incoming, hit.depth);
         const across = vx * nz - vz * nx;
-        const friction = shields[e.buckler.zone].friction * load;
+        const friction = (e.buckler ? shields[e.buckler.zone].friction : 0.045) * load;
         // Only the part of the stride after contact experiences friction.
         const stick = clamp((across * load) / incoming, -friction, friction);
         g.moveBy(h, load * nx - stick * nz, load * nz + stick * nx);
@@ -711,13 +773,27 @@ const FrostPhysics = (() => {
         plate.nz *= -1;
       }
     }
-    if ((!plate && d2 >= sum * sum) || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
+    const animal = a.creature || b.creature ? closest(a, b, dx, dz) : null;
+    const gap2 = animal?.r2 ?? d2;
+    if ((!plate && gap2 >= sum * sum) || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
     const hero = a === g.h;
-    const d = sqrt(d2);
+    const d = sqrt(gap2);
     if (plate && (plate.depth < sum - d || plate.nx * dx + plate.nz * dz < 0.035)) plate = null;
     if (!plate && d >= sum) return;
-    const nx = plate ? plate.nx : d < 0.0001 ? cos(a.angle) : dx / d,
-      nz = plate ? plate.nz : d < 0.0001 ? -sin(a.angle) : dz / d;
+    // If a landing put the centre on a spine, use the incoming side
+    // until the closest points separate again.
+    const collapsed = d < 0.0001;
+    const size = collapsed ? sqrt(d2) : d;
+    const nx = plate
+        ? plate.nx
+        : size < 0.0001
+          ? cos(a.angle || 0)
+          : (collapsed ? dx : (animal?.x ?? dx)) / size,
+      nz = plate
+        ? plate.nz
+        : size < 0.0001
+          ? -sin(a.angle || 0)
+          : (collapsed ? dz : (animal?.z ?? dz)) / size;
     const approach = ((a.knockX || 0) - (b.knockX || 0)) * nx + ((a.knockZ || 0) - (b.knockZ || 0)) * nz;
     const body = hero && approach < 0.92;
     // Walking into a planted plate deflects the knight. A real impulse
@@ -742,8 +818,8 @@ const FrostPhysics = (() => {
       b.knockX = (b.knockX || 0) + nx * impulse * mb;
       b.knockZ = (b.knockZ || 0) + nz * impulse * mb;
     }
-    const contactX = plate?.x ?? a.x + nx * A[0],
-      contactZ = plate?.z ?? a.z + nz * A[0];
+    const contactX = plate?.x ?? (animal?.ax ?? a.x) + nx * A[0],
+      contactZ = plate?.z ?? (animal?.az ?? a.z) + nz * A[0];
     const flip =
       !ma ||
       (mb > 0 &&
@@ -911,6 +987,7 @@ const FrostPhysics = (() => {
     guardScale,
     shieldFace,
     shieldContact,
+    distanceToBody,
     stride,
     separate,
     advance,
