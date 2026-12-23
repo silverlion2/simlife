@@ -39,7 +39,7 @@
 }
 .party-actions {
   display: grid;
-  grid-template-columns: 1.27fr 1.25fr 2.55fr 1fr 1fr 1fr;
+  grid-template-columns: 1.18fr 1.17fr minmax(222px, 2.35fr) 1.12fr 1fr 1fr 1fr;
   gap: 6px;
 }
 #content .party-actions button {
@@ -90,6 +90,28 @@
   }
   #window[data-page="party"].expanded #content {
     margin: 0;
+  }
+}
+@media (min-width: 950px) and (max-height: 662px) {
+  #window.wide[data-page="party"]:not(.expanded) {
+    padding-block: 10px;
+  }
+  #window[data-page="party"] .routes {
+    margin: 5px 0;
+  }
+  #window[data-page="party"] #wallet {
+    padding: 4px 0;
+  }
+  #window[data-page="party"] #content .party-income {
+    margin: 5px auto;
+    gap: 10px;
+  }
+  #window[data-page="party"] #content .party-aside {
+    margin-top: 4px;
+  }
+  #window[data-page="party"] #content .party-actions button {
+    font-size: 13px;
+    padding: 4px;
   }
 }
 @media (max-width: 820px) {

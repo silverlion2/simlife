@@ -21,6 +21,8 @@ const Frost = (() => {
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
+  const talismans = typeof module !== "undefined" ? require("./talismans") : FrostTalismans;
+  const relicRuns = typeof module !== "undefined" ? require("./relics") : FrostRelics;
   const heritage = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const partners = typeof module !== "undefined" ? require("./partners") : FrostPartners;
   const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
@@ -224,6 +226,7 @@ const Frost = (() => {
     hunts: 0,
     catches: 0,
     marks: quarry.beasts.map(() => 0),
+    ...relicRuns.receipt(),
     delivered: civic.goods.map(() => 0),
     cityDays: 0,
     revenue: 0,
@@ -232,9 +235,12 @@ const Frost = (() => {
     end: 0,
   });
   function appendReport(to, from) {
-    for (const key of ["runs", "cargo", "trade", "delivered", "spoils", "marks"])
+    for (const key of ["runs", "cargo", "trade", "delivered", "spoils", "marks", "shards"])
       from[key].forEach((amount, i) => (to[key][i] += amount));
     to.leaders += from.leaders;
+    to.explored += from.explored;
+    to.plundered += from.plundered;
+    to.retreated += from.retreated;
     to.hunts += from.hunts;
     to.catches += from.catches;
     to.glass += from.glass;
@@ -267,6 +273,7 @@ const Frost = (() => {
       civic: civic.initial(),
       neighbors: neighbors.initial(),
       company: company.initial(),
+      relics: relicRuns.initial(),
       quarry: quarry.initial(),
       heritage: heritage.initial(),
       discipline: fencing.initial(),
@@ -321,6 +328,13 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
     if (s && typeof s === "object" && s.quarry === undefined) s.quarry = quarry.initial();
+    if (s && typeof s === "object" && s.relics === undefined) s.relics = relicRuns.initial();
+    if (
+      s?.offline &&
+      typeof s.offline === "object" &&
+      ["explored", "plundered", "retreated", "shards"].every((key) => s.offline[key] === undefined)
+    )
+      Object.assign(s.offline, relicRuns.receipt());
     if (
       s?.offline &&
       typeof s.offline === "object" &&
@@ -363,6 +377,7 @@ const Frost = (() => {
           list(o.trade, 5, (n) => ok(n)) &&
           o.trade.every((n, i) => n <= o.cargo[i]) &&
           ok(o.leaders, runCount(o)) &&
+          relicRuns.validReceipt(o, runCount(o)) &&
           ok(o.glass, o.runs[3] ? o.runs[3] + o.leaders * 2 : 0) &&
           ok(o.wards, 1) &&
           list(o.spoils, 4, (n) => ok(n)) &&
@@ -453,6 +468,7 @@ const Frost = (() => {
       !civic.valid(s) ||
       !neighbors.valid(s) ||
       !company.valid(s) ||
+      !relicRuns.valid(s) ||
       !quarry.valid(s) ||
       !heritage.valid(s.heritage) ||
       !fencing.valid(s) ||
@@ -497,6 +513,7 @@ const Frost = (() => {
     combatStats = null;
     tally = combatLog();
     echo = heritage.state();
+    relic = talismans.state();
     parries = 0;
     riposte = 0;
     surges = 0;
@@ -622,7 +639,7 @@ const Frost = (() => {
     }
     // Compute actual deposits at the storage limit. Ordinary supplies fill
     // first. The trade column is the part of that deposit earned by adjacency.
-    shipment(index, n) {
+    shipment(index, n, treasure = relicRuns.tally(this.s, index, n)) {
       const s = this.s,
         { income } = district(s.buildings);
       const batch = report();
@@ -632,6 +649,7 @@ const Frost = (() => {
       batch.glass = clamp(expected, 0, Math.max(0, capacity - s.tide.glass));
       batch.capped = expected > batch.glass;
       quarry.settle(batch, s, index);
+      relicRuns.deposit(batch, index, treasure);
       const formation = company.measure(s, index);
       batch.spoils[index] = company.supply(s.company, index, n, batch.leaders, formation);
       batch.capped ||= batch.spoils[index] < n + batch.leaders * formation.captain;
@@ -662,7 +680,9 @@ const Frost = (() => {
       const n = Math.floor(s.tick);
       if (n) {
         s.tick -= n;
-        const batch = this.shipment(route(s), n);
+        const treasure = relicRuns.tally(s, route(s), n);
+        const batch = this.shipment(route(s), n, treasure);
+        if (treasure) s.relics.sites[route(s)] = treasure.next;
         s.laps = Math.min(capacity, s.laps + n);
         this.gain(batch.cargo);
         company.receive(s, route(s), n, batch.spoils[route(s)]);
@@ -946,6 +966,7 @@ const Frost = (() => {
       this.kinetics = { walls: 0, clashes: 0 };
       this.tally = combatLog();
       this.echo = heritage.state();
+      this.relic = talismans.state();
       this.breaks = this.parries = this.riposte = 0;
       this.leg = null;
       this.trail = null;
@@ -1106,6 +1127,7 @@ const Frost = (() => {
       channel.interrupt(this);
       shots.clear(this);
       heritage.clear(this);
+      talismans.clear(this);
       this.wave++;
       this.intro = 1;
       this.ember = null;
@@ -1315,6 +1337,7 @@ const Frost = (() => {
         return;
       }
       const dest = i === 2 ? channel.marker(this, { id: i, point }) : h;
+      let focus = /** @type {Position | null} */ (dest);
       if (i === 2) {
         if (!shots.line(this, h, dest)) {
           this.say("落点被墙体遮挡");
@@ -1331,10 +1354,12 @@ const Frost = (() => {
       } else if (fixture || (i === 2 && point)) h.angle = bearing(h, point);
       else if (i === 3) {
         const prime = temper.next(this, h, new Set());
+        focus = prime;
         if (prime) h.angle = bearing(h, prime);
       } else if (enemy) h.angle = bearing(h, enemy);
       h.cd[i] = this.cooldown(i);
       h.mp -= cost;
+      talismans.cast(this, i, charge, focus);
       if (i < 4) {
         h.swing = 0.32;
         h.cast = i;
@@ -1415,10 +1440,12 @@ const Frost = (() => {
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
       const state = temper.strike(this, e, source);
       const exposed = threat.punish(e, source);
+      const pursuit = talismans.follow(this, e, source);
       const raw =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
         (1 + (state?.power || 0) / 100) *
-        (exposed ? 1.32 : 1);
+        (exposed ? 1.32 : 1) *
+        (1 + (pursuit?.bonus || 0) * 0.01);
       const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
@@ -1435,6 +1462,7 @@ const Frost = (() => {
       const dealt = Math.min(n, e.hp);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
+      talismans.record(this, source, dealt);
       const assisted = partners.contact(source);
       if (assisted) {
         this.tally.beastDamage += dealt;
@@ -1487,14 +1515,16 @@ const Frost = (() => {
         n,
         crit,
         school,
-        strain * (exposed ? 1.611 : 1) + (pulse?.id === 0 ? 2.4 : 0),
+        strain * (exposed ? 1.611 : 1) * (pursuit && !pursuit.pressure ? 2 : 1) + (pulse?.id === 0 ? 2.4 : 0),
         stroke,
         pulse?.id ?? -1,
         pass,
         state,
+        pursuit?.pressure || 0,
       );
       if (exposed) {
         this.tally.counters++;
+        talismans.dodge(this);
         this.emit("punish", { x: e.x, z: e.z, damage: dealt });
       }
       if (state?.shock) this.tally.quenches++;
@@ -1509,6 +1539,7 @@ const Frost = (() => {
       if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
       // Resolve the last contact against the old suit, then re-fit the
       // practice target before any follow-up hit can use the old breach.
+      if (e.hp <= 0 && this.relic.marked === e) talismans.clear(this);
       if (this.practice && e.hp <= 0) {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
         e.dents = e.breach = e.staggered = e.opening = 0;
@@ -1685,6 +1716,7 @@ const Frost = (() => {
       channel.interrupt(this);
       shots.clear(this);
       heritage.clear(this);
+      talismans.clear(this);
       if (win) {
         if (this.wreck) {
           if (!wreck.settle(this)) return;
@@ -1726,6 +1758,7 @@ const Frost = (() => {
         if (!this.town && this.evading > 0) {
           this.evading = 0;
           this.parries++;
+          talismans.dodge(this);
           fencing.fill(this, 15);
           this.riposte = 1.8;
           if (this.attributes.counts[4] >= 6) this.heal(this.attributes.hp * 0.1);
@@ -1746,6 +1779,7 @@ const Frost = (() => {
           : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
       const manual = fencing.defend(this, origin, source, owner);
       if (!manual) {
+        talismans.parry(this);
         if (!this.practice && !this.town) neighbors.record(this.s, "parry");
         return;
       }
@@ -1967,11 +2001,16 @@ const Frost = (() => {
         e.swing = 0.55;
       } else if (d <= reach) impact.prepare(this, e);
     }
+    relicCollision(e, other, speed) {
+      talismans.collision(this, e, other, speed);
+    }
     step(dt) {
       if (this.result) return;
       const h = this.h;
       this.time += dt;
       this.riposte = Math.max(0, this.riposte - dt);
+      talismans.step(this, dt);
+      if (this.result) return;
       this.signalCooldown = Math.max(0, this.signalCooldown - dt);
       this.intro -= dt;
       this.combo -= dt;
@@ -2112,6 +2151,7 @@ const Frost = (() => {
           channel.interrupt(this);
           shots.clear(this);
           heritage.clear(this);
+          talismans.clear(this);
           trails.clear(this);
         } else if (this.wave === 3) this.finish(true);
         else this.spawn();

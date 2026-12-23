@@ -23,6 +23,7 @@
     lantern = FrostLantern.state(),
     camp = FrostCamp.state(),
     bounties = FrostBounties.state(),
+    relicUI = FrostReliquary.state(),
     school = FrostSchool.state(),
     D = FrostFencing,
     channel = FrostChannel,
@@ -242,6 +243,25 @@
         const i = p.id % 4;
         note([191, 114, 636, 419][i], [721, 404, 1386, 1541][i], 0.127, "triangle", 0.054);
         note([381, 278, 1213, 877][i], [158, 96, 918, 209][i], 0.354, "sine", 0.045, 0.074);
+        break;
+      }
+      case "talisman": {
+        const release = p.phase === "release";
+        if (p.id === 1) {
+          if (release) {
+            note(129, 55, 0.288, "triangle", 0.08);
+            break;
+          }
+          for (const [i, hz] of [292, 582, 704, 928, 1561].entries())
+            note(hz, hz * 0.994, 0.86 - i * 0.121, "sine", 0.068 / (1 + i * 0.36), i * 0.003);
+        } else if (p.id === 2) {
+          note(release ? 723 : 514, release ? 72 : 1043, release ? 0.318 : 0.46, "triangle", 0.057);
+          if (release) note(304, 36, 0.361, "sine", 0.092);
+        } else if (!release) {
+          const root = p.id === 3 ? 392 : 588;
+          for (const [i, x] of [1, 1.498, 2.009].entries())
+            note(root * x, root * (x + 0.009), 0.434, "sine", 0.048, i * 0.044);
+        }
         break;
       }
       case "soulFlash":
@@ -568,7 +588,9 @@
       case "supply":
         if (screen) wallet();
         if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
+        if (screen === "reliquary" && !relicUI.inspect) refreshLedger();
         if (screen === "party") {
+          $("#relicDoor").textContent = FrostReliquary.door(s);
           $("#campDoor").textContent = FrostCamp.call(s);
           $("#huntDoor").textContent = huntName();
         }
@@ -713,8 +735,13 @@
     );
     Expedition.postcard($("#seaView"), 3);
   }
-  function partyHit(id, finish, crit) {
+  function partyHit(id, finish, crit, absorbed = 0) {
     if (!s.sound || !audio || !music) return;
+    if (id === -3) {
+      for (const [i, hz] of [831, 1246, 1661].entries())
+        note(hz, hz * 0.997, 0.381, "sine", 0.045, i * 0.058);
+      return;
+    }
     if (id === -2) {
       note(202, 42, 0.214, "triangle", 0.068);
       music.strike(2);
@@ -722,7 +749,7 @@
     }
     if (id === 5)
       for (const [i, hz] of [440, 553, 659].entries()) note(hz, hz * 0.992, 0.34, "triangle", 0.04, i * 0.04);
-    const material = id === -1 ? "plate" : ["wood", "plate", "crystal", "scale"][Frost.route(s)];
+    const material = id === -1 || absorbed ? "plate" : ["wood", "plate", "crystal", "scale"][Frost.route(s)];
     music.impact({
       material,
       force: finish ? 1.17 : crit ? 0.669 : 0.32,
@@ -757,6 +784,7 @@
        <button data-act="camp" id="campDoor" class="primary">${FrostCamp.call(s)}</button>
        <button data-act="quarry" id="huntDoor">${huntName()}</button>
        ${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "", s.party >= 12)}
+       <button data-act="reliquary" id="relicDoor">${FrostReliquary.door(s)}</button>
        ${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "离线战报" : "远征战报", freshReceipt ? "new-receipt" : "")}
       </div>
       <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>3D 副本中照常战斗。离线最多结算 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　换线会重开本场</small></div>`,
@@ -1075,6 +1103,9 @@
         break;
       case "tide":
         FrostTide.panel(game, view, tidePage, rank, { btn, title, detailTools });
+        break;
+      case "reliquary":
+        FrostReliquary.panel(game, relicUI, view, { title, btn, detailTools });
         break;
       case "quarry":
         FrostBounties.panel(game, view, bounties, { title, btn, detailTools, hot });
@@ -1447,6 +1478,7 @@
                   : foe?.kind || 0;
       codex.elite = foe?.elite || 1;
     }
+    if (name === "reliquary") FrostReliquary.open(s, relicUI, screen);
     if (name === "quarry") FrostBounties.open(s, bounties);
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
     if (name === "report") {
@@ -1461,7 +1493,7 @@
       ((school.zone > 0 && !s.wins[school.zone - 1]) || (school.mode === 3 && !s.wins[school.zone]))
     )
       Object.assign(school, { zone: 0, mode: 0 });
-    if (name === "bag") {
+    if (name === "bag" && !(screen === "reliquary" && relicUI.from === "bag")) {
       category = -1;
       bagScroll = 0;
       selected = 0;
@@ -1653,6 +1685,16 @@
         field.focus({ preventScroll: true });
         field.select();
       }
+      return;
+    }
+    if (screen === "reliquary" && cmd.startsWith("dig")) {
+      if (cmd === "digBack") return show(relicUI.from);
+      if (cmd === "digMove") return view.inspection?.replay((sample) => ({ sample }), 1.89);
+      if (FrostReliquary.act(game, relicUI, view, cmd, param, { say, chime })) {
+        save();
+        if (cmd === "digStart") return show("party");
+      }
+      refreshLedger(cmd === "digInspect");
       return;
     }
     if (screen === "quarry" && cmd.startsWith("hunt")) {
@@ -2467,6 +2509,9 @@
     }
     $("#ward").hidden = !h.ward;
     $("#ward b").textContent = h.ward;
+    $("#ward").title = FrostRelics.active(s, 3)?.form
+      ? "回潮漏与海峡小队共用潮汐护盾"
+      : "海峡小队 · 潮汐护盾";
     $("#ward").setAttribute("aria-label", "潮汐护盾 " + h.ward);
     $("#xp i").style.width = Math.min(100, (s.xp / game.next) * 100) + "%";
     $("#objective").hidden = !game.town;
@@ -2728,6 +2773,7 @@
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
+    else if (screen === "reliquary") act(relicUI.inspect ? "digInspect" : "digBack");
     else if (screen === "report" || screen === "camp" || screen === "quarry") show("party");
     else if (screen) close();
     else if (view.stroll) walkAction("leave");

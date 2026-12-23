@@ -53,6 +53,7 @@ const FrostLocker = (() => {
       <div class="kit-detail">${FrostArmory.icon(piece, v?.tide || s.tide)}<div><strong class="t${piece.tier}">${Frost.gearName(piece)}</strong><small>${["身上", "背包", "私库"][part]} · ${name} · ${A.dyes[wt.dye][0]}</small></div></div>
       <div class="kit-points">${stats}</div>
       <div class="stats-block">${skills}<div><span>战印</span><b>${mark >= 0 ? Frost.sigils[mark].name : "未装备"}</b></div>
+      ${FrostTalismans.outfit(s, v?.talisman) ? `<div><span>遗器</span><b>${FrostTalismans.label(s, v?.talisman)}</b></div>` : ""}
       ${s.tide.crest ? `<div><span>潮刃</span><b>${Frost.styles[(v?.tide || s.tide).style]}</b></div>` : ""}
       </div>
       <small>星痕盘　${(v?.stat || g.attributes).lattice.powered} 件接通　·　${partner}</small>
@@ -75,7 +76,7 @@ const FrostLocker = (() => {
        <label class="kit-label" for="kitName">方案名称　·　最多 12 个字</label>
        <input id="kitName" data-submit="${submit}" autocomplete="off" spellcheck="false" maxlength="12" value="${name}" ${g.town ? "" : "disabled"}>
        ${p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
-       <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技、战印、星痕盘、魂印选择与战兽出战方式。先试穿再确认，切换需回城。"}</p>
+       <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技、战印、星痕盘、遗器、魂印与战兽出战方式。先试穿再确认，切换需回城。"}</p>
        <small>方案共用实物。强化、镶嵌或重铸后，所有方案都会用到最新属性。</small>`;
     }
     if (mode === "forget")
@@ -89,9 +90,12 @@ const FrostLocker = (() => {
     const free = (s.level - 1) * 2 - v.training.reduce((n, x) => n + x, 0);
     const tip = u.whole
       ? `切换后剩余 ${free} 属性点、${v.free} 技能点。`
-      : "保留属性、战技、星痕盘、魂印选择与战兽。更换装备、造型、战印和潮刃颜色。";
+      : "保留属性、战技、星痕盘、遗器、魂印与战兽。更换装备、造型、战印和潮刃颜色。";
     const H = FrostHeraldry,
       device = H.read(v.tide.device);
+    const worn = FrostTalismans.label(s);
+    const selected = FrostTalismans.label(s, v.talisman);
+    const change = worn !== selected ? "<br>遗器 · " + worn + " → " + selected : "";
     const heraldry =
       v.tide.device === s.bastion.device
         ? ""
@@ -107,7 +111,7 @@ const FrostLocker = (() => {
     return `${apply ? "" : pair(btn("kitWhole:1", "整套切换", active(u.whole)), btn("kitWhole:0", "只换装备", active(!u.whole)))}
      <h3>${title}</h3>
      ${FrostLoot.delta(g, v.stat, v)}
-     <p>${tip}${heraldry ? `<br>${heraldry}` : ""}</p>
+     <p>${tip}${change}${heraldry ? `<br>${heraldry}` : ""}</p>
      ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}
      ${
        apply

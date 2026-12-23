@@ -2254,6 +2254,144 @@ async function render() {
     Art.detail = "fast";
   }
   checkGestures();
+  function checkTalismans() {
+    const ground = new T.Vector3(),
+      p = ground.clone(),
+      world = new T.Matrix4(),
+      lip = new T.Matrix4();
+    let spacing = 2,
+      foot = 2,
+      steps = 0,
+      closest = null,
+      peak = 0;
+    const seen = new Set();
+    for (let k = 0; k < 20; k++) {
+      const id = k % 4,
+        tier = 1 + Math.floor((k + 4) / 8),
+        form = Math.floor(k / 4) % 2 === 0 && k >= 8 ? 1 : 0;
+      const look = { id, tier, form };
+      const pieces = Frost.initial(1).equip;
+      for (const slot of [0, 7, 9])
+        pieces[slot] = FrostArsenal.styled(pieces[slot], k % (slot ? 3 : 7), 1, 4);
+      const actor = Art.warrior(-1, -1, pieces, false, null, { talisman: look });
+      const { pivot, jewel, pulse } = actor.userData.talisman;
+      const upper = pivot.parent;
+      const parts = actor.userData.hitSurface.parts.filter(
+        ({ joint }) => joint === jewel || joint.parent === jewel,
+      );
+      ensure(parts.length >= 3, "missing animated ornament");
+      const size = parts.reduce((n, part) => n + part.p.length, 0);
+      peak = Math.max(peak, size / 3);
+      seen.add([look.id, look.tier, look.form].join("/"));
+      const zero = pivot.position.clone();
+      const turn = jewel.children[0].quaternion.clone();
+      let min = 2,
+        max = -2,
+        air = 0;
+      for (let n = 0; n < 48; n++) {
+        const dash = n >= 13 && n < 19;
+        if (n === 17) pulse();
+        const t = n / 48 + 0.2;
+        actor.userData.pose(
+          {
+            ...unit,
+            x: n * 0.046,
+            z: 0,
+            cast: 0,
+            combo: k % 3,
+            angle: Math.sin(t * 4),
+            walk: n * 0.194,
+            swing: n < 20 ? 0 : 0.32 - (n - 20) / 48,
+            dash: dash ? 0.09 : 0,
+          },
+          t,
+        );
+        const a = pivot.rotation.z;
+        min = Math.min(min, a);
+        max = Math.max(max, a);
+        air = Math.max(air, 1 - Math.abs(jewel.children[0].quaternion.dot(turn)));
+        ensure(pivot.position.distanceTo(zero) < 1e-6, "detached belt");
+        for (const part of parts) {
+          world.copy(part.joint.matrixWorld);
+          for (let j = 0; j < part.p.length; j += 33) {
+            ground.fromArray(part.p, j).applyMatrix4(world);
+            foot = Math.min(foot, ground.y);
+          }
+          for (const flap of upper.userData.flaps) {
+            lip.copy(flap.matrixWorld).invert().multiply(world);
+            for (let j = 0; j < part.p.length; j += 9) {
+              p.fromArray(part.p, j).applyMatrix4(lip);
+              if (p.y > 0.004 || Math.abs(p.x) > 0.122) continue;
+              const clearance = p.z + p.y * 0.214;
+              if (clearance < spacing) {
+                spacing = clearance;
+                closest = [k, n, p.x, p.y, p.z, flap.rotation.x, pivot.rotation.x];
+              }
+            }
+          }
+        }
+        steps++;
+      }
+      ensure(max - min > 0.051 && air > 1e-5, "frozen hinge " + [k, air, min, max]);
+      Art.release(actor);
+    }
+    ensure(foot > 0.02 && spacing > 0.004, "relic intersects ground or tasset " + [foot, spacing, closest]);
+    ensure(seen.size === 20 && peak < 5200, "unexpected ornament inventory or size");
+    totals.charms = { steps, looks: seen.size, largest: peak, clearance: Math.round(1000 * spacing) };
+  }
+  checkTalismans();
+  function checkRelicCover() {
+    const g = new Frost.World(
+      Frost.initial(2),
+      () => {},
+      () => 0.5,
+    );
+    ensure(FrostFencing.practice(g, 0, 5), "relic drill");
+    let samples = 0,
+      fields = 0;
+    const v = {
+      game: g,
+      feedback: true,
+      timed(o, life, update) {
+        ensure(life > 0 && life < 1, "field lifetime");
+        update(0.85);
+        const a = o.geometry.attributes.position;
+        const q = { x: 0, z: 0 };
+        for (let i = 0; i < a.count; i++) {
+          q.x = o.position.x + a.getX(i) * o.scale.x;
+          q.z = o.position.z + a.getZ(i) * o.scale.z;
+          ensure(
+            Number.isFinite(a.getY(i)) && g.clearSight(o.position, q),
+            "field leaks through obstacle " + [fields, i, q.x, q.z],
+          );
+          samples++;
+        }
+        fields++;
+        Art.release(o);
+      },
+    };
+    for (const [x, z, ray, d] of [
+      [0.25, -0.783, Math.PI, 0.316],
+      [-3.78, 0.14, -Math.PI / 2, 0.327],
+      [3.693, -0.103, Math.PI / 2, 0.374],
+    ]) {
+      for (const [id, r] of [
+        [1, 3.4],
+        [2, 3.6],
+        [3, 5],
+      ]) {
+        const p = { id, x, z, r, form: 0, phase: "release" };
+        const cap = FrostFX.amulets.radius(g, p, ray);
+        ensure(cap <= d + 0.002 && d - cap < r / 124, "unclipped field " + [x, cap, d]);
+        ensure(FrostFX.amulets.radius(g, p, 0) === r, "open ground dark");
+        FrostFX.amulets.event(v, p);
+        if (id === 2) FrostFX.amulets.event(v, { ...p, delay: 0.56 });
+      }
+    }
+    ensure(fields === 12 && samples > 5000, "missing field");
+    totals.relicCover = { fields, samples };
+  }
+  checkRelicCover();
 
   function checkDepth() {
     const g = new Frost.World(

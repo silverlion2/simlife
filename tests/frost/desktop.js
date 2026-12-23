@@ -22,6 +22,8 @@ async function play() {
         : metropolis(),
     s = g.s;
   if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
+  const relics = process.argv.includes("--relics");
+  if (relics) require("./relics").prepare(g);
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -111,6 +113,7 @@ async function play() {
         ".rw-bill",
         ".rw-confirm",
         ".rw-empty",
+        ".relic-icon",
       ]) {
         const el = page.locator("#content " + selector).first();
         if (await el.isVisible())
@@ -157,6 +160,7 @@ async function play() {
         loc,
         original,
       });
+    if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (casting) return await require("./casting").casting({ page, ready, enter, press, save, errors, dir });
     if (process.argv.includes("--loom"))
       return await require("./loom").loom({ page, ready, enter, press, save, errors, check, loc });

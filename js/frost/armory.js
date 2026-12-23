@@ -64,6 +64,7 @@ const FrostArmory = (() => {
     return `<section class="showpiece outfit-preview">${tools}
     <div class="level-banner">Lv.${s.level}　<span>${label}</span></div>
     <canvas id="mannequin" width="974" height="1062" tabindex="0" aria-label="骑士装备，拖动旋转，滚轮缩放"></canvas>
+    ${FrostReliquary.shortcut(s, tide)}
     ${rack("weapon", [4, 5, 1, 6, 0, 2])}${rack("armor", [10, 8, 7, 11, 3, 9])}
     <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
    </section>`;
@@ -528,6 +529,7 @@ const FrostArmory = (() => {
         .map(stats)
         .join("")}</div></div>
       ${FrostSoulbook.receipt(g)}
+      ${FrostReliquary.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。</small></details>`;
   }
   return { panel, icon, cut, state, info, recap };

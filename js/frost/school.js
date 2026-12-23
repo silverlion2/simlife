@@ -168,6 +168,7 @@ const FrostSchool = (() => {
     } else if (g.kinetics.clashes + g.kinetics.walls) {
       pairs.push(["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls]);
     }
+    if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     const dl = drill.querySelector("dl");
     const kind = g.practice.mode + "/" + pairs.length;
     if (dl.dataset.scenario !== kind) dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");

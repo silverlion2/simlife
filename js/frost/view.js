@@ -437,6 +437,7 @@ const FrostView = (() => {
       this.hero = Art.contours.actor(() =>
         Art.warrior(-1, -1, this.game.s.equip, false, this.game.s.tide, {
           regalia: this.game.s.bastion,
+          talisman: FrostTalismans.outfit(this.game.s),
         }),
       );
       this.scene.add(this.hero);
@@ -885,7 +886,8 @@ const FrostView = (() => {
         beacon = blueprint === "tower";
       const pole = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pole;
       const pair = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pair;
-      const medal = blueprint?.sigil !== undefined;
+      const trinket = blueprint?.trinket;
+      const medal = !!trinket || blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
       const pet = foe?.creature,
         turret = Number.isInteger(blueprint?.battery);
@@ -915,20 +917,35 @@ const FrostView = (() => {
                         : keeper
                           ? Art.keeper(true)
                           : medal
-                            ? Art.signet(blueprint.sigil)
+                            ? trinket
+                              ? Art.trinket.model(trinket)
+                              : Art.signet(blueprint.sigil)
                             : dragon
                               ? Art.drake(true)
                               : beacon
                                 ? Art.beacon(tide, true)
                                 : figure
-                                  ? Art.warrior(-1, -1, equip, true, tide, { ...blueprint, regalia })
+                                  ? Art.warrior(-1, -1, equip, true, tide, {
+                                      ...blueprint,
+                                      regalia,
+                                      talisman: FrostTalismans.outfit(this.game.s, tide?.talisman),
+                                    })
                                   : Art.house(blueprint);
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if ((figure && !fitting) || foe)
         subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
       subject.position.set(0, 0, 0);
-      const scene = this.studioScene(canvas, subject, medal ? Frost.zones[blueprint.sigil].color : 0x82cfff);
+      if (trinket) {
+        subject.scale.setScalar(9.31);
+        subject.position.y = 1.542;
+        subject.userData.pose(null, 0.76);
+      }
+      const scene = this.studioScene(
+        canvas,
+        subject,
+        trinket ? Art.trinket.tint[trinket.id] : medal ? Frost.zones[blueprint.sigil].color : 0x82cfff,
+      );
       const frame = new T.Box3();
       subject.updateMatrixWorld(true);
       subject.traverse((o) => {
@@ -1121,7 +1138,13 @@ const FrostView = (() => {
       // turntable, so that rotating the collapsed pose keeps it centred.
       const landing = { x: 0, z: 0, span: 0 };
       const studyPose = (unit, t) => {
-        subject.userData.pose(unit, t);
+        if (trinket)
+          subject.userData.pose(
+            unit,
+            0.76 + (unit.sample || 0) * 7.6,
+            Math.sin(Math.PI * (unit.sample || 0)) ** 2,
+          );
+        else subject.userData.pose(unit, t);
         if (resident == null) return;
         const k = T.MathUtils.smoothstep(unit.fall || 0, 0.092, 0.602);
         const points = subject.userData.hitSurface.geom.attributes.position;
@@ -1669,6 +1692,7 @@ const FrostView = (() => {
         return;
       }
       const h = this.game.h;
+      if (type === "talisman") FrostFX.amulets.event(this, p);
       FrostFX.astral.event(this, type, p);
       if (this.game.siege) FrostFX.barrage.event(this, type, p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);

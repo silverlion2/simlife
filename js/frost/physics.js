@@ -377,6 +377,7 @@ const FrostPhysics = (() => {
             : "plate"
       : hardSurface(g, x, z);
     if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
+    g.relicCollision?.(e, other, speed);
     if (training(g)) g.kinetics.latest = material;
     g.emit("collision", {
       x,

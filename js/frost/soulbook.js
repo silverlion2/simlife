@@ -222,18 +222,23 @@ const FrostSoulbook = (() => {
     const s = g.s,
       z = g.echo;
     const ids = g.town || g.result ? [] : s.heritage.active.filter((i) => H.equipped(s, i));
-    root.hidden = !ids.length;
-    if (!ids.length) return;
-    const key = ids.map((i) => i + "." + H.wear(s, i)).join("/");
+    const relic = g.town || g.result ? null : FrostTalismans.outfit(s);
+    root.hidden = !ids.length && !relic;
+    if (root.hidden) return;
+    const key =
+      ids.map((i) => i + "." + H.wear(s, i)).join("/") +
+      (relic ? "@" + [relic.id, relic.form, relic.tier].join("/") : "");
     if (key !== root.dataset.order) {
       root.dataset.order = key;
-      root.innerHTML = ids
-        .map((i) => {
-          const f = H.forms[i];
-          return `<div style="--echo:${tint(f.school)}" aria-label="${f.name} ${steps(H.wear(s, i))} · ${f.condition}">${art(i)}<span><b>${f.name}</b><small></small></span></div>`;
-        })
-        .join("");
+      root.innerHTML =
+        ids
+          .map((i) => {
+            const f = H.forms[i];
+            return `<div style="--echo:${tint(f.school)}" aria-label="${f.name} ${steps(H.wear(s, i))} · ${f.condition}">${art(i)}<span><b>${f.name}</b><small></small></span></div>`;
+          })
+          .join("") + (relic ? FrostReliquary.indicator(g, relic) : "");
     }
+    if (relic) FrostReliquary.cooldown(g, root.lastElementChild);
     ids.forEach((i, j) => {
       const node = root.children[j],
         inner = node.querySelector("small");

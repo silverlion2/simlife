@@ -510,11 +510,11 @@ const Expedition = (() => {
       c.globalAlpha *= clamp(1.88 - 1.95 * q);
       text(
         c,
-        (hit.crit ? "暴击 " : "−") + hit.amount,
+        hit.absorbed && !hit.amount ? "甲 −" + hit.absorbed : (hit.crit ? "暴击 " : "−") + hit.amount,
         x + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + hit.lane * 19,
         plan.hunt ? Math.max(175, y + 55 - 38 * q - hit.lane * 47) : y - 3 - 46 * q - hit.lane * 55,
         (mini ? 44 : 27) * amount,
-        hit.crit ? "#ffda78" : color,
+        hit.absorbed && !hit.amount ? "#98eaff" : hit.crit ? "#ffda78" : color,
       );
       c.restore();
     }
@@ -737,6 +737,7 @@ const Expedition = (() => {
       c.restore();
     }
   }
+  const sentries = FrostSentries.create({ text, light, burst, slash, pulse, clamp });
   const scenes = new WeakMap();
   function paint(canvas, s, mini = false, cue = null, feedback = 1) {
     const c = canvas.getContext("2d"),
@@ -744,8 +745,14 @@ const Expedition = (() => {
       l = s.laps,
       route = Frost.route(s),
       image = backgrounds[route];
+    const site = s.relics?.sites[route];
     const key = [
       route,
+      site?.running,
+      site?.level,
+      site?.ways,
+      site?.at,
+      site?.light,
       l,
       s.party,
       s.company.active,
@@ -757,36 +764,42 @@ const Expedition = (() => {
     ].join("/");
     let scene = scenes.get(canvas);
     if (!scene || key !== scene.key) {
-      scene = { key, plan: H.fight(s, route), tick: k };
+      scene = { key, plan: FrostRelics.battle(s, route) || H.fight(s, route), tick: k };
       scenes.set(canvas, scene);
     }
     const { plan } = scene,
-      { boss, hunt } = plan;
+      { boss, hunt, search } = plan;
     if (!mini) {
       canvas.dataset.progress = String(k);
       canvas.dataset.formation = plan.orders.name;
     }
     canvas.dataset.route = String(route);
     canvas.dataset.hunt = String(hunt?.tier || 0);
+    canvas.dataset.search = String(search ? search.at + 1 : 0);
     const width = 1200;
     if (!mini && canvas.width !== width * 1.5) canvas.width = width * 1.5;
     const p = (k - 0.208) / 0.172;
+    const stats = search ? sentries.roll(search, plan, p) : null;
     const last = plan.hits.filter((h) => h.at <= p).at(-1);
     const age = last ? p - last.at : 1;
     const dead = last?.finish ? clamp((age - 0.066) / 0.345) : 0;
-    const walk = k < 0.208 || dead >= 1;
+    const walk = k < 0.208 || dead >= 1 || stats?.retreat > 0;
     const a = clamp(k / 0.208),
       t = ((l % 1000) + k) * 8;
     const y = baseLine[route];
-    const x = 255 + a * 285 + plan.orders.offset[0] - (hunt ? 34 : 0);
-    const ex = 965 - a * (hunt ? 231 : 246);
-    const advance = clamp((k - 0.91) / 0.09) * 94;
-    const ey = y - (hunt ? [96, 101, 138, 76][route] : route === 3 ? 110 : boss ? 101 : 75);
+    const x =
+      255 + a * 285 + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0) - (stats?.retreat || 0) * 131;
+    const ex = 965 - a * (hunt ? 231 : search ? 224 : 246);
+    const advance = stats?.stopped ? 0 : clamp((k - 0.91) / 0.09) * 94;
+    const ey =
+      y -
+      (hunt ? [96, 101, 138, 76][route] : search ? (boss ? 103 : 78) : route === 3 ? 110 : boss ? 101 : 75);
     const shake =
       !mini && last && (last.crit || last.finish) && age < 0.132 ? feedback * 3 * (1 - age / 0.132) : 0;
     const prev = (scene.tick - 0.208) / 0.172;
     if (!s.paused && cue && k >= scene.tick && k - scene.tick < 0.13) {
-      if (last && last.at > prev && age < 0.2) cue(last.id, last.finish, last.crit);
+      if (search?.treasure && p >= search.pitch + 0.307 && prev < search.pitch + 0.307) cue(-3);
+      else if (last && last.at > prev && age < 0.2) cue(last.id, last.finish, last.crit, last.absorbed);
       else if (plan.counters.some((h) => prev < h && p >= h && p - h < 0.2)) cue(-1, false, plan.guard);
       else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && p >= h.launch)) cue(-2);
     }
@@ -808,13 +821,20 @@ const Expedition = (() => {
         ay = y - (lane === 1 ? 3 : 7);
       support(c, id, ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk);
     }
-    if (dead < 1) {
+    if (search && sentries.assets())
+      sentries.strike(c, plan, route, ex, y, x, t, p, age, dead, last, mini, stats);
+    else if (dead < 1) {
       if (hunt) quarry(c, plan, route, ex, y, x, t, p, age, dead, last, mini);
       else adversary(c, plan, route, ex, y, t, p, walk, age, dead);
     }
     duel(c, plan, x, y, t, p, walk, advance);
+    if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini);
     impact(c, plan, ex, ey, p, mini);
-    if (hunt) huntLedger(c, plan, route, p, last, age, mini);
+    if (search) {
+      if (!stats.ended || (stats.hp && !stats.retreat))
+        sentries.health(c, plan, route, ex, y, stats, age, last, mini);
+      sentries.treasure(c, plan, route, ex, y, t, p, stats, mini);
+    } else if (hunt) huntLedger(c, plan, route, p, last, age, mini);
     else if (!last?.finish) {
       const top = route === 3 ? (boss ? 93 : 113) : y - (boss ? 221 : 183);
       const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
@@ -854,7 +874,8 @@ const Expedition = (() => {
         );
     }
     c.restore();
-    if (!mini) {
+    if (search) sentries.bar(c, s, plan, route, stats, k, mini);
+    else if (!mini) {
       c.fillStyle = "#0a101bd6";
       c.fillRect(0, 0, 1200, 51);
       text(c, Frost.jobs[route].name + "　·　第 " + (l + 1) + " 战", 19, 35, 23, "#ffe9b7", "left");

@@ -37,7 +37,7 @@ const FrostImpact = (() => {
         ? 1
         : source === "chain" ||
             source === "discharge" ||
-            ["spark", "splash", "gravity", "collapse", "starArc"].includes(source)
+            ["spark", "splash", "gravity", "collapse", "starArc", "astral"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
             ? [0, 1, 2, 2, 3, 3, 2][zone]
@@ -100,6 +100,7 @@ const FrostImpact = (() => {
     star = -1,
     pass = /** @type {{hand:number,last:boolean}|null} */ (null),
     temper = /** @type {{shock:boolean,power:number,pressure:number,material:string}|null} */ (null),
+    pressure = 0,
   ) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
@@ -133,6 +134,8 @@ const FrostImpact = (() => {
       source === "starArc" ||
       source === "starFire" ||
       source === "echo" ||
+      source === "astral" ||
+      source === "toll" ||
       source === "sigil" ||
       source === "scorch";
     const weight =
@@ -144,7 +147,7 @@ const FrostImpact = (() => {
     const canPush = solid && !boss && !(e.deep >= 2);
     if (solid && !(e.breach > 0)) {
       const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
-      e.strain = Math.min(limit(e), (e.strain || 0) + amount + (temper?.pressure || 0));
+      e.strain = Math.min(limit(e), (e.strain || 0) + amount + (temper?.pressure || 0) + pressure);
       e.strainDelay = 1.25;
       if (e.strain >= limit(e)) {
         e.strain = 0;

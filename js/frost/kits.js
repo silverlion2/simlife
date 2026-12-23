@@ -2,6 +2,7 @@
 // Bookmarks on physical gear survive swaps, reforging and sorting. The bits
 // carry no item value. A plan can never recreate a sword or duplicate a rune.
 const FrostKits = (() => {
+  const T = typeof module !== "undefined" ? require("./talismans") : FrostTalismans;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
@@ -41,6 +42,7 @@ const FrostKits = (() => {
       (p.poses === undefined || !!L.grid(s.lattice.ranks, p.poses)) &&
       ((p.badges === undefined && p.patina === undefined) || W.wearable(s.bastion, p.badges, p.patina)) &&
       (p.device === undefined || arms.valid(p.device)) &&
+      (p.talisman === undefined || T.allowed(s, p.talisman)) &&
       (p.seals === undefined || H.choices(p.seals)) &&
       (p.bond === undefined ||
         (p.bond &&
@@ -103,6 +105,7 @@ const FrostKits = (() => {
       badges: s.bastion.badges,
       patina: s.bastion.patina,
       device: s.bastion.device,
+      talisman: T.pick(s),
       bond: { active: s.quarry.active, auto: s.quarry.auto },
       seals: s.heritage.active.slice(),
     };
@@ -148,6 +151,8 @@ const FrostKits = (() => {
       device = p.device ?? s.bastion.device;
     const poses = full && p.poses ? p.poses : s.lattice.poses;
     const { active, auto } = full && p.bond ? p.bond : s.quarry;
+    const worn = T.pick(s);
+    const talisman = full && p.talisman ? p.talisman : worn;
     const seals = full && p.seals ? p.seals : s.heritage.active;
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
@@ -166,6 +171,8 @@ const FrostKits = (() => {
       badges !== s.bastion.badges ||
       patina !== s.bastion.patina ||
       device !== s.bastion.device ||
+      talisman.id !== worn.id ||
+      talisman.form !== worn.form ||
       seals.some((v, i) => v !== s.heritage.active[i]) ||
       active !== s.quarry.active ||
       auto !== s.quarry.auto ||
@@ -188,8 +195,9 @@ const FrostKits = (() => {
       items,
       looks,
       differs,
-      tide: { ...s.tide, style: p.style, badges, patina, device },
+      tide: { ...s.tide, style: p.style, badges, patina, device, talisman: { ...talisman } },
       bond: { active, auto },
+      talisman: { ...talisman },
       seals: seals.slice(),
       poses,
       stat: g.assess(equip, training, poses),
@@ -219,6 +227,7 @@ const FrostKits = (() => {
     s.quarry.active = v.bond.active;
     s.quarry.auto = v.bond.auto;
     s.heritage.active = v.seals.slice();
+    T.choose(s, v.talisman);
     g.home();
     return true;
   }

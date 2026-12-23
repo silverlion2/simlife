@@ -26,6 +26,18 @@ const FrostReports = (() => {
     const items = record.spoils
       .map((amount, i) => (amount ? FrostCompany.names[i] + " +" + quantity(amount) : ""))
       .filter(Boolean);
+    if (record.explored) {
+      items.push(
+        "寻宝 " +
+          quantity(record.explored) +
+          " 室 · 宝库 " +
+          quantity(record.plundered) +
+          " · 撤退 " +
+          quantity(record.retreated),
+      );
+      for (const [i, n] of record.shards.entries())
+        if (n) items.push(FrostRelics.sites[i].gem + " +" + quantity(n));
+    }
     if (record.hunts) {
       items.push(`悬赏 ${quantity(record.catches)} / ${quantity(record.hunts)}`);
       for (const [i, n] of record.marks.entries())

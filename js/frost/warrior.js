@@ -2208,6 +2208,9 @@ Art.warrior = (() => {
       kit?.[8].polish,
     );
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
+    const talisman =
+      hero && variant.talisman ? Art.trinket.bind(upper, variant.talisman, studio, kit[7].skin) : null;
+    if (talisman) actor.userData.talisman = talisman;
     const settleCloth = studio
       ? null
       : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0]);
@@ -2428,6 +2431,7 @@ Art.warrior = (() => {
       }
       armorMotion?.(unit, t);
       sails?.(t, run);
+      talisman?.animate(unit, t, step);
       if (!hero) Art.plates.pose(actor, unit);
       if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
       updateMesh();
