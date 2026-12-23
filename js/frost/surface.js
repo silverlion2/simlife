@@ -301,99 +301,101 @@ FrostFX.surface = (() => {
   };
   const tints = new T.Color(),
     bright = new T.Color();
+  function fragmentMesh(shell) {
+    const { faces, vertices, tones } = shell;
+    const p = [],
+      c = [];
+    for (let i = 0; i < faces.length; i++) {
+      const j = 3 * faces[i],
+        g = tones[Math.floor(i / 3)];
+      p.push(vertices[j], vertices[j + 1], vertices[j + 2]);
+      c.push(g, g, g);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
   function splinters(view, p, x, y, z, yaw, strength, rng) {
     const fast = view.quality === "fast";
     if (view.fx.reduce((n, f) => n + (f.o.userData.chip ? 1 : 0), 0) >= (fast ? 3 : 9)) return;
     const [hue, pale, sx, sy, sz] = chips[p.material];
     const [bounce, , friction] = FrostPhysics.surfaces[p.material];
     const count = Math.ceil((fast ? 0.714 : 1) * (p.bump ? 11 : p.broken ? 12 : p.heavy ? 9 : 5));
-    const geo = new T.OctahedronGeometry(1, 0);
+    const D = FrostDebris;
+    const shape = D.flake(p.material, rng),
+      geo = fragmentMesh(shape);
+    const metal = p.material === "bronze" || p.material === "bell" || p.material === "plate";
     const mat = new T.MeshPhongMaterial({
-      specular: bounce > 0.2 ? 0xedbb96 : 0x302735,
-      shininess: bounce > 0.2 ? 18 : 9,
+      specular: metal ? 0xedbb96 : p.material === "crystal" ? 0xaceaff : 0x302735,
+      shininess: metal ? 23 : p.material === "crystal" ? 41 : 9,
+      vertexColors: true,
       flatShading: true,
     });
     const mesh = new T.InstancedMesh(geo, mat, count);
     mesh.position.set(x, y, z);
     mesh.userData.chip = true;
     mesh.frustumCulled = false;
+    let shadow;
+    if (!fast) {
+      const pad = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
+      shadow = new T.InstancedMesh(
+        pad,
+        new T.MeshBasicMaterial({ map: Art.contact, transparent: true, depthWrite: false, opacity: 0.679 }),
+        count,
+      );
+      shadow.frustumCulled = false;
+      shadow.renderOrder = 2;
+      mesh.add(shadow);
+    }
     const batch = [];
-    const life = fast ? 0.96 : 1.619;
+    const life = fast ? 1.17 : p.ground ? 2.593 : 1.983;
+    const floor = 0.029 - y;
+    const g = view.game;
+    const mask = g.delve || g.wreck ? (dx, dz) => g.combatFloor(x + dx, z + dz) : null;
     for (let i = 0; i < count; i++) {
       const a = yaw + (i % 3 ? (rng() - 0.5) * 1.837 : rng() * pi * 2);
       const speed = (1.14 + 4.271 * rng()) * strength;
-      const size = (0.42 + 0.71 * rng()) * min(1.3, 0.41 + strength * 0.54);
-      const drop = p.point?.drop;
-      const air = p.ground ? 1.77 : drop ? -3.37 : 1.438;
-      const q = {
-        x: 0,
-        y: 0,
-        z: 0,
-        vx: sin(a) * speed,
-        vz: cos(a) * speed,
-        vy: (rng() * 5.4 + air - 1.54) * strength,
-        ax: 2.4 * rng(),
-        ay: rng() * pi,
-        az: rng() * pi,
-        spin: 9.18 + rng() * 18.37,
-        size,
-        rest: false,
-      };
-      mesh.setColorAt(i, tints.set(hue).lerp(bright.set(pale), rng()));
+      const size = (0.33 + 0.831 * rng()) * min(1.3, 0.41 + strength * 0.54);
+      const air = p.ground ? 1.77 : p.point?.drop ? -3.37 : 1.438;
+      const q = D.part(shape, sx * size, sy * size, sz * size, rng);
+      q.vx = sin(a) * speed;
+      q.vz = cos(a) * speed;
+      q.vy = (rng() * 5.4 + air - 1.54) * strength;
+      q.y = max(floor - q.oy, 0);
+      mesh.setColorAt(i, tints.set(hue).lerp(bright.set(pale), rng() ** 1.43));
       batch.push(q);
     }
-    const g = view.game;
     const o = new T.Object3D();
-    let age = 0;
+    let steps = 0;
     function update(u) {
-      const time = u * life;
-      // Fixed contact intervals keep the bounce and skid independent of
-      // display rate. Chips lose horizontal speed on each ground contact.
-      while (age + 1 / 120 <= time + 0.000001) {
-        age += 1 / 120;
-        for (const q of batch) {
-          if (q.rest) continue;
-          q.vy -= 16.9 / 120;
-          const nx = q.x + q.vx / 120,
-            nz = q.z + q.vz / 120;
-          if (
-            g.delve &&
-            y + q.y < 1.387 &&
-            g.combatFloor(x + q.x, z + q.z) &&
-            !g.combatFloor(x + nx, z + nz)
-          ) {
-            if (!g.combatFloor(x + nx, z + q.z)) q.vx *= -0.398;
-            if (!g.combatFloor(x + q.x, z + nz)) q.vz *= -0.398;
-          } else {
-            q.x = nx;
-            q.z = nz;
-          }
-          q.y += q.vy / 120;
-          q.ax += q.spin / 120;
-          q.ay += (q.spin * 0.351) / 120;
-          q.az += (q.spin * 0.472) / 120;
-          const floor = sz * q.size * 0.591 - y + 0.026;
-          if (q.y <= floor && q.vy < 0) {
-            if (g.delve && !g.combatFloor(x + q.x, z + q.z) && q.y > floor - 1.4) continue;
-            q.y = floor;
-            q.vy *= -bounce;
-            const slow = (1 - friction * 0.43) * 0.718;
-            q.vx *= slow;
-            q.vz *= slow;
-            q.spin *= bounce * 1.06;
-            if (q.vy < 0.216) q.rest = true;
-          }
-        }
+      // Integrate in fixed slices. Never interpolate a contact back into
+      // the air when the same scene is rendered again in the photo booth.
+      const target = Math.floor((u * life) / D.dt + 0.000001);
+      while (steps < target) {
+        steps++;
+        for (const q of batch) D.step(q, floor, bounce, 0.189 + friction * 0.937, mask);
       }
+      const weight = min(1, (1 - u) * 5.7);
       for (let i = 0; i < count; i++) {
-        const q = batch[i],
-          weight = q.size * min(1, (1 - u) * 4.6);
-        o.position.set(q.x, q.y, q.z);
-        o.scale.set(sx * weight, sy * weight, sz * weight);
-        o.rotation.set(q.rest ? pi / 2 : q.ax, q.ay, q.rest ? 0 : q.az, "YXZ");
+        const q = batch[i];
+        const lift = q.y - floor;
+        o.position.set(q.x, q.rest ? floor + lift * weight : q.y, q.z);
+        o.scale.set(q.sx * weight, q.sy * weight, q.sz * weight);
+        o.quaternion.set(q.qx, q.qy, q.qz, q.qw);
         o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
+        if (shadow) {
+          const k = lift < 0 ? 0 : weight * max(0, 1 - 2.313 * max(0, lift - q.radius));
+          o.position.set(q.x, floor + 0.005, q.z);
+          o.rotation.set(0, Math.atan2(2 * (q.qx * q.qy - q.qw * q.qz), 2 * (q.qy * q.qz + q.qw * q.qx)), 0);
+          o.scale.set(3.24 * k * max(q.sx, q.sz), 1, 3.33 * k * q.sy);
+          o.updateMatrix();
+          shadow.setMatrixAt(i, o.matrix);
+        }
       }
+      if (shadow) shadow.instanceMatrix.needsUpdate = true;
       mesh.instanceMatrix.needsUpdate = true;
     }
     view.timed(mesh, life, update);

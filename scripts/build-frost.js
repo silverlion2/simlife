@@ -68,6 +68,7 @@ const files = [
     "fabric",
     "footwork",
     "foley",
+    "debris",
     "vault",
     "party",
     "reports",

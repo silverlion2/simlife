@@ -1123,6 +1123,24 @@ async function render() {
           marks.update();
           gl.render(v.scene, camera);
           ensure(marks.mesh.visible, "missing ground debris");
+          const batch = v.fx.find((f) => f.o.userData.chip);
+          ensure(batch && batch.o.children[0]?.isInstancedMesh, "no instanced fragment shadows");
+          batch.tick(0.798);
+          const rot = new T.Matrix4(),
+            point = new T.Vector3();
+          const hull = batch.o.geometry.getAttribute("position");
+          for (let i = 0; i < batch.o.count; i++) {
+            batch.o.getMatrixAt(i, rot);
+            let lowest = Infinity;
+            for (let j = 0; j < hull.count; j++) {
+              point.fromBufferAttribute(hull, j).applyMatrix4(rot);
+              lowest = Math.min(lowest, point.y + batch.o.position.y);
+            }
+            ensure(
+              Number.isFinite(lowest) && lowest > 0.0287,
+              "rotating debris passed through floor " + lowest,
+            );
+          }
           if (id === 5) sounds.ground(strike, 0.932, 3.1, true);
           Art.release(v.scene);
         }

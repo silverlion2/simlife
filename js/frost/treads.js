@@ -273,14 +273,15 @@ FrostFX.treads = (() => {
       const width = hammer ? 0.172 : p.soft ? 0.087 : 0.048,
         length = hammer ? 0.203 : p.point.arm === 1 ? 0.237 : 0.331;
       // Compressed centre, chipped light-catching lip and raised far rim.
-      const rim = Array.from({ length: 23 }, () => 0.856 + r() * 0.31);
+      const rim = Array.from({ length: 23 }, () => 0.754 + r() * 0.523);
       scratch.band(
         23,
         [
           [0.006, 0x0d0808, 0.952],
-          [0.618, dark, 0.931],
+          [0.421, dark, 0.773],
+          [0.583, light, 0.192],
           [0.927, dark, 0.817],
-          [1, light, p.soft ? 0.641 : 0.85],
+          [1, light, p.soft ? 0.641 : 0.537],
           [1.154, light, 0.277],
           [1.528, dark, 0],
         ],
@@ -290,6 +291,27 @@ FrostFX.treads = (() => {
           return [sin(angle) * width * radius, w === 1 ? 0.007 : 0, cos(angle) * length * radius];
         },
       );
+      // Small stepped facets interrupt the hollow and bevel the lifted side.
+      // Use the same outline for both so the scar is visible at grazing angles.
+      for (let j = 0; j < 23; j++) {
+        const corner = (i, w, y) => {
+          const a = (i * tau) / 23;
+          return [sin(a) * width * rim[i % 23] * w, y, cos(a) * length * rim[i % 23] * w];
+        };
+        const outer = 0.98 + 0.082 * r(),
+          inner = 0.34 + r() * 0.42;
+        const a = corner(j, outer, 0.003),
+          b = corner(j + 1, 0.942, 0.003),
+          c = corner(j + 1, inner, 0.001);
+        const d = corner(j, 0.207 + 0.284 * r(), 0.001);
+        scratch.triangle(a, b, c, j < 8 ? dark : light, (j < 8 ? 0.46 : 0.15) * (0.19 + r()));
+        scratch.triangle(c, d, a, 0x0b0d15, 0.246 + 0.164 * r());
+        if (smooth || r() < 0.456) continue;
+        const height = (0.007 + 0.029 * r()) * (hammer ? 1 : 0.554);
+        const tip = corner(j, 1.051 + r() * 0.44, height);
+        scratch.triangle(a, b, tip, j < 9 ? light : dark, 0.45 + 0.247 * r());
+        scratch.triangle(a, tip, corner(j, 1.285, 0.001), dark, 0.658);
+      }
       // Wood splits with the grain. Bronze scores locally. Stone and ice
       // develop longer branches that taper away from the impact.
       const n = smooth ? 4 : p.soft ? 8 : hammer ? 13 : 9;
