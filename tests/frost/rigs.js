@@ -932,6 +932,61 @@ async function render() {
     totals.gaits = 9;
   }
   checkGaits();
+  function checkHelmets() {
+    let cases = 0;
+    for (let j = 0; j < 12; j++) {
+      const zone = j % 3,
+        kind = Math.floor(j / 3) % 3,
+        elite = j >= 9 ? 1 : 0;
+      const m = Art.contours.actor(() => Art.warrior(kind, zone, [], false, null, { elite }));
+      const d = m.userData;
+      let face;
+      m.traverse((o) => {
+        if (o.userData.expression) face = o.userData.expression;
+      });
+      ensure(face, "missing expression " + j);
+      const { iris, lids, gate } = face;
+      scene.add(m);
+      const pose = (u, t) => {
+        d.pose({ ...unit, kind, elite, ...u }, t);
+        const a = d.hitSurface.geom.attributes.position.array;
+        ensure(a.every(Number.isFinite), "invalid armour pose " + j);
+        for (const o of [gate, ...iris, ...lids])
+          ensure(o.matrixWorld.elements.every(Number.isFinite), "invalid eye pose " + j);
+      };
+      pose({}, 0);
+      const h = iris[0].scale.y,
+        open = gate.rotation.x;
+      pose({ wind: { t: 0.08, max: 0.42 } }, 0.161);
+      ensure(iris[1].scale.y > h && gate.rotation.x > open + 0.1, "windup missed " + j);
+      for (const sign of [-1, 1]) {
+        pose({ reaction: { ...strike(sign, 1.29), life: 0.88 } }, 0.286);
+        const side = sign === 1 ? 1 : 0;
+        ensure(iris[side].scale.y < iris[1 - side].scale.y, "eyes ignore direction " + j);
+        ensure(lids[side].position.y < lids[1 - side].position.y, "lids ignore direction " + j);
+        ensure(sign * gate.rotation.z > 0.016, "jaw ignores torque " + j);
+      }
+      pose({ stun: 0.85, iceTime: 0.85, wind: { t: 0.039, max: 0.339 } }, 0.56);
+      const fixed = gate.rotation.clone();
+      pose({ stun: 0.35, iceTime: 0.35, wind: { t: 0.002, max: 0.339 } }, 1.017);
+      ensure(gate.rotation.equals(fixed), "jaw continued opening in ice");
+      pose({ fall: 0.5 }, 1.6);
+      ensure(
+        iris.every((e) => e.scale.y < 0.104),
+        "eyes still open after death",
+      );
+      pose({}, 1.771);
+      ensure(
+        iris.every((e) => e.scale.y === h),
+        "expression survives respawn " + j,
+      );
+      draw();
+      Art.release(m);
+      cases++;
+    }
+    totals.helmets = cases;
+  }
+  checkHelmets();
   async function checkRime() {
     let runs = 0;
     for (const [factory, zone, type] of [

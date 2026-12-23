@@ -269,3 +269,8 @@
 
 - Throw armour and weapons at 24, 60 and 144 Hz in `tests/frost/rigs.js`. Check 47 free drops, 32 flights toward inside corners and 18 around the yard rail. Inspect rendered vertices against contact planes, fixture tops and sides. Check landing sounds, repose and deletion. Retain coverage over the surface and weapon variants as the models change.
 - `tests/frost/debris.test.js` verifies the tangential and normal impulse against a range of oblique angles, including an already separating body. Repeat a heavy strike near timber, check the first clang, short soft bounce and final weapon orientation.
+
+### Visors and weapon geometry
+
+- In `tests/frost/rigs.js`, inspect 12 combinations of region and rank under windup, left and right recoil, frost, fall and respawn. A frozen face may still respond to impact. The pre-strike expression must stop advancing while frozen. Check the original block fitting and detached mesh tests with each new weapon profile.
+- Compare close and tactical views. Check that the eyes, timing tell, weapon silhouette and broken socket remain visible against each coat and collar.

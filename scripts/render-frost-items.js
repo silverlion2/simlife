@@ -33,6 +33,7 @@ async function bake() {
     await page.goto("http://workbench.invalid/");
     for (const name of [
       "three",
+      "conditions",
       "arsenal",
       "art",
       "motion",
@@ -42,6 +43,8 @@ async function bake() {
       "polearms",
       "brocade",
       "bestiary",
+      "armaments",
+      "panoply",
       "coast",
       "warrior",
     ]) {

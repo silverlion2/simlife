@@ -31,6 +31,8 @@ const files = [
     "footing",
     "smith",
     "bestiary",
+    "armaments",
+    "panoply",
     "attire",
     "insignia",
     "archer",

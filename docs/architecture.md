@@ -336,3 +336,7 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 `FrostFX.loose` builds a one-off point cloud from the dropped model, using triangle area to estimate the centre and preserving world scale. Shoulder and chest fittings use their mounted design. Weapon vertices keep the authored rest coordinates, finish, original colour and shared surface material. The release takes its velocity from the actual attack and direction of the blow.
 
 The 120 Hz point impulse includes torque and tangential friction. The full mesh supplies floor contact. Wall tests combine directional samples with exact extrema along the world axes. Yard fixtures resolve the top separately from the sides. Contact shadows follow the projected length. Ground material changes energy loss, rolling resistance and panned sound. Release remains local to the view.
+
+### Three armour traditions
+
+`Art.armaments` lofts two-sided blades from cross sections and fits guards, haft wraps, bezels and forged edges to the original grip. The guard solver, posed picking, weapon drops and rendering all read the same mesh. `Art.panoply` builds the boot, thigh and shin pieces and the plates which hang over the existing front flap hinges. A visor rig drives separate irises, lids and a hinged jaw from combat state and hit direction. All these components join the same articulated draw.

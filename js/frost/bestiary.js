@@ -8,15 +8,7 @@ Art.bestiary = (() => {
   const soot = 0x151520,
     iron = alloy(0x2a2a31),
     gold = alloy(0xdba655);
-  function eyes(f, p, z, y, width) {
-    for (const d of both) {
-      const a = d * width;
-      f.rock(soot, a, y, z, 0.161, 0.097, 0.063, 0, -d * 0.35, d * 0.189);
-      f.rock(lit(p.gem), a, y + 0.002, z + 0.028, 0.069, 0.044, 0.042, 0, -d * 0.35, d * 0.291);
-      f.rock(lit(0xffffd7), a, y + 0.004, z + 0.042, 0.021, 0.036, 0.018);
-    }
-  }
-  function grove(p, head, torso, arms, legs) {
+  function grove(p, head, torso, arms, legs, loops) {
     const { boss, edge, gem, mage, vault } = p;
     const bark = alloy(0x64422c),
       bone = alloy(vault ? 0xc9aa79 : 0xc9c395);
@@ -27,7 +19,7 @@ Art.bestiary = (() => {
     // The pale owl mask on the chanter has a long hooked bill. The shield
     // guard has a longer muzzle and two independently forked antlers.
     const z = mage ? 0.309 : 0.28;
-    eyes(mask, p, z, -0.023, 0.078);
+    Art.panoply.visor(mask, head, p, z, -0.023, 0.078, loops);
     for (const d of both) {
       leaf(mask, bone, bronze, [0, 0.027, z + 0.012], [d * 0.211, 0.198, z - 0.152], 0.052, bark, 0.52);
       leaf(mask, bone, bark, [d * 0.138, 0.076, z - 0.076], [d * 0.114, -0.232, z - 0.012], 0.052, edge);
@@ -229,48 +221,25 @@ Art.bestiary = (() => {
       }
       chain(weapon, bronze, [0.144, 1.147, 0.032], [0.223, 0.88, 0.126], 0.034, 0.02, 9);
       weapon.rock(lit(gem), 0.221, 0.852, 0.124, 0.068, 0.117, 0.059);
-    } else {
-      const y = boss ? 1.171 : 0.816;
-      for (const d of boss ? both : [-1]) {
-        weapon.sweep(
-          bronze,
-          [
-            [0, y, 0.088, 0.026],
-            [d * 0.234, y + 0.06, 0.053, 0.025],
-            [d * 0.409, y + 0.203, 0.013, 0.008],
-          ],
-          5,
-        );
-        weapon.sweep(
-          Art.chased(0xbba974),
-          [
-            [d * 0.36, y - 0.014, 0.067, 0.026],
-            [d * 0.391, y - 0.192, 0.032, 0.021],
-            [d * 0.44, y - 0.34, 0.006, 0.004],
-          ],
-          6,
+      mount(arms[0].weapon, weapon);
+    } else if (!boss) {
+      const shield = new Form();
+      for (let j = 0; j < 12; j++) {
+        const u = (j * tau) / 12,
+          dx = Math.sin(u),
+          dy = Math.cos(u);
+        leaf(
+          shield,
+          bark,
+          petals[j % 4],
+          [dx * 0.287, dy * 0.287, 0.141],
+          [dx * 0.482, dy * 0.482, 0.163],
+          0.059,
+          edge,
         );
       }
-      if (!boss) {
-        const shield = new Form();
-        for (let j = 0; j < 12; j++) {
-          const u = (j * tau) / 12,
-            dx = Math.sin(u),
-            dy = Math.cos(u);
-          leaf(
-            shield,
-            bark,
-            petals[j % 4],
-            [dx * 0.287, dy * 0.287, 0.141],
-            [dx * 0.482, dy * 0.482, 0.163],
-            0.059,
-            edge,
-          );
-        }
-        mount(arms[1].weapon, shield);
-      }
+      mount(arms[1].weapon, shield);
     }
-    mount(arms[0].weapon, weapon);
     mount(torso, coat);
   }
   function furnace(p, head, torso, arms, legs, loops) {
@@ -294,7 +263,7 @@ Art.bestiary = (() => {
       ],
       6,
     );
-    eyes(mask, p, z + 0.062, -0.017, 0.081);
+    Art.panoply.visor(mask, head, p, z + 0.062, -0.017, 0.081, loops);
     mask.box(soot, 0, -0.121, z + 0.049, 0.196, 0.118, 0.073);
     for (let i = -2; i <= 2; i++) {
       mask.light(
@@ -517,29 +486,6 @@ Art.bestiary = (() => {
         coal.rotation.y = -2.77 * t;
         coal.position.y = 0.262 + 0.058 * Math.sin(t * 3.21) + (u.wind ? 0.131 : 0);
       });
-    } else {
-      const weapon = new Form();
-      const y = boss ? 1.195 : 0.946;
-      for (const d of both) weapon.rock(bright, 0.051 * d, y + 0.076, 0.084, 0.064, 0.061, 0.041);
-      if (boss)
-        for (const d of both) {
-          for (let k = 0; k < 6; k++) {
-            const a = (k * tau) / 6;
-            weapon.tip(
-              iron,
-              d * 0.534,
-              y + 0.208 * Math.cos(a),
-              0.208 * Math.sin(a),
-              0.121,
-              0.231,
-              0.121,
-              0,
-              0,
-              (-pi / 2) * d,
-            );
-          }
-        }
-      mount(arms[0].weapon, weapon);
     }
     mount(head, mask);
     mount(torso, coat);
@@ -554,7 +500,7 @@ Art.bestiary = (() => {
       mask = new Form(),
       coat = new Form();
     const z = mage ? 0.285 : 0.267;
-    eyes(mask, p, z, -0.028, 0.079);
+    Art.panoply.visor(mask, head, p, z, -0.028, 0.079, loops);
     leaf(mask, pearl, frost, [0, 0.17, 0.174], [0, -0.245, z + 0.046], 0.049, edge, 0.452);
     for (const d of both) {
       mask.sweep(

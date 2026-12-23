@@ -432,92 +432,6 @@ Art.warrior = (() => {
         f.rock(lit(gem), 0, 0.563 + k * 0.161, 0.039, 0.091, 0.104, 0.014);
     }
   }
-  function axe(f, p) {
-    const { boss, steel, edge, gem } = p;
-    const len = boss ? 1.29 : 0.94;
-    f.rod(leather, 0, len * 0.28, 0, 0.09, len * 1.42, 0.09);
-    for (const y of [-0.41, 0.17, len - 0.29, len]) f.rod(edge, 0, y, 0, 0.125, 0.068, 0.125);
-    const sides = boss ? [-1, 1] : [-1];
-    for (const s of sides) {
-      const y = len - 0.13;
-      const outline = [
-        [0, -0.09],
-        [0.19, -0.1],
-        [0.44, -0.37],
-        [0.51, -0.09],
-        [0.42, 0.26],
-        [0.2, 0.1],
-        [0, 0.09],
-      ];
-      for (let i = 1; i < outline.length; i++) {
-        const [x1, y1] = outline[i - 1],
-          [x2, y2] = outline[i];
-        for (const d of [-1, 1])
-          f.face(steel, [
-            [s * x1, y + y1, 0],
-            [s * x2, y + y2, 0],
-            [s * 0.31, y, d * 0.093],
-          ]);
-        if (i === 3 || i === 4) f.beam(alloy(0xbeced0), [s * x1, y + y1, 0], [s * x2, y + y2, 0], 0.03);
-      }
-      f.rock(lit(gem), s * 0.31, y, 0.095, 0.06, 0.13, 0.02);
-    }
-    f.tip(edge, 0, len + 0.07, 0, 0.164, 0.28, 0.164);
-  }
-  function hammer(f, p) {
-    const { steel, edge, gem } = p;
-    f.rod(link, 0, 0.48, 0, 0.114, 2, 0.114);
-    for (let i = 0; i < 9; i++) f.rod(i % 2 ? leather : edge, 0, i * 0.09 - 0.39, 0, 0.124, 0.056, 0.124);
-    f.turn(
-      steel,
-      0,
-      1.19,
-      0,
-      [
-        [-0.54, 0.21],
-        [-0.5, 0.29],
-        [-0.45, 0.29],
-        [-0.38, 0.225],
-        [-0.21, 0.21],
-        [0, 0.31],
-        [0.21, 0.21],
-        [0.38, 0.225],
-        [0.45, 0.29],
-        [0.5, 0.29],
-        [0.54, 0.21],
-      ],
-      1,
-      8,
-      0,
-      0,
-      pi / 2,
-    );
-    for (const d of [-1, 1]) {
-      f.rod(edge, d * 0.36, 1.19, 0, 0.53, 0.064, 0.53, 0, 0, pi / 2);
-      f.rod(lit(gem), d * 0.27, 1.19, 0, 0.47, 0.036, 0.47, 0, 0, pi / 2);
-    }
-    f.rock(edge, 0, 1.19, 0.264, 0.37, 0.37, 0.14);
-    f.rock(lit(gem), 0, 1.19, 0.324, 0.19, 0.21, 0.09);
-    f.glow(0, 1.27, 0.24, gem, 1, 0.73);
-  }
-  function staff(f, p) {
-    f.rod(leather, 0, 0.08, 0, 0.084, 2.28, 0.084);
-    for (const y of [-1, -0.21, 0.16, 0.84, 0.93, 1.03]) f.rod(p.edge, 0, y, 0, 0.118, 0.04, 0.118);
-    for (const s of [-1, 1])
-      f.sweep(
-        p.edge,
-        [
-          [0, 1, 0, 0.052],
-          [s * 0.19, 1.23, 0, 0.034],
-          [s * 0.13, 1.43, 0, 0.02],
-          [s * 0.05, 1.54, 0, 0.001],
-        ],
-        6,
-      );
-    f.rock(lit(p.gem), 0, 1.28, 0, 0.238, 0.412, 0.238);
-    f.glow(0, 1.28, 0, p.gem, 1.22, 0.89);
-  }
-  // Shields use the same motifs as the tiled emblems at the center of each hall.
   function roundShield(f, p) {
     const { edge, steel, gem, cloth } = p;
     const pt = (i, r, z) => [r * Math.cos((tau * i) / 18), r * Math.sin((tau * i) / 18), z];
@@ -624,41 +538,6 @@ Art.warrior = (() => {
     f.rock(steel, 0, tall * 0.543, 0.152, 0.22, 0.231, 0.135);
     f.rock(lit(gem), 0, tall * 0.543, 0.222, 0.09, 0.123, 0.071);
     if (boss) f.glow(0, 0.02, 0.201, gem, 1.146, 0.67);
-  }
-  function cleaver(f, { edge, steel, gem }) {
-    f.rod(leather, 0, 0.013, 0, 0.091, 0.787, 0.084);
-    for (const y of [-0.329, 0.232, 0.316]) f.rod(edge, 0, y, 0, 0.138, 0.044, 0.138);
-    const shape = [
-      [-0.067, 0.272],
-      [0.176, 0.286],
-      [0.011, 0.48],
-      [0.026, 0.853],
-      [0.178, 1.175],
-      [0.319, 1.276],
-      [-0.151, 1.186],
-      [-0.111, 0.48],
-    ];
-    for (let i = 0; i < shape.length; i++) {
-      const a = shape[i],
-        b = shape[(i + 1) % shape.length];
-      for (const d of [-1, 1]) {
-        f.face(i === 5 ? edge : steel, [
-          [...a, 0],
-          [...b, 0],
-          [-0.052, 0.881, d * 0.057],
-        ]);
-        if (i === 3 || i === 4) f.beam(edge, [...a, 0], [...b, 0], 0.034);
-      }
-    }
-    f.sweep(
-      lit(gem),
-      [
-        [-0.061, 0.435, 0.035, 0.011],
-        [-0.063, 0.896, 0.061, 0.022],
-        [0.184, 1.199, 0.036, 0.004],
-      ],
-      5,
-    );
   }
   function crest(f, p) {
     const { zone, mage, boss, steel, edge, gem } = p;
@@ -1458,14 +1337,15 @@ Art.warrior = (() => {
       f.box(leather, d * 0.207, 1.058, 0.211, 0.124, 0.141, 0.093, 0, d * 0.69);
       f.rock(edge, d * 0.217, 1.071, 0.259, 0.034, 0.035, 0.022);
       const flap = new Form();
-      flap.face(cloth, [
-        [d * 0.014, 1.04, 0.252],
-        [d * 0.15, 1.04, 0.245],
-        [d * 0.206, 0.691, 0.304],
-        [d * 0.03, 0.58, 0.336],
-      ]);
-      flap.beam(edge, [d * 0.03, 0.59, 0.338], [d * 0.146, 0.668, 0.319], 0.026);
-      if (hero) {
+      if (!hero) Art.panoply.tasset(flap, p, d);
+      else {
+        flap.face(cloth, [
+          [d * 0.014, 1.04, 0.252],
+          [d * 0.15, 1.04, 0.245],
+          [d * 0.206, 0.691, 0.304],
+          [d * 0.03, 0.58, 0.336],
+        ]);
+        flap.beam(edge, [d * 0.03, 0.59, 0.338], [d * 0.146, 0.668, 0.319], 0.026);
         const a = d;
         flap.beam(edge, [a * 0.034, 1.032, 0.256], [a * 0.045, 0.632, 0.336], 0.012);
         flap.beam(edge, [a * 0.128, 1.032, 0.25], [a * 0.187, 0.702, 0.31], 0.012);
@@ -1578,7 +1458,11 @@ Art.warrior = (() => {
       );
       for (const d of [-1, 1]) f.rock(edge, d * 0.293, 1.754, 0.151, 0.127, 0.132, 0.068);
     }
-    if (!hero) regalia(f, p, gown);
+    if (!hero) {
+      regalia(f, p, gown);
+      Art.panoply.harness(f, p, gown);
+      Art.panoply.mantle(f, p);
+    }
     if (mage) f.group.userData.hem = suspended(f.group, gown, 0, 1.12, 0);
     return f.bake();
   }
@@ -1724,6 +1608,7 @@ Art.warrior = (() => {
       }
       return plate.bake();
     }
+    if (!hero) Art.panoply.sabatons(foot, boot, f, p, d);
     const thigh = f.bake(),
       shin = boot.bake();
     thigh.position.set(d * 0.169, 1.097, 0);
@@ -2056,9 +1941,10 @@ Art.warrior = (() => {
       const spur = d * 0.083;
       fore.rock(palm.edge, spur, -0.199, 0, 0.133, 0.16, 0.111);
     }
+    if (!hero) Art.panoply.arms(f, fore, p, d);
     const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
     if (mage) {
-      if (d < 0) staff(item, p);
+      if (d < 0) Art.armaments.staff(item, p);
       else {
         item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
         item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
@@ -2083,9 +1969,7 @@ Art.warrior = (() => {
     } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
       // The keeper carries the weapon shown on the seal.
     } else if (hasShield) shield(item, p);
-    else if (!hero && zone === 0) axe(item, p);
-    else if (zone === 1) (boss ? hammer : cleaver)(item, p);
-    else blade(item, p);
+    else Art.armaments.weapon(item, p);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
     if (hasShield && held.device) Art.emblems.relief(item, held);
     if (hero && held.soul) Art.attire.bindSeal(item, held, hasShield);
