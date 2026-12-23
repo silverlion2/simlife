@@ -245,7 +245,16 @@ Art.longarms = (() => {
       tail.rotation.set(pi / 2 + 0.157 * Math.cos(a), -0.164 * Math.sin(a), j * 2);
     }
     brooch(f, edge, gem, 0, 0.007, -0.124, 0.067);
-    const q = mount(torso, f, -0.014, 1.509, -0.429);
+    // Harness tabs tie the tube to the gorget and rear belt. Use
+    // the same local anchors as the cloth constraint beneath the tube.
+    for (const d of both) {
+      const y = d > 0 ? 0.304 : -0.346;
+      f.box(Art.hide(0x41251e), 0, y, 0.144, 0.121, 0.084, 0.152);
+      f.box(edge, 0, y, 0.18, 0.14, 0.102, 0.032);
+      f.hoop(edge, 0, y, 0, d > 0 ? 0.163 : 0.13, 0.008, pi * 0.5, 0, 0, 14);
+      for (const x of [-0.113, 0.113]) f.rock(edge, x, y, -0.073, 0.024, 0.027, 0.024);
+    }
+    const q = mount(torso, f, -0.014, 1.509, -0.558);
     q.rotation.set(-0.078, 0, 0.822);
     return q;
   }

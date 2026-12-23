@@ -132,7 +132,7 @@ Art.warrior = (() => {
     return map;
   }
   Art.mantle = mantle;
-  function mantle(cloth, border, ice, royal, cut = 0, soul = 0) {
+  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
@@ -144,6 +144,7 @@ Art.warrior = (() => {
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
+    m.userData.harness = harness;
     m.userData.fly = (t, run, wind) => {
       const width = royal ? (cut === 2 ? 0.687 : 0.58) : 0.45;
       for (let j = 0; j <= h; j++) {
@@ -160,23 +161,42 @@ Art.warrior = (() => {
               : cut === 2
                 ? 0.112 + 0.141 * (i % 3 === 0 ? 0 : 1) + 0.076 * edge
                 : 0;
+          const shoulder = Math.max(0, 1 - 2 * d),
+            shell = Math.min(1, 6 * d);
+          const collarY = 1.752 - d * (1.412 - 0.17 * edge - 0.14 * amt * edge);
+          const collarZ = -0.283 - 0.078 * shell + 0.132 * edge * edge + shell * fold * 0.273;
+          const fullness = harness ? Math.min(1, Math.max(0, (d - 0.392) * 3.486)) : 1 - shoulder * shoulder;
+          const looseZ =
+            -0.218 -
+            0.11 * Math.sin(pi * d) -
+            d * (0.422 + travel) +
+            fold +
+            (0.06 + 0.06 * amt) * edge * edge;
           a.setXYZ(
             i + j * (w + 1),
             k * width * (0.55 + 0.53 * Math.sqrt(d)) + 0.09 * amt * Math.sin(3 * t - 2 * d),
-            1.8 - d * (1.46 - 0.17 * edge - 0.14 * amt * edge) + amount(t, k, amt, travel) + amt * trim,
-            -0.19 - 0.11 * Math.sin(pi * d) - d * (0.44 + travel) + fold + (0.06 + 0.06 * amt) * edge * edge,
+            collarY + fullness * amount(t, k, amt, travel) + amt * trim,
+            collarZ + (looseZ - collarZ) * fullness,
           );
         }
       }
       a.needsUpdate = true;
-      geometry.computeVertexNormals();
+      if (!m.userData.inertia) geometry.computeVertexNormals();
     };
     function amount(t, k, d, v) {
       return d * (v * 0.55 + Math.sin(k * 5 + 4 * t) * (0.025 + v * 0.09));
     }
     const corner = new T.Vector3(),
       inverse = new T.Matrix4();
-    m.userData.drape = (floor, relax, scale) => {
+    m.userData.drape = (floor, relax, scale, fall = 1) => {
+      const f = m.userData.inertia;
+      if (f && m.userData.worn) {
+        // Start the fall in the last live fold. Ease into the resting
+        // silhouette as the shoulders and arms meet the ground.
+        const u = Math.min(1, Math.max(0, fall / 0.379));
+        const carry = 1 - u * u * (3 - 2 * u);
+        for (let i = f.first; i < a.array.length; i++) a.array[i] += (f.points[i] - a.array[i]) * carry;
+      }
       inverse.copy(m.matrixWorld).invert();
       for (let i = 0; i < a.count; i++) {
         corner.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
@@ -2311,8 +2331,12 @@ Art.warrior = (() => {
       hero || boss,
       kit?.[8].skin,
       kit?.[8].soul,
+      kit?.[0].skin === 3,
     );
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
+    const settleCloth = studio
+      ? null
+      : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0]);
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     const shade = Art.shadow(1.98, 1.41, 0.86);
@@ -2492,6 +2516,7 @@ Art.warrior = (() => {
       if (!hero) Art.plates.pose(actor, unit);
       if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
       updateMesh();
+      settleCloth?.(unit, t);
     };
     return actor;
   };

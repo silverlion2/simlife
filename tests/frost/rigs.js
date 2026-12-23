@@ -865,6 +865,76 @@ async function render() {
       Art.contours.actor(() => Art.hollow(i)),
       "guard " + i,
     );
+  function testDrape() {
+    const hit = strike(1, 1.46).hit;
+    for (const id of [0, 1, 2, 3, 4, 5]) {
+      const kit = Frost.initial(100).equip;
+      kit[0] = FrostArsenal.styled(kit[0], id, 1);
+      kit[8] = FrostArsenal.styled(kit[8], id % 3, id);
+      const m =
+        id === 5
+          ? Art.hollow(5)
+          : id === 4
+            ? Art.hollow(3)
+            : id === 2
+              ? Art.warrior(0, 0)
+              : Art.warrior(-1, -1, kit);
+      let cape;
+      m.traverse((o) => {
+        if (o.userData.inertia) cape = o;
+      });
+      ensure(cape, "missing simulated cloth " + id);
+      const f = cape.userData.inertia;
+      ensure(!!f.yoke === (id === 3), "arrow harness not matched to loadout");
+      let z = 0;
+      const p = cape.geometry.attributes.position.array;
+      for (let n = 0; n < 122; n++) {
+        const dash = n >= 42 && n < 53,
+          run = n > 4 && n < 42;
+        z += dash ? 0.344 : run ? 0.094 : 0;
+        const u = {
+          ...unit,
+          z,
+          walk: run ? n * 0.1875 : 0,
+          dash: dash ? 0.14 : 0,
+          angle: n < 24 ? 0 : n < 59 ? 0.087 * (n - 24) : 1.6,
+          swing: n >= 53 && n < 72 ? (72 - n) / 62 : 0,
+          combo: 2,
+          reaction: n > 82 ? { span: 0.625, life: (122 - n) / 64, hit } : null,
+        };
+        const t = n / 64;
+        m.userData.pose(u, t);
+        for (let i = f.first; i < p.length; i += 3) {
+          const j = i - f.first;
+          const d = Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2]);
+          ensure(d < f.stop[i / 3] * 1.045, "cloth overstretched on turn or recoil " + id);
+          point.fromArray(p, i).applyMatrix4(cape.matrixWorld);
+          ensure(point.y > 0.019, "cloth under floor " + id);
+        }
+        if (n === 86) {
+          const held = p.slice();
+          m.userData.pose(u, t);
+          ensure(
+            p.every((v, k) => v === held[k]),
+            "hit stop advanced the cloth " + id,
+          );
+        }
+      }
+      const before = p.slice();
+      for (const fall of [0.0001, 0.12, 0.293, 0.42, 0.531, 0.624]) {
+        m.userData.pose({ ...unit, hp: 0, z, fall, angle: 1.6 }, 122 / 64 + fall);
+        ensure(p.every(Number.isFinite), "non-finite fallen cloth");
+        if (fall < 0.001)
+          ensure(
+            p.every((v, k) => k < f.first || Math.abs(v - before[k]) < 0.02),
+            "cloth snapped on death " + id,
+          );
+      }
+      Art.release(m);
+    }
+    totals.cloth = 6;
+  }
+  testDrape();
   function checkDepth() {
     const g = new Frost.World(
       Frost.initial(7),

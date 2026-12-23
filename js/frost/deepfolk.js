@@ -284,6 +284,7 @@ Art.deepfolk = (() => {
     });
     const lift = new T.Vector3(),
       inverse = new T.Quaternion();
+    const settleCloth = studio ? null : Art.drape.bind(parts.cape, legs, arms, boss ? 1.156 : 0.926);
     const soles = legs.map(({ ankle }) =>
       actor.userData.hitSurface.parts.filter(({ joint }) => joint === ankle),
     );
@@ -380,6 +381,7 @@ Art.deepfolk = (() => {
         parts.ground?.(u, motion);
       }
       rig();
+      settleCloth?.(u, t);
     };
     return actor;
   }

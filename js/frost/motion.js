@@ -343,7 +343,7 @@ Art.motion = (() => {
     shade.rotation.z = fall * Math.atan2(tilt, alongFall);
     shade.scale.set(1 + 0.389 * fall, 1 + 0.51 * collapse + 1.31 * fall * (1 - brace), 1);
     shade.material.opacity = (0.74 - 0.42 * (u.height || 0)) * (1 - sink);
-    cape?.userData.drape((0.019 - lower) * scale, relax, scale);
+    cape?.userData.drape((0.019 - lower) * scale, relax, scale, u.fall);
   }
   const { Vector3, Quaternion } = Art.T;
   const up = new Vector3(0, 1, 0),

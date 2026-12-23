@@ -227,3 +227,6 @@
 ### 渲染分层和切换
 - `npm run test:frost:rigs` also checks thirteen live fallback meshes. Assert finite indices, shared pose attributes, identical hit faces and distances, restoration of full detail and successful return to live geometry. Turn the camera against the street batches, restore, then compare every original material and index. The portable underport run enters F2 and F3 at the lift and restores the map.
 - For frame timing record GPU or software backend, world state, dimensions, camera motion and draw submissions separately. A fixed scene does not measure sustained orbit throughput. Avoid concurrent render jobs when comparing frame rates.
+
+### 披风
+- `tests/frost/fabric.test.js` 验证弯折方向、回落、领口固定、受击、停顿、变帧长、碰撞和应变上限。 `tests/frost/rigs.js` 驱动六套骨架与装备经过冲刺、急转、攻击、受击、死亡，检查箭筒背带、离地间隙、布面拉伸、停帧及倒地衔接。

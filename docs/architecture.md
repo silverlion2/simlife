@@ -290,3 +290,7 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 - `contours.js` records parameter grids on round ornaments during live rig construction. The smaller index buffer only affects rendering on the CPU fallback. Exact picking, triangle attachment, joint transforms and the paused photo use the original geometry. The two geometries share dynamic position, normal and dye attributes. Both buffers are disposed with the actor.
 - `depthpass.js` keeps the district in broad material batches while filtering blocks against the follow camera. Use conservative bounds over every assigned vertex, including long roof ridges. Restore the complete index before shadows, photos and panorama updates. The software follow camera composites an independent street pass with depth and leaves characters, interactables, indicators and combat FX in the primary framebuffer. The cache is short lived and keyed by view-projection and dimensions. Preserve the regular depth-tested renderer on hardware and the fine preset.
 - The reusable studio context identifies software WebGL before the initial canvas attributes are fixed. Full MSAA is retained on hardware and in the studio. The game context's MSAA flag only changes when the game restarts. The detail switch immediately changes material, geometry and framebuffer budgets.
+
+### 披风约束
+- `FrostFabric` 将每个披风裁片的经、纬、剪切和弯曲约束预计算为定长数组。每一步先将惯性与速度变换到新躯干坐标系，再投影长度、法向、胶囊、护胸、箭筒和地面。基准来自实际缝合的三种裁片。受击只施加一次冲量。静态陈列由同一个裁片生成。
+- `Art.drape` 读取摆姿结束后的大腿、小腿、上臂与前臂关节，在躯干坐标系插值移动和转向。长时间间隔、重新入场和瞬移会清空历史。死亡时使用落地接触解算器，避免恢复默认站姿。披风不参与伤害判定。
