@@ -146,3 +146,29 @@ test("a photograph finds a clear flank without issuing a camera or unit order", 
   h.z = e.z - 1.6;
   assert.deepEqual(C.portrait(g, e, 0, 4, 1.28), { yaw: 0, pitch: 0.205 });
 });
+
+test("the camera clears a low reliquary without redirecting attacks, changing orbit or flipping shoulders", () => {
+  const g = new F.World(F.initial(12));
+  const D = require("../../js/frost/delve");
+  D.camp(g);
+  const m = C.state(),
+    p = g.delve.map.rooms.find((r) => r.kind === "vault").fixture;
+  g.enemies = [];
+  Object.assign(g.h, { x: p.x + 0.53, z: p.z + 2.1, angle: 1.074 });
+  C.track(g, m, 0.1);
+  assert(m.shoulder < -0.82);
+  let cam = C.pose(m, g.h);
+  assert(cam.x < g.h.x - 2 && cam.y > 5.2);
+  assert(Math.abs(Math.atan2(cam.x - cam.tx, cam.z - cam.tz) - m.azimuth) < 1e-7);
+  g.h.x = p.x - 0.439;
+  C.track(g, m, 1);
+  assert(m.shoulder < -0.82 && g.h.angle === 1.074 && !m.follow);
+  g.enemies = [{ x: p.x - 2, z: p.z + 2, hp: 7, kind: 0 }];
+  C.track(g, m, 1);
+  assert(m.follow === g.enemies[0] && Math.abs(m.shoulder) < 0.01);
+  g.enemies = [];
+  C.orbit(m, 22, -10);
+  const yaw = m.yaw;
+  C.track(g, m, 1);
+  assert(m.yaw === yaw && Math.abs(m.shoulder) < 0.001);
+});

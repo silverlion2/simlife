@@ -403,8 +403,8 @@ const FrostView = (() => {
       });
       this.scene.add(this.hero);
       this.hero.userData.pose(this.game.h, this.t);
-      if (this.game.zone >= 3) {
-        // Draw a sparse silhouette only where the dragon has already filled
+      if (this.game.zone >= 3 || this.game.delve) {
+        // Draw a sparse silhouette only where an obstruction already filled
         // the depth buffer. Visible fragments are painted by the knight last.
         this.hero.traverse((o) => {
           if (o.isGroup) o.renderOrder = 3;
@@ -1813,8 +1813,8 @@ const FrostView = (() => {
       this.ring.position.set(h.x, 0.049, h.z);
       const shield = h.ward > 0;
       this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
-      this.ring.material.depthTest = g.zone < 3;
-      this.ring.renderOrder = g.zone >= 3 ? 6 : 0;
+      this.ring.material.depthTest = g.zone < 3 && !g.delve;
+      this.ring.renderOrder = g.zone >= 3 || g.delve ? 6 : 0;
       if (g.zone >= 3) {
         const boss = g.siege || g.wreck ? g.enemies.find((e) => e.kind === 2) : g.enemies[0];
         this.silhouette.visible =

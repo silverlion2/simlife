@@ -90,6 +90,25 @@ const FrostCatacomb = (() => {
   ];
   const tags = ["升降井", "深庭", "引水闸", "囚车", "行商", "泉眼", "誓灯", "税库", "手记", "碑阵", "巡守"];
   const label = (kind) => tags[themes.indexOf(kind)];
+  // Counter and lectern footprints leave the approach at (0,0)
+  // reachable. The station can be used from the apron or either end.
+  // [half width in cells, depth behind the apron, height, contact]
+  const fixtures = {
+    sluice: [0, 1, 2.624, "bronze"],
+    prison: [1, 2, 2.878, "plate"],
+    trade: [1, 2, 2.813, "wood"],
+    font: [0, 1, 1.534, "stone"],
+    offering: [0, 1, 2.036, "bronze"],
+    vault: [0, 1, 1.148, "bronze"],
+    memoir: [0, 1, 1.368, "wood"],
+  };
+  function furnishing(s, id) {
+    if (s.blocks[id] !== 2) return null;
+    const room = s.rooms[s.owners[id]],
+      fixed = fixtures[room.kind];
+    if (!fixed) return null;
+    return { height: fixed[2], material: fixed[3], room: room.id };
+  }
   function network(s, rng) {
     const open = [],
       spare = [],
@@ -140,6 +159,7 @@ const FrostCatacomb = (() => {
         form,
         kind,
         links: /** @type {number[]} */ ([]),
+        fixture: /** @type {{x:number,z:number,base:number}|null} */ (null),
         known: id === dock,
         visited: id === dock,
       };
@@ -261,6 +281,14 @@ const FrostCatacomb = (() => {
           s.columns.push({ id: key, kind, ...point(key) });
           s.blocks[key] = 1;
         }
+    }
+    for (const q of rooms) {
+      const fixed = fixtures[q.kind];
+      if (!fixed) continue;
+      const [w, offset] = fixed;
+      const base = hash(q.cx, q.cz - offset);
+      for (let j = -w; j <= w; j++) s.blocks[base + j] = 2;
+      q.fixture = { ...point(base), base };
     }
     reveal(s, rooms[dock]);
     return s;
@@ -510,6 +538,7 @@ const FrostCatacomb = (() => {
     world,
     tiles,
     directions,
+    furnishing,
     dock,
     keep,
     axis,

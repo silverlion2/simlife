@@ -413,6 +413,127 @@ async function render() {
     ensure(level > 0.0001 && level < 0.7, "no audible release");
   }
   await checkUnderportSound();
+  // Articulated map objects have the same lifetime as their district.
+  // Verify visual interaction and surface attachment with real geometry.
+  function checkStreets() {
+    const C = FrostCatacomb;
+    const g = new Frost.World(
+      Frost.initial(1),
+      () => {},
+      () => 0.6,
+    );
+    FrostDelve.camp(g);
+    const d = g.delve,
+      map = d.map;
+    const deck = Art.tribute(g);
+    const v = {
+      game: g,
+      monuments: deck,
+      impactId: 0,
+      fx: [],
+      quality: "fine",
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick });
+        scene.add(o);
+      },
+    };
+    const { locations, advance, bump, fixture } = deck.userData;
+    let time = 1;
+    const tick = (at, dt = 0.077) => {
+      advance((time += dt), at, null);
+      deck.updateMatrixWorld(true);
+      deck.traverseVisible((o) =>
+        ensure(o.matrixWorld.elements.every(Number.isFinite), "invalid street actor"),
+      );
+    };
+    const site = (kind) => locations.get(d.stations.find((u) => u.kind === kind).id);
+    scene.add(deck);
+    const wheel = site("sluice").root.getObjectByName("wheel");
+    const cases = [
+      ["trade", 0.704],
+      ["memoir", 1.034],
+      ["prison", 1.354],
+      ["font", 0.113],
+      ["vault", 0.773],
+      ["sluice", 1.394],
+    ];
+    for (const [kind, height] of cases) {
+      const q = site(kind);
+      tick(q.site);
+      const block = FrostPhysics.obstacle(g, q.site, q.p);
+      ensure(block && Math.abs(block.z - q.p.z - 0.758) < 0.004, "collision plane " + kind);
+      const p = {
+        ...block,
+        y: height,
+        angle: 0,
+        force: 0.906,
+        block: true,
+        point: { arm: 3, normal: Math.PI },
+      };
+      ensure(fixture(p) === q.root, "stale furniture lookup " + kind);
+      const hit = FrostFX.surface.fixture(v, p);
+      ensure(hit.facet && Math.abs(hit.z - q.p.z) < 1.035, "detached fixture " + kind);
+      bump(p, time);
+      tick(q.site, 0.054);
+      ensure(q.power > 0.8, "no impulse " + kind);
+      if (kind === "sluice") ensure(wheel.rotation.z > 0.06, "wheel impulse lost");
+    }
+    ensure(v.fx.length >= 2, "arrows missing on both oak furnishings");
+    for (const fx of v.fx) {
+      fx.tick(0.14);
+      Art.release(fx.o);
+    }
+    const prisoner = site("prison"),
+      human = prisoner.root.getObjectByName("prisoner"),
+      gate = prisoner.root.getObjectByName("cage");
+    prisoner.site.done = true;
+    tick(prisoner.site);
+    tick(prisoner.site, 1.174);
+    ensure(
+      gate.rotation.y < -1.8 && human.visible && human.position.z > 0.813,
+      "prisoner exited through a closed door",
+    );
+    tick(prisoner.site, 1.1);
+    ensure(!human.visible && prisoner.root.visible, "lost jail cover");
+    const vault = site("vault"),
+      lid = vault.root.getObjectByName("lid");
+    ensure(Math.abs(lid.rotation.x) < 0.4, "vault opened early");
+    vault.site.ambush = true;
+    tick(vault.site);
+    tick(vault.site, 0.673);
+    ensure(lid.rotation.x < -1.6, "ambush did not open vault");
+    const book = site("memoir"),
+      glyph = site("sanctum");
+    book.site.done = true;
+    d.codeAt = 3;
+    glyph.site.done = true;
+    const sluice = site("sluice");
+    sluice.site.done = true;
+    const port = locations.get(-1),
+      hatch = port.root.getObjectByName("portcullis");
+    tick(port.site);
+    ensure(hatch.visible && fixture(port.p) === port.root, "unopened gate");
+    d.sluices = 2;
+    C.unlock(map);
+    const dock = map.rooms[C.dock];
+    tick(dock);
+    ensure(!port.root.visible, "distant gate not culled");
+    tick(port.site, 2.232);
+    ensure(!hatch.visible && fixture(port.p) == null, "gate opened only on screen");
+    tick(sluice.site);
+    ensure(wheel.rotation.z > 6.17, "sluice stayed closed");
+    tick(book.site);
+    ensure(book.root.getObjectByName("diary").scale.x <= 0.002, "collected book still glowing");
+    tick(glyph.site);
+    for (let i = 0; i < 3; i++)
+      ensure(glyph.root.getObjectByName("glyph-" + i).scale.x < 0.01, "puzzle seal survived");
+    Art.release(deck);
+    const copy = Art.tribute(g);
+    copy.userData.advance(0, port.p, null);
+    ensure(!copy.getObjectByName("portcullis").visible, "returning from photo mode reset gate");
+    Art.release(copy);
+  }
+  checkStreets();
   // Strike the same guard with every weapon. Query the posed triangles
   // and bone transforms rather than judging a spark against a 2D bounding box.
   function contactPass(id, fracture) {

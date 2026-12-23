@@ -219,10 +219,16 @@ const FrostDelve = (() => {
     for (const [i, id] of list.entries()) {
       const elite = !i && id < 3 && (k === "watch" || k === "sluice" || ambush) ? 1 + rng(3) : 0;
       const radius = id >= 3 ? 0 : i === 0 ? 2.45 : 3.877;
-      const a = offset + i * 2.39996;
-      const x = u.x + Math.cos(a) * radius,
-        z = u.z + Math.sin(a) * radius;
-      u.pack.push(H.unit(d, r, id, x, z, i, elite));
+      // Rotate an obstructed spawn to the next clear patch on the
+      // same circle. Preserve the loot stream and actual patrol home.
+      for (let attempt = 0; attempt < 32; attempt++) {
+        const a = offset + i * 2.39996 + (attempt * Math.PI) / 16;
+        const x = u.x + Math.cos(a) * radius,
+          z = u.z + Math.sin(a) * radius;
+        if (!C.inside(d.map, x, z, 0.497) || u.pack.some((p) => dist(p, { x, z }) < 1.41)) continue;
+        u.pack.push(H.unit(d, r, id, x, z, i, elite));
+        break;
+      }
     }
   }
   const alive = (u) => u.pack.some((e) => e.hp > 0);

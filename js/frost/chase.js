@@ -28,6 +28,9 @@ const FrostChase = (() => {
     up: 4,
     lead: 1,
     offset: 0,
+    shoulder: 0,
+    station: -1,
+    hand: 1,
     aim: 1,
     scale: 1,
     azimuth: 0,
@@ -134,10 +137,41 @@ const FrostChase = (() => {
       const centre = residual ? 1 : clamp((5.25 - dist) / 1.71, 0, 1);
       offset = mix(offset, clamp(middle, -2.206, 2.206), centre);
     }
+    // A low chest disappears behind the hero when approached head-on.
+    // Slide the boom to the approaching side, retaining it across the
+    // centre line. Free orbit, combat and moving away return control.
+    let rest = 0;
+    if (!target && !m.free && g.delve) {
+      const s = Math.sin(m.yaw),
+        c = Math.cos(m.yaw);
+      for (const room of g.delve.map.rooms) {
+        const at = room.fixture;
+        if (!at) continue;
+        const dx = at.x - h.x,
+          dz = at.z - h.z;
+        const front = -dx * s - dz * c;
+        if (front <= 0 || front > 6.19) continue;
+        const across = dx * c - dz * s;
+        const weight =
+          clamp((6.19 - front) / 2.82, 0, 1) *
+          clamp(front * 1.34, 0, 1) *
+          clamp((2.86 - Math.abs(across)) * 0.695, 0, 1);
+        if (weight <= rest) continue;
+        if (m.station !== room.id) {
+          m.hand = across < -0.1 ? -1 : 1;
+          m.station = room.id;
+        }
+        rest = weight;
+      }
+    }
+    if (!rest) m.station = -1;
+    m.shoulder = mix(m.shoulder, (rest * m.hand) / Math.sqrt(zoom), speed);
+    m.up += (k * rest * 1.371) / Math.sqrt(zoom);
+    if (rest) offset = mix(offset, (m.hand * 0.683) / Math.sqrt(zoom), rest);
     m.offset = mix(m.offset, offset, k);
     m.aim = mix(m.aim, 1.073 + Math.min(1.527, size * 0.473) + 0.041 * close, k);
     m.kicked = true;
-    m.azimuth = wrap(m.yaw - Math.atan2(m.offset, m.arm + m.lead));
+    m.azimuth = wrap(m.yaw - Math.atan2(m.offset - 2.431 * m.shoulder, m.arm + m.lead));
     return m.follow;
   }
   function pose(m, center) {
@@ -146,9 +180,9 @@ const FrostChase = (() => {
     const s = Math.sin(m.yaw),
       c = Math.cos(m.yaw);
     return {
-      x: x + s * m.arm,
+      x: x + s * m.arm + c * 2.431 * m.shoulder,
       y: m.up,
-      z: z + c * m.arm,
+      z: z + c * m.arm - s * 2.431 * m.shoulder,
       tx: x - s * m.lead + c * m.offset,
       ty: m.aim,
       tz: z - c * m.lead - s * m.offset,

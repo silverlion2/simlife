@@ -89,3 +89,23 @@ test("charting is local, seeded and stable and does not reveal the far side of a
   assert(!C.inside(s, 100, -100));
   assert.deepEqual(C.path(s, south, { x: NaN, z: 44 }), []);
 });
+
+test("every furnished station has a clear apron and every obstacle belongs to one station", () => {
+  for (let seed = 0; seed < 213; seed++) {
+    const m = C.make(seed % 3, Math.imul(seed, 2654435761) >>> 0);
+    let total = 0;
+    for (const room of m.rooms) {
+      if (!room.fixture) continue;
+      const { base, x, z } = room.fixture;
+      assert.equal(C.index(x, z), base);
+      assert.equal(C.furnishing(m, base).room, room.id);
+      assert(!C.inside(m, x, z));
+      assert(C.inside(m, room.x, room.z, 0.652));
+      const size = ["trade", "prison"].includes(room.kind) ? 3 : 1;
+      total += size;
+      for (let i = 0; i < size; i++) assert.equal(C.furnishing(m, base + i - (size - 1) / 2).room, room.id);
+    }
+    assert.equal(total, 13);
+    assert.equal(m.blocks.filter((n) => n === 2).length, total);
+  }
+});

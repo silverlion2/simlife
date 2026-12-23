@@ -295,3 +295,64 @@ test("lethal force moves only a visual remnant, loses lift to gravity, and brace
     assert.equal(P.fall(g, { ...e, kind: 2 }), null);
   }
 });
+
+test("a grazing missile and a glancing shoulder pick the same fixture face and material", () => {
+  const { g, h, e, hits } = setup();
+  g.home();
+  assert(D.camp(g));
+  const map = g.delve.map;
+  g.enemies = [e];
+  for (const [kind, expected] of Object.entries({
+    trade: "wood",
+    prison: "plate",
+    vault: "bronze",
+    font: "stone",
+    sluice: "bronze",
+    offering: "bronze",
+    memoir: "wood",
+  })) {
+    const q = map.rooms.find((r) => r.kind === kind).fixture;
+    const start = { x: q.x, z: q.z + 1.681 };
+    const end = { x: q.x, z: q.z + 0.824 };
+    // Neither endpoint enters the furnishing.
+    assert(C.inside(map, end.x, end.z, 0));
+    assert.equal(P.obstacle(g, start, end, 0.057), null);
+    const contact = P.obstacle(g, start, end, 0.071);
+    assert.equal(contact.material, expected);
+    close(contact.z, q.z + 0.758);
+    assert.equal(C.index(contact.x, contact.z), q.base);
+    Object.assign(h, { x: q.x, z: q.z + 4.231 });
+    Object.assign(e, start, { awake: true, stun: 0 });
+    P.clear(e);
+    const n = hits().length;
+    e.knockZ = -29;
+    e.knockX = 5;
+    P.advance(g, 0.052);
+    assert.equal(hits().length, n + 1);
+    const p = hits().at(-1);
+    assert.equal(p.material, expected);
+    close(p.z, q.z + 0.758);
+    assert(e.z >= q.z + 0.76 + P.profile(g, e)[0] * 0.873);
+    assert(e.x > q.x + 0.081 && e.knockX > 0 && e.knockZ > 0);
+    assert(e.stun > 0 && C.inside(map, e.x, e.z));
+  }
+});
+test("swept contacts respect both edges of the portcullis until unlock, never sparking on empty canal cells", () => {
+  const { g } = setup();
+  g.home();
+  D.camp(g);
+  const map = g.delve.map;
+  for (const [i, id] of map.door.entries()) {
+    const q = C.point(id);
+    const edge = { x: q.x + 0.738 * (i - 1), z: q.z + 1.577 };
+    assert.equal(P.obstacle(g, edge, { ...edge, z: q.z + 0.763 }).material, "bronze");
+  }
+  C.unlock(map);
+  for (const id of map.door) {
+    const q = C.point(id);
+    assert.equal(P.obstacle(g, { x: q.x, z: q.z + 1.572 }, q), null);
+  }
+  const index = map.tiles.findIndex((v, i) => v && !map.blocks[i] && !map.tiles[i - 1]);
+  assert(index > 0);
+  assert.equal(P.obstacle(g, C.point(index), C.point(index - 1)), null);
+});

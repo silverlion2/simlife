@@ -267,17 +267,18 @@ const FrostPhysics = (() => {
     } else {
       const map = g.delve.map;
       const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
-      const steps = max(1, Math.ceil(size / 0.173));
-      for (let i = 0; i <= steps; i++) {
-        const x = a.x + (i * dx) / steps,
-          z = a.z + (i * dz) / steps;
-        // Railings on channel edges are too low for a weapon clang.
-        // A solid cell predicts a hit on a pillar, stack or gate.
-        const id = cells.index(x, z);
-        if (!map.blocks[id]) continue;
-        const gate = map.blocks[id] === 3;
-        return { x, z, height: gate ? 4.18 : 2.47, material: gate ? "bronze" : hardSurface(g, x, z) };
-      }
+      // Resolve the *first* contact, including grazing hits where the
+      // missile's centre never enters the solid cell. The normal points
+      // inward. A tiny inset keeps material queries stable on grid seams.
+      const contact = cells.sweep(map, a, Math.atan2(dx, dz), hypot(dx, dz), max(0.001, pad));
+      if (!contact || !map.blocks[contact.id]) return null;
+      const { id, nx, nz } = contact;
+      const x = contact.x + 0.002 * nx,
+        z = contact.z + 0.002 * nz;
+      const fitting = cells.furnishing(map, id);
+      if (fitting) return { x, z, height: fitting.height, material: fitting.material };
+      const gate = map.blocks[id] === 3;
+      return { x, z, height: gate ? 4.18 : 2.47, material: gate ? "bronze" : hardSurface(g, x, z) };
     }
     return null;
   }
@@ -323,7 +324,10 @@ const FrostPhysics = (() => {
     if (training(g)) return drills(x, z, 0.492)?.material || "stone";
     if (g.delve) {
       const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
-      if (g.delve.map.blocks[cells.index(x, z)] === 3) return "bronze";
+      const key = cells.index(x, z);
+      if (g.delve.map.blocks[key] === 3) return "bronze";
+      const fitting = cells.furnishing(g.delve.map, key);
+      if (fitting) return fitting.material;
       for (const b of g.delve.map.columns) {
         if (abs(x - b.x) < 1.064 && abs(z - b.z) < 1.064) return b.kind === 2 ? "wood" : "stone";
       }
@@ -393,6 +397,21 @@ const FrostPhysics = (() => {
     }
     return true;
   }
+  // Resolve the initial oblique contact at body width. Carry only the
+  // tangential component over the remainder of this frame, then let the
+  // normal impulse separate the bodies on the next step.
+  function glancing(g, e, vx, vz, factor, nx, nz, px, pz) {
+    const normal = vx * nx + vz * nz;
+    if (normal <= 0) return false;
+    const tx = vx - normal * nx,
+      tz = vz - normal * nz;
+    const [elastic, , friction] = surfaces[hardSurface(g, px, pz)];
+    const tangent = clamp(1 - friction * normal * 0.149, 0.516, 0.959);
+    e.knockX = (tx * tangent - nx * normal * elastic) * factor;
+    e.knockZ = (tz * tangent - nz * normal * elastic) * factor;
+    bump(g, e, px, pz, nx, nz, normal);
+    return true;
+  }
   function travel(g, e, dt) {
     const vx = e.knockX || 0,
       vz = e.knockZ || 0;
@@ -403,6 +422,22 @@ const FrostPhysics = (() => {
       z = e.z,
       dx = vx * length,
       dz = vz * length;
+    if (g.delve && length > 0) {
+      const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+      const distance = hypot(dx, dz);
+      const hit = C.sweep(g.delve.map, e, Math.atan2(dx, dz), distance, profile(g, e)[0] * 0.874);
+      if (hit && distance > 1e-9 && vx * hit.nx + vz * hit.nz > 0) {
+        const { nx, nz } = hit;
+        const ratio = min(1, hit.distance / distance);
+        g.moveBy(e, dx * ratio, dz * ratio);
+        if (glancing(g, e, vx, vz, factor, nx, nz, hit.x + 0.002 * nx, hit.z + 0.002 * nz)) {
+          const out = e.knockX * nx + e.knockZ * nz;
+          const tail = ((1 - ratio) * length) / max(0.001, factor);
+          g.moveBy(e, (e.knockX - out * nx) * tail, (e.knockZ - out * nz) * tail);
+          return;
+        }
+      }
+    }
     g.moveBy(e, dx, dz);
     let nx = x + dx - e.x,
       nz = z + dz - e.z;
@@ -417,19 +452,7 @@ const FrostPhysics = (() => {
       }
       nx /= gap;
       nz /= gap;
-      const normal = vx * nx + vz * nz;
-      if (normal > 0) {
-        const tx = vx - normal * nx,
-          tz = vz - normal * nz;
-        const px = e.x + nx * 0.287,
-          pz = e.z + nz * 0.287;
-        const [elastic, , friction] = surfaces[hardSurface(g, px, pz)];
-        const tangent = clamp(1 - friction * normal * 0.149, 0.516, 0.959);
-        e.knockX = (tx * tangent - nx * normal * elastic) * factor;
-        e.knockZ = (tz * tangent - nz * normal * elastic) * factor;
-        bump(g, e, px, pz, nx, nz, normal);
-        return;
-      }
+      if (glancing(g, e, vx, vz, factor, nx, nz, e.x + nx * 0.287, e.z + nz * 0.287)) return;
     }
     e.knockX = vx * factor;
     e.knockZ = vz * factor;

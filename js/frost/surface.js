@@ -243,14 +243,18 @@ FrostFX.surface = (() => {
   // Simulation sweeps the solid footprints. Locate the visible plank,
   // bevel or swinging gong inside that footprint before making a spark.
   function fixture(view, p) {
-    const court = view.monuments;
-    if (!p.block || !court || !FrostPhysics.training(view.game)) return p;
+    const court = view.game.delve ? view.monuments?.userData.fixture?.(p) : view.monuments;
+    if (!p.block || !court || (!view.game.delve && !FrostPhysics.training(view.game))) return p;
     court.updateWorldMatrix(true, true);
     cast.ray.direction.set(-sin(p.angle), 0, -cos(p.angle));
     cast.ray.origin.set(p.x, p.y, p.z).addScaledVector(cast.ray.direction, -0.421);
-    const hit = cast
-      .intersectObject(court, true)
-      .find((i) => i.object.userData.fixture?.material === p.material);
+    // Cast only against solids. Sprite.raycast needs a rendering camera
+    // and its billboard can never be the contact surface of a strike.
+    const solids = [];
+    court.traverseVisible((o) => {
+      if (o.isMesh && o.userData.fixture?.material === p.material) solids.push(o);
+    });
+    const [hit] = cast.intersectObjects(solids, false);
     if (!hit) return p;
     const { point, object } = hit;
     const q = p.point;

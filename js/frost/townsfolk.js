@@ -425,8 +425,8 @@ Art.neighbor = (() => {
     }
     return f;
   }
-  function torso(i) {
-    const [skin, hair, shine, coat, trim, lining, , , ,] = styles[i];
+  function torso(i, style = styles[i]) {
+    const [skin, hair, shine, coat, trim, lining] = style;
     const armor = i === 0 || i === 3;
     const f = new Form(),
       base = armor ? steel : i === 1 ? 0xd68e50 : coat;
@@ -740,8 +740,8 @@ Art.neighbor = (() => {
     }
     return f;
   }
-  function arm(i, d, parent) {
-    const [skin, , , coat, trim, lining] = styles[i],
+  function arm(i, d, parent, style = styles[i]) {
+    const [skin, , , coat, trim, lining] = style,
       guard = i === 0 || i === 3;
     const f = new Form(),
       lower = new Form();
@@ -865,20 +865,20 @@ Art.neighbor = (() => {
     const boot = mount(thigh, shin, 0, -0.39, 0);
     return { thigh, boot };
   }
-  function neighbor(i) {
+  function neighbor(i, style = styles[i]) {
     const g = new T.Group(),
       hips = new T.Group();
-    const body = mount(hips, torso(i)),
-      head = mount(body, face(i), 0, 1.543, 0);
-    const arms = both.map((d) => arm(i, d, body)),
+    const body = mount(hips, torso(i, style)),
+      head = mount(body, face(i, style), 0, 1.543, 0);
+    const arms = both.map((d) => arm(i, d, body, style)),
       legs = both.map((d) => leg(i, d, hips));
     const shadow = Art.shadow(1.164, 0.892, 0.922);
     g.add(hips, shadow);
-    const size = styles[i][7];
-    g.scale.set(size * styles[i][8], size, size);
+    const size = style[7];
+    g.scale.set(size * style[8], size, size);
     const skin = Art.articulate(g, false);
     g.userData.neighbor = i;
-    g.userData.stride = (time, phase, strength = 1, look = 0, greet = 0) => {
+    g.userData.stride = (time, phase, strength = 1, look = 0, greet = 0, rests = 0) => {
       const step = Math.sin(phase) * strength * (i === 1 ? 0.566 : 1);
       hips.position.y = (Math.abs(step) * 0.028 - 0.027) * strength + 0.013;
       body.rotation.y = -step * 0.122 + Math.sin(time * 0.81 + i) * 0.047;
@@ -902,6 +902,16 @@ Art.neighbor = (() => {
         arm.rotation.z = d * (0.061 + wave * 0.411);
         hand.rotation.x = carry ? 0.294 : -0.211 - wave * 1.489 - (i === 5 && j ? 0.515 : 0);
         hand.rotation.z = wave * Math.sin(7 * time) * 0.229;
+        if (rests) {
+          arm.rotation.x -= 0.318 * rests;
+          arm.rotation.z -= d * 0.338 * rests;
+          hand.rotation.x -= 0.737 * rests;
+          hand.rotation.z -= d * 0.279 * rests;
+        }
+      }
+      if (rests) {
+        head.rotation.x += 0.311 * rests;
+        body.rotation.x += 0.113 * rests;
       }
       skin();
     };
