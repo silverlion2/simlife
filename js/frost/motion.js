@@ -67,9 +67,19 @@ Art.motion = (() => {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
       const q = smooth((1 - u.wind.t / u.wind.max) * 1.41);
-      upper.rotation.y -= 0.576 * q;
-      upper.rotation.x -= 0.119 * q;
-      head.rotation.y += 0.42 * q;
+      const giant = u.wind.lord;
+      const yaw = giant ? [-0.662, 0.137, -0.416][u.wind.id] : -0.576;
+      upper.rotation.y += yaw * q;
+      upper.rotation.x += (giant ? [0.051, -0.192, 0.113][u.wind.id] : -0.119) * q;
+      head.rotation.y += (giant ? -yaw * 0.73 : 0.42) * q;
+      if (giant) {
+        const counter = [-0.073, -0.024, 0.132][u.wind.id] * q;
+        upper.rotation.z += counter;
+        head.rotation.z -= counter * 0.79;
+        head.rotation.x += q * (u.wind.id === 1 ? 0.148 : -0.047);
+        legs[0].thigh.rotation.z -= q * 0.117;
+        legs[1].thigh.rotation.z += q * 0.047;
+      }
       arms[0].upper.rotation.x -= q * 1.266;
       arms[0].upper.rotation.z -= q * 0.65;
       arms[0].lower.rotation.x -= q * 0.417;

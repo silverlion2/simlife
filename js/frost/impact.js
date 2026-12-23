@@ -115,9 +115,11 @@ const FrostImpact = (() => {
     // across the body so their own recoil cannot push the target out
     // of the next edge. The last pass carries the full outward shove.
     const returning = pass && !pass.last;
+    const heavyEdge = defender && source === "claw" && origin.striking?.load > 1;
     const special = pass
       ? !!pass.last
-      : star >= 0 ||
+      : heavyEdge ||
+        star >= 0 ||
         source === "art" ||
         source === "riposte" ||
         source === "salvo" ||
@@ -257,16 +259,18 @@ const FrostImpact = (() => {
     }
     return true;
   }
-  function prepare(g, e) {
+  function prepare(g, e, enraged = false) {
     e.opening = 0;
     e.turned = false;
     e.arcCast = null;
     e.wind =
-      e.kind !== 1
-        ? threat.start(g, e)
-        : e.squad
-          ? missiles.channel(g, e)
-          : { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 };
+      e.kind === 2 && g.zone >= 0 && g.zone < 3 && !g.delve && !g.wreck && !g.siege
+        ? threat.challenge(g, e, enraged)
+        : e.kind !== 1
+          ? threat.start(g, e)
+          : e.squad
+            ? missiles.channel(g, e)
+            : { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 };
     g.emit("readyStrike", e);
   }
   return { zones, schools, limit, typeFor, armour, blow, decay, step, prepare };

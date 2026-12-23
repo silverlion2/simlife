@@ -222,7 +222,7 @@ const FrostPhysics = (() => {
       q.drop = attack === 1;
       q.across = attack === 0;
       q.thrust = attack === 2;
-      q.speed *= [1.109, 1.458, 1.02][attack];
+      q.speed *= [1.109, 1.458, 1.02][attack] * (strike.load ?? 1);
       q.vertical = [-0.347, -1.588, 0.143][attack];
       q.push = attack === 0 ? strike.angle + 1.068 : strike.angle;
     }
@@ -233,7 +233,9 @@ const FrostPhysics = (() => {
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
       if (!p.defender) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
-        const drive = clamp(0.671 + q.speed + 0.018 * p.n, 0.69, 2.75) * (g.art?.guard > 0 ? 0.313 : 1);
+        const load = strike?.load ?? 1;
+        const braced = g.art?.guard > 0 || (load > 1 && g.art?.recoil > 0 && g.art.block?.boss);
+        const drive = clamp(0.671 + q.speed + 0.018 * p.n, 0.69, 2.75 * load) * (braced ? 0.313 : 1);
         e.knockX = sin(q.push) * drive;
         e.knockZ = cos(q.push) * drive;
       }

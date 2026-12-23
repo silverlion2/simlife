@@ -12,6 +12,106 @@ const FrostThreat = (() => {
     { name: "劈斩", width: 0.146, arc: 0, span: 0.147, duration: 0.425, opening: 0.776, arm: 2 },
     { name: "突刺", width: 0.046, arc: 0, span: 0.126, duration: 0.336, opening: 0.529, arm: 0 },
   ];
+  // A giant spells out one attack before it turns its feet. Widths
+  // describe the steel's rounded ends in metres. Range includes the
+  // final contact with a standing knight.
+  const lords = [
+    {
+      name: "棘冠横扫",
+      hint: "退到斧外或绕到背后",
+      width: 0.151,
+      arc: 1.168,
+      span: 0.313,
+      duration: 0.979,
+      opening: 0.918,
+      arm: 1,
+      range: 3.372,
+      damage: 24,
+      load: 1.45,
+      turn: 3.127,
+      recovery: 1.216,
+    },
+    {
+      name: "砧心落锤",
+      hint: "横移让锤砸地",
+      width: 0.248,
+      arc: 0,
+      span: 0.341,
+      duration: 1.147,
+      opening: 1.214,
+      arm: 2,
+      range: 3.567,
+      damage: 31,
+      load: 1.81,
+      turn: 2.513,
+      recovery: 1.381,
+    },
+    {
+      name: "霜脊贯刺",
+      hint: "向两侧让出剑线",
+      width: 0.108,
+      arc: 0,
+      span: 0.236,
+      duration: 0.846,
+      opening: 0.826,
+      arm: 0,
+      range: 4.076,
+      damage: 23,
+      load: 1.371,
+      turn: 3.635,
+      recovery: 1.083,
+    },
+  ];
+  // Armoured bosses may turn during the approach. The first commitment
+  // to an edge, its impact and the resulting opening all plant the feet.
+  // Spell casts have their own turn counter and keep their original order.
+  function face(e, zone, direction, dt, enraged) {
+    if (e.opening > 0 || e.swing > 0.038) return false;
+    const da = direction - e.angle;
+    const yaw = atan2(sin(da), cos(da));
+    const limit = lords[zone].turn * dt * (enraged ? 1.19 : 1);
+    const delta = clamp(yaw, -limit, limit);
+    e.angle += delta;
+    if (abs(yaw) - limit > 0.074) {
+      e.walk += abs(delta) * 1.53;
+      return false;
+    }
+    return true;
+  }
+  function challenge(g, e, enraged) {
+    const id = g.zone,
+      move = lords[id];
+    const speed = enraged ? 0.851 : 1;
+    const t = move.duration * speed;
+    const radius = P.profile(g, g.h)[0] + move.width;
+    return {
+      ranged: false,
+      lord: true,
+      id,
+      move,
+      angle: e.angle,
+      t,
+      max: t,
+      range: move.range,
+      radius,
+      length: move.range - radius,
+      span: move.span * speed,
+      recovery: move.recovery * (enraged ? 0.887 : 1),
+      x: g.h.x - e.x,
+      z: g.h.z - e.z,
+    };
+  }
+  function iron(w, q, s, a) {
+    // A hook comes around at a constant distance. A hammer falls from
+    // above the helm and its face touches the paving on a clean miss.
+    // A narrow sword starts drawn back and travels the furthest.
+    const sweep = w.id === 0,
+      drop = w.id === 1;
+    const y = sweep ? 1.579 - 0.527 * q : drop ? 3.832 - 3.302 * s : 1.378 - 0.143 * s;
+    const l = w.length * (sweep ? 1 : drop ? 0.581 + 0.419 * min(1, s * 1.562) : 0.173 + 0.827 * s);
+    const heel = max(0.38, l - (sweep ? 1.493 : drop ? 1.592 : 2.567));
+    return { x: sin(a), z: cos(a), y, l, heel, a, q };
+  }
   function start(g, e) {
     const id = e.hollow != null ? 1 : g.zone === 1 ? 1 : g.zone === 2 ? 2 : 0;
     const move = moves[id],
@@ -41,6 +141,7 @@ const FrostThreat = (() => {
     const q = clamp(u),
       s = ease(q);
     const a = w.angle + (2 * q - 1) * w.move.arc;
+    if (w.lord) return iron(w, q, s, a);
     const y = w.id === 0 ? 1.512 - 0.548 * q : w.id === 1 ? 2.453 - 1.735 * s : 1.118 + 0.198 * s;
     const l =
       w.length * (w.id === 0 ? 1 : w.id === 1 ? 0.576 + 0.424 * min(1, s * 1.933) : 0.157 + 0.843 * s);
@@ -94,15 +195,34 @@ const FrostThreat = (() => {
     const p = { x: e.x, z: e.z, angle: w.angle, range: w.range, mark, wind: w, struck, blocked: !!block };
     e.wind = null;
     e.swing = 0.32;
-    e.cool = 1.037;
+    e.cool = w.recovery ?? 1.037;
+    // The hammer continues to the stones after a miss. Debris and
+    // rebound are cosmetic. Neither carries a second damage volume.
+    if (w.lord && w.id === 1 && !block && !struck) {
+      P.clash(
+        g,
+        { x: e.x + mark.x, z: e.z + mark.z, height: 0.171, material: "stone" },
+        w.angle,
+        w.move.arm,
+        true,
+        true,
+      );
+      P.kick(e, w.angle + Math.PI, 0.936, 0.122, 0.517, P.profile(g, e)[1]);
+    }
     g.emit("counter", p);
     if (block) P.clash(g, block, b.a, w.move.arm, w.id === 1, true);
     else if (struck) {
       // Keep the attacking unit as the origin so the existing guard,
       // counter and on-hit rules still see its mass and remaining health.
-      e.striking = { id: w.id, normal: atan2(x - mark.x, z - mark.z), angle: b.a, y: b.y };
+      e.striking = {
+        id: w.id,
+        load: w.move.load ?? 1,
+        normal: atan2(x - mark.x, z - mark.z),
+        angle: b.a,
+        y: b.y,
+      };
       try {
-        g.hurt(10, e, "claw");
+        g.hurt(w.move.damage ?? 10, e, "claw");
       } finally {
         delete e.striking;
       }
@@ -161,7 +281,10 @@ const FrostThreat = (() => {
       const a = clamp((old - w.span) / dt),
         b = clamp(old / dt);
       const travel =
-        (b - a) * (hypot(dx, dz) + (dt / w.span) * (w.id === 0 ? 2 * w.length * w.move.arc : 3.264));
+        (b - a) *
+        (hypot(dx, dz) +
+          (dt / w.span) *
+            (w.id === 0 ? 2 * w.length * w.move.arc + (w.lord ? 0.726 : 0) : w.lord ? 5.719 : 3.264));
       const steps = max(1, min(320, Math.ceil(travel / 0.029)));
       const frame = (k) => blade(w, phase(w, old - dt * k));
       const check = (edge, k) => {
@@ -194,7 +317,8 @@ const FrostThreat = (() => {
     const old = w.t,
       hit = trace(g, e, w, dt);
     w.t -= dt;
-    if (old > w.span && w.t <= w.span && dt > 0) g.emit("cutAir", { x: e.x, z: e.z, id: w.id });
+    if (old > w.span && w.t <= w.span && dt > 0)
+      g.emit("cutAir", { x: e.x, z: e.z, id: w.id, lord: !!w.lord });
     if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block);
     w.x = g.h.x - e.x;
     w.z = g.h.z - e.z;
@@ -208,6 +332,22 @@ const FrostThreat = (() => {
     e.turned = false;
     return true;
   }
-  return { moves, start, phase, blade, reach, distance, sample, forecast, trace, advance, opened, punish };
+  return {
+    moves,
+    lords,
+    face,
+    challenge,
+    start,
+    phase,
+    blade,
+    reach,
+    distance,
+    sample,
+    forecast,
+    trace,
+    advance,
+    opened,
+    punish,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostThreat;

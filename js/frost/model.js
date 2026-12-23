@@ -275,7 +275,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -2009,10 +2009,16 @@ const Frost = (() => {
       }
       const d = distance(h, e),
         boss = e.kind === 2;
-      e.angle = bearing(e, h);
+      const enraged = boss && e.hp < e.max * enrageAt;
+      const aim = bearing(e, h);
       e.cool -= dt;
+      const aligned = !boss || threat.face(e, this.zone, aim, dt, enraged);
+      if (!boss) e.angle = aim;
+      // A runner can out-turn the heavy feet indefinitely. After enough
+      // time for a half turn, answer with a telegraphed spell instead.
+      if (!aligned && (e.cool > -1.478 || e.opening > 0 || e.swing > 0.038)) return;
       const reach = boss ? 2.35 : e.kind ? 7.5 : 1.32;
-      if (d > reach && e.swing <= 0) {
+      if (aligned && d > reach && e.swing <= 0) {
         const stride = dt * (boss ? 2.6 : e.kind ? 1.68 : 2.15);
         this.moveBy(e, Math.sin(e.angle) * stride, Math.cos(e.angle) * stride);
         e.walk += dt * 10;
@@ -2024,7 +2030,19 @@ const Frost = (() => {
       }
       if (e.cool > 0) return;
       if (boss) {
-        const enraged = e.hp < e.max * enrageAt;
+        // A close weapon strike occupies a whole beat. It never stacks
+        // with a fresh spell or steals a numbered instrument cast.
+        if (
+          aligned &&
+          !e.spellDue &&
+          (!this.trail || e.turn > 0) &&
+          d <= threat.lords[this.zone].range - 0.137
+        ) {
+          e.spellDue = true;
+          impact.prepare(this, e, enraged);
+          return;
+        }
+        e.spellDue = false;
         e.turn++;
         if (this.trail && trails.instrument(this, e)) return;
         if (this.zone === 2 || enraged) {
@@ -2064,7 +2082,6 @@ const Frost = (() => {
         this.area(h, 2.4, 0.95);
         if (this.zone === 1 || enraged)
           for (let i = -1; i <= 1; i += 2) this.area({ x: h.x + 3 * i, z: h.z }, 1.65, 1.2);
-        if (d < 3.1) this.area(e, 3.05, 0.72);
         e.cool = enraged ? 1.7 : 2.25;
         e.swing = 0.55;
       } else if (d <= reach) impact.prepare(this, e);

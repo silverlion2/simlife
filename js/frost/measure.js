@@ -249,5 +249,53 @@ Art.measure = (() => {
     if (id === 6) shift(arms[1], 1);
     else tucked(arms[1], upper, reach, true);
   }
-  return { ready, sentry, withdraw, change };
+  // A second axe, an iron counterweight and an illuminated book have
+  // very different spans. Keep the off hand out of the attacking lane,
+  // including when the torso turns after the shield has caught the blow.
+  function lord(u, upper, arm, p, off) {
+    if (u.fall || u.showCut || u.castTime > 0 || u.hp <= 0) return;
+    const loaded = u.wind?.lord;
+    const swinging = !loaded && !u.spellDue && u.swing > 0;
+    const amount = swinging ? 1 - ease(u.swing / 0.152) : 1;
+    if (amount < 0.001) return;
+    const z = p.zone,
+      coil = loaded ? ease((u.wind.max - u.wind.t) / max(0.201, u.wind.max - u.wind.span - 0.254)) : 0;
+    const plume = p.vault && z === 2;
+    project(arm, upper, hand, start);
+    if (off) {
+      const left = z === 0 && !p.vault;
+      if (left) {
+        next.set(0.773 + 0.102 * coil, 1.137 + 0.126 * coil, -0.197 - 0.171 * coil);
+        normal.set(0.476 + 0.149 * coil, 0.821, -0.424 - 0.135 * coil).normalize();
+        turned.setFromUnitVectors(up, normal).multiply(base.setFromAxisAngle(up, 1.09));
+      } else {
+        next.set(p.vault && z === 1 ? 0.652 : 0.781, 1.21 + 0.152 * coil, 0.117 - 0.266 * coil);
+        turned.setFromEuler(pitch.set(-0.128, 0.651 + 0.214 * coil, 0.12, "YXZ"));
+      }
+      elbow.set(1.134, -0.621, -1.285);
+    } else {
+      const wrist = plume ? 1.54 : z === 2 ? 1.104 : 1.226;
+      next.set(-0.804, wrist, 0.044);
+      normal.set(-0.346, 0.85, 0.151);
+      if (z === 0) {
+        // Lead the horizontal sweep with a low outside elbow.
+        next.lerp(current.set(-0.945, 1.406, -0.259), coil);
+        normal.lerp(current.set(-0.806, 0.295, -0.483), coil);
+      } else if (z === 1) {
+        // Stack the wrist over the shoulder and lift the whole maul.
+        next.lerp(current.set(-0.711, 2.054, 0.122), coil);
+        normal.lerp(current.set(-0.094, 0.896, -0.491), coil);
+      } else {
+        // Draw the point back alongside the ribs before extending it.
+        next.lerp(current.set(-0.875, 1.184, -0.486), coil);
+        normal.lerp(current.set(-0.084, 0.141, 0.986), coil);
+      }
+      turned.setFromUnitVectors(up, normal.normalize());
+      turned.multiply(base.setFromAxisAngle(up, z === 2 ? 0.241 : 0.953 + coil * (z === 0 ? -0.676 : 0.527)));
+      elbow.set(-1.123, -0.577, -1.346);
+    }
+    Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
+    arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
+  }
+  return { ready, sentry, withdraw, change, lord };
 })();

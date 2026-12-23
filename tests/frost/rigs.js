@@ -3492,6 +3492,155 @@ async function render() {
     totals.draw = { shots, minimum, max, disposed };
   }
   testDraw();
+  // Sample the real surface callback on every pose from the planted
+  // shoulder to the guard, including an empty swing and the return.
+  function testLords() {
+    const at = new T.Vector3(),
+      last = at.clone(),
+      centre = at.clone(),
+      local = new T.Matrix4();
+    const qa = new T.Quaternion(),
+      qb = qa.clone();
+    let contact = 0,
+      travel = 0,
+      angle = 0,
+      clearance = Infinity,
+      ground = Infinity,
+      stops = 0,
+      poses = 0,
+      series = 0;
+    for (const vault of [false, true])
+      for (let zone = 0; zone < 3; zone++) {
+        const s = Frost.initial(11);
+        s.wins = [1, 1, 1];
+        s.sigil = -1;
+        const actor = Art.warrior(2, zone, [], false, null, { vault });
+        const data = actor.userData;
+        const hero = Art.warrior(-1, -1, s.equip);
+        const parts = data.hitSurface.parts.filter((p) => p.joint === data.hilt);
+        const chest = data.hilt.parent.parent.parent;
+        let t = 1;
+        scene.add(actor, hero);
+        ensure(data.canBind, "giant cannot make physical contact");
+        for (const [d, mode] of [
+          [1.343, 0],
+          [2.28, 0],
+          [3.201, 0],
+          [1.394, 1],
+          [2.53, 1],
+          [2.217, 2],
+        ]) {
+          const note = [vault, zone, d, mode].join("/");
+          let done = false,
+            blocked = 0,
+            cycle = 0;
+          const g = new Frost.World(
+            s,
+            (evt, p) => {
+              if (evt === "counter") {
+                done = true;
+                Art.bindSteel.finish(view, p);
+              }
+              if (evt === "contact" && p.defender) FrostFX.surface.resolve(view, p);
+              if (evt === "deflect") {
+                blocked++;
+                FrostFX.surface.parry(view, p);
+              }
+            },
+            () => 0.5,
+          );
+          FrostFencing.practice(g, zone, 3);
+          g.intro = 0;
+          const e = g.enemies[0],
+            h = g.h;
+          const view = { game: g, units: new Map([[e, actor]]), t, hero };
+          Object.assign(e, { x: 0, z: 0, hp: e.max, angle: 0, cool: 0 });
+          Object.assign(h, { x: 0, z: d, angle: Math.PI });
+          g.ai(e, 0.001);
+          const w = e.wind;
+          ensure(w?.lord, "giant did not set the weapon " + note);
+          if (mode === 2) {
+            h.z = -d;
+            h.angle = 0;
+          }
+          const hit = FrostThreat.forecast(g, e, w);
+          const hz = 90;
+          for (let i = 0; i < (w.max + 0.384) * hz; i++) {
+            if (mode === 1 && hit && !blocked && i / hz >= hit.eta - 0.117 && !g.art.guard)
+              FrostFencing.guard(g, e);
+            t += 1 / hz;
+            view.t = t;
+            if (i) g.step(1 / hz);
+            hero.userData.pose(FrostFencing.pose(g), t, g);
+            if (e.wind) Art.bindSteel.approach(view, e, actor);
+            data.pose(e, t, g);
+            const lock = data.bind;
+            if (done && cycle++ === 0) {
+              ensure(lock?.solution, "missing contact " + note);
+              const gap = data.hilt.localToWorld(at.copy(lock.solution.edge)).distanceTo(lock.hit);
+              ensure(gap < 0.001, "edge did not stop at the receiver " + [note, gap]);
+              contact = Math.max(contact, gap);
+              series++;
+            }
+            ground = Math.min(ground, Art.motion.support(parts));
+            at.set(0, zone === 2 ? 1.901 : 1.21, 0).applyMatrix4(data.hilt.matrixWorld);
+            data.hilt.getWorldQuaternion(qb);
+            if (i) {
+              const ds = last.distanceTo(at),
+                da = qa.angleTo(qb);
+              ensure(ds < 0.819 && da < 0.51, "discontinuous weapon " + [note, i, ds, da]);
+              travel = Math.max(travel, ds);
+              angle = Math.max(angle, da);
+            }
+            qa.copy(qb);
+            last.copy(at);
+            poses++;
+            if (done && cycle > 31) break;
+          }
+          ensure(done && blocked === Number(mode === 1), "wrong outcome " + note);
+          FrostFX.wear.clear(hero);
+          data.bind = data.carry = null;
+          t += 0.107;
+        }
+
+        // Probe a range of stops on either side of the middle line,
+        // including positions closer than a standing knight can reach.
+        for (const x of [-0.43, 0, 0.34])
+          for (const z of [0.364, 0.57, 0.81, 1.08, 1.26, 1.63, 1.96, 2.23, 2.63, 2.86, 3.113, 3.719])
+            for (const y of [1.073, 1.348, 1.6, 2.24]) {
+              const e = { ...unit, angle: 0.582, kind: 2, stun: 0, x: -0.264, z: 1.37, swing: 0.32 };
+              const sn = Math.sin(e.angle),
+                cs = Math.cos(e.angle);
+              const hit = new T.Vector3(e.x + cs * x + sn * z, y, e.z - sn * x + cs * z);
+              const lock = (data.bind = { hit, angle: e.angle, caught: true, crossed: true, style: zone });
+              data.carry = null;
+              t += 0.12;
+              data.pose(e, t);
+              ensure(lock.solution, "unfitted lord");
+              const gap = data.hilt.localToWorld(at.copy(lock.solution.edge)).distanceTo(hit);
+              ensure(gap < 0.001, "unreachable stop " + [zone, vault, x, y, z, gap]);
+              contact = Math.max(contact, gap);
+              ground = Math.min(ground, Art.motion.support(parts));
+              local.copy(chest.matrixWorld).invert().multiply(data.hilt.matrixWorld);
+              for (const p of parts)
+                for (let k = 0; k < p.p.length; k += 15) {
+                  centre.fromArray(p.p, k).applyMatrix4(local);
+                  if (centre.y > 0.825 && centre.y <= 1.781)
+                    clearance = Math.min(clearance, Math.hypot(centre.x, centre.z));
+                  if (centre.y > 1.781)
+                    clearance = Math.min(clearance, Math.hypot(centre.x, centre.z, centre.y - 2.031));
+                }
+              stops++;
+            }
+        Art.release(hero);
+        Art.release(actor);
+      }
+    ensure(ground > 0.016 && clearance > 0.319, "giant chafing " + [ground, clearance]);
+    ensure(series === 36 && stops === 864, "missing poses");
+    totals.lords = { series, poses, stops, travel, angle, clearance, ground, contact };
+  }
+  testLords();
+
   function testCoverage() {
     const prior = Art.software,
       quality = Art.detail;

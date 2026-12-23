@@ -128,6 +128,9 @@ const FrostSchool = (() => {
     } else if (u.mode === 4) {
       heading = FrostWild.beasts[z].name;
       hint = FrostWild.beasts[z].skill;
+    } else if (u.mode === 3) {
+      const edge = FrostThreat.lords[z];
+      hint = edge.name + " · " + edge.hint + "。金色提示亮起时按对应按键，可截击或架反。";
     } else if (u.mode === 2) {
       heading = FrostImpact.zones[z][0] + " · " + FrostThreat.moves[z].name;
       hint = "迎着来招架挡，或疾步避开后趁隙反击。";
@@ -151,6 +154,55 @@ const FrostSchool = (() => {
   // at real time. Simulation steps inside a slowed lesson remain bounded.
   function tempo(g) {
     return D.tempo(g);
+  }
+  // The training clock only scales the practice world. When a guard
+  // works use the swept contact time rather than the end of the tell.
+  function giantLesson(g, el, key, guard) {
+    const e = g.enemies[0],
+      w = e?.wind,
+      a = g.art;
+    const tactic = FrostThreat.lords[g.zone];
+    let label = tactic.hint,
+      state = "watch",
+      ratio = 0;
+    if (e?.opening > 0) {
+      state = "return";
+      label = e.turned ? (g.h.cd[0] > 0 ? "交锋成功" : "按 " + key + " 追斩 +82%") : "空门 · 反击 +32%";
+      ratio = Math.min(1, e.opening / (e.turned ? 1 : tactic.opening));
+    } else if (a.cut?.crossing && !a.cut.crossing.missed && !a.cut.crossing.met) {
+      state = "bind";
+      label = "截击中";
+      ratio = 1;
+    } else if (w?.lord) {
+      const meeting = FrostThreat.forecast(g, e, w);
+      ratio = 1 - w.t / w.max;
+      if (a.guard) {
+        label = meeting ? "持稳架挡" : "已离开刃线";
+      } else if (D.intercept(g) === e) {
+        label = "按 " + key + " 截击";
+        state = "bind";
+      } else if (
+        meeting &&
+        meeting.eta < D.perfect &&
+        a.defense <= 0 &&
+        !(g.h.dash > 0) &&
+        !a.held &&
+        !(a.released > 0.21)
+      ) {
+        label = "按 " + guard + " 架反";
+        state = "bind";
+      } else if (!meeting) label = "等兵刃落空";
+      else label = tactic.hint;
+    } else if (a.block?.strong && a.block?.boss && g.riposte > 0) {
+      label = "架反 · 趁势追击";
+      state = "return";
+      ratio = Math.min(1, g.riposte / 1.8);
+    } else if (g.danger.length || g.shots.length) label = "避开地印和弹幕";
+    else if (e?.spellDue) label = "下一招 · 提防法术";
+    el.dataset.beat = state;
+    el.querySelector("span").textContent = label;
+    el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
+    speed(g, el);
   }
   function guide(g, el, key) {
     const t = g.tally,
@@ -286,11 +338,13 @@ const FrostSchool = (() => {
       a = g.art;
     drill.hidden = !g.practice;
     const tutor = $("#clashTutor");
+    const giant = g.practice?.mode === 3;
     const lesson = g.practice?.mode === 6;
     const shield = g.practice?.mode === 7;
     const lane = g.practice?.mode === 8;
-    tutor.hidden = !lesson && !shield && !lane;
-    if (lesson || shield || lane) tutor.querySelector("button").hidden = shield;
+    tutor.hidden = !lesson && !shield && !lane && !giant;
+    if (lesson || shield || lane || giant) tutor.querySelector("button").hidden = shield;
+    if (giant) giantLesson(g, tutor, key, guardKey);
     if (lane) casterLesson(g, tutor, guardKey, dashKey);
     if (lesson) guide(g, tutor, key);
     if (shield) guardLesson(g, tutor, guardKey, key);
@@ -336,7 +390,15 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
-    if (lane) {
+    if (giant) {
+      pairs.splice(
+        1,
+        4,
+        ["空门 / 趁隙", g.tally.openings + " / " + g.tally.counters],
+        ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns],
+        ["破防 / 架反", g.breaks + " / " + a.parried],
+      );
+    } else if (lane) {
       pairs.splice(
         0,
         6,

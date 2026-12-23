@@ -166,6 +166,8 @@ async function play() {
         original,
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
+    if (process.argv.includes("--giants"))
+      return await require("./giants").lesson({ page, ready, enter, check, save, loc, errors });
     if (misfire) return await require("./misfire").lesson({ page, ready, enter, check, save, loc });
     if (arms) return await require("./handset").lesson({ page, ready, enter, check, save, errors });
     if (shield) return await require("./shield").lesson({ page, ready, enter, check, save, errors });

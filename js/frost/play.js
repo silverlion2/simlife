@@ -483,7 +483,15 @@
         music?.strike(10);
         note(1126, 148, 0.24, "sine", 0.072);
         break;
+      case "readyStrike":
+        if (p.wind?.lord) {
+          const ring = [264, 164, 452][p.wind.id];
+          note(ring, ring * 0.762, 0.229, "triangle", 0.055);
+          note(ring * 1.485, ring * 1.713, 0.261, "sine", 0.024, 0.069);
+        }
+        break;
       case "cutAir":
+        if (p.lord) note([128, 92, 186][p.id], [39, 27, 71][p.id], 0.269, "triangle", 0.142);
         note([348, 166, 672][p.id], [71, 42, 129][p.id], 0.151, "triangle", 0.041);
         break;
       case "castHigh":
@@ -2263,7 +2271,7 @@
         if (D.practice(game, school.zone, school.mode)) changeScene();
         return;
       case "duelTempo":
-        if (game.practice?.mode === 6 || game.practice?.mode === 8) game.practice.slow = !game.practice.slow;
+        if ([3, 6, 8].includes(game.practice?.mode)) game.practice.slow = !game.practice.slow;
         return;
       case "practiceReset":
         if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
@@ -2653,6 +2661,11 @@
       region = "演武场";
       info = zones[game.zone].name + " · " + D.drills[game.practice.mode][0];
     }
+    const iron = boss?.wind?.lord ? boss.wind : null;
+    const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;
+    if (iron) info = iron.move.name + " · " + iron.move.hint;
+    else if (gap)
+      info = (boss.turned ? "交锋 · 追斩 +82%" : "空门 · 反击 +32%") + "　" + boss.opening.toFixed(1) + "s";
     if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
     FrostCanalChart.hud(game, $, hot);
     FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4));
@@ -2661,7 +2674,13 @@
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
-      (announcing && !boss) || !!boss?.order || !!boss?.intent || !!boss?.aim || !!boss?.shield || !!trail,
+      (announcing && !boss) ||
+        !!iron ||
+        !!boss?.order ||
+        !!boss?.intent ||
+        !!boss?.aim ||
+        !!boss?.shield ||
+        !!trail,
     );
     $("#place small").textContent = info;
     $("#return").hidden = game.town;

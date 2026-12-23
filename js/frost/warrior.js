@@ -2231,7 +2231,7 @@ Art.warrior = (() => {
           : Art.polearms.rig(upper, arms, kit[0], studio);
     if (!hero) Art.plates.soldier(actor, upper, arms, p);
     actor.userData.hilt = arms[0].weapon;
-    if (!hero && !boss && !mage && !studio) actor.userData.canBind = true;
+    if (!hero && !mage && !studio) actor.userData.canBind = true;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
     const shadowAnchors = FrostDaylight.harness(upper, head, arms, legs);
@@ -2287,7 +2287,8 @@ Art.warrior = (() => {
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
       const spell = hero && !studio ? Art.invocation.sample(unit) : null;
-      const time = spell ? 0 : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
+      const time =
+          spell || (boss && unit.spellDue) ? 0 : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
       // Three separate strokes: forehand, return and a high finishing blow.
       // The cast time and the rendered arc use the same combo index.
@@ -2410,10 +2411,15 @@ Art.warrior = (() => {
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =
-        !!actor.userData.bind?.crossed || (unit.buckler?.lift > 0 && unit.buckler.hp > 0) || spellGrip;
+        !!actor.userData.bind?.crossed ||
+        (boss && !!actor.userData.bind) ||
+        (unit.buckler?.lift > 0 && unit.buckler.hp > 0) ||
+        spellGrip;
       if (fixedGrip) soles?.place(unit);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
+      if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
+      if (boss && !studio) Art.measure.lord(unit, upper, arms[1], p, true);
       cape.userData.fly(
         t,
         run,

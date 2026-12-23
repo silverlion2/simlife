@@ -566,6 +566,7 @@ const FrostFencing = (() => {
       h.cd[0] > 0 ||
       h.dash > 0 ||
       a.guard ||
+      a.change ||
       a.assault ||
       a.released > 0.242 ||
       a.held ||
@@ -587,6 +588,16 @@ const FrostFencing = (() => {
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
     if (g.practice?.mode === 8) return missiles.slow(g);
+    if (g.practice?.slow && g.practice.mode === 3) {
+      const e = g.enemies[0];
+      if (e?.wind?.lord) {
+        if (intercept(g) === e) return 0.086;
+        const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
+        const meeting = threat.forecast(g, e, e.wind);
+        return meeting && meeting.eta < perfect && g.art.defense <= 0 ? 0.175 : 0.34;
+      }
+      return e?.opening > 0 ? 0.64 : 1;
+    }
     if (!g.practice?.slow || g.practice.mode !== 6) return 1;
     const e = g.enemies[0];
     if (!e) return 1;
@@ -598,7 +609,7 @@ const FrostFencing = (() => {
     ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
     ["格挡对练", "侧移躲开挥击，趁空门用武器反打，伤害 +32%。也可架反飞弹。"],
-    ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
+    ["首领对练", "击败对应首领后可练狂暴阶段。侧闪、架反或交锋，慢练可选。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
     ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
     ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
@@ -616,9 +627,10 @@ const FrostFencing = (() => {
       (mode === 3 && !g.s.wins[zone])
     )
       return false;
+    const keepSlow = mode === 3 && restart && g.practice?.mode === 3 && !!g.practice.slow;
     g.home();
     g.zone = zone;
-    g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 };
+    g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 || keepSlow };
     g.wave = mode === 3 ? 2 : 0;
     g.spawn();
     g.intro = 0.67;

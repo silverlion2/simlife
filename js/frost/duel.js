@@ -122,7 +122,8 @@ const FrostDuel = (() => {
       });
       return { ...hit, u, edge: b.a, q: b.q };
     };
-    const length = (stop - start) * (1.394 / (end - begin) + 3.824 / w.span + hypot(dx, dz) / dt);
+    const length =
+      (stop - start) * (1.394 / (end - begin) + (w.lord ? 7.308 : 3.824) / w.span + hypot(dx, dz) / dt);
     const count = clamp(Math.ceil(length / 0.019), 1, 360);
     let first = start;
     for (let i = 0; i <= count; i++) {
@@ -222,7 +223,7 @@ const FrostDuel = (() => {
     e.turned = true;
     e.stun = max(e.stun || 0, 0.204 + dt);
     e.swing = 0.32 + dt;
-    e.cool = max(0.922, e.cool || 0);
+    e.cool = max(w.recovery ?? 0.922, e.cool || 0);
     if (!P.fixed(g, e)) {
       const speed = (effort * 1.936) / P.profile(g, e)[1];
       e.knockX = (e.knockX || 0) + sn * speed;
