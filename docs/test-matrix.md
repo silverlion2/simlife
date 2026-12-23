@@ -417,3 +417,7 @@ Run the cadence tests with the pure suite. Cover multiple substeps, stop across 
 ### Grove silhouettes
 
 On both arena and trail radii, check finite vertices, clearance from gameplay, eight nonempty alpha regions, a single canopy batch and retained texture on release. Inspect the gatehouse from a low angle and reverse a hit close-up to check parallax.
+
+### Striking faces
+
+`checkStrikingFaces` in the WebGL rig suite projects every solid vertex in each wielded tool onto the intended strike direction. Test the ordinary and high-tier sword points and both leading faces of both tiers of axe and hammer. Require a vertex at each intended contact and reject ornaments that stick out farther.

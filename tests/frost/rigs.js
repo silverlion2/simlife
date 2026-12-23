@@ -2888,6 +2888,50 @@ async function render() {
   }
   checkConduction();
 
+  function checkStrikingFaces() {
+    let checked = 0,
+      depth = 0;
+    for (const id of [0, 1, 2])
+      for (const tier of [0, 3]) {
+        const kit = Frost.initial(0).equip;
+        const main = FrostArsenal.styled(kit[0], id, 1, tier + 1);
+        kit[0] = { ...main, tier };
+        const actor = Art.warrior(-1, -1, kit, true);
+        actor.userData.pose(unit, 0.11);
+        const { hilt, hitSurface } = actor.userData;
+        const parts = hitSurface.parts.filter((p) => p.joint === hilt);
+        ensure(parts.length, "no striking faces for " + id);
+        for (const sign of id ? [-1, 1] : [1]) {
+          const touch = Art.longarms.edgePoint(new T.Vector3(), { id, sign, overhead: false });
+          let overshoot = -Infinity,
+            distance = Infinity,
+            n = 0;
+          const q = new T.Vector3();
+          for (const { p } of parts) {
+            for (let j = 0; j < p.length; j += 3) {
+              q.fromArray(p, j);
+              distance = Math.min(distance, q.distanceTo(touch));
+              const extra = id ? (q.x - touch.x) * sign : q.y - touch.y;
+              overshoot = Math.max(overshoot, extra);
+              if (extra > -0.00001) {
+                n++;
+                if (!id) ensure(Math.hypot(q.x, q.z) < 0.001, "blunt sword point " + tier);
+              }
+            }
+          }
+          ensure(
+            Math.abs(overshoot) < 0.0001 && distance < 0.0001,
+            "strike face does not meet stop " + [id, tier, sign, n, overshoot, distance],
+          );
+          if (id === 2) ensure(n >= 8, "hammer poll is not solid");
+          depth = Math.max(Math.abs(overshoot), depth);
+          checked++;
+        }
+        Art.release(actor);
+      }
+    totals.faces = { checked, depth };
+  }
+  checkStrikingFaces();
   function checkFinishes() {
     const A = FrostArsenal;
     let parts = 0,

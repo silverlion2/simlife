@@ -612,7 +612,8 @@ Art.longarms = (() => {
   // The return stroke leads with the other face of a paired head.
   function edgePoint(out, c) {
     if (c.id === 0) return out.set(0, 1.92, 0);
-    return out.set((c.overhead ? 1 : c.sign) * (c.id === 2 ? 0.576 : 0.571), c.id === 2 ? 1.285 : 1.327, 0);
+    const { x, y } = Art.armaments.faces[c.id];
+    return out.set((c.overhead ? 1 : c.sign) * x, y, 0);
   }
   // A cut drives the same two arm links as drawing a bow. Stop the hand
   // at the reachable point and aim the cutting edge about the live wrist.

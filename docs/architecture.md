@@ -493,3 +493,7 @@ FrostRewind is transient view state. Only a practice arena records poses. Store 
 ### Distant grove
 
 The shoulder and inspection cameras share deterministic folded branch sprays attached to fixed trunks on two radii. Generate a single local atlas once and retain it between visits. One material draws the crowns. The viaduct adds masonry, hanging roots, a ruined parapet and a gatehouse to the same static scenery batch.
+
+### Weapon profile and contact convention
+
+`Art.armaments.faces` specifies the reach of each face in grip space. The camera model, silhouette, trail and pose constraints share this frame. Sword sections taper the ridge, fuller and paired bevels to one point. The axe closes both shoulders of its swept edge. Blunt teeth sit inside the faces of the hammer. Keep decorative geometry outside the damage calculation.

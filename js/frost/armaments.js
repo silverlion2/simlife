@@ -522,5 +522,102 @@ Art.armaments = (() => {
     else if (p.zone === 1) (p.boss ? ram : cleaver)(f, p, t);
     else sword(f, p, t);
   }
-  return { staff, weapon, kit };
+  // Loft each bevel separately. The cutting edge and the spine meet
+  // at one point, including on the reverse face. Width follows the
+  // clearance profile used by the grip solver.
+  function longsword(f, p) {
+    const { steel, edge, gem } = p;
+    const crowned = p.tier === 3;
+    const blade = crowned
+      ? [
+          [0.23, 0.088, 0.031],
+          [0.36, 0.155, 0.036],
+          [0.524, 0.084, 0.032],
+          [0.767, 0.115, 0.031],
+          [0.89, 0.085, 0.028],
+          [1.39, 0.083, 0.024],
+          [1.57, 0.083, 0.022],
+          [1.716, 0.113, 0.019],
+          [1.856, 0.0354, 0.008],
+          [1.92, 0, 0],
+        ]
+      : [
+          [0.23, 0.088, 0.031],
+          [0.36, 0.133, 0.036],
+          [0.49, 0.081, 0.032],
+          [0.92, 0.071, 0.028],
+          [1.37, 0.062, 0.024],
+          [1.68, 0.054, 0.019],
+          [1.816, 0.026, 0.011],
+          [1.92, 0, 0],
+        ];
+    const metal = (t) => ({ ...alloy(t), polish: steel.polish });
+    const sharp = alloy(0xe2eef4),
+      bright = metal(0xa7bed1),
+      seam = metal(0x33435b),
+      spine = metal(0x5b7286);
+    // The channel floor, a polished rim and the reflected shoulder of
+    // the bevel stay continuous through the flare of a crowned blade.
+    const cuts = [
+      [1, 0],
+      [0.926, 0.196],
+      [0.784, 0.48],
+      [0.403, 1],
+      [0.343, 0.978],
+      [0.227, 0.697],
+      [0, 0.697],
+    ];
+    for (const d of sides)
+      for (const s of sides) {
+        const paints = [sharp, bright, s === d ? steel : metal(0xb8c9d2), bright, seam, spine];
+        const point = ([y, width, depth], k) => [s * cuts[k][0] * width, y, d * cuts[k][1] * depth];
+        const facet = (paint, points) => f.face(paint, d * s === 1 ? points : points.reverse());
+        for (let i = 1; i < blade.length; i++) {
+          const a = blade[i - 1],
+            b = blade[i];
+          for (let k = 0; k < paints.length; k++) {
+            const pts = [point(a, k), point(b, k)];
+            if (b[1]) pts.push(point(b, k + 1));
+            pts.push(point(a, k + 1));
+            facet(i === 1 && k === 2 ? edge : paints[k], pts);
+          }
+          const groove = ([y, w, h], r) => [r * w * s, y, d * (h * 0.697 + 0.0006)];
+          if (a[0] >= 0.49 && b[0] <= 1.82) {
+            const fade = b[0] > 1.8 ? 0.013 : 0.103;
+            facet(lit(gem), [groove(a, 0.103), groove(b, fade), groove(b, 0), groove(a, 0)]);
+            facet(edge, [groove(a, 0.195), groove(b, fade * 1.79), groove(b, fade * 1.53), groove(a, 0.158)]);
+          }
+        }
+        // Short chased marks cut into the flats on both faces.
+        for (let i = 0; i < 5; i++) {
+          const y = 0.575 + i * 0.071;
+          const at = (h, r) => {
+            const j = blade.findIndex((b) => b[0] >= h),
+              a = blade[j - 1],
+              b = blade[j];
+            const m = (h - a[0]) / (b[0] - a[0]);
+            const w = a[1] + m * (b[1] - a[1]),
+              z = a[2] + m * (b[2] - a[2]);
+            const v = 1 - (r - 0.403) * (0.52 / 0.381);
+            return [w * s * r, h, (v * z + 0.00078) * d];
+          };
+          facet(i === 0 ? edge : sharp, [
+            at(y + 0.038, 0.712),
+            at(y + 0.05, 0.712),
+            at(y + 0.009, 0.463),
+            at(y, 0.463),
+          ]);
+        }
+      }
+    spiral(f, hide(0x2b1815), 0.0459, -0.222, 0.162, 8, 0.038);
+    spiral(f, edge, 0.0464, -0.211, 0.173, 8, 0.0041);
+    for (const y of [-0.248, 0.176]) collar(f, edge, y, 0.057, 0.037, 12);
+    for (const d of sides) {
+      f.rock(edge, 0, -0.31, d * 0.053, 0.108, 0.129, 0.052);
+      f.rock(lit(gem), 0, -0.306, d * 0.076, 0.039, 0.069, 0.021);
+    }
+  }
+  // Model and grip solver share the centre of each striking face.
+  const faces = { 1: { x: 0.571, y: 1.327 }, 2: { x: 0.576, y: 1.285 } };
+  return { staff, weapon, kit, longsword, spiral, collar, faces };
 })();

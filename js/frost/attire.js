@@ -300,20 +300,46 @@ Art.attire = (() => {
       1,
       10,
     );
-    for (let j = 0; j < 13; j++) {
-      const y = -0.281 + j * 0.094;
-      f.rod(
-        j === 0 || j === 6 || j === 12 ? edge : j < 6 ? leather : panel,
-        0,
-        y,
-        0,
-        0.129,
-        0.064,
-        0.131,
-        0.071,
-        0,
-        0.254,
-      );
+    // The grip is a closed sleeve. The binding overlaps the leather at
+    // the seam and seats under the two metal collars.
+    const { collar, spiral } = Art.armaments;
+    f.turn(
+      Art.hide(0x291516),
+      0,
+      0,
+      0,
+      [
+        [-0.281, 0.051],
+        [-0.262, 0.059],
+        [0.203, 0.061],
+        [0.239, 0.06],
+      ],
+      1,
+      12,
+    );
+    spiral(f, Art.hide(0x613123), 0.062, -0.235, 0.211, 9, 0.042);
+    spiral(f, Art.hide(0x2e1714), 0.063, -0.217, 0.229, 9, 0.006);
+    for (const y of [-0.276, 0.244]) {
+      collar(f, edge, y, 0.072, 0.065);
+      collar(f, panel, y, 0.073, 0.022);
+    }
+    for (const [y, r] of [
+      [0.35, 0.069],
+      [0.718, 0.064],
+      [0.844, 0.077],
+    ])
+      collar(f, edge, y, r, 0.042);
+    const length = 0.346;
+    for (const dir of both) {
+      for (let j = 0; j < 6; j++) {
+        const a = (j * tau) / 6;
+        const rail = (t, r) => [
+          r * Math.sin(a + 0.361 * t * dir),
+          0.363 + t * length,
+          r * Math.cos(a + 0.361 * t * dir),
+        ];
+        f.beam(dir === 1 ? panel : edge, rail(0, 0.067), rail(1, 0.061), 0.008, 0.008);
+      }
     }
     for (const s of both) {
       f.sweep(
@@ -347,27 +373,41 @@ Art.attire = (() => {
     // A concave double crescent with a distinct spine, hollow faces,
     // polished bevel, sharpening edge and hooks swept back to the haft.
     for (const s of both) {
+      const { x: reach, y: height } = Art.armaments.faces[1];
       const curve = (u, w, d) => {
-        const x = 0.446 + 0.128 * Math.sin(pi * u) - 0.047 * (u - 0.5);
-        return [s * x * w, 1.273 + (u - 0.5) * (0.316 + 0.65 * w) + 0.066 * Math.sin(pi * u), d];
+        const t = u - 0.5;
+        const x = reach - 0.128 * (1 - Math.sin(pi * u)) - 0.188 * t * t * t;
+        return [s * x * w, height + t * (0.316 + 0.65 * w) + 0.066 * (Math.sin(pi * u) - 1), d];
       };
+      const layers = [
+        [0, 0.28, 0.065, 0.076, steel],
+        [0.28, 0.52, 0.076, 0.054, edge],
+        [0.52, 0.78, 0.054, 0.091, panel],
+        [0.78, 0.837, 0.091, 0.067, edge],
+        [0.837, 1, 0.067, 0, bright],
+      ];
+      for (const [r, k, d1, d2, material] of layers) {
+        // Close the top and heel of the crescent. Previously the two
+        // faces stopped at a raised bead, leaving an opening between them.
+        for (const u of [0, 1]) {
+          const cap = [curve(u, r, d1), curve(u, k, d2)];
+          if (d2) cap.push(curve(u, k, -d2));
+          cap.push(curve(u, r, -d1));
+          f.face(material, s === (u ? 1 : -1) ? cap : cap.reverse());
+        }
+      }
       for (const side of both) {
-        for (const [r, k, d1, d2, material] of [
-          [0, 0.28, 0.065, 0.076, steel],
-          [0.28, 0.52, 0.076, 0.054, edge],
-          [0.52, 0.78, 0.054, 0.091, panel],
-          [0.78, 0.837, 0.091, 0.067, edge],
-          [0.837, 1, 0.067, 0.001, bright],
-        ]) {
+        for (const [r, k, d1, d2, material] of layers) {
           for (let j = 0; j < 12; j++) {
             const a = j / 12,
               b = (j + 1) / 12;
-            f.face(material, [
+            const panel = [
               curve(a, r, side * d1),
               curve(a, k, side * d2),
               curve(b, k, side * d2),
               curve(b, r, side * d1),
-            ]);
+            ];
+            f.face(material, s === side ? panel : panel.reverse());
           }
         }
         for (const u of [0, 1])
@@ -394,7 +434,7 @@ Art.attire = (() => {
   function hammer(f, p) {
     const { steel, edge, gem, panel } = p;
     haft(f, p);
-    const y = 1.285;
+    const { x: reach, y } = Art.armaments.faces[2];
     // Octagonal faces with a shoulder, recessed collar and tooth inlays.
     f.turn(
       steel,
@@ -402,7 +442,10 @@ Art.attire = (() => {
       y,
       0,
       [
-        [-0.566, 0.191],
+        [-reach, 0],
+        [-reach, 0.106],
+        [-0.562, 0.139],
+        [-0.557, 0.191],
         [-0.533, 0.269],
         [-0.488, 0.296],
         [-0.406, 0.296],
@@ -414,8 +457,10 @@ Art.attire = (() => {
         [0.406, 0.296],
         [0.488, 0.296],
         [0.533, 0.269],
-        [0.566, 0.191],
-        [0.571, 0],
+        [0.557, 0.191],
+        [0.562, 0.139],
+        [reach, 0.106],
+        [reach, 0],
       ],
       1,
       8,
@@ -452,7 +497,20 @@ Art.attire = (() => {
           z = Math.cos(a);
         f.box(panel, d * 0.456, y + h * 0.273, z * 0.273, 0.062, 0.163, 0.013, -a);
         f.rock(edge, d * 0.456, y + h * 0.279, z * 0.279, 0.048, 0.043, 0.043);
-        f.tip(bright, d * 0.586, y + h * 0.173, z * 0.173, 0.077, 0.131, 0.073, 0, 0, (-d * pi) / 2);
+        // The teeth are seated in the recess around the flat poll.
+        // Their tips are below the surface that actually stops the swing.
+        f.tip(
+          bright,
+          d * (reach - 0.028),
+          y + h * 0.218,
+          z * 0.218,
+          0.072,
+          0.047,
+          0.069,
+          0,
+          0,
+          (-d * pi) / 2,
+        );
       }
       f.sweep(
         edge,

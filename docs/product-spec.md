@@ -470,3 +470,7 @@ Use F3 in a drill to freeze and inspect up to four seconds of motion. Holding fi
 ### Grove skyline
 
 Use the broken viaduct and the three lit gatehouse windows as fixed landmarks in the twilight grove. Keep the open arches behind the combat area and leave the play boundary unchanged.
+
+### Functional weapon silhouettes
+
+The longest visible point of a sword, axe or hammer belongs to a striking surface. Use different steel profiles at the two visual tiers. Keep the reach of a weapon and the timing of its chain stable across cosmetics, including the second, reversed strike.

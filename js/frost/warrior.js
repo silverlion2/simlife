@@ -220,7 +220,7 @@ Art.warrior = (() => {
         [
           [side * 0.039, 0.472, 0.038, 0.011],
           [side * 0.041, 1.348, 0.038, 0.008],
-          [0, t, 0.026, 0.004],
+          [0, t, 0.003, 0.001],
         ],
         6,
       );
@@ -287,12 +287,10 @@ Art.warrior = (() => {
     }
   }
   function blade(f, p) {
-    const { hero, boss, zone, steel, edge, gem, tier } = p;
-    const long = hero || boss,
-      len = long ? 1.62 : 0.98;
-    const guard = long ? 0.34 : 0.24;
-    // Both flanks take the same treatment. The honed edge stays bright.
-    const flank = { ...alloy(0xcbdae2), polish: steel.polish };
+    const { steel, edge, gem, tier } = p;
+    const len = 1.62,
+      guard = 0.34;
+    Art.armaments.longsword(f, p);
     if (p.crest) tideSword(f, p, len);
     f.turn(
       leather,
@@ -321,74 +319,18 @@ Art.warrior = (() => {
         ],
         6,
       );
-      const shape =
-        hero && tier === 3
-          ? [
-              [0.23, 0.088],
-              [0.36, 0.155],
-              [0.524, 0.084],
-              [0.767, 0.115],
-              [0.89, 0.085],
-              [len - 0.05, 0.083],
-              [len + 0.096, 0.113],
-              [len + 0.3, 0.001],
-            ]
-          : [
-              [0.23, 0.088],
-              [0.36, 0.133],
-              [0.49, 0.081],
-              [len + 0.06, 0.054],
-              [len + 0.3, 0.001],
-            ];
-      for (let i = 1; i < shape.length; i++) {
-        const [a, wa] = shape[i - 1],
-          [b, wb] = shape[i];
-        for (const d of [-1, 1])
-          f.face(i === 1 ? edge : d * s === 1 ? steel : flank, [
-            [s * wa, a, 0],
-            [s * wb, b, 0],
-            [0, b, d * 0.035],
-            [0, a, d * 0.035],
-          ]);
-      }
-
-      if (hero) {
-        for (let j = 1; j < shape.length; j++) {
-          const [a, base] = shape[j - 1],
-            [b, top] = shape[j];
-          f.beam(alloy(0xdee2d0), [s * base, a, 0.003], [s * top, b, 0.003], 0.008);
-        }
-        f.beam(edge, [s * 0.042, 0.532, 0.037], [s * 0.023, len + 0.042, 0.038], 0.008);
-      }
-      f.face(lit(gem), [
-        [-0.016, 0.43, s * 0.038],
-        [0.016, 0.43, s * 0.038],
-        [0.009, len + 0.04, s * 0.038],
-        [0, len + 0.22, s * 0.038],
-      ]);
-      if (long) {
-        for (let i = 0; i < 4; i++) {
-          const y = 0.56 + i * 0.18;
-          f.face(lit(gem), [
-            [s * 0.009, y, 0.038],
-            [s * 0.048, y + 0.064, 0.017],
-            [s * 0.011, y + 0.032, 0.038],
-          ]);
-        }
-        if (tier > 1 || boss)
-          f.sweep(
-            edge,
-            [
-              [s * 0.025, 0.28, 0.024],
-              [s * 0.18, 0.44, 0.01],
-              [s * 0.094, 0.65, 0.01],
-            ].map(([x, y, r], i) => [x, y, 0.01, i === 2 ? 0.001 : r]),
-            5,
-          );
-      }
+      if (tier > 1)
+        f.sweep(
+          edge,
+          [
+            [s * 0.025, 0.28, 0.024],
+            [s * 0.18, 0.44, 0.01],
+            [s * 0.094, 0.65, 0.01],
+          ].map(([x, y, r], i) => [x, y, 0.01, i === 2 ? 0.001 : r]),
+          5,
+        );
     }
     f.rock(lit(gem), 0, 0.25, 0.073, 0.13, 0.19, 0.081);
-    for (let i = 0; i < 8; i++) f.rod(i % 2 ? edge : black, 0, -0.2 + i * 0.05, 0, 0.093, 0.018, 0.094);
     for (const d of [-1, 1]) {
       f.face(edge, [
         [d * 0.081, 0.288, 0.078],
@@ -402,7 +344,7 @@ Art.warrior = (() => {
         [d * 0.033, 0.447, 0.053],
       ]);
     }
-    if (hero && tier > 0) {
+    if (tier > 0) {
       for (const s of [-1, 1]) {
         f.beam(edge, [s * 0.029, 0.383, 0.041], [s * 0.063, 0.654, 0.02], 0.018);
         if (tier === 3) {
@@ -428,11 +370,9 @@ Art.warrior = (() => {
         }
       }
     }
-    if (long) {
-      f.glow(0, len - 0.11, 0.04, gem, 0.58 + p.temper * 0.048, 0.51);
-      for (let k = 0; k < Math.min(6, p.temper); k++)
-        f.rock(lit(gem), 0, 0.563 + k * 0.161, 0.039, 0.091, 0.104, 0.014);
-    }
+    f.glow(0, len - 0.11, 0.04, gem, 0.58 + p.temper * 0.048, 0.51);
+    for (let k = 0; k < Math.min(6, p.temper); k++)
+      f.rock(lit(gem), 0, 0.563 + k * 0.161, 0.033, 0.057, 0.096, 0.013);
   }
   function roundShield(f, p) {
     const { edge, steel, gem, cloth } = p;
