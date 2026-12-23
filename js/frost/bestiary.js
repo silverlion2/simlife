@@ -673,6 +673,9 @@ Art.bestiary = (() => {
         rings.push(crystal);
       }
       loops.push((u, t) => {
+        // Draw orbiting spell shards into the crown on a killing blow.
+        // They cannot prop a fallen mage up like a physical shoulder.
+        const spell = Math.max(0.0001, 1 - Math.min(1, (u.fall || 0) * 2.97) ** 2);
         for (let k = 0; k < rings.length; k++) {
           const a = (k * tau) / rings.length + t * 0.963,
             r = u.wind ? 0.983 : 0.869;
@@ -682,6 +685,9 @@ Art.bestiary = (() => {
             (boss ? 2.56 : 2.33) + 0.233 * Math.cos(a) + 0.041 * Math.sin(t * 3.53 + k),
             Math.cos(a) * 0.514 - 0.224,
           );
+          o.scale.setScalar(spell);
+          o.position.multiplyScalar(spell);
+          o.position.y += (1 - spell) * 2.133;
           o.rotation.y = a * 2;
           o.rotation.z = -0.393 * Math.sin(a);
         }

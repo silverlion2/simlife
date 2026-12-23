@@ -56,6 +56,8 @@ const Art = (() => {
     "assets/frost/orchard.png",
     "assets/frost/undertow.png",
     "assets/frost/gundeck.png",
+    "assets/frost/flags.png",
+    "assets/frost/ashlar.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();
@@ -241,7 +243,7 @@ const Art = (() => {
       const bucket = this.parts.get(mat);
       color.set(paint.tint ?? paint).multiplyScalar(paint.scale ?? 1);
       const id = paint.cell,
-        cols = mat === foliage || mat === orchard ? 2 : 3;
+        cols = paint.cols ?? (mat === foliage || mat === orchard ? 2 : 3);
       if (id !== undefined) {
         // Leave a gutter so the next cell can't bleed into the eaves at oblique angles.
         this.u0 = ((id % cols) + 0.012) / cols;
@@ -279,7 +281,7 @@ const Art = (() => {
         normal.fromBufferAttribute(n, i).applyNormalMatrix(normalMatrix);
         let u = uv ? uv.getX(i) : 0,
           v = uv ? uv.getY(i) : 0;
-        if (g === forms.cube && paint.cell !== undefined) {
+        if (g === forms.cube && paint.cell !== undefined && !paint.cols) {
           // Sample only a plank-width of timber on beams. End and side grain follow the long axis.
           const alongX = Math.abs(n.getX(i)) > 0.5,
             alongY = Math.abs(n.getY(i)) > 0.5;
@@ -798,6 +800,8 @@ const Art = (() => {
       for (let i = 0; i < position.count; i++) finish.push(treatment);
       parts.push({
         joint: o.parent,
+        indexStart: indices.length - geom.index.count,
+        indexCount: geom.index.count,
         offset,
         p: position.array,
         n: normal.array,
@@ -839,6 +843,7 @@ const Art = (() => {
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
+    actor.userData.hitSurface = { geom, parts, spot: null };
     let lastPulse = 0;
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);
@@ -873,8 +878,16 @@ const Art = (() => {
       const pulse = actor.userData.lightPulse || 0;
       if (pulse !== lastPulse) {
         const rgb = actor.userData.flashHue || [1, 0.57, 0.21];
+        const spot = actor.userData.hitSurface.spot;
+        if (spot) spot.at.copy(spot.local).applyMatrix4(spot.joint.matrixWorld).applyMatrix4(inv);
         for (let i = 0; i < original.length; i += 3) {
-          const boost = pulse * (0.43 + Math.max(0, 0.57 * y[i + 2]));
+          let boost = pulse * (0.43 + Math.max(0, 0.57 * y[i + 2]));
+          if (spot && pulse) {
+            const dx = x[i] - spot.at.x,
+              dy = x[i + 1] - spot.at.y,
+              dz = x[i + 2] - spot.at.z;
+            boost *= 0.159 + 2.343 / (1 + (dx * dx + dy * dy + dz * dz) * spot.focus);
+          }
           tint.array[i] = original[i] + boost * rgb[0];
           tint.array[i + 1] = original[i + 1] + boost * rgb[1];
           tint.array[i + 2] = original[i + 2] + boost * rgb[2];
@@ -903,6 +916,7 @@ const Art = (() => {
     group.traverse((o) => {
       if (!o.material) return;
       if (o.isSkinnedMesh) o.skeleton.dispose();
+      if (o.isInstancedMesh) o.dispose();
       if (!o.isSprite) o.geometry.dispose();
       const m = o.material;
       if (shared.has(m)) return;

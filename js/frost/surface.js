@@ -1,0 +1,505 @@
+"use strict";
+// Place the strike on a triangle of the current articulated mesh. The
+// game has already adjudicated range, timing, obstruction, damage and
+// armour. Poses and graphics settings therefore cannot change a roll.
+FrostFX.surface = (() => {
+  const { T, Form, alloy, pi, random } = Art,
+    { sin, cos, abs, min, max, exp } = Math;
+  const V = () => new T.Vector3();
+  const tri = new T.Triangle(),
+    at = V(),
+    target = V(),
+    normal = V(),
+    attempt = V(),
+    incoming = V(),
+    direction = V(),
+    side = V();
+  const inv = new T.Matrix4(),
+    rotation = new T.Quaternion();
+  function actorFor(view, p) {
+    if (p.defender) return view.hero;
+    for (const [e, m] of view.units) if (e.x === p.x && e.z === p.z) return m;
+    return null;
+  }
+  function find(actor, point) {
+    const data = actor.userData.hitSurface;
+    if (!data) return null;
+    const { geom, parts } = data;
+    const positions = geom.attributes.position.array,
+      indices = geom.index.array;
+    actor.updateWorldMatrix(true, false);
+    inv.copy(actor.matrixWorld).invert();
+    target.set(point.x, point.y, point.z).applyMatrix4(inv);
+    const ray = point.normal;
+    incoming.set(sin(ray), min(0.621, point.vertical * 0.204), cos(ray)).transformDirection(inv);
+    const x = target.x,
+      y = target.y,
+      z = target.z;
+    const pad = point.mass >= 4 ? 0.837 : 0.543;
+    let score = pad * pad;
+    let match = -1,
+      limit = pad;
+    const { a, b, c } = tri;
+    for (let i = 0; i < indices.length; i += 3) {
+      const u = indices[i] * 3,
+        v = indices[i + 1] * 3,
+        w = indices[i + 2] * 3;
+      if (
+        (positions[u] < x - limit && positions[v] < x - limit && positions[w] < x - limit) ||
+        (positions[u] > x + limit && positions[v] > x + limit && positions[w] > x + limit) ||
+        (positions[u + 1] < y - limit && positions[v + 1] < y - limit && positions[w + 1] < y - limit) ||
+        (positions[u + 1] > y + limit && positions[v + 1] > y + limit && positions[w + 1] > y + limit) ||
+        (positions[u + 2] < z - limit && positions[v + 2] < z - limit && positions[w + 2] < z - limit) ||
+        (positions[u + 2] > z + limit && positions[v + 2] > z + limit && positions[w + 2] > z + limit)
+      )
+        continue;
+      a.fromArray(positions, u);
+      b.fromArray(positions, v);
+      c.fromArray(positions, w);
+      tri.getNormal(attempt);
+      if (!attempt.lengthSq()) continue;
+      tri.closestPointToPoint(target, at);
+      const d = at.distanceToSquared(target);
+      const alignment = attempt.dot(incoming);
+      const cost = d + 0.0076 * (1 - abs(alignment));
+      if (cost < score) {
+        score = cost;
+        limit = Math.sqrt(cost);
+        normal.copy(attempt).multiplyScalar(alignment > 0 ? -1 : 1);
+        direction.copy(at);
+        match = u;
+      }
+    }
+    if (match < 0) return null;
+    const part = parts.findLast((p) => p.offset <= match);
+    if (!part) return null;
+    const joint = part.joint;
+    const world = direction.clone().applyMatrix4(actor.matrixWorld);
+    const surface = normal.clone().transformDirection(actor.matrixWorld);
+    joint.updateWorldMatrix(true, false);
+    inv.copy(joint.matrixWorld).invert();
+    const local = world.clone().applyMatrix4(inv);
+    const spot = { world, surface, part, match, joint, at: V(), local, focus: point.mass > 3 ? 6.4 : 11.43 };
+    data.spot = spot;
+    return spot;
+  }
+  // Small cut decals are clipped against the triangles of one rigid
+  // joint. They bend with that bone, never bleed onto another limb or
+  // hang in the air if the plate is detached. All points live in the
+  // original coordinate frame, even after clipping against a bevel.
+  function clip(poly, axis, limit, sign) {
+    if (!poly.length) return poly;
+    const result = [];
+    let a = poly[poly.length - 1],
+      d = a[axis] * sign - limit;
+    for (const b of poly) {
+      const t = b[axis] * sign - limit;
+      if (t > 0 !== d > 0) result.push(a.clone().lerp(b, d / (d - t)));
+      if (t <= 0) result.push(b);
+      a = b;
+      d = t;
+    }
+    return result;
+  }
+  function scrape(actor, spot, q, rng) {
+    const { geom } = actor.userData.hitSurface;
+    const { joint, surface, world, part } = spot;
+    const projected = V().set(sin(q.edge), q.vertical, cos(q.edge)).projectOnPlane(surface);
+    if (projected.lengthSq() < 0.001 || q.thrust) projected.set(0.71, 0.32, 0.22).projectOnPlane(surface);
+    projected.normalize();
+    const across = V().crossVectors(surface, projected).normalize();
+    const base = new T.Matrix4().makeBasis(projected, across, surface).setPosition(world);
+    const local = new T.Matrix4().copy(joint.matrixWorld).invert().multiply(base);
+    const toMark = base.invert().multiply(joint.matrixWorld);
+    const w = (q.thrust ? 0.077 : q.arm === 2 ? 0.139 : 0.227) * (0.816 + 0.259 * q.speed);
+    const h = q.arm === 2 ? 0.041 : q.thrust ? 0.019 : 0.0123;
+    const index = geom.index.array,
+      vertices = part.p,
+      from = part.offset,
+      to = from + part.p.length;
+    const pos = [],
+      shade = [];
+    const hard = q.elastic > 0.19;
+    const lip = hard ? [0.859, 0.865, 0.751] : [0.251, 0.12, 0.041];
+    const baseShade = hard ? [0.034, 0.019, 0.019] : [0.102, 0.019, 0.016];
+    const records = [];
+    for (let i = part.indexStart; i < part.indexStart + part.indexCount; i += 3) {
+      const a = index[i] * 3;
+      if (a < from || a >= to) continue;
+      const facet = [a, index[i + 1] * 3, index[i + 2] * 3].map((k) =>
+        V()
+          .fromArray(vertices, k - from)
+          .applyMatrix4(toMark),
+      );
+      if (facet.every((v) => v.z < -0.084) || facet.every((v) => v.z > 0.036)) continue;
+      if (
+        facet.every((v) => v.x < -w) ||
+        facet.every((v) => v.x > w) ||
+        facet.every((v) => v.y < -0.141) ||
+        facet.every((v) => v.y > 0.141)
+      )
+        continue;
+      records.push(facet);
+    }
+    function stripe(half, lo, hi, tint, bias) {
+      for (let v of records) {
+        v = clip(v, "x", half, 1);
+        v = clip(v, "x", half, -1);
+        v = clip(v, "y", hi, 1);
+        v = clip(v, "y", -lo, -1);
+        v = clip(v, "z", 0.082, -1);
+        v = clip(v, "z", 0.034, 1);
+        for (let j = 2; j < v.length; j++) {
+          for (const p of [v[0], v[j - 1], v[j]]) {
+            at.copy(p);
+            at.z += bias;
+            at.applyMatrix4(local);
+            pos.push(at.x, at.y, at.z);
+            const edge = 1 - 0.69 * abs(p.x / half);
+            for (const c of tint) shade.push(c * edge);
+          }
+        }
+      }
+    }
+    stripe(w, -h, 0.496 * h, baseShade, 0.0031);
+    stripe(w * 0.927, h * 0.496, h, lip, 0.0042);
+    if (hard) stripe(w * (0.58 + rng() * 0.33), -h * 2.71, -h * 2.366, lip, 0.0031);
+    if (!pos.length) return null;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
+    return new T.Mesh(
+      geo,
+      new T.MeshBasicMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        transparent: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        depthWrite: false,
+      }),
+    );
+  }
+
+  function arrow() {
+    const f = new Form(),
+      shaft = alloy(0x915023),
+      collar = alloy(0xe6c281);
+    f.rod(shaft, 0, 0.336, 0, 0.026, 0.93, 0.026);
+    for (const d of [-1, 1]) {
+      f.box(0x942719, d * 0.029, 0.708, 0, 0.059, 0.183, 0.018, 0, 0.247, d * 0.171);
+      f.box(0xe9dac4, 0, 0.692, d * 0.028, 0.011, 0.189, 0.059, -d * 0.21);
+    }
+    for (const y of [0.063, 0.572, 0.811]) f.rod(collar, 0, y, 0, 0.036, 0.035, 0.036);
+    return f.bake();
+  }
+  // Draw the mark from a scene-level effect. Its lifetime is bounded even
+  // on high-health training targets, and a vanished mount hides the mark.
+  function attach(view, p, q, actor, spot, rng) {
+    const embedded = q.arm === 3;
+    if ((!embedded && q.arm < 0 && p.source !== "claw") || q.arm === 4 || p.part != null) return;
+    let count = 0,
+      total = 0;
+    for (const f of view.fx) {
+      if (!f.o.userData.fixedTo) continue;
+      if (f.o.userData.fixedTo === actor) count++;
+      total++;
+    }
+    const fast = view.quality === "fast";
+    if (total >= (fast ? 6 : 17) || count >= (fast ? 2 : 4)) return;
+    const body = embedded ? arrow() : scrape(actor, spot, q, rng);
+    if (!body) return;
+    const { joint, local } = spot;
+    const pinned = new T.Group();
+    pinned.userData.fixedTo = actor;
+    pinned.matrixAutoUpdate = false;
+    pinned.add(body);
+    const life = embedded ? 2.713 : fast ? 1.827 : 3.731;
+    const resting = new T.Quaternion();
+    if (embedded) {
+      body.position.copy(local);
+      joint.getWorldQuaternion(rotation);
+      side.set(-sin(q.normal), -0.021, -cos(q.normal)).applyQuaternion(rotation.invert()).normalize();
+      resting.setFromUnitVectors(at.set(0, 1, 0), side);
+    }
+    function update(t) {
+      pinned.visible = !!actor.parent && actor.visible;
+      if (!pinned.visible) return;
+      pinned.matrix.copy(joint.matrixWorld);
+      pinned.matrixWorldNeedsUpdate = true;
+      if (embedded) {
+        const time = life * t;
+        const size = min(1, (1 - t) * 5.16);
+        body.scale.setScalar(size);
+        body.quaternion.copy(resting);
+        body.rotateX(sin(61 * time) * exp(-12.1 * time) * 0.29);
+      } else body.material.opacity = min(1, (1 - t) * 4.39);
+    }
+    view.timed(pinned, life, update);
+    update(0);
+  }
+  const cast = new T.Raycaster(V(), V(), 0, 1.934);
+  // Simulation sweeps the solid footprints. Locate the visible plank,
+  // bevel or swinging gong inside that footprint before making a spark.
+  function fixture(view, p) {
+    const court = view.monuments;
+    if (!p.block || !court || !FrostPhysics.training(view.game)) return p;
+    court.updateWorldMatrix(true, true);
+    cast.ray.direction.set(-sin(p.angle), 0, -cos(p.angle));
+    cast.ray.origin.set(p.x, p.y, p.z).addScaledVector(cast.ray.direction, -0.421);
+    const hit = cast
+      .intersectObject(court, true)
+      .find((i) => i.object.userData.fixture?.material === p.material);
+    if (!hit) return p;
+    const { point, object } = hit;
+    const q = p.point;
+    if (q) {
+      Art.longarms.constrain(view.game, q, point);
+      if (q.arm === 3 && p.material === "wood") {
+        const local = object.worldToLocal(point.clone());
+        attach(view, p, q, court, { joint: object, local }, random(view.impactId * 331));
+      }
+    }
+    return { x: point.x, y: point.y, z: point.z, facet: true };
+  }
+  function resolve(view, p) {
+    const q = p.point;
+    if (!q) return null;
+    const actor = actorFor(view, p);
+    if (!actor) return q;
+    const data = actor.userData.hitSurface;
+    if (data) data.spot = null;
+    if (p.source === "direct" || (p.force < 0.438 && !p.lethal)) return q;
+    const joint = Art.plates.position(view, p);
+    const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
+    const spot = find(actor, aim);
+    if (!spot) return aim;
+    const rng = random((view.impactId + 1) * 10639 + p.n);
+    attach(view, p, q, actor, spot, rng);
+    Art.longarms.constrain(view.game, q, spot.world);
+    const { x, y, z } = spot.world;
+    return { ...q, x, y, z, facet: true, nx: spot.surface.x, ny: spot.surface.y, nz: spot.surface.z };
+  }
+
+  const chips = {
+    wood: [0x994e28, 0xe8ae62, 0.029, 0.187, 0.036],
+    plate: [0x443638, 0xf5cf87, 0.068, 0.149, 0.019],
+    bronze: [0xad663e, 0xefa251, 0.081, 0.172, 0.019],
+    bell: [0xc18646, 0xffdf94, 0.081, 0.15, 0.026],
+    crystal: [0x4385ba, 0xbbeaff, 0.071, 0.231, 0.056],
+    cloth: [0x43302e, 0x9b6555, 0.094, 0.164, 0.014],
+    leather: [0x632718, 0xbd733c, 0.086, 0.178, 0.018],
+    hide: [0x641912, 0x992319, 0.061, 0.087, 0.043],
+    scale: [0x2c786f, 0xb3c6bc, 0.103, 0.163, 0.029],
+    bone: [0xc29072, 0xfce3af, 0.057, 0.163, 0.053],
+    stone: [0x605354, 0xcab49c, 0.133, 0.136, 0.108],
+  };
+  const tints = new T.Color(),
+    bright = new T.Color();
+  function splinters(view, p, x, y, z, yaw, strength, rng) {
+    const fast = view.quality === "fast";
+    if (view.fx.reduce((n, f) => n + (f.o.userData.chip ? 1 : 0), 0) >= (fast ? 3 : 9)) return;
+    const [hue, pale, sx, sy, sz] = chips[p.material];
+    const [bounce, , friction] = FrostPhysics.surfaces[p.material];
+    const count = Math.ceil((fast ? 0.714 : 1) * (p.bump ? 11 : p.broken ? 12 : p.heavy ? 9 : 5));
+    const geo = new T.OctahedronGeometry(1, 0);
+    const mat = new T.MeshPhongMaterial({
+      specular: bounce > 0.2 ? 0xedbb96 : 0x302735,
+      shininess: bounce > 0.2 ? 18 : 9,
+      flatShading: true,
+    });
+    const mesh = new T.InstancedMesh(geo, mat, count);
+    mesh.position.set(x, y, z);
+    mesh.userData.chip = true;
+    mesh.frustumCulled = false;
+    const batch = [];
+    const life = fast ? 0.96 : 1.619;
+    for (let i = 0; i < count; i++) {
+      const a = yaw + (i % 3 ? (rng() - 0.5) * 1.837 : rng() * pi * 2);
+      const speed = (1.14 + 4.271 * rng()) * strength;
+      const size = (0.42 + 0.71 * rng()) * min(1.3, 0.41 + strength * 0.54);
+      const drop = p.point?.drop;
+      const air = drop ? -3.37 : 1.438;
+      const q = {
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: sin(a) * speed,
+        vz: cos(a) * speed,
+        vy: (rng() * 5.4 + air - 1.54) * strength,
+        ax: 2.4 * rng(),
+        ay: rng() * pi,
+        az: rng() * pi,
+        spin: 9.18 + rng() * 18.37,
+        size,
+        rest: false,
+      };
+      mesh.setColorAt(i, tints.set(hue).lerp(bright.set(pale), rng()));
+      batch.push(q);
+    }
+    const g = view.game;
+    const o = new T.Object3D();
+    let age = 0;
+    function update(u) {
+      const time = u * life;
+      // Fixed contact intervals keep the bounce and skid independent of
+      // display rate. Chips lose horizontal speed on each ground contact.
+      while (age + 1 / 120 <= time + 0.000001) {
+        age += 1 / 120;
+        for (const q of batch) {
+          if (q.rest) continue;
+          q.vy -= 16.9 / 120;
+          const nx = q.x + q.vx / 120,
+            nz = q.z + q.vz / 120;
+          if (
+            g.delve &&
+            y + q.y < 1.387 &&
+            g.combatFloor(x + q.x, z + q.z) &&
+            !g.combatFloor(x + nx, z + nz)
+          ) {
+            if (!g.combatFloor(x + nx, z + q.z)) q.vx *= -0.398;
+            if (!g.combatFloor(x + q.x, z + nz)) q.vz *= -0.398;
+          } else {
+            q.x = nx;
+            q.z = nz;
+          }
+          q.y += q.vy / 120;
+          q.ax += q.spin / 120;
+          q.ay += (q.spin * 0.351) / 120;
+          q.az += (q.spin * 0.472) / 120;
+          const floor = sz * q.size * 0.591 - y + 0.026;
+          if (q.y <= floor && q.vy < 0) {
+            if (g.delve && !g.combatFloor(x + q.x, z + q.z) && q.y > floor - 1.4) continue;
+            q.y = floor;
+            q.vy *= -bounce;
+            const slow = (1 - friction * 0.43) * 0.718;
+            q.vx *= slow;
+            q.vz *= slow;
+            q.spin *= bounce * 1.06;
+            if (q.vy < 0.216) q.rest = true;
+          }
+        }
+      }
+      for (let i = 0; i < count; i++) {
+        const q = batch[i],
+          weight = q.size * min(1, (1 - u) * 4.6);
+        o.position.set(q.x, q.y, q.z);
+        o.scale.set(sx * weight, sy * weight, sz * weight);
+        o.rotation.set(q.rest ? pi / 2 : q.ax, q.ay, q.rest ? 0 : q.az, "YXZ");
+        o.updateMatrix();
+        mesh.setMatrixAt(i, o.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    view.timed(mesh, life, update);
+    update(0);
+  }
+  // Detach the actual rigid pieces gripped by the defeated actor. Only
+  // their geometry is copied. The source skeleton stays bound for the fall.
+  function weapon(actor) {
+    const rack = actor.userData.hitSurface,
+      hilt = actor.userData.hilt;
+    if (!rack || !hilt || hilt.scale.x < 0.045) return null;
+    const { geom, parts } = rack;
+    const index = geom.index.array,
+      colors = geom.attributes.color.array;
+    const vertices = [],
+      normals = [],
+      rgb = [],
+      indices = [];
+    hilt.updateWorldMatrix(true, true);
+    inv.copy(hilt.matrixWorld).invert();
+    const frame = new T.Matrix4(),
+      axis = new T.Matrix3();
+    for (const part of parts) {
+      let node = part.joint;
+      while (node && node !== hilt) node = node.parent;
+      if (!node) continue;
+      const origin = vertices.length / 3 - part.offset / 3;
+      frame.multiplyMatrices(inv, part.joint.matrixWorld);
+      axis.getNormalMatrix(frame);
+      for (let j = 0; j < part.p.length; j += 3) {
+        at.fromArray(part.p, j).applyMatrix4(frame);
+        normal.fromArray(part.n, j).applyNormalMatrix(axis);
+        vertices.push(at.x, at.y, at.z);
+        normals.push(normal.x, normal.y, normal.z);
+        const k = part.offset + j;
+        rgb.push(colors[k], colors[k + 1], colors[k + 2]);
+      }
+      for (let j = part.indexStart; j < part.indexStart + part.indexCount; j++)
+        indices.push(index[j] + origin);
+    }
+    if (!indices.length) return null;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    geo.setIndex(indices);
+    geo.computeBoundingBox();
+    const centre = geo.boundingBox.getCenter(V()),
+      span = geo.boundingBox.getSize(V());
+    geo.translate(-centre.x, -centre.y, -centre.z);
+    const piece = new T.Mesh(
+      geo,
+      new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess: 37, specular: 0x9e886c }),
+    );
+    hilt.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale);
+    piece.position.copy(centre).applyMatrix4(hilt.matrixWorld);
+    piece.userData.height = max(0.033, min(0.256, span.z * 0.43)) * piece.scale.z;
+    piece.userData.thrown = true;
+    hilt.scale.setScalar(0.0001);
+    return piece;
+  }
+  function disarm(view, e, actor) {
+    const h = e.reaction?.hit,
+      p = h?.point;
+    if (!p || e.kind === 2 || e.anchor || h.source === "direct" || p.speed < 0.416) return;
+    if (view.fx.filter((f) => f.o.userData.thrown).length >= (view.quality === "fast" ? 3 : 8)) return;
+    const m = weapon(actor);
+    if (!m) return;
+    const g = view.game,
+      dir = h.yaw || 1;
+    const start = m.position.clone();
+    const theta = p.push + dir * 1.315;
+    const x = sin(theta),
+      z = cos(theta);
+    const speed = min(6.223, 2.52 + p.speed * 1.637);
+    const floor = m.userData.height;
+    const spin = new T.Quaternion(),
+      initial = m.quaternion.clone();
+    const scale = m.scale.x;
+    const settle = new T.Quaternion().setFromEuler(new T.Euler(pi * 0.5, theta + 1.298, 0, "YXZ"));
+    const rot = V()
+      .set(z, dir * 0.335, -x)
+      .normalize();
+    const lift = min(4, 1.841 + p.speed * 0.91),
+      base = max(0.13, start.y - floor),
+      gravity = 16.9;
+    const strike = Math.sqrt(lift * lift + 2 * gravity * base);
+    const flight = (lift + strike) / gravity;
+    const time = flight + (2 * strike * 0.261) / gravity;
+    if (!g.combatFloor(start.x, start.z)) {
+      start.x = e.x;
+      start.z = e.z;
+    }
+    const track = FrostPhysics.slide(g, start.x, start.z, x * speed, z * speed, 0.437, 1.731);
+    const life = time + (view.quality === "fast" ? 0.592 : 1.55);
+    view.timed(m, life, (u) => {
+      const t = life * u,
+        air = min(flight, t),
+        ground = max(0, t - flight);
+      const bounce = max(0, strike * 0.261 * ground - gravity * 0.5 * ground * ground);
+      const move = air + 0.088 * (1 - exp(-ground * 8.831));
+      FrostPhysics.position(track, move, m.position);
+      m.position.y = floor + (ground > 0 ? bounce : max(0, base + lift * t - 0.5 * gravity * t * t));
+      m.quaternion.multiplyQuaternions(
+        spin.setFromAxisAngle(rot, (-air * 9.741 - ground * 3.41) * dir),
+        initial,
+      );
+      m.quaternion.slerp(settle, Math.min(1, ground / (time - flight + 0.024)));
+      m.scale.setScalar(scale * min(1, (1 - u) * 5.931));
+    });
+  }
+  return { find, fixture, resolve, splinters, weapon, disarm };
+})();

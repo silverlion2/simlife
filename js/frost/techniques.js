@@ -17,7 +17,7 @@ const FrostTechniques = (() => {
   const ease = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t));
   const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const large = (g, e) => (g.zone === 3 || g.siege || g.wreck) && e.kind === 2;
+  const large = (g, e) => (g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2;
   const edge = (g, e) => Math.max(0, dist(g.h, e) - (large(g, e) ? 1.15 : 0));
   const pass = (c, i) =>
     c.parts.length > 1 ? { hand: c.parts[i].hand, last: i === c.parts.length - 1 } : null;

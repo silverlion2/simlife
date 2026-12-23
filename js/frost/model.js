@@ -11,6 +11,10 @@ const Frost = (() => {
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const techniques = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
+  const engram = typeof module !== "undefined" ? require("./engram") : FrostEngram;
+  const delve = typeof module !== "undefined" ? require("./delve") : FrostDelve;
+  const cave = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+  const hollows = typeof module !== "undefined" ? require("./hollows") : FrostHollows;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
@@ -19,6 +23,7 @@ const Frost = (() => {
   const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
+  const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -222,13 +227,14 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
       tide: tideState(),
       saga: fleet.initial(),
       arsenal: arsenal.initial(),
+      delve: engram.initial(),
       lattice: lattice.initial(),
       bastion: bastion.initial(),
       kits: kits.initial(),
@@ -272,6 +278,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.delve === undefined) s.delve = engram.initial();
     if (s && typeof s === "object" && s.heritage === undefined) s.heritage = heritage.initial();
     if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
     if (s && typeof s === "object" && s.bastion === undefined) s.bastion = bastion.initial();
@@ -375,6 +382,7 @@ const Frost = (() => {
       !list(s.talents, 4, (n) => ok(n, 8)) ||
       !arsenal.valid(s.arsenal, s.level) ||
       !lattice.valid(s.lattice) ||
+      !engram.valid(s.delve) ||
       !list(s.equip, slots.length, item) ||
       s.equip.some((g, i) => g.slot !== i) ||
       !Array.isArray(s.bag) ||
@@ -455,6 +463,7 @@ const Frost = (() => {
     salutes = 0;
     signalCooldown = 0;
     dustGained = 0;
+    /** @type {ReturnType<typeof delve.create>|null} */ delve = null;
     breaks = 0;
     healBank = 0;
     /** @type {ReturnType<World["assess"]>|null} */
@@ -518,7 +527,8 @@ const Frost = (() => {
       return (
         arsenal.interval(this.attributes, i, skills[i].cd) *
         (i === 2 && this.s.discipline.path[2] === 3 ? 1.25 : 1) *
-        (i < 5 && fleet.boon(this, 4) ? 0.7 : 1)
+        (i < 5 && fleet.boon(this, 4) ? 0.7 : 1) *
+        (i >= 1 && i <= 3 && delve.lit(this, 2) ? 0.72 : i === 4 && delve.lit(this, 7) ? 0.74 : 1)
       );
     }
     heal(n) {
@@ -548,7 +558,7 @@ const Frost = (() => {
           0.8,
           0.06 + 0.0045 * a[2] + 0.05 * this.count(7) + eye * 0.02 + (fleet.boon(this, 3) ? 0.25 : 0),
         ),
-        speed: 6.1 * (1 + Math.min(0.7, 0.0022 * a[3] + wind * 0.02)),
+        speed: 6.1 * (delve.lit(this, 7) ? 1.16 : 1) * (1 + Math.min(0.7, 0.0022 * a[3] + wind * 0.02)),
         pots: 3 + this.count(5) + (fleet.boon(this, 2) ? 2 : 0),
       });
     }
@@ -893,6 +903,7 @@ const Frost = (() => {
       return partners.command(this);
     }
     home() {
+      this.delve = null;
       this.wreck = null;
       this.siege = null;
       this.art = fencing.state();
@@ -901,6 +912,7 @@ const Frost = (() => {
       this.ration = -1;
       this.combatStats = null;
       this.healBank = 0;
+      this.kinetics = { walls: 0, clashes: 0 };
       this.tally = combatLog();
       this.echo = heritage.state();
       this.breaks = this.parries = this.riposte = 0;
@@ -1114,6 +1126,7 @@ const Frost = (() => {
       this.move = { x, z };
       if (x || z) {
         if (this.trail) this.trail.path = [];
+        if (this.delve) delve.clear(this);
         this.target = null;
         this.lock = null;
       }
@@ -1121,9 +1134,22 @@ const Frost = (() => {
     click(point) {
       if (this.result) return;
       this.sight = null;
+      if (physics.training(this) && physics.yard.includes(point)) {
+        this.lock = null;
+        this.target = point;
+        this.emit("mark", point);
+        return;
+      }
       const tagged = this.drops.find((drop) => drop === point);
       const near = tagged ? null : this.nearest(point, 1.35);
       const loot = tagged || this.drops.find((d) => distance(d, point) < 1);
+      if (this.delve) {
+        delve.clear(this);
+        if (!near) {
+          delve.travel(this, loot || point);
+          return;
+        }
+      }
       if (this.trail && !near && trails.travel(this, loot || point)) return;
       if (this.trail && !near && this.trail.active >= 0)
         point = trails.path(this.trail, this.h, point).at(-1) || this.h;
@@ -1141,21 +1167,42 @@ const Frost = (() => {
       /** @type {Foe|null} */ let res = null;
       for (const e of this.enemies) {
         const d = distance(e, from);
-        if (d < r && e.hp > 0 && !e.shield) {
+        if (
+          d < r &&
+          e.hp > 0 &&
+          !e.shield &&
+          (!this.delve || from !== this.h || cave.line(this.delve.map, from, e, 0.122))
+        ) {
           r = d;
           res = e;
         }
       }
       return res;
     }
+    clearSight(a, b) {
+      return physics.training(this)
+        ? !physics.obstacle(this, a, b, 0.119)
+        : !this.delve || cave.line(this.delve.map, a, b, 0.119);
+    }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
+      if (physics.training(this) && physics.drills(x, z)) return false;
+      if (this.delve) return cave.inside(this.delve.map, x, z);
       if (this.wreck) return wreck.inside(x, z);
       if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
       if (this.siege) return Math.abs(x) <= bastion.limit.x && Math.abs(z) <= bastion.limit.z;
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
+      if (physics.training(this)) {
+        const n = Math.min(128, Math.max(1, Math.ceil(Math.max(Math.abs(x), Math.abs(z)) / 0.21)));
+        for (let i = 0; i < n; i++) {
+          if (this.combatFloor(unit.x + x / n, unit.z)) unit.x += x / n;
+          if (this.combatFloor(unit.x, unit.z + z / n)) unit.z += z / n;
+        }
+        return;
+      }
+      if (this.delve) return cave.move(this.delve.map, unit, x, z);
       if (this.wreck) return wreck.move(unit, x, z);
       if (this.siege) {
         const b = bastion.limit;
@@ -1212,22 +1259,32 @@ const Frost = (() => {
         this.heal(Math.ceil(this.attributes.hp * Math.min(1, 0.55 + this.attributes.m.potion * 0.01)));
         h.pots--;
       }
-      const enemy = this.opponent;
+      const fixture = i === 0 && physics.training(this) && physics.yard.includes(point);
+      const enemy = fixture ? null : this.opponent;
       const id = fencing.weapon(this.s);
       const firing = i === 0 && shots.ranged(id);
       const reach = firing
         ? shots.reach(id)
-        : this.zone === 3 || ((this.siege || this.wreck) && enemy?.kind === 2)
+        : this.zone === 3 || ((this.siege || this.wreck || this.delve) && enemy?.kind === 2)
           ? techniques.lock(id) + 1.01
           : techniques.lock(id);
       if (
         i === 0 &&
         enemy &&
-        distance(h, enemy) > reach &&
+        (!physics.training(this) || this.clearSight(h, enemy)) &&
+        (distance(h, enemy) > reach || (this.delve && !shots.line(this, h, enemy))) &&
         !(firing && (point || this.move.x || this.move.z))
       ) {
+        if (this.delve) delve.clear(this);
         this.lock = this.target = enemy;
         return;
+      }
+      if ((this.delve || physics.training(this)) && i === 2) {
+        const p = point || enemy;
+        if (p && !shots.line(this, h, p)) {
+          this.say("落点被墙体遮挡");
+          return;
+        }
       }
       if (i === 4) {
         if (this.move.x || this.move.z) h.angle = bearing({ x: 0, z: 0 }, this.move);
@@ -1236,7 +1293,8 @@ const Frost = (() => {
         this.evading = 0.42;
         h.dash = 0.18;
         heritage.dash(this);
-      } else if (enemy) h.angle = bearing(h, enemy);
+      } else if (fixture) h.angle = bearing(h, point);
+      else if (enemy) h.angle = bearing(h, enemy);
       h.cd[i] = this.cooldown(i);
       h.mp -= cost;
       if (i < 4) {
@@ -1257,7 +1315,7 @@ const Frost = (() => {
         return;
       }
       if (i === 0 && !this.town) {
-        melee.start(this, id, dmg);
+        melee.start(this, id, dmg, fixture ? point : null);
         return;
       }
       this.emit("cast", { i, x: dest.x, z: dest.z, angle: h.angle, combo: h.combo });
@@ -1275,6 +1333,7 @@ const Frost = (() => {
         this.art.prime = sorted[0] || null;
         for (const e of sorted.slice(0, path[3] === 3 ? 2 : this.attributes.active[5] ? 7 : 5)) {
           if (distance(h, e) > 14) break;
+          if (this.delve && !shots.line(this, last, e)) continue;
           this.emit("bolt", { a: last, b: e });
           this.hit(e, dmg * 2.5, "chain", last);
           dmg *= this.attributes.active[5] ? 0.92 : 0.84;
@@ -1287,9 +1346,12 @@ const Frost = (() => {
           if (
             e.hp <= 0 ||
             e.shield ||
+            (this.delve && !shots.line(this, dest, e)) ||
             distance(e, dest) >
               (i === 1 ? 5.4 : 4) +
-                (isDrake(this.zone, e) || ((this.siege || this.wreck) && e.kind === 2) ? 1.15 : 0)
+                (isDrake(this.zone, e) || ((this.siege || this.wreck || this.delve) && e.kind === 2)
+                  ? 1.15
+                  : 0)
           )
             continue;
           if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
@@ -1314,6 +1376,13 @@ const Frost = (() => {
     ) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
+      if (
+        source !== "direct" &&
+        source !== "scorch" &&
+        ((this.delve && !cave.line(this.delve.map, origin, e, 0.057)) ||
+          (physics.training(this) && !this.clearSight(origin, e)))
+      )
+        return;
       const seal = heritage.sourceIndex(source);
       const school = seal >= 0 ? seal % 4 : source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
@@ -1324,6 +1393,7 @@ const Frost = (() => {
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
         (amount * raw + burst) *
+          delve.offense(this, e, source, origin) *
           (this.riposte > 0 ? (stats.counts[4] >= 6 ? 1.8 : 1.35) : 1) *
           multiplier *
           (e.breach > 0 ? 1.23 : 1) *
@@ -1393,6 +1463,7 @@ const Frost = (() => {
       );
       if (contact.part !== null) this.tally.chips++;
       if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
+      if (this.delve) hollows.contact(this, e, contact);
       if (this.wreck) wreck.hit(this, e, contact);
       if (this.siege) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
@@ -1403,6 +1474,7 @@ const Frost = (() => {
       if (this.practice && e.hp <= 0) {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
         e.dents = e.breach = 0;
+        physics.clear(e);
         e.firstBreak = undefined;
         e.strain = 0;
         this.practice.downs++;
@@ -1445,19 +1517,21 @@ const Frost = (() => {
         this.heal(this.attributes.hp);
         this.emit("level", s.level);
       }
-      if (boss || this.random() < 0.33 || this.summary.kills === 1) {
+      if (boss || this.random() < (this.delve ? 0.215 : 0.33) || this.summary.kills === 1) {
         const randomSlot = Math.floor(this.random() * slots.length);
         // Early victories include a primary piece while the rest of a run
         // rolls across every slot, including the new defensive pieces.
         const slot =
-          boss && this.zone < 3 && !this.clears(this.zone)
+          boss && !this.delve && this.zone < 3 && !this.clears(this.zone)
             ? [0, 1, 2][this.zone]
             : boss && this.wreck
               ? this.wreck.slots[randomSlot % 3]
               : randomSlot;
         const r = this.random() / (1 + Math.min(1.25, mods.luck * 0.01));
         const tier = boss
-          ? (this.wreck?.count === 3 && this.rank >= 3) || r < 0.24 + this.lootZone * 0.13
+          ? (this.delve && (this.rank >= 4 || this.delve.hard === 7)) ||
+            (this.wreck?.count === 3 && this.rank >= 3) ||
+            r < 0.24 + this.lootZone * 0.13
             ? 3
             : 2
           : r < 0.03
@@ -1490,7 +1564,7 @@ const Frost = (() => {
         };
         this.roll(
           gear,
-          !!e.elite || !!(boss && (this.trail || this.siege || this.wreck)),
+          !!e.elite || !!(boss && (this.trail || this.siege || this.wreck || this.delve)),
           Math.floor(r * 1999),
         );
         if (boss && this.wreck) {
@@ -1502,10 +1576,18 @@ const Frost = (() => {
             gear.imprint.dye = [5, 2, 4, 1][this.wreck.port];
           }
         }
+        if (boss && this.delve && gear.imprint) {
+          gear.imprint.holes = Math.max(
+            gear.imprint.holes,
+            Math.min(3, 2 + Number(this.delve.depth === 3 || this.delve.hard === 7)),
+          );
+          this.delve.relic = gear;
+        }
         heritage.roll(this, e, gear);
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
       }
+      if (this.delve) delve.defeat(this, e);
       this.emit("death", e);
     }
     collect(drop) {
@@ -1556,6 +1638,7 @@ const Frost = (() => {
     finish(win) {
       if (this.practice) return;
       if (this.town || this.result) return;
+      if (this.delve && !delve.settle(this, win)) return;
       melee.interrupt(this);
       shots.clear(this);
       heritage.clear(this);
@@ -1574,12 +1657,12 @@ const Frost = (() => {
           this.s.tide.kills++;
           this.summary.scales = this.rank;
           this.s.tide.scales = Math.min(999999999, this.s.tide.scales + this.rank);
-        } else this.s.wins[this.zone]++;
+        } else if (!this.delve) this.s.wins[this.zone]++;
         this.summary.core = this.wreck
           ? this.rank + this.wreck.count
           : this.siege
             ? this.rank
-            : (this.zone + 1 + (this.trail ? 1 : 0)) * this.rank;
+            : (this.zone + 1 + (this.trail || this.delve ? 1 : 0)) * this.rank;
         this.gain([0, 0, 0, this.summary.core]);
         this.s.best = Math.max(this.s.best, this.rank);
         for (const d of this.drops) this.collect(d);
@@ -1633,6 +1716,7 @@ const Frost = (() => {
             manual *
             (guarded ? 0.39 : 1) *
             fleet.peril(this) *
+            (delve.lit(this, 1) ? 0.81 : 1) *
             (fleet.boon(this, 1) ? 0.7 : 1),
         ),
       );
@@ -1763,7 +1847,12 @@ const Frost = (() => {
         e.angle = bearing(e, h);
         return;
       }
-      if (impact.step(this, e, dt)) return;
+      if (impact.step(this, e, dt, true)) return;
+      if (physics.training(this)) {
+        e.angle = bearing(e, h);
+        return;
+      }
+      if (this.delve) return hollows.step(this, e, dt);
       if (this.wreck) return wreck.step(this, e, dt);
       if (this.siege) return bastion.step(this, e, dt);
       if (e.creature) return wild.step(this, e, dt);
@@ -1865,21 +1954,34 @@ const Frost = (() => {
         let { x, z } = this.move;
         if (this.target && !this.art.held && !this.art.guard) {
           const range = shots.reach(fencing.weapon(this.s));
+          const test = physics.training(this) && physics.yard.some((b) => b === this.target);
+          const detour = this.delve && this.lock && !shots.line(this, h, this.lock);
           if (
+            !detour &&
             distance(this.target, h) <
-            (this.lock
-              ? range
-                ? range - 0.2
-                : this.zone === 3 || ((this.siege || this.wreck) && this.lock.kind === 2)
-                  ? techniques.lock(fencing.weapon(this.s)) + 0.8
-                  : techniques.lock(fencing.weapon(this.s)) - 0.25
-              : 0.18)
+              (this.lock
+                ? range
+                  ? range - 0.2
+                  : this.zone === 3 || ((this.siege || this.wreck || this.delve) && this.lock.kind === 2)
+                    ? techniques.lock(fencing.weapon(this.s)) + 0.8
+                    : techniques.lock(fencing.weapon(this.s)) - 0.25
+                : test
+                  ? range || 2.072
+                  : 0.18)
           ) {
-            if (this.lock) this.use(0);
-            else this.target = this.trail?.path.shift() || null;
+            if (test) {
+              if (h.cd[0] <= 0 && h.dash <= 0) {
+                this.use(0, this.target);
+                this.target = null;
+              }
+            } else if (this.lock) this.use(0);
+            else this.target = this.delve?.path.shift() || this.trail?.path.shift() || null;
           } else {
-            x = this.target.x - h.x;
-            z = this.target.z - h.z;
+            const next = detour && this.delve ? cave.steer(this.delve.map, h, this.target) : this.target;
+            if (next) {
+              x = next.x - h.x;
+              z = next.z - h.z;
+            }
           }
         }
         if (this.art.assault || this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
@@ -1890,7 +1992,8 @@ const Frost = (() => {
           h.walk += dt * 12;
           const n =
             (this.attributes.speed * dt * (this.art.held ? 0.32 : active ? 0.491 : 1)) / Math.hypot(x, z);
-          this.moveBy(h, x * n, z * n);
+          const step = this.delve && this.target ? Math.min(1, n) : n;
+          this.moveBy(h, x * step, z * step);
         } else h.walk = 0;
       }
       partners.step(this, dt);
@@ -1911,6 +2014,10 @@ const Frost = (() => {
       }
       if (this.wreck) {
         wreck.tick(this, dt);
+        if (this.result) return;
+      }
+      if (this.delve) {
+        delve.tick(this, dt);
         if (this.result) return;
       }
       if (this.trail) trails.scout(this, dt);
@@ -1942,7 +2049,11 @@ const Frost = (() => {
         this.collect(d);
         return false;
       });
-      if (!this.enemies.length) {
+      if (this.delve?.won) {
+        this.finish(true);
+        return;
+      }
+      if (!this.enemies.length && !this.delve) {
         if (this.practice) return;
         if (this.wreck) {
           wreck.cleared(this);
@@ -1957,12 +2068,14 @@ const Frost = (() => {
         else this.spawn();
         return;
       }
+      physics.advance(this, dt);
       fleet.current(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
+      physics.settle(this, dt);
       this.shots = this.shots.filter((p) => {
         const f = p.flight;
         let step = dt;
-        const before = f ? { x: p.x, z: p.z } : null;
+        const before = f || this.delve || physics.training(this) ? { x: p.x, z: p.z } : null;
         if (f) {
           const speed = Math.hypot(p.vx, p.vz);
           step = Math.min(step, f.left / speed);
@@ -1970,11 +2083,27 @@ const Frost = (() => {
         }
         p.x += step * p.vx;
         p.z += step * p.vz;
-        if (f && before ? wild.swept(before, p, h) <= f.r : distance(h, p) < 0.7) {
+        if (
+          before &&
+          ((this.delve && !cave.line(this.delve.map, before, p, 0.061)) ||
+            (physics.training(this) && !this.clearSight(before, p)))
+        ) {
+          physics.clash(
+            this,
+            physics.obstacle(this, before, p, 0.128),
+            Math.atan2(p.vx, p.vz),
+            4,
+            false,
+            true,
+          );
+          return false;
+        }
+        if (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7) {
           this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "missile", p.owner);
           return false;
         }
         if (f) return f.left > 1e-5;
+        if (this.delve) return true;
         if (this.trail) return trails.inside(this.trail, p.x, p.z);
         return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
       });

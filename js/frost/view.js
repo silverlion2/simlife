@@ -229,6 +229,7 @@ const FrostView = (() => {
       this.impulse = null;
       this.origin = this.focus;
       this.flare = null;
+      this.finishStroke = null;
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
@@ -256,6 +257,24 @@ const FrostView = (() => {
       this.scene.add(this.landscape);
       this.monuments = null;
       const trail = this.game.trail;
+      if (FrostPhysics.training(this.game)) {
+        this.monuments = Art.buttress(this.game);
+        this.scene.add(this.monuments);
+      }
+      if (this.game.delve) {
+        this.planSignature = "canal/" + zone + "/" + this.game.delve.seed;
+        const shade = [0x194552, 0x5a2d32, 0x212d50][zone];
+        this.scene.background.set(shade);
+        this.scene.fog.color.set(shade);
+        this.sky.color.set([0xaee6e9, 0xffc5a8, 0xbacadf][zone]);
+        this.sky.groundColor.set([0x4f7572, 0x824436, 0x615984][zone]);
+        this.rim.color.set([0x60fcd9, 0xff7029, 0x65b9ff][zone]);
+        this.rim.intensity = 1.78;
+        sun.position.multiplyScalar(5.7);
+        Object.assign(sun.shadow.camera, { left: -73, right: 73, top: 73, bottom: -73, far: 240 });
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.shadow.bias = -0.00009;
+      }
       if (trail) {
         this.planSignature = "road/" + trail.seed;
         this.monuments = Art.toll(trail);
@@ -272,17 +291,19 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.wreck) this.planSignature = "distress/" + this.game.wreck.port;
-      const terrain = this.game.wreck
-        ? Art.adrift(this.game)
-        : this.game.siege
-          ? Art.rampart(this.game)
-          : trail
-            ? Art.crossing(trail)
-            : zone === 4
-              ? Art.observatory()
-              : zone === 3
-                ? Art.seaFort()
-                : Art.terrain(zone);
+      const terrain = this.game.delve
+        ? Art.canals.scene(this.game)
+        : this.game.wreck
+          ? Art.adrift(this.game)
+          : this.game.siege
+            ? Art.rampart(this.game)
+            : trail
+              ? Art.crossing(trail)
+              : zone === 4
+                ? Art.observatory()
+                : zone === 3
+                  ? Art.seaFort()
+                  : Art.terrain(zone);
       this.landscape.add(terrain);
       this.seaTime = terrain.userData.seaTime;
       this.water = terrain.userData.water;
@@ -303,7 +324,7 @@ const FrostView = (() => {
         this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
-      } else {
+      } else if (!this.game.delve) {
         const color = [0x2dff97, 0xff4713, 0x339dff, 0xff781e, 0x9754ff, 0xff8f33, 0xff9542][zone];
         for (const x of [-1, 1])
           for (const z of [-1, 1])
@@ -1263,7 +1284,7 @@ const FrostView = (() => {
         tz = b ? 1 : g.h.z;
       const boss = g.enemies.find((e) => e.kind === 2);
       const limit = g.trail ? 23.04 : 10.7;
-      if (!g.town && !boss) {
+      if (!g.town && !boss && !g.delve) {
         // Give central enemies headroom under the wave announcement. Limit
         // the camera movement to keep the knight above the controls.
         const pad = this.w <= 550 ? 132 : this.h <= 520 ? 64 : this.w <= 760 ? 76 : 103;
@@ -1274,7 +1295,9 @@ const FrostView = (() => {
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / 0.621));
         }
       }
-      if (g.wreck) {
+      if (g.delve) {
+        tz -= boss ? 1.51 : 0.63;
+      } else if (g.wreck) {
         const follow = Frost.clamp((g.s.zoom - 1) * 1.291, 0, 1);
         tx = g.h.x * (0.192 + follow * 0.71);
         tz = g.h.z * (0.276 + follow * 0.677) - (boss ? 3.126 : 1.179) * (1 - follow);
@@ -1354,7 +1377,7 @@ const FrostView = (() => {
       return id;
     }
     // Request exact mesh hits first, then allow a small screen-space margin
-    // for a finger. Depth wins between overlapping meshes, distance between
+    // around the cursor. Depth wins between overlapping meshes, distance between
     // neighbours. Spawn order and the zoom factor must not pick the target.
     combatAt(x, y) {
       for (const label of this.lootLabels) {
@@ -1403,6 +1426,10 @@ const FrostView = (() => {
           nearest = d;
           close = e;
         }
+      }
+      if (FrostPhysics.training(this.game) && this.monuments) {
+        const hit = this.cast.intersectObject(this.monuments, true).find((c) => c.object.userData.fixture);
+        if (hit && hit.distance < depth) return hit.object.userData.fixture;
       }
       return target || close;
     }
@@ -1524,7 +1551,22 @@ const FrostView = (() => {
       if (this.game.siege) FrostFX.barrage.event(this, type, p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
+      if ((type === "obstacle" || type === "collision") && p.block)
+        this.monuments?.userData.bump?.(p, this.t);
       FrostFX.contact.event(this, type, p);
+      if (type === "contact" && p.lethal && !p.defender) {
+        if (this.chase && !p.boss && Math.hypot(p.x - h.x, p.z - h.z) < 4.17) {
+          this.chase.lastBlow = {
+            time: this.t,
+            x: p.x,
+            z: p.z,
+            angle: p.point?.push ?? p.angle,
+            distance: Math.min(1.361, (p.point?.speed ?? 1) * 0.77 + 0.16),
+          };
+        }
+        if (this.game.art.cut && ["blade", "cross"].includes(p.source))
+          this.finishStroke = { cut: this.game.art.cut, time: this.t, age: this.game.art.cut.age };
+      }
       if (type === "starBurst") FrostFX.starlight.erupt(this, p);
       FrostFX.blades.event(this, type, p);
       FrostFX.volley.event(this, type, p);
@@ -1597,11 +1639,24 @@ const FrostView = (() => {
           if (e.hp <= 0) {
             if (o.userData.binding) release(o.userData.binding);
             if (o.userData.trace) release(o.userData.trace);
-            const remnant = { ...e, wind: null, intent: null, stun: 0, swing: 0, walk: 0, breach: 0 };
+            const remnant = {
+              ...e,
+              wind: null,
+              intent: null,
+              order: null,
+              rush: null,
+              stun: 0,
+              swing: 0,
+              walk: 0,
+              breach: 0,
+            };
+            const fall = FrostPhysics.fall(g, e);
+            if (fall) FrostFX.surface.disarm(this, e, o);
             this.timed(o, e.anchor ? 0.361 : e.kind === 2 ? 1.269 : 0.921, (u) => {
-              remnant.fall = u;
+              FrostPhysics.tumble(fall, u, remnant);
               o.userData.occlude?.(g.h, this.chase ? 2 : 1);
               o.userData.pose(remnant, this.t);
+              if (remnant.height && !o.userData.resting) o.position.y += remnant.height;
               if (e.anchor) {
                 o.rotation.y += 0.19;
                 o.scale.setScalar(Math.max(0.002, 1 - u * u));
@@ -1694,10 +1749,35 @@ const FrostView = (() => {
         h = g.h;
       this.cameraStep(dt);
       if (g.result) this.aftermath += dt;
+      let knight = FrostFencing.pose(g);
+      // A room transition cancels the simulation's live hit sets. Let
+      // the arms finish the last stroke, without starting another one.
+      if (this.finishStroke) {
+        const { time, cut, age } = this.finishStroke;
+        const progress = age + this.t - time;
+        if (
+          h.dash > 0 ||
+          g.art.held ||
+          g.art.guard ||
+          g.art.assault ||
+          (g.art.cut && g.art.cut !== cut) ||
+          progress >= cut.life
+        )
+          this.finishStroke = null;
+        else if (!g.art.cut && (!h.walk || g.result) && (g.intro > 0 || g.result)) {
+          knight = {
+            ...h,
+            cast: 0,
+            combo: cut.combo,
+            cut: { ...cut, age: progress, bite: Art.longarms.stops.get(cut) ?? cut.bite },
+            angle: cut.angle,
+          };
+        }
+      }
       this.hero.userData.pose(
         g.result === "defeat"
           ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) }
-          : FrostFencing.pose(g),
+          : knight,
         t,
       );
       this.hero.visible = this.ring.visible = !this.build;
@@ -1742,7 +1822,7 @@ const FrostView = (() => {
         this.monuments.userData.advance(t, h, this.chase ? this.camera.position : null);
         this.weather.position.set(this.focus.x, 0, this.focus.z);
       }
-      if (g.zone === 3 || g.siege || g.wreck) this.seaTime.value = t;
+      if (g.zone === 3 || g.siege || g.wreck || g.delve) this.seaTime.value = t;
       if (g.town) {
         this.gate.userData.spin(t);
         if (this.beam) {
@@ -1791,6 +1871,7 @@ const FrostView = (() => {
       this.labels(dt);
     }
     get surfaceKey() {
+      if (this.game.delve) return "canals";
       return this.game.trail
         ? "crossing"
         : this.build
@@ -1819,7 +1900,15 @@ const FrostView = (() => {
       // multi-megapixel readback while holding the wheel during a fight.
       if (this.needsBackdrop) {
         const c = document.createElement("canvas");
-        const extent = build ? 0 : this.game.town ? 18.14 : this.game.trail ? 23.21 : 10.86;
+        const extent = build
+          ? 0
+          : this.game.delve
+            ? 52
+            : this.game.town
+              ? 18.14
+              : this.game.trail
+                ? 23.21
+                : 10.86;
         const spare = build ? zoom : zoom / 0.7;
         const width = extent * 2 + cw * spare,
           height = extent * 2 * sy + ch * spare;
@@ -1841,7 +1930,15 @@ const FrostView = (() => {
                 ? 0.75
                 : 1.12;
         const dpi = profile === "fast" ? baseDpi : Math.max(baseDpi, Math.min(devicePixelRatio, 2));
-        const limit = this.game.town ? 8600000 : this.game.trail ? 11200000 : 5300000;
+        const limit = this.game.delve
+          ? profile === "fast"
+            ? 9000000
+            : 17500000
+          : this.game.town
+            ? 8600000
+            : this.game.trail
+              ? 11200000
+              : 5300000;
         const ppm = Math.min(
           (dpi * scale) / zoom,
           Math.sqrt((profile === "fine" ? limit * 1.68 : limit) / (width * height)),
@@ -1873,6 +1970,12 @@ const FrostView = (() => {
           this.scene.fog.far = this.game.trail ? 83 : 78;
           if (this.game.trail) this.scene.fog.near = 46;
           this.pullBack(large, height * 0.69 - 18);
+          if (this.game.delve) {
+            large.far = 227;
+            large.updateProjectionMatrix();
+            this.scene.fog.near = 151;
+            this.scene.fog.far = 212;
+          }
         }
         this.gl.setRenderTarget(target);
         this.gl.render(this.scene, large);

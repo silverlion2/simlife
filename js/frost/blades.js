@@ -605,7 +605,7 @@ FrostFX.blades = (() => {
       for (let j = 0; j <= rows; j++) {
         const t = j / rows,
           age = tail + (tip - tail) * t;
-        const { x, y, z, phase } = FrostMelee.sample(cut, age);
+        const { x, y, z, phase } = FrostMelee.sample(cut, age, Art.longarms.stops.get(cut));
         const fade = (1 - 0.841 * Math.abs(phase) ** 5) * fading * (0.07 + 0.93 * t) * Math.min(t * 6, 1);
         for (let k = 0; k < silk.length; k++) {
           const i = j * silk.length + k;

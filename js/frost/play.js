@@ -472,9 +472,18 @@
           0.08,
         );
         break;
-      case "contact":
-        if (s.sound && audio && !p.source.endsWith("Gate")) music.impact(p);
+      case "collision":
+      case "obstacle":
+      case "contact": {
+        if (s.sound && audio && !p.source?.endsWith("Gate")) {
+          const dx = p.x - game.h.x,
+            dz = p.z - game.h.z;
+          const m = view?.camera.matrixWorld.elements;
+          const pan = m ? (m[0] * dx + m[2] * dz) / 4.96 : dx / 5;
+          music.impact(type === "contact" ? p : { ...p, bump: true }, pan, Math.hypot(dx, dz));
+        }
         break;
+      }
       case "hit":
         if (p.contact?.lethal || p.contact?.heavy) music?.strike(6);
         break;
@@ -2641,7 +2650,7 @@
       } else if (game.zone === 3) {
         p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
         p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
-      } else if (!game.town && !game.trail && r > 10.4) {
+      } else if (!game.town && !game.trail && !game.delve && r > 10.4) {
         p.x *= 10.4 / r;
         p.z *= 10.4 / r;
       }

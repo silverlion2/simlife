@@ -83,8 +83,10 @@ const FrostChase = (() => {
     }
     return closest;
   }
-  function track(g, m, dt, magnification = 1) {
-    const target = (m.follow = primary(g, m)),
+  /** @param {{x:number,z:number,kind:number,retreat:number}|null} residual */
+  function track(g, m, dt, magnification = 1, residual = null) {
+    m.follow = primary(g, m);
+    const target = residual || m.follow,
       h = g.h;
     const boss = target?.kind === 2;
     const size = boss
@@ -114,17 +116,29 @@ const FrostChase = (() => {
       m.yaw = wrap(m.yaw + clamp(diff * speed, -max, max));
     }
     const zoom = clamp(magnification, 0.62, 1.55);
-    const boom = 6.118 / zoom + size * 1.562;
+    const boom = 6.118 / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09;
     const rise = 3.334 / zoom + size * 0.612;
     const turn = m.pitch;
     m.arm = mix(m.arm, Math.max(1.418, boom * Math.cos(turn) - rise * Math.sin(turn)), k);
     m.up = mix(m.up, Math.max(1.68, 1.176 + boom * Math.sin(turn) + rise * Math.cos(turn)), k);
     m.lead = mix(m.lead, (target ? clamp(0.266 * dist, 1.003, 2.97) : 1.6) / Math.sqrt(zoom), k);
-    m.offset = mix(m.offset, (m.free ? 0.571 : target ? 0.701 + 0.225 * close : 0.476) / Math.sqrt(zoom), k);
+    let offset = (m.free ? 0.571 : target ? 0.701 + 0.225 * close : 0.476) / Math.sqrt(zoom);
+    if (target) {
+      const dx = target.x - h.x,
+        dz = target.z - h.z;
+      const across = dx * Math.cos(m.yaw) - dz * Math.sin(m.yaw);
+      const depth = -(dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw));
+      // Both left- and right-handed orbits keep the strike between
+      // the silhouettes. Do not re-centre on distant targets.
+      const middle = (across * 0.51 * (m.arm + m.lead)) / Math.max(2.6, m.arm + depth * 0.5);
+      const centre = residual ? 1 : clamp((5.25 - dist) / 1.71, 0, 1);
+      offset = mix(offset, clamp(middle, -2.206, 2.206), centre);
+    }
+    m.offset = mix(m.offset, offset, k);
     m.aim = mix(m.aim, 1.073 + Math.min(1.527, size * 0.473) + 0.041 * close, k);
     m.kicked = true;
     m.azimuth = wrap(m.yaw - Math.atan2(m.offset, m.arm + m.lead));
-    return target;
+    return m.follow;
   }
   function pose(m, center) {
     const x = center.x,

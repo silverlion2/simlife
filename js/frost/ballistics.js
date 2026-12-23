@@ -3,6 +3,7 @@
 // set so even point-blank fan shots cannot multiply a single-target hit.
 // Flight and gravity wells live only for the current encounter.
 const FrostBallistics = (() => {
+  const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bow = 3,
     staff = 4;
   const ranged = (id) => id === bow || id === staff;
@@ -23,14 +24,15 @@ const FrostBallistics = (() => {
     g.art.volley = state();
   };
   function line(g, a, b) {
-    if (!g.trail) return true;
+    if (physics.training(g)) return g.clearSight(a, b);
+    if (!g.trail && !g.delve) return true;
     const n = Math.ceil(distance(a, b) / 0.162);
     for (let i = 1; i <= n; i++)
       if (!g.combatFloor(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
     return true;
   }
   function extent(g, p, yaw, d) {
-    if (!g.trail && !g.siege && !g.wreck) return d;
+    if (!g.trail && !g.delve && !g.siege && !g.wreck && !physics.training(g)) return d;
     for (let k = 0.08; k <= d; k += 0.106) {
       const stop = direction(p, yaw, k);
       if (!g.combatFloor(stop.x, stop.z)) return Math.max(0, k - 0.134);
@@ -73,7 +75,7 @@ const FrostBallistics = (() => {
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);
     let dest = direction(h, h.angle, d);
-    if (id === staff && !g.trail && !g.siege && !g.wreck) {
+    if (id === staff && !g.trail && !g.delve && !g.siege && !g.wreck) {
       if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
       else {
         const r = Math.hypot(dest.x, dest.z);
@@ -95,6 +97,7 @@ const FrostBallistics = (() => {
     };
   }
   function radius(g, e) {
+    if (e.hollow != null) return physics.profile(g, e)[0] + 0.081;
     if (e.deep != null) return [0.68, 0.74, 1.12, 1.12, 1.787][e.deep];
     if (e.anchor) return 0.724;
     if (e.kind === 2) return g.zone === 3 || g.siege ? 1.811 : g.zone === 4 ? 1.22 : 0.894;
@@ -220,7 +223,11 @@ const FrostBallistics = (() => {
         cs = Math.cos(o.yaw),
         x = o.x + sn * d,
         z = o.z + cs * d;
-      if (g.trail && !g.combatFloor(x, z)) return false;
+      if ((g.trail || g.delve || physics.training(g)) && !g.combatFloor(x, z)) {
+        const block = physics.obstacle(g, o, { x: x + sn * 0.519, z: z + cs * 0.519 }, 0.067);
+        if (block) physics.clash(g, block, o.yaw, o.id);
+        return false;
+      }
       let next = null,
         best = Infinity;
       for (const e of g.enemies) {

@@ -173,6 +173,32 @@ Art.warrior = (() => {
     function amount(t, k, d, v) {
       return d * (v * 0.55 + Math.sin(k * 5 + 4 * t) * (0.025 + v * 0.09));
     }
+    const corner = new T.Vector3(),
+      inverse = new T.Matrix4();
+    m.userData.drape = (floor, relax, scale) => {
+      inverse.copy(m.matrixWorld).invert();
+      for (let i = 0; i < a.count; i++) {
+        corner.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
+        const v = Math.floor(i / (w + 1)) / h,
+          s = ((i % (w + 1)) / w) * 2 - 1;
+        // After the back lands, let the free hem fold around the legs
+        // under its own weight. The top row stays pinned to the collar.
+        corner.y -= Math.min(Math.max(0, corner.y - floor), relax * scale * v * v * (0.52 + 0.17 * s * s));
+        if (corner.y >= floor) {
+          corner.applyMatrix4(inverse);
+          a.setXYZ(i, corner.x, corner.y, corner.z);
+          continue;
+        }
+        // Let the hem spread out and lie in small folds under the torso.
+        const excess = Math.min(0.356, floor - corner.y);
+        corner.y = floor + 0.011 * (1 + Math.sin(13.4 * s + 4 * v));
+        corner.applyMatrix4(inverse);
+        corner.x += excess * s * v * 0.59;
+        a.setXYZ(i, corner.x, corner.y, corner.z);
+      }
+      a.needsUpdate = true;
+      geometry.computeVertexNormals();
+    };
     m.userData.fly(0, 0, 0);
     geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -0.7), 1.7);
     return m;
@@ -2288,7 +2314,8 @@ Art.warrior = (() => {
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
-    actor.add(body, Art.shadow(1.98, 1.41, 0.86));
+    const shade = Art.shadow(1.98, 1.41, 0.86);
+    actor.add(body, shade);
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
@@ -2299,6 +2326,7 @@ Art.warrior = (() => {
           ? Art.longarms.rig(upper, arms, kit[0], studio)
           : Art.polearms.rig(upper, arms, kit[0], studio);
     if (!hero) Art.plates.soldier(actor, upper, arms, p);
+    actor.userData.hilt = arms[0].weapon;
     // Paired grips remain rigid relative to the chest on recoil.
     p.pole = hero && kit[0].skin === 5;
     const updateMesh = Art.articulate(
@@ -2344,6 +2372,15 @@ Art.warrior = (() => {
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
       actor.rotation.y = unit.angle;
+      if (actor.userData.resting) {
+        body.position.x = body.position.z = 0;
+        body.rotation.set(0, 0, 0);
+        shade.rotation.z = 0;
+        shade.position.x = shade.position.z = 0;
+        shade.scale.setScalar(1);
+        shade.material.opacity = 0.86;
+        actor.userData.resting = null;
+      }
       body.position.y = -0.017 - Math.abs(step) * 0.068 - 0.11 * dash;
       upper.position.y = breath - 0.029 * thrust;
       upper.position.z = 0;
@@ -2452,6 +2489,7 @@ Art.warrior = (() => {
       armorMotion?.(unit, t);
       sails?.(t, run);
       if (!hero) Art.plates.pose(actor, unit);
+      if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
       updateMesh();
     };
     return actor;

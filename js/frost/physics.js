@@ -1,0 +1,619 @@
+"use strict";
+// Combat uses metres, seconds and kinematic feet. A hit changes the velocity
+// of the feet and excites a damped joint above them. Ground, shoulder and
+// weapon reactions consume the very same impulse. No RNG or rendering here.
+const FrostPhysics = (() => {
+  const { sin, cos, hypot, min, max, abs, exp, sqrt } = Math;
+  const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
+  // Horizontal support radius, inertial mass (guard = 1), centre of chest,
+  // height of upper shoulder, half-width of the impact volume.
+  const guard = [0.449, 1, 1.208, 1.552, 0.392],
+    mage = [0.393, 0.774, 1.18, 1.451, 0.341];
+  const knight = [0.424, 1.324, 1.26, 1.518, 0.41],
+    elite = [0.538, 1.563, 1.378, 1.734, 0.484];
+  const lord = [0.899, 4.08, 1.793, 2.319, 0.741],
+    dragon = [1.519, 9, 2.16, 2.768, 1.35];
+  const wild = [
+    [0.501, 0.941, 1.02, 1.326, 0.443],
+    [0.638, 1.384, 0.742, 1.111, 0.615],
+    [0.489, 0.764, 1.492, 1.758, 0.432],
+  ];
+  const deep = [
+    [0.509, 0.927, 1.103, 1.373, 0.476],
+    [0.649, 1.311, 0.967, 1.267, 0.629],
+    [1.107, 6, 2.098, 2.655, 0.94],
+    [1, 6, 1.579, 1.987, 0.879],
+    [1, 10, 1.793, 2.263, 1.011],
+  ];
+  const hollows = [
+    [0.525, 1.252, 1.264, 1.604, 0.479],
+    [0.381, 0.742, 1.291, 1.597, 0.357],
+    [0.589, 0.875, 0.705, 0.986, 0.525],
+    [1.158, 5.6, 1.901, 2.335, 1.115],
+    [1.287, 8.5, 2.22, 2.903, 1.252],
+    [0.966, 4.127, 1.962, 2.48, 0.891],
+  ];
+  const shell = [
+    [0.576, 1.222, 0.721, 0.981, 0.513],
+    [0.642, 1.593, 0.963, 1.236, 0.597],
+    [1.012, 5.3, 1.371, 1.872, 0.935],
+  ];
+  function profile(g, u) {
+    if (u === g.h) return knight;
+    if (u.hollow != null) return hollows[u.hollow];
+    if (u.deep != null) return deep[u.deep];
+    if (u.carapace) return shell[u.kind];
+    if (u.creature) return wild[u.creature - 1];
+    if (u.kind === 2) return g.zone >= 3 ? dragon : lord;
+    return u.elite ? elite : u.kind === 1 ? mage : guard;
+  }
+  const fixed = (g, e) => e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || g.practice?.mode < 2;
+  const bound = (e) => !!(e.hunt || e.order || e.wind || e.rush || e.intent || e.charging);
+  const phase = (e) => e.rush || e.intent?.shape === "dive" || e.hunt?.leap;
+  const materials = ["plate", "cloth", "bone", "plate", "bronze", "crystal"];
+  const core = ["leather", "cloth", "bone", "bronze", "stone", "cloth"];
+  function backing(g, e, raw, side) {
+    if (e === g.h || e.anchor) return raw;
+    const outer = e.hollow != null ? materials[e.hollow] : raw;
+    const exposed =
+      e.dents >= 3 ||
+      (abs(side) > 0.14 && (e.dents >= 2 || (e.dents === 1 && -Math.sign(side) === e.firstBreak)));
+    if (!exposed) return outer;
+    if (e.hollow != null) return core[e.hollow];
+    if (e.deep != null || e.carapace || g.zone === 3) return "scale";
+    if (e.creature) return e.creature === 2 ? "bone" : "hide";
+    return e.kind === 1 ? "cloth" : e.kind === 2 ? "leather" : "hide";
+  }
+  // Normal restitution, acoustic tail, tangential friction. Metal on
+  // metal rings and glances off. A soft backing catches a trailing edge.
+  const labels = {
+    plate: "甲片",
+    bell: "心钟",
+    bronze: "青铜",
+    crystal: "冰晶",
+    scale: "鳞甲",
+    bone: "骨甲",
+    stone: "石柱",
+    wood: "木材",
+    leather: "鞣皮",
+    hide: "皮肉",
+    cloth: "织物",
+  };
+  const surfaces = {
+    plate: [0.327, 1, 0.233],
+    bell: [0.385, 1.09, 0.182],
+    bronze: [0.311, 0.816, 0.24],
+    crystal: [0.286, 0.941, 0.211],
+    scale: [0.223, 0.663, 0.316],
+    bone: [0.22, 0.507, 0.42],
+    stone: [0.181, 0.462, 0.524],
+    wood: [0.158, 0.351, 0.471],
+    leather: [0.117, 0.278, 0.68],
+    hide: [0.081, 0.195, 0.712],
+    cloth: [0.048, 0.126, 0.774],
+  };
+  const arms = [1, 1.24, 1.537, 0.696, 0.838, 1.141, 0.651];
+  const edged = (s) => s === "blade" || s === "art" || s === "cross" || s === "flurry" || s === "riposte";
+  function contact(g, u, p) {
+    const [radius, mass, chest, cap, width] = profile(g, u);
+    const arm = edged(p.source)
+      ? g.s?.equip?.[0]?.imprint?.skin || 0
+      : p.source === "arrow" || p.source === "salvo"
+        ? 3
+        : p.source === "spark"
+          ? 4
+          : -1;
+    const swing = arm >= 0 && arm !== 3 && arm !== 4;
+    const thrust = (arm === 5 && (p.combo === 0 || p.source === "art")) || arm === 3 || arm === 4;
+    const drop = !thrust && swing && arm !== 6 && (p.combo === 2 || (p.source === "art" && arm === 2));
+    const material =
+      p.part != null
+        ? u.hollow != null
+          ? materials[u.hollow]
+          : p.material
+        : backing(g, u, p.material, p.side);
+    const elastic = surfaces[material][0];
+    const across = swing && !drop && !thrust;
+    const incidence = across ? 0.71 : drop ? 0.171 : thrust ? 0.038 : 0.149;
+    const side = clamp(0.318 * p.side + p.yaw * incidence, -0.873, 0.873);
+    const push = p.angle + Math.asin(side) * 0.696;
+    const normal = p.angle - Math.asin(side) * 0.672;
+    const y = drop
+      ? cap - 0.022
+      : chest + (cap - chest) * (across ? (p.combo === 1 ? 0.471 : 0.139) : thrust ? 0.326 : 0.44);
+    const scale = min(width, radius);
+    return {
+      x: p.x - sin(normal) * scale,
+      y,
+      z: p.z - cos(normal) * scale,
+      arm,
+      material,
+      mass,
+      elastic,
+      drop,
+      thrust,
+      across,
+      normal,
+      push,
+      edge: p.angle + p.yaw * (across ? 1.205 : thrust ? 0.061 : 0.276),
+      angle: u.angle || 0,
+      speed: p.force * (arm < 0 ? 1 : arms[arm]) * (p.heavy ? 1.173 : 1),
+      vertical: drop ? -1.354 : across ? p.yaw * -0.294 : thrust ? 0.03 : 0.179,
+    };
+  }
+
+  // The trunk responds as a damped oscillator. State is kept in world
+  // coordinates so turning mid-recovery cannot turn an old shove with it.
+  function kick(u, theta, speed, spin, down, mass) {
+    const k = (u.flex ??= { x: 0, z: 0, r: 0, y: 0, vx: 0, vz: 0, vr: 0, vy: 0, age: 0, w: 30, d: 14 });
+    k.age = 0;
+    k.w = 32 / sqrt(clamp(mass, 0.72, 2.63));
+    k.d = 14 / sqrt(clamp(mass, 0.736, 1.683));
+    const drive = (speed * 6.23) / clamp(mass, 0.71, 3.129);
+    k.vx = clamp(k.vx + sin(theta) * drive, -16, 16);
+    k.vz = clamp(k.vz + cos(theta) * drive, -16, 16);
+    k.vr = clamp(k.vr + spin * drive, -13, 13);
+    k.vy = clamp(k.vy + down * drive, -12, 9);
+  }
+  function decay(e, dt) {
+    const k = e.flex;
+    if (k) {
+      if ((k.age += dt) > 0.857) e.flex = null;
+      else {
+        const { d, w } = k,
+          tail = exp(-d * dt),
+          a = tail * cos(w * dt),
+          b = (tail * sin(w * dt)) / w;
+        const q = a + b * d,
+          r = a - b * d,
+          l = b * (w * w + d * d);
+        for (const key of ["x", "z", "r", "y"]) {
+          const x = k[key],
+            v = k["v" + key];
+          k[key] = q * x + b * v;
+          k["v" + key] = r * v - l * x;
+        }
+      }
+    }
+    if (e.grip && (e.grip.t += dt) > 0.324) e.grip = null;
+    if (e.bruise > 0) e.bruise = max(0, e.bruise - dt);
+    if (e.scrape > 0) e.scrape = max(0, e.scrape - dt);
+  }
+  function grip(g, hit) {
+    const q = hit.point;
+    if (q.arm < 0 || q.arm === 3 || q.arm === 4 || !g.h) return;
+    const cut = g.art?.cut;
+    if (cut && q.arm === cut.id && q.arm < 3 && !cut.wide && !cut.bite) {
+      const sn = sin(cut.angle),
+        cs = cos(cut.angle);
+      const dx = q.x - g.h.x,
+        dz = q.z - g.h.z;
+      const d = dx * sn + dz * cs;
+      const x = dx * cs - dz * sn;
+      if (d > 0.431 && hypot(x, d) < 2.997)
+        cut.bite = {
+          x,
+          y: q.y,
+          z: d,
+          point: q,
+          at: cut.age,
+          drop: cut.overhead,
+          elastic: q.elastic,
+          solid: hit.block === true,
+        };
+    }
+    const recoil = q.speed * (0.18 + q.elastic * 1.92);
+    const last = g.h.grip;
+    if (last && last.t < 0.032 && last.force > recoil) return;
+    g.h.grip = { t: 0, force: min(1.913, recoil), dir: hit.yaw, drop: q.drop, thrust: q.thrust, arm: q.arm };
+  }
+  function respond(g, e, p, muted) {
+    const q = contact(g, e, p);
+    p.point = q;
+    p.material = q.material;
+    if (training(g)) g.kinetics.latest = p.material;
+    if (!muted && p.source !== "direct") {
+      kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
+      if (!p.defender) grip(g, p);
+      if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
+        const drive = clamp(0.671 + q.speed + 0.018 * p.n, 0.69, 2.75) * (g.art?.guard > 0 ? 0.313 : 1);
+        e.knockX = sin(q.push) * drive;
+        e.knockZ = cos(q.push) * drive;
+      }
+    }
+    return q;
+  }
+  // Floor integration and contact resolution do not enter the damage or
+  // proc pipeline. Neither a chain of impacts nor a ricochet rerolls loot.
+  const drag = 13;
+  function clear(e) {
+    e.knockX = e.knockZ = 0;
+    e.scrape = e.bruise = 0;
+    e.grip = e.flex = null;
+  }
+  // A drill uses the same collision routines as expeditions, with three
+  // reusable samples of the port's construction. Half-extents in metres.
+  const yard = [
+    { x: 0, z: -1.587, w: 1.751, d: 0.369, y: 1.362, material: "wood" },
+    { x: -3.747, z: -0.183, w: 0.631, d: 0.631, y: 2.645, material: "stone" },
+    { x: 3.747, z: -0.183, w: 0.671, d: 0.671, y: 2.061, material: "bronze" },
+  ];
+  const training = (g) => g.practice?.mode === 5;
+  const drills = (x, z, pad = 0.402) =>
+    yard.find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
+  function obstacle(g, a, b, pad = 0.029) {
+    if (!training(g) && !g.delve) return null;
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const size = max(abs(dx), abs(dz));
+    if (size > 138 || !Number.isFinite(size)) return null;
+    if (training(g)) {
+      let t = 2,
+        post;
+      for (const block of yard) {
+        const x = a.x - block.x,
+          z = a.z - block.z;
+        const w = block.w + pad,
+          r = block.d + pad;
+        if ((!dx && abs(x) > w) || (!dz && abs(z) > r)) continue;
+        const enter = max(0, !dx ? 0 : ((dx > 0 ? -w : w) - x) / dx, !dz ? 0 : ((dz > 0 ? -r : r) - z) / dz);
+        const leave = min(1, !dx ? 1 : ((dx > 0 ? w : -w) - x) / dx, !dz ? 1 : ((dz > 0 ? r : -r) - z) / dz);
+        if (enter <= leave && enter < t) {
+          t = enter;
+          post = block;
+        }
+      }
+      if (post) return { x: a.x + t * dx, z: a.z + t * dz, height: post.y, material: post.material };
+    } else {
+      const map = g.delve.map;
+      const cells = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+      const steps = max(1, Math.ceil(size / 0.173));
+      for (let i = 0; i <= steps; i++) {
+        const x = a.x + (i * dx) / steps,
+          z = a.z + (i * dz) / steps;
+        // Railings on channel edges are too low for a weapon clang.
+        // A solid cell predicts a hit on a pillar, stack or gate.
+        const id = cells.index(x, z);
+        if (!map.blocks[id]) continue;
+        const gate = map.blocks[id] === 3;
+        return { x, z, height: gate ? 4.18 : 2.47, material: gate ? "bronze" : hardSurface(g, x, z) };
+      }
+    }
+    return null;
+  }
+  function clash(g, block, theta, arm, heavy = false, defender = false, cut = /** @type {any} */ (null)) {
+    if (!block) return;
+    const y = min(heavy ? 1.477 : arm === 3 ? 0.974 : 1.182, block.height - 0.113);
+    const material = block.material;
+    const force = defender ? 0.487 : arm === 3 ? 0.552 : arm === 4 ? 0.665 : heavy ? 1.194 : 0.813;
+    const point = {
+      x: block.x,
+      z: block.z,
+      y,
+      arm,
+      material,
+      elastic: surfaces[material][0],
+      speed: force * 1.14,
+      drop: heavy,
+      across: false,
+      thrust: arm === 3 || arm === 5,
+      edge: theta,
+      normal: theta,
+      vertical: 0,
+    };
+    const hit = {
+      x: block.x,
+      y,
+      z: block.z,
+      material,
+      yaw: cut?.sign || 1,
+      defender,
+      point,
+      speed: force * 4.93,
+      angle: theta + Math.PI,
+      force,
+      block: true,
+      heavy,
+    };
+    if (cut) grip(g, hit);
+    if (training(g)) g.kinetics.latest = material;
+    g.emit("obstacle", hit);
+  }
+  function hardSurface(g, x, z) {
+    if (training(g)) return drills(x, z, 0.492)?.material || "stone";
+    if (g.delve) {
+      for (const b of g.delve.map.columns) {
+        if (abs(x - b.x) < 1.064 && abs(z - b.z) < 1.064) return b.kind === 2 ? "wood" : "stone";
+      }
+      return "stone";
+    }
+    if (g.wreck || g.zone === 3 || (g.zone === 0 && !g.siege)) return "wood";
+    return g.zone === 2 ? "crystal" : g.zone === 4 ? "bronze" : "stone";
+  }
+  function bump(g, e, x, z, nx, nz, speed, other = /** @type {any} */ (null)) {
+    const block = !other;
+    if (speed < 1.72 || e.bruise > 0 || (e.scrape > 0 && block)) return;
+    const a = Math.atan2(nx, nz),
+      force = clamp(speed * 0.214, 0.361, 1.68);
+    const [, mass, y] = profile(g, e);
+    e.bruise = 0.096;
+    if (block) e.scrape = 0.279;
+    if (e !== g.h && !fixed(g, e) && !bound(e) && speed > 3.47) {
+      e.stun = max(e.stun || 0, clamp((speed - 3.47) * 0.056, 0.082, 0.223));
+      e.staggered = max(e.staggered || 0, e.stun);
+    }
+    kick(e, a + Math.PI, force * 1.394, sin(a - e.angle) * 0.693, -0.387, mass);
+    if (other) kick(other, a, force, 0.44 * sin(a - other.angle), -0.153, profile(g, other)[1]);
+    const material = other
+      ? other.hollow != null
+        ? materials[other.hollow]
+        : other.creature
+          ? "hide"
+          : other.kind === 1
+            ? "cloth"
+            : "plate"
+      : hardSurface(g, x, z);
+    if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
+    if (training(g)) g.kinetics.latest = material;
+    g.emit("collision", {
+      x,
+      z,
+      y: y * 0.861,
+      angle: a + Math.PI,
+      material,
+      force,
+      speed,
+      block,
+      yaw: sin(a - e.angle) > 0 ? 1 : -1,
+      boss: !!other && other.kind === 2,
+      defender: e === g.h,
+      heavy: speed > 3.45,
+    });
+  }
+  function travel(g, e, dt) {
+    const vx = e.knockX || 0,
+      vz = e.knockZ || 0;
+    if (!vx && !vz) return;
+    const factor = exp(-dt * drag),
+      length = (1 - factor) / drag;
+    const x = e.x,
+      z = e.z,
+      dx = vx * length,
+      dz = vz * length;
+    g.moveBy(e, dx, dz);
+    let nx = x + dx - e.x,
+      nz = z + dz - e.z;
+    if (abs(nx) + abs(nz) > 1e-7) {
+      let gap = hypot(nx, nz);
+      // Use the circular wall normal even if an axis was accepted by
+      // the sliding floor solver. On grids, use the blocked component.
+      if (!g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > 10.35) {
+        nx = x;
+        nz = z;
+        gap = hypot(x, z);
+      }
+      nx /= gap;
+      nz /= gap;
+      const normal = vx * nx + vz * nz;
+      if (normal > 0) {
+        const tx = vx - normal * nx,
+          tz = vz - normal * nz;
+        const px = e.x + nx * 0.287,
+          pz = e.z + nz * 0.287;
+        const [elastic, , friction] = surfaces[hardSurface(g, px, pz)];
+        const tangent = clamp(1 - friction * normal * 0.149, 0.516, 0.959);
+        e.knockX = (tx * tangent - nx * normal * elastic) * factor;
+        e.knockZ = (tz * tangent - nz * normal * elastic) * factor;
+        bump(g, e, px, pz, nx, nz, normal);
+        return;
+      }
+    }
+    e.knockX = vx * factor;
+    e.knockZ = vz * factor;
+    if (abs(e.knockX) + abs(e.knockZ) < 0.035) e.knockX = e.knockZ = 0;
+  }
+
+  // Inverse-mass projection gives heavy bodies a firm foothold. An actor
+  // following an authored attack path is kinematic until it lands. Ordinary
+  // walking steers monsters around the player without carrying them along.
+  function separate(g, a, b, dt, passive = false) {
+    if (phase(a) || phase(b)) return;
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    if (abs(dx) > 3.4 || abs(dz) > 3.4) return;
+    const A = profile(g, a),
+      B = profile(g, b),
+      sum = A[0] + B[0];
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= sum * sum || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
+    const hero = a === g.h;
+    const d = sqrt(d2),
+      nx = d < 0.0001 ? cos(a.angle) : dx / d,
+      nz = d < 0.0001 ? -sin(a.angle) : dz / d;
+    const approach = ((a.knockX || 0) - (b.knockX || 0)) * nx + ((a.knockZ || 0) - (b.knockZ || 0)) * nz;
+    const body = hero && approach < 0.92;
+    const kinematic = fixed(g, b) || bound(b);
+    const ma = fixed(g, a) || bound(a) || (body && !kinematic) ? 0 : 1 / A[1];
+    const mb = kinematic ? 0 : 1 / B[1];
+    if (!ma && !mb) return;
+    const correction = min(max(0, sum - d - 0.001) * 0.91, dt * (passive ? 3.14 : 8.87)) / (ma + mb);
+    if (ma) g.moveBy(a, -nx * ma * correction, -nz * ma * correction);
+    if (mb) g.moveBy(b, nx * mb * correction, nz * mb * correction);
+    if (approach <= 0.09 || passive) return;
+    const impulse = (approach * 1.185) / (ma + mb);
+    if (ma) {
+      a.knockX = (a.knockX || 0) - nx * impulse * ma;
+      a.knockZ = (a.knockZ || 0) - nz * impulse * ma;
+    }
+    if (mb) {
+      b.knockX = (b.knockX || 0) + nx * impulse * mb;
+      b.knockZ = (b.knockZ || 0) + nz * impulse * mb;
+    }
+    const contactX = a.x + nx * A[0],
+      contactZ = a.z + nz * A[0];
+    const flip =
+      !ma ||
+      (mb > 0 &&
+        (a.knockX || 0) * nx + (a.knockZ || 0) * nz + (b.knockX || 0) * nx + (b.knockZ || 0) * nz < 0);
+    if (flip) bump(g, b, contactX, contactZ, -nx, -nz, approach, a);
+    else bump(g, a, contactX, contactZ, nx, nz, approach, b);
+  }
+  const grounded = (g, e) => e.hp > 0 && !e.anchor && (!g.delve || e.awake);
+  function pairs(g, dt, passive) {
+    const enemies = g.enemies;
+    for (let j = 0; j < enemies.length; j++) {
+      const e = enemies[j];
+      if (!grounded(g, e)) continue;
+      if (g.h.dash <= 0 && g.h.hp > 0 && !g.art?.assault && !g.evading && (!passive || !bound(e)))
+        separate(g, g.h, e, dt, passive);
+      for (let i = j + 1; i < enemies.length; i++) {
+        const b = enemies[i];
+        if (grounded(g, b)) separate(g, e, b, dt, passive);
+      }
+    }
+  }
+  // Cap travel between contact checks. The exponential drift itself is
+  // integrated exactly, including a final partial frame.
+  function advance(g, dt) {
+    if (g.town || g.result || dt <= 0) return;
+    const h = g.h;
+    if (g.practice?.mode < 2 || h.dash > 0 || g.art?.assault) h.knockX = h.knockZ = 0;
+    let speed = hypot(h.knockX || 0, h.knockZ || 0);
+    for (const e of g.enemies) {
+      if (fixed(g, e) || e.rush || !grounded(g, e)) e.knockX = e.knockZ = 0;
+      else speed = max(speed, hypot(e.knockX || 0, e.knockZ || 0));
+    }
+    if (!speed) return;
+    let time = min(1, dt);
+    const step = min(0.011, 0.079 / speed);
+    for (let j = 0; time > 1e-8 && j < 256; j++) {
+      const part = min(time, step);
+      travel(g, h, part);
+      for (const e of g.enemies) travel(g, e, part);
+      pairs(g, part, false);
+      time -= part;
+    }
+  }
+  function settle(g, dt) {
+    if (!g.result && !g.town && !(g.practice?.mode < 2)) pairs(g, dt, true);
+  }
+  // Solve the last several metres separately from the live unit. The
+  // corpse and equipment cannot push the player, collect loot, or claim a
+  // second kill. Fixed stations give identical poses when scrubbing a photo.
+  function slide(g, x, z, vx, vz, friction = 0.553, drag = 6.07) {
+    const path = [{ x, z }];
+    let wall = 0;
+    const step = 1 / 60,
+      dragged = exp(-drag * step),
+      delta = (1 - dragged) / drag;
+    for (let i = 1; i <= 60; i++) {
+      if (abs(vx) + abs(vz) < 0.076) break;
+      const nextX = x + vx * delta,
+        nextZ = z + vz * delta;
+      if (g.combatFloor(nextX, nextZ)) {
+        x = nextX;
+        z = nextZ;
+      } else {
+        const alongX = g.combatFloor(nextX, z),
+          alongZ = g.combatFloor(x, nextZ);
+        if (alongX && (!alongZ || abs(vx) > abs(vz))) {
+          wall = max(wall, abs(vz));
+          x = nextX;
+          vx *= friction;
+          vz *= -0.173;
+        } else if (alongZ) {
+          wall = max(wall, abs(vx));
+          z = nextZ;
+          vz *= friction;
+          vx *= -0.173;
+        } else {
+          wall = max(wall, hypot(vx, vz));
+          vx *= -0.161;
+          vz *= -0.161;
+        }
+      }
+      path.push({ x, z });
+      vx *= dragged;
+      vz *= dragged;
+    }
+    return { path, wall };
+  }
+  function position(track, t, out) {
+    const mark = clamp(t * 60, 0, track.path.length - 1);
+    const i = Math.floor(mark);
+    const a = track.path[i],
+      b = track.path[i + 1] || a;
+    out.x = a.x + (b.x - a.x) * (mark - i);
+    out.z = a.z + (b.z - a.z) * (mark - i);
+    return out;
+  }
+  function fall(g, e) {
+    const hit = e.reaction?.hit;
+    const q = hit?.point;
+    if (!q || e.anchor || e.kind === 2 || e.deep >= 2 || hit.source === "direct") return null;
+    const theta = q.push;
+    const force = (q.speed * (hit.heavy ? 4.62 : hit.crit ? 4.16 : 3.518)) / max(0.82, q.mass);
+    const v = min(10.61, force * (q.drop ? 0.74 : 1));
+    const vx = sin(theta) * v + (e.knockX || 0) * 0.32;
+    const vz = cos(theta) * v + (e.knockZ || 0) * 0.32;
+    const track = slide(g, e.x, e.z, vx, vz);
+    const end = track.path[track.path.length - 1];
+    let headroom = 1;
+    for (let j = 1; j <= 8; j++) {
+      const d = j * 0.247;
+      if (!g.combatFloor(end.x + sin(theta) * d, end.z + cos(theta) * d)) {
+        headroom = (j - 1) * 0.125;
+        break;
+      }
+    }
+    const spin = clamp(
+      (hit.side * 0.42 + hit.yaw * (q.across ? 0.257 : 0.071)) * (0.482 + v * 0.093),
+      -0.92,
+      0.92,
+    );
+    const launch = clamp((v - 1.9) * 0.307, 0, 1.742) * (q.drop ? 0.361 : 1);
+    const trapped = 1 - headroom;
+    const lift = track.wall > 1.46 ? 0.074 : 0.029;
+    return { track, spin, launch, trapped, lift, angle: e.angle };
+  }
+  function tumble(action, u, out) {
+    out.fall = u;
+    if (!action) return;
+    const { track, spin, launch, trapped, lift, angle } = action;
+    position(track, u * 0.979, out);
+    const fraction = 1 - exp(-7.394 * u);
+    out.angle = angle + spin * fraction;
+    out.pressure = trapped;
+    const t = max(0, u - 0.419);
+    out.height = max(0, u * (launch - u * 7.422)) + lift * sin(min(1, t * 6.371) * Math.PI);
+  }
+  return {
+    fall,
+    slide,
+    position,
+    tumble,
+    yard,
+    labels,
+    training,
+    drills,
+    obstacle,
+    clash,
+    profile,
+    fixed,
+    backing,
+    contact,
+    materials,
+    surfaces,
+    hardSurface,
+    kick,
+    respond,
+    decay,
+    grip,
+    clear,
+    travel,
+    separate,
+    advance,
+    settle,
+  };
+})();
+if (typeof module !== "undefined") module.exports = FrostPhysics;

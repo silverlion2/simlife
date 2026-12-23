@@ -36,3 +36,8 @@ declare var FrostHeritage: typeof import("../../js/frost/heritage");
 declare var FrostConvoy: typeof import("../../js/frost/convoy");
 declare var FrostWreck: typeof import("../../js/frost/wreck");
 declare var FrostTechniques: typeof import("../../js/frost/techniques");
+declare var FrostEngram: typeof import("../../js/frost/engram");
+declare var FrostCatacomb: typeof import("../../js/frost/catacomb");
+declare var FrostHollows: typeof import("../../js/frost/hollows");
+declare var FrostDelve: typeof import("../../js/frost/delve");
+declare var FrostPhysics: typeof import("../../js/frost/physics");

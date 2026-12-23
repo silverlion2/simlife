@@ -9,6 +9,11 @@ FrostFX.contact = (() => {
     gem = [0x52cfff, 0xd7fdff];
   const palettes = {
     plate: metal,
+    bronze: [0xff7b24, 0xfff191],
+    leather: [0xb85a2c, 0xfdb37a],
+    hide: [0x9e2013, 0xd28153],
+    stone: [0xbd956f, 0xf2d6bd],
+    bone: [0xd8ca9b, 0xfbedd6],
     bell: [0xffc03c, 0xffffdd],
     cloth: [0xf4774c, 0xffd3a1],
     wood: [0xe38834, 0xffdf93],
@@ -34,7 +39,12 @@ FrostFX.contact = (() => {
         : school[p.school] || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
+    const dot = p.point;
+    const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
+    const sparks = p.school || p.star >= 0 || hard;
+    const multiplier = p.bump ? 0.66 : sparks ? 1 : 0.573;
     const count =
+      multiplier *
       (view.quality === "fast" ? 0.68 : 1) *
       (fade ? 6 : p.broken ? 35 : p.heavy || p.lethal ? 28 : p.crit ? 22 : 16);
     const s = Math.sin(p.angle),
@@ -47,7 +57,9 @@ FrostFX.contact = (() => {
             ? 1.34
             : 0.652
           : 0.298;
-    const joint = Art.plates.position(view, p);
+    const joint = p.bump
+      ? FrostFX.surface.fixture(view, p)
+      : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
     const lift =
       joint?.y ??
       (p.deep != null
@@ -63,18 +75,26 @@ FrostFX.contact = (() => {
               : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
-    const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);
+    const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
+    const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
+    if (!fade && (p.bump || !sparks || p.heavy || p.crit || p.broken || p.part != null))
+      FrostFX.surface.splinters(view, p, x, lift, z, spread, strength, seed);
     const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
     const debris = new Strokes();
     const stream = [];
     for (let i = 0; i < count; i++) {
       const chip = i % 4 === 3;
-      const a = (i % 3 === 0 ? seed() * tau : (seed() - 0.5) * 2.61) + p.angle;
+      const a =
+        (i % 3 === 0 ? seed() * tau : (seed() - 0.5) * (dot?.thrust ? 1.469 : dot?.across ? 1.613 : 2.613)) +
+        spread;
       const base = (i % 3 === 0 ? 2 + seed() * 4 : 4 + seed() * 7.8) * strength;
-      const speed = chip ? base * 0.81 : base * 1.23;
+      const speed = (chip ? base * 0.81 : base * 1.23) * (sparks ? 1 : 0.553);
       const dx = Math.sin(a) * speed,
         dz = Math.cos(a) * speed,
-        dy = (seed() * 9.6 - 2.46) * strength;
+        dy =
+          (seed() * 9.6 - 2.46 + (dot?.drop ? -3.24 : dot?.across ? dot.vertical * 3 : 0)) *
+          strength *
+          (sparks ? 1 : 0.711);
       const len = chip ? 0.023 : seed() * 0.051 + 0.018;
       const width = chip ? 0.044 + seed() * 0.029 : seed() * 0.021 + 0.012;
       const life = (0.49 + seed() * 0.51) * lifetime;
@@ -131,6 +151,7 @@ FrostFX.contact = (() => {
     if (fade) return;
     if (!view.flare || view.flare.strength <= strength || view.flare.time > 0.055)
       view.flare = { x, z, y: lift + 0.82, hot, strength, time: 0 };
+    if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
     const gleam = new Strokes();
     const turns = p.heavy ? 9 : 6;
     for (let j = 0; j < turns; j++) {
@@ -153,10 +174,10 @@ FrostFX.contact = (() => {
     star.renderOrder = 6;
     view.timed(star, p.heavy ? 0.193 : 0.142, (u) => {
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
-      star.scale.setScalar(strength * (0.63 + 1.46 * u));
+      star.scale.setScalar((p.bump ? 0.43 : sparks ? 0.819 : 0.594) * strength * (0.63 + 1.46 * u));
       star.material.opacity = (1 - u) ** 1.46;
     });
-    if (!p.broken && !p.lethal && !p.heavy) return;
+    if (p.bump || (!p.broken && !p.lethal && !p.heavy)) return;
     const shock = new Strokes();
     for (let j = 0; j < 11; j++) {
       const arc = seed() * 0.35 + 0.116;
@@ -330,17 +351,22 @@ FrostFX.contact = (() => {
     }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return swing(view, p);
-    if (type !== "contact") return;
+    if (type === "collision" || type === "obstacle")
+      p = { ...p, source: type, star: -1, school: 0, n: Math.round(p.speed * 11), bump: true };
+    else if (type !== "contact") return;
     burst(view, p);
     if (!view.feedback || p.force < 0.48 || p.source.endsWith("Gate")) return;
     // Multiple enemies hit in one sweep share the largest impulse.
     const power =
-      (view.feedback === 2 ? 1.57 : 1) * Math.min(1.53, p.force + (p.broken ? 0.39 : p.defender ? 0.131 : 0));
+      (p.bump ? 0.477 : 1) *
+      (view.feedback === 2 ? 1.57 : 1) *
+      Math.min(1.53, p.force + (p.broken ? 0.39 : p.defender ? 0.131 : 0));
     const duration = p.broken || p.heavy ? 0.223 : 0.16;
     const amount = (p.broken ? 0.189 : p.lethal || p.crit ? 0.124 : 0.069) * power;
     if (!view.impulse || view.impulse.amount < amount || view.impulse.age > 0.089) {
       view.impulse = { age: 0, amount, duration, angle: p.angle + 0.245 * p.yaw };
     }
+    if (p.bump) return;
     const hold = p.broken
       ? 0.061
       : p.lethal && p.boss

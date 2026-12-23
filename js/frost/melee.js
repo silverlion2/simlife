@@ -3,6 +3,7 @@
 // cutting edge crosses the centre line. The renderer also samples between
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
+  const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -33,12 +34,13 @@ const FrostMelee = (() => {
       age: 0,
     };
   }
-  function start(g, id, power) {
+  function start(g, id, power, fixture = /** @type {{x:number,z:number}|null} */ (null)) {
     const h = g.h;
     const branch = g.s.discipline.path[0];
     const motion = timeline(id, h.combo, h.cd[0], branch === 2);
     const cut = {
       ...motion,
+      fixture,
       angle: h.angle,
       branch,
       power: power * (motion.wide ? 0.9 : 1),
@@ -58,8 +60,21 @@ const FrostMelee = (() => {
     g.art.cut = null;
     g.h.swing = 0;
   }
-  function sample(c, age = c.age) {
-    const phase = clamp((age - c.wind) / c.half, -1, 1);
+  function sample(c, age = c.age, mark = c.bite) {
+    let phase = clamp((age - c.wind) / c.half, -1, 1);
+    let press = 0;
+    if (mark && age >= mark.at) {
+      const t = age - mark.at;
+      const returning = mark.drop || mark.solid;
+      press = 1 - smooth((t - (returning ? 0.049 : 0.012)) / (returning ? 0.145 : 0.054));
+      // A heavy tool checks its downswing at the surface instead of
+      // passing through the floor. Release along a small return curve.
+      if (returning) {
+        const stop = clamp((mark.at - c.wind) / c.half, -1, 0.213);
+        const recovery = smooth(t / 0.154);
+        phase = stop * (1 - recovery) - (0.278 + 0.429 * mark.elastic) * recovery;
+      }
+    }
     const load = smooth(age / (c.wind - c.half));
     const linger = smooth((age - c.wind - c.half) / (c.life - c.wind - c.half));
     const blend = load * (1 - linger);
@@ -86,13 +101,27 @@ const FrostMelee = (() => {
       across = Math.sin(yaw);
     const power = drop ? Math.cos(tilt) : 1;
     const radial = (0.764 + c.length) * power;
-    const x = across * radial;
-    const z = forward * radial + drive;
+    let x = across * radial;
+    let z = forward * radial + drive;
     const clear = drop ? 0 : smooth((across - 0.177) / 0.757);
-    const y = 1.324 + Math.sin(tilt) * (drop ? 1.86 : 1.64) - dip + 0.593 * clear;
-    return { blend, phase, arc, yaw, tilt, turn, dip, shift: drive, drop, x, y, z, clear };
+    let y = 1.324 + Math.sin(tilt) * (drop ? 1.86 : 1.64) - dip + 0.593 * clear;
+    if (mark && press) {
+      const weight = press * (drop || mark.solid ? 1 : 0.724);
+      x += (mark.x - x) * weight;
+      y += (mark.y - y) * weight;
+      z += (mark.z - z) * weight;
+    }
+    return { blend, phase, arc, yaw, tilt, turn, dip, shift: drive, drop, x, y, z, clear, press };
   }
-  function strike(g, c, e, ratio = 1, force = 1, second = false, pass = /** @type {{hand:number,last:boolean}|null} */ (null)) {
+  function strike(
+    g,
+    c,
+    e,
+    ratio = 1,
+    force = 1,
+    second = false,
+    pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+  ) {
     const h = g.h,
       stat = g.attributes;
     c.taken.add(e);
@@ -114,6 +143,40 @@ const FrostMelee = (() => {
       g.triggerSigil(2, e);
     }
   }
+  // Sweep the full length of the edge between the previous simulation
+  // time and this one. Ignore a glancing obstacle behind a clear target.
+  // The range check and actor motion remain deterministic at low fps.
+  function obstruction(g, c, from) {
+    if ((!g.delve && !P.training(g)) || c.wall) return;
+    if (c.fixture) {
+      if (c.age >= c.wind) {
+        const block = P.obstacle(g, g.h, c.fixture);
+        c.wall = c.wind;
+        P.clash(g, block, c.angle, c.id, c.overhead, false, c);
+      }
+      return;
+    }
+    if (c.wide || c.taken.size) return;
+    const limit = c.parts?.[0] ?? c;
+    const begin = Math.max(from, limit.wind - limit.half);
+    const end = Math.min(c.age, limit.wind + limit.half);
+    if (begin > end) return;
+    const tx = Math.sin(c.angle),
+      tz = Math.cos(c.angle),
+      h = g.h;
+    const steps = Math.max(1, Math.ceil(((end - begin) / limit.half) * 23));
+    for (let j = 0; j <= steps; j++) {
+      const age = begin + ((end - begin) * j) / steps;
+      const tip = T.uses(c.id) ? T.sample(c, 0, age) : sample(c, age);
+      if (tip.y > 2.62) continue;
+      const to = { x: h.x + tx * tip.z + tz * tip.x, z: h.z + tz * tip.z - tx * tip.x };
+      const block = P.obstacle(g, h, to);
+      if (!block || block.height + 0.231 < tip.y) continue;
+      c.wall = age || 0.001;
+      P.clash(g, block, c.angle + tip.yaw, c.id, c.overhead, false, c);
+      return;
+    }
+  }
   function step(g, dt) {
     const c = g.art.cut;
     if (!c) return;
@@ -131,7 +194,8 @@ const FrostMelee = (() => {
         const x = e.x - h.x,
           z = e.z - h.z,
           d = Math.hypot(x, z);
-        if (d > reach + ((g.zone === 3 || g.siege || g.wreck) && e.kind === 2 ? 1.15 : 0)) continue;
+        if (d > reach + ((g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2 ? 1.15 : 0))
+          continue;
         const diff = Math.atan2(x, z) - c.angle;
         const a = d < 0.025 ? 0 : Math.atan2(Math.sin(diff), Math.cos(diff)) * c.sign;
         if (!c.wide && Math.abs(a) > halfArc) continue;
@@ -146,6 +210,7 @@ const FrostMelee = (() => {
       hit.sort((a, b) => a.time - b.time);
       for (const { e } of hit) if (e.hp > 0 && !e.shield) strike(g, c, e);
     }
+    obstruction(g, c, from);
     if (!c.crossed && c.age + 1e-8 >= c.wind) {
       c.crossed = true;
       if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: c.parts?.[0].reach ?? 3.6, angle: c.angle });
@@ -161,6 +226,6 @@ const FrostMelee = (() => {
     }
     if (c.age >= c.life) g.art.cut = null;
   }
-  return { timeline, start, interrupt, sample, step };
+  return { timeline, start, interrupt, sample, step, obstruction };
 })();
 if (typeof module !== "undefined") module.exports = FrostMelee;

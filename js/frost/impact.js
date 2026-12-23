@@ -3,6 +3,7 @@
 // strike can bend a guard, a plated commander and the knight differently.
 // The simulation owns interrupts, distance and protection windows.
 const FrostImpact = (() => {
+  const dynamics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const wildlife = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const cap = (n, a, b) => Math.max(a, Math.min(b, n));
   const schools = ["steel", "fire", "ice", "storm"];
@@ -125,18 +126,9 @@ const FrostImpact = (() => {
         g.breaks++;
       }
     }
-    if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
-      // A short shove decays to zero in about a fifth of a second. It
-      // slides along hard edges using the exact player collision solver.
-      const kick =
-        (broken ? 6.6 : special ? 3.81 : crit ? 2.24 : combo >= 0 ? 1.12 : 0.54) / (e.elite ? 1.42 : 1);
-      const theta = returning ? direction - pass.hand * 1.61 : direction;
-      const speed = returning ? Math.min(1.32, kick) : kick;
-      e.knockX = Math.sin(theta) * speed;
-      e.knockZ = Math.cos(theta) * speed;
-    }
     const sign = pass ? -pass.hand : combo === 1 ? -1 : combo === 0 ? 1 : Math.cos(direction) > 0 ? 1 : -1;
     const hit = {
+      point: /** @type {ReturnType<typeof dynamics.contact>|null} */ (null),
       x: e.x,
       z: e.z,
       angle: direction,
@@ -189,6 +181,18 @@ const FrostImpact = (() => {
                           : "plate",
     };
     if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
+    const edge = dynamics.respond(g, e, hit, muted);
+    if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
+      const strength = broken ? 9.156 : special ? 5.131 : crit ? 2.863 : combo >= 0 ? 1.316 : 0.54;
+      const speed = returning
+        ? Math.min(1.32, strength)
+        : (strength * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
+      const theta = returning
+        ? direction - pass.hand * 1.61
+        : direction + (edge.push - direction) * (edge.drop ? 0.287 : 0.477);
+      e.knockX = Math.sin(theta) * speed;
+      e.knockZ = Math.cos(theta) * speed;
+    }
     // A small tick cannot erase the longer motion of a recent heavy blow.
     if (
       lethal ||
@@ -206,6 +210,7 @@ const FrostImpact = (() => {
     return hit;
   }
   function decay(unit, dt) {
+    dynamics.decay(unit, dt);
     if (unit.reaction) {
       unit.reaction.life -= dt;
       if (unit.reaction.life <= 0) unit.reaction = null;
@@ -215,15 +220,9 @@ const FrostImpact = (() => {
     else if (unit.strain) unit.strain = Math.max(0, unit.strain - dt * limit(unit) * 0.225);
     if (unit.staggered > 0) unit.staggered = Math.max(0, unit.staggered - dt);
   }
-  function step(g, e, dt) {
+  function step(g, e, dt, integrated = false) {
     decay(e, dt);
-    if (e.knockX || e.knockZ) {
-      const factor = Math.exp(-dt * 13);
-      g.moveBy(e, (e.knockX * (1 - factor)) / 13, (e.knockZ * (1 - factor)) / 13);
-      e.knockX *= factor;
-      e.knockZ *= factor;
-      if (Math.abs(e.knockX) + Math.abs(e.knockZ) < 0.062) e.knockX = e.knockZ = 0;
-    }
+    if (!integrated) dynamics.travel(g, e, dt);
     if (!e.wind) return false;
     if (e.stun > 0) {
       e.wind = null;
@@ -240,7 +239,7 @@ const FrostImpact = (() => {
     if (ranged) g.fire(e, angle, 5.5);
     else {
       g.emit("counter", { angle, x: e.x, z: e.z, range });
-      if (dist < range && rightWay) g.hurt(10, e, "claw");
+      if (dist < range && rightWay && (!g.delve || g.clearSight(e, g.h))) g.hurt(10, e, "claw");
     }
     e.cool = ranged ? 1.933 : 1.037;
     return true;

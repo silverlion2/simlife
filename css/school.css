@@ -234,7 +234,7 @@
 }
 .yard-menu > section {
   display: grid;
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-rows: repeat(6, 1fr);
   gap: 7px;
   flex: auto;
 }
@@ -456,5 +456,43 @@
   }
   #martial button span {
     display: none;
+  }
+}
+
+@media (max-height: 725px) and (min-width: 920px) {
+  .yard-grid {
+    grid-template-columns: minmax(231px, 0.514fr) 1fr;
+    gap: 12px;
+  }
+  .yard-menu {
+    gap: 7px;
+  }
+  .yard-menu > section {
+    gap: 4px;
+  }
+  #content .yard-menu > section button {
+    padding: 4px 11px;
+    line-height: 1.22;
+    min-height: 34px;
+    grid-template-columns: 70px 1fr;
+    font-size: 14px;
+  }
+  #content .yard-menu > section small {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .drill-boss div {
+    font-size: 17px;
+    line-height: 1.38;
+  }
+  .yard-menu > div button {
+    padding-block: 7px;
+  }
+  #content .yard-grid + p {
+    margin: 4px auto;
+    font-size: 12px;
+  }
+  #content .yard-grid + p + .maneuvers {
+    margin-top: 6px;
   }
 }

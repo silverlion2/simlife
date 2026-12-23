@@ -3,6 +3,7 @@
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
   const T = typeof module !== "undefined" ? require("./trail") : FrostTrail;
+  const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
   const tags = ["beastClaw", "beastFire", "beastFrost", "beastShell"];
   const lead = new Set([
     "blade",
@@ -21,7 +22,7 @@ const FrostPartners = (() => {
   const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
   const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
   const bound = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const clear = (g, a, b) => !g.trail || T.line(g.trail, a, b);
+  const clear = (g, a, b) => (g.delve ? C.line(g.delve.map, a, b) : !g.trail || T.line(g.trail, a, b));
   const living = (e) => e && e.hp > 0 && !e.shield;
   const contact = (source) => tags.includes(source);
   const featherAngles = [-0.538, -0.269, 0, 0.269, 0.538];
@@ -128,6 +129,7 @@ const FrostPartners = (() => {
     }
     let to = h;
     if (g.trail && !T.line(g.trail, p, h)) to = T.path(g.trail, p, h)[0] || h;
+    if (g.delve) to = C.steer(g.delve.map, p, h) || h;
     let gap = dist(p, to),
       walk = 0;
     if (to === h && (d < 1.024 || (!h.walk && d < 2.953))) {

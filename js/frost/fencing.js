@@ -481,12 +481,13 @@ const FrostFencing = (() => {
     ["格挡对练", "近战战士和法师会攻击，练习化解近战和飞弹。"],
     ["首领对练", "首领以 40% 生命登场，演练狂暴阶段。击败该区域首领后开放。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
+    ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
   ];
   function practice(g, zone, mode, restart = false) {
     if (
       (!g.town && !(restart && g.practice)) ||
       !ok(zone, 2) ||
-      !ok(mode, 4) ||
+      !ok(mode, 5) ||
       g.result ||
       (zone > 0 && !g.s.wins[zone - 1]) ||
       (mode === 3 && !g.s.wins[zone])
@@ -500,6 +501,7 @@ const FrostFencing = (() => {
     g.intro = 0.67;
     g.h.z = 2.55;
     g.h.angle = Math.PI;
+    if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
     const layout = [
       [[0, 0, 0.431]],
@@ -514,12 +516,18 @@ const FrostFencing = (() => {
       ],
       [[2, 0, -1.16]],
       [[0, 0, -2.11]],
+      [
+        [0, 0.204, 0.083],
+        [1, -0.396, -0.743],
+      ],
     ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
       return {
         ...e,
         creature: mode === 4 ? zone + 1 : 0,
+        strain: mode === 5 && i === 0 ? 93.9 : 0,
+        strainDelay: mode === 5 && i === 0 ? 3600 : 0,
         kind,
         x,
         z,

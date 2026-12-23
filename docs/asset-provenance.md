@@ -18,6 +18,9 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 
 | File | Dimensions | Use |
 |---|---|---|
+| `flags.png` | 1254 × 1254 | Original stone paving for the flooded borough. Its relief, waterline and wear are rendered on the 3D geometry. |
+| `ashlar.png` | 1254 × 1254 | Original blockwork texture for walls, bridges and arches. |
+| `underport.png` | 1942 × 809 | Original painting of the flooded harbor beneath the city, for the descent map. |
 | `drowned.png` | 1536 × 1024 | Original key art of a bell-crowned octopus on the convoy distress panel. |
 | `gundeck.png` | 1254 × 1254 | Original overhead plank material with a bronze compass inlay, mapped to the stranded convoy ship. Rain, pooling water and reflections use a real-time shader. |
 | `undertow.png` | 1254 × 1254 | Four original surface swatches for deep-sea enemies, weighted arms, scales, nacre and chased bronze. |

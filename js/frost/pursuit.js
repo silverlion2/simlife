@@ -96,6 +96,7 @@ const FrostPursuit = (() => {
   function backdrop(g) {
     const zone = g.zone,
       sky = Art.fjord(skies[zone]);
+    if (g.delve) return sky;
     const f = new Form(),
       rnd = Art.random(316 + zone);
     const radius = g.trail ? 34 : 21;
@@ -241,7 +242,24 @@ const FrostPursuit = (() => {
       g = view.game,
       h = g.h,
       cam = view.camera;
-    C.track(g, c, dt, view.lens3.zoom);
+    const mark = c.lastBlow;
+    let after = null;
+    if (mark) {
+      const age = view.t - mark.time;
+      if (c.drag || g.h.walk || g.h.dash > 0 || g.sight?.hp > 0 || g.lock?.hp > 0 || age > 0.591)
+        c.lastBlow = null;
+      else {
+        const slide = Math.min(1, age * 4.827);
+        const r = mark.distance * slide * (2 - slide);
+        after = {
+          x: mark.x + Math.sin(mark.angle) * r,
+          z: mark.z + Math.cos(mark.angle) * r,
+          kind: 0,
+          retreat: slide * Math.min(1, (0.61 - age) * 5.267),
+        };
+      }
+    }
+    C.track(g, c, dt, view.lens3.zoom, after);
     // The camera boom rotates smoothly. Translating the player immediately
     // keeps the dodge and hit stop crisp even near an arena boundary.
     view.focus.x = h.x;

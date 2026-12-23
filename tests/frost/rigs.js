@@ -204,6 +204,181 @@ async function render() {
       data: sheet.toDataURL().split(",")[1],
     });
   }
+  // Strike the same guard with every weapon. Query the posed triangles
+  // and bone transforms rather than judging a spark against a 2D bounding box.
+  function contactPass(id, fracture) {
+    let view, landed, point;
+    const g = new Frost.World(
+      Frost.initial(0),
+      (type, p) => {
+        if (type === "contact" && !landed) {
+          landed = p;
+          point = FrostFX.surface.resolve(view, p);
+        }
+      },
+      () => 0.594,
+    );
+    g.s.wins[0] = 1;
+    FrostArsenal.refit(g, 0, id, 4);
+    ensure(FrostFencing.practice(g, 1, 0), "training setup");
+    const e = g.enemies[0],
+      h = g.h;
+    g.intro = 0;
+    Object.assign(e, { x: 0, z: 0, angle: 0, strain: fracture ? 93.91 : 0 });
+    Object.assign(h, { x: 0, z: 2.24, angle: Math.PI, combo: fracture ? 1 : 2 });
+    g.combo = fracture ? 0.93 : 0;
+    g.sight = e;
+    const hero = Art.warrior(-1, -1, g.s.equip, false, g.s.tide);
+    const guard = Art.warrior(0, 1);
+    scene.add(hero, guard);
+    for (const [m, u] of [
+      [hero, h],
+      [guard, e],
+    ])
+      m.userData.pose(u, 0.032);
+    view = {
+      game: g,
+      hero,
+      impactId: 0,
+      quality: "fine",
+      units: new Map([[e, guard]]),
+      fx: [],
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick });
+        scene.add(o);
+      },
+    };
+    g.use(0, e);
+    for (let i = 0; i < 72 && !landed; i++) g.step(1 / 120);
+    ensure(landed && point?.facet, "no articulated surface " + id);
+    ensure([point.x, point.y, point.z].every(Number.isFinite), "invalid contact position");
+    const spot = guard.userData.hitSurface.spot;
+    ensure(
+      spot.world.distanceTo(spot.local.clone().applyMatrix4(spot.joint.matrixWorld)) < 1e-5,
+      "mount mismatch",
+    );
+    hero.userData.pose(FrostFencing.pose(g), 0.27);
+    if (fracture && (id === 2 || id === 1)) {
+      const p = hero.userData.hilt.localToWorld(
+        id === 2 ? new T.Vector3(0.576, 1.285, 0) : new T.Vector3(0.571, 1.327, 0),
+      );
+      const difference = p.distanceTo(spot.world);
+      ensure(difference < 0.028, "misaligned striking edge " + id + " by " + difference);
+    }
+    if (!fracture && id !== 4) {
+      ensure(view.fx.length === 1, "missing impact mark " + id);
+      const { o, tick } = view.fx[0];
+      guard.userData.pose({ ...e, x: 0.42, z: 1.74, angle: 1.64 }, 0.41);
+      tick(0.2);
+      o.updateMatrixWorld(true);
+      ensure(o.matrixWorld.equals(spot.joint.matrixWorld), "floating contact mark " + id);
+      if (id === 3) ensure(o.children[0].position.distanceTo(spot.local) < 0.0001, "detached projectile");
+      for (const f of view.fx) Art.release(f.o);
+    }
+    Art.release(hero);
+    Art.release(guard);
+  }
+  for (let i = 0; i < 7; i++) contactPass(i, false);
+  contactPass(1, true);
+  contactPass(2, true);
+  // Airborne crests are allowed to overhang. The actual toe or rim
+  // should support each relaxed limb independently of world orientation.
+  function landing(zone, kind) {
+    const guard = Art.warrior(kind, zone);
+    scene.add(guard);
+    guard.userData.pose(unit, 0);
+    const weapon = FrostFX.surface.weapon(guard);
+    ensure(weapon && weapon.geometry.index.count > 75, "missing detached weapon " + zone);
+    ensure(!FrostFX.surface.weapon(guard), "double detachment");
+    for (const side of [-0.93, -0.17, 0.17, 0.93])
+      for (const sign of [1, -1]) {
+        const reaction = strike(1);
+        Object.assign(reaction.hit, { side, forward: sign * Math.sqrt(1 - side * side) });
+        guard.userData.pose(
+          { ...unit, x: 11.8, z: -6.3, hp: 0, reaction, dents: 1, firstBreak: 1, angle: 2.17, fall: 0.63 },
+          0.62,
+        );
+        const { support, hitSurface } = guard.userData;
+        const data = hitSurface.geom.attributes.position;
+        const minY = (parts) => {
+          let min = Infinity;
+          for (const part of parts) {
+            for (let j = part.offset / 3; j < (part.offset + part.p.length) / 3; j++)
+              min = Math.min(min, data.getY(j));
+          }
+          return min * guard.scale.y;
+        };
+        const boots = support.feet.map(minY),
+          hands = support.arms.map(minY);
+        const context = `${zone} ${kind} ${sign} ${side}`;
+        ensure(
+          boots.every((y) => y > -0.012 && y < 0.031),
+          `floating boot ${context} ${boots}`,
+        );
+        // On the side, the far hand can lie on the hip or the other arm.
+        // The near arm must carry weight. In a forward or backward fall
+        // both forearms should settle, with no rim buried in the floor.
+        ensure(
+          hands.every((y) => y > -0.014 && y < (Math.abs(side) > 0.8 ? 0.58 : 0.031)),
+          `hand ${context} ${hands}`,
+        );
+        ensure(Math.min(...hands) < 0.027, `both hands elevated ${context}`);
+        ensure(minY(support.core) > -0.144, `submerged trunk ${context}`);
+      }
+    guard.userData.pose(unit, 0.75);
+    ensure(!guard.userData.resting, "remnant still braced after reset");
+    Art.release(weapon);
+    Art.release(guard);
+  }
+  for (let i = 0; i < 3; i++) {
+    landing(i, 0);
+    landing(i, 1);
+  }
+  function fixturePass() {
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.573,
+    );
+    FrostFencing.practice(g, 0, 5);
+    const court = Art.buttress(g);
+    scene.add(court);
+    const view = {
+      game: g,
+      monuments: court,
+      impactId: 0,
+      quality: "fine",
+      fx: [],
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick });
+        scene.add(o);
+      },
+    };
+    for (const { x, z, d, material } of FrostPhysics.yard) {
+      const p = {
+        x,
+        z: z + d + 0.029,
+        y: 1.18,
+        angle: 0,
+        material,
+        force: 1.13,
+        block: true,
+        point: { arm: 3, normal: Math.PI },
+      };
+      const hit = FrostFX.surface.fixture(view, p);
+      ensure(hit.facet && Math.abs(hit.z - z) < d + 0.031, "fixture " + material);
+      if (material === "bronze") {
+        court.userData.bump(p, 1);
+        court.userData.advance(1.127);
+        const moved = FrostFX.surface.fixture(view, p);
+        ensure(moved.facet && Math.abs(moved.z - hit.z) > 0.065, "gong face failed to swing");
+      }
+    }
+    ensure(view.fx.length === 1, "only timber receives an arrow");
+    for (const f of view.fx) Art.release(f.o);
+    Art.release(court);
+  }
+  fixturePass();
   const items = Frost.initial(0).equip;
   for (let i = 0; i < FrostArsenal.names[0].length; i++) {
     const gear = items.map((item, j) => FrostArsenal.styled(item, j === 0 ? i : (i + j) % 3, (j + i) % 8));

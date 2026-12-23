@@ -104,7 +104,7 @@ const FrostSchool = (() => {
       "霜港演武场",
       `<section class="academy">
      <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4)}
-       <div><b>${u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
+       <div><b>${u.mode === 5 ? "借力破阵" : u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 5 ? "前排接近破防。正面命中，观察后排如何撞墙。" : u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
           <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
@@ -153,8 +153,21 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
+    if (FrostPhysics.training(g)) {
+      pairs.splice(
+        3,
+        3,
+        ["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls],
+        ["破防 / 碎甲", g.breaks + " / " + g.tally.chips],
+        ["接触材质", FrostPhysics.labels[g.kinetics.latest] || "待命"],
+      );
+    } else if (g.kinetics.clashes + g.kinetics.walls) {
+      pairs.push(["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls]);
+    }
     const dl = drill.querySelector("dl");
-    if (!dl.children.length) dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
+    const kind = g.practice.mode + "/" + pairs.length;
+    if (dl.dataset.scenario !== kind) dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
+    dl.dataset.scenario = kind;
     pairs.forEach((p, i) => (dl.children[2 * i + 1].textContent = p[1]));
   }
   return { state, book, yard, update };

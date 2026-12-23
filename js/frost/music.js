@@ -141,20 +141,32 @@ const FrostMusic = (() => {
       crystal: [5320, 1910, 2947, 4.7, 0.393],
       wood: [1820, 381, 634, 1.41, 0.128],
       cloth: [1140, 181, 264, 0.87, 0.103],
+      hide: [1316, 141, 207, 1.243, 0.082],
+      leather: [1724, 314, 436, 1.451, 0.129],
+      bronze: [2551, 572, 1033, 2.67, 0.397],
+      bone: [3927, 392, 1359, 1.964, 0.171],
+      stone: [1733, 333, 552, 1.32, 0.226],
       scale: [2740, 524, 883, 2.23, 0.252],
     };
-    function impact(p) {
+    function impact(p, pan = Math.sin(p.angle) * 0.271, distance = 0) {
       if (!effects.gain.value) return;
       const now = ctx.currentTime;
       const power = p.force + (p.broken ? 0.6 : p.lethal ? 0.3 : 0);
       if (now < nextImpact && power <= lastPower + 0.4 && !p.defender) return;
       nextImpact = now + 0.052;
       lastPower = power;
-      const level = Math.min(1.42, 0.36 + power * 0.66);
+      const level =
+        (Math.min(1.42, 0.36 + power * 0.66) * (p.bump ? 0.77 : 1)) /
+        (1 + Math.max(0, distance - 3.5) * 0.061);
+      const contact = p.point;
+      const hard = FrostPhysics.surfaces[p.material]?.[0] > 0.18;
       const [tone, a, b, res, length] = materials[p.material];
-      const ratio = (0.96 + 0.082 * Math.random()) * (p.boss ? 0.815 : 1);
+      const ratio =
+        (0.96 + 0.082 * Math.random()) *
+        (p.boss ? 0.815 : 1) *
+        (contact?.arm === 2 ? 0.763 : contact?.arm === 6 ? 1.154 : 1);
       const bus = ctx.createStereoPanner();
-      bus.pan.value = Math.sin(p.angle) * 0.271;
+      bus.pan.value = Math.max(-0.896, Math.min(0.896, pan));
       bus.connect(effects);
       function ring(freq, target, duration, amplitude, delay = 0) {
         const oscillator = ctx.createOscillator(),
@@ -183,6 +195,25 @@ const FrostMusic = (() => {
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.168);
       snap.start(now, Math.random() * 0.72, 0.168);
       ring(p.heavy ? 154 : 212, p.heavy ? 39 : 58, p.heavy ? 0.246 : 0.134, 0.197);
+      if (p.bump) {
+        ring(p.block ? 131 : 108, 39, 0.306, 0.112, 0.021);
+        ring(a * 0.673, b * 0.231, 0.146, 0.051, 0.052);
+      } else if (contact?.arm === 2 || contact?.drop) {
+        ring(119, 41, 0.231, 0.111, 0.012);
+        ring(319, 79, 0.148, 0.068, 0.043);
+      } else if (contact?.arm === 3) {
+        ring(816, 162, 0.086, 0.074);
+        ring(802, 539, 0.115, 0.042, 0.058);
+      } else if (contact?.across && hard) {
+        ring(3041, 1416, 0.098, 0.036, 0.012);
+        ring(4084, 2394, 0.122, 0.021, 0.027);
+      } else if (!hard) {
+        ring(119, 64, 0.123, 0.103, 0.015);
+      }
+      if (p.material === "bone" || p.material === "stone" || p.material === "wood") {
+        for (let i = 0; i < 3; i++)
+          ring(447 + 502 * i, 189 + i * 191, 0.069, 0.032 - 0.005 * i, 0.039 + i * 0.038);
+      }
       ring(a, a * 0.978, length, 0.064);
       ring(b, b * 0.999, length * 1.24, 0.036, 0.006);
       if (p.part != null) {
