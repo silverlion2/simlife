@@ -3,7 +3,7 @@
 // game has already adjudicated range, timing, obstruction, damage and
 // armour. Poses and graphics settings therefore cannot change a roll.
 FrostFX.surface = (() => {
-  const { T, Form, alloy, pi, random } = Art,
+  const { T, Form, alloy, pi } = Art,
     { sin, cos, abs, min, max, exp } = Math;
   const V = () => new T.Vector3();
   const tri = new T.Triangle(),
@@ -21,7 +21,8 @@ FrostFX.surface = (() => {
     for (const [e, m] of view.units) if (e.x === p.x && e.z === p.z) return m;
     return null;
   }
-  function find(actor, point, only = null, remember = true) {
+  const pierce = new T.Ray();
+  function find(actor, point, only = null, remember = true, outside = false) {
     const data = actor.userData.hitSurface;
     if (!data) return null;
     const { geom, parts } = data;
@@ -40,6 +41,14 @@ FrostFX.surface = (() => {
     let match = -1,
       limit = pad;
     const { a, b, c } = tri;
+    // The intended point can be under a second lamella or the clasp on
+    // a breastplate. Sweep from outside first, falling back to a nearest
+    // facet only on a miss (for example a narrow arm between samples).
+    let front = Infinity;
+    if (outside) {
+      pierce.origin.copy(target).addScaledVector(incoming, -pad);
+      pierce.direction.copy(incoming);
+    }
     // Optional ranges are in the same order as the full pick buffer.
     // A blow stopped by the shield cannot slip onto the fingers behind it.
     if (only && !only.length) return null;
@@ -64,18 +73,31 @@ FrostFX.surface = (() => {
         (positions[u + 2] > z + limit && positions[v + 2] > z + limit && positions[w + 2] > z + limit)
       )
         continue;
+      if (outside && geom.attributes.finish.array[indices[i]] === 2) continue;
       a.fromArray(positions, u);
       b.fromArray(positions, v);
       c.fromArray(positions, w);
       tri.getNormal(attempt);
       if (!attempt.lengthSq()) continue;
+      if (outside) {
+        if (pierce.intersectTriangle(a, b, c, false, at)) {
+          const t = pierce.origin.distanceTo(at);
+          if (t < front && t <= pad * 1.548) {
+            front = t;
+            normal.copy(attempt).multiplyScalar(attempt.dot(incoming) > 0 ? -1 : 1);
+            direction.copy(at);
+            match = u;
+          }
+        }
+        if (front < Infinity) continue;
+      }
       tri.closestPointToPoint(target, at);
       const d = at.distanceToSquared(target);
       const alignment = attempt.dot(incoming);
       const cost = d + 0.0076 * (1 - abs(alignment));
       if (cost < score) {
         score = cost;
-        limit = Math.sqrt(cost);
+        if (!outside) limit = Math.sqrt(cost);
         normal.copy(attempt).multiplyScalar(alignment > 0 ? -1 : 1);
         direction.copy(at);
         match = u;
@@ -94,105 +116,6 @@ FrostFX.surface = (() => {
     if (remember) data.spot = spot;
     return spot;
   }
-  // Small cut decals are clipped against the triangles of one rigid
-  // joint. They bend with that bone, never bleed onto another limb or
-  // hang in the air if the plate is detached. All points live in the
-  // original coordinate frame, even after clipping against a bevel.
-  function clip(poly, axis, limit, sign) {
-    if (!poly.length) return poly;
-    const result = [];
-    let a = poly[poly.length - 1],
-      d = a[axis] * sign - limit;
-    for (const b of poly) {
-      const t = b[axis] * sign - limit;
-      if (t > 0 !== d > 0) result.push(a.clone().lerp(b, d / (d - t)));
-      if (t <= 0) result.push(b);
-      a = b;
-      d = t;
-    }
-    return result;
-  }
-  function scrape(actor, spot, q, rng) {
-    const { geom } = actor.userData.hitSurface;
-    const { joint, surface, world, part } = spot;
-    const projected = V().set(sin(q.edge), q.vertical, cos(q.edge)).projectOnPlane(surface);
-    if (projected.lengthSq() < 0.001 || q.thrust) projected.set(0.71, 0.32, 0.22).projectOnPlane(surface);
-    projected.normalize();
-    const across = V().crossVectors(surface, projected).normalize();
-    const base = new T.Matrix4().makeBasis(projected, across, surface).setPosition(world);
-    const local = new T.Matrix4().copy(joint.matrixWorld).invert().multiply(base);
-    const toMark = base.invert().multiply(joint.matrixWorld);
-    const w = (q.thrust ? 0.077 : q.arm === 2 ? 0.139 : 0.227) * (0.816 + 0.259 * q.speed);
-    const h = q.arm === 2 ? 0.041 : q.thrust ? 0.019 : 0.0123;
-    const index = geom.index.array,
-      vertices = part.p,
-      from = part.offset,
-      to = from + part.p.length;
-    const pos = [],
-      shade = [];
-    const hard = q.elastic > 0.19;
-    const lip = hard ? [0.859, 0.865, 0.751] : [0.251, 0.12, 0.041];
-    const baseShade = hard ? [0.034, 0.019, 0.019] : [0.102, 0.019, 0.016];
-    const records = [];
-    for (let i = part.indexStart; i < part.indexStart + part.indexCount; i += 3) {
-      const a = index[i] * 3;
-      if (a < from || a >= to) continue;
-      const facet = [a, index[i + 1] * 3, index[i + 2] * 3].map((k) =>
-        V()
-          .fromArray(vertices, k - from)
-          .applyMatrix4(toMark),
-      );
-      if (facet.every((v) => v.z < -0.084) || facet.every((v) => v.z > 0.036)) continue;
-      if (
-        facet.every((v) => v.x < -w) ||
-        facet.every((v) => v.x > w) ||
-        facet.every((v) => v.y < -0.141) ||
-        facet.every((v) => v.y > 0.141)
-      )
-        continue;
-      records.push(facet);
-    }
-    function stripe(half, lo, hi, tint, bias) {
-      for (let v of records) {
-        v = clip(v, "x", half, 1);
-        v = clip(v, "x", half, -1);
-        v = clip(v, "y", hi, 1);
-        v = clip(v, "y", -lo, -1);
-        v = clip(v, "z", 0.082, -1);
-        v = clip(v, "z", 0.034, 1);
-        for (let j = 2; j < v.length; j++) {
-          for (const p of [v[0], v[j - 1], v[j]]) {
-            at.copy(p);
-            at.z += bias;
-            at.applyMatrix4(local);
-            pos.push(at.x, at.y, at.z);
-            const edge = 1 - 0.69 * abs(p.x / half);
-            for (const c of tint) shade.push(c * edge);
-          }
-        }
-      }
-    }
-    stripe(w, -h, 0.496 * h, baseShade, 0.0031);
-    stripe(w * 0.927, h * 0.496, h, lip, 0.0042);
-    if (hard) stripe(w * (0.58 + rng() * 0.33), -h * 2.71, -h * 2.366, lip, 0.0031);
-    if (!pos.length) return null;
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
-    return new T.Mesh(
-      geo,
-      new T.MeshBasicMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-        transparent: true,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-        depthWrite: false,
-      }),
-    );
-  }
-
   function arrow() {
     const f = new Form(),
       shaft = alloy(0x915023),
@@ -205,11 +128,12 @@ FrostFX.surface = (() => {
     for (const y of [0.063, 0.572, 0.811]) f.rod(collar, 0, y, 0, 0.036, 0.035, 0.036);
     return f.bake();
   }
-  // Draw the mark from a scene-level effect. Its lifetime is bounded even
-  // on high-health training targets, and a vanished mount hides the mark.
-  function attach(view, p, q, actor, spot, rng) {
-    const embedded = q.arm === 3;
-    if ((!embedded && q.arm < 0 && p.source !== "claw") || q.arm === 4 || p.part != null) return;
+  // Metal and wood retain the impression for the life of the suit.
+  // The shaft itself is temporary, pinned to the joint of the hit.
+  function attach(view, p, q, actor, spot) {
+    const fast = view.quality === "fast";
+    FrostFX.wear.apply(actor, spot, p, q, fast);
+    if (q.arm !== 3 || p.part != null) return;
     let count = 0,
       total = 0;
     for (const f of view.fx) {
@@ -217,35 +141,29 @@ FrostFX.surface = (() => {
       if (f.o.userData.fixedTo === actor) count++;
       total++;
     }
-    const fast = view.quality === "fast";
     if (total >= (fast ? 6 : 17) || count >= (fast ? 2 : 4)) return;
-    const body = embedded ? arrow() : scrape(actor, spot, q, rng);
-    if (!body) return;
+    const body = arrow();
     const { joint, local } = spot;
     const pinned = new T.Group();
     pinned.userData.fixedTo = actor;
     pinned.matrixAutoUpdate = false;
     pinned.add(body);
-    const life = embedded ? 2.713 : fast ? 1.827 : 3.731;
+    const life = 2.713;
     const resting = new T.Quaternion();
-    if (embedded) {
-      body.position.copy(local);
-      joint.getWorldQuaternion(rotation);
-      side.set(-sin(q.normal), -0.021, -cos(q.normal)).applyQuaternion(rotation.invert()).normalize();
-      resting.setFromUnitVectors(at.set(0, 1, 0), side);
-    }
+    body.position.copy(local);
+    joint.getWorldQuaternion(rotation);
+    side.set(-sin(q.normal), -0.021, -cos(q.normal)).applyQuaternion(rotation.invert()).normalize();
+    resting.setFromUnitVectors(at.set(0, 1, 0), side);
     function update(t) {
       pinned.visible = !!actor.parent && actor.visible;
       if (!pinned.visible) return;
       pinned.matrix.copy(joint.matrixWorld);
       pinned.matrixWorldNeedsUpdate = true;
-      if (embedded) {
-        const time = life * t;
-        const size = min(1, (1 - t) * 5.16);
-        body.scale.setScalar(size);
-        body.quaternion.copy(resting);
-        body.rotateX(sin(61 * time) * exp(-12.1 * time) * 0.29);
-      } else body.material.opacity = min(1, (1 - t) * 4.39);
+      const time = life * t;
+      const size = min(1, (1 - t) * 5.16);
+      body.scale.setScalar(size);
+      body.quaternion.copy(resting);
+      body.rotateX(sin(61 * time) * exp(-12.1 * time) * 0.29);
     }
     view.timed(pinned, life, update);
     update(0);
@@ -273,7 +191,7 @@ FrostFX.surface = (() => {
       Art.longarms.constrain(view.game, q, point);
       if (q.arm === 3 && p.material === "wood") {
         const local = object.worldToLocal(point.clone());
-        attach(view, p, q, court, { joint: object, local }, random(view.impactId * 331));
+        attach(view, p, q, court, { joint: object, local });
       }
     }
     return { x: point.x, y: point.y, z: point.z, facet: true };
@@ -288,10 +206,15 @@ FrostFX.surface = (() => {
     if (p.source === "direct" || (p.force < 0.438 && !p.lethal)) return q;
     const joint = Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const spot = find(actor, aim);
+    const spot = find(
+      actor,
+      aim,
+      null,
+      true,
+      p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw"),
+    );
     if (!spot) return aim;
-    const rng = random((view.impactId + 1) * 10639 + p.n);
-    attach(view, p, q, actor, spot, rng);
+    attach(view, p, q, actor, spot);
     if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
     Art.longarms.constrain(view.game, q, spot.world);
@@ -357,8 +280,7 @@ FrostFX.surface = (() => {
     };
     clashes.set(b, point);
     if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong);
-    if (!b.missile)
-      attach(view, { source: "claw" }, point, actor, impact, random((view.impactId + 53) * 11903));
+    if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
     return point;
   }
   const chips = {

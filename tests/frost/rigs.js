@@ -582,6 +582,124 @@ async function render() {
   checkStreets();
   // Strike the same guard with every weapon. Query the posed triangles
   // and bone transforms rather than judging a spark against a 2D bounding box.
+  function checkWear() {
+    const W = FrostFX.wear;
+    // Two parallel plates share their rest buffers. The outer plate is
+    // a separate joint. Pressing one of them may never distort the other.
+    const outer = new T.Group(),
+      back = new T.Group(),
+      suit = new T.Group();
+    suit.add(outer, back);
+    outer.position.z = 0.181;
+    suit.updateMatrixWorld(true);
+    const plane = new T.PlaneGeometry(0.96, 0.96, 32, 32);
+    const n = plane.attributes.position.count,
+      len = 3 * n;
+    const p = plane.attributes.position.array,
+      norm = plane.attributes.normal.array;
+    const vertices = new Float32Array(len * 2);
+    vertices.set(p);
+    for (let i = 0; i < len; i += 3) {
+      vertices[len + i] = p[i];
+      vertices[len + i + 1] = p[i + 1];
+      vertices[len + i + 2] = 0.181;
+    }
+    const geom = new T.BufferGeometry(),
+      id = [...plane.index.array];
+    geom.setAttribute("position", new T.BufferAttribute(vertices, 3));
+    geom.setAttribute("finish", new T.BufferAttribute(new Float32Array(n * 2).fill(1), 1));
+    geom.setIndex(id.concat(id.map((k) => k + n)));
+    const parts = [back, outer].map((joint, i) => ({
+      joint,
+      p,
+      n: norm,
+      offset: i * len,
+      indexStart: i * id.length,
+      indexCount: id.length,
+    }));
+    const data = (suit.userData.hitSurface = { geom, parts, base: new Float32Array(len * 2).fill(0.7) });
+    const strike = {
+      x: 0,
+      y: 0,
+      z: 0,
+      edge: Math.PI / 2,
+      normal: Math.PI,
+      vertical: 0,
+      speed: 1.43,
+      material: "plate",
+      arm: 2,
+      drop: true,
+    };
+    const probe = () => FrostFX.surface.find(suit, strike, null, true, true);
+    const spot = probe();
+    ensure(spot?.joint === outer && Math.abs(spot.world.z - 0.181) < 0.0001, "struck backing before shell");
+    const saved = data.base.slice();
+    const done = (actor = suit, p = spot, q = strike, fast = false) =>
+      W.apply(actor, p, { source: "blade", heavy: true }, q, fast);
+    ensure(!done(suit, spot, { ...strike, arm: 4 }), "magic dented shell");
+    ensure(done(), "physical mark missing");
+    const sheet = parts[1],
+      centre = 3 * (16 * 33 + 16);
+    const deep = sheet.p[centre + 2];
+    ensure(
+      deep < -0.046 && deep > -0.0641 && sheet.p[centre + 5 * 3 + 2] > 0,
+      "missing basin or rolled lip " + deep,
+    );
+    ensure(sheet.p[2] === p[2] && p[centre + 2] === 0 && parts[0].p === p, "dent crossed a boundary");
+    ensure(parts[0].n === norm && sheet.n[centre + 3] < -0.106, "normal stayed flat");
+    for (let i = 0; i < len; i += 3)
+      ensure(Math.abs(Math.hypot(sheet.n[i], sheet.n[i + 1], sheet.n[i + 2]) - 1) < 0.0001, "broken normal");
+    const copper = data.wear;
+    ensure(!data.base.every((v, i) => saved[i] === v), "impact has no trace");
+    W.clear(suit);
+    ensure(
+      sheet.p === p && sheet.n === norm && !copper.mesh.parent && data.base.every((v, i) => saved[i] === v),
+      "armour didn't reset",
+    );
+    done(suit, spot, { ...strike, arm: 0, drop: false });
+    ensure(
+      sheet.p[centre + 2] > deep && sheet.p[centre + 3 * 33 * 4 + 2] === 0 && sheet.p[centre + 3 * 4 + 2] < 0,
+      "cut isn't directional",
+    );
+    W.clear(suit);
+    done(suit, spot, { ...strike, material: "wood" });
+    ensure(sheet.p[centre + 2] > deep && sheet.p[centre + 2] < 0, "material response");
+    W.clear(suit);
+    for (let i = 0; i < 72; i++) {
+      const q = {
+        ...strike,
+        x: 0.217 * Math.cos(i * 2.7),
+        y: 0.19 * Math.sin(i * 0.57),
+        edge: i * 0.143,
+        arm: i % 3,
+      };
+      const point = FrostFX.surface.find(suit, q, null, true, true);
+      ensure(done(suit, point, q, i >= 48), "stacked mark missing");
+      const marks = data.wear;
+      ensure(
+        marks.count <= (i < 48 ? 7164 : 2322) && marks.patches.length <= (i < 48 ? 9 : 4),
+        "unbounded overlay",
+      );
+    }
+    ensure(suit.children.length === 3, "per-hit draw calls");
+    for (let i = 0; i < len; i += 3) {
+      ensure(
+        Math.hypot(sheet.p[i] - p[i], sheet.p[i + 1] - p[i + 1], sheet.p[i + 2] - p[i + 2]) <= 0.06401,
+        "battered through",
+      );
+      ensure(
+        Math.abs(Math.hypot(sheet.n[i], sheet.n[i + 1], sheet.n[i + 2]) - 1) < 0.0001,
+        "long term normal",
+      );
+    }
+    W.clear(suit);
+    ensure(suit.children.length === 2, "overlay leaked on refit");
+    Art.release(suit);
+    plane.dispose();
+    geom.dispose();
+    totals.wearStrikes = 75;
+  }
+  checkWear();
   function contactPass(id, fracture) {
     let view, landed, point;
     const g = new Frost.World(
@@ -642,13 +760,30 @@ async function render() {
       ensure(difference < 0.028, "misaligned striking edge " + id + " by " + difference);
     }
     if (!fracture && id !== 4) {
-      ensure(view.fx.length === 1, "missing impact mark " + id);
-      const { o, tick } = view.fx[0];
+      const src = guard.userData.hitSurface;
+      const scar = src.wear;
+      ensure(scar?.mesh && scar.count > 0, "missing impact mark " + id);
+      ensure(scar.patches[0].joint === spot.joint, "mark on wrong joint");
       guard.userData.pose({ ...e, x: 0.42, z: 1.74, angle: 1.64 }, 0.41);
-      tick(0.2);
-      o.updateMatrixWorld(true);
-      ensure(o.matrixWorld.equals(spot.joint.matrixWorld), "floating contact mark " + id);
-      if (id === 3) ensure(o.children[0].position.distanceTo(spot.local) < 0.0001, "detached projectile");
+      const after = scar.mesh.geometry.attributes.position.array;
+      for (let i = 0; i < scar.count; i++)
+        for (let k = 0; k < 3; k++) {
+          ensure(
+            after[i * 3 + k] === src.geom.attributes.position.array[scar.offsets[i] + k],
+            "detached mark " + id,
+          );
+        }
+      draw();
+      if (id === 3) {
+        ensure(view.fx.length === 1, "missing arrow");
+        const { o, tick } = view.fx[0];
+        tick(0.2);
+        o.updateMatrixWorld(true);
+        ensure(o.matrixWorld.equals(spot.joint.matrixWorld), "floating arrow");
+        ensure(o.children[0].position.distanceTo(spot.local) < 0.0001, "detached projectile");
+      }
+      FrostFX.wear.clear(guard);
+      ensure(!scar.mesh.parent && !src.wear, "old dent after refit");
       for (const f of view.fx) Art.release(f.o);
     }
     Art.release(hero);

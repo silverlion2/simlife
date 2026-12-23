@@ -1519,6 +1519,7 @@ const Frost = (() => {
         e.firstBreak = undefined;
         e.strain = 0;
         this.practice.downs++;
+        this.emit("rearm", e);
       }
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
@@ -1796,6 +1797,7 @@ const Frost = (() => {
       }
       if (this.practice && this.h.hp === 0) {
         this.practice.resets++;
+        this.emit("rearm", this.h);
         this.h.hp = stats.hp;
         this.h.mp = 100;
         this.h.inv = 1.25;

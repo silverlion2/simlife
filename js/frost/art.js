@@ -1073,10 +1073,20 @@ const Art = (() => {
           y[k + 2] = nx * a[2] + ny * a[6] + nz * a[10];
         }
       }
+      const data = actor.userData.hitSurface;
+      if (data.wear) FrostFX.wear.follow(data.wear, x);
       const pulse = actor.userData.lightPulse || 0;
       const film = actor.userData.cinders;
       const temperature = film?.strength || 0;
-      if (pulse !== lastPulse || temperature !== lastHeat || film !== previous) {
+      if (
+        pulse !== lastPulse ||
+        temperature !== lastHeat ||
+        film !== previous ||
+        data.wear?.dirty ||
+        data.restored
+      ) {
+        data.restored = false;
+        if (data.wear) data.wear.dirty = false;
         const rgb = actor.userData.flashHue || [1, 0.57, 0.21];
         const spot = actor.userData.hitSurface.spot;
         if (spot) spot.at.copy(spot.local).applyMatrix4(spot.joint.matrixWorld).applyMatrix4(inv);

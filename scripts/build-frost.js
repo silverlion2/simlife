@@ -152,6 +152,7 @@ const files = [
     "phosphor",
     "discharge",
     "surface",
+    "wear",
     "rime",
     "cinders",
     "caldera",

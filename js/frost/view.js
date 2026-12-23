@@ -1676,6 +1676,11 @@ const FrostView = (() => {
         FrostFX.discharge.event(this, type, p);
         FrostCanalChart.event(this, type, p);
       }
+      if (type === "rearm") {
+        const actor = p === h ? this.hero : this.units.get(p);
+        FrostFX.wear.clear(actor);
+        for (const f of this.fx) if (actor && f.o.userData.fixedTo === actor) f.age = f.life;
+      }
       if (type === "hit" && p.contact?.part != null) Art.plates.burst(this, p.unit, p.contact);
       if ((type === "obstacle" || type === "collision") && p.block)
         this.monuments?.userData.bump?.(p, this.t);
