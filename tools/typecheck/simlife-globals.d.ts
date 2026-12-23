@@ -31,3 +31,4 @@ declare var FrostWild: typeof import("../../js/frost/wild");
 declare var FrostKits: typeof import("../../js/frost/kits");
 declare var FrostNeighbors: typeof import("../../js/frost/neighbors");
 declare var FrostChase: typeof import("../../js/frost/chase");
+declare var FrostHeritage: typeof import("../../js/frost/heritage");

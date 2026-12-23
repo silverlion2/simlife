@@ -3,6 +3,7 @@
 // carry no item value. A plan can never recreate a sword or duplicate a rune.
 const FrostKits = (() => {
   const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+  const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const L = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const W = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
@@ -37,6 +38,7 @@ const FrostKits = (() => {
       (p.sigil === -1 || (ok(p.sigil, 3) && (p.sigil === 3 ? s.tide.kills > 0 : s.wins[p.sigil] > 0))) &&
       (p.poses === undefined || !!L.grid(s.lattice.ranks, p.poses)) &&
       ((p.badges === undefined && p.patina === undefined) || W.wearable(s.bastion, p.badges, p.patina)) &&
+      (p.seals === undefined || H.choices(p.seals)) &&
       (p.bond === undefined ||
         (p.bond &&
           typeof p.bond.auto === "boolean" &&
@@ -97,6 +99,7 @@ const FrostKits = (() => {
       badges: s.bastion.badges,
       patina: s.bastion.patina,
       bond: { active: s.quarry.active, auto: s.quarry.auto },
+      seals: s.heritage.active.slice(),
     };
     return planOK(s, p) && mark(g, i, p);
   }
@@ -139,6 +142,7 @@ const FrostKits = (() => {
       patina = p.patina ?? s.bastion.patina;
     const poses = full && p.poses ? p.poses : s.lattice.poses;
     const { active, auto } = full && p.bond ? p.bond : s.quarry;
+    const seals = full && p.seals ? p.seals : s.heritage.active;
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
     const fees = [
@@ -155,6 +159,7 @@ const FrostKits = (() => {
       p.style !== s.tide.style ||
       badges !== s.bastion.badges ||
       patina !== s.bastion.patina ||
+      seals.some((v, i) => v !== s.heritage.active[i]) ||
       active !== s.quarry.active ||
       auto !== s.quarry.auto ||
       !L.same(s.lattice.poses, poses) ||
@@ -178,6 +183,7 @@ const FrostKits = (() => {
       differs,
       tide: { ...s.tide, style: p.style, badges, patina },
       bond: { active, auto },
+      seals: seals.slice(),
       poses,
       stat: g.assess(equip, training, poses),
     };
@@ -204,6 +210,7 @@ const FrostKits = (() => {
     s.sigil = v.p.sigil;
     s.quarry.active = v.bond.active;
     s.quarry.auto = v.bond.auto;
+    s.heritage.active = v.seals.slice();
     g.home();
     return true;
   }
@@ -236,6 +243,16 @@ const FrostKits = (() => {
       A.dyes[q.dye][0],
       item.locked ? "锁定" : "",
       item.kit ? "配装" : "",
+      item.soul
+        ? "铸魂 魂印 魂阶" +
+          item.soul +
+          " " +
+          H.bySlot[item.slot].name +
+          " " +
+          H.roles[H.bySlot[item.slot].group] +
+          " " +
+          H.ores[H.bySlot[item.slot].school][0]
+        : "",
       item.tier === 3 ? A.relics[item.slot] : "",
       A.words[A.word(q)]?.name,
       A.sets[q.family]?.name,

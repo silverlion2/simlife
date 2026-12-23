@@ -39,6 +39,9 @@ Art.attire = (() => {
             : root.steel;
       return {
         ...root,
+        soul: g.soul || 0,
+        school: g.soul ? FrostHeritage.bySlot[i].school : 0,
+        soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
         dye,
         cloth,
@@ -56,6 +59,101 @@ Art.attire = (() => {
         word: A.word(m),
       };
     });
+  }
+  // A chased collet, element-cut stone and one through five raised rank
+  // marks. Dimensions stay in the space of each fitting. The same faces
+  // are baked into the wardrobe piece and into the knight's moving rig.
+  function seal(f, p, x, y, z, r, depth = r * 1.389) {
+    if (!p.soul) return;
+    const tone = p.soulTint,
+      fire = lit(tone),
+      luster = alloy(0xffe2a7);
+    const school = p.school;
+    const angle = school === 0 ? 0.163 : 0;
+    const path = (a, h, d) => [x + Math.sin(a) * r * h, y + Math.cos(a) * r * h, z + r * d];
+    const tube = (v, h, d, w) =>
+      f.hoop(v, x, y, z + r * d, r * h, r * w, 0, 0, angle, school === 1 ? 10 : school === 2 ? 6 : 8);
+    // Taper into solid metal even on an undercut helmet or curved shield.
+    f.sweep(
+      p.steel,
+      [
+        [x, y, z - depth, 0.56 * r],
+        [x, y, z - 0.64 * r, 0.768 * r],
+        [x, y, z - 0.144 * r, 0.972 * r],
+      ],
+      8,
+    );
+    f.sweep(
+      p.edge,
+      [
+        [x, y, z - 0.664 * r, 0.771 * r],
+        [x, y, z - 0.515 * r, 0.884 * r],
+      ],
+      8,
+    );
+    f.rock(black, x, y, z - 0.144 * r, r * 2.33, r * 2.19, r * 1.21);
+    f.rock(p.panel, x, y, z + 0.17 * r, r * 2.21, r * 2.03, r * 0.481);
+    tube(p.edge, 1, 0.219, 0.121);
+    tube(fire, 0.77, 0.337, 0.044);
+    // Long shards for frost, a fluted corona for flame, and alternating
+    // rays for lightning. Physical seals carry a split pair of antlers.
+    for (const d of both) {
+      if (school === 0) {
+        const a = path(d * 1.898, 0.681, 0.29),
+          b = path(d * 1.376, 1.184, 0.47),
+          c = path(d * 0.854, 1.725, 0.63);
+        f.sweep(
+          luster,
+          [
+            [...a, 0.117 * r],
+            [...b, 0.151 * r],
+            [...c, 0.033 * r],
+          ],
+          5,
+        );
+        leaf(f, p.edge, fire, b, path(d * 1.21, 1.737, 0.541), 0.13 * r);
+      } else {
+        for (let j = 0; j < (school === 3 ? 2 : 3); j++) {
+          const a = (0.506 + 0.577 * j) * d;
+          const radius = school === 1 ? 1.3 + 0.19 * (j % 2) : school === 2 ? 1.582 : j ? 1.116 : 1.64;
+          leaf(
+            f,
+            p.edge,
+            j % 2 ? luster : fire,
+            path(a, 0.819, 0.161),
+            path(a + (school === 3 ? 0.43 : 0), radius, 0.387),
+            0.159 * r,
+          );
+        }
+      }
+    }
+    const side = school === 3 ? 0.51 : 0;
+    leaf(
+      f,
+      fire,
+      luster,
+      path(pi + side, 0.646, 0.594),
+      path(side, school === 1 ? 0.878 : 0.716, 0.607),
+      r * (school === 1 ? 0.384 : 0.546),
+    );
+    for (let i = 0; i < p.soul; i++) {
+      const a = pi + (i - (p.soul - 1) * 0.5) * 0.433;
+      leaf(f, luster, fire, path(a, 0.874, 0.42), path(a, 1.481, 0.551), r * 0.166);
+    }
+    if (p.soul >= 4) tube(luster, 0.646, 0.498, 0.052);
+    if (p.soul === 5) leaf(f, fire, luster, path(0, 0.729, 0.473), path(0, 2.017, 0.534), r * 0.219);
+  }
+  function bindSeal(f, p, offhand) {
+    if (!p.soul) return;
+    if (offhand) return seal(f, p, 0, 0, p.honor ? 0.422 : p.skin ? 0.348 : 0.291, 0.119);
+    const [y, z, r] = [
+      [0.78, 0.079, 0.078],
+      [1.282, 0.306, 0.114],
+      [1.285, 0.458, 0.137],
+      [0.3, 0.227, 0.076],
+      [0.79, 0.111, 0.074],
+    ][p.skin];
+    seal(f, p, 0, y, z, r);
   }
   function socketMarks(f, p, x, y, z, vertical = true) {
     for (let i = 0; i < p.runes.length; i++) {
@@ -337,6 +435,7 @@ Art.attire = (() => {
   }
 
   function helmet(f, p) {
+    seal(f, p, 0, p.honor ? 0.148 : 0.126, p.honor ? 0.337 : p.skin === 2 ? 0.258 : 0.213, 0.068, 0.151);
     if (p.honor) return Art.insignia.crown(f, p);
     const { skin, edge, gem, steel, panel } = p;
     if (skin === 1) {
@@ -547,11 +646,13 @@ Art.attire = (() => {
       }
       brooch(f, edge, gem, 0, 1.419, 0.348, 0.091);
     }
+    for (const d of both) seal(f, p, d * 0.212, 1.558, 0.296, 0.06, 0.147);
     socketMarks(f, p, -0.078, 1.244, 0.294, false);
     if (p.honor) Art.insignia.coat(f, p);
     mount(root, f);
   }
   function shoulders(f, p, d) {
+    seal(f, p, d * 0.171, 0.019, p.honor ? 0.308 : 0.267, 0.077, 0.173);
     if (p.honor) return Art.insignia.shoulder(f, p, d);
     const { edge, steel, skin, cloth, panel, gem } = p;
     if (skin === 0) return;
@@ -626,6 +727,7 @@ Art.attire = (() => {
     }
   }
   function hands(f, p) {
+    seal(f, p, 0, -0.188, p.skin === 1 ? 0.207 : 0.162, 0.061);
     const { edge, steel, skin, gem, panel } = p;
     if (skin === 1) {
       for (let j = 0; j < 3; j++)
@@ -764,6 +866,7 @@ Art.attire = (() => {
       }
       brooch(f, edge, gem, x, y, z + 0.029, 0.048, 7);
     }
+    seal(f, p, x, y, z + 0.077, 0.035);
     if (p.tier || p.dye) f.glow(x, y, z + 0.062, gem, 0.23, display ? 0.183 : 0.482);
   }
 
@@ -844,6 +947,7 @@ Art.attire = (() => {
       }
       brooch(f, edge, gem, 0, 1.098, 0.281, 0.078);
     }
+    seal(f, p, 0, 1.099, 0.351, 0.065);
     mount(root, f);
   }
   function pendant(root, p, display = false) {
@@ -905,9 +1009,12 @@ Art.attire = (() => {
       f.box(edge, 0, y + 0.029, z, 0.152, 0.049, 0.038);
       brooch(f, steel, gem, 0, y + 0.039, z + 0.025, 0.041);
     }
+    seal(f, p, 0, y, z + 0.094, 0.069);
     return mount(root, f);
   }
   function stride(f, p, d, boot) {
+    if (boot) seal(f, p, 0, -0.341, 0.147, 0.062);
+    else seal(f, p, 0, -0.039, p.skin === 2 ? 0.273 : 0.215, 0.068);
     if (!boot && p.honor) Art.insignia.greaves(f, p, d);
     const { edge, steel, skin, gem, panel } = p;
     if (boot) {
@@ -1062,6 +1169,7 @@ Art.attire = (() => {
     shield,
     dress,
     socketMarks,
+    bindSeal,
     ring,
     belt,
     pendant,

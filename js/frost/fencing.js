@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
@@ -210,6 +211,7 @@ const FrostFencing = (() => {
     g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong });
     if (!strong) return 0.32;
     a.parried++;
+    H.parry(g);
     h.inv = Math.max(h.inv, 0.176);
     h.mp = Math.min(100, h.mp + 12);
     g.riposte = 1.8;
@@ -308,6 +310,7 @@ const FrostFencing = (() => {
     h.cd[0] = Math.max(0.286, h.cd[0]);
     g.combo = 0;
     g.emit("warArt", p);
+    g.echo.full = p.charge >= 0.999 && H.equipped(g.s, 1) ? 2.8 : 0;
     const dmg = g.attributes.attack * style.power * (0.532 + 0.815 * p.charge) * strength(g.s, 0);
     if (B.ranged(p.id)) {
       B.unleash(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));

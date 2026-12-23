@@ -74,6 +74,7 @@ const FrostImpact = (() => {
       combo === 2;
     const muted =
       source.endsWith("Gate") ||
+      source.startsWith("soul") ||
       source === "beastFire" ||
       source === "gravity" ||
       source === "splash" ||

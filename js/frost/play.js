@@ -189,6 +189,19 @@
       case "text":
         say(p);
         break;
+      case "ore":
+        note(806, 1069, 0.34, "sine", 0.043);
+        note(1069, 1602, 0.28, "sine", 0.038, 0.092);
+        break;
+      case "awaken": {
+        const i = p.id % 4;
+        note([191, 114, 636, 419][i], [721, 404, 1386, 1541][i], 0.127, "triangle", 0.054);
+        note([381, 278, 1213, 877][i], [158, 96, 918, 209][i], 0.354, "sine", 0.045, 0.074);
+        break;
+      }
+      case "soulFlash":
+        if (p.id === 1 || p.id === 3) note(p.id === 1 ? 146 : 345, 51, 0.224, "triangle", 0.052);
+        break;
       case "pactWind":
         note([108, 247, 418, 131][p.id], [223, 501, 1398, 79][p.id], p.craft.max, "triangle", 0.049);
         break;
@@ -490,7 +503,7 @@
     return `<p class="center">攻击 ${a.attack}　生命 ${a.hp}　暴击 ${(a.crit * 100).toFixed(1)}%　移速 ${a.speed.toFixed(1)}</p>`;
   }
   function gear(g) {
-    return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}</small></div>`;
+    return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}${g.soul ? "<br>铸魂 · " + FrostSoulbook.itemTitle(g) : ""}</small></div>`;
   }
   const detailTools = `<button class="expand loupe" data-act="examine" aria-label="放大模型" title="放大模型" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -1360,6 +1373,21 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "bag" && tab === 7 && cmd.startsWith("soul") && wardrobe.soul) {
+      const button = document.activeElement?.dataset?.act;
+      if (FrostSoulbook.act(game, wardrobe.soul, cmd, param, { say, chime })) {
+        if (cmd === "soulOK") view.dress();
+        save();
+      }
+      wardrobe.slot = FrostHeritage.forms[wardrobe.soul.id].slot;
+      display();
+      el.content.scrollTop = top;
+      if (button)
+        Array.from(el.content.querySelectorAll("button"))
+          .find((b) => b.dataset.act === button && !b.disabled)
+          ?.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "bag" && tab === 6 && cmd.startsWith("star") && wardrobe.board) {
       const button = document.activeElement?.dataset?.act;
       if (FrostAstrolabe.act(game, wardrobe.board, cmd, param, { say, chime })) save();
@@ -1725,7 +1753,8 @@
         say("属性点已全数返还");
         break;
       case "tab":
-        if (screen !== "bag" || !Number.isInteger(n) || n < 0 || n > 6) return;
+        if (screen !== "bag" || !Number.isInteger(n) || n < 0 || n > 7) return;
+        wardrobe.soul = null;
         if (wardrobe.board) {
           wardrobe.board.ask = false;
           wardrobe.board.drag = null;
@@ -2257,6 +2286,7 @@
       call.disabled = !ready;
     }
     FrostBounties.hud(game, $("#pact"), hot);
+    FrostSoulbook.hud(game, $("#soulTrack"));
     $("#riposte").hidden = game.riposte <= 0;
     if (game.riposte > 0)
       $("#riposte").textContent =
@@ -2611,6 +2641,28 @@
       const k = view.build || screen ? e.code : PC.action(pc, e.code);
       if (!screen && !view.build && (PC.allowed(PC.canonical(e.code)) || walk.includes(k)))
         e.preventDefault();
+      if (screen === "bag" && tab === 7 && wardrobe.soul) {
+        const u = wardrobe.soul;
+        if (k === "Escape" && (u.donors || u.order || u.take)) {
+          e.preventDefault();
+          act("soulBack");
+          return;
+        }
+        const row = Math.floor(u.id / 4),
+          col = u.id % 4;
+        const d = {
+          ArrowLeft: ((col + 3) % 4) + row * 4,
+          ArrowRight: ((col + 1) % 4) + row * 4,
+          ArrowUp: col + 4 * ((row + 2) % 3),
+          ArrowDown: col + 4 * ((row + 1) % 3),
+        }[k];
+        if (d !== undefined) {
+          e.preventDefault();
+          act("soulPick:" + d);
+          el.content.querySelector('[data-act="soulPick:' + d + '"]')?.focus({ preventScroll: true });
+          return;
+        }
+      }
       if (screen === "bag" && tab === 6 && wardrobe.board) {
         const cmd = {
           KeyR: "starTurn",

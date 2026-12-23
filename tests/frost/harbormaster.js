@@ -10,6 +10,7 @@ const F = require("../../js/frost/model"),
   K = require("../../js/frost/kits"),
   M = require("../../js/frost/company"),
   H = require("../../js/frost/quarry"),
+  Soul = require("../../js/frost/heritage"),
   L = require("../../js/frost/lattice"),
   C = require("../../js/frost/civic"),
   Patrol = require("../../js/frost/watch");
@@ -89,6 +90,17 @@ function harbor() {
   while (g.forge(0)) {
     /* up to the current forge limit */
   }
+  for (const form of Soul.forms) {
+    const id = form.id;
+    if (!Soul.wear(s, id)) assert(Soul.kindle(g, id, Soul.quote(s, id)));
+    const q = Soul.quote(s, id);
+    if (q?.ready && Soul.wear(s, id) < 2) assert(Soul.kindle(g, id, q));
+  }
+  const seals = [
+    [2, 4, 8],
+    [0, 7, 11],
+    [3, 5, 10],
+  ];
   const styles = [
     ["潮卫", 2, 1, 3, 63, 1],
     ["冬猎", 3, 5, 0, 13, 3],
@@ -99,9 +111,11 @@ function harbor() {
     W.wear(g, mask, i);
     H.equip(g, ally);
     D.select(g, 0, path);
+    for (const id of seals[i]) if (!Soul.equipped(s, id)) assert(Soul.select(g, id));
     assert(K.save(g, i, name));
   }
   assert(K.apply(g, 0));
+  assert.deepEqual(s.heritage.active, seals[0]);
   supply(1, 4 - (s.laps % 5));
   assert.equal(F.route(s), 1);
   assert(H.fight(s, 1).hunt);

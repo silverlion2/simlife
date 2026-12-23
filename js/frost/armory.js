@@ -9,6 +9,7 @@ const FrostArmory = (() => {
   const state = () => ({
     ...L.state(),
     board: null,
+    soul: null,
     slot: 0,
     style: null,
     operation: null,
@@ -42,9 +43,16 @@ const FrostArmory = (() => {
   }
   function tile(item, cmd, label, current = false, tide = null) {
     const m = A.profile(item);
-    const title = slots[item.slot] + " · " + gearName(item) + " · " + statText(item.slot, power(item));
+    const title =
+      slots[item.slot] +
+      " · " +
+      gearName(item) +
+      " · " +
+      statText(item.slot, power(item)) +
+      (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
     return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item, tide)}
     ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${item.kit ? '<i class="kit-tab" aria-label="配装保护"></i>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
+    ${item.soul ? '<i class="soul-diamond" aria-label="已铸魂"></i>' : ""}
     ${sockets(item)}${label ? "<span>" + label + "</span>" : ""}</button>`;
   }
   function paperdoll(s, slot, preview, tools, label, tide) {
@@ -72,6 +80,7 @@ const FrostArmory = (() => {
     return `<article class="dossier quality-${piece.tier}">
      <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}</small></div></div>
      <p class="main-line">${main}${affix}</p>
+     ${FrostSoulbook.itemLine(piece)}
      ${mods ? `<ul>${mods}</ul>` : ""}
      ${piece.tier === 3 ? "<div class='relic-line'>✦ " + relics[piece.slot] + "</div>" : ""}
      ${family ? "<div class='family-line' style='color:" + family.color + "'>◇ " + family.name + " · 套装</div>" : ""}
@@ -131,7 +140,7 @@ const FrostArmory = (() => {
     const label = stored ? "私库" : "背包";
     const placeholder = source.length ? "未找到相符装备" : stored ? "私库尚空" : "尚无战利品";
     const extra = source.length
-      ? "可按部位、品质、词缀名称、符石和铭文筛选。多个关键词以空格分隔。"
+      ? "可按部位、品质、词缀、符石、铭文和魂印名筛选。多个关键词以空格分隔。"
       : stored
         ? "回到背包页，选择需要收藏的装备存入私库。"
         : "在秘境拾取装备，或在工坊按部位锻造套装。";
@@ -148,7 +157,7 @@ const FrostArmory = (() => {
           : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
       }</section>
     <section class="loot-shelf">
-    <div class="loot-tools"><input id="lootQuery" maxlength="24" type="search" autocomplete="off" spellcheck="false" placeholder="装备、词缀、符石…" data-submit="findLoot" aria-label="检索装备">${btn("findLoot", "查找")}${btn("sortLoot", classes[state.order], "sort-gear")}</div>
+    <div class="loot-tools"><input id="lootQuery" maxlength="24" type="search" autocomplete="off" spellcheck="false" placeholder="装备、词缀、魂印…" data-submit="findLoot" aria-label="检索装备">${btn("findLoot", "查找")}${btn("sortLoot", classes[state.order], "sort-gear")}</div>
     <div class="filters">${filters}${stored ? btn("clearLoot", "清除筛选", "", !state.query && filter === -1) : btn("scrap:-1", "全包分解", "", !count)}</div>
     <div class="loot-grid" role="region" aria-label="${label}物品" tabindex="0">${cells.join("")}${spare}</div>
     <div class="depot-foot"><small>${state.query || filter >= 0 ? btn("clearLoot", "显示全部", "compact") : "共 " + ids.length + " 件"}</small>
@@ -364,9 +373,14 @@ const FrostArmory = (() => {
       "套装",
       "配装",
       "星痕盘",
+      "铸魂",
     ]
       .map((v, i) => btn("tab:" + i, v, active(i, tab)))
       .join("");
+    if (tab === 7) {
+      state.soul ??= FrostSoulbook.state(FrostHeritage.bySlot[slot].id);
+      return FrostSoulbook.panel(g, state.soul, nav, { title, btn, dispatch });
+    }
     if (tab === 6) {
       state.board ??= FrostAstrolabe.state(s);
       return FrostAstrolabe.panel(g, state.board, nav, { title, btn, dispatch });
@@ -477,6 +491,7 @@ const FrostArmory = (() => {
       ]
         .map(stats)
         .join("")}</div></div>
+      ${FrostSoulbook.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。</small></details>`;
   }
   return { panel, icon, cut, state, info, recap };

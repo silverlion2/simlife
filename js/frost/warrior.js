@@ -7,8 +7,8 @@ Art.warrior = (() => {
     link = alloy(0x40404a);
   const silk = new Map();
   // The same broken sun appears in the harbor mosaic and the knight's embroidered mantle.
-  function heraldry(tint, border, ice, cut) {
-    const key = [tint, border, ice, cut].join("/");
+  function heraldry(tint, border, ice, cut, soul) {
+    const key = [tint, border, ice, cut, soul].join("/");
     if (silk.has(key)) return silk.get(key);
     const map = Art.texture(512, (c, w) => {
       c.fillStyle = "#" + tint.toString(16).padStart(6, "0");
@@ -73,17 +73,69 @@ Art.warrior = (() => {
           }
         }
       }
+      if (soul) {
+        // Green hunting hound stitched into the cloth. The UVs deform with
+        // every fold, and the lower braid has one star per rank.
+        c.save();
+        c.strokeStyle = edge;
+        c.fillStyle = "#102932";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.arc(0, 0, 66, 0, tau);
+        c.fill();
+        c.stroke();
+        for (const d of [-1, 1]) {
+          c.save();
+          c.scale(d, 1);
+          c.fillStyle = "#81f7bc";
+          c.beginPath();
+          for (const [x, y] of [
+            [0, -36],
+            [22, -31],
+            [52, -65],
+            [44, -12],
+            [52, 4],
+            [29, 18],
+            [11, 54],
+            [2, 56],
+            [14, 13],
+            [37, -18],
+            [9, -7],
+          ])
+            c.lineTo(x, y);
+          c.fill();
+          c.beginPath();
+          c.moveTo(10, -2);
+          c.lineTo(24, -5);
+          c.lineTo(12, 5);
+          c.fill();
+          c.restore();
+        }
+        for (let i = 0; i < soul; i++) {
+          const x = 44 * (i - (soul - 1) * 0.5);
+          c.fillStyle = "#8bf3b0";
+          c.beginPath();
+          c.moveTo(x, 247);
+          c.lineTo(x - 11, 219);
+          c.lineTo(x, 196);
+          c.lineTo(x + 11, 219);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+        c.restore();
+      }
       c.fillStyle = "rgba(14,10,17,.12)";
       for (let j = -256; j < 256; j += 3) c.fillRect(j, -300, 1, 650);
     });
     silk.set(key, map);
     return map;
   }
-  function mantle(cloth, border, ice, royal, cut = 0) {
+  function mantle(cloth, border, ice, royal, cut = 0, soul = 0) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const map = heraldry(cloth, border, ice, cut);
+    const map = heraldry(cloth, border, ice, cut, soul);
     const mat = Art.software
       ? new T.MeshLambertMaterial({ map, side: T.DoubleSide })
       : new T.MeshPhongMaterial({ map, side: T.DoubleSide, specular: 0x28151a, shininess: 9 });
@@ -2035,6 +2087,7 @@ Art.warrior = (() => {
     else if (zone === 1) (boss ? hammer : cleaver)(item, p);
     else blade(item, p);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
+    if (hero && held.soul) Art.attire.bindSeal(item, held, hasShield);
     if (stand === 0 || stand === 9) return item.bake();
     if (stand === 5) {
       Art.attire.shoulders(f, p, d);
@@ -2137,7 +2190,7 @@ Art.warrior = (() => {
         break;
       case 8:
         if (p.honor) Art.insignia.sails(model, p)(0.62, 0);
-        model.add(mantle(p.cloth, p.border, false, true, p.skin));
+        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul));
         model.rotation.y = pi;
         break;
       case 10:
@@ -2228,6 +2281,7 @@ Art.warrior = (() => {
       zone === 2,
       hero || boss,
       kit?.[8].skin,
+      kit?.[8].soul,
     );
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     upper.add(cape, head, ...arms.map((a) => a.upper));

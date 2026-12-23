@@ -28,11 +28,19 @@ const FrostLoot = (() => {
     const batch = index === -1;
     const list = targets.map((g) => row(gear(g), "")).join("");
     const stones = targets.flatMap((x) => x.imprint?.stones || []).map((i) => FrostArsenal.stones[i][0]);
+    const returned = targets
+      .filter((item) => item.soul)
+      .map((p) => {
+        const i = FrostHeritage.bySlot[p.slot].school,
+          held = game.s.heritage.ore[i];
+        return FrostHeritage.ores[i][0] + " +" + Math.min(FrostHeritage.value(p), 999999999 - held);
+      });
     const total = [1, 4].map((i) => resource(i) + Frost.resources[i] + " +" + income[i]).join("　");
     title(
       batch ? "批量分解" : "分解装备",
       `<div class="center scrap-total"><h3>${targets.length} 件装备　·　回收所得</h3>
       <p>${total}</p>
+      ${returned.length ? "<p>返还魂材　" + returned.join("　") + "</p>" : ""}
       ${stones.length ? "<p>返还符石　" + stones.join(" · ") + "</p>" : ""}
       <small>${batch ? "检查整个背包，保留稀有、传说、已锁定、配装引用、强化或加工过的装备。" : "分解后无法找回装备，强化材料不会全部返还。"}</small></div>
       <div class="scrap-list" tabindex="0" role="region" aria-label="待分解装备">${list}</div>

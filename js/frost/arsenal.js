@@ -390,7 +390,15 @@ const FrostArsenal = (() => {
       : -1;
   }
   const saved = (g) =>
-    !!(g.kit || g.locked || g.plus || g.imprint?.family || g.imprint?.forged || g.imprint?.stones.length);
+    !!(
+      g.kit ||
+      g.locked ||
+      g.plus ||
+      g.soul ||
+      g.imprint?.family ||
+      g.imprint?.forged ||
+      g.imprint?.stones.length
+    );
   function outranks(candidate, old) {
     if (saved(old) || old.tier > candidate.tier) return false;
     if (old.tier < candidate.tier) return true;

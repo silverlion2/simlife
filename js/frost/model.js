@@ -12,6 +12,7 @@ const Frost = (() => {
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const shots = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const company = typeof module !== "undefined" ? require("./company") : FrostCompany;
+  const heritage = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
   const partners = typeof module !== "undefined" ? require("./partners") : FrostPartners;
   const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
@@ -210,7 +211,7 @@ const Frost = (() => {
   }
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
-  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
+  /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
   /** @typedef {Position & {kind:number,max:number,hp:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
@@ -226,6 +227,7 @@ const Frost = (() => {
       neighbors: neighbors.initial(),
       company: company.initial(),
       quarry: quarry.initial(),
+      heritage: heritage.initial(),
       discipline: fencing.initial(),
       offline: /** @type {ReturnType<typeof report> | null} */ (null),
       sigil: -1,
@@ -261,6 +263,7 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.heritage === undefined) s.heritage = heritage.initial();
     if (s && typeof s === "object" && s.lattice === undefined) s.lattice = lattice.initial();
     if (s && typeof s === "object" && s.bastion === undefined) s.bastion = bastion.initial();
     if (
@@ -336,6 +339,7 @@ const Frost = (() => {
       !!g &&
       ok(g.slot, slots.length - 1) &&
       arsenal.validItem(g) &&
+      heritage.validItem(g) &&
       ok(g.base, 100000) &&
       ok(g.plus, 20) &&
       ok(g.tier, 3) &&
@@ -404,6 +408,7 @@ const Frost = (() => {
       !neighbors.valid(s) ||
       !company.valid(s) ||
       !quarry.valid(s) ||
+      !heritage.valid(s.heritage) ||
       !fencing.valid(s) ||
       !Number.isFinite(s.zoom) ||
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n)) ||
@@ -443,6 +448,7 @@ const Frost = (() => {
     /** @type {ReturnType<World["assess"]>|null} */
     combatStats = null;
     tally = combatLog();
+    echo = heritage.state();
     parries = 0;
     riposte = 0;
     surges = 0;
@@ -821,6 +827,7 @@ const Frost = (() => {
     salvage(index) {
       const { targets, income } = this.salvageQuote(index);
       if (!targets.length) return false;
+      for (const item of targets) heritage.reclaim(this.s, item);
       for (const item of targets)
         for (const stone of item.imprint?.stones || [])
           this.s.arsenal.stones[stone] = Math.min(capacity, this.s.arsenal.stones[stone] + 1);
@@ -882,6 +889,7 @@ const Frost = (() => {
       this.combatStats = null;
       this.healBank = 0;
       this.tally = combatLog();
+      this.echo = heritage.state();
       this.breaks = this.parries = this.riposte = 0;
       this.leg = null;
       this.trail = null;
@@ -1020,6 +1028,7 @@ const Frost = (() => {
     spawn() {
       melee.interrupt(this);
       shots.clear(this);
+      heritage.clear(this);
       this.wave++;
       this.intro = 1;
       this.ember = null;
@@ -1185,6 +1194,7 @@ const Frost = (() => {
         h.inv = 0.42;
         this.evading = 0.42;
         h.dash = 0.18;
+        heritage.dash(this);
       } else if (enemy) h.angle = bearing(h, enemy);
       h.cd[i] = this.cooldown(i);
       h.mp -= cost;
@@ -1254,11 +1264,12 @@ const Frost = (() => {
     hit(e, amount, source = "direct", origin = /** @type {Position} */ (this.h), impulse = 1, stroke = -1) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
-      const school = source === "scorch" ? 1 : impact.typeFor(source, this.zone);
+      const seal = heritage.sourceIndex(source);
+      const school = seal >= 0 ? seal % 4 : source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
       const combo = source === "blade" ? this.h.combo === 2 : shots.basic(source) && stroke === 2;
-      const raw = arsenal.factor(stats, this.zone, e, school, source, combo);
-      const pulse = lattice.strike(this, e, source, combo, stats.lattice?.channels);
+      const raw = arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo);
+      const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
@@ -1277,7 +1288,8 @@ const Frost = (() => {
       if (assisted) {
         this.tally.beastDamage += dealt;
         this.tally.beastHits++;
-      } else partners.mark(this, e, source);
+      } else if (seal >= 0) this.echo.damage[seal] += dealt;
+      else partners.mark(this, e, source);
       const extra = burst ? Math.round((dealt * burst) / (amount * raw + burst)) : 0;
       this.tally.dealt[school] += dealt - extra;
       if (pulse) {
@@ -1327,6 +1339,7 @@ const Frost = (() => {
         pulse?.id ?? -1,
       );
       if (contact.part !== null) this.tally.chips++;
+      if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
       if (this.siege) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
@@ -1346,7 +1359,7 @@ const Frost = (() => {
         else this.reward(e);
       }
       if (pulse) lattice.burst(this, e, pulse);
-      if (!assisted) fencing.contact(this, e, source, amount, crit, combo);
+      if (!assisted && seal < 0) fencing.contact(this, e, source, amount, crit, combo);
     }
     roll(gear, guaranteed = false, seed = 0) {
       return arsenal.decorate(this, gear, guaranteed, seed);
@@ -1359,6 +1372,7 @@ const Frost = (() => {
       const boss = e.kind === 2,
         s = this.s;
       neighbors.record(s, "kill");
+      heritage.earn(this, e);
       if (e.creature) neighbors.record(s, "beast" + e.creature);
       s.kills++;
       this.summary.kills++;
@@ -1410,6 +1424,7 @@ const Frost = (() => {
           name: affix[attr] + "·" + ["灰烬", "幽蓝", "黎明", "神谕"][tier] + slots[slot],
         };
         this.roll(gear, !!e.elite || !!(boss && (this.trail || this.siege)), Math.floor(r * 1999));
+        heritage.roll(this, e, gear);
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
       }
@@ -1429,6 +1444,7 @@ const Frost = (() => {
         });
         this.recycled++;
         if (index < 0) {
+          heritage.reclaim(this.s, next);
           this.gain(salvageValue(next));
           this.say("背包已满，新掉落已分解");
           return;
@@ -1446,6 +1462,7 @@ const Frost = (() => {
       if (this.town || this.result) return;
       melee.interrupt(this);
       shots.clear(this);
+      heritage.clear(this);
       if (win) {
         if (this.siege) {
           if (!bastion.settle(this)) return;
@@ -1523,10 +1540,11 @@ const Frost = (() => {
         this.emit("guarded", this.h);
       }
       const shell = partners.absorb(this, n);
-      const frost = Math.min(n - shell, this.art.barrier);
+      const soul = heritage.absorb(this, n - shell);
+      const frost = Math.min(n - shell - soul, this.art.barrier);
       this.art.barrier -= frost;
-      const ward = Math.min(n - shell - frost, this.h.ward);
-      const blocked = shell + frost + ward;
+      const ward = Math.min(n - shell - soul - frost, this.h.ward);
+      const blocked = shell + soul + frost + ward;
       this.h.ward -= ward;
       if (blocked) this.emit("absorb", blocked);
       this.tally.absorbed += blocked;
@@ -1546,6 +1564,7 @@ const Frost = (() => {
           impact.typeFor(source, this.zone),
         );
         this.emit("hurt", n - blocked);
+        if (this.h.hp > 0) heritage.wound(this);
       }
       if (this.practice && this.h.hp === 0) {
         this.practice.resets++;
@@ -1726,6 +1745,7 @@ const Frost = (() => {
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;
       fencing.step(this, dt);
+      heritage.step(this, dt);
       h.mp = Math.min(100, h.mp + dt * (this.town ? 25 : this.attributes.gain));
       if (!this.town && this.attributes.m.regen) {
         this.healBank += dt * this.attributes.m.regen;
@@ -1819,6 +1839,7 @@ const Frost = (() => {
         if (this.trail) {
           melee.interrupt(this);
           shots.clear(this);
+          heritage.clear(this);
           trails.clear(this);
         } else if (this.wave === 3) this.finish(true);
         else this.spawn();

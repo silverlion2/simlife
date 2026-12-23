@@ -195,6 +195,8 @@ async function main() {
     assert.equal(lord.quarry.active, 0);
     assert.deepEqual(lord.quarry.rank, [3, 3, 3, 3]);
     assert.equal(lord.equip[0].imprint.skin, 3);
+    assert(lord.equip.every((piece) => piece.soul >= 1));
+    assert.deepEqual(lord.heritage.active, [0, 7, 11]);
     assert.equal(lord.buildings.length, 19);
     assert.equal(lord.bastion.badges, 13);
     assert(lord.bastion.wins.every(Boolean));
@@ -208,10 +210,12 @@ async function main() {
     await act("tab:5");
     await act("kitPick:2");
     assert.match(await page.textContent(".kit-facts"), /霜冠夜枭/);
+    assert.match(await page.textContent(".kit-souls"), /三相.*不熄.*雪葬/);
     await page.screenshot({ path: path.join(out, "harbor-locker.png") });
     await act("kitEdit:confirm");
     await act("kitApply");
     assert.equal((await profile(demo)).quarry.active, 2);
+    assert.deepEqual((await profile(demo)).heritage.active, [3, 5, 10]);
     await escape();
     await escape();
     await act("backups");

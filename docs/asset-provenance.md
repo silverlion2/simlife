@@ -19,6 +19,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
+| `embers.png` | 1448 × 1086 | Twelve original soul seal icons arranged in four columns by material and three rows by combat role. The equipment models, ranks, ribbons and effects are built from local geometry. |
 | `astrolabe.png` | 1254 × 1254 | Brass plate under the star lattice. Socket badges, traces and inlaid stones are live SVG and CSS. |
 | `reef.png` | 1254 × 1254 | A 2 × 2 material atlas for hard cuticle, nacre, engraved brass and ship planks. The game projects it on the animated models in their local coordinates. |
 | `breakers.png` | 1536 × 1024 | Siege chapter key art of a shipwreck on a king crab. The actual battlements, wreck and enemies are separate animated 3D meshes. |
