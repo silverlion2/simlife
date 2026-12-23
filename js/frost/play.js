@@ -3247,6 +3247,7 @@
     freshReceipt = !!idle;
     view = new FrostView(game, el.world, $("#effects"), !!showcase);
     view.pc = pc;
+    await view.primeHarbor();
     initHUD();
     controls();
     if (showcase) tour();

@@ -13,6 +13,7 @@
     "test:frost:rescue": "npm run build:web && node tests/frost/desktop.js --rescue",
     "test:frost:south": "npm run build:web && node tests/frost/desktop.js --south",
     "test:frost:tide": "npm run build:web && node tests/frost/tide-browser.js",
+    "build:frost:harbor": "node scripts/render-frost-harbor.js",
     "build:frost:borough": "node scripts/render-frost-borough.js",
     "build:frost:quarry": "node scripts/render-frost-quarry.js",
     "build:frost:items": "node scripts/render-frost-items.js",

@@ -16,18 +16,23 @@ const FrostView = (() => {
   }
   // The cached pass carries a half-alpha tag for open water. Keep only a
   // sparse list of unoccluded positions and return the backdrop to opaque.
-  function reflections(pixels, w, h) {
+  function reflections(pixels, w, h, mask = "") {
     const stride = 38,
       glints = [],
       rand = Art.random(125);
     const water = (i) => pixels[i] === 127 || pixels[i] === 128;
+    let cell = -1;
     for (let y = 3; y < h - 3; y += stride) {
       for (let x = 6; x < w - 6; x += stride) {
+        cell++;
         const u = x + Math.floor(rand() * stride),
           v = y + Math.floor(rand() * stride);
         if (u > w - 7 || v > h - 4) continue;
         const i = (v * w + u) * 4 + 3;
-        if (water(i) && water(i - 24) && water(i + 24) && water(i - 8 * w) && water(i + 8 * w)) {
+        const visible = mask
+          ? mask.charCodeAt(cell >> 3) & (1 << (cell & 7))
+          : water(i) && water(i - 24) && water(i + 24) && water(i - 8 * w) && water(i + 8 * w);
+        if (visible) {
           glints.push([u, v, rand() * tau, 0.95 + rand() * 1.38, rand()]);
         }
       }
@@ -38,6 +43,7 @@ const FrostView = (() => {
     constructor(game, canvas, overlay, showcase = false) {
       this.frostTint = new T.Color();
       this.game = game;
+      this.showcase = showcase;
       const context = canvas.getContext("webgl2", {
         powerPreference: "high-performance",
         alpha: true,
@@ -91,6 +97,41 @@ const FrostView = (() => {
       this.resize();
       this.reset();
     }
+    // Reuse the exact same orthographic pass generated from a pristine
+    // harbor in software WebGL. Only scenery is static. Doors, people, the
+    // gate, hero, particles, fog overlays, weather and controls remain live.
+    // Wider cameras or any changed parcel use the ordinary live pass.
+    async primeHarbor() {
+      if (!this.software || this.showcase || this.build || !this.game.town) return;
+      const p = FrostHarborPass;
+      if (this.planSignature !== p.design || !this.fitsHarborPass()) return;
+      try {
+        const image = new Image();
+        image.src = p.src;
+        await image.decode();
+        if (image.naturalWidth !== p.w || image.naturalHeight !== p.h) return;
+        const glints = reflections(null, p.w, p.h, atob(p.mask));
+        if (glints.length !== p.water) return;
+        image.width = p.w;
+        image.height = p.h;
+        image.alt = "";
+        this.surfaces.set(-1, {
+          c: image,
+          width: p.width,
+          height: p.height,
+          design: p.design,
+          quality: this.quality,
+          glints,
+          baked: true,
+        });
+      } catch {
+        // A missing or unsupported WebP must never block local saves.
+      }
+    }
+    fitsHarborPass() {
+      const aspect = this.w / this.h;
+      return aspect >= 11.2 / 14.1 && aspect <= 2.4 + 1e-6;
+    }
     resize() {
       this.w = innerWidth;
       this.h = innerHeight;
@@ -121,7 +162,9 @@ const FrostView = (() => {
           : density,
       );
 
+      const first = this.surfaces.get(-1);
       this.surfaces.clear();
+      if (first?.baked && this.fitsHarborPass()) this.surfaces.set(-1, { ...first, quality: this.quality });
       this.inspection?.resize();
       this.gl.setSize(this.w, this.h, false);
       this.overlay.width = this.w * ratio;

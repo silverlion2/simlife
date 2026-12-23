@@ -20,6 +20,7 @@ const files = [
   "vendor/three.LICENSE.txt",
   ...[
     "art",
+    "harbor-pass",
     "motion",
     "smith",
     "bestiary",
@@ -123,6 +124,7 @@ const files = [
     "defense",
     "charter",
   ].map((n) => "js/frost/" + n + ".js"),
+  "assets/frost/harbor-dusk.webp",
   ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
   ...[
     "path",
@@ -179,8 +181,8 @@ function build() {
       /<script src="([^"]+)"><\/script>/g,
       (_, name) => "<script>" + read(name).replace(/<\/script/gi, "<\\/script") + "</script>",
     );
-  for (const image of files.filter((name) => /\.(png|mp3)$/.test(name))) {
-    const type = image.endsWith(".mp3") ? "audio/mpeg" : "image/png";
+  for (const image of files.filter((name) => /\.(png|webp|mp3)$/.test(name))) {
+    const type = image.endsWith(".mp3") ? "audio/mpeg" : image.endsWith(".webp") ? "image/webp" : "image/png";
     const data = "data:" + type + ";base64," + fs.readFileSync(path.join(root, image)).toString("base64");
     html = html.replaceAll("../" + image, data).replaceAll(image, data);
   }

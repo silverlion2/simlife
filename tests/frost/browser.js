@@ -8,6 +8,7 @@ const files = require("../../scripts/build-frost");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".mp3": "audio/mpeg",
   ".js": "text/javascript",
   ".css": "text/css",
@@ -131,7 +132,8 @@ async function main() {
     const fits = () =>
       page.evaluate(
         () =>
-          document.querySelector("#content").scrollWidth <= document.querySelector("#content").clientWidth + 1,
+          document.querySelector("#content").scrollWidth <=
+          document.querySelector("#content").clientWidth + 1,
       );
     const checkArt = async (selector, expected) => {
       const digests = await page.locator(selector).evaluateAll((nodes) =>
@@ -167,6 +169,18 @@ async function main() {
     await page.goto(address || "http://127.0.0.1:" + server.address().port + "/");
     await page.waitForSelector("#loading", { state: "hidden" });
     assert(await page.evaluate(() => document.querySelector("#world").getContext("webgl2") !== null));
+    const hasStarterHarbor = () =>
+      page.evaluate(() => {
+        const shade = document.getElementById("backdrop");
+        return !shade
+          ? null
+          : shade instanceof HTMLImageElement &&
+              shade.complete &&
+              shade.naturalWidth === FrostHarborPass.w &&
+              shade.naturalHeight === FrostHarborPass.h;
+      });
+    const warm = await hasStarterHarbor();
+    if (warm !== null) assert(warm, "pristine PC harbor can reuse its own static layer");
     await shot("town");
     const hears = (index) =>
       page.waitForFunction((i) => {
@@ -200,6 +214,11 @@ async function main() {
     assert.equal(await page.evaluate(() => localStorage.getItem("frost.quality")), "fine");
     await action("quality:1");
     await close();
+    assert.equal(
+      await hasStarterHarbor(),
+      warm,
+      "switching quality preserves the full resolution starting harbor",
+    );
     await click("#smith");
     await action("upgradeGear:0");
     await close();
@@ -279,6 +298,7 @@ async function main() {
     await page.keyboard.press("Escape");
     await page.waitForSelector("#plotTip");
     await action("cancelBuild");
+    if (warm) await page.waitForSelector("canvas#backdrop", { state: "attached" });
     const after = await save();
     assert.deepEqual(after.buildings.at(-1), {
       site: 7,
