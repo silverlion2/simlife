@@ -204,7 +204,7 @@ const FrostPursuit = (() => {
       ortho: view.camera,
       sky,
       trim: cutaway(view),
-      clipped: view.software && g.delve ? Art.depthPass.create(view.landscape, view) : null,
+      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!g.delve, sky) : null,
       pixel: view.gl.getPixelRatio(),
     });
     view.camera = cam;

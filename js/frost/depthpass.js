@@ -53,12 +53,20 @@ Art.depthPass = (() => {
   // textures. Project the key light once per vertex, with a single
   // shadow comparison per visible fragment. The inlaid boss court and
   // moving fixtures retain their own material programs.
-  function coating(view, root) {
+  function coating(view, root, canals, backdrop) {
     const shaders = new Map(),
       surfaces = [];
     const { sun, rim, sky, scene } = view;
     const power = (q, c = q.color) => c.clone().multiplyScalar(q.intensity / Math.PI);
+    // The arena lamps are static. Their falloff is sampled at the
+    // vertices of the masonry. Torches and light sprites keep their own pass.
+    const lamps = canals ? [] : scene.children.filter((o) => o.isPointLight && o.distance > 0 && o.visible);
     const base = {
+      lamps: {
+        value: lamps.map((l) => new T.Vector4(l.position.x, l.position.y, l.position.z, 1 / l.distance ** 2)),
+      },
+      heat: { value: lamps.map((l) => power(l)) },
+      band: { value: new T.Vector2(scene.fog.near, scene.fog.far) },
       sky: { value: power(sky) },
       soil: { value: power(sky, sky.groundColor) },
       sunlight: { value: power(sun) },
@@ -69,32 +77,64 @@ Art.depthPass = (() => {
       sunMatrix: { value: sun.shadow.matrix },
       fog: { value: scene.fog.color },
       eye: { value: new T.Vector3() },
-      clock: view.seaTime,
-      damp: { value: new T.Color([0x58959d, 0x9c6642, 0x608bc6][view.game.zone]) },
+      clock: view.seaTime || { value: 0 },
+      damp: { value: new T.Color([0x58959d, 0x9c6642, 0x608bc6][view.game.zone] ?? 0x608bc6) },
     };
-    function make(src) {
+    function make(src, far) {
       const map = src.map;
       // The gilded court uses its own coordinate mapping.
-      if (![Art.maps[0], Art.maps[9], Art.maps[10]].includes(map)) return null;
+      if (
+        !src.vertexColors ||
+        src.alphaTest ||
+        src.isShaderMaterial ||
+        src.isMeshBasicMaterial ||
+        (map && ![Art.maps[0], Art.maps[9], Art.maps[10]].includes(map))
+      )
+        return null;
       const flags = map === Art.maps[9],
         walls = map === Art.maps[10];
       const material = new T.ShaderMaterial({
         uniforms: { ...base, picture: { value: map } },
         side: src.side,
         vertexColors: true,
-        defines: flags ? { FLAGS: 1 } : walls ? { WALL: 1 } : {},
+        defines: {
+          LAMPS: far ? 0 : lamps.length,
+          ...(flags ? { FLAGS: 1 } : walls ? { WALL: 1 } : {}),
+          ...(canals ? { DISTRICT: 1 } : {}),
+          ...(far ? { DISTANT: 1 } : {}),
+          ...(!map ? { SOLID: 1 } : {}),
+          ...(src.shininess >= 30 ? { STEEL: 1 } : {}),
+        },
         vertexShader: `
           varying vec2 at;
           varying vec4 point;
           varying vec3 shade,keyShade,shadowAt;
           uniform vec3 sky,soil,sunlight,shine,key,rim;
           uniform mat4 sunMatrix;
+          #if LAMPS > 0
+            uniform vec4 lamps[LAMPS];
+            uniform vec3 heat[LAMPS];
+          #endif
           void main(){
              vec4 world=modelMatrix*vec4(position,1.);
              vec4 p=viewMatrix*world;
              vec3 n=normalize(mat3(modelMatrix)*normal);
              shade=color*(mix(soil,sky,n.y*.5+.5)+shine*max(0.,dot(rim,n)));
              keyShade=color*sunlight*max(0.,dot(key,n));
+             #if LAMPS > 0
+               for(int i=0;i<LAMPS;i++){
+                 vec3 d=lamps[i].xyz-world.xyz;
+                 float l2=max(.01,dot(d,d)),a=l2*lamps[i].w;
+                 float b=max(.0,1.-a*a);
+                 shade+=color*heat[i]*(max(.0,dot(d,n))*b*b*inversesqrt(l2)/max(.13,pow(l2,.825)));
+               }
+             #endif
+             #ifdef STEEL
+               vec3 viewDir=normalize(cameraPosition-world.xyz);
+               float r=1.-min(1.,abs(dot(n,viewDir)));
+               float s=max(0.,1.-abs(reflect(-viewDir,n).y-.26)*2.2);
+               shade+=color*(vec3(.65,.84,1.05)*s*s*s+vec3(.42,.6,.8)*r*r*r)+vec3(.035,.05,.08)*r*r*r;
+             #endif
              shadowAt=(sunMatrix*vec4(world.xyz+n*.027,1.)).xyz;
              at=uv;
              point=vec4(world.xyz,-p.z);
@@ -108,24 +148,36 @@ Art.depthPass = (() => {
           varying vec3 shade,keyShade,shadowAt;
           uniform sampler2D picture,depth;
           uniform vec3 eye,fog,damp;
+          uniform vec2 band;
           uniform float clock;
           void main(){
-             #ifndef FLAGS
+             #if !defined(FLAGS) && !defined(DISTANT)
                if(point.y>.175){
                   vec3 boom=eye-cameraPosition;
                   vec3 sight=point.xyz-cameraPosition;
                   float f=dot(sight,boom)/max(.0001,dot(boom,boom));
                   if(f<1.07){
-                     if(f<.524)discard;
                      vec3 q=sight-clamp(f,0.,1.)*boom;q.y*=.72;
-                     float r=mix(.82,1.88,smoothstep(.03,.81,f))+.632+1.312*(1.-smoothstep(.52,1.,f));
+                     float r=mix(.82,1.88,smoothstep(.03,.81,f));
+                     #ifdef DISTRICT
+                       if(f<.524)discard;
+                       r+=.632+1.312*(1.-smoothstep(.52,1.,f));
+                     #endif
                      if(smoothstep(r-.26,r+.31,length(q))<fract(dot(gl_FragCoord.xy,vec2(.754877666,.569840296))))discard;
                   }
                }
              #endif
-             vec3 tex=texture2D(picture,at).rgb;
-             float sd=unpackRGBAToDepth(texture2D(depth,shadowAt.xy));
-             float sun=step(shadowAt.z-.00009,sd);
+             #ifdef SOLID
+               vec3 tex=vec3(1.);
+             #else
+               vec3 tex=texture2D(picture,at).rgb;
+             #endif
+             #ifdef DISTANT
+               float sun=1.;
+             #else
+               float sd=unpackRGBAToDepth(texture2D(depth,shadowAt.xy));
+               float sun=step(shadowAt.z-.00009,sd);
+             #endif
              vec3 c=(shade+sun*keyShade)*tex;
              #ifdef WALL
                if(at.x>.505&&at.y<.495)c+=smoothstep(.09,.37,tex.r-tex.b)*tex*vec3(1.42,.95,.32);
@@ -141,7 +193,7 @@ Art.depthPass = (() => {
                 c*=1.036+grain*.287-.281*wet;
                 c+=wet*(.05+r*r*r*.487)*(damp+vec3(.37,.184,.053)*sill)*(.794+.316*ripple);
              #endif
-             float fogAmt=smoothstep(9.82,39.85,point.w);
+             float fogAmt=smoothstep(band.x,band.y,point.w);
              gl_FragColor=vec4(mix(c,fog,fogAmt),1.);
              #include <colorspace_fragment>
           }
@@ -149,13 +201,16 @@ Art.depthPass = (() => {
       });
       return material;
     }
-    root.traverse((o) => {
-      if (!o.isMesh || o.material.transparent) return;
-      const src = o.material;
-      if (!shaders.has(src)) shaders.set(src, make(src));
-      const mat = shaders.get(src);
-      if (mat) surfaces.push({ o, mat, src, order: o.renderOrder });
-    });
+    const visit = (node, far = false) =>
+      node.traverse((o) => {
+        if (!o.isMesh || o.material.transparent) return;
+        const src = o.material;
+        if (!shaders.has(src)) shaders.set(src, make(src, far));
+        const mat = shaders.get(src);
+        if (mat) surfaces.push({ o, mat, src, order: o.renderOrder });
+      });
+    visit(root);
+    if (backdrop) visit(backdrop, true);
     let active = false;
     function use(on) {
       if (active === on) return;
@@ -169,6 +224,7 @@ Art.depthPass = (() => {
       update() {
         const texture = view.sun.shadow.map?.texture;
         base.depth.value = texture;
+        base.band.value.set(scene.fog.near, scene.fog.far);
         const h = view.game.h;
         base.eye.value.set(h.x, 1.186, h.z);
         use(view.quality !== "fine" && !!texture);
@@ -281,15 +337,32 @@ Art.depthPass = (() => {
       },
     };
   }
-  function create(world, view) {
+  function create(world, view, canals = true, backdrop = null) {
     const flat = view.gl ? scenery(view, world) : null;
-    const paint = coating(view, world);
+    const paint = coating(view, world, canals, backdrop);
     let rows = cache.get(world);
     if (!rows) {
       rows = [];
       world.updateWorldMatrix(true, true);
+      // An index shared by two building instances cannot be shortened
+      // using only one building's transform.
+      const known = new Set(),
+        shared = new Set();
       world.traverse((o) => {
-        if (!o.isMesh || Array.isArray(o.material)) return;
+        if (!o.isMesh) return;
+        const index = o.geometry.index;
+        if (known.has(index)) shared.add(index);
+        else known.add(index);
+      });
+      world.traverse((o) => {
+        if (
+          !o.isMesh ||
+          o.isInstancedMesh ||
+          o.isSkinnedMesh ||
+          shared.has(o.geometry.index) ||
+          Array.isArray(o.material)
+        )
+          return;
         const q = partition(o);
         if (q) rows.push(q);
       });

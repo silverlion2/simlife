@@ -699,6 +699,12 @@ const Art = (() => {
       vertexShader: `
       attribute float finish;
       varying vec3 tint;
+      #ifdef RIME
+        attribute vec3 rest;
+        uniform float summit;
+        varying vec2 vein;
+        varying vec4 band;
+      #endif
       void main() {
         vec3 n=normalize(normalMatrix*normal);
         vec3 reflection=reflect(vec3(0.,0.,-1.),n);
@@ -711,16 +717,61 @@ const Art = (() => {
         vec3 steel=color*(env+shine*.81+rim*.65)+glint*.44+vec3(.06,.096,.13)*rim;
         tint=finish>1.5?color:finish>.5?steel:color*env;
         tint*=.65+.35*smoothstep(.0,1.,position.y);
+        #ifdef RIME
+          vein=(rest.xy+rest.z*vec2(.33,-.73))*.569;
+          band=vec4(position.y/summit+.053*sin(rest.x*9.673+rest.z*16.5),
+                    rim,pow(abs(dot(n,normalize(vec3(.31,.52,.836)))),8.),finish>1.5?.218:1.);
+        #endif
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `
       varying vec3 tint;
+      #ifdef RIME
+        varying vec2 vein;
+        varying vec4 band;
+        uniform float line,release;
+        uniform sampler2D lace;
+      #endif
       void main(){
         gl_FragColor=vec4(tint,1.);
+        #ifdef RIME
+          vec3 grain=texture2D(lace,vein).rgb;
+          float y=band.x+.136*grain.g-.12*grain.r;
+          float layer=1.-smoothstep(line-.108,line+.085,y);
+          float crack=max(0.,1.-abs(y-line+.116)*6.13);
+          float edge=band.y*.93+band.z*.382+grain.b*.57;
+          float sparkle=grain.r*.72+edge+grain.g*.224;
+          float wet=clamp(.19+sparkle*.39+crack*crack*.37,0.,.944);
+          vec3 ice=mix(vec3(.08,.246,.43),vec3(.794,.968,1.),min(1.,sparkle));
+          ice+=vec3(.78,1.11,1.23)*(crack*crack*.8+release*grain.r*.74+grain.b*.31);
+          gl_FragColor.rgb=mix(tint,ice,wet*layer*band.w);
+        #endif
         #include <colorspace_fragment>
       }`,
     }),
   );
+  // On a CPU avoid re-projecting the entire warrior for a separate
+  // translucent shell. The paused camera can still recover every facet.
+  const hoarfrost = keep(polished.clone());
+  hoarfrost.defines = { RIME: 1 };
+  hoarfrost.uniforms = {
+    lace: { value: null },
+    line: { value: 0 },
+    summit: { value: 1 },
+    release: { value: 0 },
+  };
+  hoarfrost.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+    const layer = object.parent.userData.rime.shell.material.uniforms;
+    for (const name in hoarfrost.uniforms) hoarfrost.uniforms[name].value = layer[name].value;
+    hoarfrost.uniformsNeedUpdate = true;
+  };
+  function frostSurface(draw, shell, fast) {
+    const merge =
+      fast && !!draw.geometry.attributes.rest && (draw.material === polished || draw.material === hoarfrost);
+    shell.visible = !merge;
+    if (merge) draw.material = hoarfrost;
+    else if (draw.material === hoarfrost) draw.material = polished;
+  }
   // Detailed metal on software renderers. Interpolate the surface normal per
   // fragment so a reflection can travel over a visor or blade as the joint turns.
   // Grain stays in the local coordinates of each part, independent of its pose.
@@ -806,6 +857,7 @@ const Art = (() => {
   );
   function articulate(actor, studio, skin = null) {
     const reduced = !studio && Art.contours?.measuring() ? [] : null;
+    const lowest = reduced ? [] : null;
     const materials = [
       surface,
       metal,
@@ -828,7 +880,10 @@ const Art = (() => {
         if (geom.attributes.uv) for (const value of geom.attributes.uv.array) uvs.push(value);
         else for (let j = 0; j < position.count * 2; j++) uvs.push(0);
       }
-      if (reduced) Art.contours.append(reduced, geom, offset / 3);
+      if (reduced) {
+        Art.contours.append(reduced, geom, offset / 3);
+        Art.contours.append(lowest, geom, offset / 3, true);
+      }
       for (const i of geom.index.array) indices.push(offset / 3 + i);
       for (const c of color.array) colors.push(c);
       const treatment = skin?.shader ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816][kind];
@@ -879,7 +934,7 @@ const Art = (() => {
       geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
     }
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
-    if (reduced) Art.contours.attach(draw, reduced);
+    if (reduced) Art.contours.attach(draw, reduced, lowest);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
     actor.userData.hitSurface = { geom, parts, draw, base: original, spot: null };
@@ -889,7 +944,7 @@ const Art = (() => {
     const inv = new T.Matrix4(),
       joint = new T.Matrix4();
     return () => {
-      if (reduced) Art.contours.choose(draw, Art.detail === "fine");
+      if (reduced) Art.contours.choose(draw, Art.detail);
       if (!skin?.shader && Art.software && !studio) {
         const high = Art.detail === "fine" || (Art.detail === "auto" && actor.userData.champion);
         draw.material = high ? tempered : polished;
@@ -944,13 +999,18 @@ const Art = (() => {
     const restore = Art.contours?.photo(scene);
     const saved = [];
     scene.traverse((o) => {
-      if (!o.isMesh || !(o.material === polished || o.material === tempered)) return;
+      if (!o.isMesh || !(o.material === polished || o.material === tempered || o.material === hoarfrost))
+        return;
+      if (o.material === hoarfrost) o.parent.userData.rime.shell.visible = true;
       saved.push([o, o.material]);
       o.material = armour;
     });
     return () => {
       restore?.();
-      for (const [o, m] of saved) o.material = m;
+      for (const [o, m] of saved) {
+        if (m === hoarfrost && o.parent?.userData.rime) o.parent.userData.rime.shell.visible = false;
+        o.material = m;
+      }
     };
   }
   function release(group) {
@@ -977,6 +1037,7 @@ const Art = (() => {
     configure,
     articulate,
     studioSurface,
+    frostSurface,
     release,
     Form,
     texture,

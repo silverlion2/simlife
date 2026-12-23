@@ -299,6 +299,7 @@ FrostFX.rime = (() => {
     }
     const { shell, bloom, points, time } = d.rime;
     shell.geometry = d.hitSurface.draw.geometry;
+    Art.frostSurface(d.hitSurface.draw, shell, view.quality === "fast");
     const clock = view.t - time;
     const spread = min(1.47, 0.035 + clock * 6.145);
     const thaw = sat(1 - left * 5);
@@ -320,6 +321,7 @@ FrostFX.rime = (() => {
     const d = actor.userData;
     if (!d.rime) return;
     const { shell, bloom, points } = d.rime;
+    Art.frostSurface(d.hitSurface.draw, shell, false);
     d.rime = null;
     // The mesh borrows live pose buffers. Never dispose those on thaw.
     shell.removeFromParent();

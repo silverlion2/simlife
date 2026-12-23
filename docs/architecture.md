@@ -340,3 +340,7 @@ The 120 Hz point impulse includes torque and tangential friction. The full mesh 
 ### Three armour traditions
 
 `Art.armaments` lofts two-sided blades from cross sections and fits guards, haft wraps, bezels and forged edges to the original grip. The guard solver, posed picking, weapon drops and rendering all read the same mesh. `Art.panoply` builds the boot, thigh and shin pieces and the plates which hang over the existing front flap hinges. A visor rig drives separate irises, lids and a hinged jaw from combat state and hit direction. All these components join the same articulated draw.
+
+### Software follow camera outside the canal district
+
+`Art.depthPass` shares the depth-resolved scenery pass across arenas. Shortened index lists only apply to unshared static meshes. Point lights on opaque masonry and the outlying ridgeline are shaded per vertex. Leave the biome floor, alpha-tested foliage, water, fog, and the near-plane opening in their own materials where needed. The fast, automatic and still contours share all positions. The ray caster always uses the complete triangle list. Fast software rendering merges a warrior’s frost into its opaque material with per-object uniforms. A still temporarily restores the shell.

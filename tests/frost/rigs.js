@@ -890,6 +890,20 @@ async function render() {
     draw();
     finish();
     ensure(merged.geometry === trim, "studio did not restore " + id);
+    Art.contours.choose(merged, "auto");
+    const normal = merged.geometry;
+    ensure(
+      normal.index.count >= trim.index.count && normal.index.count <= full.index.count,
+      "wrong detail order " + id,
+    );
+    ensure(
+      hits === faces() && normal.attributes.position === full.attributes.position,
+      "auto changed hit " + id,
+    );
+    const autoPhoto = Art.studioSurface(scene);
+    ensure(merged.geometry === full, "failed auto photo " + id);
+    autoPhoto();
+    ensure(merged.geometry === normal, "auto not restored " + id);
     Art.detail = "fine";
     model.userData.pose({ ...unit }, 0.19);
     ensure(merged.geometry === full, "quality did not restore " + id);
@@ -1040,11 +1054,16 @@ async function render() {
         first.some((x, i) => Math.abs(x - bloom.instanceMatrix.array[i]) > 0.005),
         "ice never grew",
       );
+      const combined = !shell.visible;
+      if (runs === 1) ensure(combined, "repeated the frozen harness in software");
+      draw();
       const restore = Art.studioSurface(scene);
       check();
+      ensure(shell.visible, "lost crystal layer in a still");
       draw();
       restore();
       check();
+      ensure(combined === !shell.visible, "lost software pass");
       const split = !!(runs % 2);
       FrostFX.rime.thaw(v, m, split);
       ensure(!d.rime && !shell.parent && v.fx[0]?.o === bloom, "orphaned frost " + runs);
@@ -1697,6 +1716,48 @@ async function render() {
     gl.shadowMap.enabled = prev;
     sun.shadow.dispose();
     Art.release(world);
+    // Repeat with local lamps and a repeated scaffold whose geometry
+    // cannot be culled using the first instance's world transform.
+    const court = Art.terrain(1);
+    const far = Art.fjord();
+    const scaffold = new T.Mesh(new T.BoxGeometry(16, 4, 16, 12, 12, 12), new T.MeshPhongMaterial());
+    const twin = scaffold.clone();
+    twin.position.set(12, 5, 13);
+    court.add(scaffold, twin);
+    const lamp = new T.PointLight(0xffa164, 48, 9, 1.65);
+    lamp.position.set(4, 2.5, 4);
+    const yard = new T.Scene();
+    yard.fog = pool.fog;
+    yard.add(court, far, sun, sky, rim, lamp);
+    const before = court.children.map((o) => o.material);
+    camera.position.set(0, 4, 9);
+    camera.lookAt(0, 1, 0);
+    camera.updateMatrixWorld();
+    gl.shadowMap.enabled = true;
+    gl.render(yard, camera);
+    const pass = Art.depthPass.create(
+      court,
+      { ...v, gl, scene: yard, chase: { sky: far }, game: { zone: 1, h: { x: 0, z: 0 } }, t: 1 },
+      false,
+      far,
+    );
+    pass.update(camera);
+    ensure(
+      court.children.some((o, i) => o.material !== before[i]),
+      "no arena coating",
+    );
+    ensure(scaffold.geometry.drawRange.count === Infinity, "shared scaffold clipped");
+    pass.render(camera);
+    ensure(court.visible && far.visible && gl.getRenderTarget() === null, "stale scenery state");
+    pass.dispose();
+    ensure(
+      court.children.every((o, i) => o.material === before[i]),
+      "stale arena coating",
+    );
+    gl.shadowMap.enabled = prev;
+    sun.shadow.dispose();
+    Art.release(far);
+    Art.release(court);
   }
   checkDepth();
   gl.dispose();

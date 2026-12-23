@@ -274,3 +274,8 @@
 
 - In `tests/frost/rigs.js`, inspect 12 combinations of region and rank under windup, left and right recoil, frost, fall and respawn. A frozen face may still respond to impact. The pre-strike expression must stop advancing while frozen. Check the original block fitting and detached mesh tests with each new weapon profile.
 - Compare close and tactical views. Check that the eyes, timing tell, weapon silhouette and broken socket remain visible against each coat and collar.
+
+### Low detail and full contact
+
+- `tests/frost/rigs.js` compares hits on three display levels, restores the ice pass through a still, checks shared geometry and static lamp rendering in the foundry, and verifies the full canal panorama after a turn.
+- Compare six live fighters while standing, orbiting and icing the group in the fast CPU setting. Check depth around unbroken pillars, legible ground warnings and the return to the tactical camera. Report machine and renderer with any frame rate.

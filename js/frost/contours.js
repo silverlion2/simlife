@@ -38,8 +38,37 @@ Art.contours = (() => {
     if (!bucket.loops) bucket.loops = [];
     bucket.loops.push(first, columns, rows, n, m);
   }
+  function compact(radius, max) {
+    return Math.min(
+      max,
+      radius < 0.024
+        ? 3
+        : radius < 0.065
+          ? 4
+          : radius < 0.14
+            ? 6
+            : radius < 0.38
+              ? 8
+              : radius < 0.78
+                ? 12
+                : 18,
+    );
+  }
+  // Only omit whole sub-pixel ornaments. Preserve the long parts of a
+  // weapon even when its cross-section is narrower than a helmet rivet.
+  function omit(bucket, base, length) {
+    if (!bucket.omitted) bucket.omitted = [];
+    bucket.omitted.push(base, length);
+  }
   function section(bucket, base, g, w, h, d) {
     if (!measuring) return;
+    const tiny = (bucket.compact ??= {});
+    const size = Math.max(Math.abs(w), Math.abs(h), Math.abs(d));
+    shape(bucket, base, g, w, h, d, count);
+    if (size < 0.024) omit(tiny, base, g.attributes.position.count);
+    else shape(tiny, base, g, w, h, d, compact);
+  }
+  function shape(bucket, base, g, w, h, d, count) {
     const p = g.parameters;
     if (!p) return;
     if (g.type === "TorusGeometry") {
@@ -51,11 +80,14 @@ Art.contours = (() => {
         p.tubularSegments,
         p.radialSegments,
         n,
-        p.tube < 0.036 ? Math.min(3, p.radialSegments) : p.radialSegments,
+        p.tube < (count === compact ? 0.066 : 0.036) ? Math.min(3, p.radialSegments) : p.radialSegments,
       );
     } else if (g.type === "SphereGeometry") {
       const n = count(p.radius * Math.max(w, h, d), p.widthSegments);
-      const rows = Math.min(p.heightSegments, n <= 4 ? 2 : n <= 6 ? 4 : n <= 8 ? 6 : p.heightSegments);
+      const rows = Math.min(
+        p.heightSegments,
+        n <= 4 ? 2 : n <= 6 ? 4 : n <= 8 ? (count === compact ? 4 : 6) : p.heightSegments,
+      );
       grid(bucket, base, p.widthSegments, p.heightSegments, n, rows);
     } else if (g.type === "CylinderGeometry" || g.type === "ConeGeometry") {
       const r = Math.max(p.radiusTop || 0, p.radiusBottom || 0, p.radius || 0) * Math.max(w, d);
@@ -90,16 +122,31 @@ Art.contours = (() => {
     if (!measuring || sides <= 4) return;
     let r = 0;
     for (const p of path) r = Math.max(r, p[3]);
-    grid(bucket, first, sides, path.length - 1, count(r, sides), path.length - 1);
+    const last = path.length - 1;
+    grid(bucket, first, sides, last, count(r, sides), last);
+    const tiny = (bucket.compact ??= {});
+    if (r < 0.0045) omit(tiny, first, (sides + 1) * path.length);
+    else
+      grid(
+        tiny,
+        first,
+        sides,
+        last,
+        compact(r, sides),
+        r < 0.038 && last > 3 ? Math.ceil(last * 0.69) : last,
+      );
   }
   function note(bucket, geom) {
-    if (bucket.loops) grids.set(geom, bucket.loops);
+    if (bucket.compact)
+      grids.set(geom, { normal: bucket.loops, compact: bucket.compact.loops, omit: bucket.compact.omitted });
   }
   const select = (i, n, k) => (k === n ? i : Math.round((Math.round((i * k) / n) * n) / k));
-  function append(dst, g, offset) {
+  function append(dst, g, offset, low = false) {
     const a = g.index.array,
-      loops = grids.get(g);
-    if (!loops) {
+      row = grids.get(g),
+      loops = (low ? row?.compact : row?.normal) || [],
+      omit = low && row?.omit;
+    if (!loops.length && !omit) {
       for (let i = 0; i < a.length; i++) dst.push(a[i] + offset);
       return;
     }
@@ -117,11 +164,13 @@ Art.contours = (() => {
         for (let i = 0; i <= cols; i++) map[slot++] = y + select(i, cols, n);
       }
     }
+    if (omit) for (let i = 0; i < omit.length; i += 2) map.fill(0xffffffff, omit[i], omit[i] + omit[i + 1]);
     for (let i = 0; i < a.length; i += 3) {
       const u = map[a[i]],
         v = map[a[i + 1]],
         w = map[a[i + 2]];
-      if (u !== v && v !== w && w !== u) dst.push(u, v, w);
+      if (u !== v && v !== w && w !== u && u !== 0xffffffff && v !== 0xffffffff && w !== 0xffffffff)
+        dst.push(u, v, w);
     }
   }
   function exactPick(ray, hits) {
@@ -133,26 +182,33 @@ Art.contours = (() => {
       this.geometry = current;
     }
   }
-  function attach(draw, indices) {
+  function attach(draw, indices, lowest) {
     const full = draw.geometry;
-    if (!indices || indices.length >= full.index.count * 0.93 || !indices.length) return;
-    const fast = new T.BufferGeometry();
-    for (const name in full.attributes) fast.setAttribute(name, full.attributes[name]);
-    fast.setIndex(indices);
-    fast.boundingSphere = full.boundingSphere;
-    records.set(draw, { fast, full });
+    const variant = (list, source) => {
+      if (!list?.length || list.length >= source.index.count * 0.93) return source;
+      const g = new T.BufferGeometry();
+      for (const name in full.attributes) g.setAttribute(name, full.attributes[name]);
+      g.setIndex(list);
+      g.boundingSphere = full.boundingSphere;
+      return g;
+    };
+    const normal = variant(indices, full),
+      fast = variant(lowest, normal);
+    if (fast === full) return;
+    records.set(draw, { full, normal, fast });
     draw.raycast = exactPick;
   }
   function choose(draw, detail) {
     const record = records.get(draw);
-    if (record) draw.geometry = detail ? record.full : record.fast;
+    if (record)
+      draw.geometry = detail === "fine" ? record.full : detail === "fast" ? record.fast : record.normal;
   }
   function photo(scene) {
     const reset = [];
     scene.traverse((o) => {
       const g = records.get(o.userData.surfaceCopy || o);
-      if (g && o.geometry === g.fast) {
-        reset.push([o, g.fast]);
+      if (g && o.geometry !== g.full) {
+        reset.push([o, o.geometry]);
         o.geometry = g.full;
       }
     });
@@ -163,8 +219,7 @@ Art.contours = (() => {
   function dispose(o) {
     const g = records.get(o);
     if (!g) return;
-    if (g.full !== o.geometry) g.full.dispose();
-    if (g.fast !== o.geometry) g.fast.dispose();
+    for (const group of new Set([g.full, g.fast, g.normal])) if (group !== o.geometry) group.dispose();
     records.delete(o);
   }
   return { actor, measuring: () => measuring, section, sweep, note, append, attach, choose, photo, dispose };
