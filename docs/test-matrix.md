@@ -413,3 +413,7 @@ Run actual three-stroke chains at five distances per tool including a guard brea
 ### Contact timing and training rewind
 
 Run the cadence tests with the pure suite. Cover multiple substeps, stop across frames, reduced feedback, suspension and actual sword, axe and hammer attacks on a slow display. The rig tests revisit contact, pre-hit and recovery poses, compare mesh vertices, lighting, wear and resource ownership, and exercise pins, a fresh attack, rearm and reset. Run test:frost:armor for keyboard and pointer marker seeking, two contact angles, playback speed, frame stepping, a 1024 by 720 viewport, hiding the UI and resume. Confirm assessment values stay fixed during review and the next live attack still works.
+
+### Grove silhouettes
+
+On both arena and trail radii, check finite vertices, clearance from gameplay, eight nonempty alpha regions, a single canopy batch and retained texture on release. Inspect the gatehouse from a low angle and reverse a hit close-up to check parallax.

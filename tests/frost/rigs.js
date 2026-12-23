@@ -2000,6 +2000,53 @@ async function render() {
     Art.release(enemy);
   }
   for (const id of [0, 1, 2]) exerciseEdge(id);
+  // Every crown stays fixed in world space when the photo camera moves.
+  // The trail needs a wider ring and shares the same spray atlas.
+  function checkWoodline() {
+    let atlas,
+      disposed = 0;
+    for (const radius of [21, 34]) {
+      const f = new Art.Form();
+      Art.woodline.plant(f, radius);
+      const wall = f.bake();
+      let triangles = 0,
+        crowns = 0;
+      for (const o of wall.children) {
+        const { geometry: g, material: m } = o;
+        for (const a of Object.values(g.attributes))
+          ensure(a.array.every(Number.isFinite), "invalid woodline");
+        const { position: p } = g.attributes;
+        triangles += g.index.count / 3;
+        if (m.name !== "Spruce fringe") continue;
+        const map = m.map;
+        crowns++;
+        if (!atlas) {
+          atlas = map;
+          const pixels = map.image.getContext("2d").getImageData(0, 0, 1024, 1024).data;
+          for (let row = 0; row < 2; row++)
+            for (let col = 0; col < 4; col++) {
+              let ink = 0;
+              for (let i = 0; i < 512; i += 8)
+                for (let j = 0; j < 256; j += 8)
+                  if (pixels[4 * ((512 * row + i) * 1024 + 256 * col + j) + 3] > 111) ink++;
+              ensure(ink > 96 && ink < 1490, "empty or opaque pine " + row + "/" + col);
+            }
+          map.addEventListener("dispose", () => disposed++);
+        }
+        ensure(map === atlas && m.alphaTest > 0.24, "unshared canopy atlas or opaque quads");
+        for (let i = 0; i < p.count; i++)
+          ensure(Math.hypot(p.getX(i), p.getZ(i)) > radius - 5, "tree inside playing area");
+      }
+      ensure(
+        crowns === 1 && triangles > 8100 && triangles < 18000,
+        "woodline batches " + crowns + " / " + triangles,
+      );
+      totals.woodline = triangles;
+      Art.release(wall);
+      ensure(!disposed, "unloaded the shared atlas on leaving a drill");
+    }
+  }
+  checkWoodline();
   function testRewind(id) {
     let view;
     const g = new Frost.World(

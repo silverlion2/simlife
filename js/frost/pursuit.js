@@ -121,18 +121,7 @@ const FrostPursuit = (() => {
         const x = dist * Math.sin(a),
           z = dist * Math.cos(a);
         f.rock(ink, x, y, z, 7.6 + rnd() * 8, 4 + rnd() * 7, 7.2 + rnd() * 7, 0.31 * rnd(), a, 0.41 * rnd());
-        if (zone === 0) {
-          for (let j = 0; j < 3; j++) {
-            const px = x + rnd() * 7 - 3,
-              pz = z + rnd() * 7 - 3,
-              h = 8 + rnd() * 11;
-            f.rod(ink, px, y + h * 0.49, pz, 0.47, h, 0.46);
-            for (let k = 0; k < 5; k++) {
-              const w = ((5.72 - 0.86 * k) * h) / 12;
-              f.tip(k % 2 ? 0x0d232d : ink, px, y + h * (0.52 + 0.121 * k), pz, w, h * 0.568, w, 0, a, 0);
-            }
-          }
-        } else if (zone === 1) {
+        if (zone === 1) {
           const h = 7 + rnd() * 14;
           f.rod(ink, x, y + 0.42 * h, z, 3.87, h, 3.9);
           f.rod(0x1d1119, x, y + h * 0.88, z, 4.46, 0.73, 4.46);
@@ -157,13 +146,14 @@ const FrostPursuit = (() => {
               dx * 0.132,
             );
           }
-        } else if (i % 2 === 0) {
+        } else if (zone === 4 && i % 2 === 0) {
           f.box(ink, x, y + 5, z, 1.86, 22.2, 1.785, 0, a);
           f.tip(ink, x, y + 19, z, 2.117, 6.14, 2.27);
           f.box(lit(lamp), x, y + 16, z, 2.14, 0.19, 2.144, 0, a);
         }
       }
     }
+    if (zone === 0) Art.woodline.plant(f, radius);
     if (zone === 4) {
       for (let j = 0; j < 4; j++)
         f.hoop(
