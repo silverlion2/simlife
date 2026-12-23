@@ -1763,6 +1763,7 @@ const FrostView = (() => {
         if (!g.enemies.includes(e)) {
           this.units.delete(e);
           if (e.hp <= 0) {
+            if (o.userData.rime) FrostFX.rime.thaw(this, o, true);
             if (o.userData.binding) release(o.userData.binding);
             if (o.userData.trace) release(o.userData.trace);
             const remnant = {
@@ -1831,7 +1832,9 @@ const FrostView = (() => {
             actor.add(rig.binding);
           }
           rig.binding.scale.y = Frost.clamp(Math.min((this.t - rig.arrival) * 8, icy * 6), 0.05, 1);
+          FrostFX.rime.grow(this, actor, e, icy);
         } else if (rig.binding) {
+          FrostFX.rime.thaw(this, actor);
           release(rig.binding);
           rig.binding = null;
         }

@@ -609,6 +609,38 @@ const FrostMusic = (() => {
         true,
       );
     }
+    const nextLoose = new Map();
+    function loose(kind, ground, force, size, pan, distance, indoors) {
+      if (!effects.gain.value || distance > 13.68) return;
+      const now = ctx.currentTime,
+        air = kind === "split" || kind === "thaw";
+      const group = air ? "open" : kind === "crystal" ? "shard" : "plate";
+      if (now < (nextLoose.get(group) ?? -Infinity)) return;
+      nextLoose.set(group, now + (air ? 0.116 : kind === "crystal" ? 0.057 : 0.046));
+      const key = kind + "/" + (air ? "air" : ground);
+      let audio = footsteps.get(key);
+      if (!audio) {
+        const pcm = FrostFoley.scatter(ctx.sampleRate, kind, air ? "stone" : ground);
+        audio = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+        audio.copyToChannel(pcm, 0);
+        footsteps.set(key, audio);
+      }
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        stereo = ctx.createStereoPanner();
+      source.buffer = audio;
+      source.playbackRate.value = Math.max(
+        0.691,
+        Math.min(1.297, (0.968 + 0.093 * Math.min(1.3, force)) / Math.sqrt(size)),
+      );
+      gain.gain.value =
+        ((air ? 0.194 : kind === "crystal" ? 0.107 : 0.183) * Math.min(1.391, 0.176 + force)) /
+        (1 + 0.127 * distance);
+      stereo.pan.value = Math.max(-0.921, Math.min(0.921, pan));
+      source.connect(gain).connect(stereo).connect(effects);
+      if (indoors) stereo.connect(chamber());
+      source.start(now);
+    }
     function substrate(p, now, strike) {
       const id = p.material + (strike ? "-hit" : p.right ? "-R" : "-L");
       let buffer = footsteps.get(id);
@@ -634,7 +666,7 @@ const FrostMusic = (() => {
       if (p.inside) pan.connect(chamber());
       source.start(now);
     }
-    return { effects, sync, strike, impact, deflect, sea, underground, foot, ground };
+    return { effects, sync, strike, impact, deflect, sea, underground, foot, ground, loose };
   }
   return { create, titles, theme };
 })();

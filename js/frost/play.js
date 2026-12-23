@@ -3440,6 +3440,23 @@
     view.footSound = (p) => {
       if (!screen && s.sound) music?.foot(p);
     };
+    view.looseSound = (kind, x, z, force, size) => {
+      if (screen || !s.sound || !music) return;
+      const dx = x - game.h.x,
+        dz = z - game.h.z;
+      const m = view.camera.matrixWorld.elements;
+      const ground = FrostFootwork.paving(game, x, z);
+      if (ground)
+        music.loose(
+          kind,
+          ground,
+          force,
+          size,
+          (m[0] * dx + m[2] * dz) / 5.88,
+          Math.hypot(dx, dz),
+          !!game.delve,
+        );
+    };
     view.pc = pc;
     await view.primeHarbor();
     initHUD();

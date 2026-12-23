@@ -93,3 +93,22 @@ test("long and short draws of the same burst match and covered corners deflect s
   const open = run([0.48], null);
   assert(open.x > 1 && open.z > 1);
 });
+
+test("an asymmetric detached mesh reports the contact point speed only at impact", () => {
+  const data = new Float32Array([
+    0.097, 0.41, 0.032, 0.053, 0.16, 0.192, -0.164, 0.11, -0.171, 0.046, -0.25, -0.092,
+  ]);
+  const p = D.body(data);
+  assert(Math.abs(p.radius - Math.hypot(...data.slice(0, 3))) < 1e-6);
+  Object.assign(p, { x: 0.2, y: 0.252, z: 0.39, vy: -2.4, vx: 0.817, wx: -6.164, wz: 4 });
+  const speed = D.step(p, 0.014, 0.178, 0.632);
+  assert(speed > 1 && speed < 4);
+  assert.equal(p.bounces, 1);
+  assert(Math.abs(p.y + D.support(p) - 0.014) < 1e-8);
+  for (let i = 0; i < 720 && !p.rest; i++) {
+    D.step(p, 0.014, 0.178, 0.632);
+    assert(p.y + D.support(p) >= 0.014 - 1e-7);
+  }
+  assert(p.rest);
+  assert.equal(D.step(p, 0.014, 0.178, 0.632), 0);
+});

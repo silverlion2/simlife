@@ -146,6 +146,7 @@ const files = [
     "phosphor",
     "discharge",
     "surface",
+    "rime",
     "treads",
     "astral",
     "contact",

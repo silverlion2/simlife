@@ -259,3 +259,8 @@
 
 - `tests/frost/conditions.test.js` checks overlapping physical and elemental windows, guardian limits, expired timers, gear multipliers, practice respawn and ranged and melee shattering. Compare moving and idle skeletons for the three beasts and all six underport guards in `tests/frost/rigs.js`.
 - In a live drill, a perfect guard should interrupt but should not apply frost. Follow with Q and verify the name and duration shown on the pinned target. Check a partial thaw under a longer physical lockout.
+
+### Frost and breakup
+
+- `tests/frost/rigs.js` checks nine model families through frost growth, posed geometry, software indices, photography, thaw, crystal collision, reduced motion and release. An offline stereo context checks pan and duplicate voice suppression.
+- `tests/frost/{debris,foley}.test.js` cover asymmetric contact vertices, collision speed and separate waveforms. In the forge, freeze a guard under the camera, inspect the eyes and grille, then kill one while frozen and let another thaw. Confirm that strikes after thaw still hit the rendered model.

@@ -102,6 +102,24 @@ const FrostDebris = (() => {
       v = cos(pitch * 0.5),
       a = cos(yaw * 0.5),
       b = sin(yaw * 0.5);
+    const p = body(data, sx, sy, sz, r2);
+    p.qx = a * u;
+    p.qy = b * v;
+    p.qz = -b * u;
+    p.qw = a * v;
+    p.wx = spin * (r() - 0.5) * 1.91;
+    p.wy = spin * (r() - 0.563);
+    p.wz = spin * (r() - 0.5) * 1.48;
+    support(p);
+    return p;
+  }
+  // A previously attached piece already has a shape, scale and transform.
+  // Its vertices are centred on the same body origin used to draw it.
+  function body(data, sx = 1, sy = 1, sz = 1, r2 = 0) {
+    if (!r2)
+      for (let i = 0; i < data.length; i += 3) {
+        r2 = max(r2, data[i] * data[i] + data[i + 1] * data[i + 1] + data[i + 2] * data[i + 2]);
+      }
     const p = {
       data,
       sx,
@@ -121,13 +139,13 @@ const FrostDebris = (() => {
       rest: false,
       bounces: 0,
       quiet: 0,
-      qx: a * u,
-      qy: b * v,
-      qz: -b * u,
-      qw: a * v,
-      wx: spin * (r() - 0.5) * 1.91,
-      wy: spin * (r() - 0.563),
-      wz: spin * (r() - 0.5) * 1.48,
+      qx: 0,
+      qy: 0,
+      qz: 0,
+      qw: 1,
+      wx: 0,
+      wy: 0,
+      wz: 0,
     };
     support(p);
     return p;
@@ -175,7 +193,7 @@ const FrostDebris = (() => {
       z = p.oz,
       I = p.invI;
     const down = p.vy + p.wz * x - p.wx * z;
-    if (down >= 0) return;
+    if (down >= 0) return 0;
     const hit = (-(1 + (down < -0.621 ? bounce : 0)) * down) / (1 + (x * x + z * z) * I);
     if (down < -0.781) p.bounces++;
     p.vy += hit;
@@ -202,10 +220,11 @@ const FrostDebris = (() => {
       p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0;
       p.rest = true;
     }
+    return -down;
   }
   /** @param {((x:number,z:number)=>boolean)|null} [inside] */
   function step(p, floor, bounce, friction, inside = null) {
-    if (p.rest) return;
+    if (p.rest) return 0;
     const x = p.x + p.vx * dt,
       z = p.z + p.vz * dt;
     if (inside && p.y - floor < 1.387 && inside(p.x, p.z) && !inside(x, z)) {
@@ -222,12 +241,13 @@ const FrostDebris = (() => {
     p.vy -= dt * 16.9;
     p.y += p.vy * dt;
     integrate(p);
-    if (p.y > floor + p.radius || (inside && !inside(p.x, p.z) && p.y > floor - 1.44)) return;
+    if (p.y > floor + p.radius || (inside && !inside(p.x, p.z) && p.y > floor - 1.44)) return 0;
     if (p.y + support(p) < floor) {
       p.y = floor - p.oy;
-      collide(p, bounce, friction);
+      return collide(p, bounce, friction);
     }
+    return 0;
   }
-  return { flake, part, support, step, dt };
+  return { flake, part, body, support, step, dt };
 })();
 if (typeof module !== "undefined") module.exports = FrostDebris;

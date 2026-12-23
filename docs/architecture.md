@@ -324,3 +324,9 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 ### Crowd control
 
 `FrostConditions` maintains an inclusive AI lockout plus a bounded cold timer. Frame decay clamps both to zero. The effective icy interval never outlives the lockout. Dungeon controls, the command ship and the sea gates cap this same window. No transient control timers enter the port save. Weapon math and the shatter mark read the effective cold window. Rig gait predicates handle an expired timer, including a negative legacy value.
+
+### Frost on moving armour
+
+`FrostFX.rime` borrows the animated draw buffers, including the photo and software contour switches. The coating uses the rest coordinates for procedural dendrites where available and attenuates emissive panels. Clusters are sampled at outward facing vertices and stored in joint space. Their prism vertices become contact hulls in `FrostDebris` on thaw. Disposing an overlay releases its material and instances only. The rig owns both live body geometries.
+
+`FrostFoley` renders short modal and granular PCM impulses locally. `FrostMusic.loose` caches the buffers and applies a cooldown per family. Ice first separates from the actor, then sounds at rigid contacts, with camera-relative pan, material under the fragment, distance attenuation and underground delay. These callbacks never alter simulation state.

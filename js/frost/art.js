@@ -882,7 +882,7 @@ const Art = (() => {
     if (reduced) Art.contours.attach(draw, reduced);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
-    actor.userData.hitSurface = { geom, parts, spot: null };
+    actor.userData.hitSurface = { geom, parts, draw, spot: null };
     let lastPulse = 0;
     draw.receiveShadow = draw.castShadow = true;
     actor.add(draw);
@@ -960,7 +960,7 @@ const Art = (() => {
       if (o.isSkinnedMesh) o.skeleton.dispose();
       if (o.isInstancedMesh) o.dispose();
       Art.contours?.dispose(o);
-      if (!o.isSprite) o.geometry.dispose();
+      if (!o.isSprite && !o.userData.surfaceCopy) o.geometry.dispose();
       const m = o.material;
       if (shared.has(m)) return;
       if (!m.userData.sharedMap && m.map && m.map !== haze && m.map !== contact && !maps.includes(m.map))

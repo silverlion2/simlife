@@ -150,14 +150,14 @@ Art.contours = (() => {
   function photo(scene) {
     const reset = [];
     scene.traverse((o) => {
-      const g = records.get(o);
+      const g = records.get(o.userData.surfaceCopy || o);
       if (g && o.geometry === g.fast) {
-        reset.push(o);
+        reset.push([o, g.fast]);
         o.geometry = g.full;
       }
     });
     return () => {
-      for (const o of reset) choose(o, false);
+      for (const [o, fast] of reset) o.geometry = fast;
     };
   }
   function dispose(o) {

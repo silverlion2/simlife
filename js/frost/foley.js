@@ -15,16 +15,9 @@ const FrostFoley = (() => {
     earth: [93, 166, 0.04, 872, 39],
   };
   const tau = Math.PI * 2;
-  function render(rate, kind, right, strike = false) {
-    const [lo, hi, tail, filter, bits] = rows[kind];
-    const wet = kind === "water" || kind === "deck";
-    const soft = kind === "earth" || kind === "snow" || kind === "ash";
-    const wood = kind === "wood" || kind === "deck";
-    const hard = kind === "bronze" || kind === "ice";
-    const pitch = right ? 1.036 : 0.961;
-    let seed = 2377 + lo * 41 + (right ? 17 : 0);
+  function instrument(rate, pitch, seed, length) {
     const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-    const data = new Float32Array(Math.ceil(rate * (hard ? 0.491 : wet ? 0.35 : 0.284)));
+    const data = new Float32Array(Math.ceil(rate * length));
     const offset = (t) => Math.floor(t * rate);
     const tone = (time, hz, tauSec, gain, drop = 0) => {
       let phase = 0;
@@ -53,6 +46,21 @@ const FrostFoley = (() => {
         gain *= fade;
       }
     };
+    return { tone, rasp, random, data };
+  }
+  function render(rate, kind, right, strike = false) {
+    const [lo, hi, tail, filter, bits] = rows[kind];
+    const wet = kind === "water" || kind === "deck";
+    const soft = kind === "earth" || kind === "snow" || kind === "ash";
+    const wood = kind === "wood" || kind === "deck";
+    const hard = kind === "bronze" || kind === "ice";
+    const pitch = right ? 1.036 : 0.961;
+    const { tone, rasp, random, data } = instrument(
+      rate,
+      pitch,
+      2377 + lo * 41 + (right ? 17 : 0),
+      hard ? 0.491 : wet ? 0.35 : 0.284,
+    );
     const roll = 0.043 + random() * 0.029,
       heel = soft ? 0.18 : wet ? 0.226 : 0.293;
     if (strike) {
@@ -100,10 +108,72 @@ const FrostFoley = (() => {
       tone(clip, 1664, 0.019, 0.025, 0.012);
       tone(clip + 0.017, 2401, 0.022, 0.016);
     }
+    return finish(data, rate);
+  }
+  function finish(data, rate) {
     for (let i = 0; i < data.length; i++)
       data[i] = Math.tanh(data[i] * 1.483) * Math.min(1, (data.length - i - 1) / (rate * 0.028));
     return data;
   }
-  return { rows, render };
+  // A shell first opens at a stressed point, then the detached pieces
+  // sound at each actual landing. The early waves are the fragment's
+  // bending modes, followed by the surface responding to the impact.
+  function scatter(rate, kind, ground = "stone") {
+    const [low, high, tail, cutoff] = rows[ground] || rows.stone;
+    const crack = kind === "split" || kind === "thaw";
+    const glass = kind === "crystal";
+    const wood = kind === "wood" || kind === "bone" || kind === "scale";
+    const soft = ground === "snow" || ground === "earth" || ground === "ash";
+    const water = ground === "water";
+    const { tone, rasp, random, data } = instrument(
+      rate,
+      1,
+      low * 19 + kind.charCodeAt(1),
+      crack ? 0.371 : 0.46,
+    );
+    if (crack) {
+      const broken = kind === "split";
+      const n = broken ? 18 : 8;
+      tone(0, broken ? 361 : 1728, 0.043, 0.216, 0.685);
+      tone(0.004, 2139, 0.067, 0.123, 0.001);
+      rasp(0.002, 5734, 0.03, 0.913, 0.00058);
+      for (let k = 0; k < n; k++) {
+        const t = 0.003 + 0.155 * random() ** 1.78;
+        const hz = 1243 + random() ** 0.55 * 3379;
+        tone(t, hz, 0.014 + 0.016 * random(), 0.036 + 0.071 * random(), -0.116);
+        rasp(t, hz * 1.58, 0.004, 0.19 + random() * 0.581, 0.00039);
+      }
+    } else {
+      // Soft ground truncates the ringing. The clunk under the metal
+      // and the pitched air pockets on wet stone have separate onsets.
+      const decay = (soft ? 0.337 : water ? 0.509 : 1) * (wood ? 0.35 : 1);
+      const f = glass ? 2354 : wood ? 524 : kind === "bronze" ? 839 : 967;
+      tone(0.0005, low, tail * 0.681, glass ? 0.076 : 0.319, 0.379);
+      tone(0.0008, high, tail * 0.81, 0.099, 0.029);
+      rasp(0.0003, cutoff * 1.763, soft ? 0.036 : 0.012, 0.86, 0.00063);
+      for (const [mode, ratio, ring] of [
+        [1, 0.251, 0.093],
+        [1.683, 0.138, 0.067],
+        [2.193, 0.121, 0.038],
+        [2.751, 0.076, 0.051],
+      ]) {
+        tone(0.001, f * mode, ring * decay, ratio, 0.006);
+      }
+      if (water) {
+        for (let i = 0; i < 6; i++)
+          tone(0.026 + random() * 0.09, 871 + random() * 1527, 0.013, 0.061, -0.815);
+        rasp(0.013, 3718, 0.049, 0.328, 0.006);
+      } else if (glass) {
+        for (let k = 0; k < 3; k++) {
+          const t = 0.027 + 0.136 * random(),
+            hz = 2179 + 1258 * random();
+          tone(t, hz, 0.047 * decay, 0.089);
+          rasp(t, 5809, 0.006, 0.181, 0.0011);
+        }
+      } else rasp(0.009, cutoff * 0.63, 0.041, 0.298, 0.009);
+    }
+    return finish(data, rate);
+  }
+  return { rows, render, scatter };
 })();
 if (typeof module !== "undefined") module.exports = FrostFoley;

@@ -932,6 +932,113 @@ async function render() {
     totals.gaits = 9;
   }
   checkGaits();
+  async function checkRime() {
+    let runs = 0;
+    for (const [factory, zone, type] of [
+      [() => Art.warrior(0, 1), 1, { kind: 0 }],
+      [() => Art.warrior(1, 2), 2, { kind: 1 }],
+      [() => Art.drake(), 3, { kind: 2 }],
+      [() => Art.keeper(), 4, { kind: 2 }],
+      [() => Art.hollow(2), 7, { kind: 0, hollow: 2 }],
+      [() => Art.hollow(5), 7, { kind: 2, hollow: 5 }],
+      [() => Art.creature(1), 0, { kind: 0, creature: 1 }],
+      [() => Art.carapace(0), 3, { kind: 0, carapace: true }],
+      [() => Art.leviathan(2, false, 3), 6, { kind: 2, deep: 2 }],
+    ]) {
+      const m = Art.contours.actor(factory);
+      const e = { ...unit, ...type, stun: 1, iceTime: 1 };
+      const d = m.userData;
+      scene.add(m);
+      d.pose(e, 0.403);
+      const sound = [];
+      const v = {
+        game: { zone },
+        t: 0,
+        quality: runs % 2 ? "fast" : "fine",
+        fx: [],
+        looseSound(...p) {
+          sound.push(p);
+        },
+        timed(o, life, tick) {
+          scene.add(o);
+          this.fx.push({ o, life, tick });
+        },
+      };
+      const original = d.hitSurface.draw;
+      let drops = 0;
+      d.hitSurface.geom.addEventListener("dispose", () => drops++);
+      FrostFX.rime.grow(v, m, e, 1);
+      const { shell, bloom, points } = d.rime;
+      const check = () => {
+        ensure(original.geometry === shell.geometry, "mismatched crystal pass " + runs);
+        ensure(shell.parent === m && bloom.parent === m, "unattached frost " + runs);
+        ensure(points.length > 3 && points.length < 55, "unused frost anchors " + runs);
+        ensure(bloom.instanceMatrix.array.every(Number.isFinite), "invalid crystal transforms " + runs);
+      };
+      check();
+      const first = bloom.instanceMatrix.array.slice();
+      v.t = 0.291;
+      d.pose({ ...e, reaction: strike(1) }, 0.694);
+      FrostFX.rime.grow(v, m, e, 0.71);
+      check();
+      ensure(
+        first.some((x, i) => Math.abs(x - bloom.instanceMatrix.array[i]) > 0.005),
+        "ice never grew",
+      );
+      const restore = Art.studioSurface(scene);
+      check();
+      draw();
+      restore();
+      check();
+      const split = !!(runs % 2);
+      FrostFX.rime.thaw(v, m, split);
+      ensure(!d.rime && !shell.parent && v.fx[0]?.o === bloom, "orphaned frost " + runs);
+      ensure(sound[0][0] === (split ? "split" : "thaw"), "no fracture " + runs);
+      const f = v.fx[0],
+        initial = bloom.instanceMatrix.array.slice();
+      f.tick(0.401);
+      ensure(
+        initial.some((x, i) => Math.abs(x - bloom.instanceMatrix.array[i]) > 0.11),
+        "stationary debris",
+      );
+      f.tick(0.987);
+      ensure(bloom.instanceMatrix.array.every(Number.isFinite), "invalid ice physics");
+      ensure(
+        sound.some(([id]) => id === "crystal") && sound.length <= 5,
+        "missing or excessive ice contacts " + runs,
+      );
+      Art.release(bloom);
+      v.feedback = 0;
+      FrostFX.rime.grow(v, m, e, 0.43);
+      FrostFX.rime.thaw(v, m);
+      ensure(v.fx.length === 1 && drops === 0, "thaw released live skin or ignored motion preference");
+      d.pose(unit, 1.21);
+      draw();
+      FrostFX.rime.grow(v, m, e, 0.43);
+      Art.release(m);
+      ensure(drops === 1, "crystal pass double disposal " + runs);
+      runs++;
+    }
+    for (const [kind, sign] of [
+      ["thaw", 1],
+      ["split", -1],
+      ["crystal", 1],
+      ["plate", -1],
+    ]) {
+      const ctx = new OfflineAudioContext(2, 19000, 32000),
+        music = FrostMusic.create(ctx);
+      music.loose(kind, "stone", 1, 1, sign * 0.761, 2.21, false);
+      music.loose(kind, "stone", 1, 1, -sign * 0.761, 2.21, false);
+      const clip = await ctx.startRendering();
+      const [l, r] = [0, 1].map((i) => clip.getChannelData(i).reduce((s, x) => s + x * x, 0));
+      ensure(
+        Math.min(l, r) > 0.0001 && (sign > 0 ? r > l * 3 : l > r * 3),
+        "loose shard panning or voice limit " + kind,
+      );
+    }
+    totals.rime = runs;
+  }
+  await checkRime();
   function testDrape() {
     const hit = strike(1, 1.46).hit;
     for (const id of [0, 1, 2, 3, 4, 5]) {
