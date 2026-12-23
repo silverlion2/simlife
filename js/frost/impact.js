@@ -3,6 +3,7 @@
 // strike can bend a guard, a plated commander and the knight differently.
 // The simulation owns interrupts, distance and protection windows.
 const FrostImpact = (() => {
+  const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const dynamics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
   const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
@@ -50,8 +51,14 @@ const FrostImpact = (() => {
     const damage = e.dents || 0;
     if (damage >= 3 || hit.defender || e.anchor || e.shield || !(e.max > 0)) return null;
     const threshold = [0.764, 0.463, 0.219][damage];
-    if (!hit.broken && !hit.lethal && (!(hit.heavy || hit.crit) || e.hp / e.max > threshold)) return null;
-    const side = hit.side > 0 ? -1 : 1;
+    if (
+      !hit.wear?.broken &&
+      !hit.broken &&
+      !hit.lethal &&
+      (!(hit.heavy || hit.crit) || e.hp / e.max > threshold)
+    )
+      return null;
+    const side = hit.wear?.broken ? hit.wear.part : hit.side > 0 ? -1 : 1;
     const part = damage === 2 ? 0 : damage === 1 ? -e.firstBreak : side;
     if (!damage) e.firstBreak = part;
     e.dents = damage + 1;
@@ -103,32 +110,15 @@ const FrostImpact = (() => {
     temper = /** @type {{shock:boolean,power:number,pressure:number,material:string}|null} */ (null),
     pressure = 0,
     momentum = 1,
+    aim = armor.frame(g, e, origin, source, stroke, pass, star),
+    gap = 0,
   ) {
-    const defender = e === g.h;
-    const combo = source === "blade" ? g.h.combo : stroke;
-    const dx = e.x - origin.x,
-      dz = e.z - origin.z;
-    const direction =
-      Math.abs(dx) + Math.abs(dz) < 0.01 ? (defender ? g.h.angle + Math.PI : g.h.angle) : Math.atan2(dx, dz);
-    const boss = e.kind === 2;
-    const lethal = e.hp <= 0;
-    // Alternate shoulders on a cross cut or flurry. Early edges pull
-    // across the body so their own recoil cannot push the target out
-    // of the next edge. The last pass carries the full outward shove.
+    const { defender, combo, direction, special, side, forward, sign } = aim;
+    const boss = e.kind === 2,
+      lethal = e.hp <= 0;
+    // Early edges pull across the body so their own recoil cannot push
+    // the target out of reach. The last pass carries the full shove.
     const returning = pass && !pass.last;
-    const heavyEdge = defender && source === "claw" && origin.striking?.load > 1;
-    const special = pass
-      ? !!pass.last
-      : heavyEdge ||
-        star >= 0 ||
-        source === "art" ||
-        source === "riposte" ||
-        source === "salvo" ||
-        source === "collapse" ||
-        source === "meteor" ||
-        source === "broadside" ||
-        source === "beastClaw" ||
-        combo === 2;
     const muted =
       source.endsWith("Gate") ||
       source.startsWith("soul") ||
@@ -166,14 +156,17 @@ const FrostImpact = (() => {
         g.breaks++;
       }
     }
-    const sign = pass ? -pass.hand : combo === 1 ? -1 : combo === 0 ? 1 : Math.cos(direction) > 0 ? 1 : -1;
     const hit = {
       point: /** @type {ReturnType<typeof dynamics.contact>|null} */ (null),
       x: e.x,
       z: e.z,
       angle: direction,
-      side: Math.sin(direction - e.angle) * 0.88 + sign * (special ? 0.17 : 0.32),
-      forward: Math.cos(direction - e.angle),
+      side,
+      forward,
+      gap,
+      local: aim.part,
+      entry: aim.entry,
+      wear: /** @type {ReturnType<typeof armor.strain>} */ (null),
       yaw: sign,
       force: strength,
       star,
@@ -197,7 +190,15 @@ const FrostImpact = (() => {
       material: armour(g, e),
       temper,
     };
-    if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
+    if (!muted && force > 0 && source !== "direct") {
+      if (school === 0) {
+        // The strike loads the outside shell. A subsequent blow on a bare
+        // spot meets its physical backing instead.
+        const face = e.hollow != null ? dynamics.materials[e.hollow] : hit.material;
+        hit.wear = armor.strain(e, aim, force, face, crit);
+      }
+      hit.part = fracture(e, hit);
+    }
     const edge = dynamics.respond(g, e, hit, muted);
     if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
       const strength = broken ? 9.156 : special ? 5.131 : crit ? 2.863 : combo >= 0 ? 1.316 : 0.54;

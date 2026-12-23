@@ -3,6 +3,7 @@
 // finite segments. Each blade sweeps an arc, jabs or falls to the floor.
 // Work in the attack frame so world rotation and a common drift cancel.
 const FrostSweep = (() => {
+  const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const { sin, cos, abs, atan2, hypot, max, min, sqrt, PI } = Math;
   const clamp = (n, a, b) => max(a, min(b, n));
@@ -84,7 +85,15 @@ const FrostSweep = (() => {
       if (!B.line(g, origin, { x: origin.x + rayX, z: origin.z + rayZ })) return null;
       // Reaction is rendered on the target's final pose. Translate the
       // contact vector with it without teleporting combatants for a hit.
-      return { at: time, edge: radial, origin: { x: e.x - rayX, z: e.z - rayZ } };
+      return {
+        at: time,
+        edge: radial,
+        origin: {
+          x: e.x - rayX,
+          z: e.z - rayZ,
+          ...(old.angle != null && e.angle != null ? { facingAtHit: armor.facing(old, e, u) } : {}),
+        },
+      };
     };
     if (speed2 < 1e-18) {
       const branch = side < 0 ? -1 : 1;

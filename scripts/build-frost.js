@@ -50,6 +50,7 @@ const files = [
     "sentries",
     "model",
     "conditions",
+    "armor",
     "crates",
     "voyage",
     "trail",

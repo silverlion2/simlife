@@ -3,6 +3,7 @@
 // of the feet and excites a damped joint above them. Ground, shoulder and
 // weapon reactions consume the very same impulse. No RNG or rendering here.
 const FrostPhysics = (() => {
+  const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const { sin, cos, hypot, min, max, abs, exp, sqrt } = Math;
   const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
@@ -56,9 +57,7 @@ const FrostPhysics = (() => {
   function backing(g, e, raw, side) {
     if (e === g.h || e.anchor) return raw;
     const outer = e.hollow != null ? materials[e.hollow] : raw;
-    const exposed =
-      e.dents >= 3 ||
-      (abs(side) > 0.14 && (e.dents >= 2 || (e.dents === 1 && -Math.sign(side) === e.firstBreak)));
+    const exposed = armor.gone(e, armor.slot(side));
     if (!exposed) return outer;
     if (e.hollow != null) return core[e.hollow];
     if (e.deep != null || e.carapace || g.zone === 3) return "scale";
@@ -109,7 +108,7 @@ const FrostPhysics = (() => {
     const drop = !thrust && swing && arm !== 6 && (p.combo === 2 || (p.source === "art" && arm === 2));
     const material = p.shieldFace
       ? p.material
-      : p.part != null
+      : p.part != null && !p.gap
         ? u.hollow != null
           ? materials[u.hollow]
           : p.material
@@ -119,15 +118,19 @@ const FrostPhysics = (() => {
     const incidence = across ? 0.71 : drop ? 0.171 : thrust ? 0.038 : 0.149;
     const side = clamp(0.318 * p.side + p.yaw * incidence, -0.873, 0.873);
     const push = p.angle + Math.asin(side) * 0.696;
-    const normal = p.angle - Math.asin(side) * 0.672;
+    // For a grazing arrow the entry bearing and trajectory differ.
+    // Carry both with the struck body as it turns after impact.
+    const pin = arm === 3 ? p.entry : null;
+    const normal = pin ? pin.yaw + pin.twist : p.angle - Math.asin(side) * 0.672;
+    const position = pin ? pin.bearing + pin.twist : normal;
     const y = drop
       ? cap - 0.022
       : chest + (cap - chest) * (across ? (p.combo === 1 ? 0.471 : 0.139) : thrust ? 0.326 : 0.44);
     const scale = min(width, radius);
     return {
-      x: p.x - sin(normal) * scale,
-      y,
-      z: p.z - cos(normal) * scale,
+      x: p.x - sin(position) * scale,
+      y: pin?.height ?? y,
+      z: p.z - cos(position) * scale,
       arm,
       material,
       mass,

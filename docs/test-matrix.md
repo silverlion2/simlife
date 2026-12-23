@@ -391,3 +391,6 @@
 - `node --test tests/frost/ricochet.test.js` exercises normal and shallow hits, eight frame intervals, one reflection per arrow, a second obstacle, actual street geometry, staff isolation and persistence.
 - Run `npm run test:frost:freight` to fit the bow through the equipment screen and hit the guardian behind an intact crate with PC input. Compare the two counters and the recorded durability before and after a restart.
 - Run `npm run test:frost:rigs` to sample 280 shaft poses and 14,788 field vertices around fixed and removable cover.
+
+### PC armour
+Test six physical grips on both shoulders, load sharing and the two-to-one support transition, critical hits with simultaneous global and local failure, material and rank variation, correct attribution of rune damage, no protected wear, shortest angle interpolation, and offset arrows against moving turns at 24–180 Hz. test:frost:rigs checks loose, absent and refitted transforms on twelve rigs. test:frost:armor uses K, Tab, J, Z and T in the portable build and checks equipment in the returned save.

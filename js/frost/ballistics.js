@@ -3,6 +3,7 @@
 // set so even point-blank fan shots cannot multiply a single-target hit.
 // Flight and gravity wells live only for the current encounter.
 const FrostBallistics = (() => {
+  const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const reflect = typeof module !== "undefined" ? require("./ricochet") : FrostRicochet;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
@@ -321,7 +322,31 @@ const FrostBallistics = (() => {
         )
           continue;
         const back = o.after ? Math.min(1.51, Math.max(0, at + distance(o, o.after) - 0.198)) : 1.51;
-        const origin = { x: o.x + sn * (at - back) + tx, z: o.z + cs * (at - back) + tz, shieldRay: ray };
+        // Resolve the arrow's own offset in the target's frame at the
+        // point of entry, before translating the impulse to the final pose.
+        const face = armor.facing(prior, e, 1 - (remaining - at) * rate);
+        const hx = (sn - vx) * at - dx,
+          hz = (cs - vz) * at - dz;
+        const entry =
+          o.id === bow && !ray
+            ? {
+                yaw: o.yaw,
+                bearing: Math.abs(hx) + Math.abs(hz) < 0.0001 ? o.yaw : Math.atan2(-hx, -hz),
+                twist: e.angle - face,
+                height: height(o.id, Math.max(0, o.t - (remaining - at) / o.speed)),
+              }
+            : undefined;
+        const origin = {
+          entry,
+          x: o.x + sn * (at - back) + tx,
+          z: o.z + cs * (at - back) + tz,
+          shieldRay: ray,
+          facingAtHit: face,
+          arrowSide:
+            o.id === bow
+              ? (hz * Math.sin(face) - hx * Math.cos(face)) / Math.max(0.1, Math.hypot(hx, hz))
+              : undefined,
+        };
         contacts.push({ at, e, origin });
       }
       o.x = x;

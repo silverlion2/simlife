@@ -241,6 +241,12 @@ const FrostArmory = (() => {
        ["火 / 冰 / 雷", trim(m.fire) + " / " + trim(m.ice) + " / " + trim(m.storm) + "%"],
        ["元素穿透", bonus(m.pierce)],
        ["破防力", mult(A.pressure(a))],
+       ...(FrostFencing.weapon(s) === 4
+         ? []
+         : [
+             ["甲扣基础磨损", FrostArmor.forms[FrostFencing.weapon(s)][0] + " / 100"],
+             ["穿隙 · 物理", bonus(FrostArmor.bonus(FrostFencing.weapon(s), m.expose))],
+           ]),
        ["首领与精英", bonus(m.giant)],
        ["破防增伤", bonus(23 + m.expose * 1.23)],
        ["敌生命低于 25%", bonus(m.finish)],
@@ -619,6 +625,7 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.chips || log.gaps ? [["断扣 / 穿隙", log.fatigueBreaks + " / " + log.gaps]] : []),
         ...(cleared.length
           ? [["破拆 / 封蜡箱", cleared.length + " / " + cleared.filter((q) => q.sealed).length]]
           : []),

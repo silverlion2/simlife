@@ -381,3 +381,35 @@
   .pc-actions {margin-top:7px}
   #content .pc-actions button {padding-block:6px}
 }
+
+#focusFoe .armor-meter:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(67px, 1fr));
+  gap: 4px;
+  margin: 5px auto 0;
+  max-width: 265px;
+}
+.armor-meter strong {
+  --metal: #c7b38c;
+  padding: 1px 4px 3px;
+  font: 500 12px/1.26 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #f2e6d3;
+  background:
+    linear-gradient(to right, var(--metal) var(--fit), #373235 var(--fit)) left bottom/100% 2px no-repeat,
+    #0e1119c2;
+}
+.armor-meter .sealed {
+  --metal: #5a6268;
+  color: #c3c8cd;
+}
+.armor-meter .worn {
+  --metal: #ff9c59;
+  color: #ffb978;
+}
+.armor-meter .bare {
+  color: #81efef;
+  box-shadow: inset 0 0 0 1px #6fe1f353;
+  background: #154356af;
+}

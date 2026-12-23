@@ -4026,6 +4026,66 @@ async function render() {
     Art.release(root);
   }
   testRicochet();
+  function testFasteners() {
+    let count = 0,
+      samples = 0,
+      sag = 0,
+      remaining = 0;
+    for (let zone = 0; zone < 3; zone++)
+      for (const [kind, extra] of [
+        [0, {}],
+        [1, {}],
+        [2, {}],
+        [0, { elite: 1 }],
+      ]) {
+        const guard = Art.contours.actor(() => Art.warrior(kind, zone, [], false, null, extra));
+        const data = guard.userData;
+        count++;
+        const pose = (state = {}) => {
+          data.pose({ ...unit, kind, ...extra, ...state }, 0.618);
+          guard.updateMatrixWorld(true);
+        };
+        const plate = (i) => data.plates.get(i).node;
+        pose();
+        const rest = [-1, 0, 1].map((i) => plate(i).matrixWorld.clone());
+        for (const side of [-1, 1, 0]) {
+          let drop = 0;
+          for (const wear of [1, 20, 42, 76, 99]) {
+            const cells = [0, 0, 0];
+            cells[side + 1] = wear;
+            pose({ fasteners: cells, dents: side ? 0 : 2, firstBreak: -1 });
+            const joint = plate(side);
+            ensure(
+              joint.visible && joint.position.y < -drop,
+              "loose guard should slip " + [zone, kind, side, wear],
+            );
+            drop = -joint.position.y;
+            ensure(joint.position.z > 0.045 && joint.position.z < 0.09, "loose plate floated off");
+            if (side) ensure(plate(-side).matrixWorld.equals(rest[1 - side]), "other fastening slipped");
+            const hit = strike(side || 1);
+            hit.hit.wear = { part: side };
+            pose({ fasteners: cells, dents: side ? 0 : 2, firstBreak: -1, reaction: hit });
+            ensure(joint.matrixWorld.elements.every(Number.isFinite), "unusable plate matrix");
+            ensure(joint.position.z > 0.045, "no local rocking");
+            samples++;
+          }
+          sag = Math.max(sag, drop);
+          pose({ dents: side ? 1 : 3, firstBreak: side || 1 });
+          ensure(!plate(side).visible && plate(side).scale.x < 0.001, "detached plate reappeared");
+          pose();
+          for (const i of [-1, 0, 1]) {
+            ensure(
+              plate(i).visible && plate(i).matrixWorld.equals(rest[i + 1]),
+              "practice plate transform not reset",
+            );
+            remaining++;
+          }
+        }
+        Art.release(guard);
+      }
+    totals.fasteners = { actors: count, samples, sag, restored: remaining };
+  }
+  testFasteners();
   gl.dispose();
   return { frames, totals };
 }

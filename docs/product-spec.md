@@ -444,3 +444,6 @@ F8 的三层沉城都能遇到同样的货堆。地图用金色菱形标出已�
 进入沉城或碰撞试炼，长弓可以在石面和金属表面浅角反弹一次。角度过大时，高速箭会折断，慢速箭会弹落。反弹的箭保持命中记录，不能继续穿透，也不会再伤害同一目标。实战结算列出反弹和命中次数。
 
 回港装备长弓，按 K 进入「反弹射击」。货堆遮挡直射路径，左键点铜板即可示范反弹。启用鼠标瞄准时可移动光标，按普攻键自己找角度。金色虚线和威力百分比是静止时的预估。实际命中取决于释放时的位置和敌人的移动。
+
+### Local armour in PC combat
+Practise on a fixed-bearing solo guard or read three fastenings on a locked foe. Use blunt blows to loosen the armour and agile weapons to attack the exposed spot. Stage two shoulder losses before centre failure. Keep stagger, carried weapon choices and the original threshold breaks available. Moving projectiles must strike the shoulder they actually reached.

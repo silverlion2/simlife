@@ -291,18 +291,27 @@ Art.plates = (() => {
   function pose(actor, unit) {
     const rack = actor.userData.plates;
     if (!rack) return;
-    const dents = unit.dents || 0;
     const r = unit.reaction,
       u = r ? 1 - r.life / r.span : 1;
     const shake = r ? Math.sin(u * 16.4) * (1 - u) ** 2 * r.hit.force : 0;
     for (const [side, { node }] of rack) {
-      const gone = side === 0 ? dents === 3 : dents >= 2 || (dents === 1 && unit.firstBreak === side);
+      const gone = FrostArmor.gone(unit, side);
+      // Stretched pins no longer carry the weight symmetrically. The
+      // loose side hangs low at rest, then rocks on a fresh impulse.
+      const fatigue = (unit.fasteners?.[side + 1] || 0) * 0.01;
+      const droop = fatigue * fatigue;
+      const struck = r?.hit.wear?.part === side || (r?.hit.wear?.split && side);
+      const rock = shake * (struck ? 1 + fatigue * 1.113 : 0.746);
       // A tiny scale is needed for skins whose vertices are part of a
       // shared buffer. Unbatched meshes also honour the visibility bit.
       node.visible = !gone;
       node.scale.setScalar(gone ? 0.0001 : 1);
-      node.rotation.set(shake * 0.174, side * 0.114 * shake, side * 0.098 * shake);
-      node.position.z = 0.045 + Math.abs(shake) * 0.025;
+      node.rotation.set(
+        rock * 0.174 - droop * 0.229,
+        side * (0.114 * rock + droop * 0.138),
+        side * (0.098 * rock - 0.371 * droop),
+      );
+      node.position.set(side * droop * 0.034, -droop * 0.084, 0.045 + Math.abs(rock) * 0.025 + droop * 0.029);
     }
   }
   function position(view, hit) {

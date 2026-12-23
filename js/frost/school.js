@@ -5,7 +5,7 @@
 const FrostSchool = (() => {
   const D = FrostFencing,
     { skills, zones } = Frost;
-  const state = () => ({ skill: 0, zone: 0, mode: 0 });
+  const state = () => ({ skill: 0, zone: 0, mode: 0, profile: true });
   const fmt = (n) => Number(n.toFixed(2));
   const colors = ["#ffbf63", "#88e4ff", "#ff9755", "#d2a4fc"];
   function raid(g) {
@@ -113,10 +113,27 @@ const FrostSchool = (() => {
       .join("");
     const style = FrostBulwark.styles[z];
     const opponent =
-      u.mode === 8 ? "mage" : u.mode === 7 ? "shield" : u.mode === 6 || u.mode === 2 ? "blade" : "";
+      u.mode === 8
+        ? "mage"
+        : u.mode === 7
+          ? "shield"
+          : u.mode === 0 || u.mode === 6 || u.mode === 2
+            ? "blade"
+            : "";
     let heading = zones[z].boss;
     let hint = s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练";
-    if (u.mode === 8) {
+    if (u.mode === 0) {
+      const id = D.weapon(s);
+      heading = FrostImpact.zones[z][0] + " · 甲扣";
+      hint =
+        id === 4
+          ? "星杖侧重法术。换上物理武器，可击落守卫的肩甲并追击缺口。"
+          : "击落两肩才能拆胸扣。" +
+            FrostArsenal.names[0][id] +
+            "命中缺口，物理伤害再加 " +
+            FrostArmor.bonus(id, g.attributes.m.expose) +
+            "%。";
+    } else if (u.mode === 8) {
       heading = FrostImpact.zones[z][1];
       hint = "面向法师。先练架反，再疾步让飞弹击中身后守卫。第三发高抛不会追踪。";
     } else if (u.mode === 7) {
@@ -153,7 +170,7 @@ const FrostSchool = (() => {
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
-          <div>${btn("book", "返回战技") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
+          <div>${btn("book", "返回战技") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
        </div>
      </div>
      <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
@@ -343,7 +360,7 @@ const FrostSchool = (() => {
                   ? "法术可越盾"
                   : shield.name + " · 弱" + shield.weak;
   }
-  function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格") {
+  function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格", camera = undefined) {
     const drill = $("#drillScore"),
       row = $("#martial"),
       a = g.art;
@@ -430,6 +447,17 @@ const FrostSchool = (() => {
     } else if (lesson)
       pairs.splice(1, 4, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns], ["最高一击", r.peak]);
     else if (g.tally.binds) pairs.splice(3, 1, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns]);
+    if (g.practice.mode === 0) {
+      pairs[3] = ["破防 / 断扣", g.breaks + " / " + g.tally.fatigueBreaks];
+      pairs[4] = ["碎甲 / 穿隙", g.tally.chips + " / " + g.tally.gaps];
+      const e = g.enemies[0];
+      pairs[5] = [
+        "甲耐久",
+        FrostArmor.order(e, camera)
+          .map((i) => (!i && !(e.dents >= 2) ? "锁" : FrostArmor.left(e, i) || "破"))
+          .join(" · "),
+      ];
+    }
     if (g.practice.mode === 1)
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
     if (g.practice.mode === 2)

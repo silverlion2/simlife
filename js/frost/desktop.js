@@ -156,7 +156,26 @@ const FrostPC = (() => {
     for (const node of root.querySelectorAll("[data-keycap]"))
       node.textContent = hot(p, Number(node.dataset.keycap));
   }
-  function target(g, p, el) {
+  // Keep the two shoulders on the corresponding sides of the screen
+  // as the near camera passes behind the target.
+  function clasps(e, bar, m) {
+    bar.hidden = !!(e.anchor || e.shield);
+    if (bar.hidden) return;
+    const order = FrostArmor.order(e, m);
+    for (let i = 0; i < 3; i++) {
+      const cell = bar.children[i],
+        side = order[i];
+      const locked = !side && !(e.dents >= 2);
+      const hp = FrostArmor.left(e, side);
+      const tag = side ? (i ? "右肩" : "左肩") : "胸扣";
+      const value = tag + " " + (locked ? "联锁" : hp ? hp : "缺口");
+      if (cell.textContent === value) continue;
+      cell.textContent = value;
+      cell.className = locked ? "sealed" : hp === 0 ? "bare" : hp <= 40 ? "worn" : "";
+      cell.style.setProperty("--fit", hp + "%");
+    }
+  }
+  function target(g, p, el, m) {
     const t =
       g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
     el.hidden = !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
@@ -266,6 +285,7 @@ const FrostPC = (() => {
     }
     el.querySelector("small").textContent = gap.toFixed(1) + " 米" + cue + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
+    clasps(t, el.querySelector(".armor-meter"), m);
     const state = el.querySelector("em");
     const heat = FrostTemper.hot(g, t),
       wet = FrostTemper.dew(g, t);

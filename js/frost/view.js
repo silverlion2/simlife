@@ -1501,7 +1501,8 @@ const FrostView = (() => {
       const castingLane = g.practice?.mode === 8;
       const range = g.practice?.range;
       const duelist =
-        (range || castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
+        (range || g.practice?.profile || castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) &&
+        g.enemies[0];
       // The duel begins in profile. Give both blades headroom and pull
       // back smoothly if an evasion or knockback separates the fighters.
       if (duelist) {
@@ -1509,7 +1510,7 @@ const FrostView = (() => {
           dz = Math.abs(duelist.z - g.h.z);
         const height = Math.max(
           5.62,
-          6.914 / g.s.zoom,
+          (g.practice?.profile ? 5.972 : 6.914) / g.s.zoom,
           castingLane ? 16.86 / aspect : range ? 19.7 / aspect : 0,
           Math.min(16.7, (dx * 1.571) / aspect + 3.2),
           Math.min(16.7, dz * 1.057 + 4.8),
@@ -1902,6 +1903,8 @@ const FrostView = (() => {
           (density === 1 &&
             type === "hit" &&
             !p.crit &&
+            !p.contact?.gap &&
+            !p.contact?.wear?.broken &&
             !p.contact?.broken &&
             !p.contact?.lethal &&
             !p.contact?.heavy)
@@ -1917,17 +1920,26 @@ const FrostView = (() => {
           echo:
             type === "hit" &&
             ["echo", "sigil", "scorch", "volley", "starFire", "starArc"].includes(p.contact?.source),
-          s: type === "hurt" ? "−" + p : "" + p.n,
+          s:
+            type === "hurt"
+              ? "−" + p
+              : (p.contact?.gap
+                  ? "穿隙 +" + p.contact.gap + "%　"
+                  : p.contact?.wear?.broken
+                    ? "断扣　"
+                    : "") + p.n,
           c:
             type === "hurt"
               ? "#ff7962"
-              : p.crit
-                ? "#ffd363"
-                : p.contact?.star >= 0
-                  ? FrostLattice.paths[p.contact.star].color
-                  : p.contact?.source === "echo"
-                    ? "#85ffef"
-                    : "#fff7e0",
+              : p.contact?.gap
+                ? "#85eff7"
+                : p.crit
+                  ? "#ffd363"
+                  : p.contact?.star >= 0
+                    ? FrostLattice.paths[p.contact.star].color
+                    : p.contact?.source === "echo"
+                      ? "#85ffef"
+                      : "#fff7e0",
         });
       }
     }

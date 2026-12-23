@@ -2301,8 +2301,11 @@
       case "practiceRange":
         if (D.practice(game, school.zone, 5, false, true)) changeScene();
         return;
+      case "practiceProfile":
+        school.profile = !school.profile;
+        break;
       case "practiceStart":
-        if (D.practice(game, school.zone, school.mode)) changeScene();
+        if (D.practice(game, school.zone, school.mode, false, false, school.profile)) changeScene();
         return;
       case "duelTempo":
         if ([3, 6, 8].includes(game.practice?.mode)) game.practice.slow = !game.practice.slow;
@@ -2705,9 +2708,9 @@
       info = (boss.turned ? "交锋 · 追斩 +82%" : "空门 · 反击 +32%") + "　" + boss.opening.toFixed(1) + "s";
     if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
     FrostCanalChart.hud(game, $, hot);
-    FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4));
+    FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4), view?.camera.matrixWorld.elements);
     L.rack(game, $("#fieldArms"), hot);
-    PC.target(game, pc, $("#focusFoe"));
+    PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements);
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",

@@ -618,7 +618,7 @@ const FrostFencing = (() => {
     return e.turned && e.opening > 0 ? 0.56 : 1;
   }
   const drills = [
-    ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
+    ["单体试刃", "绕到固定守卫侧面连续攻击，打落肩甲后从同侧追击。Tab 查看耐久。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
     ["格挡对练", "侧移躲开挥击，趁空门用武器反打，伤害 +32%。也可架反飞弹。"],
     ["首领对练", "击败对应首领后可练狂暴阶段。侧闪、架反或交锋，慢练可选。"],
@@ -628,7 +628,13 @@ const FrostFencing = (() => {
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
     ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
   ];
-  function practice(g, zone, mode, restart = false, range = false) {
+  function practice(g, zone, mode, restart = false, range = false, profile = false) {
+    // Rotate the starting pair about their midpoint, keeping sword reach
+    // and the player's screen-space movement axes unchanged.
+    const paired = mode === 0 && (restart ? !!g.practice?.profile : profile);
+    const offset = 1.224,
+      dx = Math.sin(offset) * 1.0595,
+      dz = Math.cos(offset) * 1.0595;
     const bank = mode === 5 && (range || (restart && g.practice?.range));
     if (range && (!bank || weapon(g.s) !== B.bow)) return false;
     if (
@@ -650,13 +656,17 @@ const FrostFencing = (() => {
     g.intro = 0.67;
     g.h.z = 2.55;
     g.h.angle = Math.PI;
+    if (paired) {
+      g.practice.profile = true;
+      Object.assign(g.h, { x: -dx, z: dz, angle: Math.PI - offset });
+    }
     if (mode === 8) Object.assign(g.h, { x: 0.531, z: 0, angle: -Math.PI / 2 });
     if (mode === 6) Object.assign(g.h, { x: -0.746, z: 0.149, angle: Math.atan2(1.492, -0.298) });
     if (mode === 5) g.practice.freight = crates.load();
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
     const layout = [
-      [[0, 0, 0.431]],
+      [paired ? [0, dx, -dz] : [0, 0, 0.431]],
       [
         [0, 0, 0.67],
         [0, -1.61, 0.26],

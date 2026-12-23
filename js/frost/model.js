@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const temper = typeof module !== "undefined" ? require("./temper") : FrostTemper;
@@ -219,6 +220,8 @@ const Frost = (() => {
     returns: 0,
     counters: 0,
     chips: 0,
+    gaps: 0,
+    fatigueBreaks: 0,
     bursts: [0, 0, 0, 0],
     released: 0,
     beastDamage: 0,
@@ -278,7 +281,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -506,7 +509,7 @@ const Frost = (() => {
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
-    /** @type {null|{mode:number,started:number,slow:boolean,finished?:number,downs:number,resets:number}} */
+    /** @type {null|{mode:number,started:number,slow:boolean,profile?:boolean,finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
@@ -1486,13 +1489,18 @@ const Frost = (() => {
       const turned = e.turned && e.opening > 0;
       const exposed = threat.punish(e, source);
       const pursuit = talismans.follow(this, e, source);
-      const raw =
+      const base =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
         (deflection > 0 ? 1.45 : behind ? 1.26 : 1) *
         (1 + (state?.power || 0) / 100) *
         (exposed ? (turned ? 1.82 : 1.32) : 1) *
         (1 + (pursuit?.bonus || 0) * 0.01);
       const pulse = seal < 0 ? lattice.strike(this, e, source, combo, stats.lattice?.channels) : null;
+      const aim = armor.frame(this, e, origin, source, stroke, pass, pulse?.id ?? -1);
+      // Breaking a clasp never grants its bonus on that same hit.
+      // Only the direct physical component profits, not any rune burst.
+      const gap = impulse > 0 && school === 0 ? armor.opening(e, aim, stats.m.expose) : 0;
+      const raw = base * (1 + gap * 0.01);
       const burst = pulse ? pulse.amount * arsenal.factor(stats, this.zone, e, pulse.id, "star") : 0;
       const multiplier = fleet.boon(this, 0) ? 1.3 : !this.leg && this.s.saga.aid ? 1.2 : 1;
       const damage = Math.round(
@@ -1576,7 +1584,11 @@ const Frost = (() => {
         state,
         pursuit?.pressure || 0,
         tuning?.beat ?? 1,
+        aim,
+        gap,
       );
+      if (gap) this.tally.gaps++;
+      if (contact.wear?.broken) this.tally.fatigueBreaks++;
       if (exposed) {
         if (turned) this.tally.returns++;
         this.tally.counters++;
@@ -1627,6 +1639,7 @@ const Frost = (() => {
         temper.reset(e);
         physics.clear(e);
         e.firstBreak = undefined;
+        e.fasteners = undefined;
         e.strain = 0;
         this.practice.downs++;
         this.emit("rearm", e);
@@ -1999,7 +2012,8 @@ const Frost = (() => {
       if (this.practice && this.practice.mode < 2) {
         e.knockX = e.knockZ = 0;
         impact.decay(e, dt);
-        e.angle = bearing(e, h);
+        // Keep the solo dummy facing its original bearing to practise flanks.
+        if (this.practice.mode !== 0) e.angle = bearing(e, h);
         return;
       }
       if (impact.step(this, e, dt, true)) return;

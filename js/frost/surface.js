@@ -261,7 +261,7 @@ FrostFX.surface = (() => {
     const data = actor.userData.hitSurface;
     if (data) data.spot = null;
     if (p.source === "direct" || (p.force < 0.438 && !p.lethal)) return q;
-    const joint = Art.plates.position(view, p);
+    const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
     const spot = find(
       actor,
