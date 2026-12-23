@@ -244,6 +244,34 @@ const files = [
     "return",
   ].map((n) => "assets/frost/" + n + ".png"),
 ];
+// Substitute each asset as the portable page is written. A global
+// replace per image copied hundreds of megabytes of text over and over.
+// Match paths on the small source template only. Base64 never contains
+// another template token or participates in a later substitution.
+function portable(file, source) {
+  const images = new Set(files.filter((f) => /\.(?:png|webp|mp3)$/.test(f)));
+  const pattern = /(?:\.\.\/)?(assets\/frost\/[A-Za-z0-9_./-]+\.(?:png|webp|mp3))/g;
+  if (
+    /<script src=|<link rel="stylesheet"|assets\/frost\//.test(
+      source.replace(pattern, (_, name) => (images.has(name) ? "" : name)),
+    )
+  )
+    throw Error("Unbundled game asset");
+  const out = fs.openSync(path.join(root, "dist", file), "w");
+  try {
+    let at = 0;
+    for (const m of source.matchAll(pattern)) {
+      const name = m[1];
+      const type = name.endsWith(".mp3") ? "audio/mpeg" : name.endsWith(".webp") ? "image/webp" : "image/png";
+      fs.writeFileSync(out, source.slice(at, m.index) + "data:" + type + ";base64,");
+      fs.writeFileSync(out, fs.readFileSync(path.join(root, name)).toString("base64"));
+      at = m.index + m[0].length;
+    }
+    fs.writeFileSync(out, source.slice(at));
+  } finally {
+    fs.closeSync(out);
+  }
+}
 function build() {
   const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
   const source = read("index.html");
@@ -271,14 +299,8 @@ function build() {
       /<script src="([^"]+)"><\/script>/g,
       (_, name) => "<script>" + read(name).replace(/<\/script/gi, "<\\/script") + "</script>",
     );
-  for (const image of files.filter((name) => /\.(png|webp|mp3)$/.test(name))) {
-    const type = image.endsWith(".mp3") ? "audio/mpeg" : image.endsWith(".webp") ? "image/webp" : "image/png";
-    const data = "data:" + type + ";base64," + fs.readFileSync(path.join(root, image)).toString("base64");
-    html = html.replaceAll("../" + image, data).replaceAll(image, data);
-  }
   html = html.replace("</body>", () => "<!-- " + read("vendor/three.LICENSE.txt") + " -->\n</body>");
-  if (/<script src=|<link rel="stylesheet"|assets\/frost\//.test(html)) throw Error("Unbundled game asset");
-  fs.writeFileSync(path.join(root, "dist/FrostHarbor.html"), html);
+  portable("FrostHarbor.html", html);
 
   // Only the separate, portable showcase carries a starting profile.
   const campaign = require("../tests/frost/campaign");
@@ -295,7 +317,7 @@ function build() {
     .replace("<title>烬誓 · 霜港", "<title>烬誓 · 霜港繁荣体验")
     .replace("<body>", () => "<body>\n    " + profile + late + harbor);
   if (!showcase.includes('id="showcaseProfile"')) throw Error("Showcase profile missing");
-  fs.writeFileSync(path.join(root, "dist/FrostHarbor-Showcase.html"), showcase);
+  portable("FrostHarbor-Showcase.html", showcase);
   console.log("Built dist/frost, dist/FrostHarbor.html and dist/FrostHarbor-Showcase.html");
 }
 if (require.main === module) build();
