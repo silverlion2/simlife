@@ -437,3 +437,7 @@ Test camera reversal, zero tangential or normal motion, inactive tools and two s
 ### Contact band
 
 Use sweep and balance unit tests for both boundaries and 2 mm misses at 24, 60 and 180 Hz, advancing and retreating targets, oversized foes, five detents, shake relief, unchanged health damage, shields and restart. The desktop balance journey checks previews and the armour journey checks a 2.12 m hit, the tally and its F3 readout.
+
+### Inlaid paving
+
+The rig suite renders one plane per arena through both material paths. Verify three distinct inlays, coverage of all mask channels, a single ground draw and disposal of the texture. Compare the tilted sword replay to a low side view. The eight outer bearings should look like metal bezels.

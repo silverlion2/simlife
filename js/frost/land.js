@@ -15,6 +15,8 @@ Object.assign(
         ? new T.MeshLambertMaterial({ map: Art.maps[1] })
         : new T.MeshStandardMaterial({ map: Art.maps[1], roughness: 0.78, metalness: 0.058 });
       m.defines = { BIOME: zone + 1 };
+      const mask = zone < 0 ? null : Art.intaglio.stamp(zone);
+      if (mask) m.addEventListener("dispose", () => mask.dispose());
       m.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader
           .replace(
@@ -67,6 +69,7 @@ Object.assign(
         normal = normalize(normal + vec3(-dFdx(relief),-dFdy(relief),0.)*1.13);
       `,
           );
+        if (mask) Art.intaglio.shaderSource(shader, mask);
       };
       const ground = new T.Mesh(new T.PlaneGeometry(zone === -1 ? 38 : 96, zone === -1 ? 42.4 : 96), m);
       ground.rotation.x = -pi / 2;

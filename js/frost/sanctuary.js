@@ -11,6 +11,39 @@ Object.assign(
       brass = alloy(0xb48a50),
       iron = alloy(0x373748),
       silver = alloy(0x7993ac);
+    // Recessed waymarks are part of the walkway. A circular brass
+    // setting reads as masonry even when seen from a grazing angle.
+    function waymark(f, angle, color) {
+      const stone = tile(4, 0x363848, 0.84);
+      const gem = new T.Color(color).multiplyScalar(0.45);
+      const at = (a, r, y) => {
+        const p = polar(8.53, angle, y);
+        p[0] += Math.sin(angle + a) * r;
+        p[2] += Math.cos(angle + a) * r;
+        return p;
+      };
+      const band = (m, a, b, l, r, y, high = y) =>
+        f.face(m, [at(a, l, y), at(a, r, high), at(b, r, high), at(b, l, y)]);
+      for (let i = 0; i < 24; i++) {
+        const a = (i * tau) / 24,
+          b = ((i + 1) * tau) / 24;
+        band(iron, a, b, 0.082, 0.502, 0.0197);
+        band(i % 3 === 0 ? iron : brass, a, b, 0.424, 0.465, 0.023, 0.0206);
+        band(stone, a, b, 0.201, 0.391, 0.022);
+        band(brass, a, b, 0.149, 0.178, 0.025, 0.023);
+        const paint = lit(gem.clone().multiplyScalar(i < 11 ? 0.79 : 1));
+        f.face(paint, [at(a, 0, 0.03), at(a, 0.107, 0.026), at(b, 0.107, 0.026)]);
+        if (i % 3 === 0) {
+          const w = i % 6 ? 0.327 : 0.393;
+          f.face(brass, [
+            at(a, 0.201, 0.027),
+            at(a - 0.13, 0.272, 0.026),
+            at(a, w, 0.024),
+            at(a + 0.13, 0.272, 0.026),
+          ]);
+        }
+      }
+    }
     function seal(f, zone) {
       const rand = random(854),
         color = [0x87efb1, 0xff9542, 0x7cd6ff][zone],
@@ -59,20 +92,7 @@ Object.assign(
       }
       for (let i = 0; i < 32; i++) {
         const a = (i * tau) / 32;
-        if (!(i % 4)) {
-          f.face(inlay, [
-            polar(7.77, a, 0.023),
-            polar(8.53, a - 0.057, 0.023),
-            polar(9.32, a, 0.023),
-            polar(8.53, a + 0.057, 0.023),
-          ]);
-          f.face(lit(color), [
-            polar(8.19, a, 0.025),
-            polar(8.53, a - 0.024, 0.025),
-            polar(8.86, a, 0.025),
-            polar(8.53, a + 0.024, 0.025),
-          ]);
-        }
+        if (!(i % 4)) waymark(f, a, color);
         for (const s of [-1, 1]) {
           const at = a + s * 0.062;
           f.face(inlay, [
@@ -83,104 +103,7 @@ Object.assign(
           ]);
         }
       }
-      if (zone === 0) {
-        for (const s of [-1, 1]) {
-          // Branching antlers of the forest sentinel.
-          f.face(inlay, [
-            [0, 0.017, -1.33],
-            [0.46 * s, 0.017, -0.35],
-            [0.55 * s, 0.017, 0.23],
-            [0, 0.017, 2.01],
-          ]);
-          f.face(lit(0x86db9f), [
-            [s * 0.13, 0.021, 0.267],
-            [s * 0.28, 0.021, 0.206],
-            [s * 0.55, 0.021, 0.016],
-            [s * 0.29, 0.021, 0.082],
-          ]);
-          f.face(dye, [
-            [s * 0.024, 0.023, 1.956],
-            [0, 0.023, -1.04],
-            [s * 0.054, 0.023, -0.8],
-          ]);
-          for (let i = 0; i < 4; i++) {
-            const a = s * (0.45 + i * 0.408),
-              b = s * (1 + i * 0.363);
-            f.face(inlay, [
-              [a, 0.017, 0.12],
-              [b, 0.017, -0.32 - i * 0.26],
-              [b + s * 0.23, 0.017, -1.29 - i * 0.21],
-            ]);
-            f.face(dye, [
-              [a, 0.019, 0.12],
-              [b + s * 0.26, 0.019, -1.29 - i * 0.21],
-              [b + s * 0.046, 0.019, -0.39 - i * 0.26],
-            ]);
-            f.face(inlay, [
-              [b, 0.017, -0.32 - i * 0.26],
-              [b + s * 0.51, 0.017, -0.18 - i * 0.28],
-              [a, 0.017, 0.12],
-            ]);
-          }
-        }
-      } else if (hot) {
-        for (let i = 0; i < 12; i++) {
-          const a = (i * tau) / 12;
-          f.face(iron, [
-            polar(1.83, a - 0.105, 0.019),
-            polar(2.91, a - 0.11, 0.019),
-            polar(2.91, a + 0.11, 0.019),
-            polar(1.83, a + 0.105, 0.019),
-          ]);
-          f.face(inlay, [
-            polar(1.89, a - 0.083, 0.021),
-            polar(2.82, a - 0.09, 0.021),
-            polar(2.82, a + 0.09, 0.021),
-            polar(1.89, a + 0.083, 0.021),
-          ]);
-          f.rock(iron, ...polar(2.55, a, 0.032), 0.181, 0.05, 0.181);
-          f.face(dye, [
-            polar(1.28, a, 0.027),
-            polar(1.47, a - 0.069, 0.027),
-            polar(1.58, a, 0.027),
-            polar(1.56, a + 0.034, 0.027),
-          ]);
-        }
-        band(f, inlay, 1.56, 2.1, 0.022, 48, 0.012);
-        band(f, dye, 1.57, 1.614, 0.025);
-        band(f, dye, 2.015, 2.048, 0.025, 84, 0.071);
-      } else {
-        for (let i = 0; i < 6; i++) {
-          const a = (i * tau) / 6;
-          f.face(dye, [
-            polar(0.13, a, 0.02),
-            polar(1.18, a - 0.039, 0.02),
-            polar(2.89, a, 0.02),
-            polar(1.18, a + 0.039, 0.02),
-          ]);
-          f.face(lit(0x73cceb), [
-            polar(0.36, a + 0.52, 0.023),
-            polar(0.75, a + 0.425, 0.023),
-            polar(1.146, a + 0.52, 0.023),
-            polar(0.75, a + 0.624, 0.023),
-          ]);
-          for (const d of [-1, 1]) {
-            f.face(inlay, [polar(0.19, a, 0.016), polar(2.95, a, 0.016), polar(1.16, a + 0.193 * d, 0.016)]);
-            for (const r of [1.57, 1.94]) {
-              f.face(inlay, [
-                polar(r - 0.17, a, 0.017),
-                polar(r + 0.69, a + 0.27 * d, 0.017),
-                polar(r + 0.18, a, 0.017),
-              ]);
-              f.face(dye, [
-                polar(r + 0.04, a, 0.018),
-                polar(r + 0.69, a + 0.27 * d, 0.018),
-                polar(r + 0.109, a, 0.018),
-              ]);
-            }
-          }
-        }
-      }
+      // The inner seal is recessed into the pavement material.
     }
     function brazier(f, x, z, h, zone) {
       const c = [0x58ffa6, 0xff6325, 0x75e3ff][zone];

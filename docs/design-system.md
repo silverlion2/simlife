@@ -124,3 +124,7 @@ Keep the copper photo controls. In practice only, give the timeline its own row,
 ### Melee interval
 
 Reserve one thin line in the desktop lock panel between health and clasp wear. Pair the moving diamond and interval tint with a written instruction in Chinese. Omit the strip beyond close range and while guarded. The matching workshop interval and F3 readout use metres to two decimals. Keep the drill and result counters compact.
+
+### Stone under the duel
+
+Keep the centre of the training circle low in contrast. Reveal the heraldic motif through recessed seams, patchy brass and a few enamel details. The outer waymarks are round with dark bezels so oblique angles do not turn them into floating rectangles.

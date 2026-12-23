@@ -513,3 +513,7 @@ The shoulder and inspection cameras share deterministic folded branch sprays att
 ### Grip and impact
 
 FrostArsenal.balance returns a centimetre-rounded band around the centre of percussion derived from the same mass, slider and pivot as weapon cadence. FrostSweep supplies the radial distance at the contact root and shifts the origin to preserve that relative pose at render time. The world counts an eligible physical edge only after occlusion and shield rejection. FrostImpact applies leverage before adding flat strain. FrostArmor scales the complete damped load before integer rounding and wear caps. Replays carry the centre distance, including the large-body offset that the HUD applies to both interval endpoints. No new persistent fight fields.
+
+### Inlaid paving
+
+Art.intaglio stamps a deterministic 6.24 m field for the current arena. A single linear mask provides joints, brushed metal and enamel beneath the same ground normals as the worn stone. The existing ground draw owns the texture and releases it on scene disposal. Only the outer rings and circular waymarks use geometry.

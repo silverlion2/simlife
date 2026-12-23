@@ -2059,6 +2059,64 @@ async function render() {
     }
   }
   checkWoodline();
+  function checkMosaic() {
+    const original = Art.software;
+    const lens = new T.OrthographicCamera(-3.22, 3.22, 3.22, -3.22, 0.1, 14);
+    lens.position.set(0, 5, 0);
+    lens.up.set(0, 0, -1);
+    lens.lookAt(0, 0, 0);
+    let count = 0;
+    const room = new T.Scene();
+    room.add(new T.HemisphereLight(0xfff2da, 0x92a6ad, 2.2));
+    try {
+      for (const cpu of [true, false]) {
+        Art.configure(cpu);
+        const ink = new Set();
+        for (const zone of [0, 1, 2]) {
+          const set = Art.terrain(zone);
+          const p = set.children.find((o) => o.renderOrder === 2);
+          const mat = p.material;
+          ensure(mat.defines.BIOME === zone + 1, "floor biome");
+          const compile = mat.onBeforeCompile;
+          let mask;
+          mat.onBeforeCompile = (s, renderer) => {
+            compile(s, renderer);
+            mask = s.uniforms.sealMap.value;
+            if (!cpu) ensure(s.fragmentShader.includes("roughnessFactor=mix("), "no brass on stone");
+          };
+          room.add(p);
+          gl.render(room, lens);
+          ensure(mask?.image?.width === 1024 && gl.info.render.calls === 1, "raised or missing seal");
+          const data = mask.image.getContext("2d").getImageData(0, 0, 1024, 1024).data;
+          let metal = 0,
+            grooves = 0,
+            jewels = 0;
+          for (let i = 0; i < data.length; i += 44) {
+            if (data[i] > 128) grooves++;
+            if (data[i + 1] > 90) metal++;
+            if (data[i + 2] > 90) jewels++;
+          }
+          ensure(
+            grooves > 1000 && metal > 800 && metal < 17000 && jewels > 48,
+            "seal channel coverage " + [zone, grooves, metal, jewels],
+          );
+          ink.add(metal);
+          let released = 0;
+          mask.addEventListener("dispose", () => released++);
+          room.remove(p);
+          set.add(p);
+          Art.release(set);
+          ensure(released === 1, "undisposed mosaic");
+          count++;
+        }
+        ensure(ink.size === 3, "missing arena design");
+      }
+    } finally {
+      Art.configure(original);
+    }
+    totals.mosaics = count;
+  }
+  checkMosaic();
   function testRewind(id) {
     let view;
     const g = new Frost.World(

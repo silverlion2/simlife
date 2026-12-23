@@ -133,6 +133,7 @@ const files = [
     "traffic",
     "patrol",
     "land",
+    "intaglio",
     "sanctuary",
     "warrior",
     "deepfolk",
