@@ -673,6 +673,7 @@ Art.panoply = (() => {
       const gasp = warm * 0.843 + attack * 0.638;
       const side = pain?.hit.side || 0;
       const idle = icy ? 0 : 0.022 * (1 + sin(time * 2.421 + p.zone));
+      const gaze = icy ? 0 : (u.squad?.gaze || 0) * (1 - dead) * (1 - shock);
       const slack = icy ? 0.067 : sat((u.staggered || 0) * 3) * 0.451;
       gate.rotation.x =
         (grove ? 0.417 : forge ? 0.231 : 0.29) * sat(knock + idle + gasp + slack + 0.687 * dead);
@@ -689,7 +690,8 @@ Art.panoply = (() => {
         eye.scale.y = 0.039 + h * (0.963 + 0.301 * warm + 0.148 * attack);
         eye.scale.x = 0.219 + h * (0.781 + 0.153 * warm);
         eye.position.y = y + 0.004 - 0.007 * blink;
-        eye.position.x = d * width + 0.009 * knock * side - 0.005 * d * warm;
+        eye.position.x = d * width + 0.009 * knock * side - 0.005 * d * warm + 0.0113 * gaze;
+        eye.rotation.y = d * 0.153 + 0.258 * gaze;
         eye.position.z = z + 0.028 - 0.046 * dead;
       }
     });

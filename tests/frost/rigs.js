@@ -3030,6 +3030,77 @@ async function render() {
     };
   }
   shieldGrip();
+  function turns() {
+    const sample = new T.Vector3();
+    let slip = 0,
+      base = 0,
+      pose = 0,
+      steps = 0,
+      glance = 0,
+      together = 0,
+      most = 0;
+    for (let zone = 0; zone < 3; zone++)
+      for (const kind of [0, 1])
+        for (const side of [1, -1]) {
+          const elite = kind === 0 && side === -1 ? 1 : 0;
+          const actor = Art.contours.actor(() => Art.warrior(kind, zone, [], false, null, { elite }));
+          const { footsteps: gait, hitSurface, pose: resolve } = actor.userData;
+          let face;
+          actor.traverse((o) => {
+            if (o.userData.expression) face = o.userData.expression;
+          });
+          const { iris } = face;
+          const boots = gait.soles.map(({ leg }) =>
+            hitSurface.parts.filter(({ joint }) => {
+              for (let j = joint; j; j = j.parent) if (j === leg.ankle) return true;
+              return false;
+            }),
+          );
+          const s = Frost.initial(1);
+          s.wins = [3, 3, 3];
+          const g = new Frost.World(
+            s,
+            () => {},
+            () => 0.5,
+          );
+          g.enter(zone, 1);
+          g.intro = 0;
+          Object.assign(g.h, { x: 0, z: 0 });
+          const e = g.enemies[kind];
+          g.enemies = [e];
+          Object.assign(e, { elite, x: 0, z: 1.347, angle: side * 0.002, cool: 7 });
+          scene.add(actor);
+          const start = iris[0].position.x;
+          for (let n = 0; n <= 60; n++) {
+            if (n) FrostFormation.arrange(g, 1 / 48);
+            resolve(e, n / 48);
+            actor.updateMatrixWorld(true);
+            let planted = 0;
+            for (let i = 0; i < 2; i++) {
+              const f = gait.state.feet[i];
+              const y = Art.motion.support(boots[i]) / actor.scale.y;
+              base = Math.max(base, Math.abs(y - f.clearance - 0.011));
+              if (!f.locked) continue;
+              planted++;
+              gait.soles[i].leg.ankle.getWorldPosition(sample);
+              slip = Math.max(slip, Math.hypot(sample.x - f.stampX, sample.z - f.stampZ));
+            }
+            if (!planted) together++;
+            if (n === 10 && (iris[0].position.x - start) * side > 0.006) glance++;
+            most = Math.max(most, Math.abs(iris[0].position.x - start));
+            pose++;
+          }
+          steps += gait.state.steps;
+          Art.release(actor);
+        }
+    ensure(slip < 0.002 && base < 0.001 && !together, "pivot foot slid or lifted " + [slip, base, together]);
+    ensure(
+      steps >= 52 && steps < 100 && glance === 12 && most < 0.012,
+      "eyes or footwork lost " + [steps, glance, most],
+    );
+    totals.pivot = { pose, steps, base, slip, glance, together, most };
+  }
+  turns();
   gl.dispose();
   return { frames, totals };
 }

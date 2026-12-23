@@ -18,6 +18,10 @@ const FrostFootwork = (() => {
       t: -Infinity,
       walk: 0,
       phase: 0,
+      bearing: 0,
+      hip: 0,
+      swivel: null,
+      carry: 0,
       run: 0,
       step: 0,
       drop: 0,
@@ -138,6 +142,71 @@ const FrostFootwork = (() => {
       if (!near || weightShift || reset) lock(f, u.x, u.z, s, c, scale, u.angle);
     } else f.locked = false;
   }
+  // A planted sentry changes feet during a turn. Its support shoe stays at
+  // a fixed world position. Advancing the other shoe slightly beyond the
+  // hips gives the body room to turn over it on the following step.
+  function swivel(g, u, s, c, scale, dt) {
+    const a = u.angle;
+    const omega = wrap(a - g.bearing) / dt;
+    let p = g.swivel;
+    if (!p) {
+      if (abs(omega) < 0.317 || g.feet.some((f) => !f.locked || !f.down)) return false;
+      const i = omega > 0 ? 0 : 1;
+      const offset = (j) => wrap(a + g.feet[j].d * 0.137 - g.feet[j].heading);
+      const first = offset(i) * Math.sign(omega),
+        other = offset(1 - i) * Math.sign(omega);
+      const j = other > first + 0.006 ? 1 - i : i;
+      if (max(first, other) < 0.126) return false;
+      const f = g.feet[j];
+      const span = cap(0.521 / min(5.05, abs(omega) + 1.251), 0.1, 0.148);
+      const duration = dt >= 0.067 ? max(0.106, min(0.158, 0.569 / abs(omega))) : span;
+      p = g.swivel = { index: j, age: g.carry, duration, x: f.stampX, z: f.stampZ, heading: f.heading };
+    }
+    const f = g.feet[p.index],
+      base = g.feet[1 - p.index];
+    const bx = (base.stampX - u.x) / scale,
+      bz = (base.stampZ - u.z) / scale;
+    const x = bx * c - bz * s,
+      z = bz * c + bx * s;
+    if (
+      !base.locked ||
+      x * base.d < 0.062 ||
+      hypot(x - 0.214 * base.d, z) > 0.45 ||
+      abs(wrap(base.heading - a)) > 1.2
+    )
+      return false;
+    base.x = x;
+    base.z = z;
+    base.turn = wrap(base.heading - a);
+    base.pitch = base.clearance = 0;
+    const t = cap((p.age += dt) / p.duration),
+      w = smooth(t);
+    const reach = cap(omega * p.duration * (1.514 - t), -0.825, 0.825);
+    const angle = a + reach;
+    const fs = sin(angle),
+      fc = cos(angle);
+    const tx = u.x + f.d * scale * (0.237 * fc - 0.089 * fs);
+    const tz = u.z + f.d * scale * (-0.237 * fs - 0.089 * fc);
+    const dx = (p.x + (tx - p.x) * w - u.x) / scale;
+    const dz = (p.z + (tz - p.z) * w - u.z) / scale;
+    const lift = sin(t * PI);
+    f.x = cap((dx * c - dz * s) * f.d, 0.105, 0.423) * f.d;
+    f.z = dz * c + dx * s;
+    f.turn = wrap(p.heading + wrap(angle + f.d * 0.137 - p.heading) * w - a);
+    f.pitch = 0.106 * lift * cos(t * PI);
+    f.clearance = 0.077 * lift;
+    f.down = f.locked = t >= 1;
+    f.air = f.down ? 0 : p.age;
+    if (f.down) {
+      lock(f, u.x, u.z, s, c, scale, a);
+      touchdown(g, f, "plant", 0.472);
+      g.carry = max(0, p.age - p.duration);
+      g.swivel = null;
+    }
+    g.drop += 0.018 * lift;
+    g.hip += base.d * 0.031 * lift;
+    return true;
+  }
   function leap(g, f, u, dt, lead) {
     const k = cap(1 - u.dash / 0.18),
       bulk = sin(PI * k);
@@ -245,7 +314,26 @@ const FrostFootwork = (() => {
     if (g.run < 0.001) g.run = 0;
     g.step = -sin(tau * (0.5 * duty - old)) * g.run;
     g.drop = g.run * (0.043 + power * 0.067 + (0.019 + 0.046 * power) * cos(2 * tau * (old - duty * 0.5)));
+    g.hip = 0;
+    const turning = !!(
+      u.squad &&
+      !u.wind &&
+      !moving &&
+      !dash &&
+      !slip &&
+      !(u.stun > 0 || u.swing > 0 || u.reaction || u.buckler?.lift > 0) &&
+      dt > 0 &&
+      dt < 0.134 &&
+      motion < 0.29 &&
+      swivel(g, u, s, c, scale, dt)
+    );
+    g.bearing = angle;
+    if (!turning) {
+      g.swivel = null;
+      g.carry = 0;
+    }
     for (const f of g.feet) {
+      if (turning) continue;
       if (dash) {
         leap(g, f, u, dt, u.combo === 1 ? 1 : -1);
         f.recover = true;

@@ -84,6 +84,7 @@ const files = [
     "physics",
     "threat",
     "bulwark",
+    "formation",
     "fabric",
     "footwork",
     "foley",

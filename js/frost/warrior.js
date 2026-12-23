@@ -2301,7 +2301,8 @@ Art.warrior = (() => {
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
       actor.rotation.y = unit.angle;
-      body.position.x = body.position.z = 0;
+      body.position.x = gait?.hip || 0;
+      body.position.z = 0;
       if (actor.userData.resting) {
         body.rotation.set(0, 0, 0);
         shade.rotation.z = 0;
@@ -2376,6 +2377,19 @@ Art.warrior = (() => {
               (returnCut ? 1.146 : heavy ? 0.581 : 0) * windup,
           );
         }
+      }
+      if (!hero && !studio && !unit.fall && unit.squad) {
+        const { yaw, gaze } = unit.squad;
+        // The open hand and breastplate follow the eyes. Keep the
+        // attacking grip independent of this pre-rotation.
+        const free = unit.wind || unit.swing > 0 || unit.buckler?.lift > 0 ? 0 : 1;
+        upper.rotation.y += free * (0.178 * yaw + 0.161 * gaze);
+        upper.rotation.z -= free * 0.061 * yaw;
+        head.rotation.y += gaze * (1 - 0.173 * free);
+        head.rotation.x += 0.052 * Math.abs(gaze);
+        head.rotation.z += 0.074 * yaw * free;
+        arms[0].upper.rotation.z -= 0.088 * yaw * free;
+        arms[1].upper.rotation.z -= 0.061 * yaw * free;
       }
       const crossing = hero && unit.cut?.crossing;
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);

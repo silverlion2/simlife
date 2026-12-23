@@ -31,6 +31,7 @@ const Frost = (() => {
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -203,6 +204,7 @@ const Frost = (() => {
     blockedByShield: 0,
     shieldsBroken: 0,
     flanks: 0,
+    ambushes: 0,
     slips: 0,
     returns: 0,
     counters: 0,
@@ -266,7 +268,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1447,6 +1449,7 @@ const Frost = (() => {
         return;
       const deflection = e.buckler ? bulwark.receive(this, e, source, origin, stroke, pass, impulse) : 0;
       if (deflection < 0) return true;
+      const behind = formation.exploit(this, e, origin, source, deflection);
       const seal = heritage.sourceIndex(source);
       const school = seal >= 0 ? seal % 4 : source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
@@ -1457,7 +1460,7 @@ const Frost = (() => {
       const pursuit = talismans.follow(this, e, source);
       const raw =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
-        (deflection > 0 ? 1.45 : 1) *
+        (deflection > 0 ? 1.45 : behind ? 1.26 : 1) *
         (1 + (state?.power || 0) / 100) *
         (exposed ? (turned ? 1.82 : 1.32) : 1) *
         (1 + (pursuit?.bonus || 0) * 0.01);
@@ -1530,7 +1533,9 @@ const Frost = (() => {
         n,
         crit,
         school,
-        strain * (exposed ? (turned ? 2.15 : 1.611) : 1) * (pursuit && !pursuit.pressure ? 2 : 1) +
+        strain *
+          (exposed ? (turned ? 2.15 : 1.611) : behind ? 1.38 : 1) *
+          (pursuit && !pursuit.pressure ? 2 : 1) +
           (pulse?.id === 0 ? 2.4 : 0),
         stroke,
         pulse?.id ?? -1,
@@ -1959,6 +1964,10 @@ const Frost = (() => {
       if (this.trail && trails.channel(this, e, dt)) return;
       if (e.stun > 0 || this.intro > 0) return;
       if (this.trail) trails.ability(this, e, dt);
+      if (e.squad) {
+        if (formation.walk(this, e, dt)) impact.prepare(this, e);
+        return;
+      }
       const d = distance(h, e),
         boss = e.kind === 2;
       e.angle = bearing(e, h);
@@ -2179,6 +2188,7 @@ const Frost = (() => {
       }
       physics.advance(this, dt);
       fleet.current(this, dt);
+      formation.arrange(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
       physics.settle(this, dt);
       this.shots = this.shots.filter((p) => {

@@ -333,9 +333,17 @@ FrostFX.contact = (() => {
     }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return FrostFX.hostile.finish(view, p);
-    if (type === "flank") {
+    if (type === "flank" || type === "blindside") {
       if (view.pc?.numbers !== 2)
-        view.text.push({ x: p.x, z: p.z, t: 0, side: -14, s: "绕袭 +45%", c: "#fdf3ad", title: true });
+        view.text.push({
+          x: p.x,
+          z: p.z,
+          t: 0,
+          side: -14,
+          s: type === "flank" ? "绕袭 +45%" : "背袭 +26%",
+          c: "#fdf3ad",
+          title: true,
+        });
       return;
     }
     if (type === "shieldHit") {

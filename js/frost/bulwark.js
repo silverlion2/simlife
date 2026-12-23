@@ -103,8 +103,15 @@ const FrostBulwark = (() => {
     const d = hypot(x, z);
     const bearing = atan2(x, z);
     if (g.intro > 0) return false;
-    if (!a.hold && !a.wait && e.swing <= 0 && (d < 4.549 || a.lesson) && d > 0.649) {
-      e.angle = bearing;
+    if (
+      !a.hold &&
+      !a.wait &&
+      e.swing <= 0 &&
+      (d < 4.549 || a.lesson) &&
+      d > 0.649 &&
+      (!e.squad || cos(bearing - e.angle) > 0.985)
+    ) {
+      if (!e.squad) e.angle = bearing;
       a.hold = a.lesson ? 1 : 1.014;
       a.age = 0;
       a.twist = a.back = 0;
@@ -117,10 +124,12 @@ const FrostBulwark = (() => {
         a.hold = max(0, a.hold - dt);
         if (!a.hold) lower(a, 3.41);
       }
-      if (!a.lesson && d > 1.371) {
+      if (!a.lesson && d > 1.371 && cos(bearing - e.angle) > 0.295) {
         const delta = min(dt * (a.zone === 1 ? 1.426 : 1.783), d - 1.371);
+        const ox = e.x,
+          oz = e.z;
         g.moveBy(e, delta * sin(e.angle), delta * cos(e.angle));
-        e.walk += delta * 4.673;
+        e.walk += hypot(e.x - ox, e.z - oz) * 4.673;
       }
       e.cool = max(0, e.cool - dt);
       return true;

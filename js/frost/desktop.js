@@ -188,6 +188,7 @@ const FrostPC = (() => {
     const ice = FrostConditions.ice(t);
     const readyToBind = threat?.move && FrostFencing.intercept(g) === t;
     const cover = FrostBulwark.ready(t) ? FrostBulwark.styles[t.buckler.zone] : null;
+    const behind = t.squad && FrostFormation.behind(t, g.h) && FrostFencing.weapon(g.s) !== 4;
     const detail = cover
       ? cover.name + " " + t.buckler.hp + "/" + cover.hp + " · 弱" + cover.weak
       : t.buckler?.hp === 0 && t.opening > 0
@@ -226,13 +227,19 @@ const FrostPC = (() => {
                                       " 秒"
                                     : t.opening > 0
                                       ? "空门 +32%　" + t.opening.toFixed(2) + " 秒"
-                                      : t.mark > 0
-                                        ? "雷印　" + t.mark.toFixed(1) + " 秒"
-                                        : t.scorch
-                                          ? "灼烧中"
-                                          : armor
-                                            ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
-                                            : "打碎钟摆";
+                                      : behind
+                                        ? "背袭 +26%　按 " + hot(p, 0)
+                                        : t.squad?.blocked
+                                          ? "同伴遮挡 · 横移中"
+                                          : t.squad?.file
+                                            ? "正在包抄"
+                                            : t.mark > 0
+                                              ? "雷印　" + t.mark.toFixed(1) + " 秒"
+                                              : t.scorch
+                                                ? "灼烧中"
+                                                : armor
+                                                  ? "韧性伤害　" + Math.round(t.strain || 0) + " / " + armor
+                                                  : "打碎钟摆";
     const damaged = t.dents ? "　·　碎甲 " + t.dents + "/3" : "";
     const T = FrostTechniques,
       id = FrostFencing.weapon(g.s);
