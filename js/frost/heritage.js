@@ -2,6 +2,7 @@
 // A soul travels with one physical item. The three selected sockets belong
 // to the knight so a loadout can choose which of its seals answer in battle.
 const FrostHeritage = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const roles = ["武锋", "守誓", "奇术"];
   const ores = [
@@ -549,7 +550,7 @@ const FrostHeritage = (() => {
       for (const e of g.enemies) {
         if (!live(e) || dist(v, e) > v.r || !B.line(g, v, e)) continue;
         if (id === 6 && Math.cos(Math.atan2(e.x - v.x, e.z - v.z) - v.yaw) < 0.11) continue;
-        if (id === 2 && e.kind !== 2 && !e.anchor) e.stun = Math.max(e.stun || 0, 1);
+        if (id === 2 && e.kind !== 2 && !e.anchor) conditions.freeze(e, 1);
         g.hit(e, v.power, tag(id), v, id === 6 ? 1.36 : 0.385);
         hit = true;
       }

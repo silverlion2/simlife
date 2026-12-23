@@ -3,6 +3,7 @@
 // cutting edge crosses the centre line. The renderer also samples between
 // frames, so a slow PC still sees the entire motion of the blade.
 const FrostMelee = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const feet = typeof module !== "undefined" ? require("./footwork") : FrostFootwork;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
@@ -140,7 +141,7 @@ const FrostMelee = (() => {
     );
     if (second) return;
     if (execute) g.heal(Math.ceil(stat.hp * 0.02));
-    if (e.stun > 0 && g.canShatter) {
+    if (conditions.ice(e) > 0 && g.canShatter) {
       g.canShatter = false;
       g.triggerSigil(2, e);
     }

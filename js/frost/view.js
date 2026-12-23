@@ -1823,13 +1823,14 @@ const FrostView = (() => {
         FrostFX.starlight.track(actor, e, g, this.t);
         // The simulation also shortens frost on bosses and may cancel it on
         // death. Never let a cosmetic timer outlive the actual control effect.
-        if (e.stun > 0 && !(e.staggered > 0)) {
+        const icy = FrostConditions.ice(e);
+        if (icy > 0) {
           if (!rig.binding) {
             rig.binding = FrostFX.binding();
             rig.arrival = this.t;
             actor.add(rig.binding);
           }
-          rig.binding.scale.y = Frost.clamp(Math.min((this.t - rig.arrival) * 8, e.stun * 6), 0.05, 1);
+          rig.binding.scale.y = Frost.clamp(Math.min((this.t - rig.arrival) * 8, icy * 6), 0.05, 1);
         } else if (rig.binding) {
           release(rig.binding);
           rig.binding = null;
@@ -2373,7 +2374,7 @@ const FrostView = (() => {
         const w = this.w < 650 ? 34 : 46;
         c.fillStyle = "#130e10";
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
-        c.fillStyle = e.stun > 0 ? "#83e7ff" : "#df4731";
+        c.fillStyle = FrostConditions.ice(e) > 0 ? "#83e7ff" : e.stun > 0 ? "#f4b856" : "#df4731";
         c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
         if (e.star) FrostFX.starlight.badge(c, x + w / 2 + 19, y + 2, e, g.time);
         if (!e.anchor && (e.strain || e.breach > 0)) {

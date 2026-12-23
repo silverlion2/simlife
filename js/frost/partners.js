@@ -2,6 +2,7 @@
 // Bonded creatures share the player clock and floor. The player is the
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const T = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
   const tags = ["beastClaw", "beastFire", "beastFrost", "beastShell"];
@@ -220,7 +221,7 @@ const FrostPartners = (() => {
   function strike(g, p, e, origin, force = 1) {
     if (!living(e) || !clear(g, origin, e)) return;
     if (p.id === 2 && !e.anchor && e.kind !== 2) {
-      e.stun = Math.max(e.stun || 0, p.stats.stun * (e.elite ? 0.61 : 1));
+      conditions.freeze(e, p.stats.stun * (e.elite ? 0.61 : 1));
     }
     g.hit(e, g.attributes.attack * p.stats.force, tags[p.id], origin, force);
   }

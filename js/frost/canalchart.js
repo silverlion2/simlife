@@ -539,11 +539,13 @@ const FrostCanalChart = (() => {
         region: H.names[boss.hollow],
         info: order
           ? H.titles[order.id] + "  ·  " + warnings[order.id]
-          : boss.stun > 0
-            ? "失衡　·　趁机追击"
-            : boss.phase
-              ? "狂暴　·　小心连招"
-              : "深庭　·　第 " + d.rank + " 阶",
+          : FrostConditions.ice(boss) > 0
+            ? "冻结　·　趁机追击"
+            : boss.stun > 0
+              ? "失衡　·　趁机追击"
+              : boss.phase
+                ? "狂暴　·　小心连招"
+                : "深庭　·　第 " + d.rank + " 阶",
       };
     const q = d.stations[d.map.owners[C.index(g.h.x, g.h.z)]];
     const p = q && q.room.known ? name(q) + "　·　" : "";

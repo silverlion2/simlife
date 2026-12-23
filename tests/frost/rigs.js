@@ -911,6 +911,27 @@ async function render() {
       Art.contours.actor(() => Art.hollow(i)),
       "guard " + i,
     );
+  function checkGaits() {
+    for (let i = 0; i < 9; i++) {
+      const make = () => (i < 3 ? Art.creature(i + 1) : Art.hollow(i - 3));
+      const walking = make(),
+        idle = make(),
+        u = { ...unit, kind: i >= 6 ? 2 : 0 };
+      for (let j = 0; j < 9; j++) {
+        walking.userData.pose({ ...u, walk: j * 0.56, stun: -0.03 }, 0.043 * j);
+        idle.userData.pose({ ...u, walk: 0, stun: 0 }, 0.043 * j);
+      }
+      const x = walking.userData.hitSurface.geom.attributes.position.array;
+      const y = idle.userData.hitSurface.geom.attributes.position.array;
+      let changed = 0;
+      for (let j = 0; j < x.length; j++) if (Math.abs(x[j] - y[j]) > 0.02) changed++;
+      ensure(changed > x.length * 0.09, "gait disabled after control expired " + i);
+      Art.release(walking);
+      Art.release(idle);
+    }
+    totals.gaits = 9;
+  }
+  checkGaits();
   function testDrape() {
     const hit = strike(1, 1.46).hit;
     for (const id of [0, 1, 2, 3, 4, 5]) {

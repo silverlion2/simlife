@@ -254,3 +254,8 @@
 - `tests/frost/fencing.test.js` exercises both bearings across the angle wrap for all seven weapons, verifies the appearance and equipment stay intact, and checks that a reflected missile does not hit or stun the shooter behind the drill wall.
 - In `tests/frost/rigs.js`, the shield, two blades or pole must own the struck face. Exercise 630 contact combinations of weapon, attacker, angle, range and elite status. Reject a gap of 18 mm or more. Check for recoil, release, stable double posing, audio direction and missing windups.
 - In the guard course, try Shift just before a hit and then again early enough to get a glancing block. Rotate F3 to inspect the joint. A counter should have one bright contact and a quieter response on the attacker.
+
+### Crowd control
+
+- `tests/frost/conditions.test.js` checks overlapping physical and elemental windows, guardian limits, expired timers, gear multipliers, practice respawn and ranged and melee shattering. Compare moving and idle skeletons for the three beasts and all six underport guards in `tests/frost/rigs.js`.
+- In a live drill, a perfect guard should interrupt but should not apply frost. Follow with Q and verify the name and duration shown on the pinned target. Check a partial thaw under a longer physical lockout.

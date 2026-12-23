@@ -2,6 +2,7 @@
 // A rescue belongs to one distressed sailing. The combat state, attacks,
 // body parts and the three recovered crates only exist during that dive.
 const FrostWreck = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const V = typeof module !== "undefined" ? require("./convoy") : FrostConvoy;
   const zone = 6;
   const slots = [
@@ -222,7 +223,7 @@ const FrostWreck = (() => {
   function hit(g, e, k) {
     // Frost slows an armored limb without indefinitely suspending a
     // telegraph. A posture break actually interrupts the spell.
-    if (e.deep >= 2) e.stun = Math.min(e.stun, e.deep === 4 ? 0.159 : 0.327);
+    if (e.deep >= 2) conditions.cap(e, e.deep === 4 ? 0.159 : 0.327);
     if (k.broken || e.hp <= 0) stop(g, e);
     if (k.broken && g.wreck.rank >= 8 && e.deep >= 2) {
       // The stunned limb drops its weapon. A delayed echo ripples out of

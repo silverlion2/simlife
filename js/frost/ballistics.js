@@ -3,6 +3,7 @@
 // set so even point-blank fan shots cannot multiply a single-target hit.
 // Flight and gravity wells live only for the current encounter.
 const FrostBallistics = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bow = 3,
     staff = 4;
@@ -179,7 +180,7 @@ const FrostBallistics = (() => {
     if (basicHit) {
       g.h.mp = Math.min(100, g.h.mp + 6 + g.attributes.m.drain);
       if (execute) g.heal(Math.ceil(g.attributes.hp * 0.02));
-      if (e.stun > 0 && g.canShatter) {
+      if (conditions.ice(e) > 0 && g.canShatter) {
         g.canShatter = false;
         g.triggerSigil(2, e);
       }

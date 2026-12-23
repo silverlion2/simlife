@@ -713,7 +713,7 @@ Art.founder = (() => {
       const dt = cap(t - prev, 0, 0.137);
       prev = t;
       const step = u.walk || 0,
-        jog = step !== last && step > 0 && !u.stun && !u.order && !u.rush && !u.fall;
+        jog = step !== last && step > 0 && !(u.stun > 0) && !u.order && !u.rush && !u.fall;
       last = step;
       speed += ((jog ? 1 : 0) - speed) * (1 - Math.exp(-14.862 * dt));
       const { along, side, twist, k, collapse, fall, sink } = Art.motion.sample(actor, u, 2.174);
@@ -735,7 +735,8 @@ Art.founder = (() => {
         roll = sin(cycle) * walk;
       const recoil = burst * (id === 6 ? 1 : 0.177);
       pressure += (pulse * 0.89 + jet + 0.33 * drive + burst * 0.246 - pressure) * (1 - Math.exp(-dt * 11.8));
-      rpm += dt * (0.682 + 1.327 * power + 9.163 * pressure + 3.13 * burst) * active * (u.stun ? 0.014 : 1);
+      rpm +=
+        dt * (0.682 + 1.327 * power + 9.163 * pressure + 3.13 * burst) * active * (u.stun > 0 ? 0.014 : 1);
       actor.position.set(u.x, 0, u.z);
       actor.rotation.y = u.angle || 0;
       // Four feet support the engine on the diagonals. Roll shifts to

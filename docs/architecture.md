@@ -320,3 +320,7 @@ Build bows and staves from the live right and left arm assemblies. Align the arr
 - `FrostFencing` snapshots the bearing, free distance and mass of one incoming hit. It exposes a read-only anticipation query. The defensive arc, timers, attacker stun and line of sight remain in the simulation. No part of the rendering path calls a damage action.
 - The renderer selects triangles from the raised shield, shaft or two crossing blades. The receiver's inverse kinematics keep grip depth and arm lengths fixed. `Art.bindSteel` samples supporting points of the attacking rigid tool and chooses a feasible shoulder, elbow and wrist pose in the attacker frame. The weapon has a short approach and two recovery curves. Only the current actor holds the animation state. Missiles use the same point via a weak lookup. No world or actor references are serialized.
 - The impact transient, shield vibration and hand response all use the bearing at impact. The first rendered pose shows the stop even when more than one simulation tick completed. The global feedback setting still controls hit stop and camera motion.
+
+### Crowd control
+
+`FrostConditions` maintains an inclusive AI lockout plus a bounded cold timer. Frame decay clamps both to zero. The effective icy interval never outlives the lockout. Dungeon controls, the command ship and the sea gates cap this same window. No transient control timers enter the port save. Weapon math and the shatter mark read the effective cold window. Rig gait predicates handle an expired timer, including a negative legacy value.

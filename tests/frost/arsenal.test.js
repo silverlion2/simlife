@@ -267,7 +267,11 @@ test("all resistances and rates have explicit caps, set transitions and elements
       A.factor(stat, 1, { hp: 60, max: 80, kind: 0 }, 1, "meteor"),
   );
   const baseline = A.factor(stat, 1, { hp: 60, max: 80, kind: 2 }, 2, "frost");
-  assert.equal(A.factor(stat, 1, { hp: 60, max: 80, kind: 2, stun: 1 }, 2, "frost"), baseline * 1.4);
+  assert.equal(A.factor(stat, 1, { hp: 60, max: 80, kind: 2, stun: 1 }, 2, "frost"), baseline);
+  assert.equal(
+    A.factor(stat, 1, { hp: 60, max: 80, kind: 2, stun: 1, iceTime: 1 }, 2, "frost"),
+    baseline * 1.4,
+  );
   assert(stat.crit <= 0.8 && stat.haste <= 1.85 && stat.cooldown >= 0.45 - 1e-10);
   assert(stat.block <= 0.5 && stat.leech <= 0.16 && stat.resistances.every((x) => x <= 75));
   assert.deepEqual(reload(g.s), g.s);

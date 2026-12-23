@@ -161,7 +161,7 @@ Art.deepfolk = (() => {
     const left = l.thigh.position.x;
     let x = d * 0.088,
       z = run * foot * 1.027 + (1 - run) * (0.048 - d * 0.126) - d * thrust;
-    if (!support || run < 0.49 || unit.fall || unit.stun || unit.flex || unit.order) {
+    if (!support || run < 0.49 || unit.fall || unit.stun > 0 || unit.flex || unit.order) {
       l.stamp = null;
     } else {
       const sn = sin(yaw),
@@ -298,7 +298,7 @@ Art.deepfolk = (() => {
       now = t;
       const step = u.walk || 0;
       const use = command(u) || idle;
-      const stride = step > 0 && last !== step && !u.fall && !u.order && !u.rush && !u.stun;
+      const stride = step > 0 && last !== step && !u.fall && !u.order && !u.rush && !(u.stun > 0);
       last = step;
       speed += ((stride ? 1 : 0) - speed) * (1 - Math.exp(-dt * 23.18));
       if (u.fall) speed = 0;

@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const trails = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
@@ -227,7 +228,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1355,7 +1356,7 @@ const Frost = (() => {
                   : 0)
           )
             continue;
-          if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
+          if (i === 1) conditions.freeze(e, (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze);
           this.hit(
             e,
             dmg * (i === 1 ? 1.65 : 3.9),
@@ -1417,7 +1418,7 @@ const Frost = (() => {
         this.tally.bursts[pulse.id]++;
         this.tally.dealt[pulse.id] += extra;
         this.tally.released += extra;
-        if (!e.shield && pulse.id === 2 && e.kind !== 2) e.stun = Math.max(e.stun || 0, 0.8);
+        if (!e.shield && pulse.id === 2 && e.kind !== 2) conditions.freeze(e, 0.8);
       } else if (source === "starFire" || source === "starArc") this.tally.released += dealt;
       this.tally.peak = Math.max(this.tally.peak, n);
       if (crit) this.tally.crits++;
@@ -1474,7 +1475,8 @@ const Frost = (() => {
       // practice target before any follow-up hit can use the old breach.
       if (this.practice && e.hp <= 0) {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
-        e.dents = e.breach = 0;
+        e.dents = e.breach = e.staggered = 0;
+        conditions.cap(e, 0);
         physics.clear(e);
         e.firstBreak = undefined;
         e.strain = 0;
@@ -1839,7 +1841,7 @@ const Frost = (() => {
     }
     ai(e, dt) {
       const h = this.h;
-      e.stun -= dt;
+      conditions.step(e, dt);
       e.flash -= dt;
       e.swing -= dt;
       if (this.practice && this.practice.mode < 2) {

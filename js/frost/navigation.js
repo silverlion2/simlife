@@ -366,7 +366,13 @@ const FrostMap = (() => {
         x,
         y,
         foe.kind === 2 ? 12 : 7,
-        foe.stun > 0 ? "#91e8ff" : foe.kind === 1 ? "#ff987a" : "#f24938",
+        FrostConditions.ice(foe) > 0
+          ? "#91e8ff"
+          : foe.stun > 0
+            ? "#f4b856"
+            : foe.kind === 1
+              ? "#ff987a"
+              : "#f24938",
         "#481613",
         2,
       );

@@ -475,7 +475,7 @@ Art.grub = (() => {
       const dt = cap(t - before, 0, 0.118);
       before = t;
       const step = u.walk || 0,
-        walk = step && step !== prev && !u.stun && !u.fall && !u.order && !u.rush;
+        walk = step && step !== prev && !(u.stun > 0) && !u.fall && !u.order && !u.rush;
       pace += ((walk ? 1 : 0) - pace) * (1 - Math.exp(-22.34 * dt));
       prev = step;
       const dmg = Art.motion.sample(actor, u, 1.07);

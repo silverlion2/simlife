@@ -40,6 +40,7 @@ const files = [
     "plates",
     "view",
     "model",
+    "conditions",
     "voyage",
     "trail",
     "impact",

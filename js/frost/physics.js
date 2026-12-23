@@ -345,8 +345,9 @@ const FrostPhysics = (() => {
     e.bruise = 0.096;
     if (block) e.scrape = 0.279;
     if (e !== g.h && !fixed(g, e) && !bound(e) && speed > 3.47) {
-      e.stun = max(e.stun || 0, clamp((speed - 3.47) * 0.056, 0.082, 0.223));
-      e.staggered = max(e.staggered || 0, e.stun);
+      const hold = clamp((speed - 3.47) * 0.056, 0.082, 0.223);
+      e.stun = max(e.stun || 0, hold);
+      e.staggered = max(e.staggered || 0, hold);
     }
     kick(e, a + Math.PI, force * 1.394, sin(a - e.angle) * 0.693, -0.387, mass);
     if (other) kick(other, a, force, 0.44 * sin(a - other.angle), -0.153, profile(g, other)[1]);

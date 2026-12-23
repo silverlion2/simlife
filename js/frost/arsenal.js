@@ -3,6 +3,7 @@
 // and stones. All derived effects are rebuilt from the worn items. The same
 // functions power combat, inspection, item comparison and the smith's quotes.
 const FrostArsenal = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const clamp = (n, l, h) => Math.max(l, Math.min(h, n));
   const ok = (x, max = 999999999) => Number.isInteger(x) && x >= 0 && x <= max;
   const slots = [
@@ -747,7 +748,7 @@ const FrostArsenal = (() => {
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
     if (e.breach > 0) n *= 1 + m.expose * 0.01;
-    if (e.stun > 0) {
+    if (conditions.ice(e) > 0) {
       if (stat.active[4] && source === "meteor") n *= 1.45;
       if (stat.counts[3] >= 6) n *= 1.4;
     }

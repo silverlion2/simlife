@@ -2,6 +2,7 @@
 // The log belongs to one harbor. The map never owns timers or pays rewards.
 // All decisions (including draft options) are reproducible after a rest.
 const FrostVoyage = (() => {
+  const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const cap = 999999999;
   const maximum = 12;
   const tau = Math.PI * 2;
@@ -319,7 +320,7 @@ const FrostVoyage = (() => {
       const targets = index === 1 ? [alive.sort((a, b) => b.hp - a.hp)[0]] : alive;
       if (index === 2) h.mp = 100;
       for (const e of targets) {
-        if (index === 2) e.stun = Math.max(e.stun, e.kind === 2 ? 0.85 : 2.4);
+        if (index === 2) conditions.freeze(e, e.kind === 2 ? 0.85 : 2.4);
         g.emit("volley", { x: e.x, z: e.z, index });
         g.hit(e, (a.attack * pct) / 100, ["volley", "broadside", "frost"][index]);
       }
@@ -427,7 +428,7 @@ const FrostVoyage = (() => {
     e.calling = true;
     e.intent = null;
     e.chimes++;
-    e.stun = 0;
+    conditions.cap(e, 0);
     if (g.lock === e) g.target = g.lock = null;
     g.danger = [];
     g.shots = [];

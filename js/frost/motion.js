@@ -87,7 +87,8 @@ Art.motion = (() => {
       if (a.block && a.recoil > 0) receive(a, body, upper, head, legs, arms);
       if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil)) braceShield(a, upper, arms[1]);
     }
-    if (u.grip && !u.fall && !u.stun && !(u.dash > 0)) rebound(u.grip, body, upper, head, arms, legs, p);
+    if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0))
+      rebound(u.grip, body, upper, head, arms, legs, p);
     if (m === rest && !(u.breach > 0)) return;
     const buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
     const { along, side, twist, k, collapse, fall, sink } = m;

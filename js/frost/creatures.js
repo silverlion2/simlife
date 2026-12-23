@@ -813,7 +813,7 @@ Art.creature = (() => {
       const buckle = Art.motion.stagger(unit);
       actor.position.set(unit.x || 0, -m.sink * 1.72, unit.z || 0);
       actor.rotation.y = unit.angle || 0;
-      const target = unit.walk && unit.walk !== step && !unit.stun && !dead ? 1 : 0;
+      const target = unit.walk && unit.walk !== step && !(unit.stun > 0) && !dead ? 1 : 0;
       speed += (target - speed) * (1 - Math.exp(-clamp(t - clock, 0, 0.12) * 23));
       step = unit.walk;
       clock = t;
