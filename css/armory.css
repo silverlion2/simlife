@@ -1271,17 +1271,17 @@
   #window:not(.inspecting) .armory #mannequin {
     height: clamp(284px, 52dvh, 344px);
   }
-  #content .armory:has(.locker) .quick-stats {
+  #content .armory:has(.locker,.weight-bench) .quick-stats {
     margin: 4px 0 8px;
     padding: 4px 0;
   }
-  #content .armory:has(.locker) .quick-stats strong {
+  #content .armory:has(.locker,.weight-bench) .quick-stats strong {
     font-size: 18px;
   }
-  #content .armory:has(.locker) .gear-nav {
+  #content .armory:has(.locker,.weight-bench) .gear-nav {
     margin-bottom: 5px;
   }
-  #content .armory:has(.locker) .gear-nav button {
+  #content .armory:has(.locker,.weight-bench) .gear-nav button {
     padding-block: 5px;
   }
   #content .locker .pair {
@@ -1423,4 +1423,164 @@
 }
 @media(max-width:920px) {
  #fieldArms{bottom:calc(100% - 36px)}
+}
+
+/* PC workbench. Keep all five intervals and both confirm controls
+   visible at once. The left-hand rig is the real inspection turntable. */
+.weight-bench {
+  --metal: #d5ad69;
+  --lit: #ffe2a6;
+  --rule: #92764d61;
+  --gauge: 1.12fr 1.08fr 1.15fr .86fr .78fr;
+  font-variant-numeric: tabular-nums;
+}
+.weight-bench .bench-bar,
+.weight-bench .weight-actions,
+.weight-result,
+.balance-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#content .weight-bench .bench-tabs {
+  margin: 0;
+  flex: 1;
+}
+#content .weight-bench .weight-actions button {
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+#content .weight-bench .bench-bar .weight-actions button {
+  color: #c6e5e3;
+  border-color: #79c4b972;
+}
+.balance-readout {
+  background: linear-gradient(98deg,#231d16ab,transparent);
+  border-block: 1px solid var(--rule);
+  margin: 10px 0 4px;
+  padding: 7px 13px;
+  text-align: left;
+}
+.balance-readout .arm-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+#content .balance-readout b { font: 600 18px var(--serif); }
+#content .weight-bench small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.48;
+  margin: 2px 0 0;
+}
+.mass-scale {
+  margin-left: auto;
+  color: var(--metal);
+  min-width: min(25%,147px);
+  text-align: center;
+}
+.mass-scale > div {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 4px 5px 7px;
+}
+.mass-scale > div::before {
+  content: "";
+  position: absolute;
+  inset: 45% 0 auto;
+  height: 1px;
+  background: var(--metal);
+}
+.mass-scale i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--metal);
+  background: #121419;
+  transform: rotate(45deg);
+}
+.mass-scale i.selected {
+  transform: rotate(45deg) scale(1.45);
+  outline: 1px solid #fed27c8c;
+  outline-offset: 2px;
+  box-shadow: 0 0 7px #ecaa43ad;
+  background: var(--lit);
+}
+.weight-table { display: grid; gap: 3px; }
+#content .weight-bench .weight-choice,
+.weight-label {
+  display: grid;
+  grid-template-columns: var(--gauge);
+  align-items: center;
+  text-align: center;
+  padding: 7px 9px;
+  font: 500 15px/1.2 var(--serif);
+  width: 100%;
+  letter-spacing: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#content .weight-bench .weight-choice {
+  color: #eeeadc;
+  background: linear-gradient(96deg,#202a2eaa,#0b141bb8);
+  border: 1px solid #7f897e4a;
+}
+#content .weight-bench .weight-choice:hover:not(:disabled),
+#content .weight-bench .weight-choice:focus-visible {
+  border-color: #a9c9be;
+}
+#content .weight-bench .weight-choice.selected {
+  color: var(--lit);
+  opacity: 1;
+  filter: none;
+  box-shadow: inset 3px 0 #efc782;
+  background: linear-gradient(96deg,#544022,#251e14a1);
+  border-color: var(--metal);
+}
+.weight-choice strong,.weight-label span:first-child {
+  text-align: left;
+  padding-left: 4px;
+}
+#content .weight-bench .weight-choice i {
+  font: normal 12px var(--serif);
+  color: #91e2d9;
+  margin-left: 7px;
+}
+#content .weight-bench .weight-choice.selected i { color: var(--lit); }
+.weight-label {
+  font: 500 13px var(--serif);
+  color: var(--metal);
+  padding-block: 4px;
+}
+.weight-result {
+  padding: 10px 0 9px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--lit);
+  font-size: 14px;
+}
+#content .weight-bench .weight-help {
+  margin-top: 7px;
+  color: #a8b4b8;
+}
+@media (max-height: 720px), (max-width: 1120px) {
+  #content .weight-bench .weight-choice { font-size:14px; padding:5px 4px; }
+  .weight-label { padding: 3px 4px; }
+  #content .weight-bench .weight-choice i { margin-left:4px; }
+  #content .weight-bench .weight-actions button,
+  #content .weight-bench .bench-tabs button { padding: 4px 8px; font-size:13px; }
+  #content .weight-bench small { font-size:12px; }
+  .balance-readout { padding:4px 7px; margin:5px 0 2px; }
+  #content .balance-readout b { font-size:16px; }
+  .weight-result { padding:5px 0; font-size:13px; }
+  .weight-actions, .weight-table { gap:2px; }
+}
+
+@media (max-height: 650px) {
+  #content .armory:has(.weight-bench) .quick-stats { display: none; }
+  #content .armory:has(.weight-bench) .gear-nav { margin-bottom: 10px; }
+  .weight-bench .weight-result { padding-block: 7px; }
 }

@@ -24,14 +24,14 @@ const FrostTechniques = (() => {
   function stroke(hand, wind, half, mode, span, reach, ratio = 1) {
     return { hand, wind, half, mode, span, reach, ratio };
   }
-  function timeline(id, combo, cooldown, wide = false) {
+  function timeline(id, combo, cooldown, wide = false, beat = 1) {
     const twin = id === pair;
     const final = combo === 2;
     const swing = twin || wide || combo === 1;
     const part = twin ? (combo === 1 ? 1 : -1) : -1;
     const pose = swing ? "sweep" : final ? "cleave" : "jab";
     const base = twin ? (final ? 0.337 : 0.246) : final ? 0.481 : 0.397;
-    const scale = Math.min(1, (0.966 * cooldown) / base);
+    const scale = Math.min(beat, (0.966 * cooldown) / base);
     const wind = (twin ? 0.093 : final ? 0.202 : 0.151) * scale;
     const half = (twin ? 0.043 : swing ? 0.089 : 0.058) * scale;
     const blade = twin ? 1.189 : 3.246;

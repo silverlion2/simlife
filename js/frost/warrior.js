@@ -1998,6 +1998,7 @@ Art.warrior = (() => {
     else Art.armaments.weapon(item, p);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
     if (hasShield && held.device) Art.emblems.relief(item, held);
+    if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
     if (hero && held.soul) Art.attire.bindSeal(item, held, hasShield);
     if (stand === 0 || stand === 9) return item.bake();
     if (stand === 5) {

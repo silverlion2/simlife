@@ -33,9 +33,10 @@ const FrostBulwark = (() => {
   // The character sheet's force already includes weapon type. Armour
   // affixes, runes and set bonuses raise the same quantity.
   const effort = [37, 50, 46, 39, 0, 39, 34];
-  function pressure(stats, arm, zone, strong = false, gain = 1) {
+  function pressure(stats, arm, zone, strong = false, gain = 1, basic = true) {
     if (!effort[arm]) return 0;
-    const force = stats.weapon.force * (1 + stats.m.force * 0.01);
+    const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
+    const force = basic ? A.pressure(stats) : stats.weapon.force * (1 + stats.m.force * 0.01);
     const low = zone === 2 && (strong || arm === 2) ? styles[2].hp : 1;
     return max(low, Math.round(effort[arm] * gain * force));
   }
@@ -339,6 +340,7 @@ const FrostBulwark = (() => {
       a.zone,
       strong,
       arm === 5 ? gain * clamp(force, 0.88, 1.39) : gain,
+      source === "blade" || source === "cross" || source === "arrow",
     );
     hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, 0);
     return -1;

@@ -101,6 +101,7 @@ Art.longarms = (() => {
         [1.032, -0.37, 0.026],
         [1.103, -0.324, 0.012],
       ];
+      Art.attire.ballast(f, p, limb, d);
       f.sweep(
         steel,
         limb.map(([y, z, r]) => [0, y * d, z, r]),
@@ -452,7 +453,8 @@ Art.longarms = (() => {
         : u.action;
       const brace = act ? Math.max(ease(act.guard * 3.46), ease(act.recoil)) : 0;
       const casting = u.cast > 0 && u.cast < 4;
-      const swing = casting ? 0 : Math.max(0, u.swing / 0.32);
+      const cycle = u.cast === 0 && !u.showCut ? 0.32 * (p.balance?.beat ?? 1) : 0.32;
+      const swing = casting ? 0 : Math.max(0, u.swing / cycle);
       const wind = act?.held ? ease(act.weight * 1.6) : 0;
       const drawing = act?.held ? 0.39 + 0.61 * wind : act?.drawing ? ease(act.drawing * 1.21) : 0;
       const recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;

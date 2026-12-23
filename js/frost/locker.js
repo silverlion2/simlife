@@ -210,7 +210,12 @@ const FrostLocker = (() => {
             q.worn,
             q.locked,
             hot(i + 15),
-            ...q.pair.map((r) => [A.portrait(r.next, s.tide), r.next.imprint?.polish, r.next.tier]),
+            ...q.pair.map((r) => [
+              A.portrait(r.next, s.tide),
+              r.next.imprint?.polish,
+              r.next.imprint?.weight,
+              r.next.tier,
+            ]),
           ],
       ),
     );
@@ -222,7 +227,10 @@ const FrostLocker = (() => {
           const [main, off] = v.pair.map((q) => FrostArmory.icon(q.next, s.tide));
           const desc = [
             v.name,
-            A.names[0][v.id],
+            A.names[0][v.id] +
+              (v.pair[0].next.imprint?.weight === undefined
+                ? ""
+                : " · " + A.stations[v.pair[0].next.imprint.weight] + "配重"),
             A.names[9][v.shield],
             v.locked ? "需从仓库取出" : v.worn ? "已持用" : "切换武器和盾",
           ].join(" · ");

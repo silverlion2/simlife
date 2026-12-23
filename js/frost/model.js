@@ -1524,10 +1524,15 @@ const Frost = (() => {
         this.emit("ignite", e);
       }
       e.flash = 0.14;
+      // Basic strokes and their projectile continuations share the
+      // moving mass. Charged arts, spells and reflected hits keep their
+      // own pressure, release and recovery.
+      const tuning = arsenal.ordinary(source) ? stats.balance : null;
       const strain =
         source === "scorch"
           ? 0
           : impulse *
+            (tuning?.load ?? 1) *
             (1 + stats.m.force * 0.01) *
             (source === "blade" ||
             source === "art" ||
@@ -1556,6 +1561,7 @@ const Frost = (() => {
         pass,
         state,
         pursuit?.pressure || 0,
+        tuning?.beat ?? 1,
       );
       if (exposed) {
         if (turned) this.tally.returns++;

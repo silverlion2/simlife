@@ -579,7 +579,13 @@ const FrostFencing = (() => {
     const reach = g.zone === 3 ? T.lock(id) + 1.01 : T.lock(id);
     if (dist(h, e) > reach || !B.line(g, h, e)) return null;
     const combo = g.combo > 0 ? (h.combo + 1) % 3 : 0;
-    const c = melee.timeline(id, combo, g.cooldown(0), g.s.discipline.path[0] === 2);
+    const c = melee.timeline(
+      id,
+      combo,
+      g.cooldown(0),
+      g.s.discipline.path[0] === 2,
+      g.attributes?.balance?.beat,
+    );
     const duel = typeof module !== "undefined" ? require("./duel") : FrostDuel;
     return duel.predict(g, { ...c, angle: angle(h, e) })?.enemy ?? null;
   }

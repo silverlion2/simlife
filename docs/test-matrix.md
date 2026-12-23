@@ -371,3 +371,9 @@
 - `tests/frost/giants.test.js` 检查三条刃线边界、侧移、擦地、击退、七种握法的架挡与架反、五种主动交锋、狂暴和路线施法顺序。交锋从起手推进到按键，包含每秒 24、60、180 步。
 - `npm run test:frost:giants` 通过导出的离线页面打开首领对练，切换练习速度，使用战斧交锋、追斩、重置，检查 960 × 600 下计分与远征的位置，再核对返港后的装备、通关计数和补给。
 - `npm run test:frost:rigs` 针对三位首领和三位携仪器的守护者，从起手到收势检查 36 个序列，覆盖未架挡、近距离架反、远端架反、闪到身后。另测 864 次位于两侧及中央的握持落点，校验兵器没有碰到地面、胸甲或在收回途中翻转。
+
+### PC weapon balance
+
+- Run `node --test tests/frost/balance.test.js` for old saves, validation, materials, quotes, search, paces at maximum haste, physical kit references, in-combat draws, live impacts, shield wear and 75 timed interceptions across 24/90/180 Hz. Compare ordinary attacks against unmodified charged techniques and spells.
+- `npm run test:frost:rigs` checks both model paths for all 35 positions, 90 mounting points and 1,015 moving poses. Inspect near and far bands on the hammer, both bow limbs and paired curved blades.
+- `npm run test:frost:balance` exercises the single-file PC game. Inspect all five estimates, cancel, confirm, tune again, change to a bow, trial the new speed, reload and check physical gear persistence and button placement at 960×600, 1280×720 and 1366×768.

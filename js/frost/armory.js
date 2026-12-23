@@ -52,6 +52,7 @@ const FrostArmory = (() => {
       A.surface(item.slot)[m.polish][0] +
       " · " +
       statText(item.slot, power(item)) +
+      (m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重") +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
     return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item, tide)}
     ${item.locked ? '<span class="pin" aria-label="已锁定">◆</span>' : ""}${item.kit ? '<i class="kit-tab" aria-label="配装保护"></i>' : ""}${m.family ? "<i class='set-dot'></i>" : ""}${item.plus ? "<b>+" + item.plus + "</b>" : ""}
@@ -82,7 +83,7 @@ const FrostArmory = (() => {
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}</small></div></div>
      <p class="main-line">${main}${affix}</p>
      ${FrostSoulbook.itemLine(piece)}
      ${mods ? `<ul>${mods}</ul>` : ""}
@@ -217,7 +218,7 @@ const FrostArmory = (() => {
        ...(FrostFencing.weapon(s) === 5
          ? [
              ["戟尖伤害", sample.tipMin + "–" + sample.tipMax],
-             ["戟尖破防力", mult(a.weapon.force * 1.5 * (1 + m.force * 0.01))],
+             ["戟尖破防力", mult(A.pressure(a) * 1.5)],
            ]
          : []),
        ...(FrostFencing.weapon(s) === 6
@@ -226,7 +227,8 @@ const FrostArmory = (() => {
              ["交叉 · 第二刀", Math.round(sample.finisher * 0.525)],
            ]
          : []),
-       ["攻击间隔", trim(sample.step) + " 秒"],
+       ["攻击间隔", sample.step.toFixed(3) + " 秒"],
+       ...(a.balance.fitted ? [["武器配重", A.stations[a.balance.band]]] : []),
        ["普攻属性", FrostFencing.weapon(s) === 4 ? "雷霆" : "物理"],
        [
          "锁定距离",
@@ -238,7 +240,7 @@ const FrostArmory = (() => {
        ["法术加成", bonus(m.magic)],
        ["火 / 冰 / 雷", trim(m.fire) + " / " + trim(m.ice) + " / " + trim(m.storm) + "%"],
        ["元素穿透", bonus(m.pierce)],
-       ["破防力", mult(a.weapon.force * (1 + m.force * 0.01))],
+       ["破防力", mult(A.pressure(a))],
        ["首领与精英", bonus(m.giant)],
        ["破防增伤", bonus(23 + m.expose * 1.23)],
        ["敌生命低于 25%", bonus(m.finish)],
@@ -262,6 +264,72 @@ const FrostArmory = (() => {
        <table class="matchups"><thead><tr>${["目标", "秒伤", ...A.schools].map((s) => "<th>" + s + "</th>").join("")}</tr></thead><tbody>${matchups}</tbody></table>
        <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
      </details></div>`;
+  }
+  const recipes = ["镶嵌", "铭文", "重铸", "配重"];
+  const recipeTabs = (btn, current) =>
+    '<div class="tabs bench-tabs">' +
+    recipes.map((s, i) => btn("recipe:" + i, s, active(i, current))).join("") +
+    "</div>";
+  // Project a different travelling mass without moving the real item,
+  // changing its inscription, or mutating cached combat attributes.
+  function counterweights(g, state, stat, btn, pay) {
+    const piece = g.s.equip[0],
+      current = A.profile(piece);
+    const b = stat.balance,
+      actual = current.weight ?? 2;
+    const spec = FrostFencing.preview(g.s),
+      id = current.skin;
+    const selected = state.operation?.act === "weight" ? A.quote(g, 0, "weight", state.operation.n) : null;
+    const amount = selected?.cost || (current.weight === undefined ? A.fittingCost : []);
+    const expensive = amount.some((n, i) => n > g.s.stock[i]);
+    const ranged = FrostBallistics.ranged(id);
+    const rows = A.stations
+      .map((name, i) => {
+        const statAt = { ...stat, balance: A.balance(id, i) };
+        const sample = A.estimate(statAt, spec);
+        const isCurrent = i === actual,
+          chosen = i === b.band;
+        const tag = isCurrent ? "当前" : chosen ? "试装" : "";
+        const hint = isCurrent && current.weight === undefined ? "原装" : tag;
+        const cells = `<strong>${name}<i>${hint}</i></strong>
+        <span>${sample.step.toFixed(3)} 秒</span><span>${sample.min}–${sample.max}</span><span>${Math.round(100 * A.pressure(statAt))}%</span><span>${sample.dps}</span>`;
+        return `<button class="weight-choice${chosen ? " selected" : ""}" data-act="${isCurrent ? "clearWeight" : "weight:" + i}" aria-pressed="${chosen}" ${isCurrent && !selected ? "disabled" : ""}>${cells}</button>`;
+      })
+      .join("");
+    const desc =
+      id === 3
+        ? "上下弓臂各一枚"
+        : id === 6
+          ? "左右刃各一枚"
+          : b.y < 0
+            ? "柄尾侧"
+            : id === 4
+              ? "杖首侧"
+              : "握把前方";
+    const span = Math.round(Math.abs(b.y) * 100);
+    const force = Math.round((b.inertia - 1) * 100);
+    const cap = selected ? "预览" : current.weight === undefined ? "原装" : "已装";
+    const spin = `<div class="weight-actions">${btn("fitFocus", state.focus ? "全身" : "特写")}${btn("testCut", ranged ? "试射三连" : "试挥三连")}</div>`;
+    return `<section class="weight-bench">
+    <div class="bench-bar">${recipeTabs(btn, 3)}${spin}</div>
+    <div class="balance-readout">
+      ${icon(piece, g.s.tide)}
+      <div><b class="t${piece.tier}">${gearName(piece)}</b><small>${cap} · ${A.stations[b.band]}　${b.fitted ? desc + " " + span + " cm" : "未安装配重"}</small></div>
+      <div class="mass-scale" aria-label="转动惯量相对原装 ${force}%">
+        <div aria-hidden="true">${A.stations.map((_, i) => `<i class="${b.band === i ? "selected" : ""}"></i>`).join("")}</div>
+        <small>转动惯量 ${force > 0 ? "+" : ""}${force}%</small>
+      </div>
+    </div>
+    <div class="weight-table" role="group" aria-label="五档普攻配重" title="按暮林近卫估算，单击按非暴击计算，秒伤计入第三击与平均暴击。">
+      <div class="weight-label"><span>档位</span><span>间隔</span><span>单击伤害</span><span>破防力</span><span>秒伤</span></div>${rows}
+    </div>
+    <div class="weight-result" aria-live="polite">
+      <div>${!g.town ? "回到霜港后可加工" : current.weight === undefined ? (expensive ? "首装缺材料" : "首装") + "　" + pay(amount) : "已安装 · 调整免费"}
+      <small>${!selected ? "选择档位试装" : A.stations[actual] + " → " + A.stations[b.band]}　·　仅影响普攻${ranged ? "" : "和交锋"}</small></div>
+      <div class="weight-actions">${btn("decline", "取消", "", !selected)}${btn("temper", current.weight === undefined ? "确认安装" : "确认调整", "primary", !selected || expensive || !g.town)}</div>
+    </div>
+    <small class="weight-help">越靠近握把出手越快，越靠近外端单击越重。配重随武器保存，首装后免费调整。</small>
+    </section>`;
   }
   function receipt(g, slot, op, btn, pay) {
     if (!op) return "";
@@ -335,7 +403,7 @@ const FrostArmory = (() => {
      ${w ? `<p class="magic">${w.name}　·　${w.effect}</p>` : "<small>每件装备最多三孔。选中左侧部位切换装备。</small>"}
      ${btn("forge", "强化装备　›", "cta", !g.town)}
      ${g.town ? btn("rwWear:" + state.slot, "铭刻词缀　·　灯髓 " + g.s.delve.wax, "cta rw-via") : ""}</div>
-     <section><div class="tabs bench-tabs">${["镶嵌", "铭文", "重铸"].map((s, i) => btn("recipe:" + i, s, active(i, state.recipe))).join("")}</div>
+     <section>${recipeTabs(btn, state.recipe)}
      ${receipt(g, state.slot, state.operation, btn, pay)}
      ${area}</section></div>`;
   }
@@ -388,6 +456,10 @@ const FrostArmory = (() => {
       worn[slot] = A.styled(active, skin, dye, polish);
     }
     if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
+    const weighing = tab === 3 && slot === 0 && state.recipe === 3;
+    const proposal =
+      weighing && state.operation?.act === "weight" && A.quote(g, 0, "weight", state.operation.n);
+    if (proposal) worn[0] = { ...worn[0], imprint: proposal.next };
     const stat = kit?.stat || g.assess(worn);
     const skill = A.estimate(stat, FrostFencing.preview(kit || s));
     const label =
@@ -399,7 +471,9 @@ const FrostArmory = (() => {
           ? "试穿预览"
           : tab === 0 && state.style
             ? "造型预览"
-            : A.names[slot][worn[slot].imprint?.skin || 0];
+            : weighing
+              ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
+              : A.names[slot][worn[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
@@ -428,7 +502,9 @@ const FrostArmory = (() => {
           : tab === 2
             ? sheet(g, btn)
             : tab === 3
-              ? workbench(g, state, btn, pay)
+              ? weighing
+                ? counterweights(g, state, stat, btn, pay)
+                : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
                 : wardrobe(g, state, worn, btn);
@@ -438,6 +514,11 @@ const FrostArmory = (() => {
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
       chip("普攻秒伤", skill.dps);
+    const focused = (tab === 0 || weighing) && state.focus;
+    const angle =
+      weighing && view.inspection?.weighing && view.inspection.focused === focused
+        ? view.inspection.angle()
+        : undefined;
     title(
       "骑士行装",
       `<div class="display-case armory">${paperdoll(s, slot, worn, detailTools, label, kit?.tide || s.tide)}
@@ -451,10 +532,21 @@ const FrostArmory = (() => {
     );
     view.preview(
       document.querySelector("#mannequin"),
-      tab === 0 && state.focus ? { part: slot } : null,
+      focused ? { part: slot, weighing } : null,
       worn,
       kit?.tide || s.tide,
+      angle,
     );
+    if (view.inspection) {
+      view.inspection.weighing = weighing;
+      view.inspection.focused = focused;
+      view.inspection.trial = {
+        id: A.profile(worn[0]).skin,
+        interval: skill.step,
+        wide: s.discipline.path[0] === 2,
+        beat: stat.balance.beat,
+      };
+    }
     const query = document.querySelector("#lootQuery");
     if (query) query.value = state.query;
     if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
@@ -462,21 +554,40 @@ const FrostArmory = (() => {
     if (grid) grid.scrollTop = scroll;
   }
   function cut(view) {
-    view.inspection?.replay((t) => {
-      const step = Math.min(2, Math.floor(t * 3));
+    const trial = view.inspection?.trial;
+    if (!trial) return;
+    const { id, interval, wide, beat } = trial;
+    const ranged = FrostBallistics.ranged(id);
+    const draw = FrostBallistics.drawTime(id, beat);
+    const cuts = ranged ? [] : [0, 1, 2].map((combo) => FrostMelee.timeline(id, combo, interval, wide, beat));
+    // Play at the same intervals and phases as a sustained basic attack.
+    // The extra tail settles even the last high-haste shot into its idle.
+    const total = 3 * interval + 0.187;
+    view.inspection.replay((t) => {
+      const seconds = t * total,
+        combo = Math.min(2, Math.floor(seconds / interval));
+      const age = seconds - combo * interval;
+      const c = cuts[combo];
+      const active = c && age < c.life;
+      const swing = ranged ? Math.max(0, 0.32 * beat - age) : 0;
       return {
         x: 0,
         z: 0,
         angle: 0,
         walk: 0,
-        swing: 0.32 * Math.max(0, 1 - (3 * t - step) * 1.34),
+        swing,
         cast: 0,
-        combo: step,
+        combo,
         dash: 0,
         stun: 0,
-        showCut: t < 0.979,
+        showCut: !!active,
+        cut: active ? { ...c, age } : null,
+        action:
+          ranged && age < draw
+            ? { id, guard: 0, recoil: 0, held: false, weight: 0, strike: 0, drawing: age / draw }
+            : null,
       };
-    }, 1.861);
+    }, total);
   }
   function recap(g) {
     const log = g.tally,

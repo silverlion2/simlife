@@ -102,6 +102,7 @@ const FrostImpact = (() => {
     pass = /** @type {{hand:number,last:boolean}|null} */ (null),
     temper = /** @type {{shock:boolean,power:number,pressure:number,material:string}|null} */ (null),
     pressure = 0,
+    momentum = 1,
   ) {
     const defender = e === g.h;
     const combo = source === "blade" ? g.h.combo : stroke;
@@ -144,7 +145,7 @@ const FrostImpact = (() => {
     const weight =
       (returning ? 0.921 : special ? 1.18 : combo === 1 ? 0.75 : combo === 0 ? 0.68 : muted ? 0.32 : 0.73) +
       (crit ? 0.29 : 0);
-    const strength = cap(weight * (lethal ? 1.12 : 1), 0.24, 1.64);
+    const strength = cap(weight * momentum * (lethal ? 1.12 : 1), 0.24, 1.64);
     let broken = false;
     const solid = force > 0 && !defender && !lethal && !e.shield && !e.anchor;
     const canPush = solid && !boss && !(e.deep >= 2);
@@ -202,7 +203,7 @@ const FrostImpact = (() => {
       const strength = broken ? 9.156 : special ? 5.131 : crit ? 2.863 : combo >= 0 ? 1.316 : 0.54;
       const speed = returning
         ? Math.min(1.32, strength)
-        : (strength * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
+        : (strength * momentum * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
       const theta = returning
         ? direction - pass.hand * 1.61
         : direction + (edge.push - direction) * (edge.drop ? 0.287 : 0.477);

@@ -203,7 +203,7 @@ const FrostDuel = (() => {
     const e = plan.enemy,
       w = plan.wind,
       h = g.h;
-    const ia = profile(c.id)[3],
+    const ia = profile(c.id)[3] * (c.inertia ?? 1),
       ib = [1.135, 1.526, 0.918][w.id] * P.profile(g, e)[1];
     const reduced = (ia * ib) / (ia + ib);
     const effort = clamp(0.591 + reduced * hit.speed * 0.099, 0.574, 1.821);

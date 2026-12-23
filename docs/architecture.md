@@ -442,3 +442,11 @@ FrostPhysics 统一三种盾的宽、高、隆起深度、曲率和摩擦参数�
 首领转向速度受持械方式和狂暴影响。FrostThreat 记录出招时的朝向、武器宽度、起止高度、内外刃和恢复时间。逐段检测、架挡预测、交锋、地面警示和光迹读取同一条轨迹。普攻拦截、法术和角色移动的更新顺序不变。spellDue 只存在战斗对象上，下一次必须施法，独立于路线的施法计数。
 
 Art.bindSteel 用真实武器顶点求支撑平面，绕法线旋转构成候选握法，按肩到腕的长度、刃背和柄尾对躯干的间距、离地高度及相邻姿势的转动评分。落锤会提前选择下落后的握法，接触帧固定在实际甲面或招架部件上。收招沿同一条旋转弧返回原姿。举盾改变预期接触点，实际是否命中始终由世界内的扫掠判定。
+
+### Weapon inertia and PC inspection
+
+`imprint.weight` is an optional integer 0–4 on a forged main-hand item. Missing means original response. The vault accepts existing profiles without migration. It rejects other slots, unprocessed items with weights, fractions and out-of-range values. `FrostArsenal.quote` is pure. `temper` re-reads the item, debits installation once per weapon and retains its sockets, rolls and application to kit references. No per-plan modifier is copied.
+
+The smith and the live actor use the same form-local detents. Fixed mass, axial centre, RMS arm and the moving mass give the moment around a virtual 0.39 m pivot. The bow uses opposite offsets. The ratio I to position 2 is dimensionless. Under equal torque a fixed sweep takes sqrt(I) times as long. The game scales repeat time and angular momentum by that factor, per-hit damage by its 0.784 power and ordinary strain by I raised to 1.12. The parameters are authored for game feel. Neutral multipliers are exactly one. Haste still fits all active intervals inside the cooldown. Rising cut prediction, the contact resolver and the inspection turntable share those clocks. A bind uses the committed inertia for reduced mass. Thrown arrows, star projectiles, tap-to-attack and charged techniques keep separate release rules.
+
+Each weight is part of the baked joint mesh. The turntable projects markers from the detents after rotation and zoom. No extra collision reach, runtime draw calls or save references are needed. The field rack cache includes the weapon weight.

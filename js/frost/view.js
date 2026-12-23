@@ -447,7 +447,7 @@ const FrostView = (() => {
         [0, 9].map((slot) => {
           const q = equip[slot];
           const m = FrostArsenal.profile(q);
-          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.stones];
+          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.weight, m.stones];
         }),
       );
     }
@@ -1209,6 +1209,56 @@ const FrostView = (() => {
         cam.position.set(0, eye + 3 + 8.71 * k, 16);
         cam.lookAt(0, eye, 0);
       };
+      // The inspection pins are projected from the metal pieces after the
+      // turntable matrices have settled. No screen-space offsets on the rig.
+      const gauges = [];
+      if (blueprint?.weighing) {
+        subject.traverse((node) => {
+          for (const origin of node.userData.ballast || []) gauges.push({ node, origin });
+        });
+      }
+      const markWeights = (ctx) => {
+        if (!gauges.length) return;
+        ctx.save();
+        const point = new T.Vector3(),
+          w = canvas.width,
+          h = canvas.height;
+        const px = Math.min(h / 480, w / 400);
+        const r = px * 18;
+        ctx.shadowColor = "#07121c";
+        ctx.shadowBlur = 4 * px;
+        ctx.strokeStyle = "#ffe3a0";
+        ctx.fillStyle = "#ffd68c";
+        ctx.lineWidth = 1.26 * px;
+        for (const { node, origin } of gauges) {
+          point.fromArray(origin).applyMatrix4(node.matrixWorld).project(cam);
+          const x = ((1 + point.x) * w) / 2,
+            y = ((1 - point.y) * h) / 2;
+          if (x < r || x > w - r || y < r || y > h - r) continue;
+          // Short open brackets leave the ingot and its edge unobscured.
+          for (let i = 0; i < 4; i++) {
+            const start = (i * 0.5 + 0.108) * Math.PI;
+            ctx.beginPath();
+            ctx.arc(x, y, r, start, start + 0.284 * Math.PI);
+            ctx.stroke();
+          }
+          const d = (gauges.length === 1 ? x < w / 2 : x > w / 2) ? 1 : -1;
+          const p = y < h * 0.47 ? 1 : -1;
+          const end = x + 3.24 * r * d;
+          if (Math.abs(end - w / 2) > w * 0.34) continue;
+          ctx.beginPath();
+          ctx.moveTo(x + 0.78 * r * d, y + 0.78 * r * p);
+          ctx.lineTo(x + 1.546 * r * d, y + 1.546 * r * p);
+          ctx.lineTo(end, y + 1.546 * r * p);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(end, y + 1.546 * r * p);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-px * 2.5, -px * 2.5, px * 5, px * 5);
+          ctx.restore();
+        }
+        ctx.restore();
+      };
       const paint = (angle) => {
         subject.rotation.y = angle;
         if (resident != null) {
@@ -1247,6 +1297,7 @@ const FrostView = (() => {
         const ctx = canvas.getContext("2d");
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(this.studio.domElement, 0, 0);
+        markWeights(ctx);
       };
       const magnify = (step) => {
         zoom = step ? Frost.clamp(zoom + step * 0.25, 1, maxZoom) : 1;

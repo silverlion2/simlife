@@ -47,6 +47,7 @@ Art.attire = (() => {
         school: g.soul ? FrostHeritage.bySlot[i].school : 0,
         soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
+        balance: i === 0 ? A.balance(skin, m?.weight) : null,
         dye,
         cloth,
         border,
@@ -168,8 +169,114 @@ Art.attire = (() => {
       const shift = i * 0.078;
       const px = x + (vertical ? 0 : shift),
         py = y + (vertical ? shift : 0);
-      f.rock(black, px, py, z, 0.065, 0.078, 0.042);
-      f.rock(lit(color), px, py, z + 0.017, 0.042, 0.057, 0.03);
+      const seat =
+        p.balance?.fitted && (p.skin === 1 || p.skin === 2) && Math.abs(py - p.balance.y) < 0.107 ? 0.13 : z;
+      f.rock(black, px, py, seat, 0.065, 0.078, 0.042);
+      f.rock(lit(color), px, py, seat + 0.017, 0.042, 0.057, 0.03);
+    }
+  }
+  // The same detents that determine inertia place the smith's fittings.
+  // Keep them on the flats or the haft. They never extend blade reach.
+  function ballast(f, p, limb = /** @type {number[][]|null} */ (null), sign = 1) {
+    const b = p.balance;
+    if (!b?.fitted) return;
+    const y = b.y,
+      rim = p.edge,
+      coal = alloy(0x242431),
+      inlay = lit(p.gem);
+    const brass = { ...alloy(0xf7c377), polish: p.steel.polish };
+    if (limb) {
+      // Mount to the actual sloping limb on each side of the grip.
+      // The two cheeks sit outside the bowstring's plane of travel.
+      const i = limb.findIndex(([u]) => u >= y);
+      const [l, a, ra] = limb[i - 1],
+        [r, z, rb] = limb[i];
+      const t = (y - l) / (r - l);
+      const h = a + t * (z - a),
+        rad = ra + t * (rb - ra);
+      const theta = Math.atan2(z - a, r - l) * sign;
+      (f.group.userData.ballast ??= []).push([0, y * sign, h]);
+      for (const s of both) {
+        const x = s * (rad + 0.012);
+        f.rock(rim, x, y * sign, h, 0.071, 0.197, 0.127, theta);
+        f.rock(coal, x + s * 0.011, y * sign, h, 0.064, 0.153, 0.111, theta);
+        f.rock(brass, x + s * 0.019, y * sign, h, 0.059, 0.112, 0.086, theta);
+        f.rock(inlay, x + s * 0.038, y * sign, h, 0.032, 0.071, 0.057, theta);
+      }
+      return;
+    }
+    if (p.skin === 0 || p.skin === 6) {
+      const curved = p.skin === 6,
+        x = curved ? [0.002, 0.014, 0.018, 0.012, -0.021][b.band] : 0;
+      const tilt = curved && b.band === 4 ? 0.341 : 0;
+      f.group.userData.ballast = [[x, y, 0]];
+      for (const face of both) {
+        // Split the inset alongside the fuller and leave the sockets exposed.
+        const z = face * (curved ? 0.043 : 0.041);
+        f.rock(coal, x, y, z * 0.66, 0.108, 0.212, 0.05, 0, 0, tilt);
+        for (const side of both) {
+          const edge = side * (curved ? 0.054 : 0.042);
+          const fillet = (v, w, depth, width) => [
+            x + v * edge - w * Math.sin(tilt),
+            y + w,
+            depth * face,
+            width,
+          ];
+          f.sweep(
+            brass,
+            [
+              fillet(0.17, -0.111, 0.038, 0.003),
+              fillet(1.05, -0.037, 0.035, 0.014),
+              fillet(1.05, 0.037, 0.035, 0.014),
+              fillet(0.17, 0.111, 0.038, 0.003),
+            ],
+            6,
+          );
+          f.rock(rim, x + edge, y, z, 0.052, 0.077, 0.04, 0, 0, tilt);
+          f.rock(inlay, x + edge, y, z + face * 0.014, 0.03, 0.052, 0.025, 0, 0, tilt);
+        }
+      }
+      return;
+    }
+    f.group.userData.ballast = [[0, y, 0]];
+    const rad = p.skin === 5 ? 0.074 : p.skin === 4 && b.band !== 4 ? 0.079 : 0.1;
+    f.turn(
+      coal,
+      0,
+      y,
+      0,
+      [
+        [-0.085, 0.038],
+        [-0.081, rad * 0.92],
+        [-0.05, rad * 1.069],
+        [0.05, rad * 1.069],
+        [0.081, rad * 0.92],
+        [0.085, 0.038],
+      ],
+      1,
+      12,
+    );
+    for (const d of both) {
+      f.turn(
+        brass,
+        0,
+        y + d * 0.055,
+        0,
+        [
+          [-0.021, rad * 0.811],
+          [-0.01, rad * 1.189],
+          [0.01, rad * 1.189],
+          [0.021, rad * 0.811],
+        ],
+        1,
+        12,
+      );
+      for (const a of [0, pi / 2]) {
+        const x = Math.sin(a) * d,
+          z = Math.cos(a) * d;
+        f.rock(rim, x * rad * 1.063, y, z * rad * 1.063, 0.09, 0.126, 0.048, 0, a);
+        f.rock(inlay, x * rad * 1.211, y, z * rad * 1.211, 0.054, 0.078, 0.032, 0, a);
+      }
     }
   }
   function haft(f, p) {
@@ -1183,6 +1290,7 @@ Art.attire = (() => {
     shield,
     dress,
     socketMarks,
+    ballast,
     bindSeal,
     ring,
     belt,

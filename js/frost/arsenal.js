@@ -270,6 +270,49 @@ const FrostArsenal = (() => {
     },
   ];
 
+  // Per form: fixed mass, axial centre, rms radius about the grip,
+  // travelling mass and the five detents (metres along local +Y).
+  // Twin weights are per blade. Both bow limbs split a common weight.
+  // These are game balance parameters, not measured material densities.
+  const rails = [
+    [1.17, 0.41, 0.73, 0.31, [0.381, 0.686, 0.956, 1.188, 1.414]],
+    [1.75, 0.86, 1.067, 0.76, [-0.238, 0.341, 0.567, 0.796, 1.009]],
+    [2.24, 0.93, 1.113, 1.26, [-0.238, 0.301, 0.52, 0.712, 0.865]],
+    [1.076, 0, 0.512, 0.426, [0.254, 0.485, 0.664, 0.799, 0.924]],
+    [1.32, 0.365, 0.769, 0.64, [-0.531, 0.242, 0.445, 0.613, 0.838]],
+    [1.979, 0.715, 1.35, 0.59, [0.356, 0.686, 1.073, 1.377, 1.708]],
+    [0.617, 0.313, 0.486, 0.212, [0.296, 0.457, 0.617, 0.751, 0.892]],
+  ];
+  const stations = ["迅捷", "轻快", "均衡", "沉稳", "重击"];
+  const fittingCost = [0, 6, 2, 1, 18];
+  function balance(skin, weight = /** @type {number|undefined} */ (undefined)) {
+    const [body, centre, rms, slider, seats] = /** @type {[number,number,number,number,number[]]} */ (
+      rails[skin]
+    );
+    const band = weight ?? 2,
+      y = seats[band];
+    // For equal applied torque the duration over a fixed sweep varies
+    // with sqrt(I). The bow has no axial shift with mirrored masses.
+    const pivot = 0.39;
+    const fixed = body * (rms * rms + 2 * pivot * centre + pivot * pivot);
+    const moment = (u) => fixed + slider * (skin === 3 ? u * u + pivot * pivot : (u + pivot) ** 2);
+    const inertia = moment(y) / moment(seats[2]);
+    const beat = Math.sqrt(inertia);
+    return {
+      fitted: weight !== undefined,
+      band,
+      y,
+      inertia,
+      beat,
+      // Give light strikes a small sustained advantage and heavy ones
+      // larger individual hits, strain, recoil and shield damage.
+      power: beat ** 0.784,
+      load: inertia ** 1.12,
+    };
+  }
+  const ordinary = (s) => s === "blade" || s === "cross" || s === "arrow" || s === "spark" || s === "splash";
+  const pressure = (s) => s.weapon.force * (1 + s.m.force * 0.01) * (s.balance?.load ?? 1);
+
   const initial = () => ({
     version: 1,
     serial: 0,
@@ -337,6 +380,7 @@ const FrostArsenal = (() => {
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
       (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
+      (m.weight === undefined || (g.slot === 0 && m.forged === true && ok(m.weight, stations.length - 1))) &&
       ok(m.family, sets.length - 1) &&
       (!m.family || g.tier >= 2) &&
       ok(m.holes, 3) &&
@@ -544,6 +588,7 @@ const FrostArsenal = (() => {
       counts,
       active,
       weapon,
+      balance: balance(equipment[0].imprint?.skin || 0, equipment[0].imprint?.weight),
       relic,
       resistances,
       critDamage: 1.85 + Math.min(2, m.fury * 0.01),
@@ -580,6 +625,13 @@ const FrostArsenal = (() => {
     next.stones = next.stones.slice();
     next.mods = next.mods.slice();
     switch (act) {
+      case "weight":
+        if (slot !== 0 || n >= stations.length || n === next.weight) return null;
+        if (next.weight === undefined) cost = fittingCost.slice();
+        summary = (next.weight === undefined ? "安装配重" : "移动配重") + " · " + stations[n];
+        next.weight = n;
+        next.forged = true;
+        break;
       case "bore":
         if (next.holes >= 3) return null;
         cost = boreCosts[next.holes];
@@ -762,8 +814,11 @@ const FrostArsenal = (() => {
       (1 + (m[schoolBonus[school]] + (spell || (source === "star" && school > 0) ? m.magic : 0)) * 0.01);
     if (source === "art" || source === "returnCut" || source === "riposte" || source === "flurry")
       n *= stat.weapon.damage;
-    if (["blade", "arrow", "spark", "splash", "cross"].includes(source))
-      n *= stat.weapon.damage * (combo || source === "cross" ? 1 + m.combo * 0.01 : 1);
+    if (ordinary(source))
+      n *=
+        stat.weapon.damage *
+        (stat.balance?.power ?? 1) *
+        (combo || source === "cross" ? 1 + m.combo * 0.01 : 1);
     if (["salvo", "gravity", "collapse"].includes(source)) n *= stat.weapon.damage;
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
@@ -775,7 +830,7 @@ const FrostArsenal = (() => {
     return n;
   }
   function interval(stat, i, base) {
-    if (i === 0) return (base * stat.weapon.delay) / stat.haste;
+    if (i === 0) return (base * stat.weapon.delay * (stat.balance?.beat ?? 1)) / stat.haste;
     if (i === 4) return base * stat.evasion;
     return i < 4 ? base * stat.cooldown : base;
   }
@@ -840,13 +895,7 @@ const FrostArsenal = (() => {
     diff("冻结时间", base.freeze, next.freeze, 100, "%");
     diff("吸血", base.leech, next.leech, 100, "%");
     diff("格挡", base.block, next.block, 100, "%");
-    diff(
-      "破防力",
-      base.weapon.force * (1 + base.m.force * 0.01),
-      next.weapon.force * (1 + next.m.force * 0.01),
-      100,
-      "%",
-    );
+    diff("破防力", pressure(base), pressure(next), 100, "%");
     for (let i = 1; i < schools.length; i++)
       diff(schools[i] + "抗性", base.resistances[i], next.resistances[i], 1, "%");
     for (const { key, label, unit } of table) {
@@ -879,6 +928,11 @@ const FrostArsenal = (() => {
     dyes,
     surface,
     weapons,
+    balance,
+    pressure,
+    ordinary,
+    stations,
+    fittingCost,
     relics,
     attributes,
     table,

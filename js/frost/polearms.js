@@ -246,6 +246,7 @@ Art.polearms = (() => {
     ]);
     f.glow(0, 0.21, 0, gem, 0.477, 0.343);
     Art.attire.socketMarks(f, p, 0, 0.34, 0.047);
+    Art.attire.ballast(f, p);
   }
   // Only one blade appears on an arm. The turntable and the inventory
   // portrait show the matched pair with the two edges facing away.

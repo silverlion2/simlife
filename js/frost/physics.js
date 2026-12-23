@@ -301,11 +301,22 @@ const FrostPhysics = (() => {
     }
     return null;
   }
-  function clash(g, block, theta, arm, heavy = false, defender = false, cut = /** @type {any} */ (null)) {
+  function clash(
+    g,
+    block,
+    theta,
+    arm,
+    heavy = false,
+    defender = false,
+    cut = /** @type {any} */ (null),
+    momentum = sqrt(cut?.inertia ?? 1),
+  ) {
     if (!block) return;
     const y = min(heavy ? 1.477 : arm === 3 ? 0.974 : 1.182, block.height - 0.113);
     const material = block.material;
-    const force = defender ? 0.487 : arm === 3 ? 0.552 : arm === 4 ? 0.665 : heavy ? 1.194 : 0.813;
+    const force = defender
+      ? 0.487
+      : momentum * (arm === 3 ? 0.552 : arm === 4 ? 0.665 : heavy ? 1.194 : 0.813);
     const point = {
       x: block.x,
       z: block.z,

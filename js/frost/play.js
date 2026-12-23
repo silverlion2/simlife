@@ -2070,6 +2070,10 @@
       case "outfit":
         if (screen !== "bag" || !s.equip[n]) return;
         wardrobe.slot = n;
+        if (n !== 0 && wardrobe.recipe === 3) {
+          wardrobe.recipe = 0;
+          wardrobe.focus = false;
+        }
         wardrobe.style = wardrobe.operation = null;
         if (tab === 1 || tab === 2) tab = 0;
         break;
@@ -2087,6 +2091,11 @@
         wardrobe.focus = !wardrobe.focus;
         break;
       case "testCut":
+        if (screen !== "bag" || !(tab === 0 || (tab === 3 && wardrobe.recipe === 3))) return;
+        if (wardrobe.focus) {
+          wardrobe.focus = false;
+          display();
+        }
         FrostArmory.cut(view);
         return;
       case "resetFit":
@@ -2111,6 +2120,9 @@
         break;
       }
       case "recipe":
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 3) return;
+        if (n === 3) wardrobe.slot = 0;
+        wardrobe.focus = n === 3;
         wardrobe.recipe = n;
         wardrobe.operation = null;
         break;
@@ -2128,17 +2140,20 @@
         say("锻造完成　·　" + gearName(s.bag[selected]));
         chime();
         break;
+      case "weight":
       case "bore":
       case "setStone":
       case "removeStone":
       case "letter":
       case "refine": {
-        if (screen !== "bag" || tab !== 3 || !game.town) return;
+        if (screen !== "bag" || tab !== 3 || (!game.town && cmd !== "weight")) return;
+        if ((cmd === "weight") !== (wardrobe.recipe === 3)) return;
         const index = cmd === "bore" ? 0 : n;
         if (!A.quote(game, wardrobe.slot, cmd, index)) return;
         wardrobe.operation = { act: cmd, n: index };
         break;
       }
+      case "clearWeight":
       case "decline":
         wardrobe.operation = null;
         break;
@@ -2148,7 +2163,7 @@
         if (A.temper(game, wardrobe.slot, q.act, q.n)) {
           view.dress();
           chime();
-          say("加工完成　·　" + gearName(s.equip[wardrobe.slot]));
+          if (q.act !== "weight") say("加工完成　·　" + gearName(s.equip[wardrobe.slot]));
         }
         wardrobe.operation = null;
         break;
@@ -2175,6 +2190,7 @@
         Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "" });
         wardrobe.style = wardrobe.operation = null;
         wardrobe.focus = false;
+        if (wardrobe.recipe === 3) wardrobe.recipe = 0;
         tab = n;
         category = -1;
         bagScroll = 0;
@@ -2524,6 +2540,8 @@
       "removeStone",
       "letter",
       "refine",
+      "weight",
+      "recipe",
       "bore",
     ].includes(cmd)
       ? 0

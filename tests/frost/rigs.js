@@ -3641,6 +3641,81 @@ async function render() {
   }
   testLords();
 
+  function testWeights() {
+    // Inspect both the forge turntable and the moving field mesh. Each
+    // detent must have actual metal there, on both limbs / both knives.
+    const point = new T.Vector3(),
+      offset = new T.Vector3();
+    let pins = 0,
+      poses = 0,
+      models = 0,
+      worst = 0,
+      ground = Infinity;
+    for (let id = 0; id < 7; id++)
+      for (let n = 0; n < 5; n++) {
+        const s = Frost.initial(81);
+        s.equip[0] = FrostArsenal.styled(s.equip[0], id, 4, 2);
+        Object.assign(s.equip[0].imprint, { weight: n, holes: 3, stones: [0, 1, 2] });
+        const b = FrostArsenal.balance(id, n);
+        for (const studio of [true, false]) {
+          const actor = Art.warrior(-1, -1, s.equip, studio, s.tide, studio ? { part: 0 } : {});
+          models++;
+          const parts = [];
+          actor.traverse((o) => {
+            for (const origin of o.userData.ballast || []) {
+              ensure(Math.abs(Math.abs(origin[1]) - Math.abs(b.y)) < 1e-6, "wrong detent");
+              let near = Infinity;
+              offset.fromArray(origin);
+              for (const item of actor.userData.hitSurface.parts) {
+                if (item.joint !== o) continue;
+                for (let i = 0; i < item.p.length; i += 3)
+                  near = Math.min(near, point.fromArray(item.p, i).distanceTo(offset));
+              }
+              worst = Math.max(worst, near);
+              ensure(near < 0.139, "pin missing metal " + [id, n, studio, near]);
+              parts.push({ o, origin });
+              pins++;
+            }
+          });
+          ensure(
+            parts.length === (id === 3 || id === 6 ? 2 : 1),
+            "missing paired sliders " + [id, n, studio, parts.length],
+          );
+          if (!studio) {
+            const g = new Frost.World(
+              s,
+              () => {},
+              () => 0.5,
+            );
+            s.wins.fill(1);
+            FrostFencing.practice(g, 0, 0);
+            g.intro = 0;
+            scene.add(actor);
+            g.use(0);
+            for (let i = 0; i < 29; i++) {
+              const sample = FrostFencing.pose(g);
+              actor.userData.pose(sample, 1 + g.time, g);
+              actor.updateMatrixWorld(true);
+              for (const { o, origin } of parts) {
+                point.fromArray(origin).applyMatrix4(o.matrixWorld);
+                ground = Math.min(ground, point.y);
+                ensure(
+                  Number.isFinite(point.length()) && point.y > 0.001 && point.y < 6.3,
+                  "unseated mass " + [id, n, i, point.y],
+                );
+              }
+              poses++;
+              g.step(g.cooldown(0) / 28);
+            }
+          }
+          Art.release(actor);
+        }
+      }
+    ensure(models === 70 && pins === 90 && poses === 1015, "missing weight coverage");
+    totals.weights = { models, pins, poses, worst, ground };
+  }
+  testWeights();
+
   function testCoverage() {
     const prior = Art.software,
       quality = Art.detail;

@@ -51,10 +51,13 @@ const FrostBallistics = (() => {
   }
   // Short anticipation for the arms. Damage, mana, hit sounds, hit stop and
   // marks occur at impact, even when the target has moved in the meantime.
+  const drawTime = (id, beat = 1) => (id === bow ? 0.097 : 0.128) * beat;
   function draw(g, id, p, power) {
     const { h } = g,
       a = g.art.volley;
-    const start = id === bow ? 0.097 : 0.128;
+    const beat = g.attributes?.balance?.beat ?? 1;
+    const start = drawTime(id, beat);
+    h.swing = 0.32 * beat;
     const aim = choose(g, id, p);
     h.angle = aim.yaw;
     a.draw = {
@@ -233,7 +236,17 @@ const FrostBallistics = (() => {
         z = o.z + cs * d;
       if ((g.trail || g.delve || physics.training(g)) && !g.combatFloor(x, z)) {
         const block = physics.obstacle(g, o, { x: x + sn * 0.519, z: z + cs * 0.519 }, 0.067);
-        if (block) physics.clash(g, block, o.yaw, o.id);
+        if (block)
+          physics.clash(
+            g,
+            block,
+            o.yaw,
+            o.id,
+            false,
+            false,
+            null,
+            basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1,
+          );
         return false;
       }
       let next = null,
@@ -321,6 +334,7 @@ const FrostBallistics = (() => {
     staff,
     ranged,
     basic,
+    drawTime,
     reach,
     state,
     clear,

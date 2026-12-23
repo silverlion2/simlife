@@ -15,15 +15,15 @@ const FrostMelee = (() => {
   const windups = [0.087, 0.112, 0.146];
   const follow = [0.228, 0.269, 0.294];
   const lengths = [1.633, 1.667, 1.581];
-  function timeline(id, combo, cooldown = 1, wide = false) {
-    if (T.uses(id)) return T.timeline(id, combo, cooldown, wide);
+  function timeline(id, combo, cooldown = 1, wide = false, beat = 1) {
+    if (T.uses(id)) return T.timeline(id, combo, cooldown, wide, beat);
     // Haste shortens the preparation and recovery together. The active
     // interval still fits entirely inside even a fully hastened attack.
     const overhead = combo === 2;
     const wind = windups[id] * (overhead ? 1.36 : combo === 1 ? 0.927 : 1);
     const half = wind * (overhead ? 0.42 : 0.585);
     const tail = follow[id] * (overhead ? 1.186 : 1);
-    const speed = Math.min(1, (cooldown * 0.966) / (wind + tail));
+    const speed = Math.min(beat, (cooldown * 0.966) / (wind + tail));
     return {
       id,
       combo,
@@ -40,9 +40,11 @@ const FrostMelee = (() => {
   function start(g, id, power, fixture = /** @type {{x:number,z:number}|null} */ (null)) {
     const h = g.h;
     const branch = g.s.discipline.path[0];
-    const motion = timeline(id, h.combo, h.cd[0], branch === 2);
+    const balance = g.attributes?.balance;
+    const motion = timeline(id, h.combo, h.cd[0], branch === 2, balance?.beat);
     const cut = {
       ...motion,
+      inertia: balance?.inertia ?? 1,
       fixture,
       angle: h.angle,
       branch,
