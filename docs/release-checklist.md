@@ -2,6 +2,8 @@
 
 ## Frost Harbor
 
+- Use `npm run test:frost:rescue` and `npm run test:frost:rigs` on the candidate. Check the contract costs, response to a full warehouse, single payment and the return after reloading. Confirm that the heart shows one fewer lock after each exposed limb falls. Check that both a long and a short weapon can reach it.
+- Take a cargo ship through a coastal return, a guarded run and a deep-water rescue with the party active. Check F7 at the town HUD with urgent, idle and waiting ships. Verify the damage lanes with the overhead and F2 cameras.
 - Finish the homeward fleet with the full campaign controls and a separate late-game fixture. Confirm that the ending is replayable, the reward cannot be claimed again, the 2D party keeps working and voyage checkpoints survive export. Test the ship and the observatory on the actual distribution.
 
 - Capture the packaged web game in an isolated profile with `npm run capture:frost`. Review the initial game separately from the advanced test campaign. Compare boss equipment, portal previews and route transitions.

@@ -16,6 +16,10 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 
 | File | Dimensions | Use |
 |---|---|---|
+| `drowned.png` | 1536 × 1024 | Original key art of a bell-crowned octopus on the convoy distress panel. |
+| `gundeck.png` | 1254 × 1254 | Original overhead plank material with a bronze compass inlay, mapped to the stranded convoy ship. Rain, pooling water and reflections use a real-time shader. |
+| `undertow.png` | 1254 × 1254 | Four original surface swatches for deep-sea enemies, weighted arms, scales, nacre and chased bronze. |
+| `sealanes.png` | 1536 × 1024 | Original painted trade chart with four partner ports and the central harbor. Live route lines, ships, weather, manifests and distress markers are drawn by the game. |
 | `atlas.png` | 1586 × 992 | Illustrated six-port chart with separate interactive pins |
 | `return.png` | 1672 × 941 | Homecoming illustration for the epilogue |
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |

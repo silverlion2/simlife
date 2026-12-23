@@ -9,6 +9,7 @@ FrostFX.contact = (() => {
     gem = [0x52cfff, 0xd7fdff];
   const palettes = {
     plate: metal,
+    bell: [0xffc03c, 0xffffdd],
     cloth: [0xf4774c, 0xffd3a1],
     wood: [0xe38834, 0xffdf93],
     scale: [0x35ffc5, 0xb0ffee],
@@ -38,19 +39,28 @@ FrostFX.contact = (() => {
       (fade ? 6 : p.broken ? 35 : p.heavy || p.lethal ? 28 : p.crit ? 22 : 16);
     const s = Math.sin(p.angle),
       c = Math.cos(p.angle);
-    const distance = p.boss ? (view.game.zone >= 3 ? 1.34 : 0.652) : 0.298;
+    const distance =
+      p.deep != null
+        ? [0.464, 0.688, 0.839, 0.817, 0.987][p.deep]
+        : p.boss
+          ? view.game.zone >= 3
+            ? 1.34
+            : 0.652
+          : 0.298;
     const joint = Art.plates.position(view, p);
     const lift =
       joint?.y ??
-      (p.shell
-        ? [0.783, 1.1, 1.472][p.shell - 1]
-        : p.creature
-          ? [1.16, 0.915, 1.597][p.creature - 1]
-          : p.boss
-            ? view.game.zone >= 3
-              ? 2.47
-              : 1.78
-            : 1.31);
+      (p.deep != null
+        ? [1.171, 1.083, 2.231, 1.588, 1.863][p.deep]
+        : p.shell
+          ? [0.783, 1.1, 1.472][p.shell - 1]
+          : p.creature
+            ? [1.16, 0.915, 1.597][p.creature - 1]
+            : p.boss
+              ? view.game.zone >= 3
+                ? 2.47
+                : 1.78
+              : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force);

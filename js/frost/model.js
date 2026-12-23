@@ -6,6 +6,7 @@ const Frost = (() => {
   const fleet = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const lattice = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
+  const wreck = typeof module !== "undefined" ? require("./wreck") : FrostWreck;
   const bastion = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const fencing = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
@@ -29,6 +30,13 @@ const Frost = (() => {
     { name: "沉潮海堤", boss: "覆潮海龙", note: "避开吐息，穿过浪墙", color: "#73efda", lv: 8 },
     { name: "日蚀钟庭", boss: "司辰者", note: "打碎钟摆，逃出时针的轨迹", color: "#ffcf83", lv: 9 },
     { name: "霜港外闸", boss: bastion.units[2], note: "守住两闸，鸣钟抢修", color: "#f6a875", lv: 3 },
+    {
+      name: "断潮海眼",
+      boss: wreck.names[4],
+      note: "击断拖锚腕和臼炮腕，让心钟失守",
+      color: "#66dad1",
+      lv: 2,
+    },
   ];
   const sigils = [
     {
@@ -213,7 +221,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -291,6 +299,7 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
     if (s?.civic && typeof s.civic === "object" && s.civic.watch === undefined) s.civic.watch = null;
     if (s?.civic && typeof s.civic === "object" && s.civic.south === undefined) s.civic.south = null;
+    if (s?.civic && typeof s.civic === "object" && s.civic.convoy === undefined) s.civic.convoy = null;
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
     if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;
@@ -440,6 +449,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof fleet.pick>} */ leg = null;
     /** @type {ReturnType<typeof trails.make>|null} */ trail = null;
     /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
+    /** @type {ReturnType<typeof wreck.begin>|null} */ wreck = null;
     charge = 0;
     salutes = 0;
     signalCooldown = 0;
@@ -882,6 +892,7 @@ const Frost = (() => {
       return partners.command(this);
     }
     home() {
+      this.wreck = null;
       this.siege = null;
       this.art = fencing.state();
       this.art.valor += neighbors.benefit(this.s, 3);
@@ -937,6 +948,7 @@ const Frost = (() => {
       this.recall();
     }
     clears(zone) {
+      if (zone === wreck.zone) return this.s.civic.convoy?.saves.reduce((a, b) => a + b, 0) || 0;
       if (zone === bastion.zone) return bastion.total(this.s.bastion);
       return zone === 4 ? this.s.saga.wins : zone === 3 ? this.s.tide.kills : this.s.wins[zone];
     }
@@ -964,6 +976,7 @@ const Frost = (() => {
       }
     }
     accessible(zone, rank = 1) {
+      if (zone === wreck.zone) return false;
       if (zone === bastion.zone) return bastion.available(this.s, rank);
       return (
         Number.isInteger(zone) &&
@@ -998,6 +1011,24 @@ const Frost = (() => {
     }
     dispatch() {
       return fleet.dispatch(this, route(this.s));
+    }
+    rescue(port, id, rank = 1) {
+      if (!this.town) return false;
+      const q = wreck.contract(this.s, port, id, rank);
+      if (!q) return false;
+      this.home();
+      this.ration = civic.depart(this);
+      this.zone = wreck.zone;
+      this.rank = rank;
+      this.wreck = wreck.begin(q);
+      this.h.z = 7.16;
+      this.h.angle = Math.PI;
+      this.h.hp = this.attributes.hp;
+      this.h.pots = this.attributes.pots;
+      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      this.spawn();
+      this.recall();
+      return true;
     }
     enter(zone, rank = 1, fork = -1) {
       if (!this.town || !this.accessible(zone, rank)) return false;
@@ -1036,6 +1067,7 @@ const Frost = (() => {
       this.canShatter = false;
       this.shots = [];
       this.danger = [];
+      if (this.wreck) return wreck.spawn(this);
       if (this.siege) return bastion.spawn(this);
       if (this.zone === 4) {
         this.enemies.push(fleet.sentinel(this));
@@ -1117,10 +1149,12 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
+      if (this.wreck) return wreck.inside(x, z);
       if (this.siege) return Math.abs(x) <= bastion.limit.x && Math.abs(z) <= bastion.limit.z;
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
+      if (this.wreck) return wreck.move(unit, x, z);
       if (this.siege) {
         const b = bastion.limit;
         unit.x = clamp(unit.x + x, -b.x, b.x);
@@ -1177,7 +1211,7 @@ const Frost = (() => {
       const firing = i === 0 && shots.ranged(id);
       const reach = firing
         ? shots.reach(id)
-        : this.zone === 3 || (this.siege && enemy?.kind === 2)
+        : this.zone === 3 || ((this.siege || this.wreck) && enemy?.kind === 2)
           ? 3.86
           : 2.85;
       if (
@@ -1248,7 +1282,8 @@ const Frost = (() => {
             e.hp <= 0 ||
             e.shield ||
             distance(e, dest) >
-              (i === 1 ? 5.4 : 4) + (isDrake(this.zone, e) || (this.siege && e.kind === 2) ? 1.15 : 0)
+              (i === 1 ? 5.4 : 4) +
+                (isDrake(this.zone, e) || ((this.siege || this.wreck) && e.kind === 2) ? 1.15 : 0)
           )
             continue;
           if (i === 1) e.stun = (e.kind === 2 ? 0.6 : 2) * this.attributes.freeze;
@@ -1341,6 +1376,7 @@ const Frost = (() => {
       );
       if (contact.part !== null) this.tally.chips++;
       if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
+      if (this.wreck) wreck.hit(this, e, contact);
       if (this.siege) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
@@ -1356,7 +1392,7 @@ const Frost = (() => {
       }
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
-        if (e.anchor) this.emit("death", e);
+        if (e.anchor || e.deep === 2 || e.deep === 3) this.emit("death", e);
         else this.reward(e);
       }
       if (pulse) lattice.burst(this, e, pulse);
@@ -1367,7 +1403,7 @@ const Frost = (() => {
     }
     get lootZone() {
       // An early defense should never bypass a chapter of item progression.
-      return this.siege ? Math.min(4, this.rank - 1) : this.zone;
+      return this.siege || this.wreck ? Math.min(4, this.rank - 1) : this.zone;
     }
     reward(e) {
       const boss = e.kind === 2,
@@ -1396,10 +1432,15 @@ const Frost = (() => {
         const randomSlot = Math.floor(this.random() * slots.length);
         // Early victories include a primary piece while the rest of a run
         // rolls across every slot, including the new defensive pieces.
-        const slot = boss && this.zone < 3 && !this.clears(this.zone) ? [0, 1, 2][this.zone] : randomSlot;
+        const slot =
+          boss && this.zone < 3 && !this.clears(this.zone)
+            ? [0, 1, 2][this.zone]
+            : boss && this.wreck
+              ? this.wreck.slots[randomSlot % 3]
+              : randomSlot;
         const r = this.random() / (1 + Math.min(1.25, mods.luck * 0.01));
         const tier = boss
-          ? r < 0.24 + this.lootZone * 0.13
+          ? (this.wreck?.count === 3 && this.rank >= 3) || r < 0.24 + this.lootZone * 0.13
             ? 3
             : 2
           : r < 0.03
@@ -1413,7 +1454,13 @@ const Frost = (() => {
         const bonus = this.leg ? 3 + this.leg.depth * 2 + (this.leg.risk ? 2 : 0) : 0;
         const base = Math.min(
           100000,
-          5 + this.lootZone * 4 + this.rank * 2 + tier * 3 + bonus + Math.floor(this.random() * 4),
+          5 +
+            this.lootZone * 4 +
+            this.rank * 2 +
+            tier * 3 +
+            bonus +
+            (boss && this.wreck ? this.wreck.count : 0) +
+            Math.floor(this.random() * 4),
         );
         const gear = {
           slot,
@@ -1424,7 +1471,20 @@ const Frost = (() => {
           plus: 0,
           name: affix[attr] + "·" + ["灰烬", "幽蓝", "黎明", "神谕"][tier] + slots[slot],
         };
-        this.roll(gear, !!e.elite || !!(boss && (this.trail || this.siege)), Math.floor(r * 1999));
+        this.roll(
+          gear,
+          !!e.elite || !!(boss && (this.trail || this.siege || this.wreck)),
+          Math.floor(r * 1999),
+        );
+        if (boss && this.wreck) {
+          this.wreck.slot = slot;
+          this.wreck.loot = gear.name;
+          this.wreck.prize = gear;
+          if (gear.imprint) {
+            gear.imprint.holes = Math.max(gear.imprint.holes, Math.min(this.wreck.count, tier));
+            gear.imprint.dye = [5, 2, 4, 1][this.wreck.port];
+          }
+        }
         heritage.roll(this, e, gear);
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
@@ -1433,13 +1493,29 @@ const Frost = (() => {
     }
     collect(drop) {
       const s = this.s;
-      if (s.bag.length >= 36) {
+      const voyagePrize = this.wreck && this.wreck.prize === drop.gear ? this.wreck : null;
+      // Reserve the final pack space if no locker remains at home. If the
+      // hero already has a full pack, put this voyage's unique prize into
+      // storage before considering any normal overflow replacements.
+      const locker = s.kits.chest.length < kits.capacity;
+      if (voyagePrize && s.bag.length >= kits.carry && locker) {
+        s.kits.chest.push(drop.gear);
+        voyagePrize.destination = "装备箱";
+        this.trophies.push(drop.gear);
+        this.summary.gear++;
+        this.emit("loot", drop.gear);
+        this.say("背包已满，救援奖励送入装备箱");
+        return;
+      }
+      const hold =
+        this.wreck && !this.wreck.destination && !voyagePrize && !locker && s.bag.length < kits.carry;
+      if (s.bag.length >= kits.carry - Number(hold)) {
         // Keep locked and enhanced pieces. For equal rarity, only replace
         // a strictly dominated version of the same slot and affix.
         const next = drop.gear;
         let index = -1;
         s.bag.forEach((g, i) => {
-          if (!arsenal.outranks(next, g)) return;
+          if (this.wreck?.prize === g || !arsenal.outranks(next, g)) return;
           const old = s.bag[index];
           if (!old || old.tier > g.tier || (old.tier === g.tier && old.base > g.base)) index = i;
         });
@@ -1447,12 +1523,14 @@ const Frost = (() => {
         if (index < 0) {
           heritage.reclaim(this.s, next);
           this.gain(salvageValue(next));
-          this.say("背包已满，新掉落已分解");
+          if (voyagePrize) voyagePrize.destination = "背包与装备箱均满 · 已分解";
+          this.say(hold ? "保留最后一格给救援奖励，普通掉落已分解" : "背包已满，新掉落已分解");
           return;
         }
         this.salvage(index);
         this.say("背包已满，已分解较弱的未锁定装备");
       }
+      if (voyagePrize) voyagePrize.destination = "背包";
       this.trophies.push(drop.gear);
       s.bag.push(drop.gear);
       this.summary.gear++;
@@ -1465,7 +1543,9 @@ const Frost = (() => {
       shots.clear(this);
       heritage.clear(this);
       if (win) {
-        if (this.siege) {
+        if (this.wreck) {
+          if (!wreck.settle(this)) return;
+        } else if (this.siege) {
           if (!bastion.settle(this)) return;
         } else if (this.trail) {
           if (this.trail.rescued) neighbors.record(this.s, "rescue");
@@ -1478,7 +1558,11 @@ const Frost = (() => {
           this.summary.scales = this.rank;
           this.s.tide.scales = Math.min(999999999, this.s.tide.scales + this.rank);
         } else this.s.wins[this.zone]++;
-        this.summary.core = this.siege ? this.rank : (this.zone + 1 + (this.trail ? 1 : 0)) * this.rank;
+        this.summary.core = this.wreck
+          ? this.rank + this.wreck.count
+          : this.siege
+            ? this.rank
+            : (this.zone + 1 + (this.trail ? 1 : 0)) * this.rank;
         this.gain([0, 0, 0, this.summary.core]);
         this.s.best = Math.max(this.s.best, this.rank);
         for (const d of this.drops) this.collect(d);
@@ -1663,6 +1747,7 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt)) return;
+      if (this.wreck) return wreck.step(this, e, dt);
       if (this.siege) return bastion.step(this, e, dt);
       if (e.creature) return wild.step(this, e, dt);
       if (this.zone === 4) return fleet.clock(this, e, dt);
@@ -1768,7 +1853,7 @@ const Frost = (() => {
             (this.lock
               ? range
                 ? range - 0.2
-                : this.zone === 3 || (this.siege && this.lock.kind === 2)
+                : this.zone === 3 || ((this.siege || this.wreck) && this.lock.kind === 2)
                   ? 3.65
                   : 2.6
               : 0.18)
@@ -1806,6 +1891,10 @@ const Frost = (() => {
       ) {
         h.angle = bearing(h, this.sight);
       }
+      if (this.wreck) {
+        wreck.tick(this, dt);
+        if (this.result) return;
+      }
       if (this.trail) trails.scout(this, dt);
       if (this.siege) {
         bastion.tick(this, dt);
@@ -1837,6 +1926,10 @@ const Frost = (() => {
       });
       if (!this.enemies.length) {
         if (this.practice) return;
+        if (this.wreck) {
+          wreck.cleared(this);
+          return;
+        }
         if (this.trail) {
           melee.interrupt(this);
           shots.clear(this);

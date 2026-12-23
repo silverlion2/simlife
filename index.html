@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="css/desktop.css" />
     <link rel="stylesheet" href="css/bastion.css" />
     <link rel="stylesheet" href="css/quayside.css" />
+    <link rel="stylesheet" href="css/charter.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -156,7 +157,10 @@
             <span></span>
           </section>
           <small></small>
-          <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
+          <nav id="chartLinks" aria-label="港口海图">
+            <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
+            <button id="sailing" data-go="trade" title="四海航会 (F7)" hidden><span></span> <kbd>F7</kbd></button>
+          </nav>
         </div>
         <section id="navigation">
           <div id="combatCameras" hidden>
@@ -324,6 +328,8 @@
     <script src="js/frost/bastion.js"></script>
     <script src="js/frost/neighbors.js"></script>
     <script src="js/frost/borough.js"></script>
+    <script src="js/frost/convoy.js"></script>
+    <script src="js/frost/wreck.js"></script>
     <script src="js/frost/watch.js"></script>
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/company.js"></script>
@@ -355,6 +361,9 @@
     <script src="js/frost/warrior.js"></script>
     <script src="js/frost/creatures.js"></script>
     <script src="js/frost/carapace.js"></script>
+    <script src="js/frost/brine.js"></script>
+    <script src="js/frost/leviathan.js"></script>
+    <script src="js/frost/raiders.js"></script>
     <script src="js/frost/dragon.js"></script>
     <script src="js/frost/warden.js"></script>
     <script src="js/frost/observatory.js"></script>
@@ -362,6 +371,7 @@
     <script src="js/frost/flagship.js"></script>
     <script src="js/frost/coast.js"></script>
     <script src="js/frost/rampart.js"></script>
+    <script src="js/frost/adrift.js"></script>
     <script src="js/frost/batteries.js"></script>
     <script src="js/frost/fjord.js"></script>
     <script src="js/frost/pursuit.js"></script>
@@ -384,6 +394,7 @@
     <script src="js/frost/starlight.js"></script>
     <script src="js/frost/soulfx.js"></script>
     <script src="js/frost/barrage.js"></script>
+    <script src="js/frost/soundings.js"></script>
     <script src="js/frost/hunt.js"></script>
     <script src="js/frost/companions.js"></script>
     <script src="js/frost/sigils.js"></script>
@@ -395,6 +406,7 @@
     <script src="js/frost/chronicle.js"></script>
     <script src="js/frost/codex.js"></script>
     <script src="js/frost/defense.js"></script>
+    <script src="js/frost/charter.js"></script>
     <script src="js/frost/district.js"></script>
     <script src="js/frost/folk.js"></script>
     <script src="js/frost/brigade.js"></script>

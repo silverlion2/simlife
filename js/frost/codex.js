@@ -53,12 +53,48 @@ const FrostCodex = (() => {
     ["雷螺炮", "它偏爱在城墙外停下轰击。赶到紫圈里，面向炮螺完美架反，替闸门挡下炮弹。"],
     ["沉船齐射", "船炮会同时轰击多座闸门。破防可截断齐射和撞城，架反可暂时把它引向自己。"],
   ];
-  const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0 });
+  const entries = [
+    [
+      "甲板下有段铜管一直在响。水手敲了两下，它也回了两下。第三下，锯鳍划开了舱门。",
+      "它张开下颌、背鳍竖起时会沿长条扑咬。横向移动，等它扑空再回身重击。",
+    ],
+    [
+      "潮水带走了螺壳。它在船底找到一只空药桶，上面留着一条没烧完的引线。",
+      "它抬起大螯时会锁定落点。赶在引线燃尽前使它失衡，或在炮弹落地时架反。",
+    ],
+    [
+      "腕上的铁链来自失事的鹿铃号。每收一环，旧船钟就跟着响一声。",
+      "铁锚沿地面标出的直线扫出。挨中会被拖向腕根。打破韧性可以剪断这一击。",
+    ],
+    [
+      "货船消失三个月后，海峡又传回它的礼炮声。那时炮身早已长满藤壶。",
+      "螺旋腕会转动炮口，向成排的落点开火。沿垂直于炮列的方向闪避，抢火药可先削甲。",
+    ],
+    [
+      "人们曾把退潮时的钟声当成灯塔的回音。直到有一天，所有钟楼都已停摆，深处仍有钟在响。",
+      "击断双腕后，抓住心钟破防的时间进攻。疾步穿过钟波，大浪来时进入青色通道。",
+    ],
+  ];
+  const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0, port: 0 });
   function details(s) {
     const zone = s.zone,
       role = s.role,
       kind =
         zone === FrostBastion.zone ? role : zone > 2 || role === 2 || role === 3 ? 2 : role === 1 ? 1 : 0;
+    if (zone === FrostWreck.zone) {
+      const foe = FrostWreck.profile(role, s.port);
+      const region = Frost.zones[zone];
+      return {
+        zone,
+        region,
+        foe,
+        name: FrostWreck.names[role],
+        area: FrostConvoy.routes[s.port].name,
+        technique: [role === 4 ? "回钟潮 · 浪刃横断" : FrostWreck.castNames[role], entries[role][1]],
+        role,
+        beast: null,
+      };
+    }
     const beast = role === 5 ? FrostWild.beasts[zone] : null;
     const foe = {
       zone,
@@ -104,28 +140,47 @@ const FrostCodex = (() => {
     s.dents = 0;
     const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
-    const types = foe.carapace ? FrostBastion.units : ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
+    const atSea = zone === FrostWreck.zone;
+    const types = atSea
+      ? ["夜鳗", "寄居虾", "拖锚腕", "臼炮腕", "巨魇"]
+      : foe.carapace
+        ? FrostBastion.units
+        : ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
     const nav = Frost.zones.map((z, i) => btn("species:" + i, z.name, i === zone ? "active" : "")).join("");
     const roles =
-      zone > 2 && !foe.carapace
+      zone > 2 && !foe.carapace && !atSea
         ? ""
         : `<div class="tabs codex-roles">${types.map((k, i) => btn("role:" + i, k, role === i ? "active" : "")).join("")}</div>`;
     const suffix = foe.elite ? " · " + T.affixes[foe.elite - 1] : "";
-    const elite = foe.elite
-      ? `<div class="tabs codex-elite">${T.affixes.map((k, i) => btn("affix:" + (i + 1), k, i + 1 === s.elite ? "active" : "")).join("")}</div>`
-      : "";
-    const mastery = beast
-      ? beast.trait
-      : foe.vault
-        ? T.regions[zone].heirloom
-        : boss
-          ? g.clears(zone) + " 次征服"
-          : foe.kind
-            ? foe.carapace
-              ? "远程 · 抛射"
-              : "远程 · 直线"
-            : "近战 · 扇形";
-    const plot = beast ? beast.lore : lore[zone][foe.carapace ? role : zone > 2 || role === 4 ? 0 : role];
+    const elite = atSea
+      ? `<div class="tabs co-shores">${FrostConvoy.routes.map((r, i) => btn("water:" + i, r.name, s.port === i ? "active" : "")).join("")}</div>`
+      : foe.elite
+        ? `<div class="tabs codex-elite">${T.affixes.map((k, i) => btn("affix:" + (i + 1), k, i + 1 === s.elite ? "active" : "")).join("")}</div>`
+        : "";
+    const mastery = atSea
+      ? boss
+        ? "心钟 · 获救 " + g.clears(zone) + " 航"
+        : role % 2
+          ? "远程 · 抛射"
+          : role === 2
+            ? "铁锚 · 拖拽"
+            : "近战 · 突袭"
+      : beast
+        ? beast.trait
+        : foe.vault
+          ? T.regions[zone].heirloom
+          : boss
+            ? g.clears(zone) + " 次征服"
+            : foe.kind
+              ? foe.carapace
+                ? "远程 · 抛射"
+                : "远程 · 直线"
+              : "近战 · 扇形";
+    const plot = atSea
+      ? entries[role][0]
+      : beast
+        ? beast.lore
+        : lore[zone][foe.carapace ? role : zone > 2 || role === 4 ? 0 : role];
     const defenses = resistances(zone, foe);
     title(
       "远征手记　·　敌人图鉴",
@@ -215,12 +270,16 @@ const FrostCodex = (() => {
         } else {
           if (t < 0.438) {
             const k = 1 - t / 0.438;
-            if (foe.carapace) base.aim = { kind: boss ? 3 : foe.kind, t: k, max: 1 };
+            if (foe.deep != null) base.cast = { id: foe.deep, t: k, max: 1, length: 4.617 };
+            else if (foe.carapace) base.aim = { kind: boss ? 3 : foe.kind, t: k, max: 1 };
             else if (zone > 2) base.intent = { shape: zone === 3 ? "fan" : "hands", t: k, max: 1 };
             else if (foe.vault) {
               base.castTime = k;
               base.castLength = 1;
             } else base.wind = { t: k, max: 1 };
+          } else if (foe.deep != null && t < 0.834) {
+            base.swing = (0.473 * (0.834 - t)) / 0.396;
+            base.fired = { id: foe.deep, length: 4.617 };
           } else if (t < 0.834) base.swing = ((boss || foe.carapace ? 0.53 : 0.32) * (0.834 - t)) / 0.396;
         }
         return base;

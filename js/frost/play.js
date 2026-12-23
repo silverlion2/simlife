@@ -19,6 +19,7 @@
   const codex = FrostCodex.state(),
     guild = FrostGuild.state(),
     wall = FrostDefense.state(),
+    trade = FrostCharter.state(),
     camp = FrostCamp.state(),
     bounties = FrostBounties.state(),
     school = FrostSchool.state(),
@@ -185,7 +186,27 @@
   }
   function event(type, p) {
     view?.event(type, p);
+    if (game?.wreck && s.sound) music?.sea(game, type, p);
     switch (type) {
+      case "haul":
+        say(FrostWreck.goods[p.id] + "　·　" + FrostWreck.assistance[p.id], 1550);
+        note(394 + p.id * 98, 790 + p.id * 197, 0.338, "sine", 0.064);
+        break;
+      case "disarm":
+        say(FrostWreck.names[p.deep] + "已断　·　" + game.wreck.downs + " / 2", 1240);
+        break;
+      case "cutCord":
+        say("打断　" + FrostWreck.castNames[p.id], 971);
+        break;
+      case "redBell":
+        say("心钟狂暴　·　连续回钟潮");
+        break;
+      case "bronze":
+        say("钟壳破碎　·　全力攻击！", 1620);
+        break;
+      case "dragged":
+        say("铁锚钩锁　·　横向闪避可躲开", 1310);
+        break;
       case "text":
         say(p);
         break;
@@ -252,11 +273,15 @@
         say("号令响起　·　修复 24%，射速翻倍 6 秒");
         break;
       case "wave":
-        waveIntro = game.siege
-          ? "第 " + p + " 波 · 守住两闸"
-          : p === 3
-            ? zones[game.zone].boss + " 苏醒了"
-            : "第 " + p + " 波 · 清除守卫";
+        waveIntro = game.wreck
+          ? p === 1
+            ? "靠近货箱 · 击退海兽"
+            : "沉钟巨魇 · 先击断双腕"
+          : game.siege
+            ? "第 " + p + " 波 · 守住两闸"
+            : p === 3
+              ? zones[game.zone].boss + " 苏醒了"
+              : "第 " + p + " 波 · 清除守卫";
         note(94, 42, 0.75, "triangle", 0.14);
         break;
       case "chime":
@@ -444,7 +469,7 @@
         break;
       case "supply":
         if (screen) wallet();
-        if (screen === "civic" || screen === "camp") refreshLedger();
+        if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
         if (screen === "party") {
           $("#campDoor").textContent = FrostCamp.call(s);
           $("#huntDoor").textContent = huntName();
@@ -580,7 +605,7 @@
         .join("")}</div>
       ${FrostGuild.banner(game, btn)}
       ${FrostTide.banner(game)}
-      <div class="pair chart-links wall-charts">${btn("atlas", "航海图　·　九室遗迹　›")}${btn("bastion", "外闸守城　F4", "wall-link")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
+      <div class="pair chart-links wall-charts">${btn("atlas", "航海图　·　九室遗迹　›")}${btn("bastion", "外闸守城　F4", "wall-link")}${btn("trade", FrostCharter.trouble(s.civic.convoy) ? "货船求援　F7" : "四海航会　F7", "co-enter")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
       <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
       true,
     );
@@ -719,20 +744,24 @@
     const prize = FrostLoot.prize(game, { row, gear });
     const end = FrostChronicle.results(game, { btn });
     title(
-      game.siege
+      game.wreck
         ? win
-          ? "外闸守住了"
-          : "守城失利"
-        : win
-          ? game.leg
-            ? "航路打通"
-            : game.trail
-              ? "取回信物"
-              : game.zone === 4
-                ? "长夜破晓"
-                : "秘境净化"
-          : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread"><section><div class="effigy">${portrait(game.zone)}</div><h2>${end.name}</h2>
+          ? "商船脱险"
+          : "救援受挫"
+        : game.siege
+          ? win
+            ? "外闸守住了"
+            : "守城失利"
+          : win
+            ? game.leg
+              ? "航路打通"
+              : game.trail
+                ? "取回信物"
+                : game.zone === 4
+                  ? "长夜破晓"
+                  : "秘境净化"
+            : "战斗失利",
+      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread"><section><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
@@ -884,6 +913,9 @@
   }
   function display() {
     switch (screen) {
+      case "trade":
+        FrostCharter.panel(game, trade, { title, btn, resource });
+        break;
       case "bastion":
         FrostDefense.panel(game, view, wall, { title, btn, detailTools, pay });
         break;
@@ -1013,8 +1045,9 @@
         title(
           "操作指南",
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
+        <p>开市并将议事厅升到二级后，按 F7 签航单。沿岸航行最稳，护航需要小队沿指定路线战斗。深海遇险时可亲自登船，先抢甲板上的三只货箱，再打断双腕击碎心钟。战斗胜利拿装备，船队入港结算贸易收入。</p>
         <p>按 P 训练小队至 Lv.2，进入「悬赏与战兽」签约。每五战狩猎一只头目。集齐兽印和远征材料，在驯兽场结契。副本中战兽可自动协攻，按 ${hot(14)} 能手动出击。整套配装会记住战兽。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
         <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
@@ -1194,6 +1227,7 @@
     const harbor = [
       "atlas",
       "bastion",
+      "trade",
       "ship",
       "council",
       "ledger",
@@ -1266,17 +1300,20 @@
     if (name === "codex" && !game.town) {
       const foe = game.lock || game.nearest(game.h);
       codex.zone = game.zone;
-      codex.role = game.siege
-        ? (foe?.kind ?? 2)
-        : foe?.creature
-          ? 5
-          : game.zone >= 3
-            ? 2
-            : foe?.kind === 2 && game.trail
-              ? 3
-              : foe?.elite
-                ? 4
-                : foe?.kind || 0;
+      codex.port = game.wreck?.port ?? 0;
+      codex.role = game.wreck
+        ? (foe?.deep ?? 4)
+        : game.siege
+          ? (foe?.kind ?? 2)
+          : foe?.creature
+            ? 5
+            : game.zone >= 3
+              ? 2
+              : foe?.kind === 2 && game.trail
+                ? 3
+                : foe?.elite
+                  ? 4
+                  : foe?.kind || 0;
       codex.elite = foe?.elite || 1;
     }
     if (name === "quarry") FrostBounties.open(s, bounties);
@@ -1286,6 +1323,7 @@
       freshReceipt = false;
     }
     if (name === "gates") rank = 1;
+    if (name === "trade") FrostCharter.open(game, trade, origin);
     if (name === "bastion") FrostDefense.open(game, wall, origin);
     if (
       name === "yard" &&
@@ -1485,6 +1523,13 @@
       refreshLedger(cmd === "campTab");
       return;
     }
+    if (cmd === "coReport" && game.wreck && game.result) {
+      const { port } = game.wreck;
+      game.home();
+      changeScene();
+      show("trade", port);
+      return;
+    }
     if (cmd === "wallReport" && game.siege && game.result) {
       const rank = game.rank;
       game.home();
@@ -1497,6 +1542,29 @@
       return;
     }
     if (screen === "bag" && cmd === "honors" && game.town) return show("bastion", "honors");
+    if (screen === "trade" && /^co[A-Z]/.test(cmd)) {
+      if (cmd === "coMarket") {
+        guild.tab = 2;
+        return show("civic");
+      }
+      if (cmd === "coRescue") {
+        const id = s.civic.convoy?.legs[trade.port]?.id;
+        if (game.rescue(trade.port, id, trade.rank)) {
+          changeScene();
+          save();
+        } else {
+          say("货船已离开海眼，请查看航单");
+          refreshLedger(true);
+        }
+        return;
+      }
+      if (FrostCharter.act(game, trade, cmd, n, { say, chime })) {
+        save();
+        hud();
+      }
+      refreshLedger(["coTab", "coPort", "coBack", "coReview", "coOK", "coLoss", "coSell"].includes(cmd));
+      return;
+    }
     if (screen === "bastion" && cmd.startsWith("wall")) {
       if (cmd === "wallGo") {
         if (game.enter(FrostBastion.zone, wall.rank)) changeScene();
@@ -1570,7 +1638,8 @@
       case "species":
         if (screen !== "codex" || !zones[n]) return;
         codex.zone = n;
-        if (n > 2) codex.role = 2;
+        if (n === FrostWreck.zone) codex.role = 4;
+        else if (n > 2) codex.role = 2;
         break;
       case "role":
         if (
@@ -1578,10 +1647,14 @@
           !Number.isInteger(n) ||
           n < 0 ||
           n > 5 ||
-          (codex.zone === FrostBastion.zone ? n > 2 : codex.zone > 2)
+          (codex.zone === FrostWreck.zone ? n > 4 : codex.zone === FrostBastion.zone ? n > 2 : codex.zone > 2)
         )
           return;
         codex.role = n;
+        break;
+      case "water":
+        if (screen !== "codex" || codex.zone !== FrostWreck.zone || !FrostConvoy.routes[n]) return;
+        codex.port = n;
         break;
       case "affix":
         if (screen !== "codex" || n < 1 || n > 3) return;
@@ -1972,9 +2045,11 @@
         return;
       case "retry": {
         if (game.leg) return;
-        const { zone, rank: level, trail } = game;
+        const { zone, rank: level, trail, wreck } = game;
+        if (wreck && game.result === "victory") return;
         game.home();
-        if (trail) game.explore(zone, level);
+        if (wreck) game.rescue(wreck.port, wreck.id, level);
+        else if (trail) game.explore(zone, level);
         else game.enter(zone, level);
         changeScene();
         return;
@@ -2225,11 +2300,11 @@
         : "第 " + game.rank + " 阶 · " + game.wave + " / 3";
     if (boss) {
       const ratio = clamp(boss.hp / boss.max, 0, 1),
-        rage = ratio < Frost.enrageAt;
+        rage = game.wreck ? game.wreck.fury : ratio < Frost.enrageAt;
       meter.classList.toggle("rage", rage);
       meter.setAttribute("aria-valuemax", boss.max);
       meter.setAttribute("aria-valuenow", Math.max(0, boss.hp));
-      meter.style.setProperty("--phase", Frost.enrageAt * 100 + "%");
+      meter.style.setProperty("--phase", (game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%");
       meter.querySelector("i").style.width = ratio * 100 + "%";
       meter.querySelector("span").textContent = boss.hp + " / " + boss.max;
       if (announcing) info = zones[game.zone].name + " · 第 " + game.rank + " 阶";
@@ -2257,6 +2332,10 @@
     }
     if (trail && boss?.castTime > 0) info = T.specials[game.zone][0] + " · 破防可打断";
     FrostDefense.hud(game, $("#wallWatch"));
+    if (game.wreck) {
+      if (!announcing) info = FrostCharter.hint(game);
+      if (boss && boss.shield) meter.querySelector("span").textContent = "钟壳护体　·　先断双腕";
+    }
     if (game.siege && !announcing) {
       const wind = boss?.aim;
       info = wind
@@ -2316,6 +2395,7 @@
             : "锁定";
     }
     $("#chart").hidden = !game.town;
+    FrostCharter.post(game, $("#sailing"));
     $("#routeChart").hidden = !trail;
     $("#compass").setAttribute(
       "aria-label",
@@ -2520,7 +2600,12 @@
         }
       }
       const r = Math.hypot(p.x, p.z);
-      if (game.siege) {
+      if (game.wreck) {
+        const t = { x: 0, z: 0 };
+        FrostWreck.move(t, p.x, p.z);
+        p.x = t.x;
+        p.z = t.z;
+      } else if (game.siege) {
         const limit = FrostBastion.limit;
         p.x = clamp(p.x, -limit.x, limit.x);
         p.z = clamp(p.z, -limit.z, limit.z);
@@ -2680,6 +2765,22 @@
         const command = FrostStill.commands[e.code];
         if (command) act("still:" + command);
         return;
+      }
+      if (e.code === "F7" && game.town && !view.stroll) {
+        e.preventDefault();
+        if (screen === "trade") close();
+        else if (!screen) show("trade");
+        return;
+      }
+      if (screen === "trade") {
+        if (/^Digit[1-4]$/.test(e.code)) {
+          e.preventDefault();
+          return act("coPort:" + (Number(e.code.at(-1)) - 1));
+        }
+        if (e.code === "Escape" && trade.pending) {
+          e.preventDefault();
+          return act("coBack");
+        }
       }
       if (e.code === "F4" && !view.stroll && !e.altKey) {
         e.preventDefault();

@@ -238,7 +238,7 @@ const FrostGuild = (() => {
       <table class="port-table"><thead><tr><th>货物</th><th>库存</th><th>进价 / 售价</th><th colspan="2">金币合计</th></tr></thead><tbody>${body}</tbody></table>
       <small>${open ? "换季会影响单价。交易直接使用背包金币。" : tint("建造市集并安排工人后可以自由买卖。", false)}</small></section>
      <section class="port-ledger port-trade">
-       <div class="port-headline"><h3>码头订单</h3>累计 ${c.orders.reduce((a, b) => a + b, 0)} 单</div>
+       <div class="port-headline"><h3>订单 · ${c.orders.reduce((a, b) => a + b, 0)} 单</h3>${btn("trade", "四海航会 F7 ›")}</div>
        ${orders}<small>交货后立即接到新订单。酬金存入金库，港印可以修建永久地标。</small>
      </section>
    </div>`;

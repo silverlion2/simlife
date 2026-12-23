@@ -403,7 +403,21 @@ const FrostChronicle = (() => {
       : "已拾取的物品都会保留。升级战技、强化装备后再试。";
     let primary = btn("home", "返回霜港", "primary"),
       secondary = btn("retry", "再次挑战");
-    if (g.siege) {
+    if (g.wreck) {
+      const w = g.wreck,
+        ship = FrostConvoy.routes[w.port].nameplate;
+      name = "断潮海眼 · 第 " + g.rank + " 阶";
+      const saved = ship + " · 救回 " + w.count + " / 3 箱";
+      desc = win
+        ? saved + "，货船已脱险。返港卸货时结算船款、货物和港印。"
+        : "货船仍在等待救援。战败会重置甲板货箱，已拾取的装备保留。";
+      const recap = win
+        ? "<b class='co-prize'>" + Frost.slots[w.slot] + "　·　" + w.loot + " · " + w.destination + "</b>"
+        : "先抢火药削弱双腕，再击碎心钟。";
+      primary = btn("coReport", win ? "追踪返航" : "回航会整备", "primary");
+      secondary = win ? btn("home", "返回霜港") : btn("retry", "重试救援");
+      desc = recap + "<br>" + desc + "<br>破招 " + w.stops + " 次　·　击断 " + w.downs + " / 2 腕";
+    } else if (g.siege) {
       name = FrostBastion.fronts[g.rank - 1].name + "　·　第 " + g.rank + " 阶";
       desc = win
         ? g.siege.broken

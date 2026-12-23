@@ -373,5 +373,5 @@ Art.plates = (() => {
         .slerp(settle, Math.min(1, ground / (end - landing + 0.089)));
     });
   }
-  return { soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };
+  return { pin, palette, soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };
 })();

@@ -54,6 +54,8 @@ const Art = (() => {
     "assets/frost/reef.png",
     "assets/frost/commons.png",
     "assets/frost/orchard.png",
+    "assets/frost/undertow.png",
+    "assets/frost/gundeck.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();
@@ -900,6 +902,7 @@ const Art = (() => {
     group.removeFromParent();
     group.traverse((o) => {
       if (!o.material) return;
+      if (o.isSkinnedMesh) o.skeleton.dispose();
       if (!o.isSprite) o.geometry.dispose();
       const m = o.material;
       if (shared.has(m)) return;

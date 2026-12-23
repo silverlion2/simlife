@@ -2,6 +2,7 @@
 // One day per five party victories. Travel times and delivery animations
 // share one street network. No clock or rendering state enters this model.
 const FrostCivic = (() => {
+  const convoy = typeof module !== "undefined" ? require("./convoy") : FrostConvoy;
   const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
@@ -33,7 +34,7 @@ const FrostCivic = (() => {
   const taxes = ["轻税", "常税", "重税"];
   const priority = ["停工", "正常", "优先"];
   const pace = 5,
-    quarter = 5,
+    quarter = convoy.quarter,
     harvest = [4, 4, 7, 2];
   const recipes = [
     {
@@ -181,6 +182,7 @@ const FrostCivic = (() => {
   const initial = () => ({
     version: 1,
     open: false,
+    convoy: /** @type {ReturnType<typeof convoy.initial>|null} */ (null),
     south: /** @type {ReturnType<typeof borough.initial>|null} */ (null),
     watch: /** @type {ReturnType<typeof watch.clone>} */ (null),
     day: 0,
@@ -207,6 +209,7 @@ const FrostCivic = (() => {
       typeof c.open !== "boolean" ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
+      !convoy.valid(c, s.buildings[0].level) ||
       !ok(c.day) ||
       !ok(c.tick, pace - 1) ||
       !ok(c.tax, 2) ||
@@ -513,6 +516,7 @@ const FrostCivic = (() => {
     const patrol = watch.advance(s, roads, service, season(c), Math.min(oldTax, out.tax));
     c.festival = Math.max(0, c.festival - 1);
     c.day = add(c.day, 1);
+    if (c.convoy) convoy.tick(c, convoy.access(s, team.level(14), south), team.capacity);
     neighbors.record(s, "bake", out.harvest[1]);
     neighbors.record(s, "happy", out.happy);
     c.last = out;
@@ -541,6 +545,7 @@ const FrostCivic = (() => {
       c.goods[kind] += amount;
       n -= step;
       c.tick += step;
+      if (c.convoy) convoy.support(c, route, step);
       if (c.tick === pace) {
         c.tick = 0;
         days++;
@@ -557,6 +562,7 @@ const FrostCivic = (() => {
         goods: s.civic.goods.slice(),
         watch: watch.clone(s.civic.watch),
         south: borough.clone(s.civic.south),
+        convoy: convoy.clone(s.civic.convoy),
       },
       neighbors: s.neighbors
         ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
@@ -693,6 +699,12 @@ const FrostCivic = (() => {
     g.home();
     return true;
   }
+  function pier(s) {
+    const b = s.civic.south,
+      team = roster(s);
+    const work = b ? borough.crew(borough.network(b.tiles), team.free) : null;
+    return convoy.access(s, team.level(14), work);
+  }
   function depart(g) {
     const c = g.s.civic;
     const recipe = c.packed;
@@ -750,6 +762,10 @@ const FrostCivic = (() => {
     pack,
     unpack,
     depart,
+    pier,
+    sail: (g, q) => convoy.sail(g, pier(g.s), q),
+    schedule: (g, i, mode, load = 1) => convoy.standingOrder(g, pier(g.s), i, mode, load),
+    unload: (g, i, id, q, loss = false) => convoy.liquidate(g, i, id, room(g.s), q, loss),
   };
 })();
 if (typeof module !== "undefined") module.exports = FrostCivic;

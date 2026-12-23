@@ -64,7 +64,7 @@ const FrostMap = (() => {
     c.fillRect(-160, -160, 320, 320);
     const map = Art.maps[1].image;
     const half = map.width / 2,
-      id = [1, 1, 2, 3, 0, 3, 0][zone + 1];
+      id = [1, 1, 2, 3, 0, 3, 0, 0][zone + 1];
     c.globalAlpha = 0.51;
     c.drawImage(map, (id % 2) * half, Math.floor(id / 2) * half, half, half, -160, -160, 320, 320);
     c.globalAlpha = 1;
@@ -105,6 +105,32 @@ const FrostMap = (() => {
       circle(c, 0, 0, 21, "#2e2a26", "#b69a6e");
       circle(c, ...at(Frost.portal, true), 11, "#256294", "#5af6ff", 3);
       circle(c, ...at(Frost.portal, true), 6, "#14284d", "#93efff", 1.2);
+    } else if (game.wreck) {
+      c.fillStyle = "#064156d4";
+      c.fillRect(-160, -160, 320, 320);
+      const [x, y] = ward(FrostWreck.limit);
+      c.save();
+      c.beginPath();
+      for (const [u, v] of [
+        [-x + 21, -y],
+        [x - 21, -y],
+        [x, -y + 21],
+        [x, y - 21],
+        [x - 21, y],
+        [-x + 21, y],
+        [-x, y - 21],
+        [-x, -y + 21],
+      ])
+        c.lineTo(u, v);
+      c.closePath();
+      c.clip();
+      c.drawImage(Art.maps[8].image, -x, -y, x * 2, y * 2);
+      c.fillStyle = "#0b1d35a3";
+      c.fillRect(-x, -y, 2 * x, 2 * y);
+      c.strokeStyle = "#fac17a";
+      c.lineWidth = 7;
+      c.stroke();
+      c.restore();
     } else if (game.siege) {
       const [x, y] = ward(FrostBastion.limit);
       c.fillStyle = "#005263c9";
@@ -219,7 +245,7 @@ const FrostMap = (() => {
   }
   return function draw(canvas, game) {
     const trail = game.trail;
-    const place = (p, town) => (trail ? point(p) : game.siege ? ward(p) : at(p, town));
+    const place = (p, town) => (trail ? point(p) : game.siege || game.wreck ? ward(p) : at(p, town));
     const id = trail
       ? [game.zone, trail.seed, trail.visible].join("/")
       : game.town
@@ -258,6 +284,40 @@ const FrostMap = (() => {
         if (p.kind !== 4) continue;
         circle(ctx, ...ward({ x: p.tx, z: p.tz }), 22, "#f86c612b", "#ff947d", 3);
         circle(ctx, ...ward(p), 5, "#f692ff");
+      }
+    }
+    if (game.wreck) {
+      const w = game.wreck;
+      if (game.wave === 1)
+        for (const b of w.boxes)
+          if (!b.claimed) {
+            const [x, y] = ward(b);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = ["#62ff85", "#77d9ff", "#ffbc44"][b.id];
+            ctx.fillRect(-9, -9, 18, 18);
+            ctx.strokeStyle = "#f6f6e5";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-9, -9, 18, 18);
+            ctx.restore();
+          }
+      for (const p of w.hazards) {
+        if (p.id === 6) {
+          ctx.save();
+          if (!p.along) ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = "#49ffb970";
+          ctx.fillRect(-99, (p.safe - p.r) * 9.81, 198, p.r * 19.62);
+          ctx.restore();
+        } else if (p.t <= 0 || p.id !== 4)
+          circle(
+            ctx,
+            ...ward(p),
+            p.r * 9.81,
+            p.id === 4 ? null : "#ef523250",
+            p.id === 4 ? "#90fff7" : "#ffc088",
+            3,
+          );
       }
     }
     for (const p of game.danger) {

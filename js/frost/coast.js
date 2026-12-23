@@ -18,13 +18,13 @@ Object.assign(
     const sides = [-1, 1];
     // A turbulent shore with two counterpropagating wave trains. The cached
     // pass writes the same visibility tag for glints as the water in the port.
-    function surfWater(f, storm = false) {
+    function surfWater(f, storm = false, offshore = false) {
       const noise = Art.waveNoise(),
         time = { value: 0 };
       noise.repeat.set(8, 11);
       f.group.userData.seaTime = time;
       const m = new T.MeshBasicMaterial({ map: noise });
-      m.defines = { CACHED: Art.software ? 1 : 0, GALE: storm ? 1 : 0 };
+      m.defines = { CACHED: Art.software ? 1 : 0, GALE: storm ? 1 : 0, OFFSHORE: offshore ? 1 : 0 };
       m.onBeforeCompile = (s) => {
         s.uniforms.tide = time;
         if (storm) {
@@ -76,6 +76,10 @@ Object.assign(
         #endif
         float lamp=abs(mod(pos.y+.16+3.27,6.54)-3.27);
         float warm=exp(-abs(lamp+slope.y*1.1)*2.-max(0.,shore)*.51)*smoothstep(.012,.34,crest);
+        #if OFFSHORE == 1
+          water=water*vec3(.359,.402,.567)+vec3(.001,.014,.021);
+          warm*=.506;
+        #endif
         diffuseColor.rgb=water+vec3(.98,.361,.09)*warm;
       `,
             )

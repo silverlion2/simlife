@@ -101,7 +101,9 @@ async function render() {
           ensure(group.count === p.count && group.array.every(Number.isFinite), name + " invalid attribute");
         }
         for (let i = 0; i < p.count; i++) {
-          point.fromBufferAttribute(p, i).applyMatrix4(transform);
+          point.fromBufferAttribute(p, i);
+          if (mesh.isSkinnedMesh) mesh.applyBoneTransform(i, point);
+          point.applyMatrix4(transform);
           bounds.expandByPoint(point);
           if (finish && signals.length === 0) skins.add(finish.getX(i));
           if (i % 19 === 0) signal += point.x * (i % 11) + point.y * (i % 17);
@@ -141,8 +143,13 @@ async function render() {
 
   const frames = [];
   Art.configure(false);
-  for (const coast of [false, true]) {
-    const labels = coast ? ["锯足潮蟹", "负雷炮螺", "铸潮巨螯"] : FrostWild.beasts.map((e) => e.name);
+  for (const coast of [false, true, "wreck"]) {
+    const deep = coast === "wreck";
+    const labels = deep
+      ? FrostWreck.names
+      : coast
+        ? ["锯足潮蟹", "负雷炮螺", "铸潮巨螯"]
+        : FrostWild.beasts.map((e) => e.name);
     const sheet = document.createElement("canvas");
     sheet.width = W * poses.length;
     sheet.height = H * labels.length + 86;
@@ -156,7 +163,13 @@ async function render() {
       ctx.fillText(s, (i + 0.5) * W, 47),
     );
     for (let i = 0; i < labels.length; i++) {
-      const model = coast ? Art.carapace(i, true) : Art.creature(i + 1, true);
+      const model = deep
+        ? i < 2
+          ? Art.reefHunter(i, true)
+          : Art.leviathan(i, true)
+        : coast
+          ? Art.carapace(i, true)
+          : Art.creature(i + 1, true);
       take(labels[i], model);
       for (let j = 0; j < poses.length; j++) {
         const pose = poses[j],
@@ -186,7 +199,10 @@ async function render() {
       }
       Art.release(model);
     }
-    frames.push({ name: coast ? "rigs-tide" : "rigs-forest", data: sheet.toDataURL().split(",")[1] });
+    frames.push({
+      name: deep ? "rigs-wreck" : coast ? "rigs-tide" : "rigs-forest",
+      data: sheet.toDataURL().split(",")[1],
+    });
   }
   const items = Frost.initial(0).equip;
   for (let i = 0; i < 5; i++) {
@@ -226,6 +242,28 @@ async function render() {
   Art.release(dragon);
   for (const quality of ["fast", "fine"]) {
     Art.detail = quality;
+    for (let i = 0; i <= 4; i++) {
+      const sea = i < 2 ? Art.reefHunter(i, false, 3) : Art.leviathan(i, false, 3);
+      take(FrostWreck.names[i] + " " + quality, sea);
+      for (const u of [
+        { cast: { id: i, t: 0.061, max: 1, length: 13 } },
+        { angle: -1.161, swing: 0.419, fired: { id: i, length: 11 }, reaction: strike(-1) },
+      ]) {
+        sea.userData.pose({ ...unit, ...u }, 0.798);
+        draw();
+        ensure(gl.info.render.calls <= 18, "too many submitted batches " + i);
+      }
+      const bones = [];
+      sea.traverse((o) => {
+        if (o.isSkinnedMesh) bones.push(o.skeleton);
+      });
+      ensure(bones.length === [1, 0, 1, 1, 6][i], "unexpected tentacle count " + i);
+      Art.release(sea);
+      ensure(
+        bones.every((s) => !s.boneTexture),
+        "retained bone texture " + i,
+      );
+    }
     const model = Art.creature(1, false);
     take(quality, model);
     const merged = model.children.find((o) => o.geometry?.attributes.finish);

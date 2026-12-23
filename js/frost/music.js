@@ -11,7 +11,13 @@ const FrostMusic = (() => {
   const titles = ["霜港长明", "星帆与桨", "穿越永夜", "覆潮"];
   const levels = [0, 0.29, 0.52, 0.82];
   const theme = (game, page) =>
-    ["party", "report", "camp"].includes(page) ? 1 : game.town ? 0 : game.zone === 3 || game.siege ? 3 : 2;
+    ["party", "report", "camp"].includes(page)
+      ? 1
+      : game.town
+        ? 0
+        : game.zone === 3 || game.siege || game.wreck
+          ? 3
+          : 2;
   function create(ctx) {
     const master = ctx.createDynamicsCompressor();
     master.threshold.value = -8;
@@ -130,6 +136,7 @@ const FrostMusic = (() => {
     let nextImpact = 0,
       lastPower = 0;
     const materials = {
+      bell: [1831, 283, 672, 2.36, 0.871],
       plate: [3110, 796, 1021, 1.86, 0.305],
       crystal: [5320, 1910, 2947, 4.7, 0.393],
       wood: [1820, 381, 634, 1.41, 0.128],
@@ -199,7 +206,111 @@ const FrostMusic = (() => {
         ring(spark, spark * [1, 0.18, 0.641, 0.194][p.school], 0.31, 0.061, 0.014);
       }
     }
-    return { effects, sync, strike, impact };
+    // The salvage fight has its own acoustic landmarks. The inharmonic
+    // double strike warns of the coming shock even with labels disabled.
+    // Mixed after a short attack so the first metal click is still heard.
+    let lastMortar = 0;
+    function sea(g, type, p) {
+      if (!effects.gain.value || ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      let mixer;
+      const output = () => {
+        if (!mixer) {
+          mixer = ctx.createStereoPanner();
+          const x = (p?.x ?? g.h.x) - g.h.x;
+          mixer.pan.value = Math.max(-0.67, Math.min(0.67, x / 11));
+          mixer.connect(effects);
+        }
+        return mixer;
+      };
+      function hit(a, b, gain, duration, delay = 0) {
+        const o = ctx.createOscillator(),
+          volume = ctx.createGain();
+        const t = now + delay;
+        o.connect(volume).connect(output());
+        o.frequency.setValueAtTime(a, t);
+        o.frequency.exponentialRampToValueAtTime(b, t + duration * 0.61);
+        volume.gain.setValueAtTime(0.0001, t);
+        volume.gain.linearRampToValueAtTime(gain, t + 0.002);
+        volume.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        o.start(t);
+        o.stop(t + duration + 0.018);
+      }
+      function rush(a, b, volume, time, rise, delay = 0) {
+        const src = ctx.createBufferSource();
+        const eq = ctx.createBiquadFilter(),
+          amp = ctx.createGain();
+        const t = now + delay;
+        src.buffer = hiss;
+        src.loop = time > 0.98;
+        src.connect(eq).connect(amp).connect(output());
+        eq.type = "bandpass";
+        eq.Q.value = 0.817;
+        eq.frequency.setValueAtTime(a, t);
+        eq.frequency.exponentialRampToValueAtTime(b, t + time * 0.916);
+        amp.gain.setValueAtTime(0.0001, t);
+        amp.gain.linearRampToValueAtTime(volume, t + rise);
+        amp.gain.exponentialRampToValueAtTime(0.0001, t + time);
+        src.start(t);
+        src.stop(t + time + 0.01);
+      }
+      function bell(f, level) {
+        // Hum, prime, tierce, quint and nominal, then two upper partials.
+        const partials = [0.499, 1, 1.176, 1.498, 2.007, 2.673, 3.042];
+        for (const [i, k] of partials.entries()) {
+          const body = f * k;
+          const l = level * [0.982, 0.782, 0.61, 0.591, 0.51, 0.277, 0.162][i];
+          hit(body * 1.027, body, l, 2.91 - 0.291 * i, 0.004 * i);
+          if (i <= 3) hit(body * 0.989, body * 0.996, 0.32 * l, 2.14 - 0.296 * i, 0.147);
+        }
+        rush(2917, 731, 0.141, 0.18, 0.003);
+      }
+      if (type === "wreckCast") {
+        if (p.id === 4) bell(211, 0.061);
+        if (p.id === 2)
+          for (let j = 0; j < 5; j++) {
+            hit(1604 + 71 * j, 717 + 179 * j, 0.053, 0.165, j * 0.059);
+            rush(3343, 1431, 0.066, 0.092, 0.002, j * 0.057);
+          }
+        if (p.id === 3 || p.id === 1) rush(5711, 2627, p.id === 3 ? 0.059 : 0.034, p.max, 0.158);
+        if (p.id === 5) rush(131, 783, 0.153, 0.73, 0.477);
+      }
+      if (type === "wreckSwing") {
+        if (p.id === 4) bell(g.wreck.fury ? 158 : 143, 0.109);
+        else if (p.id === 1 || p.id === 3) {
+          hit(p.id === 1 ? 226 : 166, 42, p.id === 1 ? 0.126 : 0.232, 0.51);
+          rush(1641, 92, 0.29, 0.619, 0.009);
+        } else if (p.id === 0) rush(2781, 356, 0.156, 0.313, 0.053);
+        else {
+          rush(4135, 122, 0.242, 0.454, 0.024);
+          hit(338, 61, 0.168, 0.438);
+        }
+      }
+      if (type === "wreckBurst" && now > lastMortar + 0.071) {
+        lastMortar = now;
+        rush(2646, 79, 0.371, 0.72, 0.006);
+        hit(109, 38, 0.223, 0.387);
+      }
+      if (type === "vortex") rush(128, 1662, 0.13, 1.244, 0.886);
+      if (type === "swell") {
+        rush(197, 1297, 0.192, 1.863, 1.244);
+        hit(84, 152, 0.139, 1.266);
+      }
+      if (type === "wash") {
+        rush(843, 116, 0.281, 1.212, 0.036);
+        rush(3437, 877, 0.12, 0.853, 0.194, 0.133);
+      }
+      if (type === "cutCord") {
+        hit(1649, 316, 0.096, 0.299);
+        hit(592, 188, 0.166, 0.288, 0.05);
+      }
+      if (type === "disarm") {
+        rush(2924, 318, 0.319, 0.632, 0.011);
+        for (let i = 0; i < 4; i++) hit(1551 - 141 * i, 314 + 82 * i, 0.053, 0.367, 0.062 * i);
+      }
+      if (type === "bronze" || type === "redBell") bell(type === "bronze" ? 283 : 182, 0.129);
+    }
+    return { effects, sync, strike, impact, sea };
   }
   return { create, titles, theme };
 })();

@@ -677,6 +677,15 @@ const FrostArsenal = (() => {
       [7, -12, 18, 15],
       [12, 18, -8, 22],
       [16, 3, 9, -17],
+      foe.armor === 0
+        ? [12, -18, 4, 12]
+        : foe.armor === 1
+          ? [9, 24, -18, 3]
+          : foe.armor === 2
+            ? [15, 9, 23, -19]
+            : foe.armor === 3
+              ? [-10, 6, 11, 24]
+              : [6, -9, 16, 5],
     ][zone];
     if (!base) return 0;
     const bonus = foe.kind === 2 ? 5 : foe.elite ? 4 : foe.kind === 1 ? (school ? 3 : -7) : 0;

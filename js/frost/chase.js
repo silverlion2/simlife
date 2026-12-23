@@ -87,7 +87,19 @@ const FrostChase = (() => {
     const target = (m.follow = primary(g, m)),
       h = g.h;
     const boss = target?.kind === 2;
-    const size = boss ? (g.zone === 3 ? 2.53 : g.zone === 4 ? 1.791 : g.siege ? 2.041 : 1) : 0;
+    const size = boss
+      ? g.zone === 3
+        ? 2.53
+        : g.zone === 4
+          ? 1.791
+          : g.siege
+            ? 2.041
+            : g.wreck
+              ? 3.24
+              : 1
+      : target?.deep >= 2
+        ? 1.416
+        : 0;
     const dist = target ? reach(h, target) : 5;
     const close = clamp((7.6 - dist) / 6, 0, 1);
     const first = !m.kicked;
@@ -140,10 +152,12 @@ const FrostChase = (() => {
         e === g.pet
           ? 0.57
           : e.kind === 2
-            ? [1.05, 1.19, 1.19, 3.04, 1.8, 2.63][g.zone]
-            : e.creature || e.carapace
-              ? 0.968
-              : 0.739;
+            ? [1.05, 1.19, 1.19, 3.04, 1.8, 2.63, 3.56][g.zone]
+            : e.deep != null
+              ? [0.789, 1.169, 1.875, 1.632][e.deep]
+              : e.creature || e.carapace
+                ? 0.968
+                : 0.739;
       const h = e === g.pet ? 1.412 : e.kind === 2 ? Math.max(3.44, w * 2.48) : 2.421;
       return { x: e.x - target.x, z: e.z - target.z, w, h };
     });

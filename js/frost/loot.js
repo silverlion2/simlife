@@ -49,7 +49,10 @@ const FrostLoot = (() => {
   }
   function prize(game, { row, gear }) {
     const best = game.trophies
-      .filter((item) => game.s.bag.includes(item) || game.s.equip.includes(item))
+      .filter(
+        (item) =>
+          game.s.bag.includes(item) || game.s.equip.includes(item) || game.s.kits.chest.includes(item),
+      )
       .sort((a, b) => b.tier - a.tier || Frost.power(b) - Frost.power(a))[0];
     const found = best ? `<div class="best-drop">${row(gear(best), "<small>本场精选</small>")}</div>` : "";
     const scrap = game.recycled ? "<small>背包已满，本场自动分解 " + game.recycled + " 件装备</small>" : "";

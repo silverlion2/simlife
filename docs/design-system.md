@@ -2,6 +2,7 @@
 
 ## Frost Harbor
 
+- Distinguish port names, sailing state, weather and pay on the F7 chart. Use a bright amber line for a selected voyage and text and an orange flare for a distress call. Display the actual cargo on hover. The deck uses warm light from the lamps against blue-green breakers. Keep the safe portion of a moving wave visible through spray. Warning lanes follow the locked target. The bell unlocks one chain per severed arm.
 - The fleet's chart is an engraved, ink-blue illustrated atlas. Lighthouse gold identifies the current harbor and available destination. Use a readable chapter name, a short human voice from the fleet and one next action. Keep the old world visible while playing.
 - Carry a six-spoke brass mechanism, luminous violet enamel and ivory dial marks from the chart into the final observatory. Separate warm warning shapes from cyan aid and indicate danger in words as well. Model the flagship in the same worn wood, colored canvas, brass and lamplight as the docks.
 

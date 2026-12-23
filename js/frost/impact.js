@@ -12,7 +12,8 @@ const FrostImpact = (() => {
     ["霜锋守卫", "寒星法师", "无冕的霜王", "霜卷执笔者"],
   ];
   const limit = (e) =>
-    e.anchor
+    e.toughness ||
+    (e.anchor
       ? 0
       : e.kind === 2
         ? 430
@@ -22,7 +23,7 @@ const FrostImpact = (() => {
             ? wildlife.beasts[e.creature - 1].force
             : e.kind === 1
               ? 74
-              : 94;
+              : 94);
   const typeFor = (source, zone) =>
     source === "frost" || source === "iceEcho" || source === "frostGate" || source === "beastFrost"
       ? 2
@@ -37,7 +38,7 @@ const FrostImpact = (() => {
             ["spark", "splash", "gravity", "collapse", "starArc"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
-            ? [0, 1, 2, 2, 3, 3][zone]
+            ? [0, 1, 2, 2, 3, 3, 2][zone]
             : 0;
   // -1 and +1 are the two shoulder plates, 0 protects the core. Once
   // both side plates are gone the central clasp can no longer hold.
@@ -103,7 +104,7 @@ const FrostImpact = (() => {
         }
         g.breaks++;
       }
-      if (!boss && (!e.hunt || broken)) {
+      if (!boss && !(e.deep >= 2) && (!e.hunt || broken)) {
         // A short shove decays to zero in about a fifth of a second. It
         // slides along hard edges using the exact player collision solver.
         const kick =
@@ -135,25 +136,35 @@ const FrostImpact = (() => {
       boss,
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
-      material: e.carapace
-        ? e.kind === 1
-          ? "crystal"
-          : "plate"
-        : e.creature
-          ? ["wood", "plate", "crystal"][e.creature - 1]
-          : defender
-            ? "plate"
-            : e.anchor
+      deep: e.deep,
+      material:
+        e.deep != null
+          ? e.deep === 4
+            ? "bell"
+            : e.deep === 0 || (e.deep >= 2 && e.dents >= 2)
+              ? "scale"
+              : e.deep === 1
+                ? "wood"
+                : "plate"
+          : e.carapace
+            ? e.kind === 1
               ? "crystal"
-              : boss && g.zone === 3
-                ? "scale"
-                : e.kind === 1
-                  ? "cloth"
-                  : g.zone === 0
-                    ? "wood"
-                    : g.zone === 2
-                      ? "crystal"
-                      : "plate",
+              : "plate"
+            : e.creature
+              ? ["wood", "plate", "crystal"][e.creature - 1]
+              : defender
+                ? "plate"
+                : e.anchor
+                  ? "crystal"
+                  : boss && g.zone === 3
+                    ? "scale"
+                    : e.kind === 1
+                      ? "cloth"
+                      : g.zone === 0
+                        ? "wood"
+                        : g.zone === 2
+                          ? "crystal"
+                          : "plate",
     };
     if (!muted && force > 0 && source !== "direct") hit.part = fracture(e, hit);
     // A small tick cannot erase the longer motion of a recent heavy blow.

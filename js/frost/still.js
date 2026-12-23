@@ -15,6 +15,7 @@ const FrostStill = (() => {
     if (e === g.h) return "烬誓骑士";
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
     if (e.creature) return FrostWild.beasts[e.creature - 1].name;
+    if (e.deep != null) return FrostWreck.names[e.deep];
     if (e.carapace) return FrostBastion.units[e.kind];
     if (e.anchor) return "钟摆";
     if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
@@ -28,11 +29,13 @@ const FrostStill = (() => {
     const r =
       e === g.pet
         ? [0.614, 0.617, 0.573, 0.563][e.id]
-        : boss
-          ? [1.58, 1.68, 1.67, 3.78, 2.91, 2.188][g.zone]
-          : e.creature === 2
-            ? 0.796
-            : 1;
+        : e.deep != null
+          ? [1.192, 1.215, 1.769, 1.669, 3.863][e.deep]
+          : boss
+            ? [1.58, 1.68, 1.67, 3.78, 2.91, 2.188][g.zone]
+            : e.creature === 2
+              ? 0.796
+              : 1;
     p.radius = 5.27 * r;
     p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle - 0.62;
     p.pitch = 0.205;
@@ -40,9 +43,11 @@ const FrostStill = (() => {
     p.y =
       e === g.pet
         ? [0.714, 0.661, 0.922, 0.489][e.id]
-        : e.carapace
-          ? [0.717, 0.895, 2.219][e.kind]
-          : 1.279 * r;
+        : e.deep != null
+          ? [1.041, 1.291, 1.916, 1.748, 3.264][e.deep]
+          : e.carapace
+            ? [0.717, 0.895, 2.219][e.kind]
+            : 1.279 * r;
     p.z = e.z;
     Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
     p.panX = p.panY = 0;
@@ -160,6 +165,7 @@ const FrostStill = (() => {
     l.intensity = p.light ? 1.983 : 0;
     b.intensity = p.light ? 1.257 : 0;
     view.chase.trim.update({ x, z }, cam.position);
+    if (view.game.wreck) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
     view.gl.render(view.scene, cam);
   }
   function press(view, e) {
