@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/school.css" />
     <link rel="stylesheet" href="css/desktop.css" />
     <link rel="stylesheet" href="css/bastion.css" />
+    <link rel="stylesheet" href="css/quayside.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -231,6 +232,7 @@
         <button id="sight" data-act="panorama">城市观景</button>
         <button id="streetWalk" data-act="stroll" title="走进同一座霜港城 (W)">步行巡城　W</button>
         <button id="streetPlan" data-go="district" title="街区规划 (C)">街区规划</button>
+        <button id="southPlan" data-act="south" title="南堤街区建设 (F6)">南堤街区 · F6</button>
         <button id="portOffice" data-go="civic" title="霜港城政 (O)">霜港城政 · O</button>
         <span id="plotTip">选择地块 · 建造或改造建筑</span>
         <div id="landmarks" hidden>
@@ -248,6 +250,7 @@
           <button data-act="photograph" id="photograph" title="保存无界面的原景 PNG">保存风景</button>
         </div>
       </div>
+      <section id="southHud" aria-label="南堤街区建设" hidden></section>
       <aside id="strollHud" aria-label="步行巡城" hidden>
         <div class="street-caption"><strong id="streetTitle">灯市长街</strong><small id="streetDay"></small></div>
         <canvas id="harborRose" width="308" height="308" aria-label="港城位置图，金色箭头为你的位置，绿色圆点为街坊"></canvas>
@@ -319,6 +322,7 @@
     <script src="js/frost/lattice.js"></script>
     <script src="js/frost/bastion.js"></script>
     <script src="js/frost/neighbors.js"></script>
+    <script src="js/frost/borough.js"></script>
     <script src="js/frost/watch.js"></script>
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/company.js"></script>
@@ -342,6 +346,7 @@
     <script src="js/frost/plates.js"></script>
     <script src="js/frost/town.js"></script>
     <script src="js/frost/workshop.js"></script>
+    <script src="js/frost/parcels.js"></script>
     <script src="js/frost/traffic.js"></script>
     <script src="js/frost/patrol.js"></script>
     <script src="js/frost/land.js"></script>
@@ -364,6 +369,10 @@
     <script src="js/frost/promenade.js"></script>
     <script src="js/frost/townsfolk.js"></script>
     <script src="js/frost/citizens.js"></script>
+    <script src="js/frost/procession.js"></script>
+    <script src="js/frost/survey.js"></script>
+    <script src="js/frost/quayside.js"></script>
+    <script src="js/frost/south.js"></script>
     <script src="js/frost/effects.js"></script>
     <script src="js/frost/tide-effects.js"></script>
     <script src="js/frost/astral.js"></script>

@@ -2,6 +2,7 @@
 // One day per five party victories. Travel times and delivery animations
 // share one street network. No clock or rendering state enters this model.
 const FrostCivic = (() => {
+  const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const MAX = 999999999;
@@ -180,6 +181,7 @@ const FrostCivic = (() => {
   const initial = () => ({
     version: 1,
     open: false,
+    south: /** @type {ReturnType<typeof borough.initial>|null} */ (null),
     watch: /** @type {ReturnType<typeof watch.clone>} */ (null),
     day: 0,
     tick: 0,
@@ -204,6 +206,7 @@ const FrostCivic = (() => {
       c.version !== 1 ||
       typeof c.open !== "boolean" ||
       !watch.valid(s, plots) ||
+      !borough.valid(c.south, s.buildings[0].level, c.open) ||
       !ok(c.day) ||
       !ok(c.tick, pace - 1) ||
       !ok(c.tax, 2) ||
@@ -250,11 +253,12 @@ const FrostCivic = (() => {
     }
     return true;
   }
+  const openingGoods = () => [6, 6, 4, 2, 4, 2, 4, 3];
   function found(g) {
     const c = g.s.civic;
     if (!g.town || c.open) return false;
     c.open = true;
-    c.goods = [6, 6, 4, 2, 4, 2, 4, 3];
+    c.goods = openingGoods();
     return true;
   }
   // Every workplace retains its original two guaranteed workers. Additional
@@ -365,7 +369,12 @@ const FrostCivic = (() => {
   }
   // Use receipts from working copies to show the effect of changing supply,
   // crossing an avenue, higher taxes or production priorities at the next shift.
-  function settle(s, roads, details = false) {
+  function settle(
+    s,
+    roads,
+    details = false,
+    /** @type {ReturnType<typeof borough.network>|null} */ sectors = null,
+  ) {
     const c = s.civic;
     const team = roster(s),
       service = reach(s, team, roads),
@@ -480,6 +489,8 @@ const FrostCivic = (() => {
       home.standing = clip(standing + delta, 0, 15);
       if (details) ledgers.push({ site, food, need, extra, tax, delta: home.standing - standing, missing });
     }
+    const oldTax = out.tax;
+    const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out) : null;
     let exports = team.level(14) * 5;
     const reserve = Math.floor(0.65 * team.capacity);
     const surplus = goods.map((_, i) => i).sort((a, b) => stock[b] - stock[a]);
@@ -499,13 +510,13 @@ const FrostCivic = (() => {
     }
     out.tax = Math.min(MAX - c.bank, out.tax);
     c.bank += out.tax + out.sales;
-    const patrol = watch.advance(s, roads, service, season(c), out.tax);
+    const patrol = watch.advance(s, roads, service, season(c), Math.min(oldTax, out.tax));
     c.festival = Math.max(0, c.festival - 1);
     c.day = add(c.day, 1);
     neighbors.record(s, "bake", out.harvest[1]);
     neighbors.record(s, "happy", out.happy);
     c.last = out;
-    return { out, ledgers, patrol };
+    return { out, ledgers, patrol, south: details ? south : null };
   }
 
   // Cargo arrives one skirmish at a time. Bulk offline simulation stops at
@@ -518,6 +529,7 @@ const FrostCivic = (() => {
     const kind = routeGoods[route],
       limit = room(s);
     const roads = c.tick + n >= pace ? roadMap(c.paving) : null;
+    const sectors = roads && c.south ? borough.network(c.south.tiles) : null;
     const before = c.bank;
     let received = 0,
       days = 0;
@@ -532,7 +544,7 @@ const FrostCivic = (() => {
       if (c.tick === pace) {
         c.tick = 0;
         days++;
-        ledger = settle(s, roads, details);
+        ledger = settle(s, roads, details, sectors);
       }
     }
     return { kind, received, days, profit: c.bank - before, ledger };
@@ -540,7 +552,12 @@ const FrostCivic = (() => {
   function forecast(s, route, n = pace - s.civic.tick) {
     const copy = {
       buildings: s.buildings.map((b) => (b.risk ? { ...b, risk: b.risk.slice() } : { ...b })),
-      civic: { ...s.civic, goods: s.civic.goods.slice(), watch: watch.clone(s.civic.watch) },
+      civic: {
+        ...s.civic,
+        goods: s.civic.goods.slice(),
+        watch: watch.clone(s.civic.watch),
+        south: borough.clone(s.civic.south),
+      },
       neighbors: s.neighbors
         ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
         : neighbors.initial(),
@@ -710,6 +727,8 @@ const FrostCivic = (() => {
     status,
     season,
     found,
+    openingGoods,
+    develop: (g, q) => borough.commit(g, q, found),
     fits,
     room,
     roadMap,

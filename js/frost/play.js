@@ -1013,7 +1013,7 @@
         title(
           "操作指南",
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
+        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
         <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>按 P 训练小队至 Lv.2，进入「悬赏与战兽」签约。每五战狩猎一只头目。集齐兽印和远征材料，在驯兽场结契。副本中战兽可自动协攻，按 ${hot(14)} 能手动出击。整套配装会记住战兽。</p>
         <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
@@ -1030,6 +1030,7 @@
   }
   function clearInput() {
     if (view?.frozen) FrostStill.release(view);
+    if (view?.south) FrostSouth.release(view.south);
     if (view?.stroll) street.release(view, view.stroll.drag);
     if (view?.chase) FrostPursuit.release(view);
     keys.clear();
@@ -1079,6 +1080,7 @@
     $("#plotTip").hidden = !!n;
     $("#streetPlan").hidden = !!n;
     $("#streetWalk").hidden = !!n;
+    $("#southPlan").hidden = !!n;
     $("#portOffice").hidden = !!n;
     $("#landmarks").hidden = !n;
     $("#cameraTools").hidden = !n;
@@ -1087,23 +1089,39 @@
   }
   async function photograph() {
     const walking = view.stroll,
+      district = view.south,
       photo = view.frozen;
-    const button = photo ? $("#captureStill") : walking ? $('[data-act="street:snap"]') : $("#photograph");
-    if ((!view.vantage && !walking && !photo) || button.disabled) return;
+    const button = district
+      ? $('#southHud [data-sq="snap"]')
+      : photo
+        ? $("#captureStill")
+        : walking
+          ? $('[data-act="street:snap"]')
+          : $("#photograph");
+    if ((!view.vantage && !walking && !photo && !district) || !button || button.disabled) return;
     const original = button.innerHTML;
     button.disabled = true;
-    button.textContent = "正在渲染";
+    button.textContent = district ? "…" : "正在渲染";
     try {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (photo ? view.frozen !== photo : walking ? view.stroll !== walking : !view.vantage) return;
+      if (
+        district
+          ? view.south !== district
+          : photo
+            ? view.frozen !== photo
+            : walking
+              ? view.stroll !== walking
+              : !view.vantage
+      )
+        return;
       const title = photo
         ? "烬誓-" + FrostStill.site(game) + "-" + FrostStill.name(game, photo.all[photo.index]) + ".png"
         : "霜港-" +
-          (walking ? street.streets(walking) : views[view.vantage]) +
+          (district ? "南堤街区" : walking ? street.streets(walking) : views[view.vantage]) +
           "-" +
           skies[view.mood] +
           ".png";
-      const blob = await view.photograph();
+      const blob = await (district ? FrostSouth.capture(district) : view.photograph());
       const a = document.createElement("a");
       const url = URL.createObjectURL(blob);
       a.download = title;
@@ -1117,6 +1135,26 @@
       button.disabled = false;
       button.innerHTML = original;
     }
+  }
+  function southPlan() {
+    if (!game.town || screen || view.south || view.stroll || view.frozen) return;
+    const original = view.build;
+    buildMode(true);
+    $("#buildHud").hidden = true;
+    $("#plotTip").hidden = true;
+    FrostSouth.start(view, {
+      resource,
+      note,
+      say,
+      chime,
+      save,
+      snap: photograph,
+      leave: (destination) => {
+        buildMode(destination ? false : original);
+        if (destination) show(destination);
+      },
+    });
+    last = performance.now();
   }
   function buildMode(flag) {
     if (!game.town) return;
@@ -1466,6 +1504,8 @@
       return;
     }
     switch (cmd) {
+      case "south":
+        return southPlan();
       case "stroll":
         if (!view.build || screen || view.stroll) return;
         clearInput();
@@ -2483,6 +2523,7 @@
     el.world.onpointerdown = (e) => {
       if (screen) return;
       if (view.frozen) return FrostStill.press(view, e);
+      if (view.south) return FrostSouth.down(view, e);
       if (view.stroll) return street.press(view, e);
       if (view.chase && FrostPursuit.press(view, e)) return;
       if (e.button === 2) {
@@ -2510,6 +2551,7 @@
     };
     el.world.onpointermove = (e) => {
       if (view.frozen) return FrostStill.drag(view, e);
+      if (view.south) return FrostSouth.move(view, e);
       if (view.stroll) return street.drag(view, e);
       if (view.chase && FrostPursuit.drag(view, e)) return;
       if (!view.build && !screen) mouse = { x: e.clientX, y: e.clientY };
@@ -2532,6 +2574,7 @@
     function up(e) {
       if (view.frozen?.drag?.id === e.pointerId) return FrostStill.release(view);
       if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
+      if (view.south) return FrostSouth.up(view, e);
       if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
       if (charging === e.pointerId) {
         if (e.type === "pointerup" && !screen && !view.build) D.release(game);
@@ -2555,6 +2598,7 @@
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.world.onwheel = (e) => {
+      if (view.south) return FrostSouth.zoom(view, e);
       if (view.frozen) {
         e.preventDefault();
         FrostStill.zoom(view, Math.sign(e.deltaY));
@@ -2579,6 +2623,12 @@
     const movement = syncMovement;
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
+      if (view.south && e.code !== "F11") return FrostSouth.key(view, e);
+      if (e.code === "F6" && !e.altKey && !e.ctrlKey && !screen && game.town && !view.stroll) {
+        e.preventDefault();
+        if (!e.repeat) southPlan();
+        return;
+      }
       if (
         e.target instanceof HTMLInputElement &&
         e.target.dataset.submit &&
@@ -2788,6 +2838,10 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      if (view.south) {
+        view.south.keys.delete(e.code);
+        return;
+      }
       if (view.frozen) return;
       if (view.stroll) {
         keys.delete(e.code);
@@ -2907,7 +2961,7 @@
           frameStart = now;
         }
       }
-      if (!view.stroll) labels();
+      if (!view.stroll && !view.south) labels();
       if (s.mini && now - miniTime > 62 && !view.build) {
         Expedition($("#mini"), s, true);
         miniTime = now;

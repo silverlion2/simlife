@@ -159,6 +159,7 @@ const FrostView = (() => {
     }
     reset() {
       if (this.chase) FrostPursuit.stop(this);
+      if (this.south) FrostSouth.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
       if (this.scene) {
         this.mirror?.dispose();
@@ -458,7 +459,8 @@ const FrostView = (() => {
       }
       if (this.stroll) this.stroll.inspect = null;
       this.workshops();
-      this.cityLight(this.mood);
+      if (this.south) Art.survey.light(this.south, this.mood);
+      else this.cityLight(this.mood);
     }
     adjustLens(magnification, dx = 0, dy = 0) {
       const lens = this.lens;
@@ -503,18 +505,31 @@ const FrostView = (() => {
     // Only rebuild for a new viewing direction, light rig or city layout.
     reflectHarbor() {
       if (!this.water) return;
-      const key = [this.quality, this.mood, this.build, this.vantage, this.planSignature].join("/");
+      const district = this.south;
+      const key = [
+        this.quality,
+        this.mood,
+        this.build,
+        this.vantage,
+        this.planSignature,
+        district?.reflection,
+      ].join("/");
       if (this.water.key === key) return;
       const { sea, reflection } = this.water;
       const width = this.quality === "fast" ? 512 : this.quality === "fine" ? 1536 : 960;
       if (!this.mirror) this.mirror = new T.WebGLRenderTarget(width, width * 0.75);
       else this.mirror.setSize(width, width * 0.75);
-      const mirror = new T.OrthographicCamera(-44, 44, 33, -33, 0.1, 163);
-      const direction = this.camera.getWorldDirection(new T.Vector3());
+      const origin = district ? 64.78 : 0;
+      const span = district ? 58 : 44;
+      const mirror = new T.OrthographicCamera(-span, span, span * 0.75, -span * 0.75, 0.1, 183);
+      const direction = (district?.camera ?? this.camera).getWorldDirection(new T.Vector3());
       const surface = sea.geometry.attributes.position.getY(0);
       mirror.position.copy(direction).multiplyScalar(-78);
       mirror.position.y = surface - mirror.position.y;
-      mirror.lookAt(0, surface, 0);
+      mirror.position.z += origin;
+      mirror.lookAt(0, surface, origin);
+      reflection.perspectiveSea.value = district ? -1 : 0;
+      reflection.embankment.value = district ? 1 : 0;
       mirror.updateMatrixWorld();
       reflection.mirrorMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
       reflection.lampLight.value = this.lampScale;
@@ -553,9 +568,10 @@ const FrostView = (() => {
     // Export the actual city and current crop from the WebGL scene. A temporary
     // target also gives the software path a full-resolution, depth-tested view.
     photograph() {
-      if (!this.frozen && (!this.build || (!this.vantage && !this.stroll)))
+      if (!this.frozen && (!this.build || (!this.vantage && !this.stroll && !this.south)))
         throw Error("No photo view selected");
       if (this.frozen) FrostStill.draw(this);
+      else if (this.south) this.reflectHarbor();
       else if (this.stroll) Art.reflectChannel(this, true);
       else {
         this.cameraStep(1);
@@ -583,7 +599,7 @@ const FrostView = (() => {
         this.landscape.visible = true;
         this.gl.shadowMap.needsUpdate = true;
         this.gl.setRenderTarget(target);
-        this.gl.render(this.scene, this.stroll?.camera ?? this.camera);
+        this.gl.render(this.scene, this.south?.camera ?? this.stroll?.camera ?? this.camera);
         this.gl.readRenderTargetPixels(target, 0, 0, w, h, data);
       } finally {
         this.gl.setRenderTarget(current);
@@ -1557,6 +1573,7 @@ const FrostView = (() => {
     }
     draw(dt) {
       this.t += dt;
+      if (this.south) return FrostSouth.draw(this, dt);
       if (this.stroll) return FrostPromenade.draw(this, dt);
       const t = this.t,
         g = this.game,
@@ -1662,7 +1679,7 @@ const FrostView = (() => {
           : this.game.zone;
     }
     get needsBackdrop() {
-      if (!this.software || this.stroll || this.chase) return false;
+      if (!this.software || this.stroll || this.chase || this.south) return false;
       const last = this.surfaces.get(this.surfaceKey);
       return !last || last.design !== this.planSignature || last.quality !== this.quality;
     }

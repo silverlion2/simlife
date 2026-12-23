@@ -4,10 +4,11 @@
 // viewpoint and checking line of sight do not require a WebGL readback.
 const FrostFootways = (() => {
   const unit = 10,
-    W = 501,
-    H = 571,
-    mx = 250,
+    W = 661,
+    H = 1191,
+    mx = 330,
     mz = 285;
+  const regions = new WeakMap();
   const berths = [-10.42, 0.614, 11.668];
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const key = (x, z) => Math.round(z * unit + mz) * W + Math.round(x * unit + mx);
@@ -21,6 +22,7 @@ const FrostFootways = (() => {
   }
   // Smooth the small step over the stones where planks meet the quay.
   function floor(x, z) {
+    if (z > 27.62) return 0.513 + 0.073 * clamp((z - 27.62) / 13, 0, 1);
     const east = clamp((Math.abs(x) - 17.36) / 0.98, 0, 1),
       out = clamp((Math.abs(z) - 20.02) / 0.77, 0, 1);
     return Math.max(0.71 * east - 0.325 * clamp((Math.abs(x) - 19.58) / 0.59, 0, 1), 0.513 * out);
@@ -34,8 +36,9 @@ const FrostFootways = (() => {
     ["西港堤岸", -20.46, -10.58, 1.31, -0.041],
     ["南湾观潮", 0.32, 25.56, 2.69, 0.054],
   ];
-  const clear = (map, x, z) => deck(x, z) && !map[key(x, z)];
-  function make() {
+  const within = (map, x, z) => deck(x, z) || (z > 27.62 && !!regions.get(map)?.(x, z));
+  const clear = (map, x, z) => within(map, x, z) && !map[key(x, z)];
+  function make(extension = null) {
     const cells = new Uint8Array(W * H);
     function block(x, z, r, t = r) {
       const x0 = clamp(Math.round((x - r) * unit + mx), 0, W - 1),
@@ -69,7 +72,9 @@ const FrostFootways = (() => {
         const u = coords[a + 1],
           v = coords[b + 1],
           w = coords[c + 1];
-        if (Math.max(u, v, w) < low || Math.min(u, v, w) > high) continue;
+        const raised = extension && Math.min(coords[a + 2], coords[b + 2], coords[c + 2]) > mz + unit * 27.84;
+        if (Math.max(u, v, w) < (raised ? 0.866 : low) || Math.min(u, v, w) > (raised ? 2.743 : high))
+          continue;
         const x = coords[a],
           z = coords[a + 2],
           x1 = coords[b],
@@ -124,6 +129,7 @@ const FrostFootways = (() => {
             grid.fill(1, start - r, start + r + 1);
           }
         }
+      if (extension) regions.set(grid, extension);
       return grid;
     }
     return { block, mesh, finish };
@@ -137,7 +143,7 @@ const FrostFootways = (() => {
       const a = ((i % W) - mx) / unit,
         b = (Math.floor(i / W) - mz) / unit;
       const d = (a - x) ** 2 + (b - z) ** 2;
-      if (d < cost && deck(a, b)) {
+      if (d < cost && within(cells, a, b)) {
         cost = d;
         pos = { x: a, z: b };
       }

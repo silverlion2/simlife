@@ -222,6 +222,26 @@ Art.traffic = (() => {
           0,
           pi / 2,
         );
+    } else if (kind === "books") {
+      for (const d of both)
+        for (let j = 0; j < 5; j++) {
+          const z = 0.057 + d * 0.208,
+            y = 0.498 + j * 0.098;
+          body.box(0xe8dbb8, 0, y, z, 0.453, 0.079, 0.287);
+          body.box([0x4b3c64, 0x245777, 0x92542c][(j + 1 + d) % 3], 0, y + 0.046, z, 0.481, 0.033, 0.317);
+          body.box(trim, 0.229, y, z, 0.026, 0.063, 0.153);
+        }
+      for (const s of both) body.box(post, s * 0.173, 0.958, 0.063, 0.039, 0.037, 0.731);
+    } else if (kind === "music") {
+      for (const d of both) {
+        body.rod(0x9a2533, 0, 0.679, 0.083 + d * 0.193, 0.403, 0.324, 0.398, 0, 0, pi * 0.5);
+        for (const j of both) {
+          body.rod(trim, j * 0.169, 0.679, 0.081 + d * 0.194, 0.419, 0.043, 0.422, 0, 0, pi * 0.5);
+          body.rod(0xf9dbae, j * 0.193, 0.679, 0.081 + d * 0.194, 0.349, 0.026, 0.348, 0, 0, pi * 0.5);
+        }
+        body.beam(oak, [-0.292, 0.836, 0.317 * d], [0.297, 0.872, -0.266 * d], 0.039);
+        body.rock(trim, 0.299, 0.875, -0.27 * d, 0.074, 0.082, 0.072);
+      }
     } else if (kind === "water") {
       const bucket = new Form();
       barrel(bucket, 0, 0, 0, 0.342);
@@ -240,7 +260,7 @@ Art.traffic = (() => {
   // Arc-length traversal with rounded corners. Drivers turn at the curb,
   // pause briefly to unload and follow the same route back to their depot.
   function journey(group, delivery, index) {
-    const way = C.path(delivery.nodes),
+    const way = delivery.way?.slice() ?? C.path(delivery.nodes),
       line = [way[0]];
     // A watch assigned only to its own frontage still works along the curb.
     if (way.length === 1) way.push({ ...way[0], z: way[0].z + 1.784 });
@@ -270,9 +290,10 @@ Art.traffic = (() => {
       })
       .filter((l) => l.len > 0.0001);
     const length = legs.reduce((n, l) => n + l.len, 0);
-    const speed = 1.472 + 0.153 * (index % 3);
+    const speed = delivery.speed ?? 1.472 + 0.153 * (index % 3);
     const pause = 1.27,
       half = length / speed + pause;
+    const lane = delivery.lane ?? 0.21;
     const trolleyModel = trolley(delivery.kind, delivery.ward);
     trolleyModel.position.set(0, 0.078, 1.177);
     group.add(trolleyModel);
@@ -292,9 +313,9 @@ Art.traffic = (() => {
       const k = Math.min(1, dist / len);
       const yaw = angle + (back ? pi : 0) + pi * delay * delay * (3 - 2 * delay);
       group.position.set(
-        a.x + (b.x - a.x) * k + 0.21 * Math.cos(yaw),
+        a.x + (b.x - a.x) * k + lane * Math.cos(yaw),
         0.038,
-        a.z + (b.z - a.z) * k - 0.21 * Math.sin(yaw),
+        a.z + (b.z - a.z) * k - lane * Math.sin(yaw),
       );
       group.rotation.y = yaw;
       const travel = Math.min(t * speed, length);

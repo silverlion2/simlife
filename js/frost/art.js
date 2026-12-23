@@ -52,6 +52,8 @@ const Art = (() => {
     "assets/frost/sprigs.png",
     "assets/frost/forgework.png",
     "assets/frost/reef.png",
+    "assets/frost/commons.png",
+    "assets/frost/orchard.png",
   ];
   const maps = paths.map(() => {
     const t = new T.Texture();
@@ -88,9 +90,10 @@ const Art = (() => {
   const buildings = keep(
     new T.MeshStandardMaterial({ vertexColors: true, map: maps[0], roughness: 0.82, side: T.DoubleSide }),
   );
+  const soil = keep(new T.MeshLambertMaterial({ vertexColors: true, map: maps[5], side: T.DoubleSide }));
   function configure(software) {
     Art.software = software;
-    foliage.alphaToCoverage = !software;
+    foliage.alphaToCoverage = orchard.alphaToCoverage = !software;
     for (const map of maps) map.anisotropy = software ? 1 : 4;
   }
   const foliage = keep(
@@ -102,6 +105,8 @@ const Art = (() => {
       alphaToCoverage: true,
     }),
   );
+  const orchard = keep(foliage.clone());
+  orchard.map = maps[6];
   const metal = keep(
     new T.MeshPhongMaterial({
       vertexColors: true,
@@ -234,7 +239,7 @@ const Art = (() => {
       const bucket = this.parts.get(mat);
       color.set(paint.tint ?? paint).multiplyScalar(paint.scale ?? 1);
       const id = paint.cell,
-        cols = mat === foliage ? 2 : 3;
+        cols = mat === foliage || mat === orchard ? 2 : 3;
       if (id !== undefined) {
         // Leave a gutter so the next cell can't bleed into the eaves at oblique angles.
         this.u0 = ((id % cols) + 0.012) / cols;
@@ -918,6 +923,8 @@ const Art = (() => {
     haze,
     contact,
     spill,
+    soil,
+    orchard,
     maps,
     halo,
     shadow,

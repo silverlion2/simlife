@@ -70,3 +70,32 @@ test("a rotated triangle leaves the open corner of its bounding rectangle access
   const pos = { x: 0, z: 9.21 };
   assert.equal(P.move(grid, pos, 0, 0), 0);
 });
+
+test("the south pier joins the city only when the new district is present", () => {
+  const B = require("../../js/frost/borough");
+  const cold = P.make().finish(),
+    live = P.make(B.walking).finish();
+  const h = { x: 0, z: 24 },
+    p = { ...h };
+  P.move(cold, h, 0, 50);
+  assert(h.z <= 27.62);
+  P.move(live, p, 0, 80);
+  assert(p.z < 89 && p.z > 88.6);
+  assert(!P.clear(live, 2.2, 31));
+  assert(P.clear(live, 0, 31));
+  for (const i of B.ground) {
+    const { x, z } = B.point(i);
+    assert.equal(B.coordinate(x, z), i);
+    assert(P.clear(live, x, z));
+    assert(P.floor(x, z) > 0.54 && P.floor(x, z) < 0.62);
+  }
+  const { x, z } = P.nearest(live, 35, 78);
+  assert(x > 23 && P.clear(live, x, z));
+  assert(z > 73);
+  assert(!B.walking(0, Infinity));
+  const wall = P.make(B.walking);
+  wall.block(0, 61, 2, 1);
+  const q = { x: 0, z: 41 };
+  P.move(wall.finish(), q, 0, 34);
+  assert(q.z < 60 && q.z > 59);
+});

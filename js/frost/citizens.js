@@ -72,7 +72,7 @@ Art.residents = (() => {
       f = new Form(),
       boot = 0x49332a;
     const id = delivery.ward;
-    const coat = Art.patrol.coats[id] ?? [0x6a3640, 0x365c56, 0x865134, 0x563956][index % 4],
+    const coat = delivery.coat ?? Art.patrol.coats[id] ?? [0x6a3640, 0x365c56, 0x865134, 0x563956][index % 4],
       linen = 0xd7ae7d;
     const hair = [0x502a1e, 0x261613, 0x1f1618][id] ?? [0x632f1d, 0x231b17, 0xa57b47, 0x663628][index % 4];
     const skin = Art.complexion(
@@ -189,7 +189,7 @@ Art.residents = (() => {
     g.userData.walk(0);
     return g;
   }
-  return function residents(game, previous) {
+  function residents(game, previous) {
     const people = new T.Group();
     // Housing and festivals can change at midnight. Reparent the existing
     // neighbors so the person being addressed never jumps to an old position.
@@ -264,5 +264,6 @@ Art.residents = (() => {
       }
     };
     return people;
-  };
+  }
+  return Object.assign(residents, { porter });
 })();

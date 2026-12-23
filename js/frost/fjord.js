@@ -101,11 +101,17 @@ Art.fjord = (() => {
       #include <colorspace_fragment>
     }
   `;
-  function archipelago() {
+  function archipelago(south) {
     const rng = Art.random(4281);
     const vertices = [],
       traits = [];
-    const v = (a, r, h) => [Math.sin(a) * r, h, Math.cos(a) * r];
+    // Open the southern sound around the new quay. Retain the northern
+    // peaks as permanent bearings when walking back across the bridge.
+    const v = (a, r, h) => {
+      const z = Math.cos(a) * r;
+      const t = south ? Math.min(1, Math.max(0, z / 25)) : 0;
+      return [Math.sin(a) * r, h, z + 72 * t * t * (3 - 2 * t)];
+    };
     const face = (a, b, c, lit, snow, far) => {
       vertices.push(...a, ...b, ...c);
       for (const p of [a, b, c]) traits.push(lit, snow > 0 ? snow + p[1] * 0.022 : snow, far);
@@ -202,7 +208,7 @@ Art.fjord = (() => {
     [0x05091e, 0x142348, 0x62789a, 0x455796, 0x151c39, 0x304369, 0x090f22, 0x667bb3, 0x203252],
   ];
   const keys = ["zenith", "midair", "horizon", "light", "under", "fringe", "shade", "glacier", "fogColor"];
-  return function fjord(tint = null) {
+  return function fjord(tint = null, south = false) {
     const ridge = new T.Group();
     const rng = Art.random(8455);
     const data = Uint8Array.from({ length: 256 * 256 * 2 }, () => Math.floor(rng() * 256));
@@ -235,7 +241,7 @@ Art.fjord = (() => {
       fragmentShader: ridgeFragment,
       side: T.DoubleSide,
     });
-    ridge.add(sphere, new T.Mesh(archipelago(), island));
+    ridge.add(sphere, new T.Mesh(archipelago(south), island));
     let current = -1;
     ridge.userData.advance = (t, mood) => {
       uniforms.clock.value = t;

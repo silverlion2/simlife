@@ -86,6 +86,8 @@
 | 回城布防、守城鸣钟 | F4 |
 | 背包、战技、锻造、城建 | I、K、U、B |
 | 首领战印、敌人图鉴、街区规划、城政厅 | G、Y、C、O |
+| 南堤街区、操作指南、服务图层 | 回城后 F6，进入后 F1、Tab |
+| 拖路、旋转、撤销、重做 | 左键拖动、R、Ctrl+Z、Ctrl+Y |
 | 横版远征、潮汐灯塔、地图、航海图、秘境或回城、暂停 | P、H、M、N、T、Esc |
 | 街头漫游 | 城建中按 W，按 G 找街坊，按 J 查看巡队，按 E 交谈或查看建筑 |
 | 城建观景、切换机位 | 城建中按 V，按左右方向键查看全景、长街、船坞、环岛远景和建成后的灯塔 |
@@ -112,6 +114,8 @@
 - `dist/frost/` 可上传至静态主机，部署时保留目录结构，将 `index.html` 设为默认页。无需后端或密钥。上线请使用 HTTPS 并保持站点来源稳定。
 
 `npm run capture:frost` 使用独立 Chromium 环境实拍单文件版，输出到 `artifacts/fidelity/`。首批截图来自新存档，其余使用测试脚本按游戏规则打通六次副本后扩建的城市。只拍部分场景可用 `npm run capture:frost -- new city menus`，三场首领战分别为 `grove`、`foundry`、`court`。战斗和拍摄均实时进行，耗时受设备性能影响。新章节的实拍命令是 `npm run capture:frost -- tide strait beacon2 beacon3 breakwater district sigils`，输出在 `artifacts/upgrade/shots/`。二、三级演示角色按规则累计打赢 3 场、5 场海龙战。
+
+南堤在原城南侧新增 195 格可用土地和 16 类建设图纸。新角色可直接在 F6 中试铺桥头聚落，核对物资后确认施工。按 O 查看全城仓储和七日预报，按 C 查看发展契约。操作见[电脑游戏指南](docs/desktop-guide.md)。`npm run build:frost:borough` 从真实模型生成图纸。用 `npm run test:frost:south` 验证独立文件中的拖路、入住、搬迁、存读档和小窗口键鼠输入。
 
 `npm run test:frost` 使用系统 Chromium 完成建造、并行远征、3D 战斗、换装、读档和电脑窗口缩放检查。`npm run test:frost:portable` 会重新构建并检查单文件版、图片下载和资源自包含。`npm run test:frost:showcase` 会在同一站点测试体验版和常规版的画质、还原、存档隔离、导出、恢复和撤回。运行 `npm run test:frost:tide` 用旧格式存档建塔，实战挑战海龙、收取潮晶、佩戴战印、调整街区、锁定装备并测试重载。可以用 `SIMLIFE_CHROME_PATH` 指定浏览器。完整 Linux 检查使用带显示服务的 `npm run sop:release`。原版和新版各有测试。旧版保留在 `classic.html` 或 `npm run start:desktop -- --classic`，存档独立。
 

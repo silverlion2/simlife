@@ -129,6 +129,8 @@ async function play() {
     const gates = () => require("./sea-gates").gates({ page, ready, enter, save, errors, check, loc, press });
     const hunters = () =>
       require("./bounties").hunters({ page, ready, enter, save, errors, check, loc, press });
+    if (process.argv.includes("--south"))
+      return await require("./south").south({ page, ready, enter, press, save, errors, check, dir });
     if (process.argv.includes("--souls"))
       return await require("./souls").souls({ page, ready, enter, save, errors, check, loc });
     if (process.argv.includes("--hunt")) return await hunters();

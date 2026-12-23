@@ -20,6 +20,7 @@ declare var FrostBastion: typeof import("../../js/frost/bastion");
 declare var FrostArsenal: typeof import("../../js/frost/arsenal");
 declare var FrostImpact: typeof import("../../js/frost/impact");
 declare var FrostWatch: typeof import("../../js/frost/watch");
+declare var FrostBorough: typeof import("../../js/frost/borough");
 declare var FrostCivic: typeof import("../../js/frost/civic");
 declare var FrostPartners: typeof import("../../js/frost/partners");
 declare var FrostQuarry: typeof import("../../js/frost/quarry");

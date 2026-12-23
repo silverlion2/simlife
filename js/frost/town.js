@@ -1278,6 +1278,7 @@ Object.assign(
         mirrorMatrix: { value: new T.Matrix4() },
         lampLight: { value: 1 },
         perspectiveSea: { value: 0 },
+        embankment: { value: 0 },
         star: { value: new T.Vector3() },
         shimmer: { value: new T.Color() },
       };
@@ -1292,13 +1293,28 @@ Object.assign(
             "#include <begin_vertex>\n vQuay = position.xz; vMirror = mirrorMatrix*vec4(position,1.);",
           );
         shader.fragmentShader =
-          "varying vec2 vQuay; varying vec4 vMirror; uniform vec3 star,shimmer; uniform float tide,lampLight,perspectiveSea; uniform sampler2D reflected;\n" +
+          "varying vec2 vQuay; varying vec4 vMirror; uniform vec3 star,shimmer; uniform float tide,lampLight,perspectiveSea,embankment; uniform sampler2D reflected;\n" +
           shader.fragmentShader
             .replace(
               "#include <map_fragment>",
               `
         vec2 coast=abs(vQuay)-vec2(19.49,21.89);
         float shore=length(max(vec2(0.),coast))+min(max(coast.x,coast.y),0.);
+        // The southern shore is the union of the stepped construction
+        // bands and the timber bridge. Match the actual grid at the tide line.
+        if(embankment>.5 && vQuay.y>24.){
+          vec2 bank=vec2(abs(vQuay.x),vQuay.y-64.78);
+          float alongBank=abs(bank.y);
+          float beach=1.e3;
+          for(int i=0;i<4;i++){
+            vec2 d=vec2(bank.x-(8.5-float(i))*3.72,alongBank-(3.5+float(i))*3.72);
+            if(i==3 && bank.y>0.)d.x+=3.72;
+            beach=min(beach,length(max(vec2(0.),d))+min(max(d.x,d.y),0.));
+          }
+          vec2 span=abs(vQuay-vec2(0.,34.235))-vec2(2.03,6.365);
+          float road=length(max(vec2(0.),span))+min(max(span.x,span.y),0.);
+          shore=min(shore,min(beach-.377,road));
+        }
         vec2 current=vec2(.0086,-.012)*tide;
         vec3 longWave=texture2D(map,vMapUv*.54-current*.61).rgb-.5;
         vec3 swell=texture2D(map,vMapUv+current+longWave.xy*.035).rgb-.5;
@@ -1362,7 +1378,7 @@ Object.assign(
         outgoingLight+=vec3(.45,.63,.76)*glint*(.083+warm*.19);
         #include <opaque_fragment>
         #if WATER_CACHE == 1
-          if(perspectiveSea<.5)gl_FragColor.a=.5;
+          if(abs(perspectiveSea)<.5)gl_FragColor.a=.5;
         #endif
       `,
             );

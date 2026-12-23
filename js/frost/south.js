@@ -1,0 +1,650 @@
+"use strict";
+// The draft is an undoable sequence of operations. The live town advances
+// independently, so only its current version can accept a quote.
+const FrostSouth = (() => {
+  const B = FrostBorough,
+    C = FrostCivic,
+    ui = FrostQuayside,
+    S = Art.survey;
+  const library = "frost.district.layout.v1";
+  const keys = ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+  function stockKey(s) {
+    return s.stock.join("/") + "/" + s.civic.tick + "/" + Number(s.paused);
+  }
+  const cost = (q) => q.payment;
+  function inspect(d) {
+    const s = d.view.game.s,
+      c = s.civic;
+    d.b = c.south || B.initial();
+    d.season = C.season(c);
+    d.day = c.day;
+    d.revision = d.b.revision;
+    d.stockKey = stockKey(s);
+    d.q = B.quote(s, d.history.flat());
+    d.baseStock = c.open ? c.goods : C.openingGoods();
+    const model = {
+      ...s,
+      civic: { ...c, open: true, goods: d.baseStock, south: { ...d.b, tiles: d.q.tiles } },
+    };
+    const route = Frost.route(s);
+    const forecast = C.forecast(model, route);
+    d.work = forecast.result.ledger.south;
+    d.future = forecast.next.civic;
+    // Keep the prediction separate from today's occupied tiles.
+    d.net = B.network(d.q.tiles);
+    for (const l of d.work.stages) l.t = d.net.cells[l.at];
+    if (d.dialog === "goods") d.week = C.forecast(model, route, C.pace * 7 - c.tick).next.civic;
+    d.population = d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
+  }
+  function update(d, force = false) {
+    if (force) inspect(d);
+    if (d.selected >= 0 && d.net.cells[d.selected]) d.selected = d.net.cells[d.selected].at;
+    ui.render(d);
+    if (!d.viewport) S.fit(d, "plan");
+    S.update(d, force);
+    d.view.gl.domElement.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
+    if (d.hover >= 0) preview(d, d.hover);
+  }
+  function clear(d) {
+    d.selected = -1;
+    d.mode = "inspect";
+    d.preview = null;
+    d.path = 0;
+    d.menu = false;
+    d.moveFrom = -1;
+    d.layer = "";
+    d.hover = -1;
+  }
+  function stage(d, ops, loc = -1) {
+    if (!ops.length) return false;
+    const q = B.quote(d.view.game.s, d.history.flat().concat(ops));
+    if (q.error) {
+      d.api.say(q.error);
+      return false;
+    }
+    if (q.stamp === d.q.stamp) return false;
+    d.history.push(ops);
+    d.futureOps.length = 0;
+    d.selected = loc;
+    d.path = 0;
+    if (d.mode === "move") {
+      d.mode = "inspect";
+      d.moveFrom = -1;
+    }
+    d.api.note(168, 77, 0.109, "triangle", 0.099);
+    update(d, true);
+    return true;
+  }
+  function dialog(d, name) {
+    release(d);
+    d.menu = false;
+    d.dialog = name;
+    d.hover = -1;
+    d.preview = null;
+    if (name === "goods") inspect(d);
+    if (name === "confirm") d.estimate = d.q;
+    ui.render(d);
+  }
+  function select(d, at, zoom = false) {
+    clear(d);
+    if (B.land(at)) {
+      d.selected = d.net.cells[at]?.at ?? at;
+      if (zoom) S.focus(d, d.selected, true);
+    }
+    update(d);
+  }
+  function preview(d, at) {
+    d.hover = at;
+    d.preview = null;
+    if (d.mode === "inspect" || d.dialog || d.clean || !B.land(at)) return;
+    const { net, mode, k, r, color } = d;
+    let marks = [at],
+      subject = null,
+      ops = [],
+      error = "",
+      label = "";
+    if (mode === "place" && !k) {
+      const from = d.drag?.road ? d.drag.start : at;
+      const route = B.stroke(d.q.tiles, from, at);
+      if (!route.length) error = "不能穿过建筑";
+      else {
+        marks = route;
+        ops = route.filter((i) => !net.cells[i]).map((i) => B.place(i));
+        label = ops.length ? "铺路 " + ops.length + " 格" : "已有街道";
+      }
+    } else if (mode === "place" || mode === "move") {
+      const move = mode === "move";
+      const t = move ? net.cells[d.moveFrom] : null;
+      if (move && !t) return;
+      const op = move ? { op: "move", at, from: d.moveFrom, r } : B.place(at, k, r, color);
+      ops = [op];
+      subject = move ? { ...t, at, r } : { ...op, l: 1, h: 0, risk: 0, priority: 1 };
+      marks = B.footprint(at, k, r);
+      label = B.address(at) + " · " + B.types[k].name;
+      error = B.change(
+        d.q.tiles.map((u) => ({ ...u })),
+        op,
+        d.view.game.hall,
+      );
+    } else {
+      const t = net.cells[at],
+        op = { op: mode, at };
+      if (t) marks = B.footprint(t.at, t.k, t.r);
+      error = B.change(
+        d.q.tiles.map((u) => ({ ...u })),
+        op,
+        d.view.game.hall,
+      );
+      ops = [op];
+      label = t ? (mode === "remove" ? "拆除" : "升级") + ui.plotName(t) : "空地";
+    }
+    d.preview = { marks, subject, ops, error, label };
+  }
+  function point(d, x, y, face = false) {
+    const idx = S.lot(d, x, y, face);
+    if (idx !== d.hover || d.drag?.road || (!d.preview && d.mode !== "inspect")) preview(d, idx);
+    return idx;
+  }
+  function release(d) {
+    const id = d.drag?.id,
+      canvas = d.view.gl.domElement;
+    if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    d.drag = null;
+    d.keys.clear();
+    canvas.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
+  }
+  function down(v, e) {
+    const d = v.south;
+    if (d.dialog || d.drag) return;
+    e.preventDefault();
+    if (e.button === 2) {
+      if (!d.clean) {
+        clear(d);
+        update(d);
+      }
+      return;
+    }
+    if (e.button !== 0 && e.button !== 1) return;
+    const x = e.clientX,
+      y = e.clientY,
+      at = point(d, x, y);
+    const road = e.button === 0 && d.mode === "place" && !d.k;
+    d.drag = { id: e.pointerId, x, y, startX: x, startY: y, button: e.button, road, start: at, moved: false };
+    v.gl.domElement.setPointerCapture(e.pointerId);
+    if (d.mode === "inspect" || e.button === 1) v.gl.domElement.style.cursor = "grabbing";
+  }
+  function move(v, e) {
+    const d = v.south,
+      j = d.drag;
+    if (d.dialog) return;
+    const x = e.clientX,
+      y = e.clientY;
+    if (j && j.id === e.pointerId) {
+      if (Math.hypot(x - j.startX, y - j.startY) > 4) j.moved = true;
+      const dx = x - j.x,
+        dy = y - j.y;
+      j.x = x;
+      j.y = y;
+      if (j.button === 1) {
+        S.orbit(d, -dx * 0.006, dy * 0.004);
+        ui.render(d, "rail");
+        return;
+      }
+      if (j.moved && (d.mode === "inspect" || d.clean)) {
+        const scale = d.pose.h / v.h;
+        S.pan(d, -dx * scale, -dy * scale);
+        return;
+      }
+    }
+    point(d, x, y);
+  }
+  function up(v, e) {
+    const d = v.south,
+      j = d.drag;
+    if (!j || j.id !== e.pointerId) return;
+    if (v.gl.domElement.hasPointerCapture(j.id)) v.gl.domElement.releasePointerCapture(j.id);
+    v.gl.domElement.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
+    if (d.dialog || d.clean || j.button !== 0 || e.type !== "pointerup" || (j.moved && !j.road)) {
+      d.drag = null;
+      return;
+    }
+    const x = e.clientX,
+      y = e.clientY;
+    const at = point(d, x, y, ["inspect", "remove", "rise"].includes(d.mode));
+    d.drag = null;
+    if (d.mode === "inspect") {
+      const now = performance.now(),
+        prev = d.lastPick;
+      const twice = prev && now - prev.time < 488 && Math.hypot(x - prev.x, y - prev.y) < 6;
+      d.lastPick = { x, y, time: now };
+      select(d, at, twice);
+      return;
+    }
+    if (at < 0) return;
+    const h = d.preview;
+    if (!h || h.error) {
+      if (h?.error) d.api.say(h.error);
+      return;
+    }
+    if (d.mode === "move" && h.subject?.at === d.moveFrom && h.subject.r === d.net.cells[d.moveFrom].r) {
+      select(d, d.moveFrom);
+      return;
+    }
+    if (h.ops.length) {
+      const loc = d.mode === "move" ? at : -1;
+      d.hover = -1;
+      d.preview = null;
+      stage(d, h.ops, loc);
+    }
+  }
+  function requestExit(d, destination = "") {
+    d.destination = destination;
+    if (d.q.changed) return dialog(d, "leave");
+    done(d);
+  }
+  function done(d) {
+    const { api, destination } = d;
+    stop(d.view);
+    api.leave(destination);
+  }
+  function undo(d, back) {
+    const take = back ? d.history : d.futureOps,
+      give = back ? d.futureOps : d.history;
+    const last = take.pop();
+    if (!last) return;
+    give.push(last);
+    clear(d);
+    update(d, true);
+    d.api.note(back ? 279 : 462, 324);
+  }
+  function toggleClean(d) {
+    d.clean = !d.clean;
+    d.preview = null;
+    d.hover = -1;
+    d.menu = false;
+    ui.render(d);
+    S.position(d);
+    S.update(d);
+    if (d.clean) d.api.say("按 H 或 Esc 恢复界面", 1700);
+  }
+  function blueprints(d, which) {
+    d.dialog = "";
+    let changes = [];
+    if (which === "village") changes = B.settlement();
+    else if (which === "metropolis") changes = B.quarter();
+    else if (which === "blueprintUse") {
+      const reuse = B.applyDesign(d.q.tiles, d.library, d.view.game.hall);
+      if (reuse?.ops.length) {
+        changes = reuse.ops;
+        if (reuse.skipped) d.api.say("已跳过 " + reuse.skipped + " 处占用地块或未解锁设施");
+      } else d.api.say("没有可添加的建筑");
+    }
+    clear(d);
+    ui.render(d);
+    if (stage(d, changes)) {
+      S.fit(d, "plan");
+      d.api.note(254, 519, 0.249);
+    }
+  }
+  function saveBlueprint(d) {
+    const list = B.design(d.b.tiles);
+    try {
+      localStorage.setItem(library, JSON.stringify(list));
+      d.library = list;
+      d.api.say("本机图纸已保存 · " + list.length + " 处");
+    } catch {
+      d.api.say("无法保存图纸，请检查本机存储空间");
+    }
+    dialog(d, "");
+  }
+  function back(d) {
+    if (d.dialog) {
+      d.destination = "";
+      dialog(d, "");
+    } else if (d.clean) toggleClean(d);
+    else if (d.menu) {
+      d.menu = false;
+      ui.render(d);
+    } else if (d.mode !== "inspect" || d.selected >= 0 || d.layer) {
+      clear(d);
+      update(d);
+    } else requestExit(d);
+  }
+  function build(d) {
+    const g = d.view.game;
+    if (d.dialog !== "confirm" || !d.estimate) return;
+    if (!C.develop(g, d.estimate)) {
+      dialog(d, "");
+      update(d, true);
+      d.api.say("布局、住户或库存已变化，请重新核对");
+      return;
+    }
+    d.dialog = "";
+    d.estimate = null;
+    d.history.length = d.futureOps.length = 0;
+    clear(d);
+    const saved = d.api.save();
+    d.api.chime();
+    update(d, true);
+    if (saved) d.api.say("南堤施工完成 · 已开市");
+    if (d.destination) done(d);
+  }
+  function act(d, code) {
+    const [cmd, id] = code.split(":"),
+      n = Number(id);
+    const t = d.net.cells[d.selected],
+      at = t?.at;
+    const v = d.view,
+      g = v.game;
+    if (cmd !== "layers") d.menu = false;
+    switch (cmd) {
+      case "back":
+        return back(d);
+      case "exit":
+        return requestExit(d);
+      case "office":
+        return requestExit(d, "civic");
+      case "dismiss":
+        d.destination = "";
+        return dialog(d, "");
+      case "discard":
+        return done(d);
+      case "build":
+        return build(d);
+      case "confirm":
+        if (d.q.changed) dialog(d, "confirm");
+        return;
+      case "goods":
+      case "plans":
+      case "awards":
+      case "help":
+        return dialog(d, cmd);
+      case "village":
+      case "metropolis":
+      case "blueprintUse":
+        return blueprints(d, cmd);
+      case "blueprintSave":
+        return saveBlueprint(d);
+      case "claim": {
+        if (!B.claim(g, n)) return;
+        d.api.save();
+        d.api.chime();
+        return update(d, true);
+      }
+      case "rule": {
+        if (B.regulate(g, n)) {
+          d.api.save();
+          update(d, true);
+        }
+        return;
+      }
+      case "tab":
+        d.tab = n;
+        clear(d);
+        break;
+      case "clear":
+        clear(d);
+        break;
+      case "place": {
+        clear(d);
+        d.k = n;
+        d.r = 0;
+        d.color = B.types[n].dye;
+        d.mode = "place";
+        break;
+      }
+      case "move": {
+        if (!t?.k) return;
+        d.k = t.k;
+        d.r = t.r;
+        d.color = t.c;
+        d.path = 0;
+        d.mode = "move";
+        d.moveFrom = at;
+        d.selected = -1;
+        break;
+      }
+      case "wreck":
+        clear(d);
+        d.mode = "remove";
+        break;
+      case "riser":
+        clear(d);
+        d.mode = "rise";
+        break;
+      case "rotate":
+        if (d.k) d.r = (d.r + 1) % 4;
+        break;
+      case "spin":
+        if (t?.k) stage(d, [{ op: "move", from: at, at, r: (t.r + 1) % 4 }], at);
+        return;
+      case "improve":
+        if (t) stage(d, [{ op: "rise", at }], at);
+        return;
+      case "demolish":
+        if (t) stage(d, [{ op: "remove", at }]);
+        return;
+      case "dye":
+        if (d.mode === "place") d.color = n;
+        else if (t?.k && t.c !== n) return stage(d, [{ op: "color", at, c: n }], at);
+        break;
+      case "priority":
+        if (t && t.priority !== n) stage(d, [{ op: "priority", at, priority: n }], at);
+        return;
+      case "grid":
+        d.grid = !d.grid;
+        break;
+      case "cut":
+        d.cut = !d.cut;
+        break;
+      case "clean":
+        return toggleClean(d);
+      case "path":
+        d.path = d.path === n ? 0 : n;
+        break;
+      case "locate":
+        return select(d, n, true);
+      case "layers":
+        d.menu = !d.menu;
+        break;
+      case "issue":
+      case "map": {
+        clear(d);
+        d.layer = id;
+        if (cmd === "issue") {
+          const item = d.work.stages.find((l) =>
+            id === "road"
+              ? !l.linked
+              : id === "fire"
+                ? l.t.risk >= 85
+                : id === "labor"
+                  ? B.staffed(l.t) && !l.open
+                  : l.t.k === 1 && (!l.from[2] || l.meal < 0),
+          );
+          if (item) {
+            d.selected = item.at;
+            S.focus(d, item.at);
+          }
+        }
+        break;
+      }
+      case "undo":
+      case "redo":
+        return undo(d, cmd === "undo");
+      case "zoom":
+        S.zoom(d, n);
+        break;
+      case "fit":
+        S.fit(d);
+        break;
+      case "north":
+        Object.assign(d.pose, { a: 0, pitch: 0.951 });
+        S.position(d);
+        break;
+      case "light":
+        S.light(d, (v.mood + 1) % 3);
+        break;
+      case "snap":
+        return d.api.snap();
+    }
+    update(d);
+  }
+  function key(v, e) {
+    const d = v.south,
+      k = e.code;
+    if (e.altKey || e.metaKey || k === "F11") return;
+    if (e.ctrlKey && !["KeyY", "KeyZ"].includes(k)) return;
+    if (k === "Tab" && d.dialog) return;
+    if (k === "Space" && e.target.closest?.("button")) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (d.dialog) {
+      if (k === "Escape" || k === "F6") act(d, "dismiss");
+      else if (k === "Enter" && d.dialog === "confirm") act(d, "build");
+      return;
+    }
+    if (keys.includes(k)) {
+      d.keys.add(k);
+      return;
+    }
+    if (e.ctrlKey) {
+      if (k === "KeyZ" || k === "KeyY") act(d, k === "KeyY" || e.shiftKey ? "redo" : "undo");
+      return;
+    }
+    if (
+      d.clean &&
+      !["KeyH", "KeyL", "KeyQ", "KeyE", "KeyF", "Escape", "F6", "Home", "Digit0", "Minus", "Equal"].includes(
+        k,
+      )
+    )
+      return;
+    if (k === "KeyQ" || k === "KeyE") {
+      S.orbit(d, ((k === "KeyQ" ? -1 : 1) * Math.PI) / 4);
+      ui.render(d, "rail");
+      return;
+    }
+    const commands = {
+      F6: "exit",
+      Escape: "back",
+      F1: "help",
+      Enter: "confirm",
+      NumpadEnter: "confirm",
+      Digit1: "tab:0",
+      Digit2: "tab:1",
+      Digit3: "tab:2",
+      Digit4: "tab:3",
+      KeyH: "clean",
+      KeyL: "light",
+      KeyG: "grid",
+      KeyF: "snap",
+      KeyX: "cut",
+      KeyU: "riser",
+      Delete: "wreck",
+      KeyR: d.mode === "inspect" ? "spin" : "rotate",
+      Home: "fit",
+      Digit0: "north",
+      Equal: "zoom:-1",
+      Minus: "zoom:1",
+      KeyO: "goods",
+      KeyC: "awards",
+      Tab: "layers",
+    };
+    if (commands[k]) act(d, commands[k]);
+  }
+  function zoom(v, e) {
+    const d = v.south;
+    e.preventDefault();
+    if (d.dialog) return;
+    S.zoom(d, Math.sign(e.deltaY), e.clientX, e.clientY);
+    point(d, e.clientX, e.clientY);
+  }
+  function draw(v, dt) {
+    const d = v.south,
+      s = v.game.s,
+      c = s.civic,
+      h = d.keys;
+    if (d.day !== c.day || d.revision !== (c.south?.revision || 0)) {
+      update(d, true);
+    } else if (d.stockKey !== stockKey(s)) {
+      d.stockKey = stockKey(s);
+      d.q.afford = cost(d.q).every((n, i) => n <= s.stock[i]);
+      if (d.dialog === "goods") inspect(d);
+      // Current stock can cross the affordability threshold while the
+      // cart count, road coverage and home assignments are unchanged.
+      ui.render(d, d.dialog ? "" : "stock");
+    }
+    if (h.size) {
+      const x = Number(h.has("KeyD") || h.has("ArrowRight")) - Number(h.has("KeyA") || h.has("ArrowLeft")),
+        z = Number(h.has("KeyS") || h.has("ArrowDown")) - Number(h.has("KeyW") || h.has("ArrowUp"));
+      if (x || z) {
+        const stride = (dt * d.pose.h * 0.742) / Math.hypot(x, z);
+        S.pan(d, x * stride, z * stride);
+      }
+    }
+    S.paint(d, dt);
+  }
+  function start(v, api) {
+    if (v.south || !v.game.town) return;
+    const d = {
+      view: v,
+      root: document.querySelector("#southHud"),
+      api,
+      tab: 0,
+      grid: false,
+      dialog: "",
+      clean: false,
+      cut: true,
+      keys: new Set(),
+      k: 0,
+      r: 0,
+      color: 0,
+      history: [],
+      futureOps: [],
+    };
+    try {
+      const raw = localStorage.getItem(library);
+      if (raw && raw.length < 64000) d.library = B.readDesign(JSON.parse(raw));
+    } catch {}
+    clear(d);
+    ui.setup(d);
+    S.enter(d);
+    d.root.onclick = (e) => {
+      const node = e.target.closest("button[data-sq]");
+      if (node && !node.disabled) act(d, node.dataset.sq);
+      else if (e.target.classList.contains("sq-modal")) act(d, "dismiss");
+    };
+    d.root.onpointerover = (e) => {
+      if (e.target !== d.root && !d.drag) {
+        d.hover = -1;
+        d.preview = null;
+      }
+    };
+    update(d, true);
+  }
+  function stop(v) {
+    const d = v.south;
+    if (!d) return;
+    release(d);
+    d.root.onclick = d.root.onpointerover = null;
+    d.root.hidden = true;
+    d.root.replaceChildren();
+    d.root.classList.remove("sq-hidden");
+    S.exit(d);
+  }
+  function capture(d) {
+    const was = d.clean;
+    try {
+      d.clean = true;
+      S.position(d);
+      S.update(d);
+      if (d.ghost) d.ghost.visible = false;
+      return d.view.photograph();
+    } finally {
+      d.clean = was;
+      S.position(d);
+      S.update(d);
+      d.dirty = true;
+    }
+  }
+  return { start, stop, act, key, zoom, release, down, up, move, draw, capture };
+})();

@@ -21,6 +21,9 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `wardens.png` | 1536 × 1024 | Six original portraits for named neighbors in the city and streets |
 | `embers.png` | 1448 × 1086 | Twelve original soul seal icons arranged in four columns by material and three rows by combat role. The equipment models, ranks, ribbons and effects are built from local geometry. |
 | `astrolabe.png` | 1254 × 1254 | Brass plate under the star lattice. Socket badges, traces and inlaid stones are live SVG and CSS. |
+| `blueprints.png` | 896 × 896 | The construction palette is rendered directly from sixteen original game models by `npm run build:frost:borough`. |
+| `orchard.png` | 1254 × 1254 | Original alpha cards for flowering cherry boughs, maple leaves, roses and wheat. Seasonal tint, growth and planting are calculated at runtime. |
+| `commons.png` | 1536 × 1024 | Six original outdoor surfaces for the south district. Road markings, paving edges, wheat and raised embankments use procedural meshes. |
 | `reef.png` | 1254 × 1254 | A 2 × 2 material atlas for hard cuticle, nacre, engraved brass and ship planks. The game projects it on the animated models in their local coordinates. |
 | `breakers.png` | 1536 × 1024 | Siege chapter key art of a shipwreck on a king crab. The actual battlements, wreck and enemies are separate animated 3D meshes. |
 | `watch.png` | 1536 × 1024 | Original guild painting with three volunteer captains for the civic patrols |

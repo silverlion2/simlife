@@ -13,6 +13,7 @@ const F = require("../../js/frost/model"),
   Soul = require("../../js/frost/heritage"),
   L = require("../../js/frost/lattice"),
   C = require("../../js/frost/civic"),
+  B = require("../../js/frost/borough"),
   Patrol = require("../../js/frost/watch");
 const { metropolis } = require("./metropolis"),
   { improve } = require("./homecoming");
@@ -116,6 +117,9 @@ function harbor() {
   }
   assert(K.apply(g, 0));
   assert.deepEqual(s.heritage.active, seals[0]);
+  assert(C.develop(g, B.quote(s, B.quarter())));
+  for (let id = 0; id < 4; id++) supply(id, 30);
+  assert(s.civic.south.peak >= 64);
   supply(1, 4 - (s.laps % 5));
   assert.equal(F.route(s), 1);
   assert(H.fight(s, 1).hunt);
