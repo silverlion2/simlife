@@ -321,6 +321,8 @@ const FrostRewind = (() => {
                     : "格挡"
                   : null,
       gap: hit.gap,
+      leverage: hit.leverage,
+      range: hit.range,
       angle: hit.angle ?? 0,
       large: !!hit.boss,
       nx: q?.nx || 0,

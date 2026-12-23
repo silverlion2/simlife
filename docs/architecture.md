@@ -509,3 +509,7 @@ The shoulder and inspection cameras share deterministic folded branch sprays att
 ### Material sound and the FX clock
 
 `FrostFX.contact` associates the measured facet with its originating point in a weak map. `FrostFoley.stroke` projects blade motion into the normal and tangent, then the camera's right vector. `FrostMusic` mixes cached weapon modes and friction with the target response, pan, distance and undercroft reflections. `FrostSparks` scores real impacts along the ballistic path by remaining heat, speed and fragment weight. Up to three sufficiently separated transients are consumed once by the running effect. A jump, review or stale hit never schedules a delayed sound on return.
+
+### Grip and impact
+
+FrostArsenal.balance returns a centimetre-rounded band around the centre of percussion derived from the same mass, slider and pivot as weapon cadence. FrostSweep supplies the radial distance at the contact root and shifts the origin to preserve that relative pose at render time. The world counts an eligible physical edge only after occlusion and shield rejection. FrostImpact applies leverage before adding flat strain. FrostArmor scales the complete damped load before integer rounding and wear caps. Replays carry the centre distance, including the large-body offset that the HUD applies to both interval endpoints. No new persistent fight fields.

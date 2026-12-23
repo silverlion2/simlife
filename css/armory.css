@@ -1562,6 +1562,7 @@
   color: var(--lit);
   font-size: 14px;
 }
+#content .weight-bench .weight-help strong {color: var(--jade);white-space: nowrap}
 #content .weight-bench .weight-help {
   margin-top: 7px;
   color: #a8b4b8;

@@ -89,7 +89,7 @@ const FrostArmor = (() => {
     if (c.arm < 0 || e.shield || e.anchor || !gone(e, c.part)) return 0;
     return bonus(c.arm, expose);
   }
-  function strain(e, c, force, material, crit) {
+  function strain(e, c, force, material, crit, leverage = 0) {
     if (
       c.arm < 0 ||
       e.anchor ||
@@ -105,7 +105,10 @@ const FrostArmor = (() => {
       (crit ? 1.278 : 1) *
       (e.kind === 2 || e.deep >= 2 ? 0.746 : e.elite ? 0.892 : 1);
     const load = 0.713 + min(2.537, force) * 0.287;
-    const n = min(84, max(1, round(forms[c.arm][0] * load * strength * (fatigue[material] ?? 1))));
+    const n = min(
+      84,
+      max(1, round(forms[c.arm][0] * load * strength * (fatigue[material] ?? 1) * (1 + leverage * 0.01))),
+    );
     const cells = (e.fasteners ??= [0, 0, 0]);
     // Both shoulders keep the central lock closed. A central blow
     // shares the load between the remaining braces until it opens.

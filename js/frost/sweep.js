@@ -8,6 +8,7 @@ const FrostSweep = (() => {
   const { sin, cos, abs, atan2, hypot, max, min, sqrt, PI } = Math;
   const clamp = (n, a, b) => max(a, min(b, n));
   const eps = 1e-8;
+  const padding = (g, e) => ((g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2 ? 1.15 : 0);
   function capture(g, dt, positions) {
     if (!g.enemies.length || dt <= 0) return null;
     const c = g.art.cut,
@@ -35,8 +36,7 @@ const FrostSweep = (() => {
     if (elapsed <= 0 || p.wind + p.half < from - eps || p.wind - p.half > c.age + eps) return null;
     // Preserve the existing large-body envelope. Each form's reach,
     // angular span and special bonuses are independent of temporal accuracy.
-    const giant = (g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2;
-    const pad = giant ? 1.15 : 0;
+    const pad = padding(g, e);
     const x = old.x - start.x,
       z = old.z - start.z;
     const dx = e.x - h.x - x,
@@ -74,7 +74,7 @@ const FrostSweep = (() => {
         radial = max(0, d - pad);
       if (radial > p.reach + eps) return null;
       if (line) {
-        const band = (jab ? 0.68 : 1.02) + radial * 0.121 + (giant ? 0.891 : 0);
+        const band = (jab ? 0.68 : 1.02) + radial * 0.121 + (pad ? 0.891 : 0);
         if (b < -0.126 - eps || abs(a) > band + eps) return null;
       } else if (d >= 0.025 && abs(atan2(a, b)) > p.span + eps) return null;
       const time = p.wind + p.half * phase(u, branch);
@@ -160,6 +160,6 @@ const FrostSweep = (() => {
     }
     return null;
   }
-  return { capture, trace };
+  return { capture, trace, padding };
 })();
 if (typeof module !== "undefined") module.exports = FrostSweep;

@@ -486,3 +486,7 @@ The five equipment finishes are visible in a close inspection and while striking
 ### Steel and fragments
 
 When an edge scrapes a shoulder, hear it move across the stereo image. A direct hit has more of the weapon's own ringing pitch. Hot fragments landing on brass, wet decks, snow and water have distinct sounds at the actual contact, limited to a few audible particles per hit. All layers obey the effects switch.
+
+### Striking distance
+
+The forge previews a different effective interval per grip. The lock panel identifies when to advance or back up and a measured contact shows actual distance in the training replay. For an ordinary sword, axe and hammer in their interval, increase base stagger and clasp load by 20%, 24% and 28% respectively. Each transfers 26% less kick to the wrist. Keep hit points, recovery, spell effects and shield drain independent. Report precise hits over eligible hits for the current drill or result only.

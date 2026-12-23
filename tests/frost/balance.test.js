@@ -204,6 +204,8 @@ test("shield wear follows the actual detent, an empowered attack does not inheri
       g.use(0);
       step(g, 0.369);
       assert.equal(hp - e.buckler.hp, expected, [id, n, expected].join("/"));
+      assert.equal(g.tally.measuredHits, 0);
+      assert.equal(g.tally.sweetHits, 0);
       const other = drill(id, n, 7, 1);
       other.g.hit(other.e, 80, id === 3 ? "salvo" : "art", other.h, 1.117);
       special.push(hp - other.e.buckler.hp);
@@ -275,4 +277,58 @@ test("a wardrobe plan remembers the form but always reads the physical detent, i
   assert.equal(bow.imprint.weight, 0);
   assert.equal(w.imprint.weight, 4);
   assert.deepEqual(vault.read(vault.pack(s), s.time), s);
+});
+
+test("changing the physical grip moves the impact band and only a live edge can relieve the wrist", () => {
+  const P = require("../../js/frost/physics");
+  for (const id of ids) {
+    const off = A.balance(id).bandRange;
+    if (id > 2) {
+      assert.equal(off, null);
+      continue;
+    }
+    const seen = new Set();
+    for (const seat of bands) {
+      const zone = A.balance(id, seat).bandRange;
+      assert(zone.low > 1.41 && zone.high < 2.91 && zone.high > zone.low);
+      seen.add(zone.low);
+    }
+    assert.equal(seen.size, 5);
+    assert.equal(A.leverage(off, NaN), 0);
+    const contact = { point: { arm: id, speed: 1, elastic: 0.42 }, yaw: 1 };
+    const a = { h: {} },
+      b = { h: {} };
+    P.grip(a, contact);
+    P.grip(b, { ...contact, leverage: off.pressure });
+    close(b.h.grip.force, 0.74 * a.h.grip.force);
+    const { g, e } = drill(id, 3);
+    g.hit(e, 1, "blade");
+    g.hit(e, 1, "art");
+    g.hit(e, 1, "meteor");
+    assert.equal(g.tally.measuredHits, 0);
+    assert.equal(g.tally.sweetHits, 0);
+  }
+});
+
+test("large foes use the same offset for the reach check and the contact meter, restarting clears both counters", () => {
+  for (const id of [0, 1, 2]) {
+    const { g, h, e, get } = drill(id, 2, 3, 0);
+    const { low, pressure } = g.attributes.balance.bandRange;
+    const distance = low + 1.15 + 0.23;
+    g.zone = 3;
+    Object.assign(e, { x: 0, z: 0, angle: 0, cool: 9 });
+    Object.assign(h, { x: 0, z: distance, angle: Math.PI });
+    g.ai = () => {};
+    g.use(0, e);
+    step(g, 0.33);
+    const hit = get("hit")[0];
+    assert(hit, "centre too far for a normal foe " + id);
+    close(hit.contact.range, distance);
+    assert.equal(hit.contact.leverage, pressure);
+    assert.equal(g.tally.sweetHits, 1);
+    assert.equal(g.tally.measuredHits, 1);
+    assert(D.practice(g, 0, 3, true));
+    assert.equal(g.tally.measuredHits, 0);
+    assert.equal(g.tally.sweetHits, 0);
+  }
 });

@@ -120,3 +120,7 @@ Use the chosen dye, thread and metal in each swatch. Render division previews fr
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.
+
+### Melee interval
+
+Reserve one thin line in the desktop lock panel between health and clasp wear. Pair the moving diamond and interval tint with a written instruction in Chinese. Omit the strip beyond close range and while guarded. The matching workshop interval and F3 readout use metres to two decimals. Keep the drill and result counters compact.

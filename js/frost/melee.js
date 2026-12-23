@@ -131,6 +131,7 @@ const FrostMelee = (() => {
     second = false,
     pass = /** @type {{hand:number,last:boolean}|null} */ (null),
     origin = g.h,
+    edge = -1,
   ) {
     const h = g.h,
       stat = g.attributes;
@@ -145,6 +146,7 @@ const FrostMelee = (() => {
       force * (c.id === T.pair ? ratio : 1),
       second ? 1 : -1,
       pass,
+      edge,
     );
     if (second || stopped) return;
     h.mp = Math.min(100, h.mp + 6 + stat.m.drain);
@@ -315,9 +317,9 @@ const FrostMelee = (() => {
       }
       // Time then distance along the same edge, never render order.
       hit.sort((a, b) => a.at - b.at || a.edge - b.edge);
-      for (const { e, origin } of hit) {
+      for (const { e, origin, edge } of hit) {
         if (c.stopped || g.result) break;
-        if (e.hp > 0 && !e.shield) strike(g, c, e, 1, 1, false, null, origin);
+        if (e.hp > 0 && !e.shield) strike(g, c, e, 1, 1, false, null, origin, edge);
       }
     }
     obstruction(g, c, from);

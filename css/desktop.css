@@ -619,3 +619,53 @@
   box-shadow: inset 0 0 0 1px #6fe1f353;
   background: #154356af;
 }
+
+/* The diamond tracks range. Colour and words both communicate the cue. */
+#focusFoe .strike-band:not([hidden]) {
+  --marker: #d9b27b;
+  position: relative;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  width: min(100%, 265px);
+  min-width: 211px;
+  margin: 3px auto 7px;
+  padding-bottom: 7px;
+  font: 500 12px/1.34 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #e2d5b9;
+  white-space: nowrap;
+}
+#focusFoe .strike-band[data-range="sweet"] { --marker: #91f7d1; }
+#focusFoe .strike-band u { text-decoration: none; }
+#focusFoe .strike-band mark {
+  background: transparent;
+  color: var(--marker);
+  font-weight: 700;
+}
+#focusFoe .strike-band::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  box-shadow: 0 0 0 1px #0d1013;
+  background: linear-gradient(90deg,
+    #9d96865c 0 var(--begin),
+    #54b69e var(--begin) var(--end),
+    #9d96865c var(--end));
+}
+#focusFoe .strike-band::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: var(--here);
+  width: 7px;
+  height: 7px;
+  translate: -50%;
+  transform: rotate(45deg);
+  background: var(--marker);
+  box-shadow: 0 0 0 1px #171413,0 0 6px #ffc06677;
+}
+#focusFoe .strike-band[data-range="sweet"]::after {
+  box-shadow: 0 0 0 1px #082723,0 0 7px #62ffd6;
+}

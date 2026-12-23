@@ -18,6 +18,7 @@ async function inspect({ page, enter, ready, check, errors }) {
   assert(impact > 0 && impact <= end, "impact beyond recording");
   assert(Number(await label("#reviewValue")) > 0);
   assert.match(await label("#reviewInfo"), /命中|破防|暴击/);
+  assert.match(await label("#reviewInfo"), /发力 2\.12 米/);
   await check("review-contact");
   await enter("$c");
   await ready();

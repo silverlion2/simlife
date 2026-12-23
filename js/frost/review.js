@@ -39,7 +39,8 @@ const FrostReview = (() => {
             ? "肩甲"
             : "胸甲";
     const wear = hit.armor ? "甲片脱落" : hit.gap ? "穿隙 +" + hit.gap + "%" : "";
-    return [kind, bit, names[hit.material], wear].filter(Boolean).join("  ·  ");
+    const point = hit.range >= 0 ? (hit.leverage ? "发力 " : "") + hit.range.toFixed(2) + " 米" : "";
+    return [kind, bit, names[hit.material], wear, point].filter(Boolean).join("  ·  ");
   }
   function info(r) {
     const frames = r.tape.clips,

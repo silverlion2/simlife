@@ -1926,7 +1926,9 @@ const FrostView = (() => {
                   ? "穿隙 +" + p.contact.gap + "%　"
                   : p.contact?.wear?.broken
                     ? "断扣　"
-                    : "") + p.n,
+                    : p.contact?.leverage
+                      ? "发力　"
+                      : "") + p.n,
           c:
             type === "hurt"
               ? "#ff7962"
@@ -1936,9 +1938,11 @@ const FrostView = (() => {
                   ? "#ffd363"
                   : p.contact?.star >= 0
                     ? FrostLattice.paths[p.contact.star].color
-                    : p.contact?.source === "echo"
-                      ? "#85ffef"
-                      : "#fff7e0",
+                    : p.contact?.leverage
+                      ? "#a1fada"
+                      : p.contact?.source === "echo"
+                        ? "#85ffef"
+                        : "#fff7e0",
         });
       }
     }

@@ -433,3 +433,7 @@ Run `exerciseEdge` in the WebGL rig suite with head-on, oblique, opposing and re
 ### Audible contact
 
 Test camera reversal, zero tangential or normal motion, inactive tools and two sample rates. Compare deterministic impulse energy for five weapon families and nine kinds of ground. Verify the actual trajectories supply the audible landing points. The WebGL suite uses OfflineAudioContext to check stereo direction, cutoff, overlapping impulses and mute. Advance and resample the spark mesh without doubling any sounds.
+
+### Contact band
+
+Use sweep and balance unit tests for both boundaries and 2 mm misses at 24, 60 and 180 Hz, advancing and retreating targets, oversized foes, five detents, shake relief, unchanged health damage, shields and restart. The desktop balance journey checks previews and the armour journey checks a 2.12 m hit, the tally and its F3 readout.

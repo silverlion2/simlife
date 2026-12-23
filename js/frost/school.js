@@ -458,6 +458,8 @@ const FrostSchool = (() => {
           .join(" · "),
       ];
     }
+    if (g.practice.mode === 0 && (g.attributes.balance?.bandRange || g.tally.measuredHits))
+      pairs.push(["发力 / 近战命中", g.tally.sweetHits + " / " + g.tally.measuredHits]);
     if (g.practice.mode === 1)
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
     if (g.practice.mode === 2)

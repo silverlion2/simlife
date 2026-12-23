@@ -175,6 +175,38 @@ const FrostPC = (() => {
       cell.style.setProperty("--fit", hp + "%");
     }
   }
+  // Distances on the HUD are centre-to-centre. The sweep subtracts the
+  // extra radius of oversized enemies before testing the moving edge.
+  function distanceGuide(g, t, el, gap) {
+    const guide = el.querySelector(".strike-band");
+    const zone = g.attributes.balance?.bandRange;
+    const pad = FrostSweep.padding(g, t);
+    const edge = Math.max(0, gap - pad);
+    guide.hidden =
+      !zone ||
+      edge > 4.22 ||
+      !!(t.shield || t.anchor || FrostBulwark.meet(t, g.h, FrostFencing.weapon(g.s), g.art.cut?.overhead));
+    if (guide.hidden) return false;
+    const ready = FrostArsenal.leverage(zone, edge);
+    const state = ready ? "sweet" : edge < zone.low ? "near" : "far";
+    const caption = "发力区　" + (zone.low + pad).toFixed(2) + " – " + (zone.high + pad).toFixed(2) + " 米";
+    const guidance = ready
+      ? t.breach > 0
+        ? "握柄减震"
+        : "削韧 +" + ready + "%"
+      : edge < zone.low
+        ? "退半步"
+        : "再靠近";
+    if (guide.firstElementChild.textContent !== caption) {
+      guide.firstElementChild.textContent = caption;
+      guide.style.setProperty("--begin", (100 * zone.low) / 4.22 + "%");
+      guide.style.setProperty("--end", (100 * zone.high) / 4.22 + "%");
+    }
+    if (guide.lastElementChild.textContent !== guidance) guide.lastElementChild.textContent = guidance;
+    if (guide.dataset.range !== state) guide.dataset.range = state;
+    guide.style.setProperty("--here", ((100 * edge) / 4.22).toFixed(2) + "%");
+    return true;
+  }
   function target(g, p, el, m) {
     const t =
       g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
@@ -283,7 +315,9 @@ const FrostPC = (() => {
       const reach = id === T.pole ? T.reach : T.short + (wide ? 0.362 : 0);
       if (edge <= reach) cue = id === T.pole ? (edge >= T.tip ? " · 戟尖 +22%" : " · 近身") : " · 刃距内";
     }
-    el.querySelector("small").textContent = gap.toFixed(1) + " 米" + cue + "　·　" + detail + damaged;
+    const guided = distanceGuide(g, t, el, gap);
+    el.querySelector("small").textContent =
+      gap.toFixed(guided ? 2 : 1) + " 米" + cue + "　·　" + detail + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     clasps(t, el.querySelector(".armor-meter"), m);
     const state = el.querySelector("em");

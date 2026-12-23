@@ -346,3 +346,43 @@ test("a forehand prepares for the first crossed unshielded target, leaving a due
   for (const extra of [{ id: 3 }, { id: 6 }, { fixture: {} }, { wide: true }, { crossing: {} }])
     assert.equal(M.anticipate(g, { ...cut, ...extra }), null);
 });
+
+test("leverage is evaluated at blade contact in the moving frame, never at either simulation endpoint", () => {
+  for (const dt of [1 / 24, 1 / 60, 1 / 180])
+    for (const id of [0, 1, 2])
+      for (const seat of [0, 2, 4]) {
+        const b = A.balance(id, seat).bandRange;
+        for (const [radius, bonus] of [
+          [b.low - 0.002, 0],
+          [b.low, b.pressure],
+          [b.high, b.pressure],
+          [b.high + 0.002, 0],
+        ])
+          for (const speed of [-4.71, 4.71]) {
+            const { hits, g } = trial(id, 0, dt, 0, radius, 0, speed, 1.37, seat);
+            assert.equal(hits.length, 1);
+            assert(Math.abs(hits[0].contact.range - radius) < 1e-6);
+            assert.equal(hits[0].contact.leverage, bonus, [dt, id, seat, radius, speed].join("/"));
+            assert.equal(g.tally.measuredHits, 1);
+            assert.equal(g.tally.sweetHits, Number(!!bonus));
+          }
+      }
+  for (const id of [5, 6]) {
+    const { hits, g } = trial(id, 0, 1 / 60, 0, 2.13, 0, 0, 1, 4);
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].contact.leverage, 0);
+    assert.equal(g.tally.measuredHits, 0);
+  }
+});
+test("the strike band improves strain and fastener wear while raw health damage stays constant", () => {
+  for (const id of [0, 1, 2]) {
+    const { low, pressure } = A.balance(id).bandRange;
+    const a = trial(id, 0, 1 / 90, 0, low - 0.041, 0, 0);
+    const b = trial(id, 0, 1 / 90, 0, low + 0.041, 0, 0);
+    assert.equal(a.hits[0].n, b.hits[0].n);
+    assert(Math.abs(a.e.strain * (1 + pressure / 100) - b.e.strain) < 0.001);
+    const wears = (o) => o.e.fasteners.reduce((n, x) => n + x, 0);
+    assert(Math.abs(wears(b) - wears(a) * (1 + pressure / 100)) <= 1.1);
+    assert(wears(b) > wears(a));
+  }
+});

@@ -209,7 +209,7 @@ const FrostPhysics = (() => {
           solid: hit.block === true,
         };
     }
-    const recoil = q.speed * (0.18 + q.elastic * 1.92);
+    const recoil = q.speed * (0.18 + q.elastic * 1.92) * (hit.leverage ? 0.74 : 1);
     const last = g.h.grip;
     if (last && last.t < 0.032 && last.force > recoil) return;
     g.h.grip = { t: 0, force: min(1.913, recoil), dir: hit.yaw, drop: q.drop, thrust: q.thrust, arm: q.arm };

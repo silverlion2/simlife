@@ -298,7 +298,23 @@ const FrostArsenal = (() => {
     const moment = (u) => fixed + slider * (skin === 3 ? u * u + pivot * pivot : (u + pivot) ** 2);
     const inertia = moment(y) / moment(seats[2]);
     const beat = Math.sqrt(inertia);
+    // Distance from the grip to the centre of percussion. For each
+    // one-handed stroke add its arm extension and the target allowance
+    // used by the sweep. A pommel counterweight can shift the point out.
+    let bandRange = /** @type {{low:number,high:number,pressure:number}|null} */ (null);
+    if (skin <= 2) {
+      const first = body * (centre + pivot) + slider * (y + pivot);
+      const centreAt = moment(y) / first - pivot;
+      const centreCm = Math.round((centreAt + [1.42, 1.078, 0.895][skin]) * 100);
+      const halfCm = [39, 31, 26][skin];
+      bandRange = {
+        low: (centreCm - halfCm) / 100,
+        high: (centreCm + halfCm) / 100,
+        pressure: [20, 24, 28][skin],
+      };
+    }
     return {
+      bandRange,
       fitted: weight !== undefined,
       band,
       y,
@@ -309,6 +325,11 @@ const FrostArsenal = (() => {
       power: beat ** 0.784,
       load: inertia ** 1.12,
     };
+  }
+  function leverage(bandRange, edge) {
+    return bandRange && edge >= bandRange.low - 1e-7 && edge <= bandRange.high + 1e-7
+      ? bandRange.pressure
+      : 0;
   }
   const ordinary = (s) => s === "blade" || s === "cross" || s === "arrow" || s === "spark" || s === "splash";
   const pressure = (s) => s.weapon.force * (1 + s.m.force * 0.01) * (s.balance?.load ?? 1);
@@ -929,6 +950,7 @@ const FrostArsenal = (() => {
     surface,
     weapons,
     balance,
+    leverage,
     pressure,
     ordinary,
     stations,

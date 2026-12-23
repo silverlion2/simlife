@@ -112,8 +112,11 @@ const FrostImpact = (() => {
     momentum = 1,
     aim = armor.frame(g, e, origin, source, stroke, pass, star),
     gap = 0,
+    leverage = 0,
+    range = -1,
   ) {
     const { defender, combo, direction, special, side, forward, sign } = aim;
+    const transferred = force * (1 + leverage * 0.01);
     const boss = e.kind === 2,
       lethal = e.hp <= 0;
     // Early edges pull across the body so their own recoil cannot push
@@ -140,7 +143,7 @@ const FrostImpact = (() => {
     const solid = force > 0 && !defender && !lethal && !e.shield && !e.anchor;
     const canPush = solid && !boss && !(e.deep >= 2);
     if (solid && !(e.breach > 0)) {
-      const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * force;
+      const amount = weight * (special ? 53 : combo >= 0 ? 34 : 23) * transferred;
       e.strain = Math.min(limit(e), (e.strain || 0) + amount + (temper?.pressure || 0) + pressure);
       e.strainDelay = 1.25;
       if (e.strain >= limit(e)) {
@@ -165,6 +168,8 @@ const FrostImpact = (() => {
       side,
       forward,
       gap,
+      leverage,
+      range,
       local: aim.part,
       entry: aim.entry,
       wear: /** @type {ReturnType<typeof armor.strain>} */ (null),
@@ -196,7 +201,7 @@ const FrostImpact = (() => {
         // The strike loads the outside shell. A subsequent blow on a bare
         // spot meets its physical backing instead.
         const face = e.hollow != null ? dynamics.materials[e.hollow] : hit.material;
-        hit.wear = armor.strain(e, aim, force, face, crit);
+        hit.wear = armor.strain(e, aim, force, face, crit, leverage);
       }
       hit.part = fracture(e, hit);
     }

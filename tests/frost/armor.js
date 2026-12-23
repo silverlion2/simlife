@@ -18,6 +18,10 @@ async function lesson({ page, ready, enter, save, check, errors }) {
   await ready();
   await enter("$Tab");
   await meter.waitFor({ state: "visible" });
+  const zone = page.locator("#focusFoe .strike-band");
+  await zone.waitFor({ state: "visible" });
+  assert.equal(await zone.getAttribute("data-range"), "sweet");
+  assert.match(await zone.textContent(), /发力区.+削韧 \+20%/);
   const clean = ["左肩 100", "胸扣 联锁", "右肩 100"];
   assert.deepEqual(await values(), clean);
   assert.equal((await score())[5], "100 · 锁 · 100");
@@ -29,6 +33,7 @@ async function lesson({ page, ready, enter, save, check, errors }) {
   assert.equal(partial[1], clean[1]);
   assert.equal(partial.filter((v) => v.includes("100")).length, 1);
   assert(!partial.some((v) => v.includes("缺口")));
+  assert.equal((await score())[6], "1 / 1");
   await check("armor-first");
   await require("./review").inspect({ page, ready, check, enter, errors });
   await page.keyboard.down("j");

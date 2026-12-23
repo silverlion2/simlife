@@ -32,7 +32,14 @@ async function lesson({ page, ready, enter, check, save, loc, errors }) {
   };
   await enter("$i", "outfit:1", "tab:3", "recipe:3");
   await checkFits();
+  const range = async (n) => {
+    const band = A.balance(s.skin, n).bandRange;
+    const txt = await page.locator(".weight-help").textContent();
+    assert(txt.includes(band.low.toFixed(2) + "–" + band.high.toFixed(2) + " 米"), txt);
+    assert(txt.includes("+" + band.pressure + "%"), txt);
+  };
   assert.match(await readout(), /原装.*均衡/);
+  await range(2);
   assert(await loc("temper").isDisabled());
   const plain = await inspect();
   const rows = await table();
@@ -51,6 +58,7 @@ async function lesson({ page, ready, enter, check, save, loc, errors }) {
   await enter("weight:4");
   await check("weight-axe");
   assert.match(await readout(), /预览.*重击/);
+  await range(4);
   assert.notEqual(await inspect(), plain);
   assert.deepEqual((await save()).equip[0], piece);
   await enter("spin:1", "weight:0", "decline");

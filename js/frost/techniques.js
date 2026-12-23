@@ -18,8 +18,8 @@ const FrostTechniques = (() => {
   const ease = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t));
   const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const large = (g, e) => (g.zone === 3 || g.siege || g.wreck || g.delve) && e.kind === 2;
-  const edge = (g, e) => Math.max(0, dist(g.h, e) - (large(g, e) ? 1.15 : 0));
+  const { padding } = S;
+  const edge = (g, e) => Math.max(0, dist(g.h, e) - padding(g, e));
   const pass = (c, i) =>
     c.parts.length > 1 ? { hand: c.parts[i].hand, last: i === c.parts.length - 1 } : null;
   function stroke(hand, wind, half, mode, span, reach, ratio = 1) {
@@ -102,8 +102,8 @@ const FrostTechniques = (() => {
     for (const e of g.enemies) {
       if (e.hp <= 0 || !(e.kind === 2 || e.deep >= 2 || e.anchor)) continue;
       const along = (e.x - x) * dx + (e.z - z) * dz;
-      if (along <= 0 || Math.abs((e.x - x) * dz - (e.z - z) * dx) > r + (large(g, e) ? 0.92 : 0)) continue;
-      travel = Math.min(travel, Math.max(0, along - (large(g, e) ? 3.61 : 2.51)));
+      if (along <= 0 || Math.abs((e.x - x) * dz - (e.z - z) * dx) > r + (padding(g, e) ? 0.92 : 0)) continue;
+      travel = Math.min(travel, Math.max(0, along - (padding(g, e) ? 3.61 : 2.51)));
     }
     let clear = 0;
     const requested = travel + 3.95;
@@ -195,13 +195,7 @@ const FrostTechniques = (() => {
         g.emit("techPass", { i, p, c });
       }
       for (const e of g.enemies) {
-        if (
-          e.hp <= 0 ||
-          e.shield ||
-          c.hands[i].has(e) ||
-          !covers(c, e, large(g, e) ? 1.15 : 0) ||
-          !B.line(g, h, e)
-        )
+        if (e.hp <= 0 || e.shield || c.hands[i].has(e) || !covers(c, e, padding(g, e)) || !B.line(g, h, e))
           continue;
         let at;
         if (twin) {
@@ -215,7 +209,7 @@ const FrostTechniques = (() => {
           const along = (e.x - c.x) * sn + (e.z - c.z) * cs;
           // Sweep the entire extension even across a long frame.
           const exposed = 1.231 + 2.719 * extend(c.age) + c.advanced;
-          if (along > exposed + (large(g, e) ? 1.15 : 0)) continue;
+          if (along > exposed + padding(g, e)) continue;
           at = along;
         }
         c.hands[i].add(e);

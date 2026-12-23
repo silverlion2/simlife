@@ -315,6 +315,10 @@ const FrostArmory = (() => {
     const span = Math.round(Math.abs(b.y) * 100);
     const force = Math.round((b.inertia - 1) * 100);
     const cap = selected ? "预览" : current.weight === undefined ? "原装" : "已装";
+    const zone = b.bandRange;
+    const bandHelp = zone
+      ? `<strong>发力区 ${zone.low.toFixed(2)}–${zone.high.toFixed(2)} 米</strong>　削韧和甲扣磨损 +${zone.pressure}%，回震 −26%。首装后免费调整。`
+      : "越靠近握把出手越快，越靠近外端单击越重。配重随武器保存，首装后免费调整。";
     const spin = `<div class="weight-actions">${btn("fitFocus", state.focus ? "全身" : "特写")}${btn("testCut", ranged ? "试射三连" : "试挥三连")}</div>`;
     return `<section class="weight-bench">
     <div class="bench-bar">${recipeTabs(btn, 3)}${spin}</div>
@@ -334,7 +338,7 @@ const FrostArmory = (() => {
       <small>${!selected ? "选择档位试装" : A.stations[actual] + " → " + A.stations[b.band]}　·　仅影响普攻${ranged ? "" : "和交锋"}</small></div>
       <div class="weight-actions">${btn("decline", "取消", "", !selected)}${btn("temper", current.weight === undefined ? "确认安装" : "确认调整", "primary", !selected || expensive || !g.town)}</div>
     </div>
-    <small class="weight-help">越靠近握把出手越快，越靠近外端单击越重。配重随武器保存，首装后免费调整。</small>
+    <small class="weight-help">${bandHelp}</small>
     </section>`;
   }
   function receipt(g, slot, op, btn, pay) {
@@ -625,6 +629,7 @@ const FrostArmory = (() => {
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
         ["击落甲片", log.chips],
+        ...(log.measuredHits ? [["发力 / 近战命中", log.sweetHits + " / " + log.measuredHits]] : []),
         ...(log.chips || log.gaps ? [["断扣 / 穿隙", log.fatigueBreaks + " / " + log.gaps]] : []),
         ...(cleared.length
           ? [["破拆 / 封蜡箱", cleared.length + " / " + cleared.filter((q) => q.sealed).length]]

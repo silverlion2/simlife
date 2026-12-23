@@ -223,6 +223,8 @@ const Frost = (() => {
     chips: 0,
     gaps: 0,
     fatigueBreaks: 0,
+    sweetHits: 0,
+    measuredHits: 0,
     bursts: [0, 0, 0, 0],
     released: 0,
     beastDamage: 0,
@@ -1474,6 +1476,7 @@ const Frost = (() => {
       impulse = 1,
       stroke = -1,
       pass = /** @type {{hand:number,last:boolean}|null} */ (null),
+      edge = -1,
     ) {
       if (e.hp <= 0 || e.shield || this.result) return;
       const stats = this.attributes;
@@ -1556,6 +1559,13 @@ const Frost = (() => {
       // moving mass. Charged arts, spells and reflected hits keep their
       // own pressure, release and recovery.
       const tuning = arsenal.ordinary(source) ? stats.balance : null;
+      // Only a real swept edge can use its leverage. Shields, other
+      // schools, direct scripted hits and elemental packets do not.
+      const measured =
+        edge >= 0 && source === "blade" && !!tuning?.bandRange && !school && !e.anchor && impulse > 0;
+      const leverage = measured ? arsenal.leverage(tuning?.bandRange, edge) : 0;
+      if (measured) this.tally.measuredHits++;
+      if (leverage) this.tally.sweetHits++;
       const strain =
         source === "scorch"
           ? 0
@@ -1592,6 +1602,8 @@ const Frost = (() => {
         tuning?.beat ?? 1,
         aim,
         gap,
+        leverage,
+        measured ? Math.hypot(e.x - origin.x, e.z - origin.z) : -1,
       );
       if (gap) this.tally.gaps++;
       if (contact.wear?.broken) this.tally.fatigueBreaks++;
