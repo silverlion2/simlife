@@ -778,13 +778,16 @@ const FrostView = (() => {
           };
       const creature = canvas.dataset.creature === "yes";
       const hollow = canvas.dataset.hollow === "yes";
-      const key = hollow
-        ? "resident" + id
-        : creature
-          ? "wild" + id
-          : boss
-            ? "guardian" + id
-            : JSON.stringify(plan);
+      const guard = canvas.dataset.guard;
+      const key = guard
+        ? guard + id
+        : hollow
+          ? "resident" + id
+          : creature
+            ? "wild" + id
+            : boss
+              ? "guardian" + id
+              : JSON.stringify(plan);
       if (this.portraits.has(key)) {
         canvas.getContext("2d").drawImage(this.portraits.get(key), 0, 0, canvas.width, canvas.height);
         return;
@@ -792,19 +795,21 @@ const FrostView = (() => {
       const dragon = boss && !hollow && id === 3;
       const keeper = boss && !hollow && id === 4,
         crab = boss && !hollow && id === FrostBastion.zone;
-      const model = hollow
-        ? Art.hollow(id, true)
-        : crab
-          ? Art.carapace(2, true)
-          : creature
-            ? Art.creature(id + 1, true)
-            : keeper
-              ? Art.keeper(true)
-              : dragon
-                ? Art.drake(true)
-                : boss
-                  ? Art.warrior(2, id, [], true)
-                  : Art.house(plan);
+      const model = guard
+        ? Art.warrior(0, id, [], true)
+        : hollow
+          ? Art.hollow(id, true)
+          : crab
+            ? Art.carapace(2, true)
+            : creature
+              ? Art.creature(id + 1, true)
+              : keeper
+                ? Art.keeper(true)
+                : dragon
+                  ? Art.drake(true)
+                  : boss
+                    ? Art.warrior(2, id, [], true)
+                    : Art.house(plan);
       if (boss)
         model.userData.pose(
           {
@@ -812,15 +817,18 @@ const FrostView = (() => {
             z: 0,
             hp: 1,
             max: 1,
-            angle: hollow
-              ? [0.53, -0.26, 0.66, -0.392, 0.43, -0.074][id]
-              : creature
-                ? id === 2
-                  ? -0.117
-                  : -0.612
-                : id === 0
-                  ? -0.05
-                  : -0.18,
+            buckler: guard === "shield" ? FrostBulwark.create(id, true) : null,
+            angle: guard
+              ? -0.394
+              : hollow
+                ? [0.53, -0.26, 0.66, -0.392, 0.43, -0.074][id]
+                : creature
+                  ? id === 2
+                    ? -0.117
+                    : -0.612
+                  : id === 0
+                    ? -0.05
+                    : -0.18,
             walk: 0,
             swing: 0,
             stun: 0,
@@ -1403,7 +1411,7 @@ const FrostView = (() => {
         return;
       }
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
-      const duelist = g.practice?.mode === 6 && g.enemies[0];
+      const duelist = (g.practice?.mode === 6 || g.practice?.mode === 7) && g.enemies[0];
       // The duel begins in profile. Give both blades headroom and pull
       // back smoothly if an evasion or knockback separates the fighters.
       if (duelist) {
@@ -2447,6 +2455,16 @@ const FrostView = (() => {
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
         c.fillStyle = FrostConditions.ice(e) > 0 ? "#83e7ff" : e.stun > 0 ? "#f4b856" : "#df4731";
         c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
+        if (e.buckler?.hp) {
+          const raised = FrostBulwark.ready(e);
+          const s = FrostBulwark.styles[e.buckler.zone];
+          const row = y + (e.strain || e.breach > 0 ? 8 : 5);
+          c.fillStyle = "#10131e";
+          c.fillRect(x - w / 2 - 1, row, w + 2, 5);
+          c.fillStyle = raised ? "#88edff" : "#5c748e";
+          c.fillRect(x - w / 2, row + 1, (w * e.buckler.hp) / s.hp, 3);
+          if (raised && !e.elite) label(s.name, x, y - 5, "#b6f4ff", 12);
+        }
         if (e.star) FrostFX.starlight.badge(c, x + w / 2 + 19, y + 2, e, g.time);
         if (!e.anchor && (e.strain || e.breach > 0)) {
           c.fillStyle = "#160f0d";

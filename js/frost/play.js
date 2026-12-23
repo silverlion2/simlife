@@ -58,8 +58,8 @@
     `<button data-act="${act}" class="${cls}" ${disabled ? "disabled" : ""}>${label}</button>`;
   const resource = (i) =>
     `<svg class="resource" aria-hidden="true" viewBox="0 0 32 32"><use href="#stock${i}"/></svg>`;
-  const portrait = (id, creature = false) =>
-    `<canvas data-boss="${id}"${creature ? ' data-creature="yes"' : ""} width="600" height="544" aria-hidden="true"></canvas>`;
+  const portrait = (id, creature = false, guard = "") =>
+    `<canvas data-boss="${id}"${guard ? ` data-guard="${guard}"` : ""}${creature ? ' data-creature="yes"' : ""} width="600" height="544" aria-hidden="true"></canvas>`;
   const maquette = (id, site = -1) =>
     `<canvas data-plan="${id}" data-site="${site}" width="192" height="192" aria-hidden="true"></canvas>`;
   const pay = (cost) =>
@@ -553,6 +553,7 @@
       case "collision":
       case "obstacle":
       case "groundStrike":
+      case "shieldHit":
       case "contact": {
         if (
           type === "contact" &&
@@ -569,7 +570,12 @@
           const pan = m ? (m[0] * dx + m[2] * dz) / 4.96 : dx / 5;
           const distance = Math.hypot(dx, dz);
           if (type === "groundStrike") music.ground(p, pan, distance, !!game.delve);
-          else music.impact(type === "contact" ? p : { ...p, bump: true }, pan, distance);
+          else
+            music.impact(
+              type === "contact" || type === "shieldHit" ? p : { ...p, bump: true },
+              pan,
+              distance,
+            );
         }
         break;
       }

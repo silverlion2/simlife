@@ -343,3 +343,31 @@ test("a crossing near either edge of a fixture is reachable from both combatants
   }
   assert(obscured > 0 && accepted > 100);
 });
+
+test("a slow lesson leaves time to read the cue on long display frames without widening the live window", () => {
+  for (const id of hooks)
+    for (let zone = 0; zone < 3; zone++) {
+      const g = new F.World(
+        drill(id).g.s,
+        () => {},
+        () => 0.51,
+      );
+      assert(C.practice(g, zone, 6));
+      let first = 0,
+        press = 0;
+      for (let frame = 1; frame <= 42 && !g.tally.binds; frame++) {
+        if (!first && C.intercept(g)) first = frame;
+        if (first && frame === first + 4) {
+          assert(C.intercept(g), "lost window " + [id, zone]);
+          g.practice.slow = false;
+          assert.equal(C.tempo(g), 1);
+          g.practice.slow = true;
+          g.use(0);
+          press++;
+        }
+        for (let k = 0; k < 8; k++) g.step(0.0225 * C.tempo(g));
+      }
+      assert.equal(press, 1);
+      assert.equal(g.tally.binds, 1, "no contact " + [id, zone]);
+    }
+});

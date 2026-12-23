@@ -83,6 +83,7 @@ const files = [
     "wild",
     "physics",
     "threat",
+    "bulwark",
     "fabric",
     "footwork",
     "foley",

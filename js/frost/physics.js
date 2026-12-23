@@ -106,8 +106,9 @@ const FrostPhysics = (() => {
     const swing = arm >= 0 && arm !== 3 && arm !== 4;
     const thrust = (arm === 5 && (p.combo === 0 || p.source === "art")) || arm === 3 || arm === 4;
     const drop = !thrust && swing && arm !== 6 && (p.combo === 2 || (p.source === "art" && arm === 2));
-    const material =
-      p.part != null
+    const material = p.shieldFace
+      ? p.material
+      : p.part != null
         ? u.hollow != null
           ? materials[u.hollow]
           : p.material

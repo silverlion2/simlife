@@ -30,6 +30,7 @@ const Frost = (() => {
   const wild = typeof module !== "undefined" ? require("./wild") : FrostWild;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const threat = typeof module !== "undefined" ? require("./threat") : FrostThreat;
+  const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -199,6 +200,9 @@ const Frost = (() => {
     conducted: 0,
     openings: 0,
     binds: 0,
+    blockedByShield: 0,
+    shieldsBroken: 0,
+    flanks: 0,
     slips: 0,
     returns: 0,
     counters: 0,
@@ -262,7 +266,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,angle:number,turn:number,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -1158,6 +1162,10 @@ const Frost = (() => {
             fleet.toughness(this),
         );
         this.enemies.push({
+          buckler:
+            !this.practice && !boss && i === 0 && this.zone < 3 && this.rank >= 2
+              ? bulwark.create(this.zone)
+              : undefined,
           x: boss ? 0 : Math.cos(angle) * 7,
           z: boss ? -4 : -Math.sin(angle) * 6,
           angle: 0,
@@ -1437,6 +1445,8 @@ const Frost = (() => {
           (physics.training(this) && !this.clearSight(origin, e)))
       )
         return;
+      const deflection = e.buckler ? bulwark.receive(this, e, source, origin, stroke, pass, impulse) : 0;
+      if (deflection < 0) return true;
       const seal = heritage.sourceIndex(source);
       const school = seal >= 0 ? seal % 4 : source === "scorch" ? 1 : impact.typeFor(source, this.zone);
       const crit = source !== "scorch" && this.random() < stats.crit;
@@ -1447,6 +1457,7 @@ const Frost = (() => {
       const pursuit = talismans.follow(this, e, source);
       const raw =
         arsenal.factor(stats, this.zone, e, school, seal >= 0 ? "star" : source, combo) *
+        (deflection > 0 ? 1.45 : 1) *
         (1 + (state?.power || 0) / 100) *
         (exposed ? (turned ? 1.82 : 1.32) : 1) *
         (1 + (pursuit?.bonus || 0) * 0.01);
@@ -1932,6 +1943,9 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt, true)) return;
+      if (this.trail && this.rank >= 2 && e.elite && e.kind === 0 && !e.buckler)
+        e.buckler = bulwark.create(this.zone);
+      if (e.buckler && bulwark.step(this, e, dt)) return;
       if (physics.training(this)) {
         e.angle = bearing(e, h);
         return;

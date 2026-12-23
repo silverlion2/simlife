@@ -7,6 +7,7 @@ const FrostFencing = (() => {
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
@@ -556,6 +557,17 @@ const FrostFencing = (() => {
     const duel = typeof module !== "undefined" ? require("./duel") : FrostDuel;
     return duel.predict(g, { ...c, angle: angle(h, e) })?.enemy ?? null;
   }
+  // Slow the playable window more than the approach. Even the shortest
+  // thrust can be read across several 180 ms display frames. Only the
+  // lesson uses this clock, never the route workers or live encounters.
+  function tempo(g) {
+    if (!g.practice?.slow || g.practice.mode !== 6) return 1;
+    const e = g.enemies[0];
+    if (!e) return 1;
+    if (e.wind?.move) return intercept(g) === e ? 0.049 : 0.27;
+    if (g.art.cut?.crossing?.met && e.turned) return 0.27;
+    return e.turned && e.opening > 0 ? 0.56 : 1;
+  }
   const drills = [
     ["单体试刃", "一名固定近战守卫。适合比较单体伤害和攻击节奏。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
@@ -564,6 +576,7 @@ const FrostFencing = (() => {
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
     ["碰撞试炼", "重击前排，撞向后排与木墙。两侧可试击石柱和铜锣。"],
     ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
+    ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
   ];
   function practice(g, zone, mode, restart = false) {
     if (
@@ -605,6 +618,7 @@ const FrostFencing = (() => {
         [1, -0.396, -0.743],
       ],
       [[0, 0.746, -0.149]],
+      [[0, 0, 0.319]],
     ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
@@ -623,6 +637,7 @@ const FrostFencing = (() => {
       };
     });
     if (mode === 6) Object.assign(g.enemies[0], { cool: 0.342, elite: 0 });
+    if (mode === 7) Object.assign(g.enemies[0], { buckler: bulwark.create(zone, true), cool: 0.462 });
     g.ration = g.s.civic.packed;
     g.provisionShip();
     g.combatStats = null;
@@ -642,6 +657,7 @@ const FrostFencing = (() => {
   return {
     practice,
     intercept,
+    tempo,
     drills,
     score,
     initial,

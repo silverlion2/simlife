@@ -353,5 +353,69 @@ Art.bindSteel = (() => {
       for (let i = 0; i < 2; i++) arms[i].weapon.quaternion.copy(saved[i].local).multiply(orient);
     }
   }
-  return { intercept, approach, resolve, finish, receive };
+  const pivot = new T.Euler();
+  // The knuckles clasp the handle 201 mm behind the metal boss. Solve the
+  // hand first, then rotate the shield around that grip. A strike away
+  // from the centre also twists the wrist before the shoulder settles.
+  function brace(unit, body, upper, head, arms) {
+    const a = unit.buckler;
+    const off = arms[1],
+      main = arms[0];
+    off.weapon.scale.setScalar(a.hp > 0 ? 1 : 0.0001);
+    if (unit.fall) return;
+    const w = smooth(a.lift),
+      t = a.age;
+    const kick = a.back * Math.exp(-13 * t) * sin(t * 41.8);
+    if (a.hp <= 0) {
+      const spring = smooth(t / 0.189) * (1 - smooth((t - 0.215) / 0.4));
+      off.upper.rotation.x += 0.342 * spring;
+      off.upper.rotation.z += 0.64 * spring;
+      off.lower.rotation.x += 0.274 * spring;
+      upper.rotation.x -= 0.124 * spring;
+      head.rotation.x += 0.105 * spring;
+      return;
+    }
+    if (!w) return;
+    const k = w * kick;
+    const yaw = a.twist * k;
+    upper.rotation.y += 0.26 * w + 0.177 * yaw;
+    upper.rotation.x += 0.062 * w - 0.108 * k;
+    head.rotation.y -= 0.234 * w + 0.128 * yaw;
+    head.rotation.x += 0.049 * w + 0.082 * k;
+    // Keep the weapon to the free side when the shield crosses the chest.
+    oldUpper.copy(main.upper.quaternion);
+    oldLower.copy(main.lower.quaternion);
+    oldHilt.copy(main.weapon.quaternion);
+    const spread = a.zone === 0 ? -0.536 : a.zone === 1 ? -0.385 : -0.306;
+    const rake = a.zone === 2 ? 0.736 : 0.483;
+    orient.setFromUnitVectors(up, desired.set(spread, 0.713 - 0.144 * k, rake).normalize());
+    point.set(-0.619, 1.196 - 0.06 * k, 0.527);
+    Art.longarms.grasp(main, upper, point, guide.set(-0.82, -0.54, -0.472), wrist, hand);
+    main.weapon.quaternion.copy(hand).multiply(orient);
+    main.upper.quaternion.slerp(oldUpper, 1 - w);
+    main.lower.quaternion.slerp(oldLower, 1 - w);
+    main.weapon.quaternion.slerp(oldHilt, 1 - w);
+    oldUpper.copy(off.upper.quaternion);
+    oldLower.copy(off.lower.quaternion);
+    oldHilt.copy(off.weapon.quaternion);
+    const centre = FrostBulwark.centre(unit);
+    const inv = 1 / FrostBulwark.scale(unit);
+    facing.copy(body.quaternion).invert();
+    orient.setFromEuler(pivot.set(-0.062 - 0.146 * k, 0.355 * yaw, -0.072 - 0.216 * yaw, "YXZ"));
+    // Place the actual crown of the shield, then solve backwards to
+    // the knuckles. A twisting wrist should not translate the boss by
+    // a second lever arm or lift the intercept off the simulated plane.
+    point.set(centre.x * inv + 0.047 * yaw, centre.y * inv - 0.04 * k, centre.z * inv - 0.134 * k);
+    point.sub(
+      desired.set(0, 0, Art.craft.gripDepth + FrostBulwark.styles[a.zone].depth).applyQuaternion(orient),
+    );
+    point.sub(body.position).applyQuaternion(facing);
+    orient.premultiply(facing);
+    Art.longarms.grasp(off, upper, point, guide.set(0.862, -0.84, -0.51), wrist, hand);
+    off.weapon.quaternion.copy(hand).multiply(orient);
+    off.upper.quaternion.slerp(oldUpper, 1 - w);
+    off.lower.quaternion.slerp(oldLower, 1 - w);
+    off.weapon.quaternion.slerp(oldHilt, 1 - w);
+  }
+  return { intercept, approach, resolve, finish, receive, brace };
 })();

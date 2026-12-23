@@ -2844,6 +2844,192 @@ async function render() {
     totals.daylight = counts;
   }
   testDaylight();
+  function shieldGrip() {
+    const B = FrostBulwark,
+      P = FrostFX.surface,
+      S = FrostFencing;
+    let glances = 0,
+      reflected = 0,
+      raised = 0,
+      caught = 0,
+      pins = 0,
+      roll = 0;
+    let placement = 0,
+      worst = 0,
+      plane = 0,
+      minFloor = Infinity;
+    const point = new T.Vector3(),
+      test = new T.Vector3(),
+      ref = new T.Vector3();
+    const matrix = new T.Matrix4();
+    const material = new Set();
+    for (let zone = 0; zone < 3; zone++)
+      for (const elite of [0, 1]) {
+        const actor = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite }));
+        const { guardPlate: plate, guardPieces: parts, hitSurface: data, hilt } = actor.userData;
+        ensure(plate && parts.length > 1, "missing rigid shield");
+        const s = Frost.initial(1);
+        s.equip[0] = FrostArsenal.styled(s.equip[0], 3, 1, 4);
+        s.wins = [2, 2, 2];
+        const g = new Frost.World(
+          s,
+          (type, p) => {
+            if (type !== "shieldHit") return;
+            const q = p.point;
+            const mark = P.shield(view, p);
+            ensure(mark?.facet, "hit outside moving shield");
+            ensure(data.spot && parts.some((v) => v.joint === data.spot.joint), "arrow hit flesh");
+            worst = Math.max(worst, Math.hypot(mark.x - q.x, mark.y - q.y, mark.z - q.z));
+            material.add(p.material);
+            caught++;
+          },
+          () => 0.475,
+        );
+        S.practice(g, zone, 7);
+        g.intro = 0;
+        const e = g.enemies[0],
+          a = e.buckler;
+        Object.assign(e, { elite, x: 0.172, z: -0.098, angle: 0.52 });
+        scene.add(actor);
+        const view = {
+          game: g,
+          units: new Map([[e, actor]]),
+          quality: elite ? "fine" : "fast",
+          fx: [],
+          looseSound() {},
+          timed(o, life, tick) {
+            scene.add(o);
+            this.fx.push({ o, life, tick });
+          },
+        };
+        let timer = 0;
+        const pose = () => {
+          actor.userData.pose(e, (timer += 0.015625));
+          actor.updateMatrixWorld(true);
+        };
+        const style = B.styles[zone];
+        for (let j = 0; j <= 64; j++) {
+          const t = j / 64;
+          e.angle = -1.788 + 3.563 * t;
+          e.walk = t * 3.45;
+          a.lift = Math.min(1, t * 3);
+          a.back = 1.245;
+          a.age = t - 0.39;
+          a.twist = 1.21;
+          if (a.age < 0) a.back = 0;
+          pose();
+          const scale = T.MathUtils.clamp(a.lift, 0, 1);
+          if (scale < 1) continue;
+          // Sample the actual grip of the raised shield and the visible face.
+          const centre = B.centre(e);
+          ref.set(0, 0, style.depth);
+          actor.worldToLocal(plate.localToWorld(ref));
+          ref.multiplyScalar(actor.scale.x);
+          const error = ref.distanceTo(test.set(centre.x, centre.y, centre.z));
+          placement = Math.max(placement, error);
+          if (!a.back || a.age > 0.363) plane = Math.max(plane, error);
+          const mark = B.meet(e, { x: e.x + Math.sin(e.angle) * 2, z: e.z + Math.cos(e.angle) * 2 }, 0);
+          const impact = P.find(
+            actor,
+            { ...mark, vertical: 0, normal: e.angle + Math.PI },
+            parts,
+            false,
+            true,
+          );
+          ensure(
+            impact && parts.includes(impact.part) && impact.world.distanceTo(test.set(e.x, 0, e.z)) > 1,
+            "shield face lost on raised arm",
+          );
+          raised++;
+        }
+        e.angle = 0.52;
+        e.walk = 0;
+        a.back = 0;
+        a.age = 1;
+        Object.assign(g.h, {
+          x: e.x + 3.4 * Math.sin(e.angle),
+          z: e.z + 3.4 * Math.cos(e.angle),
+          angle: e.angle + Math.PI,
+        });
+        pose();
+        a.hp = 58;
+        for (let n = 0; n < 2; n++) {
+          g.h.combo = 0;
+          g.h.cd[0] = 0;
+          g.use(0);
+          for (let j = 0; j < 30; j++) g.step(0.0125);
+          pose();
+          if (!n)
+            ensure(
+              view.fx.filter((f) => f.o.userData.shieldJoint).length === (zone === 0 ? 1 : 0),
+              "shaft bound to wrong material",
+            );
+        }
+        ensure(!a.hp && plate.scale.x < 0.001 && hilt.scale.x > 0.4, "shield dropped the other hand");
+        const shell = view.fx.find((f) => f.o.userData.thrown);
+        ensure(shell, "no thrown plate");
+        const prop = shell.o.children[0];
+        ensure(
+          prop.userData.buckler && prop.children.length === (zone === 0 ? 2 : 0),
+          "the shafts did not stay in the detached shield",
+        );
+        pins += prop.children.length;
+        ensure(!view.fx.some((f) => f.o.userData.shieldJoint), "transferred shaft still tracks the hand");
+        const ricochets = view.fx.filter((f) => f.o.userData.shaft);
+        ensure(ricochets.length === (zone === 0 ? 0 : 2), "arrow not deflected");
+        for (const shaft of ricochets) {
+          const shaftModel = shaft.o.children[0];
+          const start = shaftModel.position.clone();
+          shaft.tick(0.074 / shaft.life);
+          const delta = shaftModel.position.clone().sub(start);
+          const outward = delta.x * Math.sin(e.angle) + delta.z * Math.cos(e.angle);
+          if (outward > 0.025) reflected++;
+          for (let frame = 3; frame <= 40; frame++) {
+            shaft.tick(frame / 41);
+            shaft.o.updateMatrixWorld(true);
+            minFloor = Math.min(minFloor, new T.Box3().setFromObject(shaftModel, true).min.y);
+            glances++;
+          }
+        }
+        // Measure the real blade, handle, studs and both shafts after every bounce.
+        for (let j = 0; j <= 55; j++) {
+          shell.tick(j / 56);
+          shell.o.updateMatrixWorld(true);
+          prop.traverse((m) => {
+            if (!m.isMesh) return;
+            const pos = m.geometry.attributes.position;
+            matrix.copy(m.matrixWorld);
+            for (let i = 0; i < pos.count; i++) {
+              point.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+              minFloor = Math.min(minFloor, point.y);
+            }
+          });
+          roll++;
+        }
+        for (const f of view.fx) Art.release(f.o);
+        Art.release(actor);
+      }
+    ensure(plane < 0.005 && placement < 0.15 && worst < 0.125, "shield mesh drifted from guard plane");
+    ensure(
+      caught === 12 && pins === 4 && reflected === 8 && material.size === 3,
+      "shield deflection or pin lost",
+    );
+    ensure(minFloor >= 0.021 && roll === 336 && glances === 304, "lost post-impact support");
+    totals.shields = {
+      reflected,
+      glances,
+      raised,
+      placement,
+      plane,
+      worst,
+      caught,
+      pins,
+      roll,
+      minFloor,
+      materials: material.size,
+    };
+  }
+  shieldGrip();
   gl.dispose();
   return { frames, totals };
 }

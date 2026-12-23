@@ -5,6 +5,7 @@
 const FrostBallistics = (() => {
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const bow = 3,
     staff = 4;
   const ranged = (id) => id === bow || id === staff;
@@ -168,15 +169,21 @@ const FrostBallistics = (() => {
       g.emit("vortex", well);
     }
   }
-  function contact(g, shot, e) {
+  function height(id, t) {
+    const arc = id === bow;
+    const f = Math.min(1, t * (arc ? 4.18 : 2.53));
+    return (arc ? 1.684 : 1.775) - 0.643 * f + 0.118 * Math.sin(Math.PI * f);
+  }
+  function contact(g, shot, e, ray) {
     const basicHit = basic(shot.source),
       final = shot.combo === 2;
     const execute = shot.kind === 3 && (e.hp / e.max < 0.35 || e.breach > 0);
-    const origin = direction(shot, shot.yaw, -1.51);
+    const origin = { ...direction(shot, shot.yaw, -1.51), shieldRay: ray };
     // Store the combo on the missile. The attacker can begin the next
     // stroke (or turn around) before a projectile reaches its target.
     shot.taken.add(e);
-    g.hit(e, shot.power * (execute ? 1.4 : 1), shot.source, origin, shot.force, shot.combo);
+    const blocked = g.hit(e, shot.power * (execute ? 1.4 : 1), shot.source, origin, shot.force, shot.combo);
+    if (blocked) return false;
     if (basicHit) {
       g.h.mp = Math.min(100, g.h.mp + 6 + g.attributes.m.drain);
       if (execute) g.heal(Math.ceil(g.attributes.hp * 0.02));
@@ -230,9 +237,21 @@ const FrostBallistics = (() => {
         return false;
       }
       let next = null,
+        ray = /** @type {{x:number,y:number,z:number,side:number}|null} */ (null),
         best = Infinity;
       for (const e of g.enemies) {
         if (!live(e) || o.taken.has(e)) continue;
+        if (o.id === bow && e.buckler) {
+          const hit = bulwark.flight(e, o, sn, cs, height);
+          if (hit) {
+            if (hit.at <= d && hit.at < best && line(g, o, e)) {
+              best = hit.at;
+              next = e;
+              ray = hit.mark;
+            }
+            continue;
+          }
+        }
         const dx = e.x - o.x,
           dz = e.z - o.z,
           r = radius(g, e) + o.r;
@@ -242,13 +261,14 @@ const FrostBallistics = (() => {
         const at = along - Math.sqrt(Math.max(0, r * r - cross * cross));
         if (at <= d && at < best && line(g, o, e)) {
           best = at;
+          ray = null;
           next = e;
         }
       }
       o.x = x;
       o.z = z;
       o.left -= d;
-      if (next && !contact(g, o, next)) return false;
+      if (next && !contact(g, o, next, ray)) return false;
     }
     return o.left > 0.00001;
   }
@@ -296,6 +316,7 @@ const FrostBallistics = (() => {
       });
   }
   return {
+    height,
     bow,
     staff,
     ranged,

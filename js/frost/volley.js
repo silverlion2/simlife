@@ -106,8 +106,7 @@ FrostFX.volley = (() => {
     group.add(track, halo(accent, arc ? (strong ? 1.17 : 0.572) : 1.548, arc ? 0.761 : 0.962));
     group.userData.animate = () => {
       group.rotation.set(arc ? 0.042 : 0.017, p.yaw, p.t * (arc ? 6 : 12.8), "YXZ");
-      const f = Math.min(1, p.t * (arc ? 4.18 : 2.53));
-      group.position.y = (arc ? 1.684 : 1.775) - 0.643 * f + 0.118 * Math.sin(pi * f);
+      group.position.y = B.height(p.id, p.t);
       track.scale.z = Math.min(1, Math.max(0.01, (p.speed * p.t) / tail));
     };
     return group;

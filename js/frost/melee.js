@@ -131,9 +131,9 @@ const FrostMelee = (() => {
     const h = g.h,
       stat = g.attributes;
     c.taken.add(e);
-    if (!second) h.mp = Math.min(100, h.mp + 6 + stat.m.drain);
+
     const execute = c.branch === 3 && (e.hp / e.max < 0.35 || e.breach > 0);
-    g.hit(
+    const stopped = g.hit(
       e,
       c.power * ratio * (execute ? 1.4 : 1),
       second ? "cross" : "blade",
@@ -142,7 +142,8 @@ const FrostMelee = (() => {
       second ? 1 : -1,
       pass,
     );
-    if (second) return;
+    if (second || stopped) return;
+    h.mp = Math.min(100, h.mp + 6 + stat.m.drain);
     if (execute) g.heal(Math.ceil(stat.hp * 0.02));
     if (conditions.ice(e) > 0 && g.canShatter) {
       g.canShatter = false;
@@ -262,7 +263,7 @@ const FrostMelee = (() => {
     if (D.step(g, c, from, dt)) return;
     if (c.age < c.wind + c.half) h.angle = c.angle;
     if (T.uses(c.id)) T.basic(g, c, from, strike);
-    else if (from < c.wind + c.half && c.age >= c.wind - c.half) {
+    else if (!c.stopped && from < c.wind + c.half && c.age >= c.wind - c.half) {
       const reach = c.wide ? 3.6 : 3.15;
       const over = c.overhead && !c.wide;
       const hit = [];
@@ -285,7 +286,10 @@ const FrostMelee = (() => {
       // Several bodies can fall into one substep. Use the same order as
       // the blade, independent of their insertion order in the room.
       hit.sort((a, b) => a.time - b.time);
-      for (const { e } of hit) if (e.hp > 0 && !e.shield) strike(g, c, e);
+      for (const { e } of hit) {
+        if (c.stopped) break;
+        if (e.hp > 0 && !e.shield) strike(g, c, e);
+      }
     }
     obstruction(g, c, from);
     land(g, c, from);
@@ -293,7 +297,7 @@ const FrostMelee = (() => {
       c.crossed = true;
       if (c.wide) g.emit("sweep", { x: h.x, z: h.z, r: c.parts?.[0].reach ?? 3.6, angle: c.angle });
       const tide = g.s.tide;
-      if (c.overhead && tide.crest) {
+      if (c.overhead && tide.crest && !c.stopped) {
         const radius = 4.8 + tide.crest * 0.55;
         g.emit("tidalCut", { x: h.x, z: h.z, angle: c.angle, r: radius, style: tide.style });
         for (const e of g.enemies) {

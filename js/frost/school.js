@@ -103,11 +103,34 @@ const FrostSchool = (() => {
         );
       })
       .join("");
+    const style = FrostBulwark.styles[z];
+    const opponent = u.mode === 7 ? "shield" : u.mode === 6 || u.mode === 2 ? "blade" : "";
+    let heading = zones[z].boss;
+    let hint = s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练";
+    if (u.mode === 7) {
+      heading = style.name + "　" + style.hp;
+      const first = FrostBulwark.pressure(g.attributes, D.weapon(s), z);
+      hint =
+        (first ? "首击削盾 " + Math.min(first, style.hp) + "，弱" + style.weak : "星杖能穿过盾面") +
+        "。疾步绕侧后，武器伤害提高 45%。";
+    } else if (u.mode === 6) {
+      heading = FrostThreat.moves[z].name + " · 交锋";
+      hint = "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。";
+    } else if (u.mode === 5) {
+      heading = "借力破阵";
+      hint = "前排接近破防。正面命中，观察后排如何撞墙。";
+    } else if (u.mode === 4) {
+      heading = FrostWild.beasts[z].name;
+      hint = FrostWild.beasts[z].skill;
+    } else if (u.mode === 2) {
+      heading = FrostImpact.zones[z][0] + " · " + FrostThreat.moves[z].name;
+      hint = "迎着来招架挡，或疾步避开后趁隙反击。";
+    }
     title(
       "霜港演武场",
       `<section class="academy">
-     <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4)}
-       <div><b>${u.mode === 6 ? FrostThreat.moves[z].name + " · 交锋" : u.mode === 5 ? "借力破阵" : u.mode === 4 ? FrostWild.beasts[z].name : zones[z].boss}</b><small>${u.mode === 6 ? "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。" : u.mode === 5 ? "前排接近破防。正面命中，观察后排如何撞墙。" : u.mode === 4 ? FrostWild.beasts[z].skill : s.wins[z] ? "已解锁狂暴对练" : "通关当地秘境解锁首领对练"}</small></div></div>
+     <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4, opponent)}
+       <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
           <div>${btn("book", "返回战技") + btn("practiceStart", "开始 · " + D.drills[u.mode][0], "primary")}</div>
@@ -121,11 +144,7 @@ const FrostSchool = (() => {
   // Scale both pose and combat clocks. Supply and song cues continue
   // at real time. Simulation steps inside a slowed lesson remain bounded.
   function tempo(g) {
-    if (!g.practice?.slow || g.practice.mode !== 6) return 1;
-    const e = g.enemies[0];
-    if (!e) return 1;
-    if (e.wind?.move || (g.art.cut?.crossing?.met && e.turned)) return 0.27;
-    return e.turned && e.opening > 0 ? 0.56 : 1;
+    return D.tempo(g);
   }
   function guide(g, el, key) {
     const t = g.tally,
@@ -164,6 +183,29 @@ const FrostSchool = (() => {
     toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
     toggle.setAttribute("aria-pressed", String(g.practice.slow));
   }
+  function guardLesson(g, el) {
+    const e = g.enemies[0],
+      a = e?.buckler;
+    if (!a) return;
+    const shield = FrostBulwark.styles[a.zone];
+    const text = el.querySelector("span");
+    const active = FrostBulwark.ready(e);
+    const gap = !FrostBulwark.meet(e, g.h, D.weapon(g.s)) && D.weapon(g.s) !== 4;
+    const broken = a.hp <= 0;
+    el.dataset.beat = broken || gap ? "return" : "bind";
+    el.querySelector("i").style.transform = "scaleX(" + a.hp / shield.hp + ")";
+    text.textContent = broken
+      ? e.opening > 0
+        ? "盾裂 · 趁隙 +32%"
+        : "已破盾 · 可重练"
+      : !active
+        ? "盾面已移开"
+        : gap
+          ? "侧翼 · 绕袭 +45%"
+          : D.weapon(g.s) === 4
+            ? "法术可越盾"
+            : shield.name + " · 弱" + shield.weak;
+  }
   function update(g, $, chargeKey, key = "J") {
     const drill = $("#drillScore"),
       row = $("#martial"),
@@ -171,8 +213,11 @@ const FrostSchool = (() => {
     drill.hidden = !g.practice;
     const tutor = $("#clashTutor");
     const lesson = g.practice?.mode === 6;
-    tutor.hidden = !lesson;
+    const shield = g.practice?.mode === 7;
+    tutor.hidden = !lesson && !shield;
+    if (lesson || shield) tutor.querySelector("button").hidden = shield;
     if (lesson) guide(g, tutor, key);
+    if (shield) guardLesson(g, tutor);
     row.hidden = g.town;
     if (g.town) return;
     const w = D.weapon(g.s),
@@ -206,7 +251,16 @@ const FrostSchool = (() => {
       ["碎甲 / 击倒", g.tally.chips + " / " + g.practice.downs],
       ["受伤 / 倒下", g.tally.taken + " / " + g.practice.resets],
     ];
-    if (lesson)
+    if (shield) {
+      const a = g.enemies[0].buckler;
+      pairs.splice(
+        1,
+        5,
+        ["盾耐久", a.hp + " / " + FrostBulwark.styles[a.zone].hp],
+        ["被挡 / 绕袭", g.tally.blockedByShield + " / " + g.tally.flanks],
+        ["破盾 / 趁隙", g.tally.shieldsBroken + " / " + g.tally.counters],
+      );
+    } else if (lesson)
       pairs.splice(1, 4, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns], ["最高一击", r.peak]);
     else if (g.tally.binds) pairs.splice(3, 1, ["交锋 / 追斩", g.tally.binds + " / " + g.tally.returns]);
     if (g.practice.mode === 1)

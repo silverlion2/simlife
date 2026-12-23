@@ -2253,6 +2253,14 @@ Art.warrior = (() => {
         return false;
       });
     }
+    if (!hero && !boss && !mage && arms[1].hasShield) {
+      const guard = arms[1].weapon;
+      actor.userData.guardPlate = guard;
+      actor.userData.guardPieces = actor.userData.hitSurface.parts.filter((part) => {
+        for (let node = part.joint; node; node = node.parent) if (node === guard) return true;
+        return false;
+      });
+    }
     // Raise each weapon in the studio so wide swings fit in the portrait.
     const salutes = studio
       ? [-1, 1].map((side) =>
@@ -2381,7 +2389,7 @@ Art.warrior = (() => {
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
       Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
-      const fixedGrip = !!actor.userData.bind?.crossed;
+      const fixedGrip = !!actor.userData.bind?.crossed || (unit.buckler?.lift > 0 && unit.buckler.hp > 0);
       if (fixedGrip) soles?.place(unit);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
@@ -2403,6 +2411,7 @@ Art.warrior = (() => {
         arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
+      if (actor.userData.guardPlate && unit.buckler) Art.bindSteel.brace(unit, body, upper, head, arms);
       // The archer holds the bow in the left hand and hooks the string
       // with the right. The small shield remains strapped to the forearm.
       if (hero && kit[0].skin === 3) {

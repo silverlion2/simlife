@@ -62,11 +62,12 @@ FrostFX.contact = (() => {
             ? 1.34
             : 0.652
           : 0.298;
-    const joint = p.caught
-      ? p.point
-      : p.bump
-        ? FrostFX.surface.fixture(view, p)
-        : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
+    const joint =
+      p.caught || p.shieldFace
+        ? p.point
+        : p.bump
+          ? FrostFX.surface.fixture(view, p)
+          : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
     const lift =
       joint?.y ??
       (p.deep != null
@@ -332,7 +333,25 @@ FrostFX.contact = (() => {
     }
     if (type === "readyStrike") return prepare(view, p);
     if (type === "counter") return FrostFX.hostile.finish(view, p);
-    if (type === "bind") {
+    if (type === "flank") {
+      if (view.pc?.numbers !== 2)
+        view.text.push({ x: p.x, z: p.z, t: 0, side: -14, s: "绕袭 +45%", c: "#fdf3ad", title: true });
+      return;
+    }
+    if (type === "shieldHit") {
+      const point = FrostFX.surface.shield(view, p);
+      p = { ...p, point };
+      if (view.pc?.numbers !== 2)
+        view.text.push({
+          x: p.e.x,
+          z: p.e.z,
+          t: 0,
+          side: -14,
+          s: p.broken ? "盾裂" : "盾 −" + p.n,
+          c: p.broken ? "#ffdb83" : "#b4eaff",
+          title: true,
+        });
+    } else if (type === "bind") {
       const point = FrostFX.surface.crossing(view, p) ?? p.point;
       p = {
         ...p,

@@ -298,21 +298,22 @@ FrostFX.loose = (() => {
       wy: 0.412 * side * rate,
       wz: -dx * rate,
     });
-    const { thrown, splinter } = piece.userData;
+    const { thrown, splinter, shaft } = piece.userData;
     const base = piece.scale.clone(),
       size = max(0.291, base.x);
     const length = long.length();
-    const width = (thrown ? 0.289 : 0.581) * size;
+    const width = (shaft ? 0.091 : thrown ? 0.289 : 0.581) * size;
     const shell = new T.Group();
     const shade = Art.shadow(1, 1, 0.642);
-    shell.userData = { thrown, splinter };
+    shell.userData = { thrown, splinter, shaft };
     shell.add(piece, shade);
     let tick = 0,
       nextRing = 0,
       count = 0,
       currentFloor = floor;
     const v = FrostPhysics.surfaces[material] || FrostPhysics.surfaces.plate;
-    const life = (thrown ? 4.881 : view.quality === "fast" ? 2.673 : 3.821) + min(0.653, p.y * 0.081);
+    const life =
+      (shaft ? 1.962 : thrown ? 4.881 : view.quality === "fast" ? 2.673 : 3.821) + min(0.653, p.y * 0.081);
     const onBench = FrostPhysics.training(game);
     function roll(u) {
       const stop = Math.floor((u * life) / D.dt + 1e-7);

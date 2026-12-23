@@ -53,3 +53,4 @@ declare var FrostThreat: typeof import("../../js/frost/threat");
 declare var FrostRelics: typeof import("../../js/frost/relics");
 declare var FrostTalismans: typeof import("../../js/frost/talismans");
 declare var FrostDuel: typeof import("../../js/frost/duel");
+declare var FrostBulwark: typeof import("../../js/frost/bulwark");
