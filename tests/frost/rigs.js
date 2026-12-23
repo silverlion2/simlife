@@ -413,6 +413,52 @@ async function render() {
     ensure(level > 0.0001 && level < 0.7, "no audible release");
   }
   await checkUnderportSound();
+  async function footsteps() {
+    const sampleRate = 32000,
+      ctx = new OfflineAudioContext(2, sampleRate, sampleRate),
+      sound = FrostMusic.create(ctx);
+    const camera = new T.PerspectiveCamera(52, 1, 0.02, 70);
+    camera.position.set(0, 1.5, -2);
+    camera.lookAt(0, 0.4, 0);
+    camera.updateMatrixWorld(true);
+    const v = { t: 0, camera, scene: new T.Scene(), game: { h: { x: 0, z: 0 }, zone: 2 } };
+    const steps = FrostFX.treads.create(v);
+    const mesh = steps.mesh;
+    let samples = 0;
+    v.footSound = (o) => {
+      samples++;
+      if (samples === 1) sound.foot({ ...o, pan: -0.9 });
+    };
+    const hero = Art.warrior(-1, -1, Frost.initial(121).equip);
+    const pose = (n, zone) => {
+      const u = { ...unit, z: -0.08 * n, walk: n / 6, angle: Math.PI };
+      v.t = n / 72;
+      v.game.h = u;
+      v.game.zone = zone;
+      hero.userData.pose(u, v.t);
+      steps.contact(hero, true);
+      steps.contact(hero, true);
+      steps.update();
+    };
+    for (let n = 0; n < 99; n++) pose(n, n < 58 ? 2 : 3);
+    ensure(
+      samples === hero.userData.footsteps.state.steps && samples > 4,
+      "duplicate or missed steps " + samples,
+    );
+    ensure(mesh.visible && mesh.geometry.drawRange.count > 0, "no foot effects");
+    for (const a of Object.values(mesh.geometry.attributes))
+      ensure(a.array.every(Number.isFinite), "invalid footprint");
+    gl.render(v.scene, camera);
+    const out = await ctx.startRendering();
+    const energy = [0, 1].map((i) => out.getChannelData(i).reduce((n, p) => n + p * p, 0));
+    ensure(energy[0] > 0.001 && energy[0] > energy[1] * 12, "shoe impact missing or not positioned");
+    v.t += 7;
+    steps.update();
+    ensure(!mesh.visible, "footprints never fade");
+    Art.release(v.scene);
+    Art.release(hero);
+  }
+  await footsteps();
   // Articulated map objects have the same lifetime as their district.
   // Verify visual interaction and surface attachment with real geometry.
   function checkStreets() {
@@ -871,6 +917,7 @@ async function render() {
       const kit = Frost.initial(100).equip;
       kit[0] = FrostArsenal.styled(kit[0], id, 1);
       kit[8] = FrostArsenal.styled(kit[8], id % 3, id);
+      kit[3] = FrostArsenal.styled(kit[3], id === 3 ? 2 : id % 3, 3);
       const m =
         id === 5
           ? Art.hollow(5)
@@ -884,6 +931,14 @@ async function render() {
         if (o.userData.inertia) cape = o;
       });
       ensure(cape, "missing simulated cloth " + id);
+      const gait = m.userData.footsteps;
+      const boots = gait?.soles.map(({ leg }) =>
+        m.userData.hitSurface.parts.filter(({ joint }) => {
+          for (let a = joint; a; a = a.parent) if (a === leg.ankle) return true;
+          return false;
+        }),
+      );
+      ensure(!!gait === id < 4, "missing articulated feet " + id);
       const f = cape.userData.inertia;
       ensure(!!f.yoke === (id === 3), "arrow harness not matched to loadout");
       let z = 0;
@@ -904,6 +959,16 @@ async function render() {
         };
         const t = n / 64;
         m.userData.pose(u, t);
+        if (gait)
+          for (const [j, boot] of boots.entries()) {
+            const foot = gait.state.feet[j];
+            const h = Art.motion.support(boot) / m.scale.y;
+            ensure(
+              Math.abs(h - foot.clearance - 0.011) < 0.001,
+              "sole height " + id + "/" + n + "/" + j + " " + h,
+            );
+            ensure(!foot.strike || foot.down, "contact without support");
+          }
         for (let i = f.first; i < p.length; i += 3) {
           const j = i - f.first;
           const d = Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2]);
@@ -933,6 +998,7 @@ async function render() {
       Art.release(m);
     }
     totals.cloth = 6;
+    totals.boots = 4;
   }
   testDrape();
   function checkDepth() {

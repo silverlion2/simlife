@@ -534,7 +534,39 @@ const FrostMusic = (() => {
       }
       if (type === "bronze" || type === "redBell") bell(type === "bronze" ? 283 : 182, 0.129);
     }
-    return { effects, sync, strike, impact, sea, underground };
+    const footsteps = new Map();
+    let nearStep = -Infinity,
+      ownStep = -Infinity;
+    function foot(p) {
+      if (!effects.gain.value) return;
+      const now = ctx.currentTime;
+      if (p.hero ? now < ownStep : now < nearStep) return;
+      if (p.hero) ownStep = now + 0.064;
+      else nearStep = now + 0.118;
+      const id = p.material + (p.right ? "-R" : "-L");
+      let buffer = footsteps.get(id);
+      if (!buffer) {
+        const pcm = FrostFoley.render(ctx.sampleRate, p.material, p.right);
+        buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+        buffer.copyToChannel(pcm, 0);
+        footsteps.set(id, buffer);
+      }
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      source.buffer = buffer;
+      const force = 0.41 + 0.69 * p.force;
+      source.playbackRate.value = Math.max(
+        0.633,
+        Math.min(1.27, (1.015 + 0.035 * Math.cos(p.id * 3.88) - (p.land ? 0.164 : 0)) / Math.sqrt(p.size)),
+      );
+      gain.gain.value = ((p.hero ? 0.157 : 0.127) * force) / (1 + 0.282 * p.distance);
+      pan.pan.value = Math.max(-0.91, Math.min(0.91, p.pan));
+      source.connect(gain).connect(pan).connect(effects);
+      if (p.inside) pan.connect(chamber());
+      source.start(now);
+    }
+    return { effects, sync, strike, impact, sea, underground, foot };
   }
   return { create, titles, theme };
 })();

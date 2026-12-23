@@ -1014,7 +1014,7 @@ Art.attire = (() => {
     seal(f, p, 0, y, z + 0.094, 0.069);
     return mount(root, f);
   }
-  function stride(f, p, d, boot) {
+  function stride(f, p, d, boot, toe = f) {
     if (boot) seal(f, p, 0, -0.341, 0.147, 0.062);
     else seal(f, p, 0, -0.039, p.skin === 2 ? 0.273 : 0.215, 0.068);
     if (!boot && p.honor) Art.insignia.greaves(f, p, d);
@@ -1054,7 +1054,7 @@ Art.attire = (() => {
       f.rod(ink, 0, -0.281, 0.009, 0.184, 0.007, 0.195);
       for (const j of [-1, 1]) {
         f.hoop(edge, 0, -0.296 + j * 0.032, 0.012, 0.124 + j * 0.006, 0.008, pi / 2, 0, 0, 16);
-        f.sweep(
+        toe.sweep(
           edge,
           [
             [d * 0.016, -0.491, 0.236, 0.007],
@@ -1070,6 +1070,7 @@ Art.attire = (() => {
         f.rock(edge, 0.09 * d, -0.389 - i * 0.033, 0.082, 0.024, 0.022, 0.024);
       }
       brooch(f, edge, gem, 0, -0.287, 0.151, 0.035);
+      f = toe;
       if (skin === 0) {
         leaf(f, steel, edge, [0, -0.469, 0.19], [0, -0.583, 0.396], 0.088);
       } else if (skin === 1) {
@@ -1151,7 +1152,9 @@ Art.attire = (() => {
         mount(a.fist, seal, 0, 0.428, 0);
       }
       stride(greaves, parts[11], d, false);
-      stride(boot, parts[3], d, true);
+      const sabaton = new Form();
+      stride(boot, parts[3], d, true, sabaton);
+      mount(legs[j].shoe, sabaton);
       mount(a.upper, shoulder);
       mount(a.lower, forearm);
       mount(legs[j].shin, greaves);

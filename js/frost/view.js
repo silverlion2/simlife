@@ -242,6 +242,7 @@ const FrostView = (() => {
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
+      this.treads = FrostFX.treads.create(this);
       const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024, 0x775959, 0x244458][zone + 1];
       this.scene.background = new T.Color(fog);
       this.scene.fog = new T.Fog(fog, 34, 55);
@@ -1786,6 +1787,7 @@ const FrostView = (() => {
         const rig = actor.userData;
         if (g.wreck) rig.occlude(g.h, this.chase ? 2 : 1);
         rig.pose(e, this.t, g);
+        this.treads.contact(actor, false, e.kind === 2);
         FrostFX.starlight.track(actor, e, g, this.t);
         // The simulation also shortens frost on bosses and may cancel it on
         // death. Never let a cosmetic timer outlive the actual control effect.
@@ -1972,7 +1974,9 @@ const FrostView = (() => {
       }
       this.weather.visible = !this.build;
       if (!this.build) this.weather.userData.advance(t);
+      if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt);
+      this.treads.update();
       if (g.siege) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);
       if (g.delve) FrostFX.phosphor.step(this);

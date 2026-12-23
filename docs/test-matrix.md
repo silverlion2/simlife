@@ -232,3 +232,6 @@
 - `tests/frost/fabric.test.js` 验证弯折方向、回落、领口固定、受击、停顿、变帧长、碰撞和应变上限。 `tests/frost/rigs.js` 驱动六套骨架与装备经过冲刺、急转、攻击、受击、死亡，检查箭筒背带、离地间隙、布面拉伸、停帧及倒地衔接。
 
 运行 `node scripts/render-frost-items.js` 从现役角色模型烘焙并检查全部 560 个装备图标，运行 `npm run test` 检查三种裁片、染色和模型。
+
+### 步态验证
+- `tests/frost/footwork.test.js` 对四档速度和四个方向核对支撑期锁定，覆盖急停、贴墙、瞬移、疾步、打击停顿和落地。`tests/frost/foley.test.js` 覆盖九种地面的音频及沉城铺面。`tests/frost/rigs.js` 从变换后的真实靴底顶点测量离地间隙，在 WebGL 验证脚印批次、消退和重复渲染，在离线立体声音频环境核对落脚声像。

@@ -1572,7 +1572,7 @@ Art.warrior = (() => {
       boot.rod(edge, 0, y, 0, y === -0.397 ? 0.202 : 0.264, 0.034, y === -0.397 ? 0.22 : 0.292);
     boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
     boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
-    const foot = stand === -1 ? boot : new Form();
+    const foot = new Form();
     foot.turn(
       black,
       0,
@@ -1602,7 +1602,21 @@ Art.warrior = (() => {
       1.48,
       n,
     );
-    if (hero || boss) boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
+    if (hero || boss) {
+      // Segmented soles and recessed hobnails under the moving foot.
+      // Leave the arch unsupported between heel and forefoot.
+      const tread = Art.hide(0x352525);
+      for (const side of [-1, 1]) {
+        for (const z of [-0.112, -0.07, 0.034, 0.083, 0.132, 0.181, 0.224]) {
+          const width = 0.105 - Math.max(0, Math.abs(z - 0.061) - 0.088) * 0.314;
+          foot.box(tread, side * width * 0.57, -0.616, z, width, 0.022, 0.035, 0, side * 0.213, 0);
+        }
+        for (const z of [-0.097, 0.038, 0.135, 0.209]) {
+          foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
+        }
+      }
+      boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
+    }
     if (hero && p.greaves > 0) {
       for (let j = 0; j < p.greaves; j++) {
         boot.sweep(
@@ -1656,7 +1670,15 @@ Art.warrior = (() => {
     thigh.position.set(d * 0.169, 1.097, 0);
     shin.position.y = -0.475;
     thigh.add(shin);
-    return { thigh, shin };
+    // The sabaton can now roll through a heel strike without bending
+    // the greave. Preserve the existing bind coordinates of ornaments.
+    const ankle = new T.Group(),
+      shoe = foot.bake();
+    ankle.position.y = -0.475;
+    shoe.position.y = 0.475;
+    ankle.add(shoe);
+    shin.add(ankle);
+    return { thigh, shin, ankle, shoe };
   }
   // The four curled fingers share the weapon's grip frame. Riveted caps
   // sit on the proximal joints. The leather thumb wraps over from the
@@ -2240,6 +2262,7 @@ Art.warrior = (() => {
           ),
         )
       : null;
+    const soles = studio ? null : Art.footing.bind(actor, body, legs);
     let lastStep = 0,
       run = 0,
       clock = 0;
@@ -2249,7 +2272,9 @@ Art.warrior = (() => {
       clock = t;
       run += ((stride ? 1 : 0) - run) * (1 - Math.exp(-Math.max(0, dt) * 22));
       lastStep = unit.walk;
-      const step = Math.sin(unit.walk) * run,
+      const gait = soles?.begin(unit, t);
+      if (gait) run = gait.run;
+      const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
       const time = Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
@@ -2276,7 +2301,7 @@ Art.warrior = (() => {
         shade.material.opacity = 0.86;
         actor.userData.resting = null;
       }
-      body.position.y = -0.017 - Math.abs(step) * 0.068 - 0.11 * dash;
+      body.position.y = -0.017 - (gait ? gait.drop : Math.abs(step) * 0.068) - 0.11 * dash;
       upper.position.y = breath - 0.029 * thrust;
       upper.position.z = 0;
       upper.rotation.x =
@@ -2303,7 +2328,8 @@ Art.warrior = (() => {
           d * 0.18,
           d * 0.103,
         );
-        leg.shin.rotation.x = 0.27 + bend * 0.95 + dash * 0.48;
+        leg.shin.rotation.set(0.27 + bend * 0.95 + dash * 0.48, 0, 0);
+        leg.ankle.quaternion.identity();
         arm.upper.rotation.set(
           0.13 + step * d * 0.38 - thrust * (d < 0 ? 0.75 : 0.23),
           -d * 0.067 + (d < 0 ? -0.47 * cut : 0.107 * cut),
@@ -2381,6 +2407,14 @@ Art.warrior = (() => {
           }
         }
       }
+      if (gait && !unit.cut && !unit.action) {
+        // Let a hard stop catch the chest a moment after the heel.
+        upper.rotation.x += gait.lean + 0.386 * gait.compression;
+        upper.rotation.z += gait.bank;
+        head.rotation.x -= 0.31 * gait.lean;
+        head.rotation.z -= 0.453 * gait.bank;
+      }
+      soles?.place(unit);
       armorMotion?.(unit, t);
       sails?.(t, run);
       if (!hero) Art.plates.pose(actor, unit);

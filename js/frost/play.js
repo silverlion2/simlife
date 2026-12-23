@@ -3393,6 +3393,9 @@
     const idle = game.advance(now, true);
     freshReceipt = !!idle;
     view = new FrostView(game, el.world, $("#effects"), !!showcase);
+    view.footSound = (p) => {
+      if (!screen && s.sound) music?.foot(p);
+    };
     view.pc = pc;
     await view.primeHarbor();
     initHUD();

@@ -1,0 +1,409 @@
+"use strict";
+// A single depth-tested batch for all boot marks, spray, grit and wet
+// impressions in the scene. Neither eye distance nor a second photo pass
+// can spawn another contact. Live actors own their gait state.
+FrostFX.treads = (() => {
+  const { T, pi, tau } = Art;
+  const { min, max, sin, cos, hypot } = Math;
+  const N = 256;
+  let atlas;
+  function atlasMap() {
+    if (atlas) return atlas;
+    atlas = Art.texture(512, (c) => {
+      // Top left. Staggered tread blocks, heel nails and the iron band.
+      c.save();
+      c.fillStyle = "white";
+      c.translate(128, 130);
+      c.beginPath();
+      c.moveTo(-61, -1);
+      c.bezierCurveTo(-98, -64, -56, -118, -1, -118);
+      c.bezierCurveTo(76, -118, 89, -61, 69, -7);
+      c.lineTo(49, 14);
+      c.lineTo(-47, 16);
+      c.fill();
+      c.beginPath();
+      c.moveTo(-51, 39);
+      c.lineTo(49, 37);
+      c.lineTo(51, 91);
+      c.quadraticCurveTo(0, 128, -55, 94);
+      c.fill();
+      c.globalCompositeOperation = "destination-out";
+      c.strokeStyle = "white";
+      c.lineWidth = 8;
+      for (let j = -98; j < 125; j += 23) {
+        c.beginPath();
+        c.moveTo(-73, j - 19);
+        c.lineTo(-1, j + 5);
+        c.lineTo(84, j - 21);
+        c.stroke();
+      }
+      c.fillRect(-4, -86, 8, 166);
+      for (const d of [-1, 1])
+        for (const z of [52, 84, -37, -72]) {
+          c.beginPath();
+          c.arc(d * 31, z, 6, 0, tau);
+          c.fill();
+        }
+      const r = Art.random(2831);
+      for (let j = 0; j < 980; j++) c.fillRect(r() * 166 - 83, r() * 240 - 120, 1 + r() * 7, 1 + r() * 4);
+      c.restore();
+      // Top right. A double wave front, broken by grit in the stone.
+      c.save();
+      c.translate(384, 128);
+      for (let j = 0; j < 6; j++) {
+        c.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const a = (tau * i) / 120,
+            v = (j % 2 ? 109 : 85) + 2.06 * sin(17 * a) + 3.62 * sin(5 * a);
+          c.lineTo(v * sin(a), v * cos(a));
+        }
+        c.strokeStyle =
+          j < 2 ? "rgba(255,255,255,.154)" : j < 4 ? "rgba(255,255,255,.251)" : "rgba(255,255,255,.843)";
+        c.lineWidth = j < 2 ? 22 : j < 4 ? 9 : j === 4 ? 2.1 : 4;
+        c.stroke();
+      }
+      c.restore();
+      // Bottom left. A granular, feathered puff, not a flat solid disk.
+      for (let i = 0; i < 92; i++) {
+        const a = r() * tau,
+          u = Math.sqrt(r()) * 75,
+          x = 128 + u * sin(a),
+          y = 384 + u * cos(a),
+          radius = 15 + 28 * r();
+        const g = c.createRadialGradient(x, y, 1, x, y, radius);
+        g.addColorStop(0, "rgba(255,255,255,.57)");
+        g.addColorStop(0.84, "rgba(255,255,255,.051)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+      const bead = c.createRadialGradient(372, 357, 8, 384, 384, 112);
+      for (const [at, v] of [
+        [0, 1],
+        [0.31, 0.97],
+        [0.63, 0.52],
+        [0.78, 0.86],
+        [0.871, 0.74],
+        [1, 0],
+      ])
+        bead.addColorStop(at, "rgba(255,255,255," + v + ")");
+      c.fillStyle = bead;
+      c.fillRect(256, 256, 256, 256);
+    });
+    return atlas;
+  }
+  const palette = {
+    stone: [0x352b24, 0xb69a77],
+    wood: [0x40201b, 0xc09361],
+    bronze: [0x32221a, 0xf8ba67],
+    water: [0x102432, 0xb3f5ff],
+    snow: [0x0d1e39, 0xe4f7ff],
+    deck: [0x192335, 0x96dfff],
+    ash: [0x1d1211, 0xff9854],
+    ice: [0x3c5376, 0xc3e9ff],
+    earth: [0x241e19, 0xb7a375],
+  };
+  function create(view) {
+    const geo = new T.BufferGeometry(),
+      index = [];
+    const buffer = (name, n) => {
+      const a = new T.BufferAttribute(new Float32Array(N * 4 * n), n).setUsage(T.DynamicDrawUsage);
+      geo.setAttribute(name, a);
+      return a;
+    };
+    const position = buffer("position", 3),
+      color = buffer("color", 4),
+      uv = buffer("uv", 2);
+    for (let i = 0; i < N * 4; i += 4) index.push(i, i + 1, i + 2, i + 2, i + 3, i);
+    geo.setIndex(index);
+    const mat = new T.MeshBasicMaterial({
+      map: atlasMap(),
+      transparent: true,
+      side: T.DoubleSide,
+      vertexColors: true,
+      depthWrite: false,
+    });
+    mat.userData.sharedMap = true;
+    mat.forceSinglePass = true;
+    const mesh = new T.Mesh(geo, mat);
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    view.scene.add(mesh);
+    const slots = Array.from({ length: N }, () => ({ rgb: new T.Color(), life: 0 }));
+    let tail = 0;
+    function add(x, z, yaw, size, width, depth, type, duration, tint, opacity) {
+      const v = slots[tail];
+      tail = (tail + 1) % N;
+      v.rgb.set(tint);
+      v.type = type;
+      v.start = view.t;
+      v.life = duration;
+      v.x = x;
+      v.z = z;
+      v.y = 0.032 + 0.0016 * (tail % 5);
+      v.dx = v.dy = v.dz = 0;
+      v.heading = yaw;
+      v.opacity = opacity;
+      v.scale = size;
+      v.width = width * size;
+      v.depth = depth * size;
+      return v;
+    }
+    let serial = 0,
+      enemyAt = -Infinity;
+    const recent = new WeakMap(),
+      seen = new WeakMap();
+    function emit(o) {
+      const { x, z, force, land, boss, material: k, id, size, heading } = o;
+      const [dark, light] = palette[k];
+      const wet = k === "water" || k === "deck",
+        snow = k === "snow";
+      const fade = land ? 0.39 : 0.263;
+      const carry = recent.get(o.actor) > view.t;
+      if (wet) recent.set(o.actor, view.t + 2.061);
+      const imprint = wet || carry || snow || k === "earth" || k === "ash";
+      const r = Art.random(id * 163733 + 73);
+      const soft = k === "stone" || k === "earth" || k === "ash" || snow;
+      const heavy = land || boss;
+      if (imprint || heavy) {
+        const X = x + 0.06 * sin(heading),
+          Z = z + 0.06 * cos(heading);
+        // Catch a rim of compressed powder on the far side.
+        if (snow) add(X - 0.019, Z + 0.013, heading, size, 0.454, 0.529, 0, 6.124, light, 0.471);
+        add(
+          X,
+          Z,
+          heading,
+          size,
+          0.436,
+          0.526,
+          0,
+          wet ? 2.861 : snow ? 6.737 : 4.23,
+          dark,
+          snow ? 0.782 : wet ? 0.509 : carry ? 0.468 : fade,
+        );
+      }
+      if (wet) {
+        add(x, z, heading, size, 1, 1, 1, 0.491, light, land ? 0.97 : 0.744);
+        if (heavy) add(x, z, -heading, size, 1.4, 1.4, 1, 0.717, light, 0.581);
+        // A heel first pushes a connected, irregular sheet of water
+        // sideways. Individual drops separate and fall back under gravity.
+        const speed = (heavy ? 2.913 : 2.113) * force;
+        const n = 20;
+        const jets = Array.from(
+          { length: n },
+          (_, j) => speed * (0.441 + 0.476 * r() + (j % 3 === 0 ? 0.294 : 0)),
+        );
+        for (let j = 0; j < n; j++) {
+          const a = heading + (tau * j) / n;
+          const wall = add(x, z, a, size, 0.155, 0.124, 4, 0.247, light, 0.684);
+          wall.arc = tau / n;
+          wall.left = jets[j];
+          wall.right = jets[(j + 1) % n];
+          wall.speed = 0.26 * speed + 0.129;
+        }
+      }
+      if (soft || heavy) {
+        const billow = add(
+          x,
+          z,
+          heading,
+          size,
+          0.476,
+          0.279,
+          2,
+          heavy ? 0.61 : 0.433,
+          wet ? 0xcaf6ff : k === "ash" ? 0x978071 : light,
+          (land ? 0.615 : snow ? 0.71 : 0.361) * force,
+        );
+        billow.y = 0.051;
+        billow.dy = 0.14 + force * 0.127;
+        billow.dx = -sin(heading) * 0.284;
+        billow.dz = -cos(heading) * 0.284;
+      }
+      const count = (wet ? 15 : soft ? 6 : 2) + (heavy ? 7 : 0);
+      for (let i = 0; i < count; i++) {
+        const dir = r() * tau,
+          velocity = (0.378 + 1.033 * r()) * force * size;
+        const w = (wet ? 0.009 : 0.013) + r() * 0.021;
+        const dot = add(
+          x + 0.114 * sin(dir),
+          z + 0.114 * cos(dir),
+          dir,
+          size,
+          w,
+          w * (wet ? 1.173 : 1.021),
+          3,
+          0.78,
+          wet || snow || k === "bronze" || i % 2 ? light : dark,
+          0.76 + 0.24 * r(),
+        );
+        dot.dx = sin(dir) * velocity;
+        dot.dz = cos(dir) * velocity;
+        dot.dy = (wet ? 0.986 + r() * 1.762 : 0.439 + r() * 1.053) * force * (heavy ? 1.32 : 1);
+        dot.y = 0.051;
+      }
+    }
+    function contact(actor, hero = false, boss = false) {
+      const g = actor?.userData.footsteps?.state;
+      if (!g || g.freeze || view.build || (!hero && view.t < enemyAt) || seen.get(actor) === g.steps) return;
+      seen.set(actor, g.steps);
+      const h = view.game.h;
+      const m = view.camera.matrixWorld.elements;
+      for (const f of g.feet) {
+        if (!(f.strike > 0)) continue;
+        const x = f.stampX,
+          z = f.stampZ;
+        const distance = hypot(x - h.x, z - h.z);
+        if (!hero && distance > 8.42) continue;
+        const material = FrostFootwork.paving(view.game, x, z);
+        if (!material) continue;
+        const size = actor.scale.y,
+          land = f.kind === "land";
+        const dx = x - h.x,
+          dz = z - h.z;
+        const pan = (dx * m[0] + dz * m[2]) / (hero ? 2.718 : 7);
+        const o = {
+          x,
+          z,
+          material,
+          hero,
+          boss,
+          pan,
+          distance,
+          right: f.d > 0,
+          heading: f.heading,
+          size,
+          force: f.strike,
+          land,
+          inside: !!view.game.delve,
+          id: ++serial,
+          actor,
+        };
+        view.footSound?.(o);
+        if (view.feedback || hero) emit(o);
+        if (!hero) enemyAt = view.t + 0.086;
+      }
+    }
+    function update() {
+      mesh.visible = false;
+      if (view.build) return;
+      const m = view.camera.matrixWorld.elements;
+      let index = 0;
+      for (const p of slots) {
+        if (!p.life) continue;
+        const elapsed = view.t - p.start;
+        if (elapsed >= p.life || elapsed < 0) {
+          p.life = 0;
+          continue;
+        }
+        const u = elapsed / p.life;
+        const x = p.x + p.dx * elapsed,
+          z = p.z + p.dz * elapsed;
+        let y = p.y + p.dy * elapsed;
+        let wx,
+          wy,
+          wz,
+          dx,
+          dy,
+          dz,
+          w = p.width * 0.5,
+          h = p.depth * 0.5;
+        let alpha = p.opacity;
+        if (p.type === 4) {
+          const q = elapsed,
+            drop = 4.9033 * q * q;
+          const base = 0.119 + 0.287 * q;
+          const edge = 0.133 + q * p.speed * 1.886;
+          alpha *= (1 - u) ** 1.186;
+          for (let j = 0; j < 4; j++) {
+            const near = j === 0 || j === 3,
+              high = j >= 2;
+            const a = p.heading + (near ? 0 : p.arc);
+            const height = high ? max(0, q * (near ? p.left : p.right) - drop) : 0;
+            const top = high ? edge : base;
+            position.setXYZ(
+              index,
+              x + p.scale * sin(a) * top,
+              0.033 + height,
+              z + p.scale * cos(a) * (top + 0.042),
+            );
+            color.setXYZW(index, p.rgb.r, p.rgb.g, p.rgb.b, alpha * (high ? 0.98 : 0.29));
+            uv.setXY(index, 0.75 + (near ? -0.048 : 0.048), high ? 0.389 : 0.079);
+            index++;
+          }
+          continue;
+        }
+        if (p.type === 3) {
+          y -= 4.9033 * elapsed * elapsed;
+          if (y < 0.018) {
+            p.life = 0;
+            continue;
+          }
+          alpha *= min(1, y * 14);
+        }
+        if (p.type === 2) {
+          w *= 0.51 + 1.723 * u;
+          h *= 0.396 + 1.416 * u;
+          alpha *= (1 - u) ** 1.563;
+        }
+        if (p.type === 3) {
+          const vy = p.dy - 9.80665 * elapsed;
+          const sx = p.dx * m[0] + vy * m[1] + p.dz * m[2],
+            sy = p.dx * m[4] + vy * m[5] + p.dz * m[6];
+          const speed = hypot(sx, sy) || 1;
+          h += min(0.018, speed * 0.0063);
+          wx = (w * (m[0] * sy - m[4] * sx)) / speed;
+          wy = (w * (m[1] * sy - m[5] * sx)) / speed;
+          wz = (w * (m[2] * sy - m[6] * sx)) / speed;
+          dx = (h * (m[0] * sx + m[4] * sy)) / speed;
+          dy = (h * (m[1] * sx + m[5] * sy)) / speed;
+          dz = (h * (m[2] * sx + m[6] * sy)) / speed;
+        } else if (p.type >= 2) {
+          wx = m[0] * w;
+          wy = m[1] * w;
+          wz = m[2] * w;
+          dx = m[4] * h;
+          dy = m[5] * h;
+          dz = m[6] * h;
+        } else {
+          if (p.type === 1) {
+            const r = 0.257 + 1.346 * Math.sqrt(u);
+            w *= r;
+            h *= r;
+            alpha *= (1 - u) ** 1.86;
+          } else alpha *= min(1, 1.406 * (1 - u));
+          wx = cos(p.heading) * w;
+          wy = dy = 0;
+          wz = -sin(p.heading) * w;
+          dx = sin(p.heading) * h;
+          dz = cos(p.heading) * h;
+        }
+        const U = (p.type % 2) * 0.5,
+          V = p.type >= 2 ? 0 : 0.5;
+        for (let j = 0; j < 4; j++) {
+          const u = j === 1 || j === 2,
+            t = j > 1,
+            sign = u ? 1 : -1,
+            front = t ? 1 : -1;
+          position.setXYZ(
+            index,
+            x + sign * wx + front * dx,
+            y + sign * wy + front * dy,
+            z + sign * wz + front * dz,
+          );
+          color.setXYZW(index, p.rgb.r, p.rgb.g, p.rgb.b, alpha);
+          uv.setXY(index, U + (u ? 0.496 : 0.004), V + (t ? 0.496 : 0.004));
+          index++;
+        }
+      }
+      if (!index) return;
+      geo.setDrawRange(0, (index / 4) * 6);
+      mesh.visible = true;
+      position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
+    }
+    return { contact, update, mesh };
+  }
+  return { create };
+})();
