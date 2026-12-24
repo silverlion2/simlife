@@ -548,5 +548,62 @@ FrostFX.contact = (() => {
       z: view.focus.z + Math.cos(j.angle) * delta * 1.33,
     };
   }
-  return { event, camera, measured };
+  // A single ground mesh in the parry lesson. The same half-angle
+  // drives the actual intercept, including an equipped change of board.
+  function guardGuide(view) {
+    const g = view.game;
+    const on = g.practice?.mode === 2 && g.art.brace?.raised;
+    let mesh = view.guardArc;
+    if (!on) {
+      if (mesh) mesh.visible = false;
+      return;
+    }
+    const board = FrostBrace.plate(g);
+    if (!mesh || mesh.userData.board !== board) {
+      if (mesh) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+      const mark = new Strokes();
+      const white = 0xf2ffff;
+      const half = board.half;
+      const at = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), 0, z * Math.cos(a) - x * Math.sin(a)];
+      const outer = 1.28;
+      const line = [
+        [-0.117, white, 0],
+        [-0.016, white, 0.38],
+        [0, white, 0.94],
+        [0.026, white, 0.92],
+        [0.053, white, 0],
+      ];
+      mark.ring(outer, line, -half, half * 2);
+      for (const side of [-1, 1]) {
+        const a = side * half;
+        mark.band(
+          1,
+          [
+            [-0.03, white, 0],
+            [-0.014, white, 0.95],
+            [0.014, white, 0.95],
+            [0.03, white, 0],
+          ],
+          (u, x) => at(x, 0.779 + u * 0.651, a),
+        );
+        mark.triangle(at(0, 1.357, a), at(-0.088, outer, a), at(0, 1.212, a), white, 0.95);
+        mark.triangle(at(0, 1.357, a), at(0.088, outer, a), at(0, 1.212, a), white, 0.95);
+        mark.triangle(at(side * 0.164, 1.342, 0), at(side * 0.052, 1.335, 0), at(0, 1.496, 0), white, 0.87);
+      }
+      mesh = view.guardArc = mark.mesh();
+      mesh.userData.board = board;
+      view.scene.add(mesh);
+    }
+    const { left, limit } = FrostBrace.read(g);
+    mesh.visible = true;
+    mesh.material.color.set(left < 0.28 * limit ? 0xff932d : 0x73ecff);
+    mesh.position.set(g.h.x, 0.066, g.h.z);
+    mesh.rotation.y = g.h.angle;
+    mesh.material.opacity = 0.88 + 0.12 * Math.min(1, g.art.recoil * 5);
+  }
+  return { event, camera, measured, guardGuide };
 })();

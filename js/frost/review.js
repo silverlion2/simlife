@@ -83,7 +83,7 @@ const FrostReview = (() => {
     read.classList.toggle("received", !!hit?.defender);
     if (hit) {
       label.textContent = caption(hit);
-      value.textContent = hit.total ? String(Math.round(hit.total)) : "";
+      value.textContent = hit.total ? (hit.returned ? hit.returned + " " : "") + Math.round(hit.total) : "";
     } else {
       const j = r.marks.find((i0) => i0 > i);
       label.textContent =
@@ -156,7 +156,7 @@ const FrostReview = (() => {
       tag.type = "button";
       tag.title = "跳至 " + (shot.time - start).toFixed(2) + " s　" + caption(shot.hit);
       tag.setAttribute("aria-label", tag.title);
-      tag.className = shot.hit.defender ? "received" : "";
+      tag.className = shot.hit.guard ? "guard " + shot.hit.guard : shot.hit.defender ? "received" : "";
       tag.style.left = ((shot.time - start) / r.duration) * 100 + "%";
       tag.onclick = () => pick(view, i);
       tags.appendChild(tag);

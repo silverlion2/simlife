@@ -116,6 +116,7 @@ const FrostShieldRush = (() => {
     if (
       !r ||
       r.stroke >= 0 ||
+      a.recoil > 0 ||
       a.guard < 0.124 ||
       g.h.dash > 0 ||
       g.h.hp <= 0 ||
@@ -222,6 +223,7 @@ const FrostShieldRush = (() => {
       a.press = null;
       return;
     }
+    if (a.block?.endure && a.recoil > 0) return;
     // A guard may have been raised before the opponent raised theirs.
     if (!r) r = a.press = mount(g, g.s.equip[0]?.imprint?.skin || 0);
     if (!r) return;

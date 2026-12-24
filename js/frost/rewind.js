@@ -316,9 +316,11 @@ const FrostRewind = (() => {
               : hit.source === "groundStrike"
                 ? "砸地"
                 : hit.source === "deflect"
-                  ? hit.strong
-                    ? "架反"
-                    : "格挡"
+                  ? hit.caught?.endure
+                    ? (hit.caught.exhausted ? "力竭" : "持盾") + " · 臂力 −" + Math.round(hit.caught.paid)
+                    : hit.strong
+                      ? "架反"
+                      : "格挡"
                   : null,
       gap: hit.gap,
       leverage: hit.leverage,
@@ -336,6 +338,7 @@ const FrostRewind = (() => {
       stagger: !!hit.broken,
       critical: !!hit.crit,
       defender: !!hit.defender || hit.source === "deflect",
+      guard: hit.caught ? (hit.caught.exhausted ? "spent" : hit.caught.endure ? "held" : "parry") : null,
       material: q?.material ?? hit.material,
       x: q?.x ?? hit.x,
       y: q?.y ?? 1.25,
@@ -345,8 +348,16 @@ const FrostRewind = (() => {
     // contact and keep the total separately so there is one stop per frame.
     const prior = view.rewindImpact;
     e.total = value + (prior?.total || 0);
-    if (prior && prior.value > value) prior.total = e.total;
-    else view.rewindImpact = e;
+    // A shield may trigger thorns or a riposte in the same step.
+    // Keep the contact, material and camera target on the shield.
+    if (prior?.guard || (prior && !e.guard && prior.value > value)) {
+      prior.total = e.total;
+      if (prior.guard && value > 0)
+        prior.returned = hit.source === "reflect" ? "反伤" : hit.source === "riposte" ? "反击" : "伤害";
+    } else {
+      if (e.guard && e.total > 0) e.returned = "伤害";
+      view.rewindImpact = e;
+    }
   }
   function light(view) {
     return {

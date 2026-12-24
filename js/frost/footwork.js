@@ -233,7 +233,7 @@ const FrostFootwork = (() => {
   function stand(g, f, u, scale, s, c, dt, reset, slip) {
     const d = f.d,
       a = u.action,
-      brace = a ? max(cap((a.guard || 0) * 3.8), cap(a.recoil || 0)) : 0;
+      brace = a ? max(cap((a.guard || 0) * 3.8), cap(a.recoil || 0), cap(a.ease || 0)) : 0;
     const braceK = max(brace, cap((u.breach || 0) * 2.98));
     const wind = max(a?.held ? cap(a.weight || 0) : 0, u.wind ? cap(1 - u.wind.t / u.wind.max) : 0);
     const cut = u.cut;

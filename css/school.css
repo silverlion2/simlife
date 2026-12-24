@@ -609,3 +609,28 @@
     row-gap: 1px;
   }
 }
+
+/* Show the remaining arm strength on the key while the centre gauge
+   returns to weapon charge or valor after release. */
+#brace.guard-meter {
+  position: relative;
+}
+#brace.guard-meter::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: auto 4px 1px;
+  height: 3px;
+  background: linear-gradient(90deg, #83ddd1 var(--stamina), #0c141e var(--stamina));
+  box-shadow: 0 1px 0 #000a;
+}
+#brace.guard-warning::after {
+  background: linear-gradient(90deg, #ff9958 var(--stamina), #1b1117 var(--stamina));
+}
+#fervor.holding {
+  --hue: #8fe6db;
+  color: #d8fffa;
+}
+#fervor.holding:after {
+  display: none;
+}

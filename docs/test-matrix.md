@@ -469,3 +469,9 @@ Run test:frost:sole for compare, cancel, audible preview, proof print, turnover,
 ### Deflecting guard
 
 Use the bulwark suite for 1,344 foot contact samples during recoil, 1,680 moving arrow pins and 1,680 slow shots checked against independent 12 kHz separations. Include both hands of twist, both guard sizes, three materials and fresh impulses inside a frame. Run test:frost:rigs for plate alignment and surface proximity, shield drive and falling supports. Run test:frost:shield for PC drill wear, F3 metrics, restore and front drive at 960 by 600.
+
+### PC shield handling
+
+- Run the brace tests as part of `npm run test:pure`. Exercise one counter per press, opening interceptions, fatigue at five simulation rates, partial coverage, recovery, barriers, early release and shield drives. Check the three boards, gear contributions and measured motion on four soles. Reset the two-foe exercise without changing equipped gear or rewards.
+- Run `npm run test:frost:brace` on the portable build. Check form previews, attributes, keyboard hold, net distance, exhaustion, a selected shield marker in F3, moving outside the HUD while pressed, right-click binding, pivoting and return to port.
+- Use `npm run test:frost:rigs` to check the receiving facet before and after contact with four weapons and three shield shapes. Include held pressure and absorption. Require less than 2 mm instantaneous correction. Check recoil and lowered poses over 11,340 samples and preserve the reviewed contact under reflected damage.

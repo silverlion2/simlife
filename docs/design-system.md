@@ -148,3 +148,7 @@ Keep the centre of the training circle low in contrast. Reveal the heraldic moti
 ### Boot comparison
 
 The existing smith frame keeps the item in the left viewport and puts all five choices on the right. Give travel in centimetres a fixed numeric column separate from its bar. Mark equipped and previewed rows independently. Ground names, impact speed and units remain visible at 960 by 600. The print swatch shares its mask with tracks in 3D. The audition honors the effects setting and reduced feedback disables the swatch animation. Only a modified boot adds a ground caption to the dash key.
+
+### Held shields
+
+Keep the guard control in the existing steel strip. A thin bar below the label shows the arm reserve while it recovers. During the hold the central meter names the resource and shows current and maximum points. In the parry drill draw the exact angle on the floor in cyan with a central pointer and two capped ends. Turn it amber below 28 percent. Hide the guide for the still camera. In the replay rail a shield outline distinguishes a stop from the diamond marking a wound. Split the shield when the impact exhausts the arm.

@@ -96,6 +96,7 @@ const FrostStill = (() => {
     });
     p.finish = Art.studioSurface(view.scene);
     view.ring.visible = false;
+    if (view.guardArc) view.guardArc.visible = false;
     if (view.companion) view.companion.mark.visible = false;
     if (view.silhouette) view.silhouette.visible = false;
     reset(view);

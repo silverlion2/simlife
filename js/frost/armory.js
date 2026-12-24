@@ -119,6 +119,8 @@ const FrostArmory = (() => {
       old = g.s.equip[slot],
       m = A.profile(part),
       current = A.profile(old);
+    const shield = FrostBrace.form(m.skin);
+    const board = `持盾 ${shield.arc}° · 转向 ${shield.turn}°/秒<br>每秒耗 ${shield.drain} 臂力 · 承受推力 ${Math.round(shield.transfer * 100)}%`;
     const dirty = m.dye !== current.dye || m.skin !== current.skin || m.polish !== current.polish;
     return `<div class="locker">
       <div>${info(part, false, g.s.tide)}
@@ -131,7 +133,7 @@ const FrostArmory = (() => {
         <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
         ${swatches(part, btn)}
         ${finishTools(part)}
-        <p>${slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
+        <p>${slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
         ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
         <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", "保存造型", "primary", !dirty || !g.town)}</div>
         ${g.town && !dirty && g.s.bastion.wins[0] ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${g.town ? "工艺、造型和配色免费，随装备保留。" : "副本中可以试穿，回到霜港后保存。"}</small>`}
@@ -266,6 +268,7 @@ const FrostArmory = (() => {
        ["护甲", a.armor],
        ["物理减伤", mult(A.mitigation(a, Math.max(0, g.zone), g.rank, 0))],
        ["格挡率", mult(a.block)],
+       ["持盾臂力", FrostShieldRush.freeHand(FrostFencing.weapon(s)) ? FrostBrace.capacity(a) : "仅短架挡"],
        ["火 / 冰 / 雷抗", a.resistances.slice(1).map(trim).join(" / ") + "%"],
        ["近战吸血", mult(a.leech)],
        ["每秒回血", trim(m.regen)],
@@ -716,6 +719,7 @@ const FrostArmory = (() => {
         ["暴击 / 命中", log.crits + " / " + log.hits],
         ["生命损失", log.taken],
         ["格挡次数", log.blocked],
+        ...(log.braces || log.exhausted ? [["持盾接招 / 力竭", log.braces + " / " + log.exhausted]] : []),
         ["击落甲片", log.chips],
         ...(log.measuredHits ? [["发力 / 近战命中", log.sweetHits + " / " + log.measuredHits]] : []),
         ...(log.chips || log.gaps ? [["断扣 / 穿隙", log.fatigueBreaks + " / " + log.gaps]] : []),

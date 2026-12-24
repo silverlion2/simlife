@@ -208,6 +208,7 @@ const FrostView = (() => {
       this.rewind = null;
       this.rewindImpact = null;
       this.floorHit = null;
+      this.guardArc = null;
       if (this.chase) FrostPursuit.stop(this);
       if (this.south) FrostSouth.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
@@ -2153,6 +2154,7 @@ const FrostView = (() => {
         this.light.intensity = 3.6;
       }
       this.ring.position.set(h.x, 0.049, h.z);
+      FrostFX.contact.guardGuide(this);
       const shield = h.ward > 0;
       this.ring.material.color.set(shield ? 0x64ffe2 : 0xffd47e);
       this.ring.material.depthTest = g.zone < 3 && !g.delve;

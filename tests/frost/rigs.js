@@ -1528,6 +1528,99 @@ async function render() {
     totals.charges = Art.emblems.charges.length;
   }
   testHeraldry();
+  function checkHeldGuards() {
+    const D = FrostFencing,
+      vec = () => new T.Vector3();
+    let samples = 0,
+      hits = 0,
+      overlaps = 0;
+    for (let skin = 0; skin < 3; skin++)
+      for (const id of [0, 1, 2, 4]) {
+        const initial = Frost.initial(0);
+        initial.equip[0] = FrostArsenal.styled(initial.equip[0], id, 0);
+        initial.equip[9] = FrostArsenal.styled(initial.equip[9], skin, 3);
+        const hero = Art.warrior(-1, -1, initial.equip, false);
+        scene.add(hero);
+        const off = hero.userData.buckler;
+        // Include a strike while two shields already touch, with and
+        // without a ward absorbing the life cost.
+        for (const [phi, mounted, ward] of [
+          [-1.05],
+          [-0.46],
+          [0],
+          [0.47],
+          [1.038],
+          [0, true],
+          [0, true, true],
+        ]) {
+          const g = new Frost.World(
+            initial,
+            () => {},
+            () => 0.639,
+          );
+          ensure(D.practice(g, 0, mounted ? 7 : 2), "guard practice");
+          const enemy = g.enemies[0],
+            h = g.h;
+          g.intro = 0;
+          for (const u of g.enemies) {
+            u.cool = 80;
+            u.stun = 50;
+          }
+          Object.assign(h, { x: 0, z: 0, angle: 0 });
+          if (mounted) Object.assign(enemy, { x: 0, z: 1.756, angle: Math.PI });
+          ensure(D.guard(g, { x: 0, z: 4 }, "Shift"), "raise");
+          const pose = () => {
+            hero.userData.pose(D.pose(g), g.time);
+            return off.localToWorld(vec().set(0, 0, 0.36));
+          };
+          for (let j = 0; j < 50; j++) g.step(1 / 120);
+          for (let k = 0; k < 3; k++) {
+            const ids = [id, skin, phi, k].join("/");
+            const foe = mounted
+              ? { kind: 0, x: 0, z: h.z + 1.891 }
+              : Object.assign(enemy, {
+                  x: h.x + 1.773 * Math.sin(phi),
+                  z: h.z + 1.773 * Math.cos(phi),
+                  angle: phi + Math.PI,
+                });
+            h.hp = 500;
+            const p = pose(),
+              prior = D.incomingGuard(g, foe);
+            ensure(prior, "lost guard " + ids);
+            const aim = FrostFX.surface.intercept(hero, { block: prior, angle: h.angle }).world.clone();
+            if (ward) h.ward = 99;
+            g.hurt(20, foe, "claw", foe);
+            ensure(g.art.block?.endure, "missed block " + ids);
+            if (g.art.block.support) overlaps++;
+            const prev = pose();
+            const spot = FrostFX.surface.intercept(hero, { block: g.art.block, angle: h.angle });
+            ensure(spot && hero.userData.catchers.includes(spot.part), "missed shield " + ids);
+            ensure(
+              prev.distanceTo(p) < 0.002 && spot.world.distanceTo(aim) < 0.002,
+              "snapped on contact " + ids,
+            );
+            hits++;
+            const at = (v) => v.sub(vec().set(h.x, 0, h.z));
+            let old = at(prev);
+            for (let j = 0; j < 45; j++) {
+              g.step(1 / 120);
+              const q = at(pose());
+              ensure(q.length() < 3 && q.distanceTo(old) < 0.116, "unstable wrist " + ids + "/" + j);
+              old = q;
+              samples++;
+            }
+            if (!g.art.guard) break;
+          }
+        }
+        Art.release(hero);
+      }
+    ensure(
+      hits === 252 && overlaps >= 24 && samples === 11340,
+      "guard coverage " + [hits, overlaps, samples],
+    );
+    Object.assign(totals, { heldBlows: hits, heldFrames: samples, heldPress: overlaps });
+  }
+  checkHeldGuards();
   async function checkInterception() {
     const defaults = { ...unit, stun: 0 };
     const H = FrostHeraldry;
@@ -2700,6 +2793,19 @@ async function render() {
         old.clips.at(-1).hit.total === 12 &&
         old.clips.at(-1).hit.part === -1,
       "next attack lead-in or marker aggregation lost",
+    );
+    view.t += 1 / 60;
+    FrostRewind.mark(view, { source: "deflect", caught: { endure: true, paid: 16 }, x: 2, z: 4, n: 32 });
+    FrostRewind.mark(view, { source: "reflect", n: 9, x: 1, z: 1 });
+    FrostRewind.record(view);
+    const shield = old.clips.at(-1).hit;
+    ensure(
+      shield.guard === "held" &&
+        shield.kind.includes("16") &&
+        shield.returned === "反伤" &&
+        shield.total === 9 &&
+        shield.x === 2,
+      "thorns erased a held guard",
     );
     g.practice = { ...g.practice };
     FrostRewind.record(view);

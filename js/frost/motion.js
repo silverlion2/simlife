@@ -142,8 +142,8 @@ Art.motion = (() => {
     if (u.action && !u.fall) {
       const a = u.action;
       if (a.block && a.recoil > 0) receive(a, body, upper, head, legs, arms);
-      if (a.press || a.block?.press) pressShield(a, body, upper, head, legs, arms);
-      else if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil)) braceShield(a, upper, arms[1]);
+      if (a.press || a.block?.press || a.block?.support) pressShield(a, body, upper, head, legs, arms);
+      else if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil || a.ease)) braceShield(a, upper, arms[1]);
     }
     if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0))
       rebound(u.grip, body, upper, head, arms, legs, p);
@@ -435,12 +435,16 @@ Art.motion = (() => {
   // Brace through the left leg and shoulder. The shield stays vertical as
   // the elbow bends. During a wind-up the point tracks a fixed direction in
   // actor space, independent of chest twist, run cycle and weapon finish.
+  // A released guard is no longer protective. Let the weight settle
+  // through the forearm rather than jumping straight back to idle.
+  function shieldWeight(a, rate) {
+    if (a.ease) return smooth(a.ease);
+    if (a.recoil > 0) return a.guard ? 1 : a.block?.endure ? smooth(a.recoil) : smooth(a.recoil * rate);
+    return Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
+  }
   function technique(a, body, upper, head, legs, arms) {
     const [main, off] = arms;
-    const brace =
-      a.recoil > 0
-        ? smooth(a.recoil * 1.46)
-        : Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
+    const brace = shieldWeight(a, 1.46);
     const recover = smooth(a.strike * 2);
     const draw = a.held ? 0.18 + 0.82 * smooth(a.weight * 1.48) : 0;
     const slam = a.id === 2;
@@ -503,16 +507,16 @@ Art.motion = (() => {
   // Move the weight onto the lead leg first and keep both the elbow and
   // the boss in world space as the ribs turn past the grip.
   function pressShield(a, body, upper, head, legs, arms) {
-    const r = a.press,
-      b = a.block;
+    const b = a.block,
+      r = a.press || b?.support;
     const s = r?.front || b.press;
     const off = arms[1];
-    const t = r ? r.stroke : (1 - a.recoil) * 0.238;
-    const held = r ? 1 : smooth(a.recoil * 1.84);
+    const t = r && !b?.support ? r.stroke : (1 - a.recoil) * 0.238;
+    const held = b?.support ? shieldWeight(a, 1.84) : r ? 1 : smooth(a.recoil * 1.84);
     const sink = r ? smooth(r.age / 0.039) : 1;
-    const wind = r && t >= 0 ? smooth(t / 0.042) * (1 - smooth((t - 0.047) / 0.047)) : 0;
-    const drive = r ? (t >= 0 ? smooth((t - 0.043) / 0.061) : 0) : 1 - smooth(t / 0.127);
-    const k = r ? 0 : b.load * Math.exp(-17 * t) * Math.sin(53 * t);
+    const wind = r && !b?.support && t >= 0 ? smooth(t / 0.042) * (1 - smooth((t - 0.047) / 0.047)) : 0;
+    const drive = b?.support ? 0 : r ? (t >= 0 ? smooth((t - 0.043) / 0.061) : 0) : 1 - smooth(t / 0.127);
+    const k = r && !b?.support ? 0 : b.load * Math.exp(-17 * t) * Math.sin(53 * t);
     const yaw = r ? 0 : b.angle * held * 0.34;
     const side = r ? 0 : b.side;
     const forward = 0.049 * sink - 0.085 * wind + 0.137 * drive;
@@ -551,20 +555,29 @@ Art.motion = (() => {
   // and the grip on its underside. Solve the elbow rather than scaling
   // the arm. Socket ornaments and alternate rims stay on that mount.
   function braceShield(a, upper, off) {
-    const w =
-      a.recoil > 0
-        ? smooth(a.recoil * 1.62)
-        : Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
+    // A planted shield is already in the path of the strike. Do not
+    // teleport the wrist towards the attacker when contact is confirmed.
+    // Let the angled load build during the first 46 ms of compression.
+    const t = Math.max(0, (1 - a.recoil) * 0.238);
+    const blend = a.block?.endure
+      ? 0.323 * smooth(t / 0.046) * smooth(a.recoil * 1.72)
+      : a.guard && a.block
+        ? smooth(a.recoil * 1.56)
+        : 1;
+    const w = shieldWeight(a, 1.62);
     if (w <= 0) return;
     const b = a.block;
-    const t = Math.max(0, (1 - a.recoil) * 0.238);
-    const yaw = b ? b.angle * 0.622 : 0;
+    const yaw = b ? b.angle * 0.622 * blend : 0;
     const spring = b ? b.load * Math.sin(49 * t) * Math.exp(-18 * t) : 0;
     const delay = b ? b.load * Math.sin(89 * t) * Math.exp(-23 * t) : 0;
-    const swing = b?.side || 0;
+    const swing = (b?.side || 0) * blend;
     const reach =
-      (b?.space ?? 1.001) - Art.craft.gripDepth - (b?.shield === 2 ? 0.283 : 0.236) - 0.147 * spring;
-    const height = 1.418 + (b?.rise || 0) * 0.496 + 0.068 * spring;
+      1.001 +
+      ((b?.space ?? 1.001) - 1.001) * blend -
+      Art.craft.gripDepth -
+      (b?.shield === 2 ? 0.236 + 0.047 * blend : 0.236) -
+      0.147 * spring;
+    const height = 1.418 + (b?.rise || 0) * 0.496 * blend + 0.068 * spring;
     bracePoint.set(Math.sin(yaw) * reach + 0.073, height, Math.cos(yaw) * reach);
     uRest.copy(off.upper.quaternion);
     lRest.copy(off.lower.quaternion);
@@ -589,7 +602,8 @@ Art.motion = (() => {
     const { side, angle, rise, load, strong } = a.block;
     const t = (1 - a.recoil) * 0.238;
     const hold = smooth(a.recoil * 1.84);
-    const twist = angle * 0.513 * hold;
+    const take = a.block.endure ? hold * smooth(t / 0.064) * 0.563 : hold;
+    const twist = angle * 0.513 * take;
     const wave = (lag, frequency, damping) => {
       const age = Math.max(0, t - lag);
       return load * Math.sin(frequency * age) * Math.exp(-age * damping) * hold;
@@ -597,7 +611,7 @@ Art.motion = (() => {
     const snap = wave(0, 62, 19.6);
     const bend = wave(0.012, 34, 13.4);
     const foot = wave(0.036, 25, 13.75);
-    const lift = rise * hold;
+    const lift = rise * take;
     const recoil = bend * 0.223 + snap * 0.064;
     const sweep = strong ? Math.sin(Math.PI * smooth((t - 0.037) / 0.18)) : 0;
     upper.rotation.y += twist + side * (0.19 * snap + 0.23 * bend - 0.191 * sweep);
@@ -620,7 +634,7 @@ Art.motion = (() => {
     if (a.id >= 5) return;
     const [main, off] = arms;
     if (a.id !== 3) {
-      off.upper.rotation.y += angle * 0.143 * hold + 0.162 * snap * side;
+      off.upper.rotation.y += angle * 0.143 * take + 0.162 * snap * side;
       off.upper.rotation.x += 0.103 * snap;
       off.lower.rotation.x -= 0.327 * snap;
       off.weapon.rotation.x += 0.333 * snap - 0.064 * sweep;
@@ -628,7 +642,7 @@ Art.motion = (() => {
       main.upper.rotation.z += 0.425 * sweep;
       main.weapon.rotation.z += 0.43 * sweep;
     }
-    off.weapon.rotation.y += 0.192 * angle * hold - 0.247 * side * snap;
+    off.weapon.rotation.y += 0.192 * angle * take - 0.247 * side * snap;
     off.weapon.rotation.z -= side * (0.17 * snap + 0.061 * bend);
   }
   // Solve the hand orientation in chest space. In the first few frames the

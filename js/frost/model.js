@@ -211,6 +211,8 @@ const Frost = (() => {
     bankHits: 0,
     draws: 0,
     bashes: 0,
+    braces: 0,
+    exhausted: 0,
     bashWear: 0,
     shieldsBroken: 0,
     flanks: 0,
@@ -1341,6 +1343,7 @@ const Frost = (() => {
         fencing.cancel(this);
         melee.interrupt(this);
         this.art.volley.draw = null;
+        fencing.lower(this);
         this.art.guard = 0;
         this.art.press = null;
       } else if (
@@ -1888,6 +1891,7 @@ const Frost = (() => {
         source === "direct"
           ? 0
           : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
+      if (this.practice?.mode === 2 && this.practice.started < 0) this.practice.started = this.time;
       const manual = fencing.defend(this, origin, source, owner);
       if (!manual) {
         talismans.parry(this);
@@ -1932,20 +1936,25 @@ const Frost = (() => {
       this.h.hp = Math.max(0, this.h.hp - (n - blocked));
       this.h.inv = 0.28;
       if (n > blocked) {
-        impact.blow(
-          this,
-          this.h,
-          origin || this.nearest(this.h) || this.h,
-          source,
-          n - blocked,
-          false,
-          impact.typeFor(source, this.zone),
-        );
+        // A planted shield already transferred the full impulse. Keep
+        // the wound, reactions on death and damage effects without
+        // striking an unrelated body part behind the shield a second time.
+        if (manual === 1 || !this.art.block?.endure || this.h.hp <= 0)
+          impact.blow(
+            this,
+            this.h,
+            origin || this.nearest(this.h) || this.h,
+            source,
+            n - blocked,
+            false,
+            impact.typeFor(source, this.zone),
+          );
         this.emit("hurt", n - blocked);
         if (this.h.hp > 0) heritage.wound(this);
       }
       if (this.practice && this.h.hp === 0) {
         this.practice.resets++;
+        fencing.lower(this);
         this.emit("rearm", this.h);
         this.h.hp = stats.hp;
         this.h.mp = 100;

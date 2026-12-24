@@ -13,7 +13,7 @@ const FrostSchool = (() => {
     return `<div class="maneuvers" style="--hue:${f.color}">
        <div><kbd data-keycap="7">L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
        <small>${f.detail}消耗 ${D.cost} 战意，冷却 ${fmt(f.cool * g.attributes.cooldown)} 秒。</small></span></div>
-       <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。背袭和地面攻击需疾步闪避。</small></span></div>
+       <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。${FrostShieldRush.freeHand(D.weapon(g.s)) ? "按住持续举盾，松开恢复臂力。" : "背袭和地面攻击需疾步躲避。"} </small></span></div>
     </div>`;
   }
   function book(g, u, { title, btn, icon }) {
@@ -161,7 +161,11 @@ const FrostSchool = (() => {
       hint = edge.name + " · " + edge.hint + "。金色提示亮起时按对应按键，可截击或架反。";
     } else if (u.mode === 2) {
       heading = FrostImpact.zones[z][0] + " · " + FrostThreat.moves[z].name;
-      hint = "迎着来招架挡，或疾步避开后趁隙反击。";
+      hint = FrostShieldRush.freeHand(D.weapon(s))
+        ? "臂力 " +
+          FrostBrace.capacity(g.attributes) +
+          "。按住架挡，用 WASD 转向。挡住扇面内来袭，松手恢复。F3 回看。"
+        : "点按架挡迎击，或疾步避开后趁隙反击。持盾武器可连续架挡。";
     }
     title(
       "霜港演武场",
@@ -396,8 +400,31 @@ const FrostSchool = (() => {
       weapon = $("#wind");
     const press = FrostShieldRush.available(g),
       pushing = a.press?.stroke >= 0;
+    const s = a.brace;
+    const canHold = FrostShieldRush.freeHand(w);
+    const sustaining = canHold && s.raised;
+    const { limit, left } = FrostBrace.read(g);
+    const remaining = Math.round((left * 100) / limit);
+    guard.classList.toggle("guard-meter", canHold && s.spent > 0);
+    guard.classList.toggle("guard-warning", canHold && remaining < 28);
+    guard.style.setProperty("--stamina", remaining + "%");
+    guard.title =
+      `按 ${guardKey} 正面架挡，前 0.18 秒可架反。\n` +
+      (canHold
+        ? `按住持续举盾，臂力 ${Math.ceil(left)} / ${limit}。防护 ${FrostBrace.plate(g).arc}°，每秒消耗 ${FrostBrace.plate(g).drain} 点，转向和接招额外消耗。用 WASD 转向。臂力不足时减伤降低并被推开。松开后恢复。\n贴近举盾的盾卫，架挡时点 ${key} 盾击。`
+        : "此兵器可短暂架挡，无法持续举盾。");
     guard.querySelector("b").textContent =
-      press || pushing ? "盾击" : a.guard ? (flash ? "架反" : "架挡") : "架挡";
+      press || pushing
+        ? "盾击"
+        : sustaining
+          ? "持盾"
+          : a.guard
+            ? flash
+              ? "架反"
+              : "架挡"
+            : s.broken > 0
+              ? "力竭"
+              : "架挡";
     guard.querySelector("span").textContent = press
       ? key
       : a.guard
@@ -414,8 +441,11 @@ const FrostSchool = (() => {
     weapon.classList.toggle("active", a.held);
     weapon.classList.toggle("spent", a.valor < D.cost || a.wait > 0);
     weapon.title = `按住 ${chargeKey} 蓄力，松开或蓄满出手 · 消耗 ${D.cost} 战意。${f.detail}`;
-    $("#fervor b").textContent = `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
-    $("#fervor i").style.width = (a.held ? power : a.valor) + "%";
+    $("#fervor").classList.toggle("holding", sustaining);
+    $("#fervor b").textContent = sustaining
+      ? `臂力 ${Math.ceil(left)} / ${limit}`
+      : `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
+    $("#fervor i").style.width = (sustaining ? remaining : a.held ? power : a.valor) + "%";
     if (!g.practice) return;
     const r = D.score(g);
     drill.querySelector("strong").textContent = "对练　" + r.elapsed.toFixed(1) + " s";
@@ -478,8 +508,21 @@ const FrostSchool = (() => {
       pairs.push(["发力 / 近战命中", g.tally.sweetHits + " / " + g.tally.measuredHits]);
     if (g.practice.mode === 1)
       pairs.splice(5, 1, ["热裂 / 导电", g.tally.quenches + " / " + g.tally.conducted]);
-    if (g.practice.mode === 2)
+    if (g.practice.mode === 2) {
       pairs.splice(4, 1, ["空门 / 趁隙", g.tally.openings + " / " + g.tally.counters]);
+      if (canHold || g.tally.braces) {
+        const move = g.practice.displacement;
+        pairs.splice(
+          1,
+          2,
+          ["持盾 / 力竭", g.tally.braces + " / " + g.tally.exhausted],
+          ["架挡退步", move ? Math.round(move.distance * 100) + " 厘米" : "—"],
+        );
+        drill.querySelector("b").textContent = canHold
+          ? "臂力 " + Math.ceil(left) + " / " + limit
+          : "仅短架挡";
+      }
+    }
     if (g.practice.range) {
       const q = FrostCrates.stacks(g)[0];
       pairs.splice(

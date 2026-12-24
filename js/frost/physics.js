@@ -112,16 +112,22 @@ const FrostPhysics = (() => {
   const fixed = (g, e) =>
     e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || (g.practice?.mode < 2 && !freeTarget(g, e));
   function startThrow(g, e, speed) {
-    if (!freeTarget(g, e)) return;
-    const kick = { x: e.x, z: e.z, initial: speed, distance: 0, speed, angle: 0, at: g.time };
+    const player = g.practice?.mode === 2 && e === g.h;
+    if (!player && !freeTarget(g, e)) return;
+    const kick = { x: e.x, z: e.z, initial: speed, distance: 0, speed, angle: 0, at: g.time, player };
     g.practice.displacement = kick;
     g.emit("targetDrift", kick);
   }
   function measureThrow(g) {
     const reading = g.practice?.displacement;
     if (!reading || !reading.speed) return;
-    const e = g.enemies[0];
-    if (!freeTarget(g, e)) return;
+    const e = reading.player ? g.h : g.enemies[0];
+    if (!reading.player && !freeTarget(g, e)) return;
+    // Stop measuring a blocked strike once walking or a dash takes over.
+    if (reading.player && (e.dash > 0 || (!g.art.guard && (g.move.x || g.move.z)))) {
+      reading.speed = 0;
+      return;
+    }
     reading.distance = hypot(e.x - reading.x, e.z - reading.z);
     if (reading.distance > 0.001) reading.angle = Math.atan2(e.x - reading.x, e.z - reading.z);
     reading.speed = hypot(e.knockX || 0, e.knockZ || 0);

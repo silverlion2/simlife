@@ -411,6 +411,9 @@
         note(213, 435, 0.154, "triangle", 0.041);
         note([1431, 1091, 811, 634, 1540, 1036, 1753][p.id], 201, 0.201, "sine", 0.054);
         break;
+      case "guardSpent":
+        say(p.hit ? "盾被撞开 · 疾步撤离" : "臂力耗尽 · 松开架挡稍作休息", 1280);
+        break;
       case "shieldDrive":
         note(97, 48, 0.131, "triangle", 0.067);
         note(326, 91, 0.093, "sine", 0.032);
@@ -1264,7 +1267,7 @@
           "操作指南",
           `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
         <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、F8 灯下沉城、F9 战斗记录、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
-        <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，前 0.18 秒受击可反制并反弹飞弹。持盾贴近举盾敌人时，架挡后点按 ${hot(0)} 可改用盾击，消耗本次架挡并削减对方盾耐久。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
+        <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，持盾武器可继续按住抵挡，松开恢复臂力。前 0.18 秒受击可反制并反弹飞弹。持盾贴近举盾敌人时，架挡后点按 ${hot(0)} 可改用盾击，消耗本次架挡并削减对方盾耐久。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
         <p>在行装的配装页记录装备。出战后按 ${[15, 16, 17].map(hot).join(" / ")} 或点击兵装位，即可切换随身主手和盾牌。仓库物品需回城取出。飞箭和持续武技会先结算，疾步或架挡可中断换手。</p>
         <p>在城里按 F8 前往灯下沉城。按 M 查看地图，走近设施按 <span data-keycap="9">Z</span>。打开两座引水闸，击败北侧守关者。按 T 可在脱离战斗后撤离。升降井带回全部灯髓，街巷撤离带回一半，战败或关闭游戏会失去本层未入库的灯髓。回城后在拓印工坊改造装备。</p>
         <p>开市并将议事厅升到二级后，按 F7 签航单。沿岸航行最稳，护航需要小队沿指定路线战斗。深海遇险时可亲自登船，先抢甲板上的三只货箱，再打断双腕击碎心钟。战斗胜利拿装备，船队入港结算贸易收入。</p>
@@ -1288,6 +1291,7 @@
     if (view?.stroll) street.release(view, view.stroll.drag);
     if (view?.chase) FrostPursuit.release(view);
     keys.clear();
+    D.lower(game);
     mouse = null;
     request = -1;
     D.cancel(game);
@@ -3004,8 +3008,9 @@
       audioOn();
       const button = e.target.closest("button");
       if (button?.dataset.steel && !screen && !view.build && e.button === 0) {
-        if (button.dataset.steel === "guard") D.guard(game);
-        else if (D.wind(game)) {
+        if (button.dataset.steel === "guard") {
+          if (D.guard(game, null, "bar" + e.pointerId)) button.setPointerCapture(e.pointerId);
+        } else if (D.wind(game)) {
           charging = e.pointerId;
           button.setPointerCapture(e.pointerId);
         }
@@ -3100,8 +3105,9 @@
       if (e.button === 2) {
         if (view.build) return;
         mouse = { x: e.clientX, y: e.clientY };
-        if (pc.right === 4) D.guard(game, cursorPoint());
-        else if (pc.right === 5) {
+        if (pc.right === 4) {
+          if (D.guard(game, cursorPoint(), "right" + e.pointerId)) el.world.setPointerCapture(e.pointerId);
+        } else if (pc.right === 5) {
           if (D.wind(game, cursorPoint())) {
             charging = e.pointerId;
             el.world.setPointerCapture(e.pointerId);
@@ -3150,6 +3156,10 @@
       }
     };
     function up(e) {
+      if (e.type === "pointercancel") {
+        D.lower(game, "bar" + e.pointerId);
+        D.lower(game, "right" + e.pointerId);
+      } else D.lower(game, (e.button === 2 ? "right" : "bar") + e.pointerId);
       if (view.frozen?.drag?.id === e.pointerId) return FrostStill.release(view);
       if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
       if (view.south) return FrostSouth.up(view, e);
@@ -3452,7 +3462,7 @@
         return;
       }
       if (k === "ShiftLeft") {
-        D.guard(game, cursorPoint());
+        D.guard(game, cursorPoint(), "key" + e.code);
         return;
       }
       if (k === "KeyV" && !game.town) {
@@ -3473,6 +3483,7 @@
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      D.lower(game, "key" + e.code);
       if (view.south) {
         view.south.keys.delete(e.code);
         return;

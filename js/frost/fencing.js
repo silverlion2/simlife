@@ -10,6 +10,7 @@ const FrostFencing = (() => {
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const cover = typeof module !== "undefined" ? require("./brace") : FrostBrace;
   const rush = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
   const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
@@ -196,6 +197,7 @@ const FrostFencing = (() => {
       ),
     drawWait: 0,
     guard: 0,
+    brace: cover.state(),
     press: /** @type {ReturnType<typeof rush.mount>} */ (null),
     recoil: 0,
     block: /** @type {ReturnType<typeof bracing>|null} */ (null),
@@ -234,7 +236,7 @@ const FrostFencing = (() => {
     if (!a.change.taken) a.drawWait = Math.min(a.drawWait, 0.215);
     a.change = null;
   }
-  function guard(g, point = null) {
+  function guard(g, point = null, trigger = /** @type {string|null} */ (null)) {
     const a = g.art,
       h = g.h;
     if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
@@ -244,6 +246,7 @@ const FrostFencing = (() => {
     melee.interrupt(g);
     a.volley.draw = null;
     a.guard = brace;
+    cover.start(g, trigger, weapon(g.s));
     a.press = rush.mount(g, weapon(g.s));
     a.defense = recovery;
     h.swing = 0;
@@ -289,7 +292,7 @@ const FrostFencing = (() => {
     !(g.art.press?.stroke >= 0) &&
     origin &&
     (source === "claw" || source === "missile") &&
-    Math.cos(angle(g.h, origin) - g.h.angle) >= 0.058;
+    cover.covers(g, angle(g.h, origin) - g.h.angle);
   function incomingGuard(g, e) {
     return canBlock(g, e, "claw") ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect) : null;
   }
@@ -297,14 +300,20 @@ const FrostFencing = (() => {
     const { art: a, h } = g;
     if (!canBlock(g, origin, source)) return 1;
     const strong = a.guard >= brace - perfect;
+    const mount = a.press;
     a.guard = 0;
     a.press = null;
     a.recoil = 0.238;
     g.tally.blocked++;
     fill(g, strong ? 28 : 11);
     const block = (a.block = bracing(g, origin, source, owner, strong));
+    const chip = cover.absorb(g, block);
+    if (mount && block.endure) {
+      block.support = mount;
+      if (a.guard) a.press = mount;
+    }
     g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong, block });
-    if (!strong) return 0.32;
+    if (!strong) return chip;
     a.parried++;
     H.parry(g);
     h.inv = Math.max(h.inv, 0.176);
@@ -369,7 +378,11 @@ const FrostFencing = (() => {
     if (a.change?.ready) return { ...g.h, change: a.change, cast: -1, swing: 0 };
     if (a.assault) return { ...g.h, cut: a.assault, cast: 0, combo: 2, swing: 0, angle: a.assault.angle };
     if (a.cut) return { ...g.h, cut: a.cut, cast: 0, combo: a.cut.combo, swing: 0, angle: a.cut.angle };
-    if (!a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
+    const ease =
+      !g.h.dash && !a.held && !a.change && !a.volley.draw && !channel.occupied(g)
+        ? (a.brace?.ease || 0) / cover.lowering
+        : 0;
+    if (!ease && !a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
       const spell = channel.pose(g);
       return spell ? { ...g.h, cast: spell.id, spell } : g.h;
     }
@@ -378,6 +391,7 @@ const FrostFencing = (() => {
       action: {
         id: weapon(g.s),
         guard: a.guard / brace,
+        ease,
         recoil: a.recoil / 0.238,
         block: a.block,
         press: a.press,
@@ -524,6 +538,7 @@ const FrostFencing = (() => {
     const a = g.art,
       h = g.h;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
+    cover.advance(g, dt);
     if (!a.recoil) a.block = null;
     if (!a.guard) a.press = null;
     if (!a.ice) a.barrier = 0;
@@ -620,7 +635,7 @@ const FrostFencing = (() => {
   const drills = [
     ["单体试刃", "绕到固定守卫侧面连续攻击，打落肩甲后从同侧追击。Tab 查看耐久。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
-    ["格挡对练", "侧移躲开挥击，趁空门用武器反打，伤害 +32%。也可架反飞弹。"],
+    ["格挡对练", "点按架反，持盾武器可长按连续接招。避开挥击后反打，伤害 +32%。"],
     ["首领对练", "击败对应首领后可练狂暴阶段。侧闪、架反或交锋，慢练可选。"],
     ["异兽对练", "对练当地异兽，熟悉扑咬、震波或冰羽。"],
     ["碰撞试炼", "重击前排撞墙。可试击铜锣、石柱，拆散右侧货堆。"],
@@ -778,6 +793,7 @@ const FrostFencing = (() => {
     state,
     fill,
     guard,
+    lower: cover.release,
     incomingGuard,
     cancelChange,
     drive: rush.start,

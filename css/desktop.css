@@ -505,6 +505,21 @@
   background: #c6594e;
   border-color: #fd9b7b;
 }
+#reviewMarks button.guard::before {
+  transform: none;
+  width: 10px;
+  height: 12px;
+  border: none;
+  background: #aff7ff;
+  clip-path: polygon(50% 0, 100% 16%, 93% 67%, 50% 100%, 7% 67%, 0 16%);
+}
+#reviewMarks button.guard.spent::before {
+  background: #ff9855;
+  clip-path: polygon(50% 0, 43% 44%, 67% 33%, 42% 94%, 7% 67%, 0 16%, 50% 0, 100% 16%, 93% 67%, 50% 100%, 83% 17%, 57% 31%, 62% 4%);
+}
+#reviewMarks button.guard.parry::before {
+  background: #d7ffbf;
+}
 #reviewMarks button:hover::before {
   background: #fff;
   box-shadow: 0 0 7px #fff;

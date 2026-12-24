@@ -522,3 +522,7 @@ Players can inspect both sides of a boot, audition its two steps and skid, and c
 ### A guard moves under pressure
 
 An off-centre impact turns the guard's wrist and compresses the arm. Timber flexes longer, bronze yields less, and the crystal shield returns faster. A strike during recovery adds to the motion. The displaced surface governs walk contact, weapon coverage, incoming arrows, hostile crossfire and shield drives. Players can study travel and signed yaw in the shield drill's F3 replay. Compact replay data stays out of saves.
+
+### Sustained guard on PC
+
+Let a player who keeps the guard key down withstand more than one strike. Preserve the short parry, cooldown and two-handed defences. A missed counter can become a held stance with sword, axe, hammer or staff. Releasing the control relinquishes protection immediately even while the hand is settling. Offer a faster kite, a wider sun disc and a steadier tower shield. Show the trade-offs before saving a shape, show remaining arm strength during combat and give the defensive drill its own retreat measurement. Keep footwear meaningful on the same hit. No arm fatigue crosses an encounter or enters an equipment record.

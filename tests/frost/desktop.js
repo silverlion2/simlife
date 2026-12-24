@@ -17,12 +17,21 @@ async function play() {
   const arms = process.argv.includes("--arms");
   const duel = process.argv.includes("--duel");
   const shield = process.argv.includes("--shield");
+  const hold = process.argv.includes("--brace");
   const misfire = process.argv.includes("--misfire");
   const crates = process.argv.includes("--freight");
   const armor = process.argv.includes("--armor");
   const pressure = process.argv.includes("--pressure");
   const casting =
-    pressure || armor || crates || arms || misfire || shield || duel || process.argv.includes("--casting");
+    pressure ||
+    armor ||
+    crates ||
+    arms ||
+    misfire ||
+    shield ||
+    hold ||
+    duel ||
+    process.argv.includes("--casting");
   const g = casting
       ? new F.World(F.initial(Date.now()))
       : process.argv.includes("--delve")
@@ -100,6 +109,7 @@ async function play() {
       await page.waitForSelector("#transition", { state: "hidden" });
       assert.deepEqual(errors, []);
     };
+    const capture = (name) => page.screenshot({ path: path.join(dir, name + ".png") });
     const check = async (name) => {
       // Exercise the portable file. Long data URLs combined with CSS variables
       // can silently invalidate a complete background declaration in Chromium.
@@ -147,7 +157,7 @@ async function play() {
         name + " panel fits desktop and captures input " + metrics.join("/"),
       );
       await page.mouse.move(5, 5);
-      await page.screenshot({ path: path.join(dir, name + ".png") });
+      await capture(name);
       assert.deepEqual(errors, []);
       console.log("Captured", name);
     };
@@ -177,6 +187,7 @@ async function play() {
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
     if (process.argv.includes("--sole"))
       return await require("./outsole").lesson({ page, ready, enter, save, check, loc, errors });
+    if (hold) return await require("./hold").lesson({ page, ready, enter, save, check, capture, errors });
     if (pressure) return await require("./pressure").lesson({ page, ready, enter, save, check, errors });
     if (armor) return await require("./armor").lesson({ page, ready, enter, save, check, errors });
     if (crates) return await require("./freight").lesson({ page, ready, enter, check, save, errors });

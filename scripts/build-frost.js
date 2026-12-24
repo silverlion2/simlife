@@ -99,6 +99,7 @@ const files = [
     "threat",
     "bulwark",
     "shieldrush",
+    "brace",
     "formation",
     "missiles",
     "fabric",
