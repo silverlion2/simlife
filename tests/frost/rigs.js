@@ -1589,7 +1589,120 @@ async function render() {
 
   // Leave the previous dents in the mesh. Follow a real AI wind-up through the
   // last approach, the simulation stop and the grip applied on the next draw.
+  // Keep an independent radial profile here so a solver returning its
+  // intended stop for every frame cannot satisfy the geometry check.
+  // Test in the receiver's grip coordinates. Test the actual moving
+  // vertices of the hostile head and handle, including the back edge.
+  function shieldSection(skin) {
+    const G = FrostGuardFace;
+    const vs = G.outline(skin);
+    const edges = vs.map(([x, y], i) => {
+      const [z, w] = vs[(i + 1) % vs.length],
+        d = Math.hypot(z - x, w - y);
+      const a = (y - w) / d,
+        b = (z - x) / d;
+      return [a, b, a * x + b * y];
+    });
+    const cap = FrostShieldRush.face(skin).cap;
+    const boss = skin === 2 ? [...G.collar, [0, cap]] : [skin ? [0.164, 0.205] : [0.126, 0.219], [0, cap]];
+    const radius = Math.max(...vs.map(([x, y]) => Math.hypot(x, y)));
+    const axial = Math.PI / 6,
+      half = axial / 2,
+      corner = Math.cos(half);
+    function depth(x, y, z) {
+      if (z > cap || Math.abs(x) > radius || Math.abs(y) > radius) return 0;
+      let ratio = 0,
+        margin = Infinity;
+      for (const [a, b, c] of edges) {
+        const s = a * x + b * y;
+        if (s >= c) return 0;
+        margin = Math.min(margin, c - s);
+        ratio = Math.max(ratio, s / c);
+      }
+      let plate = G.crown(ratio);
+      if (skin) {
+        const rings = G.rings;
+        for (let i = 1; i < rings.length; i++) {
+          const [r0, h0] = rings[i - 1],
+            [r1, h1] = rings[i];
+          if (ratio < r1) continue;
+          plate = h1 + ((h0 - h1) * (ratio - r1)) / (r0 - r1);
+          break;
+        }
+      }
+      let distance = plate - z;
+      if (x * x + y * y < boss[0][0] ** 2) {
+        const reach = (Math.hypot(x, y) * Math.cos((Math.abs(Math.atan2(x, y)) % axial) - half)) / corner;
+        // A point next to the vertical side of a raised rivet can
+        // leave it radially as well as by moving back down the blade.
+        let nearest = Infinity,
+          inside = false;
+        for (let i = 1; i < boss.length; i++) {
+          const [a, h] = boss[i - 1],
+            [b, k] = boss[i],
+            u = b - a,
+            v = k - h;
+          const t = Math.max(0, Math.min(1, ((reach - a) * u + (z - h) * v) / (u * u + v * v)));
+          nearest = Math.min(nearest, Math.hypot(reach - a - t * u, z - h - t * v));
+          if (a >= reach && reach >= b && z < h + ((reach - a) * v) / u) inside = true;
+        }
+        if (inside) distance = Math.max(distance, nearest);
+      }
+      return Math.max(0, Math.min(distance, margin));
+    }
+    return depth;
+  }
+  const readSteel = [0, 1, 2].map(shieldSection);
+
   function checkSteelDeflection() {
+    const inverse = new T.Matrix4(),
+      vertex = new T.Vector3();
+    const priorRotation = new T.Quaternion(),
+      currentRotation = new T.Quaternion();
+    const inBody = new T.Matrix4(),
+      probe = new T.Vector3();
+    let tests = 0,
+      worstDepth = 0,
+      worstTurn = 0,
+      floor = Infinity,
+      clearance = Infinity;
+    function sample(parts, receiver, hilt, skin, label, frame, first = false) {
+      inverse.copy(receiver.matrixWorld).invert().multiply(hilt.matrixWorld);
+      inBody.copy(hilt.parent.parent.parent.matrixWorld).invert().multiply(hilt.matrixWorld);
+      const world = hilt.matrixWorld.elements;
+      let depth = 0,
+        gap = Infinity,
+        lowest = Infinity;
+      const read = readSteel[skin];
+      for (const { p } of parts) {
+        for (let i = 0; i < p.length; i += 3) {
+          vertex.fromArray(p, i);
+          lowest = Math.min(
+            lowest,
+            vertex.x * world[1] + vertex.y * world[5] + vertex.z * world[9] + world[13],
+          );
+          probe.copy(vertex).applyMatrix4(inBody);
+          const h = Math.max(0.781 - probe.y, probe.y - 2.08, 0);
+          gap = Math.min(gap, probe.x ** 2 + probe.z ** 2 + h * h);
+          vertex.applyMatrix4(inverse);
+          depth = Math.max(depth, read(vertex.x, vertex.y, vertex.z));
+        }
+      }
+      hilt.getWorldQuaternion(currentRotation);
+      const turn = first ? 0 : priorRotation.angleTo(currentRotation);
+      priorRotation.copy(currentRotation);
+      ensure(depth < 0.014, "blade entered the board " + [label, frame, depth]);
+      ensure(
+        lowest > 0.016 && gap > 0.319 ** 2,
+        "return through body or ground " + [label, frame, lowest, Math.sqrt(gap)],
+      );
+      floor = Math.min(floor, lowest);
+      clearance = Math.min(clearance, Math.sqrt(gap));
+      ensure(turn < 0.275, "grip reversed " + [label, frame, turn]);
+      worstTurn = Math.max(worstTurn, turn);
+      worstDepth = Math.max(worstDepth, depth);
+      tests++;
+    }
     const D = FrostFencing,
       Tk = FrostThreat;
     let largest = 0,
@@ -1605,6 +1718,8 @@ async function render() {
       for (let zone = 0; zone < 3; zone++) {
         const actor = Art.warrior(lord ? 2 : 0, zone, [], false, null, { elite: 0 });
         const data = actor.userData;
+        const parts = data.hitSurface.parts.filter((o) => o.joint === data.hilt);
+        ensure(parts.length, "missing hostile blade");
         scene.add(actor);
         for (let skin = 0; skin < 3; skin++) {
           const s = Frost.initial(4);
@@ -1643,9 +1758,23 @@ async function render() {
                 past++;
                 continue;
               }
-              w.t = w.max - hit.eta + 0.0004;
               data.bind = null;
-              data.carry = null;
+              data.carry = data.stand = null;
+              // Sample the forecast up to, but not across, impact.
+              // Keep the dent from earlier hits on this same shield.
+              const sampleFrame = (frame, first = false) =>
+                sample(parts, hero.userData.buckler, data.hilt, skin, label, frame, first);
+              const frames = lord ? 54 : 34;
+              for (let i = frames; i > 0; i--) {
+                view.t = 1 - i / 120;
+                w.t = w.max - hit.eta + i / 120;
+                hero.userData.pose(D.pose(g), view.t, g);
+                Art.bindSteel.approach(view, e, actor);
+                data.pose(e, view.t, g);
+                sampleFrame(-i, i === frames);
+              }
+              view.t = 1;
+              w.t = w.max - hit.eta + 0.0004;
               hero.userData.pose(D.pose(g), 1, g);
               const before = hero.userData.buckler.localToWorld(point.copy(hit.board)).clone();
               actor.position.set(e.x, 0, e.z);
@@ -1675,6 +1804,16 @@ async function render() {
               peak = Math.max(peak, err);
               closing = Math.max(closing, c);
               snap = Math.max(snap, drift);
+              sampleFrame(0);
+              // Use the game loop to release the push, lower the arms
+              // and recover under the attacker's actual follow-through.
+              for (let i = 1; i <= 36; i++) {
+                g.step(1 / 120);
+                view.t += 1 / 120;
+                hero.userData.pose(D.pose(g), view.t, g);
+                data.pose(e, view.t, g);
+                sampleFrame(i);
+              }
               count++;
             }
           Art.release(hero);
@@ -1684,6 +1823,11 @@ async function render() {
     ensure(count === 155 && past === 7, "unexplained shield passes " + [count, past]);
     Object.assign(totals, {
       heldSteel: count,
+      heldFrames: tests,
+      heldDepth: worstDepth,
+      heldRotation: worstTurn,
+      heldFloor: floor,
+      heldClearance: clearance,
       heldBypass: past,
       heldGap: largest,
       heldDent: peak,
@@ -2652,6 +2796,10 @@ async function render() {
             poses++;
           }
           ensure(impacts.length === 1, "missed " + [...key, impacts.length]);
+          // A short counterweight strike may lean the trunk sideways
+          // just for one pose. Retain both rigs to expose a stale lean.
+          hero.userData.pose(h, c.life + 0.16, g);
+          ensure(Math.abs(hilt.parent.parent.parent.position.x) < 1e-7, "pole stance drift " + key);
           FrostFX.wear.clear(enemy);
           for (const f of view.fx) Art.release(f.o);
         }
@@ -4933,6 +5081,7 @@ async function render() {
       }
       return { zmax, zmin, ymin };
     }
+    let slip = 0;
     let poses = 0,
       blade = 10,
       offhand = 10,
@@ -4982,6 +5131,13 @@ async function render() {
               const { actor, main, off } = knights[skin];
               actor.userData.pose(h, 0.613, g);
               actor.updateMatrixWorld(true);
+              if (skin === 5) {
+                for (const shoe of actor.userData.footsteps.soles) {
+                  shoe.leg.ankle.getWorldPosition(held);
+                  actor.worldToLocal(held);
+                  slip = Math.max(slip, Math.hypot(held.x - shoe.target.x, held.z - shoe.target.z));
+                }
+              }
               const tool = plane(main),
                 guard = off ? plane(off) : null;
               blade = Math.min(blade, shield.zmin - tool.zmax);
@@ -4999,7 +5155,8 @@ async function render() {
       }
     for (const { actor } of knights) Art.release(actor);
     ensure(poses === 252, "missing paired formations");
-    totals.carriage = { poses, blade, offhand, sole };
+    ensure(slip < 0.001, "sliding ankle in a compressed pole stance " + slip);
+    totals.carriage = { poses, blade, offhand, sole, slip };
   }
   testCarriage();
   function testShieldRush() {

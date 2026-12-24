@@ -336,6 +336,16 @@ FrostFX.surface = (() => {
       for (const part of cut.parts || []) forecast(view, cut, part);
     } else forecast(view, cut, null);
   }
+  // The short end comes from the leading hand, offset from the sternum.
+  function shortBearing(view, q) {
+    const h = view.game.h;
+    const dx = q.x - h.x,
+      dz = q.z - h.z,
+      r = Math.hypot(dx, dz);
+    if (r > 1.96 || r < 0.689) return q;
+    const side = 0.56;
+    return { ...q, normal: Math.atan2(dx + side * cos(h.angle), dz - side * sin(h.angle)) };
+  }
   function forecast(view, cut, part) {
     const g = view.game;
     const contact = FrostMelee.anticipate(g, cut, part);
@@ -384,7 +394,8 @@ FrostFX.surface = (() => {
     const point = shield
       ? { ...q, x: shield.x, y: shield.y, z: shield.z, normal: e.angle + pi }
       : approach(g, p, target);
-    const spot = find(actor, point, shield ? actor.userData.guardPieces : null, false, true);
+    const mark = shield && cut.id === FrostTechniques.pole ? shortBearing(view, point) : point;
+    const spot = find(actor, mark, shield ? actor.userData.guardPieces : null, false, true);
     if (!spot) return;
     if (cut.id === FrostTechniques.pole) Art.staffwork.remember(cut, at, actor, spot, true, p);
     else if (part) Art.sabers.remember(cut, part.hand, at, actor, spot, true);
@@ -528,7 +539,7 @@ FrostFX.surface = (() => {
       impact.surface,
     );
     clashes.set(b, point);
-    if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong);
+    if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
     return point;
   }
@@ -717,7 +728,8 @@ FrostFX.surface = (() => {
     const { guardPlate, guardPieces } = actor.userData;
     if (q.arm === 6 && p.source === "cross" && !p.broken && actor.userData.pose)
       actor.userData.pose(p.e, view.t ?? view.game.time, view.game);
-    const spot = find(actor, q, guardPieces, true, true);
+    const mark = q.arm === FrostTechniques.pole ? shortBearing(view, q) : q;
+    const spot = find(actor, mark, guardPieces, true, true);
     if (spot) {
       attach(view, p, q, actor, spot);
       if (q.arm === FrostTechniques.pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);

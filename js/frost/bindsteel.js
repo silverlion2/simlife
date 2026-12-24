@@ -109,7 +109,7 @@ Art.bindSteel = (() => {
       (min(0, base.y + axis.y * t - 0.724) + max(0, base.y + axis.y * t - 2.087)) ** 2
     );
   }
-  function giant(options, tip, shoulder, upper, zone, prior, instrument) {
+  function giant(options, tip, shoulder, upper, zone, prior, instrument, turning) {
     const maul = zone === 1,
       sword = zone === 2;
     const radius = maul ? 0.682 : sword ? 0.335 : 0.538;
@@ -123,7 +123,7 @@ Art.bindSteel = (() => {
     let score = Infinity,
       best = null;
     for (const o of options) {
-      trial.subVectors(tip, o.reach);
+      trial.subVectors(tip, turning ? desired.copy(o.reach).applyQuaternion(turning) : o.reach);
       const l = trial.distanceTo(shoulder);
       const error = max(0, l - 0.832, 0.166 - l);
       let cost =
@@ -141,16 +141,22 @@ Art.bindSteel = (() => {
         cost += 6.7 * (1 - turn * turn) + 2.81 * o.reach.distanceToSquared(prior.reach);
         if (cost >= score) continue;
       }
-      const toe = trial.y + min(handle * o.axis.y, shaftTop * o.axis.y);
-      const bottom = trial.y + h * o.axis.y - radius * Math.abs(o.cross.y) - thickness;
+      shaft.copy(o.axis);
+      crossbar.copy(o.cross);
+      if (turning) {
+        shaft.applyQuaternion(turning);
+        crossbar.applyQuaternion(turning);
+      }
+      const toe = trial.y + min(handle * shaft.y, shaftTop * shaft.y);
+      const bottom = trial.y + h * shaft.y - radius * Math.abs(crossbar.y) - thickness;
       cost += max(0, 0.108 - toe, 0.031 - bottom) ** 2 * 5800;
       if (cost >= score) continue;
       const base = centre.subVectors(trial, root).applyQuaternion(chest);
-      shaft.copy(o.axis).applyQuaternion(chest);
+      shaft.applyQuaternion(chest);
       const bridge = ribs(base, shaft, handle, shaftTop);
       cost += max(0, stem * stem - bridge) ** 2 * 2080;
       if (cost >= score) continue;
-      crossbar.copy(o.cross).applyQuaternion(chest);
+      crossbar.applyQuaternion(chest);
       base.addScaledVector(shaft, h);
       const width = ribs(base, crossbar, -radius, radius);
       let wide = width;
@@ -174,41 +180,108 @@ Art.bindSteel = (() => {
         best = o;
       }
     }
+    if (best && turning) return { ...best, orientation: turning.multiply(best.orientation) };
     return best;
   }
-  function choose(options, tip, shoulder) {
+  // The blade is expressed along +Z of its swing. Turn the supporting
+  // point to oppose the local face, including a glancing axe hit. Do
+  // this after sampling the rolls so every option remains reusable.
+  function deflection(lock, scale) {
+    const d = trial.copy(lock.normal).negate().applyAxisAngle(up, -lock.angle);
+    return q()
+      .setFromUnitVectors(rollAxis, d)
+      .slerp(identity, 1 - scale);
+  }
+  function choose(options, tip, shoulder, turning, zone) {
+    const axe = zone === 0;
+    if (turning) chest.copy(landingRig.quaternion).invert().multiply(facing);
     let score = Infinity,
       best = null;
     for (const o of options) {
-      trial.subVectors(tip, o.reach);
+      trial.subVectors(tip, turning ? desired.copy(o.reach).applyQuaternion(turning) : o.reach);
       const length = trial.distanceTo(shoulder);
-      const error = max(0, length - 0.825, 0.204 - length);
+      const error = max(0, length - (turning ? 0.823 : 0.825), 0.204 - length);
       // Prefer a loaded forearm rather than a locked elbow. Keep
       // the crossguard clear of the cheek and swing across the body.
-      const cost =
-        error * error * 392 +
+      let cost =
+        error * error * (turning ? 8300 : 392) +
         (length - 0.686) ** 2 * 0.71 +
         (trial.y - 1.67) ** 2 * 0.43 +
         (trial.x + 0.793) ** 2 * 0.527 +
         (trial.z - 0.334) ** 2 * 0.971 +
         max(0, 0.118 - trial.z) ** 2 * 4 +
         max(0, trial.x + 0.413) ** 2 * 2.31 +
-        (o.tilt + 0.208) ** 2 * 0.236;
+        (o.tilt + 0.208) ** 2 * 0.236 +
+        (turning ? o.roll ** 2 * 0.159 : 0);
+      if (cost >= score) continue;
+      if (turning) {
+        const base = centre.copy(trial).applyQuaternion(chest);
+        shaft.copy(o.axis).applyQuaternion(turning).applyQuaternion(chest);
+        crossbar.copy(o.cross).applyQuaternion(turning).applyQuaternion(chest);
+        // Keep the grip on the wielding side of the cuirass. A wrist
+        // that reaches across the spine can fit the final edge yet
+        // have no clear route there from the carried position.
+        cost +=
+          max(0, base.x + 0.352) ** 2 * 386 +
+          max(0, -0.592 - shaft.y) ** 2 * 201 +
+          (axe ? 0 : max(0, 0.823 - o.edge.y) ** 2 * 4.48);
+        const stem = ribs(base, shaft, -0.471, axe ? 1.14 : 1.291);
+        cost += max(0, 0.467 ** 2 - stem) ** 2 * 2890;
+        if (cost >= score) continue;
+        let width = Infinity;
+        if (axe) {
+          base.addScaledVector(shaft, 0.813);
+          width = ribs(base, crossbar, -0.531, 0.212);
+          base.addScaledVector(shaft, -0.383);
+          width = min(width, ribs(base, crossbar, -0.428, -0.321));
+          base.addScaledVector(shaft, 0.688);
+          width = min(width, ribs(base, crossbar, -0.426, 0.184));
+        } else {
+          base.addScaledVector(shaft, 0.415);
+          width = ribs(base, crossbar, -0.328, 0.328);
+          base.addScaledVector(shaft, -0.168);
+          width = min(width, ribs(base, crossbar, -0.238, 0.238));
+        }
+        cost += max(0, 0.446 ** 2 - width) ** 2 * 2574;
+      }
       if (cost < score) {
         score = cost;
         best = o;
       }
     }
-    return best;
+    return turning && best ? { ...best, orientation: turning.multiply(best.orientation) } : best;
   }
   // Presentation only, stored with the current rig. No target references
   // in the world, damage log or save. Invalidated at the next wind-up.
-  function intercept(view, x, z, hit, incoming, caught) {
+  function incomingPlane(view, stop) {
+    if (stop?.stroke == null) return null;
+    const board = view.hero.userData.buckler;
+    const normal = v().set(stop.nx, stop.ny, stop.nz);
+    if (!(normal.lengthSq() > 0.000003) || normal.z < -0.001) normal.set(0, 0, 1);
+
+    // The closest point can land exactly on a raised seam. Keep the
+    // broad axe blade outside of adjacent facets as well as that seam.
+    if (stop.stroke === 0 || (stop.stroke === 2 && stop.skin === 2)) {
+      const radius = Math.hypot(stop.x, stop.y);
+      const slope = Math.min(
+        0.885,
+        Math.max(0.312, (FrostShieldRush.face(stop.skin).cap - stop.z) / Math.max(0.059, radius)),
+      );
+      const radial = v().set(stop.x, stop.y, 0).setLength(slope);
+      radial.z = 1;
+      normal.normalize();
+      if (normal.dot(radial.normalize()) < 0.902) normal.copy(radial);
+    }
+    return normal.normalize().transformDirection(board.matrixWorld);
+  }
+  function intercept(view, x, z, hit, incoming, caught, stop) {
     for (const [e, actor] of view.units) {
       if (e.x !== x || e.z !== z || !(e.swing > 0) || !actor.userData.canBind) continue;
       actor.userData.bind = {
         hit: hit.clone(),
         angle: incoming,
+        normal: incomingPlane(view, stop),
+        stroke: stop?.stroke,
         caught,
         solution: null,
       };
@@ -216,6 +289,7 @@ Art.bindSteel = (() => {
     }
   }
   const drawBack = 0.131;
+  const lead = (wind) => (wind.lord ? 0.441 : 0.259);
   function finish(view, p) {
     if (!p.wind?.move) return;
     const m = p.mark;
@@ -240,9 +314,12 @@ Art.bindSteel = (() => {
     const lock = (actor.userData.bind = { hit, angle: b.a, wind, style: wind.id, caught: false });
     const g = view.game,
       h = g.h;
-    if (!view.hero || wind.t > wind.span + (wind.lord ? 0.193 : 0.103)) return;
+    const guarding = !!g.art.brace?.raised;
+    if (!view.hero || (!guarding && wind.t > wind.span + (wind.lord ? 0.193 : 0.103))) return;
     const forecast = FrostThreat.forecast(g, e, wind);
-    if (!forecast || forecast.eta > (wind.lord ? 0.287 : 0.117)) return;
+    if (!forecast) return;
+    const horizon = guarding && forecast.board ? (wind.lord ? 0.431 : 0.248) : wind.lord ? 0.287 : 0.117;
+    if (forecast.eta > horizon) return;
     const { edge, eta, normal, mark } = forecast;
     // Shorten the last inches of the stroke towards the receiving
     // surface. Never alter the arc for an out-of-range defender.
@@ -254,6 +331,14 @@ Art.bindSteel = (() => {
       const spot = surface.spot;
       contact = FrostFX.surface.intercept(view.hero, { block, angle: h.angle })?.world;
       surface.spot = spot;
+      lock.normal = incomingPlane(view, block.stop);
+      if (contact && lock.normal) {
+        lock.angle = Math.atan2(h.x - e.x, h.z - e.z);
+        lock.eta = eta;
+        lock.stroke = wind.id;
+        hit.copy(contact);
+        return;
+      }
     }
     // The shield can be raised part-way through a giant's sweep. Bring
     // the new stop forward from the torso as the forearm extends.
@@ -310,7 +395,8 @@ Art.bindSteel = (() => {
   function approach(view, e, actor) {
     const wind = e.wind;
     if (!wind?.move || wind.ranged || e.stun > 0) return;
-    if (wind.t < wind.span + (wind.lord ? 0.312 : drawBack)) pursue(view, actor, e, wind);
+    const extra = view.game.art.brace?.raised ? lead(wind) : wind.lord ? 0.312 : drawBack;
+    if (wind.t < wind.span + extra) pursue(view, actor, e, wind);
   }
   // Moving the three joints separately can flip the steel halfway
   // through the return. Blend the wrist and the held orientation in
@@ -334,11 +420,107 @@ Art.bindSteel = (() => {
     carrying.add(rest);
     carried.multiply(arm.weapon.quaternion);
   }
-  function settle(data, arm, upper, t, lock, age, w) {
+  // Project the full tool, including the short counterweight, while
+  // the hand turns the blade around the chest on either side of a stop.
+  const brims = [];
+  for (let j = -6; j <= 6; j++) {
+    const yaw = (j * Math.PI) / 12;
+    for (let k = -3; k <= 4; k++) {
+      const pitch = (k * Math.PI) / 10;
+      brims.push(v().set(-cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)));
+    }
+  }
+  function silhouette(data) {
+    const cloud = [];
+    const parts = data.hitSurface.parts.filter((a) => a.joint === data.hilt);
+    for (let i = -3; i <= 3; i++)
+      for (let j = 0; j < (Math.abs(i) === 3 ? 1 : 16); j++) {
+        const yaw = (j * Math.PI) / 8,
+          tilt = (i * Math.PI) / 6;
+        const x = cos(yaw) * cos(tilt),
+          y = sin(tilt),
+          z = sin(yaw) * cos(tilt);
+        let far = -Infinity;
+        for (const { p } of parts)
+          for (let k = 0; k < p.length; k += 3) {
+            const d = x * p[k] + y * p[k + 1] + z * p[k + 2];
+            if (d > far) {
+              far = d;
+              trial.fromArray(p, k);
+            }
+          }
+        if (!cloud.some((a) => a.distanceToSquared(trial) < 0.00081)) cloud.push(trial.clone());
+      }
+    return cloud;
+  }
+  const piece = q(),
+    shade = [],
+    correction = v(),
+    gapVector = v(),
+    elbowBase = v(),
+    candidate = v(),
+    carryTarget = v();
+  // Each candidate is a tangent plane of the chest capsule. Project the
+  // wrist along its normal, then clamp the in-plane part of the arm to
+  // the circle left by the two bone lengths. The back of a lord's broad
+  // axe needs extra room to roll past the side of the helmet.
+  function outside(data, arm, upper, lock, age, large) {
+    const points = (data.toolProfile ??= silhouette(data));
+    chest.copy(upper.quaternion).invert();
+    piece.copy(chest).multiply(orient);
+    for (let i = 0; i < points.length; i++) (shade[i] ??= v()).copy(points[i]).applyQuaternion(piece);
+    centre.subVectors(point, upper.position).applyQuaternion(chest);
+    elbowBase.copy(arm.upper.position);
+    gapVector.subVectors(centre, elbowBase).clampLength(0.158, 0.84);
+    centre.copy(elbowBase).add(gapVector);
+    let best = Infinity;
+    for (const a of brims) {
+      const need =
+        (large && lock.stroke === 0 ? 0.419 : 0.381) + Math.max(0.781 * a.y, 2.08 * a.y) - centre.dot(a);
+      let lower = -Infinity;
+      for (let i = 0; i < points.length; i++) lower = max(lower, need - shade[i].dot(a));
+      if (lower <= 0) return;
+      if (lower * lower >= best) continue;
+      candidate.copy(centre).addScaledVector(a, lower);
+      gapVector.subVectors(candidate, elbowBase);
+      const radius = gapVector.dot(a);
+      if (radius > 0.84) continue;
+      const free = Math.sqrt(0.84 ** 2 - radius ** 2);
+      if (gapVector.lengthSq() > 0.84 ** 2) {
+        gapVector.addScaledVector(a, -radius).setLength(free);
+        candidate.copy(elbowBase).add(gapVector).addScaledVector(a, radius);
+      }
+      correction.subVectors(candidate, centre);
+      const cost = correction.lengthSq() + 2.51 * max(0, correction.z) ** 2 + (a.z < -0.4 ? 2.51 : 0);
+      if (cost < best) {
+        best = cost;
+        carryTarget.copy(candidate);
+      }
+    }
+    if (best < Infinity) {
+      const x = lock.eta != null ? smooth((lock.eta - 0.013) / 0.03) : smooth((age - 0.001) / 0.021);
+      point.lerp(carryTarget.applyQuaternion(upper.quaternion).add(upper.position), x);
+    }
+  }
+  function settle(data, arm, upper, t, lock, age, w, large) {
     const old = data.carry;
     const hold = old ?? (data.carry = { pos: v(), rotation: q(), time: -1, plane: null });
     const dt = t - hold.time;
     point.lerp(carrying, 1 - w);
+    // A short sword returns above the outside elbow. Steer its axis
+    // separately from the twist so the guard travels in front of the
+    // helmet at the midpoint of the turn.
+    const tuck = lock.normal && lock.stroke === 2 && !large;
+    if (tuck) {
+      crossbar.copy(up).applyQuaternion(orient).multiplyScalar(w);
+      crossbar.addScaledVector(shaft.copy(up).applyQuaternion(carried), 1 - w);
+      crossbar.z += (age > 0 ? 0.566 : 1.689) * w * (1 - w);
+      if (age > 0) {
+        crossbar.y += 1.273 * w * (1 - w);
+        crossbar.x -= 0.674 * w * (1 - w);
+      }
+      crossbar.normalize();
+    }
     // Capture a single return arc at impact. Choosing a shortest arc
     // again during a recoil can reverse the maul as it passes 180°.
     if (age === 0) lock.landing = orient.clone();
@@ -350,17 +532,21 @@ Art.bindSteel = (() => {
         .slerp(carried, 1 - w)
         .premultiply(twist);
     } else orient.slerp(carried, 1 - w);
+    if (tuck) orient.premultiply(hinge.setFromUnitVectors(shaft.copy(up).applyQuaternion(orient), crossbar));
     guide
       .set(-1, -0.643, -0.128)
       .normalize()
       .lerp(fold, 1 - w);
-    if (age !== 0 && old && dt >= 0 && dt < 0.097 && w > 0.032) {
-      const end = lock.eta == null ? (age < 0 ? 0 : 1 - w) : dt / (max(0.0001, dt) + lock.eta);
+    if (age !== 0 && old && dt >= 0 && dt < 0.097 && (w > 0.032 || (lock.normal && age > 0))) {
+      let end = 0;
+      if (lock.eta != null) end = dt / (max(0.0001, dt) + lock.eta);
+      else if (age >= 0) end = lock.normal ? dt / (max(0.001, 0.297 - age) + dt) : 1 - w;
       const angle = hold.rotation.angleTo(orient);
       const allowance = max(18.89 * dt, angle * end);
       if (angle > allowance) orient.slerp(hold.rotation, 1 - allowance / angle);
+      if (lock.normal) outside(data, arm, upper, lock, age, large);
       const stride = point.distanceTo(hold.pos);
-      const reach = max(9.52 * dt, stride * end);
+      const reach = max((age > 0 ? 15.1 : 13.51) * dt, stride * end);
       if (stride > reach) point.lerp(hold.pos, 1 - reach / stride);
     }
     Art.longarms.grasp(arm, upper, point, guide, wrist, hand);
@@ -369,6 +555,40 @@ Art.bindSteel = (() => {
     hold.pos.copy(wrist);
     hold.rotation.copy(orient);
     hold.plane = lock.solution;
+  }
+  // Aim using the torso at contact. A shoulder still rising from
+  // the wind-up can otherwise select the opposite face of a blade.
+  const landingRig = { position: v(), quaternion: q() },
+    landTilt = new T.Euler();
+  function plant(upper, p, incident, w, block) {
+    const lean = smooth((point.z - 0.74) / 1.32);
+    const close = p.boss ? smooth((1.261 - point.z) / 0.952) : smooth((1.19 - point.z) / 0.774);
+    const narrow = block && !p.boss;
+    const brace = p.boss ? (p.zone === 1 ? 0.527 : 0.438) : narrow ? 0.286 : 0.153;
+    landTilt.set(
+      -0.086 + 0.269 * lean - brace * close,
+      -0.196 + 0.343 * lean,
+      0.041 + (narrow ? -0.036 : p.boss && p.zone === 1 ? 0.096 : 0.083) * close,
+    );
+    const r = upper.rotation;
+    r.set(r.x + (landTilt.x - r.x) * w, r.y + (landTilt.y - r.y) * w, r.z + (landTilt.z - r.z) * w);
+    const turnBody = Math.atan2(sin(incident), cos(incident));
+    upper.quaternion.premultiply(orient.setFromAxisAngle(up, w * turnBody));
+  }
+  // Preserve the selected facet across consecutive forecasts only if
+  // the target is still on the same part of the shield. Test against
+  // the original point so small movements cannot accumulate forever.
+  function sameGrip(at, lock, t, preparing) {
+    return (
+      at &&
+      t >= at.t &&
+      t - at.t < 0.096 &&
+      at.point.distanceToSquared(point) < 0.038 ** 2 &&
+      at.normal.dot(lock.normal) > 0.997 &&
+      Math.cos(lock.angle - at.angle) > 0.998 &&
+      at.stroke === lock.stroke &&
+      (!preparing || lock.wind === at.wind)
+    );
   }
   function resolve(actor, unit, t, body, upper, arms, p) {
     const data = actor.userData,
@@ -381,15 +601,20 @@ Art.bindSteel = (() => {
     if (unit.fall || (!preparing && (unit.wind || !(unit.swing > 0) || age >= 0.304))) {
       data.bind = null;
       data.carry = null;
+      data.stand = null;
       return;
     }
     const b = lock.caught,
       arm = arms[0],
       other = arms[1];
-    const w = preparing
+    const arcWeight = preparing
       ? smooth(1 - max(0, unit.wind.t - lock.wind.span) / (p.boss ? 0.312 : drawBack))
       : 1 - smooth((age - (p.boss ? 0.049 : 0.097)) / (p.boss ? 0.25 : 0.2));
-    if (p.boss) gather(arm, upper);
+    const w =
+      preparing && lock.normal
+        ? max(arcWeight, 1 - smooth((lock.eta - (p.boss ? 0.13 : 0.071)) / (p.boss ? 0.261 : 0.169)))
+        : arcWeight;
+    if (p.boss || lock.normal) gather(arm, upper);
     // Clear the defender's space as the weapon arm comes forward.
     const incident = lock.angle - unit.angle;
     facing.setFromAxisAngle(up, incident);
@@ -398,27 +623,26 @@ Art.bindSteel = (() => {
     point.sub(body.position);
     swing.copy(facing).invert();
     point.applyQuaternion(swing);
-    // Lean from the hip to reach a glancing stop near the end of the
-    // attack range. Stay back when the two fighters are chest to chest.
-    const lean = smooth((point.z - 0.74) / 1.32);
-    upper.rotation.y += (-0.196 + 0.343 * lean - upper.rotation.y) * w;
-    const close = p.boss ? smooth((1.261 - point.z) / 0.952) : smooth((1.19 - point.z) / 0.774);
-    upper.rotation.x +=
-      (-0.086 + 0.269 * lean - (p.boss ? (p.zone === 1 ? 0.527 : 0.438) : 0.153) * close - upper.rotation.x) *
-      w;
-    upper.rotation.z += (0.041 + (p.boss && p.zone === 1 ? 0.096 : 0.083) * close - upper.rotation.z) * w;
-    const turnBody = Math.atan2(sin(incident), cos(incident));
-    upper.quaternion.premultiply(orient.setFromAxisAngle(up, w * turnBody));
+    plant(upper, p, incident, w, !!lock.normal);
     other.upper.rotation.x += 1.09 * w;
     other.upper.rotation.z += 0.153 * w;
     other.lower.rotation.x += 0.151 * w;
     other.weapon.rotation.x -= 1.13 * w;
     const time = smooth(age / (b ? 0.165 : 0.201));
+    const currentHeight = point.y;
+    if (lock.normal) {
+      // The landing stance has unloaded the wind-up crouch.
+      point.y += body.position.y + 0.017;
+      landingRig.quaternion.setFromEuler(landTilt).premultiply(facing);
+      if (!lock.solution && sameGrip(data.stand, lock, t, preparing)) lock.solution = data.stand.solution;
+    }
+    const aimed = lock.normal ? landingRig : upper;
     if (!lock.solution) {
+      data.stand = null;
       shoulder
         .copy(arm.upper.position)
-        .applyQuaternion(upper.quaternion)
-        .add(upper.position)
+        .applyQuaternion(aimed.quaternion)
+        .add(aimed.position)
         .applyQuaternion(swing);
       const edges = (data.hull ??= hull(actor, p.zone === 0, p.boss));
       // Choose the grip for the descending face a few frames early.
@@ -428,37 +652,86 @@ Art.bindSteel = (() => {
         const delta = (lock.floor - actor.position.y) / actor.scale.y - body.position.y - altitude;
         point.y += delta * smooth(1 - lock.eta / 0.174);
       }
+      // An axe can turn its full cheek to the board. A short point
+      // follows only part of a steep change in the surface normal.
+      let face = null;
+      if (lock.normal) {
+        if (p.zone === 0) face = deflection(lock, p.boss ? 0.975 : 1);
+        else if (p.zone === 2 && !p.boss) face = deflection(lock, 0.521);
+      }
+      const planes = p.boss || face ? (data.planes ??= rollPlanes(edges, p.zone === 1)) : edges;
       lock.solution = p.boss
         ? giant(
-            (data.planes ??= rollPlanes(edges, p.zone === 1)),
+            planes,
             point,
             shoulder,
-            upper,
+            aimed,
             p.zone,
-            t - data.carry?.time < 0.096 ? data.carry.plane : null,
+            !lock.normal && t - data.carry?.time < 0.096 ? data.carry.plane : null,
             p.vault,
+            face,
           )
-        : choose(edges, point, shoulder);
+        : choose(planes, point, shoulder, face, p.zone);
       point.y = altitude;
       if (!lock.solution) {
         data.bind = null;
         return;
       }
     }
+    if (lock.normal && preparing && lock.eta < (p.boss ? 0.304 : 0.198)) {
+      if (data.stand?.solution !== lock.solution)
+        data.stand = {
+          solution: lock.solution,
+          normal: lock.normal,
+          angle: lock.angle,
+          stroke: lock.stroke,
+          point: point.clone(),
+          wind: lock.wind,
+        };
+      data.stand.t = t;
+    } else data.stand = null;
+    point.y = currentHeight;
     const o = lock.solution;
     // An edge caught by a successful parry recoils laterally. Otherwise
     // let it scrape a short distance and roll off the contact plane.
-    const jab = lock.miss && lock.style === 2;
-    const chop = lock.miss && lock.style === 1;
-    const recoil = (b ? 0.648 : jab ? 0.39 : 0.224) * time;
-    const slip = (b ? -0.293 : jab || chop ? 0.097 : 0.411) * time;
-    const rise = (b ? 0.427 : jab ? 0.203 : chop ? 0.046 : -0.298) * time;
-    const bounce = preparing ? 0 : (b ? 0.104 : 0.035) * sin(age * 65) * Math.exp(-age * 16);
-    const turn = incident + (b ? 0.563 : 0.22) * time;
-    orient.setFromAxisAngle(up, turn).multiply(o.orientation);
-    point.x += slip;
-    point.y += rise;
-    point.z -= recoil + bounce;
+    if (!lock.normal) {
+      const jab = lock.miss && lock.style === 2;
+      const chop = lock.miss && lock.style === 1;
+      const bounce = preparing ? 0 : (b ? 0.104 : 0.035) * sin(age * 65) * Math.exp(-age * 16);
+      point.x += (b ? -0.293 : jab || chop ? 0.097 : 0.411) * time;
+      point.y += (b ? 0.427 : jab ? 0.203 : chop ? 0.046 : -0.298) * time;
+      point.z -= (b ? 0.648 : jab ? 0.39 : 0.224) * time + bounce;
+      const turn = incident + (b ? 0.563 : 0.22) * time;
+      orient.setFromAxisAngle(up, turn).multiply(o.orientation);
+    } else if (preparing) {
+      // Retrace the last piece of the trajectory from the stop.
+      // A thrust enters flat, a chop from overhead, a cut from the side.
+      const across = lock.stroke === 0,
+        drop = lock.stroke === 1,
+        k = Math.min(1, lock.eta / (p.boss ? 0.231 : 0.119));
+      const back = k * (1.124 - 0.124 * k);
+      point.z -= (drop ? 0.197 : across ? 0.431 : p.boss ? 0.485 : 0.539) * back;
+      point.y += (drop ? 0.921 : across ? 0.127 : 0.034) * back;
+      point.x -= (across ? 0.752 : drop ? 0.078 : p.boss ? 0.161 : 0.568) * back;
+      orient.setFromAxisAngle(up, incident - (across ? 0.797 : 0.092) * back).multiply(o.orientation);
+    } else {
+      // The first elastic bounce follows the actual contact normal.
+      // The later motion is a controlled withdrawal by the attacker.
+      const across = lock.stroke === 0,
+        drop = lock.stroke === 1;
+      const outward = trial.copy(lock.normal).applyAxisAngle(up, -lock.angle);
+      const kick = across ? 0.155 : drop ? 0.135 : 0.081;
+      const spring = sin(age * 61) * Math.exp(-age * 19);
+      const step = kick * time + 0.066 * spring;
+      const side = across ? -0.714 : drop ? -0.246 : p.boss ? -0.221 : -0.701;
+      const upstroke = drop ? 0.552 : across ? 0.129 : 0.094;
+      point.x += side * time + outward.x * step;
+      point.y += upstroke * time + outward.y * step;
+      point.z -= (drop ? 0.139 : across ? 0.131 : p.boss ? 0.412 : 0.154) * time - outward.z * step;
+      orient
+        .setFromAxisAngle(up, incident + (across ? -0.146 : drop ? -0.081 : 0.045) * time)
+        .multiply(o.orientation);
+    }
     point.applyQuaternion(facing);
     desired.copy(o.edge).applyQuaternion(orient);
     point.sub(desired);
@@ -479,7 +752,7 @@ Art.bindSteel = (() => {
           upper.quaternion.premultiply(swing.setFromAxisAngle(X, min(0.201, turn) * w));
       }
     }
-    if (p.boss) return settle(data, arm, upper, t, lock, age, w);
+    if (p.boss || lock.normal) return settle(data, arm, upper, t, lock, age, w, p.boss);
     oldUpper.copy(arm.upper.quaternion);
     oldLower.copy(arm.lower.quaternion);
     oldHilt.copy(arm.weapon.quaternion);

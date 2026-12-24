@@ -2233,8 +2233,11 @@ Art.warrior = (() => {
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
       const spell = hero && !studio ? Art.invocation.sample(unit) : null;
+      const checked = !hero && !!actor.userData.bind?.normal;
       const time =
-          spell || (boss && unit.spellDue) ? 0 : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
+          checked || spell || (boss && unit.spellDue)
+            ? 0
+            : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
       // Three separate strokes: forehand, return and a high finishing blow.
       // The cast time and the rendered arc use the same combo index.
@@ -2259,6 +2262,9 @@ Art.warrior = (() => {
         actor.userData.resting = null;
       }
       body.position.y = -0.017 - (gait ? gait.drop : Math.abs(step) * 0.068) - 0.11 * dash;
+      // A short two-handed strike can move the chest sideways. Start
+      // from the same rib cage before the next grip or the next bout.
+      upper.position.x = 0;
       upper.position.y = breath - 0.029 * thrust;
       upper.position.z = 0;
       upper.rotation.x =
@@ -2347,7 +2353,7 @@ Art.warrior = (() => {
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
       const crowded =
         !hero && !boss && !p.vault && !studio && world
-          ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x)
+          ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x, checked)
           : 0;
       if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
@@ -2368,7 +2374,7 @@ Art.warrior = (() => {
         spellGrip;
       if (fixedGrip) soles?.place(unit);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
-      if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false);
+      if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false, checked);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
       if (boss && !studio) Art.measure.lord(unit, upper, arms[1], p, true);
       Art.motion.transfer(actor, unit, arms, p, shock);
@@ -2419,6 +2425,7 @@ Art.warrior = (() => {
         head.rotation.x -= 0.31 * gait.lean;
         head.rotation.z -= 0.453 * gait.bank;
       }
+      if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
       if (!fixedGrip) soles?.place(unit);
       if (
         p.pole &&

@@ -113,8 +113,13 @@ Art.motion = (() => {
   function person(actor, u, body, upper, head, legs, arms, p) {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
-      const q = smooth((1 - u.wind.t / u.wind.max) * 1.41);
       const giant = u.wind.lord;
+      const stop = actor.userData.bind;
+      const transfer =
+        stop?.wind === u.wind && stop.normal
+          ? smooth((stop.eta - (giant ? 0.099 : 0.052)) / (giant ? 0.194 : 0.113))
+          : 1;
+      const q = smooth((1 - u.wind.t / u.wind.max) * 1.41) * transfer;
       const yaw = giant ? [-0.662, 0.137, -0.416][u.wind.id] : -0.576;
       upper.rotation.y += yaw * q;
       upper.rotation.x += (giant ? [0.051, -0.192, 0.113][u.wind.id] : -0.119) * q;

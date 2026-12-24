@@ -156,11 +156,18 @@ Art.measure = (() => {
     }
     return pressure;
   }
-  function sentry(u, g, upper, arms, mage, scale) {
+  function sentry(u, g, upper, arms, mage, scale, checked = false) {
     if (!g || g.town || !g.enemies || u.fall || u.showCut || u.castTime > 0) return 0;
     let f = crowded(g, u, true, scale);
-    if (u.wind) f *= 1 - ease((u.wind.max - u.wind.t) / 0.173);
-    if (u.swing > 0) f *= 1 - ease(u.swing / 0.146);
+    // A raised board already occupies the lane where an extended
+    // counterweight would normally hang. Gather the wrist sooner.
+    if (g.art?.brace?.raised && !mage) {
+      const reach = hypot(g.h.x - u.x, g.h.z - u.z) / scale;
+      f = max(f, ease((2.56 - reach) / 0.488));
+    }
+    if (u.wind && !(checked || (g.art?.brace?.raised && !u.wind.ranged)))
+      f *= 1 - ease((u.wind.max - u.wind.t) / 0.173);
+    if (u.swing > 0 && !checked) f *= 1 - ease(u.swing / 0.146);
     if (f < 0.001) return 0;
     tucked(arms[0], upper, f, false, mage);
     if (arms[1].hasShield) tucked(arms[1], upper, f, true);
@@ -322,11 +329,11 @@ Art.measure = (() => {
   // A second axe, an iron counterweight and an illuminated book have
   // very different spans. Keep the off hand out of the attacking lane,
   // including when the torso turns after the shield has caught the blow.
-  function lord(u, upper, arm, p, off) {
+  function lord(u, upper, arm, p, off, held = false) {
     if (u.fall || u.showCut || u.castTime > 0 || u.hp <= 0) return;
     const loaded = u.wind?.lord;
     const swinging = !loaded && !u.spellDue && u.swing > 0;
-    const amount = swinging ? 1 - ease(u.swing / 0.152) : 1;
+    const amount = swinging && !held ? 1 - ease(u.swing / 0.152) : 1;
     if (amount < 0.001) return;
     const z = p.zone,
       coil = loaded ? ease((u.wind.max - u.wind.t) / max(0.201, u.wind.max - u.wind.span - 0.254)) : 0;

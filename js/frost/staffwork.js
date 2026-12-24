@@ -153,6 +153,7 @@ Art.staffwork = (() => {
     let price = Infinity;
     const cutting = mode !== "jab";
     const targets = lowGrip ? butt : cutting ? blades : thrust;
+    const planted = lowGrip && m.actor?.userData.guardPieces?.includes(m.spot.part);
     const prior = m.previous;
     const yaw = atan2(anchor.x - desiredRear.x, anchor.z - desiredRear.z);
     const pitch = atan2(anchor.y - desiredFore.y, max(0.51, anchor.z - 0.61));
@@ -183,7 +184,7 @@ Art.staffwork = (() => {
             (cutting && mark === point ? 0.33 : 0) +
             (m.animal && !lowGrip ? 28 * max(0, -b - 0.64) ** 2 : 0) +
             0.018 * lift * lift +
-            68 * trunk(station, axis, 0.491) ** 2 +
+            (planted ? 470 : 68) * trunk(station, axis, 0.491) ** 2 +
             64 *
               max(
                 0,
@@ -357,7 +358,7 @@ Art.staffwork = (() => {
       const cost =
         0.108 * (1 - nudge.dot(prevArc)) +
         drag * shift +
-        12.6 * max(0, angle - 0.474) ** 2 +
+        18.1 * max(0, angle - 0.468) ** 2 +
         32 * max(0, 0.343 - hypot(elbow.x, elbow.z), 0.258 - tricep) ** 2 +
         1.64 * max(0, elbow.y - 1.691) ** 2;
       if (cost >= best) continue;
@@ -418,8 +419,8 @@ Art.staffwork = (() => {
     const tight = Art.measure.clearance(world, unit);
     neutral.set(-0.145 + 0.043 * rise, 1.478 + y + 0.177 * rise, 0.515 - 0.059 * rise);
     restAxis.set(-0.838 + 0.422 * rise, 0.513 + 0.396 * rise, 0.156 - 0.148 * rise).normalize();
-    neutral.lerp(brace.set(-0.457, 1.819 + y, 0.186), tight);
-    restAxis.lerp(brace.set(-0.471, 0.882, -0.022), tight).normalize();
+    neutral.lerp(brace.set(-0.522, 1.787 + y, 0.326), tight);
+    restAxis.lerp(brace.set(-0.372, 0.904, -0.117), tight).normalize();
     restSpan = mix(0.619, 0.528, tight);
     rest.setFromUnitVectors(up, restAxis).multiply(roll.setFromAxisAngle(up, 0.243));
     if (arms) solve(upper, arms, neutral, rest, 0, restSpan);
@@ -486,6 +487,18 @@ Art.staffwork = (() => {
     saveRotation.copy(held);
     baseHand.copy(f.grip);
     direction.copy(solved);
+    // Against a closing snout, exhaust the available grip first.
+    // A small sideways swerve can point the blade at the next limb.
+    if (m.animal && m.preview && !short) {
+      for (const step of pullSteps) {
+        if (slide + step > 1.626 || !open(baseHand, direction, slide + step)) continue;
+        f.weapon.position
+          .set(0, -slide - step, 0)
+          .applyQuaternion(f.weapon.quaternion)
+          .add(f.fist.position);
+        return;
+      }
+    }
     for (const step of pullSteps) {
       const offset = slide + (short ? -step : step);
       if (offset >= gap - 0.843 && offset <= 1.628 && open(baseHand, direction, offset)) {
@@ -562,7 +575,7 @@ Art.staffwork = (() => {
     const joint = obstruction(actor, arms);
     if (!joint) return;
     const shield = actor.userData.buckler;
-    if (joint === shield && uncross(actor, arms)) return;
+    if ((joint === shield || joint === arms[1].lower) && uncross(actor, arms)) return;
     const [f, b] = arms;
     const span = f.grip.distanceTo(b.grip);
     const slide = nudge
@@ -636,15 +649,31 @@ Art.staffwork = (() => {
     haft.position.set(0, -next, 0).applyQuaternion(haft.quaternion).add(a.fist.position);
   }
   const originalChest = Q();
+  function extension(c, m) {
+    const age = c.age - m.at;
+    return (
+      ease((c.age - max(0, m.at - 0.153)) / max(0.001, min(m.at, 0.153))) *
+      (1 - ease((age - 0.021) / max(0.05, c.life - m.at - 0.024)))
+    );
+  }
+  // Leave room for the long ferrule between the greaves and the
+  // opposing boss. Move from the hips before the feet are planted.
+  function load(body, world, unit) {
+    const c = unit.cut,
+      m = marks.get(c);
+    if ((c && !m) || unit.action || unit.dash > 0 || unit.showCut || unit.castTime > 0 || unit.change) return;
+    const space = Art.measure.clearance(world, unit);
+    const weight = space * (m ? 1 - extension(c, m) : 1);
+    body.position.z -= 0.237 * weight;
+    body.position.y -= 0.083 * weight;
+  }
   function pose(c, actor, upper, head, arms, world, unit) {
     const m = marks.get(c);
     if (!m) return false;
     const body = upper.parent,
       [a, b] = arms;
     const age = c.age - m.at;
-    const k =
-      ease((c.age - max(0, m.at - 0.153)) / max(0.001, min(m.at, 0.153))) *
-      (1 - ease((age - 0.021) / max(0.05, c.life - m.at - 0.024)));
+    const k = extension(c, m);
 
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
@@ -751,5 +780,5 @@ Art.staffwork = (() => {
     if (p === point) return v.set(-0.103 * sin(PI * t), p.y - 0.523 * k, 0);
     return v.set(p.x * (1 - 0.76 * k), p.y - 0.271 * k, 0);
   }
-  return { remember, contact, spark, pose, ready, active, trail };
+  return { remember, contact, spark, pose, ready, load, active, trail };
 })();
