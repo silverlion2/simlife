@@ -3,6 +3,7 @@
 // hand solver, the visible guard and the simulation. Enemies keep their
 // normal health, stagger and armour even while their shield is raised.
 const FrostBulwark = (() => {
+  const tips = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const { cos, sin, abs, hypot, atan2, min, max } = Math;
   const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
@@ -319,7 +320,15 @@ const FrostBulwark = (() => {
     const broken = a.hp <= 0;
     if (g.practice && g.practice.started < 0) g.practice.started = g.time;
     const drive = source === "shieldDrive";
-    const angle = drive ? mark.angle : atan2(e.x - origin.x, e.z - origin.z);
+    const angle = drive ? mark.angle : (origin.shaftYaw ?? atan2(e.x - origin.x, e.z - origin.z));
+    const face = centre(e);
+    const normal = drive
+      ? angle
+      : e.angle + face.yaw + Math.atan2(2 * face.curve * mark.side, face.w) + Math.PI;
+    const tip =
+      origin.head === undefined
+        ? null
+        : tips.resolve(origin.head, s.material, cos(angle - normal), 1, false, true);
     const side = pass ? -pass.hand : combo === 1 ? -1 : 1;
     const force = clamp(0.617 + loss / 174, 0.523, 1.683);
     const hit = {
@@ -348,14 +357,14 @@ const FrostBulwark = (() => {
       material: s.material,
       block: true,
       shieldFace: true,
+      tip,
       pommel: origin.pommel === true,
     };
     const q = P.contact(g, e, hit);
     q.x = mark.x;
     q.y = mark.y;
     q.z = mark.z;
-    const face = centre(e);
-    q.normal = drive ? angle : e.angle + face.yaw + Math.atan2(2 * face.curve * mark.side, face.w) + Math.PI;
+    q.normal = normal;
     const push = drive ? angle : angle + mark.side * 0.222;
     if (drive) {
       q.push = angle;
@@ -447,7 +456,11 @@ const FrostBulwark = (() => {
       arm,
       a.zone,
       strong,
-      arm === 5 ? gain * clamp(force, 0.88, 1.39) : gain,
+      arm === 5
+        ? gain * clamp(force, 0.88, 1.39)
+        : arm === 3
+          ? gain * tips.styles[origin.head ?? 0].shield
+          : gain,
       source === "blade" || source === "cross" || source === "arrow",
     );
     hurt(g, e, a, loss, source, origin, mark, strong, combo, pass, 0);

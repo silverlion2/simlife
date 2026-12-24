@@ -1,0 +1,165 @@
+"use strict";
+// Resolve the head before the hit changes any fastener. Body shots,
+// bench trials and shield contacts share incidence and surface tables.
+// All tuning is dimensionless except release speed and insertion depth.
+const FrostFletching = (() => {
+  const { min, max, cos, round } = Math;
+  const cost = [4, 6, 1, 0, 18];
+  const clamp = (x, lo = 0, hi = 1) => max(lo, min(hi, x));
+  const styles = [
+    {
+      name: "原装镞",
+      speed: 1,
+      shield: 1,
+      passes: 0,
+      through: 0.794,
+      color: 0xe4c277,
+      note: "沿用原装箭。第三箭可穿三敌，满蓄力可穿四敌。",
+    },
+    {
+      name: "四棱锥",
+      speed: 0.938,
+      shield: 1.083,
+      passes: 0,
+      through: 0.748,
+      color: 0x92d8ec,
+      note: "正中钢板更易松开甲扣。擦到硬面会偏转，轻甲收益低。",
+    },
+    {
+      name: "燕尾刃",
+      speed: 0.976,
+      shield: 0.783,
+      passes: -1,
+      through: 0.684,
+      color: 0xda6f49,
+      note: "宽刃在皮革和甲隙里咬得更深。硬甲容易折杆，遇敌即停。",
+    },
+    {
+      name: "铜鼓锤",
+      speed: 0.853,
+      shield: 1.638,
+      passes: -1,
+      through: 0,
+      color: 0xe8ab50,
+      note: "钝头推人破盾，接触后弹落。不能贯穿或借墙折射。",
+    },
+    {
+      name: "长梭针",
+      speed: 1.117,
+      shield: 0.812,
+      passes: 1,
+      through: 0.893,
+      color: 0x75d6b0,
+      note: "适合纵列。可多穿一敌，损失较少，击退和首击伤害偏低。",
+    },
+  ];
+  const valid = (id) => Number.isInteger(id) && id >= 0 && id < styles.length;
+  const read = (m) => (m?.skin === 3 && valid(m.head) ? m.head : 0);
+  const targets = [
+    ["皮革", "leather"],
+    ["松木", "wood"],
+    ["钢板", "plate"],
+    ["晶甲", "crystal"],
+    ["甲隙", "hide"],
+  ];
+  const labels = { exit: "贯穿", pin: "留箭", glance: "偏转", split: "折杆", rebound: "弹落" };
+  const skin = {
+    cloth: 0.054,
+    hide: 0.136,
+    leather: 0.209,
+    wood: 0.343,
+    bone: 0.512,
+    scale: 0.651,
+    bronze: 0.774,
+    plate: 0.903,
+    crystal: 0.872,
+    bell: 0.937,
+    stone: 1,
+  };
+  function launch(id, count, charged) {
+    const s = styles[id];
+    return { speed: (charged ? 31 : 27.4) * s.speed, count: s.passes < 0 ? 1 : count + s.passes };
+  }
+  // The projectile keeps its actual travel direction, even on a bank.
+  // Bearing is the local inward normal at the first swept intersection.
+  function resolve(id, material, incidence, count = 1, gap = false, shield = false) {
+    const c = clamp(incidence),
+      hardness = skin[material] ?? 0.7;
+    const hard = hardness >= 0.588,
+      mild = hardness <= 0.263;
+    const bite = clamp((c - 0.12) / 0.88);
+    let harm = 1,
+      force = 1,
+      wear = 1,
+      catchAngle = 0.679,
+      pierce = 0.17;
+    if (id === 1) {
+      harm = hard ? 0.86 + 0.34 * bite : mild ? 0.867 : 0.96 + 0.062 * bite;
+      force = 0.914 + 0.068 * c;
+      wear = hard ? 1.012 + 0.52 * bite : 1.056;
+      catchAngle = 0.556;
+      pierce = 0.39;
+    } else if (id === 2) {
+      harm = (gap ? 1.453 : mild ? 1.322 : hard ? 0.723 : 1.064) * (0.848 + 0.152 * bite);
+      force = 0.842 + 0.079 * c;
+      wear = hard ? 0.914 : 1.136;
+      catchAngle = 0.748;
+      pierce = 0.052;
+    } else if (id === 3) {
+      harm = 0.714 + 0.101 * c;
+      force = 1.23 + 0.5 * bite;
+      wear = 0.94;
+      catchAngle = 0.494;
+      pierce = 0;
+    } else if (id === 4) {
+      harm = 0.927 - 0.12 * hardness;
+      force = 0.627 + 0.062 * c;
+      wear = 0.864;
+      catchAngle = 0.532;
+      pierce = 0.311;
+    }
+    const ricochet = hard && c < catchAngle;
+    const thick = hardness >= 0.744;
+    const passes = !shield && count > 1 && styles[id].passes >= 0 && (!id || !ricochet);
+    // Standard arrows preserve their old penetration and damage. Rigid
+    // guards retain wooden shafts in the timber but deflect every iron hit.
+    const result = passes
+      ? "exit"
+      : id === 3
+        ? "rebound"
+        : shield
+          ? material === "wood"
+            ? "pin"
+            : "glance"
+          : ricochet
+            ? "glance"
+            : thick && (id === 2 || (!id && c > 0.887))
+              ? "split"
+              : "pin";
+    const depth =
+      result === "pin"
+        ? clamp((0.068 + 0.139 * bite + 0.111 * pierce) * (1 - 0.659 * hardness), 0.03, 0.251)
+        : 0;
+    if (id && result === "glance") {
+      harm *= 0.698;
+      force *= 0.682;
+    }
+    return {
+      id,
+      result,
+      depth,
+      force,
+      harm,
+      wear,
+      material,
+      c,
+      angle: round((Math.acos(c) * 180) / Math.PI),
+    };
+  }
+  function trial(id, target, angle, count) {
+    return resolve(id, targets[target][1], cos((angle * Math.PI) / 180), count, target === 4);
+  }
+  const index = ["exit", "pin", "glance", "split", "rebound"];
+  return { styles, valid, read, targets, labels, launch, resolve, trial, index, cost };
+})();
+if (typeof module !== "undefined") module.exports = FrostFletching;

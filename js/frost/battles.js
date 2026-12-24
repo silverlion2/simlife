@@ -21,7 +21,9 @@ const FrostBattles = (() => {
   const number = (n) => n.toLocaleString("zh-CN");
   const weapon = (n) => A.names[0][n];
   const outcome = (r) => `<span class="jr-stamp is-${r.result}">${outcomes[r.result]}</span>`;
-  const band = (r) => (r.band === 5 ? "原装" : A.stations[r.band]);
+  const band = (r) =>
+    (r.band === 5 ? "原装" : A.stations[r.band]) +
+    (r.suit[0][1] === 3 ? " · " + A.fletching.styles[r.arrows?.[0] ?? 0].name : "");
   const same = (r, b) => r.mode === b.mode && r.zone === b.zone && r.tier === b.tier;
   const state = () => ({
     index: 0,
@@ -178,6 +180,7 @@ const FrostBattles = (() => {
       ...(r.edging ? [["改装件拦截", number(r.edging[1])]] : []),
       ...(r.padding ? [["护衬缓冲", number(r.padding[1])]] : []),
       ["实际恢复", number(r.healed)],
+      ...J.arrowStats(r.arrows),
       ...(r.bankShots ? [["反弹 / 命中", pair(r.bankShots, r.bankHits)]] : []),
       ...(r.cargo ? [["货堆 / 封蜡", pair(r.cargo, r.sealed)]] : []),
       ...(r.bashes || r.shieldsBroken ? [["盾击 / 破盾", pair(r.bashes, r.shieldsBroken)]] : []),
@@ -204,6 +207,7 @@ const FrostBattles = (() => {
     const a = g.attributes;
     const other = b ?? {
       suit: J.equipment(g.s.equip),
+      arrows: [a.head ?? 0],
       band: g.s.equip[0].imprint?.weight ?? 5,
       edging: a.edging ? [a.edging, 0] : undefined,
       padding: a.lining ? [a.lining, 0] : undefined,
@@ -216,7 +220,7 @@ const FrostBattles = (() => {
     const shapes = r.suit
       .map((entry, i) => {
         const diff =
-          (!i && r.band !== other.band) ||
+          (!i && (r.band !== other.band || (r.arrows?.[0] ?? 0) !== (other.arrows?.[0] ?? 0))) ||
           (i === 9 && (r.edging?.[0] ?? 0) !== (other.edging?.[0] ?? 0)) ||
           (i === 1 && r.padding?.[0] !== other.padding?.[0]) ||
           entry.some((v, k) => v !== other.suit[i][k]) ||

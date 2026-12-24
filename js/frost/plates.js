@@ -339,6 +339,7 @@ Art.plates = (() => {
     plate.node.matrixWorld.decompose(start, initial, o.scale);
     o.position.copy(start);
     o.quaternion.copy(initial);
+    FrostFX.surface.transfer(view, view.units.get(unit), o, plate.node);
     const side = hit.part || hit.yaw,
       weight = o.scale.x;
     // Force the first part of the trajectory away from the ribcage even

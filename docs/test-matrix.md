@@ -412,6 +412,12 @@ Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two
 - `tests/frost/bastion.test.js` covers the charging carrier, lateral exits, damage conservation, training and timing. At 12, 24, 60, 120 and 240 Hz a trapped unguarded knight rebounds from the same fifth slat. Repeat a free oblique knock into a steel strap and bare wood.
 - `npm run test:frost:rigs` checks each of the seven dome transforms against the moving collision model, tucked pincers, the warning's safe rear boundary and shrinking reach, pressure and spring release.
 
+### Bow and fittings
+
+- `node --test tests/frost/fletching.test.js tests/frost/journal.test.js` checks payment, inactive imprints, sample velocities, body and shield materials, angle stability, real recoil, piercing order, banking and legacy receipts. Include a fan whose five impacts come from five shafts and a row whose five impacts come from a single shaft.
+- `npm run test:frost:fletching` compares two recorded loadouts, inspects the workshop before purchase and after a free swap, then reloads at 1280 × 720 and follows a live bow contact into F3.
+- `npm run test:frost:rigs` tracks the embedded tip through turns, checks loose shafts against the floor and releases left, right and opposite plates to verify ownership through a break.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

@@ -462,6 +462,12 @@ The artillery variant of the gate lesson gives three shots per attempt. The flat
 
 The third guard exercise family uses the actual siege carrier. Choose space for a flat brace, a lateral graze, or a last-instant parry with the gate at your back. The three starts teach retreat distance, the falloff of the outer domes and the cost of exhausting a shield arm. A clean evasion can leave the city exposed. Preserving an intact gate with a firm arrest earns eight signal in a live siege, or sixteen with a parry. Practice resets the gate and spends no city resources.
 
+### Interchangeable arrowheads
+
+The desktop workshop lets the player try the same arrow against five materials at three angles and three draws before paying for any equipment. A single quiver unlocks all five heads on its own main hand. Its selection persists if the weapon changes shape. Only a bow benefits. A narrow point favours a line of enemies, a broad blade profits from removed plates, a spike damages fasteners and a blunt hammer drives shielded enemies back. Regular shot behaviour is the baseline.
+
+F3 reports the struck material, incidence and arrow response. An after-action report and the six recent battles distinguish arrows released, shafts that connected, body strikes and enemy shield stops. The opening fit and the run totals remain separate when swapping weapons during combat.
+
 ### Directional joint reactions
 A strike sends a visible response through the near shoulder, elbow and hand. A shoulder charge or knockback into masonry does the same without dealing extra contact damage. Bare backing gives more than plated metal. Heavy foes recover more slowly. Constrained weapon grips, sighted arrows, raised guards, grounded staves and death poses keep their respective contacts. Wolves brace one leg and lower their ears. Spiders compress successive supports. An owl folds the near wing and its outer primaries trail the wrist.
 

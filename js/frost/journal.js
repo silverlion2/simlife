@@ -223,7 +223,48 @@ const FrostJournal = (() => {
     );
   }
 
+  // One receipt per expedition. Only the opening fit is comparable to
+  // the other twelve slots. All shafts count even after a weapon swap.
+  const newArrows = () => ({ shots: 0, connected: 0, bodies: 0, stopped: 0, multi: 0, best: 0 });
+  function endpoints(q) {
+    return [q.shots, q.connected, q.bodies, q.stopped, q.multi, q.best];
+  }
+  function validArrows(r) {
+    const row = r.arrows;
+    if (!size(row, 7) || !row.every((n) => num(n))) return false;
+    const [head, shots, connected, bodies, stopped, multi, best] = row;
+    const total = bodies + stopped;
+    if (
+      !gear.fletching.valid(head) ||
+      (r.grip !== 3 && (head || !shots)) ||
+      !num(total) ||
+      bodies > r.hits ||
+      stopped > connected ||
+      connected > shots ||
+      multi > connected ||
+      best > 5
+    )
+      return false;
+    if (!connected) return !total && !best;
+    if (!multi) return best === 1 && total === connected;
+    // All but 'multi' shots end on first contact. At least one of
+    // the multi-hit shafts attained the claimed record.
+    const extra = total - connected;
+    return best >= 2 && extra >= multi + best - 2 && extra <= multi * (best - 1);
+  }
+  function arrowStats(q) {
+    if (!q) return [];
+    const [shots, connected, bodies, stopped, multi, best] = Array.isArray(q) ? q.slice(1) : endpoints(q);
+    if (!shots) return [];
+    return [
+      ["命中箭 / 离弦", connected + " / " + shots],
+      ["中身 / 遭盾截停", bodies + " / " + stopped],
+      ["一箭多敌", multi + " 支"],
+      ["单箭最多", best + " 个目标"],
+    ];
+  }
   const begin = () => ({
+    arrows: newArrows(),
     guard: newGuard(),
     delta: 500,
     next: 0,
@@ -275,6 +316,7 @@ const FrostJournal = (() => {
       ...(g.pet ? { pact: [g.pet.id, g.pet.rank, Number(g.pet.auto)] } : {}),
       crest: g.s.tide.crest ? 1 + g.s.tide.style : 0,
       grip: grip(g),
+      ...(grip(g) === 3 ? { arrows: [a.head ?? 0] } : {}),
       ...(a.edging ? { edging: [a.edging, 0] } : {}),
       band: g.s.equip[0].imprint?.weight ?? 5,
       attack: positive(a.attack),
@@ -350,6 +392,7 @@ const FrostJournal = (() => {
     const id = gear.lining.worn(g);
     // Arm changes mid-run can introduce a fitting even if the opening
     // shield was bare. Count all contacts but retain the opening cut.
+    if (r.arrows || b.arrows.shots) r.arrows = [r.arrows?.[0] ?? 0, ...endpoints(b.arrows)];
     if (r.edging || t.rimHits) r.edging = [r.edging?.[0] ?? 0, positive(t.rimHits)];
     if (id) Object.assign(r, { padding: [id, positive(t.cushioned)] });
     for (const name of counters) r[name] = positive(t[name]);
@@ -371,9 +414,11 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall"].filter((key) => r[key] !== undefined).length ||
+          ["padding", "edging", "guard", "pact", "wall", "arrows"].filter((key) => r[key] !== undefined)
+            .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
+      (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
       (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
       (r.edging !== undefined &&
         (!size(r.edging, 2) ||
@@ -450,6 +495,7 @@ const FrostJournal = (() => {
     limit,
     capacity,
     equipment,
+    arrowStats,
     pointLimit,
     deflect,
     readPoint,

@@ -72,6 +72,7 @@ const FrostCrates = (() => {
       face: side ? (sign * Math.PI) / 2 : sign > 0 ? 0 : Math.PI,
       yaw,
       arm,
+      ...(arm === 3 && hit.head != null ? { head: hit.head } : {}),
       body,
       n,
       heavy: hit.heavy,

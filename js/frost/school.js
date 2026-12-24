@@ -1188,6 +1188,11 @@ const FrostSchool = (() => {
     } else if (g.kinetics.clashes + g.kinetics.walls) {
       pairs.push(["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls]);
     }
+    const arrows = g.trace.arrows;
+    if ((g.practice.mode === 0 || g.practice.mode === 1) && arrows.shots) {
+      pairs.push(["命中箭 / 离弦", arrows.connected + " / " + arrows.shots]);
+      if (g.practice.mode === 1) pairs.push(["一箭多敌 / 最多", arrows.multi + " / " + arrows.best]);
+    }
     if (g.tally.cushioned) pairs.push(["护衬缓冲", g.tally.cushioned]);
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     if (wolf) wolfScore(g, drill, pairs);

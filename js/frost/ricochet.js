@@ -38,7 +38,7 @@ const FrostRicochet = (() => {
     return { ratio, angle, dot, energy: ratio * ratio };
   }
   function skip(g, o, block, at, rest, time) {
-    if (o.id !== 3 || o.after || rest < 0.197) return false;
+    if (o.id !== 3 || o.head === 3 || o.after || rest < 0.197) return false;
     const next = reflect(block, o.yaw);
     if (!next) return false;
     const { ratio, angle, dot, energy } = next;
@@ -73,7 +73,7 @@ const FrostRicochet = (() => {
     const p = P.obstacle(g, h, end, margin);
     if (!p) return { end };
     const at = { x: h.x + dx * p.at, z: h.z + dz * p.at };
-    const next = reflect(p, yaw);
+    const next = g.attributes?.head === 3 ? null : reflect(p, yaw);
     if (!next) return { end: at };
     const { angle, energy, ratio } = next;
     const left = (range - p.at) * ratio;

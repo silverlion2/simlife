@@ -550,6 +550,7 @@ const FrostPhysics = (() => {
     cut = /** @type {any} */ (null),
     momentum = sqrt(cut?.inertia ?? 1),
     elevation = /** @type {number|null} */ (null),
+    head = /** @type {number|null} */ (null),
   ) {
     if (!block) return;
     const y = min(elevation ?? (heavy ? 1.477 : arm === 3 ? 0.974 : 1.182), block.height - 0.113);
@@ -577,6 +578,7 @@ const FrostPhysics = (() => {
       y,
       z: block.z,
       material,
+      head,
       yaw: cut?.sign || 1,
       defender,
       point,

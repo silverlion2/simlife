@@ -963,8 +963,9 @@ const FrostView = (() => {
         turret = Number.isInteger(blueprint?.battery);
       const deep = foe?.deep,
         resident = foe?.hollow;
-      const subject =
-        resident != null
+      const subject = blueprint?.arrowBench
+        ? Art.arrowBench(blueprint.arrowBench)
+        : resident != null
           ? Art.hollow(resident, true, foe.elite)
           : deep != null
             ? deep < 2

@@ -169,38 +169,54 @@ FrostFX.surface = (() => {
     const coating = tag === 1240 ? "锁环" : tag === 1380 ? "珐琅" : tag === 1120 ? "錾纹钢" : null;
     return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
   }
-  function arrow(section = 0) {
+  // In recovery local +Y points toward the feathers. A snapped shaft
+  // shares the full shaft's pivot, so both sections begin in contact.
+  function arrow(section = 0, id = 0) {
     const f = new Form(),
-      shaft = alloy(0x915023),
+      shaft = alloy(0x94542b),
       collar = alloy(0xe6c281);
-    // Keep the same local pivot on both sides of a snapped shaft.
-    if (section === 0) f.rod(shaft, 0, 0.336, 0, 0.026, 0.93, 0.026);
-    else {
-      const front = section === 1;
-      f.rod(shaft, 0, front ? 0.145 : 0.551, 0, 0.026, front ? 0.298 : 0.493, 0.026);
-      f.tip(0xf1c486, 0, 0.298, 0, 0.023, 0.087, 0.019, front ? 0 : pi, 0, 0.057);
-    }
-    if (section !== 2) f.tip(alloy(0x828990), 0, -0.037, 0, 0.077, 0.109, 0.043, pi);
+    const dyed = alloy(FrostFletching.styles[id].color);
+    const lo = section === 2 ? 0.372 : 0.006,
+      hi = section === 1 ? 0.372 : 1.012;
+    f.rod(shaft, 0, (lo + hi) / 2, 0, 0.026, hi - lo, 0.026);
+    if (section) f.tip(0xf1c486, 0, 0.372, 0, 0.023, 0.088, 0.021, section === 1 ? 0 : pi, 0, 0.104);
+    if (section !== 2) Art.arrowhead(f, id, 0.198, true);
     if (section !== 1)
-      for (const d of [-1, 1]) {
-        f.box(0x942719, d * 0.029, 0.708, 0, 0.059, 0.183, 0.018, 0, 0.247, d * 0.171);
-        f.box(0xe9dac4, 0, 0.692, d * 0.028, 0.011, 0.189, 0.059, -d * 0.21);
+      for (let i = 0; i < 3; i++) {
+        const x = Math.sin((i * 2 * pi) / 3),
+          z = Math.cos((i * 2 * pi) / 3);
+        const path = [
+          [0.011, 0.796],
+          [0.054, 0.731],
+          [0.054, 0.859],
+          [0.013, 0.989],
+        ].map(([r, y]) => [r * x, y, r * z]);
+        f.face(dyed, path);
+        f.face(collar, path.slice().reverse());
+        f.beam(collar, path[0], path[1], 0.007);
+        f.beam(collar, path[2], path[3], 0.007);
       }
-    for (const y of [0.063, 0.572, 0.811]) {
-      if ((section === 1 && y > 0.3) || (section === 2 && y < 0.3)) continue;
-      f.rod(collar, 0, y, 0, 0.036, 0.035, 0.036);
+    for (const y of [0.073, 0.713, 0.998]) {
+      if ((section === 1 && y > 0.36) || (section === 2 && y < 0.36)) continue;
+      f.rod(y === 0.073 ? dyed : collar, 0, y, 0, 0.036, 0.029, 0.036);
     }
-    return f.bake();
+    const result = f.bake();
+    result.userData.headType = id;
+    result.userData.segment = section;
+    return result;
   }
   // Resolve an oblique arrow in the struck facet's frame. Energy in
   // the normal component follows the material restitution. Keep the
   // reflected shaft cosmetic so it can never deliver a second hit.
   function ricochet(view, p, q, spot) {
     const cap = view.quality === "fast" ? 3 : 7;
-    if (view.fx.filter((f) => f.o.userData.shaft).length >= cap) return;
-    const body = arrow();
+    let count = view.fx.filter((f) => f.o.userData.shaft).length;
+    if (count >= cap) return;
     const [bounce, , friction] = FrostPhysics.surfaces[q.material];
-    const travel = V().set(sin(p.angle), -0.124, cos(p.angle)).normalize();
+    const angle = p.shieldFace ? p.angle : q.normal;
+    const travel = V()
+      .set(sin(angle), -(p.entry?.slope ?? 0.124), cos(angle))
+      .normalize();
     const n = spot.surface.clone();
     const front = V().set(-sin(q.normal), 0, -cos(q.normal));
     if (n.dot(front) < 0) n.negate();
@@ -217,26 +233,38 @@ FrostFX.surface = (() => {
     if (gap < 0.18) velocity.addScaledVector(front, 0.18 - gap);
     const scale = 9.681 + 0.867 * q.speed;
     velocity.multiplyScalar(scale);
-    body.quaternion.setFromUnitVectors(at.set(0, 1, 0), travel.negate());
-    body.position.copy(spot.world).addScaledVector(travel, 0.143);
-    body.userData.shaft = true;
+    const split = p.tip?.result === "split";
+    const stunned = p.tip?.result === "rebound";
     const sign = velocity.x * front.z - velocity.z * front.x < 0 ? -1 : 1;
-    return FrostFX.loose.throwPiece(view, body, p.e, {
-      angle: Math.atan2(velocity.x, velocity.z),
-      speed: min(7.95, Math.hypot(velocity.x, velocity.z)),
-      spin: sign * (7.89 + min(5.627, abs(velocity.y))),
-      lift: min(2.893, max(-2.934, velocity.y)),
-      side: sign,
-      material: "wood",
-    });
+    const near = Math.atan2(velocity.x, velocity.z);
+    travel.negate();
+    for (const section of split ? [1, 2] : [0]) {
+      if (++count > cap) break;
+      const body = arrow(section, p.tip?.id ?? 0);
+      body.quaternion.setFromUnitVectors(at.set(0, 1, 0), travel);
+      body.position.copy(spot.world).addScaledVector(travel, 0.204);
+      body.userData.shaft = true;
+      const stub = section === 1;
+      const turn = section === 2 ? -sign : sign;
+      FrostFX.loose.throwPiece(view, body, p.e ?? p, {
+        angle: near + (split ? turn * 0.421 : 0),
+        speed: min(7.95, Math.hypot(velocity.x, velocity.z)) * (stub ? 0.428 : stunned ? 0.596 : 1),
+        spin: turn * (stub ? 16.93 : stunned ? 6.78 : 7.89 + min(5.627, abs(velocity.y))),
+        lift: stub ? 0.286 : stunned ? 0.824 : split ? 1.267 : min(2.893, max(-2.934, velocity.y)),
+        side: turn,
+        material: stub || stunned ? "plate" : "wood",
+      });
+    }
   }
   // Metal and wood retain the impression for the life of the suit.
   // The shaft itself is temporary, pinned to the joint of the hit.
   function attach(view, p, q, actor, spot) {
     const fast = view.quality === "fast";
     FrostFX.wear.apply(actor, spot, p, q, fast);
-    if (q.arm !== 3 || p.part != null) return;
-    if (p.shieldFace && q.material !== "wood") return ricochet(view, p, q, spot);
+    if (q.arm !== 3 || p.tip?.result === "exit") return;
+    if (p.tip ? p.tip.result !== "pin" : p.shieldFace && q.material !== "wood")
+      return ricochet(view, p, q, spot);
+    if (p.head === 3) return;
     let count = 0,
       total = 0;
     for (const f of view.fx) {
@@ -245,11 +273,20 @@ FrostFX.surface = (() => {
       total++;
     }
     if (total >= (fast ? 6 : 17) || count >= (fast ? 2 : 4)) return;
-    const body = arrow();
+    const body = new T.Group();
+    const shaft = arrow(0, p.tip?.id ?? p.head ?? 0);
+    body.add(shaft);
     const { joint, local } = spot;
     const pinned = new T.Group();
     pinned.userData.fixedTo = actor;
     if (p.shieldFace) pinned.userData.shieldJoint = joint;
+    else if (actor.userData.plates)
+      for (const plate of actor.userData.plates.values()) {
+        if (plate.node === joint) {
+          pinned.userData.plateJoint = joint;
+          break;
+        }
+      }
     pinned.matrixAutoUpdate = false;
     pinned.add(body);
     const life = 2.713;
@@ -258,9 +295,13 @@ FrostFX.surface = (() => {
     joint.getWorldQuaternion(rotation);
     const angle = p.shieldFace ? p.angle + count * 0.124 : q.normal;
     side
-      .set(-sin(angle), -0.021 + count * 0.038, -cos(angle))
+      .set(-sin(angle), p.entry?.slope ?? -0.021 + count * 0.038, -cos(angle))
       .applyQuaternion(rotation.invert())
       .normalize();
+    const depth = p.tip?.depth ?? 0.149;
+    // Anchor at the surface. A vibrating tail cannot pull its
+    // insertion point out of the joint, even as it fades.
+    shaft.position.y = 0.198 - depth;
     resting.setFromUnitVectors(at.set(0, 1, 0), side);
     function update(t) {
       pinned.visible = !!actor.parent && actor.visible;
@@ -271,7 +312,7 @@ FrostFX.surface = (() => {
       const size = min(1, (1 - t) * 5.16);
       body.scale.setScalar(size);
       body.quaternion.copy(resting);
-      body.rotateX(sin(61 * time) * exp(-12.1 * time) * 0.29);
+      body.rotateX(sin((50 + 79 * depth) * time) * exp(-(8 + 27 * depth) * time) * (0.308 - 0.88 * depth));
     }
     view.timed(pinned, life, update);
     update(0);
@@ -480,7 +521,15 @@ FrostFX.surface = (() => {
       (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume && !p.heat && !p.round)
     )
       return q;
-    const joint = p.gap || p.fang || p.pincer || p.round ? null : Art.plates.position(view, p);
+    // A centre strike can release a shoulder clasp without ever
+    // touching that shoulder. Only transfer arrows on the struck face.
+    const part =
+      p.entry && p.part != null && p.part === p.local ? actor.userData.plates?.get(p.part)?.node : null;
+    const struck = part?.visible ? data?.parts.filter((a) => a.joint === part) : null;
+    const joint =
+      p.gap || p.fang || p.pincer || p.round || (p.entry && !struck?.length)
+        ? null
+        : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
     const dressed =
       p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave || p.plume || p.round);
@@ -503,24 +552,32 @@ FrostFX.surface = (() => {
             actor,
             p.round
               ? { ...aim, exact: true, pad: 1.22, normal: p.round.angle }
-              : p.fang || p.pincer
-                ? { ...aim, exact: true, pad: 0.68, normal: (p.fang || p.pincer).angle }
-                : p.plume?.ally
-                  ? {
-                      ...aim,
-                      exact: true,
-                      pad: 0.97,
-                      normal: p.plume.angle,
-                      down: -p.plume.vy / Math.hypot(p.plume.vx, p.plume.vy, p.plume.vz),
-                    }
-                  : p.plume
-                    ? { ...aim, exact: true, pad: 0.97 }
-                    : approach(view.game, p, aim),
-            null,
+              : p.entry
+                ? {
+                    ...aim,
+                    exact: true,
+                    down: (p.entry.slope ?? 0) / Math.hypot(1, p.entry.slope ?? 0),
+                    pad: 0.71,
+                  }
+                : p.fang || p.pincer
+                  ? { ...aim, exact: true, pad: 0.68, normal: (p.fang || p.pincer).angle }
+                  : p.plume?.ally
+                    ? {
+                        ...aim,
+                        exact: true,
+                        pad: 0.97,
+                        normal: p.plume.angle,
+                        down: -p.plume.vy / Math.hypot(p.plume.vx, p.plume.vy, p.plume.vz),
+                      }
+                    : p.plume
+                      ? { ...aim, exact: true, pad: 0.97 }
+                      : approach(view.game, p, aim),
+            struck?.length ? struck : null,
             true,
             // The pin can already have failed in simulation. The armour is
             // still attached on this frame, so hit its visible face first.
-            p.plume?.ally ||
+            !!p.entry ||
+              p.plume?.ally ||
               (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
               pole ||
               paired ||
@@ -855,6 +912,28 @@ FrostFX.surface = (() => {
     hilt.scale.setScalar(0.0001);
     return piece;
   }
+  // Reparent shafts before the combined mesh is scanned. Their tips
+  // and nocks then participate in tumble, rebound and settling. A
+  // neighbouring clasp or dangling cape must never drag one along.
+  function transfer(view, actor, prop, plate = null) {
+    prop.updateMatrixWorld(true);
+    inv.copy(prop.matrixWorld).invert();
+    for (let i = view.fx.length - 1; i >= 0; i--) {
+      const pin = view.fx[i].o;
+      const data = pin.userData;
+      if (data.fixedTo !== actor) continue;
+      const joint = plate ? data.plateJoint : data.shieldJoint;
+      if (!joint || (plate && joint !== plate)) continue;
+      joint.updateWorldMatrix(true, false);
+      pin.matrix.multiplyMatrices(inv, joint.matrixWorld);
+      pin.matrixWorldNeedsUpdate = true;
+      delete data.fixedTo;
+      delete data.shieldJoint;
+      delete data.plateJoint;
+      prop.add(pin);
+      view.fx.splice(i, 1);
+    }
+  }
   function shield(view, p) {
     const actor = view.units.get(p.e);
     const q = p.point;
@@ -873,22 +952,7 @@ FrostFX.surface = (() => {
     if (p.broken) {
       const prop = weapon(actor, guardPlate);
       if (prop) {
-        // Relocate the real shafts before the arm disappears. Keep the
-        // rigid whole through the loose-body scan, including the extra
-        // lever arm of a protruding arrow during the first bounce.
-        prop.updateMatrixWorld(true);
-        inv.copy(prop.matrixWorld).invert();
-        for (let i = view.fx.length - 1; i >= 0; i--) {
-          const pin = view.fx[i].o;
-          const data = pin.userData;
-          if (data.fixedTo !== actor || !data.shieldJoint) continue;
-          pin.matrix.multiplyMatrices(inv, data.shieldJoint.matrixWorld);
-          pin.matrixWorldNeedsUpdate = true;
-          delete data.fixedTo;
-          delete data.shieldJoint;
-          prop.add(pin);
-          view.fx.splice(i, 1);
-        }
+        transfer(view, actor, prop);
         const side = p.side > 0.09 ? -1 : p.side < -0.09 ? 1 : p.yaw;
         prop.userData.buckler = true;
         FrostFX.loose.throwPiece(view, prop, p.e, {
@@ -926,6 +990,7 @@ FrostFX.surface = (() => {
     visitors,
     fangMarks,
     arrow,
+    transfer,
     fixture,
     windup,
     resolve,

@@ -2126,7 +2126,7 @@
         if (screen !== "bag" || !s.equip[n]) return;
         wardrobe.slot = n;
         if (
-          (n !== 0 && wardrobe.recipe === 3) ||
+          (n !== 0 && (wardrobe.recipe === 3 || wardrobe.recipe === 7)) ||
           (n !== 3 && wardrobe.recipe === 4) ||
           (n !== 1 && wardrobe.recipe === 5) ||
           (n !== 9 && wardrobe.recipe === 6)
@@ -2179,6 +2179,35 @@
         wardrobe.style = null;
         break;
       }
+      case "headAngle":
+      case "headFace":
+      case "headShot":
+        if (
+          screen !== "bag" ||
+          tab !== 3 ||
+          wardrobe.recipe !== 7 ||
+          !Number.isInteger(n) ||
+          n < 0 ||
+          n > (cmd === "headFace" ? 4 : 2)
+        )
+          return;
+        wardrobe[cmd] = n;
+        break;
+      case "headFire":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 7) return;
+        if (!wardrobe.focus) {
+          wardrobe.focus = true;
+          display();
+        }
+        view.inspection?.replay((u) => ({ shot: u }), 1.52);
+        return;
+      case "fitBow":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 7 || !game.town || wardrobe.slot !== 0)
+          return;
+        if (!A.refit(game, 0, 3, A.profile(s.equip[0]).dye)) return;
+        view.dress();
+        say("已换成长弓 · 箭镞可试装");
+        break;
       case "rimTest":
         if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 6 || !Number.isInteger(n) || n < 0 || n > 4)
           return;
@@ -2225,13 +2254,13 @@
         wardrobe.floor = n;
         break;
       case "recipe":
-        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 6) return;
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 7) return;
         if (n === 6) {
           wardrobe.slot = 9;
           wardrobe.rimAim = null;
         }
         if (n === 5) wardrobe.slot = 1;
-        if (n === 3) wardrobe.slot = 0;
+        if (n === 3 || n === 7) wardrobe.slot = 0;
         if (n === 4) {
           wardrobe.slot = 3;
           wardrobe.underside = false;
@@ -2255,6 +2284,17 @@
         say("锻造完成　·　" + gearName(s.bag[selected]));
         chime();
         break;
+      case "head":
+        if (
+          screen !== "bag" ||
+          tab !== 3 ||
+          wardrobe.slot !== 0 ||
+          wardrobe.recipe !== 7 ||
+          !A.fletching.valid(n)
+        )
+          return;
+        wardrobe.operation = { act: "head", n };
+        break;
       case "edging":
       case "lining":
       case "sole":
@@ -2270,6 +2310,7 @@
           (!game.town && cmd !== "weight" && cmd !== "sole" && cmd !== "lining" && cmd !== "edging")
         )
           return;
+        if (wardrobe.recipe === 7) return;
         if ((cmd === "edging") !== (wardrobe.recipe === 6)) return;
         if ((cmd === "lining") !== (wardrobe.recipe === 5)) return;
         if ((cmd === "sole") !== (wardrobe.recipe === 4)) return;
@@ -2710,6 +2751,7 @@
       "sole",
       "lining",
       "edging",
+      "head",
       "recipe",
       "bore",
     ].includes(cmd)

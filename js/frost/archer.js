@@ -1,4 +1,168 @@
 "use strict";
+// The point sits at z=0 locally, and the socket extends back along -Z.
+// In the recovery frame -Y is forward. The nock, socket and front edge
+// remain at the same station in the quiver, flight and impact models.
+Art.arrowhead = (f, id, tip = 0, fallen = false) => {
+  const { pi, tau, alloy } = Art;
+  const point = (x, y, z) => (fallen ? [x, -tip - z, y] : [x, y, z + tip]);
+  const turn = (paint, dims, n = 12) => f.turn(paint, ...point(0, 0, 0), dims, 1, n, fallen ? pi : pi / 2);
+  const metal = alloy(0x616f85),
+    edge = alloy(0xdbe5f3),
+    black = alloy(0x273850),
+    gold = alloy(0xe6b461);
+  const accent = alloy(FrostFletching.styles[id].color);
+  turn(
+    black,
+    [
+      [-0.241, 0],
+      [-0.24, 0.019],
+      [-0.173, 0.023],
+      [-0.146, 0.016],
+      [-0.1, 0.014],
+    ],
+    9,
+  );
+  for (const d of [-0.237, -0.201, -0.172])
+    turn(
+      d === -0.201 ? accent : gold,
+      [
+        [d - 0.004, 0.018],
+        [d, 0.024],
+        [d + 0.009, 0.024],
+        [d + 0.012, 0.019],
+      ],
+      10,
+    );
+  const bar = (paint, a, b, r) => f.beam(paint, point(...a), point(...b), r, r);
+  if (id === 3) {
+    // Eight raised ribs and a broad striking cap, with a recessed centre.
+    turn(
+      accent,
+      [
+        [-0.169, 0.016],
+        [-0.124, 0.034],
+        [-0.117, 0.046],
+        [-0.079, 0.064],
+        [-0.041, 0.068],
+        [-0.023, 0.063],
+      ],
+      16,
+    );
+    turn(
+      black,
+      [
+        [-0.047, 0.067],
+        [-0.042, 0.071],
+        [-0.029, 0.071],
+        [-0.026, 0.063],
+      ],
+      16,
+    );
+    turn(
+      gold,
+      [
+        [-0.026, 0.062],
+        [-0.019, 0.067],
+        [-0.009, 0.067],
+        [-0.003, 0.058],
+        [0, 0.049],
+        [0, 0.038],
+        [-0.008, 0.035],
+        [-0.008, 0],
+      ],
+      16,
+    );
+    for (let i = 0; i < 8; i++) {
+      const t = (tau * i) / 8,
+        x = Math.cos(t),
+        y = Math.sin(t);
+      bar(gold, [x * 0.039, y * 0.039, -0.122], [x * 0.068, y * 0.068, -0.047], 0.009);
+    }
+    return;
+  }
+  if (id === 4) {
+    turn(
+      black,
+      [
+        [-0.188, 0.023],
+        [-0.111, 0.024],
+        [-0.04, 0.008],
+        [0, 0],
+      ],
+      6,
+    );
+    for (let i = 0; i < 3; i++) {
+      const a = (tau * i) / 3;
+      bar(edge, [0.022 * Math.cos(a), 0.022 * Math.sin(a), -0.163], [0, 0, -0.003], 0.006);
+      bar(
+        accent,
+        [0.032 * Math.cos(a), 0.032 * Math.sin(a), -0.182],
+        [0.017 * Math.cos(a), 0.017 * Math.sin(a), -0.101],
+        0.008,
+      );
+    }
+    return;
+  }
+  if (id === 1) {
+    // Square-section bodkin. Flat facet normals keep the ridges legible.
+    for (let i = 0; i < 4; i++) {
+      const a = pi * i * 0.5;
+      const station = (t, r, z) => [Math.sin(t) * r, Math.cos(t) * r, z];
+      const p = station(a, 0.043, -0.147),
+        q = station(a + pi * 0.5, 0.043, -0.147);
+      const b = station(a, 0.022, -0.175),
+        c = station(a + pi * 0.5, 0.022, -0.175);
+      f.face(i % 2 ? metal : edge, [point(...q), point(...p), point(0, 0, 0)]);
+      f.face(black, [point(...p), point(...q), point(...c), point(...b)]);
+      bar(accent, b, p, 0.005);
+      bar(edge, p, [0, 0, -0.004], 0.003);
+      const flute = (t, k) =>
+        station(a + (t * pi) / 2, (0.043 * k * 0.707) / Math.cos(pi * 0.5 * (t - 0.5)) + 0.0015, -0.147 * k);
+      for (const side of [0.181, 0.817]) bar(gold, flute(side, 0.93), flute(0.5, 0.29), 0.0025);
+      for (const t of [0.88, 0.749, 0.616]) bar(black, flute(0.38, t), flute(0.62, t), 0.0034);
+    }
+    return;
+  }
+  const wing = id === 2;
+  // Bilateral cuts. Each edge has an unpainted bevel and four triangular
+  // faces between the central spine and the sharpened shoulders.
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      const base = point(0, 0, 0),
+        side = point(x * (wing ? 0.097 : 0.058), 0, wing ? -0.208 : -0.154);
+      const ridge = point(0, y * 0.023, -0.126),
+        heel = point(0, 0, -0.189);
+      const lip = point(x * (wing ? 0.073 : 0.042), y * 0.007, wing ? -0.169 : -0.137);
+      const face = (paint, a, b, c) => f.face(paint, x * y > 0 ? [a, b, c] : [c, b, a]);
+      face(wing ? Art.chased(0xa4492e) : metal, base, lip, ridge);
+      face(edge, base, side, lip);
+      face(black, ridge, lip, heel);
+      face(metal, heel, lip, side);
+      // An etched fuller follows the two planes without projecting
+      // beyond the cutting edge. Interpolate on the actual metal facets.
+      const path = (w, r, pad = 0.001) =>
+        point(
+          x * (wing ? 0.073 : 0.042) * w,
+          y * (0.007 * w + 0.023 * r + pad),
+          (wing ? -0.169 : -0.137) * w - 0.126 * r,
+        );
+      const trace = (a, b, tone, size = 0.0021) => f.beam(tone, path(...a), path(...b), size);
+      trace([0.03, 0.83], [0.03, 0.305], gold, 0.0028);
+      trace([0.03, 0.83], [0.364, 0.568], gold);
+      trace([0.364, 0.568], [0.713, 0.103], black, 0.004);
+      trace([0.713, 0.103], [0.332, 0.129], gold);
+      trace([0.742, 0.171], [0.242, 0.374], edge);
+      if (wing) {
+        trace([0.1, 0.446], [0.226, 0.346], gold);
+        trace([0.226, 0.346], [0.105, 0.13], edge);
+        trace([0.2, 0.704], [0.148, 0.471], black, 0.0036);
+        const p = path(0.187, 0.517, 0.003);
+        f.rock(gold, ...p, 0.018, 0.013, 0.018);
+        f.rock(black, ...path(0.187, 0.517, 0.008), 0.012, 0.01, 0.012);
+      }
+    }
+  for (const i of [-1, 1]) bar(gold, [0, i * 0.02, -0.138], [0, i * 0.006, -0.031], 0.005);
+};
 // The bow and the armillary staff are fitted from the same metal, lacquer,
 // stones and smithing options as a blade. Shapes are in local hand space.
 Art.longarms = (() => {
@@ -32,30 +196,10 @@ Art.longarms = (() => {
   // quiver. The two faces on each vane have different flashes as it turns.
   function arrow(f, p, shaft = true) {
     if (shaft) {
-      f.rod(0x956449, 0, 0, 0.531, 0.026, 1.088, 0.026, pi / 2);
-      f.rod(p.edge, 0, 0, 0.979, 0.043, 0.091, 0.043, pi / 2);
-      f.tip(p.steel, 0, 0, 1.084, 0.099, 0.239, 0.09, pi / 2);
-      for (const d of both) {
-        f.sweep(
-          ivory,
-          [
-            [0, 0, 1.201, 0.002],
-            [d * 0.059, 0, 1.021, 0.015],
-            [d * 0.069, 0, 0.997, 0.001],
-          ],
-          4,
-        );
-        f.sweep(
-          lit(p.gem),
-          [
-            [0, d * 0.02, 0.997, 0.009],
-            [0, d * 0.024, 1.064, 0.01],
-            [0, 0, 1.21, 0.001],
-          ],
-          4,
-        );
-      }
+      f.rod(0x956449, 0, 0, 0.505, 0.026, 1.01, 0.026, pi / 2);
+      Art.arrowhead(f, p.headType ?? 0, 1.21);
     }
+    const vane = p.headType ? alloy(FrostFletching.styles[p.headType].color) : p.panel;
     f.rod(p.edge, 0, 0, 0.041, 0.036, 0.112, 0.036, pi / 2);
     f.rod(p.panel, 0, 0, 0.184, 0.035, 0.173, 0.035, pi / 2);
     for (let i = 0; i < 3; i++) {
@@ -67,7 +211,7 @@ Art.longarms = (() => {
         [0.054, 0.139],
         [0.013, 0.267],
       ].map(([r, z]) => [r * x, r * y, z]);
-      f.face(p.panel, path);
+      f.face(vane, path);
       f.face(p.steel, path.slice().reverse());
       f.beam(p.edge, path[1], path[2], 0.009);
       f.beam(ivory, path[2], path[3], 0.009);

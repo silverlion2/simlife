@@ -3,6 +3,8 @@
 // and stones. All derived effects are rebuilt from the worn items. The same
 // functions power combat, inspection, item comparison and the smith's quotes.
 const FrostArsenal = (() => {
+  const enemyArmor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
+  const fletching = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
   const edging = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const lining = typeof module !== "undefined" ? require("./lining") : FrostLining;
   const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
@@ -404,6 +406,7 @@ const FrostArsenal = (() => {
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
       (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
+      (m.head === undefined || (g.slot === 0 && m.forged === true && fletching.valid(m.head))) &&
       (m.edging === undefined || (g.slot === 9 && m.forged === true && edging.valid(m.edging))) &&
       (m.lining === undefined || (g.slot === 1 && m.forged === true && lining.valid(m.lining))) &&
       (m.sole === undefined || (g.slot === 3 && m.forged === true && traction.valid(m.sole))) &&
@@ -615,6 +618,7 @@ const FrostArsenal = (() => {
       counts,
       active,
       weapon,
+      head: fletching.read(equipment[0].imprint),
       edging: equipment[9]?.imprint?.edging ?? 0,
       lining: equipment[1]?.imprint?.lining ?? 0,
       sole: equipment[3]?.imprint?.sole ?? 0,
@@ -655,6 +659,15 @@ const FrostArsenal = (() => {
     next.stones = next.stones.slice();
     next.mods = next.mods.slice();
     switch (act) {
+      case "head": {
+        const current = next.head ?? 0;
+        if (slot !== 0 || next.skin !== 3 || !fletching.valid(n) || current === n) return null;
+        if (next.head === undefined) cost = fletching.cost.slice();
+        summary = fletching.styles[current].name + " → " + fletching.styles[n].name;
+        next.head = n;
+        next.forged = true;
+        break;
+      }
       case "edging": {
         const current = next.edging ?? 0;
         if (slot !== 9 || !edging.valid(n) || current === n) return null;
@@ -897,8 +910,11 @@ const FrostArsenal = (() => {
     const staff = stat.weapon.name === weapons[4].name,
       bow = stat.weapon.name === weapons[3].name;
     const distribution = typeof level !== "number" && level.spread ? (staff || bow ? 0.822 : 0.9) : 1;
+    const headFactor =
+      bow && stat.head ? fletching.resolve(stat.head, enemyArmor.standard(zone, kind), 1).harm : 1;
     const n =
       stat.attack *
+      headFactor *
       distribution *
       (typeof level === "number" ? 1 + level * 0.16 : level.multiplier) *
       factor(stat, zone, e, staff ? 3 : 0, staff ? "spark" : bow ? "arrow" : "blade");
@@ -949,6 +965,10 @@ const FrostArsenal = (() => {
     diff("战技冷却", base.cooldown, next.cooldown, 100, "%", 1, true);
     diff("疾步冷却", base.evasion, next.evasion, 100, "%", 1, true);
     diff("移速", base.speed, next.speed, 1, "", 2);
+    if (base.head !== next.head) {
+      effect("箭镞 · " + fletching.styles[base.head].name, false, true);
+      effect("箭镞 · " + fletching.styles[next.head].name, true, false);
+    }
     if (base.edging !== next.edging) {
       effect("盾缘 · " + edging.patterns[base.edging ?? 0].name, false, true);
       effect("盾缘 · " + edging.patterns[next.edging ?? 0].name, true, false);
@@ -1002,6 +1022,7 @@ const FrostArsenal = (() => {
     pressure,
     ordinary,
     stations,
+    fletching,
     edging,
     lining,
     traction,

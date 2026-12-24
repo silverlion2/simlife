@@ -480,6 +480,14 @@ const FrostRewind = (() => {
               : hit.source === "groundStrike"
                 ? "砸地"
                 : guardLabel(view, hit, q),
+      tip: hit.tip
+        ? FrostFletching.styles[hit.tip.id].name +
+          " · " +
+          FrostFletching.labels[hit.tip.result] +
+          " " +
+          hit.tip.angle +
+          "°"
+        : null,
       gap: hit.gap,
       leverage: hit.leverage,
       pommel: hit.pommel,
@@ -507,8 +515,8 @@ const FrostRewind = (() => {
     };
     // Keep the individual targets of a fan or a pulse. Only the
     // descriptions are separate, the pose and particles stay shared.
-    if (FrostPartners.contact(hit.source)) {
-      e.ally = true;
+    if (hit.tip || FrostPartners.contact(hit.source)) {
+      e.ally = !hit.tip;
       e.total = value;
       const events = (view.rewindBeasts ??= []);
       if (events.length < 24) events.push(e);

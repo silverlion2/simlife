@@ -68,14 +68,14 @@ FrostFX.bank = (() => {
     const cap = v.quality === "fast" ? 6 : 14;
     let count = v.fx.filter((f) => f.o.userData.shaft).length;
     const spot = FrostFX.surface.fixture(v, p);
-    const z = spot.z - 0.083 * p.nz,
-      x = spot.x - 0.083 * p.nx;
+    const z = spot.z - 0.201 * p.nz,
+      x = spot.x - 0.201 * p.nx;
     const incoming = p.angle + PI;
     const bounce = Math.atan2(sin(incoming) - p.nx * p.dot * 1.61, cos(incoming) - p.nz * p.dot * 1.61);
     const thrust = p.speed * (0.097 + p.dot * 0.034);
     for (const side of p.split ? [1, 2] : [0]) {
       if (count++ >= cap) break;
-      const shaft = FrostFX.surface.arrow(side);
+      const shaft = FrostFX.surface.arrow(side, p.head ?? 0);
       shaft.userData.shaft = true;
       shaft.position.set(x, spot.y, z);
       shaft.quaternion.setFromUnitVectors(up, new T.Vector3(sin(p.angle), 0.066, cos(p.angle)).normalize());

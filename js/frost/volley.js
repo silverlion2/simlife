@@ -70,14 +70,22 @@ FrostFX.volley = (() => {
     const core = new Form(),
       s = new Strokes();
     if (arc) {
-      core.rod(alloy(0x965622), 0, 0, -0.529, 0.044, 0.951, 0.044, pi * 0.5);
-      core.tip(lit(pearl), 0, 0, -0.031, 0.145, 0.246, 0.14, pi * 0.5);
+      core.rod(alloy(0x965622), 0, 0, -0.617, 0.026, 1.01, 0.026, pi * 0.5);
+      Art.arrowhead(core, p.head ?? 0, 0.088);
+      const tint = alloy(FrostFletching.styles[p.head ?? 0].color);
       for (let i = 0; i < 3; i++) {
         const a = (tau * i) / 3;
         const x = Math.cos(a),
           y = Math.sin(a);
-        core.beam(lit(accent), [0.094 * x, 0.094 * y, -0.143], [0, 0, 0.088], 0.035);
-        core.beam(lit(accent), [0.09 * x, 0.09 * y, -1.048], [0, 0, -0.772], 0.059);
+        const vane = [
+          [0.011, -1.156],
+          [0.055, -1.18],
+          [0.055, -1.07],
+          [0.013, -0.943],
+        ].map(([r, z]) => [r * x, r * y, z + 0.088]);
+        core.face(tint, vane);
+        core.face(tint, vane.slice().reverse());
+        core.beam(lit(accent), vane[2], vane[3], 0.01);
       }
     } else {
       core.rock(lit(pearl), 0, 0, 0, 0.327, 0.323, 0.489);
@@ -105,8 +113,9 @@ FrostFX.volley = (() => {
     const group = core.bake();
     group.add(track, halo(accent, arc ? (strong ? 1.17 : 0.572) : 1.548, arc ? 0.761 : 0.962));
     group.userData.animate = () => {
-      group.rotation.set(arc ? 0.042 : 0.017, p.yaw, p.t * (arc ? 6 : 12.8), "YXZ");
-      group.position.y = B.height(p.id, p.t);
+      const pitch = arc ? Math.atan(B.slope(p.t, p.speed)) : 0.017;
+      group.rotation.set(pitch, p.yaw, p.t * (arc ? 6 : 12.8), "YXZ");
+      group.position.y = B.height(p.id, p.t) + (arc ? 0.088 * Math.sin(pitch) : 0);
       track.scale.z = Math.min(1, Math.max(0.01, (p.speed * (p.t - (p.after?.age ?? 0))) / tail));
     };
     return group;

@@ -1713,3 +1713,35 @@
   .rim-bench .weight-label {font-size:12px;}
   .rim-bench .sole-floor b {font-size:13px;}
 }
+
+/* The fletcher compares the same five tips against one angle and surface. */
+#content .armory:has(.arrow-bench) .quick-stats {display:none}
+.arrow-bench { --gauge:1.35fr .92fr .91fr 1.1fr .9fr; }
+#content .armory .bench-tabs { gap:4px; }
+#content .armory .bench-tabs button { white-space:nowrap;padding-inline:5px; }
+#content .armory .arrow-bench .balance-readout { margin-block:8px; padding:6px 9px; }
+.arrow-bench .balance-readout b {color:var(--lit)}
+#content .arrow-bench .sole-floor { gap:5px; margin:6px 0;}
+#content .arrow-bench .sole-floor button {padding:4px 10px; white-space:nowrap}
+#content .arrow-bench .sole-floor b {font-weight:500;color:#e9cd96;min-width:2.25em;}
+.arrow-bench .sole-floor i {width:1px; height:20px; background:var(--rule);margin-inline:4px;}
+#content .arrow-bench .weight-choice {padding:5px 6px}
+#content .arrow-bench .weight-label {padding:4px 6px}
+#content .arrow-bench .weight-result {padding-block:5px}
+#content .arrow-bench .weight-help {margin-top:5px}
+#content .armory .arrow-proof {display:flex;align-items:center;justify-content:space-between;padding:6px 0;color:#c4e9dd;gap:6px;font-size:14px;}
+#content .armory .arrow-proof button {padding:5px 11px;border-color:#89cdb586;color:#b6e7d8;}
+.arrow-bench [data-effect="split"],.arrow-bench [data-effect="glance"]{color:#efad86}
+.arrow-bench [data-effect="pin"],.arrow-bench [data-effect="exit"]{color:#99dfc9}
+@media(max-height:840px),(max-width:1320px){
+  #content .armory .arrow-bench .balance-readout{margin-block:5px;padding-block:4px}
+  #content .arrow-bench .sole-floor{margin:4px 0;}
+  #content .arrow-bench .sole-floor button {padding:3px 8px; font-size:13px}
+  #content .armory .arrow-proof{padding:3px 0;font-size:13px}
+  #content .armory .arrow-proof button{padding:4px 11px;font-size:13px}
+  #content .arrow-bench .weight-choice {padding:3px 5px}
+  #content .armory .arrow-bench .weight-help {font-size:12px}
+  #content .armory .bench-tabs button {font-size:13px;padding:4px 5px}
+  #content .armory .weight-bench .bench-bar .weight-actions button{padding:4px 8px;}
+  #content .armory .weight-bench .bench-bar{gap:4px;}
+}

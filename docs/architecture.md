@@ -489,6 +489,14 @@ A firm catch consumes arm strength and saves the gate. A parry commits the origi
 
 A held guard consumes speed according to its contact and fatigue. Coast distance uses the remaining kinetic energy and the relevant deceleration. A roll, a glancing exit or a clean parry ends coupling. When space runs out the carried body can press one moving gate panel, which consumes only the remaining pressure. The immediate rebound uses that panel's contact normal and surface. Independent knockbacks sample the wood or strap at body height. The warning's trailing edge, remaining reach and arrow strip use independent transforms for rewind. No substep state enters a save.
 
+### Bow fittings and flight
+
+`FrostFletching` owns the head profiles and the incidence, backing and depth calculation. `FrostArsenal` validates the optional main-hand imprint, quotes the first installation and reads the active head. The live character sheet and the matching armour class in combat use `FrostArmor.standard`. A volley snapshots the fitted head on release. Its fan shares exclusions, but each shaft tracks its own number of contacts. The sweep resolves plate state before any clasp can fail. After a bank the remaining flight can only hit once.
+
+`Art.arrowhead` supplies the same geometry for the display, the nocked arrow, projectiles, recoverable pieces and freight. Embedded shafts follow the actual impacted joint. Released plates and shields adopt pins from that joint before the loose-body mesh scan, which includes the extra mass and reach. A fracture triggered on the opposite shoulder cannot collect an unrelated arrow. The bench animation consumes the shared verdict without running the simulation.
+
+The journal's optional `arrows` row stores the opening head, released and connected shafts, body and blocked hits, multi-target arrows and longest chain. Validation enforces enough real contacts to account for the maximum and caps it at five. Older rows remain readable. No target references or projectile history persist.
+
 ### Joint response
 FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.
 

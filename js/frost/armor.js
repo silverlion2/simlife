@@ -3,6 +3,16 @@
 // the rig. Damage to a fastening is distinct from the whole body's poise.
 const FrostArmor = (() => {
   const { sin, cos, atan2, min, max, abs, round } = Math;
+  const standard = (zone, kind) =>
+    kind === 2 && zone === 3
+      ? "scale"
+      : kind === 1
+        ? "cloth"
+        : zone === 0
+          ? "wood"
+          : zone === 2
+            ? "crystal"
+            : "plate";
   // Local wear per hit, and physical bonus on a previously exposed spot.
   // Ordered as the seven equipped grips. Staves deal spell damage.
   const forms = [
@@ -89,7 +99,7 @@ const FrostArmor = (() => {
     if (c.arm < 0 || e.shield || e.anchor || !gone(e, c.part)) return 0;
     return bonus(c.arm, expose);
   }
-  function strain(e, c, force, material, crit, leverage = 0) {
+  function strain(e, c, force, material, crit, leverage = 0, cutting = 1) {
     if (
       c.arm < 0 ||
       e.anchor ||
@@ -107,7 +117,10 @@ const FrostArmor = (() => {
     const load = 0.713 + min(2.537, force) * 0.287;
     const n = min(
       84,
-      max(1, round(forms[c.arm][0] * load * strength * (fatigue[material] ?? 1) * (1 + leverage * 0.01))),
+      max(
+        1,
+        round(forms[c.arm][0] * cutting * load * strength * (fatigue[material] ?? 1) * (1 + leverage * 0.01)),
+      ),
     );
     const cells = (e.fasteners ??= [0, 0, 0]);
     // Both shoulders keep the central lock closed. A central blow
@@ -137,6 +150,6 @@ const FrostArmor = (() => {
     return previous.angle + atan2(sin(a), cos(a)) * max(0, min(1, fraction));
   }
   const order = (e, m) => (m && cos(e.angle) * m[0] - sin(e.angle) * m[2] < 0 ? [1, 0, -1] : [-1, 0, 1]);
-  return { forms, slot, gone, left, bonus, frame, opening, strain, facing, order };
+  return { standard, forms, slot, gone, left, bonus, frame, opening, strain, facing, order };
 })();
 if (typeof module !== "undefined") module.exports = FrostArmor;

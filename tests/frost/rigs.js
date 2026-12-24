@@ -714,6 +714,10 @@ async function render() {
     );
     g.s.wins[0] = 1;
     FrostArsenal.refit(g, 0, id, 4);
+    if (id === 3) {
+      // Steel catches a square bodkin. Field shafts split on this suit.
+      ensure(FrostArsenal.temper(g, 0, "head", 1), "fit bodkin");
+    }
     ensure(FrostFencing.practice(g, 1, 0), "training setup");
     const e = g.enemies[0],
       h = g.h;
@@ -792,6 +796,228 @@ async function render() {
   for (let i = 0; i < 7; i++) contactPass(i, false);
   contactPass(1, true);
   contactPass(2, true);
+  function arrowHeads() {
+    const counts = { impacts: 0, moving: 0, splits: 0, loose: 0, through: 0, maxGap: 0, floor: 99 };
+    const C = FrostFletching;
+    const suits = [
+      [0, 1, 0, "split"],
+      [1, 1, 0, "pin"],
+      [2, 1, 0, "split"],
+      [2, 0, 0, "pin"],
+      [3, 0, 0, "rebound"],
+      [4, 1, 0, "exit"],
+      [0, 1, 0.537, "glance"],
+    ];
+    const box = new T.Box3(),
+      pt = new T.Vector3();
+    for (const [head, clad, x, want] of suits) {
+      let view, point, contact;
+      const g = new Frost.World(
+        Frost.initial(0),
+        (k, p) => {
+          if (k !== "contact" || contact) return;
+          contact = p;
+          point = FrostFX.surface.resolve(view, p);
+          FrostRewind.mark(view, p, point);
+        },
+        () => 0.87,
+      );
+      g.s.wins[0] = 1;
+      ensure(FrostArsenal.refit(g, 0, 3, 2), "bow");
+      if (head) ensure(FrostArsenal.temper(g, 0, "head", head), "fit " + head);
+      ensure(FrostFencing.practice(g, clad, 0), "arrow stage");
+      g.intro = 0;
+      const e = g.enemies[0],
+        h = g.h;
+      Object.assign(e, { x, z: 0, tutor: clad, angle: 0, hp: 800, max: 800, stun: 2 });
+      Object.assign(h, { x: 0, z: 3.25, angle: Math.PI });
+      const guard = Art.warrior(0, clad),
+        hero = Art.warrior(-1, -1, g.s.equip, false, g.s.tide);
+      scene.add(hero, guard);
+      hero.userData.pose(h, 0.032);
+      guard.userData.pose(e, 0.032);
+      scene.updateMatrixWorld(true);
+      view = {
+        game: g,
+        hero,
+        impactId: 0,
+        quality: "fine",
+        units: new Map([[e, guard]]),
+        fx: [],
+        timed(o, life, tick) {
+          this.fx.push({ o, life, tick });
+          scene.add(o);
+        },
+      };
+      g.use(0, { x: 0, z: -8 });
+      for (let j = 0; j < 100 && !contact; j++) g.step(1 / 120);
+      const t = contact?.tip,
+        spot = guard.userData.hitSurface.spot;
+      ensure(
+        t?.id === head && t.result === want && point?.facet,
+        "head response " + [head, clad, x, want, t?.result, t?.angle, point?.facet],
+      );
+      ensure(
+        view.rewindBeasts?.some((e) => e.tip.includes(C.styles[head].name) && e.tip.includes(C.labels[want])),
+        "lost shot marker",
+      );
+      const fx = view.fx;
+      counts.impacts++;
+      if (want === "pin") {
+        ensure(fx.length === 1 && fx[0].o.userData.fixedTo === guard, "wrong body");
+        const pin = fx[0],
+          rod = pin.o.children[0].children[0];
+        ensure(rod.userData.headType === head, "changed tip");
+        for (let j = 0; j <= 32; j++) {
+          const t0 = j / 32;
+          guard.userData.pose(
+            { ...e, x: t0 * 0.581, z: t0 * 1.36, angle: 4.25 * t0, walk: 0.59 },
+            t0 + 0.013,
+          );
+          guard.updateMatrixWorld(true);
+          pin.tick(t0);
+          pin.o.updateMatrixWorld(true);
+          const peg = pt.set(0, t.depth - 0.198, 0).applyMatrix4(rod.matrixWorld);
+          counts.maxGap = Math.max(
+            counts.maxGap,
+            peg.distanceTo(spot.local.clone().applyMatrix4(spot.joint.matrixWorld)),
+          );
+          counts.moving++;
+        }
+      } else if (want === "exit") {
+        ensure(!fx.length, "passing arrow manufactured a second shaft");
+        counts.through++;
+      } else {
+        ensure(fx.length === (want === "split" ? 2 : 1), "component count " + [head, want, fx.length]);
+        if (fx.length === 2) counts.splits++;
+        for (const [n, f] of fx.entries()) {
+          const rod = f.o.children[0];
+          ensure(
+            f.o.userData.shaft &&
+              rod.userData.headType === head &&
+              rod.userData.segment === (fx.length === 2 ? n + 1 : 0),
+            "shaft segment",
+          );
+          for (let j = 0; j <= 48; j++) {
+            f.tick(j / 48);
+            rod.updateWorldMatrix(true, true);
+            box.setFromObject(rod, true);
+            counts.floor = Math.min(counts.floor, box.min.y);
+            counts.loose++;
+          }
+        }
+      }
+      for (const o of [hero, guard, ...fx.map((f) => f.o)]) {
+        scene.remove(o);
+        Art.release(o);
+      }
+    }
+    ensure(counts.floor > -0.02 && counts.maxGap < 0.00001, "shaft placement " + JSON.stringify(counts));
+    totals.heads = counts;
+  }
+  arrowHeads();
+  function arrowPlates() {
+    const result = { loose: 0, held: 0, marks: 0, samples: 0, floor: 9, worst: 0 };
+    const head = 1,
+      clad = 1;
+    const box = new T.Box3();
+    for (const x of [-0.37, -0.201, 0, 0.201, 0.37]) {
+      let view, point, contact;
+      const g = new Frost.World(
+        Frost.initial(0),
+        (k, p) => {
+          if (k !== "contact" || contact) return;
+          contact = p;
+          point = FrostFX.surface.resolve(view, p);
+          FrostRewind.mark(view, p, point);
+        },
+        () => 0.87,
+      );
+      g.s.wins[0] = 1;
+      ensure(FrostArsenal.refit(g, 0, 3, 2), "bow");
+      if (head) ensure(FrostArsenal.temper(g, 0, "head", head), "fit " + head);
+      ensure(FrostFencing.practice(g, clad, 0), "arrow stage");
+      g.intro = 0;
+      const e = g.enemies[0],
+        h = g.h;
+      Object.assign(e, {
+        x,
+        z: 0,
+        tutor: clad,
+        angle: 0,
+        hp: 800,
+        max: 800,
+        stun: 2,
+        fasteners: [99, 99, 99],
+      });
+      Object.assign(h, { x: 0, z: 3.25, angle: Math.PI });
+      const guard = Art.warrior(0, clad),
+        hero = Art.warrior(-1, -1, g.s.equip, false, g.s.tide);
+      scene.add(hero, guard);
+      hero.userData.pose(h, 0.032);
+      guard.userData.pose(e, 0.032);
+      scene.updateMatrixWorld(true);
+      view = {
+        game: g,
+        hero,
+        impactId: 0,
+        quality: "fine",
+        units: new Map([[e, guard]]),
+        fx: [],
+        timed(o, life, tick) {
+          this.fx.push({ o, life, tick });
+          scene.add(o);
+        },
+      };
+      g.use(0, { x: 0, z: -8 });
+      for (let j = 0; j < 100 && !contact; j++) g.step(1 / 120);
+
+      const f = view.fx[0],
+        spot = guard.userData.hitSurface.spot;
+      const node = guard.userData.plates.get(contact.part)?.node;
+      const onPlate = Boolean(x);
+      ensure(
+        contact.tip.result === "pin" && contact.part != null && f?.o.userData.fixedTo === guard,
+        "no arrow at " + x,
+      );
+      ensure(
+        (f.o.userData.plateJoint === node) === onPlate,
+        "wrong panel " + [x, contact.part, contact.local, spot?.joint === node],
+      );
+      const rod = f.o.children[0].children[0];
+      rod.updateWorldMatrix(true, true);
+      const rest = new T.Vector3(0, 0.9, 0).applyMatrix4(rod.matrixWorld);
+      const record = Art.plates.burst(view, e, contact);
+      ensure(record && view.fx.length === (onPlate ? 1 : 2), "duplicated the shaft on " + x);
+      const bit = view.fx.find((o) => o.o.userData.splinter);
+      const flake = bit.o.children[0];
+      ensure(
+        onPlate ? f.o.parent === flake && !f.o.userData.fixedTo : f.o.userData.fixedTo === guard,
+        "lost carrier",
+      );
+      rod.updateWorldMatrix(true, true);
+      const jump = new T.Vector3(0, 0.9, 0).applyMatrix4(rod.matrixWorld).distanceTo(rest);
+      result.worst = Math.max(result.worst, jump);
+      if (onPlate) result.loose++;
+      else result.held++;
+      guard.userData.pose(e, 0.53);
+      for (let j = 0; j <= 60; j++) {
+        bit.tick(j / 60);
+        flake.updateWorldMatrix(true, true);
+        box.setFromObject(flake, true);
+        result.floor = Math.min(result.floor, box.min.y);
+        result.samples++;
+      }
+      for (const o of [hero, guard, ...view.fx.map((f) => f.o)]) {
+        scene.remove(o);
+        Art.release(o);
+      }
+      result.marks++;
+    }
+    ensure(result.worst < 0.0001 && result.floor > -0.02, "detached arrow " + JSON.stringify(result));
+    totals.plateShots = result;
+  }
+  arrowPlates();
   // Airborne crests are allowed to overhang. The actual toe or rim
   // should support each relaxed limb independently of world orientation.
   function landing(zone, kind) {

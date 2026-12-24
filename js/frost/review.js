@@ -68,7 +68,8 @@ const FrostReview = (() => {
     const wear = hit.armor ? "甲片脱落" : hit.gap ? "穿隙 +" + hit.gap + "%" : "";
     const point = hit.range >= 0 ? (hit.leverage ? "发力 " : "") + hit.range.toFixed(2) + " 米" : "";
     return [
-      kind,
+      hit.tip || kind,
+      hit.tip && (hit.kind || hit.critical || hit.stagger) ? kind : "",
       hit.pommel ? "杆尾" : "",
       hit.garment || bit,
       hit.coating || names[hit.material],

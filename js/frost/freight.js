@@ -250,8 +250,8 @@ Art.freight = (() => {
     scar.quaternion.setFromUnitVectors(forward, axis);
     scar.position.copy(local);
     b.hinge.add(scar);
-    if (mark.arm === 3) {
-      const pin = FrostFX.surface.arrow();
+    if (mark.arm === 3 && mark.head !== 3) {
+      const pin = FrostFX.surface.arrow(0, mark.head ?? 0);
       pin.position.copy(local);
       const rest = new T.Quaternion().setFromUnitVectors(
         up,

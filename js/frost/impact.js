@@ -76,8 +76,7 @@ const FrostImpact = (() => {
   }
   function armour(g, e) {
     if (e.tutor != null) return ["wood", "plate", "crystal"][e.tutor];
-    const defender = e === g.h,
-      boss = e.kind === 2;
+    const defender = e === g.h;
     return e.deep != null
       ? e.deep === 4
         ? "bell"
@@ -96,15 +95,7 @@ const FrostImpact = (() => {
             ? "plate"
             : e.anchor
               ? "crystal"
-              : boss && g.zone === 3
-                ? "scale"
-                : e.kind === 1
-                  ? "cloth"
-                  : g.zone === 0
-                    ? "wood"
-                    : g.zone === 2
-                      ? "crystal"
-                      : "plate";
+              : armor.standard(g.zone, e.kind);
   }
   function blow(
     g,
@@ -158,7 +149,11 @@ const FrostImpact = (() => {
               : muted
                 ? 0.32
                 : 0.73) + (crit ? 0.29 : 0);
-    const strength = cap(weight * momentum * (lethal ? 1.12 : 1), 0.24, 1.64);
+    // Strain uses weapon force. The visible stagger, point impulse and
+    // initial shove also follow the arrow that actually arrived, even if
+    // the archer is already drawing the next shot.
+    const motion = momentum * (aim.entry?.tip?.force ?? 1);
+    const strength = cap(weight * motion * (lethal ? 1.12 : 1), 0.24, 1.64);
     let broken = false;
     const solid = force > 0 && !defender && !lethal && !e.shield && !e.anchor;
     const canPush = solid && !boss && !(e.deep >= 2);
@@ -192,6 +187,7 @@ const FrostImpact = (() => {
       range,
       local: aim.part,
       entry: aim.entry,
+      tip: aim.entry?.tip,
       wear: /** @type {ReturnType<typeof armor.strain>} */ (null),
       yaw: sign,
       force: strength,
@@ -232,7 +228,7 @@ const FrostImpact = (() => {
         // The strike loads the outside shell. A subsequent blow on a bare
         // spot meets its physical backing instead.
         const face = e.hollow != null ? dynamics.materials[e.hollow] : hit.material;
-        hit.wear = armor.strain(e, aim, force, face, crit, leverage);
+        hit.wear = armor.strain(e, aim, force, face, crit, leverage, hit.tip?.wear ?? 1);
       }
       // A bite below the belt can break the stance without ejecting
       // an unrelated shoulder plate or unlocking the chest.
@@ -256,7 +252,7 @@ const FrostImpact = (() => {
                 : 0.54;
       const speed = returning
         ? Math.min(1.32, strength)
-        : (strength * momentum * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
+        : (strength * motion * cap(0.878 + edge.speed * 0.127, 0.887, 1.237)) / Math.sqrt(edge.mass);
       const theta = returning
         ? direction - pass.hand * 1.61
         : direction + (edge.push - direction) * (edge.drop ? 0.287 : 0.477);

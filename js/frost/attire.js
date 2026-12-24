@@ -47,6 +47,7 @@ Art.attire = (() => {
         school: g.soul ? FrostHeritage.bySlot[i].school : 0,
         soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
+        headType: i === 0 ? A.fletching.read(m) : 0,
         edging: i === 9 ? m?.edging : undefined,
         lining: i === 1 ? m?.lining : undefined,
         sole: i === 3 ? m?.sole : undefined,

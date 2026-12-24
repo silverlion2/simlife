@@ -8,6 +8,8 @@ const FrostBallistics = (() => {
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const tips = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
+  const surface = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const bow = 3,
     staff = 4;
@@ -137,9 +139,18 @@ const FrostBallistics = (() => {
     const a = g.art.volley;
     const arc = o.id === bow;
     const mult = o.kind === 2;
+    // Snapshot the fitted head at release. A different loadout, a
+    // second volley or a bank cannot replace a shaft already in flight.
+    const head = arc ? (g.attributes?.head ?? 0) : 0;
     const finisher = o.combo === 2;
     const taken = new Set();
+    const flight = tips.launch(
+      head,
+      o.charged ? (o.charge >= 0.999 ? 4 : 2) : arc && finisher ? 3 : 1,
+      !!o.charged,
+    );
     const turns = o.charged ? offsets(o.count, o.half) : mult ? offsets(3, 0.281) : [0];
+    if (arc && g.trace?.arrows) g.trace.arrows.shots += turns.length;
     for (const turn of turns) {
       const heading = o.yaw + turn;
       a.flying.push({
@@ -152,14 +163,15 @@ const FrostBallistics = (() => {
         yaw: heading,
         t: 0,
         left: o.charged ? o.length : reach(o.id) + 0.61,
-        speed: o.charged ? 31 : arc ? 27.4 : 16.85,
+        speed: arc ? flight.speed : 16.85,
+        head,
         r: o.charged ? o.r : arc ? 0.143 : 0.277,
         combo: o.combo,
         kind: o.kind,
         charge: o.charged ? o.charge : -1,
         force: o.force || (arc ? 0.843 : 0.736),
         power: o.power * (mult && (turn || !o.charged) ? 0.822 : 1),
-        penetrate: o.charged ? (o.charge >= 0.999 ? 4 : 2) : arc && finisher ? 3 : 1,
+        penetrate: flight.count,
         taken,
         target: turn || arc ? null : o.target,
         origin: { x: h.x, z: h.z },
@@ -183,6 +195,12 @@ const FrostBallistics = (() => {
     const f = Math.min(1, t * (arc ? 4.18 : 2.53));
     return (arc ? 1.684 : 1.775) - 0.643 * f + 0.118 * Math.sin(Math.PI * f);
   }
+  // Downward slope of the flight-height curve. The shaft and embedded
+  // arrow share this tangent at the swept entry, also after a bank.
+  function slope(t, speed) {
+    const f = t * 4.18;
+    return f >= 1 ? 0 : ((0.643 - 0.118 * Math.PI * Math.cos(Math.PI * f)) * 4.18) / speed;
+  }
   function contact(g, shot, e, origin) {
     const basicHit = basic(shot.source),
       final = shot.combo === 2;
@@ -191,7 +209,38 @@ const FrostBallistics = (() => {
     // stroke (or turn around) before a projectile reaches its target.
     shot.taken.add(e);
     const before = e.hp;
-    const blocked = g.hit(e, shot.power * (execute ? 1.4 : 1), shot.source, origin, shot.force, shot.combo);
+    let tip = /** @type {ReturnType<typeof tips.resolve>|null} */ (null);
+    if (shot.id === bow) {
+      const id = shot.head ?? 0;
+      origin.head = id;
+      origin.shaftYaw = shot.yaw;
+      if (origin.entry) {
+        const m = physics.backing(g, e, surface.armour(g, e), origin.arrowSide);
+        const gap = armor.gone(e, armor.slot(origin.arrowSide));
+        const incidence = Math.cos(origin.entry.bearing - origin.entry.yaw);
+        tip = origin.entry.tip = tips.resolve(id, m, incidence, shot.penetrate, gap);
+      }
+    }
+    const hits = g.tally?.hits;
+    const blocked = g.hit(
+      e,
+      shot.power * (execute ? 1.4 : 1) * (tip?.harm ?? 1),
+      shot.source,
+      origin,
+      shot.force * (tip?.force ?? 1),
+      shot.combo,
+    );
+    // A fan shares the target exclusion set, never the number of
+    // contacts. Count a guard only if it stopped this shaft completely.
+    const record = g.trace?.arrows;
+    if (shot.id === bow && record && (blocked || g.tally.hits > hits)) {
+      const n = (shot.contacts = (shot.contacts ?? 0) + 1);
+      if (n === 1) record.connected++;
+      if (n === 2) record.multi++;
+      if (blocked) record.stopped++;
+      else record.bodies++;
+      record.best = Math.max(record.best, n);
+    }
     if (shot.after && e.hp < before) {
       g.tally.bankHits++;
       g.emit("bankHit", { e, energy: shot.after.energy });
@@ -223,7 +272,8 @@ const FrostBallistics = (() => {
             g.hit(other, shot.power * 0.35 * crest, "echo", e);
       }
     }
-    shot.power *= 0.794;
+    if (tip && tip.result !== "exit") return false;
+    shot.power *= tips.styles[shot.head ?? 0].through;
     return --shot.penetrate > 0;
   }
   // Flights are broken into short straight segments for steering and
@@ -333,6 +383,7 @@ const FrostBallistics = (() => {
                 yaw: o.yaw,
                 bearing: Math.abs(hx) + Math.abs(hz) < 0.0001 ? o.yaw : Math.atan2(-hx, -hz),
                 twist: e.angle - face,
+                slope: slope(Math.max(0, o.t - (remaining - at) / o.speed), o.speed),
                 height: height(o.id, Math.max(0, o.t - (remaining - at) / o.speed)),
               }
             : undefined;
@@ -368,21 +419,23 @@ const FrostBallistics = (() => {
           o.source === "salvo" && o.charge >= 0.999,
           false,
           null,
-          basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1,
+          (basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1) * (o.head === 3 ? 1.419 : 1),
           height(o.id, time),
+          o.id === bow ? (o.head ?? 0) : null,
         );
         const at = { x: x - sn * (d - stop), z: z - cs * (d - stop) };
         const left = o.left + d - stop,
           tail = (remaining - stop) / o.speed;
         if (reflect.skip(g, o, block, at, left, time)) return fly(g, o, tail, previous, span);
-        if (o.id === bow && block.material !== "wood") {
+        if (o.id === bow && (block.material !== "wood" || o.head === 3)) {
           const dot = sn * block.nx + cs * block.nz;
           g.emit("arrowFall", {
             ...block,
             block: true,
             angle: o.yaw + Math.PI,
             y: Math.min(block.height - 0.113, height(o.id, time)),
-            split: dot * o.speed > 16.27,
+            head: o.head ?? 0,
+            split: o.head !== 3 && dot * o.speed > 16.27,
             speed: o.speed,
             dot,
           });
@@ -445,6 +498,7 @@ const FrostBallistics = (() => {
   }
   return {
     height,
+    slope,
     bow,
     staff,
     ranged,

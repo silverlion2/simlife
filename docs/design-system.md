@@ -129,6 +129,10 @@ A violet fuse, bronze seams and a narrow trail distinguish the incoming round. G
 
 Keep the seven bronze domes clear of the tucked claws. Animate a single warm line at their leading surface. A thinner red perimeter includes the knight's body width, clears the spent lane and shrinks as the carrier brakes. Drop the centre arrows at short remaining distances. In the practice score separate the position of the attacking head from the number of the damaged slat. Keep actor contact, compression and the subsequent rebound selectable in formation order even when two share the same hundredth of a second.
 
+### Arrow trials
+
+Keep the rotating equipment preview beside the material selector and the five rows of head profiles. Highlight the selection and mark the worn head in text. The comparison always uses a normal arrow on the same surface as its 100% baseline. The short demonstration enlarges the head and contact plane for inspection and leaves the weapon untouched. At 1280 × 720 the selected head, stock, trial switch and price remain accessible with a mouse. Separate the free preview from converting the main hand and paying for its first quiver.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.
