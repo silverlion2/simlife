@@ -558,3 +558,7 @@ The copper spider anchors six feet and drives its belly ram into the ground. Its
 ### Parry the owl
 
 The owl shoots a low centre feather between two higher feathers. Move into a gap, dash through a feather or cover the appropriate height with a shield. Timed counters send a golden feather towards the owl's position at interception. The first enemy it meets takes the impact. The owl can evade the return. In practice the player can compare damage taken and returned, slow down the arrival and revisit both impacts in F3.
+
+### Bench and battle
+
+Players can license a bracket per shield, refit it at the port, change cuts for free and inspect alternatives outside town. A high steel brow, bronze skirt, extended wings and leather binding change the silhouette, stamina drain, turn rate, deflection load and physical response. A free-handed knight can try the guard against incoming axes, hammers, spears, teeth and flights. Gear search, saved sets, the combat journal and the practice replay expose the selection or actual contact. The workshop pellet is a normal-incidence reference. An angled, moving weapon may strike another part first.

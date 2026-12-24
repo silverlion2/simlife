@@ -7,9 +7,10 @@ const A = require("../../js/frost/arsenal");
 const M = require("../../js/frost/missiles");
 const G = require("../../js/frost/guardface");
 
-function field(skin = 0) {
+function field(skin = 0, edging = 0) {
   const initial = F.initial(11);
   initial.equip[9] = A.styled(initial.equip[9], skin, 1, 0);
+  if (edging) initial.equip[9].imprint.edging = edging;
   const log = [];
   const g = new F.World(
     initial,
@@ -192,8 +193,8 @@ test("sweeps through a moving grip agree with thirty subdivisions, including gra
 const B = require("../../js/frost/brace"),
   Threat = require("../../js/frost/threat");
 
-function swordField(zone, skin = 0, high = false, lord = false) {
-  const { g, e, h, log } = field(skin);
+function swordField(zone, skin = 0, high = false, lord = false, edging = 0) {
+  const { g, e, h, log } = field(skin, edging);
   g.zone = zone;
   Object.assign(e, { x: 0, z: lord ? 2.6 : 1.371, kind: lord ? 2 : 0, angle: Math.PI, elite: 0, stun: 0 });
   if (high) {
@@ -208,6 +209,38 @@ function swordField(zone, skin = 0, high = false, lord = false) {
   w.t = w.span;
   return { g, e, h, w, log };
 }
+
+test("a steel brow stops a falling maul, a hanging skirt reaches below a lifted grip and a leather edge yields", () => {
+  for (const hz of [15, 30, 60, 144]) {
+    const receive = (zone, id) => {
+      const { g, h, e, w } = swordField(zone, 0, zone === 2, false, id);
+      const forecast = Threat.forecast(g, e, w);
+      const t = Threat.trace(g, e, w, w.span);
+      assert.equal(g.tally.rimHits, 0);
+      assert.equal(forecast?.board?.edging, t?.board?.edging);
+      for (let i = 0; i < hz && e.wind; i++) g.step(1 / hz);
+      const b = g.art.block;
+      assert.equal(g.tally.rimHits, +!!b?.stop?.edging);
+      assert.equal(b?.stop?.edging, forecast?.board?.edging);
+      return { loss: g.tally.taken, b };
+    };
+    const sweep = receive(0, 0),
+      wings = receive(0, 3),
+      hide = receive(0, 4);
+    assert.equal(wings.b.stop.edging, 3);
+    assert.equal(hide.b.stop.edging, 4);
+    assert(hide.b.paid < sweep.b.paid && sweep.b.paid < wings.b.paid);
+    assert(hide.b.speed < sweep.b.speed && sweep.b.speed < wings.b.speed);
+    for (let i = 0; i < 5; i++) {
+      const hammer = receive(1, i),
+        spear = receive(2, i);
+      assert.equal(hammer.loss, i === 1 ? 4 : 13);
+      assert.equal(spear.loss, i === 2 ? 5 : 16);
+      if (i === 1) assert(hammer.b.stop.y > 0.612);
+      if (i === 2) assert(spear.b.stop.y < -0.66);
+    }
+  }
+});
 
 test("a planted kite can take an axe on its edge, lift over the visor or leave the belly uncovered", () => {
   for (const zone of [0, 1, 2])

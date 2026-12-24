@@ -126,6 +126,7 @@ const FrostJournal = (() => {
       suit: equipment(g.s.equip),
       crest: g.s.tide.crest ? 1 + g.s.tide.style : 0,
       grip: grip(g),
+      ...(a.edging ? { edging: [a.edging, 0] } : {}),
       band: g.s.equip[0].imprint?.weight ?? 5,
       attack: positive(a.attack),
       armor: positive(a.armor),
@@ -195,6 +196,9 @@ const FrostJournal = (() => {
     // Body fittings cannot be exchanged outside town. Keep the two
     // extra numbers together so older receipts remain byte-for-byte valid.
     const id = gear.lining.worn(g);
+    // Arm changes mid-run can introduce a fitting even if the opening
+    // shield was bare. Count all contacts but retain the opening cut.
+    if (r.edging || t.rimHits) r.edging = [r.edging?.[0] ?? 0, positive(t.rimHits)];
     if (id) Object.assign(r, { padding: [id, positive(t.cushioned)] });
     for (const name of counters) r[name] = positive(t[name]);
     return r;
@@ -212,7 +216,13 @@ const FrostJournal = (() => {
     if (
       !r ||
       typeof r !== "object" ||
-      Object.keys(r).length !== names.length + (r.padding === undefined ? 4 : 5) ||
+      Object.keys(r).length !==
+        names.length + (r.padding === undefined ? 4 : 5) + (r.edging === undefined ? 0 : 1) ||
+      (r.edging !== undefined &&
+        (!size(r.edging, 2) ||
+          !gear.edging.valid(r.edging[0]) ||
+          !num(r.edging[1], r.blocked) ||
+          !(r.edging[0] || r.edging[1]))) ||
       (r.padding !== undefined &&
         (!size(r.padding, 2) || !gear.lining.valid(r.padding[0]) || !r.padding[0] || !num(r.padding[1]))) ||
       !names.every((k) => num(r[k], bound[k]))

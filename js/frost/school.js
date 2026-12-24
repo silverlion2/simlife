@@ -360,7 +360,9 @@ const FrostSchool = (() => {
     const claw = last?.bite;
     const place = last?.stop
       ? last.stop.rim
-        ? "盾缘"
+        ? last.stop.edging
+          ? FrostEdging.describe(last.stop.edging).name
+          : "盾缘"
         : "盾面"
       : label || (!last || !claw ? "—" : claw.held ? "架挡" : "护具");
     pairs.splice(
@@ -568,7 +570,7 @@ const FrostSchool = (() => {
       : "第 " + (r.selected + 1) + " 击 · " + name + " · " + a.result;
     let second = a.padding ? FrostLining.label(a.padding) : advice(a);
     if (a.edge) {
-      const rim = a.edge.rim ? "盾缘" : "盾面";
+      const rim = a.edge.edging ? FrostEdging.describe(a.edge.edging).short : a.edge.rim ? "盾缘" : "盾面";
       const vertical = Math.round(a.edge.y * 100);
       const level = vertical ? (vertical > 0 ? "上" : "下") + Math.abs(vertical) + " 厘米" : "齐平";
       first = r.selected + 1 + " · " + rim + " · 握点" + level;

@@ -6022,10 +6022,13 @@ async function render() {
         if (shot.plume.outbound) out++;
         const k = shot.plume;
         tip.set(0, 0, 1).applyQuaternion(m.userData.pin.quaternion);
-        if(k.outbound&&k.age<.221){
-          const pin=m.userData.pin;
-          const depth=pin.localToWorld(new T.Vector3(0,0,-.928)).sub(contacts[0].point).dot(tip);
-          ensure(depth>=-.0001,"return quill passed through the shield");
+        if (k.outbound && k.age < 0.221) {
+          const pin = m.userData.pin;
+          const depth = pin
+            .localToWorld(new T.Vector3(0, 0, -0.928))
+            .sub(contacts[0].point)
+            .dot(tip);
+          ensure(depth >= -0.0001, "return quill passed through the shield");
         }
         edgeDiff = Math.max(
           edgeDiff,
@@ -6282,6 +6285,90 @@ async function render() {
   }
   testForgingPress();
 
+  function testRimFittings() {
+    const G = FrostGuardFace;
+    let surfaces = 0,
+      models = 0,
+      points = 0,
+      meshGap = 0,
+      maxGap = 0,
+      floor = Infinity;
+    for (let skin = 0; skin < 3; skin++)
+      for (let id = 1; id < 5; id++) {
+        const s = Frost.initial(947);
+        s.equip[9] = FrostArsenal.styled(s.equip[9], skin, id, 2);
+        Object.assign(s.equip[9].imprint, { edging: id, forged: true });
+        const rim = G.fitting(skin, id);
+        const bound = G.proof(skin, id, G.gauges[skin][id - 1]);
+        ensure(bound?.edging === id, "missing installed rim");
+        for (const bench of [true, false]) {
+          const actor = Art.warrior(-1, -1, s.equip, bench, s.tide, bench ? { part: 9 } : {});
+          scene.add(actor);
+          const data = actor.userData;
+          const mount = bench ? data.grip : data.buckler;
+          const parts = bench ? data.hitSurface.parts : data.catchers;
+          ensure(mount && parts.length, "no shield support");
+          const g = new Frost.World(
+            s,
+            () => {},
+            () => 0.674,
+          );
+          FrostFencing.practice(g, 0, 2);
+          g.intro = 0;
+          for (const e of g.enemies) e.stun = 20;
+          Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+          if (!bench) data.pose(FrostFencing.pose(g), g.time, g);
+          actor.updateMatrixWorld(true);
+          const vertices = [],
+            v = new T.Vector3();
+
+          for (const part of parts) {
+            const a = part.p;
+            for (let i = 0; i < a.length; i += 3) {
+              part.joint.localToWorld(v.fromArray(a, i));
+              if (!bench) floor = Math.min(floor, v.y);
+              mount.worldToLocal(v);
+              vertices.push(v.clone());
+            }
+          }
+          const unique = new Set(rim.triangles.flatMap(({ a, b, c }) => [a, b, c]));
+          for (const point of unique) {
+            let closest = Infinity;
+            v.fromArray(point);
+            for (const vertex of vertices) closest = Math.min(closest, vertex.distanceToSquared(v));
+            const gap = Math.sqrt(closest);
+            ensure(gap < 0.000002, "rim collision vertex not on model " + [skin, id, bench, point, gap]);
+            meshGap = Math.max(meshGap, gap);
+          }
+          surfaces += rim.triangles.length;
+          if (bench) {
+            const vv = mount.localToWorld(v.set(bound.x, bound.y, bound.z));
+            ensure(vv.y > 0 && vv.y < 2.85, "tray centred on another item");
+          } else {
+            FrostFencing.guard(g, { x: 0, z: 2 }, "key");
+            for (let j = 0; j < 54; j++) g.step(0.008);
+            FrostBrace.adjust(g, true);
+            for (let j = 0; j <= 4; j++) {
+              if (j) g.step(0.183 / 4);
+              data.pose(FrostFencing.pose(g), g.time, g);
+              actor.updateMatrixWorld(true);
+              const target = mount.localToWorld(v.set(bound.x, bound.y, bound.z));
+              const block = { id: 0, stop: bound, rise: bound.y, angle: 0 };
+              const hit = FrostFX.surface.intercept(actor, { block, angle: 0 });
+              const gap = target.distanceTo(hit.world);
+              ensure(gap < 0.012, "rim wandered from shield " + [skin, id, j, gap]);
+              maxGap = Math.max(maxGap, gap);
+              points++;
+            }
+          }
+          models++;
+          Art.release(actor);
+        }
+      }
+    ensure(models === 24 && points === 60 && floor > 0.02, "rim count or floor penetration");
+    totals.rim = { models, points, surfaces, meshGap, maxGap, floor };
+  }
+  testRimFittings();
   function testPadding() {
     let fits = 0,
       checks = 0,

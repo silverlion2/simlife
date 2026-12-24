@@ -2126,7 +2126,8 @@
         if (
           (n !== 0 && wardrobe.recipe === 3) ||
           (n !== 3 && wardrobe.recipe === 4) ||
-          (n !== 1 && wardrobe.recipe === 5)
+          (n !== 1 && wardrobe.recipe === 5) ||
+          (n !== 9 && wardrobe.recipe === 6)
         ) {
           wardrobe.recipe = 0;
           wardrobe.focus = false;
@@ -2176,6 +2177,12 @@
         wardrobe.style = null;
         break;
       }
+      case "rimTest":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 6 || !Number.isInteger(n) || n < 0 || n > 4)
+          return;
+        wardrobe.rimTest = n;
+        wardrobe.rimAim = null;
+        break;
       case "padTest":
         if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 5 || !A.lining.moves[n]) return;
         wardrobe.pressTest = n;
@@ -2216,7 +2223,11 @@
         wardrobe.floor = n;
         break;
       case "recipe":
-        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 5) return;
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 6) return;
+        if (n === 6) {
+          wardrobe.slot = 9;
+          wardrobe.rimAim = null;
+        }
         if (n === 5) wardrobe.slot = 1;
         if (n === 3) wardrobe.slot = 0;
         if (n === 4) {
@@ -2242,6 +2253,7 @@
         say("锻造完成　·　" + gearName(s.bag[selected]));
         chime();
         break;
+      case "edging":
       case "lining":
       case "sole":
       case "weight":
@@ -2253,9 +2265,10 @@
         if (
           screen !== "bag" ||
           tab !== 3 ||
-          (!game.town && cmd !== "weight" && cmd !== "sole" && cmd !== "lining")
+          (!game.town && cmd !== "weight" && cmd !== "sole" && cmd !== "lining" && cmd !== "edging")
         )
           return;
+        if ((cmd === "edging") !== (wardrobe.recipe === 6)) return;
         if ((cmd === "lining") !== (wardrobe.recipe === 5)) return;
         if ((cmd === "sole") !== (wardrobe.recipe === 4)) return;
         if ((cmd === "weight") !== (wardrobe.recipe === 3)) return;
@@ -2679,6 +2692,7 @@
       "weight",
       "sole",
       "lining",
+      "edging",
       "recipe",
       "bore",
     ].includes(cmd)

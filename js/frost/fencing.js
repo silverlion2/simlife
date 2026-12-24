@@ -324,6 +324,7 @@ const FrostFencing = (() => {
     g.tally.blocked++;
     fill(g, strong ? 28 : 11);
     const block = (a.block = bracing(g, origin, source, owner, strong));
+    if (block.stop?.edging) g.tally.rimHits++;
     const chip = cover.absorb(g, block);
     if (mount && block.endure) {
       block.support = mount;

@@ -4,6 +4,7 @@
 // Only the encounter owns fatigue, never equipment or the save file.
 const FrostBrace = (() => {
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const E = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const R = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const { min, max, sqrt, abs, cos, sin, round } = Math;
   const lowerAfter = 0.265,
@@ -15,13 +16,22 @@ const FrostBrace = (() => {
     { drain, turn: 198, transfer: 1 },
     { drain: 15, turn: 169, transfer: 0.94 },
     { drain: 17, turn: 142, transfer: 0.735 },
-  ].map((q, i) => {
-    const cosine = 0.661 - 0.554 * R.face(i).w;
-    const half = Math.acos(cosine);
-    return { ...q, cosine, half, arc: round((360 * half) / Math.PI) };
-  });
-  const form = (skin) => forms[skin] || forms[0];
-  const plate = (g) => form(g.s.equip[9]?.imprint?.skin);
+  ].map((q, i) =>
+    E.patterns.map((edge, id) => {
+      const cosine = 0.661 - 0.554 * R.face(i, undefined, id).w;
+      const half = Math.acos(cosine);
+      return {
+        drain: q.drain + edge.drain,
+        turn: q.turn - edge.turn,
+        transfer: q.transfer,
+        cosine,
+        half,
+        arc: round((360 * half) / Math.PI),
+      };
+    }),
+  );
+  const form = (skin, edging = 0) => (forms[skin] || forms[0])[E.valid(edging) ? edging : 0];
+  const plate = (g) => form(g.s.equip[9]?.imprint?.skin, E.worn(g));
   // This shift describes the board origin, before the arm solver.
   // Roll the crown over the visor, drawing the grip in at the same time.
   const high = { x: -0.033, y: 0.467, z: -0.057, pitch: -0.548, roll: -0.043 };
@@ -170,7 +180,12 @@ const FrostBrace = (() => {
     return cos(incident) >= plate(g).cosine;
   }
   function cost(block) {
-    return round((block.missile ? 13.5 : block.boss ? 33 : 22) * block.load * (1 + 0.36 * abs(block.side)));
+    return round(
+      (block.missile ? 13.5 : block.boss ? 33 : 22) *
+        block.load *
+        (1 + 0.36 * abs(block.side)) *
+        E.struck(block).effort,
+    );
   }
   function absorb(g, block) {
     const a = g.art,
@@ -207,7 +222,11 @@ const FrostBrace = (() => {
     const lateral = Math.atan2(sin(delta), cos(delta)) * (sweep ? 0.604 : drop ? 0.201 : 0.738);
     const push = normal + lateral;
     const force =
-      (block.missile ? 1.28 : block.boss ? 4.53 : 3.21) * block.load * plate(g).transfer * (drop ? 0.738 : 1);
+      (block.missile ? 1.28 : block.boss ? 4.53 : 3.21) *
+      block.load *
+      plate(g).transfer *
+      E.struck(block).push *
+      (drop ? 0.738 : 1);
     const speed = min(8.6, ((force + (broken ? 3.78 : 0)) * sqrt(92 / limit)) / sqrt(P.profile(g, g.h)[1]));
     // This impulse also applies if an existing ward absorbs all chip
     // damage. The subsequent wound must not send a second impulse.

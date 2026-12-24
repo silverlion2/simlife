@@ -3,6 +3,7 @@
 // and stones. All derived effects are rebuilt from the worn items. The same
 // functions power combat, inspection, item comparison and the smith's quotes.
 const FrostArsenal = (() => {
+  const edging = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const lining = typeof module !== "undefined" ? require("./lining") : FrostLining;
   const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
@@ -403,6 +404,7 @@ const FrostArsenal = (() => {
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
       (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
+      (m.edging === undefined || (g.slot === 9 && m.forged === true && edging.valid(m.edging))) &&
       (m.lining === undefined || (g.slot === 1 && m.forged === true && lining.valid(m.lining))) &&
       (m.sole === undefined || (g.slot === 3 && m.forged === true && traction.valid(m.sole))) &&
       (m.weight === undefined || (g.slot === 0 && m.forged === true && ok(m.weight, stations.length - 1))) &&
@@ -613,6 +615,7 @@ const FrostArsenal = (() => {
       counts,
       active,
       weapon,
+      edging: equipment[9]?.imprint?.edging ?? 0,
       lining: equipment[1]?.imprint?.lining ?? 0,
       sole: equipment[3]?.imprint?.sole ?? 0,
       balance: balance(equipment[0].imprint?.skin || 0, equipment[0].imprint?.weight),
@@ -652,6 +655,15 @@ const FrostArsenal = (() => {
     next.stones = next.stones.slice();
     next.mods = next.mods.slice();
     switch (act) {
+      case "edging": {
+        const current = next.edging ?? 0;
+        if (slot !== 9 || !edging.valid(n) || current === n) return null;
+        if (next.edging === undefined) cost = edging.cost.slice();
+        summary = edging.patterns[current].name + " → " + edging.patterns[n].name;
+        next.edging = n;
+        next.forged = true;
+        break;
+      }
       case "lining": {
         const current = next.lining ?? 0;
         if (slot !== 1 || !lining.valid(n) || current === n) return null;
@@ -937,6 +949,10 @@ const FrostArsenal = (() => {
     diff("战技冷却", base.cooldown, next.cooldown, 100, "%", 1, true);
     diff("疾步冷却", base.evasion, next.evasion, 100, "%", 1, true);
     diff("移速", base.speed, next.speed, 1, "", 2);
+    if (base.edging !== next.edging) {
+      effect("盾缘 · " + edging.patterns[base.edging ?? 0].name, false, true);
+      effect("盾缘 · " + edging.patterns[next.edging ?? 0].name, true, false);
+    }
     if (base.lining !== next.lining) {
       effect("护衬 · " + lining.patterns[base.lining ?? 0].name, false, true);
       effect("护衬 · " + lining.patterns[next.lining ?? 0].name, true, false);
@@ -986,6 +1002,7 @@ const FrostArsenal = (() => {
     pressure,
     ordinary,
     stations,
+    edging,
     lining,
     traction,
     fittingCost,

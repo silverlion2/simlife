@@ -3,6 +3,7 @@
 // resolve() runs after AI movement. It owns neither attack rolls nor HP.
 const FrostShieldRush = (() => {
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const E = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const B = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const { sin, cos, abs, hypot, min, max, sqrt } = Math;
   const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
@@ -17,9 +18,9 @@ const FrostShieldRush = (() => {
   const home = 0.904,
     extended = 1.129;
   const freeHand = (id) => id < 3 || id === 4;
-  function face(skin, z = home) {
+  function face(skin, z = home, edging = 0) {
     const shape = plates[skin] || plates[0];
-    return { x: 0.073, y: 1.327, z, ...shape, fold: 0, back: 0 };
+    return { x: 0.073, y: 1.327, z, ...shape, w: shape.w + E.spread(skin, edging), fold: 0, back: 0 };
   }
   // Project a facing arc onto a candidate normal. In local coordinates
   // the support of z=tip-curve*u*u, x=centre+width*u is a clamped maximum.
@@ -104,7 +105,7 @@ const FrostShieldRush = (() => {
   function mount(g, id) {
     if (!freeHand(id)) return null;
     const skin = g.s.equip[9]?.imprint?.skin || 0;
-    const front = face(skin, 0.739);
+    const front = face(skin, 0.739, E.worn(g));
     const target = find(g, front, 0.629);
     if (!target) return null;
     fold(front, target.hit);
@@ -127,7 +128,7 @@ const FrostShieldRush = (() => {
       g.evading > 0
     )
       return false;
-    return !!find(g, face(r.skin, extended), 0);
+    return !!find(g, face(r.skin, extended, E.worn(g)), 0);
   }
   function start(g) {
     if (!available(g)) return false;

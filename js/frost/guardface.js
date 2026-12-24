@@ -3,6 +3,7 @@
 // Distances are metres from the grip board. Paint, jewels and the floating
 // glint do not increase protection.
 const FrostGuardFace = (() => {
+  const E = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const Rush = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const Brace = typeof module !== "undefined" ? require("./brace") : FrostBrace;
   const { abs, min, max, sin, cos, sqrt, hypot, atan2 } = Math;
@@ -294,6 +295,25 @@ const FrostGuardFace = (() => {
   }
   const rim = (skin, x, y) => margin(skin, x, y) < 0.052;
   const mesh = outlines.map((_, i) => facets(i));
+  const additions = new Map();
+  // The optional flange is only tessellated once for the chosen cut.
+  // Keep the two surfaces separate so a hit on the centre stays steel.
+  const fitting = (skin, id) => E.shape(skin, id, outline(skin));
+  function supplement(skin, id) {
+    if (!id) return null;
+    const key = skin * 8 + id;
+    if (!additions.has(key)) {
+      const faces = [],
+        blades = wedges[skin].slice();
+      for (const { a, b, c } of fitting(skin, id).triangles) {
+        const cap = triangle(...a, ...b, ...c);
+        faces.push(cap);
+        blades.push(wedge(a, b, c, cap));
+      }
+      additions.set(key, { faces, blades });
+    }
+    return additions.get(key);
+  }
   const tolerance = 1e-6;
   const wrap = (a) => atan2(sin(a), cos(a));
   // The YXZ angles and the board origin match the neutral and pressing
@@ -366,7 +386,8 @@ const FrostGuardFace = (() => {
     const a = prev.angle ?? h.angle,
       turn = wrap(h.angle - a);
     const towards = atan2(-o.vx, -o.vz);
-    const limit = Brace.form(now.skin).half;
+    const id = E.worn(g);
+    const limit = Brace.form(now.skin, id).half;
     const q = wrap(towards - a);
     // Intersect the arc with this tick before inspecting the metal.
     let f = 0;
@@ -415,6 +436,7 @@ const FrostGuardFace = (() => {
     };
     const ahead = { x: 0, y: 0, z: 0, distance: Infinity };
     const sections = mesh[now.skin];
+    const trim = supplement(now.skin, id);
     function sample(v, t) {
       const angle = a + turn * t,
         s = sin(angle),
@@ -444,8 +466,11 @@ const FrostGuardFace = (() => {
       p.jump = Infinity;
       p.range = radius + p.speed * (end - f) + tolerance;
       for (const part of sections) part(p);
+      const faceDistance = p.distance;
+      if (trim) for (const part of trim.faces) part(p);
       if (p.distance <= radius + tolerance) {
-        const w = Rush.face(now.skin).w;
+        const w = Rush.face(now.skin, undefined, id).w;
+        const extra = p.distance < faceDistance;
         return {
           fraction: f,
           stop: {
@@ -454,7 +479,8 @@ const FrostGuardFace = (() => {
             z: p.tz,
             side: clamp(p.tx / w, -1, 1),
             skin: now.skin,
-            rim: rim(now.skin, p.tx, p.ty),
+            rim: extra || rim(now.skin, p.tx, p.ty),
+            ...(extra ? { edging: id } : {}),
           },
         };
       }
@@ -554,8 +580,10 @@ const FrostGuardFace = (() => {
       depth = now.z - old.z,
       lift = now.y - old.y;
     const radius = w.move.width,
-      sections = wedges[now.skin],
-      form = Brace.form(now.skin);
+      id = E.worn(g),
+      baseCount = wedges[now.skin].length,
+      sections = supplement(now.skin, id)?.blades || wedges[now.skin],
+      form = Brace.form(now.skin, id);
     const p = {
       ...endPoint(),
       margin: 0,
@@ -595,7 +623,7 @@ const FrostGuardFace = (() => {
       fixed * rate * rate +
       6 * stroke * rate +
       twist * (2 * (travel + facetMotion + edgeSpeed) + twist * range);
-    const wide = Rush.face(now.skin).w;
+    const wide = Rush.face(now.skin, undefined, id).w;
     const eps = 0.000002;
     const slide = { spin, tilt, roll, right, depth, lift };
     const lead = endPoint(),
@@ -647,7 +675,8 @@ const FrostGuardFace = (() => {
       let jump = Infinity;
       let best = radius + eps * 2;
       let stop = /** @type {null | Record<string,any>} */ (null);
-      for (const part of sections) {
+      for (let k = 0; k < sections.length; k++) {
+        const part = sections[k];
         const bound = radius + speed * min(last - t, jump) + eps * 2;
         p.distance = bound;
         part(p, q);
@@ -664,7 +693,8 @@ const FrostGuardFace = (() => {
               nz: p.z + p.az * p.at - p.tz,
               side: clamp(p.tx / wide, -1, 1),
               skin: now.skin,
-              rim: rim(now.skin, p.tx, p.ty),
+              rim: k >= baseCount || rim(now.skin, p.tx, p.ty),
+              ...(k >= baseCount ? { edging: id } : {}),
               reach: b.heel + p.at,
               high: old.pitch + t * tilt < -0.361,
               stroke: w.id,
@@ -682,6 +712,52 @@ const FrostGuardFace = (() => {
     }
     return null;
   }
-  return { outline, point, rings, crown, collar, rivet, margin, frame, flight, steel };
+  // The bench fires a 3 cm diameter pellet normal to the grip plane.
+  // Never infer a stop from the silhouette. Use the live flight query.
+  const gauges = [
+    [
+      [0, 0.531],
+      [0.27, -0.51],
+      [0.416, 0],
+      [-0.354, 0.131],
+      [0, 0],
+    ],
+    [
+      [0, 0.58],
+      [0.28, -0.514],
+      [0.581, 0],
+      [-0.48, 0.064],
+      [0, 0],
+    ],
+    [
+      [0, 0.712],
+      [0.246, -0.656],
+      [0.422, 0],
+      [-0.374, 0],
+      [0, 0],
+    ],
+  ];
+  function proof(skin, id, point) {
+    const [x, y] = point;
+    const h = { x: 0, z: 0, angle: 0, board: { skin, x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 } };
+    const g = { s: { equip: { 9: { imprint: { edging: id } } } }, h };
+    const hit = flight(g, { x, z: 1, vx: 0, vz: -2 }, null, 1, 0.015, () => y, 0, 1, 0, h);
+    return hit?.stop || null;
+  }
+  return {
+    gauges,
+    proof,
+    outline,
+    fitting,
+    point,
+    rings,
+    crown,
+    collar,
+    rivet,
+    margin,
+    frame,
+    flight,
+    steel,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostGuardFace;

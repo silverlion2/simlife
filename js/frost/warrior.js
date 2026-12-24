@@ -1931,6 +1931,7 @@ Art.warrior = (() => {
       // The keeper carries the weapon shown on the seal.
     } else if (hasShield) shield(item, p);
     else Art.armaments.weapon(item, p);
+    if (hero && hasShield && held.edging) Art.attire.edging(item, held);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
     if (hasShield && held.device) Art.emblems.relief(item, held);
     if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
@@ -2069,6 +2070,7 @@ Art.warrior = (() => {
     bounds.getCenter(model.position).negate();
     tray.scale.setScalar(scale);
     tray.position.y = 1.392;
+    if (i === 9) actor.userData.grip = model;
     if (i !== 8) {
       const bake = Art.articulate(actor, true);
       bake();

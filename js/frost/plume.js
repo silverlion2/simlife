@@ -3,6 +3,8 @@
 // centre dips below a raised guard. A timed catch reverses the same
 // projectile and aims it once, without a homing correction.
 const FrostPlume = (() => {
+  const E = typeof module !== "undefined" ? require("./edging") : FrostEdging;
+  const rim = (stop) => (stop.edging ? E.describe(stop.edging).short : "盾缘");
   const C = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
   const { min, max, hypot, sin, cos, abs, atan2, sqrt } = Math;
   const mix = (a, b, t) => a + (b - a) * t;
@@ -210,7 +212,15 @@ const FrostPlume = (() => {
     note(
       g,
       q,
-      block ? (board?.rim ? "盾缘截羽" : "盾面截羽") : !loss ? "护盾吸收" : board === null ? "漏防" : "中招",
+      block
+        ? board?.rim
+          ? rim(board) + "截羽"
+          : "盾面截羽"
+        : !loss
+          ? "护盾吸收"
+          : board === null
+            ? "漏防"
+            : "中招",
       mark,
       loss,
       !!block,
@@ -284,7 +294,7 @@ const FrostPlume = (() => {
           const t = min(p.flight.left, along + p.flight.r) / speed;
           if (t > 0) {
             const hit = sweep(g, p, g.h, null, 0, t, t);
-            if (hit) aimed.stop = hit.board ? (hit.board.rim ? "盾缘" : "盾面") : "漏防";
+            if (hit) aimed.stop = hit.board ? (hit.board.rim ? rim(hit.board) : "盾面") : "漏防";
           }
         }
       }

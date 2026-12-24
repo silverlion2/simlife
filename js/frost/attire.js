@@ -47,6 +47,7 @@ Art.attire = (() => {
         school: g.soul ? FrostHeritage.bySlot[i].school : 0,
         soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
+        edging: i === 9 ? m?.edging : undefined,
         lining: i === 1 ? m?.lining : undefined,
         sole: i === 3 ? m?.sole : undefined,
         balance: i === 0 ? A.balance(skin, m?.weight) : null,
@@ -538,6 +539,49 @@ Art.attire = (() => {
     crest(f, steel, edge, gem, 0, y, 0.337, 0.196, 6);
     f.glow(0, y, 0.45, gem, 0.839, 0.46);
     leaf(f, edge, steel, [0, 1.48, 0], [0, 1.839, 0], 0.079, lit(gem));
+  }
+  function edging(f, p) {
+    const id = p.edging;
+    const rim = FrostGuardFace.fitting(p.skin, id);
+    if (!rim) return;
+    const copper = alloy(0xb86838);
+    const cord = Art.hide(0xad7641),
+      hide = Art.hide(0x51251c);
+    const rail = id === 2 ? copper : p.edge;
+    const panel = id === 2 ? alloy(0x965035) : id === 1 ? bright : p.steel;
+    const bands =
+      id === 4
+        ? [hide, cord, hide, hide, cord, hide, hide, hide]
+        : [black, rail, panel, p.steel, rail, black, p.steel, rail];
+    for (const { a, b, c, band } of rim.triangles) f.face(bands[band], [a, b, c]);
+    // Each fluted plate follows its own bevel. Its ridge and the
+    // dark rebate are embossed inside the rolled outer lip.
+    const accent = id === 1 ? p.steel : id === 2 ? alloy(0xd08b57) : bright;
+    for (const [a, b, c, d] of rim.panels) {
+      const point = (s, t, h) => {
+        const lerp = (l, r, k) => l + (r - l) * k;
+        const at = (k) => lerp(lerp(a[k], b[k], s), lerp(c[k], d[k], s), t);
+        return [at(0), at(1), at(2) + h];
+      };
+      const inner = point(0.5, 0.108, 0.003);
+      const outer = point(0.5, 0.92, 0.003);
+      const middle = point(0.5, id === 2 ? 0.62 : 0.36, 0.014);
+      const left = point(0.162, 0.51, 0.004),
+        right = point(0.838, 0.51, 0.004);
+      f.face(black, [a, b, point(0.965, 0.099, 0.004), point(0.035, 0.099, 0.004)]);
+      f.face(accent, [left, inner, middle]);
+      f.face(panel, [inner, right, middle]);
+      f.face(id === 3 ? p.edge : rail, [right, outer, middle]);
+      f.face(p.steel, [outer, left, middle]);
+      f.beam(black, a, c, 0.006);
+      f.beam(accent, point(0.081, 0.12, 0.004), point(0.081, 0.93, 0.004), 0.004);
+      f.rock(rail, ...point(0.5, 0.09, 0.004), 0.01, 0.01, 0.008);
+    }
+    for (const [x, y, z] of rim.studs) {
+      f.rock(black, x, y, z, 0.023, 0.023, 0.012);
+      f.rock(rail, x, y, z + 0.007, 0.016, 0.016, 0.013);
+    }
+    for (const [a, b] of rim.cords) f.beam(cord, a, b, 0.007);
   }
   function shield(f, p) {
     const { edge, gem, steel, skin, panel } = p;
@@ -1750,6 +1794,7 @@ Art.attire = (() => {
     axe,
     hammer,
     shield,
+    edging,
     dress,
     socketMarks,
     ballast,

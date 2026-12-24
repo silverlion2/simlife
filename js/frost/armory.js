@@ -55,6 +55,7 @@ const FrostArmory = (() => {
       " · " +
       statText(item.slot, power(item)) +
       (m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重") +
+      (m.edging === undefined ? "" : " · " + A.edging.patterns[m.edging].name) +
       (m.lining === undefined ? "" : " · " + A.lining.patterns[m.lining].name) +
       (m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
@@ -120,7 +121,7 @@ const FrostArmory = (() => {
       old = g.s.equip[slot],
       m = A.profile(part),
       current = A.profile(old);
-    const shield = FrostBrace.form(m.skin);
+    const shield = FrostBrace.form(m.skin, m.edging);
     const board = `持盾 ${shield.arc}° · 转向 ${shield.turn}°/秒<br>每秒耗 ${shield.drain} 臂力 · 承受推力 ${Math.round(shield.transfer * 100)}%`;
     const dirty = m.dye !== current.dye || m.skin !== current.skin || m.polish !== current.polish;
     return `<div class="locker">
@@ -234,6 +235,19 @@ const FrostArmory = (() => {
            ]
          : []),
        ["攻击间隔", sample.step.toFixed(3) + " 秒"],
+       ...(a.edging
+         ? [
+             ["盾缘", A.edging.describe(a.edging).name],
+             [
+               "改造件耗力 / 推力",
+               Math.round(A.edging.describe(a.edging).effort * 100) +
+                 "% / " +
+                 Math.round(A.edging.describe(a.edging).push * 100) +
+                 "%",
+             ],
+             ["持盾耗力 / 转向", FrostBrace.plate(g).drain + " / " + FrostBrace.plate(g).turn + "° 每秒"],
+           ]
+         : []),
        ...(a.lining
          ? [
              ["胸甲护衬", A.lining.patterns[a.lining].name],
@@ -292,6 +306,89 @@ const FrostArmory = (() => {
        <table class="matchups"><thead><tr>${["目标", "秒伤", ...A.schools].map((s) => "<th>" + s + "</th>").join("")}</tr></thead><tbody>${matchups}</tbody></table>
        <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
      </details></div>`;
+  }
+  // Shoot every cut at precisely the same location. Selecting a cut
+  // changes only the preview; no inventory write occurs on the bench.
+  const beadTargets = ["上沿", "下沿", "右侧", "擦边", "盾心"];
+  function rimProbe(skin, state, id) {
+    const xy = state.rimAim || FrostGuardFace.gauges[skin][state.rimTest ?? 1];
+    const hits = A.edging.patterns.map((p, i) => FrostGuardFace.proof(skin, i, xy));
+    const hit = hits[id];
+    return { xy, hits, point: [xy[0], xy[1], hit?.z ?? 0.104], hit };
+  }
+  function place(hit) {
+    return hit ? (hit.edging ? A.edging.describe(hit.edging).short : hit.rim ? "盾缘" : "盾面") : "穿过";
+  }
+  const position = ([x, y]) => {
+    const dx = Math.round(x * 100),
+      dy = Math.round(y * 100);
+    const a = dx ? (dx > 0 ? "右" : "左") + Math.abs(dx) : "";
+    const b = dy ? (dy > 0 ? "上" : "下") + Math.abs(dy) : "";
+    return !a && !b ? "正中" : a + (a && b ? " " : "") + b + " 厘米";
+  };
+  function takeAim(state, skin, id, x, y) {
+    state.rimAim = [x, y];
+    const probe = rimProbe(skin, state, id);
+    const root = document.querySelector(".rim-bench");
+    if (root) {
+      root.querySelectorAll("[data-stop]").forEach((v, i) => {
+        v.textContent = place(probe.hits[i]);
+        v.classList.toggle("hit", !!probe.hits[i]);
+      });
+      root.querySelectorAll(".sole-floor button").forEach((el) => el.setAttribute("aria-pressed", "false"));
+      root.querySelector(".bead-point").textContent = position(probe.xy);
+    }
+    return probe;
+  }
+  function rimBench(g, state, stat, btn, pay, proposal, probe) {
+    const E = A.edging,
+      id = stat.edging,
+      actual = E.worn(g);
+    const piece = g.s.equip[9],
+      skin = A.profile(piece).skin;
+    const fitted = piece.imprint?.edging !== undefined;
+    const need = !fitted && E.cost.some((n, i) => n > g.s.stock[i]);
+    const cost = !g.town
+      ? "在霜港可加工"
+      : fitted
+        ? "支架已装 · 更换免费"
+        : (need ? "材料不足" : "首装") + "　" + pay(E.cost);
+    const note = proposal ? proposal.summary : fitted ? "选择盾缘试装" : "首装后，本盾可免费换边";
+    const buttons = beadTargets
+      .map(
+        (label, i) =>
+          `<button data-act="rimTest:${i}" aria-pressed="${!state.rimAim && i === (state.rimTest ?? 1)}">${label}</button>`,
+      )
+      .join("");
+    const rows = E.patterns
+      .map((p, j) => {
+        const on = j === actual,
+          chosen = j === id;
+        const b = FrostBrace.form(skin, j);
+        const hit = probe.hits[j];
+        return `<button class="weight-choice${chosen ? " selected" : ""}" data-act="${on ? "decline" : "edging:" + j}" aria-pressed="${chosen}" title="${p.use} · 防护 ${b.arc}°" ${on && !proposal ? "disabled" : ""}>
+        <strong>${p.name}${on ? "<i>现</i>" : ""}</strong>
+        <span>${b.drain}</span><span>${b.turn}°</span><span>${Math.round(p.effort * 100)} / ${Math.round(p.push * 100)}%</span>
+        <span data-stop="${j}" class="${hit ? "hit" : ""}">${place(hit)}</span></button>`;
+      })
+      .join("");
+    const pattern = E.patterns[id],
+      board = FrostBrace.form(skin, id);
+    const caption = proposal ? "试装" : fitted ? "已装" : "原装";
+    const free = FrostShieldRush.freeHand(A.profile(g.s.equip[0]).skin);
+    return `<section class="weight-bench rim-bench">
+      <div class="bench-bar">${recipeTabs(btn, 6)}<div class="weight-actions">${btn("fitFocus", state.focus ? "全身" : "特写")}</div></div>
+      <div class="balance-readout">${icon(piece, g.s.tide)}<div><b class="t${piece.tier}">${gearName(piece)}　·　${pattern.name}</b>
+      <small>${caption}　${pattern.use}　·　防护 ${board.arc}°</small></div></div>
+      <div class="weight-table" role="group" aria-label="盾缘改造">
+        <div class="weight-label"><span>盾缘</span><span>耗力/秒</span><span>转向/秒</span><span title="只有命中改造件时才影响承受的冲击">受击耗力 / 推力</span><span>落点</span></div>${rows}
+      </div>
+      <div class="sole-floor" role="group" aria-label="试射落点"><b>试射</b>${buttons}<small class="bead-point" aria-live="polite">${position(probe.xy)}</small></div>
+      <div class="weight-result"><div>${cost}<small>${note}</small></div>
+        <div class="weight-actions">${btn("decline", "取消", "", !proposal)}${btn("temper", fitted ? "确认换边" : "确认安装", "primary", !g.town || !proposal || need)}</div>
+      </div>
+      <small class="weight-help">${!free ? "<strong>主手需双手，实战无法持盾。</strong>" : state.focus ? "<strong>点盾面</strong> 自选落点，拖动旋转。" : "切换特写可点选落点。"}用直径 3 厘米弹丸垂直试射。受击倍率只影响改造件。</small>
+    </section>`;
   }
   function padBench(g, state, stat, btn, pay, proposal) {
     const L = A.lining,
@@ -362,7 +459,7 @@ const FrostArmory = (() => {
       duration,
     );
   }
-  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底", "护衬"];
+  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底", "护衬", "盾缘"];
   const recipeTabs = (btn, current) =>
     '<div class="tabs bench-tabs">' +
     recipes.map((s, i) => btn("recipe:" + i, s, active(i, current))).join("") +
@@ -622,6 +719,9 @@ const FrostArmory = (() => {
       worn[slot] = A.styled(active, skin, dye, polish);
     }
     if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
+    const edging = tab === 3 && slot === 9 && state.recipe === 6;
+    const rimPlan = edging && state.operation?.act === "edging" && A.quote(g, 9, "edging", state.operation.n);
+    if (rimPlan) worn[9] = { ...worn[9], imprint: rimPlan.next };
     const lining = tab === 3 && slot === 1 && state.recipe === 5;
     const padPlan = lining && state.operation?.act === "lining" && A.quote(g, 1, "lining", state.operation.n);
     if (padPlan) worn[1] = { ...worn[1], imprint: padPlan.next };
@@ -633,6 +733,8 @@ const FrostArmory = (() => {
       weighing && state.operation?.act === "weight" && A.quote(g, 0, "weight", state.operation.n);
     if (proposal) worn[0] = { ...worn[0], imprint: proposal.next };
     const stat = kit?.stat || g.assess(worn);
+    const skin = A.profile(worn[9]).skin;
+    const probe = edging && rimProbe(skin, state, stat.edging);
     const skill = A.estimate(stat, FrostFencing.preview(kit || s));
     const label =
       tab === 5
@@ -643,13 +745,15 @@ const FrostArmory = (() => {
           ? "试穿预览"
           : tab === 0 && state.style
             ? "造型预览"
-            : lining
-              ? (padPlan ? "预览 · " : "护衬 · ") + A.lining.patterns[stat.lining].name
-              : boot
-                ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
-                : weighing
-                  ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
-                  : A.names[slot][worn[slot].imprint?.skin || 0];
+            : edging
+              ? (rimPlan ? "预览 · " : "盾缘 · ") + A.edging.describe(stat.edging).name
+              : lining
+                ? (padPlan ? "预览 · " : "护衬 · ") + A.lining.patterns[stat.lining].name
+                : boot
+                  ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
+                  : weighing
+                    ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
+                    : A.names[slot][worn[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
@@ -678,13 +782,15 @@ const FrostArmory = (() => {
           : tab === 2
             ? sheet(g, btn)
             : tab === 3
-              ? lining
-                ? padBench(g, state, stat, btn, pay, padPlan)
-                : boot
-                  ? bootBench(g, state, stat, btn, pay, solePlan)
-                  : weighing
-                    ? counterweights(g, state, stat, btn, pay)
-                    : workbench(g, state, btn, pay)
+              ? edging
+                ? rimBench(g, state, stat, btn, pay, rimPlan, probe)
+                : lining
+                  ? padBench(g, state, stat, btn, pay, padPlan)
+                  : boot
+                    ? bootBench(g, state, stat, btn, pay, solePlan)
+                    : weighing
+                      ? counterweights(g, state, stat, btn, pay)
+                      : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
                 : wardrobe(g, state, worn, btn);
@@ -694,9 +800,10 @@ const FrostArmory = (() => {
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
       chip("普攻秒伤", skill.dps);
-    const focused = (tab === 0 || weighing || boot || lining) && state.focus;
+    const focused = (tab === 0 || weighing || boot || lining || edging) && state.focus;
     const angle =
       ((weighing && view.inspection?.weighing) ||
+        (edging && view.inspection?.edging) ||
         (lining && view.inspection?.lining != null) ||
         (boot && view.inspection?.boot && view.inspection.underside === state.underside)) &&
       view.inspection.focused === focused
@@ -715,7 +822,14 @@ const FrostArmory = (() => {
     );
     view.preview(
       document.querySelector("#mannequin"),
-      focused ? { part: slot, weighing, underside: boot && state.underside } : null,
+      focused
+        ? {
+            part: slot,
+            weighing,
+            underside: boot && state.underside,
+            ...(edging ? { probe, aim: (x, y) => takeAim(state, skin, stat.edging, x, y) } : {}),
+          }
+        : null,
       worn,
       kit?.tide || s.tide,
       angle,
@@ -723,6 +837,7 @@ const FrostArmory = (() => {
     if (view.inspection) {
       view.inspection.weighing = weighing;
       view.inspection.boot = boot;
+      view.inspection.edging = edging;
       view.inspection.lining = lining ? stat.lining : null;
       view.inspection.underside = state.underside;
       view.inspection.focused = focused;

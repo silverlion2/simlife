@@ -57,6 +57,7 @@ const files = [
     "sentries",
     "model",
     "conditions",
+    "edging",
     "traction",
     "lining",
     "armor",

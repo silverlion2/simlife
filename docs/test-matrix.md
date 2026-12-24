@@ -520,3 +520,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `node --test tests/frost/wild.test.js` compares the low and high guard at nine rates from 12 to 240 Hz. Verify the left and right lanes, the gap, a dash, three shield profiles, two moving centres, partial ticks and a return that hits a new target or goes wide.
 - `npm run test:frost:rigs` follows three volleys from wing sockets through low interception, missed guard and timed return. Compare travel orientation, actual attachment, fragment height, recovery and release.
 - `npm run test:frost:plume` switches the third beast drill to slow practice. Hold Shift, inspect the rim or face, return to real speed and take the next hit at 1024 × 720. Inspect both in F3 and compare saved progress after leaving.
+
+### Shield edges
+
+- `node --test tests/frost/edging.test.js tests/frost/guardface.test.js tests/frost/wild.test.js` checks a paid bracket, invalid data, legacy saves, kit changes, closed cuts, 75 bench shots, load, actual weapon sweeps, low quills, and receipt consistency.
+- `npm run test:frost:rigs` compares all collision vertices with local model vertices for 12 fitted shields in both studio and combat. It follows a struck point through 60 interrupted and raised poses.
+- `npm run test:frost:edging` targets the desktop viewport, grip picking, shot comparisons, mount and refit accounting during idle deliveries, reload, a bronze interception, F3, the field lock and return.

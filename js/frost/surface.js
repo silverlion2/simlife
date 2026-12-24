@@ -591,6 +591,7 @@ FrostFX.surface = (() => {
     const theta = p.angle + b.angle;
     const normal = Math.atan2(impact.surface.x, impact.surface.z);
     const stroke = b.stop?.stroke;
+    const metal = FrostEdging.struck(b).material;
     const edge =
       stroke != null
         ? b.stop.direction + (stroke === 0 ? Math.PI / 2 : 0)
@@ -600,9 +601,9 @@ FrostFX.surface = (() => {
         x: world.x,
         y: world.y,
         z: world.z,
-        material: "plate",
+        material: metal,
         arm: b.missile ? 4 : -1,
-        elastic: 0.325,
+        elastic: b.stop?.edging ? FrostPhysics.surfaces[metal][0] : 0.325,
         normal,
         edge,
         vertical: stroke === 1 ? -1.588 : stroke === 2 ? 0.143 : -0.551,

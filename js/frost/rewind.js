@@ -296,6 +296,7 @@ const FrostRewind = (() => {
   }
   function guardLabel(view, hit) {
     const quill = hit.plume ?? hit.caught?.plume;
+    const rim = hit.caught?.stop?.edging ? FrostEdging.struck(hit.caught).short : "盾缘";
     if (quill) {
       const stop = hit.caught;
       const action = quill.outbound
@@ -304,7 +305,7 @@ const FrostRewind = (() => {
           ? hit.strong
             ? "架反冰羽"
             : stop.stop?.rim
-              ? "盾缘截羽"
+              ? rim + "截羽"
               : "盾面截羽"
           : hit.throughGuard
             ? "冰羽漏防"
@@ -335,7 +336,7 @@ const FrostRewind = (() => {
     if (b?.bite) {
       if (!b.endure) return hit.strong ? "架反扑咬" : "架挡扑咬";
       return (
-        (b.exhausted ? "力竭" : b.stop?.rim ? "盾缘拦狼" : "盾面拦狼") + " · 臂力 −" + Math.round(b.paid)
+        (b.exhausted ? "力竭" : b.stop?.rim ? rim + "拦狼" : "盾面拦狼") + " · 臂力 −" + Math.round(b.paid)
       );
     }
     if (!b?.endure) return hit.strong ? "架反" : "格挡";
@@ -345,9 +346,9 @@ const FrostRewind = (() => {
         ? "持盾"
         : b.missile
           ? b.stop.rim
-            ? "盾缘截弹"
+            ? rim + "截弹"
             : "盾面截弹"
-          : (b.stop.high ? "高架" : "平架") + (b.stop.rim ? "盾缘" : "盾面");
+          : (b.stop.high ? "高架" : "平架") + (b.stop.rim ? rim : "盾面");
     return label + " · 臂力 −" + Math.round(b.paid);
   }
   function mark(view, hit, q = hit.point) {

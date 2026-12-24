@@ -212,6 +212,7 @@ const Frost = (() => {
     draws: 0,
     bashes: 0,
     braces: 0,
+    rimHits: 0,
     exhausted: 0,
     bashWear: 0,
     shieldsBroken: 0,

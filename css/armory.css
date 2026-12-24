@@ -1690,3 +1690,26 @@
   .pad-demonstration {padding-block:4px;font-size:13px}
   #content .pad-bench .weight-help {margin-top:4px}
 }
+
+/* Test the same point on all five shield rims before fitting a bracket. */
+.rim-bench { --gauge: 1.24fr .85fr .9fr 1.52fr .72fr; }
+.rim-bench .balance-readout { justify-content:flex-start; }
+.rim-bench .sole-floor { gap:4px; }
+.rim-bench .sole-floor b { color: #dec69e; }
+#content .rim-bench .sole-floor button { padding-inline:9px; }
+#content .rim-bench .sole-floor .bead-point { margin-left:auto; white-space:nowrap; color:#ffe0a2; }
+.rim-bench [data-stop] { color:#f6a18b; }
+.rim-bench [data-stop].hit { color:#8bdecd; }
+.rim-bench .selected [data-stop].hit { color:#ffe39a; }
+#content .armory:has(.rim-bench) #mannequin {cursor:crosshair}
+@media (max-height:840px) {
+  #content .armory:has(.rim-bench) .quick-stats { display:none; }
+}
+@media (max-width:1150px),(max-height:720px) {
+  #content .armory .weight-bench .bench-tabs button {padding-inline:5px;white-space:nowrap}
+  #content .rim-bench .sole-floor button { padding-inline:5px; }
+  #content .rim-bench .weight-choice { padding:4px; }
+  #content .rim-bench .weight-help { font-size:12px; }
+  .rim-bench .weight-label {font-size:12px;}
+  .rim-bench .sole-floor b {font-size:13px;}
+}

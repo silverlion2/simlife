@@ -518,6 +518,7 @@ test("refuge, withdrawal and invulnerable step count as escapes, ward absorbs wi
 });
 
 function owl({
+  edging = 0,
   d = 5,
   x = 0,
   level = 0,
@@ -531,6 +532,7 @@ function owl({
   const s = F.initial(1);
   s.wins = [1, 1, 1];
   s.equip[9] = A.styled(s.equip[9], skin, 0);
+  if (edging) s.equip[9].imprint = { ...A.profile(s.equip[9]), edging, forged: true };
   const events = [],
     hits = [];
   const g = new F.World(
@@ -599,6 +601,19 @@ function owl({
   return { g, e, h, events, hits, book, last, early, other, hp, ehp };
 }
 
+test("the hanging skirt rescues a low off-axis feather that slips past the original kite", () => {
+  for (const hz of [12, 20, 30, 60, 120, 240])
+    for (let edging = 0; edging < 5; edging++) {
+      const { g, last, hits } = owl({ level: 1, x: 0.394, hz, edging });
+      assert.equal(last.loss, edging === 2 ? 7 : 21);
+      assert.equal(last.lanes[1].result, edging === 2 ? "裙甲截羽" : "漏防");
+      assert.equal(g.tally.rimHits, edging === 2 ? 1 : 0);
+      if (edging === 2) {
+        assert.equal(hits[0].p.block.stop.edging, 2);
+        assert(Math.abs(hits[0].p.block.stop.y + 0.51) < 0.001);
+      }
+    }
+});
 test("the low centre feather catches the rim and passes under a high shield at different frame rates", () => {
   for (const hz of [12, 20, 24, 30, 48, 60, 120, 144, 240]) {
     const low = owl({ level: 1, hz }),

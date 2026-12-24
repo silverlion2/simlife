@@ -617,3 +617,11 @@ A close wolf commits to a lower second curve when the wind-up begins. A weak map
 Successful active counters turn the original projectile in place. Its new direction is locked and the unused part of the tick belongs to the return. Damage and stagger require a separate collision with a living enemy. The existing staff spell reflection stays independent. Markers capture contact coordinates and velocity without retaining any world objects.
 
 The wrist and beak joints supply the draw animation. A fragment lodged in a surface is attached in joint coordinates. A stun eases the wing beat without reposing the joint on the impact tick. Other shards use the existing floor and wall rebound solver. The practice clock only slows the current drill.
+
+### Shield fittings
+
+`FrostEdging` folds each of three shield outlines into a closed strip. The same triangles are passed to the articulated grip and both sweep solvers. `FrostGuardFace` lazily caches optional caps and blade wedges. A stop carries the fitting ID only when the accessory won the actual closest contact. Visual studs, flutes and stitching do not enlarge the collision volume. Held rotation and drain apply to the whole board. A separate effort and recoil factor applies at a flange. The material flows through the contact mark, quill and review.
+
+The fitting bench rotates a grip from the studio actor. A mouse pick is unprojected onto its local plane. Five perpendicular pellet sweeps share the chosen point. Pending changes use a temporary imprint until the workshop transaction succeeds. The original item owns the bracket. An explicit zero preserves the paid socket when the rim is removed. Old items omit the optional field entirely.
+
+The optional journal tuple stores the opening cut and total flange catches, including a second shield drawn later. The count may never exceed blocked hits.

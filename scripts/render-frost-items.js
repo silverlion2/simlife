@@ -35,6 +35,7 @@ async function bake() {
     for (const name of [
       "three",
       "conditions",
+      "edging",
       "traction",
       "lining",
       "arsenal",

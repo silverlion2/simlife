@@ -164,3 +164,7 @@ The lower rim of the press is bright enough to follow through its legs. Show the
 ### Quills in flight
 
 Each feather emerges from a wrist or the bill. Draw the centre below the outer pair. Keep the tip clear of the wake. The cold blue shaft changes to warm gold after a successful counter. Follow the ground with the warning circles. Show each lane in its own row and retain the last height, health loss and return damage until the next fan leaves the wings.
+
+### Shield bench
+
+The focused shield uses the normal item turntable. A cold green reticle marks a base hit, gold marks the selected fitting and coral shows a miss. Table text names the exact surface for all five proposals. Preset buttons and a grip-relative centimetre readout make the same test available without precise pointing. Rolled steel, copper skirting, plate seams and diagonal leather lace follow the local bevels. Small rivets and relief do not claim extra cover.

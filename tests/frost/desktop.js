@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--edging") ||
     process.argv.includes("--plume") ||
     process.argv.includes("--quake") ||
     process.argv.includes("--pounce") ||
@@ -52,6 +53,10 @@ async function play() {
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--edging")) {
+    s.wins = [1, 1, 0];
+    s.stock[3] = 1;
+  }
   if (process.argv.includes("--plume")) s.wins = [1, 1, 0];
   if (process.argv.includes("--quake")) s.wins = [1, 0, 0];
   const original = JSON.parse(JSON.stringify(s));
@@ -110,7 +115,8 @@ async function play() {
       }
     };
     const ready = async () => {
-      await page.waitForSelector("#loading", { state: "hidden" });
+      // GPU emulation can spend several minutes compiling all of the town materials on a cold start.
+      await page.waitForSelector("#loading", { state: "hidden", timeout: 300000 });
       await page.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
       );
@@ -222,6 +228,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--edging"))
+      return await require("./edging").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--lining"))
       return await require("./lining").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--sole"))

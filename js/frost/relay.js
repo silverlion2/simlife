@@ -82,7 +82,14 @@ const FrostRelay = (() => {
       side: abs(atan2(sin(bearing), cos(bearing))),
       paid: hit?.paid || 0,
       high: g.art.brace.level > 0.5,
-      edge: hit?.stop ? { x: hit.stop.x, y: hit.stop.y, rim: hit.stop.rim } : null,
+      edge: hit?.stop
+        ? {
+            x: hit.stop.x,
+            y: hit.stop.y,
+            rim: hit.stop.rim,
+            ...(hit.stop.edging ? { edging: hit.stop.edging } : {}),
+          }
+        : null,
       // A fresh push replaces the displacement reading. Keeping this
       // one lets the last steps settle without losing earlier distances.
       drift: hit?.endure ? g.practice.displacement : null,

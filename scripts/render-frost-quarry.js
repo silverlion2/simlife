@@ -35,6 +35,7 @@ async function bake() {
       "trajectory",
       "plume",
       "pounce",
+      "edging",
       "traction",
       "quake",
       "wild",

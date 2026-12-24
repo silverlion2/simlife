@@ -451,7 +451,19 @@ const FrostView = (() => {
         [0, 9].map((slot) => {
           const q = equip[slot];
           const m = FrostArsenal.profile(q);
-          return [q.kit, q.tier, q.plus, q.soul, m.skin, m.dye, m.polish, m.weight, m.sole, m.stones];
+          return [
+            q.kit,
+            q.tier,
+            q.plus,
+            q.soul,
+            m.skin,
+            m.dye,
+            m.polish,
+            m.weight,
+            m.sole,
+            m.edging,
+            m.stones,
+          ];
         }),
       );
     }
@@ -1223,6 +1235,56 @@ const FrostView = (() => {
           for (const origin of node.userData.ballast || []) gauges.push({ node, origin });
         });
       }
+      // Convert a short mouse click to the shield grip's coordinates.
+      // The pellet always travels normal to the board. Camera rotation,
+      // enlargement and vertical panning only affect how a point is picked.
+      const grip = blueprint?.probe && subject.userData.grip;
+      const pickRim = (x, y) => {
+        const rect = canvas.getBoundingClientRect();
+        const nx = (2 * (x - rect.left)) / rect.width - 1,
+          ny = 1 - (2 * (y - rect.top)) / rect.height;
+        const at = (z) => grip.worldToLocal(new T.Vector3(nx, ny, z).unproject(cam));
+        const a = at(-1),
+          d = at(1).sub(a).normalize();
+        // At an edge-on angle the grip projection becomes singular.
+        if (Math.abs(d.z) < 0.12) return;
+        const point = a.addScaledVector(d, (0.105 - a.z) / d.z);
+        if (Math.abs(point.x) > 1.3 || Math.abs(point.y) > 1.3) return;
+        blueprint.probe = blueprint.aim(point.x, point.y);
+      };
+      const markRim = (ctx) => {
+        if (!grip) return;
+        const sample = blueprint.probe;
+        const aim = grip.localToWorld(new T.Vector3().fromArray(sample.point)).project(cam);
+        const x = ((1 + aim.x) * canvas.width) / 2,
+          y = ((1 - aim.y) * canvas.height) / 2;
+        const scale = Math.min(canvas.width / 380, canvas.height / 440);
+        const color = sample.hit ? (sample.hit.edging ? "#ffdf8f" : "#9cfff2") : "#ff906a";
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.shadowBlur = 6 * scale;
+        ctx.shadowColor = "#07090c";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.45;
+        ctx.fillStyle = sample.hit ? "#ffda701a" : "#e745222f";
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, tau);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          ctx.moveTo(0, -8);
+          ctx.lineTo(0, -19);
+          ctx.rotate(pi / 2);
+        }
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.75, 0, tau);
+        ctx.fill();
+        ctx.restore();
+      };
       const markWeights = (ctx) => {
         if (!gauges.length) return;
         ctx.save();
@@ -1304,6 +1366,7 @@ const FrostView = (() => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(this.studio.domElement, 0, 0);
         markWeights(ctx);
+        markRim(ctx);
       };
       const magnify = (step) => {
         zoom = step ? Frost.clamp(zoom + step * 0.25, 1, maxZoom) : 1;
@@ -1420,6 +1483,10 @@ const FrostView = (() => {
             if (!live) attach();
             paint(subject.rotation.y);
           });
+      };
+      canvas.onpointerup = (e) => {
+        if (!grip || dragging?.id !== e.pointerId || e.button !== 0) return;
+        if (Math.hypot(dragging.x - e.clientX, dragging.y - e.clientY) < 4) pickRim(e.clientX, e.clientY);
       };
       canvas.onlostpointercapture = (e) => {
         if (dragging?.id !== e.pointerId) return;
