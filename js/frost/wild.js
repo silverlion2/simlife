@@ -76,7 +76,8 @@ const FrostWild = (() => {
     const length =
       id === 1 ? ray(g, e, angle, clamp(reach + 0.53, 0.84, entry.reach + 0.49)) : id === 2 ? entry.r : 10.93;
     const coil = id === 1 ? ray(g, e, angle + Math.PI, clamp(2.64 - reach, 0, 1.927)) : 0;
-    const lane = id === 1 ? pounce.lane(g, length + coil) : null;
+    const low = id === 1 && reach < 2.85;
+    const lane = id === 1 ? pounce.lane(g, length + coil, low) : null;
     const flights = id === 3 ? volley.map((a) => ({ a, length: ray(g, e, angle + a, length) })) : [];
     e.hunt = {
       id,
@@ -85,6 +86,7 @@ const FrostWild = (() => {
       z: e.z - Math.cos(angle) * coil,
       length: length + coil,
       coil,
+      low,
       teeth: lane ? ray(g, e, angle, Math.max(0, lane.far - coil)) + coil : length,
       jawStart: lane?.near ?? 0,
       cap: lane?.cap ?? entry.r,

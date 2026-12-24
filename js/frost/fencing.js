@@ -389,6 +389,13 @@ const FrostFencing = (() => {
       length: 5.2 + 3.8 * charge,
     };
   }
+  // A live jaw compresses against the wrist before its full weight
+  // reaches the shoulder. Preserve the end time of the original action.
+  function wolfRecoil(left) {
+    const t = 0.238 - left,
+      k = Math.min(1, t / 0.055);
+    return 1 - (t * k * (2 - k)) / 0.238;
+  }
   function pose(g) {
     const a = g.art;
     if (a.change?.ready) return { ...g.h, change: a.change, cast: -1, swing: 0 };
@@ -409,7 +416,7 @@ const FrostFencing = (() => {
         guard: a.guard / brace,
         elevation: cover.elevation(a.brace),
         ease,
-        recoil: a.recoil / 0.238,
+        recoil: a.block?.bite ? wolfRecoil(a.recoil) : a.recoil / 0.238,
         block: a.block,
         press: a.press,
         held: a.held,

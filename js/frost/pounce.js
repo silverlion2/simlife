@@ -21,23 +21,26 @@ const FrostPounce = (() => {
   ];
   const clip = 0.278;
   const unload = (bite) => 1 - ease(clamp(bite.age / (clip * 0.76)));
-  function pose(t) {
+  function pose(t, low = false) {
     const pre = 1 - clamp(t * 3.61),
       lift = sin(PI * t),
       rock = sin(2 * PI * t);
+    // A short approach drives the breast forward, below the high
+    // guard. Both curves agree at takeoff and at a clean landing.
+    const duck = low ? lift : 0;
     return {
-      h: 1.034 - 0.266 * pre + 0.36 * lift,
+      h: 1.034 - 0.266 * pre + 0.36 * lift - 0.246 * duck,
       z: -0.088 * pre + 0.076 * lift,
-      pitch: 0.147 * pre - 0.118 * rock + 0.026 * lift,
-      throat: -0.163 * pre + 0.129 * lift,
-      head: 0.132 - 0.064 * lift + 0.057 * rock,
+      pitch: 0.147 * pre - 0.118 * rock + 0.026 * lift + 0.102 * duck,
+      throat: -0.163 * pre + 0.129 * lift + 0.13 * duck,
+      head: 0.132 - 0.064 * lift + 0.057 * rock - 0.113 * duck,
       mouth: 0.066 + 0.266 * pre + 0.568 * lift,
       lift,
       pre,
     };
   }
-  function jaw(k) {
-    const o = pose(k);
+  function jaw(k, low = false) {
+    const o = pose(k, low);
     let y = o.h,
       z = o.z,
       angle = o.pitch;
@@ -60,12 +63,13 @@ const FrostPounce = (() => {
   // and end of a step. The short chords bound error without tying the
   // result to a monitor's refresh rate.
   const steps = 64;
-  const samples = Array.from({ length: steps + 1 }, (_, j) => jaw(j / steps));
-  const reach = max(...samples.flat().map((q) => q.z)) + radius;
+  const curves = [false, true].map((low) => Array.from({ length: steps + 1 }, (_, j) => jaw(j / steps, low)));
+  const reach = max(...curves.flat(2).map((q) => q.z)) + radius;
   // A player standing on the warning line can use the width of their
   // own body to judge a dodge. Shields may still intercept from outside.
   const spread = max(...teeth.map(([x]) => abs(x)));
-  function lane(g, length) {
+  function lane(g, length, low = false) {
+    const samples = curves[low ? 1 : 0];
     const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
     const cap = P.profile(g, g.h)[0] + radius;
     let near = Infinity,
@@ -125,7 +129,7 @@ const FrostPounce = (() => {
       const ratio = total > 1e-9 ? (ease(t) - ease(first)) / total : k;
       const x = mix(before.x, after.x, ratio),
         z = mix(before.z, after.z, ratio);
-      const f = samples[t * steps] || jaw(t);
+      const f = curves[p.low ? 1 : 0][t * steps] || jaw(t, p.low);
       const points = f.map((q) => ({ x: x + q.z * sn + q.x * cs, y: q.y, z: z + q.z * cs - q.x * sn }));
       return { t, x, z, h, points };
     };
@@ -253,6 +257,7 @@ const FrostPounce = (() => {
     const bite = (e.landingBite = {
       age: 0,
       phase: hit.phase,
+      low: p.low,
       part: hit.part,
       load,
       held: false,

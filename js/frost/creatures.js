@@ -770,13 +770,16 @@ Art.creature = (() => {
       const time = stopped ? clamp(bite.age / FrostPounce.clip) : 0;
       const stroke = stopped || (unit.hunt?.id === 1 && unit.hunt.fired && !fall);
       const u = stopped ? bite.phase : progress;
-      const action = stroke ? FrostPounce.pose(u) : null;
+      const low = stopped ? bite.low : unit.hunt?.low;
+      const action = stroke ? FrostPounce.pose(u, low) : null;
       const ease = (x) => {
         const a = clamp(x);
         return a * a * (3 - 2 * a);
       };
       const fade = stopped ? FrostPounce.unload(bite) : 1;
-      const check = stopped ? Math.sin(pi * clamp(time / 0.77)) * (bite.held ? 1 : 0.64) : 0;
+      const check = stopped
+        ? Math.sin(pi * clamp(time / 0.77)) * (bite.held ? 1 : 0.64) * ease(bite.age / 0.043)
+        : 0;
       const squat = stopped ? Math.sin(pi * clamp((time - 0.26) / 0.74)) : 0;
       if (action) {
         pre = action.pre * fade;
@@ -785,9 +788,7 @@ Art.creature = (() => {
       const leap = burst,
         gait = unit.walk || 0;
       const h =
-        1.034 -
-        0.266 * pre +
-        0.36 * leap -
+        (action ? 1.034 + (action.h - 1.034) * fade : 1.034 - 0.266 * pre + 0.36 * leap) -
         0.326 * buckle +
         0.051 * Math.sin(gait * 2) * run -
         0.626 * fall -
@@ -864,8 +865,9 @@ Art.creature = (() => {
           idle * (-0.089 * Math.sin(t * 1.61) + 0.317 * m.twist) + (bite?.across || 0) * check * 0.262;
         head.rotation.z *= idle;
         if (stopped) {
-          // Pin only the initial contact to the actual shield or garment.
-          // The root is already recoiling. Release with a short, smooth ease.
+          // Follow the point on the actual moving surface during tooth
+          // compression. The arm yields first and the neck follows it.
+          // Limit the extra excursion and release before the jaws close.
           const pin = seats.get(bite);
           if (pin && bite.age < 0.103) {
             if (!pin.local) {
@@ -874,7 +876,16 @@ Art.creature = (() => {
               body.worldToLocal(tooth);
               pin.local = v.sub(tooth).clone().clampLength(0, 0.278);
             }
-            throat.position.addScaledVector(pin.local, 1 - ease(bite.age / 0.103));
+            const correction = 1 - ease(bite.age / 0.103);
+            if (bite.age < 0.053) {
+              const v = pin.joint.localToWorld(anchor.copy(pin.at));
+              body.worldToLocal(v);
+              const tooth = nodeOf(bite.part).localToWorld(offset.copy(points[bite.part]));
+              body.worldToLocal(tooth);
+              v.sub(tooth).addScaledVector(pin.local, -correction).clampLength(0, 0.172);
+              throat.position.addScaledVector(v, 1 - ease((bite.age - 0.012) / 0.041));
+            }
+            throat.position.addScaledVector(pin.local, correction);
           }
         }
       }
@@ -910,7 +921,10 @@ Art.creature = (() => {
         if (!fall) {
           // Forepaws spread under the shoulder before the rear pair
           // drops. A glancing blow loads the leading side first.
-          const arc = leap * (front ? 1 - ease((time - 0.012 + 0.025 * d * (bite?.across || 0)) / 0.504) : 1);
+          const arc =
+            leap *
+            (low ? 0.618 : 1) *
+            (front ? 1 - ease((time - 0.012 + 0.025 * d * (bite?.across || 0)) / 0.504) : 1);
           const roll = d * (0.027 + 0.125 * pre + 0.196 * buckle);
           track.place(i, l, z, roll, lift, arc, !!action, bite?.load || 1, squat);
           continue;
@@ -2059,7 +2073,8 @@ Art.creature = (() => {
       }
     };
   }
-  create.seat = (bite, world) => seats.set(bite, { world: world.clone(), local: null });
+  create.seat = (bite, spot) =>
+    seats.set(bite, { world: spot.world.clone(), joint: spot.joint, at: spot.local.clone(), local: null });
   create.pin = (bite) => seats.get(bite);
   return create;
 })();

@@ -477,7 +477,7 @@ FrostFX.surface = (() => {
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
     if (p.incoming?.bite) {
       if (face.garment) fangMarks.set(p.incoming.bite, face.garment);
-      Art.creature.seat(p.incoming.bite, spot.world);
+      Art.creature.seat(p.incoming.bite, spot);
     } else if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false, null, p.incoming);
     Art.longarms.constrain(
@@ -580,7 +580,7 @@ FrostFX.surface = (() => {
       impact.surface,
     );
     clashes.set(b, point);
-    if (b.bite) Art.creature.seat(b.bite, world);
+    if (b.bite) Art.creature.seat(b.bite, impact);
     else if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
     return point;

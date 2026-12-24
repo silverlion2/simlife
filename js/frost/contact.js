@@ -88,7 +88,13 @@ FrostFX.contact = (() => {
               : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
+    const bite = p.caught?.bite ?? p.incoming?.bite;
     if (!fade) FrostCadence.contact(view, p);
+    if (bite && view.feedback && (view.t >= view.freeAt || view.hold > 0)) {
+      const stop = p.caught ? 0.026 : 0.019;
+      view.hold = Math.max(view.hold, stop * (view.feedback === 2 ? 1.28 : 1));
+      view.freeAt = view.t + 0.138;
+    }
     if (view.game.practice) FrostRewind.mark(view, p, joint ?? { x, y: lift, z });
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
     const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
@@ -263,10 +269,14 @@ FrostFX.contact = (() => {
     star.position.set(x, lift, z);
     star.material.depthTest = false;
     star.renderOrder = 6;
-    view.timed(star, p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
+    const seat = bite && Art.creature.pin(bite);
+    view.timed(star, bite ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
+      if (seat) seat.joint.localToWorld(star.position.copy(seat.at));
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(
-        (p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) * strength * (0.63 + 1.46 * u),
+        (bite ? 0.346 : p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) *
+          strength *
+          (0.63 + 1.46 * u),
       );
       star.material.opacity = (1 - u) ** 1.46;
     });

@@ -317,7 +317,13 @@ test("a close wolf sets back as it crouches and a low pounce passes under a rais
     const flat = wolf({ dist }),
       high = wolf({ dist, level: 2 });
     assert.equal(flat.last.loss, 4);
-    assert(flat.last.distance > dist - 0.022);
+    assert(flat.last.distance > 2.3 && flat.last.distance < 2.33);
+    for (const { bite } of [flat.last, high.last]) {
+      assert(bite.low);
+      const low = W.pounce.jaw(bite.phase, true)[bite.part];
+      const normal = W.pounce.jaw(bite.phase)[bite.part];
+      assert(low.y < 1.12 && normal.y - low.y > 0.21);
+    }
     assert.equal(high.last.result, "漏防");
     assert.equal(high.last.loss, 14);
     assert(!high.last.stop);

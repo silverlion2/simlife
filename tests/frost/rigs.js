@@ -5677,6 +5677,8 @@ async function render() {
     let block = 0,
       body = 0,
       rims = 0,
+      compression = 0,
+      release = Infinity,
       maxGap = 0,
       largest = 0;
     const cases = [
@@ -5744,7 +5746,7 @@ async function render() {
           data.pose(e, view.t, g);
           hero.userData.pose(D.pose(g), view.t, g);
           if (e.hunt.fired) {
-            const q = P.jaw(W.progress(e.hunt));
+            const q = P.jaw(W.progress(e.hunt), e.hunt.low);
             q.forEach((v, j) => {
               const joint = j < 2 ? data.fangs.head : data.fangs.mouth;
               const actual = joint.localToWorld(new T.Vector3(...P.teeth[j]));
@@ -5778,6 +5780,24 @@ async function render() {
             "wrong garment " + [skin, side, level, dist],
           );
         }
+        if (bite.held) {
+          // Follow the same moving facet during compression. Check a
+          // duplicate pose too, as rewind takes several reads per tick.
+          const at = () => pin.joint.localToWorld(pin.at.clone());
+          const pose = (dt) => {
+            g.step(dt);
+            view.t += dt;
+            hero.userData.pose(D.pose(g), view.t, g);
+            data.pose(e, view.t, g);
+            const first = data.fangs.tip(bite.part);
+            data.pose(e, view.t, g);
+            ensure(first.distanceTo(data.fangs.tip(bite.part)) < 1e-6, "double neck correction");
+            return first.distanceTo(at());
+          };
+          compression = Math.max(compression, pose(0.009));
+          for (let i = 0; i < 5; i++) pose(0.015);
+          release = Math.min(release, pose(0.013));
+        }
       } else throw Error("no pounce " + [skin, side, level, dist]);
       scene.remove(hero);
       Art.release(hero);
@@ -5788,7 +5808,11 @@ async function render() {
     );
     ensure(checked > 1200 && maxError < 1e-6, "tooth path disagrees with pose " + [checked, maxError]);
     ensure(maxGap < 0.001 && largest < 0.21, "pin separated from surface " + [maxGap, largest]);
-    totals.fangs = { checked, maxError, maxGap, largest, block, body, rims };
+    ensure(
+      compression < 0.003 && release > 0.25,
+      "guard should take the load before releasing the jaw " + [compression, release],
+    );
+    totals.fangs = { checked, maxError, maxGap, largest, block, body, rims, compression, release };
   }
   testFangs();
 
