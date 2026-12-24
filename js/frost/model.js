@@ -1923,7 +1923,7 @@ const Frost = (() => {
       // Pad travel is paid on the steel contact. Only the remainder can
       // consume a companion shield, an ancestral shell or a spell ward.
       const n = arsenal.lining.engage(this, origin, source, manual, guarded, load);
-      const shell = partners.absorb(this, n);
+      const shell = partners.absorb(this, n, origin);
       const soul = heritage.absorb(this, n - shell);
       const frost = Math.min(n - shell - soul, this.art.barrier);
       this.art.barrier -= frost;
@@ -2356,6 +2356,7 @@ const Frost = (() => {
       fencing.resolve(this, dt);
       physics.settle(this, dt);
       if (this.pet?.flight) partners.fangs(this, previous);
+      if (this.pet?.pinch) partners.pinch(this, previous);
       if (this.pet?.plumes) partners.feathers(this, dt, previous);
       if (this.pet?.field) partners.waves(this, dt, previous);
       if (this.practice?.relay) fencing.relay.tick(this, dt);

@@ -362,14 +362,14 @@ const FrostPhysics = (() => {
         q.vertical *= 1 - strike.padding.travel;
       }
     }
-    if (p.fang) {
-      const { angle, normal, landing, load } = p.fang;
+    if (p.fang || p.pincer) {
+      const { angle, normal, landing, load } = p.fang || p.pincer;
       Object.assign(q, landing);
       q.normal = normal;
       q.edge = angle;
       q.push = angle + Math.atan2(sin(normal - angle), cos(normal - angle)) * 0.38;
       q.speed *= load;
-      q.vertical = -0.857 * load;
+      q.vertical = (p.pincer ? (p.pincer.part % 2 ? -0.619 : 0.772) : -0.857) * load;
       q.drop = q.thrust = q.across = false;
     }
     const plume = p.plume;
@@ -418,7 +418,7 @@ const FrostPhysics = (() => {
     if (!muted && p.source !== "direct") {
       limbs.strike(e, p);
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
-      if (!p.defender && !p.heat && !p.fang && !p.plume) grip(g, p);
+      if (!p.defender && !p.heat && !p.fang && !p.pincer && !p.plume) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
         const load = strike?.load ?? 1;
         const braced =

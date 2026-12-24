@@ -20,6 +20,8 @@ const FrostCadence = (() => {
     return !!(
       g.pet?.craft ||
       g.pet?.landingBite ||
+      g.pet?.claws ||
+      g.pet?.ward?.hit ||
       g.h?.reaction ||
       g.pet?.plumes ||
       g.pet?.field ||

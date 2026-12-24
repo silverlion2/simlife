@@ -6134,6 +6134,9 @@ async function render() {
       camera: new T.PerspectiveCamera(42, 1.777, 0.04, 85),
       quality: "fine",
       feedback: 1,
+      impactId: 0,
+      freeAt: 0,
+      hold: 0,
       sparks() {},
       timed(o, life, tick) {
         this.fx.push({ o, life, tick, start: this.t });
@@ -6145,9 +6148,12 @@ async function render() {
       s,
       (key, o) => {
         if (key === "contact") {
-          const point = FrostFX.surface.resolve(v, o);
-          contacts.push({ impact: o, point, t: v.t });
-          FrostRewind.mark(v, o, point);
+          // Drive live follow effects as well as surface tests. A star
+          // pinned to the wrong coordinate space will drift off the limb.
+          FrostFX.contact.event(v, key, o);
+          const point = FrostFX.contact.measured(o.point);
+          const star = v.fx.at(-1);
+          contacts.push({ impact: o, point, t: v.t, star: star?.life === 0.061 ? star.o : null });
         }
         if (key === "iceBreak") FrostFX.hunt.event(v, key, o);
         if (key.startsWith("pact")) FrostFX.companions.event(v, key, o);
@@ -6189,6 +6195,127 @@ async function render() {
     pose(0);
     return { g, v, p: g.pet, contacts, pose, close };
   }
+  function testReef() {
+    const { g, v, p, contacts, pose, close } = petExercise(3);
+    ensure(g.command(), "no crab");
+    for (let i = 0; i < 38; i++) pose(0.02);
+    const ward = v.companion.guard;
+    ensure(p.shield > 0 && ward.children.length === 9, "missing vanes");
+    const plate = p.shield,
+      prev = g.h.hp;
+    g.h.inv = 0;
+    const origin = { x: g.h.x + 2.67, z: g.h.z - 0.47 };
+    g.hurt(plate + 3, origin);
+    pose(0);
+    const hit = v.rewindBeasts.at(-1);
+    const panel = p.ward.hit;
+    const home = ward.children[panel.index];
+    const other = ward.children[(panel.index + 1) % 9];
+    const r = (o) => Math.hypot(o.position.x, o.position.z);
+    const full = r(other),
+      impact = r(home);
+    ensure(
+      hit.kind.includes("抵消") && hit.kind.includes("第 " + (panel.index + 1) + " 片") && hit.value === 0,
+      "guard credit",
+    );
+    ensure(g.tally.beastGuard === plate && g.h.hp === prev - 3, "shield receipt");
+    const m = new T.Vector3(hit.x, hit.y, hit.z);
+    const local = home.worldToLocal(m.clone());
+    const expected = FrostPincer.shieldPoint(Math.atan2(local.x, local.z + 0.792), local.y);
+    const gap = local.distanceTo(new T.Vector3(...expected));
+    ensure(
+      gap < 0.0001 && full - impact > 0.144,
+      "pressure outside panel " + JSON.stringify({ gap, full, impact, hit }),
+    );
+    pose(0.035);
+    ensure(r(other) < full - 0.075, "pressure did not spread");
+    pose(0.42);
+    ensure(!ward.visible && !p.ward, "ward stuck");
+    totals.vanes = { gap, full, impact, kind: hit.kind };
+    close();
+  }
+  testReef();
+  function testCrush() {
+    const result = [];
+    const P = FrostPincer;
+    for (const x of [null, -1, 0, 1]) {
+      const { g, v, p, contacts, pose, close } = petExercise(3);
+      if (x != null) {
+        g.enemies = [g.enemies[0]];
+        Object.assign(p, { x, z: x ? 3.055 : 6 });
+      }
+      g.sight = g.enemies[0];
+      ensure(g.command(), "no order");
+      const rig = v.companion.rig,
+        arms = rig.userData.pincers;
+      const q = new T.Vector3(),
+        axis = new T.Vector3(0, 1, 0);
+      let count = 0,
+        error = 0,
+        pressed = 0,
+        gap = 0,
+        min = 9;
+      const hits = [];
+      for (let i = 0; i < 104; i++) {
+        pose(1 / 90);
+        const a = p.claws;
+        if (!a || a.release) continue;
+        for (const [index, arm] of arms.entries()) {
+          const mark = a.contacts[index];
+          if (mark) {
+            const pin = Art.carapace.pin(mark);
+            if (!pin || mark.age > 0.022) continue;
+            const pad = pin.joint.localToWorld(pin.at.clone());
+            const star = contacts.find((c) => c.impact.pincer === mark)?.star;
+            if (star) ensure(star.position.distanceTo(pad) < 1e-6, "spark drifted off the clamped armor");
+            const d = pad.distanceTo(arm.tip(mark.part));
+            pressed++;
+            gap = Math.max(gap, d);
+            if (!mark.age) hits.push([mark.part, +d.toFixed(4), mark.d, +mark.phase.toFixed(3)]);
+            continue;
+          }
+          const pts = P.local(a.k, arm.d);
+          pts.forEach((pt, k) => {
+            q.copy(pt)
+              .applyAxisAngle(axis, p.angle)
+              .add(new T.Vector3(p.x, 0, p.z));
+            const tip = arm.tip(k);
+            min = Math.min(min, tip.y);
+            error = Math.max(error, q.distanceTo(tip));
+            count++;
+          });
+        }
+      }
+      ensure(
+        pressed >= 2 && gap < 0.00001 && error < 1e-5 && min > 0.29 && count > 200,
+        "separated articulated pincers",
+      );
+      ensure(
+        contacts.length === (x == null ? 2 : 1) && contacts.every((c) => c.point.facet && c.point.garment),
+        "missing pincer region",
+      );
+      ensure(
+        v.rewindBeasts.length === contacts.length && v.rewindBeasts.every((c) => c.kind.includes("螯")),
+        "pincer markers",
+      );
+      ensure(
+        contacts.some((c) => c.star),
+        "pincer missed the metal flash",
+      );
+      result.push({
+        count,
+        error,
+        min,
+        pressed,
+        gap,
+        hits,
+        metal: contacts.map((hit) => [hit.point.garment, hit.point.material]),
+      });
+      close();
+    }
+    totals.crush = result;
+  }
+  testCrush();
   function testBondedFangs() {
     const samples = [];
     const P = FrostPounce;

@@ -100,7 +100,7 @@ const FrostMissiles = (() => {
       g.shots.some((p) => p.plume) ||
       g.enemies.some((e) => e.creature === 3 && e.hunt && !e.hunt.fired && e.hunt.time <= dt);
     const flight =
-      (g.pet?.id === 0 && g.pet.craft?.time <= dt) ||
+      ((g.pet?.id === 0 || g.pet?.id === 3) && g.pet.craft?.time <= dt) ||
       (g.pet?.id === 2 && (g.pet.plumes || g.pet.craft?.time <= dt)) ||
       !!g.pet?.field;
     if (!fan && !flight && (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet))))

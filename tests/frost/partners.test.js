@@ -727,3 +727,132 @@ test("the rotating head can intercept between two clear poses but soft antlers d
   }
   assert(ends[0] + 0.5 < ends[1] && ends[1] + 0.33 < ends[2]);
 });
+
+const TideShell = require("../../js/frost/pincer");
+function drillCrab(n = 3) {
+  const g = bonded(3);
+  D.practice(g, 0, 1);
+  const p = g.pet,
+    e = g.enemies[0];
+  g.enemies = g.enemies.slice(0, n);
+  const contacts = [],
+    wards = [];
+  g.emit = (type, p) => {
+    if (type === "contact" && p.pincer) contacts.push(p);
+    if (type === "pactGuard") wards.push(p);
+  };
+  g.sight = e;
+  assert(g.command());
+  return { g, p, e, contacts, wards };
+}
+test("the two articulated claws hit separate fronts or share one victim across six tick rates", () => {
+  for (const n of [1, 3]) {
+    let ref;
+    for (const hz of [12, 20, 30, 60, 120, 240]) {
+      const { g, p, contacts } = drillCrab(n);
+      tick(g, Math.ceil(0.621 * hz), 1 / hz);
+      const grip = p.claws;
+      assert(grip && grip.contacts.every(Boolean));
+      assert.equal(grip.paired, n === 3);
+      assert.equal(grip.struck.size, n === 3 ? 2 : 1);
+      assert.equal(contacts.length, grip.struck.size);
+      assert.equal(g.tally.beastHits, contacts.length);
+      assert.equal(g.tally.beastDamage, 19 * contacts.length);
+      assert.equal(g.tally.beastCasts, 1);
+      ref ??= grip.contacts;
+      for (const [i, mark] of grip.contacts.entries()) {
+        assert.equal(mark.d, i === 0 ? -1 : 1);
+        assert(Math.abs(mark.phase - ref[i].phase) < 0.0007);
+        assert(Math.abs(mark.landing.y - ref[i].landing.y) < 0.001);
+        assert(mark.landing.y > 0.295 && mark.landing.y < 0.85);
+      }
+      assert(grip.contacts[1].phase > grip.contacts[0].phase);
+      assert(contacts.every((c) => !c.part && Math.hypot(c.fromX - p.x, c.fromZ - p.z) < 0.001));
+      tick(g, Math.ceil(0.7 * hz), 1 / hz);
+      assert(!p.claws && !p.pinch && !p.craft);
+      assert(p.shield > 0);
+    }
+  }
+});
+test("a sidestep can clear both tips, expose one serration, or stop a running charge", () => {
+  for (const [side, expected] of [
+    [0.8, 0],
+    [1.01, 6],
+    [1.61, -1],
+  ]) {
+    const { g, p, e, contacts } = drillCrab(1);
+    P.step(g, p.stats.wind);
+    e.x = side;
+    tick(g, 32);
+    assert.equal(g.tally.beastHits, expected < 0 ? 0 : 1);
+    if (expected >= 0) {
+      assert(p.claws.stopped);
+      assert.equal(contacts[0].pincer.part, expected);
+      assert.equal(contacts[0].fromX, p.x);
+      assert.equal(contacts[0].fromZ, p.z);
+      assert.equal(p.claws.contacts[1], null);
+    }
+    assert(p.shield);
+  }
+});
+test("a newly blocked lane stops a charge, while a missed clamp keeps its one-use ward", () => {
+  const { g, p, e } = drillCrab(1);
+  Object.assign(p, { x: 0, z: 5.88 });
+  Object.assign(g.h, { x: 2, z: 0.6 });
+  Object.assign(e, { x: 0, z: 0.67 });
+  g.practice.mode = 5;
+  g.practice.posts = [];
+  P.step(g, p.stats.wind);
+  g.practice.posts = [{ x: 0, z: 2.48, w: 1.24, d: 0.32, y: 1.5, material: "wood" }];
+  const prev = Missiles.poses(g, 1);
+  P.step(g, 1);
+  P.pinch(g, prev);
+  assert(p.z >= 3.2);
+  assert(p.shield > 0 && p.cd > 0);
+  assert.equal(g.tally.beastHits, 0);
+  assert.equal(g.tally.beastCasts, 1);
+});
+test("a curved ward chooses the incoming sector before spreading compression to its neighbours", () => {
+  const C = TideShell;
+  const g = { time: 21, h: { x: 2.13, z: -3.7, angle: -2.917 } };
+  for (let j = 0; j < C.panelCount; j++)
+    for (const v of [-0.417, 0, 0.417]) {
+      const ward = C.form(g);
+      g.time += 1.731;
+      const yaw = C.vane(ward, j, g.time).angle + v * C.arc;
+      const p = { x: g.h.x + Math.sin(yaw), z: g.h.z + Math.cos(yaw) };
+      const hit = C.intercept(g, ward, p, 9, 24, 9);
+      assert.equal(hit.index, j);
+      assert(Math.abs(hit.offset - v * C.arc) < 1e-8);
+      assert(hit.partial && hit.amount === 9);
+      const wave = (step, age) => C.vane(ward, (j + step + 9) % 9, g.time + age);
+      assert(Math.abs(wave(0, 0).r - 0.629) < 1e-8);
+      for (const d of [-1, 1]) {
+        assert.equal(wave(d, 0.033).r, 0.792);
+        assert(wave(d, 0.035).r < 0.71);
+        assert.equal(wave(d * 3, 0.101).r, 0.792);
+      }
+      for (let k = 0; k < 9; k++) assert.equal(wave(k, C.guardTime).fade, 0);
+    }
+});
+test("a perfect dodge does not spend a panel, overflow reaches the knight once and pressure dissipates", () => {
+  const { g, p, wards } = drillCrab();
+  tick(g, 83);
+  const strength = p.shield;
+  const spot = { x: g.h.x - 3, z: g.h.z - 0.42 };
+  g.h.inv = 0.11;
+  g.hurt(5, spot);
+  assert(!wards.length && p.shield === strength);
+  g.h.inv = 0;
+  g.hurt(strength + 4, spot);
+  assert.equal(wards.length, 1);
+  assert.equal(g.tally.beastGuard, strength);
+  assert.equal(g.tally.taken, 4);
+  assert(!p.shield && p.ward.hit);
+  assert.equal(wards[0].index, p.ward.hit.index);
+  tick(g, 48);
+  assert(!p.ward);
+  g.hurt(5, spot);
+  assert.equal(wards.length, 1);
+  assert.equal(g.tally.taken, 9);
+});

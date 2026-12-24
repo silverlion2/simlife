@@ -16,6 +16,7 @@ const FrostRewind = (() => {
   }
   function recordables(view, tape) {
     const all = tape.tracks.flatMap((t) => fittings(t.actor));
+    if (view.companion?.guard) all.push(view.companion.guard);
     if (view.freight) all.push(view.freight);
     for (let j = view.fx.length - 1; j >= 0; j--) all.push(view.fx[j].o);
     all.push(...view.items.values());
@@ -295,6 +296,17 @@ const FrostRewind = (() => {
     }
   }
   function guardLabel(view, hit, point) {
+    if (hit.panel) {
+      const p = hit.panel;
+      return "铁潮 · 第 " + (p.index + 1) + " 片 · 抵消 " + p.amount + " / " + p.total;
+    }
+    if (hit.pincer) {
+      const k = hit.pincer;
+      const jaw = k.d < 0 ? "左螯" : "右螯";
+      return (
+        "铁潮 · " + jaw + (k.part % 2 ? "上钳" : "下钳") + " " + (point?.y ?? k.landing.y).toFixed(2) + " 米"
+      );
+    }
     if (hit.fang) {
       const f = hit.fang;
       const tooth = ["左上齿", "右上齿", "左下齿", "右下齿"][f.part];

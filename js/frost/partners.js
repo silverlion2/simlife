@@ -3,7 +3,8 @@
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
   const Pounce = typeof module !== "undefined" ? require("./pounce") : FrostPounce;
-  const sizes = [0.598, 0.516, 0.493, 0.631];
+  const Pincer = typeof module !== "undefined" ? require("./pincer") : FrostPincer;
+  const sizes = [0.598, 0.516, 0.493, Pincer.bond];
   const Brazier = typeof module !== "undefined" ? require("./brazier") : FrostBrazier;
   const Plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
@@ -100,6 +101,7 @@ const FrostPartners = (() => {
       cd: 0,
       shield: 0,
       expires: 0,
+      ward: null,
       target: null,
       order: null,
       intent: 0,
@@ -107,6 +109,8 @@ const FrostPartners = (() => {
       plumes: null,
       landingBite: null,
       flight: null,
+      claws: null,
+      pinch: null,
       swing: 0,
       aim: null,
       hunt: null,
@@ -132,6 +136,8 @@ const FrostPartners = (() => {
       plumes: null,
       landingBite: null,
       flight: null,
+      claws: null,
+      pinch: null,
     });
     if ((g.trail && !T.inside(g.trail, p.x, p.z)) || dist(g.h, p) > 6) place(g, p);
   }
@@ -226,7 +232,6 @@ const FrostPartners = (() => {
       active: 0,
       span,
       released: false,
-      landed: false,
       start: point(p),
       end: point(e),
     };
@@ -378,7 +383,9 @@ const FrostPartners = (() => {
     if (p.id === 1) p.field = Brazier.launch(g, p, c, delay);
     if (p.id === 2) p.plumes = { met: new Set(), delay, rays: featherAngles.map((_, i) => socket(p, i, g)) };
     if (p.id === 3) {
+      Pincer.lock(g, p, c, clear);
       p.expires = p.stats.duration;
+      p.ward = Pincer.form(g);
       p.shield = Math.ceil(g.attributes.hp * p.stats.shield);
     }
     g.emit("pactStrike", {
@@ -463,21 +470,8 @@ const FrostPartners = (() => {
     g.moveBy(p, -Math.sin(bite.normal) * travel, -Math.cos(bite.normal) * travel);
     if (bite.age >= Pounce.clip) p.landingBite = null;
   }
-  function leap(g, p, c) {
-    const e = p.target,
-      ratio = bound(c.active / c.span, 0, 1);
-    const x = c.start.x,
-      z = c.start.z;
-    if (living(e) && !c.landed && dist(c.end, e) < 2.75 && clear(g, p, e)) c.end = point(e);
-    const angle = bearing(c.start, c.end),
-      d = Math.max(0, dist(c.start, c.end) - 0.853);
-    const k = ratio * ratio * (3 - 2 * ratio);
-    g.moveBy(p, x + Math.sin(angle) * d * k - p.x, z + Math.cos(angle) * d * k - p.z);
-    p.angle = angle;
-    if (c.landed || ratio < 0.59 || dist(p, c.end) > p.stats.radius) return;
-    c.landed = true;
-    for (const other of g.enemies)
-      if (dist(c.end, other) <= p.stats.radius) strike(g, p, other, c.start, 1.42);
+  function pinch(g, previous) {
+    Pincer.collide(g, previous, clear, strike);
   }
   function cast(g, p, dt) {
     const c = p.craft;
@@ -495,7 +489,13 @@ const FrostPartners = (() => {
       const used = Math.min(c.time, dt);
       if (p.id === 0) brace(g, p, e, used);
       c.time -= used;
-      if (p.aim) p.aim.t = c.time;
+      if (p.aim) {
+        p.aim.t = c.time;
+        if (p.id === 3) {
+          const next = Pincer.plan(g, p, e, clear).angle;
+          p.angle += turn(p.angle, next) * ease(1 - c.time / c.max);
+        }
+      }
       dt -= used;
       if (c.time > 0) return;
     }
@@ -503,16 +503,18 @@ const FrostPartners = (() => {
     const active = c.active;
     c.active = Math.min(c.span, c.active + dt);
     if (p.id === 0) flight(g, p, c, active, dt, whole);
-    if (p.id === 3) leap(g, p, c);
+    if (p.id === 3) Pincer.advance(g, p, c, active, dt, whole);
     if (c.active >= c.span) p.craft = p.hunt = p.target = null;
   }
-  function absorb(g, n) {
+  function absorb(g, n, origin = /** @type {any} */ (null)) {
     const p = g.pet;
     if (!p || n <= 0 || !p.shield || p.expires <= 0) return 0;
     const amount = Math.min(n, p.shield);
+    const ward = (p.ward ??= Pincer.form(g));
+    const hit = Pincer.intercept(g, ward, origin, amount, n, p.shield);
     p.shield = p.expires = 0;
     g.tally.beastGuard += amount;
-    g.emit("pactGuard", amount);
+    g.emit("pactGuard", hit);
     return amount;
   }
   function step(g, dt) {
@@ -528,7 +530,10 @@ const FrostPartners = (() => {
     if (p.wave !== g.wave || p.room !== (g.trail?.active ?? -1)) resetFight(g, p);
     p.cd = Math.max(0, p.cd - dt);
     p.swing = Math.max(0, p.swing - dt);
-    if ((p.expires = Math.max(0, p.expires - dt)) === 0) p.shield = 0;
+    if ((p.expires = Math.max(0, p.expires - dt)) === 0) {
+      p.shield = 0;
+      if (!p.ward?.hit || g.time - p.ward.hit.time >= Pincer.guardTime) p.ward = null;
+    }
     if (p.intent > 0) {
       p.intent = Math.max(0, p.intent - dt);
       if (p.auto && !g.practice && !p.cd) command(g, false);
@@ -536,12 +541,14 @@ const FrostPartners = (() => {
     }
     if (p.craft) cast(g, p, dt);
     else if (p.landingBite) recoil(g, p, dt);
+    else if (p.claws) Pincer.relax(p, dt);
     else follow(g, p, dt);
   }
   return {
     tags,
     sizes,
     fangs,
+    pinch,
     featherAngles,
     featherSpeed,
     featherNames,

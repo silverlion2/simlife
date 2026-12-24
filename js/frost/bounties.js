@@ -339,6 +339,7 @@ const FrostBounties = (() => {
     }
     button.dataset.casts = String(g.tally.beastCasts);
     button.dataset.hits = String(g.tally.beastHits);
+    button.dataset.absorbed = String(g.tally.beastGuard);
     button.disabled = !ready;
     button.querySelector("small").textContent = p.shield
       ? "护盾 " + p.shield + " · " + p.expires.toFixed(1) + "秒"

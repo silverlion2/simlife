@@ -732,7 +732,7 @@ Art.carapace = (() => {
         [0, -0.222, 1.149, 0.121],
         [0, -0.278, 1.306, 0.087],
         [0, -0.243, 1.512, 0.051],
-        [0, -0.175, 1.64, 0.005],
+        [...P.tip, 0.005],
       ],
       fine ? 11 : 7,
     );
@@ -746,7 +746,7 @@ Art.carapace = (() => {
         [0, 0.17, 0.658, 0.118],
         [0, 0.11, 0.801, 0.103],
         [0, 0.034, 0.916, 0.062],
-        [0, -0.153, 0.986, 0.005],
+        [...P.hook, 0.005],
       ],
       fine ? 14 : 9,
     );
@@ -842,19 +842,64 @@ Art.carapace = (() => {
         }
         leaf(hand, band, point, [s * 0.042, 0.379, 0.355], [s * 0.331, 0.12, 0.537], 0.051);
       }
-    const elbow = mount(body, arm, d * 1.051, -0.237, 0.644);
-    const wrist = mount(elbow, hand, side, 0.128, 0.47);
-    const bulk = d < 0 ? 1.238 : 1.133;
+    const elbow = mount(body, arm, ...P.elbow(d));
+    const wrist = mount(elbow, hand, ...P.wrist(d));
+    const bulk = P.bulk(d);
     wrist.scale.set(bulk, bulk, bulk);
-    const thumb = mount(wrist, hook, 0, 0.126, 0.74);
+    const thumb = mount(wrist, hook, ...P.hinge);
     return { elbow, wrist, thumb, d };
   }
-  function claws(body, fine) {
+  const P = FrostPincer;
+  const seats = new WeakMap();
+  const ease = (x) => {
+    const u = Math.max(0, Math.min(1, x));
+    return u * u * (3 - 2 * u);
+  };
+  const mix = (a, b, k) => a + (b - a) * k;
+  function flex(bone, xyz, k) {
+    const r = bone.rotation;
+    r.set(mix(r.x, xyz[0], k), mix(r.y, xyz[1], k), mix(r.z, xyz[2], k));
+  }
+  function bend(arm, f, k) {
+    flex(arm.elbow, f.elbow, k);
+    flex(arm.wrist, f.wrist, k);
+    flex(arm.thumb, f.thumb, k);
+  }
+  // The claws are independently checked at their own teeth. The
+  // exoskeleton stops at the first shell or greave, closing the far
+  // jaw around the contact before letting it slide free.
+  function catchClaw(arm, mark, tip) {
+    const pin = seats.get(mark);
+    const age = mark.age;
+    if (!pin || age >= 0.184) return;
+    const weight = 1 - ease((age - 0.037) / 0.147);
+    const force = mark.load * weight * ease(age / 0.04);
+    arm.thumb.rotation.x += 0.64 * force;
+    const at = tip(mark.part);
+    const v = pin.joint.localToWorld(pin.at.clone());
+    const elbow = arm.elbow;
+    const upper = elbow.parent;
+    const offset = upper.worldToLocal(v).sub(upper.worldToLocal(at));
+    offset.clampLength(0, 0.785);
+    elbow.position.addScaledVector(offset, 0.337 * weight);
+    arm.wrist.position.addScaledVector(
+      offset.applyQuaternion(elbow.quaternion.clone().invert()),
+      0.663 * weight,
+    );
+  }
+  function claws(actor, body, fine) {
     const arms = sides.map((d) => crusher(body, d, fine));
+    for (const arm of arms) {
+      arm.tip = (part) => (part % 2 ? arm.thumb : arm.wrist).localToWorld(new T.Vector3(...P.teeth[part]));
+    }
+    actor.userData.pincers = arms;
     return (u, t, m, brace, bite, fall) => {
       const drive = u.aim?.kind === 2;
       const wave = FrostLimbs.sample(u);
-      for (const { d, elbow, wrist, thumb } of arms) {
+      for (const arm of arms) {
+        const { d, elbow, wrist, thumb } = arm;
+        elbow.position.set(...P.elbow(d));
+        wrist.position.set(...P.wrist(d));
         const phase = t * 2.293 + d * 0.972,
           leading = d < 0 ? 0.885 : 1.07;
         const high = brace * leading;
@@ -885,6 +930,13 @@ Art.carapace = (() => {
           wrist.rotation.y += a.forearm;
           thumb.rotation.x -= Math.abs(a.wrist) * 0.81;
         }
+        const q = u.claws;
+        if (q) {
+          const mark = q.contacts[d > 0 ? 1 : 0];
+          const k = mark ? mix(mark.phase, q.k, ease((mark.age - 0.044) / 0.145)) : q.k;
+          bend(arm, P.pose(k, d), 1 - ease(q.release / 0.224));
+          if (mark) catchClaw(arm, mark, arm.tip);
+        } else if (u.bonded && u.aim) bend(arm, P.pose(0, d), ease(1 - u.aim.t / u.aim.max));
       }
     };
   }
@@ -908,7 +960,7 @@ Art.carapace = (() => {
     mount(body, shellForm);
     const walk = legs(root, body, fine),
       sight = mask(body, false, fine),
-      swing = claws(body, fine);
+      swing = claws(actor, body, fine);
     Art.plates.shellback(actor, body, false);
     actor.userData.tack = body;
     const vessel = boss ? wreck(body, actor) : null;
@@ -936,6 +988,13 @@ Art.carapace = (() => {
         0.057 * sin(t * 1.751) + 0.062 * run * sin(phase) + 0.201 * m.twist,
         -0.022 * rock - 0.21 * m.side - 0.284 * fall,
       );
+      if (u.claws || (u.bonded && u.aim)) {
+        const f = P.torso(u.claws?.k ?? 0);
+        const k = u.claws ? 1 - ease(u.claws.release / 0.224) : ease(1 - u.aim.t / u.aim.max);
+        const pos = body.position;
+        pos.set(mix(pos.x, f.at[0], k), mix(pos.y, f.at[1], k), mix(pos.z, f.at[2], k));
+        flex(body, f.rot, k);
+      }
       walk(phase, run, pulse, m.along, fall);
       sight(t, m, crack, pulse + bite, fall);
       swing(u, t, m, pulse, bite, fall);
@@ -1579,7 +1638,7 @@ Art.carapace = (() => {
     const boss = kind === 2,
       snail = kind === 1;
     const fine = boss || studio;
-    const scale = boss ? 1.211 : snail ? 0.659 : 0.494;
+    const scale = boss ? 1.211 : snail ? 0.659 : P.shore;
     root.scale.setScalar(scale);
     const model = snail ? conch(actor, root, fine) : crab(actor, root, boss, fine);
     const tackPose = tack?.(actor.userData.tack);
@@ -1617,5 +1676,7 @@ Art.carapace = (() => {
     actor.userData.pose({ walk: 0 }, 0);
     return actor;
   }
+  create.seat = (contact, spot) => seats.set(contact, { joint: spot.joint, at: spot.local.clone() });
+  create.pin = (contact) => seats.get(contact);
   return create;
 })();

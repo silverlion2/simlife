@@ -102,6 +102,7 @@ const files = [
     "pounce",
     "quake",
     "brazier",
+    "pincer",
     "wild",
     "physics",
     "ricochet",

@@ -223,37 +223,167 @@ FrostFX.companions = (() => {
     o.position.y = 0.045;
     return o;
   }
+  // A translucent scalloped plate with a chased rim. Keep the centre
+  // on the same curved surface used to report the intercepted blow.
   function aegis() {
-    const s = new Strokes(),
-      c = colors[3];
-    for (let j = 0; j < 9; j++) {
-      const a = (tau * j) / 9;
+    const group = new T.Group();
+    const C = FrostPincer;
+    const jade = 0x3ee0c6,
+      deep = 0x127e89,
+      glaze = 0x93ffe3,
+      trim = 0xffdb8f;
+    const s = new Strokes();
+    const at = (u, v, layer = 0) => {
+      const w = (u - 0.5) * C.arc * 0.966;
+      const y = (v - 0.5) * (0.843 - 0.242 * (2 * u - 1) ** 2) + 0.047 * Math.cos(Math.PI * 2 * (u - 0.5));
+      const [x, h, z] = C.shieldPoint(w, y);
+      return [x, h, z + layer];
+    };
+    s.band(
+      12,
+      [
+        [0, deep, 0],
+        [0.084, deep, 0.092],
+        [0.21, jade, 0.12],
+        [0.65, deep, 0.177],
+        [0.94, jade, 0.06],
+        [1, glaze, 0],
+      ],
+      (u, v) => at(u, v),
+    );
+    for (const side of sides) {
+      const rim = (u, v) => at(u, side < 0 ? v : 1 - v, 0.004);
       s.band(
-        10,
+        12,
         [
-          [-0.541, c, 0],
-          [-0.23, c, 0.22],
-          [0, c, 0.117],
-          [0.54, c, 0],
+          [0, jade, 0],
+          [0.021, glaze, 0.534],
+          [0.029, trim, 0.867],
+          [0.038, deep, 0.313],
+          [0.071, deep, 0],
         ],
-        (u, w) => polar(a + (u - 0.5) * 0.687, 0.804 - 0.225 * w * w, 0.681 + w),
+        rim,
       );
-      const ridge = (k, h) => [...polar(a + k, 0.796 - 0.192 * (h - 0.67) ** 2, h), 0.035];
-      s.ribbon(
+      s.band(
+        12,
         [
-          ridge(-0.322, 0.818),
-          ridge(0, 1.031),
-          ridge(0.322, 0.818),
-          ridge(0.322, 0.48),
-          ridge(0, 0.241),
-          ridge(-0.322, 0.48),
-          ridge(-0.322, 0.818),
+          [0.079, deep, 0],
+          [0.097, glaze, 0.401],
+          [0.111, deep, 0],
         ],
-        c,
-        0.874,
+        rim,
+      );
+      s.band(
+        8,
+        [
+          [0, deep, 0],
+          [0.014, glaze, 0.64],
+          [0.036, jade, 0.19],
+          [0.062, jade, 0],
+        ],
+        (u, v) => at(side < 0 ? v : 1 - v, 0.033 + u * 0.934, 0.005),
+      );
+      for (let j = 0; j < 3; j++) {
+        const y = 0.31 + j * 0.154;
+        s.triangle(
+          at(0.5, y, 0.007),
+          at(0.5 + side * 0.36, y + 0.121, 0.007),
+          at(0.5 + side * 0.064, y + 0.087, 0.019),
+          j === 1 ? glaze : jade,
+          0.479,
+        );
+      }
+      const centre = at(0.5, 0.526, 0.044);
+      s.triangle(
+        at(0.5, 0.381, 0.01),
+        centre,
+        at(0.5 + 0.146 * side, 0.494, 0.012),
+        side < 0 ? jade : deep,
+        0.728,
+      );
+      s.triangle(
+        at(0.5, 0.693, 0.01),
+        centre,
+        at(0.5 + 0.146 * side, 0.494, 0.012),
+        side < 0 ? trim : glaze,
+        0.887,
       );
     }
-    return s.mesh();
+    const panel = s.mesh();
+    panel.renderOrder = 3;
+    for (let i = 0; i < C.panelCount; i++) {
+      const o = i ? panel.clone() : panel;
+      if (i) o.material = panel.material.clone();
+      group.add(o);
+    }
+    return group;
+  }
+  function armor(view, fx, p) {
+    const guard = p.ward;
+    if (!guard) {
+      if (fx.guard) fx.guard.visible = false;
+      return;
+    }
+    if (!fx.guard) {
+      fx.guard = aegis();
+      view.scene.add(fx.guard);
+    }
+    const g = view.game;
+    const shell = fx.guard;
+    shell.visible = true;
+    shell.position.set(g.h.x, 0, g.h.z);
+    const hit = guard.hit;
+    const fade = hit ? 1 : Math.min(1, p.expires * 2.44);
+    shell.children.forEach((o, j) => {
+      const q = FrostPincer.vane(guard, j, g.time);
+      const light = q.rise * q.fade * fade;
+      o.visible = light > 0.001;
+      if (!o.visible) return;
+      o.position.set(Math.sin(q.angle) * q.r, q.y, Math.cos(q.angle) * q.r);
+      o.rotation.set(-q.bend, q.angle, q.twist, "YXZ");
+      o.scale.set(1, 1 - 0.51 * q.bend, 1);
+      const m = o.material;
+      const k = Math.max(0, q.load * 6.134);
+      m.color.setRGB(1 + k * 2.72, 1 + k * 0.413, 1 - k * 0.451);
+      m.opacity = light * (0.634 + 0.086 * Math.sin(5.2 * g.time + j * 0.47) + 0.336 * k);
+    });
+  }
+  function receive(view, hit) {
+    const s = new Strokes();
+    const c = colors[3];
+    const at = (k, d) => [d * Math.cos(k), d * Math.sin(k), 0];
+    for (let j = 0; j < 17; j++) {
+      const angle = (tau * j) / 17;
+      const d = 0.082 + 0.147 * (0.5 + 0.5 * Math.sin(191 * j));
+      s.triangle(at(angle - 0.241, 0.039), at(angle + 0.157, 0.048), at(angle, d), j % 4 ? c : white, 0.948);
+    }
+    const flake = s.mesh();
+    flake.position.set(hit.x, hit.y, hit.z);
+    flake.rotation.y = hit.normal;
+    view.timed(flake, 0.238, (t) => {
+      flake.scale.setScalar((0.245 + Math.sqrt(t)) * hit.load);
+      flake.material.opacity = (1 - t) ** 2;
+    });
+    // Emit a separate, zero-damage marker even if another ward also
+    // fires or the blow penetrates to the knight in this tick.
+    if (view.game.practice) {
+      const event = {
+        angle: hit.normal + pi,
+        source: "beastShell",
+        force: hit.load,
+        panel: hit,
+        n: 0,
+        material: "crystal",
+      };
+      FrostRewind.mark(view, event, {
+        ...hit,
+        nx: Math.sin(hit.normal),
+        ny: 0,
+        nz: Math.cos(hit.normal),
+        garment: "潮甲",
+      });
+      view.land = true;
+    }
   }
   function draw(v, t) {
     const p = v.game.pet,
@@ -290,6 +420,8 @@ FrostFX.companions = (() => {
         aim: p.aim,
         swing: p.swing,
         footOrigin: p,
+        bonded: true,
+        claws: p.claws,
         landingBite: p.landingBite,
       },
       t,
@@ -298,45 +430,7 @@ FrostFX.companions = (() => {
     fx.mark.visible = !v.game.town;
     fx.mark.material.opacity = p.craft?.time > 0 ? 0.937 : 0.625;
     fx.mark.rotation.y = t * 0.59;
-    if (p.shield) {
-      if (!fx.guard) {
-        fx.guard = aegis();
-        v.scene.add(fx.guard);
-      }
-      fx.guard.visible = true;
-      fx.guard.position.set(v.game.h.x, 0.061, v.game.h.z);
-      fx.guard.rotation.y = t * 1.25;
-      fx.guard.material.opacity = Math.min(1, p.expires * 2) * (0.69 + 0.121 * Math.sin(t * 7));
-    } else if (fx.guard) fx.guard.visible = false;
-  }
-  function streak(v, p) {
-    const s = new Strokes(),
-      color = colors[p.id],
-      crab = p.id === 3;
-    const d = Math.hypot(p.to.x - p.from.x, p.to.z - p.from.z);
-    for (const side of sides)
-      for (let j = 0; j < (crab ? 1 : 3); j++) {
-        const trail = [];
-        for (let n = 0; n <= 14; n++) {
-          const u = n / 14,
-            arc = Math.sin(u * pi);
-          trail.push([
-            side * (0.124 + 0.093 * j + arc * (crab ? 0.624 : 0.211)),
-            0.49 + 0.086 * j + arc * (crab ? 0.147 : 0.534),
-            u * d,
-            0.009 + arc * (crab ? 0.197 : 0.094),
-          ]);
-        }
-        s.ribbon(trail, color, 0.872);
-      }
-    const blade = s.mesh();
-    blade.position.set(p.from.x, 0.097, p.from.z);
-    blade.rotation.y = p.angle;
-    v.timed(blade, p.span + 0.14, (u) => {
-      const age = Math.min(1, u * 1.437);
-      blade.scale.z = 0.001 + age * age * (3 - 2 * age);
-      blade.material.opacity = 0.752 * (1 - u * u);
-    });
+    armor(v, fx, p);
   }
   function event(v, type, p) {
     if (type === "pactWind") {
@@ -358,15 +452,11 @@ FrostFX.companions = (() => {
         o.material.opacity = c === p.craft ? 0.856 : 0;
       });
     } else if (type === "pactStrike") {
-      if (p.id === 0) return;
-      if (p.id === 3) streak(v, p);
-      else if (p.id === 1) FrostFX.mortar.fire(v, v.game.pet.field);
+      if (p.id === 0 || p.id === 3) return;
+      if (p.id === 1) FrostFX.mortar.fire(v, v.game.pet.field);
       else v.sparks(p.from, colors[2], 10);
     } else if (type === "pactBurn") FrostFX.mortar.wave(v, p);
-    else if (type === "pactGuard") {
-      v.sparks(v.game.h, colors[3], 13);
-      v.pulse(v.game.h, colors[3], 1.529);
-    }
+    else if (type === "pactGuard") receive(v, p);
   }
   return { actor, livery, draw, event };
 })();

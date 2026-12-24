@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--pincers") ||
     process.argv.includes("--fang") ||
     process.argv.includes("--mortar") ||
     process.argv.includes("--pinions") ||
@@ -56,6 +57,7 @@ async function play() {
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--pincers")) require("./pinions").prepare(g, 3);
   if (process.argv.includes("--fang")) require("./pinions").prepare(g, 0);
   if (process.argv.includes("--mortar")) require("./pinions").prepare(g, 1);
   if (process.argv.includes("--pinions")) require("./pinions").prepare(g);
@@ -87,7 +89,7 @@ async function play() {
     const origin = "http://127.0.0.1:" + server.address().port + "/";
     page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     page.setDefaultTimeout(90000);
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => errors.push(e.stack || e.message));
     page.on("request", (req) => {
       if (/^https?:/.test(req.url()) && req.url() !== origin) errors.push(req.url().slice(0, 120));
     });
@@ -234,6 +236,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--pincers"))
+      return await require("./pincers").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--fang"))
       return await require("./fang").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--mortar"))

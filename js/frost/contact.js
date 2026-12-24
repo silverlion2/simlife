@@ -61,7 +61,8 @@ FrostFX.contact = (() => {
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
     const returned = p.source === "riposte";
-    const multiplier = p.fang
+    const clamp = p.pincer || p.fang;
+    const multiplier = clamp
       ? hard
         ? 0.352
         : 0.218
@@ -261,11 +262,11 @@ FrostFX.contact = (() => {
       mesh.material.opacity = 1 - u * u;
     });
     if (fade || (returned && !p.lethal && !p.broken)) return;
-    const light = p.fang ? strength * (hard ? 0.178 : 0.039) : ally ? strength * 0.29 : strength;
+    const light = clamp ? strength * (hard ? 0.178 : 0.039) : ally ? strength * 0.29 : strength;
     if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055)
-      view.flare = { x, z, y: lift + (p.fang ? 0.203 : 0.82), hot, strength: light, time: 0 };
+      view.flare = { x, z, y: lift + (clamp ? 0.203 : 0.82), hot, strength: light, time: 0 };
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
-    if (p.fang && !hard) return;
+    if (clamp && !hard) return;
     const gleam = new Strokes();
     const turns = p.heavy ? 9 : 6;
     for (let j = 0; j < turns; j++) {
@@ -284,14 +285,14 @@ FrostFX.contact = (() => {
     }
     const star = gleam.mesh();
     star.position.set(x, lift, z);
-    star.material.depthTest = !!(ally || p.fang);
+    star.material.depthTest = !!(ally || clamp);
     star.renderOrder = 6;
-    const seat = bite && Art.creature.pin(bite);
-    view.timed(star, bite ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
+    const seat = p.pincer ? Art.carapace.pin(p.pincer) : bite && Art.creature.pin(bite);
+    view.timed(star, bite || p.pincer ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
       if (seat) seat.joint.localToWorld(star.position.copy(seat.at));
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(
-        (p.fang?.leg
+        (p.fang?.leg || p.pincer
           ? 0.226
           : ally
             ? 0.284
@@ -309,7 +310,7 @@ FrostFX.contact = (() => {
       );
       star.material.opacity = (1 - u) ** 1.46;
     });
-    if (p.caught || p.bump || p.fang || (!p.broken && !p.lethal && !p.heavy)) return;
+    if (p.caught || p.bump || clamp || (!p.broken && !p.lethal && !p.heavy)) return;
     const shock = new Strokes();
     for (let j = 0; j < 11; j++) {
       const arc = seed() * 0.35 + 0.116;
