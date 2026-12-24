@@ -5664,6 +5664,245 @@ async function render() {
   }
   testLords();
 
+  function testFangs() {
+    const D = FrostFencing,
+      W = FrostWild,
+      P = FrostPounce;
+    const actor = Art.creature(1);
+    scene.add(actor);
+    const data = actor.userData;
+    let maxError = 0,
+      checked = 0;
+    const parts = new Set();
+    let block = 0,
+      body = 0,
+      rims = 0,
+      maxGap = 0,
+      largest = 0;
+    const cases = [
+      [0, 0, 1, 4],
+      [1, 0, 2, 4],
+      [0, 0.55, 1, 4],
+      [0, 0, 2, 1.9],
+      [0, 0, 0, 3.55],
+      [2, -0.45, 0, 4.1],
+      [2, 0.2, 1, 2.4],
+      [0, -0.44, 1, 4],
+      [0, -0.55, 1, 4],
+      [1, 0.68, 1, 4],
+      [2, 0, 2, 1.47],
+      [2, -0.3, 2, 2.9],
+      [2, 0.57, 1, 3.29],
+      [2, 0, 0, 2.77],
+      [2, 0.41, 2, 4.87],
+      [1, -0.36, 1, 5.22],
+      [0, 0.31, 1, 3.8],
+      [2, 0, 2, 3.9],
+      [1, 0.5, 1, 3.01],
+      [0, 0.31, 0, 1.52],
+      [2, 0, 0, 4.4],
+      [2, 0, 1, 2.1],
+      [0, 0.19, 0, 4, 2.22],
+      [0, -0.18, 0, 4, 2.26],
+      [0, 0, 0, 4, 2.275],
+    ];
+    for (const [skin, side, level, dist, retreat = 0] of cases) {
+      const s = Frost.initial(4);
+      s.wins = [1, 1, 1];
+      s.sigil = -1;
+      s.equip[9] = FrostArsenal.styled(s.equip[9], skin, 1);
+      const hero = Art.warrior(-1, -1, s.equip, false);
+      scene.add(hero);
+      let point = null;
+      const g = new Frost.World(
+        s,
+        (event, p) => {
+          if (event === "deflect") point = FrostFX.surface.parry(view, p);
+          if (event === "contact" && p.defender) point = FrostFX.surface.resolve(view, p);
+        },
+        () => 0.81,
+      );
+      D.practice(g, 0, 4);
+      const e = g.enemies[0],
+        h = g.h;
+      g.enemies = [e];
+      g.intro = 0;
+      const view = { game: g, units: new Map([[e, actor]]), hero, t: 1, fx: [], quality: "fast" };
+      Object.assign(e, { x: 0, z: dist, angle: Math.PI, cool: 9, stun: 0 });
+      Object.assign(h, { x: 0, z: 0, angle: 0 });
+      W.begin(g, e);
+      h.x = -side;
+      h.z = -retreat;
+      if (level) {
+        D.guard(g, { x: h.x, z: 3 }, "key");
+        if (level === 2) FrostBrace.adjust(g, true);
+      }
+      const hp = h.hp;
+      for (let i = 0; i < 140 && e.hunt; i++) {
+        view.t = 1 + i / 120;
+        if (i >= 74) {
+          data.pose(e, view.t, g);
+          hero.userData.pose(D.pose(g), view.t, g);
+          if (e.hunt.fired) {
+            const q = P.jaw(W.progress(e.hunt));
+            q.forEach((v, j) => {
+              const joint = j < 2 ? data.fangs.head : data.fangs.mouth;
+              const actual = joint.localToWorld(new T.Vector3(...P.teeth[j]));
+              const ideal = actor.localToWorld(new T.Vector3(v.x, v.y, v.z));
+              maxError = Math.max(maxError, actual.distanceTo(ideal));
+              checked++;
+            });
+          }
+        }
+        g.step(1 / 120);
+      }
+      const bite = e.landingBite;
+      if (bite) {
+        data.pose(e, view.t, g);
+        hero.userData.pose(D.pose(g), view.t, g);
+        const tip = data.fangs.tip(bite.part);
+        const pin = Art.creature.pin(bite);
+        const pos = point ? new T.Vector3(point.x, point.y, point.z) : null;
+        const gap = pos ? pos.distanceTo(tip) : 99;
+        parts.add(bite.part);
+        maxGap = Math.max(maxGap, gap);
+        largest = Math.max(largest, pin?.local?.length() ?? Infinity);
+        if (bite.held) {
+          block++;
+          if (g.art.block.stop?.rim) rims++;
+          ensure(hp - h.hp === 4 && g.art.block.bite === bite, "guard lost tooth");
+        } else {
+          body++;
+          ensure(
+            hp - h.hp === 14 && point.garment && FrostFX.surface.fangMarks.get(bite) === point.garment,
+            "wrong garment " + [skin, side, level, dist],
+          );
+        }
+      } else throw Error("no pounce " + [skin, side, level, dist]);
+      scene.remove(hero);
+      Art.release(hero);
+    }
+    ensure(
+      parts.size === 4 && block >= 13 && body >= 6 && rims >= 3,
+      "pounce coverage " + [block, body, rims],
+    );
+    ensure(checked > 1200 && maxError < 1e-6, "tooth path disagrees with pose " + [checked, maxError]);
+    ensure(maxGap < 0.001 && largest < 0.21, "pin separated from surface " + [maxGap, largest]);
+    totals.fangs = { checked, maxError, maxGap, largest, block, body, rims };
+  }
+  testFangs();
+
+  function testPawPlants() {
+    let plants = 0,
+      lowest = Infinity,
+      peak = 0,
+      drift = 0,
+      checks = 0,
+      prints = 0;
+    const timing = [];
+    for (const [hz, guard, dist, side] of [
+      [120, 1, 4, 0],
+      [60, 1, 2.45, 0.41],
+      [40, 1, 4.86, -0.31],
+      [30, 0, 4, 0],
+      [24, 0, 5.1, 0.86],
+      [20, 0, 3.97, 0.98],
+    ]) {
+      const s = Frost.initial(9);
+      s.wins = [1, 1, 1];
+      const g = new Frost.World(
+        s,
+        () => {},
+        () => 0.832,
+      );
+      FrostFencing.practice(g, 0, 4);
+      const e = g.enemies[0],
+        h = g.h,
+        actor = Art.creature(1);
+      scene.add(actor);
+      const view = { scene, camera: new T.PerspectiveCamera(51, 1, 0.02, 98), t: 0, game: g, feedback: true };
+      const tracks = FrostFX.treads.create(view);
+      const geometry = tracks.mesh.geometry;
+      g.intro = 0;
+      Object.assign(e, { x: 0, z: -dist, angle: 0, cool: 9, stun: 0 });
+      Object.assign(h, { x: 0, z: 0, angle: Math.PI });
+      FrostWild.begin(g, e);
+      h.x = side;
+      if (guard) FrostFencing.guard(g, { x: h.x, z: -5 }, "key");
+      const data = actor.userData;
+      const feet = data.footsteps.state;
+      const pads = data.paws.map((l) => data.hitSurface.parts.filter((p) => p.joint === l.foot));
+      const stamps = [],
+        tracksAt = [];
+      let airborne = false,
+        onGround = 0,
+        tiles = 0;
+      for (let i = 0; i < Math.ceil(hz * 1.317); i++) {
+        view.t = 1 + i / hz;
+        data.pose(e, view.t, g);
+        actor.updateMatrixWorld(true);
+        if (e.hunt?.fired) airborne = true;
+        for (const [j, l] of data.paws.entries()) {
+          const f = feet.feet[j],
+            p = l.foot.getWorldPosition(new T.Vector3());
+          const gap = Art.motion.support(pads[j]);
+          lowest = Math.min(lowest, gap);
+          peak = Math.max(peak, gap);
+          checks++;
+          if (airborne && f.strike && f.kind === "land") {
+            plants++;
+            stamps.push([j, i]);
+            tracksAt[j] = p;
+          }
+          if (!tracksAt[j]) continue;
+          if (gap > 0.013 || f.swing || !f.locked) {
+            tracksAt[j] = null;
+            continue;
+          }
+          onGround++;
+          drift = Math.max(drift, p.distanceTo(tracksAt[j]));
+        }
+        tracks.contact(actor);
+        tracks.update();
+        if (airborne && tracks.mesh.visible) {
+          const q = geometry.attributes.uv;
+          let count = 0;
+          for (let j = 0; j < (geometry.drawRange.count / 6) * 4; j += 4) {
+            if (Math.abs(q.getX(j) - 1 / 3 - 0.002) < 0.0001 && Math.abs(q.getY(j) - 0.502) < 0.0001) count++;
+          }
+          tiles = Math.max(tiles, count);
+        }
+        const populated = tracks.mesh.visible ? geometry.drawRange.count : 0;
+        const steps = feet.steps;
+        data.pose(e, view.t, g);
+        tracks.contact(actor);
+        tracks.update();
+        ensure(
+          populated === (tracks.mesh.visible ? geometry.drawRange.count : 0) && steps === feet.steps,
+          "paw double stamped " + [hz, i],
+        );
+        g.step(1 / hz);
+      }
+      prints += tiles;
+      ensure(
+        tiles >= 4 && new Set(stamps.map(([j]) => j)).size === 4,
+        "missing paw stamp " + [hz, tiles, stamps],
+      );
+      if (guard)
+        ensure(stamps[1][1] < stamps[2][1] && onGround > 9, "forepaws must land first " + [hz, onGround]);
+      timing.push(stamps.map(([, tick]) => tick));
+      scene.remove(actor, tracks.mesh);
+      Art.release(actor);
+      Art.release(tracks.mesh);
+    }
+    ensure(
+      plants === 24 && lowest >= 0.0039 && peak > 0.47 && drift < 0.007,
+      "pad crossed floor or slid " + [plants, lowest, peak, drift],
+    );
+    totals.paws = { plants, lowest, peak, drift, checks, prints, timing };
+  }
+  testPawPlants();
+
   function testPadding() {
     let fits = 0,
       checks = 0,

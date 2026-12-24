@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--pounce") ||
     process.argv.includes("--lining") ||
     duel ||
     process.argv.includes("--casting");
@@ -211,6 +212,8 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
+    if (process.argv.includes("--pounce"))
+      return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--lining"))
       return await require("./lining").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--sole"))

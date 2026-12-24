@@ -298,9 +298,10 @@ const FrostGuardFace = (() => {
   const wrap = (a) => atan2(sin(a), cos(a));
   // The YXZ angles and the board origin match the neutral and pressing
   // wrist poses. A two-handed weapon retains its short tap window.
-  function frame(g) {
+  function frame(g, interceptTap = false) {
     const a = g.art;
-    if (!a.brace?.raised || !(a.guard > 0) || a.press?.stroke >= 0) return null;
+    if (!(a.guard > 0) || a.press?.stroke >= 0) return null;
+    if (!a.brace?.raised && !(interceptTap && Rush.freeHand(g.s.equip[0]?.imprint?.skin || 0))) return null;
     const skin = g.s.equip[9]?.imprint?.skin || 0;
     const mount = a.press?.front;
     if (!mount) {
@@ -339,9 +340,20 @@ const FrostGuardFace = (() => {
   // Sweep the centre of a spherical bolt against the actual closed
   // outline, using relative motion. Advance to the first possible contact
   // on any facet, accounting for a pivot and the descent of a low cast.
-  function flight(g, o, prior, span, radius, height, slope, end = 1, bend = 0) {
-    const now = frame(g),
-      h = g.h;
+  function flight(
+    g,
+    o,
+    prior,
+    span,
+    radius,
+    height,
+    slope,
+    end = 1,
+    bend = 0,
+    until = /** @type {any} */ (null),
+  ) {
+    const now = until?.board ?? frame(g),
+      h = until ?? g.h;
     if (!now || end < 0) return null;
     const old = prior?.board?.skin === now.skin ? prior.board : now;
     const prev = prior || h;

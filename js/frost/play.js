@@ -2415,7 +2415,11 @@
         if (D.practice(game, school.zone, school.mode, false, false, school.profile)) changeScene();
         return;
       case "duelTempo":
-        if (game.practice?.relay || [3, 6, 8].includes(game.practice?.mode))
+        if (
+          game.practice?.relay ||
+          (game.practice?.mode === 4 && game.zone === 0) ||
+          [3, 6, 8].includes(game.practice?.mode)
+        )
           game.practice.slow = !game.practice.slow;
         return;
       case "practiceTarget":

@@ -132,6 +132,7 @@ FrostFX.surface = (() => {
   // straps and the underside of a glove inherit the nearest worn joint.
   // Do not let an off-hand colour reference name the shield as a wound.
   const visitors = new WeakMap();
+  const fangMarks = new WeakMap();
   function dressing(actor, spot, q) {
     const { geom } = actor.userData.hitSurface;
     const index = spot.match / 3;
@@ -474,7 +475,10 @@ FrostFX.surface = (() => {
     attach(view, p, face, actor, spot);
     if (pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
-    if (p.defender && p.source === "claw")
+    if (p.incoming?.bite) {
+      if (face.garment) fangMarks.set(p.incoming.bite, face.garment);
+      Art.creature.seat(p.incoming.bite, spot.world);
+    } else if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false, null, p.incoming);
     Art.longarms.constrain(
       view.game,
@@ -576,7 +580,8 @@ FrostFX.surface = (() => {
       impact.surface,
     );
     clashes.set(b, point);
-    if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
+    if (b.bite) Art.creature.seat(b.bite, world);
+    else if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
     return point;
   }
@@ -827,6 +832,7 @@ FrostFX.surface = (() => {
     find,
     worn,
     visitors,
+    fangMarks,
     arrow,
     fixture,
     windup,

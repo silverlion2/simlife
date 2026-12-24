@@ -17,7 +17,7 @@ FrostFX.hunt = (() => {
     [0, danger, 0.896],
     [0.046, danger, 0],
   ];
-  function lane(s, length, r, angle, arrow) {
+  function lane(s, length, r, angle, arrow, cap = r) {
     const x = Math.sin(angle),
       z = Math.cos(angle);
     const local = (a, b, y = 0) => [a * z + b * x, y, b * z - a * x];
@@ -33,10 +33,10 @@ FrostFX.hunt = (() => {
       }
     }
     s.band(24, edge, (u, w) =>
-      local((r + w) * Math.sin(u * pi - pi / 2), length + (r + w) * Math.cos(u * pi - pi / 2)),
+      local((r + w) * Math.sin(u * pi - pi / 2), length + (cap + w) * Math.cos(u * pi - pi / 2)),
     );
     s.band(24, edge, (u, w) =>
-      local((r + w) * Math.sin(u * pi - pi / 2), -(r + w) * Math.cos(u * pi - pi / 2)),
+      local((r + w) * Math.sin(u * pi - pi / 2), -(cap + w) * Math.cos(u * pi - pi / 2)),
     );
   }
   function storm(s, p) {
@@ -68,12 +68,16 @@ FrostFX.hunt = (() => {
     const s = new Strokes(),
       c = new Strokes(),
       id = p.id;
+    const jaw = p.teeth ?? p.length,
+      start = id === 1 ? Math.min(jaw, p.jawStart || 0) : 0;
+    const x = p.x + Math.sin(p.angle) * start,
+      z = p.z + Math.cos(p.angle) * start;
     if (id === 2) storm(s, p);
-    else if (id === 1) lane(s, p.length, p.r, 0, true);
+    else if (id === 1) lane(s, jaw - start, p.r, 0, true, p.cap);
     else for (const { a, length } of p.flights) lane(s, length, p.r, a, false);
     const m = s.mesh(),
       b = p.max + p.span + 1.32;
-    m.position.set(p.x, 0.104, p.z);
+    m.position.set(x, 0.104, z);
     m.rotation.y = p.angle;
     v.timed(m, b, () => {
       m.visible = e.hunt === p && e.hp > 0 && (id === 2 || !p.fired);
@@ -98,7 +102,7 @@ FrostFX.hunt = (() => {
         );
       }
     } else {
-      const traces = id === 1 ? [{ a: 0, length: p.length }] : p.flights;
+      const traces = id === 1 ? [{ a: 0, length: jaw - start }] : p.flights;
       for (const { a, length } of traces) {
         c.ribbon(
           [
@@ -111,7 +115,7 @@ FrostFX.hunt = (() => {
       }
     }
     const cursor = c.mesh();
-    cursor.position.set(p.x, 0.139, p.z);
+    cursor.position.set(x, 0.139, z);
     cursor.rotation.y = p.angle;
     v.timed(cursor, b, () => {
       cursor.visible = e.hunt === p && e.hp > 0 && (id === 2 || !p.fired);
@@ -132,7 +136,7 @@ FrostFX.hunt = (() => {
       p = e.hunt;
     if (p.id === 1) {
       for (const d of [-1, 1])
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 3; i++) {
           const stroke = [];
           for (let j = 0; j < 14; j++) {
             const r = j / 13;
@@ -140,10 +144,10 @@ FrostFX.hunt = (() => {
               d * (0.58 + 0.071 * i + 0.21 * Math.sin(pi * r)),
               1.146 + 0.08 * i - 0.512 * r,
               -r * 2.476,
-              0.136 * (1 - r) + 0.003,
+              0.078 * (1 - r) + 0.003,
             ]);
           }
-          s.ribbon(stroke, i === 0 ? cream : 0xedb453, 0.57);
+          s.ribbon(stroke, i === 0 ? cream : 0xedb453, 0.39);
         }
     } else if (p.id === 2) {
       v.sparks(e, 0xff7a26, 28);
@@ -176,7 +180,9 @@ FrostFX.hunt = (() => {
     const m = s.mesh();
     m.rotation.y = p.angle;
     v.timed(m, p.span + 0.13, (u) => {
-      m.visible = e.hp > 0;
+      // Rush lines only follow the advancing leap. Clear them at once
+      // on a block, a bite or a knockdown, even during hit stop.
+      m.visible = e.hp > 0 && (p.id !== 1 || e.hunt === p);
       m.position.set(e.x, 0.051, e.z);
       m.scale.setScalar(0.387 + 0.693 * Math.sin(pi * u * 0.835));
       m.material.opacity = 1 - u;

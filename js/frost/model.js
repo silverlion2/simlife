@@ -288,7 +288,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,tutor?:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,tutor?:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -2066,7 +2066,7 @@ const Frost = (() => {
       if (this.delve) return hollows.step(this, e, dt);
       if (this.wreck) return wreck.step(this, e, dt);
       if (this.siege) return bastion.step(this, e, dt);
-      if (e.creature) return wild.step(this, e, dt);
+      if (e.creature) return wild.step(this, e, dt, prior);
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
       if (this.trail && trails.channel(this, e, dt)) return;
@@ -2171,8 +2171,9 @@ const Frost = (() => {
       const h = this.h;
       journal.mark(this);
       const previous = missiles.poses(this);
-      const prior =
-        this.art.brace.raised && this.enemies.some((e) => e.wind && !e.wind.ranged)
+      const prior = this.enemies.some((e) => e.creature === 1 && e.hunt && e.hunt.time <= dt)
+        ? (previous?.get(h) ?? wild.pounce.snap(this))
+        : this.art.brace.raised && this.enemies.some((e) => e.wind && !e.wind.ranged)
           ? (previous?.get(h) ?? threat.priorPose(this))
           : null;
       // Share one set of starting poses for projectiles and blades.

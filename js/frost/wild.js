@@ -2,19 +2,20 @@
 // A creature's telegraph is also its attack specification. It locks when the
 // animal plants its feet. A freeze or a guard break cancels the whole sequence.
 const FrostWild = (() => {
+  const pounce = typeof module !== "undefined" ? require("./pounce") : FrostPounce;
   const beasts = [
     {
       name: "荆角猎狼",
       trait: "野兽 · 突进",
       skill: "逐影扑咬",
-      tactic: "盯住狼的前爪。它伏低时横移，或在扑到身前时正面架挡。",
+      tactic: "伏低时横移。或面对猎狼平架迎扑，贴身高架容易漏防。",
       lore: "林中守夜人曾给猎狼戴上黄铜铃环。狼群消失的那个冬天，枝角上长出了发光的青芽。",
       wind: 0.621,
       span: 0.331,
       cool: 1.837,
       reach: 6.61,
       speed: 3.219,
-      r: 0.817,
+      r: 0.613,
       force: 118,
     },
     {
@@ -67,22 +68,28 @@ const FrostWild = (() => {
     return lo;
   }
   function begin(g, e) {
-    if (!e.creature || e.stun > 0 || e.hunt || e.hp <= 0) return false;
+    if (!e.creature || e.stun > 0 || e.hunt || e.landingBite || e.hp <= 0) return false;
     const id = e.creature,
       entry = beasts[id - 1];
     const angle = Math.atan2(g.h.x - e.x, g.h.z - e.z),
       reach = dist(g.h, e);
     const length =
       id === 1 ? ray(g, e, angle, clamp(reach + 0.53, 0.84, entry.reach + 0.49)) : id === 2 ? entry.r : 10.93;
+    const coil = id === 1 ? ray(g, e, angle + Math.PI, clamp(2.64 - reach, 0, 1.927)) : 0;
+    const lane = id === 1 ? pounce.lane(g, length + coil) : null;
     const flights = id === 3 ? volley.map((a) => ({ a, length: ray(g, e, angle + a, length) })) : [];
     e.hunt = {
       id,
       angle,
-      x: e.x,
-      z: e.z,
-      length,
+      x: e.x - Math.sin(angle) * coil,
+      z: e.z - Math.cos(angle) * coil,
+      length: length + coil,
+      coil,
+      teeth: lane ? ray(g, e, angle, Math.max(0, lane.far - coil)) + coil : length,
+      jawStart: lane?.near ?? 0,
+      cap: lane?.cap ?? entry.r,
       flights,
-      r: entry.r,
+      r: lane?.width ?? entry.r,
       inner: entry.inner || 0,
       time: entry.wind,
       max: entry.wind,
@@ -100,8 +107,8 @@ const FrostWild = (() => {
   const charge = (p) => clamp(1 - p.time / p.max, 0, 1);
   const progress = (p) => clamp(p.active / p.span, 0, 1);
   const ring = (p) => p.inner + (p.r - p.inner) * progress(p);
-  // Distance to the segment actually traversed this tick. In particular a
-  // wall in a relic room stops the leap before damage is measured.
+  // Straight projectiles (including owl feathers) travel this chord.
+  // A wolf uses the four animated paths in FrostPounce.trace instead.
   function swept(start, end, h) {
     const dx = end.x - start.x,
       dz = end.z - start.z;
@@ -115,11 +122,22 @@ const FrostWild = (() => {
     e.swing = 0;
     g.emit("disrupt", e);
   }
-  function phase(g, e, dt) {
+  function phase(g, e, dt, prior) {
+    const whole = dt;
     const p = e.hunt,
       active = p.active;
     if (p.time > 0) {
       const used = Math.min(dt, p.time);
+      if (p.coil) {
+        // A wolf starting inside the guard backs up during the crouch.
+        // The attack lane stays fixed even if its prey circles away.
+        const crouch = (t) => {
+          const k = clamp((1 - t / p.max) * 1.38, 0, 1);
+          return k * k * (3 - 2 * k);
+        };
+        const retreat = p.coil * (crouch(p.time - used) - crouch(p.time));
+        g.moveBy(e, -Math.sin(p.angle) * retreat, -Math.cos(p.angle) * retreat);
+      }
       p.time -= used;
       dt -= used;
       if (p.time > 0) return;
@@ -133,14 +151,8 @@ const FrostWild = (() => {
         for (const { a, length } of p.flights) g.fire(e, p.angle + a, 5.871, { r: p.r, left: length });
     }
     if (p.id === 1) {
-      const before = { x: e.x, z: e.z };
-      const arc = (u) => u * u * (3 - 2 * u);
-      const d = (arc(progress(p)) - arc(active / p.span)) * p.length;
-      g.moveBy(e, Math.sin(p.angle) * d, Math.cos(p.angle) * d);
-      if (!p.spent && swept(before, e, g.h) <= p.r) {
-        p.spent = true;
-        g.hurt(14, e, "claw");
-      }
+      p.leap = true;
+      if (pounce.advance(g, e, p, active, dt, whole, prior, beasts[0].cool)) return;
     } else if (p.id === 2 && !p.spent) {
       const h = dist(g.h, p),
         previous = p.inner + ((p.r - p.inner) * active) / p.span;
@@ -174,7 +186,8 @@ const FrostWild = (() => {
       { turn, speed } = gait(e, d);
     return Math.cos(turn) * speed * Math.min(e.cool, time);
   }
-  function step(g, e, dt) {
+  function step(g, e, dt, prior = /** @type {any} */ (null)) {
+    if (e.landingBite) return pounce.settle(e, dt);
     const entry = beasts[e.creature - 1],
       h = g.h;
     if (e.hp <= 0 || e.stun > 0) {
@@ -182,7 +195,7 @@ const FrostWild = (() => {
       return;
     }
     if (e.hunt) {
-      phase(g, e, dt);
+      phase(g, e, dt, prior);
       return;
     }
     if (g.intro > 0) return;
@@ -226,6 +239,6 @@ const FrostWild = (() => {
     e.swing = e.hunt.fired ? b.span - e.hunt.active : 0;
     return e;
   }
-  return { beasts, volley, begin, charge, progress, ring, swept, closing, step, interrupt, demo };
+  return { pounce, beasts, volley, begin, charge, progress, ring, swept, closing, step, interrupt, demo };
 })();
 if (typeof module !== "undefined") module.exports = FrostWild;

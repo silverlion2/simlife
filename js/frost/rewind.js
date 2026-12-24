@@ -295,6 +295,7 @@ const FrostRewind = (() => {
     }
   }
   function guardLabel(view, hit) {
+    if (hit.incoming?.bite) return hit.throughGuard ? "扑咬漏防" : "扑咬";
     if (hit.throughGuard) {
       const g = view.game,
         h = g.h;
@@ -312,6 +313,12 @@ const FrostRewind = (() => {
     }
     if (hit.source !== "deflect") return null;
     const b = hit.caught;
+    if (b?.bite) {
+      if (!b.endure) return hit.strong ? "架反扑咬" : "架挡扑咬";
+      return (
+        (b.exhausted ? "力竭" : b.stop?.rim ? "盾缘拦狼" : "盾面拦狼") + " · 臂力 −" + Math.round(b.paid)
+      );
+    }
     if (!b?.endure) return hit.strong ? "架反" : "格挡";
     const label = b.exhausted
       ? "力竭"

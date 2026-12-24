@@ -49,7 +49,7 @@ Art.footing = (() => {
     }
     return new Float32Array(hull.flat());
   }
-  function fit(f, sole) {
+  function fit(f, sole, margin = 0.011) {
     const s = sin(f.pitch),
       c = cos(f.pitch),
       ring = sole.rim;
@@ -68,12 +68,12 @@ Art.footing = (() => {
     }
     const az = sin(f.turn),
       bz = cos(f.turn);
-    sole.target.set(f.x + offset * az, height + f.clearance + 0.011, f.z + offset * bz);
+    sole.target.set(f.x + offset * az, height + f.clearance + margin, f.z + offset * bz);
     sole.contact = height;
     sole.tilt = f.pitch;
     sole.turn = f.turn;
   }
-  function bend(sole, hip, foot, turn) {
+  function bend(sole, hip, foot, turn, pole = 1) {
     const { l1, l2, leg } = sole;
     v.subVectors(foot, hip);
     const dist = max(0.001, v.length());
@@ -87,11 +87,15 @@ Art.footing = (() => {
     knee
       .copy(hip)
       .addScaledVector(v, along)
-      .addScaledVector(z, sqrt(max(0, l1 * l1 - along * along)));
+      .addScaledVector(z, pole * sqrt(max(0, l1 * l1 - along * along)));
     y.subVectors(hip, knee).normalize();
     z.crossVectors(x, y);
     leg.thigh.quaternion.setFromRotationMatrix(frame.makeBasis(x, y, z));
-    leg.shin.rotation.set(Math.acos(cap((reach * reach - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1)), 0, 0);
+    leg.shin.rotation.set(
+      pole * Math.acos(cap((reach * reach - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1)),
+      0,
+      0,
+    );
     spin.copy(leg.thigh.quaternion).multiply(leg.shin.quaternion).invert();
     leg.ankle.quaternion.setFromEuler(angles.set(sole.tilt, sole.turn, 0, "YXZ")).premultiply(spin);
   }
@@ -172,5 +176,5 @@ Art.footing = (() => {
     }
     return { begin, place };
   }
-  return { bind };
+  return { bind, rim, fit, bend };
 })();

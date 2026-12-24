@@ -120,6 +120,7 @@ Art.creature = (() => {
       f.face(dark, [b, center, r], [apex, spine, hi], [1, 0.92, 0.87]);
     }
   }
+  const seats = new WeakMap();
   function canine(actor, studio) {
     const body = attach(actor),
       spine = new Form(),
@@ -239,7 +240,7 @@ Art.creature = (() => {
         );
       }
     }
-    const throat = mount(body, neck, 0, 0.211, 0.426);
+    const throat = mount(body, neck, 0, ...FrostPounce.neck);
     const armor = new Form();
     armor.hoop(collar, 0, 0.011, 0.066, 0.501, 0.059, -0.568, 0, 0, 24);
     for (const q of [-1, 1])
@@ -543,8 +544,62 @@ Art.creature = (() => {
       );
       jaw.tip(Art.horn(ivory), i * 0.029, 0.032, 0.412 - 0.008 * Math.abs(i), 0.031, 0.059, 0.039, 0.14);
     }
-    const head = mount(throat, face, 0, 0.177, 0.326);
-    const mouth = mount(head, jaw, 0, -0.172, 0.153);
+    // Canines taper from the dark socket, curving back towards the
+    // opposite row. The tooth tips also serve as the visual stop points.
+    const points = [];
+    for (const d of sides) {
+      face.orb(0x552123, d * 0.108, -0.161, 0.546, 0.094, 0.064, 0.113);
+      const top = [d * 0.107, -0.236, 0.64];
+      const lower = [d * 0.107, 0.119, 0.438];
+      face.sweep(
+        Art.horn(0xffdfa6),
+        [
+          [d * 0.11, -0.147, 0.531, 0.039],
+          [d * 0.119, -0.176, 0.574, 0.032],
+          [d * 0.121, -0.206, 0.612, 0.019],
+          [...top, 0.0035],
+        ],
+        8,
+      );
+      jaw.sweep(
+        bone,
+        [
+          [d * 0.099, 0.019, 0.355, 0.031],
+          [d * 0.116, 0.072, 0.405, 0.023],
+          [d * 0.114, 0.098, 0.428, 0.013],
+          [...lower, 0.004],
+        ],
+        7,
+      );
+      for (let j = 0; j < 3; j++) {
+        const f = 0.009 * j;
+        face.sweep(
+          cream,
+          [
+            [d * 0.153, -0.107 + f, 0.402 + 4 * f, 0.005],
+            [d * 0.201, -0.115 + f, 0.467 + 5 * f, 0.0036],
+            [d * (0.258 + f), -0.134 + f, 0.509 + 6 * f, 0.001],
+          ],
+          4,
+        );
+      }
+      points[d > 0 ? 1 : 0] = new T.Vector3(...top);
+      points[d > 0 ? 3 : 2] = new T.Vector3(...lower);
+    }
+    const head = mount(throat, face, 0, ...FrostPounce.skull);
+    const mouth = mount(head, jaw, 0, ...FrostPounce.hinge);
+    const nodeOf = (i) => (i < 2 ? head : mouth);
+    const anchor = new T.Vector3(),
+      offset = new T.Vector3();
+    actor.userData.fangs = {
+      body,
+      throat,
+      head,
+      mouth,
+      points,
+      tip: (i) => nodeOf(i).localToWorld(points[i].clone()),
+    };
+
     const tail = [];
     let node = body;
     for (let j = 0; j < 5; j++) {
@@ -580,6 +635,7 @@ Art.creature = (() => {
       tail.push(node);
     }
     const legs = [];
+    actor.userData.paws = legs;
     for (const front of [true, false])
       for (const d of sides) {
         const upper = new Form(),
@@ -705,13 +761,45 @@ Art.creature = (() => {
           foot = mount(c, paw, 0, -ankle, 0);
         legs.push({ d, front, high, low, ankle, a, b, c, foot });
       }
-    return ({ unit, t, pre, burst, progress, wave, m, buckle, run, fall, side }) => {
-      const leap = Math.sin(progress * pi),
+    return ({ unit, t, pre, burst, progress, wave, m, buckle, run, fall, side, track }) => {
+      // The incoming teeth follow the combat pose exactly. A checked
+      // lunge keeps its current phase at contact, folds the neck and
+      // plants the forepaws before the hindquarters sink under the load.
+      const bite = unit.landingBite;
+      const stopped = bite && !fall;
+      const time = stopped ? clamp(bite.age / FrostPounce.clip) : 0;
+      const stroke = stopped || (unit.hunt?.id === 1 && unit.hunt.fired && !fall);
+      const u = stopped ? bite.phase : progress;
+      const action = stroke ? FrostPounce.pose(u) : null;
+      const ease = (x) => {
+        const a = clamp(x);
+        return a * a * (3 - 2 * a);
+      };
+      const fade = stopped ? FrostPounce.unload(bite) : 1;
+      const check = stopped ? Math.sin(pi * clamp(time / 0.77)) * (bite.held ? 1 : 0.64) : 0;
+      const squat = stopped ? Math.sin(pi * clamp((time - 0.26) / 0.74)) : 0;
+      if (action) {
+        pre = action.pre * fade;
+        burst = action.lift * fade;
+      }
+      const leap = burst,
         gait = unit.walk || 0;
       const h =
-        1.034 - 0.266 * pre + 0.36 * leap - 0.326 * buckle + 0.051 * Math.sin(gait * 2) * run - 0.626 * fall;
-      const nose = 0.147 * pre + Math.sin(progress * tau) * -0.283 + 0.162 * m.along + 0.277 * buckle;
-      body.position.set(0, h, -0.088 * pre + 0.076 * burst);
+        1.034 -
+        0.266 * pre +
+        0.36 * leap -
+        0.326 * buckle +
+        0.051 * Math.sin(gait * 2) * run -
+        0.626 * fall -
+        squat * 0.176;
+      const nose =
+        (action ? action.pitch * fade : 0.147 * pre) +
+        0.162 * m.along +
+        0.277 * buckle -
+        0.136 * check +
+        0.127 * squat;
+      body.position.set(0, h, -0.088 * pre + 0.076 * burst - check * 0.11);
+
       body.rotation.set(
         nose,
         0.076 * run * Math.sin(gait) + 0.164 * m.twist,
@@ -756,8 +844,41 @@ Art.creature = (() => {
           joint.rotation.z -= d * Math.abs(j.tilt) * 0.74;
         }
       }
-      mouth.rotation.x = 0.066 + 0.019 * Math.cos(t * 5.28) + 0.266 * pre + 0.57 * burst + 0.147 * m.k;
+      mouth.rotation.x = action
+        ? 0.066 + (action.mouth - 0.066) * fade * (1 - ease(time / 0.344))
+        : 0.066 + 0.019 * Math.cos(t * 5.28) + 0.266 * pre + 0.147 * m.k;
       if (wave) mouth.rotation.x += 0.44 * Math.max(...wave.arms.map((a) => Math.abs(a.wrist)));
+      throat.position.set(0, ...FrostPounce.neck);
+      if (action) {
+        const idle = 1 - fade;
+        throat.rotation.x =
+          action.throat * fade - 0.219 * check + 0.133 * squat + idle * (0.193 * m.along + 0.24 * buckle);
+        throat.rotation.y *= idle;
+        throat.rotation.z *= idle;
+        head.rotation.x =
+          0.132 +
+          (action.head - 0.132) * fade +
+          0.227 * check +
+          idle * (0.041 * Math.sin(t * 3.91) + 0.104 * m.along);
+        head.rotation.y =
+          idle * (-0.089 * Math.sin(t * 1.61) + 0.317 * m.twist) + (bite?.across || 0) * check * 0.262;
+        head.rotation.z *= idle;
+        if (stopped) {
+          // Pin only the initial contact to the actual shield or garment.
+          // The root is already recoiling. Release with a short, smooth ease.
+          const pin = seats.get(bite);
+          if (pin && bite.age < 0.103) {
+            if (!pin.local) {
+              const v = body.worldToLocal(anchor.copy(pin.world));
+              const tooth = nodeOf(bite.part).localToWorld(offset.copy(points[bite.part]));
+              body.worldToLocal(tooth);
+              pin.local = v.sub(tooth).clone().clampLength(0, 0.278);
+            }
+            throat.position.addScaledVector(pin.local, 1 - ease(bite.age / 0.103));
+          }
+        }
+      }
+
       tail.forEach((joint, j) => {
         joint.rotation.set(
           j ? -0.112 + 0.154 * Math.cos(t * 4 + j) : -0.42 + 0.654 * pre + 0.25 * leap,
@@ -767,7 +888,7 @@ Art.creature = (() => {
       });
       // Two-link inverse kinematics. Keep the diagonal pair in stance planted
       // while the opposite paws clear the ground and advance to the next step.
-      for (const l of legs) {
+      for (const [i, l] of legs.entries()) {
         const { a, b, c, foot, front, d, high, low, ankle } = l;
         const f = front ? 1 : -1;
         const phase = gait + (f * d > 0 ? pi : 0),
@@ -781,11 +902,26 @@ Art.creature = (() => {
         const z =
           (front ? 0.097 : -0.067) +
           0.229 * Math.cos(phase) * run +
-          f * 0.448 * leap +
+          f * 0.448 * leap * (front ? 1 - ease(time / 0.51) : 1) +
+          (front ? 0.147 : 0.028) * squat +
           f * 0.133 * pre +
           f * (front ? 0.283 : 0.095) * buckle -
           0.138 * fall;
-        const down = y - 0.091 - ankle * Math.cos(tilt) - 0.185 * lift - 0.512 * leap - 0.128 * fall;
+        if (!fall) {
+          // Forepaws spread under the shoulder before the rear pair
+          // drops. A glancing blow loads the leading side first.
+          const arc = leap * (front ? 1 - ease((time - 0.012 + 0.025 * d * (bite?.across || 0)) / 0.504) : 1);
+          const roll = d * (0.027 + 0.125 * pre + 0.196 * buckle);
+          track.place(i, l, z, roll, lift, arc, !!action, bite?.load || 1, squat);
+          continue;
+        }
+        const down =
+          y -
+          0.091 -
+          ankle * Math.cos(tilt) -
+          0.185 * lift -
+          0.512 * leap * (front ? 1 - ease(time / 0.52) : 1) -
+          0.128 * fall;
         const dist = clamp(Math.hypot(z, down), 0.193, high + low - 0.005);
         const flex = Math.acos(clamp((high * high + low * low - dist * dist) / (2 * high * low), -1, 1));
         const shoulder = Math.acos(clamp((dist * dist + high * high - low * low) / (2 * high * dist), -1, 1));
@@ -813,6 +949,7 @@ Art.creature = (() => {
     );
     actor.add(footprint);
     const skin = Art.articulate(actor, studio);
+    const track = actor.userData.paws ? Art.paws.bind(actor, actor.userData.paws) : null;
     let step = 0,
       speed = 0,
       clock = 0;
@@ -832,8 +969,13 @@ Art.creature = (() => {
       clock = t;
       const side = (unit.reaction?.hit.side ?? 1) < 0 ? -1 : 1;
       const wave = FrostLimbs.sample(unit);
-      routine({ t, unit, wave, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall });
-      footprint.material.opacity = (id === 3 ? 0.52 : 0.817) * (1 - burst * 0.327) * (1 - m.sink);
+      track?.begin(unit, t);
+      routine({ t, unit, wave, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall, track });
+      const bite = unit.landingBite;
+      const air = bite && !dead ? Math.sin(pi * bite.phase) * FrostPounce.unload(bite) : burst;
+      if (id === 1) footprint.scale.set(1 + air * 0.172, 1 + air * 0.117, 1);
+      footprint.material.opacity =
+        (id === 3 ? 0.52 : 0.817) * (1 - air * (id === 1 ? 0.473 : 0.327)) * (1 - m.sink);
       Art.plates.pose(actor, unit);
       tackPose?.(t, speed, burst);
       skin();
@@ -1917,5 +2059,7 @@ Art.creature = (() => {
       }
     };
   }
+  create.seat = (bite, world) => seats.set(bite, { world: world.clone(), local: null });
+  create.pin = (bite) => seats.get(bite);
   return create;
 })();

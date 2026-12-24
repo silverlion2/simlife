@@ -546,3 +546,7 @@ A sword, a resting board and the knight's body have separate jobs. If a travelli
 ### Directional cuirass linings
 
 Players can pay for a mount on each cuirass at the harbour smith. Interchangeable rib straps, a load-bearing collar, a lamellar insert and a spring frame offer different trade-offs between sweeping cuts, descending blows, thrusts, impulse and recovery. The original lining remains an option. All three cuirasses show these fittings in the workshop and in battle. Workshop estimates use two consecutive impacts at one location, with a 0.55 second interval and 30 damage per strike. The result of a real encounter depends on angle, weight and prior compression. Inspect a wound, the support under load and its prevention in the yard or compare the lining and total prevention by run in the combat journal.
+
+### Intercept a hunting wolf
+
+The wolf commits to one lane. A close wolf recoils into a crouch before leaping. The player can leave the lane, dodge through the danger or bring a shield across the first tooth to arrive. A low attack can slip beneath a raised guard. Speed and contact at the shield rim affect the recoil and arm reserve. Sitting still behind a shield and a timed parry have different costs. Teach this in the first beast drill with a speed toggle, an outcome and a replay marker. Keep regular dungeon encounters at full speed.

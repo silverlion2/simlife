@@ -83,6 +83,7 @@ const FrostLining = (() => {
       manual !== 1 ||
       passive ||
       !edge ||
+      edge.bite ||
       edge.board ||
       !Number.isFinite(edge.normal) ||
       !Number.isFinite(edge.angle) ||

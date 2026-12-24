@@ -278,7 +278,9 @@ const FrostFencing = (() => {
       (strong ? 0.882 : 1.086) *
       (1 - 0.325 * side * side);
     const shield = g.s.equip[9].imprint?.skin || 0;
+    const bite = source === "claw" ? origin.striking?.bite : undefined;
     return {
+      bite,
       id,
       angle: relative,
       side,
@@ -287,7 +289,7 @@ const FrostFencing = (() => {
       missile,
       boss,
       strong,
-      load,
+      load: load * (bite?.load ?? 1),
       shield,
       space,
       x: attacker.x,
@@ -630,6 +632,11 @@ const FrostFencing = (() => {
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
     if (g.practice?.relay) return relay.tempo(g);
+    if (g.practice?.mode === 4 && g.zone === 0 && g.practice.slow) {
+      const e = g.enemies[0];
+      if (e?.landingBite) return 0.27;
+      if (e?.hunt) return e.hunt.time < 0.12 ? 0.154 : 0.508;
+    }
     if (g.practice?.mode === 8) return missiles.slow(g);
     if (g.practice?.slow && g.practice.mode === 3) {
       const e = g.enemies[0];
@@ -707,7 +714,8 @@ const FrostFencing = (() => {
     const carry = mode === 0 && restart && (target !== 0 || dummy !== -1);
     const lock = carry && g.lock === g.enemies[0],
       sight = carry && g.sight === g.enemies[0];
-    const keepSlow = mode === 3 && restart && g.practice?.mode === 3 && !!g.practice.slow;
+    const keepSlow =
+      (mode === 3 || (mode === 4 && zone === 0)) && restart && g.practice?.mode === mode && !!g.practice.slow;
     g.home();
     g.zone = zone;
     g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 || keepSlow };

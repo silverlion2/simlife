@@ -502,3 +502,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `tests/frost/lining.test.js` covers ownership, saves and validation, quotes, refitting, loadouts, two strikes, opposite flanks, grazing and boss contact, incoming impulse, wards, passive and active guards, magic, old battle receipts and six visitors at 20, 60 and 120 Hz.
 - `npm run test:frost:lining` uses the shipping PC page. Preview across four fits, apply, compare the price after accounting for actual parallel expedition deliveries, reload, play the mixed drill and read the review. Check the controls at 1366 × 768 and 960 × 600.
 - The WebGL rig test follows each of five support joints on all twelve fitted cuirasses in the workshop and on the active character. Check that compressed positions move actual surface geometry, release returns to rest and positions and normals remain finite.
+
+### Hunting wolf
+
+- `node --test tests/frost/wild.test.js` checks full-speed crossings, guards, lateral leaks, jaw height, late retreats, the edge of the telegraph, interrupts and corner clipping. Repeat fixed contacts at 12, 20, 30, 60, 120 and 144 updates per second.
+- `npm run test:frost:rigs` compares four moving teeth to the rendered joints and the surface markers on 25 live impacts. Read the lowest vertices of all four pads through six landings. Require four prints, a stable stance and one event per landing even after duplicate poses.
+- `npm run test:frost:pounce` enters the first beast drill from town. Hold Shift, inspect shield loss and F3, reset with Z, take a wound and inspect the actual garment at 1024 × 720. Return to town and compare equipment, kills, story progress and party.

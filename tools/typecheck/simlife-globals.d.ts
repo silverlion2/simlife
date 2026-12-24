@@ -29,6 +29,7 @@ declare var FrostBallistics: typeof import("../../js/frost/ballistics");
 declare var FrostMelee: typeof import("../../js/frost/melee");
 declare var FrostRelay: typeof import("../../js/frost/relay");
 declare var FrostFencing: typeof import("../../js/frost/fencing");
+declare var FrostPounce: typeof import("../../js/frost/pounce");
 declare var FrostWild: typeof import("../../js/frost/wild");
 declare var FrostKits: typeof import("../../js/frost/kits");
 declare var FrostNeighbors: typeof import("../../js/frost/neighbors");

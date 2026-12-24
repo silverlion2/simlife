@@ -315,7 +315,7 @@ const FrostPhysics = (() => {
       q.across = attack === 0;
       q.thrust = attack === 2;
       q.speed *= [1.109, 1.458, 1.02][attack] * (strike.load ?? 1);
-      q.vertical = [-0.347, -1.588, 0.143][attack];
+      q.vertical = strike.bite ? -0.767 : [-0.347, -1.588, 0.143][attack];
       q.push = attack === 0 ? strike.angle + 1.068 : strike.angle;
       // Deform the lining before transmitting momentum to joints and feet.
       // The contact, incoming weapon speed and direction stay unchanged.

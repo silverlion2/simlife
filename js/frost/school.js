@@ -329,6 +329,49 @@ const FrostSchool = (() => {
     el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
     speed(g, el);
   }
+  function wolfLesson(g, el, key) {
+    const e = g.enemies[0],
+      hunt = e?.hunt;
+    const last = g.practice.pounces?.last;
+    let text = "狼伏身时横移",
+      ratio = 0,
+      beat = "watch";
+    if (hunt) {
+      ratio = hunt.fired ? FrostWild.progress(hunt) : FrostWild.charge(hunt);
+      const braced = g.art.brace?.raised;
+      beat = hunt.fired || ratio > 0.834 ? "bind" : "watch";
+      if (braced) text = FrostBrace.elevation(g.art.brace) > 0.52 ? "下拉滚轮护胸" : "平架迎扑";
+      else text = !hunt.fired && ratio < 0.834 ? "离开扑咬路线" : key + " 架挡扑咬";
+    } else if (last) {
+      beat = "return";
+      text = last.result + " · F3 回看";
+      ratio = 1;
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = text;
+    el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
+    speed(g, el);
+  }
+  function wolfScore(g, drill, pairs) {
+    const count = g.practice.pounces;
+    const last = count?.last;
+    drill.querySelector("b").textContent = "接住 " + (count?.held || 0) + " / " + (count?.total || 0);
+    const label = last?.bite && FrostFX.surface.fangMarks.get(last.bite);
+    const claw = last?.bite;
+    const place = last?.stop
+      ? last.stop.rim
+        ? "盾缘"
+        : "盾面"
+      : label || (!last || !claw ? "—" : claw.held ? "架挡" : "护具");
+    pairs.splice(
+      1,
+      4,
+      ["上一扑", last?.result || "待命"],
+      ["接触处", place],
+      ["接触间距", !claw ? "—" : last.distance.toFixed(2) + " 米"],
+      ["损血 / 耗力", !last ? "—" : last.loss + " / " + Math.ceil(last.paid)],
+    );
+  }
   function relayLesson(g, el, key) {
     const r = g.practice.relay;
     const e = FrostRelay.active(g);
@@ -518,8 +561,10 @@ const FrostSchool = (() => {
     const shield = g.practice?.mode === 7;
     const lane = g.practice?.mode === 8;
     const relay = g.practice?.relay;
-    tutor.hidden = !lesson && !shield && !lane && !giant && !relay;
+    const wolf = g.practice?.mode === 4 && g.zone === 0;
+    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf;
     if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
+    if (wolf) wolfLesson(g, tutor, guardKey);
     if (relay) relayLesson(g, tutor, guardKey);
     if (giant) giantLesson(g, tutor, key, guardKey);
     if (lane) casterLesson(g, tutor, guardKey, dashKey);
@@ -700,6 +745,7 @@ const FrostSchool = (() => {
     }
     if (g.tally.cushioned) pairs.push(["护衬缓冲", g.tally.cushioned]);
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
+    if (wolf) wolfScore(g, drill, pairs);
     if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");
     // Two drills may share a yard and row count, and a first successful

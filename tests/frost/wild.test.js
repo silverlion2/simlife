@@ -175,24 +175,39 @@ test("feather widths and finite distances match the landing sites even when pass
   assert.equal(g.shots.length, 0);
 });
 test("a lunge cannot slide around the corners of a locked chamber", () => {
-  const { g } = yard(1);
-  g.home();
-  assert(g.explore(0));
-  const room = g.trail.rooms.find((r) => r.kind === "light");
-  g.h.x = room.x + 4;
-  g.h.z = room.z + 2.41;
-  T.scout(g, 0.011);
-  const enemy = g.enemies.find((e) => e.creature);
-  Object.assign(enemy, { x: room.x + 2.19, z: room.z + 3.88 });
-  Object.assign(g.h, { x: room.x + 5.69, z: room.z + 5.39 });
-  W.begin(g, enemy);
-  const p = enemy.hunt;
-  assert(p.length < 4.14);
-  const dest = (radius) => [p.x + Math.sin(p.angle) * radius, p.z + Math.cos(p.angle) * radius];
-  assert(g.combatFloor(...dest(p.length)));
-  assert(!g.combatFloor(...dest(p.length + 0.001)));
-  for (let i = 0; i < 100; i++) W.step(g, enemy, 0.01);
-  assert(Math.hypot(enemy.x - dest(p.length)[0], enemy.z - dest(p.length)[1]) < 0.001);
+  for (const evade of [false, true]) {
+    const { g, events } = yard(1);
+    g.home();
+    assert(g.explore(0));
+    const room = g.trail.rooms.find((r) => r.kind === "light");
+    g.h.x = room.x + 4;
+    g.h.z = room.z + 2.41;
+    T.scout(g, 0.011);
+    const enemy = g.enemies.find((e) => e.creature);
+    Object.assign(enemy, { x: room.x + 2.19, z: room.z + 3.88 });
+    Object.assign(g.h, { x: room.x + 5.69, z: room.z + 5.39 });
+    W.begin(g, enemy);
+    const p = enemy.hunt;
+    assert(p.length < 4.14);
+    const dest = (radius) => [p.x + Math.sin(p.angle) * radius, p.z + Math.cos(p.angle) * radius];
+    assert(g.combatFloor(...dest(p.length)));
+    assert(!g.combatFloor(...dest(p.length + 0.001)));
+    // Let the animal land at the clipped destination. A stationary
+    // rider would intercept the muzzle before it reached the wall.
+    const hp = g.h.hp;
+    if (evade) g.h.x -= 2.31;
+    for (let i = 0; i < 100; i++) W.step(g, enemy, 0.01);
+    assert(g.combatFloor(enemy.x, enemy.z));
+    assert.equal(events.filter((v) => v === "hurt").length, evade ? 0 : 1);
+    if (evade) {
+      assert.equal(g.h.hp, hp);
+      assert(Math.hypot(enemy.x - dest(p.length)[0], enemy.z - dest(p.length)[1]) < 0.001);
+    } else {
+      assert(g.h.hp < hp);
+      assert(Math.abs(Math.hypot(enemy.x - g.h.x, enemy.z - g.h.z) - 1.849) < 0.01);
+      assert(Math.hypot(enemy.x - p.x, enemy.z - p.z) < p.length - 0.61);
+    }
+  }
 });
 
 test("windup forecasts use actual radial gait, without starting the animal's next attack", () => {
@@ -211,4 +226,156 @@ test("windup forecasts use actual radial gait, without starting the animal's nex
       e.stun = 1;
       assert.equal(W.closing(g, e, 0.09), 0);
     }
+});
+
+const A = require("../../js/frost/arsenal"),
+  B = require("../../js/frost/brace");
+function wolf({ skin = 0, side = 0, level = 1, dist = 4, bearing = 0, hz = 60 } = {}) {
+  const s = F.initial(1);
+  s.wins = [1, 1, 1];
+  s.equip[9] = A.styled(s.equip[9], skin, 0);
+  const contacts = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if ((k === "contact" && p.defender) || k === "deflect") contacts.push(p);
+    },
+    () => 0.831,
+  );
+  assert(D.practice(g, 0, 4));
+  const e = g.enemies[0],
+    h = g.h;
+  Object.assign(e, { x: 0, z: -dist });
+  Object.assign(h, { x: 0, z: 0, angle: Math.PI });
+  g.intro = 0;
+  assert(W.begin(g, e));
+  h.x = side;
+  if (level) {
+    assert(D.guard(g, { x: h.x, z: -5 }, "key"));
+    if (level === 2) B.adjust(g, true);
+  }
+  h.angle = Math.PI + bearing;
+  const hp = h.hp;
+  for (let i = 0; e.hunt && i < hz * 1.4; i++) g.step(1 / hz);
+  const results = g.practice.pounces;
+  assert.equal(results.total, 1);
+  assert.equal(results.last.loss, hp - h.hp);
+  assert.equal(results.last.bite, e.landingBite ?? null);
+  assert.equal(contacts.length, e.landingBite ? 1 : 0);
+  return { g, h, e, contacts, results, last: results.last };
+}
+
+test("upper and lower teeth sweep to the first contact on a common clock across PC refresh rates", () => {
+  const baseline = [];
+  for (const hz of [12, 20, 30, 60, 120, 144]) {
+    for (const level of [0, 1]) {
+      const { e, g, last, results } = wolf({ hz, level });
+      assert.equal(last.result, level ? "持盾" : "中招");
+      assert.equal(last.loss, level ? 4 : 14);
+      assert.equal(results.held, level);
+      assert.equal(last.bite.held, !!level);
+      assert.equal(last.bite.part, 0);
+      assert.equal(last.paid, level ? 29 : 0);
+      assert(Math.abs(last.distance - (level ? 2.406 : 1.847)) < 0.001);
+      assert(e.knockZ < (level ? -2.82 : -1.21));
+      baseline[level] ??= last;
+      assert(Math.abs(last.bite.phase - baseline[level].bite.phase) < 1e-5);
+      assert(Math.abs(last.distance - baseline[level].distance) < 1e-5);
+      assert(!W.begin(g, e));
+      wait(g, 0.43);
+      assert(!e.landingBite && !e.hunt && e.cool > 0);
+      assert.equal(results.total, 1);
+    }
+  }
+});
+test("a sidestep can change the tooth, scrape the rim or clear the actual silhouette", () => {
+  for (const [skin, side, result, part, rim] of [
+    [0, 0.55, "持盾", 1, true],
+    [0, -0.44, "持盾", 0, true],
+    [1, 0.55, "持盾", 1, false],
+    [1, 0.68, "持盾", 1, true],
+    [0, 0.68, "避开"],
+    [2, 0.87, "避开"],
+  ]) {
+    const { last } = wolf({ skin, side });
+    assert.equal(last.result, result);
+    assert.equal(last.stop?.rim, rim);
+    assert.equal(last.bite?.part, part);
+    assert.equal(last.loss, part == null ? 0 : 4);
+  }
+  // The knight braces with one arm. The right and left reach differ.
+  const flank = wolf({ side: -0.55 });
+  assert.equal(flank.last.result, "漏防");
+  assert.equal(flank.last.bite.part, 0);
+  const rear = wolf({ bearing: Math.PI });
+  assert.equal(rear.last.result, "漏防");
+  assert.equal(rear.last.paid, 0);
+  assert.equal(rear.last.loss, 14);
+});
+test("a close wolf sets back as it crouches and a low pounce passes under a raised guard", () => {
+  for (const dist of [1.17, 1.9, 2.39]) {
+    const flat = wolf({ dist }),
+      high = wolf({ dist, level: 2 });
+    assert.equal(flat.last.loss, 4);
+    assert(flat.last.distance > dist - 0.022);
+    assert.equal(high.last.result, "漏防");
+    assert.equal(high.last.loss, 14);
+    assert(!high.last.stop);
+    assert.equal(high.last.paid, 0);
+  }
+  const { g, e, h } = yard();
+  e.z = -1.54;
+  W.begin(g, e);
+  const p = e.hunt;
+  assert(Math.abs(p.z + 2.64) < 1e-6 && p.teeth > p.length);
+  wait(g, 0.49);
+  assert(Math.abs(e.z - p.z) < 1e-6 && p.active === 0);
+  h.x += 1.37;
+  wait(g, 0.79);
+  assert.equal(g.practice.pounces.last.result, "避开");
+});
+test("a dodge through both pairs of teeth is one clean escape, with no second bite", () => {
+  const { g, e, h, events } = yard();
+  W.begin(g, e);
+  wait(g, 0.661);
+  h.inv = 0.235;
+  g.evading = 0.157;
+  wait(g, 0.47);
+  assert.equal(g.practice.pounces.total, 1);
+  assert.equal(g.practice.pounces.last.result, "疾步");
+  assert.equal(g.practice.pounces.last.loss, 0);
+  assert(!events.includes("hurt") && !e.landingBite);
+});
+
+test("the mark measures the danger to the rider, including the last low tooth on withdrawal", () => {
+  for (const sign of [-1, 1]) {
+    const { g, h, e } = yard();
+    assert(W.begin(g, e));
+    const lane = e.hunt;
+    assert(lane.jawStart > 1.1 && lane.jawStart < 1.3);
+    assert(Math.abs(lane.r - 0.613) < 1e-5);
+    assert(Math.abs(lane.teeth - 5.816) < 0.001);
+    h.x = sign * 0.18;
+    h.z = 2.255;
+    for (let i = 0; e.hunt && i < 130; i++) g.step(1 / 120);
+    assert.equal(e.landingBite.part, sign < 0 ? 2 : 3);
+    assert(e.landingBite.phase > 0.91);
+    assert.equal(wolf({ side: sign * (lane.r - 0.001), level: 0 }).last.result, "中招");
+    assert.equal(wolf({ side: sign * (lane.r + 0.001), level: 0 }).last.result, "避开");
+  }
+});
+test("a moving target can cross both tooth rays between samples and still take one bite", () => {
+  const { g, e } = yard();
+  W.begin(g, e);
+  const p = e.hunt;
+  g.h.x = 1.32;
+  const before = W.pounce.snap(g);
+  before.x = -1.32;
+  const a = 0.43,
+    b = 0.64;
+  const origin = (k) => ({ x: 0, z: p.z + p.length * k * k * (3 - 2 * k) });
+  const contact = W.pounce.trace(g, p, a, b, origin(a), origin(b), before, 0, 1);
+  assert(contact && contact.phase > a && contact.phase < b);
+  assert(!W.pounce.trace(g, p, a, b, origin(a), origin(b), null, 0, 1));
+  assert.equal(g.tally.taken, 0);
 });

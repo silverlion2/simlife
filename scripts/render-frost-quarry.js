@@ -32,10 +32,13 @@ async function bake() {
     await page.goto("http://bestiary.invalid/");
     for (const name of [
       "three",
+      "pounce",
       "wild",
       "daylight",
       "art",
       "motion",
+      "footing",
+      "paws",
       "smith",
       "plates",
       "creatures",

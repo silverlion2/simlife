@@ -6,6 +6,8 @@ FrostFX.treads = (() => {
   const { T, pi, tau } = Art;
   const { min, max, sin, cos, hypot } = Math;
   const N = 256;
+  // Last free tile in the sole atlas belongs to the hunting wolf.
+  const pawTile = 5;
   let atlas;
   // First quadrant of the shared footprint atlas. Keep every pattern
   // resident, so prints made before an equipment change stay unchanged.
@@ -29,7 +31,30 @@ FrostFX.treads = (() => {
     };
     c.lineCap = "round";
     const rng = Art.random(2831 + id);
-    if (id === 1) {
+    if (id === pawTile) {
+      // Four toe beans and the triangular metacarpal pad. Narrow marks
+      // ahead of the toes are left by the non-retractable claws.
+      for (const j of [-1.5, -0.5, 0.5, 1.5]) {
+        const x = j * 43,
+          z = Math.abs(j) < 1 ? -57 : -27;
+        c.beginPath();
+        c.ellipse(x, z, 17, 26, j * 0.237, 0, tau);
+        c.fill();
+        c.beginPath();
+        c.moveTo(x - 7, z - 32);
+        c.lineTo(x + j * 6, z - 57);
+        c.lineTo(x + 6, z - 32);
+        c.closePath();
+        c.fill();
+      }
+      c.beginPath();
+      c.moveTo(0, 1);
+      c.bezierCurveTo(31, 0, 76, 65, 49, 79);
+      c.bezierCurveTo(26, 91, 16, 66, 0, 74);
+      c.bezierCurveTo(-19, 71, -36, 96, -52, 75);
+      c.bezierCurveTo(-76, 53, -32, 1, 0, 1);
+      c.fill();
+    } else if (id === 1) {
       for (const d of [-1, 1]) {
         bar(25 * d, -108, 59 * d, -78, 12);
         bar(59 * d, -78, 67 * d, -29, 14);
@@ -118,7 +143,7 @@ FrostFX.treads = (() => {
     if (atlas) return atlas;
     atlas = Art.texture(768, (c) => {
       c.scale(1.5, 1.5);
-      for (let id = 0; id < 5; id++) relief(c, id);
+      for (let id = 0; id <= pawTile; id++) relief(c, id);
       const r = Art.random(67619);
       // Top right. A double wave front, broken by grit in the stone.
       c.save();
@@ -239,6 +264,7 @@ FrostFX.treads = (() => {
       const r = Art.random(id * 163733 + 73);
       const soft = k === "stone" || k === "earth" || k === "ash" || snow;
       const heavy = land || boss;
+      const paw = o.sole === pawTile;
       if (o.actor && (imprint || heavy)) {
         const sole = o.sole || 0;
         const X = x + 0.06 * sin(heading),
@@ -264,7 +290,7 @@ FrostFX.treads = (() => {
         // A heel first pushes a connected, irregular sheet of water
         // sideways. Individual drops separate and fall back under gravity.
         const speed = (heavy ? 2.913 : 2.113) * force;
-        const n = 20;
+        const n = paw ? 12 : 20;
         const jets = Array.from(
           { length: n },
           (_, j) => speed * (0.441 + 0.476 * r() + (j % 3 === 0 ? 0.294 : 0)),
@@ -296,7 +322,7 @@ FrostFX.treads = (() => {
         billow.dx = -sin(heading) * 0.284;
         billow.dz = -cos(heading) * 0.284;
       }
-      const count = (wet ? 15 : soft ? 6 : 2) + (heavy ? 7 : 0);
+      const count = paw ? (wet ? 9 : soft ? 6 : land ? 5 : 1) : (wet ? 15 : soft ? 6 : 2) + (heavy ? 7 : 0);
       for (let i = 0; i < count; i++) {
         const dir = r() * tau,
           velocity = (0.378 + 1.033 * r()) * force * size;
@@ -568,7 +594,7 @@ FrostFX.treads = (() => {
       const g = actor?.userData.footsteps?.state;
       if (!g || g.freeze || view.build) return;
       for (const f of g.feet) if (f.scuff) scrape(f, hero, actor);
-      if ((!hero && view.t < enemyAt) || seen.get(actor) === g.steps) return;
+      if ((!hero && !g.canine && view.t < enemyAt) || seen.get(actor) === g.steps) return;
       seen.set(actor, g.steps);
       const h = view.game.h;
       const m = view.camera.matrixWorld.elements;
@@ -580,7 +606,7 @@ FrostFX.treads = (() => {
         if (!hero && distance > 8.42) continue;
         const material = FrostFootwork.paving(view.game, x, z);
         if (!material) continue;
-        const size = actor.scale.y,
+        const size = actor.scale.y * (g.canine ? (f.front ? 0.897 : 0.821) : 1),
           land = f.kind === "land";
         const dx = x - h.x,
           dz = z - h.z;
@@ -595,7 +621,7 @@ FrostFX.treads = (() => {
           distance,
           right: f.d > 0,
           heading: f.heading,
-          sole: hero ? FrostTraction.worn(view.game) : 0,
+          sole: hero ? FrostTraction.worn(view.game) : g.canine ? pawTile : 0,
           size,
           force: f.strike,
           land,
@@ -603,9 +629,9 @@ FrostFX.treads = (() => {
           id: ++serial,
           actor,
         };
-        view.footSound?.(o);
+        if (!g.canine) view.footSound?.(o);
         if (view.feedback || hero) emit(o);
-        if (!hero) enemyAt = view.t + 0.086;
+        if (!hero && !g.canine) enemyAt = view.t + 0.086;
       }
     }
     // Reuse the footprint batch for the first touch of a hot filing.

@@ -152,3 +152,7 @@ The existing smith frame keeps the item in the left viewport and puts all five c
 ### Held shields
 
 Keep the guard control in the existing steel strip. A thin bar below the label shows the arm reserve while it recovers. During the hold the central meter names the resource and shows current and maximum points. In the parry drill draw the exact angle on the floor in cyan with a central pointer and two capped ends. Turn it amber below 28 percent. Hide the guide for the still camera. In the replay rail a shield outline distinguishes a stop from the diamond marking a wound. Split the shield when the impact exhausts the arm.
+
+### Beast practice
+
+Keep a stationary amber-red lane during the crouch. Its end follows the projected bite and its width includes the rider. Remove rush streaks at contact so the shield edge, teeth, paws and head recoil remain readable in F3. Place the speed switch and cue in the existing practice strip. Use a short result, point of contact, distance in metres and paired health and arm costs. Preserve these lines in a small PC window.
