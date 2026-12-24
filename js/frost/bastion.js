@@ -7,6 +7,7 @@ const FrostBastion = (() => {
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const gunner = () => (typeof module !== "undefined" ? require("./ordnance") : FrostOrdnance);
   const capture = (g) => gunner().capture(g);
+  const ram = () => (typeof module !== "undefined" ? require("./ram") : FrostRam);
   const zone = 5,
     cap = 999999999;
   const names = ["西闸", "中闸", "东闸"];
@@ -338,16 +339,6 @@ const FrostBastion = (() => {
     }
     g.emit("wave", g.wave);
   }
-  // Pressing a volley into the wall is a choice. A player standing at its
-  // marked impact point can parry it and save both their life and the gate.
-  function intercept(g, owner, origin, damage, source) {
-    const n = g.art.parried;
-    g.hurt(damage, origin, source, owner);
-    if (g.art.parried === n) return false;
-    charge(g.siege, 16);
-    g.siege.stops++;
-    return true;
-  }
   const lift = [0.24, 1.03, 3.16, 1.71, 3.4];
   function launch(g, kind, owner, target, n) {
     const from = { x: owner.x, z: owner.z + setback };
@@ -473,19 +464,16 @@ const FrostBastion = (() => {
       move,
       range: boss ? 4.03 : 2.1,
     };
+    if (kind === 2) {
+      const q = ram().plan(e.aim, fury);
+      e.aim.ram = q;
+      e.aim.max = e.aim.t = q.duration;
+    }
     if (kind === 0) e.aim.clutch = breakers().plan(e, e.aim);
     if (kind === 1 || kind === 3) gunner().orders(g, e, e.aim);
     g.emit("windGate", e);
   }
-  function sweep(g, e, a) {
-    const dx = g.h.x - a.fromX,
-      dz = g.h.z - a.fromZ;
-    const along = dx * Math.sin(a.angle) + dz * Math.cos(a.angle);
-    const near = clamp(along, 0, a.move);
-    return Math.hypot(dx - near * Math.sin(a.angle), dz - near * Math.cos(a.angle)) <= 2.37;
-  }
   function resolve(g, e, a) {
-    const t = a.gate;
     const boss = e.kind === 2,
       fury = boss && e.hp < e.max * 0.45;
     e.aim = null;
@@ -503,13 +491,8 @@ const FrostBastion = (() => {
       }
     } else {
       g.emit("smashGate", { unit: e, aim: a });
-      if (!a.kind) {
-        e.claws = a.clutch;
-        e.claws.from = { x: e.x, z: e.z };
-        return;
-      }
-      const saved = sweep(g, e, a) && intercept(g, e, { x: a.fromX, z: a.fromZ }, 25, "claw");
-      if (t && gap(e, t) < a.range + 0.16 && !saved) breach(g, t, 33);
+      e.claws = a.clutch;
+      e.claws.from = { x: e.x, z: e.z };
     }
   }
   function cancel(g, e) {
@@ -538,6 +521,7 @@ const FrostBastion = (() => {
     }
   }
   function step(g, e, dt, prior = null) {
+    if (e.brake && !(e.swing > 0)) e.brake = null;
     if (e.broadside && !(e.swing > 0)) e.broadside = null;
     const pass = g.practice?.sluice?.passes.at(-1);
     if (pass?.before && g.time - pass.before.at < 0.461 && !g.h.dash) {
@@ -559,13 +543,9 @@ const FrostBastion = (() => {
     }
     const a = e.aim;
     if (a) {
+      if (a.ram) return ram().advance(g, e, a, dt, prior, breach);
       const elapsed = dt - a.t;
       a.t = Math.max(0, -elapsed);
-      if (a.kind === 2 && a.t < 0.258) {
-        const progress = 1 - (a.t / 0.258) ** 2;
-        e.x = a.fromX + Math.sin(a.angle) * a.move * progress;
-        e.z = a.fromZ + Math.cos(a.angle) * a.move * progress;
-      }
       if (a.guns) gunner().aim(e, a);
       if (a.t <= 0) {
         resolve(g, e, a);

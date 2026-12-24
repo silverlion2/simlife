@@ -22,27 +22,71 @@ FrostFX.barrage = (() => {
     [r * 0.103, c, 0],
   ];
   function ram(a) {
-    const f = new Strokes(),
-      r = 2.37,
-      d = a.move;
-    const p = shape(r, 0xff3226);
-    f.ring(r, p, pi / 2, pi);
-    f.band(36, p, (k, w) => [Math.sin(pi * (k - 0.5)) * (r + w), 0, d + Math.cos(pi * (k - 0.5)) * (r + w)]);
+    const R = FrostRam,
+      q = a.ram,
+      radius = R.radius + R.width;
+    const lane = new T.Group(),
+      front = new Strokes(),
+      tail = new Strokes(),
+      sides = new Strokes(),
+      lip = new Strokes(),
+      arrows = new Strokes();
+    const edge = shape(0.948, 0xff3b1f),
+      strips = 80;
+    // Project the union of the seven cups against the knight. Use rigid
+    // sections so replay can freeze the actual safe exit behind the bar.
+    const x = (k) => (2 * k - 1) * radius;
+    const section = (k) => R.envelope(x(k), R.width);
+    front.band(strips, edge, (k, w) => [x(k), 0, section(k).front + w]);
+    tail.band(strips, edge, (k, w) => [x(k), 0, section(k).back - w]);
+    lip.band(strips, shape(0.63, 0xffce53), (k, w) => [
+      (2 * k - 1) * R.radius,
+      0.026,
+      R.envelope((k * 2 - 1) * R.radius, 0).front + w,
+    ]);
+    const interval = section(1);
     for (const s of [-1, 1]) {
-      f.band(2, p, (k, w) => [s * (r + w), 0, k * d]);
-      for (let i = 0; i < 4; i++) {
-        const z = (d * (i + 0.12)) / 4;
-        f.triangle(
-          [0.928 * s, 0.02, z - 0.362],
-          [0.379 * s, 0.02, z - 0.384],
-          [0, 0.02, z + 0.319],
-          0xff8d42,
-          0.704,
+      sides.band(3, edge, (k, w) => [s * (radius + w), 0, k]);
+      const n = Math.max(1, Math.ceil(a.move / 1.62));
+      for (let i = 0; i < n; i++) {
+        const z = ((i + 0.352) * a.move) / n;
+        arrows.triangle(
+          [1.021 * s, 0.02, z - 0.218],
+          [0.621 * s, 0.02, z - 0.297],
+          [0.083 * s, 0.02, z + 0.37],
+          0xff9132,
+          0.581,
         );
       }
     }
-    return f.mesh();
+    const end = front.mesh(),
+      back = tail.mesh(),
+      rails = sides.mesh(),
+      marks = arrows.mesh(),
+      line = lip.mesh();
+    lane.add(end, back, rails, marks, line);
+    lane.userData.advance = (opacity) => {
+      const from = q.travelled;
+      // A block spends momentum, so even the furthest reachable boundary
+      // can retreat. Never paint a lane the braked ram cannot reach.
+      const to = q.resistance > 0 ? Math.min(q.move, from + (q.v * q.v) / (2 * q.resistance)) : q.move;
+      end.position.z = to;
+      back.position.z = line.position.z = from;
+      rails.position.z = from + interval.back;
+      rails.scale.z = Math.max(0.0001, to + interval.front - rails.position.z);
+      marks.position.z = from + interval.front;
+      marks.scale.z = Math.max(0.0001, (to - from) / Math.max(q.move, 0.0001));
+      marks.visible = to - from > 0.747;
+      end.material.opacity =
+        back.material.opacity =
+        rails.material.opacity =
+        marks.material.opacity =
+          opacity;
+      line.material.opacity = 0.812 + 0.159 * Math.cos(28 * q.elapsed);
+    };
+    return lane;
   }
+
   // Project the actual upper and lower serrations on the floor.
   // The white tooth is the leading hand. The inner channel of a wide
   // close remains clear instead of displaying a solid damage sector.
@@ -139,7 +183,9 @@ FrostFX.barrage = (() => {
       alarm.userData.advance = () => {
         o.position.set(a.kind === 0 ? e.x : a.fromX, 0.132, a.kind === 0 ? e.z : a.fromZ);
         o.rotation.y = a.angle;
-        o.material.opacity = 0.829 + 0.164 * Math.cos(a.t * 27);
+        const opacity = 0.829 + 0.164 * Math.cos(a.t * 27);
+        if (a.kind === 2) o.userData.advance(opacity);
+        else o.material.opacity = opacity;
       };
     } else {
       const sights = [];
@@ -633,12 +679,12 @@ FrostFX.barrage = (() => {
         p.kind,
         p.kind === 4 ? 2.28 : p.kind === 3 ? 1.28 : W.engines[p.kind].area || 0.644,
       );
-    } else if (type === "smashGate") {
-      const { unit: e, aim: a } = p;
-      if (a.kind === 2) {
-        view.sparks(e, 0xe08b47, 38);
-        blaze(view, e.x, 0.229, e.z, 2, 2.321);
-      }
+    } else if (type === "ramGate") {
+      const m = p.mark;
+      exhaust(view, p, { ...m.landing, gate: m.gate });
+    } else if (type === "endRam" && p.mark?.parry) {
+      const a = p.mark.landing;
+      blaze(view, a.x, a.y, a.z, 0, 0.388, true);
     } else if (type === "hitGate" || type === "repairGate") {
       const { target: q, n } = p,
         heal = type === "repairGate",

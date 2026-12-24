@@ -5,7 +5,7 @@
 const FrostSchool = (() => {
   const D = FrostFencing,
     { skills, zones } = Frost;
-  const state = () => ({ skill: 0, zone: 0, mode: 0, profile: true, cannon: false });
+  const state = () => ({ skill: 0, zone: 0, mode: 0, profile: true, cannon: false, ram: false });
   const fmt = (n) => Number(n.toFixed(2));
   const colors = ["#ffbf63", "#88e4ff", "#ff9755", "#d2a4fc"];
   function raid(g) {
@@ -95,7 +95,11 @@ const FrostSchool = (() => {
         btn(
           "practiceZone:" + i,
           u.mode === 9
-            ? (u.cannon ? ["平架截弹", "高架护闸", "沉船架反"] : ["平架迎钳", "高架拦钳", "正面架反"])[i]
+            ? (u.ram
+                ? ["正面截停", "侧翼撞头", "背水护闸"]
+                : u.cannon
+                  ? ["平架截弹", "高架护闸", "沉船架反"]
+                  : ["平架迎钳", "高架拦钳", "正面架反"])[i]
             : area.name,
           i === z ? "active" : "",
           !!i && !s.wins[i - 1],
@@ -111,6 +115,7 @@ const FrostSchool = (() => {
             text = "让箭擦过铜板，绕过货堆击中守卫。浅角只能反弹一次。";
           } else text = "换近战武器可练交锋，换长弓可练反弹射击。";
         }
+        if (i === 9 && u.ram) text = "三次撞城。平架护住腰腹，留出退路，近闸时靠架反截停撞梁。";
         if (i === 9 && u.cannon) text = "三轮实弹。平架或高架挡炮，抓住出膛后的节奏将炮弹击回炮身。";
         if (i === 5 && !bow) text = "重击前排撞墙，拆散货堆。装备长弓可练反弹射击。";
         return btn(
@@ -143,6 +148,14 @@ const FrostSchool = (() => {
             "命中缺口，物理伤害再加 " +
             FrostArmor.bonus(id, g.attributes.m.expose) +
             "%。";
+    } else if (u.mode === 9 && u.ram) {
+      heading = "铸潮巨螯 · 撞城";
+      hint = [
+        "离闸 2.9 米。平架接撞，松盾回力。每轮向前补位，留出退路。",
+        "偏到右侧 1.84 米。留意最外侧撞头。侧闪能避开身体伤害，木闸仍会受击。",
+        "闸前只剩 0.58 米。等提示亮起再点按架挡，直接截停撞梁。",
+      ][z];
+      if (!FrostShieldRush.freeHand(D.weapon(s))) hint = "当前武器占用双手，可练侧闪。换上持盾武器再试截停。";
     } else if (u.mode === 9 && u.cannon) {
       heading = FrostBastion.units[z === 2 ? 2 : 1] + " · 三炮";
       hint = [
@@ -198,11 +211,11 @@ const FrostSchool = (() => {
     title(
       "霜港演武场",
       `<section class="academy">
-     <div class="yard-grid"><div class="drill-boss">${u.mode === 9 ? portrait(FrostBastion.zone, false, u.cannon ? (z === 2 ? "" : "snail") : z ? "" : "crab") : portrait(z, u.mode === 4, opponent)}
+     <div class="yard-grid"><div class="drill-boss">${u.mode === 9 ? portrait(FrostBastion.zone, false, u.ram ? "" : u.cannon ? (z === 2 ? "" : "snail") : z ? "" : "crab") : portrait(z, u.mode === 4, opponent)}
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
-          <div>${btn("book", "返回战技") + (u.mode === 9 ? btn("practiceGuns", u.cannon ? "切至断桩钳" : "切至雷螺炮") : "") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + (u.mode === 2 ? btn("practiceRelay", "三卫轮战", "", !FrostShieldRush.freeHand(D.weapon(s))) : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (u.mode === 9 && u.cannon ? "截弹" : range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
+          <div>${btn("book", "返回战技") + (u.mode === 9 ? btn("practiceGuns", u.cannon ? "切至断桩钳" : "切至雷螺炮") + btn("practiceRam", u.ram ? "切至断桩钳" : "切至撞城") : "") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + (u.mode === 2 ? btn("practiceRelay", "三卫轮战", "", !FrostShieldRush.freeHand(D.weapon(s))) : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (u.mode === 9 && u.ram ? "撞城" : u.mode === 9 && u.cannon ? "截弹" : range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
        </div>
      </div>
      <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
@@ -732,9 +745,121 @@ const FrostSchool = (() => {
     drill.dataset.flight = incoming ? "incoming" : p ? "returned" : "none";
     drill.dataset.returns = s.returns;
   }
+  function beamCue(g, el, guard, s) {
+    const e = g.enemies[0],
+      q = e?.aim?.ram;
+    const pass = s.passes.at(-1);
+    const mark = q?.mark ?? s.lastRam?.mark;
+    let hint = "面向中央撞头",
+      beat = "watch",
+      k = 0;
+    if (g.practice.finished != null) {
+      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · Z 重练";
+      beat = s.gate.hp ? "return" : "watch";
+      k = 1;
+    } else if (mark || s.lastRam) {
+      k = 1;
+      beat = mark?.saved ? "return" : "watch";
+      hint = mark?.parry
+        ? "架反 · 截停"
+        : mark?.exhausted
+          ? "力竭 · 松盾回力"
+          : pass?.loss
+            ? "门损 " + pass.loss + " · 前移补位"
+            : mark?.endure
+              ? mark.saved
+                ? "稳住 · 前移补位"
+                : "持盾 · 向后滑行"
+              : mark?.avoided
+                ? "闪过 · 留意木闸"
+                : "松盾回力 · 补位";
+    } else if (q) {
+      const cue = FrostRam.cue(g, e);
+      k = cue ? Math.max(0, 1 - cue.left / 1.58) : Math.min(1, q.elapsed / q.duration);
+      if (!cue) hint = "回到撞梁前方";
+      else if (!FrostShieldRush.freeHand(D.weapon(g.s))) hint = "双手武器 · 侧闪";
+      else if (cue.kind !== "shield") hint = "转身 · 迎向撞梁";
+      else if (g.art.brace.raised) hint = g.art.brace.high ? "下滚放平 · 护腰" : "平架 · 准备承力";
+      else if (cue.left <= 0.153) {
+        hint = guard + " 现在架反";
+        beat = "bind";
+      } else
+        hint =
+          g.zone === 2 ? "留意撞头 · 等架反" : cue.left < 0.69 ? guard + " 平架 · 持盾" : "收起盾 · 等冲锋";
+    } else if (pass && s.broken) hint = "破防打断";
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = hint;
+    el.querySelector("i").style.transform = "scaleX(" + k + ")";
+    speed(g, el);
+  }
+  function beamScore(g, drill, rows, s) {
+    const run = g.enemies[0]?.aim?.ram;
+    const hit = run?.mark ?? s.lastRam?.mark,
+      w = s.lastRam?.wall;
+    const status = !hit
+      ? "—"
+      : hit.avoided
+        ? "闪过"
+        : hit.parry
+          ? "架反"
+          : hit.exhausted
+            ? "力竭"
+            : hit.endure
+              ? "持盾"
+              : hit.held
+                ? "短架"
+                : hit.board === null
+                  ? "受击"
+                  : "漏防";
+    const distance = s.passes.at(-1)?.travel;
+    const loss = s.passes
+      .map((p, i) => (p.loss ? "−" + p.loss : i === s.rounds - 1 && run ? "…" : "守住"))
+      .join(" / ");
+    drill.querySelector("b").textContent = "木闸 " + s.gate.hp + " / " + s.gate.max;
+    rows.splice(
+      0,
+      rows.length,
+      ["冲锋", s.rounds + " / 3"],
+      [
+        "撞头",
+        hit
+          ? FrostRam.name(hit.part) + " " + hit.speed.toFixed(1) + " 米/秒"
+          : run
+            ? run.v.toFixed(1) + " 米/秒"
+            : "—",
+      ],
+      ["接触", hit ? status + (hit.harm ? " −" + hit.harm : "") : "—"],
+      ["退距", hit && distance != null ? distance.toFixed(2) + " 米" : "—"],
+      [
+        "门板",
+        w
+          ? w.gate.index + 1 + " · " + (w.crush ? "挤压" : w.gate.material === "wood" ? "橡木" : "铁箍")
+          : "—",
+      ],
+      ["各轮门损", loss || "—"],
+      ["截停 / 架反", s.stops + " / " + s.reflected],
+    );
+    drill.dataset.passes = s.rounds;
+    drill.dataset.held = s.blocked;
+    drill.dataset.gate = s.gate.hp;
+    drill.dataset.charge = run?.mark
+      ? "push"
+      : run
+        ? run.elapsed < run.delay
+          ? "wind"
+          : "run"
+        : s.lastRam
+          ? "stop"
+          : "wait";
+    drill.dataset.returned = s.reflected;
+    drill.dataset.arrest = s.stops;
+    drill.dataset.crush = w?.crush ? "yes" : "no";
+  }
+
   function shutterCue(g, el, guard) {
     const e = g.enemies[0],
       s = g.practice.sluice;
+    if (s.ram) return beamCue(g, el, guard, s);
     if (s.artillery) return gunCue(g, el, guard, s);
     const a = e?.aim,
       q = e?.claws,
@@ -774,9 +899,16 @@ const FrostSchool = (() => {
     const s = g.practice.sluice,
       h = s.hero,
       w = s.plank;
+    if (!s.ram) {
+      delete drill.dataset.charge;
+      delete drill.dataset.returned;
+      delete drill.dataset.arrest;
+      delete drill.dataset.crush;
+    }
     if (s.artillery) return gunScore(g, drill, rows, s);
     delete drill.dataset.flight;
     delete drill.dataset.returns;
+    if (s.ram) return beamScore(g, drill, rows, s);
     drill.querySelector("b").textContent = "木闸 " + s.gate.hp + " / " + s.gate.max;
     const active = s.rounds > 0;
     const place = h ? (h.which < 0 ? "左螯" : "右螯") + " " + h.height.toFixed(2) + " 米" : "—";

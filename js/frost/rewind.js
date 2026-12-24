@@ -358,6 +358,25 @@ const FrostRewind = (() => {
       );
     }
     if (hit.wave) return "足底震波 · " + FrostTraction.label(hit.wave.material);
+    const ram = hit.caught?.ram ?? hit.incoming?.ram ?? (hit.source === "gateRam" ? hit.plank : null);
+    if (ram) {
+      const action = ram.gate
+        ? ram.crush
+          ? "挤压闸板"
+          : "撞击闸板"
+        : hit.strong
+          ? "精准架反"
+          : hit.caught
+            ? hit.caught.exhausted
+              ? "力竭"
+              : hit.caught.endure
+                ? "持盾"
+                : "短架"
+            : hit.throughGuard
+              ? "漏防"
+              : "受击";
+      return FrostRam.name(ram.part) + "撞头 · " + action + " · " + ram.speed.toFixed(1) + " 米/秒";
+    }
     const round = hit.round ?? hit.caught?.round ?? (hit.source === "gateRound" ? hit.plank : null);
     if (round) {
       const b = hit.caught;
@@ -454,7 +473,9 @@ const FrostRewind = (() => {
             ? "击中障碍"
             : hit.source === "collision"
               ? hit.block
-                ? "撞墙"
+                ? hit.panelIndex != null
+                  ? "撞上第 " + (hit.panelIndex + 1) + " 块闸板"
+                  : "撞墙"
                 : "碰撞"
               : hit.source === "groundStrike"
                 ? "砸地"

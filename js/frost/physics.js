@@ -355,6 +355,11 @@ const FrostPhysics = (() => {
       q.speed *= [1.109, 1.458, 1.02][attack] * (strike.load ?? 1);
       q.vertical = strike.pincer?.vertical ?? (strike.bite ? -0.767 : [-0.347, -1.588, 0.143][attack]);
       q.push = attack === 0 ? strike.angle + 1.068 : strike.angle;
+      if (strike.ram) {
+        const diff = strike.normal - strike.angle;
+        q.push += 0.877 * Math.atan2(sin(diff), cos(diff));
+        q.vertical = strike.ram.vertical;
+      }
       // Deform the lining before transmitting momentum to joints and feet.
       // The contact, incoming weapon speed and direction stay unchanged.
       if (strike.padding) {
@@ -607,6 +612,35 @@ const FrostPhysics = (() => {
     if (g.wreck || g.zone === 3 || (g.zone === 0 && !g.siege)) return "wood";
     return g.zone === 2 ? "crystal" : g.zone === 4 ? "bronze" : "stone";
   }
+  function gateContact(g, e, vx, vz) {
+    const s = g.siege ?? g.practice?.sluice;
+    if (!s?.gates) return null;
+    const d = hypot(vx, vz);
+    if (d < 0.00001) return null;
+    const ram = s.lastRam?.wall;
+    if (
+      e === g.h &&
+      ram?.crush &&
+      ram.wall.hp &&
+      g.time - s.lastRam.at < 0.138 &&
+      vx * ram.gate.nx + vz * ram.gate.nz < 0 &&
+      hypot(e.x - ram.landing.x, e.z - ram.landing.z) < 0.892
+    )
+      return ram.gate;
+    // Classify the actual band or board met at body height, even in a
+    // rotated drill. March along the blocked actor's incident direction.
+    const shutter = typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater;
+    const [radius, , chest] = profile(g, e);
+    const start = { x: e.x, y: chest * 0.861, z: e.z };
+    const scale = (radius + 0.355) / d;
+    const end = { x: e.x + vx * scale, y: start.y, z: e.z + vz * scale };
+    let first = /** @type {any} */ (null);
+    for (const gate of s.gates) {
+      const q = shutter.gateFace(gate, start, end, 0.061, g.time, g.time);
+      if (q && (!first || q.time < first.time) && vx * q.nx + vz * q.nz < -0.00001) first = q;
+    }
+    return first;
+  }
   function bump(
     g,
     e,
@@ -617,6 +651,7 @@ const FrostPhysics = (() => {
     speed,
     other = /** @type {any} */ (null),
     plate = /** @type {any} */ (null),
+    panel = /** @type {any} */ (null),
   ) {
     const block = !other;
     if (speed < 1.72 || e.bruise > 0 || (e.scrape > 0 && block)) return;
@@ -652,7 +687,7 @@ const FrostPhysics = (() => {
               : other.kind === 1
                 ? "cloth"
                 : "plate"
-          : hardSurface(g, x, z);
+          : (panel?.material ?? hardSurface(g, x, z));
     limbs.collide(e, a + Math.PI, force, surfaces[material][0], mass);
     if (other) limbs.collide(other, a, force, surfaces[material][0], profile(g, other)[1]);
     if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
@@ -661,7 +696,8 @@ const FrostPhysics = (() => {
     g.emit("collision", {
       x,
       z,
-      y: ram ? ram.gap + 0.066 : (plate?.y ?? y * 0.861),
+      y: panel?.landing.y ?? (ram ? ram.gap + 0.066 : (plate?.y ?? y * 0.861)),
+      panelIndex: panel?.index,
       angle: a + Math.PI,
       material,
       force,
@@ -702,15 +738,25 @@ const FrostPhysics = (() => {
   // tangential component over the remainder of this frame, then let the
   // normal impulse separate the bodies on the next step.
   function glancing(g, e, vx, vz, factor, nx, nz, px, pz) {
+    const panel = gateContact(g, e, vx, vz);
+    if (panel) {
+      const length = hypot(panel.nx, panel.nz);
+      if (length > 0.001) {
+        nx = -panel.nx / length;
+        nz = -panel.nz / length;
+      }
+      px = panel.landing.x;
+      pz = panel.landing.z;
+    }
     const normal = vx * nx + vz * nz;
     if (normal <= 0) return false;
     const tx = vx - normal * nx,
       tz = vz - normal * nz;
-    const [elastic, , friction] = surfaces[hardSurface(g, px, pz)];
+    const [elastic, , friction] = surfaces[panel?.material ?? hardSurface(g, px, pz)];
     const tangent = clamp(1 - friction * normal * 0.149, 0.516, 0.959);
     e.knockX = (tx * tangent - nx * normal * elastic) * factor;
     e.knockZ = (tz * tangent - nz * normal * elastic) * factor;
-    bump(g, e, px, pz, nx, nz, normal);
+    bump(g, e, px, pz, nx, nz, normal, null, null, panel);
     return true;
   }
   function travel(g, e, dt) {
@@ -1279,6 +1325,7 @@ const FrostPhysics = (() => {
     drills,
     obstacle,
     clash,
+    knightWidth: knight[0],
     profile,
     fixed,
     freeTarget,

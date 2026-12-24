@@ -125,6 +125,10 @@ The F9 defence tab uses the actual shield outline over a dim ten-centimetre grid
 
 A violet fuse, bronze seams and a narrow trail distinguish the incoming round. Gold identifies a return. Keep the leading hemisphere clear of the trail. The muzzle vents embers first, then a cooler cloud. Ground circles describe the blast. A single prompt above the knight prioritises the nearest contact even during a four-gun broadside. In review the highlighted C key follows the selected recipient across marks. R and Tab restore portrait framing.
 
+### Reading a charge
+
+Keep the seven bronze domes clear of the tucked claws. Animate a single warm line at their leading surface. A thinner red perimeter includes the knight's body width, clears the spent lane and shrinks as the carrier brakes. Drop the centre arrows at short remaining distances. In the practice score separate the position of the attacking head from the number of the damaged slat. Keep actor contact, compression and the subsequent rebound selectable in formation order even when two share the same hundredth of a second.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.

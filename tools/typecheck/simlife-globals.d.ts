@@ -33,6 +33,7 @@ declare var FrostQuake: typeof import("../../js/frost/quake");
 declare var FrostBrazier: typeof import("../../js/frost/brazier");
 declare var FrostTrajectory: typeof import("../../js/frost/trajectory");
 declare var FrostPlume: typeof import("../../js/frost/plume");
+declare var FrostRam: typeof import("../../js/frost/ram");
 declare var FrostOrdnance: typeof import("../../js/frost/ordnance");
 declare var FrostBreakwater: typeof import("../../js/frost/breakwater");
 declare var FrostPincer: typeof import("../../js/frost/pincer");

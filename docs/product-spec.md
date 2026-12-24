@@ -458,6 +458,10 @@ The defence tab separates timed parries, sustained catches, fatigue and passive 
 
 The artillery variant of the gate lesson gives three shots per attempt. The flat, lifted and timed drills share the live flight and collision code. The defence counter counts shield contacts. Successful turns and confirmed returns have separate counters. Catching an incoming shot can defend the city even when the return misses. No training reward, repair or city damage persists. The player can inspect both contacts using F3 and C.
 
+### Stopping the carrier
+
+The third guard exercise family uses the actual siege carrier. Choose space for a flat brace, a lateral graze, or a last-instant parry with the gate at your back. The three starts teach retreat distance, the falloff of the outer domes and the cost of exhausting a shield arm. A clean evasion can leave the city exposed. Preserving an intact gate with a firm arrest earns eight signal in a live siege, or sixteen with a parry. Practice resets the gate and spends no city resources.
+
 ### Directional joint reactions
 A strike sends a visible response through the near shoulder, elbow and hand. A shoulder charge or knockback into masonry does the same without dealing extra contact damage. Bare backing gives more than plated metal. Heavy foes recover more slowly. Constrained weapon grips, sighted arrows, raised guards, grounded staves and death poses keep their respective contacts. Wolves brace one leg and lower their ears. Spiders compress successive supports. An owl folds the near wing and its outer primaries trail the wrist.
 

@@ -406,6 +406,12 @@ Run `npm run test:frost:vigil` for a three-sortie PC defence review. Check the s
 
 Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two distinct return markers, automatic subject changes, speed switching and reset. Check all three board shapes and the free-hand constraint in bastion.test.js. In the rig suite, compare barrel tips with shot origins and tangents, sample the triangles inside each lip, check axial recoil and plume count, then compare the visible casting with every simulated position.
 
+### Carrier and pressure
+
+- Run `npm run test:frost:ram` on PC. Use the keyboard to hold a flat guard, turn the replay, reset the encounter, let the charge hit a knight backed up to the gate, inspect timber compression, parry and return to town. Verify normal siege records and city state survive the drill unchanged.
+- `tests/frost/bastion.test.js` covers the charging carrier, lateral exits, damage conservation, training and timing. At 12, 24, 60, 120 and 240 Hz a trapped unguarded knight rebounds from the same fifth slat. Repeat a free oblique knock into a steel strap and bare wood.
+- `npm run test:frost:rigs` checks each of the seven dome transforms against the moving collision model, tucked pincers, the warning's safe rear boundary and shrinking reach, pressure and spring release.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

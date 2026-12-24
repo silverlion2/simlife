@@ -283,6 +283,7 @@ const FrostFencing = (() => {
     return {
       bite,
       pincer,
+      ram: source === "claw" ? origin.striking?.ram : undefined,
       plume: missile ? origin.plume : undefined,
       round: missile ? origin.round : undefined,
       id,
@@ -293,7 +294,7 @@ const FrostFencing = (() => {
       missile,
       boss,
       strong,
-      load: load * (bite?.load ?? pincer?.load ?? origin.round?.load ?? 1),
+      load: load * (bite?.load ?? pincer?.load ?? origin.striking?.ram?.load ?? origin.round?.load ?? 1),
       shield,
       space,
       x: attacker.x,
@@ -714,9 +715,11 @@ const FrostFencing = (() => {
     dummy = -1,
     visitors = false,
     cannon = false,
+    charge = false,
   ) {
     const artillery = mode === 9 && (restart ? !!g.practice?.sluice?.artillery : cannon);
-    if (cannon && !artillery) return false;
+    const ram = mode === 9 && (restart ? !!g.practice?.sluice?.ram : charge);
+    if ((cannon && !artillery) || (charge && !ram) || (artillery && ram)) return false;
     const mixed = mode === 2 && (restart ? !!g.practice?.relay : visitors);
     if ((visitors && !mixed) || (mixed && !restart && !rush.freeHand(weapon(g.s)))) return false;
     const guided = mixed && (!restart || !!g.practice.slow);
@@ -830,7 +833,7 @@ const FrostFencing = (() => {
       Object.assign(g.enemies[0], { cool: 0.579, squad: formation.create(0) });
     }
     if (mode === 9) {
-      shore().rig(g, g.enemies[0], artillery);
+      shore().rig(g, g.enemies[0], artillery, ram);
       g.recall();
     }
     if (bank && weapon(g.s) === B.bow) reflect.drill(g);
@@ -852,6 +855,7 @@ const FrostFencing = (() => {
   }
   return {
     practice,
+    batter: (g, zone) => practice(g, zone, 9, false, false, false, -1, false, false, true),
     artillery: (g, zone) => practice(g, zone, 9, false, false, false, -1, false, true),
     rotation,
     relay,

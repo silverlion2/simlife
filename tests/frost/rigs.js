@@ -6473,6 +6473,235 @@ async function render() {
     totals.salvo = checked;
   }
   checkOrdnance();
+  function ramDuel({
+    boss = true,
+    d = 8,
+    x = 0,
+    dist = 2.9,
+    level = 0,
+    turn = 0,
+    hold = 0.84,
+    player = true,
+    detail = false,
+  } = {}) {
+    const s = Frost.initial(30);
+    s.wins[0] = 1;
+    s.buildings[0].level = 2;
+    const events = [];
+    const W = FrostBastion,
+      D = FrostFencing;
+    const v = {
+      scene,
+      units: new Map(),
+      fx: [],
+      barrage: new Map(),
+      camera: new T.PerspectiveCamera(39, 16 / 9, 0.041, 50),
+      quality: "fine",
+      impactId: 0,
+      text: [],
+      feedback: 1,
+      t: 0,
+      freeAt: 0,
+      hold: 0,
+      timed(o, life, tick) {
+        this.fx.push({ o, start: this.t, life, tick });
+        scene.add(o);
+      },
+      sparks() {},
+      pulse() {},
+    };
+    const g = (v.game = new Frost.World(
+      s,
+      (k, p) => {
+        if (!v.hero) return;
+        if (
+          [
+            "ramGate",
+            "endRam",
+            "deflect",
+            "hitGate",
+            "checkGate",
+            "contact",
+            "launchGate",
+            "landGate",
+            "roundReturned",
+          ].includes(k)
+        )
+          events.push({ k, p, t: g.time });
+        FrostFX.barrage.event(v, k, p);
+        FrostFX.contact.event(v, k, p);
+      },
+      () => 0.887,
+    ));
+    ensure(g.enter(5), "gate entry");
+    g.intro = 0;
+    const e = g.enemies[0],
+      gate = g.siege.gates[1],
+      h = g.h;
+    g.enemies = [e];
+    g.siege.gates.forEach((t) => (t.clock = 300));
+    Object.assign(e, {
+      kind: boss ? 2 : 1,
+      turn,
+      angle: 0,
+      x: 0,
+      z: gate.z - d,
+      lane: 1,
+      hp: 5000,
+      max: 5000,
+    });
+    Object.assign(h, { x: player ? x : 5, z: gate.z - dist, angle: Math.PI });
+    const rig = Art.carapace(e.kind, detail);
+    v.units.set(e, rig);
+    const hero = (v.hero = Art.warrior(-1, -1, s.equip, false));
+    hero.visible = player;
+    const wall = (v.monuments = Art.defenses(g));
+    scene.add(hero, rig, wall);
+    W.wind(g, e, 2, gate);
+    const q = e.aim.ram;
+    const guard = () => {
+      D.guard(g, { x: h.x, z: -5 }, level === 3 ? null : "Shift");
+      if (level === 2) FrostBrace.adjust(g, true);
+      h.angle = Math.PI;
+    };
+
+    let used = false;
+    function pose(dt) {
+      v.t += dt;
+      if (level && !used && g.time + 1e-7 >= hold) {
+        guard();
+        used = true;
+      }
+      if (dt > 0) g.step(dt);
+      hero.userData.pose(D.pose(g), v.t, g);
+      wall.userData.advance(v.t, h, v.camera.position);
+      rig.userData.pose(e, v.t, g);
+      FrostFX.barrage.step(v);
+      scene.updateMatrixWorld(true);
+      for (const { start, o, life, tick } of v.fx) {
+        o.visible = v.t - start < life;
+        if (o.visible) tick((v.t - start) / life);
+      }
+    }
+    function close() {
+      for (const m of [hero, rig, wall, ...v.fx.map((f) => f.o), ...v.barrage.values()]) {
+        scene.remove(m);
+        Art.release(m);
+      }
+    }
+    pose(0);
+    return { v, g, q, h, e, gate, rig, wall, events, pose, close };
+  }
+  function checkRam() {
+    const results = {
+      heads: 0,
+      armed: 0,
+      gates: 0,
+      saves: 0,
+      presses: 0,
+      grazes: 0,
+      spare: 99,
+      tipMargin: 99,
+      braking: 0,
+    };
+    const R = FrostRam;
+    for (const [level, x, dist, hold] of [
+      [0, 0, 2.9, 0.84],
+      [1, 0, 2.9, 0.84],
+      [2, 0, 0.75, 0.84],
+      [1, 1.33, 2.9, 0.85],
+      [3, 0, 2.9, 1.19],
+      [0, 2.249, 2.9, 0.84],
+    ]) {
+      const { v, e, q, gate, events, rig, pose, close } = ramDuel({
+        level,
+        x,
+        dist,
+        hold,
+        player: level !== 0 || x !== 0,
+        detail: true,
+      });
+      const c = v.camera;
+      c.position.set(3.74, 2.21, 4.661);
+      c.lookAt(0, 1, 0);
+      c.updateMatrixWorld();
+      const ports = rig.userData.fender;
+      ensure(ports.length === 7, "all seven ram cups");
+      let u = 0;
+      for (let i = 0; i < 200; i++) {
+        pose(1 / 60);
+        if (q.elapsed >= q.delay && !q.halt) {
+          results.armed++;
+          const lane = v.barrage.get(e.aim)?.children[0];
+          ensure(lane?.children.length === 5, "complete moving charge warning");
+          const [end, back, rails, marks, lip] = lane.children;
+          const gap = FrostRam.envelope(R.radius + R.width, R.width);
+          const reach =
+            q.resistance > 0 ? Math.min(q.move, q.travelled + (q.v * q.v) / (2 * q.resistance)) : q.move;
+          ensure(
+            Math.abs(back.position.z - q.travelled) < 0.00001 && back.position.z === lip.position.z,
+            "spent lane cleared",
+          );
+          ensure(
+            Math.abs(end.position.z - reach) < 0.00001 &&
+              Math.abs(rails.position.z + rails.scale.z - reach - gap.front) < 0.0002,
+            "braking distance clipped",
+          );
+          ensure(marks.visible === reach - q.travelled > 0.747, "no arrows beyond stop");
+          if (reach < q.move - 0.01) results.braking++;
+          for (const { tip, b } of ports) {
+            const world = tip.getWorldPosition(new T.Vector3());
+            const expected = R.world(e, b, q, b.r);
+            ensure(
+              world.distanceTo(new T.Vector3(expected.x, expected.y, expected.z)) < 0.00008,
+              "misplaced bronze boss " + b.i,
+            );
+            results.heads++;
+          }
+          for (const arm of rig.userData.pincers)
+            for (let j = 0; j < 2; j++) {
+              const tooth = arm.tip(j).sub(rig.position);
+              const gap = R.prow - tooth.z;
+              results.tipMargin = Math.min(results.tipMargin, gap);
+            }
+        }
+        if (q.halt) {
+          if (u === 0) {
+            if (q.mark?.saved) results.saves++;
+            if (q.wall) {
+              ensure(
+                events.filter((t) => t.k === "ramGate").length === 1 && gate.hp < gate.max,
+                "missing shutter impact",
+              );
+              results.gates++;
+              if (q.wall.crush) results.presses++;
+            }
+            if (q.mark && Math.abs(q.mark.part) === 3) results.grazes++;
+          }
+          if (u === 3) {
+            const head = ports[0].tip.getWorldPosition(new T.Vector3());
+            const back = R.prow + e.z - head.z;
+            results.spare = Math.min(results.spare, back);
+            ensure(back > 0.032, "undamped carrier " + back);
+          }
+          if (u++ > 6) break;
+        }
+      }
+      close();
+    }
+    ensure(
+      results.tipMargin > 0.41 &&
+        results.heads > 200 &&
+        results.gates >= 3 &&
+        results.saves === 3 &&
+        results.presses > 0 &&
+        results.grazes > 0,
+      "missing paths " + JSON.stringify(results),
+    );
+    ensure(results.braking > 0, "no braked charge frames");
+    totals.beam = results;
+  }
+  checkRam();
   function checkSeaWall() {
     const rows = [];
     const axis = new T.Vector3(0, 1, 0);

@@ -98,7 +98,7 @@ const FrostJournal = (() => {
     const p = b.stop;
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
     const style = b.strong ? 0 : !b.endure ? 1 : b.exhausted ? 3 : 2;
-    const source = b.round ? 5 : b.pincer ? 4 : b.bite ? 3 : b.plume ? 2 : b.missile ? 1 : 0;
+    const source = b.ram ? 6 : b.round ? 5 : b.pincer ? 4 : b.bite ? 3 : b.plume ? 2 : b.missile ? 1 : 0;
     q.hits++;
     if (q.strikes.length === pointLimit) q.strikes.shift();
     q.strikes.push([
@@ -192,7 +192,7 @@ const FrostJournal = (() => {
         !num(p.area, 2) ||
         (p.area === 2 && !p.edge) ||
         !num(p.style, 3) ||
-        !num(p.source, 5) ||
+        !num(p.source, 6) ||
         !num(p.paid) ||
         !num(p.speed, 860) ||
         !num(p.raised, 1) ||

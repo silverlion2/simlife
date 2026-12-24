@@ -483,6 +483,12 @@ FrostOrdnance locks slat and ground coordinates when the windup starts. It deriv
 
 A firm catch consumes arm strength and saves the gate. A parry commits the original hit point and starts a second ballistic leg to the gunner's last position. The first live target crossing the arc receives the impact. Position history belongs to the shot so movement following the previous artillery tick remains visible to the sweep. The port model includes a sliding primer, an open liner and axial travel. Powder and sparks use the same launch vector. The journal stores shell contacts under source 5 without serialising any active actor references.
 
+### Moving siege ram
+
+`FrostRam` owns seven bronze contact spheres in the carrier frame. The fender meshes, warning outline and hit queries share these offsets. The carrier delays, accelerates, then cruises. A wind-up can be interrupted. During motion each slice spans at most 1/120 second and includes both endpoints of the knight's interpolated pose. The first time of impact wins among shield, body and surviving panels. The practice cue asks the same query about a stationary defender and inverts the acceleration curve.
+
+A held guard consumes speed according to its contact and fatigue. Coast distance uses the remaining kinetic energy and the relevant deceleration. A roll, a glancing exit or a clean parry ends coupling. When space runs out the carried body can press one moving gate panel, which consumes only the remaining pressure. The immediate rebound uses that panel's contact normal and surface. Independent knockbacks sample the wood or strap at body height. The warning's trailing edge, remaining reach and arrow strip use independent transforms for rewind. No substep state enters a save.
+
 ### Joint response
 FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.
 

@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--ram") ||
     process.argv.includes("--ordnance") ||
     process.argv.includes("--breakwater") ||
     process.argv.includes("--pincers") ||
@@ -72,6 +73,7 @@ async function play() {
   if (
     process.argv.includes("--plume") ||
     process.argv.includes("--breakwater") ||
+    process.argv.includes("--ram") ||
     process.argv.includes("--ordnance")
   )
     s.wins = [1, 1, 0];
@@ -246,6 +248,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--ram"))
+      return await require("./ram").exercise({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--ordnance"))
       return await require("./ordnance").exercise({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--breakwater"))

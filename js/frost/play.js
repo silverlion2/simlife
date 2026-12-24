@@ -2412,7 +2412,12 @@
       case "practiceRange":
         if (D.practice(game, school.zone, 5, false, true)) changeScene();
         return;
+      case "practiceRam":
+        school.ram = !school.ram;
+        school.cannon = false;
+        break;
       case "practiceGuns":
+        school.ram = false;
         school.cannon = !school.cannon;
         break;
       case "practiceProfile":
@@ -2431,9 +2436,11 @@
         return;
       case "practiceStart":
         if (
-          school.mode === 9 && school.cannon
-            ? D.artillery(game, school.zone)
-            : D.practice(game, school.zone, school.mode, false, false, school.profile)
+          school.mode === 9 && school.ram
+            ? D.batter(game, school.zone)
+            : school.mode === 9 && school.cannon
+              ? D.artillery(game, school.zone)
+              : D.practice(game, school.zone, school.mode, false, false, school.profile)
         )
           changeScene();
         return;
@@ -2855,7 +2862,11 @@
             ? "反弹射击"
             : D.drills[game.practice.mode][0];
       info = game.practice.sluice
-        ? (game.practice.sluice.artillery ? "截弹对练" : title) + " · " + ["平架", "高架", "架反"][game.zone]
+        ? game.practice.sluice.ram
+          ? "撞城对练 · " + ["正面", "侧翼", "背水"][game.zone]
+          : (game.practice.sluice.artillery ? "截弹对练" : title) +
+            " · " +
+            ["平架", "高架", "架反"][game.zone]
         : zones[game.zone].name + " · " + title;
     }
     const iron = boss?.wind?.lord ? boss.wind : null;

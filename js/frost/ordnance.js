@@ -277,7 +277,10 @@ const FrostOrdnance = (() => {
         const body = flesh(a, b, ha, hb, r, cap + 0.296, p.r);
         if (body < t) {
           t = body;
-          best = { ...contact(p, lo + span * t, "body"), board: hb.board ? null : undefined };
+          best = {
+            ...contact(p, lo + span * t, "body"),
+            board: hb.board || g.art.guard > 0 ? null : undefined,
+          };
           const x = mix(ha.x, hb.x, t) - best.x,
             z = mix(ha.z, hb.z, t) - best.z;
           if (hypot(x, z) > 0.001) best.normal = atan2(x, z);

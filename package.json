@@ -13,6 +13,7 @@
     "test:frost:journal": "npm run build:web && node tests/frost/desktop.js --journal",
     "test:frost:relay": "npm run build:web && node tests/frost/desktop.js --relay",
     "test:frost:brace": "npm run build:web && node tests/frost/desktop.js --brace",
+    "test:frost:ram": "npm run build:web && node tests/frost/desktop.js --ram",
     "test:frost:ordnance": "npm run build:web && node tests/frost/desktop.js --ordnance",
     "test:frost:breakwater": "npm run build:web && node tests/frost/desktop.js --breakwater",
     "test:frost:pincers": "npm run build:web && node tests/frost/desktop.js --pincers",

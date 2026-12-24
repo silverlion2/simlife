@@ -10,7 +10,7 @@ const FrostVigil = (() => {
   const tenths = (v) => Number((v / 10).toFixed(1)).toLocaleString("zh-CN");
   const modes = ["架反", "短架", "持盾", "力竭"];
   const colour = ["#77f5e4", "#fae19c", "#ffd077", "#ff8861"];
-  const kinds = ["近战", "飞弹", "霜羽", "扑咬", "断桩钳", "雷螺炮弹"];
+  const kinds = ["近战", "飞弹", "霜羽", "扑咬", "断桩钳", "雷螺炮弹", "撞城梁"];
   const area = ["盾面", "盾缘", ""];
   const cm = (n) => String(Number((Math.abs(n) / 10).toFixed(1)));
   function shield(skin, edge, visits, focus) {

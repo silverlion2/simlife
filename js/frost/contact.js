@@ -61,7 +61,8 @@ FrostFX.contact = (() => {
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
     const returned = p.source === "riposte";
-    const claw = p.pincer ?? p.caught?.pincer ?? p.incoming?.pincer ?? p.plank;
+    const claw =
+      p.pincer ?? p.caught?.pincer ?? p.incoming?.pincer ?? p.caught?.ram ?? p.incoming?.ram ?? p.plank;
     const clamp = claw || p.fang;
     const multiplier = clamp
       ? hard
@@ -442,7 +443,7 @@ FrostFX.contact = (() => {
   }
   function event(view, type, p) {
     if (type === "targetDrift") return rule(view, p);
-    if (type === "clawGate" || type === "roundGate") {
+    if (type === "clawGate" || type === "roundGate" || type === "ramGate") {
       const { unit, gate, mark } = p;
       const { index, material, nx, ny, nz, local } = mark.gate;
       const joint = view.monuments?.userData.plank?.(gate, index);
@@ -453,7 +454,7 @@ FrostFX.contact = (() => {
       const distance = Math.hypot(gate.x - view.game.h.x, gate.z - view.game.h.z);
       burst(view, {
         plank: mark,
-        source: type === "clawGate" ? "gateClaw" : "gateRound",
+        source: type === "ramGate" ? "gateRam" : type === "clawGate" ? "gateClaw" : "gateRound",
         point,
         angle: Math.atan2(nx, nz),
         force: mark.load * (distance < 4 ? 0.986 : 0.413),

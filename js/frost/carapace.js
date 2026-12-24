@@ -937,6 +937,19 @@ Art.carapace = (() => {
           const f = q.hostile ? FrostBreakwater.grasp(k, d, q) : P.pose(k, d);
           bend(arm, f, 1 - ease(q.release / 0.224));
           if (mark) catchClaw(arm, mark, arm.tip);
+        } else if ((u.aim?.ram || u.brake) && !fall) {
+          const { k, run, bend: give } = FrostRam.pose(u);
+          // Fold the jaws away from the load path. The rail, not a
+          // decorative tooth standing proud of it, must make first contact.
+          bend(
+            arm,
+            {
+              elbow: [-0.191 + give * 0.422, d * 0.518, d * (0.293 + run * 0.119)],
+              wrist: [-0.209 + run * 0.16, -1.537 * d, d * 0.327],
+              thumb: [-0.124, 0, 0],
+            },
+            k,
+          );
         } else if (u.aim?.clutch || (u.bonded && u.aim)) {
           const q = u.aim.clutch;
           bend(arm, q ? FrostBreakwater.grasp(0, d, q) : P.pose(0, d), ease(1 - u.aim.t / u.aim.max));
@@ -1031,6 +1044,132 @@ Art.carapace = (() => {
     node.position.z = mix(node.position.z, baseZ, load.k) - flat * cos(q.yaw);
   }
   const atan = (a) => Math.atan2(sin(a), cos(a));
+  // Seven convex bronze bosses. The two rails telescope, while the ribs
+  // between cups hinge apart and retain their thickness during deployment.
+  function fender(actor, root) {
+    const R = FrostRam,
+      head = attach(root);
+    head.scale.setScalar(1 / FrostBreakwater.scale({ boss: true }));
+    const brass = cast(0xd9813d),
+      tarnish = cast(0x47756c),
+      ebony = alloy(0x252638);
+    const ports = R.bosses.map((b) => {
+      const f = new Form(),
+        main = b.i === 0;
+      const section = (color, profile) => f.turn(color, 0, 0, 0, profile, 1, main ? 24 : 16, pi / 2);
+      // Each outside arc terminates at the matching swept sphere.
+      section(main ? gold : brass, [
+        [-0.596, 0.683],
+        [-0.372, 0.927],
+        [-0.136, 0.989],
+        [0, 1],
+        [0.247, 0.969],
+        [0.482, 0.876],
+        [0.596, 0.803],
+      ]);
+      section(main ? copper : iron, [
+        [0.594, 0.804],
+        [0.734, 0.679],
+        [0.83, 0.558],
+        [0.907, 0.42],
+      ]);
+      section(main ? iron : gold, [
+        [0.906, 0.422],
+        [0.951, 0.309],
+        [0.986, 0.166],
+        [1, 0],
+      ]);
+      f.hoop(ebony, 0, 0, -0.272, 0.925, 0.073, 0, 0, 0, 16);
+      f.hoop(point, 0, 0, 0.572, 0.786, 0.033, 0, 0, 0, 16);
+      f.hoop(gold, 0, 0, 0.887, 0.431, 0.037, 0, 0, 0, 16);
+      section(tarnish, [
+        [-1.175, 0.554],
+        [-0.989, 0.779],
+        [-0.715, 0.869],
+        [-0.431, 0.827],
+      ]);
+      f.hoop(iron, 0, 0, -0.826, 0.788, 0.082, 0, 0, 0, 16);
+      f.box(planks(0x542a24), 0, 0, -1.055, 1.15, 1.35, 0.502);
+      for (let i = 0; i < (main ? 12 : 6); i++) {
+        const a = (i * tau) / (main ? 12 : 6),
+          x = sin(a),
+          y = cos(a);
+        f.rock(main ? iron : gold, 0.888 * x, 0.888 * y, 0.391, 0.079, 0.081, 0.094);
+        if (main) {
+          f.box(iron, 0.657 * x, 0.657 * y, 0.727, 0.064, 0.209, 0.049, 0, 0, -a);
+          f.rock(glow, 0.654 * x, 0.654 * y, 0.755, 0.066, 0.067, 0.061);
+        }
+      }
+      const cup = mount(head, f);
+      cup.scale.setScalar(b.r);
+      const tip = attach(cup, 0, 0, 1);
+      return { b, cup, tip };
+    });
+    const up = new T.Vector3(0, 1, 0),
+      delta = new T.Vector3(),
+      from = new T.Vector3(),
+      to = new T.Vector3();
+    const link = (node, start, end) => {
+      node.position.lerpVectors(start, end, 0.5);
+      delta.subVectors(end, start);
+      node.scale.y = delta.length();
+      node.quaternion.setFromUnitVectors(up, delta.normalize());
+    };
+    const ribs = [];
+    for (const p of ports) {
+      const { i } = p.b;
+      if (!i) continue;
+      const f = new Form();
+      f.box(planks(0x874b31), 0, 0, 0, 0.215, 1.243, 0.212);
+      for (const s of [-1, 1]) {
+        f.box(band, s * 0.119, 0, 0, 0.043, 1.162, 0.247);
+        f.rod(iron, 0, s * 0.221, 0, 0.328, 0.131, 0.328);
+        f.rod(gold, 0, s * 0.253, 0, 0.343, 0.041, 0.343);
+      }
+      const v = ports.find((m) => m.b.i === i - Math.sign(i));
+      ribs.push({ a: p.cup, b: v.cup, bone: mount(head, f) });
+    }
+    const pistons = sides.map((d) => {
+      const sleeve = new Form();
+      sleeve.rod(ebony, 0, -0.131, 0, 0.273, 0.763, 0.273);
+      sleeve.rod(alloy(0x9aa5af), 0, 0.207, 0, 0.182, 0.64, 0.182);
+      for (let j = 0; j < 4; j++) {
+        sleeve.rod(j % 2 ? tarnish : gold, 0, -0.361 + j * 0.147, 0, 0.31, 0.048, 0.31);
+      }
+      const bone = mount(head, sleeve);
+      const skeg = new Form();
+      skeg.orb(tarnish, 0, 0, 0, 0.428, 0.457, 0.503);
+      skeg.rod(gold, d * 0.189, 0, 0, 0.351, 0.103, 0.351, 0, 0, pi / 2);
+      skeg.rod(iron, d * 0.254, 0, 0, 0.213, 0.056, 0.213, 0, 0, pi / 2);
+      return {
+        d,
+        bone,
+        cup: ports.find((p) => p.b.i === d * 2).cup,
+        skeg: mount(head, skeg, d * 0.911, 0.847, 0.214),
+      };
+    });
+    actor.userData.fender = ports;
+    return (u, m) => {
+      const { k, bend, turn } = R.pose(u);
+      for (const { b, cup } of ports) {
+        const v = R.mount(b, k);
+        cup.position.set(v.x, v.y - 0.117 * m.fall, v.z - bend - 0.54 * m.fall);
+      }
+      head.rotation.y = -turn;
+      for (const { a, b, bone } of ribs) {
+        from.copy(a.position);
+        from.z -= 0.273;
+        to.copy(b.position);
+        to.z -= 0.273;
+        link(bone, from, to);
+      }
+      for (const { skeg, cup, bone } of pistons) {
+        to.copy(cup.position);
+        to.z -= 0.223;
+        link(bone, skeg.position, to);
+      }
+    };
+  }
   function crab(actor, root, boss, fine) {
     const body = attach(root),
       shellForm = new Form();
@@ -1055,6 +1194,7 @@ Art.carapace = (() => {
     Art.plates.shellback(actor, body, false);
     actor.userData.tack = body;
     const vessel = boss ? wreck(body, actor) : null;
+    const beam = boss ? fender(actor, root) : null;
     return (u, t, m, pulse, bite, run, crack) => {
       const phase = (u.walk || 0) * 0.976,
         fall = m.fall;
@@ -1092,6 +1232,7 @@ Art.carapace = (() => {
       sight(t, m, crack, pulse + bite, fall);
       swing(u, t, m, pulse, bite, fall);
       vessel?.(u, t, m, pulse, bite, fall);
+      beam?.(u, m);
     };
   }
   // A broadside of real gun ports, a raked stern gallery and three

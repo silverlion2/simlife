@@ -521,13 +521,17 @@ const FrostBreakwater = (() => {
       if (free(gates, p.x, tz, r) || tz < p.z) p.z = tz;
     }
   }
-  function rig(g, e, artillery = false) {
-    const boss = artillery ? g.zone === 2 : g.zone !== 0;
+  function rig(g, e, artillery = false, ram = false) {
+    const boss = ram || (artillery ? g.zone === 2 : g.zone !== 0);
     const turn = !artillery && g.zone === 1 ? 1 : 0;
-    const d = artillery ? 7.8 : boss ? 3.58 : 1.78;
-    const damage = artillery ? (boss ? 14 : 17) : boss ? 27 : 19;
-    const x = !artillery && g.zone === 1 ? 0.149 : 0,
-      z = artillery ? d - [0.58, 1.84, 0.58][g.zone] : [1.29, 3, 2.69][g.zone];
+    const d = ram ? 8 : artillery ? 7.8 : boss ? 3.58 : 1.78;
+    const damage = ram ? 33 : artillery ? (boss ? 14 : 17) : boss ? 27 : 19;
+    const x = ram ? (g.zone === 1 ? 1.84 : 0) : !artillery && g.zone === 1 ? 0.149 : 0,
+      z = ram
+        ? d - (g.zone === 2 ? 0.58 : 2.9)
+        : artillery
+          ? d - [0.58, 1.84, 0.58][g.zone]
+          : [1.29, 3, 2.69][g.zone];
     // Face across the screen, with the gate slightly upstage. The
     // default desktop lens can see the boots, both hands and the wood.
     const yaw = 1.963;
@@ -559,6 +563,7 @@ const FrostBreakwater = (() => {
     Object.assign(g.h, rotate(x, z - d * 0.445, yaw), { angle: yaw - PI });
     g.practice.sluice = {
       artillery,
+      ram,
       flights: [],
       reflected: 0,
       returns: 0,
@@ -595,19 +600,28 @@ const FrostBreakwater = (() => {
       g.moveBy(e, dx * d, dz * d);
       e.walk += dist * d * 5.81;
     }
-    if (e.cool > 0) return;
+    if (e.cool > 0 || (s.ram && dist > 0.006)) return;
     if (drill.started < 0) drill.started = g.time;
     e.turn = s.turn;
     s.rounds++;
     s.passes.push({ loss: 0, travel: 0, before: null });
     s.hero = s.plank = null;
-    s.lastRound = null;
-    wind(g, e, s.artillery ? 1 : 0, s.gate);
+    s.lastRound = s.lastRam = null;
+    wind(g, e, s.ram ? 2 : s.artillery ? 1 : 0, s.gate);
   }
   function clock(g) {
     if (!g.practice.slow) return 1;
     const e = g.enemies[0];
     const pass = g.practice.sluice;
+    if (pass.ram) {
+      const q = e?.aim?.ram;
+      if (q) {
+        if (q.mark) return 0.293;
+        if (q.elapsed >= q.delay - 0.113) return 0.107;
+        return q.delay - q.elapsed < 0.284 ? 0.253 : 0.711;
+      }
+      if (e?.brake && e.swing > 0.391) return 0.326;
+    }
     if (pass.artillery) {
       const p = pass.flights[0];
       if (p) {

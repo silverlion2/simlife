@@ -1599,11 +1599,27 @@ const FrostView = (() => {
         const height = g.practice?.sluice
           ? Math.max(
               4.49,
-              (g.practice.sluice.artillery ? (g.zone === 2 ? 10.7 : 9.24) : g.zone ? 7.81 : 4.79) / g.s.zoom,
+              (g.practice.sluice.ram
+                ? 10.17
+                : g.practice.sluice.artillery
+                  ? g.zone === 2
+                    ? 10.7
+                    : 9.24
+                  : g.zone
+                    ? 7.81
+                    : 4.79) / g.s.zoom,
               Math.min(
                 16.7,
                 (dx * 1.453 +
-                  (g.practice.sluice.artillery ? (g.zone === 2 ? 8.27 : 5.633) : g.zone ? 7.65 : 4.106)) /
+                  (g.practice.sluice.ram
+                    ? 8.419
+                    : g.practice.sluice.artillery
+                      ? g.zone === 2
+                        ? 8.27
+                        : 5.633
+                      : g.zone
+                        ? 7.65
+                        : 4.106)) /
                   aspect,
               ),
               Math.min(16.7, dz * 1.205 + 3.641),
@@ -1684,7 +1700,7 @@ const FrostView = (() => {
         tx = g.h.x + Frost.clamp((duelist.x - g.h.x) * 0.5, -0.58 * w, 0.58 * w) - 0.072 * w;
         tz = g.h.z + Frost.clamp((duelist.z - g.h.z) * 0.5, -0.73 * h, 0.73 * h) - 0.354;
         if (g.practice?.sluice) {
-          tx += g.practice.sluice.artillery ? 0.683 : g.zone ? 0.215 : 0.341;
+          tx += g.practice.sluice.ram ? 0.552 : g.practice.sluice.artillery ? 0.683 : g.zone ? 0.215 : 0.341;
           tz += g.zone ? -0.413 : 0.242;
         }
       }

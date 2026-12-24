@@ -924,3 +924,338 @@ test("standing still behind each fitted shield predicts the measured contact and
       assert.equal(shot.elapsed, 0);
     }
 });
+
+// The same lane with different feet, shield heights and remaining arm strength.
+const R = require("../../js/frost/ram");
+function batter({
+  d = 8,
+  y = 2.9,
+  x = 0,
+  skin = 0,
+  edge = 0,
+  mode = 0,
+  at = mode === 1 ? 1.187 : 0.74,
+  hz = 60,
+  turn = 0,
+  side = 0,
+  late = null,
+  fury = false,
+  hero = false,
+  gone = false,
+  tap = 0,
+} = {}) {
+  const s = F.initial(30);
+  s.wins[0] = 1;
+  s.buildings[0].level = 2;
+
+  s.equip[9] = A.styled(s.equip[9], skin, 1);
+  if (edge) s.equip[9].imprint = { ...s.equip[9].imprint, edging: edge, forged: true };
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (
+        [
+          "ramGate",
+          "endRam",
+          "deflect",
+          "contact",
+          "hitGate",
+          "checkGate",
+          "lureGate",
+          "parry",
+          "guardSpent",
+        ].includes(k)
+      )
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!g.enter(5)) throw Error("NO");
+  g.intro = 0;
+  const e = g.enemies[0],
+    gate = g.siege.gates[1],
+    h = g.h;
+  g.enemies = [e];
+  g.siege.gates.forEach((t) => (t.clock = 300));
+  Object.assign(e, {
+    kind: 2,
+    turn: 1,
+    angle: 0,
+    x: side,
+    z: gate.z - d,
+    lane: 1,
+    hp: fury ? 2000 : 5000,
+    max: 5000,
+  });
+  Object.assign(h, { x, z: gate.z - y, angle: Math.PI, inv: mode === 4 ? 99 : 0 });
+  W.wind(g, e, 2, hero ? null : gate);
+  const q = e.aim.ram;
+  let high = false,
+    used = false;
+  if (gone) gate.hp = 0;
+  for (let j = 0; j < 3 * hz && !q.halt && !g.result; j++) {
+    if (!used && g.time >= at - 1e-9) {
+      used = true;
+      if (mode > 0 && mode < 4) {
+        D.guard(g, { x: h.x + Math.sin(turn) * 3, z: h.z - Math.cos(turn) * 3 }, mode > 1 ? "Shift" : null);
+        if (mode === 3) high = B.adjust(g, true);
+        if (tap) g.art.brace.spent = tap;
+      }
+      if (late) late(g, q, e, gate);
+    }
+    g.step(1 / hz);
+  }
+  const m = q.mark,
+    w = q.wall;
+  return {
+    g,
+    q,
+    gate,
+    h,
+    e,
+    events,
+    summary: [
+      g.tally.taken,
+      gate.max - gate.hp,
+      g.siege.stops,
+      m?.kind,
+      m?.part,
+      m?.age.toFixed(3),
+      m?.parry,
+      m?.exhausted,
+      w?.kind,
+      w?.gate?.index,
+      w?.gate?.material,
+      q.travelled.toFixed(2),
+      q.pushed.toFixed(2),
+      q.v.toFixed(2),
+      q.halt,
+    ],
+  };
+}
+function ramTrial(z = 0, mode = 0, hz = 60) {
+  const s = F.initial(31);
+  s.wins[0] = s.wins[1] = 1;
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (["collision", "ramGate", "endRam", "deflect", "contact", "hitGate", "checkGate"].includes(k))
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!D.batter(g, z)) throw Error("academy");
+  const a = g.practice,
+    w = a.sluice,
+    e = g.enemies[0],
+    h = g.h;
+  const sample = [],
+    armed = [],
+    cues = [];
+
+  const step = 1 / hz;
+  for (let j = 0; j < 32 * hz && a.finished == null; j++) {
+    const q = e.aim?.ram;
+    const left = q ? R.cue(g, e) : null;
+    if (q && armed.length < w.rounds) {
+      if (!cues[w.rounds - 1]) cues[w.rounds - 1] = left;
+      if (mode === 1 && left?.left <= 0.144) {
+        if (D.guard(g, e)) armed.push([left.left, q.elapsed]);
+      }
+      if ((mode === 2 || mode === 3) && q.elapsed >= 0.614) {
+        if (D.guard(g, e, "Shift")) {
+          armed.push([left?.left, q.elapsed]);
+          if (mode === 3) B.adjust(g, true);
+        }
+      }
+    }
+    g.step(step);
+    if (w.lastRam && sample.length < w.rounds) {
+      const t = w.lastRam,
+        m = t.mark;
+      B.release(g);
+      sample.push([
+        m?.kind,
+        m?.part,
+        m?.parry,
+        m?.harm,
+        t.wall?.kind,
+        t.wall?.cost,
+        +(m?.age ?? 0).toFixed(3),
+        +t.pushed.toFixed(2),
+        m?.endure,
+      ]);
+    }
+  }
+  return {
+    g,
+    e,
+    h,
+    w,
+    a,
+    events,
+    armed,
+    sample,
+    cues,
+    values: [sample, w.blocked, w.reflected, w.stops, w.gate.hp, a.finished?.toFixed(2)],
+  };
+}
+test("the moving ram finds one chest, carries it against one slat and pays the remainder once", () => {
+  for (const hz of [...refresh, 24]) {
+    const { q, g, h, e, gate, events, summary } = batter({ hz });
+    assert.deepEqual(summary.slice(0, 3), [63, 13, 0]);
+    assert(q.wall.crush && q.wall.gate.index === 4);
+    assert(q.mark.age < q.wall.age && q.mark.speed > q.wall.speed && q.pushed > 2.13);
+    assert.equal(events.filter((a) => a.k === "contact").length, 1);
+    assert.equal(events.filter((a) => a.k === "hitGate").length, 1);
+    assert.equal(events.filter((a) => a.k === "ramGate").length, 1);
+    const strike = events.find((a) => a.k === "contact").p;
+    assert(!strike.throughGuard);
+    assert(Math.abs(gate.z - h.z - 0.504) < 0.003);
+    assert(Math.abs(h.z - e.z - (R.prow + R.width)) < 0.003);
+    assert(e.brake && e.swing > 0 && !e.aim);
+    assert.equal(q.wall.gate.material, "wood");
+    assert(q.halt);
+    march(g, 11);
+    assert.equal(gate.max - gate.hp, 13);
+  }
+});
+test("flat cover, an overhead miss, fatigue and a tap leave separate momentum and journal outcomes", () => {
+  const J = require("../../js/frost/journal");
+  for (const hz of [12, 24, 60, 120, 240]) {
+    const raised = batter({ hz, mode: 3 });
+    assert.deepEqual(raised.summary.slice(0, 3), [63, 13, 0]);
+    assert(raised.events.find((r) => r.k === "contact").p.throughGuard);
+    const firm = batter({ hz, mode: 2 });
+    assert.deepEqual(firm.summary.slice(0, 3), [19, 0, 1]);
+    assert(firm.q.mark.endure && firm.q.mark.paid > 40 && firm.q.mark.saved);
+    assert.equal(firm.q.v, 0);
+    const counter = batter({ hz, mode: 1 });
+    assert.deepEqual(counter.summary.slice(0, 3), [0, 0, 1]);
+    assert(counter.e.hp < 5000 && counter.q.mark.parry && counter.q.travelled < firm.q.travelled);
+    assert(Math.abs(counter.q.mark.age - 1.307) < 0.00012);
+    const tight = batter({ hz, mode: 2, y: 0.58 });
+    assert.deepEqual(tight.summary.slice(0, 3), [20, 6, 0]);
+    const spent = batter({ hz, mode: 2, y: 0.75, at: 0.85, tap: 42 });
+    assert(spent.q.mark.exhausted && spent.q.wall.crush);
+    assert(spent.q.mark.residual > firm.q.mark.residual);
+    assert.equal(spent.q.wall.cost, 13);
+    assert(spent.g.tally.taken > tight.g.tally.taken);
+    firm.g.finish(false);
+    const r = firm.g.s.fights[0];
+    assert(J.valid([r]));
+    assert.equal(r.wall.stops, 1);
+    assert.equal(J.readPoint(r.guard.strikes[0]).source, 6);
+    assert.deepEqual(reload(firm.g.s).fights[0].guard, r.guard);
+  }
+});
+test("the outer bronze slips off a flank, a late entry behind it is safe and a ruined gate has no support", () => {
+  for (const hz of [12, 30, 60, 120, 240]) {
+    const graze = batter({ hz, x: 2.249 });
+    assert.deepEqual(graze.summary.slice(0, 3), [30, 31, 0]);
+    assert.equal(graze.q.mark.part, 3);
+    assert(graze.h.x > 2.32 && graze.q.mark.square < 0.26);
+    assert(!graze.q.wall.crush);
+    for (const row of [
+      { x: R.radius + R.width + 0.001 },
+      {
+        x: 3,
+        at: 1.446,
+        late(g, q, e) {
+          g.h.x = 0;
+          g.h.z = e.z - 0.49;
+        },
+      },
+    ]) {
+      const safe = batter({ ...row, hz });
+      assert(!safe.q.mark);
+      assert.deepEqual(safe.summary.slice(0, 3), [0, 33, 0]);
+    }
+    const inv = batter({ hz, mode: 4 });
+    assert(inv.q.mark.avoided);
+    assert.deepEqual(inv.summary.slice(0, 3), [0, 33, 0]);
+    const open = batter({ hz, x: 4, gone: true });
+    assert(open.q.halt && !open.q.wall && !open.q.mark && open.q.travelled > 6);
+    assert(!open.events.some((r) => r.k === "hitGate"));
+  }
+});
+test("the three ram lessons use the charge clock, count genuine arrests and cannot affect the live city", () => {
+  for (const z of [0, 1, 2])
+    for (const hz of [12, 60, 240]) {
+      const r = ramTrial(z, 1, hz),
+        w = r.w;
+      assert(r.a.finished > r.a.started);
+      assert.deepEqual([w.stops, w.blocked, w.reflected, w.gate.hp], [3, 3, 3, 99]);
+      assert(!r.g.result && !r.g.siege);
+      assert(Math.abs(r.cues[0].left - r.sample[0][6]) < 0.003);
+      assert(w.passes.every((p) => p.stop && !p.loss));
+      assert(D.practice(r.g, z, 9, true));
+      const s = r.g.practice.sluice;
+      assert(s.ram && !s.artillery && !s.rounds && !s.stops && !s.lastRam && !s.reflected);
+      assert(r.g.practice.slow);
+      r.g.home();
+      assert.deepEqual(r.g.s.bastion, W.initial());
+    }
+  const caught = ramTrial(2, 2);
+  assert(caught.w.passes.every((p) => p.loss > 0));
+  assert(caught.w.lastRam.wall.crush);
+  assert(caught.w.blocked > caught.w.stops);
+});
+test("an occupied off hand cannot parry a real artillery shell by facing it", () => {
+  for (const skin of [3, 5, 6]) {
+    const row = firing({
+      d: 7.8,
+      y: 0.58,
+      level: 1,
+      afterLaunch(g) {
+        g.s.equip[0] = A.styled(g.s.equip[0], skin, 0);
+      },
+    });
+    assert.equal(row.land.kind, "body");
+    assert.equal(row.block, undefined);
+    assert(!row.g.art.parried && row.g.tally.taken > 0 && row.gate.hp < row.gate.max);
+  }
+});
+
+test("a backstop hit rebounds from the board that actually trapped the knight across frame rates", () => {
+  for (const rate of [12, 24, 60, 120, 240]) {
+    const r = ramTrial(2, 0, rate);
+    const impacts = r.events.filter((e) => e.k === "collision");
+    assert.equal(impacts.length, 2);
+    assert(impacts.every(({ p }) => p.material === "wood" && p.panelIndex === 4));
+    assert.equal(r.w.gate.hp, 37);
+  }
+});
+test("a free knock into a steel gate strap bounces harder and slides further than into bare timber", () => {
+  function rebound(offset, index, material) {
+    const g = field();
+    silence(g);
+    g.enemies.length = 0;
+    g.intro = 0;
+    const gate = g.siege.gates[1],
+      events = [];
+    const hp = gate.hp;
+    Object.assign(g.h, {
+      x: gate.x + offset,
+      z: gate.z - 0.487,
+      knockX: 0.28,
+      knockZ: 7,
+      bruise: 0,
+      scrape: 0,
+    });
+    g.emit = (k, p) => {
+      if (k === "collision") events.push([p.material, p.panelIndex]);
+    };
+    require("../../js/frost/physics").travel(g, g.h, 0.03);
+    assert.deepEqual(events, [[material, index]]);
+    assert.equal(gate.hp, hp);
+    assert(g.h.knockZ < 0 && g.h.knockX > 0);
+    return g.h;
+  }
+  const oak = rebound(0, 4, "wood"),
+    strap = rebound(-0.71, 2, "plate");
+  assert(-strap.knockZ > -oak.knockZ * 1.8);
+  assert(strap.knockX > oak.knockX);
+});
