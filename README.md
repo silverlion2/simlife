@@ -2,13 +2,36 @@
 
 霜港是为键鼠设计的单人电脑游戏。你要指挥一座港城，带领骑士攻入三座秘境、海龙的巢穴和日蚀钟庭。横版远征小队会同时收集专属材料。远航归来可以接街坊委托、铺路、派巡队，也可以试炼新的武器和星痕组合。详见[电脑操作与战斗指南](docs/desktop-guide.md)。
 
-电脑版使用 Three.js、Canvas 2D 和 Electron，资源随包提供。Windows 版解压整个压缩包后双击 `FrostHarbor.exe`。Linux 版解压后从图形桌面启动。单文件试玩版也可以用支持 WebGL 2 的电脑浏览器直接打开。默认入口是 `index.html`。
+电脑版使用 Three.js、Canvas 2D 和 Electron，资源随包提供。开发入口是 `index.html`。
 
 ## 下载重弩试玩版
 
-[Windows x64 压缩包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Windows-x64.zip) · [Linux x64 压缩包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Linux-x64.tar.gz) · [浏览器离线包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Portable.zip) · [校验码和版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
+**[下载电脑离线版 ZIP，约 146 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0-frost.1.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
 
-在另一台电脑上请下载相应的游戏包并完整解压。Windows 包内双击 `FrostHarbor/FrostHarbor.exe`，Linux 在 `FrostHarbor` 目录查看 `START-HERE.txt`。这两个试玩包都未签名。浏览器包解压后打开 `FrostHarbor.html`。旧电脑的进度请按下方「存档与换设备」迁移。
+完整解压，保留 `game` 文件夹与 `FrostHarbor.html` 在同一目录。用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html` 即可游玩。无需安装引擎。包内有「开始游戏.txt」、电脑操作指南和文件校验表。
+
+| 独立客户端 | 启动方式 |
+| --- | --- |
+| [Windows 10/11 x64 · ZIP · 301 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0-frost.1/FrostHarbor-Windows-x64.zip) | 完整解压，进入 `FrostHarbor` 文件夹，双击 `FrostHarbor.exe` |
+| [Linux x64 · tar.gz · 278 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0-frost.1/FrostHarbor-Linux-x64.tar.gz) | 完整解压，按 `FrostHarbor/START-HERE.txt` 在图形桌面启动 |
+
+独立客户端经 Git LFS 提供，两个压缩包都未签名。[对照 SHA-256 校验](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0-frost.1/SHA256SUMS.txt)。Linux 版已验证离线启动和读档。Windows 版通过文件与架构校验，尚未在 Windows 实机运行。遇到大文件下载限制时，请选上方的电脑离线版。
+
+进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。将 JSON 文件复制到新电脑，在「存档管理」中点「选择存档文件」，核对角色和物资，再点「确认恢复」。详见[存档与换设备](#存档与换设备)。
+
+## 游戏画面
+
+| 3D 战斗与横版远征 | 换装与属性 |
+| --- | --- |
+| [![暮林遗迹与左下角的横版远征](docs/screenshots/ruins.jpg)](docs/screenshots/ruins.jpg) | [![骑士换装与词缀对比](docs/screenshots/outfit.jpg)](docs/screenshots/outfit.jpg) |
+
+| 霜港全景 | 演武场近景 |
+| --- | --- |
+| [![建成后的霜港全景](docs/screenshots/harbor.jpg)](docs/screenshots/harbor.jpg) | [![演武场近景攻防](docs/screenshots/foundry.jpg)](docs/screenshots/foundry.jpg) |
+
+| 西闸校射台 | 海龙来袭 |
+| --- | --- |
+| [![西闸校射台试射破列钉](docs/screenshots/pier.jpg)](docs/screenshots/pier.jpg) | [![覆潮海龙迎面吐息](docs/screenshots/tide.jpg)](docs/screenshots/tide.jpg) |
 
 ## 开始
 
@@ -323,9 +346,11 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 
 ## 构建与验证
 
+使用 Node.js 22 和 `npm ci` 安装开发工具。`npm run build:offline` 会构建网页和独立的离线目录，将相对路径打印在末行。保留完整目录，运行 `node tests/frost/offline-folder.js <目录路径> --electron` 检查还原、断网启动、横版远征、3D 施法和重开读档。去掉 `--electron` 可用 Chromium 和拦截请求的模拟站点检查相同内容。换成 `--transfer` 可检查两个独立浏览器配置之间的存档迁移。
+
 使用 `python3 scripts/package-frost.py --archives-only linux windows` 生成并校验两个平台的离线游戏包。省略平台名时只构建当前支持的平台。保留解包目录时去掉 `--archives-only`。跨平台工具链与签名注意事项见 [发行检查表](docs/release-checklist.md)。
 
-使用 Node.js 22 和 `npm ci` 安装开发工具。桌面版通过 `npm run start:desktop` 启动。运行 `npm run build:web` 可得到三个独立输出。
+桌面版通过 `npm run start:desktop` 启动。运行 `npm run build:web` 可得到三个独立输出。
 
 - `dist/FrostHarbor.html` 内嵌全部资源，可供单文件试玩。受管理的浏览器可能禁用本地页面。
 - `dist/FrostHarbor-Showcase.html` 单独体验已经扩建的港城。开场为精细画质环岛远景，点左上角「开始冒险」进入向导，或点右上角「回到广场」操控 9 级骑士。按 H 可直接挑战覆潮海龙，小队已在海峡远征。在向导里点「暮星骑士」可以查看 10 级骑士、三级灯塔和潮刃。点「守港领主」可以直接预览潮卫、冬猎和夜航配装，体验四只战兽、六阶外闸和 19 栋建筑的港城。确认切换后，可从存档管理恢复上一次进度。体验版独立保存进度与画质。暂停时可选择「还原体验」恢复 18 栋建筑的初始状态。

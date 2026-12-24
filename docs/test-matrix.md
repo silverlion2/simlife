@@ -602,3 +602,10 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `partners.test.js` 覆盖单体双钳、双目标、齿列擦边、落空、遮挡、跑动拦停、护盾消耗顺序和 27 个不同的潮甲入射方向。对比六种模拟步频，检查甲片间的延迟和回弹。
 - `test:frost:rigs` 比对钳尖、锯齿与上钳的关节坐标，检查贴面、离地高度、独立落点、九片潮甲的压缩和消退。
 - `npm run test:frost:pincers` 在群体试刃中按 V 检查两枚 F3 标记，再进异兽对练，等潮甲接下第一次扑咬。用 C 查看甲片，方向键逐帧检查回弹，退出时检查战兽选择和浏览器错误。
+
+### Offline archive on a second PC
+
+- Run `npm run build:offline` and note the generated directory. Verify the game can be reconstructed byte for byte from the local styles and scripts. Compare all extracted files against SHA256SUMS.txt from inside the folder.
+- Run `node tests/frost/offline-folder.js <directory> --electron` with the actual download and a current build. This opens the file URL in an isolated desktop profile with offline networking. The default mode tests the same files under Chromium using only intercepted local responses. Check for any script error or request outside the package. Inspect both screenshots under `artifacts/frost/desktop`.
+- Recruit, turn on the mini expedition, enter the first 3D zone and spend mana. Close the page, open it again and check that the second party member and the expedition window persist. A fresh profile must not import a real player's progress.
+- Replace `--electron` with `--transfer` to use two separate Chromium contexts and offline origins. Export via the game UI, close the old context, confirm the fresh profile still has one member during preview, then restore and compare buildings, level, party size and the mini expedition setting.
