@@ -487,3 +487,8 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - In the portable desktop suite, bind the right mouse button to guard. Cross wheel-up with PageDown and PageUp with wheel-down. Verify release outside the button, successful orientation changes, unchanged zoom, and preserved loadout and wins after leaving the drill. Take screenshots on independent holds so a slow renderer cannot exhaust the character mid-command.
 - Follow the moving steel at 120 Hz before a held interception and for 300 ms afterwards. Compare head and handle vertices with a separate radial measurement of the board, its rim and forged boss. Include the approach to the boss from the side. A point may leave a taper radially.
 - Carry all seven weapon forms through 252 combinations of stance, offset, shield height, region and enemy size. Check planted ankles when giving the halberd room and repeat near-range blows without reconstructing either rig. No lean should persist into the next bout.
+
+### Rotating shield opponents
+
+- `tests/frost/relay.test.js` runs each yard and shield, sustained and late guards, arm failure, evasion, passive and absorbed hits, interrupted wind-ups and restart. Repeat at 20, 60 and 120 Hz. Confirm each of six stops retains its own displacement and the tall shield can catch a low descending edge.
+- `npm run test:frost:relay` opens K, selects three visitors, holds Shift, changes tempo, checks six final rows, inspects two receipts, marks the last impact in F3, resets at 1024 × 720 and verifies gear and progress after returning home.

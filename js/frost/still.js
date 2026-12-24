@@ -22,7 +22,7 @@ const FrostStill = (() => {
     if (e.carapace) return FrostBastion.units[e.kind];
     if (e.anchor) return "钟摆";
     if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
-    return FrostImpact.zones[Math.min(2, g.zone)][e.kind];
+    return FrostImpact.zones[Math.min(2, e.tutor ?? g.zone)][e.kind];
   }
   function reset(view) {
     const p = view.frozen,

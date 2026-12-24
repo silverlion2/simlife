@@ -10,6 +10,7 @@ const FrostFencing = (() => {
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
+  const relay = typeof module !== "undefined" ? require("./relay") : FrostRelay;
   const cover = typeof module !== "undefined" ? require("./brace") : FrostBrace;
   const rush = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
@@ -628,6 +629,7 @@ const FrostFencing = (() => {
   // thrust can be read across several 180 ms display frames. Only the
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
+    if (g.practice?.relay) return relay.tempo(g);
     if (g.practice?.mode === 8) return missiles.slow(g);
     if (g.practice?.slow && g.practice.mode === 3) {
       const e = g.enemies[0];
@@ -663,7 +665,22 @@ const FrostFencing = (() => {
     if (g.practice?.mode !== 0 || !ok(kind, 2) || kind === (g.practice.dummy || 0)) return false;
     return practice(g, g.zone, 0, true, false, false, kind);
   }
-  function practice(g, zone, mode, restart = false, range = false, profile = false, dummy = -1) {
+  function rotation(g, zone) {
+    return practice(g, zone, 2, false, false, false, -1, true);
+  }
+  function practice(
+    g,
+    zone,
+    mode,
+    restart = false,
+    range = false,
+    profile = false,
+    dummy = -1,
+    visitors = false,
+  ) {
+    const mixed = mode === 2 && (restart ? !!g.practice?.relay : visitors);
+    if ((visitors && !mixed) || (mixed && !restart && !rush.freeHand(weapon(g.s)))) return false;
+    const guided = mixed && (!restart || !!g.practice.slow);
     // Rotate the starting pair about their midpoint, keeping sword reach
     // and the player's screen-space movement axes unchanged.
     const paired = mode === 0 && (restart ? !!g.practice?.profile : profile);
@@ -697,7 +714,11 @@ const FrostFencing = (() => {
     g.wave = mode === 3 ? 2 : 0;
     g.spawn();
     g.intro = 0.67;
-    g.h.z = 2.55;
+    if (mixed) {
+      g.practice.relay = relay.state();
+      g.practice.slow = guided;
+    }
+    g.h.z = mixed ? 0.736 : 2.55;
     g.h.angle = Math.PI;
     if (paired) {
       g.practice.profile = true;
@@ -708,34 +729,37 @@ const FrostFencing = (() => {
     if (mode === 5) g.practice.freight = crates.load();
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
     g.recall();
-    const layout = [
-      [paired ? [0, dx, -dz] : [0, 0, 0.431]],
-      [
-        [0, 0, 0.67],
-        [0, -1.61, 0.26],
-        [1, 1.74, 0.37],
-      ],
-      [
-        [0, 0, 0.45],
-        [1, 2.26, -3.31],
-      ],
-      [[2, 0, -1.16]],
-      [[0, 0, -2.11]],
-      [
-        [0, 0.204, 0.083],
-        [1, -0.396, -0.743],
-      ],
-      [[0, 0.746, -0.149]],
-      [[0, 0, 0.319]],
-      [
-        [1, -5.201, 0],
-        [0, 3.366, 0],
-      ],
-    ][mode];
+    const layout = mixed
+      ? relay.posts
+      : [
+          [paired ? [0, dx, -dz] : [0, 0, 0.431]],
+          [
+            [0, 0, 0.67],
+            [0, -1.61, 0.26],
+            [1, 1.74, 0.37],
+          ],
+          [
+            [0, 0, 0.45],
+            [1, 2.26, -3.31],
+          ],
+          [[2, 0, -1.16]],
+          [[0, 0, -2.11]],
+          [
+            [0, 0.204, 0.083],
+            [1, -0.396, -0.743],
+          ],
+          [[0, 0.746, -0.149]],
+          [[0, 0, 0.319]],
+          [
+            [1, -5.201, 0],
+            [0, 3.366, 0],
+          ],
+        ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
       return {
         ...e,
+        ...(mixed ? { tutor: i, elite: 0 } : {}),
         creature: mode === 4 ? zone + 1 : 0,
         strain: mode === 5 && i === 0 ? 93.9 : 0,
         strainDelay: mode === 5 && i === 0 ? 3600 : 0,
@@ -779,6 +803,8 @@ const FrostFencing = (() => {
   }
   return {
     practice,
+    rotation,
+    relay,
     switchTarget,
     intercept,
     tempo,

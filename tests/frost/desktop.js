@@ -17,6 +17,7 @@ async function play() {
   const arms = process.argv.includes("--arms");
   const duel = process.argv.includes("--duel");
   const shield = process.argv.includes("--shield");
+  const relay = process.argv.includes("--relay");
   const hold = process.argv.includes("--brace");
   const misfire = process.argv.includes("--misfire");
   const crates = process.argv.includes("--freight");
@@ -30,6 +31,7 @@ async function play() {
     misfire ||
     shield ||
     hold ||
+    relay ||
     duel ||
     process.argv.includes("--casting");
   const g = casting
@@ -210,6 +212,8 @@ async function play() {
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
     if (process.argv.includes("--sole"))
       return await require("./outsole").lesson({ page, ready, enter, save, check, loc, errors });
+    if (relay)
+      return await require("./rotation").lesson({ page, ready, enter, save, check, capture, errors });
     if (hold) return await require("./hold").lesson({ page, ready, enter, save, check, capture, errors });
     if (pressure) return await require("./pressure").lesson({ page, ready, enter, save, check, errors });
     if (armor) return await require("./armor").lesson({ page, ready, enter, save, check, errors });

@@ -75,6 +75,7 @@ const FrostImpact = (() => {
     return part;
   }
   function armour(g, e) {
+    if (e.tutor != null) return ["wood", "plate", "crystal"][e.tutor];
     const defender = e === g.h,
       boss = e.kind === 2;
     return e.deep != null

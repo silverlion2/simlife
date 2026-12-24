@@ -579,3 +579,9 @@ Keep a measured outward direction at the point where the finite edge stops. On t
 Use the lifted, gathered pose as both the start and the end of a checked attack. Blend the hand and tool in body space, then solve the elbow. A compressed grip must leave room for the blade, the crossguard and the end of the handle around the chest and helm. During the withdrawal let the steel first rebound along the received direction and then turn out towards the carrying hand. Accelerate the actual weapon only once, including when several simulation steps precede one draw.
 
 In crowded quarters the halberd wielder flexes at the knees to get the counterweight clear. Apply the shift to the hips before the feet are planted. Transfer weight forward over the same interval used to drive the short end. Prefer a slide through the palms when bringing the shaft around a moving animal. Keep hand placement, shield hits and target facets in the same view-local forecast. Clear any lateral trunk displacement when fitting the next pose.
+
+### Six-strike shield lesson
+
+`FrostRelay` lives under open guard practice. Each visitor carries a transient `tutor` index, reused by threat selection, armour, models, focus and photo captions. World zone, movement limits, resistance and footing still belong to the chosen yard. One active guard approaches and turns before committing. Recovering ones withdraw to separate posts through normal movement, inertia and collision. Only the lesson tempo changes the simulation clock.
+
+A single snapshot of combat counters at preparation is compared with the post-sweep result. A manual stop requires an actual guard record and no exhaustion. A lost wind-up without a swing or crossing repeats. A paid stop retains that impact's displacement reading until it settles while the next push gets its own reading. The six receipts, selected row and visitor state are encounter-only. No changes to save fields, journal, loot or supply rules.

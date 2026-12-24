@@ -256,7 +256,7 @@ const FrostPC = (() => {
                   ? g.trail
                     ? FrostTrail.regions[zone].keeper
                     : Frost.zones[zone].boss
-                  : FrostImpact.zones[Math.min(2, zone)][t.kind];
+                  : FrostImpact.zones[Math.min(2, t.tutor ?? zone)][t.kind];
     const affix = t.elite
       ? (t.hollow != null ? FrostHollows.temper[t.elite] : FrostTrail.affixes[t.elite - 1]) + " · "
       : "";

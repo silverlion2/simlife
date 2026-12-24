@@ -459,6 +459,24 @@
   }
 }
 
+@media (min-height: 726px) and (max-height: 824px) and (min-width: 920px) {
+  .yard-grid {
+    grid-template-columns: minmax(238px, 0.61fr) 1fr;
+  }
+  .yard-menu {
+    gap: 8px;
+  }
+  #content .yard-menu > section button {
+    padding-block: 6px;
+    min-height: 38px;
+  }
+  #content .yard-grid + p {
+    margin: 6px 0;
+  }
+  #content .yard-grid + p + .maneuvers {
+    margin-top: 8px;
+  }
+}
 @media (max-height: 725px) and (min-width: 920px) {
   .yard-grid {
     grid-template-columns: minmax(231px, 0.514fr) 1fr;
@@ -633,4 +651,62 @@
 }
 #fervor.holding:after {
   display: none;
+}
+
+/* The order and receipts are shown together, even if the guard failed. */
+#drillScore dd[data-ward="stop"] {
+  color: var(--jade);
+}
+#drillScore dd[data-ward="miss"] {
+  color: #ff9b80;
+}
+#drillScore dd[data-ward="wait"] {
+  color: #a6aeb9;
+}
+#drillScore dd[data-ward="next"],
+#drillScore dt:has(+ dd[data-ward="next"]) {
+  color: #ffdf9a;
+  font-weight: 700;
+}
+#drillScore dt:has(+ dd[data-ward="next"])::before {
+  content: "▸ ";
+}
+#drillScore dl:has(dd[data-ward]) {
+  grid-template-columns: 0.88fr 1.12fr;
+}
+#drillScore dd[data-ward] button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0 4px;
+  color: inherit;
+  text-align: right;
+  font: inherit;
+  background: #f4daab09;
+  border: 0;
+  border-right: 2px solid #dabe8646;
+}
+#drillScore dd[data-ward] button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  border-color: var(--gold);
+  background: linear-gradient(90deg, #c4924508, #ce903a42);
+  color: #ffedbe;
+}
+#wardReceipt:not([hidden]) {
+  display: block;
+  pointer-events: auto;
+  white-space: pre-line;
+  color: #ffdfa2;
+  font: 13px/1.48 var(--sans);
+  margin-bottom: 6px;
+}
+#wardReceipt::first-line {
+  color: var(--paper);
+}
+@media (max-height: 675px) {
+  #drillScore:has(#wardReceipt:not([hidden])) #clashTutor button {
+    display: none;
+  }
+  #wardReceipt:not([hidden]) {
+    font-size: 12px;
+  }
 }

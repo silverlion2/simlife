@@ -2003,7 +2003,10 @@ const FrostView = (() => {
                         : Art.keeper()
                       : g.zone === 3
                         ? Art.drake()
-                        : Art.warrior(e.kind, g.zone, [], false, null, { elite: e.elite, vault: !!g.trail }),
+                        : Art.warrior(e.kind, e.tutor ?? g.zone, [], false, null, {
+                            elite: e.elite,
+                            vault: !!g.trail,
+                          }),
           );
           this.units.set(e, model);
           this.scene.add(model);
@@ -2575,6 +2578,16 @@ const FrostView = (() => {
                       ? 3.557
                       : 2.921,
         );
+        if (g.practice?.relay && e === FrostRelay.active(g)) {
+          const move = FrostThreat.moves[e.tutor].name;
+          label(
+            g.practice.slow ? move + (e.tutor === 1 ? " · 高架" : " · 平架") : move,
+            x,
+            y - 8,
+            e.wind ? "#fff6cb" : "#ffcf73",
+            14,
+          );
+        }
         if (e.anchor || e.elite)
           label(
             e.anchor

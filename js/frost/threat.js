@@ -114,7 +114,7 @@ const FrostThreat = (() => {
     return { x: sin(a), z: cos(a), y, l, heel, a, q };
   }
   function start(g, e) {
-    const id = e.hollow != null ? 1 : g.zone === 1 ? 1 : g.zone === 2 ? 2 : 0;
+    const id = e.tutor ?? (e.hollow != null ? 1 : g.zone === 1 ? 1 : g.zone === 2 ? 2 : 0);
     const move = moves[id],
       speed = e.elite ? 0.879 : 1;
     const range = e.elite ? 2.32 : 1.912;

@@ -91,6 +91,7 @@ const files = [
     "melee",
     "partners",
     "chase",
+    "relay",
     "fencing",
     "kits",
     "wild",

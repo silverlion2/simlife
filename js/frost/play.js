@@ -2382,11 +2382,23 @@
       case "practiceProfile":
         school.profile = !school.profile;
         break;
+      case "wardRead": {
+        const r = game.practice?.relay;
+        if (r?.answers[n] && game.practice.finished != null) {
+          r.selected = n;
+          hud();
+        }
+        return;
+      }
+      case "practiceRelay":
+        if (school.mode === 2 && D.rotation(game, school.zone)) changeScene();
+        return;
       case "practiceStart":
         if (D.practice(game, school.zone, school.mode, false, false, school.profile)) changeScene();
         return;
       case "duelTempo":
-        if ([3, 6, 8].includes(game.practice?.mode)) game.practice.slow = !game.practice.slow;
+        if (game.practice?.relay || [3, 6, 8].includes(game.practice?.mode))
+          game.practice.slow = !game.practice.slow;
         return;
       case "practiceTarget":
         if (D.switchTarget(game, n)) changeScene();
@@ -2785,9 +2797,17 @@
       stillButton.title = game.practice ? "回看上次交锋　F3　空格播放　方向键逐帧" : "定格拍照　F3";
     }
     if (game.practice) {
-      region = "演武场";
-      info =
-        zones[game.zone].name + " · " + (game.practice.range ? "反弹射击" : D.drills[game.practice.mode][0]);
+      const relay = game.practice.relay;
+      const visitor = relay && FrostRelay.active(game);
+      region = relay ? "三卫轮战" : "演武场";
+      const title = visitor
+        ? FrostImpact.zones[visitor.tutor][0]
+        : relay
+          ? "本轮结束"
+          : game.practice.range
+            ? "反弹射击"
+            : D.drills[game.practice.mode][0];
+      info = zones[game.zone].name + " · " + title;
     }
     const iron = boss?.wind?.lord ? boss.wind : null;
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;

@@ -166,8 +166,8 @@ const FrostSchool = (() => {
           FrostBrace.capacity(g.attributes) +
           "。按住架挡，用 WASD 转向。" +
           ["滚轮向下平架接斧扫。", "滚轮向上高架接下劈。", "滚轮向下平架挡突刺。"][z] +
-          "F3 回看。"
-        : "点按架挡迎击，或疾步避开后趁隙反击。持盾武器可连续架挡。";
+          "三卫轮战连守六击。"
+        : "点按架挡迎击，或疾步避开后趁隙反击。换上持盾武器可开三卫轮战。";
     }
     title(
       "霜港演武场",
@@ -176,7 +176,7 @@ const FrostSchool = (() => {
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
-          <div>${btn("book", "返回战技") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
+          <div>${btn("book", "返回战技") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + (u.mode === 2 ? btn("practiceRelay", "三卫轮战", "", !FrostShieldRush.freeHand(D.weapon(s))) : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
        </div>
      </div>
      <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
@@ -329,6 +329,128 @@ const FrostSchool = (() => {
     el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
     speed(g, el);
   }
+  function relayLesson(g, el, key) {
+    const r = g.practice.relay;
+    const e = FrostRelay.active(g);
+    const last = r.answers.at(-1);
+    let text,
+      beat = "watch",
+      progress = r.defended / FrostRelay.order.length;
+    if (!e) {
+      text = (r.defended === FrostRelay.order.length ? "六击全守" : "轮战结束") + " · F3 回看";
+      beat = r.defended === FrostRelay.order.length ? "return" : "bind";
+    } else if (last && g.time - last.at < 0.825) {
+      beat = last.stopped ? "return" : "watch";
+      text =
+        last.result +
+        " · " +
+        (g.art.brace.trigger ? "松开恢复臂力" : last.loss ? "损失 " + last.loss + " 生命" : "未受伤");
+      progress = 1;
+    } else if (r.interrupted && r.wait > 0) {
+      text = "起手打断 · 原招重来";
+      progress = 0;
+    } else {
+      const high = e.tutor === 1;
+      const move = FrostThreat.moves[e.tutor].name;
+      const a = g.art,
+        s = a.brace;
+      const angle = Math.atan2(e.x - g.h.x, e.z - g.h.z) - g.h.angle;
+      const d = Frost.distance(g.h, e);
+      const near = e.wind || (d < 3.06 && !r.wait);
+      const action = high ? "上滚高架" : "下滚平架";
+      const heavy = !FrostShieldRush.freeHand(D.weapon(g.s));
+      progress = e.wind
+        ? 0.5 + 0.5 * (1 - e.wind.t / e.wind.max)
+        : Math.max(0, Math.min(0.5, (4.69 - d) / 6.35));
+      beat = near ? "bind" : "watch";
+      if (!s.trigger && a.defense > 0) text = move + " · 恢复 " + a.defense.toFixed(1) + " 秒";
+      else if (!s.trigger) text = move + " · " + (!near ? "瞄准守卫" : heavy ? "点按 " + key : "按住 " + key);
+      else if (Math.cos(angle) < 0.883) text = move + " · WASD 转向";
+      else if (s.high !== high) text = move + " · " + action;
+      else {
+        const ready = s.raised && (high ? s.level > 0.82 : s.level < 0.26);
+        text = move + " · " + (high ? "高架" : "平架") + (ready ? "就位" : "抬盾中");
+        if (ready) beat = "return";
+      }
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = text;
+    el.querySelector("i").style.transform = "scaleX(" + progress + ")";
+    speed(g, el);
+  }
+  function advice(a) {
+    switch (a.result) {
+      case "越盾":
+      case "侧漏":
+        if (a.side > 0.767) return "用 WASD 转向来敌";
+        if (a.id === 1 && !a.high) return "重刃落下前上滚抬盾";
+        if (a.id !== 1 && a.high) return "下滚护住胸腹";
+        return "让盾心朝向刀刃";
+      case "架反":
+        return "精准迎击，反击窗口已开";
+      case "短架":
+        return "再晚半拍可尝试架反";
+      case "交锋":
+        return "截住了来招，未用盾";
+      case "被动格挡":
+        return "装备替你挡下部分伤害";
+      case "力竭":
+        return "接招后松手恢复臂力";
+      case "避开":
+      case "疾步":
+        return "避开攻击，未用盾";
+      default:
+        return "瞄准来敌，起手时架挡";
+    }
+  }
+  function receipt(el, r) {
+    const a = r.answers[r.selected];
+    const name = FrostThreat.moves[a.id].name;
+    const cost = a.ward ? " · 吸收 " + a.ward : "";
+    let first = "第 " + (r.selected + 1) + " 击 · " + name + " · " + a.result;
+    let second = advice(a);
+    if (a.edge) {
+      const rim = a.edge.rim ? "盾缘" : "盾面";
+      const vertical = Math.round(a.edge.y * 100);
+      const level = vertical ? (vertical > 0 ? "上" : "下") + Math.abs(vertical) + " 厘米" : "齐平";
+      first = r.selected + 1 + " · " + rim + " · 握点" + level;
+      second = "耗力 " + Math.ceil(a.paid) + " · 退 " + Math.round((a.drift?.distance || 0) * 100) + " 厘米";
+      if (!a.stopped) second = advice(a);
+    }
+    const copy = first + "\n" + second;
+    if (el.textContent !== copy) el.textContent = copy;
+    el.title =
+      name +
+      " · " +
+      a.result +
+      " · 损血 " +
+      a.loss +
+      cost +
+      (a.edge
+        ? " · " +
+          (a.edge.x < 0 ? "握点左" : "握点右") +
+          Math.round(Math.abs(a.edge.x) * 100) +
+          " 厘米 · 耗力 " +
+          Math.ceil(a.paid)
+        : "");
+  }
+  function relayScore(g, drill, pairs, left, limit) {
+    const r = g.practice.relay,
+      order = FrostRelay.order;
+    const done = r.answers.length;
+    drill.querySelector("strong").textContent =
+      done === order.length
+        ? "损血 " + r.answers.reduce((v, a) => v + a.loss, 0)
+        : "臂力 " + Math.ceil(left) + "/" + limit;
+    drill.querySelector("b").textContent = "守住 " + r.defended + " / " + order.length;
+    pairs.length = 0;
+    order.forEach((id, i) => {
+      const a = r.answers[i];
+      const name = FrostThreat.moves[id].name;
+      const label = a ? a.result + (a.loss ? " −" + a.loss : "") : id === 1 ? "↑ 高架" : "↓ 平架";
+      pairs.push([i + 1 + "　" + name, label]);
+    });
+  }
   function speed(g, el) {
     const toggle = el.querySelector("button");
     toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
@@ -371,6 +493,10 @@ const FrostSchool = (() => {
       row = $("#martial"),
       a = g.art;
     drill.hidden = !g.practice;
+    const slip = $("#wardReceipt");
+    const summary = g.practice?.relay && g.practice.finished != null;
+    slip.hidden = !summary;
+    if (summary) receipt(slip, g.practice.relay);
     const selector = $("#dummyMode");
     selector.hidden = g.practice?.mode !== 0;
     if (!selector.hidden) {
@@ -386,8 +512,10 @@ const FrostSchool = (() => {
     const lesson = g.practice?.mode === 6;
     const shield = g.practice?.mode === 7;
     const lane = g.practice?.mode === 8;
-    tutor.hidden = !lesson && !shield && !lane && !giant;
-    if (lesson || shield || lane || giant) tutor.querySelector("button").hidden = shield;
+    const relay = g.practice?.relay;
+    tutor.hidden = !lesson && !shield && !lane && !giant && !relay;
+    if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
+    if (relay) relayLesson(g, tutor, guardKey);
     if (giant) giantLesson(g, tutor, key, guardKey);
     if (lane) casterLesson(g, tutor, guardKey, dashKey);
     if (lesson) guide(g, tutor, key);
@@ -566,18 +694,34 @@ const FrostSchool = (() => {
       pairs.push(["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls]);
     }
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
+    if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");
     // Two drills may share a yard and row count, and a first successful
     // intercept may replace a row without changing either.
-    const kind = pairs.map((row) => row[0]).join("/");
+    const kind = (summary ? "receipts/" : "") + pairs.map((row) => row[0]).join("/");
     if (dl.dataset.scenario !== kind) {
-      dl.innerHTML = pairs.map((p) => `<dt>${p[0]}</dt><dd></dd>`).join("");
+      dl.innerHTML = pairs
+        .map(
+          (p, i) =>
+            `<dt>${p[0]}</dt><dd>${summary ? `<button type="button" data-act="wardRead:${i}" title="查看第 ${i + 1} 击"></button>` : ""}</dd>`,
+        )
+        .join("");
       dl.dataset.scenario = kind;
     }
     pairs.forEach((p, i) => {
       const value = dl.children[2 * i + 1];
+      if (relay) {
+        const a = relay.answers[i];
+        const state = a ? (a.stopped ? "stop" : "miss") : i === relay.answers.length ? "next" : "wait";
+        if (value.dataset.ward !== state) value.dataset.ward = state;
+      }
       const text = String(p[1]);
-      if (value.textContent !== text) value.textContent = text;
+      const dest = summary ? value.firstElementChild : value;
+      if (summary) {
+        const selected = String(relay.selected === i);
+        if (dest.getAttribute("aria-pressed") !== selected) dest.setAttribute("aria-pressed", selected);
+      }
+      if (dest.textContent !== text) dest.textContent = text;
     });
   }
   return { state, book, yard, update, tempo };

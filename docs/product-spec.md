@@ -534,3 +534,7 @@ In a maintained guard the shape on the character determines the outline that can
 ### High and level defence
 
 A PC player can respond to the attacker’s pose. While holding guard, scroll up or press PageUp to shelter the visor. Scroll down or press PageDown to cover the torso. Show the transition, stamina and current stance, retain zoom outside the hold, and leave the original brief counter available on a new press. A raised short shield catches a descending strike but can expose the belly. A tower's upper rim may already meet the blow. A sweep drives a lateral step, a thrust sends the defender back and a chop compresses the arm before the knees take the load. Preserve the difference between an exhausted catch and a clean pass in the drill and review.
+
+### Three sentries
+
+Offer a six-strike PC drill beside open guard practice for shield-bearing builds. Keep the chosen yard, equipment, floor, fatigue, knockback, automatic revival and the independent expedition. Three visitors bring their own weapons, armour materials and attacks. They approach in turn, then step back to their posts. Repeat the attacks in a different order with less recovery. Teach the difference between a sustained shield stop, a well-timed counter, a miss, an exhausted arm and an incidental armour block. Show all six results and allow slow practice, live speed, F3 review and a clean restart. Award no loot or progression.
