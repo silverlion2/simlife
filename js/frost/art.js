@@ -1140,6 +1140,7 @@ const Art = (() => {
       inv.copy(actor.matrixWorld).invert();
       const x = pos.array,
         y = nor.array;
+      actor.userData.hitSurface.flexBow?.();
       for (const { joint: node, offset, p, n } of parts) {
         const a = joint.multiplyMatrices(inv, node.matrixWorld).elements;
         for (let j = 0, k = offset; j < p.length; j += 3, k += 3) {

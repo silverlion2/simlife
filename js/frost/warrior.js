@@ -2197,6 +2197,10 @@ Art.warrior = (() => {
       p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
       shadowAnchors,
     );
+    if (p.bow) {
+      const surface = actor.userData.hitSurface;
+      surface.flexBow = FrostTiller.bind(actor.userData.hilt, surface.parts);
+    }
     // These names follow the joint owning the struck triangle. The
     // three breakable shell plates are a separate layer of protection.
     if (!hero && !studio) {
@@ -2554,6 +2558,7 @@ Art.warrior = (() => {
       talisman?.animate(unit, t, step);
       if (!hero) Art.plates.pose(actor, unit);
       if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
+      if (p.bow && unit.bowSnap) Art.longarms.carryString(actor, arms[0].weapon, unit.bowSnap);
       updateMesh();
       settleCloth?.(unit, t);
     };

@@ -137,6 +137,10 @@ Keep the rotating equipment preview beside the material selector and the five ro
 
 The compact left panel has six score cells in release order. Highlight the next cell and separate pending flight, points and a miss with distinct text. Include lane and outcome in each tooltip and accessible name. Use a gold footprint for the requested guard and a mint sight for the future point. Suppress the normal target bar and overlapping health labels in this mode. A disabled guide removes both prediction and pointer attraction. Retain the score strip and manual aiming.
 
+### Archery readability
+
+The darker core and paired strands keep the cord visible against a bright kiln. On a fan, reserve the larger glow for the centre shot. Let narrow side paths and short spark streaks carry the remainder. Check the silhouette against the forge and the green practice ring from both the side and overhead. Hands, binding and feather colours must remain legible at a close angle.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.

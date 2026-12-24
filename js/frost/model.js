@@ -1355,6 +1355,7 @@ const Frost = (() => {
         fencing.cancel(this);
         melee.interrupt(this);
         this.art.volley.draw = null;
+        this.art.volley.snap = null;
         fencing.lower(this);
         this.art.guard = 0;
         this.art.press = null;

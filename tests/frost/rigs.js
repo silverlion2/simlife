@@ -1125,6 +1125,221 @@ async function render() {
     Art.release(hero);
   }
   drawLine();
+  function testTiller() {
+    const A = FrostArsenal,
+      C = FrostFletching,
+      D = FrostFencing,
+      B = FrostBallistics;
+    const stats = {
+      poses: 0,
+      tail: 0,
+      shaft: 0,
+      cord: 0,
+      lowest: 1.1,
+      rebound: 0,
+      moving: 0,
+      largest: 0,
+      rest: 0,
+      fall: 0,
+    };
+    const nock = new T.Vector3(),
+      a = new T.Vector3(),
+      b = new T.Vector3(),
+      point = new T.Vector3();
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.87,
+    );
+    ensure(A.refit(g, 0, 3, 2), "bow");
+    ensure(D.practice(g, 0, 1), "archery stage");
+    const hero = Art.warrior(-1, -1, g.s.equip, false, g.s.tide);
+    scene.add(hero);
+    const weapon = hero.userData.hilt,
+      lines = weapon.userData.lines;
+    const shaft = weapon.children.find((q) => q.userData.nocked);
+    const parts = hero.userData.hitSurface.parts.filter((p) => p.joint === weapon);
+    const base = parts.map((p) => [p.p.slice(), p.n.slice()]);
+    const h = g.h;
+    let clock = 0;
+    function pose(dt = 0.004) {
+      clock += dt;
+      hero.userData.pose(D.pose(g), clock, g);
+      hero.updateWorldMatrix(true, true);
+      a.set(0, 1, 0).applyMatrix4(lines[0].matrixWorld);
+      b.set(0, 1, 0).applyMatrix4(lines[1].matrixWorld);
+      const length = lines[0].scale.y + lines[1].scale.y;
+      const tip = lines[1].position;
+      stats.shaft = Math.max(stats.shaft, a.distanceTo(b));
+      stats.cord = Math.max(stats.cord, Math.abs(length - 2.086));
+      stats.lowest = Math.min(stats.lowest, tip.y);
+      stats.poses++;
+      if (shaft.scale.x > 0.01) {
+        point.setFromMatrixPosition(shaft.matrixWorld);
+        stats.shaft = Math.max(stats.shaft, a.distanceTo(point));
+      }
+      let closest = 999,
+        normal = 0;
+      for (const p of parts) {
+        const raw = p.p;
+        for (let i = 1; i < raw.length; i += 3) {
+          if (raw[i] < tip.y - 0.053) continue;
+          const x = raw[i - 1],
+            y = raw[i] - tip.y,
+            z = raw[i + 1] - tip.z;
+          closest = Math.min(closest, x * x + y * y + z * z);
+          normal = Math.max(normal, Math.abs(1 - (p.n[i - 1] ** 2 + p.n[i] ** 2 + p.n[i + 1] ** 2)));
+        }
+      }
+      ensure(normal < 0.002 && closest < 0.017 ** 2, "open tip " + [normal, Math.sqrt(closest)]);
+    }
+    function relaxed() {
+      for (const [i, part] of parts.entries()) {
+        const [p, n] = base[i];
+        for (let j = 0; j < p.length; j++)
+          stats.rest = Math.max(stats.rest, Math.abs(part.p[j] - p[j]), Math.abs(part.n[j] - n[j]));
+      }
+    }
+    for (const head of [0, 1, 2, 3, 4])
+      for (const weight of [-1, 0, 0.27, 1])
+        for (const run of [0, 1]) {
+          g.art = D.state();
+          g.art.valor = 100;
+          g.attributes.head = head;
+          Object.assign(h, { x: 0, z: 2.45, angle: 0, swing: 0, cast: 0, combo: 0, walk: 0 });
+          const target = { x: 0, z: 9 };
+          pose();
+          relaxed();
+          if (weight < 0) {
+            B.draw(g, 3, target, 30);
+            B.step(g, g.art.volley.draw.span - 0.0001);
+            pose();
+            B.step(g, 0.0001);
+          } else {
+            ensure(D.wind(g, target), "tiller charge");
+            g.art.elapsed = weight * D.forms[3].wind;
+            pose();
+            ensure(D.release(g), "tiller volley");
+          }
+          const v = g.art.volley;
+          const released = v.flying[0];
+          const airborne = FrostFX.volley.build(released);
+          scene.add(airborne);
+          const s = v.snap;
+          const cycle = Math.max(0.001, 0.469 / s.speed);
+          for (let i = 0; i < 13; i++) {
+            const dt = cycle / 13;
+            if (i) {
+              B.step(g, dt);
+              h.x += dt * run * 4.55;
+              h.z -= dt * run * 1.8;
+              h.walk += dt * run * 16;
+              h.angle += dt * run * 1.9;
+              h.swing -= dt;
+            }
+            pose(dt);
+            airborne.userData.animate();
+            airborne.updateMatrixWorld(true);
+            nock.set(0, 0, C.nose - C.shaft).applyMatrix4(airborne.matrixWorld);
+            const distance = a.distanceTo(nock);
+            if (i === 0) stats.tail = Math.max(stats.tail, distance);
+
+            if (
+              s.age * s.speed <
+              0.008 +
+                0.465 *
+                  (weight < 0
+                    ? 1
+                    : 0.39 + 0.61 * Math.min(1, weight * 1.6) ** 2 * (3 - 2 * Math.min(1, weight * 1.6)))
+            ) {
+              stats.largest = Math.max(stats.largest, distance);
+              if (run) stats.moving++;
+            }
+          }
+          for (const age of [0.028, 0.061, 0.109, 0.171, 0.315]) {
+            B.step(g, age - s.age);
+            pose();
+            point.copy(a).applyMatrix4(new T.Matrix4().copy(weapon.matrixWorld).invert());
+            stats.rebound = Math.max(stats.rebound, point.z + 0.361);
+            stats.fall = Math.min(stats.fall, point.z + 0.361);
+          }
+          relaxed();
+          scene.remove(airborne);
+          Art.release(airborne);
+        }
+    ensure(
+      stats.tail < 0.0001 && stats.shaft < 0.0001 && stats.largest < 0.0001 && stats.moving > 180,
+      "bow drift on the step " + JSON.stringify(stats),
+    );
+    ensure(
+      stats.rebound > 0.04 &&
+        stats.fall < -0.02 &&
+        stats.lowest < 0.98 &&
+        stats.lowest > 0.944 &&
+        stats.cord < 0.00001,
+      "bow string lost tension " + JSON.stringify(stats),
+    );
+    const view = {
+      scene,
+      gl,
+      hero,
+      game: g,
+      units: new Map(),
+      items: new Map(),
+      t: 0,
+      light: new T.PointLight(),
+      fx: [],
+    };
+    const refs = [];
+    function retain() {
+      view.t += 1 / 36;
+      pose();
+      FrostRewind.record(view);
+      refs.push(parts.map((p) => [p.p.slice(), p.n.slice()]));
+    }
+    g.art = D.state();
+    g.art.valor = 100;
+    Object.assign(h, { walk: 0, x: 0, z: 0.2, angle: 0.2, swing: 0, cast: 0, combo: 0 });
+    retain();
+    ensure(D.wind(g, { x: 1, z: 9 }), "rewind bow draw");
+    for (const weight of [0.03, 0.183, 0.525, 1]) {
+      g.art.elapsed = D.forms[3].wind * weight;
+      retain();
+    }
+    ensure(D.release(g), "rewind bow release");
+    for (const dt of [0.007, 0.022, 0.036, 0.143, 0.17]) {
+      B.step(g, dt);
+      retain();
+    }
+    const replay = FrostRewind.open(view);
+    view.frozen = { dirty: false };
+    ensure(replay?.tape.clips.length === refs.length, "bow frame count");
+    const swing = { samples: 0, point: 0, normal: 0 };
+    for (const k of [2, 4, 0, 7, 3, 8, 6, 5, 0, 4, 9]) {
+      FrostRewind.seek(view, replay, k);
+      for (const [i, p] of parts.entries()) {
+        const [position, normal] = refs[k][i];
+        for (let j = 0; j < p.p.length; j++) {
+          swing.point = Math.max(swing.point, Math.abs(p.p[j] - position[j]));
+          swing.normal = Math.max(swing.normal, Math.abs(p.n[j] - normal[j]));
+        }
+      }
+      swing.samples++;
+    }
+    FrostRewind.close(view, replay);
+    view.frozen = null;
+    relaxed();
+    ensure(
+      swing.point < 0.00001 && swing.normal < 0.00001,
+      "bow did not follow the restored string " + JSON.stringify(swing),
+    );
+    totals.rewindBow = swing;
+    ensure(stats.rest === 0, "limb laminate did not return to rest");
+    totals.tiller = stats;
+    scene.remove(hero);
+    Art.release(hero);
+  }
+  testTiller();
   // Airborne crests are allowed to overhang. The actual toe or rim
   // should support each relaxed limb independently of world orientation.
   function landing(zone, kind) {

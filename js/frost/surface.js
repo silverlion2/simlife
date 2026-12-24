@@ -3,7 +3,7 @@
 // game has already adjudicated range, timing, obstruction, damage and
 // armour. Poses and graphics settings therefore cannot change a roll.
 FrostFX.surface = (() => {
-  const { T, Form, alloy, pi } = Art,
+  const { T, Form, pi } = Art,
     { sin, cos, abs, min, max, exp } = Math;
   const V = () => new T.Vector3();
   const tri = new T.Triangle(),
@@ -172,34 +172,8 @@ FrostFX.surface = (() => {
   // In recovery local +Y points toward the feathers. A snapped shaft
   // shares the full shaft's pivot, so both sections begin in contact.
   function arrow(section = 0, id = 0) {
-    const f = new Form(),
-      shaft = alloy(0x94542b),
-      collar = alloy(0xe6c281);
-    const dyed = alloy(FrostFletching.styles[id].color);
-    const lo = section === 2 ? 0.372 : 0.006,
-      hi = section === 1 ? 0.372 : 1.012;
-    f.rod(shaft, 0, (lo + hi) / 2, 0, 0.026, hi - lo, 0.026);
-    if (section) f.tip(0xf1c486, 0, 0.372, 0, 0.023, 0.088, 0.021, section === 1 ? 0 : pi, 0, 0.104);
-    if (section !== 2) Art.arrowhead(f, id, 0.198, true);
-    if (section !== 1)
-      for (let i = 0; i < 3; i++) {
-        const x = Math.sin((i * 2 * pi) / 3),
-          z = Math.cos((i * 2 * pi) / 3);
-        const path = [
-          [0.011, 0.796],
-          [0.054, 0.731],
-          [0.054, 0.859],
-          [0.013, 0.989],
-        ].map(([r, y]) => [r * x, y, r * z]);
-        f.face(dyed, path);
-        f.face(collar, path.slice().reverse());
-        f.beam(collar, path[0], path[1], 0.007);
-        f.beam(collar, path[2], path[3], 0.007);
-      }
-    for (const y of [0.073, 0.713, 0.998]) {
-      if ((section === 1 && y > 0.36) || (section === 2 && y < 0.36)) continue;
-      f.rod(y === 0.073 ? dyed : collar, 0, y, 0, 0.036, 0.029, 0.036);
-    }
+    const f = new Form();
+    Art.shaft(f, id, 0.198, { fallen: true, section });
     const result = f.bake();
     result.userData.headType = id;
     result.userData.segment = section;

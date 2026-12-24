@@ -247,6 +247,7 @@ const FrostFencing = (() => {
     channel.interrupt(g);
     melee.interrupt(g);
     a.volley.draw = null;
+    a.volley.snap = null;
     a.guard = brace;
     cover.start(g, trigger, weapon(g.s));
     a.press = rush.mount(g, weapon(g.s));
@@ -366,6 +367,7 @@ const FrostFencing = (() => {
     channel.interrupt(g);
     melee.interrupt(g);
     a.volley.draw = null;
+    a.volley.snap = null;
     a.aim = point;
     a.held = true;
     a.elapsed = 0;
@@ -420,12 +422,14 @@ const FrostFencing = (() => {
       !g.h.dash && !a.held && !a.change && !a.volley.draw && !channel.occupied(g)
         ? (a.brace?.ease || 0) / cover.lowering
         : 0;
+    const bowSnap = B.recovery(g);
     if (!ease && !a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
       const spell = channel.pose(g);
-      return spell ? { ...g.h, cast: spell.id, spell } : g.h;
+      return spell ? { ...g.h, cast: spell.id, spell } : bowSnap ? { ...g.h, bowSnap } : g.h;
     }
     return {
       ...g.h,
+      bowSnap,
       action: {
         id: weapon(g.s),
         guard: a.guard / brace,

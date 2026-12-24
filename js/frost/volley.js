@@ -2,7 +2,7 @@
 // All flight positions come from collision objects. Only the bloom,
 // ribbon width and muzzle recovery are functions of presentation time.
 FrostFX.volley = (() => {
-  const { T, Form, pi, tau, lit, alloy, halo } = Art;
+  const { T, Form, pi, tau, lit, halo } = Art;
   const { Strokes } = FrostFX,
     B = FrostBallistics;
   const pearl = 0xffffe6,
@@ -70,23 +70,7 @@ FrostFX.volley = (() => {
     const core = new Form(),
       s = new Strokes();
     if (arc) {
-      core.rod(alloy(0x965622), 0, 0, -0.617, 0.026, 1.01, 0.026, pi * 0.5);
-      Art.arrowhead(core, p.head ?? 0, 0.088);
-      const tint = alloy(FrostFletching.styles[p.head ?? 0].color);
-      for (let i = 0; i < 3; i++) {
-        const a = (tau * i) / 3;
-        const x = Math.cos(a),
-          y = Math.sin(a);
-        const vane = [
-          [0.011, -1.156],
-          [0.055, -1.18],
-          [0.055, -1.07],
-          [0.013, -0.943],
-        ].map(([r, z]) => [r * x, r * y, z + 0.088]);
-        core.face(tint, vane);
-        core.face(tint, vane.slice().reverse());
-        core.beam(lit(accent), vane[2], vane[3], 0.01);
-      }
+      Art.shaft(core, p.head ?? 0, FrostFletching.nose);
     } else {
       core.rock(lit(pearl), 0, 0, 0, 0.327, 0.323, 0.489);
       core.hoop(lit(star), 0, 0, 0, 0.232, 0.045, 0.22, 0, 0, 12);
@@ -97,21 +81,34 @@ FrostFX.volley = (() => {
         core.rock(lit(i % 2 ? star : ice), 0.236 * x, 0.236 * y, 0, 0.08, 0.08, 0.126);
       }
     }
-    const tail = strong ? 3.66 : third ? 2.71 : arc ? 1.84 : 1.931;
-    const width = strong ? 0.242 : arc ? 0.13 : 0.369;
-    const paths = arc && !third ? 2 : 4;
+    // Flying iron stays visible through the fan. Only the centre
+    // arrow carries the bright guide streak. Side vanes shed narrow
+    // wisps that do not add up to a white plane from the flank.
+    const wing = arc && !!p.wing;
+    const tail = !arc ? (third ? 2.71 : 1.931) : strong ? (wing ? 1.738 : 2.572) : third ? 2.18 : 1.84;
+    const width = !arc ? 0.369 : wing ? 0.037 : strong ? 0.067 : 0.052;
+    const paths = arc ? 2 : 4;
+    const opacity = arc ? (wing ? 0.193 : strong ? 0.435 : 0.383) : 0.67;
     for (let i = 0; i < paths; i++) {
       const twist = (tau * i) / paths;
-      s.band(14, slash(i % 2 && !arc ? ice : accent, width, arc ? 0.762 : 0.67), (u, w) => {
-        const t = twist + (arc ? 0.17 : 3.43) * u;
-        const r =
-          (Math.sin(u * pi) * (arc ? (strong ? 0.127 : 0.011) : 0.301) + w) * Math.sin(((1 - u) * pi) / 2);
-        return [Math.cos(t) * r, Math.sin(t) * r, -u * tail];
+      s.band(14, slash(i % 2 && !arc ? ice : accent, width, opacity), (u, w) => {
+        const t = arc ? i * pi * 0.5 : twist + 3.43 * u;
+        const taper = Math.sin(((1 - u) * pi) / 2);
+        const r = arc ? w * taper : (Math.sin(u * pi) * 0.301 + w) * taper;
+        // Measured backwards along the tangent, the older trace
+        // falls below it by half the acceleration times age squared.
+        const sag = arc ? 0.5 * FrostFletching.gravity * ((u * tail) / p.speed) ** 2 : 0;
+        return [Math.cos(t) * r, Math.sin(t) * r - sag, -u * tail];
       });
     }
     const track = s.mesh();
     const group = core.bake();
-    group.add(track, halo(accent, arc ? (strong ? 1.17 : 0.572) : 1.548, arc ? 0.761 : 0.962));
+    const flare = halo(
+      accent,
+      arc ? (wing ? 0.214 : strong ? 0.562 : 0.392) : 1.548,
+      arc ? (wing ? 0.128 : 0.3) : 0.962,
+    );
+    group.add(track, flare);
     group.userData.animate = () => {
       const t = p.t + (p.lead ? p.lead / p.speed : 0);
       const pitch = arc ? Math.atan(B.slope(t, p.speed, p)) : 0.017;
@@ -122,7 +119,13 @@ FrostFX.volley = (() => {
         group.position.z = p.z + d * Math.cos(p.yaw);
       }
       group.position.y = B.height(p.id, t, p) + (arc ? FrostFletching.nose * Math.sin(pitch) : 0);
-      track.scale.z = Math.min(1, Math.max(0.01, (p.speed * (p.t - (p.after?.age ?? 0))) / tail));
+      const scale = Math.min(1, Math.max(0.01, (p.speed * (p.t - (p.after?.age ?? 0))) / tail));
+      track.scale.z = scale;
+      if (arc) {
+        track.rotation.z = -group.rotation.z;
+        track.scale.y = scale * scale;
+        track.material.opacity = (wing ? 0.63 : 0.763) * Math.min(1, 2.8 * scale);
+      }
     };
     return group;
   }
@@ -245,6 +248,38 @@ FrostFX.volley = (() => {
       v.pulse(p, star, p.r * 0.738);
     }
   }
+  function stringMist(v, p, c, x, z) {
+    const sparks = new Strokes();
+    const count = p.charged ? 16 : 7;
+    for (let j = 0; j < count; j++) {
+      const turn = j * 2.39996;
+      const u = 0.5 + 0.5 * Math.sin(j * 3.91);
+      const span = (0.135 + 0.194 * u) * (p.charged ? 1 : 0.633);
+      const dx = Math.cos(turn) * span,
+        dy = Math.sin(turn) * span;
+      const ahead = 0.048 + 0.372 * (1 - u);
+      const w = 0.003 + 0.006 * u;
+      sparks.triangle(
+        [dx * 0.47 - w, dy * 0.47 - w, ahead * 0.21],
+        [dx * 0.47 + w, dy * 0.47 + w, ahead * 0.25],
+        [dx, dy, ahead],
+        j % 3 ? c : pearl,
+        0.67,
+      );
+    }
+    const flare = sparks.mesh();
+    const spark = halo(c, p.charged ? 0.723 : 0.414, p.charged ? 0.247 : 0.194);
+    flare.add(spark);
+    flare.position.set(x, 1.537, z);
+    flare.rotation.y = p.angle;
+    v.timed(flare, 0.159, (t) => {
+      const out = 1 - t;
+      flare.material.opacity = out * out;
+      spark.material.opacity = (p.charged ? 0.247 : 0.194) * out * out;
+      flare.scale.setScalar(0.533 + 1.23 * (1 - out * out));
+      flare.position.y = 1.537 - 0.11 * t * t;
+    });
+  }
   function event(v, type, p) {
     if (type === "starburst" || type === "pulseStar") {
       nova(v, p, type === "pulseStar" && !p.burst, p.burst || type === "starburst");
@@ -259,13 +294,14 @@ FrostFX.volley = (() => {
     const c = arc ? (p.charged ? mint : amber) : star;
     const x = p.x + Math.sin(p.angle) * 1.172,
       z = p.z + Math.cos(p.angle) * 1.172;
-    const burst = halo(c, p.charged ? 2.056 : arc ? 0.721 : 1.438, 0.889);
+    if (arc) return stringMist(v, p, c, x, z);
+    const burst = halo(c, 1.438, 0.889);
     burst.position.set(x, 1.556, z);
     v.timed(burst, 0.16, (t) => {
       burst.material.opacity = 0.847 * (1 - t);
     });
     const flash = new Strokes(),
-      n = p.charged ? 18 : 7;
+      n = 7;
     for (let j = 0; j < n; j++) {
       const a = (j * tau) / n,
         span = 0.53 + 0.354 * Math.cos(j * 7.14);
@@ -282,7 +318,7 @@ FrostFX.volley = (() => {
     impact.rotation.y = p.angle;
     v.timed(impact, 0.172, (t) => {
       impact.material.opacity = 1 - t * t;
-      impact.scale.setScalar((1 - (1 - t) ** 3) * (p.charged ? 2.17 : 0.839));
+      impact.scale.setScalar((1 - (1 - t) ** 3) * 0.839);
     });
   }
   return { fan, event, build };

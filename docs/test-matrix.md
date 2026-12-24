@@ -428,6 +428,12 @@ Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two
 - `node --test tests/frost/range.test.js` exercises five heads at nine simulation rates, scored launches, direction of error, changing speed and penetration on held shots, trial-only fittings, target rotation and the six-release limit.
 - `npm run test:frost:shooting` builds the offline file and uses a browser pointer to find the mint sight from the rendered overlay. Checks the guide switch, loaned head, six-cell total, reset at real speed and leaving with unchanged saved gear and fight history. Capture under `artifacts/frost/desktop/lane-*.png`.
 
+### Bow model and release
+
+- `node --test tests/frost/tiller.test.js` checks 513 pull distances, isolated position and normal arrays, 128 load cycles, staggered launches at seven frame rates and interruptions.
+- `npm run test:frost:rigs` checks the assembled WebGL bow while rotating and moving, plus both cord ends, arrow clearance, assembly gaps, return damping and rewind seeking. The draw and release tests sample the actual centre shaft and its visual tail.
+- In the desktop practice arena, compare a partial seven-arrow fan and a full nine-arrow fan from behind. Rotate to the side to check the serving and iron remain visible under overlapping trails.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

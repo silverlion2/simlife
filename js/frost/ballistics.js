@@ -24,6 +24,9 @@ const FrostBallistics = (() => {
   const live = (e) => e && e.hp > 0 && !e.shield;
   const state = () => ({
     draw: /** @type {any} */ (null),
+    snap: /** @type {{x:number,z:number,rise:number,speed:number,age:number,charge:number,yaw:number}|null} */ (
+      null
+    ),
     flying: /** @type {any[]} */ ([]),
     wells: /** @type {any[]} */ ([]),
     serial: 0,
@@ -70,6 +73,7 @@ const FrostBallistics = (() => {
     h.swing = 0.32 * beat;
     const aim = choose(g, id, p);
     h.angle = aim.yaw;
+    a.snap = null;
     a.draw = {
       id,
       combo: h.combo,
@@ -156,6 +160,36 @@ const FrostBallistics = (() => {
       z: tips.lead + tips.nose,
     };
   }
+  // Power stroke starts at release. Until the central arrow has
+  // cleared the braced string, keep the nock at its moving tail in
+  // actor space, even when the archer is stepping or changing yaw.
+  function recovery(g) {
+    const s = g.art.volley.snap;
+    if (!s || s.age >= 0.31 || g.h.dash > 0 || g.h.cast > 0) return null;
+    const h = g.h,
+      sn = Math.sin(h.angle),
+      cs = Math.cos(h.angle);
+    const dx = s.x - h.x,
+      dz = s.z - h.z;
+    const yaw = Math.atan2(Math.sin(s.yaw - h.angle), Math.cos(s.yaw - h.angle));
+    const side = Math.sin(yaw),
+      along = Math.cos(yaw);
+    const travel = tips.lead / s.speed;
+    const pitch = Math.atan(slope(travel, s.speed, s));
+    const muzzle = tips.lead + tips.nose;
+    const t = travel + s.age;
+    const angle = Math.atan(slope(t, s.speed, s));
+    const rear = muzzle + s.age * s.speed - tips.shaft * Math.cos(angle);
+    const x = dx * cs - dz * sn,
+      z = dx * sn + dz * cs;
+    return {
+      line: { x: x + side * muzzle, y: height(bow, travel, s), z: z + along * muzzle, pitch, yaw },
+      tail: { x: x + side * rear, y: height(bow, t, s) + tips.shaft * Math.sin(angle), z: z + along * rear },
+      age: s.age,
+      speed: s.speed,
+      charge: s.charge,
+    };
+  }
   function loose(g, o, h = g.h) {
     const a = g.art.volley;
     const arc = o.id === bow;
@@ -167,6 +201,16 @@ const FrostBallistics = (() => {
     const flight = tips.volley(head, arc ? o.combo : 0, o.charged ? o.charge : -1);
     const limit = arc ? flight.length : reach(o.id) + 0.61;
     const rise = arc ? riseFor(g, flight.speed, o.range, limit) : 0;
+    if (arc)
+      a.snap = {
+        x: h.x,
+        z: h.z,
+        yaw: o.yaw,
+        age: 0,
+        speed: flight.speed,
+        rise,
+        charge: o.charged ? o.charge : -1,
+      };
     const turns = o.charged ? offsets(o.count, o.half) : mult ? offsets(3, 0.281) : [0];
     const trial = arc && g.practice?.shooting ? course.release(g, o.serial) : null;
     if (arc && g.trace?.arrows) g.trace.arrows.shots += turns.length;
@@ -181,6 +225,7 @@ const FrostBallistics = (() => {
         ox: h.x,
         oz: h.z,
         yaw: heading,
+        wing: turn !== 0,
         t: 0,
         left: limit,
         rise,
@@ -503,6 +548,7 @@ const FrostBallistics = (() => {
   }
   function step(g, dt, previous = /** @type {Map<any,any>|null} */ (null)) {
     const a = g.art.volley;
+    if (a.snap && (a.snap.age += dt) >= 0.31) a.snap = null;
     if (a.flying.length) a.flying = a.flying.filter((o) => fly(g, o, dt, previous, dt));
     if (a.draw) {
       a.draw.life -= dt;
@@ -519,6 +565,7 @@ const FrostBallistics = (() => {
           current,
           start ? { x: end.x + (start.x - end.x) * back, z: end.z + (start.z - end.z) * back } : end,
         );
+        if (a.snap && current.id === bow) a.snap.age = back * dt;
         if (current.life < 0 || current.id === bow) {
           // Integrate just the time remaining after the release frame.
           const fresh = a.flying.splice(n);
@@ -541,6 +588,7 @@ const FrostBallistics = (() => {
   return {
     height,
     nocked,
+    recovery,
     riseFor,
     slope,
     bow,

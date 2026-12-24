@@ -163,6 +163,65 @@ Art.arrowhead = (f, id, tip = 0, fallen = false) => {
     }
   for (const i of [-1, 1]) bar(gold, [0, i * 0.02, -0.138], [0, i * 0.006, -0.031], 0.005);
 };
+// Stations are measured from the string groove along the wooden shaft.
+// The hands, quiver, flying arrow and two broken pieces use one model.
+// In the recovery frame the tip faces -Y, otherwise it faces +Z.
+Art.shaft = (f, id, tip, { fallen = false, section = 0, quiver = false } = {}) => {
+  const { pi, tau, alloy } = Art;
+  const rear = FrostFletching.shaft - tip;
+  const point = (x, y, u) => (fallen ? [x, rear - u, y] : [x, y, u - rear]);
+  const shaft = (paint, lo, hi, w) =>
+    f.rod(paint, ...point(0, 0, (lo + hi) * 0.5), w, hi - lo, w, fallen ? 0 : pi / 2);
+  const brass = alloy(0xe7bf7e),
+    bone = alloy(0xf4d9ad),
+    umber = 0x5a3025;
+  const dyed = alloy(FrostFletching.styles[id].color);
+  const ash = alloy(0x94542b);
+  const split = 0.64;
+  shaft(ash, section === 1 ? split : 0.024, quiver ? 0.563 : section === 2 ? split : 1.006, 0.026);
+  if (section) f.tip(0xf1c486, ...point(0, 0, split), 0.023, 0.088, 0.021, section === 1 ? 0 : pi, 0, 0.104);
+  if (!quiver && section !== 2) {
+    Art.arrowhead(f, id, tip, fallen);
+    shaft(dyed, 0.925, 0.954, 0.034);
+  }
+  if (section === 1) return;
+  // Double horn nock, throat and tight binding behind the feathers.
+  for (const d of [-1, 1]) {
+    const a = point(d * 0.014, 0, -0.012);
+    const b = point(d * 0.011, 0, 0.031);
+    f.beam(bone, a, b, 0.012, 0.014);
+  }
+  shaft(umber, 0.011, 0.053, 0.036);
+  shaft(brass, 0.016, 0.029, 0.04);
+  shaft(dyed, 0.043, 0.052, 0.038);
+  shaft(umber, 0.246, 0.306, 0.032);
+  shaft(brass, 0.25, 0.259, 0.037);
+  shaft(brass, 0.289, 0.302, 0.036);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * tau) / 3;
+    const tip = (r, u) => point(Math.sin(a) * r, Math.cos(a) * r, u);
+    const vane = [
+      tip(0.011, 0.051),
+      tip(0.056, 0.032),
+      tip(0.055, 0.139),
+      tip(0.037, 0.204),
+      tip(0.012, 0.264),
+    ];
+    const map = [
+      [0, 0.08],
+      [1, 0],
+      [0.97, 0.46],
+      [0.56, 0.74],
+      [0, 1],
+    ];
+    f.face(dyed, vane, map);
+    f.face(i === 0 ? brass : dyed, vane.slice().reverse(), map.slice().reverse());
+    f.beam(brass, vane[1], vane[2], 0.006);
+    f.beam(bone, vane[3], vane[4], 0.006);
+    f.beam(umber, tip(0.012, 0.096), tip(0.055, 0.065), 0.006);
+    f.beam(bone, tip(0.012, 0.122), tip(0.055, 0.091), 0.005);
+  }
+};
 // The bow and the armillary staff are fitted from the same metal, lacquer,
 // stones and smithing options as a blade. Shapes are in local hand space.
 Art.longarms = (() => {
@@ -192,59 +251,54 @@ Art.longarms = (() => {
       );
     }
   }
-  // Centre of a nocked arrow is the notch. Shafts also fit in the leather
-  // quiver. The two faces on each vane have different flashes as it turns.
-  function arrow(f, p, shaft = true) {
-    if (shaft) {
-      f.rod(0x956449, 0, 0, 0.505, 0.026, 1.01, 0.026, pi / 2);
-      Art.arrowhead(f, p.headType ?? 0, 1.21);
-    }
-    const vane = p.headType ? alloy(FrostFletching.styles[p.headType].color) : p.panel;
-    f.rod(p.edge, 0, 0, 0.041, 0.036, 0.112, 0.036, pi / 2);
-    f.rod(p.panel, 0, 0, 0.184, 0.035, 0.173, 0.035, pi / 2);
-    for (let i = 0; i < 3; i++) {
-      const x = Math.sin((i * tau) / 3),
-        y = Math.cos((i * tau) / 3);
-      const path = [
-        [0.011, 0.054],
-        [0.051, 0.028],
-        [0.054, 0.139],
-        [0.013, 0.267],
-      ].map(([r, z]) => [r * x, r * y, z]);
-      f.face(vane, path);
-      f.face(p.steel, path.slice().reverse());
-      f.beam(p.edge, path[1], path[2], 0.009);
-      f.beam(ivory, path[2], path[3], 0.009);
-    }
-  }
-  const cordMarker = [0, 1.043, -0.361];
+  const { cordMarker, limb } = FrostTiller;
   function tension(lines, nock) {
+    const [y, z] = FrostTiller.ties(nock);
     for (let i = 0; i < 2; i++) {
-      const l = lines[i],
-        v = vector.copy(nock).sub(l.position);
+      const l = lines[i];
+      l.position.set(0, both[i] * y, z);
+      const v = vector.copy(nock).sub(l.position);
       l.scale.y = v.length();
       l.quaternion.setFromUnitVectors(up, v.normalize());
     }
   }
   const vector = new T.Vector3();
+  function serving(edge, panel) {
+    const twine = new Form();
+    // A dark waxed core keeps the edge visible against the kiln.
+    // Alternate strands twist in one direction along the free span.
+    twine.rod(0x38212a, 0, 0.5, 0, 0.014, 1, 0.014);
+    for (const sign of both) {
+      const path = [];
+      for (let i = 0; i <= 72; i++) {
+        const t = i / 72,
+          a = t * 9 * tau;
+        path.push([sign * 0.0048 * Math.sin(a), 0.073 + 0.809 * t, sign * 0.0048 * Math.cos(a), 0.0042]);
+      }
+      twine.sweep(sign > 0 ? ivory : 0xb0693e, path, 4);
+    }
+    // Reinforced tip binding, central serving and two nock locators.
+    for (const [y, h] of [
+      [0.044, 0.081],
+      [0.93, 0.14],
+    ]) {
+      twine.rod(panel, 0, y, 0, 0.022, h, 0.022);
+      for (const side of both) {
+        const l = y + side * (h * 0.5 - 0.009);
+        twine.rod(edge, 0, l, 0, 0.027, 0.012, 0.027);
+        twine.rod(0xd1a067, 0, l - side * 0.012, 0, 0.025, 0.006, 0.025);
+      }
+    }
+    twine.rod(0x341723, 0, 0.972, 0, 0.028, 0.033, 0.028);
+    twine.rod(ivory, 0, 0.978, 0, 0.032, 0.011, 0.032);
+    return twine;
+  }
   function bow(f, p, display) {
     const { edge, steel, gem, panel } = p;
     binding(f, p, 0, 0.331, 0.046, 11);
     f.beam(edge, [-0.094, 0.123, 0], [0, 0.123, 0], 0.023);
     const lines = [];
     for (const d of both) {
-      const limb = [
-        [0.156, 0, 0.062],
-        [0.219, 0.017, 0.079],
-        [0.356, 0.048, 0.066],
-        [0.483, 0.028, 0.053],
-        [0.578, -0.053, 0.043],
-        [0.694, -0.207, 0.035],
-        [0.853, -0.345, 0.031],
-        [0.951, -0.384, 0.029],
-        [1.032, -0.37, 0.026],
-        [1.103, -0.324, 0.012],
-      ];
       Art.attire.ballast(f, p, limb, d);
       f.sweep(
         steel,
@@ -333,10 +387,12 @@ Art.longarms = (() => {
           0,
           9,
         );
-      const string = new Form();
-      string.rod(0xf3dec3, 0, 0.5, 0, 0.011, 1, 0.011);
-      for (const k of [0.047, 0.91]) string.rod(edge, 0, k, 0, 0.018, 0.086, 0.018);
-      lines.push(mount(f.group, string, 0, d * cordMarker[1], cordMarker[2]));
+      const eye = d * cordMarker[1];
+      f.rod(panel, 0, eye, cordMarker[2], 0.086, 0.048, 0.086, 0.416 * d);
+      for (const band of both) {
+        f.rod(edge, 0, eye + band * 0.022, cordMarker[2] + 0.009 * band * d, 0.089, 0.009, 0.089, 0.416 * d);
+      }
+      lines.push(mount(f.group, serving(edge, panel), 0, eye, cordMarker[2]));
     }
     Art.attire.socketMarks(f, p, 0, 0.396, 0.173);
     f.glow(0, 0.301, 0.205, gem, 0.354, 0.39);
@@ -384,8 +440,7 @@ Art.longarms = (() => {
         5,
       );
       const bolt = new Form();
-      arrow(bolt, p, false);
-      bolt.rod(0x99664c, 0, 0, 0.397, 0.029, 0.334, 0.029, pi / 2);
+      Art.shaft(bolt, p.headType ?? 0, FrostFletching.shaft, { quiver: true });
       const tail = mount(f.group, bolt, 0.142 * Math.sin(a), 0.796 + (j % 3) * 0.062, 0.142 * Math.cos(a));
       tail.rotation.set(pi / 2 + 0.157 * Math.cos(a), -0.164 * Math.sin(a), j * 2);
     }
@@ -568,6 +623,32 @@ Art.longarms = (() => {
     const x = Math.min(1, Math.max(0, t));
     return x * x * (3 - 2 * x);
   }
+  const releasePull = (snap) => (snap.charge < 0 ? 1 : 0.39 + 0.61 * ease(snap.charge * 1.6));
+  const freeTime = (snap, pull) => snap.age - (0.008 + 0.465 * pull) / snap.speed;
+  function carryString(actor, weapon, snap) {
+    const follow = releasePull(snap),
+      clock = freeTime(snap, follow);
+    if (clock <= 0) {
+      // Foot placement, the shoulder and both wrists are now final.
+      // Resolve the projectile in that frame, including off-hand roll.
+      const target = snap.tail;
+      weapon.worldToLocal(actor.localToWorld(nock.set(target.x, target.y, target.z)));
+    } else {
+      rebound(snap, clock, follow);
+    }
+    tension(weapon.userData.lines, nock);
+  }
+  function rebound(snap, clock, follow) {
+    // The slow heavy point keeps a little more of the impulse in the
+    // arrow. A fast light shaft leaves a livelier string. Its two
+    // transverse modes die away before the next attack.
+    const carry = snap.speed / 29;
+    const strength = 0.069 + 0.078 * follow;
+    const d = Math.exp(-22 * clock);
+    const phase = clock * (86 + 7 * carry);
+    const overshoot = strength * carry * d * Math.sin(phase);
+    nock.set(-0.079 * d * Math.cos(phase * 0.643), 0.147 * Math.exp(-18 * clock), cordMarker[2] + overshoot);
+  }
   function rig(upper, arms, p, studio) {
     const [main, off] = arms,
       weapon = main.weapon,
@@ -578,7 +659,7 @@ Art.longarms = (() => {
     if (archery) {
       off.lower.add(weapon);
       const f = new Form();
-      arrow(f, p);
+      Art.shaft(f, p.headType ?? 0, FrostFletching.shaft);
       shaft = mount(weapon, f);
       shaft.userData.nocked = true;
       pack = quiver(upper, p);
@@ -603,7 +684,11 @@ Art.longarms = (() => {
       const wind = act?.held ? ease(act.weight * 1.6) : 0;
       const drawing = act?.held ? 0.39 + 0.61 * wind : act?.drawing ? ease(act.drawing * 1.21) : 0;
       const recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;
-      const aim = Math.max(drawing, ease(recoil * 1.46)) * (1 - brace);
+      const snap = archery ? u.bowSnap : null;
+      const pull = snap ? releasePull(snap) : drawing;
+      const clock = snap ? freeTime(snap, pull) : 0;
+      const leave = snap ? 1 - ease(clock / 0.103) : 0;
+      const aim = (Math.max(drawing, ease(recoil * 1.46)) * (1 - leave) + pull * leave) * (1 - brace);
       const pace = run * (1 - aim);
       const bounce = step * (1 - aim) * 0.109;
       const sway = Math.sin(2.42 * t) * 0.012;
@@ -630,8 +715,8 @@ Art.longarms = (() => {
         const x = 0.558 - extension * 0.781 - 0.536 * brace,
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
         const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
-        const line = act?.nocked;
-        const align = line ? (act.held ? 1 : ease(drawing / 0.91)) : 0;
+        const line = snap?.line ?? act?.nocked;
+        const align = snap ? leave : line ? (act.held ? 1 : ease(drawing / 0.91)) : 0;
         ready.setFromEuler(
           euler.set(
             (0.164 * (1 - extension) - 0.062 * push) * (1 - align) + (line?.pitch ?? 0) * align,
@@ -639,14 +724,16 @@ Art.longarms = (() => {
             -0.365 + 0.291 * extension + brace * 0.923 + bounce,
           ),
         );
+        if (snap && leave) ready.premultiply(orient.setFromAxisAngle(up, line.yaw * leave));
         spot.set(x, y, z);
-        nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
+        nock.set(-0.079, 0.147, -0.369 - 0.465 * pull);
         if (align) {
           // Start from the same tip used by the physics sweep and solve
           // backwards to both hands, compensating for the current step.
           v.copy(nock);
           v.z += FrostFletching.shaft;
           v.applyQuaternion(ready).negate().sub(body.position);
+          v.x += line.x ?? 0;
           v.y += line.y;
           v.z += line.z;
           spot.lerp(v, align);
@@ -667,7 +754,15 @@ Art.longarms = (() => {
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
         const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);
-        resting.lerp(v, reachString);
+        // On release the fingers continue behind the nock while
+        // the shaft and string move forward together.
+        if (snap) {
+          const drop = ease(snap.age / 0.142);
+          v.z -= 0.185 * ease(snap.age / 0.059);
+          v.x -= 0.074 * ease(snap.age / 0.052);
+          v.y += 0.031 * Math.sin(pi * drop);
+          resting.lerp(v, 1 - drop);
+        } else resting.lerp(v, reachString);
         reach(main, upper, resting, pole.set(-0.793, -0.604 + 0.813 * reachString, -1.04));
         main.fist.quaternion.copy(hand).multiply(ready);
         if (reachString > 0.001) {
@@ -676,7 +771,7 @@ Art.longarms = (() => {
           v.copy(grip).sub(spot).applyQuaternion(inv.copy(ready).invert());
           nock.lerp(v, reachString);
         } else nock.set(0, 0, cordMarker[2]);
-        tension(weapon.userData.lines, nock);
+        if (!snap) tension(weapon.userData.lines, nock);
         shaft.position.copy(nock);
         shaft.scale.setScalar(reachString > 0.024 ? 1 : 0.0001);
         pack.rotation.z = 0.837 + bounce * 0.292;
@@ -929,5 +1024,5 @@ Art.longarms = (() => {
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, cut, grasp, constrain, stops, edgePoint, lead };
+  return { bow, staff, rig, carryString, cut, grasp, constrain, stops, edgePoint, lead };
 })();

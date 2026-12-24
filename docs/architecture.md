@@ -507,6 +507,12 @@ A shaft has a 1.21 m length, a leading point 0.088 m ahead of the projectile dat
 
 Each launch owns one row, shared by all its projectiles until the last is removed. Award the first valid incidence with `40 + round(60 cos² θ)` points. Fit a copied outfit on trial head changes. No exercise state is written into the equipped item.
 
+### Limb flex and release timing
+
+`FrostTiller` integrates short rotations over the unloaded centreline from grip to horn. Interpolate a pair of bracketing profiles to keep the two grip-to-tip cord segments at a combined 2.086 m. The bow mesh and normals are reconstructed from rest coordinates in section space. Read the recorded tip joint at bake time to recover the load on a seek. Rest arrays remain unmodified, including those shared between actors.
+
+Release snapshots keep yaw, origin, elevation, speed and charge at launch. For a basic arrow, age starts at the leftover fraction of the simulation step. Reconstruct the centre shaft’s tail in the current actor frame, then transform to the bow joint after foot placement. After separation, damp the hand, string and limb return. These transforms never mark a hit or change a roll. All five heads use `Art.shaft` in the nocked, flight and stopped coordinate frames. Split pieces meet 0.64 m from the groove.
+
 ### Joint response
 FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.
 

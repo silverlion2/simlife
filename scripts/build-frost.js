@@ -59,6 +59,7 @@ const files = [
     "model",
     "conditions",
     "fletching",
+    "tiller",
     "range",
     "edging",
     "traction",

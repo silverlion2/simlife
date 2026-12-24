@@ -472,6 +472,10 @@ F3 reports the struck material, incidence and arrow response. An after-action re
 
 Three moving guards cross at different ranges. Aim with the mouse at chest height and move to open a lane. A six-release course alternates near, middle, far, near, far, middle. A fan or a bank belongs to the original release. Only one hit per designated guard can score per mark. End after the sixth launch settles. Retain five independent personal bests for the current visit. Trial heads are free and temporary. The normal equipment, upgrades, campaign and expedition retain their own state.
 
+### Bow tension
+
+An archer can read the changing curvature of both limbs and the serving under draw. The release hand follows through, while the power stroke follows the central arrow across player movement. On separation, decay both the transverse and longitudinal motion. The fan keeps one bright guide trail with weaker traces on its wings so a flank view retains the hands and iron. Preserve the fletching, horn nock and socket from the quiver to the split or retained shaft.
+
 ### Directional joint reactions
 A strike sends a visible response through the near shoulder, elbow and hand. A shoulder charge or knockback into masonry does the same without dealing extra contact damage. Bare backing gives more than plated metal. Heavy foes recover more slowly. Constrained weapon grips, sighted arrows, raised guards, grounded staves and death poses keep their respective contacts. Wolves brace one leg and lower their ears. Spiders compress successive supports. An owl folds the near wing and its outer primaries trail the wrist.
 
