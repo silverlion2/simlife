@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--lining") ||
     duel ||
     process.argv.includes("--casting");
   const g = casting
@@ -210,6 +211,8 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
+    if (process.argv.includes("--lining"))
+      return await require("./lining").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--sole"))
       return await require("./outsole").lesson({ page, ready, enter, save, check, loc, errors });
     if (relay)

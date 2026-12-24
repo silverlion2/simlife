@@ -36,6 +36,7 @@ async function bake() {
       "three",
       "conditions",
       "traction",
+      "lining",
       "arsenal",
       "daylight",
       "art",

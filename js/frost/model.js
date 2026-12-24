@@ -239,6 +239,7 @@ const Frost = (() => {
     dealt: [0, 0, 0, 0],
     wounds: [0, 0, 0, 0],
     absorbed: 0,
+    cushioned: 0,
     taken: 0,
     healed: 0,
     peak: 0,
@@ -521,7 +522,7 @@ const Frost = (() => {
     /** @type {null|{mode:number,started:number,slow:boolean,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
-    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number}} */ h;
+    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number,padding:ReturnType<typeof arsenal.lining.state>|null}} */ h;
     /** @type {Position & {delay:number} | null} */ ember;
     nextThorn = 0;
     canShatter = false;
@@ -1029,6 +1030,7 @@ const Frost = (() => {
         x: 0,
         z: 0,
         angle: -0.48,
+        padding: null,
         hp: this.attributes.hp,
         mp: 100,
         pots: this.attributes.pots,
@@ -1899,7 +1901,7 @@ const Frost = (() => {
         return;
       }
       const guarded = manual === 1 && source !== "direct" && stats.block > 0 && this.random() < stats.block;
-      const n = Math.max(
+      const load = Math.max(
         1,
         Math.round(
           dmg *
@@ -1917,6 +1919,9 @@ const Frost = (() => {
         if (stats.blockHeal) this.heal(stats.hp * 0.05);
         this.emit("guarded", this.h);
       }
+      // Pad travel is paid on the steel contact. Only the remainder can
+      // consume a companion shield, an ancestral shell or a spell ward.
+      const n = arsenal.lining.engage(this, origin, source, manual, guarded, load);
       const shell = partners.absorb(this, n);
       const soul = heritage.absorb(this, n - shell);
       const frost = Math.min(n - shell - soul, this.art.barrier);
@@ -2182,6 +2187,7 @@ const Frost = (() => {
       this.combo -= dt;
       h.cd = h.cd.map((x) => Math.max(0, x - dt));
       impact.decay(h, dt);
+      if (h.padding) arsenal.lining.tick(h, dt);
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;

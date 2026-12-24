@@ -55,6 +55,7 @@ const FrostArmory = (() => {
       " · " +
       statText(item.slot, power(item)) +
       (m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重") +
+      (m.lining === undefined ? "" : " · " + A.lining.patterns[m.lining].name) +
       (m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "");
     return `<button type="button" data-act="${cmd}" class="unit-slot quality-${item.tier} ${current ? "chosen" : ""}" title="${title}" aria-label="${title}" aria-pressed="${current}">${icon(item, tide)}
@@ -233,6 +234,13 @@ const FrostArmory = (() => {
            ]
          : []),
        ["攻击间隔", sample.step.toFixed(3) + " 秒"],
+       ...(a.lining
+         ? [
+             ["胸甲护衬", A.lining.patterns[a.lining].name],
+             ["横扫 / 下劈 / 突刺", A.lining.patterns[a.lining].rates.join("% / ") + "%"],
+             ["满程回弹", A.lining.patterns[a.lining].seconds + " 秒"],
+           ]
+         : []),
        ...(a.sole
          ? [
              ["靴底", A.traction.plates[a.sole].name],
@@ -285,7 +293,76 @@ const FrostArmory = (() => {
        <small>按常态满血、连续三击和平均暴击估算，不含反击、战印、临时祝福与灼烧。表中为基础抗性，负值为弱点。格挡减免 61%，吸血每击不超过最大生命的 2.2%。</small>
      </details></div>`;
   }
-  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底"];
+  function padBench(g, state, stat, btn, pay, proposal) {
+    const L = A.lining,
+      id = stat.lining,
+      actual = L.worn(g);
+    const piece = g.s.equip[1],
+      fitted = piece.imprint?.lining !== undefined;
+    const need = !fitted && L.cost.some((n, i) => n > g.s.stock[i]);
+    const pattern = L.patterns[id];
+    const attack = state.pressTest ?? 0;
+    const [first, again] = L.proof(id, attack);
+    const cost = !g.town
+      ? "回到霜港后可加工"
+      : fitted
+        ? "支架已装 · 更换免费"
+        : (need ? "材料不足" : "首装") + "　" + pay(L.cost);
+    const caption = proposal ? "试装" : fitted ? "已装" : "原装";
+    const rows = L.patterns
+      .map((p, j) => {
+        const on = j === actual,
+          chosen = j === id;
+        const gauges = p.rates
+          .map(
+            (v, k) =>
+              `<span class="pad-rate${k === attack ? " current" : ""}" style="--rate:${v * 2}%">${v ? v + "%" : "—"}</span>`,
+          )
+          .join("");
+        return `<button class="weight-choice${chosen ? " selected" : ""}" data-act="${on ? "decline" : "lining:" + j}" aria-pressed="${chosen}" title="${p.note}" ${on && !proposal ? "disabled" : ""}>
+        <strong>${p.name}${on ? "<i>现</i>" : ""}</strong>${gauges}<span>${p.seconds ? p.seconds.toFixed(1) + " 秒" : "—"}</span></button>`;
+      })
+      .join("");
+    const buttons = L.moves
+      .map(
+        (name, k) =>
+          `<button data-act="padTest:${k}" title="试打两次${name}" aria-pressed="${k === attack}">${name}</button>`,
+      )
+      .join("");
+    const swap = proposal ? proposal.summary : fitted ? "选择一种护衬试装" : "仅本件胸甲享受免费换衬";
+    return `<section class="weight-bench pad-bench">
+      <div class="bench-bar">${recipeTabs(btn, 5)}<div class="weight-actions">${btn("fitFocus", state.focus ? "全身" : "特写")}</div></div>
+      <div class="balance-readout">${icon(piece, g.s.tide)}<div><b class="t${piece.tier}">${gearName(piece)}　·　${pattern.name}</b><small>${caption}　${pattern.note}</small></div></div>
+      <div class="weight-table" role="group" aria-label="胸甲护衬">
+        <div class="weight-label"><span>护衬</span><span>横扫</span><span>下劈</span><span>突刺</span><span>回弹</span></div>${rows}
+      </div>
+      <div class="sole-floor pad-demonstration" role="group" aria-label="试打两击"><b>试打</b>${buttons}<span aria-live="polite">损血 <strong>${first.left} → ${again.left}</strong>　卸力 ${Math.round(first.travel * 100)}%</span></div>
+      <div class="weight-result" aria-live="polite"><div>${cost}<small>${swap}</small></div>
+        <div class="weight-actions">${btn("decline", "取消", "", !proposal)}${btn("temper", fitted ? "确认换衬" : "确认安装", "primary", !g.town || !proposal || need)}</div>
+      </div>
+      <small class="weight-help"><strong>同处两击</strong>　每击 30 点，间隔 0.55 秒。减伤和卸力按正中首击估算，背袭和重击效果降低。</small>
+    </section>`;
+  }
+  function testPad(view, state) {
+    const id = view.inspection?.lining;
+    if (!id) return;
+    const pair = A.lining.proof(id, state.pressTest);
+    const duration = A.lining.patterns[id].seconds + A.lining.delay + 0.24;
+    view.inspection.replay(
+      (u) => ({
+        x: 0,
+        z: 0,
+        swing: 0,
+        walk: 0,
+        stun: 0,
+        dash: 0,
+        flash: 0,
+        padding: A.lining.sample(pair, u * duration - 0.13),
+      }),
+      duration,
+    );
+  }
+  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底", "护衬"];
   const recipeTabs = (btn, current) =>
     '<div class="tabs bench-tabs">' +
     recipes.map((s, i) => btn("recipe:" + i, s, active(i, current))).join("") +
@@ -545,6 +622,9 @@ const FrostArmory = (() => {
       worn[slot] = A.styled(active, skin, dye, polish);
     }
     if (tab === 0 && state.loom) return FrostLoom.menu(g, view, state, worn, { title, btn, detailTools });
+    const lining = tab === 3 && slot === 1 && state.recipe === 5;
+    const padPlan = lining && state.operation?.act === "lining" && A.quote(g, 1, "lining", state.operation.n);
+    if (padPlan) worn[1] = { ...worn[1], imprint: padPlan.next };
     const boot = tab === 3 && slot === 3 && state.recipe === 4;
     const solePlan = boot && state.operation?.act === "sole" && A.quote(g, 3, "sole", state.operation.n);
     if (solePlan) worn[3] = { ...worn[3], imprint: solePlan.next };
@@ -563,11 +643,13 @@ const FrostArmory = (() => {
           ? "试穿预览"
           : tab === 0 && state.style
             ? "造型预览"
-            : boot
-              ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
-              : weighing
-                ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
-                : A.names[slot][worn[slot].imprint?.skin || 0];
+            : lining
+              ? (padPlan ? "预览 · " : "护衬 · ") + A.lining.patterns[stat.lining].name
+              : boot
+                ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
+                : weighing
+                  ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
+                  : A.names[slot][worn[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
@@ -596,11 +678,13 @@ const FrostArmory = (() => {
           : tab === 2
             ? sheet(g, btn)
             : tab === 3
-              ? boot
-                ? bootBench(g, state, stat, btn, pay, solePlan)
-                : weighing
-                  ? counterweights(g, state, stat, btn, pay)
-                  : workbench(g, state, btn, pay)
+              ? lining
+                ? padBench(g, state, stat, btn, pay, padPlan)
+                : boot
+                  ? bootBench(g, state, stat, btn, pay, solePlan)
+                  : weighing
+                    ? counterweights(g, state, stat, btn, pay)
+                    : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
                 : wardrobe(g, state, worn, btn);
@@ -610,9 +694,10 @@ const FrostArmory = (() => {
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
       chip("普攻秒伤", skill.dps);
-    const focused = (tab === 0 || weighing || boot) && state.focus;
+    const focused = (tab === 0 || weighing || boot || lining) && state.focus;
     const angle =
       ((weighing && view.inspection?.weighing) ||
+        (lining && view.inspection?.lining != null) ||
         (boot && view.inspection?.boot && view.inspection.underside === state.underside)) &&
       view.inspection.focused === focused
         ? view.inspection.angle()
@@ -638,6 +723,7 @@ const FrostArmory = (() => {
     if (view.inspection) {
       view.inspection.weighing = weighing;
       view.inspection.boot = boot;
+      view.inspection.lining = lining ? stat.lining : null;
       view.inspection.underside = state.underside;
       view.inspection.focused = focused;
       view.inspection.trial = {
@@ -751,6 +837,7 @@ const FrostArmory = (() => {
             ]
           : []),
         ["护盾吸收", log.absorbed],
+        ...(log.cushioned ? [["护衬缓冲", log.cushioned]] : []),
         ["实际恢复", log.healed],
         ["武技 / 架反", g.art.strikes + " / " + g.art.parried],
       ]
@@ -760,5 +847,5 @@ const FrostArmory = (() => {
       ${FrostReliquary.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　秒伤按整场时间与实际扣血计算，最高一击包含溢出伤害。${log.stray ? "敌军误伤单独统计。" : ""}</small></details>`;
   }
-  return { panel, icon, cut, state, info, recap, treadInfo };
+  return { panel, icon, cut, testPad, state, info, recap, treadInfo };
 })();

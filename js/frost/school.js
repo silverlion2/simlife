@@ -411,7 +411,7 @@ const FrostSchool = (() => {
     let first = garment
       ? name + " · " + garment
       : "第 " + (r.selected + 1) + " 击 · " + name + " · " + a.result;
-    let second = advice(a);
+    let second = a.padding ? FrostLining.label(a.padding) : advice(a);
     if (a.edge) {
       const rim = a.edge.rim ? "盾缘" : "盾面";
       const vertical = Math.round(a.edge.y * 100);
@@ -430,6 +430,7 @@ const FrostSchool = (() => {
       a.loss +
       cost +
       (garment ? " · " + garment : "") +
+      (a.padding ? " · " + FrostLining.label(a.padding) : "") +
       (a.edge
         ? " · " +
           (a.edge.x < 0 ? "握点左" : "握点右") +
@@ -697,6 +698,7 @@ const FrostSchool = (() => {
     } else if (g.kinetics.clashes + g.kinetics.walls) {
       pairs.push(["撞人 / 撞墙", g.kinetics.clashes + " / " + g.kinetics.walls]);
     }
+    if (g.tally.cushioned) pairs.push(["护衬缓冲", g.tally.cushioned]);
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");

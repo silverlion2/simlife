@@ -2123,7 +2123,11 @@
       case "outfit":
         if (screen !== "bag" || !s.equip[n]) return;
         wardrobe.slot = n;
-        if ((n !== 0 && wardrobe.recipe === 3) || (n !== 3 && wardrobe.recipe === 4)) {
+        if (
+          (n !== 0 && wardrobe.recipe === 3) ||
+          (n !== 3 && wardrobe.recipe === 4) ||
+          (n !== 1 && wardrobe.recipe === 5)
+        ) {
           wardrobe.recipe = 0;
           wardrobe.focus = false;
         }
@@ -2172,6 +2176,12 @@
         wardrobe.style = null;
         break;
       }
+      case "padTest":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 5 || !A.lining.moves[n]) return;
+        wardrobe.pressTest = n;
+        display();
+        FrostArmory.testPad(view, wardrobe);
+        return;
       case "testSole": {
         if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 4 || !s.sound) return;
         const id = wardrobe.operation?.act === "sole" ? wardrobe.operation.n : A.traction.worn(game);
@@ -2206,14 +2216,15 @@
         wardrobe.floor = n;
         break;
       case "recipe":
-        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 4) return;
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 5) return;
+        if (n === 5) wardrobe.slot = 1;
         if (n === 3) wardrobe.slot = 0;
         if (n === 4) {
           wardrobe.slot = 3;
           wardrobe.underside = false;
           wardrobe.floor = A.traction.group(A.traction.paving(game, game.h.x, game.h.z));
         }
-        wardrobe.focus = n === 3 || n === 4;
+        wardrobe.focus = n >= 3;
         wardrobe.recipe = n;
         wardrobe.operation = null;
         break;
@@ -2231,6 +2242,7 @@
         say("锻造完成　·　" + gearName(s.bag[selected]));
         chime();
         break;
+      case "lining":
       case "sole":
       case "weight":
       case "bore":
@@ -2238,7 +2250,13 @@
       case "removeStone":
       case "letter":
       case "refine": {
-        if (screen !== "bag" || tab !== 3 || (!game.town && cmd !== "weight" && cmd !== "sole")) return;
+        if (
+          screen !== "bag" ||
+          tab !== 3 ||
+          (!game.town && cmd !== "weight" && cmd !== "sole" && cmd !== "lining")
+        )
+          return;
+        if ((cmd === "lining") !== (wardrobe.recipe === 5)) return;
         if ((cmd === "sole") !== (wardrobe.recipe === 4)) return;
         if ((cmd === "weight") !== (wardrobe.recipe === 3)) return;
         const index = cmd === "bore" ? 0 : n;
@@ -2656,6 +2674,7 @@
       "refine",
       "weight",
       "sole",
+      "lining",
       "recipe",
       "bore",
     ].includes(cmd)

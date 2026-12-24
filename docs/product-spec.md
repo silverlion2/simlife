@@ -542,3 +542,7 @@ Offer a six-strike PC drill beside open guard practice for shield-bearing builds
 ### Reading a blow past the shield
 
 A sword, a resting board and the knight's body have separate jobs. If a travelling edge bypasses the guard and a wound is resolved, place the impact on a worn surface of the moving character. Keep the opposing grip and blade continuous as they arrive at that point and recoil. A successful guard or clash still lands on the actual guarding implement. This refinement must have no effect on combat odds, hero statistics or drops.
+
+### Directional cuirass linings
+
+Players can pay for a mount on each cuirass at the harbour smith. Interchangeable rib straps, a load-bearing collar, a lamellar insert and a spring frame offer different trade-offs between sweeping cuts, descending blows, thrusts, impulse and recovery. The original lining remains an option. All three cuirasses show these fittings in the workshop and in battle. Workshop estimates use two consecutive impacts at one location, with a 0.55 second interval and 30 damage per strike. The result of a real encounter depends on angle, weight and prior compression. Inspect a wound, the support under load and its prevention in the yard or compare the lining and total prevention by run in the combat journal.

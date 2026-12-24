@@ -388,6 +388,7 @@ const FrostKits = (() => {
       A.names[item.slot][q.skin],
       A.dyes[q.dye][0],
       A.surface(item.slot)[q.polish][0],
+      q.lining === undefined ? "" : "护衬 " + A.lining.patterns[q.lining].name,
       q.sole === undefined ? "" : "靴底 " + A.traction.plates[q.sole].name,
       q.weight === undefined ? "" : "配重 " + A.stations[q.weight],
       item.locked ? "锁定" : "",

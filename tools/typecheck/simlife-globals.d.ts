@@ -43,6 +43,7 @@ declare var FrostHollows: typeof import("../../js/frost/hollows");
 declare var FrostDelve: typeof import("../../js/frost/delve");
 declare var FrostPhysics: typeof import("../../js/frost/physics");
 declare var FrostFabric: typeof import("../../js/frost/fabric");
+declare var FrostLining: typeof import("../../js/frost/lining");
 declare var FrostTraction: typeof import("../../js/frost/traction");
 declare var FrostFootwork: typeof import("../../js/frost/footwork");
 declare var FrostFoley: typeof import("../../js/frost/foley");

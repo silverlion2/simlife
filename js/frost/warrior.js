@@ -1995,6 +1995,7 @@ Art.warrior = (() => {
     const model = new T.Group(),
       tray = new T.Group(),
       f = new Form();
+    let compress = null;
     let tilt = 0,
       twist = 0;
     switch (i) {
@@ -2008,7 +2009,7 @@ Art.warrior = (() => {
         break;
       case 1: {
         const coat = breastplate(p, true);
-        A.chest(coat, p);
+        compress = A.chest(coat, p);
         model.add(coat);
         break;
       }
@@ -2068,7 +2069,15 @@ Art.warrior = (() => {
     bounds.getCenter(model.position).negate();
     tray.scale.setScalar(scale);
     tray.position.y = 1.392;
-    if (i !== 8) Art.articulate(actor, true)();
+    if (i !== 8) {
+      const bake = Art.articulate(actor, true);
+      bake();
+      if (compress)
+        actor.userData.pose = (unit) => {
+          compress(unit.padding);
+          bake();
+        };
+    }
     return actor;
   }
   return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null, variant = {}) {

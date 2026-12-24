@@ -1651,3 +1651,42 @@
   .boot-bench .weight-label { font-size:12px; }
   #content .boot-bench .weight-help { margin-top: 4px; }
 }
+
+/* Full-travel reduction, then the same section under a second impact. */
+.pad-bench { --gauge: 1.3fr 1fr 1fr 1fr 1.08fr; }
+@media (max-height:840px) {
+  #content .armory:has(.pad-bench) .quick-stats { display:none; }
+}
+@media (max-width:1020px) {
+  #content .pad-bench .sole-floor button {padding-inline:5px}
+  #content .pad-bench .weight-help {font-size:12px}
+}
+.pad-bench .balance-readout {justify-content:flex-start}
+.pad-bench .pad-rate {
+  margin-inline: 4px;
+  padding-block: 2px;
+  background: linear-gradient(90deg,#517f7944 var(--rate),transparent var(--rate));
+}
+.pad-bench .pad-rate.current {
+  color: #adf3dd;
+  background: linear-gradient(90deg,#4ea79972 var(--rate),#28515338 var(--rate));
+}
+.pad-demonstration {
+  border-block: 1px solid #92764d50;
+  padding-block: 7px;
+  font-size: 14px;
+  color: #d8b979;
+}
+.pad-demonstration span { margin-left:auto; color:#bdd5db; }
+.pad-demonstration strong {color:#ffda9e}
+#content .pad-bench .weight-choice {padding-block:5px}
+#content .pad-bench .weight-help {white-space:normal}
+@media(max-width:1120px),(max-height:710px) {
+  #content .pad-bench .weight-choice {padding-block:2px}
+  .pad-bench .balance-readout {padding:4px 6px; margin:4px 0}
+  .pad-bench .weight-label {font-size:12px}
+  .pad-bench .weight-result {padding:4px 0}
+  .pad-bench .pad-rate {padding:0}
+  .pad-demonstration {padding-block:4px;font-size:13px}
+  #content .pad-bench .weight-help {margin-top:4px}
+}

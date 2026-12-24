@@ -28,6 +28,7 @@ const FrostRelay = (() => {
     g.practice.relay.pending = {
       taken: t.taken,
       absorbed: t.absorbed,
+      padding: g.h.padding?.last,
       blocked: t.blocked,
       binds: t.binds,
       parries: g.parries,
@@ -87,6 +88,7 @@ const FrostRelay = (() => {
       drift: hit?.endure ? g.practice.displacement : null,
       loss: g.tally.taken - before.taken,
       ward: g.tally.absorbed - before.absorbed,
+      padding: g.h.padding?.last !== before.padding ? g.h.padding?.last : undefined,
       at: g.time,
     });
     if (!active(g)) {

@@ -1898,6 +1898,18 @@ const FrostView = (() => {
       if (type === "contact" && p.broken) {
         this.text.push({ x: p.x, z: p.z, t: 0, side: 0, s: "破防", c: "#ffb04e", title: true });
       }
+      if (type === "padding" && this.pc?.numbers !== 2 && p.saved > 0) {
+        this.text.push({
+          x: h.x,
+          z: h.z,
+          t: 0,
+          crit: false,
+          side: 54,
+          echo: true,
+          s: FrostLining.zones[p.zone] + " 缓冲 " + p.saved,
+          c: "#a7e6d9",
+        });
+      }
       if (type === "hit" || type === "hurt") {
         const density = this.pc?.numbers;
         if (

@@ -166,6 +166,7 @@ const FrostBattles = (() => {
       ["格挡 / 架反", pair(r.blocked, r.parries)],
       ["交锋 / 追斩", pair(r.binds, r.returns)],
       ["护盾吸收", number(r.absorbed)],
+      ...(r.padding ? [["护衬缓冲", number(r.padding[1])]] : []),
       ["实际恢复", number(r.healed)],
       ...(r.bankShots ? [["反弹 / 命中", pair(r.bankShots, r.bankHits)]] : []),
       ...(r.cargo ? [["货堆 / 封蜡", pair(r.cargo, r.sealed)]] : []),
@@ -184,7 +185,7 @@ const FrostBattles = (() => {
   function piece(suit, slot, label) {
     const [, skin, dye, polish, plus, score, family, word, holes, filled] = suit.suit[slot];
     const ink = dye ? A.dyes[dye][0] : suit.crest ? "潮汐纹饰" : A.dyes[0][0];
-    return `<div class="jr-piece">${icon(suit, slot)}<div><small>${label}　·　${A.slots[slot]}${slot ? "" : " · " + band(suit)}</small>
+    return `<div class="jr-piece">${icon(suit, slot)}<div><small>${label}　·　${A.slots[slot]}${slot === 1 && suit.padding ? " · " + A.lining.patterns[suit.padding[0]].name : slot ? "" : " · " + band(suit)}</small>
  <strong>${A.names[slot][skin]}${plus ? " ＋" + plus : ""}</strong>　${A.statText(slot, score)}
  <small>${ink} · ${A.surface(slot)[polish][0]}　${filled} / ${holes} 孔</small>
  <small>${family ? A.sets[family].name : "散件"}　${word ? "「" + A.words[word - 1].name + "」" : "无铭文"}</small></div></div>`;
@@ -194,6 +195,7 @@ const FrostBattles = (() => {
     const other = b ?? {
       suit: J.equipment(g.s.equip),
       band: g.s.equip[0].imprint?.weight ?? 5,
+      padding: a.lining ? [a.lining, 0] : undefined,
       crest: g.s.tide.crest ? 1 + g.s.tide.style : 0,
       life: a.hp,
       attack: Math.round(a.attack),
@@ -204,6 +206,7 @@ const FrostBattles = (() => {
       .map((entry, i) => {
         const diff =
           (!i && r.band !== other.band) ||
+          (i === 1 && r.padding?.[0] !== other.padding?.[0]) ||
           entry.some((v, k) => v !== other.suit[i][k]) ||
           (!entry[2] && r.crest !== other.crest);
         return btn(

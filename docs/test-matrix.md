@@ -496,3 +496,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 ### Body contact and garment labels
 
 `threat.test.js` compares the same descent at 12, 30 and 120 Hz at four lateral offsets. The worn-surface check in `npm run test:frost:rigs` covers 554 wounds including 50 shield passes, 8,085 sampled poses, seven hand configurations, three sets of armour, and the three ordinary and giant weapon families. Require continuity, a grip on the actual impact, disjoint held and worn receivers, current outfit names and multiple materials in the recorded frames. `npm run test:frost:relay` also reads a wounded receipt and jumps to a named item in F3.
+
+### Cuirass liner and impact tests
+
+- `tests/frost/lining.test.js` covers ownership, saves and validation, quotes, refitting, loadouts, two strikes, opposite flanks, grazing and boss contact, incoming impulse, wards, passive and active guards, magic, old battle receipts and six visitors at 20, 60 and 120 Hz.
+- `npm run test:frost:lining` uses the shipping PC page. Preview across four fits, apply, compare the price after accounting for actual parallel expedition deliveries, reload, play the mixed drill and read the review. Check the controls at 1366 × 768 and 960 × 600.
+- The WebGL rig test follows each of five support joints on all twelve fitted cuirasses in the workshop and on the active character. Check that compressed positions move actual surface geometry, release returns to rest and positions and normals remain finite.

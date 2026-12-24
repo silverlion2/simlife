@@ -366,6 +366,7 @@ const FrostRewind = (() => {
       material: q?.material ?? hit.material,
       garment: q?.garment,
       coating: q?.coating,
+      padding: hit.incoming?.padding ? FrostLining.label(hit.incoming.padding) : "",
       x: q?.x ?? hit.x,
       y: q?.y ?? 1.25,
       z: q?.z ?? hit.z,

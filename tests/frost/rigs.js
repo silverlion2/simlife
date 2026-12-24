@@ -5664,6 +5664,81 @@ async function render() {
   }
   testLords();
 
+  function testPadding() {
+    let fits = 0,
+      checks = 0,
+      animated = 0,
+      largest = 0;
+    for (let skin = 0; skin < 3; skin++) {
+      const shapes = new Set();
+      for (let id = 1; id < 5; id++) {
+        const s = Frost.initial(452);
+        s.equip[1] = FrostArsenal.styled(s.equip[1], skin, 1 + id, 2);
+        Object.assign(s.equip[1].imprint, { lining: id, forged: true });
+        for (const focus of [true, false]) {
+          const model = Art.warrior(-1, -1, s.equip, focus, s.tide, focus ? { part: 1 } : {});
+          const { hitSurface, pose } = model.userData;
+          const joints = [];
+          model.traverse((o) => {
+            if (Number.isInteger(o.userData.pad)) joints[o.userData.pad] = o;
+          });
+          ensure(
+            joints.filter(Boolean).length === 5,
+            "missing independent cuirass joint " + [skin, id, focus],
+          );
+          const point = hitSurface.geom.attributes.position;
+          if (focus) shapes.add(point.count);
+          const seen = new Set(hitSurface.parts.map((p) => p.joint.userData.pad));
+          for (let k = 0; k < 5; k++) ensure(seen.has(k), "missing harness surface " + [skin, id, focus, k]);
+          const sample = (padding, zone) => {
+            pose({ ...unit, padding }, 0.43);
+            for (const j of joints) {
+              const gap = j.position.length();
+              largest = Math.max(gap, largest);
+              ensure(gap < 0.052, "lining detached from breastplate");
+              if (j.userData.pad === zone) ensure(gap > 0.009, "stuck lamella " + [skin, id, zone]);
+              if (zone < 0) ensure(!gap, "lining failed to return to rest");
+            }
+            checks++;
+          };
+          sample(null, -1);
+          const rest = point.array.slice();
+          for (let k = 0; k < 5; k++) {
+            const attack = k === 3 ? 1 : k < 2 ? 0 : 2;
+            const hit = FrostLining.load(id, attack, k, 1, 1, 0, 30);
+            const pad = FrostLining.state();
+            pad.last = hit;
+            pad.stroke[k] = hit.press;
+            sample(pad, k);
+            const touched = hitSurface.parts
+              .filter((p) => p.joint.userData.pad === k)
+              .some((part) => {
+                for (let j = part.offset; j < part.offset + part.p.length; j++)
+                  if (Math.abs(point.array[j] - rest[j]) > 0.002) return true;
+                return false;
+              });
+            ensure(touched, "compressed joint didn't move contact geometry");
+            animated++;
+            FrostLining.tick({ padding: pad }, 0.038);
+            sample(pad, k);
+            sample(null, -1);
+          }
+          for (const a of [point.array, hitSurface.geom.attributes.normal.array])
+            ensure(a.every(Number.isFinite), "invalid padding mesh");
+          if (focus)
+            ensure(
+              point.array.every((v, j) => Math.abs(v - rest[j]) < 1e-6),
+              "bench pose leaked",
+            );
+          Art.release(model);
+          fits++;
+        }
+      }
+      ensure(shapes.size === 4, "different harnesses used the same relief " + [skin, ...shapes]);
+    }
+    totals.padding = { fits, checks, animated, largest };
+  }
+  testPadding();
   function testBoots() {
     let models = 0,
       frames = 0,

@@ -192,6 +192,10 @@ const FrostJournal = (() => {
       wounds: t.wounds.map(positive),
       frames: b.frames.map((row) => row.slice()),
     };
+    // Body fittings cannot be exchanged outside town. Keep the two
+    // extra numbers together so older receipts remain byte-for-byte valid.
+    const id = gear.lining.worn(g);
+    if (id) Object.assign(r, { padding: [id, positive(t.cushioned)] });
     for (const name of counters) r[name] = positive(t[name]);
     return r;
   }
@@ -208,7 +212,9 @@ const FrostJournal = (() => {
     if (
       !r ||
       typeof r !== "object" ||
-      Object.keys(r).length !== names.length + 4 ||
+      Object.keys(r).length !== names.length + (r.padding === undefined ? 4 : 5) ||
+      (r.padding !== undefined &&
+        (!size(r.padding, 2) || !gear.lining.valid(r.padding[0]) || !r.padding[0] || !num(r.padding[1]))) ||
       !names.every((k) => num(r[k], bound[k]))
     )
       return false;

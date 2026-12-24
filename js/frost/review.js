@@ -45,6 +45,7 @@ const FrostReview = (() => {
       hit.pommel ? "杆尾" : "",
       hit.garment || bit,
       hit.coating || names[hit.material],
+      hit.padding,
       wear,
       point,
     ]

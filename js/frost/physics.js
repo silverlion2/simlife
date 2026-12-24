@@ -317,6 +317,12 @@ const FrostPhysics = (() => {
       q.speed *= [1.109, 1.458, 1.02][attack] * (strike.load ?? 1);
       q.vertical = [-0.347, -1.588, 0.143][attack];
       q.push = attack === 0 ? strike.angle + 1.068 : strike.angle;
+      // Deform the lining before transmitting momentum to joints and feet.
+      // The contact, incoming weapon speed and direction stay unchanged.
+      if (strike.padding) {
+        q.speed *= 1 - strike.padding.travel;
+        q.vertical *= 1 - strike.padding.travel;
+      }
     }
     p.point = q;
     p.material = q.material;
@@ -329,7 +335,10 @@ const FrostPhysics = (() => {
         const load = strike?.load ?? 1;
         const braced =
           !p.throughGuard && (g.art?.guard > 0 || (load > 1 && g.art?.recoil > 0 && g.art.block?.boss));
-        const drive = clamp(0.671 + q.speed + 0.018 * p.n, 0.69, 2.75 * load) * (braced ? 0.313 : 1);
+        const remaining = 1 - (strike?.padding?.travel || 0);
+        const drive =
+          clamp(0.671 * remaining + q.speed + 0.018 * p.n, 0.69 * remaining, 2.75 * load * remaining) *
+          (braced ? 0.313 : 1);
         e.knockX = sin(q.push) * drive;
         e.knockZ = cos(q.push) * drive;
       }

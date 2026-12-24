@@ -47,6 +47,7 @@ Art.attire = (() => {
         school: g.soul ? FrostHeritage.bySlot[i].school : 0,
         soulTint: g.soul ? FrostHeritage.colors[FrostHeritage.bySlot[i].school] : 0,
         skin,
+        lining: i === 1 ? m?.lining : undefined,
         sole: i === 3 ? m?.sole : undefined,
         balance: i === 0 ? A.balance(skin, m?.weight) : null,
         dye,
@@ -717,6 +718,238 @@ Art.attire = (() => {
     }
     if (p.runes.length) socketMarks(f, p, -0.081, 0.119, 0.227, false);
   }
+  // Spring leaves, nested plates and straps are attached to the same
+  // five load paths that receive a player's hit. Each has its own joint.
+  // Never bake the preview compression into either the item or the save.
+  function padding(root, p) {
+    const id = p.lining;
+    if (!id) return null;
+    const { edge, panel, steel } = p;
+    const copper = alloy(0xb76233),
+      iron = alloy(0x424c5c);
+    const dark = Art.hide(0x38201a),
+      tan = Art.hide(0x95502d);
+    const plates = Array.from({ length: 5 }, () => new Form());
+    const [, , front, yoke, back] = plates;
+    const laminate = id === 1,
+      collar = id === 2,
+      scales = id === 3,
+      spring = id === 4;
+    const trim = spring ? copper : edge;
+    const rivet = (f, x, y, z, r = 0.012) => {
+      f.orb(iron, x, y, z, r * 2.6, r * 2.6, r * 1.6);
+      f.orb(trim, x, y, z + 0.006, r * 1.85, r * 1.85, r * 1.56);
+    };
+    // Rolled, leather-padded gorget. Its wide lower rim spreads a
+    // vertical blow out to both shoulders without surrounding the head.
+    const lift = collar ? 0.046 : 0;
+    yoke.turn(
+      collar ? steel : dark,
+      0,
+      1.695,
+      0,
+      [
+        [0, 0.34],
+        [0.042, 0.386],
+        [0.098 + lift, 0.312],
+        [0.122 + lift, 0.247],
+      ],
+      0.832,
+      24,
+    );
+    for (const [h, r] of [
+      [0.033, 0.389],
+      [0.093 + lift, 0.322],
+    ]) {
+      yoke.turn(
+        trim,
+        0,
+        1.695 + h,
+        0,
+        [
+          [0, r],
+          [0.013, r - 0.004],
+        ],
+        0.838,
+        24,
+      );
+    }
+    if (collar) {
+      yoke.turn(
+        iron,
+        0,
+        1.789,
+        0,
+        [
+          [0, 0.365],
+          [0.028, 0.354],
+          [0.033, 0.35],
+        ],
+        0.834,
+        24,
+      );
+      for (let j = -4; j <= 4; j++) {
+        const a = j * 0.262;
+        rivet(yoke, 0.362 * Math.sin(a), 1.802, 0.298 * Math.cos(a), 0.014);
+      }
+    }
+    // Twin retaining belts and the hinge on the back of the corslet.
+    for (const d of both) {
+      const flank = plates[d === 1 ? 0 : 1];
+      const n = laminate ? 4 : 2;
+      for (let i = 0; i < n; i++) {
+        const y = 1.172 + i * (laminate ? 0.087 : 0.227);
+        const x = d * (0.322 + (i / (n - 1)) * 0.01);
+        const points = [
+          [0.091 * d, y + 0.049, 0.291],
+          [0.226 * d, y + 0.003, 0.23],
+          [x * 0.961, y - 0.016, 0.135],
+          [x * 1.017, y - 0.027, 0.064],
+          [x * 1.023, y - 0.035, -0.056],
+          [x * 0.873, y - 0.031, -0.157],
+          [x * 0.633, y - 0.019, -0.208],
+          [d * 0.032, y + 0.052, -0.263],
+        ];
+        // Sweep a flat strip, including edges and the leather return.
+        // A square beam twists as it bends round the ribs. Here both
+        // long edges retain the chosen spacing on the curved part.
+        const inner = laminate && i % 2 === 1;
+        const w = laminate ? 0.076 : 0.044;
+        const welt = inner ? edge : iron;
+        const outer = inner ? steel : laminate ? tan : dark;
+        const row = (h, depth) =>
+          points.map(([x, y, z]) => [x * (1 + depth), y + h * w * 0.5, z * (1 + depth)]);
+        const high = row(1, 0.042),
+          low = row(-1, 0.042),
+          under = row(-1, -0.06),
+          over = row(1, -0.06);
+        const strip = (paint, a, b) => {
+          for (let j = 0; j < a.length - 1; j++) {
+            const corners = [a[j], a[j + 1], b[j + 1], b[j]];
+            flank.face(paint, d === 1 ? corners : corners.reverse());
+          }
+        };
+        strip(outer, low, high);
+        strip(dark, over, under);
+        strip(welt, high, over);
+        strip(welt, under, low);
+        for (const rail of [high, low])
+          flank.sweep(
+            welt,
+            rail.map((pt) => [...pt, 0.006]),
+            6,
+          );
+        if (laminate) {
+          const [a, b] = points;
+          for (let j = 1; j < 4; j++) {
+            const u = j / 4;
+            const x = a[0] * (1 - u) + b[0] * u,
+              y = a[1] * (1 - u) + b[1] * u,
+              z = a[2] * (1 - u) + b[2] * u;
+            if (j === 3) rivet(flank, x * 1.057, y, z * 1.063);
+            else flank.orb(iron, x * 1.051, y, z * 1.055, 0.012, 0.012, 0.008);
+          }
+        }
+      }
+      back.beam(iron, [0.134 * d, 1.639, -0.286], [0.033 * d, 1.217, -0.287], 0.044, 0.034);
+      front.beam(edge, [d * 0.098, 1.196, 0.299], [d * 0.135, 1.412, 0.31], 0.022, 0.031);
+      front.beam(dark, [d * 0.088, 1.15, 0.298], [d * 0.121, 1.429, 0.307], 0.044, 0.033);
+      if (collar) {
+        for (let k = 0; k < 3; k++) {
+          const x = 0.126 + k * 0.078;
+          leaf(
+            yoke,
+            edge,
+            steel,
+            [x * d, 1.771, 0.334 - x * 0.42],
+            [d * (x + 0.073), 1.615 + k * 0.035, 0.327 - x * 0.435],
+            0.041,
+            iron,
+          );
+        }
+      }
+      if (spring) {
+        for (let j = 0; j < 3; j++) {
+          const z = 0.293 + 0.017 * j;
+          front.sweep(
+            j === 0 ? iron : copper,
+            [
+              [d * 0.262, 1.524, 0.228, 0.018],
+              [d * 0.217, 1.426, z - 0.031, 0.015],
+              [d * (0.198 - j * 0.026), 1.314, z, 0.014],
+              [d * (0.129 - j * 0.019), 1.222, z, 0.012],
+              [d * 0.042, 1.166, 0.299, 0.01],
+            ],
+            6,
+          );
+        }
+        for (let j = 0; j < 3; j++) {
+          const top = 1.467 - j * 0.094;
+          flank.sweep(
+            copper,
+            [
+              [d * 0.198, top, 0.243, 0.013],
+              [d * 0.296, top - 0.048, 0.18, 0.015],
+              [d * 0.354, top - 0.109, 0.07, 0.011],
+            ],
+            6,
+          );
+        }
+        rivet(front, 0.25 * d, 1.511, 0.254, 0.023);
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      back.box(k % 2 ? copper : iron, 0, 1.218 + k * 0.103, -0.291, 0.095, 0.09, 0.045);
+      back.rod(edge, 0, 1.254 + k * 0.103, -0.312, 0.022, 0.135, 0.022, 0, 0, pi / 2);
+    }
+    if (scales) {
+      for (let j = 0; j < 4; j++) {
+        const y = 1.304 - j * 0.067;
+        for (let k = -2; k <= 2; k++) {
+          const x = k * 0.068,
+            dz = 0.358 - 0.011 * k * k - 0.007 * j;
+          const a = [x, y + 0.088 + 0.006 * k * k, dz - 0.022],
+            b = [x, y - 0.033 + 0.006 * k * k, dz + 0.026];
+          leaf(front, steel, (j + k) % 2 ? iron : bright, a, b, 0.05, edge, 0.43);
+          front.sweep(
+            trim,
+            [
+              [x - 0.05, y + 0.035 + 0.006 * k * k, dz, 0.004],
+              [...b, 0.006],
+              [x + 0.05, y + 0.035 + 0.006 * k * k, dz, 0.004],
+            ],
+            4,
+          );
+        }
+      }
+    } else {
+      for (let j = 0; j < 2; j++) {
+        const y = 1.211 + j * 0.172;
+        front.box(iron, 0, y, 0.308, 0.241, 0.054, 0.039);
+        front.box(laminate ? tan : spring ? copper : panel, 0, y, 0.33, 0.197, 0.036, 0.009);
+        for (const d of both) rivet(front, d * 0.089, y, 0.34);
+      }
+      brooch(front, trim, p.gem, 0, 1.294, 0.332, 0.06);
+    }
+    const joints = plates.map((form, i) => {
+      const part = mount(root, form);
+      part.userData.pad = i;
+      return part;
+    });
+    return (pad) => {
+      const flex = FrostLining.flex;
+      const left = flex(pad, 0),
+        right = flex(pad, 1),
+        chest = flex(pad, 2),
+        top = flex(pad, 3),
+        spine = flex(pad, 4);
+      joints[0].position.x = -0.027 * left;
+      joints[1].position.x = 0.027 * right;
+      joints[2].position.z = -(spring ? 0.043 : 0.031) * chest - (left + right) * 0.004;
+      joints[3].position.y = -(collar ? 0.049 : 0.027) * top;
+      joints[4].position.z = 0.024 * spine;
+    };
+  }
   function chest(root, p) {
     const { edge, steel, skin, cloth, panel, gem } = p;
     const f = new Form();
@@ -817,6 +1050,7 @@ Art.attire = (() => {
     socketMarks(f, p, -0.078, 1.244, 0.294, false);
     if (p.honor) Art.insignia.coat(f, p);
     mount(root, f);
+    return padding(root, p);
   }
   function shoulders(f, p, d) {
     seal(f, p, d * 0.171, 0.019, p.honor ? 0.308 : 0.267, 0.077, 0.173);
@@ -1477,7 +1711,7 @@ Art.attire = (() => {
     } else leaf(f, steel, edge, [0, -0.396, 0.1], [0, 0.016, 0.218], 0.053, edge, 0.704);
   }
   function dress(parts, torso, arms, legs) {
-    chest(torso, parts[1]);
+    const compress = chest(torso, parts[1]);
     belt(torso, parts[7]);
     const pendantObject = pendant(torso, parts[10]);
     for (let j = 0; j < 2; j++) {
@@ -1504,6 +1738,7 @@ Art.attire = (() => {
       mount(legs[j].shin, boot);
     }
     return (unit, t) => {
+      compress?.(unit.padding);
       pendantObject.position.z =
         unit.swing > 0 ? 0.014 * Math.sin((pi * unit.swing) / 0.32) : 0.004 * Math.sin(t * 2.3);
       pendantObject.rotation.y = 0.049 * Math.sin(t * 4.2);
