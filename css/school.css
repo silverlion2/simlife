@@ -760,3 +760,75 @@
   #drillScore[data-passes] { top: 130px; font-size: 12px; line-height: 1.38; }
   #drillScore[data-passes] dl { margin: 4px 0; padding-block: 4px; }
 }
+
+/* Keep all six marks in a single glance above the borrowed quiver. */
+#drillScore[data-archery] {
+  width: 252px;
+  top: clamp(130px, 19vh, 208px);
+  background: linear-gradient(100deg, #111a23f5, #101722e8 75%, #10151bb8);
+  border-image: linear-gradient(#b58a4b, #ffe5ab, #c89b4d) 1;
+}
+#drillScore[data-archery] dl {
+  margin-block: 7px;
+}
+#archeryMode ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+}
+#archeryMode li {
+  font: bold 13px/26px var(--sans);
+  text-align: center;
+  color: #9099a6;
+  border: 1px solid #94a7b03a;
+  background: #08101a7d;
+}
+#archeryMode [data-score="now"] {
+  border-color: #f1bd63;
+  color: #ffe7a1;
+  background: #82562779;
+}
+#archeryMode [data-score="hit"],#archeryMode [data-score="flight"] {
+  color: #c3fff3;
+  border-color: #618278;
+}
+#archeryMode [data-score="full"] {
+  background: #164541;
+  border-color: #67c6aa;
+  color: #ceffde;
+}
+#archeryMode [data-score="miss"] { color: #f09b83; }
+#archeryMode .archery-toggles,#archeryMode .archery-fit {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1.15fr 1fr;
+}
+#archeryMode .archery-fit {
+  grid-template-columns: 31px 1fr 31px;
+  align-items: center;
+  text-align: center;
+  margin: 6px 0 3px;
+  background: #11172399;
+}
+#archeryMode button {
+  float: none;
+  padding: 4px;
+  border: 1px solid #cbac7763;
+  background: linear-gradient(#242f38, #182029);
+  font: 13px/1.35 var(--sans);
+}
+#archeryMode [aria-pressed="true"] {
+  color: #a5f4e0;
+  border-color: #6baea480;
+}
+#archeryMode .archery-fit button { font: 21px/.92 Georgia,serif; }
+#archeryMode button:is(:focus-visible,:hover) {
+  border-color: var(--gold);
+  color: #fff5ed;
+  background: #594228;
+}
+#archeryMode .archery-fit span {font-size:13px;color:var(--gold);}
+#archeryMode small {display:block;color:#c0c5ca;text-align:center;}

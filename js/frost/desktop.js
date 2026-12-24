@@ -237,7 +237,7 @@ const FrostPC = (() => {
   function target(g, p, el, m) {
     const t =
       g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
-    el.hidden = !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
+    el.hidden = !!g.practice?.shooting || !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
     if (el.hidden) return;
     const boss = t.kind === 2,
       zone = g.zone;

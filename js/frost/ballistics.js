@@ -8,6 +8,7 @@ const FrostBallistics = (() => {
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const course = typeof module !== "undefined" ? require("./range") : FrostRange;
   const tips = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
   const surface = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const bulwark = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
@@ -60,7 +61,7 @@ const FrostBallistics = (() => {
   }
   // Short anticipation for the arms. Damage, mana, hit sounds, hit stop and
   // marks occur at impact, even when the target has moved in the meantime.
-  const drawTime = (id, beat = 1) => (id === bow ? 0.097 : 0.128) * beat;
+  const drawTime = (id, beat = 1) => (id === bow ? tips.wind(beat) : 0.128 * beat);
   function draw(g, id, p, power) {
     const { h } = g,
       a = g.art.volley;
@@ -86,7 +87,7 @@ const FrostBallistics = (() => {
   function shape(g, id, charge) {
     const { h, art: a } = g;
     const target = a.aim || g.opponent;
-    const span = id === bow ? 13.7 : 10.65;
+    const span = id === bow ? tips.span(true) : 10.65;
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);
     let dest = direction(h, h.angle, d);
@@ -103,7 +104,7 @@ const FrostBallistics = (() => {
       ...dest,
       id,
       angle: h.angle,
-      r: id === bow ? 0.268 + 0.14 * charge : 2.54 + 1.8 * charge,
+      r: id === bow ? tips.width(charge) : 2.54 + 1.8 * charge,
       origin: { x: h.x, z: h.z },
       charge,
       length: span,
@@ -147,7 +148,7 @@ const FrostBallistics = (() => {
     const aim = g.art.aim || g.opponent;
     const range = held ? (aim ? distance(g.h, aim) : undefined) : d?.range;
     const speed = tips.launch(g.attributes?.head ?? 0, 1, !!held).speed;
-    const profile = { rise: riseFor(g, speed, range, held ? 13.7 : 13.21) };
+    const profile = { rise: riseFor(g, speed, range, tips.span(!!held)) };
     const t = tips.lead / speed;
     return {
       pitch: Math.atan(slope(t, speed, profile)),
@@ -162,22 +163,19 @@ const FrostBallistics = (() => {
     // Snapshot the fitted head at release. A different loadout, a
     // second volley or a bank cannot replace a shaft already in flight.
     const head = arc ? (g.attributes?.head ?? 0) : 0;
-    const finisher = o.combo === 2;
     const taken = new Set();
-    const flight = tips.launch(
-      head,
-      o.charged ? (o.charge >= 0.999 ? 4 : 2) : arc && finisher ? 3 : 1,
-      !!o.charged,
-    );
-    const limit = o.charged ? o.length : reach(o.id) + 0.61;
+    const flight = tips.volley(head, arc ? o.combo : 0, o.charged ? o.charge : -1);
+    const limit = arc ? flight.length : reach(o.id) + 0.61;
     const rise = arc ? riseFor(g, flight.speed, o.range, limit) : 0;
     const turns = o.charged ? offsets(o.count, o.half) : mult ? offsets(3, 0.281) : [0];
+    const trial = arc && g.practice?.shooting ? course.release(g, o.serial) : null;
     if (arc && g.trace?.arrows) g.trace.arrows.shots += turns.length;
     for (const turn of turns) {
       const heading = o.yaw + turn;
       a.flying.push({
         id: o.id,
         serial: o.serial,
+        trial,
         x: h.x,
         z: h.z,
         ox: h.x,
@@ -189,7 +187,7 @@ const FrostBallistics = (() => {
         lead: arc ? tips.lead : 0,
         speed: arc ? flight.speed : 16.85,
         head,
-        r: o.charged ? o.r : arc ? 0.143 : 0.277,
+        r: arc ? flight.r : 0.277,
         combo: o.combo,
         kind: o.kind,
         charge: o.charged ? o.charge : -1,
@@ -263,6 +261,7 @@ const FrostBallistics = (() => {
       if (blocked) record.stopped++;
       else record.bodies++;
       record.best = Math.max(record.best, n);
+      if (!blocked && shot.trial) course.strike(shot.trial, e, tip);
     }
     if (shot.after && e.hp < before) {
       g.tally.bankHits++;
@@ -371,6 +370,8 @@ const FrostBallistics = (() => {
           offZ = prior ? (prior.z - e.z) * (1 - fraction) : 0;
         const dx = e.x + offX - o.x - vx * remaining,
           dz = e.z + offZ - o.z - vz * remaining;
+        if (o.trial && o.trial.runner === e.runner)
+          course.pass(o.trial, sn, cs, dx, dz, vx, vz, stop, radius(g, e) + o.r);
         let ray = /** @type {{x:number,y:number,z:number,side:number}|null} */ (null),
           at = Infinity;
         if (o.id === bow && e.buckler) {

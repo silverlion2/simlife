@@ -2453,6 +2453,20 @@
       case "practiceRange":
         if (D.practice(game, school.zone, 5, false, true)) changeScene();
         return;
+      case "practiceShoot":
+        if (school.mode === 1 && D.shoot(game, school.zone)) changeScene();
+        return;
+      case "loanHead": {
+        const r = game.practice?.shooting;
+        const count = FrostFletching.styles.length;
+        if (r && D.shoot(game, game.zone, (r.head + (n === 1 ? 1 : -1) + count) % count)) changeScene();
+        return;
+      }
+      case "leadGuide": {
+        const r = game.practice?.shooting;
+        if (r) r.guided = !r.guided;
+        return;
+      }
       case "practiceRam":
         school.ram = !school.ram;
         school.cannon = false;
@@ -2485,9 +2499,11 @@
         )
           changeScene();
         return;
+      case "leadTempo":
       case "duelTempo":
         if (
           game.practice?.relay ||
+          game.practice?.shooting ||
           (game.practice?.mode === 4 && game.zone <= 2) ||
           [3, 6, 8, 9].includes(game.practice?.mode)
         )
@@ -2900,9 +2916,11 @@
         ? FrostImpact.zones[visitor.tutor][0]
         : relay
           ? "本轮结束"
-          : game.practice.range
-            ? "反弹射击"
-            : D.drills[game.practice.mode][0];
+          : game.practice.shooting
+            ? "六箭走靶"
+            : game.practice.range
+              ? "反弹射击"
+              : D.drills[game.practice.mode][0];
       info = game.practice.sluice
         ? game.practice.sluice.ram
           ? "撞城对练 · " + ["正面", "侧翼", "背水"][game.zone]
@@ -3107,8 +3125,13 @@
     else show("menu");
   }
   function shotPoint() {
+    if (game.practice?.shooting) return mouse ? FrostFX.bank.leadPoint(view, mouse) : null;
     if (!game.practice?.range) return cursorPoint();
     return mouse && pc.aim ? FrostFX.bank.point(view, mouse) : FrostRicochet.board;
+  }
+  function drawPoint() {
+    if (game.practice?.shooting) return mouse ? FrostFX.bank.leadPoint(view, mouse, true) : null;
+    return cursorPoint();
   }
   function cursorPoint() {
     return mouse && pc.aim ? view.point(mouse.x, mouse.y) : null;
@@ -3168,6 +3191,12 @@
     });
     function tap(x, y) {
       if (screen || view.vantage || game.result) return;
+      if (game.practice?.shooting) {
+        if (game.practice.shooting.trials.length < FrostRange.limit)
+          game.use(0, FrostFX.bank.leadPoint(view, { x, y }));
+        else if (game.practice.shooting.finished) say("本轮已结束，按 Z 再试六箭。");
+        return;
+      }
       const p = view.point(x, y);
       if (game.town) {
         if (!view.build && Frost.distance(p, Frost.portal) < 2.15) {
@@ -3230,7 +3259,7 @@
         if (pc.right === 4) {
           if (D.guard(game, cursorPoint(), "right" + e.pointerId)) el.world.setPointerCapture(e.pointerId);
         } else if (pc.right === 5) {
-          if (D.wind(game, cursorPoint())) {
+          if (D.wind(game, drawPoint())) {
             charging = e.pointerId;
             el.world.setPointerCapture(e.pointerId);
           }
@@ -3591,7 +3620,7 @@
         return;
       }
       if (k === "KeyL") {
-        D.wind(game, cursorPoint());
+        D.wind(game, drawPoint());
         return;
       }
       if (k === "ShiftLeft") {
@@ -3722,7 +3751,7 @@
     let actionTime = dt;
     if (!screen && !view.build) {
       if (view.chase && (game.move.x || game.move.z)) syncMovement();
-      if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
+      if (game.art.held && game.art.aim) game.art.aim = drawPoint();
       actionTime = FrostCadence.run(view, dt, combatStep, game.practice ? practiceSample : undefined);
       if (game.result && view.aftermath >= 1.22) show("result");
     }

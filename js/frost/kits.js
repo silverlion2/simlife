@@ -294,6 +294,10 @@ const FrostKits = (() => {
     return "";
   }
   function draw(g, i) {
+    if (g.practice?.shooting) {
+      g.say("走靶赛使用当前长弓，可在左侧免费试箭。");
+      return false;
+    }
     if (!slot(i) || g.town || g.result || g.h.hp <= 0) return false;
     const a = g.art;
     if (a.change || a.drawWait > 0) return false;

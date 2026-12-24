@@ -542,7 +542,7 @@ const FrostView = (() => {
       if (this.hero) release(this.hero);
       this.actorsByArms = new Map();
       const { s, town } = this.game;
-      this.attachKnight(this.readyKnight(s.equip));
+      this.attachKnight(this.readyKnight(FrostRange.outfit(this.game)));
       if (!town)
         for (let i = 0; i < FrostKits.count; i++) {
           if (!s.kits.plans[i]) continue;
@@ -1635,19 +1635,21 @@ const FrostView = (() => {
         this.duelFrame =
           this.duelFrame == null || dt >= 1 ? height : this.duelFrame + (height - this.duelFrame) * k;
       } else this.duelFrame = null;
-      const height = duelist
-        ? this.duelFrame
-        : b
-          ? Math.max(35.8, 41 / aspect)
-          : g.wreck
-            ? Math.max(g.wave === 3 ? 25.882 : 21.823, 27.13 / aspect) / g.s.zoom
-            : g.siege
-              ? Math.max(this.h < 700 ? 22.44 : 20.97, 26 / aspect) / g.s.zoom
-              : g.zone === 4
-                ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
-                : g.zone === 3
-                  ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
-                  : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+      const height = g.practice?.shooting
+        ? Math.max(15.6, 19.1 / aspect, 15.6 / g.s.zoom)
+        : duelist
+          ? this.duelFrame
+          : b
+            ? Math.max(35.8, 41 / aspect)
+            : g.wreck
+              ? Math.max(g.wave === 3 ? 25.882 : 21.823, 27.13 / aspect) / g.s.zoom
+              : g.siege
+                ? Math.max(this.h < 700 ? 22.44 : 20.97, 26 / aspect) / g.s.zoom
+                : g.zone === 4
+                  ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
+                  : g.zone === 3
+                    ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
+                    : Math.max(g.town ? 14.1 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
@@ -1708,6 +1710,11 @@ const FrostView = (() => {
       if (castingLane && Math.abs(g.h.x) < 5.83 && Math.abs(g.h.z) < 4.42) {
         tx = -0.884 - 0.087 * w;
         tz = -0.23 + g.h.z * 0.37;
+      }
+      if (g.practice?.shooting) {
+        // Hold the three lanes still when runners cross the centre.
+        tx = Frost.clamp(g.h.x * 0.42, -5, 5) - w * 0.071;
+        tz = Frost.clamp((g.h.z - 5.46) * 0.55, -8, 2) - 0.87;
       }
       this.focus.x += (tx - this.focus.x) * k;
       this.focus.z += (tz - this.focus.z) * k;
@@ -2693,7 +2700,7 @@ const FrostView = (() => {
       if (g.wreck) FrostFX.undertow.labels(this, label);
       if (g.delve) FrostCanalChart.labels(this, label);
       for (const e of g.enemies) {
-        if (e.kind === 2) continue;
+        if (e.kind === 2 || g.practice?.shooting) continue;
         const [x, y] = this.project(
           e,
           e.hollow != null
@@ -2792,7 +2799,8 @@ const FrostView = (() => {
             );
         }
       }
-      if (g.practice?.range) FrostFX.bank.guide(this, label);
+      if (g.practice?.shooting) FrostFX.bank.shooting(this, label);
+      else if (g.practice?.range) FrostFX.bank.guide(this, label);
       else this.freight?.userData.labels(label);
       this.dropLabels();
       const drawn = [];

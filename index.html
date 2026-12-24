@@ -205,6 +205,19 @@
             <button data-act="practiceTarget:1" title="轻装守卫可以被击退。切换后重新对练">轻甲靶</button>
             <button data-act="practiceTarget:2" title="重装守卫质量更大。切换后重新对练">重甲靶</button>
           </div>
+          <div id="archeryMode" aria-label="走靶射术" hidden>
+            <ol aria-label="本轮六箭得分"></ol>
+            <div class="archery-toggles">
+              <button data-act="leadGuide" aria-pressed="true">提前点</button>
+              <button data-act="leadTempo" aria-pressed="true">慢练</button>
+            </div>
+            <div class="archery-fit">
+              <button data-act="loanHead:0" aria-label="试用上一种箭镞并重新开始">‹</button>
+              <span></span>
+              <button data-act="loanHead:1" aria-label="试用下一种箭镞并重新开始">›</button>
+            </div>
+            <small>换箭重练 · 不消耗材料</small>
+          </div>
           <div id="clashTutor" hidden>
             <span></span><div><i></i></div>
             <button data-act="duelTempo" title="切换对练速度"></button>
@@ -360,6 +373,7 @@
     <script src="vendor/three-180.min.js"></script>
     <script src="js/frost/conditions.js"></script>
     <script src="js/frost/fletching.js"></script>
+    <script src="js/frost/range.js"></script>
     <script src="js/frost/edging.js"></script>
     <script src="js/frost/traction.js"></script>
     <script src="js/frost/lining.js"></script>

@@ -423,6 +423,11 @@ Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two
 - `tests/frost/sweep.test.js` compares 210 moving crossings to their analytic closest distance. `tests/frost/fletching.test.js` adds a shield, a crate and a live target inside the release sweep, constant vertical acceleration and 24 copper deflections at different rates.
 - In `npm run test:frost:rigs`, verify the string, full shaft and tip over 320 standing and running poses and 80 transitions to the in-flight mesh. Maximum errors must stay below one millimetre.
 
+### Crossing lanes
+
+- `node --test tests/frost/range.test.js` exercises five heads at nine simulation rates, scored launches, direction of error, changing speed and penetration on held shots, trial-only fittings, target rotation and the six-release limit.
+- `npm run test:frost:shooting` builds the offline file and uses a browser pointer to find the mint sight from the rendered overlay. Checks the guide switch, loaned head, six-cell total, reset at real speed and leaving with unchanged saved gear and fight history. Capture under `artifacts/frost/desktop/lane-*.png`.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

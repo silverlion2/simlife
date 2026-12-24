@@ -2,6 +2,7 @@
 // PC combat actions and their hit shapes. The same strike specification is
 // used for the floor trace, animation pose and the actual damage queries.
 const FrostFencing = (() => {
+  const archery = typeof module !== "undefined" ? require("./range") : FrostRange;
   const reflect = typeof module !== "undefined" ? require("./ricochet") : FrostRicochet;
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
@@ -354,6 +355,7 @@ const FrostFencing = (() => {
     return 0;
   }
   function wind(g, point = null) {
+    if (g.practice?.shooting?.trials.length === archery.limit) return false;
     const a = g.art;
     if (g.town || g.result || a.held || a.assault || a.change || a.wait > 0 || a.guard > 0 || g.h.dash > 0)
       return false;
@@ -380,6 +382,10 @@ const FrostFencing = (() => {
     g.art.elapsed = 0;
   }
   const amount = (g) => Math.min(1, g.art.elapsed / forms[weapon(g.s)].wind);
+  function lead(g, priming = false) {
+    if (!g.practice?.shooting?.guided) return null;
+    return archery.predict(g, g.art.held ? amount(g) : priming ? 0 : -1);
+  }
   function shape(g) {
     const id = weapon(g.s),
       charge = amount(g),
@@ -648,6 +654,7 @@ const FrostFencing = (() => {
   // thrust can be read across several 180 ms display frames. Only the
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
+    if (g.practice?.shooting) return g.practice.slow ? 0.48 : 1;
     if (g.practice?.relay) return relay.tempo(g);
     if (g.practice?.mode === 4 && g.zone === 2 && g.practice.slow) {
       const P = typeof module !== "undefined" ? require("./plume") : FrostPlume;
@@ -703,6 +710,17 @@ const FrostFencing = (() => {
     if (g.practice?.mode !== 0 || !ok(kind, 2) || kind === (g.practice.dummy || 0)) return false;
     return practice(g, g.zone, 0, true, false, false, kind);
   }
+  function shoot(g, zone, head = g.attributes.head ?? 0) {
+    const lane = g.practice?.shooting;
+    if (weapon(g.s) !== B.bow || !archery.valid(head) || (lane && zone !== g.zone)) return false;
+    if (!practice(g, zone, 1, !!lane)) return false;
+    if (!lane) archery.prepare(g, head);
+    else {
+      g.practice.shooting.head = head;
+      g.combatStats = null;
+    }
+    return true;
+  }
   function rotation(g, zone) {
     return practice(g, zone, 2, false, false, false, -1, true);
   }
@@ -718,6 +736,8 @@ const FrostFencing = (() => {
     cannon = false,
     charge = false,
   ) {
+    const lanes = mode === 1 && restart ? g.practice?.shooting : null;
+    const pace = !!g.practice?.slow;
     const artillery = mode === 9 && (restart ? !!g.practice?.sluice?.artillery : cannon);
     const ram = mode === 9 && (restart ? !!g.practice?.sluice?.ram : charge);
     if ((cannon && !artillery) || (charge && !ram) || (artillery && ram)) return false;
@@ -838,6 +858,7 @@ const FrostFencing = (() => {
       g.recall();
     }
     if (bank && weapon(g.s) === B.bow) reflect.drill(g);
+    if (lanes && weapon(g.s) === B.bow) archery.prepare(g, lanes.head, { ...lanes, slow: pace });
     g.ration = g.s.civic.packed;
     g.provisionShip();
     g.combatStats = null;
@@ -861,6 +882,9 @@ const FrostFencing = (() => {
     rotation,
     relay,
     switchTarget,
+    shoot,
+    archery,
+    lead,
     intercept,
     tempo,
     drills,

@@ -109,6 +109,7 @@ const FrostSchool = (() => {
     const scenarios = D.drills
       .map(([label, text], i) => {
         const closed = (i === 6 && ranged && !bow) || (i === 3 && !s.wins[z]);
+        if (i === 1 && bow) text = "三名固定目标。可另开六箭走靶赛，试用不同箭镞，练提前量。";
         if (i === 6 && ranged) {
           if (bow) {
             label = "反弹射击";
@@ -148,6 +149,11 @@ const FrostSchool = (() => {
             "命中缺口，物理伤害再加 " +
             FrostArmor.bonus(id, g.attributes.m.expose) +
             "%。";
+    } else if (u.mode === 1) {
+      heading = bow ? "射术 · 六箭走靶" : "试刃 · 群体";
+      hint = bow
+        ? "左键瞄准青色提前点。射中指定守卫得分，前排挡箭时等它跑过，或换长梭针。"
+        : "固定三名守卫，练习范围伤害。换成长弓后可参加六箭走靶赛。";
     } else if (u.mode === 9 && u.ram) {
       heading = "铸潮巨螯 · 撞城";
       hint = [
@@ -215,7 +221,7 @@ const FrostSchool = (() => {
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
-          <div>${btn("book", "返回战技") + (u.mode === 9 ? btn("practiceGuns", u.cannon ? "切至断桩钳" : "切至雷螺炮") + btn("practiceRam", u.ram ? "切至断桩钳" : "切至撞城") : "") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + (u.mode === 2 ? btn("practiceRelay", "三卫轮战", "", !FrostShieldRush.freeHand(D.weapon(s))) : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (u.mode === 9 && u.ram ? "撞城" : u.mode === 9 && u.cannon ? "截弹" : range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
+          <div>${btn("book", "返回战技") + (u.mode === 9 ? btn("practiceGuns", u.cannon ? "切至断桩钳" : "切至雷螺炮") + btn("practiceRam", u.ram ? "切至断桩钳" : "切至撞城") : "") + (u.mode === 0 ? btn("practiceProfile", u.profile ? "站位 · 侧向" : "站位 · 正面") : "") + (u.mode === 1 && bow ? btn("practiceShoot", "六箭走靶", "active") : "") + (u.mode === 2 ? btn("practiceRelay", "三卫轮战", "", !FrostShieldRush.freeHand(D.weapon(s))) : "") + btn(range ? "practiceRange" : "practiceStart", "开始 · " + (u.mode === 9 && u.ram ? "撞城" : u.mode === 9 && u.cannon ? "截弹" : range ? "反弹射击" : D.drills[u.mode][0]), "primary")}</div>
        </div>
      </div>
      <p>第一击开始计时，按 <span data-keycap="9">Z</span> 重置。骑士倒下会自动恢复。练习使用当前装备和军需，满战意开场，保留军需，没有掉落或通关奖励。横版远征独立结算。</p>
@@ -975,6 +981,86 @@ const FrostSchool = (() => {
                   ? "法术可越盾"
                   : shield.name + " · 弱" + shield.weak;
   }
+  function courseCard(g, drill, box, rows) {
+    const Q = FrostRange,
+      r = g.practice.shooting;
+    const lesson = Q.names[Q.order[r.trials.length]];
+    const total = Q.tally(r);
+    drill.querySelector("strong").textContent = r.finished
+      ? "走靶 · 完赛"
+      : lesson
+        ? "走靶 · " + lesson
+        : "等候落箭";
+    drill.querySelector("b").textContent = total + " / 600";
+    const log = box.querySelector("ol");
+    if (!log.children.length) log.innerHTML = Q.order.map(() => "<li></li>").join("");
+    for (let i = 0; i < Q.limit; i++) {
+      const trial = r.trials[i];
+      const cell = log.children[i];
+      const status = !trial
+        ? r.trials.length === i
+          ? "now"
+          : "next"
+        : trial.points === 100
+          ? "full"
+          : trial.points
+            ? "hit"
+            : trial.settled
+              ? "miss"
+              : "flight";
+      const text = !trial ? String(i + 1) : trial.points ? String(trial.points) : trial.settled ? "×" : "…";
+      if (cell.dataset.score !== status || cell.textContent !== text) {
+        cell.dataset.score = status;
+        cell.textContent = text;
+        const note = trial ? Q.feedback(trial) : "待射";
+        cell.title = "第 " + (i + 1) + " 箭 · " + Q.names[Q.order[i]] + " · " + note;
+        cell.setAttribute("aria-label", cell.title);
+      }
+    }
+    const toggle = (key, on, text) => {
+      const button = box.querySelector('[data-act="' + key + '"]');
+      if (button.textContent !== text) button.textContent = text;
+      if (button.getAttribute("aria-pressed") !== String(on)) button.setAttribute("aria-pressed", String(on));
+    };
+    toggle("leadGuide", r.guided, r.guided ? "提前点 · 开" : "提前点 · 关");
+    toggle("leadTempo", g.practice.slow, g.practice.slow ? "切至实速" : "切至慢练");
+    const type = FrostFletching.styles[r.head].name;
+    const fitted = box.querySelector(".archery-fit span");
+    const speed = FrostFletching.launch(r.head, 1, g.art.held).speed.toFixed(1);
+    const text = type + " · " + speed + " 米/秒";
+    if (fitted.textContent !== text) fitted.textContent = text;
+    const last = r.trials.findLast((t) => t.settled);
+    const p = FrostFencing.lead(g);
+    const output = Q.feedback(last);
+    rows.splice(
+      0,
+      rows.length,
+      ["上一箭", output],
+      ...(r.finished
+        ? [
+            ["命中指定靶", r.trials.filter((t) => t.points).length + " / 6"],
+            ["正中", r.trials.filter((t) => t.points === 100).length + " 次"],
+            ["本箭镞最佳", r.records[r.head] + " 分"],
+          ]
+        : [
+            ["操作", "左键射击"],
+            ["弓手", "WASD 走位"],
+            [
+              r.guided ? "提前量" : "判位",
+              !p
+                ? r.guided
+                  ? "结算中"
+                  : "自行判断"
+                : p.long
+                  ? "射程外"
+                  : p.blocked
+                    ? "前排挡箭"
+                    : p.shift.toFixed(2) + " 米",
+            ],
+            ["本箭镞最佳", r.records[r.head] ? r.records[r.head] + " 分" : "—"],
+          ]),
+    );
+  }
   function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格", camera = undefined) {
     const drill = $("#drillScore"),
       row = $("#martial"),
@@ -984,6 +1070,9 @@ const FrostSchool = (() => {
     const summary = g.practice?.relay && g.practice.finished != null;
     slip.hidden = !summary;
     if (summary) receipt(slip, g.practice.relay);
+    const course = $("#archeryMode");
+    course.hidden = !g.practice?.shooting;
+    drill.toggleAttribute("data-archery", !course.hidden);
     const selector = $("#dummyMode");
     selector.hidden = g.practice?.mode !== 0;
     if (!selector.hidden) {
@@ -1205,6 +1294,7 @@ const FrostSchool = (() => {
       delete drill.dataset.gate;
     }
     if (relay) relayScore(g, drill, pairs, left, limit);
+    if (g.practice.shooting) courseCard(g, drill, course, pairs);
     const dl = drill.querySelector("dl");
     // Two drills may share a yard and row count, and a first successful
     // intercept may replace a row without changing either.

@@ -114,6 +114,16 @@ const FrostFletching = (() => {
     const s = styles[id];
     return { speed: (charged ? 31 : 27.4) * s.speed, count: s.passes < 0 ? 1 : count + s.passes };
   }
+  // Holding the bow changes both the shaft envelope and the number
+  // of bodies it can cross. The sight and the release use one profile.
+  const wind = (beat = 1) => 0.097 * beat;
+  const width = (charge = -1) => (charge < 0 ? 0.143 : 0.268 + 0.14 * charge);
+  const span = (held = false) => (held ? 13.7 : 13.21);
+  function volley(id, combo = 0, charge = -1) {
+    const held = charge >= 0;
+    const passes = held ? (charge >= 0.999 ? 4 : 2) : combo === 2 ? 3 : 1;
+    return { ...launch(id, passes, held), r: width(charge), length: span(held) };
+  }
   // The projectile keeps its actual travel direction, even on a bank.
   // Bearing is the local inward normal at the first swept intersection.
   function resolve(id, material, incidence, count = 1, gap = false, shield = false) {
@@ -211,6 +221,10 @@ const FrostFletching = (() => {
     targets,
     labels,
     launch,
+    wind,
+    width,
+    span,
+    volley,
     resolve,
     trial,
     index,

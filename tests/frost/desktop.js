@@ -39,6 +39,7 @@ async function play() {
     process.argv.includes("--fang") ||
     process.argv.includes("--mortar") ||
     process.argv.includes("--pinions") ||
+    process.argv.includes("--shooting") ||
     process.argv.includes("--fletching") ||
     process.argv.includes("--edging") ||
     process.argv.includes("--plume") ||
@@ -64,6 +65,7 @@ async function play() {
   if (arms) require("./handset").prepare(g);
   if (process.argv.includes("--fletching")) require("./fletching").history(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--shooting")) assert(A.refit(g, 0, 3, 2));
   if (process.argv.includes("--pincers")) require("./pinions").prepare(g, 3);
   if (process.argv.includes("--fang")) require("./pinions").prepare(g, 0);
   if (process.argv.includes("--mortar")) require("./pinions").prepare(g, 1);
@@ -264,6 +266,18 @@ async function play() {
       return await require("./mortar").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pinions"))
       return await require("./pinions").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--shooting"))
+      return await require("./range").lesson({
+        page,
+        ready,
+        enter,
+        save,
+        check,
+        capture,
+        errors,
+        loc,
+        press,
+      });
     if (process.argv.includes("--fletching"))
       return await require("./fletching").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--edging"))

@@ -520,7 +520,7 @@ const Frost = (() => {
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
-    /** @type {null|{mode:number,started:number,slow:boolean,sluice?:any,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
+    /** @type {null|{mode:number,started:number,slow:boolean,shooting?:ReturnType<typeof fencing.archery.create>,sluice?:any,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number,padding:ReturnType<typeof arsenal.lining.state>|null}} */ h;
@@ -599,7 +599,10 @@ const Frost = (() => {
       // Town panels always calculate from the candidate items. During a run
       // only level changes and manual equipment swaps invalidate the cache.
       if (this.town) return this.assess(this.s.equip);
-      return (this.combatStats ??= this.assess(this.s.equip));
+      const stats = (this.combatStats ??= this.assess(this.s.equip));
+      if (this.practice?.shooting && this.s.equip[0].imprint?.skin === 3)
+        stats.head = this.practice.shooting.head;
+      return stats;
     }
     skillCost(i) {
       const base = skills[i].cost;
@@ -1340,7 +1343,11 @@ const Frost = (() => {
       const h = this.h,
         skill = skills[i];
       if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
-      if (i === 0 && channel.occupied(this)) return;
+      if (
+        i === 0 &&
+        (channel.occupied(this) || this.practice?.shooting?.trials.length === fencing.archery.limit)
+      )
+        return;
       charge = i >= 1 && i <= 3 && Number.isFinite(charge) ? clamp(charge, 0, 1) : 0;
       if (i === 4) {
         fencing.cancelChange(this);
@@ -2059,7 +2066,8 @@ const Frost = (() => {
         if (!physics.freeTarget(this, e)) e.knockX = e.knockZ = 0;
         impact.decay(e, dt);
         // Keep the solo dummy facing its original bearing to practise flanks.
-        if (this.practice.mode !== 0) e.angle = bearing(e, h);
+        if (this.practice.shooting) fencing.archery.move(this, e);
+        else if (this.practice.mode !== 0) e.angle = bearing(e, h);
         return;
       }
       if (impact.step(this, e, dt, true, prior)) return;
@@ -2194,6 +2202,7 @@ const Frost = (() => {
       // Intercepts retain priority before enemy blades can reach a body.
       const sweep = !this.town && fencing.capture(this, dt, previous);
       this.time += dt;
+      if (this.practice?.shooting) this.practice.shooting.elapsed += dt;
       this.riposte = Math.max(0, this.riposte - dt);
       talismans.step(this, dt);
       if (this.result) return;
@@ -2371,6 +2380,7 @@ const Frost = (() => {
       if (this.pet?.plumes) partners.feathers(this, dt, previous);
       if (this.pet?.field) partners.waves(this, dt, previous);
       if (this.practice?.relay) fencing.relay.tick(this, dt);
+      if (this.practice?.shooting) fencing.archery.settle(this);
       this.shots = this.shots.filter((p) => {
         if (p.plume) return !this.result && wild.plume.fly(this, p, dt, previous);
         if (p.comet) return !this.result && missiles.fly(this, p, dt, previous);
