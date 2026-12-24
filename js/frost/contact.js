@@ -43,22 +43,25 @@ FrostFX.contact = (() => {
       p.source === "sigil" ||
       p.source === "echo" ||
       p.source === "scorch";
-    const style = p.caught
-      ? p.caught.strong
-        ? [0xffab38, 0xfffada]
-        : [0x65e8ff, 0xfcfeff]
-      : p.defender
-        ? [0xff4131, 0xffdc9d]
-        : p.star >= 0
-          ? school[p.star] || metal
-          : school[p.school] || palettes[p.material];
+    const ally = p.plume?.ally;
+    const style = ally
+      ? [0x55dcbb, 0xd1ffef]
+      : p.caught
+        ? p.caught.strong
+          ? [0xffab38, 0xfffada]
+          : [0x65e8ff, 0xfcfeff]
+        : p.defender
+          ? [0xff4131, 0xffdc9d]
+          : p.star >= 0
+            ? school[p.star] || metal
+            : school[p.school] || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const dot = p.point;
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
     const returned = p.source === "riposte";
-    const multiplier = returned ? 0.27 : p.bump ? 0.66 : sparks ? 1 : 0.573;
+    const multiplier = ally ? 0.52 : returned ? 0.27 : p.bump ? 0.66 : sparks ? 1 : 0.573;
     const count =
       multiplier *
       (view.quality === "fast" ? 0.68 : 1) *
@@ -246,8 +249,9 @@ FrostFX.contact = (() => {
       mesh.material.opacity = 1 - u * u;
     });
     if (fade || (returned && !p.lethal && !p.broken)) return;
-    if (!view.flare || view.flare.strength <= strength || view.flare.time > 0.055)
-      view.flare = { x, z, y: lift + 0.82, hot, strength, time: 0 };
+    const light = ally ? strength * 0.29 : strength;
+    if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055)
+      view.flare = { x, z, y: lift + 0.82, hot, strength: light, time: 0 };
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
     const gleam = new Strokes();
     const turns = p.heavy ? 9 : 6;
@@ -267,14 +271,14 @@ FrostFX.contact = (() => {
     }
     const star = gleam.mesh();
     star.position.set(x, lift, z);
-    star.material.depthTest = false;
+    star.material.depthTest = !!ally;
     star.renderOrder = 6;
     const seat = bite && Art.creature.pin(bite);
     view.timed(star, bite ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
       if (seat) seat.joint.localToWorld(star.position.copy(seat.at));
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(
-        (bite ? 0.346 : p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) *
+        (ally ? 0.284 : bite ? 0.346 : p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) *
           strength *
           (0.63 + 1.46 * u),
       );

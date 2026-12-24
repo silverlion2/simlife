@@ -6118,6 +6118,176 @@ async function render() {
   }
   for (const l of [1, 2, 3]) testWing(l);
 
+  function petExercise(id) {
+    const s = Frost.initial(81);
+    s.quarry.active = id;
+    s.quarry.rank[id] = 1;
+    const hero = Art.warrior(-1, -1, s.equip, false);
+    scene.add(hero);
+    const v = {
+      scene,
+      hero,
+      t: 1,
+      units: new Map(),
+      fx: [],
+      gl: { shadowMap: {} },
+      camera: new T.PerspectiveCamera(42, 1.777, 0.04, 85),
+      quality: "fine",
+      feedback: 1,
+      sparks() {},
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick, start: this.t });
+        scene.add(o);
+      },
+    };
+    const contacts = [];
+    const g = new Frost.World(
+      s,
+      (key, o) => {
+        if (key === "contact") {
+          const point = FrostFX.surface.resolve(v, o);
+          contacts.push({ impact: o, point, t: v.t });
+          FrostRewind.mark(v, o, point);
+        }
+        if (key === "iceBreak") FrostFX.hunt.event(v, key, o);
+        if (key.startsWith("pact")) FrostFX.companions.event(v, key, o);
+      },
+      () => 0.7799,
+    );
+    FrostFencing.practice(g, 0, 1);
+    v.game = g;
+    for (const e of g.enemies) {
+      const actor = Art.warrior(e.kind, 0, [], false);
+      v.units.set(e, actor);
+      scene.add(actor);
+    }
+    function pose(dt) {
+      v.t += dt;
+      if (dt > 0) g.step(dt);
+      hero.userData.pose(FrostFencing.pose(g), v.t, g);
+      for (const [e, actor] of v.units) actor.userData.pose(e, v.t, g);
+      FrostFX.companions.draw(v, v.t);
+      scene.updateMatrixWorld(true);
+      for (const piece of v.fx) {
+        const { o, tick, start, life } = piece;
+        if (v.t - start >= life) o.visible = false;
+        else tick(Math.min(1, (v.t - start) / life));
+      }
+    }
+    function close() {
+      for (const m of [
+        hero,
+        v.companion.body,
+        v.companion.guard,
+        ...v.units.values(),
+        ...v.fx.map((f) => f.o),
+      ].filter(Boolean)) {
+        scene.remove(m);
+        Art.release(m);
+      }
+    }
+    pose(0);
+    return { g, v, p: g.pet, contacts, pose, close };
+  }
+  function testBondedFlight() {
+    const { g, v, p, contacts, pose, close } = petExercise(2);
+    ensure(g.command(), "could not start bonded quills");
+    const cock = v.fx.find((f) => f.o.userData.fan === p.craft);
+    const cast = p.craft;
+    const pin = v.companion.rig.userData.pinion;
+    ensure(pin?.length === 3 && cock.o.children.length === 5, "missing fan pins");
+    const flights = new Map(),
+      tip = new T.Vector3();
+    let dock = 0,
+      release = 0,
+      axis = 0,
+      turn = 0,
+      shots = 0,
+      tips = 0,
+      clamp = 0;
+    const sockets = [];
+    for (let i = 0; i <= 128; i++) {
+      pose(i ? 1 / 120 : 0);
+      if (!i) {
+        for (const [j, blade] of cock.o.children.entries()) {
+          const outer = j === 0 || j === 4,
+            side = j < 2 ? -1 : 1;
+          const grip = pin[j < 2 ? 0 : j === 2 ? 1 : 2];
+          if (j === 2) tip.set(0, -0.126, 0.538);
+          else tip.set(side * (outer ? 0.246 : 0.028), outer ? 0.082 : 0.021, outer ? -0.056 : 0.084);
+          grip.localToWorld(tip);
+          dock = Math.max(dock, tip.distanceTo(blade.position));
+        }
+      }
+      if (!cast.released && cast.time <= 1 / 120) {
+        const save = cast.time;
+        cast.time = 0;
+        cock.tick(1);
+        for (const m of cock.o.children) sockets.push(m.position.clone());
+        cast.time = save;
+      }
+      if (cast.released) ensure(!cock.o.visible, "ghost quill after release");
+      for (const ray of p.plumes?.rays || []) {
+        if (ray.ended) continue;
+        const k = ray.plume;
+        if (!flights.has(ray)) {
+          const m = FrostFX.hunt.feather(ray);
+          flights.set(ray, m);
+          scene.add(m);
+          tip.set(ray.x - ray.vx * k.age, k.launch, ray.z - ray.vz * k.age);
+          release = Math.max(release, tip.distanceTo(sockets[k.i]));
+        }
+        const m = flights.get(ray);
+        m.position.copy(ray);
+        m.userData.animate(v.t);
+        tip.set(0, 0, 1).applyQuaternion(m.userData.pin.quaternion);
+        axis = Math.max(axis, tip.distanceTo(new T.Vector3(ray.vx, FrostPlume.slope(k), ray.vz).normalize()));
+        shots++;
+      }
+      for (const f of v.fx) {
+        const k = f.o.userData.plumeMark;
+        if (!k || !f.o.visible) continue;
+        const c = contacts.find((c) => c.impact.plume === k);
+        ensure(c?.point?.facet && FrostFX.quills.seated(k), "splinter missed the armor facet");
+        const blade = f.o.children[0];
+        ensure(blade.scale.z < 0.4, "double shaft");
+        if (f.start === v.t) {
+          tip.set(0, 0, FrostPlume.radius);
+          blade.localToWorld(tip);
+          const q = c.point;
+          clamp = Math.max(clamp, Math.hypot(tip.x - q.x, tip.y - q.y, tip.z - q.z));
+          tips++;
+        }
+        turn++;
+      }
+    }
+    const seats = contacts.map((c) => [c.impact.plume.i, c.point?.material, c.point?.garment, c.point?.y]);
+    ensure(
+      seats.every((s) => !!s[2]),
+      "missing joint regions " + JSON.stringify(seats),
+    );
+    const result = { dock, release, axis, shots, tips, turn, clamp, seats };
+    ensure(
+      flights.size === 5 && shots > 215 && axis < 1e-6 && dock < 1e-6 && release < 1e-6,
+      "allied launch " + JSON.stringify(result),
+    );
+    ensure(
+      seats.length === 3 && tips === 3 && turn >= 39 && clamp < 0.001,
+      "allied seating " + JSON.stringify(result),
+    );
+    ensure(
+      v.rewindBeasts?.length === 3 && v.rewindBeasts.every((h) => h.kind.includes("协攻羽刃")),
+      "missing fan marks",
+    );
+    totals.pinion = result;
+    for (const m of flights.values()) {
+      scene.remove(m);
+      Art.release(m);
+    }
+    close();
+  }
+  testBondedFlight();
+
   function testForgingPress() {
     const s = Frost.initial(41);
     s.wins = [1, 1, 1];

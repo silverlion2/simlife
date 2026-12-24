@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--pinions") ||
     process.argv.includes("--edging") ||
     process.argv.includes("--plume") ||
     process.argv.includes("--quake") ||
@@ -53,6 +54,7 @@ async function play() {
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--pinions")) require("./pinions").prepare(g);
   if (process.argv.includes("--edging")) {
     s.wins = [1, 1, 0];
     s.stock[3] = 1;
@@ -228,6 +230,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--pinions"))
+      return await require("./pinions").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--edging"))
       return await require("./edging").lesson({ page, ready, enter, save, check, capture, errors, loc });
     if (process.argv.includes("--lining"))

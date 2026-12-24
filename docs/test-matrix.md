@@ -531,3 +531,10 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 
 - `node --test tests/frost/physics.test.js tests/frost/wild.test.js` checks radial projection, contact friction, tangential slide, pressure release, exact-centre recovery, a bronze rebound, and approaches to the refuge from 12 to 240 Hz.
 - `npm run test:frost:rigs` measures collar radius, stance, boot clearance and shield alignment after unloading. `npm run test:frost:quake` holds W through the wind-up in a second live trial and checks distance, zero slip and zero life lost.
+
+### Five-lane assist
+
+- `node --test tests/frost/partners.test.js` checks hits, heights and damage from 12 to 240 Hz, a moving crossing, release partway through a tick, a grazing wrist and a wall before the crossing.
+- `npm run test:frost:rigs` compares all five wrist and bill sockets, flight axes and the three embedded tips against their posed triangles.
+- `npm run test:frost:pinions` trains the owl, uses V in a three-target drill, checks separate F3 marks, inspects the flight and returns to the harbor.
+- `node --test tests/frost/cadence.test.js` compares full, half and quarter speed pause clocks, records a fan at a display interval of 180 ms and confirms that samples stop before the hit. Check C and both arrow directions on two contacts sharing a frame.

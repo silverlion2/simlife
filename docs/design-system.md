@@ -168,3 +168,7 @@ Each feather emerges from a wrist or the bill. Draw the centre below the outer p
 ### Shield bench
 
 The focused shield uses the normal item turntable. A cold green reticle marks a base hit, gold marks the selected fitting and coral shows a miss. Table text names the exact surface for all five proposals. Preset buttons and a grip-relative centimetre readout make the same test available without precise pointing. Rolled steel, copper skirting, plate seams and diagonal leather lace follow the local bevels. Small rivets and relief do not claim extra cover.
+
+### 夜枭协攻
+
+五支冰羽从喙尖和两侧翼腕蓄势。外羽较高，喙羽最低。青绿色晶棱与尾迹标明友方，深蓝色敌羽和金色反羽保留各自的颜色。贯穿后只留一小段晶片附在受击表面。回放轨道的薄荷绿菱形可逐一点击，同一帧的落点共享时间。用上下键切换目标，按 C 检查当前这一处受击面。

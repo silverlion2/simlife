@@ -298,6 +298,14 @@ const FrostRewind = (() => {
     const quill = hit.plume ?? hit.caught?.plume;
     const rim = hit.caught?.stop?.edging ? FrostEdging.struck(hit.caught).short : "盾缘";
     if (quill) {
+      if (quill.ally)
+        return (
+          "协攻羽刃 · " +
+          FrostPartners.featherNames[quill.i] +
+          " " +
+          FrostFX.quills.altitude(quill).toFixed(2) +
+          " 米"
+        );
       const stop = hit.caught;
       const action = quill.outbound
         ? "反羽命中"
@@ -398,6 +406,15 @@ const FrostRewind = (() => {
       y: q?.y ?? 1.25,
       z: q?.z ?? hit.z,
     };
+    // Keep the individual targets of a fan or a pulse. Only the
+    // descriptions are separate, the pose and particles stay shared.
+    if (FrostPartners.contact(hit.source)) {
+      e.ally = true;
+      e.total = value;
+      const events = (view.rewindBeasts ??= []);
+      if (events.length < 24) events.push(e);
+      return;
+    }
     // Multiple elemental packets can share a tick. Label the strongest
     // contact and keep the total separately so there is one stop per frame.
     const prior = view.rewindImpact;
@@ -460,9 +477,11 @@ const FrostRewind = (() => {
     let tape = view.rewind;
     if (!current(view, tape)) tape = view.rewind = create(view);
     const last = tape.lead.at(-1) ?? tape.clips.at(-1);
-    const hit = view.rewindImpact;
+    const assists = view.rewindBeasts;
+    const hit = view.rewindImpact || assists?.[0];
     if (last && view.t - last.time < framePeriod - 1e-6 && !hit) return;
-    view.rewindImpact = null;
+    const contacts = assists ? (view.rewindImpact ? [hit, ...assists] : assists) : null;
+    view.rewindImpact = view.rewindBeasts = null;
     const rigs = tape.tracks.map((o) => saveRig(o));
     const fx = effects(view, tape);
     const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320);
@@ -481,9 +500,10 @@ const FrostRewind = (() => {
     const shot = {
       time: view.t,
       hit,
+      contacts,
       rigs,
       effects: fx,
-      bytes: bytes + (drift ? 64 : 0) + (plate ? 48 : 0),
+      bytes: bytes + (contacts?.length ?? 0) * 512 + (drift ? 64 : 0) + (plate ? 48 : 0),
       light: light(view),
       drift,
       plate,

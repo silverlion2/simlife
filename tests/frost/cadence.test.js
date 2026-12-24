@@ -118,3 +118,94 @@ test("disabled feedback and ambient strikes do not slow ordinary play, reset cle
     0.18,
   );
 });
+
+test("subframe capture preserves hit stop, total time and pose offsets on a slow desktop", () => {
+  const simulate = (practice, record, scale = 1) => {
+    const view = setup();
+    view.game = { practice, pet: { craft: { time: 0.28 } } };
+    const events = [],
+      samples = [],
+      paints = [];
+    let poses = 0,
+      tick = 0;
+    for (const dt of [0.18, 0.14, 0.18, 0.016, 0.11]) {
+      const time = cadence.run(
+        view,
+        dt,
+        (span) => {
+          tick++;
+          events.push([tick, span, poses + view.elapsed]);
+          if (tick === 4 || tick === 12) {
+            cadence.contact(view, plate);
+            view.hold = 0.041;
+          }
+          return span * scale;
+        },
+        record
+          ? (part) => {
+              same(view.elapsed, 0);
+              poses += part;
+              samples.push(tick);
+            }
+          : undefined,
+      );
+      poses += time;
+      paints.push([tick, poses, view.hold, view.carry]);
+    }
+    return { events, samples, paints };
+  };
+  for (const scale of [1, 0.5, 0.25]) {
+    const a = simulate(true, false, scale);
+    const b = simulate(true, true, scale);
+    assert.equal(b.events.length, a.events.length);
+    a.events.forEach((entry, j) => entry.forEach((v, k) => same(v, b.events[j][k])));
+    a.paints.forEach((entry, j) => entry.forEach((v, k) => same(v, b.paints[j][k])));
+    assert(b.samples.length > 2);
+    assert(!b.samples.includes(4) && !b.samples.includes(12));
+    assert.equal(simulate(false, true, scale).samples.length, 0);
+  }
+});
+test("a live three-target fan has flight poses before the impact even across a 180 ms display gap", () => {
+  const view = setup();
+  const state = F.initial(4);
+  state.quarry.active = 2;
+  state.quarry.rank[2] = 1;
+  const hits = [];
+  const g = (view.game = new F.World(
+    state,
+    (type, p) => {
+      if (type === "contact") {
+        hits.push(g.time);
+        cadence.contact(view, p);
+      }
+    },
+    () => 0.7799,
+  ));
+  fencing.practice(g, 0, 1);
+  assert(g.command());
+  const samples = [];
+  let time = 0;
+  for (let i = 0; i < 5; i++) {
+    const last = cadence.run(
+      view,
+      0.18,
+      (dt) => {
+        g.step(dt);
+        return dt;
+      },
+      (dt) => {
+        time += dt;
+        if (g.pet.plumes) samples.push([time, g.pet.plumes.rays[2].plume.age]);
+      },
+    );
+    time += last;
+    // The last slice is recorded by the normal draw.
+    if (g.pet.plumes) samples.push([time, g.pet.plumes.rays[2].plume.age]);
+    same(g.time, time);
+  }
+  assert.equal(hits.length, 3);
+  const first = samples.filter(([at]) => at < hits[0]);
+  assert(first.length >= 2);
+  for (const [at, age] of first) same(at - g.pet.stats.wind, age);
+  assert(hits[0] - first.at(-1)[0] < 0.04);
+});

@@ -631,3 +631,11 @@ The optional journal tuple stores the opening cut and total flange catches, incl
 `FrostQuake.hub` is the outer radius of the actual bronze collar on the descending shoe. During a cast the knight uses that collar for movement and knockback while weapon hits retain the longer carapace. The stride solver measures radial distance lost over a chord. Exact overlaps on dash landing resolve along the last facing. Separation applies a positional correction without converting it to damage. A real knock uses the bronze restitution and the live shoe elevation.
 
 The walk clock advances with actual displacement. The rejected part of a step loads a short world-space shoulder lean. Idle shoulders and knees take that pressure before the foot solver plants both heels. Attacks, raises and hit reactions take precedence.
+
+### Bonded quills
+
+FrostPartners.socket is shared by the draw pose and projectile creation. Each ray carries a separate launch height, descent and distance budget. FrostMissiles.poses records moving victims before integration. FrostPartners.feathers clips the remaining time after release and the interval before a solid, then runs FrostPlume.sweep after separation. Resolve contacts chronologically with a victim set scoped to that fan. Free flights end at the first blocker or the play boundary.
+
+One practice frame can store up to 24 short companion contact records. Pose buffers and particle geometry stay shared. FrostReview keeps the selected contact separate from the frame index for keyboard selection and camera focus. A constrained fit on the marker positions separates crowded mouse targets. Neither clock nor frame time changes.
+
+In practice only, FrostCadence samples long frames while weapons or projectiles are moving. Samples advance the regular rigs and effects through the same physics steps and give the consumed time back to the pose clock. Only the last slice paints the scene. A hit always stops the loop for presentation. The pause budget, quarter speed, F3 memory ceiling and idle expeditions use their ordinary clocks.

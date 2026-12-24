@@ -206,7 +206,7 @@ const FrostView = (() => {
     reset() {
       FrostCadence.reset(this);
       this.rewind = null;
-      this.rewindImpact = null;
+      this.rewindImpact = this.rewindBeasts = null;
       this.floorHit = null;
       this.guardArc = null;
       if (this.chase) FrostPursuit.stop(this);
@@ -2122,6 +2122,7 @@ const FrostView = (() => {
       if (!posed) this.poseUnits();
       const { flying, wells } = g.art.volley;
       const active = [...g.shots, ...g.danger, ...g.drops, ...flying, ...wells];
+      if (g.pet?.plumes) for (const ray of g.pet.plumes.rays) if (!ray.ended) active.push(ray);
       for (const [e, o] of this.items)
         if (!active.includes(e)) {
           release(o);
@@ -2160,7 +2161,7 @@ const FrostView = (() => {
         return true;
       });
     }
-    draw(dt) {
+    draw(dt, sample = false) {
       this.t += dt;
       if (this.south) return FrostSouth.draw(this, dt);
       if (this.stroll) return FrostPromenade.draw(this, dt);
@@ -2313,6 +2314,7 @@ const FrostView = (() => {
       this.objects(dt, posed);
       this.treads.update();
       if (g.practice) FrostRewind.record(this);
+      if (sample) return;
       if (g.siege) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);
       if (g.delve) FrostFX.phosphor.step(this);

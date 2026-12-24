@@ -251,7 +251,7 @@ FrostFX.hunt = (() => {
     });
   }
   function event(v, type, e) {
-    if (type === "iceBreak") FrostFX.quills.shards(v, e);
+    if (type === "iceBreak") FrostFX.quills.shards(v, e, e, e.material);
     else if (type === "prowl") warn(v, e);
     else if (type === "pounce") strike(v, e);
     else if (type === "disrupt" && e.hp > 0) v.pulse(e, blue, 1.283);

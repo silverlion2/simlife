@@ -2197,6 +2197,34 @@ Art.warrior = (() => {
       p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
       shadowAnchors,
     );
+    // These names follow the joint owning the struck triangle. The
+    // three breakable shell plates are a separate layer of protection.
+    if (!hero && !studio) {
+      const limbs = new Map([
+        [head, "头部"],
+        [upper, "躯干"],
+        [body, "腰部"],
+        [cape, "披肩"],
+      ]);
+      for (const a of arms) {
+        limbs.set(a.upper, "上臂");
+        limbs.set(a.lower, "前臂");
+        limbs.set(a.weapon, a.hasShield ? "盾牌" : mage ? "法杖" : "兵刃");
+      }
+      for (const l of legs) {
+        limbs.set(l.thigh, "大腿");
+        limbs.set(l.shin, "小腿");
+        limbs.set(l.shoe, "足部");
+      }
+      for (const [side, plate] of actor.userData.plates || []) limbs.set(plate.node, side ? "肩甲" : "胸甲");
+      for (const part of actor.userData.hitSurface.parts) {
+        for (let node = part.joint; node; node = node.parent)
+          if (limbs.has(node)) {
+            part.region = limbs.get(node);
+            break;
+          }
+      }
+    }
     if (hero && !studio) {
       const receiver =
         kit[0].skin === 5

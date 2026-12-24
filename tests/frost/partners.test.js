@@ -274,3 +274,101 @@ test("a leaping companion clears the foe and parks near the shoulder after a com
   assert(F.distance(p, g.enemies[0]) > 1.52);
   assert(F.distance(p, h) < 1.69);
 });
+
+const Missiles = require("../../js/frost/missiles");
+const Plume = require("../../js/frost/plume");
+function launchAt(z) {
+  const g = bonded(2);
+  D.practice(g, 0, 1);
+  const p = g.pet,
+    e = g.enemies[0];
+  g.enemies = [e];
+  Object.assign(p, { x: 0, z: 0, angle: 0 });
+  Object.assign(g.h, { x: 0, z: -1.7 });
+  Object.assign(e, { x: 0, z });
+  assert(g.command());
+  return { g, p, e };
+}
+test("fan leaves the two wrists and bill at three heights and freezes only once per victim", () => {
+  for (const hz of [12, 20, 30, 60, 120, 240]) {
+    const g = bonded(2);
+    D.practice(g, 0, 1);
+    const marks = [];
+    g.emit = (k, v) => {
+      if (k === "contact") marks.push(v.plume);
+    };
+    assert(g.command());
+    tick(g, Math.ceil(0.61 * hz), 1 / hz);
+    assert.deepEqual(
+      marks.map((m) => [m.i, +m.y.toFixed(3)]),
+      [
+        [0, 0.964],
+        [2, 0.709],
+        [3, 0.829],
+      ],
+    );
+    assert(marks.every((m) => m.ally && !m.outbound && m.vy < 0));
+    assert.equal(g.tally.beastDamage, 56);
+    assert.equal(g.tally.beastHits, 3);
+    assert.equal(g.tally.beastCasts, 1);
+    assert(g.enemies.every((e) => e.stun > 0));
+    tick(g, hz, 1 / hz);
+    assert(!g.pet.plumes);
+    assert.equal(g.tally.beastHits, 3);
+  }
+  const { g, p } = launchAt(0.5);
+  tick(g, 70);
+  assert.equal(g.tally.beastHits, 1);
+  assert.equal(p.plumes.met.size, 1);
+});
+test("first flight uses the remainder of the release tick and can cut a moving target", () => {
+  const { g, p, e } = launchAt(3.812);
+  assert.equal(Missiles.poses(g, 0.1), null);
+  P.step(g, 0.28);
+  const open = Missiles.poses(g, 0.083);
+  assert(open.has(e));
+  P.step(g, 0.083);
+  P.feathers(g, 0.083, open);
+  const fan = p.plumes,
+    ray = fan.rays[2];
+  assert(fan.rays.every((q) => Math.abs(q.plume.age - 0.08) < 1e-8));
+  assert(Math.abs(ray.z - 0.256 - 0.08 * P.featherSpeed) < 1e-8);
+  fan.rays = [ray];
+  P.feathers(g, 0.02);
+  e.x = 1.22;
+  const old = Missiles.poses(g, 0.08);
+  e.x = -1.22;
+  assert(!Plume.sweep(g, ray, e, null, 0, 0.08, 0.08));
+  P.feathers(g, 0.08, old);
+  assert.equal(g.tally.beastHits, 1);
+  assert.equal(e.stun, p.stats.stun);
+  assert(fan.met.has(e));
+});
+test("a wall clips both launch and flight; a crossing after the stop cannot produce a hit", () => {
+  const { g, p, e } = launchAt(4.4);
+  const ice = [];
+  g.emit = (k, v) => {
+    if (k === "iceBreak") ice.push(v);
+  };
+  P.step(g, p.stats.wind);
+  P.feathers(g, p.stats.wind);
+  const ray = p.plumes.rays[2];
+  p.plumes.rays = [ray];
+  g.practice.mode = 5;
+  const post = { x: 0, z: 1.049, w: 2, d: 0.31, y: 1.7, material: "bronze" };
+  g.practice.posts = [post];
+  Object.assign(e, { z: 0.675, x: 1.08 });
+  const old = Missiles.poses(g, 0.08);
+  e.x = -0.21;
+  assert(Plume.sweep(g, ray, e, old, 0, 0.018, 0.018));
+  P.feathers(g, 0.08, old);
+  assert.equal(g.tally.beastHits, 0);
+  assert(!p.plumes);
+  assert.equal(ice.length, 1);
+  assert.equal(ice[0].material, post.material);
+  assert(Math.abs(ice[0].z - (post.z - post.d - Plume.radius)) < 1e-7);
+  post.z = 0.719;
+  const wrist = P.socket(p, 0, g);
+  assert(wrist.z > 0 && wrist.z < post.z - post.d - Plume.radius);
+  assert(P.socket(p, 0).z > post.z - post.d - Plume.radius);
+});

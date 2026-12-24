@@ -253,25 +253,12 @@ FrostFX.companions = (() => {
     }
     return s.mesh();
   }
-  function flight(v, p) {
-    const fx = v.companion;
-    if (fx.flock === p.plumes) return;
-    if (fx.bolts) release(fx.bolts);
-    fx.flock = p.plumes;
-    fx.bolts = null;
-    if (!p.plumes) return;
-    const group = new T.Group();
-    for (const r of p.plumes.rays) group.add(FrostFX.hunt.feather({ ...r, flight: { r: 0.32 } }));
-    v.scene.add(group);
-    fx.bolts = group;
-  }
   function draw(v, t) {
     const p = v.game.pet,
       b = p ? livery(v.game.s, p.id) : null;
     let fx = v.companion;
     if (fx && fx.key !== key(b)) {
       release(fx.body);
-      if (fx.bolts) release(fx.bolts);
       if (fx.guard) release(fx.guard);
       fx = v.companion = null;
     }
@@ -283,7 +270,7 @@ FrostFX.companions = (() => {
       rig.scale.setScalar(scale[p.id]);
       body.add(rig, mark);
       v.scene.add(body);
-      fx = v.companion = { key: key(b), body, rig, mark, bolts: null, flock: null, guard: null };
+      fx = v.companion = { key: key(b), body, rig, mark, guard: null };
       v.gl.shadowMap.needsUpdate = true;
     }
     fx.body.visible = !v.build;
@@ -296,13 +283,6 @@ FrostFX.companions = (() => {
     fx.mark.visible = !v.game.town;
     fx.mark.material.opacity = p.craft?.time > 0 ? 0.937 : 0.625;
     fx.mark.rotation.y = t * 0.59;
-    flight(v, p);
-    if (fx.bolts)
-      for (const [i, o] of fx.bolts.children.entries()) {
-        const r = fx.flock.rays[i];
-        o.visible = !r.ended;
-        o.position.set(r.x, 0.876, r.z);
-      }
     if (p.shield) {
       if (!fx.guard) {
         fx.guard = aegis();
@@ -380,6 +360,7 @@ FrostFX.companions = (() => {
   }
   function event(v, type, p) {
     if (type === "pactWind") {
+      if (p.id === 2) FrostFX.quills.gather(v, p);
       const c = p.craft,
         s = new Strokes(),
         hue = colors[p.id];

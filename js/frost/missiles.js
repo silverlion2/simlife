@@ -99,7 +99,9 @@ const FrostMissiles = (() => {
     const fan =
       g.shots.some((p) => p.plume) ||
       g.enemies.some((e) => e.creature === 3 && e.hunt && !e.hunt.fired && e.hunt.time <= dt);
-    if (!fan && (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet)))) return null;
+    const flight = g.pet?.id === 2 && (g.pet.plumes || g.pet.craft?.time <= dt);
+    if (!fan && !flight && (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet))))
+      return null;
     const old = new Map();
     for (const u of [g.h, ...g.enemies]) old.set(u, { x: u.x, z: u.z, angle: u.angle });
     if (fan || g.art?.brace?.raised) old.get(g.h).board = Face.frame(g, fan);

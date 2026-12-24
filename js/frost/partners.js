@@ -2,6 +2,8 @@
 // Bonded creatures share the player clock and floor. The player is the
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
+  const Plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
+  const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const T = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
@@ -23,7 +25,12 @@ const FrostPartners = (() => {
   const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
   const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
   const bound = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const clear = (g, a, b) => (g.delve ? C.line(g.delve.map, a, b) : !g.trail || T.line(g.trail, a, b));
+  const clear = (g, a, b) =>
+    g.delve
+      ? C.line(g.delve.map, a, b)
+      : g.trail
+        ? T.line(g.trail, a, b)
+        : !physics.training(g) || g.clearSight(a, b);
   const living = (e) => e && e.hp > 0 && !e.shield;
   const contact = (source) => tags.includes(source);
   const featherAngles = [-0.538, -0.269, 0, 0.269, 0.538];
@@ -35,7 +42,7 @@ const FrostPartners = (() => {
       stun: 0.52 + 0.092 * k,
       shield: 0.084 + 0.018 * k,
       duration: 3.5,
-      radius: [1.31, 2.37 + k * 0.112, 0.38, 1.68 + k * 0.103][id],
+      radius: [1.31, 2.37 + k * 0.112, Plume.radius, 1.68 + k * 0.103][id],
       wind: [0.213, 0.327, 0.283, 0.264][id],
       span: [0.316, 0.423, 0.328, 0.317][id],
     };
@@ -235,48 +242,130 @@ const FrostPartners = (() => {
     }
     if (f.count >= 3) p.field = null;
   }
-  // All five flight paths are swept, including frames delayed by hit stop.
-  // One target is cut at most once, even if it stands right at the origin.
-  function feathers(g, p, dt) {
-    const f = p.plumes;
-    const from = f.traveled,
-      to = Math.min(15.2, from + dt * 24);
-    f.traveled = to;
-    for (const ray of f.rays) {
+  // The smaller bonded owl casts two pairs from its wrists and one
+  // from its bill. Five distinct launch stations remain locked in the
+  // world after release, even if the animal starts following again.
+  const featherSpeed = 24,
+    flightLimit = 15.2;
+  const featherNames = ["左外羽", "左内羽", "喙羽", "右内羽", "右外羽"];
+  // A wing can point into a wall even while the owl's centre is
+  // clear. Trace the nock and the free flight by the same rule.
+  function lane(g, a, x, z, length) {
+    const at = (t) => ({ x: a.x + x * t, z: a.z + z * t });
+    const b = at(length);
+    const block = physics.obstacle(g, a, b, Plume.radius);
+    if (block) return { stop: true, travel: bound(block.at, 0, length), material: block.material };
+    if (!g.delve && !physics.training(g) && (!g.combatFloor(b.x, b.z) || !clear(g, a, b))) {
+      let lo = 0,
+        hi = length;
+      for (let k = 0; k < 16; k++) {
+        const mid = (lo + hi) / 2,
+          v = at(mid);
+        if (g.combatFloor(v.x, v.z) && clear(g, a, v)) lo = mid;
+        else hi = mid;
+      }
+      return { stop: true, travel: lo };
+    }
+    return { stop: false, travel: length };
+  }
+  function socket(p, i, g) {
+    const span = Math.abs(i - 2),
+      yaw = p.angle + featherAngles[i];
+    const length = [0.256, 0.318, 0.442][span];
+    const plume = {
+      i,
+      age: 0,
+      ally: true,
+      outbound: false,
+      launch: [0.746, 0.858, 0.997][span],
+      target: [0.691, 0.826, 0.946][span],
+      dip: 0.196,
+    };
+    const x = Math.sin(yaw),
+      z = Math.cos(yaw);
+    const path = g && lane(g, p, x, z, length);
+    const reach = path?.stop ? Math.max(0, path.travel - 0.001) : length;
+    return {
+      x: p.x + x * reach,
+      z: p.z + z * reach,
+      y: plume.launch,
+      yaw,
+      vx: x * featherSpeed,
+      vz: z * featherSpeed,
+      plume,
+      flight: { r: Plume.radius, left: flightLimit - reach },
+      ended: false,
+    };
+  }
+  // A fan penetrates unbroken ranks but cannot pass a solid. Resolve
+  // the first fraction of a clipped flight against the same fraction
+  // of the target's movement; using the whole tick loses crossing hits.
+  function feathers(g, dt, previous) {
+    const p = g.pet,
+      fan = p?.plumes;
+    if (!fan || g.town || g.result || !(dt > 0)) return;
+    const offset = Math.min(dt, fan.delay);
+    fan.delay -= offset;
+    if (offset >= dt) return;
+    const hits = [];
+    const exits = [];
+    for (const ray of fan.rays) {
       if (ray.ended) continue;
-      ray.x = f.x + ray.vx * to;
-      ray.z = f.z + ray.vz * to;
-      if (!clear(g, f, ray)) ray.ended = true;
+      const q = ray.plume;
+      const x = ray.vx / featherSpeed,
+        z = ray.vz / featherSpeed;
+      const { travel, stop, material } = lane(
+        g,
+        ray,
+        x,
+        z,
+        Math.min(featherSpeed * (dt - offset), ray.flight.left),
+      );
+      const step = travel / featherSpeed;
       for (const e of g.enemies) {
-        if (!living(e) || f.met.has(e)) continue;
-        const x = e.x - f.x,
-          z = e.z - f.z;
-        const d = bound(x * ray.vx + z * ray.vz, from, to);
-        const width = p.stats.radius + (e.kind === 2 ? 0.965 : e.anchor ? 0.49 : 0.373);
-        if (Math.hypot(x - d * ray.vx, z - d * ray.vz) > width || !clear(g, f, e)) continue;
-        f.met.add(e);
-        strike(g, p, e, f, 0.824);
+        if (!living(e) || fan.met.has(e)) continue;
+        const h = Plume.sweep(g, ray, e, previous, offset, step, dt);
+        if (h && (!stop || h.f < 1)) hits.push({ ray, h, at: step * h.f });
+      }
+      q.age += step;
+      ray.x += x * travel;
+      ray.z += z * travel;
+      ray.y = Plume.height(q);
+      ray.flight.left -= travel;
+      if (stop || ray.flight.left < 1e-7) {
+        ray.ended = true;
+        exits.push({
+          x: ray.x,
+          y: ray.y,
+          z: ray.z,
+          vx: ray.vx,
+          vz: ray.vz,
+          vy: Plume.slope(q),
+          material,
+          ally: true,
+        });
       }
     }
-    if (to >= 15.2 || f.rays.every((r) => r.ended)) p.plumes = null;
+    hits.sort((a, b) => a.at - b.at || a.h.mark.i - b.h.mark.i);
+    for (const { ray, h } of hits) {
+      const { e, mark } = h;
+      if (g.result || !living(e) || fan.met.has(e)) continue;
+      const origin = { x: h.x - ray.vx * 0.01, z: h.z - ray.vz * 0.01, plume: { ...mark, ally: true } };
+      if (!clear(g, origin, e) || !g.clearSight(origin, e)) continue;
+      fan.met.add(e);
+      strike(g, p, e, origin, 0.824);
+    }
+    for (const end of exits) g.emit("iceBreak", end);
+    if (fan.rays.every((r) => r.ended)) p.plumes = null;
   }
-  function release(g, p, c) {
+  function release(g, p, c, delay) {
     c.released = true;
     p.cd = p.stats.wait;
     g.tally.beastCasts++;
     p.aim = null;
     p.swing = 0.53;
     if (p.id === 1) p.field = { ...c.end, count: 0, next: 0.152 };
-    if (p.id === 2)
-      p.plumes = {
-        ...point(p),
-        met: new Set(),
-        traveled: 0,
-        rays: featherAngles.map((a) => {
-          const yaw = p.angle + a;
-          return { ...point(p), yaw, vx: Math.sin(yaw), vz: Math.cos(yaw), ended: false };
-        }),
-      };
+    if (p.id === 2) p.plumes = { met: new Set(), delay, rays: featherAngles.map((_, i) => socket(p, i, g)) };
     if (p.id === 3) {
       p.expires = p.stats.duration;
       p.shield = Math.ceil(g.attributes.hp * p.stats.shield);
@@ -315,6 +404,7 @@ const FrostPartners = (() => {
   }
   function cast(g, p, dt) {
     const c = p.craft;
+    const whole = dt;
     if (c.time > 0) {
       const e = choose(g, p, p.target);
       if (!e) {
@@ -330,7 +420,7 @@ const FrostPartners = (() => {
       dt -= used;
       if (c.time > 0) return;
     }
-    if (!c.released) release(g, p, c);
+    if (!c.released) release(g, p, c, whole - dt);
     c.active = Math.min(c.span, c.active + dt);
     if (p.id === 0 || p.id === 3) leap(g, p, c);
     if (c.active >= c.span) p.craft = p.hunt = p.target = null;
@@ -366,8 +456,22 @@ const FrostPartners = (() => {
     if (p.craft) cast(g, p, dt);
     else follow(g, p, dt);
     if (p.field && (p.field.next -= dt) <= 0) ignite(g, p);
-    if (p.plumes) feathers(g, p, dt);
   }
-  return { tags, featherAngles, contact, mark, step, create, command, power, describe, absorb };
+  return {
+    tags,
+    featherAngles,
+    featherSpeed,
+    featherNames,
+    socket,
+    feathers,
+    contact,
+    mark,
+    step,
+    create,
+    command,
+    power,
+    describe,
+    absorb,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostPartners;

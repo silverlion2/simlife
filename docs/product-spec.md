@@ -566,3 +566,7 @@ Players can license a bracket per shield, refit it at the port, change cuts for 
 ### Close the distance
 
 When the six legs plant, walk into the inner refuge and stop against the brass collar. Slide around it, dash through or withdraw before the next slam. The tutor reports unused clearance in centimetres. Holding a direction into a solid object now loads the shoulders and knees instead of cycling an idle walk.
+
+### 五羽齐射
+
+在驯兽场带上霜冠夜枭，进演武场选「群体试刃」，按 V 手动下令。蓄势时还可以锁定新的目标。一旦出手，五支冰羽沿各自的方向飞行，能连续贯穿前后排，对同一名敌人只结算一次伤害与冻结。木箱、训练柱和墓道墙壁能截断飞行。按 F3 可查看贯穿时每一处独立的落点。

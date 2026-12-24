@@ -13,7 +13,24 @@ const FrostCadence = (() => {
     if (!view.game.practice && !(view.feedback && (p.caught || p.force >= 0.48))) return;
     if (!p.bump || p.source !== "groundStrike") view.land = true;
   }
-  function run(view, dt, advance) {
+  // At low display rates a projectile may reach its victim before the
+  // next paint. During a drill keep the intervening real poses without
+  // an extra GPU submission. Record only active attacks and reactions.
+  function kinetic(g) {
+    return !!(
+      g.pet?.craft ||
+      g.pet?.plumes ||
+      g.pet?.field ||
+      g.art?.cut ||
+      g.art?.press ||
+      g.shots?.length ||
+      g.danger?.length ||
+      g.art?.volley?.flying?.length ||
+      g.enemies?.some((e) => e.hunt || e.wind || e.aim || e.hit > 0 || e.bruise > 0)
+    );
+  }
+  /** @param {(dt: number) => void} [sample] */
+  function run(view, dt, advance, sample) {
     let remaining = Math.min(limit, dt + (view.carry || 0));
     let time = 0;
     reset(view);
@@ -33,6 +50,19 @@ const FrostCadence = (() => {
         view.hold -= stopped;
         view.carry = remaining - stopped;
         break;
+      }
+      // A sample consumes the elapsed pose time. A hit is always left
+      // for the visible paint, as is the final slice of a slow frame.
+      if (
+        sample &&
+        view.game.practice &&
+        time >= 1 / 60 - 1e-7 &&
+        remaining >= 1 / 60 &&
+        kinetic(view.game)
+      ) {
+        view.elapsed = 0;
+        sample(time);
+        time = 0;
       }
     }
     view.elapsed = 0;

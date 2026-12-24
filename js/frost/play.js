@@ -3611,6 +3611,9 @@
     game.step(sim);
     return sim;
   }
+  function practiceSample(dt) {
+    view.draw(dt, true);
+  }
   function frame(now) {
     if (stopped) return;
     // Some browsers deliver throttled animation frames while hidden.
@@ -3655,7 +3658,7 @@
     if (!screen && !view.build) {
       if (view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = cursorPoint();
-      actionTime = FrostCadence.run(view, dt, combatStep);
+      actionTime = FrostCadence.run(view, dt, combatStep, game.practice ? practiceSample : undefined);
       if (game.result && view.aftermath >= 1.22) show("result");
     }
     if (!screen) {

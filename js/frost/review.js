@@ -17,12 +17,39 @@ const FrostReview = (() => {
     cloth: "衣料",
   };
   function nextImpact(r, step) {
-    if (!r.marks.length) return r.index;
-    if (step < 0) {
-      for (let i = r.marks.length - 1; i >= 0; --i) if (r.marks[i] < r.index) return r.marks[i];
-      return r.marks.at(-1);
+    const all = r.marks;
+    if (!all.length) return null;
+    const j = r.choice && r.choice.i === r.index ? all.indexOf(r.choice) : -1;
+    if (j >= 0) return all[(j + step + all.length) % all.length];
+    if (step < 0) return all.findLast((m) => m.i < r.index) ?? all.at(-1);
+    return all.find((m) => m.i > r.index) ?? all[0];
+  }
+  // Keep close contacts separate on the mouse rail. Pool neighbouring
+  // markers around their mean; never alter the frame or the seek clock.
+  function spread(r, width) {
+    const n = r.marks.length;
+    if (!n || width < 1) return;
+    const gap = Math.min(17, width / n);
+    const groups = [];
+    for (let i = 0; i < n; i++) {
+      const value = r.marks[i].at * width - i * gap;
+      groups.push({ value, n: 1 });
+      while (groups.length >= 2 && groups.at(-2).value > groups.at(-1).value) {
+        const b = groups.pop(),
+          a = groups.at(-1);
+        a.value = (a.value * a.n + b.value * b.n) / (a.n + b.n);
+        a.n += b.n;
+      }
     }
-    return r.marks.find((i) => i > r.index) ?? r.marks[0];
+    let j = 0;
+    for (const group of groups) {
+      const x = Math.min(width - (n - 1) * gap - gap * 0.5, Math.max(gap * 0.5, group.value));
+      for (let i = 0; i < group.n; i++, j++) {
+        const t = r.marks[j].tag;
+        t.style.left = x + j * gap + "px";
+        t.style.width = Math.min(gap, 15) + "px";
+      }
+    }
   }
   function caption(hit) {
     const kind =
@@ -72,9 +99,11 @@ const FrostReview = (() => {
     $("reviewSpeed").textContent = rates[r.speed] + "×";
     $("reviewBack").disabled = !i;
     $("reviewAhead").disabled = i === frames.length - 1;
-    const last = r.marks.findLast((j) => j <= i && now - frames[j].time < 0.184);
+    const last =
+      r.choice?.i === i ? r.choice : r.marks.findLast((m) => m.i <= i && now - frames[m.i].time < 0.184);
     const live = r.pinned && !r.active;
-    const hit = live ? null : frames[last]?.hit;
+    const hit = live ? null : last?.hit;
+    for (const m of r.marks) m.tag.classList.toggle("selected", !!hit && m === last);
     const motion = $("reviewTravel");
     const { drift, plate } = frames[i];
     motion.hidden = live || (!drift && !plate);
@@ -93,7 +122,7 @@ const FrostReview = (() => {
       label.textContent = caption(hit);
       value.textContent = hit.total ? (hit.returned ? hit.returned + " " : "") + Math.round(hit.total) : "";
     } else {
-      const j = r.marks.find((i0) => i0 > i);
+      const j = r.marks.find((m) => m.i > i)?.i;
       label.textContent =
         j != null
           ? "距离命中 " + Math.round(1000 * (frames[j].time - now)) + " ms"
@@ -114,7 +143,7 @@ const FrostReview = (() => {
       unit === view.game.h ? view.hero : unit === view.game.pet ? view.companion?.body : view.units.get(unit);
     return model?.position;
   }
-  function pick(view, index, manual = true, live = false) {
+  function pick(view, index, manual = true, live = false, choice = null) {
     const p = view.frozen;
     const r = p?.review;
     if (!r) return;
@@ -123,6 +152,7 @@ const FrostReview = (() => {
       x = root?.x,
       z = root?.z;
     const clip = Replay.seek(view, r, index, live);
+    r.choice = choice;
     if (root) {
       p.x += root.x - x;
       p.z += root.z - z;
@@ -159,16 +189,27 @@ const FrostReview = (() => {
     for (let i = 0; i < clips.length; i++) {
       const shot = clips[i];
       if (!shot.hit) continue;
-      r.marks.push(i);
-      const tag = document.createElement("button");
-      tag.type = "button";
-      tag.title = "跳至 " + (shot.time - start).toFixed(2) + " s　" + caption(shot.hit);
-      tag.setAttribute("aria-label", tag.title);
-      tag.className = shot.hit.guard ? "guard " + shot.hit.guard : shot.hit.defender ? "received" : "";
-      tag.style.left = ((shot.time - start) / r.duration) * 100 + "%";
-      tag.onclick = () => pick(view, i);
-      tags.appendChild(tag);
+      const list = shot.contacts || [shot.hit];
+      for (const [k, hit] of list.entries()) {
+        const tag = document.createElement("button");
+        const m = { i, hit, at: (shot.time - start) / r.duration, tag };
+        r.marks.push(m);
+        tag.type = "button";
+        tag.title =
+          "跳至 " +
+          (shot.time - start).toFixed(2) +
+          " s　" +
+          (list.length > 1 ? "同帧 " + (k + 1) + "/" + list.length + "　" : "") +
+          caption(hit);
+        tag.setAttribute("aria-label", tag.title);
+        tag.className = hit.guard ? "guard " + hit.guard : hit.defender ? "received" : hit.ally ? "ally" : "";
+        tag.onclick = () => pick(view, i, true, false, m);
+        tags.appendChild(tag);
+      }
     }
+    r.observer = new ResizeObserver(([entry]) => spread(r, entry.contentRect.width));
+    r.observer.observe(tags);
+    spread(r, tags.clientWidth);
     $("reviewFocus").disabled = $("reviewHit").disabled = !r.marks.length;
     const rail = $("reviewSeek");
     rail.max = String(Math.max(1, Math.round(r.duration * 1000)));
@@ -182,9 +223,12 @@ const FrostReview = (() => {
     const p = view.frozen,
       r = p.review;
     if (!r.marks.length) return;
-    const index = r.marks.reduce((a, b) => (Math.abs(b - r.index) < Math.abs(a - r.index) ? b : a));
-    pick(view, index);
-    const hit = r.tape.clips[index].hit;
+    const chosen =
+      r.choice?.i === r.index
+        ? r.choice
+        : r.marks.reduce((a, b) => (Math.abs(b.i - r.index) < Math.abs(a.i - r.index) ? b : a));
+    const { i: index, hit } = chosen;
+    pick(view, index, true, false, chosen);
     const T = Art.T;
     const point = new T.Vector3(hit.x, hit.y, hit.z);
     const skins = r.tape.tracks.map((t) => t.actor.userData.hitSurface?.draw).filter(Boolean);
@@ -196,7 +240,7 @@ const FrostReview = (() => {
     const axis = new T.Vector3(),
       eye = new T.Vector3();
     let best = -Infinity;
-    const again = r.focus === index;
+    const again = r.focus === chosen;
     const before = p.yaw;
     for (const [offset, pitch] of [
       [1.887, 0.157],
@@ -224,7 +268,7 @@ const FrostReview = (() => {
       p.pitch = pitch;
       if (!again && cover < 0.064 && alignment > 0.59) break;
     }
-    r.focus = index;
+    r.focus = chosen;
     p.x = hit.x;
     p.y = Math.max(0.17, hit.y - length * 0.067);
     p.z = hit.z;
@@ -262,11 +306,11 @@ const FrostReview = (() => {
         pick(view, end, true, true);
         break;
       case "lastHit":
-        pick(view, nextImpact(r, -1));
+      case "nextHit": {
+        const m = nextImpact(r, cmd === "lastHit" ? -1 : 1);
+        if (m) pick(view, m.i, true, false, m);
         break;
-      case "nextHit":
-        pick(view, nextImpact(r, 1));
-        break;
+      }
       default:
         return false;
     }
@@ -293,6 +337,7 @@ const FrostReview = (() => {
   function close(view) {
     const r = view.frozen.review;
     if (!r) return;
+    r.observer.disconnect();
     Replay.close(view, r);
     $("reviewMarks").replaceChildren();
     const rail = $("reviewSeek");

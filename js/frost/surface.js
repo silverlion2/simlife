@@ -145,6 +145,30 @@ FrostFX.surface = (() => {
     const coating = layer === 1240 ? "锁环" : layer === 1380 ? "珐琅" : layer === 1120 ? "錾纹钢" : null;
     return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
   }
+  // The model may expose a glove, strap, boot or haft below a plate.
+  // This affects only the visual contact, never the actor's defence.
+  function region(actor, spot, q) {
+    const garment = spot.part.region;
+    const tag = Math.round(actor.userData.hitSurface.geom.attributes.finish.getX(spot.match / 3) * 1000);
+    const material =
+      tag === 911
+        ? "bronze"
+        : tag === 816
+          ? "crystal"
+          : tag > 0 && tag < 1500
+            ? "plate"
+            : tag === -5000
+              ? "leather"
+              : tag === -1000 || tag === -2000
+                ? "hide"
+                : tag === -4000
+                  ? "bone"
+                  : !tag && garment !== "兵刃" && garment !== "法杖" && garment !== "盾牌"
+                    ? "cloth"
+                    : q.material;
+    const coating = tag === 1240 ? "锁环" : tag === 1380 ? "珐琅" : tag === 1120 ? "錾纹钢" : null;
+    return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
+  }
   function arrow(section = 0) {
     const f = new Form(),
       shaft = alloy(0x915023),
@@ -482,7 +506,11 @@ FrostFX.surface = (() => {
               (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
           ));
     if (!spot) return aim;
-    const face = dressed ? dressing(actor, spot, q) : q;
+    const face = dressed
+      ? dressing(actor, spot, q)
+      : spot.part.region && FrostPartners.contact(p.source)
+        ? region(actor, spot, q)
+        : q;
     // A boot's upper and tread share a joint. On a pressure wave the
     // tread, rather than a decorative seam or spur, transmits the blow.
     if (boot) {

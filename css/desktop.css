@@ -501,6 +501,13 @@
   background: #f3c477;
   border: 1px solid #ffe0a9;
 }
+#reviewMarks button.ally::before {
+  background: #57d7ba;
+  border-color: #adffe3;
+}
+#reviewMarks button.selected::before {
+  box-shadow: 0 0 3px 1px #fffacc, 0 0 8px #ffc685;
+}
 #reviewMarks button.received::before {
   background: #c6594e;
   border-color: #fd9b7b;

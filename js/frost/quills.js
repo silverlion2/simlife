@@ -13,11 +13,11 @@ FrostFX.quills = (() => {
   const cyan = 0x79f4ff,
     white = 0xedffff,
     amber = 0xffcf73;
-  function crystal(back = false) {
+  function crystal(back = false, ally = false) {
     const f = new Form();
-    const light = lit(white),
-      dark = lit(back ? 0x9b493c : 0x265aa8),
-      rim = lit(back ? amber : cyan);
+    const light = lit(ally ? 0x86d4c5 : white),
+      dark = lit(back ? 0x9b493c : ally ? 0x126d79 : 0x265aa8),
+      rim = lit(back ? amber : ally ? 0x50e9ad : cyan);
     f.sweep(
       light,
       [
@@ -69,9 +69,9 @@ FrostFX.quills = (() => {
     }
     return f.bake();
   }
-  function wake(back) {
+  function wake(back, ally = false) {
     const s = new Strokes();
-    const hue = back ? amber : cyan;
+    const hue = back ? amber : ally ? 0x68ffd1 : cyan;
     for (let j = 0; j < 3; j++) {
       const a = (j * tau) / 3;
       const points = [];
@@ -81,7 +81,7 @@ FrostFX.quills = (() => {
           r = 0.098 + 0.049 * sin(f * pi);
         points.push([sin(theta) * r, cos(theta) * r, -0.164 - 1.41 * f, 0.064 * (1 - f * f) + 0.002]);
       }
-      s.ribbon(points, hue, 0.476);
+      s.ribbon(points, hue, ally ? 0.246 : 0.476);
     }
     s.ribbon(
       [
@@ -90,7 +90,7 @@ FrostFX.quills = (() => {
         [0, 0, -1.768, 0.003],
       ],
       hue,
-      0.574,
+      ally ? 0.312 : 0.574,
     );
     return s.mesh();
   }
@@ -112,9 +112,15 @@ FrostFX.quills = (() => {
       (k, w) => [sin(k * tau) * (p.flight.r + w), 0, cos(k * tau) * (p.flight.r + w)],
     );
     const ground = mark.mesh();
-    const shaft = crystal(),
-      trail = wake(false),
-      halo = Art.halo(0x2aa5ff, 0.983, 0.719);
+    const shaft = crystal(false, q.ally),
+      trail = wake(false, q.ally),
+      halo = Art.halo(q.ally ? 0x2ef5b9 : 0x2aa5ff, 0.983, q.ally ? 0.351 : 0.719);
+    if (q.ally) {
+      shaft.scale.set(0.665, 0.665, 1);
+      trail.scale.set(0.612, 0.612, 0.7);
+      halo.scale.multiplyScalar(0.463);
+      ground.visible = false;
+    }
     spin.add(shaft, trail, halo);
     g.add(ground, spin);
     let returned = false,
@@ -130,7 +136,12 @@ FrostFX.quills = (() => {
         spin.add(crystal(true), streak, Art.halo(amber, 1.16, 0.784));
       }
       const pitch = -atan2(P.slope(q), hypot(p.vx, p.vz));
-      spin.rotation.set(pitch, atan2(p.vx, p.vz), q.age * 4.386 + (q.i - 1) * 0.641, "YXZ");
+      spin.rotation.set(
+        pitch,
+        atan2(p.vx, p.vz),
+        q.age * 4.386 + (q.ally ? (q.i - 2) * 0.709 : (q.i - 1) * 0.641),
+        "YXZ",
+      );
       ground.position.y = 0.104 - p.y;
       if (!returned) trail.scale.z = 0.36 + 0.64 * ease(q.age / 0.155);
       else {
@@ -190,6 +201,52 @@ FrostFX.quills = (() => {
     view.timed(g, p.max + 0.215, tick);
     tick();
   }
+  // Each wrist sends two feathers, the bill one. Interpolate from
+  // the actual joints to the *current* world sockets, even when the
+  // owl retargets during the draw.
+  function gather(view, pet) {
+    const cast = pet.craft;
+    const group = new T.Group();
+    const feathers = FrostPartners.featherAngles.map((_, i) => {
+      const blade = crystal(false, true);
+      group.add(blade);
+      return { blade, i };
+    });
+    const goal = new T.Vector3();
+    group.userData.fan = cast;
+    function update() {
+      group.visible = pet.craft === cast && !cast.released && view.game.pet === pet;
+      if (!group.visible) return;
+      const pins = view.companion?.rig.userData.pinion;
+      const u = FrostWild.charge(cast);
+      for (const { blade, i } of feathers) {
+        const slot = i < 2 ? 0 : i === 2 ? 1 : 2;
+        const outer = i === 0 || i === 4;
+        const q = FrostPartners.socket(pet, i, view.game);
+        const grip = pins?.[slot];
+        if (grip) {
+          if (slot === 1) blade.position.set(0, -0.126, 0.538);
+          else
+            blade.position.set(
+              (i < 2 ? -1 : 1) * (outer ? 0.246 : 0.028),
+              outer ? 0.082 : 0.021,
+              outer ? -0.056 : 0.084,
+            );
+          grip.localToWorld(blade.position);
+        } else blade.position.copy(q);
+        const begin = outer ? 0.129 : 0.294;
+        const t = ease((u - begin) / (1 - begin));
+        blade.position.lerp(goal.copy(q), t);
+        blade.position.y += sin(pi * t) * (outer ? 0.151 : 0.047);
+        const slope = -atan2(P.slope(q.plume), FrostPartners.featherSpeed);
+        blade.rotation.set(-0.514 * (1 - t) + slope * t, q.yaw, (i - 2) * (0.709 + (1 - t) * 0.615), "YXZ");
+        const scale = 0.003 + 0.997 * ease((u - 0.043) / 0.882);
+        blade.scale.set(scale * 0.665, scale * 0.665, scale);
+      }
+    }
+    view.timed(group, cast.max + 0.188, update);
+    update();
+  }
   // Fragments use the same facet normal, material, floor and wall
   // restitution as hot chips. Each stop uses one small instance buffer.
   function shards(view, mark, point = mark, material = "ice", retained = false) {
@@ -197,7 +254,11 @@ FrostFX.quills = (() => {
     const fast = view.quality === "fast",
       count = retained ? (fast ? 3 : 6) : fast ? 7 : 14;
     const gold = mark.outbound;
-    const tints = gold ? [0xffb653, 0xffffdb, 0xf38639] : [0x8feafa, 0xedffff, 0x3792ef];
+    const tints = gold
+      ? [0xffb653, 0xffffdb, 0xf38639]
+      : mark.ally
+        ? [0x80ffcb, 0xf0fff9, 0x3dd4e1]
+        : [0x8feafa, 0xedffff, 0x3792ef];
     const materialKey = material === "ice" ? "crystal" : material;
     const life = retained ? 0.47 : 0.73;
     const geom = new T.OctahedronGeometry(1, 0);
@@ -264,7 +325,7 @@ FrostFX.quills = (() => {
     shards(view, mark, point, point.material, soft);
     if (!spot || view.feedback === 0) return;
     const g = new T.Group(),
-      blade = crystal(mark.outbound);
+      blade = crystal(mark.outbound, mark.ally);
     // Hold the shaft in the struck joint briefly. The feather pulls out
     // of mail and shatters sooner than it does against hide or leather.
     g.userData.fixedTo = actor;
@@ -285,8 +346,10 @@ FrostFX.quills = (() => {
       g.matrixWorldNeedsUpdate = true;
       blade.quaternion.copy(rest);
       blade.rotateX(0.214 * sin(age * 61) * exp(-age * 9.9));
-      const s = soft ? 1 - ease((t - 0.66) / 0.34) : 1 - ease((t - 0.14) / 0.86);
-      blade.scale.setScalar(s);
+      // Penetrating feathers leave a splinter on each new victim.
+      const s = (mark.ally ? 0.387 : 1) * (soft ? 1 - ease((t - 0.66) / 0.34) : 1 - ease((t - 0.14) / 0.86));
+      const width = mark.ally ? 0.665 * s : s;
+      blade.scale.set(width, width, s);
       toe.set(0, 0, P.radius * s).applyQuaternion(blade.quaternion);
       blade.position.copy(spot.local).sub(toe);
     }
@@ -294,5 +357,5 @@ FrostFX.quills = (() => {
     update(0);
   }
   const altitude = (mark) => stops.get(mark)?.y ?? mark.y;
-  return { cock, projectile, stop, shards, altitude, seated: (mark) => stops.has(mark) };
+  return { cock, gather, projectile, stop, shards, altitude, seated: (mark) => stops.has(mark) };
 })();

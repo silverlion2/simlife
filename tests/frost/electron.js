@@ -68,7 +68,8 @@ async function test() {
   const packaged = process.argv.slice(2).find((a) => a !== "--recovery");
   const executablePath = packaged ? path.resolve(packaged) : require("electron");
   const args = ["--host-rules=MAP * ~NOTFOUND", "--disable-background-networking"];
-  if (process.platform === "linux" && process.env.CI) args.push("--no-sandbox", "--enable-unsafe-swiftshader");
+  if (process.platform === "linux" && process.env.CI)
+    args.push("--no-sandbox", "--enable-unsafe-swiftshader");
   if (!packaged) args.push(root);
   const env = { ...process.env, SIMLIFE_TEST_USER_DATA: profile };
   let app;
@@ -79,7 +80,12 @@ async function test() {
       env,
     });
     const page = await app.firstWindow({ timeout: 60000 });
-    const loaded = () => page.waitForSelector("#loading", { state: "hidden", timeout: 120000 });
+    // CI runs Mesa/SwiftShader. The first transition may wait for the
+    // whole landscape pass to complete before a click is acknowledged.
+    const software = process.platform === "linux" && process.env.CI;
+    if (software) page.setDefaultTimeout(120000);
+    const loaded = () =>
+      page.waitForSelector("#loading", { state: "hidden", timeout: software ? 300000 : 120000 });
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
     await loaded();
