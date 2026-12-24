@@ -38,7 +38,7 @@ const FrostWild = (() => {
       name: "霜冠夜枭",
       trait: "飞禽 · 弹幕",
       skill: "折光飞羽",
-      tactic: "展开双翼后向三条直线射出冰羽。靠近时远离中线，贴身举盾可以反弹。",
+      tactic: "展翼时错开三条羽道。中羽低飞，用平架挡下。及时架反能让冰羽飞回去。",
       lore: "王庭信使留下的银环依然系在爪上。它不再送信，只在飞雪中守着一扇没有人敲响的门。",
       wind: 0.759,
       span: 0.369,
@@ -49,25 +49,11 @@ const FrostWild = (() => {
       force: 85,
     },
   ];
-  const volley = [-0.391, 0, 0.391];
+  const { ray } = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
+  const plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
+  const volley = plume.angles;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  // Each locked combat room is convex. Clip against the same walls as
-  // movement before drawing the prediction, including the diagonal corners.
-  function ray(g, e, angle, length) {
-    const x = Math.sin(angle),
-      z = Math.cos(angle);
-    let lo = 0,
-      hi = length;
-    const fits = (d) => g.combatFloor(e.x + x * d, e.z + z * d);
-    if (fits(hi)) return hi;
-    for (let i = 0; i < 14; i++) {
-      const d = (lo + hi) / 2;
-      if (fits(d)) lo = d;
-      else hi = d;
-    }
-    return lo;
-  }
   function begin(g, e) {
     if (!e.creature || e.stun > 0 || e.hunt || e.landingBite || e.hp <= 0) return false;
     const id = e.creature,
@@ -110,8 +96,8 @@ const FrostWild = (() => {
   const charge = (p) => clamp(1 - p.time / p.max, 0, 1);
   const progress = (p) => clamp(p.active / p.span, 0, 1);
   const ring = (p) => p.inner + (p.r - p.inner) * progress(p);
-  // Straight projectiles (including owl feathers) travel this chord.
-  // A wolf uses the four animated paths in FrostPounce.trace instead.
+  // Older linear shots use this finite chord. Special attacks sweep
+  // both the player and the moving hazard over the same subinterval.
   function swept(start, end, h) {
     const dx = end.x - start.x,
       dz = end.z - start.z;
@@ -150,8 +136,7 @@ const FrostWild = (() => {
       p.fired = true;
       e.swing = p.span;
       g.emit("pounce", e);
-      if (p.id === 3)
-        for (const { a, length } of p.flights) g.fire(e, p.angle + a, 5.871, { r: p.r, left: length });
+      if (p.id === 3) plume.release(g, e, p, whole - dt);
     }
     if (p.id === 1) {
       p.leap = true;
@@ -235,6 +220,20 @@ const FrostWild = (() => {
     e.swing = e.hunt.fired ? b.span - e.hunt.active : 0;
     return e;
   }
-  return { pounce, beasts, volley, begin, charge, progress, ring, swept, closing, step, interrupt, demo };
+  return {
+    plume,
+    pounce,
+    beasts,
+    volley,
+    begin,
+    charge,
+    progress,
+    ring,
+    swept,
+    closing,
+    step,
+    interrupt,
+    demo,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostWild;

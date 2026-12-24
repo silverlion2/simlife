@@ -32,6 +32,8 @@ async function bake() {
     await page.goto("http://bestiary.invalid/");
     for (const name of [
       "three",
+      "trajectory",
+      "plume",
       "pounce",
       "traction",
       "quake",

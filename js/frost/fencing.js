@@ -281,6 +281,7 @@ const FrostFencing = (() => {
     const bite = source === "claw" ? origin.striking?.bite : undefined;
     return {
       bite,
+      plume: missile ? origin.plume : undefined,
       id,
       angle: relative,
       side,
@@ -336,6 +337,9 @@ const FrostFencing = (() => {
     h.mp = Math.min(100, h.mp + 12);
     g.riposte = 1.8;
     a.defense = 0.746;
+    // A timed feather catch turns the projectile in flight. Its damage
+    // and stagger are paid only when that return finds a target.
+    if (block.plume) return 0;
     const target = owner?.hp > 0 ? owner : source === "claw" ? origin : g.nearest(h, 13);
     if (target && target.hp > 0 && !target.shield && B.line(g, h, target)) {
       if (source === "missile") g.emit("bolt", { a: h, b: target, rebound: block });
@@ -639,6 +643,13 @@ const FrostFencing = (() => {
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
     if (g.practice?.relay) return relay.tempo(g);
+    if (g.practice?.mode === 4 && g.zone === 2 && g.practice.slow) {
+      const P = typeof module !== "undefined" ? require("./plume") : FrostPlume;
+      const threat = P.incoming(g);
+      if (threat) return threat.eta < 0.248 ? 0.153 : 0.547;
+      if (g.shots.some((s) => s.plume?.outbound)) return 0.243;
+      if (g.enemies[0]?.hunt) return 0.574;
+    }
     if (g.practice?.mode === 4 && g.zone === 1 && g.practice.slow) {
       const p = g.enemies[0]?.hunt;
       if (p) return p.fired ? 0.293 : p.time < 0.24 ? 0.268 : 0.752;
@@ -726,7 +737,7 @@ const FrostFencing = (() => {
     const lock = carry && g.lock === g.enemies[0],
       sight = carry && g.sight === g.enemies[0];
     const keepSlow =
-      (mode === 3 || (mode === 4 && zone <= 1)) && restart && g.practice?.mode === mode && !!g.practice.slow;
+      (mode === 3 || (mode === 4 && zone <= 2)) && restart && g.practice?.mode === mode && !!g.practice.slow;
     g.home();
     g.zone = zone;
     g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 || keepSlow };

@@ -295,6 +295,24 @@ const FrostRewind = (() => {
     }
   }
   function guardLabel(view, hit) {
+    const quill = hit.plume ?? hit.caught?.plume;
+    if (quill) {
+      const stop = hit.caught;
+      const action = quill.outbound
+        ? "反羽命中"
+        : stop
+          ? hit.strong
+            ? "架反冰羽"
+            : stop.stop?.rim
+              ? "盾缘截羽"
+              : "盾面截羽"
+          : hit.throughGuard
+            ? "冰羽漏防"
+            : "冰羽命中";
+      return (
+        action + " · " + FrostPlume.labels[quill.i] + " " + FrostFX.quills.altitude(quill).toFixed(2) + " 米"
+      );
+    }
     if (hit.wave) return "足底震波 · " + FrostTraction.label(hit.wave.material);
     if (hit.incoming?.bite) return hit.throughGuard ? "扑咬漏防" : "扑咬";
     if (hit.throughGuard) {

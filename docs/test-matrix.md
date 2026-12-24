@@ -514,3 +514,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `node --test tests/frost/wild.test.js` covers grazing and parallel motion, a double crossing between samples, an impact clipped by windup, both fixed limits, a dash, a ward and a raised shield. At 3.2 m on stone compare contact and displacement over 12 to 144 updates per second. Change boots or stand on ash and verify the loss of health stays the same.
 - `npm run test:frost:rigs` tracks the six toes, knee cylinders, press, recovery order and band geometry at 120 Hz. Check ground clearance at first release and the selected boot in real geometry.
 - `npm run test:frost:quake` opens the second beast drill, switches speed, checks the five receipt rows, inspects a sole hit in F3, resets with Z and compares progression after returning home.
+
+### Royal court owl
+
+- `node --test tests/frost/wild.test.js` compares the low and high guard at nine rates from 12 to 240 Hz. Verify the left and right lanes, the gap, a dash, three shield profiles, two moving centres, partial ticks and a return that hits a new target or goes wide.
+- `npm run test:frost:rigs` follows three volleys from wing sockets through low interception, missed guard and timed return. Compare travel orientation, actual attachment, fragment height, recovery and release.
+- `npm run test:frost:plume` switches the third beast drill to slow practice. Hold Shift, inspect the rim or face, return to real speed and take the next hit at 1024 × 720. Inspect both in F3 and compare saved progress after leaving.

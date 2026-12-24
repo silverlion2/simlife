@@ -179,13 +179,15 @@ const FrostPhysics = (() => {
   const edged = (s) => s === "blade" || s === "art" || s === "cross" || s === "flurry" || s === "riposte";
   function contact(g, u, p) {
     const [radius, mass, chest, cap, width] = profile(g, u);
-    const arm = edged(p.source)
-      ? g.s?.equip?.[0]?.imprint?.skin || 0
-      : p.source === "arrow" || p.source === "salvo"
-        ? 3
-        : p.source === "spark"
-          ? 4
-          : -1;
+    const arm = p.plume
+      ? -1
+      : edged(p.source)
+        ? g.s?.equip?.[0]?.imprint?.skin || 0
+        : p.source === "arrow" || p.source === "salvo"
+          ? 3
+          : p.source === "spark"
+            ? 4
+            : -1;
     const swing = arm >= 0 && arm !== 3 && arm !== 4;
     const pommel = arm === 5 && p.pommel === true;
     const thrust = (arm === 5 && (p.combo === 0 || p.source === "art")) || arm === 3 || arm === 4;
@@ -326,6 +328,17 @@ const FrostPhysics = (() => {
         q.speed *= 1 - strike.padding.travel;
         q.vertical *= 1 - strike.padding.travel;
       }
+    }
+    const plume = p.plume;
+    if (plume) {
+      q.x = plume.x;
+      q.y = plume.y;
+      q.z = plume.z;
+      q.normal = plume.normal;
+      q.edge = q.push = plume.angle;
+      q.vertical = plume.vy * 0.217;
+      q.speed *= plume.outbound ? 1.167 : 0.838;
+      q.thrust = true;
     }
     const wave = p.wave;
     if (wave) {

@@ -5927,6 +5927,194 @@ async function render() {
   }
   testPawPlants();
 
+  function testWing(level) {
+    const s = Frost.initial(41);
+    s.wins = [1, 1, 1];
+    const actor = Art.creature(3);
+    const hero = Art.warrior(-1, -1, s.equip, false);
+    scene.add(actor, hero);
+    const v = {
+      scene,
+      game: null,
+      hero,
+      camera: new T.PerspectiveCamera(41, 1.74, 0.05, 99),
+      units: new Map(),
+      fx: [],
+      t: 1,
+      quality: "fine",
+      feedback: 1,
+      sparks: () => {},
+    };
+    v.timed = (o, life, tick) => {
+      v.fx.push({ o, tick, start: v.t, life });
+      scene.add(o);
+    };
+    const contacts = [],
+      projectiles = new Map();
+    const g = new Frost.World(
+      s,
+      (key, o) => {
+        if (key === "contact" || key === "deflect") {
+          const point = key === "deflect" ? FrostFX.surface.parry(v, o) : FrostFX.surface.resolve(v, o);
+          contacts.push({ key, point, t: v.t, k: o.plume || o.block?.plume });
+        }
+        if (key === "prowl" || key === "pounce" || key === "iceBreak") FrostFX.hunt.event(v, key, o);
+      },
+      () => 0.831,
+    );
+    FrostFencing.practice(g, 2, 4);
+    v.game = g;
+    const e = g.enemies[0],
+      h = g.h;
+    v.units.set(e, actor);
+    Object.assign(h, { x: 0, z: 0, angle: Math.PI });
+    Object.assign(e, { x: 0, z: -5, cool: 9, stun: 0, angle: 0 });
+    g.intro = 0;
+    const guard = () => FrostFencing.guard(g, { x: 0, z: -5 }, "Shift");
+    if (level === 1 || level === 2) guard();
+    if (level === 2) FrostBrace.adjust(g, true);
+    hero.userData.pose(FrostFencing.pose(g), 1, g);
+    actor.userData.pose(e, 1, g);
+    FrostWild.begin(g, e);
+    const p = e.hunt;
+    let pins = 0,
+      flights = 0,
+      last,
+      spawn = 0,
+      traces = 0,
+      lowest = Infinity,
+      peak = 0,
+      anchored = 0,
+      out = 0,
+      turn = 0;
+    let edgeDiff = 0,
+      gap = 0;
+    const tip = new T.Vector3(),
+      debris = new T.Matrix4();
+    for (let i = 0; i <= 326; i++) {
+      v.t = 1 + i / 120;
+      if (i === 152 && level === 3) guard();
+      if (i) g.step(1 / 120);
+      hero.userData.pose(FrostFencing.pose(g), v.t, g);
+      actor.userData.pose(e, v.t, g);
+      scene.updateMatrixWorld(true);
+      for (const [shot, m] of projectiles) {
+        if (!g.shots.includes(shot)) {
+          scene.remove(m);
+          Art.release(m);
+          projectiles.delete(shot);
+        }
+      }
+      for (const shot of g.shots) {
+        if (!projectiles.has(shot)) {
+          const m = FrostFX.hunt.feather(shot);
+          scene.add(m);
+          projectiles.set(shot, m);
+          const q = shot.plume;
+          const x = shot.x - shot.vx * q.age,
+            z = shot.z - shot.vz * q.age;
+          gap = Math.max(gap, last?.[q.i]?.distanceTo(new T.Vector3(x, q.launch, z)) ?? Infinity);
+          spawn++;
+        }
+        const m = projectiles.get(shot);
+        m.position.set(shot.x, shot.y, shot.z);
+        m.userData.animate(v.t);
+        if (shot.plume.outbound) out++;
+        const k = shot.plume;
+        tip.set(0, 0, 1).applyQuaternion(m.userData.pin.quaternion);
+        if(k.outbound&&k.age<.221){
+          const pin=m.userData.pin;
+          const depth=pin.localToWorld(new T.Vector3(0,0,-.928)).sub(contacts[0].point).dot(tip);
+          ensure(depth>=-.0001,"return quill passed through the shield");
+        }
+        edgeDiff = Math.max(
+          edgeDiff,
+          tip.distanceTo(new T.Vector3(shot.vx, FrostPlume.slope(k), shot.vz).normalize()),
+        );
+        flights++;
+      }
+      for (const piece of v.fx) {
+        const { o, life, start } = piece;
+        if (v.t - start >= life) {
+          o.visible = false;
+          continue;
+        }
+        piece.tick(Math.min(1, (v.t - start) / life));
+        if (!o.visible) continue;
+        if (o.userData.drawFeathers === p) {
+          last = o.children.map((m) => m.position.clone());
+          pins++;
+        }
+        if (o.userData.iceShards) {
+          for (let j = 0; j < o.count; j++) {
+            o.getMatrixAt(j, debris);
+            const y = debris.elements[13];
+            lowest = Math.min(lowest, y);
+            peak = Math.max(peak, y);
+            traces++;
+          }
+        }
+        if (o.userData.plumeMark) {
+          const k = o.userData.plumeMark;
+          const blade = o.children[0];
+          tip.set(0, 0, FrostPlume.radius);
+          blade.localToWorld(tip);
+          const point = contacts.find((c) => c.k === k)?.point;
+          if (point && v.t === contacts.at(-1).t)
+            anchored = Math.max(anchored, Math.hypot(tip.x - point.x, tip.y - point.y, tip.z - point.z));
+          turn++;
+        }
+      }
+    }
+    const samples = contacts.map((c) => [
+      c.key,
+      c.point?.material,
+      c.point?.garment,
+      c.point?.y,
+      c.k?.y,
+      c.point?.facet,
+    ]);
+    ensure(spawn === 3 && gap < 0.000025 && pins === 92, "quill did not leave its launch socket");
+    ensure(flights > 460 && edgeDiff < 1e-5, "feather axis diverged from the 3D flight");
+    ensure(
+      contacts.length === (level === 3 ? 2 : 1) && contacts.every((s) => s.point?.facet),
+      "quill did not hit a facet",
+    );
+    ensure(
+      (level === 3 ? out > 34 : !out) && turn >= 15 && anchored < 0.0001,
+      "feather slipped off the moving joint",
+    );
+    ensure(traces >= 1000 && lowest >= 0.021 && peak < 2, "ice fragment lost its footing");
+    ensure(
+      level !== 2 || contacts[0].point?.garment === "骑士胸甲",
+      "expected a strike below the lifted shield",
+    );
+    (totals.plume ??= []).push({
+      level,
+      samples: JSON.stringify(samples),
+      pins,
+      flights,
+      gap,
+      spawn,
+      out,
+      traces,
+      lowest,
+      peak,
+      turn,
+      anchored,
+      edgeDiff,
+    });
+    for (const f of v.fx) {
+      scene.remove(f.o);
+      Art.release(f.o);
+    }
+    for (const m of projectiles.values()) Art.release(m);
+    scene.remove(actor, hero);
+    Art.release(actor);
+    Art.release(hero);
+  }
+  for (const l of [1, 2, 3]) testWing(l);
+
   function testForgingPress() {
     const s = Frost.initial(41);
     s.wins = [1, 1, 1];

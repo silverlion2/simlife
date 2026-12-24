@@ -516,7 +516,7 @@ const Frost = (() => {
   class World {
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
     /** @type {null|{mode:number,started:number,slow:boolean,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
@@ -2170,7 +2170,7 @@ const Frost = (() => {
       if (this.result) return;
       const h = this.h;
       journal.mark(this);
-      const previous = missiles.poses(this);
+      const previous = missiles.poses(this, dt);
       const prior = this.enemies.some(
         (e) => (e.creature === 1 || e.creature === 2) && e.hunt && e.hunt.time <= dt,
       )
@@ -2356,6 +2356,7 @@ const Frost = (() => {
       physics.settle(this, dt);
       if (this.practice?.relay) fencing.relay.tick(this, dt);
       this.shots = this.shots.filter((p) => {
+        if (p.plume) return !this.result && wild.plume.fly(this, p, dt, previous);
         if (p.comet) return !this.result && missiles.fly(this, p, dt, previous);
         const f = p.flight;
         let step = dt;

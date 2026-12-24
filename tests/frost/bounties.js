@@ -67,7 +67,12 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   assert.equal(await page.textContent("#pact kbd"), "V");
   assert.equal(await page.getAttribute("#pact", "data-casts"), "0");
   await check("hunt-yard");
-  const hit = () => page.waitForFunction(() => Number(document.getElementById("pact").dataset.hits) > 0);
+  // The wolf can miss its first committed leap after a kill. Leave
+  // time for another command and cooldown under software rendering.
+  const hit = () =>
+    page.waitForFunction(() => Number(document.getElementById("pact").dataset.hits) > 0, null, {
+      timeout: 300000,
+    });
   await press("v");
   await hit();
   await check("hunt-claw");

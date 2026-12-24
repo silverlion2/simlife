@@ -160,3 +160,7 @@ Keep a stationary amber-red lane during the crouch. Its end follows the projecte
 ### Furnace drill
 
 The lower rim of the press is bright enough to follow through its legs. Show the fixed refuge while the chassis rises. Send the white ridge outwards when the shoe reaches the floor. Keep its two edges inside the active band and use sparse grit to show direction. In practice, keep the last result, radius, ground, tread, travel and health loss together. The step prompt appears just before the front reaches the player's feet.
+
+### Quills in flight
+
+Each feather emerges from a wrist or the bill. Draw the centre below the outer pair. Keep the tip clear of the wake. The cold blue shaft changes to warm gold after a successful counter. Follow the ground with the warning circles. Show each lane in its own row and retain the last height, health loss and return damage until the next fan leaves the wings.

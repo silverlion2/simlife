@@ -95,11 +95,14 @@ const FrostMissiles = (() => {
   }
   // Use the position at the beginning of the tick for a relative sweep.
   // One shared history serves all in-flight spells, never a save file.
-  function poses(g) {
-    if (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet))) return null;
+  function poses(g, dt = 0) {
+    const fan =
+      g.shots.some((p) => p.plume) ||
+      g.enemies.some((e) => e.creature === 3 && e.hunt && !e.hunt.fired && e.hunt.time <= dt);
+    if (!fan && (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet)))) return null;
     const old = new Map();
     for (const u of [g.h, ...g.enemies]) old.set(u, { x: u.x, z: u.z, angle: u.angle });
-    if (g.art?.brace?.raised) old.get(g.h).board = Face.frame(g);
+    if (fan || g.art?.brace?.raised) old.get(g.h).board = Face.frame(g, fan);
     return old;
   }
   const bead = 0.167;

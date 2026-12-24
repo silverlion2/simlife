@@ -609,3 +609,11 @@ A close wolf commits to a lower second curve when the wind-up begins. A weak map
 `FrostQuake.entry` solves for the first intersection of a horizontal path with both moving edges and both fixed limits. The active subinterval clips the knight’s movement to the portion after the ram lands. A spent front remains visible but cannot wound a second time. The normal and ground sample come from the crossing. Terrain scales the impulse, tread scales sliding resistance, and the existing spell rules decide damage.
 
 `FrostQuake.ram` supplies the chamber, shoe, vent and recoil state. `Art.hydraulics` plants the moving leg endpoints before compression, then recovers one tripod at a time. The annulus mesh follows the same radius function as damage. Rewind selects a boot triangle under the actor. Only the drill keeps the displacement receipt.
+
+### Feather flight
+
+`FrostTrajectory` shares the relative segment test and interpolation of the shield pose between animal attacks. `FrostPlume` clips movement on both actors to the time between release and the first wall. The tip has a 147 mm radius. Each shaft pitches along its own descending path. The body contact time bounds the moving shield test.
+
+Successful active counters turn the original projectile in place. Its new direction is locked and the unused part of the tick belongs to the return. Damage and stagger require a separate collision with a living enemy. The existing staff spell reflection stays independent. Markers capture contact coordinates and velocity without retaining any world objects.
+
+The wrist and beak joints supply the draw animation. A fragment lodged in a surface is attached in joint coordinates. A stun eases the wing beat without reposing the joint on the impact tick. Other shards use the existing floor and wall rebound solver. The practice clock only slows the current drill.

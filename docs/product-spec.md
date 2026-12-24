@@ -554,3 +554,7 @@ The wolf commits to one lane. A close wolf recoils into a crouch before leaping.
 ### Cross the furnace ring
 
 The copper spider anchors six feet and drives its belly ram into the ground. Its shock sweeps once across the floor from 1.08 to 4.96 metres. The central refuge and far side are safe. The player may also time a dash through the front. A raised shield cannot stop it. An absorbing ward can prevent a shove without earning an escape. The practice panel compares displacement on different surfaces and treads. F3 identifies the boot that took the shock.
+
+### Parry the owl
+
+The owl shoots a low centre feather between two higher feathers. Move into a gap, dash through a feather or cover the appropriate height with a shield. Timed counters send a golden feather towards the owl's position at interception. The first enemy it meets takes the impact. The owl can evade the return. In practice the player can compare damage taken and returned, slow down the arrival and revisit both impacts in F3.

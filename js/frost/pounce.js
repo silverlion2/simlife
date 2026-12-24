@@ -3,7 +3,7 @@
 // lower teeth move with the same neck, skull and jaw as the wolf rig.
 // World motion and the moving knight are sampled on the same clock.
 const FrostPounce = (() => {
-  const { abs, cos, sin, min, max, sqrt, hypot, atan2, PI } = Math;
+  const { abs, cos, sin, min, max, hypot, atan2, PI } = Math;
   const clamp = (u) => max(0, min(1, u));
   const ease = (u) => u * u * (3 - 2 * u);
   const mix = (a, b, t) => a + (b - a) * t;
@@ -83,36 +83,8 @@ const FrostPounce = (() => {
     }
     return { near, far, width: cap + spread, cap };
   }
-  function snap(g) {
-    const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
-    return { x: g.h.x, z: g.h.z, angle: g.h.angle, board: Face.frame(g, true) };
-  }
-  function between(a, b, t) {
-    if (t >= 1) return b;
-    const d = b.angle - a.angle;
-    const cur = b.board,
-      old = a.board?.skin === cur?.skin ? a.board : cur;
-    let board = cur;
-    if (cur && old !== cur) {
-      board = { skin: cur.skin };
-      for (const key of ["x", "y", "z", "pitch", "roll", "yaw"]) board[key] = mix(old[key], cur[key], t);
-    }
-    return { x: mix(a.x, b.x, t), z: mix(a.z, b.z, t), angle: a.angle + atan2(sin(d), cos(d)) * t, board };
-  }
-  function capsule(a, b, u, v, r) {
-    const x = a.x - u.x,
-      z = a.z - u.z;
-    const dx = b.x - v.x - x,
-      dz = b.z - v.z - z;
-    const c = x * x + z * z - r * r;
-    if (c <= 0) return 0;
-    const approach = -(dx * x + dz * z);
-    if (approach <= 0) return Infinity;
-    const disc = approach * approach - c * (dx * dx + dz * dz);
-    if (disc < 0) return Infinity;
-    const t = c / (approach + sqrt(disc));
-    return t <= 1 ? t : Infinity;
-  }
+  const { snap, between, capsule } =
+    typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
   function trace(g, p, first, last, before, after, old, start, end) {
     if (last <= first) return null;
     const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;

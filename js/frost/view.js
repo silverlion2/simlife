@@ -2080,7 +2080,7 @@ const FrostView = (() => {
           this.items.set(p, m);
         }
         const m = this.items.get(p);
-        m.position.set(p.x, p.gear || p.r ? 0.065 : p.comet ? p.y : 0.95, p.z);
+        m.position.set(p.x, p.gear || p.r ? 0.065 : p.comet || p.plume ? p.y : 0.95, p.z);
         m.userData.animate?.(this.t);
       }
       this.fx = this.fx.filter((f) => {

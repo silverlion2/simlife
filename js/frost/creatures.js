@@ -1988,11 +1988,21 @@ Art.creature = (() => {
       });
       wings.push([d, shoulder, wrist, feathers]);
     }
+    actor.userData.pinion = [wings[0][2], face, wings[1][2]];
+    let hovering = 1,
+      clock = -1;
     return ({ t, unit, pre, progress, burst, wave, m, buckle, run, side, fall }) => {
       const beat = Math.sin(t * 5.663),
         lag = Math.sin(t * 5.663 - 0.728),
         shock = m.k;
-      const hover = (unit.stun > 0 ? 0.15 : 1) * (1 - fall);
+      // Fold the wings over several beats. A stun is applied after
+      // contact, so a second pose at that same instant cannot yank
+      // an embedded quill off its original surface.
+      const elapsed = clock < 0 ? 0 : clamp(t - clock, 0, 0.15);
+      clock = t;
+      hovering +=
+        ((unit.stun > 0 ? 0.15 : 1) - hovering) * (1 - Math.exp(-elapsed * (unit.stun > 0 ? 21 : 12)));
+      const hover = hovering * (1 - fall);
       const squint = clamp(
         0.241 * pre +
           Math.max(0, 1 - Math.abs((t % 3.643) - 1.782) * 15) +

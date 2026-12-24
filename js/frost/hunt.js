@@ -72,6 +72,7 @@ FrostFX.hunt = (() => {
       start = id === 1 ? Math.min(jaw, p.jawStart || 0) : 0;
     const x = p.x + Math.sin(p.angle) * start,
       z = p.z + Math.cos(p.angle) * start;
+    if (id === 3) FrostFX.quills.cock(v, e, p);
     if (id === 2) storm(s, p);
     else if (id === 1) lane(s, jaw - start, p.r, 0, true, p.cap);
     else for (const { a, length } of p.flights) lane(s, length, p.r, a, false);
@@ -230,18 +231,10 @@ FrostFX.hunt = (() => {
         );
       }
     } else {
-      for (const a of W.volley) {
-        s.ribbon(
-          [
-            [...at(a, 0.163, 1.76), 0.29],
-            [...at(a, 1.71, 1.19), 0.107],
-            [...at(a, 3.2, 0.93), 0.016],
-          ],
-          blue,
-          0.782,
-        );
-      }
+      // The moving shafts carry their own wakes. Keep the space ahead
+      // of each tip clear of a false streak beyond the actual projectile.
       v.sparks(e, blue, 14);
+      return;
     }
     const m = s.mesh();
     m.rotation.y = p.angle;
@@ -254,76 +247,11 @@ FrostFX.hunt = (() => {
       m.material.opacity = 1 - u;
     });
   }
-  function feather(p) {
-    const f = new Art.Form(),
-      s = new Strokes(),
-      light = Art.lit(0xf1ffff),
-      facet = Art.lit(0x368cd3),
-      ice = Art.lit(blue);
-    f.sweep(
-      light,
-      [
-        [0, 0, -0.732, 0.006],
-        [0, 0, -0.321, 0.051],
-        [0, 0, 0.114, 0.092],
-        [0, 0, 0.331, 0.003],
-      ],
-      6,
-    );
-    for (const d of [-1, 1]) {
-      for (let j = 0; j < 3; j++) {
-        const u = 0.117 - 0.168 * j,
-          x = 0.127 + 0.031 * j;
-        f.sweep(
-          j === 1 ? ice : facet,
-          [
-            [0, 0, u, 0.067],
-            [d * x, 0.041, u - 0.123, 0.068],
-            [d * (x + 0.069), 0.024, u - 0.392, 0.005],
-          ],
-          5,
-        );
-        s.ribbon(
-          [
-            [d * x, 0, u - 0.128, 0.164],
-            [d * (x + 0.064), 0.023, u - 0.493, 0.104],
-            [d * 0.066, 0.059, u - 1.28, 0.004],
-          ],
-          blue,
-          0.78,
-        );
-      }
-    }
-    s.ribbon(
-      [
-        [0, 0, 0.315, 0.192],
-        [0, 0, -0.436, 0.29],
-        [0, 0.01, -1.718, 0.001],
-      ],
-      blue,
-      0.997,
-    );
-    const radius = p.flight.r;
-    s.band(
-      46,
-      [
-        [-0.229, blue, 0],
-        [-0.08, 0x5df4ff, 0.185],
-        [-0.024, 0x5df4ff, 0.546],
-        [0, cream, 0.871],
-        [0.043, danger, 0],
-      ],
-      (a, w) => at(tau * a, radius + w, -0.838),
-    );
-    const g = s.mesh();
-    g.rotation.y = Math.atan2(p.vx, p.vz);
-    g.add(f.bake(), Art.halo(0x2aa5ff, 1.64, 0.79));
-    return g;
-  }
   function event(v, type, e) {
-    if (type === "prowl") warn(v, e);
+    if (type === "iceBreak") FrostFX.quills.shards(v, e);
+    else if (type === "prowl") warn(v, e);
     else if (type === "pounce") strike(v, e);
     else if (type === "disrupt" && e.hp > 0) v.pulse(e, blue, 1.283);
   }
-  return { event, feather };
+  return { event, feather: FrostFX.quills.projectile };
 })();

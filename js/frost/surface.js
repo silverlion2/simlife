@@ -439,16 +439,21 @@ FrostFX.surface = (() => {
     // second blade cannot land inside the first blow's old silhouette.
     const pole = q.arm === FrostTechniques.pole && p.source === "blade";
     const paired = q.arm === FrostTechniques.pair && (p.source === "blade" || p.source === "cross");
-    if (paired && p.source === "cross" && p.part == null && actor.userData.pose) {
+    if (p.plume && p.defender && actor.userData.pose)
+      actor.userData.pose(FrostFencing.pose(view.game), view.t ?? view.game.time, view.game);
+    if (
+      ((p.plume && !p.defender) || (paired && p.source === "cross" && p.part == null)) &&
+      actor.userData.pose
+    ) {
       const target = view.game.enemies.find((e) => view.units.get(e) === actor);
       if (target && target.hp > 0) actor.userData.pose(target, view.t ?? view.game.time, view.game);
     }
     const data = actor.userData.hitSurface;
     if (data) data.spot = null;
-    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole)) return q;
+    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume)) return q;
     const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave);
+    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave || p.plume);
     // Searching upwards from the floor excludes the overlapping cloak,
     // greaves and shield. Use the closest physical sole, even mid-step.
     const boot =
@@ -466,7 +471,7 @@ FrostFX.surface = (() => {
         ? worn(actor, aim, true)
         : find(
             actor,
-            approach(view.game, p, aim),
+            p.plume ? { ...aim, exact: true, pad: 0.97 } : approach(view.game, p, aim),
             null,
             true,
             // The pin can already have failed in simulation. The armour is
@@ -494,6 +499,14 @@ FrostFX.surface = (() => {
         face.garment + " · " + (face.coating || FrostPhysics.labels[face.material]);
     }
     attach(view, p, face, actor, spot);
+    if (p.plume)
+      FrostFX.quills.stop(
+        view,
+        p.plume,
+        facet({ ...face, x: spot.world.x, y: spot.world.y, z: spot.world.z }, spot.surface),
+        actor,
+        spot,
+      );
     if (pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
     if (p.incoming?.bite) {
@@ -601,6 +614,7 @@ FrostFX.surface = (() => {
       impact.surface,
     );
     clashes.set(b, point);
+    if (b.plume) FrostFX.quills.stop(view, b.plume, point, actor, impact, b.strong);
     if (b.bite) Art.creature.seat(b.bite, impact);
     else if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);

@@ -372,6 +372,71 @@ const FrostSchool = (() => {
       ["损血 / 耗力", !last ? "—" : last.loss + " / " + Math.ceil(last.paid)],
     );
   }
+  function featherLesson(g, el, key) {
+    const p = g.enemies[0]?.hunt;
+    const fan = g.practice.fan?.last;
+    const inbound = FrostPlume.incoming(g, true);
+    const returning = g.shots.some((s) => s.plume?.outbound);
+    let text = g.art.brace?.raised ? "等展翼再架盾" : "等它展翼再按 " + key,
+      ratio = 0,
+      beat = "watch";
+    if (inbound) {
+      const { i, y, eta } = inbound;
+      const low = y < 1.031;
+      const name = FrostPlume.labels[i];
+      ratio = Math.max(0, 1 - eta / 1.09);
+      if (eta < 0.146) beat = "bind";
+      if (g.art.brace?.raised) {
+        text =
+          inbound.stop === "漏防"
+            ? low && FrostBrace.elevation(g.art.brace) > 0.46
+              ? "下滚接低羽"
+              : "失准 · 侧闪"
+            : name + " · " + (inbound.stop || "保持朝向");
+      } else text = eta < 0.146 ? key + " 架反" + name : low ? "中羽低飞 · 平架" : name + "高飞 · 迎向来羽";
+    } else if (returning) {
+      text = "已架反 · 观察回程";
+      ratio = 1;
+      beat = "return";
+    } else if (p && !p.fired) {
+      ratio = FrostWild.charge(p);
+      const turn = Math.abs(Math.sin((p.angle + Math.PI - g.h.angle) * 0.5));
+      text = g.art.brace?.raised && turn > 0.078 ? "偏向盾侧 · 松开再架" : "横移到两羽之间";
+    } else if (fan?.last) {
+      ratio = 1;
+      beat = "return";
+      text = fan.lanes[fan.last.i].result + " · F3 回看";
+    } else if (fan) {
+      text = "羽道之间安全";
+      ratio = 1;
+      beat = "return";
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = text;
+    el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
+    speed(g, el);
+  }
+  function featherScore(g, drill, pairs) {
+    const book = g.practice.fan;
+    const fan = book?.last;
+    const lane = fan?.lanes;
+    const mark = fan?.last;
+    const returned = lane?.reduce((n, l) => n + (l.dealt || 0), 0);
+    drill.querySelector("b").textContent = "无伤 " + (book?.clear || 0) + " / " + (book?.total || 0);
+    pairs.splice(
+      1,
+      5,
+      ...FrostPlume.labels.map((label, i) => [
+        label + (i === 1 ? " · 低" : " · 高"),
+        lane?.[i]?.result || "待命",
+      ]),
+      [
+        FrostFX.quills.seated(mark) ? "接触高度" : "羽心高度",
+        mark ? FrostFX.quills.altitude(mark).toFixed(2) + " 米" : "—",
+      ],
+      ["损血 / 反击", fan ? fan.loss + " / " + returned : "—"],
+    );
+  }
   function waveLesson(g, el, key) {
     const p = g.enemies[0]?.hunt,
       last = g.practice.waves?.last;
@@ -610,7 +675,9 @@ const FrostSchool = (() => {
     const relay = g.practice?.relay;
     const wolf = g.practice?.mode === 4 && g.zone === 0;
     const wave = g.practice?.mode === 4 && g.zone === 1;
-    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf && !wave;
+    const feather = g.practice?.mode === 4 && g.zone === 2;
+    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf && !wave && !feather;
+    if (feather) featherLesson(g, tutor, guardKey);
     if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
     if (wolf) wolfLesson(g, tutor, guardKey);
     if (wave) waveLesson(g, tutor, dashKey);
@@ -795,6 +862,7 @@ const FrostSchool = (() => {
     if (g.tally.cushioned) pairs.push(["护衬缓冲", g.tally.cushioned]);
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     if (wolf) wolfScore(g, drill, pairs);
+    if (feather) featherScore(g, drill, pairs);
     if (wave) waveScore(g, drill, pairs);
     if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");

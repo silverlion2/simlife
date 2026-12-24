@@ -516,3 +516,216 @@ test("refuge, withdrawal and invulnerable step count as escapes, ward absorbs wi
   assert.equal(Q.ram(1, 0.047).gap, down.gap);
   assert.deepEqual(Q.ram(1, 1), Q.ram(0, 0));
 });
+
+function owl({
+  d = 5,
+  x = 0,
+  level = 0,
+  skin = 0,
+  hz = 60,
+  facing = 0,
+  evade = false,
+  shift = false,
+  blocker = false,
+} = {}) {
+  const s = F.initial(1);
+  s.wins = [1, 1, 1];
+  s.equip[9] = A.styled(s.equip[9], skin, 0);
+  const events = [],
+    hits = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (k === "contact" || k === "deflect" || k === "iceBreak" || k === "bolt")
+        events.push({ k, p, t: g.time });
+      if (k === "contact" || k === "deflect") hits.push({ k, p, t: g.time });
+    },
+    () => 0.831,
+  );
+  D.practice(g, 2, 4);
+  const e = g.enemies[0],
+    h = g.h;
+  Object.assign(e, { x: 0, z: -d });
+  Object.assign(h, { x: 0, z: 0, angle: Math.PI });
+  g.intro = 0;
+  W.begin(g, e);
+  h.x = x;
+  const guard = () => {
+    D.guard(g, { x: h.x, z: -5 }, "Shift");
+    if (level === 2) B.adjust(g, true);
+    h.angle = Math.PI + facing;
+  };
+  if (level === 1 || level === 2) guard();
+  const hp = h.hp,
+    ehp = e.hp;
+  let spent = false,
+    miss = false,
+    early,
+    other;
+  for (let i = 0; i < hz * 3.3; i++) {
+    if (level === 3 && !spent && g.time >= 0.759 + (d - 0.519 - 1.151) / 5.871 - 0.069) {
+      guard();
+      spent = true;
+    }
+    if (evade && g.time >= 0.759 + (d - 0.519 - 0.571) / 5.871 - 0.071 && !spent) {
+      h.inv = 0.25;
+      g.evading = 0.2;
+      spent = true;
+    }
+    g.step(1 / hz);
+    if (g.shots.some((p) => p.plume?.outbound) && !miss) {
+      early = ehp - e.hp;
+      if (shift) e.x = 3.17;
+      if (blocker) {
+        other = {
+          ...e,
+          kind: 0,
+          creature: 0,
+          stun: 30,
+          hp: 800,
+          max: 800,
+          x: 0,
+          z: -3,
+          angle: 0,
+          hunt: null,
+        };
+        g.enemies.push(other);
+      }
+      miss = true;
+    }
+  }
+  const book = g.practice.fan,
+    last = book.last;
+  return { g, e, h, events, hits, book, last, early, other, hp, ehp };
+}
+
+test("the low centre feather catches the rim and passes under a high shield at different frame rates", () => {
+  for (const hz of [12, 20, 24, 30, 48, 60, 120, 144, 240]) {
+    const low = owl({ level: 1, hz }),
+      high = owl({ level: 2, hz });
+    assert.equal(low.hits.length, 1);
+    assert.equal(low.hits[0].k, "deflect");
+    const { block } = low.hits[0].p;
+    assert.ok(block.stop.rim);
+    assert.equal(block.plume.i, 1);
+    assert.ok(Math.abs(block.stop.y + 0.467) < 0.001);
+    assert.equal(low.last.lanes[1].result, "盾缘截羽");
+    assert.equal(low.last.loss, 7);
+    assert.equal(high.book.stops, 0);
+    assert.equal(high.last.lanes[1].result, "漏防");
+    assert.equal(high.hits.length, 1);
+    assert.equal(high.hits[0].p.throughGuard, true);
+    assert.equal(high.hits[0].p.point.y, 0.812);
+    assert.equal(high.hits[0].p.point.thrust, true);
+    assert.equal(high.last.loss, 21);
+    for (const r of [low, high]) {
+      assert.equal(r.book.total, 1);
+      assert.equal(r.book.clear, 0);
+      assert.equal(r.last.remaining, 0);
+      assert.equal(r.g.shots.length, 0);
+    }
+  }
+});
+test("one moving rebound can hit the owl, be caught by a different guard or fly wide", () => {
+  for (const hz of [12, 30, 60, 144]) {
+    const trial = owl({ level: 3, hz });
+    const { book, early, hits, events, e, ehp } = trial;
+    assert.equal(early, 0);
+    assert.equal(hits.length, 2);
+    assert.ok(hits[1].t - hits[0].t > 0.23);
+    assert.equal(hits[1].p.source, "riposte");
+    assert.equal(hits[1].p.plume.outbound, true);
+    assert.ok(!events.some((e) => e.k === "bolt"));
+    assert.equal(book.returns, 1);
+    assert.equal(book.stops, 1);
+    assert.equal(book.clear, 1);
+    assert.equal(book.last.lanes[1].dealt, ehp - e.hp);
+    assert.equal(ehp - e.hp, 39);
+    const miss = owl({ level: 3, hz, shift: true });
+    assert.equal(miss.last.lanes[1].result, "反击落空");
+    assert.equal(miss.ehp, miss.e.hp);
+    assert.equal(miss.hits.length, 1);
+    const changed = owl({ level: 3, hz, blocker: true });
+    assert.ok(changed.other.hp < 800);
+    assert.equal(changed.ehp, changed.e.hp);
+    assert.equal(changed.book.returns, 1);
+  }
+});
+test("the two wing feathers travel higher. Gaps, shield shape and a dash all matter", () => {
+  const left = owl({ x: -2.01 }),
+    right = owl({ x: 2.01 });
+  assert.equal(left.last.last.i, 0);
+  assert.equal(right.last.last.i, 2);
+  assert.equal(left.last.last.y, 1.459);
+  assert.equal(right.last.last.y, 1.459);
+  const clean = owl({ x: 1.11 });
+  assert.equal(clean.book.clear, 1);
+  assert.equal(clean.last.hits, 0);
+  assert.equal(clean.events.filter((x) => x.k === "iceBreak").length, 3);
+  const dash = owl({ evade: true });
+  assert.equal(dash.g.parries, 1);
+  assert.equal(dash.last.lanes[1].result, "疾步穿过");
+  assert.equal(dash.book.clear, 1);
+  assert.equal(dash.events.filter((x) => x.k === "iceBreak").length, 3);
+  for (const [skin, stops] of [0, 1, 1].entries()) {
+    const { book } = owl({ x: 0.394, skin, level: 1 });
+    assert.equal(book.stops, stops);
+  }
+  assert.equal(owl({ level: 1, skin: 2 }).last.lanes[1].result, "盾面截羽");
+});
+test("the first and final fractions of a shot only see movement while it is airborne", () => {
+  const { g, e, h } = yard(3);
+  e.z = -5;
+  W.begin(g, e);
+  const hunt = e.hunt;
+  wait(g, hunt.time - 0.011);
+  g.step(0.081);
+  assert.equal(g.shots.length, 3);
+  const p = g.shots[1];
+  assert.ok(Math.abs(p.plume.age - 0.07) < 1e-7);
+  assert.equal(W.plume.incoming(g).i, 1);
+  assert.ok(W.plume.incoming(g).eta > 0.33);
+  assert.ok(Math.abs(p.z - (hunt.z + W.plume.socket(1).d + 0.07 * W.plume.speed)) < 1e-7);
+  const map = new Map([[h, { x: 1.71, z: 0, angle: 0 }]]);
+  Object.assign(h, { x: -1.71, z: 0, angle: 0 });
+  Object.assign(p, { x: 0, z: -0.336 });
+  p.plume.age = 0.711;
+  const c = W.plume.sweep(g, p, h, map, 0, 0.114, 0.114);
+  assert.ok(c && c.f > 0.1 && c.f < 0.5);
+  assert.equal(W.plume.sweep(g, p, h, map, 0.105, 0.009, 0.114), null);
+  assert.equal(W.plume.sweep(g, p, h, map, 0, 0.009, 0.114), null);
+  assert.equal(W.plume.incoming(g).i, 0);
+  h.x = -1.11;
+  assert.equal(W.plume.incoming(g), null);
+  W.interrupt(g, e);
+  e.cool = 8;
+  wait(g, 2.1);
+  assert.equal(g.practice.fan.total, 1);
+  assert.equal(g.shots.length, 0);
+});
+
+test("the owl circles before locking, and the shield hint predicts the player's chosen bearing", () => {
+  for (const waitForCommit of [false, true]) {
+    const g = new F.World(
+      F.initial(1),
+      () => {},
+      () => 0.831,
+    );
+    g.s.wins = [1, 1, 0];
+    assert(D.practice(g, 2, 4));
+    const e = g.enemies[0],
+      hints = new Set();
+    let raised = false;
+    for (let i = 0; i < 211; i++) {
+      if (!raised && (!waitForCommit || e.hunt)) {
+        assert(D.guard(g, null, "key"));
+        raised = true;
+      }
+      g.step(1 / 60);
+      const shot = W.plume.incoming(g, true);
+      if (shot) hints.add(shot.stop);
+    }
+    assert.deepEqual([...hints], [waitForCommit ? "盾缘" : "漏防"]);
+    assert.equal(g.practice.fan.last.lanes[1].result, waitForCommit ? "盾缘截羽" : "漏防");
+  }
+});
