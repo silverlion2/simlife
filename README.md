@@ -21,9 +21,17 @@
 
 ## 游戏画面
 
+[看守城攻防慢放（MP4，23.9 秒）](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/bastion.mp4) · [查看存档恢复界面](docs/screenshots/restore.jpg)
+
+七段无声特写取自游戏演武场，使用专用镜头和数据字幕。试着比较第二、第三段的盾牌高度，再看左上角的受伤和门损数值。最后两段可以看到炮弹从盾缘弹回，击中巨螯的甲壳。
+
 | 3D 战斗与横版远征 | 换装与属性 |
 | --- | --- |
 | [![暮林遗迹与左下角的横版远征](docs/screenshots/ruins.jpg)](docs/screenshots/ruins.jpg) | [![骑士换装与词缀对比](docs/screenshots/outfit.jpg)](docs/screenshots/outfit.jpg) |
+
+| 建筑设计 | 建成后的城区 |
+| --- | --- |
+| [![设计伐木场的配色、旗灯和朝向](docs/screenshots/design.jpg)](docs/screenshots/design.jpg) | [![西侧地块建成伐木场](docs/screenshots/town-plan.jpg)](docs/screenshots/town-plan.jpg) |
 
 | 霜港全景 | 演武场近景 |
 | --- | --- |
