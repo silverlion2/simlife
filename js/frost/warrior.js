@@ -2206,6 +2206,8 @@ Art.warrior = (() => {
         [body, "腰部"],
         [cape, "披肩"],
       ]);
+      if (upper.userData.hem) limbs.set(upper.userData.hem, "袍摆");
+      for (const plate of upper.userData.flaps || []) limbs.set(plate, "裙甲");
       for (const a of arms) {
         limbs.set(a.upper, "上臂");
         limbs.set(a.lower, "前臂");

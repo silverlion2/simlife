@@ -1,16 +1,16 @@
 "use strict";
 const assert = require("node:assert/strict");
 const H = require("../../js/frost/quarry");
-function prepare(g) {
+function prepare(g, id = 2) {
   g.s.party = 6;
-  g.setRoute(2);
-  assert(H.sign(g, 2, 1));
+  g.setRoute(id);
+  assert(H.sign(g, id, 1));
   const now = g.s.time;
   g.s.time -= 65000;
   assert(g.advance(now) >= 5);
-  assert(H.train(g, 2, 0));
+  assert(H.train(g, id, 0));
   g.recall();
-  assert.equal(g.pet.id, 2);
+  assert.equal(g.pet.id, id);
 }
 async function lesson({ page, ready, enter, save, capture, errors }) {
   const before = await save();

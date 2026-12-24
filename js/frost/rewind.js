@@ -295,6 +295,18 @@ const FrostRewind = (() => {
     }
   }
   function guardLabel(view, hit) {
+    if (hit.heat) {
+      const h = hit.heat;
+      return (
+        "炉炮 · 第 " +
+        h.index +
+        " 波 · " +
+        FrostBrazier.floor[h.material][2] +
+        " " +
+        h.radius.toFixed(2) +
+        " 米"
+      );
+    }
     const quill = hit.plume ?? hit.caught?.plume;
     const rim = hit.caught?.stop?.edging ? FrostEdging.struck(hit.caught).short : "盾缘";
     if (quill) {

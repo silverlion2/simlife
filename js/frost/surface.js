@@ -466,7 +466,7 @@ FrostFX.surface = (() => {
     if (p.plume && p.defender && actor.userData.pose)
       actor.userData.pose(FrostFencing.pose(view.game), view.t ?? view.game.time, view.game);
     if (
-      ((p.plume && !p.defender) || (paired && p.source === "cross" && p.part == null)) &&
+      (((p.plume || p.heat) && !p.defender) || (paired && p.source === "cross" && p.part == null)) &&
       actor.userData.pose
     ) {
       const target = view.game.enemies.find((e) => view.units.get(e) === actor);
@@ -474,7 +474,8 @@ FrostFX.surface = (() => {
     }
     const data = actor.userData.hitSurface;
     if (data) data.spot = null;
-    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume)) return q;
+    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume && !p.heat))
+      return q;
     const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
     const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave || p.plume);

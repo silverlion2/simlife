@@ -991,7 +991,7 @@ Art.creature = (() => {
       footprint.material.opacity =
         (id === 3 ? 0.52 : 0.817) * (1 - air * (id === 1 ? 0.473 : 0.327)) * (1 - m.sink);
       Art.plates.pose(actor, unit);
-      tackPose?.(t, speed, burst);
+      tackPose?.(t, speed, burst, unit);
       skin();
     };
     actor.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, hp: 1, max: 1 }, 0);

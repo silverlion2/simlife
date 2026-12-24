@@ -2,6 +2,7 @@
 // Bonded creatures share the player clock and floor. The player is the
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
+  const Brazier = typeof module !== "undefined" ? require("./brazier") : FrostBrazier;
   const Plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
@@ -180,7 +181,7 @@ const FrostPartners = (() => {
       dist(g.h, e) <= 12.9 &&
       dist(p, e) <= 14.8 &&
       clear(g, g.h, e) &&
-      clear(g, p, e)
+      (p.id === 1 && (g.delve || physics.training(g)) ? Brazier.open(g, p, e) : clear(g, p, e))
     );
   }
   function choose(g, p, first) {
@@ -211,6 +212,9 @@ const FrostPartners = (() => {
     p.intent = 0;
     p.angle = bearing(p, e);
     p.craft = {
+      id: p.id === 1 ? 2 : undefined,
+      fired: false,
+      aim: p.id === 1 ? Brazier.solve(p, e) : null,
       time: wind,
       max: wind,
       active: 0,
@@ -226,21 +230,15 @@ const FrostPartners = (() => {
     return true;
   }
   function strike(g, p, e, origin, force = 1) {
-    if (!living(e) || !clear(g, origin, e)) return;
+    if (!living(e) || !clear(g, origin, e) || !g.clearSight(origin, e)) return false;
     if (p.id === 2 && !e.anchor && e.kind !== 2) {
       conditions.freeze(e, p.stats.stun * (e.elite ? 0.61 : 1));
     }
     g.hit(e, g.attributes.attack * p.stats.force, tags[p.id], origin, force);
+    return true;
   }
-  function ignite(g, p) {
-    const f = p.field;
-    f.next += 0.474;
-    f.count++;
-    g.emit("pactBurn", { ...f, r: p.stats.radius });
-    for (const e of g.enemies) {
-      if (dist(e, f) <= p.stats.radius) strike(g, p, e, f, f.count === 1 ? 0.854 : 0.143);
-    }
-    if (f.count >= 3) p.field = null;
+  function waves(g, dt, previous) {
+    Brazier.advance(g, dt, previous, strike);
   }
   // The smaller bonded owl casts two pairs from its wrists and one
   // from its bill. Five distinct launch stations remain locked in the
@@ -359,12 +357,12 @@ const FrostPartners = (() => {
     if (fan.rays.every((r) => r.ended)) p.plumes = null;
   }
   function release(g, p, c, delay) {
-    c.released = true;
+    c.released = c.fired = true;
     p.cd = p.stats.wait;
     g.tally.beastCasts++;
     p.aim = null;
     p.swing = 0.53;
-    if (p.id === 1) p.field = { ...c.end, count: 0, next: 0.152 };
+    if (p.id === 1) p.field = Brazier.launch(g, p, c, delay);
     if (p.id === 2) p.plumes = { met: new Set(), delay, rays: featherAngles.map((_, i) => socket(p, i, g)) };
     if (p.id === 3) {
       p.expires = p.stats.duration;
@@ -414,6 +412,7 @@ const FrostPartners = (() => {
       p.target = e;
       c.end = point(e);
       p.angle = bearing(p, e);
+      if (p.id === 1) c.aim = Brazier.solve(p, e);
       const used = Math.min(c.time, dt);
       c.time -= used;
       if (p.aim) p.aim.t = c.time;
@@ -455,7 +454,6 @@ const FrostPartners = (() => {
     }
     if (p.craft) cast(g, p, dt);
     else follow(g, p, dt);
-    if (p.field && (p.field.next -= dt) <= 0) ignite(g, p);
   }
   return {
     tags,
@@ -464,6 +462,7 @@ const FrostPartners = (() => {
     featherNames,
     socket,
     feathers,
+    waves,
     contact,
     mark,
     step,

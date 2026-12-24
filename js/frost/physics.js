@@ -348,6 +348,16 @@ const FrostPhysics = (() => {
       q.speed *= plume.outbound ? 1.167 : 0.838;
       q.thrust = true;
     }
+    if (p.heat) {
+      const a = p.heat.angle;
+      const [radius, , , cap] = profile(g, e);
+      q.x = e.x - sin(a) * radius * 0.79;
+      q.z = e.z - cos(a) * radius * 0.79;
+      q.y = min(cap * 0.161, 0.236);
+      q.down = -0.86;
+      q.edge = q.push = q.normal = a;
+      q.vertical = p.heat.index === 1 ? 1.26 : 0.56;
+    }
     const wave = p.wave;
     if (wave) {
       // Transmit the blow from below through a supporting ankle.
@@ -373,7 +383,7 @@ const FrostPhysics = (() => {
     if (!muted && p.source !== "direct") {
       limbs.strike(e, p);
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
-      if (!p.defender) grip(g, p);
+      if (!p.defender && !p.heat) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
         const load = strike?.load ?? 1;
         const braced =

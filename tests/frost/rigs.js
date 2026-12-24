@@ -6320,6 +6320,188 @@ async function render() {
   }
   testSightlines();
 
+  function testBondedMortar() {
+    const { g, v, p, contacts, pose, close } = petExercise(1);
+    const rig = v.companion.rig.userData;
+    const { muzzle, bore } = rig.launcher;
+    const tip = new T.Vector3(),
+      axis = new T.Vector3(),
+      matrix = new T.Matrix4();
+    let launch = 0,
+      turn = 0,
+      kick = 0,
+      gap = Infinity,
+      apex = 0,
+      shot = 0,
+      samples = 0,
+      miss = 0,
+      arcs = 0,
+      low = Infinity;
+    ensure(g.command(), "mortar did not cock");
+    let round;
+    const fires = new Set();
+    for (let i = 0; i < 228; i++) {
+      pose(i === 32 ? 0.007 : 0.01);
+      gap = Math.min(gap, rig.press.punch.getWorldPosition(tip).y);
+      kick = Math.max(kick, -bore.position.z);
+      if (i === 32) {
+        round = p.field;
+        ensure(round && round.age < 1e-7, "mortar release " + round?.age);
+        const origin = round.start;
+        muzzle.getWorldPosition(tip);
+        launch = tip.distanceTo(new T.Vector3(origin.x, origin.y, origin.z));
+        muzzle.getWorldDirection(tip);
+        turn = tip.distanceTo(axis.set(round.vx, round.vy, round.vz).normalize());
+      }
+      for (const { o } of v.fx) {
+        if (!o.visible) continue;
+        const info = o.userData;
+        if (info.round) {
+          const { s, head, trail } = info.round;
+          const q = FrostBrazier.point(s, s.age);
+          const pos = trail.geometry.attributes.position;
+          tip.fromBufferAttribute(pos, 2);
+          miss = Math.max(
+            miss,
+            tip.distanceTo(head.position),
+            head.position.distanceTo(new T.Vector3(q.x, q.y, q.z)),
+          );
+          axis.set(0, 0, 1).applyQuaternion(head.quaternion);
+          miss = Math.max(miss, axis.distanceTo(tip.set(q.vx, q.vy, q.vz).normalize()));
+          apex = Math.max(apex, q.y);
+          shot++;
+        }
+        if (info.pulse) {
+          const b = info.pulse,
+            s = b.field;
+          fires.add(b.count);
+          const at = s.age - b.fire;
+          if (at > 0 && at < s.duration) {
+            const expected = FrostBrazier.rim(s);
+            const pos = o.geometry.attributes.position;
+            for (let j = 4; j < pos.count; j += 7) {
+              tip.fromBufferAttribute(pos, j);
+              miss = Math.max(miss, Math.abs(expected - Math.hypot(tip.x, tip.z)));
+              samples++;
+            }
+          }
+        }
+        if (info.cindersAt) {
+          for (let j = 0; j < o.count; j++) {
+            o.getMatrixAt(j, matrix);
+            low = Math.min(low, matrix.elements[13]);
+            arcs++;
+          }
+        }
+      }
+    }
+    const names = contacts.slice(0, 3).map((c) => c.point?.garment);
+    const result = { launch, turn, gap, kick, apex, shot, samples, miss, arcs, low, names };
+    totals.barrage = result;
+    ensure(
+      launch < 1e-5 && turn < 1e-6 && gap < 0.003 && kick > 0.077,
+      "misaligned bore or ram " + JSON.stringify(result),
+    );
+    ensure(
+      apex > 1.28 && shot > 40 && samples > 4900 && miss < 0.0001,
+      "mortar arc or travelling front " + JSON.stringify(result),
+    );
+    ensure(
+      fires.size === 3 && arcs > 2200 && low >= 0.021,
+      "fragment through ground " + JSON.stringify(result),
+    );
+    ensure(
+      contacts.length === 9 &&
+        contacts.every((c) => c.point?.facet && c.point.y < 0.365) &&
+        v.rewindBeasts.length === 9 &&
+        names.includes("足部") &&
+        names.includes("袍摆"),
+      "missing boot or hem " + JSON.stringify(result),
+    );
+    close();
+  }
+  testBondedMortar();
+
+  function testMortarFloors() {
+    const results = [];
+    for (const [zone, z, material] of [
+      [3, 0, "water"],
+      [1, -8.1, "ash"],
+      [2, -8.45, "snow"],
+      [0, 0, "earth"],
+      [2, 0, "ice"],
+      [4, 0, "bronze"],
+    ]) {
+      const s = Frost.initial(2);
+      const g = new Frost.World(s);
+      FrostFencing.practice(g, 0, 1);
+      g.zone = zone;
+      const pieces = [];
+      const v = {
+        game: g,
+        t: 1,
+        feedback: 1,
+        scene,
+        quality: "fast",
+        timed(o, life, fn) {
+          scene.add(o);
+          pieces.push([o, life, fn]);
+        },
+      };
+      const p = { id: 1, x: 0, z: z + 1, angle: Math.PI, stats: FrostPartners.power(1, 1) };
+      g.pet = p;
+      const b = FrostBrazier.launch(g, p, { end: { x: 0, z } }, 0);
+      p.field = b;
+      ensure(b.material === material, "unexpected paving " + b.material);
+      const live = { x: b.x, z: b.z, r: b.r, field: b, count: 1, fire: b.span, material };
+      b.age = b.span;
+      FrostFX.mortar.wave(v, live);
+      const crest = pieces[0][0],
+        chips = pieces[1][0];
+      const splashes = chips.children[0];
+      const wet = material === "water" || material === "snow";
+      ensure(crest.material.uniforms.steam.value === (wet ? 1 : 0), "steam not selected");
+      ensure(
+        wet ? !crest.children.length : !!crest.children[0]?.isInstancedMesh,
+        "unexpected travelling jets",
+      );
+      const matrix = new T.Matrix4();
+      let liveRings = 0,
+        count = 0,
+        remaining = 0,
+        shown = 0;
+      for (let j = 0; j < 73; j++) {
+        b.age = b.span + 0.01 * j;
+        for (const [o, life, fn] of pieces) fn((0.01 * j) / life);
+        if (crest.visible) shown++;
+        for (let k = 0; k < chips.count; k++) {
+          chips.getMatrixAt(k, matrix);
+          if (Math.abs(matrix.determinant()) > 1e-13) {
+            count++;
+            if (j > 61) remaining++;
+          }
+        }
+        if (splashes) {
+          for (let k = 0; k < splashes.count; k++) {
+            splashes.getMatrixAt(k, matrix);
+            if (matrix.elements[0] > 0.03) liveRings++;
+          }
+        }
+      }
+      ensure(shown > 24 && count > 70, "missing pulse");
+      if (material === "water")
+        ensure(liveRings > 100 && remaining === 0, "water failed to quench " + [liveRings, remaining]);
+      else if (!wet) ensure(remaining > 10, "premature cooling");
+      results.push({ material, liveRings, remaining, count, shown });
+      for (const [o] of pieces) {
+        scene.remove(o);
+        Art.release(o);
+      }
+    }
+    totals.quench = results;
+  }
+  testMortarFloors();
+
   function testForgingPress() {
     const s = Frost.initial(41);
     s.wins = [1, 1, 1];

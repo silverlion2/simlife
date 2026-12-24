@@ -2356,6 +2356,7 @@ const Frost = (() => {
       fencing.resolve(this, dt);
       physics.settle(this, dt);
       if (this.pet?.plumes) partners.feathers(this, dt, previous);
+      if (this.pet?.field) partners.waves(this, dt, previous);
       if (this.practice?.relay) fencing.relay.tick(this, dt);
       this.shots = this.shots.filter((p) => {
         if (p.plume) return !this.result && wild.plume.fly(this, p, dt, previous);

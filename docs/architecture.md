@@ -639,3 +639,9 @@ FrostPartners.socket is shared by the draw pose and projectile creation. Each ra
 One practice frame can store up to 24 short companion contact records. Pose buffers and particle geometry stay shared. FrostReview keeps the selected contact separate from the frame index for keyboard selection and camera focus. A constrained fit on the marker positions separates crowded mouse targets. Neither clock nor frame time changes.
 
 In practice only, FrostCadence samples long frames while weapons or projectiles are moving. Samples advance the regular rigs and effects through the same physics steps and give the consumed time back to the pose clock. Only the last slice paints the scene. A hit always stops the loop for presentation. The pause budget, quarter speed, F3 memory ceiling and idle expeditions use their ordinary clocks.
+
+### Spring mortar
+
+FrostBrazier.solve uses a shared pivot and barrel length to compute elevation and muzzle velocity for the flight interval. The projectile and its tail sample the same ballistic function. The shot commits at release. A conservative footprint pass rejects distant obstructions. The narrow phase bounds squared distance to each solid over the curved segment down to ten micrometres. An intact beam, crate or furnishing has finite height. A missing tile, room partition or closed door blocks the entire trajectory.
+
+A low press activates the actual spring and alternating tripods on the bonded chassis. Reuse FrostQuake.crossing with an inner radius of zero and a contact set per front. Each of the three fronts has its own launch time, angular obstruction samples, floor resistance and material response. A wave beyond a barrier cannot hit a target through it. Advance after separation, with the same actor history used by the owl. Ignore secondary triggers on the caster and keep the established companion payout. Rewind stores the wave number, paving, contact distance and surface separately for each victim.

@@ -372,3 +372,192 @@ test("a wall clips both launch and flight; a crossing after the stop cannot prod
   assert(wrist.z > 0 && wrist.z < post.z - post.d - Plume.radius);
   assert(P.socket(p, 0).z > post.z - post.d - Plume.radius);
 });
+
+const Kiln = require("../../js/frost/brazier");
+function bombLane(distance = 6.32, shield = 1.362, at = 3) {
+  const g = bonded(1);
+  D.practice(g, 0, 1);
+  const p = g.pet,
+    e = g.enemies[0];
+  g.enemies = [e];
+  Object.assign(g.h, { x: 1.81, z: distance });
+  Object.assign(p, { x: 0, z: 0, angle: 0 });
+  Object.assign(e, { x: 0, z: distance });
+  g.practice.mode = 5;
+  g.practice.posts = [{ x: 0, z: at, w: 1.2, d: 0.369, y: shield, material: "wood" }];
+  return { g, p, e };
+}
+test("the spring mortar points along its launch vector and lands on the target after gravity", () => {
+  for (const range of [0, 0.01, 0.26, 0.95, 2.1, 6.23, 9.79, 14.799]) {
+    for (const yaw of [-2.67, -0.766, 0, 1.143, Math.PI]) {
+      const p = { x: 4.5, z: -2.68, angle: yaw };
+      const x = p.x + Math.sin(yaw) * range,
+        z = p.z + Math.cos(yaw) * range;
+      const s = Kiln.solve(p, { x, z }),
+        q = Kiln.point(s, 0),
+        end = Kiln.point(s, s.span);
+      assert(Math.abs(Math.atan2(q.vy, Math.hypot(q.vx, q.vz)) - s.angle) < 1e-8);
+      assert(Math.hypot(end.x - x, end.z - z, end.y - Kiln.ball) < 1e-8);
+      const mid = Kiln.point(s, s.span * 0.5);
+      assert(mid.y > Kiln.ball && mid.vy < q.vy);
+      assert(end.vy < 0);
+    }
+  }
+});
+test("can lob over low cover, never fire through the tall gong, or let a late step drag the landing", () => {
+  for (const [distance, y, z, allowed] of [
+    [6.32, 1.362, 3, true],
+    [6.32, 2.061, 3, false],
+    [6.32, 1.362, 5.67, false],
+    [8.85, 1.838, 3.58, true],
+  ]) {
+    const { g, p, e } = bombLane(distance, y, z);
+    assert.equal(g.command(), allowed);
+    if (!allowed) {
+      assert.equal(p.cd, 0);
+      continue;
+    }
+    P.step(g, p.stats.wind);
+    const shot = p.field;
+    assert(shot);
+    P.waves(g, p.stats.wind);
+    assert.equal(shot.age, 0);
+    e.z -= 3.45;
+    P.waves(g, shot.span - 0.001);
+    assert(!shot.count && g.tally.beastHits === 0);
+    P.waves(g, 0.003);
+    assert.equal(shot.count, 1);
+    assert.equal(shot.z, distance);
+    P.waves(g, 0.281);
+    assert.equal(g.tally.beastHits, 0);
+  }
+});
+test("three expanding fronts clip to their active windows at every supported simulation rate", () => {
+  for (const hz of [12, 20, 30, 60, 120, 240]) {
+    const g = bonded(1);
+    D.practice(g, 0, 1);
+    const fires = [],
+      contacts = [];
+    g.emit = (k, o) => {
+      if (k === "pactBurn") fires.push(o);
+      if (k === "contact") contacts.push(o);
+    };
+    assert(g.command());
+    tick(g, Math.ceil(2.2 * hz), 1 / hz);
+    assert.deepEqual(
+      fires.map((v) => v.count),
+      [1, 2, 3],
+    );
+    assert.equal(g.tally.beastHits, 9);
+    assert.equal(g.tally.beastDamage, 135);
+    assert.deepEqual(
+      contacts.map((p) => Math.round(p.heat.at * 10000)),
+      [4237, 5482, 5573, 8977, 10222, 10313, 13717, 14962, 15053],
+    );
+    assert(contacts.every((p) => p.point.y < 0.25 && p.point.vertical > 0 && p.point.push === p.heat.angle));
+    assert.equal(g.pet.field, null);
+    assert(!g.h.grip);
+  }
+});
+
+test("the heat crest catches a fast crossing and the cold centre is safe until the next pulse", () => {
+  const { g, e, p } = bombLane();
+  assert(g.command());
+  P.step(g, p.stats.wind);
+  const s = p.field;
+  P.waves(g, p.stats.wind);
+  e.x = 3;
+  P.waves(g, s.span + 0.087);
+  assert.equal(g.tally.beastHits, 0);
+  const history = Missiles.poses(g, 0.063);
+  assert(history.has(e));
+  e.x = 0;
+  P.waves(g, 0.063, history);
+  assert.equal(g.tally.beastHits, 1);
+  assert(s.met.has(e));
+  e.x = 2.1;
+  P.waves(g, 0.067);
+  assert.equal(g.tally.beastHits, 1);
+  e.x = 0;
+  P.waves(g, 0.247);
+  assert.equal(g.tally.beastHits, 1);
+  P.waves(g, 0.03);
+  assert.equal(g.tally.beastHits, 2);
+  // A solid between the third front and a target shadows the floor.
+  e.x = 1.6;
+  g.practice.posts.push({ x: 0.8, z: e.z, w: 0.143, d: 1.12, y: 2.1, material: "bronze" });
+  for (let n = 0; n < 14; n++) P.waves(g, 0.064);
+  assert.equal(g.tally.beastHits, 2);
+  assert.equal(s.count, 3);
+  assert(!p.field);
+});
+test("a round shell grazes a corner without filling its square bounds", () => {
+  const s = Kiln.solve({ x: 0, z: 0, angle: 0 }, { x: 0, z: 9 });
+  const peak = s.vy / Kiln.gravity;
+  const q = Kiln.point(s, peak);
+  const side = 0.1 + Kiln.ball * 0.8,
+    top = q.y - Kiln.ball * 0.8;
+  assert(Kiln.clears(s, side, q.z, 0.1, 0.006, top));
+  assert(!Kiln.clears(s, side - 0.037, q.z, 0.1, 0.006, top));
+  assert(!Kiln.clears(s, 0, q.z, 0.1, 0.006, q.y - Kiln.ball));
+});
+test("carried charge cannot arc through the lintel of a closed room", () => {
+  const Cave = require("../../js/frost/catacomb");
+  const { g, p, e } = bombLane(9, 1, 4);
+  g.practice = null;
+  const id = Cave.index(0, 3.04);
+  const m = { tiles: new Uint8Array(Cave.tiles).fill(1), blocks: new Uint8Array(Cave.tiles) };
+  const q = { ...Cave.point(id), y: 1.838, id, hp: 35 };
+  g.delve = { map: m, freight: [q] };
+  assert(Kiln.open(g, p, e));
+  m.tiles[id] = 0;
+  q.hp = 0;
+  assert(!Kiln.open(g, p, e));
+  m.tiles[id] = 1;
+  m.blocks[id] = 3;
+  assert(!Kiln.open(g, p, e));
+  m.blocks[id] = 1;
+  q.hp = 35;
+  const mid = Kiln.solve(p, e);
+  assert(Kiln.point(mid, (q.z - mid.start.z) / mid.vz).y - Kiln.ball > q.y);
+  assert(!Kiln.open(g, p, e)); // The leading edge is still too tall.
+  e.z = 11.68;
+  assert(Kiln.open(g, p, e));
+  q.y = 2.87;
+  assert(!Kiln.open(g, p, e));
+});
+test("press impulses vary with terrain on the same movable target and never turn toward the player", () => {
+  const runs = [];
+  for (const [zone, z] of [
+    [0, 0],
+    [1, 0],
+    [1, -7.92],
+    [2, 0],
+    [2, -7.92],
+  ]) {
+    const g = bonded(1);
+    g.s.wins = [1, 1, 1];
+    D.practice(g, zone, 0, false, false, false, 1);
+    const e = g.enemies[0];
+    Object.assign(e, { x: 0, z });
+    Object.assign(g.pet, { x: 0, z: 1 });
+    g.intro = 0;
+    const stamps = [];
+    g.emit = (k, o) => {
+      if (k === "contact") stamps.push([o.heat.material, Math.hypot(e.knockX, e.knockZ)]);
+    };
+    assert(g.command());
+    tick(g, 230);
+    assert.equal(stamps.length, 3);
+    assert(stamps[0][1] > stamps[1][1]);
+    assert(Math.abs(e.x) < 1e-5);
+    runs.push([stamps[0][0], Math.round((z - e.z) * 100)]);
+  }
+  assert.deepEqual(runs, [
+    ["earth", 34],
+    ["stone", 41],
+    ["ash", 28],
+    ["ice", 43],
+    ["snow", 30],
+  ]);
+});

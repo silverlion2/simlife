@@ -219,6 +219,7 @@ const FrostImpact = (() => {
           (source === "claw" && origin.striking?.board === null)),
       incoming: defender && source === "claw" ? origin.striking : null,
       plume: origin.plume,
+      heat: origin.heat,
       wave: defender && source === "spell" ? origin.quake : null,
       material: armour(g, e),
       temper,
@@ -232,7 +233,7 @@ const FrostImpact = (() => {
       }
       hit.part = fracture(e, hit);
     }
-    const edge = dynamics.respond(g, e, hit, muted);
+    const edge = dynamics.respond(g, e, hit, muted && !hit.heat);
     if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
       // A short finisher uses the ferrule as a lever. This enters the
       // normal impulse path, including mass, drag, walls and other bodies.
@@ -254,9 +255,19 @@ const FrostImpact = (() => {
       const theta = returning
         ? direction - pass.hand * 1.61
         : direction + (edge.push - direction) * (edge.drop ? 0.287 : 0.477);
-      e.knockX = Math.sin(theta) * speed;
-      e.knockZ = Math.cos(theta) * speed;
-      dynamics.startThrow(g, e, speed);
+      if (hit.heat && !broken) {
+        // A second pulse adds to momentum. It cannot reset a stronger
+        // launch, turn a radial impact toward the knight, or reroll loot.
+        const kick = Math.min(4.1, force * 3.87) / Math.sqrt(edge.mass);
+        e.knockX = (e.knockX || 0) + Math.sin(edge.push) * kick;
+        e.knockZ = (e.knockZ || 0) + Math.cos(edge.push) * kick;
+        dynamics.startThrow(g, e, Math.hypot(e.knockX, e.knockZ));
+      } else {
+        const angle = hit.heat ? edge.push : theta;
+        e.knockX = Math.sin(angle) * speed;
+        e.knockZ = Math.cos(angle) * speed;
+        dynamics.startThrow(g, e, speed);
+      }
     }
     // A small tick cannot erase the longer motion of a recent heavy blow.
     if (

@@ -190,7 +190,9 @@ FrostFX.companions = (() => {
       }
     }
     mount(group, f);
-    return (t, speed, action) => {
+    const gun = id === 1 ? FrostFX.mortar.install(group.parent.parent, scale[id]) : null;
+    return (t, speed, action, unit) => {
+      gun?.(t, unit);
       ribbons.forEach((m, i) => {
         m.rotation.x = -0.192 - 0.149 * action - 0.106 * speed + 0.065 * Math.sin(t * 6.4 + i * 1.981);
         m.rotation.z =
@@ -323,44 +325,10 @@ FrostFX.companions = (() => {
       blade.material.opacity = 0.752 * (1 - u * u);
     });
   }
-  function furnace(v, p) {
-    const s = new Strokes(),
-      fire = colors[1],
-      ember = 0xff400b;
-    s.ring(p.r, [
-      [-p.r, ember, 0.129],
-      [-0.31, fire, 0.221],
-      [-0.11, ember, 0.323],
-      [-0.032, white, 0.815],
-      [0, fire, 0.747],
-      [0.159, ember, 0],
-    ]);
-    for (let j = 0; j < 20; j++) {
-      const a = j * 2.399 + p.count,
-        d = 0.45 + p.r * 0.762 * Math.abs(Math.sin(a * 3.64));
-      const peak = 0.387 + 0.647 * Math.cos(a * 7) ** 2;
-      s.ribbon(
-        [
-          [...polar(a, d), 0.141],
-          [...polar(a + 0.088, d, 0.126), 0.121],
-          [...polar(a + 0.118, d - 0.119, peak * 0.522), 0.073],
-          [...polar(a + 0.316, d - 0.046, peak), 0.006],
-        ],
-        fire,
-        0.681,
-      );
-    }
-    const heat = s.mesh();
-    heat.position.set(p.x, 0.083, p.z);
-    v.timed(heat, 0.526, (u) => {
-      heat.rotation.y = 0.596 * u;
-      heat.scale.y = 0.201 + 1.174 * Math.sin(pi * u);
-      heat.material.opacity = (1 - u) * 0.737;
-    });
-  }
   function event(v, type, p) {
     if (type === "pactWind") {
       if (p.id === 2) FrostFX.quills.gather(v, p);
+      if (p.id === 1) FrostFX.mortar.load(v, p);
       const c = p.craft,
         s = new Strokes(),
         hue = colors[p.id];
@@ -378,17 +346,9 @@ FrostFX.companions = (() => {
       });
     } else if (type === "pactStrike") {
       if (p.id === 0 || p.id === 3) streak(v, p);
-      else if (p.id === 1) {
-        const orb = Art.halo(0xff8b37, 1.186, 0.821);
-        v.timed(orb, 0.166, (u) => {
-          orb.position.set(
-            p.from.x + (p.to.x - p.from.x) * u,
-            0.889 * (1 - u) + Math.sin(u * pi) * 1.266,
-            p.from.z + (p.to.z - p.from.z) * u,
-          );
-        });
-      } else v.sparks(p.from, colors[2], 10);
-    } else if (type === "pactBurn") furnace(v, p);
+      else if (p.id === 1) FrostFX.mortar.fire(v, v.game.pet.field);
+      else v.sparks(p.from, colors[2], 10);
+    } else if (type === "pactBurn") FrostFX.mortar.wave(v, p);
     else if (type === "pactGuard") {
       v.sparks(v.game.h, colors[3], 13);
       v.pulse(v.game.h, colors[3], 1.529);

@@ -540,3 +540,10 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `node --test tests/frost/cadence.test.js` compares full, half and quarter speed pause clocks, records a fan at a display interval of 180 ms and confirms that samples stop before the hit. Check C and both arrow directions on two contacts sharing a frame.
 
 - Check C twice on each of three simultaneous and adjacent fan marks. The first view should clear the nearest intervening triangle to within 25 mm. The reverse angle can have modest obstruction in a tight group. Require a distinct azimuth.
+
+### 铜腹熔蛛炉炮
+
+- `node --test tests/frost/partners.test.js` checks 40 muzzle vectors, descending cover, rounded corner grazes, a closed cellar gate, a moving target crossing a front, safe interior, three independent pulses and five floor reactions. A 9 m arc collides with the near lip of the test crate. An 11.68 m arc passes over it.
+- `npm run test:frost:rigs` checks bore alignment and recoil, press contact, instantaneous shell direction, plume ribbon, radius, debris height, exact foot and robe regions and all nine rewind markers.
+- `npm run test:frost:mortar` checks PC training, V, the wave labels, mouse seeking, Tab to the animal, C to a hit and return with the correct companion.
+- 在同一驱动下切换浅水、积雪、泥地、冰、炉灰和铜板。浅水与雪使用蒸汽，碎片落水后消失并产生涟漪。干燥地面仍能看到火舌与弹落碎屑。
