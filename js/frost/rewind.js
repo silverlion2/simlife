@@ -294,6 +294,19 @@ const FrostRewind = (() => {
       if (!prev || !wear.refs) tape.bytes += wear.size * change;
     }
   }
+  function guardLabel(view, hit) {
+    if (hit.throughGuard) {
+      const g = view.game,
+        h = g.h;
+      const front = Math.atan2(hit.fromX - h.x, hit.fromZ - h.z) - h.angle;
+      return FrostBrace.covers(g, front) ? "越盾中弹" : "侧后中弹";
+    }
+    if (hit.source !== "deflect") return null;
+    const b = hit.caught;
+    if (!b?.endure) return hit.strong ? "架反" : "格挡";
+    const label = b.exhausted ? "力竭" : b.stop ? (b.stop.rim ? "盾缘截弹" : "盾面截弹") : "持盾";
+    return label + " · 臂力 −" + Math.round(b.paid);
+  }
   function mark(view, hit, q = hit.point) {
     if (!view.game.practice) return;
     // Bind, block and scenery events use synthetic numbers to seed
@@ -315,13 +328,7 @@ const FrostRewind = (() => {
                 : "碰撞"
               : hit.source === "groundStrike"
                 ? "砸地"
-                : hit.source === "deflect"
-                  ? hit.caught?.endure
-                    ? (hit.caught.exhausted ? "力竭" : "持盾") + " · 臂力 −" + Math.round(hit.caught.paid)
-                    : hit.strong
-                      ? "架反"
-                      : "格挡"
-                  : null,
+                : guardLabel(view, hit),
       gap: hit.gap,
       leverage: hit.leverage,
       pommel: hit.pommel,

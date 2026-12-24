@@ -94,7 +94,9 @@ FrostFX.surface = (() => {
       tri.closestPointToPoint(target, at);
       const d = at.distanceToSquared(target);
       const alignment = attempt.dot(incoming);
-      const cost = d + 0.0076 * (1 - abs(alignment));
+      // A swept projectile already specifies the point reached by its
+      // surface. Picking a more frontal decorative facet can detach the spark.
+      const cost = point.exact ? d : d + 0.0076 * (1 - abs(alignment));
       if (cost < score) {
         score = cost;
         if (!outside) limit = Math.sqrt(cost);
@@ -449,7 +451,8 @@ FrostFX.surface = (() => {
       target.applyAxisAngle(at.set(0, 1, 0), b.angle * 0.524);
       actor.localToWorld(target);
     } else {
-      target.set(b.side * 0.232, b.rise, 0.384);
+      if (b.stop) target.set(b.stop.x, b.stop.y, b.stop.z);
+      else target.set(b.side * 0.232, b.rise, 0.384);
       buckler.localToWorld(target);
     }
     return find(
@@ -460,6 +463,7 @@ FrostFX.surface = (() => {
         z: target.z,
         normal: b.angle + p.angle + pi,
         vertical: -b.rise * 1.6,
+        exact: !!b.stop,
         mass: 1,
       },
       catchers,

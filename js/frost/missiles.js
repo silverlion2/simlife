@@ -2,9 +2,10 @@
 // Only the direction, energy, and release time enter simulation. Visual
 // effects may query the same staff socket and trajectory at any frame.
 const FrostMissiles = (() => {
+  const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const B = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
-  const { sin, cos, hypot, atan2, min, max } = Math;
+  const { sin, cos, hypot, atan2, min, max, abs } = Math;
   const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
   const fall = 9.81;
   const gem = 1.279;
@@ -95,9 +96,10 @@ const FrostMissiles = (() => {
   // Use the position at the beginning of the tick for a relative sweep.
   // One shared history serves all in-flight spells, never a save file.
   function poses(g) {
-    if (!g.shots.some((p) => p.comet)) return null;
+    if (!g.shots.length || (!g.art?.brace?.raised && !g.shots.some((p) => p.comet))) return null;
     const old = new Map();
     for (const u of [g.h, ...g.enemies]) old.set(u, { x: u.x, z: u.z, angle: u.angle });
+    if (g.art?.brace?.raised) old.get(g.h).board = Face.frame(g);
     return old;
   }
   const bead = 0.167;
@@ -151,7 +153,24 @@ const FrostMissiles = (() => {
         mark = contact.mark;
       }
     }
-    if (e === g.h && g.art.guard > 0 && g.h.inv <= 0) {
+    if (e === g.h && g.art.brace?.raised && g.h.inv <= 0) {
+      const crossing = Face.flight(
+        g,
+        p,
+        prev,
+        step,
+        bead,
+        (t) => height(q, q.age + t),
+        (2 * abs(q.start.y - 1.095) * max(0, 1 - q.age / 0.39)) / 0.39,
+        min(1, fraction),
+        (2 * abs(q.start.y - 1.095)) / (0.39 * 0.39),
+      );
+      if (crossing) return { e, fraction: crossing.fraction, board: crossing.stop, mark: null };
+      // Missing the rim does not license an automatic block on the
+      // subsequent capsule hit, even if the direction is inside the arc.
+      return fraction <= 1 ? { e, fraction, board: null, mark: null } : null;
+    }
+    if (e === g.h && g.art.guard > 0 && g.h.inv <= 0 && !(g.art.press?.stroke >= 0)) {
       // A braced player turns the shield toward the projectile. Aim
       // at its face, ahead of the body capsule, during this guard only.
       const sx = -p.vx / 5.5,
@@ -172,6 +191,16 @@ const FrostMissiles = (() => {
     }
     return fraction <= 1 ? { e, fraction, mark } : null;
   }
+  // The older shard is horizontal, with a long crystal point ahead
+  // of its centre. Its flight limits and encounter walls still apply.
+  function shard(g, p, previous, step) {
+    if (!g.art.brace?.raised || g.h.inv > 0) return;
+    const v = hypot(p.vx, p.vz);
+    if (!v) return null;
+    const nose = 0.149 / v - step;
+    const ray = { x: p.x + p.vx * nose, z: p.z + p.vz * nose, vx: p.vx, vz: p.vz };
+    return Face.flight(g, ray, previous?.get(g.h), step, 0.143, () => 0.95, 0)?.stop ?? null;
+  }
   function touch(g, p, hit, dt) {
     const { e, fraction, mark } = hit;
     const direct = e === g.h,
@@ -179,7 +208,7 @@ const FrostMissiles = (() => {
     const x = p.x + p.vx * t,
       z = p.z + p.vz * t;
     const y = height(p.comet, p.comet.age + t);
-    const origin = { x: e.x - p.vx, z: e.z - p.vz };
+    const origin = { x: e.x - p.vx, z: e.z - p.vz, board: hit.board };
     if (direct) g.hurt(13, origin, "missile", p.owner);
     else {
       g.tally.stray++;
@@ -277,6 +306,7 @@ const FrostMissiles = (() => {
     elapsed,
     height,
     poses,
+    shard,
     sweep,
     fly,
     instruct,

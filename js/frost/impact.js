@@ -212,6 +212,7 @@ const FrostImpact = (() => {
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
       deep: e.deep,
+      throughGuard: defender && source === "missile" && origin.board === null,
       incoming: defender && source === "claw" ? origin.striking : null,
       material: armour(g, e),
       temper,

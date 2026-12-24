@@ -57,6 +57,7 @@ declare var FrostDuel: typeof import("../../js/frost/duel");
 declare var FrostBulwark: typeof import("../../js/frost/bulwark");
 declare var FrostFormation: typeof import("../../js/frost/formation");
 declare var FrostMissiles: typeof import("../../js/frost/missiles");
+declare var FrostGuardFace: typeof import("../../js/frost/guardface");
 declare var FrostBrace: typeof import("../../js/frost/brace");
 declare var FrostShieldRush: typeof import("../../js/frost/shieldrush");
 declare var FrostSweep: typeof import("../../js/frost/sweep");

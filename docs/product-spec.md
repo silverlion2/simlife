@@ -526,3 +526,7 @@ An off-centre impact turns the guard's wrist and compresses the arm. Timber flex
 ### Sustained guard on PC
 
 Let a player who keeps the guard key down withstand more than one strike. Preserve the short parry, cooldown and two-handed defences. A missed counter can become a held stance with sword, axe, hammer or staff. Releasing the control relinquishes protection immediately even while the hand is settling. Offer a faster kite, a wider sun disc and a steadier tower shield. Show the trade-offs before saving a shape, show remaining arm strength during combat and give the defensive drill its own retreat measurement. Keep footwear meaningful on the same hit. No arm fatigue crosses an encounter or enters an equipment record.
+
+### Intercepting a bolt on a fitted shield
+
+In a maintained guard the shape on the character determines the outline that can intercept a low staff cast or a horizontal shard. A side shot can miss the plate and hit the knight. A wide rim can catch a shot that would have passed the body. Keep the responsive tap and its return timing intact. Readers of the replay should be able to tell a rim contact from a central stop or a bypass.

@@ -255,17 +255,22 @@ const FrostFencing = (() => {
     return true;
   }
   // Record the bearing at interception, before an instant counter can
-  // move the attacker. The mount and mass only affect the presentation.
+  // move the attacker. A resolved projectile carries its shield-local stop.
   function bracing(g, origin, source, owner, strong) {
     const id = weapon(g.s);
     const incident = angle(g.h, origin) - g.h.angle;
     const relative = Math.atan2(Math.sin(incident), Math.cos(incident));
-    const side = Math.sin(relative);
+    const stop = (source === "missile" && origin.board) || null;
+    const side = stop ? stop.side : Math.sin(relative);
     const attacker = owner ?? origin;
     const missile = source === "missile";
     const boss = attacker.kind === 2;
     const [radius, mass, chest] = physics.profile(g, attacker);
-    const rise = missile ? 0.043 : Math.max(-0.169, Math.min(0.197, (chest - 1.112) * 0.601));
+    const rise = stop
+      ? Math.max(-0.44, Math.min(0.44, stop.y))
+      : missile
+        ? 0.043
+        : Math.max(-0.169, Math.min(0.197, (chest - 1.112) * 0.601));
     const space = missile ? 1.09 : Math.min(1.103, Math.max(0.782, dist(g.h, origin) - radius * 1.09));
     const load =
       (missile ? 0.812 : Math.min(1.384, Math.pow(mass, 0.286))) *
@@ -277,6 +282,7 @@ const FrostFencing = (() => {
       angle: relative,
       side,
       rise,
+      stop,
       missile,
       boss,
       strong,
@@ -292,7 +298,9 @@ const FrostFencing = (() => {
     !(g.art.press?.stroke >= 0) &&
     origin &&
     (source === "claw" || source === "missile") &&
-    cover.covers(g, angle(g.h, origin) - g.h.angle);
+    (source === "missile" && origin.board !== undefined
+      ? !!origin.board
+      : cover.covers(g, angle(g.h, origin) - g.h.angle));
   function incomingGuard(g, e) {
     return canBlock(g, e, "claw") ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect) : null;
   }

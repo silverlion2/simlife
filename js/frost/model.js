@@ -2364,12 +2364,16 @@ const Frost = (() => {
           );
           return false;
         }
-        if (
-          (!f?.limit || hollows.covers(f.limit, h)) &&
-          (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7)
-        ) {
-          this.hurt(this.zone === 3 ? 22 : 13, { x: p.x - p.vx, z: p.z - p.vz }, "missile", p.owner);
-          return false;
+        if (!f?.limit || hollows.covers(f.limit, h)) {
+          const board = missiles.shard(this, p, previous, step);
+          if (board || (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7)) {
+            const origin =
+              board !== undefined
+                ? { x: h.x - p.vx, z: h.z - p.vz, board }
+                : { x: p.x - p.vx, z: p.z - p.vz };
+            this.hurt(this.zone === 3 ? 22 : 13, origin, "missile", p.owner);
+            return false;
+          }
         }
         if (f) return f.left > 1e-5;
         if (this.delve) return true;

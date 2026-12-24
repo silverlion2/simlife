@@ -49,7 +49,7 @@ async function lesson({ page, ready, enter, save, check, capture, errors }) {
     .locator("#reviewMarks button")
     .evaluateAll((marks) => marks.map((m) => m.title));
   assert(
-    breakdown.some((x) => x.includes("持盾") || x.includes("力竭")),
+    breakdown.some((x) => x.includes("持盾") || x.includes("力竭") || x.includes("截弹")),
     JSON.stringify(breakdown),
   );
   console.log(breakdown);

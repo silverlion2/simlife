@@ -749,17 +749,8 @@ Art.warrior = (() => {
     if (!p.hero && !p.boss && (p.zone === 1 || p.zone === 2)) return Art.craft.ward(f, p);
     if (p.zone === 1) return heater(f, p);
     const { steel, edge, cloth, gem, boss, hero } = p;
-    const outline = [
-      [-0.34, 0.29],
-      [0, 0.445],
-      [0.34, 0.29],
-      [0.31, -0.1],
-      [0.19, -0.32],
-      [0, -0.52],
-      [-0.19, -0.32],
-      [-0.31, -0.1],
-    ];
-    const vert = ([x, y], k) => [x * k, y * k, 0.06 + (1 - k) * 0.185];
+    const outline = FrostGuardFace.outline(0);
+    const vert = ([x, y], k) => [x * k, y * k, FrostGuardFace.crown(k)];
     Art.craft.lining(
       f,
       p,

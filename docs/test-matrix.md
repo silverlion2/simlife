@@ -475,3 +475,7 @@ Use the bulwark suite for 1,344 foot contact samples during recoil, 1,680 moving
 - Run the brace tests as part of `npm run test:pure`. Exercise one counter per press, opening interceptions, fatigue at five simulation rates, partial coverage, recovery, barriers, early release and shield drives. Check the three boards, gear contributions and measured motion on four soles. Reset the two-foe exercise without changing equipped gear or rewards.
 - Run `npm run test:frost:brace` on the portable build. Check form previews, attributes, keyboard hold, net distance, exhaustion, a selected shield marker in F3, moving outside the HUD while pressed, right-click binding, pivoting and return to port.
 - Use `npm run test:frost:rigs` to check the receiving facet before and after contact with four weapons and three shield shapes. Include held pressure and absorption. Require less than 2 mm instantaneous correction. Check recoil and lowered poses over 11,340 samples and preserve the reviewed contact under reflected damage.
+
+### Held-board projectile checks
+
+Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, unshielded and rear trajectories. Compare single and subdivided sweeps during turns. Replay the stored grazing cases at point and rim. The model suite tests 780 trajectories across four one-hand grips, five heights and all three shapes. Each intercepted spark must be on shield geometry and within 2 cm of the bead surface in this set. Confirm passive damage is possible after the front plate is missed, with no second active block.

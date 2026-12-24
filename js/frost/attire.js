@@ -541,34 +541,15 @@ Art.attire = (() => {
   function shield(f, p) {
     const { edge, gem, steel, skin, panel } = p;
     const tower = skin === 2;
-    const sides = tower ? 10 : 24;
-    const corner = (i, r, z) => {
-      if (tower) {
-        const [x, y] = [
-          [-0.351, 0.439],
-          [-0.299, 0.537],
-          [0, 0.63],
-          [0.299, 0.537],
-          [0.351, 0.439],
-          [0.34, -0.333],
-          [0.231, -0.527],
-          [0, -0.672],
-          [-0.231, -0.527],
-          [-0.34, -0.333],
-        ][i % sides];
-        return [x * r, y * r, z];
-      }
-      const u = (i * tau) / sides;
-      return [0.469 * r * Math.sin(u), 0.469 * r * Math.cos(u), z];
-    };
+    const sides = FrostGuardFace.outline(skin).length;
+    const corner = (i, r, z) => FrostGuardFace.point(skin, i, r, z);
+    const profile = [[1, -0.037], ...FrostGuardFace.rings];
+    const material = [steel, edge, steel, edge, panel];
     for (let j = 0; j < sides; j++) {
-      for (const [r, s, z, q, mat] of [
-        [1, 1, -0.037, 0.098, steel],
-        [1, 0.946, 0.098, 0.13, edge],
-        [0.946, 0.819, 0.13, 0.129, steel],
-        [0.819, 0.786, 0.129, 0.152, edge],
-        [0.786, 0, 0.152, 0.206, panel],
-      ]) {
+      for (let l = 0; l < material.length; l++) {
+        const [r, z] = profile[l],
+          [s, q] = profile[l + 1],
+          mat = material[l];
         f.face(mat, [corner(j, r, z), corner(j + 1, r, z), corner(j + 1, s, q), corner(j, s, q)]);
       }
       f.rock(edge, ...corner(j, 0.895, 0.132), 0.036, 0.037, 0.033);

@@ -1528,6 +1528,55 @@ async function render() {
     totals.charges = Art.emblems.charges.length;
   }
   testHeraldry();
+  function testGuardRays() {
+    const G = FrostGuardFace;
+    let count = 0,
+      stops = 0;
+    for (const id of [0, 1, 2, 4])
+      for (const skin of [0, 1, 2]) {
+        const s = Frost.initial(0);
+        s.equip = s.equip.map((item, i) => FrostArsenal.styled(item, i === 0 ? id : i === 9 ? skin : 0, 2));
+        const g = new Frost.World(
+          s,
+          () => {},
+          () => 0.765,
+        );
+        FrostFencing.practice(g, 0, 2);
+        g.intro = 0;
+        for (const e of g.enemies) e.stun = 20;
+        Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+        const hero = Art.warrior(-1, -1, s.equip, false);
+        scene.add(hero);
+        FrostFencing.guard(g, { x: 0, z: 2 }, "key");
+        for (let j = 0; j < 79; j++) g.step(0.008);
+        hero.userData.pose(FrostFencing.pose(g), g.time, g);
+        hero.updateMatrixWorld(true);
+        for (const x of [
+          -0.51, -0.395, -0.331, -0.258, -0.142, 0, 0.071, 0.231, 0.328, 0.411, 0.484, 0.511, 0.626,
+        ])
+          for (const y of [0.95, 1.095, 1.299, 1.479, 1.68]) {
+            count++;
+            const ray = { x, z: 2, vx: 0, vz: -6 };
+            const hit = G.flight(g, ray, g.h, 0.25, 0.167, () => y, 0);
+            if (!hit) continue;
+            const block = { id, stop: hit.stop, rise: hit.stop.y, angle: 0 };
+            const p = FrostFX.surface.intercept(hero, { block, angle: 0 });
+            ensure(p && hero.userData.catchers.includes(p.part), "left the shield surface");
+            const centre = new T.Vector3(x, y, 2 - 1.5 * hit.fraction);
+            const separation = Math.abs(centre.distanceTo(p.world) - 0.167);
+            const expected = hero.userData.buckler.localToWorld(new T.Vector3().copy(hit.stop));
+            ensure(
+              separation < 0.02 && expected.distanceTo(p.world) < 0.037,
+              "projectile spark detached " + [id, skin, x, y, separation],
+            );
+            stops++;
+          }
+        Art.release(hero);
+      }
+    ensure(count === 780 && stops > 600 && stops < 710, "incomplete bolt sweeps");
+    Object.assign(totals, { guardRays: count, rimContacts: stops });
+  }
+  testGuardRays();
   function checkHeldGuards() {
     const D = FrostFencing,
       vec = () => new T.Vector3();
