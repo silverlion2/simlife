@@ -1612,8 +1612,10 @@ async function render() {
             h = g.h;
           g.intro = 0;
           for (const u of g.enemies) {
+            // A stunned sentinel drops its board. Keep the shield tutor
+            // awake while freezing the other practice actors in place.
             u.cool = 80;
-            u.stun = 50;
+            u.stun = mounted && u === enemy ? 0 : 50;
           }
           Object.assign(h, { x: 0, z: 0, angle: 0 });
           if (mounted) Object.assign(enemy, { x: 0, z: 1.756, angle: Math.PI });
@@ -1640,6 +1642,7 @@ async function render() {
             if (ward) h.ward = 99;
             g.hurt(20, foe, "claw", foe);
             ensure(g.art.block?.endure, "missed block " + ids);
+            if (mounted && k === 0) ensure(g.art.block.support, "absent shield pressure " + ids);
             if (g.art.block.support) overlaps++;
             const prev = pose();
             const spot = FrostFX.surface.intercept(hero, { block: g.art.block, angle: h.angle });
@@ -1664,7 +1667,7 @@ async function render() {
         Art.release(hero);
       }
     ensure(
-      hits === 252 && overlaps >= 24 && samples === 11340,
+      hits === 252 && overlaps === 72 && samples === 11340,
       "guard coverage " + [hits, overlaps, samples],
     );
     Object.assign(totals, { heldBlows: hits, heldFrames: samples, heldPress: overlaps });
