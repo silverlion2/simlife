@@ -5,6 +5,8 @@
 const FrostBastion = (() => {
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
+  const gunner = () => (typeof module !== "undefined" ? require("./ordnance") : FrostOrdnance);
+  const capture = (g) => gunner().capture(g);
   const zone = 5,
     cap = 999999999;
   const names = ["西闸", "中闸", "东闸"];
@@ -348,9 +350,9 @@ const FrostBastion = (() => {
   }
   const lift = [0.24, 1.03, 3.16, 1.71, 3.4];
   function launch(g, kind, owner, target, n) {
-    const from = kind === 4 ? owner : { x: owner.x, z: owner.z + setback };
-    const flight = Math.max(0.19, gap(from, target) / [28, 16, 15, 13, 11][kind]) + (kind === 4 ? 0.491 : 0);
-    const start = kind === 4 ? (owner.kind === 2 ? 2.77 : 1.21) : 1.96;
+    const from = { x: owner.x, z: owner.z + setback };
+    const flight = Math.max(0.19, gap(from, target) / [28, 16, 15, 13][kind]);
+    const start = 1.96;
     const p = {
       owner,
       target,
@@ -366,7 +368,7 @@ const FrostBastion = (() => {
       sz: from.z,
       tx: target.x,
       tz: target.z,
-      end: kind === 4 || kind === 3 ? 0.201 : target.kind === 2 ? 1.51 : 0.73,
+      end: kind === 3 ? 0.201 : target.kind === 2 ? 1.51 : 0.73,
     };
     g.siege.flights.push(p);
     g.emit("launchGate", p);
@@ -385,12 +387,7 @@ const FrostBastion = (() => {
     const k = p.kind,
       t = p.target;
     g.emit("landGate", p);
-    if (k === 4) {
-      const block =
-        gap(p, g.h) < 2.28 &&
-        intercept(g, p.owner, { x: p.sx, z: p.sz }, p.owner.kind === 2 ? 19 : 13, "missile");
-      if (!block && t.id >= 0) breach(g, t, p.n);
-    } else if (k === 3) {
+    if (k === 3) {
       mend(g, t, p.n);
       if (t.hp && gap(g.h, t) < 4) {
         g.heal(p.n);
@@ -423,12 +420,18 @@ const FrostBastion = (() => {
   }
   const firepower = (gate, rank) =>
     Math.round(gate.power * (gate.kind === 3 ? 1 : Math.pow(fronts[rank - 1].hp, 0.547)));
-  function tick(g, dt) {
+  function rounds(g, s, dt, prior) {
+    s.flights = s.flights.filter(
+      (p) => !g.result && (p.kind === 4 ? gunner().advance(g, p, dt, prior, breach) : advance(g, p, dt)),
+    );
+  }
+  function tick(g, dt, prior = /** @type {ReturnType<typeof capture>} */ (null)) {
     const s = g.siege;
     if (g.result) return;
+    if (g.practice?.sluice?.artillery) return rounds(g, g.practice.sluice, dt, prior);
     s.boost = Math.max(0, s.boost - dt);
     if (!s.boost) charge(s, dt * 2.9);
-    s.flights = s.flights.filter((p) => !g.result && advance(g, p, dt));
+    rounds(g, s, dt, prior);
     if (g.result) return;
     for (const gate of s.gates) {
       gate.flash = Math.max(0, gate.flash - dt);
@@ -471,6 +474,7 @@ const FrostBastion = (() => {
       range: boss ? 4.03 : 2.1,
     };
     if (kind === 0) e.aim.clutch = breakers().plan(e, e.aim);
+    if (kind === 1 || kind === 3) gunner().orders(g, e, e.aim);
     g.emit("windGate", e);
   }
   function sweep(g, e, a) {
@@ -489,10 +493,14 @@ const FrostBastion = (() => {
     e.turn++;
     e.cool = (boss ? 1.57 : e.kind === 1 ? 2.3 : 1.14) * (fury ? 0.71 : 1);
     if (a.kind === 1 || a.kind === 3) {
-      if (a.kind === 3) {
-        for (const gate of g.siege.gates) if (gate.hp) launch(g, 4, e, gate, fury ? 17 : 14);
-        launch(g, 4, e, { x: g.h.x, z: g.h.z, id: -1 }, 0);
-      } else launch(g, 4, e, t || { x: a.x, z: a.z, id: -1 }, 17);
+      const s = g.siege ?? g.practice.sluice;
+      e.broadside = a.guns;
+      for (const q of a.guns) {
+        if (q.target.id !== -1 && !q.target.hp) continue;
+        const p = gunner().release(e, q, q.target.id === -1 ? 0 : boss && !fury ? 14 : 17);
+        s.flights.push(p);
+        g.emit("launchGate", p);
+      }
     } else {
       g.emit("smashGate", { unit: e, aim: a });
       if (!a.kind) {
@@ -530,6 +538,7 @@ const FrostBastion = (() => {
     }
   }
   function step(g, e, dt, prior = null) {
+    if (e.broadside && !(e.swing > 0)) e.broadside = null;
     const pass = g.practice?.sluice?.passes.at(-1);
     if (pass?.before && g.time - pass.before.at < 0.461 && !g.h.dash) {
       if (!g.move.x && !g.move.z) pass.travel = Math.max(pass.travel, gap(g.h, pass.before));
@@ -557,6 +566,7 @@ const FrostBastion = (() => {
         e.x = a.fromX + Math.sin(a.angle) * a.move * progress;
         e.z = a.fromZ + Math.cos(a.angle) * a.move * progress;
       }
+      if (a.guns) gunner().aim(e, a);
       if (a.t <= 0) {
         resolve(g, e, a);
         if (!a.kind) breakers().step(g, e, elapsed, prior, breach, dt);
@@ -634,6 +644,7 @@ const FrostBastion = (() => {
     ranks,
     spawn,
     target,
+    capture,
     tick,
     wind,
     step,

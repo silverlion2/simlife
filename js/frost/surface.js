@@ -463,10 +463,10 @@ FrostFX.surface = (() => {
     // second blade cannot land inside the first blow's old silhouette.
     const pole = q.arm === FrostTechniques.pole && p.source === "blade";
     const paired = q.arm === FrostTechniques.pair && (p.source === "blade" || p.source === "cross");
-    if (p.plume && p.defender && actor.userData.pose)
+    if ((p.plume || p.round) && p.defender && actor.userData.pose)
       actor.userData.pose(FrostFencing.pose(view.game), view.t ?? view.game.time, view.game);
     if (
-      (((p.plume || p.heat || p.fang || p.pincer) && !p.defender) ||
+      (((p.plume || p.heat || p.fang || p.pincer || p.round) && !p.defender) ||
         (paired && p.source === "cross" && p.part == null)) &&
       actor.userData.pose
     ) {
@@ -475,11 +475,15 @@ FrostFX.surface = (() => {
     }
     const data = actor.userData.hitSurface;
     if (data) data.spot = null;
-    if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume && !p.heat))
+    if (
+      p.source === "direct" ||
+      (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume && !p.heat && !p.round)
+    )
       return q;
-    const joint = p.gap || p.fang || p.pincer ? null : Art.plates.position(view, p);
+    const joint = p.gap || p.fang || p.pincer || p.round ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave || p.plume);
+    const dressed =
+      p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave || p.plume || p.round);
     // Searching upwards from the floor excludes the overlapping cloak,
     // greaves and shield. Use the closest physical sole, even mid-step.
     const boot =
@@ -497,19 +501,21 @@ FrostFX.surface = (() => {
         ? worn(actor, aim, true)
         : find(
             actor,
-            p.fang || p.pincer
-              ? { ...aim, exact: true, pad: 0.68, normal: (p.fang || p.pincer).angle }
-              : p.plume?.ally
-                ? {
-                    ...aim,
-                    exact: true,
-                    pad: 0.97,
-                    normal: p.plume.angle,
-                    down: -p.plume.vy / Math.hypot(p.plume.vx, p.plume.vy, p.plume.vz),
-                  }
-                : p.plume
-                  ? { ...aim, exact: true, pad: 0.97 }
-                  : approach(view.game, p, aim),
+            p.round
+              ? { ...aim, exact: true, pad: 1.22, normal: p.round.angle }
+              : p.fang || p.pincer
+                ? { ...aim, exact: true, pad: 0.68, normal: (p.fang || p.pincer).angle }
+                : p.plume?.ally
+                  ? {
+                      ...aim,
+                      exact: true,
+                      pad: 0.97,
+                      normal: p.plume.angle,
+                      down: -p.plume.vy / Math.hypot(p.plume.vx, p.plume.vy, p.plume.vz),
+                    }
+                  : p.plume
+                    ? { ...aim, exact: true, pad: 0.97 }
+                    : approach(view.game, p, aim),
             null,
             true,
             // The pin can already have failed in simulation. The armour is

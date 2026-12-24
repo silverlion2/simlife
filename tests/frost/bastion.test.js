@@ -610,3 +610,317 @@ test("the side-on gate lesson keeps separate defence receipts and cannot spend o
   assert(high.wall.passes.some((p) => p.travel > 0.01));
   assert(!high.g.result);
 });
+
+const O = require("../../js/frost/ordnance");
+function firing({
+  boss = false,
+  d = 16,
+  x = 0,
+  y = 0.6,
+  level = 0,
+  hz = 60,
+  delay = 0.091,
+  skin = 0,
+  edge = 0,
+  aimHero = false,
+  inv = false,
+  shift = 0,
+  side = 0,
+  turn = 0,
+  order = 0,
+  carry = false,
+  afterLaunch = null,
+} = {}) {
+  const s = F.initial(30);
+  s.wins[0] = 1;
+  s.buildings[0].level = 2;
+
+  s.equip[9] = A.styled(s.equip[9], skin, 1);
+  if (edge) s.equip[9].imprint = { ...s.equip[9].imprint, edging: edge, forged: true };
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (
+        ["launchGate", "roundGate", "deflect", "contact", "hitGate", "landGate", "roundReturned"].includes(k)
+      )
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!g.enter(5)) throw Error("NO");
+  g.intro = 0;
+  const e = g.enemies[0],
+    gate = g.siege.gates[1],
+    h = g.h;
+  g.enemies = [e];
+  g.siege.gates.forEach((t) => (t.clock = 300));
+  Object.assign(e, {
+    kind: boss ? 2 : 1,
+    turn: order,
+    angle: 0,
+    x: side,
+    z: gate.z - d,
+    lane: 1,
+    hp: 5000,
+    max: 5000,
+  });
+  Object.assign(h, { x, z: gate.z - y, angle: Math.PI, inv: inv ? 999 : 0 });
+  W.wind(g, e, boss ? 3 : 1, aimHero ? null : gate);
+  while (!g.siege.flights.length && g.time < 2) g.step(1 / hz);
+  const p = g.siege.flights.find((a) => a.target.id === (aimHero ? -1 : 1));
+  if (!p) throw Error("No flight");
+  if (!carry) g.siege.flights = [p];
+  const shot = { ...p };
+  e.cool = 50;
+  if (afterLaunch) afterLaunch(g, p, e, gate);
+  let acted = null;
+  while (g.siege.flights.length && g.time < 8 && !g.result) {
+    if (acted === null && p.left <= delay) {
+      acted = p.left;
+      if (level) {
+        D.guard(
+          g,
+          turn ? { x: h.x + Math.sin(turn) * 3, z: h.z - Math.cos(turn) * 3 } : e,
+          level > 1 ? "Shift" : null,
+        );
+        if (level === 3) B.adjust(g, true);
+      }
+      if (shift) g.direction(shift, 0);
+    }
+    g.step(1 / hz);
+  }
+  const block = events.find((o) => o.k === "deflect")?.p.block;
+  const land = events.find((o) => o.k === "landGate")?.p.contact;
+  return {
+    g,
+    e,
+    gate,
+    h,
+    p,
+    shot,
+    events,
+    block,
+    land,
+    detail: [
+      g.tally.taken,
+      gate.max - gate.hp,
+      g.art.parried,
+      g.siege.stops,
+      5000 - e.hp,
+      block?.stop?.y?.toFixed(2),
+      land?.kind,
+      land?.gate?.material,
+      Math.round(1000 * (acted ?? -1)),
+    ],
+  };
+}
+function gunTrial(z = 0, hold = 0, hz = 60, when = 0.11) {
+  const s = F.initial(31);
+  s.wins[0] = s.wins[1] = 1;
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (
+        ["roundGate", "deflect", "contact", "hitGate", "landGate", "launchGate", "roundReturned"].includes(k)
+      )
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!D.artillery(g, z)) throw Error("academy");
+  const a = g.practice,
+    w = a.sluice,
+    e = g.enemies[0],
+    h = g.h;
+  const sample = [],
+    armed = [];
+  const step = 1 / hz;
+  if (hold === 1 || hold === 2) {
+    D.guard(g, null, "Shift");
+    if (hold === 2) B.adjust(g, true);
+  }
+  for (let j = 0; j < 30 * hz && a.finished == null; j++) {
+    const p = w.flights[0];
+    if (hold === 3 && p && !p.returning && p.left <= when && armed.length < w.rounds) {
+      if (D.guard(g, e)) armed.push(p.left);
+    }
+    g.step(step);
+    if (w.hero && sample.length < w.rounds)
+      sample.push([w.hero.status, w.hero.height.toFixed(2), w.hero.loss, w.gate.hp, g.tally.taken]);
+  }
+  return {
+    g,
+    e,
+    h,
+    w,
+    a,
+    events,
+    armed,
+    sample,
+    values: [sample, w.blocked, w.reflected, w.returns, a.finished?.toFixed(2)],
+  };
+}
+
+test("one trajectory reaches each marked slat, preserves material and survives a lateral launch", () => {
+  for (const hz of [12, 24, 60, 240])
+    for (const [order, [index, material]] of [
+      [4, "plate"],
+      [3, "wood"],
+      [6, "wood"],
+      [5, "plate"],
+      [2, "wood"],
+    ].entries()) {
+      const { shot, land, gate, detail, events } = firing({
+        hz,
+        d: 11,
+        side: order === 2 ? 4 : 0,
+        x: 3,
+        order,
+      });
+      assert.equal(land.gate.index, index);
+      assert.equal(land.wall, gate);
+      assert.equal(land.gate.material, material);
+      assert.deepEqual(detail.slice(0, 5), [0, 17, 0, 0, 0]);
+      const { x, y, z } = O.at(shot, shot.arrival);
+      assert(Math.hypot(x - shot.tx, y - shot.end, z - shot.tz) < 1e-7);
+      assert.equal(events.filter((a) => a.k === "roundGate").length, 1);
+      assert.equal(events.filter((a) => a.k === "hitGate").length, 1);
+      assert.equal(gate.impacts.length, 1);
+      assert(land.age < shot.arrival && land.age > shot.arrival - 0.18);
+    }
+});
+test("range, guard height and the returning shell agree from 12 to 240 ticks per second", () => {
+  for (const hz of [...refresh, 24]) {
+    const row = { hz, d: 7.8, y: 1.84, delay: 0.75 };
+    assert.deepEqual(firing({ ...row, level: 2 }).detail.slice(0, 5), [33, 17, 0, 0, 0]);
+    const high = firing({ ...row, level: 3 });
+    assert.deepEqual(high.detail.slice(0, 5), [10, 0, 0, 1, 0]);
+    assert.equal(high.land.kind, "shield");
+    assert(high.land.y > 1.9);
+    const tap = firing({ hz, d: 7.8, y: 0.58, delay: 0.111, level: 1 });
+    assert.deepEqual(tap.detail.slice(0, 5), [0, 0, 1, 1, 38]);
+    const refl = tap.events.find((a) => a.k === "roundReturned");
+    assert(tap.events.find((a) => a.k === "landGate").t > refl.t);
+    assert(tap.land.returning && tap.land.victim === tap.e && tap.e.lured > 0);
+  }
+});
+test("a vacated target cannot draw a guided hit, a collapsed wall cannot be struck twice", () => {
+  const a = firing({ d: 11, aimHero: true, delay: 0.62, shift: 1 });
+  assert.equal(a.land.kind, "land");
+  assert.equal(a.g.tally.taken, 0);
+  assert(Math.abs(a.h.x - a.shot.tx) > O.blast);
+  assert.equal(a.p.target.id, -1);
+  const b = firing({
+    d: 11,
+    x: 3,
+    afterLaunch(g, p, e, gate) {
+      gate.hp = 0;
+    },
+  });
+  assert.equal(b.land.kind, "land");
+  assert(!b.events.some((r) => r.k === "hitGate"));
+  const c = firing({ d: 11, level: 1, turn: Math.PI });
+  assert.deepEqual(c.detail.slice(0, 5), [33, 17, 0, 0, 0]);
+});
+test("a moving opponent can take the return before the battery, the shell can also miss both", () => {
+  for (const miss of [false, true]) {
+    const g = field();
+    silence(g);
+    const victim = g.enemies[0],
+      owner = g.enemies[1];
+    Object.assign(victim, { x: 2, z: 0 });
+    Object.assign(owner, { x: 8, z: 4, kind: 1 });
+    const p = {
+      owner,
+      actors: new Map([[victim, { x: -2, z: 0 }]]),
+      sx: 0,
+      sy: 0.53,
+      sz: -2,
+      vx: 0,
+      vy: 0,
+      vz: 50,
+      elapsed: 0,
+      r: 0.095,
+      duration: 0.081,
+      returning: true,
+    };
+    if (miss) victim.hp = 0;
+    const hit = O.trace(g, p, p.duration, O.capture(g));
+    if (miss) assert.equal(hit.kind, "land");
+    else {
+      assert.equal(hit.kind, "return");
+      assert.equal(hit.victim, victim);
+      assert(hit.age > 0 && hit.age < 0.04);
+    }
+  }
+  assert.equal(
+    O.flesh({ x: 0, z: 0, y: 3 }, { x: 0, z: 0, y: 2.4 }, { x: 0, z: 0 }, { x: 0, z: 0 }, 0.38, 1.92, 0.12),
+    Infinity,
+  );
+  assert(
+    Math.abs(
+      O.flesh({ x: 0, z: 0, y: 3 }, { x: 0, z: 0, y: 1 }, { x: 0, z: 0 }, { x: 0, z: 0 }, 0.38, 1.92, 0.12) -
+        0.48,
+    ) < 1e-8,
+  );
+});
+test("both cannon lessons count real return hits independently of guard attempts and reset without rewards", () => {
+  for (const hz of [12, 30, 60, 120, 240])
+    for (const z of [0, 2]) {
+      const { g, w, a } = gunTrial(z, 3, hz);
+      assert.deepEqual([w.blocked, w.reflected, w.returns, g.tally.taken], [3, 3, 3, 0]);
+      assert(w.passes.every((r) => r.returned && !r.loss));
+      assert(w.gate.hp === w.gate.max && a.finished > a.started);
+      assert(!g.siege && !g.result);
+      assert(D.practice(g, z, 9, true));
+      const s = g.practice.sluice;
+      assert(s.artillery && !s.rounds && !s.blocked && !s.returns && !s.flights.length && !s.gate.impacts);
+      g.home();
+      assert.deepEqual(g.s.bastion, W.initial());
+    }
+  const fail = gunTrial(1);
+  assert.deepEqual(
+    fail.w.passes.map((p) => p.loss),
+    [17, 17, 17],
+  );
+  assert(!fail.w.gate.hp && !fail.g.result);
+});
+
+test("standing still behind each fitted shield predicts the measured contact and preserves the artillery receipt", () => {
+  const J = require("../../js/frost/journal");
+  for (const skin of [0, 1, 2])
+    for (const y of [0.58, 1.84]) {
+      const high = !skin && y === 1.84;
+      const { g, h, gate, shot, land } = firing({ d: 7.8, y, skin, level: high ? 3 : 2, delay: 0.78 });
+      assert.equal(land.kind, "shield");
+      g.finish(false);
+      const r = g.s.fights[0],
+        point = J.readPoint(r.guard.strikes[0]);
+      assert.equal(point.source, 5);
+      assert.equal(point.skin, skin);
+      assert.equal(point.style, 2);
+      assert.equal(point.raised, Number(high));
+      assert.equal(point.harm, 10);
+      assert.equal(r.wall.stops, 1);
+      assert(J.valid(g.s.fights));
+      assert.deepEqual(reload(g.s).fights[0].guard, r.guard);
+      const other = {
+        ...g,
+        h: { ...h, z: gate.z - y, x: 0, inv: 0 },
+        art: { ...g.art, brace: { raised: false } },
+      };
+      const cue = O.forecast(other, shot);
+      assert.equal(cue.kind, high ? "high" : "flat");
+      assert(Math.abs(cue.left - land.age) < 0.000003);
+      for (const id of [3, 5, 6]) {
+        const equip = g.s.equip.slice();
+        equip[0] = A.styled(equip[0], id, 0);
+        assert.equal(O.forecast({ ...other, s: { ...g.s, equip } }, shot).kind, "dodge");
+      }
+      assert.equal(O.forecast({ ...other, h: { ...h, x: 6 } }, shot), null);
+      assert.equal(O.forecast(other, { ...shot, returning: true }), null);
+      assert.equal(shot.elapsed, 0);
+    }
+});

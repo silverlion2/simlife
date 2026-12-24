@@ -6225,6 +6225,254 @@ async function render() {
     pose(0);
     return { v, g, q, h, e, gate, rig, wall, events, pose, close };
   }
+  function salvoDuel({
+    boss = false,
+    d = 9,
+    x = 0,
+    dist = 0.6,
+    level = 0,
+    turn = 0,
+    hold = 0.09,
+    player = true,
+    detail = false,
+  } = {}) {
+    const s = Frost.initial(30);
+    s.wins[0] = 1;
+    s.buildings[0].level = 2;
+    const events = [];
+    const W = FrostBastion,
+      D = FrostFencing;
+    const v = {
+      scene,
+      units: new Map(),
+      fx: [],
+      barrage: new Map(),
+      camera: new T.PerspectiveCamera(39, 16 / 9, 0.041, 50),
+      quality: "fine",
+      impactId: 0,
+      text: [],
+      feedback: 1,
+      t: 0,
+      freeAt: 0,
+      hold: 0,
+      timed(o, life, tick) {
+        this.fx.push({ o, start: this.t, life, tick });
+        scene.add(o);
+      },
+      sparks() {},
+      pulse() {},
+    };
+    const g = (v.game = new Frost.World(
+      s,
+      (k, p) => {
+        if (!v.hero) return;
+        if (
+          [
+            "roundGate",
+            "deflect",
+            "hitGate",
+            "checkGate",
+            "contact",
+            "launchGate",
+            "landGate",
+            "roundReturned",
+          ].includes(k)
+        )
+          events.push({ k, p, t: g.time });
+        FrostFX.barrage.event(v, k, p);
+        FrostFX.contact.event(v, k, p);
+      },
+      () => 0.887,
+    ));
+    ensure(g.enter(5), "gate entry");
+    g.intro = 0;
+    const e = g.enemies[0],
+      gate = g.siege.gates[1],
+      h = g.h;
+    g.enemies = [e];
+    g.siege.gates.forEach((t) => (t.clock = 300));
+    Object.assign(e, {
+      kind: boss ? 2 : 1,
+      turn,
+      angle: 0,
+      x: 0,
+      z: gate.z - d,
+      lane: 1,
+      hp: 5000,
+      max: 5000,
+    });
+    Object.assign(h, { x: player ? x : 5, z: gate.z - dist, angle: Math.PI });
+    const rig = Art.carapace(e.kind, detail);
+    v.units.set(e, rig);
+    const hero = (v.hero = Art.warrior(-1, -1, s.equip, false));
+    hero.visible = player;
+    const wall = (v.monuments = Art.defenses(g));
+    scene.add(hero, rig, wall);
+    W.wind(g, e, boss ? 3 : 1, gate);
+    const q = e.aim.guns;
+    const guard = () => {
+      D.guard(g, { x: h.x, z: -5 }, level === 3 ? null : "Shift");
+      if (level === 2) FrostBrace.adjust(g, true);
+      h.angle = Math.PI;
+    };
+
+    let used = false;
+    function pose(dt) {
+      v.t += dt;
+      if (level && !used && g.siege.flights.some((p) => p.left <= hold)) {
+        guard();
+        used = true;
+      }
+      if (dt > 0) g.step(dt);
+      hero.userData.pose(D.pose(g), v.t, g);
+      wall.userData.advance(v.t, h, v.camera.position);
+      rig.userData.pose(e, v.t, g);
+      FrostFX.barrage.step(v);
+      scene.updateMatrixWorld(true);
+      for (const { start, o, life, tick } of v.fx) {
+        o.visible = v.t - start < life;
+        if (o.visible) tick((v.t - start) / life);
+      }
+    }
+    function close() {
+      for (const m of [hero, rig, wall, ...v.fx.map((f) => f.o), ...v.barrage.values()]) {
+        scene.remove(m);
+        Art.release(m);
+      }
+    }
+    pose(0);
+    return { v, g, q, h, e, gate, rig, wall, events, pose, close };
+  }
+
+  function mouthClearance(rig, port) {
+    const { geom, parts } = rig.userData.hitSurface;
+    const shape = new T.Triangle(),
+      near = new T.Vector3(),
+      axis = new T.Vector3();
+    let distance = Infinity;
+    for (const { joint, p, offset, indexStart, indexCount } of parts) {
+      if (joint !== port.gun) continue;
+      for (let i = indexStart; i < indexStart + indexCount; i += 3) {
+        shape.a.fromArray(p, geom.index.array[i] * 3 - offset);
+        shape.b.fromArray(p, geom.index.array[i + 1] * 3 - offset);
+        shape.c.fromArray(p, geom.index.array[i + 2] * 3 - offset);
+        if (Math.max(shape.a.z, shape.b.z, shape.c.z) < port.bore - 1.87 * port.r) continue;
+        for (let j = -6; j <= 4; j++) {
+          axis.z = port.bore + port.r * 0.1 * j;
+          shape.closestPointToPoint(axis, near);
+          distance = Math.min(distance, near.distanceTo(axis));
+        }
+      }
+    }
+    const mm = (distance - port.r) * 1000 * port.gun.getWorldScale(new T.Vector3()).x;
+    ensure(mm > 0 && mm < 25, "bore clearance " + mm + " mm");
+    return mm;
+  }
+  function checkOrdnance() {
+    const checked = {
+      ports: 0,
+      frames: 0,
+      returns: 0,
+      metal: 0,
+      wood: 0,
+      recoil: 0,
+      minBoreMm: 99,
+      plumes: 0,
+    };
+    for (const [boss, level, dist, turn] of [
+      [false, 2, 1.84, 0],
+      [true, 0, 0.67, 0],
+      [false, 3, 0.6, 0],
+      [false, 0, 0.6, 1],
+      [false, 0, 0.6, 0],
+      [true, 2, 0.6, 0],
+    ]) {
+      const { v, g, e, h, q, wall, gate, events, rig, pose, close } = salvoDuel({
+        boss,
+        dist,
+        turn,
+        player: !!level,
+        level,
+        hold: level === 3 ? 0.11 : 0.818,
+        detail: true,
+      });
+      const c = v.camera;
+      c.position.set(3, 2.4, 3);
+      c.lookAt(0, 1, 0);
+      c.updateMatrixWorld();
+      let fired = false,
+        ports = [],
+        done = 0;
+      for (let i = 0; i < 264; i++) {
+        pose(1 / 60);
+        if (!fired && g.siege.flights.length) {
+          fired = true;
+          ensure(g.siege.flights.length === (boss ? 4 : 1), "salvo count");
+          for (const p of g.siege.flights) {
+            const port = rig.userData.ports.find((r) => r.d === p.d && r.j === p.j);
+            const spot = port.tip.getWorldPosition(new T.Vector3());
+            const dir = port.tip.getWorldDirection(new T.Vector3());
+            const air = new T.Vector3(p.vx, p.vy, p.vz).normalize();
+            const delta = spot.distanceTo(new T.Vector3(p.sx, p.sy, p.sz));
+            ensure(
+              delta < 0.00005 && dir.distanceTo(air) < 0.00005,
+              "port " + p.j + " misaligned " + delta + " " + dir.distanceTo(air),
+            );
+            checked.minBoreMm = Math.min(checked.minBoreMm, mouthClearance(rig, port));
+            ensure(Math.abs(port.r * port.gun.getWorldScale(new T.Vector3()).x - p.r) < 1e-6, "seat scale");
+            checked.ports++;
+            ports.push({ port, spot, dir });
+          }
+        }
+        if (!fired) continue;
+        done++;
+        if (done === 12) {
+          const active = v.fx.filter(({ o }) => o.userData.powder && o.visible);
+          ensure(
+            active.length === ports.length &&
+              active.every(({ o }) => o.children.some((c) => c.material.opacity > 0.31)),
+            "dry barrels",
+          );
+          checked.plumes += active.length;
+        }
+        if (done === 4)
+          for (const { port, spot, dir } of ports) {
+            const back = spot.clone().sub(port.tip.getWorldPosition(new T.Vector3()));
+            ensure(back.dot(dir) > 0.113 && back.cross(dir).length() < 0.0005, "off-axis recoil");
+            checked.recoil++;
+          }
+        for (const p of g.siege.flights) {
+          if (p.kind !== 4) continue;
+          const orb = v.barrage.get(p.returning ? p.contact : p)?.userData.orb;
+          ensure(orb && orb.position.distanceTo(new T.Vector3(p.x, p.y, p.z)) < 0.00001, "detached shell");
+          checked.frames++;
+          if (p.returning) checked.returns++;
+        }
+        if (!g.siege.flights.length) break;
+      }
+      ensure(ports.length && done > 5, "cannon inactive");
+      for (const { p, k } of events) {
+        if (k === "roundGate") {
+          const m = p.mark;
+          if (m.gate.material === "wood") checked.wood++;
+          else checked.metal++;
+          ensure(m.landing.y >= 0.01, "wrong panel height");
+        }
+      }
+      close();
+    }
+    ensure(
+      checked.ports === 12 &&
+        checked.recoil === 12 &&
+        checked.plumes === 12 &&
+        checked.returns &&
+        checked.metal &&
+        checked.wood,
+      "lost shell contact " + JSON.stringify(checked),
+    );
+    totals.salvo = checked;
+  }
+  checkOrdnance();
   function checkSeaWall() {
     const rows = [];
     const axis = new T.Vector3(0, 1, 0);

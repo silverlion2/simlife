@@ -399,6 +399,11 @@
   opacity: 0.42;
   cursor: default;
 }
+#reviewBar #reviewFocus[aria-pressed="true"] {
+  color: #ffe7aa;
+  border-color: #f1c475;
+  background: linear-gradient(#6f4119, #27190f);
+}
 #reviewBar #reviewPlay {
   width: 76px;
   color: #221804;

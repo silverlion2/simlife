@@ -104,6 +104,7 @@ const files = [
     "brazier",
     "pincer",
     "breakwater",
+    "ordnance",
     "wild",
     "physics",
     "ricochet",

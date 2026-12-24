@@ -521,13 +521,13 @@ const FrostBreakwater = (() => {
       if (free(gates, p.x, tz, r) || tz < p.z) p.z = tz;
     }
   }
-  function rig(g, e) {
-    const boss = g.zone !== 0;
-    const turn = g.zone === 1 ? 1 : 0;
-    const d = boss ? 3.58 : 1.78;
-    const damage = boss ? 27 : 19;
-    const x = g.zone === 1 ? 0.149 : 0,
-      z = [1.29, 3, 2.69][g.zone];
+  function rig(g, e, artillery = false) {
+    const boss = artillery ? g.zone === 2 : g.zone !== 0;
+    const turn = !artillery && g.zone === 1 ? 1 : 0;
+    const d = artillery ? 7.8 : boss ? 3.58 : 1.78;
+    const damage = artillery ? (boss ? 14 : 17) : boss ? 27 : 19;
+    const x = !artillery && g.zone === 1 ? 0.149 : 0,
+      z = artillery ? d - [0.58, 1.84, 0.58][g.zone] : [1.29, 3, 2.69][g.zone];
     // Face across the screen, with the gate slightly upstage. The
     // default desktop lens can see the boots, both hands and the wood.
     const yaw = 1.963;
@@ -544,7 +544,7 @@ const FrostBreakwater = (() => {
       mend: 0,
     };
     Object.assign(e, post, {
-      kind: boss ? 2 : 0,
+      kind: boss ? 2 : artillery ? 1 : 0,
       carapace: true,
       elite: 0,
       angle: yaw,
@@ -558,6 +558,10 @@ const FrostBreakwater = (() => {
     });
     Object.assign(g.h, rotate(x, z - d * 0.445, yaw), { angle: yaw - PI });
     g.practice.sluice = {
+      artillery,
+      flights: [],
+      reflected: 0,
+      returns: 0,
       gate,
       gates: [gate],
       turn,
@@ -577,7 +581,7 @@ const FrostBreakwater = (() => {
   function teach(g, e, dt, wind) {
     const drill = g.practice,
       s = drill.sluice;
-    if (drill.finished != null) return;
+    if (drill.finished != null || s.flights?.length) return;
     if (s.rounds >= 3 || !s.gate.hp) {
       drill.finished = g.time;
       return;
@@ -597,11 +601,24 @@ const FrostBreakwater = (() => {
     s.rounds++;
     s.passes.push({ loss: 0, travel: 0, before: null });
     s.hero = s.plank = null;
-    wind(g, e, 0, s.gate);
+    s.lastRound = null;
+    wind(g, e, s.artillery ? 1 : 0, s.gate);
   }
   function clock(g) {
     if (!g.practice.slow) return 1;
     const e = g.enemies[0];
+    const pass = g.practice.sluice;
+    if (pass.artillery) {
+      const p = pass.flights[0];
+      if (p) {
+        if (p.returning) return 0.192;
+        // Two inputs are needed before the rising shield meets the ball.
+        // The knight stands farther out from the gate in the high lesson.
+        if (g.zone === 1 && p.left < 0.61) return p.left < 0.41 ? 0.126 : 0.29;
+        return p.left < 0.242 ? 0.126 : 0.51;
+      }
+      if (pass.hero && g.time - pass.hero.at < 0.193) return 0.288;
+    }
     if (e?.claws) return e.claws.k < 0.93 && !e.claws.stopped ? 0.181 : 0.54;
     if (e?.aim) return e.aim.t < 0.14 ? 0.357 : 0.678;
     return 1;

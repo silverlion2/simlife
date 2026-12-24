@@ -138,7 +138,12 @@ const FrostReview = (() => {
   // The user can pan off-centre. Keep that framing as the selected actor
   // moves, including when stepping backwards across a lunge or a shove.
   function target(view) {
-    const unit = view.frozen.all[view.frozen.index];
+    const p = view.frozen,
+      mark = p.review?.focus;
+    // An impact can be metres away from the currently selected portrait.
+    // Attach close-ups to their recipient for frame-by-frame follow through.
+    const unit = mark ? mark.hit.subject : p.all[p.index];
+    if (!unit) return null;
     const model =
       unit === view.game.h ? view.hero : unit === view.game.pet ? view.companion?.body : view.units.get(unit);
     return model?.position;
@@ -159,6 +164,10 @@ const FrostReview = (() => {
     }
     if (manual) r.clock = clip.time;
     info(r);
+  }
+  function stopAt(view, mark) {
+    if (view.frozen.review.focus) focus(view, mark);
+    else pick(view, mark.i, true, false, mark);
   }
   function move(view, time, manual = true) {
     const r = view.frozen.review,
@@ -203,13 +212,14 @@ const FrostReview = (() => {
           caption(hit);
         tag.setAttribute("aria-label", tag.title);
         tag.className = hit.guard ? "guard " + hit.guard : hit.defender ? "received" : hit.ally ? "ally" : "";
-        tag.onclick = () => pick(view, i, true, false, m);
+        tag.onclick = () => stopAt(view, m);
         tags.appendChild(tag);
       }
     }
     r.observer = new ResizeObserver(([entry]) => spread(r, entry.contentRect.width));
     r.observer.observe(tags);
     spread(r, tags.clientWidth);
+    $("reviewFocus").setAttribute("aria-pressed", "false");
     $("reviewFocus").disabled = $("reviewHit").disabled = !r.marks.length;
     const rail = $("reviewSeek");
     rail.max = String(Math.max(1, Math.round(r.duration * 1000)));
@@ -325,14 +335,15 @@ const FrostReview = (() => {
   }
   // Search both sides of the swing, favouring an unobstructed view
   // of the actual triangle. This runs only on an explicit camera request.
-  function focus(view) {
+  function focus(view, mark = null) {
     const p = view.frozen,
       r = p.review;
     if (!r.marks.length) return;
     const chosen =
-      r.choice?.i === r.index
+      mark ??
+      (r.choice?.i === r.index
         ? r.choice
-        : r.marks.reduce((a, b) => (Math.abs(b.i - r.index) < Math.abs(a.i - r.index) ? b : a));
+        : r.marks.reduce((a, b) => (Math.abs(b.i - r.index) < Math.abs(a.i - r.index) ? b : a)));
     const { i: index, hit } = chosen;
     pick(view, index, true, false, chosen);
     const skins = occluders(r.tape.tracks);
@@ -343,6 +354,8 @@ const FrostReview = (() => {
     p.yaw = FrostChase.wrap(sight.yaw);
     p.pitch = sight.pitch;
     r.focus = chosen;
+    $("reviewFocus").setAttribute("aria-pressed", "true");
+    $("stillTitle").textContent = hit.subject ? FrostStill.name(view.game, hit.subject) : hit.kind;
     p.x = hit.x;
     p.y = sight.y;
     p.z = hit.z;
@@ -355,6 +368,11 @@ const FrostReview = (() => {
     if (!r) return false;
     const end = r.tape.clips.length - 1;
     switch (cmd) {
+      case "subject":
+      case "reset":
+        r.focus = null;
+        $("reviewFocus").setAttribute("aria-pressed", "false");
+        return false;
       case "focus":
         focus(view);
         break;
@@ -382,7 +400,7 @@ const FrostReview = (() => {
       case "lastHit":
       case "nextHit": {
         const m = nextImpact(r, cmd === "lastHit" ? -1 : 1);
-        if (m) pick(view, m.i, true, false, m);
+        if (m) stopAt(view, m);
         break;
       }
       default:

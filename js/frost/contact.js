@@ -442,17 +442,18 @@ FrostFX.contact = (() => {
   }
   function event(view, type, p) {
     if (type === "targetDrift") return rule(view, p);
-    if (type === "clawGate") {
+    if (type === "clawGate" || type === "roundGate") {
       const { unit, gate, mark } = p;
       const { index, material, nx, ny, nz, local } = mark.gate;
       const joint = view.monuments?.userData.plank?.(gate, index);
-      if (joint) Art.carapace.seat(mark, { joint, local: new T.Vector3().copy(local) });
+      if (joint && type === "clawGate")
+        Art.carapace.seat(mark, { joint, local: new T.Vector3().copy(local) });
       const garment = "第 " + (index + 1) + " 块" + (material === "wood" ? "橡木闸板" : "护门铁箍");
       const point = { ...mark.landing, nx, ny, nz, garment, material };
       const distance = Math.hypot(gate.x - view.game.h.x, gate.z - view.game.h.z);
       burst(view, {
         plank: mark,
-        source: "gateClaw",
+        source: type === "clawGate" ? "gateClaw" : "gateRound",
         point,
         angle: Math.atan2(nx, nz),
         force: mark.load * (distance < 4 ? 0.986 : 0.413),

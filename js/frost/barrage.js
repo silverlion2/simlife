@@ -4,6 +4,7 @@
 FrostFX.barrage = (() => {
   const { T, Form, tau, pi, lit, alloy, release } = Art,
     W = FrostBastion,
+    O = FrostOrdnance,
     { Strokes } = FrostFX;
   const fire = [0xffb74a, 0x4ecbfa, 0xff4a0b, 0x4bffa5, 0xc647ff];
   const core = [0xffffbe, 0xcdffff, 0xffde61, 0xd7ffb1, 0xffccff];
@@ -120,12 +121,13 @@ FrostFX.barrage = (() => {
       contracting = ticks.mesh();
     fixed.add(contracting);
     fixed.userData.advance = () => {
-      const u = clock.left / clock.life;
-      const parry = clock.left <= 0.18;
+      const left = Math.max(0, clock.arrival - clock.elapsed);
+      const u = left / clock.arrival;
+      const parry = left <= 0.18;
       contracting.rotation.y = 2.38 * u;
       contracting.scale.setScalar(0.115 + 0.849 * u);
       fixed.material.color.set(parry ? 0xfff4c4 : 0xffffff);
-      fixed.material.opacity = 0.634 + 0.182 * Math.cos(clock.left * 26) + (parry ? 0.185 : 0);
+      fixed.material.opacity = 0.634 + 0.182 * Math.cos(left * 26) + (parry ? 0.185 : 0);
     };
     return fixed;
   }
@@ -141,7 +143,7 @@ FrostFX.barrage = (() => {
       };
     } else {
       const sights = [];
-      const targets = a.kind === 3 ? [...g.siege.gates.filter((q) => q.hp), g.h] : [a];
+      const targets = a.guns ?? (a.kind === 3 ? [...g.siege.gates.filter((q) => q.hp), g.h] : [a]);
       for (const dest of targets) {
         const f = new Strokes();
         for (let j = 0; j < 4; j++) {
@@ -181,19 +183,112 @@ FrostFX.barrage = (() => {
   // Each launch captures the actual mouth of the weapon once, just before
   // recoil. Never move the launch point when a turret targets another unit.
   const muzzles = new WeakMap();
+  // The lip and rivets fit inside the swept radius. The speed line starts
+  // at the fuse behind the casting to keep its leading face readable.
+  function casting(f, r, c, hi) {
+    const iron = alloy(0x38404b),
+      band = alloy(0x995834),
+      lip = alloy(0xe4b770);
+    const ring = (paint, points, n = 24) =>
+      f.turn(
+        paint,
+        0,
+        0,
+        0,
+        points.map(([z, u]) => [r * z, r * u]),
+        1,
+        n,
+        pi / 2,
+      );
+    const profile = Array.from({ length: 17 }, (_, i) => {
+      const angle = pi * (i / 16 - 0.5);
+      return [0.943 * Math.sin(angle), 0.943 * Math.cos(angle)];
+    });
+    ring(iron, profile);
+    ring(band, [
+      [-0.185, 0.923],
+      [-0.142, 0.962],
+      [0.142, 0.962],
+      [0.185, 0.923],
+    ]);
+    for (const side of [1, -1]) {
+      const z = side * r;
+      f.hoop(lip, 0, 0, 0.13 * z, 0.957 * r, 0.019 * r, 0, 0, 0, 26);
+      f.hoop(lit(c), 0, 0, 0.478 * z, 0.821 * r, 0.043 * r, 0, 0, 0, 26);
+      f.hoop(band, 0, 0, 0.55 * z, 0.784 * r, 0.045 * r, 0, 0, 0, 26);
+      f.hoop(lip, 0, 0, 0.822 * z, 0.49 * r, 0.045 * r, 0, 0, 0, 20);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = (i * tau) / 10,
+        x = Math.cos(a),
+        y = Math.sin(a);
+      f.rock(lip, 0.958 * r * x, 0.958 * r * y, 0, 0.093 * r, 0.093 * r, 0.105 * r);
+      if (i % 2 === 0) continue;
+      f.sweep(
+        band,
+        [-0.794, -0.62, -0.414, -0.276, 0, 0.276, 0.414, 0.62, 0.794].map((z) => {
+          const q = r * Math.sqrt(0.94 ** 2 - z ** 2);
+          return [q * x, q * y, z * r, 0.042 * r];
+        }),
+        5,
+      );
+    }
+    ring(band, [
+      [0.823, 0.436],
+      [0.91, 0.345],
+      [0.944, 0.31],
+      [0.944, 0.223],
+      [0.876, 0.185],
+    ]);
+    ring(lit(c), [
+      [0.908, 0.24],
+      [0.961, 0.196],
+      [0.971, 0.103],
+    ]);
+    ring(
+      lit(hi),
+      [
+        [0.962, 0.106],
+        [0.98, 0.071],
+        [0.986, 0],
+      ],
+      12,
+    );
+    ring(
+      lip,
+      [
+        [-0.945, 0.27],
+        [-0.88, 0.331],
+        [-0.834, 0.36],
+      ],
+      12,
+    );
+    ring(
+      lit(c),
+      [
+        [-0.973, 0.11],
+        [-0.966, 0.218],
+        [-0.943, 0.246],
+      ],
+      12,
+    );
+    f.glow(0, 0, -r, c, 4.62 * r, 0.69);
+    f.glow(0, 0, -r, hi, 1.71 * r, 0.52);
+  }
   function shot(p) {
     const group = new T.Group(),
       f = new Form(),
       k = p.kind,
-      c = fire[k],
-      hi = core[k];
-    const size = [0.081, 0.13, 0.219, 0.143, 0.235][k];
+      c = p.returning ? 0xffbd54 : fire[k],
+      hi = p.returning ? 0xffffdc : core[k];
+    const size = k === 4 ? p.r : [0.081, 0.13, 0.219, 0.143][k];
     if (k === 0) {
       f.rod(lit(hi), 0, 0, -0.397, 0.087, 0.901, 0.079, pi / 2);
       f.tip(alloy(0xb8c7cd), 0, 0, 0.137, 0.244, 0.336, 0.182, pi / 2);
       f.rod(lit(c), 0, 0, -0.047, 0.188, 0.11, 0.188, pi / 2);
     } else {
-      if (k === 2 || k === 4) {
+      if (k === 4) casting(f, size, c, hi);
+      else if (k === 2) {
         f.orb(alloy(0x382637), 0, 0, 0, 2 * size, 2 * size, 2 * size);
         for (let i = 0; i < 3; i++)
           f.hoop(lit(i ? c : hi), 0, 0, 0, size, 0.029, (i * pi) / 3, i * 0.826, 0, 13);
@@ -210,7 +305,7 @@ FrostFX.barrage = (() => {
             0.37,
           );
       }
-      f.glow(0, 0, 0, c, size * 7.67, 0.887);
+      if (k !== 4) f.glow(0, 0, 0, c, size * 7.67, 0.887);
     }
     const orb = f.bake(),
       row = new Strokes(),
@@ -222,45 +317,60 @@ FrostFX.barrage = (() => {
       [0.23, c, 0.65],
       [1, c, 0],
     ];
+    if (k === 4) for (const tint of profile) tint[2] *= 0.614;
     row.band(parts, profile, () => [0, 0, 0]);
     const mesh = row.mesh(),
       pos = mesh.geometry.getAttribute("position");
     pos.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled = false;
     group.add(mesh, orb);
-    const marker = k === 4 ? approaching(2.28, p) : null;
+    const marker = k === 4 && !p.returning ? approaching(O.blast, p) : null;
+    group.userData.orb = orb;
     if (marker) group.add(marker);
-    const { x: sx, y: sy, z: sz } = muzzles.get(p) || { x: p.sx, y: p.sy, z: p.sz };
-    const dt = Math.min(0.37, p.life * 0.73);
+    const { x: sx, y: sy, z: sz } = (k !== 4 && muzzles.get(p)) || { x: p.sx, y: p.sy, z: p.sz };
+    const duration = k === 4 ? p.duration : p.life;
+    const dt = Math.min(k === 4 ? (p.returning ? 0.054 : 0.186) : 0.37, duration * 0.73);
     group.userData.advance = (view) => {
       if (marker) {
         marker.userData.advance();
         marker.position.set(p.tx, 0.159, p.tz);
       }
-      const phase = 1 - p.left / p.life,
+      const phase = k === 4 ? p.elapsed / duration : 1 - p.left / p.life,
         dx = p.tx - sx,
         dz = p.tz - sz;
       view.camera.getWorldDirection(eye);
       for (let j = 0; j <= parts; j++) {
         const q = j / parts;
-        const u = phase - Math.min(phase, dt / p.life) * (1 - q);
-        direction.set(dx, p.end - sy + 4 * (1 - 2 * u) * W.lift[k], dz).normalize();
+        const u = phase - Math.min(phase, dt / duration) * (1 - q);
+        if (k === 4) direction.set(p.vx, p.vy - O.gravity * u * duration, p.vz).normalize();
+        else direction.set(dx, p.end - sy + 4 * (1 - 2 * u) * W.lift[k], dz).normalize();
         right
           .crossVectors(direction, eye)
           .normalize()
-          .multiplyScalar(size * (0.11 + 1.861 * q));
-        const x = sx + dx * u,
-          z = sz + dz * u,
-          y = sy + (p.end - sy) * u + 4 * u * (1 - u) * W.lift[k];
+          .multiplyScalar(size * (k === 4 ? 0.046 + 0.877 * q : 0.11 + 1.861 * q));
+        const { x, y, z } =
+          k === 4
+            ? O.at(p, u * duration)
+            : {
+                x: sx + dx * u,
+                z: sz + dz * u,
+                y: sy + (p.end - sy) * u + 4 * u * (1 - u) * W.lift[k],
+              };
         if (j === parts) orb.position.set(x, y, z);
         for (let m = 0; m < profile.length; m++) {
           const w = profile[m][0];
-          pos.setXYZ(j * profile.length + m, x + right.x * w, y + right.y * w, z + right.z * w);
+          const back = k === 4 ? size * q * 0.94 : 0;
+          pos.setXYZ(
+            j * profile.length + m,
+            x + right.x * w - back * direction.x,
+            y + right.y * w - back * direction.y,
+            z + right.z * w - back * direction.z,
+          );
         }
       }
       pos.needsUpdate = true;
       orb.quaternion.setFromUnitVectors(forward, direction);
-      orb.rotateZ(phase * (k === 0 ? 1 : 7.99));
+      orb.rotateZ(k === 4 ? p.elapsed * (p.returning ? -21.2 : 11.8) : phase * (k === 0 ? 1 : 7.99));
     };
     return group;
   }
@@ -279,7 +389,8 @@ FrostFX.barrage = (() => {
       o.userData.advance(view);
     }
     if (!g.result) {
-      for (const p of g.siege?.flights || []) use(p, () => shot(p));
+      for (const p of g.siege?.flights ?? g.practice?.sluice?.flights ?? [])
+        use(p.returning ? p.contact : p, () => shot(p));
       for (const e of g.enemies) if (e.aim) use(e.aim, () => warning(g, e, e.aim));
     }
     for (const [key, old] of saved)
@@ -288,6 +399,163 @@ FrostFX.barrage = (() => {
         saved.delete(key);
       }
   }
+  // Lazy, shared, tile-free powder cloud. Each octave disturbs the edge
+  // and the interior density. Sprite normals follow the review camera too.
+  let vapour;
+  function grains() {
+    if (vapour) return vapour;
+    vapour = Art.texture(128, (ctx, n) => {
+      const rand = Art.random(81803);
+      const fields = [4, 9, 17, 31, 73].map((k) => {
+        const seeds = Array.from({ length: (k + 1) ** 2 }, () => rand() - 0.5);
+        const blend = (a, b, k) => a + (b - a) * k * k * (3 - 2 * k);
+        return (x, y) => {
+          const i = (x * k) | 0,
+            j = (y * k) | 0,
+            start = j * (k + 1) + i;
+          return blend(
+            blend(seeds[start], seeds[start + 1], x * k - i),
+            blend(seeds[start + k + 1], seeds[start + k + 2], x * k - i),
+            y * k - j,
+          );
+        };
+      });
+      const img = ctx.createImageData(n, n);
+      for (let i = 0; i < n * n; i++) {
+        const x = ((i % n) + 0.5) / n,
+          y = (((i / n) | 0) + 0.5) / n;
+        const r = 2 * Math.hypot(x - 0.5, y - 0.5);
+        let gas = 0,
+          weight = 0.89;
+        for (const f of fields) {
+          gas += weight * f(x, y);
+          weight *= 0.631;
+        }
+        const a = Math.max(0, 1 - r);
+        const tone = 222 + gas * 83;
+        img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = tone;
+        img.data[4 * i + 3] =
+          255 * Math.max(0, Math.min(1, a * 1.65 + gas * 0.753 - 0.17)) * Math.min(1, a * 5.4);
+      }
+      ctx.putImageData(img, 0, 0);
+    });
+    return vapour;
+  }
+  function exhaust(view, p, mark = null) {
+    const { x, y, z } = mark ?? { x: p.sx, y: p.sy, z: p.sz };
+    const rand = Art.random(Math.abs(Math.floor(x * 11781 + z * 4378 + y * 1103)) + 192);
+    const timber = mark?.gate?.material === "wood";
+    const dir = mark
+      ? new T.Vector3(mark.gate?.nx ?? 0, 0.56, mark.gate?.nz ?? 0).normalize()
+      : new T.Vector3(p.vx, p.vy, p.vz).normalize();
+    const basis = new T.Quaternion().setFromUnitVectors(forward, dir);
+    const clouds = new T.Group(),
+      life = mark ? 0.536 : 0.829;
+    const warm = new T.Color(timber ? 0xffbf7d : mark ? 0xffd29a : 0xffcc94);
+    const faded = new T.Color(timber ? 0xab7d55 : mark ? 0x867c79 : 0x7e7a85);
+    const density = mark ? 0.66 : 0.82;
+    const n = mark ? 4 : p.owner.kind === 2 ? 5 : 7;
+    const plumes = [];
+    for (let j = 0; j < n; j++) {
+      const m = new T.SpriteMaterial({ map: grains(), transparent: true, opacity: 0, depthWrite: false });
+      m.userData.sharedMap = true;
+      const sprite = new T.Sprite(m),
+        a = j * 2.4 + rand(),
+        s = 0.55 + rand() * 0.75;
+      const k = (j + 0.22 * rand()) / n;
+      const push = new T.Vector3(
+        Math.cos(a) * (0.076 + 0.34 * k),
+        Math.sin(a) * (0.076 + 0.34 * k),
+        0.24 + 1.152 * k,
+      ).applyQuaternion(basis);
+      plumes.push({ sprite, push, a, s, speed: rand() * 2 - 1, delay: (1 - k) * 0.119 });
+      clouds.add(sprite);
+    }
+    clouds.position.set(x, y, z);
+    clouds.userData.powder = true;
+    view.timed(clouds, life, (u) => {
+      for (const q of plumes) {
+        const t = Math.max(0, (u - q.delay) / (1 - q.delay));
+        const spread = (1 - Math.exp(-6 * t)) * (mark ? 0.642 : 0.979);
+        const { sprite: o } = q;
+        o.position.copy(q.push).multiplyScalar(spread);
+        o.position.y += t * t * 0.69 * q.s;
+        o.position.x += t * 0.18;
+        o.scale.setScalar((0.203 + 1.41 * Math.sqrt(t)) * q.s * (mark ? 0.635 : 1));
+        o.material.rotation = q.a + q.speed * t;
+        o.material.opacity = density * Math.min(1, t * 12.7) * (1 - t) ** 1.64;
+        o.material.color.copy(faded).lerp(warm, Math.exp(-12.47 * t));
+      }
+    });
+    if (mark) return;
+
+    const f = new Strokes(),
+      cone = new T.Group();
+    cone.position.set(x, y, z);
+    cone.quaternion.copy(basis);
+    // Hot powder clears the mouth in a tapered cone, then the cold
+    // cloud continues past the gun as the barrel slides back.
+    for (let j = 0; j < 13; j++) {
+      const a = (tau * j) / 13,
+        s = Math.sin(a),
+        c = Math.cos(a);
+      const nose = 0.318 + rand() * 0.491;
+      const spread = 0.08 + rand() * 0.223;
+      f.triangle(
+        [0.09 * c + 0.059 * s, 0.09 * s - 0.059 * c, 0.006],
+        [0.09 * c - 0.059 * s, 0.09 * s + 0.059 * c, 0.006],
+        [spread * c, spread * s, nose],
+        j % 3 ? 0xff7c23 : 0xffe88a,
+        0.737,
+      );
+    }
+    const hot = f.mesh(),
+      core = Art.halo(0xffd9a1, 1.38, 0.818);
+    cone.add(hot, core);
+    core.position.z = 0.129;
+    view.timed(cone, 0.112, (t) => {
+      hot.scale.set(0.72 + t * 0.82, 0.72 + t * 0.82, 0.238 + Math.sin(t * 2.14));
+      hot.material.opacity = (1 - t) ** 1.52;
+      core.material.opacity = (1 - t) ** 2 * 0.927;
+    });
+
+    const sparks = new Strokes(),
+      paths = [];
+    for (let i = 0; i < 17; i++) {
+      const a = i * 2.4,
+        d = 0.546 + rand() * 2.37;
+      const v = new T.Vector3(d * Math.cos(a), d * Math.sin(a), 2.27 + rand() * 6.31).applyQuaternion(basis);
+      const axis = new T.Vector3(Math.sin(a), -Math.cos(a), 0).applyQuaternion(basis);
+      paths.push({ v, axis, l: 0.252 + rand() * 0.221, w: 0.006 + rand() * 0.009 });
+      sparks.triangle([0, 0, 0], [0, 0, 0], [0, 0, 0], i % 2 ? 0xff8527 : 0xffd788, 0.92);
+    }
+    const mesh = sparks.mesh(),
+      pos = mesh.geometry.attributes.position;
+    mesh.position.set(x, y, z);
+    pos.setUsage(T.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    view.timed(mesh, 0.477, (t) => {
+      for (const [i, q] of paths.entries()) {
+        const age = Math.min(q.l, t * 0.477),
+          tail = Math.max(0, age - 0.027);
+        const { v, axis } = q,
+          w = q.w * (1 - (age / q.l) ** 3);
+        const a = (1 - Math.exp(-3.72 * age)) / 3.72,
+          b = (1 - Math.exp(-3.72 * tail)) / 3.72;
+        for (const d of [-1, 1])
+          pos.setXYZ(
+            i * 3 + (d === 1 ? 1 : 0),
+            v.x * a + d * w * axis.x,
+            v.y * a + d * w * axis.y - 0.5 * O.gravity * age * age,
+            v.z * a + d * w * axis.z,
+          );
+        pos.setXYZ(i * 3 + 2, v.x * b, v.y * b - 0.5 * O.gravity * tail * tail, v.z * b);
+      }
+      mesh.material.opacity = (1 - t) ** 0.691;
+      pos.needsUpdate = true;
+    });
+  }
+
   function blaze(view, x, y, z, id, r, flash = false) {
     const c = fire[id],
       hi = core[id],
@@ -341,16 +609,22 @@ FrostFX.barrage = (() => {
         k = p.kind,
         size = [0.471, 0.861, 1.179, 0.75, 0.88][k];
       tip.set(p.sx, p.sy, p.sz);
-      if (hostile) {
-        const guns = view.units.get(p.owner)?.userData.muzzles;
-        if (guns?.length) {
-          const site = guns[Math.max(0, Math.min(guns.length - 1, p.target.id + 1 || 0))];
-          site.getWorldPosition(tip);
-        }
-      } else view.monuments?.userData.muzzle?.(p.owner, tip);
-      muzzles.set(p, tip.clone());
-      blaze(view, tip.x, tip.y, tip.z, k, size, true);
+      if (!hostile) {
+        view.monuments?.userData.muzzle?.(p.owner, tip);
+        muzzles.set(p, tip.clone());
+      }
+      if (hostile) exhaust(view, p);
+      else blaze(view, tip.x, tip.y, tip.z, k, size, true);
+    } else if (type === "roundReturned") {
+      blaze(view, p.x, p.y, p.z, 0, 0.38, true);
     } else if (type === "landGate") {
+      if (p.kind === 4 && p.contact?.kind !== "land") {
+        if (p.contact?.gate) exhaust(view, p, p.contact);
+        // The shield, hull or plank owns the sparks at actual contact.
+        // Keep the violet flash small enough to see the first reaction.
+        blaze(view, p.x, p.y, p.z, p.returning ? 0 : 4, p.contact?.held ? 0.29 : 0.482, true);
+        return;
+      }
       blaze(
         view,
         p.x,
@@ -423,14 +697,36 @@ FrostFX.barrage = (() => {
       else if (e.lured > 0) label("追击", x, y - 6, "#7cf7ec", 12);
       else if (e.slow > 0 && e.kind !== 2) label("缓速", x, y - 6, "#91e8ff", 11);
     }
-    // The ring is also visible to someone playing without floating numbers.
-    for (const p of s.flights)
-      if (p.kind === 4 && p.left <= 0.53) {
-        const [x, y] = view.project({ x: p.tx, z: p.tz }, 0.361);
-        const nearby = Math.hypot(p.tx - g.h.x, p.tz - g.h.z) <= 2.28;
-        if (nearby)
-          label(p.left <= 0.18 ? "格挡！" : "准备格挡", x, y - 8, p.left <= 0.18 ? "#fff8a6" : "#ffb4e6", 14);
-      }
+    // A broadside can carry four warnings. Call the nearest danger above
+    // the knight once. The floor rings keep showing the separate fuses.
+    let cue = null;
+    for (const p of s.flights) {
+      const a = O.forecast(g, p);
+      if (a && a.left <= 0.624 && (!cue || a.left < cue.left)) cue = a;
+    }
+    if (cue) {
+      const { left, kind } = cue;
+      const tall = FrostBrace.elevation(g.art.brace) > 0.53;
+      const hold = g.art.brace.raised;
+      const warning =
+        kind === "blast"
+          ? "避开爆风"
+          : kind === "dodge"
+            ? "侧身闪避"
+            : kind === "high"
+              ? hold && tall
+                ? "保持高架"
+                : "抬盾截弹 ↑"
+              : hold
+                ? tall
+                  ? "放平盾面 ↓"
+                  : "平架迎弹"
+                : left <= 0.167
+                  ? "现在架反"
+                  : "准备架挡";
+      const [x, y] = view.project(g.h, 2.46);
+      label(warning, x, y - 9, left <= 0.178 ? "#fff4a3" : "#ffc7d5", 14);
+    }
   }
   return { step, event, labels };
 })();

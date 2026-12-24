@@ -853,23 +853,25 @@ const FrostView = (() => {
       const keeper = boss && !hollow && id === 4,
         crab = boss && !hollow && id === FrostBastion.zone;
       const model =
-        guard === "crab"
-          ? Art.carapace(0, true)
-          : guard
-            ? Art.warrior(guard === "mage" ? 1 : 0, id, [], true)
-            : hollow
-              ? Art.hollow(id, true)
-              : crab
-                ? Art.carapace(2, true)
-                : creature
-                  ? Art.creature(id + 1, true)
-                  : keeper
-                    ? Art.keeper(true)
-                    : dragon
-                      ? Art.drake(true)
-                      : boss
-                        ? Art.warrior(2, id, [], true)
-                        : Art.house(plan);
+        guard === "snail"
+          ? Art.carapace(1, true)
+          : guard === "crab"
+            ? Art.carapace(0, true)
+            : guard
+              ? Art.warrior(guard === "mage" ? 1 : 0, id, [], true)
+              : hollow
+                ? Art.hollow(id, true)
+                : crab
+                  ? Art.carapace(2, true)
+                  : creature
+                    ? Art.creature(id + 1, true)
+                    : keeper
+                      ? Art.keeper(true)
+                      : dragon
+                        ? Art.drake(true)
+                        : boss
+                          ? Art.warrior(2, id, [], true)
+                          : Art.house(plan);
       if (boss)
         model.userData.pose(
           {
@@ -1597,8 +1599,13 @@ const FrostView = (() => {
         const height = g.practice?.sluice
           ? Math.max(
               4.49,
-              (g.zone ? 7.81 : 4.79) / g.s.zoom,
-              Math.min(16.7, (dx * 1.453 + (g.zone ? 7.65 : 4.106)) / aspect),
+              (g.practice.sluice.artillery ? (g.zone === 2 ? 10.7 : 9.24) : g.zone ? 7.81 : 4.79) / g.s.zoom,
+              Math.min(
+                16.7,
+                (dx * 1.453 +
+                  (g.practice.sluice.artillery ? (g.zone === 2 ? 8.27 : 5.633) : g.zone ? 7.65 : 4.106)) /
+                  aspect,
+              ),
               Math.min(16.7, dz * 1.205 + 3.641),
             )
           : Math.max(
@@ -1677,7 +1684,7 @@ const FrostView = (() => {
         tx = g.h.x + Frost.clamp((duelist.x - g.h.x) * 0.5, -0.58 * w, 0.58 * w) - 0.072 * w;
         tz = g.h.z + Frost.clamp((duelist.z - g.h.z) * 0.5, -0.73 * h, 0.73 * h) - 0.354;
         if (g.practice?.sluice) {
-          tx += g.zone ? 0.215 : 0.341;
+          tx += g.practice.sluice.artillery ? 0.683 : g.zone ? 0.215 : 0.341;
           tz += g.zone ? -0.413 : 0.242;
         }
       }

@@ -404,6 +404,8 @@ Exercise half-second and long timelines, a lethal hit on a sample boundary, rune
 
 Run `npm run test:frost:vigil` for a three-sortie PC defence review. Check the shield diagram against the physics coordinates, switch between the steel brow and side plates, pick a point with the mouse, scrub with Home and arrow keys, compare outings and reload. Verify the bonded shell and all three gate rows at 960 × 600 and 1366 × 768. Exercise bounded telemetry and historical receipts with `node --test tests/frost/journal.test.js`.
 
+Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two distinct return markers, automatic subject changes, speed switching and reset. Check all three board shapes and the free-hand constraint in bastion.test.js. In the rig suite, compare barrel tips with shot origins and tangents, sample the triangles inside each lip, check axial recoil and plume count, then compare the visible casting with every simulated position.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

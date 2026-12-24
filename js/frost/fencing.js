@@ -284,6 +284,7 @@ const FrostFencing = (() => {
       bite,
       pincer,
       plume: missile ? origin.plume : undefined,
+      round: missile ? origin.round : undefined,
       id,
       angle: relative,
       side,
@@ -292,7 +293,7 @@ const FrostFencing = (() => {
       missile,
       boss,
       strong,
-      load: load * (bite?.load ?? pincer?.load ?? 1),
+      load: load * (bite?.load ?? pincer?.load ?? origin.round?.load ?? 1),
       shield,
       space,
       x: attacker.x,
@@ -342,7 +343,7 @@ const FrostFencing = (() => {
     a.defense = 0.746;
     // A timed feather catch turns the projectile in flight. Its damage
     // and stagger are paid only when that return finds a target.
-    if (block.plume) return 0;
+    if (block.plume || block.round) return 0;
     const target = owner?.hp > 0 ? owner : source === "claw" ? origin : g.nearest(h, 13);
     if (target && target.hp > 0 && !target.shield && B.line(g, h, target)) {
       if (source === "missile") g.emit("bolt", { a: h, b: target, rebound: block });
@@ -712,7 +713,10 @@ const FrostFencing = (() => {
     profile = false,
     dummy = -1,
     visitors = false,
+    cannon = false,
   ) {
+    const artillery = mode === 9 && (restart ? !!g.practice?.sluice?.artillery : cannon);
+    if (cannon && !artillery) return false;
     const mixed = mode === 2 && (restart ? !!g.practice?.relay : visitors);
     if ((visitors && !mixed) || (mixed && !restart && !rush.freeHand(weapon(g.s)))) return false;
     const guided = mixed && (!restart || !!g.practice.slow);
@@ -826,7 +830,7 @@ const FrostFencing = (() => {
       Object.assign(g.enemies[0], { cool: 0.579, squad: formation.create(0) });
     }
     if (mode === 9) {
-      shore().rig(g, g.enemies[0]);
+      shore().rig(g, g.enemies[0], artillery);
       g.recall();
     }
     if (bank && weapon(g.s) === B.bow) reflect.drill(g);
@@ -848,6 +852,7 @@ const FrostFencing = (() => {
   }
   return {
     practice,
+    artillery: (g, zone) => practice(g, zone, 9, false, false, false, -1, false, true),
     rotation,
     relay,
     switchTarget,

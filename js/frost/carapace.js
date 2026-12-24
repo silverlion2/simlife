@@ -944,6 +944,93 @@ Art.carapace = (() => {
       }
     };
   }
+  const battery = FrostOrdnance;
+  // The smallest inside diameter of every lip clears the sphere, even
+  // between facets. The loaded ember retracts when a real round departs.
+  function chamber(f, ship) {
+    const spec = battery.batteries[Number(ship)],
+      r = spec.r / spec.scale;
+    const bore = spec.bore,
+      start = bore - (ship ? 0.187 : 0.536);
+    const edge = r * 1.136,
+      n = ship ? 12 : 20;
+    const tube = (paint, shape) => f.turn(paint, 0, 0, 0, shape, 1, n, pi / 2);
+    const outer = ship ? 0.116 : 0.264;
+    const joint = ship ? 0.262 : 1.091;
+    tube(iron, [
+      [start, edge],
+      [bore - r * 0.581, edge],
+      [bore - r * 0.128, edge * 0.978],
+      [bore, edge],
+    ]);
+    tube(copper, [
+      [joint, outer * 0.922],
+      [bore - r * 0.386, outer],
+      [bore - r * 0.087, outer],
+      [bore, outer * 0.954],
+      [bore, edge],
+    ]);
+    f.hoop(gold, 0, 0, bore - r * 0.28, outer, r * 0.072, 0, 0, 0, n);
+    f.hoop(iron, 0, 0, bore - r * 0.587, outer * 0.986, r * 0.061, 0, 0, 0, n);
+    f.rod(night, 0, 0, start, r * 2.313, r * 0.23, r * 2.313, pi / 2);
+    for (let j = 0; j < (ship ? 1 : 4); j++)
+      f.hoop(j % 2 ? bronze : iron, 0, 0, bore - r * (0.36 + 0.51 * j), edge, r * 0.038, 0, 0, 0, n);
+    if (!ship) {
+      // Scalloped muzzle, blast-worn rim screws, and the indexing mark.
+      for (let i = 0; i < 12; i++) {
+        const a = (i * tau) / 12,
+          s = sin(a),
+          c = cos(a),
+          k = 0.224;
+        f.rock(i % 3 ? iron : gold, k * s, k * c, bore, 0.026, 0.026, 0.022);
+        f.rock(i % 3 ? copper : point, outer * s, outer * c, bore - 0.064, 0.043, 0.038, 0.036);
+      }
+      f.box(iron, 0, 0.259, bore - 0.068, 0.053, 0.098, 0.087);
+      f.box(point, 0, 0.293, bore - 0.062, 0.024, 0.042, 0.096);
+    }
+    return { bore, r, start, edge };
+  }
+  function primer(gun, spec) {
+    const { bore, r, start, edge } = spec;
+    const f = new Form();
+    f.orb(lit(0xff9839), 0, 0, 0, r * 1.724, r * 1.724, r * 0.785);
+    f.hoop(lit(0xbe5fea), 0, 0, r * 0.32, r * 0.646, r * 0.125, 0, 0, 0, 12);
+    f.rock(lit(0xffedb5), 0, 0, r * 0.34, r * 0.915, r * 0.927, r * 0.338);
+    const pellet = mount(gun, f, 0, 0, start + r * 0.267);
+    return { pellet, bore, r, start, edge, tip: attach(gun, 0, 0, bore) };
+  }
+  function prime(port, load, q) {
+    const { pellet, r, bore, start } = port;
+    const k = q ? load.fill : 0;
+    pellet.scale.setScalar(0.235 + 0.765 * k);
+    pellet.position.z = mix(start + r * 0.28, bore - r * 0.623, k);
+  }
+  function levelDeck(node, position, load) {
+    if (!load) return;
+    const k = load.k;
+    node.position.lerp(targetPosition.set(...position), k);
+    node.rotation.x *= 1 - k;
+    node.rotation.y *= 1 - k;
+    node.rotation.z *= 1 - k;
+  }
+  const targetPosition = new T.Vector3();
+  // Recoil follows the inclined barrel. Keep the trunnion socket
+  // stationary as the breech slides through the bronze bearing.
+  function aimBarrel(port, load, baseZ, travel) {
+    const { gun: node, j, d } = port;
+    const q = load?.guns.find((t) => t.d === d && t.j === j);
+    prime(port, load, q);
+    if (!q) return;
+    const yaw = node.rotation.y;
+    const delta = atan(q.yaw - yaw);
+    node.rotation.set(mix(node.rotation.x, q.pitch, load.k), yaw + delta * load.k, 0, "YXZ");
+    const k = load.slide * travel * load.k;
+    const flat = k * cos(q.pitch);
+    node.position.x -= flat * sin(q.yaw);
+    node.position.y += k * sin(q.pitch);
+    node.position.z = mix(node.position.z, baseZ, load.k) - flat * cos(q.yaw);
+  }
+  const atan = (a) => Math.atan2(sin(a), cos(a));
   function crab(actor, root, boss, fine) {
     const body = attach(root),
       shellForm = new Form();
@@ -1000,6 +1087,7 @@ Art.carapace = (() => {
         pos.set(mix(pos.x, f.at[0], k), mix(pos.y, f.at[1], k), mix(pos.z, f.at[2], k));
         flex(body, f.rot, k);
       }
+      if (boss && !fall) levelDeck(body, battery.batteries[1].body, battery.pose(u));
       walk(phase, run, pulse, m.along, fall);
       sight(t, m, crack, pulse + bite, fall);
       swing(u, t, m, pulse, bite, fall);
@@ -1112,17 +1200,7 @@ Art.carapace = (() => {
     const cord = 0x35262a,
       lamp = lit(0xff9b32);
     const n = 20;
-    function plank(t, side, k = 1) {
-      const x = -1.344 + 2.548 * t;
-      const edge = 0.257 * Math.pow(Math.abs(t - 0.47) * 1.93, 3);
-      const q = Math.pow(sin(Math.pow(t, 0.817) * 1.907), 0.672);
-      const z = (0.043 + 0.471 * q) * side;
-      return [
-        x + 0.205 * (1 - k) * (1 - 2 * t),
-        0.109 + edge + k * 0.537,
-        z * (0.113 + 0.849 * Math.pow(k, 0.492)),
-      ];
-    }
+    const plank = battery.plank;
     for (let j = 0; j < n; j++) {
       const u = j / n,
         v = (j + 1) / n;
@@ -1206,21 +1284,22 @@ Art.carapace = (() => {
           0,
           0,
           [
-            [0, 0.098],
-            [0.147, 0.079],
-            [0.246, 0.067],
-            [0.27, 0.086],
-            [0.295, 0.085],
+            [0, 0.102],
+            [0.135, 0.11],
+            [0.241, 0.099],
+            [0.267, 0.107],
           ],
           1,
           11,
           pi / 2,
         );
-        c.hoop(gold, 0, 0, 0.298, 0.08, 0.015, 0, 0, 0, 11);
-        c.rod(iron, 0, 0, 0.306, 0.137, 0.017, 0.137, pi / 2);
-        c.orb(night, 0, 0, 0.319, 0.104, 0.104, 0.016);
-        c.orb(lamp, 0, 0, 0.327, 0.036, 0.037, 0.011);
-        guns.push([d, j, x, y, z, c]);
+        const liner = chamber(c, true);
+        // A bronze port liner and paired slide guides surround each bore.
+        for (const side of [-1, 1]) {
+          c.rod(iron, side * 0.089, 0, 0.121, 0.023, 0.244, 0.023, pi / 2);
+          c.rock(gold, side * 0.092, 0, 0.234, 0.034, 0.036, 0.034);
+        }
+        guns.push([d, j, x, y, z, c, liner]);
       }
     }
     // Deck fittings remain readable from the overhead camera.
@@ -1366,28 +1445,36 @@ Art.carapace = (() => {
         4,
       );
     }
-    const boat = mount(body, keel, -0.01, 0.254, -0.232);
+    const boat = mount(body, keel, ...battery.batteries[1].deck);
     const mast = mount(boat, rig);
     const canvas = mount(mast, sail),
       flag = mount(mast, flags);
-    const pieces = guns.map(([d, j, x, y, z, c]) => {
+    const pieces = guns.map(([d, j, x, y, z, c, liner]) => {
       const gun = mount(boat, c, x, y, z);
       gun.rotation.set(-0.112 * d, d < 0 ? pi : 0, 0);
-      return { gun, d, j, z };
+      return { gun, d, j, x, y, z, ...primer(gun, liner) };
     });
-    actor.userData.muzzles = pieces.filter((p) => p.d > 0).map(({ gun }) => attach(gun, 0, 0, 0.332));
+    actor.userData.ports = pieces;
+    actor.userData.muzzles = pieces.filter((p) => p.d > 0).map(({ tip }) => tip);
     boat.rotation.y = -0.266;
     return (u, t, m, pre, bite, fall) => {
       const fire = u.aim?.kind === 3;
+      boat.rotation.y = -0.266;
       boat.rotation.x = -0.123 + 0.057 * sin(2.166 * t) + 0.096 * pre - 0.133 * bite + 0.236 * m.along;
       boat.rotation.z = 0.111 + 0.029 * cos(1.66 * t) - 0.131 * m.side + 0.718 * fall;
       mast.rotation.z = -0.003 + 0.005 * sin(t * 2.34) + 0.026 * m.twist - 0.464 * fall;
       canvas.rotation.y = 0.057 * sin(2.916 * t) + 0.039 * sin(7.2 * t);
       flag.rotation.y = 0.143 * sin(4.91 * t) + 0.15;
-      for (const { gun, d, j, z } of pieces) {
+      const load = fall ? null : battery.pose(u);
+      levelDeck(boat, battery.batteries[1].deck, load);
+      for (const piece of pieces) {
+        const { gun, d, j, x, y, z } = piece;
+        gun.position.set(x, y, z);
+        gun.rotation.order = "YXZ";
         gun.position.z = z + d * ((fire ? 0.089 : 0) * pre - 0.134 * bite);
         gun.rotation.x = -d * (0.162 + 0.044 * sin(2.2 * t + 0.691 * j) + 0.27 * pre);
         gun.rotation.y = (d < 0 ? pi : 0) + 0.163 * (j - 2);
+        aimBarrel(piece, load, z + d * 0.089, 0.172);
       }
     };
   }
@@ -1576,12 +1663,21 @@ Art.carapace = (() => {
       gun.sweep(tint, [p(0.166, 0.312, 0.063), p(0.454, 0.252, 0.038), p(0.908, 0.241, 0.029)], 7);
       gun.sweep(amber, [p(0.219, 0.361, 0.014), p(0.519, 0.269, 0.024), p(0.825, 0.272, 0.013)], 6);
     }
-    gun.rod(night, 0, 0, 1.128, 0.462, 0.029, 0.462, pi / 2);
-    gun.rod(lit(0x9846e1), 0, 0, 1.147, 0.323, 0.031, 0.323, pi / 2);
-    gun.hoop(amber, 0, 0, 1.14, 0.181, 0.026, 0, 0, 0, 17);
-    gun.rock(pearl, 0, 0, 1.164, 0.186, 0.175, 0.166);
-    const mortar = mount(body, gun, 0, 1.113, 0.33);
-    actor.userData.muzzles = [attach(mortar, 0, 0, 1.29)];
+    const liner = chamber(gun, false);
+    for (const d of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        gun.rod(iron, d * 0.225, y * 0.149, 0.574, 0.046, 0.762, 0.046, pi / 2);
+        gun.rod(gold, d * 0.226, y * 0.15, 0.415, 0.069, 0.316, 0.069, pi / 2);
+        gun.rock(amber, d * 0.227, y * 0.151, 0.608, 0.061, 0.063, 0.074);
+      }
+      gun.rod(copper, d * 0.302, 0, 0.21, 0.214, 0.158, 0.214, 0, 0, pi / 2);
+      gun.rod(gold, d * 0.38, 0, 0.21, 0.138, 0.055, 0.138, 0, 0, pi / 2);
+      gun.rock(pearl, d * 0.41, 0, 0.21, 0.075, 0.105, 0.105);
+    }
+    const mortar = mount(body, gun, 0, 1.113, 0.334);
+    const piece = { gun: mortar, d: 1, j: 0, ...primer(mortar, liner) };
+    actor.userData.ports = [piece];
+    actor.userData.muzzles = [piece.tip];
     const lens = mask(neck, true, fine);
     Art.plates.shellback(actor, body, true);
     return (u, t, m, pre, bite, run, crack) => {
@@ -1633,8 +1729,12 @@ Art.carapace = (() => {
           s.rotation.x -= Math.abs(a.flex) * 0.77;
         }
       }
-      mortar.rotation.x = -0.126 - 0.521 * pre + 0.169 * bite + 0.573 * fall;
-      mortar.position.z = 0.334 - 0.282 * bite;
+      mortar.rotation.set(-0.126 - 0.521 * pre + 0.169 * bite + 0.573 * fall, 0, 0, "YXZ");
+      mortar.position.set(0, 1.113, 0.334 - 0.282 * bite);
+      const load = fall ? null : battery.pose(u);
+      levelDeck(body, battery.batteries[0].body, load);
+      piece.d = load?.guns[0]?.d ?? 1;
+      aimBarrel(piece, load, 0.334, 0.32);
     };
   }
   function create(kind, studio = false, tack = null) {
@@ -1643,7 +1743,7 @@ Art.carapace = (() => {
     const boss = kind === 2,
       snail = kind === 1;
     const fine = boss || studio;
-    const scale = snail ? 0.659 : FrostBreakwater.scale({ boss });
+    const scale = snail ? battery.batteries[0].scale : FrostBreakwater.scale({ boss });
     root.scale.setScalar(scale);
     const model = snail ? conch(actor, root, fine) : crab(actor, root, boss, fine);
     const tackPose = tack?.(actor.userData.tack);

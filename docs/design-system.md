@@ -121,6 +121,10 @@ Use the chosen dye, thread and metal in each swatch. Render division previews fr
 
 The F9 defence tab uses the actual shield outline over a dim ten-centimetre grid. Brass shows the equipped flange. A layered reticle keeps the selected point legible on both dark steel and gilt ridges. Crosshairs move with the range input or a point selection. Text identifies outcomes independently of colour. Keep other shield shapes off the current plot. Short PC windows retain the time, force, companion and three gate readouts alongside the picture.
 
+### Shell and shield
+
+A violet fuse, bronze seams and a narrow trail distinguish the incoming round. Gold identifies a return. Keep the leading hemisphere clear of the trail. The muzzle vents embers first, then a cooler cloud. Ground circles describe the blast. A single prompt above the knight prioritises the nearest contact even during a four-gun broadside. In review the highlighted C key follows the selected recipient across marks. R and Tab restore portrait framing.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.

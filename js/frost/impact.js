@@ -219,6 +219,7 @@ const FrostImpact = (() => {
           (source === "claw" && origin.striking?.board === null)),
       incoming: defender && source === "claw" ? origin.striking : null,
       plume: origin.plume,
+      round: origin.round,
       fang: origin.fang,
       pincer: origin.pincer,
       heat: origin.heat,

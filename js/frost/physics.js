@@ -372,6 +372,18 @@ const FrostPhysics = (() => {
       q.vertical = (p.pincer ? (p.pincer.part % 2 ? -0.619 : 0.772) : -0.857) * load;
       q.drop = q.thrust = q.across = false;
     }
+    if (p.round) {
+      const a = p.round;
+      q.x = a.x;
+      q.y = a.y;
+      q.z = a.z;
+      q.down = a.down;
+      q.normal = a.normal;
+      q.push = q.edge = a.angle;
+      q.vertical = clamp(a.vy * 0.168, -2.8, 1.1);
+      q.speed *= a.load;
+      q.thrust = true;
+    }
     const plume = p.plume;
     if (plume) {
       q.x = plume.x;
@@ -418,7 +430,7 @@ const FrostPhysics = (() => {
     if (!muted && p.source !== "direct") {
       limbs.strike(e, p);
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
-      if (!p.defender && !p.heat && !p.fang && !p.pincer && !p.plume) grip(g, p);
+      if (!p.defender && !p.heat && !p.fang && !p.pincer && !p.plume && !p.round) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
         const load = strike?.load ?? 1;
         const braced =

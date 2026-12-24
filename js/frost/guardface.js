@@ -324,19 +324,7 @@ const FrostGuardFace = (() => {
     if (!a.brace?.raised && !(interceptTap && Rush.freeHand(g.s.equip[0]?.imprint?.skin || 0))) return null;
     const skin = g.s.equip[9]?.imprint?.skin || 0;
     const mount = a.press?.front;
-    if (!mount) {
-      const high = Brace.high,
-        k = Brace.elevation(a.brace);
-      return {
-        skin,
-        x: 0.073 + high.x * k,
-        y: (g.s.equip[0]?.imprint?.skin === 4 ? 1.345 : 1.316) + high.y * k,
-        z: 0.765 + high.z * k,
-        pitch: -0.071 + high.pitch * k,
-        roll: 0.051 + high.roll * k,
-        yaw: 0,
-      };
-    }
+    if (!mount) return rest(g, skin, Brace.elevation(a.brace));
     const yaw = -0.396 * mount.fold,
       pitch = -0.062;
     const cap = mount.cap;
@@ -349,6 +337,22 @@ const FrostGuardFace = (() => {
       roll: 0.031,
       yaw,
     };
+  }
+  function rest(g, skin, k) {
+    const high = Brace.high;
+    return {
+      skin,
+      x: 0.073 + high.x * k,
+      y: (g.s.equip[0]?.imprint?.skin === 4 ? 1.345 : 1.316) + high.y * k,
+      z: 0.765 + high.z * k,
+      pitch: -0.071 + high.pitch * k,
+      roll: 0.051 + high.roll * k,
+      yaw: 0,
+    };
+  }
+  function proposed(g, k) {
+    if (!Rush.freeHand(g.s.equip[0]?.imprint?.skin || 0)) return null;
+    return rest(g, g.s.equip[9]?.imprint?.skin || 0, k);
   }
   function local(p, x, y, z, pitch, roll) {
     const up = y * cos(pitch) + z * sin(pitch);
@@ -757,6 +761,7 @@ const FrostGuardFace = (() => {
     rivet,
     margin,
     frame,
+    proposed,
     flight,
     steel,
   };

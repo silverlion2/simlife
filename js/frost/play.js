@@ -2412,6 +2412,9 @@
       case "practiceRange":
         if (D.practice(game, school.zone, 5, false, true)) changeScene();
         return;
+      case "practiceGuns":
+        school.cannon = !school.cannon;
+        break;
       case "practiceProfile":
         school.profile = !school.profile;
         break;
@@ -2427,7 +2430,12 @@
         if (school.mode === 2 && D.rotation(game, school.zone)) changeScene();
         return;
       case "practiceStart":
-        if (D.practice(game, school.zone, school.mode, false, false, school.profile)) changeScene();
+        if (
+          school.mode === 9 && school.cannon
+            ? D.artillery(game, school.zone)
+            : D.practice(game, school.zone, school.mode, false, false, school.profile)
+        )
+          changeScene();
         return;
       case "duelTempo":
         if (
@@ -2847,7 +2855,7 @@
             ? "反弹射击"
             : D.drills[game.practice.mode][0];
       info = game.practice.sluice
-        ? title + " · " + ["平架", "高架", "架反"][game.zone]
+        ? (game.practice.sluice.artillery ? "截弹对练" : title) + " · " + ["平架", "高架", "架反"][game.zone]
         : zones[game.zone].name + " · " + title;
     }
     const iron = boss?.wind?.lord ? boss.wind : null;

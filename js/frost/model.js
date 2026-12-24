@@ -1892,7 +1892,8 @@ const Frost = (() => {
       const stats = this.attributes;
       // Environmental and monster attacks carry a damage school. A direct
       // loss is already denominated in life and bypasses armor and block.
-      const combatZone = this.practice?.sluice && source === "claw" ? bastion.zone : this.zone;
+      const combatZone =
+        this.practice?.sluice && (source === "claw" || source === "missile") ? bastion.zone : this.zone;
       const reduction =
         source === "direct"
           ? 0
@@ -2177,6 +2178,7 @@ const Frost = (() => {
       const h = this.h;
       journal.mark(this);
       const previous = missiles.poses(this, dt);
+      const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.enemies.some(
         (e) =>
           e.claws?.hostile ||
@@ -2307,8 +2309,8 @@ const Frost = (() => {
         if (this.result) return;
       }
       if (this.trail) trails.scout(this, dt);
-      if (this.siege) {
-        bastion.tick(this, dt);
+      if (this.siege || this.practice?.sluice?.artillery) {
+        bastion.tick(this, dt, incoming);
         if (this.result) return;
       }
       if (this.ember && (this.ember.delay -= dt) <= 0) {
