@@ -710,3 +710,53 @@
     font-size: 12px;
   }
 }
+
+/* Ten PC drills. Pair the choices so the target, route and command
+   remain visible together at the default 1366 x 768 desk. */
+@media (min-width: 920px) {
+  .yard-grid { grid-template-columns: minmax(238px, .58fr) 1fr; }
+  .yard-menu > section {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 6px;
+  }
+  #content .yard-menu > section button {
+    padding: 7px 11px;
+    grid-template-columns: auto;
+    align-content: center;
+    gap: 2px;
+    line-height: 1.25;
+    font-size: 15px;
+    white-space: normal;
+  }
+  #content .yard-menu > section b { color: #ead5aa; letter-spacing: .08em; }
+  #content .yard-menu > section .active b { color: #ffdf8f; }
+  #content .yard-menu > section button:not([disabled]):is(:hover,:focus-visible) {
+    border-color: #efc882;
+    box-shadow: inset 0 0 12px #73432278;
+  }
+  #content .yard-menu > section small { font-size: 12px; line-height: 1.4; }
+  #content .drill-boss div small { padding-inline: 4px; letter-spacing: .035em; }
+  .yard-menu > div button { padding-inline: 10px; }
+  #content .yard-grid+p { font-size: 13px; margin: 5px 0; }
+}
+@media (min-width: 920px) and (max-height: 784px) {
+  .yard-menu { gap: 6px; }
+  .yard-menu > section { gap: 5px; }
+  #content .yard-menu > section button { padding-block: 5px; }
+  #content .yard-menu > div button { padding-block: 7px; }
+}
+@media (min-width: 920px) and (max-height: 694px) {
+  #content .yard-menu > section button { padding: 4px 9px; gap: 0; line-height: 1.22; font-size: 14px; }
+  #content .yard-menu > section small { line-height: 1.27; }
+  .yard-grid { grid-template-columns: minmax(218px,.516fr) 1fr; gap: 9px; }
+}
+#drillScore[data-passes] dl {
+  grid-template-columns: auto 1fr;
+}
+#drillScore[data-passes] dd {
+  white-space: nowrap;
+}
+@media (max-height: 675px) {
+  #drillScore[data-passes] { top: 130px; font-size: 12px; line-height: 1.38; }
+  #drillScore[data-passes] dl { margin: 4px 0; padding-block: 4px; }
+}

@@ -289,7 +289,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,tutor?:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,tutor?:number,deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   function initial(now) {
     return {
       version: 1,
@@ -520,7 +520,7 @@ const Frost = (() => {
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
-    /** @type {null|{mode:number,started:number,slow:boolean,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
+    /** @type {null|{mode:number,started:number,slow:boolean,sluice?:any,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
     /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number,padding:ReturnType<typeof arsenal.lining.state>|null}} */ h;
@@ -1288,16 +1288,23 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
+      if (this.practice?.sluice && !bastion.breakers().free(this.practice.sluice.gates, x, z, 0.358))
+        return false;
       if (physics.training(this) && (physics.drills(x, z, 0.402, this) || crates.near(this, x, z, 0.402)))
         return false;
       if (this.delve) return cave.inside(this.delve.map, x, z);
       if (this.wreck) return wreck.inside(x, z);
       if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
-      if (this.siege) return Math.abs(x) <= bastion.limit.x && Math.abs(z) <= bastion.limit.z;
+      if (this.siege)
+        return (
+          Math.abs(x) <= bastion.limit.x &&
+          Math.abs(z) <= bastion.limit.z &&
+          bastion.breakers().free(this.siege.gates, x, z)
+        );
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
-      if (physics.training(this)) {
+      if (physics.training(this) || this.practice?.sluice) {
         const n = Math.min(128, Math.max(1, Math.ceil(Math.max(Math.abs(x), Math.abs(z)) / 0.21)));
         for (let i = 0; i < n; i++) {
           if (this.combatFloor(unit.x + x / n, unit.z)) unit.x += x / n;
@@ -1307,12 +1314,7 @@ const Frost = (() => {
       }
       if (this.delve) return cave.move(this.delve.map, unit, x, z);
       if (this.wreck) return wreck.move(unit, x, z);
-      if (this.siege) {
-        const b = bastion.limit;
-        unit.x = clamp(unit.x + x, -b.x, b.x);
-        unit.z = clamp(unit.z + z, -b.z, b.z);
-        return;
-      }
+      if (this.siege) return bastion.breakers().move(this, unit, x, z, bastion.limit);
       if (this.trail) {
         if (trails.inside(this.trail, unit.x + x, unit.z)) unit.x += x;
         if (trails.inside(this.trail, unit.x, unit.z + z)) unit.z += z;
@@ -1627,7 +1629,7 @@ const Frost = (() => {
       if (seal < 0) heritage.strike(this, e, source, contact, combo, assisted);
       if (this.delve) hollows.contact(this, e, contact);
       if (this.wreck) wreck.hit(this, e, contact);
-      if (this.siege) bastion.contact(this, e, contact);
+      if (this.siege || this.practice?.sluice) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
       if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
@@ -1890,10 +1892,11 @@ const Frost = (() => {
       const stats = this.attributes;
       // Environmental and monster attacks carry a damage school. A direct
       // loss is already denominated in life and bypasses armor and block.
+      const combatZone = this.practice?.sluice && source === "claw" ? bastion.zone : this.zone;
       const reduction =
         source === "direct"
           ? 0
-          : arsenal.mitigation(stats, this.zone, this.rank, impact.typeFor(source, this.zone));
+          : arsenal.mitigation(stats, combatZone, this.rank, impact.typeFor(source, combatZone));
       if (this.practice?.mode === 2 && this.practice.started < 0) this.practice.started = this.time;
       const manual = fencing.defend(this, origin, source, owner);
       if (!manual) {
@@ -1906,7 +1909,7 @@ const Frost = (() => {
         1,
         Math.round(
           dmg *
-            (1 + this.zone * 0.3 + (this.rank - 1) * 0.22) *
+            (1 + combatZone * 0.3 + (this.rank - 1) * 0.22) *
             (1 - reduction) *
             manual *
             (guarded ? 0.39 : 1) *
@@ -2066,7 +2069,7 @@ const Frost = (() => {
       }
       if (this.delve) return hollows.step(this, e, dt);
       if (this.wreck) return wreck.step(this, e, dt);
-      if (this.siege) return bastion.step(this, e, dt);
+      if (this.siege || this.practice?.sluice) return bastion.step(this, e, dt, prior);
       if (e.creature) return wild.step(this, e, dt, prior);
       if (this.zone === 4) return fleet.clock(this, e, dt);
       if (isDrake(this.zone, e)) return this.drake(e, dt);
@@ -2173,7 +2176,10 @@ const Frost = (() => {
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const prior = this.enemies.some(
-        (e) => (e.creature === 1 || e.creature === 2) && e.hunt && e.hunt.time <= dt,
+        (e) =>
+          e.claws?.hostile ||
+          (e.aim?.kind === 0 && e.aim.t <= dt) ||
+          ((e.creature === 1 || e.creature === 2) && e.hunt && e.hunt.time <= dt),
       )
         ? (previous?.get(h) ?? wild.pounce.snap(this))
         : this.art.brace.raised && this.enemies.some((e) => e.wind && !e.wind.ranged)

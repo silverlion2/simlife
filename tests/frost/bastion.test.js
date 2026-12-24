@@ -370,3 +370,243 @@ test("victory unlocks one ornament. Previews never earn cosmetics and stored loo
   delete old.kits.plans[0].patina;
   assert.equal(reload(old).bastion.badges, 0);
 });
+
+const B = require("../../js/frost/brace");
+const P = require("../../js/frost/breakwater");
+function clasp({
+  boss = false,
+  d = 1.78,
+  x = 0,
+  dist = d,
+  hz = 60,
+  level = 0,
+  wall = true,
+  turn = 0,
+  hold = 0.44,
+  facing = 0,
+  evade = false,
+} = {}) {
+  const s = F.initial(30);
+  s.wins[0] = 1;
+  s.buildings[0].level = 2;
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (["clawGate", "deflect", "contact", "hitGate", "checkGate"].includes(k))
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!g.enter(5)) throw Error("could not enter first siege");
+  g.intro = 0;
+  const e = g.enemies[0],
+    gate = g.siege.gates[1],
+    h = g.h;
+  g.enemies = [e];
+  g.siege.gates.forEach((t) => (t.clock = 300));
+  Object.assign(e, { kind: boss ? 2 : 0, turn, angle: 0, x: 0, z: gate.z - d, lane: 1, hp: 5000, max: 5000 });
+  Object.assign(h, { x: 0, z: e.z + dist, angle: Math.PI });
+  W.wind(g, e, 0, wall ? gate : null);
+  h.x = x;
+  const q = e.aim.clutch;
+  const guard = () => {
+    if (!D.guard(g, { x: h.x, z: -5 }, "Shift")) throw Error("guard");
+    if (level === 2) B.adjust(g, true);
+    h.angle = Math.PI + facing;
+  };
+  if (level === 1 || level === 2) guard();
+  let hp = h.hp,
+    used = false;
+  for (let t = 0; t < (boss ? 1.08 : 0.86); t += 1 / hz) {
+    if (!used && t >= hold) {
+      if (level === 3) guard();
+      if (evade) {
+        h.inv = 0.21;
+        g.evading = 0.21;
+      }
+      used = true;
+    }
+    g.step(1 / hz);
+    if (g.result) break;
+  }
+  const entry = events.find((t) => t.k === "deflect")?.p.block;
+
+  return {
+    g,
+    e,
+    h,
+    q,
+    gate,
+    events,
+    stats: [
+      hp - h.hp,
+      entry ? (entry.strong ? "parry" : entry.stop?.rim ? "rim" : "plate") : "open",
+      gate.max - gate.hp,
+      g.siege.stops,
+    ],
+  };
+}
+const refresh = [12, 20, 30, 40, 60, 90, 120, 240];
+
+test("shore claws transfer a single blow to a held rim, the low greave or a shutter across tick rates", () => {
+  for (const hz of refresh) {
+    const open = clasp({ dist: 1.29, hz, level: 2 });
+    assert.deepEqual(open.stats, [23, "open", 19, 0]);
+    const hit = open.events.find((p) => p.k === "contact").p;
+    assert(hit.throughGuard && hit.incoming.pincer.landing.y < 0.602);
+    assert.equal(hit.incoming.pincer.d, -1);
+    const panel = open.events.find((p) => p.k === "clawGate").p;
+    assert.equal(panel.mark.d, 1);
+    assert.equal(panel.mark.gate.material, "wood");
+    assert.equal(panel.mark.gate.index, 5);
+    assert.deepEqual(clasp({ dist: 1.29, hz, level: 1 }).stats, [7, "rim", 0, 0]);
+    const defended = clasp({ dist: 1.38, hz, level: 3, hold: 0.4 });
+    assert.deepEqual(defended.stats, [0, "parry", 0, 1]);
+    assert.equal(defended.q.contacts.filter(Boolean).length, 1);
+    assert.equal(defended.gate.impacts, undefined);
+  }
+});
+test("the tall carrier can reach over a flat board, pass around a close body, or lose both arms to a parry", () => {
+  for (const hz of refresh) {
+    const post = { d: 3.58, boss: true, hz };
+    const tall = { ...post, turn: 1, dist: 3.1 };
+    assert.deepEqual(clasp({ ...tall, level: 1 }).stats, [43, "open", 27, 0]);
+    const caught = clasp({ ...tall, level: 2 });
+    assert.deepEqual(caught.stats, [15, "rim", 27, 0]);
+    assert(caught.q.contacts[1].board.high);
+    assert(caught.q.contacts[1].landing.y > 1.55);
+    assert.deepEqual(clasp({ ...post, dist: 2.69, level: 3, hold: 0.58 }).stats, [0, "parry", 0, 1]);
+    const gap = clasp({ ...post, dist: 2.02, turn: 3 });
+    assert.deepEqual(gap.stats, [0, "open", 27, 0]);
+    assert(gap.q.contacts.every((t) => t.gate));
+    assert.equal(gap.events.filter((t) => t.k === "hitGate").length, 1);
+  }
+});
+test("an evasion registers once but cannot pin a tooth or protect the gate behind it", () => {
+  const d = clasp({ dist: 1.38, evade: true });
+  assert.equal(d.g.parries, 1);
+  assert.deepEqual(d.stats, [0, "open", 19, 0]);
+  assert(d.q.contacts.every((m) => m.gate));
+  assert.equal(d.events.filter((v) => v.k === "clawGate").length, 2);
+  const plain = clasp({ dist: 1.4, wall: false, x: 1.51 });
+  assert.deepEqual(plain.stats, [0, "open", 0, 0]);
+  assert(!plain.q.contacts.some(Boolean));
+});
+test("round tips hit the wooden face, the applied iron and corners, including a moving clamp", () => {
+  const gate = { x: 0, z: 0, hp: 100 };
+  const probe = (x, y, r = 0.042, time = 0) =>
+    P.gateFace(gate, { x, y, z: -0.5 }, { x, y, z: 0.4 }, r, time, time);
+  const oak = probe(0.008, 0.663),
+    bar = probe(0.008, 0.286);
+  assert.equal(oak.material, "wood");
+  assert.equal(bar.material, "plate");
+  assert(bar.time < oak.time);
+  assert.equal(oak.index, 4);
+  assert(Math.abs(oak.landing.z + 0.08) < 1e-8);
+  assert(Math.abs(bar.landing.z + 0.118) < 1e-8);
+  assert(!probe(P.half + 0.067, 0.65));
+  assert(probe(P.half + 0.015, 0.65));
+  const top = P.planks[8].h + 0.019;
+  assert(!probe(P.half + 0.033, top + 0.033));
+  P.dent(gate, 1, { gate: oak, landing: oak.landing, load: 1 });
+  assert(P.plankPose(gate, 4, 1.016).depth > 0.019);
+  assert.equal(P.plankPose(gate, 3, 1.016).depth, 0);
+  assert(P.plankPose(gate, 3, 1.061).depth > 0);
+  const bent = probe(0.008, 0.663, 0.042, 1.04);
+  assert(bent.landing.z > oak.landing.z + 0.076);
+  assert(Math.abs(bent.local.z + 0.08) < 1e-7);
+  assert.equal(P.plankPose(gate, 4, 1.8).depth, 0);
+  gate.hp = 0;
+  assert(!probe(0.008, 0.286));
+});
+test("intact oak blocks a long dash and a walk can slide along its side. Rubble releases the lane", () => {
+  const g = field(),
+    gate = g.siege.gates[1];
+  const h = g.h;
+  h.x = 0;
+  h.z = gate.z - 3;
+  g.moveBy(h, 0, 6);
+  assert(h.z <= gate.z - 0.44 && h.z > gate.z - 0.65);
+  assert(!g.combatFloor(0, gate.z));
+  g.moveBy(h, 2.09, 3.1);
+  assert(h.z > gate.z);
+  h.x = 0;
+  h.z = gate.z - 3;
+  gate.hp = 0;
+  assert(g.combatFloor(0, gate.z));
+  g.moveBy(h, 0, 6);
+  assert(h.z > gate.z);
+});
+function yard(z = 0, hold = 0, hz = 60) {
+  const s = F.initial(30);
+  s.wins[0] = s.wins[1] = 1;
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if (["clawGate", "deflect", "contact", "hitGate", "checkGate"].includes(k))
+        events.push({ k, p, t: g.time });
+    },
+    () => 0.887,
+  );
+  if (!D.practice(g, z, 9)) throw Error("no gate training");
+  const t = g.practice,
+    wall = t.sluice,
+    e = g.enemies[0],
+    h = g.h;
+  const guard = () => {
+    if (!D.guard(g, null, "Shift")) return false;
+    if (hold === 2) B.adjust(g, true);
+    return true;
+  };
+  let armed = 0,
+    tried = false;
+  for (let i = 0; i < hz * 18; i++) {
+    if (hold !== 3 && hold > 0 && !tried && g.time > 0.3) {
+      guard();
+      tried = true;
+    }
+    if (hold === 3 && e.claws?.k >= 0 && e.claws.k < 0.308 && wall.rounds > armed && guard()) {
+      armed = wall.rounds;
+      B.release(g, "Shift");
+    }
+    g.step(1 / hz);
+    if (t.finished != null) break;
+  }
+
+  return { g, e, h, events, t, wall };
+}
+test("the side-on gate lesson keeps separate defence receipts and cannot spend or award siege progress", () => {
+  for (const hz of refresh) {
+    const b = yard(2, 3, hz);
+    const { g, t, wall } = b;
+    assert.equal(wall.rounds, 3);
+    assert.equal(wall.stops, 3, "clock " + hz);
+    assert.equal(wall.gate.hp, 81);
+    assert.equal(g.tally.taken, 0);
+    assert.equal(wall.passes.length, 3);
+    assert(t.finished > t.started);
+    assert(!g.siege && !g.result);
+    assert.deepEqual(g.s.bastion, W.initial());
+    assert(!g.combatFloor(wall.gate.x, wall.gate.z));
+    assert(D.practice(g, 2, 9, true));
+    assert.equal(g.practice.sluice.rounds, 0);
+    assert.equal(g.practice.sluice.gate.impacts, undefined);
+    assert(g.practice.slow);
+    g.home();
+    assert.deepEqual(g.s.bastion, W.initial());
+  }
+  const open = yard(0);
+  assert.deepEqual(
+    open.wall.passes.map((p) => p.loss),
+    [19, 19, 19],
+  );
+  assert.equal(open.wall.gate.hp, 0);
+  assert(!open.g.result);
+  assert(open.g.combatFloor(open.wall.gate.x, open.wall.gate.z));
+  const high = yard(1, 2);
+  assert(high.wall.blocked > 0);
+  assert(high.wall.passes.some((p) => p.travel > 0.01));
+  assert(!high.g.result);
+});

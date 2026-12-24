@@ -554,7 +554,11 @@ FrostFX.surface = (() => {
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
     if (p.fang) Art.creature.seat(p.fang, spot);
     if (p.pincer) Art.carapace.seat(p.pincer, spot);
-    if (p.incoming?.bite) {
+    if (p.incoming?.pincer) {
+      const m = p.incoming.pincer;
+      if (!Art.carapace.pin(m)) Art.carapace.seat(m, spot);
+      if (face.garment) fangMarks.set(m, face.garment);
+    } else if (p.incoming?.bite) {
       if (face.garment) fangMarks.set(p.incoming.bite, face.garment);
       Art.creature.seat(p.incoming.bite, spot);
     } else if (p.defender && p.source === "claw")
@@ -661,7 +665,8 @@ FrostFX.surface = (() => {
     );
     clashes.set(b, point);
     if (b.plume) FrostFX.quills.stop(view, b.plume, point, actor, impact, b.strong);
-    if (b.bite) Art.creature.seat(b.bite, impact);
+    if (b.pincer) Art.carapace.seat(b.pincer, impact);
+    else if (b.bite) Art.creature.seat(b.bite, impact);
     else if (!b.missile) Art.bindSteel.intercept(view, b.x, b.z, world, theta + pi, b.strong, b.stop);
     if (!b.missile) attach(view, { source: "claw", heavy: b.strong }, point, actor, impact);
     return point;

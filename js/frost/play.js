@@ -308,7 +308,7 @@
         break;
       case "hitGate":
         note(167, 40, 0.346, "sawtooth", 0.051);
-        if (!p.target.hp) say(FrostBastion.names[p.target.id] + "失守　·　守住余下的闸门");
+        if (!p.target.hp && !game.practice) say(FrostBastion.names[p.target.id] + "失守　·　守住余下的闸门");
         break;
       case "rallyGate":
         [222, 330, 442, 668, 1108].forEach((pitch, i) =>
@@ -2431,7 +2431,7 @@
         if (
           game.practice?.relay ||
           (game.practice?.mode === 4 && game.zone <= 2) ||
-          [3, 6, 8].includes(game.practice?.mode)
+          [3, 6, 8, 9].includes(game.practice?.mode)
         )
           game.practice.slow = !game.practice.slow;
         return;
@@ -2844,7 +2844,9 @@
           : game.practice.range
             ? "反弹射击"
             : D.drills[game.practice.mode][0];
-      info = zones[game.zone].name + " · " + title;
+      info = game.practice.sluice
+        ? title + " · " + ["平架", "高架", "架反"][game.zone]
+        : zones[game.zone].name + " · " + title;
     }
     const iron = boss?.wind?.lord ? boss.wind : null;
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;

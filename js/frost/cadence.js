@@ -31,7 +31,8 @@ const FrostCadence = (() => {
       g.danger?.length ||
       g.art?.volley?.flying?.length ||
       g.enemies?.some(
-        (e) => e.hunt || e.landingBite || e.reaction || e.wind || e.aim || e.hit > 0 || e.bruise > 0,
+        (e) =>
+          e.hunt || e.landingBite || e.claws || e.reaction || e.wind || e.aim || e.hit > 0 || e.bruise > 0,
       )
     );
   }

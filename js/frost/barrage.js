@@ -42,46 +42,46 @@ FrostFX.barrage = (() => {
     }
     return f.mesh();
   }
-  function sector(a) {
-    const f = new Strokes(),
-      r = a.range;
-    f.ring(
-      r,
-      [
-        [-r, 0xf23114, 0.101],
-        [-r * 0.46, 0xe33719, 0.264],
-        [-0.131, 0xff3809, 0.448],
-        [-0.048, 0xff4523, 0.958],
-        [0, 0xffdaa1, 0.959],
-        [0.089, 0xff4e31, 0],
-      ],
-      -a.arc,
-      2 * a.arc,
-    );
-    for (const s of [-1, 1]) {
-      f.band(
-        2,
-        [
-          [-0.067, 0xff4a25, 0],
-          [0, 0xff935a, 0.94],
-          [0.088, 0xff2f12, 0],
-        ],
-        (k, w) => [
-          s * Math.sin(a.arc) * k * r + w * Math.cos(a.arc),
-          0.016,
-          Math.cos(a.arc) * k * r - s * w * Math.sin(a.arc),
-        ],
-      );
-      f.ring(
-        0.675 * r,
-        [
-          [-0.085, 0xff5428, 0],
-          [0, 0xffa23f, 0.56],
-          [0.042, 0xff5428, 0],
-        ],
-        a.arc * s - (s < 0 ? 0 : 0.682),
-        0.682,
-      );
+  // Project the actual upper and lower serrations on the floor.
+  // The white tooth is the leading hand. The inner channel of a wide
+  // close remains clear instead of displaying a solid damage sector.
+  function paths(a) {
+    const q = a.clutch;
+    const f = new Strokes();
+    const B = FrostBreakwater;
+    const n = 26;
+    for (const d of [-1, 1]) {
+      const high = q.high && q.lead === d;
+      const ring = Array.from({ length: n + 1 }, (_, j) => B.tips(0.25 + (0.661 * j) / n, d, q));
+      for (let tooth = 0; tooth < 2; tooth++) {
+        const k = tooth ? 0.038 : 0.076;
+        const at = (j, w) => {
+          const h = ring[j][tooth],
+            v = ring[Math.min(n, j + 1)][tooth],
+            u = ring[Math.max(0, j - 1)][tooth];
+          const theta = Math.atan2(v.x - u.x, v.z - u.z);
+          return [h.x + Math.cos(theta) * w, 0.012 * tooth, h.z - Math.sin(theta) * w];
+        };
+        f.band(
+          n,
+          [
+            [-k * 4, 0xe22c21, 0],
+            [-k, 0xff2e18, 0.39],
+            [0, d === q.lead ? 0xffdb99 : 0xff8458, 0.89],
+            [k, 0xff421f, 0.39],
+            [k * 4, 0xe43518, 0],
+          ],
+          (u, w) => at(Math.round(u * n), w),
+        );
+        for (const j of [7, 15, 22])
+          f.triangle(at(j, -k * 1.63), at(j, k * 1.63), at(j + 2, 0), high ? 0xffec77 : 0xff663d, 0.94);
+      }
+      if (high) {
+        for (let i = 0; i < 2; i++) {
+          const h = ring[13 + i * 3][0];
+          f.triangle([h.x - 0.147, 0, h.z], [h.x + 0.147, 0, h.z], [h.x, 0.25, h.z], 0xffdb81, 0.938);
+        }
+      }
     }
     return f.mesh();
   }
@@ -132,7 +132,7 @@ FrostFX.barrage = (() => {
   function warning(g, e, a) {
     const alarm = new T.Group();
     if (a.kind === 0 || a.kind === 2) {
-      const o = a.kind === 0 ? sector(a) : ram(a);
+      const o = a.kind === 0 ? paths(a) : ram(a);
       alarm.add(o);
       alarm.userData.advance = () => {
         o.position.set(a.kind === 0 ? e.x : a.fromX, 0.132, a.kind === 0 ? e.z : a.fromZ);
@@ -279,7 +279,7 @@ FrostFX.barrage = (() => {
       o.userData.advance(view);
     }
     if (!g.result) {
-      for (const p of g.siege.flights) use(p, () => shot(p));
+      for (const p of g.siege?.flights || []) use(p, () => shot(p));
       for (const e of g.enemies) if (e.aim) use(e.aim, () => warning(g, e, e.aim));
     }
     for (const [key, old] of saved)
@@ -364,42 +364,20 @@ FrostFX.barrage = (() => {
       if (a.kind === 2) {
         view.sparks(e, 0xe08b47, 38);
         blaze(view, e.x, 0.229, e.z, 2, 2.321);
-      } else {
-        const swipe = new Strokes();
-        for (let j = 0; j < 3; j++) {
-          const r = a.range * (0.676 + 0.148 * j);
-          swipe.band(
-            32,
-            [
-              [-0.171, 0xff2b13, 0],
-              [-0.049, 0xff7737, 0.964],
-              [0, 0xffdfb7, 0.972],
-              [0.083, 0xff1d14, 0],
-            ],
-            (k, w) => polar((k * 2 - 1) * a.arc, r + w, 0.16 + 0.481 * k + 0.111 * j),
-          );
-        }
-        const arc = swipe.mesh();
-        arc.position.set(e.x, 0, e.z);
-        view.timed(arc, 0.259, (u) => {
-          arc.rotation.y = a.angle + (u - 0.5) * 0.286;
-          arc.scale.setScalar(0.84 + 0.197 * Math.sin(pi * u));
-          arc.material.opacity = (1 - u) ** 1.32;
-        });
       }
     } else if (type === "hitGate" || type === "repairGate") {
       const { target: q, n } = p,
         heal = type === "repairGate",
         gone = !q.hp;
-      view.pulse(q, heal ? 0x76ffad : 0xff3e1c, gone ? 2.87 : 1.38);
-      if (!heal) view.sparks(q, 0xff8a29, gone ? 52 : 13);
+      if (!p.claw || gone) view.pulse(q, heal ? 0x76ffad : 0xff3e1c, gone ? 2.87 : 1.38);
+      if (!heal && (!p.claw || gone)) view.sparks(q, 0xff8a29, gone ? 52 : 13);
       if (gone || !view.pc?.numbers)
         view.text.push({
           x: q.x,
           z: q.z,
           t: 0,
           side: 0,
-          s: gone ? W.names[q.id] + "破损" : (heal ? "修复 +" : "闸门 −") + n,
+          s: gone ? (q.drill ? "木闸" : W.names[q.id]) + "破损" : (heal ? "修复 +" : "闸门 −") + n,
           c: heal ? "#a4ffb1" : "#ff926b",
           title: gone,
         });

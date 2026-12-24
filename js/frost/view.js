@@ -305,6 +305,16 @@ const FrostView = (() => {
         Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 33, bottom: -33, far: 93 });
         sun.shadow.camera.updateProjectionMatrix();
       }
+      if (this.game.practice?.sluice) {
+        const gate = this.game.practice.sluice.gate;
+        const fence = (this.monuments = Art.floodgate(gate));
+        fence.position.set(gate.x, 0, gate.z);
+        fence.rotation.y = gate.yaw;
+        fence.userData.plank = (_, i) => fence.userData.slats[i];
+        const advance = fence.userData.advance;
+        fence.userData.advance = () => advance(this.game.time);
+        this.scene.add(fence);
+      }
       if (this.game.siege) {
         this.planSignature = "rampart/" + JSON.stringify(this.game.s.buildings.slice(0, 7));
         this.monuments = Art.defenses(this.game);
@@ -842,21 +852,24 @@ const FrostView = (() => {
       const dragon = boss && !hollow && id === 3;
       const keeper = boss && !hollow && id === 4,
         crab = boss && !hollow && id === FrostBastion.zone;
-      const model = guard
-        ? Art.warrior(guard === "mage" ? 1 : 0, id, [], true)
-        : hollow
-          ? Art.hollow(id, true)
-          : crab
-            ? Art.carapace(2, true)
-            : creature
-              ? Art.creature(id + 1, true)
-              : keeper
-                ? Art.keeper(true)
-                : dragon
-                  ? Art.drake(true)
-                  : boss
-                    ? Art.warrior(2, id, [], true)
-                    : Art.house(plan);
+      const model =
+        guard === "crab"
+          ? Art.carapace(0, true)
+          : guard
+            ? Art.warrior(guard === "mage" ? 1 : 0, id, [], true)
+            : hollow
+              ? Art.hollow(id, true)
+              : crab
+                ? Art.carapace(2, true)
+                : creature
+                  ? Art.creature(id + 1, true)
+                  : keeper
+                    ? Art.keeper(true)
+                    : dragon
+                      ? Art.drake(true)
+                      : boss
+                        ? Art.warrior(2, id, [], true)
+                        : Art.house(plan);
       if (boss)
         model.userData.pose(
           {
@@ -1569,20 +1582,32 @@ const FrostView = (() => {
       const castingLane = g.practice?.mode === 8;
       const range = g.practice?.range;
       const duelist =
-        (range || g.practice?.profile || castingLane || g.practice?.mode === 6 || g.practice?.mode === 7) &&
+        (range ||
+          g.practice?.sluice ||
+          g.practice?.profile ||
+          castingLane ||
+          g.practice?.mode === 6 ||
+          g.practice?.mode === 7) &&
         g.enemies[0];
       // The duel begins in profile. Give both blades headroom and pull
       // back smoothly if an evasion or knockback separates the fighters.
       if (duelist) {
         const dx = Math.abs(duelist.x - g.h.x),
           dz = Math.abs(duelist.z - g.h.z);
-        const height = Math.max(
-          5.62,
-          (g.practice?.profile ? 5.972 : 6.914) / g.s.zoom,
-          castingLane ? 16.86 / aspect : range ? 19.7 / aspect : 0,
-          Math.min(16.7, (dx * 1.571) / aspect + 3.2),
-          Math.min(16.7, dz * 1.057 + 4.8),
-        );
+        const height = g.practice?.sluice
+          ? Math.max(
+              4.49,
+              (g.zone ? 7.81 : 4.79) / g.s.zoom,
+              Math.min(16.7, (dx * 1.453 + (g.zone ? 7.65 : 4.106)) / aspect),
+              Math.min(16.7, dz * 1.205 + 3.641),
+            )
+          : Math.max(
+              5.62,
+              (g.practice?.profile ? 5.972 : 6.914) / g.s.zoom,
+              castingLane ? 16.86 / aspect : range ? 19.7 / aspect : 0,
+              Math.min(16.7, (dx * 1.571) / aspect + 3.2),
+              Math.min(16.7, dz * 1.057 + 4.8),
+            );
         this.duelFrame =
           this.duelFrame == null || dt >= 1 ? height : this.duelFrame + (height - this.duelFrame) * k;
       } else this.duelFrame = null;
@@ -1651,6 +1676,10 @@ const FrostView = (() => {
       if (duelist) {
         tx = g.h.x + Frost.clamp((duelist.x - g.h.x) * 0.5, -0.58 * w, 0.58 * w) - 0.072 * w;
         tz = g.h.z + Frost.clamp((duelist.z - g.h.z) * 0.5, -0.73 * h, 0.73 * h) - 0.354;
+        if (g.practice?.sluice) {
+          tx += g.zone ? 0.215 : 0.341;
+          tz += g.zone ? -0.413 : 0.242;
+        }
       }
       if (castingLane && Math.abs(g.h.x) < 5.83 && Math.abs(g.h.z) < 4.42) {
         tx = -0.884 - 0.087 * w;
@@ -1892,7 +1921,7 @@ const FrostView = (() => {
       const h = this.game.h;
       if (type === "talisman") FrostFX.amulets.event(this, p);
       FrostFX.astral.event(this, type, p);
-      if (this.game.siege) FrostFX.barrage.event(this, type, p);
+      if (this.game.siege || this.game.practice?.sluice) FrostFX.barrage.event(this, type, p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);
       if (this.game.delve) {
         FrostFX.discharge.event(this, type, p);
@@ -2315,7 +2344,7 @@ const FrostView = (() => {
       this.treads.update();
       if (g.practice) FrostRewind.record(this);
       if (sample) return;
-      if (g.siege) FrostFX.barrage.step(this);
+      if (g.siege || g.practice?.sluice) FrostFX.barrage.step(this);
       if (g.wreck) FrostFX.undertow.step(this);
       if (g.delve) FrostFX.phosphor.step(this);
       if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();

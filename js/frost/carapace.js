@@ -934,9 +934,13 @@ Art.carapace = (() => {
         if (q) {
           const mark = q.contacts[d > 0 ? 1 : 0];
           const k = mark ? mix(mark.phase, q.k, ease((mark.age - 0.044) / 0.145)) : q.k;
-          bend(arm, P.pose(k, d), 1 - ease(q.release / 0.224));
+          const f = q.hostile ? FrostBreakwater.grasp(k, d, q) : P.pose(k, d);
+          bend(arm, f, 1 - ease(q.release / 0.224));
           if (mark) catchClaw(arm, mark, arm.tip);
-        } else if (u.bonded && u.aim) bend(arm, P.pose(0, d), ease(1 - u.aim.t / u.aim.max));
+        } else if (u.aim?.clutch || (u.bonded && u.aim)) {
+          const q = u.aim.clutch;
+          bend(arm, q ? FrostBreakwater.grasp(0, d, q) : P.pose(0, d), ease(1 - u.aim.t / u.aim.max));
+        }
       }
     };
   }
@@ -988,8 +992,9 @@ Art.carapace = (() => {
         0.057 * sin(t * 1.751) + 0.062 * run * sin(phase) + 0.201 * m.twist,
         -0.022 * rock - 0.21 * m.side - 0.284 * fall,
       );
-      if (u.claws || (u.bonded && u.aim)) {
-        const f = P.torso(u.claws?.k ?? 0);
+      if (u.claws || u.aim?.clutch || (u.bonded && u.aim)) {
+        const q = u.claws ?? u.aim.clutch;
+        const f = q?.hostile ? FrostBreakwater.hinge(q.k, q) : P.torso(u.claws?.k ?? 0);
         const k = u.claws ? 1 - ease(u.claws.release / 0.224) : ease(1 - u.aim.t / u.aim.max);
         const pos = body.position;
         pos.set(mix(pos.x, f.at[0], k), mix(pos.y, f.at[1], k), mix(pos.z, f.at[2], k));
@@ -1638,7 +1643,7 @@ Art.carapace = (() => {
     const boss = kind === 2,
       snail = kind === 1;
     const fine = boss || studio;
-    const scale = boss ? 1.211 : snail ? 0.659 : P.shore;
+    const scale = snail ? 0.659 : FrostBreakwater.scale({ boss });
     root.scale.setScalar(scale);
     const model = snail ? conch(actor, root, fine) : crab(actor, root, boss, fine);
     const tackPose = tack?.(actor.userData.tack);

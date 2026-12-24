@@ -6118,6 +6118,190 @@ async function render() {
   }
   for (const l of [1, 2, 3]) testWing(l);
 
+  function gateDuel({
+    boss = false,
+    d = boss ? 3.58 : 1.78,
+    x = 0,
+    dist = 1.36,
+    level = 0,
+    turn = 0,
+    hold = boss ? 0.598 : 0.414,
+    player = true,
+    detail = false,
+  } = {}) {
+    const s = Frost.initial(30);
+    s.wins[0] = 1;
+    s.buildings[0].level = 2;
+    const events = [];
+    const W = FrostBastion,
+      D = FrostFencing;
+    const v = {
+      scene,
+      units: new Map(),
+      fx: [],
+      barrage: new Map(),
+      camera: new T.PerspectiveCamera(39, 16 / 9, 0.041, 50),
+      quality: "fine",
+      impactId: 0,
+      text: [],
+      feedback: 1,
+      t: 0,
+      freeAt: 0,
+      hold: 0,
+      timed(o, life, tick) {
+        this.fx.push({ o, start: this.t, life, tick });
+        scene.add(o);
+      },
+      sparks() {},
+      pulse() {},
+    };
+    const g = (v.game = new Frost.World(
+      s,
+      (k, p) => {
+        if (!v.hero) return;
+        if (["clawGate", "deflect", "hitGate", "checkGate", "contact"].includes(k))
+          events.push({ k, p, t: g.time });
+        FrostFX.barrage.event(v, k, p);
+        FrostFX.contact.event(v, k, p);
+      },
+      () => 0.887,
+    ));
+    ensure(g.enter(5), "gate entry");
+    g.intro = 0;
+    const e = g.enemies[0],
+      gate = g.siege.gates[1],
+      h = g.h;
+    g.enemies = [e];
+    g.siege.gates.forEach((t) => (t.clock = 300));
+    Object.assign(e, {
+      kind: boss ? 2 : 0,
+      turn,
+      angle: 0,
+      x: 0,
+      z: gate.z - d,
+      lane: 1,
+      hp: 5000,
+      max: 5000,
+    });
+    Object.assign(h, { x: player ? x : 5, z: e.z + dist, angle: Math.PI });
+    const rig = Art.carapace(e.kind, detail);
+    v.units.set(e, rig);
+    const hero = (v.hero = Art.warrior(-1, -1, s.equip, false));
+    hero.visible = player;
+    const wall = (v.monuments = Art.defenses(g));
+    scene.add(hero, rig, wall);
+    W.wind(g, e, 0, gate);
+    const q = e.aim.clutch;
+    const guard = () => {
+      D.guard(g, { x: h.x, z: -5 }, "Shift");
+      if (level === 2) FrostBrace.adjust(g, true);
+      h.angle = Math.PI;
+    };
+    if (level === 1 || level === 2) guard();
+    let used = false;
+    function pose(dt) {
+      v.t += dt;
+      if (level === 3 && !used && g.time >= hold) {
+        guard();
+        used = true;
+      }
+      if (dt > 0) g.step(dt);
+      hero.userData.pose(D.pose(g), v.t, g);
+      wall.userData.advance(v.t, h, v.camera.position);
+      rig.userData.pose(e, v.t, g);
+      FrostFX.barrage.step(v);
+      scene.updateMatrixWorld(true);
+      for (const { start, o, life, tick } of v.fx) {
+        o.visible = v.t - start < life;
+        if (o.visible) tick((v.t - start) / life);
+      }
+    }
+    function close() {
+      for (const m of [hero, rig, wall, ...v.fx.map((f) => f.o), ...v.barrage.values()]) {
+        scene.remove(m);
+        Art.release(m);
+      }
+    }
+    pose(0);
+    return { v, g, q, h, e, gate, rig, wall, events, pose, close };
+  }
+  function checkSeaWall() {
+    const rows = [];
+    const axis = new T.Vector3(0, 1, 0);
+    for (const [boss, player, turn, dist, level, x] of [
+      [false, false, 0, 1.29, 0, 0],
+      [true, false, 1, 3, 0, 0],
+      [false, true, 0, 1.29, 1, 0],
+      [false, true, 0, 1.29, 2, 0],
+      [true, true, 1, 3, 2, 0.149],
+      [true, true, 0, 2.69, 3, 0],
+    ]) {
+      const { g, e, q, gate, rig, pose, close } = gateDuel({ boss, player, turn, dist, level, x });
+      let measured = 0,
+        anchored = 0,
+        error = 0,
+        gap = 0,
+        material = [],
+        swing = 0;
+      for (let i = 0; i < 115; i++) {
+        pose(1 / 90);
+        if (!e.claws || e.claws.release > 0) continue;
+        const arms = rig.userData.pincers;
+        for (const [j, arm] of arms.entries()) {
+          const mark = q.contacts[j];
+          if (!mark) {
+            const pts = FrostBreakwater.tips(q.k, arm.d, q);
+            pts.forEach((p, n) => {
+              const point = new T.Vector3(p.x, p.y, p.z)
+                .applyAxisAngle(axis, e.angle)
+                .add(new T.Vector3(e.x, 0, e.z));
+              const r = arm.tip(n);
+              error = Math.max(error, r.distanceTo(point));
+              measured++;
+            });
+          } else if (mark.age <= 0.0334) {
+            const pin = Art.carapace.pin(mark);
+            const key = mark.gate?.material || (mark.held ? "shield" : "body");
+            ensure(pin, "missing contact on " + key);
+            const pad = pin.joint.localToWorld(pin.at.clone());
+            const distance = arm.tip(mark.part).distanceTo(pad);
+            gap = Math.max(gap, distance);
+            anchored++;
+            if (!mark.age) {
+              material.push(key);
+            }
+          }
+        }
+        for (let i = 0; i < 9; i++)
+          swing = Math.max(swing, Math.abs(FrostBreakwater.plankPose(gate, i, g.time).depth));
+      }
+      ensure(measured > 200 && error < 1e-5, "active hand and serrations diverged");
+      ensure(anchored > 0 && gap < 1e-5, "grip didn't follow the impacted panel");
+      ensure(
+        !player || material.includes(level === 2 && !boss ? "body" : "shield"),
+        "recoil did not follow the appropriate surface",
+      );
+      const lost = gate.max - gate.hp;
+      if (lost) ensure(swing > 0.04 && swing < 0.165, "frozen or displaced gate");
+      else ensure(!swing, "unstruck gate moved");
+      rows.push({
+        boss,
+        player,
+        level,
+        measured,
+        anchored,
+        error,
+        gap,
+        swing,
+        material,
+        loss: g.tally.taken,
+        gate: lost,
+      });
+      close();
+    }
+    totals.shutters = rows;
+  }
+  checkSeaWall();
   function petExercise(id) {
     const s = Frost.initial(81);
     s.quarry.active = id;

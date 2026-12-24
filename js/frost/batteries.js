@@ -455,6 +455,86 @@ Object.assign(
         z = dz - u * uz;
       return x * x + z * z < 2.756 && (eye.y - 0.56) * u < 2.394;
     }
+    // The bands, plank fronts and top caps are also the collision
+    // primitives. Inlay and countersunk pins carry no extra reach.
+    function floodgate(gate) {
+      const B = FrostBreakwater;
+      const group = new T.Group();
+      group.name = W.names[gate.id] + "·海橡拦潮栅";
+      const slats = B.planks.map(({ x, i, h, bars, faces }) => {
+        const f = new Form(),
+          side = Math.sign(i - 4),
+          pier = Math.abs(i - 4) === 4;
+        const paint = pier
+          ? tar
+          : tile(0, [0x915b3b, 0xb57949, 0xa6653b, 0x845336, 0xaa6b3c][Math.abs(i - 4)]);
+        const hue = trim[gate.kind];
+        for (const [lo, hi, depth, w, z, skin] of faces) {
+          f.box(skin === "wood" ? paint : iron, 0, (lo + hi) / 2, z, w * 2, hi - lo, depth);
+        }
+        // A vertical check and a knot follow the grain of each stave.
+        for (const d of sides) {
+          const lift = 0.451 + 0.068 * Math.cos(28.1 * i + d);
+          const outer = d * 0.116;
+          f.box(tar, outer, h / 2, -0.082, 0.021, h - 0.081, 0.012);
+          f.beam(tar, [d * 0.081, lift, -0.081], [d * 0.063, lift + 0.157, -0.082], 0.006, 0.005);
+          f.beam(tar, [d * 0.063, lift + 0.157, -0.082], [d * 0.07, lift + 0.222, -0.081], 0.005, 0.004);
+          for (const y of bars) {
+            for (const s of sides) f.box(bronze, 0, y + s * 0.052, -0.118, 0.302, 0.014, 0.012);
+            f.rod(brass, d * 0.096, y, -0.122, 0.042, 0.027, 0.042, pi / 2);
+          }
+          f.box(bronze, d * 0.126, h - 0.037, -0.122, 0.024, 0.1, 0.009);
+          f.rod(bronze, d * 0.096, 0.083, -0.092, 0.032, 0.017, 0.032, pi / 2);
+        }
+        f.box(hue, 0, h - 0.038, -0.121, 0.201, 0.078, 0.008);
+        f.box(gilt, 0, h - 0.029, -0.127, 0.045, 0.045, 0.01, 0, 0, pi / 4);
+        f.box(brass, 0, h + 0.018, 0, 0.304, 0.016, 0.212);
+        const y = (bars[0] + bars[1]) * 0.5;
+        if (pier) {
+          f.box(iron, side * 0.057, y, -0.087, 0.086, 0.903, 0.036);
+          for (let n = 0; n < 5; n++)
+            f.rod(brass, side * 0.057, y + 0.171 * (n - 2), -0.116, 0.052, 0.031, 0.052, pi / 2);
+        } else if (!side) {
+          // Raised lozenge showing the colour of this battery.
+          f.box(bronze, 0, y, -0.086, 0.193, 0.193, 0.019, 0, 0, pi / 4);
+          f.box(hue, 0, y, -0.099, 0.153, 0.153, 0.011, 0, 0, pi / 4);
+          f.rod(gilt, 0, y, -0.113, 0.129, 0.027, 0.129, pi / 2);
+          f.rod(blue, 0, y, -0.131, 0.097, 0.019, 0.097, pi / 2);
+          f.box(gilt, 0, y, -0.144, 0.046, 0.046, 0.01, 0, 0, pi / 4);
+        } else {
+          const high = y + 0.197 * (Math.abs(i - 4) % 2 ? 1 : -1);
+          f.beam(bronze, [-0.134, high, -0.087], [0.134, 2 * y - high, -0.087], 0.043, 0.025);
+          f.beam(brass, [-0.13, high, -0.1], [0.13, 2 * y - high, -0.1], 0.019, 0.005);
+        }
+        const slat = f.bake();
+        slat.name = "闸板 " + (i + 1);
+        slat.position.x = x;
+        group.add(slat);
+        return slat;
+      });
+      group.userData.slats = slats;
+      group.userData.advance = (time) => {
+        const broken = !gate.hp;
+        for (const [i, slat] of slats.entries()) {
+          const { depth, lean, twist } = B.plankPose(gate, i, time);
+          const t = broken
+            ? Math.max(0, Math.min(1, (time - (gate.fell ?? time - 1) - 0.017 * Math.abs(i - 4)) / 0.44))
+            : 0;
+          const k = t * t * (2 - t);
+          slat.position.set(
+            B.planks[i].x + k * (i - 4) * 0.1,
+            -k * 0.148,
+            depth + k * (0.19 + 0.176 * Math.sin(i * 19)),
+          );
+          slat.rotation.set(
+            lean + k * (1.41 + 0.15 * Math.cos(i * 25)),
+            twist + k * 0.18 * Math.sin(i * 17),
+            0.37 * k * Math.sin(i * 29),
+          );
+        }
+      };
+      return group;
+    }
     function defenses(g) {
       const group = new T.Group(),
         sites = [];
@@ -495,29 +575,47 @@ Object.assign(
           shade = Art.shadow(4.741, 3.993, 0.927);
         shade.position.y = 0.074;
         site.position.set(x, 0, z + W.setback);
-        site.add(live, ruin, shade);
+        const shutter = floodgate(gate);
+        shutter.position.z = -W.setback;
+        site.add(live, ruin, shade, shutter);
         group.add(site);
-        sites.push({ gate, live, ruin, model, fade: cutaway(live), amount: 0, updated: null });
+        sites.push({
+          gate,
+          live,
+          ruin,
+          model,
+          shutter,
+          fadeFence: cutaway(shutter),
+          fade: cutaway(live),
+          amount: 0,
+          updated: null,
+        });
       }
+      group.userData.plank = (gate, i) => sites[gate.id]?.shutter.userData.slats[i];
       group.userData.muzzle = (gate, point) => sites[gate.id].model.userData.muzzle(gate.angle, point);
       group.userData.advance = (t, h, eye = null) => {
         for (const site of sites) {
           const { gate, live, ruin, model } = site;
           ruin.visible = gate.hp <= 0;
           live.visible = !ruin.visible;
-          if (!live.visible) continue;
+          site.shutter.userData.advance(g.time);
+          if (!live.visible) {
+            site.fadeFence(0);
+            continue;
+          }
           model.userData.advance(t, gate);
           const near = obscures(h, gate, eye) || g.enemies.some((p) => p.hp > 0 && obscures(p, gate, eye));
           const target = near ? 0.817 : 0,
             dt = t - (site.updated ?? t - 0.09);
           site.amount += (target - site.amount) * Math.min(1, 17 * Math.max(0, dt));
           site.fade(site.amount);
+          site.fadeFence(site.amount * (eye?.z < gate.z ? 0.034 : 0.274));
           site.updated = t;
         }
       };
       group.userData.advance(0, g.h);
       return group;
     }
-    return { battery, defenses };
+    return { battery, defenses, floodgate };
   })(),
 );

@@ -4,6 +4,7 @@
 // flight and point of impact shared by the effects and the simulation.
 const FrostBastion = (() => {
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
+  const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const zone = 5,
     cap = 999999999;
   const names = ["西闸", "中闸", "东闸"];
@@ -240,14 +241,18 @@ const FrostBastion = (() => {
     g.emit("rallyGate", s.gates);
     return true;
   }
-  function breach(g, target, n) {
+  function breach(g, target, n, claw = null) {
     if (!target.hp || g.result) return;
     const old = target.hp;
-    target.hp = Math.max(0, target.hp - Math.round(n * level(g).force));
+    const lesson = g.practice?.sluice;
+    target.hp = Math.max(0, target.hp - Math.round(n * (lesson ? 1 : level(g).force)));
     target.flash = 0.3;
-    if (!target.hp) g.siege.broken++;
-    g.emit("hitGate", { target, n: old - target.hp });
-    if (g.siege.broken >= 2) g.finish(false);
+    if (!target.hp) {
+      if (g.siege) g.siege.broken++;
+      target.fell = g.time;
+    }
+    g.emit("hitGate", { target, n: old - target.hp, claw });
+    if (g.siege?.broken >= 2) g.finish(false);
   }
   function settle(g) {
     const s = g.siege,
@@ -451,10 +456,11 @@ const FrostBastion = (() => {
     const dist = gap(e, dest),
       move = kind === 2 ? Math.min(8.16, Math.max(0, dist - 1.963)) : 0;
     e.angle = bearing(e, dest);
+    const alarm = time - (kind === 0 ? breakers().duration(boss) * 0.535 : 0);
     e.aim = {
       kind,
-      max: time,
-      t: time,
+      max: alarm,
+      t: alarm,
       angle: e.angle,
       x: dest.x,
       z: dest.z,
@@ -463,8 +469,8 @@ const FrostBastion = (() => {
       fromZ: e.z,
       move,
       range: boss ? 4.03 : 2.1,
-      arc: boss ? 1.43 : 1.15,
     };
+    if (kind === 0) e.aim.clutch = breakers().plan(e, e.aim);
     g.emit("windGate", e);
   }
   function sweep(g, e, a) {
@@ -488,31 +494,34 @@ const FrostBastion = (() => {
         launch(g, 4, e, { x: g.h.x, z: g.h.z, id: -1 }, 0);
       } else launch(g, 4, e, t || { x: a.x, z: a.z, id: -1 }, 17);
     } else {
-      const rush = a.kind === 2;
-      const hit = rush
-        ? sweep(g, e, a)
-        : gap(e, g.h) < a.range && Math.cos(bearing(e, g.h) - a.angle) > Math.cos(a.arc);
       g.emit("smashGate", { unit: e, aim: a });
-      const saved =
-        hit && intercept(g, e, rush ? { x: a.fromX, z: a.fromZ } : e, boss ? (rush ? 25 : 17) : 9, "claw");
-      if (t && gap(e, t) < a.range + 0.16 && !saved) breach(g, t, boss ? (rush ? 33 : 27) : 19);
+      if (!a.kind) {
+        e.claws = a.clutch;
+        e.claws.from = { x: e.x, z: e.z };
+        return;
+      }
+      const saved = sweep(g, e, a) && intercept(g, e, { x: a.fromX, z: a.fromZ }, 25, "claw");
+      if (t && gap(e, t) < a.range + 0.16 && !saved) breach(g, t, 33);
     }
   }
   function cancel(g, e) {
-    if (!e.aim) return;
+    if (!e.aim && !breakers().interrupted(e)) return;
     e.aim = null;
     e.cool = e.kind === 2 ? 1.76 : 0.851;
-    charge(g.siege, 5);
-    g.siege.stops++;
+    if (g.siege) {
+      charge(g.siege, 5);
+      g.siege.stops++;
+    } else if (g.practice?.sluice) g.practice.sluice.broken++;
     g.emit("checkGate", e);
   }
   function contact(g, e, hit) {
     if (hit.lethal) {
-      charge(g.siege, 7);
-      e.aim = null;
+      if (g.siege) charge(g.siege, 7);
+      e.aim = e.claws = null;
       return;
     }
     if (hit.broken) cancel(g, e);
+    if (!g.siege) return;
     // Charge attacks draw attention without erasing a swing already in
     // motion. A perfect riposte can even turn the ship carrier away.
     if (hit.source === "riposte" || (e.kind !== 2 && ["art", "salvo", "collapse"].includes(hit.source))) {
@@ -520,28 +529,43 @@ const FrostBastion = (() => {
       g.emit("lureGate", e);
     }
   }
-  function step(g, e, dt) {
+  function step(g, e, dt, prior = null) {
+    const pass = g.practice?.sluice?.passes.at(-1);
+    if (pass?.before && g.time - pass.before.at < 0.461 && !g.h.dash) {
+      if (!g.move.x && !g.move.z) pass.travel = Math.max(pass.travel, gap(g.h, pass.before));
+      else pass.before = null;
+    }
     e.slow = Math.max(0, e.slow - dt);
     e.lured = Math.max(0, e.lured - dt);
     const boss = e.kind === 2;
     if (e.stun > 0) {
       if (!boss) cancel(g, e);
+      if (e.claws?.stopped) breakers().step(g, e, dt, prior, breach);
       return;
     }
     if (g.intro > 0) return;
+    if (e.claws) {
+      breakers().step(g, e, dt, prior, breach);
+      if (e.claws || g.result || e.hp <= 0) return;
+    }
     const a = e.aim;
     if (a) {
-      a.t = Math.max(0, a.t - dt);
+      const elapsed = dt - a.t;
+      a.t = Math.max(0, -elapsed);
       if (a.kind === 2 && a.t < 0.258) {
         const progress = 1 - (a.t / 0.258) ** 2;
         e.x = a.fromX + Math.sin(a.angle) * a.move * progress;
         e.z = a.fromZ + Math.cos(a.angle) * a.move * progress;
       }
-      if (a.t <= 0) resolve(g, e, a);
+      if (a.t <= 0) {
+        resolve(g, e, a);
+        if (!a.kind) breakers().step(g, e, elapsed, prior, breach, dt);
+      }
       return;
     }
     if (e.swing > 0.102) return;
     e.cool -= dt;
+    if (g.practice?.sluice) return breakers().teach(g, e, dt, wind);
     const gates = g.siege.gates;
     let t = gates[e.lane];
     if (!t.hp) {
@@ -578,6 +602,7 @@ const FrostBastion = (() => {
   }
   return {
     zone,
+    breakers,
     lanes,
     names,
     units,

@@ -28,7 +28,7 @@ FrostFX.contact = (() => {
   const measured = (point) => surfaces.get(point);
   function burst(view, p) {
     const joint =
-      p.caught || p.shieldFace
+      p.caught || p.shieldFace || p.plank
         ? p.point
         : p.bump
           ? FrostFX.surface.fixture(view, p)
@@ -61,7 +61,8 @@ FrostFX.contact = (() => {
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
     const returned = p.source === "riposte";
-    const clamp = p.pincer || p.fang;
+    const claw = p.pincer ?? p.caught?.pincer ?? p.incoming?.pincer ?? p.plank;
+    const clamp = claw || p.fang;
     const multiplier = clamp
       ? hard
         ? 0.352
@@ -106,8 +107,21 @@ FrostFX.contact = (() => {
       z = joint?.z ?? p.z - c * distance;
     const bite = p.fang ?? p.caught?.bite ?? p.incoming?.bite;
     if (!fade) FrostCadence.contact(view, p);
-    if (bite && view.feedback && (view.t >= view.freeAt || view.hold > 0)) {
-      const stop = p.caught ? 0.026 : 0.019;
+    if (
+      (bite || claw) &&
+      (!p.plank || p.force > 0.59) &&
+      view.feedback &&
+      (view.t >= view.freeAt || view.hold > 0)
+    ) {
+      const stop = claw
+        ? p.boss || p.caught?.boss
+          ? 0.046
+          : p.caught
+            ? 0.031
+            : 0.016
+        : p.caught
+          ? 0.026
+          : 0.019;
       view.hold = Math.max(view.hold, stop * (view.feedback === 2 ? 1.28 : 1));
       view.freeAt = view.t + 0.138;
     }
@@ -287,12 +301,12 @@ FrostFX.contact = (() => {
     star.position.set(x, lift, z);
     star.material.depthTest = !!(ally || clamp);
     star.renderOrder = 6;
-    const seat = p.pincer ? Art.carapace.pin(p.pincer) : bite && Art.creature.pin(bite);
-    view.timed(star, bite || p.pincer ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
+    const seat = claw ? Art.carapace.pin(claw) : bite && Art.creature.pin(bite);
+    view.timed(star, bite || claw ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
       if (seat) seat.joint.localToWorld(star.position.copy(seat.at));
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(
-        (p.fang?.leg || p.pincer
+        (p.fang?.leg || claw
           ? 0.226
           : ally
             ? 0.284
@@ -428,6 +442,30 @@ FrostFX.contact = (() => {
   }
   function event(view, type, p) {
     if (type === "targetDrift") return rule(view, p);
+    if (type === "clawGate") {
+      const { unit, gate, mark } = p;
+      const { index, material, nx, ny, nz, local } = mark.gate;
+      const joint = view.monuments?.userData.plank?.(gate, index);
+      if (joint) Art.carapace.seat(mark, { joint, local: new T.Vector3().copy(local) });
+      const garment = "第 " + (index + 1) + " 块" + (material === "wood" ? "橡木闸板" : "护门铁箍");
+      const point = { ...mark.landing, nx, ny, nz, garment, material };
+      const distance = Math.hypot(gate.x - view.game.h.x, gate.z - view.game.h.z);
+      burst(view, {
+        plank: mark,
+        source: "gateClaw",
+        point,
+        angle: Math.atan2(nx, nz),
+        force: mark.load * (distance < 4 ? 0.986 : 0.413),
+        n: 35 + index,
+        star: -1,
+        bump: true,
+        heavy: unit.kind === 2,
+        boss: unit.kind === 2,
+        material,
+        yaw: mark.d,
+      });
+      return;
+    }
     if (type === "deflect" && p.block) {
       const point = FrostFX.surface.parry(view, p);
       if (!point) return;

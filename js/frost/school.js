@@ -91,7 +91,14 @@ const FrostSchool = (() => {
     if (!bow && ranged && u.mode === 6) u.mode = 2;
     const zonesBar = zones
       .slice(0, 3)
-      .map((area, i) => btn("practiceZone:" + i, area.name, i === z ? "active" : "", !!i && !s.wins[i - 1]))
+      .map((area, i) =>
+        btn(
+          "practiceZone:" + i,
+          u.mode === 9 ? ["平架迎钳", "高架拦钳", "正面架反"][i] : area.name,
+          i === z ? "active" : "",
+          !!i && !s.wins[i - 1],
+        ),
+      )
       .join("");
     const scenarios = D.drills
       .map(([label, text], i) => {
@@ -133,6 +140,13 @@ const FrostSchool = (() => {
             "命中缺口，物理伤害再加 " +
             FrostArmor.bonus(id, g.attributes.m.expose) +
             "%。";
+    } else if (u.mode === 9) {
+      heading = FrostBastion.units[z ? 2 : 0] + " · 三击";
+      hint = [
+        "持盾正面迎击。高举会露出胫甲。门后没有火力支援，需独自守住三击。",
+        "持盾并上滚保护头肩。另一只螯仍能击打门板，注意调整站位。",
+        "看准前螯离开肩侧的一刻点按架挡。架反能让两只螯一起停下。",
+      ][z];
     } else if (u.mode === 8) {
       heading = FrostImpact.zones[z][1];
       hint = "面向法师。先练架反，再疾步让飞弹击中身后守卫。第三发高抛不会追踪。";
@@ -172,7 +186,7 @@ const FrostSchool = (() => {
     title(
       "霜港演武场",
       `<section class="academy">
-     <div class="yard-grid"><div class="drill-boss">${portrait(z, u.mode === 4, opponent)}
+     <div class="yard-grid"><div class="drill-boss">${u.mode === 9 ? portrait(FrostBastion.zone, false, z ? "" : "crab") : portrait(z, u.mode === 4, opponent)}
        <div><b>${heading}</b><small>${hint}</small></div></div>
        <div class="yard-menu"><div>${zonesBar}</div>
           <section>${scenarios}</section>
@@ -613,6 +627,76 @@ const FrostSchool = (() => {
       pairs.push([i + 1 + "　" + name, label]);
     });
   }
+  function shutterCue(g, el, guard) {
+    const e = g.enemies[0],
+      s = g.practice.sluice;
+    const a = e?.aim,
+      q = e?.claws,
+      read = s.hero || s.plank;
+    const ended = g.practice.finished != null;
+    let hint = [guard + " 平架护闸", guard + " 架盾 · 上滚护头", "等前螯出手再按 " + guard][g.zone];
+    let beat = "watch",
+      k = 0;
+    if (ended) {
+      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · Z 重练";
+      k = 1;
+      beat = s.gate.hp ? "return" : "watch";
+    } else if ((q || a) && !read) {
+      k = q ? 1 : 1 - a.t / a.max;
+      const high = (q || a.clutch).high;
+      if (q || a.t < (g.zone === 2 ? 0.014 : 0.074)) {
+        beat = "bind";
+        hint = g.zone === 2 ? guard + " 现在架反" : high ? "高架接右螯" : "平架接左螯";
+      } else if (g.art.brace.raised) {
+        const tall = FrostBrace.elevation(g.art.brace) > 0.6;
+        hint = tall !== high ? (high ? "上滚抬盾" : "下滚放平") : high ? "高架迎击" : "平架迎击";
+      }
+    } else if (read) {
+      k = 1;
+      beat = read.mark?.held ? "return" : "watch";
+      hint =
+        (s.hero?.status || "避开") +
+        " · " +
+        (s.plank ? "门损 " + s.plank.loss : q && !q.stopped && q.k < 0.921 ? "留意另一螯" : "本轮无损");
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = hint;
+    el.querySelector("i").style.transform = "scaleX(" + k + ")";
+    speed(g, el);
+  }
+  function shutterScore(g, drill, rows) {
+    const s = g.practice.sluice,
+      h = s.hero,
+      w = s.plank;
+    drill.querySelector("b").textContent = "木闸 " + s.gate.hp + " / " + s.gate.max;
+    const active = s.rounds > 0;
+    const place = h ? (h.which < 0 ? "左螯" : "右螯") + " " + h.height.toFixed(2) + " 米" : "—";
+    const how = w ? w.index + 1 + " · " + w.status : "—";
+    const loss = s.passes
+      .map((t, i) =>
+        t.loss
+          ? "−" + t.loss
+          : i === s.rounds - 1 && (g.enemies[0]?.aim || (g.enemies[0]?.claws && !g.enemies[0].claws.stopped))
+            ? "…"
+            : "守住",
+      )
+      .join(" / ");
+    const shift = active ? Math.round(100 * s.passes.at(-1).travel) + " 厘米" : "—";
+    rows.splice(
+      0,
+      rows.length,
+      ["断桩钳", s.rounds + " / 3"],
+      ["上一击", h ? h.status + (h.loss ? " −" + h.loss : " · 无伤") : active && w ? "避开" : "待命"],
+      ["触点", place],
+      ["受力位移", shift],
+      ["门板", how],
+      ["各轮门损", loss || "—"],
+      ["接招 / 架反", s.blocked + " / " + s.stops],
+    );
+    drill.dataset.passes = s.rounds;
+    drill.dataset.held = s.blocked;
+    drill.dataset.gate = s.gate.hp;
+  }
   function speed(g, el) {
     const toggle = el.querySelector("button");
     toggle.textContent = g.practice.slow ? "慢练 · 切至实速" : "实速 · 切至慢练";
@@ -678,7 +762,9 @@ const FrostSchool = (() => {
     const wolf = g.practice?.mode === 4 && g.zone === 0;
     const wave = g.practice?.mode === 4 && g.zone === 1;
     const feather = g.practice?.mode === 4 && g.zone === 2;
-    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf && !wave && !feather;
+    const sluice = g.practice?.sluice;
+    tutor.hidden = !sluice && !lesson && !shield && !lane && !giant && !relay && !wolf && !wave && !feather;
+    if (sluice) shutterCue(g, tutor, guardKey);
     if (feather) featherLesson(g, tutor, guardKey);
     if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
     if (wolf) wolfLesson(g, tutor, guardKey);
@@ -866,6 +952,12 @@ const FrostSchool = (() => {
     if (wolf) wolfScore(g, drill, pairs);
     if (feather) featherScore(g, drill, pairs);
     if (wave) waveScore(g, drill, pairs);
+    if (sluice) shutterScore(g, drill, pairs);
+    else {
+      delete drill.dataset.passes;
+      delete drill.dataset.held;
+      delete drill.dataset.gate;
+    }
     if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");
     // Two drills may share a yard and row count, and a first successful

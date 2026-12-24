@@ -17,6 +17,7 @@ const FrostRewind = (() => {
   function recordables(view, tape) {
     const all = tape.tracks.flatMap((t) => fittings(t.actor));
     if (view.companion?.guard) all.push(view.companion.guard);
+    if (view.game.practice?.sluice && view.monuments) all.push(view.monuments);
     if (view.freight) all.push(view.freight);
     for (let j = view.fx.length - 1; j >= 0; j--) all.push(view.fx[j].o);
     all.push(...view.items.values());
@@ -354,6 +355,28 @@ const FrostRewind = (() => {
       );
     }
     if (hit.wave) return "足底震波 · " + FrostTraction.label(hit.wave.material);
+    const crusher = hit.caught?.pincer ?? hit.incoming?.pincer ?? hit.plank;
+    if (crusher) {
+      const a = hit.caught;
+      const name = crusher.d < 0 ? "左螯" : "右螯";
+      const face = a?.stop?.rim ? "盾缘" : "盾面";
+      const action = a?.strong
+        ? face + "架反"
+        : a
+          ? face + (a.exhausted ? "力竭" : "拦下")
+          : hit.throughGuard
+            ? "漏防"
+            : "断桩钳";
+      return (
+        action +
+        " · " +
+        name +
+        (crusher.part % 2 ? "上钳" : "下钳") +
+        " " +
+        crusher.landing.y.toFixed(2) +
+        " 米"
+      );
+    }
     if (hit.incoming?.bite) return hit.throughGuard ? "扑咬漏防" : "扑咬";
     if (hit.throughGuard) {
       const g = view.game,

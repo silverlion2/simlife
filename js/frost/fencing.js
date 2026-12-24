@@ -279,8 +279,10 @@ const FrostFencing = (() => {
       (1 - 0.325 * side * side);
     const shield = g.s.equip[9].imprint?.skin || 0;
     const bite = source === "claw" ? origin.striking?.bite : undefined;
+    const pincer = source === "claw" ? origin.striking?.pincer : undefined;
     return {
       bite,
+      pincer,
       plume: missile ? origin.plume : undefined,
       id,
       angle: relative,
@@ -290,7 +292,7 @@ const FrostFencing = (() => {
       missile,
       boss,
       strong,
-      load: load * (bite?.load ?? 1),
+      load: load * (bite?.load ?? pincer?.load ?? 1),
       shield,
       space,
       x: attacker.x,
@@ -661,6 +663,7 @@ const FrostFencing = (() => {
       if (e?.hunt) return e.hunt.time < 0.12 ? 0.154 : 0.508;
     }
     if (g.practice?.mode === 8) return missiles.slow(g);
+    if (g.practice?.sluice) return shore().clock(g);
     if (g.practice?.slow && g.practice.mode === 3) {
       const e = g.enemies[0];
       if (e?.wind?.lord) {
@@ -678,6 +681,7 @@ const FrostFencing = (() => {
     if (g.art.cut?.crossing?.met && e.turned) return 0.27;
     return e.turned && e.opening > 0 ? 0.56 : 1;
   }
+  const shore = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const drills = [
     ["单体试刃", "绕到固定守卫侧面连续攻击，打落肩甲后从同侧追击。Tab 查看耐久。"],
     ["群体试刃", "三名固定目标。试试天陨、霜旋、雷链连击，观察热裂和导电次数。"],
@@ -688,6 +692,7 @@ const FrostFencing = (() => {
     ["兵刃交锋", "看准时机用普攻截住来招，再趁敌人失衡追斩。可切换慢练与实速。"],
     ["破盾绕袭", "从正面击碎护盾，或疾步绕到侧后。法术可以越过盾面。"],
     ["引火对练", "架反第一发，疾步引第二发误伤后排。高抛时离开红圈。"],
+    ["守闸对练", "三次断桩钳。用盾接住一侧，或架反迫使双螯收回，保住身后的木闸。"],
   ];
   // A change of target is a fresh pass, just like a reset. The type
   // and lock travel with this yard session and never enter a save.
@@ -738,10 +743,14 @@ const FrostFencing = (() => {
     const lock = carry && g.lock === g.enemies[0],
       sight = carry && g.sight === g.enemies[0];
     const keepSlow =
-      (mode === 3 || (mode === 4 && zone <= 2)) && restart && g.practice?.mode === mode && !!g.practice.slow;
+      (mode === 3 || mode === 9 || (mode === 4 && zone <= 2)) &&
+      restart &&
+      g.practice?.mode === mode &&
+      !!g.practice.slow;
     g.home();
     g.zone = zone;
     g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 || keepSlow };
+    if (mode === 9) g.practice.slow = !restart || keepSlow;
     g.wave = mode === 3 ? 2 : 0;
     g.spawn();
     g.intro = 0.67;
@@ -759,7 +768,7 @@ const FrostFencing = (() => {
     if (mode === 6) Object.assign(g.h, { x: -0.746, z: 0.149, angle: Math.atan2(1.492, -0.298) });
     if (mode === 5) g.practice.freight = crates.load();
     if (mode === 5) Object.assign(g.h, { x: 1.504, z: 1.891, angle: Math.atan2(-1.3, -1.808) });
-    g.recall();
+    if (mode !== 9) g.recall();
     const layout = mixed
       ? relay.posts
       : [
@@ -785,6 +794,7 @@ const FrostFencing = (() => {
             [1, -5.201, 0],
             [0, 3.366, 0],
           ],
+          [[zone ? 2 : 0, 0, 0]],
         ][mode];
     g.enemies = layout.map(([kind, x, z], i) => {
       const e = g.enemies[i];
@@ -814,6 +824,10 @@ const FrostFencing = (() => {
     if (mode === 8) {
       g.sight = g.enemies[0];
       Object.assign(g.enemies[0], { cool: 0.579, squad: formation.create(0) });
+    }
+    if (mode === 9) {
+      shore().rig(g, g.enemies[0]);
+      g.recall();
     }
     if (bank && weapon(g.s) === B.bow) reflect.drill(g);
     g.ration = g.s.civic.packed;

@@ -76,7 +76,7 @@ const FrostDefense = (() => {
         </section>
       </div>
       <div class="wall-waves">${forces}</div>
-      <p>守住至少两闸，坚持三波。破防打断冲撞，迎着炮火按 <kbd data-keycap="6">Shift</kbd> 精准格挡。号令充满后按 <kbd>F4</kbd> 修补并加速。</p>
+      <p>守住两闸，坚持三波。按 <kbd data-keycap="6">Shift</kbd> 架反双螯或截弹，破防可打断冲撞。号令满后按 <kbd>F4</kbd> 修补并加速。</p>
       <footer><span class="${locked ? "warning" : ""}">${locked || `守城奖励　魂核 +${r}　铜螺 +${r + (wins ? 0 : 2)}　·　三闸全守再得 1 枚`}</span>
         ${btn("atlas", "航海图")}${btn("wallGo", "开战　›", "primary", !!locked)}
       </footer>

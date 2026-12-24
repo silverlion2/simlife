@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--breakwater") ||
     process.argv.includes("--pincers") ||
     process.argv.includes("--fang") ||
     process.argv.includes("--mortar") ||
@@ -65,7 +66,7 @@ async function play() {
     s.wins = [1, 1, 0];
     s.stock[3] = 1;
   }
-  if (process.argv.includes("--plume")) s.wins = [1, 1, 0];
+  if (process.argv.includes("--plume") || process.argv.includes("--breakwater")) s.wins = [1, 1, 0];
   if (process.argv.includes("--quake")) s.wins = [1, 0, 0];
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
@@ -236,6 +237,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--breakwater"))
+      return await require("./breakwater").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pincers"))
       return await require("./pincers").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--fang"))
