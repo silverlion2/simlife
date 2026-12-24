@@ -6288,6 +6288,38 @@ async function render() {
   }
   testBondedFlight();
 
+  function testSightlines() {
+    const { g, v, p, contacts, pose, close } = petExercise(2);
+    const skins = [v.hero, ...v.units.values(), v.companion.rig].map((o) => o.userData.hitSurface.draw);
+    const result = [];
+    let n = 0;
+    g.command();
+    for (let i = 0; i < 27; i++) {
+      pose(0.025);
+      for (; n < contacts.length; n++) {
+        const q = v.rewindBeasts[n];
+        const hit = FrostReview.sightline(skins, q, 2.85);
+        const reverse = FrostReview.sightline(skins, q, 2.85, hit.yaw);
+        result.push({
+          name: q.garment,
+          cover: hit.cover,
+          clutter: hit.obscured,
+          angle: hit.yaw,
+          elev: hit.pitch,
+          reverse: reverse.cover,
+          delta: Math.cos(hit.yaw - reverse.yaw),
+        });
+      }
+    }
+    ensure(
+      result.length === 3 && result.every((s) => s.cover < 0.025 && s.reverse < 0.211 && s.delta < 0.84),
+      "replay camera obstruction " + JSON.stringify(result),
+    );
+    totals.sight = result;
+    close();
+  }
+  testSightlines();
+
   function testForgingPress() {
     const s = Frost.initial(41);
     s.wins = [1, 1, 1];

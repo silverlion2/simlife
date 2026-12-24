@@ -538,3 +538,5 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `npm run test:frost:rigs` compares all five wrist and bill sockets, flight axes and the three embedded tips against their posed triangles.
 - `npm run test:frost:pinions` trains the owl, uses V in a three-target drill, checks separate F3 marks, inspects the flight and returns to the harbor.
 - `node --test tests/frost/cadence.test.js` compares full, half and quarter speed pause clocks, records a fan at a display interval of 180 ms and confirms that samples stop before the hit. Check C and both arrow directions on two contacts sharing a frame.
+
+- Check C twice on each of three simultaneous and adjacent fan marks. The first view should clear the nearest intervening triangle to within 25 mm. The reverse angle can have modest obstruction in a tight group. Require a distinct azimuth.

@@ -217,6 +217,97 @@ const FrostReview = (() => {
     rail.onpointerdown = () => pause(view);
     info(r);
   }
+  // Sample the posed triangles around a contact before tracing exact
+  // sight lines. Looking only down one ray often sees a sliver of the
+  // target between the player's shoulder and a neighbouring shield.
+  function sightline(skins, hit, length, before = null) {
+    const T = Art.T;
+    const { sin, cos, min, max, abs, atan2 } = Math;
+    const point = new T.Vector3(hit.x, hit.y, hit.z);
+    const center = point.clone();
+    center.y = max(0.17, hit.y - length * 0.067);
+    const normal = new T.Vector3(hit.nx, hit.ny, hit.nz).normalize();
+    const axis = new T.Vector3(),
+      eye = new T.Vector3();
+    const rays = new T.Raycaster();
+    const nodes = [];
+    for (const o of skins) {
+      o.updateWorldMatrix(true, false);
+      const p = o.geometry.attributes.position;
+      const step = max(1, Math.floor(p.count / 2240));
+      for (let i = 0; i < p.count; i += step) {
+        axis.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).sub(point);
+        const d = axis.lengthSq();
+        if (d > 0.0036 && d < length * length * 1.33) nodes.push(axis.x, axis.y, axis.z, d);
+      }
+    }
+    const views = [];
+    const facing = atan2(normal.x, normal.z);
+    function sample(yaw, pitch) {
+      const rise = sin(pitch),
+        r = cos(pitch);
+      eye
+        .set(sin(yaw) * r, rise, cos(yaw) * r)
+        .multiplyScalar(length)
+        .add(center);
+      eye.y = max(0.156, eye.y);
+      axis.subVectors(eye, point);
+      const depth = axis.length();
+      axis.normalize();
+      let obscured = 0;
+      // Measure a shrinking neighbourhood around the line of sight.
+      // Geometry close to the lens costs more than a buckle at the mark.
+      const span = hit.large ? 0.511 : 0.336;
+      for (let j = 0; j < nodes.length; j += 4) {
+        const t = axis.x * nodes[j] + axis.y * nodes[j + 1] + axis.z * nodes[j + 2];
+        if (t < 0.059 || t > depth) continue;
+        const w = 0.033 + span * (1 - t / depth);
+        const u = nodes[j + 3] - t * t;
+        if (u < w * w) obscured += min(2, t * 3.26) * (1 - u / (w * w));
+      }
+      const align = axis.dot(normal);
+      const change =
+        before != null
+          ? -cos(before - yaw) * 0.79 - max(0, cos(before - yaw) - 0.48) * 8.76
+          : -abs(cos(yaw - hit.angle) + 0.42) * 0.38;
+      const score =
+        change +
+        align * 0.93 -
+        1.84 * Math.log1p(obscured / 6) -
+        max(0, 0.26 - align) * 1.55 -
+        abs(pitch - 0.306) * 0.83;
+      views.push({ yaw, pitch, score, obscured, align });
+    }
+    for (const pitch of [0.115, 0.35, 0.568, 0.789, 1.018]) {
+      for (const side of [-1, 1]) {
+        for (const a of [0.316, 0.9, 1.45, 1.895, 2.39, 2.89]) sample(hit.angle + a * side, pitch);
+        for (const a of [0.168, 0.683, 1.105]) sample(facing + a * side, pitch);
+      }
+    }
+    views.sort((a, b) => b.score - a.score);
+    let winner = null,
+      best = -Infinity;
+    for (const v of views.slice(0, 15)) {
+      if (v.score <= best) break;
+      const { yaw, pitch } = v;
+      eye
+        .set(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+        .multiplyScalar(length)
+        .add(center);
+      eye.y = max(0.156, eye.y);
+      axis.subVectors(point, eye);
+      rays.far = axis.length();
+      rays.set(eye, axis.normalize());
+      const obstacle = rays.intersectObjects(skins, false)[0];
+      const cover = obstacle ? rays.far - obstacle.distance : 0;
+      const score = v.score - max(0, cover - 0.012) * 13;
+      if (score > best) {
+        best = score;
+        winner = { ...v, cover, y: center.y };
+      }
+    }
+    return winner;
+  }
   // Search both sides of the swing, favouring an unobstructed view
   // of the actual triangle. This runs only on an explicit camera request.
   function focus(view) {
@@ -229,48 +320,16 @@ const FrostReview = (() => {
         : r.marks.reduce((a, b) => (Math.abs(b.i - r.index) < Math.abs(a.i - r.index) ? b : a));
     const { i: index, hit } = chosen;
     pick(view, index, true, false, chosen);
-    const T = Art.T;
-    const point = new T.Vector3(hit.x, hit.y, hit.z);
     const skins = r.tape.tracks.map((t) => t.actor.userData.hitSurface?.draw).filter(Boolean);
-    const ray = new T.Raycaster();
-    const normal = new T.Vector3(hit.nx, hit.ny, hit.nz);
     const length =
-      ((hit.large ? 3.67 : 2.42) * Math.tan((Math.PI * 49.5) / 360)) /
+      ((hit.large ? 3.67 : hit.ally ? 2.85 : 2.42) * Math.tan((Math.PI * 49.5) / 360)) /
       Math.tan((Math.PI * view.camera.fov) / 360);
-    const axis = new T.Vector3(),
-      eye = new T.Vector3();
-    let best = -Infinity;
-    const again = r.focus === chosen;
-    const before = p.yaw;
-    for (const [offset, pitch] of [
-      [1.887, 0.157],
-      [-1.887, 0.157],
-      [2.296, 0.243],
-      [-2.296, 0.243],
-      [1.536, 0.316],
-      [-1.536, 0.316],
-      [2.096, 0.534],
-      [-2.096, 0.534],
-    ]) {
-      const yaw = hit.angle + offset;
-      axis.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-      const alignment = axis.dot(normal);
-      eye.copy(point).addScaledVector(axis, length);
-      ray.set(eye, axis.negate());
-      ray.far = length;
-      const obstruction = ray.intersectObjects(skins, false)[0];
-      const cover = obstruction ? length - obstruction.distance : 0;
-      const change = again ? -Math.cos(before - yaw) * 1.4 : -Math.abs(Math.abs(offset) - 1.9) * 0.36;
-      const score = change + alignment * 0.4 - Math.max(0, cover - 0.065) * 4.67 - pitch * 0.72;
-      if (score <= best) continue;
-      best = score;
-      p.yaw = FrostChase.wrap(yaw);
-      p.pitch = pitch;
-      if (!again && cover < 0.064 && alignment > 0.59) break;
-    }
+    const sight = sightline(skins, hit, length, r.focus === chosen ? p.yaw : null);
+    p.yaw = FrostChase.wrap(sight.yaw);
+    p.pitch = sight.pitch;
     r.focus = chosen;
     p.x = hit.x;
-    p.y = Math.max(0.17, hit.y - length * 0.067);
+    p.y = sight.y;
     p.z = hit.z;
     p.panX = p.panY = p.roll = 0;
     p.radius = length;
@@ -345,5 +404,5 @@ const FrostReview = (() => {
     $("reviewHead").hidden = $("reviewBar").hidden = true;
     view.frozen.review = null;
   }
-  return { open, act, close, advance, pause, target };
+  return { open, act, close, advance, pause, target, sightline };
 })();

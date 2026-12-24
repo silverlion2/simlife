@@ -495,12 +495,23 @@ FrostFX.surface = (() => {
         ? worn(actor, aim, true)
         : find(
             actor,
-            p.plume ? { ...aim, exact: true, pad: 0.97 } : approach(view.game, p, aim),
+            p.plume?.ally
+              ? {
+                  ...aim,
+                  exact: true,
+                  pad: 0.97,
+                  normal: p.plume.angle,
+                  down: -p.plume.vy / Math.hypot(p.plume.vx, p.plume.vy, p.plume.vz),
+                }
+              : p.plume
+                ? { ...aim, exact: true, pad: 0.97 }
+                : approach(view.game, p, aim),
             null,
             true,
             // The pin can already have failed in simulation. The armour is
             // still attached on this frame, so hit its visible face first.
-            (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
+            p.plume?.ally ||
+              (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
               pole ||
               paired ||
               (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
