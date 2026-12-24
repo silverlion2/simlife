@@ -32,7 +32,10 @@ FrostFX.surface = (() => {
     inv.copy(actor.matrixWorld).invert();
     target.set(point.x, point.y, point.z).applyMatrix4(inv);
     const ray = point.normal;
-    incoming.set(sin(ray), min(0.621, point.vertical * 0.204), cos(ray)).transformDirection(inv);
+    if (point.down) {
+      const flat = Math.sqrt(max(0, 1 - point.down ** 2));
+      incoming.set(sin(ray) * flat, -point.down, cos(ray) * flat).transformDirection(inv);
+    } else incoming.set(sin(ray), min(0.621, point.vertical * 0.204), cos(ray)).transformDirection(inv);
     const x = target.x,
       y = target.y,
       z = target.z;
@@ -73,7 +76,11 @@ FrostFX.surface = (() => {
         (positions[u + 2] > z + limit && positions[v + 2] > z + limit && positions[w + 2] > z + limit)
       )
         continue;
-      if (outside && geom.attributes.finish.array[indices[i]] === 2) continue;
+      if (outside) {
+        const finish = geom.attributes.finish.array[indices[i]];
+        // The soft plume bends away from a descending blade.
+        if (finish === 2 || (finish === 0 && point.down && only?.[band].garment === 4)) continue;
+      }
       a.fromArray(positions, u);
       b.fromArray(positions, v);
       c.fromArray(positions, w);
@@ -117,6 +124,25 @@ FrostFX.surface = (() => {
     const spot = { world, surface, part, match, joint, at: V(), local, focus: point.mass > 3 ? 6.4 : 11.43 };
     if (remember) data.spot = spot;
     return spot;
+  }
+  function worn(actor, point, remember = false) {
+    return find(actor, { ...point, pad: 0.543 }, actor.userData.worn, remember, true);
+  }
+  // Read the same slot and treatment as the armour shader. Plain
+  // straps and the underside of a glove inherit the nearest worn joint.
+  // Do not let an off-hand colour reference name the shield as a wound.
+  const visitors = new WeakMap();
+  function dressing(actor, spot, q) {
+    const { geom } = actor.userData.hitSurface;
+    const index = spot.match / 3;
+    const layer = Math.round(geom.attributes.finish.getX(index) * 1000);
+    const stamp = Math.floor(geom.attributes.polish.getX(index) / 8) - 1;
+    const slot = stamp > 0 && stamp !== 9 ? stamp : spot.part.garment;
+    const skin = actor.userData.outfit[slot];
+    const garment = FrostArsenal.names[slot]?.[skin] ?? FrostArsenal.slots[slot];
+    const material = layer === 911 ? "bronze" : layer === -5000 ? "leather" : layer <= 0 ? "cloth" : "plate";
+    const coating = layer === 1240 ? "锁环" : layer === 1380 ? "珐琅" : layer === 1120 ? "錾纹钢" : null;
+    return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
   }
   function arrow(section = 0) {
     const f = new Form(),
@@ -421,24 +447,35 @@ FrostFX.surface = (() => {
     if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole)) return q;
     const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const spot = find(
-      actor,
-      approach(view.game, p, aim),
-      null,
-      true,
-      // The pin can already have failed in simulation. The armour is
-      // still attached on this frame, so hit its visible face first.
-      (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
-        pole ||
-        paired ||
-        (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
-    );
+    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard);
+    const spot = dressed
+      ? worn(actor, aim, true)
+      : find(
+          actor,
+          approach(view.game, p, aim),
+          null,
+          true,
+          // The pin can already have failed in simulation. The armour is
+          // still attached on this frame, so hit its visible face first.
+          (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
+            pole ||
+            paired ||
+            (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
+        );
     if (!spot) return aim;
-    attach(view, p, q, actor, spot);
+    const face = dressed ? dressing(actor, spot, q) : q;
+    const relay = view.game.practice?.relay;
+    if (face.garment && relay?.pending) {
+      let labels = visitors.get(relay);
+      if (!labels) visitors.set(relay, (labels = []));
+      labels[relay.answers.length] =
+        face.garment + " · " + (face.coating || FrostPhysics.labels[face.material]);
+    }
+    attach(view, p, face, actor, spot);
     if (pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
     if (p.defender && p.source === "claw")
-      Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false);
+      Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false, null, p.incoming);
     Art.longarms.constrain(
       view.game,
       q,
@@ -448,7 +485,7 @@ FrostFX.surface = (() => {
       spot,
     );
     const { x, y, z } = spot.world;
-    return facet({ ...q, x, y, z }, spot.surface);
+    return facet({ ...face, x, y, z }, spot.surface);
   }
 
   // Aim at the outer face of the actual raised guard. Two-hand grips
@@ -788,6 +825,8 @@ FrostFX.surface = (() => {
   }
   return {
     find,
+    worn,
+    visitors,
     arrow,
     fixture,
     windup,

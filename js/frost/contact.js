@@ -27,6 +27,15 @@ FrostFX.contact = (() => {
   const surfaces = new WeakMap();
   const measured = (point) => surfaces.get(point);
   function burst(view, p) {
+    const joint =
+      p.caught || p.shieldFace
+        ? p.point
+        : p.bump
+          ? FrostFX.surface.fixture(view, p)
+          : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
+    // A visible trim, collar or glove can cover the protective steel.
+    // Leave the combat record and simulation materials untouched.
+    if (joint?.garment) p = { ...p, material: joint.material };
     const fade =
       p.source.endsWith("Gate") ||
       p.source === "starFire" ||
@@ -64,12 +73,6 @@ FrostFX.contact = (() => {
             ? 1.34
             : 0.652
           : 0.298;
-    const joint =
-      p.caught || p.shieldFace
-        ? p.point
-        : p.bump
-          ? FrostFX.surface.fixture(view, p)
-          : (FrostFX.surface.resolve(view, p) ?? Art.plates.position(view, p));
     const lift =
       joint?.y ??
       (p.deep != null

@@ -50,9 +50,14 @@ async function lesson({ page, ready, enter, save, check, capture, errors }) {
   await capture("relay-score");
   await enter("wardRead:1");
   assert.match(await receipt.textContent(), /劈斩/);
+  await capture("relay-wound");
   await enter("$F3");
   await page.locator("#reviewBar").waitFor();
   await page.locator("#reviewMarks button").last().click();
+  const caption = await page.locator("#reviewInfo").textContent();
+  assert.match(caption, /受击/);
+  assert.match(caption, /骑士胸甲|弧肩|板甲手套|缨盔|狮扣腰带|北星坠|嵌石戒/);
+  console.log("Marked", caption);
   await capture("relay-review");
   await enter("still:exit");
   await ready();

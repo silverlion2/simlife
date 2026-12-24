@@ -274,14 +274,25 @@ Art.bindSteel = (() => {
     }
     return normal.normalize().transformDirection(board.matrixWorld);
   }
-  function intercept(view, x, z, hit, incoming, caught, stop) {
+  // Use the broad normal of the receiving armour for the wrist. The
+  // facet normal still governs the mark and sparks. Adjacent links in
+  // a mail shirt must not send a rigid weapon into opposite rolls.
+  function woundPlane(angle, stroke, normal) {
+    const graze = stroke === 0 ? 0.274 : 0.038;
+    const a = angle + graze * Math.atan2(sin(normal - angle), cos(normal - angle));
+    return v()
+      .set(-sin(a), stroke === 1 ? 0.776 : 0.117, -cos(a))
+      .normalize();
+  }
+  function intercept(view, x, z, hit, incoming, caught, stop, wound) {
     for (const [e, actor] of view.units) {
       if (e.x !== x || e.z !== z || !(e.swing > 0) || !actor.userData.canBind) continue;
       actor.userData.bind = {
         hit: hit.clone(),
         angle: incoming,
-        normal: incomingPlane(view, stop),
-        stroke: stop?.stroke,
+        normal: wound ? woundPlane(incoming, wound.id, wound.normal) : incomingPlane(view, stop),
+        stroke: wound?.id ?? stop?.stroke,
+        wound: !!wound,
         caught,
         solution: null,
       };
@@ -314,13 +325,10 @@ Art.bindSteel = (() => {
     const lock = (actor.userData.bind = { hit, angle: b.a, wind, style: wind.id, caught: false });
     const g = view.game,
       h = g.h;
-    const guarding = !!g.art.brace?.raised;
-    if (!view.hero || (!guarding && wind.t > wind.span + (wind.lord ? 0.193 : 0.103))) return;
+    if (!view.hero) return;
     const forecast = FrostThreat.forecast(g, e, wind);
-    if (!forecast) return;
-    const horizon = guarding && forecast.board ? (wind.lord ? 0.431 : 0.248) : wind.lord ? 0.287 : 0.117;
-    if (forecast.eta > horizon) return;
-    const { edge, eta, normal, mark } = forecast;
+    if (!forecast || forecast.eta > (wind.lord ? 0.431 : 0.248)) return;
+    const { edge, eta, normal } = forecast;
     // Shorten the last inches of the stroke towards the receiving
     // surface. Never alter the arc for an out-of-range defender.
     const block =
@@ -346,32 +354,28 @@ Art.bindSteel = (() => {
       wind.lord && block && contact
         ? smooth(max((FrostFencing.brace - g.art.guard) / 0.079, 1 - eta / 0.057))
         : 1;
+    const landing = FrostThreat.landing(g, wind, edge, normal);
     if (!contact || raised < 1) {
       const plate = contact;
-      const [radius, , , cap, width] = FrostPhysics.profile(g, h);
-      contact = v().set(
-        h.x - min(radius, width) * sin(normal),
-        min(cap + 0.266, mark.y),
-        h.z - min(radius, width) * cos(normal),
-      );
+      contact = v().copy(landing);
       if (plate) contact.lerp(plate, raised);
     }
-    if (wind.lord && !block && eta < 0.132 && surface) {
-      const spot = FrostFX.surface.find(
-        view.hero,
-        {
-          x: contact.x,
-          y: contact.y,
-          z: contact.z,
-          normal,
-          vertical: wind.id === 1 ? -1.588 : wind.id === 0 ? -0.347 : 0.143,
-          mass: 1,
-        },
-        null,
-        false,
-        true,
-      );
-      if (spot) contact.lerp(spot.world, smooth((0.132 - eta) / 0.07));
+    if (!block && surface) {
+      const spot = FrostFX.surface.worn(view.hero, {
+        ...landing,
+        normal,
+        vertical: wind.id === 1 ? -1.588 : wind.id === 0 ? -0.347 : 0.143,
+        mass: 1,
+      });
+      if (spot) {
+        lock.angle = Math.atan2(h.x - e.x, h.z - e.z);
+        lock.eta = eta;
+        lock.stroke = wind.id;
+        lock.normal = woundPlane(lock.angle, wind.id, normal);
+        lock.wound = true;
+        hit.copy(spot.world);
+        return;
+      }
     }
     const blend = smooth(1 - eta / (wind.lord ? 0.262 : 0.112));
     if (wind.lord) {
@@ -395,7 +399,7 @@ Art.bindSteel = (() => {
   function approach(view, e, actor) {
     const wind = e.wind;
     if (!wind?.move || wind.ranged || e.stun > 0) return;
-    const extra = view.game.art.brace?.raised ? lead(wind) : wind.lord ? 0.312 : drawBack;
+    const extra = lead(wind);
     if (wind.t < wind.span + extra) pursue(view, actor, e, wind);
   }
   // Moving the three joints separately can flip the steel halfway
@@ -586,6 +590,7 @@ Art.bindSteel = (() => {
       at.point.distanceToSquared(point) < 0.038 ** 2 &&
       at.normal.dot(lock.normal) > 0.997 &&
       Math.cos(lock.angle - at.angle) > 0.998 &&
+      !!at.wound === !!lock.wound &&
       at.stroke === lock.stroke &&
       (!preparing || lock.wind === at.wind)
     );
@@ -685,6 +690,7 @@ Art.bindSteel = (() => {
           normal: lock.normal,
           angle: lock.angle,
           stroke: lock.stroke,
+          wound: lock.wound,
           point: point.clone(),
           wind: lock.wind,
         };

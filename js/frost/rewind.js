@@ -364,6 +364,8 @@ const FrostRewind = (() => {
       defender: !!hit.defender || hit.source === "deflect",
       guard: hit.caught ? (hit.caught.exhausted ? "spent" : hit.caught.endure ? "held" : "parry") : null,
       material: q?.material ?? hit.material,
+      garment: q?.garment,
+      coating: q?.coating,
       x: q?.x ?? hit.x,
       y: q?.y ?? 1.25,
       z: q?.z ?? hit.z,

@@ -538,3 +538,7 @@ A PC player can respond to the attacker’s pose. While holding guard, scroll up
 ### Three sentries
 
 Offer a six-strike PC drill beside open guard practice for shield-bearing builds. Keep the chosen yard, equipment, floor, fatigue, knockback, automatic revival and the independent expedition. Three visitors bring their own weapons, armour materials and attacks. They approach in turn, then step back to their posts. Repeat the attacks in a different order with less recovery. Teach the difference between a sustained shield stop, a well-timed counter, a miss, an exhausted arm and an incidental armour block. Show all six results and allow slow practice, live speed, F3 review and a clean restart. Award no loot or progression.
+
+### Reading a blow past the shield
+
+A sword, a resting board and the knight's body have separate jobs. If a travelling edge bypasses the guard and a wound is resolved, place the impact on a worn surface of the moving character. Keep the opposing grip and blade continuous as they arrive at that point and recoil. A successful guard or clash still lands on the actual guarding implement. This refinement must have no effect on combat odds, hero statistics or drops.

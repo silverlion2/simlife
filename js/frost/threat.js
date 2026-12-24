@@ -161,9 +161,26 @@ const FrostThreat = (() => {
     if (rim <= w.radius * dz) return w.length * dz + sqrt(max(0, w.radius ** 2 - rim ** 2));
     return w.radius / dx;
   }
+  const top = 1.598;
+  // The test expands the knight by the radius of the blade. Project
+  // that contact back onto the rounded crown before fitting armour.
+  // The topmost point has no lateral offset, even at touching range.
+  function landing(g, w, b, normal) {
+    const h = g.h;
+    const [r, , , cap, width] = P.profile(g, h);
+    const down = w.id === 1 ? clamp((b.y - top) / w.radius) : 0;
+    const horizontal = sqrt(max(0, 1 - down * down));
+    const distance = min(r, width) * horizontal;
+    return {
+      x: h.x - sin(normal) * distance,
+      y: down ? top + down * r : clamp(b.y, 0.511, cap + 0.266),
+      z: h.z - cos(normal) * distance,
+      down,
+    };
+  }
   function distance(w, b, x, z) {
     const d = clamp(b.x * x + b.z * z, b.heel, b.l);
-    const vertical = max(0, 0.418 - b.y, b.y - 1.598);
+    const vertical = max(0, 0.418 - b.y, b.y - top);
     return (x - b.x * d) ** 2 + (z - b.z * d) ** 2 + vertical ** 2 - w.radius ** 2;
   }
   function sample(w, b, x, z) {
@@ -219,11 +236,13 @@ const FrostThreat = (() => {
     else if (struck) {
       // Keep the attacking unit as the origin so the existing guard,
       // counter and on-hit rules still see its mass and remaining health.
+      const normal = atan2(x - mark.x, z - mark.z);
       e.striking = {
         board,
+        landing: landing(g, w, b, normal),
         id: w.id,
         load: w.move.load ?? 1,
-        normal: atan2(x - mark.x, z - mark.z),
+        normal,
         angle: b.a,
         y: b.y,
       };
@@ -268,7 +287,7 @@ const FrostThreat = (() => {
         lo = hi;
         continue;
       }
-      for (let j = 0; j < 7; j++) {
+      for (let j = 0; j < (w.id === 1 ? 16 : 7); j++) {
         const q = (lo + hi) / 2,
           mid = blade(w, q);
         if (distance(w, mid, x, z) <= 0) {
@@ -317,7 +336,7 @@ const FrostThreat = (() => {
         if (i > 0) {
           let lo = k - (b - a) / steps;
           // A shield rim and a helmet can arrive within microseconds.
-          for (let j = 0; j < (g.art?.brace?.raised ? 15 : 7); j++) {
+          for (let j = 0; j < (g.art?.brace?.raised || w.id === 1 ? 16 : 7); j++) {
             const mid = (lo + k) / 2,
               probe = frame(mid);
             if (check(probe, mid) || cover(g, e, w, probe)) {
@@ -413,6 +432,7 @@ const FrostThreat = (() => {
     reach,
     distance,
     sample,
+    landing,
     forecast,
     priorPose,
     trace,

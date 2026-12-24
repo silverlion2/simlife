@@ -305,9 +305,12 @@ const FrostPhysics = (() => {
       const attack = strike.id;
       q.normal = strike.normal;
       q.edge = strike.angle + (attack === 0 ? 1.17 : 0);
-      q.x = p.x - sin(q.normal) * min(radius, width);
-      q.y = clamp(strike.y, 0.511, cap + 0.266);
-      q.z = p.z - cos(q.normal) * min(radius, width);
+      if (strike.landing) Object.assign(q, strike.landing);
+      else {
+        q.x = p.x - sin(q.normal) * min(radius, width);
+        q.y = clamp(strike.y, 0.511, cap + 0.266);
+        q.z = p.z - cos(q.normal) * min(radius, width);
+      }
       q.drop = attack === 1;
       q.across = attack === 0;
       q.thrust = attack === 2;

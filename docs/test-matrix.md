@@ -492,3 +492,7 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 
 - `tests/frost/relay.test.js` runs each yard and shield, sustained and late guards, arm failure, evasion, passive and absorbed hits, interrupted wind-ups and restart. Repeat at 20, 60 and 120 Hz. Confirm each of six stops retains its own displacement and the tall shield can catch a low descending edge.
 - `npm run test:frost:relay` opens K, selects three visitors, holds Shift, changes tempo, checks six final rows, inspects two receipts, marks the last impact in F3, resets at 1024 × 720 and verifies gear and progress after returning home.
+
+### Body contact and garment labels
+
+`threat.test.js` compares the same descent at 12, 30 and 120 Hz at four lateral offsets. The worn-surface check in `npm run test:frost:rigs` covers 554 wounds including 50 shield passes, 8,085 sampled poses, seven hand configurations, three sets of armour, and the three ordinary and giant weapon families. Require continuity, a grip on the actual impact, disjoint held and worn receivers, current outfit names and multiple materials in the recorded frames. `npm run test:frost:relay` also reads a wounded receipt and jumps to a named item in F3.

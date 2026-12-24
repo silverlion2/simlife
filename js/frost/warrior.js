@@ -2193,6 +2193,32 @@ Art.warrior = (() => {
           : kit[0].skin === 6
             ? arms.map((a) => a.weapon)
             : [actor.userData.buckler];
+      // A confirmed wound is fitted to the knight's clothing, armour or
+      // gauntlets. Both held items have a separate interception path.
+      const regions = new Map([
+        [head, 4],
+        [upper, 1],
+      ]);
+      for (const a of arms) {
+        regions.set(a.weapon, -1);
+        regions.set(a.lower, 6);
+        regions.set(a.upper, 5);
+      }
+      for (const leg of legs) {
+        regions.set(leg.thigh, 11);
+        regions.set(leg.shin, 11);
+        regions.set(leg.shoe, 3);
+      }
+      actor.userData.outfit = kit.map((o) => o.skin);
+      actor.userData.worn = actor.userData.hitSurface.parts.filter((part) => {
+        for (let o = part.joint; o; o = o.parent) {
+          const slot = regions.get(o);
+          if (slot == null) continue;
+          part.garment = slot;
+          return slot >= 0;
+        }
+        return false;
+      });
       actor.userData.catchers = actor.userData.hitSurface.parts.filter((part) => {
         for (let o = part.joint; o; o = o.parent) if (receiver.includes(o)) return true;
         return false;

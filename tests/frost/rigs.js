@@ -1837,6 +1837,145 @@ async function render() {
   }
   checkSteelDeflection();
 
+  // A wound and a shield stop belong to disjoint sets of triangles.
+  // Track the release as well as the marked frame: choosing opposite
+  // wrist rotations on consecutive poses can hide a perfect contact.
+  function checkWornSurfaces() {
+    const D = FrostFencing,
+      Tk = FrostThreat;
+    const at = new T.Vector3(),
+      grip = new T.Vector3();
+    const current = new T.Quaternion(),
+      previous = new T.Quaternion();
+    const types = new Set(),
+      parts = new Set();
+    let poses = 0,
+      hits = 0,
+      passes = 0,
+      turn = 0,
+      gap = 0,
+      closing = 0;
+    for (const lord of [false, true])
+      for (let zone = 0; zone < 3; zone++) {
+        const actor = Art.warrior(lord ? 2 : 0, zone, [], false, null, { elite: 0 });
+        const data = actor.userData;
+        scene.add(actor);
+        for (let id = 0; id < 7; id++) {
+          const s = Frost.initial(4);
+          s.wins = [1, 1, 1];
+          s.sigil = -1;
+          s.equip[0] = FrostArsenal.styled(s.equip[0], id, 2);
+          if (id === 4 || id === 6)
+            for (const slot of [1, 2, 4, 5, 6, 7, 10])
+              s.equip[slot] = FrostArsenal.styled(s.equip[slot], id === 4 ? 1 : 2, 2);
+          const hero = Art.warrior(-1, -1, s.equip, false);
+          const rig = hero.userData;
+          scene.add(hero);
+          for (const yaw of [-0.83, 0, 0.36, 2.224])
+            for (const guard of id === 0 ? [false, true] : [false])
+              for (const d of lord ? [1.747, 2.447, 3.234] : [1.24, 1.45, 1.803]) {
+                let mark;
+                const note = [lord, zone, id, yaw, guard, d].join("/");
+                const g = new Frost.World(
+                  s,
+                  (event, p) => {
+                    if (event === "counter") Art.bindSteel.finish(view, p);
+                    if (event === "contact" && p.defender) {
+                      mark = FrostFX.surface.resolve(view, p);
+                      FrostRewind.mark(view, p, mark);
+                    }
+                  },
+                  () => 0.81,
+                );
+                D.practice(g, zone, lord ? 3 : 2);
+                g.intro = 0;
+                const e = g.enemies[0],
+                  h = g.h;
+                const view = { game: g, units: new Map([[e, actor]]), hero, t: 1, fx: [], quality: "fast" };
+                g.enemies = [e];
+                Object.assign(e, { x: 0, z: d, angle: Math.PI, cool: 9, stun: 0, elite: 0 });
+                Object.assign(h, { x: 0, z: 0, angle: yaw });
+                if (guard) {
+                  D.guard(g, { x: Math.sin(yaw), z: Math.cos(yaw) }, "key");
+                  for (let i = 0; i < 67; i++) D.step(g, 1 / 120);
+                }
+                const w = (e.wind = lord ? Tk.challenge(g, e, false) : Tk.start(g, e));
+                const hit = Tk.forecast(g, e, w);
+                if (hit?.board) continue;
+                ensure(hit, "lost forecast " + note);
+                data.bind = data.carry = data.stand = null;
+                const visit = (first) => {
+                  data.pose(e, view.t, g);
+                  data.hilt.getWorldQuaternion(current);
+                  if (!first) {
+                    const a = current.angleTo(previous);
+                    ensure(a < 0.357, "abrupt wrist " + [note, poses, a]);
+                    turn = Math.max(turn, a);
+                  }
+                  previous.copy(current);
+                  poses++;
+                };
+                actor.position.set(e.x, 0, e.z);
+                actor.rotation.y = e.angle;
+                const frames = id === 0 && d !== (lord ? 2.447 : 1.45) ? (lord ? 56 : 34) : 0;
+                for (let i = frames; i >= 0; i--) {
+                  view.t = 1 - i / 120;
+                  w.t = w.max - hit.eta + (i ? i / 120 : 0.0006);
+                  rig.pose(D.pose(g), view.t, g);
+                  Art.bindSteel.approach(view, e, actor);
+                  visit(i === frames);
+                }
+                ensure(data.bind?.solution, "missing grip " + note);
+                data.hilt.localToWorld(grip.copy(data.bind.solution.edge));
+                view.t += 0.001;
+                Tk.advance(g, e, w, 0.001);
+                const spot = rig.hitSurface.spot;
+                ensure(
+                  mark?.garment && spot && rig.worn.includes(spot.part) && !rig.catchers.includes(spot.part),
+                  "wound landed on held weapon " + note,
+                );
+                const label = view.rewindImpact;
+                ensure(
+                  label?.defender && label.garment === mark.garment && label.material === mark.material,
+                  "stale garment " + note,
+                );
+                ensure(
+                  s.equip.some((item, j) => FrostArsenal.names[j][item.imprint?.skin || 0] === label.garment),
+                  "caption used an unequipped item " + note,
+                );
+                types.add(label.coating || label.material);
+                parts.add(label.garment);
+                visit(false);
+                const lock = data.bind;
+                ensure(lock?.wound && lock.solution, "missed armour " + note);
+                gap = Math.max(
+                  gap,
+                  data.hilt.localToWorld(at.copy(lock.solution.edge)).distanceTo(spot.world),
+                );
+                closing = Math.max(closing, grip.distanceTo(spot.world));
+                ensure(gap < 0.001 && closing < 0.025, "separated weapon edge " + [note, gap, closing]);
+                if (guard) passes++;
+                hits++;
+                if (frames)
+                  for (let i = 1; i <= 41; i++) {
+                    g.step(1 / 120);
+                    view.t += 1 / 120;
+                    rig.pose(D.pose(g), view.t, g);
+                    visit(false);
+                  }
+              }
+          Art.release(hero);
+        }
+        Art.release(actor);
+      }
+    ensure(
+      hits === 554 && passes === 50 && poses === 8085 && parts.size >= 10 && types.size >= 6,
+      "missing worn layers " + [hits, passes, Array.from(parts), Array.from(types)],
+    );
+    totals.worn = { hits, passes, poses, types: [...types], parts: [...parts], turn, closing, gap };
+  }
+  checkWornSurfaces();
+
   function checkHeldGuards() {
     const D = FrostFencing,
       vec = () => new T.Vector3();

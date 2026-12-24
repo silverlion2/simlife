@@ -407,7 +407,10 @@ const FrostSchool = (() => {
     const a = r.answers[r.selected];
     const name = FrostThreat.moves[a.id].name;
     const cost = a.ward ? " · 吸收 " + a.ward : "";
-    let first = "第 " + (r.selected + 1) + " 击 · " + name + " · " + a.result;
+    const garment = FrostFX.surface.visitors.get(r)?.[r.selected];
+    let first = garment
+      ? name + " · " + garment
+      : "第 " + (r.selected + 1) + " 击 · " + name + " · " + a.result;
     let second = advice(a);
     if (a.edge) {
       const rim = a.edge.rim ? "盾缘" : "盾面";
@@ -426,6 +429,7 @@ const FrostSchool = (() => {
       " · 损血 " +
       a.loss +
       cost +
+      (garment ? " · " + garment : "") +
       (a.edge
         ? " · " +
           (a.edge.x < 0 ? "握点左" : "握点右") +

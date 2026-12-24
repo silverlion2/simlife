@@ -215,3 +215,31 @@ test("a new suit cannot receive an old opening or complete the previous wearer's
     assert.equal(get("counter").length, spent ? 1 : 0);
   }
 });
+
+test("a falling edge approaches the rounded helmet from above and descends to shoulder height on a graze", () => {
+  for (const elite of [false, true]) {
+    const heights = [];
+    for (const x of [0, 0.171, 0.325, 0.464]) {
+      const rows = [];
+      for (const hz of [12, 30, 120]) {
+        // At 0.909 m the descending blade extends past the centre
+        // line even on the lighter guard. A longer reach can hit tip first.
+        const { h, g, e, w, run, get } = drill(1, x, 0.909, elite);
+        const read = T.forecast(g, e, w);
+        assert(read);
+        const prediction = T.landing(g, w, read.edge, read.normal);
+        run(hz);
+        const p = get("contact")[0].point;
+        assert(p.down > 0 && p.down <= 1);
+        assert(Math.hypot(p.x - prediction.x, p.z - prediction.z, p.y - prediction.y) < 0.002);
+        const offset = Math.hypot(p.x - h.x, p.z - h.z);
+        if (x === 0) assert(p.y > 2 && offset < 0.002);
+        else assert(offset > 0.1 && p.x < h.x);
+        rows.push(p.y);
+      }
+      assert(Math.max(...rows) - Math.min(...rows) < 0.0002);
+      heights.push(rows[0]);
+    }
+    assert(heights.every((height, i) => i === 0 || height < heights[i - 1]));
+  }
+});

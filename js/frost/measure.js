@@ -165,8 +165,9 @@ Art.measure = (() => {
       const reach = hypot(g.h.x - u.x, g.h.z - u.z) / scale;
       f = max(f, ease((2.56 - reach) / 0.488));
     }
-    if (u.wind && !(checked || (g.art?.brace?.raised && !u.wind.ranged)))
-      f *= 1 - ease((u.wind.max - u.wind.t) / 0.173);
+    // A near sentry already holds the grip close. Preserve this until the
+    // weapon solver takes over, even before it knows if a shield will rise.
+    if (u.wind && !u.wind.move && !checked) f *= 1 - ease((u.wind.max - u.wind.t) / 0.173);
     if (u.swing > 0 && !checked) f *= 1 - ease(u.swing / 0.146);
     if (f < 0.001) return 0;
     tucked(arms[0], upper, f, false, mage);
