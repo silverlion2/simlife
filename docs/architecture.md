@@ -625,3 +625,9 @@ The wrist and beak joints supply the draw animation. A fragment lodged in a surf
 The fitting bench rotates a grip from the studio actor. A mouse pick is unprojected onto its local plane. Five perpendicular pellet sweeps share the chosen point. Pending changes use a temporary imprint until the workshop transaction succeeds. The original item owns the bracket. An explicit zero preserves the paid socket when the rim is removed. Old items omit the optional field entirely.
 
 The optional journal tuple stores the opening cut and total flange catches, including a second shield drawn later. The count may never exceed blocked hits.
+
+### Planted press
+
+`FrostQuake.hub` is the outer radius of the actual bronze collar on the descending shoe. During a cast the knight uses that collar for movement and knockback while weapon hits retain the longer carapace. The stride solver measures radial distance lost over a chord. Exact overlaps on dash landing resolve along the last facing. Separation applies a positional correction without converting it to damage. A real knock uses the bronze restitution and the live shoe elevation.
+
+The walk clock advances with actual displacement. The rejected part of a step loads a short world-space shoulder lean. Idle shoulders and knees take that pressure before the foot solver plants both heels. Attacks, raises and hit reactions take precedence.

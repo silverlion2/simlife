@@ -526,3 +526,8 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `node --test tests/frost/edging.test.js tests/frost/guardface.test.js tests/frost/wild.test.js` checks a paid bracket, invalid data, legacy saves, kit changes, closed cuts, 75 bench shots, load, actual weapon sweeps, low quills, and receipt consistency.
 - `npm run test:frost:rigs` compares all collision vertices with local model vertices for 12 fitted shields in both studio and combat. It follows a struck point through 60 interrupted and raised poses.
 - `npm run test:frost:edging` targets the desktop viewport, grip picking, shot comparisons, mount and refit accounting during idle deliveries, reload, a bronze interception, F3, the field lock and return.
+
+### Anvil clearance
+
+- `node --test tests/frost/physics.test.js tests/frost/wild.test.js` checks radial projection, contact friction, tangential slide, pressure release, exact-centre recovery, a bronze rebound, and approaches to the refuge from 12 to 240 Hz.
+- `npm run test:frost:rigs` measures collar radius, stance, boot clearance and shield alignment after unloading. `npm run test:frost:quake` holds W through the wind-up in a second live trial and checks distance, zero slip and zero life lost.

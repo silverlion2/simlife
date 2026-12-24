@@ -2208,6 +2208,7 @@ const Frost = (() => {
         }
       }
       if (h.dash > 0) {
+        physics.walk(this, 0, 0, dt);
         const step = 22 * Math.min(h.dash, dt);
         h.dash -= dt;
         this.moveBy(h, step * Math.sin(h.angle), step * Math.cos(h.angle));
@@ -2254,7 +2255,6 @@ const Frost = (() => {
           const active = cut && cut.age < cut.wind + cut.half;
           if (!this.art.aim && !this.art.volley.draw && !active && !channel.occupied(this))
             h.angle = Math.atan2(x, z);
-          h.walk += dt * 12;
           const n =
             (this.attributes.speed *
               traction.step(this) *
@@ -2270,8 +2270,8 @@ const Frost = (() => {
                       : 1)) /
             Math.hypot(x, z);
           const step = this.delve && this.target ? Math.min(1, n) : n;
-          physics.stride(this, x * step, z * step);
-        } else h.walk = 0;
+          physics.walk(this, x * step, z * step, dt);
+        } else physics.walk(this, 0, 0, dt);
       }
       partners.step(this, dt);
       if (this.town) return;

@@ -390,6 +390,74 @@ test("animal spines turn with the body and walking can slide along their sides",
   }
 });
 
+test("walking into a planted press arrests both soles, leaving a safe shelf and letting lateral motion through", () => {
+  const Q = require("../../js/frost/quake");
+  const R = Q.hub + P.knightRadius;
+  assert(R < 1.08 && R > 0.85);
+  for (const n of [1, 12, 60, 197])
+    for (const theta of [0, 0.31, 1.762, -2.097]) {
+      const { g, h, e } = setup();
+      e.creature = 2;
+      e.hunt = { id: 2, time: 0.6, max: 1, active: 0 };
+      const x = Math.sin(theta),
+        z = Math.cos(theta);
+      Object.assign(h, { x: 2 * x, z: 2 * z, angle: theta + Math.PI });
+      for (let i = 0; i < n; i++) P.walk(g, (-x * 3.73) / n, (-z * 3.73) / n, 0.7 / n);
+      close(h.x, x * R, 1e-6);
+      close(h.z, z * R, 1e-6);
+      const stride = h.walk;
+      for (let i = 0; i < 24; i++) P.walk(g, -x * 0.071, -z * 0.071, 1 / 60);
+      close(h.walk, stride);
+      assert(-h.resistance.x * x - h.resistance.z * z > 0.99);
+      P.walk(g, z * 0.273 - x * 0.11, -x * 0.273 - z * 0.11, 0.05);
+      assert(h.x * z - h.z * x > 0.24);
+      assert(Math.hypot(h.x, h.z) >= R - 0.0001);
+      assert(Math.hypot(h.x, h.z) < 1.08);
+      for (let i = 0; i < 28; i++) P.walk(g, 0, 0, 1 / 60);
+      assert(!h.resistance);
+      assert(!h.walk);
+    }
+});
+test("a landing inside a locked press follows the approach out, an incoming knock strikes its bronze band once", () => {
+  const Q = require("../../js/frost/quake");
+  for (const hz of [12, 30, 60, 144])
+    for (const side of [0, 0.827, Math.PI]) {
+      for (const impact of [true, false]) {
+        const { g, h, e, hits } = setup();
+        const x = Math.sin(side),
+          z = Math.cos(side);
+        e.creature = 2;
+        e.hunt = { id: 2, time: 0.629, max: 1.176, active: 0 };
+        const d = impact ? 1.098 : 0;
+        Object.assign(h, {
+          x: d * x,
+          z: d * z,
+          angle: side + Math.PI,
+          knockX: impact ? -x * 8 : 0,
+          knockZ: impact ? -z * 8 : 0,
+        });
+        for (let t = 0; t < 0.25; t += 1 / hz) {
+          P.advance(g, 1 / hz);
+          P.settle(g, 1 / hz);
+        }
+        assert.equal(g.tally.taken, 0);
+        assert.equal(hits().length, impact ? 1 : 0);
+        if (impact) {
+          const first = hits()[0];
+          close(Math.hypot(first.x, first.z), Q.hub);
+          close(first.y, Q.ram(1 - 0.629 / 1.176, 0).gap + 0.066);
+          assert.equal(first.material, "bronze");
+          assert(first.defender);
+          assert(h.x * x + h.z * z >= Q.hub + P.knightRadius);
+        } else {
+          close(h.x, -x * (Q.hub + P.knightRadius), 0.00001);
+          close(h.z, -z * (Q.hub + P.knightRadius), 0.00001);
+        }
+        close(e.x, 0);
+        close(e.z, 0);
+      }
+    }
+});
 test("the spine cannot close the spider's inner ring or catch an evading hero", () => {
   for (const key of ["hunt", "dash", "dead", "roll"]) {
     const { g, h, e } = setup();

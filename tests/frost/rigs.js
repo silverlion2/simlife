@@ -6285,6 +6285,101 @@ async function render() {
   }
   testForgingPress();
 
+  function testBodyPressure() {
+    const Q = FrostQuake;
+    let models = 0,
+      cases = 0,
+      clearance = 0,
+      slip = 0,
+      sink = 0,
+      seat = 0;
+    const frame = Art.creature(2);
+    const shoes = frame.userData.hitSurface.parts.filter((p) => p.joint === frame.userData.press.punch);
+    let metal = 0;
+    for (const p of shoes)
+      for (let i = 0; i < p.p.length; i += 3) metal = Math.max(metal, Math.hypot(p.p[i], p.p[i + 2]));
+    ensure(Math.abs(metal - Q.hub) < 0.00001, "ram collar outside cast " + metal);
+    Art.release(frame);
+    for (const skin of [0, 1, 2])
+      for (const weapon of [0, 4, 5, 6]) {
+        const s = Frost.initial(942);
+        s.wins = [1, 1, 1];
+        s.equip[0] = FrostArsenal.styled(s.equip[0], weapon, 3);
+        s.equip[9] = FrostArsenal.styled(s.equip[9], skin, 1, 2);
+        s.equip[9].imprint.edging = 2;
+        const g = new Frost.World(
+          s,
+          () => {},
+          () => 0.731,
+        );
+        FrostFencing.practice(g, 1, 4);
+        const e = g.enemies[0],
+          h = g.h;
+        Object.assign(e, { x: 0, z: 0, cool: 8, angle: Math.PI, stun: 0 });
+        Object.assign(h, { x: 0, z: -(Q.hub + FrostPhysics.knightRadius), angle: 0 });
+        g.intro = 0;
+        FrostWild.begin(g, e);
+        const actor = Art.warrior(-1, -1, s.equip, false, s.tide);
+        scene.add(actor);
+        const data = actor.userData;
+        const { footsteps: gait, hitSurface, pose } = data;
+        const pads = gait.soles.map(({ leg }) =>
+          hitSurface.parts.filter(({ joint }) => {
+            for (let j = joint; j; j = j.parent) if (j === leg.ankle) return true;
+            return false;
+          }),
+        );
+        const soles = gait.soles.map((p) => p.leg.ankle);
+        const temple = data.worn.find((p) => p.garment === 4).joint;
+        const rest = [];
+        const v = () => new T.Vector3();
+        let high = 0;
+        for (let i = 0; i <= 52; i++) {
+          if (i) {
+            g.move = { x: 0, z: i < 26 ? 1 : 0 };
+            g.step(1 / 60);
+          }
+          pose(FrostFencing.pose(g), g.time, g);
+          actor.updateMatrixWorld(true);
+          const point = temple.getWorldPosition(v());
+          if (!i) {
+            high = point.y;
+            for (const a of soles) rest.push(a.getWorldPosition(v()));
+          }
+          if (i === 24) {
+            const dip = high - point.y;
+            ensure(dip > 0.038 && dip < 0.146, "idle stance never took the load " + [weapon, skin, dip]);
+            sink = Math.max(sink, dip);
+          }
+          if (i === 52) ensure(!h.resistance, "still leaning after release");
+          for (let j = 0; j < 2; j++) {
+            const y = Art.motion.support(pads[j]) / actor.scale.y;
+            clearance = Math.max(clearance, Math.abs(y - 0.011 - gait.state.feet[j].clearance));
+            slip = Math.max(slip, soles[j].getWorldPosition(v()).distanceTo(rest[j]));
+          }
+          cases++;
+        }
+        if (weapon === 0 || weapon === 4) {
+          FrostFencing.guard(g, { x: 0, z: 2 }, "Shift");
+          for (let i = 0; i < 21; i++) g.step(1 / 60);
+          pose(FrostFencing.pose(g), g.time, g);
+          actor.updateMatrixWorld(true);
+          const b = FrostGuardFace.frame(g);
+          const origin = data.buckler.getWorldPosition(v());
+          const gap = origin.distanceTo(v().set(h.x + b.x, b.y, h.z + b.z));
+          seat = Math.max(seat, gap);
+        }
+        Art.release(actor);
+        models++;
+      }
+    ensure(models === 12 && cases === 636, "incomplete pressure poses");
+    ensure(
+      clearance < 0.001 && slip < 0.001 && seat < 0.002,
+      "sliding stance or displaced shield " + [clearance, slip, seat],
+    );
+    totals.bodyPressure = { models, cases, metal, clearance, slip, sink, seat };
+  }
+  testBodyPressure();
   function testRimFittings() {
     const G = FrostGuardFace;
     let surfaces = 0,

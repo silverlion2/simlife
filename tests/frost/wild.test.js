@@ -4,6 +4,7 @@ const { test } = require("node:test"),
 const T = require("../../js/frost/trail"),
   F = require("../../js/frost/model"),
   I = require("../../js/frost/impact"),
+  P = require("../../js/frost/physics"),
   D = require("../../js/frost/fencing"),
   W = require("../../js/frost/wild");
 function yard(id = 1) {
@@ -426,6 +427,38 @@ function shock({ d = 3.2, shoe = 0, x = 0, block = false, hz = 60, evade = false
   return { g, h, e, events, p, q, v, damage: hp - h.hp };
 }
 
+test("holding forward from the windup never crosses the press, and every approach avoids its travelling wave", () => {
+  for (const hz of [12, 20, 30, 60, 144, 240])
+    for (const angle of [0, 0.786, -1.837]) {
+      const s = F.initial(238);
+      s.wins = [1, 1, 1];
+      const g = new F.World(
+        s,
+        () => {},
+        () => 0.731,
+      );
+      assert(D.practice(g, 1, 4));
+      const e = g.enemies[0],
+        h = g.h;
+      g.intro = 0;
+      const a = Math.sin(angle),
+        b = Math.cos(angle);
+      Object.assign(h, { x: a * 2.76, z: b * 2.76, angle: Math.PI + angle });
+      Object.assign(e, { x: 0, z: 0, angle, cool: 8 });
+      assert(W.begin(g, e));
+      g.move = { x: -a, z: -b };
+      const deadline = g.time + 1.9;
+      while (e.hunt && g.time < deadline) {
+        g.step(1 / hz);
+        assert(h.x * a + h.z * b > 0.885);
+      }
+      const last = g.practice.waves.last;
+      assert.equal(last.result, "进入内圈");
+      assert(Math.abs(last.radius - 0.886) < 1e-6);
+      assert.equal(last.loss, 0);
+      assert.equal(g.tally.taken, 0);
+    }
+});
 test("moving furnace band sees both crossings, tangency and parallel travel, with clipped edges", () => {
   const at = (x, z, dx, dz, a = 2, b = 3) => Q.entry(x, z, dx, dz, 1.08, 4.96, a, b);
   const near = (v, expected) => assert.ok(Math.abs(v - expected) < 1e-7, v + " vs " + expected);
@@ -504,7 +537,10 @@ test("refuge, withdrawal and invulnerable step count as escapes, ward absorbs wi
     assert.equal(damage, 0);
     assert.equal(p.result, outcome);
     assert.equal(q?.drift, undefined);
-    assert.equal(h.z, 0);
+    // The old refuge fixture starts inside the solid brass collar.
+    // Projection ends at its exact rim. A correction cannot add velocity.
+    const shift = options.d === 0.78 ? Q.hub + P.knightRadius - options.d : 0;
+    assert(Math.abs(h.z - shift) < 1e-7);
     assert.equal(v, 0);
     assert.equal(g.practice.waves.total, 1);
     assert.equal(g.practice.waves.clear, clear);

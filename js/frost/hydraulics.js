@@ -59,6 +59,34 @@ Art.hydraulics = (() => {
       shoe.box(i % 2 ? brass : copper, 0.291 * sin(a), 0.061, 0.291 * cos(a), 0.067, 0.098, 0.091, 0, a);
       shoe.rock(pale, 0.34 * sin(a), 0.074, 0.34 * cos(a), 0.026, 0.029, 0.031);
     }
+    // Rolled striking collar. Keep the full outside radius on the
+    // working band that carries the radial contact force into the piston.
+    const R = FrostQuake.hub;
+    shoe.turn(
+      copper,
+      0,
+      0,
+      0,
+      [
+        [0.042, 0.285],
+        [0.018, R - 0.065],
+        [0.036, R - 0.015],
+        [0.048, R],
+        [0.086, R],
+        [0.104, R - 0.029],
+        [0.106, 0.316],
+      ],
+      1,
+      36,
+    );
+    for (let i = 0; i < 18; i++) {
+      const a = (tau * i) / 18,
+        s = sin(a),
+        c = cos(a);
+      shoe.box(black, s * 0.398, 0.108, c * 0.398, 0.032, 0.009, 0.059, 0, a);
+      shoe.rock(i % 3 ? brass : pale, s * 0.397, 0.111, c * 0.397, 0.018, 0.011, 0.018);
+      if (!(i % 3)) shoe.box(hot, s * (R - 0.007), 0.065, c * (R - 0.007), 0.062, 0.011, 0.011, 0, a);
+    }
     sleeve.turn(
       black,
       0,

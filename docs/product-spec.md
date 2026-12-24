@@ -562,3 +562,7 @@ The owl shoots a low centre feather between two higher feathers. Move into a gap
 ### Bench and battle
 
 Players can license a bracket per shield, refit it at the port, change cuts for free and inspect alternatives outside town. A high steel brow, bronze skirt, extended wings and leather binding change the silhouette, stamina drain, turn rate, deflection load and physical response. A free-handed knight can try the guard against incoming axes, hammers, spears, teeth and flights. Gear search, saved sets, the combat journal and the practice replay expose the selection or actual contact. The workshop pellet is a normal-incidence reference. An angled, moving weapon may strike another part first.
+
+### Close the distance
+
+When the six legs plant, walk into the inner refuge and stop against the brass collar. Slide around it, dash through or withdraw before the next slam. The tutor reports unused clearance in centimetres. Holding a direction into a solid object now loads the shoulders and knees instead of cycling an idle walk.

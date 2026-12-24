@@ -42,6 +42,32 @@ async function lesson({ page, ready, enter, save, capture, errors }) {
   await ready();
   assert.equal(await speed.getAttribute("aria-pressed"), "false");
   assert.equal(await score.textContent(), "避开 0 / 0");
+  // Hold forward through the next wind-up. There must be a usable
+  // safe strip all the way around the moving, solid press.
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(
+      () => document.querySelector("#clashTutor span")?.textContent.includes("内圈安全"),
+      null,
+      { timeout: 300000 },
+    );
+    const shelf = await page.locator("#clashTutor span").textContent();
+    console.log("Clearance", shelf);
+    await capture("press-shelf");
+    await page.waitForFunction(
+      () => document.querySelector("#drillScore b")?.textContent.includes("避开 1 / 1"),
+      null,
+      { timeout: 300000 },
+    );
+    const refuge = await details.allTextContents();
+    console.log("Refuge", refuge.join(" / "));
+    assert.equal(refuge[1], "进入内圈");
+    assert.equal(refuge[2], "0.89 米");
+    assert.equal(refuge[5], "0 厘米 / 0");
+    await capture("press-clear");
+  } finally {
+    await page.keyboard.up("w");
+  }
   await enter("$t", "home");
   await ready();
   const after = await save();

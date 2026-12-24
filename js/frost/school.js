@@ -451,7 +451,7 @@ const FrostSchool = (() => {
       if (p.spent) {
         beat = "return";
         text = last?.result || "恢复站位";
-      } else if (d < p.inner) text = "内圈安全";
+      } else if (d < p.inner) text = "内圈安全 · 余 " + Math.floor((p.inner - d) * 100) + " 厘米";
       else if (d > p.r) text = "外圈安全";
       else if (p.fired && d < FrostWild.ring(p) - FrostQuake.half) text = "已过浪峰";
       else if (p.fired || p.time < 0.16) {

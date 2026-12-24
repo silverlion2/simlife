@@ -2392,6 +2392,34 @@ Art.warrior = (() => {
         !hero && !boss && !p.vault && !studio && world
           ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x, checked)
           : 0;
+      if (
+        hero &&
+        !studio &&
+        unit.resistance &&
+        !unit.cut &&
+        !unit.action &&
+        !unit.spell &&
+        !unit.change &&
+        !(unit.dash > 0 || unit.swing > 0 || unit.stun > 0 || unit.fall)
+      ) {
+        const push = unit.resistance;
+        const s = Math.sin(unit.angle),
+          c = Math.cos(unit.angle);
+        const front = Math.max(0, s * push.x + c * push.z),
+          side = c * push.x - s * push.z;
+        const load = Math.hypot(front, side);
+        // The hip settles behind the feet. Keep the eyes level, take
+        // the remaining motion on the near shoulder and flex the knee.
+        body.position.y -= 0.064 * load;
+        body.position.z -= 0.053 * front;
+        body.position.x -= 0.034 * side;
+        upper.rotation.x += 0.129 * front;
+        upper.rotation.z -= 0.103 * side;
+        upper.rotation.y -= 0.123 * front;
+        head.rotation.x -= 0.107 * front;
+        head.rotation.z += 0.071 * side;
+        head.rotation.y += 0.102 * front;
+      }
       if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
         const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);

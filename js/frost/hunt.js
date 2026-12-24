@@ -42,9 +42,12 @@ FrostFX.hunt = (() => {
   function storm(s, p) {
     const width = p.r - p.inner;
     s.ring(p.r, [[-width, danger, 0.252], [-width + 0.061, danger, 0.157], [-0.4, danger, 0.124], ...edge]);
+    // The centre is occupied by the plunger. Only colour the narrow
+    // safe shelf and place the blue chevrons between its two limits.
+    const limit = FrostQuake.hub + FrostPhysics.knightRadius;
     s.ring(p.inner, [
-      [-0.51, 0x02fcbf, 0.041],
-      [-0.19, 0x02fcbf, 0.263],
+      [limit - p.inner, 0x02fcbf, 0.135],
+      [limit + 0.035 - p.inner, 0x02fcbf, 0.414],
       [-0.056, 0x02fcbf, 0.782],
       [-0.022, blue, 1],
       [0.021, cream, 0.958],
@@ -54,7 +57,7 @@ FrostFX.hunt = (() => {
     for (let i = 0; i < 8; i++) {
       const a = (tau * i) / 8,
         r = p.inner;
-      s.triangle(at(a - 0.123, r - 0.085), at(a + 0.123, r - 0.085), at(a, r - 0.328), blue, 0.637);
+      s.triangle(at(a - 0.123, r - 0.085), at(a + 0.123, r - 0.085), at(a, limit + 0.011), blue, 0.817);
     }
     for (let i = 0; i < 19; i++) {
       const a = (tau * i) / 19;

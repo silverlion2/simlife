@@ -11,6 +11,9 @@ const FrostQuake = (() => {
     return k * k * (3 - 2 * k);
   };
   const mix = (a, b, t) => a + (b - a) * t;
+  // The anvil collar leaves a narrow usable shelf inside the hot ring.
+  const hub = 0.462;
+  const planted = (e) => e?.creature === 2 && e.hunt?.id === 2 && e.hp > 0;
   const half = 0.236;
   // Solve |p+tv| = r+ts, avoiding cancellation on fast glancing motion.
   // The lower or upper boundary can become stationary at either rim.
@@ -141,6 +144,6 @@ const FrostQuake = (() => {
             : "震波命中";
     read(g, { result, clean: avoided, loss, radius: point.radius, wave });
   }
-  return { half, entry, crossing, ram, advance };
+  return { hub, planted, half, entry, crossing, ram, advance };
 })();
 if (typeof module !== "undefined") module.exports = FrostQuake;
