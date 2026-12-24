@@ -212,7 +212,10 @@ const FrostImpact = (() => {
       creature: e.creature || 0,
       shell: e.carapace ? e.kind + 1 : 0,
       deep: e.deep,
-      throughGuard: defender && source === "missile" && origin.board === null,
+      throughGuard:
+        defender &&
+        ((source === "missile" && origin.board === null) ||
+          (source === "claw" && origin.striking?.board === null)),
       incoming: defender && source === "claw" ? origin.striking : null,
       material: armour(g, e),
       temper,
@@ -281,7 +284,7 @@ const FrostImpact = (() => {
     else if (unit.strain) unit.strain = Math.max(0, unit.strain - dt * limit(unit) * 0.225);
     if (unit.staggered > 0) unit.staggered = Math.max(0, unit.staggered - dt);
   }
-  function step(g, e, dt, integrated = false) {
+  function step(g, e, dt, integrated = false, prior = /** @type {any} */ (null)) {
     decay(e, dt);
     if (!integrated) dynamics.travel(g, e, dt);
     if (!e.wind) return false;
@@ -290,7 +293,7 @@ const FrostImpact = (() => {
       e.cool = 0.42;
       return true;
     }
-    if (!e.wind.ranged) return threat.advance(g, e, e.wind, dt);
+    if (!e.wind.ranged) return threat.advance(g, e, e.wind, dt, prior);
     if ((e.wind.t -= dt) > 0) return true;
     const w = e.wind;
     e.wind = null;

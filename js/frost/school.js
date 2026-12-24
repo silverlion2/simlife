@@ -164,7 +164,9 @@ const FrostSchool = (() => {
       hint = FrostShieldRush.freeHand(D.weapon(s))
         ? "臂力 " +
           FrostBrace.capacity(g.attributes) +
-          "。按住架挡，用 WASD 转向。挡住扇面内来袭，松手恢复。F3 回看。"
+          "。按住架挡，用 WASD 转向。" +
+          ["滚轮向下平架接斧扫。", "滚轮向上高架接下劈。", "滚轮向下平架挡突刺。"][z] +
+          "F3 回看。"
         : "点按架挡迎击，或疾步避开后趁隙反击。持盾武器可连续架挡。";
     }
     title(
@@ -407,17 +409,24 @@ const FrostSchool = (() => {
     const remaining = Math.round((left * 100) / limit);
     guard.classList.toggle("guard-meter", canHold && s.spent > 0);
     guard.classList.toggle("guard-warning", canHold && remaining < 28);
+    guard.classList.toggle("high-guard", sustaining && s.level >= 1);
     guard.style.setProperty("--stamina", remaining + "%");
     guard.title =
       `按 ${guardKey} 正面架挡，前 0.18 秒可架反。\n` +
       (canHold
-        ? `按住持续举盾，臂力 ${Math.ceil(left)} / ${limit}。防护 ${FrostBrace.plate(g).arc}°，每秒消耗 ${FrostBrace.plate(g).drain} 点，转向和接招额外消耗。用 WASD 转向。臂力不足时减伤降低并被推开。松开后恢复。\n贴近举盾的盾卫，架挡时点 ${key} 盾击。`
+        ? `按住持续举盾，臂力 ${Math.ceil(left)} / ${limit}。防护 ${FrostBrace.plate(g).arc}°，每秒消耗 ${FrostBrace.plate(g).drain} 点，转向和接招额外消耗。用 WASD 转向。滚轮上推或 PageUp 高架防下劈，每秒多耗 ${FrostBrace.overhead} 点。下拉或 PageDown 平架护身。臂力不足时减伤降低并被推开。松开后恢复。\n贴近举盾的盾卫，架挡时点 ${key} 盾击。`
         : "此兵器可短暂架挡，无法持续举盾。");
     guard.querySelector("b").textContent =
       press || pushing
         ? "盾击"
         : sustaining
-          ? "持盾"
+          ? s.high
+            ? s.level >= 1
+              ? "高架"
+              : "抬盾"
+            : s.level > 0
+              ? "落盾"
+              : "持盾"
           : a.guard
             ? flash
               ? "架反"
@@ -434,7 +443,10 @@ const FrostSchool = (() => {
           : "";
     guard.classList.toggle("active", a.guard > 0);
     guard.classList.toggle("spent", a.defense > 0 && !a.guard);
-    guard.style.setProperty("--hue", press || pushing ? "#ffda89" : flash ? "#fff5c3" : "#89e4ff");
+    guard.style.setProperty(
+      "--hue",
+      press || pushing ? "#ffda89" : flash ? "#fff5c3" : sustaining && s.level >= 0.5 ? "#e1c3ff" : "#89e4ff",
+    );
     row.style.setProperty("--hue", f.color);
     weapon.querySelector("b").textContent = f.name;
     weapon.querySelector("span").textContent = a.held ? power + "%" : a.wait > 0 ? a.wait.toFixed(1) : "蓄力";
@@ -521,6 +533,12 @@ const FrostSchool = (() => {
         drill.querySelector("b").textContent = canHold
           ? "臂力 " + Math.ceil(left) + " / " + limit
           : "仅短架挡";
+        if (canHold)
+          pairs.splice(
+            0,
+            1,
+            s.high || s.level >= 0.5 ? ["高架 · 头顶", "下滚平架"] : ["平架 · 胸腹", "上滚高架"],
+          );
       }
     }
     if (g.practice.range) {

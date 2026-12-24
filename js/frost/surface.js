@@ -504,7 +504,11 @@ FrostFX.surface = (() => {
     const world = impact.world;
     const theta = p.angle + b.angle;
     const normal = Math.atan2(impact.surface.x, impact.surface.z);
-    const edge = theta + 1.174 * (b.side > 0 ? -1 : 1);
+    const stroke = b.stop?.stroke;
+    const edge =
+      stroke != null
+        ? b.stop.direction + (stroke === 0 ? Math.PI / 2 : 0)
+        : theta + 1.174 * (b.side > 0 ? -1 : 1);
     const point = facet(
       {
         x: world.x,
@@ -515,9 +519,10 @@ FrostFX.surface = (() => {
         elastic: 0.325,
         normal,
         edge,
-        vertical: -0.551,
-        across: !b.missile,
-        thrust: b.missile,
+        vertical: stroke === 1 ? -1.588 : stroke === 2 ? 0.143 : -0.551,
+        across: stroke == null ? !b.missile : stroke === 0,
+        drop: stroke === 1,
+        thrust: b.missile || stroke === 2,
         speed: b.load,
       },
       impact.surface,

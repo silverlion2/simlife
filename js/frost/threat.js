@@ -4,6 +4,7 @@
 // on the floor contains every standing knight the edge can reach.
 const FrostThreat = (() => {
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
+  const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
   const { min, max, sin, cos, sqrt, abs, hypot, atan2 } = Math;
   const clamp = (x, lo = 0, hi = 1) => max(lo, min(x, hi));
   const ease = (x) => x * x * (3 - 2 * x);
@@ -180,14 +181,18 @@ const FrostThreat = (() => {
     if (hit.height + w.move.width < min(b.y, height)) return null;
     return hit;
   }
-  function resolve(g, e, w, b, x, z, block) {
+  function resolve(g, e, w, b, x, z, block, board = /** @type {any} */ (undefined)) {
     const mark = sample(w, b, x, z);
+    if (board) {
+      mark.x = b.x * board.reach;
+      mark.z = b.z * board.reach;
+    }
     if (block) {
       mark.x = block.x - e.x;
       mark.z = block.z - e.z;
       mark.y = min(b.y, block.height - 0.034);
     }
-    const struck = !block && distance(w, b, x, z) <= 1e-9 && visible(g, e, x, z);
+    const struck = !block && (!!board || distance(w, b, x, z) <= 1e-9) && visible(g, e, x, z);
     if (!struck && !block) {
       mark.x = b.x * b.l;
       mark.z = b.z * b.l;
@@ -215,6 +220,7 @@ const FrostThreat = (() => {
       // Keep the attacking unit as the origin so the existing guard,
       // counter and on-hit rules still see its mass and remaining health.
       e.striking = {
+        board,
         id: w.id,
         load: w.move.load ?? 1,
         normal: atan2(x - mark.x, z - mark.z),
@@ -240,6 +246,17 @@ const FrostThreat = (() => {
   function forecast(g, e, w) {
     const x = g.h.x - e.x,
       z = g.h.z - e.z;
+    if (g.art?.brace?.raised && w.t > 0) {
+      const hit = trace(g, e, { ...w, x, z }, w.t);
+      if (!hit || hit.block || g.h.inv > hit.time) return null;
+      const edge = hit.edge,
+        mark = sample(w, edge, x, z);
+      if (hit.board) {
+        mark.x = edge.x * hit.board.reach;
+        mark.z = edge.z * hit.board.reach;
+      }
+      return { eta: hit.time, edge, mark, normal: atan2(x - mark.x, z - mark.z), board: hit.board };
+    }
     if (hypot(x, z) > w.range || !visible(g, e, x, z)) return null;
     const from = phase(w);
     let lo = from;
@@ -269,7 +286,7 @@ const FrostThreat = (() => {
   }
   // Read-only first contact is shared with opposing weapon sweeps.
   // A crossing after the body or a solid obstacle has no effect.
-  function trace(g, e, w, dt) {
+  function bodyTrace(g, e, w, dt) {
     const old = w.t;
     const x = g.h.x - e.x,
       z = g.h.z - e.z;
@@ -299,7 +316,8 @@ const FrostThreat = (() => {
         if (!block && !check(edge, k)) continue;
         if (i > 0) {
           let lo = k - (b - a) / steps;
-          for (let j = 0; j < 7; j++) {
+          // A shield rim and a helmet can arrive within microseconds.
+          for (let j = 0; j < (g.art?.brace?.raised ? 15 : 7); j++) {
             const mid = (lo + k) / 2,
               probe = frame(mid);
             if (check(probe, mid) || cover(g, e, w, probe)) {
@@ -308,18 +326,70 @@ const FrostThreat = (() => {
             } else lo = mid;
           }
         }
-        return { time: dt * k, x: w.x + dx * k, z: w.z + dz * k, edge, block: cover(g, e, w, edge) };
+        return {
+          time: dt * k,
+          x: w.x + dx * k,
+          z: w.z + dz * k,
+          edge,
+          block: cover(g, e, w, edge),
+          board: undefined,
+        };
       }
     }
     return null;
   }
-  function advance(g, e, w, dt) {
+  // Reuse the live body/obstacle horizon and stop a finite enemy edge
+  // only if the moving shield arrives first. Undefined means a normal
+  // tap, null means the held board was tested and the edge went past it.
+  function priorPose(g) {
+    const board = Face.frame(g);
+    return board ? { angle: g.h.angle, board } : null;
+  }
+  function trace(g, e, w, dt, prior = /** @type {any} */ (null)) {
+    const body = bodyTrace(g, e, w, dt);
+    if (!g.art?.brace?.raised || !(dt > 0) || w.t - dt > w.span || !Face.frame(g)) return body;
+    const first = clamp((w.t - w.span) / dt),
+      last = body ? body.time / dt : clamp(w.t / dt);
+    const endX = g.h.x - e.x,
+      endZ = g.h.z - e.z;
+    const edgeAt = (k) => blade(w, phase(w, w.t - dt * k));
+    // Maximum change per phase of the tip or heel. Smoothstep's
+    // greatest slope is 1.5. The overhead edge extends as it descends.
+    const speed =
+      w.id === 0
+        ? hypot(2 * w.length * w.move.arc, 0.55)
+        : w.id === 1
+          ? 1.5 * hypot(w.lord ? 3.302 : 1.735, w.length * (w.lord ? 0.419 * 1.562 : 0.424 * 1.933))
+          : 1.5 * hypot(0.198, w.length * 0.843);
+    const steel = Face.steel(
+      g,
+      w,
+      prior,
+      first,
+      last,
+      edgeAt,
+      (speed * dt) / w.span,
+      dt / w.span,
+      w.x,
+      w.z,
+      endX,
+      endZ,
+    );
+    if (!steel) return body ? { ...body, board: null } : null;
+    const k = steel.fraction,
+      x = w.x + (endX - w.x) * k,
+      z = w.z + (endZ - w.z) * k;
+    if (!visible(g, e, x, z)) return body ? { ...body, board: null } : null;
+    const block = cover(g, e, w, steel.edge);
+    return { time: dt * k, x, z, edge: steel.edge, block, board: block ? null : steel.stop };
+  }
+  function advance(g, e, w, dt, prior = /** @type {any} */ (null)) {
     const old = w.t,
-      hit = trace(g, e, w, dt);
+      hit = trace(g, e, w, dt, prior);
     w.t -= dt;
     if (old > w.span && w.t <= w.span && dt > 0)
       g.emit("cutAir", { x: e.x, z: e.z, id: w.id, lord: !!w.lord });
-    if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block);
+    if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block, hit.board);
     w.x = g.h.x - e.x;
     w.z = g.h.z - e.z;
     if (w.t <= 1e-10) return resolve(g, e, w, blade(w, 1), w.x, w.z, null);
@@ -344,6 +414,7 @@ const FrostThreat = (() => {
     distance,
     sample,
     forecast,
+    priorPose,
     trace,
     advance,
     opened,

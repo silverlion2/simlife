@@ -22,10 +22,18 @@ const FrostBrace = (() => {
   });
   const form = (skin) => forms[skin] || forms[0];
   const plate = (g) => form(g.s.equip[9]?.imprint?.skin);
+  // This shift describes the board origin, before the arm solver.
+  // Roll the crown over the visor, drawing the grip in at the same time.
+  const high = { x: -0.033, y: 0.467, z: -0.057, pitch: -0.548, roll: -0.043 };
+  const lifting = 0.183,
+    settling = 0.149,
+    overhead = 6;
   const lowering = 0.222;
   const state = () => ({
     trigger: /** @type {string|null} */ (null),
     raised: false,
+    high: false,
+    level: 0,
     follow: false,
     ease: 0,
     age: 0,
@@ -46,6 +54,18 @@ const FrostBrace = (() => {
     const limit = capacity(g.attributes);
     return { limit, left: max(0, limit - s.spent) };
   }
+  function elevation(s) {
+    return s.level > 0 ? s.level * s.level * (3 - 2 * s.level) : 0;
+  }
+  // A wheel notch sets a position. Repeated wheel events cannot
+  // accelerate the lift or restore the perfect window.
+  function adjust(g, up) {
+    const a = g.art,
+      s = a.brace;
+    if (s.trigger == null || g.town || g.result || a.press || g.h.hp <= 0) return false;
+    s.high = up;
+    return true;
+  }
   function release(g, token = /** @type {string|null} */ (null)) {
     const a = g.art,
       s = a.brace;
@@ -59,6 +79,8 @@ const FrostBrace = (() => {
     s.raised = false;
     s.follow = false;
     s.trigger = null;
+    s.high = false;
+    // Leave the wrist at its current height through the release pose.
     s.age = 0;
   }
   function start(g, token, id) {
@@ -67,6 +89,8 @@ const FrostBrace = (() => {
     s.follow = false;
     s.age = 0;
     s.hits = 0;
+    s.level = 0;
+    s.high = false;
     s.ease = 0;
     s.trigger = token != null && R.freeHand(id) && read(g).left >= plate(g).drain ? token : null;
   }
@@ -105,6 +129,14 @@ const FrostBrace = (() => {
           const span = min(dt, s.age - lowerAfter);
           const board = plate(g);
           s.spent += span * board.drain;
+          // Integrate the moving arm, including a partial frame when it
+          // reaches the stop. Lowering is faster than hoisting the board.
+          const before = s.level;
+          if (!a.recoil && !a.press)
+            s.level = s.high ? min(1, before + span / lifting) : max(0, before - span / settling);
+          const delta = s.level - before;
+          const moving = abs(delta) * (delta > 0 ? lifting : settling);
+          s.spent += max(0, delta) * 2.5 + overhead * (s.level * span - 0.5 * delta * moving);
           // WASD can turn the guard, never slide a locked board sideways.
           // Recoil must finish before the next pivot. Rotation itself
           // costs arm strength in proportion to the angle travelled.
@@ -124,6 +156,7 @@ const FrostBrace = (() => {
         return;
       }
     }
+    if (!a.recoil && !s.ease) s.level = 0;
     if (s.spent > 0) {
       const time = max(0, dt - s.delay);
       s.delay = max(0, s.delay - dt);
@@ -162,8 +195,19 @@ const FrostBrace = (() => {
     g.tally.braces++;
     s.delay = 0.54;
     const broken = price >= left;
-    const push = g.h.angle + block.angle + Math.PI;
-    const force = (block.missile ? 1.28 : block.boss ? 4.53 : 3.21) * block.load * plate(g).transfer;
+    const normal = g.h.angle + block.angle + Math.PI;
+    const stop = block.stop,
+      drop = stop?.stroke === 1,
+      sweep = stop?.stroke === 0;
+    // A broad axe travels tangent to its radius. Friction only
+    // transfers part of that motion. A descending hammer is largely
+    // carried by the legs, with only a fraction driving the feet back.
+    const axis = sweep ? stop.direction + Math.PI / 2 : (stop?.direction ?? normal);
+    const delta = axis - normal;
+    const lateral = Math.atan2(sin(delta), cos(delta)) * (sweep ? 0.604 : drop ? 0.201 : 0.738);
+    const push = normal + lateral;
+    const force =
+      (block.missile ? 1.28 : block.boss ? 4.53 : 3.21) * block.load * plate(g).transfer * (drop ? 0.738 : 1);
     const speed = min(8.6, ((force + (broken ? 3.78 : 0)) * sqrt(92 / limit)) / sqrt(P.profile(g, g.h)[1]));
     // This impulse also applies if an existing ward absorbs all chip
     // damage. The subsequent wound must not send a second impulse.
@@ -172,7 +216,14 @@ const FrostBrace = (() => {
     P.startThrow(g, g.h, speed);
     // The shield delivers one impulse to the ribs, whether or not a ward
     // absorbs the life cost. A glancing stop twists the trunk more.
-    P.kick(g.h, push, speed * 0.089, block.side * 0.477, -0.063, P.profile(g, g.h)[1]);
+    P.kick(
+      g.h,
+      push,
+      speed * (drop ? 0.119 : 0.089),
+      block.side * 0.477 - 0.508 * sin(lateral),
+      drop ? -1.533 : sweep ? -0.263 : -0.063,
+      P.profile(g, g.h)[1],
+    );
     block.endure = true;
     block.paid = paid;
     block.exhausted = broken;
@@ -192,6 +243,12 @@ const FrostBrace = (() => {
     cost,
     absorb,
     lowerAfter,
+    elevation,
+    adjust,
+    high,
+    overhead,
+    lifting,
+    settling,
     steady,
     drain,
     form,

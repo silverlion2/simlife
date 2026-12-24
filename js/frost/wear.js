@@ -56,10 +56,29 @@ FrostFX.wear = (() => {
       offsets: null,
     };
   }
-  function bend(data, s, part, field, r) {
+  // The rolled edge and the boss are supported by backing metal.
+  // Accumulate shallow cuts there without collapsing a point of the
+  // collision silhouette. The thinner sheet between them can still dish.
+  function yieldAt(skin, zone, x, y) {
+    const radial = Math.hypot(x, y);
+    let margin;
+    if (zone == null) margin = FrostGuardFace.margin(skin, x, y);
+    else {
+      const board = FrostPhysics.shields[zone];
+      margin = min(
+        board.height - abs(y),
+        board.width * FrostPhysics.guardSpan(zone, y / board.height) - abs(x),
+      );
+    }
+    const along = sat((min(margin, radial - 0.091) - 0.018) / 0.095);
+    const k = along * along * (3 - 2 * along);
+    const width = zone == null ? [0.0108, 0.0129, 0.0062][skin] : [0.0149, 0.0125, 0.0061][zone];
+    return width * (0.236 + 0.764 * k);
+  }
+  function bend(data, s, part, field, r, skin, zone) {
     const { m, scale } = r;
     if (scale < 0.147 || scale > 3.49) return;
-    const { a, b, depth } = field;
+    const { a, b } = field;
     const ia = 1 / (a * a),
       ib = 1 / (b * b),
       ic = 1 / 0.124 ** 2;
@@ -68,7 +87,7 @@ FrostFX.wear = (() => {
       z1 = m[6] * normalScale,
       z2 = m[10] * normalScale;
     const original = data.base;
-    const limit = 0.064 * normalScale;
+    const shield = skin != null || zone != null;
     let record = s.deformed.get(part);
     for (let j = 0; j < part.p.length; j += 3) {
       const p = part.p,
@@ -90,6 +109,9 @@ FrostFX.wear = (() => {
         part.p = p.slice();
         part.n = n.slice();
       }
+      const cap = shield ? yieldAt(skin, zone, record.p[j], record.p[j + 1]) : 0.064;
+      const limit = cap * normalScale;
+      const depth = shield ? min(cap * 0.69, field.depth * 0.39) : field.depth;
       // C1 falloff in depth and tangent plane. Neither the vertex nor
       // its tangent is discontinuous at the outer edge of a dent.
       const fall = 1 - radius,
@@ -396,8 +418,12 @@ FrostFX.wear = (() => {
     s.revision = (s.revision || 0) + 1;
     stencil(s, data, spot, r, field);
     // Keep the working length of a sword or a spear exact on a parry.
-    if (spot.joint !== actor.userData.hilt) {
-      for (const part of data.parts) if (part.joint === spot.joint) bend(data, s, part, field, r);
+    const rig = actor.userData;
+    if (spot.joint !== rig.hilt && spot.joint !== rig.secondBlade) {
+      const skin = spot.joint === rig.buckler ? rig.boardSkin : null;
+      const zone =
+        spot.joint === rig.guardPlate && FrostPhysics.shields[rig.boardZone] ? rig.boardZone : null;
+      for (const part of data.parts) if (part.joint === spot.joint) bend(data, s, part, field, r, skin, zone);
     }
     pack(s, actor);
     follow(s, data.geom.attributes.position.array);

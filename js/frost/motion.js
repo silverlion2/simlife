@@ -578,16 +578,25 @@ Art.motion = (() => {
       (b?.shield === 2 ? 0.236 + 0.047 * blend : 0.236) -
       0.147 * spring;
     const height = 1.418 + (b?.rise || 0) * 0.496 * blend + 0.068 * spring;
-    bracePoint.set(Math.sin(yaw) * reach + 0.073, height, Math.cos(yaw) * reach);
+    const k = a.elevation || 0,
+      high = FrostBrace.high;
+    const tilt = -0.071 + high.pitch * k;
+    // A change of pitch rotates the grip towards the rim. Keep the top
+    // of the board on the defensive arc by solving back to the knuckles.
+    bracePoint.set(
+      Math.sin(yaw) * reach + 0.073 + high.x * k,
+      height + high.y * k + Art.craft.gripDepth * (Math.sin(tilt) - Math.sin(-0.071)),
+      Math.cos(yaw) * reach + high.z * k + Art.craft.gripDepth * (Math.cos(-0.071) - Math.cos(tilt)),
+    );
     uRest.copy(off.upper.quaternion);
     lRest.copy(off.lower.quaternion);
     wRest.copy(off.weapon.quaternion);
     Art.longarms.grasp(off, upper, bracePoint, leftGuide.set(0.841, -0.683, -0.621), heldAt, fromHand);
     orient.setFromEuler(
       handAngle.set(
-        -0.071 + 0.095 * delay,
+        tilt + 0.095 * delay,
         yaw + 0.146 * swing - 0.359 * swing * spring,
-        0.051 - 0.136 * delay * swing,
+        0.051 + high.roll * k - 0.136 * delay * swing,
         "YXZ",
       ),
     );
@@ -611,6 +620,7 @@ Art.motion = (() => {
     const snap = wave(0, 62, 19.6);
     const bend = wave(0.012, 34, 13.4);
     const foot = wave(0.036, 25, 13.75);
+    const drop = a.block.stop?.stroke === 1;
     const lift = rise * take;
     const recoil = bend * 0.223 + snap * 0.064;
     const sweep = strong ? Math.sin(Math.PI * smooth((t - 0.037) / 0.18)) : 0;
@@ -622,9 +632,15 @@ Art.motion = (() => {
     head.rotation.z -= side * 0.184 * snap;
     body.position.z -= 0.117 * foot;
     body.position.x -= side * 0.068 * foot;
-    body.position.y -= 0.072 * foot;
+    // A loaded high guard sinks into the knees after the wrists.
+    if (drop) {
+      upper.rotation.x += 0.167 * bend;
+      head.rotation.x -= 0.133 * snap;
+      body.position.y -= 0.058 * bend;
+    }
+    body.position.y -= (drop ? 0.123 : 0.072) * foot;
     for (let i = 0; i < 2; i++) {
-      const push = foot * (1 + side * (i ? -0.38 : 0.38));
+      const push = (drop ? 1.48 : 1) * foot * (1 + side * (i ? -0.38 : 0.38));
       legs[i].thigh.rotation.x -= 0.205 * push;
       legs[i].shin.rotation.x += 0.361 * push;
       legs[i].thigh.rotation.z += side * 0.08 * foot;

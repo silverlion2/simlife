@@ -3194,6 +3194,13 @@
         FrostStill.zoom(view, Math.sign(e.deltaY));
         return;
       }
+      // Shift + wheel may be reported as a horizontal wheel on PC.
+      // Keep photo controls and menu scrolling independent of combat.
+      const wheel = e.deltaY || e.deltaX;
+      if (!screen && !e.ctrlKey && wheel && FrostBrace.adjust(game, wheel < 0)) {
+        e.preventDefault();
+        return;
+      }
       if (view.chase && !screen) {
         e.preventDefault();
         FrostPursuit.zoom(view, Math.sign(e.deltaY));
@@ -3437,6 +3444,10 @@
           e.preventDefault();
           act(k === "ArrowRight" ? "angle:1" : "angle:-1");
         }
+        return;
+      }
+      if ((k === "PageUp" || k === "PageDown") && FrostBrace.adjust(game, k === "PageUp")) {
+        e.preventDefault();
         return;
       }
       if (!game.town && /^Digit[123]$/.test(k)) {

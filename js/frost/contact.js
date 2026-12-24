@@ -600,7 +600,7 @@ FrostFX.contact = (() => {
     }
     const { left, limit } = FrostBrace.read(g);
     mesh.visible = true;
-    mesh.material.color.set(left < 0.28 * limit ? 0xff932d : 0x73ecff);
+    mesh.material.color.set(left < 0.28 * limit ? 0xff932d : g.art.brace.level >= 0.5 ? 0xd8acff : 0x73ecff);
     mesh.position.set(g.h.x, 0.066, g.h.z);
     mesh.rotation.y = g.h.angle;
     mesh.material.opacity = 0.88 + 0.12 * Math.min(1, g.art.recoil * 5);

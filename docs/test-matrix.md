@@ -478,4 +478,10 @@ Use the bulwark suite for 1,344 foot contact samples during recoil, 1,680 moving
 
 ### Held-board projectile checks
 
-Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, unshielded and rear trajectories. Compare single and subdivided sweeps during turns. Replay the stored grazing cases at point and rim. The model suite tests 780 trajectories across four one-hand grips, five heights and all three shapes. Each intercepted spark must be on shield geometry and within 2 cm of the bead surface in this set. Confirm passive damage is possible after the front plate is missed, with no second active block.
+Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, unshielded and rear trajectories. Compare single and subdivided sweeps during turns. Replay the stored grazing cases at point and rim. The model suite tests 16,224 trajectories across four one-hand grips, eight heights, thirteen steps of a lift and all three shapes. Each intercepted spark must be on shield geometry and within 2 cm of the bead surface in this set. Confirm passive damage is possible after the front plate is missed, with no second active block.
+
+### Raised PC guard and hostile steel
+
+- Use the guardface tests to compare 1,548 moving paths with the same paths divided into 26 steps. Include late rim stops, a helmet almost simultaneous with the hit, a clear path under a short board, delayed lifts under pressure and a reset between holds.
+- In the rig suite carry previous dents forward through 162 hostile swings. The 155 stops and seven passes cover all regions, regular and boss attacks, facing offsets, near and far reaches and the three shield outlines. Check the forecast grip, blade at contact, position of the spark and stability of the receiving arm. A worn contact must remain within 18 mm of the underlying profile on these paths.
+- In the portable desktop suite, bind the right mouse button to guard. Cross wheel-up with PageDown and PageUp with wheel-down. Verify release outside the button, successful orientation changes, unchanged zoom, and preserved loadout and wins after leaving the drill. Take screenshots on independent holds so a slow renderer cannot exhaust the character mid-command.

@@ -573,6 +573,15 @@ Art.attire = (() => {
           leaf(f, edge, steel, [0, y, 0.201], [d * 0.294, y + 0.29, 0.186], 0.047, j === 0 ? lit(gem) : null);
         }
       }
+      // The twelve buttresses support the ornament clear of the
+      // running ribs. The narrow bevels catch light as the board turns.
+      const { collar, rivet } = FrostGuardFace;
+      const layers = [steel, edge, steel, steel, edge, steel];
+      for (let i = 0; i < 12; i++) {
+        for (let j = 1; j < collar.length; j++)
+          f.face(layers[j - 1], [rivet(i, j - 1), rivet(i + 1, j - 1), rivet(i + 1, j), rivet(i, j)]);
+        f.beam(edge, rivet(i, 3), rivet(i, 4), 0.0068);
+      }
       brooch(f, edge, gem, 0, 0, 0.298, 0.104, 12);
     } else {
       crest(f, edge, steel, gem, 0, 0, 0.227, 0.364, 12);

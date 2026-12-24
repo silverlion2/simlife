@@ -299,12 +299,29 @@ const FrostRewind = (() => {
       const g = view.game,
         h = g.h;
       const front = Math.atan2(hit.fromX - h.x, hit.fromZ - h.z) - h.angle;
-      return FrostBrace.covers(g, front) ? "越盾中弹" : "侧后中弹";
+      const ahead = FrostBrace.covers(g, front);
+      if (hit.incoming)
+        return !ahead
+          ? "侧后受击"
+          : hit.incoming.id === 1
+            ? "越盾下劈"
+            : hit.incoming.id === 2
+              ? "盾下突刺"
+              : "绕盾横扫";
+      return ahead ? "越盾中弹" : "侧后中弹";
     }
     if (hit.source !== "deflect") return null;
     const b = hit.caught;
     if (!b?.endure) return hit.strong ? "架反" : "格挡";
-    const label = b.exhausted ? "力竭" : b.stop ? (b.stop.rim ? "盾缘截弹" : "盾面截弹") : "持盾";
+    const label = b.exhausted
+      ? "力竭"
+      : !b.stop
+        ? "持盾"
+        : b.missile
+          ? b.stop.rim
+            ? "盾缘截弹"
+            : "盾面截弹"
+          : (b.stop.high ? "高架" : "平架") + (b.stop.rim ? "盾缘" : "盾面");
     return label + " · 臂力 −" + Math.round(b.paid);
   }
   function mark(view, hit, q = hit.point) {

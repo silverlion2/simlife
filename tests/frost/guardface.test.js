@@ -188,3 +188,208 @@ test("sweeps through a moving grip agree with thirty subdivisions, including gra
   }
   assert(hits > 195 && misses > 265);
 });
+
+const B = require("../../js/frost/brace"),
+  Threat = require("../../js/frost/threat");
+
+function swordField(zone, skin = 0, high = false, lord = false) {
+  const { g, e, h, log } = field(skin);
+  g.zone = zone;
+  Object.assign(e, { x: 0, z: lord ? 2.6 : 1.371, kind: lord ? 2 : 0, angle: Math.PI, elite: 0, stun: 0 });
+  if (high) {
+    assert(B.adjust(g, true));
+    // Hold off any unrelated casts during the lift.
+    e.stun = 3;
+    for (let j = 0; j < 25; j++) g.step(1 / 120);
+    e.stun = 0;
+    assert.equal(g.art.brace.level, 1);
+  }
+  const w = (e.wind = lord ? Threat.challenge(g, e, false) : Threat.start(g, e));
+  w.t = w.span;
+  return { g, e, h, w, log };
+}
+
+test("a planted kite can take an axe on its edge, lift over the visor or leave the belly uncovered", () => {
+  for (const zone of [0, 1, 2])
+    for (const high of [true, false])
+      for (const hz of [24, 60, 144]) {
+        const { g, e, h, w, log } = swordField(zone, 0, high);
+        const defend = (zone === 1) === high;
+        const forecast = Threat.forecast(g, e, w);
+        assert.equal(!!forecast?.board, defend);
+        const spent = g.art.brace.spent;
+        const previous = { ...w };
+        const impact = Threat.trace(g, e, w, w.span);
+        assert.deepEqual(w, previous);
+        assert.equal(g.art.brace.spent, spent);
+        assert.equal(g.tally.braces, 0);
+        assert(Math.abs(forecast.eta - impact.time) < 1e-6);
+        for (let i = 0; i < hz && e.wind; i++) g.step(1 / hz);
+        assert(!e.wind);
+        assert.equal(g.tally.taken, (defend ? [3, 4, 5] : [10, 13, 16])[zone]);
+        assert.equal(g.tally.braces, +defend);
+        assert.equal(log.filter((p) => p.kind === "counter").length, 1);
+        assert.equal(g.art.parried, 0);
+        assert(!e.striking);
+        if (defend) {
+          const stop = g.art.block.stop;
+          assert.equal(stop.stroke, zone);
+          assert.equal(stop.high, high);
+          assert.equal(stop.rim, zone !== 2);
+          assert(Math.abs(impact.board.reach - stop.reach) < 0.002);
+          assert(h.knockZ < -1.96);
+          if (zone === 0) assert(h.knockX < -0.66);
+          if (zone === 1) assert(h.flex.vy < -1.85);
+          if (zone === 2) assert(Math.abs(h.knockX) < 0.03);
+        } else {
+          assert.equal(g.art.block, null);
+          const hit = log.find((p) => p.kind === "contact" && p.p.defender);
+          assert(hit?.p.throughGuard);
+          assert(Math.hypot(h.knockX, h.knockZ) > 1, "a bypass is not softened as a manual block");
+        }
+      }
+});
+
+test("the long tower extends over the helmet while a shorter guard needs to lift", () => {
+  for (const skin of [0, 1, 2]) {
+    const { g, e, w } = swordField(1, skin);
+    const hit = Threat.trace(g, e, w, w.span);
+    assert.equal(!!hit?.board, skin === 2);
+    Threat.advance(g, e, w, w.span);
+    assert.equal(g.tally.braces, skin === 2 ? 1 : 0);
+    if (skin === 2) assert(g.art.block.stop.y > 0.59 && g.art.block.stop.rim);
+    const lifted = swordField(1, skin, true, true);
+    const boss = Threat.trace(lifted.g, lifted.e, lifted.w, lifted.w.span);
+    assert(boss?.board?.high && boss.board.rim);
+    Threat.advance(lifted.g, lifted.e, lifted.w, lifted.w.span);
+    assert.equal(lifted.g.tally.braces, 1);
+    assert(lifted.g.art.block.boss);
+    assert(lifted.h.flex.vy < -2.5 && lifted.h.knockZ < -2.5);
+  }
+});
+
+test("raising takes finite time, costs arm strength and cannot restart the perfect counter", () => {
+  for (const hz of [24, 60, 144]) {
+    const { g, h } = field();
+    const step = (t) => {
+      for (let j = 0; j < Math.ceil(t * hz); j++) g.step(Math.min(1 / hz, t - j / hz));
+    };
+    const before = G.frame(g),
+      s = g.art.brace,
+      start = s.spent;
+    assert(B.adjust(g, true));
+    step(B.lifting / 2);
+    const middle = G.frame(g);
+    assert(Math.abs(middle.y - before.y - B.high.y / 2) < 1e-6);
+    for (let j = 0; j < 8; j++) assert(B.adjust(g, true));
+    step(B.lifting / 2 + 0.3);
+    const held = G.frame(g);
+    assert(held.y > 1.75 && held.pitch < -0.59);
+    assert(
+      Math.abs(s.spent - start - 2.5 - B.overhead * (B.lifting / 2 + 0.3) - B.drain * (B.lifting + 0.3)) <
+        1e-5,
+    );
+    assert(g.art.guard === B.steady && s.raised);
+    const ray = { x: 0, z: 2, vx: 0, vz: -8 };
+    assert(!G.flight(g, ray, h, 0.23, 0.093, () => 1.09, 0));
+    assert(G.flight(g, ray, h, 0.23, 0.093, () => 2.125, 0));
+    assert(B.adjust(g, false));
+    step(B.settling + 0.001);
+    assert.deepEqual(G.frame(g), before);
+    assert(G.flight(g, ray, h, 0.23, 0.093, () => 1.09, 0));
+    assert(!G.flight(g, ray, h, 0.23, 0.093, () => 2.125, 0));
+    D.lower(g);
+    assert(!B.adjust(g, true));
+    assert(!G.frame(g));
+    assert(!s.high);
+  }
+});
+
+test("rotating boards resolve the same stroke over one interval or twenty-six steps", () => {
+  const counts = [0, 0, 0, 0];
+  for (const zone of [0, 1, 2])
+    for (const skin of [0, 1, 2])
+      for (const high of [false, true])
+        for (const lord of [false, true]) {
+          const { g, e, h, w } = swordField(zone, skin, high, lord);
+          const pose = Threat.priorPose(g);
+          function run(n, steps) {
+            // Include the tangent of the sun point (161) and the hammer that
+            // reaches the kite and helm only a few microseconds apart (1444).
+            e.z = (lord ? 1.87 : 1.14) + (((n * 17) % 101) / 100) * (lord ? 2.64 : 1.42);
+            e.x = (((n * 29) % 97) / 96 - 0.5) * 2.46;
+            const angle = (((n * 3) % 91) / 90 - 0.5) * 2.45;
+            const time = w.span / steps;
+            const place = (t) => {
+              h.x = 0.271 * Math.sin(2 * n) * (1 - t);
+              h.z = 0.138 * Math.cos(1.65 * n) * (1 - t);
+              h.angle = angle + 0.367 * Math.sin(n) * (1 - t);
+            };
+            place(0);
+            for (let j = 0; j < steps; j++) {
+              w.x = h.x - e.x;
+              w.z = h.z - e.z;
+              w.t = w.span - time * j;
+              const old = { angle: h.angle, board: pose.board };
+              place((j + 1) / steps);
+              const hit = Threat.trace(g, e, w, time, old);
+              if (hit) return { kind: hit.board ? (hit.board.rim ? 3 : 2) : 1, time: hit.time + j * time };
+            }
+            return { kind: 0, time: 0 };
+          }
+          for (const n of [
+            ...Array(29).keys(),
+            48,
+            101,
+            129,
+            136,
+            158,
+            161,
+            176,
+            189,
+            200,
+            233,
+            597,
+            1444,
+            1476,
+            2485,
+          ]) {
+            const once = run(n, 1),
+              fine = run(n, 26);
+            const label = [zone, skin, high, lord, n].join("/");
+            assert.equal(once.kind, fine.kind, label);
+            assert(Math.abs(once.time - fine.time) < 0.00002, label);
+            counts[once.kind]++;
+          }
+        }
+  assert(
+    counts.every((n) => n > 70),
+    counts.join("/"),
+  );
+});
+
+test("guard height is local to one hold, and an opposed board stays on its original grip", () => {
+  const { g } = field();
+  B.adjust(g, true);
+  for (let i = 0; i < 14; i++) g.step(1 / 120);
+  const saved = G.frame(g);
+  assert(saved.y > 1.45);
+  const before = g.art.brace.level;
+  D.lower(g);
+  assert(!G.frame(g));
+  assert.equal(g.art.brace.level, before);
+  for (let i = 0; i < 300; i++) g.step(1 / 120);
+  assert.equal(g.art.brace.level, 0);
+  assert(D.guard(g, { x: 0, z: 5 }, "bar"));
+  for (let i = 0; i < 50; i++) g.step(1 / 120);
+  assert(G.frame(g).y < 1.4 && !g.art.brace.high);
+  assert(D.practice(g, 0, 7, true));
+  const foe = g.enemies[0];
+  Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+  Object.assign(foe, { x: 0, z: 1.756, angle: Math.PI });
+  g.intro = 0;
+  assert(D.guard(g, foe, "bar"));
+  assert(g.art.press);
+  assert(!B.adjust(g, true));
+  assert(!g.art.brace.high);
+});

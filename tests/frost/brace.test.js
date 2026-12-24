@@ -176,10 +176,12 @@ test("the live two-enemy drill measures a real hold and releases all fatigue on 
     assert(D.practice(g, zone, 2, true));
     wait(0.36);
     assert(D.guard(g, g.enemies[0], "keyShiftRight"));
+    if (zone === 1) assert(B.adjust(g, true));
     wait(2.2);
     assert(g.tally.braces >= 1 && g.practice.displacement?.player);
     assert(g.practice.displacement.distance > 0.18);
-    assert(Math.abs(g.practice.displacement.distance - (g.h.z - 2.55)) < 0.02);
+    assert(Math.abs(g.practice.displacement.distance - Math.hypot(g.h.x, g.h.z - 2.55)) < 0.02);
+    if (zone === 0) assert(g.h.x > 0.04, "a sweep carries the raised board sideways");
     const d = g.practice.displacement.distance;
     D.lower(g);
     g.direction(1, 0);

@@ -324,7 +324,8 @@ const FrostPhysics = (() => {
       if (!p.defender) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
         const load = strike?.load ?? 1;
-        const braced = g.art?.guard > 0 || (load > 1 && g.art?.recoil > 0 && g.art.block?.boss);
+        const braced =
+          !p.throughGuard && (g.art?.guard > 0 || (load > 1 && g.art?.recoil > 0 && g.art.block?.boss));
         const drive = clamp(0.671 + q.speed + 0.018 * p.n, 0.69, 2.75 * load) * (braced ? 0.313 : 1);
         e.knockX = sin(q.push) * drive;
         e.knockZ = cos(q.push) * drive;

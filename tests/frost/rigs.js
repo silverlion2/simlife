@@ -1531,7 +1531,9 @@ async function render() {
   function testGuardRays() {
     const G = FrostGuardFace;
     let count = 0,
-      stops = 0;
+      maximum = 0,
+      stops = 0,
+      peak = 0;
     for (const id of [0, 1, 2, 4])
       for (const skin of [0, 1, 2]) {
         const s = Frost.initial(0);
@@ -1549,34 +1551,148 @@ async function render() {
         scene.add(hero);
         FrostFencing.guard(g, { x: 0, z: 2 }, "key");
         for (let j = 0; j < 79; j++) g.step(0.008);
-        hero.userData.pose(FrostFencing.pose(g), g.time, g);
-        hero.updateMatrixWorld(true);
-        for (const x of [
-          -0.51, -0.395, -0.331, -0.258, -0.142, 0, 0.071, 0.231, 0.328, 0.411, 0.484, 0.511, 0.626,
-        ])
-          for (const y of [0.95, 1.095, 1.299, 1.479, 1.68]) {
-            count++;
-            const ray = { x, z: 2, vx: 0, vz: -6 };
-            const hit = G.flight(g, ray, g.h, 0.25, 0.167, () => y, 0);
-            if (!hit) continue;
-            const block = { id, stop: hit.stop, rise: hit.stop.y, angle: 0 };
-            const p = FrostFX.surface.intercept(hero, { block, angle: 0 });
-            ensure(p && hero.userData.catchers.includes(p.part), "left the shield surface");
-            const centre = new T.Vector3(x, y, 2 - 1.5 * hit.fraction);
-            const separation = Math.abs(centre.distanceTo(p.world) - 0.167);
-            const expected = hero.userData.buckler.localToWorld(new T.Vector3().copy(hit.stop));
-            ensure(
-              separation < 0.02 && expected.distanceTo(p.world) < 0.037,
-              "projectile spark detached " + [id, skin, x, y, separation],
-            );
-            stops++;
-          }
+        FrostBrace.adjust(g, true);
+        for (let j = 0; j <= 12; j++) {
+          if (j) g.step(0.183 / 12);
+          hero.userData.pose(FrostFencing.pose(g), g.time, g);
+          hero.updateMatrixWorld(true);
+          for (const x of [
+            -0.51, -0.395, -0.331, -0.258, -0.142, 0, 0.071, 0.231, 0.328, 0.411, 0.484, 0.511, 0.626,
+          ])
+            for (const y of [0.95, 1.095, 1.299, 1.479, 1.68, 1.9, 2.08, 2.245]) {
+              count++;
+              const ray = { x, z: 2, vx: 0, vz: -6 };
+              const hit = G.flight(g, ray, g.h, 0.25, 0.167, () => y, 0);
+              if (!hit) continue;
+              const block = { id, stop: hit.stop, rise: hit.stop.y, angle: 0 };
+              const p = FrostFX.surface.intercept(hero, { block, angle: 0 });
+              ensure(p && hero.userData.catchers.includes(p.part), "left the shield surface");
+              const centre = new T.Vector3(x, y, 2 - 1.5 * hit.fraction);
+              const sep = Math.abs(centre.distanceTo(p.world) - 0.167);
+              const expected = hero.userData.buckler.localToWorld(new T.Vector3().copy(hit.stop));
+              const slide = expected.distanceTo(p.world);
+              ensure(
+                sep < 0.019 && slide < 0.022,
+                "projectile spark detached " + [id, skin, j, x, y, sep, slide],
+              );
+              maximum = Math.max(maximum, sep);
+              peak = Math.max(peak, slide);
+              stops++;
+            }
+        }
         Art.release(hero);
       }
-    ensure(count === 780 && stops > 600 && stops < 710, "incomplete bolt sweeps");
-    Object.assign(totals, { guardRays: count, rimContacts: stops });
+    ensure(count === 16224 && stops > 9500 && stops < 10100, "incomplete bolt sweeps " + [count, stops]);
+    Object.assign(totals, { guardRays: count, rimContacts: stops, boltGap: maximum, boltSlide: peak });
   }
   testGuardRays();
+
+  // Leave the previous dents in the mesh. Follow a real AI wind-up through the
+  // last approach, the simulation stop and the grip applied on the next draw.
+  function checkSteelDeflection() {
+    const D = FrostFencing,
+      Tk = FrostThreat;
+    let largest = 0,
+      closing = 0,
+      snap = 0,
+      count = 0,
+      past = 0,
+      peak = 0;
+    const tip = new T.Vector3(),
+      point = tip.clone(),
+      forecastGrip = tip.clone();
+    for (const lord of [false, true])
+      for (let zone = 0; zone < 3; zone++) {
+        const actor = Art.warrior(lord ? 2 : 0, zone, [], false, null, { elite: 0 });
+        const data = actor.userData;
+        scene.add(actor);
+        for (let skin = 0; skin < 3; skin++) {
+          const s = Frost.initial(4);
+          s.wins = [1, 1, 1];
+          s.sigil = -1;
+          s.equip[9] = FrostArsenal.styled(s.equip[9], skin, 2);
+          const hero = Art.warrior(-1, -1, s.equip, false);
+          scene.add(hero);
+          for (const yaw of [-0.23, 0, 0.28])
+            for (const d of lord ? [1.735, 2.374, 3.194] : [1.19, 1.421, 1.849]) {
+              const label = [lord, zone, skin, yaw, d];
+              let at = null;
+              const g = new Frost.World(
+                s,
+                (type, p) => {
+                  if (type === "counter") Art.bindSteel.finish(view, p);
+                  if (type === "deflect") at = FrostFX.surface.parry(view, p);
+                },
+                () => 0.81,
+              );
+              D.practice(g, zone, lord ? 3 : 2);
+              const e = g.enemies[0],
+                h = g.h;
+              g.enemies = [e];
+              g.intro = 0;
+              const view = { game: g, units: new Map([[e, actor]]), t: 1, hero };
+              Object.assign(e, { x: 0, z: d, angle: Math.PI, cool: 9, stun: 2, elite: 0 });
+              Object.assign(h, { x: 0, z: 0, angle: yaw });
+              D.guard(g, { x: Math.sin(yaw), z: Math.cos(yaw) }, "key");
+              if (zone === 1) FrostBrace.adjust(g, true);
+              for (let i = 0; i < 67; i++) D.step(g, 1 / 120);
+              e.stun = 0;
+              const w = (e.wind = lord ? Tk.challenge(g, e, false) : Tk.start(g, e));
+              const hit = Tk.forecast(g, e, w);
+              if (!hit?.board) {
+                past++;
+                continue;
+              }
+              w.t = w.max - hit.eta + 0.0004;
+              data.bind = null;
+              data.carry = null;
+              hero.userData.pose(D.pose(g), 1, g);
+              const before = hero.userData.buckler.localToWorld(point.copy(hit.board)).clone();
+              actor.position.set(e.x, 0, e.z);
+              actor.rotation.y = e.angle;
+              Art.bindSteel.approach(view, e, actor);
+              data.pose(e, 1, g);
+              const prior = data.bind?.solution;
+              ensure(prior, "no forecast grip " + label);
+              data.hilt.localToWorld(forecastGrip.copy(prior.edge));
+              view.t = 1.0006;
+              Tk.advance(g, e, w, 0.0006);
+              ensure(at, "no steel impact " + label);
+              data.pose(e, view.t, g);
+              hero.userData.pose(D.pose(g), view.t, g);
+              const lock = data.bind;
+              ensure(lock?.solution, "no landed grip " + label);
+              const gap = data.hilt.localToWorld(tip.copy(lock.solution.edge)).distanceTo(lock.hit);
+              const err = before.distanceTo(lock.hit);
+              const c = forecastGrip.distanceTo(lock.hit);
+              const board = hero.userData.buckler.localToWorld(point.copy(hit.board));
+              const drift = before.distanceTo(board);
+              ensure(
+                gap < 0.001 && err < 0.018 && c < 0.02 && drift < 0.003,
+                "steel detached " + [...label, gap, err, c, drift],
+              );
+              largest = Math.max(largest, gap);
+              peak = Math.max(peak, err);
+              closing = Math.max(closing, c);
+              snap = Math.max(snap, drift);
+              count++;
+            }
+          Art.release(hero);
+        }
+        Art.release(actor);
+      }
+    ensure(count === 155 && past === 7, "unexplained shield passes " + [count, past]);
+    Object.assign(totals, {
+      heldSteel: count,
+      heldBypass: past,
+      heldGap: largest,
+      heldDent: peak,
+      heldTravel: closing,
+      heldSnap: snap,
+    });
+  }
+  checkSteelDeflection();
+
   function checkHeldGuards() {
     const D = FrostFencing,
       vec = () => new T.Vector3();
@@ -2266,7 +2382,7 @@ async function render() {
               const label = [...key, i, gap(c.age)];
               const delta = rot.angleTo(prev[i]),
                 step = tmp.distanceTo(last[i]);
-              ensure(delta < 0.71 && step < 0.41, "discontinuous saber  + [...label, delta, step]);
+              ensure(delta < 0.71 && step < 0.41, "discontinuous saber " + [...label, delta, step]);
               prev[i].copy(rot);
               last[i].copy(tmp);
               const marker = impacts.find((m) => m.side === i && m.age === c.age);

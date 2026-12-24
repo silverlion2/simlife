@@ -225,6 +225,8 @@ const FrostShieldRush = (() => {
     }
     if (a.block?.endure && a.recoil > 0) return;
     // A guard may have been raised before the opponent raised theirs.
+    // Do not snap a raised edge down onto a newly approaching boss.
+    if (!r && (a.brace?.high || a.brace?.level > 0)) return;
     if (!r) r = a.press = mount(g, g.s.equip[0]?.imprint?.skin || 0);
     if (!r) return;
     r.age += dt;

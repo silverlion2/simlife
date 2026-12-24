@@ -49,7 +49,7 @@ async function lesson({ page, ready, enter, save, check, capture, errors }) {
     .locator("#reviewMarks button")
     .evaluateAll((marks) => marks.map((m) => m.title));
   assert(
-    breakdown.some((x) => x.includes("持盾") || x.includes("力竭") || x.includes("截弹")),
+    breakdown.some((x) => /持盾|平架|高架|力竭|截弹/.test(x)),
     JSON.stringify(breakdown),
   );
   console.log(breakdown);
@@ -78,22 +78,64 @@ async function lesson({ page, ready, enter, save, check, capture, errors }) {
   await enter("$Escape", "controls", "adjust:right,4", "close", "$z");
   await ready();
   await page.mouse.move(478, 246);
-  await page.mouse.down({ button: "right" });
-  try {
-    await page.locator("#fervor.holding").waitFor();
-    await page.keyboard.down("d");
-    await capture("brace-turn");
-    await page.keyboard.up("d");
-  } finally {
-    await page.mouse.up({ button: "right" });
+  // Each hold starts fresh. A screenshot can take longer than a full
+  // stamina bar when the PC test runs on a software renderer.
+  async function holdRight(during) {
+    await page.mouse.down({ button: "right" });
+    try {
+      await page.locator("#fervor.holding").waitFor();
+      await during();
+    } finally {
+      await page.mouse.up({ button: "right" });
+    }
+    await page.waitForFunction(() => document.querySelector("#fervor:not(.holding)"));
   }
-  await page.waitForFunction(() => document.querySelector("#fervor:not(.holding)"));
+  async function lowerShield() {
+    await page.waitForFunction(() => document.querySelector("#brace b")?.textContent === "持盾");
+  }
+  await holdRight(async () => {
+    await page.mouse.wheel(0, -180);
+    await page.locator("#brace.high-guard").waitFor();
+    await page.keyboard.press("PageDown");
+    await lowerShield();
+    console.log("PASS wheel up to PageDown");
+  });
+  await enter("$z");
+  await ready();
+  await holdRight(async () => {
+    await page.keyboard.press("PageUp");
+    await page.locator("#brace.high-guard").waitFor();
+    await page.mouse.wheel(0, 140);
+    await lowerShield();
+    console.log("PASS PageUp to wheel down");
+  });
+  await enter("$z");
+  await ready();
+  await holdRight(async () => {
+    await page.mouse.wheel(0, -180);
+    await page.locator("#brace.high-guard").waitFor();
+    assert.equal(await button.locator("b").textContent(), "高架");
+    await capture("brace-high");
+  });
+  await enter("$z");
+  await ready();
+  await holdRight(async () => {
+    await page.keyboard.down("d");
+    try {
+      await capture("brace-turn");
+    } finally {
+      await page.keyboard.up("d");
+    }
+  });
   await enter("$t", "home");
   await ready();
   const after = await save();
+  assert.equal(after.zoom, before.zoom, "changing stance cannot zoom the scene");
   assert.deepEqual(after.wins, before.wins);
   assert.deepEqual(after.equip, before.equip);
   assert.deepEqual(errors, []);
-  console.log("PASS sustained PC guard, exhaustion, recoil replay, release outside button and reset");
+  console.log(
+    "PASS wheel and keyboard elevation, sustained PC guard, exhaustion, recoil replay, release outside button and reset",
+  );
 }
 module.exports = { lesson };

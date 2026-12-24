@@ -246,7 +246,8 @@ Art.bindSteel = (() => {
     const { edge, eta, normal, mark } = forecast;
     // Shorten the last inches of the stroke towards the receiving
     // surface. Never alter the arc for an out-of-range defender.
-    const block = g.art.guard > eta && FrostFencing.incomingGuard(g, e);
+    const block =
+      (g.art.guard > eta || g.art.brace?.raised) && FrostFencing.incomingGuard(g, e, forecast.board);
     const surface = view.hero.userData.hitSurface;
     let contact = null;
     if (block && surface) {

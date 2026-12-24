@@ -119,9 +119,125 @@ const FrostGuardFace = (() => {
       }
     };
   }
+  // A weapon edge is a segment swept by a finite radius. Its closest
+  // point on a triangle is either a cap, an edge pair or a crossing of
+  // the face. In particular, both ends can miss while the middle catches.
+  function segmentEdge(a, b) {
+    const x = a[0],
+      y = a[1],
+      z = a[2],
+      dx = b[0] - x,
+      dy = b[1] - y,
+      dz = b[2] - z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    return (p) => {
+      const rx = p.x - x,
+        ry = p.y - y,
+        rz = p.z - z;
+      const flat = rx * p.ax + ry * p.ay + rz * p.az;
+      const along = dx * p.ax + dy * p.ay + dz * p.az;
+      const perp = d2 - along * along;
+      const s = perp > 1e-14 ? clamp((rx * dx + ry * dy + rz * dz - flat * along) / perp) : 0;
+      const reach = s * along - flat;
+      if (reach <= 0 || reach >= p.length) return;
+      const u = rx + reach * p.ax - s * dx,
+        v = ry + reach * p.ay - s * dy,
+        w = rz + reach * p.az - s * dz;
+      const d = u * u + v * v + w * w;
+      if (d >= p.distance * p.distance) return;
+      p.distance = sqrt(d);
+      p.tx = x + s * dx;
+      p.ty = y + s * dy;
+      p.tz = z + s * dz;
+      p.at = reach;
+    };
+  }
+  function wedge(a, b, c, cap) {
+    const ab = segmentEdge(a, b),
+      bc = segmentEdge(b, c),
+      ca = segmentEdge(c, a);
+    const ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      uz = b[2] - a[2],
+      vx = c[0] - a[0],
+      vy = c[1] - a[1],
+      vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    const lx = min(a[0], b[0], c[0]),
+      hx = max(a[0], b[0], c[0]),
+      ly = min(a[1], b[1], c[1]),
+      hy = max(a[1], b[1], c[1]),
+      lz = min(a[2], b[2], c[2]),
+      hz = max(a[2], b[2], c[2]);
+    return (p, q) => {
+      const r = p.distance;
+      if (p.lx > hx + r || p.hx < lx - r || p.ly > hy + r || p.hy < ly - r || p.lz > hz + r || p.hz < lz - r)
+        return;
+      const dot = nx * p.ax + ny * p.ay + nz * p.az;
+      if (abs(dot) > 1e-12) {
+        const rx = p.x - a[0],
+          ry = p.y - a[1],
+          rz = p.z - a[2];
+        const d = -(nx * rx + ny * ry + nz * rz) / dot;
+        if (d >= 0 && d <= p.length) {
+          const x = rx + p.ax * d,
+            y = ry + p.ay * d,
+            z = rz + p.az * d;
+          const s = nx * (y * vz - z * vy) + ny * (z * vx - x * vz) + nz * (x * vy - y * vx);
+          const t = nx * (uy * z - uz * y) + ny * (uz * x - ux * z) + nz * (ux * y - uy * x);
+          if (s >= 0 && t >= 0 && s + t <= nx * nx + ny * ny + nz * nz) {
+            p.at = d;
+            p.tx = x + a[0];
+            p.ty = y + a[1];
+            p.tz = z + a[2];
+            p.distance = 0;
+            return;
+          }
+        }
+      }
+      p.range = q.range = r;
+      cap(p);
+      if (p.distance < r) p.at = 0;
+      q.distance = p.distance;
+      cap(q);
+      if (q.distance < p.distance) {
+        p.distance = q.distance;
+        p.tx = q.tx;
+        p.ty = q.ty;
+        p.tz = q.tz;
+        p.at = p.length;
+      }
+      ab(p);
+      bc(p);
+      ca(p);
+    };
+  }
+  const wedges = outlines.map(() => /** @type {Array<(p:any,q:any)=>void>} */ ([]));
+  // The tower boss sits on a stepped forged collar. Use these radial
+  // sections for both the shoulder of the casting and the centre stone.
+  const collar = [
+    [0.155, 0.193],
+    [0.132, 0.211],
+    [0.121, 0.224],
+    [0.111, 0.228],
+    [0.102, 0.319],
+    [0.094, 0.333],
+    [0.056, 0.335],
+  ];
+  const rivet = (i, j) => {
+    const a = (i * Math.PI) / 6,
+      [r, z] = collar[j];
+    return [r * sin(a), r * cos(a), z];
+  };
   function facets(skin) {
     const parts = [];
-    const add = (a, b, c) => parts.push(triangle(...a, ...b, ...c));
+    const add = (a, b, c) => {
+      const cap = triangle(...a, ...b, ...c);
+      parts.push(cap);
+      wedges[skin].push(wedge(a, b, c, cap));
+    };
     const edge = outline(skin);
     const bands = skin
       ? rings
@@ -148,7 +264,13 @@ const FrostGuardFace = (() => {
     for (let i = 0; i < 12; i++) {
       const a = (i * Math.PI) / 6,
         b = ((i + 1) * Math.PI) / 6;
-      add(lip(a), lip(b), [0, 0, cap]);
+      if (skin === 2) {
+        for (let j = 1; j < collar.length; j++) {
+          add(rivet(i, j - 1), rivet(i + 1, j - 1), rivet(i, j));
+          add(rivet(i + 1, j - 1), rivet(i + 1, j), rivet(i, j));
+        }
+        add(rivet(i, collar.length - 1), rivet(i + 1, collar.length - 1), [0, 0, cap]);
+      } else add(lip(a), lip(b), [0, 0, cap]);
       if (skin === 1) {
         const root = (u) => [0.418 * sin(u), 0.418 * cos(u), 0.13];
         add(root(a - 0.092), root(a + 0.092), [0.533 * sin(a), 0.533 * cos(a), 0.16]);
@@ -156,8 +278,9 @@ const FrostGuardFace = (() => {
     }
     return parts;
   }
-  function rim(skin, x, y) {
+  function margin(skin, x, y) {
     const edge = outline(skin);
+    let separation = Infinity;
     for (let i = 0; i < edge.length; i++) {
       const [ax, ay] = edge[i],
         [bx, by] = edge[(i + 1) % edge.length];
@@ -165,10 +288,11 @@ const FrostGuardFace = (() => {
         dy = by - ay;
       // The shared outlines are clockwise. Include the projecting points
       // outside the ring in the edge reading.
-      if (dy * (x - ax) - dx * (y - ay) < 0.052 * hypot(dx, dy)) return true;
+      separation = min(separation, (dy * (x - ax) - dx * (y - ay)) / hypot(dx, dy));
     }
-    return false;
+    return separation;
   }
+  const rim = (skin, x, y) => margin(skin, x, y) < 0.052;
   const mesh = outlines.map((_, i) => facets(i));
   const tolerance = 1e-6;
   const wrap = (a) => atan2(sin(a), cos(a));
@@ -179,16 +303,19 @@ const FrostGuardFace = (() => {
     if (!a.brace?.raised || !(a.guard > 0) || a.press?.stroke >= 0) return null;
     const skin = g.s.equip[9]?.imprint?.skin || 0;
     const mount = a.press?.front;
-    if (!mount)
+    if (!mount) {
+      const high = Brace.high,
+        k = Brace.elevation(a.brace);
       return {
         skin,
-        x: 0.073,
-        y: g.s.equip[0]?.imprint?.skin === 4 ? 1.345 : 1.316,
-        z: 0.765,
-        pitch: -0.071,
-        roll: 0.051,
+        x: 0.073 + high.x * k,
+        y: (g.s.equip[0]?.imprint?.skin === 4 ? 1.345 : 1.316) + high.y * k,
+        z: 0.765 + high.z * k,
+        pitch: -0.071 + high.pitch * k,
+        roll: 0.051 + high.roll * k,
         yaw: 0,
       };
+    }
     const yaw = -0.396 * mount.fold,
       pitch = -0.062;
     const cap = mount.cap;
@@ -324,6 +451,222 @@ const FrostGuardFace = (() => {
     }
     return null;
   }
-  return { outline, point, rings, crown, frame, flight };
+  // Earliest possible arrival at a separating plane. A negative
+  // velocity here means the weapon is currently moving away.
+  function arrive(gap, toward, accel) {
+    if (gap <= 0) return 0;
+    const den = toward + sqrt(toward * toward + 2 * accel * gap);
+    return den > 0 ? (2 * gap) / den : Infinity;
+  }
+  function projectEdge(v, nx, ny, nz) {
+    return v.vx * nx + v.vy * ny + v.vz * nz;
+  }
+  // The plane through the closest point separates the complete blade
+  // from this triangle. Project both caps onto it. The heel can stop at
+  // the guard and the tip can reach full extension during this step.
+  // Neither can shorten during the active part of a blow. Bound extension
+  // separately so motion along the blade costs nothing on a tangent.
+  function nextEdge(p, q, radius, accel, extension, sliding, eps) {
+    const l = p.distance;
+    const gap = l - radius;
+    if (gap <= eps) return 0;
+    const nx = (p.x + p.ax * p.at - p.tx) / l,
+      ny = (p.y + p.ay * p.at - p.ty) / l,
+      nz = (p.z + p.az * p.at - p.tz) / l;
+    const flat = p.ax * nx + p.ay * ny + p.az * nz;
+    const extra = -(sliding ? flat : min(0, flat)) * extension + p.margin;
+    return min(
+      arrive(max(gap, gap - flat * p.at), extra - projectEdge(p, nx, ny, nz), accel),
+      arrive(max(gap, gap + flat * (p.length - p.at)), extra - projectEdge(q, nx, ny, nz), accel),
+    );
+  }
+  function place(p, q, t, b, old, slide, a, turn, prevX, prevZ, dx, dz, heel, tip) {
+    const x = prevX + t * dx,
+      z = prevZ + t * dz;
+    const angle = a + t * turn,
+      s = sin(angle),
+      c = cos(angle);
+    const yaw = old.yaw + t * slide.spin,
+      cy = cos(yaw),
+      sy = sin(yaw);
+    const row = old.roll + t * slide.roll,
+      pitch = old.pitch + t * slide.tilt;
+    const yy = b.y - old.y - t * slide.lift;
+    const ex = b.x * c - b.z * s,
+      ez = b.x * s + b.z * c;
+    const ox = z * s - x * c - old.x - t * slide.right,
+      oz = -x * s - z * c - old.z - t * slide.depth;
+    const map = (v, l) => {
+      const rx = ox + l * ex,
+        rz = oz + l * ez;
+      local(v, rx * cy - rz * sy, yy, rx * sy + rz * cy, pitch, row);
+    };
+    map(p, heel);
+    map(q, tip);
+  }
+  const endPoint = () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    tx: 0,
+    ty: 0,
+    tz: 0,
+    distance: Infinity,
+    radius: Infinity,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+  });
+  function velocity(p, next, dt) {
+    p.vx = (next.x - p.x) / dt;
+    p.vy = (next.y - p.y) / dt;
+    p.vz = (next.z - p.z) / dt;
+  }
+  // Evaluate a moving blade in the board's frame. Position travels
+  // linearly over one simulation tick. The edge itself follows its
+  // original curved/thrusting path, including the finite heel.
+  function steel(g, w, prior, first, last, edgeAt, edgeSpeed, rate, prevX, prevZ, endX, endZ) {
+    const now = frame(g);
+    if (!now || last < first) return null;
+    const dx = endX - prevX,
+      dz = endZ - prevZ;
+    const travel = hypot(dx, dz);
+    if (hypot(prevX, prevZ) > w.range + 1.27 + travel) return null;
+    const old = prior?.board?.skin === now.skin ? prior.board : now;
+    const a = prior?.angle ?? g.h.angle,
+      turn = wrap(g.h.angle - a);
+    const spin = now.yaw - old.yaw,
+      tilt = now.pitch - old.pitch,
+      roll = now.roll - old.roll;
+    const right = now.x - old.x,
+      depth = now.z - old.z,
+      lift = now.y - old.y;
+    const radius = w.move.width,
+      sections = wedges[now.skin],
+      form = Brace.form(now.skin);
+    const p = {
+      ...endPoint(),
+      margin: 0,
+      ax: 0,
+      ay: 0,
+      az: 0,
+      length: 0,
+      at: 0,
+      radius: Infinity,
+      lx: 0,
+      hx: 0,
+      ly: 0,
+      hy: 0,
+      lz: 0,
+      hz: 0,
+    };
+    const q = endPoint();
+    // Bound change in separation by world motion of the finite edge
+    // plus the furthest point of the board, including a simultaneous
+    // pivot. No assumption about the direction of the contact normal.
+    const peak = max(hypot(prevX, prevZ), hypot(endX, endZ));
+    const twist = abs(turn) + abs(spin) + abs(tilt) + abs(roll);
+    const facetMotion = hypot(right, lift, depth);
+    const speed =
+      travel + edgeSpeed + 1.731 * abs(turn) + facetMotion + 0.775 * (abs(spin) + abs(tilt) + abs(roll));
+    const spinAccel = abs(turn) * (abs(turn) * peak + 2 * travel);
+    const range = peak + w.length + 4.8;
+    const fixed =
+      w.id === 0
+        ? 4 * w.length * w.move.arc * w.move.arc
+        : w.id === 1
+          ? 6 * (w.lord ? 3.302 : 1.735)
+          : 6 * 0.198;
+    const stroke =
+      w.id === 0 ? 0 : w.length * rate * (w.id === 1 ? (w.lord ? 0.419 * 1.562 : 0.424 * 1.933) : 0.843);
+    const accel =
+      fixed * rate * rate +
+      6 * stroke * rate +
+      twist * (2 * (travel + facetMotion + edgeSpeed) + twist * range);
+    const wide = Rush.face(now.skin).w;
+    const eps = 0.000002;
+    const slide = { spin, tilt, roll, right, depth, lift };
+    const lead = endPoint(),
+      toe = endPoint();
+    let t = first;
+    for (let i = 0; i < 160; i++) {
+      const x = prevX + t * dx,
+        z = prevZ + t * dz;
+      const angle = a + t * turn,
+        s = sin(angle),
+        c = cos(angle);
+      const distance = hypot(x, z);
+      const front = x * s + z * c + form.cosine * distance;
+      if (front > tolerance) {
+        // The norm term is convex. Its tangent underestimates the
+        // distance from the front sector throughout this interval.
+        const towards = -(
+          dx * s +
+          dz * c +
+          turn * (x * c - z * s) +
+          (form.cosine * (x * dx + z * dz)) / distance
+        );
+        const wait = arrive(front, towards, spinAccel);
+        if (wait > last - t) return null;
+        t += wait;
+        continue;
+      }
+      const b = edgeAt(t);
+      // A hammer stops extending before it lands. A sword heel only
+      // starts travelling after it clears the hand.
+      const extension = b.l >= w.length - 1e-10 ? 0 : 6 * b.q * (1 - b.q) * stroke;
+      const sliding = w.id === 2 && b.heel > (w.lord ? 0.38 : 0.116);
+      place(p, q, t, b, old, slide, a, turn, prevX, prevZ, dx, dz, b.heel, b.l);
+      const dt = min(0.00001, max(1e-10, last - t));
+      place(lead, toe, t + dt, edgeAt(t + dt), old, slide, a, turn, prevX, prevZ, dx, dz, b.heel, b.l);
+      velocity(p, lead, dt);
+      velocity(q, toe, dt);
+      p.margin = 0.5 * accel * dt + 1e-8;
+      p.length = b.l - b.heel;
+      p.ax = (q.x - p.x) / p.length;
+      p.ay = (q.y - p.y) / p.length;
+      p.az = (q.z - p.z) / p.length;
+      p.lx = min(p.x, q.x);
+      p.hx = max(p.x, q.x);
+      p.ly = min(p.y, q.y);
+      p.hy = max(p.y, q.y);
+      p.lz = min(p.z, q.z);
+      p.hz = max(p.z, q.z);
+      let jump = Infinity;
+      let best = radius + eps * 2;
+      let stop = /** @type {null | Record<string,any>} */ (null);
+      for (const part of sections) {
+        const bound = radius + speed * min(last - t, jump) + eps * 2;
+        p.distance = bound;
+        part(p, q);
+        if (p.distance >= bound) continue;
+        if (p.distance <= radius + eps) {
+          if (p.distance < best) {
+            best = p.distance;
+            stop = {
+              x: p.tx,
+              y: p.ty,
+              z: p.tz,
+              side: clamp(p.tx / wide, -1, 1),
+              skin: now.skin,
+              rim: rim(now.skin, p.tx, p.ty),
+              reach: b.heel + p.at,
+              high: old.pitch + t * tilt < -0.361,
+              stroke: w.id,
+              direction: b.a,
+            };
+          }
+          jump = 0;
+        } else if (jump > 0) {
+          jump = min(jump, nextEdge(p, q, radius, accel, extension, sliding, eps));
+        }
+      }
+      if (stop) return { fraction: t, edge: b, stop };
+      if (!(jump > 0) || jump > last - t) return null;
+      t += jump;
+    }
+    return null;
+  }
+  return { outline, point, rings, crown, collar, rivet, margin, frame, flight, steel };
 })();
 if (typeof module !== "undefined") module.exports = FrostGuardFace;

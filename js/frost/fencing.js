@@ -256,11 +256,11 @@ const FrostFencing = (() => {
   }
   // Record the bearing at interception, before an instant counter can
   // move the attacker. A resolved projectile carries its shield-local stop.
-  function bracing(g, origin, source, owner, strong) {
+  function bracing(g, origin, source, owner, strong, board = /** @type {any} */ (undefined)) {
     const id = weapon(g.s);
     const incident = angle(g.h, origin) - g.h.angle;
     const relative = Math.atan2(Math.sin(incident), Math.cos(incident));
-    const stop = (source === "missile" && origin.board) || null;
+    const stop = board ?? (source === "missile" ? origin.board : origin.striking?.board) ?? null;
     const side = stop ? stop.side : Math.sin(relative);
     const attacker = owner ?? origin;
     const missile = source === "missile";
@@ -293,16 +293,21 @@ const FrostFencing = (() => {
       z: attacker.z,
     };
   }
-  const canBlock = (g, origin, source) =>
+  const canBlock = (
+    g,
+    origin,
+    source,
+    board = source === "missile" ? origin?.board : origin?.striking?.board,
+  ) =>
     g.art.guard > 0 &&
     !(g.art.press?.stroke >= 0) &&
     origin &&
     (source === "claw" || source === "missile") &&
-    (source === "missile" && origin.board !== undefined
-      ? !!origin.board
-      : cover.covers(g, angle(g.h, origin) - g.h.angle));
-  function incomingGuard(g, e) {
-    return canBlock(g, e, "claw") ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect) : null;
+    (board !== undefined ? !!board : cover.covers(g, angle(g.h, origin) - g.h.angle));
+  function incomingGuard(g, e, board = /** @type {any} */ (undefined)) {
+    return canBlock(g, e, "claw", board)
+      ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect, board)
+      : null;
   }
   function defend(g, origin, source, owner) {
     const { art: a, h } = g;
@@ -399,6 +404,7 @@ const FrostFencing = (() => {
       action: {
         id: weapon(g.s),
         guard: a.guard / brace,
+        elevation: cover.elevation(a.brace),
         ease,
         recoil: a.recoil / 0.238,
         block: a.block,

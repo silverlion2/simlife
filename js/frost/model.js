@@ -2038,7 +2038,7 @@ const Frost = (() => {
       this.danger.push(hazard);
       this.emit("omen", hazard);
     }
-    ai(e, dt) {
+    ai(e, dt, prior = /** @type {any} */ (null)) {
       const h = this.h;
       conditions.step(e, dt);
       e.flash -= dt;
@@ -2050,7 +2050,7 @@ const Frost = (() => {
         if (this.practice.mode !== 0) e.angle = bearing(e, h);
         return;
       }
-      if (impact.step(this, e, dt, true)) return;
+      if (impact.step(this, e, dt, true, prior)) return;
       if (this.trail && this.rank >= 2 && e.elite && e.kind === 0 && !e.buckler)
         e.buckler = bulwark.create(this.zone);
       if (e.buckler && bulwark.step(this, e, dt)) return;
@@ -2162,6 +2162,10 @@ const Frost = (() => {
       const h = this.h;
       journal.mark(this);
       const previous = missiles.poses(this);
+      const prior =
+        this.art.brace.raised && this.enemies.some((e) => e.wind && !e.wind.ranged)
+          ? (previous?.get(h) ?? threat.priorPose(this))
+          : null;
       // Share one set of starting poses for projectiles and blades.
       // Intercepts retain priority before enemy blades can reach a body.
       const sweep = !this.town && fencing.capture(this, dt, previous);
@@ -2333,7 +2337,7 @@ const Frost = (() => {
       physics.advance(this, dt);
       fleet.current(this, dt);
       formation.arrange(this, dt);
-      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt);
+      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, prior);
       if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);

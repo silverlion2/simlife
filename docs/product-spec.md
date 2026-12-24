@@ -530,3 +530,7 @@ Let a player who keeps the guard key down withstand more than one strike. Preser
 ### Intercepting a bolt on a fitted shield
 
 In a maintained guard the shape on the character determines the outline that can intercept a low staff cast or a horizontal shard. A side shot can miss the plate and hit the knight. A wide rim can catch a shot that would have passed the body. Keep the responsive tap and its return timing intact. Readers of the replay should be able to tell a rim contact from a central stop or a bypass.
+
+### High and level defence
+
+A PC player can respond to the attacker’s pose. While holding guard, scroll up or press PageUp to shelter the visor. Scroll down or press PageDown to cover the torso. Show the transition, stamina and current stance, retain zoom outside the hold, and leave the original brief counter available on a new press. A raised short shield catches a descending strike but can expose the belly. A tower's upper rim may already meet the blow. A sweep drives a lateral step, a thrust sends the defender back and a chop compresses the arm before the knees take the load. Preserve the difference between an exhausted catch and a clean pass in the drill and review.

@@ -2162,7 +2162,10 @@ Art.warrior = (() => {
     else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
     // Capture the physical shield before fitting a two-hand grip or bow.
-    if (hero) actor.userData.buckler = arms[1].weapon;
+    if (hero) {
+      actor.userData.buckler = arms[1].weapon;
+      if (FrostShieldRush.freeHand(kit[0].skin)) actor.userData.boardSkin = kit[9].skin;
+    }
     const longarms =
       !hero || kit[0].skin < 3
         ? null
@@ -2198,6 +2201,7 @@ Art.warrior = (() => {
     if (!hero && !boss && !mage && arms[1].hasShield) {
       const guard = arms[1].weapon;
       actor.userData.guardPlate = guard;
+      actor.userData.boardZone = p.zone;
       actor.userData.guardPieces = actor.userData.hitSurface.parts.filter((part) => {
         for (let node = part.joint; node; node = node.parent) if (node === guard) return true;
         return false;
