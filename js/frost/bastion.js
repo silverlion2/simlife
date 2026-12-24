@@ -3,6 +3,8 @@
 // Battle state never goes into the save. Each bolt has a release time,
 // flight and point of impact shared by the effects and the simulation.
 const FrostBastion = (() => {
+  const winch = typeof module !== "undefined" ? require("./windlass") : FrostWindlass;
+  const quarrel = typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const gunner = () => (typeof module !== "undefined" ? require("./ordnance") : FrostOrdnance);
@@ -75,6 +77,7 @@ const FrostBastion = (() => {
   const initial = () => ({
     version: 1,
     kinds: [0, 1, 2],
+    rack: winch.initial(),
     tiers: [1, 1, 1],
     wins: zero(),
     best: zero(),
@@ -113,6 +116,7 @@ const FrostBastion = (() => {
       o.intact.some((n, i) => n > o.wins[i]) ||
       !wearable(o, o.badges, o.patina) ||
       !arms.valid(o.device) ||
+      !winch.valid(o) ||
       !int(o.shells, cap)
     )
       return false;
@@ -195,6 +199,9 @@ const FrostBastion = (() => {
         z: line,
         hp: spec.max,
         clock: 0.26 + id * 0.21,
+        ammo: g.s.bastion.rack.load[id],
+        pitch: 0,
+        fire: spec.kind === 0 ? winch.data() : null,
         angle: Math.PI,
         kick: 0,
         flash: 0,
@@ -205,6 +212,8 @@ const FrostBastion = (() => {
       gates,
       flights: /** @type {any[]} */ ([]),
       signal: 60,
+      salvo: winch.data(),
+      motion: new Map(),
       boost: 0,
       shots: 0,
       damage: 0,
@@ -239,7 +248,9 @@ const FrostBastion = (() => {
     for (const gate of s.gates) {
       if (!gate.hp) continue;
       mend(g, gate, Math.round(gate.max * 0.24));
-      gate.clock = 0;
+      // A rally accelerates the ratchet. Keep a bolt already on its
+      // power stroke until the cable has cleared the nock.
+      if (gate.kind !== 0 || !gate.kick) gate.clock = 0;
     }
     g.emit("rallyGate", s.gates);
     return true;
@@ -367,10 +378,6 @@ const FrostBastion = (() => {
   function advance(g, p, dt) {
     p.left = Math.max(0, p.left - dt);
     const u = 1 - p.left / p.life;
-    if (p.kind === 0 && p.target.hp > 0) {
-      p.tx = p.target.x;
-      p.tz = p.target.z;
-    }
     p.x = p.sx + (p.tx - p.sx) * u;
     p.y = p.sy + (p.end - p.sy) * u + 4 * u * (1 - u) * lift[p.kind];
     p.z = p.sz + (p.tz - p.sz) * u;
@@ -385,12 +392,12 @@ const FrostBastion = (() => {
         g.h.mp = Math.min(100, g.h.mp + 12);
       }
     } else {
-      const school = ["boltGate", "frostGate", "bombGate"][k];
+      const school = k === 1 ? "frostGate" : "bombGate";
       for (const e of g.enemies) {
-        if (e.hp <= 0 || (k === 0 ? e !== t : gap(p, e) > engines[k].area)) continue;
+        if (e.hp <= 0 || gap(p, e) > engines[k].area) continue;
         if (k === 1) e.slow = 2;
         const hp = e.hp;
-        g.hit(e, p.n * (k === 0 && e.kind === 2 ? 1.5 : 1), school, p.owner, k === 0 ? 0.48 : 0.21);
+        g.hit(e, p.n, school, p.owner, 0.21);
         g.siege.damage += hp - Math.max(e.hp, 0);
       }
     }
@@ -402,24 +409,32 @@ const FrostBastion = (() => {
       const hurt = g.siege.gates.filter((a) => a.hp > 0 && a.hp < a.max);
       return hurt.sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || null;
     }
-    const pool = g.enemies.filter((e) => e.hp > 0 && gap(gate, e) <= engines[k].reach);
+    const origin = k === 0 ? { x: gate.x, z: gate.z + setback } : gate;
+    const pool = g.enemies.filter((e) => e.hp > 0 && gap(origin, e) <= engines[k].reach);
     if (k === 2)
       return pool.sort(
         (a, b) => Number(b.kind === 1) - Number(a.kind === 1) || gap(gate, b) - gap(gate, a),
       )[0];
-    return pool.sort((a, b) => gap(gate, a) - gap(gate, b))[0];
+    return pool.sort((a, b) => gap(origin, a) - gap(origin, b))[0];
   }
   const firepower = (gate, rank) =>
     Math.round(gate.power * (gate.kind === 3 ? 1 : Math.pow(fronts[rank - 1].hp, 0.547)));
   function rounds(g, s, dt, prior) {
     s.flights = s.flights.filter(
-      (p) => !g.result && (p.kind === 4 ? gunner().advance(g, p, dt, prior, breach) : advance(g, p, dt)),
+      (p) =>
+        !g.result &&
+        (p.kind === 4
+          ? gunner().advance(g, p, dt, prior, breach)
+          : p.kind === 0
+            ? quarrel.advance(g, p, dt)
+            : advance(g, p, dt)),
     );
   }
   function tick(g, dt, prior = /** @type {ReturnType<typeof capture>} */ (null)) {
     const s = g.siege;
     if (g.result) return;
     if (g.practice?.sluice?.artillery) return rounds(g, g.practice.sluice, dt, prior);
+    quarrel.frame(s, g.enemies, dt);
     s.boost = Math.max(0, s.boost - dt);
     if (!s.boost) charge(s, dt * 2.9);
     rounds(g, s, dt, prior);
@@ -433,12 +448,23 @@ const FrostBastion = (() => {
       gate.clock = Math.max(0, gate.clock - dt * (s.boost ? 2 : 1));
       const victim = target(g, gate);
       if (!victim) continue;
-      gate.angle = victim === gate ? Math.PI : Math.atan2(victim.x - gate.x, victim.z - gate.z - setback);
+      const aim = k === 0 ? quarrel.solution(g, gate, victim, setback) : null;
+      if (aim) {
+        if (gate.kick > 0.196 && gate.clock > 0) continue;
+        gate.angle = aim.angle;
+        gate.pitch = aim.pitch;
+      } else
+        gate.angle = victim === gate ? Math.PI : Math.atan2(victim.x - gate.x, victim.z - gate.z - setback);
       if (gate.clock > 0) continue;
       gate.clock = engines[k].period;
       gate.kick = 0.28;
       s.shots++;
-      launch(g, k, gate, victim, firepower(gate, g.rank));
+      const power = firepower(gate, g.rank);
+      if (aim) {
+        const flight = quarrel.loose(s, gate, victim, power, aim, engines[k].reach);
+        s.flights.push(flight);
+        g.emit("launchGate", flight);
+      } else launch(g, k, gate, victim, power);
     }
   }
   const moves = ["断桩钳", "雷螺炮", "撞城", "沉船齐射"];
@@ -528,6 +554,8 @@ const FrostBastion = (() => {
       if (!g.move.x && !g.move.z) pass.travel = Math.max(pass.travel, gap(g.h, pass.before));
       else pass.before = null;
     }
+    const tetherOwner = e.hobbled?.owner;
+    const tether = e.hobbled ? quarrel.restraint(g, e, dt) : 1;
     e.slow = Math.max(0, e.slow - dt);
     e.lured = Math.max(0, e.lured - dt);
     const boss = e.kind === 2;
@@ -586,12 +614,15 @@ const FrostBastion = (() => {
     if (ready) return;
     const slow = e.slow ? (boss ? 0.79 : 0.58) : 1;
     const speed = (boss ? 1.05 : e.kind === 1 ? 1.37 : 2.02) * slow * (1 + (g.rank - 1) * 0.027);
-    const stride = speed * dt;
+    const stride = speed * tether * dt;
+    if (tether < 1) quarrel.count(g.siege, tetherOwner, "denied", speed * (1 - tether) * dt);
     e.walk += stride * 5.81;
     g.moveBy(e, Math.sin(e.angle) * stride, Math.cos(e.angle) * stride);
   }
   return {
     zone,
+    winch,
+    quarrel,
     breakers,
     lanes,
     names,

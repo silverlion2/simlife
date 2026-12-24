@@ -325,13 +325,11 @@ FrostFX.barrage = (() => {
     const group = new T.Group(),
       f = new Form(),
       k = p.kind,
-      c = p.returning ? 0xffbd54 : fire[k],
+      c = p.returning ? 0xffbd54 : !k ? [fire[0], 0xf87830, 0x73e3ce][p.load] : fire[k],
       hi = p.returning ? 0xffffdc : core[k];
-    const size = k === 4 ? p.r : [0.081, 0.13, 0.219, 0.143][k];
+    const size = k === 4 ? p.r : [0.031, 0.13, 0.219, 0.143][k];
     if (k === 0) {
-      f.rod(lit(hi), 0, 0, -0.397, 0.087, 0.901, 0.079, pi / 2);
-      f.tip(alloy(0xb8c7cd), 0, 0, 0.137, 0.244, 0.336, 0.182, pi / 2);
-      f.rod(lit(c), 0, 0, -0.047, 0.188, 0.11, 0.188, pi / 2);
+      Art.quarrel(f, p.load);
     } else {
       if (k === 4) casting(f, size, c, hi);
       else if (k === 2) {
@@ -363,7 +361,7 @@ FrostFX.barrage = (() => {
       [0.23, c, 0.65],
       [1, c, 0],
     ];
-    if (k === 4) for (const tint of profile) tint[2] *= 0.614;
+    if (!k || k === 4) for (const tint of profile) tint[2] *= k ? 0.614 : 0.265;
     row.band(parts, profile, () => [0, 0, 0]);
     const mesh = row.mesh(),
       pos = mesh.geometry.getAttribute("position");
@@ -375,7 +373,7 @@ FrostFX.barrage = (() => {
     if (marker) group.add(marker);
     const { x: sx, y: sy, z: sz } = (k !== 4 && muzzles.get(p)) || { x: p.sx, y: p.sy, z: p.sz };
     const duration = k === 4 ? p.duration : p.life;
-    const dt = Math.min(k === 4 ? (p.returning ? 0.054 : 0.186) : 0.37, duration * 0.73);
+    const dt = Math.min(k === 4 ? (p.returning ? 0.054 : 0.186) : k ? 0.37 : 0.108, duration * 0.73);
     group.userData.advance = (view) => {
       if (marker) {
         marker.userData.advance();
@@ -388,7 +386,8 @@ FrostFX.barrage = (() => {
       for (let j = 0; j <= parts; j++) {
         const q = j / parts;
         const u = phase - Math.min(phase, dt / duration) * (1 - q);
-        if (k === 4) direction.set(p.vx, p.vy - O.gravity * u * duration, p.vz).normalize();
+        if (!k) direction.set(p.vx, p.vy, p.vz).normalize();
+        else if (k === 4) direction.set(p.vx, p.vy - O.gravity * u * duration, p.vz).normalize();
         else direction.set(dx, p.end - sy + 4 * (1 - 2 * u) * W.lift[k], dz).normalize();
         right
           .crossVectors(direction, eye)
@@ -397,11 +396,15 @@ FrostFX.barrage = (() => {
         const { x, y, z } =
           k === 4
             ? O.at(p, u * duration)
-            : {
-                x: sx + dx * u,
-                z: sz + dz * u,
-                y: sy + (p.end - sy) * u + 4 * u * (1 - u) * W.lift[k],
-              };
+            : !k
+              ? j === parts
+                ? p
+                : W.quarrel.trail(p, u * duration)
+              : {
+                  x: sx + dx * u,
+                  z: sz + dz * u,
+                  y: sy + (p.end - sy) * u + 4 * u * (1 - u) * W.lift[k],
+                };
         if (j === parts) orb.position.set(x, y, z);
         for (let m = 0; m < profile.length; m++) {
           const w = profile[m][0];
@@ -415,8 +418,13 @@ FrostFX.barrage = (() => {
         }
       }
       pos.needsUpdate = true;
-      orb.quaternion.setFromUnitVectors(forward, direction);
-      orb.rotateZ(k === 4 ? p.elapsed * (p.returning ? -21.2 : 11.8) : phase * (k === 0 ? 1 : 7.99));
+      if (!k) {
+        const roll = W.quarrel.roll(p);
+        orb.rotation.set(-Math.atan2(p.vy, Math.hypot(p.vx, p.vz)), Math.atan2(p.vx, p.vz), roll, "YXZ");
+      } else {
+        orb.quaternion.setFromUnitVectors(forward, direction);
+        orb.rotateZ(k === 4 ? p.elapsed * (p.returning ? -21.2 : 11.8) : phase * 7.99);
+      }
     };
     return group;
   }
@@ -437,7 +445,11 @@ FrostFX.barrage = (() => {
     if (!g.result) {
       for (const p of g.siege?.flights ?? g.practice?.sluice?.flights ?? [])
         use(p.returning ? p.contact : p, () => shot(p));
-      for (const e of g.enemies) if (e.aim) use(e.aim, () => warning(g, e, e.aim));
+      for (const e of g.enemies) {
+        if (e.aim) use(e.aim, () => warning(g, e, e.aim));
+        const line = e.hobbled;
+        if (line && e.hp > 0) use(line, () => Art.mooring(view.units.get(e), line));
+      }
     }
     for (const [key, old] of saved)
       if (!alive.has(key)) {
@@ -656,14 +668,43 @@ FrostFX.barrage = (() => {
         size = [0.471, 0.861, 1.179, 0.75, 0.88][k];
       tip.set(p.sx, p.sy, p.sz);
       if (!hostile) {
-        view.monuments?.userData.muzzle?.(p.owner, tip);
+        if (k === 0) tip.set(p.bolt.aim.start.x, p.bolt.aim.start.y, p.bolt.aim.start.z);
+        else view.monuments?.userData.muzzle?.(p.owner, tip);
         muzzles.set(p, tip.clone());
       }
       if (hostile) exhaust(view, p);
       else blaze(view, tip.x, tip.y, tip.z, k, size, true);
+    } else if (type === "quarrelStrike") {
+      const actor = view.units.get(p.e);
+      const seat = Art.carapace.pin(p.spot);
+      if (seat) seat.joint.localToWorld(tip.copy(seat.at));
+      else tip.set(p.x, p.y, p.z);
+      blaze(view, tip.x, tip.y, tip.z, p.load === 2 ? 3 : 0, p.pass ? 0.206 : 0.371, true);
+      if (!p.pass && p.load !== 2 && actor) {
+        const bolt = Art.fixture(actor, p);
+        const life = p.e.hp > 0 ? 1.474 : p.e.kind === 2 ? 0.884 : 0.656;
+        view.timed(bolt, life, (u) => {
+          bolt.userData.set(u * life);
+          bolt.scale.setScalar(Math.min(1, (1 - u) * 7.57));
+        });
+      }
+    } else if (type === "cutMooring") {
+      const moored = view.barrage.get(p.line);
+      if (moored) {
+        view.barrage.delete(p.line);
+        for (const post of p.line.posts)
+          blaze(view, post.x, 0.236, post.z, 3, p.reason === "overload" ? 0.458 : 0.251, true);
+        view.timed(moored, 0.23, (u) => moored.userData.advance(view, u));
+      }
+    } else if (type === "moorCarapace") {
+      for (const post of p.line.posts) blaze(view, post.x, 0.136, post.z, 3, 0.279, true);
     } else if (type === "roundReturned") {
       blaze(view, p.x, p.y, p.z, 0, 0.38, true);
     } else if (type === "landGate") {
+      if (!p.kind) {
+        if (!p.impact && p.y < 0.35) blaze(view, p.x, p.y, p.z, 0, 0.287, true);
+        return;
+      }
       if (p.kind === 4 && p.contact?.kind !== "land") {
         if (p.contact?.gate) exhaust(view, p, p.contact);
         // The shield, hull or plank owns the sparks at actual contact.
@@ -740,6 +781,7 @@ FrostFX.barrage = (() => {
     for (const e of g.enemies) {
       const [x, y] = view.project(e, e.kind === 2 ? 4.31 : e.kind === 1 ? 2.442 : 1.785);
       if (e.aim && e.kind !== 2) label(W.moves[e.aim.kind], x, y - 6, "#ffb697", 12);
+      else if (e.hobbled) label(e.hobbled.tension > 0.81 ? "锚索绷紧" : "锚索牵制", x, y - 6, "#8df4db", 12);
       else if (e.lured > 0) label("追击", x, y - 6, "#7cf7ec", 12);
       else if (e.slow > 0 && e.kind !== 2) label("缓速", x, y - 6, "#91e8ff", 11);
     }
@@ -774,5 +816,5 @@ FrostFX.barrage = (() => {
       label(warning, x, y - 9, left <= 0.178 ? "#fff4a3" : "#ffc7d5", 14);
     }
   }
-  return { step, event, labels };
+  return { step, event, labels, shot };
 })();

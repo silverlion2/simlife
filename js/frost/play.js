@@ -1892,6 +1892,7 @@
         if (game.enter(FrostBastion.zone, wall.rank)) changeScene();
         return;
       }
+      if (wall.rack?.drive?.(cmd, n)) return;
       if (wall.id === -2 && view.inspection) {
         if (cmd === "wallTurn") return view.inspection.turn(Math.PI);
         wall.angle = view.inspection.angle();
@@ -1900,7 +1901,7 @@
         if (cmd === "wallWear") view.dress();
         save();
       }
-      refreshLedger(cmd === "wallSlot" || cmd === "wallBack" || cmd === "wallHonors");
+      refreshLedger(["wallSlot", "wallRack", "wallWorkshop", "wallBack", "wallHonors"].includes(cmd));
       return;
     }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
@@ -3372,6 +3373,7 @@
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
       if (view.south && e.code !== "F11") return FrostSouth.key(view, e);
+      if (screen === "bastion" && FrostProofBench.key(e, wall.rack)) return;
       if (e.code === "F6" && !e.altKey && !e.ctrlKey && !screen && game.town && !view.stroll) {
         e.preventDefault();
         if (!e.repeat) southPlan();

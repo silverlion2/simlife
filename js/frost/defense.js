@@ -3,7 +3,7 @@
 // damage rolls or settlement are computed by the panel.
 const FrostDefense = (() => {
   const W = FrostBastion;
-  const state = () => ({ rank: 1, id: -1, kind: -1, quote: null, look: null, angle: 0.204 });
+  const state = () => ({ rank: 1, id: -1, kind: -1, quote: null, rack: null, look: null, angle: 0.204 });
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"];
   const paths = [
     "M5 27L25 7M8 13C13 14 17 18 19 24M4 10L10 12L20 22L22 28M4 10L6 26L22 28M20 6L27 5L26 12M4 23L9 28",
@@ -44,7 +44,7 @@ const FrostDefense = (() => {
           spec = W.hardware(g, id);
         return btn(
           "wallSlot:" + id,
-          `<i style="--tone:${eng.color}">${mark(k)}</i><span><b>${W.names[id]}　${eng.name} <em>Lv.${spec.tier}</em></b><small>耐久 ${spec.max}　${k === 3 ? "修补" : "威力"} ${W.firepower(spec, r)}　/ ${eng.period} 秒</small></span><strong>改装 ›</strong>`,
+          `<i style="--tone:${eng.color}">${mark(k)}</i><span><b>${W.names[id]}　${eng.name}${k === 0 ? " · " + W.winch.heads[o.rack.load[id]].name : ""} <em>Lv.${spec.tier}</em></b><small>耐久 ${spec.max}　${k === 3 ? "修补" : "威力"} ${W.firepower(spec, r)}　/ ${eng.period} 秒</small></span><strong>改装 ›</strong>`,
         );
       })
       .join("");
@@ -136,13 +136,13 @@ const FrostDefense = (() => {
           <div class="wall-values"><div>闸门耐久 ${compare(spec.max, next?.max)}</div>
           <div>${r} 阶${k === 3 ? "修补" : "威力"} ${compare(W.firepower(spec, r), next ? W.firepower(next, r) : 0)}</div>
           <div>射程 <b>${eng.reach} 米</b></div><div>间隔 <b>${eng.period} 秒</b></div></div>
-          <p>${eng.note}</p>
+          ${k === 0 ? `<div class="proof-shortcut"><span><b>${W.winch.heads[o.rack.load[id]].name}</b>　${["追踪", "贯穿", "牵制"][o.rack.load[id]]}</span>${btn("wallRack", "换箭与试射　›")}</div>` : `<p>${eng.note}</p>`}
           <small>军营增效 +${spec.boost}%　巡务耐久 +${spec.patrol}　议事厅耐久 +${g.hall * 6}</small>
           ${update()}
         </article></div></div>`,
       true,
     );
-    view.preview(document.querySelector("#blueprint"), { battery: k, tier: preview });
+    view.preview(document.querySelector("#blueprint"), { battery: k, tier: preview, load: o.rack.load[id] });
   }
   function honors(g, view, ui, { title, btn, detailTools }) {
     const s = g.s,
@@ -199,14 +199,17 @@ const FrostDefense = (() => {
     ui.look = { badges: o.badges, patina: o.patina };
   }
   function panel(g, view, ui, h) {
-    if (ui.id === -2) honors(g, view, ui, h);
+    if (ui.rack) FrostProofBench.panel(g, view, ui, h);
+    else if (ui.id === -2) honors(g, view, ui, h);
     else if (ui.id < 0) front(g, ui, h);
     else works(g, view, ui, h);
   }
   function act(g, ui, cmd, n, h) {
     if (!g.town) return false;
     const o = g.s.bastion;
+    if (ui.rack && cmd !== "wallBack" && cmd !== "wallSlot") return FrostProofBench.act(g, ui, cmd, n, h);
     const slot = (id) => {
+      ui.rack = null;
       ui.id = id;
       ui.kind = o.kinds[id] ?? -1;
       ui.quote = null;
@@ -244,6 +247,9 @@ const FrostDefense = (() => {
     switch (cmd) {
       case "wallRank":
         if (W.fronts[n - 1]) ui.rank = n;
+        break;
+      case "wallRack":
+        if (ui.kind === 0 && W.names[ui.id]) FrostProofBench.open(ui, o);
         break;
       case "wallSlot":
         if (W.names[n]) slot(n);
@@ -321,7 +327,11 @@ const FrostDefense = (() => {
       s.settled && o.wins[i] === 1
         ? `<strong>首胜解锁　${W.prizes[i][0]}　·　回城布防后打开「战功甲饰」</strong>`
         : "";
-    return `<div class="wall-recap">${score}${reward}
+    const a = s.salvo;
+    const bolts = a?.shots
+      ? `<small>重弩 ${a.shots} 发　命中 ${a.strikes} 次${a.through ? "　贯穿追加 " + a.through + " 次" : ""}${a.ties ? "　锚定 " + a.ties + " 次　牵制 " + a.held.toFixed(1) + " 秒　少走 " + a.denied.toFixed(1) + " 米" : ""}</small>`
+      : "";
+    return `<div class="wall-recap">${score}${reward}${bolts}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;
   }
   return { state, open, panel, act, hud, recap };

@@ -238,10 +238,10 @@ const FrostPhysics = (() => {
     const across = swing && !drop && !thrust;
     const incidence = across ? 0.71 : drop ? 0.171 : thrust ? 0.038 : 0.149;
     const side = clamp(0.318 * p.side + p.yaw * incidence, -0.873, 0.873);
-    const push = p.angle + Math.asin(side) * 0.696;
+    const push = p.entry?.quarrel ? p.entry.yaw : p.angle + Math.asin(side) * 0.696;
     // For a grazing arrow the entry bearing and trajectory differ.
     // Carry both with the struck body as it turns after impact.
-    const pin = arm === 3 ? p.entry : null;
+    const pin = arm === 3 || p.entry?.quarrel ? p.entry : null;
     const normal = pin ? pin.yaw + pin.twist : p.angle - Math.asin(side) * 0.672;
     const position = pin ? pin.bearing + pin.twist : normal;
     const y = drop
@@ -249,9 +249,9 @@ const FrostPhysics = (() => {
       : chest + (cap - chest) * (across ? (p.combo === 1 ? 0.471 : 0.139) : thrust ? 0.326 : 0.44);
     const scale = min(width, radius);
     return {
-      x: p.x - sin(position) * scale,
+      x: pin?.quarrel?.x ?? p.x - sin(position) * scale,
       y: pin?.height ?? y,
-      z: p.z - cos(position) * scale,
+      z: pin?.quarrel?.z ?? p.z - cos(position) * scale,
       arm,
       material,
       mass,

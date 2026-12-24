@@ -89,17 +89,51 @@ const FrostVigil = (() => {
      <p><span>有效伤害 <b>${fmt(r.beastDamage)}</b></span>${id === 3 ? `<span>潮甲吸收 <b>${fmt(ward)}</b></span>` : `<span>伤害占比 <b>${J.total(r) ? ((r.beastDamage * 100) / J.total(r)).toFixed(1) : "0"}%</b></span>`}</p>
     </div>`;
   }
+  function boltTitle(row) {
+    const [id, shots, hits, extra, dealt, ties, held, denied] = row;
+    const tail =
+      id === 1
+        ? "　追加命中 " + fmt(extra)
+        : id === 2
+          ? "　锚定 " + fmt(ties) + " 次　" + clock(held) + "　少走 " + (denied / 1000).toFixed(1) + " 米"
+          : "";
+    return fmt(shots) + " 发　命中 " + fmt(hits) + " 发　伤害 " + fmt(dealt) + tail;
+  }
   function gates(s) {
     const W = FrostBastion;
+    const line = s.gates
+      .map(([kind, tier, hp, max], i) => {
+        const row = s.bolts?.[i],
+          head = row ? W.winch.heads[row[0]] : null;
+        const name = W.names[i] + " · " + (head?.name ?? W.engines[kind].name) + " " + tier + "阶";
+        const status = hp ? hp + " / " + max : "失守";
+        const info = row
+          ? `tabindex="0" data-bolts="${i}" aria-label="${name}　${status}　${boltTitle(row)}"`
+          : "";
+        return `<div class="vg-gate${hp ? "" : " fallen"}" ${info}>
+        <p><span>${name}</span><b>${status}</b></p>
+        <i><i style="width:${(hp * 100) / max}%;background:${head?.color ?? W.engines[kind].color}"></i></i>
+        </div>`;
+      })
+      .join("");
     return `<div class="vg-defense">
-      <header><strong>三闸战损</strong><span>拦截 ${s.stops}　鸣钟 ${s.uses}　修复 ${fmt(s.repairs)}　器械 ${fmt(s.damage)} 伤害</span></header>
-      <div>${s.gates
-        .map(
-          ([kind, tier, hp, max], i) => `<div class="vg-gate${hp ? "" : " fallen"}">
-        <p><span>${W.names[i]} · ${W.engines[kind].name} ${tier}阶</span><b>${hp ? hp + " / " + max : "失守"}</b></p>
-        <i><i style="width:${(hp * 100) / max}%;background:${W.engines[kind].color}"></i></i></div>`,
-        )
-        .join("")}</div></div>`;
+      <header><strong>三闸战损</strong><span id="vgGateNote">拦截 ${s.stops}　鸣钟 ${s.uses}　修复 ${fmt(s.repairs)}　器械 ${fmt(s.damage)} 伤害</span></header>
+      <div>${line}</div></div>`;
+  }
+  function gateNotes(s) {
+    if (!s?.bolts) return;
+    const note = document.getElementById("vgGateNote");
+    if (!note) return;
+    const home = note.textContent;
+    const tiles = document.querySelectorAll(".vg-defense [data-bolts]");
+    const change = () => {
+      const active =
+        Array.from(tiles).find((el) => el.matches(":hover")) ??
+        Array.from(tiles).find((el) => el === document.activeElement);
+      note.textContent = active ? boltTitle(s.bolts[Number(active.dataset.bolts)]) : home;
+    };
+    for (const el of tiles)
+      for (const type of ["pointerenter", "pointerleave", "focus", "blur"]) el.addEventListener(type, change);
   }
   function panel(r, b, compare) {
     const q = r.guard,
@@ -140,6 +174,7 @@ const FrostVigil = (() => {
   }
   function activate(r, u) {
     if (!r.guard) return;
+    gateNotes(r.wall);
     const points = r.guard.strikes.map(J.readPoint);
     const get = (id) => document.getElementById(id);
     const range = get("vgTrack"),

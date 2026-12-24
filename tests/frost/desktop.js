@@ -59,6 +59,7 @@ async function play() {
   if (vigil) require("./vigil").prepare(g);
   const journal = process.argv.includes("--journal");
   if (journal) require("./battles").prepare(g);
+  if (process.argv.includes("--windlass")) require("./shotbench").prepare(g);
   if (process.argv.includes("--souls")) require("./souls").prepare(g);
   const relics = process.argv.includes("--relics");
   if (relics) require("./relics").prepare(g);
@@ -310,6 +311,8 @@ async function play() {
     if (process.argv.includes("--souls"))
       return await require("./souls").souls({ page, ready, enter, save, errors, check, loc });
     if (process.argv.includes("--hunt")) return await hunters();
+    if (process.argv.includes("--windlass"))
+      return await require("./shotbench").verify({ page, ready, enter, press, save, check, loc });
     if (process.argv.includes("--siege")) return await gates();
     if (process.argv.includes("--stars")) return await stars();
     if (process.argv.includes("--watch")) return await patrol();

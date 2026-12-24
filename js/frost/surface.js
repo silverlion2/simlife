@@ -481,7 +481,7 @@ FrostFX.surface = (() => {
     if ((p.plume || p.round) && p.defender && actor.userData.pose)
       actor.userData.pose(FrostFencing.pose(view.game), view.t ?? view.game.time, view.game);
     if (
-      (((p.plume || p.heat || p.fang || p.pincer || p.round) && !p.defender) ||
+      (((p.plume || p.heat || p.fang || p.pincer || p.round || p.entry?.quarrel) && !p.defender) ||
         (paired && p.source === "cross" && p.part == null)) &&
       actor.userData.pose
     ) {
@@ -492,7 +492,14 @@ FrostFX.surface = (() => {
     if (data) data.spot = null;
     if (
       p.source === "direct" ||
-      (p.force < 0.438 && !p.lethal && !paired && !pole && !p.plume && !p.heat && !p.round)
+      (p.force < 0.438 &&
+        !p.lethal &&
+        !paired &&
+        !pole &&
+        !p.plume &&
+        !p.heat &&
+        !p.round &&
+        !p.entry?.quarrel)
     )
       return q;
     // A centre strike can release a shoulder clasp without ever
@@ -531,7 +538,7 @@ FrostFX.surface = (() => {
                     ...aim,
                     exact: true,
                     down: (p.entry.slope ?? 0) / Math.hypot(1, p.entry.slope ?? 0),
-                    pad: 0.71,
+                    pad: p.entry.quarrel ? 1.033 : 0.71,
                   }
                 : p.fang || p.pincer
                   ? { ...aim, exact: true, pad: 0.68, normal: (p.fang || p.pincer).angle }
@@ -589,6 +596,7 @@ FrostFX.surface = (() => {
       );
     if (pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);
     if (paired) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
+    if (p.entry?.quarrel) Art.carapace.seat(p.entry.quarrel, spot);
     if (p.fang) Art.creature.seat(p.fang, spot);
     if (p.pincer) Art.carapace.seat(p.pincer, spot);
     if (p.incoming?.pincer) {

@@ -434,6 +434,13 @@ Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two
 - `npm run test:frost:rigs` checks the assembled WebGL bow while rotating and moving, plus both cord ends, arrow clearance, assembly gaps, return damping and rewind seeking. The draw and release tests sample the actual centre shaft and its visual tail.
 - In the desktop practice arena, compare a partial seven-arrow fan and a full nine-arrow fan from behind. Rotate to the side to check the serving and iron remain visible under overlapping trails.
 
+### Three-gate range
+
+- Exercise `tests/frost/windlass.test.js` for legacy racks, exact charges, free switching, lead, continuous pursuit, multi-contact order, a mid-stroke bell, timeout, overload, target death, and all nine trial combinations. Include a true reverse scrub.
+- In `npm run test:frost:rigs`, verify both hook positions and the loaded and moving nock against the same cable. Check all three shells while turning under tension. Compare model vertices and cable positions after changing camera and direction of playback.
+- Run `npm run test:frost:windlass` against the built file. Cancel the smith's order, change arrows mid-order, confirm once and refit in a second slot. Confirm that the concurrent moon-sand delivery can continue. Reload and verify both gate choices before battle.
+- In the F9 defence panel, use keyboard focus on a fitted battery at 960 × 600. Verify the recorded shot count after changing the town. Reject bad rows on non-bolt emplacements, invalid load choices, excess contacts or damage and impossible line durations. Keep older records readable.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

@@ -4,6 +4,12 @@
 
 电脑版使用 Three.js、Canvas 2D 和 Electron，资源随包提供。Windows 版解压整个压缩包后双击 `FrostHarbor.exe`。Linux 版解压后从图形桌面启动。单文件试玩版也可以用支持 WebGL 2 的电脑浏览器直接打开。默认入口是 `index.html`。
 
+## 下载重弩试玩版
+
+[Windows x64 压缩包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Windows-x64.zip) · [Linux x64 压缩包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Linux-x64.tar.gz) · [浏览器离线包](https://github.com/silverlion2/simlife/releases/download/v2.0.0-frost.1/FrostHarbor-Portable.zip) · [校验码和版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
+
+在另一台电脑上请下载相应的游戏包并完整解压。Windows 包内双击 `FrostHarbor/FrostHarbor.exe`，Linux 在 `FrostHarbor` 目录查看 `START-HERE.txt`。这两个试玩包都未签名。浏览器包解压后打开 `FrostHarbor.html`。旧电脑的进度请按下方「存档与换设备」迁移。
+
 ## 开始
 
 1. 用支持 WebGL 2 的浏览器打开静态网站。开发时可以在仓库根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1`。
@@ -127,6 +133,18 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 - 按住 Shift 平架。上滚滚轮抬盾，向下滚放平。低位钳击能从高举的盾下夹住胫甲。
 - 观察前螯。白线指示先到的钳尖，黄箭头提示高位。架住一侧时仍要看另一侧。等前螯探出再点按 Shift，成功架反会迫使两只螯一起收手。
 - 通关暮林、议事厅升到二级后，回港按 F4 布防。战场上闪避能保住自己，身后木闸仍会受击。完整闸门会挡住冲刺，倒塌后可以走过缺口。
+
+## 重弩校射台
+
+回港按 F4，选择西闸的「换箭与试射」。中闸和东闸也能在城防工坊换成重弩台。每座闸门单独记住箭种，改装其他器械再换回来仍然有效。
+
+- 引潮矢会追踪，适合会折返的目标。对首领额外造成 50% 伤害。
+- 破列钉在发射前计算提前量，飞行途中保持原方向。选择「纵列」，按空格试射，一箭最多打中三只。第二只承受首击的 80%，第三只承受 64%。把目标改成「折返」，看它如何错过转身的潮蟹。
+- 双锚索的地桩会牵住敌人。把镜头切到「靶位」，将进度条拖到后段，观察绳索吃紧时目标少走了多远。首领挣脱得更快。
+
+试射不扣材料。空格播放或暂停，逗号和句号各退进一帧，H 跳至首个落点，R 重新上弦。鼠标拖动环视，滚轮放大。校射显示同阶重弩的标定伤害，实战还会受到护甲、暴击和随机浮动影响。
+
+守城一阶首胜后，可以锻造破列钉图样（1 铜螺、4 焰钢）和双锚索图样（2 铜螺、4 松珀、2 潮珠）。铜螺来自守城，其他材料由横版小队带回。一次锻造后，三闸均可免费换装。守城结束按 F9，选「守势复盘」，把鼠标移到重弩所在的闸门，核对当时装配的箭种、发射与命中、伤害和牵制效果。
 
 ## 雷螺炮与沉船齐射
 

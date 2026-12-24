@@ -133,6 +133,51 @@ const FrostJournal = (() => {
       strikes: q.strikes.map((a) => a.slice()),
     };
   }
+  // A compact three-slot return. Old records carry no ammunition field.
+  // A fitted pattern may change after returning, so never read live stock.
+  function boltRecord(v) {
+    if (v.kind !== 0) return null;
+    const f = v.fire;
+    return [
+      v.ammo,
+      f.shots,
+      f.strikes - f.through,
+      f.through,
+      positive(f.damage),
+      f.ties,
+      positive(f.held * 1000),
+      positive(f.denied * 1000),
+    ];
+  }
+  function validBolts(w) {
+    if (w.bolts === undefined) return true;
+    if (!size(w.bolts, 3)) return false;
+    let shots = 0,
+      damage = 0;
+    for (let i = 0; i < 3; i++) {
+      const [kind, tier] = w.gates[i];
+      const a = w.bolts[i];
+      if (kind !== 0) {
+        if (a !== null) return false;
+        continue;
+      }
+      if (!size(a, 8) || !a.every((x) => num(x))) return false;
+      const [id, n, hits, extra, dealt, ties, held, denied] = a;
+      if (
+        id > 2 ||
+        hits > n ||
+        extra > (id === 1 ? hits * 2 : 0) ||
+        ties > (id === 2 ? hits : 0) ||
+        (!hits && dealt) ||
+        held > ties * (1756 + 128 * (tier - 1)) ||
+        denied > 3 * held + Number(held > 0)
+      )
+        return false;
+      shots += n;
+      damage += dealt;
+    }
+    return shots <= w.shots && damage <= w.damage;
+  }
   function wallRecord(s) {
     return {
       stops: s.stops,
@@ -141,19 +186,21 @@ const FrostJournal = (() => {
       repairs: positive(s.repairs),
       uses: s.uses,
       gates: s.gates.map((v) => [v.kind, v.tier, positive(v.hp), v.max]),
+      bolts: s.gates.map(boltRecord),
     };
   }
   function validWall(w) {
     return (
       w &&
       typeof w === "object" &&
-      Object.keys(w).length === 6 &&
+      Object.keys(w).length === (w.bolts === undefined ? 6 : 7) &&
       [w.stops, w.shots, w.damage, w.repairs, w.uses].every((n) => num(n)) &&
       size(w.gates, 3) &&
       w.gates.every(
         (a) =>
           size(a, 4) && num(a[0], 3) && num(a[1], 4) && a[1] > 0 && num(a[3]) && a[3] > 0 && num(a[2], a[3]),
-      )
+      ) &&
+      validBolts(w)
     );
   }
   function validGuard(r) {

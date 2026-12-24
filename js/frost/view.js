@@ -813,6 +813,7 @@ const FrostView = (() => {
     clearStudio() {
       if (this.inspection) {
         this.inspection.detach();
+        this.inspection.onDispose?.();
         release(this.inspection.scene);
         this.inspection = null;
       }
@@ -976,7 +977,9 @@ const FrostView = (() => {
             : blueprint?.livery
               ? FrostFX.companions.actor(blueprint.livery, true)
               : turret
-                ? Art.battery(blueprint.battery, blueprint.tier)
+                ? blueprint.proof
+                  ? Art.proving(blueprint.proof)
+                  : Art.battery(blueprint.battery, blueprint.tier, blueprint.load)
                 : foe?.carapace
                   ? Art.carapace(foe.kind, true)
                   : pet
@@ -1064,6 +1067,8 @@ const FrostView = (() => {
       foot.hoop(Art.alloy(0xb6995f), 0, -0.011, 0, radius * 0.872, radius * 0.009, pi / 2, 0, 0, 64);
       const pedestal = foot.bake();
       if (vessel) pedestal.position.y = -1.021;
+      const pier = turret && subject.userData.lens;
+      if (pier) pedestal.visible = false;
       scene.add(pedestal);
       const center =
         resident != null
@@ -1189,7 +1194,7 @@ const FrostView = (() => {
         zoom = 1,
         offset = 0,
         dragging = null;
-      const maxZoom = figure ? 5 : 2.5;
+      const maxZoom = figure || pier ? 5 : 2.5;
       // Keep the high-resolution stationary image, but avoid shading
       // invisible subpixels during a drag on CPU-only WebGL.
       const resolution = () => {
@@ -1351,10 +1356,16 @@ const FrostView = (() => {
           subject.position.x = -landing.x * c - landing.z * s;
           subject.position.z = landing.x * s - landing.z * c;
         }
+        if (pier) {
+          const c = Math.cos(angle),
+            s = Math.sin(angle);
+          subject.position.set(-pier.x * c - pier.z * s, center - pier.y, pier.x * s - pier.z * c);
+        }
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const radius =
-          turret || pet || foe?.carapace || deep != null || resident != null
+        const radius = pier
+          ? pier.radius * Math.max(1, canvas.height / canvas.width)
+          : turret || pet || foe?.carapace || deep != null || resident != null
             ? Math.max(
                 h,
                 landing.span * 0.862,
@@ -1513,7 +1524,7 @@ const FrostView = (() => {
         paint(subject.rotation.y);
       };
       canvas.onwheel = (e) => {
-        if ((!expanded && !foe && !figure) || e.ctrlKey) return;
+        if ((!expanded && !foe && !figure && !pier) || e.ctrlKey) return;
         e.preventDefault();
         magnify(-Math.sign(e.deltaY));
       };

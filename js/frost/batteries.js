@@ -79,70 +79,442 @@ Object.assign(
       if (tier > 1) f.hoop(gilt, 0, 0.304, 0, 0.931, 0.042, pi / 2);
       if (tier === 4) f.hoop(lit(colors[id]), 0, 1.38, 0, 0.804, 0.027, pi / 2);
     }
-    function ballista(turret, tier) {
+    // All heavy shafts use a forward origin at the foremost bevel.
+    // Mount with the same rear shoulder against the cocked serving.
+    function quarrel(f, load = 0) {
+      const span = W.winch.length;
+      const paint = alloy([0xe7993d, 0xad3520, 0x177369][load]);
+      const lining = lit([0xffbd55, 0xff7027, 0x50cfc5][load]);
+      const collar = (paint, z, r, d) => f.rod(paint, 0, 0, z, r, d, r, pi / 2);
+      collar(wood, -(span + 0.37) / 2, 0.093, span - 0.37);
+      for (const z of [-span + 0.053, -span + 0.594, -0.57, -0.46]) {
+        collar(iron, z, 0.132, 0.089);
+        collar(brass, z, 0.138, 0.027);
+      }
+      collar(paint, -span + 0.12, 0.101, 0.077);
+      for (const d of sides) {
+        const wing = [
+          [d * 0.031, 0.018, -span + 0.57],
+          [d * 0.176, 0.057, -span + 0.257],
+          [d * 0.18, 0.059, -span + 0.048],
+          [d * 0.024, 0.026, -span + 0.151],
+        ];
+        f.face(paint, wing);
+        f.face(brass, wing.slice().reverse());
+        f.beam(steel, wing[0], wing[1], 0.019);
+        f.beam(gilt, wing[1], wing[2], 0.013);
+        f.beam(gilt, [d * 0.032, 0.017, -span + 0.365], [d * 0.159, 0.052, -span + 0.171], 0.022);
+      }
+      if (load === 2) {
+        const sleeve = alloy(0x315849);
+        collar(iron, -1.587, 0.137, 0.143);
+        for (const end of [-1.53, -1.644]) collar(brass, end, 0.158, 0.023);
+        for (const sign of sides) {
+          f.beam(sleeve, [sign * 0.046, 0, -1.582], [sign * 0.126, 0.029, -1.612], 0.036);
+          f.hoop(gilt, 0.126 * sign, 0.029, -1.609, 0.042, 0.013, 0, 0);
+          for (const z of [-0.94, -1.283]) {
+            f.beam(sleeve, [sign * 0.046, 0, z], [sign * 0.123, 0.016, z], 0.023);
+            f.hoop(brass, sign * 0.123, 0.016, z, 0.034, 0.009);
+          }
+        }
+      }
+      const cutZ = load === 1 ? -0.396 : -0.296;
+      f.turn(
+        iron,
+        0,
+        0,
+        0,
+        [
+          [-0.552, 0.047],
+          [-0.514, 0.076],
+          [-0.409, 0.07],
+          [-0.326, 0.102],
+          [cutZ + 0.102, 0.072],
+        ],
+        1,
+        10,
+        pi / 2,
+      );
+      collar(paint, -0.417, 0.157, 0.077);
+      collar(gilt, -0.48, 0.165, 0.025);
+      collar(lining, -0.349, 0.178, 0.014);
+      const edges = load === 1 ? 4 : 6;
+      const at = (i, r, z) => [Math.sin((i * tau) / edges) * r, Math.cos((i * tau) / edges) * r, z];
+      const spanR = load === 1 ? 0.117 : 0.154;
+      for (let i = 0; i < edges; i++) {
+        const a = at(i, spanR, cutZ),
+          b = at(i + 1, spanR, cutZ);
+        f.face(i % 2 ? steel : iron, [[0, 0, 0], b, a]);
+        f.face(bronze, [a, b, [0, 0, cutZ - 0.065]]);
+        f.beam(i % 2 ? steel : gilt, a, [0, 0, -0.016], 0.011);
+      }
+      if (load === 1) {
+        for (let i = 0; i < edges; i++) {
+          f.beam(steel, at(i, spanR * 0.8, -0.12), at(i, 0.069, -0.46), 0.022);
+          f.beam(lining, at(i, 0.066, -0.489), at(i, 0.069, -0.62), 0.016);
+        }
+      } else
+        for (const d of sides) {
+          const tip = load === 2 ? 0.239 : 0.181;
+          const fin = [
+            [0, 0.03, -0.095],
+            [d * tip, 0.021, -0.385],
+            [d * (tip * 0.937), 0.012, load === 2 ? -0.542 : -0.419],
+            [d * 0.048, 0.02, -0.31],
+          ];
+          f.face(paint, fin);
+          f.face(steel, fin.slice().reverse());
+          f.beam(gilt, fin[0], fin[1], 0.026);
+          if (load === 2) {
+            f.beam(steel, fin[1], fin[2], 0.038);
+            f.hoop(gilt, d * 0.122, 0, -0.43, 0.043, 0.014, pi / 2);
+            collar(brass, -0.679, 0.113, 0.042);
+          }
+        }
+    }
+    // Work in the contact joint's local frame. A shell can roll or turn
+    // while tension is building. The brass throat and both eyes follow
+    // its actual face rather than a fixed height on the creature.
+    function fixture(actor, hit) {
+      const group = new T.Group(),
+        body = new T.Group(),
+        bolt = new Form();
+      quarrel(bolt, hit.load);
+      group.add(body);
+      const depth = hit.load === 2 ? 0.248 : hit.load ? 0.383 : 0.317;
+      const stem = mount(body, bolt, 0, 0, depth);
+      const pin = Art.carapace.pin(hit.spot);
+      const joint = pin?.joint ?? actor?.userData.tack ?? actor;
+      const at = pin?.at ?? new T.Vector3(hit.x, hit.y, hit.z);
+      if (!pin && joint) joint.worldToLocal(at);
+      const dir = hit.dir;
+      const rest = new T.Quaternion().setFromEuler(
+        new T.Euler(-Math.atan2(dir.y, Math.hypot(dir.x, dir.z)), hit.angle, hit.spin || 0, "YXZ"),
+      );
+      const q = new T.Quaternion();
+      if (joint) rest.premultiply(joint.getWorldQuaternion(q).invert());
+      group.userData.fixedTo = actor;
+      group.userData.stem = stem;
+      group.userData.contact = { at, joint };
+      group.userData.set = (age) => {
+        group.position.copy(at);
+        if (joint) {
+          joint.localToWorld(group.position);
+          joint.getWorldQuaternion(group.quaternion);
+        }
+        group.quaternion.multiply(rest);
+        if (!joint) group.quaternion.copy(rest);
+        const shake = Math.exp(-10.74 * age) * Math.sin(87.24 * age);
+        body.rotation.x = 0.057 * shake;
+        body.rotation.y = -0.026 * shake;
+        stem.position.z = depth * Math.min(1, 0.29 + age * 52);
+      };
+      group.userData.set(0);
+      return group;
+    }
+    // In the vertical section between a fairlead and a stake, lift a
+    // slack rope over the silhouette of the moving legs and claws.
+    // The upper envelope transmits each contact to adjacent spans.
+    function support(actor, n) {
+      const height = new Float64Array(n + 1),
+        bank = new Float64Array(n + 1),
+        knot = new Int32Array(n + 1);
+      return (start, end, sag, set) => {
+        const dx = end.x - start.x,
+          dz = end.z - start.z,
+          dy = end.y - start.y;
+        const d = Math.hypot(dx, dz);
+        for (let i = 0; i <= n; i++) {
+          const u = i / n;
+          height[i] = start.y + dy * u - 4 * u * (1 - u) * sag;
+          bank[i] = 0;
+        }
+        const arr = actor?.userData.hitSurface?.geom.attributes.position.array;
+        if (!arr || d < 0.147 || set < 0.038) return height;
+        actor.updateWorldMatrix(true, false);
+        const m = actor.matrixWorld.elements;
+        const ux = dx / d,
+          uz = dz / d;
+        const ox = m[12] - start.x,
+          oz = m[14] - start.z;
+        for (let j = 0; j < arr.length; j += 3) {
+          const a = arr[j],
+            b = arr[j + 1],
+            c = arr[j + 2];
+          const x = m[0] * a + m[4] * b + m[8] * c + ox;
+          const z = m[2] * a + m[6] * b + m[10] * c + oz;
+          const gap = Math.abs(x * uz - z * ux);
+          if (gap > 0.115) continue;
+          const t = ((x * ux + z * uz) * n) / d;
+          if (t <= 0.418 || t >= n - 0.42) continue;
+          const y = m[1] * a + m[5] * b + m[9] * c + m[13] + 0.068 - 0.19 * gap;
+          const i = Math.floor(t);
+          if (i > 0) bank[i] = Math.max(bank[i], y - height[i]);
+          if (i + 1 < n) bank[i + 1] = Math.max(bank[i + 1], y - height[i + 1]);
+        }
+        let count = 0;
+        for (let i = 0; i <= n; i++) {
+          while (count >= 2) {
+            const a = knot[count - 2],
+              b = knot[count - 1];
+            if ((bank[b] - bank[a]) * (i - b) > (bank[i] - bank[b]) * (b - a)) break;
+            count--;
+          }
+          knot[count++] = i;
+        }
+        for (let i = 1; i < count; i++) {
+          const a = knot[i - 1],
+            b = knot[i];
+          for (let j = a; j < b; j++)
+            height[j] += set * (bank[a] + ((bank[b] - bank[a]) * (j - a)) / (b - a));
+        }
+        return height;
+      };
+    }
+    function mooring(actor, line) {
+      const root = new T.Group(),
+        head = fixture(actor, line.impact);
+      root.add(head);
+      const shaft = head.userData.stem;
+      const bronzeEye = alloy(0xd98e36),
+        hemp = tile(0, 0xb88956);
+      const rings = lit(0x5cd8c6),
+        enamel = alloy(0x235964);
+      const count = 15,
+        feed = 4;
+      const clear = support(actor, count - feed);
+      const anchors = sides.map((sign, i) => {
+        const post = new Form();
+        post.rod(iron, 0, 0.127, 0, 0.12, 0.51, 0.12);
+        post.rod(bronze, 0, 0.036, 0, 0.207, 0.054, 0.207);
+        for (let k = 0; k < 3; k++) {
+          const a = (tau * k) / 3;
+          post.beam(steel, [Math.sin(a) * 0.19, 0.02, Math.cos(a) * 0.19], [0, 0.204, 0], 0.065);
+        }
+        post.rod(steel, 0, 0.194, 0, 0.148, 0.085, 0.148);
+        post.rod(enamel, 0, 0.284, 0, 0.144, 0.059, 0.144);
+        post.rod(bronzeEye, 0, 0.333, 0, 0.177, 0.044, 0.177);
+        post.rod(rings, 0, 0.375, 0, 0.146, 0.039, 0.146);
+        post.rock(brass, 0, 0.423, 0, 0.093, 0.116, 0.093);
+        post.hoop(gilt, 0, 0.272, -0.09, 0.055, 0.021, 0, 0, 0);
+        const stake = mount(root, post),
+          point = line.posts[i];
+        stake.rotation.y = Math.atan2(point.x - line.bx, point.z - line.bz);
+        const links = [];
+        for (let step = 0; step < count; step++) {
+          const cord = new Form();
+          cord.rod(hemp, 0, 0.5, 0, 0.047, 1.013, 0.047);
+          for (let j = 0; j < 4; j++) {
+            const a = (j * tau) / 4;
+            cord.beam(
+              j % 2 ? enamel : brass,
+              [0.02 * Math.cos(a), 0, 0.02 * Math.sin(a)],
+              [0.02 * Math.cos(a + 1.57), 1, 0.02 * Math.sin(a + 1.57)],
+              0.011,
+            );
+          }
+          if (step === 0 || step === count - 1 || step === 4) {
+            cord.rod(iron, 0, 0.536, 0, 0.074, 0.58, 0.074);
+            for (const y of [0.262, 0.746]) cord.rod(gilt, 0, y, 0, 0.083, 0.097, 0.083);
+            cord.rod(rings, 0, 0.497, 0, 0.077, 0.057, 0.077);
+          }
+          links.push(mount(root, cord));
+        }
+        return {
+          sign,
+          point,
+          stake,
+          links,
+          loop: new T.Vector3(),
+          start: new T.Vector3(),
+          finish: new T.Vector3(),
+        };
+      });
+      const up = new T.Vector3(0, 1, 0),
+        old = new T.Vector3(),
+        now = new T.Vector3(),
+        axis = new T.Vector3();
+      root.userData.anchors = anchors;
+      root.userData.head = head;
+      root.userData.advance = (_view, sever = 0) => {
+        const age = line.age,
+          tension = Math.max(0, line.tension - sever * 2),
+          set = Math.min(1, age / 0.086);
+        head.userData.set(age + sever * 0.23);
+        head.visible = sever === 0;
+        const drop = 1 - (1 - set) ** 2;
+        for (const a of anchors) {
+          const { stake, links, loop, start, finish, point, sign } = a;
+          shaft.localToWorld(start.set(0.122 * sign, 0, -0.43));
+          shaft.localToWorld(loop.set(0.126 * sign, 0.029, -1.609));
+          stake.position.set(
+            loop.x + (point.x - loop.x) * drop,
+            Math.max(0.229, loop.y - 0.29) * (1 - drop) + 0.381 * Math.sin(set * pi) - sever * 0.69,
+            loop.z + (point.z - loop.z) * drop,
+          );
+          stake.scale.setScalar(Math.min(1, 0.037 + 5.6 * set));
+          stake.localToWorld(finish.set(0, 0.272, -0.09));
+          if (sever) {
+            start.lerp(finish, sever * 0.94);
+            start.x += sign * 0.43 * Math.sin(pi * sever);
+            start.y += 0.347 * Math.sin(pi * sever);
+            loop.lerp(start, Math.min(1, sever * 2.7));
+          }
+          const sag = (0.203 * (1 - tension) + 0.024) * set;
+          const bounce = 0.089 * Math.sin(age * 47) * Math.exp(-age * 6) + 0.132 * (1 - set);
+          const floor = clear(loop, finish, sag, set * (1 - sever));
+          old.copy(start);
+          for (let i = 0; i < count; i++) {
+            const f = i - feed + 1;
+            const fraction = Math.max(0, f / (count - feed));
+            const dip = 4 * fraction * (1 - fraction);
+            if (i < feed) now.lerpVectors(start, loop, (i + 1) / feed);
+            else {
+              now.lerpVectors(loop, finish, fraction);
+              if (f < count - feed) now.y = Math.max(0.019, floor[f]);
+            }
+            now.x += sign * dip * bounce * line.dz;
+            now.z -= sign * dip * bounce * line.dx;
+            axis.subVectors(now, old);
+            const rope = links[i];
+            rope.position.copy(old);
+            rope.scale.y = axis.length();
+            rope.visible = rope.scale.y > 0.001;
+            rope.quaternion.setFromUnitVectors(up, axis.normalize());
+            old.copy(now);
+          }
+        }
+      };
+      root.userData.advance(null);
+      return root;
+    }
+    function torsion(turret, side, tier) {
+      const { hook, pivot } = W.winch;
+      const f = new Form();
+      const place = (x, y, z) => [side * (x - pivot.x), y, z - pivot.z];
+      for (const layer of [-0.145, 0.026]) {
+        for (const j of [-1, 0, 1]) {
+          const path = [
+            [0.381, 0.692, 0.096],
+            [0.685, 0.677, 0.096],
+            [0.935, 0.604, 0.086],
+            [1.13, 0.49, 0.073],
+            [1.296, 0.316, 0.069],
+            [1.441, 0.007, 0.06],
+            [1.497, -0.068, 0.064],
+            [1.546, -0.146, 0.036],
+          ].map(([x, z, r]) => [...place(x, layer, z + 0.72 * j * r), r * (j === 0 ? 1 : 0.426)]);
+          f.sweep(j === 0 ? (layer < 0 ? bronze : wood) : j > 0 ? brass : trim[0], path, 7);
+        }
+      }
+      for (const [x, z, r, a] of [
+        [0.708, 0.665, 0.142, 0.17],
+        [1.029, 0.541, 0.12, 0.51],
+        [1.382, 0.14, 0.106, 1.18],
+      ]) {
+        f.box(iron, ...place(x, -0.052, z), 0.092, 0.37, 2 * r, 0, side * a);
+        f.box(steel, ...place(x, 0.144, z), 0.104, 0.028, 2 * r, 0, side * a);
+        f.rock(gilt, ...place(x, 0.173, z), 0.068, 0.033, 0.058);
+      }
+      f.rod(iron, ...place(hook.x, -0.057, hook.z), 0.139, 0.509, 0.139);
+      for (const h of [-0.26, 0.087, 0.183]) f.rod(gilt, ...place(hook.x, h, hook.z), 0.187, 0.03, 0.187);
+      if (tier > 1) f.rock(steel, ...place(hook.x, 0.224, hook.z), 0.137, 0.063, 0.137);
+      const limb = mount(turret, f, side * pivot.x, 0, pivot.z);
+      const eye = new T.Object3D();
+      eye.position.fromArray(place(hook.x, W.winch.rail, hook.z));
+      limb.add(eye);
+      const cable = new Form();
+      cable.rod(iron, 0, 0.5, 0, 0.039, 1, 0.039);
+      for (const k of sides) {
+        const path = [];
+        for (let j = 0; j <= 72; j++) {
+          const t = j / 72;
+          path.push([k * 0.016 * Math.cos(9 * t * tau), t, k * 0.016 * Math.sin(9 * t * tau), 0.009]);
+        }
+        cable.sweep(k === 1 ? brass : steel, path, 4);
+      }
+      for (const y of [0.043, 0.95]) {
+        cable.rod(trim[0], 0, y, 0, 0.056, 0.079, 0.056);
+        for (const offset of [-0.032, 0, 0.032]) cable.rod(gilt, 0, y + offset, 0, 0.061, 0.009, 0.061);
+      }
+      return { limb, eye, side, string: mount(turret, cable) };
+    }
+    function ballista(turret, tier, load) {
+      const Y = W.winch,
+        C = Y.heads[load];
       const f = new Form();
       f.box(tar, 0, -0.15, -0.07, 0.369, 0.339, 1.994);
       f.box(steel, 0, 0.036, -0.07, 0.236, 0.055, 2.069);
       f.box(iron, 0, 0.074, 0.035, 0.091, 0.036, 1.951);
       f.rod(iron, 0, -0.056, -0.97, 0.327, 0.632, 0.327, 0, 0, pi / 2);
+      const cranks = new Form();
+      cranks.rod(wood, 0, 0, 0, 0.313, 0.56, 0.313, 0, 0, pi / 2);
+      for (let j = -4; j <= 4; j++) cranks.hoop(brass, j * 0.046, 0, 0, 0.164, 0.021, 0, pi / 2, 0.066);
+      const stop = new Form();
+      const hilt = alloy(parseInt(C.color.slice(1), 16));
       for (const s of sides) {
         f.box(brass, s * 0.174, -0.126, -0.06, 0.065, 0.246, 1.824);
         f.box(gilt, s * 0.102, 0.051, -0.074, 0.033, 0.067, 2.074);
-        f.box(trim[0], s * 0.217, -0.163, -0.062, 0.047, 0.113, 1.726);
-        for (let i = 0; i < 6; i++) f.rock(gilt, s * 0.241, -0.177, -0.8 + i * 0.294, 0.061, 0.072, 0.072);
-        f.rod(brass, s * 0.279, -0.042, -0.97, 0.398, 0.086, 0.398, 0, 0, pi / 2);
-        f.hoop(gilt, s * 0.316, -0.042, -0.97, 0.177, 0.021, 0, pi / 2);
-        f.box(iron, s * 0.349, -0.042, -0.97, 0.048, 0.491, 0.093);
-        f.rod(wood, s * 0.464, 0.201, -0.97, 0.076, 0.21, 0.076, 0, 0, pi / 2);
-        // Laminated prod, paired forged limb tips and a taut string.
-        for (const y of [-0.156, 0.024]) {
-          f.sweep(
-            y < 0 ? brass : wood,
-            [
-              [0, y, 0.64, 0.15],
-              [s * 0.476, y, 0.689, 0.134],
-              [s * 0.904, y, 0.618, 0.108],
-              [s * 1.296, y, 0.316, 0.084],
-              [s * 1.433, y, -0.081, 0.063],
-              [s * 1.528, y, -0.115, 0.036],
-            ],
-            7,
+        f.box(hilt, s * 0.217, -0.163, -0.062, 0.047, 0.113, 1.726);
+        for (let j = 0; j < 6; j++) f.rock(gilt, s * 0.241, -0.177, -0.8 + j * 0.294, 0.061, 0.072, 0.072);
+        cranks.rod(bronze, s * 0.28, 0, 0, 0.401, 0.109, 0.401, 0, 0, pi / 2);
+        cranks.hoop(gilt, s * 0.346, 0, 0, 0.177, 0.021, 0, pi / 2);
+        for (let j = 0; j < 14; j++) {
+          const a = (j * tau) / 14;
+          cranks.box(
+            j % 2 === 0 ? brass : iron,
+            s * 0.256,
+            0.215 * Math.cos(a),
+            0.215 * Math.sin(a),
+            0.084,
+            0.056,
+            0.046,
+            a,
           );
-          f.sweep(
-            gilt,
-            [
-              [s * 0.775, y, 0.671, 0.041],
-              [s * 0.93, y, 0.582, 0.091],
-              [s * 1.143, y, 0.491, 0.047],
-              [s * 1.389, y, 0.346, 0.011],
-            ],
-            5,
-          );
-          f.rod(iron, s * 1.472, -0.029, -0.073, 0.124, 0.346, 0.124);
         }
-        f.beam(gilt, [s * 1.497, 0.093, -0.068], [0, 0.116, -0.869], 0.034);
-        f.rod(tier > 1 ? gilt : brass, s * 0.442, -0.034, 0.684, 0.269, 0.492, 0.269);
-        f.rock(lit(colors[0]), s * 0.442, 0.23, 0.679, 0.141, 0.11, 0.141);
-        if (tier > 2) f.beam(steel, [s * 0.171, -0.222, -0.276], [s * 1.217, -0.162, 0.346], 0.056);
+        cranks.box(iron, s * 0.382, 0, 0, 0.056, 0.551, 0.093);
+        cranks.rod(wood, s * 0.481, s * 0.231, 0, 0.072, 0.23, 0.072, 0, 0, pi / 2);
+        cranks.rod(brass, s * 0.389, 0, 0, 0.114, 0.136, 0.114, 0, 0, pi / 2);
+        f.box(steel, s * 0.338, -0.127, 0.69, 0.39, 0.319, 0.224);
+        f.rod(tier > 1 ? gilt : brass, s * 0.442, -0.034, 0.684, 0.272, 0.511, 0.272);
+        for (const h of [-0.246, 0.188]) f.rod(iron, s * 0.442, h, 0.684, 0.317, 0.056, 0.317);
+        f.rock(hilt, s * 0.442, 0.249, 0.679, 0.141, 0.078, 0.141);
+        if (tier > 2) f.beam(steel, [s * 0.171, -0.221, -0.276], [s * 0.472, -0.263, 0.591], 0.065);
+        stop.box(iron, s * 0.079, 0.052, -0.041, 0.054, 0.244, 0.056);
+        stop.box(gilt, s * 0.079, 0.156, -0.029, 0.061, 0.048, 0.071);
+        stop.rod(bronze, s * 0.123, 0, 0, 0.091, 0.08, 0.092, 0, 0, pi / 2);
       }
       mount(turret, f);
-      const b = new Form();
-      b.rod(wood, 0, 0.127, 0.128, 0.108, 2.103, 0.108, pi / 2);
-      b.tip(steel, 0, 0.137, 1.282, 0.253, 0.491, 0.281, pi / 2);
-      b.rod(brass, 0, 0.137, 1.025, 0.163, 0.106, 0.163, pi / 2);
-      for (const s of sides)
-        b.face(trim[0], [
-          [0, 0.135, -0.412],
-          [s * 0.15, 0.212, -0.714],
-          [s * 0.159, 0.216, -0.989],
-          [0, 0.131, -0.839],
-        ]);
-      const shaft = mount(turret, b);
-      return (t, k, reload) => {
-        shaft.visible = reload > 0.32;
-        shaft.position.z = -(1 - reload) * 0.16;
-        turret.position.z = -0.146 * k;
-        turret.rotation.x = -0.117 * k;
+      const drum = mount(turret, cranks, 0, -0.057, -0.973);
+      const latch = mount(turret, stop, 0, 0.029, Y.tail);
+      const arms = sides.map((s) => torsion(turret, s, tier));
+      const bolt = new Form();
+      quarrel(bolt, load);
+      const shaft = mount(turret, bolt, 0, Y.rail, Y.point);
+      const up = new T.Vector3(0, 1, 0),
+        v = new T.Vector3();
+      turret.userData.windlass = { arms, drum, latch, shaft, load };
+      return (t, k, reload, gate) => {
+        const pitch = gate?.pitch ?? 0;
+        const s = Y.mechanism(reload, 0.28 * (1 - k), C.speed / Math.cos(pitch));
+        const kick = 0.178 * s.recoil;
+        turret.position.set(0, Math.sin(pitch) * kick, -Math.cos(pitch) * kick);
+        turret.rotation.x = pitch - 0.118 * s.recoil;
+        for (const { limb, side, string } of arms) {
+          limb.rotation.y = -side * s.angle;
+          string.position.set(side * s.x, Y.rail, s.z);
+          v.set(0, Y.rail, s.nock).sub(string.position);
+          string.scale.y = v.length();
+          string.quaternion.setFromUnitVectors(up, v.normalize());
+        }
+        drum.rotation.x = s.drum;
+        latch.rotation.x = 1.35 * (1 - s.catch) - 0.18;
+        const fall = 1 - s.feed;
+        // A concealed spare rests below the floor until the latch
+        // engages, then slides over the breech from the service tray.
+        shaft.visible = s.shaft;
+        shaft.position.set(0.424 * fall, Y.rail + 0.357 * fall, Y.point - 0.215 * fall);
+        shaft.rotation.z = fall * 0.837;
       };
     }
     function lens(turret, tier) {
@@ -372,24 +744,26 @@ Object.assign(
         bell.rotation.z = Math.sin(t * 2.113) * 0.14 + Math.sin(k * 7.51) * k * 0.927;
       };
     }
-    function battery(kind, tier = 1) {
+    function battery(kind, tier = 1, load = 0) {
       const f = new Form();
       plinth(f, kind, tier);
       const root = f.bake(),
         swivel = new T.Group(),
         head = new T.Group();
       root.add(swivel);
-      swivel.position.y = 1.879;
+      swivel.position.y = W.winch.axle;
       swivel.add(head);
-      const cycle = [ballista, lens, cannon, bell][kind](head, tier);
+      const cycle = [ballista, lens, cannon, bell][kind](head, tier, load);
+      if (!kind) root.userData.carriage = head;
       // Sample the swivel before recoil, at the firing angle of this shot.
       const muzzle = new T.Object3D();
       muzzle.position.set(
         0,
-        [0.137, 0.709, 0.106 + 1.32 * Math.sin(0.209), 0.296][kind],
-        [1.448, 0, 1.32 * Math.cos(0.209), 0][kind],
+        [W.winch.rail, 0.709, 0.106 + 1.32 * Math.sin(0.209), 0.296][kind],
+        [W.winch.point, 0, 1.32 * Math.cos(0.209), 0][kind],
       );
-      swivel.add(muzzle);
+      if (!kind) head.add(muzzle);
+      else swivel.add(muzzle);
       root.userData.muzzle = (angle, point) => {
         swivel.rotation.y = angle;
         return muzzle.getWorldPosition(point);
@@ -397,8 +771,8 @@ Object.assign(
       root.userData.advance = (t, gate) => {
         const kick = (gate?.kick || 0) / 0.28;
         swivel.rotation.y = gate?.angle ?? 0;
-        swivel.rotation.z = (gate?.flash || 0) * Math.sin(t * 44) * 0.27;
-        cycle(t, kick, Math.max(0, 1 - (gate?.clock || 0) / W.engines[kind].period));
+        swivel.rotation.z = kind === 0 ? 0 : (gate?.flash || 0) * Math.sin(t * 44) * 0.27;
+        cycle(t, kick, Math.max(0, 1 - (gate?.clock || 0) / W.engines[kind].period), gate);
       };
       root.userData.advance(0);
       return root;
@@ -542,7 +916,7 @@ Object.assign(
         const { kind, tier, x, z } = gate;
         const f = new Form(),
           r = new Form(),
-          model = battery(kind, tier);
+          model = battery(kind, tier, gate.ammo);
         for (const d of sides) {
           const px = 1.222 * d;
           f.box(wall, px, 0.373, 0, 0.549, 0.762, 1.033);
@@ -616,6 +990,6 @@ Object.assign(
       group.userData.advance(0, g.h);
       return group;
     }
-    return { battery, defenses, floodgate };
+    return { battery, defenses, floodgate, quarrel, fixture, mooring };
   })(),
 );

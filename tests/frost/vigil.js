@@ -113,6 +113,10 @@ async function review({ page, ready, enter, press, check, save, errors }) {
     await page.locator(".vg-gate.fallen").count(),
     gate.wall.gates.filter((row) => !row[2]).length,
   );
+  const west = page.locator(".vg-gate[data-bolts]").first();
+  assert.match(await west.innerText(), /引潮矢/);
+  await west.focus();
+  assert.match(await page.innerText("#vgGateNote"), /命中/);
   await check("vigil-damage-small");
   const remaining = await page.locator("#content").evaluate((c) => c.scrollHeight - c.clientHeight);
   assert(remaining <= 1, "defence details scrolled by " + remaining);

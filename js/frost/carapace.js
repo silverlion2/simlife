@@ -1908,7 +1908,8 @@ Art.carapace = (() => {
       const bite = sin(pi * Math.pow(clamp((u.swing || 0) / 0.53), 2.91));
       const crack = Art.motion.stagger(u);
       const running = !!(u.walk !== step && !(u.stun > 0) && !u.fall);
-      speed += (Number(running) - speed) * (1 - Math.exp(-23 * clamp(t - time, 0, 0.105)));
+      if (u.gait != null) speed = u.gait;
+      else speed += (Number(running) - speed) * (1 - Math.exp(-23 * clamp(t - time, 0, 0.105)));
       time = t;
       step = u.walk;
       actor.position.set(u.x || 0, -m.sink * (boss ? 4.87 : 2.14), u.z || 0);

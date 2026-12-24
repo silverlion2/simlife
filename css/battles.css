@@ -634,6 +634,17 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
 }
+.vg-gate[data-bolts] {
+  cursor: help;
+}
+.vg-gate[data-bolts]:is(:hover, :focus-visible) {
+  outline: 1px solid #cd9c5a;
+  outline-offset: 3px;
+}
+.vg-gate[data-bolts] p span {
+  text-decoration: underline dotted #af9059;
+  text-underline-offset: 3px;
+}
 .vg-gate > i {
   display: block;
   background: #060c11;

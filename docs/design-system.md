@@ -141,6 +141,10 @@ The compact left panel has six score cells in release order. Highlight the next 
 
 The darker core and paired strands keep the cord visible against a bright kiln. On a fan, reserve the larger glow for the centre shot. Let narrow side paths and short spark streaks carry the remainder. Check the silhouette against the forge and the green practice ring from both the side and overhead. Hands, binding and feather colours must remain legible at a close angle.
 
+### Arbalest proof pier
+
+Use the same metal fittings and red-brown laminate in combat, on the inspection turntable and at the range. Brass barbs, four steel edges and twin sliding eyes give the patterns distinct silhouettes. Reserve gold, vermilion and sea green for their status and trim. Keep the launch muzzle in focus during the working stroke, then track the projectile to the stricken shell. Include fixed views of either endpoint and an overview. The player can always reach the clock, play button, slider and lens choices in the expanded view. Do not hide purchase confirmation behind the canvas.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.

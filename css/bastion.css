@@ -626,9 +626,9 @@
 }
 #content .wall-honors .rotate button[data-act="wallTurn"] {
   width: auto;
-  height:32px;
-  white-space:nowrap;
-  border-radius:2px;
+  height: 32px;
+  white-space: nowrap;
+  border-radius: 2px;
   padding: 0 12px;
   color: #f6d6a3;
   font: 14px var(--sans);
@@ -664,5 +664,209 @@
     top: 12px;
     font-size: 13px;
     padding: 6px 10px;
+  }
+}
+
+/* The track stays attached to the 3D study when the loupe is open. */
+.proof-shortcut,
+.proof-line,
+.proof-lens,
+.proof-tests,
+.proof-time,
+#content .proof-racks button {
+  display: flex;
+  align-items: center;
+}
+.proof-shortcut {
+  gap: 10px;
+  justify-content: space-between;
+  color: #cab993;
+}
+.proof-shortcut b {
+  color: #ffdfa2;
+  font: 600 16px var(--serif);
+}
+#content .proof-shortcut button {
+  color: #f5d19a;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+#content .proof-racks button {
+  gap: 10px;
+  justify-content: center;
+  padding: 6px;
+  line-height: 1.2;
+}
+#content .proof-racks small {
+  display: block;
+  font-size: 12px;
+  margin: 1px 0 0;
+  color: #d5c3a8;
+}
+#window:not(.inspecting) .proof-model {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.proof-model .showpiece {
+  overflow: hidden;
+  padding: 4px;
+  background: radial-gradient(ellipse at 54% 46%, #3b4951 1%, #172430 52%, #0b111b 86%);
+}
+#window:not(.inspecting) .proof-model #blueprint {
+  height: auto;
+  max-height: 49vh;
+}
+.proof-time {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: 20px;
+  padding: 5px 12px;
+  gap: 11px;
+  font: 14px var(--serif);
+  pointer-events: none;
+  background: #0b121cd6;
+  border-left: 2px solid var(--shot);
+  color: var(--shot);
+  text-shadow: 0 1px 2px black;
+}
+.proof-time time {
+  color: #f6e4c9;
+  font:
+    13px Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+.proof-model .wall-line > b {
+  color: var(--shot);
+  font-size: 15px;
+}
+#content .proof-model h3 {
+  color: var(--shot);
+}
+.proof-line,
+.proof-lens {
+  padding: 0 13px 7px;
+  gap: 5px;
+}
+#content .proof-line button {
+  padding: 0;
+  width: 37px;
+  height: 35px;
+  font:
+    22px Georgia,
+    serif;
+}
+#content .proof-line .primary {
+  width: 66px;
+  font: 600 15px var(--serif);
+}
+#bolt-track {
+  min-width: 60px;
+  flex: 1;
+  margin: 0 7px;
+  accent-color: var(--shot);
+  cursor: ew-resize;
+}
+.proof-tests {
+  gap: 4px;
+}
+#content .proof-lens button,
+#content .proof-tests button {
+  padding: 6px 2px;
+  flex: 1;
+  font-size: 14px;
+}
+.proof-hint {
+  font-size: 12px;
+  color: #d5c3aa;
+  text-align: center;
+  margin: 0 auto 10px;
+}
+.proof-reading {
+  display: grid;
+  gap: 2px;
+  background: linear-gradient(100deg, #0b111eee, #1a283577);
+  border-left: 2px solid var(--shot);
+  padding: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+#bolt-status {
+  font: 600 15px var(--serif);
+  color: var(--shot);
+}
+#bolt-damage {
+  color: #edd8b4;
+  font-size: 14px;
+}
+#content .proof-reading button {
+  font-size: 13px;
+  padding: 3px 9px;
+}
+#content .proof-model .wall-cost {
+  padding: 8px 13px;
+}
+#content .proof-model .wall-cost .cta {
+  margin-top: 7px;
+  padding-block: 8px;
+}
+#content .proof-model article {
+  gap: 9px;
+}
+#window.inspecting .proof-hint {
+  display: none;
+}
+#window.inspecting .proof-model canvas#blueprint {
+  height: min(calc(93dvh - 128px), 87vw);
+}
+#window.inspecting .proof-lens {
+  padding-right: 182px;
+}
+@media (max-height: 800px), (max-width: 1250px) {
+  #window:not(.inspecting) .proof-model {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  #content .proof-model article {
+    gap: 6px;
+  }
+  #content .proof-model .wall-values {
+    padding-block: 5px;
+  }
+  #content .proof-model small {
+    font-size: 13px;
+  }
+  #content .proof-model p {
+    font-size: 15px;
+    line-height: 1.46;
+  }
+  #content .proof-lens button,
+  #content .proof-tests button {
+    padding-block: 5px;
+  }
+}
+
+@media (max-height: 690px) {
+  #window:not(.inspecting):has(.proof-window) #wallet {
+    display: none;
+  }
+  #window:not(.inspecting) .proof-model #blueprint {
+    max-height: min(46vh, calc(100vh - 339px));
+    max-width: 100%;
+  }
+  #content .proof-model article {
+    gap: 4px;
+  }
+  #content .proof-model .wall-cost .cost {
+    margin-block: 0;
+  }
+  #content .proof-model .wall-cost {
+    padding-block: 5px;
+  }
+  #content .proof-racks button {
+    padding-block: 4px;
+  }
+  #content .proof-line button {
+    height: 31px;
   }
 }

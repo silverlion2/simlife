@@ -422,6 +422,13 @@ test("a companion and a three-gate defence survive changing the active beast and
   assert(r.pact[3] > 0 && r.pact[4] > 0 && r.pact[5] > 0);
   assert(r.wall.damage > 0 && r.wall.shots > 0);
   assert.equal(r.wall.gates.length, 3);
+  assert.equal(r.wall.bolts.length, 3);
+  const [west, middle, east] = r.wall.bolts;
+  assert(west && west[0] === 0 && west[1] > 0 && west[2] > 0 && west[4] > 0);
+  assert(!middle && !east);
+  const older = structuredClone(r);
+  delete older.wall.bolts;
+  assert(J.valid([older]));
   for (const change of [
     (x) => (x.pact[0] = 4),
     (x) => (x.pact[0] = 1),
@@ -436,6 +443,17 @@ test("a companion and a three-gate defence survive changing the active beast and
     (x) => (x.wall.gates[1][0] = 4),
     (x) => (x.wall.gates[2][1] = 0),
     (x) => (x.wall.repairs = -1),
+    (x) => x.wall.bolts.pop(),
+    (x) => (x.wall.bolts[0] = null),
+    (x) => (x.wall.bolts[0][0] = 3),
+    (x) => (x.wall.bolts[0][1] = x.wall.shots + 1),
+    (x) => (x.wall.bolts[0][2] = x.wall.bolts[0][1] + 1),
+    (x) => (x.wall.bolts[0][3] = 1),
+    (x) => (x.wall.bolts[0][4] = x.wall.damage + 1),
+    (x) => (x.wall.bolts[0][5] = 1),
+    (x) => (x.wall.bolts[0][6] = 750),
+    (x) => (x.wall.bolts[1] = x.wall.bolts[0]),
+    (x) => (x.wall.bolts[2] = []),
     (x) => (x.wall.shells = 3),
     (x) => delete x.wall,
     (x) => delete x.guard,

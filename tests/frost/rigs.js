@@ -9170,6 +9170,247 @@ async function render() {
     totals.wildShocks = changes;
   }
   testWildShock();
+  function testWindlass() {
+    const B = FrostBastion,
+      Y = B.winch,
+      Q = B.quarrel;
+    const v = () => new T.Vector3();
+    const check = (d, t, tip) => {
+      ensure(Number.isFinite(d) && d < t, tip + " " + d);
+      return d;
+    };
+    const stats = { releases: 0, strokes: 0, cycles: 0, posts: 0, peakCord: 0, peakEye: 0 };
+    for (const load of [0, 1, 2]) {
+      const body = Art.battery(0, 4, load);
+      const arm = body.userData.carriage.userData.windlass;
+      const duration = B.engines[0].period;
+      const sx = -6.25,
+        sz = B.line + B.setback;
+      body.position.set(sx, 0, sz);
+      for (const [yaw, range, y] of [
+        [-2.56, 3.031, 0.78],
+        [1.225, 8.621, 1.651],
+        [2.671, 13.569, 0.527],
+      ]) {
+        const goal = { x: sx + Math.sin(yaw) * range, y, z: sz + Math.cos(yaw) * range, hp: 10000 };
+        const aim = Y.aim(sx, sz, goal, load);
+        const { angle, pitch } = aim;
+        const owner = {
+          x: sx,
+          z: B.line,
+          ammo: load,
+          clock: 0,
+          angle,
+          pitch,
+          tier: 4,
+          flash: 0.163,
+          kick: 0,
+        };
+        const g = { siege: { salvo: Y.data() }, enemies: [] };
+        const p = Q.loose(g.siege, owner, goal, 130, aim, 13.6);
+        const flying = FrostFX.barrage.shot(p),
+          orb = flying.userData.orb;
+        const read = (t, cocked = false) => {
+          owner.kick = cocked ? 0 : Math.max(0, 0.28 - t);
+          owner.clock = cocked ? 0 : Math.max(0, duration - t);
+          body.userData.advance(t, owner);
+          body.updateMatrixWorld(true);
+          flying.userData.advance({ camera: eye });
+          flying.updateMatrixWorld(true);
+        };
+        read(0, true);
+        check(arm.shaft.getWorldPosition(v()).distanceTo(orb.position), 0.000001, "muzzle transfer");
+        check(
+          arm.shaft.getWorldQuaternion(new T.Quaternion()).angleTo(orb.quaternion),
+          0.000001,
+          "initial roll",
+        );
+        stats.releases++;
+        const nock = v();
+        for (let j = 0; j <= 80; j++) {
+          const t = (aim.release * j) / 80;
+          if (j) Q.advance(g, p, aim.release / 80);
+          read(t);
+          nock.set(0, 0, -Y.length).applyMatrix4(orb.matrixWorld);
+          for (const a of arm.arms) {
+            const armEnd = a.eye.getWorldPosition(v());
+            const start = a.string.getWorldPosition(v());
+            stats.peakEye = Math.max(
+              stats.peakEye,
+              check(start.distanceTo(armEnd), 1e-6, "eye leaves laminated arm"),
+            );
+            const end = v().set(0, 1, 0).applyMatrix4(a.string.matrixWorld);
+            stats.peakCord = Math.max(
+              stats.peakCord,
+              check(end.distanceTo(nock), 0.00023, "serving leaves heavy bolt"),
+            );
+          }
+          ensure(!arm.shaft.visible, "loaded bolt duplicated in flight");
+          stats.strokes++;
+        }
+        let flight = aim.release;
+        for (let j = 0; j < 181; j++) {
+          const t = aim.release + ((duration - aim.release) * j) / 180;
+          if (t > flight && t < p.life) {
+            Q.advance(g, p, t - flight);
+            flight = t;
+          }
+          read(t);
+          if (t < p.life) {
+            check(orb.position.distanceTo(v().set(p.x, p.y, p.z)), 1e-6, "flight trail leads tip");
+            check(
+              v()
+                .set(0, 0, 1)
+                .applyQuaternion(orb.quaternion)
+                .distanceTo(v().set(p.vx, p.vy, p.vz).normalize()),
+              1e-6,
+              "shaft tangent",
+            );
+          }
+          for (const a of arm.arms) {
+            const start = a.string.getWorldPosition(v()),
+              end = v().set(0, 1, 0).applyMatrix4(a.string.matrixWorld);
+            check(start.distanceTo(a.eye.getWorldPosition(v())), 1e-6, "detached hook in reload");
+            check(Math.abs(end.distanceTo(start) - Y.sideLength), 1e-6, "working cable stretched");
+            if (t > duration * 0.88)
+              check(
+                end.distanceTo(nock.set(0, 0, -Y.length).applyMatrix4(arm.shaft.matrixWorld)),
+                1e-6,
+                "reloaded latch",
+              );
+          }
+          stats.cycles++;
+        }
+        ensure(arm.shaft.visible, "failed to deposit a new bolt");
+        Art.release(flying);
+      }
+      Art.release(body);
+    }
+    for (const kind of [0, 1, 2]) {
+      const actor = Art.carapace(kind);
+      const e = { x: 0, z: 0, angle: 0, kind, hp: 1000, carapace: true, walk: 0 };
+      actor.userData.pose(e, 0);
+      const point = { x: 0, y: [0.62, 0.83, 1.53][kind], z: 0.451 };
+      const face = FrostFX.surface.find(
+        actor,
+        { ...point, normal: Math.PI, exact: true, pad: 1.5, vertical: 0 },
+        null,
+        true,
+        true,
+      );
+      ensure(face, "missing carapace material");
+      Art.carapace.seat(point, face);
+      const hit = { ...point, spot: point, dir: { x: 0, y: -0.187, z: -1 }, angle: Math.PI, load: 2 };
+      const line = {
+        age: 0,
+        impact: hit,
+        bx: 0,
+        bz: 0,
+        dx: 0,
+        dz: -1,
+        tension: 0,
+        posts: [
+          { x: 1, z: -0.47 },
+          { x: -1, z: -0.47 },
+        ],
+      };
+      const rig = Art.mooring(actor, line);
+      for (let j = 0; j <= 64; j++) {
+        const t = j / 64;
+        line.age = t;
+        line.tension = Math.min(1, t * 1.91);
+        e.angle = 0.437 * Math.sin(3.17 * t);
+        e.walk = 3.11 * t;
+        e.z = t * 0.739;
+        actor.userData.pose(e, t);
+        rig.userData.advance(null);
+        rig.updateMatrixWorld(true);
+        const head = rig.userData.head;
+        check(
+          head.position.distanceTo(face.joint.localToWorld(face.local.clone())),
+          0.00001,
+          "anchor on moving shell",
+        );
+        for (const { point, finish, stake, links, sign } of rig.userData.anchors) {
+          if (t > 0.087)
+            check(stake.position.distanceTo(v().set(point.x, 0, point.z)), 1e-6, "post moved under load");
+          let a = head.userData.stem.localToWorld(v().set(0.122 * sign, 0, -0.43));
+          for (const link of links) {
+            check(link.position.distanceTo(a), 1e-6, "broken link");
+            a = v().set(0, 1, 0).applyMatrix4(link.matrixWorld);
+          }
+          check(finish.distanceTo(a), 1e-6, "rope leaves stake");
+          stats.posts++;
+        }
+      }
+      Art.release(actor);
+      Art.release(rig);
+    }
+    totals.windlass = stats;
+  }
+  testWindlass();
+  function testPier() {
+    const counts = { steps: 0, wrapped: 0, actors: 0, peak: 0 };
+    for (const [load, mode] of [
+      [2, 0],
+      [2, 2],
+      [1, 0],
+      [0, 1],
+    ]) {
+      const trial = FrostProof.throwBolt(load, 4, 100, mode),
+        stage = Art.proving(trial);
+      function sample(u, angle, focusId) {
+        stage.userData.pose({ u, angle, focusId });
+        stage.updateMatrixWorld(true);
+        const out = [];
+        for (const actor of stage.children) {
+          const body = actor.userData.hitSurface;
+          if (!body) continue;
+          const arr = body.geom.attributes.position.array;
+          for (let j = 0; j < arr.length; j += 151) out.push(arr[j]);
+        }
+        const s = trial.read(u);
+        const { marks, missile, rig } = stage.userData;
+        ensure(missile.visible === s.round.live, "displayed wrong flight frame");
+        const mechanical = rig.userData.carriage.userData.windlass;
+        out.push(mechanical.drum.rotation.x, mechanical.latch.rotation.x, mechanical.arms[0].limb.rotation.y);
+        for (const m of marks) {
+          ensure(m.spot && m.spot.joint, "trial failed to seat on a joint");
+          if (!m.fixture) continue;
+          if (!m.line) continue;
+          ensure(m.fixture.visible === s.tied, "ghost mooring");
+          if (!s.tied) continue;
+          for (const a of m.fixture.userData.anchors) {
+            for (const rope of a.links) out.push(...rope.position.toArray());
+            const eye = a.links[4].position;
+            const d = eye.distanceTo(a.loop);
+            ensure(d < 0.0001, "cord jumps off sliding collar " + d);
+            const top = Math.max(...a.links.slice(4).map((o) => o.position.y));
+            if (top > Math.max(eye.y, a.finish.y) + 0.024) counts.wrapped++;
+          }
+        }
+        ensure(out.length > 50 && out.every(Number.isFinite), "invalid trial shape");
+        counts.steps++;
+        return out;
+      }
+      const frames = [
+        0, 0.122, 0.245, 0.367, 0.474, 0.541, 0.573, 0.594, 0.642, 0.714, 0.786, 0.85, 0.907, 0.939, 1,
+      ];
+      const take = frames.map((u) => sample(u, 2.16, 0));
+      for (let i = frames.length - 1; i >= 0; i--) {
+        const after = sample(frames[i], 1.246, 2);
+        ensure(after.length === take[i].length, "stale pins after seeking");
+        const miss = after.reduce((n, v, j) => Math.max(n, Math.abs(take[i][j] - v)), 0);
+        counts.peak = Math.max(counts.peak, miss);
+        ensure(miss < 0.0001, "stepping changes world pose " + [load, mode, frames[i], miss]);
+      }
+      Art.release(stage);
+      counts.actors += trial.read(0).units.length;
+    }
+    ensure(counts.wrapped > 0, "no contact under a tether");
+    totals.proof = counts;
+  }
+  testPier();
   gl.dispose();
   return { frames, totals };
 }

@@ -513,6 +513,14 @@ Each launch owns one row, shared by all its projectiles until the last is remove
 
 Release snapshots keep yaw, origin, elevation, speed and charge at launch. For a basic arrow, age starts at the leftover fraction of the simulation step. Reconstruct the centre shaft’s tail in the current actor frame, then transform to the bow joint after foot placement. After separation, damp the hand, string and limb return. These transforms never mark a hit or change a roll. All five heads use `Art.shaft` in the nocked, flight and stopped coordinate frames. Split pieces meet 0.64 m from the groove.
 
+### Torsion battery
+
+`FrostWindlass` owns an optional migration to three gate choices and a two-bit pattern register. The charge and purchase functions only spend while in town. The arbalest cradle rotates about a fixed trunnion. At release the model and the projectile share a 2.401 m shaft and the same muzzle transform. Derive nock position from spring displacement, then solve for each rigid arm angle at fixed cable length. Gravity acts after separation. The longitudinal coordinate in the free-flight equation excludes the time spent on the track.
+
+`FrostQuarrel` tests continuous entry on the relative swept path of each moving shell. The impact list is sorted before spending penetration, one entry per target. The game passes its entry point, true travel bearing and slope into combat. Graphics pin the shank to a triangle on the articulated hull. Paired lines run through fairleads and use a projected upper envelope of the live shell mesh to ride over raised claws. Winch tension governs walking speed in the simulation. The render mesh never adjudicates damage.
+
+`FrostProof` runs the same solver against three isolated reference formations and saves an in-memory sample tape. `Art.proving` transforms that tape inside the existing turntable. `FrostProofBench` owns inspection controls and quote invalidation. Closing the studio detaches playback and drops the controller. Journal rows keep gate index, pattern, shots, first and follow-on contacts, paid damage, tie count, duration in milliseconds and reduced travel in millimetres. The optional field permits older wall receipts.
+
 ### Joint response
 FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.
 

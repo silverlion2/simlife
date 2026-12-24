@@ -356,6 +356,7 @@ const Frost = (() => {
       Object.assign(s.bastion, { intact: bastion.initial().intact, patina: 0, badges: 0 });
     if (s && typeof s === "object" && s.neighbors === undefined) s.neighbors = neighbors.initial();
     if (s?.bastion?.version === 1 && s.bastion.device === undefined) s.bastion.device = 0;
+    if (s?.bastion?.version === 1 && s.bastion.rack === undefined) s.bastion.rack = bastion.winch.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
@@ -1666,6 +1667,7 @@ const Frost = (() => {
     down(e) {
       // Resolve the last contact against the old suit, then re-fit the
       // practice target before any follow-up hit can use the old breach.
+      if (e.hp <= 0 && e.hobbled && this.siege) bastion.quarrel.cut(this, e, "fall");
       if (e.hp <= 0 && this.relic.marked === e) talismans.clear(this);
       if (this.practice && e.hp <= 0) {
         e.hp = e.max * (e.kind === 2 ? 0.4 : 1);
