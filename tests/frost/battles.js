@@ -2,10 +2,13 @@
 const assert = require("node:assert/strict"),
   A = require("../../js/frost/arsenal"),
   J = require("../../js/frost/journal");
-// The city fixture completed the last boss with an axe. Return with
-// daggers, trade blows, then stop attacking so the last receipt is a loss.
+// The city equips the best drops between fights. Keep the actual
+// winning suit before the rematch with daggers and a deliberate loss.
 function prepare(g) {
   assert(g.town);
+  const winner = structuredClone(g.s.fights[0]);
+  assert.equal(winner.result, 1);
+  assert.notEqual(winner.grip, 6);
   assert(A.refit(g, 0, 6, 2));
   assert(g.enter(4));
   for (let i = 0; i < 7200 && !g.result; i++) {
@@ -20,6 +23,7 @@ function prepare(g) {
   assert.equal(g.result, "defeat");
   assert.equal(g.s.fights.length, 6);
   assert.equal(J.similar(g.s.fights, 0), 1);
+  assert.deepEqual(g.s.fights[1], winner);
   g.home();
 }
 async function review({ page, ready, enter, press, check, save, errors }) {
@@ -54,7 +58,22 @@ async function review({ page, ready, enter, press, check, save, errors }) {
   await enter("battleMode:1");
   const values = page.locator(".jr-pieces .jr-piece");
   assert.match(await values.nth(0).textContent(), /双刃/);
-  assert.match(await values.nth(1).textContent(), /战斧/);
+  const checkWeapon = async (i) => {
+    const suit = records[i];
+    assert.equal(suit.suit[0][1], suit.grip);
+    const detail = values.nth(1);
+    assert((await detail.locator("small").first().textContent()).includes("对照 #" + (i + 1)));
+    assert((await detail.locator("strong").textContent()).startsWith(A.names[0][suit.grip]));
+  };
+  await checkWeapon(1);
+  const other = records.findIndex(
+    (r, i) => i > 1 && r.grip !== records[1].grip && r.grip !== records[0].grip,
+  );
+  assert(other > 1, "need a third historical weapon");
+  await compare.selectOption(String(other));
+  await checkWeapon(other);
+  await compare.selectOption("1");
+  await checkWeapon(1);
   assert.equal(await page.locator(".jr-suit .arm-icon.miniature").count(), 12);
   await check("journal-loadout");
   await page.setViewportSize({ width: 1024, height: 720 });
