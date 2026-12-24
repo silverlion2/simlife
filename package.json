@@ -152,12 +152,16 @@
     "electron-builder": "^26.15.3",
     "navmesh": "^2.3.1",
     "phaser": "^4.0.0",
-    "phaser4-rex-plugins": "^4.2.0",
     "playwright": "^1.63.0",
     "steamworks.js": "^0.4.0",
     "typescript": "7.0.2"
   },
   "overrides": {
-    "tar": "8.1.10"
+    "tar": "8.1.10",
+    "minimatch@^9.0.3": "11.0.22",
+    "minimatch@^10.2.5": "11.0.22",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    }
   }
 }

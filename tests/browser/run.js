@@ -116,7 +116,11 @@ async function main() {
     await page.click("#btn-cc-start");
     await page.waitForFunction(() => window.Game?.Renderer?.isReady?.() === true, null, { timeout: 60000 });
     await page.waitForFunction(() => document.querySelector(".daily-focus-kicker")?.textContent === "First Move", null, { timeout: 10000 });
-    await page.waitForFunction(() => (window.Game?.State?.get?.().time.totalMinutes || 0) >= 1, null, { timeout: 20000 });
+    // The classic simulation caps elapsed time at 100 ms per rendered
+    // frame. A Linux CI software renderer can spend seconds per frame.
+    // Still require a real minute tick with the default game speed.
+    const minuteWait = process.platform === "linux" && process.env.CI ? 120000 : 20000;
+    await page.waitForFunction(() => (window.Game?.State?.get?.().time.totalMinutes || 0) >= 1, null, { timeout: minuteWait });
 
     const live = await page.evaluate(() => ({
       canvasCount: document.querySelectorAll("canvas").length,

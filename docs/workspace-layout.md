@@ -24,6 +24,8 @@ The default composition root is `index.html`. Use `classic.html` for the previou
 ## Classic game
 
 
+The classic state machine loads the pinned `vendor/rexstatemanagerplugin.min.js` file directly. The full Rex development collection and its optional CSV and network loaders are unused. Keep the scoped minimatch and semver overrides covered by both desktop package builds when changing electron-builder. Run `npm ci`, `npm ls --all` and `npm audit` on a fresh checkout after changing these pins.
+
 ## Detected contract
 
 - Workspace kind: `single`
