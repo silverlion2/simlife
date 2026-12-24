@@ -1018,6 +1018,113 @@ async function render() {
     totals.plateShots = result;
   }
   arrowPlates();
+  function drawLine() {
+    const W = FrostArsenal,
+      C = FrostFletching,
+      D = FrostFencing,
+      B = FrostBallistics;
+    const amounts = { stances: 0, moving: 0, tip: 0, shaft: 0, yaw: 0, height: 0, flying: 0, air: 0 };
+    const temp = new T.Vector3(),
+      dir = new T.Vector3(),
+      base = new T.Vector3(),
+      path = new T.Vector3(),
+      start = new T.Vector3();
+    const g = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.87,
+    );
+    ensure(W.refit(g, 0, 3, 2), "bow");
+    ensure(D.practice(g, 0, 1), "archery stage");
+    g.intro = 0;
+    const h = g.h;
+    Object.assign(h, { x: 1.52, z: 2.13, angle: 0 });
+    const hero = Art.warrior(-1, -1, g.s.equip, false, g.s.tide);
+    scene.add(hero);
+    g.use(0, { x: 1.52, z: 10 });
+    const draw = g.art.volley.draw;
+    const shaft = hero.userData.hilt.children.find((m) => m.userData.nocked);
+    ensure(shaft, "held arrow");
+    draw.life = 0.002;
+    for (const drift of [0, 0.94])
+      for (const span of [1.29, 6.41, 8.78, 12.57])
+        for (const head of [0, 1, 2, 3, 4])
+          for (const charged of [false, true]) {
+            for (let i = 0; i < 4; i++) {
+              const t = 0.038 * amounts.stances + 0.01;
+              h.walk = drift * (amounts.stances + 1) * 0.386;
+              h.x += drift * 0.0942;
+              h.z += drift * 0.0531;
+              h.angle = 1.52 * i + 0.014 * head;
+              h.swing = 0.219;
+              const sn = Math.sin(h.angle),
+                cs = Math.cos(h.angle);
+              const rise = B.riseFor(g, C.launch(head, 1, charged).speed, span, charged ? 13.7 : 13.21);
+              const speed = C.launch(head, 1, charged).speed;
+              const age = C.lead / speed;
+              const at = { rise };
+              const track = {
+                pitch: Math.atan(B.slope(age, speed, at)),
+                y: C.altitude(age, at),
+                z: C.lead + C.nose,
+              };
+              const u = D.pose(g);
+              Object.assign(u.action, { held: charged, weight: charged ? i / 3 : 0, nocked: track });
+              hero.userData.pose(u, t, g);
+              hero.updateWorldMatrix(true, true);
+              base.set(h.x, 0, h.z);
+              start.set(0, 0, 0).applyMatrix4(shaft.matrixWorld);
+              temp.set(0, 0, C.shaft).applyMatrix4(shaft.matrixWorld);
+              const aim = path.set(sn * track.z, track.y, cs * track.z).add(base);
+              const error = temp.distanceTo(aim);
+              amounts.tip = Math.max(amounts.tip, error);
+              amounts.height = Math.max(amounts.height, Math.abs(temp.y - aim.y));
+              amounts.shaft = Math.max(amounts.shaft, Math.abs(temp.distanceTo(start) - C.shaft));
+              if (i === 3) {
+                // The visible nose cannot jump back to the actor's root when
+                // the string releases. Test the actual flight mesh and rotation.
+                const arrow = {
+                  ...at,
+                  head,
+                  combo: 1,
+                  charge: charged ? 1 : -1,
+                  id: 3,
+                  speed,
+                  yaw: h.angle,
+                  t: age,
+                  taken: new Set(),
+                  x: h.x + sn * C.lead,
+                  z: h.z + cs * C.lead,
+                };
+                const obj = FrostFX.volley.build(arrow);
+                scene.add(obj);
+                obj.userData.animate();
+                obj.updateMatrixWorld(true);
+                const actual = new T.Vector3(0, 0, C.nose).applyMatrix4(obj.matrixWorld);
+                amounts.air = Math.max(amounts.air, actual.distanceTo(temp));
+                amounts.flying++;
+                scene.remove(obj);
+                Art.release(obj);
+              }
+              amounts.stances++;
+              if (drift) amounts.moving++;
+              dir.subVectors(temp, start).normalize();
+              const cp = Math.cos(track.pitch);
+              amounts.yaw = Math.max(
+                amounts.yaw,
+                dir.distanceTo(path.set(sn * cp, -Math.sin(track.pitch), cs * cp)),
+              );
+            }
+          }
+    ensure(
+      amounts.tip < 0.001 && amounts.air < 0.001 && amounts.yaw < 0.001 && amounts.shaft < 0.001,
+      "arrow snapped on release " + JSON.stringify(amounts),
+    );
+    totals.bowline = amounts;
+    scene.remove(hero);
+    Art.release(hero);
+  }
+  drawLine();
   // Airborne crests are allowed to overhang. The actual toe or rim
   // should support each relaxed limb independently of world orientation.
   function landing(zone, kind) {

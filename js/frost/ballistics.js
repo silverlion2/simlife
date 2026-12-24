@@ -74,6 +74,7 @@ const FrostBallistics = (() => {
       combo: h.combo,
       yaw: h.angle,
       target: aim.target,
+      range: aim.free ? distance(h, p) : aim.target ? distance(h, aim.target) : undefined,
       power,
       life: start,
       span: start,
@@ -106,6 +107,7 @@ const FrostBallistics = (() => {
       origin: { x: h.x, z: h.z },
       charge,
       length: span,
+      range: id === bow && target ? distance(h, target) : undefined,
       half,
       count,
     };
@@ -135,6 +137,24 @@ const FrostBallistics = (() => {
       return dx * s + dz * c >= -0.14 && Math.abs(dx * c - dz * s) <= p.r + r && d <= p.length + p.r + r;
     });
   }
+  function riseFor(g, speed, range, limit) {
+    return tips.elevation(speed, g.practice?.range ? undefined : (range ?? 8.25) - 0.85, undefined, limit);
+  }
+  function nocked(g) {
+    const d = g.art.volley.draw;
+    const held = g.art.held;
+    if (!(held || d?.id === bow) || (g.s.equip[0].imprint?.skin ?? 0) !== bow) return null;
+    const aim = g.art.aim || g.opponent;
+    const range = held ? (aim ? distance(g.h, aim) : undefined) : d?.range;
+    const speed = tips.launch(g.attributes?.head ?? 0, 1, !!held).speed;
+    const profile = { rise: riseFor(g, speed, range, held ? 13.7 : 13.21) };
+    const t = tips.lead / speed;
+    return {
+      pitch: Math.atan(slope(t, speed, profile)),
+      y: height(bow, t, profile),
+      z: tips.lead + tips.nose,
+    };
+  }
   function loose(g, o, h = g.h) {
     const a = g.art.volley;
     const arc = o.id === bow;
@@ -149,6 +169,8 @@ const FrostBallistics = (() => {
       o.charged ? (o.charge >= 0.999 ? 4 : 2) : arc && finisher ? 3 : 1,
       !!o.charged,
     );
+    const limit = o.charged ? o.length : reach(o.id) + 0.61;
+    const rise = arc ? riseFor(g, flight.speed, o.range, limit) : 0;
     const turns = o.charged ? offsets(o.count, o.half) : mult ? offsets(3, 0.281) : [0];
     if (arc && g.trace?.arrows) g.trace.arrows.shots += turns.length;
     for (const turn of turns) {
@@ -162,7 +184,9 @@ const FrostBallistics = (() => {
         oz: h.z,
         yaw: heading,
         t: 0,
-        left: o.charged ? o.length : reach(o.id) + 0.61,
+        left: limit,
+        rise,
+        lead: arc ? tips.lead : 0,
         speed: arc ? flight.speed : 16.85,
         head,
         r: o.charged ? o.r : arc ? 0.143 : 0.277,
@@ -190,16 +214,15 @@ const FrostBallistics = (() => {
       g.emit("vortex", well);
     }
   }
-  function height(id, t) {
-    const arc = id === bow;
-    const f = Math.min(1, t * (arc ? 4.18 : 2.53));
-    return (arc ? 1.684 : 1.775) - 0.643 * f + 0.118 * Math.sin(Math.PI * f);
+  function height(id, t, shot = /** @type {Parameters<typeof tips.altitude>[1]} */ (null)) {
+    if (id === bow) return tips.altitude(t, shot);
+    const f = Math.min(1, t * 2.53);
+    return 1.775 - 0.643 * f + 0.118 * Math.sin(Math.PI * f);
   }
   // Downward slope of the flight-height curve. The shaft and embedded
   // arrow share this tangent at the swept entry, also after a bank.
-  function slope(t, speed) {
-    const f = t * 4.18;
-    return f >= 1 ? 0 : ((0.643 - 0.118 * Math.PI * Math.cos(Math.PI * f)) * 4.18) / speed;
+  function slope(t, speed, shot = /** @type {Parameters<typeof tips.altitude>[1]} */ (null)) {
+    return -tips.vertical(t, shot) / speed;
   }
   function contact(g, shot, e, origin) {
     const basicHit = basic(shot.source),
@@ -288,12 +311,21 @@ const FrostBallistics = (() => {
     const det = dot * dot - square * c;
     return det < 0 ? Infinity : c / (dot + Math.sqrt(det));
   }
-  function fly(g, o, dt, previous, span) {
+  function fly(g, o, dt, previous, span, release = /** @type {number|null} */ (null)) {
+    // The tip is already ahead of the archer at full draw. Sweep that
+    // reach once against the interpolated release pose, then advance the
+    // free arrow. The initial segment costs range but no simulation time.
+    if (o.lead) {
+      const time = o.lead / o.speed;
+      o.lead = 0;
+      if (!fly(g, o, time, previous, span, dt)) return false;
+    }
     if (dt <= 0 || span <= 0) return true;
     const travel = Math.min(o.left, dt * o.speed);
     const steps = Math.max(1, Math.ceil(travel / 0.178)),
       d = travel / steps;
-    const rate = 1 / (span * o.speed);
+    const rate = release == null ? 1 / (span * o.speed) : 0;
+    const fraction = release == null ? 1 : clamp(1 - release / span, 0, 1);
     o.t += dt;
     for (let k = 0; k < steps; k++) {
       const remaining = dt * o.speed - d * k;
@@ -335,14 +367,20 @@ const FrostBallistics = (() => {
         const prior = previous?.get(e);
         const vx = prior ? (e.x - prior.x) * rate : 0,
           vz = prior ? (e.z - prior.z) * rate : 0;
-        const dx = e.x - o.x - vx * remaining,
-          dz = e.z - o.z - vz * remaining;
+        const offX = prior ? (prior.x - e.x) * (1 - fraction) : 0,
+          offZ = prior ? (prior.z - e.z) * (1 - fraction) : 0;
+        const dx = e.x + offX - o.x - vx * remaining,
+          dz = e.z + offZ - o.z - vz * remaining;
         let ray = /** @type {{x:number,y:number,z:number,side:number}|null} */ (null),
           at = Infinity;
         if (o.id === bow && e.buckler) {
           const change = e.angle - (prior?.angle ?? e.angle);
           const drift = { vx, vz, remaining, spin: Math.atan2(Math.sin(change), Math.cos(change)) * rate };
-          const hit = bulwark.flight(e, o, sn, cs, height, drift);
+          const shield =
+            release != null && prior
+              ? { ...e, x: e.x + offX, z: e.z + offZ, angle: armor.facing(prior, e, fraction) }
+              : e;
+          const hit = bulwark.flight(shield, o, sn, cs, height, drift);
           if (hit) {
             if (hit.at > d + 1e-9) continue;
             ray = hit.mark;
@@ -355,8 +393,8 @@ const FrostBallistics = (() => {
           if (at > d + 1e-9) continue;
         }
         if (block && at >= stop) continue;
-        const tx = (remaining - at) * vx,
-          tz = (remaining - at) * vz;
+        const tx = (remaining - at) * vx - offX,
+          tz = (remaining - at) * vz - offZ;
         const centre = { x: e.x - tx, z: e.z - tz };
         if (
           yard
@@ -374,17 +412,18 @@ const FrostBallistics = (() => {
         const back = o.after ? Math.min(1.51, Math.max(0, at + distance(o, o.after) - 0.198)) : 1.51;
         // Resolve the arrow's own offset in the target's frame at the
         // point of entry, before translating the impulse to the final pose.
-        const face = armor.facing(prior, e, 1 - (remaining - at) * rate);
+        const face = armor.facing(prior, e, fraction - (remaining - at) * rate);
         const hx = (sn - vx) * at - dx,
           hz = (cs - vz) * at - dz;
+        const elapsed = Math.max(0, o.t - (remaining - at) / o.speed);
         const entry =
           o.id === bow && !ray
             ? {
                 yaw: o.yaw,
                 bearing: Math.abs(hx) + Math.abs(hz) < 0.0001 ? o.yaw : Math.atan2(-hx, -hz),
                 twist: e.angle - face,
-                slope: slope(Math.max(0, o.t - (remaining - at) / o.speed), o.speed),
-                height: height(o.id, Math.max(0, o.t - (remaining - at) / o.speed)),
+                slope: slope(elapsed, o.speed, o),
+                height: height(o.id, elapsed, o),
               }
             : undefined;
         const origin = {
@@ -392,6 +431,7 @@ const FrostBallistics = (() => {
           x: o.x + sn * (at - back) + tx,
           z: o.z + cs * (at - back) + tz,
           shieldRay: ray,
+          shaftSlope: ray ? slope(elapsed, o.speed, o) : undefined,
           facingAtHit: face,
           arrowSide:
             o.id === bow
@@ -420,23 +460,24 @@ const FrostBallistics = (() => {
           false,
           null,
           (basic(o.source) ? (g.attributes?.balance?.beat ?? 1) : 1) * (o.head === 3 ? 1.419 : 1),
-          height(o.id, time),
+          height(o.id, time, o),
           o.id === bow ? (o.head ?? 0) : null,
         );
         const at = { x: x - sn * (d - stop), z: z - cs * (d - stop) };
         const left = o.left + d - stop,
           tail = (remaining - stop) / o.speed;
-        if (reflect.skip(g, o, block, at, left, time)) return fly(g, o, tail, previous, span);
+        if (reflect.skip(g, o, block, at, left, time)) return fly(g, o, tail, previous, span, release);
         if (o.id === bow && (block.material !== "wood" || o.head === 3)) {
           const dot = sn * block.nx + cs * block.nz;
           g.emit("arrowFall", {
             ...block,
             block: true,
             angle: o.yaw + Math.PI,
-            y: Math.min(block.height - 0.113, height(o.id, time)),
+            y: Math.min(block.height - 0.113, height(o.id, time, o)),
             head: o.head ?? 0,
             split: o.head !== 3 && dot * o.speed > 16.27,
             speed: o.speed,
+            slope: slope(time, o.speed, o),
             dot,
           });
         }
@@ -477,7 +518,7 @@ const FrostBallistics = (() => {
           current,
           start ? { x: end.x + (start.x - end.x) * back, z: end.z + (start.z - end.z) * back } : end,
         );
-        if (current.life < 0) {
+        if (current.life < 0 || current.id === bow) {
           // Integrate just the time remaining after the release frame.
           const fresh = a.flying.splice(n);
           for (const o of fresh) if (fly(g, o, -current.life, previous, dt)) a.flying.push(o);
@@ -498,6 +539,8 @@ const FrostBallistics = (() => {
   }
   return {
     height,
+    nocked,
+    riseFor,
     slope,
     bow,
     staff,

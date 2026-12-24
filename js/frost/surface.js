@@ -215,7 +215,7 @@ FrostFX.surface = (() => {
     const [bounce, , friction] = FrostPhysics.surfaces[q.material];
     const angle = p.shieldFace ? p.angle : q.normal;
     const travel = V()
-      .set(sin(angle), -(p.entry?.slope ?? 0.124), cos(angle))
+      .set(sin(angle), -(p.entry?.slope ?? p.shaftSlope ?? 0.124), cos(angle))
       .normalize();
     const n = spot.surface.clone();
     const front = V().set(-sin(q.normal), 0, -cos(q.normal));
@@ -293,9 +293,9 @@ FrostFX.surface = (() => {
     const resting = new T.Quaternion();
     body.position.copy(local);
     joint.getWorldQuaternion(rotation);
-    const angle = p.shieldFace ? p.angle + count * 0.124 : q.normal;
+    const angle = p.shieldFace ? p.angle + (p.shaftSlope == null ? count * 0.124 : 0) : q.normal;
     side
-      .set(-sin(angle), p.entry?.slope ?? -0.021 + count * 0.038, -cos(angle))
+      .set(-sin(angle), p.entry?.slope ?? p.shaftSlope ?? -0.021 + count * 0.038, -cos(angle))
       .applyQuaternion(rotation.invert())
       .normalize();
     const depth = p.tip?.depth ?? 0.149;

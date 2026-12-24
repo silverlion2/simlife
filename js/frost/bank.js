@@ -22,27 +22,36 @@ FrostFX.bank = (() => {
     const yaw = g.art.volley.draw?.yaw ?? B.choose(g, 3, focus).yaw;
     const path = R.guide(g, yaw);
     const c = v.ctx;
-    const leg = (a, b, color, dotted) => {
-      if (a[0] < -1000 || b[0] < -1000) return;
+    const { points, turn } = R.trajectory(g, path);
+    const screen = points.map((p) => v.project(p, p.y));
+    function leg(start, end, color) {
       c.beginPath();
-      c.moveTo(a[0], a[1]);
-      c.lineTo(b[0], b[1]);
-      c.setLineDash(dotted ? [5, 6] : []);
+      let fresh = true;
+      for (let i = start; i <= end; i++) {
+        const [x, y] = screen[i];
+        if (x < -1000) {
+          fresh = true;
+          continue;
+        }
+        if (fresh) c.moveTo(x, y);
+        else c.lineTo(x, y);
+        fresh = false;
+      }
+      c.setLineDash([5, 6]);
       c.lineWidth = 3.8;
       c.strokeStyle = "#142627ac";
       c.stroke();
       c.strokeStyle = color;
       c.lineWidth = 1.55;
       c.stroke();
-    };
-    const start = v.project(h, 1.127),
-      end = v.project(path.end, 1.042);
+    }
     c.save();
     c.lineCap = "round";
+    c.lineJoin = "round";
     if (path.at) {
-      const at = v.project(path.at, 1.04);
-      leg(start, at, "#ade0e9d7", true);
-      leg(at, end, "#ffe38d", true);
+      const at = screen[turn];
+      leg(0, turn, "#ade0e9d7");
+      leg(turn + 1, screen.length - 1, "#ffe38d");
       if (at[0] > 0 && at[0] < v.w) {
         c.setLineDash([]);
         c.translate(at[0], at[1]);
@@ -58,7 +67,7 @@ FrostFX.bank = (() => {
         label("反弹 · 威力 " + Math.round(path.energy * 100) + "%", 0, -52, "#ffe096", v.pc?.ink ? 16 : 14);
       }
     } else {
-      leg(start, end, "#f3cfc7a6", true);
+      leg(0, turn, "#f3cfc7a6");
       const [x, y] = v.project(R.board, 2.182);
       if (x >= 0 && x < v.w) label("点击铜板试射", x, y - 4, "#ffe2aa", v.pc?.ink ? 16 : 14);
     }
@@ -78,7 +87,10 @@ FrostFX.bank = (() => {
       const shaft = FrostFX.surface.arrow(side, p.head ?? 0);
       shaft.userData.shaft = true;
       shaft.position.set(x, spot.y, z);
-      shaft.quaternion.setFromUnitVectors(up, new T.Vector3(sin(p.angle), 0.066, cos(p.angle)).normalize());
+      shaft.quaternion.setFromUnitVectors(
+        up,
+        new T.Vector3(sin(p.angle), p.slope ?? 0.066, cos(p.angle)).normalize(),
+      );
       const sign = side === 1 ? 1 : -1;
       const angle = bounce + (side ? 0.482 : 0.151) * sign;
       FrostFX.loose.throwPiece(
@@ -100,13 +112,19 @@ FrostFX.bank = (() => {
     // Reset the long trail at the turn. Leave a short kink at the point
     // of incidence instead of drawing a straight streak through a wall.
     const f = new Form(),
-      y = B.height(B.bow, p.age);
+      y = p.y ?? B.height(B.bow, p.age);
     const spot = [p.x, y, p.z];
     for (const [a, d] of [
       [p.prior, -0.614],
       [p.angle, 0.582],
     ]) {
-      const t = [p.x + d * sin(a), y, p.z + d * cos(a)];
+      const vy = d < 0 ? p.vy : p.vy + p.kick;
+      const dt = d / ((p.speed ?? 27.4) * (d < 0 ? 1 : p.ratio));
+      const t = [
+        p.x + d * sin(a),
+        y + dt * ((vy || 0) - 0.5 * FrostFletching.gravity * dt),
+        p.z + d * cos(a),
+      ];
       f.beam(lit(0xfac66b), spot, t, 0.016);
     }
     const m = f.bake();

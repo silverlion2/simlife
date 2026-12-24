@@ -113,9 +113,15 @@ FrostFX.volley = (() => {
     const group = core.bake();
     group.add(track, halo(accent, arc ? (strong ? 1.17 : 0.572) : 1.548, arc ? 0.761 : 0.962));
     group.userData.animate = () => {
-      const pitch = arc ? Math.atan(B.slope(p.t, p.speed)) : 0.017;
+      const t = p.t + (p.lead ? p.lead / p.speed : 0);
+      const pitch = arc ? Math.atan(B.slope(t, p.speed, p)) : 0.017;
       group.rotation.set(pitch, p.yaw, p.t * (arc ? 6 : 12.8), "YXZ");
-      group.position.y = B.height(p.id, p.t) + (arc ? 0.088 * Math.sin(pitch) : 0);
+      if (arc) {
+        const d = FrostFletching.nose * (1 - Math.cos(pitch)) + (p.lead ?? 0);
+        group.position.x = p.x + d * Math.sin(p.yaw);
+        group.position.z = p.z + d * Math.cos(p.yaw);
+      }
+      group.position.y = B.height(p.id, t, p) + (arc ? FrostFletching.nose * Math.sin(pitch) : 0);
       track.scale.z = Math.min(1, Math.max(0.01, (p.speed * (p.t - (p.after?.age ?? 0))) / tail));
     };
     return group;

@@ -76,6 +76,40 @@ const FrostFletching = (() => {
     bell: 0.937,
     stone: 1,
   };
+  // Height at the leading tip in metres. Horizontal speed is the
+  // calibrated range velocity. A vertical wall changes its tangential
+  // velocity at one instant, without ever resetting its flight clock.
+  const gravity = 9.81,
+    release = 1.538;
+  const shaft = 1.21,
+    nose = 0.088,
+    lead = 1.372;
+  function zero(speed, range, target = 1.24) {
+    const t = range / speed;
+    return (target - release) / t + 0.5 * gravity * t;
+  }
+  function elevation(speed, range = 8.25, target = 1.114, horizon = 13.21) {
+    // Keep the default chest shot usable out to the end of its range.
+    return max(zero(speed, horizon, 0.35), zero(speed, clamp(range, 6.45, horizon), target));
+  }
+  /** @typedef {{rise?:number,after?: {age:number,kick?:number}}} Arc */
+  const noArc = /** @type {Arc|null} */ (null);
+  function altitude(t, shot = noArc) {
+    const change = shot?.after;
+    return (
+      release +
+      t * ((shot?.rise ?? 0) - 0.5 * gravity * t) +
+      (change?.kick ?? 0) * max(0, t - (change?.age ?? 0))
+    );
+  }
+  function vertical(t, shot = noArc) {
+    const change = shot?.after;
+    return (shot?.rise ?? 0) - gravity * t + (change && t >= change.age ? (change.kick ?? 0) : 0);
+  }
+  function impact(t, shot, slide) {
+    const vy = vertical(t, shot);
+    return { y: altitude(t, shot), vy, kick: (slide - 1) * vy };
+  }
   function launch(id, count, charged) {
     const s = styles[id];
     return { speed: (charged ? 31 : 27.4) * s.speed, count: s.passes < 0 ? 1 : count + s.passes };
@@ -160,6 +194,27 @@ const FrostFletching = (() => {
     return resolve(id, targets[target][1], cos((angle * Math.PI) / 180), count, target === 4);
   }
   const index = ["exit", "pin", "glance", "split", "rebound"];
-  return { styles, valid, read, targets, labels, launch, resolve, trial, index, cost };
+  return {
+    gravity,
+    release,
+    shaft,
+    nose,
+    lead,
+    zero,
+    elevation,
+    altitude,
+    vertical,
+    impact,
+    styles,
+    valid,
+    read,
+    targets,
+    labels,
+    launch,
+    resolve,
+    trial,
+    index,
+    cost,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostFletching;

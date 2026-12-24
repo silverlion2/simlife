@@ -3,6 +3,7 @@
 // on a rigid face can continue. A deflected arrow trades speed, damage
 // and useful range for one change in direction.
 const FrostRicochet = (() => {
+  const heads = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const { sin, cos, hypot, min, max, atan2 } = Math;
   const margin = 0.067;
@@ -35,7 +36,7 @@ const FrostRicochet = (() => {
     const z = slide * (vz - dot * nz) - bounce * dot * nz;
     const ratio = hypot(x, z);
     const angle = atan2(x, z);
-    return { ratio, angle, dot, energy: ratio * ratio };
+    return { ratio, angle, dot, energy: ratio * ratio, slide };
   }
   function skip(g, o, block, at, rest, time) {
     if (o.id !== 3 || o.head === 3 || o.after || rest < 0.197) return false;
@@ -47,7 +48,19 @@ const FrostRicochet = (() => {
     // A sub-millimetre separation avoids selecting the departing face.
     const x = at.x - 0.0002 * block.nx,
       z = at.z - 0.0002 * block.nz;
-    o.after = { x, z, age: time, ratio, energy, angle, prior, dot, material: block.material };
+    o.after = {
+      x,
+      z,
+      age: time,
+      speed: o.speed,
+      ratio,
+      energy,
+      angle,
+      prior,
+      dot,
+      material: block.material,
+      ...heads.impact(time, o, next.slide),
+    };
     o.ox = o.x = x;
     o.oz = o.z = z;
     o.t = time;
@@ -84,8 +97,38 @@ const FrostRicochet = (() => {
       tail.x = start.x + sin(angle) * wall.at;
       tail.z = start.z + cos(angle) * wall.at;
     }
-    return { at, end: tail, energy };
+    return { at, end: tail, energy, ratio, slide: next.slide };
   }
-  return { margin, board, drill, reflect, skip, guide };
+  // Integrate the dashed sight on the same clock as the firing code.
+  // Sampling the distance in world space also keeps the bend correct
+  // after the player orbits the camera and changes magnification.
+  function trajectory(g, path) {
+    const head = g.attributes?.head ?? 0;
+    const speed = heads.launch(head, 1, false).speed;
+    const rise = heads.elevation(speed);
+    const points = /** @type {{x:number,y:number,z:number,age:number}[]} */ ([]);
+    function trace(a, b, start, velocity, arc, from) {
+      const x = b.x - a.x,
+        z = b.z - a.z,
+        len = hypot(x, z),
+        steps = max(1, Math.ceil((len - from) / 0.52));
+      const offset = min(len, from);
+      for (let i = 0; i <= steps; i++) {
+        const travel = offset + ((len - offset) * i) / steps;
+        const u = len > 1e-6 ? travel / len : 1;
+        const age = start + travel / velocity;
+        points.push({ x: a.x + x * u, y: heads.altitude(age, arc), z: a.z + z * u, age });
+      }
+    }
+    trace(g.h, path.at ?? path.end, 0, speed, { rise }, heads.lead);
+    const turn = points.length - 1;
+    if (path.at) {
+      const age = points[turn].age;
+      const after = { age, ...heads.impact(age, { rise }, path.slide) };
+      trace(path.at, path.end, age, speed * path.ratio, { rise, after }, 0);
+    }
+    return { points, turn };
+  }
+  return { margin, board, drill, reflect, skip, guide, trajectory };
 })();
 if (typeof module !== "undefined") module.exports = FrostRicochet;

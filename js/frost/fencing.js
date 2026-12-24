@@ -431,6 +431,7 @@ const FrostFencing = (() => {
         held: a.held,
         weight: amount(g),
         strike: a.released / 0.425,
+        nocked: B.nocked(g),
         drawing: a.volley.draw ? 1 - a.volley.draw.life / a.volley.draw.span : 0,
       },
     };

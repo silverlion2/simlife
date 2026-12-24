@@ -418,6 +418,11 @@ Use `npm run test:frost:ordnance` for keyboard interception, overhead cover, two
 - `npm run test:frost:fletching` compares two recorded loadouts, inspects the workshop before purchase and after a free swap, then reloads at 1280 × 720 and follows a live bow contact into F3.
 - `npm run test:frost:rigs` tracks the embedded tip through turns, checks loose shafts against the floor and releases left, right and opposite plates to verify ownership through a break.
 
+### Arrow release
+
+- `tests/frost/sweep.test.js` compares 210 moving crossings to their analytic closest distance. `tests/frost/fletching.test.js` adds a shield, a crate and a live target inside the release sweep, constant vertical acceleration and 24 copper deflections at different rates.
+- In `npm run test:frost:rigs`, verify the string, full shaft and tip over 320 standing and running poses and 80 transitions to the in-flight mesh. Maximum errors must stay below one millimetre.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

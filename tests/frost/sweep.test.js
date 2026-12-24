@@ -204,25 +204,29 @@ function arrow(zone = 0, shield = false) {
   return { g, h, e, get };
 }
 test("a lateral dodge sees one moving capsule in world time, including the partial release frame", () => {
-  for (const hz of [24, 40, 60, 90, 180]) {
-    for (const x of [
-      -0.9, -0.71, -0.67, -0.66, -0.645, -0.54, -0.1, 0.14, 0.51, 0.64, 0.65, 0.66, 0.67, 0.75, 0.9,
-    ]) {
-      const { g, e } = arrow();
-      g.use(0, { x: 0, z: 9 });
-      const t = g.art.volley.draw.span + e.z / 27.4;
-      const pose = () => {
-        e.x = x + (g.time - t) * 7.09;
-      };
-      pose();
-      g.ai = pose;
-      for (let k = 0; k < 0.51; k += 1 / hz) g.step(1 / hz);
-      // Perpendicular separation between the projectile and world-line
-      // of the moving chest. For this shot the closest point is interior.
-      const separation = (Math.abs(x) * 27.4) / Math.hypot(27.4, 7.09);
-      assert.equal(g.tally.hits, Number(separation <= 0.501 + 0.143), [hz, x, separation].join("/"));
+  // Cover both the old patrol and one timed for the projecting
+  // arrowhead. In each case the expected miss distance is analytic.
+  for (const offset of [0, A.fletching.lead])
+    for (const hz of [12, 24, 40, 60, 90, 180, 240]) {
+      for (const x of [
+        -0.9, -0.71, -0.67, -0.66, -0.645, -0.54, -0.1, 0.14, 0.51, 0.64, 0.65, 0.66, 0.67, 0.75, 0.9,
+      ]) {
+        const { g, e } = arrow();
+        g.use(0, { x: 0, z: 9 });
+        const t = g.art.volley.draw.span + (e.z - offset) / 27.4;
+        const pose = () => {
+          e.x = x + (g.time - t) * 7.09;
+        };
+        pose();
+        g.ai = pose;
+        for (let k = 0; k < 0.51; k += 1 / hz) g.step(1 / hz);
+        // Perpendicular separation between the projectile and world-line
+        // of the moving chest. For this shot the closest point is interior.
+        const crossing = x + ((offset - A.fletching.lead) * 7.09) / 27.4;
+        const separation = (Math.abs(crossing) * 27.4) / Math.hypot(27.4, 7.09);
+        assert.equal(g.tally.hits, Number(separation <= 0.501 + 0.143), [hz, x, separation].join("/"));
+      }
     }
-  }
 });
 test("a moving release starts at the interpolated wrist and never travels for the whole draw interval", () => {
   const { g, h } = arrow();
@@ -234,7 +238,9 @@ test("a moving release starts at the interpolated wrist and never travels for th
   const [shot] = g.art.volley.flying;
   assert(Math.abs(shot.ox - (0.6 * duration) / 0.114) < 1e-7);
   assert.equal(shot.oz, 0);
-  assert(Math.abs(shot.z - (0.114 - duration) * shot.speed) < 1e-7);
+  const fromWrist = 1.46 - 0.088;
+  assert(Math.abs(shot.z - fromWrist - (0.114 - duration) * shot.speed) < 1e-7);
+  assert(Math.abs(shot.left + shot.z - 13.21) < 1e-7);
 });
 test("moving shields keep the same local pin during lateral motion and a turn across pi", () => {
   for (const zone of [0, 1, 2]) {

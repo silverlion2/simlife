@@ -497,6 +497,10 @@ A held guard consumes speed according to its contact and fatigue. Coast distance
 
 The journal's optional `arrows` row stores the opening head, released and connected shafts, body and blocked hits, multi-target arrows and longest chain. Validation enforces enough real contacts to account for the maximum and caps it at five. Older rows remain readable. No target references or projectile history persist.
 
+### Elevation and draw length
+
+A shaft has a 1.21 m length, a leading point 0.088 m ahead of the projectile datum and 1.372 m of projected reach at full draw. `FrostBallistics.nocked` evaluates the shared height and tangent there. The bow pose works backwards from the tip to the grip and draw hand. The launch sweep tests this first reach against the interpolated release pose, deducts it from range and spends only the remainder of the frame in free flight. Gravity is 9.81 m/s². A bank changes the tangential component at the instant of contact without resetting height. The guide, moving guard solver, mesh, sparks and lodged shaft use this curve. Guided staff spells retain their own motion.
+
 ### Joint response
 FrostLimbs keeps up to six decaying impulses per struck actor. Capture orientation at the sweep intersection, the struck fastening, contact speed, mass and restitution. The trunk uses the existing world-space solver. The local damped angular response uses elapsed simulation time and delayed joint starts. Rendering samples the response without advancing it. Apply it after free-arm ready poses, then resolve bound weapons, hand attachments and floor contact. Death takes over immediately. Practice reset drops the impulses. Independent flight feather sockets still share the owl's batched material draw.
 

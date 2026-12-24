@@ -191,7 +191,7 @@ const FrostBulwark = (() => {
       const x = X + ux * t,
         z = Z + uz * t;
       const dist = hypot(o.x - o.ox + dx * (t + nose), o.z - o.oz + dz * (t + nose));
-      y = height(o.id, (o.after?.age ?? 0) + max(0, dist - nose) / o.speed);
+      y = height(o.id, (o.after?.age ?? 0) + max(0, dist - nose) / o.speed, o);
       across = x * cs - z * sn - p.x;
       depth = x * sn + z * cs - p.z;
       return depth + p.curve * ((across / p.w) ** 2 + ((y - p.y) / p.h) ** 2);
@@ -298,7 +298,7 @@ const FrostBulwark = (() => {
       t = (2 * qc) / (-qb + Math.sqrt(disc));
       if (!Number.isFinite(t) || t < -nose + 0.004 || t > 16.5) return null;
       const length = hypot(o.x + dx * t - o.ox, o.z + dz * t - o.oz);
-      y = height(o.id, (o.after?.age ?? 0) + max(0, length - nose) / o.speed);
+      y = height(o.id, (o.after?.age ?? 0) + max(0, length - nose) / o.speed, o);
       rise = curve * ((y - p.y) / p.h) ** 2;
       u = abs(lateral + cross * t) / (p.w + width);
       side = clamp((lateral + cross * t) / p.w, -1, 1);
@@ -357,6 +357,7 @@ const FrostBulwark = (() => {
       material: s.material,
       block: true,
       shieldFace: true,
+      shaftSlope: origin.shaftSlope,
       tip,
       pommel: origin.pommel === true,
     };

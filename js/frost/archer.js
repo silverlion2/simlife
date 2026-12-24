@@ -580,6 +580,7 @@ Art.longarms = (() => {
       const f = new Form();
       arrow(f, p);
       shaft = mount(weapon, f);
+      shaft.userData.nocked = true;
       pack = quiver(upper, p);
       buckler.scale.setScalar(0.649);
     }
@@ -629,14 +630,28 @@ Art.longarms = (() => {
         const x = 0.558 - extension * 0.781 - 0.536 * brace,
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
         const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
-        reach(off, upper, spot.set(x, y, z), pole.set(1, -0.56, -0.37));
+        const line = act?.nocked;
+        const align = line ? (act.held ? 1 : ease(drawing / 0.91)) : 0;
         ready.setFromEuler(
           euler.set(
-            0.164 * (1 - extension) - 0.062 * push,
-            -0.586 * (1 - extension) + 0.74 * brace,
+            (0.164 * (1 - extension) - 0.062 * push) * (1 - align) + (line?.pitch ?? 0) * align,
+            (-0.586 * (1 - extension) + 0.74 * brace) * (1 - align),
             -0.365 + 0.291 * extension + brace * 0.923 + bounce,
           ),
         );
+        spot.set(x, y, z);
+        nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
+        if (align) {
+          // Start from the same tip used by the physics sweep and solve
+          // backwards to both hands, compensating for the current step.
+          v.copy(nock);
+          v.z += FrostFletching.shaft;
+          v.applyQuaternion(ready).negate().sub(body.position);
+          v.y += line.y;
+          v.z += line.z;
+          spot.lerp(v, align);
+        }
+        reach(off, upper, spot, pole.set(1, -0.56, -0.37));
         weapon.quaternion.copy(hand).multiply(ready);
         const leftX = grip.x,
           leftY = grip.y,
@@ -649,7 +664,6 @@ Art.longarms = (() => {
           .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
           .addScaledVector(down, 0.428)
           .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
-        nock.set(-0.079, 0.147, -0.369 - 0.465 * drawing);
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
         const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);

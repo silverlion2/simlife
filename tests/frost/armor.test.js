@@ -220,7 +220,7 @@ test("an offset arrow enters the same shoulder on a rotating crossing at six sim
       Object.assign(e, { x, z: 6, angle: Math.PI });
       strike();
       assert(g.art.volley.draw);
-      const t = g.art.volley.draw.span + 6 / 27.4;
+      const t = g.art.volley.draw.span + (6 - gear.fletching.lead) / 27.4;
       const pose = () => {
         e.x = x + (g.time - t) * 3.18;
         e.angle = yaw(Math.PI + (g.time - t) * 4.9, 0);

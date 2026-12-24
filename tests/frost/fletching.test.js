@@ -342,3 +342,98 @@ test("the attribute projection accounts for the target shell and inactive heads 
     g = new F.World(s);
   assert.deepEqual(A.estimate(g.attributes, 0), A.estimate({ ...g.attributes, head: 4 }, 0));
 });
+
+test("the full draw, tip trajectory and spent reach agree exactly at release", () => {
+  for (const id of C.styles.keys())
+    for (const z of [4.1, 7.3, 11.8]) {
+      const { g, h, e } = archer(id);
+      g.intro = 0;
+      Object.assign(h, { x: 0, z: 0, angle: 0 });
+      Object.assign(e, { x: 0, z, angle: Math.PI });
+      g.use(0, e);
+      const line = B.nocked(g);
+      const waiting = g.art.volley.draw;
+      B.step(g, waiting.span);
+      const arrow = g.art.volley.flying[0];
+      const close = (a, b) => assert(Math.abs(a - b) < 1e-9, a + " = " + b);
+      close(arrow.z + C.nose, line.z);
+      close(arrow.left + arrow.z, 13.21);
+      close(arrow.x, 0);
+      close(arrow.speed * arrow.t, arrow.z);
+      close(B.height(3, arrow.t, arrow), line.y);
+      close(Math.atan(B.slope(arrow.t, arrow.speed, arrow)), line.pitch);
+      const t = 0.272,
+        dt = 0.031;
+      const y = (u) => B.height(3, u, arrow);
+      close(y(t + dt) + y(t - dt) - 2 * y(t), -C.gravity * dt * dt);
+      close((y(t - dt) - y(t + dt)) / (2 * dt * arrow.speed), B.slope(t, arrow.speed, arrow));
+      assert(y(t + dt) < y(t));
+      assert(y(13.21 / arrow.speed) > 0.3);
+    }
+});
+test("the initial reach catches an adjacent target, a moving shield and a crate before free flight", () => {
+  for (const shield of [false, true]) {
+    const { g, hits, effects, s } = archer(1, -1);
+    s.wins[0] = 1;
+    assert(D.practice(g, 0, shield ? 7 : 0));
+    g.intro = 0;
+    const e = g.enemies[0];
+    Object.assign(g.h, { x: 0, z: 1.52, angle: Math.PI });
+    Object.assign(e, { x: 0, z: 0, angle: 0 });
+    const previous = new Map([[e, { x: 0.18, z: 0, angle: 0.1 }]]);
+    g.use(0, e);
+    B.step(g, g.art.volley.draw.span, previous);
+    assert(!g.art.volley.flying.length);
+    if (shield) {
+      const p = effects.find((e) => e.k === "shieldHit")?.p;
+      assert(p && Number.isFinite(p.shaftSlope));
+      assert.equal(hits.length, 0);
+    } else assert.equal(hits[0]?.contact.tip?.id, 1);
+    assert.equal(g.trace.arrows.connected, 1);
+  }
+  const { g } = archer(1, -1);
+  assert(D.practice(g, 0, 5));
+  g.intro = 0;
+  const crate = g.practice.freight[0];
+  Object.assign(g.h, { x: crate.x, z: crate.z + crate.d + 0.51, angle: Math.PI });
+  g.use(0, crate);
+  B.step(g, g.art.volley.draw.span);
+  assert(crate.hp < 100);
+  assert.equal(g.art.volley.flying.length, 0);
+  assert.equal(g.trace.arrows.connected, 0);
+});
+test("the projected copper crossing is continuous in height, with a real tangential loss at the bend", () => {
+  const R = require("../../js/frost/ricochet");
+  for (const id of [0, 1, 2, 4]) {
+    let prior;
+    for (const hz of [12, 24, 30, 60, 144, 240]) {
+      const { g, effects } = archer(id, -1);
+      assert(D.practice(g, 0, 5, false, true));
+      g.intro = 0;
+      const path = R.guide(g, g.h.angle);
+      const { points, turn } = R.trajectory(g, path);
+      const seen = points[turn];
+      assert.deepEqual(points[turn], points[turn + 1]);
+      g.click(R.board);
+      for (let i = 0; i < hz; i++) g.step(1 / hz);
+      const bank = effects.find((e) => e.k === "redirectArrow")?.p;
+      const hit = effects.find((e) => e.k === "contact")?.p.entry;
+      assert(bank && hit);
+      const arc = { rise: C.elevation(bank.speed), after: bank };
+      const same = (a, b) => assert(Math.abs(a - b) < 0.000001, a + " / " + b);
+      same(bank.y, seen.y);
+      same(bank.age, seen.age);
+      same(C.vertical(bank.age, arc), bank.vy * path.slide);
+      assert(Math.abs(C.vertical(bank.age, arc)) < Math.abs(bank.vy));
+      for (const point of points) same(C.altitude(point.age, arc), point.y);
+      const age = (hit.slope * bank.speed * bank.ratio + arc.rise + bank.kick) / C.gravity;
+      same(C.altitude(age, arc), hit.height);
+      assert(hit.height < bank.y && hit.height > 0);
+      if (prior) {
+        same(hit.slope, prior.slope);
+        same(hit.height, prior.height);
+      }
+      prior = hit;
+    }
+  }
+});
