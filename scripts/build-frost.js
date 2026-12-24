@@ -124,6 +124,7 @@ const files = [
     "vault",
     "party",
     "reports",
+    "vigil",
     "battles",
     "tide",
     "district",

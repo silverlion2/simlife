@@ -402,6 +402,8 @@ Test six physical grips on both shoulders, load sharing and the two-to-one suppo
 ### Battle journal
 Exercise half-second and long timelines, a lethal hit on a sample boundary, rune-safe totals, settlement idempotence, exact wax after withdrawal, bounded rollover, cancellation, hostile input, migration, and a 36-item pack plus 72-item chest export and rollback. test:frost:journal takes an axe victory and a genuine rematch defeat through the portable UI at 1366×768 and 1024×720. Assert the neutral duration comparison, slot details, mouse timeline, keyboard navigation, safe return to attributes, reload and preserved loadout.
 
+Run `npm run test:frost:vigil` for a three-sortie PC defence review. Check the shield diagram against the physics coordinates, switch between the steel brow and side plates, pick a point with the mouse, scrub with Home and arrow keys, compare outings and reload. Verify the bonded shell and all three gate rows at 960 × 600 and 1366 × 768. Exercise bounded telemetry and historical receipts with `node --test tests/frost/journal.test.js`.
+
 ### Local impacts
 Compare the timing of the shoulder, elbow and wrist on steel and hide. Check symmetry, heavy mass, exposed backing, saturation, paused time, nine subdivisions, and clean expiry after genuine strikes and collisions. Inspect 90 articulated poses and 120 fist-to-weapon attachments, staff clearance, 28 hero load and guard variations, and a fixed-time mesh replay and reset on 19 additional enemy rigs.
 

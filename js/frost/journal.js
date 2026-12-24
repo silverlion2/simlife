@@ -76,7 +76,155 @@ const FrostJournal = (() => {
     g.h.hp > 0 ? Math.min(100, Math.max(1, Math.round((100 * g.h.hp) / Math.max(1, g.attributes.hp)))) : 0;
   const grip = (g) => g.s.equip[0].imprint?.skin ?? 0;
   const initial = () => /** @type {ReturnType<typeof receipt>[]} */ ([]);
+  const pointLimit = 16;
+  function newGuard() {
+    return {
+      full: 0,
+      held: 0,
+      raised: 0,
+      effort: 0,
+      hits: 0,
+      strikes: /** @type {number[][]} */ ([]),
+    };
+  }
+  // Board-local metres become signed millimetres. No pose is inferred
+  // from an angle-only defence, nor from passive block on the armour.
+  function deflect(g, injury) {
+    if (g.town || g.practice) return;
+    const b = g.art.block;
+    if (!b) return;
+    const q = g.trace.guard;
+    q.full++;
+    const p = b.stop;
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+    const style = b.strong ? 0 : !b.endure ? 1 : b.exhausted ? 3 : 2;
+    const source = b.pincer ? 4 : b.bite ? 3 : b.plume ? 2 : b.missile ? 1 : 0;
+    q.hits++;
+    if (q.strikes.length === pointLimit) q.strikes.shift();
+    q.strikes.push([
+      positive(1000 * g.time),
+      p.skin ?? b.shield,
+      gear.edging.worn(g),
+      Math.round(1000 * p.x),
+      Math.round(1000 * p.y),
+      p.edging ? 2 : p.rim ? 1 : 0,
+      style,
+      source,
+      positive(10 * (b.paid || 0)),
+      positive(100 * (b.speed || 0)),
+      p.high ? 1 : 0,
+      positive(injury),
+    ]);
+  }
+  function readPoint([ms, skin, edge, x, y, area, style, source, paid, speed, raised, harm]) {
+    return { ms, skin, edge, x, y, area, style, source, paid, speed, raised, harm };
+  }
+  function guardRecord(g) {
+    const q = g.trace.guard,
+      t = g.tally;
+    return {
+      full: q.full,
+      held: positive(1000 * q.held),
+      raised: positive(1000 * q.raised),
+      effort: positive(10 * q.effort),
+      steady: t.braces,
+      tired: t.exhausted,
+      hits: q.hits,
+      strikes: q.strikes.map((a) => a.slice()),
+    };
+  }
+  function wallRecord(s) {
+    return {
+      stops: s.stops,
+      shots: s.shots,
+      damage: positive(s.damage),
+      repairs: positive(s.repairs),
+      uses: s.uses,
+      gates: s.gates.map((v) => [v.kind, v.tier, positive(v.hp), v.max]),
+    };
+  }
+  function validWall(w) {
+    return (
+      w &&
+      typeof w === "object" &&
+      Object.keys(w).length === 6 &&
+      [w.stops, w.shots, w.damage, w.repairs, w.uses].every((n) => num(n)) &&
+      size(w.gates, 3) &&
+      w.gates.every(
+        (a) =>
+          size(a, 4) && num(a[0], 3) && num(a[1], 4) && a[1] > 0 && num(a[3]) && a[3] > 0 && num(a[2], a[3]),
+      )
+    );
+  }
+  function validGuard(r) {
+    const q = r.guard;
+    if (
+      !q ||
+      typeof q !== "object" ||
+      Object.keys(q).length !== 8 ||
+      !num(q.full, r.blocked) ||
+      !num(q.held, r.ms) ||
+      !num(q.raised, q.held) ||
+      !num(q.effort) ||
+      !num(q.steady, q.full) ||
+      !num(q.tired) ||
+      !num(q.hits, q.full) ||
+      !size(q.strikes, Math.min(q.hits, pointLimit))
+    )
+      return false;
+    let last = -1,
+      steady = 0,
+      tired = 0,
+      parried = 0,
+      extra = 0;
+    for (const row of q.strikes) {
+      if (!size(row, 12)) return false;
+      const p = readPoint(row);
+      if (
+        !num(p.ms, r.ms) ||
+        p.ms < last ||
+        !num(p.skin, 2) ||
+        !gear.edging.valid(p.edge) ||
+        !Number.isInteger(p.x) ||
+        Math.abs(p.x) > 610 ||
+        !Number.isInteger(p.y) ||
+        Math.abs(p.y) > 840 ||
+        !num(p.area, 2) ||
+        (p.area === 2 && !p.edge) ||
+        !num(p.style, 3) ||
+        !num(p.source, 4) ||
+        !num(p.paid) ||
+        !num(p.speed, 860) ||
+        !num(p.raised, 1) ||
+        !num(p.harm) ||
+        (p.style < 2 && (p.paid || p.speed)) ||
+        (p.style === 0 && p.harm)
+      )
+        return false;
+      last = p.ms;
+      if (p.style === 0) parried++;
+      if (p.style >= 2) steady++;
+      if (p.style === 3) tired++;
+      if (p.area === 2) extra++;
+    }
+    return parried <= r.parries && steady <= q.steady && tired <= q.tired && extra <= (r.edging?.[1] ?? 0);
+  }
+  function validPact(p, r) {
+    return (
+      size(p, 6) &&
+      num(p[0], 3) &&
+      num(p[1], 5) &&
+      p[1] > 0 &&
+      num(p[2], 1) &&
+      num(p[3]) &&
+      num(p[4], r.hits) &&
+      num(p[5], r.absorbed) &&
+      (!p[5] || p[0] === 3)
+    );
+  }
+
   const begin = () => ({
+    guard: newGuard(),
     delta: 500,
     next: 0,
     frames: /** @type {number[][]} */ ([]),
@@ -124,6 +272,7 @@ const FrostJournal = (() => {
     return {
       level: g.s.level,
       suit: equipment(g.s.equip),
+      ...(g.pet ? { pact: [g.pet.id, g.pet.rank, Number(g.pet.auto)] } : {}),
       crest: g.s.tide.crest ? 1 + g.s.tide.style : 0,
       grip: grip(g),
       ...(a.edging ? { edging: [a.edging, 0] } : {}),
@@ -192,9 +341,12 @@ const FrostJournal = (() => {
       dealt: t.dealt.map(positive),
       wounds: t.wounds.map(positive),
       frames: b.frames.map((row) => row.slice()),
+      guard: guardRecord(g),
+      ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
     };
     // Body fittings cannot be exchanged outside town. Keep the two
     // extra numbers together so older receipts remain byte-for-byte valid.
+    if (r.pact) r.pact = [...r.pact, positive(t.beastCasts), positive(t.beastHits), positive(t.beastGuard)];
     const id = gear.lining.worn(g);
     // Arm changes mid-run can introduce a fitting even if the opening
     // shield was bare. Count all contacts but retain the opening cut.
@@ -217,7 +369,12 @@ const FrostJournal = (() => {
       !r ||
       typeof r !== "object" ||
       Object.keys(r).length !==
-        names.length + (r.padding === undefined ? 4 : 5) + (r.edging === undefined ? 0 : 1) ||
+        names.length +
+          4 +
+          ["padding", "edging", "guard", "pact", "wall"].filter((key) => r[key] !== undefined).length ||
+      (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
+      (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
+      (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
       (r.edging !== undefined &&
         (!size(r.edging, 2) ||
           !gear.edging.valid(r.edging[0]) ||
@@ -293,6 +450,9 @@ const FrostJournal = (() => {
     limit,
     capacity,
     equipment,
+    pointLimit,
+    deflect,
+    readPoint,
     initial,
     begin,
     mark,

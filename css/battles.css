@@ -1,4 +1,4 @@
-/* F9 · the two leaves of the desktop combat journal */
+/* F9 · the three leaves of the desktop combat journal */
 #window[data-page="battles"].wide {
   width: min(1090px, 95vw);
   padding: 16px 23px 17px;
@@ -493,5 +493,291 @@
   }
   #content button.jr-card {
     min-height: 56px;
+  }
+}
+/* F9 guard review. Board geometry, grid and contact marks share a scale. */
+.jr-vigil {
+  display: grid;
+  grid-template-columns: 41% minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.vg-plot,
+.vg-details,
+.vg-bond,
+.vg-legacy,
+.vg-no-pact,
+.vg-defense {
+  background: linear-gradient(120deg, #202832ab, #12181ff5);
+  border: var(--jr-rule);
+  padding: 10px 13px;
+}
+.vg-plot {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at 50% 41%, #283d48, #101921 83%);
+}
+.jr-vigil header,
+.jr-vigil p,
+.vg-defense p,
+.vg-defense header,
+.vg-key {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  justify-content: space-between;
+  line-height: 1.6;
+  margin: 0;
+}
+.jr-vigil header,
+.vg-defense header {
+  font: 13px/1.65 var(--sans);
+  color: #b7c3cb;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: var(--jr-rule);
+}
+.jr-vigil strong,
+.vg-defense strong,
+.vg-legacy strong {
+  font: 600 16px/1.55 var(--serif);
+  color: var(--gold);
+}
+.jr-vigil .vg-bond strong {
+  color: var(--tint);
+}
+.vg-bond strong span {
+  font: 14px Georgia;
+}
+.jr-vigil b,
+.vg-defense b {
+  color: var(--jr-paper);
+  font-weight: 600;
+}
+.jr-vigil p,
+.vg-defense p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #c0cbd2;
+}
+.vg-key {
+  font: 12px/1.6 var(--sans);
+  color: var(--jr-muted);
+}
+#vgImage {
+  min-height: 177px;
+  position: relative;
+}
+#vgImage svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.jr-vigil:has(#vgTrack) #vgImage {
+  cursor: crosshair;
+}
+.vg-results {
+  display: grid;
+  gap: 8px;
+  grid-template-rows: 1fr auto;
+}
+#vgResult {
+  display: block;
+  min-height: 70px;
+}
+.vg-scrub {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 32px minmax(0, 1fr) 32px 49px;
+  gap: 10px;
+  margin-top: 6px;
+}
+#content .vg-scrub button {
+  color: var(--gold);
+  padding: 0;
+  font: 20px/1 Georgia;
+  min-width: 0;
+  height: 27px;
+  min-height: 0;
+}
+#content .vg-scrub button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#vgIndex {
+  font-size: 13px;
+  text-align: right;
+  color: var(--jr-muted);
+}
+#vgTrack {
+  accent-color: #f3ca78;
+  cursor: pointer;
+  margin: 0;
+  width: 100%;
+  height: 23px;
+}
+#vgTrack:focus-visible {
+  outline: 2px solid #8ac9ca;
+  outline-offset: 2px;
+}
+.vg-bond {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 9%, #12181f), #111720d9);
+}
+.vg-defense {
+  margin-bottom: 6px;
+}
+.vg-defense > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.vg-gate > i {
+  display: block;
+  background: #060c11;
+  height: 5px;
+  margin-top: 4px;
+  box-shadow: 0 0 0 1px #826e4e5e;
+}
+.vg-gate > i > i {
+  display: block;
+  height: 100%;
+}
+.vg-gate.fallen b {
+  color: #ff986f;
+}
+.vg-no-pact,
+.vg-legacy {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+}
+.vg-legacy {
+  min-height: 173px;
+  text-align: center;
+}
+#content :is(.vg-legacy, .vg-no-pact) small {
+  font: 13px/1.55 var(--sans);
+  color: var(--jr-muted);
+}
+@media (max-width: 1080px) {
+  .jr-vigil {
+    grid-template-columns: 39% minmax(0, 1fr);
+    gap: 8px;
+  }
+  #content .jr-tools button {
+    padding-inline: 9px;
+  }
+  .vg-defense > div {
+    gap: 11px;
+  }
+  .vg-plot,
+  .vg-details,
+  .vg-bond,
+  .vg-defense {
+    padding-inline: 9px;
+  }
+  .vg-defense p {
+    font-size: 12px;
+  }
+}
+@media (max-height: 750px) {
+  .vg-plot,
+  .vg-details,
+  .vg-bond,
+  .vg-defense {
+    padding-block: 6px;
+  }
+  .jr-vigil header,
+  .vg-defense header {
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+  }
+  .jr-vigil p {
+    line-height: 1.52;
+  }
+  #vgResult {
+    min-height: 62px;
+  }
+  #vgImage {
+    min-height: 130px;
+  }
+  .vg-scrub {
+    margin-top: 2px;
+  }
+}
+
+@media (max-height: 690px) {
+  #window[data-page="battles"].wide:has(.jr-vigil) {
+    max-height: 94dvh;
+    padding-block: 12px;
+  }
+  #window[data-page="battles"] #content:has(.jr-vigil) {
+    margin-top: 4px;
+  }
+  #content:has(.jr-vigil) .jr-footer {
+    padding-top: 4px;
+    margin-top: 3px;
+  }
+  #content:has(.jr-vigil) .jr-tools button {
+    padding-block: 4px;
+  }
+  #content:has(.jr-vigil) .jr-kicker {
+    height: 28px;
+  }
+  #content:has(.jr-vigil) .jr-card {
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  #content:has(.jr-vigil) .jr-nav {
+    gap: 4px;
+  }
+  #content:has(.jr-vigil) .jr-hero {
+    padding-block: 2px;
+  }
+  #content .vg-defense p,
+  #content .jr-vigil p {
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.52;
+  }
+  #content .vg-defense p {
+    font-size: 12px;
+  }
+  .jr-vigil header,
+  .vg-defense header {
+    margin-bottom: 2px;
+    padding-bottom: 2px;
+  }
+  .jr-vigil strong,
+  .vg-defense strong {
+    font-size: 15px;
+  }
+  .vg-numbers {
+    margin: 6px 0;
+  }
+  .jr-vigil,
+  .vg-defense {
+    margin-bottom: 4px;
+  }
+  .vg-results {
+    gap: 5px;
+  }
+  .vg-scrub {
+    margin-top: 0;
+  }
+  .vg-plot,
+  .vg-details,
+  .vg-bond,
+  .vg-defense {
+    padding-block: 4px;
+  }
+  #vgResult {
+    min-height: 44px;
+  }
+  #vgImage {
+    min-height: 110px;
   }
 }

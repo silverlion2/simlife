@@ -257,3 +257,191 @@ test("six real sorties, a full backpack and seventy-two rolled storage pieces st
   assert.deepEqual(next.data.fights, []);
   assert.deepEqual(vault.prior(memory, s.time), s);
 });
+
+// Resolve real staff bolts, including the wrist pose and the shield
+// solver, before inspecting the persisted ledger.
+function launched(hz) {
+  const M = require("../../js/frost/missiles");
+  const B = require("../../js/frost/brace");
+  const s = F.initial(351);
+  let block;
+  s.stock[3] = 1;
+  const g = new F.World(
+    s,
+    (kind, p) => {
+      if (kind === "deflect") block = p.block;
+    },
+    () => 0.74,
+  );
+  assert(A.refit(g, 9, 2, 1));
+  assert(A.temper(g, 9, "edging", 1));
+  assert(g.enter(0));
+  const e = g.enemies[0];
+  Object.assign(g.h, { x: 0, z: 0, angle: 0 });
+  Object.assign(e, { x: 0, z: 5.303, angle: Math.PI, kind: 1, stun: 28, cool: 27 });
+  g.enemies = [e];
+  assert(K.guard(g, e, "Shift"));
+  for (let j = 0; j < hz / 2; j++) g.step(1 / hz);
+  const wind = M.channel(g, e);
+  wind.t = 0;
+  M.loose(g, e, wind);
+  for (let j = 0; j < hz; j++) g.step(1 / hz);
+  assert(block?.stop);
+  B.release(g);
+  g.finish(false);
+  return { s, g, block, r: s.fights[0] };
+}
+test("physical deflections keep actual board coordinates, impulse, arm cost and final life loss across clocks", () => {
+  for (const hz of [24, 40, 60, 120]) {
+    const { s, g, block, r } = launched(hz);
+    const q = r.guard;
+    assert.equal(q.full, 1);
+    assert.equal(q.steady, 1);
+    assert.equal(q.held, 1235);
+    assert.equal(q.raised, 0);
+    assert.equal(q.hits, 1);
+    assert.equal(q.strikes.length, 1);
+    assert.equal(q.effort, Math.round(10 * g.art.brace.spent));
+    const p = J.readPoint(q.strikes[0]);
+    assert.equal(p.skin, 2);
+    assert.equal(p.edge, 1);
+    assert.equal(p.area, 0);
+    assert.equal(p.x, Math.round(1000 * block.stop.x));
+    assert.equal(p.y, Math.round(1000 * block.stop.y));
+    assert.equal(p.speed, Math.round(100 * block.speed));
+    assert.equal(p.paid, 10 * block.paid);
+    assert.equal(p.harm, J.loss(r));
+    assert.equal(p.harm, 4);
+    assert.equal(p.source, 1);
+    assert.equal(p.style, 2);
+    g.trace.guard.strikes[0][1] = 1;
+    block.stop.x = 0;
+    assert.equal(q.strikes[0][1], 2);
+    assert.deepEqual(F.load(JSON.stringify(s), s.time).fights, [r]);
+  }
+});
+test("the capture window keeps the newest measured contacts and ignores angle-only responses", () => {
+  const G = require("../../js/frost/guardface");
+  const s = F.initial(531);
+  s.stock[3] = 1;
+  const g = new F.World(
+    s,
+    () => {},
+    () => 0.74,
+  );
+  assert(A.temper(g, 9, "edging", 2));
+  assert(g.enter(0));
+  const aim = { x: g.h.x, z: g.h.z - 6 };
+  const board = G.proof(0, 2, G.gauges[0][1]);
+  assert.equal(board.edging, 2);
+  const n = J.pointLimit + 12;
+  for (let k = 0; k < n + 1; k++) {
+    g.time = 2 * k;
+    g.art.defense = 0;
+    g.h.inv = 0;
+    assert(K.guard(g, aim));
+    g.hurt(18, k === n ? aim : { ...aim, board }, "missile");
+  }
+  g.finish(false);
+  const r = s.fights[0],
+    q = r.guard;
+  assert.equal(q.full, n + 1);
+  assert.equal(r.parries, n + 1);
+  assert.deepEqual(r.edging, [2, n]);
+  assert.equal(q.hits, n);
+  assert.equal(q.strikes.length, J.pointLimit);
+  assert.equal(q.strikes[0][0], (n - J.pointLimit) * 2000);
+  assert.equal(q.strikes.at(-1)[0], (n - 1) * 2000);
+  assert(q.strikes.every((a) => a[5] === 2 && a[6] === 0 && a[11] === 0));
+  assert.deepEqual(F.load(JSON.stringify(s), s.time).fights, [r]);
+});
+test("a held high guard records its cost through a fatigue break with no invented contacts", () => {
+  const B = require("../../js/frost/brace");
+  for (const hz of [24, 40, 60, 120]) {
+    const { s, g } = instance();
+    g.intro = 10;
+    assert(K.guard(g, null, "Shift"));
+    assert(B.adjust(g, true));
+    for (let j = 0; j < 6 * hz; j++) g.step(1 / hz);
+    g.finish(false);
+    const q = s.fights[0].guard;
+    assert(q.held > 2000 && q.held < 5000);
+    assert(Math.abs(q.held - q.raised - 92) <= 1);
+    assert.equal(q.effort, Math.round(B.capacity(g.attributes) * 10));
+    assert.equal(q.tired, 1);
+    assert.deepEqual(q.strikes, []);
+  }
+});
+test("classical receipts survive export while strike locations and extra fields are bounded", () => {
+  const { s, r } = launched(60);
+  const old = structuredClone(s);
+  delete old.fights[0].guard;
+  assert.deepEqual(F.load(JSON.stringify(old), s.time), old);
+  for (const change of [
+    (q) => (q.info = "bad"),
+    (q) => (q.steady = 2),
+    (q) => (q.hits = 3),
+    (q) => (q.full = 4),
+    (q) => (q.effort = -1),
+    (q) => (q.raised = q.held + 1),
+    (q) => (q.held = r.ms + 1),
+    (q) => q.strikes[0].pop(),
+    (q) => (q.strikes[0][0] = r.ms + 1),
+    (q) => (q.strikes[0][1] = 3),
+    (q) => (q.strikes[0][2] = 10),
+    (q) => (q.strikes[0][3] = 611),
+    (q) => (q.strikes[0][4] = -841),
+    (q) => (q.strikes[0][5] = 2),
+    (q) => (q.strikes[0][6] = 0),
+    (q) => (q.strikes[0][7] = "/"),
+    (q) => (q.strikes[0][8] = -1),
+    (q) => (q.strikes[0][9] = 861),
+    (q) => (q.strikes[0][10] = 2),
+    (q) => (q.strikes[0][11] = 0.25),
+  ]) {
+    const copy = structuredClone(s);
+    change(copy.fights[0].guard);
+    assert.throws(() => F.load(JSON.stringify(copy), s.time), /存档格式/, String(change));
+  }
+  assert(!J.valid([{ ...r, wall: {} }]));
+});
+test("a companion and a three-gate defence survive changing the active beast and cannot inject extra rewards", () => {
+  const { metropolis } = require("./metropolis");
+  const H = require("../../js/frost/quarry");
+  const g = metropolis(),
+    s = g.s;
+  require("./vigil").prepare(g);
+  const records = structuredClone(s.fights);
+  assert(H.equip(g, -1));
+  g.recall();
+  assert(!g.pet);
+  assert.deepEqual(F.load(JSON.stringify(s), s.time).fights, records);
+  const r = records[2];
+  assert.equal(r.mode, 3);
+  assert.equal(r.pact[0], 3);
+  assert(r.pact[3] > 0 && r.pact[4] > 0 && r.pact[5] > 0);
+  assert(r.wall.damage > 0 && r.wall.shots > 0);
+  assert.equal(r.wall.gates.length, 3);
+  for (const change of [
+    (x) => (x.pact[0] = 4),
+    (x) => (x.pact[0] = 1),
+    (x) => (x.pact[1] = 0),
+    (x) => (x.pact[2] = 2),
+    (x) => (x.pact[3] = 1.5),
+    (x) => (x.pact[4] = x.hits + 1),
+    (x) => (x.pact[5] = x.absorbed + 1),
+    (x) => x.pact.push(4),
+    (x) => x.wall.gates.pop(),
+    (x) => (x.wall.gates[0][2] = x.wall.gates[0][3] + 1),
+    (x) => (x.wall.gates[1][0] = 4),
+    (x) => (x.wall.gates[2][1] = 0),
+    (x) => (x.wall.repairs = -1),
+    (x) => (x.wall.shells = 3),
+    (x) => delete x.wall,
+    (x) => delete x.guard,
+  ]) {
+    const copy = structuredClone(r);
+    change(copy);
+    assert(!J.valid([copy]), String(change));
+  }
+});

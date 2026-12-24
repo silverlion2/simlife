@@ -1725,8 +1725,10 @@
       if (cmd === "battlePick") FrostBattles.pick(historyUI, s.fights, n);
       else if (cmd === "battleCompare" && (n === -1 || (s.fights[n] && n !== historyUI.index)))
         historyUI.compare = n;
-      else if (cmd === "battleMode") historyUI.gear = n === 1;
-      else if (cmd === "battleSlot" && A.slots[n]) historyUI.slot = n;
+      else if (cmd === "battleMode") {
+        historyUI.gear = n === 1;
+        historyUI.vigil = n === 2;
+      } else if (cmd === "battleSlot" && A.slots[n]) historyUI.slot = n;
       else return;
       refreshLedger(false);
       if (cmd === "battleCompare") $("#battleCompare")?.focus({ preventScroll: true });

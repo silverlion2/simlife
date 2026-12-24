@@ -23,10 +23,19 @@ const FrostBattles = (() => {
   const outcome = (r) => `<span class="jr-stamp is-${r.result}">${outcomes[r.result]}</span>`;
   const band = (r) => (r.band === 5 ? "原装" : A.stations[r.band]);
   const same = (r, b) => r.mode === b.mode && r.zone === b.zone && r.tier === b.tier;
-  const state = () => ({ index: 0, compare: -1, slot: 0, gear: false, fromBag: false });
+  const state = () => ({
+    index: 0,
+    compare: -1,
+    slot: 0,
+    gear: false,
+    vigil: false,
+    stop: -1,
+    fromBag: false,
+  });
   function pick(u, list, index) {
     if (!list[index]) return;
     u.index = index;
+    u.stop = -1;
     u.compare = J.similar(list, index);
   }
   function open(u, g, fromBag) {
@@ -72,7 +81,7 @@ const FrostBattles = (() => {
       b = list[u.compare];
     const alt = b ? `#${u.compare + 1} ${weapon(b.grip)} · ${band(b)}` : "";
     return `<div class="jr-tools">
- <div>${btn("battleMode:0", "交锋回顾", !u.gear ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}</div>${selector(list, u)}
+ <div>${btn("battleMode:0", "交锋回顾", !u.gear && !u.vigil ? "active" : "")}${btn("battleMode:2", "守势复盘", u.vigil ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}</div>${selector(list, u)}
  </div><div class="jr-hero">
  ${icon(r, 0)}<div><div>${outcome(r)}<strong>${name(r)}</strong>　${mode(r)}</div>
  <small>Lv.${r.level}　${weapon(r.grip)} · ${band(r)}　${r.kills} 击杀　${r.draws} 换手</small></div>
@@ -248,11 +257,12 @@ const FrostBattles = (() => {
       `<div class="jr-body">${navigation(list, u, btn)}
  <section class="jr-main" style="--jr-zone:${Frost.zones[r.zone].color}">
  ${heading(list, u, btn)}
- ${u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
+ ${u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
  </section></div><div class="jr-footer"><small>${b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
       true,
     );
-    if (!u.gear) activate(r);
+    if (u.vigil) FrostVigil.activate(r, u);
+    else if (!u.gear) activate(r);
     const picker = document.getElementById("battleCompare");
     picker.onchange = () => dispatch("battleCompare:" + picker.value);
   }

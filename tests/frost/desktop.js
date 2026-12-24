@@ -51,6 +51,8 @@ async function play() {
         : metropolis(),
     s = g.s;
   if (!casting && !process.argv.includes("--delve")) while (s.party < 6) assert(g.recruit());
+  const vigil = process.argv.includes("--vigil");
+  if (vigil) require("./vigil").prepare(g);
   const journal = process.argv.includes("--journal");
   if (journal) require("./battles").prepare(g);
   if (process.argv.includes("--souls")) require("./souls").prepare(g);
@@ -230,6 +232,7 @@ async function play() {
         original,
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
+    if (vigil) return await require("./vigil").review({ page, ready, enter, press, check, save, errors });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
     if (process.argv.includes("--plume"))
       return await require("./plume").lesson({ page, ready, enter, save, capture, errors });

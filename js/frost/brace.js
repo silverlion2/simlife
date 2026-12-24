@@ -138,6 +138,7 @@ const FrostBrace = (() => {
           a.defense = max(a.defense, 0.49);
           const span = min(dt, s.age - lowerAfter);
           const board = plate(g);
+          const previous = s.spent;
           s.spent += span * board.drain;
           // Integrate the moving arm, including a partial frame when it
           // reaches the stop. Lowering is faster than hoisting the board.
@@ -160,6 +161,16 @@ const FrostBrace = (() => {
             g.h.angle += turn;
             s.spent += abs(turn) * 2.5;
           }
+          const book = g.trace.guard;
+          const paid = min(s.spent, capacity(g.attributes)) - previous;
+          // Only debit the part of the frame before exhaustion. Measure
+          // time past mid-lift against the linear elevation of the forearm.
+          const captured = span * min(1, max(0, paid) / max(1e-9, s.spent - previous));
+          book.effort += max(0, paid);
+          book.held += captured;
+          const crossed = (0.5 - before) * (delta > 0 ? lifting : -settling);
+          if (before >= 0.5) book.raised += s.level >= 0.5 ? captured : min(captured, crossed);
+          else if (s.level > 0.5) book.raised += max(0, captured - crossed);
           s.delay = 0.54;
           if (read(g).left <= 0) tire(g, false);
         }
@@ -208,6 +219,7 @@ const FrostBrace = (() => {
     s.spent += paid;
     s.hits++;
     g.tally.braces++;
+    g.trace.guard.effort += paid;
     s.delay = 0.54;
     const broken = price >= left;
     const normal = g.h.angle + block.angle + Math.PI;

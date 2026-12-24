@@ -454,6 +454,8 @@ Practise on a fixed-bearing solo guard or read three fastenings on a locked foe.
 ### PC combat journal
 Retain six settled combat receipts across sessions. Give city players F9, a link from attributes and access from the pause menu. Compare similar outings automatically or pick another one. Read combat timing with a keyboard or mouse, identify final damage and compare starting gear at all twelve slots. Separate training, withdrawals, defeats, ordinary cancellations and rewards.
 
+The defence tab separates timed parries, sustained catches, fatigue and passive blocks. Click the shield or use the keyboard to examine the latest sixteen physical contacts in each receipt. Compare guard costs against a previous fight. Review the deployed beast's contribution and gate condition even after changing gear, travelling or rebuilding. Mark early records without location data clearly.
+
 ### Directional joint reactions
 A strike sends a visible response through the near shoulder, elbow and hand. A shoulder charge or knockback into masonry does the same without dealing extra contact damage. Bare backing gives more than plated metal. Heavy foes recover more slowly. Constrained weapon grips, sighted arrows, raised guards, grounded staves and death poses keep their respective contacts. Wolves brace one leg and lower their ears. Spiders compress successive supports. An owl folds the near wing and its outer primaries trail the wrist.
 

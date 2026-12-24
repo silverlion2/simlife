@@ -117,6 +117,10 @@ The center of the playfield stays clear. The campaign chip replaces the decorati
 
 Use the chosen dye, thread and metal in each swatch. Render division previews from the same paths used by the cloth and the enamel, with captions for every color. Preserve the gold outline and pressed state for selections. Place the real garment, shield or standard on the gear turntable at the left. Label a temporarily re-enabled sample as 仅供预览. The 960 × 600 desktop layout keeps the preview controls and save row visible together.
 
+### Shield contact chart
+
+The F9 defence tab uses the actual shield outline over a dim ten-centimetre grid. Brass shows the equipped flange. A layered reticle keeps the selected point legible on both dark steel and gilt ridges. Crosshairs move with the range input or a point selection. Text identifies outcomes independently of colour. Keep other shield shapes off the current plot. Short PC windows retain the time, force, companion and three gate readouts alongside the picture.
+
 ### Training inspection
 
 Keep the copper photo controls. In practice only, give the timeline its own row, split off by a fine brass rule. Diamond markers identify contacts, with a pale red edge for incoming hits. Give each marker a readable event name and time. Show the material and damage in the corner so the contact itself stays visible. Both the point-of-contact camera and keyboard transport controls work while the interface is hidden. An unmarked take retains the timeline with focus and marker navigation disabled. Returning to the live pose leaves inspection open.

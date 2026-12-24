@@ -1900,6 +1900,7 @@ const Frost = (() => {
       if (this.practice?.mode === 2 && this.practice.started < 0) this.practice.started = this.time;
       const manual = fencing.defend(this, origin, source, owner);
       if (!manual) {
+        journal.deflect(this, 0);
         talismans.parry(this);
         if (!this.practice && !this.town) neighbors.record(this.s, "parry");
         return;
@@ -1936,6 +1937,7 @@ const Frost = (() => {
       if (blocked) this.emit("absorb", blocked);
       this.tally.absorbed += blocked;
       const wound = Math.min(this.h.hp, n - blocked);
+      if (manual < 1) journal.deflect(this, wound);
       this.tally.taken += wound;
       if (wound > 0) {
         this.trace.last = Math.round(wound);

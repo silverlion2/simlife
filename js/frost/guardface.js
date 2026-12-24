@@ -479,6 +479,7 @@ const FrostGuardFace = (() => {
             z: p.tz,
             side: clamp(p.tx / w, -1, 1),
             skin: now.skin,
+            high: old.pitch + pitch * f < -0.361,
             rim: extra || rim(now.skin, p.tx, p.ty),
             ...(extra ? { edging: id } : {}),
           },
