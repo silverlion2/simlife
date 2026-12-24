@@ -113,38 +113,61 @@ async function play() {
     const check = async (name) => {
       // Exercise the portable file. Long data URLs combined with CSS variables
       // can silently invalidate a complete background declaration in Chromium.
-      for (const selector of [
-        ".ware-art",
-        ".watch-print",
-        ".crew-face",
-        ".star-dial",
-        ".soul-icon",
-        ".wall-paint",
-        ".neighbor-art",
-        ".party-art",
-        ".chart-art",
-        ".ruin-map",
-        ".passage",
-        ".sunbreak",
-        ".co-canvas",
-        ".co-loss",
-        ".co-medal",
-        ".ln-paint",
-        ".ln-ledger article",
-        ".ln-show .showpiece",
-        ".dp-ending",
-        ".rw-bill",
-        ".rw-confirm",
-        ".rw-empty",
-        ".relic-icon",
-      ]) {
-        const el = page.locator("#content " + selector).first();
-        if (await el.isVisible())
-          assert(
-            await el.evaluate((e) => getComputedStyle(e).backgroundImage.includes("data:image/png;base64,")),
-            name + " must show " + selector,
-          );
-      }
+      // An expedition delivery reconstructs the whole ledger. Resolve
+      // visibility and the computed image in the same browser task so
+      // a retired icon cannot report an empty style between the two.
+      const proof = await page.evaluate(
+        (selectors) => {
+          const visible = [];
+          for (const selector of selectors) {
+            const el = document.querySelector("#content " + selector);
+            if (!el || !el.getClientRects().length) continue;
+            const style = getComputedStyle(el);
+            if (style.visibility === "hidden") continue;
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) continue;
+            const value = style.backgroundImage;
+            visible.push({
+              selector,
+              embedded: value.includes("data:image/png;base64,"),
+              prefix: value.slice(0, 48),
+            });
+          }
+          return visible;
+        },
+        [
+          ".ware-art",
+          ".watch-print",
+          ".crew-face",
+          ".star-dial",
+          ".soul-icon",
+          ".wall-paint",
+          ".neighbor-art",
+          ".party-art",
+          ".chart-art",
+          ".ruin-map",
+          ".passage",
+          ".sunbreak",
+          ".co-canvas",
+          ".co-loss",
+          ".co-medal",
+          ".ln-paint",
+          ".ln-ledger article",
+          ".ln-show .showpiece",
+          ".dp-ending",
+          ".rw-bill",
+          ".rw-confirm",
+          ".rw-empty",
+          ".relic-icon",
+        ],
+      );
+      if (name === "provisioned")
+        assert(
+          proof.some((v) => v.selector === ".ware-art"),
+          "missing cargo icons",
+        );
+      for (const { selector, embedded, prefix } of proof)
+        assert(embedded, name + " must show " + selector + ", got " + prefix);
       const metrics = await page.evaluate(() => {
         const c = document.querySelector("#content"),
           h = document.querySelector("#hud"),
