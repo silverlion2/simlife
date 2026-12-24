@@ -332,8 +332,11 @@ Art.sabers = (() => {
         arm.weapon.quaternion.copy(localRotation.invert()).multiply(q);
         arm.fist.quaternion.copy(arm.weapon.quaternion);
       };
-      if (m && !m.preview && c.age > m.at && m.bearing && c.age >= m.bearingAge) {
-        const budget = 59 * (c.age - m.bearingAge);
+      if (m && (m.preview || c.age > m.at) && m.bearing && c.age >= m.bearingAge) {
+        // Constrain the approach as well as the recovery. Under the
+        // opponent's arm a change of clear side can otherwise whip the
+        // wrist through more than fifty degrees before contact.
+        const budget = (m.preview ? 74 : 59) * (c.age - m.bearingAge);
         const arc = m.bearing.angleTo(staged);
         if (arc > budget + 0.001) staged.slerp(m.bearing, 1 - budget / arc);
       }
@@ -382,7 +385,7 @@ Art.sabers = (() => {
     }
     for (let i = 0; i < 2; i++) {
       const m = list[i];
-      if (!m || m.preview) continue;
+      if (!m) continue;
       arms[i].weapon.getWorldQuaternion((m.bearing ??= Q()));
       m.bearingAge = c.age;
     }
@@ -414,7 +417,7 @@ Art.sabers = (() => {
     for (const m of list) {
       if (!m) continue;
       const age = c.age - m.at;
-      const k = ease((c.age - max(0, m.at - 0.079)) / min(m.at, 0.079)) * (1 - ease((age - 0.017) / 0.103));
+      const k = ease((c.age - max(0, m.at - 0.095)) / min(m.at, 0.095)) * (1 - ease((age - 0.017) / 0.103));
       if (!k) continue;
       const arm = arms[m.hand > 0 ? 1 : 0];
       const point = m.spot;
@@ -451,8 +454,8 @@ Art.sabers = (() => {
       const shift = max(0, min(1, (2.36 - aim.distanceTo(home)) / 0.85));
       const pullback = 4 * k * (1 - k) * shift;
       grip.addScaledVector(radial, -0.096 * pullback);
-      grip.x += m.hand * 0.258 * cos(c.angle) * pullback;
-      grip.z -= m.hand * 0.258 * sin(c.angle) * pullback;
+      grip.x += m.hand * 0.226 * cos(c.angle) * pullback;
+      grip.z -= m.hand * 0.226 * sin(c.angle) * pullback;
       delta.subVectors(grip, shoulder);
       if (delta.length() > 0.842) grip.copy(shoulder).addScaledVector(delta, reach / delta.length());
       pull(original, grip, m.hand, plan, pin);

@@ -2266,7 +2266,7 @@ async function render() {
               const label = [...key, i, gap(c.age)];
               const delta = rot.angleTo(prev[i]),
                 step = tmp.distanceTo(last[i]);
-              ensure(delta < 0.87 && step < 0.41, "discontinuous saber " + [...label, delta, step]);
+              ensure(delta < 0.71 && step < 0.41, "discontinuous saber  + [...label, delta, step]);
               prev[i].copy(rot);
               last[i].copy(tmp);
               const marker = impacts.find((m) => m.side === i && m.age === c.age);
