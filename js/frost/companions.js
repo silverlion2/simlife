@@ -9,7 +9,7 @@ FrostFX.companions = (() => {
     white = 0xfff5c9;
   const polar = (a, r, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
   const sides = [-1, 1],
-    scale = [0.598, 0.516, 0.493, 0.631];
+    scale = FrostPartners.sizes;
   const dye = (s) => s.equip[8]?.imprint?.dye || 0;
   const livery = (s, id) => (s.quarry.rank[id] ? { id, rank: s.quarry.rank[id], dye: dye(s) } : null);
   const key = (b) => (b ? [b.id, b.rank, b.dye].join("-") : "");
@@ -279,9 +279,22 @@ FrostFX.companions = (() => {
     if (!fx.body.visible) return;
     fx.body.position.set(p.x, 0, p.z);
     fx.rig.userData.pose(
-      { x: 0, z: 0, angle: p.angle, walk: p.walk, hp: 1, max: 1, hunt: p.hunt, aim: p.aim, swing: p.swing },
+      {
+        x: 0,
+        z: 0,
+        angle: p.angle,
+        walk: p.walk,
+        hp: 1,
+        max: 1,
+        hunt: p.hunt,
+        aim: p.aim,
+        swing: p.swing,
+        footOrigin: p,
+        landingBite: p.landingBite,
+      },
       t,
     );
+    if (!p.id && !v.game.result) v.treads?.contact(fx.rig);
     fx.mark.visible = !v.game.town;
     fx.mark.material.opacity = p.craft?.time > 0 ? 0.937 : 0.625;
     fx.mark.rotation.y = t * 0.59;
@@ -345,7 +358,8 @@ FrostFX.companions = (() => {
         o.material.opacity = c === p.craft ? 0.856 : 0;
       });
     } else if (type === "pactStrike") {
-      if (p.id === 0 || p.id === 3) streak(v, p);
+      if (p.id === 0) return;
+      if (p.id === 3) streak(v, p);
       else if (p.id === 1) FrostFX.mortar.fire(v, v.game.pet.field);
       else v.sparks(p.from, colors[2], 10);
     } else if (type === "pactBurn") FrostFX.mortar.wave(v, p);

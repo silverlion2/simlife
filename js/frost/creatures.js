@@ -549,8 +549,8 @@ Art.creature = (() => {
     const points = [];
     for (const d of sides) {
       face.orb(0x552123, d * 0.108, -0.161, 0.546, 0.094, 0.064, 0.113);
-      const top = [d * 0.107, -0.236, 0.64];
-      const lower = [d * 0.107, 0.119, 0.438];
+      const top = FrostPounce.tips[d > 0 ? 1 : 0];
+      const lower = FrostPounce.tips[d > 0 ? 3 : 2];
       face.sweep(
         Art.horn(0xffdfa6),
         [
@@ -772,6 +772,9 @@ Art.creature = (() => {
       const u = stopped ? bite.phase : progress;
       const low = stopped ? bite.low : unit.hunt?.low;
       const action = stroke ? FrostPounce.pose(u, low) : null;
+      // Commanding a moving companion is allowed mid-stride. Foot
+      // cadence blends out through the crouch, before the sweep begins.
+      if (unit.footOrigin) run *= action ? 0 : 1 - pre;
       const ease = (x) => {
         const a = clamp(x);
         return a * a * (3 - 2 * a);

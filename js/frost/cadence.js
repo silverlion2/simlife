@@ -19,6 +19,8 @@ const FrostCadence = (() => {
   function kinetic(g) {
     return !!(
       g.pet?.craft ||
+      g.pet?.landingBite ||
+      g.h?.reaction ||
       g.pet?.plumes ||
       g.pet?.field ||
       g.art?.cut ||
@@ -26,7 +28,9 @@ const FrostCadence = (() => {
       g.shots?.length ||
       g.danger?.length ||
       g.art?.volley?.flying?.length ||
-      g.enemies?.some((e) => e.hunt || e.wind || e.aim || e.hit > 0 || e.bruise > 0)
+      g.enemies?.some(
+        (e) => e.hunt || e.landingBite || e.reaction || e.wind || e.aim || e.hit > 0 || e.bruise > 0,
+      )
     );
   }
   /** @param {(dt: number) => void} [sample] */

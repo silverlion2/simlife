@@ -547,3 +547,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `npm run test:frost:rigs` checks bore alignment and recoil, press contact, instantaneous shell direction, plume ribbon, radius, debris height, exact foot and robe regions and all nine rewind markers.
 - `npm run test:frost:mortar` checks PC training, V, the wave labels, mouse seeking, Tab to the animal, C to a hit and return with the correct companion.
 - 在同一驱动下切换浅水、积雪、泥地、冰、炉灰和铜板。浅水与雪使用蒸汽，碎片落水后消失并产生涟漪。干燥地面仍能看到火舌与弹落碎屑。
+
+### 荆角猎狼协攻
+
+- `partners.test.js` 从两侧横穿上颚和下颚，检查四颗犬齿独立命中。检查起跳后横移、死亡、护盾、插队和木箱拦截。在 12、20、30、60、120、240 Hz 下对比低扑、长扑、落点和冷却。单脚回收时另一只脚保持支撑，肩甲保持完整。
+- `test:frost:rigs` 抽查不同进攻方位的四齿世界坐标、表面贴合、举足、着地与披风遮挡。
+- `npm run test:frost:fang` 以电脑版按键进入群体对练，按 V 下令，再用 F3、C 和 Tab 看近景与定格。确认只发生一次咬伤且能返回霜港。

@@ -209,3 +209,49 @@ test("a live three-target fan has flight poses before the impact even across a 1
   for (const [at, age] of first) same(at - g.pet.stats.wind, age);
   assert(hits[0] - first.at(-1)[0] < 0.04);
 });
+test("a bonded bite retains both the jaw release and the knee catch between slow paints", () => {
+  const view = setup(),
+    s = F.initial(4);
+  s.quarry.active = 0;
+  s.quarry.rank[0] = 1;
+  const samples = [];
+  let hit;
+  const g = (view.game = new F.World(
+    s,
+    (event, p) => {
+      if (event === "contact") {
+        hit = g.time;
+        cadence.contact(view, p);
+        view.hold = 0.019;
+      }
+    },
+    () => 0.7799,
+  ));
+  fencing.practice(g, 0, 1);
+  g.command();
+  const record = () => {
+    const b = g.pet.landingBite,
+      r = g.enemies[0].reaction;
+    if (!b) return;
+    assert(r && b === r.hit.fang);
+    samples.push([g.time, b.age]);
+  };
+  for (let j = 0; j < 7; j++) {
+    cadence.run(
+      view,
+      0.18,
+      (dt) => {
+        g.step(dt);
+        return dt;
+      },
+      record,
+    );
+    record();
+  }
+  assert(samples.length >= 10);
+  assert.equal(samples[0][1], 0);
+  for (const [at, age] of samples) same(at - hit, age);
+  const near = samples.find(([at]) => at > hit + 0.09);
+  assert(near && near[0] < hit + 0.121);
+  assert(!g.pet.landingBite);
+});

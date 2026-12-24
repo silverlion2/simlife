@@ -2,6 +2,8 @@
 // Bonded creatures share the player clock and floor. The player is the
 // only actor who may cross a threshold, wake a room or collect a drop.
 const FrostPartners = (() => {
+  const Pounce = typeof module !== "undefined" ? require("./pounce") : FrostPounce;
+  const sizes = [0.598, 0.516, 0.493, 0.631];
   const Brazier = typeof module !== "undefined" ? require("./brazier") : FrostBrazier;
   const Plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
@@ -103,6 +105,8 @@ const FrostPartners = (() => {
       intent: 0,
       field: null,
       plumes: null,
+      landingBite: null,
+      flight: null,
       swing: 0,
       aim: null,
       hunt: null,
@@ -126,6 +130,8 @@ const FrostPartners = (() => {
       swing: 0,
       field: null,
       plumes: null,
+      landingBite: null,
+      flight: null,
     });
     if ((g.trail && !T.inside(g.trail, p.x, p.z)) || dist(g.h, p) > 6) place(g, p);
   }
@@ -212,7 +218,7 @@ const FrostPartners = (() => {
     p.intent = 0;
     p.angle = bearing(p, e);
     p.craft = {
-      id: p.id === 1 ? 2 : undefined,
+      id: p.id < 2 ? p.id + 1 : undefined,
       fired: false,
       aim: p.id === 1 ? Brazier.solve(p, e) : null,
       time: wind,
@@ -362,6 +368,13 @@ const FrostPartners = (() => {
     g.tally.beastCasts++;
     p.aim = null;
     p.swing = 0.53;
+    if (p.id === 0) {
+      const d = dist(p, c.end);
+      c.start = point(p);
+      c.angle = p.angle;
+      c.low = d < 3.22;
+      c.length = Math.max(0, d - physics.profile(g, p.target)[0] - 0.506);
+    }
     if (p.id === 1) p.field = Brazier.launch(g, p, c, delay);
     if (p.id === 2) p.plumes = { met: new Set(), delay, rays: featherAngles.map((_, i) => socket(p, i, g)) };
     if (p.id === 3) {
@@ -378,6 +391,78 @@ const FrostPartners = (() => {
       shield: p.shield,
     });
   }
+  // The lighter wolf uses the same jaw joints as a wild attacker.
+  // Fold the front legs before launch, giving the mouth room to open
+  // when the order was issued right under an opponent.
+  function brace(g, p, e, dt) {
+    const space = physics.profile(g, e)[0] + sizes[0] * 1.581 - physics.distanceToBody(p, e);
+    if (space <= 0) return;
+    const before = point(p);
+    const d = Math.min(space, dt * 5.18);
+    g.moveBy(p, -Math.sin(p.angle) * d, -Math.cos(p.angle) * d);
+    p.walk -= dist(before, p) * 4.17;
+  }
+  const ease = (t) => t * t * (3 - 2 * t);
+  function flight(g, p, c, active, dt, whole) {
+    if (whole <= 0 || active >= c.active) return;
+    const first = active / c.span,
+      last = c.active / c.span;
+    const distance = (ease(last) - ease(first)) * c.length;
+    const before = point(p);
+    const start = 1 - dt / whole;
+    g.moveBy(p, Math.sin(c.angle) * distance, Math.cos(c.angle) * distance);
+    p.flight = { first, last, before, start, end: start + (c.active - active) / whole, c };
+  }
+  // Resolve after moving opponents, including the fraction of the tick
+  // left at takeoff. Once airborne the first actual body takes the bite.
+  function fangs(g, previous) {
+    const p = g.pet;
+    const { first, last, before, start, end, c } = p.flight;
+    p.flight = null;
+    let firstHit = /** @type {{hit:NonNullable<ReturnType<typeof Pounce.trace>>, e:any}|null} */ (null);
+    for (const e of g.enemies) {
+      if (!living(e)) continue;
+      const hit = Pounce.trace(g, c, first, last, before, p, previous?.get(e), start, end, e, sizes[0]);
+      if (!hit || (firstHit && hit.phase >= firstHit.hit.phase)) continue;
+      if (!clear(g, hit, e) || !g.clearSight(hit, e)) continue;
+      firstHit = { hit, e };
+    }
+    if (!firstHit || g.result) return;
+    const { hit, e } = firstHit;
+    const { phase, part, normal, landing } = hit;
+    p.x = hit.x;
+    p.z = hit.z;
+    p.craft = p.hunt = p.target = null;
+    const speed = (6 * phase * (1 - phase) * c.length) / c.span;
+    const load = bound(0.949 + speed * 0.013, 0.95, 1.241);
+    const side = (landing.x - e.x) * Math.cos(e.angle || 0) - (landing.z - e.z) * Math.sin(e.angle || 0);
+    const fang = (p.landingBite = {
+      leg: !e.creature && !e.carapace && landing.y < 0.82 ? (side < 0 ? -1 : 1) : 0,
+      age: 0,
+      phase,
+      part,
+      held: false,
+      low: c.low,
+      angle: c.angle,
+      across: part % 2 ? 1 : -1,
+      load,
+      normal,
+      landing,
+    });
+    const into = Math.cos(normal - c.angle);
+    strike(g, p, e, { ...point(hit), fang }, 1.984 * load * bound(0.736 + 0.264 * into, 0.73, 1));
+  }
+  function recoil(g, p, dt) {
+    const bite = p.landingBite;
+    const elapsed = bite.age;
+    bite.age += dt;
+    // The front paws take the load first. A scraping bite deflects
+    // the rear quarters away from the contact normal.
+    const recovery = (age) => ease(bound((age - 0.018) / 0.14, 0, 1));
+    const travel = 0.143 * bite.load * (recovery(bite.age) - recovery(elapsed));
+    g.moveBy(p, -Math.sin(bite.normal) * travel, -Math.cos(bite.normal) * travel);
+    if (bite.age >= Pounce.clip) p.landingBite = null;
+  }
   function leap(g, p, c) {
     const e = p.target,
       ratio = bound(c.active / c.span, 0, 1);
@@ -391,14 +476,8 @@ const FrostPartners = (() => {
     p.angle = angle;
     if (c.landed || ratio < 0.59 || dist(p, c.end) > p.stats.radius) return;
     c.landed = true;
-    if (p.id === 0) {
-      // A pounce commits to a single victim. The claw may miss if the
-      // target blinks away during the leap.
-      if (dist(p, e) <= p.stats.radius) strike(g, p, e, c.start, 1.984);
-    } else {
-      for (const other of g.enemies)
-        if (dist(c.end, other) <= p.stats.radius) strike(g, p, other, c.start, 1.42);
-    }
+    for (const other of g.enemies)
+      if (dist(c.end, other) <= p.stats.radius) strike(g, p, other, c.start, 1.42);
   }
   function cast(g, p, dt) {
     const c = p.craft;
@@ -414,14 +493,17 @@ const FrostPartners = (() => {
       p.angle = bearing(p, e);
       if (p.id === 1) c.aim = Brazier.solve(p, e);
       const used = Math.min(c.time, dt);
+      if (p.id === 0) brace(g, p, e, used);
       c.time -= used;
       if (p.aim) p.aim.t = c.time;
       dt -= used;
       if (c.time > 0) return;
     }
     if (!c.released) release(g, p, c, whole - dt);
+    const active = c.active;
     c.active = Math.min(c.span, c.active + dt);
-    if (p.id === 0 || p.id === 3) leap(g, p, c);
+    if (p.id === 0) flight(g, p, c, active, dt, whole);
+    if (p.id === 3) leap(g, p, c);
     if (c.active >= c.span) p.craft = p.hunt = p.target = null;
   }
   function absorb(g, n) {
@@ -453,10 +535,13 @@ const FrostPartners = (() => {
       if (!p.intent) p.order = null;
     }
     if (p.craft) cast(g, p, dt);
+    else if (p.landingBite) recoil(g, p, dt);
     else follow(g, p, dt);
   }
   return {
     tags,
+    sizes,
+    fangs,
     featherAngles,
     featherSpeed,
     featherNames,

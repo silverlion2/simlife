@@ -308,6 +308,21 @@ const FrostReview = (() => {
     }
     return winner;
   }
+  // Mantles deform independently from the baked armour geometry. A
+  // clear line to a greave may still be completely behind a cloak.
+  function occluders(tracks) {
+    const list = [];
+    for (const track of tracks) {
+      const skin = track.actor.userData.hitSurface?.draw;
+      if (skin) list.push(skin);
+      for (const m of track.nodes) {
+        if (!m.visible || !m.userData.fly || !m.geometry?.attributes?.position) continue;
+        m.geometry.computeBoundingSphere();
+        list.push(m);
+      }
+    }
+    return list;
+  }
   // Search both sides of the swing, favouring an unobstructed view
   // of the actual triangle. This runs only on an explicit camera request.
   function focus(view) {
@@ -320,7 +335,7 @@ const FrostReview = (() => {
         : r.marks.reduce((a, b) => (Math.abs(b.i - r.index) < Math.abs(a.i - r.index) ? b : a));
     const { i: index, hit } = chosen;
     pick(view, index, true, false, chosen);
-    const skins = r.tape.tracks.map((t) => t.actor.userData.hitSurface?.draw).filter(Boolean);
+    const skins = occluders(r.tape.tracks);
     const length =
       ((hit.large ? 3.67 : hit.ally ? 2.85 : 2.42) * Math.tan((Math.PI * 49.5) / 360)) /
       Math.tan((Math.PI * view.camera.fov) / 360);
@@ -404,5 +419,5 @@ const FrostReview = (() => {
     $("reviewHead").hidden = $("reviewBar").hidden = true;
     view.frozen.review = null;
   }
-  return { open, act, close, advance, pause, target, sightline };
+  return { open, act, close, advance, pause, target, sightline, occluders };
 })();

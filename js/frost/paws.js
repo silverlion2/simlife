@@ -45,7 +45,7 @@ Art.paws = (() => {
       reset = true;
     function begin(unit, now) {
       dt = now - t;
-      const p = actor.position;
+      const p = unit.footOrigin ?? actor.position;
       reset = dt < 0 || dt > 0.315 || hypot(p.x - x, p.z - z) > 3.31 || !!unit.fall;
       t = now;
       x = p.x;

@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--fang") ||
     process.argv.includes("--mortar") ||
     process.argv.includes("--pinions") ||
     process.argv.includes("--edging") ||
@@ -55,6 +56,7 @@ async function play() {
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--fang")) require("./pinions").prepare(g, 0);
   if (process.argv.includes("--mortar")) require("./pinions").prepare(g, 1);
   if (process.argv.includes("--pinions")) require("./pinions").prepare(g);
   if (process.argv.includes("--edging")) {
@@ -232,6 +234,8 @@ async function play() {
       return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
+    if (process.argv.includes("--fang"))
+      return await require("./fang").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--mortar"))
       return await require("./mortar").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pinions"))

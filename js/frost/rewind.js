@@ -294,7 +294,14 @@ const FrostRewind = (() => {
       if (!prev || !wear.refs) tape.bytes += wear.size * change;
     }
   }
-  function guardLabel(view, hit) {
+  function guardLabel(view, hit, point) {
+    if (hit.fang) {
+      const f = hit.fang;
+      const tooth = ["左上齿", "右上齿", "左下齿", "右下齿"][f.part];
+      return (
+        (f.low ? "裂甲低扑" : "裂甲飞扑") + " · " + tooth + " " + (point?.y ?? f.landing.y).toFixed(2) + " 米"
+      );
+    }
     if (hit.heat) {
       const h = hit.heat;
       return (
@@ -392,7 +399,7 @@ const FrostRewind = (() => {
                 : "碰撞"
               : hit.source === "groundStrike"
                 ? "砸地"
-                : guardLabel(view, hit),
+                : guardLabel(view, hit, q),
       gap: hit.gap,
       leverage: hit.leverage,
       pommel: hit.pommel,

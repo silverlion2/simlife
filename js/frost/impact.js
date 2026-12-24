@@ -219,6 +219,7 @@ const FrostImpact = (() => {
           (source === "claw" && origin.striking?.board === null)),
       incoming: defender && source === "claw" ? origin.striking : null,
       plume: origin.plume,
+      fang: origin.fang,
       heat: origin.heat,
       wave: defender && source === "spell" ? origin.quake : null,
       material: armour(g, e),
@@ -231,7 +232,9 @@ const FrostImpact = (() => {
         const face = e.hollow != null ? dynamics.materials[e.hollow] : hit.material;
         hit.wear = armor.strain(e, aim, force, face, crit, leverage);
       }
-      hit.part = fracture(e, hit);
+      // A bite below the belt can break the stance without ejecting
+      // an unrelated shoulder plate or unlocking the chest.
+      if (!hit.fang?.leg) hit.part = fracture(e, hit);
     }
     const edge = dynamics.respond(g, e, hit, muted && !hit.heat);
     if (canPush && (!e.hunt || broken) && (broken || !(e.breach > 0) || pass?.last)) {
@@ -263,7 +266,7 @@ const FrostImpact = (() => {
         e.knockZ = (e.knockZ || 0) + Math.cos(edge.push) * kick;
         dynamics.startThrow(g, e, Math.hypot(e.knockX, e.knockZ));
       } else {
-        const angle = hit.heat ? edge.push : theta;
+        const angle = hit.heat || hit.fang ? edge.push : theta;
         e.knockX = Math.sin(angle) * speed;
         e.knockZ = Math.cos(angle) * speed;
         dynamics.startThrow(g, e, speed);

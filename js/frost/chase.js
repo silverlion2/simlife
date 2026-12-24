@@ -192,7 +192,9 @@ const FrostChase = (() => {
   }
   // Pick an unobstructed three-quarter view once, when changing photo
   // subjects. The player owns the camera again immediately after that.
-  function portrait(g, target, yaw, radius, height) {
+  function portrait(g, target, yaw, radius, height, pose = (e) => e) {
+    const origin = pose(target);
+    const wolf = target === g.pet && target.id === 0;
     const candidates = [g.h, ...g.enemies, ...(g.pet ? [g.pet] : [])].filter(
       (e) => e !== target && (e === g.pet || e.hp > 0),
     );
@@ -218,7 +220,8 @@ const FrostChase = (() => {
             : e.kind === 2
               ? Math.max(3.44, w * 2.48)
               : 2.421;
-      return { x: e.x - target.x, z: e.z - target.z, w, h };
+      const point = pose(e);
+      return { x: point.x - origin.x, z: point.z - origin.z, w, h };
     });
     let best = { yaw, pitch: 0.205 },
       least = Infinity;
@@ -226,8 +229,11 @@ const FrostChase = (() => {
       const distance = radius * Math.cos(pitch);
       for (let n = -18; n < 18; n++) {
         const y = wrap(yaw + (n * Math.PI) / 18);
-        let score =
-          Math.abs(n) * 0.163 + Math.abs(wrap(y - (target.angle || 0))) * 0.546 + (pitch - 0.205) * 4.93;
+        // Keep both the hind feet and the snout readable in a leap.
+        const offset = Math.abs(wrap(y - (origin.angle || 0)));
+        let score = wolf
+          ? Math.abs(offset - 1.31) * 3.67 + Math.abs(n) * 0.012 + (pitch - 0.205) * 3.18
+          : Math.abs(n) * 0.163 + offset * 0.546 + (pitch - 0.205) * 4.93;
         if (score >= least) continue;
         const s = Math.sin(y),
           c = Math.cos(y);

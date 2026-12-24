@@ -24,6 +24,7 @@ const FrostFootwork = (() => {
       swivel: null,
       catch: null,
       nextCatch: 0,
+      flinch: 0,
       carry: 0,
       run: 0,
       step: 0,
@@ -133,6 +134,10 @@ const FrostFootwork = (() => {
     f.turn = r.turn + wrap(f.d * (0.143 + 0.148 * lateral) - r.turn) * alpha;
     f.pitch = r.pitch * (1 - alpha) + swing * ((0.246 - 0.46 * k) * z + 0.057 * f.d);
     f.clearance = r.clearance * (1 - alpha) + swing * swing * (first ? 0.096 + 0.081 * r.force : 0.084);
+    if (first && r.withdraw) {
+      f.clearance += 0.08 * swing * swing;
+      f.pitch -= 0.164 * swing;
+    }
     f.down = f.locked = false;
     if (k >= 1) {
       f.pitch = f.clearance = f.air = 0;
@@ -182,12 +187,14 @@ const FrostFootwork = (() => {
       if (start < 4.31) return false;
       const forward = dx * s + dz * c,
         side = dx * c - dz * s;
-      const j = side - 0.28 * forward > 0 ? 1 : 0;
+      const leg = u.reaction?.hit?.fang?.leg;
+      const j = leg ? +(leg > 0) : side - 0.28 * forward > 0 ? 1 : 0;
       const force = cap((start - 3.11) / 10.64, 0.164, 1);
       g.nextCatch++;
       r = g.catch = {
         age: 0,
         id: g.nextCatch,
+        withdraw: !!leg,
         dx: dx / dist,
         dz: dz / dist,
         j,
@@ -263,6 +270,7 @@ const FrostFootwork = (() => {
       near &&
       !reset &&
       !slip &&
+      !g.flinch &&
       !f.recover &&
       !brace &&
       !cut &&
@@ -294,6 +302,13 @@ const FrostFootwork = (() => {
     }
     // A hard stop returns to the ground before accepting another
     // footprint. A skid cannot repeatedly emit impacts under load.
+    // A trapped boot lifts clear of the bite, with the sole on the
+    // other side bearing the weight. Never add a second recovery step
+    // if knockback is already moving the feet.
+    if (g.flinch * d > 0 && !slip) {
+      f.clearance = max(f.clearance, abs(g.flinch) * 0.141);
+      f.pitch = -abs(g.flinch) * 0.181;
+    }
     const down = f.clearance < 0.014;
     if (!reset && !f.down && down && f.air > 0.054 && !f.recover) {
       touchdown(g, f, slip ? "slide" : "plant", cap(0.39 + f.air * 2.243, 0.24, 0.97));
@@ -479,6 +494,14 @@ const FrostFootwork = (() => {
     g.step = -sin(tau * (0.5 * duty - old)) * g.run;
     g.drop = g.run * (0.043 + power * 0.067 + (0.019 + 0.046 * power) * cos(2 * tau * (old - duty * 0.5)));
     g.hip = 0;
+    const response = u.reaction;
+    const fang = response?.hit?.fang;
+    g.flinch = 0;
+    if (fang?.leg && !u.fall && !dash && !moving) {
+      const age = response.span - response.life;
+      const weight = smooth((age - 0.016) / 0.083) * (1 - smooth((age - 0.111) / 0.141));
+      g.flinch = fang.leg * weight * min(1, fang.load / (u.kind === 2 ? 2.73 : 1));
+    }
     const catching = catchStep(g, u, dt, s, c, scale, dx, dz, moving);
     const turning = !!(
       !catching &&

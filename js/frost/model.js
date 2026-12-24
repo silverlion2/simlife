@@ -2355,6 +2355,7 @@ const Frost = (() => {
       if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);
+      if (this.pet?.flight) partners.fangs(this, previous);
       if (this.pet?.plumes) partners.feathers(this, dt, previous);
       if (this.pet?.field) partners.waves(this, dt, previous);
       if (this.practice?.relay) fencing.relay.tick(this, dt);

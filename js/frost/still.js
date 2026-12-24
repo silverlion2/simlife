@@ -56,14 +56,25 @@ const FrostStill = (() => {
               ? [0.717, 0.895, 2.219][e.kind]
               : 1.279 * r;
     p.z = e.z;
-    Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
     if (p.review?.active) {
-      const root = FrostReview.target(view);
-      if (root) {
-        p.x += root.x - e.x;
-        p.z += root.z - e.z;
-      }
-    }
+      // A creature may have returned to the knight by the time F3
+      // opens. Aim from the recorded joints and recorded neighbours.
+      const pose = (u) => {
+        const rig = u === g.h ? view.hero : u === g.pet ? view.companion.rig : view.units.get(u);
+        if (!rig) return u;
+        const root = u === g.pet ? view.companion.body : rig;
+        // Restoring a quaternion folds Euler Y into [-pi/2,pi/2].
+        // Project the local forward vector for a full-circle heading.
+        const { x, y, z, w } = rig.quaternion;
+        const angle = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+        return { x: root.position.x, z: root.position.z, angle };
+      };
+      const q = pose(e);
+      p.x = q.x;
+      p.z = q.z;
+      const yaw = q.angle + (e === g.h ? 0.684 : -0.62);
+      Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose));
+    } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
     p.panX = p.panY = 0;
     p.r = r;
     p.roll = 0;

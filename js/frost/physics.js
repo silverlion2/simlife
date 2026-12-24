@@ -64,6 +64,31 @@ const FrostPhysics = (() => {
       z = dz - along * cs;
     return { x, z, d: hypot(x, z) };
   }
+  // A very short moving segment against a translating, turning body.
+  // Advance by no more than clearance / relative speed. A rotating
+  // spine can meet the tooth midway even with both end poses clear.
+  // Round bodies keep the analytic quadratic in trajectory.capsule.
+  function spineSweep(e, a, b, u, v, r) {
+    const extent = span(e);
+    if (!extent) return Infinity;
+    const A = u.angle || 0,
+      B = v.angle || 0;
+    const turn = Math.atan2(sin(B - A), cos(B - A));
+    const x = a.x - u.x,
+      z = a.z - u.z;
+    const vx = b.x - v.x - x,
+      vz = b.z - v.z - z;
+    const bound = hypot(vx, vz) + abs(turn) * max(...extent);
+    let t = 0;
+    // Sub-millimetre convergence normally takes two to six projections.
+    for (let j = 0; j < 32; j++) {
+      const q = toSpine(e, x + t * vx, z + t * vz, A + t * turn);
+      if (q.d <= r + 0.00008) return t;
+      if (q.d - r > bound * (1 - t) || bound < 1e-9) return Infinity;
+      t += (q.d - r) / bound;
+    }
+    return Infinity;
+  }
   function distanceToBody(h, e, facing = e.angle || 0) {
     const x = h.x - e.x,
       z = h.z - e.z;
@@ -337,6 +362,16 @@ const FrostPhysics = (() => {
         q.vertical *= 1 - strike.padding.travel;
       }
     }
+    if (p.fang) {
+      const { angle, normal, landing, load } = p.fang;
+      Object.assign(q, landing);
+      q.normal = normal;
+      q.edge = angle;
+      q.push = angle + Math.atan2(sin(normal - angle), cos(normal - angle)) * 0.38;
+      q.speed *= load;
+      q.vertical = -0.857 * load;
+      q.drop = q.thrust = q.across = false;
+    }
     const plume = p.plume;
     if (plume) {
       q.x = plume.x;
@@ -383,7 +418,7 @@ const FrostPhysics = (() => {
     if (!muted && p.source !== "direct") {
       limbs.strike(e, p);
       kick(e, q.push, q.speed, p.yaw * (q.across ? 0.841 : 0.173) - 0.33 * p.side, q.vertical * 0.54, q.mass);
-      if (!p.defender && !p.heat) grip(g, p);
+      if (!p.defender && !p.heat && !p.fang && !p.plume) grip(g, p);
       if (!p.lethal && p.defender && p.source === "claw" && !g.art?.assault && !(e.dash > 0)) {
         const load = strike?.load ?? 1;
         const braced =
@@ -1259,6 +1294,8 @@ const FrostPhysics = (() => {
     strikeShield,
     shieldContact,
     distanceToBody,
+    toSpine,
+    spineSweep,
     knightRadius: knight[0],
     stride,
     walk,

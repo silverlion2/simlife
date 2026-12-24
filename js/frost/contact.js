@@ -61,7 +61,19 @@ FrostFX.contact = (() => {
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
     const sparks = p.school || p.star >= 0 || hard;
     const returned = p.source === "riposte";
-    const multiplier = ally ? 0.52 : returned ? 0.27 : p.bump ? 0.66 : sparks ? 1 : 0.573;
+    const multiplier = p.fang
+      ? hard
+        ? 0.352
+        : 0.218
+      : ally
+        ? 0.52
+        : returned
+          ? 0.27
+          : p.bump
+            ? 0.66
+            : sparks
+              ? 1
+              : 0.573;
     const count =
       multiplier *
       (view.quality === "fast" ? 0.68 : 1) *
@@ -91,7 +103,7 @@ FrostFX.contact = (() => {
               : 1.31);
     const x = joint?.x ?? p.x - s * distance,
       z = joint?.z ?? p.z - c * distance;
-    const bite = p.caught?.bite ?? p.incoming?.bite;
+    const bite = p.fang ?? p.caught?.bite ?? p.incoming?.bite;
     if (!fade) FrostCadence.contact(view, p);
     if (bite && view.feedback && (view.t >= view.freeAt || view.hold > 0)) {
       const stop = p.caught ? 0.026 : 0.019;
@@ -249,10 +261,11 @@ FrostFX.contact = (() => {
       mesh.material.opacity = 1 - u * u;
     });
     if (fade || (returned && !p.lethal && !p.broken)) return;
-    const light = ally ? strength * 0.29 : strength;
+    const light = p.fang ? strength * (hard ? 0.178 : 0.039) : ally ? strength * 0.29 : strength;
     if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055)
-      view.flare = { x, z, y: lift + 0.82, hot, strength: light, time: 0 };
+      view.flare = { x, z, y: lift + (p.fang ? 0.203 : 0.82), hot, strength: light, time: 0 };
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
+    if (p.fang && !hard) return;
     const gleam = new Strokes();
     const turns = p.heavy ? 9 : 6;
     for (let j = 0; j < turns; j++) {
@@ -271,20 +284,32 @@ FrostFX.contact = (() => {
     }
     const star = gleam.mesh();
     star.position.set(x, lift, z);
-    star.material.depthTest = !!ally;
+    star.material.depthTest = !!(ally || p.fang);
     star.renderOrder = 6;
     const seat = bite && Art.creature.pin(bite);
     view.timed(star, bite ? 0.061 : p.caught ? 0.125 : p.heavy ? 0.193 : 0.142, (u) => {
       if (seat) seat.joint.localToWorld(star.position.copy(seat.at));
       star.quaternion.copy(view.camera.quaternion).multiply(flatten);
       star.scale.setScalar(
-        (ally ? 0.284 : bite ? 0.346 : p.caught ? 0.499 : p.bump ? 0.43 : sparks ? 0.819 : 0.594) *
+        (p.fang?.leg
+          ? 0.226
+          : ally
+            ? 0.284
+            : bite
+              ? 0.346
+              : p.caught
+                ? 0.499
+                : p.bump
+                  ? 0.43
+                  : sparks
+                    ? 0.819
+                    : 0.594) *
           strength *
           (0.63 + 1.46 * u),
       );
       star.material.opacity = (1 - u) ** 1.46;
     });
-    if (p.caught || p.bump || (!p.broken && !p.lethal && !p.heavy)) return;
+    if (p.caught || p.bump || p.fang || (!p.broken && !p.lethal && !p.heavy)) return;
     const shock = new Strokes();
     for (let j = 0; j < 11; j++) {
       const arc = seed() * 0.35 + 0.116;

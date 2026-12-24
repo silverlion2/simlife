@@ -19,6 +19,15 @@ const FrostPounce = (() => {
     [-0.101, 0.067, 0.396],
     [0.101, 0.067, 0.396],
   ];
+  // Use the same four tapered tips as the articulated mesh for
+  // companion attacks. Hostile guard interception retains the wider
+  // tooth clusters above, including the teeth on either side.
+  const tips = [
+    [-0.107, -0.236, 0.64],
+    [0.107, -0.236, 0.64],
+    [-0.107, 0.119, 0.438],
+    [0.107, 0.119, 0.438],
+  ];
   const clip = 0.278;
   const unload = (bite) => 1 - ease(clamp(bite.age / (clip * 0.76)));
   function pose(t, low = false) {
@@ -39,7 +48,7 @@ const FrostPounce = (() => {
       pre,
     };
   }
-  function jaw(k, low = false) {
+  function jaw(k, low = false, points = teeth) {
     const o = pose(k, low);
     let y = o.h,
       z = o.z,
@@ -52,7 +61,7 @@ const FrostPounce = (() => {
     pivot(neck, o.throat);
     pivot(skull, o.head);
     const at = (i) => {
-      const [x, a, b] = teeth[i];
+      const [x, a, b] = points[i];
       return { x, y: y + a * cos(angle) - b * sin(angle), z: z + a * sin(angle) + b * cos(angle) };
     };
     const top = [at(0), at(1)];
@@ -63,7 +72,10 @@ const FrostPounce = (() => {
   // and end of a step. The short chords bound error without tying the
   // result to a monitor's refresh rate.
   const steps = 64;
-  const curves = [false, true].map((low) => Array.from({ length: steps + 1 }, (_, j) => jaw(j / steps, low)));
+  const path = (points) =>
+    [false, true].map((low) => Array.from({ length: steps + 1 }, (_, j) => jaw(j / steps, low, points)));
+  const curves = path(teeth),
+    canines = path(tips);
   const reach = max(...curves.flat(2).map((q) => q.z)) + radius;
   // A player standing on the warning line can use the width of their
   // own body to judge a dodge. Shields may still intercept from outside.
@@ -85,14 +97,30 @@ const FrostPounce = (() => {
   }
   const { snap, between, capsule } =
     typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
-  function trace(g, p, first, last, before, after, old, start, end) {
+  function trace(
+    g,
+    p,
+    first,
+    last,
+    before,
+    after,
+    old,
+    start,
+    end,
+    prey = /** @type {any} */ (null),
+    scale = 1,
+  ) {
     if (last <= first) return null;
     const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
     const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
     const sn = sin(p.angle),
       cs = cos(p.angle);
-    const size = P.profile(g, g.h)[0];
-    const now = snap(g);
+    const [body, , , cap, width] = P.profile(g, prey || g.h);
+    // Aim at legs below the belt. A walking clearance radius includes
+    // greaves and the swinging arms, but is too wide at the shin.
+    const size = prey && !prey.creature ? Math.min(body, width) : body;
+    const margin = (prey ? 0.014 : radius) * scale;
+    const now = prey ? { x: prey.x, z: prey.z, angle: prey.angle || 0, board: undefined } : snap(g);
     const prev = old ?? now;
     const total = ease(last) - ease(first);
     const frame = (t) => {
@@ -101,8 +129,12 @@ const FrostPounce = (() => {
       const ratio = total > 1e-9 ? (ease(t) - ease(first)) / total : k;
       const x = mix(before.x, after.x, ratio),
         z = mix(before.z, after.z, ratio);
-      const f = curves[p.low ? 1 : 0][t * steps] || jaw(t, p.low);
-      const points = f.map((q) => ({ x: x + q.z * sn + q.x * cs, y: q.y, z: z + q.z * cs - q.x * sn }));
+      const f = (prey ? canines : curves)[p.low ? 1 : 0][t * steps] || jaw(t, p.low, prey ? tips : teeth);
+      const points = f.map((q) => ({
+        x: x + scale * (q.z * sn + q.x * cs),
+        y: q.y * scale,
+        z: z + scale * (q.z * cs - q.x * sn),
+      }));
       return { t, x, z, h, points };
     };
     let a = frame(first);
@@ -114,12 +146,18 @@ const FrostPounce = (() => {
       if (
         span > 1e-9 &&
         hypot(a.x - a.h.x, a.z - a.h.z) <=
-          reach + 1.84 + hypot(b.h.x - a.h.x, b.h.z - a.h.z) + hypot(b.x - a.x, b.z - a.z)
+          reach * scale +
+            (prey ? size + 1.16 : 1.84) +
+            hypot(b.h.x - a.h.x, b.h.z - a.h.z) +
+            hypot(b.x - a.x, b.z - a.z)
       ) {
         for (let i = 0; i < teeth.length; i++) {
           const v = a.points[i],
             w = b.points[i];
-          const body = capsule(v, w, a.h, b.h, size + radius);
+          const body = prey?.creature
+            ? P.spineSweep(prey, v, w, a.h, b.h, size + margin)
+            : capsule(v, w, a.h, b.h, size + margin);
+          if (prey && (body > 1 || mix(v.y, w.y, body) > cap + margin)) continue;
           const vx = (w.x - v.x) / span,
             vz = (w.z - v.z) / span;
           let t = body;
@@ -152,7 +190,11 @@ const FrostPounce = (() => {
           const hx = mix(a.h.x, b.h.x, t),
             hz = mix(a.h.z, b.h.z, t);
           if (g.trail && !g.combatFloor(px, pz)) continue;
-          const normal = atan2(hx - px, hz - pz);
+          const offset = prey?.creature
+            ? P.toSpine(prey, px - hx, pz - hz, between(a.h, b.h, t).angle)
+            : { x: px - hx, z: pz - hz };
+          const normal = atan2(-offset.x, -offset.z);
+          if (prey && !g.clearSight({ x, z }, { x: px, z: pz })) continue;
           hit = {
             x,
             z,
@@ -161,7 +203,12 @@ const FrostPounce = (() => {
             phase: mix(a.t, b.t, t),
             board,
             normal,
-            landing: { x: hx - sin(normal) * size, y: mix(v.y, w.y, t), z: hz - cos(normal) * size, down: 0 },
+            landing: {
+              x: (prey?.creature ? px - offset.x : hx) - sin(normal) * size,
+              y: mix(v.y, w.y, t),
+              z: (prey?.creature ? pz - offset.z : hz) - cos(normal) * size,
+              down: 0,
+            },
           };
         }
       }
@@ -291,6 +338,7 @@ const FrostPounce = (() => {
     skull,
     hinge,
     teeth,
+    tips,
     radius,
     clip,
     unload,

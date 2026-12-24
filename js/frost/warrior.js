@@ -2460,6 +2460,16 @@ Art.warrior = (() => {
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
         : 0;
       if (hero && unit.change) Art.measure.change(unit, world, body, upper, head, legs, arms, kit[0].skin);
+      if (gait?.flinch) {
+        const k = gait.flinch;
+        body.position.x -= 0.092 * k;
+        body.position.y -= 0.084 * Math.abs(k);
+        upper.rotation.z += 0.182 * k;
+        upper.rotation.y -= 0.157 * k;
+        head.rotation.z -= 0.123 * k;
+        head.rotation.x += 0.208 * Math.abs(k);
+        arms[k > 0 ? 1 : 0].upper.rotation.z += 0.263 * k;
+      }
       const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =

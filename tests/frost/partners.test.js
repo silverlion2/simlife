@@ -561,3 +561,169 @@ test("press impulses vary with terrain on the same movable target and never turn
     ["snow", 30],
   ]);
 });
+
+function fangLane(z = 4.62) {
+  const g = bonded(0);
+  D.practice(g, 0, 1);
+  const p = g.pet,
+    e = g.enemies[0];
+  Object.assign(p, { x: 0, z: 0, angle: 0 });
+  Object.assign(e, { x: 0, z, angle: Math.PI });
+  Object.assign(g.h, { x: 2.18, z });
+  g.sight = e;
+  g.enemies = [e];
+  const contacts = [];
+  g.emit = (k, v) => {
+    if (k === "contact") contacts.push(v);
+  };
+  return { g, p, e, contacts };
+}
+
+test("all four bonded canines sweep independently and a moving body can cross a tick", () => {
+  for (const [height, side, part] of [
+    [2.8, -1, 0],
+    [2.8, 1, 1],
+    [2.33, -1, 2],
+    [2.33, 1, 3],
+  ]) {
+    const { g, p, e, contacts } = fangLane();
+    assert(g.command());
+    P.step(g, p.stats.wind);
+    P.step(g, 0.115);
+    P.fangs(g, null);
+    assert.equal(contacts.length, 0);
+    // Both endpoints are clear. The opponent crosses the mouth from
+    // one side to the other, behind or in front of the incisors.
+    e.z = height;
+    e.x = side * 1.24;
+    const previous = Missiles.poses(g, 0.094);
+    P.step(g, 0.094);
+    e.x *= -1;
+    P.fangs(g, previous);
+    assert.equal(contacts.length, 1);
+    assert.equal(p.landingBite.part, part);
+    assert(p.landingBite.phase > 0.44 && p.landingBite.phase < 0.49);
+    assert(p.cd > 0 && !p.craft && !p.flight);
+    assert.equal(contacts[0].fang, p.landingBite);
+    assert.equal(contacts[0].point.y, p.landingBite.landing.y);
+    assert.equal(
+      contacts[0].point.push,
+      p.landingBite.angle +
+        Math.atan2(
+          Math.sin(p.landingBite.normal - p.landingBite.angle),
+          Math.cos(p.landingBite.normal - p.landingBite.angle),
+        ) *
+          0.38,
+    );
+  }
+});
+test("a pounce can be sidestepped, screened or obstructed after takeoff", () => {
+  for (const kind of ["side", "screen", "cover", "dead", "shield"]) {
+    const { g, p, e, contacts } = fangLane(6);
+    assert(g.command());
+    P.step(g, p.stats.wind);
+    const c = p.craft;
+    if (kind === "side") e.x = 0.64;
+    if (kind === "shield") e.shield = true;
+    if (kind === "dead") e.hp = 0;
+    if (kind === "cover") {
+      g.practice.mode = 5;
+      g.practice.posts = [{ x: 0, z: 2.4, w: 0.63, d: 0.22, y: 1.707, material: "wood" }];
+    }
+    const other = { ...e, x: 0, z: 3.16 };
+    const base = e.hp;
+    if (kind === "screen") g.enemies.push(other);
+    const previous = Missiles.poses(g, 0.5);
+    P.step(g, 0.5);
+    P.fangs(g, previous);
+    assert.equal(e.hp, base);
+    assert.equal(g.tally.beastCasts, 1);
+    assert.equal(g.tally.beastHits, kind === "screen" ? 1 : 0);
+    assert.equal(contacts.length, g.tally.beastHits);
+    if (kind === "screen") assert(other.hp < base && p.z < 2.6);
+    if (kind === "cover") assert(p.z < 2.4 - 0.22 - 0.4);
+    assert.equal(c.end.x, 0);
+    assert.equal(p.x, 0);
+    assert.equal(p.angle, 0);
+    assert(!p.craft && !p.flight);
+  }
+});
+test("short and long pounces conserve the tooth, phase, location and cooldown across simulation rates", () => {
+  for (const range of [1.84, 2.93, 4.7, 8.33]) {
+    let ref;
+    for (const hz of [12, 20, 30, 60, 120, 240]) {
+      const { g, p, contacts } = fangLane(range);
+      assert(g.command());
+      tick(g, Math.ceil(hz * 1.5), 1 / hz);
+      assert.equal(contacts.length, 1);
+      assert.equal(g.tally.beastHits, 1);
+      const hit = contacts[0];
+      assert.equal(hit.fang.low, range < 3.22);
+      assert.equal(hit.fang.part, 0);
+      assert.equal(hit.broken, true);
+      assert.equal(hit.part, null);
+      assert(!p.hunt && !p.landingBite && !p.flight);
+      assert(p.cd > 3.6 && p.cd < 4.01);
+      ref ??= hit;
+      assert(Math.abs(ref.fang.phase - hit.fang.phase) < 0.0005);
+      assert(Math.abs(ref.fromZ - hit.fromZ) < 0.002);
+      assert(Math.abs(ref.point.y - hit.point.y) < 0.001);
+      assert.equal(hit.n, ref.n);
+    }
+  }
+});
+test("a low bite withdraws only the clipped boot and leaves the shoulder fasteners intact", () => {
+  const Walk = require("../../js/frost/footwork");
+  for (const side of [-1, 1]) {
+    const { g, p, e, contacts } = fangLane(2.4);
+    // Practice opponents turn toward the knight. Keep that facing
+    // down the lane, so the actor's right is negative world X.
+    Object.assign(g.h, { x: 0, z: 0 });
+    Object.assign(p, { x: -1.64 * side, z: 0.17 });
+    const state = Walk.create();
+    assert(g.command());
+    let peak = 0;
+    for (let i = 0; i < 126; i++) {
+      g.step(0.01);
+      Walk.advance(state, e, g.time);
+      const boot = state.feet[side > 0 ? 1 : 0];
+      if (boot.clearance > peak && state.flinch * side > 0.55) {
+        peak = boot.clearance;
+        const support = state.feet[side > 0 ? 0 : 1];
+        assert(support.down && !support.clearance);
+      }
+    }
+    assert.equal(contacts.length, 1);
+    assert.equal(contacts[0].fang.leg, side);
+    assert.equal(e.dents || 0, 0);
+    assert(!e.fasteners);
+    assert(peak > 0.118 && peak < 0.19);
+    assert(!state.flinch && state.feet.every((f) => f.down));
+  }
+});
+test("the rotating head can intercept between two clear poses but soft antlers do not", () => {
+  const Body = require("../../js/frost/physics");
+  const a = { x: 0, z: 0, angle: -1.15 },
+    b = { ...a, angle: 1.15 };
+  const wolf = { ...a, creature: 1 };
+  const tip = { x: 0, z: 1.32 };
+  const radius = 0.501 + 0.014 * P.sizes[0];
+  for (const pose of [a, b]) assert(Body.distanceToBody(tip, wolf, pose.angle) > radius);
+  const t = Body.spineSweep(wolf, tip, tip, a, b, radius);
+  assert(t > 0.37 && t < 0.39);
+  assert(Math.abs(Body.distanceToBody(tip, wolf, a.angle + (b.angle - a.angle) * t) - radius) < 0.0001);
+  const wide = { x: 0, z: 1.44 };
+  assert.equal(Body.spineSweep(wolf, wide, wide, a, b, radius), Infinity);
+  const ends = [];
+  for (const angle of [Math.PI, 0, Math.PI / 2]) {
+    const { g, p, e, contacts } = fangLane(6);
+    Object.assign(e, { creature: 1, angle });
+    assert(g.command());
+    P.step(g, p.stats.wind);
+    P.step(g, p.stats.span);
+    P.fangs(g, null);
+    assert.equal(contacts.length, 1);
+    ends.push(p.z);
+  }
+  assert(ends[0] + 0.5 < ends[1] && ends[1] + 0.33 < ends[2]);
+});

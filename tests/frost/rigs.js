@@ -6189,6 +6189,124 @@ async function render() {
     pose(0);
     return { g, v, p: g.pet, contacts, pose, close };
   }
+  function testBondedFangs() {
+    const samples = [];
+    const P = FrostPounce;
+    const axis = new T.Vector3(0, 1, 0),
+      q = new T.Vector3();
+    const vtx = new T.Vector3();
+    for (const [x, z] of [
+      [null, null],
+      [-1.76, 3.16],
+      [1.5, 0.82],
+      [0, 6],
+      [-2, 4],
+      [5, -2.4],
+    ]) {
+      const { g, v, p, contacts, pose, close } = petExercise(0);
+      const e = g.enemies[0],
+        enemy = v.units.get(e);
+      if (x != null) Object.assign(p, { x, z });
+      const rig = v.companion.rig;
+      const fangs = rig.userData.fangs;
+      let count = 0,
+        error = 0,
+        contact = Infinity,
+        feet = 0,
+        swing = 0;
+      const pads = new Set(),
+        steps = new Set();
+      let drift = 0;
+      g.sight = e;
+      ensure(g.command(), "bonded hunter failed");
+      for (let i = 0; i < 58; i++) {
+        pose(1 / 60);
+        const c = p.craft,
+          b = p.landingBite;
+        if (c?.fired) {
+          const joints = P.jaw(c.active / c.span, c.low, P.tips);
+          for (let k = 0; k < 4; k++) {
+            const f = joints[k];
+            q.set(f.x, f.y, f.z).multiplyScalar(FrostPartners.sizes[0]).applyAxisAngle(axis, p.angle);
+            q.add(vtx.set(p.x, 0, p.z));
+            error = Math.max(error, q.distanceTo(fangs.tip(k)));
+            count++;
+          }
+        }
+        if (b?.age === 0) {
+          const pin = Art.creature.pin(b);
+          ensure(pin, "real triangle missing for bonded bite");
+          contact = fangs.tip(b.part).distanceTo(pin.joint.localToWorld(pin.at.clone()));
+          if (x === null) {
+            const actors = [v.hero, ...v.units.values(), rig];
+            const tracks = actors.map((actor) => {
+              const nodes = [];
+              actor.traverse((node) => nodes.push(node));
+              return { actor, nodes };
+            });
+            const front = FrostReview.occluders(tracks);
+            const hit = v.rewindBeasts[0];
+            ensure(front.length >= actors.length + 3, "no cloth for sightlines");
+            const first = FrostReview.sightline(front, hit, 2.85);
+            const second = FrostReview.sightline(front, hit, 2.85, first.yaw);
+            totals.fangCamera = [first, second].map((m) => [m.yaw, m.pitch, m.cover]);
+            ensure(
+              first.cover < 0.041 && second.cover < 0.159,
+              "blocked bite " + JSON.stringify(totals.fangCamera),
+            );
+          }
+        }
+        const walk = rig.userData.footsteps.state;
+        for (const [index, f] of walk.feet.entries()) {
+          if (f.strike > 0 && f.kind === "land") pads.add(f);
+          if (f.locked && !f.swing && f.clearance < 0.006) {
+            const ankle = rig.userData.paws[index].foot.getWorldPosition(vtx);
+            drift = Math.max(drift, Math.hypot(f.stampX - ankle.x, f.stampZ - ankle.z));
+            const dist = Math.hypot(f.stampX - p.x, f.stampZ - p.z);
+            feet = Math.max(feet, dist);
+          }
+        }
+        const state = enemy.userData.footsteps.state;
+        if (Math.abs(state.flinch) > 0.91) {
+          swing = Math.max(swing, state.feet[state.flinch > 0 ? 1 : 0].clearance);
+          steps.add(state.flinch > 0 ? 1 : -1);
+        }
+      }
+      const face = contacts[0]?.point;
+      const sample = {
+        count,
+        error,
+        contact,
+        feet,
+        drift,
+        landed: pads.size,
+        swing,
+        leg: contacts[0]?.impact.fang.leg,
+        region: face?.garment,
+        material: face?.material,
+      };
+      ensure(
+        contacts.length === 1 &&
+          face.facet &&
+          face.garment &&
+          count > 0 &&
+          count >= 4 * Math.floor(60 * contacts[0].impact.fang.phase * p.stats.span - 1e-7) &&
+          error < 1e-5 &&
+          contact < 0.008 &&
+          pads.size === 4 &&
+          feet < 0.88 &&
+          drift < 0.045,
+        "bonded bite " + JSON.stringify(sample),
+      );
+      ensure(swing > 0.102 && steps.has(sample.leg) && !e.dents, "wrong leg " + JSON.stringify(sample));
+      ensure(v.rewindBeasts?.length === 1 && v.rewindBeasts[0].kind.includes("齿"), "missing fang mark");
+      samples.push(sample);
+      close();
+    }
+    totals.canines = samples;
+  }
+  testBondedFangs();
+
   function testBondedFlight() {
     const { g, v, p, contacts, pose, close } = petExercise(2);
     ensure(g.command(), "could not start bonded quills");

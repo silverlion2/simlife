@@ -37,7 +37,11 @@ async function inspect({ page, enter, ready, check, errors }) {
   assert.equal(await rail.inputValue(), "0");
   await enter("$Space");
   await page.waitForFunction(() => Number(document.getElementById("reviewSeek").value) > 0);
-  await page.waitForFunction(() => document.getElementById("reviewAhead").disabled);
+  // The software renderer may take several wall-clock minutes to draw every
+  // frame in the 0.5x clip when multiple desktop tests share a machine.
+  await page.waitForFunction(() => document.getElementById("reviewAhead").disabled, null, {
+    timeout: 360000,
+  });
   await enter("still:lastHit", "$l", "$Tab");
   await ready();
   await page.setViewportSize({ width: 1024, height: 720 });
