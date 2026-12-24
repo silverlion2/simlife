@@ -33,6 +33,8 @@ async function bake() {
     for (const name of [
       "three",
       "pounce",
+      "traction",
+      "quake",
       "wild",
       "daylight",
       "art",
@@ -41,6 +43,7 @@ async function bake() {
       "paws",
       "smith",
       "plates",
+      "hydraulics",
       "creatures",
       "carapace",
     ]) {

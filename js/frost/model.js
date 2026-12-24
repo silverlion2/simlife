@@ -2171,7 +2171,9 @@ const Frost = (() => {
       const h = this.h;
       journal.mark(this);
       const previous = missiles.poses(this);
-      const prior = this.enemies.some((e) => e.creature === 1 && e.hunt && e.hunt.time <= dt)
+      const prior = this.enemies.some(
+        (e) => (e.creature === 1 || e.creature === 2) && e.hunt && e.hunt.time <= dt,
+      )
         ? (previous?.get(h) ?? wild.pounce.snap(this))
         : this.art.brace.raised && this.enemies.some((e) => e.wind && !e.wind.ranged)
           ? (previous?.get(h) ?? threat.priorPose(this))

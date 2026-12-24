@@ -28,6 +28,8 @@ const FrostTraction = (() => {
   const plates = [
     {
       name: "通用底",
+      material: "leather",
+      finish: "皮革",
       note: "平头铆钉，保持原本的步速和受力。",
       rows: [
         [0, 0, 0],
@@ -38,6 +40,8 @@ const FrostTraction = (() => {
     },
     {
       name: "冰牙钉",
+      material: "plate",
+      finish: "钢齿",
       note: "钢齿咬住冰雪，离开雪地后步子略慢。",
       rows: [
         [-3, -9, 4],
@@ -48,6 +52,8 @@ const FrostTraction = (() => {
     },
     {
       name: "绳纹底",
+      material: "cloth",
+      finish: "麻绳",
       note: "交编底纹在木板和浅水上抓地，硬地容易滑。",
       rows: [
         [1, 8, 0],
@@ -58,6 +64,8 @@ const FrostTraction = (() => {
     },
     {
       name: "重铁跟",
+      material: "plate",
+      finish: "铁掌",
       note: "铁掌抵住冲撞，站得更稳，疾步恢复略慢。",
       rows: [
         [-7, -36, 6],
@@ -68,6 +76,8 @@ const FrostTraction = (() => {
     },
     {
       name: "叶簧跟",
+      material: "plate",
+      finish: "簧钢",
       note: "弧形簧片加快步伐，挨打时会滑得更远。",
       rows: [
         [5, 21, -12],

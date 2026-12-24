@@ -118,16 +118,81 @@ FrostFX.hunt = (() => {
     cursor.position.set(x, 0.139, z);
     cursor.rotation.y = p.angle;
     v.timed(cursor, b, () => {
-      cursor.visible = e.hunt === p && e.hp > 0 && (id === 2 || !p.fired);
+      cursor.visible = e.hunt === p && e.hp > 0 && !p.fired;
       if (!cursor.visible) return;
       const q = W.charge(p);
       if (id === 2) {
-        const r = p.fired ? W.ring(p) : p.r - (p.r - p.inner) * q;
-        cursor.scale.set(r, p.fired ? 1 : 0.326, r);
-        cursor.material.opacity = p.fired ? 0.996 : 0.489;
+        const r = p.r - (p.r - p.inner) * q;
+        cursor.scale.set(r, 0.326, r);
+        cursor.material.opacity = 0.489;
       } else {
         cursor.scale.set(q, 1, q);
         cursor.material.opacity = 0.259 + q * 0.537;
+      }
+    });
+  }
+  // Keep the two rims a constant world-space distance apart. Scaling
+  // a unit ring would widen the damaging belt as it reached the player.
+  function wavefront(v, e, p) {
+    const wave = new Strokes();
+    const limit = FrostQuake.half;
+    const chars = [
+      [-limit, danger, 0],
+      [-0.167, danger, 0.392],
+      [-0.096, fire, 0.714],
+      [-0.037, cream, 0.963],
+      [0, cream, 1],
+      [0.029, fire, 0.9],
+      [0.121, danger, 0.441],
+      [limit, danger, 0],
+    ];
+    const offsets = [],
+      columns = v.quality === "fast" ? 64 : 96;
+    wave.band(columns, chars, (u, w, i) => {
+      const a = tau * u,
+        ridge = Math.cos(a * 13) * Math.cos(a * 9);
+      offsets.push({
+        s: Math.sin(a),
+        c: Math.cos(a),
+        w,
+        h: (0.187 + 0.063 * ridge) * Math.max(0, 1 - Math.abs(w + 0.052) / 0.133),
+      });
+      return [0, 0, 0];
+    });
+    const crest = wave.mesh();
+    crest.userData.crest = p;
+    const attr = crest.geometry.attributes.position;
+    attr.setUsage(Art.T.DynamicDrawUsage);
+    crest.frustumCulled = false;
+    crest.position.set(p.x, 0.057, p.z);
+    let at = 0;
+    const spray = (x, z, yaw, size, force) => v.feedback && v.treads?.pound?.(x, z, yaw, size, force);
+    spray(p.x, p.z, p.angle, 1.37, 1.269);
+    v.timed(crest, p.span + 0.146, () => {
+      crest.visible = e.hunt === p && e.hp > 0;
+      if (!crest.visible) return;
+      const r = W.ring(p);
+      const gain = 1 - 0.367 * W.progress(p);
+      let lift = gain;
+      for (let i = 0; i < offsets.length; i++) {
+        const { s, c, w, h } = offsets[i];
+        if (i % chars.length === 0) {
+          const ground = FrostTraction.paving(v.game, p.x + s * r, p.z + c * r);
+          lift = ground === "ash" ? 0.623 * gain : gain;
+        }
+        const d = Math.max(p.inner, Math.min(p.r, r + w));
+        attr.setXYZ(i, d * s, h * lift, d * c);
+      }
+      attr.needsUpdate = true;
+      while (at < 18 && r >= p.inner + ((p.r - p.inner) * (at + 0.125)) / 18) {
+        // Released grit trails the moving lip and lands under gravity.
+        const yaw = p.angle + at * 2.39996;
+        const d = p.inner + ((p.r - p.inner) * (at + 0.125)) / 18;
+        const x = p.x + d * Math.sin(yaw),
+          z = p.z + d * Math.cos(yaw);
+        if (!v.game.trail || v.game.combatFloor(x, z))
+          spray(x, z, yaw + pi, 0.676, FrostTraction.paving(v.game, x, z) === "ash" ? 0.849 : 0.523);
+        at++;
       }
     });
   }
@@ -150,7 +215,8 @@ FrostFX.hunt = (() => {
           s.ribbon(stroke, i === 0 ? cream : 0xedb453, 0.39);
         }
     } else if (p.id === 2) {
-      v.sparks(e, 0xff7a26, 28);
+      wavefront(v, e, p);
+      v.sparks(e, 0xff7a26, 19);
       for (let i = 0; i < 18; i++) {
         const a = (tau * i) / 18;
         s.ribbon(

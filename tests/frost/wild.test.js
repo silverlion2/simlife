@@ -385,3 +385,134 @@ test("a moving target can cross both tooth rays between samples and still take o
   assert(!W.pounce.trace(g, p, a, b, origin(a), origin(b), null, 0, 1));
   assert.equal(g.tally.taken, 0);
 });
+
+const Q = require("../../js/frost/quake");
+function shock({ d = 3.2, shoe = 0, x = 0, block = false, hz = 60, evade = false, ward = 0 } = {}) {
+  const s = F.initial(1);
+  s.wins = [1, 1, 1];
+  s.equip[3] = A.styled(s.equip[3], 0, 1);
+  s.equip[3].imprint.sole = shoe;
+  const events = [];
+  const g = new F.World(
+    s,
+    (k, p) => {
+      if ((k === "contact" && p.defender) || k === "deflect") events.push(p);
+    },
+    () => 0.831,
+  );
+  D.practice(g, 1, 4);
+  const e = g.enemies[0],
+    h = g.h;
+  Object.assign(e, { x, z: -d });
+  Object.assign(h, { x, z: 0, angle: Math.PI, ward });
+  g.intro = 0;
+  W.begin(g, e);
+  if (block) D.guard(g, { x: h.x, z: -5 }, "Shift");
+  const hp = h.hp;
+  let i = 0,
+    v = 0;
+  while (i < hz * 2.12) {
+    if (evade && e.hunt?.fired && !e.hunt.spent) {
+      h.inv = 1;
+      g.evading = 0.758;
+    }
+    g.step(1 / hz);
+    v = Math.max(v, h.knockZ || 0);
+    i++;
+  }
+  const p = g.practice.waves.last,
+    q = p.wave;
+
+  return { g, h, e, events, p, q, v, damage: hp - h.hp };
+}
+
+test("moving furnace band sees both crossings, tangency and parallel travel, with clipped edges", () => {
+  const at = (x, z, dx, dz, a = 2, b = 3) => Q.entry(x, z, dx, dz, 1.08, 4.96, a, b);
+  const near = (v, expected) => assert.ok(Math.abs(v - expected) < 1e-7, v + " vs " + expected);
+  near(at(-4, 0, 8, 0), (2 - Q.half) / 9);
+  near(at(2 + Q.half, -3, 0, 6, 2, 2), 0.5);
+  assert.equal(at(2 + Q.half + 0.0001, -3, 0, 6, 2, 2), Infinity);
+  assert.equal(at(2.5, 0, 1, 0), Infinity);
+  near(at(1.5, 0, -1, 0, 1.08, 2.08), (0.42 - Q.half) / 2);
+  near(at(0.94, 0, 0.3, 0, 1.08, 1.15), 0.14 / 0.3);
+  near(at(5.14, 0, -0.32, 0, 4.89, 4.96), 0.18 / 0.32);
+  const p = { x: 5, z: -3, inner: 1.08, r: 4.96 };
+  const earlier = { x: -1, z: -3 },
+    later = { x: 11, z: -3 };
+  const first = Q.crossing(p, earlier, later, 0, 0.2, 0, 0.1);
+  assert.equal(first, null);
+  const q = Q.crossing(p, earlier, later, 0.25, 0.75, 0.25, 0.75);
+  near(q.radius, q.front + Q.half);
+  near(q.angle, -Math.PI / 2);
+  near(q.x, p.x - q.radius);
+  near(q.front, p.inner + q.at * (p.r - p.inner));
+});
+test("a boot takes one radial impulse at the front edge, independently of frame rate", () => {
+  for (const hz of [12, 20, 30, 60, 120, 144]) {
+    const { g, h, e, events, p, q, damage } = shock({ hz });
+    assert.equal(e.quake, undefined);
+    assert.equal(g.practice.waves.total, 1);
+    assert.equal(g.practice.waves.clear, 0);
+    assert.equal(events.length, 1);
+    const hit = events[0];
+    assert.equal(hit.wave, q);
+    assert.equal(hit.point.y, 0.042);
+    assert.equal(hit.material, "leather");
+    assert.equal(hit.point.push, 0);
+    assert.ok(hit.point.vertical > 1.52);
+    assert.equal(p.loss, damage);
+    assert.equal(damage, 21);
+    assert.equal(p.radius, 3.2);
+    assert.ok(Math.abs(q.front + Q.half - p.radius) < 1e-7);
+    assert.equal(q.material, "stone");
+    assert.ok(Math.abs(h.z - 0.256) < 0.001);
+    assert.ok(Math.abs(q.drift.distance - h.z) < 1e-8);
+    assert.equal(q.drift.speed, 0);
+  }
+});
+test("ash catches the blow and different soles brake it without granting extra armour", () => {
+  const stone = shock({ block: true }),
+    ash = shock({ x: 7.15 });
+  const spring = shock({ shoe: 4 }),
+    iron = shock({ shoe: 3 });
+  assert.equal(stone.p.result, "震波命中");
+  assert.equal(ash.q.material, "ash");
+  for (const [shoe, expected] of ["leather", "plate", "cloth", "plate", "plate"].entries()) {
+    const {
+      events: [strike],
+    } = shock({ shoe });
+    assert.equal(strike.point.material, expected);
+    assert.equal(strike.material, expected);
+  }
+  for (const result of [stone, ash, spring, iron]) assert.equal(result.damage, 21);
+  assert.ok(Math.abs(ash.v / stone.v - 0.657) < 1e-7);
+  assert.equal(spring.v, stone.v);
+  assert.equal(iron.v, stone.v);
+  assert.ok(ash.h.z < 0.17 && iron.h.z < 0.17 && spring.h.z > 0.3);
+  assert.equal(iron.q.sole, 3);
+  assert.equal(spring.q.sole, 4);
+  assert.ok(shock({ d: 1.08 }).v > stone.v && shock({ d: 4.96 }).v < stone.v);
+});
+test("refuge, withdrawal and invulnerable step count as escapes, ward absorbs without a shove", () => {
+  for (const [options, outcome, clear] of [
+    [{ d: 0.78 }, "进入内圈", 1],
+    [{ d: 6.2 }, "退到圈外", 1],
+    [{ evade: true }, "疾步穿过", 1],
+    [{ ward: 40 }, "护盾吸收", 0],
+  ]) {
+    const { g, h, v, p, damage, q } = shock(options);
+    assert.equal(damage, 0);
+    assert.equal(p.result, outcome);
+    assert.equal(q?.drift, undefined);
+    assert.equal(h.z, 0);
+    assert.equal(v, 0);
+    assert.equal(g.practice.waves.total, 1);
+    assert.equal(g.practice.waves.clear, clear);
+  }
+  const down = Q.ram(1, 0),
+    raised = Q.ram(0.845, 0);
+  assert.ok(raised.gap > 0.53 && down.gap < 0.005);
+  assert.equal(down.compression, 1);
+  assert.equal(Q.ram(1, 0.047).gap, down.gap);
+  assert.deepEqual(Q.ram(1, 1), Q.ram(0, 0));
+});

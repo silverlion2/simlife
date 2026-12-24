@@ -345,6 +345,10 @@ FrostFX.treads = (() => {
         dot.y = 0.051;
       }
     }
+    function pound(x, z, heading, size, force) {
+      const material = FrostFootwork.paving(view.game, x, z);
+      if (material) emit({ x, z, heading, size, force, material, land: size > 1, id: ++serial });
+    }
     function strike(p) {
       const material = p.ground,
         id = ++serial;
@@ -792,7 +796,7 @@ FrostFX.treads = (() => {
       mesh.visible = true;
       position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
     }
-    return { contact, strike, filing, update, mesh };
+    return { contact, strike, filing, update, mesh, pound };
   }
   return { create, sample };
 })();

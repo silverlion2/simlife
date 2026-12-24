@@ -508,3 +508,9 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - `node --test tests/frost/wild.test.js` checks full-speed crossings, guards, lateral leaks, jaw height, late retreats, the edge of the telegraph, interrupts and corner clipping. Repeat fixed contacts at 12, 20, 30, 60, 120 and 144 updates per second.
 - `npm run test:frost:rigs` compares four moving teeth to the rendered joints and the surface markers on 25 live impacts. Verify the first 9 ms maintain contact with a moving facet and the jaws have released by 97 ms. Read the lowest vertices of all four pads through six landings. Require four prints, a stable stance and one event per landing even after duplicate poses.
 - `npm run test:frost:pounce` enters the first beast drill from town. Hold Shift, inspect shield loss and F3, reset with Z, take a wound and inspect the actual garment at 1024 × 720. Return to town and compare equipment, kills, story progress and party.
+
+### Furnace ring
+
+- `node --test tests/frost/wild.test.js` covers grazing and parallel motion, a double crossing between samples, an impact clipped by windup, both fixed limits, a dash, a ward and a raised shield. At 3.2 m on stone compare contact and displacement over 12 to 144 updates per second. Change boots or stand on ash and verify the loss of health stays the same.
+- `npm run test:frost:rigs` tracks the six toes, knee cylinders, press, recovery order and band geometry at 120 Hz. Check ground clearance at first release and the selected boot in real geometry.
+- `npm run test:frost:quake` opens the second beast drill, switches speed, checks the five receipt rows, inspects a sole hit in F3, resets with Z and compares progression after returning home.

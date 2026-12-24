@@ -1352,6 +1352,7 @@ Art.creature = (() => {
     }
     const head = mount(frame, visor, 0, 0.089, 0.514);
     Art.plates.spider(actor, chamber, head);
+    const press = (actor.userData.press = Art.hydraulics.install(actor, frame));
     actor.userData.tack = chamber;
     const legs = [];
     for (const d of sides)
@@ -1476,34 +1477,38 @@ Art.creature = (() => {
           ],
           6,
         );
+        Art.hydraulics.toe(pincer, d);
         const a = mount(hip, humerus),
           b = mount(a, shin, d * femur),
           foot = mount(b, pincer, d * tibia);
         legs.push({ d, n, femur, tibia, hip, a, b, foot, ram, rod });
       }
+    press.legs = legs;
     return ({ unit, t, progress, pre, burst, wave, m, buckle, run, fall, side }) => {
       const gait = unit.walk || 0,
-        drop = progress > 0 ? (1 - progress) ** 2 * 0.379 : 0;
+        hunt = !fall && unit.hunt?.id === 2 ? unit.hunt : null;
+      const data = FrostQuake.ram(hunt ? FrostWild.charge(hunt) : 0, hunt?.active || 0);
+      pre = data.charge;
       const y =
         0.833 +
         0.023 * Math.cos(4 * t) +
         0.046 * Math.sin(2 * gait) * run +
-        0.161 * pre -
-        drop -
+        data.body -
         0.284 * buckle -
         0.592 * fall;
       const pitch = 0.146 * m.along + 0.043 * run * Math.sin(gait) + 0.22 * buckle;
       frame.position.y = y;
+      press.pose(data, y, fall);
       frame.rotation.set(pitch, 0.19 * m.twist, -0.239 * m.side + side * 0.544 * fall);
       chamber.position.y = 0.294 + 0.053 * Math.sin(5.8 * t) + pre * 0.165 + 0.133 * burst;
       chamber.rotation.z = 0.062 * Math.sin(t * 3) + pre * Math.sin(t * 34.7) * 0.043;
-      rotor.rotation.y = 1.67 * t + pre * 2.69 + progress * 3.644;
+      rotor.rotation.y = 1.67 * t + pre * 2.69 + tau * progress;
       const pressure = clamp(
         (0.196 + 0.063 * Math.sin(t * 4.61) + pre * 0.871) * (1 - fall) - burst * 0.131 - 0.19 * buckle,
       );
       const crush = clamp(0.831 * Math.abs(m.k) + 0.76 * buckle + fall);
-      arm.rotation.z = 2.28 - 4.56 * pressure;
-      valves.position.y = -0.147 + 0.215 * pressure - 0.073 * burst;
+      arm.rotation.z = 2.28 - 4.56 * pressure + data.ring * 0.549;
+      valves.position.y = -0.147 + 0.215 * pressure - 0.073 * burst + 0.192 * data.vent;
       for (const [angle, j] of shutters) j.rotation.z = -angle - 0.26 + 0.913 * pressure - 0.463 * crush;
       lens.scale.x = 0.951 - 0.536 * pre + 0.327 * burst;
       lens.scale.y = Math.max(0.123, 0.98 - 0.868 * crush);
@@ -1529,21 +1534,17 @@ Art.creature = (() => {
       for (const l of legs) {
         const { d, n, hip, a, b, foot, femur, tibia } = l;
         const phase = gait + (d > 0 ? 0 : pi) + pi * n;
-        const lift = run * 0.311 * Math.max(0, Math.sin(phase));
+        const up = run * 0.311 * Math.max(0, Math.sin(phase));
         const aSide = wave?.arms[d < 0 ? 0 : 1];
         const compress = aSide ? Math.abs(n > 0 ? aSide.pitch : n < 0 ? aSide.wrist : aSide.flex) * 0.24 : 0;
         const h = y - compress - 0.069 * n - pitch * n * 0.44 + d * side * fall * 0.131;
         hip.position.set((n ? 0.311 : 0.389) * d, h, n * 0.459);
-        hip.rotation.y = -d * (n * 0.734 + 0.271 * run * Math.cos(phase));
-        const radius =
-          0.912 +
-          Math.abs(n) * 0.033 +
-          0.115 * run * Math.sin(phase) -
-          0.093 * pre +
-          0.229 * buckle +
-          0.256 * burst +
-          0.251 * fall;
-        const vertical = 0.126 + lift - h;
+        const angle = -d * (n * 0.734 + 0.271 * run * Math.cos(phase));
+        const span =
+          0.912 + Math.abs(n) * 0.033 + 0.115 * run * Math.sin(phase) + 0.229 * buckle + 0.251 * fall;
+        const { tilt, lift, radius } = Art.hydraulics.plant(l, hunt, up, angle, span);
+        hip.rotation.y = tilt;
+        const vertical = 0.16 + lift - h;
         const distance = clamp(Math.hypot(radius, vertical), tibia - femur + 0.001, tibia + femur - 0.001);
         const rise = Math.acos(
           clamp((femur * femur + distance * distance - tibia * tibia) / (2 * femur * distance), -1, 1),

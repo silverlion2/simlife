@@ -156,3 +156,7 @@ Keep the guard control in the existing steel strip. A thin bar below the label s
 ### Beast practice
 
 Keep a stationary amber-red lane during the crouch. Its end follows the projected bite and its width includes the rider. Remove rush streaks at contact so the shield edge, teeth, paws and head recoil remain readable in F3. Place the speed switch and cue in the existing practice strip. Use a short result, point of contact, distance in metres and paired health and arm costs. Preserve these lines in a small PC window.
+
+### Furnace drill
+
+The lower rim of the press is bright enough to follow through its legs. Show the fixed refuge while the chassis rises. Send the white ridge outwards when the shoe reaches the floor. Keep its two edges inside the active band and use sparse grit to show direction. In practice, keep the last result, radius, ground, tread, travel and health loss together. The step prompt appears just before the front reaches the player's feet.

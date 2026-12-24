@@ -639,6 +639,10 @@ const FrostFencing = (() => {
   // lesson uses this clock, never the route workers or live encounters.
   function tempo(g) {
     if (g.practice?.relay) return relay.tempo(g);
+    if (g.practice?.mode === 4 && g.zone === 1 && g.practice.slow) {
+      const p = g.enemies[0]?.hunt;
+      if (p) return p.fired ? 0.293 : p.time < 0.24 ? 0.268 : 0.752;
+    }
     if (g.practice?.mode === 4 && g.zone === 0 && g.practice.slow) {
       const e = g.enemies[0];
       if (e?.landingBite) return 0.27;
@@ -722,7 +726,7 @@ const FrostFencing = (() => {
     const lock = carry && g.lock === g.enemies[0],
       sight = carry && g.sight === g.enemies[0];
     const keepSlow =
-      (mode === 3 || (mode === 4 && zone === 0)) && restart && g.practice?.mode === mode && !!g.practice.slow;
+      (mode === 3 || (mode === 4 && zone <= 1)) && restart && g.practice?.mode === mode && !!g.practice.slow;
     g.home();
     g.zone = zone;
     g.practice = { mode, started: -1, downs: 0, resets: 0, slow: mode === 6 || mode === 8 || keepSlow };

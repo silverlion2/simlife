@@ -295,6 +295,7 @@ const FrostRewind = (() => {
     }
   }
   function guardLabel(view, hit) {
+    if (hit.wave) return "足底震波 · " + FrostTraction.label(hit.wave.material);
     if (hit.incoming?.bite) return hit.throughGuard ? "扑咬漏防" : "扑咬";
     if (hit.throughGuard) {
       const g = view.game,

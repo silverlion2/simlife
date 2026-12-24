@@ -32,6 +32,7 @@ async function play() {
     shield ||
     hold ||
     relay ||
+    process.argv.includes("--quake") ||
     process.argv.includes("--pounce") ||
     process.argv.includes("--lining") ||
     duel ||
@@ -50,6 +51,7 @@ async function play() {
   if (relics) require("./relics").prepare(g);
   if (arms) require("./handset").prepare(g);
   if (pressure) assert(A.refit(g, 0, 5, 1));
+  if (process.argv.includes("--quake")) s.wins = [1, 0, 0];
   const original = JSON.parse(JSON.stringify(s));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const server = http.createServer((req, res) => {
@@ -212,6 +214,8 @@ async function play() {
       });
     if (relics) return await require("./relics").journey({ page, ready, enter, save, check, loc, original });
     if (journal) return await require("./battles").review({ page, ready, enter, press, check, save, errors });
+    if (process.argv.includes("--quake"))
+      return await require("./quake").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--pounce"))
       return await require("./pounce").lesson({ page, ready, enter, save, capture, errors });
     if (process.argv.includes("--lining"))

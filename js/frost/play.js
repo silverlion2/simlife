@@ -2417,7 +2417,7 @@
       case "duelTempo":
         if (
           game.practice?.relay ||
-          (game.practice?.mode === 4 && game.zone === 0) ||
+          (game.practice?.mode === 4 && game.zone <= 1) ||
           [3, 6, 8].includes(game.practice?.mode)
         )
           game.practice.slow = !game.practice.slow;

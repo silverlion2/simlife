@@ -218,6 +218,7 @@ const FrostImpact = (() => {
         ((source === "missile" && origin.board === null) ||
           (source === "claw" && origin.striking?.board === null)),
       incoming: defender && source === "claw" ? origin.striking : null,
+      wave: defender && source === "spell" ? origin.quake : null,
       material: armour(g, e),
       temper,
     };

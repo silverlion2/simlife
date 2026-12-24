@@ -448,23 +448,44 @@ FrostFX.surface = (() => {
     if (p.source === "direct" || (p.force < 0.438 && !p.lethal && !paired && !pole)) return q;
     const joint = p.gap ? null : Art.plates.position(view, p);
     const aim = joint ? { ...q, x: joint.x, y: joint.y, z: joint.z } : q;
-    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard);
-    const spot = dressed
-      ? worn(actor, aim, true)
-      : find(
-          actor,
-          approach(view.game, p, aim),
-          null,
-          true,
-          // The pin can already have failed in simulation. The armour is
-          // still attached on this frame, so hit its visible face first.
-          (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
-            pole ||
-            paired ||
-            (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
-        );
+    const dressed = p.defender && actor.userData.worn && (p.incoming || p.throughGuard || p.wave);
+    // Searching upwards from the floor excludes the overlapping cloak,
+    // greaves and shield. Use the closest physical sole, even mid-step.
+    const boot =
+      p.wave &&
+      dressed &&
+      find(
+        actor,
+        { ...aim, exact: true, y: -0.029, pad: 1.24 },
+        actor.userData.worn.filter((part) => part.garment === 3),
+        true,
+      );
+    const spot =
+      boot ||
+      (dressed
+        ? worn(actor, aim, true)
+        : find(
+            actor,
+            approach(view.game, p, aim),
+            null,
+            true,
+            // The pin can already have failed in simulation. The armour is
+            // still attached on this frame, so hit its visible face first.
+            (p.source === "blade" && q.arm >= 0 && q.arm <= 2) ||
+              pole ||
+              paired ||
+              (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
+          ));
     if (!spot) return aim;
     const face = dressed ? dressing(actor, spot, q) : q;
+    // A boot's upper and tread share a joint. On a pressure wave the
+    // tread, rather than a decorative seam or spur, transmits the blow.
+    if (boot) {
+      const sole = FrostTraction.plates[p.wave.sole];
+      face.material = sole.material;
+      face.elastic = FrostPhysics.surfaces[sole.material][0];
+      face.coating = sole.name + " · " + sole.finish;
+    }
     const relay = view.game.practice?.relay;
     if (face.garment && relay?.pending) {
       let labels = visitors.get(relay);

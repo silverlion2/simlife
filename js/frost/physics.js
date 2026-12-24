@@ -111,12 +111,13 @@ const FrostPhysics = (() => {
   const freeTarget = (g, e) => g.practice?.mode === 0 && g.practice.dummy > 0 && g.enemies[0] === e;
   const fixed = (g, e) =>
     e.anchor || e.kind === 2 || e.deep >= 2 || e.shield || (g.practice?.mode < 2 && !freeTarget(g, e));
-  function startThrow(g, e, speed) {
-    const player = g.practice?.mode === 2 && e === g.h;
+  function startThrow(g, e, speed, wave = false) {
+    const player = (g.practice?.mode === 2 || (wave && g.practice?.mode === 4 && g.zone === 1)) && e === g.h;
     if (!player && !freeTarget(g, e)) return;
     const kick = { x: e.x, z: e.z, initial: speed, distance: 0, speed, angle: 0, at: g.time, player };
     g.practice.displacement = kick;
     g.emit("targetDrift", kick);
+    return kick;
   }
   function measureThrow(g) {
     const reading = g.practice?.displacement;
@@ -143,7 +144,7 @@ const FrostPhysics = (() => {
     if (!exposed) return outer;
     if (e.hollow != null) return core[e.hollow];
     if (e.deep != null || e.carapace || g.zone === 3) return "scale";
-    if (e.creature) return e.creature === 2 ? "bone" : "hide";
+    if (e.creature) return e.creature === 2 ? "bronze" : "hide";
     return e.kind === 1 ? "cloth" : e.kind === 2 ? "leather" : "hide";
   }
   // Normal restitution, acoustic tail, tangential friction. Metal on
@@ -189,13 +190,15 @@ const FrostPhysics = (() => {
     const pommel = arm === 5 && p.pommel === true;
     const thrust = (arm === 5 && (p.combo === 0 || p.source === "art")) || arm === 3 || arm === 4;
     const drop = !thrust && swing && arm !== 6 && (p.combo === 2 || (p.source === "art" && arm === 2));
-    const material = p.shieldFace
-      ? p.material
-      : p.part != null && !p.gap
-        ? u.hollow != null
-          ? materials[u.hollow]
-          : p.material
-        : backing(g, u, p.material, p.side);
+    const material = p.wave
+      ? traction.plates[p.wave.sole].material
+      : p.shieldFace
+        ? p.material
+        : p.part != null && !p.gap
+          ? u.hollow != null
+            ? materials[u.hollow]
+            : p.material
+          : backing(g, u, p.material, p.side);
     const elastic = surfaces[material][0];
     const across = swing && !drop && !thrust;
     const incidence = across ? 0.71 : drop ? 0.171 : thrust ? 0.038 : 0.149;
@@ -322,6 +325,25 @@ const FrostPhysics = (() => {
       if (strike.padding) {
         q.speed *= 1 - strike.padding.travel;
         q.vertical *= 1 - strike.padding.travel;
+      }
+    }
+    const wave = p.wave;
+    if (wave) {
+      // Transmit the blow from below through a supporting ankle.
+      // Ground type sets the impulse and boot tread sets sliding drag.
+      q.x = wave.x - 0.117 * sin(wave.angle);
+      q.z = wave.z - 0.117 * cos(wave.angle);
+      q.y = 0.042;
+      q.down = -0.936;
+      q.normal = q.edge = q.push = wave.angle;
+      q.vertical = 1.525 * wave.load;
+      q.speed *= wave.load;
+      q.drop = q.thrust = q.across = false;
+      if (!muted && !p.lethal && !(e.dash > 0)) {
+        const drive = (2.85 + 0.024 * min(32, p.n)) * wave.load;
+        e.knockX = (e.knockX || 0) + sin(q.push) * drive;
+        e.knockZ = (e.knockZ || 0) + cos(q.push) * drive;
+        wave.drift = startThrow(g, e, drive, true);
       }
     }
     p.point = q;

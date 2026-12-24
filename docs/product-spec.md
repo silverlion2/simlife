@@ -550,3 +550,7 @@ Players can pay for a mount on each cuirass at the harbour smith. Interchangeabl
 ### Intercept a hunting wolf
 
 The wolf commits to one lane. A close wolf recoils into a crouch before leaping. The player can leave the lane, dodge through the danger or bring a shield across the first tooth to arrive. A low attack can slip beneath a raised guard. Speed and contact at the shield rim affect the recoil and arm reserve. Sitting still behind a shield and a timed parry have different costs. Teach this in the first beast drill with a speed toggle, an outcome and a replay marker. Keep regular dungeon encounters at full speed.
+
+### Cross the furnace ring
+
+The copper spider anchors six feet and drives its belly ram into the ground. Its shock sweeps once across the floor from 1.08 to 4.96 metres. The central refuge and far side are safe. The player may also time a dash through the front. A raised shield cannot stop it. An absorbing ward can prevent a shove without earning an escape. The practice panel compares displacement on different surfaces and treads. F3 identifies the boot that took the shock.

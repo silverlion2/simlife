@@ -2,6 +2,7 @@
 // A creature's telegraph is also its attack specification. It locks when the
 // animal plants its feet. A freeze or a guard break cancels the whole sequence.
 const FrostWild = (() => {
+  const quake = typeof module !== "undefined" ? require("./quake") : FrostQuake;
   const pounce = typeof module !== "undefined" ? require("./pounce") : FrostPounce;
   const beasts = [
     {
@@ -155,14 +156,7 @@ const FrostWild = (() => {
     if (p.id === 1) {
       p.leap = true;
       if (pounce.advance(g, e, p, active, dt, whole, prior, beasts[0].cool)) return;
-    } else if (p.id === 2 && !p.spent) {
-      const h = dist(g.h, p),
-        previous = p.inner + ((p.r - p.inner) * active) / p.span;
-      if (h >= p.inner && h <= p.r && h >= previous - 0.236 && h <= ring(p) + 0.236) {
-        p.spent = true;
-        g.hurt(16, e, "spell");
-      }
-    }
+    } else if (p.id === 2) quake.advance(g, e, p, active, dt, whole, prior);
     if (e.hp <= 0 || e.stun > 0) {
       interrupt(g, e);
       return;

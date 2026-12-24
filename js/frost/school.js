@@ -372,6 +372,53 @@ const FrostSchool = (() => {
       ["损血 / 耗力", !last ? "—" : last.loss + " / " + Math.ceil(last.paid)],
     );
   }
+  function waveLesson(g, el, key) {
+    const p = g.enemies[0]?.hunt,
+      last = g.practice.waves?.last;
+    let beat = "watch",
+      text = "留意腹部冲锤",
+      ratio = 0;
+    if (p) {
+      const d = Frost.distance(p, g.h);
+      ratio = p.fired ? FrostWild.progress(p) : FrostWild.charge(p);
+      if (p.spent) {
+        beat = "return";
+        text = last?.result || "恢复站位";
+      } else if (d < p.inner) text = "内圈安全";
+      else if (d > p.r) text = "外圈安全";
+      else if (p.fired && d < FrostWild.ring(p) - FrostQuake.half) text = "已过浪峰";
+      else if (p.fired || p.time < 0.16) {
+        const left = ((d - p.inner - FrostQuake.half) / (p.r - p.inner)) * p.span - p.active;
+        beat = left < 0.214 ? "bind" : "watch";
+        text = left < 0.214 ? key + " 向内疾步" : "等震波靠近";
+      } else text = d < (p.r + p.inner) / 2 ? "贴近内圈" : "退到外圈";
+    } else if (last) {
+      beat = "return";
+      text = last.result + (last.loss ? " · F3 回看" : "");
+      ratio = 1;
+    }
+    el.dataset.beat = beat;
+    el.querySelector("span").textContent = text;
+    el.querySelector("i").style.transform = "scaleX(" + ratio + ")";
+    speed(g, el);
+  }
+  function waveScore(g, drill, pairs) {
+    const results = g.practice.waves;
+    const last = results?.last;
+    const floor = last?.wave?.material || FrostTraction.paving(g, g.h.x, g.h.z);
+    const sole = last?.wave?.sole ?? FrostTraction.worn(g);
+    const slip = last?.wave?.drift;
+    drill.querySelector("b").textContent = "避开 " + (results?.clear || 0) + " / " + (results?.total || 0);
+    pairs.splice(
+      1,
+      5,
+      ["上一击", last?.result || "待命"],
+      ["震心距离", last ? last.radius.toFixed(2) + " 米" : "—"],
+      ["地面", FrostTraction.label(floor)],
+      ["靴底", FrostTraction.plates[sole].name],
+      ["震退 / 损血", !last ? "—" : Math.round((slip?.distance || 0) * 100) + " 厘米 / " + last.loss],
+    );
+  }
   function relayLesson(g, el, key) {
     const r = g.practice.relay;
     const e = FrostRelay.active(g);
@@ -562,9 +609,11 @@ const FrostSchool = (() => {
     const lane = g.practice?.mode === 8;
     const relay = g.practice?.relay;
     const wolf = g.practice?.mode === 4 && g.zone === 0;
-    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf;
+    const wave = g.practice?.mode === 4 && g.zone === 1;
+    tutor.hidden = !lesson && !shield && !lane && !giant && !relay && !wolf && !wave;
     if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
     if (wolf) wolfLesson(g, tutor, guardKey);
+    if (wave) waveLesson(g, tutor, dashKey);
     if (relay) relayLesson(g, tutor, guardKey);
     if (giant) giantLesson(g, tutor, key, guardKey);
     if (lane) casterLesson(g, tutor, guardKey, dashKey);
@@ -746,6 +795,7 @@ const FrostSchool = (() => {
     if (g.tally.cushioned) pairs.push(["护衬缓冲", g.tally.cushioned]);
     if (FrostRelics.current(g.s)) pairs.push(["遗器 / 追加伤害", g.relic.uses + " / " + g.relic.damage]);
     if (wolf) wolfScore(g, drill, pairs);
+    if (wave) waveScore(g, drill, pairs);
     if (relay) relayScore(g, drill, pairs, left, limit);
     const dl = drill.querySelector("dl");
     // Two drills may share a yard and row count, and a first successful

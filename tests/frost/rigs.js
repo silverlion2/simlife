@@ -5927,6 +5927,173 @@ async function render() {
   }
   testPawPlants();
 
+  function testForgingPress() {
+    const s = Frost.initial(41);
+    s.wins = [1, 1, 1];
+    const actor = Art.creature(2);
+    const hero = Art.warrior(-1, -1, s.equip, false);
+    scene.add(actor, hero);
+    const v = {
+      scene,
+      game: null,
+      hero,
+      camera: new T.PerspectiveCamera(43, 1.74, 0.05, 99),
+      units: new Map(),
+      fx: [],
+      t: 1,
+      quality: "fine",
+      feedback: 1,
+      sparks: () => {},
+    };
+    v.timed = (o, life, tick) => {
+      v.fx.push({ o, tick, start: v.t, life });
+      scene.add(o);
+    };
+    let point, received;
+    const g = new Frost.World(
+      s,
+      (key, o) => {
+        if (key === "contact" && o.defender) {
+          received = o;
+          point = FrostFX.surface.resolve(v, o);
+        }
+        if (key === "prowl" || key === "pounce") FrostFX.hunt.event(v, key, o);
+      },
+      () => 0.831,
+    );
+    FrostFencing.practice(g, 1, 4);
+    v.game = g;
+    v.treads = FrostFX.treads.create(v);
+    const e = g.enemies[0],
+      h = g.h;
+    v.units.set(e, actor);
+    Object.assign(h, { x: 0, z: 0, angle: Math.PI });
+    Object.assign(e, { x: 0, z: -3.2, cool: 9, stun: 0, angle: 0 });
+    g.intro = 0;
+    const data = actor.userData,
+      press = data.press,
+      pads = press.legs.map((l) => data.hitSurface.parts.filter((p) => p.joint === l.foot));
+    const shoe = data.hitSurface.parts.filter((p) => p.joint === press.punch);
+    const stance = [];
+    let anchor = 0,
+      shoeTop = 0,
+      lowest = Infinity,
+      clearance = Infinity,
+      raised = 0,
+      maximum = 0,
+      returns = [0, 0],
+      worst = 0,
+      piston = 0,
+      count = 0,
+      crestCount = 0;
+    let last = 0,
+      onset = 0,
+      shock = null;
+    FrostWild.begin(g, e);
+    const p = e.hunt;
+    for (let i = 0; i <= 244; i++) {
+      v.t = 1 + i / 120;
+      if (i) g.step(1 / 120);
+      hero.userData.pose(FrostFencing.pose(g), v.t, g);
+      data.pose(e, v.t, g);
+      actor.updateMatrixWorld(true);
+      const bottom = Art.motion.support(shoe);
+      const frame = press.frame.position.y;
+      if (i) maximum = Math.max(maximum, Math.abs(frame - last));
+      last = frame;
+      shoeTop = Math.max(shoeTop, bottom);
+      clearance = Math.min(clearance, bottom);
+      if (p.fired && !onset) {
+        onset = i;
+        shock = bottom;
+      }
+      const fixed = e.hunt && FrostWild.charge(p) > 0.45 && FrostWild.progress(p) < 0.751;
+      for (const [j, l] of press.legs.entries()) {
+        const z = (l.n < 0 ? -1 : 1) * 0.203;
+        const tip = l.rod.localToWorld(new T.Vector3(0, 1, 0));
+        const joint = l.b.localToWorld(new T.Vector3(l.d * 0.492, 0.016, z));
+        piston = Math.max(piston, tip.distanceTo(joint));
+        const foot = l.foot.getWorldPosition(new T.Vector3());
+        const min = Art.motion.support(pads[j]);
+        lowest = Math.min(lowest, min);
+        raised = Math.max(raised, min);
+        if (e.hunt && p.fired && FrostWild.progress(p) > 0.752 && min > 0.014) {
+          const group = (l.n === 0) === l.d < 0 ? 0 : 1;
+          returns[group]++;
+          ensure(group === (FrostWild.progress(p) < 0.876 ? 0 : 1), "both tripods lift during release");
+        }
+        if (fixed) {
+          stance[j] ??= foot;
+          anchor = Math.max(anchor, foot.distanceTo(stance[j]));
+          count++;
+        }
+      }
+      for (const piece of v.fx) piece.tick(Math.min(1, (v.t - piece.start) / piece.life));
+      v.treads.update();
+      const crest = v.fx.find((f) => f.o.userData.crest === p)?.o;
+      if (crest?.visible) {
+        const a = crest.geometry.attributes.position;
+        let min = Infinity,
+          max = -Infinity;
+        for (let j = 0; j < a.count; j++) {
+          const d = Math.hypot(a.getX(j), a.getZ(j));
+          min = Math.min(min, d);
+          max = Math.max(max, d);
+        }
+        const edge = FrostWild.ring(p);
+        worst = Math.max(
+          worst,
+          Math.abs(Math.max(p.inner, edge - FrostQuake.half) - min),
+          Math.abs(Math.min(p.r, edge + FrostQuake.half) - max),
+        );
+        crestCount++;
+      }
+    }
+    ensure(
+      shock !== null && shock >= 0 && shock < 0.006 && clearance > 0 && shoeTop > 0.51,
+      "press did not land with the wave",
+    );
+    ensure(
+      raised > 0.119 && lowest >= 0 && maximum < 0.031 && returns.every((n) => n > 10),
+      "press failed to brace and step out",
+    );
+    ensure(count >= 768 && anchor < 1e-5 && piston < 1e-5, "toe slid or the piston lost its socket");
+    ensure(point?.material === "leather" && point.coating === "通用底 · 皮革", "mislabeled sole");
+    ensure(crestCount === 68 && worst < 1e-5, "shock crest outside collision band");
+    ensure(
+      point?.garment === "尖头靴" && point.y < 0.08 && received.n === 21 && Math.abs(h.z - 0.256) < 0.002,
+      "expected contact and kick at the sole",
+    );
+    totals.press = {
+      returns,
+      onset,
+      shock,
+      anchor,
+      piston,
+      count,
+      shoeTop,
+      lowest,
+      clearance,
+      raised,
+      maximum,
+      worst,
+      crestCount,
+      contact: point?.garment,
+      height: point?.y,
+      loss: received?.n,
+      dist: h.z,
+    };
+    for (const f of v.fx) {
+      scene.remove(f.o);
+      Art.release(f.o);
+    }
+    scene.remove(actor, hero, v.treads.mesh);
+    Art.release(actor);
+    Art.release(hero);
+    Art.release(v.treads.mesh);
+  }
+  testForgingPress();
+
   function testPadding() {
     let fits = 0,
       checks = 0,
