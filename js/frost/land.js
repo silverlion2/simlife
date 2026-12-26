@@ -80,6 +80,12 @@ Object.assign(
             float dust=clamp(.11+.99*drift-.22*moss.r,0.,.93);
             base=mix(base,snow*vec3(.87,.96,1.),dust*oldHarborGrass.a);
           }
+          // The herbs take root in the two joints alongside the curb.
+          // Keep their contact shade out of the central lane.
+          float bank=abs(abs(grid.x)-3.262)+.116*chip;
+          float planted=smoothstep(3.71,4.89,abs(grid.y))*(1.-smoothstep(15.3,17.1,abs(grid.y)));
+          float contact=planted*(1.-smoothstep(.076,.536,bank))*(.612+.358*noise);
+          base*=1.-.379*contact;
           base*=1.-.53*(1.-smoothstep(2.66,3.97,dist));
         #elif BIOME == 1
           vec3 old=texture2D(map,a+vec2(.5,.5)).rgb;
@@ -380,6 +386,72 @@ Object.assign(
         [0.34, 0.34, 1, 1],
       );
     }
+    // The same sprig atlas supplies fir tips and the low plants in front
+    // of the lamps. Remove the pale matte only from the low plants. At
+    // distance the mip under a dry stalk otherwise becomes a solid disk.
+    function reedEdges(shader) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+        #include <map_fragment>
+        if(vMapUv.y<.5){
+          vec3 pigment=sampledDiffuseColor.rgb;
+          float pale=min(min(pigment.r,pigment.g),pigment.b);
+          // Preserve thin, translucent seed heads. Their stored RGB is
+          // diluted by the light backdrop long before alpha reaches it.
+          float straw=smoothstep(.051,.561,pale);
+          float fringe=smoothstep(.249,.746,pale);
+          diffuseColor.a*=1.-.809*fringe;
+          diffuseColor.rgb*=mix(vec3(1.124,1.093,1.018),vec3(.277,.202,.159),straw);
+        }
+        `,
+      );
+    }
+    function waterfront(group) {
+      const sprigs = group.children.find((o) => o.material?.map === Art.maps[2]);
+      if (sprigs) {
+        const material = sprigs.material.clone();
+        material.onBeforeCompile = reedEdges;
+        sprigs.material = material;
+      }
+      return sprigs;
+    }
+    // One tall fan leans downwind. Lower crossed leaves are still
+    // visible edge-on and share a buried root with the main fan.
+    function reeds(f, x, z, w, h, id, a, canopy = false) {
+      const wind = Math.sin(5.67 * x + 3.14 * z);
+      function fan(angle, r, height, spread, lean, kind, tint) {
+        const dx = Math.cos(angle) * r,
+          dz = Math.sin(angle) * r;
+        const px = lean * 0.43 + w * 0.056 * wind,
+          pz = -lean;
+        const depth = -0.029 - 0.078 * h;
+        f.face(
+          leaf(kind, tint),
+          [
+            [x - dx * spread, depth, z - dz * spread],
+            [x + dx * spread, depth, z + dz * spread],
+            [x + dx + px, height, z + dz + pz],
+            [x - dx + px, height, z - dz + pz],
+          ],
+          undefined,
+          [0.198, 0.229, 0.861, 1.12],
+        );
+      }
+      fan(a, w * 0.494, h, 0.779, h * 0.173, id, id === 2 ? 0xe2dfcb : 0xddc7a7);
+      fan(
+        a + pi * 0.481 + wind * 0.142,
+        w * 0.434,
+        h * (0.611 + 0.061 * wind),
+        0.832,
+        -h * 0.211,
+        2,
+        0xd1c79e,
+      );
+      // A spreading ground leaf shows behind even a very fine stalk.
+      if (!canopy && (h > 0.712 || id === 3))
+        fan(a + pi * 0.218, w * 0.363, h * 0.497, 0.831, w * 0.227, 2, 0xc0af7d);
+    }
     function grove(sites, season = -1) {
       const f = new Form(),
         rand = random(562);
@@ -414,18 +486,21 @@ Object.assign(
         for (let i = 0; i < 6; i++) {
           const a = tau * rng(),
             r = rng() * 1.77;
-          bush(
+          reeds(
             f,
             x + Math.sin(a) * r,
             z + Math.cos(a) * r,
-            1.51,
-            0.6 + rng() * 0.55,
+            1.42,
+            0.507 + rng() * 0.414,
             rng() > 0.73 ? 3 : 2,
             a,
+            true,
           );
         }
       }
-      group.add(f.bake());
+      const canopy = f.bake();
+      waterfront(canopy);
+      group.add(canopy);
       return group;
     }
     function quay(f, rand, separateLights) {
@@ -439,7 +514,7 @@ Object.assign(
           for (let j = 0; j < 3; j++) {
             const x = s * (3.16 + rand() * 0.23),
               p = z + rand() * 1.53;
-            bush(f, x, p, 0.61 + rand() * 0.42, 0.34 + rand() * 0.33, rand() > 0.62 ? 2 : 3, rand() * pi);
+            reeds(f, x, p, 0.61 + rand() * 0.42, 0.34 + rand() * 0.33, rand() > 0.62 ? 2 : 3, rand() * pi);
           }
         }
         for (const j of [-1, 1]) {
@@ -472,7 +547,7 @@ Object.assign(
             0,
             rand() * pi,
           );
-          bush(f, s * (3.38 + rand()), z, 1.29, 0.74 + rand() * 0.49, (i % 2) + 2, rand() * pi);
+          reeds(f, s * (3.38 + rand()), z, 1.29, 0.74 + rand() * 0.49, (i % 2) + 2, rand() * pi);
         }
         Art.tower(f, s * 3.84, -11.2, 4.75, roofs[1]);
         Art.barrel(f, s * 4.38, 4.03);
@@ -547,8 +622,10 @@ Object.assign(
           rand() * pi,
         );
         if (wild && rand() > 0.61 && zone < 1) {
-          for (let k = 0; k < 3; k++)
-            bush(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, (k * pi) / 3 + r);
+          if (zone === -1) reeds(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, r);
+          else
+            for (let k = 0; k < 3; k++)
+              bush(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, (k * pi) / 3 + r);
         }
       }
       const group = zone === -1 && Art.patina ? Art.patina.bake(f) : f.bake();
@@ -557,7 +634,7 @@ Object.assign(
         if (group.userData.water) group.userData.water.streetGlow = road.userData.streetGlow;
         // These are vertex colours on this patch of grass alone. The same
         // sprig atlas is also used in the wild and must stay untouched.
-        const sprigs = group.children.find((o) => o.material?.map === Art.maps[2]);
+        const sprigs = waterfront(group);
         const shades = sprigs?.geometry.attributes.color;
         let neutral,
           season = -1;
@@ -575,6 +652,6 @@ Object.assign(
       group.add(road);
       return group;
     }
-    return { terrain, grove, polar, band, pine, bush };
+    return { terrain, grove, polar, band, pine, bush, sprigEdges: waterfront };
   })(),
 );

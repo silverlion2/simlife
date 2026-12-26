@@ -913,14 +913,34 @@ Object.assign(
     function planter(f, x, y, z, w) {
       f.box(post, x, y, z, w, 0.231, 0.332);
       for (const d of [-1, 1]) f.box(iron, x + w * d * 0.31, y, z, 0.047, 0.234, 0.351);
+      // The colour of the wet soil separates the two stems at the rim.
+      // Keep the roots inside the box even from a street-level side view.
+      const edge = w * 0.441;
+      f.face(blackened, [
+        [x - edge, y + 0.119, z - 0.128],
+        [x - edge, y + 0.119, z + 0.129],
+        [x + edge, y + 0.119, z + 0.129],
+        [x + edge, y + 0.119, z - 0.128],
+      ]);
       for (let i = -1; i < 2; i++) {
-        const a = x + w * 0.273 * i;
-        f.face(leaf(i ? 2 : 3), [
-          [a - 0.31, y - 0.086, z + 0.216],
-          [a + 0.31, y - 0.086, z + 0.216],
-          [a + 0.31, y + 0.421, z + 0.054],
-          [a - 0.31, y + 0.421, z + 0.054],
-        ]);
+        const a = x + w * 0.269 * i,
+          h = y + (i ? 0.43 + i * 0.025 : 0.521);
+        for (const d of [-1, 1]) {
+          const r = d < 0 ? 0.304 : 0.169,
+            s = d < 0 ? 0.032 * i : 0.144,
+            dz = z - d * 0.038;
+          f.face(
+            leaf(d < 0 && !i ? 3 : 2, d < 0 ? (i ? 0xd6c994 : 0xdbaa76) : 0xb3ac76),
+            [
+              [a - 0.477 * r, y + 0.044, dz - 0.469 * s],
+              [a + 0.477 * r, y + 0.044, dz + 0.469 * s],
+              [a + r + i * 0.074, h - d * 0.068, dz + s + 0.095],
+              [a - r + i * 0.074, h - d * 0.068, dz - s + 0.095],
+            ],
+            undefined,
+            [0.271, 0.212, 0.899, 1.11],
+          );
+        }
       }
     }
     function lodge(f, b, w, d, y, rise, c) {
@@ -1352,6 +1372,7 @@ Object.assign(
         p = Frost.plots[b.site];
       g.rotation.y = (p.x < 0 ? 1 : -1) * (p.z > 0 ? 0.71 : 0.52) + (b.turn * pi) / 2;
       g.position.set(p.x, 0, p.z);
+      Art.sprigEdges?.(g);
       if (postState) Art.picket.install(g, b, postState);
       const shade = Art.shadow(9.76, 8.51, 0.89);
       g.add(shade);

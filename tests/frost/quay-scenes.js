@@ -153,10 +153,42 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
     await press("expand");
     await visible("#window.expanded");
     await scene("10-company");
+    await key("Backquote");
+    assert.equal((await saved(page)).mini, false, "shortcut must not reach the covered HUD");
     await key("Escape");
     await key("Escape");
     await hidden("#window");
   }
+  const preview = async (expected) => {
+    if (!expected) return hidden("#mini");
+    await visible('#expedition.preview #mini[data-route="0"]');
+    assert.equal(await page.textContent("#expedition strong"), "松影哨道");
+    assert.match(await page.textContent("#expedition span"), /^松珀 \+\d+$/);
+    assert(
+      await page.locator("#expedition").evaluate((o) => {
+        const a = o.getBoundingClientRect();
+        const v = o.querySelector(".picture-key").getBoundingClientRect();
+        const row = o.querySelector("div");
+        return (
+          row.scrollWidth <= row.clientWidth + 1 &&
+          v.right <= a.right + 0.1 &&
+          o.contains(document.elementFromPoint(a.x + a.width * 0.5, a.y + a.height * 0.5))
+        );
+      }),
+    );
+  };
+  await preview(false);
+  await page.locator("#expedition").click({ button: "right" });
+  await preview(true);
+  assert.equal((await saved(page)).mini, true);
+  assert(!(await page.locator("#window").isVisible()));
+  await scene("10a-watch");
+  await page.locator("#expedition .picture-key").click();
+  await preview(false);
+  await page.locator("#expedition .picture-key").click();
+  await preview(true);
+  await key("Backquote");
+  await preview(false);
   await key("t");
   await visible('[data-act="enter:0"]');
   assert.equal(await page.locator('[data-act="kindling:0"]').getAttribute("aria-pressed"), "true");
@@ -164,11 +196,15 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
   await press("enter:0");
   await ready(page);
   await visible("#battleCam");
+  await key("Backquote");
+  await preview(true);
+  assert(!(await page.locator("#window").isVisible()), "the field card cannot pause the fight");
   await scene("12-vault");
   assert.equal(await page.locator("#battleCam").getAttribute("aria-pressed"), "false");
   await key("F2");
   await visible('#battleCam[aria-pressed="true"]');
   await scene("13-chase");
+  await preview(true);
   await page.waitForFunction(() => !!document.getElementById("injury").style.transform);
   const hit = await page.locator("#injury").evaluate((o) => {
     return [parseFloat(o.style.left), parseFloat(o.style.top), o.classList.contains("diffuse")];

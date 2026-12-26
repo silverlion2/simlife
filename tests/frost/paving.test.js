@@ -137,3 +137,54 @@ test("fire has the same number and position of fuel beds across lighting modes",
     assert.equal(fire.material.defines.STEPS,lite?7:14);
   }
 });
+
+test("forest rain lands on the reflecting plane and shares the clock through a camera change", () => {
+  const { ground, u, paving, update } = scenario();
+  const rain = paving.rain();
+  const { geometry, material } = rain;
+  const cells = geometry.attributes.cell;
+  assert.equal(geometry.instanceCount, cells.count);
+  assert(geometry.instanceCount > 550 && geometry.instanceCount < 900);
+  assert.equal(geometry.index.count, 6);
+  assert(material.transparent && material.forceSinglePass && !material.depthWrite);
+  assert.equal(u.seconds, material.uniforms.seconds);
+  assert.equal(u.precipitation, material.uniforms.precipitation);
+  const shade = { uniforms: {}, fragmentShader: "#include <opaque_fragment>" };
+  ground.material.onBeforeCompile(shade);
+  const common = material.vertexShader.slice(0, material.vertexShader.indexOf("attribute vec3 cell;")).trim();
+  assert(common.includes("vec4 dropPhase(") && shade.fragmentShader.trimStart().startsWith(common));
+  const grids = new Set();
+  for (let i = 0; i < cells.count; i++) {
+    const x = cells.getX(i), y = cells.getY(i), band = cells.getZ(i);
+    assert(Number.isInteger(x) && Number.isInteger(y) && (band === 0 || band === 1));
+    grids.add([x, y, band].join());
+  }
+  assert.equal(grids.size, cells.count);
+  // Every cell on the fighting floor receives a stroke. Test both
+  // grids, including the offset in the finer one, across the meridian.
+  for (let step = 0; step < 720; step++) {
+    const a = step * Math.PI / 360;
+    for (const r of [0, 3.12, 6.37, 8.24, 9.05, 10.27]) {
+      for (const band of [0, 1]) {
+        const tile = (p) => Math.floor(p * r * (band ? .994 : .72) + (band ? .87 : 0));
+        assert(grids.has([tile(Math.cos(a)), tile(Math.sin(a)), band].join()));
+      }
+    }
+  }
+  for (const [feedback, quality, shown] of [
+    [1, "fine", true], [0, "fine", false], [2, "fast", false], [2, "auto", true],
+  ]) {
+    rain.userData.advance(73.181, feedback, quality);
+    assert.equal(rain.visible, shown);
+    assert.equal(u.precipitation.value, Number(shown));
+    assert.equal(u.seconds.value, 73.181);
+  }
+  const eye = new T.PerspectiveCamera(51, 1.75, .1, 125);
+  eye.position.set(-4, 3, 7);
+  eye.lookAt(0, 0, 0);
+  update(eye);
+  assert.equal(material.uniforms.seconds.value, u.seconds.value);
+  material.dispose();
+  geometry.dispose();
+  paving.dispose();
+});

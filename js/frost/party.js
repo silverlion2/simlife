@@ -1150,6 +1150,12 @@ const Expedition = (() => {
     c.imageSmoothingQuality = "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
+    const angle = mini && !chapter && Scenic.watch(plan, route, y, k, feedback);
+    if (angle) {
+      c.save();
+      c.translate(angle.dx, angle.dy);
+      c.scale(angle.scale, angle.scale);
+    }
     if (chapter) Stage.lens(c, chapter, p, feedback);
     c.translate(Math.sin(97 * age) * shake, Math.cos(age * 145) * shake * 0.76);
     if (shake) {
@@ -1206,6 +1212,10 @@ const Expedition = (() => {
     if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini);
     Scenic.foreground(c, route, weather, pan, mini);
     impact(c, plan, ex, ey, p, mini, route, y, feedback, chapter, elapsed);
+    if (angle) c.restore();
+    // Measurements below this point are in stage coordinates, so the
+    // nameplate and the two hunt meters never drift with the background.
+    const at = angle ? ex * angle.scale + angle.dx : ex;
     if (chapter) {
       c.restore();
       c.restore();
@@ -1238,27 +1248,29 @@ const Expedition = (() => {
       );
     else if (!last?.finish) {
       // Keep the readout above the falling load through the whole shot.
-      const top = incident
-        ? 95
-        : elite
-          ? y - Stage.heights[route]
-          : route === 3
-            ? boss
-              ? 93
-              : 113
-            : y - (boss ? 221 : 183);
+      const top = mini
+        ? 105
+        : incident
+          ? 95
+          : elite
+            ? y - Stage.heights[route]
+            : route === 3
+              ? boss
+                ? 93
+                : 113
+              : y - (boss ? 221 : 183);
       const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.236))) / plan.health);
-      const size = boss ? 210 : 162;
+      const size = mini ? 227 : boss ? 210 : 162;
       c.fillStyle = "#0b0a0cea";
-      c.fillRect(ex - size / 2 - 3, top, size + 6, 14);
+      c.fillRect(at - size / 2 - 3, top, size + 6, 14);
       c.fillStyle = "#514355";
-      c.fillRect(ex - size / 2, top + 3, size, 8);
+      c.fillRect(at - size / 2, top + 3, size, 8);
       c.fillStyle = "#ffd18b";
-      c.fillRect(ex - size / 2, top + 3, size * trail, 8);
+      c.fillRect(at - size / 2, top + 3, size * trail, 8);
       c.fillStyle = boss ? "#f77832" : "#c94439";
-      c.fillRect(ex - size / 2, top + 3, (size * hp) / plan.health, 8);
-      text(c, plan.name + (mini ? "" : "  " + hp), ex, top - 9, 22, boss ? "#ffce7f" : "#fff3d2");
+      c.fillRect(at - size / 2, top + 3, (size * hp) / plan.health, 8);
+      text(c, plan.name + (mini ? "" : "  " + hp), at, top - 9, mini ? 36 : 22, boss ? "#ffce7f" : "#fff3d2");
     } else if (dead > 0) {
       const v = clamp(age / 0.76);
       light(c, ex, y - 34, 55, "#ffb240", 1 - v * 0.76);
@@ -1278,9 +1290,9 @@ const Expedition = (() => {
           Q.names[route] +
             (spoils ? " +" + spoils : "已满") +
             (mini ? "" : route === 3 ? "　潮晶" + (glass ? " +" + glass : "已满") : boss ? "　首领击破" : ""),
-          ex + 30,
-          y - 99 - v * 31,
-          29,
+          at + 30,
+          (angle ? y * angle.scale + angle.dy : y) - 99 - v * 31,
+          mini ? 42 : 29,
           Q.colors[route],
         );
       }

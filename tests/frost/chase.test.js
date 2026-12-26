@@ -173,15 +173,92 @@ test("the camera clears a low reliquary without redirecting attacks, changing or
   assert(m.yaw === yaw && Math.abs(m.shoulder) < 0.001);
 });
 
-test("the opening stance faces the mainland guards and returns to the harbor portrait after exiting",()=>{
-  const g=new F.World(F.initial(0));
-  const harbor=g.h.angle;
+test("the opening stance faces the mainland guards and returns to the harbor portrait after exiting", () => {
+  const g = new F.World(F.initial(0));
+  const harbor = g.h.angle;
   assert(g.enter(0));
-  assert(g.enemies.length>0);
-  for(const e of g.enemies) {
-    const towards=(e.x-g.h.x)*Math.sin(g.h.angle)+(e.z-g.h.z)*Math.cos(g.h.angle);
-    assert(towards>0);
+  assert(g.enemies.length > 0);
+  for (const e of g.enemies) {
+    const towards = (e.x - g.h.x) * Math.sin(g.h.angle) + (e.z - g.h.z) * Math.cos(g.h.angle);
+    assert(towards > 0);
   }
   g.home();
-  assert.equal(g.h.angle,harbor);
+  assert.equal(g.h.angle, harbor);
+});
+
+test("switching to pursuit inside the first flanking attack leaves a clear view of the knight and target", () => {
+  let seed = 3;
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
+  );
+  assert(g.enter(0, 1, -1, true));
+  for (let i = 0; i <= 329; i++) g.step(1 / 60);
+  const h = g.h,
+    people = [h, ...g.enemies];
+  assert.equal(g.enemies.filter((e) => F.distance(h, e) < 2).length, 3);
+  const m = C.state();
+  const seen = JSON.stringify(g.s);
+  const nearest = g.nearest(h);
+  const take = C.track(g, m, 1);
+  const p = C.pose(m, h);
+  assert.equal(take, nearest);
+  assert.equal(JSON.stringify(g.s), seen);
+  assert(!g.lock && !g.sight);
+  // Independent view rays to the visor, centre of the chest and belt.
+  // Project onto each other body column with actual actor positions.
+  for (const q of [h, take]) {
+    const dx = p.x - q.x,
+      dz = p.z - q.z;
+    const d2 = dx * dx + dz * dz;
+    for (const b of people) {
+      if (b === q) continue;
+      const x = b.x - q.x,
+        z = b.z - q.z;
+      const t = (x * dx + z * dz) / d2;
+      if (t < 0 || t > 1) continue;
+      for (const y of [2.15, 1.76, 1.31]) {
+        if (y + (p.y - y) * t > 2.42) continue;
+        assert(Math.hypot(x - t * dx, z - t * dz) > 0.402, "foreground soldier covers the hand or head");
+      }
+    }
+  }
+});
+test("a press of shields cannot flick the camera from side to side or take the manual orbit", () => {
+  for (const fps of [30, 60, 144]) {
+    const { g, all, h } = field();
+    const m = C.state(),
+      [aim, left, right] = all;
+    g.lock = aim;
+    Object.assign(aim, { x: h.x - 0.94, z: h.z - 0.93 });
+    Object.assign(left, { x: h.x + 0.99, z: h.z - 0.84 });
+    Object.assign(right, { x: h.x + 0.14, z: h.z - 1.36 });
+    C.track(g, m, 1 / fps);
+    const first = m.yaw;
+    let sway = 0;
+    for (let i = 0; i < fps * 2; i++) {
+      const prev = m.yaw;
+      left.z = h.z - 0.84 + Math.sin((i / fps) * 13) * 0.017;
+      aim.x = h.x - 0.94 + Math.cos((i / fps) * 11) * 0.012;
+      C.track(g, m, 1 / fps);
+      sway += Math.abs(C.wrap(m.yaw - prev));
+      assert(Math.abs(C.wrap(m.yaw - first)) < 0.075);
+    }
+    assert(sway < 0.13);
+    aim.z = h.z + 1.17;
+    right.z = h.z + 1.57;
+    for (let i = 0; i < fps; i++) {
+      const prev = m.yaw,
+        dt = (i % 2 ? 0.667 : 1.333) / fps;
+      C.track(g, m, dt);
+      assert(Math.abs(C.wrap(m.yaw - prev)) < 2.44 * dt);
+      assert.equal(m.follow, aim);
+    }
+    C.orbit(m, 115, 44);
+    const own = [m.pitch, m.yaw];
+    for (let i = 0; i < fps; i++) C.track(g, m, 1 / fps);
+    assert.deepEqual([m.pitch, m.yaw], own);
+    assert.equal(m.spin, 0);
+  }
 });

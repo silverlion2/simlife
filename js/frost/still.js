@@ -57,7 +57,10 @@ const FrostStill = (() => {
                 ? 0.796
                 : 1);
     p.radius = 5.27 * r;
-    p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle - 0.62;
+    // Approach the bearer of the last light from the free hand. From
+    // the staff side the lifted glass sphere can hide the whole face.
+    const shoulder = e.hollow === 5 ? 0.62 : -0.62;
+    p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle + shoulder;
     p.pitch = 0.205;
     p.x = e.x;
     p.y =
@@ -89,7 +92,7 @@ const FrostStill = (() => {
       const q = pose(e);
       p.x = q.x;
       p.z = q.z;
-      const yaw = q.angle + (e === g.h ? 0.684 : -0.62);
+      const yaw = q.angle + (e === g.h ? 0.684 : shoulder);
       Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
     } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);

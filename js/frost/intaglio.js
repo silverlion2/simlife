@@ -163,6 +163,7 @@ Art.intaglio = (() => {
       cut(ring(11), glass);
     }
     const map = new T.CanvasTexture(panel);
+    map.userData.zone = zone;
     map.anisotropy = Art.software ? 1 : 4;
     return map;
   }
@@ -209,6 +210,8 @@ Art.intaglio = (() => {
         metalnessFactor=mix(metalnessFactor,.626,metal);`,
         )
         .replace("float relief = dot", "float relief = etch*.316 + dot");
+    const zone = mask.userData.zone;
+    if (zone >= 0 && zone < 3) Art.flagstones.shade(shader, mask, zone);
   }
   return { stamp, shaderSource };
 })();

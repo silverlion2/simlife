@@ -1,10 +1,19 @@
-# 烬誓 · 霜港 | Ember Oath
+# 烬誓 · 霜港　归航之夜
 
-霜港是为键鼠设计的单人电脑游戏。你要指挥一座港城，带领骑士攻入三座秘境、海龙的巢穴和日蚀钟庭。横版远征小队会同时收集专属材料。远航归来可以接街坊委托、铺路、派巡队，也可以试炼新的武器和星痕组合。详见[电脑操作与战斗指南](docs/desktop-guide.md)。
+三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
-电脑版使用 Three.js、Canvas 2D 和 Electron，资源随包提供。开发入口是 `index.html`。
+一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料在同一座港城里汇合。铸一把顺手的兵器，给街角的炉房接通石板路，最后出海寻找失踪的船队。
 
-## 下载重弩试玩版
+[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+
+![一级剑盾骑士在月光下的装备留影](docs/screenshots/watchman.webp)
+
+## 电脑下载
+
+当前源码可通过 [构建与验证](#构建与验证) 生成离线游戏包。
+
+<details>
+<summary>上一版归档下载 · v2.0.0-frost.1</summary>
 
 **[下载电脑离线版 ZIP，约 146 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0-frost.1.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
 
@@ -17,9 +26,55 @@
 
 独立客户端经 Git LFS 提供，两个压缩包都未签名。[对照 SHA-256 校验](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0-frost.1/SHA256SUMS.txt)。Linux 版已验证离线启动和读档。Windows 版通过文件与架构校验，尚未在 Windows 实机运行。遇到大文件下载限制时，请选上方的电脑离线版。
 
+</details>
+
 进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。将 JSON 文件复制到新电脑，在「存档管理」中点「选择存档文件」，核对角色和物资，再点「确认恢复」。详见[存档与换设备](#存档与换设备)。
 
-## 游戏画面
+## 在霜港的第一个夜晚
+
+1. **东码头**　按 1 至 7 换兵器，空格试一套连招，C 查看容貌和披风，H 切换头盔，Enter 入城。七种兵器均从一级、零强化出发。想换手感时，在城里按 Esc 回到东码头。
+2. **点燃炉火**　按 U 强化一件装备，再点左侧任务领取奖励。按 K 学战技或进入演武场。想试试用重锤把敌人撞到墙上，可以挑「碰撞试炼」。
+3. **第一次出战**　按 T 选暮林遗迹。WASD 移动，点敌人追击，按住 J 连砍，Shift 架挡，空格疾步。F2 切换俯视和肩后镜头，F3 停在这一击上取景。
+4. **两边一起打**　右键点左下角的远征牌，打开画中画。亲自打首领取装备和魂核，小队沿途带回松珀、焰钢、月砂或潮珠。按 P 调路线、安排编队，或让小队休整。
+5. **建城与远航**　回港按 B 设计建筑，再按 W 走上街头。F6 展开南堤街区，拖出道路、安排民居与工坊。两岸共用一套仓库和人手。按 N 看海图，X 到船坞掌舵。
+
+![横版小队在松影哨道掩护路人](docs/screenshots/first-watch.webp)
+
+## 霜港内外
+
+东码头和霜港城两张图来自新建角色。下方几张取自战役测试存档，用游戏里的镜头隐藏界面后拍摄。
+
+| 东码头选兵器 | 霜港城里查看远征 |
+| --- | --- |
+| [![一级剑盾和七种兵器](docs/screenshots/east-dock.webp)](docs/screenshots/east-dock.webp) | [![右键远征牌后，左下角显示实时战况](docs/screenshots/gate-watch.webp)](docs/screenshots/gate-watch.webp) |
+
+[![暮林遗迹的雨和火光](docs/screenshots/night-watch.webp)](docs/screenshots/night-watch.webp)
+
+| 炉火照亮铜板，肩后视角 | 碎冰下的王庭，俯视镜头 |
+| --- | --- |
+| [![走向炉心](docs/screenshots/ironworks.webp)](docs/screenshots/ironworks.webp) | [![王庭里的哨卫](docs/screenshots/frozen-hall.webp)](docs/screenshots/frozen-hall.webp) |
+
+<details>
+<summary>看灯下沉城第三层的首领</summary>
+
+[![长眠灯堂里的长明使](docs/screenshots/last-vow.webp)](docs/screenshots/last-vow.webp)
+
+</details>
+
+## 接下来去哪里
+
+| 你想做的事 | 在城里的入口 |
+| --- | --- |
+| 试衣、染色、改面容、搭配符石和十二个穿戴部位 | **I** 背包。放大模型后按 L 换灯，F 留影，Shift + F 保存透明背景 |
+| 拆下敌人一侧的护甲，换一把更快的兵器追击 | **K** 演武场。按 Tab 锁定，按 F3 逐帧回看 |
+| 改造闸门、调重弩、守住来袭的海潮 | **F4** 霜港外闸 |
+| 接航单、救援遇险船只 | **F7** 航会 |
+| 探索会重新生成的街巷与水闸，带回灯髓拓印装备 | **F8** 灯下沉城 |
+| 亲自护送灯车，路上修车或拦截 | **F10** 驿路 |
+| 找不到下一个目标或某个键位 | **F1** 看手记。Esc 后按 **/** 搜索操作和材料 |
+
+<details>
+<summary>早期版本的操作记录与守城慢放</summary>
 
 [看守城攻防慢放（MP4，23.9 秒）](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/bastion.mp4) · [查看存档恢复界面](docs/screenshots/restore.jpg)
 
@@ -41,13 +96,10 @@
 | --- | --- |
 | [![西闸校射台试射破列钉](docs/screenshots/pier.jpg)](docs/screenshots/pier.jpg) | [![覆潮海龙迎面吐息](docs/screenshots/tide.jpg)](docs/screenshots/tide.jpg) |
 
-## 开始
+</details>
 
-1. 用支持 WebGL 2 的浏览器打开静态网站。开发时可以在仓库根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1`。
-2. 点击铁匠铺强化长剑，点击左侧任务领取技能点。进入秘境之门，击败两波守卫和首领。高阶秘境掉落更强装备和魂核。
-3. 在「横版远征」里选择木材、铁矿、符文或潮晶路线。点击「打开画中画」同时观看两场战斗。小队每五战额外收获一枚符文，最多结算八小时离线收益。
-4. 打开城建，选择空地设计房屋。升级议事厅解锁地块，民居增加人手，工坊提升每轮收益。建造营地提高远征效率和英雄伤害。
-5. 存档保存在当前浏览器的本地存储 `simlife.frost.v1`，切换站点、设备或浏览器不会同步。自动保存角色和城镇，离开副本会重置该场战斗。请避免同时打开多个游戏标签页。
+<details>
+<summary>进阶战斗、工坊和城防指南</summary>
 
 ## 武器配重和换手
 
@@ -302,6 +354,8 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 
 第一次点击或按键后开始播放。霜港、横版远征、三座秘境和沉潮海堤各用一首乐曲，打开远征窗口时会切换到小队主题。Esc 可调四档配乐音量，音效可单独关闭。旧存档会沿用静音偏好。切换到后台后暂停配乐，远征仍按时间结算。
 
+</details>
+
 ## 存档与换设备
 
 在暂停菜单中选择「存档管理」，先导出 JSON 文件，在另一台设备的同类版本里选择这个文件。查看等级、建筑和材料，确认后进入霜港。系统保留一份本机替换前的存档，可在同一菜单中恢复。体验版与正式版的导出文件分开校验。请妥善保存导出文件，清除站点数据会删除浏览器里的两份记录。
@@ -374,7 +428,10 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 
 ---
 
-以下为旧版 Hearthbyte 的玩法与工程记录，其中旧版网页入口已迁移至 `classic.html`。
+<details>
+<summary>旧版 SimLife 的玩法与工程记录</summary>
+
+旧版模拟经营的入口是 `classic.html`，与霜港各自保存进度。
 
 # 🏡 SimLife: Hearthbyte Edition
 
@@ -483,3 +540,5 @@ Additional controls:
 | **J** | Open campaign journal |
 | **F3** | Toggle developer bounds |
 | **Escape** | Close the current surface or open pause |
+
+</details>

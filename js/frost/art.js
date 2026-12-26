@@ -875,7 +875,8 @@ const Art = (() => {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       vertexColors: true,
-      vertexShader: `
+      uniforms: { roomMelee: lightRoom.uniforms.roomMelee },
+      vertexShader: lightRoom.border + lightRoom.reflectors + `
       attribute float finish;
       attribute float polish;
       varying vec3 tint;
@@ -905,6 +906,7 @@ const Art = (() => {
         }
         tint=finish>1.5?color:finish>.5?steel:color*env;
         tint*=.65+.35*smoothstep(.0,1.,position.y);
+        tint=lineLight(tint,color,n,finish,bearer());
         #ifdef RIME
           vein=(rest.xy+rest.z*vec2(.33,-.73))*.569;
           band=vec4(position.y/summit+.053*sin(rest.x*9.673+rest.z*16.5),
@@ -940,17 +942,20 @@ const Art = (() => {
   );
   // On a CPU avoid re-projecting the entire warrior for a separate
   // translucent shell. The paused camera can still recover every facet.
+  polished.onBeforeRender = lightRoom.sample;
   const hoarfrost = keep(polished.clone());
   hoarfrost.defines = { RIME: 1 };
   hoarfrost.uniforms = {
+    roomMelee: lightRoom.uniforms.roomMelee,
     lace: { value: null },
     line: { value: 0 },
     summit: { value: 1 },
     release: { value: 0 },
   };
-  hoarfrost.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+  hoarfrost.onBeforeRender = (renderer, scene, _camera, _geometry, object) => {
+    lightRoom.sample(renderer, scene);
     const layer = object.parent.userData.rime.shell.material.uniforms;
-    for (const name in hoarfrost.uniforms) hoarfrost.uniforms[name].value = layer[name].value;
+    for (const name of ["lace", "line", "summit", "release"]) hoarfrost.uniforms[name].value = layer[name].value;
     hoarfrost.uniformsNeedUpdate = true;
   };
   function frostSurface(draw, shell, fast) {

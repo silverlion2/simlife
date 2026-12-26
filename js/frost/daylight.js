@@ -20,6 +20,7 @@ const FrostDaylight = (() => {
     target = v();
   const uniforms = {
     roomQuay: { value: 0 },
+    roomMelee: { value: v() },
     roomSky: { value: sky },
     roomSoil: { value: soil },
     roomSun: { value: sun },
@@ -40,7 +41,10 @@ const FrostDaylight = (() => {
     lastScene = scene.id;
     lastFrame = f;
     lastRenderer = gl.info.render;
-    uniforms.roomQuay.value=scene.userData?.quay?1:0;
+    uniforms.roomQuay.value = scene.userData?.quay ? 1 : 0;
+    const crowd = scene.userData?.melee;
+    if (crowd) uniforms.roomMelee.value.copy(crowd);
+    else uniforms.roomMelee.value.set(0, 0, 0);
     sky.set(0.27, 0.368, 0.52);
     soil.set(0.138, 0.093, 0.084);
     sun.set(-0.386, 0.792, 0.461).normalize();
@@ -161,9 +165,59 @@ const FrostDaylight = (() => {
   }
   const select = (draw, mat) => rigs.get(draw)?.choose(mat) ?? mat;
   const original = (m) => shared.get(m) ?? m;
+  // A cold sky catches the guards' shoulders while light from the
+  // lantern at the knight's feet comes back off the inside of his cape.
+  // The response fades with local crowding. A single opponent, the
+  // wardrobe, the harbour and cut scenes retain their room lighting.
+  function melee(scene, game) {
+    const line = scene.userData.melee;
+    if (!line) return;
+    const h = game.h;
+    let pressure = 0;
+    for (const e of game.enemies) {
+      if (!(e.hp > 0) || e.shield) continue;
+      const x = e.x - h.x,
+        z = e.z - h.z;
+      pressure += Math.min(1, Math.max(0, (19.36 - x * x - z * z) / 14.52));
+    }
+    const p = Math.max(0, Math.min(1, (pressure - 1) * 0.806));
+    line.set(h.x, h.z, p * p * (3 - 2 * p));
+  }
+  const border = `
+    uniform vec3 roomMelee;
+    float bearer(){
+      if(roomMelee.z<.0001)return 0.;
+      vec2 delta=modelMatrix[3].xz-roomMelee.xy;
+      float d2=dot(delta,delta);
+      float accent=d2<.0064?1.:-1.+smoothstep(5.,17.,d2);
+      return roomMelee.z*accent*smoothstep(.057,1.53,position.y);
+    }
+  `;
+  const reflectors = `
+    vec3 lineLight(vec3 value,vec3 albedo,vec3 n,float layer,float weight) {
+      if(abs(weight)<.001 || layer>1.5) return value;
+      float leader=step(.0,weight);
+      float plate=step(.51,layer);
+      vec3 hot=vec3(1.,.65,.302);
+      vec3 cold=vec3(.28,.591,.918);
+      vec3 flare=mix(cold,hot,leader);
+      float fringe=1.-min(1.,abs(n.z));
+      float above=smoothstep(-.64,.52,n.y);
+      float ray=max(0.,dot(n,vec3(-.62,.58,.529)));
+      float high=.336+.664*above;
+      float edge=fringe*fringe*high;
+      float signal=mix(.55,1.,leader)*abs(weight);
+      vec3 weave=albedo*(.288+.49*above)*mix(flare,vec3(1.),.551);
+      vec3 bright=flare*(.027*high+.206*edge+.108*plate*pow(ray,10.));
+      return value+signal*(weave+bright)*(.71+.29*plate);
+    }
+  `;
   // Project the disks onto the receiving hemisphere, then sum solid
   // angles in optical depth. Ignore inward-facing self intersections.
-  const vertex = `
+  const vertex =
+    border +
+    `
+    varying float vBearer;
     varying vec3 vRoomPoint;
     varying float vContact;
     #ifdef BODY_SHADE
@@ -171,6 +225,7 @@ const FrostDaylight = (() => {
     #endif
     void bodyLight(){
       vRoomPoint=(modelMatrix*vec4(position,1.)).xyz;
+      vBearer=bearer();
       vContact=1.;
       #ifdef BODY_SHADE
         vec3 n=normal*inversesqrt(max(1.e-7,dot(normal,normal)));
@@ -224,6 +279,8 @@ const FrostDaylight = (() => {
     varying vec3 vRoomPoint;
     varying float vContact;
     uniform float roomQuay;
+    varying float vBearer;
+    ${reflectors}
     // Light through the warm shop windows reaches the upward-facing cheek
     // of a blade. Blue daylight from the quay outlines the opposite edge.
     // Only the live articulated body receives this extra reflected light.
@@ -246,7 +303,7 @@ const FrostDaylight = (() => {
           lit+=bounce*access*(.63+.58*high);
         }
       #endif
-      return lit;
+      return lineLight(lit,albedo,n,layer,vBearer*(.489+.511*vContact));
     }
     // Transform *both* the eye vector and normal out of the camera frame.
     // Turning or rolling the camera cannot turn a lantern with it.
@@ -305,5 +362,18 @@ const FrostDaylight = (() => {
       return env*metal*(.615+.547*polish)*clamp(1.-.193*coat,.75,1.32);
     }
   `;
-  return { vertex, bounce, fragment, uniforms, sample, harness, dress, select, original };
+  return {
+    vertex,
+    bounce,
+    fragment,
+    uniforms,
+    sample,
+    harness,
+    dress,
+    select,
+    original,
+    melee,
+    border,
+    reflectors,
+  };
 })();

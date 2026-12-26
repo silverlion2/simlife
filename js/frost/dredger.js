@@ -49,6 +49,39 @@ Art.dredger = (() => {
       f.beam(i === 1 || i === 13 ? clay : iron, a, b, 0.115, 0.115, true);
     }
   }
+  // An eight-leaf iris sits between the deadlight and its impact cage.
+  // Each shutter is pinned at the rim. Small depth offsets let adjacent
+  // leaves slide behind one another without shimmering in a close view.
+  function shutter(head) {
+    const blades = [];
+    const r = 0.129;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * pi) / 4;
+      const f = new Form();
+      const p = (x, y, z = 0) => [x - r, y, z];
+      const seat = p(0.138, 0.013),
+        heel = p(0.093, 0.043);
+      const edge = p(0.011, 0.026),
+        tooth = p(-0.019, -0.029);
+      f.face(i % 2 ? navy : iron, [seat, heel, edge, tooth], undefined, [0.43, 0.71, 1, 0.66]);
+      f.face(oxide, [seat, tooth, p(0.069, -0.051)], undefined, [0.33, 0.7, 0.56]);
+      f.face(i % 2 ? clay : bronze, [
+        p(0.011, 0.026, 0.0004),
+        p(0.017, 0.025, 0.0004),
+        p(-0.012, -0.027, 0.0004),
+        p(-0.019, -0.029, 0.0004),
+      ]);
+      const panel = mount(head, f, r * cos(a), 0.019 + r * sin(a), 0.481 + i * 0.0015);
+      blades.push(panel);
+    }
+    return (u, power, t) => {
+      // In the closed position each tip crosses the optical axis. A spent
+      // or stunned diver cannot leave a bright, false aiming cue.
+      const load = u.fall || u.hp <= 0 ? 0 : 1 - smooth((u.stun || 0) * 5);
+      const heat = load * (0.449 + 0.485 * power + 0.029 * sin(4.11 * t));
+      for (let i = 0; i < blades.length; i++) blades[i].rotation.z = (i * pi) / 4 + heat;
+    };
+  }
   function helmet(gem) {
     const f = new Form();
     // Heavy spun copper, a skirt, face nut and the inner luminous iris.
@@ -83,18 +116,19 @@ Art.dredger = (() => {
     const center = lit(gem);
     f.rod(black, 0, 0.013, 0.309, 0.503, 0.151, 0.532, pi / 2);
     bezel(f, 0, 0.019, 0.396, 0.233, clay, navy, 12);
-    f.orb(black, 0, 0.02, 0.43, 0.371, 0.364, 0.106);
-    f.rod(center, 0, 0.019, 0.483, 0.274, 0.041, 0.271, pi / 2);
-    f.hoop(gold, 0, 0.019, 0.505, 0.146, 0.011, 0, 0, 0, 22);
-    for (let j = -2; j <= 2; j++) {
-      const half = 0.189 * Math.sqrt(1 - (j * 0.364) ** 2);
-      f.box(black, j * 0.068, 0.019, 0.512, 0.021, 2 * half, 0.029);
-      f.box(bronze, j * 0.068 - 0.004, 0.019, 0.53, 0.008, 2 * half, 0.007);
+    f.orb(black, 0, 0.02, 0.43, 0.371, 0.364, 0.064);
+    f.rod(center, 0, 0.019, 0.467, 0.194, 0.019, 0.194, pi / 2);
+    f.hoop(bronze, 0, 0.019, 0.497, 0.139, 0.022, 0, 0, 0, 22);
+    f.hoop(gold, 0, 0.019, 0.503, 0.118, 0.006, 0, 0, 0, 22);
+    for (let j = -3; j <= 3; j += 2) {
+      const half = Math.sqrt(0.0361 - (j * 0.039) ** 2);
+      f.box(black, j * 0.039, 0.019, 0.512, 0.021, 2 * half, 0.029);
+      f.box(bronze, j * 0.039 - 0.004, 0.019, 0.53, 0.008, 2 * half, 0.007);
     }
     for (const d of sides) f.box(iron, 0, 0.018 + d * 0.074, 0.51, 0.345, 0.016, 0.021);
     f.hoop(black, 0, 0.018, 0.514, 0.191, 0.023, 0, 0, 0, 24);
     f.hoop(gold, 0, 0.018, 0.532, 0.203, 0.008, 0, 0, 0, 30);
-    f.glow(0, 0.028, 0.554, gem, 0.871, 0.477);
+    f.glow(0, 0.028, 0.554, gem, 0.47, 0.313);
     // Crown rails follow the curved tank. The rear tap is offset from
     // the face joint, leaving room for the two concertina hoses.
     for (const d of sides) {
@@ -625,11 +659,13 @@ Art.dredger = (() => {
     const { body, upper, head, arms } = rig;
     const [line, free] = arms;
     const cast = tether(rig, line.weapon);
+    const aperture = shutter(head);
     function act(u, m) {
       const q = m.use;
       const prime = q.id === 0 ? q.prepare : 0;
       const throwArm = prime * smooth((q.age - 0.548) / 0.364);
       const brace = prime - throwArm;
+      aperture(u, prime * (1 - q.recover * 0.74), m.t);
       const yank = q.release ? sin(pi * cap((q.recover - 0.296) * 1.419)) : 0;
       const shift = 0.186 * prime - 0.337 * throwArm + 0.187 * yank;
       body.position.z = -shift;

@@ -219,3 +219,26 @@ test("malformed active lanes, unavailable flags and overclaimed routes cannot en
     assert.throws(() => copy(s), /存档/);
   }
 });
+
+test("field card predicts only the next route material, including captain bonus, pause and storage limit", () => {
+  const g = unlock();
+  const s = g.s;
+  for (const id of [0, 1, 2, 3]) {
+    g.setRoute(id);
+    const route = F.route(s);
+    assert.equal(route,id);
+    for (const lap of [2, 4, 5, 18, 19]) {
+      s.laps = lap;
+      for (const stored of [0, 999999998, 999999999]) {
+        s.company.loot[id] = stored;
+        const before = JSON.stringify(s);
+        const pending = Q.parcel(s, id);
+        assert.equal(pending, g.shipment(id, 1).spoils[id]);
+        assert.equal(JSON.stringify(s), before);
+        s.paused = true;
+        assert.equal(Q.parcel(s, id), null);
+        s.paused = false;
+      }
+    }
+  }
+});

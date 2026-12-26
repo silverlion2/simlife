@@ -438,6 +438,13 @@ const FrostCompany = (() => {
     const gross = n + leaders * bonus.captain;
     return Math.max(0, Math.min(gross, MAX - a.loot[route]));
   };
+  // The fifth fight carries its leader bonus across a change of route.
+  // A preview may never reserve a unit or advance the itinerary.
+  function parcel(s, route) {
+    if (s.paused) return null;
+    const leader = s.laps % 5 === 4;
+    return supply(s.company, route, 1, +leader, leader ? measure(s, route) : { captain: 0 });
+  }
   function receive(s, route, n, count) {
     const a = s.company;
     neighbors.record(s, "route" + route, n);
@@ -602,6 +609,7 @@ const FrostCompany = (() => {
     skill,
     measure,
     supply,
+    parcel,
     receive,
     contract,
     claim,

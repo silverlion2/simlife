@@ -233,19 +233,80 @@ async function coast() {
       max = Math.max(max, point.length());
     }
     const buildings = landscape.children[1];
+
+    // Exercise skinny corner parcels as well as broad waterfront ones.
+    // A cornice entering the next parcel can hide a missile or an enemy
+    // from the shoulder camera, even when that street is clear on this seed.
+    const wall = buildings.children.find((o) => o.material?.map === Art.maps[10])?.material;
+    if (!wall) throw Error("no ashlar on canal frontage");
+    let lots = 0;
+    const variation = Art.random(99171 + floor);
+    for (const span of [2, 3, 4])
+      for (const depth of [2, 3])
+        for (const h of [3.052, 4.781, 6.034, 8.721, 10.999])
+          for (let pose = 0; pose < 4; pose++) {
+            const f = new Art.Form();
+            const x = variation() * 100 - 50,
+              z = variation() * 100 - 50;
+            const w = span * FrostCatacomb.world,
+              d = depth * FrostCatacomb.world;
+            Art.belfries.house(
+              f,
+              Art.canals.hues[floor],
+              { walls: wall },
+              x,
+              z,
+              w - 0.394,
+              d - 0.372,
+              h,
+              floor,
+              variation,
+            );
+            for (const [material, b] of f.parts) {
+              if (
+                !b.n.every(Number.isFinite) ||
+                (material.map && (b.uv.length * 3 !== b.p.length * 2 || !b.uv.every(Number.isFinite)))
+              )
+                throw Error("invalid canopy on lot " + [floor, span, depth, h]);
+              for (let i = 0; i < b.p.length; i += 3) {
+                const u = Math.abs(b.p[i] - x),
+                  y = b.p[i + 1],
+                  v = Math.abs(b.p[i + 2] - z);
+                if (!(u < w / 2 && v < d / 2 && y > -1.85 && y < h + 0.68))
+                  throw Error("lot overflow " + [floor, span, depth, h, pose, u, y, v]);
+              }
+            }
+            lots++;
+          }
     buildings.updateWorldMatrix(true, true);
     let extent = 0,
-      count = 0;
+      count = 0,
+      faces = 0,
+      meshes = 0;
+    const roofMaterial = new Set();
     buildings.traverse((node) => {
       const a = node.geometry?.attributes.position;
       if (!a || !node.isMesh) return;
+      const uv = node.geometry.attributes.uv;
+      meshes++;
+      faces += (node.geometry.index?.count ?? a.count) / 3;
       for (let i = 0; i < a.count; i++) {
+        if (node.material.map && (!uv || !Number.isFinite(uv.getX(i) + uv.getY(i))))
+          throw Error("missing roof UV");
+        if (node.material.map === Art.maps[0])
+          roofMaterial.add(Math.floor(uv.getX(i) * 3) + 3 * (1 - Math.floor(uv.getY(i) * 2)));
         point.fromBufferAttribute(a, i).applyMatrix4(node.matrixWorld);
         extent = Math.max(extent, Math.hypot(point.x, point.z));
+        const id = FrostCatacomb.index(point.x, point.z);
+        if (id >= 0 && map.tiles[id] && point.y > 0)
+          throw Error("building in the walkable district " + [floor, id, point.x, point.y, point.z]);
         count++;
       }
     });
     if (count < 8000 || !(min > extent + 5)) throw Error("coastal intersection " + [count, min, extent]);
+    if (faces > [40000, 55000, 32000][floor] || meshes > [5, 4, 3][floor])
+      throw Error("district budget " + [floor, faces, meshes]);
+    if (floor !== 1 && !roofMaterial.has(3)) throw Error("no slate in district " + floor);
     let eyes = 0;
     for (const q of map.rooms) {
       game.h.x = q.x;
@@ -258,7 +319,7 @@ async function coast() {
         eyes++;
       }
     }
-    runs.push({ floor, eyes, vertices: count, extent, min, max, far: view.camera.far });
+    runs.push({ floor, lots, eyes, vertices: count, faces, meshes, extent, min, max, far: view.camera.far });
     FrostPursuit.stop(view);
     Art.release(scene);
   }

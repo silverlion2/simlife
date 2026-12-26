@@ -17,6 +17,26 @@ const FrostScenic = (() => {
   const beat = (tick) => Math.round(((tick - 0.208) / 0.172) * 1e11) / 1e11;
   const tick = (p) => 0.208 + 0.172 * p;
 
+  // A 175–300 px watch needs a different composition from the big stage.
+  // Let the whole party walk in, then bring the fighting line forward.
+  // Reverse seeks, new frames and paused redraws share this exact camera.
+  function watch(plan, route, y, k, feedback) {
+    // The search has a top and bottom ledger and a retreat, the open sea
+    // has a moving sail and wing tips. Leave the entire frame for those.
+    if (!feedback || plan.search || route === 3) return null;
+    const ramp = smooth((k - 0.067) / 0.166) * smooth((1 - k) / 0.093);
+    if (!ramp) return null;
+    const wide = plan.actors.length > 2;
+    const gain = plan.hunt ? 0.153 : plan.elite ? 0.237 : plan.boss ? 0.318 : wide ? 0.422 : 0.522;
+    const scale = 1 + gain * ramp;
+    // 530–557 is the vanguard's usual mark. Keep both the rear caster
+    // and incoming cargo in frame. Anchor the lane in the lower fifth.
+    const at = plan.hunt ? 590 : wide ? 597 : 641;
+    const dx = ramp * (600 - at) - at * (scale - 1);
+    const dy = ramp * (plan.hunt ? 386 - y : 415 - y) - y * (scale - 1);
+    return { scale, dx, dy };
+  }
+
   // Keep the instant of contact, and every following contact, unchanged.
   // The first few hundredths of a beat show the contact pose. Recover with
   // a Hermite curve whose exit slope is one, before another weapon lands.
@@ -1493,6 +1513,6 @@ const FrostScenic = (() => {
     else if (route === 1) chains(c, t, pan);
     else breakers(c, t, pan);
   }
-  return { beat, tick, contact, morale, lunge, horizon, footfall, standard, foreground, relay };
+  return { beat, tick, watch, contact, morale, lunge, horizon, footfall, standard, foreground, relay };
 })();
 if (typeof module !== "undefined") module.exports = FrostScenic;

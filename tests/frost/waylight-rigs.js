@@ -21,6 +21,7 @@ async function play({ save, zone }) {
   const images = {},
     stats = [];
   view.qualityMode(2);
+  view.feedback = 1;
   function snap(tag) {
     const { scene, gl } = view,
       c = gl.getContext();
@@ -58,7 +59,40 @@ async function play({ save, zone }) {
     if (JSON.stringify(game.s) !== state) throw Error("renderer changed campaign");
     const key = zone + "-" + tag;
     images[key] = canvas.toDataURL("image/png").slice(22);
-    stats.push({ key, objects, triangles: Math.round(triangles), light: k?.count });
+    let strokes;
+    const shower = view.weather.getObjectByName("Rain on the hospice");
+    if ((zone === 0) !== !!shower) throw Error("weather crossed a threshold");
+    if (tag === "chase" && shower) {
+      // Compare the same frame with and without the rain. Keep the water
+      // displacement, clouds, lighting and simulation exactly as drawn.
+      if (!view.chase.sky.getObjectByName("Mist beyond the hospice")) throw Error("missing ravine");
+      if (!shower.visible || shower.material.uniforms.seconds.value !== view.t) throw Error("rain clock");
+      const pixels = () => {
+        const bytes = new Uint8Array(c.drawingBufferWidth * c.drawingBufferHeight * 4);
+        c.readPixels(0, 0, c.drawingBufferWidth, c.drawingBufferHeight, c.RGBA, c.UNSIGNED_BYTE, bytes);
+        return bytes;
+      };
+      const live = pixels();
+      shower.visible = false;
+      Art.lighting.render(view, scene, view.camera);
+      const dry = pixels();
+      shower.visible = true;
+      strokes = 0;
+      for (let i = 0; i < live.length; i += 4) {
+        if (
+          Math.abs(live[i] - dry[i]) +
+            Math.abs(live[i + 1] - dry[i + 1]) +
+            Math.abs(live[i + 2] - dry[i + 2]) >
+          8
+        )
+          strokes++;
+      }
+      if (strokes < 40 || strokes > live.length * 0.009) throw Error("rain coverage " + strokes);
+      shower.userData.advance(view.t, 0, view.quality);
+      if (shower.visible || shower.material.uniforms.precipitation.value) throw Error("rain in still mode");
+      shower.userData.advance(view.t, view.feedback, view.quality);
+    }
+    stats.push({ key, objects, triangles: Math.round(triangles), light: k?.count, strokes });
   }
   const k = game.kindling;
   const step = () => {

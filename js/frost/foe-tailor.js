@@ -281,7 +281,7 @@ Art.foeTailor = (() => {
         );
       }
       upper.add(f.bake());
-    } else aventail(upper, parts.wings ? 0xa1998c : undefined);
+    } else aventail(upper, parts.wings ? 0x494347 : undefined);
     head.position.y += 0.071;
     head.scale.setScalar(scholar ? 0.701 : boss ? 0.668 : 0.706);
     for (let i = 0; i < 2; i++) {

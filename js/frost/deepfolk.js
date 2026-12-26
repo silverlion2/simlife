@@ -205,7 +205,9 @@ Art.deepfolk = (() => {
         const a = side * (0.407 + j * 0.163);
         const r = 0.283 + j * 0.047;
         const pt = (h) => [sin(a) * h, 1.944 + cos(a) * h, -0.311 - 0.039 * j];
-        leaf(f, plate, haloLight, pt(r), pt(r + 0.417), 0.076, black);
+        // Tarnished panels with an inset luminous seam. Do not wash
+        // out the face when the crest lines up behind a casting arm.
+        leaf(f, plate, j%2 ? iron : bronze, pt(r), pt(r + 0.417), 0.076, haloLight);
         f.hoop(plate, ...pt(r + 0.279), 0.054, 0.008, 0, 0, 0, 10);
         f.rock(haloLight, ...pt(r + 0.279), 0.053, 0.066, 0.054);
       }
@@ -363,6 +365,9 @@ Art.deepfolk = (() => {
           body.position.z,
         );
       }
+      // A hovering creature can now blend out the foot plant. Do this
+      // before hit, knockdown and ground contact adjust the same joints.
+      parts.hover?.(u, motion);
       const shock = Art.motion.person(actor, u, body, upper, head, legs, arms, pose);
       Art.motion.transfer(actor, u, arms, pose, shock);
       Art.plates.pose(actor, u);
@@ -379,6 +384,7 @@ Art.deepfolk = (() => {
           }
         }
       }
+      parts.cape?.userData.flow?.(u, motion, actor, legs);
       if (u.fall) {
         Art.motion.settle(actor, u, body, upper, head, legs, arms, shade, parts.cape);
         parts.ground?.(u, motion);

@@ -192,8 +192,59 @@ Art.bestiary = (() => {
       for (const d of both)
         mask.tip(bone, d * 0.058, -0.166, snout - 0.029, 0.048, 0.153, 0.038, 0, 0, pi + 0.152 * d);
     }
+    if (!boss) {
+      // The old antler base is pinned through the temple. The concave
+      // nose is cut away on both sides of a narrow bridge.
+      const walnut = Art.horn(0x4d3022),
+        old = Art.horn(0xab926f);
+      for (const d of both) {
+        const q = (x, y, r) => [d * x, y, r];
+        const lip = q(0.057, -0.076, snout - 0.042);
+        mask.face(old, [
+          q(0.018, 0.012, z + 0.038),
+          lip,
+          q(0.1, -0.103, z + 0.012),
+          q(0.117, -0.06, z - 0.013),
+        ]);
+        mask.face(walnut, [q(0.089, -0.135, z + 0.054), q(0.104, -0.097, z + 0.038), lip]);
+        mask.rock(soot, ...q(0.043, -0.084, snout - 0.027), 0.023, 0.044, 0.023, 0.43, d * 0.457, d * 0.243);
+        mask.sweep(
+          old,
+          [
+            [d * 0.162, 0.08, 0.169, 0.011],
+            [d * 0.139, 0.019, 0.249, 0.015],
+            [d * 0.116, -0.061, z + 0.016, 0.016],
+            [d * 0.087, -0.133, z + 0.052, 0.005],
+          ],
+          5,
+        );
+        mask.sweep(
+          walnut,
+          [
+            [d * 0.135, -0.017, z - 0.033, 0.006],
+            [d * 0.116, -0.041, z + 0.01, 0.004],
+            [d * 0.104, -0.098, z + 0.031, 0.002],
+          ],
+          4,
+        );
+        if (!mage) {
+          for (const j of [0, 1, 2]) {
+            const x = 0.246 + j * 0.026,
+              y = 0.139 + j * 0.029;
+            mask.sweep(
+              j === 1 ? bronze : walnut,
+              [
+                [d * x, y, -0.025 - 0.03 * j, 0.069 - 0.005 * j],
+                [d * (x + 0.013), y + 0.015, -0.039 - 0.03 * j, 0.068 - 0.005 * j],
+              ],
+              7,
+            );
+          }
+        }
+      }
+    }
     leaf(mask, bone, bronze, [0, 0.031, z + 0.026], [0, 0.309, 0.112], 0.091, edge);
-    brooch(mask, bronze, gem, 0, 0.116, z - 0.008, 0.046, 6);
+    brooch(mask, bronze, gem, 0, 0.116, z - 0.008, boss ? 0.046 : 0.032, 6);
     mount(head, mask);
     const weapon = new Form();
     if (mage) {
@@ -267,7 +318,7 @@ Art.bestiary = (() => {
     mask.box(soot, 0, -0.121, z + 0.049, 0.196, 0.118, 0.073);
     for (let i = -2; i <= 2; i++) {
       mask.light(
-        i % 2 ? gem : 0xffbd43,
+        boss ? (i % 2 ? gem : 0xffbd43) : i % 2 ? 0xb64420 : 0xe68a49,
         i * 0.034,
         -0.126,
         z + 0.088,
@@ -290,6 +341,39 @@ Art.bestiary = (() => {
         ],
         6,
       );
+      if (!boss) {
+        const plate = Art.chased(0x503625);
+        const p = (x, y, f) => [d * x, y, z + f];
+        mask.face(
+          plate,
+          [p(0.119, -0.05, 0.068), p(0.149, -0.085, 0.087), p(0.213, -0.133, 0.047), p(0.202, -0.014, 0.022)],
+          undefined,
+          [0.39, 0.78, 0.92, 0.64],
+        );
+        mask.sweep(
+          copper,
+          [
+            [...p(0.101, -0.038, 0.071), 0.009],
+            [...p(0.119, -0.093, 0.091), 0.013],
+            [...p(0.143, -0.158, 0.073), 0.011],
+            [...p(0.169, -0.189, 0.034), 0.003],
+          ],
+          5,
+        );
+        for (const i of [0, 1, 2]) {
+          mask.rock(
+            brass,
+            ...p(0.133 + i * 0.027, -0.036 - i * 0.022, 0.067 - i * 0.008),
+            0.016,
+            0.019,
+            0.012,
+          );
+        }
+        // Soot cakes the lower edge of the air intake, leaving an
+        // uneven glint on the rubbed rim.
+        mask.beam(iron, p(0.016, -0.057, 0.099), p(0.103, -0.062, 0.096), 0.009, 0.007);
+        mask.beam(brass, p(0.009, -0.19, 0.089), p(0.092, -0.163, 0.093), 0.008, 0.008);
+      }
       mask.rock(bright, d * 0.167, -0.126, z + 0.069, 0.037, 0.039, 0.029);
       if (!mage) {
         mask.sweep(
@@ -370,7 +454,21 @@ Art.bestiary = (() => {
         for (let i = -1; i <= 1; i++) {
           const x = d * 0.089 + 0.137 * i,
             z = size * (i ? 0.872 : 1);
-          a.light(gem, x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
+          if (!boss) {
+            a.box(Art.verdigris(0x5d3826), x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
+            const yaw = i * 0.36;
+            a.light(
+              i === d ? 0xd17136 : 0xb54322,
+              x + 0.018 * Math.sin(yaw),
+              -0.007,
+              z + 0.013,
+              0.049,
+              0.058,
+              0.007,
+              0,
+              yaw,
+            );
+          } else a.light(gem, x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
           a.rock(brass, x, 0.053, z + 0.017, 0.034, 0.038, 0.031);
           a.box(iron, x, -0.01, z + 0.013, 0.018, 0.111, 0.017, 0, i * 0.36);
         }
@@ -404,7 +502,15 @@ Art.bestiary = (() => {
           0.287 + i * 0.015,
         );
         if (i < 3)
-          fore.rod(bright, d * 0.021, -0.283 + 0.068 * i, 0.024, 0.251 + i * 0.015, 0.027, 0.272 + i * 0.015);
+          fore.rod(
+            boss ? bright : i === 1 ? lit(0xbf5f29) : iron,
+            d * 0.021,
+            -0.283 + 0.068 * i,
+            0.024,
+            0.251 + i * 0.015,
+            0.027,
+            0.272 + i * 0.015,
+          );
       }
       mount(arms[slot].upper, a);
       mount(arms[slot].lower, fore);
@@ -550,6 +656,7 @@ Art.bestiary = (() => {
       mask = new Form(),
       coat = new Form();
     const z = mage ? 0.285 : 0.267;
+    const iceWire = boss ? light : lit(0x59bbce);
     Art.panoply.visor(mask, head, p, z, -0.028, 0.079, loops);
     leaf(mask, pearl, frost, [0, 0.17, 0.174], [0, -0.245, z + 0.046], 0.049, edge, 0.452);
     for (const d of both) {
@@ -562,7 +669,28 @@ Art.bestiary = (() => {
         ],
         6,
       );
-      leaf(mask, frost, pearl, [d * 0.168, 0.082, z - 0.093], [d * 0.059, -0.205, z], 0.039, light, 0.47);
+      if (!boss) {
+        // Pierced sabre-shaped cheek guard. The enamel feathers and the
+        // white cutting edge follow the sill of the eye socket.
+        const p = (x, y, v) => [d * x, y, z + v];
+        const enamel = Art.lacquer(0x153043);
+        for (let j = 0; j < 3; j++) {
+          const a = p(0.047 + 0.038 * j, -0.069 + 0.008 * j, 0.024 - 0.008 * j);
+          const b = p(0.019 + 0.031 * j, -0.217 + 0.033 * j, 0.036 - 0.016 * j);
+          leaf(mask, blue, enamel, a, b, 0.023, j === 0 ? frost : edge, 0.239);
+        }
+        mask.sweep(
+          blue,
+          [
+            [...p(0.023, -0.086, 0.011), 0.011],
+            [...p(0.093, -0.071, 0.039), 0.013],
+            [...p(0.145, -0.058, 0.021), 0.009],
+            [...p(0.187, -0.026, -0.054), 0.005],
+          ],
+          5,
+        );
+      }
+      leaf(mask, frost, pearl, [d * 0.168, 0.082, z - 0.093], [d * 0.059, -0.205, z], 0.039, iceWire, 0.47);
       for (let i = 0; i < 4; i++)
         leaf(
           mask,
@@ -571,11 +699,11 @@ Art.bestiary = (() => {
           [d * (0.039 + 0.021 * i), 0.039, 0.209],
           [d * (0.198 + 0.052 * i), 0.357 - i * 0.079, -0.112 - 0.052 * i],
           0.045,
-          i % 2 ? light : edge,
+          i % 2 ? iceWire : edge,
         );
       if (!boss) {
         const len = mage ? 0.68 : 0.49;
-        leaf(mask, violet, pearl, [d * 0.161, 0.057, 0.047], [d * 0.264, len, -0.232], 0.074, light, 0.478);
+        leaf(mask, violet, pearl, [d * 0.161, 0.057, 0.047], [d * 0.264, len, -0.232], 0.074, iceWire, 0.478);
         if (mage) {
           mask.hoop(edge, d * 0.191, -0.154, 0.189, 0.048, 0.011, 0, 0, 0, 9);
           leaf(mask, pearl, blue, [d * 0.191, -0.154, 0.189], [d * 0.187, -0.347, 0.177], 0.039, light);
@@ -740,6 +868,66 @@ Art.bestiary = (() => {
     mount(head, mask);
     mount(torso, coat);
   }
+  // The field colours are sewn hide. The crest on the other arm of
+  // the standard is pinned through its axle, so a runner can rock it
+  // without detaching it from the shoulder frame.
+  function standard(frame, p, corner) {
+    const [a, b, c, d] = corner,
+      patch = Art.hide(p.cloth),
+      dark = Art.hide(0x332322);
+    const edge = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+    const rows = [];
+    for (let j = 0; j <= 5; j++) {
+      const y = j * 0.2,
+        row = [];
+      for (let k = 0; k <= 6; k++) {
+        const x = k / 6,
+          point = edge(edge(a, b, x), edge(d, c, x), y);
+        const fold = Math.sin(y * 4.6 + x * 6.4) * x;
+        point[2] += 0.035 * fold;
+        if (j === 5 && k === 5) point[1] += 0.046;
+        if (k === 6 && j === 3) point[0] += 0.038;
+        row.push(point);
+      }
+      rows.push(row);
+    }
+    for (let j = 1; j < rows.length; j++) {
+      const u = rows[j - 1],
+        v = rows[j];
+      for (let k = 1; k < u.length; k++) {
+        frame.face(
+          k === 1 ? dark : patch,
+          [u[k - 1], u[k], v[k], v[k - 1]],
+          undefined,
+          [0.87, 0.87, 0.72, 0.68],
+        );
+        if (j === 1 || j === 5)
+          frame.beam(j === 1 ? gold : iron, (j === 1 ? u : v)[k - 1], (j === 1 ? u : v)[k], 0.011, 0.013);
+      }
+      frame.beam(iron, u[0], v[0], 0.015, 0.014);
+      frame.rock(gold, v[0][0] - 0.017, v[0][1] + 0.009, v[0][2] + 0.006, 0.026, 0.028, 0.023);
+      frame.beam(Art.hide(0x815535), u[6], v[6], 0.011, 0.009);
+    }
+    const pivot = [0, 2.719, -0.471],
+      brace = [-0.191, 2.655, -0.493];
+    frame.sweep(
+      iron,
+      [
+        [-0.507, 2.494, -0.483, 0.031],
+        [-0.304, 2.633, -0.509, 0.026],
+        [...brace, 0.022],
+        [...pivot, 0.016],
+      ],
+      6,
+    );
+    // Buckle the lower corner to the slanted shaft. A through-pin
+    // carries the rosette in front of the folded leather.
+    const shoe = [-0.422, 2.224, -0.406];
+    frame.beam(Art.hide(0x815535), shoe, d, 0.026, 0.024);
+    frame.beam(Art.chased(0x8d5838), shoe, brace, 0.025, 0.026);
+    frame.rod(iron, -0.661, 2.31, -0.478, 0.032, 0.104, 0.032, pi * 0.5);
+    frame.rod(gold, 0, 2.719, -0.476, 0.083, 0.087, 0.084, pi * 0.5);
+  }
   function trophies(p, torso, loops) {
     if (!p.elite && !p.vault) return;
     const frame = new Form(),
@@ -760,8 +948,10 @@ Art.bestiary = (() => {
         [x + 0.296 * d, 2.071, -0.521],
         [x - 0.02 * d, 2.198, -0.451],
       ];
-      frame.face(Art.lacquer(p.cloth), corners);
-      for (let k = 0; k < 4; k++) frame.beam(gold, corners[k], corners[(k + 1) % 4], 0.016);
+      if (p.vault) {
+        frame.face(Art.lacquer(p.cloth), corners);
+        for (let k = 0; k < 4; k++) frame.beam(gold, corners[k], corners[(k + 1) % 4], 0.016);
+      } else standard(frame, p, corners);
       crest(frame, iron, gold, jewel, x + 0.154 * d, 2.31, -0.434, 0.113, 2 + n * 2);
       if (p.vault) chain(frame, gold, [x, 2.459, -0.482], [0, 2.584, -0.477], 0.288, 0.026, 17);
     }
@@ -801,8 +991,19 @@ Art.bestiary = (() => {
     } else crest(seal, iron, gold, jewel, 0, 0, 0, 0.164, n * 2 + 2);
     const emblem = mount(torso, seal, 0, p.vault ? 2.929 : 2.719, -0.471);
     loops.push((u, t) => {
-      emblem.position.y = (p.vault ? 2.929 : 2.719) + 0.031 * Math.cos(t * 2);
-      emblem.rotation.z = Math.sin(t * 2.29) * 0.084;
+      if (p.vault) {
+        emblem.position.y = 2.929 + 0.031 * Math.cos(t * 2);
+        emblem.rotation.z = Math.sin(t * 2.29) * 0.084;
+      } else {
+        const hit = u.reaction;
+        const recoil = hit && hit.span ? (hit.life / hit.span) * (hit.hit?.side || 1) : 0;
+        const load = u.fall
+          ? 0.369
+          : FrostConditions.ice(u) > 0
+            ? 0
+            : 0.056 * Math.sin(t * 2.29) + 0.096 * Math.sin(u.walk || 0) + 0.32 * recoil;
+        emblem.rotation.z = load;
+      }
     });
     mount(torso, frame);
   }

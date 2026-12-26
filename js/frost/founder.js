@@ -8,12 +8,12 @@ Art.founder = (() => {
   const { sin, cos, abs, max } = Math;
   const D = Art.deepfolk;
   const { sides, cap, smooth, chain, rivets, bronze, gold, iron, silver, black } = D;
-  const ochre = alloy(0xb64524),
-    red = chased(0x713525),
-    brass = alloy(0xd78945),
-    edge = alloy(0xffce7e);
-  const aged = verdigris(0x42716a),
-    casing = verdigris(0x28434c),
+  const ochre = verdigris(0x945238),
+    red = chased(0x643f32),
+    brass = alloy(0xae7342),
+    edge = alloy(0xd9ac71);
+  const aged = verdigris(0x46493f),
+    casing = verdigris(0x363938),
     slag = alloy(0x25242b),
     tube = hide(0x533930);
   const heat = 0xff6e21,
@@ -112,18 +112,22 @@ Art.founder = (() => {
       for (let j = 0; j < 4; j++) {
         const a = -0.265 + 0.1325 * j,
           b = a + 0.1325;
-        f.face(i % 3 ? ochre : red, [
-          p(a, -0.107, 0.924),
-          p(b, -0.107, 0.924),
-          p(b, 0.387, 0.978),
-          p(a, 0.387, 0.978),
-        ]);
-        f.face(i % 3 ? casing : aged, [
-          p(a, 0.387, 0.978),
-          p(b, 0.387, 0.978),
-          p(b, 0.762, 0.762),
-          p(a, 0.762, 0.762),
-        ]);
+        // Vertical ash streaks pick out the hotter lower casting. Keep
+        // the edge buried next to each joint darker than the worn crown.
+        const a0 = j ? 0.87 + 0.19 * cos(i * 11 + j * 3) : 0.41;
+        const a1 = j < 3 ? 0.87 + 0.19 * cos(i * 11 + (j + 1) * 3) : 0.5;
+        f.face(
+          i % 3 ? ochre : red,
+          [p(a, -0.107, 0.924), p(b, -0.107, 0.924), p(b, 0.387, 0.978), p(a, 0.387, 0.978)],
+          undefined,
+          [a0 * 0.64, a1 * 0.64, a1, a0],
+        );
+        f.face(
+          i % 3 ? casing : aged,
+          [p(a, 0.387, 0.978), p(b, 0.387, 0.978), p(b, 0.762, 0.762), p(a, 0.762, 0.762)],
+          undefined,
+          [a0 * 0.59, a1 * 0.59, a1 * 0.94, a0 * 0.94],
+        );
       }
       f.beam(brass, p(-0.251, -0.124, 0.914), p(-0.251, 0.394, 0.988), 0.039, 0.049);
       f.rock(gold, ...p(0.19, 0.297, 0.982), 0.063, 0.081, 0.071);
@@ -176,7 +180,7 @@ Art.founder = (() => {
     f.rod(black, 0, 0.014, 0.821, 1.246, 0.317, 1.244, pi * 0.5);
     f.rod(ember, 0, 0.019, 1.003, 0.972, 0.064, 0.962, pi * 0.5);
     f.rod(flame, 0, 0.011, 1.037, 0.781, 0.017, 0.788, pi * 0.5);
-    f.orb(white, 0, 0, 1.051, 0.62, 0.504, 0.196);
+    f.orb(white, 0, 0, 1.051, 0.47, 0.376, 0.094);
     for (let j = -4; j <= 4; j++) {
       const x = 0.103 * j;
       f.box(slag, x, 0.027, 1.109, 0.043, 0.967 - 0.021 * j * j, 0.063);
@@ -198,6 +202,39 @@ Art.founder = (() => {
         0.059,
       );
     return f;
+  }
+  // The five dampers turn about their own pins to admit a blast of air.
+  // The hot lining is continuous behind them. The grille can close
+  // as pressure drops or the furnace is struck out of a cast.
+  function damper(skull) {
+    const slats = [];
+    for (let j = -2; j <= 2; j++) {
+      const y = j * 0.059;
+      const span = 2 * Math.sqrt(0.17 * 0.17 - y * y);
+      const f = new Form();
+      f.box(slag, 0, 0, 0, span, 0.058, 0.009);
+      f.box(j % 2 ? red : ochre, 0, 0.018, 0.005, span - 0.012, 0.014, 0.004);
+      f.beam(brass, [-span * 0.46, 0.024, 0.008], [span * 0.46, 0.024, 0.008], 0.003, 0.003);
+      for (const d of sides) f.rock(iron, d * span * 0.383, -0.003, 0.006, 0.013, 0.014, 0.009);
+      slats.push(mount(skull, f, 0, -0.109 + y, 0.533));
+    }
+    // The heads of the pivot shaft are visible from the flanks even
+    // when the front grille is eclipsed by a hammer or a raised leg.
+    const cams = sides.map((d) => {
+      const f = new Form();
+      f.box(aged, d * 0.008, 0, 0, 0.019, 0.163, 0.047);
+      f.box(brass, d * 0.018, 0, 0, 0.005, 0.127, 0.013);
+      for (const k of sides) f.rock(edge, d * 0.009, k * 0.077, 0, 0.024, 0.039, 0.042);
+      return mount(skull, f, d * 0.61, 0.063, 0.018);
+    });
+    return (power, live) => {
+      for (let i = 0; i < slats.length; i++) {
+        const lag = 0.12 * abs(i - 2);
+        const open = smooth((power - lag) / (1 - lag));
+        slats[i].rotation.x = (0.556 + 0.777 * open) * live;
+      }
+      for (const cam of cams) cam.rotation.x = slats[2].rotation.x - 0.18;
+    };
   }
   function visor() {
     const f = new Form();
@@ -238,7 +275,31 @@ Art.founder = (() => {
         ],
         7,
       );
-      f.rock(white, d * 0.174, 0.113, 0.38, 0.094, 0.067, 0.062);
+      f.rock(white, d * 0.174, 0.113, 0.38, 0.061, 0.057, 0.044);
+      // The iron brow casts onto the narrow clinker slit. Two retaining
+      // bolts stop the worn lower lip lifting under pressure.
+      f.sweep(
+        brass,
+        [
+          [d * 0.047, 0.141, 0.455, 0.011],
+          [d * 0.188, 0.155, 0.41, 0.022],
+          [d * 0.335, 0.192, 0.317, 0.012],
+          [d * 0.433, 0.284, 0.17, 0.003],
+        ],
+        5,
+      );
+      f.sweep(
+        red,
+        [
+          [d * 0.081, 0.031, 0.391, 0.012],
+          [d * 0.224, 0.068, 0.36, 0.029],
+          [d * 0.33, 0.112, 0.305, 0.013],
+          [d * 0.411, 0.196, 0.223, 0.005],
+        ],
+        5,
+      );
+      for (const j of [0, 1])
+        f.rock(edge, d * (0.232 + j * 0.099), 0.049 + j * 0.048, 0.374 - j * 0.06, 0.038, 0.037, 0.023);
       f.rock(ochre, d * 0.263, -0.111, 0.257, 0.318, 0.339, 0.192, 0, d * 0.277);
       f.rod(bronze, d * 0.4, 0.063, 0.018, 0.483, 0.277, 0.452, 0, 0, pi / 2);
       f.rod(edge, d * 0.546, 0.063, 0.018, 0.319, 0.051, 0.321, 0, 0, pi / 2);
@@ -255,10 +316,14 @@ Art.founder = (() => {
       ],
       8,
     );
-    f.rod(ochre, 0, -0.109, 0.361, 0.406, 0.312, 0.422, pi * 0.5);
-    f.rod(slag, 0, -0.109, 0.522, 0.351, 0.021, 0.356, pi * 0.5);
-    for (let i = -2; i <= 2; i++)
-      f.box(i % 2 ? ember : flame, 0, -0.107 + i * 0.054, 0.541, 0.271 - 0.031 * i * i, 0.023, 0.033);
+    f.rod(ochre, 0, -0.109, 0.361, 0.406, 0.249, 0.422, pi * 0.5);
+    f.rod(slag, 0, -0.109, 0.491, 0.362, 0.013, 0.356, pi * 0.5);
+    f.rod(ember, 0, -0.109, 0.498, 0.316, 0.003, 0.312, pi * 0.5);
+    f.rod(flame, 0, -0.109, 0.501, 0.192, 0.002, 0.188, pi * 0.5);
+    for (const d of sides) {
+      f.box(iron, d * 0.164, -0.109, 0.532, 0.019, 0.162, 0.031);
+      f.rock(brass, d * 0.164, -0.11, 0.548, 0.019, 0.032, 0.017);
+    }
     f.hoop(edge, 0, -0.109, 0.531, 0.191, 0.022, 0, 0, 0, 24);
     return f;
   }
@@ -283,6 +348,17 @@ Art.founder = (() => {
       1,
       18,
     );
+    const wall = f.parts.get(casing.material);
+    for (let i = 0; i < wall.p.length; i += 3) {
+      const x = wall.p[i],
+        y = wall.p[i + 1],
+        z = wall.p[i + 2];
+      const grain = 0.811 + 0.169 * sin(x * 19 + z * 23 + y * 0.76 + d);
+      const smoke = grain * (1 - 0.57 * smooth((y - height + 0.392) / 0.379));
+      wall.c[i] *= smoke;
+      wall.c[i + 1] *= smoke;
+      wall.c[i + 2] *= smoke;
+    }
     for (let j = 0; j < 6; j++) {
       const a = (j * tau) / 6;
       f.box(j % 2 ? brass : bronze, sin(a) * 0.235, 0.614, cos(a) * 0.235, 0.061, 0.853, 0.069, 0, a);
@@ -650,6 +726,7 @@ Art.founder = (() => {
     const actor = new T.Group(),
       body = mount(actor, frame());
     const skull = mount(body, visor(), 0, 0.776, 0.638);
+    const draught = damper(skull);
     const shade = Art.shadow(5.138, 4.372, 0.917);
     actor.add(shade);
     const pair = sides.map((d) => arm(body, d));
@@ -783,8 +860,9 @@ Art.founder = (() => {
         skull.rotation.y += shock.yaw;
       }
       turbine.rotation.z = rpm;
-      core.scale.setScalar(2.117 + 0.437 * sin(t * 5.716) + 1.482 * pressure + 1.033 * burst + 0.708 * phase);
-      core.material.opacity = (0.692 + 0.119 * sin(t * 9.061) + 0.161 * pressure) * (1 - sink);
+      draught(pressure + 0.32 * drive + 0.21 * burst + 0.086 * phase, active * (1 - buckle * 0.57));
+      core.scale.setScalar(1.81 + 0.23 * sin(t * 5.716) + 1.26 * pressure + 0.847 * burst + 0.485 * phase);
+      core.material.opacity = (0.54 + 0.102 * sin(t * 9.061) + 0.216 * pressure) * (1 - sink);
       for (const p of pair) {
         const { shoulder, elbow, punch, flank, d } = p;
         const brace = drive + stroke * (1 - drive);

@@ -19,6 +19,7 @@ const FrostChase = (() => {
   }
   const state = () => ({
     yaw: 0,
+    spin: 0,
     pitch: 0,
     free: false,
     drag: /** @type {any} */ (null),
@@ -44,11 +45,12 @@ const FrostChase = (() => {
   }
   function orbit(m, dx, dy) {
     m.free = true;
+    m.spin = 0;
     m.yaw = wrap(m.yaw - dx * 0.005);
     m.pitch = clamp(m.pitch + dy * 0.0036, -0.305, 0.663);
   }
   function refocus(m) {
-    m.pitch = 0;
+    m.pitch = m.spin = 0;
     m.free = false;
   }
   // Explicit selection never issues an auto-attack. A player who changes
@@ -107,15 +109,83 @@ const FrostChase = (() => {
   // boom throughout the bout so the landing and the counter share a view.
   const forge = { radius: 1.863, centre: 2.537, width: 1.19, height: 5.51, pull: 1.748 };
   function framing(g, e) {
-    if (e?.lookingGlass) return {radius:1.213,centre:1.396,width:1.23,height:2.86,pull:.931};
+    if (e?.lookingGlass) return { radius: 1.213, centre: 1.396, width: 1.23, height: 2.86, pull: 0.931 };
     if (e?.boarder != null) return officers[e.boarder] ?? null;
     if (e?.kind !== 2) return null;
     if (e.roadborn != null || g.caravan) return road[e.roadborn ?? g.zone] ?? null;
     if (e.marionette) return watch[2];
-    if (g.zone === 1 && g.wave === 3 && (g.rank >= 2 || g.kindling) && !g.trail && !g.delve && !g.vigil &&
-        !g.boarding && !g.prism && !g.siege && !g.wreck && !g.finale && !g.practice && !g.leg)
+    if (
+      g.zone === 1 &&
+      g.wave === 3 &&
+      (g.rank >= 2 || g.kindling) &&
+      !g.trail &&
+      !g.delve &&
+      !g.vigil &&
+      !g.boarding &&
+      !g.prism &&
+      !g.siege &&
+      !g.wreck &&
+      !g.finale &&
+      !g.practice &&
+      !g.leg
+    )
       return forge;
     return g.vigil ? (watch[g.vigil.chapter] ?? null) : null;
+  }
+  // At guard distance a third shoulder can sit directly in front of a
+  // locked opponent, even when neither of the two fighters overlaps the
+  // centre of the screen. Compare both sight lines in the horizontal
+  // plane. A body between the lens and a face costs more than one behind.
+  function block(r, a, d) {
+    const across = clamp(1 - Math.abs(a) / (r + Math.max(0, d) * 0.074), 0, 1);
+    const plane = clamp((3.61 - Math.abs(d)) / 2.01, 0, 1);
+    return across * across * plane * (d > 0 ? 1.6 : 0.36);
+  }
+  function cover(g, h, target, yaw) {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const x = target.x - h.x,
+      z = target.z - h.z;
+    const cross = x * c - z * s,
+      depth = x * s + z * c;
+    let cost = 0;
+    for (const e of g.enemies) {
+      if (e === target || !valid(e)) continue;
+      const dx = e.x - h.x,
+        dz = e.z - h.z;
+      if (dx * dx + dz * dz > 40) continue;
+      const side = dx * c - dz * s,
+        ahead = dx * s + dz * c;
+      const r = e.kind === 2 ? 1.44 : e.creature ? 1.018 : 0.91;
+      cost += 1.56 * block(r, side, ahead) + block(r, side - cross, ahead - depth);
+    }
+    return cost;
+  }
+  function escort(g, m, h, target, bearing, bias, dist) {
+    let packed = 0;
+    for (const e of g.enemies)
+      if (e !== target && valid(e)) packed += clamp((4.34 - reach(h, e)) * 0.51, 0, 1);
+    const density = clamp(packed * 0.636, 0, 1) * clamp((4.81 - dist) / 1.96, 0, 1);
+    if (!density) return null;
+    const first = !m.kicked;
+    let pick = bearing + bias,
+      best = Infinity;
+    for (const hand of [1, -1]) {
+      for (const angle of [bias, 1.046, 1.267, 1.473, 0.622]) {
+        const yaw = bearing + angle * hand;
+        const turn = first ? 0 : Math.abs(wrap(yaw - m.yaw));
+        const correction = turn * (0.524 + 0.821 * turn);
+        const obstruction = cover(g, h, target, yaw) * density;
+        const penalty = (angle - bias) ** 2 * 0.412 + (hand === 1 ? 0 : 0.056);
+        const margin = Math.max(0, 0.836 - dist * Math.sin(angle));
+        const score = obstruction + correction + penalty + margin * margin * 2;
+        if (score + 1e-5 < best) {
+          best = score;
+          pick = yaw;
+        }
+      }
+    }
+    return { pick, density };
   }
   /** @param {{x:number,z:number,kind:number,retreat:number}|null} residual */
   function track(g, m, dt, magnification = 1, residual = null) {
@@ -155,15 +225,34 @@ const FrostChase = (() => {
     const k = first ? 1 : 1 - Math.exp(-dt * 4.1);
     // At melee distance open the angle until both silhouettes read in
     // profile. Keep the horizontal offset on the same side across blows.
+    let congestion = 0;
     if (target && !m.free && dist > 0.4) {
       const bias = 0.083 + close * (g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
-      const diff = wrap(heading(h, target) + bias - m.yaw);
-      const max = first ? Math.PI : 3.694 * dt;
-      m.yaw = wrap(m.yaw + clamp(diff * speed, -max, max));
-    }
+      const bearing = heading(h, target);
+      const flank =
+        !boss && !g.boarding && !residual && dist < 4.81 && g.enemies.length > 1
+          ? escort(g, m, h, target, bearing, bias, dist)
+          : null;
+      congestion = flank?.density || 0;
+      const diff = wrap((flank?.pick ?? bearing + bias) - m.yaw);
+      if (first) {
+        m.yaw = wrap(m.yaw + diff);
+        m.spin = 0;
+      } else if (dt > 0) {
+        // A few degrees of leeway prevent small stance corrections from
+        // constantly steering the player's movement. Filter velocity in
+        // seconds, not angular displacement in frames.
+        const deflection = Math.sign(diff) * Math.max(0, Math.abs(diff) - 0.124 * congestion);
+        const rate = 3.694 - 1.277 * congestion;
+        const goal = clamp((deflection * speed) / dt, -rate, rate);
+        const inertia = Math.exp(-dt * 14) * congestion;
+        m.spin = clamp(mix(goal, m.spin || 0, inertia), -rate, rate);
+        m.yaw = wrap(m.yaw + m.spin * dt);
+      }
+    } else m.spin = 0;
     const zoom = clamp(magnification, 0.62, 1.55);
     const boom = 6.118 / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09;
-    const rise = 3.334 / zoom + size * 0.612;
+    const rise = (3.334 + 1.209 * congestion) / zoom + size * 0.612;
     const turn = m.pitch;
     m.arm = mix(m.arm, Math.max(1.418, boom * Math.cos(turn) - rise * Math.sin(turn)), k);
     m.up = mix(m.up, Math.max(1.68, 1.176 + boom * Math.sin(turn) + rise * Math.cos(turn)), k);
@@ -279,10 +368,10 @@ const FrostChase = (() => {
       const deck = typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath;
       for (const p of deck.posts)
         bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.r + (p.i > 2 ? 0.26 : 0), h: p.height });
-      for (const p of foreground)
-        bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.w, h: p.h });
+      for (const p of foreground) bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.w, h: p.h });
     }
-    for(const a of g.prism?.stations||[])bodies.push({x:a.x-origin.x,z:a.z-origin.z,w:.399,h:1.85});
+    for (const a of g.prism?.stations || [])
+      bodies.push({ x: a.x - origin.x, z: a.z - origin.z, w: 0.399, h: 1.85 });
     const wagon = g.caravan?.cart;
     if (wagon) bodies.push({ x: wagon.x - origin.x, z: wagon.z - origin.z, w: 1.619, h: 3.023 });
     // A shallow portrait hides the far wing of the ray and the drill's

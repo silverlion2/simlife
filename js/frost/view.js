@@ -292,6 +292,7 @@ const FrostView = (() => {
       this.gate = null;
       this.scene = new T.Scene();
       this.scene.userData.quay=town;
+      if(!town)this.scene.userData.melee=new T.Vector3();
       this.treads = FrostFX.treads.create(this);
       const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024, 0x775959, 0x244458, 0x193753, 0x273853][
         zone + 1
@@ -487,7 +488,8 @@ const FrostView = (() => {
       Art.vespers.ignite(this);
       this.standard = null;
       this.raiseStandard();
-      this.weather = FrostFX.weather(zone, terrain.userData.firepots);
+      const shower = zone === 0 && Art.vespers.arena(this.game) ? this.paving?.rain() : null;
+      this.weather = FrostFX.weather(zone, terrain.userData.firepots, shower);
       this.scene.add(this.weather);
       this.light = light(0, 2, 1, 0xffeccf, 3.6, 4);
       this.dress();
@@ -1495,6 +1497,7 @@ const FrostView = (() => {
         }
         ctx.restore();
       };
+      let exhibit = 0, clearSides;
       const paint = (angle) => {
         subject.rotation.y = angle;
         if (resident != null) {
@@ -1510,7 +1513,11 @@ const FrostView = (() => {
         }
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const study = folio && Art.tactics.frame(subject, angle, canvas.width / canvas.height);
+        const study = folio
+          ? Art.tactics.frame(subject, angle, canvas.width / canvas.height)
+          : rack && exhibit
+            ? rack.motion(angle, expanded, exhibit, !!clearSides, this.inspection?.trial?.wide)
+            : null;
         const radius = study ? study.r : rack ? rack.radius(angle, expanded) : pier
           ? pier.radius * Math.max(1, canvas.height / canvas.width)
           : turret || pet || foe?.carapace || foe?.whale || deep != null || resident != null
@@ -1561,6 +1568,8 @@ const FrostView = (() => {
         scheduled = 0;
       let animation = 0;
       const detach = () => {
+        clearSides?.(0);
+        clearSides = null;
         cancelAnimationFrame(animation);
         animation = 0;
         cancelAnimationFrame(scheduled);
@@ -1622,8 +1631,17 @@ const FrostView = (() => {
         detach,
         angle: () => subject.rotation.y,
         turn: (d) => paint(subject.rotation.y + d),
+        onRack: !!rack && mannequin,
+        freeze: () => {
+          if (!animation || !clearSides || dragging) return false;
+          detach();
+          this.studio.setSize(canvas.width, canvas.height, false);
+          paint(subject.rotation.y);
+          return true;
+        },
         study: (sample) => {
           if (!subject.userData.pose || dragging) return;
+          exhibit = 0;
           const angle = subject.rotation.y;
           detach();
           this.studio.setSize(canvas.width, canvas.height, false);
@@ -1642,7 +1660,13 @@ const FrostView = (() => {
             previous = now;
             const target = Math.min(age / duration, 1),
               angle = subject.rotation.y;
-            studyPose({ ...sample(target), angle }, 0.76 + age);
+            const frame = sample(target);
+            exhibit = frame.exhibit || 0;
+            if (rack && exhibit) {
+              clearSides ??= rack.clearSides();
+              clearSides(exhibit);
+            }
+            studyPose({ ...frame, angle }, 0.76 + age);
             if (target >= 1) {
               detach();
               this.studio.setSize(canvas.width, canvas.height, false);
@@ -1677,7 +1701,12 @@ const FrostView = (() => {
         },
       };
       canvas.onpointerdown = (e) => {
-        if (animation) detach();
+        // Keep the last live frame while dragging a strike. Revealing
+        // the stale idle canvas here would flash the pre-swing pose.
+        if (animation && clearSides) {
+          cancelAnimationFrame(animation);
+          animation = 0;
+        } else if (animation) detach();
         dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, base: subject.rotation.y, origin: offset };
         canvas.setPointerCapture(e.pointerId);
       };
@@ -2620,6 +2649,7 @@ const FrostView = (() => {
         this.treads.strike(this.floorHit);
         this.floorHit = null;
       }
+      FrostDaylight.melee(this.scene,g);
       this.waylight?.step(t);
       this.duelLights?.step(t,dt);
       this.hero.visible = this.ring.visible = !this.build;
@@ -2738,7 +2768,7 @@ const FrostView = (() => {
         this.fire.userData.time.value = t;
       }
       this.weather.visible = !this.build && !this.seasonal && !g.vigil && !g.boarding && !g.prism;
-      if (this.weather.visible) this.weather.userData.advance(t);
+      if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
       if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
       this.treads.update();

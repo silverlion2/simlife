@@ -19,11 +19,61 @@ Art.traffic = (() => {
     flag,
     lantern,
     crate,
-    barrel,
     slate,
   } = Art.townKit;
   const C = FrostCivic;
   const both = [-1, 1];
+  // The water clears the brass lip at r = .364 and reaches the basin
+  // at r = .571, y = .455. Droplet highlights use this same trajectory.
+  const spout = (u) => 0.259 + 0.312 * u;
+  const jet = (u) => 1.272 + 0.594 * u - 1.411 * u * u;
+  function water(f, x, z, i) {
+    const angle = (tau * i) / 6 + 0.228,
+      c = Math.cos(angle),
+      s = Math.sin(angle);
+    const axis = (r, y, w) => [x + c * r, y, z + s * r, w];
+    f.sweep(bronze, [axis(0.161, 1.237, 0.041), axis(0.227, 1.254, 0.036), axis(0.259, 1.272, 0.042)], 6);
+    const path = [];
+    for (let j = 0; j <= 9; j++) {
+      const u = j / 9;
+      path.push(axis(spout(u), jet(u), 0.008 + 0.011 * (1 - u) ** 3));
+    }
+    f.sweep(alloy(0x43626b), path, 3);
+    // Narrow broken reflections run on the lee side of the falling water.
+    const streak = (u, offset) => {
+      const r = spout(u) + 0.009,
+        side = offset + 0.0049 * Math.sin(17 * u + i);
+      return [x + c * r - s * side, jet(u) + 0.008, z + s * r + c * side];
+    };
+    for (let j = 0; j < 9; j++) {
+      const a = j / 9,
+        b = (j + 1) / 9;
+      f.face(
+        lit(j < 2 ? 0xb3c4c8 : 0x8baeb5),
+        [streak(a, -0.005), streak(a, 0.007), streak(b, 0.004), streak(b, -0.005)],
+        undefined,
+        [0.29, 0.73, 0.35 + 0.23 * Math.sin(i - j), 0.18],
+      );
+    }
+    // Only the crests break the surface. A complete glowing ring reads
+    // as a painted symbol when the camera is just above the water.
+    const ripple = (a, r) => [
+      x + c * spout(1) + Math.cos(a) * r,
+      0.454 + 0.0031 * Math.sin(4 * a + i),
+      z + s * spout(1) + Math.sin(a) * r,
+    ];
+    for (let j = 0; j < 11; j++) {
+      const a = (j * tau) / 11 + angle,
+        b = a + 0.559;
+      const r = j < 6 ? 0.048 : 0.067;
+      f.face(
+        lit(j < 6 ? 0x769292 : 0x92afae),
+        [ripple(a, r), ripple(a, r + 0.011), ripple(b, r + 0.008), ripple(b, r)],
+        undefined,
+        [0.51, 0.19, 0.44, 0.96],
+      );
+    }
+  }
   function fountain(f, x, z) {
     for (const [y, r, h, m] of [
       [0.044, 0.882, 0.087, granite],
@@ -31,7 +81,7 @@ Art.traffic = (() => {
       [0.249, 0.726, 0.231, ashlar],
       [0.337, 0.781, 0.067, bronze],
       [0.381, 0.744, 0.091, cut],
-      [0.409, 0.652, 0.083, 0x397d97],
+      [0.409, 0.652, 0.083, alloy(0x2c535b)],
     ])
       f.rod(m, x, y, z, r * 2, h, r * 2);
     f.turn(
@@ -54,24 +104,55 @@ Art.traffic = (() => {
     );
     f.rod(trim, x, 1.219, z, 0.732, 0.051, 0.732);
     f.orb(trim, x, 1.311, z, 0.194, 0.312, 0.194);
-    for (let i = 0; i < 6; i++) {
-      const a = (i * tau) / 6,
-        d = Math.cos(a),
-        u = Math.sin(a);
-      f.sweep(
-        lit(0x89d9f4),
-        [
-          [x + 0.111 * d, 1.274, z + 0.111 * u, 0.013],
-          [x + 0.32 * d, 1.324, z + 0.32 * u, 0.02],
-          [x + 0.411 * d, 1.199, z + 0.411 * u, 0.021],
-          [x + 0.504 * d, 0.956, z + 0.504 * u, 0.017],
-          [x + 0.578 * d, 0.45, z + 0.578 * u, 0.019],
-        ],
-        5,
-      );
-      f.hoop(lit(0xb6efff), x + 0.538 * d, 0.462, z + 0.538 * u, 0.073, 0.009, pi / 2, 0, 0, 9);
+    for (let i = 0; i < 6; i++) water(f, x, z, i);
+  }
+  const waterlight = new T.Color(0xbcd5d9),
+    amber = new T.Color(0xeacc99);
+  // Advance only while at street level, in sight of a working fountain.
+  // A bead's streak follows its actual downward velocity through the arc.
+  function spray(stream, camera, t) {
+    stream.open(camera);
+    const eye = camera.position;
+    for (const d of both) {
+      const x = d * 2.782,
+        z = 3.318;
+      if (Math.hypot(eye.x - x, eye.z - z) > 9.5) continue;
+      for (let i = 0; i < 6; i++) {
+        const angle = (tau * i) / 6 + 0.228,
+          c = Math.cos(angle),
+          s = Math.sin(angle),
+          seed = i * 0.271 + d * 0.076;
+        for (let k = 0; k < 3; k++) {
+          const u = (1 + seed + t * 1.871 + k / 3) % 1;
+          const r = spout(u) + 0.008;
+          stream.spark(
+            x + c * r,
+            jet(u),
+            z + s * r,
+            0.016,
+            i === 3 ? amber : waterlight,
+            0.547,
+            0.015 * c,
+            0.048 * (0.594 - 2.822 * u),
+            0.015 * s,
+          );
+        }
+        const v = (1 + t * 4.1 + seed) % 1;
+        const r = spout(1) - v * 0.072;
+        stream.spark(
+          x + c * r,
+          0.463 + 0.208 * v * (1 - v),
+          z + s * r,
+          0.027,
+          waterlight,
+          0.521 * (1 - v),
+          -c * 0.014,
+          0.036 * (1 - 2 * v),
+          -s * 0.014,
+        );
+      }
     }
-    f.glow(x, 1.331, z, 0x83edff, 1.131, 0.482);
+    stream.finish();
   }
   function streets(g) {
     const s = g.s,
@@ -215,6 +296,140 @@ Art.traffic = (() => {
     };
     return cart;
   }
+  // Two glazed water jars are slung beside a short coopered butt.
+  // Every part sits on the same deck in both map and walking views.
+  function waterJars(f) {
+    const z = -0.126;
+    f.turn(
+      oak,
+      0,
+      0.433,
+      z,
+      [
+        [0, 0.152],
+        [0.04, 0.174],
+        [0.267, 0.191],
+        [0.493, 0.167],
+        [0.512, 0.16],
+        [0.512, 0],
+      ],
+      1,
+      11,
+    );
+    for (const h of [0.052, 0.151, 0.397, 0.476]) {
+      const r = h < 0.06 || h > 0.47 ? 0.18 : 0.191;
+      f.turn(
+        iron,
+        0,
+        0.433 + h,
+        z,
+        [
+          [0, r],
+          [0.026, r],
+        ],
+        1,
+        11,
+      );
+    }
+    f.turn(
+      post,
+      0,
+      0.943,
+      z,
+      [
+        [0, 0.137],
+        [0.011, 0.135],
+        [0.011, 0],
+      ],
+      1,
+      11,
+    );
+    f.box(bronze, 0.043, 0.963, z + 0.032, 0.043, 0.033, 0.052, 0, -0.28);
+    for (const d of both) {
+      const a = d * 0.152,
+        b = 0.242,
+        glaze = d < 0 ? 0x366177 : 0x315970;
+      f.turn(
+        glaze,
+        a,
+        0.434,
+        b,
+        [
+          [0, 0.091],
+          [0.042, 0.119],
+          [0.276, 0.132],
+          [0.342, 0.121],
+          [0.389, 0.087],
+          [0.405, 0.053],
+          [0.444, 0.053],
+        ],
+        1,
+        10,
+      );
+      f.turn(
+        bronze,
+        a,
+        0.856,
+        b,
+        [
+          [0, 0.06],
+          [0.027, 0.065],
+          [0.032, 0.055],
+        ],
+        1,
+        10,
+      );
+      f.turn(
+        0x976043,
+        a,
+        0.862,
+        b,
+        [
+          [0, 0.041],
+          [0.041, 0.05],
+          [0.048, 0],
+        ],
+        1,
+        7,
+      );
+      for (const y of [0.582, 0.731])
+        f.turn(
+          y < 0.6 ? 0x744431 : 0xb49362,
+          a,
+          y,
+          b,
+          [
+            [0, 0.133],
+            [0.019, 0.133],
+          ],
+          1,
+          10,
+        );
+      f.sweep(
+        iron,
+        [
+          [a, 0.752, b - 0.126, 0.013],
+          [a, 0.909, b - 0.121, 0.012],
+          [a, 0.969, b - 0.064, 0.01],
+          [a, 0.969, b + 0.064, 0.01],
+          [a, 0.909, b + 0.121, 0.012],
+          [a, 0.752, b + 0.126, 0.013],
+        ],
+        4,
+      );
+      f.beam(0x885137, [a, 0.968, b - 0.059], [a, 0.968, b + 0.059], 0.033, 0.038);
+      for (const side of both) {
+        f.box(bronze, a, 0.749, b + side * 0.124, 0.038, 0.038, 0.019, 0, 0, pi / 4);
+        const x = a + side * 0.128;
+        f.face(0xc9b68a, [
+          [x, 0.718, b],
+          [x, 0.654, b + 0.036],
+          [x, 0.619, b],
+          [x, 0.654, b - 0.036],
+        ]);
+      }
+    }
+  }
   function payload(cart, body, kind) {
     if (kind === "food") {
       // Low oak dividers keep fruit from rolling onto the road. The second
@@ -313,13 +528,7 @@ Art.traffic = (() => {
         body.rock(trim, 0.299, 0.875, -0.27 * d, 0.074, 0.082, 0.072);
       }
     } else if (kind === "water") {
-      const bucket = new Form();
-      barrel(bucket, 0, 0, 0, 0.342);
-      const g = bucket.bake();
-      g.position.set(0, 0.417, -0.213);
-      g.scale.setScalar(0.683);
-      cart.add(g);
-      for (const d of both) body.rod(0x5e96b7, d * 0.19, 0.851, 0.231, 0.247, 0.757, 0.244);
+      waterJars(body);
     } else crate(body, 0, 0.061, 0.443, 0.563);
   }
   // Payload geometry is identical in both street views.
@@ -798,5 +1007,5 @@ Art.traffic = (() => {
     pole.userData.badge = badge;
     return pole;
   }
-  return { streets, journey, standard, trolley, payload };
+  return { streets, journey, standard, trolley, payload, spray };
 })();

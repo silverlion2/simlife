@@ -402,3 +402,108 @@ test("the waterfront pines fill the street-level canopy in a single pass and pre
     assert(port.tris > field.tris && port.tris <= field.tris + 84);
   }
 });
+
+test("street herbs share buried, crossed roots and a local shader without changing fir tips or field materials", () => {
+  const shared = A.leaf(3).material;
+  const land = A.terrain(-1, true);
+  const grass = land.children.filter((m) => m.material?.map === A.maps[2]);
+  assert.equal(grass.length, 1);
+  const { geometry, material } = grass[0];
+  assert.notEqual(material, shared);
+  assert.equal(material.map, shared.map);
+  const snippet = "#include <map_fragment>";
+  const shader = { fragmentShader: snippet };
+  material.onBeforeCompile(shader);
+  assert(shader.fragmentShader.includes("vMapUv.y<.5"));
+  const other = { fragmentShader: snippet };
+  shared.onBeforeCompile(other);
+  assert.equal(other.fragmentShader, snippet);
+  function rooted(g) {
+    const groups = [],
+      { position: p, uv } = g.attributes;
+    for (let j = 0; j < p.count; j += 4) {
+      if (uv.getY(j) >= 0.5) continue;
+      assert(p.getY(j) < 0 && p.getY(j + 1) < 0);
+      const x = (p.getX(j) + p.getX(j + 1)) * 0.5,
+        z = (p.getZ(j) + p.getZ(j + 1)) * 0.5;
+      const last = groups.at(-1);
+      if (!last || Math.hypot(x - last.x, z - last.z) > 0.00001) groups.push({ x, z, arms: [] });
+      groups.at(-1).arms.push(Math.atan2(p.getZ(j) - z, p.getX(j) - x));
+    }
+    for (const { arms } of groups) {
+      assert(arms.length >= 2 && arms.length <= 3);
+      assert(Math.abs(Math.cos(arms[0] - arms[1])) < 0.225, "no cross leaf when seen edge-on");
+    }
+    return groups.length;
+  }
+  assert(rooted(geometry) > 250);
+  const grove = A.grove(F.initial(0).buildings);
+  let bushes = 0;
+  grove.traverse((m) => {
+    if (m.material?.map === A.maps[2]) bushes += rooted(m.geometry);
+  });
+  assert(bushes > 100);
+  A.release(grove);
+  let local = 0,
+    global = 0;
+  material.addEventListener("dispose", () => local++);
+  const listener = () => global++;
+  shared.addEventListener("dispose", listener);
+  A.release(land);
+  shared.removeEventListener("dispose", listener);
+  assert.equal(local, 1);
+  assert.equal(global, 0);
+});
+
+test("the paired fountains arc into their basins and only moving street views request droplets", () => {
+  const v = scene(),
+    g = v.game,
+    s = g.s,
+    cam = v.camera;
+  assert(C.found(g));
+  Q.install(v);
+  v.stroll = { camera: cam, age: 2, quay: {} };
+  cam.position.set(0, 1.611, 5.23);
+  cam.updateMatrixWorld();
+  Q.advance(v, 0.22);
+  assert(!v.seasonal.spray);
+  s.civic.seals = C.works[0].seals;
+  s.civic.goods = C.works[0].cost.slice();
+  assert(C.construct(g, 0));
+  const before = structuredClone(s);
+  const streets = A.traffic.streets(g);
+  v.landscape.add(streets);
+  const budget = scan(streets);
+  assert(budget.draws <= 14 && budget.tris < 4900);
+  v.feedback = 0;
+  Q.advance(v, 0.419);
+  assert(!v.seasonal.spray);
+  v.feedback = 1;
+  Q.advance(v, 0.419);
+  const { spray } = v.seasonal;
+  assert(spray.count >= 36 && spray.count <= 48, "faded droplets leave the draw range");
+  assert.equal(scan(spray.mesh).draws, 1);
+  const drawn = () => spray.xyz.array.slice(0, spray.count * 12);
+  const fixed = drawn();
+  Q.advance(v, 0.562);
+  assert.notDeepEqual(fixed, drawn());
+  Q.advance(v, 0.419);
+  assert.deepEqual(fixed, drawn());
+  const p = new T.Vector3();
+  for (let step = 0; step < 22; step++) {
+    Q.advance(v, step * 0.047);
+    for (let i = 0; i < 4 * spray.count; i++) {
+      p.fromBufferAttribute(spray.xyz, i);
+      assert(p.y > 0.38 && p.y < 1.39, "drops remain below the finial");
+      assert(Math.hypot(Math.abs(p.x) - 2.782, p.z - 3.318) < 0.657, "splash misses the water");
+    }
+  }
+  for (const [feedback, z] of [[0, 3.4], [1, 51]]) {
+    v.feedback = feedback;
+    cam.position.z = z;
+    Q.advance(v, 0.6633);
+    assert(!spray.mesh.visible);
+  }
+  assert.deepEqual(s, before);
+  A.release(v.scene);
+});

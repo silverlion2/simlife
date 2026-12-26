@@ -32,13 +32,15 @@ desktop("livery-entry", async ({ open, ready, act, shot, saved, check }) => {
         .filter((b) => b.clientWidth)
         .filter((b) => {
           const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          const blocked = !!b.closest("[inert]");
           return (
             b.scrollWidth > b.clientWidth + 2 ||
             b.scrollHeight > b.clientHeight + 2 ||
             r.left < box.left - 1 ||
             r.right > box.right + 1 ||
             r.bottom > box.bottom + 1 ||
-            !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+            blocked === b.contains(hit)
           );
         })
         .map((b) => b.dataset.act);
@@ -70,7 +72,55 @@ desktop("livery-entry", async ({ open, ready, act, shot, saved, check }) => {
     return next;
   };
   await press("i");
-  await actions("tab:0", "dressOpen", "dressAccessories");
+  const visible = async (cmd) => {
+    const hit = await button(cmd).evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const pane = b.closest("#content").getBoundingClientRect();
+      return (
+        r.left >= pane.left - 1 &&
+        r.right <= pane.right + 1 &&
+        r.top >= pane.top - 1 &&
+        r.bottom <= pane.bottom + 1 &&
+        b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      );
+    });
+    assert(hit, cmd + " needs scrolling or is covered");
+  };
+  await actions("tab:0", "form:1");
+  for (const cmd of ["resetFit", "applyFit"]) {
+    assert(!(await button(cmd).isDisabled()), cmd);
+    await visible(cmd);
+  }
+  await button("resetFit").focus();
+  await press("Enter");
+  assert(await button("applyFit").isDisabled());
+  await untouched();
+  await actions("tab:3");
+  for (let recipe = 0; recipe < 8; recipe++) await visible("recipe:" + recipe);
+  await actions("tab:0");
+  const trigger = button("testCut");
+  const pose = () => p.locator("#mannequin").evaluate((c) => c.toDataURL());
+  const resting = await pose();
+  await trigger.focus();
+  await press("Enter");
+  await p.waitForFunction(() => document.querySelector('.rack[inert]')?.style.opacity === "0");
+  assert.equal(await trigger.textContent(), "定格动作");
+  const slots = () =>
+    p.evaluate(() => [...document.querySelectorAll(".armory .rack")].map((side) => {
+      const tile = side.querySelector(".unit-slot");
+      const r = tile.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return [side.inert, getComputedStyle(side).opacity, tile.contains(hit)];
+    }));
+  assert.deepEqual(await slots(), [[true, "0", false], [true, "0", false]]);
+  assert.equal(await focused(), "testCut");
+  await press("Enter");
+  await p.waitForSelector(".rack[inert]", { state: "detached" });
+  assert.deepEqual(await slots(), [[false, "1", true], [false, "1", true]]);
+  assert.equal(await trigger.textContent(), "试挥武器");
+  assert(resting !== (await pose()), "expected a frozen strike");
+  await untouched();
+  await actions("dressOpen", "dressAccessories");
   await checkBook();
   assert(await button("dressChoice:1").isDisabled());
   await actions("dressMemory:1", "dressChoice:1", "dressChoice:17", "dressChoice:34", "dressChoice:49");

@@ -34,6 +34,143 @@ Art.lamplighter = (() => {
     );
     f.orb(lit(0xfff3ae), x, y + h + 0.031 * s, z + 0.01 * s, 0.036 * s, 0.071 * s, 0.036 * s);
   }
+  // A hollow votive mask. Cross sections run from the bridge down to a
+  // pinched chin. The upper lid overhangs the eye, so a raking light
+  // leaves a real shadow even without a shadow map.
+  function porcelain(f) {
+    const crack = Art.horn(0x4b3231),
+      dusk = Art.horn(0x987668);
+    // prettier-ignore
+    const rows = [
+      [[0,.252,.162],[.021,.251,.16],[.054,.243,.152],[.093,.217,.123],[.122,.189,.094]],
+      [[0,.188,.222],[.028,.187,.218],[.074,.178,.204],[.117,.163,.163],[.142,.147,.116]],
+      [[0,.118,.249],[.032,.122,.252],[.081,.123,.239],[.13,.132,.197],[.154,.126,.13]],
+      [[0,.079,.259],[.029,.077,.26],[.078,.095,.253],[.128,.104,.22],[.153,.087,.143]],
+      [[0,.054,.257],[.027,.045,.243],[.073,.069,.227],[.127,.078,.202],[.156,.055,.145]],
+      [[0,.027,.267],[.024,.03,.241],[.07,.025,.231],[.126,.063,.21],[.151,.018,.146]],
+      [[0,-.002,.284],[.022,.011,.251],[.069,.006,.245],[.121,.03,.228],[.145,-.009,.148]],
+      [[0,-.024,.294],[.025,-.019,.251],[.066,-.019,.246],[.114,.007,.227],[.136,-.047,.145]],
+      [[0,-.041,.248],[.025,-.031,.241],[.057,-.036,.231],[.105,-.027,.205],[.125,-.081,.143]],
+      [[0,-.059,.245],[.017,-.057,.243],[.045,-.064,.233],[.09,-.066,.194],[.107,-.108,.131]],
+      [[0,-.071,.251],[.016,-.073,.248],[.043,-.072,.232],[.081,-.088,.189],[.089,-.13,.128]],
+      [[0,-.077,.242],[.015,-.077,.241],[.039,-.075,.23],[.074,-.097,.184],[.078,-.142,.129]],
+      [[0,-.088,.246],[.015,-.087,.244],[.037,-.085,.228],[.061,-.121,.184],[.063,-.154,.125]],
+      [[0,-.112,.229],[.013,-.111,.227],[.031,-.111,.213],[.047,-.136,.176],[.049,-.163,.116]],
+      [[0,-.146,.216],[.012,-.145,.212],[.025,-.144,.204],[.034,-.157,.164],[.036,-.173,.112]],
+      [[0,-.18,.17],[.01,-.178,.169],[.019,-.176,.162],[.023,-.179,.144],[.026,-.177,.108]],
+    ];
+    for (const d of sides) {
+      const v = rows.map((row) => row.map(([x, y, z]) => [d * x, y, z]));
+      // Blend the skin across each panel, leaving a crease under the
+      // brow, nose and lip. Mirrored neighbours close the centre seam.
+      const tangent = new T.Vector3();
+      const perpendicular = v.map((row, j) =>
+        row.map((q, i) => {
+          const a = i ? row[i - 1] : [-row[1][0], row[1][1], row[1][2]];
+          const b = row[i + 1] || q,
+            hi = v[j - 1]?.[i] || q,
+            lo = v[j + 1]?.[i] || q;
+          tangent.set(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+          return new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            .cross(tangent)
+            .normalize()
+            .multiplyScalar(d);
+        }),
+      );
+      const facet = new T.Vector3();
+      for (let j = 1; j < v.length; j++) {
+        for (let i = 0; i < 4; i++) {
+          const socket = j === 5 && (i === 1 || i === 2);
+          const shadow = j === 4 || (j === 8 && i === 0) || j === 15;
+          const seam = j === 11 && i < 2;
+          const paint = socket ? veil : seam ? crack : shadow || i === 3 ? dusk : ivory;
+          const points = [v[j - 1][i], v[j][i], v[j][i + 1], v[j - 1][i + 1]];
+          const a = i === 3 ? 0.71 : 0.94,
+            b = i === 3 ? 0.37 : i === 2 ? 0.77 : 0.942;
+          const value = [a, a * (shadow ? 0.63 : 0.98), b * (shadow ? 0.57 : 0.97), b];
+          if (d < 0) {
+            points.reverse();
+            value.reverse();
+          }
+          f.face(paint, points, undefined, value);
+          if (!seam && !socket) {
+            const normals = f.parts.get(paint.material).n;
+            const smooth = [
+              perpendicular[j - 1][i],
+              perpendicular[j][i],
+              perpendicular[j][i + 1],
+              perpendicular[j - 1][i + 1],
+            ];
+            if (d < 0) smooth.reverse();
+            for (let k = 0; k < 4; k++) {
+              const offset = normals.length - 12 + 3 * k;
+              facet
+                .fromArray(normals, offset)
+                .lerp(smooth[k], shadow ? 0.28 : 0.91)
+                .normalize()
+                .toArray(normals, offset);
+            }
+          }
+        }
+      }
+      // Inlaid brass around the aperture, cut away at the temple.
+      f.sweep(
+        bronze,
+        [
+          [d * 0.026, 0.046, 0.248, 0.003],
+          [d * 0.066, 0.071, 0.234, 0.007],
+          [d * 0.127, 0.082, 0.208, 0.005],
+          [d * 0.153, 0.095, 0.149, 0.001],
+        ],
+        5,
+      );
+      f.sweep(
+        d > 0 ? gold : crack,
+        [
+          [d * 0.061, 0.027, 0.235, 0.005],
+          [d * 0.062, 0.005, 0.25, 0.006],
+          [d * 0.066, -0.02, 0.25, 0.005],
+          [d * 0.066, -0.047, 0.222, 0.004],
+          [d * 0.057, -0.083, 0.216, 0.004],
+          [d * 0.026, -0.142, 0.207, 0.001],
+        ],
+        5,
+      );
+      f.sweep(
+        bronze,
+        [
+          [d * 0.141, 0.019, 0.166, 0.005],
+          [d * 0.126, -0.052, 0.153, 0.006],
+          [d * 0.078, -0.12, 0.161, 0.006],
+          [d * 0.018, -0.174, 0.16, 0.002],
+        ],
+        5,
+      );
+      f.rock(iron, d * 0.136, 0.018, 0.187, 0.022, 0.023, 0.025);
+    }
+    // Only the broken left cheek is wired back together.
+    for (const [x, y, z] of [
+      [-0.063, 0.001, 0.251],
+      [-0.066, -0.022, 0.248],
+      [-0.066, -0.047, 0.222],
+    ]) {
+      f.beam(gold, [x - 0.01, y + 0.001, z - 0.009], [x + 0.009, y - 0.002, z + 0.003], 0.004, 0.006);
+    }
+  }
+  function votives(head, gem) {
+    const wicks = sides.map((d) => {
+      const f = new Form();
+      f.rock(lit(gem), 0, 0, 0, 0.061, 0.018, 0.018);
+      f.rock(lit(0xfff4d4), -0.004, 0.003, 0.008, 0.013, 0.012, 0.009);
+      const node = mount(head, f, d * 0.069, 0.047, 0.235);
+      node.rotation.set(0, 0.238 * d, 0.29 * d);
+      return node;
+    });
+    return (u, power) => {
+      const eye = u.fall || u.hp <= 0 ? 0 : cap(0.56 + power * 0.44 - (u.stun || 0) * 2.63);
+      for (const node of wicks) node.position.z = 0.215 + 0.026 * eye;
+    };
+  }
   function cowl(gem) {
     const f = new Form();
     f.orb(veil, 0, 0.017, 0, 0.394, 0.516, 0.386);
@@ -54,39 +191,8 @@ Art.lamplighter = (() => {
       0.836,
       16,
     );
-    // A dull funerary mask, narrow eye slits and a hanging chin guard.
-    f.orb(ivory, 0, 0.044, 0.139, 0.32, 0.436, 0.222);
+    porcelain(f);
     for (const d of sides) {
-      f.rock(ivory, d * 0.072, -0.04, 0.209, 0.133, 0.147, 0.05);
-      f.orb(black, d * 0.069, 0.052, 0.239, 0.142, 0.062, 0.033, 0, 0, d * 0.246);
-      f.orb(lit(gem), d * 0.065, 0.049, 0.254, 0.091, 0.023, 0.01, 0, 0, d * 0.229);
-      f.sweep(
-        gold,
-        [
-          [d * 0.024, 0.027, 0.238, 0.01],
-          [d * 0.076, -0.038, 0.243, 0.008],
-          [d * 0.061, -0.101, 0.233, 0.004],
-        ],
-        6,
-      );
-      f.sweep(
-        iron,
-        [
-          [d * 0.013, 0.094, 0.243, 0.024],
-          [d * 0.083, 0.119, 0.237, 0.022],
-          [d * 0.157, 0.148, 0.186, 0.01],
-        ],
-        7,
-      );
-      f.sweep(
-        pearl,
-        [
-          [d * 0.099, 0.006, 0.227, 0.016],
-          [d * 0.096, -0.075, 0.218, 0.014],
-          [0, -0.159, 0.199, 0.006],
-        ],
-        6,
-      );
       // Sewn gusset follows the face opening in side view too.
       const a = [
         [d * 0.009, 0.316, 0.127],
@@ -107,6 +213,7 @@ Art.lamplighter = (() => {
       for (let j = 1; j < a.length; j++) f.face(j % 2 ? wool : shroud, [a[j - 1], a[j], b[j], b[j - 1]]);
       cable(f, gold, a, 0.014, 8);
       cable(f, cream, b, 0.009, 7);
+      f.beam(bronze, [d * 0.134, 0.018, 0.18], [d * 0.202, -0.012, 0.164], 0.013, 0.018);
       f.hoop(gold, d * 0.199, -0.074, 0.164, 0.069, 0.009, 0, 0, 0, 16);
       f.rock(lit(gem), d * 0.199, -0.158, 0.164, 0.046, 0.091, 0.042);
       f.sweep(
@@ -122,26 +229,21 @@ Art.lamplighter = (() => {
         7,
       );
     }
-    f.sweep(
-      pearl,
-      [
-        [0, 0.103, 0.24, 0.022],
-        [0, -0.012, 0.274, 0.025],
-        [0, -0.046, 0.251, 0.021],
-      ],
-      5,
-    );
-    f.sweep(
-      black,
-      [
-        [-0.036, -0.072, 0.241, 0.006],
-        [0, -0.068, 0.243, 0.01],
-        [0.036, -0.072, 0.241, 0.005],
-      ],
-      5,
-    );
-    f.rod(gold, 0, 0.188, 0.082, 0.219, 0.077, 0.222);
-    brooch(f, pale, gem, 0, 0.191, 0.218, 0.066);
+    // Crown plate sits just over the forehead.
+    for (const d of sides) {
+      f.sweep(
+        bronze,
+        [
+          [0, 0.19, 0.229, 0.007],
+          [d * 0.044, 0.218, 0.19, 0.008],
+          [d * 0.094, 0.208, 0.131, 0.007],
+          [d * 0.117, 0.181, 0.105, 0.002],
+        ],
+        5,
+      );
+      leaf(f, gold, bronze, [0, 0.157, 0.235], [d * 0.047, 0.087, 0.257], 0.009);
+    }
+    brooch(f, pale, gem, 0, 0.191, 0.219, 0.048);
     // An openwork reliquary arches around the silhouette.
     for (const [r, c] of [
       [0.371, bronze],
@@ -226,9 +328,10 @@ Art.lamplighter = (() => {
       }
       chain(f, [d * 0.279, 1.683, 0.173], [0, 1.516, 0.272], 0.007, gold, 0.052, 0.052);
       chain(f, [d * 0.211, 1.154, 0.085], [0, 1.159, 0.201], 0.006, bronze, 0.046, 0.097);
-      for (let j = 0; j < 3; j++)
-        f.hoop(bronze, d * 0.131, 1.093 - j * 0.048, 0.189, 0.033, 0.006, 0, (j % 2) * 1.427, 0, 9);
-      f.rock(pale, d * 0.131, 0.956, 0.197, 0.044, 0.083, 0.045);
+      for (let j = 1; j <= 3; j++) {
+        const a = 0.5 * j;
+        f.rock(gold, 0.222 * d * sin(a), 1.211, 0.185 * cos(a), 0.026, 0.035, 0.026);
+      }
     }
     for (let j = 0; j < 3; j++)
       f.turn(
@@ -308,91 +411,236 @@ Art.lamplighter = (() => {
     foot.orb(gold, 0, -0.056, 0.182, 0.176, 0.084, 0.17);
     return D.leg(d, f, b, foot, 0.119);
   }
-  // Cloth rings are pinned at the waist. Each leg carries a different
-  // sector of the skirt through the stride. The bias continues to the hem
-  // while the heavy front border lags the knee by about a quarter step.
+  // One shared, seamless length of woven wool. The copper chain is
+  // embroidered on the cloth so it follows every pleat of the hem.
+  let brocade;
+  function cloth() {
+    if (brocade) return brocade;
+    brocade = Art.texture(512, (ctx, n) => {
+      const rng = Art.random(417602);
+      const strip = (x, y, w, h, c) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y, w, h);
+      };
+      const edge = "#b78a52",
+        light = "#ddc391",
+        shade = "#5b382c";
+      // The cut runs along the back. The wide panel faces the lantern.
+      strip(0, 0, n, n, "#392f43");
+      strip(0, 401, n, n - 401, "#4a2e41");
+      for (const x of [0, n / 2, n]) {
+        strip(x - 34, 0, 68, n, "#6f303c");
+        strip(x - 31, 0, 62, n, "#592636");
+        strip(x - 24, 0, 48, n, "#6a3036");
+        for (const d of sides) {
+          const k = x + d * 34;
+          strip(k - 5, 0, 10, n, shade);
+          strip(k - 4, 0, 8, n, edge);
+          strip(k - 2, 0, 4, n, "#835a3c");
+          strip(k + 2, 0, 1, n, light);
+          for (let y = 3; y < n; y += 7) strip(k - 3 * d, y, 1, 4, light);
+        }
+      }
+      for (const y of [398, 485]) {
+        strip(0, y - 6, n, 14, shade);
+        strip(0, y - 5, n, 11, edge);
+        strip(0, y - 2, n, 5, "#795338");
+        strip(0, y + 3, n, 1, light);
+      }
+      for (let j = 0; j <= 16; j++) {
+        ctx.save();
+        ctx.translate(32 * j, 441);
+        for (const [r, h, c] of [
+          [17, 39, shade],
+          [15, 37, edge],
+          [13, 34, "#593342"],
+          [6, 21, shade],
+          [5, 15, light],
+        ]) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.moveTo(0, -h);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(0, h);
+          ctx.lineTo(-r, 0);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      // A dark, salt-stained lower edge. Keep the weave in the colour
+      // map so minification filters it naturally in the combat camera.
+      const image = ctx.getImageData(0, 0, n, n);
+      for (let i = 0, y = 0; y < n; y++)
+        for (let x = 0; x < n; x++, i += 4) {
+          const fibre = (((x + y) & 3) < 2 ? 0.101 : -0.083) + rng() * 0.208;
+          const fade = 0.861 + fibre - 0.19 * smooth((y - 428) / 81) - 0.13 * smooth((78 - y) / 78);
+          for (let k = 0; k < 3; k++) image.data[i + k] *= fade;
+        }
+      ctx.putImageData(image, 0, 0);
+    });
+    brocade.wrapS = T.RepeatWrapping;
+    return brocade;
+  }
+  // The knee can pass in front of the belt and a step can turn during
+  // casting. Fit the closed skirt to the *posed* boots in its own frame.
+  // At each height, horizontal support in twenty directions gives the
+  // shortest distance the cloth must pass over the legs. Adjacent rings
+  // borrow this width, as a hem cannot follow a right angle at the toe.
   function gown() {
-    const f = new Form(),
-      h = 13,
-      w = 60;
-    const rows = [];
-    for (let j = 0; j <= h; j++) {
-      const y = [
-        1.203, 1.094, 1.041, 0.96, 0.831, 0.737, 0.628, 0.523, 0.386, 0.327, 0.291, 0.231, 0.147, 0.114,
-      ][j];
+    const levels = [
+      1.203, 1.144, 1.094, 1.041, 0.96, 0.831, 0.737, 0.628, 0.523, 0.386, 0.327, 0.291, 0.231, 0.147, 0.114,
+    ];
+    const w = 60,
+      h = levels.length,
+      sectors = 20,
+      bins = 13;
+    const g = new T.PlaneGeometry(1, 1, w, h - 1);
+    const { position: vert, uv } = g.attributes;
+    const tint = new T.Float32BufferAttribute(new Float32Array(vert.count * 3), 3);
+    const rings = [],
+      extent = new Float32Array(sectors * bins),
+      border = new Float32Array(sectors + 1);
+    const angles = Array.from({ length: w + 1 }, (_, k) => {
+      const a = (k / w - 0.5) * tau;
+      return { a, x: sin(a), z: cos(a), cell: Math.floor(k / 3), f: (k % 3) / 3 };
+    });
+    for (const [j, y] of levels.entries()) {
       const d = (1.203 - y) / 1.089;
-      const row = [];
-      for (let k = 0; k <= w; k++) {
-        const a = (k * tau) / w;
-        const fold = cos(a * 12 + 0.33 * d);
-        const radius = 0.192 + 0.096 * (1 - (1 - d) ** 6) + 0.263 * d ** 2 + (0.018 + 0.041 * d) * fold;
-        const r = radius + 0.033 * d * cos(a * 4);
-        row.push([r * sin(a), y + 0.037 * d * d * sin(a * 5), r * cos(a) * 0.94 - d * d * 0.107]);
-      }
-      rows.push(row);
+      const knots = angles.map(({ a, x, z, cell, f }, k) => {
+        const fold = cos(12 * a + 0.33 * d);
+        const r =
+          0.192 +
+          0.096 * (1 - (1 - d) ** 6) +
+          0.263 * d * d +
+          (0.018 + 0.041 * d) * fold +
+          0.033 * d * cos(4 * a);
+        const base = r + (0.099 * d - 0.107 * d * d) * z;
+        const i = j * (w + 1) + k;
+        const shade = 0.82 + 0.177 * fold;
+        tint.setXYZ(i, shade, shade, shade);
+        uv.setY(i, 1 - d);
+        vert.setXYZ(i, x * base, y, 0.94 * z * base);
+        return { i, x, z, cell: cell % sectors, f, base, fold, rise: 0.024 * d * d * sin(a * 5) };
+      });
+      rings.push({ y, d, knots });
     }
-    for (let j = 1; j <= h; j++)
-      for (let i = 0; i < w; i++) {
-        const k = Math.min(i, w - i - 1),
-          tab = k < 4 || k >= 26;
-        const band = k === 4 || k === 25;
-        const edge = j === 10 || j === 13;
-        const color = edge
-          ? tab
-            ? 0xe2b364
-            : 0xb68a5c
-          : band
-            ? 0xd0a06a
-            : tab
-              ? velvet
-              : j > 10
-                ? shroud
-                : i % 5 === 2
-                  ? 0x281d31
-                  : wool;
-        f.face(color, [rows[j - 1][i], rows[j][i], rows[j][i + 1], rows[j - 1][i + 1]]);
-      }
-    // Sew the small brass lozenges onto the skirt vertices too.
-    for (let j = 0; j < 12; j++) {
-      const a = (j * tau) / 12;
-      const p = (r, y, b = 0) => [sin(a + b) * r, y, cos(a + b) * r * 0.94 - 0.087];
-      f.face(0xd5ab66, [p(0.456, 0.431), p(0.501, 0.369, -0.061), p(0.541, 0.311), p(0.501, 0.369, 0.061)]);
-    }
-    const m = f.bake().children[0];
-    m.removeFromParent();
-    const mat = new T.MeshPhongMaterial({
+    g.setAttribute("color", tint);
+    g.computeVertexNormals();
+    const material = new T.MeshPhongMaterial({
+      map: cloth(),
       side: T.DoubleSide,
       vertexColors: true,
-      specular: 0x2a1b23,
+      specular: 0x21171e,
       shininess: 11,
     });
-    m.material = mat;
-    const g = m.geometry,
-      vert = g.attributes.position,
-      rest = vert.array.slice(),
-      v = new T.Vector3(),
-      inv = new T.Matrix4();
+    material.userData.sharedMap = true;
+    const m = new T.Mesh(g, material);
+    m.castShadow = m.receiveShadow = true;
+    const inv = new T.Matrix4(),
+      relative = new T.Matrix4(),
+      v = new T.Vector3();
+    let lining;
     g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.686, 0), 1.5);
-    m.userData.flow = (u, t, speed, cycle, casting) => {
-      const effect = u.fall ? 0 : casting;
-      for (let i = 0, k = 0; i < vert.count; i++, k += 3) {
-        const x = rest[k],
-          y = rest[k + 1],
-          z = rest[k + 2];
-        const d = cap(1.186 - y);
-        const sign = cap(x * 3.47, -1, 1);
-        const spread = 1 + d * (effect * 0.348 + speed * 0.11);
-        const move = cos(cycle - 0.763 * d) * sign * speed * d * 0.206;
-        const flutter = sin(t * 3.31 - 0.527 * y + x * 6.31) * (0.017 + 0.019 * speed) * d ** 2;
-        vert.setXYZ(
-          i,
-          x * spread + flutter,
-          y + abs(move) * 0.472 + 0.098 * d * d * effect,
-          z * spread + 0.099 * d + move + flutter - 0.113 * speed * d * d,
-        );
+    function cover(actor, legs) {
+      m.updateWorldMatrix(true, false);
+      inv.copy(m.matrixWorld).invert();
+      if (!lining) {
+        const joints = new Set(legs.flatMap((l) => [l.thigh, l.shin, l.ankle]));
+        lining = actor.userData.hitSurface.parts.filter((o) => joints.has(o.joint));
       }
-      vert.needsUpdate = true;
-      g.computeVertexNormals();
+      extent.fill(0);
+      for (const l of legs) l.ankle.updateWorldMatrix(true, false);
+      for (const { joint, p } of lining) {
+        relative.multiplyMatrices(inv, joint.matrixWorld);
+        for (let i = 0; i < p.length; i += 3) {
+          v.fromArray(p, i).applyMatrix4(relative);
+          // Share support across a row boundary. Rounding the shoe to
+          // its nearest height would snap the cloth as the foot lifts.
+          const level = cap(v.y * 10, 0, 11.999);
+          const bin = Math.floor(level);
+          const row = bin * sectors;
+          const slack = Math.max(0, 0.047 - v.y) * 2.74;
+          const amount = 2 * (level - bin) - 1;
+          const lower = slack + 0.131 * Math.max(0, amount);
+          const higher = slack + 0.131 * Math.max(0, -amount);
+          const z = v.z / 0.94;
+          for (let k = 0; k < sectors; k++) {
+            const dir = angles[k * 3];
+            const reach = v.x * dir.x + z * dir.z;
+            if (reach - lower > extent[row + k]) extent[row + k] = reach - lower;
+            if (reach - higher > extent[row + sectors + k]) extent[row + sectors + k] = reach - higher;
+          }
+        }
+      }
+    }
+    function width(y) {
+      border.fill(0);
+      for (let i = 0; i < bins; i++) {
+        const drop = Math.max(0, abs(y - i * 0.1) - (y > 1.11 ? 0.057 : 0.15)) * 1.31;
+        for (let k = 0; k < sectors; k++) {
+          const reach = extent[i * sectors + k] - drop;
+          if (reach > border[k]) border[k] = reach;
+        }
+      }
+      border[sectors] = border[0];
+    }
+    function sew() {
+      // Tangents across neighbouring pleats. The texture has a back
+      // seam, but both copies of the seam borrow the same neighbours.
+      const normal = g.attributes.normal;
+      const p = vert.array,
+        n = normal.array,
+        stride = (w + 1) * 3;
+      for (let j = 0, i = 0; j < h; j++) {
+        for (let k = 0; k <= w; k++, i += 3) {
+          const left = k ? i - 3 : i + 3 * (w - 1);
+          const right = k === w ? i - 3 * (w - 1) : i + 3;
+          const up = j ? i - stride : i;
+          const down = j === h - 1 ? i : i + stride;
+          const x = p[right] - p[left],
+            y = p[right + 1] - p[left + 1],
+            z = p[right + 2] - p[left + 2];
+          const a = p[up] - p[down],
+            b = p[up + 1] - p[down + 1],
+            c = p[up + 2] - p[down + 2];
+          const nx = y * c - z * b,
+            ny = z * a - x * c,
+            nz = x * b - y * a;
+          const s = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+          n[i] = s * nx;
+          n[i + 1] = s * ny;
+          n[i + 2] = s * nz;
+        }
+      }
+      vert.needsUpdate = normal.needsUpdate = true;
+    }
+    m.userData.flow = (u, { t, step, speed, use }, actor, legs) => {
+      const effect = use.id === 1 ? use.prepare : 0;
+      const support = 1 - smooth((u.fall || 0) / 0.19);
+      if (support) cover(actor, legs);
+      const floor = m.matrixWorld.elements;
+      for (const { y, d, knots } of rings) {
+        const sway = cos(step - 0.763 * d) * speed * d * 0.102;
+        const high = y + d * d * (effect * 0.074 + speed * 0.032);
+        if (support) width(high);
+        for (const { i, x, z, cell, f, base, fold, rise } of knots) {
+          const move = sway * x * z;
+          const flutter = sin(t * 3.31 - 0.527 * y + x * 6.31) * (0.009 + 0.015 * speed) * d * d;
+          const rest = base * (1 + d * (effect * 0.291 + speed * 0.062)) + move + flutter;
+          const need = (1 - f) * border[cell] + f * border[cell + 1] + 0.033 + 0.008 * fold;
+          // The first row is stitched under the leather waist cinch.
+          const radius = d === 0 ? 0.121 : rest + support * Math.max(0, need - rest);
+          const px = x * radius,
+            pz = 0.94 * z * radius;
+          let py = high + rise + abs(move) * 0.421;
+          if (!u.fall && floor[5] > 0.25) {
+            const bottom = (0.018 - floor[1] * px - floor[9] * pz - floor[13]) / floor[5];
+            if (py < bottom) py = bottom;
+          }
+          vert.setXYZ(i, px, py, pz);
+        }
+      }
+      sew();
     };
     m.userData.drape = (floor, relax, scale) => {
       inv.copy(m.matrixWorld).invert();
@@ -402,8 +650,7 @@ Art.lamplighter = (() => {
         v.applyMatrix4(inv);
         vert.setXYZ(i, v.x, v.y, v.z);
       }
-      vert.needsUpdate = true;
-      g.computeVertexNormals();
+      sew();
     };
     return m;
   }
@@ -536,6 +783,7 @@ Art.lamplighter = (() => {
     const r = D.core(parts, studio, elite, 0.972, 4);
     const { actor, upper, head, arms, body } = r;
     upper.add(parts.cape);
+    const eyes = votives(head, gem);
     const [carrier, free] = arms;
     const lamp = mount(carrier.weapon, lantern(gem), 0.033, -0.056, 0.093);
     actor.userData.hilt = lamp;
@@ -545,11 +793,12 @@ Art.lamplighter = (() => {
     lamp.add(origin);
     actor.userData.emitter = origin;
     function pose(u, m) {
-      const { use, rock, speed, step, t } = m;
+      const { use, rock } = m;
       const gather = use.id === 1 ? use.prepare : 0;
       const spill = use.release ? sin(pi * cap(use.recover * 1.62)) : 0;
       const hand = gather * smooth((use.age - 0.611) / 0.389);
       const recoil = spill * 0.34;
+      eyes(u, gather);
       // Draw the lantern across the chest, show the side an instant
       // before release and leave both hands separated as the fire flies.
       upper.rotation.x -= 0.014 + 0.083 * gather - 0.187 * hand + recoil * 0.566;
@@ -567,7 +816,6 @@ Art.lamplighter = (() => {
       free.upper.rotation.z += 0.398 + 1.047 * gather - 0.873 * hand;
       free.lower.rotation.x += -0.537 * gather + 0.43 * hand;
       free.weapon.rotation.set(-0.701 + 0.356 * gather, -0.184, 0.219);
-      parts.cape.userData.flow(u, t, speed, step, gather);
     }
     // Integrate a short damped pendulum from changes in suspension
     // velocity. Large discontinuities (studio scrubbing or a respawn)
@@ -612,8 +860,8 @@ Art.lamplighter = (() => {
       lamp.parent.getWorldQuaternion(axis);
       rotate.set(x - 0.049 + sin(m.t * 2.11) * 0.052, u.angle + 0.19, z + 0.093 * cos(m.t * 2.21), "ZXY");
       lamp.quaternion.setFromEuler(rotate).premultiply(axis.invert());
-      glow.scale.setScalar(0.894 + 0.064 * sin(m.t * 6.11) + use.prepare * 0.51);
-      glow.material.opacity = 0.598 + 0.173 * use.prepare;
+      glow.scale.setScalar(0.796 + 0.054 * sin(m.t * 6.11) + use.prepare * 0.36);
+      glow.material.opacity = 0.489 + 0.158 * use.prepare;
     }
     return D.bind(r, pose, swing);
   }

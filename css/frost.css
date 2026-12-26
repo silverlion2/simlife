@@ -1282,6 +1282,58 @@ header h1 {
 #expedition.preview #postcard {
   display: none;
 }
+#expedition > div {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 4px;
+}
+#expedition .picture-key {
+  flex: none;
+  pointer-events: all;
+  color: #cab384;
+  margin-left: auto;
+  opacity: .79;
+  filter: drop-shadow(0 1px 2px #060508);
+}
+#expedition:is(:hover, :focus-visible, .preview) .picture-key {
+  opacity: 1;
+  color: #ffe2a3;
+}
+#expedition .picture-key:hover {
+  color: #fff2cc;
+  filter: drop-shadow(0 0 4px #ffaa4a);
+}
+#expedition.preview span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+#expedition.preview.courier-leader span {
+  color: #ffd27d;
+}
+#expedition.courier-halted span {
+  color: #dbc5ac;
+}
+#expedition.courier-halted span:before {
+  box-shadow: none;
+}
+@media (max-width: 1120px) {
+  #expedition .picture-key {
+    width: 14px;
+  }
+  #expedition.preview div {
+    padding-inline: 7px;
+  }
+  #expedition.preview strong {
+    font-size: 14px;
+    letter-spacing: .05em;
+  }
+}
+@media (max-width: 920px), (max-height: 540px) {
+  #expedition .picture-key {
+    display: none;
+  }
+}
 .planning #shade {
   background: radial-gradient(ellipse at center, transparent 53%, #06131a55 100%);
 }

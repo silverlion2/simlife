@@ -686,3 +686,21 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `npm run test:frost:harbor:pc -- --small` 从新档进城，拍下月光人物和透明底，校验尺寸、透明度、染色与随后缩放。
 - `npm run test:frost:glean` 核验六区守关者、套装丢失、铭文丢失、不同窗幅下的切换、焦点和列表连续性。
 - `npm run test:frost:glean:pc` 用新档真实掉落，切光、转动、缩放和对照后按像素抽查。标记的物品仍须走近才收入背包。
+
+### 城区净空、石板和雨幕
+
+- `node tests/frost/quay-rigs.js --source` 对三层沉城各抽查 120 种独立地块，另在实际生成地图上检查通行格、顶点、石板材质、海岸间距、远裁切和分批上限。
+- `node tests/frost/vespers-rigs.js --source` 核对三种地表的接缝密度、石材变化、镜头重编译与销毁。林线的两层薄雾应留在战场之外，和天空共享一套噪声及风向时钟。
+- `node --test tests/frost/paving.test.js` 对照两个雨幕网格在六条环线的落点，切换画质和低动态模式，再切回镜面相机。
+- `node tests/frost/waylight-rigs.js --source --gpu --vaults` 走到每一座秘境的第一盏灯。暮林肩后镜头另做一次同帧去雨对照，检查雨丝可见、覆盖有限且能关闭。软件着色路径移去 `--gpu` 复测。
+
+### 横版远征牌
+
+- `node --test tests/frost/company.test.js` 在四条路线上分别对照战利品预报和实收入库，覆盖首领、正常战、休整、仅一格空间和满库。
+- `node tests/frost/wrought-ui.js --source` 在 23 种宽度下组合画中画和两侧战斗栏，检查文字和碰撞。
+- `node tests/frost/quay-scenes.js --source` 通过右键、图标与键盘切换，在实战里同时看 2D 小队的路线与预计材料。操作面板挡住远征牌时快捷键不能越过弹窗。
+
+### 多人贴身交战
+
+- `node --test tests/frost/chase.test.js tests/frost/scenic.test.js` 用开局遭遇校验胸口、面甲和腰带视线，30、60、144 Hz 及交错帧长检验自动和手动镜头。四条路线分别测入场、队形、收队、暂停和降动效。
+- `npm run test:frost:crowd` 以自然靠拢的三名守卫为样本，让两台镜头分别走快速、精细和标准着色路径。在同一帧只关掉贴身反光，比较像素覆盖并校验锁定、存档与 WebGL 状态。

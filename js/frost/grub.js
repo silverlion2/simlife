@@ -7,13 +7,13 @@ Art.grub = (() => {
   const { sin, cos, max } = Math;
   const D = Art.deepfolk;
   const { sides, cap, smooth, cable, black } = D;
-  const shell = horn(0xe3c28d),
-    polish = horn(0xffedc1),
-    root = horn(0xb18761),
-    umber = horn(0x754635);
+  const shell = horn(0xb4a184),
+    polish = horn(0xdbcaa6),
+    root = horn(0x80604b),
+    umber = horn(0x4d332d);
   const joint = hide(0x3c212c),
-    flesh = hide(0x883c42),
-    hard = alloy(0x20383f),
+    flesh = hide(0x67333b),
+    hard = alloy(0x213133),
     tarnish = chased(0x326055);
   const slit = hide(0x14131a);
   // Each osteoderm has a ridged keel, paired scallops, softer edges and
@@ -39,12 +39,12 @@ Art.grub = (() => {
       for (let j = 1; j < edges.length; j++) {
         const t = edges[j - 1],
           u = edges[j];
-        f.face(
-          tones[j - 1],
-          [ridge(s, t), ridge(m, t), ridge(m, u), ridge(s, u)],
-          undefined,
-          [0.707, 0.757, 1, 0.941],
-        );
+        f.face(tones[j - 1], [ridge(s, t), ridge(m, t), ridge(m, u), ridge(s, u)], undefined, [
+          0.541 + 0.087 * sin(2 * a + i),
+          0.581 + 0.11 * cos(a * 1.41 + i),
+          0.918,
+          0.861 + 0.097 * cos(a - i),
+        ]);
       }
     }
     for (const d of sides) {
@@ -104,7 +104,7 @@ Art.grub = (() => {
     }
     return f;
   }
-  function skull(gem) {
+  function skull(lenses, gem) {
     const f = new Form();
     f.orb(hard, 0, 0.016, 0.048, 0.763, 0.531, 0.614);
     f.orb(joint, 0, -0.101, 0.157, 0.513, 0.271, 0.442);
@@ -136,9 +136,17 @@ Art.grub = (() => {
           y = -0.011 + 0.026 * j,
           z = 0.329 - 0.042 * j - 0.015 * j * j,
           s = 1 - j * 0.124;
-        f.orb(black, x, y, z, 0.154 * s, 0.14 * s, 0.137 * s);
-        f.orb(lit(gem), x + 0.023 * d, y + 0.009, z + 0.039, 0.097 * s, 0.074 * s, 0.082 * s);
-        f.rock(lit(0xfff9cb), x + 0.013 * d, y + 0.024, z + 0.067, 0.047 * s, 0.024 * s, 0.032 * s);
+        // Three recessed, oblique compound eyes. The dark, slotted
+        // cornea catches one hard glint rather than a second light.
+        const a = 0.372 + 0.141 * j;
+        f.orb(black, x, y, z, 0.154 * s, 0.102 * s, 0.137 * s, 0, d * a, 0.227 * d);
+        const lens = new Form();
+        lens.rock(lit(gem), 0, 0, 0, 0.095 * s, 0.042 * s, 0.043 * s);
+        lens.rock(slit, 0, 0, 0.017 * s, 0.021 * s, 0.049 * s, 0.02 * s);
+        lens.rock(lit(0xffeec5), -0.015 * s, 0.004 * s, 0.018 * s, 0.016 * s, 0.011 * s, 0.009 * s);
+        const eye = mount(f.group, lens, x + 0.067 * d * sin(a) * s, y + 0.004 * s, z + 0.067 * cos(a) * s);
+        eye.rotation.set(-0.043, d * a, 0.218 * d);
+        lenses.push(eye);
         const yy = -0.104 - 0.017 * j;
         f.sweep(
           j ? root : polish,
@@ -208,6 +216,8 @@ Art.grub = (() => {
       ],
       8,
     );
+    // Burnish only the cutting edge. Both the arch and the very tip
+    // still support the head when the creature braces for a lunge.
     f.sweep(
       umber,
       [
@@ -219,8 +229,10 @@ Art.grub = (() => {
       ],
       7,
     );
+    const blade = f.parts.get(umber.material);
+    const start = blade.p.length;
     f.sweep(
-      polish,
+      root,
       [
         [d * 0.049, -0.031, 0.197, 0.104],
         [0, -0.021, 0.377, 0.082],
@@ -229,6 +241,15 @@ Art.grub = (() => {
       ],
       8,
     );
+    const base = new T.Color(umber.tint),
+      tip = new T.Color(shell.tint),
+      wash = new T.Color();
+    for (let i = start; i < blade.p.length; i += 3) {
+      const ridge = Math.max(0, blade.n[i + 1] * 0.92 + blade.n[i + 2] * 0.28);
+      const worn = Math.max(0, blade.p[i + 2] - 0.26);
+      wash.copy(base).lerp(tip, 0.067 + 0.51 * ridge ** 5 + 0.67 * worn);
+      wash.toArray(blade.c, i);
+    }
     for (let k = 0; k < 3; k++) {
       const x = 0.053 - k * 0.048,
         z = 0.246 + 0.082 * k;
@@ -434,7 +455,8 @@ Art.grub = (() => {
       }
       return mount(actor, f);
     });
-    const head = mount(actor, skull(gem));
+    const lenses = [];
+    const head = mount(actor, skull(lenses, gem));
     const jaws = sides.map((d) => mount(head, jaw(d, gem), d * 0.244, -0.109, 0.159));
     const feelers = sides.map((d) => mount(head, antenna(d, gem), d * 0.223, 0.224, 0.096));
     const limbs = [];
@@ -485,6 +507,12 @@ Art.grub = (() => {
       const order = D.command(u);
       const gather = order?.id === 2 && !order.release ? order.prepare : 0;
       const burst = u.rush ? 1 - smooth((u.rush.age / u.rush.life - 0.571) / 0.429) : 0;
+      const glare =
+        u.fall || u.hp <= 0 ? 0 : (1 - smooth((u.stun || 0) * 5)) * (0.63 + 0.37 * max(gather, burst));
+      for (const eye of lenses) {
+        eye.scale.y = 0.002 + glare;
+        eye.visible = glare > 0.01;
+      }
       const phase = (step * 1.628) / scale;
       const alive = 1 - collapse;
       const stride = pace * alive;

@@ -226,7 +226,7 @@ async function verifyLooks() {
   // Project the final, posed vertices at an assortment of angles between
   // the turntable's samples. The two 38px equipment racks are 8px from
   // either edge in the 1024px desktop layout.
-  let views = 0;
+  let views = 0, trials = 0, held = 0, sweeps = 0;
   function preview(worn, skin, salon = false) {
     const T = THREE;
     const rect = (left, width, height) => ({ left, right: left + width, width, height });
@@ -298,6 +298,84 @@ async function verifyLooks() {
       });
       ensure(reached <= 1, "occluded weapon " + skin + " at " + angle);
       views++;
+    }
+    if (!salon) {
+      const trial = { id: skin, interval: 0.61, wide: skin % 2 === 1, beat: 1 };
+      let sample, period;
+      const replay = (animation, span) => { sample = animation; period = span; };
+      FrostArmory.cut({ inspection: { trial, onRack: true, replay } });
+      const base = framing.radius(framing.angle, false);
+      let previous;
+      for (let i = 0; i <= 52; i++) {
+        const angle = framing.angle + Math.sin(4 * Math.PI * i / 52) * 1.917;
+        const expanded = i > 9 && i < 22;
+        canvas.width = expanded ? 1632 : 974;
+        canvas.height = expanded ? 880 : 1062;
+        const snap = sample(i / 52);
+        if (i === 0 || i === 52) {
+          ensure(!snap.exhibit && !snap.cut && !snap.action, "trial did not settle " + skin);
+          ensure(snap.displayPole === Number(skin === 5), "lost display grip " + skin);
+        }
+        if (snap.cut) ensure(snap.exhibit === 1 && !snap.displayPole, "grip changed in a blow " + skin);
+        if (previous) ensure(Math.abs(previous.exhibit - snap.exhibit) < 0.43, "jumping trial " + skin);
+        previous = snap;
+        subject.userData.pose({ ...snap, angle }, 0.76 + i * period / 52);
+        subject.updateMatrixWorld(true);
+        // Freeze every frame, then bring the racks back. In both modes
+        // the complete weapon and figure must lie in the unobstructed area.
+        for (const playing of snap.exhibit ? [true, false] : [true]) {
+          const q = snap.exhibit ? framing.motion(angle, expanded, snap.exhibit, playing, trial.wide)
+            : { r: framing.radius(angle, expanded), pan: 0, lift: 0 };
+          const w = q.r * canvas.width / canvas.height;
+          Object.assign(camera, { left: q.pan - w, right: q.pan + w, top: q.lift + q.r, bottom: q.lift - q.r });
+          camera.updateProjectionMatrix();
+          projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+          const slots = !expanded && (!playing || snap.exhibit < .313);
+          const measure = (p) => Math.max(Math.abs(p.x) * (slots ? 332 / 240 : 1), Math.abs(p.y));
+          let peak = 0;
+          subject.traverseVisible((node) => {
+            if (!node.isMesh || !node.castShadow) return;
+            world.multiplyMatrices(projection, node.matrixWorld);
+            const pos = node.geometry.attributes.position;
+            for (let j = 0; j < pos.count; j++) {
+              point.fromBufferAttribute(pos, j).applyMatrix4(world);
+              peak = Math.max(peak, measure(point));
+            }
+          });
+          ensure(peak <= 1, "occluded trial " + [skin, i, playing, peak]);
+          if (!playing) {
+            for (const side of [-1, 1]) {
+              point.set(side * 1.248, -.188, 0).applyMatrix4(projection);
+              ensure(measure(point) < 1, "occluded plinth edge");
+            }
+            point.set(0, -.216, 1.248).applyMatrix4(projection);
+            ensure(measure(point) < 1, "occluded plinth front");
+            ensure(peak > .625, "paused study too small " + [skin, i, peak]);
+            held++;
+          } else {
+            if (i === 52) ensure(Math.abs(base - q.r) < 1e-5, "trial left the camera displaced");
+            trials++;
+          }
+        }
+      }
+      // On a fixed turntable the camera must finish pulling back before
+      // the first cut, then hold through the third. The hammer and axe
+      // used to force a second zoom midway through the backswing.
+      const angle = framing.angle;
+      for (const wide of skin === 3 || skin === 4 ? [false] : [false, true]) {
+        FrostArmory.cut({ inspection: { trial: { ...trial, wide }, onRack: true, replay } });
+        let closest = Infinity, farthest = 0;
+        for (let i = 0; i <= 28; i++) {
+          const snap = sample(i / 28);
+          if (snap.exhibit !== 1) continue;
+          subject.userData.pose({ ...snap, angle }, .76 + (i * period) / 28);
+          const { r } = framing.motion(angle, false, snap.exhibit, true, wide);
+          closest = Math.min(closest, r);
+          farthest = Math.max(farthest, r);
+        }
+        ensure(farthest > 0 && farthest <= closest * 1.012, "unstable trial " + [skin, wide, closest, farthest]);
+        sweeps++;
+      }
     }
     Art.release(subject);
   }
@@ -380,7 +458,7 @@ async function verifyLooks() {
     Art.release(actor);
   }
   ensure(hits === 7, "wear absent on " + (7 - hits) + " outfits");
-  return { cuts, channels, embroidery: textures.length, sets: patterns.length, strikes, frames, hits, views };
+  return { cuts, channels, embroidery: textures.length, sets: patterns.length, strikes, frames, hits, views, trials, held, sweeps };
 }
 inspect(verifyLooks, "Verified independent dyes, borders, geometry and dynamic wear").catch((e) => {
   console.error(e);

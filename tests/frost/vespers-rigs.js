@@ -122,6 +122,44 @@ async function inspect(save) {
     for (const bulb of v.scene.children.filter((o) => o.isPointLight))
       check(bulb.color.getHex() === (bulb.position.z < 0 ? colors.fire : colors.spark), "torch");
     const field = Art.terrain(zone);
+    const road = field.children.find((m) => m.renderOrder === 2);
+    const texture = () => {
+      const shader = { uniforms: {}, fragmentShader: T.ShaderLib.lambert.fragmentShader };
+      road.material.onBeforeCompile(shader);
+      check(shader.fragmentShader.includes("dFdx(stoneHeight)"), "missing view-dependent edge relief");
+      check(shader.fragmentShader.includes("texture2D(stonePlate"), "missing world-scale flagstones");
+      return shader.uniforms.stonePlate.value;
+    };
+    const plate = texture();
+    check(
+      plate === texture() && plate.image.width === 1024 && plate.image.height === 1024,
+      "court recompiles a second texture",
+    );
+    let released = 0;
+    plate.addEventListener("dispose", () => released++);
+    const data = plate.image.getContext("2d").getImageData(0, 0, 1024, 1024).data;
+    let seam = 0,
+      paint = 0,
+      faces = 0;
+    const batches = new Set();
+    for (let row = 0; row < 1024; row += 2)
+      for (let col = 0; col < 1024; col += 2) {
+        const d = (col - 512) ** 2 + (row - 512) ** 2;
+        if (d < 150 ** 2 || d > 439 ** 2) continue;
+        const i = 4 * (row * 1024 + col);
+        if (data[i] < 95) seam++;
+        if (data[i + 2] > 89) paint++;
+        if (data[i] > 160) faces++;
+        batches.add(data[i + 1]);
+      }
+    check(
+      batches.size > 90 && faces > 82000 && seam > 6800 && paint > 550,
+      "featureless court floor " + [zone, faces, seam, paint],
+    );
+    check(
+      seam > [19500, 13000, 5500][zone] && seam < [30100, 19000, 11900][zone],
+      "joint density " + [zone, seam],
+    );
     check(JSON.stringify(g.s) === saved, "arena render changed progress");
     let vertices = 0,
       meshes = 0,
@@ -146,13 +184,40 @@ async function inspect(save) {
       meshes > 0 && meshes <= 10 && triangles > 0 && triangles < 145000,
       `scene complexity ${meshes} meshes ${triangles} triangles`,
     );
+    if (zone === 0) {
+      const background = Art.fjord(Art.woodline.overcast);
+      const veil = Art.woodline.mist(background, 21);
+      background.add(veil);
+      const { uniforms } = veil.material;
+      check(uniforms.grain === background.userData.air.grain, "duplicate cloud texture");
+      let disposed = 0;
+      uniforms.grain.value.addEventListener("dispose", () => disposed++);
+      background.userData.advance(8.461, 2);
+      check(uniforms.clock.value === 8.461, "sky and trees disagree about the wind");
+      const p = veil.geometry.attributes.position;
+      const a = new T.Vector3(),
+        b = new T.Vector3(),
+        c = new T.Vector3();
+      const idx = veil.geometry.index;
+      check(!veil.material.depthWrite && veil.material.transparent, "opaque fog");
+      for (let i = 0; i < idx.count; i += 3) {
+        a.fromBufferAttribute(p, idx.getX(i));
+        b.fromBufferAttribute(p, idx.getX(i + 1));
+        c.fromBufferAttribute(p, idx.getX(i + 2));
+        check(b.sub(a).cross(c.sub(a)).dot(a) < 0, "mist turned away from players");
+        check(Math.hypot(a.x, a.z) > 22, "mist crossed into the foreground");
+      }
+      Art.release(background);
+      check(disposed === 1, "mist leaked or disposed the sky twice");
+    }
     const points = checkView(v);
     g.practice = { mode: 0 };
     check(!V.arena(g) && v.surfaceKey === zone, "practice uses normal lens and a separate surface");
     const gain = (V.court.standing * 16.7) / (V.original.standing * 15.47);
     check(gain > 1.14 && gain < 1.22, "projection gain");
-    results.push({ zone, vertices, triangles, meshes, points, gain });
+    results.push({ zone, vertices, triangles, meshes, points, gain, seam, paint });
     Art.release(field);
+    check(released === 1, "court texture outlives the terrain");
   }
   return results;
 }

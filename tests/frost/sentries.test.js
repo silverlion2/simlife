@@ -9,10 +9,10 @@ const vm = require("node:vm");
 const sharp = require("sharp");
 const R = require("../../js/frost/relics");
 
-function stage(light = () => {}) {
+function stage(light = () => {}, height = 6400) {
   const image = class {
     naturalWidth = 3840;
-    naturalHeight = 6400;
+    naturalHeight = height;
     complete = true;
   };
   const js = fs.readFileSync(require.resolve("../../js/frost/sentries"), "utf8");
@@ -44,7 +44,8 @@ test("all eight sentries clear their own cell, the title, the boss gauge and bot
     .raw()
     .toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height, info.channels], [3840, 6400, 1]);
-  const stageView = stage();
+  const stageView = stage(),
+    legacy = stage(undefined, 4096);
   for (let slot = 0; slot < 8; slot++) {
     const i = slot % 4,
       boss = slot >= 4,
@@ -96,6 +97,18 @@ test("all eight sentries clear their own cell, the title, the boss gauge and bot
         const x = at < 0 ? 965 : 741;
         stageView.strike(canvas, plan, i, x, y, 501, time, at, age, dead, last, mini, stats);
         assert.deepEqual(cell.slice(0, 4), [sx, sy, 480, 320]);
+        const current = cell;
+        // Width, height and the point planted on the road must agree with
+        // the source rig, also after a knockdown or a cached atlas upgrade.
+        const scale = current[6] / 480;
+        assert(Math.abs(current[7] - 320 * scale) < 1e-8, "squashed silhouette at " + frame);
+        if (n < 9 || n >= 18) {
+          const ground = y + 3 + dead * 8 - (slot === 3 ? 6 : 0);
+          assert(Math.abs(current[5] + 270 * scale - ground) < 1e-8, "foot pivot at " + frame);
+        }
+        legacy.strike(canvas, plan, i, x, y, 501, time, at, age, dead, last, mini, stats);
+        assert.deepEqual(cell.slice(0, 4), [(frame % 10) * 384, Math.floor(frame / 10) * 256, 384, 256]);
+        assert.deepEqual(cell.slice(4), current.slice(4));
         bars.length = 0;
         stageView.health(canvas, plan, i, x, y, stats, age, last, mini);
         const title = canvas.label;

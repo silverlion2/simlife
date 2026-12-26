@@ -3523,6 +3523,48 @@
     chime();
     say(msg);
   }
+  // Keep the two battles moving. Opening and closing the picture here
+  // never enters a modal, clears combat input or restarts a party fight.
+  function watchKey(e) {
+    e.preventDefault();
+    const card = $("#expedition");
+    if (e.isComposing || e.repeat || screen || conflict || !s || !view || game.result || film || piloting ||
+      view.parley || view.frozen || view.build || view.stroll || view.south ||
+      el.hud.inert || !el.veil.hidden || !card.getClientRects().length) return;
+    s.mini = !s.mini;
+    if (s.mini) {
+      Expedition($("#mini"), s, true, null, view.feedback);
+      miniTime = performance.now();
+    }
+    dispatchHUD();
+    save();
+  }
+  function dispatchHUD() {
+    const route = Frost.route(s), label = jobs[route].name;
+    const visible = !!s.mini;
+    const parcel = FrostCompany.parcel(s, route);
+    const name = FrostCompany.names[route];
+    const reward = parcel === null ? "休整中" : parcel ? name + " +" + parcel : name + "已满";
+    const desc = label + "　·　第 " + (s.laps + 1) + " 战";
+    const caption = visible ? label : "横版远征";
+    const state = visible || s.paused ? reward : "进行中";
+    const card = $("#expedition");
+    const reading = desc + "　" + reward;
+    if (card.dataset.reading !== reading || card.classList.contains("preview") !== visible) {
+      card.dataset.reading = reading;
+      card.classList.toggle("preview", visible);
+      card.classList.toggle("courier-leader", visible && !s.paused && s.laps % 5 === 4);
+      card.classList.toggle("courier-halted", s.paused || parcel === 0);
+      card.querySelector("strong").textContent = caption;
+      card.querySelector("span").textContent = state;
+      card.querySelector("small").textContent = desc;
+      card.querySelector("#mini").hidden = !visible;
+      const tip = "左键调度小队　·　右键或数字 1 左侧键" + (visible ? "收起" : "打开") + "画中画";
+      card.title = reading + "\n" + tip;
+      card.setAttribute("aria-label", "横版远征　" + reading + "。" + tip);
+    }
+    card.querySelector("i").style.width = s.tick * 100 + "%";
+  }
   function hud() {
     const h = game.h,
       a = game.attributes;
@@ -3794,11 +3836,7 @@
       $("#riposte").textContent =
         (a.counts[4] >= 6 ? "反击 +80%　" : "反击 +35%　") + game.riposte.toFixed(1);
     Expedition.postcard($("#postcard"), Frost.route(s));
-    $("#mini").hidden = !s.mini;
-    $("#expedition").classList.toggle("preview", !!s.mini);
-    $("#expedition span").textContent = s.paused ? "休整中" : "进行中";
-    $("#expedition small").textContent = jobs[Frost.route(s)].name + "　·　第 " + (s.laps + 1) + " 战";
-    $("#expedition i").style.width = s.tick * 100 + "%";
+    dispatchHUD();
     for (let i = 0; i < 6; i++) {
       const b = $("#skill" + i);
       const branch = i < 4 && D.variant(s, i);
@@ -4018,6 +4056,7 @@
         return;
       }
       if (button.disabled) return;
+      if (button.id === "expedition" && e.target.closest(".picture-key")) return watchKey(e);
       if (button.dataset.steel) {
         if (e.detail === 0 && !view.build && !screen) {
           FrostRhythm.clear(game);
@@ -4117,6 +4156,7 @@
       }
       game.click(p);
     }
+    $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();
     el.world.onpointerdown = (e) => {
       if (screen) return;
@@ -4369,6 +4409,7 @@
         if (command) act("still:" + command);
         return;
       }
+      if (!screen && e.code === "Backquote" && !e.isComposing) return watchKey(e);
       if (screen==="gates" && !e.altKey && !e.ctrlKey && !e.metaKey && PC.action(pc,e.code)==="KeyX"){
         e.preventDefault();
         if(!e.repeat) act("pilot");

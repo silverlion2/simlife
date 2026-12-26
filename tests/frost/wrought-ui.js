@@ -57,7 +57,11 @@ async function trial(save) {
       return im.decode();
     }),
   );
-  window.glassBox = (full) => {
+  window.glassBox = ([full, watch]) => {
+    $("#expedition").classList.toggle("preview", watch);
+    $("#mini").hidden = !watch;
+    $("#expedition strong").textContent = watch ? "月沉海峡" : "横版远征";
+    $("#expedition span").textContent = watch ? "潮珠已满" : "进行中";
     for (const id of ["gearDevice", "fieldArms"]) $("#" + id).hidden = !full;
     const pairs = [
       "gearDevice",
@@ -71,6 +75,9 @@ async function trial(save) {
     ];
     const result = [];
     const rect = (n) => $("#" + n).getBoundingClientRect();
+    const trail = $("#expedition > div");
+    if (trail.scrollWidth > trail.clientWidth + 1)
+      result.push(["expedition overflow", trail.scrollWidth, trail.clientWidth]);
     for (const [i, name] of pairs.entries()) {
       const a = rect(name);
       if (a.width < 1) continue;
@@ -105,11 +112,14 @@ desktop(
       const height = width <= 1024 ? 600 : Math.round(width * 0.5625);
       await p.setViewportSize({ width, height });
       for (const full of [false, true]) {
-        const { error, visible } = await p.evaluate((x) => window.glassBox(x), full);
-        if (error.length) issues.push({ width, full, error });
-        if (width >= 1251) assert(visible);
-        if ([960, 1251, 1440, 1920].includes(width) && full) await shot(p, "rack-" + width);
-        count++;
+        for (const watch of [false, true]) {
+          const { error, visible } = await p.evaluate((x) => window.glassBox(x), [full, watch]);
+          if (error.length) issues.push({ width, full, watch, error });
+          if (width >= 1251) assert(visible);
+          if ([960, 1251, 1440, 1920].includes(width) && full)
+            await shot(p, (watch ? "watch-" : "rack-") + width);
+          count++;
+        }
       }
     }
     check();

@@ -14,11 +14,11 @@ Art.seraph = (() => {
     violet = chased(0x44316e);
   const lead = alloy(0x322c4a),
     stitch = alloy(0xc98e58),
-    silverleaf = alloy(0xecdac2),
+    silverleaf = alloy(0xc6b79e),
     veil = 0x30244e;
-  const linen = 0xdbc89e,
-    cream = 0xffedce,
-    flax = 0xb6a686;
+  const linen = 0xbda685,
+    cream = 0xd9c8a9,
+    flax = 0x8f7358;
   const gem = 0x6cf1ff,
     warm = 0xffc765,
     pearl = lit(0xe3ffff),
@@ -57,7 +57,9 @@ Art.seraph = (() => {
           float sky=pow(max(0.,dot(r,normalize(vec3(.261,.697,.713)))),13.);
           float stripe=pow(max(0.,sin(corner-r.y+time*1.73)),13.);
           vec3 pool=tint*(.61+.48*glint+.291*r.y);
-          vec3 jewel=pool+dispersion*(sky*.71+rim*.772+.101*glint)+vec3(.18,.21,.25)*stripe;
+          // Frost in the channels catches the sky but keeps the leaded
+          // centre dark enough to see through around a packed wing.
+          vec3 jewel=pool+dispersion*(sky*.589+rim*.611+.101*glint)+vec3(.107,.146,.18)*stripe;
           jewel+=vec3(.904,.702,.357)*glint*(.42*stripe+.144);
           // Fade across the knight's projected silhouette in close combat.
           vec3 ray=normalize(world-cameraPosition);
@@ -70,7 +72,7 @@ Art.seraph = (() => {
         }`,
     });
   }
-  const panes = [0x4ecbde, 0x3252ae, 0x9365d2, 0xc992ee, 0x5fa6fa, 0x5540a4, 0xff9c58, 0x93d8f4];
+  const panes = [0x4098a1, 0x324a83, 0x84579d, 0xb381ae, 0x5d83b9, 0x513973, 0xc28a56, 0x90b3bd];
   function wing(d, rank, shader) {
     const f = new Form(),
       a = new Form();
@@ -211,8 +213,23 @@ Art.seraph = (() => {
         [0.122, 0.143, 0.151],
         [0.019, 0.158, 0.197],
       ].map(([x, y, z]) => [x * d, y, z]);
-      for (let j = 1; j < 5; j++)
-        f.face(j % 2 ? silverleaf : ivory, [panel[j - 1], panel[j], shade[j], shade[j - 1]]);
+      const ridge = (u, v) => [
+        u[0] * 0.6 + v[0] * 0.4,
+        u[1] * 0.6 + v[1] * 0.4,
+        u[2] * 0.6 + v[2] * 0.4 + 0.019,
+      ];
+      for (let j = 1; j < 5; j++) {
+        const p = panel[j - 1],
+          q = panel[j],
+          a = shade[j - 1],
+          b = shade[j];
+        const left = ridge(p, a),
+          right = ridge(q, b);
+        f.face(j % 2 ? sky : lead, [p, q, right, left], undefined, [0.49, 0.44, 0.91, 0.84]);
+        f.face(j % 2 ? silverleaf : ivory, [left, right, b, a], undefined, [1, 0.96, 0.61, 0.66]);
+        f.beam(stitch, left, right, 0.009, 0.006);
+        f.rock(gold, ...right, 0.019, 0.024, 0.012);
+      }
       cable(f, gold, panel, 0.012, 6);
       cable(f, sky, shade, 0.012, 5);
       cable(
@@ -236,7 +253,53 @@ Art.seraph = (() => {
         ],
         7,
       );
-      f.rock(pearl, d * 0.062, 0.041, 0.228, 0.023, 0.031, 0.013);
+      f.rock(pearl, d * 0.062, 0.041, 0.228, 0.017, 0.021, 0.012);
+      // Nested sunburst over the recessed eye, with an unbroken
+      // shadow at the brow even when a wing lines up behind it.
+      f.sweep(
+        lead,
+        [
+          [d * 0.014, 0.069, 0.236, 0.019],
+          [d * 0.067, 0.086, 0.227, 0.026],
+          [d * 0.119, 0.123, 0.19, 0.017],
+          [d * 0.143, 0.181, 0.122, 0.006],
+        ],
+        6,
+      );
+      f.sweep(
+        stitch,
+        [
+          [d * 0.016, 0.061, 0.253, 0.004],
+          [d * 0.07, 0.067, 0.244, 0.007],
+          [d * 0.121, 0.118, 0.206, 0.006],
+          [d * 0.142, 0.179, 0.129, 0.002],
+        ],
+        5,
+      );
+      for (let k = 0; k < 3; k++) {
+        const x = 0.019 * k;
+        leaf(
+          f,
+          stitch,
+          sky,
+          [d * (0.031 + x), 0.077 + 0.012 * k, 0.248 - 0.006 * k],
+          [d * (0.054 + x * 2.1), 0.23 + 0.041 * k, 0.157 - 0.031 * k],
+          0.016,
+          bronze,
+        );
+      }
+      for (let j = 0; j < 3; j++) {
+        const x = 0.027 * j;
+        leaf(
+          f,
+          sky,
+          stitch,
+          [d * (0.03 + x), -0.006 + 0.004 * j, 0.221 - 0.002 * j],
+          [d * (0.031 + x), -0.119 + 0.028 * j, 0.211 + 0.003 * j],
+          0.012,
+          lead,
+        );
+      }
       // A curtain of fine wire and dark silk below each earpiece.
       f.rod(bronze, d * 0.178, 0.067, 0, 0.224, 0.099, 0.228, 0, 0, pi * 0.5);
       f.hoop(gold, d * 0.191, -0.112, 0.128, 0.057, 0.007, 0, 0, 0, 14);
@@ -267,7 +330,7 @@ Art.seraph = (() => {
           x = 0.168 + 0.117 * j;
         const start = [d * (0.053 + 0.034 * j), 0.121 - 0.035 * j, 0.157 - 0.061 * j];
         const end = [d * x, y, -0.122 - 0.127 * j];
-        leaf(f, j % 2 ? sky : silverleaf, gold, start, end, 0.071, j === 1 ? cold : ember, 0.433);
+        leaf(f, j % 2 ? sky : silverleaf, stitch, start, end, 0.071, j === 1 ? cold : pale, 0.433);
       }
       f.sweep(
         gold,
@@ -290,7 +353,7 @@ Art.seraph = (() => {
       ],
       7,
     );
-    brooch(f, pale, warm, 0, 0.193, 0.216, 0.061);
+    brooch(f, sky, warm, 0, 0.193, 0.216, 0.046);
     return f;
   }
   function clock() {
@@ -637,6 +700,32 @@ Art.seraph = (() => {
       spread = 0,
       nod = 0,
       glow = 0;
+    // The back wing's downstroke lifts the shin a little later than the
+    // thigh. Blend to the solved foot plant for the landing and for a
+    // low pass, before the normal armour/knockdown corrections.
+    parts.hover = (u, { speed, use, heavy }) => {
+      const lift = 1 - smooth((u.fall || 0) / 0.249);
+      // Reserve height under both toes for the lowest point of a glide,
+      // independent of the old stride clock and the feet's old stamps.
+      const clearance = rise - 0.022 - 0.074 * speed - 0.102 * heavy;
+      const bend = smooth((0.167 - clearance) / 0.169);
+      const open = use.id === 10 ? 0.116 * use.prepare : 0;
+      for (const [i, d] of sides.entries()) {
+        const { thigh, shin, ankle } = legs[i];
+        const hip = -0.079 + d * (0.158 + 0.048 * nod) + 0.126 * speed - 0.167 * fold - 0.284 * bend;
+        const knee = 0.337 + 0.089 * d + 0.114 * speed + 0.199 * fold + 0.057 * wave + 0.461 * bend;
+        const toe = 0.446 - 0.102 * speed + 0.079 * nod - 0.056 * wave - 0.338 * bend;
+        thigh.rotation.x += lift * (hip - thigh.rotation.x);
+        thigh.rotation.y += lift * (d * 0.141 - thigh.rotation.y);
+        thigh.rotation.z += lift * (d * (0.068 + open) - thigh.rotation.z);
+        shin.rotation.x += lift * (knee - shin.rotation.x);
+        ankle.rotation.set(
+          ankle.rotation.x + lift * (toe - ankle.rotation.x),
+          ankle.rotation.y + lift * (d * 0.059 - ankle.rotation.y),
+          ankle.rotation.z + lift * (d * 0.036 - ankle.rotation.z),
+        );
+      }
+    };
     function pose(u, m) {
       const { use, t, jog, rock, speed } = m;
       const { id, prepare: q, release, recover, age } = use;
@@ -655,17 +744,7 @@ Art.seraph = (() => {
       glow = q + 0.54 * fire + (u.phase ? 0.439 : 0);
       body.position.y += rise + 0.069 * speed;
       body.position.z += -0.164 * q + 0.295 * cast - 0.156 * fire;
-      // Hanging feet travel beneath the hips, lagging the torso.
-      for (const [i, d] of sides.entries()) {
-        const { thigh, shin, ankle } = legs[i];
-        thigh.rotation.set(
-          -0.087 + d * (0.216 + 0.052 * nod) + 0.247 * speed - 0.217 * fold,
-          0.141 * d,
-          d * (0.068 + 0.116 * eclipse),
-        );
-        shin.rotation.x = 0.363 + 0.094 * d + 0.178 * speed + 0.169 * fold;
-        ankle.rotation.x = 0.567 - 0.091 * speed + 0.068 * nod;
-      }
+
       upper.rotation.x += -0.038 + 0.079 * speed - 0.097 * eclipse + 0.144 * cast - 0.081 * fire;
       upper.rotation.y += 0.119 - 0.39 * feather - 0.283 * ray + 0.546 * cast - 0.147 * tide;
       upper.rotation.z += 0.061 * sin(t * 1.811) - 0.117 * cast + 0.109 * tide;
@@ -706,7 +785,7 @@ Art.seraph = (() => {
       spell.time.value = t;
       spell.glint.value = pulse;
       if (game?.h) spell.focus.value.set(game.h.x, 1.224, game.h.z);
-      flame.scale.setScalar(0.947 + 0.321 * sin(5.274 * t) + 0.862 * pulse);
+      flame.scale.setScalar(0.796 + 0.216 * sin(5.274 * t) + 0.756 * pulse);
       flame.material.opacity = 0.536 + 0.346 * cap(pulse);
       halo.position.set(0, 2.096, -0.488);
       halo.rotation.set(

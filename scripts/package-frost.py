@@ -19,6 +19,9 @@ VERIFY = r"""
 const asar = require("@electron/asar");
 const fs = require("node:fs"), assert = require("node:assert/strict");
 const bundle = process.argv[1];
+const identity = JSON.parse(asar.extractFile(bundle, "package.json").toString("utf8"));
+const original = require("./package.json");
+for (const key of ["name", "version", "main"]) assert.equal(identity[key], original[key], key);
 const expected = ["main.js","preload.js","classic.html",...require("./scripts/build-frost.js")];
 for (const file of expected) {
   assert(asar.extractFile(bundle, file).equals(fs.readFileSync(file)), file);
@@ -99,9 +102,10 @@ def build(platform, destination, stage):
     command = [
         "node", "node_modules/electron-builder/cli.js", "--" + short, "dir", "--x64",
         "--publish=never", "--config.directories.output=" + out.relative_to(ROOT).as_posix(),
+        f"--config.{short}.executableName=FrostHarbor",
     ]
     if windows:
-        command.extend(["--config.win.signExecutable=false", "--config.win.executableName=FrostHarbor"])
+        command.append("--config.win.signExecutable=false")
     electron = os.environ.get("FROST_" + platform.upper() + "_ELECTRON")
     if platform == HOST and not electron:
         electron = "node_modules/electron/dist"
@@ -111,7 +115,7 @@ def build(platform, destination, stage):
         command.append("--config.electronDist=" + Path(electron).as_posix())
     subprocess.run(command, check=True)
     folder = out / (short + "-unpacked")
-    executable = "FrostHarbor.exe" if windows else json.loads(Path("package.json").read_text())["name"]
+    executable = "FrostHarbor.exe" if windows else "FrostHarbor"
     check_executable(folder / executable, windows)
     asar = folder / "resources/app.asar"
     for name in ["LICENSE.electron.txt", "LICENSES.chromium.html", "locales/zh-CN.pak",
@@ -122,8 +126,16 @@ def build(platform, destination, stage):
     intro = ("Windows x64　解压整个文件夹，双击 FrostHarbor.exe。请保留同目录中的全部资源。"
              if windows else "Linux x64　解压后打开 FrostHarbor 目录，运行 ./" + executable + "。需要图形桌面。")
     guide = (ROOT / "docs/desktop-guide.md").read_text(encoding="utf-8")
-    (folder / "START-HERE.txt").write_text(intro + "\n本地候选版，未签名。\n\n" + guide,
-                                           encoding="utf-8-sig")
+    start = (
+        "烬誓 · 霜港　归航之夜\n\n" + intro
+        + "\n使用键盘、鼠标与支持 WebGL 2 的显卡。本压缩包中的程序未签名。"
+        + "\n\n首次进港　按 1 至 7 选兵器，空格试招，按 Enter 确认。按 F1 查看接下来的任务。"
+        + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"
+        + "\n把 JSON 文件复制到新电脑，点东码头右上角的「导入存档」，核对角色与物资后再确认。"
+        + "\n本地进度不会随下载自动转移。请把备份存放在游戏目录以外，妥善保管。"
+        + "\n\n" + guide
+    )
+    (folder / "START-HERE.txt").write_text(start, encoding="utf-8-sig")
     filename = "FrostHarbor-" + system + "-x64" + (".zip" if windows else ".tar.gz")
     archive(folder, destination / filename, windows)
     return destination / filename

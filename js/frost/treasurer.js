@@ -61,6 +61,55 @@ Art.treasurer = (() => {
     f.box(pale, x, y, z + 0.034 * s, 0.074 * s, 0.021 * s, 0.011 * s, 0, 0, 0.74);
     f.box(pale, x, y, z + 0.034 * s, 0.021 * s, 0.086 * s, 0.011 * s, 0, 0, 0.74);
   }
+  // Hinged bevor. The two cheeks share an axle through the helmet's
+  // brass ear bosses. Each tall slit is open to the dark mail beneath.
+  function bevor(head) {
+    const f = new Form();
+    for (const d of sides) {
+      const p = (x, y, z) => [d * x, y - 0.036, z - 0.017];
+      const teeth = [0, 0.15, 0.249, 0.39, 0.482, 0.618, 0.698, 0.836, 1];
+      const high = [],
+        low = [];
+      for (const t of teeth) {
+        high.push(p(0.014 + 0.203 * t, -0.057 + 0.052 * t + 0.03 * t * t, 0.332 - 0.05 * t - 0.115 * t * t));
+        low.push(p(0.008 + 0.171 * t, -0.24 + 0.093 * t + 0.027 * t * t, 0.281 - 0.047 * t - 0.056 * t * t));
+      }
+      for (let i = 1; i < teeth.length; i++) {
+        if (i % 2 === 0 && i !== 8) continue;
+        const line = [high[i - 1], low[i - 1], low[i], high[i]];
+        if (d < 0) line.reverse();
+        f.face(i % 3 ? parcel : bronze, line, undefined, [0.58, 0.87, 0.98, 0.86]);
+        if (i !== 8) {
+          f.beam(bronze, high[i], low[i], 0.009, 0.019);
+          f.rock(gold, ...high[i], 0.013, 0.017, 0.016);
+        }
+      }
+      const end = p(0.242, 0.034, 0.086);
+      cable(f, gold, [...high, end], 0.009, 5);
+      cable(f, bronze, [...low, end], 0.012, 6);
+      f.face(oxide, [low[8], end, high[8]]);
+      f.beam(pewter, high[0], low[0], 0.015, 0.025);
+      // The keeper has scratched the last tally into only one cheek.
+      if (d > 0) {
+        // Follow the diagonal shared by the two triangles. Three straight
+        // strokes drawn in helmet coordinates would float above this fold.
+        const notch = (u, v) =>
+          high[7].map(
+            (a, k) =>
+              (1 - Math.max(u, v)) * a +
+              Math.min(u, v) * low[8][k] +
+              (u < v ? low[7][k] : high[8][k]) * Math.abs(u - v) +
+              (k === 1 ? 0 : 0.001),
+          );
+        for (const v of [0.32, 0.5, 0.68]) {
+          const bend = notch(v, v);
+          f.beam(pale, notch(0.16, v + 0.043), bend, 0.003, 0.004);
+          f.beam(pale, bend, notch(0.84, v - 0.043), 0.003, 0.004);
+        }
+      }
+    }
+    return mount(head, f, 0, 0.036, 0.017);
+  }
   function helmet() {
     const f = new Form();
     f.turn(
@@ -69,9 +118,9 @@ Art.treasurer = (() => {
       0,
       0,
       [
-        [-0.323, 0.183],
-        [-0.156, 0.221],
-        [-0.072, 0.224],
+        [-0.323, 0.151],
+        [-0.156, 0.186],
+        [-0.072, 0.209],
         [0.103, 0.243],
         [0.211, 0.214],
         [0.284, 0.138],
@@ -83,26 +132,18 @@ Art.treasurer = (() => {
     f.orb(blackberry, 0, 0.173, -0.022, 0.521, 0.308, 0.524);
     for (const d of sides) {
       const p = (x, y, z) => [x * d, y, z];
-      const cheek = [
-        p(0.013, -0.205, 0.304),
-        p(0.121, -0.187, 0.273),
-        p(0.19, -0.119, 0.191),
-        p(0.207, 0.014, 0.166),
-        p(0.098, -0.026, 0.278),
-        p(0.022, -0.061, 0.333),
-      ];
-      for (let i = 1; i < 5; i++) f.face(i % 2 ? gold : bronze, [cheek[0], cheek[i], cheek[i + 1]]);
-      cable(f, pale, cheek, 0.012, 6);
-      for (let i = 0; i < 3; i++) {
-        const a = 0.046 + i * 0.039;
-        cable(
-          f,
-          black,
-          [p(a, -0.168 + i * 0.009, 0.318 - i * 0.022), p(a + 0.013, -0.072 + i * 0.013, 0.324 - i * 0.027)],
-          0.009,
-          5,
-        );
-      }
+      // The tally slits of the moving bevor reveal this blackened
+      // lining, lit at the centre where the two plates part.
+      f.sweep(
+        chainmail,
+        [
+          [...p(0.025, -0.083, 0.226), 0.019],
+          [...p(0.085, -0.105, 0.198), 0.026],
+          [...p(0.159, -0.102, 0.126), 0.02],
+        ],
+        7,
+      );
+      f.beam(garnet, p(0.011, -0.07, 0.277), p(0.007, -0.184, 0.238), 0.01, 0.017);
       // Deep, unbroken shadow behind the split visor.
       f.sweep(
         black,
@@ -149,6 +190,10 @@ Art.treasurer = (() => {
           0,
           pi * 0.5,
         );
+      // Plug the ear boss with an offset key, so the hinge stays
+      // legible from the flank when he turns to use the sickle.
+      f.rod(iron, ...p(0.325, 0.046, 0.019), 0.104, 0.009, 0.102, 0, 0, pi * 0.5);
+      f.box(bronze, ...p(0.331, 0.046, 0.019), 0.009, 0.066, 0.026, d * 0.452);
       // Stacks of guarded ledgers form the hinged wings of the helmet.
       for (let j = 0; j < 3; j++) {
         const r = 0.194 + j * 0.047,
@@ -182,7 +227,7 @@ Art.treasurer = (() => {
       ],
       6,
     );
-    brooch(f, pale, gem, 0, 0.18, 0.294, 0.085);
+    brooch(f, iron, gem, 0, 0.18, 0.294, 0.061);
     return f;
   }
   function harness() {
@@ -676,6 +721,7 @@ Art.treasurer = (() => {
     };
     const rig = D.core(parts, studio, 0, 1.358, 4);
     const { actor, body, upper, head, arms } = rig;
+    const chin = bevor(head);
     const { scale, weights } = balance(gem);
     scale.position.set(0, 2.192, -0.463);
     upper.add(scale, parts.cape);
@@ -714,6 +760,12 @@ Art.treasurer = (() => {
       pressure = 0,
       bearing = 0,
       slice = 0;
+    function partialOpen(u, effort, follow, t) {
+      if (u.fall) return 0.13;
+      const pain = u.reaction;
+      const impulse = pain ? cap(pain.life / pain.span) : 0;
+      return cap(0.063 + 0.043 * cos(t * 2.74) + 0.72 * effort + 0.306 * follow + 0.52 * impulse);
+    }
     function act(u, m) {
       const { t, speed, rock, use } = m;
       const { id, prepare: q, age, release, recover } = use;
@@ -736,6 +788,8 @@ Art.treasurer = (() => {
       const pull = hook * smooth((age - 0.583) / 0.291);
       const catchUp = id === 0 && release ? sin(pi * recover) : 0;
       const frenzy = u.phase || 0;
+      const clench = partialOpen(u, q, follow, t);
+      chin.rotation.x = 0.197 * clench;
       upper.rotation.x += 0.049 - 0.153 * heave + 0.224 * strike + 0.092 * arc - 0.16 * sear + 0.047 * hook;
       upper.rotation.y +=
         -0.223 + 0.63 * cross - 0.337 * heave + 0.297 * strike + 0.351 * (hook - pull) - 0.167 * pull;

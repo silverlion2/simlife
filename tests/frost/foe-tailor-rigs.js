@@ -21,13 +21,17 @@ async function inspect() {
     reach: 0,
     raises: 0,
     wings: 0,
+    shutters: [],
+    ankleStep: 0,
+    lining: 0,
+    portraits: 0,
   };
   const check = (ok, note) => {
     if (!ok) throw Error(note);
   };
   const world = new T.Vector3();
-  function sample(actor, u, t) {
-    actor.userData.pose(u, t, g);
+  function sample(actor, u, t, game = g) {
+    actor.userData.pose(u, t, game);
     actor.updateMatrixWorld(true);
     const { position, normal } = actor.userData.hitSurface.geom.attributes;
     check(position.count > 1000 && position.count === normal.count, "incomplete fitted surface");
@@ -235,6 +239,178 @@ async function inspect() {
     check(p.radius < zoom, "ordinary sword remains zoomed out");
     Art.release(actor);
   }
+  function submerged() {
+    const game = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.37,
+    );
+    FrostDelve.camp(game);
+    const dock = game.delve.map.rooms[FrostCatacomb.dock];
+    game.h.x = dock.x;
+    game.h.z = dock.z + 2.81;
+    const enemy = (i) => FrostHollows.unit(game.delve, dock, i, dock.x, dock.z, 0);
+    const ray = new T.Raycaster();
+    for (const i of [0, 1]) {
+      const actor = Art.contours.actor(() => Art.hollow(i));
+      const { geom, draw } = actor.userData.hitSurface;
+      const face = Art.foeTailor.visor(actor);
+      const u = enemy(i);
+      // Read the outermost triangle through the real impact cage, then
+      // along the two slanted eyes of the porcelain mask. A glowing bulb
+      // behind a closed shutter must not count as a visible warning.
+      const facing = new T.Vector3();
+      const line = () => {
+        sample(actor, u, 0.77, game);
+        facing.set(0, 0, -1).transformDirection(face.matrixWorld);
+        let lit = 0;
+        for (let s = -12; s <= 12; s++) {
+          const x = s * (i ? 0.009 : 0.008);
+          const y = i ? 0.047 + (Math.abs(x) - 0.069) * 0.296 : 0.019;
+          ray.set(face.localToWorld(world.set(x, y, i ? 0.329 : 0.55)), facing);
+          const hit = ray.intersectObject(draw, false)[0];
+          if (hit && geom.attributes.finish.getX(hit.face.a) === 2) lit++;
+        }
+        return lit;
+      };
+      const rest = line();
+      FrostHollows.begin(game, u, i);
+      u.order.t = u.order.max * 0.07;
+      const cast = line();
+      check(rest > 0 && cast > rest && cast === line(), "obscured or drifting warning light");
+      u.stun = 0.72;
+      check(line() === 0, "stunned caster still aiming");
+      Object.assign(u, { stun: 0, hp: 0, fall: 0.23, order: null });
+      check(line() === 0, "light remained after defeat");
+      totals.shutters.push([rest, cast]);
+      if (i) hem(game, actor, enemy(i));
+      Art.release(actor);
+    }
+    const actor = Art.contours.actor(() => Art.hollow(5));
+    const u = enemy(5);
+    const body = actor.children[0];
+    const feet = body.children.slice(1).map((thigh) => {
+      const ankle = thigh.children[0].children[0];
+      const sole = actor.userData.hitSurface.parts.filter((p) => p.joint === ankle);
+      check(sole.length > 0, "missing shoe");
+      return { ankle, sole, at: new T.Vector3() };
+    });
+    check(feet.length === 2, "missing legs");
+    // Idle -> glide -> cast. Ground locomotion must not plant the feet
+    // of a flying enemy, jerk the knee, or lengthen either leg.
+    for (let k = 0; k <= 72; k++) {
+      if (k < 48) u.walk = Math.max(0, k - 12) * 0.26;
+      else {
+        if (k === 48) FrostHollows.begin(game, u, 9);
+        u.order.t = (u.order.max * (72 - k)) / 24;
+      }
+      sample(actor, u, k / 30, game);
+      for (const { ankle, sole, at } of feet) {
+        ankle.getWorldPosition(world);
+        const delta = k ? world.distanceTo(at) : 0;
+        check(delta < 0.17, "hover snapped by " + delta);
+        check(Art.motion.support(sole) > 0.009, "floating foot planted");
+        check(Math.abs(ankle.position.y + 0.515) < 1e-5, "extended hovering ankle");
+        totals.ankleStep = Math.max(totals.ankleStep, delta);
+        at.copy(world);
+      }
+    }
+    seraphPortrait(game, actor, enemy(5));
+    Art.release(actor);
+  }
+  function seraphPortrait(game, actor, u) {
+    const frozen = { all: [u], index: 0 };
+    game.enemies = [u];
+    const view = { game, frozen, units: new Map([[u, actor]]) };
+    const face = Art.foeTailor.visor(actor);
+    const { parts, draw } = actor.userData.hitSurface;
+    const origin = new T.Vector3(),
+      ray = new T.Raycaster();
+    let t = 3.11;
+    for (const move of [9, 10, 11, 12]) {
+      FrostHollows.begin(game, u, move);
+      for (const age of [0.08, 0.326, 0.873]) {
+        u.order.t = u.order.max * (1 - age);
+        sample(actor, u, (t += 0.053), game);
+        FrostStill.act(view, "reset");
+        const { yaw, pitch, radius, x, y, z } = frozen;
+        const r = radius * Math.cos(pitch);
+        origin.set(x + r * Math.sin(yaw), y + radius * Math.sin(pitch), z + r * Math.cos(yaw));
+        // Test the actual merged weapon, both arms and the wings. At
+        // least two of the three face landmarks must belong to the helm.
+        let seen = 0;
+        for (const dx of [-0.062, 0, 0.062]) {
+          const aim = face.localToWorld(world.set(dx, 0.051, 0.256));
+          ray.set(origin, aim.sub(origin).normalize());
+          const hit = ray.intersectObject(draw, false)[0];
+          if (!hit) continue;
+          const i = hit.face.a * 3;
+          let joint = parts.find((o) => i >= o.offset && i < o.offset + o.p.length)?.joint;
+          while (joint && joint !== face) joint = joint.parent;
+          if (joint) seen++;
+        }
+        check(seen >= 2, "the raised light covered the face in F3: " + [move, age, seen]);
+        frozen.review = { active: true, tape: { clips: [{}] } };
+        FrostStill.act(view, "reset");
+        check(Math.abs(FrostChase.wrap(frozen.yaw - yaw)) < 1e-5, "replay switched shoulders");
+        frozen.review = null;
+        totals.portraits++;
+      }
+      u.order = null;
+    }
+  }
+  // Intersect horizontal rays from inside the gown through the actual
+  // greaves. A foot may peek out below the hem, never through a fold.
+  function hem(game, actor, u) {
+    let skirt;
+    actor.traverse((o) => {
+      if (o.userData.flow) skirt = o;
+    });
+    check(skirt, "missing closed robe");
+    const p = new T.Vector3(),
+      edge = p.clone(),
+      axis = p.clone();
+    const inv = new T.Matrix4(),
+      mat = inv.clone(),
+      ray = new T.Raycaster();
+    const bones = actor.children[0].children.slice(1).flatMap((thigh) => {
+      const shin = thigh.children[0];
+      return [thigh, shin, shin.children[0]];
+    });
+    const pieces = actor.userData.hitSurface.parts.filter((part) => bones.includes(part.joint));
+    const start = totals.lining;
+    for (let i = 0; i <= 36; i++) {
+      if (i < 24) u.walk = i * 0.284;
+      else {
+        if (i === 24) FrostHollows.begin(game, u, 1);
+        u.order.t = (u.order.max * (36 - i)) / 12;
+      }
+      sample(actor, u, 1 + i / 30, game);
+      inv.copy(skirt.matrixWorld).invert();
+      for (const part of pieces) {
+        mat.multiplyMatrices(inv, part.joint.matrixWorld);
+        let far = 0;
+        for (let k = 0; k < part.p.length; k += 3) {
+          p.fromArray(part.p, k).applyMatrix4(mat);
+          if (p.y < 0.296 || p.y > 1.144) continue;
+          const r = p.x * p.x + p.z * p.z;
+          if (r > far) {
+            far = r;
+            edge.copy(p);
+          }
+        }
+        if (!far) continue;
+        axis.set(0, edge.y, 0).applyMatrix4(skirt.matrixWorld);
+        edge.applyMatrix4(skirt.matrixWorld).sub(axis);
+        const reach = edge.length();
+        ray.set(axis, edge.normalize());
+        const seam = ray.intersectObject(skirt, false).at(-1);
+        check(seam && seam.distance >= reach - 0.001, "boot pierced the robe at frame " + i);
+        totals.lining++;
+      }
+    }
+    check(totals.lining - start > 130, "missing leg samples");
+  }
   for (const low of [false, true]) {
     Art.configure(low);
     Art.detail = low ? "fast" : "fine";
@@ -284,6 +460,7 @@ async function inspect() {
     }
     hammer();
     salute();
+    submerged();
     g.zone = 2;
     const seraph = Art.contours.actor(() => Art.hollow(5));
     sample(seraph, { kind: 2, hp: 77, max: 77, x: 0, z: 0, angle: 0, walk: 0, stun: 0, swing: 0 }, 0.534);

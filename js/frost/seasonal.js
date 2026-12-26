@@ -250,6 +250,38 @@ Art.seasonal = (() => {
     f.box(bronze, u, 2.967, z, 0.024, 0.192, 0.024);
     f.tip(ribbons[q], u, 2.847, z, 0.106, 0.172, 0.104);
   }
+  // Reuse the six pairs of seed values from the old snow heaps. Connected
+  // crests share normals so backlit snow follows the paving into shadow.
+  function drift(f, x, z, d, rng) {
+    const gust = Array.from({ length: 6 }, () => [rng(), rng()]);
+    const surface = f.start(0xb2c8d9),
+      base = surface.p.length / 3;
+    const where = new T.Vector3(),
+      normal = new T.Vector3();
+    for (let row = 0; row <= 10; row++) {
+      const v = row / 5 - 1,
+        j = Math.floor(row / 2);
+      const k = min(j + 1, 5),
+        mid = (row % 2) / 2;
+      const n = (1 - mid) * gust[j][0] + mid * gust[k][0],
+        m = (1 - mid) * gust[j][1] + mid * gust[k][1];
+      const c = x + d * (0.045 + n * 0.149),
+        w = 0.29 + 0.165 * m,
+        h = 0.138 + 0.121 * n + 0.039 * m;
+      for (let i = 0; i <= 5; i++) {
+        const u = i * 0.4 - 1,
+          h2 = (1 - u * u) * (1 - v * v),
+          shear = 0.089 * sin(4.1 * v + u + n * 1.276);
+        where.set(c + u * w + shear, -0.017 + h * h2, z + 1.066 * v + u * 0.104 * m);
+        normal.set((2 * h * u * (1 - v * v)) / w, 1, 2 * h * v * (1 - u * u)).normalize();
+        f.vertex(surface, where, normal, 0, 0, 0.372 + 0.396 * h2 + 0.137 * m + shear);
+        if (i && row) {
+          const a = base + row * 6 + i;
+          surface.idx.push(a - 7, a - 1, a, a, a - 6, a - 7);
+        }
+      }
+    }
+  }
   function decorate(f, s) {
     const q = season(s.civic);
     if (q < 0) return;
@@ -259,17 +291,7 @@ Art.seasonal = (() => {
       for (const z of [-5.313, 4.958, 6.142, 10.223, -14.976]) {
         const x = d * 3.124;
         if (q === 3) {
-          for (let j = 0; j < 6; j++) {
-            f.rock(
-              j % 2 ? snow : 0xbad4e6,
-              x + 0.134 * d * rng(),
-              0.124,
-              z + (j - 2.5) * 0.251,
-              0.682,
-              0.258 + 0.231 * rng(),
-              0.709,
-            );
-          }
+          drift(f, x, z, d, rng);
         } else {
           for (let j = 0; j < 8; j++) {
             const a = j * 2.397;
@@ -859,6 +881,19 @@ Art.seasonal = (() => {
     const small = v.quality === "fast" || (v.software && v.quality !== "fine");
     const cam = p?.camera ?? w?.camera ?? v.camera;
     s.weather.step(v, t, cam, small, steady);
+    const running =
+      !steady &&
+      (w || p) &&
+      v.game.s.civic.works[0] &&
+      Math.abs(cam.position.z - 3.318) < 9.5 &&
+      Art.traffic?.spray;
+    if (running) {
+      if (!s.spray) {
+        s.spray = new Stream(48, true, "Quay fountain droplets");
+        s.live.add(s.spray.mesh);
+      }
+      Art.traffic.spray(s.spray, cam, t);
+    } else if (s.spray) s.spray.mesh.visible = false;
     const fade = p ? smooth(1 - (p.age ?? 1) * 3.88) : 1;
     const enabled = s.festival && !steady && !!w && fade > 0;
     if (enabled && !s.sky) {

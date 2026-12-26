@@ -531,6 +531,17 @@
   font-size: 14px;
   padding: 6px;
 }
+/* The socket, inscription and reforge panes share half the bench with the item. */
+.locker > section:has(> .bench-tabs) {
+  container-type: inline-size;
+}
+@container (width < 368px) {
+  #content .armory .locker .bench-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+}
 .sockets,
 .stones {
   display: grid;

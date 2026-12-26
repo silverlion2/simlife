@@ -696,20 +696,42 @@ Art.workshop = (() => {
       12,
     );
     f.rod(iron, 0, h + 0.131, 1.558, 0.401, 0.118, 0.401, pi / 2);
-    for (let j = 0; j < 4; j++) {
-      const xx = (j - 1.5) * 0.059;
-      f.sweep(
-        j % 2 ? lit(0x64dfea) : 0x609dc5,
-        [
-          [xx, h + 0.13, 1.569, 0.049],
-          [xx, h + 0.078, 1.756, 0.044],
-          [xx, h - 0.257, 1.942, 0.037],
-          [xx, h - 0.773, 2.043, 0.04],
-          [xx, 0.579, 2.165, 0.046],
-        ],
-        6,
-      );
+    f.rod(bronze, 0, h + 0.131, 1.617, 0.327, 0.032, 0.327, pi / 2);
+    // The lip pours a single sheet. In free fall its profile narrows as
+    // its speed rises. The long, uneven highlights reflect the bright sky.
+    const veil = (u, edge) => {
+      const thin = 0.093 - 0.051 * u + 0.009 * Math.sin(u * 13.42);
+      const slope = 0.016 * (1 - edge * edge);
+      return [
+        thin * edge + 0.008 * Math.sin(31.29 * u + 3.6 * edge),
+        h + 0.131 - (h - 0.361) * u * u,
+        1.582 + 0.592 * u + slope,
+      ];
+    };
+    const flow = [alloy(0x6c878d), lit(0x839b9e), alloy(0x435963), lit(0x859a99), alloy(0x4e727b)];
+    const edges = [-1, -0.661, -0.487, 0.166, 0.341, 1];
+    for (let k = 0; k < 17; k++) {
+      const a = k / 17,
+        b = (k + 1) / 17;
+      for (let j = 0; j < 5; j++) {
+        const lo = edges[j],
+          hi = edges[j + 1];
+        const peak = 0.739 + 0.214 * Math.cos(2.17 * k + j);
+        f.face(flow[j], [veil(a, lo), veil(a, hi), veil(b, hi), veil(b, lo)], undefined, [
+          0.39,
+          peak,
+          0.471,
+          peak * 1.061,
+        ]);
+      }
     }
+    const core = [];
+    for (let k = 0; k <= 13; k++) {
+      const u = k / 13;
+      const [x, y, z] = veil(u, 0);
+      core.push([x, y - 0.027, z - 0.049, 0.058 - 0.031 * u]);
+    }
+    f.sweep(alloy(0x3c5558), core, 5);
     f.turn(
       wall(b),
       0,
@@ -728,17 +750,36 @@ Art.workshop = (() => {
       0.812,
       16,
     );
-    f.rod(0x377fa2, 0, 0.449, 1.988, 2.339, 0.089, 1.873);
-    for (const r of [0.238, 0.412, 0.69]) f.hoop(lit(0x55cdd5), 0, 0.501, 2.141, r, 0.014, pi / 2, 0, 0, 20);
+    f.rod(0x355865, 0, 0.449, 1.988, 2.339, 0.089, 1.873);
+    for (const r of [0.197, 0.357, 0.59]) {
+      const pool = (a, q) => [
+        q * Math.cos(a),
+        0.498 + 0.003 * Math.sin(7 * a),
+        2.174 + 0.783 * q * Math.sin(a),
+      ];
+      for (let k = 0; k < 20; k++) {
+        if (Math.cos(k * 3.574 + r * 13.5) < -0.624) continue;
+        const t = Math.sin(k * 2.157 + r * 13.41),
+          a = (k * tau) / 20,
+          b = a + 0.301,
+          start = r + 0.025 * t;
+        f.face(
+          lit(r < 0.25 ? 0x9fbdc4 : 0x67939c),
+          [pool(a, start), pool(a, start + 0.028), pool(b, r + 0.012), pool(b, r)],
+          undefined,
+          [0.173, 0.871 + 0.496 * t, 0.69, 0.412],
+        );
+      }
+    }
     for (let j = 0; j < 11; j++)
       f.rock(
-        lit(0xb4f0f7),
-        0.161 * Math.cos(2.4 * j),
-        0.534 + 0.057 * (j % 4),
-        2.116 + Math.sin(j) * 0.197,
-        0.043,
-        0.129,
-        0.052,
+        lit(j % 3 ? 0x9abec5 : 0x6e9394),
+        0.131 * Math.cos(2.4 * j),
+        0.536 + 0.047 * (j % 4),
+        2.159 + Math.sin(j) * 0.139,
+        0.028,
+        0.104,
+        0.036,
       );
     if (!f.shuttered) for (const d of both) lantern(f, d * 1.747, 1.45, 1.618);
     side(f, b, 1.536, -0.391, c);

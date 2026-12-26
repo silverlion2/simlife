@@ -602,11 +602,11 @@ const FrostFX = (() => {
     group.add(glow);
     return group;
   }
-  function weather(zone, pots = []) {
+  function weather(zone, pots = [], shower = null) {
     const snow = zone === 2,
       fire = zone === 1;
     const rand = Art.random(533 + zone),
-      n = snow ? 756 : fire ? 371 : 284;
+      n = snow ? 756 : fire ? 371 : shower ? 49 : 284;
     const count = n + pots.length * 14;
     const attr = new T.BufferAttribute(new Float32Array(count * 3), 3);
     const seeds = Array.from({ length: n }, () => [
@@ -642,7 +642,9 @@ const FrostFX = (() => {
       }),
     );
     points.frustumCulled = false;
-    points.userData.advance = (t) => {
+    if (shower) points.add(shower);
+    points.userData.advance = (t, feedback, quality) => {
+      shower?.userData.advance(t, feedback, quality);
       for (let i = 0; i < n; i++) {
         const [x, y, z, k] = seeds[i],
           u = t * k;

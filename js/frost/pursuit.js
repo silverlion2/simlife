@@ -127,7 +127,8 @@ const FrostPursuit = (() => {
     if (g.boarding) return Art.prizeDeck.backdrop(g);
     if (g.vigil) return Art.vigilCity.backdrop(g);
     const zone = g.zone,
-      sky = Art.fjord(skies[zone], false, zone === 4);
+      wet = zone === 0 && Art.vespers.arena(g),
+      sky = Art.fjord(wet ? Art.woodline.overcast : skies[zone], false, zone === 4);
     if (g.delve) return Art.canals.sound(sky);
     if (g.finale || g.caravan) return sky;
     const f = new Form(),
@@ -149,6 +150,7 @@ const FrostPursuit = (() => {
       if (zone === 1 || zone === 2 || zone === 4) sky.add(Art.citadel.create(sky, zone, radius));
     }
     if (zone === 0) Art.woodline.plant(f, radius);
+    if (wet) sky.add(Art.woodline.mist(sky, radius));
     const far = f.bake();
     far.traverse((o) => {
       o.castShadow = o.receiveShadow = false;
@@ -275,7 +277,8 @@ const FrostPursuit = (() => {
     // Only follow the rider on the horizontal plane. The painted strait
     // lies below the live waves, 2.47 m down from a boarding deck.
     if (g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
-    c.sky.userData.advance(g.prism&&view.feedback===0?0:view.t, g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
+    const still = (g.prism || (g.zone === 0 && Art.vespers.arena(g))) && view.feedback === 0;
+    c.sky.userData.advance(still ? 0 : view.t, g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
     eclipse(g,c.sky);
     c.trim.update(h, cam.position);
     // The optional markers are drawn in the view's labels pass.

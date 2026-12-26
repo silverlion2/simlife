@@ -454,6 +454,64 @@ Art.panoply = (() => {
     }
   }
   const sat = (x) => Math.min(1, Math.max(0, x));
+  // A narrow aperture over a moving light. The pupil, shutter and jaw
+  // continue to use the same gaze and impact joints as a crowned lord.
+  function fieldEye(eye, p, d, t) {
+    const s = (x, y, z) => [x * d, y, z];
+    eye.rock(soot, 0, 0, -0.004, 0.125, 0.076, 0.044, 0, 0, d * 0.245);
+    if (p.zone === 0) {
+      // A cracked horn rim over a cat's iris.
+      const inside = s(-0.041, -0.009, 0.01),
+        corner = s(0.046, 0.015, 0.004);
+      const arc = s(0.009, 0.013, 0.017),
+        lower = s(0.001, -0.012, 0.018);
+      eye.face(t.seed, [inside, lower, corner, arc], undefined, [0.29, 0.73, 0.53, 1]);
+      eye.rock(lit(0xd1ef9b), -0.004 * d, 0, 0.016, 0.039, 0.022, 0.01, 0, 0, 0.182 * d);
+      eye.rock(soot, -0.003 * d, 0, 0.024, 0.007, 0.026, 0.007, 0, 0, -0.087 * d);
+      eye.sweep(
+        bone,
+        [
+          [...inside, 0.003],
+          [d * 0.006, 0.021, 0.014, 0.005],
+          [...corner, 0.003],
+        ],
+        5,
+      );
+      eye.rock(lit(0xfff8ca), -0.011, 0.006, 0.025, 0.009, 0.008, 0.006);
+    } else if (p.zone === 1) {
+      // Two hot seams behind the smith's heavy filter.
+      for (const j of [-1, 1]) {
+        const y = j * 0.005;
+        eye.face(
+          j > 0 ? lit(0xffbc65) : t.seed,
+          [
+            s(-0.042, -0.011 + y, 0.014),
+            s(0.016, -0.002 + y, 0.019),
+            s(0.047, 0.012 + y, 0.001),
+            s(0.004, 0.006 + y, 0.016),
+          ],
+          undefined,
+          [0.41, 0.97, 0.36, 0.89],
+        );
+      }
+      eye.box(t.band, d * 0.017, 0.002, 0.021, 0.007, 0.022, 0.006, 0, 0, d * 0.225);
+      eye.rock(lit(0xffdc84), -0.003 * d, 0, 0.02, 0.017, 0.01, 0.008);
+    } else {
+      // A long polished fissure in dark silver.
+      eye.sweep(
+        t.seed,
+        [
+          [d * -0.044, -0.011, 0.011, 0.002],
+          [d * -0.017, -0.004, 0.018, 0.008],
+          [d * 0.019, 0.005, 0.013, 0.006],
+          [d * 0.055, 0.027, 0.001, 0.001],
+        ],
+        5,
+      );
+      leaf(eye, t.border, lit(0xe0fcff), s(-0.009, -0.012, 0.02), s(0.004, 0.009, 0.019), 0.006);
+      eye.rock(t.band, d * 0.026, 0.013, 0.017, 0.011, 0.014, 0.009);
+    }
+  }
   function visor(mask, head, p, z, y, width, loops) {
     const t = palette(p),
       grove = p.zone === 0,
@@ -468,12 +526,15 @@ Art.panoply = (() => {
       const eye = new Art.Form();
       // A dark socket behind an inset luminous iris. The pupil and two
       // differently sized glints survive at the short follow distance.
-      eye.rock(t.band, 0, 0, -0.007, 0.098, 0.077, 0.035, 0, 0, d * 0.141);
-      eye.orb(t.seed, 0, 0, 0.004, 0.077, 0.046, 0.038, 0, 0, d * 0.329);
-      eye.rock(lit(forge ? 0xffe38c : 0xc4ffe9), 0, 0.003, 0.019, 0.032, 0.039, 0.011);
-      eye.rock(soot, 0, 0.001, 0.025, grove ? 0.009 : 0.016, 0.031, 0.006, 0, 0, d * 0.124);
-      eye.rock(lit(0xffffff), -0.011, 0.013, 0.029, 0.012, 0.011, 0.006);
-      eye.rock(t.seed, 0.014, -0.006, 0.028, 0.007, 0.008, 0.006);
+      if (!p.boss) fieldEye(eye, p, d, t);
+      else {
+        eye.rock(t.band, 0, 0, -0.007, 0.098, 0.077, 0.035, 0, 0, d * 0.141);
+        eye.orb(t.seed, 0, 0, 0.004, 0.077, 0.046, 0.038, 0, 0, d * 0.329);
+        eye.rock(lit(forge ? 0xffe38c : 0xc4ffe9), 0, 0.003, 0.019, 0.032, 0.039, 0.011);
+        eye.rock(soot, 0, 0.001, 0.025, grove ? 0.009 : 0.016, 0.031, 0.006, 0, 0, d * 0.124);
+        eye.rock(lit(0xffffff), -0.011, 0.013, 0.029, 0.012, 0.011, 0.006);
+        eye.rock(t.seed, 0.014, -0.006, 0.028, 0.007, 0.008, 0.006);
+      }
       const node = Art.craft.mount(head, eye, x, y + 0.002, z + 0.028);
       node.rotation.y = d * 0.153;
       iris.push(node);

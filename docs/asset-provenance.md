@@ -2,6 +2,9 @@
 
 ## Frost Harbor
 
+The warehouse gables, foundry stacks, bell towers, lancets and submerged doors come from the original meshes in `js/frost/belfries.js`. They reuse the project's existing masonry and ashlar atlases. The ground relief in `flagstones.js`, sky haze in `woodline.js` and the rain in `paving.js` use local geometry, seeded paths or shaders. They require no downloaded textures.
+
+
 The empty armory chapel in `assets/frost/vestry.webp` is an original generated illustration for the equipment inspector, encoded to WebP at 1254 × 1254. All armour, characters, weapons and the two-material inlaid stone dial are runtime geometry. The dial is built in `js/frost/dais.js`.
 
 The twelve rescuable travellers and four obstacles in `assets/frost/escorts.webp` are a local capture of the walking town rigs, trade kits from `scripts/frost-packs.js` and obstacles in `scripts/render-frost-escorts.js`. The 3264 × 3584 atlas has sixteen columns. Twelve rows hold 192 human poses, followed by two rows with 32 views of freight. Rebuild with `npm run art:frost:escorts`. Each shot uses the street gait, the actual wrist socket and a counter-rotating lantern.

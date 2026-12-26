@@ -295,5 +295,76 @@ Art.woodline = (() => {
       }
     }
   }
-  return { plant };
+
+  // The outer row of spruce sits beyond the ravine. Two drifting veils,
+  // one behind each tree line, let the arch, buttresses and high bridge
+  // cross the mist in depth. Neither veil enters the fighting ground.
+  const overcast = [0x060e1b, 0x1f3746, 0x779594, 0x99afbb, 0x0f1d28, 0x516875, 0x0a1c24, 0x61818a, 0x273c43];
+  function mist(sky, radius) {
+    const positions = [],
+      indices = [];
+    const sides = 72;
+    // Furthest first. Both skins share a batch and test against the
+    // completed opaque depth. Foreground weather is drawn afterwards.
+    for (const r of [radius + 13.295, radius + 2.375]) {
+      const start = positions.length / 3;
+      for (let i = 0; i < sides; i++) {
+        const x = sin((tau * i) / sides) * r,
+          z = cos((tau * i) / sides) * r;
+        positions.push(x, -4.472, z, x, 17.632, z);
+        const a = start + i * 2,
+          b = start + ((i + 1) % sides) * 2;
+        indices.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    const { grain, clock, sun } = sky.userData.air;
+    const fog = new T.Mesh(
+      geo,
+      new T.ShaderMaterial({
+        uniforms: { grain, clock, sun },
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `
+        varying vec3 place;
+        void main(){
+          place=(modelMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }
+      `,
+        fragmentShader: `
+        uniform sampler2D grain;
+        uniform float clock;
+        uniform vec3 sun;
+        varying vec3 place;
+        void main(){
+          vec2 wind=vec2(-.19,.071)*clock;
+          vec2 uv=(place.xz+wind)*.00083+vec2(.431,.926);
+          vec2 shape=texture2D(grain,uv).rg;
+          vec2 fold=place.y*vec2(.0032,.0017);
+          vec2 edge=texture2D(grain,uv*3.04+fold+.00013*clock).rg;
+          float fine=texture2D(grain,uv*6.22+fold*2.84+edge*.0024).r;
+          float hill=shape.r*5.63+edge.g*2.16+fine*1.39;
+          float glow=clamp(dot(normalize(place.xz),normalize(sun.xz)),0.,1.);
+          float back=smoothstep(26.,30.,length(place.xz));
+          float belt=place.y-(1.95*back+hill*.57);
+          float mass=exp2(-abs(belt)*(.381-.109*back));
+          float frost=smoothstep(.23,.917,shape.g*.34+edge.r*.49+fine*.17);
+          vec3 tone=mix(vec3(.078,.126,.15),vec3(.192,.326,.331),glow*glow*glow);
+          float air=smoothstep(8.,19.,distance(cameraPosition,place));
+          float opacity=mass*(.098+.136*back+.244*frost)*air;
+          opacity*=smoothstep(-4.17,-1.8,place.y)*(1.-smoothstep(12.,17.2,place.y));
+          gl_FragColor=vec4(tone,opacity);
+          #include <colorspace_fragment>
+        }
+      `,
+      }),
+    );
+    fog.name = "Mist beyond the hospice";
+    fog.renderOrder = -9;
+    return fog;
+  }
+  return { plant, mist, overcast };
 })();

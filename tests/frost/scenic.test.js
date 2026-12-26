@@ -789,3 +789,42 @@ test("a barracks seal travels with the original squad to rest frames, miniatures
     assert.equal(plate.dataset.badge, "11");
   }
 });
+
+test("the watch moves in on a whole formation and keeps the deck, exit and fixed ledgers in frame", () => {
+  let cases = 0;
+  for (const type of ["patrol", "captain", "hunt", "search"])
+    for (const [i, y] of [402, 356, 373, 362].entries())
+      for (const group of [1, 4]) {
+        const { plan } = battle(i, group, i % 4, type, group - 1);
+        assert.equal(Scenic.watch(plan, i, y, 0.211, 0), null, "reduced motion");
+        assert.equal(Scenic.watch(plan, i, y, 0, 1), null, "arrival");
+        assert.equal(Scenic.watch(plan, i, y, 1, 1), null, "exit");
+        const fresh = JSON.stringify(plan);
+        let prev = 1;
+        for (let j = 0; j <= 512; j++) {
+          const k = j / 512,
+            lens = Scenic.watch(plan, i, y, k, 1);
+          if (i === 3 || plan.search) assert.equal(lens, null, "full-frame ledger or sail");
+          const { scale, dx, dy } = lens || { scale: 1, dx: 0, dy: 0 };
+          assert(Math.abs(scale - prev) < 0.019, "zoom jump " + [j, k, scale, prev]);
+          prev = scale;
+          assert(dx <= 0 && dx + 1200 * scale >= 1199.999);
+          assert(dy <= 53 && dy + 480 * scale >= 465);
+          const sole = dy + scale * y;
+          assert(sole >= 356 && sole <= 415.01);
+          if (k > 0.24 && k < 0.9 && i !== 3 && !plan.search) {
+            assert(scale > 1.1);
+            const lead = 540 + plan.orders.offset[0] - (plan.hunt ? 34 : 0);
+            for (let n = 0; n < plan.actors.length; n++)
+              assert(
+                dx + scale * (lead + (n ? plan.orders.offset[n] : 0)) > 69,
+                "left the rear caster behind",
+              );
+            assert(dx + scale * (plan.hunt ? 734 : 775) < 942, "right guard clipped");
+          }
+          cases++;
+        }
+        assert.equal(fresh, JSON.stringify(plan));
+      }
+  assert.equal(cases, 16416);
+});

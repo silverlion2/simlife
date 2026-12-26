@@ -34,6 +34,27 @@ const FrostArmory = (() => {
   function facing(weapon, mannequin = true) {
     return weapon === 5 && !mannequin ? 0.19 : stances[weapon];
   }
+  // Outermost points of each full combination at 22.5° bearings, then
+  // its upper and lower reaches. The sampling includes small edge details
+  // such as a hammer's peen. Anticipate the entire arc on the wind-up.
+  const sweeps = [
+    [2.35, 2.6, 2.8, 2.85, 3.05, 2.95, 2.95, 2.8, 2.6, 2.45, 2.1, 1.4, 0.9, 1.15, 1.85, 2.2, 2.5, 2.05],
+    [2.35, 2.6, 2.85, 2.95, 3, 3.1, 2.95, 2.75, 2.6, 2.4, 1.95, 1.2, 1, 1.2, 1.65, 2.15, 2.5, 1.85],
+    [2.35, 2.6, 2.8, 2.95, 3.1, 3.05, 2.95, 2.75, 2.5, 2.35, 1.9, 1.25, 1.05, 1.25, 1.75, 2.1, 2.45, 1.8],
+    [1.1, 1.3, 1.3, 1.35, 1.5, 1.45, 1.2, 0.85, 0.65, 0.8, 0.9, 0.9, 0.95, 1.05, 1.05, 1.05, 1.55, 1.5],
+    [1.15, 1.25, 1.8, 2.4, 2.7, 2.55, 2.15, 1.65, 1.3, 1.05, 1.05, 1.05, 1, 0.9, 0.8, 0.9, 2.1, 1.5],
+    [3.9, 3.9, 3.9, 3.9, 4.3, 4.1, 3.9, 3.85, 3.8, 3.65, 2.95, 1.85, 1.2, 2.5, 3.45, 3.85, 3.8, 2.15],
+    [1.8, 1.85, 2, 2, 2, 2, 2, 1.85, 1.75, 1.6, 1.15, 0.75, 0.75, 0.8, 1.25, 1.65, 1.3, 1.5],
+  ];
+  // The broad technique carries the wrist behind the torso instead of
+  // dropping the last strike from overhead. Its lateral span is greater,
+  // particularly on the return, and the three one-handed arcs overlap.
+  const hand = [2.8, 2.95, 3.05, 3.1, 3.15, 3.15, 3.1, 3.1, 3, 2.95, 2.8, 2.7, 2.6, 2.45, 2.5, 2.65, 1.95, 1.6];
+  const broad = [
+    hand, hand, hand, null, null,
+    [...Array(16).fill(3.95), 3.55, 1.65],
+    [1.7, 1.85, 1.95, 1.8, 1.95, 1.95, 1.9, 1.85, 1.8, 1.7, 1.7, 1.7, 1.75, 1.7, 1.7, 1.75, 1.3, 1.5],
+  ];
   function turntable(canvas, subject, camera, center, half, weapon) {
     const n = 16,
       across = new Float32Array(n),
@@ -100,6 +121,96 @@ const FrostArmory = (() => {
       // Face the cutting edge toward the viewer without hiding the chest.
       angle: facing(weapon, canvas.id === "mannequin"),
       resize,
+      // Remove the two equipment racks from pointer and Tab navigation
+      // before fading them. Drive opacity from the same attack sample, so
+      // a slow renderer, paused preview or cancelled swing cannot strand
+      // clickable equipment under the moving blade.
+      clearSides() {
+        const sides = [...canvas.parentElement.querySelectorAll(".rack.weapon,.rack.armor")]
+          .filter((node) => !node.inert)
+          .map((node) => ({ node, opacity: node.style.opacity }));
+        if (sides.some(({ node }) => node.contains(document.activeElement)))
+          canvas.focus({ preventScroll: true });
+        for (const { node } of sides) node.inert = true;
+        // The existing button keeps focus, so Enter freezes the pose
+        // without adding a shortcut to any other screen.
+        const button = canvas.closest(".armory")?.querySelector('[data-act="testCut"]');
+        const hint = canvas.parentElement.querySelector(".rotate span");
+        const action = button?.textContent, help = hint?.textContent;
+        if (button) button.textContent = "定格动作";
+        if (hint) hint.textContent = "点按定格　·　拖动旋转";
+        let previous;
+        return (amount) => {
+          const alpha = Math.max(0, 1 - 3.2 * amount);
+          if (alpha === previous && amount) return;
+          previous = alpha;
+          if (!amount) {
+            if (button) button.textContent = action;
+            if (hint) hint.textContent = help;
+          }
+          for (const { node, opacity } of sides) {
+            node.style.opacity = amount ? String(alpha) : opacity;
+            if (!amount) node.inert = false;
+          }
+        };
+      },
+      // Keep a steady frame for all three cuts. A paused cut can be
+      // turned, enlarged and photographed, so fit just its current outline.
+      motion(yaw, expanded, weight, playing, wide = false) {
+        const free = expanded ? 1 : room;
+        const margin = playing ? free + (1 - free) * Frost.clamp((weight - .313) / .687, 0, 1) : free;
+        const aspect = canvas.height / canvas.width;
+        const fit = aspect / margin;
+        const step = Math.PI / 8;
+        const angle = (yaw / step) % 16 + 16;
+        const i = Math.floor(angle), t = angle - i;
+        const arc = wide && broad[weapon] ? broad[weapon] : sweeps[weapon];
+        // Project onto the two surrounding unit directions. Linear
+        // interpolation can underestimate the reach between bearings.
+        const a = Math.sin((1 - t) * step) / Math.sin(step);
+        const b = Math.sin(t * step) / Math.sin(step);
+        const reach = (j) => arc[j % 16] * a + arc[(j + 1) % 16] * b;
+        const right = reach(i), left = reach(i + 8);
+        const sx = (right - left) * 0.42;
+        const sy = (arc[16] - arc[17]) * 0.43;
+        const r0 = this.radius(yaw, expanded);
+        const r1 = Math.max(r0, aspect * Math.max(right - sx, left + sx) * 1.041,
+          Math.max(arc[16] - sy, arc[17] + sy) * 1.031);
+        const pan = sx * weight, lift = sy * weight;
+        // A staff's floating stone and several hinged fittings sit on
+        // separate draws. Include their transforms, excluding additive
+        // halos, just as in the stationary silhouette pass.
+        let x0 = playing ? 0 : -plinth, x1 = -x0;
+        let y0 = playing ? 0 : -(center + .17 * plinth) * level - plinth * rise, y1 = 0;
+        subject.updateWorldMatrix(true, true);
+        subject.traverseVisible((node) => {
+          if (!node.isMesh || !node.castShadow) return;
+          const pos = node.geometry.attributes.position;
+          const m = node.matrixWorld.elements;
+          for (let j = 0; j < pos.count; j++) {
+            const x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j);
+            const lateral = m[0] * x + m[4] * y + m[8] * z + m[12];
+            const vertical = m[1] * x + m[5] * y + m[9] * z + m[13] - center;
+            const depth = m[2] * x + m[6] * y + m[10] * z + m[14];
+            const yAt = level * vertical - rise * depth;
+            x0 = Math.min(x0, lateral);
+            x1 = Math.max(x1, lateral);
+            y0 = Math.min(y0, yAt);
+            y1 = Math.max(y1, yAt);
+          }
+        });
+        if (!playing) {
+          // Allow room for the light and exposure controls at the bottom
+          // of the enlarged photograph without moving the physical pose.
+          const w = (x1 - x0) * .529 * fit;
+          const h = (y1 - y0) * (expanded ? .594 : .536);
+          const r = Math.max(w, h);
+          return { pan: (x0 + x1) / 2, lift: (y0 + y1) / 2 - (expanded ? .086 * r : 0), r };
+        }
+        const w = Math.max(pan - x0, x1 - pan);
+        const h = Math.max(lift - y0, y1 - lift);
+        return { pan, lift, r: Math.max(r0 + weight * (r1 - r0), 1.017 * w * fit, 1.017 * h) };
+      },
       radius(yaw, expanded) {
         const p = (((yaw * n) / Math.PI) % (2 * n)) + 2 * n,
           i = Math.floor(p),
@@ -359,9 +470,9 @@ const FrostArmory = (() => {
         <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
         ${swatches(part, btn)}
         ${finishTools(part)}
-        <p>${explain ? hint : slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
-        ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
         <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", masked ? "保存实装" : "保存造型", "primary", !dirty || !g.town)}</div>
+        ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
+        <p>${explain ? hint : slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
         ${honors ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${hint}</small>`}
       </div>
     </div>`;
@@ -1231,7 +1342,7 @@ const FrostArmory = (() => {
   }
   function cut(view) {
     const trial = view.inspection?.trial;
-    if (!trial) return;
+    if (!trial || view.inspection.freeze?.()) return;
     const { id, interval, wide, beat } = trial;
     const ranged = FrostBallistics.ranged(id);
     const draw = FrostBallistics.drawTime(id, beat);
@@ -1239,14 +1350,23 @@ const FrostArmory = (() => {
     // Play at the same intervals and phases as a sustained basic attack.
     // The extra tail settles even the last high-haste shot into its idle.
     const total = 3 * interval + 0.187;
+    // The east pier and photo studio own their own timing. The weapon
+    // rack allows the wrists to slide into position before the first hit.
+    const lead = view.inspection.onRack ? (id === 5 ? 0.338 : 0.218) : 0;
+    const tail = lead * 1.13, span = total + lead + tail;
     view.inspection.replay((t) => {
-      const seconds = t * total,
+      const local = t * span - lead;
+      const amount = lead && t > 0 && t < 1 ? Math.min(1, t * span / lead, (1 - t) * span / tail) : 0;
+      const exhibit = amount * amount * (3 - 2 * amount);
+      const seconds = Frost.clamp(local, 0, total),
         combo = Math.min(2, Math.floor(seconds / interval));
       const age = seconds - combo * interval;
       const c = cuts[combo];
-      const active = c && age < c.life;
-      const swing = ranged ? Math.max(0, 0.32 * beat - age) : 0;
+      const moving = local >= 0 && local <= total;
+      const active = moving && c && age < c.life;
+      const swing = moving && ranged ? Math.max(0, 0.32 * beat - age) : 0;
       return {
+        ...(lead ? { exhibit, displayPole: id === 5 ? 1 - exhibit : 0 } : {}),
         x: 0,
         z: 0,
         angle: 0,
@@ -1259,11 +1379,11 @@ const FrostArmory = (() => {
         showCut: !!active,
         cut: active ? { ...c, age } : null,
         action:
-          ranged && age < draw
+          moving && ranged && age < draw
             ? { id, guard: 0, recoil: 0, held: false, weight: 0, strike: 0, drawing: age / draw }
             : null,
       };
-    }, total);
+    }, span);
   }
   function recap(g) {
     const log = g.tally,
