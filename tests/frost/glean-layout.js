@@ -108,6 +108,24 @@ async function fields() {
         ]);
       }
     }
+    if (mode === 2) {
+      w.classList.add("inspecting");
+      for (const el of w.querySelectorAll("#mannequin, .gl-preview button")) {
+        const b = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        if (!el.contains(hit) || b.bottom > innerHeight || b.top < 0 || b.width < 20 || b.height < 20)
+          issues.push([
+            mode,
+            innerWidth,
+            innerHeight,
+            el.dataset.act || el.id,
+            "clipped inspection",
+            b.toJSON(),
+            hit?.outerHTML.slice(0, 79),
+          ]);
+      }
+      w.classList.remove("inspecting");
+    }
     return issues;
   };
 }

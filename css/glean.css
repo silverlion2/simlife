@@ -173,7 +173,7 @@
   display: block;
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at center, #544636ad, #1a1511bd 64%, #100c0aee), var(--leather);
+  background: var(--vestry);
 }
 #window[data-page="glean"]:not(.inspecting) .gl-preview canvas {
   position: absolute;
@@ -194,6 +194,10 @@
   color: #f2d8a8;
   font: 700 0.91em var(--serif);
   pointer-events: none;
+}
+#content .gl-book .gl-preview .loupe {
+  width: 32px;
+  height: 32px;
 }
 #content .gl-book .gl-preview button {
   padding: 1px;
@@ -269,6 +273,7 @@
 }
 #window[data-page="glean"].inspecting .gl-book {
   display: block;
+  height: auto;
 }
 #window[data-page="glean"].inspecting :is(.gl-data, .gl-options, .gl-list, .gl-turn, .gl-modes, .gl-foot) {
   display: none;

@@ -333,7 +333,7 @@ Art.emblems = (() => {
     glyph(c, d, true);
     c.restore();
   }
-  function stitch(c, d, soul, cut) {
+  function stitch(c, d, soul, cut, vent = false) {
     c.save();
     // Cloaks are viewed from their outward back face. A banner faces
     // outwards with its front face, and uses the opposite UV winding.
@@ -362,12 +362,18 @@ Art.emblems = (() => {
       }
       c.restore();
     }
-    c.translate(256, cut === 1 ? 216 : 239);
-    c.scale(-1.423, cut === 1 ? -0.944 : -1.154);
+    if (vent) {
+      // Keep even the tallest flourish on the unbroken back panel.
+      c.translate(256, cut === 1 ? 184 : 161);
+      c.scale(-1.351, cut === 1 ? -.924 : -.791);
+    } else {
+      c.translate(256, cut === 1 ? 216 : 239);
+      c.scale(-1.423, cut === 1 ? -0.944 : -1.154);
+    }
     medallion(c, d);
     c.restore();
     for (let j = 0; j < soul; j++) {
-      const x = 256 + (j - (soul - 1) * 0.5) * 39,
+      const x = 256 + (vent ? (j % 2 ? 1 : -1) * (52 + 42 * (j >> 1)) : (j - (soul - 1) * 0.5) * 39),
         y = cut === 1 ? 377 : 439;
       path(c, [
         [x, y + 17],

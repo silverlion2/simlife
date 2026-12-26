@@ -612,8 +612,8 @@ Art.lamplighter = (() => {
       lamp.parent.getWorldQuaternion(axis);
       rotate.set(x - 0.049 + sin(m.t * 2.11) * 0.052, u.angle + 0.19, z + 0.093 * cos(m.t * 2.21), "ZXY");
       lamp.quaternion.setFromEuler(rotate).premultiply(axis.invert());
-      glow.scale.setScalar(1.014 + 0.092 * sin(m.t * 6.11) + use.prepare * 1.12);
-      glow.material.opacity = 0.736 + 0.186 * use.prepare;
+      glow.scale.setScalar(0.894 + 0.064 * sin(m.t * 6.11) + use.prepare * 0.51);
+      glow.material.opacity = 0.598 + 0.173 * use.prepare;
     }
     return D.bind(r, pose, swing);
   }

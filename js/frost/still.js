@@ -37,7 +37,12 @@ const FrostStill = (() => {
       g = view.game,
       e = p.all[p.index];
     const boss = e.kind === 2;
-    const profile = FrostChase.framing(g, e);
+    // The mirror guard raises the blade over six metres. Recorded joints can
+    // still show the salute after the live attack has already finished.
+    const guard = boss ? FrostRegalia.read(e) : null;
+    const raised =
+      guard?.zone === 2 && (FrostRegalia.running(guard) || guard.phase === "recover" || p.review?.active);
+    const profile = raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e);
     const r =
       profile?.radius ??
       (e.hollow != null
@@ -67,6 +72,7 @@ const FrostStill = (() => {
               ? [0.717, 0.895, 2.219][e.kind]
               : 1.279 * r);
     p.z = e.z;
+    const foreground = g.boarding && e.boarder != null ? Art.boarding.foreground(view, e) : undefined;
     if (p.review?.active) {
       // A creature may have returned to the knight by the time F3
       // opens. Aim from the recorded joints and recorded neighbours.
@@ -84,8 +90,8 @@ const FrostStill = (() => {
       p.x = q.x;
       p.z = q.z;
       const yaw = q.angle + (e === g.h ? 0.684 : -0.62);
-      Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose));
-    } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
+      Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
+    } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
     p.panX = p.panY = 0;
     p.r = r;

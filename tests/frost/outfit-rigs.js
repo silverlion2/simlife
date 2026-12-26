@@ -9,6 +9,7 @@ async function inspect() {
     H = FrostHallmark,
     T = THREE;
   const kit = Frost.initial(0).equip;
+  const mail = [[1.363,.663,.741],[1.451,.652,.757],[1.595,.706,.783],[1.757,.747,.81],[1.914,.761,.827],[1.991,.724,.797]];
   const report = {
     frames: 0,
     rigs: 0,
@@ -16,6 +17,7 @@ async function inspect() {
     clasp: 0,
     warp: 0,
     leak: 0,
+    obstruction: "",
     ground: 100,
     drift: 0,
     move: 0,
@@ -79,8 +81,10 @@ async function inspect() {
         cloth = cape.userData.inertia,
         C = cape.userData.obstacles;
       const pin = data.hitSurface.parts.find((p) => p.joint.parent === cape).joint;
-      const body = torso.children.find((o) => o.name === "Pendant");
-      const links = torso.children.filter((o) => o.name === "Collar chain");
+      const necklace = torso.userData.necklace;
+      ensure(necklace && necklace.scale.x===necklace.scale.y && necklace.scale.y===necklace.scale.z,'non-rigid necklace');
+      const body = necklace.children.find((o) => o.name === "Pendant");
+      const links = necklace.children.filter((o) => o.name === "Collar chain");
       ensure(body && links.length === 2, "missing links");
       ensure(cloth.first === 3 * (cloth.width + 1), "missing cloth row");
       const g = new Frost.World(
@@ -135,23 +139,27 @@ async function inspect() {
               for(let j=0;j<=rows;j++) {
                 const k=offset+3*((cols+1)*j+i);
                 vertex.fromArray(p,k+skin.offset).applyMatrix4(local);
-                const angle=Math.atan2(vertex.x,(vertex.z+.02)/1.118);
-                const away=vertex.y - (1.849-.0154*Math.cos(angle)-.0034*Math.exp(-((angle/.291)**2)));
+                // Evaluate the line of the opening in the original smith's
+                // section; this joint of the neck bends through a fitted coif.
+                const t = (vertex.y-2.075)/.048;
+                const angle=Math.atan2(vertex.x/(.665+.037*t),(vertex.z/(.732+.054*t)+.02)/1.118);
+                const away=1.858+.072*t - (1.888-.0224*Math.cos(angle)-.0047*Math.exp(-((angle/.291)**2)));
                 if(j && below<0 && away>=0){
                   axis.copy(previous).lerp(vertex, -below/(away-below));
-                  const radius=Math.hypot(axis.x,(axis.z+.02)/1.118);
+                  const v=(axis.y-2.075)/.048;
+                  const radius=Math.hypot(axis.x/(.665+.037*v),(axis.z/(.732+.054*v)+.02)/1.118);
                   if(radius>report.widest) report.collar=id;
                   report.widest=Math.max(report.widest,radius);
                   report.narrowest=Math.min(report.narrowest,radius);
                 }
                 below=away;
-                start.fromArray(skin.p,k);
+                start.fromArray(skin.p,k).multiply(head.scale);
                 if(!j) report.base=Math.max(report.base,axis.copy(start).add(head.position).distanceTo(vertex));
                 else {
                   report.lift=Math.min(report.lift,(vertex.y-previous.y)/(start.y-last.y));
                   report.extension=Math.max(report.extension,vertex.distanceTo(previous)/start.distanceTo(last));
                 }
-                if(j===rows) report.nape=Math.max(report.nape,axis.copy(start).applyMatrix4(head.matrix).distanceTo(vertex));
+                if(j===rows) report.nape=Math.max(report.nape,axis.fromArray(skin.p,k).applyMatrix4(head.matrix).distanceTo(vertex));
                 previous.copy(vertex);
                 last.copy(start);
               }
@@ -164,8 +172,15 @@ async function inspect() {
             local.multiplyMatrices(toChest, mesh);
             for (let j = 0; j < p.length; j += 6) {
               const { x, y, z } = axis.fromArray(p, j).applyMatrix4(local);
-              if (y > 1.178 && y < 1.688) {
-                const overlap = 1 - (x / 0.285) ** 2 - (z / 0.227) ** 2;
+              if (y > 1.4334 && y < 1.9495) {
+                // Probe a solid core following the pelvis, waist, ribs and
+                // breastplate. Preserve the old .285/.227 interior clearance
+                // in the source cross sections.
+                let section=1;
+                while(mail[section][0]<y) section++;
+                const a=mail[section-1], b=mail[section], t=(y-a[0])/(b[0]-a[0]);
+                const width = a[1]+(b[1]-a[1])*t, depth = a[2]+(b[2]-a[2])*t;
+                const overlap = 1 - (x / (0.285 * width)) ** 2 - (z / (0.227 * depth)) ** 2;
                 if (overlap > report.mail) {
                   const part =
                     joint === data.hilt
@@ -238,7 +253,11 @@ async function inspect() {
                 dy = C[k + 4],
                 dz = C[k + 5];
               const t = Math.min(1, Math.max(0, (a * dx + b * dy + c * dz) * C[k + 7]));
-              report.leak = Math.max(report.leak, C[k + 6] - Math.hypot(a - dx * t, b - dy * t, c - dz * t));
+              const overlap = C[k + 6] - Math.hypot(a - dx * t, b - dy * t, c - dz * t);
+              if (overlap > report.leak) {
+                report.leak = overlap;
+                report.obstruction = id + " cloth " + i / 3 + " joint " + k / 8;
+              }
             }
           }
           if (label === "hit2") {

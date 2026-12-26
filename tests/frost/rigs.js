@@ -3276,7 +3276,7 @@ async function render() {
     Art.release(hero);
     Art.release(enemy);
   }
-  exerciseSabers(1, false);
+  for (const zone of [0, 1, 2]) exerciseSabers(zone, false);
   for (const zone of [0, 1, 2]) exerciseSabers(zone, true);
 
   // Observe the actual end that struck. Dimensions are the outer

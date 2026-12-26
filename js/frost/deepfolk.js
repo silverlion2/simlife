@@ -142,9 +142,9 @@ Art.deepfolk = (() => {
     const thigh = leg.bake(),
       shin = boot.bake(),
       ankle = foot.bake();
-    thigh.position.set(d * spread, 1.036, 0);
-    shin.position.y = -0.466;
-    ankle.position.y = -0.447;
+    thigh.position.set(d * spread, 1.168, 0);
+    shin.position.y = -0.527;
+    ankle.position.y = -0.515;
     thigh.add(shin);
     shin.add(ankle);
     return { thigh, shin, ankle, stamp: null };
@@ -184,11 +184,12 @@ Art.deepfolk = (() => {
     }
     z -= forward;
     const high = 0.136 + 0.156 * lift + 0.041 * lift ** 2;
-    const y = 1.036 - drop - high;
-    const reach = cap(hypot(x, z, y), 0.315, 0.91298);
-    const flex = Math.acos(cap((0.466 ** 2 + 0.447 ** 2 - reach ** 2) / (2 * 0.447 * 0.466), -1, 1));
+    const y = l.thigh.position.y - drop - high;
+    const femur = -l.shin.position.y, tibia = -l.ankle.position.y;
+    const reach = cap(hypot(x, z, y), 0.315, femur + tibia - 0.00002);
+    const flex = Math.acos(cap((femur ** 2 + tibia ** 2 - reach ** 2) / (2 * tibia * femur), -1, 1));
     const knee = pi - flex;
-    const pitch = -Math.atan2(z, y) - Math.atan2(0.447 * sin(knee), 0.466 + 0.447 * cos(knee));
+    const pitch = -Math.atan2(z, y) - Math.atan2(tibia * sin(knee), femur + tibia * cos(knee));
     l.thigh.rotation.set(pitch, d * 0.047, Math.atan2(x, y), "ZXY");
     l.shin.rotation.set(knee, 0, 0);
     l.ankle.rotation.set(-pitch - knee + lift * 0.403, d * 0.097, -l.thigh.rotation.z * 0.923);
@@ -278,6 +279,7 @@ Art.deepfolk = (() => {
   }
   function bind(r, act, late = null, bounds = 4.117) {
     const { actor, body, upper, head, legs, arms, shade, boss, studio, parts, scale } = r;
+    Art.foeTailor.deep(r);
     const rig = Art.articulate(actor, studio, {
       local: true,
       bounds: new T.Sphere(new T.Vector3(0, 1.237, 0), bounds),
@@ -347,7 +349,7 @@ Art.deepfolk = (() => {
       // After the cast has shifted the hips, bend the knee against the
       // original foothold. The shin must follow any extra vertical travel.
       for (const [i, d] of sides.entries()) {
-        legs[i].ankle.position.set(0, -0.447, 0);
+        legs[i].ankle.position.set(0, -0.515, 0);
         stance(
           legs[i],
           d,

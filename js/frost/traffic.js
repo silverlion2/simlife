@@ -156,13 +156,22 @@ Art.traffic = (() => {
             u = node(v + 0.063);
           f.beam(bronze, a, b, 0.029);
           if (i % 4 === 1) lamp(f, u[0], u[1] - 0.23, z, 0.671);
-          else f.face(colors[i % 4], [a, b, [u[0], u[1] - 0.494, z + 0.106]]);
+          else
+            f.face(
+              Art.townKit.canvas(colors[i % 4]),
+              [a, b, [u[0], u[1] - 0.494, z + 0.106]],
+              [
+                [0, 1],
+                [1, 1],
+                [0.5, 0],
+              ],
+            );
         }
       }
     }
     Art.seasonal?.decorate(f, s);
     Art.patrol.posts(f, s);
-    return f.bake();
+    return Art.patina?.bake(f) ?? f.bake();
   }
 
   function trolley(kind, ward) {
@@ -207,20 +216,67 @@ Art.traffic = (() => {
     return cart;
   }
   function payload(cart, body, kind) {
-    if (kind === "food" || kind === "wheat") {
+    if (kind === "food") {
+      // Low oak dividers keep fruit from rolling onto the road. The second
+      // layer fits between four pieces, not directly on their centres.
+      for (const s of both) body.box(0x49301f, 0.106 * s, 0.512, 0.061, 0.018, 0.182, 0.798);
       for (let j = 0; j < 4; j++)
         for (let i = -1; i <= 1; i++) {
-          const color = kind === "food" ? [0xe1ac4d, 0xa42e1a, 0x799348][i + 1] : 0xe9bd52;
-          body.rock(
+          const index = 3 * j + i + 1;
+          const x = i * 0.208 + 0.008 * Math.cos(3 * index),
+            z = -0.249 + j * 0.203;
+          Art.townKit.harvest(body, x, 0.546, z, [1, 0, 2][i + 1], index, 0.103);
+          if (j < 3 && i < 1 && (j - i) % 2)
+            Art.townKit.harvest(body, x + 0.103, 0.679, z + 0.1, (index + 2) % 3, index + 8, 0.094);
+        }
+    } else if (kind === "wheat") {
+      for (const side of both)
+        for (let j = 0; j < 3; j++) {
+          const x = side * 0.153,
+            z = j * 0.261 - 0.198;
+          const origin = 0.436,
+            color = j % 2 ? 0xba8035 : 0xcf9a46;
+          body.turn(
             color,
-            i * 0.201,
-            0.574 + 0.031 * Math.sin(i + j),
-            -0.249 + j * 0.203,
-            0.237,
-            kind === "food" ? 0.259 : 0.394,
-            0.249,
-            0.16,
+            x,
+            origin,
+            z,
+            [
+              [0, 0.099],
+              [0.108, 0.129],
+              [0.178, 0.079],
+              [0.263, 0.115],
+              [0.292, 0.016],
+            ],
+            1,
+            7,
           );
+          body.turn(
+            0x73532f,
+            x,
+            origin,
+            z,
+            [
+              [0.144, 0.109],
+              [0.168, 0.099],
+              [0.182, 0.092],
+            ],
+            1,
+            7,
+          );
+          for (let k = 0; k < 7; k++) {
+            const a = ((k + 0.386 * j) * tau) / 7,
+              sa = Math.sin(a),
+              ca = Math.cos(a);
+            const P = (d, u, h) => [x + sa * d + ca * u, origin + h, z + ca * d - sa * u];
+            const leaf = k % 2 ? 0xd6a249 : 0x956834;
+            body.face(leaf, [
+              P(0.088, 0, 0.107),
+              P(0.117, -0.026, 0.256),
+              P(0.135, 0, 0.31 + 0.038 * Math.sin(27 * a)),
+              P(0.118, 0.023, 0.247),
+            ]);
+          }
         }
     } else if (kind === "cloth") {
       for (let j = 0; j < 5; j++)

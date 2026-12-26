@@ -322,6 +322,7 @@ Art.bindSteel = (() => {
   function pursue(view, actor, e, wind) {
     const b = FrostThreat.blade(wind);
     const hit = v().set(e.x + b.x * b.l, b.y, e.z + b.z * b.l);
+    const prior = actor.userData.bind;
     const lock = (actor.userData.bind = { hit, angle: b.a, wind, style: wind.id, caught: false });
     const g = view.game,
       h = g.h;
@@ -388,6 +389,17 @@ Art.bindSteel = (() => {
       const length = max(0.217, b.l + blend * (Math.hypot(x, z) - edge.l));
       hit.set(e.x + sin(angle) * length, b.y + blend * (contact.y - edge.y), e.z + cos(angle) * length);
       lock.angle += blend * delta(Math.atan2(h.x - e.x, h.z - e.z) - edge.a);
+      // When a parry begins late the receiving surface moves from the
+      // breastplate to the weapon. Redirect from the last fitted point,
+      // not from the free swing behind it. Existing parries that had no
+      // wound forecast continue along the unmodified arc.
+      if (block && prior?.wind === wind) {
+        const pivot = prior.pivot || (prior.wound && prior.eta > eta ? prior : null);
+        if (pivot) {
+          lock.pivot = pivot;
+          hit.lerp(pivot.hit, smooth(eta / pivot.eta));
+        }
+      }
       return;
     }
     hit.x += blend * (contact.x - e.x - edge.x * edge.l);
@@ -413,12 +425,12 @@ Art.bindSteel = (() => {
     identity = q();
   function gather(arm, upper) {
     carried.copy(upper.quaternion).multiply(arm.upper.quaternion);
-    fold.copy(arm.lower.position).applyQuaternion(carried).normalize();
+    fold.copy(arm.lower.position).applyQuaternion(carried);
     carrying
       .copy(arm.upper.position)
       .applyQuaternion(upper.quaternion)
       .add(upper.position)
-      .addScaledVector(fold, 0.416);
+      .add(fold);
     carried.multiply(arm.lower.quaternion);
     rest.copy(arm.weapon.position).applyQuaternion(carried);
     carrying.add(rest);
@@ -718,7 +730,10 @@ Art.bindSteel = (() => {
       const back = k * (1.124 - 0.124 * k);
       point.z -= (drop ? 0.197 : across ? 0.431 : p.boss ? 0.485 : 0.539) * back;
       point.y += (drop ? 0.921 : across ? 0.127 : 0.034) * back;
-      point.x -= (across ? 0.752 : drop ? 0.078 : p.boss ? 0.161 : 0.568) * back;
+      // A sword comes around the new, narrower shoulder. Carry its
+      // point outside the guard while turning the edge into the stop.
+      const reach = p.boss ? 0.161 : lock.wound ? 0.568 : 0.742;
+      point.x -= (across ? 0.752 : drop ? 0.078 : reach) * back;
       orient.setFromAxisAngle(up, incident - (across ? 0.797 : 0.092) * back).multiply(o.orientation);
     } else {
       // The first elastic bounce follows the actual contact normal.
@@ -800,9 +815,9 @@ Art.bindSteel = (() => {
       s.elbow.copy(a.lower.quaternion);
       arc.copy(upper.quaternion).multiply(s.shoulder);
       s.wrist.copy(a.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
-      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), 0.416);
+      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), -a.lower.position.y);
       arc.multiply(s.elbow);
-      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), 0.428);
+      s.wrist.addScaledVector(hold.copy(down).applyQuaternion(arc), -a.fist.position.y);
       s.hand.copy(arc).multiply(a.weapon.quaternion);
     }
     const lean = high ? -0.035 : 0.017;
@@ -968,10 +983,28 @@ Art.bindSteel = (() => {
     desired
       .set(dx - 0.26 * rise, Math.sqrt(1 - dx * dx - dz * dz) + rise * 0.157, dz - rise * 0.155)
       .normalize();
+    point.set(-0.368 * rise, orb.y - 0.038 * kick + 0.273 * rise, orb.z0 - 0.131 * kick - 0.244 * rise);
+    // A close shot can pull the hand beyond the elbow's reach. Rotate
+    // the staff about the gem until the grip lies on the shoulder's
+    // reach sphere, keeping the nearest direction on the tangent cone.
+    shoulder.copy(arm.upper.position).applyQuaternion(upper.quaternion).add(upper.position)
+      .applyQuaternion(body.quaternion).add(body.position);
+    shaft.subVectors(point, shoulder);
+    const span = FrostMissiles.gem;
+    const reach = -arm.lower.position.y - arm.weapon.position.y - 0.004;
+    const distance = shaft.length();
+    if (distance > 0.001) {
+      shaft.divideScalar(distance);
+      const limit = min(1, (distance * distance + span * span - reach * reach) / (2 * span * distance));
+      const dot = desired.dot(shaft);
+      if (dot < limit) {
+        desired.addScaledVector(shaft, -dot).normalize();
+        desired.multiplyScalar(Math.sqrt(1 - limit * limit)).addScaledVector(shaft, limit);
+      }
+    }
     orient.setFromUnitVectors(up, desired);
     facing.copy(body.quaternion).invert();
-    point.set(-0.368 * rise, orb.y - 0.038 * kick + 0.273 * rise, orb.z0 - 0.131 * kick - 0.244 * rise);
-    point.addScaledVector(desired, -FrostMissiles.gem).sub(body.position).applyQuaternion(facing);
+    point.addScaledVector(desired, -span).sub(body.position).applyQuaternion(facing);
     orient.premultiply(facing);
     Art.longarms.grasp(arm, upper, point, guide.set(-0.871, -0.76, -0.389), wrist, hand);
     arm.weapon.quaternion.copy(hand).multiply(orient);

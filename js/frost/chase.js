@@ -233,7 +233,7 @@ const FrostChase = (() => {
   }
   // Pick an unobstructed three-quarter view once, when changing photo
   // subjects. The player owns the camera again immediately after that.
-  function portrait(g, target, yaw, radius, height, pose = (e) => e) {
+  function portrait(g, target, yaw, radius, height, pose = (e) => e, foreground = []) {
     const origin = pose(target);
     const wolf = target === g.pet && target.id === 0;
     const candidates = [g.h, ...g.enemies, ...(g.pet ? [g.pet] : [])].filter(
@@ -279,6 +279,8 @@ const FrostChase = (() => {
       const deck = typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath;
       for (const p of deck.posts)
         bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.r + (p.i > 2 ? 0.26 : 0), h: p.height });
+      for (const p of foreground)
+        bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.w, h: p.h });
     }
     for(const a of g.prism?.stations||[])bodies.push({x:a.x-origin.x,z:a.z-origin.z,w:.399,h:1.85});
     const wagon = g.caravan?.cart;

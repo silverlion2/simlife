@@ -743,7 +743,7 @@ const FrostPromenade = (() => {
     view.light.intensity = [2.11, 0.83, 3.08][view.mood];
     view.light.position.set(w.x, eye + 0.54, w.z);
     view.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * view.lampScale;
-    view.gateLight.intensity = 32 + 5 * Math.sin(t * 2);
+    view.gateLight.intensity = Art.obelisk.pulse(t);
     w.fjord.userData.advance(t, view.mood);
     view.posthouse?.move(t, view.lampScale);
     Art.harborlife.update(view, t);

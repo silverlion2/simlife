@@ -134,3 +134,6 @@ declare var FrostPrismUI: typeof import("../../js/frost/prism-ui");
 declare var FrostGlean: typeof import("../../js/frost/glean");
 declare var FrostGleanUI: typeof import("../../js/frost/glean-ui");
 declare var FrostWardplan: typeof import("../../js/frost/wardplan");
+declare var FrostPilgrims: typeof import("../../js/frost/pilgrims");
+declare var FrostTroupe: typeof import("../../js/frost/troupe");
+declare var FrostInjury: typeof import("../../js/frost/injury");

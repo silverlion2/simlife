@@ -4,6 +4,10 @@
 // the stave. Gripping higher moves the whole weapon back through the palm.
 Art.staffwork = (() => {
   const { T } = Art;
+  // The lead and rear arms share the hero's joint lengths. Keep the
+  // clearance at each stage, including the last millimetres before lock.
+  const { humerus, forearm } = Art.physique.body;
+  const armSpan = humerus + forearm;
   const { min, max, sin, cos, sqrt, abs, hypot, atan2, PI } = Math;
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
     Q = () => new T.Quaternion();
@@ -67,7 +71,7 @@ Art.staffwork = (() => {
   // of each shoulder gives the intervals where a hand may close on it.
   const front = {},
     back = {};
-  function interval(holder, at, dir, from, to, range = 0.831) {
+  function interval(holder, at, dir, from, to, range = armSpan - 0.013) {
     nudge.subVectors(holder, at);
     const proj = dir.dot(nudge);
     const r = range * range + proj * proj - nudge.lengthSq();
@@ -78,7 +82,7 @@ Art.staffwork = (() => {
   }
   const leadRange = [-0.262, 1.604],
     trailRange = [-0.827, 1.067];
-  function gripRoom(at, dir, range = 0.831) {
+  function gripRoom(at, dir, range = armSpan - 0.013) {
     if (
       !interval(frontShoulder, at, dir, leadRange, front, range) ||
       !interval(rearShoulder, at, dir, trailRange, back, range)
@@ -132,10 +136,10 @@ Art.staffwork = (() => {
   function armSpace(shoulder, hand, dir) {
     unit.subVectors(hand, shoulder);
     const d = max(0.157, unit.length());
-    const along = (d * d + 0.428 ** 2 - 0.416 ** 2) / (2 * d);
-    const radius = sqrt(max(0, 0.428 ** 2 - along * along));
+    const along = (d * d + forearm ** 2 - humerus ** 2) / (2 * d);
+    const radius = sqrt(max(0, forearm ** 2 - along * along));
     const axial = min(1, abs(unit.dot(dir)) / d);
-    const cosMin = (axial * along - sqrt(1 - axial * axial) * radius) / 0.428;
+    const cosMin = (axial * along - sqrt(1 - axial * axial) * radius) / forearm;
     return 5.41 * max(0, cosMin - 0.473) ** 2;
   }
   const lifts = [0, -0.059, 0.071, 0.151, -0.137, 0.217, -0.226, 0.307, -0.327];
@@ -222,7 +226,7 @@ Art.staffwork = (() => {
     oldFront.copy(station).addScaledVector(axis, prior.front);
     oldBack.copy(station).addScaledVector(axis, prior.back);
     if (
-      !gripRoom(station, axis, 0.839) ||
+      !gripRoom(station, axis, armSpan - 0.005) ||
       !strikeClear(station, axis, face) ||
       trunk(station, axis, 0.393) > 0 ||
       low(station, axis, face) < 0.05 ||
@@ -235,9 +239,36 @@ Art.staffwork = (() => {
     if (abs(f - prior.front) > 0.24 || abs(b - prior.back) > 0.24) return null;
     return { rotation: prior.rotation, point: prior.point, front: f, back: b };
   }
+  // A close thrust uses the ferrule. Moving the contact by only a
+  // centimetre as a plate turns can invalidate a preview tangent. Try
+  // small arcs about that contact before changing both the grip and
+  // the bearing of the stave. Keep each hand inside its own reach.
+  function easeFerrule(prior) {
+    const turn = atan2(axis.x,axis.z);
+    const rise = Math.asin(clamp(axis.y,-1,1));
+    for(const step of [.025,.052,.097,.146,.203]) {
+      for(let i=0;i<8;i++){
+        const angle = i*PI/4;
+        const bearing = turn+sin(angle)*step;
+        const pitch = rise+cos(angle)*step;
+        axis.set(sin(bearing)*cos(pitch),sin(pitch),cos(bearing)*cos(pitch));
+        face.set(0,0,1).projectOnPlane(axis).normalize();
+        station.copy(anchor).addScaledVector(axis,-cap.y);
+        if (!gripRoom(station,axis) || trunk(station,axis,.335)>0 ||
+            low(station,axis,face)<.05 || shoulderGap(station,axis,frontShoulder)<.201 ||
+            shoulderGap(station,axis,rearShoulder)<.183 || !strikeClear(station,axis,face)) continue;
+        const f=clamp(prior.front,front.min,front.max);
+        const b=gap(prior.back,f);
+        if (abs(f-prior.front)>.107 || abs(b-prior.back)>.107) continue;
+        normal.crossVectors(face,axis);
+        return {rotation:Q().setFromRotationMatrix(basis.makeBasis(face,axis,normal)),point:cap,front:f,back:b};
+      }
+    }
+    return null;
+  }
   function chooseGrip(m, mode, choice) {
     if (m.previous) {
-      const steady = follow(m.previous);
+      const steady = follow(m.previous) || (m.previous.point===cap && easeFerrule(m.previous));
       if (steady) return steady;
     }
     return choose(m, choice, mode) ?? choose(m, !choice, mode);
@@ -310,7 +341,7 @@ Art.staffwork = (() => {
   // next bend toward the preceding one, including the frame on which
   // a forecast is replaced by a confirmed strike.
   const bendHistory = new WeakMap(),
-    down = V(0, -0.416, 0),
+    down = V(0, -humerus, 0),
     prevElbow = V(),
     prevArc = V(),
     projPrev = V();
@@ -328,9 +359,9 @@ Art.staffwork = (() => {
   }
   function elbowGuide(arm, chest, hand, rod, ref, history) {
     const shoulder = unit.copy(arm.upper.position).applyQuaternion(chest.quaternion).add(chest.position);
-    const distance = clamp(armAxis.subVectors(hand, shoulder).length(), 0.157, 0.842);
-    const centre = (0.416 ** 2 - 0.428 ** 2 + distance ** 2) / (2 * distance);
-    const radius = sqrt(max(0, 0.416 ** 2 - centre ** 2));
+    const distance = clamp(armAxis.subVectors(hand, shoulder).length(), 0.157, armSpan - 0.002);
+    const centre = (humerus ** 2 - forearm ** 2 + distance ** 2) / (2 * distance);
+    const radius = sqrt(max(0, humerus ** 2 - centre ** 2));
     armAxis.normalize();
     arc.copy(ref).projectOnPlane(armAxis).normalize();
     third.crossVectors(armAxis, arc);
@@ -351,7 +382,7 @@ Art.staffwork = (() => {
       slideLine.subVectors(elbow, shoulder).projectOnPlane(rod);
       const u = clamp(-slideLine.dot(projection) / max(0.00001, slideLine.lengthSq()), 0, 1);
       const tricep = rib.copy(projection).addScaledVector(slideLine, u).length();
-      const angle = abs(rib.subVectors(elbow, hand).dot(rod)) / 0.428;
+      const angle = abs(rib.subVectors(elbow, hand).dot(rod)) / forearm;
       const shift = history ? prevElbow.distanceToSquared(elbow) : 0;
       if (history && !t) maximum = max(maximum, shift + 0.0031);
       if (shift > maximum) continue;
@@ -479,8 +510,8 @@ Art.staffwork = (() => {
     ray.copy(at).addScaledVector(dir, -1.048 - slide);
     return Art.glance.clearLine(probe, ray, dir, 4.258);
   }
-  const pullSteps = [0.026, 0.057, 0.094, 0.144, 0.208, 0.286, 0.362, 0.442],
-    swerve = [0, -0.721, 0.721, -1.22, 1.22];
+  const pullSteps = [0.026, 0.057, 0.094, 0.126,0.144,0.169,0.185,0.208,0.219,0.232,0.239,0.246,0.251,0.257,0.274,0.286,0.296,0.304,0.311,0.32,0.362,0.442],
+    swerve = [0, -.436,.436,-0.721,0.721,-.961,.961,-1.22,1.22];
   function clearPath(m, body, chest, arms, slide) {
     probe.actor = m.actor;
     probe.pick.copy(m.actor.matrixWorld).invert().multiply(body.matrixWorld);
@@ -507,7 +538,7 @@ Art.staffwork = (() => {
     }
     for (const step of pullSteps) {
       const offset = slide + (short ? -step : step);
-      if (offset >= gap - 0.843 && offset <= 1.628 && open(baseHand, direction, offset)) {
+      if (offset >= gap - armSpan + 0.001 && offset <= 1.628 && open(baseHand, direction, offset)) {
         f.weapon.position.set(0, -offset, 0).applyQuaternion(f.weapon.quaternion).add(f.fist.position);
         return;
       }
@@ -517,8 +548,17 @@ Art.staffwork = (() => {
         shifted.x += step * sin(side);
         const A = shifted.distanceTo(frontShoulder),
           B = distal.copy(shifted).addScaledVector(direction, -gap).distanceTo(rearShoulder);
-        if (min(A, B) < 0.184 || max(A, B) > 0.837 || !open(shifted, direction, slide)) continue;
-        solve(chest, arms, shifted, saveRotation, slide, gap);
+        if (min(A, B) < 0.184 || max(A, B) > armSpan - .007) continue;
+        let wrap = slide;
+        if (!open(shifted, direction, wrap)) {
+          // Leaving a fully extended thrust, the hands can both slide
+          // toward the blade while the elbows steer around the guard.
+          // This avoids releasing a whole handspan in a single frame.
+          if (short || slide>=0) continue;
+          wrap += min(.147,step*.697);
+          if (!open(shifted,direction,wrap)) continue;
+        }
+        solve(chest, arms, shifted, saveRotation, wrap, gap);
         return;
       }
     }
@@ -604,7 +644,7 @@ Art.staffwork = (() => {
         shifted.copy(baseHand).addScaledVector(direction, leadArm ? change : 0);
         const lf = shifted.distanceTo(frontShoulder),
           lb = distal.copy(shifted).addScaledVector(direction, -length).distanceTo(rearShoulder);
-        if (max(lf, lb) > 0.8415 || min(lf, lb) < 0.159) continue;
+        if (max(lf, lb) > armSpan - .0025 || min(lf, lb) < 0.159) continue;
         solve(upper, arms, shifted, saveRotation, offset, length);
         const against = obstruction(actor, arms);
         if (!against || (against === shield && uncross(actor, arms))) return;
@@ -627,7 +667,7 @@ Art.staffwork = (() => {
           .applyQuaternion(upper.quaternion)
           .add(upper.position)
           .distanceTo(b.grip);
-        if (max(x, y) > 0.841 || min(x, y) < 0.159) continue;
+        if (max(x, y) > armSpan - .003 || min(x, y) < 0.159) continue;
         solve(upper, arms, baseHand, saveRotation, slide, span);
         const caught = obstruction(actor, arms);
         if (!caught || (caught === shield && uncross(actor, arms))) return;
@@ -737,8 +777,8 @@ Art.staffwork = (() => {
       probe.actor = m.actor;
       probe.pick.copy(m.actor.matrixWorld).invert().multiply(body.matrixWorld);
       if (m.preview) {
-        frontShoulder.set(-0.39 * cos(yaw), 1.646, 0.39 * sin(yaw) + 0.047);
-        rearShoulder.set(0.39 * cos(yaw), 1.646, -0.39 * sin(yaw) + 0.047);
+        frontShoulder.set(a.upper.position.x * cos(yaw), a.upper.position.y, -a.upper.position.x * sin(yaw) + 0.047);
+        rearShoulder.set(b.upper.position.x * cos(yaw), b.upper.position.y, -b.upper.position.x * sin(yaw) + 0.047);
       }
       desiredFore.set(short ? -0.658 : 0.316, 1.421, short ? 0.329 : 0.667);
       desiredRear.set(short ? -0.083 : 0.619, 1.364, short ? 0.588 : 0.031);
@@ -758,7 +798,7 @@ Art.staffwork = (() => {
     station.copy(p.point).applyQuaternion(p.rotation).negate().add(anchor);
     let slide = p.front,
       trail = p.back;
-    if (gripRoom(station, axis, 0.84)) {
+    if (gripRoom(station, axis, armSpan - 0.004)) {
       slide = clamp(slide, front.min, front.max);
       trail = gap(trail, slide);
     }

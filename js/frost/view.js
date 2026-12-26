@@ -115,7 +115,7 @@ const FrostView = (() => {
     async primeHarbor() {
       if (!this.software || this.showcase || this.build || !this.game.town) return;
       const p = FrostHarborPass;
-      if (this.planSignature !== p.design || !this.fitsHarborPass()) {
+      if (this.planSignature !== p.design || p.projection!==Art.vespers.profile() || !this.fitsHarborPass()) {
         const { s, period } = this.game;
         if (!this.surfaces.has(-1) && FrostCivic.changing(s, period)) {
           this.arrivalDay = s.civic.day;
@@ -165,7 +165,7 @@ const FrostView = (() => {
     }
     fitsHarborPass() {
       const aspect = this.w / this.h;
-      return aspect >= 11.2 / 14.1 && aspect <= 2.4 + 1e-6;
+      return aspect >= 11.2 / Art.vespers.townHeight && aspect <= 2.4 + 1e-6;
     }
     resize() {
       this.w = innerWidth;
@@ -291,6 +291,7 @@ const FrostView = (() => {
       this.text = [];
       this.gate = null;
       this.scene = new T.Scene();
+      this.scene.userData.quay=town;
       this.treads = FrostFX.treads.create(this);
       const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024, 0x775959, 0x244458, 0x193753, 0x273853][
         zone + 1
@@ -403,7 +404,7 @@ const FrostView = (() => {
         this.gate = Art.gate();
         this.landscape.add(this.gate);
         this.scene.add(this.gate.userData.rotor);
-        this.gateLight = light(4.2, 2.2, -2.81, 0x12baff, 31, 6);
+        this.gateLight = light(4.2, 2.2, -2.81, 0x73b5c6, 19, 5.43);
         this.torch = light(-4.14, 1.84, 1.78, 0xff7223, 41, 7);
         this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
         for (const l of this.lamps) l.userData.strength = l.intensity;
@@ -527,7 +528,7 @@ const FrostView = (() => {
           f.group.add(pole);
         }
       }
-      this.ensign = f.bake();
+      this.ensign = code ? f.bake() : Art.patina?.bake(f) ?? f.bake();
       this.landscape.add(this.ensign);
       this.gl.shadowMap.needsUpdate = true;
       // Include the poles in both the harbour reflection and the software
@@ -768,9 +769,9 @@ const FrostView = (() => {
     cityLight(index) {
       this.mood = index;
       const [hemi, base, ambient, sun, key, x, y, z, rim, fill, fog, lamps] = [
-        [0xa4c5ff, 0x795f5b, 1.29, 0xffdaaa, 1.93, -9, 15, 7, 0x83bcff, 1.46, 0x60788d, 1],
-        [0xc6e0ff, 0xd8ba99, 1.71, 0xffecbf, 2.79, 12, 16, 5, 0xadcfff, 1.07, 0xc3ddec, 0.24],
-        [0x6683bb, 0x695058, 0.79, 0x7da6fd, 0.93, -12, 13, -8, 0x668bcb, 1.12, 0x203252, 1.34],
+        [0xa1b6d3, 0x856045, 1.12, 0xffd0a0, 1.79, -12, 11, 7, 0x7b9cc1, 1.47, 0x625f60, 0.882],
+        [0xb8d2ed, 0xc4ab8a, 1.59, 0xffeac8, 2.73, 12, 16, 5, 0xa4c4e2, 1.13, 0xaabcc6, 0.21],
+        [0x7485aa, 0x684d46, 0.75, 0x7399d4, 0.96, -12, 13, -8, 0x688bc3, 1.09, 0x203047, 1.159],
       ][index];
       this.sky.color.set(hemi);
       this.sky.groundColor.set(base);
@@ -782,6 +783,7 @@ const FrostView = (() => {
       this.rim.intensity = fill;
       this.scene.fog.color.set(fog);
       this.lampScale = lamps;
+      this.water?.streetGlow?.(this.portLights?.userData.color, lamps);
       Art.spill.opacity = [0.32, 0.04, 0.57][index];
       for (const l of this.lamps) l.intensity = l.userData.strength * lamps;
       this.landscape.traverse((o) => {
@@ -1137,6 +1139,32 @@ const FrostView = (() => {
         subject.position.y = 1.542;
         subject.userData.pose(null, 0.76);
       }
+      // Equipment pages use different panel proportions. A canvas' default
+      // 300×150 or its last full-screen size must never become the camera
+      // aspect for a portrait slot. Measure before fitting the weapon racks.
+      const mannequin = canvas.id === "mannequin";
+      const dimensions = [canvas.width, canvas.height];
+      let expanded = false;
+      const resolution = () => {
+        let [w, h] = dimensions;
+        if (mannequin || expanded) {
+          const box = canvas.getBoundingClientRect();
+          if (box.width > 1 && box.height > 1) {
+            // Match the CSS aspect even at fractional desktop scaling. Supersample
+            // small projections for fine buckles but bound MSAA memory on 4K.
+            const aspect = box.width / box.height;
+            const dpi = Math.min(2.5, Math.max(devicePixelRatio, this.quality === "fine" ? 2 : 1.65));
+            h = Math.max(h, box.height * dpi);
+            h = Math.round(Math.min(h, 3072, 4096 / aspect, Math.sqrt(2621440 / aspect)));
+            w = Math.max(1, Math.round(h * aspect));
+          }
+        }
+        if (canvas.width === w && canvas.height === h) return false;
+        canvas.width = w;
+        canvas.height = h;
+        return true;
+      };
+      resolution();
       const scene = this.studioScene(
         canvas,
         subject,
@@ -1173,24 +1201,10 @@ const FrostView = (() => {
                             : figure
                               ? 1.248
                               : 4.07;
-      const foot = new Art.Form();
-      for (let j = 0; j < 3; j++) {
-        const d = 2 * radius * (1 - j * 0.038);
-        foot.rod(
-          j === 1 ? Art.alloy(0xb68b4f) : Art.tile(4, 0x88879a),
-          0,
-          (j - 2.64) * radius * 0.054,
-          0,
-          d,
-          radius * 0.061,
-          d,
-        );
-      }
-      foot.hoop(Art.alloy(0xb6995f), 0, -0.011, 0, radius * 0.872, radius * 0.009, pi / 2, 0, 0, 64);
-      const pedestal = foot.bake();
+      const pedestal = Art.dais.pedestal(radius);
       if (vessel) pedestal.position.y = -1.021;
       const pier = turret && subject.userData.lens;
-      if (pier) pedestal.visible = false;
+      if (pier || fitting || medal) pedestal.visible = false;
       scene.add(pedestal);
       const face = blueprint?.portrait && Art.likeness.frame(subject.userData.appearance);
       if (face) {
@@ -1323,11 +1337,9 @@ const FrostView = (() => {
                                       ? -0.056
                                       : -0.36
                                   : subject.rotation.y;
-      const dimensions = [canvas.width, canvas.height];
       const lens = canvas.parentElement.querySelector(".studio-tools");
       const readout = lens.querySelector("output");
-      let expanded = false,
-        zoom = 1,
+      let zoom = 1,
         offset = 0,
         dragging = null;
       const maxZoom = figure || pier || foe?.whale || folio ? 5 : 2.5;
@@ -1335,22 +1347,6 @@ const FrostView = (() => {
         zoom = Frost.clamp(crop.zoom, 1, maxZoom);
         offset = crop.offset;
       }
-      // Keep the high-resolution stationary image, but avoid shading
-      // invisible subpixels during a drag on CPU-only WebGL.
-      const resolution = () => {
-        const factor = expanded
-          ? Math.max(1, Math.min(2, (canvas.clientHeight * Math.max(devicePixelRatio, 1.5)) / dimensions[1]))
-          : 1;
-        const height = dimensions[1] * factor;
-        const aspect = expanded
-          ? canvas.clientWidth / Math.max(canvas.clientHeight, 1)
-          : dimensions[0] / dimensions[1];
-        const width = Math.round(aspect * height);
-        if (canvas.width === width && canvas.height === Math.round(height)) return;
-        canvas.width = width;
-        canvas.height = Math.round(height);
-        this.studio.setSize(width, canvas.height, false);
-      };
       // During a fall the centre of mass travels several feet from
       // the upright pivot. Frame the whole rig (wings included) on a
       // turntable, so that rotating the collapsed pose keeps it centred.
@@ -1563,8 +1559,7 @@ const FrostView = (() => {
         this.motion.domElement.remove();
         canvas.style.opacity = "";
       };
-      const attach = () => {
-        this.motion ??= this.software ? new T.WebGLRenderer({ alpha: true, antialias: false }) : this.studio;
+      const fitLayer = () => {
         const layer = this.motion.domElement;
         layer.setAttribute("aria-hidden", "true");
         const width = canvas.clientWidth,
@@ -1584,9 +1579,20 @@ const FrostView = (() => {
           maxHeight: "none",
           background: getComputedStyle(canvas).background,
         });
-        canvas.after(layer);
+      };
+      const attach = () => {
+        this.motion ??= this.software ? new T.WebGLRenderer({ alpha: true, antialias: false }) : this.studio;
+        fitLayer();
+        canvas.after(this.motion.domElement);
         canvas.style.opacity = "0";
         live = true;
+      };
+      const fit = () => {
+        const changed = resolution();
+        if (rack && !expanded) rack.resize();
+        if (changed) this.studio.setSize(canvas.width, canvas.height, false);
+        if (live) fitLayer();
+        return changed || rack || live;
       };
       this.inspection = {
         scene,
@@ -1628,14 +1634,11 @@ const FrostView = (() => {
         magnify,
         crop: () => ({ angle: subject.rotation.y, zoom, offset }),
         resize: () => {
-          if (expanded) resolution();
-          else if (rack) rack.resize();
-          if (expanded || rack) paint(subject.rotation.y);
+          if (fit()) paint(subject.rotation.y);
         },
         enlarge: (active) => {
           expanded = active;
-          resolution();
-          if (rack && !expanded) rack.resize();
+          fit();
           magnify(0);
         },
       };
@@ -1741,7 +1744,7 @@ const FrostView = (() => {
       }
       const k = b ? 1 : 1 - Math.exp(-12 * dt);
       const castingLane = g.practice?.mode === 8;
-      const angle = Art.vespers.view(g);
+      const angle = Art.vespers.view(g,b);
       const range = g.practice?.range;
       const duelist =
         (range ||
@@ -1818,7 +1821,7 @@ const FrostView = (() => {
                     ? Math.max(21.16, Math.min(27.1, 15.74 / aspect)) / g.s.zoom
                     : g.zone === 3
                       ? Math.max(19.6, Math.min(25.6, 14.7 / aspect)) / g.s.zoom
-                      : Math.max(g.town ? 14.1 : Art.vespers.arena(g) ? 15.47 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
+                      : Math.max(g.town ? Art.vespers.townHeight : Art.vespers.arena(g) ? 15.47 : 16.7, Math.min(22, 11.2 / aspect)) / g.s.zoom;
       const h = height / 2,
         w = h * aspect;
       let tx = b ? 0 : g.h.x,
@@ -2148,7 +2151,7 @@ const FrostView = (() => {
         if (!point) continue;
         const [u, v] = point;
         const color = ["#e6decb", "#88d8ff", "#e4abff", "#ffb444"][tier];
-        const tag = { x: u, y: v, w, h, item, color };
+        const tag = { x: u, y: v, w, h, item, color, name };
         occupied.push(tag);
         labels.push(tag);
         // Paint all leaders first. A common item's line must never cross
@@ -2161,7 +2164,7 @@ const FrostView = (() => {
           c.stroke();
         }
       }
-      for (const { x: u, y: v, w, item, color } of labels) {
+      for (const { x: u, y: v, w, item, color, name } of labels) {
         c.fillStyle = "#070b12da";
         c.strokeStyle = color + (item.gear.tier > 1 ? "c9" : "75");
         c.beginPath();
@@ -2676,7 +2679,7 @@ const FrostView = (() => {
         else if (this.needsBackdrop) this.people.userData.walk(1.7);
         for (const smoke of this.chimneys.children) smoke.userData.advance(t, this.camera);
         this.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * this.lampScale;
-        this.gateLight.intensity = 32 + 5 * Math.sin(t * 2);
+        this.gateLight.intensity = Art.obelisk.pulse(t);
         for (const m of this.houses.children) {
           const dz = m.position.z - h.z;
           const shown =
@@ -3182,7 +3185,8 @@ const FrostView = (() => {
       else if (g.practice?.range) FrostFX.bank.guide(this, label);
       else this.freight?.userData.labels(label);
       this.dropLabels();
-      const drawn = [];
+      const drawn = this.chase && this.text.length ? FrostPursuit.visors(this) : [];
+      const visors = drawn.length;
       this.text = this.text.filter((n) => {
         n.t += dt;
         const [x, y] = this.project(n, (n.title ? 3.39 : 2.4) + n.t * 1.66);
@@ -3191,7 +3195,8 @@ const FrostView = (() => {
         const size = Math.round(
           (this.pc?.ink ? 1.24 : 1) * pop * (n.crit ? 26 : n.title ? 21 : n.echo ? 15 : 19),
         );
-        const w = size * 0.35 * n.s.length + 3;
+        if (visors) c.font = "bold " + size + "px 'Noto Serif CJK SC',serif";
+        const w = (visors ? c.measureText(n.s).width * 0.5 : size * 0.35 * n.s.length) + 3;
         let px = x + n.side * (1 + n.t * 0.92),
           py = y - 16 - Math.sin(n.t * 4.5) * 12;
         if (n.echo) px += 26;
@@ -3200,8 +3205,17 @@ const FrostView = (() => {
             (b) => Math.abs(px - b.x) < b.w + w && py - b.y < size + 4 && b.y - py < b.size + 4,
           );
           if (!overlap) break;
-          if (n.echo && i === 0) px = overlap.x + overlap.w + w;
-          else py = overlap.y - overlap.size - 4;
+          const above = overlap.y - overlap.size - (visors ? 5 : 4);
+          if (visors && ((i === 0 && overlap.visor && n.echo) || above < 86 + size)) {
+            // At the top of the screen, favour a flank over the boss gauge.
+            const right = overlap.x + overlap.w + w + 1;
+            const left = overlap.x - overlap.w - w - 1;
+            if (!n.echo && left - w > 6) px = left;
+            else if (right + w < this.w - 6) px = right;
+            else if (left - w > 6) px = left;
+            else py = above;
+          } else if (n.echo && i === 0) px = overlap.x + overlap.w + w;
+          else py = above;
         }
         drawn.push({ x: px, y: py, w, size });
         label(n.s, px, py, n.c, size);

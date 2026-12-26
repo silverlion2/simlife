@@ -783,3 +783,13 @@ Each entry in `FrostGlean` refers to a live drop or a retained piece from the cu
 `FrostWardplan` compares a copy of the current district with a draft over the same calendar. Both use settlement rules and start from the same inventory. A route choice is hypothetical. Recheck the plan against the current city before charging any materials. Close spectators use articulated bodies and cart contacts. Distance chooses the street representation independently of production.
 
 The mainland arena uses one view and its inverse for rendering and pointer projection. Town, close pursuit and the photo camera retain their own transforms. Stone relief and candle windows belong to static scenery. Their geometry cannot alter walking or striking ranges.
+
+### Grounding figures in the harbor
+
+`Art.physique` adjusts the hero's rest shape before clothing and weapon bindings are measured. `Art.foeTailor` dresses enemy rigs before skinning. A joint on the live rig gives the pursuit camera a protected area for damage numbers. `Art.landing` forms the east pier. `Art.obelisk` returns a fixed gate plus a moving dial, mist and drifting points. The moving group remains outside the cached town surface. `Art.vespers.profile()` identifies the projection for local software rendering. An incompatible harbor pass is ignored.
+
+In the canal district `Art.canals.sound` places the foot of the closest island outside the furthest building. The sky's far plane encloses every island from every room. The same layer of harbor mist is sampled in the normal and software pursuit paths. Mountain folds are continuous across the seam, with a packed per-vertex direction and a local rock texture.
+
+The world emits the net damage as before and an optional third argument containing the impact origin. `FrostInjury` projects the incoming direction through the current camera's right and up axes at hit time. A glancing pitch has a small, bounded vertical response. The cue has no input surface. It replaces its previous animation and never writes to the save.
+
+`FrostPilgrims` holds poses, ground registration, weapon sockets and atlas bounds for the side expedition. `FrostTroupe` selects a pose, and the scenic renderer places its feet at the same coordinates as the combat log. Full-size, compact and replay views use the same pose clock.

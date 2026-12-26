@@ -2,12 +2,9 @@
 // The east pier. The town is a distant painted backdrop, while the
 // landing, fire, snow, figures, gear and shadows are drawn in metres.
 Art.muster=(()=>{
-  const {T,tau,pi,Form,alloy,lit,tile,random}=Art;
+  const {T,tau,pi,random}=Art;
   const {abs,max,min,sin,cos,sqrt}=Math;
-  const brass=alloy(0xcd883b),gold=alloy(0xffcd76),wrought=alloy(0x273642),
-    iron=alloy(0x40474d),bronze=alloy(0x768f8d),wood=tile(0,0x925836),keel=tile(0,0x492c2a),
-    stone=tile(3,0x545f72),ice=tile(5,0xd0ecf5),hemp=0xb0875e;
-  const stove={x:1.807,y:1.152,z:-1.756};
+  const {stove,stage}=Art.landing;
   const mix=(a,b,t)=>a+(b-a)*t;
   // Three-stroke envelopes in the camera plane at the weapon's best
   // presentation angle: yaw, left, right, height. Lead the cut smoothly
@@ -23,103 +20,6 @@ Art.muster=(()=>{
     [-.864,2.14,1.319,3.371]
   ];
   const smooth=t=>{const p=min(1,max(0,t));return p*p*(3-2*p)};
-  function rings(f,x,z){
-    const y=.024;
-    f.hoop(brass,x,y,z,1.231,.022,pi/2,0,0,92);
-    f.hoop(iron,x,y,z,1.189,.017,pi/2,0,0,92);
-    f.hoop(brass,x,y,z,.957,.009,pi/2,0,0,74);
-    for(let j=0;j<32;j++){
-      const a=j*tau/32,step=j%8===0?.329:j%4===0?.146:.04;
-      const at=(d,ang=a)=>[x+d*sin(ang),y,z+d*cos(ang)];
-      const tooth=[at(1.173,a-.036),at(1.173,a+.036),at(1.173-step)];
-      f.face(j%8?brass:gold,tooth);
-      if(j%4===2)f.rod(iron,...at(1.065),.045,.012,.048);
-    }
-  }
-  function bowl(f,r){
-    const {x,z}=stove;
-    const plinth=(paint,list)=>f.turn(paint,x,0,z,list,1,22);
-    plinth(wrought,[[-.2,.392],[.01,.41],[.086,.41],[.157,.304],[.186,.31],[.241,.236],[.359,.141],[.644,.141],[.697,.216],[.871,.287],[.96,.394],[1.129,.475],[1.143,.386],[.95,.26]]);
-    for(const [h,R,w]of [[.046,.402,.042],[.191,.294,.024],[.346,.157,.046],[.593,.163,.034],
-       [.718,.221,.021],[1.008,.429,.017],[1.134,.468,.039]])f.hoop(brass,x,h,z,R,w,pi/2,0,0,22);
-    for(let j=0;j<10;j++){
-      const a=tau*j/10,s=sin(a),c=cos(a);
-      f.rod(bronze,x+.149*s,.47,z+.149*c,.034,.19,.032);
-      const rib=[[.748,.23,.028],[.934,.374,.032],[1.137,.483,.031],[1.262,.488,.019],
-         [1.328,.441,.013]].map(([y,R,w])=>[x+R*s,y,z+R*c,w]);
-      f.sweep(j%2===0?brass:iron,rib,5);
-      f.orb(gold,x+.43*s,1.332,z+.43*c,.043,.046,.043);
-    }
-    f.rod(lit(0xff4214),x,1.095,z,.841,.024,.836);
-    for(let i=0;i<43;i++){
-      const a=i*2.39,R=.365*sqrt(r());
-      f.rock(i%2?lit(i%4===1?0xffab18:0xeb4622):wrought,x+sin(a)*R,1.137+r()*.042,z+cos(a)*R,
-        .153,.098,.124,r(),r(),r());
-    }
-    f.glow(x,1.556,z,0xff5a1f,3.12,.794);
-    f.glow(x,1.396,z,0xffab44,1.471,.656);
-  }
-  function rope(f,a,b){
-    const curve=Array.from({length:19},(_,i)=>{
-      const t=i/18;
-      return [mix(a[0],b[0],t),mix(a[1],b[1],t)-.73*t*(1-t),mix(a[2],b[2],t),.052];
-    });
-    f.sweep(hemp,curve,7);
-    const lay=Array.from({length:137},(_,i)=>{
-      const t=i/136;
-      return [mix(a[0],b[0],t),mix(a[1],b[1],t)-.73*t*(1-t)+.046*sin(162*t),
-        mix(a[2],b[2],t)+.046*cos(162*t),.012];
-    });
-    f.sweep(0x634338,lay,4);
-  }
-  function stage(){
-    const f=new Form(),r=random(750751);
-    for(let i=-8;i<=4;i++){
-      for(let j=-3;j<9;j++){
-        const x=.854*(i+.5*(j%2)),z=j*.525;
-        f.box(i%2?stone:tile(3,0x646677),x,-.166,z,.848,.32,.516);
-      }
-    }
-    // Thin iron flats carry the wheel marks. The joints remain exposed.
-    for(const s of [-1,1]){
-      f.box(wrought,1.53*s,.001,.09,.101,.038,4.297);
-      for(let j=0;j<17;j++)f.rod(bronze,1.53*s,.019,j*.24-1.922,.029,.012,.032);
-    }
-    rings(f,0,0);bowl(f,r);
-    const legs=[-5.441,-2.908,-1.393,.813,2.712];
-    const anchors=[];
-    for(const x of legs){
-      const z=-2.023;
-      f.rod(keel,x,.188,z,.351,1.092,.349);
-      f.rod(wood,x,.212,z,.342,1.071,.348);
-      for(let j=0;j<8;j++){
-        const a=j*tau/8;
-        f.box(j%2?wood:keel,x+.168*sin(a),.383,z+.168*cos(a),.049,.544,.017,0,a);
-      }
-      f.rod(wrought,x,.175,z,.387,.135,.387);
-      f.rod(iron,x,.711,z,.381,.072,.381);
-      f.hoop(brass,x,.686,z,.186,.02,pi/2);
-      f.rock(ice,x,.758,z,.402,.085,.383,0,.211);
-      f.hoop(wrought,x,.438,z+.201,.143,.033,.433);
-      for(let i=0;i<4;i++)f.hoop(hemp,x,.416+.063*i,z,.213,.039,pi/2,.023,.04*i,16);
-      anchors.push([x,.557,z+.204]);
-    }
-    for(let i=1;i<anchors.length;i++)rope(f,anchors[i-1],anchors[i]);
-    for(let i=0;i<196;i++){
-      const x=9.613*r()-6.2,z=r()*3.476-1.808;
-      if(z>-1.28&&abs(x)<1.83)continue;
-      const w=.163+r()*.596;
-      f.rock(i%5?ice:tile(5,0x7b9cb5),x,-.015,z,w,.055+.114*r(),.42*r()+.042,0,r()*.51,.024);
-    }
-    // Tightly coiled mooring line with an unfinished end.
-    f.sweep(hemp,Array.from({length:164},(_,i)=>{
-       const a=i*.226,u=.142+i*.00194;
-       return [-1.91+u*sin(a),.056+.01*cos(3*a),-.698+u*cos(a),.027];
-    }),7);
-    f.sweep(hemp,[[-2.237,.041,-.35,.027],[-2.67,.04,-.586,.029],
-       [-2.97,.039,-.979,.032],[-3.022,.086,-1.587,.034],[-2.902,.489,-1.94,.041]],7);
-    return f.bake();
-  }
   // One position buffer covers all drifting snow. Each rising spark has
   // its own initial velocity, buoyancy loss and finite flight time.
   function motes(hot,low){
@@ -127,7 +27,7 @@ Art.muster=(()=>{
     const r=random(hot?5726:1776),seed=Array.from({length:n},()=>[r(),r(),r(),r(),r()]);
     const body=new T.BufferGeometry(),v=new T.BufferAttribute(new Float32Array(n*3),3);
     v.setUsage(T.DynamicDrawUsage);body.setAttribute("position",v);
-    const paint=new T.PointsMaterial({size:hot?.022:.017,transparent:true,opacity:hot?.91:.557,
+    const paint=new T.PointsMaterial({size:hot?.013:.014,transparent:true,opacity:hot?.826:.476,
       color:hot?0xff8e23:0xb7dafa,depthWrite:false,blending:T.AdditiveBlending});
     const dots=new T.Points(body,paint);dots.frustumCulled=false;
     function tick(t){
@@ -136,8 +36,8 @@ Art.muster=(()=>{
         if(hot){
           const age=((a+t*(.592+.58*b))%1);
           const ux=.479+c*.424;
-          v.setXYZ(j,stove.x+(d-.5)*.56+age*(ux-.443)+.066*sin(age*7.41+b*10),
-            stove.y+.113+age*(2.481-.77*c)-age*age*.907,stove.z+(e-.5)*.51+age*(b-.5));
+          v.setXYZ(j,stove.x+(d-.5)*.436+age*(ux-.443)+.066*sin(age*7.41+b*10),
+            stove.y+.113+age*(1.811-.44*c)-age*age*.669,stove.z+(e-.5)*.421+age*(b-.5));
         }else{
           const height=1-((a+t*(.057+.09*b))%1);
           const breeze=.122*sin(2*t+c*tau);
@@ -176,10 +76,29 @@ Art.muster=(()=>{
       item.quaternion.slerp(joint,blend);
     }
   }
+  // Take the weight on the forward boot. Move the pelvis first, then
+  // turn the rib cage about the belt so that the soles can stay planted.
+  // A salute is back on its own two feet by the first cutting frame.
+  function poise(unit,t,pelvis,chest,head){
+    const e=unit.pierRelax,portrait=unit.atEase||0;
+    const breath=sin(t*2.48-1.061),sway=sin(t*.983);
+    const lean=(.041+.004*breath)*e,bank=(.013+.002*sway)*e;
+    pelvis.position.x-=(.036-.025*portrait+.004*sway)*e;
+    pelvis.position.y-=(.029+.003*breath)*e;
+    pelvis.position.z+=.011*e;
+    chest.rotation.x+=lean;
+    chest.rotation.z+=bank;
+    chest.rotation.y-=(.119+.009*sway)*e;
+    chest.position.x+=1.268*bank;
+    chest.position.z-=1.268*lean;
+    head.rotation.y+=(.151+.074*portrait+.011*sin(t*1.17))*e;
+    head.rotation.x+=(.039+.031*portrait-.006*breath)*e;
+    head.rotation.z-=(.018+.004*sway)*e;
+  }
   function dress(g,source){
     return Art.warrior(-1,-1,source.worn,true,g.s.tide,{
       ornament:g.s.prism?.mantle,
-      pier:true,rest,likeness:source.portrait,regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s),
+      pier:true,poise,rest,likeness:source.portrait,regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s),
       gadget:FrostGadgets.equipped(g.s)
     });
   }
@@ -241,6 +160,7 @@ Art.muster=(()=>{
       return body;
     }
     const body=idle();
+    body.pierRelax=still.pose<2?1:0;
     if(still.pose===0)body.atEase=.91;
     if(still.pose===1)body.atEase=.53;
     return body;
@@ -257,8 +177,8 @@ Art.muster=(()=>{
     sun.position.set(-4.2,6.542,4.88);
     const rim=new T.DirectionalLight(0x94d4ff,3.214);
     rim.position.set(-3.42,2.51,-5.49);
-    const fire=new T.PointLight(0xff913e,21.168,6.15,1.861);
-    fire.position.set(stove.x,stove.y+.533,stove.z+.192);
+    const fire=new T.PointLight(0xff923f,11.469,5.736,1.811);
+    fire.position.set(stove.x,stove.y+.406,stove.z+.066);
     const lamp=new T.PointLight(0xffcf91,6.391,5.23,1.638);
     lamp.position.set(1.881,.967,2.634);
     sun.castShadow=!low;
@@ -267,7 +187,7 @@ Art.muster=(()=>{
     Object.assign(eye,{near:.213,far:20,left:-3.66,right:3.66,top:3.66,bottom:-3.66});
     eye.updateProjectionMatrix();
     sun.shadow.bias=-.00047;sun.shadow.normalBias=.013;
-    const dust=motes(false,low),sparks=motes(true,low),coal=Art.braziers(1,[stove],low,.6);
+    const dust=motes(false,low),sparks=motes(true,low),coal=Art.braziers(1,[stove],low,.437,true);
     const pier=stage();
     scene.add(pier,sun,rim,lamp,fire,new T.HemisphereLight(0xa6ceff,0xa1755b,1.594),coal,dust.dots,sparks.dots);
     const salute=Art.salute.create(host,scene,view,voice);
@@ -278,7 +198,7 @@ Art.muster=(()=>{
     surface.setAttribute("aria-hidden","true");
     host.prepend(surface);
     let actor=null,remove=null,source=null,form=0,signature="";
-    let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.342,still=null;
+    let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.483,still=null;
     let fit=0,w=0,h=0,edge=.397,dirty=true,ready=true,relax=false;
     const idle=()=>({x:0,z:0,angle:0,walk:0,swing:0,flash:0,combo:0,stun:0,dash:0,cast:0});
     function set(p,portrait=false,subject=view.game){
@@ -301,12 +221,12 @@ Art.muster=(()=>{
       }
       if(portrait!==head){
         head=portrait;salute.reset();attack=null;
-        yaw=head?-.207:angle(form);
+        yaw=head?-.367:angle(form);
         if(!view.feedback||view.software)focus=Number(head);
       }
       dirty=true;
     }
-    const angle=id=>[-.342,.153,.314,-.363,.056,.248,-.014][id];
+    const angle=id=>[-.483,.153,.314,-.363,.056,.248,-.014][id];
     function turn(d){
       if(still)return;
       yaw=(yaw+d+tau)%tau;
@@ -316,7 +236,7 @@ Art.muster=(()=>{
       if(!ready||!source||still)return;
       if(!tap){
         salute.reset();attack=null;
-        yaw=head?-.207:angle(form);
+        yaw=head?-.367:angle(form);
         dirty=true;
         return;
       }
@@ -415,6 +335,7 @@ Art.muster=(()=>{
           facing+=Math.atan2(sin(a),cos(a))*stance;
         }
         body.atEase=smooth(focus);
+        body.pierRelax=1-stance;
         body.angle=facing;
         salute.prepare(body,local);
         actor.userData.pose(body,t);
@@ -447,9 +368,9 @@ Art.muster=(()=>{
       if(focus)need=mix(need,minimum,smooth(focus));
       fit=fit&&!reduced?max(need,fit-min(.677,elapsed*3.46)):need;
       relax=fit>need+.018;
-      const height=mix(fit,1.337,focus);
+      const height=mix(fit,1.196,focus);
       const radius=mix(far,3.898,focus);
-      const y=mix(rise*fit,1.961,focus);
+      const y=mix(rise*fit,2.171,focus);
       camera.position.set(0,y,radius);
       camera.lookAt(0,y,0);
       camera.setViewOffset(w,h,(.5-centre)*w,0,w,h);
@@ -460,7 +381,7 @@ Art.muster=(()=>{
     }
     function illuminate(clock){
       coal.userData.time.value=clock;
-      fire.intensity=20+2.645*sin(8.19*clock)+1.3*cos(19.13*clock);
+      fire.intensity=11.84+1.14*sin(8.19*clock)+1.31*cos(19.13*clock)+.62*sin(29*clock);
       dust.tick(clock);sparks.tick(clock);
     }
     function close(){

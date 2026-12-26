@@ -214,30 +214,16 @@ Art.prizeDeck=(()=>{
     }
   }
   function frozenGulf(f,r){
-    for(const s of signs){
-      for(let j=0;j<4;j++){
-        const x=(8.67+r()*17.41)*s,z=(j%2?1:-1)*(26.1+r()*12.41);
-        const n=j%2?8:11;
-        for(let i=0;i<n;i++){
-          const a=tau*i/n,p=2+r()*4;
-          Art.skerries.icicle(f,r,x+sin(a)*p,-3.81,z+cos(a)*p,1.11+r()*2.649,3.124+r()*7.4);
-        }
-        if(j===2){
-          const k=new Form();
-          Art.aurora.island(k,r,0,0,1.87);
-          Art.aurora.lighthouse(k,0,0,1.071);
-          const stand=k.bake();
-          stand.position.set(x,.114,z);
-          f.group.add(stand);
-        }
-      }
-      for(let i=0;i<31;i++){
-        const a=r()*tau,x=sin(a)*(14.75+r()*18),z=cos(a)*(21.62+r()*14);
-        if(x<-8&&x>-17.6&&z<14&&z>-2)continue;
-        const k=.33+r()*1.88;
-        f.rock(Art.ice(0x85bac5),x,-2.383,z,2.19*k,.411*k,1.126*k,.068,a,.14);
-        f.rock(tile(5,0xc6efe7),x,-2.261,z,2.04*k,.223*k,k,.071,a,.164);
-      }
+    const ocean=f.group.getObjectByName("Living sea");
+    const glacier=Art.calving.coast(r,f.group.userData.seaTime,ocean.material.map);
+    f.group.add(glacier);
+    for (const {x,z} of glacier.userData.piers) {
+      const k=new Form();
+      Art.aurora.lighthouse(k,0,0,1.071);
+      const stand=k.bake();
+      stand.position.set(x,.114,z);
+      stand.name="Gulf beacon";
+      f.group.add(stand);
     }
   }
   function sea(f){

@@ -155,15 +155,17 @@ FrostFX.phosphor = (() => {
       uniforms: { focus: { value: 0 }, mode: { value: 0 }, swell: { value: 0 }, phase: { value: 0 } },
       vertexShader: `
          attribute vec2 lane;
+         varying vec2 stampXZ;
          attribute vec4 pigment;
          varying vec4 edge;
          varying vec2 axis;
          void main(){
             edge=pigment;
             axis=lane;
+            stampXZ=position.xz;
             gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
          }`,
-      fragmentShader: `
+      fragmentShader: FrostFX.cinder + `
          varying vec4 edge;
          varying vec2 axis;
          uniform float focus,swell,mode,phase;
@@ -184,7 +186,7 @@ FrostFX.phosphor = (() => {
             }
             color=mix(color,vec3(1.,.727,.311),cut*.78);
             a=clamp(a*(.947+.149*swell)+cut*.297*step(.045,a),0.,1.);
-            gl_FragColor=vec4(color,a);
+            gl_FragColor=bankedGlow(color,a,max(edge.a,cut*.83));
             #include <colorspace_fragment>
          }`,
     });
@@ -210,7 +212,7 @@ FrostFX.phosphor = (() => {
     const hue = severe ? 0xff521d : 0xee3c35;
     const tone = severe ? 0xb4290e : 0x981728;
     const edge = severe ? 0xffb433 : 0xfd7139;
-    const stain = marks.length > 7 ? 0.149 : 0.233;
+    const stain = marks.length > 7 ? 0.153 : 0.211;
     function lane(m) {
       if (!m.length) return;
       const len = m.length,

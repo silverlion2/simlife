@@ -16,6 +16,11 @@ Art.vespers = (() => {
   }
   const original = lens((Math.atan2(18.23, 23) * 180) / PI);
   const court = lens(31.65);
+  const quay = lens(32.54),
+    townHeight = 13.12;
+  // The baked software panorama is an orthographic projection at this
+  // exact inclination. Never mix a new camera with an older skyline.
+  const profile = () => [quay.rise, quay.run, townHeight].map((n) => n.toFixed(4)).join("/");
   const arena = (g) =>
     !g.town &&
     g.zone >= 0 &&
@@ -30,7 +35,7 @@ Art.vespers = (() => {
     !g.finale &&
     !g.wreck &&
     !g.siege;
-  const view = (g) => (arena(g) ? court : original);
+  const view = (g, building = false) => (g.town && !building ? quay : arena(g) ? court : original);
   // Cool skylight and the edge from the apse are separate from the light
   // washing the face of the knight. Burning baskets are local emitters.
   const vaults = [
@@ -109,5 +114,5 @@ Art.vespers = (() => {
       bulb.position.y = 2.33;
     }
   }
-  return { arena, view, ignite, original, court, vaults };
+  return { arena, view, ignite, original, court, vaults, quay, townHeight, profile };
 })();

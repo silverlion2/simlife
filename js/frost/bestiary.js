@@ -408,31 +408,81 @@ Art.bestiary = (() => {
       }
       mount(arms[slot].upper, a);
       mount(arms[slot].lower, fore);
-      // Two flues are welded onto the back, joined to the chest by a curved pipe.
+      // Hot gas escapes through a blackened cage above the copper flue.
+      // Keep the firebox below the rim, clear of the helmet's horns.
       const x = (mage ? 0.38 : 0.273) * d,
-        h = mage ? 2.195 : boss ? 2.251 : 1.986;
+        h = (mage ? 2.195 : boss ? 2.228 : 1.986) + d * 0.016,
+        back = -0.419;
       coat.sweep(
-        copper,
+        Art.verdigris(0x673c28),
         [
           [x, 1.3, -0.268, 0.102],
           [x, 1.675, -0.426, 0.132],
-          [x, h, -0.419, 0.112],
+          [x, h, back, 0.112],
         ],
         8,
       );
-      for (const y of [h - 0.351, h - 0.094, h]) coat.rod(brass, x, y, -0.419, 0.279, 0.061, 0.279);
-      coat.rod(iron, x, h + 0.006, -0.419, 0.228, 0.066, 0.228);
-      coat.rod(bright, x, h + 0.055, -0.419, 0.172, 0.046, 0.172);
-      for (let j = -1; j <= 1; j++)
-        coat.sweep(
-          lit(j === 0 ? 0xffd047 : gem),
-          [
-            [x + j * 0.041, h + 0.071, -0.419, 0.034],
-            [x + j * 0.083, h + 0.137, -0.481, 0.031],
-            [x + j * 0.073, h + (j ? 0.22 : 0.319), -0.537, 0.001],
-          ],
-          5,
-        );
+      coat.rod(brass, x, h - 0.326, back, 0.271, 0.043, 0.271);
+      coat.turn(
+        iron,
+        x,
+        h,
+        back,
+        [
+          [-0.111, 0.108],
+          [-0.096, 0.141],
+          [-0.033, 0.132],
+          [-0.017, 0.116],
+          [0.003, 0.117],
+          [0.011, 0.079],
+        ],
+        1,
+        8,
+      );
+      coat.rod(copper, x, h - 0.062, back, 0.286, 0.029, 0.286);
+      const ember = lit(vault ? gem : 0xd75b28);
+      coat.turn(
+        ember,
+        x,
+        h,
+        back,
+        [
+          [0, 0.073],
+          [0.119, 0.061],
+          [0.086, 0.001],
+        ],
+        1,
+        8,
+      );
+      const point = (a, y, r) => [x + r * Math.sin(a), h + y, back + r * Math.cos(a)];
+      for (let j = 0; j < 8; j++) {
+        const a = (j * tau) / 8 + 0.17 * d;
+        const l = a - 0.255,
+          r = a + 0.255;
+        const b = point(l, 0, 0.114),
+          c = point(r, 0, 0.114);
+        const u = point(r, 0.124, 0.103),
+          v = point(l, 0.124, 0.103);
+        coat.face(j % 2 ? iron : copper, [b, c, u, v], undefined, [0.51, 0.79, 1, 0.71]);
+        coat.face(iron, [v, point(l, 0.124, 0.071), point(l, 0, 0.077), b]);
+        coat.face(iron, [c, point(r, 0, 0.077), point(r, 0.124, 0.071), u]);
+      }
+      coat.turn(
+        brass,
+        x,
+        h,
+        back,
+        [
+          [0.108, 0.078],
+          [0.112, 0.123],
+          [0.14, 0.122],
+          [0.153, 0.089],
+          [0.142, 0.066],
+          [0.109, 0.066],
+        ],
+        1,
+        8,
+      );
       coat.sweep(
         copper,
         [

@@ -706,7 +706,8 @@ Art.treasurer = (() => {
       long = new T.Vector3(),
       grip = new T.Vector3();
     const axisZ = new T.Vector3(0, 0, 1);
-    const hookAngle = new T.Quaternion().setFromAxisAngle(axisZ, Math.atan2(0.656, 1.338 * 1.144));
+    const haft = 1.266;
+    const hookAngle = new T.Quaternion().setFromAxisAngle(axisZ, Math.atan2(0.656, 1.338 * haft));
     let swing = 0,
       staff = 0,
       roll = 0,
@@ -783,7 +784,7 @@ Art.treasurer = (() => {
       tether(u, m.use, m);
       actor.getWorldQuaternion(axis);
       hammer.parent.getWorldQuaternion(inverse);
-      hammer.scale.y = hammer.scale.x * 1.144;
+      hammer.scale.y = hammer.scale.x * haft;
       desired.setFromEuler(rot.set(staff, swing, 0, "YXZ"));
       desired.multiply(measure.setFromAxisAngle(axisY, roll));
       if (slice > 0) {
@@ -793,7 +794,7 @@ Art.treasurer = (() => {
         long.set(r * sin(bearing), 0.924 - 0.105 * sin(bearing), r * cos(bearing)).sub(grip);
         // A small lean through the waist closes reach; preserve the
         // handle length and keep both sabatons planted through the turn.
-        const slack = long.length() - hypot(0.656, 1.338 * 1.144);
+        const slack = long.length() - hypot(0.656, 1.338 * haft);
         long.normalize();
         upper.position.addScaledVector(long, slice * cap(slack, -0.118, 0.151));
         right.set(cos(bearing), 0, -sin(bearing));

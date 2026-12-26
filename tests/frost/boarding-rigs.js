@@ -101,6 +101,18 @@ async function inspect() {
   function officerPortrait(g, e, rig) {
     const k = rig.u.officer;
     const endpoint = V().setFromMatrixPosition(k.gear.kit.tool.matrixWorld);
+    const units = new Map([[e, rig.actor]]);
+    const other = e === g.boarding.gunner ? g.boarding.captain : g.boarding.gunner;
+    verify(!Art.boarding.foreground({ units }, e).length, "officer blocked his own portrait");
+    const iron = Art.boarding.foreground({ units }, other);
+    verify(iron.length === (e.boarder ? 2 : 5), "untracked weapon in officer portrait");
+    verify(S.distance(iron[0], endpoint) < 1e-6, "obstruction detached from hook");
+    if (!e.boarder) {
+      for (const [i, tooth] of k.gear.kit.wings.entries()) {
+        const tip = V((i ? 1 : -1) * 0.398, 0, -0.282).applyMatrix4(tooth.matrixWorld);
+        verify(S.distance(iron[i + 1], tip) < 1e-6, "folded fluke outside mask");
+      }
+    }
     const frames = Math.hypot(endpoint.x - e.x, endpoint.z - e.z) <= 3.147 ? rig.surfaces : [rig.surfaces[0]];
     for (const [w, h] of [
       [960, 600],
@@ -109,10 +121,38 @@ async function inspect() {
     ]) {
       const fov = Math.max(49.5, Math.min(71, (65 * h) / w));
       const camera = new T.PerspectiveCamera(fov, w / h, 0.093, 184);
-      const view = { camera, w, h, game: g, units: new Map([[e, rig.actor]]) };
+      const view = { camera, w, h, game: g, units };
       const profile = FrostChase.framing(g, e);
       const p = { x: e.x, y: profile.centre, z: e.z, radius: 5.27 * profile.radius };
       Object.assign(p, FrostChase.portrait(g, e, e.angle - 0.62, p.radius, p.y));
+      if (!report.portraits) {
+        // A tilted pole can reach the officer's face even when the
+        // wielder stands off camera. Include the tip and the counterweight.
+        const hero = new T.Group(), hilt = new T.Group();
+        hero.add(hilt);
+        hero.rotation.y = 0.72;
+        hilt.position.set(0.28, 1.45, 0.47);
+        hilt.rotation.z = -0.55;
+        hero.updateMatrixWorld(true);
+        hero.userData.hilt = hilt;
+        const parts = [{ joint: hilt, p: new Float32Array([-0.17, -0.45, -0.06, 0.17, 2.45, 0.06]) }];
+        hero.userData.hitSurface = { parts };
+        const shaft = Art.boarding.foreground({ units, hero }, e).slice(1);
+        for (let i = 0; i <= 32; i++) {
+          const spot = V(0, -0.45 + (2.9 * i) / 32, 0).applyMatrix4(hilt.matrixWorld);
+          verify(shaft.some((b) => S.distance(b, spot) <= b.w && spot.y <= b.h), "hero shaft gap");
+        }
+        hilt.scale.setScalar(0.01);
+        verify(Art.boarding.foreground({ units, hero }, e).length === 1, "hidden shaft occludes officer");
+        // Put a vertical obstruction between the initial lens and the
+        // officer. Manual orbit remains unrestricted after the reset.
+        const x = e.x + Math.sin(p.yaw) * 1.83;
+        const z = e.z + Math.cos(p.yaw) * 1.83;
+        const free = FrostChase.portrait(g, e, e.angle - 0.62, p.radius, p.y, undefined, [
+          { x, z, w: 0.54, h: 4.7 },
+        ]);
+        verify(Math.abs(FrostChase.wrap(free.yaw - p.yaw)) > 0.42, "aimed through the anchor");
+      }
       Art.boarding.portrait(view, e, p);
       const r = p.radius * Math.cos(p.pitch);
       camera.position.set(

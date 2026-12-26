@@ -403,7 +403,7 @@ Art.polearms = (() => {
   function holdPole(arms, chest, state, studio, t, step, run, guard, weight, magic = null) {
     const [front, back] = arms;
     // A shortened grip slides along the stave only for that stroke.
-    front.weapon.position.set(0, -0.428, 0);
+    front.weapon.position.set(0, front.fist.position.y, 0);
     const { strongest: s, blend: b } = state;
     const swing = s?.mode === "sweep";
     const high = s?.mode === "cleave" ? Math.max(0, -s.phase) : 0;
@@ -626,7 +626,7 @@ Art.polearms = (() => {
       saber(other, p);
       Art.attire.bindSeal(other, p, false);
     }
-    off.weapon = mount(off.lower, other, 0, -0.428, 0);
+    off.weapon = mount(off.lower, other, 0, off.fist.position.y, 0);
     for (const arm of arms) {
       arm.inverse = q();
       arm.grip = v();

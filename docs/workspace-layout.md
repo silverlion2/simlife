@@ -125,3 +125,8 @@ The optional build-time codec in `scripts/frost-textures.js` writes disposable, 
 | `glean.js`, `glean-ui.js`, `css/glean.css` | Battlefield ledger and equipment preview |
 | `wardplan.js`, `district.js`, `handcarts.js`, `streetcraft.js` | Drafts, district effects and articulated dock work |
 | `vespers.js`, `cloister.js`, `css/wrought.css`, `scripts/engrave-frost.js` | Mainland camera and lighting, relief atlas and desktop frame |
+| `physique.js`, `foe-tailor.js`, `art.js`, `daylight.js` | Character proportions, armour silhouette, surface wear and harbor light |
+| `landing.js`, `obelisk.js`, `patina.js` | Pier, local gate, highlights and worn architecture |
+| `injury.js`, `css/wrought.css` | Incoming direction and desktop feedback |
+| `fjord.js`, `canals.js`, `pursuit.js`, `depthpass.js`, `calving.js` | Coastal visibility, glacial shelves, projected atmospheric depth |
+| `scripts/frost-troupe/`, `scripts/render-frost-troupe.js`, `pilgrims.js`, `troupe.js` | Side expedition meshes, offline pose rendering, anchors and playback |

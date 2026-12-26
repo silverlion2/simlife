@@ -94,7 +94,7 @@ Art.brocade = (() => {
     c.fillRect(0, 0, w, w);
     c.globalCompositeOperation = "source-over";
   }
-  function gold(c, border, ice, cut, soul, w = 512) {
+  function gold(c, border, ice, cut, soul, w, vent) {
     const edge = css(border);
     c.save();
     c.strokeStyle = edge;
@@ -113,8 +113,8 @@ Art.brocade = (() => {
       c.fillRect(w - 31, y, 5, 8);
       c.fillRect(y, w - 31, 8, 5);
     }
-    c.translate(256, 238);
-    c.scale(1, 0.81);
+    c.translate(256, vent ? 193 : 238);
+    c.scale(1, vent ? 0.681 : 0.81);
     c.lineWidth = 7;
     for (const r of [59, 77]) {
       c.beginPath();
@@ -123,7 +123,7 @@ Art.brocade = (() => {
     }
     for (let j = 0; j < 12; j++) {
       c.beginPath();
-      c.moveTo(0, j === 0 ? 212 : j % 3 === 0 ? 159 : j % 2 === 0 ? 128 : 104);
+      c.moveTo(0, j === 0 ? (vent ? 134 : 212) : j % 3 === 0 ? 159 : j % 2 === 0 ? 128 : 104);
       c.lineTo(-14, 75);
       c.lineTo(0, 45);
       c.lineTo(14, 75);
@@ -236,7 +236,7 @@ Art.brocade = (() => {
         c.restore();
       }
       for (let i = 0; i < soul; i++) {
-        const x = 44 * (i - (soul - 1) * 0.5);
+        const x = vent ? (i % 2 ? 1 : -1) * (52 + 42 * (i >> 1)) : 44 * (i - (soul - 1) * 0.5);
         c.fillStyle = "#8bf3b0";
         c.beginPath();
         c.moveTo(x, 247);
@@ -254,7 +254,7 @@ Art.brocade = (() => {
   // A double-laid seam, soutache curls and the two folded corner knots.
   // These are drawn on the pattern before lighting so the fine seam follows
   // the silhouette of every cut, including the two tails.
-  function couching(c, w, border) {
+  function couching(c, w, border, slit) {
     c.lineJoin = "round";
     c.strokeStyle = css(border);
     c.fillStyle = css(border);
@@ -308,6 +308,44 @@ Art.brocade = (() => {
         c.lineTo(85, -38);
         c.lineTo(63, -34);
         c.fill();
+      }
+      c.restore();
+    }
+    if (slit) {
+      // Bind the two exposed edges of the opening. They meet at one
+      // reinforced diamond above the fork, below the house device.
+      c.save();
+      c.translate(256, slit);
+      c.beginPath();
+      c.moveTo(0, -11);
+      c.lineTo(13, 0);
+      c.lineTo(0, 7);
+      c.lineTo(-13, 0);
+      c.closePath();
+      c.fill();
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        c.lineWidth = 4.7;
+        c.beginPath();
+        c.moveTo(1, -2);
+        c.lineTo(6, 5);
+        c.lineTo(6, 491 - slit);
+        c.lineTo(24, 503 - slit);
+        c.stroke();
+        c.lineWidth = 1.7;
+        c.beginPath();
+        c.moveTo(8, -1);
+        c.lineTo(18, 8);
+        c.lineTo(18, 474 - slit);
+        c.stroke();
+        c.setLineDash([1, 4]);
+        c.lineWidth = 2.7;
+        c.beginPath();
+        c.moveTo(12.3, 8);
+        c.lineTo(12.3, 486 - slit);
+        c.stroke();
+        c.restore();
       }
       c.restore();
     }
@@ -369,8 +407,7 @@ Art.brocade = (() => {
       if (family > 0 && family < counts.length) counts[family]++;
     }
     let marks = 0;
-    for (let id = 1; id < counts.length; id++)
-      marks |= Math.min(3, counts[id] >> 1) << (2 * (id - 1));
+    for (let id = 1; id < counts.length; id++) marks |= Math.min(3, counts[id] >> 1) << (2 * (id - 1));
     return marks;
   }
   function badges(c, border, marks) {
@@ -385,7 +422,7 @@ Art.brocade = (() => {
       patches.push({ rank, height, path: new Path2D(motif), color });
     }
     const spacing = Math.min(1.46, 395 / length);
-    let y = 241 - spacing * length / 2;
+    let y = 241 - (spacing * length) / 2;
     c.save();
     c.lineCap = "round";
     c.lineJoin = "round";
@@ -436,7 +473,7 @@ Art.brocade = (() => {
     }
     c.restore();
   }
-  function cloth(tint, border, ice, cut, soul, code, hem, marks) {
+  function cloth(tint, border, ice, cut, soul, code, hem, marks, vent) {
     const device = code ? FrostHeraldry.read(code) : null;
     twill();
     if (!inset) {
@@ -448,11 +485,11 @@ Art.brocade = (() => {
       const s = inset.getContext("2d");
       s.clearRect(0, 0, w, w);
       s.save();
-      if (device) Art.emblems.stitch(s, device, soul, cut);
-      else gold(s, border, ice, cut, soul);
+      if (device) Art.emblems.stitch(s, device, soul, cut, vent);
+      else gold(s, border, ice, cut, soul, w, vent);
       if (hem && !device) embroidery(s, border, hem);
       else if (marks && !device) badges(s, border, marks);
-      couching(s, w, device ? Art.emblems.colors(device)[0] : border);
+      couching(s, w, device ? Art.emblems.colors(device)[0] : border, vent ? w * (cut === 1 ? 0.7 : 0.6) : 0);
       s.restore();
       // A half-stitch contact shadow and the polished upper edge.
       // Clip the dark side to the wool coverage channel.
@@ -552,11 +589,25 @@ Art.brocade = (() => {
       if (silk.size <= 16) break;
     }
   }
-  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0, hem = 0, marks = 0) {
+  function material(
+    tint,
+    border,
+    ice,
+    cut,
+    soul,
+    royal,
+    code = 0,
+    polish = 0,
+    hem = 0,
+    marks = 0,
+    vent = false,
+  ) {
     if (code || hem) marks = 0;
-    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul, hem, marks].join("/");
+    const key = (
+      code ? ["custom", code, cut, soul, vent] : [tint, border, ice, cut, soul, hem, marks, vent]
+    ).join("/");
     let e = silk.get(key);
-    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code, hem, marks) };
+    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code, hem, marks, vent) };
     else silk.delete(key);
     silk.set(key, e);
     const opts = { map: e.map, side: T.DoubleSide };

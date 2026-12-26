@@ -77,6 +77,37 @@ async function sound(save){
   FrostPursuit.start(view);
   const sky=view.chase.sky;
   const sea=scene.getObjectByName("Living sea"),second=scene.getObjectByName("Outer sound");
+  const shelf=scene.getObjectByName("Glacial sound");
+  const ice=shelf.geometry.attributes;
+  if(shelf.material.uniforms.cracks.value!==sea.material.map ||
+     shelf.material.uniforms.tide!==landscape.userData.seaTime)
+    throw Error("ice is out of phase with swell");
+  const floes=new Set();
+  const roots=new Map();
+  for (let i=0;i<ice.position.count;i++) {
+    const x=ice.position.getX(i), y=ice.position.getY(i), z=ice.position.getZ(i);
+    if (!Number.isFinite(x+y+z) || (Math.abs(x)<7.6 && Math.abs(z)<11.8))
+      throw Error("ice in the combat footprint");
+    const id=ice.sheet.getX(i)+"/"+ice.sheet.getY(i);
+    if(ice.sheet.getZ(i))floes.add(id);
+    else roots.set(id,Math.min(roots.get(id)??100,y));
+  }
+  if(roots.size<200 || floes.size<67 || Math.max(...roots.values())>sea.position.y-.54)
+    throw Error("unmoored glacial shelf");
+  const beacons=landscape.children.filter(o=>o.name==="Gulf beacon");
+  if(beacons.length!==2)throw Error("missing harbor lights");
+  for (const marker of beacons) {
+    const eye=marker.position.clone();
+    eye.y=12;
+    const ray=new T.Raycaster(eye,new T.Vector3(0,-1,0));
+    const stone=ray.intersectObject(shelf,false)[0]?.point;
+    if(!stone || stone.y<marker.position.y-1.97 || stone.y>marker.position.y+.01)
+      throw Error("lighthouse misses the outcrop");
+  }
+  const triangles=shelf.geometry.index.count/3;
+  if(triangles>24000)throw Error("ice budget "+triangles);
+  let disposed=0;
+  sea.material.map.addEventListener("dispose",()=>disposed++);
   const a=new T.Vector3(),b=new T.Vector3();
   let tested=0;
   for(const [w,h] of [[960,600],[1680,720],[2560,1440]]){
@@ -97,7 +128,8 @@ async function sound(save){
   }
   FrostPursuit.stop(view);
   Art.release(scene);
-  return {tested,wave:a.y,sound:b.y};
+  if(disposed!==1)throw Error("sea noise lifetime "+disposed);
+  return {tested,wave:a.y,sound:b.y,floes:floes.size,roots:roots.size,triangles};
 }
 if(require.main===module)desktop("horizon-rigs",async({open,context,check})=>{
   await context.route("**/play.js",r=>r.fulfill({status:200,contentType:"text/javascript",body:""}));

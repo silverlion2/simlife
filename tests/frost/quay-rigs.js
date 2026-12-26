@@ -1,0 +1,227 @@
+"use strict";
+// Geometry checks run without creating a WebGL device. The same code paths
+// build the real pier and the district that will carry the character.
+const desktop = require("./pc-fixture");
+async function piers() {
+  await Art.ready();
+  const T = THREE;
+  function check(ok, why) {
+    if (!ok) throw Error(why);
+  }
+  const p = new T.Vector3();
+  function inspect(group, label, clear = false) {
+    let meshes = 0,
+      triangles = 0,
+      objects = 0,
+      signature = 0,
+      props = 0,
+      roof = -Infinity;
+    const resource = new Set();
+    const release = (object) => {
+      if (resource.has(object)) return;
+      resource.add(object);
+      object.addEventListener("dispose", () => resource.delete(object));
+    };
+    group.updateWorldMatrix(true, true);
+    group.traverse((o) => {
+      if (!o.geometry || o.isSprite) return;
+      objects++;
+      const g = o.geometry,
+        a = g.attributes.position;
+      if (o.isMesh) {
+        meshes++;
+        triangles += (g.index ? g.index.count : a.count) / 3;
+      }
+      check(o.matrixWorld.elements.every(Number.isFinite), label + " transform");
+      check(
+        Object.values(g.attributes).every((v) => v.array.every(Number.isFinite)),
+        label + " non-finite vertex",
+      );
+      for (let i = 0; i < a.count; i++) {
+        p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
+        signature += Math.floor(p.x * 491 + p.y * 354.09 + p.z * 313);
+        if (clear && p.y > 0.043) {
+          check(Math.hypot(p.x, p.z) > 0.774, "stage intrudes into the boot circle");
+          props++;
+        }
+        roof = Math.max(roof, p.y);
+      }
+      release(g);
+      if (o.material.isShaderMaterial || o.material.defines?.PIER_METAL != null) release(o.material);
+    });
+    Art.release(group);
+    check(resource.size === 0, label + " stale resources " + resource.size);
+    return { label, meshes, objects, triangles, signature, roof, props };
+  }
+  for (const r of [1.08, 1.248, 2.903, 6.638]) {
+    const dial = Art.dais.pedestal(r);
+    const box = new T.Box3().setFromObject(dial, true);
+    check(Math.abs(box.max.z - r) < 0.0001 && Math.abs(box.min.x + r) < 0.0001, "turntable footprint");
+    check(box.max.y <= 0 && box.max.y > -0.006 * r, "foot contact");
+    const data = inspect(dial, "Reading room");
+    check(data.triangles < 3650 && data.meshes === 2, "dial draw cost " + JSON.stringify(data));
+  }
+  const board = inspect(Art.landing.stage(), "East Pier", true);
+  const second = inspect(Art.landing.stage(), "East Pier", true);
+  check(
+    board.props > 5000 && board.meshes <= 12 && board.triangles < 72000,
+    "stage budget " + JSON.stringify(board),
+  );
+  check(board.signature === second.signature, "planking changes on reload");
+  const body = Art.obelisk.gate();
+  const { rotor, spin } = body.userData;
+  check(rotor.position.equals(body.position) && rotor.rotation.equals(body.rotation), "uncoupled tide gate");
+  const [glass, , snow, needle] = rotor.children;
+  for (const t of [0, 1, 2, 105, 8191.8, 8192.2, 7 * 86400]) {
+    spin(t);
+    check(glass.material.uniforms.phase.value === snow.material.uniforms.phase.value, "unpaired mist");
+    check(
+      glass.material.uniforms.phase.value === t % 8192 && Number.isFinite(needle.rotation.z),
+      "gate phase",
+    );
+  }
+  const frame = inspect(body, "Votive arch");
+  const clock = inspect(rotor, "Turning quadrant");
+  check(
+    frame.roof > 4 && frame.meshes <= 12 && frame.triangles < 33000,
+    "arch budget " + JSON.stringify(frame),
+  );
+  check(clock.meshes <= 11 && clock.triangles < 3500, "rotor budget " + JSON.stringify(clock));
+  return [board, frame, clock];
+}
+async function coast() {
+  await Art.ready();
+  const T = THREE;
+  const point = new T.Vector3();
+  const runs = [];
+  for (let floor = 0; floor < 3; floor++) {
+    const game = new Frost.World(
+      Frost.initial(0),
+      () => {},
+      () => 0.701,
+    );
+    const map = FrostCatacomb.make(floor, Math.imul(21691, floor + 1));
+    game.zone = floor;
+    game.town = false;
+    game.delve = { map };
+    const landscape = Art.canals.scene(game);
+    const scene = new T.Scene();
+    scene.fog = new T.Fog(0x212d50, 34, 55);
+    scene.add(landscape);
+    const view = {
+      game,
+      scene,
+      landscape,
+      w: 1280,
+      h: 800,
+      t: 0,
+      focus: {},
+      frozen: true,
+      lens3: { zoom: 1 },
+      gl: { getPixelRatio: () => 1, shadowMap: {} },
+      camera: new T.OrthographicCamera(),
+    };
+    FrostPursuit.start(view);
+    const { sky } = view.chase;
+    const shore = sky.children.find((o) => o.geometry?.attributes.face);
+    sky.updateWorldMatrix(true, true);
+    const pos = shore.geometry.attributes.position;
+    let min = Infinity,
+      max = 0;
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(shore.matrixWorld);
+      min = Math.min(min, Math.hypot(point.x, point.z));
+      max = Math.max(max, point.length());
+    }
+    const buildings = landscape.children[1];
+    buildings.updateWorldMatrix(true, true);
+    let extent = 0,
+      count = 0;
+    buildings.traverse((node) => {
+      const a = node.geometry?.attributes.position;
+      if (!a || !node.isMesh) return;
+      for (let i = 0; i < a.count; i++) {
+        point.fromBufferAttribute(a, i).applyMatrix4(node.matrixWorld);
+        extent = Math.max(extent, Math.hypot(point.x, point.z));
+        count++;
+      }
+    });
+    if (count < 8000 || !(min > extent + 5)) throw Error("coastal intersection " + [count, min, extent]);
+    let eyes = 0;
+    for (const q of map.rooms) {
+      game.h.x = q.x;
+      game.h.z = q.z;
+      for (let i = 0; i < 13; i++) {
+        FrostChase.orbit(view.chase, 83, 1);
+        FrostPursuit.step(view, 1 / 30);
+        if (sky.position.lengthSq()) throw Error("coast follows the camera");
+        if (view.camera.position.length() + max >= view.camera.far) throw Error("distant islands clipped");
+        eyes++;
+      }
+    }
+    runs.push({ floor, eyes, vertices: count, extent, min, max, far: view.camera.far });
+    FrostPursuit.stop(view);
+    Art.release(scene);
+  }
+  return runs;
+}
+// The sightline and shader may change. The danger radius belongs to
+// the simulation and has to be legible right up to the landing tick.
+function seals() {
+  let samples = 0;
+  for (const r of [0.831, 1.645, 2.842, 4.75, 8.631]) {
+    const p = { r, t: 0.7, max: 0.7 };
+    const root = FrostFX.warning(p);
+    const wave = root.children[0];
+    function outer(node) {
+      const pos = node.geometry.attributes.position;
+      const color = node.geometry.attributes.color;
+      const sectors = new Set();
+      let radius = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i),
+          z = pos.getZ(i);
+        const d = Math.hypot(x, z);
+        if (Math.abs(d - r) <= 1e-5 && color.getW(i) > 0.75)
+          sectors.add(Math.round((Math.atan2(x, z) * 48) / Math.PI));
+        radius = Math.max(d, radius);
+      }
+      if (sectors.size < 95 || Math.abs(radius - r) > 1e-5)
+        throw Error("warning border " + [sectors.size, radius, r]);
+      return radius;
+    }
+    const a = outer(root),
+      b = outer(wave);
+    let prev = -1;
+    for (let i = 0; i <= 120; i++) {
+      p.t = (1 - i / 120) * p.max;
+      root.userData.animate(i / 73);
+      const walking = b * wave.scale.x;
+      if (root.scale.x !== 1 || walking < prev || walking > a + 0.0001) throw Error("unreliable landing cue");
+      prev = walking;
+      samples++;
+    }
+    if (Math.abs(a - prev) > 1e-5) throw Error("late marker");
+    Art.release(root);
+  }
+  return samples;
+}
+if (require.main === module)
+  desktop(
+    "quays",
+    async ({ context, open, check }) => {
+      await context.route("**/play.js", (route) =>
+        route.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
+      );
+      const page = await open();
+      console.table(await page.evaluate(piers));
+      console.table(await page.evaluate(coast));
+      console.log("Measured landing cues", await page.evaluate(seals));
+      check();
+    },
+    { rig: true },
+  ).catch((error) => {
+    console.error(error.stack);
+    process.exitCode = 1;
+  });
+module.exports = { piers, coast, seals };

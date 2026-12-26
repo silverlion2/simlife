@@ -55,9 +55,25 @@ Art.braziers = (({ T }) => {
         float lobes=interpolate(a)*.71+interpolate(b)*.29;
         float plume=.328-.318*y+lobes*(.345+.177*y)-y*.142-d;
         float k=smoothstep(.013,.23,plume)*smoothstep(0.,.116,u)*(1.-smoothstep(.82,1.12,y));
+        #if CRESSET == 1
+          // Turbulence at the tops of the narrow tongues is visible only
+          // on the near pier. Preserve the cheaper field pass for crowds.
+          float curls=interpolate(a*2.633+b*1.362+vec2(-.634,tick*.316));
+          float sheath=interpolate(b*1.681-vec2(tick*.216,tick*1.24));
+          float fold=.123*(curls-.52)+.157*(sheath-.562);
+          float tongue=plume+fold-.034-.093*y;
+          k=smoothstep(.012,.128,tongue)*smoothstep(0.,.19,u)*(1.-smoothstep(.622,1.09,y));
+          k*=.524+.364*sheath;
+          plume+=fold;
+        #endif
         float density=1.-exp(-k*span*9.637/float(STEPS));
         float temp=smoothstep(.083,.514,plume-.243*y+.146*lobes);
         vec3 c=mix(flank,core,temp);
+        #if CRESSET == 1
+          temp=clamp(temp+.053-.143*y,.0,.96);
+          c=mix(vec3(.322,.03,.004),mix(flank,core,temp),smoothstep(-.111,.147,plume-.061*y));
+          c*=1.+.171*curls-.056*sheath;
+        #endif
         energy+=density*(1.-opacity)*c;
         opacity+=density*(1.-opacity);
       }
@@ -66,31 +82,33 @@ Art.braziers = (({ T }) => {
       #include <colorspace_fragment>
     }
   `;
-  const pigments=[
-    [0xc33a0d,0xffe095],
-    [0xff5216,0xffdd83],
-    [0xdb5515,0xffebaf],
+  const pigments = [
+    [0xc33a0d, 0xffe095],
+    [0xff5216, 0xffdd83],
+    [0xdb5515, 0xffebaf],
   ];
-  return function flames(zone,pots,lite,scale=1){
-    const time={value:0};
-    const [rim,spark]=pigments[zone];
-    const mat=new T.ShaderMaterial({
-      uniforms:{
-        now:time,
-        scaleFire:{value:scale},
-        flank:{value:new T.Color(rim).multiplyScalar(1.029)},
-        core:{value:new T.Color(spark).multiplyScalar(1.521)},
+  return function flames(zone, pots, lite, scale = 1, close = false) {
+    const time = { value: 0 };
+    const [rim, spark] = pigments[zone];
+    const mat = new T.ShaderMaterial({
+      uniforms: {
+        now: time,
+        scaleFire: { value: scale },
+        flank: { value: new T.Color(rim).multiplyScalar(1.029) },
+        core: { value: new T.Color(spark).multiplyScalar(1.521) },
       },
-      vertexShader,fragmentShader,
-      defines:{STEPS:lite?7:14},
-      transparent:true,depthWrite:false,
+      vertexShader,
+      fragmentShader,
+      defines: { STEPS: close ? (lite ? 11 : 21) : lite ? 7 : 14, CRESSET: close ? 1 : 0 },
+      transparent: true,
+      depthWrite: false,
     });
-    const volume=new T.BoxGeometry(1.576,2.028,1.576);
-    const fire=new T.InstancedMesh(volume,mat,pots.length);
-    const stamp=new T.Matrix4();
-    pots.forEach(({x,y,z},i)=>fire.setMatrixAt(i,stamp.makeTranslation(x,y+.781*scale,z)));
-    fire.userData.time=time;
-    fire.renderOrder=1;
+    const volume = new T.BoxGeometry(1.576, 2.028, 1.576);
+    const fire = new T.InstancedMesh(volume, mat, pots.length);
+    const stamp = new T.Matrix4();
+    pots.forEach(({ x, y, z }, i) => fire.setMatrixAt(i, stamp.makeTranslation(x, y + 0.781 * scale, z)));
+    fire.userData.time = time;
+    fire.renderOrder = 1;
     return fire;
   };
 })(Art);

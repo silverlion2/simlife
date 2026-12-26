@@ -614,6 +614,9 @@ Art.seraph = (() => {
         upper.add(w.shoulder);
         fans.push(w);
       }
+    // The heavy leaded fans hinge on the back frame. A refit of the
+    // vestments must preserve the sweep and reach of all six spars.
+    parts.wings = fans.map((w) => w.shoulder);
     const [orb, free] = arms;
     const emitter = new T.Group(),
       flame = Art.halo(gem, 0.931, 0.811);

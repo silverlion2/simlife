@@ -38,7 +38,8 @@ const FrostPursuit = (() => {
         copy = src.clone();
         if (src.defines) copy.defines = { ...src.defines };
         if (copy.defines?.CACHED) copy.defines.CACHED = 0;
-        copy.customProgramCacheKey = () => "follow-cut:" + src.customProgramCacheKey();
+        const canals = !!view.game.delve;
+        copy.customProgramCacheKey = () => (canals ? "canal-cut:" : "follow-cut:") + src.customProgramCacheKey();
         copy.onBeforeCompile = (shader, renderer) => {
           src.onBeforeCompile(shader, renderer);
           shader.uniforms.knight = { value: center };
@@ -75,6 +76,17 @@ const FrostPursuit = (() => {
                      }
                   }`,
             );
+          if (canals && src.fog) {
+            shader.fragmentShader = Art.canals.haar + shader.fragmentShader.replace(
+              "#include <fog_fragment>",
+              `
+                #include <fog_fragment>
+                #ifdef USE_FOG
+                  gl_FragColor.rgb = tidalMist(gl_FragColor.rgb,vArchway,vFogDepth);
+                #endif
+              `,
+            );
+          }
         };
         materials.set(src, copy);
       }
@@ -116,7 +128,8 @@ const FrostPursuit = (() => {
     if (g.vigil) return Art.vigilCity.backdrop(g);
     const zone = g.zone,
       sky = Art.fjord(skies[zone], false, zone === 4);
-    if (g.finale || g.delve || g.caravan) return sky;
+    if (g.delve) return Art.canals.sound(sky);
+    if (g.finale || g.caravan) return sky;
     const f = new Form(),
       rnd = Art.random(316 + zone);
     const radius = g.trail ? 34 : 21;
@@ -154,7 +167,7 @@ const FrostPursuit = (() => {
     const g = view.game;
     if (view.chase || g.town || view.stroll || view.build) return;
     const sky = backdrop(g);
-    const cam = new T.PerspectiveCamera(49.5, view.w / view.h, 0.093, 184);
+    const cam = new T.PerspectiveCamera(49.5, view.w / view.h, 0.093, sky.userData.reach || 184);
     const c = (view.chase = {
       ...C.state(),
       ortho: view.camera,
@@ -257,12 +270,11 @@ const FrostPursuit = (() => {
     cam.updateMatrixWorld();
     const fog = view.scene.fog;
     fog.near = g.prism || g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
-    fog.far = g.prism || g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 45 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
-    // The canals extend outside the coastline used by the small arenas.
-    // Keep all three rings of distant peaks behind the walkable district.
+    fog.far = g.delve ? 72 : g.prism || g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 45 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
+    // The canals have a fixed coastline beyond the outermost houses.
     // Only follow the rider on the horizontal plane. The painted strait
     // lies below the live waves, 2.47 m down from a boarding deck.
-    if (g.prism || g.boarding || g.delve || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
+    if (g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
     c.sky.userData.advance(g.prism&&view.feedback===0?0:view.t, g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
     eclipse(g,c.sky);
     c.trim.update(h, cam.position);
@@ -311,6 +323,33 @@ const FrostPursuit = (() => {
     v.set(p.x, 1.02, p.z).applyMatrix4(view.camera.matrixWorldInverse);
     return (view.h * view.camera.projectionMatrix.elements[5]) / (2 * Math.max(2, -v.z));
   }
+  // Clear an eye line for the actual helmet, including the lean after
+  // impact. The recorded joint already includes the size of its wearer.
+  // Use the same CSS pixels as the damage numbers at every screen scale.
+  function visors(view) {
+    const drawn = [];
+    const { w, h, camera } = view;
+    const focal = h * camera.projectionMatrix.elements[5] * 0.5;
+    for (const unit of view.game.enemies) {
+      if (unit.hp <= 0) continue;
+      const actor = view.units.get(unit);
+      const head = actor?.visible && Art.foeTailor.visor(actor);
+      if (!head) continue;
+      const m = head.matrixWorld;
+      v.set(0, 0.074, 0.173).applyMatrix4(m).applyMatrix4(camera.matrixWorldInverse);
+      if (v.z >= -0.35) continue;
+      const a = m.elements;
+      const scale = Math.hypot(a[0], a[1], a[2]);
+      const r = Math.min(h * 0.124, (0.314 * scale * focal) / -v.z);
+      if (r < 4) continue;
+      v.applyMatrix4(camera.projectionMatrix);
+      const x = (1 + v.x) * w * 0.5;
+      const y = (1 - v.y) * h * 0.5;
+      if (x < -r || x > w + r || y < -r || y > h + r) continue;
+      drawn.push({ x, y: y + r, w: r + 6, size: 2 * r, visor: true });
+    }
+    return drawn;
+  }
   function pointers(view) {
     const c = view.chase,
       g = view.game,
@@ -356,5 +395,5 @@ const FrostPursuit = (() => {
       ctx.restore();
     }
   }
-  return { start, stop, step, press, drag, release, pick, visible, unit, zoom, pointers };
+  return { start, stop, step, press, drag, release, pick, visible, unit, visors, zoom, pointers };
 })();

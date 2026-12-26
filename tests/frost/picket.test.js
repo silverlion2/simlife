@@ -39,6 +39,8 @@ const files = [
     "daylight",
     "art",
     "contours",
+    "patina",
+    "obelisk",
     "town",
     "workshop",
     "automata",

@@ -640,7 +640,7 @@ const Frost = (() => {
     /** @type {"victory"|"defeat"|null} */ result;
     summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
     /** @param {ReturnType<typeof initial>} save
-     * @param {(name:string, payload:unknown)=>void} emit */
+     * @param {(name:string, payload:unknown, origin?:Position|null)=>void} emit */
     constructor(save, emit = () => {}, random = Math.random) {
       this.s = save;
       this.rewarded = new WeakSet();
@@ -2228,7 +2228,7 @@ const Frost = (() => {
             false,
             impact.typeFor(source, this.zone),
           );
-        this.emit("hurt", n - blocked);
+        this.emit("hurt", n - blocked, origin);
         if (this.h.hp > 0) heritage.wound(this);
       }
       if (this.practice && this.h.hp === 0) {

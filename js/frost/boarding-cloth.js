@@ -13,10 +13,10 @@
       const rng = Art.random(mate ? 897 : 514);
       const shade = c.createLinearGradient(0, n, n, 0);
       for (const [p, tone] of [
-        [0, mate ? "#652428" : "#131831"],
-        [0.381, mate ? "#b23332" : "#214878"],
-        [0.742, mate ? "#a33925" : "#172d57"],
-        [1, mate ? "#ab4846" : "#284569"],
+        [0, mate ? "#481e23" : "#181926"],
+        [0.381, mate ? "#842c2e" : "#283951"],
+        [0.742, mate ? "#763423" : "#1e2e44"],
+        [1, mate ? "#8c4942" : "#2b3d50"],
       ])
         shade.addColorStop(p, tone);
       c.fillStyle = shade;
@@ -35,9 +35,9 @@
           c.stroke();
         }
       };
-      const gold = "#dbab58",
+      const gold = "#bc9254",
         shadow = "#663e2e",
-        bright = "#ffdc88";
+        bright = "#d8bc7f";
       for (const p of [7, 25, 37]) {
         c.lineWidth = p === 25 ? 7 : 2.7;
         c.strokeStyle = p === 7 ? shadow : p === 37 ? bright : gold;
@@ -295,17 +295,17 @@
         r = v.v;
       const flight = sin(t * 4.3 + r * 2.4 + s * 3.5);
       const extra = (mate ? 0.124 : 0.284) * q.run + 0.214 * q.rush;
-      const w = mate ? 0.311 + 0.045 * r : 0.366 + 0.248 * r;
+      const w = mate ? 0.238 + 0.071 * r : 0.278 + 0.227 * r;
       const slip = fold * r * (mate ? 0.026 : 0.32);
       const px = s * w + (1 - s) * r * (0.032 + slip);
       const drape = (mate ? 0.69 : 1.449) * (1 - 0.147 * s * s);
       const hem = 0.046 * sin(s * 8.134 + d) * r * r;
       const sag = fold * 0.254 * r * r + 0.292 * extra * r;
-      const knot = (mate ? 0.262 : 0.289) - 0.191 * s * s;
+      const knot = (mate ? 0.192 : 0.226) - 0.127 * s * s;
       const rest = v.rest;
       rest.set(
         d * px,
-        0.646 - drape * r + hem + sag + 0.017 * s,
+        0.673 - drape * r + hem + sag + 0.017 * s,
         -knot - (mate ? 0.191 : 0.39) * r - 0.029 * cos(s * PI * 4.7) - r * (extra + slip),
       );
       rest.applyQuaternion(body.quaternion).add(body.position);

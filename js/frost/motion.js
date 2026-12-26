@@ -20,11 +20,14 @@ Art.motion = (() => {
     // Metal snaps back quickly and rebounds once. Cloth, hair, jaw and
     // the end of the weapon travel further than the centre of mass.
     const recoil = peak * (0.63 + 0.89 * Math.sin(age * 6.87)) * force;
-    actor.userData.lightPulse = impact ? peak * peak * Math.min(0.76, 0.381 * impact.hit.force) : 0;
+    const incoming = impact?.hit.defender;
+    actor.userData.lightPulse = impact
+      ? peak * peak * (incoming ? Math.min(0.291, 0.156 * impact.hit.force) : Math.min(0.76, 0.381 * impact.hit.force))
+      : 0;
     const spring = !dead && u.flex;
     if (!impact && !dead && !spring) return rest;
     const h = impact?.hit;
-    actor.userData.flashHue = h?.defender ? [1, 0.156, 0.079] : hues[h?.school || 0];
+    actor.userData.flashHue = h?.defender ? [1, 0.24, 0.094] : hues[h?.school || 0];
     // A hit briefly compresses the struck side, then the whole trunk
     // catches up. Resolve the live spring in the *current* body frame.
     const a = u.angle || 0,

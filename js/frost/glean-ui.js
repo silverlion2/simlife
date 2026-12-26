@@ -61,7 +61,7 @@ const FrostGleanUI = (() => {
         ${btn("glStep:1", "›", "", u.lines.length < 2)}
       </div>
       <div class="showpiece gl-preview">
-        <canvas id="mannequin" aria-label="${tag(item)}"></canvas>
+        <canvas id="mannequin" width="782" height="864" tabindex="0" aria-label="${tag(item)}，拖动或用左右方向键旋转，滚轮缩放"></canvas>
         ${tools}
         <div class="gl-part">${u.before ? "身上" : "试穿"} · ${tag(item)}</div>
       </div>

@@ -566,10 +566,15 @@ Art.trinket = (() => {
       links.hoop(i ? p.dark : p.rim, 0, -0.017 * i, 0, 0.013, 0.0038, 0, (i * pi) / 2, 0, 10);
     const base = hook.bake(),
       pivot = links.bake();
+    const rise = Art.physique.body.belt - 1.11;
+    // Match the leather girdle and the moving tasset pivots. Leave the
+    // pendulum in chest coordinates so the spring still sees gravity.
+    base.scale.set(.708,1,.751);
+    base.position.y = rise;
     upper.add(base, pivot);
-    pivot.position.set(0.121, height, depth);
+    pivot.position.set(.121*base.scale.x, height + rise, depth*base.scale.z);
     pivot.rotation.order = "YXZ";
-    const scale = look.tier === 3 ? 1 : 0.938;
+    const scale = look.tier === 3 ? .797 : .752;
     jewel.scale.setScalar(scale);
     jewel.position.y = -0.032 - (jewel.userData.tip + 0.011) * scale;
     pivot.add(jewel);

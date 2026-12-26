@@ -7,7 +7,9 @@ Art.neighbor = (() => {
   const gold = alloy(0xbd9152),
     bronze = chased(0x8e592e),
     pearl = alloy(0xd0b379),
-    steel = chased(0x465465),
+    // Broad working surfaces are blackened steel. Keep the leaf inlay
+    // on the rolled edges, where the engraved strip has a real scale.
+    steel = alloy(0x35414c),
     leather = Art.hide(0x321e19),
     saddle = Art.hide(0x603522),
     black = 0x201820,
@@ -197,7 +199,7 @@ Art.neighbor = (() => {
   }
   function warhelm(f, i, portrait) {
     const guard = i === 0;
-    const iron = guard ? chased(0x414851) : chased(0x53453b);
+    const iron = alloy(guard ? 0x3c444a : 0x53453b);
     const rim = guard ? alloy(0xa38d6d) : alloy(0xb48649);
     const peak = guard ? 0.27 : 0.252;
     const rings = [
@@ -745,8 +747,8 @@ Art.neighbor = (() => {
   function watchcoat(f, i, portrait) {
     const guard = i === 0;
     const rim = alloy(guard ? 0x9a8262 : 0xaa814c);
-    const under = chased(guard ? 0x313b43 : 0x3a3335);
-    const plateColor = guard ? steel : chased(0x56483f);
+    const under = alloy(guard ? 0x252d34 : 0x342c29);
+    const plateColor = guard ? steel : alloy(0x54463e);
     const n = portrait ? 26 : 14;
     const chest = plate(
       f,
@@ -887,8 +889,8 @@ Art.neighbor = (() => {
   }
   function spaulders(f, i, d, portrait) {
     const rim = alloy(i === 0 ? 0xa78f6a : 0xb18656);
-    const backing = chased(0x33363c),
-      face = i === 0 ? steel : chased(0x50443e);
+    const backing = alloy(0x252d34),
+      face = i === 0 ? steel : alloy(0x50443e);
     const n = portrait ? 20 : 12;
     for (let k = 0; k < 3; k++) {
       const y = -0.159 + 0.058 * k,
@@ -1333,7 +1335,9 @@ Art.neighbor = (() => {
     }
     if (i === 1) {
       // Linen straps run from the back seam to the bib.
-      for (const d of both) f.beam(paper, [0.148 * d, 1.36, 0.063], [0.118 * d, 1.19, 0.193], 0.041, 0.023);
+      // The close apron carries fitted leather loops and buttonholes.
+      if (!portrait) for (const d of both)
+        f.beam(paper, [0.148 * d, 1.36, 0.063], [0.114 * d, 1.21, 0.184], 0.038, 0.02);
       apron(f, portrait);
     } else if (!armor) {
       f.turn(
@@ -1621,6 +1625,44 @@ Art.neighbor = (() => {
     const boot = mount(thigh, cut(shin, 0.769, 1.125, 0.951), 0, -0.438, 0);
     return { thigh, boot };
   }
+  // Travellers on the north road kneel beside a wreck before boarding.
+  // Fold their tabard over the leading thigh and bunch the hem instead
+  // of pushing a rigid shin or the pavement through the cloth.
+  function kneelingSkirt(g, body, legs) {
+    const tails = [];
+    for (const { p, n, joint } of g.userData.hitSurface.parts) {
+      if (joint !== body) continue;
+      const rows = [];
+      for (let j = 0; j < p.length; j += 3) {
+        const x = p[j],
+          y = p[j + 1],
+          z = p[j + 2];
+        if (y > 1.013 || z < -0.33) continue;
+        const panel = Math.max(0, Math.min(1, 0.57 + x * 3.4 + z * 3.4));
+        const front = panel * Math.max(0, Math.min(1, 0.61 + z * 3.71));
+        const fall = Math.max(0, Math.min(1, (1.013 - y) / 0.221));
+        rows.push(j, y - 0.89, z, n[j + 1], n[j + 2], front * fall, Math.max(0, 0.45 - y));
+      }
+      if (rows.length) tails.push({ p, n, rows: new Float32Array(rows) });
+    }
+    return (amount) => {
+      const pitch = amount > 0 ? -legs[1].thigh.rotation.x + body.rotation.x * amount : 0;
+      for (const { p, n, rows: r } of tails) {
+        for (let k = 0; k < r.length; k += 7) {
+          const j = r[k],
+            y = r[k + 1] + 0.83 * amount * r[k + 6],
+            z = r[k + 2];
+          const a = r[k + 5] * pitch,
+            c = Math.cos(a),
+            s = Math.sin(a);
+          p[j + 1] = 0.89 + c * y + s * z;
+          p[j + 2] = c * z - s * y;
+          n[j + 1] = c * r[k + 3] + s * r[k + 4];
+          n[j + 2] = c * r[k + 4] - s * r[k + 3];
+        }
+      }
+    };
+  }
   function neighbor(i, style = styles[i], portrait = false, walking = false) {
     const g = new T.Group(),
       hips = new T.Group();
@@ -1652,6 +1694,7 @@ Art.neighbor = (() => {
     g.scale.set(size * Math.max(0.96, Math.min(1.026, style[8])), size, size);
     const skin = Art.articulate(g, false);
     const cloth = feet && Art.streetcraft.drape(g, body, feet.legs);
+    let fold = null;
     g.userData.coat = body;
     g.userData.neighbor = i;
     const waist = new T.Vector3(0, hip, 0);
@@ -1673,6 +1716,7 @@ Art.neighbor = (() => {
       chin.position.y = -volume * (portrait ? 0.0069 : 0.009);
       const step = Math.sin(phase) * strength * stepReach[i];
       hips.position.y = (Math.abs(step) * 0.028 - 0.027) * strength + 0.013;
+      if (kneel && !feet) hips.position.y -= 0.389 * kneel;
       body.rotation.y = -step * 0.122 + Math.sin(time * 0.81 + i) * 0.047;
       body.rotation.z = Math.cos(phase) * 0.037 * strength;
       body.rotation.x = 0.017 * Math.sin(time * 2.74 + i) + 0.047 * strength + (i === 4 ? 0.049 : 0);
@@ -1685,7 +1729,7 @@ Art.neighbor = (() => {
           { arm, hand } = arms[j],
           { thigh, boot } = legs[j] || {},
           carry = !j && i === 0;
-        const wave = j === (i === 5 && walking ? 0 : 1) ? greet : 0;
+        const wave = j === (i === 5 && (walking || kneel) ? 0 : 1) ? greet : 0;
         const bend = Math.max(0, Math.cos(phase) * d) * strength;
         if (!feet) {
           thigh.rotation.x = -step * 0.437 * d - 0.262 * bend;
@@ -1721,11 +1765,22 @@ Art.neighbor = (() => {
         if (kneel && !feet) {
           // One knee on the ground, other boot staying under the raised knee.
           // Keep the leg bend in step with the lowering of the hips.
-          const kneeAngle = Math.acos(Math.max(0, 1 - kneel * 0.731));
-          thigh.rotation.x -= j ? kneeAngle : 0;
-          boot.rotation.x += j ? kneeAngle : Math.acos(1 - kneel * 0.981);
-          arm.rotation.x -= kneel * (j ? 0.633 : 0.39);
-          hand.rotation.x -= kneel * (j ? 0.336 : 1.13);
+          const pitch = j ? 0 : Math.acos(1 - 1.241 * kneel);
+          const c = Math.cos(pitch),
+            s = Math.sin(pitch);
+          // The leather toe of the rolled boot becomes the support
+          // before the heel of the other shoe settles.
+          const reach = Math.max(
+            (0.39 + 0.0205) * 1.125 * c + (0.052 + 0.13) * 0.951 * s,
+            0.338 * 1.125 * c + (0.055 + 0.134) * 0.951 * s,
+          );
+          const thighAngle = Math.acos(
+            Math.min(1, Math.max(0, (hips.position.y + thigh.position.y - reach) / -boot.position.y)),
+          );
+          thigh.rotation.x = -thighAngle;
+          boot.rotation.x = pitch + thighAngle;
+          arm.rotation.x -= kneel * (i === 5 && j ? 0.11 : wave ? 0.633 : 0.39);
+          hand.rotation.x -= kneel * (i === 5 && j ? 0.079 : wave ? 0.336 : 1.13);
         }
         if (rests) {
           arm.rotation.x -= 0.318 * rests;
@@ -1747,7 +1802,7 @@ Art.neighbor = (() => {
         gesture.hand.rotation.z -= emphasis * 0.169;
       } else head.rotation.z = 0;
       if (kneel) {
-        hips.position.y -= 0.286 * kneel;
+        if (!feet && !fold) fold = kneelingSkirt(g, body, legs);
         body.rotation.x += 0.124 * kneel;
         head.rotation.x += 0.164 * kneel;
       }
@@ -1759,6 +1814,10 @@ Art.neighbor = (() => {
       // through a greeting, a glance over one shoulder or a kneel.
       body.position.copy(waist).applyQuaternion(body.quaternion).multiplyScalar(-1).add(waist);
       cloth?.();
+      if (fold) {
+        fold(kneel);
+        if (!kneel) fold = null;
+      }
       skin();
     };
     g.userData.stride(0, 0, 0);

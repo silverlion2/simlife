@@ -6,6 +6,7 @@ Art.workshop = (() => {
   const { T, Form, lit, alloy, tile, pi, tau } = Art;
   const {
     slate,
+    harvest,
     barrel,
     crate,
     lantern,
@@ -411,37 +412,64 @@ Art.workshop = (() => {
     f.box(pine, x, h * 0.45, z, w * 0.918, 0.057, 0.625);
     f.box(char, x, h + 0.101, z + 0.401, w, 0.109, 0.079);
   }
+  // A split tail, belly, spine and gill distinguish fish from the
+  // orchard fruit. These are the wares of the current season only.
+  function catchOfDay(f, x, y, z, index) {
+    const a = 0.538 + 0.041 * Math.sin(index * 19.1);
+    const cos = Math.cos(a),
+      sin = Math.sin(a);
+    const point = (u, v, w) => [x + cos * u + sin * w, y + v, z - sin * u + cos * w];
+    const edge = [
+      [-0.136, 0.004],
+      [-0.076, 0.064],
+      [0.034, 0.057],
+      [0.102, 0.016],
+    ];
+    for (const d of both) {
+      for (let k = 0; k < 3; k++) {
+        const [p, r] = edge[k],
+          [q, s] = edge[k + 1];
+        f.face(d < 0 ? 0x577277 : 0x99a394, [
+          point(0, r * 0.884, p),
+          point(0, s * 0.884, q),
+          point(s * d, 0.006, q),
+          point(r * d, 0.006, p),
+        ]);
+        f.face(0xc6bf9c, [
+          point(r * d, 0.006, p),
+          point(s * d, 0.006, q),
+          point(0, -s * 0.829, q),
+          point(0, -r * 0.829, p),
+        ]);
+        if (k === 1)
+          f.face(0x7c3e2e, [
+            point(0.013 * d, 0.059, p - 0.008),
+            point(0.059 * d, 0.019, p + 0.007),
+            point(0.047 * d, 0.037, p - 0.001),
+          ]);
+      }
+      f.face(0x3b535a, [point(0.011 * d, 0.021, 0.084), point(0.059 * d, 0, 0.171), point(0, 0.008, 0.136)]);
+    }
+    const eye = point(0.017, 0.043, -0.091);
+    f.rock(0x172429, ...eye, 0.022, 0.018, 0.021);
+  }
   function goods(f, x, z, y, kind, w = 0.852) {
-    const colors = [0xbd3825, 0xecba4f, 0x8bab3e, 0x6d3150];
     f.box(oak, x, y, z, w, 0.101, 0.681);
     for (const d of both) {
       f.box(pine, x, y + 0.09, z + d * 0.33, w, 0.117, 0.046);
       f.box(pine, x + d * 0.486 * w, y + 0.09, z, 0.034, 0.13, 0.671);
+      for (const a of both) f.box(iron, x + a * 0.413 * w, y + 0.092, z + d * 0.33, 0.048, 0.134, 0.051);
     }
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 4; i++) {
-        const u = x + (i - 1.5) * w * 0.214,
-          v = z + (j - 1) * 0.196;
-        if (kind === 4)
-          f.rock(
-            i % 2 ? 0xd58746 : 0xf0ac59,
-            u,
-            y + 0.152 + 0.047 * (i % 2),
-            v,
-            0.244,
-            0.149,
-            0.162,
-            0,
-            0.18,
-            0.167,
-          );
-        else if (kind === 5) {
-          f.rock(i % 2 ? 0x86a5bd : 0xc6cfe1, u, y + 0.163, v, 0.161, 0.148, 0.309, 0, 0.56);
-          f.tip(0x436485, u + 0.077, y + 0.167, v + 0.14, 0.142, 0.068, 0.071, 1.57, 0.399);
-        } else {
-          f.rock(colors[kind], u, y + 0.118, v, 0.2, 0.21, 0.197);
-          if ((i === 2 && j === 1) || (i === 1 && j === 0))
-            f.rock(colors[kind], u + 0.037, y + 0.249, v + 0.044, 0.217, 0.17, 0.211);
+        const seed = i * 3 + j + 4;
+        const u = x + (i - 1.5) * w * 0.214 + 0.014 * Math.cos(seed * 3.893),
+          v = z + (j - 1) * 0.196 + 0.017 * Math.sin(seed * 1.858);
+        if (kind === 5) catchOfDay(f, u, y + 0.118 + 0.017 * (i % 2), v, seed);
+        else {
+          harvest(f, u, y + 0.138, v, kind, seed, kind === 4 ? 0.099 : 0.103);
+          if (kind !== 4 && ((i === 2 && j === 1) || (i === 1 && !j)))
+            harvest(f, u + 0.041, y + 0.263, v + 0.061, kind, seed + 41, 0.093);
         }
       }
   }
@@ -453,7 +481,7 @@ Art.workshop = (() => {
       z + d * k * Math.cos((j * tau) / n),
     ];
     for (let j = 0; j < n; j++) {
-      const m = j % 2 ? linen : c;
+      const m = Art.townKit.canvas(j % 4 === 2 ? linen : c);
       for (const r of [0.607, 0.909]) f.beam(j % 2 ? bronze : trim, ring(j, r), ring(j + 1, r), 0.023);
       for (const [u, v] of [
         [0.016, 0.333],
@@ -464,7 +492,14 @@ Art.workshop = (() => {
         f.face(
           panes ? f.paneTint : m,
           [ring(j, u), ring(j, v), ring(j + 1, v), ring(j + 1, u)],
-          undefined,
+          panes
+            ? undefined
+            : [
+                [0, 1 - u],
+                [0, 1 - v],
+                [1, 1 - v],
+                [1, 1 - u],
+              ],
           panes ? [0.523, 0.217, 0.245, 0.476] : undefined,
         );
       }

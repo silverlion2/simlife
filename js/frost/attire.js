@@ -14,7 +14,7 @@ Art.attire = (() => {
   // and bright court gold. The lighthouse and each custom channel take
   // priority over the clothier's stock colours.
   const mantles = [
-    [0x8e1f2d, 0xb58e54],
+    [0x541f24, 0x967c57],
     [0x7f2941, 0xb7cddd],
     [0x731c48, 0xe3b96d],
     [0xb41628, 0xffce82],
@@ -58,8 +58,8 @@ Art.attire = (() => {
         root.crest || polish || dye || drape || rim || jewel
       );
       const mantle = i === 8 && !root.crest ? mantles[tier] : null;
-      const cloth = drape ? palette[drape][4] : mantle?.[0] ?? (field ? 0x8e1f2d : root.cloth);
-      const trim = root.crest || tier === 3 ? 0xffce82 : field ? 0xb58e54 : 0xe0af5c;
+      const cloth = drape ? palette[drape][4] : mantle?.[0] ?? (field ? 0x512129 : root.cloth);
+      const trim = root.crest || tier === 3 ? 0xffce82 : field ? 0x977c55 : 0xe0af5c;
       const border = rim ? palette[rim][2] : mantle?.[1] ?? trim;
       const gem =
         socket !== undefined
@@ -68,14 +68,14 @@ Art.attire = (() => {
             ? palette[jewel][3]
             : root.crest
               ? root.gem
-              : [0x9cecff, 0x6bdbff, 0xc395ff, 0xffbe54][tier];
+              : [0x9ab0a7, 0x6bdbff, 0xc395ff, 0xffbe54][tier];
       const source = dye
         ? Art.chased(shade)
         : root.crest
           ? root.steel
           : tier
             ? Art.chased([0, 0x42698e, 0x443962, 0x31374f][tier])
-            : Art.chased(field ? 0x637487 : 0x677d91);
+            : Art.chased(field ? 0x454745 : 0x56595d);
       const address = (i + 1) * 8 + polish;
       const tag = (paint) => ({ ...paint, polish: address });
       const steel = tag(source);
@@ -101,9 +101,14 @@ Art.attire = (() => {
         polish,
         gem,
         steel,
+        // Use the same slot stamp on rawhide, turned metal and the rings
+        // they cover. A spark on a buckle must not name the neighbouring kit.
+        hide: tag(Art.hide(drape ? cloth : [0x533327, 0x372a24, 0x432630, 0x281e1c][tier])),
+        welt: tag(Art.hide(drape ? border : [0x967359, 0x79644f, 0x885e46, 0x725633][tier])),
+        mail: tag(Art.links(field ? 0x4c5055 : source.tint)),
         field,
         pearl,
-        inlay: field ? Art.lacquer(0x5699ac) : lit(gem),
+        inlay: field ? Art.lacquer(0x596659) : lit(gem),
         sigil: gemDye ? palette[gemDye][3] : root.sigil,
         edge: tag(alloy(border)),
         panel: tag(Art.lacquer(cloth)),
@@ -155,6 +160,208 @@ Art.attire = (() => {
       const a = [x + d * w * 0.79, y, z - face * depth * 0.73];
       const b = [x + d * w * 0.366, y, z - face * depth * 0.044];
       leaf(f, edge, bright, a, b, w * 0.128);
+    }
+  }
+  // A shallow, burred rivet with a faceted return. The undercut seats
+  // inside the leather. Reuse its vertices on the hundreds of small pins.
+  function stud(f, paint, x, y, z, r, yaw = 0) {
+    const mesh = f.start(paint), base = mesh.p.length / 3;
+    const normal = new T.Vector3(), point = normal.clone();
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let j = 0; j < 2; j++) {
+      const h = r * (j ? 0.416 : -0.579), radius = r * (j ? 0.808 : 1);
+      for (let i = 0; i < 6; i++) {
+        const a = (i + 0.5) * tau / 6, u = Math.cos(a), v = Math.sin(a);
+        const n = j ? 1.055 : 0.21;
+        point.set(x + c * u * radius + s * h, y + v * radius, z - s * u * radius + c * h);
+        normal.set(c * u + s * n, v, -s * u + c * n).normalize();
+        f.vertex(mesh, point, normal, 0, 0, j ? 1.064 + 0.269 * v : 0.388);
+      }
+    }
+    point.set(x + 0.696 * r * s, y, z + 0.696 * r * c);
+    f.vertex(mesh, point, normal.set(s, 0, c), 0, 0, 1.251);
+    for (let i = 0; i < 6; i++) {
+      const a = base + i, b = base + (i + 1) % 6;
+      mesh.idx.push(a, b, b + 6, b + 6, a + 6, a, a + 6, b + 6, base + 12);
+    }
+  }
+  // The ranger's ring shirt gathers into the belt and hangs below it.
+  // Its folds live in the mesh, so the chain texture and contact marks
+  // follow them from the workbench into the field.
+  function hauberk(f, p) {
+    const cuts = [
+      [0.753, 0.349, 0.263, 0.085, 0.552],
+      [0.781, 0.354, 0.259, 0.086, 1.133],
+      [0.934, 0.329, 0.244, 0.053, 0.878],
+      [1.036, 0.318, 0.238, 0.039, 0.552],
+      [1.098, 0.288, 0.233, 0.019, 0.549],
+      [1.181, 0.301, 0.241, 0.034, 0.738],
+      [1.221, 0.309, 0.246, 0.037, 1.143],
+      [1.249, 0.296, 0.24, 0.017, 0.677],
+      [1.289, 0.304, 0.244, 0.026, 1.029],
+      [1.342, 0.306, 0.248, 0.024, 0.882],
+      [1.446, 0.307, 0.251, 0.022, 0.974],
+      [1.613, 0.359, 0.269, 0.019, 1.082],
+      [1.69, 0.353, 0.259, 0.021, 0.864],
+      [1.764, 0.279, 0.206, 0.019, 0.663],
+      [1.796, 0.151, 0.123, 0.014, 0.567],
+    ];
+    const rows = cuts.map(([y, width, depth, drape], j) => Array.from({ length: 32 }, (_, i) => {
+      const a = tau * i / 32, h = Math.cos(a);
+      const fold = Math.sin(a * 9 + y * 3.1) + 0.431 * Math.sin(13 * a - y * 2);
+      const wave = 1 + drape * (fold + 0.221 * Math.cos(3 * a + y));
+      const drop = j < 2 ? 0.018 * h * h + 0.004 * fold : 0.0047 * Math.sin(a * 5 + j);
+      return new T.Vector3(Math.sin(a) * width * wave, y - drop, h * depth * wave);
+    }));
+    surface(f, p.mail, rows, cuts.map(c => c[4]));
+    // Bind the cut edges in hide. A short row of real free links hangs
+    // in the gaps between each tasset and the front skirts.
+    for (const d of both) {
+      const knots = [];
+      for (let i = 1; i <= 9; i++) {
+        const k = rows[0][(32 + d * i) % 32];
+        knots.push([k.x, k.y + 0.006, k.z, 0.009]);
+        if (i <= 2 || i > 7) continue;
+        f.hoop(i % 2 ? p.steel : p.edge, k.x, k.y - 0.007, k.z, 0.0145, 0.0034,
+          i % 2 ? 0.39 : -0.434, d * i * 0.201, 0, 7);
+      }
+      f.sweep(p.hide, knots, 5);
+    }
+  }
+  // Hip defences wrap the flank. One wet-formed tasset on the ranger,
+  // three overlapping lames on the lion harness and two on a field coat.
+  function fauld(f, p, d) {
+    const hide = p.skin === 2, count = hide ? 1 : p.skin === 1 ? 3 : 2;
+    const at = (u, t, relief) => {
+      const a = 1.41 * u;
+      const flare = 0.111 + t * 0.085 + relief;
+      return [
+        d * (0.21 + Math.cos(a) * flare),
+        1.104 - t * (0.282 + 0.043 * Math.cos(a)) + 0.015 * u,
+        0.014 + Math.sin(a) * (0.197 + 0.047 * t + relief),
+      ];
+    };
+    for (let j = 0; j < count; j++) {
+      const a = j / count, b = (j + 1) / count;
+      const levels = [[a, -0.016], [a + 0.113 / count, 0.003], [b - 0.068, 0.006], [b - 0.036, 0.013], [b, 0.006]];
+      const tone = [0.275, 0.791, 1.111, 1.196, 0.462];
+      let left = levels.map(([t, h]) => at(-1, t, h));
+      for (let i = 1; i <= 10; i++) {
+        const u = i * 0.2 - 1;
+        const right = levels.map(([t, h]) => at(u, t, h));
+        for (let k = 1; k < levels.length; k++) {
+          const shade = k > 2 ? hide ? p.welt : p.edge : hide ? p.hide : p.steel;
+          const points = [left[k - 1], left[k], right[k], right[k - 1]];
+          const ao = [tone[k - 1], tone[k], tone[k], tone[k - 1]];
+          if (d > 0) { points.reverse(); ao.reverse(); }
+          f.face(shade, points, undefined, ao);
+        }
+        if (i === 2 || i === 5 || i === 8) {
+          const pin = at(u, b - 0.124 / count, 0.009);
+          stud(f, p.edge, ...pin, 0.011, d * (pi / 2 - 1.41 * u));
+        }
+        left = right;
+      }
+    }
+  }
+  function cuirass(f, p) {
+    for (const d of both) fauld(f, p, d);
+    if (p.skin === 2) {
+      hauberk(f, p);
+      return;
+    }
+    const heavy = p.skin === 1;
+    const n = 24;
+    f.turn(p.mail, 0, 0, 0, [
+      [0.768, 0.35], [0.811, 0.355], [1.06, 0.294], [1.41, 0.243],
+      [1.612, 0.255], [1.696, 0.205], [1.789, 0.108],
+    ], 0.741, n);
+    // The armholes turn inward beneath the pauldrons. Crease the front
+    // slightly at the sternum and leave space under each arm for a strap.
+    const shell = [
+      [1.281, 0.268, 0.224, 0.002, 0.429],
+      [1.433, 0.306, 0.242, 0.003, 0.716],
+      [1.5, 0.309, 0.244, 0.003, 0.874],
+      [1.578, 0.322, 0.261, 0.053, 1.093],
+      [1.653, 0.341, 0.263, 0.109, 1.118],
+      [1.705, 0.326, 0.242, 0.133, 0.752],
+      [1.728, 0.319, 0.231, 0.143, 1.237],
+      [1.728, 0.306, 0.218, 0.144, 0.349],
+      [1.696, 0.257, 0.186, 0.141, 0.268],
+    ];
+    const circumference = (fn) => Array.from({ length: n }, (_, i) => fn(i * tau / n));
+    const rows = shell.map(([height, width, depth, drop]) => circumference((a) => {
+      const x = Math.sin(a), z = Math.cos(a);
+      const tuck = Math.pow(x, 6) * drop;
+      const ridge = (heavy ? 0.026 : 0.016) * Math.max(0, z) ** 44;
+      const swell = 0.016 * x * x * z;
+      return new T.Vector3(x * (width - tuck * 0.235), height - tuck, depth * z + ridge + swell);
+    }));
+    surface(f, p.steel, rows, shell.map(c => c[4]));
+    for (const d of both) {
+      const edge = [];
+      for (let i = 1; i <= 11; i++) {
+        const k = (n + d * i) % n, v = rows[6][k];
+        edge.push([v.x, v.y, v.z, 0.0092]);
+        if (i === 4 || i === 8) {
+          const y = rows[3][k];
+          stud(f, p.edge, y.x, y.y, y.z, 0.013, d * i * tau / n);
+        }
+      }
+      f.sweep(p.edge, edge, 6);
+      if (!heavy) {
+        wings(f, p, d);
+        f.sweep(p.edge, [
+          [d * 0.289, 1.646, 0.131, 0.009],
+          [d * 0.222, 1.569, 0.197, 0.012],
+          [d * 0.126, 1.501, 0.234, 0.009],
+          [0, 1.461, 0.261, 0.006],
+        ], 5);
+      }
+      // The steel front hooks to the back along two leather catches.
+      const ring = (i, k) => rows[i][n / 2 + d * k];
+      const path = [ring(5, 0), ring(4, 1), ring(3, 2), ring(2, 3), ring(1, 4)];
+      f.sweep(p.edge, path.map(v => [v.x, v.y, v.z - 0.001, 0.006]), 5);
+      for (const j of [2, 4]) {
+        const point = (k, h, rise) => {
+          const v = ring(j, 6 + k);
+          return [v.x - d * rise, v.y + h, v.z];
+        };
+        for (const k of [-1, 0]) {
+          f.face(p.hide, [point(k, -0.018, 0.006), point(k, 0.018, 0.006),
+            point(k + 1, 0.018, 0.006), point(k + 1, -0.018, 0.006)]);
+          stud(f, p.edge, ...point(k === -1 ? -1 : 1, 0, 0.006), 0.01, -d * pi * 0.5);
+        }
+        f.beam(p.edge, point(0, -0.022, 0.006), point(0, 0.022, 0.006), 0.012);
+      }
+    }
+    if (!heavy) {
+      collet(f, p, 0, 1.572, 0.313, 0.083, 0.129, 0.137);
+      if (!p.field) f.glow(0, 1.58, 0.332, p.gem, 0.214, 0.39);
+    }
+    // Each abdominal lame rolls over the one below. The returns, trim
+    // and rivets use the same points, including the dip at the front.
+    for (let j = 0; j < 3; j++) {
+      const y = 1.173 + 0.091 * j;
+      const w = 0.268 + 0.021 * j + (heavy ? 0.017 : 0);
+      const h = 0.222 + 0.017 * j + (heavy ? 0.019 : 0);
+      const at = (a, up, lip) => {
+        const x = Math.sin(a), z = Math.cos(a);
+        const rise = (0.029 + j * 0.004) * Math.abs(x) + 0.014 * (1 - z);
+        return new T.Vector3(x * (w + lip), y + rise + up, z * (h + lip) + 0.011);
+      };
+      const folds = [[0, -0.023], [0, 0.005], [0.009, 0.011], [0.023, 0.009], [0.079, -0.004], [0.129, -0.014]];
+      const band = folds.map(([up, lip]) => circumference(a => at(a, up, lip)));
+      surface(f, j === 1 && heavy ? p.panel : p.steel, band, [0.388, 1.155, 1.283, 0.939, 0.926, 0.418]);
+      const edge = band[2].map(v => [v.x, v.y, v.z, heavy ? 0.0076 : 0.0048]);
+      f.sweep(p.edge, [...edge, edge[0]], 4);
+      for (const d of both) {
+        for (const i of [1, 4, 8]) {
+          const a = i * d * tau / n;
+          const pin = at(a, 0.041, 0.006);
+          stud(f, p.edge, pin.x, pin.y, pin.z, i === 1 ? 0.008 : 0.011, a);
+        }
+      }
     }
   }
   // The feathered wings on a cuirass have a dark return and a raised
@@ -1738,101 +1945,155 @@ Art.attire = (() => {
       joints[4].position.z = 0.024 * spine;
     };
   }
+  // The lion is repoussé, backed by dark steel. Carry the silhouette
+  // with broad ribs. The eyes, nose and undercuts only resolve up close.
+  function lion(f, p) {
+    const { steel, edge } = p;
+    for (const d of both) {
+      const point = (x, y, z) => [d * x, 1.541 + y, z];
+      const cover = (paint, vertices, tone) => {
+        if (d < 0) { vertices.reverse(); tone.reverse(); }
+        f.face(paint, vertices, undefined, tone);
+      };
+      const crown = point(0, 0.113, 0.345), brow = point(0, 0.042, 0.381);
+      const bridge = point(0, -0.022, 0.404), nose = point(0, -0.052, 0.427);
+      const temple = point(0.098, 0.095, 0.332), ear = point(0.133, 0.132, 0.314);
+      const cheek = point(0.123, 0.021, 0.342), cheekbone = point(0.087, -0.027, 0.373);
+      const snout = point(0.051, -0.051, 0.403), whisker = point(0.071, -0.086, 0.39);
+      const jaw = point(0.105, -0.103, 0.328), chin = point(0, -0.141, 0.345);
+      const inner = point(0.031, 0.006, 0.398), outer = point(0.092, 0.044, 0.37);
+      const arch = point(0.051, 0.054, 0.405), crownSide = point(0.057, 0.09, 0.352);
+      // Raised flutes reinforce the outer face where it meets the collar.
+      for (let i = 0; i < 5; i++) {
+        const x = 0.325 - i * 0.012 - i * i * 0.0069;
+        const h = 0.141 - i * 0.078;
+        const start = point(0.067, 0.073 - i * 0.038, 0.311);
+        const peak = point(x * 0.59, h * 0.787, 0.304 - Math.abs(i - 2) * 0.002);
+        const tip = point(x, h, 0.168 + 0.027 * i);
+        const upper = point(x * 0.64, h + 0.044, 0.199);
+        const lower = point(x * 0.661, h - 0.048, 0.196);
+        cover(i % 2 ? edge : steel, [start, peak, tip, upper], [0.328, 1.18, 0.827, 0.544]);
+        cover(i % 2 ? steel : edge, [start, lower, tip, peak], [0.452, 0.391, 0.644, 1.159]);
+        f.sweep(edge, [[...start, 0.005], [...peak, 0.008], [...tip, 0.005]], 5);
+      }
+      for (let j = 0; j < 5; j++) {
+        const root = point(0.061, 0.073 - j * 0.036, 0.312);
+        const tip = point(0.178 - 0.008 * j, 0.114 - j * 0.068, 0.256 + 0.015 * j);
+        leaf(f, edge, steel, root, tip, 0.036);
+      }
+      cover(edge, [crown, brow, arch, crownSide], [0.894, 1.054, 1.173, 0.697]);
+      cover(edge, [crownSide, arch, outer, temple], [1.063, 1.211, 1.311, 0.463]);
+      cover(edge, [temple, outer, cheek, ear], [0.711, 1.173, 0.669, 1.127]);
+      cover(edge, [brow, inner, outer, arch], [1.113, 0.512, 0.567, 1.328]);
+      cover(black, [inner, cheekbone, cheek, outer], [0.811, 0.887, 0.276, 0.679]);
+      cover(edge, [inner, snout, cheekbone], [0.719, 0.977, 1.141]);
+      cover(edge, [cheek, cheekbone, jaw], [1.117, 1.337, 0.539]);
+      cover(edge, [cheekbone, whisker, jaw], [0.752, 0.794, 0.572]);
+      cover(edge, [brow, bridge, nose, inner], [1.107, 1.251, 0.966, 0.622]);
+      cover(edge, [inner, nose, snout], [0.621, 1.113, 1.238]);
+      const muzzle = point(0, -0.096, 0.403);
+      cover(edge, [nose, muzzle, whisker, snout], [0.731, 0.729, 0.721, 1.363]);
+      cover(steel, [muzzle, chin, jaw, whisker], [0.753, 1.14, 0.572, 0.317]);
+      const eye = point(0.06, 0.016, 0.397);
+      f.rock(edge, ...eye, 0.069, 0.027, 0.036, 0, 0, 0.482 * d);
+      f.rock(p.inlay, ...point(0.059, 0.017, 0.408), 0.051, 0.016, 0.022, 0, 0, 0.482 * d);
+      f.tip(bright, ...point(0.044, -0.109, 0.391), 0.022, 0.061, 0.021, 0, 0, pi);
+      for (let i = 0; i < 3; i++) stud(f, steel, ...point(0.019 + i * 0.011, -0.083 + i * 0.004, 0.406), 0.0036);
+    }
+    f.rock(black, 0, 1.481, 0.416, 0.071, 0.052, 0.043);
+    leaf(f, p.edge, p.steel, [0, 1.574, 0.379], [0, 1.682, 0.298], 0.027, p.edge);
+  }
+  // Two separate harness straps follow the cage of the ribs. Sections
+  // are cut across the hide, with a rolled edge, thread and a keeper.
+  function crossbelt(f, p, d) {
+    const top = d > 0 ? 0.023 : 0;
+    const path = [
+      [0.313, 1.751, 0.166, 0.036],
+      [0.269, 1.695, 0.193, 0.046],
+      [0.207, 1.627, 0.237, 0.045],
+      [0.148, 1.558, 0.254, 0.044],
+      [0.074, 1.479, 0.259, 0.044],
+      [0, 1.407, 0.266 + top, 0.045],
+      [-0.071, 1.341, 0.256, 0.043],
+      [-0.142, 1.271, 0.228, 0.043],
+      [-0.221, 1.203, 0.184, 0.043],
+      [-0.274, 1.157, 0.126, 0.042],
+      [-0.302, 1.139, 0.066, 0.036],
+    ];
+    const points = path.map(([x, y, z]) => new T.Vector3(x * d, y, z));
+    const bands = points.map((pt, i) => {
+      const dir = points[Math.min(path.length - 1, i + 1)].clone().sub(points[Math.max(0, i - 1)]);
+      const along = new T.Vector3(pt.x * 0.6, 0, pt.z).cross(dir).normalize();
+      const normal = dir.cross(along).normalize();
+      return (u, h) => pt.clone().addScaledVector(along, u * path[i][3]).addScaledVector(normal, h);
+    });
+    const section = [[-1, -0.023], [-1, 0.003], [-0.81, 0.008], [0, 0.011], [0.81, 0.008], [1, 0.003], [1, -0.023]];
+    const tones = [0.246, 0.793, 1.126, 1.036, 1.109, 0.642, 0.258];
+    for (let i = 1; i < bands.length; i++) {
+      const at = (t, u, h) => bands[i - 1](u, h).lerp(bands[i](u, h), t).toArray();
+      for (let j = 1; j < section.length; j++) {
+        const [u, y] = section[j - 1], [v, z] = section[j];
+        const tone = tones[j] * (i === 7 ? 0.708 : 1);
+        const paint = j === 2 || j === 5 ? p.welt : p.hide;
+        f.face(paint, [at(0, u, y), at(1, u, y), at(1, v, z), at(0, v, z)],
+          [[u, 0], [u, 1], [v, 1], [v, 0]], [tones[j - 1], tones[j - 1], tone, tone]);
+      }
+      // Go over the shoulder and fasten on the reverse of the belt.
+      // The back is hidden under the cloak in the field, so keep just
+      // its broad band and the raised piping.
+      const rear = (t, u, h) => {
+        const [x, y, z] = at(t, u, h);
+        return [-x, y, -z];
+      };
+      f.face(p.hide, [rear(0, -1, 0.006), rear(1, -1, 0.006), rear(1, 1, 0.006), rear(0, 1, 0.006)]);
+      for (const s of both) {
+        f.face(p.welt, [
+          rear(0, s, 0.006), rear(1, s, 0.006), rear(1, s * 0.886, 0.008), rear(0, s * 0.886, 0.008)
+        ]);
+        const t = s * 0.615;
+        for (let j = 0; j < 4; j++) {
+          const a = 0.25 * j + 0.04;
+          f.face(p.welt, [
+            at(a, t, 0.011), at(a + 0.135, t - 0.041, 0.011),
+            at(a + 0.143, t + 0.044, 0.011), at(a + 0.029, t + 0.081, 0.011),
+          ]);
+        }
+      }
+      if ((i === 2 && d < 0) || i === 8) {
+        for (const k of [0.132, 0.901]) f.beam(p.edge, at(k, -1.061, 0.013), at(k, 1.061, 0.013), 0.014);
+        for (const k of both) f.beam(p.edge, at(0.089, k, 0.013), at(0.954, k, 0.013), 0.013);
+        f.beam(p.edge, at(0.103, 0, 0.021), at(0.604, 0, 0.009), 0.011);
+      } else if (i === 3 || i === 7) {
+        for (const k of [0.281, 0.724]) {
+          const pin = at(k, 0, 0.012);
+          stud(f, p.edge, ...pin, 0.01, Math.atan2(pin[0] * 0.6, pin[2]));
+        }
+      }
+    }
+  }
   function chest(root, p) {
-    const { edge, steel, skin, cloth, panel, gem } = p;
+    const { steel, skin, panel } = p;
     const f = new Form();
-    if (skin === 1) {
-      for (let j = 0; j < 3; j++) {
-        const y = 1.184 + 0.063 * j;
-        f.turn(
-          j % 2 ? panel : steel,
-          0,
-          y,
-          0,
-          [
-            [0, 0.313],
-            [0.036, 0.296],
-            [0.062, 0.302],
-          ],
-          0.861,
-          19,
-        );
-        f.turn(
-          edge,
-          0,
-          y,
-          0,
-          [
-            [0, 0.317],
-            [0.018, 0.308],
-          ],
-          0.868,
-          19,
-        );
-      }
-      // Chased pectoral with a raised lion mask in two metals.
+    if (skin === 1) lion(f, p);
+    else if (skin === 2) {
       for (const d of both) {
-        for (let i = 0; i < 4; i++)
-          leaf(
-            f,
-            edge,
-            steel,
-            [d * 0.056, 1.636 - i * 0.058, 0.323],
-            [d * (0.352 - 0.044 * i), 1.729 - i * 0.154, 0.216],
-            0.078,
-            i % 2 ? edge : null,
-          );
-        f.rock(edge, d * 0.087, 1.567, 0.352, 0.131, 0.168, 0.097);
-        f.rock(lit(gem), d * 0.062, 1.556, 0.402, 0.063, 0.027, 0.021, 0, 0, d * 0.447);
-        f.tip(bright, d * 0.044, 1.391, 0.383, 0.036, 0.099, 0.031, 0, 0, pi);
-        leaf(f, edge, panel, [d * 0.078, 1.613, 0.352], [d * 0.144, 1.741, 0.328], 0.039);
+        crossbelt(f, p, d);
+        // The split side guards overlap the mail hem. Their free corners
+        // follow the hip rather than fanning out like rigid wing tips.
+        for (let j = 0; j < 3; j++) {
+          const point = (x, y, z) => [d * (x + 0.017 * j), y - 0.086 * j, z + 0.006 * j];
+          const top = point(0.188, 1.114, 0.22), rim = point(0.325, 1.069, 0.144);
+          const tip = point(0.333, 0.909, 0.194), heel = point(0.176, 0.959, 0.246);
+          const peak = point(0.271, 1.011, 0.239);
+          f.face(panel, [top, heel, peak], undefined, [0.768, 0.422, 1.031]);
+          f.face(p.hide, [top, peak, rim], undefined, [0.851, 1.077, 0.613]);
+          f.face(p.hide, [peak, tip, rim], undefined, [1.117, 0.869, 0.611]);
+          f.face(steel, [heel, tip, peak], undefined, [0.683, 0.916, 1.114]);
+          f.sweep(p.edge, [[...heel, 0.005], [...tip, 0.006], [...rim, 0.006]], 5);
+          stud(f, p.edge, ...peak, 0.012, d * 0.583);
+        }
       }
-      f.rock(edge, 0, 1.494, 0.371, 0.157, 0.211, 0.133);
-      f.rock(black, 0, 1.487, 0.421, 0.089, 0.064, 0.043);
-      f.rock(steel, 0, 1.413, 0.354, 0.14, 0.119, 0.111);
-    } else if (skin === 2) {
-      f.turn(
-        Art.links(0x706461),
-        0,
-        1.11,
-        0,
-        [
-          [0, 0.312],
-          [0.193, 0.278],
-          [0.472, 0.341],
-        ],
-        0.842,
-        20,
-      );
-      for (const d of both) {
-        const band = [
-          [d * 0.316, 1.752, 0.168, 0.043],
-          [d * 0.212, 1.641, 0.251, 0.049],
-          [0, 1.413, 0.306, 0.045],
-          [-d * 0.213, 1.203, 0.201, 0.044],
-          [-d * 0.294, 1.149, 0.088, 0.039],
-        ];
-        f.sweep(leather, band, 7);
-        for (const side of both)
-          f.sweep(
-            edge,
-            band.map(([x, y, z]) => [x + 0.024 * side, y, z + 0.039, 0.007]),
-            5,
-          );
-        for (let j = 0; j < 5; j++)
-          f.rock(edge, d * (0.186 - 0.03 * j), 1.288 + 0.028 * j, 0.253 + 0.022 * j, 0.022, 0.022, 0.013);
-        for (let j = 0; j < 4; j++)
-          leaf(
-            f,
-            panel,
-            steel,
-            [d * 0.202, 1.117 - j * 0.084, 0.221],
-            [d * (0.427 - 0.017 * j), 0.909 - j * 0.103, 0.236],
-            0.083,
-            edge,
-          );
-      }
-      brooch(f, edge, gem, 0, 1.419, 0.348, 0.091);
+      collet(f, p, 0, 1.416, 0.332, 0.083, 0.097, 0.109);
     }
     for (const d of both) seal(f, p, d * 0.212, 1.558, 0.296, 0.06, 0.147);
     socketMarks(f, p, -0.078, 1.244, 0.294, false);
@@ -1876,7 +2137,14 @@ Art.attire = (() => {
   }
   function shoulders(f, p, d) {
     seal(f, p, d * 0.171, 0.019, p.honor ? 0.308 : 0.267, 0.077, 0.173);
-    if (p.honor) return Art.insignia.shoulder(f, p, d);
+    if (p.honor) {
+      const fan = new Form();
+      Art.insignia.shoulder(fan, p, d);
+      const wing = mount(f.group, fan);
+      wing.scale.set(.511, .823, .862);
+      wing.position.x = .011*d;
+      return;
+    }
     const { edge, steel, skin, cloth, panel, gem } = p;
     if (skin === 0) return;
     if (skin === 1) {
@@ -1923,14 +2191,14 @@ Art.attire = (() => {
       f.rock(panel, x, -0.089, 0.286, 0.14, 0.116, 0.12);
     } else {
       for (let j = 0; j < 6; j++) {
-        const y = 0.432 - j * 0.091,
-          dx = 0.404 + j * 0.035;
+        const y = 0.35 - j * 0.075,
+          dx = 0.268 + j * 0.021;
         leaf(
           f,
           j % 2 ? steel : bright,
           panel,
           [d * 0.031, 0.086 - j * 0.037, 0.097],
-          [d * dx, y, -0.241 - j * 0.044],
+          [d * dx, y, -0.185 - j * 0.034],
           0.076,
           j % 2 ? edge : lit(gem),
           0.46,
@@ -1940,7 +2208,7 @@ Art.attire = (() => {
           edge,
           panel,
           [0, 0.061 - j * 0.037, 0.174],
-          [d * (dx - 0.127), y * 0.732, 0.091 - j * 0.053],
+          [d * (dx - 0.078), y * 0.732, 0.091 - j * 0.053],
           0.051,
           null,
           0.646,
@@ -1949,9 +2217,66 @@ Art.attire = (() => {
       crest(f, panel, edge, gem, d * 0.111, -0.029, 0.236, 0.141, 6);
     }
   }
+  // The flanged cuff and its two tie bands close on the inside of the
+  // wrist. Keep the hand and all load bearing points on their own bone.
+  function bracer(f, p, d) {
+    const chain = p.skin === 2;
+    for (const [y, r] of [[-0.312, 0.108], [-0.128, 0.128]]) {
+      const strap = y < -0.2;
+      f.turn(strap || chain ? p.hide : p.steel, 0, y, 0, [
+        [-0.016, r - 0.011], [-0.013, r + 0.004], [-0.007, r + 0.008],
+        [0.026, r + 0.008], [0.033, r + 0.004], [0.034, r - 0.006],
+      ], 1, 16);
+      for (const lip of [-0.009, 0.023])
+        f.turn(p.tailored && !strap ? p.panel : chain ? p.welt : p.edge, 0, y + lip, 0, [
+          [0, r + 0.007], [0.003, r + 0.011], [0.007, r + 0.008],
+        ], 1, 16);
+      const point = (x, h, rise = 0) => [d * x, y + h, -(r + rise + 0.007 - 0.5 * x * x / r)];
+      for (const k of both) {
+        f.beam(p.edge, point(0.029 * k, -0.012), point(0.029 * k, 0.032), 0.009);
+        f.beam(p.edge, point(-0.033, 0.01 + 0.019 * k), point(0.033, 0.01 + 0.019 * k), 0.009);
+      }
+      f.beam(p.edge, point(-0.03, 0.011), point(0.009, 0.011, 0.004), 0.007);
+      for (let j = 0; j < 6; j++) {
+        const a = (j + 0.5) * tau / 6;
+        stud(f, p.edge, Math.sin(a) * (r + 0.008), y + 0.01, Math.cos(a) * (r + 0.008), 0.0065, a);
+      }
+    }
+    if (chain) {
+      // A pair of interlocked steel chains passes through the leather
+      // keepers. The alternating links have perpendicular opening planes.
+      for (const s of both) {
+        for (let i = 0; i <= 6; i++) {
+          const x = s * (0.046 + i * 0.0019), z = 0.11 + i * 0.0041;
+          f.hoop(i % 2 ? p.steel : p.edge, x, -0.297 + i * 0.031, z, 0.022, 0.0054,
+            -0.121, s * (i % 2 ? 1.164 : -0.406), 0, 7);
+        }
+      }
+      leaf(f, p.steel, p.panel, [0, -0.315, 0.111], [0, -0.098, 0.14], 0.038, p.edge);
+      f.rock(p.inlay, 0, -0.204, 0.154, 0.031, 0.044, 0.019);
+    } else {
+      // Raised spine and dark turned sides. Two small nicks interrupt the
+      // bright chamfer where it meets the elbow.
+      for (const s of both) {
+        const ramp = (t, k, h) => [s * k * (0.071 + t * 0.019), -0.289 + t * 0.171,
+          0.123 + t * 0.027 + h - k * 0.037 - Math.max(0, k - 0.67) * 0.063];
+        f.face(p.steel, [ramp(0, 0, 0), ramp(1, 0, 0), ramp(1, 0.67, 0), ramp(0, 0.67, 0)],
+          undefined, [0.968, 1.154, 0.789, 0.642]);
+        f.face(p.steel, [ramp(0, 0.67, 0), ramp(1, 0.67, 0), ramp(1, 1, 0), ramp(0, 1, 0)],
+          undefined, [0.669, 0.794, 0.426, 0.35]);
+        f.sweep(p.edge, [[...ramp(0, 0.754, 0), 0.0045], [...ramp(1, 0.754, 0), 0.004]], 5);
+        for (const t of [0.103, 0.863])
+          stud(f, p.edge, ...ramp(t, 0.61, 0.003), 0.0081, 0.5 * s);
+        f.face(bright, [ramp(0.74, 0.825, 0.004), ramp(0.763, 0.825, 0.004), ramp(0.61, 0.612, 0.004)]);
+      }
+      f.sweep(p.tailored ? p.panel : p.edge, [
+        [0, -0.296, 0.115, 0.007], [0, -0.198, 0.137, 0.009], [0, -0.107, 0.146, 0.005],
+      ], 5);
+    }
+  }
   function hands(f, p) {
     seal(f, p, 0, -0.188, p.skin === 1 ? 0.207 : 0.162, 0.061);
-    const { edge, steel, skin, gem, panel } = p;
+    const { edge, steel, skin, gem } = p;
     if (skin === 1) {
       for (let j = 0; j < 3; j++)
         leaf(
@@ -1965,13 +2290,7 @@ Art.attire = (() => {
           0.57,
         );
       leaf(f, steel, edge, [0, -0.287, 0.134], [0, 0.117, 0.218], 0.094, lit(gem));
-      f.rock(lit(gem), 0, -0.247, 0.182, 0.046, 0.109, 0.032);
-    } else if (skin === 2) {
-      for (let j = 0; j < 5; j++) {
-        const y = -0.333 + j * 0.057;
-        f.hoop(j % 2 ? edge : steel, 0, y, 0, 0.133 + j * 0.005, 0.021, pi / 2, 0, 0.193, 10);
-        f.rock(j % 2 ? panel : lit(gem), 0, y, 0.144 + j * 0.003, 0.074, 0.052, 0.048);
-      }
+      f.rock(p.inlay, 0, -0.247, 0.182, 0.046, 0.109, 0.032);
     }
   }
   function ring(f, p, display = false) {
@@ -2104,32 +2423,115 @@ Art.attire = (() => {
     if (p.tier || p.dye) f.glow(x, y, z + 0.062, gem, 0.23, display ? 0.183 : 0.482);
   }
 
+  // Folded belt pouch. The rear loop, welt and tongue are cut in the
+  // pouch's local frame, keeping the fastener on the flap as it tapers.
+  function pouch(f, p, d) {
+    const pt = (x, y, z) => [
+      d * (0.298 + 0.852 * x + 0.523 * z), 0.968 + y + 0.053 * x, 0.164 - 0.523 * x + 0.852 * z,
+    ];
+    const rim = [[-0.081, -0.078], [0.081, -0.078], [0.101, -0.047], [0.106, 0.041],
+      [0.081, 0.079], [0, 0.088], [-0.081, 0.079], [-0.106, 0.041], [-0.101, -0.047]];
+    const layers = [[-0.118, 0.687, 0.384], [-0.108, 0.903, 0.875], [-0.064, 1, 1.139],
+      [0.049, 0.951, 0.642], [0.111, 0.854, 0.349]];
+    const row = layers.map(([y, r]) => rim.map(([x, z]) => pt(x * r, y, z * r)));
+    for (let i = 0; i < rim.length; i++) {
+      const k = (i + 1) % rim.length;
+      f.face(p.hide, [row[0][i], row[0][k], pt(0, -0.118, 0)]);
+      for (let j = 1; j < row.length; j++) {
+        const a = layers[j - 1][2], b = layers[j][2];
+        f.face(p.hide, [row[j - 1][i], row[j][i], row[j][k], row[j - 1][k]],
+          undefined, [a, b, b, a]);
+      }
+    }
+    for (const side of both) {
+      const x = 0.084 * side;
+      f.sweep(p.welt, [
+        [...pt(x * 0.638, -0.113, 0.057), 0.003],
+        [...pt(x, -0.061, 0.078), 0.004], [...pt(x * 0.993, 0.048, 0.076), 0.004],
+      ], 4);
+      // Integral straps pass over the belt and return inside the flap.
+      const strap = (y, z) => pt(side * 0.055, y, z);
+      f.beam(p.hide, strap(0.031, -0.069), strap(0.158, -0.081), 0.035, 0.015);
+      f.beam(p.welt, strap(0.148, -0.081), strap(0.111, 0.002), 0.034, 0.019);
+    }
+    const path = (u, i) => {
+      const b = u * u;
+      return pt(u * 0.101, [0.112, 0.121, 0.101, 0.057, -0.024 + 0.049 * b][i],
+        [-0.064, 0.008, 0.086, 0.107, 0.108][i] - 0.022 * b);
+    };
+    const lip = [];
+    for (let i = 0; i <= 8; i++) {
+      const u = i * 0.25 - 1;
+      lip.push([...path(u, 4), 0.005]);
+      if (!i) continue;
+      for (let j = 0; j < 4; j++)
+        f.face(j === 3 ? p.hide : p.panel,
+          [path(u - 0.25, j), path(u - 0.25, j + 1), path(u, j + 1), path(u, j)],
+          undefined, [0.765, 0.94, 1.12, 0.884]);
+      const sew = (u, rise) => {
+        const v = path(u, 4);
+        v[0] += d * 0.001;
+        v[1] += rise;
+        v[2] += 0.002;
+        return v;
+      };
+      f.face(p.welt, [sew(u - 0.204, 0.011), sew(u - 0.191, 0.014),
+        sew(u - 0.023, 0.014), sew(u - 0.013, 0.011)]);
+    }
+    f.sweep(p.welt, lip, 5);
+    f.beam(p.hide, pt(0, 0.079, 0.103), pt(0, -0.074, 0.108), 0.046, 0.021);
+    f.hoop(p.edge, ...pt(0, 0.005, 0.121), 0.026, 0.006, 0, d * 0.55, 0, 8);
+    stud(f, p.edge, ...pt(0, 0.004, 0.119), 0.013, d * 0.55);
+    stud(f, p.edge, ...pt(0, -0.051, 0.119), 0.006, d * 0.55);
+  }
+
+  // A ceramic liner and a tiny specular lip keep each flask legible
+  // without turning an entire belt into four bright lights.
+  function flask(f, p, d, k) {
+    const x = d * (0.218 + 0.103 * k), z = 0.304 - 0.083 * k;
+    const glass = { ...Art.lacquer(k ? 0x802414 : p.gem), polish: p.edge.polish };
+    f.turn(glass, x, 0.982, z, [
+      [-0.081, 0], [-0.081, 0.024], [-0.071, 0.039], [-0.038, 0.047], [0.021, 0.047],
+      [0.049, 0.043], [0.068, 0.026], [0.097, 0.023],
+    ], 1, 10);
+    f.turn(p.edge, x, 1.066, z, [[-0.008, 0.026], [-0.005, 0.034], [0.012, 0.033], [0.017, 0.021]], 1, 10);
+    f.turn(p.welt, x, 1.086, z, [[0, 0.021], [0.019, 0.024], [0.023, 0.019], [0.023, 0]], 1, 9);
+    for (const y of [0.937, 1.014]) {
+      f.turn(p.hide, x, y, z, [[-0.013, 0.046], [-0.011, 0.053], [0.009, 0.053], [0.012, 0.047]], 1, 10);
+      stud(f, p.edge, x, y, z + 0.052, 0.008);
+    }
+    f.beam(p.hide, [x, 0.93, z - 0.048], [x, 1.129, z - 0.062], 0.047, 0.032);
+    f.beam(p.hide, [x, 1.121, z - 0.048], [x, 1.119, z - 0.133], 0.047, 0.025);
+    f.face(bright, [[x - 0.016, 0.987, z + 0.046], [x - 0.022, 1.002, z + 0.046],
+      [x - 0.017, 1.002, z + 0.049]]);
+  }
   function belt(root, p) {
-    const { skin, edge, gem, steel, cloth, panel } = p,
+    const { skin, edge, gem, steel, panel } = p,
       f = new Form();
     f.turn(
-      panel,
+      p.hide,
       0,
       1.034,
       0,
       [
+        [0, 0.294],
         [0, 0.321],
-        [0.078, 0.322],
-        [0.133, 0.319],
+        [0.009, 0.325],
+        [0.077, 0.322],
+        [0.133, 0.322],
+        [0.133, 0.304],
+        [0, 0.294],
       ],
       0.82,
       20,
     );
-    for (const y of [1.036, 1.169])
+    for (const y of [1.036, 1.157])
       f.turn(
-        edge,
+        skin === 2 ? p.welt : edge,
         0,
         y,
         0,
-        [
-          [0, 0.321],
-          [0.012, 0.322],
-        ],
+        [[0, 0.322], [0.003, 0.328], [0.011, 0.328], [0.014, 0.322]],
         0.82,
         20,
       );
@@ -2138,10 +2540,10 @@ Art.attire = (() => {
       const a = (i * tau) / 28,
         dx = Math.sin(a),
         dz = Math.cos(a);
-      for (const y of [1.061, 1.15]) f.rock(edge, dx * 0.321, y, dz * 0.267, 0.012, 0.012, 0.014);
+      for (const y of [1.061, 1.15]) stud(f, edge, dx * 0.321, y, dz * 0.267, 0.007, a);
       if (i % 4 === 2) {
         f.box(steel, dx * 0.324, 1.106, dz * 0.267, 0.039, 0.154, 0.025, 0, a);
-        f.rock(edge, dx * 0.335, 1.105, dz * 0.281, 0.033, 0.045, 0.021, 0, a);
+        stud(f, edge, dx * 0.335, 1.105, dz * 0.281, 0.017, a);
       }
     }
     if (skin === 0) {
@@ -2160,23 +2562,13 @@ Art.attire = (() => {
       brooch(f, edge, gem, 0, 1.109, 0.288, 0.048, 8);
     } else if (skin === 1) {
       for (const d of both) {
-        for (let k = 0; k < 2; k++) {
-          const x = d * (0.221 + 0.099 * k),
-            z = 0.309 - 0.089 * k;
-          const liquid = lit([gem, 0xff573d][k]);
-          f.rock(liquid, x, 0.982, z, 0.1, 0.17, 0.096);
-          f.rod(edge, x, 1.078, z, 0.064, 0.067, 0.059);
-          f.rod(leather, x, 1.112, z, 0.044, 0.024, 0.039);
-          for (const y of [0.936, 1.01]) f.hoop(steel, x, y, z, 0.048, 0.009, pi / 2, 0, 0, 9);
-        }
+        for (let k = 0; k < 2; k++) flask(f, p, d, k);
         f.beam(edge, [d * 0.312, 1.094, 0.09], [d * 0.346, 1.098, 0.25], 0.024);
       }
       crest(f, panel, edge, gem, 0, 1.108, 0.287, 0.096, 4);
     } else {
       for (const d of both) {
-        f.box(leather, d * 0.299, 0.969, 0.164, 0.193, 0.236, 0.142, 0, d * 0.551, 0.05 * d);
-        f.box(panel, d * 0.314, 1.041, 0.224, 0.208, 0.123, 0.087, 0, d * 0.551, 0.05 * d);
-        f.box(edge, d * 0.362, 1.01, 0.257, 0.063, 0.039, 0.018, 0, d * 0.551);
+        pouch(f, p, d);
         chain(f, edge, [0, 1.114, 0.297], [0.308 * d, 1.043, 0.249], 0.172, 0.023, 14);
       }
       brooch(f, edge, gem, 0, 1.098, 0.281, 0.078);
@@ -2236,7 +2628,7 @@ Art.attire = (() => {
     for (const d of both) {
       const path = display
         ? [[d * 0.207, 1.773, 0.234]]
-        : [[d * 0.292, 1.753, 0.201], [d * 0.224, 1.711, 0.251]];
+        : [[d * 0.263, 1.812, 0.20], [d * 0.218, 1.756, 0.256]];
       path.push([d * 0.168, 1.672, 0.291], [d * 0.093, 1.529, 0.331]);
       if (display) path.push([0, 1.394, 0.368]);
       cable(collar, p.tailored ? steel : edge, path, studio || display);
@@ -2739,8 +3131,15 @@ Art.attire = (() => {
   function dress(parts, torso, arms, legs, studio = false) {
     const compress = chest(torso, parts[1]);
     belt(torso, parts[7]);
-    const pendantObject = pendant(torso, parts[10], false, studio);
-    const swing = chainMotion(torso, pendantObject, parts[10], studio);
+    const bridge = new T.Group();
+    bridge.userData.chainRig = true;
+    torso.userData.necklace = bridge;
+    bridge.name = 'Necklace';
+    bridge.position.y = .536;
+    bridge.scale.setScalar(.807);
+    torso.add(bridge);
+    const pendantObject = pendant(bridge, parts[10], false, studio);
+    const swing = chainMotion(bridge, pendantObject, parts[10], studio);
     for (let j = 0; j < 2; j++) {
       const d = j ? 1 : -1;
       const a = arms[j];
@@ -2775,6 +3174,7 @@ Art.attire = (() => {
     peen,
     collet,
     wings,
+    cuirass,
     scarf,
     visor,
     sallet,
@@ -2798,6 +3198,7 @@ Art.attire = (() => {
     pauldron,
     shoulders,
     hands,
+    bracer,
     stride,
     outsole,
   };

@@ -661,3 +661,15 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `npm run test:frost:optics` 核对战场投影和点地误差，检查普通与备用武器栏、生命和法力读数，逐一拍摄三座秘境。
 - `npm run test:frost:glean` 覆盖同名装备、名额预留、分解预告、锁定掉落和需走近拾取。空列表、部件、全身和已收下视图要能退出并保留原有装备。
 - `npm run test:frost:streetsigns` 核对四季推演、远征试算、供给图、换位和草案复核。`npm run test:frost:photography` 复核定格与镜头转动。
+
+### 码头和人物复查
+
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm run test:frost:proportions` | 成年骑士、常规人形敌人、首领的体态、落地与握点 |
+| `npm run test:frost:harbor:rigs` | 受击方位、免伤、动画替换、东码头净空、门框与星盘同步、沉城三个城区镜头的地平线 |
+| `npm run test:frost:harbor:pc` | 新角色从选武器到进城，手动进入首张秘境，在两种视角与定格中查看第一击 |
+| `npm run test:frost:glean:pc` | 开局用长弓击败守卫，打开拾遗，比较、试穿、标记、过滤、移动到拾取位置，检查已收下的装备 |
+| `npm run test:frost:troupe` | 横版全队与敌人的地面定位、武器、接触帧、全窗和小窗、记录回放 |
+
+在脚本末尾加入 `-- --small` 或 `-- --wide` 可复查港口最小窗口或 1080p。拾遗脚本的 `-- --wide` 采用 1920 × 900。

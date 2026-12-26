@@ -119,15 +119,20 @@ Art.seasonal = (() => {
             [elbow[0] + d * dz * 0.056, y, elbow[2] - d * dx * 0.056],
             [end[0], end[1] + 0.011, end[2]],
           ]);
-          f.beam(
+          // The twigs taper into the sky. Open ends are buried in the
+          // branch or subpixel, saving the end caps for the drooping firs.
+          f.sweep(
             wood,
-            fork,
             [
-              fork[0] + dx * 0.119 - d * dz * 0.113,
-              fork[1] + h * 0.062,
-              fork[2] + dz * 0.119 + d * dx * 0.113,
+              [...fork, 0.0097],
+              [
+                fork[0] + dx * 0.119 - d * dz * 0.113,
+                fork[1] + h * 0.062,
+                fork[2] + dz * 0.119 + d * dx * 0.113,
+                0.0018,
+              ],
             ],
-            0.014,
+            4,
           );
         }
       }
@@ -304,8 +309,8 @@ Art.seasonal = (() => {
     const f = new Form(),
       brass = alloy(gold),
       rim = alloy(0x935628);
-    const edge = trim[q],
-      ribbon = ribbons[q];
+    const edge = [0xdab18d, 0x83c5ba, 0xd3a355, 0xa0bbc9][q],
+      ribbon = [0x853144, 0x205856, 0x874322, 0x274760][q];
     f.box(rim, 0, 0, -0.03, 0.044, 0.029, 0.136);
     for (const d of sides) {
       const y = -0.143 + (d === 1 ? -0.039 : 0.018) + 0.016 * sin(id);
@@ -336,7 +341,7 @@ Art.seasonal = (() => {
         const heart = point(a, 0.049, 0.058);
         for (const d of sides) {
           const lip = point(a + d * 0.194, 0.076, 0.055);
-          f.face(d < 0 ? 0xff99ae : 0xffdfd6, [
+          f.face(d < 0 ? 0xca7a79 : 0xeac7aa, [
             [0, 0, 0.039],
             point(a + d * 0.526, 0.048, 0.043),
             lip,
@@ -393,9 +398,15 @@ Art.seasonal = (() => {
     group.name = "霜港 · " + C.seasons[q] + "襟章";
     group.userData.quarter = q;
     group.userData.festival = festival;
-    group.scale.setScalar(0.817);
-    group.position.set(0.103, 1.413, id === 1 ? 0.145 : 0.154);
-    group.rotation.y = 0.23;
+    // A lapel rosette leaves both the cuirass and the face clear.
+    // Retain the original pin length on the heavy coat and the apron.
+    const span = festival ? 0.662 : 0.569;
+    group.scale.set(span, span, 0.817);
+    // The baker's plait lies over her right shoulder. Pin the rosette
+    // on the left strap to keep it visible when she looks down.
+    const side = id === 1 ? -1 : 1;
+    group.position.set(side * 0.103, 1.413, id === 1 ? 0.145 : 0.154);
+    group.rotation.y = side * 0.23;
     return group;
   }
   // Called after Art.neighbor has finished assembling the moving torso.

@@ -73,7 +73,7 @@ Art.lampwork=(()=>{
         f.box(gem,...polar(3.333,a,.028),.106,.02,.019,0,a);
       }
     }
-    const group=f.bake();
+    const group=Art.patina?.bake(f,!color)??f.bake();
     group.userData.color=color;
     group.userData.animate=(t,strength)=>{
       for(const [i,l] of lenses.entries()) l.material.opacity=strength*(.386+.149*sin(i*2.618+1.759*t));

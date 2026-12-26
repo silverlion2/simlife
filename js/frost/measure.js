@@ -37,9 +37,9 @@ Art.measure = (() => {
   function project(a, upper, grasp, frame) {
     base.copy(upper.quaternion).multiply(a.upper.quaternion);
     grasp.copy(a.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
-    grasp.addScaledVector(armLine.copy(down).applyQuaternion(base), 0.416);
+    grasp.addScaledVector(armLine.copy(down).applyQuaternion(base), -a.lower.position.y);
     base.multiply(a.lower.quaternion);
-    grasp.addScaledVector(armLine.copy(down).applyQuaternion(base), 0.428);
+    grasp.addScaledVector(armLine.copy(down).applyQuaternion(base), -a.fist.position.y);
     frame.copy(base).multiply(a.weapon.quaternion);
   }
   function near(g, unit, id, side) {

@@ -4,7 +4,8 @@
 // scallops have independent silhouettes without stretching the cloth.
 const FrostFabric = (() => {
   const { abs, min, max, sqrt } = Math;
-  function create(width, height, pattern, weight = 1, harness = false) {
+  /** @param {{ row: number, center: number } | null} [vent] */
+  function create(width, height, pattern, weight = 1, harness = false, vent = null) {
     const total = (width + 1) * (height + 1),
       stride = width + 1;
     const mass = new Float32Array(total);
@@ -12,13 +13,19 @@ const FrostFabric = (() => {
       const v = j / height;
       for (let i = 0; i <= width; i++) {
         const k = i + stride * j;
-        mass[k] = (0.363 + 0.637 * v) * (i === 0 || i === width || j === height ? 0.796 : 1);
+        const inside = vent && j > vent.row && (i === vent.center || i === vent.center - 1);
+        mass[k] = (0.363 + 0.637 * v) * (inside || i === 0 || i === width || j === height ? 0.796 : 1);
       }
     }
     const idx = [],
       params = [];
     const stop = new Float32Array(total);
     const link = (a, b, rigid) => {
+      // Stop at the bound edge. No bias, shear or bending spring may
+      // bridge two loose tails, even on a single cloth substep.
+      if (vent && a >= stride * (vent.row + 1) && b >= stride * (vent.row + 1)) {
+        if (a % stride < vent.center !== b % stride < vent.center) return;
+      }
       const ii = a * 3,
         jj = b * 3;
       const x = pattern[ii] - pattern[jj],
@@ -52,6 +59,7 @@ const FrostFabric = (() => {
       weight,
       stop,
       first: stride * 3,
+      vent: vent && { row: vent.row, center: vent.center },
       yoke: harness ? new Float32Array(pattern) : null,
       links: new Uint32Array(idx),
       values: new Float32Array(params),
@@ -221,6 +229,32 @@ const FrostFabric = (() => {
     data[k + 6] = r;
     data[k + 7] = 1 / max(0.00001, x * x + y * y + z * z);
   }
+  // The two turned hems resist folding through each other. Apply a
+  // damped lateral load, distributed across each tail instead of just
+  // moving the innermost vertex. Do this in cloth time before checking
+  // the legs and floor so a rapid about-face cannot trap a loose edge.
+  function unfold(f, dt, pattern) {
+    const { vent, points: p, previous: q, width, height } = f;
+    const { row, center } = vent;
+    const spring = (232 * dt * dt) / f.weight;
+    const damping = (21 * dt) / sqrt(f.weight);
+    for (let j = row + 1; j <= height; j++) {
+      const base = (width + 1) * j * 3;
+      const r = base + center * 3,
+        l = r - 3;
+      const goal = pattern[r] - pattern[l];
+      const span = p[r] - p[l];
+      const speed = span - (q[r] - q[l]);
+      const force = (goal - span) * spring - speed * damping;
+      const edge = max(0.013 * (j - row), 0.172 * goal);
+      const shift = 0.5 * max(edge - span, min(0.081, max(-0.081, force)));
+      for (let i = 0; i <= width; i++) {
+        const side = i >= center ? 1 : -1;
+        const k = i >= center ? (i - center) / (width - center) : 1 - i / (center - 1);
+        p[base + i * 3] += shift * side * (1 - 0.639 * k);
+      }
+    }
+  }
   // Integrate world momentum expressed in the moving shirt frame. The
   // old-to-new matrix is rigid. Rotate velocity but do not translate it.
   function step(f, dt, m, target, obstacles, plane) {
@@ -258,6 +292,7 @@ const FrostFabric = (() => {
     resolve(f, obstacles, plane);
     project(f, true);
     project(f, false);
+    if (f.vent) unfold(f, dt, target);
     resolve(f, obstacles, plane);
     limit(f);
     // Convex interpolation retains the ground plane. Resolve local

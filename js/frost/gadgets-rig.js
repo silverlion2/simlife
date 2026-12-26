@@ -461,7 +461,7 @@ FrostFX.gadgets = (() => {
       dial = mount(bracket, latch);
     bracket.add(root);
     root.position.z = 0.119;
-    const stock = 0.406;
+    const stock = 0.357;
     // The cloth is not load-bearing. A split leather sling goes from
     // the belt to the two lugs. At full stride the cape can flip above
     // the belt entirely while the case stays attached to the waist.
@@ -471,13 +471,13 @@ FrostFX.gadgets = (() => {
       for (const side of sides) leather.box(m.brass, side * 0.027, 0.5, 0, 0.005, 1, 0.02);
       return {
         band: mount(cape, leather),
-        pin: new T.Vector3(-0.321 + 0.062 * d, 1.094 + 0.049 * d, -0.159),
+        pin: new T.Vector3(-0.223 + 0.042 * d, 1.348 + 0.046 * d, -0.119),
         lug: new T.Vector3(0.185 * d, 0.448, -0.19).multiplyScalar(stock),
       };
     });
     const pos = cape.geometry.attributes.position;
     const stride = cape.geometry.parameters.widthSegments + 1,
-      center = 5 * stride + 4;
+      center = 4 * stride + 4;
     const worldUp = new T.Vector3(0, 1, 0),
       rear = new T.Vector3(-0.59, 0.103, -0.805);
     const frame = new T.Matrix4(),
@@ -503,9 +503,9 @@ FrostFX.gadgets = (() => {
       up.crossVectors(normal, right).normalize();
       const q = bracket.position;
       q.fromBufferAttribute(pos, center).addScaledVector(normal, 0.094);
-      q.x = min(-0.36, max(-0.469, q.x));
-      q.y = 1.106 + max(-0.079, min(0.079, (q.y - 1.106) * 0.291));
-      q.z = min(-0.48, q.z);
+      q.x = min(-0.318, max(-0.388, q.x));
+      q.y = 1.338 + max(-0.072, min(0.072, (q.y - 1.338) * 0.291));
+      q.z = min(-0.426, q.z);
       // Backing clearance from the actual fold, rather than a flat
       // rest-pose estimate. Ignore loose tails flying below the waist.
       for (let j = 3; j <= 7; j++)
@@ -518,9 +518,9 @@ FrostFX.gadgets = (() => {
       pivot.rotation.set(pitch, 0, sway + 0.129 + walk);
       bracket.quaternion.setFromRotationMatrix(frame.makeBasis(right, up, normal)).multiply(pivot.quaternion);
       bracket.scale.setScalar(stock);
-      if (q.z < -0.664) {
-        q.x = max(-0.574, q.x - (abs(q.z) - 0.664) * 0.61);
-        q.z = -0.664;
+      if (q.z < -0.569) {
+        q.x = max(-0.472, q.x - (abs(q.z) - 0.569) * 0.61);
+        q.z = -0.569;
       }
       for (const { band, pin, lug } of links) {
         band.position.copy(pin);

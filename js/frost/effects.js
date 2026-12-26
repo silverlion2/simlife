@@ -189,6 +189,63 @@ const FrostFX = (() => {
     flash.position.set(p.x, 1, p.z);
     view.timed(flash, 0.42, (t) => (flash.material.opacity = 0.88 * (1 - t)));
   }
+  // Place the burn pattern on the paving. The fill yields to the ground,
+  // while the exact outer border and travelling edge stay continuous.
+  const cinder = `
+    varying vec2 stampXZ;
+    float cinderSalt(vec2 a) {
+      vec3 q=fract(a.xyx*vec3(.103,.109,.094));
+      q+=dot(q,q.zxy+31.23);
+      return fract((q.x+q.y)*q.z);
+    }
+    float cinderAsh(vec2 p){
+      vec2 i=floor(p),f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(cinderSalt(i),cinderSalt(i+vec2(1.,0.)),f.x),
+                 mix(cinderSalt(i+vec2(0.,1.)),cinderSalt(i+1.),f.x),f.y);
+    }
+    vec4 bankedGlow(vec3 rgb,float density,float border){
+      float d=length(fwidth(stampXZ));
+      float fixedRim=smoothstep(.284,.642,border);
+      vec2 p=stampXZ*mat2(.742,.671,-.671,.742);
+      float g=cinderAsh(p*1.636);
+      float fine=cinderAsh(p*6.472+g*1.77);
+      float ash=mix(.5,cinderSalt(floor(p*64.)),1.-smoothstep(.009,.043,d));
+      float vein=abs(g-.481+.219*(fine-.513)+.057*(ash-.5));
+      float ember=(1.-smoothstep(.009,.056+min(.052,d*.521),vein))*smoothstep(.334,.76,fine);
+      float grain=.31*g+.38*fine+.31*ash;
+      float strength=mix(.418+.661*grain+.519*ember,.986,fixedRim);
+      float fire=step(rgb.b,rgb.r)*step(rgb.g,rgb.r);
+      vec3 core=rgb*vec3(.94,.83,.73);
+      vec3 glow=core*(.572+.559*grain)+vec3(.296,.121,.018)*ember;
+      vec3 color=mix(rgb,mix(glow,rgb*(.881+.199*grain),fixedRim),fire);
+      return vec4(color,clamp(density*strength,0.,1.));
+    }
+  `;
+  function brand(marker) {
+    const m = marker.material;
+    m.customProgramCacheKey = () => "banked-cinders";
+    m.onBeforeCompile = (s) => {
+      s.vertexShader =
+        "varying vec2 stampXZ;\n" +
+        s.vertexShader.replace(
+          "#include <project_vertex>",
+          "#include <project_vertex>\nstampXZ=(modelMatrix*vec4(transformed,1.)).xz;",
+        );
+      s.fragmentShader =
+        cinder +
+        s.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+        vec4 hotInk=bankedGlow(outgoingLight,diffuseColor.a,vColor.a);
+        outgoingLight=hotInk.rgb;
+        diffuseColor.a=hotInk.a;
+        #include <opaque_fragment>
+      `,
+        );
+    };
+    return marker;
+  }
   function warning(p) {
     // The outer rim marks the exact damage radius throughout the telegraph.
     // The inner ring reaches it exactly at expiry. No frame-count based clock.
@@ -211,17 +268,17 @@ const FrostFX = (() => {
         0.93,
       );
     }
-    const base = lines.mesh(false);
+    const base = brand(lines.mesh(false));
     const wheel = new Strokes();
     wheel.ring(r, [
       [-0.54, 0xff180c, 0],
       [-0.102, 0xff2511, 0.55],
       [0, 0xff6f31, 0.88],
     ]);
-    const fill = wheel.mesh();
+    const fill = brand(wheel.mesh());
     base.add(fill);
     base.userData.animate = () => {
-      const t = 1 - p.t / p.max;
+      const t = Math.max(0, Math.min(1, 1 - p.t / p.max));
       base.material.opacity = 0.81 + 0.19 * Math.sin(t * pi * 4);
       fill.scale.setScalar(0.05 + 0.95 * t);
     };
@@ -655,5 +712,5 @@ const FrostFX = (() => {
     };
     return plume;
   }
-  return { Strokes, binding, weather, smoke, cast, lightning, eruption, warning, missile, drop };
+  return { Strokes, binding, weather, smoke, cast, lightning, eruption, warning, missile, drop, cinder };
 })();

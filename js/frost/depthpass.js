@@ -142,6 +142,7 @@ Art.depthPass = (() => {
           }
         `,
         fragmentShader: `
+          ${view.game.delve ? Art.canals.haar : ""}
           #include <packing>
           varying vec2 at;
           varying vec4 point;
@@ -196,6 +197,7 @@ Art.depthPass = (() => {
              float fogAmt=smoothstep(band.x,band.y,point.w);
              gl_FragColor=vec4(mix(c,fog,fogAmt),1.);
              #include <colorspace_fragment>
+             ${view.game.delve ? "gl_FragColor.rgb=tidalMist(gl_FragColor.rgb,point.xyz,point.w);" : ""}
           }
         `,
       });

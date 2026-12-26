@@ -37,6 +37,9 @@ Art.sabers = (() => {
       preview,
       tip: null,
       previous: old?.tip,
+      incoming: old?.bearing,
+      seen: old?.bearingAge,
+      from: old?.lastGrip,
       normal: spot.surface.clone().negate(),
     };
   }
@@ -66,7 +69,9 @@ Art.sabers = (() => {
     inverse = new T.Matrix4(),
     basis = new T.Matrix4();
   const ease = (t) => ((t = min(1, max(0, t))), t * t * (3 - 2 * t));
-  const reach = 0.838;
+  const { humerus, forearm } = Art.physique.body;
+  const extension = humerus + forearm,
+    reach = extension - 0.006;
   const tilt = V(),
     flat = V(),
     aimY = V(),
@@ -295,12 +300,69 @@ Art.sabers = (() => {
         if (pin) anchor(sampleQ, plan.point, testGrip);
         else testGrip.copy(grip);
         const range = shoulder.distanceTo(testGrip);
-        if (range < 0.157 || range > 0.842 || !inFront(testGrip, sampleQ)) continue;
+        if (range < 0.157 || range > extension - 0.002 || !inFront(testGrip, sampleQ)) continue;
         grip.copy(testGrip);
         q.copy(sampleQ);
         return;
       }
     }
+  }
+  // A parrying weapon can get between the blade and the originally
+  // anticipated target. The same impact must then land near the guard,
+  // or further down the curved edge. Try reachable poses in order of
+  // motion, doing the expensive surface checks only for the best ones.
+  const blocks = Array.from({ length: 19 }, (_, j) => edge(1 - j / 22, V()));
+  const narrowTurn = Q(),
+    arcPool = [];
+  function redirect(m, i, age, arm, armour) {
+    const { clear } = Art.clearance;
+    if (!m.from || !m.incoming || !m.tip?.point) return false;
+    const dt = age - m.seen;
+    if (
+      m.from.distanceTo(wrist) <= max(0.397, 39 * dt) &&
+      m.incoming.angleTo(staged) <= max(0.683, 68 * dt) &&
+      trace(core, wrist, staged)
+    )
+      return false;
+    aim.copy(m.spot.world);
+    arm.upper.getWorldPosition(shoulder);
+    bendAxes(m.incoming, i ? 1 : -1);
+    const options = [];
+    // When the other blade is already against the knuckles, prefer
+    // bearing it on the strong of our blade, just above the quillons.
+    const inside = m.from.distanceToSquared(aim) < 0.35 * 0.35;
+    for (const arc of [0, 0.093, 0.193, 0.351, 0.486, 0.644]) {
+      for (const angle of sweeps) {
+        if (!arc && angle) break;
+        bend(m.incoming, angle, arc);
+        narrowTurn.copy(sampleQ);
+        for (const point of blocks) {
+          sampleQ.copy(narrowTurn);
+          anchor(sampleQ, point, testGrip);
+          const radius = testGrip.distanceToSquared(shoulder);
+          if (radius < 0.157 ** 2 || radius > reach * reach + 1e-6) continue;
+          const step = m.from.distanceToSquared(testGrip);
+          if (step > 0.391 * 0.391) continue;
+          const turn = m.incoming.angleTo(sampleQ);
+          if (turn > 0.67) continue;
+          const option = (arcPool[options.length] ??= { pos: V(), frame: Q(), point, cost: 0 });
+          option.pos.copy(testGrip);
+          option.frame.copy(sampleQ);
+          option.point = point;
+          option.cost = step + 0.18 * turn * turn + (inside && point.y > 0.295 ? 0.23 : 0);
+          options.push(option);
+        }
+      }
+    }
+    options.sort((a, b) => a.cost - b.cost);
+    for (const { pos, frame, point } of options) {
+      if (!trace(core, pos, frame) || !clear(armour, pos, frame, core)) continue;
+      m.tip.rotation.copy(frame);
+      m.tip.point = point;
+      testGrip.copy(pos);
+      return true;
+    }
+    return false;
   }
   const wrist = V();
   const staged = Q(),
@@ -312,7 +374,7 @@ Art.sabers = (() => {
     const armour = shell(actor);
     for (let i = 0; i < 2; i++) {
       const m = list[i];
-      if (m && !m.preview && c.age === m.at) continue;
+      const pinned = m && !m.preview && c.age === m.at;
       const arm = arms[i];
       const other = m ?? list[1 - i];
       probe.actor = other.actor;
@@ -332,11 +394,43 @@ Art.sabers = (() => {
         arm.weapon.quaternion.copy(localRotation.invert()).multiply(q);
         arm.fist.quaternion.copy(arm.weapon.quaternion);
       };
+      const translate = (p, q) => {
+        grip.copy(p).applyMatrix4(inverse);
+        guide.set(i ? 1.077 : -1.077, -0.891, -0.573);
+        Art.longarms.grasp(arm, chest, grip, guide, arm.grip, arm.inverse);
+        arm.weapon.quaternion.copy(arm.inverse).multiply(localRotation.copy(q).premultiply(bodyRot));
+        arm.fist.quaternion.copy(arm.weapon.quaternion);
+        if (!i) shell(actor);
+      };
+      // At a bind, pivot about the exact point on the curved edge.
+      // A small change of elbow angle lifts the metal over a bent knee
+      // without moving a spark or the target vertex.
+      if (pinned) {
+        if (redirect(m, i, c.age, arm, armour)) {
+          translate(testGrip, m.tip.rotation);
+          continue;
+        }
+        if (!clear(armour, wrist, staged, core) && m.tip?.point) {
+          aim.copy(m.tip.point).applyQuaternion(staged).add(wrist);
+          arm.upper.getWorldPosition(shoulder);
+          bendAxes(staged, i ? 1 : -1);
+          lift: for (const slope of [0.022, 0.046, 0.081, 0.138, 0.206, 0.294]) {
+            for (const angle of sweeps) {
+              bend(staged, angle, slope);
+              anchor(sampleQ, m.tip.point, testGrip);
+              if (!clear(armour, testGrip, sampleQ, core) || !inFront(testGrip, sampleQ)) continue;
+              translate(testGrip, sampleQ);
+              break lift;
+            }
+          }
+        }
+        continue;
+      }
       if (m && (m.preview || c.age > m.at) && m.bearing && c.age >= m.bearingAge) {
         // Constrain the approach as well as the recovery. Under the
         // opponent's arm a change of clear side can otherwise whip the
         // wrist through more than fifty degrees before contact.
-        const budget = (m.preview ? 74 : 59) * (c.age - m.bearingAge);
+        const budget = (m.preview ? 69 : 59) * (c.age - m.bearingAge);
         const arc = m.bearing.angleTo(staged);
         if (arc > budget + 0.001) staged.slerp(m.bearing, 1 - budget / arc);
       }
@@ -352,33 +446,35 @@ Art.sabers = (() => {
           bend(staged, angle, slope);
           if (!clearOfBoth(sampleQ)) continue;
           let score = slope;
-          if (m?.bearing && c.age >= m.bearingAge) score += 0.97 * max(0, sampleQ.angleTo(m.bearing) - 0.45);
+          if (m?.bearing && c.age >= m.bearingAge) score += 2.7 * max(0, sampleQ.angleTo(m.bearing) - 0.45);
           if (score >= best) continue;
           best = score;
           choice.copy(sampleQ);
         }
       }
-      if (best < Infinity) {
+      if (best < Infinity && (!m?.bearing || choice.angleTo(m.bearing) < 78 * (c.age - m.bearingAge))) {
         settle(choice);
         continue;
       }
       parked.copy(wrist);
       arm.upper.getWorldPosition(shoulder);
-      retract: for (const shift of [0.041, 0.088, 0.14, 0.224, 0.307]) {
+      retract: for (const shift of [
+        0.025, 0.041, 0.058, 0.074, 0.088, 0.101, 0.116, 0.13, 0.14, 0.155, 0.17, 0.183, 0.19, 0.203, 0.212,
+        0.224, 0.235, 0.247, 0.259, 0.27, 0.282, 0.298, 0.314,
+      ]) {
         for (const yaw of [0, 1.12, -1.12, PI, -2.12, 2.12]) {
           wrist
             .copy(parked)
             .addScaledVector(right, shift * cos(yaw))
             .addScaledVector(handoff, shift * sin(yaw));
           const r = wrist.distanceTo(shoulder);
-          if (r > 0.838) wrist.sub(shoulder).setLength(0.835).add(shoulder);
+          if (r > reach)
+            wrist
+              .sub(shoulder)
+              .setLength(reach - 0.003)
+              .add(shoulder);
           if (r < 0.179 || !clearOfBoth(staged)) continue;
-          grip.copy(wrist).applyMatrix4(inverse);
-          guide.set(i ? 1.077 : -1.077, -0.891, -0.573);
-          Art.longarms.grasp(arm, chest, grip, guide, arm.grip, arm.inverse);
-          arm.weapon.quaternion.copy(arm.inverse).multiply(localRotation.copy(staged).premultiply(bodyRot));
-          arm.fist.quaternion.copy(arm.weapon.quaternion);
-          if (!i) shell(actor);
+          translate(wrist, staged);
           break retract;
         }
       }
@@ -387,6 +483,7 @@ Art.sabers = (() => {
       const m = list[i];
       if (!m) continue;
       arms[i].weapon.getWorldQuaternion((m.bearing ??= Q()));
+      arms[i].weapon.getWorldPosition((m.lastGrip ??= V()));
       m.bearingAge = c.age;
     }
     probe.actor = null;
@@ -434,7 +531,9 @@ Art.sabers = (() => {
         if (m.preview) {
           // Predict the shoulder at full extension, not at the first
           // wind-up pose, where it is still drawn back.
-          shoulder.set(m.hand * 0.39, 1.595, 0.093).applyMatrix4(body.matrixWorld);
+          shoulder
+            .set(arm.upper.position.x, arm.upper.position.y - 0.051, 0.093)
+            .applyMatrix4(body.matrixWorld);
           const extra = max(0, shoulder.distanceTo(aim) - 1.96);
           shoulder.addScaledVector(delta.subVectors(aim, shoulder).normalize(), extra);
         }
@@ -457,7 +556,8 @@ Art.sabers = (() => {
       grip.x += m.hand * 0.226 * cos(c.angle) * pullback;
       grip.z -= m.hand * 0.226 * sin(c.angle) * pullback;
       delta.subVectors(grip, shoulder);
-      if (delta.length() > 0.842) grip.copy(shoulder).addScaledVector(delta, reach / delta.length());
+      if (delta.length() > extension - 0.002)
+        grip.copy(shoulder).addScaledVector(delta, reach / delta.length());
       pull(original, grip, m.hand, plan, pin);
       grip.applyMatrix4(inverse);
       original.premultiply(bodyRot);

@@ -44,6 +44,7 @@ for (const name of [
     "smith",
     "townsfolk",
     "visage",
+    "patina",
     "town",
     "workshop",
     "patrol",
@@ -185,6 +186,40 @@ test("all six residents keep adult proportions, moving garments and planted step
     }
   }
   assert(heights.size >= 5, "distinct statures");
+});
+
+test("the three stranded passengers kneel on a shin then rise onto both boots", () => {
+  for (const i of [2, 3, 5]) {
+    const g = A.neighbor(i),
+      u = g.userData,
+      { geom, parts } = u.hitSurface;
+    const p = geom.attributes.position.array,
+      rest = p.slice();
+    const soles = parts.filter((part) => part.joint.position.y === -0.438);
+    assert(soles.length);
+    for (let d = 0; d <= 24; d++) {
+      const amount = 1 - d / 24;
+      u.stride(d / 48, (d * 11) / 48, 0, 0, 0.71 * amount, 0, amount);
+      const low = [Infinity, Infinity, Infinity];
+      for (const { joint, p: local, offset } of soles) {
+        for (let j = 1; j < local.length; j += 3) {
+          const zone = joint.parent.position.x > 0 ? 0 : local[j] < -0.1 ? 1 : 2;
+          low[zone] = Math.min(low[zone], p[j + offset]);
+        }
+      }
+      near(low[0], 0, 0.005);
+      near(low[1], 0, 0.005);
+      if (d === 0) near(low[2], 0, 0.005);
+      else assert(low[2] > 0.01);
+      assert(geom.attributes.normal.array.every(Number.isFinite));
+    }
+    u.stride(0, 0, 0);
+    assert(
+      rest.every((v, j) => Math.abs(v - p[j]) < 0.000001),
+      "no permanent pleat after standing up",
+    );
+    A.release(g);
+  }
 });
 
 test("arc-length delivery clocks traverse both depots continuously in either direction", () => {

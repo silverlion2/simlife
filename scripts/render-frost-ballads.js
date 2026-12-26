@@ -15,9 +15,7 @@ const width = 432,
   foot = 296,
   columns = 6,
   poses = 24;
-const samples = 2,
-  W = width * samples,
-  H = height * samples;
+const scaleDefaults = { width, height, foot, origin: width / 2, samples: 2 };
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const vertex = 9;
 // Surface grain is evaluated in the animated part's local coordinates.
@@ -114,13 +112,15 @@ function geometry(Art, rig, frame) {
   });
   return { left, right, top, bottom, pieces };
 }
-function raster(geo, scale) {
+function raster(geo, scale, frame = scaleDefaults) {
+  const {width,height,foot,origin,samples} = frame;
+  const W=width*samples, H=height*samples;
   const depth = new Float32Array(W * H).fill(-1000);
   const color = new Float32Array(W * H * 6);
   const ratio = scale * samples;
   for (const { v, index } of geo.pieces) {
     for (let i = 0; i < v.length; i += vertex) {
-      v[i] = W / 2 + ratio * v[i];
+      v[i] = origin * samples + ratio * v[i];
       v[i + 1] = foot * samples - ratio * v[i + 1];
     }
     for (let j = 0; j < index.length; j += 3) {

@@ -222,7 +222,7 @@
     guard.oncancel = e => e.preventDefault();
     guard.showModal();
   }
-  function event(type, p) {
+  function event(type, p, origin = null) {
     view?.event(type, p);
     if (game?.wreck && s.sound) music?.sea(game, type, p);
     if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
@@ -743,8 +743,7 @@
       case "hurt":
         music?.strike(7);
         note(100, 36, 0.22, "triangle", 0.062);
-        if (view.feedback)
-          $("#shade").animate?.([{ boxShadow: "inset 0 0 90px 24px #c91216bc" }, { boxShadow: "none" }], 300);
+        FrostInjury.signal($("#injury"), view, game, p, origin);
         break;
       case "level":
         say("升至 " + p + " 级 · 获得技能点");

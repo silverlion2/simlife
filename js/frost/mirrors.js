@@ -401,12 +401,12 @@ Art.mirrors = (() => {
     const { ornament, mantle } = subject.userData;
     const point = ornament
       ? ornament.plate.getWorldPosition(new T.Vector3())
-      : mantle.localToWorld(new T.Vector3(0.421, 0.842, -0.641));
+      : mantle.localToWorld(new T.Vector3(0.341, 1.091, -0.68));
     const angle = -Math.atan2(point.x, point.z) - 0.117;
     const depth = point.z * cos(angle) - point.x * sin(angle);
     const slope = (camera.position.y - center) / camera.position.z;
     const offset = (point.y - center - depth * slope) / hypot(1, slope);
-    return { angle, offset: offset + 0.058, zoom: center > 1.4 ? 2.75 : 2.25 };
+    return { angle, offset: offset + 0.053, zoom: center > 1.4 ? 2.94 : 2.467 };
   }
 
   function preview(view, canvas, id, angle, onBack = false) {
@@ -473,7 +473,7 @@ Art.mirrors = (() => {
     const buckle = new Form(), hide = Art.hide(0x47281f);
     const links = sides.map((d) => {
       const a = pi * 10 / 14 + d * 0.152;
-      const tab = new T.Vector3(0.328 * sin(a), 1.104 + 0.023 * d, 0.272 * cos(a));
+      const tab = new T.Vector3(0.23 * sin(a), 1.35 + 0.021 * d, 0.203 * cos(a));
       buckle.box(hide, tab.x, tab.y, tab.z, 0.052, 0.077, 0.03, 0, a);
       buckle.rock(p.trim, tab.x, tab.y, tab.z - 0.014, 0.031, 0.044, 0.026);
       const belt = new Form();
@@ -515,7 +515,7 @@ Art.mirrors = (() => {
     const rig = casting(id, studio);
     const { root, clip } = rig;
     const straps = harness(root, tone[id], cape, studio);
-    clip.scale.setScalar(0.875);
+    clip.scale.setScalar(0.763);
     // A separate, single draw keeps every original combat triangle and
     // guard index intact. Photo mode records the few moving joints and
     // reconstructs this mesh without advancing the suspension.
@@ -546,10 +546,10 @@ Art.mirrors = (() => {
       backing.fill(-Infinity);
       for (let i = first; i < backing.length; i++) {
         const x = points[3 * i], y = points[3 * i + 1];
-        if (x < 0.142 || x > 0.724 || y < 0.378 || y > 1.331) continue;
-        const dx = max(0, abs(x - 0.436) - 0.118), dy = max(0, abs(y - 0.865) - 0.177);
+        if (x < 0.094 || x > 0.637 || y < 0.609 || y > 1.569) continue;
+        const dx = max(0, abs(x - 0.349) - 0.105), dy = max(0, abs(y - 1.096) - 0.162);
         const edge = dx * dx * 13.3 + dy * dy * 7.67;
-        backing[i] = -0.558 + 0.193 * (y - 0.86) + 0.164 * (x - 0.431) - edge;
+        backing[i] = -0.558 + 0.193 * (y - 1.095) + 0.164 * (x - 0.342) - edge;
       }
       // Spread contact along the weft before moving any one vertex.
       // A sharp reversal can push an entire fold through the backing.
@@ -576,10 +576,10 @@ Art.mirrors = (() => {
       const m = cape.matrixWorld.elements;
       const a = clamp((-m[9] - 0.13) * 1.63, 0, 1);
       if (!a) return;
-      let seat = -0.379;
+      let seat = -0.316;
       for (let i = stride * 9; i < pos.length; i += 3) {
-        const dx = max(0, abs(pos[i] - 0.422) - 0.073);
-        const dy = max(0, abs(pos[i + 1] - 0.834) - 0.061);
+        const dx = max(0, abs(pos[i] - 0.34) - 0.066);
+        const dy = max(0, abs(pos[i + 1] - 1.087) - 0.055);
         seat = min(seat, pos[i + 2] - 0.056 + 7.15 * (dx * dx + dy * dy));
       }
       const t = min(1, (fall - 0.27) * 3.63);
@@ -644,7 +644,7 @@ Art.mirrors = (() => {
       const heading = 0.288 + step * 0.068;
       clip.rotation.y = pi - heading;
       const q = clip.position;
-      q.set(0.424 + 0.013 * abs(step), 0.999 + 0.009 * step - 0.018 * hit, -0.602 - 0.021 * run);
+      q.set(0.342 + 0.012 * abs(step), 1.23 + 0.009 * step - 0.018 * hit, -0.652 - 0.021 * run);
       const sway = clamp(-0.51 * arc + 0.056 * spin + 0.052 * sin(gait - 0.7) * run, -0.21, 0.21);
       const turns = gait * 0.364 + 0.198 * hit + arc * 0.867;
       tilt(rig, -fall, arc * -0.49, arc, sway, turns);

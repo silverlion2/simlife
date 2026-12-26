@@ -14,16 +14,37 @@
   --case-edge:
     inset 0 0 0 1px #120d0a, inset 0 0 0 2px #93724f65, inset 0 0 10px 1px #010105a3, 0 2px 3px #01000391;
   --umber: #130f0e;
+  --vestry: linear-gradient(0deg, #0908087a, transparent 14%, #120d0b0f 72%, #08050535),
+    url("../assets/frost/vestry.webp") center / 100% 100% no-repeat, #101414;
   --hot-iron: #ddac6d;
 }
 #shade {
+  overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 46%, transparent 37%, #0505091a 59%, #08080bb3 99%),
     linear-gradient(#0303097d, transparent 20%, transparent 72%, #050408ba);
 }
 #game:not(:has(#hud[hidden])) #shade {
   box-shadow: inset 0 -17px 48px #05040445;
+}/* A tapered edge glint points back at an incoming blow. The overlay
+   stays clear of the fighter, the foe's wind-up and all damage numbers. */
+#injury {
+  position: absolute;
+  opacity: 0;
+  width: clamp(356px, 59vmin, 916px);
+  height: clamp(165px, 32vmin, 465px);
+  background:
+    radial-gradient(ellipse 40% 2% at center, #ffcb8d, #ed6a3be0 46%, transparent 99%),
+    radial-gradient(ellipse 42% 26% at center, #eb4821a3, #b61b11a3 26%, transparent 94%),
+    radial-gradient(ellipse closest-side at center, #9d1212e8, #7a0a10a3 33%, transparent 100%);
 }
+#injury.diffuse {
+  inset: 0;
+  height: auto;
+  width: auto;
+  background: radial-gradient(ellipse 65% 67%, transparent 53%, #8b090c5c 74%, #b31815d8);
+}
+
 #status {
   filter: drop-shadow(0 3px 4px #010005bb);
 }
@@ -433,4 +454,19 @@
   box-shadow:
     inset 2px 2px 4px 2px #050105ad,
     inset 0 -4px 6px 1px #0802034e;
+}
+
+/* The same light well frames the hero in the workshop and when enlarged.
+   Only the empty architecture is painted. Keep both rack and armour live. */
+#window #content .showpiece:is(.outfit-preview, .kn-stage),
+#window.inspecting #content .showpiece:has(#mannequin) {
+  background: var(--vestry);
+  box-shadow: inset 0 -15px 28px #09060466, inset 0 0 0 1px #0a0807;
+}
+#window.inspecting .showpiece:has(#mannequin)::before,
+#window.inspecting .showpiece:has(#mannequin)::after {
+  display: none;
+}
+#window #content .showpiece #mannequin {
+  background: transparent;
 }

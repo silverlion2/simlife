@@ -2,6 +2,10 @@
 
 ## Frost Harbor
 
+The aged landing, tidal arch, lighthouse foundations, glacial shelves and loose ice are original meshes built in `landing.js`, `obelisk.js` and `calving.js`. The ice and the wake use the same generated wave data. Mountain folds in `fjord.js` are computed from neighboring points on each ridge. No network texture or environment map is needed.
+
+The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe3.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
+
 The Mirror Hall illustration in `assets/frost/prism.webp` is an original generated plate for the three duels. Geometry, lighting, insignia, projected marks, keepsakes, attack sounds and reflections come from the game's own code. `npm run art:frost:hud` draws the metal settings and leather in `palladium.webp` and `charhide.webp` from deterministic procedural surfaces.
 
 The chapter paintings in `assets/frost/threshold.webp` are an original generated triptych for this game. The forest, foundry and mirror court occupy three equal strips of a 1024 × 1536 canvas. The loader and the arena buttons share the same WebP. The figures in front of them at the gate are live opponent rigs.
@@ -20,7 +24,7 @@ The 1920 × 2688 transparent atlas in `assets/frost/fittings.png` is rendered fr
 
 The belt charm atlas `assets/frost/reliquary.png` (896 × 1120) comes from the same workbench and includes 20 renditions of the four in-game articulated relics. Rebuild it with `npm run build:frost:relics`. Each image has its own clear alpha border. The 3840 × 4096 sheet in `assets/frost/sentries.png` is rendered from the game's own melee, caster, boss and coastal rigs with `npm run build:frost:sentries`. It contains 160 movement, attack, recoil and defeat poses. The route editor samples the four existing expedition backgrounds into smaller canvases.
 
-The software WebGL fallback can display `assets/frost/harbor-dusk.webp` (5353 × 2700), an orthographic lighting pass generated from the actual starting harbor by `npm run build:frost:harbor`. The generated `js/frost/harbor-pass.js` includes its projection, layout signature and water sampling mask. Regenerate both after changing the starting harbor geometry, its lights, or the glint sampler.
+The software WebGL fallback can display `assets/frost/harbor-dusk.webp` (5540 × 2609), an orthographic lighting pass generated from the actual starting harbor by `npm run build:frost:harbor`. The generated `js/frost/harbor-pass.js` includes its projection, layout signature and water sampling mask. Regenerate both after changing the starting harbor geometry, its lights, or the glint sampler.
 
 The remaining local PNGs in `assets/frost` are original artwork generated for this project using OpenAI ImageGen. All source images remain at their original resolution. The game reads regions of the atlases at runtime.
 
@@ -50,10 +54,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
-| `knights.png` | 1448 × 1086 | Knight and raider animation poses with alpha |
-| `company.png` | 1619 × 971 | Archer, arcanist and armored guardian poses with alpha |
-| `companions.png` | 1619 × 971 | Fifteen animation poses for the knight, musketeer and musician |
-| `foes.png` | 1619 × 971 | Forest giant, reaper and crystal priest, including distinct recoil frames |
+| `troupe0.webp` through `troupe3.webp` | 4 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 526 alpha poses, including the squad and six land opponents |
 | `colors.png` | 1774 × 887 | The four company banners and four route materials |
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |
@@ -92,3 +93,5 @@ The older manifest and source packs below are outside the Frost Harbor web distr
 `assets/isokennynl` has no colocated license or source metadata. It is retained as source-only and excluded from packaged builds until its origin is resolved or the files are removed in a reviewed change.
 
 The repository-level license is also unresolved: `package.json` declares ISC while `README.md` says MIT and no root license file exists. Project-owned branding, character, and custom-source rights must be documented after that legal choice is made.
+
+The empty armory chapel in `assets/frost/vestry.webp` is an original generated illustration for the equipment inspector, encoded to WebP at 1254 × 1254. All armour, characters, weapons and the two-material inlaid stone dial are runtime geometry. The dial is built in `js/frost/dais.js`.

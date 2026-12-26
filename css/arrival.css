@@ -1,10 +1,10 @@
 /* The east pier is rendered live over a full-bleed view of our harbor.
    Leave the beam, the ridge line and the view across the fjord open. */
 #entryHaven {
-  --cream: #f7e2b9;
-  --steel: #b3c6ce;
-  --sun: #f9ce81;
-  --amber: #ddb073;
+  --cream: #f3dfba;
+  --steel: #c7bfaf;
+  --sun: #e8bf82;
+  --amber: #d4ae80;
   --breath: clamp(9px, 2.4vh, 34px);
   --intro: clamp(14px, min(1.27vw, 2.05vh), 25px);
   position: fixed;
@@ -27,6 +27,7 @@
 #entryVista {
   object-fit: cover;
   object-position: 46% 26%;
+  filter: saturate(.789) brightness(.897);
   pointer-events: none;
   z-index: -3;
 }
@@ -40,9 +41,9 @@
   pointer-events: none;
   z-index: -1;
   background:
-    linear-gradient(90deg, #06101aef, #050f1cc7 26%, #050f1c8a 36%, transparent 51%),
-    linear-gradient(#0109175c, transparent 11%, transparent 82%, #020711bf 100%),
-    radial-gradient(ellipse at 61% 54%, transparent 59%, #020812ad 98%);
+    linear-gradient(90deg, #0c090ae8, #0a080cbd 26%, #08080c8f 36%, transparent 51%),
+    linear-gradient(#13090a73, transparent 14%, transparent 82%, #080607c4 100%),
+    radial-gradient(ellipse at 62% 49%, transparent 46%, #0a090cbc 97%);
 }
 .entry-desk {
   --desk: clamp(321px, min(33.35vw, 57vh), 678px);
@@ -72,11 +73,15 @@
   letter-spacing: .17em;
   text-indent: -.038em;
   color: var(--cream);
-  background: linear-gradient(165deg,#fff9eb 12%,#ffe8b5 49%,#e1b775 72%,#fbdaa5 91%);
+  background:
+    linear-gradient(168deg,#faf1d9fc 15%,#ebc89fe0 41%,#fff8e7fa 47%,#a3784dd4 68%,#f9deade6 85%),
+    var(--leather);
   background-clip: text;
   -webkit-text-fill-color: transparent;
   text-shadow: none;
-  filter: drop-shadow(0 2px 1px #54321e) drop-shadow(0 0 19px #dfa74e4f);
+  filter:
+    drop-shadow(0 1px 0 #f7dfb0a3) drop-shadow(0 3px 0 #482318)
+    drop-shadow(0 6px 6px #030308) drop-shadow(0 0 17px #b7804a3b);
 }
 .entry-mark {
   grid-column: 2;
@@ -158,14 +163,14 @@
   aspect-ratio: 1;
   display: block;
   margin-bottom: .6em;
-  box-shadow: 0 0 0 1px #94a7b45e, inset 0 0 9px #0006;
-  background-color: #0a131ee6;
-  border-radius: 2px;
+  box-shadow: 0 0 0 1px #8c7250ad, inset 0 0 0 1px #201713, inset 0 0 10px #050405ab;
+  background-color: #151415ed;
+  border-radius: 1px;
   transition: box-shadow .21s;
 }
 .entry-weapons button[aria-pressed="true"] { color: #ffe6b3; font-weight: 700 }
 .entry-weapons button[aria-pressed="true"] i, .entry-swatches button[aria-pressed="true"] i {
-  box-shadow: 0 0 0 1px #ffeebd, 0 0 0 3px #a57737, 0 2px 24px #f19c404f, inset 0 0 10px #ffc35a77;
+  box-shadow: 0 0 0 1px #f3d397, 0 0 0 3px #785632, 0 2px 18px #e79b4759, inset 0 0 10px #ffc35a61;
   position: relative;
 }
 .entry-weapons button:hover i, .entry-swatches button:hover i { outline: 1px solid var(--sun) }
@@ -259,15 +264,15 @@
   justify-content: center;
   position: relative;
   isolation: isolate;
-  color: #2b1907;
+  color: #ffeabf;
   font-weight: 900;
   font-size: 1.2em;
   letter-spacing: .23em;
   width: 100%;
   padding: .73em;
   clip-path: polygon(var(--notch) 0,calc(100% - var(--notch)) 0,100% var(--notch),100% calc(100% - var(--notch)),calc(100% - var(--notch)) 100%,var(--notch) 100%,0 calc(100% - var(--notch)),0 var(--notch));
-  background: linear-gradient(#fff3ca 0%,#c79455 84%,#9b6a32 91%,#f8dda1 99%);
-  text-shadow: 0 1px 2px #ffedb7;
+  background: var(--inlay);
+  text-shadow: 0 2px 2px #0b0302, 0 0 8px #953b1d;
 }
 #entryDepart::before,#entryDepart::after {
   content: "";
@@ -275,18 +280,49 @@
   z-index: -1;
   inset: 1px;
   clip-path: inherit;
-  background: #52341b;
+  background: #271815;
 }
 #entryDepart::after {
   inset: 3px;
-  box-shadow: inset 0 0 0 1px #ffe6a670;
+  box-shadow:
+    inset 0 0 0 1px #c39769cc, inset 0 2px 0 #f9d7a654,
+    inset 0 0 0 4px #10090785, inset 0 -6px 17px #1305058a;
   background:
-    linear-gradient(97deg,#5526024d, transparent 20%, transparent 80%, #52230566),
-    linear-gradient(#f7da99 0,#edc379 27%,#d49c50 92%,#c28c47 98%);
+    radial-gradient(ellipse 66% 127% at 51% 24%, #c45d342d, transparent 76%),
+    linear-gradient(98deg,#15060880, transparent 22%, transparent 78%, #0e060880),
+    linear-gradient(#b55b34be 0%,#742414bd 43%,#621912c9 56%,#4b100bce 97%),
+    var(--leather);
 }
+#entryDepart span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .77em;
+}
+#entryDepart span::before, #entryDepart span::after {
+  content: "";
+  width: .309em;
+  height: .309em;
+  transform: rotate(45deg);
+  background: linear-gradient(139deg, #ae7b45, #ce9f63 40%, #6a3543 47%, #360e0a);
+  border: 1px solid #daa669;
+  box-shadow: 0 0 0 2px #1d0f09bf;
+}
+#entryDepart span::after { margin-left: -.23em }
+#entryDepart:hover::after { filter: brightness(1.272) saturate(1.067) }
+#entryDepart:active::after { filter: brightness(.829) }
 #entryDepart:focus-visible::before { background: white }
 #entryDepart:focus-visible { filter: brightness(1.25) }
-#entryDepart kbd { position:absolute; right: 1.3em; font-size: max(11px,.62em) }
+#entryHaven #entryDepart kbd {
+  position:absolute;
+  right: 1.49em;
+  padding: .14em .37em;
+  font-size: max(11px,.62em);
+  color: #e7c792;
+  border-color: #c8995e88;
+  background: #13060878;
+  opacity: 1;
+}
 .entry-actions { text-align: center }
 #entryAlert {
   padding-top: .95em;
@@ -334,7 +370,7 @@
   .entry-move { left: 71.4% }
   .entry-desk { left: 4.21vw }
   .entry-vignette {
-    background: linear-gradient(90deg,#020c1ae8,#030d19ad 29%,transparent 57%),linear-gradient(transparent 81%,#040a15e0);
+    background: linear-gradient(90deg,#0c090aea,#0a080cbb 29%,transparent 57%),linear-gradient(transparent 81%,#080607db);
   }
 }
 @media (max-height: 688px) {

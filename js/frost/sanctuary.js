@@ -680,7 +680,11 @@ Object.assign(
         } else if (frozen) {
           geode(f, x, z, height + rand() * 1.13, rand);
           if (i % 3 === 0) geode(f, x * 0.894, z * 0.894, 0.76 + rand() * 1.185, rand);
-        } else if (!(i % 2)) pine(f, x, z, height + 3.24, false, rand);
+        } else if (!(i % 2)) {
+          // The shoulder camera sees the spruce from below. Use the quay's
+          // crosswise sprays without drawing more samples from the scene RNG.
+          pine(f, x, z, height + 3.24, false, rand, 0, false, true);
+        }
       }
       for (let j = 0; j < 20; j++) {
         const a = ((j + 0.5) * tau) / 20,

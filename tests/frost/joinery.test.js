@@ -36,6 +36,7 @@ for (const name of [
     "daylight",
     "art",
     "contours",
+    "patina",
     "town",
     "workshop",
     "automata",
@@ -395,4 +396,73 @@ test("a folded or lowered party marker never changes the street map", () => {
     assert.equal(standard.scale.y, scale);
   }
   Art.release(standard);
+});
+
+test("one shared atlas dresses panes, ironwork and sewn canvas without new draws or material leaks", () => {
+  const boards = Art.tile(0).material,
+    iron = Art.alloy(0).material,
+    glow = Art.lit(0).material;
+  const shared = [boards, iron, glow, boards.map];
+  const released = new Set(),
+    watch = (event) => released.add(event.target);
+  const original = shared.map((m) => m.onBeforeCompile);
+  const programs = new Set();
+  for (const m of shared) m.addEventListener("dispose", watch);
+  try {
+    for (const software of [false, true]) {
+      Art.configure(software);
+      const f = new Art.Form();
+      Art.flag(f, 0, 0, 3.7);
+      Art.lantern(f, 2, 0, 2.23);
+      const expected = new Set(f.parts.keys()).size;
+      const group = Art.patina.bake(f, true);
+      const meshes = group.children.filter((o) => o.isMesh);
+      assert.equal(meshes.length, expected);
+      assert.equal(meshes.filter((o) => !o.material.transparent).length, 3);
+      for (const { geometry, material } of meshes) {
+        if (material.transparent) continue;
+        assert(!shared.includes(material));
+        const name = material.isMeshStandardMaterial
+          ? "standard"
+          : material.isMeshBasicMaterial
+            ? "basic"
+            : "phong";
+        const stage = { ...T.ShaderLib[name], uniforms: {} };
+        material.onBeforeCompile(stage);
+        programs.add(material.customProgramCacheKey());
+        const { position, sails, pane } = geometry.attributes;
+        assert(!geometry.userData.polish, "the sparse paint marks were packed and released");
+        assert(position.array.every(Number.isFinite));
+        if (name === "standard") {
+          assert.equal(material.map, boards.map);
+          assert.equal(sails.count, position.count);
+          assert(sails.array.some(Boolean));
+          assert.match(stage.fragmentShader, /dockCover/);
+          assert.match(stage.vertexShader, /attribute float sails/);
+        } else if (name === "basic") {
+          assert.equal(pane.count, position.count);
+          assert(pane.array.every(Number.isFinite));
+          assert.match(stage.vertexShader, /attribute vec2 pane/);
+          assert.match(stage.fragmentShader, /interior/);
+        } else {
+          assert(material.shininess >= 30, "watch shelters recognise the iron");
+          assert.equal(stage.uniforms.smithScale.value, boards.map);
+          assert.match(stage.fragmentShader, /casting/);
+          assert.match(stage.fragmentShader, /reflected/);
+        }
+        material.addEventListener("dispose", watch);
+      }
+      Art.release(group);
+      assert(meshes.every((o) => o.material.transparent || released.has(o.material)));
+    }
+    assert.equal(programs.size, 3);
+    assert(!shared.some((m) => released.has(m)));
+    assert.deepEqual(
+      shared.map((m) => m.onBeforeCompile),
+      original,
+    );
+  } finally {
+    for (const m of shared) m.removeEventListener("dispose", watch);
+    Art.configure(true);
+  }
 });

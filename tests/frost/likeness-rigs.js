@@ -510,7 +510,7 @@ async function likeness() {
     ];
     const snapshots = [];
     const mantle = hero.userData.mantle;
-    const trim = mantle.children.filter((node) => ["Pendant", "Collar chain"].includes(node.name));
+    const trim = mantle.userData.necklace.children.filter((node) => ["Pendant", "Collar chain"].includes(node.name));
     ensure(trim.length === 3, "untracked pendant joints");
     const drape = mantle.children.find((o) => o.userData.inertia).geometry.attributes.position;
     const chain = () =>
@@ -704,6 +704,22 @@ async function likeness() {
   const sweep=[-.287,.327,1.48,-1.38,-.287].map(watch);
   ensure(sweep[0]>2 && sweep[1]<-2 && !sweep[2] && !sweep[3] && sweep[0]===sweep[4], "portrait sightline "+sweep);
   Art.release(guest);
+  // Also exercise the actual pier pose. The portrait leans over the
+  // planted feet, tucks the chin and looks slightly below the lens.
+  const shore = new Frost.World(Frost.initial(0), () => {}, () => .5);
+  const arrival = Art.muster.dress(shore, {worn: shore.s.equip, portrait: look});
+  const relaxed = {x:0,z:0,walk:0,swing:0,dash:0,flash:0,angle:-.367,atEase:1,pierRelax:1};
+  const take = time => {
+    arrival.userData.pose(relaxed, time);
+    return arrival.userData.expression.packed;
+  };
+  const neutralView = take(.023);
+  const shoulder = arrival.userData.mantle;
+  ensure(shoulder.parent.position.y < -.03 && shoulder.rotation.x > .031, "pier weight missing");
+  ensure(bearing(neutralView) > 1 && ((neutralView >>> 28) & 3) === 2, "pier gaze " + neutralView);
+  ensure(((take(.917) ^ neutralView) & 0xff0000) !== 0, "silent portrait is not breathing");
+  ensure((take(2.231) & 255) > 230 && (take(2.495) & 255) < 64, "blink not released");
+  Art.release(arrival);
   return {
     shapes,
     branches,

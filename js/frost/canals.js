@@ -51,6 +51,31 @@ Art.canals = (() => {
       flag: 0xbcbed3,
     },
   ];
+  // The district spans 103 m from bank to bank. Even the most
+  // distant spire must be inside the *toe* of the nearest island.
+  // Anchor all three rings in the world so walls can never be hidden
+  // by a hill which follows the player around the map.
+  function sound(sky) {
+    const islands = sky.children.find((node) => node.geometry?.attributes.face);
+    islands.scale.set(2.482, 2.156, 2.482);
+    islands.position.y = 0.338;
+    sky.userData.reach = 384;
+    return sky;
+  }
+  // Preserve a stratified skyline instead of flattening every building
+  // beyond the normal arena fog into the same ink. Both rendering paths
+  // apply the thin layer of sea smoke in the output colour space.
+  const haar = `
+    vec3 tidalMist(vec3 rgb, vec3 at, float depth) {
+      float distanceBand=smoothstep(23.,114.,depth);
+      float eddy=sin(at.z*.256+sin(at.x*.169)*1.57)+.45*sin(dot(at.xz,vec2(.471,.229)));
+      float veil=1.-smoothstep(.15,8.59+eddy*1.46,at.y);
+      vec3 silver=vec3(.568,.626,.691)+vec3(.033,.036,.046)*eddy;
+      float stripe=.23*veil*smoothstep(16.,52.,depth);
+      return mix(rgb, silver, .52*distanceBand+stripe);
+    }
+  `;
+
   // Derive tiny bevels from the same cracks that are visible in the
   // albedo. Pooled water is locked to the ground under both cameras.
   function materials(n, clock = { value: 0 }) {
@@ -660,5 +685,5 @@ Art.canals = (() => {
     root.add(f.bake(), Art.precinct.square(s, m, p));
     return root;
   }
-  return { scene, materials, flare, wash, light, columnBase, barrel, crate, arch, hues, surface };
+  return { scene, materials, flare, wash, light, columnBase, barrel, crate, arch, hues, surface, sound, haar };
 })();

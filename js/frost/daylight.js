@@ -19,6 +19,7 @@ const FrostDaylight = (() => {
   const object = v(),
     target = v();
   const uniforms = {
+    roomQuay: { value: 0 },
     roomSky: { value: sky },
     roomSoil: { value: soil },
     roomSun: { value: sun },
@@ -39,6 +40,7 @@ const FrostDaylight = (() => {
     lastScene = scene.id;
     lastFrame = f;
     lastRenderer = gl.info.render;
+    uniforms.roomQuay.value=scene.userData?.quay?1:0;
     sky.set(0.27, 0.368, 0.52);
     soil.set(0.138, 0.093, 0.084);
     sun.set(-0.386, 0.792, 0.461).normalize();
@@ -221,6 +223,31 @@ const FrostDaylight = (() => {
     `
     varying vec3 vRoomPoint;
     varying float vContact;
+    uniform float roomQuay;
+    // Light through the warm shop windows reaches the upward-facing cheek
+    // of a blade. Blue daylight from the quay outlines the opposite edge.
+    // Only the live articulated body receives this extra reflected light.
+    vec3 lampWash(vec3 lit,vec3 albedo,vec3 n,float layer){
+      #ifdef BODY_SHADE
+        if(roomQuay>.5 && layer<1.5){
+          vec3 face=normalize((vec4(n,0.)*viewMatrix).xyz);
+          vec3 lamp=normalize(vec3(-.437,.283,.851));
+          vec3 north=normalize(vec3(.683,.534,-.504));
+          float warm=max(0.,dot(face,lamp));
+          float cold=max(0.,dot(face,north));
+          float high=smoothstep(.024,1.72,vRoomPoint.y);
+          float access=.383+.617*vContact;
+          float plate=step(.51,layer);
+          vec3 amber=vec3(1.,.73,.418),moon=vec3(.427,.691,.941);
+          vec3 glow=amber*(.058+.182*warm)+moon*(.054+.274*cold);
+          vec3 bounce=albedo*(glow+.061*roomSky);
+          float glint=pow(max(0.,dot(face,normalize(vec3(-.275,.639,.734)))),12.);
+          bounce+=plate*(amber*(glint*.127+.016*warm)+moon*pow(cold,3.)*.146);
+          lit+=bounce*access*(.63+.58*high);
+        }
+      #endif
+      return lit;
+    }
     // Transform *both* the eye vector and normal out of the camera frame.
     // Turning or rolling the camera cannot turn a lantern with it.
     vec3 roomRay(vec3 n){

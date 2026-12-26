@@ -270,6 +270,9 @@ Art.haft = (() => {
     rod.z -=
       (0.223 - 0.177 * room) * Math.sin(f * Math.PI) +
       (0.139 - 0.144 * room - (drop ? 0.139 : 0) * room) * push;
+    // As the wrist rolls out of the contact, the poll travels across
+    // the high rim of the helm. Keep the haft ahead of that arc.
+    if (!drop && withdraw > 0) rod.z += .423 * (1-room) * push * ease((withdraw - .026)/.3) * (1-withdraw);
     if (c.age < aim.at) {
       rod.z += 0.152 * (1 - room) * Math.sin(Math.PI * f);
       socket.z -= 0.436 * Math.sin(Math.PI * u);
@@ -355,5 +358,48 @@ Art.haft = (() => {
     const end = to + Math.round((center - to) / (2 * Math.PI)) * 2 * Math.PI;
     ready.setFromUnitVectors(up, axis).multiply(pose.setFromAxisAngle(up, from + (end - from) * b));
   }
-  return { prepare, apply, orient };
+  // The rear cheek of the head can cross a raised visor even while
+  // the cutting edge clears the enemy. Turn about the grip–edge line.
+  // Every candidate shares the same wrist, contact point and reach.
+  const poll = [v(), v()], handle = [v(), v()];
+  const wrist = v(), brow = v(), bearing = q(), candidate = q(), parent = q();
+  function guard(actor, weapon, head, edge, shaft, opponent) {
+    weapon.getWorldPosition(wrist);
+    weapon.getWorldQuaternion(bearing);
+    head.getWorldPosition(brow);
+    handle[0].set(0,.247,0);
+    handle[1].set(0,shaft,0);
+    poll[0].set(-edge.x, edge.y, 0);
+    poll[1].copy(edge);
+    // The cutting face is more than a head width from each end.
+    const here = target.set(0,edge.y,0).applyQuaternion(bearing).add(wrist);
+    if (here.distanceToSquared(brow) > 1.12) return;
+    const armour = Art.clearance.shell(actor);
+    const free = frame =>
+      Art.clearance.clear(armour, wrist, frame, poll) && Art.clearance.clear(armour, wrist, frame, handle);
+    if (free(bearing)) return;
+    if (opponent?.userData.hitSurface) {
+      touch.actor = opponent;
+      touch.pick.copy(opponent.matrixWorld).invert();
+    }
+    pivot.copy(edge).normalize().applyQuaternion(bearing);
+    for(let i=1;i<=26;i++) {
+      const twist = (i%2?1:-1) * Math.ceil(i/2) * .034;
+      candidate.copy(bearing).premultiply(tilt.setFromAxisAngle(pivot, twist));
+      if (!free(candidate)) continue;
+      if (touch.actor) {
+        rod.copy(up).applyQuaternion(candidate);
+        side.set(Math.sign(edge.x),0,0).applyQuaternion(candidate);
+        start.copy(wrist).addScaledVector(rod,edge.y).addScaledVector(side,.008-abs(edge.x));
+        if (!Art.glance.clearLine(touch,start,side,2*abs(edge.x)-.037) ||
+            !Art.glance.clearLine(touch,start.copy(wrist).addScaledVector(rod,.212),rod,shaft-.212)) continue;
+      }
+      weapon.parent.getWorldQuaternion(parent);
+      weapon.quaternion.copy(parent.invert()).multiply(candidate);
+      touch.actor = null;
+      return true;
+    }
+    touch.actor = null;
+  }
+  return { prepare, apply, orient, guard };
 })();

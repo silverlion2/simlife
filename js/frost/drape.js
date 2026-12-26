@@ -4,13 +4,96 @@
 Art.drape = (() => {
   const { T } = Art,
     F = FrostFabric;
+  // The cloth above the fork keeps the original grid and attachment
+  // coordinates. Below it, use adjacent columns as two independent
+  // selvedges. They share the tip, never a triangle across the opening.
+  function vent(geometry, cut) {
+    const { widthSegments: width, heightSegments: height } = geometry.parameters;
+    const center = width / 2,
+      stride = width + 1;
+    const row = Math.round(height * (cut === 1 ? 0.7 : 0.6));
+    const faces = [];
+    for (let j = 0; j < height; j++) {
+      for (let i = 0; i < width; i++) {
+        const a = j * stride + i,
+          b = a + stride;
+        if (i !== center - 1 || j <= row) faces.push(a, b, a + 1);
+        if (i !== center - 1 || j < row) faces.push(b, b + 1, a + 1);
+      }
+    }
+    geometry.setIndex(faces);
+    const uv = geometry.attributes.uv;
+    const pattern = new Float32Array(width + 1);
+    const hem = new Float32Array(stride * (height + 1));
+    for (let i = 0; i <= width; i++) {
+      const k = i < center ? i / (center - 1) - 1 : i / center - 1;
+      pattern[i] = k;
+      for (let j = row + 1; j <= height; j++) uv.setX(j * stride + i, (1 + k) / 2);
+      for (let j = 0; j <= height; j++) {
+        const edge = Math.abs(j > row ? k : (2 * i) / width - 1);
+        if (cut === 1) {
+          // Leave enough cloth beside the opening to bind both edges.
+          hem[j * stride + i] = 0.068 + 0.417 * Math.max(0, 1 - (edge / 0.434) ** 1.42) ** 1.18;
+        } else if (cut === 2) {
+          // Confine the scallops to the heavy hem; don't run a pointed
+          // pleat up through the owner's crest or the shoulder clasp.
+          const wave = Math.sin(4 * Math.PI * edge);
+          hem[j * stride + i] = 0.141 + 0.076 * edge + 0.097 * wave * wave * (j / height) ** 4;
+        }
+      }
+    }
+    // Each fold starts at a common tip, held just behind the knees.
+    // The short cut has less loose cloth available to catch the wind.
+    const gain = cut === 1 ? 0.727 : cut === 2 ? 0.886 : 1;
+    const ease = new Float32Array(height + 1);
+    for (let j = row + 1; j <= height; j++) ease[j] = gain * ((j - row) / (height - row)) ** 1.27;
+    function hang(p, time, run, wind) {
+      for (let j = row + 1; j <= height; j++) {
+        for (let i = 0; i <= width; i++) {
+          const n = 3 * (j * stride + i),
+            side = i < center ? -1 : 1;
+          const edge = Math.abs(pattern[i]);
+          const curl = (1 - edge) ** 6;
+          const gust = Math.sin(2.17 * time + 1.179 * side - 0.393 * j);
+          const loose = ease[j] * (1 - 0.426 * edge);
+          p[n] += side * loose * (0.057 + 0.134 * run + 0.096 * wind + 0.009 * gust);
+          p[n + 1] += loose * (0.025 * curl + 0.031 * run);
+          p[n + 2] -= loose * (0.036 * curl + 0.017 * gust);
+        }
+      }
+    }
+    // Use the same post-IK shin and boot positions as the collision
+    // solver. Only change the resting pattern, not the live vertices:
+    // the two free panels have inertia as the feet plant and recover.
+    function strideWind(p, legs) {
+      for (let leg = 0; leg < 2; leg++) {
+        const offset = 8 + leg * 16,
+          side = leg ? 1 : -1;
+        const heel = legs[offset + 2] + legs[offset + 5];
+        const boot = legs[offset + 1] + legs[offset + 4];
+        const lift = Math.max(0, Math.min(1, (boot - 0.146) * 4.76));
+        const back = Math.max(0, Math.min(1, (-heel - 0.087) * 2.88));
+        for (let j = row + 1; j < ease.length; j++) {
+          for (let i = leg ? center : 0; i < (leg ? stride : center); i++) {
+            const n = 3 * (j * stride + i);
+            const pull = ease[j] * (1 - 0.743 * Math.abs(pattern[i]));
+            p[n] += side * pull * (0.106 * back + 0.066 * lift);
+            p[n + 1] += pull * (0.122 * lift + 0.074 * back);
+            p[n + 2] -= pull * (0.112 * back + 0.055 * lift);
+          }
+        }
+      }
+    }
+    return { row, center, pattern, hem, hang, strideWind };
+  }
   function bind(mesh, legs, arms, weight = 1, fitted = false) {
     // The lamplighter uses a closed gown with its own radial constraints.
     if (!mesh?.userData.fly) return;
     const { geometry } = mesh;
     const { widthSegments: width, heightSegments: height } = geometry.parameters;
     const position = geometry.attributes.position;
-    const skin = F.create(width, height, position.array, weight, mesh.userData.harness);
+    const opening = mesh.userData.vent;
+    const skin = F.create(width, height, position.array, weight, mesh.userData.harness, opening);
     const old = new T.Matrix4(),
       frame = new T.Matrix4(),
       inverse = new T.Matrix4(),
@@ -39,16 +122,16 @@ Art.drape = (() => {
       for (const l of legs) {
         mark(a, l.thigh);
         mark(b, l.shin);
-        mark(c, l.shin, -0.471, -0.032);
-        F.capsule(contacts, slot++, a, b, 0.181);
-        F.capsule(contacts, slot++, b, c, 0.151);
+        mark(c, l.shin, fitted ? l.ankle.position.y + 0.004 : -0.471, -0.032);
+        F.capsule(contacts, slot++, a, b, fitted ? 0.147 : 0.181);
+        F.capsule(contacts, slot++, b, c, fitted ? 0.127 : 0.151);
       }
       for (const arm of arms) {
         mark(a, arm.upper);
         mark(b, arm.lower);
         mark(c, arm.lower, -0.352, 0.027);
-        F.capsule(contacts, slot++, a, b, 0.178);
-        F.capsule(contacts, slot++, b, c, 0.137);
+        F.capsule(contacts, slot++, a, b, fitted ? 0.133 : 0.178);
+        F.capsule(contacts, slot++, b, c, fitted ? 0.11 : 0.137);
       }
     }
     function floorPlane() {
@@ -99,7 +182,9 @@ Art.drape = (() => {
         point.fromArray(p, i);
         anchor.fromArray(p, i - first);
         if (point.distanceToSquared(anchor) > limit * limit) point.sub(anchor).setLength(limit).add(anchor);
-        for (let pass = 0; pass < 3; pass++) {
+        // A rolled edge can touch both calf and thigh. Only points
+        // still touching a capsule need another alternating projection.
+        for (let pass = 0; pass < 8; pass++) {
           let touching = false;
           for (let j = 0; j < contacts.length; j += 8) {
             const r = contacts[j + 6];
@@ -155,6 +240,7 @@ Art.drape = (() => {
       if (moved) {
         mesh.matrixWorld.decompose(end, goal, size);
         legsAndArms();
+        opening?.strideWind(target, contacts);
         if (dt <= 0 || dt > 0.257 || start.distanceToSquared(end) > 24 * size.y * size.y) {
           F.reset(skin, target);
           frame.copy(mesh.matrixWorld);
@@ -198,5 +284,5 @@ Art.drape = (() => {
       if (moved) geometry.computeVertexNormals();
     };
   }
-  return { bind };
+  return { bind, vent };
 })();

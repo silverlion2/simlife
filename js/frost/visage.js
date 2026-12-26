@@ -191,7 +191,7 @@ Art.visage = (() => {
         const x = d * center + r * half;
         const y = h + tilt * u + 0.001 + (0.72 * -1 + 1.72 * v) * aperture * fall;
         const z = max(base(u, x, y), depth(x, y)) + 0.00094 + 0.0079 * fall * (1 - 1.38 * (v - 0.48) ** 2);
-        const dx = x - d * (center - 0.0012),
+        const dx = x - d * (center - 0.0008),
           dy = y - h - 0.00153;
         const radius = Math.sqrt(dx * dx + dy * dy) / 0.00914;
         const fibres = 0.931 + 0.178 * cos(27 * Math.atan2(dy, dx) + 0.36 * radius);
@@ -200,6 +200,12 @@ Art.visage = (() => {
         mix.lerp(pupil, 1 - soft((radius - 0.403) / 0.147));
         mix.lerp(sclera, soft((radius - 0.933) / 0.141));
         mix.multiplyScalar(0.843 - 0.304 * v * v - 0.387 * u * u);
+        // Keep the small sky reflection inside the corneal patch, even
+        // when the distant pass omits the pin-point piece of geometry.
+        const shine = 1.064 * Math.exp(-(((dx + 0.0031) / 0.00192) ** 2 + ((dy - 0.00194) / 0.00158) ** 2));
+        mix.r += shine;
+        mix.g += shine * 0.912;
+        mix.b += shine * 0.803;
         normal.set(0.368 * d + 0.592 * r, 0.691 * (v - 0.5), 1).normalize();
         eye.vertex(socket, xyz.set(x, y, z), normal, k / slices, v);
         const j = socket.c.length - 3;
@@ -528,8 +534,8 @@ Art.visage = (() => {
       Art.craft.brooch(f, brass, 0x76d4c7, -0.114, 1.26, 0.177, 0.035);
     }
   }
-  // Software WebGL: shade the portrait vertices, interpolate the local
-  // grain on cloth only. The full material remains on hardware WebGL.
+  // Software WebGL: shade the portrait vertices and retain local wear on
+  // cloth and armour. The grain stays attached when a speaker turns.
   function lighting(mood) {
     return new T.ShaderMaterial({
       side: T.DoubleSide,
@@ -577,16 +583,31 @@ Art.visage = (() => {
             vec3 soft=vec3(.759,.315,.216)*(.087+.218*edge);
             tint=color*(fill+warm*1.034+soft)+.044*reflectance+.017*edge;
           }
-          warp=vec3(rest.xy+vec2(.49,-.43)*rest.z,step(-.5,finish)*step(finish,.5));
+          warp=vec3(rest.xy+vec2(.49,-.43)*rest.z,finish);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader: `
         varying vec3 tint;
         varying vec3 warp;
         void main(){
-          float thread=sin(warp.x*928.)*sin(warp.y*1172.);
-          float fold=sin(169.*warp.y+44.*warp.x+sin(73.*warp.x));
-          gl_FragColor=vec4(tint*(1.+(.063*thread+.026*fold)*warp.z),1.);
+          vec3 dye=tint;
+          if(abs(warp.z)<.5){
+            float thread=sin(warp.x*928.)*sin(warp.y*1172.);
+            float fold=sin(169.*warp.y+44.*warp.x+sin(73.*warp.x));
+            dye*=1.+.106*thread+.042*fold;
+          }else if(warp.z>.5&&warp.z<1.5){
+            vec2 q=mat2(.853,.522,-.522,.853)*warp.xy;
+            vec3 v=fract(floor(q.xyx*vec3(19.,257.,19.))*vec3(.1031,.11369,.13787));
+            v+=dot(v,v.yzx+19.19);
+            float nick=fract((v.x+v.y)*v.z);
+            float scar=1.-smoothstep(.027,.29,abs(fract(q.y*257.)-.5));
+            float ends=1.-smoothstep(.162,.471,abs(fract(q.x*19.)-.5));
+            float mark=smoothstep(.746,.909,nick)*ends*scar;
+            float grind=sin(q.y*1118.7+2.74*sin(q.x*29.)+sin(q.x*137.));
+            dye*=.938+.103*grind+.126*nick;
+            dye+=vec3(.066,.079,.094)*mark;
+          }
+          gl_FragColor=vec4(dye,1.);
           #include <colorspace_fragment>
         }`,
     });

@@ -19,6 +19,7 @@ Object.assign(
       // A per-ground uniform keeps the original colour before the charter.
       // Toggling the season does not compile four versions of every terrain.
       const pasture = zone === -1 ? { value: new T.Vector4(0.61, 0.78, 0.62, 0) } : null;
+      const wet = pasture ? { value: new T.Color(0.367, 0.144, 0.046) } : null;
       if (mask) m.addEventListener("dispose", () => mask.dispose());
       m.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader
@@ -40,7 +41,37 @@ Object.assign(
         #if BIOME == 0
           float side=min(abs(grid.x)-2.8,abs(grid.y)-2.45);
           float growth=smoothstep(-.48,1.19,side+noise*.89-moss.g*.76);
-          base=mix(base*vec3(.98,1.,1.06),moss*oldHarborGrass.rgb,growth*.9);
+          // Each granite course follows its street into the old compass.
+          // The stones remain the same size at street and planning scales.
+          vec2 lane=abs(grid.x)-2.8>abs(grid.y)-2.45?grid.yx:grid;
+          vec2 cut=lane*vec2(1.887,2.93);
+          vec2 dd=fwidth(cut);
+          float focus=1.-smoothstep(.31,1.13,max(dd.x,dd.y));
+          vec2 gouge=abs(fract((grid*mat2(.307,-.138,.138,.307)+vec2(.49,.27))*.5)*2.-1.);
+          vec3 gravel=texture2D(map,gouge*.481+vec2(.009,.51)).rgb;
+          float chip=dot(gravel,vec3(1.27,3.18,1.19))-.507;
+          cut.y+=.047*chip+.018*sin(lane.x*5.11+lane.y*.893);
+          float row=floor(cut.y);
+          cut.x+=mod(row,2.)*.5+.313*cos(row*7.18)+.061*chip;
+          vec2 seams=abs(fract(cut)-.5)*vec2(1.511,1.);
+          // Recess the joints while keeping the worn shoulders broad.
+          vec2 apron=max(vec2(.0),seams-vec2(.615,.36));
+          float gap=.14-length(apron)+.025*chip;
+          float edge=max(.017,dd.y*.396);
+          float cap=smoothstep(.003-edge,.069+edge,gap);
+          float rise=smoothstep(.039-edge,.102+edge,gap);
+          float ruling=mix(.92,.377+.447*cap+.236*rise,focus);
+          vec2 sl=floor(cut);
+          vec3 bit=fract(vec3(sl.xyx)*vec3(.143,.264,.1021));
+          bit+=dot(bit,bit.zyx+23.39);
+          float tone=fract((bit.x+bit.y)*bit.z)-.5;
+          vec3 bedding=mix(base,gravel,.497);
+          bedding=mix(bedding,vec3(.118,.114,.112),.219);
+          bedding*=vec3(.898,.931,1.011)+tone*vec3(.362,.299,.22);
+          float drain=smoothstep(.369,.851,noise+.082*chip+tone*.09)*(1.-growth);
+          drain*=1.-.861*oldHarborGrass.a;
+          float spray=drain*(.777-.271*rise);
+          base=mix(bedding*ruling*(1.-spray*.537),moss*oldHarborGrass.rgb,growth*.925);
           if(oldHarborGrass.a>0.){
             // Salt and footfall keep the avenue clear. Snow lies in the
             // unworked margins and catches on raised tufts, not on paving.
@@ -91,12 +122,41 @@ Object.assign(
             `
         #include <normal_fragment_maps>
         float relief = dot(base,vec3(.3,.5,.2));
-        normal = normalize(normal + vec3(-dFdx(relief),-dFdy(relief),0.)*1.13);
+        #if BIOME == 0
+          relief+=(.087*rise+.143*cap+.173*max(0.,chip))*focus*(1.-growth);
+          normal=normalize(normal+vec3(-dFdx(relief),-dFdy(relief),0.)*(1.532-spray*.511));
+        #else
+          normal = normalize(normal + vec3(-dFdx(relief),-dFdy(relief),0.)*1.13);
+        #endif
       `,
           );
         if (pasture) {
           shader.uniforms.oldHarborGrass = pasture;
-          shader.fragmentShader = "uniform vec4 oldHarborGrass;\n" + shader.fragmentShader;
+          shader.uniforms.wetLamp = wet;
+          shader.fragmentShader =
+            "uniform vec4 oldHarborGrass; uniform vec3 wetLamp;\n" +
+            shader.fragmentShader
+              .replace(
+                "#include <roughnessmap_fragment>",
+                "#include <roughnessmap_fragment>\nroughnessFactor=clamp(.866-spray*.661,.377,.953);",
+              )
+              .replace(
+                "#include <opaque_fragment>",
+                `
+              // At grazing angles the wet stone catches the paired quay
+              // lamps. Match their actual world coordinates. No extra draw.
+              vec3 walkEye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+              vec3 shine=(vec4(reflect(-walkEye,normal),0.)*viewMatrix).xyz;
+              vec2 waterMark=grid+vec2(shine.x,-shine.z)*2.478/max(shine.y,.19);
+              vec2 ray=abs(waterMark)-vec2(2.83,5.51);
+              float wisp=1.-smoothstep(.0,2.196,length(ray*vec2(1.09,.693)));
+              float along=1.-clamp(abs(dot(walkEye,normal)),0.,1.);
+              float silver=along*along*along;
+              outgoingLight+=spray*vec3(.057,.071,.093)*(.117+.886*silver);
+              outgoingLight+=spray*wetLamp*wisp*wisp*(.328+silver);
+              #include <opaque_fragment>
+            `,
+              );
         }
         if (mask) Art.intaglio.shaderSource(shader, mask);
       };
@@ -104,7 +164,13 @@ Object.assign(
       ground.rotation.x = -pi / 2;
       ground.receiveShadow = true;
       ground.renderOrder = 2;
-      if (pasture) ground.userData.pasture = pasture;
+      if (pasture) {
+        ground.userData.pasture = pasture;
+        ground.userData.streetGlow = (tint, amount) => {
+          if (tint) wet.value.set(tint).multiplyScalar(amount * 0.416);
+          else wet.value.setRGB(0.367, 0.144, 0.046).multiplyScalar(amount);
+        };
+      }
       return ground;
     }
     const polar = (r, a, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
@@ -201,7 +267,7 @@ Object.assign(
       }
     }
     // Each tree has layered sprays on a tapered trunk. Wings slope down at their tips.
-    function pine(f, x, z, h, snow, rand, base = 0, close = false) {
+    function pine(f, x, z, h, snow, rand, base = 0, close = false, port = false) {
       f.sweep(
         oak,
         [
@@ -222,17 +288,41 @@ Object.assign(
         for (let k = 0; k < count; k++) {
           const a = start + (tau * k) / count + 1.478 * j + rand() * 0.28;
           const r = h * (0.277 - 0.224 * u) * (0.76 + rand() * 0.44);
-          const y = base + h * (0.212 + 0.78 * u + 0.032 * rand());
+          const gust = port ? Math.sin(5.63 * a + 1.496 * j) : 0;
+          const y = base + h * (0.212 + 0.78 * u + 0.032 * rand() + 0.019 * gust);
           const out = (distance, rise, side) => [
             x + 0.11 * u + r * (distance * Math.sin(a) + side * Math.cos(a)),
             y + r * rise,
             z + r * (distance * Math.cos(a) - side * Math.sin(a)),
           ];
-          const rise = close ? -0.576 + u * 0.687 + rand() * 0.524 : -0.48 + u * 0.91 + slope;
+          const rise = close
+            ? -0.576 + u * 0.687 + rand() * 0.524
+            : -0.48 + u * 0.91 + slope + (port ? 0.135 * gust - 0.119 * u : 0);
           const paint = leaf(snow && rand() < 0.21 + offset + 0.31 * u ? 1 : 0, color);
-          // Viewed from below the branch plane, hanging sprays hide
-          // the open joints between whorls. Avoid extra overdraw in
-          // the town or the large groves seen from the fixed camera.
+          // From the quay the highest boughs are seen edge-on. A second
+          // drooping spray in alternating forks bridges the winter gaps.
+          // Keep the old seed stream and the same forest silhouette above.
+          if (port && (k % 2 === 0 || j > 7)) {
+            const dip = 0.719 + 0.292 * u;
+            const fall = Math.max(-dip, -(y - base - h * 0.061) / r);
+            f.face(
+              paint,
+              [
+                out(-0.172, fall, 0.077 + 0.373 * gust),
+                out(-0.117, dip * 0.77, -0.122 - 0.217 * gust),
+                out(0.923, rise + 0.548, -0.073),
+                out(1.167, Math.max(rise - 0.384, fall), 0.094),
+              ],
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+              ],
+              [0.324, 0.631, 0.949, 0.789],
+            );
+          }
+          // Denser branches for the woods at ground level.
           if (close && k % 2 === 0) {
             f.face(paint, [
               out(-0.03, -0.56, 0.02),
@@ -262,7 +352,16 @@ Object.assign(
         }
       }
       for (let j = 0; j < 4; j++)
-        bush(f, x + 0.11, z, h * (close ? 0.11 : 0.18), h * 0.24, snow ? 1 : 0, (j * pi) / 4, base + 0.808 * h);
+        bush(
+          f,
+          x + 0.11,
+          z,
+          h * (close ? 0.11 : port ? 0.15 : 0.18),
+          h * (port ? 0.251 : 0.24),
+          snow ? 1 : 0,
+          (j * pi) / 4,
+          base + (port ? 0.781 : 0.808) * h,
+        );
     }
     function bush(f, x, z, w, h, id, a, y = 0.002) {
       const dx = Math.cos(a) * w * 0.5,
@@ -308,7 +407,7 @@ Object.assign(
         // side of town. Outside an open market keep the old seed stream.
         const rng = season < 0 ? rand : random(37715 + index * 37);
         if (season >= 0 && (index + 1) % 4 < 2) Art.seasonal.tree(f, x, z, h, season, rng);
-        else pine(f, x, z, h, season === 3 || season < 0, rng);
+        else pine(f, x, z, h, season === 3 || season < 0, rng, 0, false, true);
         const m = Art.shadow(h * 0.92, h, 0.81);
         m.position.set(x, 0.018, z);
         group.add(m);
@@ -417,6 +516,7 @@ Object.assign(
       const f = new Form(),
         rand = random(4877 + zone);
       if (zone === -1) {
+        f.quayPennants = true;
         compass(f);
         quay(f, rand, omitPoles);
         if (!omitPoles) for (const s of [-1, 1]) Art.flag(f, s * 3.38, -6.49, 4.16);
@@ -451,9 +551,10 @@ Object.assign(
             bush(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, (k * pi) / 3 + r);
         }
       }
-      const group = f.bake();
+      const group = zone === -1 && Art.patina ? Art.patina.bake(f) : f.bake();
       const road = pavement(zone);
       if (zone === -1) {
+        if (group.userData.water) group.userData.water.streetGlow = road.userData.streetGlow;
         // These are vertex colours on this patch of grass alone. The same
         // sprig atlas is also used in the wild and must stay untouched.
         const sprigs = group.children.find((o) => o.material?.map === Art.maps[2]);

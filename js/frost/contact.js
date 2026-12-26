@@ -50,11 +50,9 @@ FrostFX.contact = (() => {
         ? p.caught.strong
           ? [0xffab38, 0xfffada]
           : [0x65e8ff, 0xfcfeff]
-        : p.defender
-          ? [0xff4131, 0xffdc9d]
-          : p.star >= 0
-            ? school[p.star] || metal
-            : school[p.school] || palettes[p.material];
+        : p.star >= 0
+          ? school[p.star] || metal
+          : school[p.school] || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const dot = p.point;
@@ -277,9 +275,15 @@ FrostFX.contact = (() => {
       mesh.material.opacity = 1 - u * u;
     });
     if (fade || (returned && !p.lethal && !p.broken)) return;
-    const light = clamp ? strength * (hard ? 0.178 : 0.039) : ally ? strength * 0.29 : strength;
+    // Keep damage direction in the screen-edge cue. On a hit, reflect
+    // the actual armour or spell colour without bleaching nearby faces.
+    const struck = p.defender && !p.caught && !clamp && !ally;
+    const light = strength * (clamp ? (hard ? 0.178 : 0.039) : ally ? 0.29 : struck ? (sparks ? 0.259 : 0.102) : 1);
     if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055)
-      view.flare = { x, z, y: lift + (clamp ? 0.203 : 0.82), hot, strength: light, time: 0 };
+      view.flare = {
+        x, z, y: lift + (clamp ? 0.203 : 0.82),
+        hot: struck ? bright : hot, strength: light, time: 0,
+      };
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
     if (clamp && !hard) return;
     const gleam = new Strokes();
@@ -321,6 +325,7 @@ FrostFX.contact = (() => {
                     ? 0.819
                     : 0.594) *
           strength *
+          (struck ? 0.746 : 1) *
           (0.63 + 1.46 * u),
       );
       star.material.opacity = (1 - u) ** 1.46;

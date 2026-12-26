@@ -12,7 +12,9 @@ const FrostScenic = (() => {
   };
   const wrap = (v) => v - Math.floor(v);
   const noise = (x) => wrap(sin(x * 23.4711) * 28419.63);
-  const beat = (tick) => (tick - 0.208) / 0.172;
+  // Invert the normalized clock without turning a requested contact such
+  // as .95 into .9499999999999998 (the previous bow and shield pose).
+  const beat = (tick) => Math.round(((tick - 0.208) / 0.172) * 1e11) / 1e11;
   const tick = (p) => 0.208 + 0.172 * p;
 
   // Keep the instant of contact, and every following contact, unchanged.

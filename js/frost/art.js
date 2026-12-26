@@ -728,6 +728,7 @@ const Art = (() => {
   const armour = keep(
     new T.MeshPhongMaterial({ vertexColors: true, specular: 0x807166, shininess: 36, side: T.DoubleSide }),
   );
+  armour.defaultAttributeValues = { grainWeight: [0] };
   armour.onBeforeRender = lightRoom.sample;
   armour.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lightRoom.uniforms);
@@ -737,10 +738,10 @@ const Art = (() => {
     shader.uniforms.chasing = { value: maps[3] };
     shader.vertexShader =
       lightRoom.vertex +
-      "attribute float finish; attribute float polish; attribute vec3 rest; varying float vFinish; varying float vPolish; varying vec3 vPlate;\n" +
+      "attribute float finish; attribute float polish; attribute float grainWeight; attribute vec3 rest; varying float vFinish; varying float vPolish; varying vec3 vPlate;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n vFinish = finish; vPlate=rest; vPolish=polish; bodyLight();",
+        "#include <begin_vertex>\n vFinish = finish; vPlate=rest; vPolish = finish == -1.0 ? -grainWeight : polish; bodyLight();",
       );
     shader.fragmentShader =
       organic +
@@ -765,6 +766,23 @@ const Art = (() => {
         else if(vFinish<-.5)diffuseColor.rgb*=1.+.035*metalDepth;
         else if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
+        // Reuse a varying only on bare skin. Equipment stamps stay intact.
+        // Faces of villagers, other actors, eyeballs and hair retain their
+        // own materials. Sample the existing mip-filtered cellular texture
+        // in rest space so a rotating face never swims under the light.
+        float complexion=0.;
+        float pores=0.;
+        if(vPolish<-.001 && vFinish<-.5 && vFinish> -1.5) {
+          complexion=-vPolish*(1.-smoothstep(.0018,.0064,density));
+          if(complexion>.001) {
+            vec2 site=castAt.xy+castAt.z*vec2(.287,-.217);
+            vec2 crossSite=castAt.zy+castAt.x*vec2(-.693,.453);
+            float grain=texture2D(fibres,site*1.871+vec2(.63,-.38)).a-.51;
+            float mottling=texture2D(fibres,crossSite*.441+vec2(.14,.49)).a-.51;
+            pores=clamp((grain*.87+mottling*.214)*complexion,-.233,.233);
+            diffuseColor.rgb*=1.+.452*pores+vec3(.046,.269,.284)*(mottling*complexion);
+          }
+        }
         // Project cylindrical armour in the local rest pose so the central vine
         // follows the breastplate as its wearer twists. Planar enamel sits on
         // the shield. Both share the same marks in the studio and the world.
@@ -803,6 +821,8 @@ const Art = (() => {
           #include <normal_fragment_maps>
           if(vFinish>-.5&&vFinish<1.5)normal=etchedNormal(normal,localUV,metalDepth,coat,step(.5,vFinish),marks);
           if(vFinish< -1.5)normal=normalize(normal+vec3(dFdx(coatHeight),dFdy(coatHeight),0.)*.312);
+          vec2 micro=clamp(vec2(dFdx(pores),dFdy(pores)),vec2(-.13),vec2(.13));
+          if(complexion>0.)normal=normalize(normal-vec3(micro,0.)*.489);
           normal=normalize(normal+vec3(relief*(.284+chain*.563),0.));
         `,
         )
@@ -818,6 +838,8 @@ const Art = (() => {
         // Warm bounce on skin, with no woven thread or metallic highlights.
         float softRim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
         outgoingLight+=diffuseColor.rgb*vec3(.087,.051,.034)*(.67+softRim);
+        // A thin reddish edge and cool, matte sky fill under the brow.
+        outgoingLight+=diffuseColor.rgb*complexion*(vec3(.097,.017,.006)*softRim+vec3(.002,.007,.016));
       }
       else if(vFinish>1.5) {
         outgoingLight=jewel(diffuseColor.rgb,normal);
@@ -841,6 +863,7 @@ const Art = (() => {
         outgoingLight+=excess/(1.+excess*3.)-excess;
       }
       if(vFinish<=.5)outgoingLight*=.183+.817*vContact;
+      outgoingLight=lampWash(outgoingLight,diffuseColor.rgb,normal,vFinish);
       #include <opaque_fragment>
     `,
         );
@@ -1020,6 +1043,7 @@ const Art = (() => {
         }
         else if(layer>-.5)result*=1.+grain*.438;
         if(layer<=.5)result*=.183+.817*vContact;
+        result=lampWash(result,base,n,layer);
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>
       }
@@ -1084,6 +1108,13 @@ const Art = (() => {
         for (let i = 0; i < color.count; i++) {
           if (color.getX(i) > 1.48 * color.getZ(i) + 0.012) finish.array[base + i] = 0.911;
         }
+      // One unorm byte, allocated only on a bare-faced hero. Keep
+      // physical garment IDs and the existing draw batches untouched.
+      if (treatment === -1 && part.joint.userData.skinGrain) {
+        const grainWeight = new T.Uint8BufferAttribute(vertices, 1, true);
+        grainWeight.array.set(part.joint.userData.skinGrain, base);
+        geom.setAttribute("grainWeight", grainWeight);
+      }
       const marks = origin.userData.polish;
       if (marks) for (let i = 0; i < color.count; i++) polish.array[base + i] = marks[i] || 0;
       if (textured) {

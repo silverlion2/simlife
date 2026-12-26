@@ -367,6 +367,8 @@ FrostFX.loose = (() => {
         let area = wall > ground ? "stone" : stone;
         let pt = wall > ground ? touch : null;
         currentFloor = floor;
+        let rolling = ground,
+          resistance = grip;
         if (onBench) {
           for (const b of barriers) {
             if (b.hp === 0) continue;
@@ -376,6 +378,13 @@ FrostFX.loose = (() => {
                 y0 = p.y,
                 z0 = p.z;
               const speed = fixture(p, b, v[0] * flex, slip + v[2] * 0.159);
+              // A haft lying on a horizontal lip rolls against the wood
+              // until its weight crosses the rim. A strike on the vertical
+              // face has no support and leaves the fall unimpeded.
+              if (p.y > y0 && speed > rolling) {
+                rolling = speed;
+                resistance = slip;
+              }
               if (speed > impulse) {
                 impulse = speed;
                 area = b.material;
@@ -386,10 +395,10 @@ FrostFX.loose = (() => {
             if (abs(p.x - b.x) < b.w && abs(p.z - b.z) < b.d && p.y > b.y) currentFloor = b.y;
           }
         }
-        if (p.bounces && ground > 0 && ground < 1.164) {
+        if (p.bounces && rolling > 0 && rolling < 1.164) {
           // Rolling resistance remains when there is no tangential slip.
           // It is much weaker on the ice than on planks or packed snow.
-          const drag = 1 / (1 + grip * D.dt * 5.24);
+          const drag = 1 / (1 + resistance * D.dt * 5.24);
           p.vx *= drag;
           p.vz *= drag;
           p.wx *= drag;

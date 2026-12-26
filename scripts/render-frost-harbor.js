@@ -18,7 +18,8 @@ async function bake() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e));
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(Error(m.text().slice(0, 240)));
+      if (m.type() === "error" || m.text().includes("VALIDATE_STATUS"))
+        errors.push(Error(m.text().slice(0, 2400)));
     });
     await page.route("**/*", (route) => {
       const name = new URL(route.request().url()).pathname.slice(1) || "index.html";
@@ -41,6 +42,9 @@ async function bake() {
       view.draw(0);
       const { width, height, design, glints, c } = view.surfaces.get(-1);
       if (!c.width || !glints.length) throw Error("No harbor surface");
+      const context = view.gl.getContext();
+      if (context.isContextLost() || context.getError() !== context.NO_ERROR)
+        throw Error("The harbor render lost its graphics context or returned a WebGL error");
       // Store one visibility bit per sample cell, not millions of alpha
       // values. The sampler replays the same sequence on the client.
       const cols = Math.ceil((c.width - 12) / 38);
@@ -56,6 +60,7 @@ async function bake() {
           width,
           height,
           design,
+          projection: Art.vespers.profile(),
           water: glints.length,
           w: c.width,
           h: c.height,

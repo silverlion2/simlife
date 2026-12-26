@@ -901,6 +901,57 @@
     // the displayed bearing, including while the correction eases out.
     c.azimuth = atan2(-x, -z);
   }
+  // At arm's length the captain can stand outside the frame while the
+  // flukes fill the lens. Read the other officer's actual folded iron
+  // and the knight's guard from the same posed frame as the photograph.
+  function foreground(view, subject) {
+    const shapes = [];
+    const point = V();
+    const add = (x, y, z, w, joint) => {
+      point.set(x, y, z).applyMatrix4(joint.matrixWorld);
+      shapes.push({ x: point.x, z: point.z, w, h: point.y + w });
+    };
+    if (view.hero?.visible) {
+      add(0, 1.726, 0.23, 1.167, view.hero);
+      // A long halberd can reach beyond the shield even when held back.
+      // Sample its actual local extent along the longest dimension once
+      // on focus change. No camera proxies are added to the scene.
+      const { hilt, secondBlade, hitSurface } = view.hero.userData;
+      const bounds = new T.Box3(), section = new T.Box3();
+      const centre = V(), size = V();
+      for (const grip of [hilt, secondBlade]) {
+        if (!grip || grip.scale.x < 0.05 || !hitSurface) continue;
+        bounds.makeEmpty();
+        for (const part of hitSurface.parts)
+          if (part.joint === grip) bounds.union(section.setFromArray(part.p));
+        if (bounds.isEmpty()) continue;
+        bounds.getSize(size);
+        bounds.getCenter(centre);
+        const axis = size.y > max(size.x, size.z) ? "y" : size.x > size.z ? "x" : "z";
+        const length = size[axis];
+        const samples = max(1, Math.ceil(length / 0.539));
+        size[axis] = length / samples;
+        const radius = max(0.203, size.length() * 0.5);
+        for (let i = 0; i < samples; i++) {
+          centre[axis] = bounds.min[axis] + (i + 0.5) * size[axis];
+          add(centre.x, centre.y, centre.z, radius, grip);
+        }
+      }
+    }
+    for (const [enemy, actor] of view.units) {
+      if (enemy === subject || !actor.visible) continue;
+      const gear = actor.userData.officer?.gear;
+      if (!gear?.root.visible) continue;
+      const { tool, wings, grip } = gear.kit;
+      add(0, 0, 0, wings ? 0.385 : 0.245, tool);
+      if (wings) {
+        for (let i = 0; i < 2; i++) add(sides[i] * 0.398, 0, -0.282, 0.357, wings[i]);
+        add(0, 0, 0, 0.24, grip);
+      }
+      add(0, 0, -0.493, 0.247, tool);
+    }
+    return shapes;
+  }
   // The captain raises the anchor higher than his hat. A fixed head
   // target also leaves a foreshortened fluke outside the frame. On Tab
   // and R only, project the current head, boots and iron into the chosen
@@ -978,5 +1029,5 @@
     const swivel = gun ? swivelGun(assembly, gun) : null;
     return { assembly, swivel };
   }
-  Object.assign(B, { fittings, deck, blocks, frame, follow, portrait, exhibit });
+  Object.assign(B, { fittings, deck, blocks, frame, follow, foreground, portrait, exhibit });
 })();

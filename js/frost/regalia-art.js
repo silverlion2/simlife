@@ -131,6 +131,93 @@ FrostFX.regalia = (() => {
     f.rod(gilt, 0, 0.061, 0, 0.093, 0.043, 0.093);
     return mount(parent, f);
   }
+  // Grit clings to a rough casting while the swept bands and the plug
+  // catch a narrower reflection. Cut the shaft and stepped brass collar
+  // from one open profile. Only the exposed facets and vent throats emit.
+  function piston(f, d) {
+    const cast = Art.verdigris;
+    const rings = [
+      [-0.344, 0.106, 0x3a2a24, 0.63],
+      [-0.065, 0.106, 0x1d1818, 0.42],
+      [-0.049, 0.129, 0x955b35, 0.93],
+      [-0.028, 0.131, 0x533527, 0.72],
+      [-0.015, 0.117, 0x45322b, 0.61],
+      [0.032, 0.116, 0x6b4938, 0.91],
+      [0.123, 0.115, 0x604134, 0.75],
+      [0.171, 0.113, 0x37211c, 0.47],
+      [0.183, 0.122, 0x9c5533, 0.83],
+      [0.199, 0.124, 0x4a2d20, 0.65],
+      [0.213, 0.116, 0x302523, 0.39],
+      [0.271, 0.114, 0x46332a, 0.59],
+      [0.293, 0.14, 0x885532, 0.82],
+      [0.331, 0.145, 0xb27944, 0.94],
+      [0.35, 0.178, 0x8c522a, 0.96],
+      [0.396, 0.177, 0xc9975c, 1],
+      [0.412, 0.157, 0x76512f, 0.77],
+      [0.412, 0.111, 0x241c18, 0.42],
+      [0.389, 0.104, 0x291e17, 0.36],
+      [0.389, 0.001, 0x241911, 0.33],
+    ];
+    let previous;
+    const n = 12;
+    for (let j = 0; j < rings.length; j++) {
+      const [y, radius, , value] = rings[j];
+      const row = [];
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.38 * d) * tau) / n;
+        const pits = sin(i * 51 + j * 79 + d * 7.38);
+        const run = sin(i * 13.79 + 1.827 * d);
+        const r = radius * (1 + 0.009 * pits + 0.011 * run);
+        const h = y + (j > 11 ? 0.0004 : 0.0028) * pits;
+        row.push({ p: at(a, r, h), v: value * (0.89 + run * 0.145 + pits * 0.209) });
+      }
+      if (previous) {
+        const metal = cast(rings[j - 1][2]);
+        for (let i = 0; i < n; i++) {
+          const k = (i + 1) % n;
+          const a = previous[i],
+            b = previous[k],
+            u = row[k],
+            v = row[i];
+          f.face(metal, [a.p, b.p, u.p, v.p], undefined, [a.v, b.v, u.v, v.v]);
+        }
+      }
+      previous = row;
+    }
+    // Three interrupted side ports, separated by webs of blackened iron.
+    // Their lips sit just proud of the barrel and travel with the stroke.
+    for (let i = 0; i < 3; i++) {
+      const a = (i * tau) / 3 + d * 0.199;
+      const plate = (paint, r, dy, x, w, h) =>
+        f.face(paint, [
+          at(a + x - w, r, dy - h),
+          at(a + x + w, r, dy - h),
+          at(a + x + w, r, dy + h),
+          at(a + x - w, r, dy + h),
+        ]);
+      plate(cast(0x211914), 0.124, 0.084, 0, 0.229, 0.078);
+      plate(lit(0xba5126), 0.126, 0.079, 0, 0.095, 0.061);
+      plate(lit(0xf69b4c), 0.128, 0.066, 0.014, 0.047, 0.035);
+      // Hammered locking lug on the brass collar.
+      plate(cast(0x41291f), 0.183, 0.375, 0.02, 0.112, 0.022);
+      plate(cast(0xa47c4c), 0.185, 0.379, 0.02, 0.089, 0.017);
+    }
+    f.turn(
+      cast(0x94603a),
+      0,
+      0,
+      0,
+      [
+        [0.39, 0.071],
+        [0.421, 0.071],
+        [0.432, 0.055],
+        [0.432, 0.001],
+      ],
+      1,
+      6,
+    );
+    f.box(cast(0x33201a), 0, 0.431, 0, 0.077, 0.005, 0.013, 0, d * 0.517);
+  }
   function boiler(upper) {
     const jacket = new Form(),
       copper = alloy(0x985036);
@@ -167,27 +254,11 @@ FrostFX.regalia = (() => {
       for (let k = 0; k < 8; k++) {
         const a = (tau * k) / 8;
         f.box(coal, ...at(a, 0.179, 0.369), 0.079, 0.409, 0.035, 0, a);
-        f.box(lit(ember), ...at(a, 0.199, 0.369), 0.043, 0.296, 0.006, 0, a);
+        f.box(lit(0xd46833), ...at(a, 0.199, 0.359 + 0.012 * sin(a)), 0.024, 0.207, 0.006, 0, a);
       }
       mount(p, f);
       const rod = new Form();
-      rod.rod(steel, 0, 0, 0, 0.232, 0.679, 0.232);
-      for (let i = 0; i < 5; i++) rod.rod(copper, 0, 0.069 * i, 0, 0.286, 0.029, 0.286);
-      rod.turn(
-        brass,
-        0,
-        0.351,
-        0,
-        [
-          [-0.06, 0.134],
-          [0.002, 0.183],
-          [0.063, 0.169],
-        ],
-        1,
-        12,
-      );
-      rod.rod(coal, 0, 0.416, 0, 0.259, 0.023, 0.259);
-      rod.rod(lit(ember), 0, 0.43, 0, 0.126, 0.011, 0.126);
+      piston(rod, d);
       return mount(p, rod, 0, 0.482, 0);
     });
     mount(upper, jacket);
@@ -496,6 +567,11 @@ FrostFX.regalia = (() => {
     // off hand. Start lifting the shield before the knight reaches its
     // rim. The last simulation sample is also used by the photo rig.
     const near = R.local(s, s.before, s.owner);
+    // The locked attack keeps its original heading. The knight can see
+    // the eyes tracking, even while moving across the weapon shoulder.
+    const focus = Math.atan2(near.x, max(0.382, near.z));
+    head.rotation.y += max(-0.316, min(0.316, focus)) * w * (1 - strike);
+    head.rotation.x += (0.059 - 0.12 * strike) * w;
     const tuck =
       smooth((2.49 - Math.hypot(near.x, near.z)) / 0.95) *
       smooth((near.x - 0.182) / 0.831) *
@@ -543,7 +619,11 @@ FrostFX.regalia = (() => {
   // last live joint rotations on its actor when the simulation lets go.
   function bind(upper, head, arms, s, scale) {
     const frame = node(upper, "Mechanism harness");
-    const r = [briar, boiler, glass][s.zone](frame, arms[s.zone === 2 ? 0 : 1], scale);
+    // Fit the moving yoke to the narrower cuirass. Its suspension
+    // remains free to settle against the floor after a fall.
+    const yoke = node(frame, "Articulated yoke", 0, 0.384, 0);
+    yoke.scale.setScalar(0.811);
+    const r = [briar, boiler, glass][s.zone](yoke, arms[s.zone === 2 ? 0 : 1], scale);
     r.frame = frame;
     r.state = s;
     r.joints = [upper, head, ...arms.flatMap((a) => [a.upper, a.lower, a.weapon])].map((o) => ({

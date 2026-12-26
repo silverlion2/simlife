@@ -22,13 +22,11 @@ Object.assign(
     const red = tile(2, 0xd88258),
       glass = lit(0xffab50),
       ember = lit(0xff7623);
-    function slate(c) {
+    const canvas = (color) => Art.patina?.canvas(color) ?? color;
+    function slate(c, town = true) {
       const i = roofs.indexOf(c);
-      return tile(
-        3,
-        [0xff8147, 0x72a1c6, 0x51ccba, 0xcc7caa][i] ?? 0x9dabbc,
-        [1.42, 1.13, 1.22, 1.32][i] ?? 1,
-      );
+      const dye = town ? [0xe5855e, 0x7997af, 0x66ac9f, 0xb17e99] : [0xff8147, 0x72a1c6, 0x51ccba, 0xcc7caa];
+      return tile(3, dye[i] ?? 0x9dabbc, [1.42, 1.13, 1.22, 1.32][i] ?? 1);
     }
     function barrel(f, x, z, y = 0, r = 0.37) {
       f.turn(
@@ -54,6 +52,89 @@ Object.assign(
       f.rod(pine, x, y + 0.891, z, r * 1.66, 0.022, r * 1.66);
       f.rod(iron, x + 0.13, y + 0.913, z, 0.071, 0.026, 0.071);
     }
+    // Small fruit needs a continuous skin more than extra polygons. Both
+    // the stall and the handcart use these three rings, so their cargo
+    // agrees from the square to the quay without another texture or draw.
+    const orchard = [
+      [0xa33322, 0xbe4b26, 0x8a2124],
+      [0xdfa942, 0xb87929, 0xbf902f],
+      [0x86984b, 0x789449, 0xabb35d],
+      [0x732d52, 0x754461, 0x572c41],
+      [0xbb682d, 0xe2a657, 0xc17430],
+    ];
+    function harvest(f, x, y, z, kind, seed, size) {
+      const pear = kind === 1,
+        loaf = kind === 4;
+      const r = size * (0.943 + 0.092 * Math.cos(seed * 6.83)),
+        rx = r * (loaf ? 1.2 : 1),
+        rz = r * (loaf ? 0.821 : 1),
+        ry = r * (loaf ? 0.68 : pear ? 1.148 : 0.95);
+      const phase = seed * 2.843;
+      const n = 6,
+        surface = f.start(orchard[kind][seed % 3]);
+      const p = new T.Vector3(),
+        normal = new T.Vector3();
+      const vertex = (a, h, width, vertical, tint) => {
+        const sa = Math.sin(a),
+          ca = Math.cos(a);
+        p.set(x + sa * rx * width, y + ry * h, z + ca * rz * width);
+        normal.set((sa * width) / rx, vertical / ry, (ca * width) / rz).normalize();
+        f.vertex(surface, p, normal, 0, 0, tint);
+      };
+      const base = surface.p.length / 3;
+      vertex(0, -0.913, 0, -1, 0.472);
+      const rings = pear
+        ? [
+            [-0.618, 0.822, -0.632, 0.676],
+            [-0.147, 1, 0.124, 1.076],
+            [0.524, 0.564, 0.661, 1.186],
+          ]
+        : [
+            [-0.651, 0.739, -0.737, 0.607],
+            [-0.072, 1, 0.003, 1.024],
+            [0.651, 0.746, 0.707, 1.162],
+          ];
+      for (let row = 0; row < rings.length; row++) {
+        const [h, width, ny, tone] = rings[row];
+        for (let k = 0; k < n; k++) {
+          const a = phase + (k * tau) / n;
+          vertex(a, h, width, ny, tone + 0.163 * Math.sin(a + 0.63 * seed));
+          const j = base + row * n + 1 + k,
+            next = j + 1 - (k === n - 1 ? n : 0);
+          if (!row) surface.idx.push(base, next, j);
+          else surface.idx.push(j - n, next - n, j, next - n, next, j);
+        }
+      }
+      const top = surface.p.length / 3;
+      vertex(0, loaf ? 0.964 : 0.851, 0, 1, loaf ? 1.41 : 0.923);
+      for (let k = 0; k < n; k++) {
+        const j = top - n + k;
+        surface.idx.push(j, k === n - 1 ? top - n : j + 1, top);
+      }
+      if (loaf) {
+        for (const side of [-1, 1]) {
+          const u = x + rx * 0.28 * side;
+          f.face(0xe2b66f, [
+            [u - rx * 0.171, y + ry * 0.761, z + rz * 0.491],
+            [u + rx * 0.063, y + ry * 0.977, z],
+            [u + rx * 0.194, y + ry * 0.776, z - rz * 0.476],
+            [u - rx * 0.052, y + ry * 0.977, z],
+          ]);
+        }
+        return;
+      }
+      const tip = [x + 0.17 * r * Math.sin(phase), y + ry * 1.334, z + 0.17 * r * Math.cos(phase)];
+      f.face(0x4a2d15, [[x - r * 0.051, y + ry * 0.789, z], [x + r * 0.061, y + ry * 0.789, z], tip]);
+      if (seed % 3 === 1) return;
+      const c = seed % 2 ? 0x56652c : 0x486029;
+      const leaf = (v, u, h) => [
+        x + r * (v * Math.sin(phase) - u * Math.cos(phase)),
+        y + ry * h,
+        z + r * (v * Math.cos(phase) + u * Math.sin(phase)),
+      ];
+      const end = leaf(0.954, 0, 0.918);
+      for (const d of [-1, 1]) f.face(d < 0 ? c : 0x77843c, [tip, leaf(0.486, d * 0.267, 1.071), end]);
+    }
     function crate(f, x, z, y = 0, w = 0.78) {
       const h = w * 0.49;
       f.box(oak, x, y + h, z, w, w, w);
@@ -64,6 +145,24 @@ Object.assign(
       f.box(pine, x, y + h, z + w * 0.52, w * 1.12, w * 0.107, 0.045, 0, 0, 0.78);
     }
     function lantern(f, x, z, y, tint = 0) {
+      // Fluted cast iron between two bronze shoes. The flutes and braces
+      // sit inside the old shaft's footprint and replace solid capped rings.
+      const ferrule = (a, r, s) => {
+        f.turn(
+          bronze,
+          x,
+          a,
+          z,
+          [
+            [-0.042, r * 0.754],
+            [-0.012, r],
+            [0.017, r * s],
+            [0.044, r * 0.751],
+          ],
+          1,
+          6,
+        );
+      };
       f.turn(
         iron,
         x,
@@ -71,46 +170,51 @@ Object.assign(
         z,
         [
           [0, 0.245],
-          [0.116, 0.24],
-          [0.161, 0.167],
-          [0.394, 0.14],
-          [0.48, 0.082],
-          [0.55, 0.061],
-          [y - 0.272, 0.048],
-          [y - 0.16, 0.098],
-          [y, 0.214],
+          [0.091, 0.241],
+          [0.147, 0.186],
+          [0.189, 0.141],
+          [0.366, 0.115],
+          [0.413, 0.156],
+          [0.477, 0.09],
+          [0.531, 0.067],
         ],
         1,
         8,
       );
-      for (const a of [0.128, 0.41, y - 0.209, y])
-        f.rod(bronze, x, a, z, a < 0.5 ? 0.36 : 0.226, 0.05, a < 0.5 ? 0.36 : 0.226);
-      lamp(f, x, y + 0.248, z, 0.96, tint);
-    }
-    function lamp(f, x, y, z, s = 1, tint = 0) {
-      f.turn(
-        lit(tint || 0xffda7e),
-        x,
-        y,
-        z,
-        [
-          [-0.202 * s, 0.119 * s],
-          [0.111 * s, 0.154 * s],
-          [0.174 * s, 0.133 * s],
-        ],
-        1,
-        6,
-      );
-      for (let i = 0; i < 6; i++) {
-        const a = (i * tau) / 6,
-          dx = Math.sin(a) * s,
-          dz = Math.cos(a) * s;
-        f.beam(
-          iron,
-          [x + dx * 0.123, y - 0.21 * s, z + dz * 0.123],
-          [x + dx * 0.163, y + 0.167 * s, z + dz * 0.163],
-          0.022 * s,
-        );
+      for (let k = 0; k < 6; k++) {
+        const a = (k * tau) / 6;
+        const pillar = (angle, r, h) => [x + Math.sin(angle) * r, h, z + Math.cos(angle) * r];
+        for (const d of [-1, 1]) {
+          const b = a + (d * tau) / 12;
+          // Alternate raised and recessed planes instead of a smooth tube.
+          f.face(
+            iron,
+            [
+              pillar(a, 0.061, 0.459),
+              pillar(b, 0.047, 0.459),
+              pillar(b, 0.037, y - 0.212),
+              pillar(a, 0.054, y - 0.212),
+            ],
+            undefined,
+            [0.684, 0.376, 0.929, 1.198],
+          );
+          f.face(
+            bronze,
+            [
+              pillar(a, 0.052, y - 0.346),
+              pillar(a, 0.176, y - 0.073),
+              pillar(a + 0.116 * d, 0.088, y - 0.132),
+            ],
+            undefined,
+            [0.274, 1, 0.461],
+          );
+          f.face(
+            iron,
+            [pillar(a, 0.206, 0.136), pillar(a + d * 0.123, 0.113, 0.229), pillar(a, 0.146, 0.396)],
+            undefined,
+            [1, 0.375, 0.871],
+          );
+        }
       }
       f.turn(
         iron,
@@ -118,30 +222,124 @@ Object.assign(
         y,
         z,
         [
-          [-0.297 * s, 0.062 * s],
-          [-0.206 * s, 0.177 * s],
-          [-0.185 * s, 0],
+          [-0.272, 0.048],
+          [-0.16, 0.098],
+          [0, 0.214],
         ],
         1,
         8,
       );
+      ferrule(0.144, 0.203, 0.95);
+      ferrule(0.414, 0.161, 1.09);
       f.turn(
-        iron,
+        bronze,
+        x,
+        0.626,
+        z,
+        [
+          [-0.039, 0.054],
+          [-0.024, 0.083],
+          [0.024, 0.078],
+          [0.037, 0.054],
+        ],
+        1,
+        6,
+      );
+      ferrule(y - 0.199, 0.119, 0.875);
+      f.turn(
+        trim,
         x,
         y,
         z,
         [
-          [0.154 * s, 0],
-          [0.165 * s, 0.24 * s],
-          [0.216 * s, 0.24 * s],
-          [0.35 * s, 0.07 * s],
-          [0.408 * s, 0],
+          [-0.07, 0.169],
+          [-0.038, 0.215],
+          [0.004, 0.166],
         ],
         1,
         8,
       );
-      f.rod(trim, x, y + 0.188 * s, z, 0.475 * s, 0.031 * s, 0.475 * s);
-      f.rock(trim, x, y + 0.393 * s, z, 0.125 * s, 0.225 * s, 0.125 * s);
+      lamp(f, x, y + 0.248, z, 0.96, tint);
+    }
+    function lamp(f, x, y, z, s = 1, tint = 0) {
+      const light = lit(tint || 0xffd278);
+      const point = (a, h, r) => [x + s * r * Math.sin(a), y + h * s, z + s * r * Math.cos(a)];
+      for (let i = 0; i < 6; i++) {
+        const a = (i * tau) / 6,
+          b = ((i + 1) * tau) / 6;
+        const p = point(a, 0.029, 0.144),
+          q = point(b, 0.029, 0.144);
+        // Amber chills to brown at the oil cup and under the smoke hood.
+        f.face(
+          light,
+          [point(a, -0.202, 0.119), point(b, -0.202, 0.119), q, p],
+          [
+            [0, 0],
+            [1, 0],
+            [1, 0.61],
+            [0, 0.61],
+          ],
+          [0.504, 0.451, 1.047, 1.393],
+        );
+        f.face(
+          light,
+          [p, q, point(b, 0.169, 0.15), point(a, 0.169, 0.15)],
+          [
+            [0, 0.61],
+            [1, 0.61],
+            [1, 1],
+            [0, 1],
+          ],
+          [1.393, 1.047, 0.611, 0.394],
+        );
+        const frame = (angle, r, h, u) => [
+          x + s * (r * Math.sin(angle) + u * Math.cos(angle)),
+          y + s * h,
+          z + s * (r * Math.cos(angle) - u * Math.sin(angle)),
+        ];
+        // A bent strap has two visible faces even in profile.
+        for (const d of [-1, 1])
+          f.face(iron, [
+            frame(a, 0.134, -0.215, 0),
+            frame(a, 0.118, -0.215, 0.013 * d),
+            frame(a, 0.151, 0.167, 0.013 * d),
+            frame(a, 0.174, 0.167, 0),
+          ]);
+      }
+      const crown = (paint, rows, n = 8) =>
+        f.turn(
+          paint,
+          x,
+          y,
+          z,
+          rows.map(([h, r]) => [h * s, r * s]),
+          1,
+          n,
+        );
+      crown(iron, [
+        [-0.297, 0.062],
+        [-0.206, 0.177],
+        [-0.185, 0],
+      ]);
+      crown(iron, [
+        [0.154, 0],
+        [0.165, 0.24],
+        [0.216, 0.24],
+        [0.307, 0.118],
+        [0.35, 0.07],
+        [0.392, 0.043],
+      ]);
+      f.rod(bronze, x, y + 0.188 * s, z, 0.475 * s, 0.031 * s, 0.475 * s);
+      crown(
+        trim,
+        [
+          [0.356, 0.042],
+          [0.398, 0.079],
+          [0.491, 0],
+        ],
+        6,
+      );
+
       f.glow(x, y, z + 0.161 * s, tint || 0xff8a2d, 2.95 * s, 0.89).userData.isLamp = true;
       // A small pool of light on cobbles near the lamp. Keep it inside the
       // quay so it never floats on the water or crosses a hull.
@@ -156,27 +354,114 @@ Object.assign(
       }
     }
     function flag(f, x, z, y, h = 1.98) {
-      f.rod(iron, x, y / 2, z, 0.067, y, 0.067);
-      f.tip(trim, x, y + 0.041, z, 0.175, 0.459, 0.169);
-      f.box(bronze, x, y - 0.267, z, 1.26, 0.07, 0.068);
       const top = y - 0.3;
+      f.turn(
+        iron,
+        x,
+        0,
+        z,
+        [
+          [0, 0.0335],
+          [y, 0.0335],
+        ],
+        1,
+        12,
+      );
+      f.turn(
+        bronze,
+        x,
+        y,
+        z,
+        [
+          [-0.206, 0.043],
+          [-0.119, 0.069],
+          [-0.084, 0.034],
+        ],
+        1,
+        6,
+      );
+      f.box(bronze, x, y - 0.267, z, 1.26, 0.07, 0.068);
+      // A halyard and a folded spear point keep the old harbour silhouette.
+      const point = [x, y + 0.259, z],
+        heel = [x, y - 0.092, z];
+      const a1 = [x, y + 0.042, z + 0.068],
+        a2 = [x, y + 0.042, z - 0.068];
+      const silk = canvas(0x942533);
+      const ripple = (u, v) => 0.028 * Math.sin(8.17 * u + 0.53 * v) + 0.019 * Math.cos(13.39 * u - 0.72 * v);
+      const seam = (u, v, face = 0) => [
+        x + 0.483 * u,
+        top - h * v * (1 - 0.15 * Math.abs(u)),
+        z +
+          0.118 -
+          0.055 * Math.abs(u) +
+          (1 - 0.84 * u * u) * (0.026 + 0.412 * Math.sin(pi * v)) * (ripple(u, v) + 0.031) +
+          face,
+      ];
       for (const d of [-1, 1]) {
+        const peak = [x + 0.092 * d, y + 0.034, z];
+        f.face(iron, [peak, a2, point]);
+        f.face(bronze, [peak, a2, heel]);
+        f.face(trim, [peak, a1, point]);
+        f.face(bronze, [peak, a1, heel]);
         f.rock(trim, x + 0.63 * d, y - 0.267, z, 0.116, 0.114, 0.116);
-        const a = x + d * 0.483;
-        f.face(d > 0 ? 0x8a1621 : crimson, [
-          [x, top - h, 0.12 + z],
-          [a, top - h * 0.85, z + 0.06],
-          [a, top, z + 0.065],
-          [x, top, z + 0.114],
+        // Each gore has the same continuous fall but its own worn fold.
+        // Keep the selvedge stitched to the silhouette through each ripple.
+        for (let j = 0; j < 5; j++) {
+          const left = d * j * 0.2,
+            right = d * (j + 1) * 0.2;
+          for (const [start, end] of [
+            [0, 0.32],
+            [0.32, 0.657],
+            [0.657, 1],
+          ]) {
+            const u0 = j % 2,
+              u1 = 1 - u0;
+            f.face(
+              silk,
+              [seam(left, end), seam(right, end), seam(right, start), seam(left, start)],
+              [
+                [u0, 1 - end],
+                [u1, 1 - end],
+                [u1, 1 - start],
+                [u0, 1 - start],
+              ],
+              [0.938 + 0.086 * d, 0.781 + 0.175 * d, 1.024 + 0.145 * d, 0.948 - 0.061 * d],
+            );
+          }
+        }
+        // Rigid piping along the hem and the fore-edge also preserves the
+        // old standing clearance as these banners hang at eye height.
+        const a = x + 0.483 * d;
+        f.beam(bronze, [x, top - h, z + 0.14], [a, top - h * 0.85, z + 0.08], 0.036);
+        f.beam(bronze, [a, top - h * 0.85, z + 0.08], [a, top, z + 0.08], 0.025);
+        const u = 0.299 * d;
+        f.beam(iron, [x + u, top - 0.111, z + 0.061], [x + u, top + 0.032, z + 0.061], 0.083, 0.118);
+        f.face(trim, [
+          [x + u - 0.027, top - 0.111, z + 0.121],
+          [x + u + 0.027, top - 0.111, z + 0.121],
+          [x + u + 0.027, top + 0.029, z + 0.121],
+          [x + u - 0.027, top + 0.029, z + 0.121],
         ]);
-        f.beam(trim, [x, top - h, z + 0.14], [a, top - h * 0.85, z + 0.08], 0.036);
-        f.beam(trim, [a, top - h * 0.85, z + 0.08], [a, top, z + 0.08], 0.025);
-        f.box(trim, x + 0.283 * d, top - 0.054, z + 0.1, 0.101, 0.176, 0.102);
-        f.beam(trim, [x, top - 0.315 * h, z + 0.149], [x + 0.246 * d, top - 0.461 * h, z + 0.149], 0.053);
-        f.beam(trim, [x + 0.246 * d, top - 0.461 * h, z + 0.149], [x, top - 0.598 * h, z + 0.149], 0.047);
+        // Tapered gold couching around a bronze lodestone. The diamonds
+        // are facets of a low relief, with a dark recess behind the tips.
+        const p = (u, v, r = 0.172) => [x + d * u * 0.942, top - (0.456 + 0.853 * (v - 0.456)) * h, z + r];
+        const front = [p(0, 0.231), p(0.279, 0.465), p(0, 0.685)];
+        for (let edge = 0; edge < 2; edge++) {
+          const u = edge ? 0.544 * d : 0,
+            v = edge ? 0 : 0.544 * d;
+          const b0 = seam(u, edge ? 0.503 : 0.264, 0.002),
+            b1 = seam(v, edge ? 0.651 : 0.503, 0.002);
+          f.face(bronze, [b0, b1, front[edge + 1], front[edge]]);
+        }
+        f.face(bronze, [p(0, 0.231, 0.163), p(0.26, 0.465, 0.163), p(0, 0.685, 0.163)]);
+        f.face(trim, [p(0, 0.231), p(0.279, 0.465), p(0.226, 0.448, 0.183), p(0, 0.304, 0.182)]);
+        f.face(trim, [p(0.279, 0.465), p(0, 0.685), p(0, 0.61, 0.182), p(0.226, 0.448, 0.183)]);
+        f.face(iron, [p(0, 0.295, 0.179), p(0.239, 0.466, 0.175), p(0, 0.622, 0.173)]);
+        f.face(trim, [p(0, 0.215, 0.18), p(0.061, 0.462, 0.188), p(0, 0.46, 0.199)]);
+        f.face(trim, [p(0, 0.742, 0.18), p(0.061, 0.462, 0.188), p(0, 0.46, 0.199)]);
+        f.face(bronze, [p(0.33, 0.462, 0.17), p(0.052, 0.433, 0.189), p(0.052, 0.489, 0.189)]);
+        f.face(trim, [p(0.291, 0.464, 0.172), p(0.052, 0.446, 0.19), p(0.052, 0.474, 0.19)]);
       }
-      f.box(trim, x, top - 0.5 * h, z + 0.152, 0.059, 0.56 * h, 0.028);
-      f.rock(trim, x, top - 0.475 * h, z + 0.163, 0.205, 0.274, 0.074);
     }
     function tower(f, x, z, y, c, scale = 1, blue = false) {
       const r = 0.811 * scale;
@@ -245,7 +530,8 @@ Object.assign(
         f.box(oak, x + dx * 1.131, y - 0.059, z + dz * 1.131, 0.137, 0.344, 0.162, 0, a);
       }
       // Swept conical roof with flared skirts and copper ribs.
-      const sh = slate(c),
+      // Distant towers outside the city keep their own atlas finish.
+      const sh = slate(c, !!f.quayPennants),
         h = 2.35 * scale;
       if (f.roofline && x === 0 && z === 0) return f.spire(y, z, 1.51 * r, h, c);
       f.turn(
@@ -286,6 +572,38 @@ Object.assign(
       f.rod(iron, x, y + h + 0.291, z, 0.068, 0.945, 0.068);
       f.rock(trim, x, y + h - 0.07, z, 0.231, 0.327, 0.231);
       f.tip(trim, x, y + h + 0.829, z, 0.112, 0.322, 0.112);
+      if (f.quayPennants) {
+        // Wind from the seaward gate curls the lighter end up past the
+        // heavier sewn edge. A fork breaks the tail against the skyline.
+        const wind = 0.241 * Math.sin(0.47 * x + 0.183 * z);
+        const point = (u, v) => {
+          const wave = Math.sin(pi * u);
+          const notch = u === 1 && v === 0.5 ? 0.158 : 0;
+          return [
+            x + u * (0.949 - 0.068 * v) - notch,
+            y + h + 0.239 + 0.081 * u + v * (0.431 - 0.168 * u) + 0.036 * wave * Math.sin(6.17 * u + wind),
+            z - u * (0.183 + 0.051 * v) + 0.048 * wave * Math.sin(12.83 * u + 1.71 * v + wind),
+          ];
+        };
+        for (let i = 0; i < 7; i++) {
+          const a = i / 7,
+            b = (i + 1) / 7;
+          const cloth = canvas(i === 1 ? 0xcd9e62 : 0x942936);
+          for (const v of [0, 0.5])
+            f.face(
+              cloth,
+              [point(a, v), point(b, v), point(b, v + 0.5), point(a, v + 0.5)],
+              [
+                [a, v],
+                [b, v],
+                [b, v + 0.5],
+                [a, v + 0.5],
+              ],
+              [0.73 + v * 0.27, 0.79 + v * 0.27, 1.073, 0.971],
+            );
+        }
+        return;
+      }
       f.face(crimson, [
         [x, y + h + 0.239, z],
         [x + 0.949, y + h + 0.32, z - 0.183],
@@ -295,7 +613,7 @@ Object.assign(
     }
     function pane(f, x, y, z, w = 0.712, h = 1.014, blue = false, shutter = false, alcove = false) {
       if (f.lights && !alcove) return f.window(x, y, z, w, h, shutter);
-      const col = blue ? 0x99e9e9 : 0xffad4e;
+      const col = blue ? 0x98bec6 : 0xffbb6b;
       f.box(char, x, y, z, w + 0.17, h + 0.15, 0.155);
       f.box(lit(col), x, y, z + 0.081, w, h, 0.042);
       for (const d of [-1, 1]) {
@@ -381,7 +699,7 @@ Object.assign(
       for (let i = 0; i < n; i++) {
         const a = x - w * 0.5 + (w * i) / n,
           b = x - w * 0.5 + (w * (i + 1)) / n;
-        const col = i % 2 ? linen : primary;
+        const col = canvas(i === 2 || i === 6 ? linen : primary);
         f.face(col, [
           [a, y - 0.439, z + 0.996],
           [b, y - 0.439, z + 0.996],
@@ -938,7 +1256,7 @@ Object.assign(
           for (let j = 0; j < 11; j++) {
             const a = span * (j / 5.5 - 1),
               c = span * ((j + 1) / 5.5 - 1);
-            const material = j % 2 ? linen : paint;
+            const material = canvas(j === 2 || j === 8 ? linen : paint);
             f.face(material, [
               edge(0.01, 0.686, a),
               edge(0.01, 0.686, c),
@@ -1004,6 +1322,7 @@ Object.assign(
         hall = !b.type;
       // During a night watch the shops pack away complete fixtures. The
       // switch belongs to this drawing only, never to a saved building.
+      f.quayPennants = true;
       if (options?.shuttered) f.shuttered = true;
       const postState = b.type === 6 && !f.shuttered && Art.picket ? options?.companyState : null;
       const h = (hall ? 3.71 : b.type === 1 ? 2.533 : 2.654) + 0.583 * (b.level - 1);
@@ -1029,7 +1348,7 @@ Object.assign(
       }
       if (b.type === 2 && b.standing >= 4) Art.workshop.tenants(f, b, w, d, h, c);
       if (b.ornament && ![8, 10, 11].includes(b.type)) fittings(f, b, w, d);
-      const g = f.bake(),
+      const g = Art.patina?.bake(f, true) ?? f.bake(),
         p = Frost.plots[b.site];
       g.rotation.y = (p.x < 0 ? 1 : -1) * (p.z > 0 ? 0.71 : 0.52) + (b.turn * pi) / 2;
       g.position.set(p.x, 0, p.z);
@@ -1038,193 +1357,8 @@ Object.assign(
       g.add(shade);
       return g;
     }
-    function portalSurface() {
-      // Concentric trails are painted once, then advected on a real disc in the arch.
-      const rand = Art.random(432);
-      const map = texture(512, (c, w) => {
-        const r = w / 2;
-        c.translate(r, r);
-        const grad = c.createRadialGradient(0, 0, 0, 0, 0, r);
-        for (const [a, col] of [
-          [0, "#050c23"],
-          [0.31, "#08164b"],
-          [0.71, "#104e9b"],
-          [0.9, "#269ce3"],
-          [0.976, "#94fbff"],
-          [1, "#efffff"],
-        ])
-          grad.addColorStop(a, col);
-        c.fillStyle = grad;
-        c.fillRect(-r, -r, w, w);
-        c.globalCompositeOperation = "lighter";
-        for (let i = 0; i < 880; i++) {
-          const distance = (0.04 + rand() * 0.94) * r,
-            offset = rand() * tau,
-            reach = rand() * 0.82 + 0.04;
-          c.beginPath();
-          for (let j = 0; j <= 22; j++) {
-            const p = j / 22,
-              a = offset + p * reach;
-            const rr = distance * (0.862 + 0.146 * p + 0.02 * Math.sin(a * 14));
-            c.lineTo(rr * Math.cos(a), rr * Math.sin(a));
-          }
-          c.lineWidth = rand() > 0.87 ? 2.53 : 1.17;
-          c.strokeStyle = "rgba(58,164,249," + rand() * 0.192 + ")";
-          c.stroke();
-        }
-        for (let j = 0; j < 294; j++) {
-          const a = rand() * tau,
-            r = rand() * 251;
-          c.fillStyle = "rgba(200,246,255," + rand() + ")";
-          c.beginPath();
-          c.arc(r * Math.sin(a), r * Math.cos(a), rand() * 1.65, 0, tau);
-          c.fill();
-        }
-      });
-      const mat = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
-      return new T.Mesh(new T.CircleGeometry(1.305, 80), mat);
-    }
     function gate() {
-      const f = new Form(),
-        blue = lit(0x7cf5ff),
-        black = tile(4, 0x747d96),
-        silver = alloy(0x95b1bf),
-        h = 1.988;
-      for (let i = 0; i < 3; i++) {
-        const d = 4.42 - 0.406 * i;
-        f.turn(
-          i === 2 ? black : block,
-          0,
-          i * 0.136,
-          0,
-          [
-            [0, d / 2],
-            [0.105, d / 2],
-            [0.147, d / 2 - 0.06],
-            [0.147, 0],
-          ],
-          1,
-          24,
-        );
-        f.rod(i === 1 ? bronze : iron, 0, 0.087 + i * 0.135, 0, d + 0.04, 0.034, d + 0.04);
-      }
-      const archR = 1.557;
-      for (let i = 0; i < 32; i++) {
-        const a = (i * tau) / 32,
-          u = Math.sin(a),
-          v = Math.cos(a);
-        f.box(i % 2 ? black : granite, archR * u, h + archR * v, 0, 0.32, 0.452, 0.719, 0, 0, -a);
-        f.box(iron, u * 1.544, h + v * 1.544, 0.356, 0.276, 0.271, 0.056, 0, 0, -a);
-        if (i % 4 === 0) f.rock(trim, u * 1.546, h + v * 1.546, 0.398, 0.163, 0.181, 0.139);
-        else {
-          f.box(blue, u * 1.526, h + v * 1.526, 0.399, 0.024, 0.139, 0.018, 0, 0, -a);
-          f.box(blue, u * 1.588, h + v * 1.588, 0.404, 0.023, 0.093, 0.021, 0, 0, -a - 0.766);
-        }
-      }
-      f.hoop(blue, 0, h, 0.351, 1.314, 0.035, 0, 0, 0, 72);
-      for (const r of [1.362, 1.734]) f.hoop(bronze, 0, h, 0.381, r, 0.052, 0, 0, 0, 64);
-      for (const s of [-1, 1]) {
-        const x = s * 1.816;
-        f.box(black, x, 1.477, 0, 0.492, 2.268, 0.934);
-        f.box(granite, x * 0.929, 0.844, 0.113, 0.679, 0.844, 1.019);
-        f.turn(
-          iron,
-          x,
-          2.267,
-          0,
-          [
-            [0, 0.489],
-            [0.17, 0.53],
-            [0.327, 0.359],
-            [0.62, 0.309],
-            [1.21, 0.055],
-            [1.78, 0.009],
-          ],
-          1,
-          6,
-        );
-        for (const y of [0.428, 0.869, 1.207, 2.296]) f.box(bronze, x, y, 0.06, 0.728, 0.098, 1.153);
-        f.turn(
-          cut,
-          x,
-          0.427,
-          0,
-          [
-            [0, 0.561],
-            [0.19, 0.573],
-            [0.27, 0.447],
-            [0.313, 0.444],
-          ],
-          1,
-          8,
-        );
-        f.box(iron, x, 1.74, 0.51, 0.35, 1.096, 0.178);
-        f.box(silver, x, 1.742, 0.618, 0.171, 0.896, 0.068);
-        f.rock(blue, x, 1.727, 0.702, 0.171, 0.58, 0.171);
-        f.rock(blue, x, 3.116, 0.29, 0.12, 0.315, 0.115);
-        f.glow(x, 1.755, 0.718, 0x46ceff, 1.738, 0.785);
-        f.sweep(
-          bronze,
-          [
-            [0, h + 1.666, 0.33, 0.097],
-            [s * 0.339, h + 1.87, 0.248, 0.136],
-            [s * 0.697, h + 2.158, 0.059, 0.091],
-            [s * 0.749, h + 2.45, -0.17, 0.001],
-          ],
-          7,
-        );
-        f.sweep(
-          silver,
-          [
-            [s * 1.16, h + 1.13, 0.18, 0.104],
-            [s * 0.993, h + 1.533, 0.239, 0.058],
-            [s * 0.98, h + 1.926, 0.103, 0.003],
-          ],
-          6,
-        );
-      }
-      f.rock(bronze, 0, h + 1.68, 0.379, 0.722, 0.982, 0.422);
-      f.rock(blue, 0, h + 1.76, 0.524, 0.326, 0.724, 0.311);
-      f.glow(0, h + 1.84, 0.717, 0x1baeff, 1.926, 0.86);
-      f.glow(0, h, 0.68, 0x0b7bff, 4.76, 0.327);
-      const g = f.bake();
-      g.position.set(Frost.portal.x, 0, Frost.portal.z);
-      g.rotation.y = -0.39;
-      const rotor = new T.Group(),
-        disc = portalSurface();
-      rotor.position.copy(g.position);
-      rotor.rotation.copy(g.rotation);
-      disc.position.set(0, h, 0.372);
-      rotor.add(disc);
-      for (const d of [-1, 1]) {
-        const orbit = new T.Group(),
-          trail = new Form();
-        orbit.position.set(0, h, 0.391 + d * 0.011);
-        const r = d > 0 ? 1.13 : 0.736;
-        for (let i = 0; i < 4; i++) {
-          const from = pi * 0.5 * i + (d > 0 ? 0.2 : 0);
-          for (let j = 0; j < 17; j++) {
-            const a = from + 0.064 * j,
-              b = a + 0.064,
-              s = r + 0.028 * Math.sin((j * pi) / 17);
-            trail.face(lit(d > 0 ? 0xaffcff : 0x74cefc), [
-              [Math.sin(a) * r, Math.cos(a) * r, 0],
-              [Math.sin(b) * r, Math.cos(b) * r, 0],
-              [Math.sin(b) * s, Math.cos(b) * s, 0],
-              [Math.sin(a) * s, Math.cos(a) * s, 0],
-            ]);
-          }
-        }
-        orbit.add(trail.bake());
-        rotor.add(orbit);
-      }
-      g.userData.rotor = rotor;
-      g.userData.spin = (t) => {
-        disc.rotation.z = t * 0.38;
-        rotor.children[1].rotation.z = -t * 0.83;
-        rotor.children[2].rotation.z = t * 1.146;
-      };
-      return g;
+      return Art.obelisk.gate();
     }
     function waveNoise() {
       // Periodic swell with a broad directional spectrum. Store analytic surface
@@ -1910,6 +2044,8 @@ Object.assign(
       }
     }
     const townKit = {
+      canvas,
+      harvest,
       slate,
       barrel,
       crate,

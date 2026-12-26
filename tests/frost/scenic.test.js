@@ -294,6 +294,7 @@ function theatre() {
   const art = [];
   function canvas(width = 1800, height = 720) {
     let alpha = 1;
+    const sources = new Set();
     const stack = [],
       commands = [],
       labels = [];
@@ -322,6 +323,11 @@ function theatre() {
         observe("caption", [label, ...args]);
       },
       drawImage(image, ...args) {
+        if (image.src?.includes("/troupe")) {
+          const [x, y, w, h, , , dw, dh] = args;
+          assert(x >= 0 && y >= 0 && x + w <= image.naturalWidth && y + h <= image.naturalHeight);
+          assert(Math.abs(dw / dh - w / h) < 1e-9);
+        }
         if (image.src?.endsWith("escorts.webp")) {
           const [left, top, width, height] = args;
           assert.equal(width, 204);
@@ -342,7 +348,9 @@ function theatre() {
           assert.equal(width, image.naturalWidth / 8);
           assert.equal(height, image.naturalHeight / (image.src.endsWith("quarry.png") ? 8 : 20));
         }
-        observe(image.src || "tile" + image.width, args);
+        if (image.src) sources.add(image.src);
+        const stamp = image.sources?.size ? [...image.sources].join(",") : image.src;
+        observe(stamp || "tile" + image.width, args);
       },
     };
     for (const op of [
@@ -378,6 +386,7 @@ function theatre() {
       height,
       dataset: {},
       getContext: () => c,
+      sources,
       inspect() {
         assert.equal(stack.length, 0);
         assert.equal(alpha, 1);
@@ -390,7 +399,9 @@ function theatre() {
   class Image {
     set src(value) {
       this.key = value;
-      if (value.endsWith("escorts.webp")) {
+      if (value.includes("/troupe")) {
+        [this.naturalWidth, this.naturalHeight] = require("../../js/frost/pilgrims").sheets[+value.at(-6)];
+      } else if (value.endsWith("escorts.webp")) {
         this.naturalWidth = 3264;
         this.naturalHeight = 2560;
       } else this.naturalHeight = value.endsWith("quarry.png") ? 2720 : 6400;
@@ -422,6 +433,8 @@ function theatre() {
   for (const name of [
     "seaway",
     "ballads",
+    "pilgrims",
+    "troupe",
     "story-cast",
     "ballad-art",
     "scenic",

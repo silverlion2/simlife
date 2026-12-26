@@ -481,7 +481,8 @@ Art.longarms = (() => {
       f.hoop(edge, 0, y, 0, d > 0 ? 0.163 : 0.13, 0.008, pi * 0.5, 0, 0, 14);
       for (const x of [-0.113, 0.113]) f.rock(edge, x, y, -0.073, 0.024, 0.027, 0.024);
     }
-    const q = mount(torso, f, -0.014, 1.509, -0.558);
+    const q = mount(torso, f, -0.015, 1.75, -0.475);
+    q.scale.set(0.838, 0.938, 0.838);
     q.rotation.set(-0.078, 0, 0.822);
     return q;
   }
@@ -652,14 +653,15 @@ Art.longarms = (() => {
     const shoulder = arm.upper.position;
     inv.copy(chest.quaternion).invert();
     v.copy(dest).sub(chest.position).applyQuaternion(inv).sub(shoulder);
-    const distance = Math.min(0.842, Math.max(0.157, v.length()));
+    const first = -arm.lower.position.y, second = -arm.fist.position.y;
+    const distance = Math.min(first + second - .002, Math.max(0.157, v.length()));
     axis.copy(v).normalize();
-    const along = (0.416 * 0.416 - 0.428 * 0.428 + distance * distance) / (2 * distance);
+    const along = (first * first - second * second + distance * distance) / (2 * distance);
     elbow.copy(guide).applyQuaternion(inv);
     elbow
       .addScaledVector(axis, -elbow.dot(axis))
       .normalize()
-      .multiplyScalar(Math.sqrt(Math.max(0, 0.416 * 0.416 - along * along)))
+      .multiplyScalar(Math.sqrt(Math.max(0, first * first - along * along)))
       .addScaledVector(axis, along);
     arm.upper.quaternion.setFromUnitVectors(down, v.copy(elbow).normalize());
     v.copy(axis).multiplyScalar(distance).sub(elbow);
@@ -810,7 +812,7 @@ Art.longarms = (() => {
         buckler.quaternion.copy(hand).multiply(orient);
         buckler.position
           .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
-          .addScaledVector(down, 0.428)
+          .addScaledVector(down, -off.fist.position.y)
           .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
@@ -922,7 +924,7 @@ Art.longarms = (() => {
     shoulderAt.copy(main.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
     alongHit.subVectors(hit, shoulderAt);
     const d = alongHit.length(),
-      reach = 0.837;
+      reach = -main.lower.position.y - main.fist.position.y - .007;
     if (d < 0.001 || out.distanceToSquared(shoulderAt) <= reach * reach) return;
     alongHit.multiplyScalar(1 / d);
     const along = (reach * reach - radius * radius + d * d) / (2 * d);
@@ -1138,10 +1140,18 @@ Art.longarms = (() => {
       for (const l of legs) l.thigh.rotation.y += 0.205 * pivot * b;
     }
   }
+  function guard(c, actor, arm, head) {
+    const forecast = forecasts.get(c);
+    const contact = stops.get(c) || c.bite || forecast;
+    if (c.wide || contact?.solid) return;
+    const foe = contact?.skin?.actor || forecast?.skin?.actor;
+    if (Art.haft.guard(actor, arm.weapon, head, edgePoint(face, c), Art.armaments.faces[c.id].shaft, foe))
+      arm.fist.quaternion.copy(arm.weapon.quaternion);
+  }
   function grasp(arm, chest, dest, guide, point, local) {
     reach(arm, chest, dest, guide);
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, carryString, cut, grasp, constrain, stops, edgePoint, lead };
+  return { bow, staff, rig, carryString, cut, guard, grasp, constrain, stops, edgePoint, lead };
 })();

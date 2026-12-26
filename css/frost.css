@@ -1199,6 +1199,9 @@ header h1 {
 .showpiece::after {
   right: 5px;
 }
+#mannequin {
+  object-fit: contain;
+}
 #mannequin,
 #blueprint {
   width: 100%;

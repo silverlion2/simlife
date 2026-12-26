@@ -35,12 +35,12 @@ Art.boarding = (() => {
     oak: horn(0x966449),
     tar: horn(0x463524),
     slate: 0x293447,
-    blue: 0x223760,
-    indigo: 0x131e38,
+    blue: 0x233043,
+    indigo: 0x181e29,
     cyan: 0x37606f,
     chalk: 0xe9d4ae,
-    blood: 0x96272a,
-    rust: 0xcb3b2c,
+    blood: 0x692327,
+    rust: 0x914437,
     black: 0x1a1721,
   };
   const {
@@ -210,7 +210,7 @@ Art.boarding = (() => {
         z = cos(a);
       seam(
         f,
-        i % 3 ? 0xb03130 : rust,
+        i % 3 ? 0x81302b : rust,
         0.0043,
         [0.145 * x, 0.1, 0.175 * z - 0.015],
         [0.147 * x - 0.015, 0.174, 0.143 * z - 0.028],
@@ -219,7 +219,7 @@ Art.boarding = (() => {
       );
     }
     f.turn(
-      0xcd402e,
+      0x8c3026,
       0,
       0,
       -0.013,
@@ -235,7 +235,7 @@ Art.boarding = (() => {
     );
     for (const y of [0.054, 0.099])
       f.turn(
-        0xf19551,
+        0xc97e49,
         0,
         y,
         -0.013,
@@ -392,8 +392,8 @@ Art.boarding = (() => {
   // A lined double-breasted cut. Lapels sit on the fitted surface, even
   // where the ribcage comes forward, instead of cutting across a box.
   function tunic(f, mate) {
-    const plain = mate ? 0x702120 : indigo,
-      inner = mate ? 0xe4c59a : 0x1a5060;
+    const plain = mate ? 0x542523 : indigo,
+      inner = mate ? 0xc5ad83 : 0x24444a;
     const rows = [
       [-0.056, 0.261, 0.192, 0.011],
       [0.097, 0.261, 0.197, 0.008],
@@ -571,7 +571,7 @@ Art.boarding = (() => {
       0,
       -0.116,
     );
-    const light = mate ? 0xe6d1ac : 0xc0c7c5,
+    const light = mate ? 0xc4b491 : 0x9a9891,
       dawn = mate ? 0xc39869 : 0x7e8a96;
     // Otter collar with individual tapered tips and a visible underpelt.
     const run = [];
@@ -617,7 +617,7 @@ Art.boarding = (() => {
         (0.204 + 0.143 * t) * cos(u) - t * 0.052,
       ];
       f.face(
-        i % 3 ? (mate ? blood : blue) : mate ? 0x72221d : indigo,
+        i % 3 ? (mate ? blood : blue) : mate ? 0x4f221e : indigo,
         [p(a, 0), p(c, 0), p(c, 1), p(a, 1)],
         undefined,
         [0.76, 0.88, 1, 0.91],
@@ -963,7 +963,7 @@ Art.boarding = (() => {
     );
     for (const y of [-0.28, -0.224]) {
       f.turn(
-        mate ? 0xae392b : indigo,
+        mate ? 0x7f3428 : indigo,
         0,
         y,
         0,

@@ -132,16 +132,18 @@ Art.fjord = (() => {
   // scales the headlands as a group. Use world space only for the eye ray.
   const ridgeVertex = `
     attribute vec3 face;
-    varying vec3 rock,wall,ray;
+    attribute vec3 fold;
+    varying vec3 rock,wall,ray,escarpment;
     void main(){
       rock=face;
+      escarpment=fold;
       wall=position;
       ray=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }
   `;
   const ridgeFragment = `
-    varying vec3 rock,wall,ray;
+    varying vec3 rock,wall,ray,escarpment;
     uniform sampler2D grain;
     uniform vec3 horizon,shade,glacier,light,sun,fogColor;
     uniform float night,dusk,clock;
@@ -149,6 +151,14 @@ Art.fjord = (() => {
       vec3 v=normalize(ray);
       vec3 plane=cross(dFdx(wall),dFdy(wall));
       vec3 n=plane*inversesqrt(max(1.e-16,dot(plane,plane)));
+      // The large shoulder rolls continuously. Sharp crevices retain a
+      // smaller proportion of their physical triangle normals.
+      float shoulder=dot(escarpment,escarpment);
+      if(shoulder>.001){
+        vec3 rounded=escarpment*inversesqrt(shoulder);
+        if(dot(rounded,n)<0.) rounded*=-1.;
+        n=normalize(mix(n,rounded,.743));
+      }
       float back=rock.z, high=smoothstep(.11,9.,wall.y);
       float sunward=exp(-length(sun-v)*3.6);
       // Overlapping strata run down the escarpment. Broad high shelves
@@ -162,17 +172,24 @@ Art.fjord = (() => {
       vec2 fault=vec2(wall.x*.81-wall.z*.49+.16*wall.y,wall.y*.246+wall.z*.118);
       vec2 rift=texture2D(grain,fault*.0091+g*.0073).rg;
       float detail=1.-smoothstep(.11,.84,length(fwidth(fault)));
-      float drift=g.r*.26+h.r*.28+b.r*.15+.31*rift.x;
-      float ledge=.65*smoothstep(.11,.85,abs(n.y))+.35*g.g;
+      // Glacial seams run towards the foot, broader at the buttresses.
+      // Modulate the slope hint with the same noise as the snow cover.
+      float flute=.47*(rift.x-.5)+.297*(h.g-.5)+.22*(g.x-.5);
+      float scar=abs(.68*rift.g+.32*h.r-.5);
+      float grainMask=smoothstep(.023,.245,scar);
+      if(shoulder>.001)
+         n=normalize(n+vec3(flute,-.21*flute+.103*(g.g-.5),-flute*.68)*(.37+.45*detail));
+      float drift=g.r*.23+h.r*.24+b.r*.13+.33*rift.x+.07*grainMask;
+      float ledge=.52*smoothstep(.11,.85,abs(n.y))+.29*g.g+.19*grainMask;
       float ore=h.g*.63+b.g*.37;
-      float crest=smoothstep(.432,.577,rock.y+.21*(ledge-.48)+.53*(drift-.5)+.104*(ore-.5));
+      float crest=smoothstep(.451,.592,rock.y+.23*(ledge-.48)+.63*(drift-.5)+.131*(ore-.5));
       crest*=.764+.236*smoothstep(.128,.62,rift.g+.29*(ore-.434));
       float carved=clamp(.34+.35*n.x+.51*dot(n,sun)+.64*n.y,0.,1.);
       float relief=smoothstep(.24,.59,back);
-      float lit=mix(rock.x,carved,.61*relief);
+      float lit=mix(rock.x,carved,.795*relief);
       float grainShadow=detail*(.45*rift.g+.55*b.g-.5);
       vec3 dark=shade*(.367+.97*lit+.65*(ore-.48)+.17*grainShadow);
-      vec3 snow=glacier*(.29+.83*lit+.38*(drift-.48)+.148*grainShadow);
+      vec3 snow=glacier*(.26+.74*lit+.38*(drift-.48)+.148*grainShadow);
       vec3 base=mix(dark,snow,crest);
       // A thin band of moving mist hides the hard waterline. Separate the
       // three depth bands without washing the snow into the horizon colour.
@@ -189,8 +206,8 @@ Art.fjord = (() => {
   `;
   function archipelago(south) {
     const rng = Art.random(4281), scree = Art.random(207467);
-    const vertices = [],
-      traits = [];
+    const vertices = [], traits = [], folds = [];
+    const tilt = new Map();
     // Open the southern sound around the new quay. Retain the northern
     // peaks as permanent bearings when walking back across the bridge.
     const v = (a, r, h) => {
@@ -200,7 +217,12 @@ Art.fjord = (() => {
     };
     const face = (a, b, c, lit, snow, far) => {
       vertices.push(...a, ...b, ...c);
-      for (const p of [a, b, c]) traits.push(lit, snow > 0 ? snow + p[1] * 0.022 : snow, far);
+      for (const p of [a, b, c]) {
+        traits.push(lit, snow > 0 ? snow + p[1] * 0.022 : snow, far);
+        const no = tilt.get(p);
+        if (no) folds.push(Math.round(127*no.x), Math.round(127*no.y), Math.round(127*no.z));
+        else folds.push(0, 0, 0);
+      }
     };
     const slope = (a, k) =>
       Math.sin(5 * a + 1.52 * k) +
@@ -220,7 +242,11 @@ Art.fjord = (() => {
           r = 50 + k * 27 + Math.sin(a * 12 + 1) * 2.14;
         const rise = slope(a, k);
         const height = [1.04, 6.24, 13.8][k] + rise * [2.29, 4.82, 8.32][k] + (rng() - 0.52) * (k + 1) * 0.67;
-        const h = Math.max(-0.84, height);
+        // Broken cornices share their shoulders with neighbouring spurs.
+        // Keep the inhabited first band pinned to its old survey.
+        const crux = Math.abs(Math.sin(11*a+k*.604+.264*Math.sin(23*a-k)));
+        const blade = (1-crux)**3.43 + .36*(1-Math.abs(Math.cos(29*a-1.263*k)))**2.15;
+        const h = Math.max(-0.84, height + k*(2.27*blade-.518));
         const points = [
           v(a, r - 7, -0.89),
           v(a + 0.039 * Math.sin(a * 8 + k), r - 4 - 0.77 * rise, h * 0.31),
@@ -243,6 +269,20 @@ Art.fjord = (() => {
             v(a-.36*wind, r-.319*width+1.134*spur, h*(.583-.063*crag)-u),
             v(a-.59*wind, r-.168*width-.652*spur, h*(.778+.063*crag)+u)
           );
+          // A mid-slope shelf and the broken rim above the snow line.
+          // Split alternating ribs to avoid a ring of identical facets.
+          for (const j of [4, 3, 2]) {
+            const lower=points[j], upper=points[j+1];
+            const curve=Math.sin(28*a+k+j)+.526*Math.cos(49*a-j+.8*k);
+            const cut=.29*Math.sin(53*a-.47*j)+.43*Math.cos(9*a+j)*curve;
+            const t=.487+.141*Math.cos(23*a+j*3.93);
+            const buckle=Math.min(1, Math.max(0,h/6));
+            const v=lower.map((value,axis)=>value+(upper[axis]-value)*t);
+            v[0]+=Math.sin(a)*cut*buckle;
+            v[1]+=curve*.377*buckle;
+            v[2]+=Math.cos(a)*cut*buckle;
+            points.splice(j+1,0,v);
+          }
         }
         profile.push({ a, r, h, points });
         if (k === 0 && h > 0.08) {
@@ -252,6 +292,23 @@ Art.fjord = (() => {
               H = 0.29 + rng() * 1.28,
               w = H * 0.0031;
             face(v(u - w, t, h * 0.8), v(u, t, h * 0.81 + H), v(u + w, t, h * 0.8), rng() * 0.31, 0, 0.01);
+          }
+        }
+      }
+      if (k) {
+        // Use neighbours across both seams. Adjacent triangles share a
+        // tangent at every vertex without merging the per-face mineral tint.
+        const along=new T.Vector3(), up=new T.Vector3(), tmp=new T.Vector3();
+        for (let i=0;i<n;i++) {
+          const a=profile[(i+n-1)%n].points;
+          const b=profile[i].points;
+          const c=profile[(i+1)%n].points;
+          for(let j=0;j<b.length;j++){
+            along.fromArray(c[j]).sub(tmp.fromArray(a[j]));
+            up.fromArray(b[Math.min(j+1,b.length-1)]).sub(tmp.fromArray(b[Math.max(j-1,0)]));
+            const normal=new T.Vector3().crossVectors(up,along).normalize();
+            if (normal.x*b[j][0]+normal.z*b[j][2]>0) normal.negate();
+            tilt.set(b[j],normal);
           }
         }
       }
@@ -306,6 +363,7 @@ Art.fjord = (() => {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
     geo.setAttribute("face", new T.Float32BufferAttribute(traits, 3));
+    geo.setAttribute("fold", new T.Int8BufferAttribute(folds, 3, true));
     return geo;
   }
   const sets = [

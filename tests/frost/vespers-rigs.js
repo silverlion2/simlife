@@ -101,8 +101,14 @@ async function inspect(save) {
   };
   const town = makeView(make());
   check(town.game.town && !V.arena(town.game) && town.surfaceKey === -1, "home surface");
-  check(V.view(town.game) === V.original, "home camera");
-  checkView(town);
+  check(
+    V.view(town.game) === V.quay && V.view(town.game, true) === V.original,
+    "town and construction lenses",
+  );
+  const gain = (V.quay.standing * 14.1) / (V.original.standing * V.townHeight);
+  check(gain > 1.14 && gain < 1.19, "a standing adult stays legible on the plaza");
+  const points = checkView(town);
+  results.push({ zone: "town", gain, points });
   for (const zone of [0, 1, 2]) {
     const g = make();
     check(g.enter(zone, 1, -1, true), "can't enter hall " + zone);

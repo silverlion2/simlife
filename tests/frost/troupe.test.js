@@ -1,0 +1,133 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path"),
+  sharp = require("sharp");
+const Crew = require("../../js/frost/troupe");
+const Data = require("../../js/frost/pilgrims");
+const Scenic = require("../../js/frost/scenic");
+const { timeline, actors } = Crew;
+const almost = (a, b, epsilon = 0.00001) => assert(Math.abs(a - b) < epsilon, `${a} vs ${b} (${epsilon})`);
+test("the complete troupe fits four packed sheets, including the fringes of falling bodies", async () => {
+  let total = 0;
+  for (const [i, dimensions] of Data.sheets.entries()) {
+    const [width, height] = dimensions;
+    assert(width <= 4096 && height <= 4096 && width % 4 === 0 && height % 4 === 0);
+    const file = path.resolve(__dirname, "../../assets/frost/troupe" + i + ".webp");
+    const { data, info } = await sharp(file)
+      .extractChannel("alpha")
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [width, height, 1]);
+    const rects = [];
+    for (const [id, a] of actors.entries()) {
+      if (a.atlas !== i) continue;
+      assert(a.scale > 1.8);
+      const expected =
+        id >= 6
+          ? ["run", "idle", "attack", "recoil", "fall"]
+          : id === 0 || id === 3
+            ? ["run", "idle", "attack", "recoil", "brace"]
+            : ["run", "idle", "attack"];
+      assert.deepEqual(Object.keys(a.clips), expected);
+      for (const [name, frames] of Object.entries(a.clips)) {
+        assert.equal(frames.length, timeline[name].length || timeline[name]);
+        for (const [k, frame] of frames.entries()) {
+          total++;
+          const [x, y, w, h, left, foot] = frame;
+          assert(frame.length === 14 && frame.every(Number.isFinite));
+          assert(x >= 0 && y >= 0 && x + w <= width && y + h <= height);
+          assert(left > 0 && left < w && foot > 0 && foot < h);
+          const code = `${id} ${name} ${k}`;
+          for (let j = 6; j < 14; j += 2) {
+            const px = left + frame[j] * a.scale,
+              py = foot - frame[j + 1] * a.scale;
+            assert(px > 0 && px < w && py > 0 && py < h, code + " joint " + j);
+          }
+          for (const [u, v, m, n] of rects)
+            assert(x + w <= u || x >= u + m || y + h <= v || y >= v + n, code + " overlap");
+          rects.push(frame);
+          let solid = 0,
+            margin = 0;
+          for (let j = 0; j < h; j++)
+            for (let r = 0; r < w; r++) {
+              const alpha = data[(y + j) * width + x + r];
+              if (alpha > 100) solid++;
+              if (r <= 2 || j <= 2 || r >= w - 3 || j >= h - 3) margin += alpha;
+            }
+          assert(solid > 3100, code + " empty");
+          assert.equal(margin, 0, code + " must not bleed into its neighbour");
+        }
+      }
+    }
+  }
+  assert.equal(total, 526);
+});
+test("a grounded thrust lands at the tip and braces meet each of the six counter weapons", () => {
+  for (const id of [0, 3]) {
+    const f = Crew.lead(id, 0, 0, -1, false);
+    for (const gap of [127, 156, 169, 194, 281]) {
+      const l = Scenic.lunge(id, gap, 139, 0);
+      almost(l.stride + f[8], gap, 0.24);
+      almost(l.air + f[9], 139, 0.24);
+    }
+    for (const guard of [false, true]) {
+      const defense = Crew.lead(id, 0, 1, 0, guard);
+      assert.strictEqual(defense, actors[id].clips[guard ? "brace" : "recoil"][0]);
+      const [x, h] = Crew.block(defense, guard);
+      for (let enemy = 6; enemy < 12; enemy++) {
+        const [distance, rise] = Crew.strike(enemy).slice(8, 10);
+        for (const gap of [164, 175, 179, 184]) {
+          const step = Crew.reach(enemy, gap, guard, id);
+          almost(gap - step - distance * Crew.build[enemy], x);
+          almost(rise * Crew.build[enemy], h, 2.6);
+        }
+      }
+    }
+  }
+});
+test("contact boundaries retain loaded missiles on the near side, including after an arbitrary seek", () => {
+  for (const beat of [0.34, 0.62, 0.86, 0.95, 1.04, 1.34, 1.95, 2.93, 3.713]) {
+    assert.equal(Scenic.beat(Scenic.tick(beat)), beat);
+  }
+  for (const id of [1, 2, 4, 5]) {
+    const k = timeline.attack.indexOf(0);
+    assert.strictEqual(Crew.cast(id, -0.000001), actors[id].clips.attack[k - 1]);
+    assert.strictEqual(Crew.cast(id, 0), Crew.strike(id));
+    assert.strictEqual(Crew.cast(id, 0.001), Crew.strike(id));
+    const [, , , , , , , , , , , , x, y] = Crew.strike(id);
+    assert(x > 10 && y > 72 && y < 120);
+  }
+  for (let id = 0; id < 12; id++) {
+    for (const key of Object.keys(actors[id].clips)) {
+      if (key === "idle" || key === "run") {
+        const snapshots = [];
+        for (let k = -96; k < 173; k++) snapshots.push(Crew.travel(id, k / 78, key === "run"));
+        assert.equal(new Set(snapshots).size, timeline[key]);
+        for (let k = 172; k >= -96; k--)
+          assert.strictEqual(Crew.travel(id, k / 78, key === "run"), snapshots[k + 96]);
+      } else {
+        for (const [j, t] of timeline[key].entries())
+          assert.strictEqual(Crew.frame(id, key, t), actors[id].clips[key][j]);
+      }
+    }
+  }
+});
+test("camp cards preserve a single body scale, keep the tip and heel inside, and do not stretch", () => {
+  for (let i = 0; i < 6; i++)
+    for (let k = 0; k < 5; k++) {
+      const box = Crew.portrait(i, k);
+      for (const [w, h] of [
+        [306, 324],
+        [144, 91],
+        [144, 165],
+        [180, 182],
+      ]) {
+        const fitted = Crew.fit(i, box, w, h),
+          r = fitted.scale / actors[i].scale;
+        const left = fitted.x - box[4] * r,
+          top = fitted.y - box[5] * r;
+        assert(left > 0 && top > 0 && left + r * box[2] < w && top + r * box[3] < h);
+      }
+    }
+});

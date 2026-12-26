@@ -632,7 +632,7 @@ module.exports = async function marionette() {
   document.body.appendChild(bar);
   labels.push(bar);
   const drops = [0, 1, 2, 3, 1, 2].map((tier, j) => ({
-    gear: { tier, name: "寒星·护腕" },
+    gear: { tier, name: "寒星·护腕" + (j + 1) },
     location: j === 4 ? [707, 396] : j === 5 ? [718, 216] : [480, 469],
   }));
   const loot = Object.assign(Object.create(FrostView.prototype), area, {
@@ -642,11 +642,21 @@ module.exports = async function marionette() {
     project: (p, y) => p.location || area.project(p, y),
   });
   N.labels(loot, () => {});
+  const captions = [];
+  const write = loot.ctx.fillText.bind(loot.ctx);
+  loot.ctx.fillText = (text, x, y) => {
+    captions.push(text);
+    write(text, x, y);
+  };
   loot.dropLabels();
   const pack = loot.lootLabels;
   const panels = FrostView.captionBounds();
   check(pack.length === drops.length, "lost drops under controls " + pack.length);
   check(pack[0].item === drops[3] && drops[0].gear.tier === 0, "rare drops lost priority");
+  check(
+    captions.length === pack.length && pack.every((tag, j) => captions[j] === tag.item.gear.name),
+    "blank or mismatched drop names",
+  );
   for (const tag of pack) {
     for (const x of [tag.x - tag.w, tag.x, tag.x + tag.w]) {
       for (const y of [tag.y - tag.h, tag.y, tag.y + tag.h]) {
@@ -663,6 +673,16 @@ module.exports = async function marionette() {
   bar.hidden = true;
   loot.dropLabels();
   check(loot.lootLabels[0].y === 469.5, "hidden HUD still blocking drops");
+  const tracked = drops[0].gear;
+  check(FrostGlean.mark(loot.game, tracked), "cannot track ground item");
+  captions.length = 0;
+  loot.gleanMode = 3;
+  loot.dropLabels();
+  check(
+    captions.length === 1 && captions[0] === "✦ " + tracked.name && loot.lootLabels[0].item.gear === tracked,
+    "tracked drop caption lost",
+  );
+  FrostGlean.mark(loot.game, tracked);
   loot.game.drops = [];
   loot.dropLabels();
   check(!loot.lootLabels.length, "phantom pickup");

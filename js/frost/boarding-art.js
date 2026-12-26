@@ -261,7 +261,7 @@
     const hip = kit.hip;
     let lower = 0;
     for (const [i, goal] of goals.entries()) {
-      const start = V(kit.legs[i].d * 0.149, -0.008, 0)
+      const start = V(kit.legs[i].d * 0.113, -0.008, 0)
         .applyQuaternion(hip.quaternion)
         .add(hip.position);
       const dy = sqrt(max(0.237, 0.917 ** 2 - (start.x - goal.x) ** 2 - (start.z - goal.z) ** 2));
@@ -271,7 +271,7 @@
     kit.body.position.y -= lower;
     for (const [i, leg] of kit.legs.entries()) {
       const d = leg.d;
-      const start = V(d * 0.149, -0.008, 0)
+      const start = V(d * 0.113, -0.008, 0)
         .applyQuaternion(hip.quaternion)
         .add(hip.position);
       const end = hinge(leg, start, goals[i], V(d * 0.201, 0.07, 1), leg.foot.rotation.y, 0.452, 0.471);
@@ -282,7 +282,7 @@
     const { gear, body, arms } = kit;
     const { mate, m, run, stride, open, rate, weight, buckle, scale } = q;
     const shoulders = sides.map((d) =>
-      V(d * 0.381, 0.579, -0.004)
+      V(d * (mate ? 0.263 : 0.285), 0.603, -0.004)
         .applyQuaternion(body.quaternion)
         .add(body.position),
     );
@@ -320,6 +320,7 @@
     root.scale.setScalar(scale);
     actor.userData.champion = !mate;
     const kit = { root, mate, scale, ...B.dress(actor, root, mate, studio) };
+    Art.foeTailor.officer(actor, kit);
     actor.userData.officer = kit;
     const bake = Art.articulate(actor, studio, { local: true, bounds: new T.Sphere(V(0, 1.416, 0), 3.577) });
     actor.updateMatrixWorld(true);

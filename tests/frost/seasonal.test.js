@@ -42,6 +42,8 @@ for (const name of [
     "smith",
     "townsfolk",
     "visage",
+    "patina",
+    "obelisk",
     "town",
     "workshop",
     "patrol",
@@ -107,6 +109,17 @@ test("closed ports preserve original grass, opening follows settled quarters and
   ground.material.onBeforeCompile(shader);
   const field = shader.uniforms.oldHarborGrass;
   assert.equal(field, ground.userData.pasture);
+  // The selected lens reaches the street via a per-ground uniform. It
+  // survives the season change, switches with L, and can be restored.
+  const wet = shader.uniforms.wetLamp.value;
+  const restored = wet.clone();
+  terrain.userData.water.streetGlow(0x53efeb, 1.12);
+  const teal = wet.clone();
+  assert(teal.g > teal.r && teal.b > teal.r);
+  terrain.userData.water.streetGlow(0x53efeb, 0.21);
+  assert(teal.g > wet.g);
+  terrain.userData.water.streetGlow(0, 1);
+  assert(wet.equals(restored));
   assert.deepEqual([...field.value.toArray()], [0.61, 0.78, 0.62, 0]);
   const neutral = turf.array.slice();
   assert.equal(Q.stamp({}), "");
@@ -369,4 +382,23 @@ test("weather remains world anchored and covers the south bank while preserving 
   assert(!v.seasonal.festival && !last.parent);
   assert(!v.seasonal.sky);
   A.release(v.scene);
+});
+
+test("the waterfront pines fill the street-level canopy in a single pass and preserve the forest seed stream", () => {
+  for (const snow of [false, true]) {
+    const grow = (quay) => {
+      const f = new A.Form(),
+        rand = A.random(883);
+      A.pine(f, 0, 0, 5.33, snow, rand, 0, false, quay);
+      const tree = f.bake();
+      const result = { ...scan(tree), seed: rand() };
+      A.release(tree);
+      return result;
+    };
+    const field = grow(false),
+      port = grow(true);
+    assert.equal(port.seed, field.seed);
+    assert.equal(port.draws, field.draws);
+    assert(port.tris > field.tris && port.tris <= field.tris + 84);
+  }
 });

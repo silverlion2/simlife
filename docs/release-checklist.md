@@ -109,3 +109,9 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - Compare a fresh mainland battle, a late duel and a city walk at both compact and wide desktop sizes. Inspect helmet scale, waist, grounded feet, the sword hand and shield at contact. Test combat picking after switching cameras.
 - Inspect a drop, compare the same slot, mark it, walk to it and verify the actual bag or salvage outcome. Close and reopen the game to check filters and earned ornaments. Review a draft in town and discard it. Compare inventory, routes and buildings before and after.
 - Run the mirror, optics, loot, photography and district checks listed in the test matrix before packaging. Reopen the portable build without a connection. Compare a fresh save with an imported campaign and verify a safe exit back to town.
+
+### 东码头、英雄与远征
+
+1. 将身形、武器、装备图片、横版人物和姿势表作为同一批校验。改动城镇的镜头和静态物件后，运行 `npm run build:frost:harbor` 重新渲染主城，并一并检查 `harbor-pass.js`、水面和城门标签。
+2. 在空档验证出发按钮、拖动旋转、步行、长弓、战场拾遗和受击方向。另开一个旧档核对武器外观、关卡和已建地块，导出时保留原名。
+3. 从解压后的离线文件夹复测，断开外网后查看英雄、城门星盘和横版小队。若场景出现黑屏、贴图缺失或存档校验失败，停止发布。回到上一个已验证的压缩包，保留原存档和手动导出的备份。

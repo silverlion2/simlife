@@ -1,57 +1,6 @@
 "use strict";
-// Registration is in the original atlas pixel grid, with both heels as
-// origin. Each entry locates the nearest shoulder and the moving business
-// end of the weapon. The sword also records its guard. The sprite poses
-// are never bent or stretched to make worn fittings appear to move.
+// Pin visible rank fittings to the same exported joints as the weapons.
 const FrostCast = (() => {
-  const anchors = [
-    [
-      [-11, -225, 147, -221, 10, -155],
-      [31, -216, -115, -64, -44, -151],
-      [32, -226, -127, -79, -43, -169],
-      [17, -222, 168, -229, 53, -160],
-      [-24, -225, 128, -307, 56, -184],
-      [-27, -237, -166, -266, -25, -302],
-      [20, -200, 246, -201, 139, -201],
-      [13, -215, 189, -51, 76, -127],
-    ],
-    [
-      [18, -207, 122, -225],
-      [20, -204, 123, -229],
-      [-2, -200, 58, -291],
-      [3, -202, 81, -300],
-      [3, -197, 116, -321],
-    ],
-    [
-      [11, -192, 110, -188],
-      [19, -209, 118, -202],
-      [-15, -211, 79, -264],
-      [-10, -216, 118, -299],
-      [11, -212, 181, -222],
-    ],
-    [
-      [-10, -210, -102, -110, 85, -175],
-      [-17, -210, -105, -126, 86, -170],
-      [-29, -208, -101, -80, 70, -174],
-      [-9, -212, -82, -283, 78, -179],
-      [39, -197, 168, -196],
-    ],
-    [
-      [-17, -191, 138, -194],
-      [-18, -189, 136, -198],
-      [-40, -193, 114, -220],
-      [-20, -165, 169, -177],
-      [-55, -170, 126, -236],
-    ],
-    [
-      [-21, -210, 100, -223, 21, -166],
-      [-24, -206, 97, -227, 23, -170],
-      [-22, -227, 89, -239, 17, -174],
-      [-24, -228, 110, -235, 25, -178],
-      [-26, -193, 145, -210, 37, -147],
-    ],
-  ];
-  const starts = [0, 12, 17, 27, 32, 37];
   const colors = ["#ff9537", "#a8f362", "#79dcff", "#fdcf70", "#ff8b4f", "#e7abff"];
   const accent = ["#ffdf73", "#78ffe3", "#eef4ff", "#98f6ff", "#fff1a0", "#ffc98a"];
   const tau = 2 * Math.PI;
@@ -179,13 +128,16 @@ const FrostCast = (() => {
       for (let n = 0; n < ((rank - 1) % 3) + 1; n++) disc(c, 1 + 6 * n, 14 - 3 * n, 2.4, "#feecb7");
     c.restore();
   }
-  function equipment(c, actor, index) {
+  function equipment(c, actor, frame) {
     if (!actor || actor.rank < 2) return;
     const { rank, id, trait } = actor;
-    const pose = index - starts[id],
-      points = anchors[id][pose];
-    if (!points) return;
-    const [x, y, tx, ty, hx, hy] = points;
+    const unit = 0.342;
+    const x = frame[6] / unit,
+      y = -frame[7] / unit,
+      tx = frame[8] / unit,
+      ty = -frame[9] / unit,
+      hx = frame[10] / unit,
+      hy = -frame[11] / unit;
     const tint = trait === 1 ? accent[id] : colors[id];
     const metal = c.createLinearGradient(-17, -15, 21, 21);
     metal.addColorStop(0, rank < 4 ? "#c17b42" : rank < 6 ? "#52769d" : "#dc8f34");
@@ -193,7 +145,7 @@ const FrostCast = (() => {
     metal.addColorStop(0.64, rank < 4 ? "#77432b" : rank < 6 ? "#718eaf" : "#ce7530");
     metal.addColorStop(1, rank < 4 ? "#563734" : rank < 6 ? "#37516d" : "#6f321c");
     c.save();
-    c.scale(0.394, 0.394);
+    c.scale(unit, unit);
     c.lineJoin = "round";
     c.lineCap = "round";
     brooch(c, actor, x, y, metal);
@@ -244,7 +196,7 @@ const FrostCast = (() => {
         case 4:
           c.save();
           c.translate(tx, ty);
-          c.rotate([-0.34, -0.36, -0.59, -0.054, -0.37][pose]);
+          c.rotate(Math.atan2(ty - hy, tx - hx));
           for (let j = 0; j < (rank >= 6 ? 3 : 2); j++) {
             const r = 10 + 2 * j;
             line(c, "#673317", 7, -15 * j, -r, -15 * j, r);
@@ -278,7 +230,7 @@ const FrostCast = (() => {
     c.save();
     c.lineCap = "round";
     if (d < 0 && id === 1) {
-      const x = sx - 55 + 47 * focus;
+      const x = sx - 3;
       line(c, tone, 2.1, x - 17, sy, x + 2, sy);
       if (trait === 1) {
         const r = 9 + 23 * (1 - focus);
@@ -298,8 +250,8 @@ const FrostCast = (() => {
       }
     }
     if (d < 0 && id === 2) {
-      const x = sx - 36,
-        y = sy - 36;
+      const x = sx,
+        y = sy;
       c.globalAlpha *= focus;
       if (trait === 1) {
         arc(c, x, y, 23, -2.45, 1.39, tone, 3);
