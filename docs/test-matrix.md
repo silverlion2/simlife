@@ -739,3 +739,9 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 暮林残廊
 
 `node tests/frost/vespers-rigs.js --source` 检查七座火笼的受火面、半径与铁条外沿，核对潮湿材质的复用范围和释放次数，单独限制暮林地形的批次与顶点开销。配合 `npm run test:frost:isolation` 从东码头实际进场，拍摄全场、前排斧卫和后排咒师。
+
+### 持械取景与步态
+
+- `node tests/frost/portrait-arc-rigs.js --source` 在新角色战戟前刺时，逐个核对完整武器是否入画。从摄影机向头、胸甲和戟身各投 18 条射线，直接检查周围敌兵和披风的三角形。保留头、胸各 15 条和兵器 10 条清晰视线。
+- `node tests/frost/footwork-rigs.js --source` 轮换四个帧率，检查负重脚急转、交替落地、侧步时左右裙甲、起落与脚音的相位、倒地与定格。俯身和回放时不允许脚部再推进一次。
+- `node tests/frost/outfit-rigs.js --source` 以 15、30、60 和 144 Hz 交叉检查长弓、短兵和披风。转向时同时推挤披风的双腿、急停动作和死后垂坠都要维持原有衣料长度和穿透容差。

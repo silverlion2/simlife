@@ -206,6 +206,92 @@ async function verify() {
     }
     Art.release(scene);
   }
+  // Lunge into a triangle of approaching enemies. The point is over
+  // four metres from the hips. A generic three-metre lens looks clear,
+  // but pulling it back to include the tip can put it behind a guard.
+  Art.configure(false);
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => 0.571,
+  );
+  const writ = FrostWrit.open(g);
+  writ.blade = 5;
+  ensure(FrostWrit.confirm(g, writ) && g.enter(0, 1, -1, true), "polearm deployment");
+  for (let t = 0.02; t < 6.75; t += 0.02) {
+    const stride = t < 1.9 || (t > 3.59 && t < 4);
+    g.direction(stride ? Math.sin(t * 1.77) : 0, stride ? Math.cos(t * 1.77) : 0);
+    if (t > 3.61) g.use(0);
+    g.step(0.02);
+  }
+  const view = Object.assign(Object.create(FrostView.prototype), {
+    game: g,
+    scene: new T.Scene(),
+    camera: new T.PerspectiveCamera(49.5, 1680 / 944, 0.093, 184),
+    units: new Map(),
+    quality: "fine",
+    treads: { contact() {} },
+    w: 1680,
+    h: 944,
+    t: 6.74,
+    frozen: { index: 0, all: [g.h] },
+  });
+  const actor = (view.hero = view.forgeKnight(g.s.equip));
+  view.scene.add(actor);
+  actor.userData.pose(FrostFencing.pose(g), view.t, g);
+  view.poseUnits();
+  view.scene.updateMatrixWorld(true);
+  S.act(view, "reset");
+  gate(view, actor, "thrust");
+  // Cast at the full render geometry, including loose cloaks. Test
+  // actual sight lines independently of the candidate samples.
+  const obstacles = [];
+  for (const rig of view.units.values()) {
+    if (!rig.visible) continue;
+    obstacles.push(rig.userData.hitSurface.draw);
+    rig.traverseVisible((o) => {
+      if (o.isMesh && o.userData.fly) obstacles.push(o);
+    });
+  }
+  const ray = new T.Raycaster(),
+    eye = view.camera.position;
+  const surface = actor.userData.hitSurface,
+    position = surface.geom.attributes.position;
+  const anchors = { head: [], blade: [], chest: [] };
+  let reach = 0;
+  for (const part of surface.parts) {
+    let key = part.garment === 4 ? "head" : part.garment === 1 ? "chest" : null;
+    for (let o = part.joint; o; o = o.parent) if (o === actor.userData.hilt) key = "blade";
+    if (!key) continue;
+    for (let j = part.offset; j < part.offset + part.p.length; j += 3) {
+      const index = j / 3;
+      anchors[key].push(index);
+      if (key === "blade")
+        reach = Math.max(
+          reach,
+          v
+            .fromBufferAttribute(position, index)
+            .applyMatrix4(surface.draw.matrixWorld)
+            .distanceTo(actor.position),
+        );
+    }
+  }
+  ensure(reach > 3.75 && obstacles.length >= 3, "missing outstretched point or hostile line " + reach);
+  for (const [key, vertices] of Object.entries(anchors)) {
+    const n = 18;
+    let clear = 0;
+    ensure(vertices.length >= n, key);
+    for (let j = 0; j < n; j++) {
+      const k = vertices[Math.floor(((j + 0.5) * vertices.length) / n)];
+      v.fromBufferAttribute(position, k).applyMatrix4(surface.draw.matrixWorld).sub(eye);
+      ray.far = v.length() - 0.012;
+      ray.set(eye, v.normalize());
+      if (!ray.intersectObjects(obstacles, false).length) clear++;
+    }
+    sum[key] = clear;
+    ensure(clear >= (key === "blade" ? 10 : 15), "blocked thrust " + key + " " + clear);
+  }
+  Art.release(view.scene);
   sum.maximumYaw = Math.round((sum.maximumYaw * 180) / Math.PI);
   return sum;
 }
