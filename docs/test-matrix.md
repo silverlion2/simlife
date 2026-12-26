@@ -735,3 +735,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 落地的实物
 
 `npm run test:frost:drops` 对照穿戴模型、投影和拾取范围，检查普通与带署名的物品、密集掉落、洞壁与桥头。用两种视角实际投点，名牌、菱形与模型须指向同一件物品。收取、撤离、开始对练和回看之后都不得留下多余的物品或可点区域。
+
+### 暮林残廊
+
+`node tests/frost/vespers-rigs.js --source` 检查七座火笼的受火面、半径与铁条外沿，核对潮湿材质的复用范围和释放次数，单独限制暮林地形的批次与顶点开销。配合 `npm run test:frost:isolation` 从东码头实际进场，拍摄全场、前排斧卫和后排咒师。

@@ -65,6 +65,7 @@ const files = [
     "paving",
     "braziers",
     "cloister",
+    "churchyard",
     "harbor-pass",
     "loadpath",
     "loadpath-art",

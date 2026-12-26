@@ -985,8 +985,9 @@ const FrostFX = (() => {
       for (let i = 0; i < embers.length; i++) {
         const [p, start, a, k] = embers[i],
           u = (start + t * k * 0.73) % 1;
-        const r = 0.282 + 0.141 * Math.sin(11 * u + a);
-        attr.setXYZ(i + n, p.x + Math.sin(a) * r + u * 0.234, p.y + u * 1.624, p.z + Math.cos(a) * r);
+        const size = p.k ?? 1;
+        const r = size * (0.282 + 0.141 * Math.sin(11 * u + a));
+        attr.setXYZ(i + n, p.x + Math.sin(a) * r + u * 0.234, p.y + u * 1.624 * size, p.z + Math.cos(a) * r);
         shades.setXYZW(i + n, emberTint.r, emberTint.g, emberTint.b, 1 - u * u);
       }
       attr.needsUpdate = shades.needsUpdate = true;

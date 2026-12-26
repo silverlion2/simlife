@@ -623,13 +623,12 @@ Object.assign(
         );
         if (wild && rand() > 0.61 && zone < 1) {
           if (zone === -1) reeds(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, r);
-          else
-            for (let k = 0; k < 3; k++)
-              bush(f, x, z, w * 2 + 0.411, w * 1.7 + 0.17, j % 3 === 0 ? 3 : 2, (k * pi) / 3 + r);
+          else Art.churchyard.loose(f, x, z, w, random(j * 191 + 83215));
         }
       }
       const group = zone === -1 && Art.patina ? Art.patina.bake(f) : f.bake();
       const road = pavement(zone);
+      if (zone === 0) Art.churchyard.washed(group);
       if (zone === -1) {
         if (group.userData.water) group.userData.water.streetGlow = road.userData.streetGlow;
         // These are vertex colours on this patch of grass alone. The same

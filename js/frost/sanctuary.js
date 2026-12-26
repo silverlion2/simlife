@@ -3,7 +3,7 @@
 Object.assign(
   Art,
   (() => {
-    const { T, pi, tau, lit, ice, alloy, tile, random, polar, band, pine, bush } = Art;
+    const { T, pi, tau, lit, ice, alloy, tile, random, polar, band, pine } = Art;
     const stone = tile(2, 0xadaeb6),
       limestone = tile(2, 0xe2d1bb),
       granite = tile(4, 0x8b909c),
@@ -563,8 +563,8 @@ Object.assign(
           const thickness = (i % 2 ? 0.05 : 0.136) * (1.23 - (0.684 * j) / 12);
           root.push([u, y, v, thickness]);
           if (j % 3 === 0 || rand() < 0.26) {
-            bush(f, u, v, 0.38 + rand() * 0.61, 0.33 + rand() * 0.37, i % 2 ? 2 : 3, b + 0.46, y - 0.113);
-            bush(f, u, v, 0.52, 0.476, 2, b - 1.164, y - 0.12);
+            const seed = Math.floor(25312 * x + 20318 * z + y * 117) + i * 411 + j;
+            Art.churchyard.shoots(f, u, y - 0.079, v, 0.38 + rand() * 0.61, 0.33 + rand() * 0.37, seed);
           }
         }
         f.sweep(i % 2 ? oak : tile(0, 0x75624a), root, 7);
@@ -691,6 +691,10 @@ Object.assign(
           x = Math.sin(a) * 11.94,
           z = Math.cos(a) * 11.94;
         if (j % 2 === 1 || j === 0 || j === 18) {
+          if (zone === 0) {
+            Art.churchyard.beacon(f, j, a);
+            continue;
+          }
           const height = z > 8 ? 1.17 : 2.7;
           brazier(f, x, z, height, zone);
           firepots.push({ x, z, y: height + 0.58 });
@@ -699,7 +703,8 @@ Object.assign(
           pier(f, x, z, a, h, zone, rand);
         }
       }
-      for (let i = 0; i < 96; i++) {
+      if (zone === 0) Art.churchyard.perimeter(f);
+      else for (let i = 0; i < 96; i++) {
         const a = (i * tau) / 96,
           x = Math.sin(a) * 11.21,
           z = Math.cos(a) * 11.21;
@@ -710,9 +715,6 @@ Object.assign(
           f.box(lit(0xff800e), x * 0.968, 0.323, z * 0.968, 0.33, 0.127, 0.148, 0, a);
           f.rock(brass, x, 0.541, z, 0.138, 0.083, 0.138);
         }
-        if (!hot && !frozen && i % 3 === 0)
-          for (let k = 0; k < 3; k++)
-            bush(f, x, z, 1.24, 0.83 + rand() * 0.7, k === 2 ? 3 : 2, a + (k * pi) / 3);
       }
       Art.cloister.stonework(f,zone);
       if (frozen) citadel(f, rand);

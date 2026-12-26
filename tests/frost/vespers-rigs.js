@@ -184,7 +184,45 @@ async function inspect(save) {
       meshes > 0 && meshes <= 10 && triangles > 0 && triangles < 145000,
       `scene complexity ${meshes} meshes ${triangles} triangles`,
     );
+    let checkWeather;
     if (zone === 0) {
+      const fires = field.userData.firepots;
+      check(fires.length === 7 && new Set(fires.map((p) => p.k)).size === 7, "seven different watch fires");
+      const cage = Art.braziers(0, fires, false);
+      for (const [i, p] of fires.entries()) {
+        const place = new T.Matrix4();
+        cage.getMatrixAt(i, place);
+        const foot = new T.Vector3(0, -1.014, 0).applyMatrix4(place);
+        const cap = new T.Vector3(0.788, 1.014, 0).applyMatrix4(place);
+        check(Math.abs(foot.y - (p.y - 0.233 * p.k)) < 1e-5, "flame slipped through basket");
+        check(Math.abs(cap.x - (p.x + 0.788 * p.k)) < 1e-5, "basket width");
+        check(Math.hypot(p.x, p.z) - p.k * 0.788 > 10.7, "brazier covers a walking tile");
+      }
+      check(meshes <= 6 && triangles < 131000, "undergrowth over budget");
+      const kit = field.children.find((m) => m.material?.map === Art.maps[0]);
+      check(kit.material !== Art.tile(4).material, "weather on shared masonry");
+      const shader = { ...T.ShaderLib.standard };
+      kit.material.onBeforeCompile(shader);
+      check(
+        shader.fragmentShader.includes("dFdx(height)") && shader.vertexShader.includes("grainFace"),
+        "missing wet stone",
+      );
+      let washed = 0;
+      kit.material.addEventListener("dispose", () => washed++);
+      // Releasing the render instance must not release the underlying
+      // shared atlas or bleed rain onto the memorials in the other halls.
+      Art.release(cage);
+      const common = Art.maps[0];
+      let atlas = 0;
+      const observer = () => atlas++;
+      common.addEventListener("dispose", observer);
+      checkWeather = () => {
+        common.removeEventListener("dispose", observer);
+        check(
+          kit.material.map === common && atlas === 0 && washed === 1,
+          "leaked stone material or early atlas release",
+        );
+      };
       const background = Art.fjord(Art.woodline.overcast);
       const veil = Art.woodline.mist(background, 21);
       background.add(veil);
@@ -217,6 +255,7 @@ async function inspect(save) {
     check(gain > 1.14 && gain < 1.22, "projection gain");
     results.push({ zone, vertices, triangles, meshes, points, gain, seam, paint });
     Art.release(field);
+    checkWeather?.();
     check(released === 1, "court texture outlives the terrain");
   }
   return results;

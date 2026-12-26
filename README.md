@@ -42,13 +42,21 @@
 
 ## 霜港内外
 
-东码头和霜港城两张图来自新建角色。下方几张取自战役测试存档，用游戏里的镜头隐藏界面后拍摄。
+东码头、霜港城和下方的暮林遭遇战来自同一名新建的一级骑士。其余地区用战役存档拍摄。
 
 | 东码头选兵器 | 霜港城里查看远征 |
 | --- | --- |
 | [![一级剑盾和七种兵器](docs/screenshots/east-dock.webp)](docs/screenshots/east-dock.webp) | [![右键远征牌后，左下角显示实时战况](docs/screenshots/gate-watch.webp)](docs/screenshots/gate-watch.webp) |
 
 [![暮林遗迹的雨和火光](docs/screenshots/night-watch.webp)](docs/screenshots/night-watch.webp)
+
+| 暮林第一战，肩后镜头 | 按 F3 定格，再按 V 观察斧卫 |
+| --- | --- |
+| [![一级骑士面对暮林守卫](docs/screenshots/vesper-knight.webp)](docs/screenshots/vesper-knight.webp) | [![荆藤斧卫起手](docs/screenshots/watchfires.webp)](docs/screenshots/watchfires.webp) |
+
+按 Tab 切换到后排的渡林咒师。下面这张从游戏导出的 4K 图片缩小而来。
+
+[![暮林残廊前的渡林咒师](docs/screenshots/thorn-priest.webp)](docs/screenshots/thorn-priest.webp)
 
 | 炉火照亮铜板，肩后视角 | 碎冰下的王庭，俯视镜头 |
 | --- | --- |

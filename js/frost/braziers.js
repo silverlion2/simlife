@@ -7,17 +7,19 @@ Art.braziers = (({ T }) => {
   const vertexShader = `
     uniform float scaleFire;
     varying vec3 front, centre;
+    varying float localSize;
     void main(){
       front=position;
+      localSize=scaleFire*instanceMatrix[0].x;
       centre=instanceMatrix[3].xyz;
-      gl_Position=projectionMatrix*viewMatrix*vec4(centre+front*scaleFire,1.);
+      gl_Position=projectionMatrix*viewMatrix*vec4(centre+front*localSize,1.);
     }
   `;
   const fragmentShader = `
     uniform float now;
     uniform vec3 flank, core;
-    uniform float scaleFire;
     varying vec3 front, centre;
+    varying float localSize;
     vec2 hash(vec2 v) {
       vec3 q=fract(vec3(v.xyx)*vec3(.1137,.1029,.1231));
       q+=dot(q,q.zyx+31.1);
@@ -32,7 +34,7 @@ Art.braziers = (({ T }) => {
     }
     void main(){
       vec3 ray=isOrthographic?-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)
-        :normalize(centre+front*scaleFire-cameraPosition);
+        :normalize(centre+front*localSize-cameraPosition);
       vec3 halfBox=vec3(.788,1.014,.788);
       vec3 farPt=(sign(ray)*halfBox-front)*sign(ray)/max(abs(ray),vec3(.00001));
       float span=min(farPt.x,min(farPt.y,farPt.z));
@@ -106,7 +108,12 @@ Art.braziers = (({ T }) => {
     const volume = new T.BoxGeometry(1.576, 2.028, 1.576);
     const fire = new T.InstancedMesh(volume, mat, pots.length);
     const stamp = new T.Matrix4();
-    pots.forEach(({ x, y, z }, i) => fire.setMatrixAt(i, stamp.makeTranslation(x, y + 0.781 * scale, z)));
+    // Store the local flame envelope on the existing instance matrix.
+    // Keep the lower edge just inside the basket at every size.
+    pots.forEach(({ x, y, z, k = 1 }, i) => {
+      stamp.makeScale(k, k, k).setPosition(x, y + 0.781 * scale * k, z);
+      fire.setMatrixAt(i, stamp);
+    });
     fire.userData.time = time;
     fire.renderOrder = 1;
     return fire;
