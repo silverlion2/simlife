@@ -730,4 +730,4 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 ### 战场肖像
 
-`npm run test:frost:portrait` 先按五组桌面尺寸和七种兵器姿态核验可见范围，再模拟画面导出中断。实机流程从新角色走到暮林第一击，拉近后点「只看主体」，核对返回前后的原图。换到法师，收起界面、导出 3840×2160 的 PNG，回到战斗时保留肩后视角。
+`npm run test:frost:isolation` 先按五组桌面尺寸和七种兵器姿态核验可见范围，再模拟画面导出中断。实机流程从新角色走到暮林第一击，拉近后点「只看主体」，核对返回前后的原图。换到法师，收起界面、导出 3840×2160 的 PNG，回到战斗时保留肩后视角。
