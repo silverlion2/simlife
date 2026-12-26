@@ -11,7 +11,7 @@
 #window[data-page="reliquary"]:not(.inspecting) {
   width: min(1092px, 96vw);
   padding: 16px 20px 14px;
-  max-height: 95dvh;
+  max-height: 95cqh;
 }
 #window[data-page="reliquary"] #content {
   margin-top: 8px;

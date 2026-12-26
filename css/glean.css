@@ -2,8 +2,8 @@
    item, the actual delivery cost and the way back to combat together. */
 #window.wide[data-page="glean"]:not(.inspecting) {
   width: min(96vw, 1276px);
-  max-height: 96vh;
-  padding: clamp(14px, 2vh, 24px) clamp(18px, 2vw, 29px) 22px;
+  max-height: 96cqh;
+  padding: clamp(14px, 2cqh, 24px) clamp(18px, 2cqw, 29px) 22px;
 }
 #window[data-page="glean"] #wallet {
   display: none;
@@ -21,9 +21,9 @@
   width: 100%;
   grid-template-columns: minmax(0, 0.767fr) minmax(0, 0.996fr) minmax(0, 1.16fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: min(679px, calc(93vh - 104px));
+  height: min(679px, calc(93cqh - 104px));
   gap: clamp(8px, 1vw, 15px);
-  font: clamp(14px, 1.21vw, 17px)/1.42 var(--serif);
+  font: clamp(14px, 1.21cqw, 17px)/1.42 var(--serif);
   font-variant-numeric: tabular-nums;
   --gl-edge: #9973498a;
   --gl-ivory: #f7deb4;

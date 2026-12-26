@@ -2,7 +2,7 @@
    scrolls on compact desktop windows so the moving weights stay visible. */
 #window.wide[data-page="lockyard"] {
   width: min(1216px, 96vw);
-  max-height: 96dvh;
+  max-height: 96cqh;
   padding: 18px 21px 20px;
 }
 #window[data-page="lockyard"] #content {
@@ -14,7 +14,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(410px, 1fr);
   gap: 18px;
-  height: clamp(424px, calc(96dvh - 110px), 568px);
+  height: clamp(424px, calc(96cqh - 110px), 568px);
 }
 .ly-left {
   display: grid;

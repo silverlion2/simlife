@@ -209,7 +209,7 @@
 }
 #content .kn-row {
   display: grid;
-  grid-template-columns: clamp(59px, 5.4vw, 73px) minmax(0, 1fr);
+  grid-template-columns: clamp(59px, 5.4cqw, 73px) minmax(0, 1fr);
   align-items: stretch;
   gap: 5px;
 }

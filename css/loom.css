@@ -35,7 +35,7 @@
   grid-template-columns: minmax(0, 0.81fr) minmax(0, 1.19fr);
 }
 .loom {
-  --gap: clamp(6px, 1.29vh, 14px);
+  --gap: clamp(6px, 1.29cqh, 14px);
   --hair: #91785557;
 }
 .loom-choices {
@@ -103,8 +103,8 @@
   outline-offset: 1px;
 }
 .loom-symbol svg {
-  width: clamp(27px, min(2.95vw, 4.68vh), 46px);
-  height: clamp(27px, min(2.95vw, 4.68vh), 46px);
+  width: clamp(27px, min(2.95cqw, 4.68cqh), 46px);
+  height: clamp(27px, min(2.95cqw, 4.68cqh), 46px);
   filter: drop-shadow(0 2px 2px #0d0704);
 }
 .loom-choices span {
@@ -201,7 +201,7 @@
   display: none;
 }
 #window:not(.inspecting) .loom #mannequin {
-  height: clamp(309px, 52vh, 579px);
+  height: clamp(309px, 52cqh, 579px);
   margin-block: 5px 0;
 }
 @media (max-height: 810px) {

@@ -141,8 +141,8 @@
   gap: 1.1em;
 }
 .rw-gear .arm-icon {
-  width: clamp(57px, 8.71dvh, 104px);
-  height: clamp(57px, 8.71dvh, 104px);
+  width: clamp(57px, 8.71cqh, 104px);
+  height: clamp(57px, 8.71cqh, 104px);
   filter: drop-shadow(0 6px 5px #0007);
   background-color: transparent;
   box-shadow: none;
@@ -155,7 +155,7 @@
   margin: 0.174em 0 0;
 }
 .rw-seal {
-  width: clamp(39px, 5.349dvh, 59px);
+  width: clamp(39px, 5.349cqh, 59px);
   aspect-ratio: 1;
   flex-shrink: 0;
   display: block;
@@ -190,7 +190,7 @@
 }
 .rw-empty .rw-seal,
 .rw-neutral .ln-wax {
-  width: clamp(65px, 9dvh, 103px);
+  width: clamp(65px, 9cqh, 103px);
   height: auto;
   margin-bottom: 1.41em;
 }
@@ -361,7 +361,7 @@
   border-color: var(--gold);
 }
 .rw-catalog .rw-seal {
-  width: clamp(28px, 4.572dvh, 51px);
+  width: clamp(28px, 4.572cqh, 51px);
 }
 .rw-catalog .pale .rw-seal {
   filter: saturate(0.382);

@@ -1,13 +1,13 @@
 /* A shared folio, sized for landscape desktop windows from 960 x 540.
    Give each page one scroll region, also reachable without a mouse. */
 #window.wide:is([data-page="menu"], [data-page="manual"]) {
-  --book-unit: clamp(13px, min(1.83vh, 1.31vw), 19px);
+  --book-unit: clamp(13px, min(1.83cqh, 1.31cqw), 19px);
   --rest-h: clamp(32px, 4.9vh, 52px);
   --gutter: clamp(19px, 2.6vw, 41px);
   --leaf-line: linear-gradient(90deg, #ae875540, #e6c8987a 32%, #9672504a 86%, transparent);
-  width: min(94vw, max(930px, 121vh), 1330px);
-  height: min(91dvh, max(564px, 73.5vh), 855px);
-  max-height: 94dvh;
+  width: min(94cqw, max(930px, 121cqh), 1330px);
+  height: min(91cqh, max(564px, 73.5cqh), 855px);
+  max-height: 94cqh;
   padding: 5px;
   background:
     linear-gradient(100deg, #050b1200 32%, #03060b80 34%, #06111b0a 44%, #202e390f 80%, #08101ac2),
@@ -25,7 +25,7 @@
   clip-path: inset(50%);
 }
 #window:is([data-page="menu"], [data-page="manual"]) #close {
-  top: clamp(14px, 2.25vh, 26px);
+  top: clamp(14px, 2.25cqh, 26px);
   right: clamp(16px, 1.9vw, 26px);
   z-index: 3;
   width: calc(2.34 * var(--book-unit));
@@ -286,11 +286,11 @@
   letter-spacing: 0;
 }
 .rest-desk {
-  padding: clamp(12px, 2vh, 25px) var(--gutter) clamp(18px, 2.6vh, 31px);
+  padding: clamp(12px, 2cqh, 25px) var(--gutter) clamp(18px, 2.6cqh, 31px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: max(4px, 0.55vh);
+  gap: max(4px, 0.55cqh);
   min-width: 0;
 }
 .rest-tools,
@@ -491,7 +491,7 @@
   grid-template-columns: 27% minmax(0, 1fr);
 }
 #handbook aside {
-  padding: var(--gutter) max(12px, 1.3vw);
+  padding: var(--gutter) max(12px, 1.3cqw);
   background:
     linear-gradient(#030e1bb8 0%, #070f18f5 20%, #060c14f2 82%, #08121ad9),
     var(--post-images) 0 0/285% 300%;
@@ -537,7 +537,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: max(12px, 2.2vh) var(--gutter) max(15px, 2.7vh);
+  padding: max(12px, 2.2cqh) var(--gutter) max(15px, 2.7cqh);
 }
 .folio-tools {
   display: flex;

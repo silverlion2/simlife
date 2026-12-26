@@ -3,9 +3,9 @@
 #pilotDesk[data-scene=sea]{
   --pn-panel:linear-gradient(131deg,#081219f5,#0a1b22d6);
   --pn-edge:1px solid #c1a779b2;
-  --pn-inset:clamp(11px,2.3vh,35px);
-  --pn-wing:min(21.1vw,18.1em);
-  --pn-compass:clamp(135px,min(21dvh,15.4vw),270px);
+  --pn-inset:clamp(11px,2.3cqh,35px);
+  --pn-wing:min(21.1cqw,18.1em);
+  --pn-compass:clamp(135px,min(21cqh,15.4cqw),270px);
   text-shadow:0 1px 3px #000a;
   cursor:crosshair;
 }
@@ -16,7 +16,7 @@
 .pn-instruments>*{position:absolute}
 .pn-glyph{width:1.38em;height:1.38em;vertical-align:middle;flex:none}
 .pn-task,.pn-life{
-  left:var(--pn-inset);width:max-content;min-width:var(--pn-wing);max-width:27vw;
+  left:var(--pn-inset);width:max-content;min-width:var(--pn-wing);max-width:27cqw;
   background:linear-gradient(to right,#08141bf3 15%,#061519dc 68%,#0a171bbe);
   border:var(--pn-edge);
   border-inline-start:3px double #dbbc82;
@@ -78,7 +78,7 @@
 #pilotDesk [data-shade=ready]{color:#7fffe2}
 .pn-bracket{font-size:.972em;padding:.19em 1.051em;background:#0b1119dd;border:1px solid #7e5e3b;white-space:nowrap}
 .pn-bracket>div{height:.54em;margin:.221em auto}
-.pn-wheel{bottom:var(--pn-inset);max-width:49vw}
+.pn-wheel{bottom:var(--pn-inset);max-width:49cqw}
 .pn-levers{
   display:flex;align-items:flex-end;gap:.35em;
   background:linear-gradient(90deg,transparent,#05151fc7 7%,#05151fc7 93%,transparent);
@@ -138,7 +138,7 @@
 .pn-box{
   display:grid;gap:1em;align-content:center;padding:1.81em 2.46em;
   border:1px solid var(--pl-line);outline:1px solid #ba976588;outline-offset:4px;
-  color:var(--pearl);text-align:center;max-height:94dvh;overflow:auto;
+  color:var(--pearl);text-align:center;max-height:94cqh;overflow:auto;
   background:radial-gradient(ellipse at 40% 0%,#29505a6b,transparent 62%),linear-gradient(#0f222afa,#08131bfa);
   box-shadow:inset 0 0 0 3px #08111b,0 14px 62px #0009;pointer-events:auto;cursor:default;
 }
@@ -152,7 +152,7 @@
 .pn-box button:not(.pl-main){
   min-height:2.57em;background:#061219b5;border:1px solid #a9905b;padding:.34em .837em;
 }
-.pn-start{width:min(29vw,23.6em);text-align:left;padding:1.57em 1.69em;gap:.857em}
+.pn-start{width:min(29cqw,23.6em);text-align:left;padding:1.57em 1.69em;gap:.857em}
 .pn-clue{color:#b5d3d6;font-size:max(12px,.91em);text-align:center}
 .pn-keys{line-height:2.023;color:#f7e7c7}
 .pn-pause{width:26em}
@@ -160,7 +160,7 @@
 .pn-pause .pl-main{grid-column:1/-1}
 .pn-pause footer button{color:#ffcf94}
 #pilotDesk .pn-pause p{font:1em/1.42 var(--sans);color:#b8c4cc}
-.pn-report,.pn-guide{width:min(67vw,41.5em)}
+.pn-report,.pn-guide{width:min(67cqw,41.5em)}
 .pn-report .pn-slip{
   border-block:1px solid #a48b57a6;
   display:grid;gap:.73em;grid-template-columns:1fr 1fr 1fr;padding:.58em 0 .89em;
@@ -180,7 +180,7 @@
 .pn-guide .pl-manual div{padding:.756em .367em;gap:.521em;justify-content:flex-start;display:flex;align-items:center}
 .pn-guide .pl-manual b{min-width:22%}
 #pilotDesk[data-nav=wide] .pn-top{justify-items:start;align-items:center;background:#020913e6}
-.pn-pano{margin-left:6vw;width:min(24vw,21em)}
+.pn-pano{margin-left:6cqw;width:min(24cqw,21em)}
 .pn-pano header{display:flex;align-items:center;gap:1em}
 .pn-pano header svg{width:3.1em;color:var(--leaf)}
 #pilotDesk .pn-pano p{margin-top:1em}
@@ -189,7 +189,7 @@
 .pn-pano dd{margin-left:1.21em;color:var(--pearl)}
 .pn-foe{color:#ff8764}.pn-mint{color:var(--pl-sea)}.pn-gold{color:var(--leaf)}
 #pilotDesk[data-nav=wide] .pn-rose{inset:50% auto auto 65%;transform:translate(-50%,-50%)}
-#pilotDesk[data-nav=wide] .pn-rose canvas{width:min(92vh,64vw)}
+#pilotDesk[data-nav=wide] .pn-rose canvas{width:min(92cqh,64cqw)}
 #pilotDesk[data-nav=wide] .pn-rose button{display:none}
 #pilotDesk[data-nav=photo] .pn-top{background:none;align-items:end;padding-bottom:var(--pn-inset);cursor:grab}
 .pn-lens{

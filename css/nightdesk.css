@@ -2,8 +2,8 @@
 #window,#transition{--eve-art:url("../assets/frost/nightfall.webp")}
 #window:is([data-page="nightdesk"],[data-page="nightmap"]){
   width:min(1050px,94vw);
-  max-height:94dvh;
-  padding:clamp(16px,2.4vh,26px) clamp(19px,2.15vw,34px);
+  max-height:94cqh;
+  padding:clamp(16px,2.4cqh,26px) clamp(19px,2.15cqw,34px);
   background:
     repeating-linear-gradient(133deg,#a9927206 0 1px,transparent 1px 16px),
     radial-gradient(ellipse at 58% 0%,#30404b,#121e2b 47%,#0e161e 90%);
@@ -27,11 +27,11 @@
 }
 .eve-tabs{
   position:relative;border-bottom:1px solid #bd95576e;gap:0;
-  margin:0 0 clamp(10px,2vh,18px);
+  margin:0 0 clamp(10px,2cqh,18px);
 }
 #content .eve-tabs button{
   display:flex;align-items:center;gap:10px;
-  padding:11px clamp(15px,2vw,29px);height:46px;
+  padding:11px clamp(15px,2cqw,29px);height:46px;
   color:#dfcfb5;letter-spacing:.085em;
   background:none;border:none;box-shadow:none;border-bottom:2px solid transparent;
 }
@@ -64,7 +64,7 @@
 }
 .eve-portrait figcaption>span{font:14px/1.6 var(--sans);letter-spacing:.063em;color:var(--lit)}
 .eve-portrait figcaption>strong{
-  display:block;color:#fff1cd;font:bold clamp(23px,2.3vw,32px)/1.5 var(--serif);letter-spacing:.11em;
+  display:block;color:#fff1cd;font:bold clamp(23px,2.3cqw,32px)/1.5 var(--serif);letter-spacing:.11em;
 }
 #content .eve-portrait figcaption p{margin-bottom:0;color:#f3e3d4;line-height:1.8}
 .eve-brief{display:flex;flex-direction:column;justify-content:space-between;gap:clamp(11px,1.8vh,18px)}
@@ -75,7 +75,7 @@
   font-size:16px;line-height:1.8;color:#e4dfd1;margin:0;
 }
 .eve-neighbors{background:linear-gradient(110deg,#0a101988,#131a23ae);border-block:1px solid #8c745756;padding:0 15px}
-.eve-lamp{padding:clamp(9px,1.6vh,17px) 0;gap:15px}
+.eve-lamp{padding:clamp(9px,1.6cqh,17px) 0;gap:15px}
 .eve-lamp+.eve-lamp{border-top:1px solid #b9996942}
 .eve-bead{
   width:15px;height:21px;flex:none;background:#383d48;border:1px solid #9e8159;
@@ -153,7 +153,7 @@
 /* Occupies the same lane as the road ledger. It never covers the hero. */
 #eveHud{
   position:absolute;left:24px;top:132px;
-  width:221px;max-width:calc(24vw - 8px);
+  width:221px;max-width:calc(24cqw - 8px);
   background:linear-gradient(105deg,#0a111cf5,#101928de 82%,#162032a6);
   border:1px solid #a88857bd;box-shadow:0 3px 15px #02070d55;
   color:#f4e1bb;font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;

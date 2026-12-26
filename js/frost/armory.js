@@ -1335,8 +1335,8 @@ const FrostArmory = (() => {
   function reveal(root, selector) {
     const chosen = root?.querySelector(selector);
     if (!chosen) return;
-    const viewport = root.getBoundingClientRect(),
-      item = chosen.getBoundingClientRect();
+    const viewport = FrostViewport.box(root),
+      item = FrostViewport.box(chosen);
     if (item.bottom > viewport.bottom) root.scrollTop += item.bottom - viewport.bottom + 2;
     else if (item.top < viewport.top) root.scrollTop -= viewport.top - item.top + 2;
   }

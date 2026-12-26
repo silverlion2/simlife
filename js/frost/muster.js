@@ -199,7 +199,7 @@ Art.muster=(()=>{
     host.prepend(surface);
     let actor=null,remove=null,source=null,form=0,signature="";
     let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.483,still=null;
-    let fit=0,w=0,h=0,edge=.397,dirty=true,ready=true,relax=false;
+    let fit=0,w=0,h=0,density=0,edge=.397,dirty=true,ready=true,relax=false;
     const idle=()=>({x:0,z:0,angle:0,walk:0,swing:0,flash:0,combo:0,stun:0,dash:0,cast:0});
     function set(p,portrait=false,subject=view.game){
       if(still)frame(null);
@@ -292,14 +292,15 @@ Art.muster=(()=>{
       if(!force&&!dirty&&((!pending&&(reduced||view.software))||distance<delay))return;
       const elapsed=distance;
       distance=0;dirty=false;
-      const W=host.clientWidth,H=host.clientHeight;
+      const W=host.clientWidth,H=host.clientHeight, scale=view.uiScale||1;
       if(!W||!H)return;
-      if(W!==w||H!==h){
+      if(W!==w||H!==h||density!==scale){
+        density=scale;
         w=W;h=H;
         const desk=host.parentElement?.querySelector(".entry-desk");
-        edge=desk?min(.463,max(.321,desk.getBoundingClientRect().right/W+.012)):.40;
+        edge=desk?min(.463,max(.321,FrostViewport.rect(view,desk.getBoundingClientRect()).right/W+.012)):.40;
         const limit=view.software?(view.quality==="fine"?1840000:1260000):view.quality==="fast"?1370000:3710000;
-        const k=min(sqrt(limit/(w*h)),max(1.154,devicePixelRatio));
+        const k=min(sqrt(limit/(w*h)),max(1.154,devicePixelRatio*scale));
         gl.setSize(Math.round(w*k),Math.round(h*k),false);
       }
       if(still){

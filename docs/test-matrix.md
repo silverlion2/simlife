@@ -704,3 +704,5 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node --test tests/frost/chase.test.js tests/frost/scenic.test.js` 用开局遭遇校验胸口、面甲和腰带视线，30、60、144 Hz 及交错帧长检验自动和手动镜头。四条路线分别测入场、队形、收队、暂停和降动效。
 - `npm run test:frost:crowd` 以自然靠拢的三名守卫为样本，让两台镜头分别走快速、精细和标准着色路径。在同一帧只关掉贴身反光，比较像素覆盖并校验锁定、存档与 WebGL 状态。
+
+- `npm run test:frost:viewport` 覆盖 801 组比例、窗口回切和 7 轮浏览器尺寸测试。使用原投影、地块和键鼠事件检查左右键落点、按键可达性、人物展示窗、秘境入口与窗口边界。此测试在内存中记录画布尺寸，图形驱动与真实战斗另由桌面流程覆盖。

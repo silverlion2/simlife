@@ -23,7 +23,7 @@
 }
 #window[data-page="district"]:has(.ward-desk) {
   width: min(1140px, 96vw);
-  max-height: 95dvh;
+  max-height: 95cqh;
 }
 #window:has(.ward-desk) #wallet {
   padding-block: 7px 10px;
@@ -36,7 +36,7 @@
   --amber: #edbb77;
   --alert: #ffa187;
   --rail: #92816677;
-  --w-gap: clamp(6px, 0.9vh, 12px);
+  --w-gap: clamp(6px, 0.9cqh, 12px);
   display: flex;
   flex-direction: column;
   gap: var(--w-gap);

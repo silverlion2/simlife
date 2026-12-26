@@ -84,7 +84,7 @@
 #content .wall-paint h2 {
   margin: 2px 0;
   color: #ffdf99;
-  font: 700 clamp(25px, 4.1vh, 38px)/1.26 var(--serif);
+  font: 700 clamp(25px, 4.1cqh, 38px)/1.26 var(--serif);
   letter-spacing: 0.16em;
 }
 #content .wall-paint small {
@@ -291,7 +291,7 @@
 }
 #wallWatch {
   position: absolute;
-  left: clamp(16px, 1.86vw, 36px);
+  left: clamp(16px, 1.86cqw, 36px);
   top: 159px;
   width: clamp(176px, 15.5vw, 224px);
   border-left: 2px solid #d99550;
@@ -539,7 +539,7 @@
   color: #8fe6c3;
 }
 .wall-honors article {
-  gap: clamp(10px, 1.8vh, 22px);
+  gap: clamp(10px, 1.8cqh, 22px);
 }
 .wall-pieces,
 .wall-finishes {
@@ -551,7 +551,7 @@
   display: flex;
   gap: 12px;
   text-align: left;
-  padding: clamp(10px, 1.92vh, 21px) 15px;
+  padding: clamp(10px, 1.92cqh, 21px) 15px;
   justify-content: flex-start;
   align-items: center;
   letter-spacing: 0.036em;
@@ -714,7 +714,7 @@
 }
 #window:not(.inspecting) .proof-model #blueprint {
   height: auto;
-  max-height: 49vh;
+  max-height: 49cqh;
 }
 .proof-time {
   position: absolute;
@@ -817,7 +817,7 @@
   display: none;
 }
 #window.inspecting .proof-model canvas#blueprint {
-  height: min(calc(93dvh - 128px), 87vw);
+  height: min(calc(93cqh - 128px), 87cqw);
 }
 #window.inspecting .proof-lens {
   padding-right: 182px;

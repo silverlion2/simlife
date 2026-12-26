@@ -14,6 +14,13 @@
 * {
   box-sizing: border-box;
 }
+/* A scaled root leaves vw/vh in monitor pixels. Container units track
+   the same logical desktop as the projected prompts and the cursor. */
+.wide-desk body {
+  position: fixed;
+  inset: 0;
+  container-type: size;
+}
 body {
   margin: 0;
   background: #0d131b;
@@ -566,7 +573,7 @@ header h1:after {
 }
 #window {
   width: min(610px, 94vw);
-  max-height: 92dvh;
+  max-height: 92cqh;
   background: radial-gradient(ellipse at top, #293037 0%, transparent 58%), #11161c;
   display: flex;
   flex-direction: column;
@@ -1370,7 +1377,7 @@ header h1 {
 /* Keep menu feedback in the lower margin, outside the action row. */
 #veil:not([hidden]) ~ #notice {
   top: auto;
-  bottom: max(clamp(2px, 0.36dvh, 5px), env(safe-area-inset-bottom));
+  bottom: max(clamp(2px, 0.36cqh, 5px), env(safe-area-inset-bottom));
   width: max-content;
   max-width: calc(100% - 28px);
   padding: 1px 28px;
@@ -1482,7 +1489,7 @@ header h1 {
   color: #ecca85;
 }
 #loading .masthead h1 {
-  font: 700 clamp(55px, 9vw, 94px)/1.2 var(--serif);
+  font: 700 clamp(55px, 9cqw, 94px)/1.2 var(--serif);
   color: #fff2c8;
   letter-spacing: 0.28em;
   text-indent: 0.28em;
@@ -1827,7 +1834,7 @@ header h1 {
   pointer-events: none;
   overflow:hidden;
   --mist: #e8c98c;
-  --edge: clamp(60px,8vw,188px);
+  --edge: clamp(60px,8cqw,188px);
   --accent: color-mix(in srgb,var(--hue) 38%,var(--mist));
 }
 #transition::before,#transition::after {
@@ -1843,8 +1850,8 @@ header h1 {
   background: var(--whale-art) center/cover no-repeat;
 }
 #transition:is([data-vista="land"],[data-vista="road"]) .threshold-vista {
-  height:clamp(100%,49vw,122%);
-  width: max(100%,200vh);
+  height:clamp(100%,49cqw,122%);
+  width: max(100%,200cqh);
   inset:50% 41% auto auto;
   transform:translate(41%,-50%);
   background:var(--threshold) center var(--cut)/100% 304% no-repeat;
@@ -1853,8 +1860,8 @@ header h1 {
 #transition[data-vista="sea"] .threshold-vista {background-image:var(--chart-paper)}
 #transition[data-vista="night"] .threshold-vista {
   left:auto;
-  width:clamp(52vh,64vw,99vh);
-  right:6vw;
+  width:clamp(52cqh,64cqw,99cqh);
+  right:6cqw;
   background-image:var(--eve-art);
   background-size:304% auto;
   background-position:var(--cut) 24%;
@@ -1866,7 +1873,7 @@ header h1 {
     linear-gradient(0deg, #050b12e6, #0c0f1866 16%, transparent 42%, #08142838 90%,#07111d99);
 }
 #transition::after {
-  inset:clamp(11px,1.52vw,33px);
+  inset:clamp(11px,1.52cqw,33px);
   border:1px solid #c397513d;
   background:
     linear-gradient(90deg,var(--accent),transparent) top left,
@@ -1877,7 +1884,7 @@ header h1 {
   background-repeat:no-repeat;
 }
 #transition section {
-  margin:0 var(--edge) 2vh;
+  margin:0 var(--edge) 2cqh;
   width:min(40vw,625px);
   text-align:left;
   color:#f3dec0;
@@ -1886,13 +1893,13 @@ header h1 {
 #transition strong {
   display:block;
   margin:.19em 0 .27em;
-  font:700 clamp(37px,4.21vw,77px)/1.22 var(--serif);
+  font:700 clamp(37px,4.21cqw,77px)/1.22 var(--serif);
   letter-spacing:.101em;
   text-wrap:balance;
   color:#fff4d9;
 }
 #transition .threshold-kind {
-  font:500 clamp(14px,1.17vw,23px) var(--serif);
+  font:500 clamp(14px,1.17cqw,23px) var(--serif);
   color:var(--accent);
   letter-spacing:.236em;
 }
@@ -1901,7 +1908,7 @@ header h1 {
   height:1px;
   position:relative;
   background:linear-gradient(90deg,var(--accent),transparent);
-  margin:clamp(23px,3.61vh,52px) 0;
+  margin:clamp(23px,3.61cqh,52px) 0;
 }
 .threshold-rule::before,.threshold-rule::after {
   content:"";
@@ -1918,14 +1925,14 @@ header h1 {
 .threshold-rule::after {left:0;transform:rotate(45deg) scale(.56);background:var(--accent)}
 .threshold-goal {
   display:block;
-  font:600 clamp(19px,1.74vw,33px) var(--serif);
+  font:600 clamp(19px,1.74cqw,33px) var(--serif);
   letter-spacing:.077em;
   color:var(--accent);
 }
 .threshold-hint {
   margin:.6em 0 0;
   color:#eee6d8;
-  font:400 clamp(15px,1.22vw,23px)/1.88 var(--sans);
+  font:400 clamp(15px,1.22cqw,23px)/1.88 var(--sans);
   max-width:23em;
   text-wrap:pretty;
 }
@@ -1941,7 +1948,7 @@ header h1 {
 }
 #transition .voyage {flex:1;margin:0;height:1px}
 #transition small {
-  font:400 clamp(13px,1.05vw,19px) var(--sans);
+  font:400 clamp(13px,1.05cqw,19px) var(--sans);
   color:#e3cfb0;
   letter-spacing:.073em;
 }
@@ -2273,7 +2280,7 @@ header h1 {
   border-radius: 0;
 }
 .guardian .effigy {
-  width: min(100%, 28dvh);
+  width: min(100%, 28cqh);
 }
 .effigy canvas {
   display: block;
@@ -2338,8 +2345,8 @@ header h1 {
   color: #ffeaac;
 }
 #window.expanded {
-  width: min(96vw, 225dvh);
-  max-height: 97dvh;
+  width: min(96cqw, 225cqh);
+  max-height: 97cqh;
   padding: 7px;
 }
 .expanded > header,
@@ -2498,8 +2505,8 @@ header h1 {
   display: none;
 }
 #window.inspecting {
-  width: min(94vw, 111dvh);
-  max-height: 96dvh;
+  width: min(94cqw, 111cqh);
+  max-height: 96cqh;
   padding: 8px;
 }
 .inspecting > header,
@@ -2529,7 +2536,7 @@ header h1 {
   right: auto;
   transform: translate(-50%, -50%);
   aspect-ratio: 1;
-  width: min(77%, 73dvh);
+  width: min(77%, 73cqh);
   border: 1px solid #bd94564d;
   border-radius: 50%;
   z-index: -1;
@@ -2539,14 +2546,14 @@ header h1 {
   mask-image: radial-gradient(closest-side, transparent 91%, #0004 91% 96%, transparent 97% 98%, #0009 99%);
 }
 .inspecting .showpiece:after {
-  width: min(66%, 63dvh);
+  width: min(66%, 63cqh);
   outline: 1px solid #cda26424;
   outline-offset: 5px;
 }
 #window.inspecting .showpiece canvas {
   display: block;
   margin: auto;
-  height: min(calc(94dvh - 92px), 88vw);
+  height: min(calc(94cqh - 92px), 88cqw);
   width: 100%;
   background: none;
   max-width: 100%;
@@ -3034,7 +3041,7 @@ header h1 {
   margin: 0;
   width: 18.7%;
   height: 16.8%;
-  font: 700 clamp(11px, 1.12vw, 14px)/1.4 var(--serif);
+  font: 700 clamp(11px, 1.12cqw, 14px)/1.4 var(--serif);
   border: 1px solid #7c6849;
   background: radial-gradient(ellipse at 50% 60%, #624e3c, #21313f 70%, #14212a);
   box-shadow:
@@ -3377,7 +3384,7 @@ header h1 {
 }
 .loot-grid,
 .scrap-list {
-  max-height: clamp(166px, 27dvh, 314px);
+  max-height: clamp(166px, 27cqh, 314px);
   overflow-y: auto;
   scrollbar-color: #9c7648 #111721;
   scrollbar-width: thin;
@@ -3418,7 +3425,7 @@ header h1 {
   height: 26px;
 }
 .scrap-list {
-  max-height: 42dvh;
+  max-height: 42cqh;
   margin: 12px 0 14px;
 }
 .scrap-list:focus-visible {

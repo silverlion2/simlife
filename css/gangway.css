@@ -2,13 +2,13 @@
 #window.wide[data-page="gangway"]{width:min(1140px,94vw)}
 #content .gang-plan{
  display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(0,1fr);gap:clamp(12px,2.2vw,33px);
- font:clamp(13px,1.78vh,19px)/1.52 var(--sans);color:#d6dbdc;align-items:center;
+ font:clamp(13px,1.78cqh,19px)/1.52 var(--sans);color:#d6dbdc;align-items:center;
  padding:.36em 1.12em .35em;
 }
 .gang-plan>section{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:.59em}
 #gangSheet{
  display:block;max-width:100%;border:1px solid #b59669;outline-offset:3px;
- height:auto;width:min(49.2vh,37.5vw,476px,100%);background:#091f27;aspect-ratio:834/1000;
+ height:auto;width:min(49.2cqh,37.5cqw,476px,100%);background:#091f27;aspect-ratio:834/1000;
  cursor:crosshair;box-shadow:0 7px 25px #0007;
 }
 #gangSheet:focus-visible{outline:1px solid #fed588c9}
@@ -31,7 +31,7 @@
   background:linear-gradient(114deg,#0d2032f5 4%,#071622dc 57%,#061316df),var(--chart-paper,none) center/cover;
   display:grid;gap:.361em;border:1px solid #ba9765;padding:1.114em 1.421em;
   box-shadow:inset 0 0 0 3px #030d1acd;
-  font:clamp(13px,1.67vh,17px)/1.51 var(--sans)
+  font:clamp(13px,1.67cqh,17px)/1.51 var(--sans)
 }
 .gang-record header,.gang-haul{display:flex;align-items:center;gap:.16em}
 .gang-record header{justify-content:space-between}

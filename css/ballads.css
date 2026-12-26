@@ -4,8 +4,8 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 #window[data-page="camp"]:has(.camp-story) {
-  width: min(96vw, max(868px, calc(250dvh - 534px)), 1342px);
-  padding: clamp(11px, 1.92dvh, 23px) clamp(19px, 1.86vw, 30px);
+  width: min(96cqw, max(868px, calc(250cqh - 534px)), 1342px);
+  padding: clamp(11px, 1.92cqh, 23px) clamp(19px, 1.86cqw, 30px);
 }
 #window[data-page="camp"]:has(.camp-story) #wallet,
 #content .camp-story .camp-stock {
@@ -15,7 +15,7 @@
   margin-top: clamp(6px, 1.25dvh, 11px);
 }
 #content .camp-story .camp-tabs {
-  margin: 0 0 clamp(8px, 1.22dvh, 15px);
+  margin: 0 0 clamp(8px, 1.22cqh, 15px);
 }
 #content .camp-story .camp-tabs button {
   min-height: clamp(32px, 5dvh, 41px);
@@ -80,7 +80,7 @@
 }
 .story-console {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(194px, 19.2vw, 265px);
+  grid-template-columns: minmax(0, 1fr) clamp(194px, 19.2cqw, 265px);
   gap: var(--film-gap);
 }
 .story-view {
@@ -121,12 +121,12 @@
 }
 .story-sub {
   min-height: clamp(35px, 5dvh, 45px);
-  padding: 4px clamp(8px, 1.04vw, 16px);
+  padding: 4px clamp(8px, 1.04cqw, 16px);
   display: flex;
   justify-content: center;
   align-items: center;
   gap: clamp(10px, 1.41vw, 24px);
-  font: clamp(14px, 1.23vw, 17px)/1.48 var(--serif);
+  font: clamp(14px, 1.23cqw, 17px)/1.48 var(--serif);
   letter-spacing: 0.04em;
   color: #f3ebd6;
   border-block: 1px solid var(--edge);
@@ -164,7 +164,7 @@
 }
 #content #ballad .story-gate strong {
   color: #f9e4b8;
-  font: 700 clamp(24px, 2.43vw, 32px)/1.7 var(--serif);
+  font: 700 clamp(24px, 2.43cqw, 32px)/1.7 var(--serif);
   letter-spacing: 0.18em;
 }
 .story-gate::after {
@@ -180,7 +180,7 @@
   align-items: center;
   gap: clamp(4px, 0.63vw, 10px);
   font:
-    clamp(12px, 1.02vw, 14px)/1.2 Georgia,
+    clamp(12px, 1.02cqw, 14px)/1.2 Georgia,
     serif;
   font-variant-numeric: tabular-nums;
   padding: 3px 6px;
@@ -254,7 +254,7 @@
 .story-index {
   display: grid;
   grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: clamp(6px, 1dvh, 11px);
+  gap: clamp(6px, 1cqh, 11px);
 }
 #content #ballad .story-index button {
   justify-content: flex-start;
@@ -292,14 +292,14 @@
 }
 #content #ballad .story-index strong {
   color: #f2dfb4;
-  font: 700 clamp(14px, 1.19vw, 17px)/1.5 var(--serif);
+  font: 700 clamp(14px, 1.19cqw, 17px)/1.5 var(--serif);
   letter-spacing: 0.053em;
   white-space: nowrap;
 }
 #content #ballad .story-index small {
   display: block;
   color: var(--route);
-  font: clamp(12px, 1.04vw, 14px)/1.55 var(--sans);
+  font: clamp(12px, 1.04cqw, 14px)/1.55 var(--sans);
 }
 .story-index em {
   position: absolute;
@@ -307,7 +307,7 @@
   top: 50%;
   transform: translateY(-50%);
   color: #dfd5bb;
-  font: clamp(12px, 1vw, 14px)/1.52 var(--sans);
+  font: clamp(12px, 1cqw, 14px)/1.52 var(--sans);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -342,12 +342,12 @@
   flex-direction: column;
 }
 #content #ballad .story-cast button b {
-  font: 700 clamp(14px, 1.28vw, 17px)/1.4 var(--serif);
+  font: 700 clamp(14px, 1.28cqw, 17px)/1.4 var(--serif);
   letter-spacing: 0.1em;
   white-space: nowrap;
 }
 #content #ballad .story-cast button small {
-  font: clamp(12px, 1vw, 14px)/1.41 var(--sans);
+  font: clamp(12px, 1cqw, 14px)/1.41 var(--sans);
   color: #c4c6ba;
   white-space: nowrap;
 }
@@ -407,7 +407,7 @@
   gap: 4px;
 }
 #ballad footer {
-  font: clamp(12px, 1.1vw, 15px)/1.4 var(--sans);
+  font: clamp(12px, 1.1cqw, 15px)/1.4 var(--sans);
   color: #b8c4ba;
   letter-spacing: 0.04em;
   display: flex;

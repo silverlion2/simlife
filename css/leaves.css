@@ -504,7 +504,7 @@
   background: linear-gradient(#69ddcc, #1c8e89 24%,#0e5363 58%,#17485d);
 }
 #hud:has(#place.starfall) #focusFoe {
-  top: clamp(99px, 13vh, 161px);
+  top: clamp(99px, 13cqh, 161px);
   left: 19px;
   translate: 0;
   padding: 11px 17px;
@@ -517,7 +517,7 @@
 #game.in-film > :not(#world,#whaleFilm) { visibility:hidden !important }
 #game.in-film #world {cursor: default}
 #whaleFilm {
-  --bar:clamp(45px,8vh,104px);
+  --bar:clamp(45px,8cqh,104px);
   position:fixed;
   z-index:82;
   inset:0;
@@ -532,7 +532,7 @@
   pointer-events:none;
   position:absolute;
   inset:var(--bar) 0;
-  box-shadow:inset 0 0 11vw #01040c80;
+  box-shadow:inset 0 0 11cqw #01040c80;
   background:rgb(0 5 11/var(--black));
 }
 #whaleFilm p,#whaleFilm strong {
@@ -547,21 +547,21 @@
 #whaleFilm strong {
   top:0;
   color:#ffdf99;
-  font-size:clamp(20px,2.85vh,39px);
+  font-size:clamp(20px,2.85cqh,39px);
   letter-spacing:.62em;
   font-weight:500;
 }
 #whaleFilm p {
   bottom:0;
   letter-spacing:.13em;
-  font-size:clamp(16px,2.2vh,32px);
+  font-size:clamp(16px,2.2cqh,32px);
 }
 #whaleFilm>div {
   position:absolute;
   z-index:1;
   top:calc(var(--bar)/2);
   translate:0 -50%;
-  right:1.5vw;
+  right:1.5cqw;
   display:flex;
   gap:8px;
 }
@@ -582,7 +582,7 @@
   content:"←  后退　·　前进  →";
   position:absolute;
   top:0;
-  left:2vw;
+  left:2cqw;
   color:#dbc9b8;
   font:14px/var(--bar) var(--sans);
 }
@@ -618,7 +618,7 @@
   color:#92f2d7;
 }
 .cantor-end .cantor-farewell {
-  padding:clamp(45px,calc(26vh - 84px),118px) 14px 6px;
+  padding:clamp(45px,calc(26cqh - 84px),118px) 14px 6px;
   background-position:0 0,50% 23%;
 }
 .cantor-tips .cantor-stats {

@@ -1,7 +1,7 @@
 /* An engraved tray sits between the loose charms and the live readout.
    All cells are real focusable buttons. No status depends on hue alone. */
 .starmap {
-  --dial: clamp(354px, min(39.8vw, 58.6vh), 526px);
+  --dial: clamp(354px, min(39.8cqw, 58.6cqh), 526px);
   --space: clamp(9px, 1.13vw, 18px);
   --goldleaf: #f3d48e;
   --line: #a7804266;

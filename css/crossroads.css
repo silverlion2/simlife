@@ -3,14 +3,14 @@
 #window { --cross-mural:url("../assets/frost/crossroads.webp"); }
 #window, #transition { --threshold:url("../assets/frost/threshold.webp"); }
 #window.wide[data-page="gates"] {
-  --cross-space:clamp(7px,1.16vh,13px);
+  --cross-space:clamp(7px,1.16cqh,13px);
   --cross-type:clamp(13px,1.58vh,16px);
   width:min(1240px,94vw);
   height:clamp(544px,92.8dvh,854px);
-  max-height:95dvh;
-  padding:clamp(14px,2vh,22px) clamp(20px,2.1vw,34px) clamp(17px,2.7vh,29px);
+  max-height:95cqh;
+  padding:clamp(14px,2cqh,22px) clamp(20px,2.1cqw,34px) clamp(17px,2.7cqh,29px);
   display:grid;
-  grid-template-rows:clamp(37px,5.4vh,60px) minmax(0,1fr);
+  grid-template-rows:clamp(37px,5.4cqh,60px) minmax(0,1fr);
   grid-template-columns:minmax(212px,1fr) auto;
   row-gap:8px;
   background:
@@ -59,9 +59,9 @@
   line-height:1.4;white-space:nowrap;isolation:isolate;transition:border-color .16s;
 }
 .cross-main,.cross-more{display:grid;gap:var(--cross-space);min-height:0}
-.cross-main{grid-template-rows:clamp(29px,4.8vh,44px) repeat(3,minmax(0,1fr))}
+.cross-main{grid-template-rows:clamp(29px,4.8cqh,44px) repeat(3,minmax(0,1fr))}
 .cross-more{
-  grid-template-rows:clamp(29px,4.8vh,44px) repeat(4,minmax(0,1fr));
+  grid-template-rows:clamp(29px,4.8cqh,44px) repeat(4,minmax(0,1fr));
   grid-template-columns:repeat(2,minmax(0,1fr));
 }
 .cross-head,.cross-shift,.cross-note,.cross-go span {
@@ -69,8 +69,8 @@
 }
 .cross-head,.cross-note{justify-content:space-between;grid-column:1/-1}
 #content .cross-head h2 {
-  display:flex;align-items:center;gap:11px;
-  font-size:clamp(16px,2.18vh,21px);letter-spacing:.12em;margin:0;
+  display:flex;align-items:center;gap:clamp(7px,.7vw,11px);white-space:nowrap;
+  font-size:clamp(16px,min(2.18cqh,1.62cqw),21px);letter-spacing:.09em;margin:0;
   color:#f5d9a3;
 }
 #content .cross-head h2:before{
@@ -80,7 +80,7 @@
 }
 .cross-head>span,.cross-shift{font-size:var(--cross-type);letter-spacing:.08em;color:#dcd1b8}
 .cross-shift{font-size:clamp(15px,1.9vh,19px)}
-.cross-shift strong{color:#ffe5ae;font-family:var(--serif);min-width:5em;text-align:center}
+.cross-shift strong{color:#ffe5ae;font-family:var(--serif);min-width:4.19em;text-align:center}
 #content .cross-board .cross-step {
   display:grid;place-items:center;width:clamp(28px,4.2vh,38px);aspect-ratio:1;
   border-radius:50%;font:500 19px/1 var(--sans);
@@ -118,7 +118,7 @@
   transition:transform .2s;
 }
 .cross-bio,.cross-boot{
-  display:flex;align-items:start;flex-direction:column;gap:clamp(3px,.64vh,10px);min-width:0;
+  display:flex;align-items:start;flex-direction:column;gap:clamp(3px,.64cqh,10px);min-width:0;
 }
 .cross-bio strong,.cross-go strong{
   color:var(--cross-aura,#ffedc7);font-size:clamp(17px,2.48vh,25px);
@@ -152,7 +152,7 @@
 }
 #content .cross-board .cross-go{
   flex-direction:column;align-items:flex-start;justify-content:center;
-  gap:clamp(4px,.85vh,10px);padding:0 5.4%;
+  gap:clamp(4px,.85cqh,10px);padding:0 5.4%;
   overflow:hidden;
 }
 #content .cross-board .cross-go:before{
@@ -186,7 +186,7 @@
   min-height:clamp(40px,6.5vh,62px);gap:var(--cross-space);grid-column:1/-1;
 }
 #content .cross-board .cross-prep{
-  min-width:0;padding:0 clamp(9px,1.1vw,20px);
+  min-width:0;padding:0 clamp(9px,1.1cqw,20px);
   gap:clamp(7px,.8vw,15px);
 }
 .cross-prep strong{font-size:clamp(15px,1.86vh,19px);letter-spacing:.08em}
@@ -225,7 +225,7 @@
   border:1px solid #e2c68170;background:#0b111b;padding:2px;gap:1px;
 }
 #content .cross-modes button{
-  min-width:clamp(49px,5.1vw,73px);height:clamp(22px,3.7vh,32px);
+  min-width:clamp(49px,4.75vw,62px);height:clamp(22px,3.7vh,32px);
   padding:0 5px;color:#c0c7cd;font-size:var(--cross-type);
   background:transparent;border-color:transparent;line-height:1;
 }
@@ -247,7 +247,7 @@
 
 #hud #lightOrder{
   position:absolute;top:132px;left:24px;min-width:184px;
-  max-width:23vw;display:grid;grid-template-columns:39px 1fr auto;
+  max-width:23cqw;display:grid;grid-template-columns:39px 1fr auto;
   column-gap:8px;row-gap:2px;align-items:center;
   padding:9px 14px 10px 10px;text-align:left;
   font:14px/1.38 var(--sans);color:#ffdf90;

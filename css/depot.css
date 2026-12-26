@@ -1,11 +1,11 @@
 /* Copper fittings and the postmaster's night ledger */
 #window, #transition { --post-images:url("../assets/frost/north.webp"); }
 #window[data-page="depot"], #window[data-page="roadmap"]{
-  width:min(1040px,94vw);padding:clamp(16px,2.4vh,26px) clamp(22px,2.2vw,34px);
+  width:min(1040px,94vw);padding:clamp(16px,2.4cqh,26px) clamp(22px,2.2cqw,34px);
   background:
     repeating-linear-gradient(62deg,#9e896008 0 1px, transparent 1px 19px),
     radial-gradient(ellipse at top,#26333d 0%,#131e28 51%,#0d161f 91%);
-  max-height:94dvh;
+  max-height:94cqh;
 }
 #window:is([data-page="depot"],[data-page="roadmap"]) #content{margin-top:10px}
 #content button.post-link{
@@ -21,7 +21,7 @@
 .post-tabs{margin-bottom:16px;border-bottom:1px solid #a48a5c66;gap:0;padding-left:4px;}
 .post-tabs>span{margin-left:auto;color:#ffc877;font:bold 16px/1.5 var(--serif)}
 #content .post-tabs button{
-  padding:10px clamp(12px,2.1vw,29px);
+  padding:10px clamp(12px,2.1cqw,29px);
   background:none;
   border:none;border-bottom:2px solid transparent;color:#dbccb2;
   letter-spacing:.085em;
@@ -40,7 +40,7 @@
   text-shadow:1px 1px 4px #05070b;
   text-align:left;
   color:#fff2cc;
-  padding:12px clamp(12px,1.6vw,23px);
+  padding:12px clamp(12px,1.6cqw,23px);
   border-color:#937d55;
   background-color:#202936;
 }
@@ -67,7 +67,7 @@
 }
 #content .post-place.current .post-art{filter:none}
 .post-where{position:relative;z-index:2;display:block;}
-.post-where strong{font:700 clamp(20px,2vw,26px)/1.5 var(--serif);letter-spacing:.14em;display:block}
+.post-where strong{font:700 clamp(20px,2cqw,26px)/1.5 var(--serif);letter-spacing:.14em;display:block}
 .post-where span{display:block;font:14px/1.5 var(--sans);color:#ebd6b4}
 #content .post-letter,#content .post-kit,#content .post-instruction{display:flex;flex-direction:column;text-align:left;padding:3px 0;}
 .post-salute,.post-specs{justify-content:space-between;color:var(--ink,#ebc990);font:14px/1.61 var(--serif);}
@@ -149,7 +149,7 @@
 #content .post-conclusion b{color:#ffce84}
 /* Sight-lines are kept open between the left rail and the cast bar. */
 #postRail{
-  position:absolute;left:24px;top:132px;max-width:calc(24vw - 8px);width:226px;
+  position:absolute;left:24px;top:132px;max-width:calc(24cqw - 8px);width:226px;
   color:#f4deba;font:14px/1.45 var(--sans);text-shadow:1px 1px 2px #000;
   background:linear-gradient(105deg,#0a131df5,#0a1721c9 90%,#11212aa1);
   border:1px solid #9e7b49b3;box-shadow:0 3px 13px #060e1444;
@@ -176,11 +176,11 @@
 #postClock.mesh i{right:33.7%;background:#ce903b}
 #postClock b{position:absolute;height:15px;top:-3px;width:3px;background:#fff8ce;left:var(--at);box-shadow:0 0 6px #180a01}
 #postLine,#postFork{
-  position:absolute;bottom:calc(clamp(51px,4.7vw,72px) + 101px);left:50%;transform:translateX(-50%);
+  position:absolute;bottom:calc(clamp(51px,4.7cqw,72px) + 101px);left:50%;transform:translateX(-50%);
   display:flex;gap:18px;justify-content:center;align-items:stretch;text-align:center;
   text-shadow:1px 1px 2px #000;
 }
-#postLine{max-width:50vw;background:linear-gradient(90deg,transparent,#0b1623cd 14%,#0b1623df 86%,transparent);padding:.55em 3em;color:#ffeac9;font:500 15px/1.75 var(--serif);text-wrap:balance;}
+#postLine{max-width:50cqw;background:linear-gradient(90deg,transparent,#0b1623cd 14%,#0b1623df 86%,transparent);padding:.55em 3em;color:#ffeac9;font:500 15px/1.75 var(--serif);text-wrap:balance;}
 #postFork{width:min(560px,53vw);gap:12px;}
 #postFork button{
   flex:1;

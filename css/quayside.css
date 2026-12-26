@@ -628,7 +628,7 @@
   display: flex;
   flex-direction: column;
   width: min(482px, 89vw);
-  max-height: calc(100vh - 60px);
+  max-height: calc(100cqh - 60px);
   padding: 15px 21px 21px;
 }
 .sq-cardbox[data-name="help"] {

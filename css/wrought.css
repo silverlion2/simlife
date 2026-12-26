@@ -32,8 +32,8 @@
 #injury {
   position: absolute;
   opacity: 0;
-  width: clamp(356px, 59vmin, 916px);
-  height: clamp(165px, 32vmin, 465px);
+  width: clamp(356px, 59cqmin, 916px);
+  height: clamp(165px, 32cqmin, 465px);
   background:
     radial-gradient(ellipse 40% 2% at center, #ffcb8d, #ed6a3be0 46%, transparent 99%),
     radial-gradient(ellipse 42% 26% at center, #eb4821a3, #b61b11a3 26%, transparent 94%),
@@ -140,7 +140,7 @@
   background: linear-gradient(#11305d, #255699 25%, #396ca3 52%, #183d72 80%, #061a34);
 }
 #hud #actions {
-  --glass: clamp(79px, calc(5.24vw + 9px), 113px);
+  --glass: clamp(79px, calc(5.24cqw + 9px), 113px);
   --flask: 0px;
   filter: drop-shadow(0 3px 5px #010003c1);
 }
@@ -260,7 +260,7 @@
     1px 0 #100605,
     -1px 0 #240f09;
   font:
-    700 clamp(13px, 1.13vw, 18px)/1 Georgia,
+    700 clamp(13px, 1.13cqw, 18px)/1 Georgia,
     serif;
   font-variant-numeric: tabular-nums;
   color: #fff0d5;
@@ -438,10 +438,10 @@
   bottom: -2px;
 }
 #hud #actions {
-  --glass: clamp(77px, calc(6.03vw + 8px), 126px);
+  --glass: clamp(77px, calc(6.03cqw + 8px), 126px);
 }
 #hud:not(:has(#gearDevice:not([hidden]), #fieldArms:not([hidden]))) #actions {
-  --glass: clamp(84px, calc(6.55vw + 10px), 134px);
+  --glass: clamp(84px, calc(6.55cqw + 10px), 134px);
 }
 #hud .wick .lens i {
   background:

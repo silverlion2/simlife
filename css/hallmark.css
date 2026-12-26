@@ -99,7 +99,7 @@
 #content .hm-hall {
   --hm-line: color-mix(in srgb, var(--hm-gold) 34%, transparent);
   --hm-tint: color-mix(in srgb, var(--hm-accent) 11%, transparent);
-  --hm-pitch: clamp(5px, 1.18vh, 15px);
+  --hm-pitch: clamp(5px, 1.18cqh, 15px);
   display: grid;
   gap: var(--hm-pitch);
 }
@@ -431,7 +431,7 @@
   font-size: 18px;
 }
 #content .armory .inventory:has(.hm-metrics) .loot-grid {
-  max-height: clamp(119px, calc(76dvh - 429px), 344px);
+  max-height: clamp(119px, calc(76cqh - 429px), 344px);
 }
 @media (max-height: 750px) {
   #content .hm-hall {

@@ -72,8 +72,8 @@
 }
 @media (min-width: 950px) {
   #window.wide[data-page="party"]:not(.expanded) {
-    width: min(1120px, 95vw, max(796px, calc(240dvh - 746px)));
-    max-height: 96dvh;
+    width: min(1120px, 95cqw, max(796px, calc(240cqh - 746px)));
+    max-height: 96cqh;
     padding: 14px 18px 18px;
   }
   #window[data-page="party"] #content {
@@ -134,7 +134,7 @@
 }
 #window[data-page="camp"] {
   width: min(996px, 96vw);
-  max-height: 96dvh;
+  max-height: 96cqh;
   padding: 16px 24px 21px;
 }
 #content .camp {
@@ -569,7 +569,7 @@
 }
 .bounties {
   font-variant-numeric: tabular-nums;
-  --pad: clamp(10px, 1.84vh, 22px);
+  --pad: clamp(10px, 1.84cqh, 22px);
 }
 .bounties nav,
 .hunt-levels {

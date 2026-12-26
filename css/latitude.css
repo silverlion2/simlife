@@ -4,14 +4,14 @@
 :root {--chart-paper:url("../assets/frost/latitude.webp")}
 #game.piloting #world {cursor:default}
 #pilotDesk {
-  --lp:clamp(13px,1.67dvh,19px);
+  --lp:clamp(13px,1.67cqh,19px);
   --brass:#e7be77;
   --leaf:#ffdb89;
   --pearl:#f9edd5;
   --pl-sea:#80e7da;
   --pl-line:#8d774f;
   --pl-plain:#b6cbcc;
-  --gap:clamp(10px,1.94vh,24px);
+  --gap:clamp(10px,1.94cqh,24px);
   position:fixed;inset:0;display:grid;place-items:center;isolation:isolate;outline:0;
   font:var(--lp)/1.5 var(--sans);color:var(--pearl);z-index:64;
 }
@@ -31,8 +31,8 @@
 }
 .pl-book {
   width:min(96vw,1650px,172vh);
-  height:min(95dvh,1030px,68vw);
-  display:grid;grid-template-rows:clamp(42px,6.7vh,77px) minmax(0,1fr);
+  height:min(95cqh,1030px,68cqw);
+  display:grid;grid-template-rows:clamp(42px,6.7cqh,77px) minmax(0,1fr);
   border:1px solid var(--pl-line);outline:1px solid #dcb26966;outline-offset:4px;
   background:
     radial-gradient(ellipse at 28% 37%,#36727959,transparent 66%),
@@ -51,11 +51,11 @@
   color:#fff0b7;background:linear-gradient(#734d2016,#b8934231);box-shadow:inset 0 -3px #f2c681;
 }
 .pl-split {
-  display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,32.47vw,522px);
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,32.47cqw,522px);
   gap:var(--gap);padding:var(--gap);min-height:0;
 }
 .pl-left{
-  display:grid;grid-template-rows:clamp(55px,9.6vh,106px) minmax(0,1fr) clamp(33px,5.3vh,61px);min-height:0;
+  display:grid;grid-template-rows:clamp(55px,9.6cqh,106px) minmax(0,1fr) clamp(33px,5.3cqh,61px);min-height:0;
   min-width:0;gap:.58em;
 }
 .pl-heading,.pl-plate-note,.pl-title,.pl-row,.pl-facts button,.pl-heading>div,.pl-manual>div {
@@ -196,8 +196,8 @@
   .pl-ranks button,.pl-heads button{min-height:2.261em}
 }
 
-.pl-feedback{position:absolute;bottom:4.5vh;background:#061410f7;padding:.76em 1.64em;box-shadow:0 3px 22px #0009;border:1px solid var(--brass);color:var(--pearl);pointer-events:none}
-.pl-feedback.at-sea{bottom:auto;top:6vh}
+.pl-feedback{position:absolute;bottom:4.5cqh;background:#061410f7;padding:.76em 1.64em;box-shadow:0 3px 22px #0009;border:1px solid var(--brass);color:var(--pearl);pointer-events:none}
+.pl-feedback.at-sea{bottom:auto;top:6cqh}
 .pl-confirm{position:absolute;inset:0;display:grid;place-items:center;background:#020912c4}
 #chartLinks #chart{margin-inline:0;padding-inline:9px}
 #helmLink{

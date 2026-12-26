@@ -34,17 +34,18 @@ desktop(
           x: m.scrollWidth - m.clientWidth,
           y: m.scrollHeight - m.clientHeight,
           n: m.querySelectorAll("canvas[data-boss]").length,
-          missing: [...m.querySelectorAll("button")]
+          missing: [...m.querySelectorAll("button, .cross-head h2")]
             .filter((a) => {
               const r = a.getBoundingClientRect();
               return (
                 !a.offsetWidth ||
+                (a.tagName === "H2" && r.height > a.parentElement.clientHeight + 2) ||
                 a.scrollWidth > a.clientWidth + 2 ||
                 r.bottom > b.bottom + 1 ||
                 r.top < b.top - 1
               );
             })
-            .map((a) => a.dataset.act),
+            .map((a) => a.dataset.act || a.textContent),
         };
       });
       assert.equal(n, 3);
@@ -121,6 +122,10 @@ desktop(
       h = N.advanced();
     p = await load(finish, h.s, 1440, 900);
     await layout(p, "last");
+    await p.setViewportSize({ width: 1920, height: 1080 });
+    await layout(p, "desktop");
+    await p.setViewportSize({ width: 1170, height: 1080 });
+    await layout(p, "tall");
     await p.setViewportSize({ width: 1280, height: 720 });
     await layout(p, "hdtv");
     await act(p, "leafOpen");

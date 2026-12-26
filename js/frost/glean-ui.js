@@ -135,8 +135,8 @@ const FrostGleanUI = (() => {
     if (!row) return;
     const active = list.querySelector('[aria-pressed="true"]');
     if (!active) return;
-    const a = active.getBoundingClientRect(),
-      l = list.getBoundingClientRect();
+    const a = FrostViewport.box(active),
+      l = FrostViewport.box(list);
     if (a.bottom > l.bottom) list.scrollTop += a.bottom - l.bottom + 2;
     else if (a.top < l.top) list.scrollTop -= l.top - a.top + 2;
     dress(g, view, u, row, crop);

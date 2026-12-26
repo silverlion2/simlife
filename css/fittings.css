@@ -54,7 +54,7 @@
   white-space: nowrap;
 }
 .tailor {
-  --tf-height: clamp(404px, calc(95dvh - 179px), 706px);
+  --tf-height: clamp(404px, calc(95cqh - 179px), 706px);
   --tf-gap: clamp(4px, 0.85vh, 9px);
   --tf-line: clamp(26px, 4.1vh, 40px);
   --tf-type: clamp(13px, 1.04vw, 15px);
@@ -248,7 +248,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  padding: clamp(5px, 0.86vh, 10px) 12px;
+  padding: clamp(5px, 0.86cqh, 10px) 12px;
   min-width: 0;
   background-color: #101c24;
   border: 1px solid #7a694954;
@@ -342,7 +342,7 @@
 }
 .tf-opener strong {
   color: #ffdaa1;
-  font: 600 clamp(16px, 1.24vw, 20px)/1.5 var(--serif);
+  font: 600 clamp(16px, 1.24cqw, 20px)/1.5 var(--serif);
 }
 .tf-opener > div > span:last-child {
   margin-left: auto;
@@ -515,7 +515,7 @@
   padding: 2px 0 var(--tf-gap) 5px;
 }
 .tf-title strong {
-  font: 600 clamp(16px, 1.24vw, 20px) var(--serif);
+  font: 600 clamp(16px, 1.24cqw, 20px) var(--serif);
 }
 .tf-rooms {
   justify-content: space-between;

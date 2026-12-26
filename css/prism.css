@@ -4,7 +4,7 @@
   --prism-art: url("../assets/frost/prism.webp");
 }
 #transition[data-vista="mirror"] .threshold-vista {
-  width: max(100vw, 260vh);
+  width: max(100cqw, 260cqh);
   height: 100%;
   inset: 0 26% auto auto;
   transform: translateX(26%);
@@ -13,7 +13,7 @@
 #content .cross-board .cross-mirror {
   border-color: #6a9692;
   color: #cdf4ed;
-  padding: 2px clamp(6px, 0.68vw, 14px);
+  padding: 2px clamp(6px, 0.68cqw, 14px);
   gap: 5px;
   height: clamp(26px, 4.14vh, 36px);
   background:
@@ -58,11 +58,11 @@
 }
 
 #window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) {
-  --prism-size: clamp(13px, min(1.68vh, 1.29vw), 17px);
-  --prism-gap: clamp(7px, min(1.36vh, 1vw), 15px);
+  --prism-size: clamp(13px, min(1.68cqh, 1.29cqw), 17px);
+  --prism-gap: clamp(7px, min(1.36cqh, 1cqw), 15px);
   width: min(94vw, 1240px);
   height: clamp(540px, 92dvh, 856px);
-  max-height: 95dvh;
+  max-height: 95cqh;
   padding: 1.22em 1.76em 1.48em;
   display: grid;
   grid-template-columns: minmax(212px, 1fr) auto;
@@ -294,7 +294,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: clamp(2px, 0.55vh, 8px);
+  gap: clamp(2px, 0.55cqh, 8px);
   font: 1em/1.41 var(--sans);
   color: #e3d9ca;
   border: 1px solid #647081ab;

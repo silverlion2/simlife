@@ -184,7 +184,7 @@
   border: 0;
   box-shadow: none;
   white-space: nowrap;
-  font: 600 clamp(12px, 1.15vw, 15px)/1.44 var(--serif);
+  font: 600 clamp(12px, 1.15cqw, 15px)/1.44 var(--serif);
 }
 .chartPin i {
   position: relative;
@@ -353,7 +353,7 @@
   color: var(--aura);
 }
 #content :is(.chart-foe, .chart-town, .passage, .sunbreak) h2 {
-  font: 700 clamp(19px, 1.54vw, 24px)/1.43 var(--serif);
+  font: 700 clamp(19px, 1.54cqw, 24px)/1.43 var(--serif);
   margin: 0.19em 0 0.22em;
   letter-spacing: 0.075em;
   color: #ffedc5;
@@ -990,7 +990,7 @@
   box-shadow: inset 0 0 60px #050910a8;
 }
 #window:not(.inspecting) .codex #blueprint {
-  max-height: 53vh;
+  max-height: 53cqh;
   object-fit: contain;
 }
 #content .codex h2 {

@@ -1,7 +1,7 @@
 /* A single bench for blueprint, firing demonstration and worn fitting. */
 #window.wide[data-page="gadgets"]:not(.inspecting) {
   width: min(95.5vw, 1188px);
-  max-height: 94dvh;
+  max-height: 94cqh;
 }
 #window[data-page="gadgets"]:not(.inspecting) .display-case.gearworks {
   grid-template-columns: minmax(0, 0.875fr) minmax(0, 1.125fr);
@@ -12,7 +12,7 @@
   --gw-edge: #ad8d5e68;
   --gw-ink: #ffe2a9;
   --gw-dim: #bbc9c9;
-  --gw-gap: clamp(8px, 1.52dvh, 17px);
+  --gw-gap: clamp(8px, 1.52cqh, 17px);
   --gw-inset: clamp(9px, 1.2vw, 17px);
   --gw-size: clamp(14px, 1.17vw, 17px);
   font-variant-numeric: tabular-nums;
@@ -68,7 +68,7 @@
   display: block;
   width: 100%;
   height: auto;
-  max-width: min(100%, calc(91dvh - 215px));
+  max-width: min(100%, calc(91cqh - 215px));
   cursor: grab;
 }
 #gearBench:active {
@@ -158,12 +158,12 @@
   filter: drop-shadow(0 2px 2px #02050a);
 }
 #content .gw-tabs strong {
-  font: 700 clamp(16px, 1.34vw, 20px)/1.36 var(--serif);
+  font: 700 clamp(16px, 1.34cqw, 20px)/1.36 var(--serif);
 }
 #content .gw-tabs small,
 .gw-help,
 #content .gw-sheet small {
-  font: 500 clamp(13px, 1.05vw, 15px)/1.43 var(--sans);
+  font: 500 clamp(13px, 1.05cqw, 15px)/1.43 var(--sans);
   color: var(--gw-dim);
 }
 #content .gw-tabs button[aria-pressed="true"],
@@ -187,7 +187,7 @@
   color: var(--gw-dim);
 }
 .gw-sheet strong {
-  font: 700 clamp(18px, 1.6vw, 22px)/1.4 var(--serif);
+  font: 700 clamp(18px, 1.6cqw, 22px)/1.4 var(--serif);
   color: var(--gw-ink);
 }
 .gw-sheet kbd {
@@ -318,9 +318,9 @@
 #gearDevice {
   position: absolute;
   pointer-events: auto;
-  left: calc(100% + clamp(16px, 1.66vw, 42px));
+  left: calc(100% + clamp(16px, 1.66cqw, 42px));
   bottom: 15px;
-  width: clamp(132px, calc(9.84vw + 18px), 168px);
+  width: clamp(132px, calc(9.84cqw + 18px), 168px);
   min-height: 49px;
   padding: 5px 6px 6px;
   display: grid;
@@ -430,7 +430,7 @@
   background: var(--gw-hue);
 }
 #fieldArms:not([hidden]) + #gearDevice {
-  bottom: calc(23px + clamp(38px, 3.28vw, 56px));
+  bottom: calc(23px + clamp(38px, 3.28cqw, 56px));
 }
 
 @media (max-height: 780px), (max-width: 1080px) {

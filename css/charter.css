@@ -16,7 +16,7 @@
   --pale: #dfc598;
   --line: #8e784f77;
   width: min(1296px, 96vw, 169dvh);
-  max-height: 95dvh;
+  max-height: 95cqh;
   padding: 18px 23px 17px;
   background: linear-gradient(150deg, #253039bd, #070f13da), #1e1e22;
 }

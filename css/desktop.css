@@ -67,6 +67,13 @@
     var(--serif);
   color: #ffd691;
 }
+/* Fractional display scales round both the keycap border and the
+   button border. Keep all ten rows on the same baseline. */
+@media (min-height: 1080px) {
+  #content .pc-keys button {
+    min-height: calc(1.66em + 16px);
+  }
+}
 .pc-options {
   display: flex;
   gap: 4px;
@@ -285,7 +292,7 @@
   flex-wrap: wrap;
   gap: 7px;
   width: max-content;
-  max-width: 95vw;
+  max-width: 95cqw;
   padding: 12px 14px;
   background: linear-gradient(#121e2af2, #070d16fa);
   border: 1px solid #ab935e91;

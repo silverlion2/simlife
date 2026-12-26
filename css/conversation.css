@@ -48,7 +48,7 @@
   background:
     radial-gradient(ellipse at 50% 38%,transparent 27%,#08121e30 61%,#040b16ac 87%),
     linear-gradient(#030813a3,transparent 16%,transparent 49%,#04101ad4 81%,#020915ef);
-  font:500 clamp(15px,min(1.24vw,2.09vh),24px)/1.6 var(--serif);
+  font:500 clamp(15px,min(1.24cqw,2.09cqh),24px)/1.6 var(--serif);
   text-shadow:0 2px 4px #030812;
 }
 #fireside.picture{background:none;cursor:zoom-out;}
@@ -57,7 +57,7 @@
   display:flex;
   align-items:center;
   justify-content:space-between;
-  padding:2.4vh 3vw;
+  padding:2.4cqh 3cqw;
   color:#ecdac1;
   font-size:.92em;
   letter-spacing:.074em;
@@ -74,11 +74,11 @@
 .talk-page span{font-size:1.16em;color:#ffd78c}
 .talk-page span:after{content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:var(--rim);margin:0 -.23em .15em 1.18em}
 .talk-band{
-  width:min(83em,90vw);
-  margin:0 auto min(5vh,3.71em);
+  width:min(83em,90cqw);
+  margin:0 auto min(5cqh,3.71em);
   display:grid;
   grid-template-columns:1fr minmax(16.91em,31%);
-  gap:min(3em,3vw);
+  gap:min(3em,3cqw);
   align-items:end;
 }
 .talk-title{display:flex;align-items:center;gap:1em;padding:.74em 0;}
@@ -101,7 +101,7 @@
 .talk-trust i{width:8px;height:8px;border:1px solid var(--rim);background:#1110179c;transform:rotate(45deg);}
 .talk-trust i:last-child{margin-right:5px}
 .talk-trust i.filled{background:#eeb462;box-shadow:0 0 7px #ffc15c94}
-.talk-speech{padding-left:1vw}
+.talk-speech{padding-left:1cqw}
 .talk-speech>div:last-child{min-height:5.8em;}
 #speakerLine{
   color:#fff3df;

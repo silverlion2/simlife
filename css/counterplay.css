@@ -4,10 +4,10 @@
   --flank: min(24px,2vw);
   --plate-top: 242px;
   --plate-w: clamp(249px,21vw,303px);
-  --kit-left:clamp(16px,1.8vw,36px);
+  --kit-left:clamp(16px,1.8cqw,36px);
 }
 #hud #place.encounter{
-  --title-half:max(172px,calc(50vw - 350px));
+  --title-half:max(172px,calc(50cqw - 350px));
   top:14px;max-width:calc(2 * var(--title-half));
   text-align:center;
   anchor-name:--enemy-title;
@@ -26,7 +26,7 @@
 }
 #hud #place.encounter small{
   margin:auto;display:block;letter-spacing:.045em;
-  font:600 clamp(13px,1.65vh,17px)/1.5 var(--sans);
+  font:600 clamp(13px,1.65cqh,17px)/1.5 var(--sans);
   padding:2px 10px 3px;
   background:linear-gradient(90deg,#151d2a00,#0d121cca 14% 86%,#181d2900);
   white-space:normal;text-wrap:balance;
@@ -42,7 +42,7 @@
   width:min(100%,360px);margin:1px auto 0;padding:2px 18px;
   background:linear-gradient(90deg,transparent,#060d14dd 16% 84%,transparent);
   color:var(--stitch);
-  font:bold clamp(13px,1.6vh,17px)/1.5 var(--sans);
+  font:bold clamp(13px,1.6cqh,17px)/1.5 var(--sans);
   text-shadow:0 1px 3px black;letter-spacing:.046em;
   font-variant-numeric:tabular-nums;
 }
@@ -117,8 +117,8 @@
   top:anchor(--enemy-title bottom, 136px);
   margin-top:7px;
   width:max-content;max-width:min(41vw,650px);
-  padding:5px clamp(12px,2vw,36px) 6px;
-  font:600 clamp(13px,1.61vh,16px)/1.45 var(--sans);
+  padding:5px clamp(12px,2cqw,36px) 6px;
+  font:600 clamp(13px,1.61cqh,16px)/1.45 var(--sans);
   color:#ffe3aa;
   text-shadow:0 2px 3px black;
   white-space:normal;text-wrap:balance;
@@ -127,7 +127,7 @@
    this same strip for their live meters, so retain the short strip
    below the title on those maps. */
 #game:has(#hud:not([hidden],[inert]) #place.encounter):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
-  top:121px;bottom:auto;left:clamp(16px,1.8vw,36px);
+  top:121px;bottom:auto;left:clamp(16px,1.8cqw,36px);
   translate:0;
   width:fit-content;max-width:clamp(191px,21.5vw,314px);
   padding:7px 13px 8px;margin:0;

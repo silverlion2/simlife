@@ -56,7 +56,7 @@
 .seal-room {
   --gap: clamp(6px, 0.95vw, 14px);
   --side: clamp(49px, 4.65vw, 73px);
-  --card: clamp(74px, min(10vw, 15.5vh), 143px);
+  --card: clamp(74px, min(10cqw, 15.5cqh), 143px);
   --border: #b78b506e;
   --light: #f8d698;
   --echo: #9cdff3;
@@ -283,7 +283,7 @@
   text-align: center;
   font-size: 13px;
   color: #acb7b9;
-  margin: clamp(7px, 1.45vh, 15px) auto;
+  margin: clamp(7px, 1.45cqh, 15px) auto;
 }
 
 .seal-ledger {
@@ -572,7 +572,7 @@
   background: conic-gradient(#000c var(--cover), transparent var(--cover));
 }
 #hud:has(#soulTrack:not([hidden])) #wallWatch {
-  top: max(154px, 15vh);
+  top: max(154px, 15cqh);
 }
 @media (max-width: 1040px) {
   #soulTrack:not([hidden]) {

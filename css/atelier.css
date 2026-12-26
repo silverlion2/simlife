@@ -1,17 +1,17 @@
 /* The turntable and its tools share one desktop-height drawing board. */
 #window.wide[data-page="design"]:not(.inspecting) {
   width: min(95vw, 1160px);
-  max-height: 95dvh;
-  padding: clamp(12px, 2dvh, 22px) clamp(18px, 2vw, 30px);
+  max-height: 95cqh;
+  padding: clamp(12px, 2cqh, 22px) clamp(18px, 2cqw, 30px);
 }
 #window[data-page="design"] #wallet {
   padding: 7px 0 10px;
 }
 #window[data-page="design"]:not(.inspecting) #content {
-  margin-top: clamp(5px, 1.15dvh, 13px);
+  margin-top: clamp(5px, 1.15cqh, 13px);
 }
 #window[data-page="design"] .atelier-board {
-  --desk-height: clamp(365px, calc(100dvh - 179px), 628px);
+  --desk-height: clamp(365px, calc(100cqh - 179px), 628px);
   --desk-gap: clamp(6px, 1.08dvh, 11px);
   --tool-height: clamp(32px, 4.65dvh, 43px);
   --edge: #826d4a8a;
@@ -238,16 +238,16 @@
 .draft-tip {
   margin-top: 5px;
   color: #b7c8c9;
-  font: clamp(12px, 1.02vw, 14px)/1.45 var(--sans);
+  font: clamp(12px, 1.02cqw, 14px)/1.45 var(--sans);
   text-align: center;
   letter-spacing: 0.035em;
 }
 #window[data-page="design"].inspecting {
-  width: min(96vw, 134dvh);
-  height: 95dvh;
+  width: min(96cqw, 134cqh);
+  height: 95cqh;
 }
 #window.inspecting .atelier-board {
-  --desk-height: calc(95dvh - 20px);
+  --desk-height: calc(95cqh - 20px);
   grid-template-columns: 1fr;
 }
 #window.inspecting .atelier-board .showpiece {
@@ -257,7 +257,7 @@
   padding-right: 144px;
 }
 #window.inspecting .atelier-board .studio-tools {
-  bottom: calc(clamp(9px, 1.6dvh, 15px) + 24px);
+  bottom: calc(clamp(9px, 1.6cqh, 15px) + 24px);
 }
 #window.inspecting .atelier-board .studio-tools button {
   min-width: 36px;
@@ -286,7 +286,7 @@
   gap: clamp(4px, 0.5vw, 8px);
 }
 #content .atelier-board nav button {
-  font: 700 clamp(15px, 1.33vw, 18px)/1.25 var(--serif);
+  font: 700 clamp(15px, 1.33cqw, 18px)/1.25 var(--serif);
   color: #e3d7bd;
   letter-spacing: 0.08em;
   background: transparent;
@@ -306,14 +306,14 @@
 }
 .draft-row {
   display: grid;
-  grid-template-columns: clamp(48px, 4.84vw, 61px) minmax(0, 1fr);
+  grid-template-columns: clamp(48px, 4.84cqw, 61px) minmax(0, 1fr);
   min-height: 0;
 }
 .draft-row > b {
   display: flex;
   align-items: center;
   color: #d3bd91;
-  font: 700 clamp(14px, 1.24vw, 16px)/1.3 var(--serif);
+  font: 700 clamp(14px, 1.24cqw, 16px)/1.3 var(--serif);
   letter-spacing: 0.07em;
 }
 #content .atelier-board .draft-row button svg {
@@ -368,7 +368,7 @@
 }
 .draft-legend {
   min-height: 20px;
-  font: clamp(12px, 1.1vw, 14px)/1.44 var(--sans);
+  font: clamp(12px, 1.1cqw, 14px)/1.44 var(--sans);
   text-align: center;
   color: #b6c8c2;
   padding: 3px 0;
@@ -403,7 +403,7 @@
   flex: none;
   min-width: clamp(122px, 12vw, 164px);
   letter-spacing: 0.08em;
-  font: 700 clamp(16px, 1.37vw, 19px)/1.2 var(--serif);
+  font: 700 clamp(16px, 1.37cqw, 19px)/1.2 var(--serif);
   border: 1px solid #e6b260;
   color: #ffe3a4;
   background: linear-gradient(#884927, #592618);

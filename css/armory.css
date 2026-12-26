@@ -13,7 +13,7 @@
 }
 #window[data-page="bag"]:not(.inspecting) {
   width: min(1248px, 96vw);
-  max-height: 95dvh;
+  max-height: 95cqh;
 }
 #window[data-page="bag"]:not(.inspecting) #content {
   padding-block: 3px 5px;
@@ -24,7 +24,7 @@
   align-items: start;
 }
 .armory {
-  --rack: clamp(41px, min(4.05vw, 6.86vh), 61px);
+  --rack: clamp(41px, min(4.05cqw, 6.86cqh), 61px);
   --blue: #98d6ec;
   --faint: #8b989d;
   --gilt: #f2ce87;
@@ -63,7 +63,7 @@
 }
 .rack {
   display: grid;
-  gap: clamp(3px, 0.8vh, 9px);
+  gap: clamp(3px, 0.8cqh, 9px);
   position: absolute;
   top: 50%;
   transform: translateY(-48%);
@@ -281,7 +281,7 @@
   min-width: 0;
 }
 #content .armory .gear-heading b {
-  font: 700 clamp(15px, 1.3vw, 19px)/1.4 var(--serif);
+  font: 700 clamp(15px, 1.3cqw, 19px)/1.4 var(--serif);
   word-break: break-all;
 }
 #content .armory .gear-heading small {
@@ -437,7 +437,7 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
-  max-height: 38dvh;
+  max-height: 38cqh;
   padding: 0;
   margin-bottom: 10px;
 }
@@ -567,7 +567,7 @@
   display: grid;
   gap: 5px;
   margin: 10px 0 2px;
-  max-height: 35vh;
+  max-height: 35cqh;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #a88755 #0a1419;
@@ -636,7 +636,7 @@
 }
 #window[data-page="forge"] {
   width: min(1088px, 96vw);
-  max-height: 95dvh;
+  max-height: 95cqh;
 }
 .smith-tools,
 .smith-tools nav,
@@ -947,8 +947,8 @@
    result book. The canal and the final voyage have separate layouts. */
 #window[data-page="result"]:has(> #content > .outcome > .combat-spread) {
   width: min(1160px, 96vw);
-  max-height: 93dvh;
-  padding-block: clamp(14px, 2.4dvh, 24px) clamp(18px, 2.8dvh, 28px);
+  max-height: 93cqh;
+  padding-block: clamp(14px, 2.4cqh, 24px) clamp(18px, 2.8cqh, 28px);
 }
 #window[data-page="result"] #content:has(> .outcome > .combat-spread),
 #content > .outcome:has(> .combat-spread) {
@@ -959,7 +959,7 @@
 }
 #window[data-page="result"] #content:has(> .outcome > .combat-spread) {
   padding-top: 4px;
-  margin-top: clamp(5px, 1.1dvh, 13px);
+  margin-top: clamp(5px, 1.1cqh, 13px);
 }
 .outcome > .combat-spread {
   display: grid;
@@ -1086,7 +1086,7 @@
 }
 #content .outcome > .combat-spread + .pair {
   flex: none;
-  margin: clamp(4px, 0.8dvh, 9px) auto 0;
+  margin: clamp(4px, 0.8cqh, 9px) auto 0;
   width: min(100%, 660px);
   padding-top: clamp(7px, 1.4dvh, 14px);
   background: linear-gradient(90deg, transparent, #c89d528f 30% 70%, transparent) center top/100% 1px
@@ -1261,7 +1261,7 @@
   margin: 6px 0;
 }
 #content .armory .inventory .loot-grid {
-  max-height: clamp(164px, calc(65vh - 284px), 355px);
+  max-height: clamp(164px, calc(65cqh - 284px), 355px);
   overflow: auto;
   padding: 2px 5px 2px 2px;
   scrollbar-width: thin;
@@ -1694,7 +1694,7 @@
 #fieldArms {
   --rack-size: clamp(38px,3.28vw,56px);
   position:absolute;
-  left: calc(100% + clamp(16px,1.66vw,42px));
+  left: calc(100% + clamp(16px,1.66cqw,42px));
   bottom: 12px;
   display:flex;
   gap:9px;

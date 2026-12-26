@@ -1,5 +1,6 @@
 "use strict";
 (async () => {
+  FrostViewport.apply();
   const $ = (q) => document.querySelector(q);
   const {
     resources,
@@ -3905,12 +3906,12 @@
       // The arch can reach the top edge on short 16:10 windows. If
       // the doorway is still on screen keep its action on the lintel.
       const top = id === "enter" ? 72 : 62;
-      const active = game.town && x > 0 && x < innerWidth && y < innerHeight - 128;
+      const active = game.town && x > 0 && x < view.w && y < view.h - 128;
       const onGate = active && id === "enter" && y <= top && view.project(p, 0)[1] > top + 36;
       const inArea = active && (y > top || onGate);
       e.hidden = !inArea;
       if (inArea) {
-        e.style.left = clamp(x, 66, innerWidth - 66) + "px";
+        e.style.left = clamp(x, 66, view.w - 66) + "px";
         e.style.top = Math.max(top, y) + "px";
       }
     }
@@ -4159,6 +4160,7 @@
     $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();
     el.world.onpointerdown = (e) => {
+      e = FrostViewport.pointer(view, e);
       if (screen) return;
       if (view.frozen) return FrostStill.press(view, e);
       if (view.south) return FrostSouth.down(view, e);
@@ -4198,6 +4200,7 @@
       if (e.button === 0) tap(e.clientX, e.clientY);
     };
     el.world.onpointermove = (e) => {
+      e = FrostViewport.pointer(view, e);
       if (view.frozen) return FrostStill.drag(view, e);
       if (view.south) return FrostSouth.move(view, e);
       if (view.stroll) return street.drag(view, e);
@@ -4211,8 +4214,8 @@
         const mag = view.lens.mag;
         view.adjustLens(
           mag,
-          (pan.x - e.clientX) / (mag * innerWidth),
-          (pan.y - e.clientY) / (mag * innerHeight),
+          (pan.x - e.clientX) / (mag * view.w),
+          (pan.y - e.clientY) / (mag * view.h),
         );
         pan.x = e.clientX;
         pan.y = e.clientY;
@@ -4224,6 +4227,7 @@
       }
     };
     function up(e) {
+      e = FrostViewport.pointer(view, e);
       if (e.type === "pointercancel") {
         D.lower(game, "bar" + e.pointerId);
         D.lower(game, "right" + e.pointerId);
@@ -4248,7 +4252,7 @@
           view.lens.mag === 1 &&
           Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) < 7
         ) {
-          view.zoomAt(1, e.clientX / innerWidth, e.clientY / innerHeight);
+          view.zoomAt(1, e.clientX / view.w, e.clientY / view.h);
         }
         cameraInfo();
         pan = null;
@@ -4259,6 +4263,7 @@
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.world.onwheel = (e) => {
+      e = FrostViewport.pointer(view, e);
       if (view.south) return FrostSouth.zoom(view, e);
       if (view.frozen) {
         e.preventDefault();
@@ -4283,7 +4288,7 @@
         return;
       }
       if (view.vantage && !screen) {
-        view.zoomAt(-Math.sign(e.deltaY) * 0.2, e.clientX / innerWidth, e.clientY / innerHeight);
+        view.zoomAt(-Math.sign(e.deltaY) * 0.2, e.clientX / view.w, e.clientY / view.h);
         cameraInfo();
       }
       if (!screen && !view.build) s.zoom = clamp(s.zoom - Math.sign(e.deltaY) * 0.08, 0.7, 1.5);
@@ -4804,7 +4809,12 @@
       }
     });
     window.onresize = () => {
+      const previous = view.uiScale;
       view.resize();
+      if (mouse && previous !== view.uiScale) {
+        mouse.x *= previous / view.uiScale;
+        mouse.y *= previous / view.uiScale;
+      }
       if (view.frozen) view.frozen.dirty = true;
       else view.cameraStep(1);
     };

@@ -111,7 +111,7 @@
 .lv-reward nav > span {
   flex: 1;
   color: var(--lv-ink);
-  font: 500 clamp(14px, 1.22vw, 19px)/1.4 var(--serif);
+  font: 500 clamp(14px, 1.22cqw, 19px)/1.4 var(--serif);
   text-align: left;
   letter-spacing: 0.1em;
 }
@@ -168,7 +168,7 @@
 #content .lv-reward h2 {
   margin: 0 0 0.24em;
   text-align: left;
-  font: 600 clamp(23px, 2.24vw, 38px)/1.2 var(--serif);
+  font: 600 clamp(23px, 2.24cqw, 38px)/1.2 var(--serif);
   color: var(--gilt);
   letter-spacing: 0.13em;
 }
@@ -179,7 +179,7 @@
 }
 #content .lv-reward p {
   margin: 0;
-  font: 400 clamp(14px, 1.22vw, 19px)/1.72 var(--serif);
+  font: 400 clamp(14px, 1.22cqw, 19px)/1.72 var(--serif);
   color: #e3d9c8;
   text-align: left;
   text-wrap: balance;
@@ -239,7 +239,7 @@
   --lv-dim: #aab9bb;
   --lv-aqua: #89e1d1;
   --lv-line: #ac915955;
-  --lv-gap: clamp(4px, 0.83vh, 10px);
+  --lv-gap: clamp(4px, 0.83cqh, 10px);
   --lv-type: clamp(13px, 1.07vw, 15px);
   --lv-height: clamp(26px, 4.2vh, 40px);
 }
@@ -288,7 +288,7 @@
   flex: 1;
   color: var(--lv-ink);
   font:
-    600 clamp(14px, 1.25vw, 18px) Georgia,
+    600 clamp(14px, 1.25cqw, 18px) Georgia,
     var(--serif);
   text-align: left;
   margin-left: 6px;
@@ -423,7 +423,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: clamp(3px, 0.48vh, 6px);
+  gap: clamp(3px, 0.48cqh, 6px);
   background: linear-gradient(100deg, #0f171cc7, transparent 96%);
   border-top: 1px solid var(--lv-line);
   padding-top: var(--lv-gap);
@@ -433,7 +433,7 @@
 }
 .lv-section header b {
   color: var(--lv-ink);
-  font: 600 clamp(15px, 1.36vw, 18px) var(--serif);
+  font: 600 clamp(15px, 1.36cqw, 18px) var(--serif);
   letter-spacing: 0.11em;
   margin-inline: 4px 6px;
 }
@@ -464,7 +464,7 @@
   padding: 3px 2px;
 }
 #content .lv-makeup {
-  gap: clamp(5px, 1.04vh, 12px);
+  gap: clamp(5px, 1.04cqh, 12px);
   padding-top: var(--lv-gap);
 }
 #content .lv-makeup > small {
@@ -565,7 +565,7 @@
   filter: sepia(0.6) hue-rotate(306deg) saturate(2.4);
 }
 #content .lv-swatches {
-  gap: clamp(3px, 0.31vw, 6px);
+  gap: clamp(3px, 0.31cqw, 6px);
 }
 #content .lv-swatches label small {
   display: inline-block;

@@ -1,8 +1,8 @@
 /* A paused report never replaces the live picture-in-picture. */
 #window[data-page="report"].wide:has(.reprise) {
-  width: min(1160px, 95vw, max(882px, calc(174dvh - 160px)));
+  width: min(1160px, 95cqw, max(882px, calc(174cqh - 160px)));
   padding: 15px 19px 17px;
-  max-height: 96dvh;
+  max-height: 96cqh;
 }
 #window[data-page="report"]:has(.reprise) #content {
   margin-top: 4px;

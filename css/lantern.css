@@ -29,8 +29,8 @@
 #window[data-page="lantern"]:not(.inspecting),
 #window[data-page="depths"] {
   width: min(96vw, 173dvh, 1370px);
-  max-height: 95dvh;
-  padding: clamp(12px, 2dvh, 22px) clamp(14px, 1.8vw, 28px) clamp(12px, 2dvh, 24px);
+  max-height: 95cqh;
+  padding: clamp(12px, 2cqh, 22px) clamp(14px, 1.8cqw, 28px) clamp(12px, 2cqh, 24px);
   background:
     radial-gradient(ellipse at 33% -42%, #344842bb, transparent 75%),
     linear-gradient(163deg, #152328, #0b1117 72%);
@@ -53,13 +53,13 @@
   text-shadow: 0 2px 5px #0009;
 }
 .ln-shell {
-  --ln-height: clamp(419px, min(72dvh, 46vw), 689px);
+  --ln-height: clamp(419px, min(72cqh, 46cqw), 689px);
   --ln-gold: #e8c38a;
   --ln-line: #ad855d6b;
   --ln-ink: #0b1016;
   --ln-small: clamp(12px, 1.57dvh, 15px);
   --ln-size: clamp(13px, 1.75dvh, 16px);
-  --ln-gap: clamp(10px, 1.6dvh, 18px);
+  --ln-gap: clamp(10px, 1.6cqh, 18px);
   --ln-paper: #eee1c2;
   --ln-dim: #b7c3bf;
   font-variant-numeric: tabular-nums;
@@ -69,7 +69,7 @@
   font-size: var(--ln-size);
   line-height: 1.4;
   border-radius: 2px;
-  padding: clamp(6px, 1dvh, 10px) 0.86em;
+  padding: clamp(6px, 1cqh, 10px) 0.86em;
 }
 #content .ln-shell button:not(.primary) {
   background: #0e161ab5;
@@ -319,7 +319,7 @@
 .ln-regions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(7px, 0.812vw, 16px);
+  gap: clamp(7px, 0.812cqw, 16px);
 }
 #content .ln-regions button {
   display: flex;
@@ -327,7 +327,7 @@
   position: relative;
   align-items: center;
   justify-content: flex-start;
-  padding: clamp(9px, 1.72dvh, 19px) 0.973em;
+  padding: clamp(9px, 1.72cqh, 19px) 0.973em;
   text-align: left;
   background: linear-gradient(105deg, #183036, #101920);
 }
@@ -335,7 +335,7 @@
   color: #b7b1a3;
 }
 .ln-regions button > span {
-  font: 400 clamp(21px, 3.24dvh, 31px)/1.27 Georgia;
+  font: 400 clamp(21px, 3.24cqh, 31px)/1.27 Georgia;
   color: #937d5a;
   letter-spacing: 0.06em;
   border-right: 1px solid var(--ln-line);
@@ -448,7 +448,7 @@
 .ln-rank,
 .ln-vowtitle {
   gap: 0.891em;
-  padding: clamp(6px, 1.38dvh, 15px) 0.04em;
+  padding: clamp(6px, 1.38cqh, 15px) 0.04em;
 }
 .ln-rank b,
 .ln-vowtitle b {
@@ -481,7 +481,7 @@
   align-items: center;
   text-align: left;
   gap: 0.63em;
-  padding: clamp(6px, 1.23dvh, 13px) 0.65em;
+  padding: clamp(6px, 1.23cqh, 13px) 0.65em;
   font: 400 var(--ln-small)/1.45 var(--sans);
   white-space: nowrap;
 }
@@ -514,7 +514,7 @@
     0 0 7px #d19041;
 }
 .ln-pay {
-  padding: clamp(8px, 1.5dvh, 19px) 0;
+  padding: clamp(8px, 1.5cqh, 19px) 0;
 }
 #content .ln-pay p {
   display: flex;
@@ -632,10 +632,10 @@
   scrollbar-color: #bb985d3e transparent;
 }
 .ln-enemy {
-  padding: clamp(7px, 1.8dvh, 24px) var(--ln-gap) 0.36em 0.21em;
+  padding: clamp(7px, 1.8cqh, 24px) var(--ln-gap) 0.36em 0.21em;
   display: flex;
   flex-direction: column;
-  gap: clamp(7px, 1.57dvh, 17px);
+  gap: clamp(7px, 1.57cqh, 17px);
 }
 .ln-enemy header {
   display: flex;
@@ -648,7 +648,7 @@
 }
 #content .ln-enemy header h2 {
   margin: 0;
-  font-size: clamp(21px, 3.1dvh, 35px);
+  font-size: clamp(21px, 3.1cqh, 35px);
 }
 #content .ln-enemy p {
   margin: 0;
@@ -745,13 +745,13 @@
   pointer-events: none;
 }
 .ln-ledger article .ln-orb {
-  width: clamp(51px, 8dvh, 99px);
+  width: clamp(51px, 8cqh, 99px);
   color: var(--gold);
-  margin: clamp(17px, 4dvh, 59px) 0 1.4em;
+  margin: clamp(17px, 4cqh, 59px) 0 1.4em;
   filter: drop-shadow(0 0 9px #f4d58d4d);
 }
 #content .ln-ledger article p {
-  font: 500 clamp(16px, 2.2dvh, 24px)/2 var(--serif);
+  font: 500 clamp(16px, 2.2cqh, 24px)/2 var(--serif);
   letter-spacing: 0.093em;
   color: #eee2c5;
   text-wrap: pretty;
@@ -834,7 +834,7 @@
   display: flex;
   align-items: center;
   gap: 0.84em;
-  min-height: clamp(51px, 10.79dvh, 146px);
+  min-height: clamp(51px, 10.79cqh, 146px);
   overflow: hidden;
 }
 .ln-study {
@@ -970,7 +970,7 @@
   align-items: center;
   left: 50%;
   translate: -50% 0;
-  bottom: max(137px, 19dvh);
+  bottom: max(137px, 19cqh);
   padding: 9px 19px;
   font-size: 16px;
   letter-spacing: 0.14em;
@@ -1187,7 +1187,7 @@
   gap: 0.59em;
 }
 .dp-goal .ln-orb {
-  width: clamp(37px, 5.6dvh, 61px);
+  width: clamp(37px, 5.6cqh, 61px);
   flex-shrink: 0;
   color: var(--ln-tint);
 }
@@ -1423,14 +1423,14 @@
 #window[data-page="result"]:has(.dp-summary) {
   width: min(1140px, 95vw, 154dvh);
   padding: clamp(12px, 2dvh, 20px);
-  max-height: 94dvh;
+  max-height: 94cqh;
 }
 #window[data-page="result"]:has(.dp-summary) #content {
   padding: 0;
-  margin: clamp(6px, 1.34dvh, 16px) 0 0;
+  margin: clamp(6px, 1.34cqh, 16px) 0 0;
 }
 .dp-summary {
-  max-height: 77dvh;
+  max-height: 77cqh;
   display: flex;
   flex-direction: column;
   overflow: hidden;

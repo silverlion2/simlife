@@ -744,8 +744,8 @@ const FrostFittingsUI = (() => {
       buttons.find((b) => b.dataset.act === "tailorPage:" + u?.page);
     active?.focus({ preventScroll: true });
     if (list?.contains(active)) {
-      const inner = list.getBoundingClientRect(),
-        outer = active.getBoundingClientRect();
+      const inner = FrostViewport.box(list),
+        outer = FrostViewport.box(active);
       if (outer.top < inner.top) list.scrollTop -= inner.top - outer.top;
       else if (outer.bottom > inner.bottom) list.scrollTop += outer.bottom - inner.bottom;
     }

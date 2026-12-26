@@ -235,6 +235,7 @@ const files = [
     "sequence-ui",
     "school",
     "desktop",
+    "viewport",
     "loot",
     "glean",
     "locker",

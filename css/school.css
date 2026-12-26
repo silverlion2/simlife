@@ -764,7 +764,7 @@
 /* Keep all six marks in a single glance above the borrowed quiver. */
 #drillScore[data-archery] {
   width: 252px;
-  top: clamp(130px, 19vh, 208px);
+  top: clamp(130px, 19cqh, 208px);
   background: linear-gradient(100deg, #111a23f5, #101722e8 75%, #10151bb8);
   border-image: linear-gradient(#b58a4b, #ffe5ab, #c89b4d) 1;
 }

@@ -453,8 +453,9 @@ Art.drafting = (() => {
     bind(canvas, "pointermove", (e) => {
       if (drag?.id !== e.pointerId) return;
       const { from, pan } = drag;
-      const dx = (e.clientX - drag.x) / canvas.clientWidth,
-        dy = (e.clientY - drag.y) / canvas.clientHeight;
+      const box = canvas.getBoundingClientRect();
+      const dx = (e.clientX - drag.x) / box.width,
+        dy = (e.clientY - drag.y) / box.height;
       const span = 2 / Math.max(0.1, from.zoom - 1);
       if (pan && l.zoom > 1) l.u = clamp(from.u - dx * span, -1, 1);
       else l.yaw = from.yaw + (tau * dx) / from.zoom;

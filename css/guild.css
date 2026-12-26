@@ -10,7 +10,7 @@
 #window[data-page="civic"] {
   width: min(1016px, 96vw);
   padding: 15px 22px 18px;
-  max-height: 96dvh;
+  max-height: 96cqh;
 }
 #window[data-page="civic"] #wallet {
   padding: 6px 0 9px;
@@ -587,7 +587,7 @@
 @media (min-width: 1000px) {
   #window.wide[data-page="lot"] {
     width: min(990px, 95vw);
-    max-height: 96dvh;
+    max-height: 96cqh;
     padding: 14px 22px 18px;
   }
   #window.wide[data-page="lot"] #wallet {
@@ -695,7 +695,7 @@
   background: radial-gradient(ellipse at center, #92622b38, transparent 70%);
 }
 .ward-person .framed {
-  width: min(96%, 28vh);
+  width: min(96%, 28cqh);
   margin: 4px auto 16px;
   box-shadow:
     inset 0 0 20px #0d0e10a6,

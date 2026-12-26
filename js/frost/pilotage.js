@@ -16,7 +16,7 @@ const FrostPilotage=(()=>{
     const one=q=>box.querySelector(q);
     let r=null,v=null,dial=null,mode="",prior="",sound=null,paid=null;
     let drag=null,point=null,pressed=null,spent=false,ended=false,ready=false;
-    let saving=false,width=0,height=0,quality=0,dirty=true,pending=0;
+    let saving=false,width=0,height=0,quality=0,dirty=true,pending=0,displayScale=1;
     const fire=()=>held.has("KeyJ")||pressed==="fire"||!!point;
     const axis=(a,b)=>Number(held.has(a)||held.has(b));
     function input(){
@@ -152,7 +152,7 @@ const FrostPilotage=(()=>{
       if(!next)return;
       reset();r=next;
       quality=view.gl.getPixelRatio();
-      width=view.w;height=view.h;
+      width=view.w;height=view.h;displayScale=view.uiScale;
       v=Art.azimuth.create(view,r);
       box.dataset.scene="sea";
       dial=P.create(box,r,view,v,hot);
@@ -240,8 +240,8 @@ const FrostPilotage=(()=>{
     }
 
     function resolution(fine){
-      if(width!==view.w||height!==view.h){
-        width=view.w;height=view.h;
+      if(width!==view.w||height!==view.h||displayScale!==view.uiScale){
+        width=view.w;height=view.h;displayScale=view.uiScale;
         if(!width||!height)return;
         quality=view.gl.getPixelRatio();
       }
@@ -254,7 +254,7 @@ const FrostPilotage=(()=>{
     }
     function draw(dt){
       if(!r||ended)return;
-      const resized=view.w!==width||view.h!==height;
+      const resized=view.w!==width||view.h!==height||displayScale!==view.uiScale;
       if(resized)dirty=true;
       if(mode&&!dirty)return;
       const i=input();
@@ -292,6 +292,7 @@ const FrostPilotage=(()=>{
         return;
       }
       const fromRose=!!e.target.closest(".pn-rose canvas");
+      if(!fromRose) e=FrostViewport.pointer(view,e);
       if(mode==="photo"||(!mode&&e.button===1)){
         if(mode==="photo"&&e.target.closest(".pn-lens"))return;
         e.preventDefault();box.setPointerCapture(e.pointerId);
@@ -313,6 +314,7 @@ const FrostPilotage=(()=>{
       }
     }
     function move(e){
+      if(point||drag)e=FrostViewport.pointer(view,e);
       if(point){point.x=e.clientX;point.y=e.clientY;}
       if(drag&&drag.id===e.pointerId){
         v.drag(e.clientX-drag.x,e.clientY-drag.y);

@@ -168,10 +168,19 @@ const FrostView = (() => {
       return aspect >= 11.2 / Art.vespers.townHeight && aspect <= 2.4 + 1e-6;
     }
     resize() {
-      this.w = innerWidth;
-      this.h = innerHeight;
-      const ratio = Math.min(2, Math.max(1.25, devicePixelRatio), Math.sqrt(4147200 / (this.w * this.h)));
+      const frame = FrostViewport.apply();
+      this.uiScale = frame.scale;
+      this.w = frame.w;
+      this.h = frame.h;
       const pixels = this.w * this.h;
+      // Text can use native display density without forcing the whole scene
+      // through an expensive 4K pass. Fine quality opts into that on hardware.
+      const densityScale = Math.max(1.25, devicePixelRatio * frame.scale);
+      const ratio = Math.min(
+        2,
+        densityScale,
+        Math.sqrt((!this.software && frame.scale > 1 ? 8294400 : 4147200) / pixels),
+      );
       const target =
         this.quality === "fast"
           ? 0.75
@@ -184,7 +193,9 @@ const FrostView = (() => {
         this.quality === "fast"
           ? 1048576
           : this.quality === "fine"
-            ? 5760000
+            ? !this.software && frame.scale > 1
+              ? 8294400
+              : 5760000
             : this.software
               ? 2200000
               : 4147200;
@@ -1712,8 +1723,9 @@ const FrostView = (() => {
       };
       canvas.onpointermove = (e) => {
         if (dragging?.id !== e.pointerId) return;
-        offset = dragging.origin + (height * (e.clientY - dragging.y)) / (zoom * canvas.clientHeight);
-        subject.rotation.y = dragging.base + (tau * (e.clientX - dragging.x)) / (zoom * canvas.clientWidth);
+        const box = canvas.getBoundingClientRect();
+        offset = dragging.origin + (height * (e.clientY - dragging.y)) / (zoom * box.height);
+        subject.rotation.y = dragging.base + (tau * (e.clientX - dragging.x)) / (zoom * box.width);
         if (!scheduled)
           scheduled = requestAnimationFrame(() => {
             scheduled = 0;
@@ -2114,7 +2126,7 @@ const FrostView = (() => {
       const bounds = [];
       for (const panel of panels) {
         const r = panel.getBoundingClientRect();
-        if (r.width && r.height) bounds.push(r);
+        if (r.width && r.height) bounds.push(FrostViewport.rect(this,r));
       }
       return bounds;
     }
@@ -2877,7 +2889,10 @@ const FrostView = (() => {
               : profile === "fast"
                 ? 0.75
                 : 1.12;
-        const dpi = profile === "fast" ? baseDpi : Math.max(baseDpi, Math.min(devicePixelRatio, 2));
+        const dpi =
+          profile === "fast"
+            ? baseDpi
+            : Math.max(baseDpi, Math.min(devicePixelRatio * (this.uiScale || 1), 2));
         const limit = sector||this.game.vigil ? (profile==="fast"?4800000:8900000) : this.game.delve
           ? profile === "fast"
             ? 9000000
