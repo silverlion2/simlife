@@ -16,6 +16,15 @@ const FrostMelee = (() => {
   const windups = [0.087, 0.112, 0.146];
   const follow = [0.228, 0.269, 0.294];
   const lengths = [1.633, 1.667, 1.581];
+  // Measured at the first floor contact of each fitted profile. Keep
+  // the paving sample on the same side of the waterline even without
+  // the live renderer (e.g. a skipped frame on the final downswing).
+  const groundEdge = {
+    0: [[0.422, 2.519], [0.454, 2.596]],
+    1: [[0.288, 2.124], [0.306, 2.178]],
+    2: [[0.311, 2.058], [0.335, 2.165]],
+    [T.pole]: [[-0.033, 3.839], [-0.035, 3.862]],
+  };
   function timeline(id, combo, cooldown = 1, wide = false, beat = 1) {
     if (T.uses(id)) return T.timeline(id, combo, cooldown, wide, beat);
     // Haste shortens the preparation and recovery together. The active
@@ -217,9 +226,7 @@ const FrostMelee = (() => {
     const at = c.wind + c.half;
     if (from >= at || c.age < at) return;
     const pole = c.id === T.pole;
-    // Grip to outer edge of each rigid profile, at the end of the arc.
-    const dx = pole ? -0.013 : [0.443, 0.278, 0.164][c.id],
-      dz = pole ? 3.411 : [2.53, 2.069, 2.172][c.id];
+    const [dx, dz] = groundEdge[c.id][g.h.walk ? 1 : 0];
     const sn = Math.sin(c.angle),
       cs = Math.cos(c.angle);
     const x = g.h.x + dx * cs + dz * sn,

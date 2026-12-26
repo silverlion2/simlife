@@ -4219,7 +4219,8 @@ async function render() {
         game.enemies = [];
         const h = game.h;
         h.cd[0] = 0.59;
-        Object.assign(h, { x: 0, z: 0, angle: 0, combo: 2, walk: 0 });
+        const angle = speed * 0.867;
+        Object.assign(h, { x: 0, z: 0, angle, combo: 2, walk: 0 });
         const c = FrostMelee.start(game, id, 119);
         const at = c.wind + c.half;
         for (let n = -32; n < 20; n++) {
@@ -4230,13 +4231,13 @@ async function render() {
           Object.assign(h, { x, z, walk: speed ? t * 13 : 0 });
           FrostPhysics.decay(h, dt);
           FrostMelee.step(game, Math.max(0, at + n * dt - c.age + (n === 0 ? 0.0000001 : 0)));
-          m.userData.pose({ ...unit, x, z, walk: h.walk, combo: 2, cut: c, grip: h.grip }, t);
+          m.userData.pose({ ...unit, x, z, angle, walk: h.walk, combo: 2, cut: c, grip: h.grip }, t);
           const tip = Art.motion.edge(m);
           ensure(!tip || tip.y >= 0.012, "running cut through floor " + [id, speed, n, tip?.y]);
           if (n !== 0) continue;
           ensure(
-            tip && tip.y < 0.049 && strike && Math.hypot(tip.x - strike.x, tip.z - strike.z) < 0.28,
-            "landing drift " + [id, speed, tip?.y, strike?.z],
+            tip && tip.y < 0.049 && strike && Math.hypot(tip.x - strike.x, tip.z - strike.z) < 0.08,
+            "landing drift " + [id, speed, tip?.x, tip?.y, tip?.z, strike?.x, strike?.z],
           );
           if (speed !== 0) continue;
           const v = {
