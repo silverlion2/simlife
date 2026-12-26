@@ -167,6 +167,29 @@ Art.muster=(()=>{
     if(still.pose===1)body.atEase=.53;
     return body;
   }
+  // Rotate each point of the actual coiffure and helmet through a full
+  // orbit. Measure in actor space once, so a plume crossing the skyline
+  // cannot cause the camera to pulse while the player turns the knight.
+  function headroom(actor) {
+    const { pierHead, hitSurface } = actor.userData;
+    const positions = hitSurface.geom.attributes.position.array;
+    let top = 0, side = 0;
+    for (const part of hitSurface.parts) {
+      if (part.joint !== pierHead) continue;
+      const end = part.offset + part.p.length;
+      for (let i = part.offset; i < end; i += 3) {
+        const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+        const r = sqrt(x * x + z * z) + .018;
+        // The highest apparent tip is facing the lens. The greatest
+        // apparent width is a tangent to the orbit, a little before 90°.
+        const depth = r / lens.radius;
+        side = max(side, r / sqrt(max(.01, 1 - depth * depth)));
+        top = max(top, (y - lens.height + .023) / max(.1, 1 - depth));
+      }
+    }
+    return {top, side};
+  }
+
   function create(view,host,voice){
     let g=view.game;
     const low=view.software||view.quality==="fast";
@@ -191,7 +214,8 @@ Art.muster=(()=>{
     sun.shadow.bias=-.00047;sun.shadow.normalBias=.013;
     const dust=motes(false,low),sparks=motes(true,low),coal=Art.braziers(1,[stove],low,.437,true);
     const pier=stage();
-    scene.add(pier,sun,rim,lamp,fire,new T.HemisphereLight(0xa6ceff,0xa1755b,1.594),coal,dust.dots,sparks.dots);
+    const sky = new T.HemisphereLight(0xa6ceff,0xa1755b,1.594);
+    scene.add(pier,sun,rim,lamp,fire,sky,coal,dust.dots,sparks.dots);
     const salute=Art.salute.create(host,scene,view,voice);
     const actorBase=new T.Group();
     actorBase.position.y=.004;
@@ -200,6 +224,7 @@ Art.muster=(()=>{
     surface.setAttribute("aria-hidden","true");
     host.prepend(surface);
     let actor=null,remove=null,source=null,form=0,signature="";
+    let brim = { top: 0, side: 0 };
     let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.483,still=null;
     let fit=0,w=0,h=0,density=0,edge=.397,dirty=true,ready=true,relax=false;
     const idle=()=>({x:0,z:0,angle:0,walk:0,swing:0,flash:0,combo:0,stun:0,dash:0,cast:0});
@@ -209,10 +234,11 @@ Art.muster=(()=>{
       source=p;
       const shape=FrostArsenal.profile(p.gear[0]).skin;
       if(form!==shape){fit=0;if(!head)yaw=angle(shape);form=shape;}
-      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[8],p.page,p.mantle]);
+      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[4],p.worn[8],p.page,p.mantle]);
       if(next!==signature){
         const model=dress(g,p);
         model.userData.pose(idle(),t);
+        brim = headroom(model);
         if(remove)remove();
         if(actor)Art.release(actor);
         actor=model;
@@ -377,18 +403,31 @@ Art.muster=(()=>{
       if(focus)need=mix(need,minimum,smooth(focus));
       fit=fit&&!reduced?max(need,fit-min(.677,elapsed*3.46)):need;
       relax=fit>need+.018;
-      const height=mix(fit,1.196,focus);
+      const margin = max(.18, min(home - edge - .009, .969 - home));
+      const portrait = max(1.196, brim.top / .431, brim.side / (margin * aspect));
+      const crop = min(.069, .404 - brim.top / portrait);
+      const height=mix(fit,portrait,focus);
       const radius=mix(far,lens.radius,focus);
       const y=mix(rise*fit,lens.height,focus);
       camera.position.set(0,y,radius);
       camera.lookAt(0,y,0);
-      camera.setViewOffset(w,h,(.5-centre)*w,0,w,h);
+      // Shift the film gate without redirecting the eyes toward a different lens.
+      camera.setViewOffset(w,h,(.5-centre)*w,crop*h*smooth(focus),w,h);
       camera.fov=360/pi*Math.atan(.5*height/radius);
       camera.updateProjectionMatrix();
-      illuminate(t);
+      illuminate(t, smooth(focus));
       gl.render(scene,camera);
     }
-    function illuminate(clock){
+    function illuminate(clock, near = 0) {
+      // Narrow the fill as the lens passes the shield. A raking key
+      // separates the bridge and cheek, with moonlight on the far temple.
+      // Apply the same transition when portrait view is dismissed.
+      sun.position.set(mix(-4.2, -6.837, near), mix(6.542, 4.693, near), mix(4.88, 2.93, near));
+      sun.intensity = mix(2.16, 2.562, near);
+      rim.position.set(mix(-3.42, 4.54, near), mix(2.51, 2.893, near), mix(-5.49, -4.929, near));
+      rim.intensity = mix(3.214, 2.777, near);
+      sky.intensity = mix(1.594, .967, near);
+      lamp.intensity = mix(6.391, 4.429, near);
       coal.userData.time.value=clock;
       fire.intensity=11.84+1.14*sin(8.19*clock)+1.31*cos(19.13*clock)+.62*sin(29*clock);
       dust.tick(clock);sparks.tick(clock);

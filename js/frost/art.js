@@ -713,6 +713,69 @@ const Art = (() => {
       vec3 g=(sx*dFdx(height)+sy*dFdy(height))*sign(det)/max(1.e-10,abs(det));
       return normalize(n-g*inversesqrt(1.+dot(g,g)*20.));
     }
+    // The film is attached to the opaque, animated globe or lip itself.
+    // Use the key, rim and hearth reflected in the current view. Nothing is
+    // drawn over a closed eyelid, and no screen-facing sprite is involved.
+    vec3 moisture(vec3 ray,float gloss){
+      vec3 light=roomKey*roomHighlight(ray,roomSun,gloss);
+      light+=roomEdge*roomHighlight(ray,roomRim,gloss)*.87;
+      for(int i=0;i<2;i++){
+        vec4 lamp=roomGlow[i];
+        if(lamp.w<=0.)break;
+        vec3 d=roomBulb[i].xyz-vRoomPoint;
+        float d2=max(.036,dot(d,d));
+        float reach=1.-smoothstep(.126,1.,d2*roomBulb[i].w*roomBulb[i].w);
+        float beam=roomHighlight(ray,d*inversesqrt(d2),gloss*1.386);
+        light+=lamp.rgb*beam*reach*min(1.424,lamp.w/(1.672+d2));
+      }
+      return light;
+    }
+    vec3 portraitLight(vec3 lit,vec3 base,vec3 n,float tag,vec3 rest,float density,float pores){
+      float detail=1.-smoothstep(.0031,.0136,density);
+      if(abs(tag)*detail<.001)return lit;
+      vec3 facing=normalize((vec4(n,0.)*viewMatrix).xyz);
+      vec3 ray=roomRay(n);
+      float grazing=1.-clamp(abs(dot(ray,facing)),0.,1.);
+      float sheen=grazing*grazing;
+      float sky=smoothstep(.012,.391,ray.y);
+      if(tag>.72){
+        // Parallel axes on the two corneal caps give a single consistent
+        // reflection even as the eyelids close and the pupil turns away.
+        vec3 window=moisture(ray,64.);
+        vec3 glaze=roomSky*sky*(.063+.108*sheen);
+        glaze+=window*(1.047+.561*sheen);
+        return mix(lit,lit*.982+glaze,detail);
+      }
+      if(tag>.23){
+        vec3 gloss=moisture(ray,18.);
+        return mix(lit,lit*(.961+.068*sky)+gloss*.108+roomSky*sheen*.019,detail);
+      }
+      // Skin reflects a wide soft lobe. The bridge, brow and cheeks carry
+      // a narrower broken sheen. Damp skin is still much rougher than steel.
+      float ax=abs(rest.x);
+      float brow=smoothstep(.013,.071,rest.y)*(1.-smoothstep(.066,.132,rest.y));
+      float bridge=(1.-smoothstep(.015,.046,ax))*(1.-smoothstep(.041,.086,abs(rest.y+.019)));
+      float cheek=(1.-smoothstep(.014,.057,abs(ax-.081)))*(1.-smoothstep(.016,.051,abs(rest.y+.032)));
+      float oil=clamp(.083+.731*bridge+.354*brow+.39*cheek+.147*roomRain.x,0.,1.);
+      float incidence=dot(roomSun,facing);
+      float shadow=1.-smoothstep(.02,.573,incidence);
+      float band=shadow*smoothstep(-.461,.051,incidence);
+      float edge=max(0.,dot(roomRim,facing));
+      vec3 soft=roomKey*roomHighlight(ray,roomSun,3.21);
+      soft+=roomEdge*.687*roomHighlight(ray,roomRim,3.52);
+      vec3 specular=soft*(.029+.029*oil+.048*sheen);
+      specular+=moisture(ray,10.286)*(.062*oil+.027*sheen);
+      specular+=roomSky*sheen*(.064+.126*sky);
+      // Warm light wraps a little further around the terminator while
+      // the shadow under the cheek picks up cool diffuse skylight.
+      vec3 diffuse=lit*mix(vec3(.877,.891,.917),vec3(1.029,1.016,1.),smoothstep(-.1,.873,incidence));
+      diffuse+=roomKey*base*vec3(.164,.048,.013)*band;
+      diffuse+=base*roomSky*vec3(.027,.061,.113)*shadow;
+      diffuse+=base*roomEdge*vec3(.18,.039,.015)*edge*sheen;
+      float seed=clamp(.972+pores*2.17,.583,1.385);
+      return mix(lit,diffuse+specular*seed*.652,detail*clamp(-tag,0.,1.));
+    }
+
     float growth(float kind,vec2 coord){
       vec4 detail=texture2D(fibres,coord);
       float h=kind< -4.5?detail.a:kind< -3.5?detail.b:kind< -2.5?detail.g:detail.r;
@@ -768,8 +831,8 @@ const Art = (() => {
         else if(vFinish<.5)diffuseColor.rgb*=cotton;
         else if(vFinish<1.5)diffuseColor.rgb*=1.+metalDepth*(.17+.21*grainMask);
         // Reuse a varying only on bare skin. Equipment stamps stay intact.
-        // Faces of villagers, other actors, eyeballs and hair retain their
-        // own materials. Sample the existing mip-filtered cellular texture
+        // Pores never transfer onto a lip, cornea, hair or townsperson.
+        // Sample the existing mip-filtered cellular texture
         // in rest space so a rotating face never swims under the light.
         float complexion=0.;
         float pores=0.;
@@ -841,6 +904,7 @@ const Art = (() => {
         outgoingLight+=diffuseColor.rgb*vec3(.087,.051,.034)*(.67+softRim);
         // A thin reddish edge and cool, matte sky fill under the brow.
         outgoingLight+=diffuseColor.rgb*complexion*(vec3(.097,.017,.006)*softRim+vec3(.002,.007,.016));
+        outgoingLight=portraitLight(outgoingLight,diffuseColor.rgb,normal,vPolish,castAt,density,pores);
       }
       else if(vFinish>1.5) {
         outgoingLight=jewel(diffuseColor.rgb,normal);
@@ -999,6 +1063,7 @@ const Art = (() => {
       varying float vPolish;
       attribute vec3 rest;
       varying vec3 nView;
+      attribute float grainWeight;
       varying vec3 grainAt;
       varying vec3 base;
       varying float layer;
@@ -1007,7 +1072,7 @@ const Art = (() => {
         roomDiffuse();
         base=color*(.73+.27*smoothstep(.0,1.,position.y));
         layer=finish;
-        vPolish=polish;
+        vPolish=finish == -1.0 ? -grainWeight : polish;
         grainAt=rest;
         nView=normalMatrix*normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -1033,6 +1098,7 @@ const Art = (() => {
         if(layer>-.5 && layer<1.5)n=etchedNormal(n,localUV,grain,coat,step(.5,layer),marks);
         vec3 result=base*vSoft;
         if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
+        else if(layer<-.5)result=portraitLight(result,base,n,vPolish,grainAt,length(fwidth(grainAt)),0.);
         else if(layer>1.5)result=jewel(base,n);
         else if(layer>.5){
           vec3 r=roomRay(n);
@@ -1068,6 +1134,7 @@ const Art = (() => {
     `,
     }),
   );
+  tempered.defaultAttributeValues.grainWeight = [0];
   tempered.onBeforeRender = lightRoom.sample;
   function articulate(actor, studio, skin = null, anchors = null) {
     const reduced = !studio && Art.contours?.measuring();
@@ -1126,10 +1193,10 @@ const Art = (() => {
         for (let i = 0; i < color.count; i++) {
           if (color.getX(i) > 1.48 * color.getZ(i) + 0.012) finish.array[base + i] = 0.911;
         }
-      // One unorm byte, allocated only on a bare-faced hero. Keep
+      // One signed byte, allocated only on a bare-faced hero. Keep
       // physical garment IDs and the existing draw batches untouched.
       if (treatment === -1 && part.joint.userData.skinGrain) {
-        const grainWeight = new T.Uint8BufferAttribute(vertices, 1, true);
+        const grainWeight = new T.Int8BufferAttribute(vertices, 1, true);
         grainWeight.array.set(part.joint.userData.skinGrain, base);
         geom.setAttribute("grainWeight", grainWeight);
       }

@@ -442,8 +442,8 @@ Art.likeness = (() => {
       ];
     });
     const shell = f.parts.get(complexion(0).material);
-    const mask = new Uint8Array(chin/3 + weights.length);
-    for(let i=0;i<weights.length;i++)mask[chin/3+i] = Math.round(255*weights[i]);
+    const mask = new Int8Array(chin/3 + weights.length);
+    for(let i=0;i<weights.length;i++)mask[chin/3+i] = Math.round(127*weights[i]);
     f.group.userData.skinGrain = mask;
     soften(shell, n, rows, studio);
     throat(f, m);
@@ -1203,6 +1203,19 @@ Art.likeness = (() => {
 
   // Positive pressure draws the lips in. The opposite endpoint opens
   // the central seam on a breath and widens the nostrils a little.
+  // One byte travels with the immutable rest surface. Positive values
+  // are the pore mask, negative values mark the optical film on the
+  // cornea and vermilion. Morphs change position and normal only.
+  function film(f, start, strength) {
+    const old = f.group.userData.skinGrain;
+    if (!old) return; // An expression target only contains the moved part.
+    const end = f.parts.get(complexion(0).material).p.length / 3;
+    const mask = new Int8Array(end);
+    mask.set(old);
+    mask.fill(strength, start / 3);
+    f.group.userData.skinGrain = mask;
+  }
+
   function features(f, m, pressure = 0) {
     const { v, skin, age, wing, tip, mouth, studio, skinAt, Y } = m;
     const tight = max(0, pressure);
@@ -1284,6 +1297,7 @@ Art.likeness = (() => {
         + 0.195 * bell(abs(x) - 17.2, 7.63) + 0.133 * bell(x + 33.497, 8.002);
       return [x,y,gap,arch*lip];
     };
+    const lips = f.parts.get(complexion(0).material).p.length;
     const n = studio ? 42 : 18;
     const rows = studio ? 10 : 5;
     for (const d of sides) {
@@ -1319,6 +1333,7 @@ Art.likeness = (() => {
       softenEdge(f, m, n, rows, (u, t) =>
         1 - band(min(u, 1 - u), 0.03, 0.247) * band(t, 0.927, upper ? 0.411 : 0.462));
     }
+    if (!pressure) film(f, lips, -64);
     sheet(f,throat,n,2,(u,t)=>{
       const [x,y,gap,fat]=line(u);
       const h = y + gap*(t*2-1)*1.137;
@@ -2502,6 +2517,7 @@ Art.likeness = (() => {
     if (look.scar >= 6) spots(f, m, cheeks);
     if (look.paint) warpaint(f, m, cheeks);
     const apertures = sides.map((d) => [d, globe(m, d)]);
+    const corneas = offset(skin);
     shape(
       f,
       tracks,
@@ -2511,6 +2527,7 @@ Art.likeness = (() => {
       },
       [1, -1, 2, -2],
     );
+    film(f, corneas, -127);
     shape(f, tracks, "lids", (out, pressed) => {
       for (const [d, eye] of apertures) glance(out, m, d, eye, pressed);
     });

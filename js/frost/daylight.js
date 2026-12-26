@@ -143,6 +143,7 @@ const FrostDaylight = (() => {
               uniforms: { ...source.uniforms, bodyShade: shadow },
             });
       mat.defines = { ...mat.defines, BODY_SHADE: 1 };
+      mat.defaultAttributeValues = source.defaultAttributeValues;
       if (source === full) {
         mat.onBeforeCompile = (shader) => {
           full.onBeforeCompile(shader);

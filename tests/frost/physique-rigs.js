@@ -156,9 +156,21 @@ async function dimensions() {
     );
     ensure(bone && head.userData.throat, "missing skull");
     const weight = skin.geom.attributes.grainWeight;
-    ensure(weight?.normalized && weight.array.some((n) => n > 239), "no skin grain");
+    ensure(weight?.normalized && weight.array.some((n) => n > 119), "no skin grain");
+    const film = [0, 0];
+    for (let j = 0; j < weight.count; j++) {
+      const tag = weight.array[j];
+      if (tag >= 0) continue;
+      ensure(tag === -64 || tag === -127, "unknown thin film");
+      film[Number(tag === -64)]++;
+      ensure(3 * j >= bone.offset + head.userData.throat.offset && 3 * j < bone.offset + bone.p.length,
+        "film outside moving face");
+      ensure(skin.geom.attributes.polish.getX(j) === 0 && skin.geom.attributes.finish.getX(j) === -1,
+        "eye or lip overwrote garment attributes");
+    }
+    ensure(film[0] === 2 * 33 * 11 && film[1] === 2 * 19 * 6, "missing eyes or lips " + film);
     for (let j = 0; j < weight.count; j += 7) {
-      if (!weight.array[j]) continue;
+      if (weight.array[j] <= 0) continue;
       ensure(
         3 * j >= bone.offset && 3 * j < bone.offset + head.userData.throat.offset,
         "skin coating outside face",

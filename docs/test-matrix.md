@@ -713,3 +713,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node tests/frost/waylight-rigs.js --source --gpu --zone 0` 固定跟随镜头，逐像素区分雨丝和水面扰动，检查真实 WebGL 材质编译。
 - `node tests/frost/rigs.js` 用两名同装角色切换干湿、定格和试装，检查高光、绘制次数、接触点和水花方向。
 - `node tests/frost/quay-rigs.js --source` 核对沉城外水、货摊雾层、遮挡、破碎与相机复原。
+
+### 脸部近景
+
+`npm run test:frost:portrait` 检查所有形象的眼睑、表情通道和颈肩接缝，轮换七种兵器并按三个桌面比例核对头盔投影。近景逐像素对照六个预设，检查光泽只覆盖眼睛和嘴唇、眨眼时被眼皮盖住、姿态停止时反射稳定。试装不得改写存档。

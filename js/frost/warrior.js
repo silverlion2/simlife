@@ -2070,6 +2070,7 @@ Art.warrior = (() => {
       ? Art.attire.dress(kit, upper, arms, legs, studio)
       : variant.night ? Art.nightmask.dress(p,head,upper,arms) : Art.bestiary.dress(p, head, upper, arms, legs);
     if (hero) Art.physique.fit(upper,arms,legs,head,actor.userData.appearance);
+    if (variant.pier) actor.userData.pierHead = head;
     const cape = mantle(
       kit?.[8].cloth ?? cloth,
       kit?.[8].border ?? border,
