@@ -76,6 +76,7 @@ const FrostPromenade = (() => {
       p = FrostQuayWalk.arrival(w, at);
     if (!p) return false;
     aim(view, p.x, 1.816, p.z, p.yaw, p.pitch);
+    if (p.fov) w.fov = p.fov;
     w.frontage = at ?? FrostBorough.gate;
     return true;
   }
@@ -765,6 +766,7 @@ const FrostPromenade = (() => {
       if (view.harborlife) moving.push(view.harborlife.live);
       if (view.seasonal) moving.push(view.seasonal.live);
       if (w.quay) moving.push(w.quay.life, ...w.quay.docks.userData.mills.values());
+      if (w.quay?.gateMotion) moving.push(w.quay.gateMotion);
       const frameKey = [
         w.x,
         w.z,
@@ -776,6 +778,8 @@ const FrostPromenade = (() => {
         view.h,
         Art.picket?.scenery(view) ?? w.plan,
         w.quay?.docks.userData.version,
+        // Repaint only on a change between a moving and a still gate.
+        Number(!!w.quay?.gateMotion),
       ].join("|");
       (w.cache ??= Art.survey.scenery()).draw({ view, camera: cam, moving, frameKey });
     } else Art.lighting.render(view, view.scene, cam);

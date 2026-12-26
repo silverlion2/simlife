@@ -8,6 +8,28 @@ Art.survey = (() => {
   const maxH = 136,
     minH = 5.71,
     focusY = 0.99;
+  // Highest point above the foundation at each visible grade, including
+  // the mill sweep, mast, rooftop instruments and pennants. Residential
+  // grades follow population, independently of the upgrade key.
+  const heights = [
+    [2.34, 2.71], // 街道
+    [3.24, 4.65, 5.72, 7.94], // 民居
+    [3.31, 4.76, 5.04], // 井亭
+    [2.96, 3.07, 4.49], // 街市
+    [5.92, 6.32, 6.32], // 谷田
+    [3.62, 4.99, 4.99], // 面包窑
+    [4.06, 4.06, 4.73], // 渔栈
+    [7.85, 10.2, 11.07], // 望火楼
+    [5.46, 5.82, 6.18], // 公共浴场
+    [8.58, 9.03, 9.48], // 学馆
+    [2.89], // 花园
+    [3.46, 6.09, 6.09], // 裁缝铺
+    [4.57, 4.68, 4.68], // 釉陶窑
+    [9.64, 9.64, 9.64], // 远洋商馆
+    [8.19, 8.56, 9.85], // 歌剧院
+    [7.3, 7.3, 7.3], // 船坞
+  ];
+  const crown = (t) => heights[t.k][t.k === 1 ? B.grade(t.h) : t.l - 1];
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
   const origin = B.shore + (B.height * B.cell) / 2;
   const mouse = new T.Vector2(),
@@ -94,14 +116,18 @@ Art.survey = (() => {
     const panel = d.root.querySelector(".sq-panel");
     const bottom = d.root.querySelector(".sq-dock");
     const top = d.root.querySelector(".sq-top");
+    const rail = d.root.querySelector(".sq-rail");
     const gutter = d.clean ? 0 : (panel?.offsetWidth || 0) + 24;
     const foot = d.clean ? 0 : (bottom?.offsetHeight || 0) + 19;
     const head = d.clean ? 0 : (top?.offsetHeight || 0) + 15;
+    // Pan and zoom share a fixed centre. Reserve the right-hand tools
+    // on both sides of that axis, avoiding a shift on the first drag.
+    const side = d.clean ? 33 : (rail?.offsetWidth || 55) + (panel?.offsetLeft || 10) + 5;
     return {
       gutter,
       foot,
       head,
-      safeW: Math.max(281, v.w - gutter - 66),
+      safeW: Math.max(281, v.w - gutter - 2 * side),
       safeH: Math.max(232, v.h - head - foot - 47),
     };
   }
@@ -131,21 +157,51 @@ Art.survey = (() => {
       tilt = Math.sin(p.pitch);
     const halfHeight = (h * c + w * s) * tilt;
     const size = Math.max(((w * c + h * s + 1.4) * v.h) / safeW, ((halfHeight + 4.8) * v.h) / safeH);
-    Object.assign(p, { x, z, h: clamp(size, minH, maxH) });
+    // A shallow orbit can place a spire above the map even when every
+    // street fits. Use the far corner of the footprint as a conservative
+    // bound. Expand only the top of the frame, keeping the near road in
+    // view and the original camera unchanged when the skyline fits.
+    const alongX = Math.sin(p.a),
+      alongZ = Math.cos(p.a),
+      up = Math.cos(p.pitch);
+    const clearance = (size * safeH) / (2 * v.h);
+    let high = clearance;
+    for (const { t } of d.net?.sites || []) {
+      const q = P.center(t),
+        [a, b] = B.sizeOf(t.k, t.r);
+      const far = (q.x - x) * alongX + (q.z - z) * alongZ - B.cell * 0.5 * (a * s + b * c);
+      high = Math.max(high, (P.worldY + crown(t) - focusY) * up - far * tilt);
+    }
+    const room = high - clearance;
+    const lift = room / (2 * up);
+    Object.assign(p, { x, z, h: clamp(size + (room * v.h) / safeH, minH, maxH), lift, frame: null });
     d.follow = false;
     d.fitMode = range;
     position(d);
   }
   function position(d) {
     const { view: v, pose: p, camera: cam } = d;
-    const { gutter, foot, head } = measures(d);
+    const { gutter, foot, head, safeW, safeH } = measures(d);
+    if (p.frame) {
+      const t = d.net.cells[p.frame.at];
+      let diameter = 9.612;
+      if (p.frame.k && t?.k === p.frame.k && t.at === p.frame.at) {
+        // The diagonal of the built volume fits every orbit and pitch.
+        // Re-evaluate on a resize, an upgrade or a change of residents.
+        const height = crown(t),
+          [w, h] = B.sizeOf(t.k, t.r);
+        diameter = Math.max(6.92, Math.hypot(w * B.cell, h * B.cell, height) + 0.37);
+        p.lift = P.worldY + height * 0.5 - focusY;
+      } else if (p.frame.k) p.frame = null;
+      if (p.frame && !d.clean) p.h = (diameter * v.h) / Math.min(safeW, safeH);
+    }
     p.x = clamp(p.x, -33.3, 33.3);
     p.z = clamp(p.z, 28.312, 91.47);
     p.h = clamp(p.h, minH, maxH);
     p.pitch = clamp(p.pitch, 0.261, 1.486);
     const w = (p.h * v.w) / v.h,
       dx = (0.5 * (v.w + gutter)) / v.w,
-      dy = (0.5 * (v.h + head - foot)) / v.h;
+      dy = (0.5 * (v.h + head - foot)) / v.h + ((p.lift || 0) * Math.cos(p.pitch)) / p.h;
     Object.assign(cam, { left: -w * dx, right: w * (1 - dx), top: p.h * dy, bottom: -p.h * (1 - dy) });
     cam.updateProjectionMatrix();
     const arm = 92,
@@ -188,6 +244,7 @@ Art.survey = (() => {
   }
   function zoom(d, n, x, y) {
     d.fitMode = "";
+    d.pose.frame = null;
     const p = d.pose,
       origin = Number.isFinite(x) ? ground(d, x, y) : null;
     p.h = clamp(p.h * Math.exp(n * 0.182), minH, maxH);
@@ -207,6 +264,15 @@ Art.survey = (() => {
       s = Math.sin(p.a);
     p.x += dx * c + (dy * s) / Math.sin(p.pitch);
     p.z += (dy * c) / Math.sin(p.pitch) - dx * s;
+    p.frame = null;
+    if (p.lift) {
+      // Return the orbit centre to the street plane, keeping the same
+      // point under the cursor. Delay this at the outer edge of the map.
+      const offset = p.lift / Math.tan(p.pitch);
+      const x = p.x - offset * s,
+        z = p.z - offset * c;
+      if (Math.abs(x) < 33.3 && z > 28.312 && z < 91.47) Object.assign(p, { x, z, lift: 0 });
+    }
     d.follow = false;
     d.fitMode = "";
     position(d);
@@ -224,12 +290,13 @@ Art.survey = (() => {
     d.fitMode = "";
     d.pose.x = p.x;
     d.pose.z = p.z;
+    // Keep the centre of the selected volume on the orbit axis. The
+    // bridge approach retains its longer view into the old harbour.
+    d.pose.lift = 0;
+    d.pose.frame = detail ? { at: t?.at ?? at, k: t?.k ?? 0 } : null;
     if (detail) {
-      const range = t ? Math.max(B.types[t.k].w * 3.947, B.types[t.k].d * 4.629) : 5;
-      d.pose.h =
-        ((t?.k === 7 || t?.k === 9 ? 13.041 : Math.max(9.612, range + 1.984)) * d.view.h) / measures(d).safeH;
       d.pose.pitch = 0.613;
-      d.pose.z -= 1.234;
+      if (!t?.k) d.pose.z -= 1.234;
     } else d.pose.h = Math.min(36, d.pose.h);
     position(d);
   }
@@ -242,26 +309,25 @@ Art.survey = (() => {
     const c = Math.cos(p.a),
       s = Math.sin(p.a);
     const halfSpan = t ? B.cell * 0.436 * (1 + (B.sizeOf(t.k, t.r)[0] - 1) * 0.61) : 0.813;
+    if (t?.k) {
+      // The entrance towers also interrupt a low inspection of the
+      // first street. The address of the bridgehead is reserved for
+      // this cut, since it can hold only a road, never a house.
+      const dz = B.shore - 0.65 - focus.z;
+      const x = -focus.x * c - dz * s,
+        z = dz * c - focus.x * s;
+      const edge = z - 2.82 * Math.abs(s) - 0.75 * Math.abs(c);
+      if (
+        z > 1.23 &&
+        Math.abs(x) < halfSpan + 2.87 * Math.abs(c) + 0.98 * Math.abs(s) &&
+        edge * Math.tan(p.pitch) < 5.03
+      )
+        hide.add(B.gate);
+    }
     for (const l of d.net.sites) {
       if (l.t === t) continue;
-      const roof = [
-        0,
-        3.013 + B.grade(l.t.h) * 1.131,
-        3.58,
-        3.127,
-        5.134,
-        3.941,
-        3.461,
-        7.061 + l.t.l * 0.843,
-        5.643,
-        7.372,
-        2.162,
-        4.145,
-        4.34,
-        7.712,
-        8.469,
-        4.826,
-      ][l.t.k];
+      // Narrow pole tops need framing but do not conceal a neighbour.
+      const roof = crown(l.t) * 0.91;
       const a = P.center(l.t),
         dx = a.x - focus.x,
         dz = a.z - focus.z;
@@ -312,20 +378,23 @@ Art.survey = (() => {
       if (d.ghost) d.ghost.visible = false;
       return;
     }
-    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season].join("/");
+    // A new lot can change the house infill, field or garden. Rotating
+    // the same model only changes its transform. Shipyards follow work
+    // on the hull even if the cursor has stayed on the same cell.
+    const seed = [1, 4, 10].includes(subject.k) ? subject.at : subject.k === 15 ? d.b.keels : 0;
+    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season, seed].join("/");
     if (d.ghostKey !== key) {
       if (d.ghost) Art.release(d.ghost);
-      const obj = P.fitting(subject, d.season, d.b.keels);
+      const obj = P.fitting(subject, d.season, d.b.keels, true);
       obj.traverse((m) => {
         if (!m.isMesh) return;
-        const mat = m.material.clone();
+        const mat = m.material;
         mat.color.set(state.error ? 0xff5445 : 0x95fff2);
         mat.transparent = true;
         mat.opacity = 0.59;
         mat.depthWrite = false;
         mat.userData.sharedMap = true;
         m.castShadow = false;
-        m.material = mat;
         m.renderOrder = 9;
       });
       d.ghost = obj;
@@ -685,6 +754,7 @@ Art.survey = (() => {
     marks,
     paint,
     scenery,
+    crown,
     tones,
   };
 })();

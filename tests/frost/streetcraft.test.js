@@ -55,8 +55,11 @@ for (const name of [
     "streetcraft",
     "citizens",
     "seasonal",
+    "land",
     "parcels",
+    "survey",
     "procession",
+    "quaywalk",
     "promenade",
     "fjord",
     "tributes",
@@ -1018,4 +1021,621 @@ test("street drivers keep their badge, blink and independent dyes below inspecti
     }
   }
   assert.equal(looks.size, 4);
+});
+
+test("southern masonry keeps the two approaches walkable and the grouped lots pickable after a redesign", () => {
+  const B = ctx.FrostBorough,
+    S = A.parcels,
+    walk = vm.runInContext("FrostPromenade", ctx);
+  const town = B.initial();
+  for (const op of B.settlement()) assert.equal(B.change(town.tiles, op, 6), "");
+  const old = structuredClone(town);
+  const docks = S.assemble(town.tiles);
+  const marker = docks.children[0];
+  const info = scan(docks),
+    entrance = scan(marker);
+  assert(info.tris < 106000 && info.draws <= 63, JSON.stringify(info));
+  assert(entrance.tris < 50000 && entrance.draws === 5, JSON.stringify(entrance));
+  const map = () =>
+    walk.survey({
+      landscape: docks,
+      gate: { userData: {} },
+      game: { s: { buildings: [] } },
+      stroll: { quay: { docks, net: docks.userData.network } },
+    });
+  const grid = map();
+  const quay = vm.runInContext("FrostQuayWalk", ctx);
+  const w = {
+    grid,
+    camera: new T.PerspectiveCamera(),
+    quay: { docks, net: docks.userData.network, work: { by: new Map() }, life: { children: [] } },
+  };
+  assert(walk.quay({ stroll: w }));
+  let inReach = false;
+  quay.find(w, (p, hit, radius, bias, offset) => {
+    if (hit.quay !== B.gate) return;
+    assert(Math.hypot(p.x - w.x, p.z - w.z) < radius);
+    assert(P.visible(grid, w, p, offset));
+    assert(bias < 0);
+    inReach = true;
+  });
+  assert(inReach);
+  // The gate uses small subranges of the same two static batches.
+  // Turning motion off must recover the exact marks, without drift,
+  // repeated uploads or a changed walking map.
+  const cloth = marker.children.find((m) => m.geometry.attributes.sails).geometry.attributes;
+  const lamp = marker.children.find((m) => m.geometry.attributes.pane).geometry.attributes;
+  const parts = [cloth.position, lamp.color];
+  const original = parts.map((a) => a.array.slice());
+  const rev = () => parts.map((a) => a.version);
+  const cold = rev();
+  Object.assign(w.quay, { zone: 1, mood: 0, sunZ: 0 });
+  w.quay.life.userData = { advance() {} };
+  const move = (t, steady = false) => {
+    w.steady = steady;
+    quay.advance({ t, mood: 0, sun: { position: { z: 0 } } }, w, 0);
+  };
+  move(1, true);
+  assert.deepEqual(rev(), cold);
+  move(1.57);
+  assert.deepEqual(
+    parts.map((a) => a.updateRanges.length),
+    [2, 4],
+  );
+  const warm = rev();
+  move(1.57);
+  assert.deepEqual(rev(), warm);
+  for (const [index, attribute] of parts.entries()) {
+    const count = attribute.updateRanges.reduce((n, q) => n + q.count, 0);
+    assert(count > 0 && count < 1200);
+    for (const { start, count } of attribute.updateRanges) {
+      const live = attribute.array,
+        base = original[index];
+      let peak = 0;
+      for (let j = start; j < start + count; j++) peak = Math.max(peak, Math.abs(live[j] - base[j]));
+      assert(peak > 0.001 && peak < 0.14);
+    }
+  }
+  assert.deepEqual(map(), grid);
+  // The nearest lamps and both tower flags should remain clear of
+  // the top controls and town map, also at the minimum desktop size.
+  const q = (w.z - 28.11) / 12.46;
+  const eye = 1.816 - 0.461 * q * q * (3 - 2 * q) + P.floor(w.x, w.z);
+  for (const [width, height] of [
+    [960, 600],
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    const cam = w.camera;
+    cam.fov = w.fov;
+    cam.aspect = width / height;
+    cam.position.set(w.x, eye, w.z);
+    cam.rotation.set(w.pitch, w.yaw, 0, "YXZ");
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const pt = new T.Vector3(),
+      sides = new Set();
+    for (const m of marker.children) {
+      if (!m.isMesh) continue;
+      const { position, sails, pane } = m.geometry.attributes;
+      for (let j = 0; j < position.count; j++) {
+        const flag = sails?.getX(j),
+          lamp = pane && Math.abs(position.getZ(j) - 36.357) < 0.26;
+        if (!flag && !(lamp && height === 600)) continue;
+        pt.fromBufferAttribute(position, j).applyMatrix4(m.matrixWorld).project(cam);
+        const x = (pt.x + 1) * 0.5 * width,
+          y = (1 - pt.y) * 0.5 * height;
+        assert(
+          x > 145 && x < width - 18 && y > 75 && y < height - 151,
+          JSON.stringify({ width, height, x, y }),
+        );
+        if (flag) sides.add(Math.sign(position.getX(j)));
+      }
+    }
+    assert.equal(sides.size, 2);
+  }
+  move(2);
+  move(3, true);
+  const still = rev();
+  move(4, true);
+  assert.deepEqual(rev(), still);
+  for (const [i, a] of parts.entries()) assert.deepEqual(a.array, original[i]);
+  for (let x = -1; x <= 1; x += 0.5) {
+    const p = { x, z: 24 };
+    P.move(grid, p, 0, 19);
+    near(p.x, x);
+    near(p.z, 43);
+    P.move(grid, p, 0, -19);
+    near(p.x, x);
+    near(p.z, 24);
+  }
+  const p = { x: 0, z: 24 };
+  P.move(grid, p, 0, 32);
+  near(p.z, 56);
+  const u = docks.userData,
+    generation = u.version;
+  const routes = (snow) => {
+    const net = u.network,
+      marked = new Set();
+    for (const { group } of u.blocks.values()) {
+      for (const m of group.children) {
+        if (!m.isMesh) continue;
+        const { position, route, pane, sails } = m.geometry.attributes;
+        const ids = m.userData.owners;
+        assert.equal(ids.length, position.count);
+        assert(ids.every(B.land));
+        for (const attr of [route, pane, sails]) if (attr) assert.equal(attr.count, ids.length);
+        if (!route) continue;
+        assert.notEqual(m.material, A.soil);
+        for (let j = 0; j < ids.length; j++) {
+          const key = route.getX(j);
+          assert.equal(key >= 64, snow);
+          const exit = key % 64;
+          if (!exit) continue;
+          const i = ids[j],
+            site = net.cells[i];
+          assert.equal(site.k, 0);
+          const ways = B.around[i].map((n, k) => net.cells[n]?.k === 0 || (i === B.gate && !k));
+          const bits = ways.reduce((mask, open, k) => mask | (Number(open) << k), 0);
+          assert.equal(exit, 1 + bits + (site.l === 2 ? 16 : 0));
+          marked.add(i);
+        }
+      }
+    }
+    assert.equal(marked.size, town.tiles.filter((t) => !t.k).length);
+  };
+  routes(false);
+  // A roof, windmill or courtyard reached by a real ray should name
+  // its authoring lot, even though its material is now a local clone.
+  const caster = new T.Raycaster();
+  for (const { t } of u.network.sites) {
+    const { x, z } = S.center(t);
+    caster.set(new T.Vector3(x, 24, z), new T.Vector3(0, -1, 0));
+    const hit = caster.intersectObject(docks, true).find((o) => !o.object.material.transparent);
+    const q = hit?.object.userData;
+    assert.equal(q?.lot ?? q?.owners?.[hit.face.a], t.at, B.types[t.k].name);
+  }
+  assert.equal(S.assemble(town.tiles, 0, docks), docks);
+  assert.equal(u.version, generation);
+  assert.deepEqual(town, old);
+  const first = B.index(8, 5),
+    second = B.index(9, 5);
+  assert.equal(B.change(town.tiles, B.place(second), 6), "");
+  assert.equal(B.change(town.tiles, { op: "rise", at: first }, 6), "");
+  S.assemble(town.tiles, 0, docks);
+  assert(u.version > generation && u.version < generation + u.blocks.size);
+  routes(false);
+  const oldGrid = map(),
+    locals = new Set();
+  for (const { group } of u.blocks.values())
+    for (const m of group.children) if (m.geometry?.attributes.route) locals.add(m.material);
+  assert(locals.size > 0);
+  const listener = () => shared++;
+  let released = 0,
+    shared = 0;
+  A.soil.addEventListener("dispose", listener);
+  A.maps[5].addEventListener("dispose", listener);
+  for (const material of locals) material.addEventListener("dispose", () => released++);
+  try {
+    S.assemble(town.tiles, 3, docks, { compact: true });
+    assert.equal(docks.children[0], marker);
+    routes(true);
+    assert.equal(released, locals.size);
+    const after = map();
+    for (let i = 0; i < 217; i++) {
+      const z = 27 + i * 0.1;
+      assert.equal(P.clear(after, 0, z), P.clear(oldGrid, 0, z));
+      assert(P.clear(after, 0, z));
+    }
+    const hidden = new Set([B.index(7, 0)]);
+    S.assemble(town.tiles, 3, docks, { compact: true, veil: hidden });
+    routes(true);
+    S.assemble(town.tiles, 3, docks, { compact: true });
+    routes(true);
+    A.release(docks);
+    assert.equal(shared, 0);
+  } finally {
+    A.soil.removeEventListener("dispose", listener);
+    A.maps[5].removeEventListener("dispose", listener);
+  }
+});
+
+test("a retained street view moves only the gate cloth and panes and can stop them in the same frame", () => {
+  const B = ctx.FrostBorough,
+    quay = vm.runInContext("FrostQuayWalk", ctx);
+  const { tiles } = B.initial();
+  const settings = { streetCache: true };
+  const docks = A.parcels.assemble(tiles, 0, null, settings),
+    live = docks.userData.gateMotion;
+  const w = {
+    x: 0,
+    z: 33.09,
+    camera: new T.PerspectiveCamera(),
+    quay: { zone: 1, sunZ: 0, mood: 0, docks, life: { children: [], userData: { advance() {} } } },
+  };
+  const step = (t, steady = false) => {
+    w.steady = steady;
+    quay.advance({ t, mood: 0, sun: { position: { z: 0 } } }, w, 0);
+    return w.quay.gateMotion;
+  };
+  const info = scan(live);
+  assert.equal(info.draws, 2);
+  assert(info.tris > 100 && info.tris < 240);
+  assert.equal(live.parent, docks.children[0]);
+  const parts = live.children.map(({ geometry: { attributes: a } }) => (a.sails ? a.position : a.color));
+  const rest = parts.map((a) => a.array.slice());
+  let unloaded = 0;
+  for (const m of live.children) {
+    for (const tile of [m.geometry, m.material]) tile.addEventListener("dispose", () => unloaded++);
+  }
+  assert(!step(1, true));
+  assert.equal(step(1), live);
+  for (const [i, a] of parts.entries()) assert.notDeepEqual(a.array, rest[i]);
+  assert.equal(B.change(tiles, B.place(B.index(8, 1)), 6), "");
+  A.parcels.assemble(tiles, 3, docks, settings);
+  assert.equal(unloaded, 0);
+  assert.equal(step(1), live);
+  assert(!step(1, true));
+  for (const [i, a] of parts.entries()) assert.deepEqual(a.array, rest[i]);
+  assert.equal(step(1), live);
+  w.z = 65;
+  w.quay.zone = 2;
+  assert(!step(1.2));
+  for (const [i, a] of parts.entries()) assert.deepEqual(a.array, rest[i]);
+  A.release(docks);
+  assert.equal(unloaded, 4);
+});
+
+test("all 16 southern construction models use the same finite fabrics, hinges and pane channels as the street", () => {
+  const B = ctx.FrostBorough;
+  const groups = new Set();
+  for (const spec of B.types) {
+    const { k } = spec;
+    const site = {
+      at: 110,
+      k,
+      l: Math.min(spec.top, [14, 7].includes(k) ? 3 : 2),
+      c: spec.dye,
+      h: k === 1 ? 11 : 0,
+      r: 0,
+      risk: 0,
+      priority: 1,
+    };
+    const fitting = A.parcels.fitting(site);
+    const info = scan(fitting);
+    assert(info.tris > 150 && info.draws <= 11, spec.name + " " + JSON.stringify(info));
+    const box = new T.Box3().setFromObject(fitting, true);
+    assert(box.max.y > 1.31 && box.min.y < 0.12);
+    fitting.traverse((m) => {
+      if (!m.isMesh) return;
+      const attr = m.geometry.attributes;
+      const { position, sails, pane, route } = attr;
+      assert.equal(m.geometry.userData.polish, undefined);
+      for (const a of [sails, pane, route]) {
+        if (!a) continue;
+        assert.equal(a.count, position.count);
+        assert(a.array.every(Number.isFinite));
+      }
+      if (sails?.array.includes(1)) groups.add(k);
+      if (route) {
+        assert.equal(k, 0);
+        assert(route.array.includes(22));
+        const source = { ...T.ShaderLib.lambert };
+        m.material.onBeforeCompile(source);
+        assert.match(source.vertexShader, /attribute float route/);
+        assert.match(source.fragmentShader, /wheelGroove/);
+      }
+    });
+    A.release(fitting);
+  }
+  for (const k of [1, 3, 7, 11, 12]) assert(groups.has(k), B.types[k].name + " missing dyed cloth");
+});
+
+test("southern inspection keeps every building grade between the PC controls while orbiting or resizing", () => {
+  const B = ctx.FrostBorough,
+    Q = A.survey;
+  const bars = {
+    ".sq-panel": { offsetWidth: 232 },
+    ".sq-top": { offsetHeight: 51 },
+    ".sq-dock": { offsetHeight: 126 },
+  };
+  const d = {
+    root: { querySelector: (name) => bars[name] },
+    pose: { a: -0.335 },
+    view: { w: 960, h: 600, mood: 0, cast: new T.Raycaster() },
+    camera: new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 261),
+    net: { cells: [] },
+    selected: 110,
+  };
+  const sizes = [
+    [960, 600, 232, 51, 126],
+    [1280, 720, 232, 51, 126],
+    [1920, 1080, 316, 61, 156],
+  ];
+  for (const { k, top, dye, name } of B.types.slice(1)) {
+    const t = { at: d.selected, k, l: 1, h: 0, c: dye, r: 1 };
+    d.net.cells[t.at] = t;
+    Q.focus(d, t.at, true);
+    for (let i = 0; i < (k === 1 ? 4 : top); i++) {
+      if (k === 1) t.h = i * 5;
+      else t.l = i + 1;
+      const model = A.parcels.fitting(t),
+        centre = A.parcels.center(t);
+      model.rotation.y = Math.PI / 2;
+      model.position.set(centre.x, A.parcels.worldY, centre.z);
+      model.updateMatrixWorld(true);
+      const box = new T.Box3();
+      model.traverseVisible((m) => {
+        if (m.isMesh && !m.material.transparent) box.expandByObject(m, true);
+      });
+      for (const [w, h, panel, head, foot] of sizes) {
+        bars[".sq-panel"].offsetWidth = panel;
+        bars[".sq-top"].offsetHeight = head;
+        bars[".sq-dock"].offsetHeight = foot;
+        Object.assign(d.view, { w, h });
+        for (const pitch of [0.261, 0.613, 1.486]) {
+          for (let j = 0; j < 8; j++) {
+            Q.orbit(d, Math.PI / 4, pitch - d.pose.pitch);
+            for (const x of [box.min.x, box.max.x])
+              for (const y of [box.min.y, box.max.y])
+                for (const z of [box.min.z, box.max.z]) {
+                  const q = Q.project(d, x, z, y);
+                  if (q.x < panel + 24 || q.x > w - 15 || q.y < head + 12 || q.y > h - foot - 19)
+                    assert.fail(JSON.stringify({ name, i, j, pitch, w, h, q }));
+                }
+          }
+        }
+      }
+      A.release(model);
+    }
+    const x = 831,
+      y = 445;
+    const ground = Q.ground(d, x, y);
+    Q.zoom(d, -1, x, y);
+    const next = Q.ground(d, x, y);
+    near(next.x, ground.x);
+    near(next.z, ground.z);
+    Q.pan(d, 0.19, -0.13);
+    const after = Q.project(d, ground.x, ground.z, A.parcels.worldY + 0.067);
+    near(after.x, x - (0.19 * d.view.h) / d.pose.h);
+    near(after.y, y + (0.13 * d.view.h) / d.pose.h);
+  }
+  // Retain the same roof when the camera frames all occupied plots,
+  // especially while rotating the first street to an almost level view.
+  const { tiles } = B.initial();
+  for (const op of B.settlement()) assert.equal(B.change(tiles, op, 6), "");
+  const at = B.index(7, 0);
+  for (let i = 0; i < 2; i++) assert.equal(B.change(tiles, { op: "rise", at }, 6), "");
+  d.net = B.network(tiles);
+  const tower = A.parcels.fitting(d.net.cells[at]);
+  const roof = new T.Box3().setFromObject(tower, true).max.y + A.parcels.worldY;
+  const p = B.point(at);
+  for (const [w, h, panel, head, foot] of sizes) {
+    bars[".sq-panel"].offsetWidth = panel;
+    bars[".sq-top"].offsetHeight = head;
+    bars[".sq-dock"].offsetHeight = foot;
+    Object.assign(d.view, { w, h });
+    for (const range of ["all", "plan"]) {
+      Q.fit(d, range);
+      for (const pitch of [0.261, 0.613, 0.868]) {
+        for (let step = 0; step < 16; step++) {
+          const yaw = (step * Math.PI) / 8;
+          Q.orbit(d, yaw - d.pose.a, pitch - d.pose.pitch);
+          const q = Q.project(d, p.x, p.z, roof);
+          assert(q.y > head + 12 && q.y < h - foot - 19);
+          assert(q.x > panel + 20 && q.x < w - 60);
+        }
+      }
+    }
+  }
+  A.release(tower);
+});
+
+test("the planning cutaway opens only the blocking arch and restores its draw ranges for a photo", () => {
+  const B = ctx.FrostBorough,
+    Q = A.survey;
+  const b = B.initial(),
+    at = B.index(7, 0);
+  assert.equal(B.change(b.tiles, B.place(at, 1), 1), "");
+  const d = {
+    root: { querySelector: () => null },
+    pose: { a: 0 },
+    view: {
+      w: 960,
+      h: 600,
+      mood: 0,
+      gl: { shadowMap: {} },
+      landscape: new T.Group(),
+    },
+    camera: new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 261),
+    life: { userData: { update() {} } },
+    selected: at,
+    net: B.network(b.tiles),
+    cut: true,
+    q: b,
+    b,
+    season: 0,
+    serial: 0,
+  };
+  Q.focus(d, at, true);
+  Q.update(d);
+  const arch = d.docks.children[0],
+    ray = new T.Raycaster(new T.Vector3(-2.198, 13, B.shore - 0.65), new T.Vector3(0, -1, 0));
+  arch.updateWorldMatrix(true, true);
+  const peak = () =>
+    ray.intersectObject(arch, true).find((hit) => !hit.object.material.transparent)?.point.y ?? 0;
+  assert(peak() > 5);
+  Q.orbit(d, Math.PI - 0.335);
+  Q.update(d);
+  assert(peak() < 2);
+  assert(d.veil.has(B.gate));
+  const key = d.frameKey;
+  Q.update(d);
+  assert.equal(d.frameKey, key);
+  d.clean = true;
+  Q.update(d);
+  assert.notEqual(d.frameKey, key);
+  assert.equal(d.docks.children[0], arch);
+  assert(peak() > 5);
+  d.clean = d.cut = false;
+  Q.update(d);
+  assert(peak() > 5);
+  A.release(d.docks);
+});
+
+test("southern placement caches rotation, refreshes the lot and hull and releases only private materials", () => {
+  const B = ctx.FrostBorough;
+  const scene = new T.Scene(),
+    sun = new T.DirectionalLight(),
+    docks = new T.Group();
+  scene.fog = new T.Fog(0x6a7480, 31, 66);
+  scene.add(sun, docks);
+  docks.userData.mills = new Map();
+  const instances = new Map();
+  const observe = (object) => {
+    if (instances.has(object)) return;
+    instances.set(object, 0);
+    object.addEventListener("dispose", () => instances.set(object, instances.get(object) + 1));
+  };
+  const shared = [
+    A.tile(0).material,
+    A.soil,
+    A.alloy(0).material,
+    A.lit(0).material,
+    A.leaf(2).material,
+    A.spill,
+    A.orchard,
+    ...A.maps,
+  ];
+  const snapshot = () => shared.map((m) => [m.opacity, m.transparent, m.color?.getHex(), m.onBeforeCompile]);
+  const stock = snapshot();
+  let dropped = 0,
+    target = null,
+    bakes = 0;
+  const count = () => dropped++;
+  for (const resource of shared) resource.addEventListener("dispose", count);
+  const view = {
+    scene,
+    sun,
+    w: 960,
+    h: 600,
+    quality: "fast",
+    t: 0,
+    mood: 0,
+    landscape: new T.Group(),
+    software: false,
+    seaTime: { value: 0 },
+    machines: new T.Group(),
+    ctx: { clearRect() {} },
+    water: { reflection: { embankment: { value: 0 }, perspectiveSea: { value: 0 } } },
+    gl: {
+      domElement: { style: {} },
+      shadowMap: {},
+      capabilities: { maxSamples: 4 },
+      autoClear: true,
+      getDrawingBufferSize: (q) => q.set(960, 600),
+      getRenderTarget: () => target,
+      setRenderTarget: (v) => {
+        target = v;
+      },
+      render(current) {
+        if (target) {
+          bakes++;
+          observe(target);
+          assert(!d.life.visible && !d.ghost.visible);
+        } else if (current !== scene) {
+          observe(current.children[0].geometry);
+          observe(current.children[0].material);
+        }
+      },
+    },
+    cityLight() {},
+    cameraStep() {},
+    refreshCity() {},
+    reflectHarbor() {},
+  };
+  const d = { view, docks, b: B.initial(), season: 0 };
+  const paint = (changes = {}, error = "") => {
+    const old = d.ghost;
+    const subject = Object.assign({}, d.preview?.subject, changes);
+    d.preview = { subject, error };
+    A.survey.paint(d, 0.016, true);
+    if (old === d.ghost) return old;
+    if (old) {
+      assert.equal(old.parent, null);
+      old.traverse((m) => {
+        if (m.isMesh) {
+          assert.equal(instances.get(m.material), 1);
+          assert.equal(instances.get(m.geometry), 1);
+        }
+      });
+    }
+    const built = A.parcels.fitting(subject, d.season, d.b.keels);
+    const meshList = (o) => {
+      const list = [];
+      o.traverse((m) => {
+        if (m.isMesh) list.push(m);
+      });
+      return list;
+    };
+    const normal = meshList(built),
+      preview = meshList(d.ghost);
+    assert.equal(normal.length, preview.length);
+    for (const [i, m] of preview.entries()) {
+      const source = normal[i].material;
+      assert(!shared.includes(m.material));
+      assert.notEqual(m.material, source);
+      assert.equal(m.material.onBeforeCompile, source.onBeforeCompile);
+      assert.equal(m.material.color.getHex(), error ? 0xff5445 : 0x95fff2);
+      assert(m.material.transparent && !m.material.depthWrite && !m.castShadow);
+      assert.equal(m.material.opacity, 0.59);
+      observe(m.material);
+      observe(m.geometry);
+    }
+    assert.deepEqual(scan(d.ghost), scan(built));
+    A.release(built);
+    return d.ghost;
+  };
+  ctx.performance = performance;
+  try {
+    A.survey.enter(d);
+    d.viewport = "960/600";
+    d.dirty = false;
+    const cottage = paint({ k: 1, at: B.index(7, 1), l: 1, c: 0, h: 0, r: 0 });
+    assert.equal(paint({ r: 1 }), cottage);
+    near(cottage.rotation.y, Math.PI / 2);
+    const next = paint({ at: B.index(8, 1) });
+    assert.notEqual(next, cottage);
+    assert.notEqual(paint({}, "occupied"), next);
+    const mill = paint({ k: 4, at: B.index(6, 4) });
+    assert.notEqual(paint({ at: B.index(7, 4) }), mill);
+    d.season = 3;
+    const shipyard = paint({ k: 15, at: B.index(4, 0) });
+    const start = scan(shipyard).tris;
+    d.b.keels = 3;
+    const launched = paint();
+    assert.notEqual(launched, shipyard);
+    assert.notEqual(scan(launched).tris, start);
+    view.software = true;
+    d.frameKey = "same";
+    paint();
+    paint();
+    assert.equal(bakes, 1);
+    d.frameKey = "winter shift";
+    paint();
+    assert.equal(bakes, 2);
+    assert.equal(target, null);
+    assert(view.gl.autoClear && d.life.visible && !launched.visible);
+    assert.equal(d.camera.layers.mask, 1);
+    A.survey.exit(d);
+    assert.equal(view.south, null);
+    assert.equal(launched.parent, null);
+    for (const n of instances.values()) assert.equal(n, 1);
+    assert.equal(dropped, 0);
+    assert.deepEqual(snapshot(), stock);
+  } finally {
+    delete ctx.performance;
+    for (const resource of shared) resource.removeEventListener("dispose", count);
+  }
 });

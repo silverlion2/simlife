@@ -41,7 +41,8 @@ const FrostQuayWalk = (() => {
       b = c.south;
     if (u.day === c.day && u.revision === b.revision) return false;
     const version = u.docks?.userData.version;
-    u.docks = P.assemble(b.tiles, C.season(c), u.docks, { keels: b.keels });
+    u.docks = P.assemble(b.tiles, C.season(c), u.docks, { keels: b.keels, streetCache: view.software });
+    if (!version && view.feedback) u.breeze = P.breeze(u.docks);
     if (!u.docks.parent) view.landscape.add(u.docks);
     u.net = u.docks.userData.network;
     u.work = B.crew(u.net, C.roster(s).free);
@@ -75,7 +76,12 @@ const FrostQuayWalk = (() => {
     const south = z > 10 || gaze.z > 0.174;
     u.docks.visible = south;
     u.life.visible = south;
+    u.gateMotion = null;
     if (!south) return;
+    const range = Math.hypot(w.x, z - B.shore + 0.65);
+    const air = w.steady ? 0 : Math.max(0, Math.min(1, (24 - range) / 6));
+    if (air || u.breeze) (u.breeze ??= P.breeze(u.docks))(view.t, air);
+    if (air) u.gateMotion = u.docks.userData.gateMotion;
     u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
     for (const person of u.life.children) {
       const v = person.userData.line;
@@ -182,7 +188,26 @@ const FrostQuayWalk = (() => {
     const site = u.work.by.get(at);
     if (!site) {
       if (B.land(at) && at !== B.gate) return { ...B.point(at), yaw: 0, pitch: 0.087 };
-      return { x: 0.04, z: 35.036, yaw: Math.PI, pitch: 0.014 };
+      // A taller watchtower can rise above both pennants. Open the lens
+      // and tilt up together, so the passing carts stay below the arch.
+      // The eye remains inside the original gate's interaction range.
+      const z = 33.09;
+      let headroom = 0;
+      for (const { t } of u.net.sites) {
+        const p = P.center(t),
+          depth = p.z - z;
+        if (depth > 19 || Math.abs(p.x) > depth * 1.19) continue;
+        const height = P.worldY + Art.survey.crown(t) - 2.19;
+        headroom = Math.max(headroom, Math.atan2(height, depth) - 0.602);
+      }
+      const extra = Math.min(0.24, headroom);
+      return {
+        x: 0.04,
+        z,
+        yaw: Math.PI,
+        pitch: 0.154 + extra * 0.636,
+        fov: 61 + Math.ceil(extra * 66),
+      };
     }
     const place = P.center(site.t);
     const origin = site.linked ? B.point(site.entry) : { x: place.x, z: place.z + 5.059 };
