@@ -279,6 +279,298 @@ Art.deepfolk = (() => {
     }
     return null;
   }
+  // The chain, lamp and maul start on a fixed combat frame. Keep the
+  // planted boot in world space even when that order resets unit.walk.
+  function ground(r) {
+    const { actor, body, legs, scale } = r;
+    const gait = FrostFootwork.create();
+    actor.updateMatrixWorld(true);
+    const soles = legs.map((leg) => ({
+      leg,
+      rim: Art.footing.rim(actor.userData.hitSurface.parts, leg.ankle),
+      target: new T.Vector3(),
+      l1: -leg.shin.position.y,
+      l2: -leg.ankle.position.y,
+      spread: leg.thigh.position.x,
+      x: 0,
+      z: 0,
+      tilt: 0,
+      clearance: 0,
+      heading: 0,
+      air: 0,
+    }));
+    const events = { freeze: true, steps: 0, feet: sides.map((d) => ({ d, strike: 0 })) };
+    actor.userData.footsteps = { state: events, soles };
+    const hip = new T.Vector3(),
+      pose = {};
+    const wrap = (a) => Math.atan2(sin(a), cos(a));
+    const shift = (old, value, delta) => old + cap(value - old, -delta, delta);
+    let yaw = 0,
+      previous = -Infinity;
+
+    // Pitch over the heel or toe before running out of reach. The rim
+    // comes from the real boot vertices, including the metal toe caps.
+    function solve(p, side, dt, reset) {
+      const foot = p.target;
+      const reach = (p.l1 + p.l2 - 0.0015) ** 2;
+      const pitch = p.tilt;
+      const set = () => Art.footing.fit(pose, p, 0.006 / scale);
+      set();
+      if (foot.distanceToSquared(hip) > reach && pose.clearance < 0.041) {
+        const sign = (hip.z - foot.z) * cos(pose.turn) + (hip.x - foot.x) * sin(pose.turn) < 0 ? -1 : 1;
+        const flat = pose.pitch;
+        let limit = sign === 1 ? 0.465 : -0.267;
+        if (!reset) limit = shift(pitch, limit, dt * 7.88);
+        if ((limit - flat) * sign > 0) {
+          pose.pitch = limit;
+          set();
+          if (foot.distanceToSquared(hip) < reach) {
+            let low = flat,
+              high = limit;
+            for (let i = 0; i < 5; i++) {
+              pose.pitch = (low + high) * 0.5;
+              set();
+              if (foot.distanceToSquared(hip) > reach) low = pose.pitch;
+              else high = pose.pitch;
+            }
+            pose.pitch = high;
+            set();
+          }
+        }
+      }
+      const flat = reach - (hip.y - foot.y) ** 2;
+      const x = foot.x - hip.x,
+        z = foot.z - hip.z,
+        d = x * x + z * z;
+      if (d > flat && d > 1e-8) {
+        const k = Math.sqrt(Math.max(0, flat) / d);
+        foot.x = hip.x + k * x;
+        foot.z = hip.z + k * z;
+        pose.x += (k - 1) * x;
+        pose.z += (k - 1) * z;
+      }
+      const opening = cap(p.leg.thigh.rotation.z, -0.38, 0.38);
+      Art.footing.bend(p, hip, foot, pose.turn + side * 0.071 + opening * 0.24);
+    }
+
+    function release() {
+      events.freeze = true;
+      for (const p of soles) {
+        const a = p.leg.thigh.position;
+        if (gait.t !== -Infinity) {
+          const { thigh, shin, ankle } = p.leg;
+          p.rest = {
+            hip: a.clone(),
+            upper: thigh.quaternion.clone(),
+            lower: shin.quaternion.clone(),
+            boot: ankle.quaternion.clone(),
+          };
+        }
+        a.set(p.spread, a.y, 0);
+        p.air = 0;
+      }
+      gait.t = previous = -Infinity;
+      for (const c of events.feet) c.strike = 0;
+    }
+    function place(u, m) {
+      // Let the last live pose yield to the authored knee buckle. The
+      // final ground constraint is still the same one used by the corpse.
+      if (u.fall) {
+        const w = Math.max(0, 1 - u.fall / 0.173) ** 2;
+        if (w)
+          for (const { leg, rest } of soles) {
+            if (!rest) continue;
+            leg.thigh.position.lerp(rest.hip, w);
+            leg.thigh.quaternion.slerp(rest.upper, w);
+            leg.shin.quaternion.slerp(rest.lower, w);
+            leg.ankle.quaternion.slerp(rest.boot, w);
+          }
+        return;
+      }
+      const { t, heavy } = m;
+      const dt = t - gait.t;
+      const dist = hypot(gait.x - u.x, gait.z - u.z) / scale;
+      const reset = dt < 0 || dt > 0.261 || (dt === 0 && dist > 0.221) || dist > 4.69;
+      const angle = actor.rotation.y,
+        ca = cos(angle),
+        sa = sin(angle);
+      yaw = reset ? angle : yaw + cap(wrap(angle - yaw), -10.74 * dt, 10.74 * dt);
+      const delta = wrap(yaw - angle),
+        sn = sin(yaw),
+        cs = cos(yaw),
+        sd = sin(delta),
+        cd = cos(delta);
+      const unit =
+        u.order || abs(delta) > 1e-5
+          ? {
+              x: u.x,
+              z: u.z,
+              walk: u.walk,
+              angle: yaw,
+              wind: u.order || u.wind,
+              kind: u.kind,
+              swing: u.swing,
+              stun: u.stun,
+              reaction: u.reaction,
+            }
+          : u;
+      const step = FrostFootwork.advance(gait, unit, t, scale);
+      const feet = step.feet;
+
+      // At a stop, finish one step before releasing the other support.
+      const transfer =
+        Math.min(feet[0].clearance, feet[1].clearance) > 0.004 &&
+        abs(soles[0].clearance - soles[1].clearance) > 0.012;
+      const pair = transfer ? soles : feet;
+      const support = pair[0].clearance < pair[1].clearance ? 0 : 1;
+      const held = reset || u.stun > 0 || u.hp <= 0;
+      events.freeze = held || step.freeze;
+      if (reset) previous = -Infinity;
+      for (const [i, p] of soles.entries()) {
+        const f = feet[i],
+          contact = events.feet[i];
+        const oldX = (p.x - u.x) / scale,
+          oldZ = (p.z - u.z) / scale;
+        const x = oldX * cs - oldZ * sn,
+          z = oldZ * cs + oldX * sn;
+        const dx = f.x - x,
+          dz = f.z - f.d * heavy * 0.116 - z,
+          d = hypot(dx, dz);
+        const down = i === support;
+        const pivot = p.clearance < 0.017 && (down || f.clearance < 0.027);
+        const pace = pivot ? 1.37 : step.active ? Math.max(2.92, 3.02 * step.pace) : 3.93;
+        const ratio = reset || d < 1e-7 ? 1 : Math.min(1, (pace * dt) / d);
+        const ax = x + ratio * dx;
+        const az = z + ratio * dz;
+
+        p.heading = reset ? yaw + f.turn : p.heading + cap(wrap(yaw + f.turn - p.heading), -7 * dt, 7 * dt);
+        p.clearance = down ? 0 : reset ? f.clearance : shift(p.clearance, f.clearance, dt * 1.89);
+        const anchor = p.leg.thigh.position;
+        anchor.set(p.spread * cd, anchor.y, -p.spread * sd);
+        hip.copy(anchor).add(body.position);
+        pose.x = ax * cd + az * sd;
+        pose.z = az * cd - ax * sd;
+        pose.turn = wrap(p.heading - angle);
+        pose.pitch = reset ? f.pitch : shift(p.tilt, f.pitch, dt * 5.5);
+        pose.clearance = p.clearance;
+        solve(p, f.d, dt, reset);
+        p.x = u.x + scale * (pose.x * ca + pose.z * sa);
+        p.z = u.z + scale * (pose.z * ca - pose.x * sa);
+        // Touch only once, at the solved contact rather than at the
+        // scheduled pose. A stun or frozen frame cannot bank a footfall.
+        contact.clearance = p.clearance;
+        contact.down = p.clearance <= 0.003 / scale;
+        contact.strike = 0;
+        if (held) p.air = 0;
+        else if (step.freeze) continue;
+        else if (!contact.down) p.air += dt;
+        else {
+          if (p.air > 0.052 && t - previous >= 0.093) {
+            contact.strike = cap(0.324 + p.air * 1.89, 0.36, 0.973);
+            contact.stampX = p.x;
+            contact.stampZ = p.z;
+            contact.heading = p.heading;
+            contact.kind = step.active ? "step" : "plant";
+            previous = t;
+            events.steps++;
+          }
+          p.air = 0;
+        }
+      }
+    }
+    // A detached implement is already tumbling separately. Anything still
+    // attached must roll on its own joint before lifting a forearm. Resolve
+    // the metal toe caps last, including the first frame of the collapse.
+    let cast;
+    function settle(u) {
+      const floor = (0.006 - 2.6 * actor.userData.resting.sink) * scale;
+      const { hilt, hitSurface } = actor.userData;
+      const roll = (joint) => Art.motion.stopAtGround(actor, joint, floor);
+      if (!cast) {
+        // Tip the suspended lamp and trailing hook onto their sides.
+        // The keeper's maul instead lies flat across its long haft.
+        const load = (node, x, y, z) => ({
+          node,
+          q: new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "YXZ")),
+        });
+        const hook = actor.userData.grapple?.parent;
+        const lamp = hilt !== r.arms[0].weapon ? load(hilt, 0, -0.379, -1.816) : null;
+        const items = lamp ? [lamp] : [];
+        if (hook) items.push(load(hook, -0.181, r.boss ? 0.926 : -0.926, 0));
+        if (r.boss) items.push(load(hilt, 1.529, -0.757, 0));
+        cast = {
+          items,
+          lamp,
+          frame: new T.Quaternion(),
+          shoulder: new T.Vector3(),
+          hand: new T.Vector3(),
+          axis: new T.Vector3(),
+          bearing: [0, 0],
+          time: -Infinity,
+        };
+      }
+      const { items, lamp, frame } = cast;
+      const down = smooth((u.fall - 0.076) / 0.294);
+      function lower({ node, q }) {
+        if (node.scale.x < 0.045) return;
+        node.parent.getWorldQuaternion(frame);
+        frame.invert().multiply(actor.quaternion).multiply(q);
+        node.quaternion.slerp(frame, down);
+        roll(node);
+      }
+      function hand(a) {
+        if (a.weapon.scale.x < 0.045) return;
+        roll(a.weapon);
+        if (a.fist) a.fist.quaternion.copy(a.weapon.quaternion);
+      }
+      for (const item of items) lower(item);
+      for (const a of r.arms) {
+        hand(a);
+        roll(a.lower);
+        roll(a.upper);
+        hand(a);
+        a.fist?.updateWorldMatrix(true, true);
+      }
+      if (lamp) lower(lamp);
+      // At a near-vertical impact, an elbow has two valid sides on which
+      // to fold. Keep the wrist on a continuous arc. A rotation about world
+      // up changes no contact heights or bone lengths. Counterrotate the
+      // wrist so the head of the tool keeps its solved world orientation.
+      const dt = u.fall - cast.time;
+      for (const [i, a] of r.arms.entries()) {
+        a.weapon.getWorldPosition(cast.hand);
+        a.upper.getWorldPosition(cast.shoulder);
+        const radial = cast.hand.sub(cast.shoulder);
+        const span = hypot(radial.x, radial.z) / scale;
+        let direction = Math.atan2(radial.x, radial.z);
+        if (span > 0.056 && dt >= 0 && dt < 0.122) {
+          const gap = wrap(cast.bearing[i] - direction);
+          const range = dt * Math.max(10.74, 6.3 / span);
+          const turn = gap - cap(gap, -range, range);
+          if (abs(turn) > 0.0001) {
+            direction += turn;
+            const swivel = (joint, delta) => {
+              joint.parent.getWorldQuaternion(frame);
+              cast.axis.set(0, 1, 0).applyQuaternion(frame.invert());
+              joint.quaternion.premultiply(frame.setFromAxisAngle(cast.axis, delta));
+            };
+            swivel(a.upper, turn);
+            swivel(a.weapon, -turn);
+            if (a.fist) a.fist.quaternion.copy(a.weapon.quaternion);
+            a.upper.updateWorldMatrix(true, true);
+          }
+        }
+        cast.bearing[i] = direction;
+      }
+      cast.time = u.fall;
+      const dip = floor - Art.motion.support(hitSurface.parts);
+      if (dip > 0) {
+        body.position.y += dip / scale;
+        body.updateMatrixWorld(true);
+      }
+    }
+    return { release, place, settle };
+  }
   function bind(r, act, late = null, bounds = 4.117) {
     const { actor, body, upper, head, legs, arms, shade, boss, studio, parts, scale } = r;
     Art.foeTailor.deep(r);
@@ -286,6 +578,7 @@ Art.deepfolk = (() => {
       local: true,
       bounds: new T.Sphere(new T.Vector3(0, 1.237, 0), bounds),
     });
+    const planted = !parts.hover && !studio ? ground(r) : null;
     const lift = new T.Vector3(),
       inverse = new T.Quaternion();
     const settleCloth = studio ? null : Art.drape.bind(parts.cape, legs, arms, boss ? 1.156 : 0.926);
@@ -348,10 +641,15 @@ Art.deepfolk = (() => {
       }
       const motion = { step: cycle, jog, rock, speed, drop, heavy, breath, dt, smash, t, use, game };
       act(u, motion);
-      // After the cast has shifted the hips, bend the knee against the
-      // original foothold. The shin must follow any extra vertical travel.
+      // Clear last frame's bend before applying this frame's recoil.
+      if (u.fall) planted?.release();
       for (const [i, d] of sides.entries()) {
         legs[i].ankle.position.set(0, -0.515, 0);
+        if (planted && !u.fall) {
+          legs[i].thigh.rotation.set(0, 0, 0);
+          legs[i].shin.rotation.set(0, 0, 0);
+          continue;
+        }
         stance(
           legs[i],
           d,
@@ -372,7 +670,8 @@ Art.deepfolk = (() => {
       Art.motion.transfer(actor, u, arms, pose, shock);
       Art.plates.pose(actor, u);
       if (late) late(u, motion, shock);
-      if (!u.fall) {
+      if (planted) planted.place(u, motion);
+      else if (!u.fall) {
         for (let i = 0; i < 2; i++) {
           const { ankle, shin } = legs[i];
           ankle.updateWorldMatrix(true, false);
@@ -388,6 +687,7 @@ Art.deepfolk = (() => {
       if (u.fall) {
         Art.motion.settle(actor, u, body, upper, head, legs, arms, shade, parts.cape);
         parts.ground?.(u, motion);
+        planted?.settle(u);
       }
       rig();
       settleCloth?.(u, t);

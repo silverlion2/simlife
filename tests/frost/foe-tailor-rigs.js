@@ -28,6 +28,9 @@ async function inspect() {
     portraits: 0,
     crops: 0,
     landings: 0,
+    boots: 0,
+    tumbles: 0,
+    brake: 0,
   };
   const check = (ok, note) => {
     if (!ok) throw Error(note);
@@ -326,6 +329,125 @@ async function inspect() {
     render(false);
     actor.visible = true;
   }
+  // A casting order zeroes walk at once. The supporting leg has to stay
+  // under the actor while the other finishes its swing. Query the actual
+  // shoe geometry and the same footprint batch as the gameplay camera.
+  function stride(game, u) {
+    const id = u.hollow;
+    const actor = Art.contours.actor(() => Art.hollow(id));
+    const { soles, state } = actor.userData.footsteps;
+    const pads = soles.map(({ leg }) => ({
+      boot: actor.userData.hitSurface.parts.filter((p) => p.joint === leg.ankle),
+      at: new T.Vector3(),
+    }));
+    const notes = [];
+    const v = {
+      camera: new T.PerspectiveCamera(),
+      scene: new T.Scene(),
+      game,
+      t: 0,
+      feedback: true,
+      footSound(o) {
+        notes.push(o);
+      },
+    };
+    const batch = FrostFX.treads.create(v);
+    const pace = FrostHollows.stats[id][1] / 40;
+    const start = u.z;
+    let stopped = 0;
+    u.z -= 1.17;
+    for (let k = 0; k < 90; k++) {
+      v.t = k / 40;
+      if (k < 41) {
+        u.angle = -0.297 + k * 0.017;
+        u.z += Math.cos(u.angle) * pace;
+        u.x += Math.sin(u.angle) * pace;
+        u.walk += pace * 3.376;
+      } else if (k === 41) {
+        FrostHollows.begin(game, u, id);
+        check(!u.walk && u.order, "cast did not interrupt pursuit");
+      } else if (k < 59) {
+        u.order.t -= 0.025;
+      } else {
+        u.order = null;
+        u.stun = u.iceTime = 0.17;
+      }
+      sample(actor, u, v.t, game);
+      const before = notes.length;
+      batch.contact(actor, false, u.kind === 2);
+      batch.contact(actor, false, u.kind === 2);
+      batch.update();
+      check(notes.length === state.steps && notes.length <= before + 1, "duplicate or missing step");
+      check(k < 59 || (state.freeze && before === notes.length), "frozen boot sounded");
+      let grounded = 0;
+      for (const [i, { leg }] of soles.entries()) {
+        const { boot, at } = pads[i];
+        const f = state.feet[i];
+        const h = Art.motion.support(boot);
+        check(Math.abs(h - f.clearance * actor.scale.y - 0.006) < 0.001, "sliding through the floor");
+        check(Math.abs(leg.ankle.position.length() - 0.515) < 1e-5, "stretched greave");
+        leg.ankle.getWorldPosition(world);
+        if (h < 0.007) grounded++;
+        if (k) {
+          const d = world.distanceTo(at);
+          check(d < 0.31, "snapped ankle " + [id, k, d]);
+          if (k === 41) stopped = Math.max(stopped, d);
+        }
+        if (f.strike) {
+          const o = notes.at(-1);
+          check(h < 0.0091 && f.down && o.inside && o.right === f.d > 0, "unplanted impact");
+          check(
+            Math.hypot(world.x - o.x, world.z - o.z) < 0.119 &&
+              o.material === FrostFootwork.paving(game, o.x, o.z),
+            "misplaced contact",
+          );
+        }
+        at.copy(world);
+      }
+      check(grounded, "no support while stopping");
+      if (k === 25 || k === 49) {
+        sample(actor, u, v.t, game);
+        batch.contact(actor, false, u.kind === 2);
+        for (const [i, { leg }] of soles.entries()) {
+          leg.ankle.getWorldPosition(world);
+          check(state.freeze && world.distanceTo(pads[i].at) < 1e-5, "foot moved on a repeated frame");
+        }
+      }
+    }
+    check(notes.length >= 2 && u.z > start, "step track not exercised");
+    totals.boots += notes.length;
+    totals.brake = Math.max(totals.brake, stopped);
+    // The maul always stays in hand. A diving hook or a suspended lamp can
+    // also be knocked away, leaving the same hand empty during the fall.
+    const count = notes.length;
+    const castOff = id !== 3 && Art.detail === "fast";
+    if (castOff) {
+      const prop = FrostFX.surface.weapon(actor);
+      check(prop, "removable implement stayed attached");
+      Art.release(prop);
+    }
+    const angle = id === 1 ? -2.85 : id === 3 ? -2.28 : -0.566;
+    const hit = { side: Math.sin(angle), forward: Math.cos(angle), force: 1.24, yaw: 1 };
+    Object.assign(u, { hp: 0, stun: 0, iceTime: 0, reaction: { life: 0.328, span: 0.328, hit } });
+    for (let k = 0; k < 19; k++) {
+      u.fall = 0.0001 + k * 0.037;
+      u.reaction.life = Math.max(0, 0.328 - u.fall);
+      sample(actor, u, v.t + u.fall, game);
+      if (!k) {
+        for (const [i, { leg }] of soles.entries()) {
+          leg.ankle.getWorldPosition(world);
+          check(world.distanceTo(pads[i].at) < 0.094, "lost footing before the first buckle");
+        }
+      }
+      const floor = Art.motion.support(actor.userData.hitSurface.parts);
+      check(floor > 0.001, "weapon or limb below stone " + [id, k, floor]);
+      batch.contact(actor, false, u.kind === 2);
+      check(state.freeze && state.feet.every((f) => !f.strike) && notes.length === count, "posthumous step");
+      totals.tumbles++;
+    }
+    Art.release(v.scene);
+    Art.release(actor);
+  }
   function submerged() {
     const game = new Frost.World(
       Frost.initial(0),
@@ -338,6 +460,7 @@ async function inspect() {
     game.h.z = dock.z + 2.81;
     const enemy = (i) => FrostHollows.unit(game.delve, dock, i, dock.x, dock.z, 0);
     const ray = new T.Raycaster();
+    for (const i of [0, 1, 3]) stride(game, enemy(i));
     for (const i of [0, 1]) {
       const actor = Art.contours.actor(() => Art.hollow(i));
       const { geom, draw } = actor.userData.hitSurface;
@@ -487,8 +610,10 @@ async function inspect() {
     const pieces = actor.userData.hitSurface.parts.filter((part) => bones.includes(part.joint));
     const start = totals.lining;
     for (let i = 0; i <= 36; i++) {
-      if (i < 24) u.walk = i * 0.284;
-      else {
+      if (i < 24) {
+        u.walk = i * 0.284;
+        u.z += 0.068;
+      } else {
         if (i === 24) FrostHollows.begin(game, u, 1);
         u.order.t = (u.order.max * (36 - i)) / 12;
       }

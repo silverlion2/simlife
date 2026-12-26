@@ -1963,7 +1963,7 @@ async function render() {
           return false;
         }),
       );
-      ensure(!!gait === id < 4, "missing articulated feet " + id);
+      ensure(!!gait === id < 5, "missing articulated feet " + id);
       const f = cape.userData.inertia;
       ensure(!!f.yoke === (id === 3), "arrow harness not matched to loadout");
       let z = 0;
@@ -1988,8 +1988,9 @@ async function render() {
           for (const [j, boot] of boots.entries()) {
             const foot = gait.state.feet[j];
             const h = Art.motion.support(boot) / m.scale.y;
+            const floor = id === 4 ? 0.006 / m.scale.y : 0.011;
             ensure(
-              Math.abs(h - foot.clearance - 0.011) < 0.001,
+              Math.abs(h - foot.clearance - floor) < 0.001,
               "sole height " + id + "/" + n + "/" + j + " " + h,
             );
             ensure(!foot.strike || foot.down, "contact without support");
@@ -2023,7 +2024,7 @@ async function render() {
       Art.release(m);
     }
     totals.cloth = 6;
-    totals.boots = 4;
+    totals.boots = 5;
   }
   testDrape();
   function testHeraldry() {
