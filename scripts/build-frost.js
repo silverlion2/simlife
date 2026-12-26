@@ -364,6 +364,7 @@ const files = [
     "pursuit",
     "rewind",
     "review",
+    "portrait-arc",
     "still",
     "footways",
     "promenade",

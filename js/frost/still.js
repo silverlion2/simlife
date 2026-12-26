@@ -32,7 +32,7 @@ const FrostStill = (() => {
     if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
     return FrostImpact.zones[Math.min(2, e.tutor ?? g.zone)][e.kind];
   }
-  function reset(view) {
+  function reset(view, entering = false) {
     const p = view.frozen,
       g = view.game,
       e = p.all[p.index];
@@ -96,6 +96,7 @@ const FrostStill = (() => {
       Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
     } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
+    if (!entering && Art.vespers.arena(g)) Art.portraitArc(view, e, p);
     p.panX = p.panY = 0;
     p.r = r;
     p.roll = 0;
@@ -135,7 +136,7 @@ const FrostStill = (() => {
     if (view.guardArc) view.guardArc.visible = false;
     if (view.companion) view.companion.mark.visible = false;
     if (view.silhouette) view.silhouette.visible = false;
-    reset(view);
+    reset(view, true);
     // Start exactly on the combat camera if the player was already using
     // it. Orbit about the visible aim point instead of snapping to a face.
     const c = view.chase;
@@ -151,6 +152,7 @@ const FrostStill = (() => {
     p.yaw = Math.atan2(-lens.x, -lens.z);
     p.pitch = Math.asin(-lens.y);
     $("stillTone").textContent = names[0];
+    solo(p, false);
     $("hud").hidden = true;
     $("stillHud").hidden = false;
     FrostReview.open(view);
@@ -245,6 +247,47 @@ const FrostStill = (() => {
     };
     return touches(0) && (touches(0.265) || touches(-0.265));
   }
+  // Preserve hand-set framing when briefly looking at one combatant.
+  // A different subject or rehearsal frame owns a different composition.
+  function solo(p, active) {
+    p.solo = active;
+    $("stillSolo").setAttribute("aria-pressed", String(active));
+  }
+  function isolate(view) {
+    const p = view.frozen;
+    if (p.solo) {
+      const prior = p.beforeSolo;
+      solo(p, false);
+      p.beforeSolo = null;
+      if (prior && prior.subject === p.index && prior.clip === p.review?.index) Object.assign(p, prior.pose);
+      else reset(view);
+      return;
+    }
+    FrostReview.pause(view);
+    const { x, y, z, yaw, pitch, roll, radius, panX, panY, r } = p;
+    p.beforeSolo = p.review?.focus
+      ? null
+      : {
+          subject: p.index,
+          clip: p.review?.index,
+          pose: { x, y, z, yaw, pitch, roll, radius, panX, panY, r },
+        };
+    FrostReview.act(view, "reset");
+    solo(p, true);
+    reset(view);
+  }
+  function isolateFrame(view, p, hide) {
+    const subject = p.all[p.index];
+    if (subject !== view.game.h) hide(view.hero);
+    if (subject !== view.game.pet) hide(view.companion?.body);
+    hide(view.companion?.guard);
+    for (const [unit, actor] of view.units) if (unit !== subject) hide(actor);
+    for (const model of view.items.values()) hide(model);
+    for (const effect of view.fx) hide(effect.o);
+    for (const model of view.barrage.values()) hide(model);
+    hide(p.review?.group);
+  }
+
   // The screen and the full-resolution PNG use separate render calls.
   // Clip the whole rig (including its own ice shell) only for the draw.
   function render(view) {
@@ -259,12 +302,16 @@ const FrostStill = (() => {
       eye: new T.Vector3(),
     });
     const next = new Set();
+    const hide = (object) => {
+      if (!object?.visible) return;
+      next.add(object);
+      object.visible = false;
+    };
     try {
-      for (const [unit, actor] of view.units) {
-        if (!foreground(p, cam, unit, actor)) continue;
-        next.add(actor);
-        actor.visible = false;
-      }
+      if (p.solo) isolateFrame(view, p, hide);
+      else
+        for (const [unit, actor] of view.units)
+          if (foreground(p, cam, unit, actor)) hide(actor);
       if (
         view.gl?.shadowMap &&
         (next.size !== crop.hidden.size || [...next].some((actor) => !crop.hidden.has(actor)))
@@ -355,6 +402,7 @@ const FrostStill = (() => {
     KeyC: "focus",
     KeyR: "reset",
     KeyL: "lighting",
+    KeyV: "solo",
     KeyH: "hide",
     Tab: "subject",
     Escape: "exit",
@@ -365,9 +413,16 @@ const FrostStill = (() => {
   };
   function act(view, cmd) {
     const p = view.frozen;
+    if (cmd === "focus" && p.review && p.solo) {
+      solo(p, false);
+      p.beforeSolo = null;
+      p.dirty = true;
+    }
     if (FrostReview.act(view, cmd)) return;
     if (cmd === "hide") {
       $("stillHud").hidden = p.hidden = !p.hidden;
+    } else if (cmd === "solo") {
+      isolate(view);
     } else if (cmd === "lighting") {
       p.light = (p.light + 1) % 3;
       $("stillTone").textContent = names[p.light];

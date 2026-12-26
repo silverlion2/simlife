@@ -285,6 +285,56 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
   await scene("14-after");
   await key("Tab");
   await scene("15-subject");
+  if (process.argv.includes("--solo")) {
+    const control = page.locator("#stillSolo");
+    const active = async (value) => {
+      assert.equal(await control.getAttribute("aria-pressed"), String(value));
+    };
+    const plate = async () => {
+      await key("h");
+      await hidden("#stillHud");
+      await frame();
+      const result = await page.screenshot();
+      await key("h");
+      await visible("#stillHud");
+      return result;
+    };
+    const name = await page.textContent("#stillTitle");
+    await active(false);
+    await key("=");
+    await frame();
+    const battle = await plate();
+    await control.click();
+    await active(true);
+    await scene("16-solo");
+    const encounter = await plate();
+    assert(!battle.equals(encounter), "solo command made no change to the framebuffer");
+    await key("v");
+    await active(false);
+    assert(battle.equals(await plate()), "manual framing or shadows changed after a portrait");
+    await key("v");
+    await key("Tab");
+    await active(true);
+    assert.notEqual(await page.textContent("#stillTitle"), name);
+    await scene("17-wand");
+    await key("h");
+    await hidden("#stillHud");
+    await frame();
+    const before = await page.screenshot();
+    const path = await file(page, () => key("f"), "18-wand.png");
+    const png = require("node:fs").readFileSync(path);
+    const size = Math.min(3840 / Math.max(width, height), Math.sqrt(8294400 / (width * height)));
+    assert.equal(png.readUInt32BE(16), Math.floor(width * size));
+    assert.equal(png.readUInt32BE(20), Math.floor(height * size));
+    assert(png.length > 500000);
+    await frame();
+    assert(before.equals(await page.screenshot()), "export disturbed the stopped camera");
+    await key("Escape");
+    await hidden("#stillHud");
+    await visible("#hud");
+    await visible('#battleCam[aria-pressed="true"]');
+    console.log("PASS solo room, held crop, full-resolution print and return to combat");
+  }
   check();
   console.log("PASS natural start, sword knight, dock, party, two cameras, first hit", hit);
 }

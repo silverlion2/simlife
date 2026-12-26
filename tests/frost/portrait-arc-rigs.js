@@ -1,0 +1,215 @@
+"use strict";
+// Check the new field camera on real poses. Keep the geometry test
+// independent of WebGL and the specific implementation of lens scoring.
+const inspect = require("./hallmark-rigs");
+async function verify() {
+  await Art.ready();
+  const T = THREE,
+    S = FrostStill,
+    F = Frost;
+  const ensure = (ok, why) => {
+    if (!ok) throw Error(why);
+  };
+  for (const key of ["stillTitle", "stillSite", "stillSolo"]) {
+    const o = document.createElement(key === "stillSolo" ? "button" : "span");
+    o.id = key;
+    document.body.append(o);
+  }
+  const sum = { views: 0, solo: 0, poses: 0, vertices: 0, returned: 0, maximumYaw: 0 };
+  const matrix = new T.Matrix4(),
+    v = new T.Vector3();
+  function gate(view, actor, id) {
+    const p = view.frozen;
+    const d = actor.userData.hitSurface;
+    const head = d.parts.find((part) =>
+      actor === view.hero ? part.garment === 4 : part.region === "头部",
+    ).joint;
+    const facing = head.getWorldDirection(v);
+    const yaw = Math.abs(FrostChase.wrap(p.yaw - Math.atan2(facing.x, facing.z)));
+    sum.maximumYaw = Math.max(sum.maximumYaw, yaw);
+    ensure(yaw <= (p.solo ? 1.168 : 1.722), "back to camera " + [id, yaw]);
+    const eye = view.camera;
+    const range = p.radius * Math.cos(p.pitch);
+    eye.position.set(
+      p.x + range * Math.sin(p.yaw),
+      Math.max(0.156, p.y + p.radius * Math.sin(p.pitch)),
+      p.z + range * Math.cos(p.yaw),
+    );
+    eye.lookAt(p.x, p.y, p.z);
+    eye.updateMatrixWorld();
+    matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(d.draw.matrixWorld);
+    const pos = d.geom.attributes.position;
+    let low = 1,
+      high = -1,
+      width = 0;
+    for (let j = 0; j < pos.count; j++) {
+      v.fromBufferAttribute(pos, j).applyMatrix4(matrix);
+      low = Math.min(low, v.y);
+      high = Math.max(high, v.y);
+      width = Math.max(width, Math.abs(v.x));
+    }
+    ensure(
+      width < 0.867 && high <= 0.855 && low >= -0.922 && high - low > 1.01,
+      "subject cropped " + [id, view.w, view.h, low, high, width],
+    );
+    sum.vertices += pos.count;
+    sum.views++;
+    if (p.solo) sum.solo++;
+  }
+  const pose = (p) =>
+    JSON.stringify([p.index, p.yaw, p.pitch, p.x, p.y, p.z, p.radius, p.roll, p.panX, p.panY, p.r, p.light]);
+  const caption = () => document.getElementById("stillSolo").getAttribute("aria-pressed");
+  const original = Art.lighting.render;
+  const fault = Error("interrupted export");
+  function checkIsolation(view, actor) {
+    const all = [
+      view.hero,
+      ...view.units.values(),
+      ...view.items.values(),
+      ...view.fx.map((q) => q.o),
+      ...view.barrage.values(),
+      view.companion.body,
+      view.companion.guard,
+    ];
+    const initial = all.map((o) => o.visible);
+    const gl = view.gl;
+    let drew = 0;
+    try {
+      Art.lighting.render = (v, s, c) => {
+        ensure(view === v && s === view.scene && c === v.camera, "substituted scene");
+        for (const o of all) ensure(o.visible === (o === actor), "other combatant or scenery leak");
+        if (!drew++) {
+          ensure(gl.shadowMap.needsUpdate, "stale shadow");
+          throw fault;
+        }
+      };
+      gl.shadowMap.needsUpdate = false;
+      try {
+        S.render(view);
+      } catch (err) {
+        if (err !== fault) throw err;
+      }
+      ensure(
+        all.every((o, i) => o.visible === initial[i]),
+        "interrupted render did not restore the field",
+      );
+      S.render(view);
+      ensure(drew === 2 && all.every((o, i) => o.visible === initial[i]), "export did not restore field");
+      sum.returned++;
+    } finally {
+      Art.lighting.render = original;
+    }
+  }
+  let seed = 7941;
+  const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (const zone of [0, 1, 2]) {
+    Art.configure(zone === 1);
+    const g = new F.World(F.initial(0), () => {}, rng);
+    g.s.wins.fill(4);
+    g.s.best = 6;
+    ensure(g.enter(zone, 1, -1, true), "locked arena");
+    const scene = new T.Scene(),
+      gl = { shadowMap: { needsUpdate: false } };
+    const view = Object.assign(Object.create(FrostView.prototype), {
+      game: g,
+      scene,
+      gl,
+      units: new Map(),
+      quality: "fine",
+      treads: { contact() {} },
+      t: 0,
+      camera: new T.PerspectiveCamera(49.5, 1, 0.093, 184),
+    });
+    const hero = (view.hero = view.forgeKnight(g.s.equip));
+    scene.add(hero);
+    let prior = 0;
+    for (const [tick, w, h] of [
+      [10, 960, 600],
+      [210, 1920, 1080],
+      [263, 1170, 1080],
+      [292, 2560, 1080],
+      [309, 1366, 768],
+    ]) {
+      for (; prior < tick; prior++) g.step(0.02);
+      view.t = tick * 0.02;
+      Object.assign(view, { w, h });
+      view.camera.aspect = w / h;
+      view.camera.fov = Math.max(49.5, Math.min(71, (65 * h) / w));
+      view.camera.updateProjectionMatrix();
+      hero.userData.pose(FrostFencing.pose(g), view.t, g);
+      view.poseUnits();
+      scene.updateMatrixWorld(true);
+      const before = JSON.stringify([g.h, g.enemies, g.s, seed]);
+      const p = (view.frozen = { index: 0, all: [g.h, ...g.enemies], light: 1 });
+      const props = Array.from({ length: 6 }, () => new T.Group());
+      props[1].visible = false;
+      view.items = new Map([
+        [1, props[0]],
+        [2, props[1]],
+      ]);
+      view.barrage = new Map([[1, props[2]]]);
+      view.fx = [{ o: props[3] }];
+      view.companion = { body: props[4], guard: props[5] };
+      for (let i = 0; i < p.all.length; i++) {
+        const actor = i ? view.units.get(p.all[i]) : hero;
+        const id = [zone, tick, i];
+        S.act(view, i ? "subject" : "reset");
+        gate(view, actor, id);
+        Object.assign(p, { panX: 0.47, panY: 0.381, roll: 0.13, radius: 3.85 });
+        const previous = pose(p);
+        S.act(view, "solo");
+        ensure(p.solo && caption() === "true", "solo control");
+        gate(view, actor, id);
+        checkIsolation(view, actor);
+        S.act(view, "solo");
+        ensure(!p.solo && caption() === "false" && pose(p) === previous, "manual camera lost");
+      }
+      S.act(view, "solo");
+      S.act(view, "subject");
+      S.act(view, "solo");
+      ensure(!p.solo && p.index === 0, "subject selection reverted");
+      gate(view, hero, [zone, tick, 0]);
+      ensure(before === JSON.stringify([g.h, g.enemies, g.s, seed]), "photography modified the simulation");
+      sum.poses++;
+      view.companion = null;
+    }
+    if (zone === 0) {
+      // Keep the real stowed bow, raised shield and long butt of the
+      // halberd inside both the narrow desk and an ultra-wide frame.
+      hero.removeFromParent();
+      for (let skin = 0; skin < 7; skin++) {
+        const fitted = g.s.equip.slice();
+        fitted[0] = FrostArsenal.styled(fitted[0], skin, 2);
+        const actor = (view.hero = view.forgeKnight(fitted));
+        scene.add(actor);
+        const p = (view.frozen = { index: 0, all: [g.h], solo: true, light: 0 });
+        for (const [w, h] of [
+          [960, 600],
+          [1170, 1080],
+          [3440, 1440],
+        ]) {
+          view.w = w;
+          view.h = h;
+          view.camera.aspect = w / h;
+          view.camera.fov = Math.max(49.5, Math.min(71, (65 * h) / w));
+          view.camera.updateProjectionMatrix();
+          for (const swing of [0, 0.24, 0.12]) {
+            actor.userData.pose({ ...g.h, angle: 1.295, walk: 0, cast: 0, swing, combo: 2 }, 1.222 + swing);
+            scene.updateMatrixWorld(true);
+            S.act(view, "reset");
+            gate(view, actor, ["weapon", skin, swing]);
+          }
+        }
+        Art.release(actor);
+      }
+      Art.release(hero);
+    }
+    Art.release(scene);
+  }
+  sum.maximumYaw = Math.round((sum.maximumYaw * 180) / Math.PI);
+  return sum;
+}
+inspect(verify, "Verified the frozen field lens and solo camera").catch((e) => {
+  console.error(e.stack);
+  process.exitCode = 1;
+});

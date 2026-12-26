@@ -299,6 +299,36 @@
   border-radius: 3px;
   box-shadow: 0 5px 18px #0009;
 }
+#stillSolo {
+  justify-self: start;
+  pointer-events: auto;
+  margin-top: 5px;
+  padding: 4px 10px 5px 6px;
+  background: linear-gradient(135deg, #273241f2, #0b131ef5);
+  border: 1px solid #a9997088;
+  color: #f1e7cf;
+  font-size: 14px;
+  cursor: pointer;
+}
+#stillSolo kbd {
+  display: inline-block;
+  margin-right: 8px;
+  border: 1px solid #b7975c75;
+  border-radius: 2px;
+  padding: 1px 5px;
+  background: #0b1016c9;
+  color: var(--gold);
+  font: 14px Georgia;
+}
+#stillSolo:is(:focus-visible, :hover) {
+  color: #fff0c5;
+  border-color: var(--gold);
+}
+#stillSolo[aria-pressed="true"] {
+  background: linear-gradient(135deg, #744424, #321e0f);
+  border-color: #efc272;
+  color: #ffe7aa;
+}
 .still-ribbon p {
   margin: 0 11px 0 2px;
   color: #d4dbe4;

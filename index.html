@@ -348,7 +348,12 @@
         </div>
       </section>
       <aside id="stillHud" aria-label="战场定格" hidden>
-        <header><span>战场定格</span><strong id="stillTitle"></strong><small id="stillSite"></small></header>
+        <header>
+          <span>战场定格</span>
+          <strong id="stillTitle"></strong>
+          <small id="stillSite"></small>
+          <button id="stillSolo" type="button" data-act="still:solo" aria-pressed="false" title="暂时收起其他角色、散落装备与招式特效，再按 V 恢复"><kbd>V</kbd>只看主体</button>
+        </header>
         <div id="reviewHead" hidden>
           <span>演武回看</span><small id="reviewCount"></small>
           <div><strong id="reviewValue"></strong><b id="reviewInfo"></b></div>
@@ -741,6 +746,7 @@
     <script src="js/frost/pursuit.js"></script>
     <script src="js/frost/rewind.js"></script>
     <script src="js/frost/review.js"></script>
+    <script src="js/frost/portrait-arc.js"></script>
     <script src="js/frost/still.js"></script>
     <script src="js/frost/footways.js"></script>
     <script src="js/frost/promenade.js"></script>

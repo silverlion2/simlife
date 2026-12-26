@@ -85,8 +85,8 @@ Art.lighting = (() => {
     uniform sampler2D image,shade,fringe,halo,veil;
     uniform vec2 low;
     uniform float glow,contact,focus;
-    // Physical focus distance in metres. Only the conversation lens uses
-    // this pass. Nearby player-facing surfaces must not bleed into the sky.
+    // Focus in metres for conversations and solo field portraits.
+    // Nearby player-facing surfaces must not bleed into the sky.
     vec3 portrait(vec3 here) {
       if (focus<=0.) return here;
       float farZ=-unproject(at).z;
@@ -279,7 +279,11 @@ Art.lighting = (() => {
         cache.set(gl,next);
       }
       if(scene===view.scene)view.paving?.reflect(view,camera);
-      const focus=view.parley?.camera===camera?(view.parley.exhibit>=0?2.37:1.84):0;
+      const focus = view.parley?.camera === camera
+        ? (view.parley.exhibit >= 0 ? 2.37 : 1.84)
+        : view.frozen?.solo && scene === view.scene && camera === view.camera
+          ? view.frozen.radius + Math.min(1.4, 0.56 * view.frozen.r)
+          : 0;
       next.draw(scene,camera,size.x,size.y,focus);
     } catch(err) {
       release(view);
