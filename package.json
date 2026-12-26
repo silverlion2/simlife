@@ -31,6 +31,7 @@
     "test:frost:optics": "node tests/frost/vespers-rigs.js --source && node tests/frost/wrought-ui.js --source && node tests/frost/waylight-rigs.js --source --gpu --vaults",
     "test:frost:glean": "node --test tests/frost/glean.test.js && node tests/frost/glean-layout.js --source",
     "test:frost:glean:pc": "node tests/frost/glean-browser.js --source",
+    "test:frost:drops": "node tests/frost/drop-rigs.js --source && node --test tests/frost/glean.test.js tests/frost/hallmark.test.js",
     "test:frost:harbor:rigs": "node --test tests/frost/injury.test.js && node tests/frost/quay-rigs.js --source",
     "test:frost:harbor:pc": "node tests/frost/quay-scenes.js --source",
     "test:frost:lights": "node tests/frost/vespers-rigs.js --source && node tests/frost/waylight-rigs.js --source && node tests/frost/topple-rigs.js --source && node tests/frost/waylight-browser.js --source --full",

@@ -731,3 +731,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 战场肖像
 
 `npm run test:frost:isolation` 先按五组桌面尺寸和七种兵器姿态核验可见范围，再模拟画面导出中断。实机流程从新角色走到暮林第一击，拉近后点「只看主体」，核对返回前后的原图。换到法师，收起界面、导出 3840×2160 的 PNG，回到战斗时保留肩后视角。
+
+### 落地的实物
+
+`npm run test:frost:drops` 对照穿戴模型、投影和拾取范围，检查普通与带署名的物品、密集掉落、洞壁与桥头。用两种视角实际投点，名牌、菱形与模型须指向同一件物品。收取、撤离、开始对练和回看之后都不得留下多余的物品或可点区域。
