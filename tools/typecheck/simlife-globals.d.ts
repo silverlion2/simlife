@@ -139,3 +139,4 @@ declare var FrostTroupe: typeof import("../../js/frost/troupe");
 declare var FrostInjury: typeof import("../../js/frost/injury");
 declare var FrostDebrief: typeof import("../../js/frost/debrief");
 declare var FrostViewport: typeof import("../../js/frost/viewport");
+declare var FrostKnell: typeof import("../../js/frost/knell");

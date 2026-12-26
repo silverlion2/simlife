@@ -794,7 +794,7 @@
         for (const r of t.rooms) {
           const active = t.active === r.id,
             old = marks.get(r);
-          const key = [r.cleared, active, r.kind === "vault" && t.lamps === 2].join("/");
+          const key = [r.cleared, active, r.kind === "vault" && FrostTrail.vaultOpen(t)].join("/");
           if (old?.key === key) continue;
           if (old) Art.release(old.o);
           const f = new Form();
@@ -812,7 +812,7 @@
           else if (r.kind === "chest") reliquary(f, r.cleared);
           else if (r.kind === "light") lamp(f, r.cleared, t.region);
           else if (r.kind === "rescue") cage(f, r.cleared);
-          else if (r.kind === "vault" && !r.cleared) seal(f, t.lamps === 2, t.region);
+          else if (r.kind === "vault" && !r.cleared) seal(f, FrostTrail.vaultOpen(t), t.region);
           else if (r.kind === "dock") {
             band(f, bronze, 0.94, 1.04, 0.021);
             for (let i = 0; i < 8; i++) {

@@ -129,6 +129,9 @@ const FrostHallmark = (() => {
   // When the locker also fills, a normal wave must not consume the last
   // place that existed for the second-step prize on departure.
   function reserve(g, next) {
+    // The selected night piece rolls only when the final room is
+    // secure. Reserve space for it throughout the crossing.
+    if (g.trail?.night && !g.trail.night.granted) return true;
     return !next.imprint?.hallmark && active(g)?.wins === 1;
   }
   function sample(piece, zone) {
@@ -213,7 +216,7 @@ const FrostHallmark = (() => {
       (finalSpace && (rescue || reserve(g, next))) ||
       next.tier < 2 ||
       !next.imprint?.mods.length ||
-      (weakest && weakest.tier < 2)
+      (weakest && weakest.tier < 2 && next !== g.trail?.night?.prize)
     );
   }
   // A quote is for ONE physical item, evaluated against the pack as it

@@ -119,6 +119,7 @@ const files = [
     "armor",
     "limbs",
     "crates",
+    "knell",
     "voyage",
     "canto",
     "trail",

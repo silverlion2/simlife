@@ -3,6 +3,7 @@
 // All decisions (including draft options) are reproducible after a rest.
 const FrostVoyage = (() => {
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
+  const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   const cap = 999999999;
   const maximum = 12;
   const tau = Math.PI * 2;
@@ -65,6 +66,7 @@ const FrostVoyage = (() => {
       school: 0,
       recovered: [0, 0, 0],
       crew: 0,
+      bells: knell.initial(),
       dust: 0,
       gems: [0, 0, 0, 0],
       attempts: 0,
@@ -142,6 +144,7 @@ const FrostVoyage = (() => {
       !a.recovered.every((n, i) => num(n) && (!n || data.wins[i]) && (n || !(a.crew & (1 << i))))
     )
       return false;
+    if (!knell.valid(data)) return false;
     if (a.wins && !ready(data)) return false;
     if (a.ending && !a.wins) return false;
     if (!a.ending && (a.attempts || a.gems.some(Boolean) || a.dust)) return false;
@@ -289,7 +292,7 @@ const FrostVoyage = (() => {
   }
   function peril(g) {
     const l = g.leg;
-    const arena = g.zone === 4 ? 1.57 : g.trail ? 1.45 : g.zone === 3 ? 1.15 : 1;
+    const arena = g.zone === 4 ? 1.57 : g.trail ? 1.45 * knell.peril(g.trail) : g.zone === 3 ? 1.15 : 1;
     return arena * (l ? 1.02 + (l.depth - 1) * 0.16 + (l.risk ? 0.22 : 0) : g.s.saga.aid ? 0.68 : 1);
   }
   function help(index, level, boost = false) {

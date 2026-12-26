@@ -3,9 +3,12 @@
 const Frost = (() => {
   const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
   const prism = typeof module !== "undefined" ? require("./prism") : FrostPrism;
+  const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   // A late contact from a duel that was left and re-entered cannot
   // credit the current run or strike a copy in a different encounter.
   const foreignDuelist = (g,e) => (e.lookingGlass&&g.prism?.owner!==e) ||
+    (e.knell&&g.trail?.night?.owner!==e) ||
+    (e.reliquary&&g.trail?.night?.keeper!==e) ||
     (e.boarder!=null&&g.boarding?.captain!==e&&g.boarding?.gunner!==e);
   const journal = typeof module !== "undefined" ? require("./journal") : FrostJournal;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
@@ -327,7 +330,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,knell?:boolean,reliquary?:boolean,shell?:boolean,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   /** @typedef {[number,number,number,number,number]} Joinery */
   /** @typedef {{skin:number,style:number,ornament:number,joinery?:Joinery}} Drawing */
   /** @typedef {{site:number,type:number,level:number,skin:number,style:number,turn:number,ornament?:number,joinery?:Joinery,standing?:number}} Building */
@@ -444,6 +447,7 @@ const Frost = (() => {
     if (s?.civic && typeof s.civic === "object" && s.civic.south === undefined) s.civic.south = null;
     if (s?.civic && typeof s.civic === "object" && s.civic.convoy === undefined) s.civic.convoy = null;
     if (s?.saga === undefined && s && typeof s === "object") s.saga = fleet.initial();
+    if (s?.saga && typeof s.saga === "object" && s.saga.bells === undefined) s.saga.bells = knell.initial();
     if (s?.tide === undefined && s && typeof s === "object") s.tide = tideState();
     if (s?.music === undefined && s && typeof s === "object") s.music = s.sound ? 1 : 0;
     if (s?.mini === undefined && s && typeof s === "object") s.mini = false;
@@ -1209,13 +1213,15 @@ const Frost = (() => {
         (zone !== 3 || this.s.tide.tower > 0)
       );
     }
-    explore(zone, rank = 1) {
+    explore(zone, rank = 1, night = -1) {
+      if (night !== -1 && !knell.can(this.s,zone,rank,night)) return false;
       if (!this.town || zone >= 3 || !this.accessible(zone, rank) || !this.clears(zone)) return false;
       this.home();
       this.ration = civic.depart(this);
       this.zone = zone;
       this.rank = rank;
       this.trail = trails.make(zone, Math.floor(this.random() * 4294967296) >>> 0);
+      if (night !== -1) this.trail.night = knell.create(this.trail, night);
       this.h.z = trails.span;
       this.h.angle = Math.PI;
       this.recall();
@@ -1740,6 +1746,7 @@ const Frost = (() => {
           (this.riposte > 0 ? (stats.counts[4] >= 6 ? 1.8 : 1.35) : 1) *
           multiplier *
           (e.breach > 0 ? 1.23 : 1) *
+          (e.knell && e.shell ? 0.646 : 1) *
           (crit ? stats.critDamage : 1) *
           (0.92 + this.random() * 0.16),
       );
@@ -1860,7 +1867,7 @@ const Frost = (() => {
     // A misdirected hostile shot can finish a guard. It does not roll
     // player affixes, lifesteal, weapon chains, sigils or a second crit.
     crossfire(e, origin) {
-      if (e.hp <= 0 || e.shield || e.kind === 2 || this.result) return;
+      if (e.hp <= 0 || e.shield || e.kind === 2 || this.result || foreignDuelist(this,e)) return;
       const n = Math.max(1, Math.round(e.max * (e.elite ? 0.078 : e.creature ? 0.102 : 0.178)));
       this.tally.strayDamage += Math.min(e.hp, n);
       e.hp -= n;
@@ -1876,6 +1883,7 @@ const Frost = (() => {
       if (e.hp <= 0) this.down(e);
     }
     down(e) {
+      if (foreignDuelist(this,e)) return;
       // Resolve the last contact against the old suit, then re-fit the
       // practice target before any follow-up hit can use the old breach.
       if (e.hp <= 0 && e.hobbled && this.siege) bastion.quarrel.cut(this, e, "fall");
@@ -1895,6 +1903,11 @@ const Frost = (() => {
       }
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
+        if (e.knell) knell.down(this,e);
+        if (e.reliquary) {
+          this.emit("death",e);
+          return;
+        }
         if (this.prism) return prism.down(this,e);
         if (this.boarding) return boarding.down(this,e);
         if(this.vigil)return curfew.down(this,e);
@@ -1918,6 +1931,7 @@ const Frost = (() => {
       // An unfinished boarding can be retried from the same gangway.
       if (this.prism && !this.prism.granted) return;
       if (this.boarding && !this.boarding.granted) return;
+      if (e.reliquary && !this.trail?.night?.granted) return;
       this.rewarded.add(e);
       const boss = e.kind === 2,
         s = this.s;
@@ -1949,10 +1963,11 @@ const Frost = (() => {
       if (boss || this.random() < (this.delve ? 0.215 : 0.33) || this.summary.kills === 1) {
         const randomSlot = Math.floor(this.random() * slots.length);
         const order = boss ? hallmark.target(this) : null;
+        const watch = e.reliquary ? this.trail?.night : null;
         // Early victories include a primary piece while the rest of a run
         // rolls across every slot, including the new defensive pieces.
         const slot =
-          order?.wins ? order.slot : boss && !this.delve && this.zone < 3 && !this.clears(this.zone)
+          watch ? watch.slot : order?.wins ? order.slot : boss && !this.delve && this.zone < 3 && !this.clears(this.zone)
             ? [0, 1, 2][this.zone]
             : boss && this.wreck
               ? this.wreck.slots[randomSlot % 3]
@@ -1981,6 +1996,7 @@ const Frost = (() => {
             tier * 3 +
             bonus +
             (boss && this.wreck ? this.wreck.count : 0) +
+            (watch ? 3 : 0) +
             Math.floor(this.random() * 4),
         );
         const gear = {
@@ -2014,6 +2030,7 @@ const Frost = (() => {
           this.delve.relic = gear;
         }
         heritage.roll(this, e, gear);
+        if (watch) knell.award(this,e,gear);
         if (order) this.hunt = hallmark.mark(this, order, gear);
         this.drops.push({ x: e.x, z: e.z, gear });
         this.emit("drop", gear);
@@ -2051,7 +2068,7 @@ const Frost = (() => {
           if (!this.town && !this.result) this.summary.gold += s.stock[4] - gold;
           if (voyagePrize) voyagePrize.destination = "背包与装备箱均满 · 已分解";
           this.say(hold ?
-            (this.wreck ? "保留最后一格给救援奖励，普通掉落已分解" : "保留最后一格给追猎战利品，普通掉落已分解")
+            (this.wreck ? "保留最后一格给救援奖励，普通掉落已分解" : this.trail?.night ? "保留最后一格给夜渡装备，普通掉落已分解" : "保留最后一格给追猎战利品，普通掉落已分解")
             : "背包已满，新掉落已分解");
           return;
         }
@@ -2069,6 +2086,7 @@ const Frost = (() => {
     finish(win) {
       if (this.practice) return;
       if (this.town || this.result) return;
+      if (win && this.trail?.night && !knell.settle(this)) return;
       if (this.prism) {
         if (win) {
           if (!prism.settle(this)) return;
@@ -2111,6 +2129,7 @@ const Frost = (() => {
         } else if (this.trail) {
           if (this.trail.rescued) neighbors.record(this.s, "rescue");
           trails.recover(this);
+          if (this.trail.night) this.reward(this.trail.night.keeper, true);
         } else if (this.zone === 4) {
           neighbors.record(this.s, "clock");
           this.s.saga.wins = Math.min(capacity, this.s.saga.wins + 1);
@@ -2347,6 +2366,7 @@ const Frost = (() => {
       }
       if (impact.step(this, e, dt, true, prior)) return;
       if (this.prism) return prism.ai(this, e, dt, prior);
+      if (e.knell) return knell.ai(this, e, dt, impact.prepare);
       if (e.roadborn != null) return roadborn.step(this, e, dt, prior);
       if (this.boarding) return boarding.ai(this,e,dt,prior);
       if(this.vigil)return curfew.ai(this,e,dt,prior);
@@ -2469,7 +2489,7 @@ const Frost = (() => {
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
-      const lightStep=(this.kindling||this.prism)?{x:h.x,z:h.z}:null;
+      const lightStep=(this.kindling||this.prism||this.trail?.night)?{x:h.x,z:h.z}:null;
       const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.enemies.some(
         (e) =>
@@ -2628,8 +2648,11 @@ const Frost = (() => {
       if (this.prism && lightStep) {
         prism.tick(this, dt, lightStep);
         if (this.result) return;
-      } else if(lightStep)kindling.tick(this,dt,lightStep);
-      if (this.trail) trails.scout(this, dt);
+      } else if(lightStep&&this.kindling)kindling.tick(this,dt,lightStep);
+      if (this.trail) {
+        trails.scout(this,dt,lightStep);
+        if(this.result)return;
+      }
       if (this.siege || this.practice?.sluice?.artillery) {
         bastion.tick(this, dt, incoming);
         if (this.result) return;

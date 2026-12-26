@@ -2,6 +2,7 @@
 // Nine chambers, linked by permanent stone spans. Use the same footprint
 // for collision, routing, the playable scene and the two map projections.
 const FrostTrail = (() => {
+  const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   const span = 16,
     half = 6.28,
     link = 2.07;
@@ -108,6 +109,7 @@ const FrostTrail = (() => {
       rooms,
       spans,
       active: -1,
+      night: /** @type {ReturnType<typeof knell.create>|null} */ (null),
       last: 7,
       lamps: 0,
       visited: 0,
@@ -138,13 +140,14 @@ const FrostTrail = (() => {
     const j = Math.max(0, Math.min(2, Math.round(z / span) + 1));
     return t.rooms[i + 3 * j];
   }
+  const platform = (dx, dz) => Math.max(dx, dz) < half && dx + dz < 2 * half - 1.33;
   function inside(t, x, z) {
     const r = t.active < 0 ? nearest(t, x, z) : t.rooms[t.active];
     const u = x - r.x,
       v = z - r.z;
     const dx = Math.abs(u),
       dz = Math.abs(v);
-    if (Math.max(dx, dz) < half && dx + dz < 2 * half - 1.33) return true;
+    if (platform(dx, dz)) return true;
     if (t.active >= 0) return false;
     return (
       (dx <= link && dz <= span / 2 && r.links.includes(r.id + (v > 0 ? 3 : -3))) ||
@@ -224,7 +227,7 @@ const FrostTrail = (() => {
       const elite = i === 0 && !boss && r.kind !== "rescue";
       const kind = boss ? 2 : i % 3 === 1 ? 1 : 0;
       const size = boss ? 6380 : elite ? 1795 : kind ? 357 : 465;
-      const max = Math.round(size * (1 + g.zone * 0.83) * (1 + (g.rank - 1) * 0.33));
+      const max = knell.scale(t, Math.round(size * (1 + g.zone * 0.83) * (1 + (g.rank - 1) * 0.33)));
       const a = angle + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.64;
       const radius = boss ? 1.7 : i === 0 ? 2.33 : 3.65;
       g.enemies.push({
@@ -244,6 +247,10 @@ const FrostTrail = (() => {
         elite: elite ? ((g.zone + r.id) % 3) + 1 : 0,
         pulse: 1.32,
       });
+    }
+    if (final && t.night) {
+      const keeper = (t.night.keeper = g.enemies.find((e) => e.kind === 2 && e.hp > 0));
+      keeper.reliquary = true;
     }
     g.emit("room", r);
   }
@@ -270,7 +277,19 @@ const FrostTrail = (() => {
     g.trail.chest = true;
     g.emit("cache", { ...room, gold, retained: g.summary.gear > items });
   }
-  function scout(g, dt) {
+  function scout(g, dt, prior = g.h) {
+    survey(g, dt);
+    const t = g.trail;
+    if (!t.night) return;
+    const h = g.h,
+      r = nearest(t, h.x, h.z);
+    // The entry threshold is inset so a new chamber never locks the
+    // player on its bridge. A guard can later knock them back to the
+    // rim. A bell may reach a visited room anywhere on the actual floor.
+    const onFloor = r.visited && platform(Math.abs(h.x - r.x), Math.abs(h.z - r.z));
+    knell.tick(g, r, dt, prior || h, onFloor);
+  }
+  function survey(g, dt) {
     const t = g.trail;
     if (t.active >= 0) {
       if (t.rescued && (t.allyCooldown -= dt) <= 0 && g.intro <= 0) {
@@ -290,9 +309,9 @@ const FrostTrail = (() => {
     }
     reveal(t, r);
     if (r.cleared) return;
-    if (r.kind === "vault" && t.lamps < 2) {
+    if (r.kind === "vault" && !knell.vaultOpen(t)) {
       if (!t.lockedHint) {
-        g.say("封印未解 · 先点亮两盏引航灯");
+        g.say(t.lamps < 2 ? "封印未解 · 先点亮两盏引航灯" : "封印未解 · 先击败执铃人");
         t.lockedHint = true;
       }
       return;
@@ -315,8 +334,18 @@ const FrostTrail = (() => {
   function clear(g) {
     const t = g.trail,
       room = t.rooms[t.active];
-    if (!room || room.cleared || g.result) return;
-    room.cleared = true;
+    if (!room || g.result) return;
+    if (t.night?.state === "enter") {
+      // The room stays shut during the apparition. Do not leave a shot
+      // frozen for a second, then resume it under the player's feet.
+      g.shots = [];
+      g.danger = [];
+      g.ember = null;
+      return;
+    }
+    const extra = knell.release(t);
+    if (room.cleared && !extra) return;
+    if (!extra) room.cleared = true;
     t.active = -1;
     t.visible++;
     g.shots = [];
@@ -325,6 +354,7 @@ const FrostTrail = (() => {
     g.target = g.lock = null;
     g.drops.forEach((d) => g.collect(d));
     g.drops = [];
+    if (extra) return;
     if (room.kind === "vault") {
       g.finish(true);
       return;
@@ -343,6 +373,7 @@ const FrostTrail = (() => {
   ];
   function instrument(g, e) {
     if (e.turn % 2 === 0) return false;
+    if (knell.intercede(g, e)) return true;
     e.castTime = [1.37, 1.28, 1.662][g.zone];
     e.castLength = e.castTime;
     e.aim = e.angle;
@@ -427,6 +458,7 @@ const FrostTrail = (() => {
     regions,
     kinds,
     affixes,
+    vaultOpen: knell.vaultOpen,
     specials,
     instrument,
     channel,
