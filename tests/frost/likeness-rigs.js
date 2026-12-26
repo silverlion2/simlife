@@ -97,8 +97,13 @@ async function likeness() {
     if (i % 6 === 5) sketch(look, true);
   }
   const covered = sketch({ ...hidden, helm: 1 }, true);
-  // Long beard, dense curls, both brows split and the widest pigment.
-  for (const close of [true,false]) sketch({...hidden,age:2,beard:5,hair:3,scar:1,brow:4,paint:4},close);
+  // Dense curls, coils and double plaits all have to fit with the
+  // longest beard, both brows split and the widest pigment.
+  for (const close of [true, false]) {
+    for (const hair of [3, 4, 5]) {
+      sketch({ ...hidden, age: 2, beard: 5, hair, scar: 1, brow: 4, paint: 4 }, close);
+    }
+  }
   const folded = sketch({ ...hidden, helm: 1, hair: 4 }, true);
   ensure(same(covered.xyz, folded.xyz) && same(covered.rgb, folded.rgb), "hair leaked through the shell");
 

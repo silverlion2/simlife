@@ -267,8 +267,11 @@ Art.likeness = (() => {
       const fallen = v.hair === 4 ? -3.44*bell(a-.219,.174) + 2.19*bell(a+.386,.217) : 0;
       const hair = roots + recession * bell(r - .562, .282) - peak * bell(a + .051, .287) + fallen;
       const brow = lerp(hair, 68 + 4.61 * sin(6 * a), band(r, 0.54, 0.984));
-      const taper = lerp(brow, [-12,-20,3,-17,-8,-11][v.hair], band(r,.916,1.137));
-      const ear = lerp(taper, 34 + 4.337 * sin(9 * a), band(r, 1.18, 1.426));
+      // Roll the temple back in two steps. The growth thins as it turns
+      // around the front of the ear and stays out of the outer ear fold.
+      const temple = lerp(brow, 21.31 + 3.69 * sin(12.63 * a), band(r, .843, 1.079));
+      const taper = lerp(temple, [-9,-16,3,-12,-6,-8][v.hair], band(r, .984, 1.157));
+      const ear = lerp(taper, 27.283 + 4.337 * sin(9 * a), band(r, 1.161, 1.526));
       const neck =
         [-53, -69, -62, -68, -71, -59][v.hair] -
         (v.hair === 4 ? 19.18 : 12.29) * bell(r - 2.521, 0.282) -
@@ -1472,6 +1475,7 @@ Art.likeness = (() => {
     const light = [];
     const dark = [];
     const breakUp = 4.781 * sin(guide[1][0] * 0.361 + guide[0][2] * 0.411);
+    const fringe = !out && (m.v.hair === 1 || m.v.hair === 2);
     let j, h;
     sheet(f, pelt(tone), studio ? 14 : 6, steps, (u, v) => {
       if (!u) {
@@ -1486,6 +1490,7 @@ Art.likeness = (() => {
         across.crossVectors(axis, up).normalize();
         up.crossVectors(across, axis).normalize();
         h = max(0.07, line[j][3]);
+        if (fringe) h *= .931 + .067*sin(v*10.883+breakUp) + .039*cos(23.719*v-breakUp);
         if (studio && !out) {
           for (const d of sides) {
             const offset = d * (0.339 + 0.267 * sin(6.168 * v + breakUp + d));
@@ -1502,7 +1507,8 @@ Art.likeness = (() => {
       }
       const s = (u - 0.5) * tau;
       const turn = 0.71 * sin(v * 4.38 + breakUp) + 0.319 * sin(s * 2 + breakUp);
-      const ridge = 0.731 + 0.414 * abs(sin(5 * s + turn));
+      const ridge = fringe ? .917 + .157*cos(2*s + 4.711*v + turn) + .088*sin(3*s + breakUp + 8.832*v)
+        : 0.731 + 0.414 * abs(sin(5 * s + turn));
       const x = h * sin(s) * (0.93 + 0.085 * ridge),
         z = h * slim * cos(s) * (0.61 + ridge * 0.423);
       const glow = ridge * (0.72 + 0.311 * sin(pi * v)) * (0.881 + 0.247 * cos(2 * s + turn));
@@ -1513,7 +1519,7 @@ Art.likeness = (() => {
         glow,
         glow,
         glow,
-        u * .168 + turn * .0083,
+        u * .168 + turn * .0083 + (fringe ? .017*sin(3.77*v + breakUp) : 0),
         v * .616,
       ];
     });
@@ -1529,7 +1535,8 @@ Art.likeness = (() => {
     const short = style === 0,
       part = style === 1,
       curls = style === 3,
-      bound = style === 4;
+      bound = style === 4,
+      plaited = style === 5;
     const mass = [12, 29, 32, 35, 14, 11][style];
     const locks = [28, 17, 21, 23, 24, 21][style];
     const pepper = mix(hair, 0xb1aca4, 0.24 * age);
@@ -1553,6 +1560,13 @@ Art.likeness = (() => {
           : style === 2
             ? 0.288 * sin(a) - 0.119 * front
             : 0.112 * sin(3 * a);
+      if (plaited) {
+        // Sweep the temple fibres toward the crown on either side of
+        // the centre part. At the back they settle into the long tails.
+        const part = .142 * sin(2*a) + .278 * sin(a) + .116*sin(3.36*a);
+        const wave = .063 * sin(5.611*a + 2.718*t) + .03*cos(12.77*a - 6.56*t);
+        return -k * (part + wave) - .169*sin(a)*t;
+      }
       const flick = 0.068 * cos(7 * a + t * 5.77) + 0.117 * sin(3 * a - 4.37 * t);
       return k * (sweep + flick * (short ? .51 : bound ? .264 : 1)) + t * (bound ? -.016 : .241);
     }
@@ -1572,13 +1586,18 @@ Art.likeness = (() => {
       const ridge = 0.64 * abs(sin(comb)) + 0.36 * abs(sin(1.98 * comb + 0.76 * cos(33 * phi) + t));
       const strand = 0.72 * sin(33 * phi - 2.59 * t + swirl) + 0.28 * sin(53 * phi + swirl);
       const curl = sin(a * 17 + 2.3 * cos(t * 18)) * cos(t * 35 + 1.91 * cos(a * 14));
-      const parting = part ? bell(phi - 0.439 - 0.27 * t, 0.052) : 0;
+      const parting = part ? bell(phi - 0.439 - 0.27 * t, 0.052)
+        : plaited ? .793 * bell(phi + .027 + .023*sin(7.13*t), .061) : 0;
       const temple = band(front, .618, .04)*band(front, -.81, -.184);
       const crop = temple*bell(y-67,61)*(bound ? .37 : curls ? .153 : .429);
       const massAt = ((short ? 4.67 : curls ? 15.8 : 7.74) + mass * crown)*(1-crop);
       const face = curls ? 0.734 + 0.306 * curl : 0.587 + 0.361 * ridge + 0.167 * wave + 0.084 * strand;
       const limit = band(t, 0, short ? .162 : bound ? .227 : .181) * band(t, 1, .819);
-      const r = lerp(studio ? 1.36 : 2.46, massAt * (face - 0.323 * parting), limit);
+      // Sink the first loop under the skin. The locks grow out of this
+      // edge. Keep clearance at the nape where the neck moves separately.
+      const rootBand = band(front,-.27,.366) * band(t, .098, .007);
+      const rim = studio ? .928 - 1.119 * rootBand : 2.181 - 2.378 * rootBand;
+      const r = lerp(rim, massAt * (face - 0.323 * parting), limit);
       let xx = sin(a) * w;
       let zz = front > 0 ? depth(xx, y) : c + h * front;
       // At the nape the neck overtakes the curve of the skull. Drape the
@@ -1615,16 +1634,24 @@ Art.likeness = (() => {
       const low = band(front,.861,-.891) * band(t,.79,.106);
       const shade = bound ? .183 + .466*face + .089*strand + .131*wave + .147*bunch
         : .183 + .496*face + .167*strand + .171*wave + .153*bunch;
-      const light = lerp(.302, shade, band(t,0,.219)) * (1-.531*parting) * (1-.361*low) * (1+.217*clump);
+      const light = lerp(.411, shade, band(t,0,.241)) * (1-.531*parting) * (1-.361*low) * (1+.164*clump);
       const blend = burn && abs(a) < 1.38 ? band(y + 3.81 * strand, 2, -42) : 0;
+      const x = xx + sin(a)*radial + offX, up = y + offY;
+      let z = zz + front*radial + offZ;
+      // The analytic skull and the faceted surface meet at slightly
+      // different depths. Follow the triangles at the leading edge so
+      // the fringe does not alternately disappear and protrude.
+      if (t < .137 && front > .267) {
+        const seam = band(t,.137,.037)*band(front,.267,.612);
+        const lift = lerp(-.411,studio?1.132:1.828,band(t,.001,.038));
+        z = lerp(z,m.skinAt(x,up)+lift,seam);
+      }
       return [
-        xx + sin(a) * radial + offX,
-        Y(y + offY),
-        zz + front * radial + offZ,
+        x, Y(up), z,
         light * lerp(1, ratio.r, blend),
         light * lerp(1, ratio.g, blend),
         light * lerp(1, ratio.b, blend),
-        .15915*phi + .013*swirl,
+        .20713*phi + .009*swirl + .0071*sin(3*a+2.371*t),
         t*.722 + wave*.131,
       ];
     }
@@ -1639,7 +1666,7 @@ Art.likeness = (() => {
       m,
       width,
       rows,
-      (u,t) => band(t,short ? .121 : .108,0) * (short ? .771 : .696),
+      (u,t) => band(t,short ? .173 : .154,.014) * (short ? .819 : .753),
       pelt(0).material,
     );
     const comb = (points, color = hair, slim = 0.357, out = null) =>
@@ -1647,7 +1674,18 @@ Art.likeness = (() => {
         f,
         m,
         color,
-        points.map(([x, y, z, w]) => [(x * m.mid) / 57, y, z, w]),
+        points.map(([x, y, z, w]) => {
+          const side = x*m.mid/57;
+          if (!(part || style===2)) return [side,y,z,w];
+          // The brow curves back on the narrow and older profiles. Draw
+          // the last few millimetres of the lock down towards that brow
+          // instead of leaving a sharp sliver suspended over the skin.
+          const span = section(y)[0];
+          const turn = Math.asin(min(.996, max(-.996,side/span)));
+          const near = band(y - hairline(turn), 27.18,-4.183)*band(abs(turn),1.491,.46);
+          const reach = m.skinAt(side,y) + .771 + .698*w;
+          return [side,y,lerp(z,reach,.937*near), w*(1-.249*near)];
+        }),
         slim,
         out,
       );
@@ -1686,9 +1724,9 @@ Art.likeness = (() => {
       comb(
         [
           [66, 128, 121, 1],
-          [34, 143, 153, 13],
-          [-19, 137, 157, 22],
-          [-82, 119, 131, 19],
+          [34, 149, 147, 11.7],
+          [-19, 143, 154, 20],
+          [-82, 121, 131, 17.3],
           [-116, 97, 91, 11],
           [-129, 64, 55, 0.368],
         ],
@@ -1697,10 +1735,10 @@ Art.likeness = (() => {
       comb(
         [
           [54, 131, 133, 4],
-          [29, 121, 156, 9],
-          [-12, 114, 164, 11],
-          [-45, 104, 155, 6.8],
-          [-75, 82, 130, 0.23],
+          [29, 124, 149, 8.46],
+          [-12, 119, 155, 10.23],
+          [-45, 105, 145, 4.697],
+          [-74, 89, 131, 0.197],
         ],
         warm,
         0.366,
@@ -1728,11 +1766,11 @@ Art.likeness = (() => {
         );
         comb(
           [
-            [53, 128, 142, 3],
-            [42, 116, 152, 7],
-            [27, 101, 163, 4.11],
-            [8, 93, 162, 2.14],
-            [-14, 82, 156, 0.146],
+            [53, 129, 139, 2.7],
+            [42, 117, 149, 6.1],
+            [29, 106, 158, 3.71],
+            [12, 98, 156, 1.9],
+            [-5, 88, 149, 0.146],
           ],
           hair,
           0.414,
@@ -1745,8 +1783,8 @@ Art.likeness = (() => {
         const k=(i+.5)/17;
         const wave=sin(i*6.983), bend=cos(i*4.53);
         const path=[];
-        const xEnd = 10 - k*119 + wave*8;
-        const yEnd = 85 + 23.23*sin(k*pi)-15.61*k + bend*9.24;
+        const xEnd = 14 - k*118 + wave*7.14;
+        const yEnd = 87 + 16.72*sin(k*pi)-9.34*k + bend*8.62;
         for(let j=0;j<=9;j++){
           const t=j/9;
           const arch=sin(t*pi);
@@ -1755,10 +1793,11 @@ Art.likeness = (() => {
           const point = clamp(t*1.061);
           const shell=m.skinAt(x,y/m.sy);
           const top=154-18*k-41*max(0,k-.427)+12.89*arch;
-          const z = max(shell+.7,min(shell+1.361+18.396*arch,lerp(top+wave*5.61,shell+.925,band(point,.734,1))));
-          path.push([x,y,z,.082+(1.31+wave*.527)*arch**.623]);
+          const z = max(shell+.41,min(shell+1.361+(9.69+3.42*wave)*arch,
+            lerp(top+wave*5.61,shell+.796,band(point,.713,1))));
+          path.push([x,y,z,.051+(.932+wave*.354)*arch**.771]);
         }
-        wisp(f,shade(hair,i%3===1?1.58:.689+.291*bend),path);
+        wisp(f,shade(hair,i%3===1?1.272:.799+.228*bend),path);
       }
     } else if (style === 2) {
       // Follow the raised scalp all the way from the broken fringe to
@@ -1785,14 +1824,16 @@ Art.likeness = (() => {
         }
         lock(f, m, i % 3 ? hair : warm, path, 0.338);
       }
-      const front = [
-        [-44, 124, 141, 3],
-        [-50, 136, 152, 7],
-        [-68, 122, 148, 5.24],
-        [-77, 104, 128, 3.26],
-        [-72, 88, 133, 0.18],
-      ];
-      comb(front, warm);
+      // Root the curl in a real tuft. On a narrow or aged forehead the
+      // root travels with the scalp instead of hanging in front of it.
+      const front = [];
+      for (const [a,t,h] of [[-.266,.391,1.281],[-.327,.232,6.463],[-.401,.126,5.219],[-.482,.057,3.061]]) {
+        const [x,y,z] = cap(a,t);
+        front.push([x,y/m.sy,z + h*.692 - 1.734,h]);
+      }
+      const [x,y] = front.at(-1);
+      front.push([x+2.81,y-12.741,m.skinAt(x+2.81,y-12.741)+.921,.159]);
+      lock(f,m,warm,front,.324);
     } else if (curls) {
       // Alternate curl direction and vary the root level. Some locks
       // turn under the outer layer while others break the silhouette.
@@ -1935,39 +1976,75 @@ Art.likeness = (() => {
         );
       }
     } else {
-      // Three intertwined locks run from the forehead to the nape.
-      // Both braids tuck under the collar and stay clear of the shoulders.
+      // Follow the wearer's own cap from the hairline over the crown.
+      // The two lower knots then clear the turning neck and tuck under
+      // the mail collar. Each plait has its own moving local frame.
+      const stations = [
+        [0, .237, .004], [.56, .339, .214], [1, .447, .391],
+        [1.47, .548, .626], [2, .787, .781], [2.52, 1.226, .871],
+        [3, 1.684, .868], [3.54, 2.104, .842], [4, 2.397, .758],
+        [5, 2.619, .591], [6, 2.759, .327], [6.9, 2.776, .072],
+      ];
       for (const d of sides) {
-        const steps = studio ? 72 : 28;
-        const braid = [
-          [0, 32, 116, 142],
-          [1, 54, 159, 114],
-          [2, 67, 187, 54],
-          [3, 81, 182, -34],
-          [4, 86, 143, -123],
-          [5, 75, 89, -166],
-          [6, 58, 14, -188],
-          [7, 53, -73, -153],
-          [8, 45, -134, -118],
-          [9, 23, -197, -88],
-        ];
+        const steps = studio ? 68 : 32;
+        const braid = stations.map(([s, a, t]) => {
+          const theta = d*a + .0177*sin(2.784*s+.831*d);
+          const [x, y, z] = cap(theta, t);
+          const point = new T.Vector3(x,y,z);
+          const normal = new T.Vector3(.706*x, y-38.61, z+17.88).normalize();
+          const lift = lerp(-4.742, 7.716, band(s,0,1.443)) + 2.871*band(s,4.81,6.027);
+          point.addScaledVector(normal, lift);
+          return [s, point.x, point.y, point.z];
+        });
+        braid.push([7.68, d*44*m.mid/57, Y(-118), -124], [8.5, d*35*m.mid/57,Y(-166),-102],
+          [9, d*23*m.mid/57,Y(-197),-88]);
+        const turn = (t) => (4.683*t + .063*sin(12.36*t+.18*d))*tau + d*.268;
+        // A few fine locks from each bank are gathered into the plait.
+        // Both ends tuck into the cap. The crest of the arc catches light.
+        if (studio) for (let i=0;i<14;i++) {
+          const anchor = stations[1+(i>>1)];
+          const inward = i%2 ? -1 : 1;
+          const path = [];
+          const phase = sin(3.71*i+d);
+          const start = .142 + .049*phase;
+          for (let j=0;j<=8;j++) {
+            const u = j/8, k = 1-u;
+            const a = d*(anchor[1] + inward*(.293+.098*phase)*k**1.3);
+            const t = max(.003,anchor[2] - k*start);
+            const [x,y,z] = cap(a,t);
+            const lift = 3.824*sin(pi*u)-1.391;
+            path.push([x+lift*sin(a),y+.598*lift,z+lift*cos(a),.083+(1.338+.493*phase)*sin(pi*u)]);
+          }
+          wisp(f,shade(hair,i%2 ? .683 : 1.088),path);
+        }
+        const frames = [];
+        for (let i=0; i<=steps; i++) {
+          const t = i/steps, s = 9*t;
+          const p = new T.Vector3().fromArray(sampleAt(braid, s));
+          const axis = new T.Vector3().fromArray(sampleAt(braid, s+.126))
+            .sub(new T.Vector3().fromArray(sampleAt(braid, s-.126))).normalize();
+          const outer = new T.Vector3(.686*p.x,p.y-42.432,p.z+18.71);
+          const edge = new T.Vector3().crossVectors(axis,outer).normalize();
+          outer.crossVectors(edge,axis).normalize();
+          frames.push({p,outer,edge});
+        }
         for (let j = 0; j < 3; j++) {
           const path = [];
           for (let i = 0; i <= steps; i++) {
-            const t = i / steps,
-              [x, y, z] = sampleAt(braid, t * 9);
-            const phase = 5.77 * t * tau + (j * tau) / 3 + d * 0.247,
-              k = band(t, -0.02, 0.123);
-            const a = lerp(0.52, 3.89, t);
-            const tail = band(t, 1, 0.894);
-            path.push([
-              d * (x * m.mid / 57 + (9.477 + 2.881 * tail) * k * sin(phase)),
-              Y(y + 6.51 * k * sin(a) * cos(2 * phase)),
-              z + 6.51 * k * cos(a) * cos(2 * phase),
-              (5.146 + 7.459 * k) * tail + 0.254,
-            ]);
+            const t = i / steps, s = 9*t, {p,outer,edge} = frames[i];
+            // At each crossing the locks have the same lateral offset.
+            // Opposite normal offsets put one over and the other under.
+            const phase = turn(t) + j*tau/3;
+            const cinch = 1 - .237*bell(s-5,.269) - .317*bell(s-8.42,.228);
+            const taper = band(t,1,.927);
+            const k = band(t,-.012,.146) * cinch * (.47+.53*taper);
+            const lateral = d * (12.127 + .917*sin(2*phase)) * k * sin(phase);
+            const height = (7.331 + .733*cos(5*phase + .486*d)) * k * sin(2*phase);
+            const q = p.clone().addScaledVector(edge,lateral).addScaledVector(outer,height);
+            const width = 3.561+6.427*k + .71*cos(3.277*phase + 1.25*j);
+            path.push([q.x,q.y,q.z,width*taper+.088]);
           }
-          const tone = j === 1 ? warm : j === 2 ? shade(hair, .667) : shade(hair, .893);
+          const tone = shade(hair, [1.028,1.171,.834][j]);
           if (!studio) {
             strand(f,pelt(tone),path,5);
             continue;
@@ -1976,9 +2053,9 @@ Art.likeness = (() => {
           // Follow the plait's local frame so the elongated fibres turn
           // with it, with a soft dark underside and uneven broken ridges.
           const axis = new T.Vector3(), away = axis.clone(), edge = axis.clone(), last = axis.clone();
-          const strokes = [];
+          const strokes = [], wisps = [];
           let lift, s, wring;
-          sheet(f,pelt(tone),8,steps,(u,t)=>{
+          sheet(f,pelt(tone),7,steps,(u,t)=>{
             const i = Math.round(t*steps);
             const [x,y,z,r] = path[i];
             if (!u) {
@@ -1986,36 +2063,47 @@ Art.likeness = (() => {
               away.set(x+d*19*sin(27.31*t+j), y-43.61, z+18.86);
               edge.crossVectors(axis,away).normalize();
               away.crossVectors(edge,axis).normalize();
-              wring = 5.77*t*tau + j*tau/3 + d*.247;
-              s = .792+.127*cos(2*wring-.381);
+              wring = turn(t) + j*tau/3;
+              s = .774+.066*cos(2*wring-.381);
               lift = .179*sin(wring+.618) + .042*cos(2.37*wring+j);
-              const sweep = .44*sin(3*pi*t+j) + lift;
-              const w = r*1.12*sin(sweep), h = r*s*cos(sweep)+1.31;
+              const sweep = .471*sin(3*pi*t+j) + lift;
+              const arch = band(t,.017,.127) * band(t,.977,.896);
+              const w = r*1.12*sin(sweep), h = r*s*cos(sweep)+2.16*arch-1.237;
+              if (i%2===0) {
+                const angle = sweep - .713 + .138*sin(wring*1.671);
+                const lat = r*1.131*sin(angle), high = r*s*cos(angle) + 2.773*arch-1.367;
+                wisps.push([
+                  x+edge.x*lat+away.x*high,y+edge.y*lat+away.y*high,z+edge.z*lat+away.z*high,
+                  .081 + (.617+.162*sin(wring*1.68))*arch,
+                ]);
+              }
               strokes.push([
                 x+edge.x*w+away.x*h, y+edge.y*w+away.y*h, z+edge.z*w+away.z*h,
-                .119 + .984*band(t,.004,.064)*band(t,1,.874),
+                .078 + .762*band(t,.024,.102)*band(t,1,.874),
               ]);
             }
             const a = (u-.5)*tau, wave = cos(3*a+2*lift+.217*wring);
-            const w = r*1.12*sin(a), h = r*s*cos(a)*(1+.077*wave);
-            const value = (.612+.126*wave+.172*cos(a+lift)+.127*sin(2*wring+a))*
+            const w = r*1.12*sin(a), h = r*s*cos(a)*(1+.171*wave);
+            const value = (.587+.149*wave+.192*cos(a+lift)+.097*sin(2*wring+a))*
               (.781+.239*band(t,0,.134));
             return [
               x+edge.x*w+away.x*h, y+edge.y*w+away.y*h, z+edge.z*w+away.z*h,
-              value,value,value, .1231*(u+.147*lift), t*1.432,
+              value,value,value, .116*(u+.117*lift), t*1.218,
             ];
           });
-          wisp(f,shade(tone,j===2?.681:1.222),strokes);
+          wisp(f,shade(tone,j===2?.681:1.115),strokes);
+          wisp(f,shade(tone,j===2?1.073:.547),wisps);
         }
         for (const z of [-162, -106]) {
           const t = z < -120 ? 5 : 8.42,
             [x, y, b] = sampleAt(braid, t);
           const axis = new T.Vector3().fromArray(sampleAt(braid, t + 0.1))
             .sub(new T.Vector3().fromArray(sampleAt(braid, t - 0.1))).normalize();
-          const at = (h, w) => [d * (x * m.mid / 57 + axis.x * h), Y(y + axis.y * h), b + axis.z * h, w];
-          strand(f, alloy(0xae663a), [at(-5.9, 24.6), at(6.22, 24.6)], 10);
+          const at = (h, w) => [x + axis.x*h, y + axis.y*h, b + axis.z*h, w];
+          const radius = z < -120 ? 18.466 : 16.421;
+          strand(f, alloy(0xae663a), [at(-5.9, radius), at(6.22, radius)], 10);
           if (studio) for (const edge of sides)
-            strand(f, alloy(0xf6c27e), [at(3.11 * edge, 25), at(5.72 * edge, 25.3)], 10);
+            strand(f, alloy(0xf6c27e), [at(3.11 * edge, radius+.456), at(5.72 * edge, radius+.712)], 10);
         }
       }
     }
@@ -2029,9 +2117,9 @@ Art.likeness = (() => {
       const a = pi * (r * 0.652 + r ** 3 * 0.348) + 0.014 * sin(i * 43.6);
       const k = sin(27.387 * i + 0.835);
       const bias = cos(i * 4.178 - 1.226);
-      const tip = 5.541 + 5.16 * bias + (abs(a) > 2.184 ? 3.719 : 0);
+      const tip = 3.431 + 3.515 * bias + (abs(a) > 2.184 ? 3.719 : 0);
       const length = .226 + .126*k;
-      const width = (studio ? 1.157 : 2.537) * (1+.357*bias);
+      const width = (studio ? .921 : 2.154) * (1+.357*bias);
       const points = [];
       for (let j = 0; j <= strokes; j++) {
         const u = j / strokes,
@@ -2045,11 +2133,11 @@ Art.likeness = (() => {
         points.push([
           s,
           h,
-          lerp(z + cos(b) * (2.74 + 1.31 * sin(3.1 * u + k)), edge, end),
+          lerp(z + cos(b) * (-.481 + 2.389 * sin(pi * u) + .519 * sin(3.1 * u + k)), edge, end),
           width * sin(pi * u) ** 0.653 + 0.118,
         ]);
       }
-      const tone = i % 13 === 4 && abs(a) > 0.839 ? pepper : shade(hair, 0.911 + 0.519 * k);
+      const tone = i % 13 === 4 && abs(a) > 0.839 ? pepper : shade(hair, 0.777 + 0.316 * k);
       wisp(f, tone, points);
     }
     if (studio) {
@@ -2067,7 +2155,7 @@ Art.likeness = (() => {
           const arch = sin(pi * u);
           const b = a - direction(a, t) * (.752 + k*.196) + (bound ? .153*t*sin(a) : 0);
           const [x, y, z] = cap(b, t);
-          const lift = arch * (fine ? 2.811 : 3.941) - .648 + (bound ? .723*arch : 0);
+          const lift = arch * (fine ? 1.774 : 2.631) - .621 + (bound ? .491*arch : 0);
           points.push([
             x + lift * sin(b),
             y + lift * 0.572,
@@ -2075,7 +2163,7 @@ Art.likeness = (() => {
             0.112 + (fine ? 0.917 : 1.78) * arch ** 0.477,
           ]);
         }
-        wisp(f, i % 7 === 0 ? pepper : shade(hair, fine ? (m.v.tint>=6 ? 1.153 : 1.426) : bound ? .461 : .653), points);
+        wisp(f, i % 7 === 0 ? pepper : shade(hair, fine ? (m.v.tint>=6 ? .939 : 1.079) : bound ? .494 : .619), points);
       }
     }
 
@@ -2087,9 +2175,9 @@ Art.likeness = (() => {
         const a = 1.459*(2*(i+.5)/count-1) + .027*sin(49.86*i);
         const turn = sin(17.723*i+.845), curl = cos(31.183*i+1.93);
         const tilt = (part ? -.142 : -.122*sin(2*a)) + .093*turn;
-        const drop = 5.37+3.611*turn+3.926*curl + (bound ? 2.362*cos(7*a) : 0);
-        const width = .666+.389*curl;
-        const tone = shade(hair, .693+.333*turn+.317*curl);
+        const drop = 3.27+2.761*turn+2.19*curl + (bound ? 1.618*cos(7*a) : 0);
+        const width = .456+.217*curl;
+        const tone = shade(hair, .764+.214*turn+.187*curl);
         sheet(f,pelt(tone),1,steps,(u,t)=>{
           const arc=sin(pi*t);
           const shift = .0198*curl*arc + tilt*(1-t)**1.63;
@@ -2100,7 +2188,7 @@ Art.likeness = (() => {
           const [w] = section(y);
           const raw = w*sin(theta);
           const [x,h,z] = y>limit ? cap(theta,(y-limit)/(194-limit)) : [raw,Y(y),m.skinAt(raw,y)];
-          const height = .521 + 1.171*arc + .441*turn;
+          const height = .261 + 1.391*arc + .441*turn - .897*band(t,.263,.044);
           const hue = .712+.413*arc;
           return [x+height*sin(theta),h,z+height*cos(theta),hue,hue,hue,.023*u,.286*t];
         },true);
@@ -2116,11 +2204,11 @@ Art.likeness = (() => {
       const u=(i+.5)/strands;
       const s=sin(23.871*i+1.462*d), k=cos(9.43*i+2.68*d);
       const angle=d*(.909 + .443*u + .019*s);
-      const start=angle+d*(.084+.112*k);
+      const start=angle+d*(.064+.082*k+.031*s);
       const root=hairline(angle);
-      const stop=root - (4.821+11.271*(.5+.5*k)+(bound?6.53:4.117)*sin(u*pi));
-      const rise=max(69+13.71*s,root+36+23.01*k);
-      const width = (studio ? 1.271 : 2.183) + .547*k + .317*s;
+      const stop=root - (2.258+7.395*(.5+.5*k)+(bound?3.517:2.774)*sin(u*pi));
+      const rise=root+39.71+12.88*s+11.12*k;
+      const width = (studio ? .671 : 1.652) + .241*k + .219*s;
       const path=[];
       for(let j=0;j<=steps;j++){
         const t=j/steps;
@@ -2131,11 +2219,22 @@ Art.likeness = (() => {
         const raw = sin(a)*w;
         const [x,h,z] = y>limit ? cap(a,(y-limit)/(194-limit)) : [raw,Y(y),depth(raw,y)];
         const arc=sin(pi*t);
-        const lift = 1.187 + 1.421*arc + .826*s*arc;
+        const lift = .466 + (.926 + .518*s)*arc - 1.349*band(t,.342,.037);
         path.push([x+lift*sin(a),h,z+lift*cos(a),.068+width*arc**.612]);
       }
+      // Smooth the small ridges followed by the lock without moving its
+      // root or pulling the free end off the side of the cheek.
+      if (studio) {
+        let previous = path[0];
+        for (let j=1; j<steps; j++) {
+          const p = path[j], next = path[j+1];
+          path[j] = [.22*previous[0]+.56*p[0]+.22*next[0],p[1],
+            .22*previous[2]+.56*p[2]+.22*next[2],p[3]];
+          previous = p;
+        }
+      }
       const tint=burn ? mix(hair,FrostLikeness.tones.beardTone[burn],.457*band(stop,0,-51)):hair;
-      wisp(f,shade(tint,.911+.629*s),path);
+      wisp(f,shade(tint,.719+.237*s),path);
       softenEdge(f,m,2,steps,(_u,t)=>.721*band(t,.618,1),pelt(0).material);
     }
   }
