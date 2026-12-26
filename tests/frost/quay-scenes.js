@@ -4,8 +4,13 @@
 const desktop = require("./pc-fixture");
 const A = require("../../js/frost/arsenal");
 const assert = require("node:assert/strict");
-const width = process.argv.includes("--small") ? 960 : process.argv.includes("--wide") ? 1920 : 1440;
-const height = width === 960 ? 600 : width === 1920 ? 1080 : 900;
+const sizes = [
+  ["--uhd", 3840, 2160],
+  ["--ultrawide", 3440, 1440],
+  ["--wide", 1920, 1080],
+  ["--small", 960, 600],
+];
+const [, width, height] = sizes.find(([flag]) => process.argv.includes(flag)) ?? ["", 1440, 900];
 const full = !process.argv.includes("--short");
 const detailed = process.argv.includes("--fine");
 async function inspect({ open, shot, ready, context, saved, check, act, origin, file }) {
@@ -23,6 +28,29 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
     );
   const scene = async (name) => {
     await frame();
+    if (width > 1920) {
+      const view = await page.evaluate(() => {
+        const k = Number(document.documentElement.style.zoom) || 1;
+        const canvases = Array.from(document.querySelectorAll("#world,#effects")).map((o) => {
+          const r = o.getBoundingClientRect();
+          return [r.left, r.top, r.width, r.height, o.width, o.height];
+        });
+        const framed = document.getElementById("game").classList.contains("framed");
+        return { k, canvases, framed };
+      });
+      assert(Math.abs(view.k - Math.min(width / 1920, height / 1080)) < 0.00001, name + " UI scale");
+      assert.equal(view.canvases.length, 2);
+      // Photography suppresses the combat overlay while the world stays full-screen.
+      if (view.framed) {
+        assert.deepEqual(view.canvases[1].slice(2, 4), [0, 0], "effects visible in photo");
+      }
+      for (const [x, y, w, h, a, b] of view.canvases.slice(0, view.framed ? 1 : 2)) {
+        assert(Math.abs(x) <= 1 && Math.abs(y) <= 1, name + " origin");
+        assert(Math.abs(w - width) <= 1 && Math.abs(h - height) <= 1, name + " canvas bounds");
+        assert(a > 0 && b > 0 && a * b <= 8294400, name + " pixel budget");
+        assert(Math.abs((a * height) / (b * width) - 1) < 0.002, name + " stretched model");
+      }
+    }
     await shot(page, name);
   };
   const visible = (q) => page.locator(q).first().waitFor({ state: "visible" });
@@ -189,12 +217,52 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
   await preview(true);
   await key("Backquote");
   await preview(false);
-  await key("t");
+  if (width > 1920) await page.locator("#enter").click();
+  else await key("t");
   await visible('[data-act="enter:0"]');
   assert.equal(await page.locator('[data-act="kindling:0"]').getAttribute("aria-pressed"), "true");
   if (full) await scene("11-quest");
+  await page.evaluate(() => {
+    const el = document.querySelector("#transition");
+    const rows = (window.departures = []);
+    const observer = new MutationObserver(() => {
+      if (!el.hasAttribute("data-muster")) {
+        if (rows.length) observer.disconnect();
+        return;
+      }
+      const strip = el.querySelector(".voyage");
+      const line = el.querySelector(".threshold-rail small");
+      const report = {
+        line: line.textContent,
+        fill: strip.style.getPropertyValue("--seen"),
+        blocked: document.querySelector("#hud").inert,
+        pointer: getComputedStyle(el).pointerEvents,
+      };
+      if (!rows.length || rows.at(-1).line !== report.line) rows.push(report);
+    });
+    observer.observe(el, { attributes: true, subtree: true, childList: true });
+  });
   await press("enter:0");
   await ready(page);
+  const staging = await page.evaluate(() => ({
+    reports: window.departures,
+    complete:
+      !document.querySelector("#hud").inert &&
+      !document.querySelector("#transition").hasAttribute("data-muster"),
+  }));
+  assert(staging.complete);
+  const marches = staging.reports.filter((m) => m.fill);
+  assert(marches.length >= 1 && marches[0].fill === "0");
+  assert.match(marches[0].line, /0 \/ 10/);
+  for (const [i, m] of marches.entries()) {
+    assert(m.blocked && m.pointer === "auto", "input accepted under the banner");
+    if (i) assert(Number(m.fill) > Number(marches[i - 1].fill));
+  }
+  assert.match(staging.reports.at(-1).line, /正在准备场景/);
+  console.log(
+    "Prepared field models",
+    marches.map((m) => m.line),
+  );
   await visible("#battleCam");
   await key("Backquote");
   await preview(true);
@@ -220,9 +288,11 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
   check();
   console.log("PASS natural start, sword knight, dock, party, two cameras, first hit", hit);
 }
-desktop("quay-" + width + (detailed ? "-fine" : ""), inspect, { width, height, timeout: 180000 }).catch(
-  (e) => {
-    console.error(e.stack);
-    process.exitCode = 1;
-  },
-);
+desktop("quay-" + width + (detailed ? "-fine" : ""), inspect, {
+  width,
+  height,
+  timeout: width > 1920 ? 320000 : 180000,
+}).catch((e) => {
+  console.error(e.stack);
+  process.exitCode = 1;
+});

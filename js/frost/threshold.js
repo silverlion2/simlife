@@ -1,5 +1,5 @@
 "use strict";
-// Paint a destination only while the static WebGL pass is pending. The
+// Paint a destination while the scenery and actors are being prepared. The
 // campaign clock, free camera and menu focus remain under play.js.
 const FrostThreshold = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
@@ -77,7 +77,19 @@ const FrostThreshold = (() => {
     paint(".threshold-goal", goal);
     paint(".threshold-hint", hint);
     paint(".threshold-party", c.paused ? "横版小队正在休整" : F.jobs[F.route(c)].name + "　·　小队远征中");
+    assembling(el, view.garrison);
     el.hidden = false;
+  }
+  function assembling(el, cast) {
+    const active = !!cast?.pending;
+    const strip = el.querySelector(".voyage");
+    const line = el.querySelector(".threshold-rail small");
+    strip.classList.toggle("counting", active);
+    line.textContent = active
+      ? "整备守军　" + cast.count + " / " + cast.total
+      : "正在准备场景…";
+    if (active) strip.style.setProperty("--seen", String(cast.count / cast.total));
+    else strip.style.removeProperty("--seen");
   }
   // Report completed image decodes. The strip changes to a travelling ray
   // for scene generation, which has no meaningful fixed count of steps.
@@ -105,6 +117,6 @@ const FrostThreshold = (() => {
       },
     };
   }
-  return { route, show, progress };
+  return { route, show, assembling, progress };
 })();
 if (typeof module !== "undefined") module.exports = FrostThreshold;

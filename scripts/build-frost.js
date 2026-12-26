@@ -61,6 +61,7 @@ const files = [
     "coverage",
     "lighting",
     "vespers",
+    "garrison",
     "paving",
     "braziers",
     "cloister",

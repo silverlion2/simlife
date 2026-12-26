@@ -4744,6 +4744,26 @@ async function render() {
       m.scale.setScalar(1);
       m.rotation.set(-0.117, -0.481, -0.082);
       sample.add(m);
+      if (!mode) {
+        // Fit the whole haft once. The same camera, pose and light must
+        // serve every finish, including the narrowest fitted head.
+        m.updateMatrixWorld(true);
+        eye.updateMatrixWorld();
+        const p = m.geometry.attributes.position,
+          v = new T.Vector3();
+        const bounds = new T.Box3();
+        const matrix = new T.Matrix4().multiplyMatrices(eye.matrixWorldInverse, m.matrixWorld);
+        for (let i = 0; i < p.count; i++)
+          bounds.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(matrix));
+        const { x, y } = bounds.getCenter(v);
+        const size = bounds.getSize(v);
+        const radius = 0.52 * Math.max(size.y, (size.x * H) / W);
+        eye.left = x - (radius * W) / H;
+        eye.right = x + (radius * W) / H;
+        eye.top = y + radius;
+        eye.bottom = y - radius;
+        eye.updateProjectionMatrix();
+      }
       const restore = Art.studioSurface(sample);
       gl.render(sample, eye);
       const rgba = new Uint8Array(W * H * 4);

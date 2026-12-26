@@ -1872,6 +1872,13 @@
     $("#game").classList.remove("planning");
     view.reset();
     close();
+    if (view.garrison?.pending) {
+      // Install the input shield on this click, before the first
+      // animation frame can accept a held attack in the next room.
+      el.hud.inert = true;
+      transition.dataset.muster = "";
+      FrostThreshold.show(transition, zones[game.zone].name, game, view);
+    }
   }
   function examine(active) {
     if (!view.inspection) return;
@@ -4299,6 +4306,10 @@
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
       if (conflict || arrival) return;
+      if (transition.hasAttribute("data-muster")) {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code !== "F11") e.preventDefault();
+        return;
+      }
       if (view?.inspection?.steer && el.win.classList.contains("inspecting")) {
         view.inspection.steer(e);
         if (e.defaultPrevented) return;
@@ -4866,7 +4877,17 @@
       requestAnimationFrame(frame);
       return;
     }
-    const dt = preparing ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
+    const mustering = transition.hasAttribute("data-muster");
+    if (mustering && view.garrison?.pending) {
+      const until = performance.now() + 12;
+      do {
+        view.garrison.prepare();
+      } while (view.garrison.pending && performance.now() < until);
+      FrostThreshold.assembling(transition, view.garrison);
+      requestAnimationFrame(frame);
+      return;
+    }
+    const dt = preparing || mustering ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
     last = now;
     if (!arrival?.fresh) game.advance(Date.now());
     if (arrival) {
@@ -4964,6 +4985,10 @@
       atlasTime = now;
     }
     if (!transition.hidden) {
+      if (mustering) {
+        delete transition.dataset.muster;
+        el.hud.inert = false;
+      }
       transition.hidden = true;
       last = performance.now();
     }

@@ -142,6 +142,16 @@ const Frost = (() => {
   const shore = { x: 9.65, z: 8.7 };
   const isDrake = (zone, e) => zone === 3 && e?.kind === 2;
   const ringRadius = (p) => p.r * clamp((p.max - p.t - 0.78) / (p.max - 0.78), 0, 1);
+  // Enumerate the three arena waves without rolling a spawn angle,
+  // consuming a ration or invoking any of the simulation's callbacks.
+  function lineup(zone, rank, wave) {
+    const boss = wave === 3;
+    const count = boss ? 1 : 3 + wave + zone;
+    return Array.from({ length: count }, (_, i) => ({
+      kind: boss ? 2 : i % 3 === 1 ? 1 : 0,
+      creature: !boss && i === 2 && zone < 3 && (wave === 2 || rank > 1) ? zone + 1 : 0,
+    }));
+  }
   function dangerAt(p, unit) {
     if (p.shape === "hands" || p.shape === "eclipse") return fleet.touches(p, unit);
     const d = distance(p, unit);
@@ -1335,12 +1345,13 @@ const Frost = (() => {
         return;
       }
       const boss = this.wave === 3;
-      const num = boss ? 1 : 3 + this.wave + this.zone;
+      const roster = lineup(this.zone, this.rank, this.wave);
+      const num = roster.length;
       const offset = this.wave === 1 ? 0 : Math.PI * 0.8 + this.random() * 0.4;
       if (boss) this.h.mp = 100;
       for (let i = 0; i < num; i++) {
         const angle = offset + (Math.PI * (i + 0.5)) / num;
-        const kind = boss ? 2 : i % 3 === 1 ? 1 : 0;
+        const { kind, creature } = roster[i];
         const max = Math.ceil(
           (this.zone === 3 ? 3550 : boss ? 750 : kind ? 62 : 91) *
             (1 + this.zone * 0.91) *
@@ -1356,8 +1367,7 @@ const Frost = (() => {
           z: boss ? -4 : -Math.sin(angle) * 6,
           angle: 0,
           kind,
-          creature:
-            !boss && i === 2 && this.zone < 3 && (this.wave === 2 || this.rank > 1) ? this.zone + 1 : 0,
+          creature,
           max,
           hp: max,
           turn: 0,
@@ -2815,6 +2825,7 @@ const Frost = (() => {
     tidePlans,
     dangerAt,
     ringRadius,
+    lineup,
     jobs,
     plots,
     trades,

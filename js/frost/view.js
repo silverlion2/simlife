@@ -246,6 +246,8 @@ const FrostView = (() => {
     }
     reset() {
       FrostCadence.reset(this);
+      this.garrison?.release();
+      this.garrison = null;
       this.arrivalDay = null;
       this.rewind = null;
       this.rewindImpact = this.rewindBeasts = null;
@@ -508,6 +510,7 @@ const FrostView = (() => {
       this.ring = circle(0.86, 0xffd47e, 0.033);
       this.ring.position.y = 0.047;
       this.scene.add(this.ring);
+      this.garrison = Art.garrison(this.game);
       this.waylight=Art.waylight.create(this);
       this.duelLights=Art.prism.create(this);
       this.focus = { x: this.game.h.x, z: this.game.h.z };
@@ -2506,7 +2509,7 @@ const FrostView = (() => {
         }
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
-          const model = Art.contours.actor(() =>
+          const model = this.garrison?.take(e) ?? Art.contours.actor(() =>
             e.lookingGlass ? Art.backlight.create(g.prism.level) :
             e.boarder != null ? Art.boarding.create(e.boarder) :
             e.marionette ? Art.marionette.create() :

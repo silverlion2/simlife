@@ -1953,7 +1953,11 @@ header h1 {
   letter-spacing:.073em;
 }
 #transition small.threshold-party {color:var(--accent)}
-#loading .voyage.counting i {
+#transition[data-muster] {
+  pointer-events: auto;
+  cursor: progress;
+}
+:is(#loading, #transition) .voyage.counting i {
   animation:none;
   background:linear-gradient(90deg,#bc8d4e,#fff2bd);
   width:100%;
