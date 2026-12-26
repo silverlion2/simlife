@@ -366,6 +366,9 @@ test("range starts at the pivot, and a bell signal cannot spawn a second bolt on
   e.z += 0.38;
   g.step(0.01);
   assert.equal(s.salvo.shots, 1);
+  // Preserve the original entry threshold. Once the cable is committed,
+  // allow the second shot room for recoil even on a critical first bolt.
+  e.z += 0.2;
   s.signal = 100;
   assert(B.call(g));
   for (let j = 0; j < 10; j++) g.step(0.01);

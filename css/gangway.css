@@ -1,0 +1,58 @@
+/* A top-down tactical pause, drawn in the deck's own coordinate frame. */
+#window.wide[data-page="gangway"]{width:min(1140px,94vw)}
+#content .gang-plan{
+ display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(0,1fr);gap:clamp(12px,2.2vw,33px);
+ font:clamp(13px,1.78vh,19px)/1.52 var(--sans);color:#d6dbdc;align-items:center;
+ padding:.36em 1.12em .35em;
+}
+.gang-plan>section{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:.59em}
+#gangSheet{
+ display:block;max-width:100%;border:1px solid #b59669;outline-offset:3px;
+ height:auto;width:min(49.2vh,37.5vw,476px,100%);background:#091f27;aspect-ratio:834/1000;
+ cursor:crosshair;box-shadow:0 7px 25px #0007;
+}
+#gangSheet:focus-visible{outline:1px solid #fed588c9}
+#gangTip{font-size:1em;color:#78ddd6;white-space:nowrap}
+.gang-plan>aside{display:grid;gap:.81em}
+#content .gang-plan h2,#content .gang-record h2{margin:0;font:700 1.75em/1.41 var(--serif);color:#f9d595;letter-spacing:.055em}
+.gang-life{display:grid;gap:.14em;border-block:1px solid #c6a6706e;padding:.459em 0}
+.gang-life div{display:flex;justify-content:space-between;color:#ffd97f;letter-spacing:.07em}
+.gang-life div:first-child{color:#92f4d3}
+.gang-life div:nth-child(2){color:#ff9574}
+#content .gang-plan p{font:inherit;color:#b9ccd1;margin:0}
+.gang-plan strong{color:#f9d990;font-weight:500}
+.gang-plan kbd{color:#ffd78e;padding:.05em .4em;background:#06151a;border:1px solid #f0c28782;font:inherit}
+.gang-plan footer{display:grid;grid-template-columns:1fr 1fr;gap:.54em}
+.outcome > .combat-spread:has(.gang-record) {
+  grid-template-columns:minmax(0,.955fr) minmax(0,1.045fr);
+  padding-bottom:.842em;
+}
+.gang-record{
+  background:linear-gradient(114deg,#0d2032f5 4%,#071622dc 57%,#061316df),var(--chart-paper,none) center/cover;
+  display:grid;gap:.361em;border:1px solid #ba9765;padding:1.114em 1.421em;
+  box-shadow:inset 0 0 0 3px #030d1acd;
+  font:clamp(13px,1.67vh,17px)/1.51 var(--sans)
+}
+.gang-record header,.gang-haul{display:flex;align-items:center;gap:.16em}
+.gang-record header{justify-content:space-between}
+.gang-record header svg{width:3.48em;color:#edba76}
+#content .gang-record small{display:block;font-size:1em;color:#b4d2d7}
+#content .gang-record h2{font-size:1.586em}
+#content .gang-record p{font:400 1.095em/1.749 var(--serif);margin:.14em 0 .36em;color:#f6e9ce}
+.gang-record strong,.gang-haul{color:#f7d08f}
+.gang-haul{flex-wrap:wrap}
+.gang-haul i svg,.gang-haul i{display:flex}
+.gang-haul span{margin-left:.912em;color:#a3e7d7}
+.gang-haul b{margin-left:.48em}
+.gang-haul span{margin-left:0;display:flex;flex-wrap:wrap;column-gap:.918em;flex-basis:100%}
+.gang-haul em{font:inherit;white-space:nowrap;color:#aee4dd}
+.gang-record header>div{max-width:calc(100% - 3.48em)}
+.gang-history {display:flex;flex-wrap:wrap;column-gap:.92em}
+.gang-history span{white-space:nowrap}
+.post-buttons:has([data-act="deckLog"]){margin-top:.74em}
+.outcome:has(.gang-record) .eve-earned h3{letter-spacing:.065em;font-size:1.135em;color:#f6d790}
+@media(max-height:700px){
+ #content .gang-plan{padding:.38em 0;line-height:1.44}
+ .gang-plan>aside{gap:.65em}
+ #content .gang-plan h2{font-size:1.5em}
+}

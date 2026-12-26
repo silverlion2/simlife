@@ -136,8 +136,32 @@ const FrostCodex = (() => {
       })
       .join("");
   }
+  function whale(g, view, { btn, title, detailTools }) {
+    const region=FrostCanto.place,foe={kind:2, zone:FrostCanto.zone, whale:true};
+    const nav=Frost.zones.map((z,i)=>btn("species:"+i,z.name,i===foe.zone?"active":"")).join("");
+    const enter=g.finale||g.s.saga.ending;
+    title("远征手记　·　北海来客",
+      `<div class="tabs codex-zones">${nav}</div>
+      <div class="display-case codex" style="--glint:${region.color}">
+        <section class="showpiece">${detailTools}
+          <canvas id="blueprint" width="1152" height="996" tabindex="0" aria-label="负灯巨鲸的立体模型，拖动或用方向键旋转"></canvas>
+          <div class="rotate"><button data-act="spin:-1" aria-label="向左观察">↶</button><span>拖动环视　·　点按放大查看细节</span><button data-act="spin:1" aria-label="向右观察">↷</button></div>
+        </section>
+        <section class="entry">
+          <small>极光灯台　 /　解缚 ${g.clears(foe.zone)} 次</small><h2>负灯巨鲸</h2>
+          <p class="folklore">灯塔还没建起时，船队就靠它胸前的光找回家的路。老船长记得，那时鲸的身上还没有这些铜箍。</p>
+          <h3>缚鳍锁　·　断翼钉　·　噤声轮</h3>
+          <p>击碎灯台上的三座绞盘。避开涌潮，诱使弩箭与雷击打中金属锁，露出裂隙。</p>
+          <div class="resist-strip"><small>锁甲抗性</small>${resistances(foe.zone,foe)}</div>
+          <small>在码头迎接船队后，从手记的「雾尽长歌」起航。</small>
+          <div class="pair">${btn("replay:0","回游")}${btn("replay:1","解缚")}${btn("leafTips","破锁诀窍","primary",!enter)}</div>
+        </section>
+      </div>`,true);
+    view.preview(document.querySelector("#blueprint"),{foe});
+  }
   function panel(g, view, s, { btn, title, detailTools }) {
     s.dents = 0;
+    if (s.zone===FrostCanto.zone) return whale(g, view, { btn, title, detailTools });
     const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
     const atSea = zone === FrostWreck.zone;
@@ -208,6 +232,12 @@ const FrostCodex = (() => {
     );
   }
   function replay(view, s, impact) {
+    if(s.zone===FrostCanto.zone)
+      return view.inspection?.replay(t=>({
+        turning:t,bank:Math.sin(t*Math.PI*2),
+        strain:impact ? Math.sin(t*Math.PI) : 0,
+        release:impact ? [0,1,2].map(i=>Frost.clamp(4*t-i,0,1)) : null,
+      }),3.5);
     const { zone, foe } = details(s);
     const boss = foe.kind === 2;
     if (impact === 2) {

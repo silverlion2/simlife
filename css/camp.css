@@ -183,6 +183,41 @@
   letter-spacing: 0.08em;
   font-size: 16px;
 }
+#content .camp .camp-picket {
+  flex: none;
+  min-height: 27px;
+  padding: 2px 9px;
+  line-height: 1.12;
+  font-size: clamp(13px, 1.01vw, 16px);
+  background: linear-gradient(#32423e, #132321);
+  border-color: #8a9975;
+  color: #fae2a7;
+}
+#content .camp .camp-picket:hover,
+#content .camp .camp-picket:focus-visible {
+  color: #fff9d8;
+  background: linear-gradient(#485951, #243630);
+  border-color: #e6ca93;
+}
+/* The roster spends expedition goods only. On short desktops its own
+   four stock counts stay, leaving both trait orders visible at 600 px. */
+@media (max-height: 795px) {
+  #window[data-page="camp"]:has(.camp-roster) #wallet {
+    display: none;
+  }
+}
+@media (max-height: 632px) {
+  .camp-roster .squad-grid {
+    gap: 6px;
+  }
+  .camp-roster .squad-member canvas {
+    height: 95px;
+  }
+  .camp-roster + .camp-book {
+    gap: 5px;
+    padding-block: 8px;
+  }
+}
 .camp-duo {
   display: grid;
   grid-template-columns: 1.16fr 1fr;
@@ -465,6 +500,52 @@
   .camp-roster,
   .camp-march {
     gap: 8px;
+  }
+}
+
+@media (max-height: 666px) {
+  #content .camp-stock {
+    padding-block: 3px;
+  }
+  #content .camp-tabs {
+    margin-block: 6px 8px;
+  }
+  .camp-bonds > div {
+    padding-block: 3px;
+  }
+  .formations canvas,
+  .squad-member canvas {
+    height: 98px;
+  }
+  .camp-book,
+  .camp-roster,
+  .camp-march {
+    gap: 6px;
+  }
+  .camp-feature {
+    min-height: 135px;
+  }
+  .camp-feature canvas {
+    height: 135px;
+  }
+  .pennant-card .party-art {
+    width: 116px;
+  }
+  .banner-book .party-art {
+    max-width: 143px;
+  }
+  .camp-sum {
+    padding-top: 4px;
+  }
+  .camp-track {
+    margin-block: 4px;
+  }
+  .camp-land {
+    height: 84px;
+  }
+  .camp-milestones {
+    gap: 8px;
+    margin-bottom: 6px;
   }
 }
 

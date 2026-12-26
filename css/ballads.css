@@ -1,0 +1,705 @@
+/* A rolling field notebook. The main clock still owns the expedition;
+   the book shares its large landscape plate with the locked title page. */
+#content .camp-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#window[data-page="camp"]:has(.camp-story) {
+  width: min(96vw, max(868px, calc(250dvh - 534px)), 1342px);
+  padding: clamp(11px, 1.92dvh, 23px) clamp(19px, 1.86vw, 30px);
+}
+#window[data-page="camp"]:has(.camp-story) #wallet,
+#content .camp-story .camp-stock {
+  display: none;
+}
+#window[data-page="camp"]:has(.camp-story) #content {
+  margin-top: clamp(6px, 1.25dvh, 11px);
+}
+#content .camp-story .camp-tabs {
+  margin: 0 0 clamp(8px, 1.22dvh, 15px);
+}
+#content .camp-story .camp-tabs button {
+  min-height: clamp(32px, 5dvh, 41px);
+  padding: 0 8px;
+}
+#ballad {
+  --film-gap: clamp(8px, 1.31dvh, 14px);
+  --linen: #e7d4ad;
+  --ink: #9fbec3;
+  --edge: #b09b6848;
+  --transport: clamp(33px, 4.75dvh, 41px);
+  --card: clamp(57px, 8.6dvh, 84px);
+  display: grid;
+  gap: var(--film-gap);
+  --crest: #e8be73;
+  color: var(--linen);
+}
+#content #ballad button {
+  min-width: 0;
+  min-height: 0;
+  line-height: 1.36;
+  padding: 0 5px;
+  color: #d9cdb1;
+  background: linear-gradient(#37444b54, #0c141ed9), #17202a;
+  border: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  letter-spacing: 0.045em;
+  font-size: clamp(13px, 1.12vw, 15px);
+}
+#content #ballad button:is(:hover, :focus-visible):not(:disabled) {
+  color: #fff1c6;
+  border-color: #f1c77f;
+  box-shadow: inset 0 0 21px #ffe58b21;
+}
+#content #ballad :is(button, input, canvas):focus-visible {
+  outline: 2px solid #f6d392;
+  outline-offset: 1px;
+}
+#content #ballad button[aria-pressed="true"] {
+  color: #f9dfa2;
+  background: linear-gradient(#43423590, #21170f91), #342921;
+  border-color: #c8a260;
+  box-shadow: inset 0 -2px #ecbc72;
+}
+#content #ballad button svg,
+#ballad svg {
+  display: block;
+  width: 1.23em;
+  height: 1.23em;
+  flex: none;
+}
+#content #ballad [data-story="play"] svg path[d*="M7"] {
+  stroke-width: 4;
+}
+#ballad canvas {
+  display: block;
+  max-width: none;
+  max-height: none;
+}
+.story-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(194px, 19.2vw, 265px);
+  gap: var(--film-gap);
+}
+.story-view {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  background: #090e17;
+  border: 1px solid #956e38bd;
+  overflow: hidden;
+}
+.story-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #111823;
+}
+#content #balladStage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.5;
+  margin: 0;
+  cursor: pointer;
+}
+#content #ballad #balladStage:focus-visible {
+  outline-offset: -4px;
+}
+#balladStage[aria-disabled="true"] {
+  cursor: default;
+}
+.story-stage::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 4px #060c1847,
+    inset 0 0 43px 6px #090f1d97;
+}
+.story-sub {
+  min-height: clamp(35px, 5dvh, 45px);
+  padding: 4px clamp(8px, 1.04vw, 16px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(10px, 1.41vw, 24px);
+  font: clamp(14px, 1.23vw, 17px)/1.48 var(--serif);
+  letter-spacing: 0.04em;
+  color: #f3ebd6;
+  border-block: 1px solid var(--edge);
+  background: linear-gradient(90deg, #101625, #172739aa, #0e1523);
+}
+#content #ballad .story-sub b {
+  color: var(--speaker);
+  flex: none;
+  font-weight: 700;
+}
+.story-sub span {
+  min-width: 0;
+}
+.story-gate:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  background: radial-gradient(ellipse at center, #0a0e1cc7, #09101a80 47%, #0b132384);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-shadow:
+    0 2px 2px #000,
+    0 2px 18px #000;
+  color: var(--crest);
+  font-size: clamp(14px, 1.28vw, 17px);
+  letter-spacing: 0.09em;
+  gap: 4px;
+  isolation: isolate;
+}
+#ballad .story-gate svg {
+  width: 29px;
+  height: 29px;
+}
+#content #ballad .story-gate strong {
+  color: #f9e4b8;
+  font: 700 clamp(24px, 2.43vw, 32px)/1.7 var(--serif);
+  letter-spacing: 0.18em;
+}
+.story-gate::after {
+  content: "";
+  width: clamp(150px, 17vw, 237px);
+  height: 5px;
+  margin-top: 9px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(90deg, var(--crest) var(--won), #081425 var(--won));
+}
+.story-transport {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.63vw, 10px);
+  font:
+    clamp(12px, 1.02vw, 14px)/1.2 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 6px;
+  background: #111d25;
+  color: #bac8be;
+}
+.story-transport time {
+  color: #ffe3ac;
+}
+#content #ballad .story-transport button {
+  min-width: var(--transport);
+  height: var(--transport);
+  padding: 0 5px;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+#content #ballad .story-transport button[aria-pressed="true"] {
+  color: var(--crest);
+  border-color: var(--crest);
+}
+#content #ballad .story-transport [data-story="play"] {
+  background: #273d46;
+  color: #ffe3a0;
+  border-color: #b5b99685;
+}
+#content #ballad .story-transport [data-story="end"] {
+  padding-right: 9px;
+}
+.story-scrub {
+  flex: 1;
+  min-width: 68px;
+  display: flex;
+  align-items: center;
+  padding-inline: 4px;
+}
+#content #ballad .story-scrub input {
+  appearance: none;
+  background: transparent;
+  box-shadow: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--transport);
+  border: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.story-scrub input::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, var(--crest) var(--now, 0), #364754 var(--now, 0));
+  box-shadow: 0 0 0 1px #080f16;
+}
+.story-scrub input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  transform: rotate(45deg);
+  border: 2px solid #f1dda5;
+  background: #b4823c;
+  box-shadow: 1px 2px 5px #0b101d;
+}
+#ballad[data-open="false"] .story-transport {
+  opacity: 0.52;
+}
+#ballad[data-open="false"] .story-scrub input {
+  cursor: default;
+}
+.story-index {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1dvh, 11px);
+}
+#content #ballad .story-index button {
+  justify-content: flex-start;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding-left: 38%;
+  text-align: left;
+  gap: 0;
+  background: #121b26;
+}
+#content #ballad .story-index button[aria-pressed="true"] {
+  background: linear-gradient(90deg, #12282d, #20323c 58%, #141f26);
+  border-color: var(--route);
+  box-shadow: inset -3px 0 var(--route);
+}
+.story-index canvas {
+  width: 49%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  mask-image: linear-gradient(90deg, black 54%, transparent 100%);
+  object-fit: contain;
+  object-position: 0 50%;
+  z-index: -1;
+}
+.story-index [data-locked="true"] canvas {
+  opacity: 0.52;
+  object-fit: cover;
+  filter: saturate(0.45);
+}
+.story-index span {
+  min-width: 0;
+}
+#content #ballad .story-index strong {
+  color: #f2dfb4;
+  font: 700 clamp(14px, 1.19vw, 17px)/1.5 var(--serif);
+  letter-spacing: 0.053em;
+  white-space: nowrap;
+}
+#content #ballad .story-index small {
+  display: block;
+  color: var(--route);
+  font: clamp(12px, 1.04vw, 14px)/1.55 var(--sans);
+}
+.story-index em {
+  position: absolute;
+  left: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #dfd5bb;
+  font: clamp(12px, 1vw, 14px)/1.52 var(--sans);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-shadow: 0 2px 7px #121721;
+}
+.story-index [aria-pressed="true"] i {
+  margin-left: auto;
+  min-width: 8px;
+  height: 8px;
+  background: var(--route);
+  transform: rotate(45deg);
+  margin-right: 10px;
+}
+
+.story-cast {
+  display: grid;
+  gap: var(--film-gap);
+  grid-template-columns: 1.015fr 1.2fr auto;
+  grid-template-rows: var(--card);
+}
+.story-orders,
+.story-troupe {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#content #ballad .story-orders button {
+  gap: 1px;
+  padding: 0 3px;
+  flex-direction: column;
+}
+#content #ballad .story-cast button b {
+  font: 700 clamp(14px, 1.28vw, 17px)/1.4 var(--serif);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+#content #ballad .story-cast button small {
+  font: clamp(12px, 1vw, 14px)/1.41 var(--sans);
+  color: #c4c6ba;
+  white-space: nowrap;
+}
+#content #ballad .story-troupe button {
+  gap: 0;
+  position: relative;
+  overflow: hidden;
+  padding: 0 5px;
+  letter-spacing: 0;
+  justify-content: flex-start;
+}
+#content #ballad .story-troupe button[data-hero]:disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}
+#content #ballad .story-troupe button.speaking {
+  background: linear-gradient(90deg, #0e161c, #3a484e);
+  border-color: var(--voice);
+}
+#content #ballad .story-troupe button canvas {
+  width: 40%;
+  height: 100%;
+  object-fit: contain;
+  margin: 0;
+}
+#content #ballad .story-troupe svg:first-child {
+  width: 28%;
+  height: 19px;
+  margin-right: 6px;
+}
+#content #ballad .story-troupe svg:last-child {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  color: var(--voice);
+}
+.story-troupe button span {
+  display: block;
+  min-width: 0;
+  text-align: left;
+}
+#content #ballad .story-troupe button span small {
+  display: block;
+  color: #9fbbb9;
+}
+#content #ballad .story-troupe button span b {
+  color: var(--voice);
+  letter-spacing: 0.04em;
+}
+#content #ballad [data-story="restore"] {
+  flex-direction: column;
+  width: clamp(78px, 7.48vw, 110px);
+  color: #bfdfda;
+  gap: 4px;
+}
+#ballad footer {
+  font: clamp(12px, 1.1vw, 15px)/1.4 var(--sans);
+  color: #b8c4ba;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#content #ballad footer button {
+  height: var(--transport);
+  padding-inline: 19px;
+  color: #d5e6cf;
+}
+#content #ballad .story-crew {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d9c398;
+}
+#content #ballad .story-crew svg {
+  color: #efc277;
+}
+@media (max-height: 670px) {
+  #window[data-page="camp"]:has(.camp-story) {
+    width: min(96vw, max(855px, calc(240dvh - 525px)));
+    padding-block: 10px;
+  }
+  #window[data-page="camp"]:has(.camp-story) #title {
+    font-size: 19px;
+  }
+  #content .camp-story .camp-tabs button {
+    font-size: 14px;
+  }
+  #content #ballad .story-sub {
+    letter-spacing: 0.01em;
+  }
+  #ballad {
+    --transport: 31px;
+    --card: 54px;
+    --film-gap: 7px;
+  }
+}
+@media (max-width: 1110px) {
+  #content #ballad .story-troupe button span b {
+    font-size: 13px;
+  }
+  #content #ballad .story-troupe button svg:last-child {
+    width: 13px;
+    height: 13px;
+    top: 5px;
+    right: 4px;
+  }
+  .story-troupe button span {
+    padding-left: 2px;
+  }
+}
+
+/* The loom shares the live rear guard's actual silk renderer.
+   Inventory stays grouped with its named primary standard. */
+.camp-loom {
+  --row-gap: clamp(6px, 1.35dvh, 13px);
+  --thread: #d4ad6647;
+  --wash: #0b111bb8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 1.56fr);
+  gap: clamp(8px, 1.13vw, 14px);
+  align-items: stretch;
+  font-variant-numeric: tabular-nums;
+}
+.camp-loom :is(.loom-rack, .loom-figure, .loom-desk) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.camp-loom .pennant-list {
+  gap: 6px;
+}
+#content .camp-loom button {
+  line-height: 1.38;
+  min-height: 32px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+#content .camp-loom .pennant-card {
+  position: relative;
+  gap: 2px;
+  font: 600 15px/1.42 var(--serif);
+  background:
+    radial-gradient(ellipse at 42% 44%, color-mix(in srgb, var(--a) 11%, transparent), transparent 65%),
+    linear-gradient(140deg, #080e17, #161c22);
+}
+#content .camp-loom .pennant-card:after {
+  content: "";
+  position: absolute;
+  inset: auto 14% 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--a) 34% 49%, var(--b) 50% 66%, transparent);
+}
+#content .camp-loom .pennant-card .party-art {
+  margin: 0;
+  width: clamp(72px, 12.25dvh, 117px);
+}
+#content .camp-loom .pennant-card span {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  color: #ffeec6;
+  background: #623c1f;
+  border: 1px solid #d6ae66;
+  font: 12px var(--sans);
+}
+.loom-raise {
+  background: var(--wash);
+  margin-top: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--thread);
+}
+.loom-raise .camp-price {
+  margin-top: 6px;
+  gap: clamp(6px, 0.8vw, 10px);
+}
+.loom-raise .camp-price span {
+  gap: 4px;
+}
+.loom-raise .camp-price i {
+  width: 22px;
+}
+.loom-figure {
+  justify-content: center;
+  align-items: center;
+  gap: var(--row-gap);
+  padding: 12px 8px;
+  background:
+    radial-gradient(ellipse at 58% 47%, color-mix(in srgb, var(--facing) 17%, transparent), transparent 65%),
+    radial-gradient(ellipse at 35% 38%, color-mix(in srgb, var(--dye) 17%, transparent), transparent 52%),
+    repeating-linear-gradient(45deg, #ffffff06 0 1px, transparent 1px 7px), #111620;
+  border: 1px solid var(--thread);
+  box-shadow: inset 0 0 35px 10px #060c15;
+}
+#content .loom-figure h3 {
+  font-size: clamp(18px, 2.34dvh, 23px);
+  color: var(--dye);
+}
+.loom-figure canvas {
+  width: 100%;
+  height: clamp(142px, 23dvh, 228px);
+  object-fit: contain;
+  filter: drop-shadow(2px 9px 4px #050c18a6);
+}
+#content .loom-figure button {
+  width: 83%;
+}
+#content .loom-figure [data-act^="campWeave"] {
+  color: #a7dedb;
+  border-color: #527577;
+  background: linear-gradient(#20353c, #12242d);
+}
+.loom-desk {
+  padding: clamp(11px, 1.63dvh, 16px);
+  justify-content: space-between;
+  border: 1px solid var(--thread);
+  gap: var(--row-gap);
+  background: linear-gradient(135deg, #23323d66, #0b111bbb);
+}
+.loom-desk :is(header, .loom-count, footer, .loom-cost) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+#content .loom-desk header {
+  padding: 0;
+  border: none;
+}
+#content .loom-desk header h3 {
+  color: #f7d79b;
+  font-size: 18px;
+}
+.loom-donors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#content .camp-loom .loom-match {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 2px;
+  gap: 4px;
+  color: var(--needle);
+  font: 600 14px/1.58 var(--serif);
+  text-align: left;
+}
+#content .loom-match small {
+  display: block;
+  font: 12px var(--sans);
+}
+.loom-match .party-art {
+  width: clamp(34px, 5.81dvh, 51px);
+}
+#content .loom-match[aria-pressed="true"] {
+  border-color: var(--needle);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--needle) 29%, #0c151e), #0b121a);
+}
+.loom-desk .loom-count {
+  justify-content: flex-start;
+  min-height: 32px;
+}
+.loom-count > span {
+  margin-right: 5px;
+  color: #f0dba8;
+}
+#content .camp-loom .loom-count button {
+  min-width: 54px;
+  letter-spacing: 0.06em;
+}
+.loom-ledger {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  row-gap: 3px;
+}
+.loom-ledger > div {
+  display: grid;
+  grid-template-columns: 1.02fr 1fr 2.24fr 0.56fr;
+  gap: 5px;
+  white-space: nowrap;
+  align-items: center;
+  line-height: 2.2;
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 13px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--needle, #666) 12%, #0a151d), #101822);
+  border-left: 2px solid var(--needle);
+}
+.loom-ledger > div:first-child {
+  background: none;
+}
+#content .loom-ledger > div:not(:first-child) :is(b, span:last-child) {
+  color: var(--needle);
+}
+.loom-ledger .loom-empty {
+  color: #b6aba0;
+  opacity: 0.8;
+}
+.loom-advice {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c6cdcd;
+}
+.loom-cost {
+  border-top: 1px solid var(--thread);
+  padding-top: 7px;
+  color: #a9edba;
+}
+.loom-cost span.warning {
+  color: #ffa67b;
+}
+.loom-desk footer > small {
+  margin-right: auto;
+}
+#content .loom-desk footer {
+  min-height: 37px;
+}
+@media (max-height: 670px) {
+  .camp-loom {
+    --row-gap: 6px;
+  }
+  .loom-raise {
+    padding: 5px 9px;
+  }
+  .loom-raise .camp-price {
+    margin-top: 3px;
+  }
+  .loom-ledger > div {
+    padding-block: 0;
+    line-height: 2;
+  }
+  #content .loom-desk footer {
+    min-height: 31px;
+  }
+  #content .camp-loom small {
+    font-size: 12px;
+  }
+  .loom-figure canvas {
+    height: 151px;
+  }
+  .loom-figure {
+    padding: 8px;
+  }
+  #content .camp-loom button {
+    min-height: 30px;
+    padding-block: 4px;
+  }
+}

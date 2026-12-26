@@ -168,6 +168,7 @@ async function main() {
     if (!address) await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     await page.goto(address || "http://127.0.0.1:" + server.address().port + "/");
     await page.waitForSelector("#loading", { state: "hidden" });
+    await require("./arrive")(page);
     assert(await page.evaluate(() => document.querySelector("#world").getContext("webgl2") !== null));
     const hasStarterHarbor = () =>
       page.evaluate(() => {
@@ -311,6 +312,7 @@ async function main() {
     });
     await page.reload();
     await page.waitForSelector("#loading", { state: "hidden" });
+    await require("./arrive")(page);
     assert.deepEqual((await save()).buildings, after.buildings);
     await click("#enter");
     await checkArt("canvas[data-boss]", 3);

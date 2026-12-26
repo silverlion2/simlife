@@ -110,7 +110,8 @@
   flex: 1;
   position: relative;
   isolation: isolate;
-  background: #0b2529 url("../assets/frost/sealanes.png") center/cover;
+  background-color: #0b2529;
+  background-size: cover;
   border: 1px solid #927550;
   overflow: hidden;
   box-shadow: 0 0 0 2px #070d10;
@@ -138,7 +139,13 @@
   position: relative;
   width: 100%;
   height: 100%;
-  background: url("../assets/frost/sealanes.png") center/100% 100% no-repeat;
+  background-size: 100% 100%;
+}
+.co-ocean,
+.co-canvas {
+  background-image: url("../assets/frost/sealanes.png");
+  background-repeat: no-repeat;
+  background-position: center;
 }
 .co-routes {
   position: absolute;
@@ -502,9 +509,9 @@
   display: flex;
   align-items: end;
   justify-content: center;
-  background:
-    linear-gradient(transparent 55%, #070d10b3),
-    url("../assets/frost/drowned.png") center 43% / cover;
+  isolation: isolate;
+  position: relative;
+  background-position: center 43%;
   color: #ffe2b4;
   border: 1px solid var(--edge);
   font: 700 17px/2.1 var(--serif);
@@ -686,10 +693,23 @@
 .co-prize {
   color: #ffce83;
 }
+.co-medal,
+.co-loss {
+  background-image: url("../assets/frost/drowned.png");
+  background-size: cover;
+}
+.co-loss::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(transparent 55%, #070d10b3);
+}
 .co-medal {
   width: 100%;
   aspect-ratio: 1.44;
-  background: url("../assets/frost/drowned.png") center/cover;
+  background-position: center;
   mask-image: radial-gradient(ellipse at center, #000 42%, transparent 72%);
 }
 @media (max-height: 805px), (max-width: 1240px) {

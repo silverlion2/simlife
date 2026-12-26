@@ -203,7 +203,7 @@ Art.depthPass = (() => {
     }
     const visit = (node, far = false) =>
       node.traverse((o) => {
-        if (!o.isMesh || o.material.transparent) return;
+        if (!o.isMesh || o.material.transparent || o.userData.solidGround) return;
         const src = o.material;
         if (!shaders.has(src)) shaders.set(src, make(src, far));
         const mat = shaders.get(src);
@@ -272,13 +272,14 @@ Art.depthPass = (() => {
     scene.add(image);
     const size = new T.Vector2();
     let age = -1e3,
+      lastCover = 0,
       stable = false;
     function render(cam) {
       const world = view.scene,
         sky = view.chase.sky;
       if (view.quality === "fine" || gl.getRenderTarget() || gl.shadowMap.needsUpdate) {
         stable = false;
-        gl.render(world, cam);
+        Art.lighting.render(view, world, cam);
         return;
       }
       gl.getDrawingBufferSize(size);
@@ -287,10 +288,14 @@ Art.depthPass = (() => {
       const w = Math.max(1, Math.round(size.x * ratio)),
         h = Math.max(1, Math.round(size.y * ratio));
       matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      // A fixed camera can still see the swell rolling past the hull,
+      // or the moon moving across the sun as the keeper casts.
+      const coverage = sky.userData.air?.coverage?.value || 0;
       const fresh =
         stable &&
+        Math.abs(coverage-lastCover)<.043 &&
         view.t >= age &&
-        view.t - age < 1.141 &&
+        view.t - age < (view.game?.boarding ? .144 : 1.141) &&
         target.width === w &&
         target.height === h &&
         last.elements.every((v, i) => Math.abs(v - matrix.elements[i]) < 0.00011);
@@ -307,6 +312,7 @@ Art.depthPass = (() => {
         }
         last.copy(matrix);
         age = view.t;
+        lastCover = coverage;
         stable = true;
       }
       const bg = world.background,

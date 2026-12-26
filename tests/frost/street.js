@@ -30,8 +30,8 @@ async function street({ page, dir, ready, press, save, errors }) {
   await page.waitForSelector("#strollHud");
   await reach("洛岑");
   await page.waitForFunction(() =>
-    getComputedStyle(document.querySelector("#strollAct .neighbor-art")).backgroundImage.startsWith(
-      'url("data:image/png;base64,',
+    /^url\("data:image\/(?:png|webp);base64,/.test(
+      getComputedStyle(document.querySelector("#strollAct .neighbor-art")).backgroundImage,
     ),
   );
   assert.match(await get("#streetTitle"), /灯市/);

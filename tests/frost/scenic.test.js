@@ -1,0 +1,778 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const F = require("../../js/frost/model");
+const Q = require("../../js/frost/company");
+const H = require("../../js/frost/quarry");
+const R = require("../../js/frost/relics");
+const D = require("../../js/frost/dispatches");
+const Scenic = require("../../js/frost/scenic");
+const Reprise = require("../../js/frost/reprise");
+test("shipping atlases contain all twelve high-detail rigs at the runtime cell sizes", () => {
+  const fs = require("node:fs");
+  for (const [atlas, rows, cell] of [
+    ["quarry", 8, 340],
+    ["sentries", 20, 320],
+  ]) {
+    const data = fs.readFileSync(require.resolve("../../assets/frost/" + atlas + ".png"));
+    assert.equal(data.toString("ascii", 12, 16), "IHDR");
+    assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [8 * 480, rows * cell]);
+  }
+});
+function battle(i, party, formation, type, variant = 0) {
+  const g = new F.World(F.initial(0));
+  g.setRoute(i);
+  const { s } = g;
+  s.party = party;
+  s.company.formation = formation;
+  if (variant % 2) {
+    s.company.active = [3, 4, 5];
+    s.company.rank.fill(3);
+    s.company.trait.fill(1);
+  }
+  s.laps = variant * 5;
+  if (type === "captain" || type === "hunt") s.laps += 4;
+  if (type === "hunt") s.quarry.tier[i] = 1 + (variant % 4);
+  if (type === "search")
+    Object.assign(s.relics.sites[i], {
+      running: true,
+      level: 1 + (variant % 3),
+      at: variant % 8,
+      light: variant % 5 ? 23 : 1,
+    });
+  const plan = R.battle(s, i) || H.fight(s, i);
+  assert.equal(g.advance(Math.ceil(1000 * g.period)), 1);
+  const frame = D.frame(D.read(g).latest, 0);
+  assert.deepEqual(frame.plan, plan);
+  return frame;
+}
+test("slow poses preserve every contact and recovery order, including rapid fire and interrupted counters", () => {
+  for (const type of ["patrol", "captain", "hunt", "search"])
+    for (let v = 0; v < 8; v++) {
+      const { plan } = battle(v % 4, 4, v % 4, type, v);
+      const times = [
+        ...plan.hits.map((h) => h.at),
+        ...plan.counters,
+        ...(plan.hunt?.responses.map((h) => h.at) || []),
+      ];
+      for (const f of [0, 1, 2]) {
+        let last = -Infinity;
+        for (let j = 0; j <= 1100; j++) {
+          const k = j / 1100;
+          const p = Scenic.beat(k);
+          const next = Scenic.contact(plan, p, f);
+          assert(Math.abs(Scenic.tick(p) - k) < 1e-12);
+          assert(next >= last - 1e-10);
+          assert(next <= p + 1e-10);
+          if (!f) assert.equal(next, p);
+          last = next;
+        }
+        for (const at of times) {
+          assert(Scenic.contact(plan, at - 1e-6, f) < at);
+          assert.equal(Scenic.contact(plan, at, f), at);
+          assert(Scenic.contact(plan, at + 1e-6, f) > at);
+        }
+        assert.equal(Scenic.contact(plan, Scenic.beat(1), f), Scenic.beat(1));
+      }
+    }
+});
+test("chronological event cards count actual HP and armor, offset overkill and only announce genuine parries", () => {
+  const found = new Set();
+  for (let i = 0; i < 4; i++)
+    for (let v = 0; v < 12; v++)
+      for (const type of ["patrol", "captain", "hunt", "search"]) {
+        const row = battle(i, v % 3 ? 4 : 2, v % 3 ? v % 4 : 1, type, v);
+        const { plan } = row;
+        const snap = JSON.stringify(row);
+        const score = Reprise.score(row);
+        const { events, team } = score;
+        assert.equal(team.length, plan.actors.length);
+        assert.equal(
+          team.reduce((sum, m) => sum + m.amount, 0),
+          plan.health - (plan.hunt?.hp ?? plan.search?.hp ?? 0),
+        );
+        assert.equal(
+          team.reduce((sum, m) => sum + m.absorbed, 0),
+          plan.search ? plan.search.armor - plan.search.remaining : 0,
+        );
+        assert.equal(
+          team.reduce((sum, m) => sum + m.count, 0),
+          plan.hits.length,
+        );
+        assert.equal(events.filter((e) => e.side === "squad").length, plan.hits.length);
+        for (let j = 1; j < events.length; j++) assert(events[j].at > events[j - 1].at);
+        if (plan.hunt) {
+          let resolve = plan.hunt.morale;
+          for (const e of events) {
+            resolve += e.morale;
+            assert(resolve >= 0 && resolve <= plan.hunt.morale);
+            if (e.morale > 0) {
+              assert(e.detail.includes("士气 +" + e.morale));
+              found.add("heal");
+            }
+            if (!resolve) found.add("lethal");
+          }
+          assert.equal(resolve, plan.hunt.resolve);
+        }
+        for (const e of events)
+          if (e.side !== "squad" && plan.hunt) {
+            const a = plan.hunt.responses.find((h) => h.at === e.at);
+            assert.equal(e.side === "block", a.broken || a.parry);
+            if (a.parry && !a.broken) found.add("parry");
+            if (a.broken) found.add("break");
+          }
+        if (
+          plan.hunt?.hp === 0 &&
+          plan.hits.at(-1).amount > plan.health - team.reduce((total, m) => m.amount + total, 0)
+        )
+          found.add("finish");
+        if (plan.search?.armor) found.add("armor");
+        const description = Reprise.reason(row, score) + " " + Reprise.counsel(row).text;
+        assert(!/undefined|NaN|\[object/.test(description));
+        assert.equal(JSON.stringify(row), snap);
+      }
+  assert.deepEqual([...found].sort(), ["armor", "break", "finish", "heal", "lethal", "parry"]);
+});
+test("formation advice cannot grant a rank, suggest a locked reserve, or change a saved outcome", () => {
+  let changes = 0,
+    turns = 0,
+    guarded = 0;
+  for (const route of [0, 1, 2, 3])
+    for (const type of ["hunt", "search"])
+      for (let v = 0; v < 12; v++) {
+        const row = battle(route, 2, v % 2, type, v);
+        const { plan, state } = row;
+        const before = JSON.stringify(state);
+        const trial = Reprise.alternative(row);
+        const result = plan.hunt || plan.search;
+        if (result.win) assert.equal(trial, null);
+        if (!trial) continue;
+        changes++;
+        if (trial.win) turns++;
+        assert(trial.hp < result.hp);
+        assert.equal(trial.win, trial.hp === 0);
+        if (type === "hunt") assert(!trial.name.includes("本段"));
+        assert(!trial.name.includes("伏击阵") && !trial.name.includes("环卫阵"));
+        if (v % 2 === 0) {
+          guarded++;
+          assert(!trial.name.includes("替下"));
+        }
+        assert.equal(JSON.stringify(state), before);
+      }
+  assert(changes > 10 && turns > 0 && guarded > 0);
+});
+test("clipping, stable shot timing and the last strike work at every supported squad size", () => {
+  for (const party of [1, 2, 3, 4, 12])
+    for (const formation of Q.orders.keys()) {
+      if (Q.orders[formation].level > party) continue;
+      const row = battle(1, party, formation, "patrol");
+      assert.equal(Reprise.score(row).team.length, Q.line(row.state).length);
+      assert(Reprise.score(row).defining.at < 4);
+      if (party === 1) assert.equal(Reprise.counsel(row).go, "party");
+    }
+});
+test("sword points, shield maces and arrows meet at a common target even in a high owl fight", () => {
+  for (const id of [0, 3]) {
+    for (const { offset } of Q.orders) {
+      for (const [enemy, hero] of [
+        [719, 540],
+        [734, 506],
+        [741, 523],
+      ]) {
+        for (const height of [75, 96, 101, 103, 110, 138]) {
+          const gap = enemy - 35 - (hero + offset[0]);
+          const { reach, tip, stride, air } = Scenic.lunge(id, gap, height, 0);
+          assert.equal(stride + reach, gap);
+          assert(air >= 0);
+          assert.equal(tip + air, Math.max(height, tip));
+          for (const d of [-0.39, 0.43]) {
+            const pose = Scenic.lunge(id, gap, height, d);
+            assert.equal(pose.stride, 0);
+            assert.equal(pose.air, 0);
+          }
+        }
+      }
+    }
+  }
+});
+test("a legal formation change in a replay exactly matches the same encounter on a fresh branch without granting the attempted items", () => {
+  const g = new F.World(F.initial(0));
+  assert(g.recruit());
+  assert(H.sign(g, 3, 1));
+  assert(R.configure(g, 3, 1, [0, 1, 0]));
+  const original = JSON.stringify(g.s);
+  assert.equal(g.advance(Math.ceil(g.period * 10000), true), 10);
+  assert.equal(g.s.quarry.marks[3], 0);
+  const actual = JSON.stringify(g.s);
+  const trace = D.read(g).latest;
+  const row = D.frame(trace, 9);
+  assert.equal(row.plan.hunt.win, false);
+  const trial = Reprise.alternative(row);
+  assert.equal(trial.win, true);
+  const repeat = new F.World(F.load(original, 0));
+  assert.equal(repeat.advance(Math.ceil(repeat.period * 9000)), 9);
+  assert(Q.choose(repeat, "formation", trial.state.company.formation));
+  assert.deepEqual(trial.plan, H.fight(repeat.s, 3));
+  assert.equal(trial.plan.hunt.trait, row.plan.hunt.trait);
+  assert.equal(trial.state.laps, row.state.laps);
+  assert.equal(JSON.stringify(g.s), actual);
+  assert.deepEqual(row, D.frame(trace, 9));
+  assert.equal(trial.state.quarry.marks[3], 0);
+});
+
+test("the camp shows only unlocked orders and predicts actual paid bounty wins and the current relic run", () => {
+  const fs = require("node:fs"),
+    vm = require("node:vm");
+  const camp = vm.runInNewContext(
+    fs.readFileSync(require.resolve("../../js/frost/camp"), "utf8") + "\nFrostCamp",
+    {
+      Frost: F,
+      FrostCompany: Q,
+      FrostRelics: R,
+      FrostQuarry: H,
+      FrostFolk: { duty: () => "" },
+      document: { querySelectorAll: () => [] },
+    },
+  );
+  const ui = camp.state();
+  camp.focus(ui, "banner,3");
+  assert.equal(ui.flag, 3);
+  assert.equal(ui.tab, 3);
+  camp.focus(ui, "member,4");
+  assert.equal(ui.id, 4);
+  assert.equal(ui.tab, 0);
+  camp.focus(ui, "member,10");
+  assert.equal(ui.id, 4);
+  for (const i of Q.names.keys()) {
+    for (const size of [2, 4]) {
+      const g = new F.World(F.initial(0));
+      g.s.party = size;
+      assert(H.sign(g, i, 1));
+      assert(R.configure(g, i, 1, [0, 1, 0]));
+      g.advance(Math.ceil(g.period * 3000));
+      const before = JSON.stringify(g.s);
+      const orders = [];
+      camp.focus(ui, "formation");
+      camp.panel(g, ui, {
+        title() {},
+        btn(action, label, kind, disabled) {
+          if (action.startsWith("campOrder:")) orders.push({ label, disabled });
+          return "";
+        },
+      });
+      assert.equal(orders.length, 4);
+      assert.equal(JSON.stringify(g.s), before);
+      for (const [formation, card] of orders.entries()) {
+        assert.equal(card.disabled, size < Q.orders[formation].level);
+        if (card.disabled) {
+          assert(!card.label.includes("悬赏"));
+          continue;
+        }
+        const branch = new F.World(JSON.parse(before));
+        if (formation) assert(Q.choose(branch, "formation", formation));
+        assert(card.label.includes(branch.period.toFixed(2) + " 秒"));
+        branch.advance(branch.s.time + Math.ceil(branch.period * H.cycle * 5000), true);
+        assert.equal(branch.s.quarry.attempts[i], H.cycle);
+        assert(card.label.includes("悬赏 " + branch.s.quarry.wins[i] + "/" + H.cycle + " 胜"));
+        for (let k = 0; k < 10; k++) {
+          const search = D.frame(D.read(branch).latest, k).plan.search;
+          if (!search || (search.win && search.at < 7)) continue;
+          assert(card.label.includes(search.win ? "开启宝库" : "止于" + R.steps[search.at]));
+          break;
+        }
+      }
+    }
+  }
+});
+
+// Capture public Canvas2D draw operations without a browser. The portable
+// browser test separately checks the real pixels and desktop interaction.
+function theatre() {
+  const fs = require("node:fs"),
+    path = require("node:path"),
+    vm = require("node:vm");
+  const art = [];
+  function canvas(width = 1800, height = 720) {
+    let alpha = 1;
+    const stack = [],
+      commands = [],
+      labels = [];
+    const observe = (type, args) => {
+      for (const n of args)
+        if (typeof n === "number" && !Number.isFinite(n)) throw Error("Invalid " + type + " coordinate");
+      commands.push(type + args.join(","));
+    };
+    const c = {
+      save() {
+        stack.push(alpha);
+      },
+      restore() {
+        if (!stack.length) throw Error("Unmatched restore");
+        alpha = stack.pop();
+      },
+      get globalAlpha() {
+        return alpha;
+      },
+      set globalAlpha(value) {
+        assert(value >= 0 && value <= 1);
+        alpha = value;
+      },
+      fillText(label, ...args) {
+        labels.push(String(label));
+        observe("caption", [label, ...args]);
+      },
+      drawImage(image, ...args) {
+        if (image.src?.endsWith("escorts.webp")) {
+          const [left, top, width, height] = args;
+          assert.equal(width, 204);
+          assert.equal(height, 256);
+          assert.equal(left % width, 0);
+          assert.equal(top % height, 0);
+          assert(
+            left >= 0 &&
+              top >= 0 &&
+              left + width <= image.naturalWidth &&
+              top + height <= image.naturalHeight,
+          );
+        }
+        if (image.src && /(?:sentries|quarry)\.png$/.test(image.src)) {
+          const [left, top, width, height] = args;
+          assert(left >= 0 && top >= 0);
+          assert(left + width <= image.naturalWidth && top + height <= image.naturalHeight);
+          assert.equal(width, image.naturalWidth / 8);
+          assert.equal(height, image.naturalHeight / (image.src.endsWith("quarry.png") ? 8 : 20));
+        }
+        observe(image.src || "tile" + image.width, args);
+      },
+    };
+    for (const op of [
+      "arc",
+      "ellipse",
+      "translate",
+      "rotate",
+      "scale",
+      "transform",
+      "moveTo",
+      "lineTo",
+      "roundRect",
+      "fillRect",
+      "strokeRect",
+      "clearRect",
+      "quadraticCurveTo",
+      "bezierCurveTo",
+    ]) {
+      c[op] = (...args) => observe(op, args);
+    }
+    for (const op of ["clip", "stroke", "fill", "strokeText", "beginPath", "closePath"]) c[op] = () => {};
+    for (const op of ["createLinearGradient", "createRadialGradient"])
+      c[op] = (...args) => {
+        observe(op, args);
+        return {
+          addColorStop(position) {
+            assert(position >= 0 && position <= 1);
+          },
+        };
+      };
+    return {
+      width,
+      height,
+      dataset: {},
+      getContext: () => c,
+      inspect() {
+        assert.equal(stack.length, 0);
+        assert.equal(alpha, 1);
+        const result = { commands: commands.join("|"), labels: labels.slice() };
+        commands.length = labels.length = 0;
+        return result;
+      },
+    };
+  }
+  class Image {
+    set src(value) {
+      this.key = value;
+      if (value.endsWith("escorts.webp")) {
+        this.naturalWidth = 3264;
+        this.naturalHeight = 2560;
+      } else this.naturalHeight = value.endsWith("quarry.png") ? 2720 : 6400;
+    }
+    get src() {
+      return this.key;
+    }
+    constructor() {
+      this.naturalWidth = 3840;
+      this.complete = true;
+    }
+  }
+  const context = vm.createContext({
+    Frost: F,
+    FrostCompany: Q,
+    FrostRelics: R,
+    FrostQuarry: H,
+    FrostTideworks: require("../../js/frost/tideworks"),
+    Image,
+    document: {
+      getElementById: () => new Image(),
+      createElement: () => {
+        const element = canvas();
+        art.push(element);
+        return element;
+      },
+    },
+  });
+  for (const name of [
+    "seaway",
+    "ballads",
+    "story-cast",
+    "ballad-art",
+    "scenic",
+    "sentries",
+    "wayside",
+    "rescue",
+    "party",
+  ]) {
+    const file = path.resolve(__dirname, "../../js/frost/" + name + ".js");
+    vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+  }
+  const paint = vm.runInContext("Expedition", context);
+  return { canvas, paint, art };
+}
+test("an elite screening seeks every distinct ending with no live receipt, sound or replay corruption", () => {
+  const B = require("../../js/frost/ballads");
+  const { canvas, paint } = theatre(),
+    stage = canvas();
+  const s = F.initial(0);
+  s.company.wins.fill(5);
+  s.company.rank.fill(8);
+  s.party = 4;
+  s.saga.ship = 1;
+  s.saga.flag = 2;
+  s.pilot.wins.forEach((a) => a.fill(1));
+  s.pilot.marks.forEach((a) => a.fill(7));
+  const unexpected = () => assert.fail("a film seek emitted a live battle cue");
+  for (let i = 0; i < 4; i++) {
+    s.pilot.proa = i;
+    const prior = structuredClone(s);
+    const endings = new Set();
+    for (let f = 0; f < 4; f++) {
+      const actors = [f % 2 ? 3 : 0, f % 2 ? 4 : 1, f < 2 ? 5 : 2];
+      const chapter = B.chapter(s, i, { formation: f, actors });
+      const cast = B.cast(chapter.state, i, chapter.plan);
+      for (const t of [0, 2.73, 4.68, 5.96, 6.17, 7.45, 9.21, 11.78, 14.62, 15.77, 17.61, 19, 21.57]) {
+        B.sample(chapter, t);
+        paint(stage, chapter.state, false, unexpected, f % 3, chapter);
+        const frame = stage.inspect();
+        assert(frame.commands.includes("ballad" + i + ".webp"));
+        assert.equal(stage.dataset.captain, B.books[i].name);
+        assert.equal(stage.dataset.beacon, cast.call.skill);
+        assert.equal(stage.dataset.pairs, cast.pairs.map((q) => q.name).join(" "));
+        assert(!frame.labels.some((x) => /已满|\+\d+|击破|自动战斗/.test(x)));
+      }
+      B.sample(chapter, 22);
+      paint(stage, chapter.state, false, unexpected, 1, chapter);
+      const final = stage.inspect();
+      assert(!endings.has(final.commands));
+      endings.add(final.commands);
+      B.sample(chapter, 7.41);
+      paint(stage, chapter.state, false, unexpected, 1, chapter);
+      stage.inspect();
+      B.sample(chapter, 22);
+      paint(stage, chapter.state, false, unexpected, 1, chapter);
+      assert.deepEqual(stage.inspect(), final);
+      assert.deepEqual(s, prior);
+    }
+  }
+});
+
+test("the mini theatre invalidates paused pixels for a new deck light or fitted head and stays quiet on repeat", () => {
+  const { canvas, paint } = theatre(),
+    stage = canvas(480, 165);
+  const s = F.initial(0);
+  s.paused = true;
+  s.laps = 4;
+  s.company.wins.fill(4);
+  s.party = 4;
+  s.tide.sailing = true;
+  s.saga.ship = 1;
+  s.company.active = [3, 4, 2];
+  s.company.rank.fill(8);
+  s.tick = 0.54;
+  for (const mutate of [
+    () => {},
+    () => (s.pilot.wins[0][0] = 1),
+    () => (s.saga.flag = 1),
+    () => (s.pilot.proa = 1),
+    () => (s.pilot.marks[0][0] = 7),
+    () => (s.pilot.proa = 3),
+    () => s.company.trait.fill(1),
+  ]) {
+    mutate();
+    paint(stage, s, true);
+    assert(stage.inspect().commands.includes("ballad3.webp"));
+    paint(stage, s, true);
+    assert.equal(stage.inspect().commands, "");
+  }
+});
+
+test("the actual scene graph seeks without changing a battle, replaying a cue or accumulating particle state", () => {
+  const { canvas, paint, art } = theatre();
+  const stage = canvas();
+  const mini = canvas(480, 165);
+  for (let i = 0; i < 4; i++) {
+    const { state, plan } = battle(i, 4, i, i % 2 ? "hunt" : "search", i + 1);
+    state.company.banner = i;
+    state.company.pennants[i] = i + 1;
+    const target = plan.hits[0].at;
+    const first = Scenic.tick(target - 0.02);
+    const second = Scenic.tick(target + 0.01);
+    const sounds = [];
+    const cue = (id) => sounds.push(id);
+    state.tick = first;
+    paint(stage, state, false, cue);
+    stage.inspect();
+    state.tick = second;
+    const before = JSON.stringify(state);
+    paint(stage, state, false, cue);
+    const snap = stage.inspect();
+    assert.equal(stage.dataset.banner, String(i));
+    assert.equal(stage.dataset.route, String(i));
+    assert.deepEqual(sounds, [plan.hits[0].id]);
+    paint(mini, state, true);
+    assert(mini.inspect().commands.length > 100);
+    paint(stage, state, false, cue);
+    assert(snap.commands === stage.inspect().commands);
+    assert.equal(JSON.stringify(state), before);
+    assert.equal(sounds.length, 1);
+    state.tick = 0.9999;
+    paint(stage, state, false, null, 2);
+    stage.inspect();
+    state.tick = second;
+    paint(stage, state, false, cue);
+    assert(stage.inspect().commands === snap.commands);
+    assert.equal(sounds.length, 1);
+    state.company.banner = -1;
+    paint(stage, state, false, null);
+    assert(stage.inspect().commands !== snap.commands);
+  }
+  assert(art.length < 60, "offscreen stamps are shared across the active and mini canvases");
+});
+test("a simulated bounty clears on screen without an award label, sound cue or extra cargo", () => {
+  const { canvas, paint } = theatre();
+  const g = new F.World(F.initial(0));
+  g.recruit();
+  H.sign(g, 3, 1);
+  R.configure(g, 3, 1, [0, 1, 0]);
+  g.advance(Math.ceil(g.period * 10000), true);
+  const actual = D.frame(D.read(g).latest, 9);
+  const trial = Reprise.alternative(actual);
+  const stage = canvas();
+  const before = JSON.stringify(g.s);
+  const movie = { trial: true, plan: trial.plan };
+  const sounds = [];
+  const impact = Scenic.tick(trial.plan.hits[0].at);
+  for (const tick of [impact - 0.008, impact + 0.008, 0.985])
+    paint(stage, { ...trial.state, tick }, false, (id) => sounds.push(id), 1, movie);
+  assert.deepEqual(sounds, []);
+  const labels = stage.inspect().labels.join(" ");
+  assert.match(labels, /战术试演/);
+  assert.doesNotMatch(labels, /悬赏达成|螯甲 \+/);
+  assert.equal(JSON.stringify(g.s), before);
+});
+test("live and replay reward captions cap ordinary, marine, bounty and relic pickups at the same amount", () => {
+  const { canvas, paint } = theatre();
+  const cap = 999999999;
+  for (const [route, kind, title] of [
+    [3, "captain", "潮珠"],
+    [0, "hunt", "棘牙"],
+    [3, "search", "流时砂"],
+    [1, "hall", "焰钢"],
+  ]) {
+    for (const space of [0, 1]) {
+      const g = new F.World(F.initial(0));
+      const { s } = g;
+      g.setRoute(route);
+      s.party = 4;
+      s.tide.glass =
+        s.company.loot[route] =
+        s.quarry.marks[route] =
+        s.relics.sites[route].shards =
+          cap - space;
+      if (kind === "search" || kind === "hall") {
+        const site = s.relics.sites[route];
+        site.running = true;
+        site.at = kind === "search" ? 7 : 0;
+      } else {
+        s.laps = 4;
+        if (kind === "hunt") s.quarry.tier[route] = 1;
+      }
+      const live = canvas();
+      paint(live, { ...s, tick: 0.97 });
+      const labels = live.inspect().labels.join(" ");
+      assert.equal(g.advance(Math.ceil(g.period * 1000), true), 1);
+      const row = D.frame(D.read(g).latest, 0);
+      const replay = canvas();
+      paint(replay, { ...row.state, tick: 0.97 }, false, null, 1, row);
+      const again = replay.inspect().labels.join(" ");
+      for (const words of [labels, again]) {
+        if (space) assert(words.includes(title + " +1"), words);
+        else assert(words.includes("已满"), words);
+        if (kind === "captain") assert(words.includes(space ? "潮晶 +1" : "潮晶已满"), words);
+      }
+      assert.equal(g.s.offline.spoils[route], space);
+      if (kind === "hunt") assert.equal(g.s.offline.marks[route], space);
+      if (kind === "search") assert.equal(g.s.offline.shards[route], space);
+    }
+  }
+});
+test("paused and reduced views keep their last pixels until a route, reward, scale or setting changes", () => {
+  const { canvas, paint } = theatre();
+  for (const mini of [false, true]) {
+    const c = mini ? canvas(480, 165) : canvas();
+    const s = F.initial(0);
+    s.paused = true;
+    s.tick = 0.4;
+    paint(c, s, mini);
+    assert(c.inspect().commands.length > 100);
+    paint(c, s, mini);
+    assert.equal(c.inspect().commands.length, 0);
+    s.company.loot[0]++;
+    paint(c, s, mini);
+    assert(c.inspect().commands.length > 100);
+    paint(c, s, mini, null, 2);
+    assert(c.inspect().commands.length > 100);
+    s.paused = false;
+    paint(c, s, mini, null, 2);
+    assert(c.inspect().commands.length > 100);
+  }
+});
+
+test("every reversible border redraws the rested preview and miniature, without replaying an unlock", () => {
+  const { canvas, paint } = theatre(),
+    s = F.initial(0);
+  s.company.pennants.fill(5);
+  s.company.weave = { pairs: 63, ties: [0, 0, 0, 0] };
+  s.paused = true;
+  s.tick = 0.354;
+  for (const mini of [false, true]) {
+    const frame = mini ? canvas(480, 165) : canvas();
+    for (let i = 0; i < 4; i++) {
+      s.company.banner = i;
+      s.company.weave.ties[i] = 0;
+      paint(frame, s, mini);
+      const plain = frame.inspect().commands;
+      for (let j = 0; j < 4; j++) {
+        if (i === j) continue;
+        for (let n = 1; n <= 4; n++) {
+          const code = Q.tie(j, n);
+          s.company.weave.ties[i] = code;
+          paint(frame, s, mini);
+          assert.equal(frame.dataset.weave, String(code));
+          assert.notEqual(frame.inspect().commands, plain);
+          paint(frame, s, mini);
+          assert.equal(frame.inspect().commands, "");
+        }
+      }
+      s.company.weave.ties[i] = 0;
+      paint(frame, s, mini);
+      assert.equal(frame.inspect().commands, plain);
+    }
+  }
+  s.paused = false;
+  const g = new F.World(s);
+  const live = canvas();
+  const announced = (mini = false, replay = null) => {
+    paint(live, s, mini, null, 1, replay);
+    return live.inspect().labels.some((line) => line.includes("见闻已解锁"));
+  };
+  assert(!announced());
+  assert.equal(g.advance(Math.ceil(g.period * 5000)), 5);
+  assert(announced());
+  assert(!announced(true));
+  assert(!announced(false, D.frame(D.read(g).latest, 0)));
+  assert.equal(g.advance(g.s.time + Math.ceil(g.period * 1000)), 1);
+  assert(!announced());
+});
+
+test("ordinary rescue choices affect both canvases and refresh a resting shot exactly once", () => {
+  const B = require("../../js/frost/ballads"),
+    W = require("../../js/frost/wayside");
+  const { canvas, paint } = theatre();
+  const g = new F.World(F.initial(0)),
+    s = g.s;
+  const stage = canvas(),
+    mini = canvas();
+  s.laps = 17;
+  s.party = 4;
+  s.company.rank.fill(4);
+  s.paused = true;
+  const quiet = () => assert.fail("resting choices must not replay live contact sounds");
+  for (let i = 0; i < 4; i++) {
+    g.setRoute(i);
+    for (const drill of [1, 2, 0]) {
+      assert(W.change(s, drill));
+      const plan = Q.encounter(s, i),
+        event = W.arrange(s, i, plan, B.cast(s, i, plan));
+      s.tick = Scenic.tick(event.at - 0.84);
+      const before = JSON.stringify(s);
+      for (const c of [stage, mini]) {
+        const view = () => paint(c, s, c === mini, quiet);
+        view();
+        const drawn = c.inspect();
+        if (i === 0)
+          assert(
+            drawn.commands.includes("assets/frost/path.png"),
+            "walking bridge backdrop is independent from the launch panorama",
+          );
+        const boxes = drawn.commands.split("|").filter((op) => op.startsWith("assets/frost/escorts.webp"));
+        assert.equal(boxes.length, c === mini ? 2 : 3);
+        assert.equal(c.dataset.incident, event.title);
+        assert.equal(c.dataset.interceptor, String(event.main.id));
+        assert.equal(c.dataset.rescue, String(event.mode));
+        assert.equal(
+          drawn.labels.some((label) => label.includes(event.title)),
+          c === stage,
+        );
+        view();
+        assert.equal(c.inspect().commands, "");
+      }
+      assert.equal(JSON.stringify(s), before);
+    }
+  }
+  s.laps = 19;
+  paint(stage, s, false, quiet);
+  assert.equal(stage.dataset.rescue, "0");
+  assert(!stage.inspect().commands.includes("escorts.webp"));
+});
+
+test("a barracks seal travels with the original squad to rest frames, miniatures and archived field films", () => {
+  const { canvas, paint } = theatre(),
+    s = F.initial(0),
+    g = new F.World(s);
+  s.company.banner = 0;
+  s.company.pennants.fill(3);
+  s.party = 4;
+  const table = [0, 1, 2, 3, 2];
+  s.buildings.push({ site: 9, type: 6, turn: 0, skin: 1, style: 1, level: 2, joinery: table });
+  assert.equal(g.advance(Math.ceil(5000 * g.period)), 5);
+  const archive = D.frame(D.read(g).latest, 0);
+  assert.equal(archive.state.badge, 11);
+  s.paused = true;
+  const quiet = () => assert.fail("a seal change made a combat sound");
+  for (const miniature of [false, true]) {
+    const plate = miniature ? canvas(480, 165) : canvas();
+    const drawings = new Set();
+    for (const id of [0, 1, 2, 3]) {
+      table[3] = id;
+      const before = structuredClone(s);
+      paint(plate, s, miniature, quiet);
+      assert.equal(plate.dataset.badge, String(id ? id + 8 : 0));
+      drawings.add(plate.inspect().commands);
+      paint(plate, s, miniature, quiet);
+      assert.equal(plate.inspect().commands, "");
+      assert.deepEqual(s, before);
+    }
+    assert.equal(drawings.size, 4);
+    table[3] = 1;
+    paint(plate, { ...archive.state, tick: 0.121 }, miniature, quiet, 1, archive);
+    assert.equal(plate.dataset.badge, "11");
+  }
+});

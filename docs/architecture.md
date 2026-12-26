@@ -709,6 +709,57 @@ Each living ward owns a fixed birth angle and time. Select a curved vane by inco
 
 ### Downloadable desktop directory
 
-The single-file game remains the source of the offline distribution. After the regular build, `scripts/portable-folder.js` walks complete inline scripts and styles in document order. It keeps small blocks inline and moves large ones to numbered, parser-blocking files under `game/`. Images and other dependencies remain embedded in those blocks. Neither a local HTTP server nor file-based fetch privileges are required. The writer rejects oversized packs and reconstructs the original byte stream with SHA-256 before emitting checksums. It never reads user profiles. Only the game, license, printed instructions, desktop guide and checksums are included.
+The single-file game remains the source of the offline distribution. The release command `npm run build:offline` packs the PNG sheets into WebP with the pinned build-time Sharp encoder. Keep the icon unchanged and preserve all existing WebP files. Translucent sheets use lossless mode, including partially covered pixels. Opaque backgrounds use near-lossless RGB encoding with a hard limit of two levels in each colour channel. Decode and verify the dimensions, every alpha value and every visible colour sample before embedding. The cache depends on the original bytes, encoder options and codec versions. Cached entries undergo the same validation. Loose and native builds always ship the originals.
+
+After encoding, `scripts/portable-folder.js` walks complete inline scripts and styles in document order. It keeps small blocks inline and moves large ones to numbered, parser-blocking files under `game/`. Images and other dependencies remain embedded in those blocks. Neither a local HTTP server nor file-based fetch privileges are required. The writer rejects oversized packs and reconstructs the original byte stream with SHA-256 before emitting checksums. It never reads user profiles. Only the game, license, printed instructions, desktop guide and checksums are included.
 
 Release the playable directory under an isolated version tag. Use a separate tag for the two large desktop archives with Git LFS. The source tag and the game branch contain build scripts and documentation. Keeping these three trees separate avoids committing executables to the development branch. A new version uses new tags to keep previously published links stable.
+
+### A shared campaign and a separate rescue encounter
+
+Model code owns eligibility, resource debits, outcomes and save validation. The keeper’s field book reads the same objectives as the HUD. Opening a page cannot advance a quest, consume combat randomness or award resources. Validate new sections independently and initialize absent sections on existing harbor saves. Keep salvage, orders and the working bridge independent from the finished chapter so early campaigns benefit immediately.
+
+Use a dedicated encounter with a distinct battle log identity for the sky whale. Preserve the original five campaign indices, the siege and the wreck. Reuse character movement, weapon collision, support, equipment and status effects. Place attack tests and legible warnings on a common clock. Bind a separate articulated surface rig and stage to that simulation. Only completed outcomes persist. Never store rendering state, live targets, timers or copied profile data in the save.
+
+### Desktop image quality
+
+The renderer owns an optional, bounded linear-light pass. It reads the resolved WebGL depth and color of the live scene. The color pass must retain white-point and hue differences in fire, hot metal, amber and ice. Sample obscurance in metres from the inverse projection, suppress bleed over silhouettes, and keep the UI in a separate sharp layer. Recycle render targets across scenes. Preserve cached software scenery, offscreen reflection and depth passes, and the low-cost rendering path. On unsupported contexts rendering continues without extra targets. No part of combat, hit testing, RNG or save state depends on this pass.
+
+### Local save integrity
+
+Keep the existing campaign key and importer. Obtain an exclusive Web Lock where it is available. Independently compare the latest observed raw localStorage value on every write, including restore and reset. Read storage only through the interface in the active renderer. The in-memory owner, local checkpoint files, portable backup and single replacement rollback all have different lifetimes. Do not put a lock token, graphics preference or export history in the character schema. Invalid primary bytes must survive recovery. A full extra checkpoint slot must never prevent a regular autosave.
+
+### Living streets and conversations
+
+Keep town dialogue as a read model over civic and neighbor state. The same command paths own settlement and spending in the council and in the square. Re-evaluate a choice immediately before acceptance and preserve the avatar's street position when the town recomputes stats. Only the view owns turns, emphasis, visitor focus, camera and eye/jaw pose. Cancel approach on movement or a scene transition. Render a single live, depth-tested camera, retaining the existing projection for return. Town actors, celebrations, the material atlas and software backing store have one owner. A relationship memorial is derived from completed chapters and cannot grant duplicate rewards on load.
+
+The city calendar supplies seasons to the old town and the south district. Ship flags and pier activity use real charter states. The initial unchartered town has no simulated history. Settlement never reads a camera or the local operating system's season.
+
+### 单一城池的战斗状态
+
+守夜以活动战斗字段 `g.vigil` 和独立战区 8 进入。既有 `FrostVigil` 仍然只负责战斗记录里的盾面复盘。新规则放在 `FrostNightfall`。战斗从现有建筑、街坊灯和远征编组取一次快照。街巷查询统一处理步行、敌人寻路、武器视线、飞弹和灯绳阻挡。速度和碰撞按模拟时间计算，画面只读取姿势、关节与事件。只保存结算结果和已获得的奖励，不把渲染对象和临时敌人写进存档。
+
+近景交谈和外观预览沿用角色当前配色、服装和骨架。软件渲染可以按设备预算更换光照和分辨率。面额、暴击、穿透、格挡、箭矢轨迹和判定仍由相同的世界模拟提供。
+
+FrostCrossroads 按 World.accessible 与各玩法实际状态生成秘境目录。使用既有场景切换、输入、存档与首领模型组件。重绘不改变任务、编组、难度解锁或游戏时钟。
+
+驿路地形的采样与模型顶点共用格距和三角剖分。立柱、石座、散石读取实际网格落点。村落地基和台阶只调整道路边缘以外的地表，不改变玩家、灯车和敌人的碰撞面。
+
+FrostCounterplay 仅消费已有招式的计时和碰撞预测。动作用键读取 PC 映射。倒数、可架挡、攻击落空、破绽状态随当前站位更新，互斥于练习场专用教学。提示不输入战斗动作。
+
+## 近海引航与登舰
+
+FrostSeaway 只拥有航路解锁、回港印记、船首像和登舰停泊点。海图和操船模拟独立于浏览器与渲染器。航行中沿用 World.advance 推进城镇和横版远征，禁止重入、重复结算及随未完成航段发奖。FrostBoarding 在现有战斗世界以限定场地运行，独立计算通关，无王庭次数。新档、历史存档和导入共用同一套规则，缺省创建空进度。显示与声音消费模拟事件，不反向改变命中。
+
+### 东码头与空存档
+
+- 常规启动先取得进度写入锁，再读取主存档。只在主档确实为空、非恢复模式且设备能够读出存储时调用 `FrostArrival.open`。已有角色、独立测试档、存储被禁用、文件异常和另一个持锁窗口都保留原有入口。
+- `FrostWrit` 维护单次试装草稿。预览采用现有部件、衣装覆盖和真实攻击间隔。确认时核实角色、部件、穿搭及容貌仍与原来一致，保留原装备对象的身份。存档只增加可选的 `callSign`。称呼按 NFC 校验，HUD 和街坊开场对白只以文字节点显示。
+- 码头复用装备室渲染器。衣装、动画、双臂、披风和落脚共享战斗角色的绑定。 `Art.muster` 在透视相机中估计整个连段的兵刃运动范围，再依据实时投影补足留白。近景低垂兵器，长柄使用双手轴线约束。`Art.salute` 在隔离的预览上下文中采样武器轨迹、弓弦、箭头和星弹。所有权随镜头关闭释放。
+- 新玩家试装期间不开始远征、不保存。导入时不信任文件名或预览文本，只接受校验通过的正式档包。确认后重新核对写入者，按实际离线时间结算一次。此时没有在用的旧角色，无需生成虚假的回退备份。回城复访码头时保留正常远征计时和自动保存。
+
+### 战场和暂停
+
+- `FrostRhythm` 在一次战斗中最多保留一个待出手指令，使用模拟时间，手部动作、武器和角色变化时失效。跟随镜头的海平面与远景都在各场景的局部坐标中计算。跟随只修正水平位置，保留甲板与浪面的高度差。
+- `Art.fjord` 仅在共享纹理上对山体分层，用世界视线算太阳方向，用局部位置算岩层与雪。 `Art.citadel` 合并每个地标的静态建筑、窗火和流光。烟雾单独绘制。镜头剔遮只触及场内可交互的物体。
+- `FrostInterlude` 读取战场和小队时钟，菜单选择沿用 `play.js` 的操作派发。页面更替时清除键盘回调。`FrostHandbook` 从逻辑按键和本机配置构建索引。搜索词只做归一化和匹配，不插入 HTML。战斗按键在查询期间不透传至战场。

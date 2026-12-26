@@ -63,7 +63,7 @@ Object.assign(
       }
       f.box(pine, x, y + h, z + w * 0.52, w * 1.12, w * 0.107, 0.045, 0, 0, 0.78);
     }
-    function lantern(f, x, z, y) {
+    function lantern(f, x, z, y, tint = 0) {
       f.turn(
         iron,
         x,
@@ -85,11 +85,11 @@ Object.assign(
       );
       for (const a of [0.128, 0.41, y - 0.209, y])
         f.rod(bronze, x, a, z, a < 0.5 ? 0.36 : 0.226, 0.05, a < 0.5 ? 0.36 : 0.226);
-      lamp(f, x, y + 0.248, z, 0.96);
+      lamp(f, x, y + 0.248, z, 0.96, tint);
     }
-    function lamp(f, x, y, z, s = 1) {
+    function lamp(f, x, y, z, s = 1, tint = 0) {
       f.turn(
-        lit(0xffda7e),
+        lit(tint || 0xffda7e),
         x,
         y,
         z,
@@ -142,12 +142,12 @@ Object.assign(
       );
       f.rod(trim, x, y + 0.188 * s, z, 0.475 * s, 0.031 * s, 0.475 * s);
       f.rock(trim, x, y + 0.393 * s, z, 0.125 * s, 0.225 * s, 0.125 * s);
-      f.glow(x, y, z + 0.161 * s, 0xff8a2d, 2.95 * s, 0.89).userData.isLamp = true;
+      f.glow(x, y, z + 0.161 * s, tint || 0xff8a2d, 2.95 * s, 0.89).userData.isLamp = true;
       // A small pool of light on cobbles near the lamp. Keep it inside the
       // quay so it never floats on the water or crosses a hull.
       if (Math.abs(x) < 18.2 && Math.abs(z) < 20) {
         const r = 2.76 * s;
-        f.face({ material: Art.spill, tint: 0xff782c }, [
+        f.face({ material: Art.spill, tint: tint || 0xff782c }, [
           [x - r, 0.045, z + r],
           [x + r, 0.045, z + r],
           [x + r, 0.045, z - r],
@@ -247,6 +247,7 @@ Object.assign(
       // Swept conical roof with flared skirts and copper ribs.
       const sh = slate(c),
         h = 2.35 * scale;
+      if (f.roofline && x === 0 && z === 0) return f.spire(y, z, 1.51 * r, h, c);
       f.turn(
         sh,
         x,
@@ -292,7 +293,8 @@ Object.assign(
         [x, y + h + 0.67, z],
       ]);
     }
-    function pane(f, x, y, z, w = 0.712, h = 1.014, blue = false, shutter = false) {
+    function pane(f, x, y, z, w = 0.712, h = 1.014, blue = false, shutter = false, alcove = false) {
+      if (f.lights && !alcove) return f.window(x, y, z, w, h, shutter);
       const col = blue ? 0x99e9e9 : 0xffad4e;
       f.box(char, x, y, z, w + 0.17, h + 0.15, 0.155);
       f.box(lit(col), x, y, z + 0.081, w, h, 0.042);
@@ -447,7 +449,8 @@ Object.assign(
           f.box(oak, 0.72 * sign, y + rise * 0.281, a + side * 0.064, 0.085, rise * 0.604, 0.101);
         }
       }
-      aperture(f, 0, y + 0.667, d + 0.127, 0.34);
+      if (f.gableWindow) f.gableWindow(y, d);
+      else aperture(f, 0, y + 0.667, d + 0.127, 0.34);
       for (const k of [-1, 1]) {
         const top = [0, y + rise + 0.093],
           mid = [w * 0.71 * k, y + rise * 0.29 + 0.01],
@@ -490,6 +493,8 @@ Object.assign(
         f.box(char, k * e, y - 0.215, 0, 0.137, 0.138, 2 * z + 0.142);
         f.box(bronze, k * e, y - 0.139, 0, 0.061, 0.052, 2 * z + 0.18);
       }
+      f.ridge?.(y, e, z, rise, c, walls);
+      if (f.roofline) return;
       f.rod(bronze, 0, y + rise + 0.103, 0, 0.183, z * 2 + 0.58, 0.183, pi / 2);
       for (let j = -5; j <= 5; j++)
         f.rod(iron, 0, y + rise + 0.102, j * z * 0.188, 0.212, 0.048, 0.212, pi / 2);
@@ -676,8 +681,10 @@ Object.assign(
       }
       if (b.type === 2) {
         awning(f, 1.275, 2.288, d + 0.133, 1.746, c);
-        barrel(f, -1.65, d + 0.983);
-        crate(f, -2.31, d + 0.454, 0, 0.641);
+        if (!f.shuttered) {
+          barrel(f, -1.65, d + 0.983);
+          crate(f, -2.31, d + 0.454, 0, 0.641);
+        }
       }
       if (isHall || b.style === 1 || b.level >= 3) tower(f, -w + 0.158, -0.929, y + 0.676, c, 0.89);
       if (isHall) tower(f, w - 0.316, -0.528, y + 0.898, c, 1);
@@ -688,8 +695,8 @@ Object.assign(
       f.beam(iron, [-0.94, 2.28, d + 0.015], [-0.94, 2.28, d + 0.532], 0.062);
     }
     function smithy(f, w, d, y) {
-      const x = 1.629,
-        z = d + 0.75;
+      const x = f.shuttered ? 1.427 : 1.629,
+        z = d + (f.shuttered ? 0.109 : 0.75);
       stacks(f, x, d - 0.419, y + 2.54, true);
       f.group.userData.flue = new THREE.Vector3(x, y + 2.958, d - 0.419);
       f.box(red, x, 0.857, z, 1.631, 1.72, 1.383);
@@ -718,6 +725,22 @@ Object.assign(
       for (let j = 0; j < 2; j++) f.box(iron, x, 0.79 + j * 0.188, z + 0.94, 1.031, 0.048, 0.056);
       f.glow(x, 0.996, z + 1.037, 0xff5613, 3.816, 0.93);
       f.glow(x, 0.833, z + 1.096, 0xffaa26, 1.79, 0.94);
+      if (f.shuttered) d -= 0.459;
+      else workbench(f, d);
+      // The gold anvil-shaped trade sign is readable from the plaza.
+      f.box(iron, -w + 0.155, 2.529, d + 0.547, 0.085, 0.084, 1.369);
+      for (const s of [-1, 1]) f.rod(iron, -w + 0.155 + s * 0.306, 2.423, d + 1.069, 0.036, 0.432, 0.036);
+      f.box(iron, -w + 0.155, 2.624, d + 1.069, 0.8, 0.068, 0.076);
+      f.box(post, -w + 0.155, 1.934, d + 1.069, 0.977, 0.557, 0.129);
+      for (const [r, k] of [
+        [0.103, 0.64],
+        [0, 0.244],
+        [-0.11, 0.428],
+      ])
+        f.box(trim, -w + 0.155, 1.919 + r, d + 1.149, k, 0.102, 0.035);
+      if (!f.shuttered) barrel(f, -2.315, d + 0.295);
+    }
+    function workbench(f, d) {
       // Anvil with a pointed horn on a banded stump and a smith's hammer.
       const a = -1.676,
         b = d + 1.139;
@@ -739,18 +762,6 @@ Object.assign(
       ]);
       f.box(pine, a - 0.109, 1.247, b, 0.761, 0.081, 0.089, 0, 0.809);
       f.box(iron, a + 0.139, 1.298, b - 0.263, 0.273, 0.195, 0.318, 0, 0.793);
-      // The gold anvil-shaped trade sign is readable from the plaza.
-      f.box(iron, -w + 0.155, 2.529, d + 0.547, 0.085, 0.084, 1.369);
-      for (const s of [-1, 1]) f.rod(iron, -w + 0.155 + s * 0.306, 2.423, d + 1.069, 0.036, 0.432, 0.036);
-      f.box(iron, -w + 0.155, 2.624, d + 1.069, 0.8, 0.068, 0.076);
-      f.box(post, -w + 0.155, 1.934, d + 1.069, 0.977, 0.557, 0.129);
-      for (const [r, k] of [
-        [0.103, 0.64],
-        [0, 0.244],
-        [-0.11, 0.428],
-      ])
-        f.box(trim, -w + 0.155, 1.919 + r, d + 1.149, k, 0.102, 0.035);
-      barrel(f, -2.315, d + 0.295);
     }
     function sawmill(f, x, z) {
       const h = 1.125;
@@ -763,6 +774,7 @@ Object.assign(
         f.box(pine, x + Math.sin(a) * 0.942, h + Math.cos(a) * 0.942, z, 0.251, 0.124, 0.52, 0, 0, -a);
       }
       f.rod(iron, x, h, z, 0.286, 0.873, 0.286, pi / 2);
+      if (f.shuttered) return;
       for (let j = 0; j < 6; j++) {
         const dx = -1.884 + (j % 3) * 0.46,
           y = 0.228 + Math.floor(j / 3) * 0.421;
@@ -778,6 +790,11 @@ Object.assign(
       }
       f.box(oak, a, 5.876, 1.016, 0.252, 0.281, 4.53);
       f.hoop(bronze, a, 5.921, 3.086, 0.303, 0.051, 0, pi * 0.5);
+      if (f.shuttered) {
+        f.rod(iron, a, 5.239, 3.329, 0.048, 1.45, 0.048);
+        f.hoop(bronze, a, 4.352, 3.329, 0.179, 0.048);
+        return;
+      }
       f.rod(iron, a, 3.71, 3.329, 0.048, 4.51, 0.048);
       f.turn(
         iron,
@@ -854,6 +871,7 @@ Object.assign(
       }
       door(f, 0, 2.101, 0.658);
       tower(f, 0, 0, h + 0.404, c, 1.293, !bell);
+      f.guild?.(h);
       if (bell) {
         const y = h - 0.976;
         f.rod(iron, 0, y, 1.557, 1.752, 0.244, 1.751, pi / 2);
@@ -882,7 +900,7 @@ Object.assign(
       }
       if (b.style === 1) tower(f, -1.863, -0.7, h - 0.7, c, 0.79, !bell);
       if (b.style === 2) flag(f, 1.713, 2.188, h * 0.78);
-      for (const x of [-1.576, 1.576]) lantern(f, x, 2.502, 1.627);
+      if (!f.shuttered) for (const x of [-1.576, 1.576]) lantern(f, x, 2.502, 1.627);
     }
     // Side-wall fittings sit above the sill of each building type. Both walls
     // receive the same treatment so it is visible on either side of the dock.
@@ -894,7 +912,7 @@ Object.assign(
       const paint = roofs[b.skin],
         bloom = [0xffdf8e, 0xf79a67, 0xffcb68, 0xf6c0da][b.skin];
       for (const side of [-1, 1]) {
-        const edge = (x, h, z) => [side * (w + x), y + h, z];
+        const edge = (x, h, z) => [side * (w + x * (f.shuttered ? 0.714 : 1)), y + h, z];
         const bar = (m, a, c, r) => f.beam(m, edge(...a), edge(...c), r);
         const block = (m, x, h, z, a, t, d) => f.box(m, ...edge(x, h, z), a, t, d);
         if (b.ornament === 1) {
@@ -980,10 +998,14 @@ Object.assign(
         }
       }
     }
-    function house(b) {
-      const f = new Form(),
+    function house(b, options) {
+      const f = b.joinery?.some(Boolean) ? Art.joinery.form(b) : new Form(),
         c = roofs[b.skin],
         hall = !b.type;
+      // During a night watch the shops pack away complete fixtures. The
+      // switch belongs to this drawing only, never to a saved building.
+      if (options?.shuttered) f.shuttered = true;
+      const postState = b.type === 6 && !f.shuttered && Art.picket ? options?.companyState : null;
       const h = (hall ? 3.71 : b.type === 1 ? 2.533 : 2.654) + 0.583 * (b.level - 1);
       const w = hall ? 2.31 : b.type === 1 ? 2.184 : 2.06,
         d = hall ? 1.955 : 1.765;
@@ -992,15 +1014,17 @@ Object.assign(
       else {
         lodge(f, b, w, d, h, hall ? 2.263 : 1.961, c);
         if (b.type === 1) smithy(f, w, d, h);
-        if (b.type === 3) sawmill(f, 1.43, d + 0.809);
+        if (b.type === 3) sawmill(f, f.shuttered ? 1.231 : 1.43, d + (f.shuttered ? 0.299 : 0.809));
         if (b.type === 4) hoist(f, d);
         if (b.type === 6) {
           flag(f, 1.311, d + 0.841, h + 1.29);
-          for (let i = 0; i < 5; i++) {
-            f.rod(oak, -1.944 + 0.23 * i, 1.36, d + 0.738, 0.053, 2.74, 0.056);
-            f.rock(iron, -1.944 + 0.23 * i, 2.747, d + 0.738, 0.163, 0.581, 0.162);
+          if (!f.shuttered) {
+            for (let i = 0; i < 5; i++) {
+              f.rod(oak, -1.944 + 0.23 * i, 1.36, d + 0.738, 0.053, 2.74, 0.056);
+              if (!postState) f.rock(iron, -1.944 + 0.23 * i, 2.747, d + 0.738, 0.163, 0.581, 0.162);
+            }
+            f.box(post, -1.49, 0.77, d + 0.714, 1.44, 0.372, 0.396);
           }
-          f.box(post, -1.49, 0.77, d + 0.714, 1.44, 0.372, 0.396);
         }
       }
       if (b.type === 2 && b.standing >= 4) Art.workshop.tenants(f, b, w, d, h, c);
@@ -1009,6 +1033,7 @@ Object.assign(
         p = Frost.plots[b.site];
       g.rotation.y = (p.x < 0 ? 1 : -1) * (p.z > 0 ? 0.71 : 0.52) + (b.turn * pi) / 2;
       g.position.set(p.x, 0, p.z);
+      if (postState) Art.picket.install(g, b, postState);
       const shade = Art.shadow(9.76, 8.51, 0.89);
       g.add(shade);
       return g;

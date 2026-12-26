@@ -1,0 +1,139 @@
+"use strict";
+// Project actual world points through the mirror camera. A mirrored point
+// must project to the same pixel as the ground on its unreflected sightline.
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const ctx=vm.createContext({AbortController});
+function include(f){
+  const filename=path.resolve(__dirname,"../..",f);
+  vm.runInContext(fs.readFileSync(filename,"utf8"),ctx,{filename});
+}
+include("vendor/three-180.min.js");
+vm.runInContext("const Art={T:THREE}",ctx);
+for(const script of ["paving","lighting","braziers"])include("js/frost/"+script+".js");
+const Art=vm.runInContext("Art",ctx),T=Art.T;
+function scenario(){
+  const ground=new T.Mesh(new T.PlaneGeometry(96,96),new T.MeshStandardMaterial());
+  const input={uniforms:{},fragmentShader:"#include <opaque_fragment>"};
+  const paving=Art.paving.attach(ground);
+  ground.material.onBeforeCompile(input);
+  const scene=new T.Scene();
+  const ring=new T.Group();
+  const silhouette=new T.Group();
+  silhouette.visible=false;
+  scene.add(ground,ring,silhouette);
+  let mirror=null,target=null;
+  const snap={count:0,releases:0};
+  const gl={
+    shadowMap:{needsUpdate:true,autoUpdate:true},
+    getDrawingBufferSize:(v)=>v.set(2160,1440),
+    setRenderTarget:rt=>{target=rt},
+    getRenderTarget:()=>target,
+    render:(pass,cam)=>{
+      assert.equal(scene,pass);
+      assert(!ground.visible&&!ring.visible&&!silhouette.visible);
+      assert(!gl.shadowMap.autoUpdate);
+      assert(target.width*target.height<1110000);
+      if(!snap.count)target.addEventListener("dispose",()=>snap.releases++);
+      snap.count++;
+      mirror=cam;
+    }
+  };
+  const view={scene,gl,ring,silhouette,landscape:scene,quality:"fine",t:0};
+  function update(cam){
+    paving.reflect(view,cam);
+    assert.equal(gl.getRenderTarget(),null);
+    assert(gl.shadowMap.autoUpdate&&gl.shadowMap.needsUpdate);
+    assert(ground.visible&&ring.visible&&!silhouette.visible);
+    return mirror;
+  }
+  return {view,ground,u:input.uniforms,snap,update,paving};
+}
+test("spinning through an entire orbit keeps the reflected point under the real source",()=>{
+  const {view,update,snap,u,paving}=scenario();
+  const eye=new T.PerspectiveCamera(49,1.5,.1,105);
+  for(let i=0;i<108;i++){
+    view.t=i/24;
+    const yaw=i*2*Math.PI/36;
+    eye.position.set(6.2*Math.sin(yaw),1.17+2.51*Math.floor(i/36),6.2*Math.cos(yaw));
+    eye.lookAt(.11,1.16,.38);
+    eye.rotateZ(Math.sin(yaw)*.16);
+    const mirror=update(eye);
+    assert(Math.abs(mirror.position.y+eye.position.y)<1e-10);
+    const p=new T.Vector3(.073*i%1, .297+i%5*.411, -.08);
+    const landing=p.clone();
+    landing.y=-p.y;
+    const lambda=eye.position.y/(eye.position.y+p.y);
+    const sample=eye.position.clone().lerp(landing,lambda);
+    assert(Math.abs(sample.y)<1e-12);
+    const uv=p.clone().project(mirror);
+    sample.applyMatrix4(u.reflectionProjection.value);
+    assert(Math.hypot(uv.x-sample.x,uv.y-sample.y)<1e-6);
+    assert.equal(u.seconds.value,view.t);
+    assert.equal(u.coat.value,1);
+  }
+  assert.equal(snap.count,108);
+  assert.equal(snap.releases,0);
+  paving.dispose();
+  paving.dispose();
+  assert.equal(snap.releases,1);
+  assert.equal(u.reflectedScene.value,null);
+});
+test("overhead changes, photo mode and low presets cannot keep stale reflections",()=>{
+  const {view,update,snap,u,ground}=scenario();
+  const eye=new T.PerspectiveCamera(52,1.5,.1,105);
+  eye.position.set(0,3,5);
+  for(const q of ["fine","auto","fast","fine"]) {
+    view.quality=q;
+    update(eye);
+    assert.equal(u.coat.value,Number(q==="fine"));
+  }
+  assert.equal(snap.count,2);
+  const ortho=new T.OrthographicCamera(-5,5,3,-3,.01,100);
+  ortho.position.set(0,8,8);
+  update(ortho);
+  assert.equal(u.coat.value,0);
+  ground.material.dispose();
+  assert.equal(snap.releases,1);
+  assert.equal(u.reflectedScene.value,null);
+});
+test("an interrupted reflection restores its parent target, hidden rings, scene and shadow update",()=>{
+  const {view,ground,paving}=scenario();
+  const eye=new T.PerspectiveCamera(60,1.5,.1,100);
+  eye.position.set(.02,2.18,3.74);
+  const art={width:3240,height:2160};
+  view.gl.setRenderTarget(art);
+  view.gl.render=()=>{throw Error("interruption")};
+  assert.throws(()=>paving.reflect(view,eye),/interruption/);
+  assert.equal(view.gl.getRenderTarget(),art);
+  assert(ground.visible&&view.ring.visible&&!view.silhouette.visible);
+  assert(view.gl.shadowMap.needsUpdate&&view.gl.shadowMap.autoUpdate);
+  paving.dispose();
+});
+test("a missing extension and software auto both draw the direct scene exactly once",()=>{
+  for(const [quality,software] of [["auto",true],["auto",false],["fine",false],["fast",false]]){
+    let n=0;
+    const a={},b={};
+    const view={quality,software,gl:{extensions:{has:()=>false},render:(s,c)=>{
+      assert.equal(s,a);assert.equal(c,b);n++;
+    }}};
+    Art.lighting.render(view,a,b);
+    assert.equal(n,1);
+  }
+});
+test("fire has the same number and position of fuel beds across lighting modes",()=>{
+  const pots=[{x:1,y:1.13,z:-7.49},{x:4.77,y:1.79,z:-13.2}];
+  const v=new T.Vector3();
+  for(const zone of [0,1,2])for(const lite of [false,true]){
+    const fire=Art.braziers(zone,pots,lite);
+    assert.equal(fire.count,pots.length);
+    assert(fire.material.transparent && !fire.material.depthWrite);
+    for(let i=0;i<pots.length;i++){
+      const p=pots[i],m=new T.Matrix4();
+      fire.getMatrixAt(i,m);v.setFromMatrixPosition(m);
+      assert(Math.hypot(p.x-v.x,p.y+.781-v.y,p.z-v.z)<1e-5);
+    }
+    assert.equal(fire.material.defines.STEPS,lite?7:14);
+  }
+});

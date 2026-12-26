@@ -35,7 +35,7 @@ const FrostBallistics = (() => {
     g.art.volley = state();
   };
   function line(g, a, b) {
-    if (physics.training(g)) return g.clearSight(a, b);
+    if (g.vigil || g.boarding || physics.training(g)) return g.clearSight(a, b);
     if (!g.trail && !g.delve) return true;
     const n = Math.ceil(distance(a, b) / 0.162);
     for (let i = 1; i <= n; i++)
@@ -43,6 +43,10 @@ const FrostBallistics = (() => {
     return true;
   }
   function extent(g, p, yaw, d) {
+    if(g.vigil || g.boarding) {
+      const block=physics.obstacle(g,p,direction(p,yaw,d),.081);
+      return block?Math.max(0,block.at-.041):d;
+    }
     if (!g.trail && !g.delve && !g.siege && !g.wreck && !physics.training(g)) return d;
     for (let k = 0.08; k <= d; k += 0.106) {
       const stop = direction(p, yaw, k);
@@ -95,7 +99,7 @@ const FrostBallistics = (() => {
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);
     let dest = direction(h, h.angle, d);
-    if (id === staff && !g.trail && !g.delve && !g.siege && !g.wreck) {
+    if (id === staff && !g.vigil && !g.boarding && !g.trail && !g.delve && !g.siege && !g.wreck) {
       if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
       else {
         const r = Math.hypot(dest.x, dest.z);
@@ -390,7 +394,7 @@ const FrostBallistics = (() => {
       // The missile grazes a much smaller margin than a walking hero.
       // Process nearer creatures first even on the final short segment.
       const yard = physics.training(g);
-      const block = g.delve || yard ? physics.obstacle(g, o, { x, z }, reflect.margin) : null;
+      const block = g.vigil || g.boarding || g.delve || yard ? physics.obstacle(g, o, { x, z }, reflect.margin) : null;
       const stop = block ? Math.min(d, block.at) : d;
       if (
         !block &&
@@ -605,6 +609,7 @@ const FrostBallistics = (() => {
     shape,
     covers,
     unleash,
+    loose,
     step,
     offsets,
     line,

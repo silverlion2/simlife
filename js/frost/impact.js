@@ -42,7 +42,7 @@ const FrostImpact = (() => {
             ["spark", "splash", "gravity", "collapse", "starArc", "astral"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
-            ? [0, 1, 2, 2, 3, 3, 2][zone]
+            ? [0, 1, 2, 2, 3, 3, 2, 3, 1][zone]
             : 0;
   // -1 and +1 are the two shoulder plates, 0 protects the core. Once
   // both side plates are gone the central clasp can no longer hold.
@@ -75,6 +75,8 @@ const FrostImpact = (() => {
     return part;
   }
   function armour(g, e) {
+    if (e.boarder != null) return e.boarder ? "leather" : "bronze";
+    if (e.marionette) return "bronze";
     if (e.tutor != null) return ["wood", "plate", "crystal"][e.tutor];
     const defender = e === g.h;
     return e.deep != null
@@ -325,7 +327,7 @@ const FrostImpact = (() => {
     e.turned = false;
     e.arcCast = null;
     e.wind =
-      e.kind === 2 && g.zone >= 0 && g.zone < 3 && !g.delve && !g.wreck && !g.siege
+      e.kind === 2 && (g.vigil ? !e.marionette : g.zone >= 0 && g.zone < 3 && !g.delve && !g.wreck && !g.siege)
         ? threat.challenge(g, e, enraged)
         : e.kind !== 1
           ? threat.start(g, e)

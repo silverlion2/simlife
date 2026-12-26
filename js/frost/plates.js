@@ -212,7 +212,8 @@ Art.plates = (() => {
     const forge = () => {
       const f = new Form();
       shell(f, p, side === 0);
-      ornament(f, p, side);
+      if(!side&&p.night)Art.nightmask.bell(f);
+      else ornament(f, p, side);
       return f.bake();
     };
     const node = forge();
@@ -223,6 +224,7 @@ Art.plates = (() => {
 
   function soldier(actor, body, arms, spec) {
     const p = palette(spec.zone, spec.gem, spec.vault ? 3 : spec.boss ? 2 : spec.elite ? 1 : 0);
+    if(spec.night)Object.assign(p,Art.nightmask.pins(spec));
     for (const [i, d] of sides.entries())
       pin(
         actor,
@@ -288,20 +290,31 @@ Art.plates = (() => {
       );
     pin(actor, body, p, 0, [0, snail ? 0.56 : 0.254, snail ? 1.137 : 1.142], [-0.51, 0, 0], 0.974);
   }
+  const anchor = new T.Vector3(), pivot = new T.Vector3();
   function pose(actor, unit) {
     const rack = actor.userData.plates;
     if (!rack) return;
     const r = unit.reaction,
       u = r ? 1 - r.life / r.span : 1;
     const shake = r ? Math.sin(u * 16.4) * (1 - u) ** 2 * r.hit.force : 0;
-    for (const [side, { node }] of rack) {
+    for (const [side, plate] of rack) {
+      const { node } = plate;
       const gone = FrostArmor.gone(unit, side);
+      // A second strike or companion can refresh the combined pose
+      // before its "hit" reaches the renderer. Retain only the single
+      // pre-break transform and only for that very hit, including any
+      // shaft still fixed to the released fitting.
+      if (!gone || plate.release?.hit !== r?.hit) plate.release = null;
+      if (plate.launched !== r?.hit) plate.launched = null;
+      if (gone && node.visible && r?.hit.part === side && plate.launched !== r.hit)
+        plate.release = { hit: r.hit, frame: node.matrixWorld.clone() };
       // Stretched pins no longer carry the weight symmetrically. The
       // loose side hangs low at rest, then rocks on a fresh impulse.
       const fatigue = (unit.fasteners?.[side + 1] || 0) * 0.01;
-      const droop = fatigue * fatigue;
+      const flex = gone ? null : FrostLoadpath.panel(r, side, fatigue);
+      const droop = (flex?.slack ?? fatigue) ** 2;
       const struck = r?.hit.wear?.part === side || (r?.hit.wear?.split && side);
-      const rock = shake * (struck ? 1 + fatigue * 1.113 : 0.746);
+      const rock = flex ? 0 : shake * (struck ? 1 + fatigue * 1.113 : 0.746);
       // A tiny scale is needed for skins whose vertices are part of a
       // shared buffer. Unbatched meshes also honour the visibility bit.
       node.visible = !gone;
@@ -312,6 +325,14 @@ Art.plates = (() => {
         side * (0.098 * rock - 0.371 * droop),
       );
       node.position.set(side * droop * 0.034, -droop * 0.084, 0.045 + Math.abs(rock) * 0.025 + droop * 0.029);
+      if (flex) {
+        // Closing this transform about the rivet keeps its head on
+        // the strap while the lower lip of the plate is vibrating.
+        pivot.set(-side * 0.116, 0.124, -0.028);
+        anchor.copy(pivot).applyQuaternion(node.quaternion);
+        node.rotateX(flex.pitch).rotateY(flex.turn).rotateZ(flex.roll);
+        node.position.add(anchor).sub(pivot.applyQuaternion(node.quaternion));
+      }
     }
   }
   function position(view, hit) {
@@ -328,33 +349,33 @@ Art.plates = (() => {
   }
   function burst(view, unit, hit) {
     const plate = view.units.get(unit)?.userData.plates?.get(hit.part);
-    if (!plate || !plate.node.visible) return;
+    const previous = plate?.release?.hit === hit ? plate.release.frame : null;
+    if (!plate || plate.launched === hit || (!plate.node.visible && !previous)) return;
+    plate.launched = hit;
+    plate.release = null;
     if (view.fx.filter((f) => f.o.userData.splinter).length >= (view.quality === "fast" ? 5 : 10)) return;
     const o = plate.forge();
     Art.articulate(o, false)();
     o.userData.splinter = true;
     const start = new T.Vector3(),
       initial = new T.Quaternion();
-    plate.node.updateWorldMatrix(true, false);
-    plate.node.matrixWorld.decompose(start, initial, o.scale);
+    if (!previous) plate.node.updateWorldMatrix(true, false);
+    (previous ?? plate.node.matrixWorld).decompose(start, initial, o.scale);
     o.position.copy(start);
     o.quaternion.copy(initial);
-    FrostFX.surface.transfer(view, view.units.get(unit), o, plate.node);
-    const side = hit.part || hit.yaw,
-      weight = o.scale.x;
+    FrostFX.surface.transfer(view, view.units.get(unit), o, plate.node, previous);
+    const side = hit.part || hit.yaw;
+    const material = hit.material === "bronze" ? "bronze" : hit.material === "scale" ? "scale" : "plate";
+    const point = FrostFX.contact?.measured(hit.point) ?? hit.point;
     // Force the first part of the trajectory away from the ribcage even
     // if struck from behind or the remaining clasp is on the far shoulder.
     const rx = start.x - unit.x,
       rz = start.z - unit.z;
     const out = Math.hypot(rx, rz) > 0.025 ? Math.atan2(rx, rz) : unit.angle + side * 0.94;
-    const theta = out + 0.61 * Math.sin(hit.angle - out) + side * (hit.part ? 0.258 : 0.79);
     return FrostFX.loose.throwPiece(view, o, unit, {
-      angle: theta,
-      speed: (2.461 + 1.062 * hit.force) / Math.sqrt(weight),
-      lift: 1.847 + 0.766 * hit.force,
-      spin: -12.9 / Math.sqrt(weight),
-      side,
-      material: hit.material === "bronze" ? "bronze" : hit.material === "scale" ? "scale" : "plate",
+      material,
+      release: (body) =>
+        FrostLoadpath.separate(body, unit, hit, point, o.scale.x, out, FrostPhysics.surfaces[material][0]),
     });
   }
   return { pin, palette, soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };

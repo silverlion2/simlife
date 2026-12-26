@@ -2,6 +2,8 @@
 
 ## Frost Harbor
 
+- Reserve the left two fifths of the pier for decisions. Keep the character, complete extended weapon and dusk lighthouse legible against the moonlit sky. The main action and title use old gold. A pale gold outline and a pressed state identify the active blade, face and dye. Provide keyboard equivalents for turning, trying a strike, zooming and accepting. Keep an imported portrait and identity visible until explicit confirmation.
+
 - Distinguish port names, sailing state, weather and pay on the F7 chart. Use a bright amber line for a selected voyage and text and an orange flare for a distress call. Display the actual cargo on hover. The deck uses warm light from the lamps against blue-green breakers. Keep the safe portion of a moving wave visible through spray. Warning lanes follow the locked target. The bell unlocks one chain per severed arm.
 - The fleet's chart is an engraved, ink-blue illustrated atlas. Lighthouse gold identifies the current harbor and available destination. Use a readable chapter name, a short human voice from the fleet and one next action. Keep the old world visible while playing.
 - Carry a six-spoke brass mechanism, luminous violet enamel and ivory dial marks from the chart into the final observatory. Separate warm warning shapes from cyan aid and indicate danger in words as well. Model the flagship in the same worn wood, colored canvas, brass and lamplight as the docks.
@@ -224,3 +226,31 @@ C 键取景先检查落点周围的遮挡，再沿镜头至三角面的连线检
 锯足潮蟹的左螯略大，左右钳按次序合拢。用肘、腕和钳口的相对旋转传递重量。钳齿接触钢甲时停在表面，保留受力的挤压和松脱。前排遮挡时，重心随第一只停下的螯收住。
 
 九片潮甲围住骑士。中央呈浅绿色，边缘用薄金线和扇贝形水纹。受击面先内收并变亮，波动每隔 34 毫秒向两侧各传一片。F3 取景对准接触点，潮甲吸收量单独记在注释里。
+
+### Keeper’s field book and last light
+
+Use the harbor’s metal, night blue and parchment palette. The field book opens on the current page and has a visible return path. Let illustration carry the narrative. Reserve opaque ink for long text, keep the fold clear on short displays and provide focus states for every choice. The same journey must work by mouse or keyboard. Keep the interactive town visible on launch.
+
+A living whale has flowing teal edges and a warm eye. Its mechanical bindings are rigid brass. Distinguish hostile telegraphs by movement, shape and direction. Use thin traces for warnings and short, bright contact effects at impact. A lit shelter has a readable inner rim. A stage change, an interruption or a victory should remain clear without audio or camera shake.
+
+### 灯下街坊
+
+人物站在当前城市里，机位留出视线和字幕空间。交谈中保留姓名与职业、信任、当前问题和可以执行的选择。使用既有街坊人物画与人物自己的语气。把报酬、交付消耗和限时或替换条件说清楚。对比度、焦点和数字键操作要在最小桌面窗口有效。通过门灯、居民手艺和船旗表现进度。
+
+### 长街夜战
+
+冷月下沿用玩家在老城选择的建筑、朝向、配色与布局。镜头前的楼房可退去屋顶，保留街基以显示不可逾越的边界。暖光和有节奏的波纹提示可以牵引的灯。敌人的细丝用尖端、收缩与短促闪光表示危险，断裂后会垂落。技能的图形反馈、格挡窗口和近远景都需同时可读，音效与震动是可选的补充。面貌与服装保留原先的工艺与金属质感，注意背光和小尺寸辨识。
+
+秘境之门左侧保留三座首领立像和实战建议，右侧八张横幅分别使用不同的北境场景。金额、奖励与限制使用实数。焦点、鼠标和明文都能提示去向。支持 960 × 600 和常见宽屏，首屏要能看清每一个出发入口。
+
+出招提示紧贴首领生命条。使用时间、图形和文字共同表意。把刃距、敌甲与元素状态放在右侧，把任务专有操作留在左侧。相机中心留给武器与可走地面。
+
+## 海港与海上
+
+延续港务署的蓝墨、铜件和羊皮图纸。海图用方位、图形、目标短句和航迹指引航行。救生衣为柑橘色，炮火和危险水域有明确预警，收取目标后移除指示。晴日、熔炉余光、寒雾、极光和暴风区分不同海路。航海 HUD 留出船首视野。海上镜头和受击强度遵循桌面设置，带有可改键的航行提示和练习机会。
+
+## 暂停与操作指南
+
+左页保留当前地点的风景、骑士称呼与小队进行的战斗。右页优先保证一屏可以看到命中反馈、精度、音乐、援助和存档操作。开关同时有文字和菱形灯，选项同时有金色高亮和按下状态。清档操作需经过确认。门厅的火焰徽记和金色按钮重复用于继续游戏。
+
+指南按九个地点与操作主题编排。章节沿左侧排列，搜索框始终在右页上方。正文可以滚动和复制，按键使用金属边框。根据实际绑定替换键帽。漫步、码头、定格场景等明确使用固定键位的模式照实保留。

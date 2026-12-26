@@ -423,7 +423,13 @@ Art.staffwork = (() => {
     restAxis.lerp(brace.set(-0.372, 0.904, -0.117), tight).normalize();
     restSpan = mix(0.619, 0.528, tight);
     rest.setFromUnitVectors(up, restAxis).multiply(roll.setFromAxisAngle(up, 0.243));
-    if (arms) solve(upper, arms, neutral, rest, 0, restSpan);
+    if (arms) {
+      // A running torso pitches into a stationary shaft. Carry the two
+      // wrists forward by the same small fraction, except in tight guard.
+      neutral.z += clamp(upper.rotation.x * 0.817, 0, 0.14) * (1 - tight) * (1 - rise);
+      solve(upper, arms, neutral, rest, 0, restSpan);
+      Art.polearms.rollGuard(arms[1]);
+    }
   }
   function swivel(hand, weapon, p, k, slide, short, mode, animal) {
     const heading = atan2(axis.x, axis.z);
@@ -780,5 +786,5 @@ Art.staffwork = (() => {
     if (p === point) return v.set(-0.103 * sin(PI * t), p.y - 0.523 * k, 0);
     return v.set(p.x * (1 - 0.76 * k), p.y - 0.271 * k, 0);
   }
-  return { remember, contact, spark, pose, ready, load, active, trail };
+  return { remember, contact, spark, pose, ready, load, active, trail, tracked: (cut) => marks.has(cut) };
 })();

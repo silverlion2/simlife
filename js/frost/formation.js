@@ -9,8 +9,8 @@ const FrostFormation = (() => {
   const wrap = (r) => atan2(sin(r), cos(r));
   const pace = [2.162, 1.984, 2.322];
   const pivot = [4.558, 3.723, 4.996];
-  const allowed = (g) => g.zone < 3 && !g.delve && !g.siege && !g.wreck && !g.practice && !g.town;
-  const human = (e) => !e.creature && e.kind < 2 && e.hp > 0 && !e.anchor;
+  const allowed = (g) => g.zone < 3 && !g.boarding && !g.delve && !g.siege && !g.wreck && !g.practice && !g.town;
+  const human = (e) => !e.raider && !e.creature && e.kind < 2 && e.hp > 0 && !e.anchor;
   function create(i) {
     return {
       i,
@@ -48,7 +48,7 @@ const FrostFormation = (() => {
     const aim = r < 1e-6 ? e.angle : atan2(x, z);
     let delta = wrap(aim - e.angle);
     const raised = e.buckler?.lift > 0 || e.buckler?.hold > 0;
-    const locked = !!(e.wind || e.stun > 0 || e.castTime > 0 || e.swing > 0.137);
+    const locked = !!(e.wind || e.charging || e.stun > 0 || e.castTime > 0 || e.swing > 0.137);
     // Prevent oscillation exactly behind the actor.
     if (abs(delta) > 3.02 && t.rate * delta < 0) delta += Math.sign(t.rate) * Math.PI * 2;
     if (locked || raised) t.rate = 0;

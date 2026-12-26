@@ -468,5 +468,5 @@ Art.sabers = (() => {
     }
     separate(actor, chest, arms, c, list);
   }
-  return { sections, edge, remember, contact, pose };
+  return { sections, edge, remember, contact, pose, tracked: (cut) => marks.has(cut) };
 })();

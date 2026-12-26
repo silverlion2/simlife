@@ -283,7 +283,7 @@ const FrostBorough = (() => {
     const base = s.civic.south || initial();
     const tiles = base.tiles.map((t) => ({ ...t, base: t.at }));
     const cost = zero(),
-      credit = zero();
+      salvage = zero();
     let error = "";
     if (!Array.isArray(ops) || ops.length > 1200) error = "图纸过长，请分段施工";
     else
@@ -315,11 +315,15 @@ const FrostBorough = (() => {
       price.forEach((n, i) => (cost[i] += n - before[i]));
     }
     for (const [, t] of existing) {
-      value(t).forEach((n, i) => (credit[i] += Math.floor(n / 2)));
+      value(t).forEach((n, i) => (salvage[i] += Math.floor(n / 2)));
       altered.add(t.at);
       displaced += population(t);
       removed++;
     }
+    // Use recovered materials on this drawing before storing the surplus.
+    // A later delivery which changes the net refund invalidates the quote.
+    const credit = salvage.map((n, i) => Math.min(n, cost[i] + Math.max(0, cap - s.stock[i])));
+    const capped = salvage.some((n, i) => n > credit[i]);
     const payment = cost.map((n, i) => n - credit[i]);
     const changed = !!(built + moved + improved + removed);
     const afford = payment.every((n, i) => s.stock[i] >= n);
@@ -331,6 +335,7 @@ const FrostBorough = (() => {
       tiles: layout,
       cost,
       credit,
+      capped,
       payment,
       afford,
       built,
@@ -353,7 +358,7 @@ const FrostBorough = (() => {
     const b = s.civic.south || initial();
     if (!valid({ ...b, tiles: q.tiles }, s.buildings[0].level, true)) return false;
     if (!s.civic.open && !enroll(g)) return false;
-    q.payment.forEach((n, i) => (s.stock[i] = Math.min(cap, s.stock[i] - n)));
+    q.payment.forEach((n, i) => (s.stock[i] -= n));
     s.civic.south = b;
     b.tiles = q.tiles;
     b.revision = (b.revision + 1) % cap;

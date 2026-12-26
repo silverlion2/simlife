@@ -7,13 +7,22 @@ const files = [
   "css/frost.css",
   "css/chronicle.css",
   "css/armory.css",
+  "css/hallmark.css",
   "css/loom.css",
+  "css/livery.css",
+  "css/gadgets.css",
+  "css/fittings.css",
+  "css/likeness.css",
   "css/lattice.css",
   "css/soulbook.css",
   "css/guild.css",
   "css/camp.css",
+  "css/ballads.css",
+  "css/wayside.css",
+  "css/roadbook.css",
   "css/reliquary.css",
   "css/school.css",
+  "css/sequence.css",
   "css/desktop.css",
   "css/battles.css",
   "css/bastion.css",
@@ -21,14 +30,35 @@ const files = [
   "css/charter.css",
   "css/lantern.css",
   "css/rubbings.css",
+  "css/lockyard.css",
+  "css/reprise.css",
+  "css/leaves.css",
+  "css/records.css",
+  "css/depot.css",
+  "css/nightdesk.css",
+  "css/crossroads.css",
+  "css/latitude.css",
+  "css/binnacle.css",
+  "css/gangway.css",
+  "css/counterplay.css",
+  "css/conversation.css",
+  "css/atelier.css",
+  "css/arrival.css",
+  "css/handbook.css",
   "vendor/three-180.min.js",
   "vendor/three.LICENSE.txt",
   ...[
     "daylight",
     "art",
+    "waycoach",
     "contours",
     "coverage",
+    "lighting",
+    "paving",
+    "braziers",
     "harbor-pass",
+    "loadpath",
+    "loadpath-art",
     "motion",
     "bindsteel",
     "measure",
@@ -54,6 +84,12 @@ const files = [
     "brocade",
     "emblems",
     "plates",
+    "boarding-uniform",
+    "boarding-cloth",
+    "boarding-anchor",
+    "boarding-art",
+    "boarding-deck",
+    "boarding-fx",
     "view",
     "sentries",
     "model",
@@ -68,8 +104,14 @@ const files = [
     "limbs",
     "crates",
     "voyage",
+    "canto",
     "trail",
     "impact",
+    "warband",
+    "regalia",
+    "roadborn",
+    "boarding-course",
+    "marionette",
     "arsenal",
     "journal",
     "lattice",
@@ -83,9 +125,17 @@ const files = [
     "wreck",
     "watch",
     "civic",
+    "alleys",
+    "itinerary",
     "company",
     "relics",
     "talismans",
+    "nightfall",
+    "seaway",
+    "ballads",
+    "leadline",
+    "gunnery",
+    "helm",
     "ballistics",
     "temper",
     "channel",
@@ -103,7 +153,23 @@ const files = [
     "chase",
     "relay",
     "fencing",
+    "sequence",
+    "livery",
+    "likeness",
+    "writ",
     "kits",
+    "hallmark",
+    "gadgets",
+    "lampline",
+    "firethief",
+    "boarding-steel",
+    "boarding",
+    "curfew",
+    "wayline",
+    "teamster",
+    "postroad",
+    "waylay",
+    "caravan",
     "trajectory",
     "plume",
     "pounce",
@@ -131,7 +197,10 @@ const files = [
     "debris",
     "heraldry",
     "vault",
+    "records",
+    "archives",
     "party",
+    "story-book",
     "reports",
     "vigil",
     "battles",
@@ -140,29 +209,73 @@ const files = [
     "folk",
     "brigade",
     "guild",
+    "roadbook",
     "camp",
     "reliquary",
     "bounties",
+    "sequence-ui",
     "school",
     "desktop",
     "loot",
     "locker",
+    "hallmark-ui",
+    "livery-ui",
+    "likeness-ui",
+    "gadgets-ui",
     "astrolabe",
+    "fittings",
+    "fittings-ui",
     "armory",
     "loom",
     "soulbook",
     "music",
+    "warband-audio",
+    "regalia-audio",
+    "roadborn-audio",
+    "boarding-audio",
+    "marionette-audio",
+    "coach-audio",
+    "night-audio",
+    "canto-audio",
     "sigils",
     "play",
     "town",
     "workshop",
+    "automata",
+    "joinery",
+    "picket",
+    "drafting",
+    "drawing",
     "parcels",
     "traffic",
+    "tideworks",
+    "atelier",
+    "lockspan",
+    "posthouse",
+    "harborlife",
+    "seasonal",
+    "lockyard",
+    "dispatches",
+    "scenic",
+    "story-cast",
+    "ballad-art",
+    "wayside",
+    "rescue",
+    "reprise",
     "patrol",
     "land",
+    "ridgeline",
+    "hillfort",
+    "switchback",
+    "upland",
+    "leafbridge",
+    "mileposts",
+    "passage",
     "intaglio",
     "sanctuary",
+    "likeness-rig",
     "warrior",
+    "nightmask",
     "deepfolk",
     "dredger",
     "lamplighter",
@@ -176,6 +289,14 @@ const files = [
     "carapace",
     "brine",
     "leviathan",
+    "rorqual",
+    "skywhale",
+    "bindings",
+    "aurora",
+    "shackles",
+    "polar",
+    "unchained",
+    "lampwork",
     "raiders",
     "dragon",
     "warden",
@@ -188,12 +309,23 @@ const files = [
     "freight",
     "tribute",
     "flagship",
+    "crosswind",
     "coast",
     "rampart",
     "adrift",
     "batteries",
     "fjord",
+    "vigil-city",
+    "openwater",
+    "homewater",
+    "bluewater",
+    "skerries",
+    "cutters",
+    "spindrift",
+    "azimuth",
+    "prize-deck",
     "woodline",
+    "citadel",
     "pursuit",
     "rewind",
     "review",
@@ -201,6 +333,8 @@ const files = [
     "footways",
     "promenade",
     "townsfolk",
+    "visage",
+    "portrait-focus",
     "citizens",
     "procession",
     "survey",
@@ -222,6 +356,12 @@ const files = [
     "astral",
     "contact",
     "hostile",
+    "warband-art",
+    "regalia-art",
+    "roadborn-art",
+    "marionette-art",
+    "roadborn-fx",
+    "marionette-fx",
     "orbs",
     "blades",
     "volley",
@@ -236,6 +376,7 @@ const files = [
     "hunt",
     "mortar",
     "companions",
+    "gadgets-rig",
     "tide-effects",
     "navigation",
     "chronicle",
@@ -246,8 +387,50 @@ const files = [
     "lantern",
     "canalchart",
     "rubbings",
+    "fieldbook",
+    "fireside",
+    "parley",
+    "tributes",
+    "lampcord",
+    "reverse-fire",
+    "watchlights",
+    "watchtrail",
+    "face-to-face",
+    "conversation",
+    "leaves",
+    "depot",
+    "waybill",
+    "nightdesk",
+    "nightmap",
+    "crossroads",
+    "rose",
+    "latitude",
+    "sailing-audio",
+    "binnacle",
+    "pilotage",
+    "gangway",
+    "counterplay",
+    "rhythm",
+    "salute",
+    "muster",
+    "arrival",
+    "handbook",
+    "interlude",
   ].map((n) => "js/frost/" + n + ".js"),
   "assets/frost/harbor-dusk.webp",
+  "assets/frost/beacon.webp",
+  "assets/frost/dawn.webp",
+  "assets/frost/leaves.webp",
+  "assets/frost/north.webp",
+  "assets/frost/nightfall.webp",
+  "assets/frost/crossroads.webp",
+  "assets/frost/ballad0.webp",
+  "assets/frost/ballad1.webp",
+  "assets/frost/ballad2.webp",
+  "assets/frost/ballad3.webp",
+  "assets/frost/escorts.webp",
+  "assets/frost/latitude.webp",
+  "assets/frost/oathwood.webp",
   ...["harbor", "expedition", "ruins", "storm"].map((n) => "assets/frost/" + n + ".mp3"),
   ...[
     "path",
@@ -298,7 +481,7 @@ const files = [
 // replace per image copied hundreds of megabytes of text over and over.
 // Match paths on the small source template only. Base64 never contains
 // another template token or participates in a later substitution.
-function portable(file, source) {
+function portable(file, source, directory = path.join(root, "dist"), packed = new Map()) {
   const images = new Set(files.filter((f) => /\.(?:png|webp|mp3)$/.test(f)));
   const pattern = /(?:\.\.\/)?(assets\/frost\/[A-Za-z0-9_./-]+\.(?:png|webp|mp3))/g;
   if (
@@ -307,14 +490,15 @@ function portable(file, source) {
     )
   )
     throw Error("Unbundled game asset");
-  const out = fs.openSync(path.join(root, "dist", file), "w");
+  const out = fs.openSync(path.join(directory, file), "w");
   try {
     let at = 0;
     for (const m of source.matchAll(pattern)) {
       const name = m[1];
-      const type = name.endsWith(".mp3") ? "audio/mpeg" : name.endsWith(".webp") ? "image/webp" : "image/png";
+      const converted = packed.get(name);
+      const type = name.endsWith(".mp3") ? "audio/mpeg" : converted || name.endsWith(".webp") ? "image/webp" : "image/png";
       fs.writeFileSync(out, source.slice(at, m.index) + "data:" + type + ";base64,");
-      fs.writeFileSync(out, fs.readFileSync(path.join(root, name)).toString("base64"));
+      fs.writeFileSync(out, (converted || fs.readFileSync(path.join(root, name))).toString("base64"));
       at = m.index + m[0].length;
     }
     fs.writeFileSync(out, source.slice(at));
@@ -322,18 +506,10 @@ function portable(file, source) {
     fs.closeSync(out);
   }
 }
-function build() {
+async function build() {
   const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
   const source = read("index.html");
-  const linked = Array.from(
-    source.matchAll(/<(?:link rel="stylesheet" href|script src)="([^"]+)"/g),
-    (m) => m[1],
-  );
-  const runtime = files.filter((name) => /\.(?:js|css)$/.test(name));
-  if (new Set(files).size !== files.length || new Set(linked).size !== linked.length)
-    throw Error("Duplicate game file in script manifest or index");
-  if (linked.length !== runtime.length || !linked.every((name) => runtime.includes(name)))
-    throw Error("Script and style dependencies in index and package disagree");
+  require("./verify-frost-manifest")(source,files,read);
   const dest = path.join(root, "dist/frost");
   for (const file of files) {
     const out = path.join(dest, file);
@@ -350,9 +526,16 @@ function build() {
       (_, name) => "<script>" + read(name).replace(/<\/script/gi, "<\\/script") + "</script>",
     );
   html = html.replace("</body>", () => "<!-- " + read("vendor/three.LICENSE.txt") + " -->\n</body>");
-  portable("FrostHarbor.html", html);
+  const packed = process.argv.includes("--pack")
+    ? await require("./frost-textures").pack(root,files)
+    : new Map();
+  portable("FrostHarbor.html", html, undefined, packed);
 
-  // Only the separate, portable showcase carries a starting profile.
+  console.log("Built the campaign in dist/frost and dist/FrostHarbor.html");
+  if (!process.argv.includes("--test-profiles")) return;
+
+  // Seeded campaigns belong to the save-isolation test only. Never
+  // include them in a distribution or a playable download.
   const campaign = require("../tests/frost/campaign");
   const character = (id, state) =>
     '<script type="application/json" id="' +
@@ -367,8 +550,10 @@ function build() {
     .replace("<title>烬誓 · 霜港", "<title>烬誓 · 霜港繁荣体验")
     .replace("<body>", () => "<body>\n    " + profile + late + harbor);
   if (!showcase.includes('id="showcaseProfile"')) throw Error("Showcase profile missing");
-  portable("FrostHarbor-Showcase.html", showcase);
-  console.log("Built dist/frost, dist/FrostHarbor.html and dist/FrostHarbor-Showcase.html");
+  const qa = path.join(root, "artifacts/frost");
+  fs.mkdirSync(qa, { recursive: true });
+  portable("FrostHarbor-Showcase.html", showcase, qa);
+  console.log("Built test fixture artifacts/frost/FrostHarbor-Showcase.html");
 }
-if (require.main === module) build();
+if (require.main === module) build().catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = files;

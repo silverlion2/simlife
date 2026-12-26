@@ -117,6 +117,15 @@ Art.workshop = (() => {
       f.hoop(post, x, y, z, k * (0.19 + (0.43 - y) * 0.48), 0.026, pi / 2);
   }
   function streetSign(f, kind, x, y, z, sc = 1) {
+    // Keep the shop's medallion legible beside a custom guild shield.
+    // The bakery hangs it over the left stall and the kiln shifts its
+    // pottery toward the opposite eave from the chimney. Both remain
+    // above eye height, outside the street's collision slice.
+    if (f.arms && kind === "bread") {
+      x = -1.112;
+      y -= 0.218;
+    }
+    if (f.arms && kind === "kiln") x = -1.123;
     const p = new Form();
     p.box(char, 0, 0.597, -0.407, 0.104, 0.103, 1.039);
     p.beam(bronze, [0, 0.601, 0.09], [0, 0.181, -0.837], 0.053);
@@ -150,15 +159,113 @@ Art.workshop = (() => {
       f.box(oak, u, 0.564, z, 0.139, 1.123, 0.141);
       f.box(pine, u, 1.227, z, 0.149, 1.137, 0.141);
       if (b.ornament === 1) {
-        pane(f, u, 1.557, z, 0.693, 0.922, true, true);
+        // Outside the plot wall, the freestanding alcove keeps its exact
+        // casement footprint. Only its coloured glass changes.
+        pane(f, u, 1.557, z, 0.693, 0.922, true, true, true);
         planter(f, u, 0.92, z + 0.092, 0.928);
       }
       if (b.ornament === 2) awning(f, u, 2.146, z, 1.408, c);
       if (b.ornament === 3) {
-        flag(f, u, z, 0.74, 2.055);
+        // The cloth hangs *down* from y - 0.30. Lift the short shop
+        // standard clear of eye level and retain the original post's
+        // collision footprint. During a watch it is lowered as before.
+        flag(f, u, z, f.shuttered ? 2.242 : 3.28, f.shuttered ? 1.494 : 0.672);
         lamp(f, u, 1.531, z + 0.14, 0.94);
       }
     }
+  }
+  // An actual growing bed, scaled to the old town. The same harvest
+  // calendar as the southern fields controls the colour and head height.
+  // The immutable design preview keeps its ripe golden sheaves.
+  function bed(f, x, season, rng) {
+    const frost = season === 3;
+    const tint = [
+      new T.Color(0.224, 0.896, 0.346),
+      new T.Color(0.633, 1.169, 0.611),
+      new T.Color(1.184, 0.896, 0.642),
+    ][season];
+    const paint = { material: Art.orchard, cell: 3, tint };
+    const earth = [0x687f37, 0x97923e, 0xbe832e, 0x8c7763][season];
+    const bud = [0x93c657, 0xe4dc68, 0xffca55, 0xd8e6e8][season];
+    const height = [0.397, 0.619, 0.853, 0.143][season];
+    for (let row = 0; row < 18; row++) {
+      const z = -2.136 + 0.228 * row;
+      f.box(earth, x, 0.136, z, 1.023, 0.136, 0.218);
+      if (frost) {
+        // A few broken stalks protrude from the winter furrows.
+        for (let i = 0; i < 3; i++) {
+          const u = x + (i - 1) * 0.355;
+          f.rock(bud, u, 0.183, z, 0.536, 0.116 + 0.127 * rng(), 0.44, 0, rng());
+          f.box(0xdbb371, u, 0.242, z, 0.043, 0.212, 0.037, 0.164, 0, (rng() - 0.5) * 0.39);
+        }
+        continue;
+      }
+      const h = height * (0.827 + 0.249 * rng());
+      // Bent rows and crossing leaves give the furrow volume from both
+      // the overhead planning view and a passer-by at the fence.
+      for (let j = 0; j < 3; j++) {
+        const angle = j === 0 ? (rng() - 0.5) * 0.177 : 1.462 + 0.309 * rng();
+        const center = x + (j === 0 ? 0 : j === 1 ? -0.24 : 0.24);
+        const w = j === 0 ? 0.547 : 0.231;
+        const u = Math.cos(angle) * w,
+          v = Math.sin(angle) * w;
+        const shift = (rng() - 0.25) * 0.117;
+        f.face(
+          paint,
+          [
+            [center - u, 0.177, z - v],
+            [center + u, 0.177, z + v],
+            [center + u + shift, 0.177 + h, z + v + 0.073],
+            [center - u + shift, 0.144 + h, z - v + 0.073],
+          ],
+          undefined,
+          [0.43, 0.54, 1, 0.92],
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = x - 0.397 + i * 0.335 + rng() * 0.109;
+        const top = 0.167 + h * (0.772 + rng() * 0.204);
+        f.rock(bud, u, top, z, 0.081, h * 0.37, 0.086, 0.103, 0, -0.184 - row * 0.014);
+        f.beam(earth, [u - 0.068, top - 0.344 * h, z - 0.014], [u, top, z], 0.018);
+      }
+    }
+  }
+  function windrows(f, b) {
+    // Recessed grain beds with a seeded height, ears and split-rail fence.
+    const rng = Art.random(32015);
+    for (const d of both) {
+      const x = d * 2.242;
+      f.box(tile(0, 0x613423), x, 0.058, -0.197, 1.069, 0.133, 4.219);
+      if (b.harborQuarter != null) bed(f, x, b.harborQuarter, rng);
+      else
+        for (let j = 0; j < 18; j++) {
+          const zz = -2.136 + 0.228 * j;
+          f.box(j % 2 ? 0xb97930 : 0xcc903e, x, 0.251, zz, 1.056, 0.387, 0.226);
+          for (let i = 0; i < 5; i++) {
+            const xx = x - 0.426 + i * 0.208 + rng() * 0.048;
+            const y = 0.415 + rng() * 0.292;
+            f.rock(
+              [0xe8a42e, 0xc6892c, 0xf7d477, 0xf1bd56][Math.floor(rng() * 4)],
+              xx,
+              y,
+              zz,
+              0.266,
+              0.537 + rng() * 0.201,
+              0.22,
+              0,
+              0.19,
+              j * 0.022,
+            );
+          }
+        }
+      for (const u of [-2.288, -0.228, 1.933]) f.box(post, x + d * 0.572, 0.374, u, 0.086, 0.761, 0.082);
+      for (const y of [0.257, 0.517]) f.box(oak, x + d * 0.561, y, -0.171, 0.063, 0.07, 4.321);
+      f.box(oak, x, 0.282, 1.986, 1.19, 0.397, 0.094);
+    }
+    sheaf(f, 1.424, 2.147);
+    sheaf(f, 2.054, 2.418, 0.854);
+    barrel(f, -1.721, 2.331, 0, 0.292);
+    crate(f, -1.054, 2.121, 0, 0.651);
   }
   function windmill(f, b, c) {
     const height = 3.573 + 0.377 * (b.level - 1);
@@ -191,22 +298,24 @@ Art.workshop = (() => {
       1,
       16,
     );
-    f.turn(
-      slate(c),
-      0,
-      height,
-      z,
-      [
-        [-0.075, 1.391],
-        [0.085, 1.377],
-        [0.293, 0.993],
-        [1.046, 0.487],
-        [1.241, 0.194],
-        [1.349, 0.038],
-      ],
-      1,
-      20,
-    );
+    if (f.roofline) f.spire(height, z, 1.391, 1.349, c);
+    else
+      f.turn(
+        slate(c),
+        0,
+        height,
+        z,
+        [
+          [-0.075, 1.391],
+          [0.085, 1.377],
+          [0.293, 0.993],
+          [1.046, 0.487],
+          [1.241, 0.194],
+          [1.349, 0.038],
+        ],
+        1,
+        20,
+      );
     for (const [y, r] of [
       [0.27, 1.806],
       [0.411, 1.673],
@@ -215,6 +324,7 @@ Art.workshop = (() => {
       [height, 1.406],
       [height + 0.294, 1.03],
     ]) {
+      if (f.roofline && y >= height) continue;
       f.rod(y < 1 ? cut : y < height ? post : bronze, 0, y, z, r * 2, 0.081, r * 2);
     }
     f.rod(oak, 0, 1.841, z, 3.582, 0.116, 3.582);
@@ -226,7 +336,7 @@ Art.workshop = (() => {
       f.beam(post, point(a, 1.691, 1.871, z), point(a, 1.49, 1.132, z), 0.081);
       f.beam(pine, point(a, 1.715, 1.862, z), point(a, 1.715, 2.351, z), 0.056);
       f.beam(pine, point(a, 1.715, 2.361, z), point(k, 1.715, 2.361, z), 0.057);
-      f.beam(bronze, point(a, 1.379, height, z), point(a, 0.491, height + 1.054, z), 0.04);
+      if (!f.roofline) f.beam(bronze, point(a, 1.379, height, z), point(a, 0.491, height + 1.054, z), 0.04);
       if (j % 2 === 1) {
         const y = (height + 2.25) / 2;
         f.box(char, ...point(a, 1.191, y, z), 0.363, 0.654, 0.128, 0, a);
@@ -236,45 +346,15 @@ Art.workshop = (() => {
       }
     }
     door(f, 0, 1.277, 0.463);
-    flag(f, 0, z, height + 1.021, 1.553);
+    if (!f.roofline) flag(f, 0, z, height + 1.021, 1.553);
+    f.mill?.(height, z);
     if (b.style === 1) for (const d of both) f.rod(cut, 1.056 * d, 1.056, 0.958, 0.282, 1.671, 0.261);
     if (b.style === 2) for (const d of both) flag(f, d * 1.439, 0.593, 1.96, 1.561);
-    // Recessed grain beds with a seeded height, ears and split-rail fence.
-    const rng = Art.random(32015);
-    for (const d of both) {
-      const x = d * 2.242;
-      f.box(tile(0, 0x613423), x, 0.058, -0.197, 1.069, 0.133, 4.219);
-      for (let j = 0; j < 18; j++) {
-        const zz = -2.136 + 0.228 * j;
-        f.box(j % 2 ? 0xb97930 : 0xcc903e, x, 0.251, zz, 1.056, 0.387, 0.226);
-        for (let i = 0; i < 5; i++) {
-          const xx = x - 0.426 + i * 0.208 + rng() * 0.048;
-          const y = 0.415 + rng() * 0.292;
-          f.rock(
-            [0xe8a42e, 0xc6892c, 0xf7d477, 0xf1bd56][Math.floor(rng() * 4)],
-            xx,
-            y,
-            zz,
-            0.266,
-            0.537 + rng() * 0.201,
-            0.22,
-            0,
-            0.19,
-            j * 0.022,
-          );
-        }
-      }
-      for (const u of [-2.288, -0.228, 1.933]) f.box(post, x + d * 0.572, 0.374, u, 0.086, 0.761, 0.082);
-      for (const y of [0.257, 0.517]) f.box(oak, x + d * 0.561, y, -0.171, 0.063, 0.07, 4.321);
-      f.box(oak, x, 0.282, 1.986, 1.19, 0.397, 0.094);
-    }
-    sheaf(f, 1.424, 2.147);
-    sheaf(f, 2.054, 2.418, 0.854);
-    barrel(f, -1.721, 2.331, 0, 0.292);
-    crate(f, -1.054, 2.121, 0, 0.651);
+    if (!f.shuttered) windrows(f, b);
     side(f, b, 1.449, 1.409, c);
     const y = height + 0.143;
-    f.rod(post, 0, y, 0.841, 0.304, 2.762, 0.31, pi / 2);
+    if (f.shuttered) f.rod(post, 0, y, 0.452, 0.304, 1.939, 0.31, pi / 2);
+    else f.rod(post, 0, y, 0.841, 0.304, 2.762, 0.31, pi / 2);
     const rotor = new Form();
     for (let j = 0; j < 4; j++) {
       const a = (j * pi) / 2;
@@ -307,8 +387,11 @@ Art.workshop = (() => {
     rotor.rod(trim, 0, 0, 0.231, 0.409, 0.131, 0.409, pi / 2);
     rotor.rock(post, 0, 0, 0.315, 0.233, 0.231, 0.199);
     const spin = rotor.bake();
-    spin.rotation.z = 0.633;
-    spin.position.set(0, y, 2.171);
+    // Reef the sails close to the drum during the watch. The weather
+    // vane is locked diagonally clear of the mill door and side galleries.
+    spin.rotation.z = f.shuttered ? pi / 4 : 0.633;
+    spin.position.set(0, y, f.shuttered ? 1.397 : 2.171);
+    if (f.shuttered) spin.scale.set(0.704, 0.704, 1);
     f.group.add(spin);
     f.group.userData.turns = spin;
   }
@@ -366,7 +449,7 @@ Art.workshop = (() => {
     const n = 16;
     const ring = (j, k) => [
       x + w * k * Math.sin((j * tau) / n),
-      y + (1 - k) * top - 0.129 * Math.sin(pi * k),
+      y + (f.roofline ? f.canopy(k, top) : (1 - k) * top - 0.129 * Math.sin(pi * k)),
       z + d * k * Math.cos((j * tau) / n),
     ];
     for (let j = 0; j < n; j++) {
@@ -376,8 +459,15 @@ Art.workshop = (() => {
         [0.016, 0.333],
         [0.333, 0.635],
         [0.635, 1],
-      ])
-        f.face(m, [ring(j, u), ring(j, v), ring(j + 1, v), ring(j + 1, u)]);
+      ]) {
+        const panes = f.roofline === 2 && v < 1;
+        f.face(
+          panes ? f.paneTint : m,
+          [ring(j, u), ring(j, v), ring(j + 1, v), ring(j + 1, u)],
+          undefined,
+          panes ? [0.523, 0.217, 0.245, 0.476] : undefined,
+        );
+      }
       const a = ring(j, 1),
         b = ring(j + 1, 1);
       const c1 = a.slice(),
@@ -400,6 +490,7 @@ Art.workshop = (() => {
       }
     }
     f.rod(post, x, (y + top) * 0.5, z, 0.158, y + top + 0.27, 0.157);
+    if (f.roofline === 3) return;
     f.rod(trim, x, y + top + 0.13, z, 0.217, 0.297, 0.228);
     f.orb(trim, x, y + top + 0.342, z, 0.194, 0.217, 0.19);
   }
@@ -409,6 +500,26 @@ Art.workshop = (() => {
     f.box(granite, 0, 0.092, -0.546, 5.199, 0.236, 3.382);
     f.box(cut, 0, 0.196, -0.546, 5.227, 0.099, 3.438);
     for (let i = -1; i < 2; i++) f.box(oak, 0, 0.256, -0.61 + i * 0.916, 4.771, 0.106, 0.972);
+    // Sale displays, not additional inventory. Don't recolour the player's
+    // chosen pavilion roof when the small frontage cloth is replaced.
+    const stall = [
+      [
+        [2, 0, 0x357761],
+        [3, 5, 0xb64558],
+      ],
+      [
+        [2, 5, 0x206577],
+        [0, 1, 0xd47925],
+      ],
+      [
+        [1, 3, 0x8c4421],
+        [0, 4, 0xb37926],
+      ],
+      [
+        [4, 5, 0x426387],
+        [3, 4, 0x2b4c69],
+      ],
+    ][b.harborQuarter];
     for (const d of both) {
       for (const s of both) {
         const x = d * 2.12,
@@ -424,8 +535,21 @@ Art.workshop = (() => {
       f.box(oak, d * 2.12, h - 0.039, -0.516, 0.192, 0.173, 3.017);
       const x = d * 1.221;
       canopy(f, x, -0.482, t, 1.56, 2.255, c, 1.463 + 0.284 * b.level);
-      if (b.style === 2 || b.level >= 3) flag(f, x, -0.482, t + 1.573 + 0.284 * b.level, 1.29);
-      for (let k = -1; k <= 1; k++) lamp(f, x + k * 0.676, t - 0.564 + 0.097 * Math.abs(k), 0.712, 0.64);
+      if (!f.roofline && (b.style === 2 || b.level >= 3))
+        flag(f, x, -0.482, t + 1.573 + 0.284 * b.level, 1.29);
+      for (let k = -1; k <= 1; k++)
+        lamp(f, x + k * 0.676, t - 0.564 + 0.097 * Math.abs(k), 0.712, 0.64, f.lights ? f.glassTint : 0);
+      if (f.shuttered) {
+        // Slatted shutters and crossed flood braces stay behind the posts.
+        for (let j = -4; j <= 4; j++)
+          f.box(j % 2 ? oak : pine, x + j * 0.228, 1.129, 0.779, 0.222, 1.616, 0.094);
+        for (const s of both) {
+          f.box(iron, x, 1.132 + s * 0.649, 0.841, 2.086, 0.095, 0.036);
+          f.beam(post, [x - 0.97, 1.125 + s * 0.642, 0.913], [x + 0.97, 1.125 - s * 0.642, 0.913], 0.087);
+        }
+        f.rock(trim, x, 1.134, 0.959, 0.263, 0.317, 0.139);
+        continue;
+      }
       table(f, x, 0.397, 1.743, 1.14);
       jar(f, x - 0.37, 1.199, 0.431, 0.594, ceramic[d + 1]);
       jar(f, x + 0.007, 1.199, 0.422, 0.528, ceramic[1]);
@@ -433,19 +557,21 @@ Art.workshop = (() => {
       barrel(f, d * 2.24, 1.311, 0, 0.341);
       crate(f, d * 2.336, -2.047, 0, 0.731);
       table(f, x, 2.026, 1.943);
-      goods(f, x - 0.444, 2.029, 0.882, d > 0 ? 0 : 2);
-      goods(f, x + 0.444, 2.029, 0.882, d > 0 ? 1 : 5);
+      const [left, right, canvas] = stall?.[d < 0 ? 0 : 1] ?? (d < 0 ? [2, 5, 0x256c65] : [0, 1, crimson]);
+      goods(f, x - 0.444, 2.029, 0.882, left);
+      goods(f, x + 0.444, 2.029, 0.882, right);
       for (const k of [-1, 1]) f.rod(post, x + k * 0.893, 1.169, 2.071, 0.077, 2.315, 0.077);
-      awning(f, x, 2.661, 1.267, 2.141, d < 0 ? 0x256c65 : crimson);
+      awning(f, x, 2.661, 1.267, 2.141, canvas);
     }
     for (let i = 0; i < 6; i++) {
       const x = -1.969 + i * 0.786;
       f.box(oak, x, 0.917, -1.838, 0.728, 1.22, 0.123);
       f.box(pine, x, 1.597, -1.838, 0.733, 0.153, 0.181);
-      f.rock([0xb14423, 0xe5bf73, 0x638c42][i % 3], x, 1.811, -1.688, 0.33, 0.51, 0.336);
+      if (!f.shuttered) f.rock([0xb14423, 0xe5bf73, 0x638c42][i % 3], x, 1.811, -1.688, 0.33, 0.51, 0.336);
     }
-    for (const d of both) f.beam(post, [d * 2.317, 2.162, 0.324], [d * 2.317, 2.663, 1.307], 0.073);
+    if (!f.shuttered) for (const d of both) f.beam(post, [d * 2.317, 2.162, 0.324], [d * 2.317, 2.663, 1.307], 0.073);
     if (b.style === 1) tower(f, -2.204, -1.754, h + 0.058, c, 0.521);
+    f.market?.(t, 1.463 + 0.284 * b.level);
     side(f, b, 2.701, -0.481, c);
   }
   function cistern(f, b, c) {
@@ -486,31 +612,36 @@ Art.workshop = (() => {
     for (let j = 0; j < 20; j++) {
       const a = (j * tau) / 20;
       f.beam(pine, point(a, 1.501, h, -0.813), point(a, 1.586, h + 1.219, -0.813), 0.061);
-      f.beam(bronze, point(a, 1.794, h + 1.394, -0.813), point(a, 0.671, h + 2.261, -0.813), 0.051);
+      if (!f.roofline)
+        f.beam(bronze, point(a, 1.794, h + 1.394, -0.813), point(a, 0.671, h + 2.261, -0.813), 0.051);
     }
     for (const y of [-0.197, 0.019, 0.247, 0.888, 1.173]) {
       const d = y < 0 ? 3.696 : 3.121 + y * 0.113;
       f.rod(y < 0 ? post : y === 0.247 ? trim : iron, 0, h + y, -0.813, d, 0.106, d);
     }
-    f.turn(
-      slate(c),
-      0,
-      h + 1.24,
-      -0.813,
-      [
-        [0, 1.791],
-        [0.162, 1.788],
-        [0.59, 1.306],
-        [1.023, 0.693],
-        [1.329, 0.088],
-      ],
-      1,
-      20,
-    );
-    f.rod(trim, 0, h + 1.349, -0.813, 3.615, 0.088, 3.611);
-    f.rod(bronze, 0, h + 2.66, -0.813, 0.068, 0.741, 0.068);
-    f.orb(trim, 0, h + 2.973, -0.813, 0.29, 0.339, 0.283);
-    if (b.style === 2) flag(f, 0, -0.814, h + 2.427, 1.432);
+    if (f.roofline) f.spire(h + 1.24, -0.813, 1.791, 1.329, c);
+    else {
+      f.turn(
+        slate(c),
+        0,
+        h + 1.24,
+        -0.813,
+        [
+          [0, 1.791],
+          [0.162, 1.788],
+          [0.59, 1.306],
+          [1.023, 0.693],
+          [1.329, 0.088],
+        ],
+        1,
+        20,
+      );
+      f.rod(trim, 0, h + 1.349, -0.813, 3.615, 0.088, 3.611);
+      f.rod(bronze, 0, h + 2.66, -0.813, 0.068, 0.741, 0.068);
+      f.orb(trim, 0, h + 2.973, -0.813, 0.29, 0.339, 0.283);
+      if (b.style === 2) flag(f, 0, -0.814, h + 2.427, 1.432);
+    }
+    f.reservoir?.(h);
     for (let j = 0; j < 12; j++) {
       const a = (j * tau) / 12,
         t = ((j + 1) * tau) / 12;
@@ -574,7 +705,7 @@ Art.workshop = (() => {
         0.129,
         0.052,
       );
-    for (const d of both) lantern(f, d * 1.747, 1.45, 1.618);
+    if (!f.shuttered) for (const d of both) lantern(f, d * 1.747, 1.45, 1.618);
     side(f, b, 1.536, -0.391, c);
   }
 
@@ -632,7 +763,7 @@ Art.workshop = (() => {
   }
   function bakery(f, b, w, d, h, c) {
     const x = 1.263,
-      z = d + 0.469;
+      z = d + (f.shuttered ? 0.227 : 0.469);
     // A beehive oven projects through the wall of a timber-fronted bakery.
     f.box(block, x, 0.35, z, 1.441, 0.721, 1.173);
     f.box(cut, x, 0.701, z, 1.525, 0.172, 1.238);
@@ -675,6 +806,10 @@ Art.workshop = (() => {
     }
     f.box(dark, x, h + 1.553, d + 0.211, 0.362, 0.066, 0.339);
     f.group.userData.flue = new T.Vector3(x, h + 1.714, d + 0.212);
+    if (f.shuttered) {
+      streetSign(f, "bread", 0.031, h + 0.423, d + 0.779, 1.27);
+      return;
+    }
     const k = -1.291;
     table(f, k, d + 0.841, 1.868, 0.884);
     for (let i = -2; i < 3; i++)
@@ -689,7 +824,7 @@ Art.workshop = (() => {
     const shades = [0x315772, 0x148779, 0xb2663e, 0xb58b31, 0x86293a, 0x31335b];
     // A warp-weighted loom, spindle and drying frame with hemmed cloth.
     const x = 1.464,
-      z = d + 0.831;
+      z = d + (f.shuttered ? 0.347 : 0.831);
     for (const s of both) {
       f.box(post, x + s * 0.679, 1.054, z, 0.089, 2.108, 0.151);
       f.box(post, x + s * 0.679, 0.086, z, 0.174, 0.181, 0.723);
@@ -716,18 +851,20 @@ Art.workshop = (() => {
     f.group.userData.turns = spindle;
     f.box(oak, -1.604, 0.41, d + 0.889, 0.167, 0.819, 0.166);
     f.box(oak, -1.604, 0.076, d + 0.911, 0.639, 0.153, 0.461);
-    crate(f, -0.893, d + 0.803, 0.02, 0.631);
-    for (let i = 0; i < 6; i++)
-      f.rod(
-        shades[i],
-        -0.893 + ((i % 3) - 1) * 0.181,
-        0.731 + (i > 2 ? 0.144 : 0),
-        d + 0.786,
-        0.189,
-        0.586,
-        0.184,
-        pi / 2 + 0.066,
-      );
+    if (!f.shuttered) {
+      crate(f, -0.893, d + 0.803, 0.02, 0.631);
+      for (let i = 0; i < 6; i++)
+        f.rod(
+          shades[i],
+          -0.893 + ((i % 3) - 1) * 0.181,
+          0.731 + (i > 2 ? 0.144 : 0),
+          d + 0.786,
+          0.189,
+          0.586,
+          0.184,
+          pi / 2 + 0.066,
+        );
+    }
     for (const s of both) f.beam(post, [s * 2.269, h + 0.27, 1.413], [s * 2.318, h + 0.277, 2.596], 0.083);
     f.beam(oak, [-2.431, h + 0.287, 2.58], [2.431, h + 0.287, 2.58], 0.059);
     for (const s of both)
@@ -805,6 +942,10 @@ Art.workshop = (() => {
           a,
         );
       }
+    if (f.shuttered) {
+      streetSign(f, "kiln", -0.602, h + 0.197, d + 0.784);
+      return;
+    }
     table(f, -1.443, 2.381, 1.824);
     f.box(oak, -1.443, 1.613, 2.372, 1.871, 0.084, 0.85);
     for (const u of both) f.box(post, -1.441 + u * 0.881, 1.194, 2.133, 0.098, 1.712, 0.126);
@@ -850,6 +991,11 @@ Art.workshop = (() => {
       );
     }
     f.hoop(bronze, x - 1.304, h - 0.517, z + 0.221, 0.139, 0.034);
+    if (f.shuttered) {
+      streetSign(f, "crate", -1.639, h + 0.093, d + 0.774);
+      flag(f, -0.401, -0.217, h + 1.653, 1.799);
+      return;
+    }
     for (const d of both)
       for (const k of both)
         f.beam(
@@ -863,6 +1009,18 @@ Art.workshop = (() => {
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 2; j++) crate(f, -2.286 + i * 0.761, 2.288, 0.07 + j * 0.74, 0.721);
     crate(f, -1.953, 2.304, 1.542, 0.68);
+    if (b.harborQuarter != null) {
+      const cover = [0x81504d, 0x1e675e, 0x9c6529, 0x476184][b.harborQuarter];
+      // Casings arrive with a seasonal waxed canvas over the top crate.
+      f.box(cover, -1.953, 2.231, 2.304, 0.734, 0.052, 0.742);
+      f.box(cover, -1.953, 2.142, 2.644, 0.734, 0.207, 0.068);
+      for (const d of both) {
+        f.box(linen, -1.953 + d * 0.213, 2.261, 2.304, 0.036, 0.024, 0.754);
+        f.box(linen, -1.953 + d * 0.213, 2.127, 2.681, 0.036, 0.282, 0.022);
+      }
+      if (b.harborQuarter === 3)
+        for (let i = 0; i < 3; i++) f.rock(0xe0ecef, -2.178 + i * 0.222, 2.275, 2.304, 0.376, 0.128, 0.749);
+    }
     barrel(f, -0.87, 2.619, 0.078, 0.323);
     barrel(f, 2.28, 1.791, 0.067, 0.303);
     barrel(f, 2.319, 2.431, 0.041, 0.298);
@@ -905,7 +1063,7 @@ Art.workshop = (() => {
     if (tier >= 3) {
       awning(f, 0, h + 0.984, d + 0.149, 2.176, c);
       if (b.level < 3) tower(f, w - 0.155, -0.89, h + 0.451, c, 0.731);
-      lantern(f, -0.462, d + 1.011, 1.88);
+      if (!f.shuttered) lantern(f, -0.462, d + 1.011, 1.88);
       for (let i = -2; i < 3; i++) f.rock(trim, i * 0.32, h + 0.589, d + 1.143, 0.131, 0.183, 0.129);
     }
   }

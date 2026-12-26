@@ -71,6 +71,9 @@ function metropolis() {
   topUp([6, 30, 5, 10, 5, 12, 19, 14]);
   assert(C.celebrate(g));
   C.setTax(g, 1);
+  // Shield drills need a free hand even when the last trophy is a polearm.
+  const weapon = s.equip[0].imprint;
+  if (weapon?.skin) assert(require("../../js/frost/arsenal").refit(g, 0, 0, weapon.dye));
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   return g;
 }

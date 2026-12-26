@@ -4,11 +4,14 @@
 const FrostBattles = (() => {
   const J = FrostJournal,
     A = FrostArsenal;
-  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城"];
+  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
   const mode = (r) => scenes[r.mode] + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
+    r.mode === 9 ? "沉锚号 · 霍岑" :
+    r.mode === 8 ? FrostNightfall.nights[r.night[0]].name :
+    r.mode === 7 ? FrostPostroad.districts[r.zone].name :
     r.mode === 5
       ? FrostDelve.regions[r.zone][0]
       : r.mode === 1
@@ -24,7 +27,7 @@ const FrostBattles = (() => {
   const band = (r) =>
     (r.band === 5 ? "原装" : A.stations[r.band]) +
     (r.suit[0][1] === 3 ? " · " + A.fletching.styles[r.arrows?.[0] ?? 0].name : "");
-  const same = (r, b) => r.mode === b.mode && r.zone === b.zone && r.tier === b.tier;
+  const same = (r, b) => r.mode === b.mode && r.zone === b.zone && r.tier === b.tier && r.night?.[0]===b.night?.[0];
   const state = () => ({
     index: 0,
     compare: -1,
@@ -185,6 +188,12 @@ const FrostBattles = (() => {
       ...(r.cargo ? [["货堆 / 封蜡", pair(r.cargo, r.sealed)]] : []),
       ...(r.bashes || r.shieldsBroken ? [["盾击 / 破盾", pair(r.bashes, r.shieldsBroken)]] : []),
       ...(r.walls || r.clashes ? [["撞人 / 撞墙", pair(r.clashes, r.walls)]] : []),
+      ...(r.deck ? [["架反 / 卡锚",pair(r.deck[0],r.deck[2])],
+        ["缴械 / 误击",pair(r.deck[3],r.deck[1])],["弹回 / 命中",pair(r.deck[4],r.deck[5])],
+        ["挣脱 / 冲舷",pair(r.deck[6],r.deck[7])]] : []),
+      ...(r.night ? [["灯扫 / 接应",pair(r.night[1],r.night[2])],
+        ...(r.night[0] ? [[r.night[0]===1?"照破替身":"斩断悬灯",r.night[0]===1?r.night[3]:r.night[4]+" 对"]] : []),
+        ...(r.tier>1 ? [["逆火反击",r.night[5]]] : [])] : []),
       ...(r.conducted || r.quenches ? [["导电 / 热裂", pair(r.conducted, r.quenches)]] : []),
       ...(r.flanks || r.ambushes ? [["绕袭 / 背袭", pair(r.flanks, r.ambushes)]] : []),
       ...(r.slips ? [["交锋落空", number(r.slips)]] : []),

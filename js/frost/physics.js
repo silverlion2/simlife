@@ -130,13 +130,24 @@ const FrostPhysics = (() => {
     [0.642, 1.593, 0.963, 1.236, 0.597],
     [1.012, 5.3, 1.371, 1.872, 0.935],
   ];
+  const stay = [0.927, 9, 1.465, 1.89, 0.85];
+  const puppet = [1, 4.23, 1.526, 2.176, 0.873];
+  const roadProfiles = [
+    [1.11, 5.2, 1.58, 2.23, 0.802],
+    [1.153, 6.18, 1.31, 2.01, 1.05],
+    [1.016, 3.41, 1.56, 2.149, 0.934],
+  ];
   function profile(g, u) {
     if (u === g.h) return knight;
+    if (u.mooring != null) return stay;
+    if (u.boarder != null) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).officers[u.boarder];
+    if (u.marionette) return puppet;
+    if (u.roadborn != null) return roadProfiles[u.roadborn];
     if (u.hollow != null) return hollows[u.hollow];
     if (u.deep != null) return deep[u.deep];
     if (u.carapace) return shell[u.kind];
     if (u.creature) return wild[u.creature - 1];
-    if (u.kind === 2) return g.zone >= 3 ? dragon : lord;
+    if (u.kind === 2) return g.zone >= 3 && !g.vigil ? dragon : lord;
     return u.elite ? elite : u.kind === 1 ? mage : guard;
   }
   // Only the free-standing solo target participates in normal inertial
@@ -176,8 +187,10 @@ const FrostPhysics = (() => {
     const exposed = armor.gone(e, armor.slot(side));
     if (!exposed) return outer;
     if (e.hollow != null) return core[e.hollow];
+    if (e.marionette) return "wood";
     if (e.deep != null || e.carapace || g.zone === 3) return "scale";
     if (e.creature) return e.creature === 2 ? "bronze" : "hide";
+    if (e.roadborn != null) return ["hide", "bronze", "scale"][e.roadborn];
     return e.kind === 1 ? "cloth" : e.kind === 2 ? "leather" : "hide";
   }
   // Normal restitution, acoustic tail, tangential friction. Metal on
@@ -471,6 +484,8 @@ const FrostPhysics = (() => {
   const drills = (x, z, pad = 0.402, g = /** @type {any} */ (null)) =>
     posts(g).find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
   function obstacle(g, a, b, pad = 0.029) {
+    if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).sweep(a, b, pad);
+    if (g.vigil) return (typeof module!=="undefined"?require("./alleys"):FrostAlleys).obstacle(g.vigil.map,a,b,pad);
     if (!training(g) && !g.delve) return null;
     const dx = b.x - a.x,
       dz = b.z - a.z;
@@ -597,6 +612,7 @@ const FrostPhysics = (() => {
     }
   }
   function hardSurface(g, x, z) {
+    if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).material(x,z);
     if (training(g))
       return drills(x, z, 0.492, g)?.material || crates.near(g, x, z, 0.188)?.material || "stone";
     if (g.delve) {
@@ -802,7 +818,7 @@ const FrostPhysics = (() => {
       let gap = hypot(nx, nz);
       // Use the circular wall normal even if an axis was accepted by
       // the sliding floor solver. On grids, use the blocked component.
-      if (!g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > 10.35) {
+      if (!g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > 10.35) {
         nx = x;
         nz = z;
         gap = hypot(x, z);

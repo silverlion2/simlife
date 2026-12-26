@@ -141,6 +141,7 @@ async function play() {
     const ready = async () => {
       // GPU emulation can spend several minutes compiling all of the town materials on a cold start.
       await page.waitForSelector("#loading", { state: "hidden", timeout: 300000 });
+      await require("./arrive")(page);
       await page.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
       );
@@ -167,7 +168,7 @@ async function play() {
             const value = style.backgroundImage;
             visible.push({
               selector,
-              embedded: value.includes("data:image/png;base64,"),
+              embedded: /data:image\/(?:png|webp);base64,/.test(value),
               prefix: value.slice(0, 48),
             });
           }
@@ -326,7 +327,7 @@ async function play() {
     assert.equal(Number(await drawing()), A.portrait({ slot: 0, imprint: { skin: 2, dye: 6 } }));
     await page.waitForFunction(() => {
       const url = getComputedStyle(document.querySelector(".miniature")).backgroundImage;
-      return url.startsWith('url("data:image/png;base64,');
+      return /^url\("data:image\/(?:png|webp);base64,/.test(url);
     });
     await check("try-on");
     assert.deepEqual((await save()).equip, original.equip);

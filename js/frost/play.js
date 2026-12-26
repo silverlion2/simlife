@@ -45,7 +45,10 @@
   const hot = (i) => PC.hot(pc, i);
   const key = showcase ? "simlife.frost.showcase.v1" : "simlife.frost.v1";
   const vault = frostVault(Frost, key, !!showcase);
+  const records = FrostRecords.create(key, vault);
+  let owner, conflict = false, extraFull = false, pin = null, savedRows = [];
   let pending = null;
+  let arrival = null;
   function newCampaign(now) {
     if (!showcase) return Frost.initial(now);
     const profile = Frost.load(showcase.textContent, now);
@@ -114,7 +117,12 @@
     discard = -1,
     bagScroll = 0,
     tab = 0;
+  let talk;
   const keys = new Set();
+  const lockyard = FrostLockyard.state();
+  const fieldbook = FrostFieldbook.state();
+  const depot=FrostDepot.state();
+  const nightdesk=FrostNightdesk.state();
   let held = -1,
     charging = null;
   function say(text, duration = 2450) {
@@ -177,21 +185,51 @@
     [392, 587, 784, 988].forEach((n, i) => note(n, n, 0.52, "sine", 0.055, 0.09 * i));
   }
   function save() {
-    if (corrupt) return false;
+    if (corrupt || conflict || !s || arrival?.fresh) return false;
     try {
-      localStorage.setItem(key, JSON.stringify(s));
+      records.put(localStorage, s);
+      storageError = false;
+      if (!showcase) {
+        const written = records.automatic(localStorage, s, Date.now());
+        if (written !== null) extraFull = !written;
+      }
       return true;
-    } catch {
-      if (!storageError) say("浏览器无法存档，进度仅在本次有效");
+    } catch (err) {
+      if (err instanceof FrostRecords.Conflict) {
+        blockWriting(true);
+        return false;
+      }
+      if (!storageError) say("本机无法存档，离开前请导出进度");
       storageError = true;
       return false;
     }
+  }
+  function blockWriting(active) {
+    if (conflict) return;
+    conflict = stopped = true;
+    owner?.release();
+    const guard = $("#saveGuard");
+    if (active) {
+      clearInput();
+      audio?.suspend().catch(() => {});
+      $("#saveGuardTitle").textContent = "另一个窗口更改了存档";
+      $("#saveGuardHint").textContent = "本窗口已暂停写入。离开前可先导出这里的进度，重新载入将采用本机最新存档。";
+      const backup = $("#guardExport");
+      backup.hidden = false;
+      backup.onclick = () => vault.download(s);
+    }
+    $("#guardReload").onclick = () => location.reload();
+    guard.oncancel = e => e.preventDefault();
+    guard.showModal();
   }
   function event(type, p) {
     view?.event(type, p);
     if (game?.wreck && s.sound) music?.sea(game, type, p);
     if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
     switch (type) {
+      case "postmark":
+        save();
+        break;
       case "inscription":
         say(p.label + "　·　已收录到旧港手记", 2568);
         break;
@@ -317,7 +355,11 @@
         say("号令响起　·　修复 24%，射速翻倍 6 秒");
         break;
       case "wave":
-        waveIntro = game.wreck
+        waveIntro = game.vigil
+          ? p===3 ? FrostNightfall.nights[game.vigil.chapter].boss : "守住"+game.vigil.lamps[game.vigil.wick].role+"灯"
+          : game.caravan
+          ? p === 3 ? FrostPostroad.districts[game.zone].chief : "截住袭击灯车的人"
+          : game.wreck
           ? p === 1
             ? "靠近货箱 · 击退海兽"
             : "沉钟巨魇 · 先击断双腕"
@@ -366,8 +408,15 @@
         chime();
         break;
       case "cache":
-        say("找到沉箱 · 收下装备和 45 枚金币");
+        say(
+          "找到沉箱 · " +
+            (p.retained ? "收下装备" : "装备已分解") +
+            (p.gold ? " · 金币 +" + p.gold : " · 金币已满"),
+        );
         chime();
+        break;
+      case "gearwork":
+        FrostFX.gadgets.sound(p, note);
         break;
       case "parry":
         note(928, 1342, 0.39, "triangle", 0.073);
@@ -421,6 +470,46 @@
       case "guard":
         note(164, 361, 0.116, "triangle", 0.071);
         note(710, 478, 0.22, "sine", 0.044, 0.043);
+        break;
+      case "binding":
+      case "cantor":
+      case "dischargeLock":
+      case "fixed":
+      case "crack":
+      case "sever":
+      case "tuned":
+        if (game.finale && s.sound && audio) FrostCantoAudio.play(audio,music.effects,type,p,game.h,view?.camera);
+        break;
+      case "lampTie": case "lampRelease": case "lampStrike": case "lampAid":
+      case "lampBell": case "lampToll": case "lampWarning": case "lampReturn":
+      case "lampBurn": case "veil": case "unveil":
+        if(game.vigil&&s.sound&&audio)FrostNightAudio.play(audio,music.effects,type,p,game.h,view?.camera);
+        if(type==="unveil")say("镜面已碎 · 趁机攻击镜火使",1450);
+        if(type==="lampReturn")say((p.cord?"绳上回火":"架挡回火")+(p.connected?" · 首领破防":" · 逆火已截住"),1240);
+        break;
+      case "coach":
+        if (s.sound && audio && game.caravan)
+          FrostCoachAudio.play(audio, music.effects, p, game.h, view?.camera, game.zone);
+        break;
+      case "boarding":
+        FrostFX.boarding.message(p, say, hot(6));
+        if (s.sound && audio) FrostBoardingAudio.play(audio, music.effects, p, game.h, view?.camera);
+        break;
+      case "marionette":
+        FrostFX.marionette.message(p, say, hot(6));
+        if (s.sound && audio) FrostMarionetteAudio.play(audio, music.effects, p, game.h, view?.camera);
+        break;
+      case "roadborn":
+        FrostFX.roadborn.message(p, say);
+        if (s.sound && audio) FrostRoadbornAudio.play(audio, music.effects, p, game.h, view?.camera);
+        break;
+      case "regalia":
+        FrostFX.regalia.message(p, say);
+        if (s.sound && audio) FrostRegaliaAudio.play(audio, music.effects, p, game.h, view?.camera);
+        break;
+      case "warband":
+        FrostFX.warband.message(p, say);
+        if (s.sound && audio) FrostWarbandAudio.play(audio, music.effects, p, game.h, view?.camera);
         break;
       case "prowl": {
         const kind = p.creature - 1;
@@ -656,16 +745,25 @@
         break;
       case "supply":
         if (screen) wallet();
-        if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
+        if (screen === "bag" && tab === 1 && wardrobe.hunt) FrostHallmarkUI.supply(game, wardrobe.hunt);
+        if (screen === "camp" && camp.tab === 4) FrostStorybook.arrive(s);
+        else if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
+        if (screen === "fieldbook" && game.town && fieldbook.page < 3) refreshLedger();
         if (screen === "reliquary" && !relicUI.inspect) refreshLedger();
         if (screen === "party") {
+          if ($("#partyStage").dataset.route !== String(Frost.route(s))) {
+            refreshLedger();
+            if (el.win.classList.contains("expanded")) expandParty(true);
+          } else FrostRoadbook.arrive(s);
           $("#relicDoor").textContent = FrostReliquary.door(s);
           $("#campDoor").textContent = FrostCamp.call(s);
           $("#huntDoor").textContent = huntName();
         }
         if (screen === "quarry") FrostBounties.refresh(game, bounties);
+        if (screen === "gadgets") FrostGadgetsUI.supply(game, gearworks);
+        if (screen === "lockyard" || screen === "party") FrostLockyard.refresh(game, view, lockyard);
         if (screen === "tide") FrostTide.refresh(game);
-        if (screen === "report") FrostReports.refresh(game, logTab, resource);
+        if (screen === "report") FrostReports.refresh(game, logTab, resource, view.feedback);
         break;
       case "end":
         if (p === "victory") chime();
@@ -680,6 +778,7 @@
       screen &&
       [
         "bag",
+        "gadgets",
         "forge",
         "lot",
         "design",
@@ -719,7 +818,7 @@
     return `<p class="center">攻击 ${a.attack}　生命 ${a.hp}　暴击 ${(a.crit * 100).toFixed(1)}%　移速 ${a.speed.toFixed(1)}</p>`;
   }
   function gear(g) {
-    return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${statText(g.slot, power(g))}${g.bonus ? "<br>" + statText(g.attr, g.bonus) : ""}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}${g.soul ? "<br>铸魂 · " + FrostSoulbook.itemTitle(g) : ""}</small></div>`;
+    return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${FrostArmory.mainStats(g, "<br>")}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}${g.soul ? "<br>铸魂 · " + FrostSoulbook.itemTitle(g) : ""}</small></div>`;
   }
   const detailTools = `<button class="expand loupe" data-act="examine" aria-label="放大模型" title="放大模型" aria-pressed="false">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -732,12 +831,13 @@
     <button data-act="detail:1" aria-label="放大模型细节">＋</button>
   </div>`;
   const historyUI = FrostBattles.state();
+  const gearworks = FrostGadgetsUI.state();
   const wardrobe = FrostArmory.state();
   const A = FrostArsenal,
     L = FrostLocker,
     K = FrostKits;
   function filterLoot(preferred = -1) {
-    const ids = L.listed(s, wardrobe, category);
+    const ids = L.listed(game, wardrobe, category);
     selected = ids.includes(preferred) ? preferred : (ids[0] ?? -1);
     bagScroll = 0;
   }
@@ -778,34 +878,11 @@
       true,
     );
   }
-  function gates() {
-    const max = 1 + Math.max(...s.wins);
-    title(
-      "秘境之门",
-      `<div class="choice difficulty">${btn("rank:-1", "−", "", rank <= 1)} <b>难度 · 第 ${rank} 阶</b> ${btn("rank:1", "＋", "", rank >= max)}</div>
-      <div class="guardians">${zones
-        .slice(0, 3)
-        .map((z, i) => {
-          const locked = (i > 0 && !s.wins[i - 1]) || rank > 1 + s.wins[i];
-          return `<section class="guardian ${locked ? "locked" : ""}" style="--aura:${z.color}">
-              <div class="effigy">${portrait(i)}</div>
-              <div class="lore"><h3>${z.name}</h3><b>${z.boss}</b><small>${z.note}</small>
-              <small>推荐 Lv.${z.lv + rank - 1}　·　已通关 ${s.wins[i]} 次</small>
-              <div class="prize">${resource(3)} 魂核 × ${(i + 1) * rank}</div></div>
-              ${btn("enter:" + i, locked ? "未解锁" : "进入 3D", "primary", locked)}
-            </section>`;
-        })
-        .join("")}</div>
-      ${btn("lantern", FrostLantern.wax + " 灯下沉城　·　三层探索与装备拓印　 F8　›", "ln-link")}
-      ${FrostGuild.banner(game, btn)}
-      ${FrostTide.banner(game)}
-      <div class="pair chart-links wall-charts">${btn("atlas", "航海图　·　九室遗迹　›")}${btn("bastion", "外闸守城　F4", "wall-link")}${btn("trade", FrostCharter.trouble(s.civic.convoy) ? "货船求援　F7" : "四海航会　F7", "co-enter")}${btn(s.saga.ending ? "voyage" : "ship", s.saga.ending ? "星潮远航　›" : "东岸船坞　›")}</div>
-      <small>击败两波守卫和首领，收集装备与魂核。首次通关解锁下一座秘境和更高难度。横版小队会继续远征。</small>`,
-      true,
-    );
-    Expedition.postcard($("#seaView"), 3);
+  function gates(focus = "") {
+    title("秘境之门", FrostCrossroads.page(game, rank, { portrait, resource, hot }), true);
+    FrostCrossroads.bind(el.content, focus);
   }
-  function partyHit(id, finish, crit, absorbed = 0) {
+  function partyHit(id, finish, crit, absorbed = 0, route = Frost.route(s), boss = s.laps % 5 === 4) {
     if (!s.sound || !audio || !music) return;
     if (id === -3) {
       for (const [i, hz] of [831, 1246, 1661].entries())
@@ -819,7 +896,7 @@
     }
     if (id === 5)
       for (const [i, hz] of [440, 553, 659].entries()) note(hz, hz * 0.992, 0.34, "triangle", 0.04, i * 0.04);
-    const material = id === -1 || absorbed ? "plate" : ["wood", "plate", "crystal", "scale"][Frost.route(s)];
+    const material = id === -1 || absorbed ? "plate" : ["wood", "plate", "crystal", "scale"][route];
     music.impact({
       material,
       force: finish ? 1.17 : crit ? 0.669 : 0.32,
@@ -827,7 +904,7 @@
       heavy: finish || id === 3,
       angle: id < 0 ? -0.91 : 0.78,
       school: id === 2 ? 2 : 0,
-      boss: s.laps % 5 === 4,
+      boss,
     });
   }
   function huntName() {
@@ -846,21 +923,22 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
         </svg>
-      </button></div>
+      </button>${FrostWayside.menu(s)}</div>
       <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + Q.names[i] + "</span>", r === i ? "active" : "")).join("")}</div>
       <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
-      ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}</div>
+      ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}${FrostRoadbook.party(s)}</div>
       <div class="party-actions">
        <button data-act="camp" id="campDoor" class="primary">${FrostCamp.call(s)}</button>
        <button data-act="quarry" id="huntDoor">${huntName()}</button>
        ${btn("recruit", "小队 Lv." + s.party + (s.party < 12 ? "　训练<small>" + pay(game.recruitCost) + "</small>" : "　已满"), "", s.party >= 12)}
        <button data-act="reliquary" id="relicDoor">${FrostReliquary.door(s)}</button>
        ${btn("pauseParty", s.paused ? "继续远征" : "小队休整")}${btn("toggleMini", s.mini ? "关闭画中画" : "打开画中画")}${btn("report", freshReceipt ? "离线战报" : "远征战报", freshReceipt ? "new-receipt" : "")}
+       ${game.town ? FrostLockyard.entry(s, btn, "lock-door") : ""}
       </div>
-      <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>3D 副本中照常战斗。离线最多结算 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　换线会重开本场</small></div>`,
+      <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>3D 副本中照常战斗。离线最多结算 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　${s.company.itinerary ? "换线停路书" : "换线会重开本场"}</small></div>`,
       true,
     );
-    Expedition($("#partyStage"), s);
+    Expedition($("#partyStage"), s, false, null, view.feedback);
   }
   const produce = (arr) =>
     arr
@@ -874,6 +952,7 @@
       <small>每次小队胜利　${produce(game.yield)}</small>
       ${btn("civic", "城政厅 O　·　" + (s.civic.open ? "仓库、居民与贸易" : "签署开市令"), "cta primary")}
       ${btn("district", "街区规划　·　" + Frost.district(s.buildings).links.length + " 条商路", "cta")}
+      ${FrostLockyard.entry(s, btn, "cta")}
       ${btn("tide", "北港　·　" + (s.tide.tower ? "潮汐灯塔 Lv." + s.tide.tower : "营造潮汐灯塔"), "cta")}
       ${btn("ship", "东岸　·　" + (s.saga.ship ? V.hulls[s.saga.ship] : "建造座舰"), "cta")}
       ${s.buildings.map((b) => row(`<b>${plans[b.type].name}　Lv.${b.level}</b><small>${plans[b.type].effect}</small>`, btn("lot:" + b.site, "管理"), maquette(b.type, b.site))).join("")}
@@ -915,33 +994,17 @@
     }
   }
   function designPanel() {
-    const p = plans[design.type],
-      exists = s.buildings.some((b) => b.site === site);
-    title(
-      "设计" + p.name,
-      `<div class="display-case design-case"><section class="showpiece">${detailTools}<canvas id="blueprint" tabindex="0" width="884" height="876" aria-label="三维建筑预览，拖动或按方向键旋转"></canvas><div class="rotate"><button data-act="spin:-1" aria-label="向左观察">↶</button><span>拖动环视</span><button data-act="spin:1" aria-label="向右观察">↷</button></div></section><div class="center"><h3>屋顶配色</h3><div class="choice">${[
-        "赤陶",
-        "靛蓝",
-        "铜绿",
-        "暮紫",
-      ]
-        .map(
-          (n, i) =>
-            `<button data-act="skin:${i}" aria-label="${n}" style="background:#${Art.roofs[i].toString(16)}" class="swatch ${design.skin === i ? "active" : ""}"></button>`,
-        )
-        .join("")}</div>
-      <h3>立面样式</h3><div class="tabs">${["木筋山墙", "石砌尖塔", "悬旗砖楼"].map((n, i) => btn("style:" + i, n, design.style === i ? "active" : "")).join("")}</div>
-      <h3>侧墙外饰</h3><div class="tabs">${["素墙", "花窗", "雨棚", "旗灯"].map((n, i) => btn("ornament:" + i, n, (design.ornament ?? 0) === i ? "active" : "")).join("")}</div>
-      <h3>建筑朝向</h3><div class="choice">${btn("turn:-1", "↶ 左转")} 朝向 ${design.turn * 90}° ${btn("turn:1", "右转 ↷")}</div>
-      <p>${exists ? "外观改造不消耗资源" : pay(p.cost)}</p>${btn("construct", exists ? "保存改造" : "确认建造", "cta primary")}</div></div>`,
-      true,
-    );
-    view.preview($("#blueprint"), { level: 1, ...design, site });
+    FrostDrawing.panel(game, view, design, { title, detailTools, pay, dispatch: act, close });
   }
   function result() {
     const win = game.result === "victory",
       m = game.summary;
-    const prize = FrostLoot.prize(game, { row, gear });
+    const spoils = FrostLoot.spoils(game);
+    const prize = FrostLoot.prize(game, { row, gear }, spoils);
+    if (game.boarding) return FrostGangway.result(game,{title,btn,prize});
+    if (game.vigil) return FrostNightdesk.result(game,{title,btn,prize});
+    if (game.caravan) return FrostDepot.result(game, {title,btn,prize});
+    if (game.finale) return FrostLeaves.result(game, { title, btn, prize });
     if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
     const end = FrostChronicle.results(game, { btn });
     title(
@@ -962,8 +1025,8 @@
                   ? "长夜破晓"
                   : "秘境净化"
             : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread"><section><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
-      <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　装备 +${m.gear}　魂核 +${m.core}</p>
+      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread" tabindex="0" data-scroll role="region" aria-label="本场奖励与战斗记录"><section><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
+      <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　留存装备 ${spoils.total}　魂核 +${m.core}</p>
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
@@ -977,13 +1040,38 @@
       false,
     );
   }
-  function saveDetails(data, label) {
-    return `<section class="save-detail">
-      <h3>${label}　Lv.${data.level}</h3>
-      <p>港城建筑 ${data.buildings.length} 栋　·　小队 Lv.${data.party}</p>
-      <small>海龙讨伐 ${data.tide.kills} 次　·　潮晶 ${data.tide.glass}　·　龙鳞 ${data.tide.scales}</small>
-      <small>灯塔 Lv.${data.tide.tower}　·　潮刃 Lv.${data.tide.crest}　·　装备 ${data.bag.length + data.equip.length} 件</small>
-    </section>`;
+  const saveDetails = FrostArchives.details;
+  const storageNotice = () => FrostArchives.warning(corrupt,storageError,extraFull);
+  function copies() {
+    let unavailable=false;
+    pin = null;
+    savedRows = [];
+    try {
+      pin = records.pinInfo(localStorage);
+      savedRows = records.history(localStorage,Date.now());
+    } catch {
+      unavailable=true;
+    }
+    FrostArchives.history(savedRows,!!pin?.raw,unavailable||corrupt||storageError,{title,btn});
+    if (unavailable) $("#fileHint").textContent = "无法读取本机备份。请返回存档管理，导出当前进度。";
+  }
+  function pinSave() {
+    if (corrupt || showcase || !pin) return;
+    if (screen === "copies" && pin.raw !== null) return show("replaceCopy");
+    if (screen !== "copies" && screen !== "replaceCopy") return;
+    try {
+      if (!records.pin(localStorage,s,Date.now(),pin)) {
+        show("copies");
+        $("#fileHint").textContent="手动备份已变化，请重新核对。";
+        return;
+      }
+      extraFull=false;
+      show("copies");
+      say("已保留手动备份");
+    } catch (err) {
+      if (err instanceof FrostRecords.Conflict) return blockWriting(true);
+      $("#fileHint").textContent="手动备份未写入，请导出存档并检查本机空间。";
+    }
   }
   function backups() {
     let last = null;
@@ -993,11 +1081,12 @@
     pending = null;
     title(
       "存档管理",
-      `${saveDetails(s, showcase ? "繁荣体验" : "当前角色")}
-      <p>导出文件可在其他设备上恢复。${showcase ? "体验版存档只能导入体验版。" : "正式存档与繁荣体验分开保存。"}恢复时返回霜港，远征最多结算 8 小时离线收益。</p>
+      `${storageNotice()}${saveDetails(s, showcase ? "繁荣体验" : corrupt ? "临时角色" : "当前角色")}
+      <p>导出文件可在其他设备上恢复。${showcase ? "体验版存档只能导入体验版。" : "文件中包含角色、港城和远征进度。"}恢复时返回霜港，远征最多结算 8 小时离线收益。</p>
       <div class="pair">${btn("exportSave", "导出存档", "primary")}${btn("pickSave", "选择存档文件")}</div>
       <input type="file" accept=".json,application/json" aria-label="选择霜港存档" hidden id="restoreFile">
       <p id="fileHint" role="status"></p>
+      ${!showcase ? btn("copies", "本机备份　·　查看与保留进度", "cta") : ""}
       ${last ? btn("undoSave", "查看上次替换前的存档　Lv." + last.level, "cta") : ""}
       ${btn("menu", "返回设置", "cta")}`,
     );
@@ -1035,15 +1124,16 @@
     try {
       const now = Date.now();
       if (advanced) pending.time = now;
-      chosen = vault.replace(localStorage, pending, s, now, corrupt);
-    } catch {
+      chosen = records.replace(localStorage, pending, s, now, corrupt);
+    } catch (err) {
+      if (err instanceof FrostRecords.Conflict) return blockWriting(true);
       $("#fileHint").textContent = "无法保存到本机，请检查存储权限和可用空间。当前进度已保留。";
       return;
     }
     s = chosen.data;
     freshReceipt = !!chosen.idle;
     pending = null;
-    corrupt = storageError = false;
+    corrupt = storageError = extraFull = false;
     game = new Frost.World(s, event);
     view.game = game;
     if (view.build) buildMode(false);
@@ -1075,30 +1165,76 @@
       say("当前窗口不允许进入全屏，请使用桌面客户端");
     }
   }
+  function atHarbor() {
+    return !showcase && game.town && !game.result && !view.parley && !view.build &&
+      !view.stroll && !view.south && !piloting && !film && !conflict && !corrupt && !arrival;
+  }
+  function enterPier(fresh = false) {
+    if (!atHarbor()) return;
+    if (screen) close();
+    clearInput();
+    screen = "muster";
+    el.hud.inert = true;
+    arrival = FrostArrival.open(view, fresh, {
+      vault,
+      awake: audioOn,
+      change() {
+        if (s.sound) music?.strike(6);
+      },
+      sweep(id, hit, hand = 0) {
+        if (!s.sound) return;
+        music?.strike([0, 9, 4, 8, 10, 9, 0][id]);
+        if (hit === 2 && hand && id === 6) music?.strike(8);
+      },
+      fullscreen: toggleFullscreen,
+      store(data) {
+        if (!fresh || conflict || !arrival?.fresh) return null;
+        try {
+          return records.replace(localStorage, data, null, Date.now());
+        } catch (err) {
+          if (err instanceof FrostRecords.Conflict) blockWriting(true);
+          return null;
+        }
+      },
+      done(action, chosen) {
+        arrival = null;
+        if (fresh) {
+          $("#destination").textContent = "霜港城";
+          transition.hidden = false;
+        }
+        if (action === "restore" && chosen) {
+          s = chosen.data;
+          freshReceipt = !!chosen.idle;
+          corrupt = storageError = extraFull = false;
+          game = new Frost.World(s, event);
+          view.game = game;
+          changeScene();
+          chime();
+          say(chosen.idle ? "归港　·　离线远征 " + chosen.idle + " 战" : "存档已恢复");
+          return;
+        }
+        // Time at the first fitting isn't expedition time. Reopening
+        // the pier in town leaves the live company's clock untouched.
+        if (fresh) {
+          s.time = Date.now();
+          records.prepare(s, s.time);
+        }
+        if (action === "apply") view.dress();
+        close();
+        if (!fresh && action === "cancel") show("menu");
+        if (action === "apply" && s.sound) music?.strike(1);
+      }
+    });
+    if (!arrival) close();
+  }
+  let manualKey;
   function menu() {
-    title(
-      showcase ? "霜港 · 繁荣体验" : "烬誓 · 霜港",
-      `<p class="center">3D 世界已暂停 · 横版远征${s.paused ? "休整中" : "独立计时"}</p>
-      <div class="pair pc-menu">${btn("controls", "键鼠与战场")}${btn("fullscreen", document.fullscreenElement ? "退出全屏　F11" : "全屏游戏　F11", "", !document.fullscreenEnabled)}</div>
-      <div class="quality"><h3>打击反馈</h3><div class="tabs">
-      ${["静稳", "标准", "强烈"].map((name, i) => btn("feedback:" + i, name, view.feedback === i ? "active" : "")).join("")}
-      </div><small>调节命中瞬间的镜头震动与短暂停顿。静稳模式保留受击动作与破防提示。</small></div>
-      <div class="quality"><h3>画面精度</h3><div class="tabs">
-      ${["流畅", "自动", "精细"].map((q, i) => btn("quality:" + i, q, ["fast", "auto", "fine"][i] === view.quality ? "active" : "")).join("")}
-      </div><small>${view.quality === "fine" ? "优先保留盔甲、瓦片和阴影细节，适合高性能设备。" : view.quality === "fast" ? "减少渲染像素，优先保证动作流畅。" : "按设备和屏幕大小设定画面精度。"}</small></div>
-      <div class="music-settings">
-        <small>配乐　·　${FrostMusic.titles[FrostMusic.theme(game, screen)]}</small>
-        <div class="tabs">${["关闭", "轻柔", "适中", "响亮"].map((name, i) => btn("music:" + i, name, s.music === i ? "active" : "")).join("")}</div>
-      </div>
-      ${btn("close", "继续游戏", "primary cta")}<div class="grid">
-      ${btn("sound", "音效　" + (s.sound ? "开" : "关"))}${btn("manual", "操作指南")}${btn("zoom:-1", "拉远视野")}${btn("zoom:1", "拉近视野")}${btn("save", "保存进度")}${btn("reset", showcase ? "还原体验" : "重新开始")}</div>
-      ${showcase && game.town ? btn("journey", "冒险向导　·　进阶体验", "cta") : ""}
-      ${btn("aid", "战斗援助　" + (s.saga.aid ? "开" : "关") + "<small>承伤 −32% · 伤害 +20% · 星潮远航除外</small>", "cta" + (s.saga.aid ? " active" : ""))}
-      ${game.town ? btn("battles", "战斗记录　·　配装对比　F9", "cta") : ""}
-      ${btn("backups", "存档管理　·　导出与恢复", "cta")}
-      ${game.town ? btn("atlas", "航海图　·　主线与遗迹", "cta") + btn("civic", "城政厅　·　民生贸易与备战", "cta") : ""}
-      <small>${showcase ? "体验版独立存档。还原后可重新游览起始的 18 栋建筑，不会改动正式角色。" : "本机自动保存城镇与角色。退出副本后，再次进入从第一波开始。旧版 SimLife 的存档独立保留。"}</small>`,
-    );
+    const selected = el.content.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    FrostInterlude.open(game,view,{btn,title,warning:storageNotice(),showcase,refit:atHarbor(),corrupt});
+    if(selected){
+      const still = Array.from(el.content.querySelectorAll("button")).find(b=>b.dataset.act===selected&&!b.disabled);
+      (still || el.content.querySelector(".rest-resume"))?.focus({preventScroll:true});
+    }
   }
   function refreshLedger(reset = false) {
     const pos = reset ? 0 : el.content.scrollTop,
@@ -1115,6 +1251,42 @@
   }
   function display() {
     switch (screen) {
+      case "nightdesk":
+        FrostNightdesk.panel(game,nightdesk,{title,btn,hot});
+        break;
+      case "gangway":
+        FrostGangway.panel(game,{title,btn,hot,go(point){
+          if(screen!=="gangway"||game.result)return;
+          close();FrostBoarding.click(game,point);hud();
+        }});
+        break;
+      case "nightmap":
+        FrostNightmap.panel(game,{title,btn,hot,go(point){
+          if(screen!=="nightmap"||game.result)return;
+          close();FrostCurfew.click(game,point);hud();
+        }});
+        break;
+      case "depot":
+        FrostDepot.panel(game,view,depot,{title,btn,pay});
+        break;
+      case "roadmap":
+        FrostWaybill.panel(game,{title,btn,hot});
+        break;
+      case "retract":
+        FrostDepot.retract(game,{title,btn});
+        break;
+      case "gadgets":
+        FrostGadgetsUI.panel(game, view, gearworks, { title, btn, hot, detailTools, resource });
+        break;
+      case "fieldbook":
+        FrostLeaves.panel(game, fieldbook, { title, btn, hot });
+        break;
+      case "lamps":
+        FrostLeaves.lamps(game, { title, btn });
+        break;
+      case "cantor":
+        FrostLeaves.tips(game, { title, btn, hot });
+        break;
       case "depths":
         FrostCanalChart.panel(game, lantern, { title, btn });
         break;
@@ -1185,13 +1357,16 @@
         FrostBounties.panel(game, view, bounties, { title, btn, detailTools, hot });
         break;
       case "camp":
-        FrostCamp.panel(game, camp, { title, btn });
+        FrostCamp.panel(game, camp, { title, btn, feedback: view.feedback });
+        break;
+      case "lockyard":
+        FrostLockyard.panel(game, view, lockyard, { title, btn, resource });
         break;
       case "party":
         party();
         break;
       case "report":
-        FrostReports.panel(game, logTab, { title, btn, resource });
+        FrostReports.panel(game, logTab, { title, btn, resource, feedback: view.feedback });
         break;
       case "civic":
         FrostGuild.panel(game, guild, { title, btn, pay, maquette, resource });
@@ -1211,6 +1386,17 @@
       case "result":
         result();
         break;
+      case "copies":
+        copies();
+        break;
+      case "replaceCopy": {
+        const row = savedRows.find(item => item.index === FrostRecords.manual);
+        title("更新手动备份", `<div class="save-pair">${row ? saveDetails(row.data,"原手动备份") : ""}${saveDetails(s,"当前角色")}</div>
+          <p>原手动备份将被替换。最近的自动备份和本机主存档保留。</p>
+          <div class="pair">${btn("copies","取消")}${btn("copyNow","确认更新","primary")}</div>
+          <p id="fileHint" role="status"></p>`);
+        break;
+      }
       case "backups":
         backups();
         break;
@@ -1230,6 +1416,9 @@
         menu();
         break;
       case "leave":
+        if(game.boarding){ FrostGangway.leave(game,{btn,title}); break; }
+        if(game.vigil){ FrostNightdesk.leave(game,{btn,title}); break; }
+        if(game.caravan){ FrostDepot.leave(game,{btn,title}); break; }
         if (game.delve) {
           FrostCanalChart.leave(game, { title, btn });
           break;
@@ -1259,32 +1448,22 @@
         }
         title(
           "重新开始",
-          `<p>将清空本机的霜港进度、城镇和装备。旧版存档不受影响。</p>${btn("erase", "确认清空霜港存档", "cta")}`,
+          `<p>将从一级骑士和最初的三栋建筑重新开始。原进度会保留在存档管理中，直到下次恢复或重新开始。</p>${btn("erase", "确认重新开始", "cta")}`,
         );
         break;
       case "manual":
-        title(
-          "操作指南",
-          `<p>点击地面或用 ${[10, 11, 12, 13].map(hot).join(" / ")} 移动。右键${[D.skill(s, 0, skills[0]).name, "霜旋", "指定天陨落点", "雷链", "架挡", "蓄力"][pc.right]}。F2 切换近身视角，中键拖动环视，Tab 切换目标，F3 定格拍照，F4 打开外闸布防或在守城中鸣钟。点击敌人自动追击，按住 ${hot(0)} 连续普攻。${hot(1)} 霜旋、${hot(2)} 天陨、${hot(3)} 雷链、${hot(4)} 疾步、${hot(5)} 喝药。走近光柱拾取物品，胜利后自动收取余下掉落。</p>
-        <p>点击地图或按 M 选择秘境，T 回城。I 背包、K 战技、Y 敌人图鉴、G 战印、B 建城、F6 南堤街区、F7 四海航会、F8 灯下沉城、F9 战斗记录、C 街区规划、O 城政厅、U 锻造、P 横版远征、H 潮汐灯塔、Esc 暂停。滚轮缩放。城建时按 V 进入观景，用左右方向键切换视角。点击或滚轮放大，拖动取景，按 0 复位，L 切换光照。「保存风景」可下载无界面的城市图片。</p>
-        <p>在秘境中按住 ${hot(7)} 蓄力，松开或蓄满发动武技。按 ${hot(6)} 正面架挡，持盾武器可继续按住抵挡，松开恢复臂力。前 0.18 秒受击可反制并反弹飞弹。持盾贴近举盾敌人时，架挡后点按 ${hot(0)} 可改用盾击，消耗本次架挡并削减对方盾耐久。蓄力时可用疾步取消。按 K 为战技升级、选择分支或在演武场练习。</p>
-        <p>在行装的配装页记录装备。出战后按 ${[15, 16, 17].map(hot).join(" / ")} 或点击兵装位，即可切换随身主手和盾牌。仓库物品需回城取出。飞箭和持续武技会先结算，疾步或架挡可中断换手。</p>
-        <p>在城里按 F8 前往灯下沉城。按 M 查看地图，走近设施按 <span data-keycap="9">Z</span>。打开两座引水闸，击败北侧守关者。按 T 可在脱离战斗后撤离。升降井带回全部灯髓，街巷撤离带回一半，战败或关闭游戏会失去本层未入库的灯髓。回城后在拓印工坊改造装备。</p>
-        <p>开市并将议事厅升到二级后，按 F7 签航单。沿岸航行最稳，护航需要小队沿指定路线战斗。深海遇险时可亲自登船，先抢甲板上的三只货箱，再打断双腕击碎心钟。战斗胜利拿装备，船队入港结算贸易收入。</p>
-        <p>按 P 训练小队至 Lv.2，进入「悬赏与战兽」签约。每五战狩猎一只头目。集齐兽印和远征材料，在驯兽场结契。副本中战兽可自动协攻，按 ${hot(14)} 能手动出击。整套配装会记住战兽。</p>
-        <p>血条下的金线显示韧性伤害。连续命中，特别是第三次重击，可以破防。破防后敌人多承受 23% 伤害。按 Y 可查看攻击与受击演示。</p>
-        <p>累计击败同一首领 1、3、6 次可解锁或增强战印，回城后选择一枚佩戴。街区规划可以预览商路，免费移动或互换建筑。背包中可锁定战利品，避免被自动分解。</p>
-        <p>前往月沉海峡获得潮晶。建造灯塔并通关永夜王庭后，可挑战覆潮海龙。龙鳞能强化灯塔和铭刻潮刃。</p>
-        <p>按 N 查看航海图。通关秘境后可探索对应遗迹，按 M 选房间行进，点亮两盏灯后到北部封印厅取回信物。三件信物能修好领航船的船钟。</p>
-        <p>议事厅升至二级可在东岸造船，战斗中按 ${hot(8)} 呼叫支援。横版远征的路线决定支援类型，胜利为座舰充能。用疾步闪过攻击可在 1.8 秒内提高 35% 伤害。</p>
-        <p>在横版远征中点「编队与战旗」，可用各地材料培养队员。每五战挑战首领。小队 2 级开放射手，4 级开放后援。骑士可以携带一面永久战旗。</p>
-        <p>在城政厅开市，小队每胜五场推进一天。建市集和水塔，送餐给民居。码头交货可领港印，提取金库收入后可在市集采购。军需效果持续整次冒险。</p>
-        <p>小队持续带回资源。用魂核升级议事厅以扩大城界，多建民居为生产建筑提供人手。点击左侧任务领取奖励。</p>${btn("menu", "返回设置", "cta")}`,
-        );
+        manualKey = FrostHandbook.open(game,{title,btn,pc,hot});
         break;
     }
   }
+  function cancelGadget() {
+    FrostFX.gadgets.dismiss(view);
+    return FrostGadgets.cancel(game);
+  }
   function clearInput(keepSpell = false) {
+    talk?.cancel();
+    FrostRhythm.clear(game);
+    cancelGadget();
     if (!keepSpell) channel.clear(game);
     if (view?.frozen) FrostStill.release(view);
     if (view?.south) FrostSouth.release(view.south);
@@ -1302,7 +1481,11 @@
     el.tip.hidden = true;
   }
   function close() {
+    manualKey = null;
+    if (screen === "design") FrostDrawing.leave(design);
+    if(view?.parley)return talk.stop();
     clearInput();
+    FrostLikenessUI.leave(wardrobe);
     pending = null;
     view.clearStudio();
     el.win.classList.remove("expanded", "inspecting");
@@ -1317,7 +1500,7 @@
     save();
     hud();
   }
-  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺", "北港灯塔"];
+  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺", "北港灯塔", "潮轮引桥"];
   const skies = ["暮色", "晴昼", "月夜"];
   let pan = null;
   function cameraInfo() {
@@ -1436,7 +1619,14 @@
     close();
   }
   function show(name, origin = -1) {
+    if(view?.parley)return;
     if (game.result && name !== "result") return;
+    if (name === "fieldbook") {
+      if (view.build || view.stroll) return;
+      FrostFieldbook.open(game, fieldbook, origin);
+    }
+    if (name === "lamps" && (!game.town || !s.canto.wins[0])) return;
+    if (name === "cantor" && !game.finale && !(game.town && s.saga.ending)) return;
     if (name === "codex" && game.delve) {
       name = "lantern";
       origin = 1;
@@ -1446,7 +1636,21 @@
       if (view.build) buildMode(false);
       FrostLantern.open(game, lantern, origin >= 0 ? origin : game.delve ? 1 : 0);
     }
-    if (name === "map") name = game.town ? "gates" : game.delve ? "depths" : game.trail ? "rooms" : "leave";
+    if (name === "map") name = game.town ? "gates" : game.boarding ? "gangway" : game.vigil ? "nightmap" : game.caravan ? "roadmap" : game.delve ? "depths" : game.trail ? "rooms" : "leave";
+    if(name==="nightdesk"){
+      if(!game.town)return;
+      if(view.stroll)street.stop(view);
+      if(view.build)buildMode(false);
+      FrostNightdesk.open(game,nightdesk,origin);
+    }
+    if(name==="gangway"&&(!game.boarding||game.result))return;
+    if(name==="nightmap"&&!game.vigil)return;
+    if(name==="depot"){
+      if(!game.town||view.build||view.stroll)return;
+      FrostDepot.open(game,depot,origin);
+    }
+    if(name==="roadmap"&&!game.caravan)return;
+    if(name==="retract"&&(!game.town||!game.s.road.journey))return;
     if (name === "depths" || name === "provision") {
       if (!game.delve) return;
       FrostCanalChart.open(game, lantern, origin);
@@ -1530,6 +1734,11 @@
       parcelFrom = origin;
       parcelTo = -1;
     }
+    if (name === "lockyard") {
+      if (!game.town) return say("请先返回霜港");
+      if (view.vantage) buildMode(false);
+      FrostLockyard.open(game, lockyard);
+    }
     if (name === "tide") {
       if (view.build) buildMode(false);
       tidePage = !s.tide.tower ? 0 : !guide && s.tide.kills && !s.tide.crest ? 2 : 1;
@@ -1555,6 +1764,10 @@
       codex.elite = foe?.elite || 1;
     }
     if (name === "reliquary") FrostReliquary.open(s, relicUI, screen);
+    if (name === "gadgets") {
+      if (!game.town || view.build || view.stroll) return;
+      FrostGadgetsUI.open(game, gearworks, screen, origin);
+    }
     if (name === "quarry") FrostBounties.open(s, bounties);
     if (name === "sigils") sigilPage = s.sigil >= 0 ? s.sigil : 0;
     if (name === "battles") {
@@ -1579,8 +1792,19 @@
       selected = 0;
       tab = origin === 3 ? 3 : s.bag.length ? 1 : 0;
       Object.assign(wardrobe, FrostArmory.state());
+      if (origin === "mark") {
+        tab = 1;
+        wardrobe.hunt = FrostHallmarkUI.draft(game);
+      } else if (origin?.huntGear) {
+        tab = 1;
+        wardrobe.stored = s.kits.chest.includes(origin.huntGear);
+        selected = L.source(s, wardrobe).indexOf(origin.huntGear);
+      }
     }
     clearInput();
+    if (!game.town && !screen) { clearTimeout(toastTimer); $("#notice").textContent=""; }
+    if (screen === "design" && name !== "design") FrostDrawing.leave(design);
+    if (name !== "manual") manualKey = null;
     screen = name;
     el.veil.hidden = false;
     music?.sync(game, screen);
@@ -1589,7 +1813,11 @@
     $("#strollHud").inert = true;
     display();
     el.content.scrollTop = 0;
-    el.win.querySelector("button:not([hidden]):not([disabled])")?.focus({ preventScroll: true });
+    const target = (screen === "result" && el.content.querySelector(".outcome > .combat-spread")) ||
+      el.content.querySelector(".rest-resume,#folio") ||
+      el.content.querySelector('#gangSheet,#eveMap') ||
+      el.win.querySelector("button:not([hidden]):not([disabled])");
+    target?.focus({ preventScroll: true });
   }
   function changeScene() {
     if (view.stroll) street.stop(view);
@@ -1671,6 +1899,21 @@
       street.stop(view);
       return southPlan(p.quay);
     }
+    if (p.merchant != null) {
+      clearInput();
+      buildMode(false);
+      return show("trade", p.merchant);
+    }
+    if (p.posthouse) {
+      clearInput();
+      buildMode(false);
+      return show("depot");
+    }
+    if (p.picket != null) {
+      clearInput();
+      FrostCamp.focus(camp, "member," + p.picket);
+      return show("camp");
+    }
     if (p.gate) return show("gates");
     if (p.ship) return show("atlas");
     if (p.beacon) return show("tide");
@@ -1690,9 +1933,150 @@
     guild.overlay = 0;
     show("civic", p.delivery?.to ?? p.site);
   }
+  // Reusing the renderer keeps the 3D film, the equipment studio and the
+  // world within the same WebGL context budget. Keep the city modal alive
+  // while replaying so returning never re-enters a duel or settles a win.
+  let film=null;
+  let piloting=null;
+  function pilot(initial) {
+    if (conflict || !game.town || game.result || view.parley || film || piloting || view.south) return;
+    if (view.stroll) street.stop(view);
+    if (view.build) buildMode(false);
+    close();
+    el.hud.inert = true;
+    transition.hidden = true;
+    $("#game").classList.add("piloting");
+    piloting = FrostPilotage.create(game, view, $("#pilotDesk"), {
+      save, hot, initial, logical:code=>PC.action(pc,code),
+      audio:()=>s.sound && audio ? FrostSailingAudio.group(audio,music.effects) : null,
+      done(where,spent) {
+        piloting=null;
+        $("#game").classList.remove("piloting");
+        el.hud.inert=false;
+        clearInput();
+        if (spent) view.city();
+        last=performance.now();
+        if(where==="board" && game.beginBoarding()){
+          changeScene();
+          save();
+          return;
+        }
+        view.draw(0);
+        hud();
+        if(where==="ship"||where==="party") show(where);
+      }
+    });
+  }
+  function projection(){
+    if(film)return;
+    const box=$("#whaleFilm");
+    clearInput();
+    const prior=document.activeElement;
+    box.style.setProperty("--black","1");
+    const playSound=cue=>s.sound && audio ? FrostCantoAudio.play(audio,music.effects,cue,{},game.h,view.camera) : null;
+    const movie=FrostHomewater.start(view,box,playSound);
+    film={movie,prior,from:screen};
+    box.hidden=false;
+    $("#game").classList.add("in-film");
+    box.focus({preventScroll:true});
+    last=performance.now();
+  }
+  function filmCommand(action){
+    if(!film)return;
+    if(action!=="skip"){
+      film.movie.command(action);
+      return;
+    }
+    const {movie,prior,from}=film;
+    film=null;
+    movie.stop();
+    $("#whaleFilm").hidden=true;
+    $("#game").classList.remove("in-film");
+    clearInput();
+    // Replace the last movie frame before the settlement is shown.
+    view.draw(0);
+    if(!from)show("result");
+    else if(prior?.isConnected)prior.focus({preventScroll:true});
+    last=performance.now();
+  }
+
+  function leafAction(cmd, param, n) {
+    if(cmd === "leafFilm" && (screen === "lamps" || (screen === "result" && game.finale && game.result === "victory"))) return projection();
+    if (cmd === "leafReturn" && screen === "result" && game.finale) {
+      const won = game.result === "victory";
+      game.home();
+      changeScene();
+      return show(won ? "lamps" : "cantor");
+    }
+    if (cmd === "leafOpen" && game.town) return show("fieldbook", 4);
+    if (!["fieldbook", "lamps", "cantor", "codex"].includes(screen)) return;
+    if (cmd === "leafBack") return show("fieldbook", 4);
+    if (cmd === "leafWhale") {
+      codex.zone = FrostCanto.zone;
+      codex.role = 2;
+      return show("codex");
+    }
+    if (cmd === "leafTips") return show("cantor");
+    if (cmd === "leafLamp" && screen === "lamps" && FrostCanto.illuminate(game, n)) {
+      view.city();
+      save();
+      chime();
+      return refreshLedger();
+    }
+    if (cmd === "leafHarbor" && screen === "lamps") return close();
+    if (cmd === "leafGo" && !game.town && param === "primary") return close();
+    if (screen !== "fieldbook") return;
+    if (cmd === "leafPage" && game.town && FrostFieldbook.tabs[n]) {
+      fieldbook.page = n;
+      refreshLedger(true);
+      el.content.querySelector('[data-act="leafPage:' + n + '"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (cmd === "leafMark" && FrostFieldbook.bookmark(game, fieldbook.page)) {
+      save();
+      return refreshLedger();
+    }
+    if (cmd === "leafRank" && FrostCanto.available(s, n)) {
+      fieldbook.rank = n;
+      return refreshLedger();
+    }
+    if (cmd !== "leafGo" || !["primary", "side", "extra"].includes(param)) return;
+    const step = FrostFieldbook.sheet(game, fieldbook)[param];
+    if (!step) return;
+    const {action, origin} = step;
+    if (action === "sail") {
+      if (game.enter(FrostCanto.zone, origin)) changeScene();
+      return;
+    }
+    if (action === "resume") return close();
+    if (action === "claim") {
+      show("quest");
+      return refreshLedger(true);
+    }
+    if (action === "page") return show("fieldbook", origin);
+    if (action === "workbench"){
+      show("depot",origin);
+      return act("postTab:1");
+    }
+    if (action === "hunt") return act("markHunt");
+    if (action === "tips") return show("cantor");
+    show(action, origin);
+  }
   function act(action) {
     const [cmd, param] = action.split(":"),
       n = Number(param);
+    if (cmd === "muster" && screen === "menu") return enterPier();
+    if(cmd==="pilot")return pilot();
+    if (cmd==="deckLeave" && game.boarding && screen==="gangway") return show("leave");
+    if (cmd==="deckLog" && game.boarding && game.result) {
+      game.home();changeScene();return pilot(6);
+    }
+    if (cmd==="deckRetry" && game.boarding && game.result==="defeat") {
+      game.home();
+      game.beginBoarding();
+      changeScene();
+      return;
+    }
     if (cmd === "still" && !screen && !game.town && !view.build) {
       if (!view.frozen) {
         clearInput(true);
@@ -1709,9 +2093,54 @@
       return;
     }
     if (view.frozen) return;
+    if (screen === "design" && FrostDrawing.handles(cmd))
+      return FrostDrawing.act(game, view, design, cmd, n, { save, say, close, cityChange });
+    if (cmd === "hail" && !screen) return talk.activate(n);
+    if (cmd === "visitNeighbor" && (screen==="civic"||screen==="nightdesk") && FrostParley.allowed(game,n)) {
+      close();
+      if(view.build&&!view.stroll)buildMode(false);
+      return talk.hail(n);
+    }
+    if (cmd === "gadgets") return show("gadgets", n);
+    if (cmd === "gearworksUse") {
+      FrostRhythm.clear(game);
+      if (!screen && !view.build && !film && FrostGadgets.command(game)) hud();
+      return;
+    }
+    if (screen === "gadgets" && cmd.startsWith("gearworks")) {
+      if (el.win.classList.contains("inspecting")) return;
+      return FrostGadgetsUI.act(game, view, gearworks, cmd, n, {
+        save, say, chime, display, show,
+        back() {
+          if (gearworks.from === "depot") return show("depot", gearworks.id);
+          if (!["book", "bag"].includes(gearworks.from)) return close();
+          screen = gearworks.from;
+          display();
+          el.content.scrollTop = 0;
+          el.content.querySelector('[data-act="gadgets"],[data-go="gadgets"]')?.focus({ preventScroll: true });
+        },
+      });
+    }
+    if (cmd.startsWith("leaf")) return leafAction(cmd, param, n);
+    if(/^eve[A-Z]/.test(cmd)) return FrostNightdesk.act(game,nightdesk,cmd,n,screen,{
+      show,close,changeScene,hud,say,save,chime,refresh:refreshLedger,folk(i){
+        if(s.civic.open){guild.neighbor=i;guild.tab=4;}
+        show("civic");
+      }
+    });
+    if(/^post[A-Z]/.test(cmd)) return FrostDepot.act(game,view,depot,cmd,n,screen,{
+      show,close,changeScene,hud,say,save,chime,refresh:refreshLedger
+    });
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (screen === "lockyard" && cmd === "lockView" && s.tideworks.stage) {
+      buildMode(true);
+      viewpoint(6);
+      return;
+    }
+    if (screen === "lockyard" && cmd.startsWith("lock"))
+      return FrostLockyard.act(game, view, lockyard, cmd, param, { save, say, chime, show, wallet });
     if (screen === "battles" && cmd.startsWith("battle")) {
       if (cmd === "battleBack") {
         if (!historyUI.fromBag) return close();
@@ -1732,6 +2161,74 @@
       else return;
       refreshLedger(false);
       if (cmd === "battleCompare") $("#battleCompare")?.focus({ preventScroll: true });
+      return;
+    }
+    if (cmd === "prizeCycle") {
+      const host = el.content.querySelector(".best-drop");
+      if (screen === "result" && host) FrostLoot.cycle(game, n, { host, row, gear });
+      return;
+    }
+    if (cmd === "nextRank") {
+      if (screen === "result" && FrostLoot.advance(game)) changeScene();
+      return;
+    }
+    if (cmd === "markInspect" || cmd === "inspectPrize") {
+      if (screen !== "result") return;
+      const prize = FrostLoot.spoils(game).inspect;
+      if (!prize || (cmd === "markInspect" && (game.hunt?.gear !== prize || !prize.imprint?.hallmark))) return;
+      game.home();
+      changeScene();
+      show("bag", {huntGear:prize});
+      el.content.querySelector('.loot-grid .chosen')?.scrollIntoView({block:"nearest"});
+      return;
+    }
+    if (cmd.startsWith("tailor") || (screen === "bag" && wardrobe.fitting && cmd === "outfit")) {
+      if (screen !== "bag" || tab !== 4 || el.win.classList.contains("inspecting")) return;
+      FrostFittingsUI.act(game, view, wardrobe, cmd, n, {
+        display, save, say, chime, content: el.content,
+        hunt(draft) {
+          tab = 1;
+          category = -1;
+          selected = bagScroll = 0;
+          wardrobe.hunt = draft;
+        },
+      });
+      return;
+    }
+    if (cmd === "markHunt") {
+      if (!game.town) return say("回到霜港后可签追猎令");
+      if (screen !== "bag" || tab !== 1) return show("bag", "mark");
+      const piece = L.source(s,wardrobe)[selected];
+      wardrobe.hunt = FrostHallmarkUI.draft(game, piece?.slot ?? wardrobe.slot);
+      refreshLedger(true);
+      return;
+    }
+    if (screen === "bag" && tab === 1 && wardrobe.hunt && (cmd.startsWith("mark") || cmd === "outfit")) {
+      const result = FrostHallmarkUI.act(game,wardrobe,cmd,n,{say,chime,changeScene});
+      if (!result) return;
+      if (result === "save") {
+        save();
+        wallet();
+      }
+      if ((result === "save" || result === "refresh") && FrostHallmarkUI.redraw(game, wardrobe.hunt, btn)) return;
+      refreshLedger(result === "reset");
+      return;
+    }
+    if (screen === "scrap" && ["scopeScrap","rareScrap","keepScrap"].includes(cmd)) {
+      if (FrostLoot.adjust(game,discard,cmd,n)) refreshLedger(cmd !== "keepScrap");
+      return;
+    }
+    if (cmd.startsWith("portrait")) {
+      if (screen !== "bag" || tab !== 0 || el.win.classList.contains("inspecting")) return;
+      FrostLikenessUI.act(game, view, wardrobe, cmd, n, {
+        display, save, say, chime, content: el.content
+      });
+      return;
+    }
+    if (screen === "bag" && (cmd.startsWith("dress") || (wardrobe.livery && cmd === "outfit"))) {
+      FrostLiveryUI.act(game, view, wardrobe, tab, cmd, n, {
+        display, save, say, chime, content: el.content
+      });
       return;
     }
     if (screen === "bag" && tab === 0 && cmd.startsWith("loom")) {
@@ -1809,9 +2306,33 @@
       refreshLedger(cmd === "huntRoad" || cmd === "huntMode");
       return;
     }
+    if (screen === "party" && cmd === "trailOrder") {
+      if (FrostWayside.change(s, n, $("#partyStage"))) save();
+      return;
+    }
+    if (screen === "camp" && cmd === "campPicket") {
+      if (!game.town || view.south || !FrostCompany.line(s).includes(camp.id)) return;
+      const walking = !!view.stroll;
+      if (walking) close();
+      else {
+        buildMode(true);
+        street.start(view);
+      }
+      if (!street.inspectPicket(view, camp.id)) {
+        if (!walking) buildMode(false);
+        return say("武器架前空间不足，可在营造师中调整哨兵营朝向。");
+      }
+      last = performance.now();
+      return;
+    }
+    if (screen === "report" && cmd === "camp" && param) FrostCamp.focus(camp, param);
+    if (screen === "party" && cmd === "camp") {
+      if (param === "roadbook") FrostCamp.focus(camp, param);
+      else delete camp.book;
+    }
     if (screen === "camp" && cmd.startsWith("camp") && cmd !== "camp") {
       if (FrostCamp.act(game, camp, cmd, param, { say, chime })) {
-        if ((cmd === "campRaise" || (cmd === "campTrain" && param.startsWith("banner,"))) && game.town)
+        if ((cmd === "campRaise" || cmd === "campWeave" || (cmd === "campTrain" && param.startsWith("banner,"))) && game.town)
           view.raiseStandard();
         save();
       }
@@ -1905,7 +2426,7 @@
       return;
     }
     if (screen === "civic" && cmd.startsWith("port") && cmd !== "portLot") {
-      if (FrostGuild.act(game, guild, cmd, param, { say, chime })) {
+      if (FrostGuild.act(game, guild, cmd, param, { say, chime, view })) {
         view.refreshCity();
         save();
       }
@@ -1932,8 +2453,10 @@
         return;
       case "angle":
         if (view.vantage) {
-          const count = views.length - (s.tide.tower ? 1 : 2);
-          viewpoint(1 + ((view.vantage - 1 + n + count) % count));
+          const available = [1, 2, 3, 4];
+          if (s.tide.tower) available.push(5);
+          if (s.tideworks.stage) available.push(6);
+          viewpoint(available[(available.indexOf(view.vantage) + n + available.length) % available.length]);
         }
         return;
       case "light":
@@ -2348,6 +2871,8 @@
         if (screen !== "bag" || !Number.isInteger(n) || n < 0 || n > 7) return;
         wardrobe.soul = null;
         wardrobe.loom = null;
+        wardrobe.fitting = null;
+        FrostLikenessUI.leave(wardrobe);
         if (wardrobe.board) {
           wardrobe.board.ask = false;
           wardrobe.board.drag = null;
@@ -2355,7 +2880,7 @@
         }
         if (tab === 1 && L.source(s, wardrobe)[selected])
           wardrobe.slot = L.source(s, wardrobe)[selected].slot;
-        Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "" });
+        Object.assign(wardrobe, { stored: false, query: "", order: 0, mode: "", hunt: null });
         wardrobe.style = wardrobe.operation = null;
         wardrobe.focus = false;
         if (wardrobe.recipe >= 3) wardrobe.recipe = 0;
@@ -2380,13 +2905,18 @@
         category = -1;
         filterLoot();
         break;
+      case "sortFit":
+        if (screen !== "bag" || tab !== 1 || (n !== 4 && n !== 5)) return;
+        wardrobe.order = wardrobe.order === n ? 0 : n;
+        filterLoot();
+        break;
       case "sortLoot":
-        wardrobe.order = (wardrobe.order + 1) % 4;
+        wardrobe.order = wardrobe.order >= 4 ? 0 : (wardrobe.order + 1) % 4;
         filterLoot();
         break;
       case "relocate": {
         if (screen !== "bag" || tab !== 1) return;
-        const ids = n === -1 ? L.listed(s, wardrobe, category) : [n];
+        const ids = n === -1 ? L.listed(game, wardrobe, category) : [n];
         if (!K.transfer(game, wardrobe.stored, ids)) return;
         say((wardrobe.stored ? "已取回 " : "已存入私库 ") + ids.length + " 件装备");
         filterLoot(n);
@@ -2416,13 +2946,31 @@
         say("已更换装备");
         break;
       case "scrap":
-        if (wardrobe.stored || !game.salvageQuote(n).targets.length) return;
-        discard = n;
+        if (screen !== "bag" || tab !== 1 || wardrobe.stored) return;
+        if (n === -1) {
+          discard = FrostHallmark.batch(game, L.listed(game,wardrobe,category));
+          if (!discard || !s.bag.some(FrostHallmark.loose)) return;
+        } else {
+          if (!game.salvageQuote(n).targets.length) return;
+          discard = n;
+        }
         show("scrap");
         return;
       case "confirmScrap":
-        if (!game.salvage(discard)) return;
-        say("已分解，材料已入库");
+        if (screen !== "scrap") return;
+        {
+          const settlement=FrostLoot.confirm(game, discard);
+          if (settlement === "capacity") {
+            refreshLedger(false);
+            return say("仓储余量已变化，请核对回收所得");
+          }
+          if (settlement === "stale") {
+            say("装备已变动，请重新选择");
+            return act("backLoot");
+          }
+          discard = -1;
+          say(settlement === "limited" ? "已分解，超出仓储容量的材料未入库" : "已分解，材料已入库");
+        }
         filterLoot();
         if (selected < 0) {
           category = -1;
@@ -2432,8 +2980,12 @@
         screen = "bag";
         break;
       case "backLoot":
+        discard = -1;
         screen = "bag";
         break;
+      case "sequence":
+        if (screen === "book" && n === school.skill && FrostSequence.start(game, n)) changeScene();
+        return;
       case "skillTab":
         school.skill = n;
         break;
@@ -2514,7 +3066,7 @@
         if (D.switchTarget(game, n)) changeScene();
         return;
       case "practiceReset":
-        if (game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
+        if (game.practice?.sequence ? FrostSequence.restart(game) : game.practice && D.practice(game, game.zone, game.practice.mode, true)) changeScene();
         return;
       case "learn":
         school.skill = n;
@@ -2559,13 +3111,21 @@
         if (s.tide.tower) view.city();
         say("灯火与潮刃配色 · " + Frost.styles[n]);
         break;
+      case "gateGuide":
+        if (screen === "gates") show("fieldbook", 0);
+        return;
       case "rank":
+        if (screen === "gates") {
+          rank = clamp(rank + n, 1, 1 + Math.max(...s.wins));
+          return gates(action);
+        }
         rank += n;
         break;
       case "enter":
         if (game.enter(n, rank)) changeScene();
         return;
       case "retry": {
+        if (game.boarding) return act("deckRetry");
         if (game.leg) return;
         const { zone, rank: level, trail, wreck } = game;
         if (wreck && game.result === "victory") return;
@@ -2580,11 +3140,11 @@
         game.home();
         changeScene();
         return;
-      case "route":
-        if (game.setRoute(n)) {
-          say("已切换远征路线");
-        }
+      case "route": {
+        const stopped = s.company.itinerary;
+        if (game.setRoute(n)) say(stopped ? "手动改道 · 路书已停" : "已切换远征路线");
         break;
+      }
       case "expand":
         expandParty(!el.win.classList.contains("expanded"));
         return;
@@ -2638,30 +3198,13 @@
         show("lot");
         return;
       case "plan":
-        design = { type: n, style: 0, skin: plans[n].roof, turn: 0 };
+      case "remodel": {
+        const next = FrostDrawing.open(game, site, cmd === "plan" ? n : undefined);
+        if (!next) return;
+        design = next;
         show("design");
         return;
-      case "remodel":
-        design = { ...building };
-        show("design");
-        return;
-      case "skin":
-        design.skin = n;
-        break;
-      case "ornament":
-        design.ornament = n;
-        break;
-      case "style":
-        design.style = n;
-        break;
-      case "turn":
-        design.turn = (design.turn + n + 4) % 4;
-        break;
-      case "construct":
-        if (building) Object.assign(building, design);
-        else if (!game.build(site, design)) return;
-        cityChange("建筑已落成");
-        return;
+      }
       case "upgradeSite":
         if (game.upgrade(building)) cityChange("建筑升级成功");
         return;
@@ -2731,6 +3274,19 @@
         show("elite");
         return;
       }
+      case "copyNow":
+        return pinSave();
+      case "inspectCopy":
+        if (screen !== "copies") return;
+        try {
+          pending = records.choose(localStorage,savedRows.find(item=>item.index===n),Date.now());
+        } catch {
+          pending = null;
+        }
+        if (pending) return show("restore");
+        show("copies");
+        $("#fileHint").textContent = "这份备份已更新或不可用，请重新选择。";
+        return;
       case "applySave":
         applySave();
         return;
@@ -2738,9 +3294,16 @@
         say(save() ? "进度已保存在本机" : "无法保存，请检查本机存储");
         return;
       case "erase":
-        corrupt = false;
+        if (screen !== "reset") return;
+        try {
+          const stamp=Date.now();
+          s=records.replace(localStorage,newCampaign(stamp),s,stamp,corrupt).data;
+        } catch (err) {
+          if (err instanceof FrostRecords.Conflict) return blockWriting(true);
+          return say("无法保留原进度，未重新开始。请先导出存档并检查本机空间。",4700);
+        }
+        corrupt = storageError = extraFull = false;
         freshReceipt = false;
-        s = newCampaign(Date.now());
         game = new Frost.World(s, event);
         view.game = game;
         changeScene();
@@ -2787,13 +3350,20 @@
   function hud() {
     const h = game.h,
       a = game.attributes;
+    const surname=$("#vitals strong");
+    const calling=FrostWrit.label(s);
+    if (surname.textContent!==calling || surname.classList.contains("has-name")!==!!s.callSign) {
+      surname.textContent=surname.title=calling;
+      surname.classList.toggle("has-name",!!s.callSign);
+    }
     $("#lv").textContent = s.level;
     for (const [id, n, m] of [
       ["health", h.hp, a.hp],
       ["mana", Math.floor(h.mp), 100],
     ]) {
-      $("#" + id + " i").style.width = (n / m) * 100 + "%";
-      $("#" + id + " span").textContent = n + " / " + m;
+      const current = clamp(n, 0, m);
+      $("#" + id + " i").style.width = (current / m) * 100 + "%";
+      $("#" + id + " span").textContent = current + " / " + m;
     }
     const worn = $("#wornSigil");
     worn.hidden = s.sigil < 0;
@@ -2813,6 +3383,11 @@
     $("#ward").setAttribute("aria-label", "潮汐护盾 " + h.ward);
     $("#xp i").style.width = Math.min(100, (s.xp / game.next) * 100) + "%";
     $("#objective").hidden = !game.town;
+    $("#ribbon").hidden = !game.town;
+    if (game.town) {
+      $("#ribbon span").textContent = FrostFieldbook.ribbon(s);
+      $("#ribbon").classList.toggle("inscribed", !!s.bookmark || FrostFieldbook.rescue(s));
+    }
     $("#objective strong").textContent = game.task[0];
     $("#objective span").textContent = game.task[3] ? "已完成 · 点击领取奖励" : game.task[1];
     $("#objective").classList.toggle("ready", !!game.task[3]);
@@ -2821,6 +3396,8 @@
     meter.hidden = !boss;
     $("#place").classList.toggle("duel", !!boss);
     $("#place").classList.toggle("encounter", !game.town);
+    $("#place").classList.toggle("starfall", !!game.finale);
+    meter.classList.toggle("exposed", game.finale?.window > 0);
     const announcing = !game.town && game.intro > 0.02;
     let info = game.town
       ? showcase
@@ -2830,17 +3407,18 @@
         ? waveIntro
         : "第 " + game.rank + " 阶 · " + game.wave + " / 3";
     if (boss) {
-      const ratio = clamp(boss.hp / boss.max, 0, 1),
-        rage = game.delve ? !!boss.phase : game.wreck ? game.wreck.fury : ratio < Frost.enrageAt;
+      const remaining = clamp(boss.hp, 0, boss.max),
+        ratio = remaining / boss.max,
+        rage = game.boarding ? !!FrostBoarding.read(boss)?.folded : game.vigil ? !boss.marionette && ratio<.35 : game.finale || game.caravan ? false : game.delve ? !!boss.phase : game.wreck ? game.wreck.fury : ratio < Frost.enrageAt;
       meter.classList.toggle("rage", rage);
       meter.setAttribute("aria-valuemax", boss.max);
-      meter.setAttribute("aria-valuenow", Math.max(0, boss.hp));
+      meter.setAttribute("aria-valuenow", remaining);
       meter.style.setProperty(
         "--phase",
-        (game.delve?.map ? 0.496 : game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%",
+        (game.boarding ? .529 : game.vigil ? boss.marionette?0:.35 : game.delve?.map ? 0.496 : game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%",
       );
       meter.querySelector("i").style.width = ratio * 100 + "%";
-      meter.querySelector("span").textContent = boss.hp + " / " + boss.max;
+      meter.querySelector("span").textContent = remaining + " / " + boss.max;
       if (announcing) info = zones[game.zone].name + " · 第 " + game.rank + " 阶";
       else if (game.zone === 3) {
         const intent = boss.intent;
@@ -2886,6 +3464,16 @@
           (game.danger.some((p) => p.r === 3.78) ? "余震 · 离开中心" : "日蚀钟庭 · 第 " + game.rank + " 阶");
     }
     if (game.leg && !boss && !announcing) info += " · " + V.currents[game.leg.curse].name;
+    if (game.finale) {
+      region = FrostCanto.names[game.finale.phase] + "　" + (game.finale.phase + 1) + " / 3";
+      const cue = FrostCanto.guide(game);
+      const hint = $("#place small");
+      const tone = announcing ? "" : cue.tone;
+      if (hint.dataset.cue !== tone) hint.dataset.cue = tone;
+      info = announcing ? "解开捕鲸索 · F1 破锁诀窍" : cue.text;
+      if (boss && game.finale.window > 0 && !info.startsWith("裂隙"))
+        meter.querySelector("span").textContent += "　裂隙 " + game.finale.window.toFixed(1) + " 秒";
+    }
     if (boss) {
       const broken = boss.breach > 0;
       meter.classList.toggle("breach", broken);
@@ -2921,7 +3509,7 @@
             ? "六箭走靶"
             : game.practice.range
               ? "反弹射击"
-              : D.drills[game.practice.mode][0];
+              : game.practice.sequence?.title || D.drills[game.practice.mode][0];
       info = game.practice.sluice
         ? game.practice.sluice.ram
           ? "撞城对练 · " + ["正面", "侧翼", "背水"][game.zone]
@@ -2931,20 +3519,36 @@
         : zones[game.zone].name + " · " + title;
     }
     const iron = boss?.wind?.lord ? boss.wind : null;
+    const coronet = FrostRegalia.read(boss);
+    const roadDanger = FrostRoadborn.hint(boss);
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;
     if (iron) info = iron.move.name + " · " + iron.move.hint;
+    else if (roadDanger) info = roadDanger;
+    else if (FrostRegalia.active(coronet)) info = coronet.move.name + " · " + coronet.move.prompt;
     else if (gap)
       info = (boss.turned ? "交锋 · 追斩 +82%" : "空门 · 反击 +32%") + "　" + boss.opening.toFixed(1) + "s";
     if (game.delve) ({ region, info } = FrostCanalChart.status(game, boss));
     FrostCanalChart.hud(game, $, hot);
-    FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4), view?.camera.matrixWorld.elements);
+    const roadStatus=FrostWaybill.hud(game,$,hot,boss,btn);
+    if(roadStatus)({region,info}=roadStatus);
+    const watchStatus=FrostNightmap.hud(game,$,hot,boss);
+    if(watchStatus)({region,info}=watchStatus);
+    if (game.boarding) {
+      region=game.boarding.retreat?"沉锚号 · 收帆": "沉锚伯 · 霍岑";
+      info=announcing?"折锚，断索，归港　·　M 看甲板":FrostBoarding.hint(game);
+    }
+    FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4), view?.camera.matrixWorld.elements, hot);
     L.rack(game, $("#fieldArms"), hot);
-    PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements);
+    FrostGadgetsUI.hud(game, $("#gearDevice"), hot);
+    const marked = PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements);
+    FrostCounterplay.update(game,marked,pc.focus&&boss,$("#beat"),cursorPoint,hot);
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
       (announcing && !boss) ||
         !!iron ||
+        FrostRegalia.active(coronet) ||
+        !!roadDanger ||
         !!boss?.order ||
         !!boss?.intent ||
         !!boss?.aim ||
@@ -2966,11 +3570,12 @@
             : "锁定";
     }
     $("#chart").hidden = !game.town;
+    $("#helmLink").hidden = !game.town;
     FrostCharter.post(game, $("#sailing"));
     $("#routeChart").hidden = !trail;
     $("#compass").setAttribute(
       "aria-label",
-      game.town ? "城镇地图与副本" : game.delve ? "沉城舆图与寻路" : trail ? "遗迹路线与房间" : "返回霜港",
+      game.town ? "城镇地图与副本" : game.boarding?"沉锚号甲板与战术":game.vigil?"街灯地图与协作":game.caravan?"驿路地图与护送说明":game.delve ? "沉城舆图与寻路" : trail ? "遗迹路线与房间" : "返回霜港",
     );
     const call = $("#signal");
     call.hidden = game.town || !s.saga.ship;
@@ -3012,10 +3617,13 @@
       const sk = D.skill(s, i, skills[i]);
       const name = branch ? branch[0] : sk.name;
       if (!i) {
-        const id = D.weapon(s) >= 3 ? A.portrait(s.equip[0], s.tide) : -1;
-        if (String(id) !== b.dataset.weapon) {
+        const piece = FrostLivery.project(s.equip[0],FrostLivery.active(s)?.parts[0]);
+        const id = A.portrait(piece,s.tide);
+        const key = [id,piece.imprint?.polish || 0,piece.imprint?.hallmark || 0].join("/");
+        if (key !== b.dataset.outfit) {
           b.dataset.weapon = String(id);
-          b.querySelector("i").outerHTML = id < 0 ? icon(1) : FrostArmory.icon(s.equip[0], s.tide);
+          b.dataset.outfit = key;
+          b.querySelector("i").outerHTML = FrostArmory.icon(piece,s.tide);
         }
       }
       b.querySelector("kbd").dataset.label = name;
@@ -3045,6 +3653,7 @@
     boot.querySelector("b").textContent = sole;
     boot.classList.toggle("braced", !!sole && A.traction.sample(game)[1] < 0);
     $("#skill5 b").textContent = h.pots;
+    if (game.town || game.result) FrostRhythm.clear(game);
     const badges = [s.bag.length || A.free(s), s.points, 0, 0];
     nav.forEach(([go], i) => {
       const el = $("#nav [data-go=" + go + "] em");
@@ -3055,6 +3664,8 @@
     FrostMap($("#map"), game);
   }
   function labels() {
+    Art.posthouse.label(view, $("#postSign"), hot(9));
+    talk.marker(mouse,hot(9));
     for (const [id, p, height] of [
       ["enter", Frost.portal, 4.73],
       ["smith", plots[s.buildings.find((b) => b.type === 1).site], 3.54],
@@ -3073,7 +3684,11 @@
     $("#fieldArms").onclick = (e) => {
       if (screen || view.frozen || view.build || game.town) return;
       const button = e.target.closest("button[data-arms]");
-      if (button) FrostKits.draw(game, Number(button.dataset.arms));
+      if (button) {
+        cancelGadget();
+        FrostRhythm.clear(game);
+        FrostKits.draw(game, Number(button.dataset.arms));
+      }
     };
     $("#skills").innerHTML = skills
       .map(
@@ -3087,37 +3702,56 @@
           `<button class="orb" data-go="${go}" title="${label} (${key})">${icon(i)}<span>${label}</span><em hidden></em></button>`,
       )
       .join("");
+    $("#skill0").insertAdjacentHTML("beforeend",'<em id="strokes" aria-hidden="true" hidden><u></u><u></u><u></u></em>');
     PC.labels(pc, el.hud);
     $("#skills").addEventListener("pointerover", (e) => {
       const index = Number(e.target.closest("button")?.dataset.skill),
-        skill = D.skill(s, index, skills[index]),
+        skill = D.skill(s, index, skills[index], game.attributes),
         branch = index < 4 && D.variant(s, index);
       if (skill) {
         el.tip.hidden = false;
-        el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}${index === 4 && A.traction.worn(game) ? "<br>" + FrostArmory.treadInfo(game) : ""}`;
+        const rhythm=index===0?"<br>三格表示招数。金线退完重起一套，白边表示下一招已接上。":"";
+        el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${rhythm}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}${index === 4 && A.traction.worn(game) ? "<br>" + FrostArmory.treadInfo(game) : ""}`;
       }
     });
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
   }
-  function cast(i, source = null, point = null) {
+  function cast(i, source = null, point = null, stamp = null) {
     if (screen || view.build || view.frozen) return;
-    if (i === 0 && source !== null && D.drive(game)) return true;
+    if (i !== 0) FrostRhythm.clear(game);
+    if (i === 0 && source !== null && D.drive(game)) {
+      FrostRhythm.clear(game);
+      return true;
+    }
     if (!game.town && channel.forms[i]) return channel.begin(game, i, source, point);
-    game.use(i, i === 0 && FrostBallistics.ranged(D.weapon(s)) ? shotPoint() : point);
+    if (!i) return FrostRhythm.strike(game,
+      FrostBallistics.ranged(D.weapon(s)) ? shotPoint() : point,
+      source !== null, FrostCadence.since(view, last, stamp));
+    game.use(i, point);
   }
   function escape() {
     if (game.result) return;
     if (el.win.classList.contains("expanded")) expandParty(false);
     else if (el.win.classList.contains("inspecting")) examine(false);
+    else if (screen === "bag" && tab === 1 && wardrobe.hunt)
+      act(wardrobe.hunt.ask ? "markCancel" : "markBack");
+    else if (screen === "bag" && tab === 4 && wardrobe.fitting) act("tailorBack");
+    else if (screen === "bag" && tab === 0 && wardrobe.likeness) act("portraitBack");
+    else if (screen === "bag" && tab === 0 && wardrobe.livery) act("dressBack");
     else if (screen === "bag" && tab === 0 && wardrobe.loom)
       act(wardrobe.loom.remove ? "loomCancel" : "loomBack");
     else if (screen === "lantern" && lantern.tab === 3 && lantern.gear?.pending) act("rwBack");
+    else if (screen === "gadgets") act("gearworksBack");
     else if (screen === "battles") act("battleBack");
-    else if (screen === "controls") show("menu");
+    else if (screen === "lamps" || (screen === "cantor" && game.town)) show("fieldbook", 4);
+    else if (screen === "copies") show("backups");
+    else if (screen === "replaceCopy") show("copies");
+    else if (screen === "controls" || screen === "manual") show("menu");
     else if (screen === "scrap") act("backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
     else if (screen === "reliquary") act(relicUI.inspect ? "digInspect" : "digBack");
+    else if (screen === "camp" && view.stroll) close();
     else if (screen === "report" || screen === "camp" || screen === "quarry") show("party");
     else if (screen) close();
     else if (view.stroll) walkAction("leave");
@@ -3151,9 +3785,12 @@
       if (screen === "menu" || screen === "controls") display();
     });
     document.addEventListener("pointerdown", (e) => {
+      if (film) return;
       audioOn();
+      if (piloting) return;
       const button = e.target.closest("button");
       if (button?.dataset.steel && !screen && !view.build && e.button === 0) {
+        FrostRhythm.clear(game);
         if (button.dataset.steel === "guard") {
           if (D.guard(game, null, "bar" + e.pointerId)) button.setPointerCapture(e.pointerId);
         } else if (D.wind(game)) {
@@ -3164,10 +3801,19 @@
       }
       if (button?.dataset.skill != null && e.button === 0) {
         held = Number(button.dataset.skill);
-        cast(held, "bar" + e.pointerId);
+        cast(held, "bar" + e.pointerId, null, e.timeStamp);
       }
     });
     document.addEventListener("click", (e) => {
+      if (piloting) {
+        if(!conflict) piloting.click(e);
+        return;
+      }
+      if (film) {
+        const action=e.target.closest("button")?.dataset.film;
+        if(action) filmCommand(action);
+        return;
+      }
       if (game.result && !screen && !view.frozen) return;
       const button = e.target.closest("button");
       if (!button) {
@@ -3177,13 +3823,14 @@
       if (button.disabled) return;
       if (button.dataset.steel) {
         if (e.detail === 0 && !view.build && !screen) {
+          FrostRhythm.clear(game);
           if (button.dataset.steel === "guard") D.guard(game);
           else if (D.wind(game)) D.release(game);
         }
         return;
       }
       if (button.dataset.skill != null) {
-        if (e.detail === 0) cast(Number(button.dataset.skill), "bar");
+        if (e.detail === 0) cast(Number(button.dataset.skill), "bar", null, e.timeStamp);
         return;
       }
       note(410, 330, 0.067, "triangle", 0.055);
@@ -3192,6 +3839,7 @@
     });
     function tap(x, y) {
       if (screen || view.vantage || game.result) return;
+      FrostRhythm.clear(game);
       if (game.practice?.shooting) {
         if (game.practice.shooting.trials.length < FrostRange.limit)
           game.use(0, FrostFX.bank.leadPoint(view, { x, y }));
@@ -3200,11 +3848,14 @@
       }
       const p = view.point(x, y);
       if (game.town) {
+        talk.cancel();
+        if (!view.build && talk.hail(FrostFaces.hit(view,x,y)))return;
         if (!view.build && Frost.distance(p, Frost.portal) < 2.15) {
           show("gates");
           return;
         }
         const id = view.siteAt(x, y);
+        if (id === Art.posthouse.site) return show("depot");
         if (id >= 0) {
           if (view.build) act("lot:" + id);
           else if (s.buildings.find((b) => b.site === id)?.type === 1) show("forge");
@@ -3214,6 +3865,14 @@
         if (view.build) return;
       }
       if (!game.town) {
+        if(game.caravan){
+          const point=FrostWaybill.hit(view,x,y);
+          if(point){FrostCaravan.serve(game,point);return;}
+        }
+        if(game.vigil){
+          const goal=FrostNightmap.hit(view,x,y);
+          if(goal){FrostCurfew.click(game,goal);return;}
+        }
         const focus = view.combatAt(x, y);
         if (focus) {
           if (game.delve && focus.station != null) {
@@ -3237,7 +3896,7 @@
       } else if (game.zone === 3) {
         p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
         p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
-      } else if (!game.town && !game.trail && !game.delve && r > 10.4) {
+      } else if (!game.town && !game.boarding && !game.caravan && !game.vigil && !game.trail && !game.delve && r > 10.4) {
         p.x *= 10.4 / r;
         p.z *= 10.4 / r;
       }
@@ -3253,10 +3912,16 @@
       if (view.frozen) return FrostStill.press(view, e);
       if (view.south) return FrostSouth.down(view, e);
       if (view.stroll) return street.press(view, e);
+      if (e.button === 2 && cancelGadget()) {
+        e.preventDefault();
+        hud();
+        return;
+      }
       if (view.chase && FrostPursuit.press(view, e)) return;
       if (e.button === 2) {
         if (view.build) return;
         mouse = { x: e.clientX, y: e.clientY };
+        if (pc.right !== 0) FrostRhythm.clear(game);
         if (pc.right === 4) {
           if (D.guard(game, cursorPoint(), "right" + e.pointerId)) el.world.setPointerCapture(e.pointerId);
         } else if (pc.right === 5) {
@@ -3266,7 +3931,7 @@
           }
         } else if (pc.right === 0) {
           held = 0;
-          cast(0, "right" + e.pointerId);
+          cast(0, "right" + e.pointerId, null, e.timeStamp);
         } else if (
           cast(pc.right, "right" + e.pointerId, pc.right === 2 ? view.point(e.clientX, e.clientY) : null)
         )
@@ -3316,7 +3981,10 @@
       if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
       if (view.south) return FrostSouth.up(view, e);
       if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
-      if (e.type === "pointercancel") channel.clear(game);
+      if (e.type === "pointercancel") {
+        FrostRhythm.clear(game);
+        channel.clear(game);
+      }
       else channel.lift(game, (e.button === 2 ? "right" : "bar") + e.pointerId);
       if (charging === e.pointerId) {
         if (e.type === "pointerup" && !screen && !view.build) D.release(game);
@@ -3372,8 +4040,37 @@
     const movement = syncMovement;
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
+      if (conflict || arrival) return;
+      if (piloting && e.code !== "F11") {
+        audioOn();
+        return piloting.key(e,true);
+      }
+      if(film && e.code !== "F11" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if(e.code==="Tab" || (e.code==="Enter" && e.target.closest?.("button[data-film]")))return;
+        e.preventDefault();
+        if(!e.repeat) {
+          const command=({Escape:"skip",Space:"skip",Enter:"skip",KeyP:"hold",F3:"still",ArrowLeft:"back",ArrowRight:"next"})[e.code];
+          if(command)filmCommand(command);
+        }
+        return;
+      }
+      if (view.parley&&e.code!=="F11") {
+        if(!e.altKey&&!e.ctrlKey&&!e.metaKey)talk.keyboard(e);
+        return;
+      }
       if (view.south && e.code !== "F11") return FrostSouth.key(view, e);
+      if (screen === "manual" && manualKey?.(e)) return;
+      if (screen === "menu" && FrostInterlude.key(e,act)) return;
+      if (screen === "menu" && e.code === "Slash" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if (!e.repeat) {
+          show("manual");
+          $("#manualQuery")?.focus();
+        }
+        return;
+      }
       if (screen === "bastion" && FrostProofBench.key(e, wall.rack)) return;
+      if (screen === "camp" && camp.tab === 4 && FrostStorybook.key(e)) return;
       if (e.code === "F6" && !e.altKey && !e.ctrlKey && !screen && game.town && !view.stroll) {
         e.preventDefault();
         if (!e.repeat) southPlan();
@@ -3396,6 +4093,18 @@
         }
         return;
       }
+      if (
+        screen === "bag" && tab === 0 && wardrobe.likeness &&
+        !el.win.classList.contains("inspecting") &&
+        FrostLikenessUI.key(e, act)
+      ) return;
+      if (
+        screen === "bag" &&
+        tab === 0 &&
+        wardrobe.livery &&
+        !el.win.classList.contains("inspecting") &&
+        FrostLiveryUI.key(e, act)
+      ) return;
       if (
         screen === "bag" &&
         tab === 0 &&
@@ -3425,6 +4134,53 @@
         const command = FrostStill.commands[e.code];
         if (command) act("still:" + command);
         return;
+      }
+      if (screen==="gates" && !e.altKey && !e.ctrlKey && !e.metaKey && PC.action(pc,e.code)==="KeyX"){
+        e.preventDefault();
+        if(!e.repeat) act("pilot");
+        return;
+      }
+      if (screen === "gates" && FrostCrossroads.key(e, el.content, act)) return;
+      if(e.code==="F10"&&game.town&&!view.build&&!view.stroll&&!e.ctrlKey&&!e.altKey){
+        e.preventDefault();
+        if(screen==="depot")close();
+        else if(!screen)show("depot");
+        return;
+      }
+      if(game.boarding&&e.code==="F1"){
+        e.preventDefault();
+        if(screen==="gangway")close();
+        else if(!screen)show("gangway");
+        return;
+      }
+      if(game.vigil&&e.code==="F1"){
+        e.preventDefault();
+        if(screen==="nightmap")close();
+        else if(!screen)show("nightmap");
+        return;
+      }
+      if(game.caravan&&e.code==="F1"){
+        e.preventDefault();
+        if(screen==="roadmap")close();
+        else if(!screen)show("roadmap");
+        return;
+      }
+      if (e.code === "F1") {
+        e.preventDefault();
+        if (screen === "fieldbook") close();
+        else if (!screen && !view.build && !view.stroll && !game.result) show("fieldbook");
+        return;
+      }
+      if (screen === "fieldbook" && game.town) {
+        if (/^Digit[1-6]$/.test(e.code)) {
+          e.preventDefault();
+          return act("leafPage:" + (Number(e.code.slice(-1)) - 1));
+        }
+        if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+          e.preventDefault();
+          const pages = FrostFieldbook.tabs.length;
+          return act("leafPage:" + ((fieldbook.page + (e.code === "ArrowLeft" ? pages - 1 : 1)) % pages));
+        }
       }
       if (e.code === "F9" && game.town && !view.stroll && !view.build) {
         e.preventDefault();
@@ -3484,6 +4240,12 @@
         return;
       }
       const k = view.build || screen ? e.code : PC.action(pc, e.code);
+      if (
+        screen === "bag" && tab === 4 && wardrobe.fitting &&
+        !el.win.classList.contains("inspecting") &&
+        FrostFittingsUI.key(e, wardrobe.fitting, act)
+      ) return;
+      if (screen === "gadgets" && !el.win.classList.contains("inspecting") && FrostGadgetsUI.key(e, gearworks, act)) return;
       if (!screen && !view.build && (PC.allowed(PC.canonical(e.code)) || walk.includes(k)))
         e.preventDefault();
       if (screen === "bag" && tab === 7 && wardrobe.soul) {
@@ -3525,7 +4287,14 @@
         escape();
         return;
       }
-      if (game.result) return;
+      if (game.result) {
+        if (screen === "result" && (k === "ArrowLeft" || k === "ArrowRight") &&
+            el.content.querySelector(".best-drop .drop-turn")) {
+          e.preventDefault();
+          act("prizeCycle:" + (k === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 5 : 1));
+        }
+        return;
+      }
       const go = {
         KeyY: "codex",
         KeyG: "sigils",
@@ -3533,7 +4302,7 @@
         KeyK: "book",
         KeyP: "party",
         KeyH: "tide",
-        KeyM: game.delve ? "depths" : game.trail ? "rooms" : "map",
+        KeyM: game.boarding?"gangway":game.vigil?"nightmap":game.caravan?"roadmap":game.delve ? "depths" : game.trail ? "rooms" : "map",
         KeyN: "atlas",
         KeyC: "district",
         KeyO: "civic",
@@ -3546,6 +4315,7 @@
         return;
       }
       if (view.stroll) {
+        if(k==="KeyZ"&&talk.press()){e.preventDefault();return;}
         const dispatch = {
           KeyE: "near",
           KeyR: "landmark",
@@ -3603,7 +4373,15 @@
         e.preventDefault();
         return;
       }
+      if (!game.town && ["Digit1", "Digit2", "Digit3", "Digit4", "KeyL", "ShiftLeft"].includes(k))
+        FrostRhythm.clear(game);
+      if (!game.town && k === "Digit4") {
+        e.preventDefault();
+        if (FrostGadgets.press(game, e.code)) hud();
+        return;
+      }
       if (!game.town && /^Digit[123]$/.test(k)) {
+        cancelGadget();
         FrostKits.draw(game, Number(k.slice(5)) - 1);
         return;
       }
@@ -3612,6 +4390,22 @@
         act(k === "Tab" ? "cycle" : "chase");
         return;
       }
+      if(k==="KeyZ"&&game.vigil){
+        e.preventDefault();
+        if(!e.repeat)act("eveUse");
+        return;
+      }
+      if (k==="KeyZ" && game.caravan){
+        e.preventDefault();
+        if(!e.repeat)act("postUse");
+        return;
+      }
+      if (k === "KeyZ" && !view.build && FrostPostroad.office.near(game)) {
+        e.preventDefault();
+        if (!e.repeat) show("depot");
+        return;
+      }
+      if(k==="KeyZ"&&game.town&&!view.build&&talk.press()){e.preventDefault();return;}
       if (k === "KeyZ" && game.delve) {
         e.preventDefault();
         act("dpUse");
@@ -3635,18 +4429,21 @@
         return;
       }
       if (k === "KeyX") {
-        act("signal");
+        if(!e.repeat)act(game.town?"pilot":"signal");
         return;
       }
       const i = PC.defaults.slice(0, 6).indexOf(k);
       if (i >= 0) {
         e.preventDefault();
-        cast(i, k);
+        cast(i, k, null, e.timeStamp);
       }
       keys.add(k);
       if (walk.includes(k)) movement();
     };
     window.onkeyup = (e) => {
+      if (conflict || arrival) return;
+      if (piloting) return piloting.key(e,false);
+      if(film)return;
       D.lower(game, "key" + e.code);
       if (view.south) {
         view.south.keys.delete(e.code);
@@ -3658,26 +4455,58 @@
         return;
       }
       const k = PC.action(pc, e.code);
+      if (game.gadget?.aim?.source === e.code) {
+        if (k !== "Digit4" || screen || view.build || conflict || document.hidden || e.altKey || e.ctrlKey || e.metaKey)
+          cancelGadget();
+        else {
+          const point = mouse ? view.point(mouse.x, mouse.y) : null;
+          FrostGadgets.release(game, e.code, pc.aim ? point : null, point);
+        }
+        hud();
+      }
       if (k === "KeyL" && !screen && !view.build && charging === null) D.release(game);
       channel.lift(game, k);
       keys.delete(k);
       if (walk.includes(k)) movement();
     };
     window.onblur = () => {
+      if (conflict) return;
+      piloting?.blur();
       clearInput();
       if (screen === "controls") display();
       if (!screen && !game.town && !game.result && !view.frozen) show("menu");
       save();
     };
-    window.addEventListener("pagehide", save);
+    window.addEventListener("storage", (e) => {
+      if (conflict || (e.key !== key && e.key !== null)) return;
+      try {
+        records.verify(localStorage);
+      } catch (err) {
+        if (err instanceof FrostRecords.Conflict) blockWriting(true);
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      cancelGadget();
+      save();
+      owner?.release();
+    });
+    // A document restored from the back-forward cache has no writer lock.
+    window.addEventListener("pageshow", e => {
+      if (e.persisted) {
+        conflict = true;
+        location.reload();
+      }
+    });
     document.addEventListener("visibilitychange", () => {
+      if (conflict) return;
       music?.sync(game, screen);
       if (document.hidden) {
+        piloting?.blur();
         clearInput();
         save();
       } else {
         last = performance.now();
-        if (game.advance(Date.now(), true)) {
+        if (!arrival?.fresh && game.advance(Date.now(), true)) {
           freshReceipt = true;
           if (screen === "party") {
             const button = $('[data-act="report"]');
@@ -3705,8 +4534,10 @@
     if (keys.has("KeyJ") || held === 0) cast(0);
     const sim = step * FrostSchool.tempo(game);
     game.step(sim);
+    FrostRhythm.tick(game,step,sim);
     return sim;
   }
+  function inHitStop(dt) { FrostRhythm.tick(game,dt,0); }
   function practiceSample(dt) {
     view.draw(dt, true);
   }
@@ -3718,7 +4549,7 @@
       requestAnimationFrame(frame);
       return;
     }
-    const preparing = !screen && view.needsBackdrop;
+    const preparing = !film && !piloting && !screen && view.needsBackdrop;
     if (preparing && transition.hidden) {
       // Give the browser a frame to display the destination before the
       // software renderer reads back the terrain. Combat waits for the view.
@@ -3728,7 +4559,7 @@
           : view.build
             ? "城建规划"
             : "霜港城"
-        : game.delve
+        : game.boarding ? "沉锚号 · 甲板" : game.vigil ? FrostNightfall.nights[game.vigil.chapter].name : game.caravan ? FrostPostroad.districts[game.zone].name : game.delve
           ? FrostDelve.regions[game.zone][0]
           : game.trail
             ? T.regions[game.zone].name
@@ -3737,9 +4568,30 @@
       requestAnimationFrame(frame);
       return;
     }
-    const dt = preparing ? 0 : clamp((now - last) / 1000, 0, 0.18);
+    const dt = preparing ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
     last = now;
-    game.advance(Date.now());
+    if (!arrival?.fresh) game.advance(Date.now());
+    if (arrival) {
+      arrival.draw(dt);
+      if (!arrival.fresh && now - saved > 5000) {
+        save();
+        saved = now;
+      }
+      requestAnimationFrame(frame);
+      return;
+    }
+    if(piloting) {
+      piloting.draw(dt);
+      if(now-saved>5000){save();saved=now;}
+      requestAnimationFrame(frame);
+      return;
+    }
+    if(film) {
+      if(film.movie.draw(dt)) filmCommand("skip");
+      if(now-saved>5000){save();saved=now}
+      requestAnimationFrame(frame);
+      return;
+    }
     if (view.frozen) {
       FrostReview.advance(view, dt);
       FrostStill.draw(view);
@@ -3754,11 +4606,21 @@
     if (!screen && !view.build) {
       if (view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = drawPoint();
-      actionTime = FrostCadence.run(view, dt, combatStep, game.practice ? practiceSample : undefined);
-      if (game.result && view.aftermath >= 1.22) show("result");
+      actionTime = FrostCadence.run(view, dt, combatStep, game.practice ? practiceSample : undefined, inHitStop);
+      if (game.result && view.aftermath >= 1.22) {
+        if(game.result==="victory" && game.finale?.first){
+          projection();
+          requestAnimationFrame(frame);
+          return;
+        }
+        show("result");
+      }
     }
-    if (!screen) {
+    if(!screen&&game.town&&!view.build)talk.tick();
+    if(view.parley)talk.frame(dt);
+    else if (!screen) {
       if (view.stroll) street.step(view, dt, keys, note);
+      if (game.gadget?.aim) FrostGadgets.guide(game, mouse ? view.point(mouse.x, mouse.y) : null);
       view.draw(actionTime);
       if (pc.meter) {
         frameCount++;
@@ -3772,15 +4634,29 @@
           frameStart = now;
         }
       }
+      FrostRhythm.paint(game,$("#strokes"));
       if (!view.stroll && !view.south) labels();
       if (s.mini && now - miniTime > 62 && !view.build) {
-        Expedition($("#mini"), s, true);
+        Expedition($("#mini"), s, true, null, view.feedback);
         miniTime = now;
       }
       if (now - hudTime > 80) {
         hud();
         hudTime = now;
+      } else if (!game.town && !game.practice && pc.focus) {
+        // A precision guard is shorter than two general HUD intervals.
+        // Read the real sweep each painted frame, including hit-stop.
+        const mark=PC.marked(game,pc);
+        FrostCounterplay.update(game,mark,mark?null:game.enemies.find(e=>e.kind===2),$("#beat"),cursorPoint,hot);
       }
+    } else if (screen === "menu" && now - hudTime > 125) {
+      FrostInterlude.frame(s);
+      hudTime = now;
+    } else if (screen === "camp" && camp.tab === 4) {
+      FrostStorybook.frame(now, view.feedback, partyHit);
+    } else if (screen === "camp" && camp.tab === 2 && camp.book && now - atlasTime > 220) {
+      FrostRoadbook.frame(game, camp);
+      atlasTime = now;
     } else if (screen === "quarry" && bounties.tab === 0 && now - atlasTime > 30) {
       FrostBounties.frame(bounties, now, view.feedback);
       atlasTime = now;
@@ -3800,6 +4676,8 @@
   }
   function failure(text) {
     stopped = true;
+    arrival?.drop();
+    arrival = null;
     $("#game").inert = true;
     $("#loading").hidden = false;
     $("#loading").innerHTML = `<h1>烬 誓</h1><p>霜港</p><small>${text}</small><br><button>重新载入</button>`;
@@ -3922,17 +4800,32 @@
     return;
   }
   try {
+    let locks;
+    try { locks = navigator.locks; } catch {}
+    owner = await FrostRecords.claim(locks, key);
+    if (!owner.allowed) {
+      blockWriting(false);
+      return;
+    }
     $("#loading small").textContent = "正在点亮港口灯火…";
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const now = Date.now();
+    const recovery = new URLSearchParams(location.search).get("recovery") === "port";
+    let firstVisit = false;
     try {
-      const raw = localStorage.getItem(key);
-      s = raw ? Frost.load(raw, now) : newCampaign(now);
+      const raw = records.read(localStorage);
+      firstVisit = !showcase && !recovery && raw === null;
+      try {
+        s = raw === null ? newCampaign(now) : Frost.load(raw, now);
+      } catch {
+        corrupt = true;
+        s = newCampaign(now);
+      }
     } catch {
+      storageError = true;
       s = newCampaign(now);
-      corrupt = true;
-      say("旧档读取失败，已保留原档。可在设置中重置。");
     }
+    records.prepare(s, now);
     game = new Frost.World(s, event);
     const idle = game.advance(now, true);
     freshReceipt = !!idle;
@@ -3967,15 +4860,36 @@
     view.pc = pc;
     view.shotPoint = shotPoint;
     await view.primeHarbor();
+    talk=FrostConversation.create(view,{
+      say,clear:clearInput,save,paid:chime,tone:()=>note(375,217,.071,"triangle",.067),
+      enter(){
+        screen="parley";
+        el.hud.inert=$("#buildHud").inert=$("#strollHud").inert=true;
+        last=performance.now();
+        music?.sync(game,"");
+      },
+      exit(){close();},
+      go(target,origin,i){
+        if(view.build&&target!=="civic")buildMode(false);
+        if(target==="civic"){
+          guild.tab=origin;guild.neighbor=i;
+          show(target);
+        }else show(target,origin);
+      }
+    });
     initHUD();
     controls();
     if (showcase) tour();
     hud();
     labels();
-    view.draw(0);
+    if (firstVisit && !corrupt && !storageError) enterPier(true);
+    if (!arrival) view.draw(0);
     $("#loading").hidden = true;
-    const recovery = new URLSearchParams(location.search).get("recovery") === "port";
-    if (recovery && !corrupt) {
+    if (corrupt) {
+      show("backups");
+    } else if (storageError) {
+      say("本机存储不可用 · 离开前请在存档管理中导出进度", 7200);
+    } else if (recovery) {
       say("画面已恢复，已回到最近存档的港城" + (idle ? " · 离线远征 " + idle + " 战" : ""), 5800);
       try {
         const url = new URL(location.href);

@@ -57,6 +57,7 @@ async function main() {
     const press = (k) => page.keyboard.press(k);
     const ready = async () => {
       await page.waitForSelector("#loading", { state: "hidden" });
+      await require("./arrive")(page);
       await page.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
       );

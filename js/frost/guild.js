@@ -26,8 +26,9 @@ const FrostGuild = (() => {
   const find = (s, id) => s.buildings.find((b) => b.site === id);
   const group = (btn, cmd, labels, n, cls = "guild-pick") =>
     `<div class="${cls}">${labels.map((name, i) => btn(cmd + ":" + i, name, n === i ? "active" : "")).join("")}</div>`;
-  const charge = (c, cost, icons = true) =>
-    `<div class="order-cost">${cost.map((n, i) => (n ? `<span title="${C.goods[i]} × ${n} · 仓库 ${c.goods[i]}" class="${n > c.goods[i] ? "warning" : ""}">${icons ? art(i) : ""}${C.goods[i]} ${n}</span>` : "")).join("")}</div>`;
+  const accepts = (stock, amount) => FrostCompany.credit(stock, amount) === amount;
+  const charge = (c, cost, icons = true, packed = false) =>
+    `<div class="order-cost">${cost.map((n, i) => (n ? `<span title="${C.goods[i]} × ${n} · 仓库 ${c.goods[i]}" class="${packed ? "river" : n > c.goods[i] ? "warning" : ""}">${icons ? art(i) : ""}${C.goods[i]} ${n}</span>` : "")).join("")}</div>`;
   const iconName = (i) => `<span class="ware-label">${art(i)}${C.goods[i]}</span>`;
   function welcome({ btn, maquette }) {
     return `<article class="charter-intro">
@@ -49,10 +50,12 @@ const FrostGuild = (() => {
     const route = Frost.route(s),
       season = C.season(c);
     const time = s.paused ? "小队休整" : `再胜 ${C.pace - c.tick} 场过夜`;
+    const payable = FrostCompany.credit(s.stock[4], c.bank);
+    const bank = `<span title="金库 ${c.bank} · 本次可提取 ${payable}">${c.bank && !payable ? "金币已满" : "提取 " + resource(4) + " " + num(payable)}</span>`;
     return `<div class="port-calendar">
      <div><b>${C.seasons[season]}</b>　${c.day + 1} 日　<span>${time}</span></div>
      <div>居民 <b>${team.population}</b>　轮休 <b>${team.free}</b>　港印 <b>${c.seals}</b>　${c.festival ? `<span class="river">庆典 ${c.festival} 天</span>` : ""}</div>
-     <div>${btn("party", `小队 · ${C.goods[C.routeGoods[route]]} ›`)}${btn("portDraw", `提取 ${resource(4)} ${num(c.bank)}`, c.bank ? "primary" : "", !c.bank)}</div>
+     <div>${btn("party", `小队 · ${C.goods[C.routeGoods[route]]} ›`)}${btn("portDraw", bank, payable ? "primary" : "", !payable)}</div>
    </div>
    <div class="port-stock">${c.goods
      .map((n, i) => {
@@ -218,7 +221,17 @@ const FrostGuild = (() => {
     const orders = [0, 1, 2]
       .map((i) => {
         const o = C.order(s, i);
-        const status = o.open ? (o.ready ? "交货" : "缺货") : plans[o.lock].name + "开工";
+        const status = !o.open
+          ? plans[o.lock].name + "开工"
+          : o.ready
+            ? "交货"
+            : !C.fits(c.goods, o.cost)
+              ? "缺货"
+              : !accepts(c.bank, o.payout)
+                ? "金库将满"
+                : !accepts(c.seals, o.seals)
+                  ? "港印将满"
+                  : "订单已满";
         return `<div class="port-order"><div><h3>${o.name}</h3>${btn("portDeliver:" + i + "," + o.id, status, o.ready ? "primary" : "", !o.ready)}</div>
        ${charge(c, o.cost)}
        <small>${resource(4)} <b>${o.payout}</b>　港印 +${o.seals}</small></div>`;
@@ -229,7 +242,7 @@ const FrostGuild = (() => {
         const { buy, sell } = C.quote(c, i);
         return `<tr><td>${iconName(i)}</td><td>${n}</td><td>${buy} / ${sell}</td>
         <td>${btn("portDeal:" + i + "," + qty + "," + buy, "买入 " + buy * qty, "", !open || n + qty > team.capacity || s.stock[4] < buy * qty)}</td>
-        <td>${btn("portDeal:" + i + ",-" + qty + "," + sell, "卖出 " + sell * qty, "", !open || n < qty)}</td></tr>`;
+        <td>${btn("portDeal:" + i + ",-" + qty + "," + sell, accepts(s.stock[4], sell * qty) ? "卖出 " + sell * qty : "金币将满", "", !open || n < qty || !accepts(s.stock[4], sell * qty))}</td></tr>`;
       })
       .join("");
     return `<div class="port-body">
@@ -257,18 +270,20 @@ const FrostGuild = (() => {
     const meals = C.recipes
       .map((r, i) => {
         const picked = c.packed === i;
-        return `<div class="port-work ${picked ? "packed" : ""}"><div><h3>${r.name}</h3>${btn(picked ? "portUnpack" : "portPack:" + i, picked ? "退回仓库" : "装入行囊", picked ? "" : "primary", !picked && (c.packed >= 0 || !C.fits(c.goods, r.cost)))}</div>
-       <small>${r.text}</small>${charge(c, r.cost)}</div>`;
+        const full = picked && r.cost.some((n, k) => n && c.goods[k] + n > ctx.team.capacity);
+        return `<div class="port-work ${picked ? "packed" : ""}"><div><h3>${r.name}${picked ? " · 已装入" : ""}</h3>${btn(picked ? "portUnpack" : "portPack:" + i, picked ? (full ? "仓库将满" : "退回仓库") : "装入行囊", picked ? "" : "primary", full || (!picked && (c.packed >= 0 || !C.fits(c.goods, r.cost))))}</div>
+       <small>${r.text}</small>${charge(c, r.cost, true, picked)}</div>`;
       })
       .join("");
     return `<div class="port-body port-works">
      <section class="port-ledger"><div class="port-headline"><h3>市政议案</h3>${group(btn, "portTax", C.taxes, c.tax)}</div>
      <small>${["轻税 · 税额减半，安居每日增加 2。", "常税 · 住户按标准缴税，安居每日增加 1。", "重税 · 多收 75%，安居每三天增加 1。"][c.tax]}</small>
      ${works}
+     ${FrostLockyard.entry(s, btn, "cta")}
      <div class="port-work"><div><h3>海港庆典</h3>${btn("portFeast", c.festival ? "还剩 " + c.festival + " 天" : "举办庆典", "", !!c.festival || !C.fits(c.goods, C.festivalCost))}</div>
      <small>宜居度 +1，免收奢侈品，安居增速加快，持续 ${c.works[2] ? 6 : 4} 天。</small>${charge(c, C.festivalCost, false)}</div></section>
      <section class="port-ledger"><div class="port-headline"><h3>行前军需</h3>${btn("gates", "前往秘境 ›")}</div>
-     <small>仅携带一种。进入下一次 3D 副本时消耗，效果持续全场。出发前可退还。</small>${meals}</section></div>`;
+     <small>仅带一种，出发时消耗，持续全场。训练、极光灯台与登舰战保留军需。</small>${meals}</section></div>`;
   }
   function panel(g, ui, api) {
     const { title, btn } = api,
@@ -296,7 +311,7 @@ const FrostGuild = (() => {
       true,
     );
   }
-  function act(g, ui, cmd, param, { say, chime }) {
+  function act(g, ui, cmd, param, { say, chime, view }) {
     const c = g.s.civic,
       [n, val, price] = (param || "").split(",").map(Number);
     const confirm = (success, text, fail = "库存已变动，请查看最新账册") => {
@@ -351,8 +366,11 @@ const FrostGuild = (() => {
         );
       case "portWork":
         return confirm(C.construct(g, n), C.works[n].name + "落成");
-      case "portFeast":
-        return confirm(C.celebrate(g), "港口鸣钟 · 庆典开始");
+      case "portFeast": {
+        const tip = view?.stroll ? "街景按 L 调光" : view?.build ? "按 W 漫游" : "回城后按 B 再按 W";
+        const show = view?.feedback === 0 ? "沿街赏灯" : "暮色到东港看礼花";
+        return confirm(C.celebrate(g), "庆典开始 · " + tip + "，" + show);
+      }
       case "portPack":
         return confirm(C.pack(g, n), C.recipes[n].name + "已装入行囊");
       case "portUnpack":
@@ -360,10 +378,5 @@ const FrostGuild = (() => {
     }
     return false;
   }
-  function banner(g, btn) {
-    if (!g.s.civic.open) return "";
-    const r = g.provision;
-    return `<div class="port-ration"><span>${r ? "携带 " + r.name + "　·　" + r.text : "备战　·　可从城镇仓库补充军需"}</span>${btn("supplies", r ? "调整" : "准备军需")}</div>`;
-  }
-  return { panel, state, act, banner, art };
+  return { panel, state, act, art };
 })();

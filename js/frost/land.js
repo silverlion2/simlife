@@ -16,6 +16,9 @@ Object.assign(
         : new T.MeshStandardMaterial({ map: Art.maps[1], roughness: 0.78, metalness: 0.058 });
       m.defines = { BIOME: zone + 1 };
       const mask = zone < 0 ? null : Art.intaglio.stamp(zone);
+      // A per-ground uniform keeps the original colour before the charter.
+      // Toggling the season does not compile four versions of every terrain.
+      const pasture = zone === -1 ? { value: new T.Vector4(0.61, 0.78, 0.62, 0) } : null;
       if (mask) m.addEventListener("dispose", () => mask.dispose());
       m.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader
@@ -37,7 +40,15 @@ Object.assign(
         #if BIOME == 0
           float side=min(abs(grid.x)-2.8,abs(grid.y)-2.45);
           float growth=smoothstep(-.48,1.19,side+noise*.89-moss.g*.76);
-          base=mix(base*vec3(.98,1.,1.06),moss*vec3(.61,.78,.62),growth*.9);
+          base=mix(base*vec3(.98,1.,1.06),moss*oldHarborGrass.rgb,growth*.9);
+          if(oldHarborGrass.a>0.){
+            // Salt and footfall keep the avenue clear. Snow lies in the
+            // unworked margins and catches on raised tufts, not on paving.
+            vec3 snow=texture2D(map,b+vec2(.5,0.)).rgb;
+            float drift=smoothstep(-.13,.89,side+noise*.78-moss.g*.94);
+            float dust=clamp(.11+.99*drift-.22*moss.r,0.,.93);
+            base=mix(base,snow*vec3(.87,.96,1.),dust*oldHarborGrass.a);
+          }
           base*=1.-.53*(1.-smoothstep(2.66,3.97,dist));
         #elif BIOME == 1
           vec3 old=texture2D(map,a+vec2(.5,.5)).rgb;
@@ -69,12 +80,17 @@ Object.assign(
         normal = normalize(normal + vec3(-dFdx(relief),-dFdy(relief),0.)*1.13);
       `,
           );
+        if (pasture) {
+          shader.uniforms.oldHarborGrass = pasture;
+          shader.fragmentShader = "uniform vec4 oldHarborGrass;\n" + shader.fragmentShader;
+        }
         if (mask) Art.intaglio.shaderSource(shader, mask);
       };
       const ground = new T.Mesh(new T.PlaneGeometry(zone === -1 ? 38 : 96, zone === -1 ? 42.4 : 96), m);
       ground.rotation.x = -pi / 2;
       ground.receiveShadow = true;
       ground.renderOrder = 2;
+      if (pasture) ground.userData.pasture = pasture;
       return ground;
     }
     const polar = (r, a, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
@@ -239,7 +255,7 @@ Object.assign(
         [0.34, 0.34, 1, 1],
       );
     }
-    function grove(sites) {
+    function grove(sites, season = -1) {
       const f = new Form(),
         rand = random(562);
       const trees = [
@@ -259,23 +275,27 @@ Object.assign(
           );
         }
       const group = new T.Group();
-      for (const [x, z, h] of trees) {
+      for (const [index, [x, z, h]] of trees.entries()) {
         if (sites.some((b) => Math.hypot(Frost.plots[b.site].x - x, Frost.plots[b.site].z - z) < 3.56))
           continue;
-        pine(f, x, z, h, true, rand);
+        // Placing a building should not shuffle every tree on the other
+        // side of town. Outside an open market keep the old seed stream.
+        const rng = season < 0 ? rand : random(37715 + index * 37);
+        if (season >= 0 && (index + 1) % 4 < 2) Art.seasonal.tree(f, x, z, h, season, rng);
+        else pine(f, x, z, h, season === 3 || season < 0, rng);
         const m = Art.shadow(h * 0.92, h, 0.81);
         m.position.set(x, 0.018, z);
         group.add(m);
         for (let i = 0; i < 6; i++) {
-          const a = tau * rand(),
-            r = rand() * 1.77;
+          const a = tau * rng(),
+            r = rng() * 1.77;
           bush(
             f,
             x + Math.sin(a) * r,
             z + Math.cos(a) * r,
             1.51,
-            0.6 + rand() * 0.55,
-            rand() > 0.73 ? 3 : 2,
+            0.6 + rng() * 0.55,
+            rng() > 0.73 ? 3 : 2,
             a,
           );
         }
@@ -283,7 +303,7 @@ Object.assign(
       group.add(f.bake());
       return group;
     }
-    function quay(f, rand) {
+    function quay(f, rand, separateLights) {
       Art.harbor(f);
       for (const s of [-1, 1]) {
         for (let i = -9; i <= 9; i++) {
@@ -299,7 +319,7 @@ Object.assign(
         }
         for (const j of [-1, 1]) {
           const z = j * 5.51;
-          Art.lantern(f, s * 2.83, z, 2.23);
+          if (!separateLights) Art.lantern(f, s * 2.83, z, 2.23);
           for (let k = 0; k < 7; k++) {
             // Two breaks through the parapet connect the outer cross-streets.
             if ((j < 0 && k === 2) || (j > 0 && k === 5)) continue;
@@ -372,7 +392,7 @@ Object.assign(
         rand = random(4877 + zone);
       if (zone === -1) {
         compass(f);
-        quay(f, rand);
+        quay(f, rand, omitPoles);
         if (!omitPoles) for (const s of [-1, 1]) Art.flag(f, s * 3.38, -6.49, 4.16);
       } else {
         Art.sanctuary(f, zone, rand);
@@ -406,7 +426,26 @@ Object.assign(
         }
       }
       const group = f.bake();
-      group.add(pavement(zone));
+      const road = pavement(zone);
+      if (zone === -1) {
+        // These are vertex colours on this patch of grass alone. The same
+        // sprig atlas is also used in the wild and must stay untouched.
+        const sprigs = group.children.find((o) => o.material?.map === Art.maps[2]);
+        const shades = sprigs?.geometry.attributes.color;
+        let neutral,
+          season = -1;
+        group.userData.year = (next, soil, grass) => {
+          if (season === next) return;
+          season = next;
+          road.userData.pasture.value.fromArray(soil);
+          if (!shades) return;
+          neutral ??= shades.array.slice();
+          for (let i = 0; i < neutral.length; i++) shades.array[i] = neutral[i] * grass[i % 3];
+          shades.needsUpdate = true;
+        };
+      }
+      if (zone >= 0 && zone < 3) group.userData.paving = Art.paving.attach(road);
+      group.add(road);
       return group;
     }
     return { terrain, grove, polar, band, pine, bush };

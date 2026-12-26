@@ -796,17 +796,81 @@
 #window[data-page="result"] #content {
   padding-top: 10px;
 }
-.combat-spread {
+/* The actions own a row outside the scrollport. This is only the regular
+   result book. The canal and the final voyage have separate layouts. */
+#window[data-page="result"]:has(> #content > .outcome > .combat-spread) {
+  width: min(1160px, 96vw);
+  max-height: 93dvh;
+  padding-block: clamp(14px, 2.4dvh, 24px) clamp(18px, 2.8dvh, 28px);
+}
+#window[data-page="result"] #content:has(> .outcome > .combat-spread),
+#content > .outcome:has(> .combat-spread) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: clip;
+}
+#window[data-page="result"] #content:has(> .outcome > .combat-spread) {
+  padding-top: 4px;
+  margin-top: clamp(5px, 1.1dvh, 13px);
+}
+.outcome > .combat-spread {
   display: grid;
-  grid-template-columns: 0.88fr 1.12fr;
-  gap: 32px;
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
+  grid-auto-rows: max-content;
+  gap: clamp(14px, 2vw, 28px);
   align-items: center;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding: 3px 7px 3px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.combat-spread:focus-visible {
+  outline: 1px solid #e9c27a70;
+  outline-offset: -1px;
 }
 .combat-spread > section {
   min-width: 0;
 }
 #content .combat-spread .aftermath {
-  margin-top: 0;
+  margin: 0 auto 9px;
+  max-width: none;
+}
+#content .combat-spread .aftermath > div:first-of-type {
+  grid-template-columns: minmax(182px, 0.86fr) minmax(0, 1.14fr);
+  gap: clamp(8px, 1vw, 15px);
+}
+.combat-spread .stats-block {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 8px;
+}
+#content .combat-spread .stats-block > div {
+  align-items: center;
+  text-align: left;
+  padding: 2px 4px;
+  gap: 4px;
+  background: none;
+}
+#content .combat-spread .stats-block > div:nth-child(4n + 1),
+#content .combat-spread .stats-block > div:nth-child(4n + 2) {
+  background: var(--panel);
+}
+.combat-spread .stats-block b {
+  white-space: nowrap;
+}
+.combat-spread .aftermath th {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+.combat-spread .aftermath td:nth-child(2) {
+  width: 31%;
+}
+.combat-spread .aftermath td i {
+  min-width: 1px;
 }
 #content .combat-spread h2 {
   margin: 6px 0;
@@ -816,15 +880,159 @@
   line-height: 1.69;
   margin: 7px 0;
 }
-#content .outcome > .pair {
-  margin: 15px auto 0;
-  max-width: 620px;
+#content .best-drop .row > small {
+  text-align: center;
 }
-@media (max-width: 940px) {
-  .combat-spread {
+#content .combat-spread .best-drop .drop-visit {
+  display: block;
+  margin: 4px auto 0;
+  padding: 5px 8px;
+  font-size: 14px;
+}
+.best-drop .drop-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #e6daad;
+}
+.best-drop .drop-turn span {
+  min-width: 38px;
+  font-size: 13px;
+}
+#content .best-drop .drop-turn button {
+  background: #060e178a;
+  color: #ffe6a9;
+  border-color: #a68d635c;
+  padding: 0;
+  width: 26px;
+  height: 25px;
+  font:
+    23px/19px Georgia,
+    var(--serif);
+}
+#content .best-drop .drop-turn button:is(:hover, :focus-visible) {
+  border-color: #f9d286;
+}
+#content .combat-spread .best-drop:has(.drop-fit) .row {
+  margin-bottom: 0;
+}
+#content .combat-spread .drop-fit {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0 0 8px;
+  padding: 4px 6px;
+  color: #e4d6bb;
+  background: #0d151cb3;
+  border-bottom: 1px solid #d9bb7038;
+}
+.drop-fit span {
+  white-space: nowrap;
+}
+.drop-fit .up {
+  color: #90e6b7;
+}
+.drop-fit .down {
+  color: #ff9f86;
+}
+#content .outcome > .combat-spread + .pair {
+  flex: none;
+  margin: clamp(4px, 0.8dvh, 9px) auto 0;
+  width: min(100%, 660px);
+  padding-top: clamp(7px, 1.4dvh, 14px);
+  background: linear-gradient(90deg, transparent, #c89d528f 30% 70%, transparent) center top/100% 1px
+    no-repeat;
+}
+#content .combat-spread + .pair .next-rank {
+  border-color: #729f96;
+  background: linear-gradient(#2a494c, #18272c);
+  color: #a7eee0;
+}
+#content .combat-spread + .pair .next-rank:hover {
+  border-color: #99ecdf;
+}
+@media (max-height: 790px) {
+  .outcome > .combat-spread:has(.stats-block > :nth-child(18), .soul-awards > :nth-child(4)) {
+    align-items: start;
+  }
+  .outcome .combat-spread .effigy {
+    width: min(22dvh, 70vw);
+  }
+  #content .combat-spread .aftermath summary {
+    padding: 6px 0;
+  }
+  #content .combat-spread h2,
+  #content .combat-spread p {
+    margin-block: 4px;
+  }
+  #content .combat-spread .run-supply {
+    margin-block: 6px;
+    padding-block: 4px;
+  }
+  #content .combat-spread .aftermath > small {
+    padding-block: 5px 7px;
+  }
+  #content .combat-spread .stats-block > div {
+    padding-block: 1px;
+  }
+}
+@media (max-width: 1100px) {
+  .outcome > .combat-spread {
+    grid-template-columns: minmax(0, 0.79fr) minmax(0, 1.21fr);
     gap: 15px;
   }
-  .aftermath > div {
+  #content .combat-spread .aftermath > div:first-of-type {
+    grid-template-columns: minmax(174px, 0.75fr) minmax(0, 1.25fr);
+  }
+  #content .combat-spread .stats-block > div {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  #content .combat-spread .best-drop .row {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+@media (max-height: 660px) {
+  .outcome .combat-spread:has(.hm-receipt, .wall-recap) .effigy {
+    width: 17.25dvh;
+  }
+  #content .combat-spread .wall-recap {
+    font-size: 13px;
+    line-height: 1.52;
+    margin-top: 3px;
+  }
+  #content .combat-spread .wall-recap strong {
+    margin-top: 1px;
+  }
+  #content .combat-spread .drop-fit {
+    margin-bottom: 3px;
+  }
+  #content .combat-spread .aftermath {
+    margin-bottom: 5px;
+  }
+  #content .combat-spread .best-drop .row {
+    margin-top: 5px;
+    padding-block: 5px;
+  }
+  #content .combat-spread small {
+    line-height: 1.48;
+  }
+  #content .combat-spread .aftermath summary {
+    padding-block: 4px;
+  }
+  #content .combat-spread p {
+    font-size: 13px;
+  }
+  #content .combat-spread .stats-block > div {
+    line-height: 1.47;
+  }
+}
+@media (max-width: 940px) {
+  .aftermath > div,
+  #content .combat-spread .aftermath > div:first-of-type {
     grid-template-columns: 1fr;
   }
   .aftermath .stats-block {
@@ -834,7 +1042,7 @@
   }
 }
 @media (max-width: 720px) {
-  .combat-spread {
+  .outcome > .combat-spread {
     display: block;
   }
 }

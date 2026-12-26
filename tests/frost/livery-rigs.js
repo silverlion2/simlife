@@ -1,0 +1,282 @@
+"use strict";
+// CPU-side checks use the same authored geometry, cloth textures and
+// joint bindings as the live character. No renderer or save is modified.
+const inspect = require("./hallmark-rigs");
+async function verifyLooks() {
+  await Art.ready();
+  const L = FrostLivery,
+    A = FrostArsenal,
+    H = FrostHallmark;
+  const s = Frost.initial(0);
+  const ensure = (v, m) => {
+    if (!v) throw Error(m);
+  };
+  const changed = (a, b) => a.length !== b.length || a.some((v, i) => v !== b[i]);
+  const material = (piece) => ({
+    skin: L.pair(piece.slot) ? -1 : A.profile(piece).skin,
+    dye: 1,
+    edge: 4,
+    cloth: 2,
+    gem: 7,
+    hem: 0,
+    polish: 1,
+  });
+  let cuts = 0,
+    channels = 0;
+  // The mesh builder batches by finish. Changing a dye can reorder the
+  // buffers, so compare the actual triangle corners in object space.
+  function faces(geom) {
+    const v = geom.attributes.position,
+      ix = geom.index.array;
+    const corner = Array.from({ length: v.count }, (_, i) =>
+      [v.getX(i), v.getY(i), v.getZ(i)].map((c) => Math.round(c * 1e5)).join(","),
+    );
+    const out = [];
+    for (let i = 0; i < ix.length; i += 3)
+      out.push([corner[ix[i]], corner[ix[i + 1]], corner[ix[i + 2]]].sort().join("/"));
+    return out.sort();
+  }
+  function fitting(slot, piece, regalia = null) {
+    const q = s.equip.slice();
+    q[slot] = piece;
+    const actor = Art.warrior(-1, -1, q, true, null, { part: slot, regalia });
+    let tex = null,
+      weave = null;
+    const tint = [];
+    actor.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const a = o.geometry.attributes;
+      ensure(a.position.array.every(Number.isFinite), "non-finite positions in " + slot);
+      if (a.color) tint.push(a.color.array);
+      if (o.material?.userData?.weave == null) return;
+      weave = o.material.userData.weave;
+      const canvas = o.material.map.image;
+      tex = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    });
+    const attrs = actor.userData.hitSurface?.geom.attributes;
+    let result;
+    if (slot === 8) {
+      ensure(tex?.length, "missing cape material");
+      const cp = [];
+      for (const a of tint) for (const v of a) cp.push(v);
+      result = { color: cp, tex, weave };
+    } else {
+      ensure(attrs?.finish && attrs?.polish, "missing finish on " + slot);
+      result = {
+        color: attrs.color.array.slice(),
+        polish: attrs.polish.array.slice(),
+        position: L.pair(slot) ? faces(actor.userData.hitSurface.geom) : null,
+      };
+    }
+    Art.release(actor);
+    return result;
+  }
+  for (const slot of A.slots.keys()) {
+    for (const [skin, name] of A.names[slot].entries()) {
+      const real = A.styled(s.equip[slot], skin, 1, 1);
+      const fit = (patch) => fitting(slot, L.project(real, { ...material(real), ...patch }));
+      const base = fit({}),
+        original = fitting(slot, real);
+      if (L.pair(slot))
+        ensure(!changed(base.position, original.position), "style changed combat geometry of " + name);
+      if (slot === 8) ensure(base.weave === 1, "missing selected fabric");
+      else
+        ensure(
+          base.polish.some((v) => v === (slot + 1) * 8 + 1),
+          "wrong material tag on " + name,
+        );
+      for (const key of ["dye", "edge", "cloth", "gem"]) {
+        const next = fit({ [key]: 5 });
+        ensure(
+          changed(base.color, next.color) || (slot === 8 && changed(base.tex, next.tex)),
+          name + " ignores " + key,
+        );
+        channels++;
+      }
+      cuts++;
+    }
+  }
+  const robe = material(s.equip[8]);
+  const sample = (hem, device = 0) => fitting(8, L.project(s.equip[8], { ...robe, hem }), { device }).tex;
+  const textures = [];
+  for (const hem of L.borders.keys()) {
+    const layer = sample(hem);
+    for (const prev of textures) {
+      let edge = 0,
+        center = 0;
+      for (let i = 0; i < layer.length; i += 4) {
+        if (layer[i] === prev[i] && layer[i + 1] === prev[i + 1] && layer[i + 3] === prev[i + 3]) continue;
+        const x = (i >> 2) % 512;
+        if (x > 98 && x < 414) center++;
+        else edge++;
+      }
+      ensure(!center, "border covers central crest");
+      ensure(edge > 700, "indistinct embroidery " + hem);
+    }
+    textures.push(layer);
+  }
+  const code = FrostHeraldry.encode(FrostHeraldry.initial());
+  ensure(!changed(sample(1, code), sample(7, code)), "wardrobe replaced personal heraldry");
+  // Project the final, posed vertices at an assortment of angles between
+  // the turntable's samples. The two 38px equipment racks are 8px from
+  // either edge in the 1024px desktop layout.
+  let views = 0;
+  function preview(worn, skin, salon = false) {
+    const T = THREE;
+    const rect = (left, width, height) => ({ left, right: left + width, width, height });
+    const canvas = {
+      width: 974,
+      height: 1062,
+      clientWidth: 332,
+      getBoundingClientRect: () => rect(0, 332, 414),
+      parentElement: salon ? {
+        classList: {contains: (name) => name === "kn-stage"},
+        querySelector: () => null,
+      } : {
+        querySelector: (selector) => ({
+          getBoundingClientRect: () => (selector.includes("weapon") ? rect(8, 38) : rect(286, 38)),
+        }),
+      },
+    };
+    const subject = Art.warrior(-1, -1, worn, true, s.tide, {});
+    subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
+    subject.position.set(0, 0, 0);
+    subject.updateMatrixWorld(true);
+    const center = skin === 5 ? 1.579 : 1.336,
+      h = skin === 5 ? 2.0665 : 1.744;
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 64);
+    camera.position.set(0, center + 3, 12);
+    camera.lookAt(0, center, 0);
+    const framing = FrostArmory.turntable(canvas, subject, camera, center, h, skin);
+    ensure(framing.radius(framing.angle, false) < h * 1.25, "unreadably small hero");
+    const point = new T.Vector3(),
+      projection = new T.Matrix4(),
+      world = new T.Matrix4();
+    for (let k = -1; k < 48; k++) {
+      const angle = k < 0 ? framing.angle : ((k - 32 + 0.172) * Math.PI) / 24;
+      const expanded = k % 3 === 1;
+      if (expanded) {
+        canvas.width = 1632;
+        canvas.height = 880;
+      } else if (salon) {
+        canvas.width = k % 3 ? 851 : 1405;
+        canvas.height = 956;
+      } else {
+        canvas.width = 974;
+        canvas.height = 1062;
+      }
+      const r = framing.radius(angle, expanded),
+        w = (r * canvas.width) / canvas.height;
+      Object.assign(camera, { left: -w, right: w, top: r, bottom: -r });
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+      subject.rotation.y = angle;
+      subject.updateMatrixWorld(true);
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      let reached = 0;
+      if (salon) {
+        point.set(0, -0.216, 1.248).applyMatrix4(projection);
+        ensure(
+          point.y > -0.995 && point.y < (k < 0 ? -0.752 : -0.6),
+          "unexpected plinth height " + point.y + " for " + skin + " at " + angle,
+        );
+      }
+      subject.traverseVisible((node) => {
+        if (!node.isMesh || !node.castShadow) return;
+        world.multiplyMatrices(projection, node.matrixWorld);
+        const pos = node.geometry.attributes.position;
+        for (let j = 0; j < pos.count; j++) {
+          point.fromBufferAttribute(pos, j).applyMatrix4(world);
+          reached = Math.max(reached, Math.abs(point.x) * (expanded || salon ? 1 : 332 / 240), Math.abs(point.y));
+        }
+      });
+      ensure(reached <= 1, "occluded weapon " + skin + " at " + angle);
+      views++;
+    }
+    Art.release(subject);
+  }
+  const W = FrostFX.wear;
+  let hits = 0,
+    frames = 0;
+  for (const weapon of A.names[0].keys()) {
+    const real = s.equip.map((item, i) =>
+      A.styled(
+        i % 2 ? H.sample({ ...item, tier: 2, soul: 1 }, weapon % 5) : item,
+        i ? (i + weapon) % 3 : weapon,
+        3,
+        2,
+      ),
+    );
+    const look = L.sample(weapon);
+    const worn = L.wear(s, real, look);
+    preview(worn, weapon);
+    preview(worn, weapon, true);
+    const actor = Art.warrior(-1, -1, worn);
+    const data = actor.userData.hitSurface;
+    ensure(data.draw.castShadow && data.draw.receiveShadow, "missing cast or receive shadows");
+    ensure(actor.userData.outfit[0] === weapon, "wrong live weapon");
+    ensure(actor.userData.outfit[9] === A.profile(real[9]).skin, "wrong live shield");
+    let cape;
+    actor.traverse((o) => {
+      if (o.userData.pinMark) cape = o;
+    });
+    ensure(cape?.castShadow && cape.userData.inertia, "missing animated cloth");
+    const fastener = data.parts.find((part) => part.joint.parent === cape)?.joint;
+    ensure(fastener, "unbound clasp");
+    const center =
+      cape.userData.inertia.width +
+      1 +
+      Math.round(cape.userData.inertia.width * (weapon === 3 ? 0.723 : 0.5));
+    const at = new THREE.Vector3();
+    for (let n = 0; n < 11; n++) {
+      const unit = {
+        hp: 1,
+        max: 1,
+        x: 0,
+        z: 0,
+        angle: 0,
+        walk: n * 0.22,
+        cast: 0,
+        combo: 1,
+        swing: n < 6 ? (6 - n) * 0.053 : 0,
+        dash: n > 5 && n < 8 ? 0.15 : 0,
+        flash: 0,
+      };
+      actor.userData.pose(unit, n / 60);
+      at.fromBufferAttribute(cape.geometry.attributes.position, center);
+      ensure(Math.abs(at.distanceTo(fastener.position) - 0.033) < 1e-5, "clasp detached in motion");
+      frames++;
+    }
+    const original = data.base.slice();
+    for (const y of [1.29, 1.46, 1.78, 2]) {
+      const q = {
+        x: 0,
+        y,
+        z: 0.6,
+        edge: Math.PI / 2,
+        normal: Math.PI,
+        vertical: 0,
+        speed: 1.4,
+        material: "plate",
+        arm: 2,
+        drop: true,
+      };
+      const spot = FrostFX.surface.find(actor, q, null, true, true);
+      if (!spot || !W.apply(actor, spot, { source: "blade", heavy: true }, q)) continue;
+      const altered = changed(original, data.base);
+      W.clear(actor);
+      ensure(!changed(data.base, original), "wear failed to restore pigment");
+      if (altered) {
+        hits++;
+        break;
+      }
+    }
+    Art.release(actor);
+  }
+  ensure(hits === 7, "wear absent on " + (7 - hits) + " outfits");
+  return { cuts, channels, embroidery: textures.length, frames, hits, views };
+}
+inspect(verifyLooks, "Verified independent dyes, borders, geometry and dynamic wear").catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

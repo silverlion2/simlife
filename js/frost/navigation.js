@@ -103,6 +103,7 @@ const FrostMap = (() => {
       }
       circle(c, 0, 0, 26, "#4d3a29", "#d3af76", 2);
       circle(c, 0, 0, 21, "#2e2a26", "#b69a6e");
+      if (FrostPostroad.office.stage(game.s)) Art.posthouse.mark(c, ...at(FrostPostroad.office, true));
       circle(c, ...at(Frost.portal, true), 11, "#256294", "#5af6ff", 3);
       circle(c, ...at(Frost.portal, true), 6, "#14284d", "#93efff", 1.2);
     } else if (game.wreck) {
@@ -244,13 +245,16 @@ const FrostMap = (() => {
     c.restore();
   }
   return function draw(canvas, game) {
+    if (game.boarding) return FrostGangway.mini(canvas,game);
+    if (game.vigil) return FrostNightmap.mini(canvas,game);
+    if (game.caravan) return FrostWaybill.mini(canvas,game);
     if (game.delve) return FrostCanalChart.mini(canvas, game);
     const trail = game.trail;
     const place = (p, town) => (trail ? point(p) : game.siege || game.wreck ? ward(p) : at(p, town));
     const id = trail
       ? [game.zone, trail.seed, trail.visible].join("/")
       : game.town
-        ? JSON.stringify(game.s.buildings)
+        ? JSON.stringify(game.s.buildings) + Art.posthouse.stamp(game.s)
         : game.zone;
     if (id !== key) {
       if (trail) trailMap(game);

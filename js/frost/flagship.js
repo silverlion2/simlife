@@ -174,10 +174,12 @@
       }
       f.box(brass, x * 1.1 * side, 1.411 + height * 0.41, z, 0.061, 0.036, 0.41 * L);
       const top = height + 1.471;
+      if (!d.lamp) {
       f.rod(brass, side * x, top + 0.14, -L * 0.956, 0.127, 0.818, 0.127);
       f.orb(lit(0xffdc74), side * x, top + 0.54, -L * 0.956, 0.334, 0.428, 0.334);
       f.tip(gild, side * x, top + 0.815, -L * 0.956, 0.443, 0.282, 0.451);
       f.glow(side * x, top + 0.55, -L * 0.956, 0xff811c, 1.157, 0.74);
+      }
       for (let j = 0; j < 7; j++) {
         f.box(brass, side * x, top + 0.098, z + (j - 3) * L * 0.078, 0.057, 0.32, 0.057);
       }
@@ -213,7 +215,7 @@
         f.face(shade, [p(inner, a), p(outer, a), p(outer, b), p(inner, b)]);
       }
     };
-    if (crest === 1) {
+    if (crest === 1 || crest === 3) {
       const rows = [
         [0.18, 0.89, 0.48],
         [0.02, 0.816, 0.25],
@@ -234,6 +236,10 @@
         }
       f.face(paint, [mark(0, 0.48), mark(0.167, -0.19), mark(0, -0.81), mark(-0.167, -0.19)]);
       disc(0.192, 0.233, trim, 24);
+      if (crest===3) for(const s of [-1,1]){
+        f.face(paint,[mark(0,-.84),mark(.566*s,-.486),mark(.434*s,-.432),mark(.04*s,-.603)]);
+        f.face(paint,[mark(.569*s,-.542),mark(.592*s,-.302),mark(.329*s,-.406)]);
+      }
     } else {
       const sun = crest === 2;
       disc(sun ? 0.013 : 0.26, sun ? 0.35 : 0.316, paint);
@@ -256,7 +262,7 @@
       c = Math.cos(angle),
       s = Math.sin(angle);
     const badge = index === 0;
-    const material = index === 1 ? ivory : color;
+    const material = index === 1 ? (crest===3?tile(1,0x526182):ivory) : color;
     const stripe = index === 1 ? color : trim;
     const emblem = flag === 2 ? trim : gold;
     const at = (u, v, t = 0.014) => {
@@ -269,6 +275,7 @@
         z + puff * c - width * s,
       ];
     };
+    const reef = d.rig?.canvas(f,"square",z,y,h,angle);
     const cols = 24,
       rows = 15;
     for (let j = 0; j < rows; j++) {
@@ -319,6 +326,7 @@
         const uv = (x, b) => at(0.047 + (x * ratio) / w, 0.557 + (b * ratio) / h, 0.014 + 0.061 * k);
         blazon(f, crest, uv, emblem, flag === 2 ? gold : trim);
       }
+    reef?.();
     const yard = at(0, 1, -0.04);
     const pos = (u) => [u * w * c, yard[1] + 0.071 * u, yard[2] - u * w * s];
     f.beam(wood, pos(-1.07), pos(1.07), 0.091, 0.099, true);
@@ -384,6 +392,7 @@
     if (!small || rank === 3)
       canvas(f, d, z, crow + 0.854, w * 0.707, height - crow - 1.09, fore ? -0.069 : 0.051, 1, true);
     // Split pennant. A row of brass rings holds the luff to the mast.
+    const loose = d.rig?.canvas(f,"pennant",z,height,0,0);
     const pennant = (u, v) => {
       const k = u * (1 - 0.213 * (1 - Math.abs(v - 0.5) * 2));
       return [
@@ -401,21 +410,27 @@
           pennant(i / 14, (j + 1) / 4),
         ]);
       }
+    loose?.();
     f.orb(gild, 0, height + 0.453, z, 0.187, 0.21, 0.185);
   }
-  function flagship(rank, flag, crest, studio = false) {
+  function flagship(rank, flag, crest, studio = false, options = {}) {
     const f = new Form();
     const d = {
       ...lines(rank),
+      rig: options.rig,
+      lamp: options.lamp,
       rank,
       flag,
       crest,
-      color: tile(1, colors[flag], 1.26),
-      trim: tile(1, accents[flag]),
+      color: tile(1, options.indigo?0x1c3572:colors[flag], 1.26),
+      trim: tile(1, options.indigo?0x0e1b34:accents[flag]),
     };
     const { L, W } = d;
-    hull(f, d);
-    cabin(f, d);
+    // Alongside, the hull must stay in the water even when a camera
+    // cuts away the sails to follow a fighter on the other vessel.
+    const base = options.splitRig ? new Form() : f;
+    hull(base, d);
+    cabin(base, d);
     const h = 6.23 + rank * 0.714;
     const primary = -0.104 * L;
     mast(f, d, primary, h, 0.835 + rank * 0.07, false, false);
@@ -432,6 +447,7 @@
     f.beam(wire, [0, top - 0.049, front], [0, 2.18, L + 1.483], 0.039);
     f.beam(wire, [0, h - 0.167, primary], [0, 2.1, -L * 0.867], 0.028);
     // A scalloped foresail. Decreasing strips fan out from the clew.
+    const release = d.rig?.canvas(f,"jib",front,2.232,top-2.232,0);
     const tip = [0, 2.232, L + 1.328];
     const jib = (u, v) => [
       0.31 * Math.sin(u * pi) * (1 - v) * (0.89 + Math.sin(v * 3)),
@@ -452,6 +468,9 @@
         ]);
       }
     }
+    release?.();
+    if (options.proa) Art.crosswind.figure(base,options.proa,L);
+    if (options.lamp) Art.crosswind.lantern(base,L,W,options.lamp,rank);
     if (!studio) {
       for (const s of [-1, 1])
         f.sweep(
@@ -464,11 +483,20 @@
           6,
         );
     }
-    return f.bake();
+    const ship=f.bake();
+    d.rig?.hoist(ship);
+    if (options.splitRig) {
+      const launch = base.bake();
+      launch.add(ship);
+      launch.userData.topside = ship;
+      launch.userData.stations = d.stations;
+      return launch;
+    }
+    return ship;
   }
-  function flotilla(saga) {
+  function flotilla(saga,options={}) {
     const fleet = new T.Group();
-    const lead = flagship(saga.ship, saga.flag, saga.crest);
+    const lead = flagship(saga.ship, saga.flag, saga.crest,false,options);
     lead.position.set(26.49, -0.031, 0.614);
     fleet.add(lead);
     if (saga.ending) {

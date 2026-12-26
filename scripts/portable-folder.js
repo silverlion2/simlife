@@ -80,7 +80,7 @@ function build(root = ROOT) {
   fs.copyFileSync(path.join(root, "docs/desktop-guide.md"), path.join(dir, "电脑操作指南.md"));
   fs.writeFileSync(
     path.join(dir, "开始游戏.txt"),
-    "\ufeff烬誓 · 霜港　　电脑离线版\r\n\r\n请先完整解压整个 ZIP，保留 game 文件夹与 FrostHarbor.html 在一起。双击 FrostHarbor.html，使用支持 WebGL 2 的电脑浏览器（Chrome 或 Edge）游玩。无需安装引擎或开发工具。\r\n\r\n移动用 WASD，J 攻击，Shift 架挡，空格疾步。回港按 K 进入演武场，按 F4 查看外闸布防，按 P 查看横版远征。\r\n\r\n进度保存在本机。换电脑、浏览器或解压位置前，请在 Esc → 存档管理 里导出 JSON，然后再在新位置导入。请勿将个人存档提交到公开仓库。\r\n",
+    "\ufeff烬誓 · 霜港　　电脑离线版\r\n\r\n请先完整解压整个 ZIP，保留 game 文件夹与 FrostHarbor.html 在一起。双击 FrostHarbor.html，使用支持 WebGL 2 的电脑浏览器（Chrome 或 Edge）游玩。无需安装引擎或开发工具。\r\n\r\n首次进港时按数字键 1–7 选择兵器。按空格试招，按 Enter 确认入城。已在别处玩过可直接点右上方的「导入存档」。\r\n\r\n按 F1 打开守灯人手记。移动用 WASD，J 攻击，Shift 架挡，空格疾步。回港按 K 进入演武场，按 F4 查看外闸布防，按 P 查看横版远征。\r\n\r\n进度保存在本机。换电脑、浏览器或解压位置前，请在 Esc → 存档管理 里导出 JSON，然后再在新位置导入。请勿将个人存档提交到公开仓库。\r\n",
   );
   const entries = fs
     .readdirSync(dir, { recursive: true })

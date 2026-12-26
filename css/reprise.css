@@ -1,0 +1,405 @@
+/* A paused report never replaces the live picture-in-picture. */
+#window[data-page="report"].wide:has(.reprise) {
+  width: min(1160px, 95vw, max(882px, calc(174dvh - 160px)));
+  padding: 15px 19px 17px;
+  max-height: 96dvh;
+}
+#window[data-page="report"]:has(.reprise) #content {
+  margin-top: 4px;
+}
+#window[data-page="report"]:has(.reprise) #wallet {
+  padding: 5px 0 6px;
+}
+#content .report-tabs:has([data-act="logTab:4"]) button {
+  font-size: 14px;
+}
+#content .theater #partyStage:not([data-search="0"]) + .expand {
+  bottom: 14%;
+}
+.reprise {
+  --route: #e9c882;
+  color: #ebe0cb;
+  font-variant-numeric: tabular-nums;
+}
+.re-picks,
+.re-controls,
+.re-title,
+.re-now,
+.reprise footer {
+  display: flex;
+  align-items: center;
+}
+.re-picks {
+  gap: 5px;
+  margin-bottom: 9px;
+}
+#content .re-picks button {
+  padding: 4px 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+#content .re-picks span {
+  font: 13px var(--sans);
+  margin-left: 4px;
+  color: #ddd6c1;
+}
+#content .re-picks .re-new {
+  margin-left: auto;
+  color: #99e9d3;
+  border-color: #417873;
+  background: linear-gradient(#1a3a3a, #13272a);
+}
+.re-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(284px, 1fr);
+  gap: 14px;
+}
+.re-paint {
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.5;
+  border: 1px solid #73634a;
+  background: #080d16;
+  box-sizing: border-box;
+}
+.re-controls {
+  gap: 5px;
+  background: #070c13ac;
+  border: 1px solid #73532f73;
+  border-top: none;
+  padding: 5px;
+}
+#content .re-controls button {
+  min-width: 36px;
+  font: 700 14px/24px var(--sans);
+  padding: 2px 5px;
+}
+#content .re-controls [data-seek] {
+  font: 23px/22px Georgia;
+  padding-bottom: 4px;
+}
+#content .re-controls .re-play {
+  min-width: 61px;
+  background: linear-gradient(#754325, #472419);
+  color: #ffe9b1;
+}
+#content .re-controls .re-speed {
+  min-width: 59px;
+  color: #d3e4e9;
+  font-variant-numeric: tabular-nums;
+}
+.re-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0 9px;
+  height: 28px;
+}
+.re-track input {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: ew-resize;
+  position: relative;
+  background: transparent;
+}
+.re-track input::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(90deg, var(--route) var(--elapsed), #5b5c64 var(--elapsed));
+}
+.re-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: #ffeeac;
+  border: 1px solid #cc8742;
+  box-shadow: 0 0 0 2px #311a11;
+  margin-top: -4px;
+  transform: rotate(45deg);
+}
+.re-hits {
+  position: absolute;
+  inset: 0 6px;
+  pointer-events: none;
+}
+.re-hits i {
+  position: absolute;
+  height: 10px;
+  width: 2px;
+  background: currentColor;
+  top: 3px;
+}
+.re-hits .foe,
+.re-hits .block {
+  top: 16px;
+}
+.re-now {
+  min-height: 38px;
+  font-size: 14px;
+  gap: 7px;
+  justify-content: space-between;
+  background: linear-gradient(90deg, #252825, #13191b);
+  padding: 0 12px;
+}
+.re-layout aside {
+  border-top: 1px solid #937a59;
+  padding: 9px 14px 13px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(130deg, #26282a, #10161d);
+  box-shadow: inset 0 0 0 1px #c09e5e35;
+}
+.re-title {
+  justify-content: space-between;
+  font: 700 18px/1.6 var(--serif);
+  color: #f3dfa9;
+}
+.re-title b {
+  color: #9ce2ca;
+  font-size: 16px;
+}
+.re-title .re-lost {
+  color: #ffad86;
+}
+#content .re-layout p {
+  line-height: 1.65;
+  margin: 4px 0 7px;
+  color: #e1d7c6;
+  font-size: 14px;
+}
+.re-tally {
+  margin: auto 0;
+  padding: 4px 0;
+}
+#content .re-score {
+  display: flex;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  font: 14px/1.6 var(--sans);
+  align-items: center;
+  color: var(--actor);
+  background: #080e143d;
+  padding: 1px 7px 1px 1px;
+  text-align: left;
+  gap: 5px;
+}
+#content .re-score:hover,
+#content .re-score:focus-visible {
+  background: #ffefac0b;
+}
+.re-score + .re-score {
+  margin-top: 2px;
+}
+.re-score canvas {
+  width: 51px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.re-score span {
+  flex: 1;
+}
+.re-score b {
+  float: right;
+  color: #f3efdc;
+}
+.re-score i {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  background: linear-gradient(90deg, var(--actor) var(--amount), #404147 var(--amount));
+}
+.re-coach {
+  margin-top: 8px;
+  border-top: 1px solid #9172506e;
+  padding-top: 5px;
+}
+#content .re-coach p {
+  color: #c6dfd8;
+}
+#content .re-jump {
+  background: linear-gradient(#2c3737, #182626);
+  color: #9bcfc2;
+  border-color: #3f625e;
+  font-size: 14px;
+  width: 100%;
+  padding: 4px 8px;
+}
+.reprise footer {
+  margin-top: 8px;
+  justify-content: space-between;
+  color: #dcc9ad;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.re-earn b {
+  color: var(--route);
+  margin-right: 8px;
+}
+.re-note {
+  color: #bcc7cf;
+}
+#content .reprise button:focus-visible,
+.re-paint:focus-visible,
+.re-track input:focus-visible {
+  outline: 2px solid #f1d098;
+  outline-offset: 2px;
+}
+@media (max-height: 700px), (max-width: 1060px) {
+  #window[data-page="report"].wide:has(.reprise) {
+    padding: 9px 14px 12px;
+  }
+  #window[data-page="report"]:has(.reprise) #wallet {
+    padding: 2px 0;
+  }
+  #window[data-page="report"]:has(.reprise) #content {
+    margin-top: 1px;
+  }
+  #window[data-page="report"]:has(.reprise) .report-tabs {
+    margin-bottom: 6px;
+  }
+  #window[data-page="report"]:has(.reprise) .report-tabs button {
+    padding-block: 4px;
+  }
+  #window[data-page="report"]:has(.reprise) .cta {
+    padding-block: 4px;
+    margin-top: 6px;
+  }
+  .re-picks {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  #content .re-picks button {
+    font-size: 13px;
+    padding: 3px 7px;
+  }
+  #content .re-picks span {
+    margin-left: 1px;
+    font-size: 12px;
+  }
+  .re-layout {
+    gap: 8px;
+    grid-template-columns: minmax(0, 2fr) minmax(268px, 1fr);
+  }
+  .re-layout aside {
+    padding: 6px 10px;
+  }
+  .re-title {
+    font-size: 16px;
+  }
+  #content .re-layout p {
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 2px 0 4px;
+  }
+  .re-now {
+    font-size: 13px;
+    min-height: 33px;
+  }
+  .re-tally {
+    padding: 2px 0;
+  }
+  .re-score canvas {
+    width: 44px;
+    height: 37px;
+  }
+  #content .re-score {
+    font-size: 13px;
+  }
+  .re-coach {
+    margin-top: 4px;
+    padding-top: 3px;
+  }
+  #content .re-jump {
+    font-size: 13px;
+    padding-block: 3px;
+  }
+  .reprise footer {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+}
+.re-earn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+.re-earn span,
+.re-note {
+  white-space: nowrap;
+}
+.re-earn em {
+  font-style: normal;
+}
+#supplyReport .re-earn .resource {
+  margin-right: 3px;
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}
+#content .re-score:only-child {
+  padding: 10px 14px 10px 2px;
+  gap: 10px;
+  background: radial-gradient(circle at 21% 56%, #92522947, transparent 47%), #0d151c96;
+}
+#content .re-score:only-child canvas {
+  width: 42%;
+  height: auto;
+}
+#content .re-score:only-child b {
+  float: none;
+  display: block;
+  font: 700 17px/1.8 var(--serif);
+  margin-top: 4px;
+}
+#content .re-score:only-child small {
+  color: #cfae74;
+}
+#content .re-score:only-child:hover {
+  filter: brightness(1.31);
+}
+@media (max-width: 1060px) {
+  .re-earn {
+    column-gap: 9px;
+  }
+  .re-earn em {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+.re-action {
+  display: flex;
+  gap: 7px;
+}
+#content .re-action button {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding-inline: 4px;
+}
+#content .re-action .re-plan {
+  color: #ffdfa3;
+  border-color: #aa7644;
+  background: linear-gradient(#754325, #432417);
+  padding-block: 4px;
+  font-size: 14px;
+}
+.reprise[data-trial="true"] .re-paint {
+  border-color: #eaad62;
+  outline: 1px solid #8e562b;
+}
+.reprise[data-trial="true"] .re-earn b,
+.reprise[data-trial="true"] .re-title b {
+  color: #ffcc8a;
+}
+.reprise[data-trial="true"] aside {
+  background: linear-gradient(140deg, #3d2921, #111724);
+  border-top-color: #e5a254;
+}

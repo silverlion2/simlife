@@ -7,7 +7,8 @@ const Expedition = (() => {
     return image;
   };
   const backgrounds = [
-    document.getElementById("loadingVista"),
+    // The title panorama can change independently from the walkable bridge.
+    load("assets/frost/path.png"),
     load("assets/frost/mine.png"),
     load("assets/frost/stars.png"),
     load("assets/frost/strait.png"),
@@ -18,6 +19,10 @@ const Expedition = (() => {
     foes = load("assets/frost/foes.png"),
     hides = load("assets/frost/quarry.png"),
     drakes = load("assets/frost/drakes.png");
+  const Scenic = FrostScenic;
+  const Tales = FrostBallads,
+    Cast = FrostCast,
+    Stage = FrostBalladArt;
   const tau = Math.PI * 2;
   const clamp = (n) => Frost.clamp(n, 0, 1);
   // Atlas rectangles followed by the ankle midpoint. All poses share a single scale.
@@ -146,9 +151,6 @@ const Expedition = (() => {
     }
   }
   function foam(c, t, pan, mini) {
-    const lx = 1030 - pan,
-      ly = 48;
-    light(c, lx, ly, 55 + 38 * (0.5 + 0.5 * Math.cos(t * 2.03)), "#ffbd61", 0.76);
     c.save();
     c.globalCompositeOperation = "lighter";
     c.fillStyle = "#64fdf2";
@@ -192,16 +194,30 @@ const Expedition = (() => {
     c.translate(x, y);
     c.scale(right ? 1 : -1, 1);
     c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 0.85 * (1 - t * t);
-    c.fillStyle = color;
+    c.globalAlpha = 0.77 * (1 - t * t);
     c.rotate(-0.42 + t * 0.89);
+    const edge = c.createLinearGradient(15, -111, 135, 47);
+    edge.addColorStop(0, color + "0c");
+    edge.addColorStop(0.37, color + "b8");
+    edge.addColorStop(0.68, "#fff9df");
+    edge.addColorStop(1, color + "47");
     c.shadowColor = color;
-    c.shadowBlur = 9;
+    c.shadowBlur = 8;
+    c.fillStyle = edge;
     c.beginPath();
     c.moveTo(18, -111);
     c.bezierCurveTo(117, -91, 145, -39, 135, 47);
-    c.bezierCurveTo(135, 1, 117, -67, 18, -111);
+    c.bezierCurveTo(135, 1, 125, -71, 18, -111);
     c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = edge;
+    for (let i = 0; i < 3; i++) {
+      c.beginPath();
+      c.lineWidth = 1.8 - i * 0.48;
+      c.moveTo(12 + i * 8, -114 + i * 6);
+      c.bezierCurveTo(110 - i * 17, -100 + i * 9, 147 - i * 7, -46, 138 - i * 4, 33 + i * 4);
+      c.stroke();
+    }
     c.restore();
   }
   function burst(c, x, y, t, color) {
@@ -224,36 +240,75 @@ const Expedition = (() => {
     }
     c.restore();
   }
-  function bow(c) {
-    // The archer keeps the bow extended after the arrow is released.
+  function bow(c, released) {
+    // The atlas pose keeps the firing hand extended without a bow.
+    // The grip is anchored to the hand and the string stays on the nocks.
+    c.save();
     c.lineCap = "round";
-    c.strokeStyle = "#c78c42";
+    const kick = released < 0 ? 0 : Math.exp(-12 * released);
+    const snap = kick * Math.sin(86 * released);
+    const tip = 46 + 2.6 * snap;
+    const string = 46 - 25 * kick * Math.cos(86 * released);
+    c.lineWidth = 1.01;
+    c.strokeStyle = "#f8e9c5b8";
     c.beginPath();
-    c.moveTo(50, -125);
-    c.lineTo(50, -37);
+    c.moveTo(tip, -127);
+    c.lineTo(string, -80);
+    c.lineTo(tip, -32);
     c.stroke();
+    const wood = c.createLinearGradient(43, -91, 68, -106);
+    wood.addColorStop(0, "#c39553");
+    wood.addColorStop(0.47, "#583815");
+    wood.addColorStop(0.81, "#b28247");
+    wood.addColorStop(1, "#ffe9ac");
     c.beginPath();
-    c.moveTo(50, -125);
-    c.bezierCurveTo(52, -110, 74, -112, 62, -83);
-    c.bezierCurveTo(74, -58, 55, -58, 50, -37);
-    c.lineWidth = 5;
-    c.strokeStyle = "#5c3618";
+    c.moveTo(tip, -127);
+    c.bezierCurveTo(tip - 4, -117, 74, -112, 59, -91);
+    c.quadraticCurveTo(54, -80, 59, -69);
+    c.bezierCurveTo(75, -52, tip - 3, -42, tip, -32);
+    c.strokeStyle = "#27170b";
+    c.lineWidth = 4.7;
     c.stroke();
-    c.lineWidth = 2;
-    c.strokeStyle = "#f7bc62";
+    c.strokeStyle = wood;
+    c.lineWidth = 3.1;
     c.stroke();
+    c.strokeStyle = "#edc480";
+    c.lineWidth = 0.72;
+    c.stroke();
+    for (const side of [-1, 1]) {
+      c.fillStyle = "#c19149";
+      c.fillRect(tip - 3, -81 + side * 46.5, 6, 2);
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = i === 1 ? "#fff1a4" : "#c19149";
+        c.fillRect(56 + i, -81 + side * (10 + i * 2), 6, 1.1);
+      }
+      c.save();
+      c.translate(58, -80 + side * 32);
+      c.rotate(-side * 0.55);
+      c.fillStyle = "#352819";
+      c.fillRect(-2, -4, 4, 8);
+      c.fillStyle = "#83c393";
+      c.beginPath();
+      c.ellipse(0.9, 0.2, 1.55, 3.7, 0.06, 0, tau);
+      c.fill();
+      c.fillStyle = "#fff7c5";
+      c.fillRect(0.2, -2, 1.32, 1.86);
+      c.restore();
+    }
+    c.restore();
   }
-  function sprite(c, index, x, y, scale = 1, face = 1) {
+  function sprite(c, index, x, y, scale = 1, face = 1, air = 0, actor = null, released = -1) {
     const atlas = index >= 42 ? foes : index >= 27 ? companions : index >= 12 ? company : sheet;
     if (!atlas.naturalWidth) return;
     const [sx, sy, w, h, ax, ay] = frames[index];
     c.save();
     c.translate(x, y);
     c.scale(face * scale, scale);
-    c.fillStyle = "#050911aa";
+    c.fillStyle = air > 12 ? "#05091169" : "#050911aa";
     c.beginPath();
-    c.ellipse(0, 0, 62, 6, 0, 0, tau);
+    c.ellipse(0, 0, 62 - air * 0.41, 6 - air * 0.04, 0, 0, tau);
     c.fill();
+    if (air) c.translate(0, -air / scale);
     // Adjacent blade tips and a crown share one narrow diagonal gutter.
     if (index >= 55) {
       const mask =
@@ -280,16 +335,17 @@ const Expedition = (() => {
       c.clip();
     }
     c.drawImage(atlas, sx, sy, w, h, (sx - ax) * 0.394, (sy - ay) * 0.394, w * 0.394, h * 0.394);
-    if (index === 16) bow(c);
+    if (index === 16) bow(c, released);
+    if (actor) Cast.equipment(c, actor, index);
     c.restore();
   }
   const Q = FrostCompany;
   const start = [0, 12, 17, 27, 32, 37],
     sizes = [1.18, 1.035, 1.125, 1.165, 1.12, 1.125];
   const combatFrame = (id, v) => start[id] + (id === 0 ? 2 : 0) + v;
-  function soldier(c, id, v, x, y, stance = false) {
+  function soldier(c, id, v, x, y, stance = false, air = 0, actor = null, released = -1) {
     const index = stance ? combatFrame(id, v) : start[id] + v;
-    sprite(c, index, x, y, sizes[id]);
+    sprite(c, index, x, y, sizes[id], 1, air, actor, released);
   }
   function flare(c, x, y, color, u, wide = 1) {
     if (u < 0 || u > 1) return;
@@ -388,14 +444,28 @@ const Expedition = (() => {
       c.lineTo(-4, 0);
       c.lineTo(-7, 4);
       c.fill();
-      c.fillStyle = "#dced9e";
+      c.fillStyle = "#675329";
+      c.fillRect(-49, -1.92, 45, 3.84);
+      c.fillStyle = "#e3f7a7";
       c.fillRect(-51, -1, 50, 2);
+      for (const k of [-1, 1]) {
+        c.fillStyle = k < 0 ? "#e2f3bd" : "#5aa876";
+        c.beginPath();
+        c.moveTo(-32, 0);
+        c.lineTo(-43, 5 * k);
+        c.lineTo(-52, 5 * k);
+        c.lineTo(-47, 0);
+        c.fill();
+      }
+      c.fillStyle = "#ffd771";
+      c.fillRect(-9, -1.82, 3.61, 3.64);
     }
     c.restore();
   }
-  function support(c, id, x, y, ex, ey, t, p, plan, walk) {
+  function support(c, actor, x, y, ex, ey, t, p, plan, walk, feedback, mini) {
+    const id = actor.id;
     if (walk) {
-      soldier(c, id, Math.floor(t * 9) % 2, x, y);
+      soldier(c, id, Math.floor(t * 9) % 2, x, y, false, 0, actor);
       return;
     }
     const color = Q.party[id].color;
@@ -403,10 +473,10 @@ const Expedition = (() => {
     const d = shot ? p - shot.launch : -1;
     const frame = !shot ? 2 : d < 0 ? 3 : d < 0.32 ? 4 : 2;
     const recoil = frame === 4 && id === 4 ? Math.sin((d * Math.PI) / 0.32) * 7 : 0;
-    soldier(c, id, frame, x - recoil, y, true);
+    soldier(c, id, frame, x - recoil, y, true, 0, actor, d);
     if (!shot) return;
     const sx = x + (id === 1 ? 61 : id === 4 ? 75 : id === 2 ? 89 : 30),
-      sy = y - (id === 1 ? 77 : id === 4 ? 78 : id === 2 ? 87 : 72);
+      sy = y - (id === 1 ? 81 : id === 4 ? 78 : id === 2 ? 99 : 72);
     if (d < 0) {
       if (id === 2) light(c, x + 55, y - 134, 29, color, clamp(4 * (d + 0.25)));
       if (id === 5) pulse(c, x + 5, y - 74, color, (d + 0.26) / 0.31, 49);
@@ -416,17 +486,31 @@ const Expedition = (() => {
       flare(c, sx, sy, color, d / 0.16, 0.8);
     }
     if (id === 5) pulse(c, sx - 20, sy, color, d / 0.46, 80);
+    Cast.support(c, actor, sx, sy, ex, ey, shot, p, feedback, mini);
     projectile(c, id, sx, sy, ex, ey, d / (shot.at - shot.launch));
   }
-  function duel(c, plan, x, y, t, p, walking, advance) {
+  function duel(c, plan, x, y, t, p, walking, advance, ex, ey, actor, feedback, mini) {
     const id = plan.actors[0],
       shot = plan.hits.find((h) => h.lane === 0 && p > h.at - 0.39 && p < h.at + 0.43);
     const counter = plan.counters.find((a) => p >= a && p < a + 0.24);
+    const defended = plan.hunt
+      ? plan.hunt.responses.some((a) => a.at === counter && a.parry && !a.broken)
+      : plan.guard;
     const d = shot ? p - shot.at : 2;
-    const forward = d < 0 ? clamp((d + 0.105) / 0.09) : 1 - clamp((d - 0.05) / 0.276);
+    const { stride, air, reach, tip } = Scenic.lunge(id, ex - x, y - ey, d);
     const hurt = counter === undefined ? 0 : Math.sin(((p - counter) / 0.24) * Math.PI);
-    const hx = x + forward * (id === 0 ? 36 : 50) - hurt * (plan.guard ? 8 : 19) - 6 * clamp((-d - 0.1) * 4);
-    if (walking) soldier(c, id, Math.floor(t * (id === 0 ? 12 : 9)) % (id === 0 ? 4 : 2), x + advance, y);
+    const hx = x + stride - hurt * (defended ? 8 : 19) - 6 * clamp((-d - 0.1) * 4);
+    if (walking)
+      soldier(
+        c,
+        id,
+        Math.floor(t * (id === 0 ? 12 : 9)) % (id === 0 ? 4 : 2),
+        x + advance,
+        y,
+        false,
+        0,
+        actor,
+      );
     else {
       const frame = !shot ? 2 : d < -0.034 ? 3 : d < 0.18 || id !== 0 ? 4 : 5;
       if (d < -0.04 && shot?.finish) {
@@ -434,30 +518,39 @@ const Expedition = (() => {
         light(c, hx - 3, y - 141, 57, "#ffac46", 0.5);
         pulse(c, hx, y - 74, "#ffbc63", r, 93);
       }
-      soldier(c, id, frame, hx, y, true);
-      if (!id) slash(c, hx - 3, y - 58, (d + 0.082) / 0.288, shot?.finish ? "#fff3a4" : "#ff9b31", true);
-      else if (shot) slash(c, hx - 15, y - 71, (d + 0.108) / 0.293, "#ffe0a1", true);
+      soldier(c, id, frame, hx, y, true, air, actor);
+      Cast.front(c, actor, hx, y - air, ex, ey, shot, d, feedback, mini);
+      if (frame === 4 && d < 0.16)
+        light(c, hx + reach, y - air - tip, 16, "#ffba69", clamp(1 - Math.abs(d) / 0.16));
+      if (!id)
+        slash(c, hx - 3, y - air - 58, (d + 0.082) / 0.288, shot?.finish ? "#fff3a4" : "#ff9b31", true);
+      else if (shot) slash(c, hx - 29, y - air - 71, (d + 0.108) / 0.293, "#ffe0a1", true);
     }
     if (counter !== undefined) {
       const u = (p - counter) / 0.26,
         sx = x + 55,
         sy = y - 81;
-      if (plan.guard) {
+      if (defended) {
         pulse(c, sx, sy, "#83ebff", u, 43);
-        text(c, "格挡", x - 5, y - 154 - 32 * u, 20, "#81e7ff");
+        text(c, plan.search ? "护灯" : "格挡", x - 5, y - 154 - 32 * u, 20, "#81e7ff");
       }
-      burst(c, sx, sy, u, plan.guard ? "#7cddff" : "#fe9948");
+      burst(c, sx, sy, u, defended ? "#7cddff" : "#fe9948");
     }
   }
-  function adversary(c, plan, route, x, y, t, p, walk, age, dead) {
+  function adversary(c, plan, route, x, y, t, p, walk, age, dead, last) {
     const hurt = clamp(age / 0.225);
     const attack = plan.counters.find((a) => p > a - 0.33 && p < a + 0.271);
     const d = attack === undefined ? 1 : p - attack;
     const wind = attack !== undefined && d < -0.047;
     const step = d < 0 ? clamp((d + 0.095) / 0.082) : 1 - clamp((d - 0.03) / 0.22);
     const struck = age < 0.172 && Math.abs(d) > 0.08;
-    const recoil = hurt > 0 && hurt < 1 ? Math.sin((0.1 + 0.9 * hurt) * Math.PI) * 23 : 0;
-    const rx = x - step * 37 + recoil + 52 * dead;
+    const force =
+        (last?.finish ? 1.34 : last?.crit ? 1.19 : last?.lane ? 0.72 : 1) *
+        (plan.boss ? 0.62 : route === 1 ? 0.73 : 1),
+      recoil = hurt > 0 && hurt < 1 ? Math.sin((0.1 + 0.9 * hurt) * Math.PI) * 23 * force : 0;
+    const settle = 1 - clamp((age - 0.1) / 0.27);
+    const heel = settle * Math.sin(clamp((age - 0.09) / 0.28) * Math.PI);
+    const rx = x - step * 37 + recoil - heel * force * 7 + 52 * dead;
     c.save();
     c.globalAlpha = 1 - dead * dead;
     if (dead > 0) c.translate(0, 25 * dead);
@@ -488,23 +581,192 @@ const Expedition = (() => {
                   : 9;
       const dy = walk && !iron ? -Math.abs(Math.sin(t * 9)) * 5 : 0;
       if (wind) light(c, x - 31, y - 136, 57, route === 2 ? "#7be3ff" : "#ff8443", 0.32);
-      sprite(c, index, rx, y + dy, plan.boss ? 1.55 : route === 2 ? 1.35 : 1.167, -1);
+      c.save();
+      c.translate(rx, y + dy - recoil * (iron ? 0.033 : 0.146) + heel * 3.4);
+      c.rotate(recoil * (iron ? 0.0031 : 0.0044) - heel * force * 0.065 + dead * 0.302);
+      sprite(c, index, 0, 0, plan.boss ? 1.55 : route === 2 ? 1.35 : 1.167, -1);
+      c.restore();
       if (attack) slash(c, rx + 5, y - 57, (d + 0.097) / 0.279, route === 2 ? "#5fe1fd" : "#fc5726", false);
     }
     c.restore();
     return rx;
   }
-  function impact(c, plan, x, y, p, mini) {
+  // A fragment's position is sampled from the encounter phase, not an
+  // accumulating particle list. Reopening the canvas, pausing or rendering
+  // the picture-in-picture cannot replay physics or advance any rewards.
+  const chips = [
+    ["#744322", "#e5b36a", "#fff2bd"],
+    ["#913c1a", "#ff9337", "#fff2c2"],
+    ["#7342b0", "#bc95ff", "#e7dcff"],
+    ["#19658f", "#58c9ce", "#e7ffec"],
+  ];
+  function fragments(c, hit, route, x, y, ground, d, feedback) {
+    if (d < 0 || d > 0.545 || feedback <= 0) return;
+    const type = hit.absorbed ? 1 : route;
+    const [dark, tone, flash] = chips[type],
+      heavy = hit.crit || hit.finish || hit.shatter;
+    const size = heavy ? 1.3 : 1,
+      num = heavy ? 15 : 8;
+    c.save();
+    for (let j = 0; j < num; j++) {
+      const hash = j * 9.373 + hit.id * 3.15 + hit.at * 6.36;
+      const v = 0.5 + 0.5 * Math.sin(hash * 4.315);
+      const u = d / (0.366 + 0.17 * v);
+      if (u >= 1) continue;
+      const h = ground - y + Math.sin(hash * 14) * 3;
+      const vx = (j % 5 ? 1 : -1) * (31 + 109 * v) * size;
+      const vy = -(18 + 102 * (0.5 + Math.cos(hash * 1.72) * 0.5)) * size;
+      const gravity = 266;
+      const bounce = (Math.sqrt(vy * vy + 4 * gravity * h) - vy) / (2 * gravity);
+      const onFloor = u >= bounce,
+        delta = u - bounce;
+      const dy = onFloor
+        ? Math.min(h, h - (vy + 2 * gravity * bounce) * 0.31 * delta + gravity * delta * delta)
+        : vy * u + gravity * u * u;
+      const dx = vx * (onFloor ? bounce + delta * 0.61 : u);
+      const radius = (1.18 + v * 1.93) * size;
+      c.save();
+      c.globalAlpha = clamp((1 - u) * 2.19) * Math.min(1, feedback);
+      c.translate(x + dx, y + dy);
+      if (type === 1) {
+        // Tangential streaks follow the instantaneous velocity, reversing
+        // on a hard bounce. Alloy sparks cool from white to rust.
+        c.rotate(
+          Math.atan2(
+            onFloor ? -(vy + 2 * gravity * bounce) * 0.31 + 2 * gravity * delta : vy + 2 * gravity * u,
+            vx,
+          ),
+        );
+        c.globalCompositeOperation = "lighter";
+        c.fillStyle = u < 0.23 ? flash : u < 0.71 ? tone : dark;
+        c.beginPath();
+        c.moveTo(-radius * (7 - 5 * u), 0);
+        c.lineTo(0, -radius * 0.44);
+        c.lineTo(2, 0);
+        c.lineTo(0, radius * 0.44);
+        c.fill();
+      } else {
+        c.rotate(hash + (9 + 4 * v) * u);
+        c.scale(radius, radius);
+        const len = type === 0 ? 3.22 : type === 2 ? 2.5 : 1.66;
+        c.fillStyle = dark;
+        c.beginPath();
+        c.moveTo(-len, 0);
+        c.lineTo(-0.571, -0.923);
+        c.lineTo(len, 0);
+        c.lineTo(0, 1);
+        c.fill();
+        c.fillStyle = j % 3 ? tone : flash;
+        c.beginPath();
+        c.moveTo(-len, 0);
+        c.lineTo(0, -0.816);
+        c.lineTo(len, 0);
+        c.fill();
+        if (type === 3) {
+          c.strokeStyle = flash;
+          c.lineWidth = 0.269;
+          c.beginPath();
+          c.arc(0, -0.288, 1.057, 0, Math.PI);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  function freight(c, s, route, scene, k) {
+    const w = s.tideworks,
+      W = FrostTideworks;
+    if (w?.stage !== 3) return;
+    const i = w.shift,
+      shift = W.shifts[i];
+    const info = (scene.freight ??= W.inspect(s, i, route));
+    const count = W.ready(w),
+      full = count === W.capacity(w, i),
+      current = full ? shift.load : w.load[i] % shift.load;
+    const predicted = full || s.paused ? current : Math.min(shift.load - current, info.pace) + current;
+    const color = W.frames[i].tint,
+      seal = predicted >= shift.load;
+    const step = clamp((k - 0.871) / 0.129);
+    c.save();
+    c.translate(17, 417);
+    const fade = c.createLinearGradient(0, 0, 590, 0);
+    fade.addColorStop(0, "#090e19ef");
+    fade.addColorStop(0.87, "#0d171fd9");
+    fade.addColorStop(1, "#0d171f00");
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 590, 47);
+    // A small moving brass cart rides the projected section of the track.
+    c.fillStyle = "#5c5042";
+    c.fillRect(181, 20, 113, 7);
+    c.fillStyle = color;
+    c.fillRect(181, 20, (113 * current) / shift.load, 7);
+    const x = 181 + (113 * (current + (predicted - current) * step)) / shift.load;
+    c.fillStyle = "#ffdd90";
+    c.fillRect(181 + (113 * current) / shift.load, 20, (113 * (predicted - current) * step) / shift.load, 7);
+    c.fillStyle = seal ? "#ffe7ae" : "#ece2cc";
+    c.fillRect(x - 6, 11, 12, 9);
+    c.fillStyle = "#7b5435";
+    c.fillRect(x - 4, 13, 8, 5);
+    for (const d of [-1, 1]) {
+      c.beginPath();
+      c.arc(x + 4 * d, 21, 2.6, 0, tau);
+      c.fill();
+    }
+    text(c, "北堤 · " + shift.name + "班", 12, 31, 21, color, "left");
+    text(
+      c,
+      full
+        ? "满舱　" + count + " 单待领"
+        : (s.paused ? "休整中" : seal && step > 0.19 ? "本战后到港" : "每战装载 +" + info.pace) +
+            "　可领 " +
+            count +
+            " 单",
+      314,
+      31,
+      20,
+      full ? "#ffdf8c" : "#f0dec0",
+      "left",
+    );
+    c.restore();
+  }
+  // The contact clock intentionally holds a heavy blow. The bright
+  // edge should finish during that pause. Sample the unheld expedition
+  // time so a paused frame and a replay still show exactly the same hit.
+  function sentryGlint(c, hit, x, y, age, color, feedback, mini) {
+    const duration = feedback ? (hit.finish ? 0.107 : hit.crit ? 0.089 : 0.068) : 0.037;
+    if (age >= duration || age < 0) return;
+    const u = age / duration;
+    const size = (hit.finish ? 1.302 : hit.crit ? 1.151 : 1) * (mini ? 0.88 : 1);
+    const tint = hit.absorbed ? "#88e9ff" : color;
+    c.save();
+    c.translate(x - 39, y + 11);
+    c.rotate(hit.lane ? 0.38 + hit.lane * 0.149 : -0.629);
+    c.scale(size, size);
+    const glow = feedback ? (feedback > 1 ? 0.712 : 0.593) : 0.288;
+    light(c, 0, 0, 26, tint, glow * (1 - u) ** 2);
+    if (feedback) {
+      c.globalAlpha *= glow;
+      flare(c, 0, 0, tint, u, 0.582);
+      if (hit.finish || hit.crit) pulse(c, 0, 0, tint, u, 31);
+    }
+    c.restore();
+  }
+  function impact(c, plan, x, y, p, mini, route, ground, feedback, chapter, elapsed) {
     for (const hit of plan.hits) {
       const d = p - hit.at;
       if (d < 0 || d > 0.6) continue;
       const color = Q.party[hit.id].color,
         amount = hit.finish ? 1.55 : hit.crit ? 1.26 : 1;
-      burst(c, x - 41, y, d / 0.32, color);
-      flare(c, x - 35, y, color, d / 0.213, amount);
-      if (hit.crit || hit.finish) pulse(c, x - 35, y, color, d / 0.32, 97);
-      if (hit.finish) burst(c, x + 16, y - 31, (d - 0.044) / 0.4, "#ffd880");
-      if (mini && hit.lane) continue;
+      if (!mini) fragments(c, hit, route, x - 36, y, ground, d, feedback);
+      if (plan.search) sentryGlint(c, hit, x, y, elapsed - hit.at, color, feedback, mini);
+      else {
+        burst(c, x - 41, y, d / 0.32, color);
+        flare(c, x - 35, y, color, d / 0.213, amount);
+        if (hit.crit || hit.finish) pulse(c, x - 35, y, color, d / 0.32, 97);
+        if (hit.finish) burst(c, x + 16, y - 31, (d - 0.044) / 0.4, "#ffd880");
+      }
+      if (chapter || (mini && hit.lane)) continue;
       const q = d / 0.6;
       c.save();
       c.globalAlpha *= clamp(1.88 - 1.95 * q);
@@ -519,12 +781,12 @@ const Expedition = (() => {
       c.restore();
     }
   }
-  function air(c, route, t) {
+  function air(c, route, t, mini) {
     c.save();
     c.globalCompositeOperation = "lighter";
     const color = ["#96eff3", "#ff862f", "#d6adff", "#61e8eb"][route];
     c.fillStyle = color;
-    for (let i = 0; i < 84; i++) {
+    for (let i = 0; i < (mini ? 27 : 58); i++) {
       const speed = 0.51 + ((i * 67) % 120) * 0.008;
       const u = t * speed;
       const x = ((i * 149.41 + u * 5) % 1200) + 13 * Math.cos(u + i);
@@ -550,16 +812,17 @@ const Expedition = (() => {
     sheetWidth = 384,
     sheetHeight = 272;
   function hide(c, i, frame, x, y, scale = 1) {
+    const density = hides.naturalWidth === 3840 ? 1.25 : 1;
     const sx = (frame % 8) * sheetWidth,
       sy = (2 * i + (frame >> 3)) * sheetHeight;
     const anchor = [246, 254, 247, 252][i],
       size = scale * [0.934, 0.931, 1.117, 0.887][i];
     c.drawImage(
       hides,
-      sx,
-      sy,
-      sheetWidth,
-      sheetHeight,
+      sx * density,
+      sy * density,
+      sheetWidth * density,
+      sheetHeight * density,
       x - 192 * size,
       y - anchor * size,
       sheetWidth * size,
@@ -673,7 +936,7 @@ const Expedition = (() => {
     c.fillStyle = "#ffffff5c";
     c.fillRect(x, y, u * w, 2);
   }
-  function huntLedger(c, plan, i, p, last, age, mini) {
+  function huntLedger(c, plan, i, p, last, age, mini, replay, marks) {
     const h = plan.hunt,
       spec = H.beasts[i];
     const act = h.responses.filter((a) => p >= a.at).at(-1),
@@ -681,7 +944,8 @@ const Expedition = (() => {
     const morale = latest?.resolve ?? h.morale,
       guard = latest?.poise ?? h.armor;
     const hp = last?.hp ?? plan.health;
-    const lag = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.241))) / plan.health);
+    const prior = last ? (plan.hits[plan.hits.indexOf(last) - 1]?.hp ?? plan.health) : hp;
+    const lag = (hp + (prior - hp) * (1 - clamp(age / 0.241))) / plan.health;
     const y = mini ? 99 : 109;
     const w = mini ? 287 : 285;
     const name = (mini ? "" : H.traits[h.trait] + " · ") + spec.name;
@@ -701,21 +965,32 @@ const Expedition = (() => {
     );
     if (!mini) {
       const next = h.responses.find((a) => p < a.at);
-      const status =
-        act && p < act.at + 0.445
+      const heal = latest === last && last?.id === 5 && age < 0.37 ? Scenic.morale(plan, last) : 0;
+      const reply = act && p < act.at + 0.445;
+      const status = heal
+        ? "士气 +" + heal
+        : reply
           ? act.broken
             ? "破防打断"
             : act.parry
-              ? "架挡反击"
-              : "士气 −" + act.amount
+              ? "架挡成功"
+              : "士气 −" + -Scenic.morale(plan, act)
           : next && p > next.at - 0.44
             ? spec.attack + "　蓄势"
             : "";
-      if (status) text(c, status, 169, y + 51, 25, act && act.parry ? "#a5f9ef" : "#ffca88");
+      if (status)
+        text(
+          c,
+          status,
+          169,
+          y + 51,
+          25,
+          heal || (reply && (act.parry || act.broken)) ? "#a5f9ef" : "#ffca88",
+        );
       if (p < h.finish)
         text(
           c,
-          H.titles[h.tier] + "　·　" + (p < 0 ? "遭遇" : Math.min(4, 1 + Math.floor(p)) + " / 4 回合"),
+          H.titles[h.tier] + "　·　" + (p < 0 ? "遭遇" : 1 + (last?.turn ?? 0) + " / 4 回合"),
           600,
           103,
           22,
@@ -723,7 +998,13 @@ const Expedition = (() => {
         );
     }
     if (p >= h.finish) {
-      const label = h.win ? "悬赏达成　" + spec.mark + " +" + h.prize : h.resolve ? "目标逃走" : "士气耗尽";
+      const label = h.win
+        ? replay?.trial
+          ? "试演 · 击破"
+          : "悬赏达成　" + (marks ? spec.mark + " +" + marks : "仓库已满")
+        : h.resolve
+          ? "目标逃走"
+          : "士气耗尽";
       const tint = h.win ? "#ffdd93" : "#ffc2a3";
       c.save();
       const bg = c.createLinearGradient(360, 0, 840, 0);
@@ -738,14 +1019,18 @@ const Expedition = (() => {
     }
   }
   const sentries = FrostSentries.create({ text, light, burst, slash, pulse, clamp });
+  const rescue = FrostRescue.create({ text, light, burst, pulse });
   const scenes = new WeakMap();
-  function paint(canvas, s, mini = false, cue = null, feedback = 1) {
+  function paint(canvas, s, mini = false, cue = null, feedback = 1, replay = null) {
     const c = canvas.getContext("2d"),
       k = s.tick,
       l = s.laps,
       route = Frost.route(s),
       image = backgrounds[route];
     const site = s.relics?.sites[route];
+    const chapter = replay?.chapter ? replay : null;
+    const trace = Tales.signal(s);
+    const badge = replay && s.badge !== undefined ? s.badge : Q.badge(s);
     const key = [
       route,
       site?.running,
@@ -760,48 +1045,139 @@ const Expedition = (() => {
       s.company.trait,
       s.company.formation,
       s.company.pennants,
+      s.company.banner,
+      s.company.weave?.ties,
+      s.company.drill,
+      badge,
+      s.company.wins[route] === Q.goals[0],
       s.quarry.tier,
+      s.tideworks?.shift,
+      s.tideworks?.frame,
+      s.tideworks?.stage,
+      s.tideworks?.built,
+      trace?.wake,
+      trace?.flag,
+      trace?.proa,
+      trace?.marks,
+      trace?.route,
     ].join("/");
     let scene = scenes.get(canvas);
-    if (!scene || key !== scene.key) {
-      scene = { key, plan: FrostRelics.battle(s, route) || H.fight(s, route), tick: k };
+    if (!scene || key !== scene.key || replay !== scene.replay) {
+      const plan = Tales.decorate(
+        s,
+        route,
+        replay?.plan || FrostRelics.battle(s, route) || H.fight(s, route),
+      );
+      const cast = Tales.cast(s, route, plan);
+      scene = {
+        key,
+        replay,
+        plan,
+        cast,
+        incident: chapter ? null : FrostWayside.arrange(s, route, plan, cast),
+        tick: k,
+        image: plan.elite ? Stage.sheet(route) : null,
+        fleet: cast.wake && route === 3 ? (c, t, mini) => Stage.vessel(c, cast, t, mini) : null,
+      };
       scenes.set(canvas, scene);
     }
-    const { plan } = scene,
-      { boss, hunt, search } = plan;
+    const { plan, cast, incident } = scene,
+      { boss, hunt, search, elite } = plan;
+    // Pausing an expedition should free the canvas budget. A freshly
+    // decoded sheet, changed wallet or resized window still gets a redraw.
+    if (
+      s.paused &&
+      !replay &&
+      [image, sheet, company, companions, foes, hides, drakes].every(
+        (img) => img.complete && img.naturalWidth,
+      ) &&
+      (!elite || scene.image?.complete) &&
+      (!incident || FrostRescue.ready()) &&
+      (!search || sentries.assets()) &&
+      !c.isContextLost?.()
+    ) {
+      const still = [
+        k,
+        mini,
+        feedback,
+        canvas.width,
+        canvas.height,
+        s.tideworks?.load,
+        s.quarry.marks[route],
+        s.company.loot[route],
+        site?.shards,
+        s.tide.glass,
+      ].join("/");
+      if (scene.still === still) return;
+      scene.still = still;
+      scene.freight = null;
+    } else scene.still = null;
     if (!mini) {
       canvas.dataset.progress = String(k);
       canvas.dataset.formation = plan.orders.name;
     }
+    canvas.dataset.banner = String(s.company.banner);
+    canvas.dataset.badge = String(s.company.banner >= 0 ? badge : 0);
+    canvas.dataset.weave = String(s.company.weave?.ties[s.company.banner] ?? 0);
+    canvas.dataset.captain = elite ? plan.name : "";
+    canvas.dataset.incident = incident?.title || "";
+    canvas.dataset.rescue = String(incident?.mode || 0);
+    canvas.dataset.interceptor = String(incident?.main.id ?? -1);
+    canvas.dataset.pairs = cast.pairs.map((p) => p.name).join(" ");
+    canvas.dataset.beacon = cast.call?.skill || "";
     canvas.dataset.route = String(route);
     canvas.dataset.hunt = String(hunt?.tier || 0);
     canvas.dataset.search = String(search ? search.at + 1 : 0);
     const width = 1200;
     if (!mini && canvas.width !== width * 1.5) canvas.width = width * 1.5;
-    const p = (k - 0.208) / 0.172;
+    const elapsed = Scenic.beat(k);
+    const p = Scenic.contact(plan, elapsed, feedback);
     const stats = search ? sentries.roll(search, plan, p) : null;
     const last = plan.hits.filter((h) => h.at <= p).at(-1);
     const age = last ? p - last.at : 1;
     const dead = last?.finish ? clamp((age - 0.066) / 0.345) : 0;
-    const walk = k < 0.208 || dead >= 1 || stats?.retreat > 0;
-    const a = clamp(k / 0.208),
-      t = ((l % 1000) + k) * 8;
+    const walk = elapsed < 0 || (!chapter && dead >= 1 && k >= 0.91) || stats?.retreat > 0;
+    const a = clamp(k / Scenic.tick(0)),
+      pan = 9 + 31 * a,
+      weather = chapter ? chapter.time + route * 3.82 : ((l % 1000) + k) * 8,
+      t = chapter ? 7 + chapter.time * 0.71 : ((l % 1000) + Scenic.tick(p)) * 8;
     const y = baseLine[route];
     const x =
       255 + a * 285 + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0) - (stats?.retreat || 0) * 131;
-    const ex = 965 - a * (hunt ? 231 : search ? 224 : 246);
-    const advance = stats?.stopped ? 0 : clamp((k - 0.91) / 0.09) * 94;
+    const enemy = 965 - a * (hunt ? 231 : search ? 224 : elite ? 212 : 246);
+    const rescueFrame = incident ? FrostWayside.sample(incident, p, x, enemy, y) : null;
+    const ex = enemy + (rescueFrame?.impulse ?? 0);
+    const advance = chapter || stats?.stopped ? 0 : clamp((k - 0.91) / 0.09) * 94;
     const ey =
       y -
-      (hunt ? [96, 101, 138, 76][route] : search ? (boss ? 103 : 78) : route === 3 ? 110 : boss ? 101 : 75);
+      (elite
+        ? Stage.heart[route]
+        : hunt
+          ? [96, 101, 138, 76][route]
+          : search
+            ? boss
+              ? 103
+              : 78
+            : route === 3
+              ? 110
+              : boss
+                ? 101
+                : 75);
     const shake =
       !mini && last && (last.crit || last.finish) && age < 0.132 ? feedback * 3 * (1 - age / 0.132) : 0;
-    const prev = (scene.tick - 0.208) / 0.172;
-    if (!s.paused && cue && k >= scene.tick && k - scene.tick < 0.13) {
-      if (search?.treasure && p >= search.pitch + 0.307 && prev < search.pitch + 0.307) cue(-3);
+    const prev = Scenic.beat(scene.tick);
+    if (!replay && !s.paused && cue && k >= scene.tick && k - scene.tick < 0.13) {
+      if (search?.treasure && elapsed >= search.pitch + 0.307 && prev < search.pitch + 0.307) cue(-3);
       else if (last && last.at > prev && age < 0.2) cue(last.id, last.finish, last.crit, last.absorbed);
-      else if (plan.counters.some((h) => prev < h && p >= h && p - h < 0.2)) cue(-1, false, plan.guard);
-      else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && p >= h.launch)) cue(-2);
+      else if (plan.counters.some((h) => prev < h && elapsed >= h && elapsed - h < 0.2))
+        cue(
+          -1,
+          false,
+          hunt
+            ? hunt.responses.some((h) => h.at > prev && h.at <= elapsed && !h.broken && h.parry)
+            : plan.guard,
+        );
+      else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && elapsed >= h.launch)) cue(-2);
     }
     scene.tick = k;
     c.save();
@@ -810,33 +1186,101 @@ const Expedition = (() => {
     c.imageSmoothingQuality = "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
+    if (chapter) Stage.lens(c, chapter, p, feedback);
     c.translate(Math.sin(97 * age) * shake, Math.cos(age * 145) * shake * 0.76);
-    if (image.naturalWidth) c.drawImage(image, -9 - a * 31, -6, 1250, 491);
-    if (route === 3) foam(c, t, 9 + a * 31, mini);
-    air(c, route, t);
+    if (shake) {
+      const impulse = 1 + shake * (last.finish ? 0.0041 : 0.0026);
+      c.translate(ex, ey);
+      c.scale(impulse, impulse);
+      c.translate(-ex, -ey);
+    }
+    if (image.naturalWidth) c.drawImage(image, -pan, -6, 1250, 491);
+    Scenic.horizon(c, route, weather, pan, y, mini, s.tideworks?.stage === 3, scene.fleet);
+    Stage.mast(c, cast, route, y, weather, pan, mini);
+    if (route === 3) foam(c, weather, pan, mini);
+    air(c, route, weather, mini);
+    if (incident) rescue.behind(c, incident, rescueFrame, y, mini);
+    Cast.transfer(c, cast, plan, x, y, p, mini, feedback, text);
+    const banner = s.company.banner;
+    if (banner >= 0 && s.company.pennants[banner]) {
+      const rear = plan.actors.length - 1;
+      Scenic.standard(
+        c,
+        banner,
+        s.company.pennants[banner],
+        x + plan.orders.offset[rear] + advance,
+        y - (rear === 2 ? 7 : rear === 1 ? 3 : 0),
+        t,
+        k,
+        stats?.retreat || 0,
+        mini,
+        Q.fitting(s.company),
+        badge,
+      );
+    }
+    if (walk && (!stats?.stopped || stats.retreat)) Scenic.footfall(c, route, x + advance, y, t, 0.81, mini);
     for (let lane = 2; lane >= 1; lane--) {
       const id = plan.actors[lane];
       if (id === undefined) continue;
       const ax = x + plan.orders.offset[lane] + advance,
         ay = y - (lane === 1 ? 3 : 7);
-      support(c, id, ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk);
+      support(c, cast.actors[lane], ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk, feedback, mini);
     }
     if (search && sentries.assets())
       sentries.strike(c, plan, route, ex, y, x, t, p, age, dead, last, mini, stats);
+    else if (elite && scene.image.naturalWidth)
+      Stage.captain(c, scene.image, plan, route, ex, y, x, t, p, last, age, dead, feedback, mini, chapter);
     else if (dead < 1) {
       if (hunt) quarry(c, plan, route, ex, y, x, t, p, age, dead, last, mini);
-      else adversary(c, plan, route, ex, y, t, p, walk, age, dead);
+      else adversary(c, plan, route, ex, y - (rescueFrame?.lift ?? 0), t, p, walk, age, dead, last);
     }
-    duel(c, plan, x, y, t, p, walk, advance);
+    duel(c, plan, x, y, t, p, walk, advance, ex - 35, ey, cast.actors[0], feedback, mini);
+    if (incident) rescue.front(c, incident, rescueFrame, x, y, plan.orders.offset, mini, feedback);
+    if (chapter) Stage.ending(c, chapter, y);
     if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini);
-    impact(c, plan, ex, ey, p, mini);
+    Scenic.foreground(c, route, weather, pan, mini);
+    impact(c, plan, ex, ey, p, mini, route, y, feedback, chapter, elapsed);
+    if (chapter) {
+      c.restore();
+      c.restore();
+      return;
+    }
     if (search) {
       if (!stats.ended || (stats.hp && !stats.retreat))
         sentries.health(c, plan, route, ex, y, stats, age, last, mini);
-      sentries.treasure(c, plan, route, ex, y, t, p, stats, mini);
-    } else if (hunt) huntLedger(c, plan, route, p, last, age, mini);
+      if (!replay?.trial) {
+        const amount = search.treasure
+          ? (replay?.shards ?? Q.credit(site.shards, search.treasure))
+          : (replay?.spoils ?? Q.credit(s.company.loot[route], plan.bounty));
+        sentries.treasure(c, plan, route, ex, y, t, p, stats, mini, amount);
+      } else if (stats.ended) {
+        c.fillStyle = "#080e1aeb";
+        c.fillRect(466, 78, 268, 56);
+        text(c, stats.hp ? "试演 · 撤回" : "试演 · 通过本室", 600, 116, 26, "#ffe4a6");
+      }
+    } else if (hunt)
+      huntLedger(
+        c,
+        plan,
+        route,
+        p,
+        last,
+        age,
+        mini,
+        replay,
+        replay?.marks ?? Q.credit(s.quarry.marks[route], hunt.prize),
+      );
     else if (!last?.finish) {
-      const top = route === 3 ? (boss ? 93 : 113) : y - (boss ? 221 : 183);
+      // Keep the readout above the falling load through the whole shot.
+      const top = incident
+        ? 95
+        : elite
+          ? y - Stage.heights[route]
+          : route === 3
+            ? boss
+              ? 93
+              : 113
+            : y - (boss ? 221 : 183);
       const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.236))) / plan.health);
       const size = boss ? 210 : 162;
@@ -860,18 +1304,20 @@ const Expedition = (() => {
         c.ellipse(px, py, 3.3 + Math.cos(j + v * 12), 5.4, j + v * 6, 0, tau);
         c.fill();
       }
-      if (dead > 0.39)
+      if (dead > 0.39) {
+        const spoils = replay?.spoils ?? Q.credit(s.company.loot[route], plan.bounty);
+        const glass = route === 3 ? (replay?.glass ?? Q.credit(s.tide.glass, boss ? 3 : 1)) : 0;
         text(
           c,
           Q.names[route] +
-            " +" +
-            plan.bounty +
-            (mini ? "" : route === 3 ? "　潮晶 +" + (boss ? 3 : 1) : boss ? "　首领击破" : ""),
+            (spoils ? " +" + spoils : "已满") +
+            (mini ? "" : route === 3 ? "　潮晶" + (glass ? " +" + glass : "已满") : boss ? "　首领击破" : ""),
           ex + 30,
           y - 99 - v * 31,
           29,
           Q.colors[route],
         );
+      }
     }
     c.restore();
     if (search) sentries.bar(c, s, plan, route, stats, k, mini);
@@ -895,15 +1341,44 @@ const Expedition = (() => {
             ? H.beasts[route].mark + " " + s.quarry.marks[route] + "　·　悬赏战"
             : s.quarry.tier[route]
               ? H.titles[s.quarry.tier[route]] + "　·　再战 " + (4 - (l % 5)) + " 场遇首领"
-              : Q.names[route] + " " + s.company.loot[route] + "　·　" + (boss ? "首领战" : "自动战斗"),
+              : Q.names[route] +
+                " " +
+                s.company.loot[route] +
+                "　·　" +
+                (boss ? "首领战" : replay ? "回放" : "自动战斗"),
         1181,
         35,
         23,
         Q.colors[route],
         "right",
       );
+      if (!hunt) freight(c, s, route, scene, k);
+      if (incident) rescue.caption(c, incident, rescueFrame);
       c.fillStyle = "#91ecbc";
       c.fillRect(0, 472, k * width, 8);
+    }
+    // Award the story only after the fifth actual deposit. A trial, a
+    // seek in the battle ledger or a mini view cannot announce an unlock.
+    if (!mini && !replay && !s.paused && !search && s.company.wins[route] === Q.goals[0] && k < 0.61) {
+      c.save();
+      c.globalAlpha *= clamp((0.61 - k) * 7);
+      const ribbon = c.createLinearGradient(325, 0, 875, 0);
+      for (const [stop, tone] of [
+        [0, "#0b121800"],
+        [0.16, "#0b1218ee"],
+        [0.84, "#0b1218ee"],
+        [1, "#0b121800"],
+      ])
+        ribbon.addColorStop(stop, tone);
+      c.fillStyle = ribbon;
+      c.fillRect(325, 53, 550, 48);
+      text(c, "见闻已解锁　·　编队与见闻 › " + Tales.books[route].title, 600, 85, 21, Q.colors[route]);
+      c.restore();
+    }
+    if (replay?.trial) {
+      c.fillStyle = "#301c13";
+      c.fillRect(975, 0, 225, search ? 55 : 51);
+      text(c, "战术试演", 1087, 36, 24, "#ffcf8f");
     }
     c.restore();
   }
@@ -919,14 +1394,14 @@ const Expedition = (() => {
       Math.min(canvas.width / 331, canvas.height / 222),
     );
   };
-  paint.member = (canvas, id, stance = 2) => {
+  paint.member = (canvas, id, stance = 2, s = null) => {
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);
     c.save();
     c.translate(canvas.width / 2, canvas.height * 0.935);
     const scale = Math.min(canvas.height / 165, canvas.width / 151);
     c.scale(scale, scale);
-    soldier(c, id, stance, 0, 0, true);
+    soldier(c, id, stance, 0, 0, true, 0, s ? { id, rank: s.company.rank[id], trait: Q.skill(s, id) } : null);
     c.restore();
   };
   // A reduced live card instead of a second copy of a large embedded texture.
@@ -938,7 +1413,9 @@ const Expedition = (() => {
   };
   paint.ready = () =>
     Promise.all(
-      [...backgrounds, sheet, company, companions, foes, drakes, hides].map((image) => image.decode()),
+      [...backgrounds, sheet, company, companions, foes, drakes, hides, FrostRescue.sheet].map((image) =>
+        image.decode(),
+      ),
     );
   return paint;
 })();

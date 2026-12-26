@@ -212,6 +212,7 @@ const FrostNeighbors = (() => {
     version: 1,
     post: -1,
     rank: residents.map(() => 0),
+    lamps: residents.map(() => 0),
     active: residents.map(() => false),
     progress: residents.map(() => 0),
   });
@@ -234,6 +235,7 @@ const FrostNeighbors = (() => {
       !!b &&
       b.version === 1 &&
       list(b.rank, (n) => ok(n, 3)) &&
+      list(b.lamps, (n,i) => ok(n,2) && (!n || b.rank[i] > 0)) &&
       list(b.active, (n) => typeof n === "boolean") &&
       list(b.progress, (n, i) => {
         if ((b.rank[i] || b.active[i]) && (!s.civic.open || !known(s, i))) return false;

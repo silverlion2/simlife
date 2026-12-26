@@ -117,7 +117,7 @@ test("fifteen-key profiles preserve numeric attacks and still reach every new lo
   assert.equal(PC.action(mapped, "Digit2"), "KeyJ");
   assert.equal(PC.action(mapped, "Numpad3"), "KeyF");
   assert.equal(mapped.focus, 2);
-  assert.equal(new Set(mapped.keys).size, 18);
+  assert.equal(new Set(mapped.keys).size, PC.defaults.length);
   for (let i = 0; i < 3; i++) {
     assert.equal(PC.action(mapped, mapped.keys[15 + i]), "Digit" + (i + 1));
     assert(PC.assign(mapped, 15 + i, "Numpad" + (1 + i)));

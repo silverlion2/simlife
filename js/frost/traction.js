@@ -130,10 +130,10 @@ const FrostTraction = (() => {
         0.116 * rain(x * 1.389, z * 1.389);
       return depth > 0.664 ? "water" : "stone";
     }
-    if (g.wreck) return "deck";
+    if (g.wreck || g.boarding) return "deck";
     if (g.town) return min(abs(x) - 2.8, abs(z) - 2.45) > 0.341 ? "earth" : "stone";
     if (g.zone === 3) return "water";
-    if (g.zone === 4) return "bronze";
+    if (g.zone === 4 || g.finale) return "bronze";
     if (g.zone === 5) return "stone";
     const r = hypot(x, z);
     const noise = 0.5 + 0.27 * sin(x * 1.24 - sin(z * 2.9)) + 0.23 * sin(-z * 0.91 + sin(x * 2.23));

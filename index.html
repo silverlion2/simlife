@@ -10,13 +10,22 @@
     <link rel="stylesheet" href="css/frost.css" />
     <link rel="stylesheet" href="css/chronicle.css" />
     <link rel="stylesheet" href="css/armory.css" />
+    <link rel="stylesheet" href="css/hallmark.css" />
     <link rel="stylesheet" href="css/loom.css" />
+    <link rel="stylesheet" href="css/livery.css" />
+    <link rel="stylesheet" href="css/gadgets.css" />
+    <link rel="stylesheet" href="css/fittings.css" />
+    <link rel="stylesheet" href="css/likeness.css" />
     <link rel="stylesheet" href="css/lattice.css" />
     <link rel="stylesheet" href="css/soulbook.css" />
     <link rel="stylesheet" href="css/guild.css" />
     <link rel="stylesheet" href="css/camp.css" />
+    <link rel="stylesheet" href="css/ballads.css" />
+    <link rel="stylesheet" href="css/wayside.css" />
+    <link rel="stylesheet" href="css/roadbook.css" />
     <link rel="stylesheet" href="css/reliquary.css" />
     <link rel="stylesheet" href="css/school.css" />
+    <link rel="stylesheet" href="css/sequence.css" />
     <link rel="stylesheet" href="css/desktop.css" />
     <link rel="stylesheet" href="css/battles.css" />
     <link rel="stylesheet" href="css/bastion.css" />
@@ -24,6 +33,21 @@
     <link rel="stylesheet" href="css/charter.css" />
     <link rel="stylesheet" href="css/lantern.css" />
     <link rel="stylesheet" href="css/rubbings.css" />
+    <link rel="stylesheet" href="css/lockyard.css" />
+    <link rel="stylesheet" href="css/reprise.css" />
+    <link rel="stylesheet" href="css/leaves.css" />
+    <link rel="stylesheet" href="css/records.css" />
+    <link rel="stylesheet" href="css/depot.css" />
+    <link rel="stylesheet" href="css/nightdesk.css" />
+    <link rel="stylesheet" href="css/crossroads.css" />
+    <link rel="stylesheet" href="css/latitude.css" />
+    <link rel="stylesheet" href="css/binnacle.css" />
+    <link rel="stylesheet" href="css/gangway.css" />
+    <link rel="stylesheet" href="css/counterplay.css" />
+    <link rel="stylesheet" href="css/conversation.css" />
+    <link rel="stylesheet" href="css/atelier.css" />
+    <link rel="stylesheet" href="css/arrival.css" />
+    <link rel="stylesheet" href="css/handbook.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -155,6 +179,12 @@
           <strong></strong>
           <span></span>
         </button>
+        <button id="ribbon" data-go="fieldbook" title="打开守灯人手记　F1">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4c3-1 7 0 9 2 2-2 6-3 9-2v15c-3-1-7 0-9 2-2-2-6-3-9-2Zm9 2v15M16 4v8l1.5-2 1.5 2V4" />
+          </svg>
+          <span>守灯人手记</span><kbd>F1</kbd>
+        </button>
         <div id="place">
           <div><b></b></div>
           <section id="bossMeter" role="meter" aria-label="首领生命" aria-valuemin="0" hidden>
@@ -162,8 +192,12 @@
             <span></span>
           </section>
           <small></small>
+          <output id="beat" aria-label="当前目标出招时机" aria-live="off" hidden>
+            <i></i><span></span><i></i>
+          </output>
           <nav id="chartLinks" aria-label="港口海图">
             <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
+            <button id="helmLink" data-act="pilot" title="七帆之约 · 驾船探索近海">掌舵 <kbd data-keycap="8">X</kbd></button>
             <button id="sailing" data-go="trade" title="四海航会 (F7)" hidden><span></span> <kbd>F7</kbd></button>
           </nav>
         </div>
@@ -184,10 +218,39 @@
           </button>
         </section>
         <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
+        <button id="hail" data-act="hail" hidden aria-label="交谈"></button>
+        <button class="worldLabel" id="postSign" data-go="depot" hidden>北境驿亭</button>
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
         <button id="return" data-go="leave" hidden>返回霜港　T</button>
         <button id="dpTracker" data-go="depths" hidden><b>沉城舆图 <kbd>M</kbd></b><span></span></button>
         <button id="dpUse" data-act="dpUse" hidden><kbd data-keycap="9">Z</kbd><span></span></button>
+        <section id="eveHud" hidden aria-label="守夜灯绳">
+          <button id="eveChart" data-act="eveChart" title="守夜地图与操作 (M)">
+            <span><strong id="evePhase"></strong><span id="eveTally"></span><kbd>M</kbd></span>
+            <div id="eveMeters" hidden>
+              <div><i id="eveLength"></i></div>
+              <span><span id="eveMode"></span><span id="eveHit"></span></span>
+            </div>
+            <small id="eveSupport"></small>
+          </button>
+          <button id="eveUse" hidden data-act="eveUse"><kbd>Z</kbd><span></span></button>
+        </section>
+        <section id="postHud" hidden aria-label="护送灯车">
+          <div id="postRail">
+            <button id="postLedger" data-go="roadmap">
+              <span><strong>灯车</strong> <span id="postHp"></span><span id="postWard"></span></span>
+              <div><i id="postHealth"></i></div>
+              <span><span id="postKit"></span><span id="postTracker"></span><kbd>M</kbd></span>
+            </button>
+            <div class="post-tools">
+              <button id="postUse" data-act="postUse"><kbd>Z</kbd><span></span></button>
+              <button id="postService" data-act="postRepair" hidden>修车</button>
+            </div>
+            <div id="postClock" hidden><i></i><b></b></div>
+          </div>
+          <div id="postLine" hidden></div>
+          <div id="postFork" hidden></div>
+        </section>
         <button id="routeChart" data-go="rooms" hidden>遗迹地图 <kbd>M</kbd></button>
         <button id="signal" data-act="signal" hidden><kbd data-keycap="8">X</kbd><b></b><small></small><i></i></button>
         <button id="pact" data-act="pact" hidden>
@@ -244,11 +307,26 @@
             <button id="wind" data-steel="wind"><kbd data-keycap="7">L</kbd> <b></b> <span></span></button>
           </div>
           <div id="fieldArms" aria-label="随身兵装" hidden></div>
+          <button id="gearDevice" data-act="gearworksUse" hidden></button>
           <div id="skills"></div>
           <div id="xp"><i></i></div>
         </section>
         <nav id="nav"></nav>
       </div>
+      <section id="fireside" role="dialog" aria-modal="true" aria-labelledby="speakerName" aria-describedby="speakerLine" hidden>
+        <div class="talk-head">
+          <div class="talk-page"></div>
+          <aside>
+            <button data-answer="portrait"><kbd>F3</kbd> 保存留影</button>
+            <button data-answer="hud"><kbd>H</kbd> 隐藏界面</button>
+            <button data-answer="close"><kbd>Esc</kbd> 告辞</button>
+          </aside>
+        </div>
+        <div class="talk-band">
+          <div class="talk-speech" aria-live="polite"></div>
+          <nav class="talk-nav" aria-label="选择回应"></nav>
+        </div>
+      </section>
       <aside id="stillHud" aria-label="战场定格" hidden>
         <header><span>战场定格</span><strong id="stillTitle"></strong><small id="stillSite"></small></header>
         <div id="reviewHead" hidden>
@@ -341,6 +419,17 @@
           <div id="content"></div>
         </section>
       </div>
+      <section id="pilotDesk" role="dialog" aria-label="七帆之约" tabindex="-1" aria-modal="true" hidden></section>
+      <section id="whaleFilm" role="dialog" tabindex="-1" aria-modal="true" aria-label="雾尽长歌 · 归潮" hidden>
+        <strong>雾尽长歌</strong>
+        <p aria-live="polite"></p>
+        <div>
+          <button type="button" data-film="hold" title="暂停或继续　P">暂停 <kbd>P</kbd></button>
+          <button type="button" data-film="still" title="保存无界面的画面　F3">留影 <kbd>F3</kbd></button>
+          <button type="button" data-film="skip" title="跳过演出　空格或 Esc">跳过 <kbd>空格</kbd></button>
+        </div>
+        <i aria-hidden="true"></i>
+      </section>
       <div id="notice" role="status" aria-live="polite"></div>
       <aside id="tip" hidden></aside>
       <div id="transition" role="status" hidden>
@@ -351,8 +440,16 @@
         </section>
       </div>
     </main>
+    <dialog id="saveGuard" aria-labelledby="saveGuardTitle" aria-describedby="saveGuardHint">
+      <div>
+        <h2 id="saveGuardTitle">霜港已在另一个窗口打开</h2>
+        <p id="saveGuardHint">请在原窗口继续游玩。要切换到这里，先关闭原窗口，再重新载入。</p>
+        <button id="guardExport" hidden>导出本窗口的进度</button>
+        <button id="guardReload">重新载入</button>
+      </div>
+    </dialog>
     <div id="loading" role="status">
-      <img id="loadingVista" src="assets/frost/path.png" alt="" fetchpriority="high" />
+      <img id="loadingVista" src="assets/frost/dawn.webp" alt="" fetchpriority="high" />
       <section class="masthead">
         <div class="crest" aria-hidden="true">
           <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
@@ -370,6 +467,7 @@
         <small>正在准备城镇与远征图景…</small>
       </section>
     </div>
+    <section id="entryHaven" role="dialog" aria-modal="true" aria-labelledby="entryGame" tabindex="-1" hidden></section>
     <script src="vendor/three-180.min.js"></script>
     <script src="js/frost/conditions.js"></script>
     <script src="js/frost/fletching.js"></script>
@@ -382,6 +480,7 @@
     <script src="js/frost/limbs.js"></script>
     <script src="js/frost/crates.js"></script>
     <script src="js/frost/voyage.js"></script>
+    <script src="js/frost/canto.js"></script>
     <script src="js/frost/trail.js"></script>
     <script src="js/frost/trajectory.js"></script>
     <script src="js/frost/plume.js"></script>
@@ -405,6 +504,11 @@
     <script src="js/frost/debris.js"></script>
     <script src="js/frost/heraldry.js"></script>
     <script src="js/frost/impact.js"></script>
+    <script src="js/frost/warband.js"></script>
+    <script src="js/frost/regalia.js"></script>
+    <script src="js/frost/roadborn.js"></script>
+    <script src="js/frost/boarding-course.js"></script>
+    <script src="js/frost/marionette.js"></script>
     <script src="js/frost/arsenal.js"></script>
     <script src="js/frost/journal.js"></script>
     <script src="js/frost/lattice.js"></script>
@@ -418,9 +522,17 @@
     <script src="js/frost/wreck.js"></script>
     <script src="js/frost/watch.js"></script>
     <script src="js/frost/civic.js"></script>
+    <script src="js/frost/alleys.js"></script>
+    <script src="js/frost/itinerary.js"></script>
     <script src="js/frost/company.js"></script>
     <script src="js/frost/relics.js"></script>
     <script src="js/frost/talismans.js"></script>
+    <script src="js/frost/nightfall.js"></script>
+    <script src="js/frost/seaway.js"></script>
+    <script src="js/frost/ballads.js"></script>
+    <script src="js/frost/leadline.js"></script>
+    <script src="js/frost/gunnery.js"></script>
+    <script src="js/frost/helm.js"></script>
     <script src="js/frost/ballistics.js"></script>
     <script src="js/frost/temper.js"></script>
     <script src="js/frost/channel.js"></script>
@@ -443,14 +555,41 @@
     <script src="js/frost/chase.js"></script>
     <script src="js/frost/relay.js"></script>
     <script src="js/frost/fencing.js"></script>
+    <script src="js/frost/livery.js"></script>
+    <script src="js/frost/likeness.js"></script>
+    <script src="js/frost/writ.js"></script>
     <script src="js/frost/kits.js"></script>
+    <script src="js/frost/hallmark.js"></script>
+    <script src="js/frost/gadgets.js"></script>
+    <script src="js/frost/lampline.js"></script>
+    <script src="js/frost/firethief.js"></script>
+    <script src="js/frost/boarding-steel.js"></script>
+    <script src="js/frost/boarding.js"></script>
+    <script src="js/frost/curfew.js"></script>
+    <script src="js/frost/wayline.js"></script>
+    <script src="js/frost/teamster.js"></script>
+    <script src="js/frost/postroad.js"></script>
+    <script src="js/frost/waylay.js"></script>
+    <script src="js/frost/caravan.js"></script>
+    <script src="js/frost/tideworks.js"></script>
+    <script src="js/frost/dispatches.js"></script>
+    <script src="js/frost/atelier.js"></script>
+    <script src="js/frost/sequence.js"></script>
     <script src="js/frost/model.js"></script>
     <script src="js/frost/vault.js"></script>
+    <script src="js/frost/records.js"></script>
+    <script src="js/frost/archives.js"></script>
     <script src="js/frost/daylight.js"></script>
     <script src="js/frost/art.js"></script>
+    <script src="js/frost/waycoach.js"></script>
     <script src="js/frost/contours.js"></script>
     <script src="js/frost/coverage.js"></script>
+    <script src="js/frost/lighting.js"></script>
+    <script src="js/frost/paving.js"></script>
+    <script src="js/frost/braziers.js"></script>
     <script src="js/frost/harbor-pass.js"></script>
+    <script src="js/frost/loadpath.js"></script>
+    <script src="js/frost/loadpath-art.js"></script>
     <script src="js/frost/motion.js"></script>
     <script src="js/frost/bindsteel.js"></script>
     <script src="js/frost/measure.js"></script>
@@ -478,13 +617,31 @@
     <script src="js/frost/plates.js"></script>
     <script src="js/frost/town.js"></script>
     <script src="js/frost/workshop.js"></script>
+    <script src="js/frost/automata.js"></script>
+    <script src="js/frost/joinery.js"></script>
+    <script src="js/frost/picket.js"></script>
+    <script src="js/frost/drafting.js"></script>
+    <script src="js/frost/drawing.js"></script>
     <script src="js/frost/parcels.js"></script>
     <script src="js/frost/traffic.js"></script>
+    <script src="js/frost/lockspan.js"></script>
+    <script src="js/frost/posthouse.js"></script>
+    <script src="js/frost/harborlife.js"></script>
+    <script src="js/frost/seasonal.js"></script>
     <script src="js/frost/patrol.js"></script>
     <script src="js/frost/land.js"></script>
+    <script src="js/frost/ridgeline.js"></script>
+    <script src="js/frost/hillfort.js"></script>
+    <script src="js/frost/switchback.js"></script>
+    <script src="js/frost/upland.js"></script>
+    <script src="js/frost/leafbridge.js"></script>
+    <script src="js/frost/mileposts.js"></script>
+    <script src="js/frost/passage.js"></script>
     <script src="js/frost/intaglio.js"></script>
     <script src="js/frost/sanctuary.js"></script>
+    <script src="js/frost/likeness-rig.js"></script>
     <script src="js/frost/warrior.js"></script>
+    <script src="js/frost/nightmask.js"></script>
     <script src="js/frost/deepfolk.js"></script>
     <script src="js/frost/dredger.js"></script>
     <script src="js/frost/lamplighter.js"></script>
@@ -498,6 +655,14 @@
     <script src="js/frost/carapace.js"></script>
     <script src="js/frost/brine.js"></script>
     <script src="js/frost/leviathan.js"></script>
+    <script src="js/frost/rorqual.js"></script>
+    <script src="js/frost/skywhale.js"></script>
+    <script src="js/frost/bindings.js"></script>
+    <script src="js/frost/aurora.js"></script>
+    <script src="js/frost/shackles.js"></script>
+    <script src="js/frost/polar.js"></script>
+    <script src="js/frost/unchained.js"></script>
+    <script src="js/frost/lampwork.js"></script>
     <script src="js/frost/raiders.js"></script>
     <script src="js/frost/dragon.js"></script>
     <script src="js/frost/warden.js"></script>
@@ -510,12 +675,23 @@
     <script src="js/frost/freight.js"></script>
     <script src="js/frost/tribute.js"></script>
     <script src="js/frost/flagship.js"></script>
+    <script src="js/frost/crosswind.js"></script>
     <script src="js/frost/coast.js"></script>
     <script src="js/frost/rampart.js"></script>
     <script src="js/frost/adrift.js"></script>
     <script src="js/frost/batteries.js"></script>
     <script src="js/frost/fjord.js"></script>
+    <script src="js/frost/vigil-city.js"></script>
+    <script src="js/frost/openwater.js"></script>
+    <script src="js/frost/homewater.js"></script>
+    <script src="js/frost/bluewater.js"></script>
+    <script src="js/frost/skerries.js"></script>
+    <script src="js/frost/cutters.js"></script>
+    <script src="js/frost/spindrift.js"></script>
+    <script src="js/frost/azimuth.js"></script>
+    <script src="js/frost/prize-deck.js"></script>
     <script src="js/frost/woodline.js"></script>
+    <script src="js/frost/citadel.js"></script>
     <script src="js/frost/pursuit.js"></script>
     <script src="js/frost/rewind.js"></script>
     <script src="js/frost/review.js"></script>
@@ -523,6 +699,8 @@
     <script src="js/frost/footways.js"></script>
     <script src="js/frost/promenade.js"></script>
     <script src="js/frost/townsfolk.js"></script>
+    <script src="js/frost/visage.js"></script>
+    <script src="js/frost/portrait-focus.js"></script>
     <script src="js/frost/citizens.js"></script>
     <script src="js/frost/procession.js"></script>
     <script src="js/frost/survey.js"></script>
@@ -545,6 +723,12 @@
     <script src="js/frost/astral.js"></script>
     <script src="js/frost/contact.js"></script>
     <script src="js/frost/hostile.js"></script>
+    <script src="js/frost/warband-art.js"></script>
+    <script src="js/frost/regalia-art.js"></script>
+    <script src="js/frost/roadborn-art.js"></script>
+    <script src="js/frost/marionette-art.js"></script>
+    <script src="js/frost/roadborn-fx.js"></script>
+    <script src="js/frost/marionette-fx.js"></script>
     <script src="js/frost/orbs.js"></script>
     <script src="js/frost/blades.js"></script>
     <script src="js/frost/volley.js"></script>
@@ -559,10 +743,25 @@
     <script src="js/frost/hunt.js"></script>
     <script src="js/frost/mortar.js"></script>
     <script src="js/frost/companions.js"></script>
+    <script src="js/frost/gadgets-rig.js"></script>
     <script src="js/frost/sigils.js"></script>
+    <script src="js/frost/boarding-uniform.js"></script>
+    <script src="js/frost/boarding-cloth.js"></script>
+    <script src="js/frost/boarding-anchor.js"></script>
+    <script src="js/frost/boarding-art.js"></script>
+    <script src="js/frost/boarding-deck.js"></script>
+    <script src="js/frost/boarding-fx.js"></script>
     <script src="js/frost/view.js"></script>
     <script src="js/frost/sentries.js"></script>
+    <script src="js/frost/scenic.js"></script>
+    <script src="js/frost/story-cast.js"></script>
+    <script src="js/frost/ballad-art.js"></script>
+    <script src="js/frost/wayside.js"></script>
+    <script src="js/frost/rescue.js"></script>
     <script src="js/frost/party.js"></script>
+    <script src="js/frost/story-book.js"></script>
+    <script src="js/frost/lockyard.js"></script>
+    <script src="js/frost/reprise.js"></script>
     <script src="js/frost/reports.js"></script>
     <script src="js/frost/vigil.js"></script>
     <script src="js/frost/battles.js"></script>
@@ -580,18 +779,63 @@
     <script src="js/frost/folk.js"></script>
     <script src="js/frost/brigade.js"></script>
     <script src="js/frost/guild.js"></script>
+    <script src="js/frost/roadbook.js"></script>
     <script src="js/frost/camp.js"></script>
     <script src="js/frost/reliquary.js"></script>
     <script src="js/frost/bounties.js"></script>
+    <script src="js/frost/sequence-ui.js"></script>
     <script src="js/frost/school.js"></script>
     <script src="js/frost/desktop.js"></script>
     <script src="js/frost/loot.js"></script>
     <script src="js/frost/locker.js"></script>
+    <script src="js/frost/hallmark-ui.js"></script>
+    <script src="js/frost/livery-ui.js"></script>
+    <script src="js/frost/likeness-ui.js"></script>
+    <script src="js/frost/gadgets-ui.js"></script>
     <script src="js/frost/astrolabe.js"></script>
+    <script src="js/frost/fittings.js"></script>
+    <script src="js/frost/fittings-ui.js"></script>
     <script src="js/frost/armory.js"></script>
     <script src="js/frost/loom.js"></script>
     <script src="js/frost/soulbook.js"></script>
     <script src="js/frost/music.js"></script>
+    <script src="js/frost/warband-audio.js"></script>
+    <script src="js/frost/regalia-audio.js"></script>
+    <script src="js/frost/roadborn-audio.js"></script>
+    <script src="js/frost/boarding-audio.js"></script>
+    <script src="js/frost/marionette-audio.js"></script>
+    <script src="js/frost/coach-audio.js"></script>
+    <script src="js/frost/night-audio.js"></script>
+    <script src="js/frost/canto-audio.js"></script>
+    <script src="js/frost/fieldbook.js"></script>
+    <script src="js/frost/fireside.js"></script>
+    <script src="js/frost/parley.js"></script>
+    <script src="js/frost/tributes.js"></script>
+    <script src="js/frost/lampcord.js"></script>
+    <script src="js/frost/reverse-fire.js"></script>
+    <script src="js/frost/watchlights.js"></script>
+    <script src="js/frost/watchtrail.js"></script>
+    <script src="js/frost/face-to-face.js"></script>
+    <script src="js/frost/conversation.js"></script>
+    <script src="js/frost/leaves.js"></script>
+    <script src="js/frost/depot.js"></script>
+    <script src="js/frost/waybill.js"></script>
+    <script src="js/frost/nightdesk.js"></script>
+    <script src="js/frost/nightmap.js"></script>
+    <script src="js/frost/crossroads.js"></script>
+    <script src="js/frost/rose.js"></script>
+    <script src="js/frost/latitude.js"></script>
+    <script src="js/frost/sailing-audio.js"></script>
+    <script src="js/frost/binnacle.js"></script>
+    <script src="js/frost/pilotage.js"></script>
+    <script src="js/frost/gangway.js"></script>
+    <script src="js/frost/counterplay.js"></script>
+    <script src="js/frost/rhythm.js"></script>
+    <script src="js/frost/salute.js"></script>
+    <script src="js/frost/muster.js"></script>
+    <script src="js/frost/arrival.js"></script>
+    <script src="js/frost/handbook.js"></script>
+    <script src="js/frost/interlude.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

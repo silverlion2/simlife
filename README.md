@@ -358,10 +358,10 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 
 使用 `python3 scripts/package-frost.py --archives-only linux windows` 生成并校验两个平台的离线游戏包。省略平台名时只构建当前支持的平台。保留解包目录时去掉 `--archives-only`。跨平台工具链与签名注意事项见 [发行检查表](docs/release-checklist.md)。
 
-桌面版通过 `npm run start:desktop` 启动。运行 `npm run build:web` 可得到三个独立输出。
+桌面版通过 `npm run start:desktop` 启动。运行 `npm run build:web` 提供两种正常冒险的输出。
 
-- `dist/FrostHarbor.html` 内嵌全部资源，可供单文件试玩。受管理的浏览器可能禁用本地页面。
-- `dist/FrostHarbor-Showcase.html` 单独体验已经扩建的港城。开场为精细画质环岛远景，点左上角「开始冒险」进入向导，或点右上角「回到广场」操控 9 级骑士。按 H 可直接挑战覆潮海龙，小队已在海峡远征。在向导里点「暮星骑士」可以查看 10 级骑士、三级灯塔和潮刃。点「守港领主」可以直接预览潮卫、冬猎和夜航配装，体验四只战兽、六阶外闸和 19 栋建筑的港城。确认切换后，可从存档管理恢复上一次进度。体验版独立保存进度与画质。暂停时可选择「还原体验」恢复 18 栋建筑的初始状态。
+- `dist/FrostHarbor.html` 内嵌全部资源，可离线打开并进行完整冒险。受管理的浏览器可能禁用本地页面。
+- 若需要检查旧版展示角色的读档隔离，`npm run test:frost:showcase` 会在 `artifacts/frost/` 单独生成测试样本，发布目录中没有预设角色。
 - `dist/frost/` 可上传至静态主机，部署时保留目录结构，将 `index.html` 设为默认页。无需后端或密钥。上线请使用 HTTPS 并保持站点来源稳定。
 
 `npm run capture:frost` 使用独立 Chromium 环境实拍单文件版，输出到 `artifacts/fidelity/`。首批截图来自新存档，其余使用测试脚本按游戏规则打通六次副本后扩建的城市。只拍部分场景可用 `npm run capture:frost -- new city menus`，三场首领战分别为 `grove`、`foundry`、`court`。战斗和拍摄均实时进行，耗时受设备性能影响。新章节的实拍命令是 `npm run capture:frost -- tide strait beacon2 beacon3 breakwater district sigils`，输出在 `artifacts/upgrade/shots/`。二、三级演示角色按规则累计打赢 3 场、5 场海龙战。

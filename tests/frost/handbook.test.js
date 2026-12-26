@@ -1,0 +1,46 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const H = require("../../js/frost/handbook");
+const PC = require("../../js/frost/desktop");
+
+test("every help topic resolves its own keys against this PC's current bindings", () => {
+  const pc = PC.fresh();
+  assert(PC.assign(pc, 6, "Numpad2"));
+  assert(PC.assign(pc, 0, "Digit7"));
+  assert(PC.assign(pc, 18, "Digit0"));
+  const ids = new Set();
+  const rows = H.index((i) => {
+    assert(PC.names[i]);
+    ids.add(i);
+    return PC.hot(pc, i);
+  }, 5);
+  assert.equal(new Set(rows.map((row) => row.name)).size, rows.length);
+  assert.equal(new Set(rows.map((row) => row.part)).size, 9);
+  assert.equal(ids.size, pc.keys.length);
+  assert.ok(rows.length >= 45);
+  assert.ok(rows.every((row) => !row.body.match(/undefined|\[|\]|\{|\}/)));
+  assert.match(H.find(rows, "  格挡   Numpad2 ")[0].body, /<kbd>N2<\/kbd>/);
+  assert.match(H.find(rows, "闪避  右键")[0].body, /当前为 蓄力/);
+  assert.equal(H.find(rows, "j").length, 0);
+  assert.equal(H.find(rows, "０")[0].name, "随身机关");
+  assert.equal(H.find(rows, "７").length, 3);
+  assert(H.find(rows, "F1").every((row) => row.keys.includes("f1")));
+  assert.deepEqual(H.find(rows, "Space"), H.find(rows, "空格"));
+  assert.deepEqual(H.find(rows, "ESCAPE"), H.find(rows, "Esc"));
+  assert.deepEqual(H.find(rows, "      "), []);
+  assert.deepEqual(H.find(rows, "<input>"), []);
+  assert.equal(H.find(rows, "换电脑")[0].name, "换电脑");
+  for (const row of rows) assert.equal(H.find(rows, row.name)[0].name, row.name);
+});
+
+test("pause reference selects the right chapter even when encounters share a zone", () => {
+  const rows = H.index((i) => PC.hot(PC.fresh(), i), 2);
+  const label = (g) => rows.find((row) => row.part === H.chapter({ zone: 1, ...g })).chapter;
+  assert.equal(label({ town: true }), "初到霜港");
+  for (const mode of ["siege", "vigil", "caravan"]) assert.equal(label({ [mode]: {} }), "守夜与驿路");
+  for (const mode of ["wreck", "boarding"]) assert.equal(label({ [mode]: {} }), "掌舵与航会");
+  for (const mode of ["delve", "leg", "trail", "finale"]) assert.equal(label({ [mode]: {} }), "秘境与归航");
+  assert.equal(label({ practice: {} }), "战斗与走位");
+  assert.equal(label({ zone: 0 }), "战斗与走位");
+});

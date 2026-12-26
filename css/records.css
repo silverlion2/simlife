@@ -1,0 +1,82 @@
+/* Local records follow the gold and dark wood of the captain's desk. */
+#saveGuard {
+  width:min(520px,88vw);
+  color:#f3e8cf;
+  padding:8px;
+  border:1px solid #e7c27a;
+  box-shadow:0 8px 58px #000b;
+  background:linear-gradient(125deg,#253842,#0c1420 74%);
+}
+#saveGuard::backdrop { background:#01060bea; }
+#saveGuard > div {
+  padding:26px;
+  text-align:center;
+  border:1px solid #9a795ec2;
+  background:linear-gradient(#09152648,#09141bb0);
+}
+#saveGuard h2 {font:600 23px var(--serif);color:#ffde9b;letter-spacing:.085em;margin:0 0 18px}
+#saveGuard p {font:16px/1.81 var(--sans);text-wrap:pretty;margin: 0 0 24px}
+#saveGuard button {
+  font-size:16px;
+  padding:11px 17px;
+  margin:4px;
+  color:#ffeecc;
+  border:1px solid #bd9762;
+  background:linear-gradient(#263742,#131e27);
+}
+#saveGuard #guardReload{background:linear-gradient(#835026,#402212)}
+#saveGuard button:is(:focus-visible,:hover) {outline:2px solid #ffe096;outline-offset:2px}
+#content .save-fault {
+  background:linear-gradient(90deg,#6339267a,#331b1466);
+  color:#ffca9c;
+  border-left:2px solid #ffa369;
+  padding:6px 12px;
+  text-align:left;
+  font-size:15px;
+  margin:0 0 10px;
+}
+#content .save-detail h3{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+#content .save-detail time,.copy-row time {
+  color:#ccc8bf;
+  font:14px var(--sans);
+  letter-spacing:.02em;
+  font-variant-numeric: tabular-nums;
+}
+.file-history {margin:0 auto; max-width:790px}
+.copy-row {
+  display:grid;
+  grid-template-columns:1fr 1.7fr auto;
+  gap:20px;
+  align-items:center;
+  background:linear-gradient(90deg,#2837457d,#0c111657);
+  border-block:1px solid #cfa46049;
+  padding:12px 18px;
+  margin-top:8px;
+}
+.copy-row.pin {background:linear-gradient(90deg,#16433e96,#0c171c55);border-color:#7edeca80}
+.copy-row b {
+  color:#f6dbab;
+  font-size:16px;
+}
+.copy-row.pin b {color:var(--jade)}
+#content .copy-row small,.copy-row time {
+  display:block;
+  font-size:14px;
+  margin-top:5px;
+}
+#content .copy-empty {padding:44px 8px; text-align:center; color:#c8c9be}
+#content .file-history .pair {margin-top:18px}
+@media(max-height:680px){
+  .copy-row {padding:8px 16px;margin-top:4px}
+  #content .file-history .pair {margin-top:12px}
+  #content .file-history p {margin:4px 0 10px}
+  #content .save-detail {padding:8px 14px}
+  #content .save-detail small {font-size:13px}
+  #content .save-detail time {font-size:13px}
+}

@@ -149,6 +149,10 @@ const FrostArsenal = (() => {
   const value = (slot, n) => Math.round(scale[slot] * n * 10) / 10;
   const statText = (slot, n) =>
     statNames[slot] + " +" + value(slot, n) + ([0, 1, 4, 7, 11].includes(slot) ? "" : "%");
+  // Convert to the primary stat's units before rounding. A belt and a
+  // chest both grant life but one point on each is worth 2 and 6 HP.
+  const sharedBonus = (g) =>
+    g.bonus && statNames[g.slot] === statNames[g.attr] ? g.bonus * (scale[g.attr] / scale[g.slot]) : 0;
   // Affixes are stored as type + rank + integer percentile. Storing the roll
   // (instead of raw arithmetic results) keeps caps and previews reproducible.
   const edge = [0, 2, 5, 6, 10],
@@ -405,6 +409,9 @@ const FrostArsenal = (() => {
       m.level > 0 &&
       ok(m.skin, names[g.slot].length - 1) &&
       ok(m.dye, dyes.length - 1) &&
+      (m.hallmark === undefined
+        ? m.huntWin === undefined
+        : ok(m.hallmark, 5) && m.hallmark > 0 && g.tier >= 2 && ok(m.huntWin, 1e9) && m.huntWin >= 3) &&
       (m.polish === undefined || ok(m.polish, finishes.length - 1)) &&
       (m.head === undefined || (g.slot === 0 && m.forged === true && fletching.valid(m.head))) &&
       (m.edging === undefined || (g.slot === 9 && m.forged === true && edging.valid(m.edging))) &&
@@ -460,10 +467,13 @@ const FrostArsenal = (() => {
     const q = table[m.id];
     return q.label + " +" + quality(m) + q.unit;
   }
+  const itemLevel = (zone, rank, depth, roll) =>
+    clamp(Math.round(2 + 3 * zone + 2 * (rank - 1) + depth * 2 + roll), 1, 100);
+  const modRank = (level, roll) => Math.min(5, 1 + Math.floor(level / 7) + roll);
   function pickMod(rand, slot, level, exclude) {
     const pool = table.filter((e) => e.allowed.includes(slot) && !exclude.some((q) => q.id === e.id));
     const kind = pool[rand(pool.length)];
-    return { id: kind.id, rank: Math.min(5, 1 + Math.floor(level / 7) + rand(2)), roll: rand(101) };
+    return { id: kind.id, rank: modRank(level, rand(2)), roll: rand(101) };
   }
   function decorate(g, gear, guaranteed = false, seedBonus = 0) {
     const a = g.s.arsenal;
@@ -471,13 +481,7 @@ const FrostArsenal = (() => {
     const { slot, tier } = gear;
     const rand = generator(a.serial + g.s.kills * 517 + gear.base * 177 + seedBonus * 127);
     const m = profile(gear);
-    m.level = Math.min(
-      100,
-      Math.max(
-        1,
-        Math.round(2 + 3 * (g.lootZone ?? g.zone) + 2 * (g.rank - 1) + (g.leg?.depth || 0) * 2 + rand(4)),
-      ),
-    );
+    m.level = itemLevel(g.lootZone ?? g.zone, g.rank, g.leg?.depth || 0, rand(4));
     m.skin = rand(names[slot].length);
     m.family =
       tier >= 2 && (guaranteed || rand(100) < (tier === 3 ? 62 : 36))
@@ -503,6 +507,7 @@ const FrostArsenal = (() => {
       g.locked ||
       g.plus ||
       g.soul ||
+      g.imprint?.hallmark ||
       g.imprint?.family ||
       g.imprint?.forged ||
       g.imprint?.stones.length
@@ -608,12 +613,16 @@ const FrostArsenal = (() => {
     const resistances = [0, m.resFire, m.resIce, m.resStorm].map((v, i) =>
       i ? Math.min(75, m.resist + v) : 0,
     );
+    const crit = base.crit + m.crit * 0.01;
+    const speed = base.speed + 6.1 * m.wind * 0.01;
     return {
       ...base,
       attack: Math.round((base.rawAttack + m.flat) * base.attackRate),
       hp: Math.floor((base.rawLife + m.vital) * base.lifeRate),
-      crit: Math.min(0.8, base.crit + m.crit * 0.01),
-      speed: Math.min(6.1 * 1.7, base.speed + 6.1 * m.wind * 0.01),
+      excessCrit: (base.excessCrit ?? 0) + Math.max(0, crit - 0.8),
+      excessSpeed: (base.excessSpeed ?? 0) + Math.max(0, speed - 6.1 * 1.7),
+      crit: Math.min(0.8, crit),
+      speed: Math.min(6.1 * 1.7, speed),
       m,
       counts,
       active,
@@ -844,6 +853,8 @@ const FrostArsenal = (() => {
             : foe.armor === 3
               ? [-10, 6, 11, 24]
               : [6, -9, 16, 5],
+      [10, -12, 9, 4],
+      foe.marionette ? [13, 16, -11, 3] : foe.kind===1 ? [3,-14,23,4] : [8,-5,3,9],
     ][zone];
     if (!base) return 0;
     const bonus = foe.kind === 2 ? 5 : foe.elite ? 4 : foe.kind === 1 ? (school ? 3 : -7) : 0;
@@ -860,6 +871,13 @@ const FrostArsenal = (() => {
     return 1 - (1 - reduction) * (stat.relic[1] ? 0.88 : 1);
   }
   const schoolBonus = ["steel", "fire", "ice", "storm"];
+  // Two different sources use independent multipliers. Repeating one
+  // inscription is still a single activation, as for every other word.
+  function onIce(stat, source, n = 1) {
+    if (stat.active[4] && source === "meteor") n *= 1.45;
+    if (stat.counts[3] >= 6) n *= 1.4;
+    return n;
+  }
   function factor(stat, zone, e, school, source, combo = false) {
     if (source === "direct") return 1;
     const m = stat.m;
@@ -893,25 +911,22 @@ const FrostArsenal = (() => {
     if (e.kind === 2 || e.elite) n *= 1 + m.giant * 0.01;
     if (e.hp / e.max < 0.25) n *= 1 + m.finish * 0.01;
     if (e.breach > 0) n *= 1 + m.expose * 0.01;
-    if (conditions.ice(e) > 0) {
-      if (stat.active[4] && source === "meteor") n *= 1.45;
-      if (stat.counts[3] >= 6) n *= 1.4;
-    }
-    return n;
+    return conditions.ice(e) > 0 ? onIce(stat, source, n) : n;
   }
   function interval(stat, i, base) {
     if (i === 0) return (base * stat.weapon.delay * (stat.balance?.beat ?? 1)) / stat.haste;
     if (i === 4) return base * stat.evasion;
     return i < 4 ? base * stat.cooldown : base;
   }
-  function estimate(stat, level, zone = 0, kind = 0) {
-    const e = { kind, hp: 1, max: 1 },
+  /** @param {{kind:number,hp:number,max:number,material?:string,armor?:number,marionette?:boolean}|null} [foe] */
+  function estimate(stat, level, zone = 0, kind = 0, foe = null) {
+    const e = foe || { kind, hp: 1, max: 1 },
       res = stat.crit * (stat.critDamage - 1) + 1;
     const staff = stat.weapon.name === weapons[4].name,
       bow = stat.weapon.name === weapons[3].name;
     const distribution = typeof level !== "number" && level.spread ? (staff || bow ? 0.822 : 0.9) : 1;
     const headFactor =
-      bow && stat.head ? fletching.resolve(stat.head, enemyArmor.standard(zone, kind), 1).harm : 1;
+      bow && stat.head ? fletching.resolve(stat.head, foe?.material ?? enemyArmor.standard(zone, kind), 1).harm : 1;
     const n =
       stat.attack *
       headFactor *
@@ -1034,6 +1049,7 @@ const FrostArsenal = (() => {
     words,
     sets,
     statText,
+    sharedBonus,
     schools,
     compare,
     initial,
@@ -1045,6 +1061,8 @@ const FrostArsenal = (() => {
     validItem,
     migrate,
     decorate,
+    itemLevel,
+    modRank,
     word,
     quality,
     describe,
@@ -1064,6 +1082,7 @@ const FrostArsenal = (() => {
     resistance,
     mitigation,
     factor,
+    onIce,
     interval,
     estimate,
   };

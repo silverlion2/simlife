@@ -36,14 +36,24 @@ const FrostCadence = (() => {
       )
     );
   }
-  /** @param {(dt: number) => void} [sample] */
-  function run(view, dt, advance, sample) {
+  // DOM timestamps and requestAnimationFrame share the performance time
+  // origin. Include deferred contact time, but never a hidden-tab backlog.
+  function since(view, last, stamp) {
+    if(!Number.isFinite(stamp)||!Number.isFinite(last)||stamp<last)return 0;
+    return Math.min(limit,(stamp-last)*.001+(view.carry||0));
+  }
+  /**
+   * @param {(dt: number) => void} [sample]
+   * @param {(dt: number) => void} [onHold]
+   */
+  function run(view, dt, advance, sample, onHold) {
     let remaining = Math.min(limit, dt + (view.carry || 0));
     let time = 0;
     reset(view);
     while (remaining > 1e-8) {
       const pause = Math.min(view.hold, remaining);
       view.hold -= pause;
+      if(pause)onHold?.(pause);
       remaining -= pause;
       if (remaining < 1e-8) break;
       const span = Math.min(step, remaining);
@@ -55,6 +65,7 @@ const FrostCadence = (() => {
         // A later frame can catch up, up to the normal suspension cap.
         const stopped = Math.min(view.hold, remaining);
         view.hold -= stopped;
+        if(stopped)onHold?.(stopped);
         view.carry = remaining - stopped;
         break;
       }
@@ -75,6 +86,6 @@ const FrostCadence = (() => {
     view.elapsed = 0;
     return time;
   }
-  return { run, reset, contact };
+  return { run, reset, contact, since };
 })();
 if (typeof module !== "undefined") module.exports = FrostCadence;

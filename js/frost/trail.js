@@ -260,11 +260,15 @@ const FrostTrail = (() => {
       attr: Math.floor(g.random() * 4),
       slot,
     };
+    const items = g.summary.gear;
     g.collect({ x: room.x, z: room.z, gear: g.roll(gear, true, room.id) });
+    // Any automatic salvage was already counted by collect.
+    const before = g.s.stock[4];
     g.gain([0, 0, 0, 0, 45]);
-    g.summary.gold += 45;
+    const gold = g.s.stock[4] - before;
+    g.summary.gold += gold;
     g.trail.chest = true;
-    g.emit("cache", room);
+    g.emit("cache", { ...room, gold, retained: g.summary.gear > items });
   }
   function scout(g, dt) {
     const t = g.trail;

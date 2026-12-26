@@ -1,0 +1,193 @@
+/* A single visitor marker. The whole portrait belongs to the live street. */
+#hail{
+  position:absolute;
+  translate:-50% -100%;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:6px 10px;
+  color:#ffe3ab;
+  background:linear-gradient(100deg,#0d1922f2,#101b29d4);
+  box-shadow:0 3px 15px #0008;
+  border:1px solid #ce9b57b8;
+  line-height:1.4;
+  font:600 14px/1.4 var(--serif);
+  white-space:nowrap;
+  text-shadow:0 1px 3px #000;
+  pointer-events:auto;
+}
+#hail:hover,#hail:focus-visible{background:#392817ed;outline:1px solid #e8c180;}
+#hail i{
+  width:14px;height:11px;border-radius:5px;border:1px solid currentColor;
+  position:relative;color:#efc67d;margin:0 2px;
+}
+#hail i:after{content:"";position:absolute;left:3px;top:4px;width:2px;height:2px;box-shadow:4px 0 currentColor;background:currentColor}
+#hail i:before{content:"";position:absolute;bottom:-4px;left:2px;border:3px solid transparent;border-left-color:currentColor;}
+#hail.far{padding:4px 9px;gap:5px;font-size:13px;background:linear-gradient(90deg,transparent,#0b1723d9 21%,#09141ddb 84%,transparent);box-shadow:none;border-color:transparent;}
+#hail.urgent,#hail.urgent i,#hail.urgent small{color:#82ffe2;}
+#hail small{color:#e6dfd4;font-size:12px;}
+#hail kbd,#fireside kbd{
+  color:#fce7c7;
+  padding:1px 4px;
+  border:1px solid #b69a6e96;
+  background:#0b141e;
+  border-radius:3px;
+  font:600 .91em/1.16 Georgia,serif;
+}
+#game.speaking :is(#hud,#strollHud,#buildHud,#shade,#tip,#perfReadout){visibility:hidden}
+#fireside{
+  --rim:#e1ae6b;
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  color:#f4e9d0;
+  z-index:4;
+  pointer-events:auto;
+  background:
+    radial-gradient(ellipse at 50% 38%,transparent 27%,#08121e30 61%,#040b16ac 87%),
+    linear-gradient(#030813a3,transparent 16%,transparent 49%,#04101ad4 81%,#020915ef);
+  font:500 clamp(15px,min(1.24vw,2.09vh),24px)/1.6 var(--serif);
+  text-shadow:0 2px 4px #030812;
+}
+#fireside.picture{background:none;cursor:zoom-out;}
+#fireside.picture>* {visibility:hidden}
+#fireside .talk-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:2.4vh 3vw;
+  color:#ecdac1;
+  font-size:.92em;
+  letter-spacing:.074em;
+}
+.talk-head aside{display:flex;gap:10px}
+#fireside .talk-head button{
+  font:inherit;
+  color:#e6d8bb;
+  background:#08121c91;
+  padding:.38em .71em;
+  border:1px solid #ba965957;
+  box-shadow:none;
+}
+.talk-page span{font-size:1.16em;color:#ffd78c}
+.talk-page span:after{content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:var(--rim);margin:0 -.23em .15em 1.18em}
+.talk-band{
+  width:min(83em,90vw);
+  margin:0 auto min(5vh,3.71em);
+  display:grid;
+  grid-template-columns:1fr minmax(16.91em,31%);
+  gap:min(3em,3vw);
+  align-items:end;
+}
+.talk-title{display:flex;align-items:center;gap:1em;padding:.74em 0;}
+.talk-title .neighbor-art{
+  width:4.9em;
+  box-shadow:0 0 0 3px #241e18,0 0 0 4px #d3a565,0 3px 13px #02080d91;
+  border-color:#ebcd98;
+  border-radius:50%;
+  margin-right:.27em;
+}
+.talk-title strong{
+  font-size:1.68em;
+  color:#ffe0a9;
+  letter-spacing:.12em;
+  font-weight:600;
+  line-height:1.53;
+}
+.talk-title small{font-size:.97em;letter-spacing:.15em;color:#e3cb9d;margin-left:.8em}
+.talk-trust{display:flex;align-items:center;gap:9px;color:#ffe6c6;font-size:.86em;}
+.talk-trust i{width:8px;height:8px;border:1px solid var(--rim);background:#1110179c;transform:rotate(45deg);}
+.talk-trust i:last-child{margin-right:5px}
+.talk-trust i.filled{background:#eeb462;box-shadow:0 0 7px #ffc15c94}
+.talk-speech{padding-left:1vw}
+.talk-speech>div:last-child{min-height:5.8em;}
+#speakerLine{
+  color:#fff3df;
+  font-size:1.14em;
+  font-weight:500;
+  line-height:1.74;
+  margin:.17em 0 .07em;
+  letter-spacing:.036em;
+}
+#speakerNote{font:400 .929em/1.72 var(--sans);color:#fed493;margin-top:.56em}
+#fireside.on-pier #speakerLine{font-size:1.52em;letter-spacing:.15em;color:#ffe0a1}
+.talk-nav{display:grid;gap:.58em;align-self:end;padding-bottom:.5em}
+#fireside .talk-nav button{
+  min-width:0;
+  text-align:left;
+  color:#eadaba;
+  background:linear-gradient(110deg,#101c29f0,#07121de6 81%,#172333ed);
+  border:1px solid #a5834ea6;
+  padding:.65em 1.12em;
+  font:inherit;
+  letter-spacing:.026em;
+  display:flex;
+  align-items:center;
+  gap:.84em;
+  box-shadow:inset 0 0 0 3px #171514b0,0 2px 7px #0003;
+}
+#fireside .talk-nav button:first-child{color:#ffe3a9;border-color:#e2ac64}
+#fireside .talk-nav kbd{
+  font:600 1.07em/1.4 Georgia,serif;
+  width:1.51em;min-width:1.51em;
+  text-align:center;
+  padding:0;
+}
+#fireside button:hover,#fireside button:focus-visible{
+  outline:1px solid #f6ca7b;
+  outline-offset:3px;
+  color:#fff1cb;
+  border-color:#e9b873;
+  background:linear-gradient(110deg,#5a3219,#342022cc);
+}
+@media(max-height:690px),(max-width:1120px){
+  .talk-band{margin-bottom:3.8vh;grid-template-columns:1fr minmax(215px,29.5%);width:92vw}
+  .talk-nav{gap:6px}
+  .talk-title{padding:.26em 0}
+  .talk-title .neighbor-art{width:4.21em}
+  .talk-title strong{font-size:1.48em}
+  #fireside .talk-nav button{padding:.5em .8em}
+  #speakerLine{line-height:1.66;font-size:1.086em}
+  #speakerNote{margin-top:.3em}
+}
+
+#content .ward-person .meet-neighbor{
+  margin:0 auto;
+  display:block;
+  position:relative;
+  border:none;
+  background:none;
+  padding:0;
+  width:100%;
+}
+#content .ward-person .meet-neighbor>span{
+  position:absolute;
+  bottom:15px;
+  left:50%;
+  translate:-50%;
+  padding:.39em .77em;
+  font:600 14px/1.32 var(--serif);
+  white-space:nowrap;
+  border:1px solid #cfa569;
+  background:linear-gradient(180deg,#61442adb,#18111aff);
+  color:#ffecb9;
+  text-shadow:0 1px 3px #100705;
+}
+#content .ward-person .meet-neighbor:hover span{background:#80542f;color:white;border-color:#ffe2ae}
+
+/* When the portrait column is removed the same action stays with the title. */
+.ward-heading {display:flex; align-items:center; justify-content:space-between; gap:8px;}
+#content .port .ward-heading .ward-hail{display:none;}
+@media(max-width:960px){
+  #content .port .ward-heading .ward-hail {
+    display:block;
+    padding:5px 12px;
+    font:600 14px/1.3 var(--serif);
+    color:#edca89;
+    border:1px solid #c3965a8c;
+    background:linear-gradient(0deg,#271707,#50371c);
+  }
+  #content .port .ward-heading .ward-hail:hover{border-color:#f1c687; color:white;}
+}

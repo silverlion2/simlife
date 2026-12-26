@@ -166,7 +166,7 @@ const FrostBounties = (() => {
       <article>
         <div class="hunt-status"><h3>${b.name}　${badge(rank)}</h3><strong>${active ? "出战中" : rank ? "待命" : "野生"}</strong></div>
         <div class="hunt-details"><span data-hunt-wins></span><span data-hunt-best></span></div>
-        <div class="hunt-status"><strong>${b.ally}</strong><span>${rank ? "披风同色 · " + FrostArsenal.dyes[s.equip[8]?.imprint?.dye || 0][0] : a.rank.some(Boolean) ? "结契后可出战" : "初次结契自动出战"}</span></div>
+        <div class="hunt-status"><strong>${b.ally}</strong><span>${rank ? "披风同色 · " + FrostLivery.palette[FrostLivery.cloakDye(s)][0] : a.rank.some(Boolean) ? "结契后可出战" : "初次结契自动出战"}</span></div>
         <p>${b.help}<small>${holding ? "升阶后 · " : ""}${FrostPartners.describe(i, holding ? rank + 1 : rank)}</small></p>
         ${price}
         <div class="pair">${action}</div>

@@ -1,0 +1,372 @@
+"use strict";
+// Real Three geometry and the centimetre street grid. The VM replaces
+// only the texture canvas; the campaign, calendar and rigs run unmodified.
+const { test } = require("node:test");
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path"),
+  vm = require("node:vm");
+const C = require("../../js/frost/civic"),
+  F = require("../../js/frost/model"),
+  P = require("../../js/frost/footways");
+const ctx = vm.createContext({
+  AbortController,
+  Frost: F,
+  FrostCivic: C,
+  FrostFootways: P,
+  FrostWatch: require("../../js/frost/watch"),
+  FrostNeighbors: require("../../js/frost/neighbors"),
+  document: {
+    createElement: () => ({
+      getContext: () => ({
+        putImageData() {},
+        createImageData: (w, h) => ({ data: new Uint8Array(w * h * 4) }),
+        fillRect() {},
+        translate() {},
+        beginPath() {},
+        lineTo() {},
+        stroke() {},
+        arc() {},
+        fill() {},
+        createRadialGradient: () => ({ addColorStop() {} }),
+      }),
+    }),
+  },
+});
+for (const name of [
+  "vendor/three-180.min",
+  ...[
+    "daylight",
+    "art",
+    "contours",
+    "smith",
+    "townsfolk",
+    "visage",
+    "town",
+    "workshop",
+    "patrol",
+    "traffic",
+    "citizens",
+    "seasonal",
+    "promenade",
+    "land",
+  ].map((n) => "js/frost/" + n),
+]) {
+  const file = path.resolve(__dirname, "../..", name + ".js");
+  vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
+}
+const [A, W] = vm.runInContext("[Art,FrostPromenade]", ctx),
+  T = A.T,
+  Q = A.seasonal;
+function scene() {
+  const view = {
+    game: new F.World(F.initial(0)),
+    landscape: new T.Group(),
+    scene: new T.Group(),
+    camera: new T.PerspectiveCamera(61, 1.6, 0.058, 176),
+    mood: 0,
+    feedback: 1,
+  };
+  view.scene.add(view.landscape);
+  return view;
+}
+function scan(group) {
+  let draws = 0,
+    tris = 0,
+    colour = 0;
+  group.traverseVisible((o) => {
+    if (o.isSprite) {
+      draws++;
+      return;
+    }
+    if (!o.isMesh) return;
+    draws++;
+    const { attributes, index, drawRange } = o.geometry,
+      p = attributes.position,
+      c = attributes.color;
+    const count = Math.min(drawRange.count, index?.count ?? p.count);
+    tris += (count / 3) * (o.isInstancedMesh ? o.count : 1);
+    assert(p.array.every(Number.isFinite), "invalid vertex on " + o.name);
+    if (c) {
+      assert(c.array.every(Number.isFinite), "invalid tint on " + o.name);
+      for (const value of c.array) colour = (Math.imul(31, colour) + Math.round(value * 237)) | 0;
+    }
+    if (o.isInstancedMesh) assert(o.instanceMatrix.array.every(Number.isFinite));
+  });
+  return { draws, tris, colour };
+}
+test("closed ports preserve original grass, opening follows settled quarters and revisiting does not compound the tint", () => {
+  const v = scene(),
+    s = v.game.s,
+    closed = structuredClone(s.civic);
+  const terrain = A.terrain(-1, true);
+  v.landscape.add(terrain);
+  const ground = terrain.children.find((m) => m.userData.pasture);
+  const turf = terrain.children.find((m) => m.material?.map === A.maps[2]).geometry.attributes.color;
+  const shader = { uniforms: {}, fragmentShader: "#include <map_fragment>\n#include <normal_fragment_maps>" };
+  ground.material.onBeforeCompile(shader);
+  const field = shader.uniforms.oldHarborGrass;
+  assert.equal(field, ground.userData.pasture);
+  assert.deepEqual([...field.value.toArray()], [0.61, 0.78, 0.62, 0]);
+  const neutral = turf.array.slice();
+  assert.equal(Q.stamp({}), "");
+  Q.install(v);
+  assert(!v.seasonal);
+  assert.equal(v.scene.children.length, 1);
+  assert.equal(Q.plan(v, s.buildings[0]), s.buildings[0]);
+  assert(C.found(v.game));
+  const stamps = new Set(),
+    seen = new Set();
+  let spring, old;
+  for (let season = 0; season <= 4; season++) {
+    const q = season % 4;
+    assert(Q.changed(v));
+    const snapshot = JSON.stringify(s);
+    Q.install(v);
+    assert.equal(JSON.stringify(s), snapshot);
+    if (old) assert(!old.parent);
+    assert.equal(v.scene.children.length, 2);
+    assert.equal(v.seasonal.quarter, q);
+    assert(!Q.changed(v));
+    assert.equal(field.value.w > 0, q === 3);
+    stamps.add(Q.stamp(s));
+    seen.add(field.value.toArray().join("/"));
+    if (!season) spring = turf.array.slice();
+    if (season === 4) assert.deepEqual(turf.array, spring);
+    assert.notDeepEqual(turf.array, neutral);
+    old = v.seasonal.live;
+    C.advance(s, 0, C.pace * C.quarter - 1);
+    Q.install(v);
+    assert.equal(v.seasonal.live, old, "no daily weather reset");
+    C.advance(s, 0, 1);
+  }
+  assert.equal(stamps.size, 4);
+  assert.equal(seen.size, 4);
+  s.civic = closed;
+  Q.install(v);
+  assert(!v.seasonal && !old.parent);
+  assert.deepEqual(turf.array, neutral);
+  assert.deepEqual([...field.value.toArray()], [0.61, 0.78, 0.62, 0]);
+  A.release(v.scene);
+});
+
+test("the four old-town harvests keep every lookout and delivery crossing open even with festoons", () => {
+  const v = scene(),
+    g = v.game,
+    s = g.s,
+    c = s.civic;
+  v.gate = A.gate();
+  v.landscape.add(A.terrain(-1, true), v.gate, ...s.buildings.map(A.house));
+  assert(C.found(g));
+  assert(C.celebrate(g));
+  const colours = [8, 10, 14].map(() => new Set()),
+    leaved = new Set();
+  for (let q = 0; q < 4; q++) {
+    c.day = q * C.quarter;
+    const saved = structuredClone(s);
+    Q.install(v);
+    const temp = new T.Group(),
+      grove = A.grove(s.buildings, q),
+      lane = A.traffic.streets(g);
+    temp.add(grove, lane);
+    v.landscape.add(temp);
+    const trees = scan(grove),
+      street = scan(lane);
+    assert(trees.tris < 19000 && trees.draws < 41);
+    assert(street.tris < 8200 && street.draws < 21);
+    leaved.add(trees.colour);
+    const grid = W.survey(v);
+    for (const [name, x, z] of P.lookouts) assert(P.clear(grid, x, z), name);
+    for (let x = -1; x <= 1; x += 0.25)
+      for (let z = -18; z < 18; z += 0.125) assert(P.clear(grid, x, z), "central avenue");
+    for (const z of [-9.55, 12.97])
+      for (let x = -5; x <= 5; x += 0.1) assert(P.clear(grid, x, z), "parapet gap");
+    for (const [i, type] of [8, 10, 14].entries()) {
+      const design = Object.freeze({ site: 8, type, style: 2, turn: 0, skin: 1, level: 3 });
+      const house = A.house(Q.plan(v, design));
+      assert(!("harborQuarter" in design));
+      colours[i].add(scan(house).colour);
+      A.release(house);
+    }
+    assert.deepEqual(s, saved);
+    A.release(temp);
+  }
+  for (const tints of [...colours, leaved]) assert.equal(tints.size, 4);
+  A.release(v.scene);
+});
+
+test("the pin touches each coat through a stride, high-detail portraits replace it once, midnight preserves the speaker", () => {
+  const v = scene(),
+    g = v.game,
+    s = g.s,
+    c = s.civic;
+  v.people = A.residents(g);
+  v.scene.add(v.people);
+  const original = v.people.children[0];
+  assert(!original.userData.clasp);
+  assert(C.found(g));
+  assert(C.celebrate(g));
+  Q.install(v);
+  function refresh() {
+    const old = v.people;
+    v.people = A.residents(g, old);
+    A.release(old);
+    v.scene.add(v.people);
+    assert.equal(v.people.children[0], original);
+  }
+  refresh();
+  const badge = original.userData.clasp;
+  assert(badge.parent);
+  original.userData.walk(1.27, null, 0.098);
+  const rest = original.position.clone();
+  original.userData.walk(1.366, null, 0.096);
+  assert.equal(rest.distanceTo(original.position), 0, "stops to cheer");
+  const portrait = A.neighbor(0, undefined, true);
+  Q.dress(portrait, c);
+  v.parley = { actor: original, portrait, age: 1.17, camera: v.camera };
+  Q.advance(v, 1.7);
+  assert(!badge.visible && portrait.userData.clasp.visible);
+  v.parley = null;
+  Q.advance(v, 1.8);
+  assert(badge.visible);
+  A.release(portrait);
+  refresh();
+  assert.equal(original.userData.clasp, badge);
+  C.advance(s, 0, C.pace * C.quarter);
+  Q.install(v);
+  refresh();
+  assert(!badge.parent);
+  assert.equal(original.userData.clasp.userData.quarter, 1);
+  assert(!original.userData.festival);
+
+  for (const detail of [false, true])
+    for (let i = 0; i < 6; i++) {
+      const actor = A.neighbor(i, undefined, detail),
+        u = actor.userData;
+      Q.dress(actor, c);
+      const pin = u.clasp;
+      assert.equal(pin.parent, u.coat);
+      const fit = scan(pin);
+      assert(fit.draws === 1 && fit.tris < 490);
+      const path = [];
+      for (const phase of [0, 1.4, 3.78, 5.13]) {
+        u.stride(phase + 0.184, phase, 1, 0.15, 0.8);
+        actor.updateMatrixWorld(true);
+        const origin = pin.localToWorld(new T.Vector3(0, 0, 0.089));
+        const tail = pin.localToWorld(new T.Vector3(0, 0, -0.094));
+        path.push(origin);
+        const ray = new T.Raycaster(origin, tail.clone().sub(origin).normalize(), 0, origin.distanceTo(tail));
+        const hits = ray.intersectObject(u.hitSurface.draw, false);
+        assert(hits.length, "floating badge on resident " + i + " in pose " + phase);
+      }
+      assert(path[0].distanceTo(path[1]) > 0.017);
+      Q.dress(actor, { open: false });
+      assert(!u.clasp && !pin.parent);
+      A.release(actor);
+    }
+  A.release(v.scene);
+});
+
+test("weather remains world anchored and covers the south bank while preserving clear sky and motion controls", () => {
+  const v = scene(),
+    s = v.game.s,
+    c = s.civic;
+  assert(C.found(v.game));
+  assert(C.celebrate(v.game));
+  const cam = v.camera;
+  const east = () => {
+    cam.position.set(18.82, 2.526, 3.77);
+    cam.rotation.set(-0.04, -1.29, 0, "YXZ");
+    cam.updateMatrixWorld();
+  };
+  v.stroll = { camera: cam, age: 1.12 };
+  v.build = true;
+  const frames = new Set();
+  for (let q = 0; q < 4; q++) {
+    c.day = q * C.quarter;
+    const old = structuredClone(s);
+    Q.install(v);
+    east();
+    const state = v.seasonal;
+    v.feedback = 1;
+    v.mood = 2;
+    Q.advance(v, 1.57);
+    const { weather, sky, live } = state;
+    assert(live.visible && sky.group.visible);
+    const batch = sky.group.children[0];
+    const sparks = batch.geometry;
+    assert(sparks.drawRange.count > 480);
+    // Project the east pair from the shipyard lookout. The great sail
+    // conceals the middle of this view, so the bursts should be above
+    // the headland on its right, below the top edge of the picture.
+    const position = sparks.getAttribute("position"),
+      point = new T.Vector3();
+    let eastward = 0,
+      clear = 0;
+    for (let i = 0; i < sparks.drawRange.count / 6; i++) {
+      point.fromBufferAttribute(position, i * 4);
+      if (point.x < 38 || point.y < 3 || point.z < -4 || point.z > 19) continue;
+      eastward++;
+      point.project(cam);
+      if (point.x > 0.262 && point.x < 0.93 && point.y < 0.93 && point.y > -0.071) clear++;
+    }
+    assert(eastward > 160 && clear > eastward * 0.92);
+    frames.add(scan(live).colour);
+    assert(scan(live).draws <= 3);
+    // An indexed stream reuses spare capacity. Only the current draw
+    // range is rendered, irrespective of the preceding frame's density.
+    const rendered = (attr) => attr.array.slice(0, weather.count * 4 * attr.itemSize);
+    const fixed = rendered(weather.xyz);
+    const tints = rendered(weather.rgba);
+    Q.advance(v, 2.68);
+    assert.notDeepEqual(rendered(weather.xyz), fixed);
+    Q.advance(v, 1.57);
+    assert.deepEqual(rendered(weather.xyz), fixed);
+    assert.deepEqual(rendered(weather.rgba), tints);
+    const bright = weather.count;
+    assert(bright > 50);
+    v.feedback = 0;
+    Q.advance(v, 1.57);
+    assert(!sky.group.visible && weather.count < bright * 0.74);
+    v.feedback = 1;
+    v.mood = 1;
+    Q.advance(v, 1.57);
+    assert(!live.visible);
+    v.mood = 0;
+    v.parley = { camera: cam, age: 0.5 };
+    Q.advance(v, 2.3);
+    assert(live.visible && !sky.group.visible);
+    v.parley = null;
+    v.stroll.quay = {};
+    cam.position.set(1.75, 1.84, 64.3);
+    cam.rotation.set(0, -1.48, 0, "YXZ");
+    cam.updateMatrixWorld();
+    Q.advance(v, 5.07);
+    assert(live.visible && sky.group.visible);
+    assert(weather.count > 50);
+    for (let j = 0; j < weather.count * 4; j++) assert(Math.abs(weather.xyz.getZ(j) - 64.3) < 18);
+    for (let i = 0; i < 37; i++) {
+      v.stroll.age = i * 0.314;
+      Q.advance(v, v.stroll.age);
+      assert(sparks.drawRange.count <= sparks.index.count);
+      assert(weather.count * 4 <= weather.xyz.count);
+    }
+    assert(scan(live).tris < 4200);
+    v.stroll.quay = null;
+    v.stroll.age = 1.12;
+    assert.deepEqual(s, old);
+  }
+  assert.equal(frames.size, 4);
+  const last = v.seasonal.live;
+  v.stroll = null;
+  Q.advance(v, 3);
+  assert(!last.visible, "construction mode");
+  v.build = false;
+  Q.advance(v, 3);
+  assert(last.visible && !v.seasonal.sky.group.visible);
+  C.advance(s, 0, C.pace * c.festival);
+  Q.install(v);
+  assert(!v.seasonal.festival && !last.parent);
+  assert(!v.seasonal.sky);
+  A.release(v.scene);
+});

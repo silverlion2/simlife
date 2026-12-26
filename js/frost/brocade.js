@@ -321,7 +321,45 @@ Art.brocade = (() => {
     c.fillRect(0, 0, w, w);
   }
   let inset;
-  function cloth(tint, border, ice, cut, soul, code) {
+  // Run the regional thread inside both selvages, clear of the central
+  // crest and soul pins. It receives the same stitches, shadows and
+  // moving specular highlights as the rest of the embroidery.
+  function embroidery(c, border, hem) {
+    const path = new Path2D(FrostLivery.borders[hem][1]);
+    for (const side of [1, -1]) {
+      c.save();
+      if (side === -1) {
+        c.translate(512, 0);
+        c.scale(-1, 1);
+      }
+      c.lineJoin = "round";
+      c.lineCap = "round";
+      c.fillStyle = css(border);
+      c.strokeStyle = css(border);
+      for (let i = 0; i < 8; i++) {
+        c.save();
+        c.translate(59, 39 + i * 50);
+        c.beginPath();
+        c.moveTo(0, 19);
+        c.lineTo(4, 24);
+        c.lineTo(0, 29);
+        c.lineTo(-4, 24);
+        c.closePath();
+        c.fill();
+        c.translate(-16, -16);
+        c.lineWidth = 2.9;
+        c.stroke(path);
+        c.strokeStyle = "#fff4c9";
+        c.globalAlpha = 0.64;
+        c.lineWidth = 0.85;
+        c.translate(-0.6, -0.9);
+        c.stroke(path);
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  function cloth(tint, border, ice, cut, soul, code, hem) {
     const device = code ? FrostHeraldry.read(code) : null;
     twill();
     if (!inset) {
@@ -335,6 +373,7 @@ Art.brocade = (() => {
       s.save();
       if (device) Art.emblems.stitch(s, device, soul, cut);
       else gold(s, border, ice, cut, soul);
+      if (hem && !device) embroidery(s, border, hem);
       couching(s, w, device ? Art.emblems.colors(device)[0] : border);
       s.restore();
       // A half-stitch contact shadow and the polished upper edge.
@@ -435,10 +474,10 @@ Art.brocade = (() => {
       if (silk.size <= 16) break;
     }
   }
-  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0) {
-    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul].join("/");
+  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0, hem = 0) {
+    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul, hem].join("/");
     let e = silk.get(key);
-    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code) };
+    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code, hem) };
     else silk.delete(key);
     silk.set(key, e);
     const opts = { map: e.map, side: T.DoubleSide };

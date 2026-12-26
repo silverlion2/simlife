@@ -136,6 +136,7 @@ async function check() {
       });
       await p.goto(location, { timeout: 240000 });
       await p.waitForSelector("#loading", { state: "hidden", timeout: 300000 });
+      await require("./arrive")(p);
       await p.waitForSelector("#transition", { state: "hidden" });
       assert.match(await p.title(), /霜港/);
       assert(await p.evaluate(() => !!document.querySelector("#world").getContext("webgl2")));

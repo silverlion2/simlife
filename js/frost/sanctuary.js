@@ -148,25 +148,11 @@ Object.assign(
           dz = Math.cos(a);
         f.rod(iron, x + 0.492 * dx, h * 0.51, z + 0.492 * dz, 0.096, h * 0.86, 0.096);
         f.tip(iron, x + 0.524 * dx, h + 0.46, z + 0.524 * dz, 0.148, 0.46, 0.138, dx * 0.11);
-        f.sweep(
-          lit(c),
-          [
-            [x + 0.34 * dx, h + 0.35, z + 0.34 * dz, 0.126],
-            [x + 0.231 * dx, h + 0.62, z + 0.24 * dz, 0.085],
-            [x + 0.24 * dx + 0.116, h + 0.79 + (i % 3) * 0.119, z + 0.22 * dz, 0.001],
-          ],
-          5,
-        );
+        // Coals stay solid when looking down into the live flame.
+        const r=i%3===0?.257:.386;
+        f.rock(granite,x+r*dx,h+.385,z+r*dz,.228,.136,.251,.18,a);
+        f.rock(lit(c),x+.78*r*dx,h+.446,z+.78*r*dz,.165,.04,.094,.14,a+.217);
       }
-      f.sweep(
-        lit(0xffedc4),
-        [
-          [x, h + 0.44, z, 0.21],
-          [x + 0.161, h + 0.91, z, 0.125],
-          [x, h + 1.42, z - 0.079, 0.002],
-        ],
-        6,
-      );
       f.glow(x, h + 0.686, z + 0.23, c, 3.93, 0.95);
     }
     // A mineral has a tapered, irregular section and separate split faces at its

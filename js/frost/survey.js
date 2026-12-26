@@ -46,7 +46,7 @@ Art.survey = (() => {
       hidden: [],
     };
     v.south = d;
-    for (const o of [v.hero, v.ring, v.weather, v.silhouette, v.beam]) {
+    for (const o of [v.hero, v.ring, v.weather, v.silhouette, v.beam, v.seasonal?.live]) {
       if (o?.visible) {
         d.base.hidden.push(o);
         o.visible = false;
@@ -592,7 +592,7 @@ Art.survey = (() => {
       draw(d) {
         const { view: v, camera } = d,
           { gl, scene } = v;
-        const size = gl.getDrawingBufferSize(new T.Vector2());
+        const size = d.backSize ?? gl.getDrawingBufferSize(new T.Vector2());
         const key = d.frameKey + "/" + size.x + "x" + size.y;
         const moving = d.moving ?? [d.life, ...d.docks.userData.mills.values()];
         const lights = scene.children.filter((o) => o.isLight);
@@ -660,7 +660,7 @@ Art.survey = (() => {
     if (v.gate) v.gate.userData.spin(v.t);
     if (v.people?.visible && !v.software) v.people.userData.walk(v.t);
     for (const hub of v.machines.children)
-      if (!hub.userData.stopped) hub.children[0].rotation.z = 0.633 + v.t * hub.userData.speed;
+      Art.automata.advance(hub, v.t);
     v.reflectHarbor();
     if (v.software) (d.cache ??= scenery()).draw(d);
     else v.gl.render(v.scene, d.camera);

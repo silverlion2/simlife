@@ -1,0 +1,432 @@
+/* The selected art lends its colour to the coach's note. The three
+   smaller badges keep the same schools in town and on the yard. */
+.sq-invite {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  background: linear-gradient(102deg, color-mix(in srgb, var(--hue) 10%, #17202b), #101620 66%);
+  border-block: 1px solid color-mix(in srgb, var(--hue) 43%, #1d2228);
+  margin-top: 11px;
+  font: 14px/1.5 var(--sans);
+}
+.sq-invite svg {
+  color: var(--hue);
+  width: 38px;
+}
+.sq-steps {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--hue);
+}
+.sq-steps strong {
+  letter-spacing: 0.12em;
+  font: 600 17px/1.42 var(--serif);
+  padding-right: 8px;
+  border-right: 1px solid #dab56950;
+}
+.sq-steps i,
+.sq-steps em {
+  color: #ccbfaa;
+  font: 13px/1.4 var(--sans);
+}
+.sq-steps i {
+  font-size: 19px;
+}
+.sq-steps span {
+  color: var(--seq);
+  white-space: nowrap;
+}
+.sq-steps em {
+  margin-left: 7px;
+}
+.academy .sq-steps kbd,
+#drillScore[data-sequence] kbd {
+  display: inline-block;
+  flex: none;
+  color: var(--seq, var(--paper));
+  font-size: 13px;
+  line-height: 1.34;
+  text-align: center;
+  padding: 1px 4px;
+  border-color: color-mix(in srgb, var(--seq, #ccaa6a) 56%, #0d1621);
+  min-width: 21px;
+  margin-right: 5px;
+}
+.sq-hint {
+  margin-top: 3px;
+  color: #e6dfcf;
+}
+.sq-hint b {
+  display: inline;
+  color: var(--hue);
+  font-weight: 500;
+  margin-right: 0.75em;
+}
+#content .sq-go {
+  padding: 8px 13px;
+  font-size: 15px;
+  color: #fff4d6;
+  border-color: color-mix(in srgb, var(--hue) 69%, #3d2c15);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--hue) 21%, #1b1e27), #151b20);
+  white-space: nowrap;
+}
+#content .sq-go:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--hue) 34%, #171821);
+}
+.sq-away {
+  color: #c8c0b2;
+  font-size: 13px;
+}
+#content .academy .study-path button {
+  grid-template-columns: 60px minmax(0, 1fr) max-content;
+}
+#content .academy .study-path button b,
+.academy .study-path em {
+  white-space: nowrap;
+}
+#drillScore[data-sequence] {
+  --signal: var(--gold);
+  --ahead: #e6e5dd;
+  font-size: 14px;
+  width: 241px;
+  background: linear-gradient(114deg, #121a24f7, #0b141ef0);
+  box-shadow: 0 5px 21px #080d1659;
+  border-left: 2px solid var(--signal);
+}
+#drillScore:is([data-sequence="warn"], [data-sequence="broken"]) {
+  --signal: #ffa694;
+}
+#drillScore[data-sequence="done"] {
+  --signal: var(--jade);
+}
+#drillScore[data-sequence] > b {
+  color: var(--signal);
+}
+#drillScore[data-sequence] dl {
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  margin: 7px 0;
+}
+#drillScore[data-sequence] dt[data-step] {
+  display: flex;
+  align-items: center;
+  color: var(--ahead);
+  line-height: 24px;
+}
+#drillScore[data-sequence] dt[data-step="next"] {
+  color: var(--seq);
+}
+#drillScore[data-sequence] dt[data-step="later"] {
+  color: #adb7bd;
+}
+#drillScore[data-sequence] dt[data-step] i {
+  display: inline-block;
+  font-style: normal;
+  text-align: center;
+  width: 21px;
+  margin-right: 5px;
+}
+#drillScore[data-sequence] dd {
+  align-self: center;
+  text-align: right;
+}
+#drillScore[data-sequence] dt[data-step="next"] + dd {
+  color: var(--signal);
+}
+#drillScore[data-sequence] dt[data-step="hit"] + dd {
+  color: var(--jade);
+}
+#drillScore[data-sequence] .sq-guide,
+#drillScore[data-sequence] .sq-note {
+  grid-column: 1 / -1;
+  text-align: left;
+  line-height: 1.42;
+}
+#drillScore[data-sequence] .sq-guide {
+  padding-top: 5px;
+  border-top: 1px solid #89744566;
+  color: var(--signal);
+}
+#drillScore[data-sequence] .sq-guide div {
+  height: 3px;
+  background: #9285713d;
+  margin-top: 5px;
+}
+#drillScore[data-sequence] .sq-guide i {
+  display: block;
+  transform-origin: left;
+  background: var(--signal);
+  height: 100%;
+}
+#drillScore[data-sequence] .sq-note {
+  color: #d8d6ce;
+  font-size: 13px;
+}
+@media (max-width: 1080px), (max-height: 735px) {
+  .sq-invite {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-top: 7px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .sq-invite svg {
+    display: none;
+  }
+  .sq-steps {
+    gap: 5px;
+  }
+  .sq-steps strong {
+    font-size: 15px;
+  }
+  #content .sq-go {
+    font-size: 14px;
+    padding: 7px 10px;
+  }
+  #drillScore[data-sequence] {
+    width: 212px;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  #drillScore[data-sequence] dl {
+    gap: 4px;
+    margin: 5px 0;
+  }
+}
+@media (max-height: 650px) {
+  #drillScore[data-sequence] {
+    top: 137px;
+  }
+  #drillScore[data-sequence] dt[data-step] {
+    line-height: 21px;
+  }
+}
+
+/* Keep the four branches, trial and current weapon in view on desktop
+   windows. A longer locale or a short viewport can still scroll freely. */
+@media (max-height: 780px) and (min-width: 900px) {
+  #window[data-page="book"] {
+    max-height: 95dvh;
+    padding: 16px 21px 17px;
+  }
+  #window[data-page="book"] #content {
+    margin-top: 6px;
+  }
+  #content .academy .study-grid {
+    gap: 9px;
+    margin-top: 8px;
+    grid-template-columns: minmax(228px, 29%) 1fr;
+  }
+  #content .academy .study-intro h3 {
+    font-size: 18px;
+  }
+  #content .academy .study-panel {
+    padding: 9px 13px;
+  }
+  #content .academy .study-panel p {
+    line-height: 1.42;
+    margin: 2px 0 7px;
+  }
+  #content .academy .study-skills {
+    gap: 4px;
+  }
+  #content .academy .study-skills button {
+    gap: 6px;
+    padding: 5px;
+  }
+  #content .academy .study-skills .art {
+    width: 44px;
+    height: 44px;
+  }
+  #content .academy .study-path {
+    gap: 3px;
+  }
+  #content .academy .study-path button {
+    padding: 4px 9px;
+    gap: 8px;
+  }
+  #content .academy .study-path button span {
+    line-height: 1.42;
+  }
+  #content .academy .study-note {
+    padding: 5px 0;
+  }
+  .academy .study-keys {
+    margin-top: 5px;
+  }
+  .academy .maneuvers > div {
+    gap: 8px;
+    padding: 6px 9px;
+  }
+  #content .academy .maneuvers small {
+    line-height: 1.46;
+  }
+}
+@media (max-height: 660px) and (min-width: 900px) {
+  #window[data-page="book"] {
+    padding: 12px 17px 13px;
+  }
+  #window[data-page="book"] header h1 {
+    font-size: 20px;
+  }
+  #window[data-page="book"] #content {
+    margin-top: 4px;
+  }
+  #content .academy .study-grid {
+    margin-top: 6px;
+  }
+  #window[data-page="book"] #close {
+    top: -2px;
+    width: 31px;
+    line-height: 29px;
+  }
+  #content .academy .study-tools button {
+    padding: 4px 8px;
+  }
+  #content .academy .study-skills .art {
+    width: 40px;
+    height: 40px;
+  }
+  #content .academy .study-panel {
+    padding: 6px 10px;
+  }
+  #content .academy small {
+    line-height: 1.4;
+  }
+  #content .academy .study-skills button {
+    padding: 3px 5px;
+  }
+  #content .academy .study-path button {
+    padding: 3px 7px;
+    gap: 7px;
+  }
+  #content .academy .study-note {
+    padding: 2px 0;
+  }
+  #content .academy .study-path button span {
+    font-size: 13px;
+  }
+  .academy .maneuvers > div {
+    padding: 3px 8px;
+  }
+  .sq-invite {
+    margin-top: 5px;
+  }
+  .academy .study-keys {
+    margin-top: 4px;
+  }
+}
+
+#drillScore[data-sequence] dt[data-step="hit"] + dd::after {
+  content: " ✓";
+  color: #9ee1c4;
+  font-size: 13px;
+}
+.sq-receipt {
+  font: 14px/1.55 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #dedacf;
+}
+.sq-receipt > div,
+.sq-receipt li > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sq-receipt strong {
+  color: var(--jade);
+  font: 600 17px/1.5 var(--serif);
+}
+.sq-receipt > div span,
+.sq-receipt > small b {
+  color: var(--gold);
+}
+.sq-receipt ol {
+  padding: 0;
+  margin: 10px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  list-style: none;
+}
+.sq-receipt li {
+  border: 1px solid #b29d7559;
+  border-top-color: var(--seq);
+  background: #10171f;
+  padding: 8px 11px;
+}
+.sq-receipt li.connected {
+  background: linear-gradient(99deg, color-mix(in srgb, var(--seq) 10%, #121b24), #0e141c);
+}
+.sq-receipt li div {
+  color: var(--seq);
+}
+.sq-receipt li span {
+  font-size: 13px;
+  color: #cbc5b9;
+}
+.sq-receipt li b {
+  font: 600 18px/1.72 var(--serif);
+}
+.sq-receipt aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  margin-top: 4px;
+  color: var(--seq);
+}
+.sq-receipt aside em {
+  font: 13px/1.42 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#content .sq-receipt li small {
+  display: block;
+  color: #ece2ca;
+  font-size: 13px;
+}
+#content .sq-receipt > small {
+  color: #dad6cb;
+  line-height: 1.55;
+}
+#content .sq-receipt .sq-prior {
+  color: #b0e8df;
+  border-bottom: 1px solid #7bd7c138;
+  padding-bottom: 3px;
+  margin-bottom: 3px;
+}
+@media (max-height: 620px) {
+  .sq-receipt ol {
+    margin: 6px 0;
+  }
+  .sq-receipt li {
+    padding: 5px 9px;
+  }
+}
+@media (max-height: 540px) {
+  #window[data-page="leave"]:has(.sq-receipt) {
+    padding: 14px 21px 16px;
+    max-height: 95dvh;
+  }
+  #window[data-page="leave"]:has(.sq-receipt) #content {
+    margin-top: 6px;
+  }
+  #window[data-page="leave"]:has(.sq-receipt) #content > p {
+    margin-block: 5px;
+  }
+  .sq-receipt li b {
+    line-height: 1.4;
+  }
+  .sq-receipt aside {
+    row-gap: 0;
+    margin-top: 2px;
+  }
+  .sq-receipt strong {
+    font-size: 16px;
+  }
+}

@@ -273,6 +273,39 @@ FrostFX.loose = (() => {
   const last = V(),
     shift = V(),
     broad = V();
+  // A broad panel can land on two rim points. A single lever alone
+  // repeatedly tips it onto the other lip, gaining a small artificial
+  // roll from gravity on every step. Resolve the other descending edge
+  // of a resting contact patch without a second bounce or sound.
+  function secondRim(p, friction) {
+    const { qx: a, qy: b, qz: c, qw: d, data: v } = p;
+    const m = 2 * (a * b + c * d),
+      n = 1 - 2 * (a * a + c * c),
+      k = 2 * (b * c - a * d);
+    let best = -0.013,
+      rx = 0,
+      ry = 0,
+      rz = 0;
+    for (let i = 0; i < v.length; i += 3) {
+      const x = v[i],
+        y = v[i + 1],
+        z = v[i + 2];
+      const h = m * x + n * y + k * z;
+      const gap = h - p.oy;
+      if (gap > 0.004) continue;
+      const nx = (1 - 2 * (b * b + c * c)) * x + 2 * (a * b - c * d) * y + 2 * (a * c + b * d) * z;
+      const nz = 2 * (a * c - b * d) * x + 2 * (b * c + a * d) * y + (1 - 2 * (a * a + b * b)) * z;
+      const approach = p.vy + p.wz * nx - p.wx * nz + gap / D.dt;
+      if (approach >= best) continue;
+      best = approach;
+      rx = nx;
+      ry = h;
+      rz = nz;
+    }
+    if (best >= -0.013) return;
+    D.rebound(p, rx, ry, rz, 0, 1, 0, 0, friction);
+    D.rebound(p, p.ox, p.oy, p.oz, 0, 1, 0, 0, friction);
+  }
   function throwPiece(view, piece, unit, opt) {
     const record = scan(piece);
     if (!record) {
@@ -286,18 +319,22 @@ FrostFX.loose = (() => {
       p.x = unit.x;
       p.z = unit.z;
     }
-    const { angle, speed, lift, spin, side, material } = opt;
-    const dx = sin(angle),
-      dz = cos(angle);
-    const rate = spin / sqrt(1 + 0.17 * side * side);
-    Object.assign(p, {
-      vx: dx * speed,
-      vy: lift,
-      vz: dz * speed,
-      wx: dz * rate,
-      wy: 0.412 * side * rate,
-      wz: -dx * rate,
-    });
+    const { material } = opt;
+    if (opt.release) Object.assign(p, opt.release(p));
+    else {
+      const { angle, speed, lift, spin, side } = opt;
+      const dx = sin(angle),
+        dz = cos(angle);
+      const rate = spin / sqrt(1 + 0.17 * side * side);
+      Object.assign(p, {
+        vx: dx * speed,
+        vy: lift,
+        vz: dz * speed,
+        wx: dz * rate,
+        wy: 0.412 * side * rate,
+        wz: -dx * rate,
+      });
+    }
     const { thrown, splinter, shaft, freight } = piece.userData;
     const base = piece.scale.clone(),
       size = max(0.291, base.x);
@@ -322,7 +359,9 @@ FrostFX.loose = (() => {
         last.set(p.x, p.y, p.z);
         const stone = FrostFootwork.paving(game, p.x, p.z);
         const [bounce, grip] = paving[stone] || paving.stone;
-        const ground = D.step(p, floor, v[0] * bounce, grip + v[2] * 0.159);
+        const friction = grip + v[2] * 0.159;
+        const ground = D.step(p, floor, v[0] * bounce, friction);
+        if (splinter && ground > 0 && ground < 0.781 && p.bounces && !p.rest) secondRim(p, friction);
         const wall = block(p, tips, inside, last.x, last.z);
         let impulse = max(ground, wall);
         let area = wall > ground ? "stone" : stone;

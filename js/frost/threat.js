@@ -80,7 +80,7 @@ const FrostThreat = (() => {
     return true;
   }
   function challenge(g, e, enraged) {
-    const id = g.zone,
+    const id = g.vigil ? e.tutor : g.zone,
       move = lords[id];
     const speed = enraged ? 0.851 : 1;
     const t = move.duration * speed;
@@ -188,7 +188,7 @@ const FrostThreat = (() => {
     return { x: b.x * d, y: b.y, z: b.z * d, a: b.a, q: b.q };
   }
   function cover(g, e, w, b) {
-    if (!g.delve && !P.training(g)) return null;
+    if (!g.vigil && !g.delve && !P.training(g)) return null;
     const to = { x: e.x + b.x * b.l, z: e.z + b.z * b.l };
     const hit = P.obstacle(g, e, to, w.move.width);
     if (!hit) return null;
@@ -258,7 +258,7 @@ const FrostThreat = (() => {
     }
     return true;
   }
-  const visible = (g, e, x, z) => (!g.delve && !P.training(g)) || g.clearSight(e, { x: e.x + x, z: e.z + z });
+  const visible = (g, e, x, z) => (!g.vigil && !g.delve && !P.training(g)) || g.clearSight(e, { x: e.x + x, z: e.z + z });
   // A view may ask where a *stationary* knight would meet a future edge.
   // This is only a hint for fitting the grip to the raised shield. Recheck
   // against the actual interval of movement before ever applying damage.

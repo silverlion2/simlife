@@ -5,19 +5,6 @@ const FrostTide = (() => {
   const tabs = ["灯塔营造", "海龙讨伐", "潮刃铭刻"];
   const names = ["潮汐灯塔", "覆潮海龙", "潮刃骑士"];
   const canvas = (id, w, h) => `<canvas aria-hidden="true" width="${w}" height="${h}" id="${id}"></canvas>`;
-  function banner(game) {
-    const { tide } = game.s;
-    const info = game.accessible(3)
-      ? "海堤已开放　·　龙鳞与魂核"
-      : !tide.tower
-        ? "建造北港灯塔　·　解锁龙鳞"
-        : "击败永夜王庭的霜王后开放";
-    return `<button class="sea-banner" data-act="tide">
-      ${canvas("seaView", 1440, 576)}
-      <span><strong>沉潮海堤</strong><small>${info}</small></span>
-      <b>${game.accessible(3) ? "讨伐海龙" : "前往灯塔"}　›</b>
-    </button>`;
-  }
   // Geometric resource icons stay distinct from the four armour slots.
   const crystal = `<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M13 1 22 8 17 24 7 27 2 14 7 4Z" fill="#107885" stroke="#9dfaff"/>
     <path d="m13 1 4 10-7 14-3-13Z" fill="#66f5ee"/><path d="M2 14 7 4 13 1 7 12Z" fill="#e0fff9"/><path d="m7 12 10-1-4-10Z" fill="#a9fffa"/><path d="M22 8 10 25 17 11Z" fill="#287499"/></svg>`;
@@ -135,5 +122,5 @@ const FrostTide = (() => {
     refresh(game);
     view.preview(document.getElementById("blueprint"), model, s.equip, preview);
   }
-  return { panel, refresh, banner };
+  return { panel, refresh };
 })();

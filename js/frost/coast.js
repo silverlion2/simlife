@@ -18,13 +18,13 @@ Object.assign(
     const sides = [-1, 1];
     // A turbulent shore with two counterpropagating wave trains. The cached
     // pass writes the same visibility tag for glints as the water in the port.
-    function surfWater(f, storm = false, offshore = false) {
+    function surfWater(f, storm = false, offshore = false, polar = false) {
       const noise = Art.waveNoise(),
         time = { value: 0 };
       noise.repeat.set(8, 11);
       f.group.userData.seaTime = time;
       const m = new T.MeshBasicMaterial({ map: noise });
-      m.defines = { CACHED: Art.software ? 1 : 0, GALE: storm ? 1 : 0, OFFSHORE: offshore ? 1 : 0 };
+      m.defines = { CACHED: Art.software ? 1 : 0, GALE: storm ? 1 : 0, OFFSHORE: offshore ? 1 : 0, POLAR: polar ? 1 : 0 };
       m.onBeforeCompile = (s) => {
         s.uniforms.tide = time;
         if (storm) {
@@ -47,6 +47,9 @@ Object.assign(
         vec2 pos=(vMapUv/vec2(8.,11.)-.5)*120.;
         vec2 coast=abs(pos)-vec2(10.66,9.67);
         float shore=length(max(vec2(0.),coast))+min(max(coast.x,coast.y),0.);
+        #if POLAR == 1
+          shore=length(pos)-9.42;
+        #endif
         vec2 current=vec2(.024,-.032)*tide;
         vec3 longWave=texture2D(map,vMapUv*.63-current*.61).rgb-.5;
         vec3 swell=texture2D(map,vMapUv+current+longWave.xy*.069).rgb-.5;
@@ -79,6 +82,17 @@ Object.assign(
         #if OFFSHORE == 1
           water=water*vec3(.359,.402,.567)+vec3(.001,.014,.021);
           warm*=.506;
+        #endif
+        #if POLAR == 1
+          vec2 q=pos+slope*.94;
+          float north=.29+.53*smoothstep(.23,.8,swell.y+depth+crest*.71);
+          float pool=exp(-max(shore,0.)*.432);
+          float curtain=sin(q.x*1.033+sin(q.y*.71+tide*.635)+swell.z*2.3);
+          water*=vec3(.452,.81,.891);
+          water+=vec3(.0,.123,.153)*pool;
+          water+=vec3(.045,.293,.246)*(.48+.31*curtain)*north*max(0.,.47+chop.z+depth*.14);
+          water+=vec3(.16,.39,.36)*pow(glint,3.)+.29*foam;
+          warm+=exp(-abs(abs(q.x)-12.89)*1.37)*step(.54,q.y)*smoothstep(.11,.82,.21+crest+.17*chop.x);
         #endif
         diffuseColor.rgb=water+vec3(.98,.361,.09)*warm;
       `,
@@ -455,10 +469,11 @@ Object.assign(
     }
     // World height and radius are passed independently so the stone courses,
     // leaded windows and galleries survive upgrades without being stretched.
-    function beacon(tide, studio = false) {
+    function beacon(tide, studio = false, tint = 0) {
       const f = new Form(),
         level = Math.max(tide.tower, 1);
-      const style = beaconFinishes[tide.style];
+      const style = {...beaconFinishes[tide.style]};
+      if (tint) style.light = tint;
       const trim = alloy(style.trim),
         gem = lit(style.light);
       const linen = tile(1, 0xffefd3),
@@ -752,9 +767,9 @@ Object.assign(
         Art.barrel(f, s * 2.583, 1.74, 0.225, 0.278);
       }
     }
-    function searchlight(tide) {
+    function searchlight(tide, tint = 0) {
       const rig = new T.Group(),
-        base = new T.Color(beaconFinishes[tide.style].light);
+        base = new T.Color(tint || beaconFinishes[tide.style].light);
       for (const d of sides) {
         const length = d < 0 ? 9.5 : 15.43;
         const beam = new T.CylinderGeometry(0.311, 1.77, length, 22, 8, true);

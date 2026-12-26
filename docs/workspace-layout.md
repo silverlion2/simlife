@@ -93,3 +93,19 @@ docs/                   SOP, specs, plans, migration maps, and release notes
 - Do not move legacy files without an approved migration map.
 - Keep the static global-module architecture unless a migration plan exists.
 - Keep browser and Electron composition roots at repository root until packaging and loading references change together.
+
+### Frost Harbor extensions
+
+| Owner | Responsibility |
+|---|---|
+| `js/frost/records.js`, `archives.js` | Local writer ownership and backup history |
+| `fieldbook.js`, `leaves.js` | Player guidance and contextual objectives |
+| `postroad.js`, `wayline.js`, `caravan.js`, `roadborn.js` | Cargo choices, routes, ambush tactics and settlement |
+| `canto.js`, `bindings.js`, `rorqual.js`, `homewater.js` | Polar combat, lighting, articulated whale and closing film |
+| `parley.js`, `conversation.js`, `face-to-face.js`, `visage.js`, `tributes.js` | Street decisions, portrait rig and memorial lights |
+| `seasonal.js`, `harborlife.js`, `tideworks.js` | City calendar, ship movements and canal works |
+| `fittings.js`, `livery.js`, `gadgets.js`, `hallmark.js` | Equipment comparisons, appearance, devices and selected drops |
+| `lighting.js`, `paving.js`, `loadpath.js` | Render passes, close terrain and impact transfer |
+| `tests/frost/pc-fixture.js` | Local PC browser verification with isolated storage |
+
+The optional build-time codec in `scripts/frost-textures.js` writes disposable, source-addressed WebP files and a pixel verification report under `artifacts/texture-cache/`. `npm run build:offline` emits a separate verified folder in `artifacts/pc/` and prints its path. Keep the source PNGs and prior release folders intact.

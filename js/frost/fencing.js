@@ -16,6 +16,7 @@ const FrostFencing = (() => {
   const rush = typeof module !== "undefined" ? require("./shieldrush") : FrostShieldRush;
   const missiles = typeof module !== "undefined" ? require("./missiles") : FrostMissiles;
   const formation = typeof module !== "undefined" ? require("./formation") : FrostFormation;
+  const regalia = typeof module !== "undefined" ? require("./regalia") : FrostRegalia;
   const melee = typeof module !== "undefined" ? require("./melee") : FrostMelee;
   const reaches = [1, 3, 5],
     masterLimit = 18;
@@ -167,7 +168,20 @@ const FrostFencing = (() => {
     ["点锋", "直刺、横扫、劈落。戟尖距离 2.81 至 4.41 米，增伤 22%，破防力提高 50%。第三击伤害翻倍。"],
     ["相错", "左右手交替斩击。第三击交叉切入，两刀各造成 95% 和 105% 伤害。每次出手对同一目标只回能一次。"],
   ];
-  function skill(s, i, base) {
+  // Both clocks include the equipped freeze bonus and the real charge.
+  // Round at presentation only. Short windows can land between ticks.
+  const freezeWindow = (stat, boss, charge = 0) => (boss ? 0.6 : 2) * stat.freeze * (1 + charge * 0.5);
+  const iceGuard = (stat) => Math.min(90, Math.ceil(stat.hp * 0.12));
+  /** @param {{freeze:number}} [stat] */
+  function skill(s, i, base, stat) {
+    if (i === 1 && stat) {
+      const normal = Number(freezeWindow(stat, false).toFixed(2));
+      const boss = Number(freezeWindow(stat, true).toFixed(2));
+      return {
+        ...base,
+        desc: `冻结周围敌人 ${normal} 秒，首领 ${boss} 秒。命中灼热或灼烧目标触发热裂。`,
+      };
+    }
     const spec = i === 0 && shotNames[weapon(s) - 3];
     return spec ? { ...base, name: spec[0], desc: spec[1] } : base;
   }
@@ -238,12 +252,24 @@ const FrostFencing = (() => {
     if (!a.change.taken) a.drawWait = Math.min(a.drawWait, 0.215);
     a.change = null;
   }
+  function canRaise(g) {
+    const a = g.art;
+    return !(g.town || g.result || a.defense > 0 || g.h.dash > 0 || a.held || a.released > 0.21);
+  }
+  const incoming = (g) =>
+    g.boarding
+      ? (typeof module !== "undefined" ? require("./boarding") : FrostBoarding).incoming(g)
+      : regalia.incomingWheel(g);
+  function faces(g, e, point) {
+    const facing = g.art.guard ? g.h.angle : direction(g, point ?? incoming(g));
+    return cover.covers(g, angle(g.h, e) - facing);
+  }
   function guard(g, point = null, trigger = /** @type {string|null} */ (null)) {
     const a = g.art,
       h = g.h;
-    if (g.town || g.result || a.defense > 0 || h.dash > 0 || a.held || a.released > 0.21) return false;
+    if (!canRaise(g)) return false;
     cancelChange(g);
-    h.angle = direction(g, point);
+    h.angle = direction(g, point ?? incoming(g));
     channel.interrupt(g);
     melee.interrupt(g);
     a.volley.draw = null;
@@ -545,7 +571,7 @@ const FrostFencing = (() => {
       if (path[1] === 1) {
         const refresh = a.ice < 6;
         a.ice = 6;
-        a.barrier = Math.min(90, Math.ceil(g.attributes.hp * 0.12));
+        a.barrier = iceGuard(g.attributes);
         if (refresh) g.emit("rime", g.h);
       }
       if (path[1] === 2 && !e.anchor && e.kind !== 2 && e.hp > 0) {
@@ -557,7 +583,14 @@ const FrostFencing = (() => {
         }
       }
     } else if (source === "chain") {
-      if (path[3] === 1) g.h.mp = Math.min(100, g.h.mp + 5);
+      if (path[3] === 1) {
+        const before = g.h.mp;
+        g.h.mp = Math.min(100, before + 5);
+        if (g.practice?.sequence) {
+          const sequence = typeof module !== "undefined" ? require("./sequence") : FrostSequence;
+          sequence.refund(g, g.h.mp - before);
+        }
+      }
       if (path[3] === 2 && e.hp > 0 && !e.shield) {
         e.mark = 4;
         g.emit("chargeMark", e);
@@ -711,7 +744,7 @@ const FrostFencing = (() => {
   // A change of target is a fresh pass, just like a reset. The type
   // and lock travel with this yard session and never enter a save.
   function switchTarget(g, kind) {
-    if (g.practice?.mode !== 0 || !ok(kind, 2) || kind === (g.practice.dummy || 0)) return false;
+    if (g.practice?.mode !== 0 || g.practice.sequence || !ok(kind, 2) || kind === (g.practice.dummy || 0)) return false;
     return practice(g, g.zone, 0, true, false, false, kind);
   }
   function shoot(g, zone, head = g.attributes.head ?? 0) {
@@ -890,6 +923,8 @@ const FrostFencing = (() => {
     archery,
     lead,
     intercept,
+    canRaise,
+    faces,
     tempo,
     drills,
     score,
@@ -905,6 +940,8 @@ const FrostFencing = (() => {
     strength,
     preview,
     variant,
+    freezeWindow,
+    iceGuard,
     skill,
     weapon,
     cost,

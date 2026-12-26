@@ -488,6 +488,7 @@ const FrostQuayside = (() => {
             ),
           )}
           ${stat("实际支出", moneyList(d, q.payment))}
+          ${q.capped ? caption("回收材料先用于本次施工。仓库放不下的部分已从回收量中扣除。", "short") : ""}
           ${q.displaced ? caption("将迁出 " + q.displaced + " 位居民。迁移工具可保留住户。", "short") : ""}
           ${
             !q.afford

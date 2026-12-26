@@ -143,7 +143,12 @@ Art.traffic = (() => {
       for (const z of [-5.4, 5.5, 12.04]) {
         for (const d of both) f.rod(post, d * 2.933, 2.257, z, 0.091, 4.511, 0.091);
         const node = (t) => [t * 2.927, 3.712 + t * t * 0.77, z];
-        const colors = [crimson, 0xdab253, 0x356881, 0xea8843];
+        const colors = [
+          [0xc83b67, 0xfed5bd, 0x26605b, 0xd8a049],
+          [0x227c77, 0xeee2ae, 0x295684, 0xce5830],
+          [crimson, 0xdab253, 0x356881, 0xea8843],
+          [0x2d506d, 0xd1e8ed, 0x31827c, 0xaf3245],
+        ][C.season(c)];
         for (let i = 0; i < 16; i++) {
           const v = i * 0.125 - 1;
           const a = node(v),
@@ -155,6 +160,7 @@ Art.traffic = (() => {
         }
       }
     }
+    Art.seasonal?.decorate(f, s);
     Art.patrol.posts(f, s);
     return f.bake();
   }
@@ -328,16 +334,100 @@ Art.traffic = (() => {
       return delay ? 0 : Math.sin(travel * 6.4);
     };
   }
+  // Bind the canvas, braid and badges together by rest coordinates, even
+  // where they share a draw call with a ring or the rigid pole. Two cached
+  // modes bend the hem and turn the normals with it. No clock integration,
+  // extra draw calls or material variants are needed on software renderers.
+  function suspend(pole, fixed) {
+    const batches = [];
+    for (const mesh of pole.children) {
+      if (!mesh.isMesh || mesh.material.transparent) continue;
+      const g = mesh.geometry;
+      const first = 3 * (fixed.get(mesh.material) ?? 0);
+      const { position, normal } = g.attributes;
+      const count = position.array.length - first;
+      if (!count) continue;
+      g.computeBoundingSphere();
+      g.boundingSphere.radius += 0.25;
+      function channel(attr) {
+        attr.setUsage(T.DynamicDrawUsage);
+        const base = attr.array.slice(first);
+        const sway = new Float32Array(count),
+          gust = new Float32Array(count);
+        batches.push({ attr, first, base, sway, gust });
+        return { base, sway, gust };
+      }
+      const p = channel(position),
+        n = channel(normal);
+      for (let i = 0; i < count; i += 3) {
+        const v = (2.8 - p.base[i + 1]) / 1.85;
+        if (v <= 0) continue;
+        const phase = p.base[i] * 3.3 + v * 2.7;
+        const c = Math.cos(phase),
+          s = Math.sin(phase);
+        p.sway[i] = 0.092 * v;
+        p.sway[i + 2] = 0.021 * v * c;
+        p.gust[i] = 0.016 * v * v;
+        p.gust[i + 1] = 0.025 * v * v;
+        p.gust[i + 2] = (0.171 * v + 0.031) * v;
+        // First-order inverse transpose of the two deformation gradients.
+        const nx = n.base[i],
+          ny = n.base[i + 1],
+          nz = n.base[i + 2];
+        n.sway[i] = nz * 0.021 * v * s * 3.3;
+        n.sway[i + 1] = (nx * 0.092 + nz * 0.021 * (c - 2.7 * v * s)) / 1.85;
+        n.gust[i + 1] = ((nx * 0.032 + ny * 0.05 + nz * 0.342) * v + nz * 0.031) / 1.85;
+      }
+    }
+    let last;
+    pole.userData.wind = (time) => {
+      if (!Number.isFinite(time) || time === last) return;
+      last = time;
+      const a = 0.69 * Math.sin(time * 1.587) + 0.31 * Math.sin(time * 2.7 - 1.3);
+      const b = 0.59 + 0.24 * Math.sin(time * 1.54 - 1.157) + 0.17 * Math.cos(time * 3.06 + 0.273);
+      for (const { attr, first, base, sway, gust } of batches) {
+        const out = attr.array;
+        for (let i = 0; i < base.length; i++) out[first + i] = base[i] + a * sway[i] + b * gust[i];
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(first, base.length);
+        attr.needsUpdate = true;
+      }
+    };
+    // Reserve the full cloth sweep in street view, even if the party
+    // marker was lowered by the tactical camera when walking started.
+    // The shaft is within the envelope and the yard is above eye level.
+    pole.userData.survey = (map) => {
+      const transform = new T.Matrix4().compose(pole.position, pole.quaternion, new T.Vector3(1, 1, 1));
+      if (pole.parent) {
+        pole.parent.updateWorldMatrix(true, false);
+        transform.premultiply(pole.parent.matrixWorld);
+      }
+      map.mesh(
+        [-0.748, 1.5, -0.052, 0.748, 1.5, -0.052, 0.748, 1.5, 0.447, -0.748, 1.5, 0.447],
+        [0, 1, 2, 0, 2, 3],
+        transform.elements,
+      );
+    };
+    return pole;
+  }
   // Marks the rally point, so the equipped pennant remains visible after
   // leaving the register. All four blazons follow the folds of the fabric.
-  function standard(company) {
+  function standard(company, badge = 0) {
     const id = company.banner,
       level = company.pennants[id],
-      f = new Form();
-    const fabric = tile(1, [0x186944, 0xb92b13, 0x623593, 0x155caa][id]);
+      f = badge & 3 ? Art.joinery.form({ joinery: [0, 0, 0, badge & 3, (badge >> 2) & 3] }) : new Form();
+    const pattern = company.weave && FrostCompany.fitting(company);
+    const mixed = !!pattern?.share;
+    const cloth = (i) => tile(1, [0x186944, 0xb92b13, 0x623593, 0x155caa][i]);
+    const thread = (i) => lit([0x91ffc2, 0xffb741, 0xf1dbff, 0x95ffff][i]);
+    const fabric = cloth(id);
     const edge = alloy(0xffc668),
       pearl = alloy(0xfff3c2),
-      ink = lit([0x91ffc2, 0xffb741, 0xf1dbff, 0x95ffff][id]);
+      ink = thread(id);
+    const facing = mixed ? cloth(pattern.other) : fabric;
+    const split = mixed ? pattern.seam : 12;
+    const seam = split * 0.053;
+    const trimInk = mixed ? thread(pattern.other) : ink;
     const z = (u, y) =>
       0.14 +
       0.021 * Math.sin(u * 17 + 0.5 * y) +
@@ -379,18 +469,21 @@ Art.traffic = (() => {
       f.hoop(edge, x, 3.02, 0.051, 0.095, 0.021, 0, pi / 2);
       f.beam(edge, [x, 3.04, 0.143], p(x, 2.807), 0.074, 0.029);
     }
+    // A rigid brooch on the yard, raised clear of the largest gust.
+    // Stamp it before recording fixed vertices so the enamel never flaps.
+    if (badge & 3) {
+      f.rod(bronze, 0, 3.097, 0.198, 0.184, 0.281, 0.184, pi / 2);
+      f.shield(0, 3.097, 0.341, 0.251);
+    }
+    const fixed = new Map(Array.from(f.parts, ([material, batch]) => [material, batch.p.length / 3]));
     const bottom = (x) => 1.327 - 0.51 * Math.abs(x);
     const stitch = (color, a, b, r = 0.018) => f.beam(color, p(...a, 0.021), p(...b, 0.021), r, r);
-    const patch = (material, coords) =>
-      f.face(
-        material,
-        coords.map(([x, y]) => p(x, y, 0.027)),
-      );
     for (let i = -12; i < 12; i++) {
       const x = i * 0.053,
         b = x + 0.053;
       const row = (x, k) => p(x, bottom(x) + ((2.968 - bottom(x)) * k) / 13);
-      for (let n = 0; n < 13; n++) f.face(fabric, [row(x, n), row(b, n), row(b, n + 1), row(x, n + 1)]);
+      for (let n = 0; n < 13; n++)
+        f.face(i < split ? fabric : facing, [row(x, n), row(b, n), row(b, n + 1), row(x, n + 1)]);
       for (const height of [2.922, 2.804]) stitch(edge, [x, height], [b, height]);
       for (const off of [0.023, 0.086])
         stitch(edge, [x, bottom(x) + off], [b, bottom(b) + off], off * 0.21 + 0.009);
@@ -404,68 +497,124 @@ Art.traffic = (() => {
           stitch(edge, at(i), at(i + 1), x === 0.616 ? 0.031 : 0.014);
         }
       }
-    if (id === 0) {
-      for (let i = 0; i < 4; i++) {
-        const u = 0.169 + i * 0.088,
-          y = 2.618 - i * 0.18;
-        for (const d of both)
-          patch(edge, [
-            [0, y + 0.1],
-            [u * d, y - 0.254],
-            [d * 0.04, y - 0.134],
-            [0, y - 0.183],
-          ]);
+    if (mixed) {
+      const at = (n) => [seam, bottom(seam) + 0.04 + ((2.876 - bottom(seam)) * n) / 14];
+      for (let n = 0; n < 14; n++) stitch(edge, at(n), at(n + 1), 0.027);
+      for (let n = 2; n <= 12; n += 2) {
+        const [x, y] = at(n);
+        f.rock(pearl, ...p(x, y, 0.036), 0.043, 0.079, 0.04);
       }
-      stitch(edge, [0, 2.56], [0, 1.606], 0.058);
-    } else if (id === 1) {
-      const rot = ([x, y]) => [x * 0.785 + y * 0.62, y * 0.785 - x * 0.62 + 2.094];
-      const block = (x, y, w, h, color) =>
-        patch(
-          color,
-          [
-            [x - w, y - h],
-            [x + w, y - h],
-            [x + w, y + h],
-            [x - w, y + h],
-          ].map(rot),
-        );
-      block(0.047, 0, 0.491, 0.059, edge);
-      block(-0.197, 0, 0.138, 0.372, edge);
-      for (const d of both) block(-0.197, d * 0.316, 0.161, 0.05, pearl);
-      block(-0.197, 0, 0.068, 0.075, pearl);
-    } else if (id === 2) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k * tau) / 8,
-          r = k % 2 ? 0.291 : 0.475;
-        const pt = (t, u) => [Math.sin(t) * u, 2.269 + Math.cos(t) * u];
-        patch(pearl, [[0, 2.269], pt(a - 0.642, 0.122), pt(a, r), pt(a + 0.642, 0.122)]);
-      }
-      const moon = (i, v) => [Math.sin(i * 0.108) * 0.41, 2.05 - Math.cos(i * 0.108) * (0.33 + v * 0.1)];
-      for (let i = -12; i < 12; i++) patch(edge, [moon(i, 0), moon(i, 1), moon(i + 1, 1), moon(i + 1, 0)]);
-    } else {
-      for (const s of both) {
-        patch(edge, [
-          [0, 1.821],
-          [0, 2.2],
-          [0.22 * s, 2.439],
-          [0.486 * s, 2.457],
-        ]);
-        patch(edge, [
-          [0, 1.823],
-          [0.486 * s, 2.456],
-          [0.316 * s, 2.139],
-          [0.088 * s, 2.011],
-        ]);
-      }
-      const q = (j, n) => [j * 0.075, 1.702 + 0.094 * n + 0.05 * Math.cos(j * 1.1 + n)];
-      for (let n = 0; n < 2; n++) for (let j = -6; j < 6; j++) stitch(pearl, q(j, n), q(j + 1, n), 0.037);
     }
+    const line = stitch;
+    // Cut the appliqué at the same vertical folds as the cloth. In
+    // particular a single long face for the hammer handle would run
+    // straight through two folds, hiding its centre in silhouette.
+    function ribbon(material, coords) {
+      const xs = coords.map((point) => point[0]);
+      const first = Math.floor(Math.min(...xs) / 0.053 + 1e-6) + 1;
+      const last = Math.ceil(Math.max(...xs) / 0.053 - 1e-6) - 1;
+      if (first > last) {
+        const points = coords.map(([x, y]) => p(x, y, 0.027));
+        for (let i = 2; i < points.length; i++) f.face(material, [points[0], points[i - 1], points[i]]);
+        return;
+      }
+      const x = Math.floor((first + last) / 2) * 0.053;
+      const sides = [[], []];
+      for (let i = 0; i < coords.length; i++) {
+        const u = coords[i],
+          v = coords[(i + 1) % coords.length];
+        if (u[0] <= x + 1e-8) sides[0].push(u);
+        if (u[0] >= x - 1e-8) sides[1].push(u);
+        if (Math.min(u[0], v[0]) < x - 1e-8 && Math.max(u[0], v[0]) > x + 1e-8) {
+          const at = [x, u[1] + ((v[1] - u[1]) * (x - u[0])) / (v[0] - u[0])];
+          sides[0].push(at);
+          sides[1].push(at);
+        }
+      }
+      for (const half of sides) if (half.length >= 3) ribbon(material, half);
+    }
+    function crest(id, side) {
+      const center = (side * 0.548 + seam) / 2;
+      const width = (0.548 - side * seam) / 1.096;
+      const map = ([x, y]) =>
+        mixed ? [center + x * width, 2.188 + (y - 2.188) * Math.min(0.88, width * 1.31)] : [x, y];
+      const patch = (material, coords) => {
+        const points = coords.map(map);
+        for (let j = 2; j < points.length; j++) ribbon(material, [points[0], points[j - 1], points[j]]);
+      };
+      const stitch = (m, a, b, r) => line(m, map(a), map(b), mixed ? r * 0.77 : r);
+      if (id === 0) {
+        for (let i = 0; i < 4; i++) {
+          const u = 0.169 + i * 0.088,
+            y = 2.618 - i * 0.18;
+          for (const d of both)
+            patch(edge, [
+              [0, y + 0.1],
+              [u * d, y - 0.254],
+              [d * 0.04, y - 0.134],
+              [0, y - 0.183],
+            ]);
+        }
+        stitch(edge, [0, 2.56], [0, 1.606], 0.058);
+      } else if (id === 1) {
+        const rot = ([x, y]) => [x * 0.785 + y * 0.62, y * 0.785 - x * 0.62 + 2.094];
+        const block = (x, y, w, h, color) =>
+          patch(
+            color,
+            [
+              [x - w, y - h],
+              [x + w, y - h],
+              [x + w, y + h],
+              [x - w, y + h],
+            ].map(rot),
+          );
+        block(0.047, 0, 0.491, 0.059, edge);
+        block(-0.197, 0, 0.138, 0.372, edge);
+        for (const d of both) block(-0.197, d * 0.316, 0.161, 0.05, pearl);
+        block(-0.197, 0, 0.068, 0.075, pearl);
+      } else if (id === 2) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k * tau) / 8,
+            r = k % 2 ? 0.291 : 0.475;
+          const pt = (t, u) => [Math.sin(t) * u, 2.269 + Math.cos(t) * u];
+          patch(pearl, [[0, 2.269], pt(a - 0.642, 0.122), pt(a, r), pt(a + 0.642, 0.122)]);
+        }
+        const moon = (i, v) => [Math.sin(i * 0.108) * 0.41, 2.05 - Math.cos(i * 0.108) * (0.33 + v * 0.1)];
+        for (let i = -12; i < 12; i++) patch(edge, [moon(i, 0), moon(i, 1), moon(i + 1, 1), moon(i + 1, 0)]);
+      } else {
+        for (const s of both) {
+          patch(edge, [
+            [0, 1.821],
+            [0, 2.2],
+            [0.22 * s, 2.439],
+            [0.486 * s, 2.457],
+          ]);
+          patch(edge, [
+            [0, 1.823],
+            [0.486 * s, 2.456],
+            [0.316 * s, 2.139],
+            [0.088 * s, 2.011],
+          ]);
+        }
+        const q = (j, n) => [j * 0.075, 1.702 + 0.094 * n + 0.05 * Math.cos(j * 1.1 + n)];
+        for (let n = 0; n < 2; n++) for (let j = -6; j < 6; j++) stitch(pearl, q(j, n), q(j + 1, n), 0.037);
+      }
+    }
+    crest(id, -1);
+    if (mixed) crest(pattern.other, 1);
     for (let i = 0; i < level; i++) {
-      const x = (i - (level - 1) / 2) * 0.136;
-      f.rock(ink, ...p(x, 1.485, 0.034), 0.075, 0.108, 0.045);
+      const right = mixed && i >= pattern.rank;
+      const x = mixed
+        ? right
+          ? seam + ((i - pattern.rank + 0.5) * (0.51 - seam)) / pattern.share
+          : -0.51 + ((i + 0.5) * (0.51 + seam)) / pattern.rank
+        : (i - (level - 1) / 2) * 0.136;
+      f.rock(right ? trimInk : ink, ...p(x, 1.485, 0.034), 0.075, 0.108, 0.045);
     }
     f.glow(0, 3.096, 0.136, [0x4affaa, 0xff7724, 0x9b51ff, 0x51caff][id], 0.698, 0.44);
-    return f.bake();
+    const pole = suspend(f.bake(), fixed);
+    pole.userData.badge = badge;
+    return pole;
   }
-  return { streets, journey, standard };
+  return { streets, journey, standard, trolley };
 })();

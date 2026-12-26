@@ -172,3 +172,16 @@ test("the camera clears a low reliquary without redirecting attacks, changing or
   C.track(g, m, 1);
   assert(m.yaw === yaw && Math.abs(m.shoulder) < 0.001);
 });
+
+test("the opening stance faces the mainland guards and returns to the harbor portrait after exiting",()=>{
+  const g=new F.World(F.initial(0));
+  const harbor=g.h.angle;
+  assert(g.enter(0));
+  assert(g.enemies.length>0);
+  for(const e of g.enemies) {
+    const towards=(e.x-g.h.x)*Math.sin(g.h.angle)+(e.z-g.h.z)*Math.cos(g.h.angle);
+    assert(towards>0);
+  }
+  g.home();
+  assert.equal(g.h.angle,harbor);
+});

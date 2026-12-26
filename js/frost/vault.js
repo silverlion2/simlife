@@ -24,7 +24,12 @@ function frostVault(rules, key, showcase) {
     const checked = read(pack(next), now);
     const game = new rules.World(checked);
     const idle = game.advance(now, true);
-    if (!corrupt) {
+    // A character imported from the pier has no local predecessor.
+    // A deleted main slot can still have a valuable rollback copy.
+    if (!corrupt && current === null) {
+      if (storage.getItem(key) !== null) throw Error("已有角色");
+      storage.setItem(key, JSON.stringify(checked));
+    } else if (!corrupt) {
       const old = storage.getItem(previous);
       storage.setItem(previous, pack(current));
       try {

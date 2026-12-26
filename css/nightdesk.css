@@ -1,0 +1,228 @@
+/* Copper and phosphorescent glass. Each chapter owns a third of the painting. */
+#window{--eve-art:url("../assets/frost/nightfall.webp")}
+#window:is([data-page="nightdesk"],[data-page="nightmap"]){
+  width:min(1050px,94vw);
+  max-height:94dvh;
+  padding:clamp(16px,2.4vh,26px) clamp(19px,2.15vw,34px);
+  background:
+    repeating-linear-gradient(133deg,#a9927206 0 1px,transparent 1px 16px),
+    radial-gradient(ellipse at 58% 0%,#30404b,#121e2b 47%,#0e161e 90%);
+}
+#window:is([data-page="nightdesk"],[data-page="nightmap"]) #content{margin-top:10px}
+.eve-pass{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#content button.eve-link{
+  border-color:#ac8c5a;color:#ffde9d;text-shadow:1px 1px 4px #020507;
+  margin-top:12px;
+  background:linear-gradient(90deg,#1f1120b5,#121820d9 40%,#151520e6),var(--eve-art) center 12%/cover;
+}
+#content .port button.eve-folk{
+  white-space:nowrap;min-width:0;flex:none;
+  padding:5px 10px;margin:0 0 0 auto;
+  background:linear-gradient(110deg,#23212d,#4c2831);
+  font-size:14px;color:#ffdb9a;
+}
+.eve-page{font-variant-numeric:tabular-nums}
+.eve-tabs,.eve-levels,.eve-footer,.eve-mark,.eve-lamp,.eve-palette,.eve-result{
+  display:flex;align-items:center;gap:10px;
+}
+.eve-tabs{
+  position:relative;border-bottom:1px solid #bd95576e;gap:0;
+  margin:0 0 clamp(10px,2vh,18px);
+}
+#content .eve-tabs button{
+  display:flex;align-items:center;gap:10px;
+  padding:11px clamp(15px,2vw,29px);height:46px;
+  color:#dfcfb5;letter-spacing:.085em;
+  background:none;border:none;box-shadow:none;border-bottom:2px solid transparent;
+}
+#content .eve-tabs button:last-child{margin-left:auto;padding-inline:15px}
+#content .eve-tabs button:hover,#content .eve-tabs button.active{
+  color:var(--lit);background:linear-gradient(transparent,#996c393b);
+  border-bottom-color:var(--lit);
+}
+#content .eve-tabs button small{color:#c8bfaa;margin:0;letter-spacing:0}
+.eve-seal{color:var(--lit);filter:drop-shadow(0 1px 3px #0007)}
+.eve-story{
+  display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);
+  gap:clamp(17px,2.2vw,30px);
+}
+.eve-portrait{
+  display:flex;align-items:flex-end;margin:0;position:relative;isolation:isolate;
+  background:
+    linear-gradient(180deg,transparent 35%,#0411250a 44%,#030819cc 76%,#080e18),
+    var(--eve-art) var(--tile) 23% / 300% auto no-repeat,#081420;
+  border:1px solid #af895b;
+  box-shadow:inset 0 0 20px #061729b0;
+}
+.eve-portrait::after{
+  content:"";position:absolute;inset:7px;
+  border:1px solid #ecc5874f;pointer-events:none;
+}
+.eve-portrait figcaption{
+  padding:clamp(16px,2vw,26px);
+  text-shadow:0 1px 4px #010208,0 1px 8px #010108;
+}
+.eve-portrait figcaption>span{font:14px/1.6 var(--sans);letter-spacing:.063em;color:var(--lit)}
+.eve-portrait figcaption>strong{
+  display:block;color:#fff1cd;font:bold clamp(23px,2.3vw,32px)/1.5 var(--serif);letter-spacing:.11em;
+}
+#content .eve-portrait figcaption p{margin-bottom:0;color:#f3e3d4;line-height:1.8}
+.eve-brief{display:flex;flex-direction:column;justify-content:space-between;gap:clamp(11px,1.8vh,18px)}
+.eve-levels{gap:6px}
+#content .eve-levels button{flex:0 1 92px;padding:8px 6px}
+#content .eve-levels small{margin-left:auto;color:#d9baa0;font-size:14px}
+#content .eve-guidance{
+  font-size:16px;line-height:1.8;color:#e4dfd1;margin:0;
+}
+.eve-neighbors{background:linear-gradient(110deg,#0a101988,#131a23ae);border-block:1px solid #8c745756;padding:0 15px}
+.eve-lamp{padding:clamp(9px,1.6vh,17px) 0;gap:15px}
+.eve-lamp+.eve-lamp{border-top:1px solid #b9996942}
+.eve-bead{
+  width:15px;height:21px;flex:none;background:#383d48;border:1px solid #9e8159;
+  border-radius:33%;box-shadow:0 1px 1px #050b13;position:relative;
+}
+.eve-bead:before,.eve-bead:after{
+  content:"";width:11px;background:#aa845b;height:3px;left:1px;position:absolute;
+}
+.eve-bead:before{top:-4px}.eve-bead:after{bottom:-4px}
+.eve-lamp.lit .eve-bead{
+  background:radial-gradient(ellipse,#fff3c3,var(--lit) 49%,#b6752e);
+  border-color:#e5ca91;box-shadow:0 0 12px 1px color-mix(in srgb,var(--lit),transparent 60%);
+}
+.eve-lamp b{font:bold 18px/1.7 var(--serif);color:var(--lit);margin-right:14px}
+.eve-lamp span{color:#ebdfc5}
+#content .eve-lamp small{color:#c3c2b5;font-size:14px}
+#content button.eve-call{margin-left:auto;flex:none;padding:6px 13px;color:#e9d4b0;font-size:14px}
+#content .eve-mark{color:#dbc6a1;font-size:14px;margin:0}
+#content .eve-mark.got{color:#81ebd3}
+.eve-footer{justify-content:space-between;background:linear-gradient(90deg,transparent,#93715014);gap:6px}
+.eve-footer b{color:#f4d395;font-size:16px}
+#content .eve-footer .primary{min-width:121px;min-height:42px;font-size:16px}
+#content .eve-footer button{flex:none}
+.eve-footer span{display:flex;gap:8px}
+#content .eve-shelf p{color:#e3d4b6}
+.eve-palette{align-items:stretch;margin:14px 0 20px}
+#content .eve-swatch{
+  flex:1;display:flex;flex-direction:column;gap:5px;align-items:center;
+  padding:14px 4px;color:var(--spark);
+  background:radial-gradient(ellipse at 50% 120%,color-mix(in srgb,var(--spark),transparent 83%),transparent 78%),#101720;
+  border-color:#af926569;
+}
+#content .eve-swatch.on{border-color:var(--spark);box-shadow:inset 0 0 20px #dfb36020}
+#content .eve-swatch:disabled{opacity:.78;filter:saturate(.43)}
+#content .eve-swatch:disabled small{color:#d1d5da}
+.eve-swatch svg{height:clamp(32px,6vh,53px);width:100%;filter:drop-shadow(0 2px 5px var(--spark))}
+#content .eve-swatch strong{font:700 17px/1.4 var(--serif)}
+#content .eve-swatch small{margin:0}
+.eve-shelf table{width:100%;text-align:center;color:#e4ded1;margin-bottom:18px;border-collapse:collapse}
+.eve-shelf table :is(th,td){padding:7px;border-block:1px solid #96795355}
+.eve-shelf th{font:700 15px/1.7 var(--serif);color:#ffd890}
+#content .eve-result{
+  flex-direction:row;align-items:stretch;padding:0;gap:18px;background:#13202c;
+}
+.eve-result aside{flex:0 0 26%;background-position:var(--tile) 20%}
+.eve-result>div{padding:15px 14px 15px 0}
+#content .eve-result h2{margin-top:0;font-size:22px}
+#content .eve-result p{color:#ded5c4}
+.eve-result b{color:var(--lit)}
+/* Street atlas. Markers sit beside their physical anchors on the plan. */
+.eve-atlas{display:grid;grid-template-columns:53fr 47fr;gap:clamp(18px,2.7vw,32px);align-items:center}
+.eve-plan{position:relative;width:100%;margin:auto;border:1px solid #b58c5a}
+.eve-plan canvas{display:block;width:100%;height:auto}
+#content .eve-plan .eve-pin{
+  position:absolute;transform:translateY(-50%);right:81%;font-size:14px;width:18%;
+  background:linear-gradient(#26333b,#091625);color:color-mix(in srgb,var(--pigment) 42%,white);
+  border-color:var(--pigment);padding:5px 2px;white-space:nowrap;
+  box-shadow:0 0 12px #03070c96;
+}
+#content .eve-pin.east{right:auto;left:81%}
+#content .eve-pin:disabled{opacity:.91}
+#content .eve-pin:not(:disabled):hover{background:#3e3834;color:white}
+.eve-how{font-size:15px}
+#content .eve-how h2{font-size:22px;letter-spacing:.03em;margin:.3em 0 .6em}
+#content .eve-how p{font-size:15px;line-height:1.83;color:#e4dfd2}
+.eve-how kbd,.eve-how strong{color:#ffde9b}
+.eve-how kbd,#eveHud kbd{
+  display:inline-flex;justify-content:center;align-items:center;
+  padding:1px 5px;background:#141a1a;
+  border:1px solid #ad8753;border-radius:3px;font:bold 13px/1.4 var(--sans);min-width:21px;
+}
+.eve-allies{padding:12px 17px;margin:18px 0 24px;background:#0d161ea1;border-block:1px solid #896e4e5e}
+#content .eve-allies small{color:#9fe6d6;font-size:14px}
+#content .eve-allies p{margin:3px 0 0;font-size:14px}
+/* Occupies the same lane as the road ledger. It never covers the hero. */
+#eveHud{
+  position:absolute;left:24px;top:132px;
+  width:221px;max-width:calc(24vw - 8px);
+  background:linear-gradient(105deg,#0a111cf5,#101928de 82%,#162032a6);
+  border:1px solid #a88857bd;box-shadow:0 3px 15px #02070d55;
+  color:#f4e1bb;font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;
+}
+#hud:has(#soulTrack:not([hidden])) #eveHud{top:165px}
+#eveHud button{
+  width:100%;padding:9px 12px;font:inherit;text-align:left;color:#f6e0bb;
+  background:none;text-shadow:0 1px 3px #000;
+}
+#eveChart>span,#eveMeters>span{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#evePhase{color:#ffd089;font:bold 1.08em/1.66 var(--serif)}
+#eveMeters>div{background:#07131b;padding:1px;margin:4px 0;box-shadow:inset 0 0 0 1px #7a6245}
+#eveLength{display:block;height:5px;box-shadow:inset 0 1px 2px #fff5}
+#eveHit{font-size:.94em;color:#ffe2b4}
+#eveHit.eve-hot{color:#ff996a}
+#eveSupport{font-size:.96em;color:#c7c2b8}
+#eveSupport.eve-full{color:#91e9cb}
+#eveHud #eveUse{
+  border-top:1px solid #836444a9;color:#ffedc8;
+  background:linear-gradient(110deg,#63331ec4,#a3683166);
+  display:flex;gap:8px;align-items:center;justify-content:center;
+  padding:6px 10px;font-weight:700;
+}
+#eveHud button:hover{background-color:#61524099}
+#eveHud #eveUse:hover{background-color:#a35a25}
+@media (max-height:760px),(max-width:1150px){
+  #eveHud{top:110px;left:16px;width:192px;font-size:13px}
+  #hud:has(#soulTrack:not([hidden])) #eveHud{top:150px}
+  #content .eve-guidance{font-size:15px;line-height:1.65}
+  .eve-levels{gap:4px}
+  #content .eve-levels button{flex-basis:78px;font-size:14px}
+  #content .eve-levels small{font-size:13px}
+  #content .eve-footer b{font-size:15px}
+  #content .eve-footer .primary{min-width:110px}
+  .eve-lamp{padding-block:10px}
+  #content .eve-tabs button{padding-block:6px;height:40px}
+  .eve-shelf table :is(th,td){padding:5px}
+  .eve-palette{gap:8px;margin-block:9px 12px}
+  #content button.eve-swatch{padding-block:9px}
+  #content .eve-how h2{font-size:20px}
+  #content .eve-how p{font-size:14px;line-height:1.72}
+  .eve-allies{margin-block:12px 15px;padding:10px 12px}
+}
+@media(max-height:620px){
+  #eveHud{left:12px;top:95px;font-size:12px;width:172px}
+  #eveHud button{padding:6px 8px}
+  #hud:has(#soulTrack:not([hidden])) #eveHud{top:137px}
+  .eve-brief{gap:9px}
+  #window:is([data-page="nightdesk"],[data-page="nightmap"]) #content{margin-top:5px}
+  .eve-tabs{margin-bottom:9px}
+  .eve-page{font-size:14px}
+  #content .eve-lamp small,#content .eve-mark{font-size:13px}
+  .eve-atlas{grid-template-columns:51fr 49fr}
+  #content .eve-plan .eve-pin{font-size:13px;padding-inline:3px}
+  .eve-shelf table{margin-bottom:10px}
+}
+
+#content .eve-pin small{font:12px/1.23 var(--sans);margin:1px 0 0;color:inherit}
+#content .eve-sheet{min-width:0}
+#content .eve-sheet #evePlanHint{text-align:center;margin:7px 0 0;color:#9fe6d6;font-variant-numeric:tabular-nums}
+#content .eve-sheet #evePlanHint.risk{color:#ff9f75}
+#eveMap{cursor:crosshair}
+#eveMap:focus-visible{outline:2px solid #d4aa68;outline-offset:1px}
+
+.outcome>.combat-spread:has(>.eve-result){
+  grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);
+  margin-bottom:14px;gap:clamp(12px,2vw,24px);
+}
+#content .eve-result{min-height:226px}
+#content .eve-earned h3{margin-top:0}
+#content .eve-earned>small{margin-top:12px;color:#e5c897}
+#content .eve-result .eve-portrait{background-position:var(--tile) 18%;flex-basis:30%}

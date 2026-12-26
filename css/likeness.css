@@ -1,0 +1,369 @@
+/* The face editor uses the armory's own studio and inspection controls. */
+#avatar i.art:has(.kn-portrait) {
+  background: radial-gradient(ellipse at 40% 39%, #485557, #182633 71%, #090f1c 100%);
+  overflow: hidden;
+}
+#avatar .kn-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+#content .locker .lv-shelf:has(.kn-entry) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 7px;
+}
+#content .locker .lv-shelf:has(.kn-entry) button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 5px 2px;
+  gap: 4px;
+  font: 600 14px/1.15 var(--serif);
+  letter-spacing: normal;
+  min-width: 0;
+}
+#content .locker .lv-shelf:has(.kn-entry) button svg {
+  width: 33px;
+  height: 26px;
+}
+#content .locker .lv-shelf:has(.kn-entry) button small {
+  display: none;
+}
+#content .locker .kn-entry {
+  color: #f3daaa;
+  border-color: #8b6c49;
+  background: linear-gradient(96deg, #67403066, #29212844 79%), #171b22;
+}
+#content .locker .kn-entry:is(:hover, :focus-visible) {
+  border-color: #dcb574;
+  background-color: #503834;
+}
+#content .locker .kn-entry svg {
+  color: #e7b572;
+}
+#window[data-page="bag"]:not(.inspecting) .kn-salon {
+  --kn-gap: clamp(6px, 1.26vh, 13px);
+  --kn-h: clamp(48px, 7.15vh, 69px);
+  --kn-ink: #e4d4bc;
+  --kn-gold: #f7d798;
+  --kn-frost: #a5ddd9;
+  --kn-rule: #c6a16145;
+  grid-template-columns: minmax(0, 0.89fr) minmax(0, 1.11fr);
+  align-items: stretch;
+  gap: clamp(13px, 1.65vw, 24px);
+}
+#window:not(.inspecting) .kn-stage {
+  position: sticky;
+  top: 0;
+  padding: 10px 9px 13px;
+  background:
+    radial-gradient(ellipse at 51% 39%, #576568 1%, #35465080 42%, transparent 69%),
+    radial-gradient(ellipse at 10% 75%, #65472e40, transparent 65%), #0b1521;
+  color: var(--kn-ink);
+}
+#window:not(.inspecting) .kn-stage #mannequin {
+  display: block;
+  width: 100%;
+  height: clamp(304px, 50dvh, 522px);
+  margin: 0 auto;
+  object-fit: contain;
+  background: transparent;
+}
+#window:not(.inspecting) .kn-stage.kn-close canvas {
+  mask-image:
+    linear-gradient(transparent, black 4% 83%, #000a 91%, transparent 100%),
+    radial-gradient(ellipse 68% 82% at center 41%, black 49%, #000e 71%, transparent 100%);
+  mask-composite: intersect;
+}
+#content .kn-salon .kn-title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 11px;
+  min-height: 32px;
+  font: 500 15px/1.2 var(--serif);
+  letter-spacing: 0.09em;
+  color: var(--kn-frost);
+}
+#content .kn-salon .kn-title strong {
+  color: var(--kn-gold);
+  font-weight: 500;
+}
+#content .kn-salon .kn-title i {
+  font: 14px Georgia;
+  color: #c3a66a;
+}
+#window:not(.inspecting) .kn-stage .rotate {
+  margin: 4px 0;
+}
+#window:not(.inspecting) .kn-stage .rotate span {
+  font-size: 13px;
+  color: #dbc69c;
+}
+#content .kn-switch,
+#content .kn-tabs,
+#content .kn-edit,
+#content .kn-picks {
+  display: grid;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+}
+#content .kn-switch {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 7px 4px 0;
+}
+#content .kn-slate {
+  min-width: 0;
+}
+#content .kn-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kn-gap);
+  min-height: 100%;
+}
+#content .kn-salon :is(.kn-switch, .kn-tabs, .kn-edit, .kn-picks) button {
+  padding: 6px 4px;
+  margin: 0;
+  min-width: 0;
+  height: auto;
+  color: var(--kn-ink);
+  line-height: 1.26;
+  letter-spacing: normal;
+  font-size: clamp(13px, 1.103vw, 15px);
+}
+#content .kn-salon :is(.kn-switch, .kn-tabs, .kn-picks) button.active {
+  color: var(--kn-gold);
+  border-color: #d7b374;
+  background: linear-gradient(180deg, #76502d51, transparent 90%), #352c24;
+  box-shadow:
+    inset 0 0 0 2px #181413,
+    inset 0 0 0 3px #bd955630;
+}
+#content
+  .kn-salon
+  :is(.kn-switch, .kn-tabs, .kn-edit, .kn-picks)
+  button:is(:hover, :focus-visible):not(:disabled) {
+  background-color: #3c4c50;
+  border-color: #eed29c;
+  color: #fff1cd;
+}
+#content .kn-salon button:focus-visible {
+  outline: 2px solid #97e9f2;
+  outline-offset: 1px;
+}
+#content .kn-salon .kn-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 1.39fr;
+}
+#content .kn-paint .kn-locked {
+  position: relative;
+}
+#content .kn-paint .kn-locked::after {
+  position: absolute;
+  content: "";
+  right: 3px;
+  top: 4px;
+  width: 6px;
+  height: 5px;
+  border-radius: 1px;
+  box-shadow: 0 3px 0 1px #d0b88a;
+  border: 1px solid #d0b88a;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+#content .kn-origin > div:last-child {
+  display: flex;
+  align-items: center;
+  font-size: clamp(13px, 1.01vw, 15px);
+  line-height: 1.38;
+  color: #bccfc9;
+  min-height: var(--kn-h);
+  border-block: 1px solid var(--kn-rule);
+}
+#content .kn-tabs .kn-try {
+  color: var(--kn-frost);
+  border-color: #638f886e;
+  background-color: #0d2429;
+}
+#content .kn-tabs button:not(.kn-try) {
+  background: none;
+  border-color: transparent;
+  border-bottom: 1px solid var(--kn-rule);
+  box-shadow: none;
+  font-family: var(--serif);
+  font-size: 16px;
+  letter-spacing: 0.09em;
+}
+#content .kn-salon .kn-tabs button.active {
+  border: 1px solid transparent;
+  border-bottom-color: #fed792;
+  box-shadow: none;
+  background: linear-gradient(0deg, #bc8d4538, transparent 93%);
+}
+#content .kn-parts {
+  display: grid;
+  gap: var(--kn-gap);
+}
+#content .kn-row {
+  display: grid;
+  grid-template-columns: clamp(59px, 5.4vw, 73px) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 5px;
+}
+#content .kn-caption {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  font: 500 15px/1.1 var(--serif);
+  color: var(--kn-gold);
+}
+#content .kn-caption span {
+  color: var(--kn-frost);
+  font: 400 13px/1.12 var(--sans, sans-serif);
+}
+#content .kn-picks {
+  grid-template-columns: repeat(var(--choices), minmax(0, 1fr));
+  gap: clamp(4px, 0.51vw, 8px);
+}
+#content .kn-salon .kn-picks button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  min-height: var(--kn-h);
+  padding: 4px 0;
+  background: #101a21a1;
+  border-color: #a489573d;
+  box-shadow: inset 0 0 8px #02070f6d;
+  line-height: 1.08;
+  color: #d4c7b8;
+  font-size: 13px;
+}
+#content .kn-salon .kn-picks button svg {
+  width: clamp(32px, 3vw, 41px);
+  height: clamp(24px, 3.92vh, 31px);
+  color: #aec3c6;
+}
+#content .kn-salon .kn-picks button:is(:hover, :focus-visible, .active) svg {
+  color: currentColor;
+}
+#content .kn-salon .kn-helm .kn-picks button {
+  flex-direction: row;
+  gap: 6px;
+  padding-inline: 4px;
+  font-size: clamp(14px, 1.12vw, 16px);
+}
+#content .kn-salon .kn-helm {
+  padding-bottom: var(--kn-gap);
+  border-bottom: 1px solid var(--kn-rule);
+}
+#content .kn-pigments .kn-picks button i {
+  display: block;
+  width: clamp(23px, 3.8vh, 30px);
+  height: clamp(23px, 3.8vh, 30px);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffffff30, transparent 44%, #190a0233 82%), var(--pigment);
+  border: 1px solid #e8d1a666;
+  box-shadow: 0 1px 3px #0008;
+}
+#content .kn-iris .kn-picks button i {
+  background:
+    radial-gradient(circle at 33% 30%, #fff 3%, transparent 11%),
+    radial-gradient(circle, #10141a 0 28%, transparent 34% 62%, #211e20 71%),
+    repeating-conic-gradient(#f5ffe430 4deg 7deg, #190a0226 8deg 13deg), var(--pigment);
+}
+#content .kn-ink .kn-picks button i {
+  background:
+    linear-gradient(145deg, #fffcf22c, transparent 55%, #17121860),
+    linear-gradient(
+      127deg,
+      transparent 42%,
+      var(--stroke) 44% 51%,
+      transparent 53% 57%,
+      var(--stroke) 59% 61%,
+      transparent 62%
+    ),
+    var(--pigment);
+}
+#content .kn-choice p {
+  margin: auto 0 0;
+  padding: 7px 10px;
+  font-size: clamp(13px, 1.01vw, 15px);
+  color: #d6c7ac;
+  line-height: 1.38;
+  background: #0003;
+  border-left: 2px solid #bc925d73;
+}
+#content .kn-salon .kn-edit {
+  grid-template-columns: 0.5fr 0.5fr 1.18fr 1.18fr 1.78fr;
+}
+#content .kn-salon .kn-edit .primary {
+  color: #fff0be;
+  border-color: #c39c5d;
+}
+#content .kn-salon .kn-edit button:nth-child(-n + 2) {
+  font: 20px/1 Georgia;
+}
+#window.inspecting .kn-salon :is(.kn-title, .kn-switch) {
+  display: none;
+}
+@media (max-height: 730px) {
+  #window[data-page="bag"]:not(.inspecting) .kn-salon {
+    --kn-gap: 6px;
+    --kn-h: 48px;
+  }
+  #window:not(.inspecting) .kn-stage {
+    padding-block: 6px 10px;
+  }
+  #window:not(.inspecting) .kn-stage #mannequin {
+    height: clamp(295px, 50dvh, 360px);
+  }
+  #content .kn-salon .kn-title {
+    min-height: 29px;
+  }
+  #window:not(.inspecting) .kn-stage .rotate {
+    margin-block: 2px;
+  }
+  #content .kn-salon .kn-switch {
+    margin-top: 4px;
+  }
+  #content .kn-salon .kn-picks button {
+    padding-block: 3px;
+  }
+}
+@media (max-height: 570px) {
+  #window[data-page="bag"]:not(.inspecting) .kn-salon {
+    --kn-gap: 4px;
+    --kn-h: 39px;
+  }
+  #window:not(.inspecting) .kn-stage #mannequin {
+    height: 50dvh;
+  }
+  #content .kn-salon .kn-picks button svg {
+    height: 17px;
+  }
+  #content .kn-salon .kn-pigments .kn-picks button i {
+    height: 18px;
+    width: 18px;
+  }
+  #content .kn-salon .kn-picks button {
+    min-height: 37px;
+    padding-block: 2px;
+  }
+  #content .kn-choice p {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 1060px) {
+  #content .locker .lv-shelf:has(.kn-entry) button {
+    font-size: 13px;
+  }
+  #content .kn-salon .kn-helm .kn-picks button {
+    gap: 3px;
+  }
+}

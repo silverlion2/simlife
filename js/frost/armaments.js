@@ -525,8 +525,59 @@ Art.armaments = (() => {
   // Loft each bevel separately. The cutting edge and the spine meet
   // at one point, including on the reverse face. Width follows the
   // clearance profile used by the grip solver.
+  function quillons(f, p) {
+    // The forged cross guard bends away from the hand. Carry the tang
+    // through a steel web, with mirrored bevels and a separate brass lip.
+    const arc = [
+      [0, 0.23, 0.062, 0.06],
+      [0.059, 0.23, 0.059, 0.056],
+      [0.086, 0.231, 0.054, 0.048],
+      [0.162, 0.233, 0.047, 0.043],
+      [0.191, 0.236, 0.046, 0.041],
+      [0.218, 0.246, 0.041, 0.038],
+      [0.29, 0.289, 0.038, 0.032],
+      [0.34, 0.32, 0.031, 0.028],
+      [0.377, 0.415, 0.001, 0.001],
+    ];
+    const bevels = [[-1, 0], [-0.81, 0.49], [-0.54, 0.89], [-0.11, 1], [0.42, 0.866], [0.805, 0.66], [1, 0]];
+    const paints = [p.edge, p.edge, p.steel, p.steel, p.edge, silver];
+    for (const s of sides) for (const d of sides) {
+      const at = ([x, y, r, w], [h, k]) => [x * s, y + h * r, d * w * k];
+      for (let i = 1; i < arc.length; i++) {
+        const a = arc[i - 1], b = arc[i];
+        for (let k = 0; k < paints.length; k++) {
+          const l = bevels[k], h = bevels[k + 1];
+          const quad = [at(a, l), at(b, l), at(b, h), at(a, h)];
+          const collar = i === 2 || i === 5 || i === 8;
+          const paint = collar && k !== 5 ? p.edge : paints[k];
+          f.face(paint, s === d ? quad : quad.reverse(), undefined, [0.758, 0.851, 1.131, 1.146]);
+        }
+      }
+      f.rock(black, s * 0.19, 0.236, d * 0.041, 0.046, 0.046, 0.012);
+      f.rock(p.edge, s * 0.19, 0.236, d * 0.046, 0.031, 0.031, 0.011);
+      // Shield the root of the fuller on both faces. The old flat piece
+      // left the rear of the sword unworked and the tips off the steel.
+      const point = (x, y, z) => [s * x, y, d * z];
+      const shoe = [
+        point(0.012, 0.262, 0.038), point(0.077, 0.274, 0.043),
+        point(0.131, 0.36, 0.011), point(0.038, 0.489, 0.028),
+        point(0.026, 0.383, 0.036),
+      ];
+      const peak = point(0.078, 0.357, 0.061);
+      const base = point(0.069, 0.366, 0.012);
+      for (let i = 0; i < shoe.length; i++) {
+        const a = shoe[i], b = shoe[(i+1) % shoe.length];
+        f.face(i === 2 ? p.edge : p.steel, s === d ? [a,b,peak] : [b,a,peak]);
+        f.face(iron, s === d ? [b,a,base] : [a,b,base]);
+      }
+      f.sweep(p.edge, [
+        [...shoe[0], 0.006], [...peak, 0.009], [...shoe[3], 0.002],
+      ], 5);
+    }
+    for (const d of sides) Art.attire.collet(f, p, 0, 0.253, d * 0.102, 0.073, 0.084, 0.092);
+  }
   function longsword(f, p) {
-    const { steel, edge, gem } = p;
+    const { steel, edge } = p;
     const crowned = p.tier === 3;
     const blade = crowned
       ? [
@@ -584,7 +635,7 @@ Art.armaments = (() => {
           const groove = ([y, w, h], r) => [r * w * s, y, d * (h * 0.697 + 0.0006)];
           if (a[0] >= 0.49 && b[0] <= 1.82) {
             const fade = b[0] > 1.8 ? 0.013 : 0.103;
-            facet(lit(gem), [groove(a, 0.103), groove(b, fade), groove(b, 0), groove(a, 0)]);
+            facet(p.inlay, [groove(a, 0.103), groove(b, fade), groove(b, 0), groove(a, 0)]);
             facet(edge, [groove(a, 0.195), groove(b, fade * 1.79), groove(b, fade * 1.53), groove(a, 0.158)]);
           }
         }
@@ -614,8 +665,9 @@ Art.armaments = (() => {
     for (const y of [-0.248, 0.176]) collar(f, edge, y, 0.057, 0.037, 12);
     for (const d of sides) {
       f.rock(edge, 0, -0.31, d * 0.053, 0.108, 0.129, 0.052);
-      f.rock(lit(gem), 0, -0.306, d * 0.076, 0.039, 0.069, 0.021);
+      f.rock(p.inlay, 0, -0.306, d * 0.076, 0.039, 0.069, 0.021);
     }
+    quillons(f, p);
   }
   // Model and grip solver share the centre of each striking face.
   const faces = { 1: { x: 0.571, y: 1.327, shaft: 1.87 }, 2: { x: 0.576, y: 1.285, shaft: 1.53 } };

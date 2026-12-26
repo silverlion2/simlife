@@ -1,0 +1,540 @@
+/* One finite itinerary in the existing route desk. The stamped copy
+   is the actual schedule, with no second resource wallet or game clock. */
+#content .rb-door,
+#content .rb-write,
+#content #bookDoor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#content #bookDoor,
+#content .camp .rb-write {
+  font: 600 14px/1.45 var(--serif);
+  background: linear-gradient(#375456, #1e2e32);
+  border-color: #94ac8d;
+  padding: 1px 10px;
+  color: #f1dcab;
+}
+#content .camp .rb-write {
+  min-height: 35px;
+}
+#content #bookDoor {
+  min-height: 24px;
+  gap: 6px;
+  font-size: 13px;
+}
+#content #bookDoor span {
+  font: 13px/1.3 var(--sans);
+  color: #cdf3e9;
+}
+#content :is(.rb-write, #bookDoor):is(:hover, :focus-visible) {
+  background: linear-gradient(#4a685c, #1d3330);
+  border-color: #f6d392;
+}
+#content :is(.rb-write, #bookDoor) svg {
+  height: 20px;
+  width: 20px;
+  flex: none;
+}
+#window[data-page="camp"]:has(#roadbook) #wallet {
+  display: none;
+}
+#window[data-page="camp"]:has(#roadbook) {
+  width: min(96vw, 1164px);
+  padding: clamp(10px, 1.8dvh, 22px) clamp(17px, 1.85vw, 28px);
+}
+#window[data-page="camp"]:has(#roadbook) #content {
+  margin-top: clamp(4px, 1.15dvh, 12px);
+}
+#window[data-page="camp"]:has(#roadbook) .camp-tabs {
+  margin-block: clamp(6px, 1.3dvh, 14px) clamp(8px, 1.75dvh, 18px);
+}
+#window[data-page="camp"]:has(#roadbook) .camp-tabs button {
+  min-height: 32px;
+  padding: 4px 9px;
+}
+@media (max-height: 880px) {
+  #window[data-page="camp"]:has(.rb-door) #wallet {
+    display: none;
+  }
+}
+@media (max-height: 807px) {
+  #window[data-page="camp"]:has(.rb-door) .camp-land {
+    height: clamp(67px, calc(27dvh - 96px), 122px);
+  }
+  #window[data-page="camp"]:has(.rb-door) .camp-route {
+    padding-bottom: 7px;
+  }
+  #window[data-page="camp"]:has(.rb-door) .camp-sum {
+    padding-top: 5px;
+  }
+  #window[data-page="camp"]:has(.rb-door) .camp-sum button {
+    padding-block: 4px;
+  }
+}
+#roadbook {
+  --gap: clamp(10px, 1.4vw, 18px);
+  --pad: clamp(12px, 1.3vw, 21px);
+  --edge: #ab936657;
+  --goldleaf: #debf82;
+  --rb-height: clamp(356px, calc(89dvh - 170px), 537px);
+  --counter: clamp(26px, 4.2dvh, 33px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(429px, 1fr);
+  gap: var(--gap);
+  height: var(--rb-height);
+  color: #d2d6cf;
+  font-variant-numeric: tabular-nums;
+}
+#content #roadbook button {
+  padding: 2px 6px;
+  min-height: var(--counter);
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+#content #roadbook button:not(.primary) {
+  border-color: var(--edge);
+  color: #e4d7b8;
+  background: linear-gradient(#2a363e, #131d25);
+}
+#content #roadbook button:not(:disabled):is(:hover, :focus-visible) {
+  border-color: #f3cc89;
+  color: #fff0bc;
+  box-shadow: inset 0 0 15px #f1ca8233;
+}
+#content #roadbook :is(button, input):focus-visible {
+  outline: 2px solid #fed88e;
+  outline-offset: 1px;
+}
+#roadbook svg {
+  flex: none;
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+#roadbook .rb-routes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--gap) * 0.75);
+}
+#roadbook .rb-ticket {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #121d24;
+  border: 1px solid var(--edge);
+}
+#roadbook .rb-ticket.rb-anchor {
+  border-color: var(--goldleaf);
+  box-shadow: 0 0 0 2px #b79a4c1c;
+}
+#roadbook .rb-ticket.rb-chosen {
+  border-color: color-mix(in srgb, var(--route), transparent 27%);
+}
+#roadbook .rb-land {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(9px, 1.5dvh, 15px) var(--pad);
+  justify-content: flex-end;
+  text-shadow:
+    0 2px 3px #000,
+    0 0 8px #000;
+  background: linear-gradient(180deg, #314656, #101920);
+}
+#roadbook .rb-land canvas,
+#roadbook .rb-land::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+#roadbook .rb-land::before {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(180deg, #00102357, #10233011 27%, transparent 38%, #070d14de 97%),
+    linear-gradient(28deg, #050911ad, transparent 63%);
+}
+#roadbook.rb-live .rb-ticket:not(.rb-chosen, .rb-anchor) canvas {
+  filter: saturate(0.6) brightness(0.75);
+}
+#roadbook .rb-badges {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+}
+#content #roadbook .rb-badges :is(span, small) {
+  font: 600 13px/1.5 var(--sans);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1px 7px;
+  border-block: 1px solid #ffffff4a;
+  color: var(--route);
+  background: #0d1723dc;
+}
+#content #roadbook .rb-badges small {
+  color: white;
+  margin-left: auto;
+}
+#content #roadbook .rb-badges small::before {
+  content: "";
+  height: 6px;
+  width: 6px;
+  transform: rotate(45deg);
+  margin-right: 8px;
+  background: #add7c0;
+  box-shadow: 0 0 7px #83d8b5;
+}
+#content #roadbook .rb-anchor .rb-badges span {
+  color: #ffdda0;
+  border-color: #b28b4e;
+  background: #261e11da;
+}
+#content #roadbook .rb-land h3 {
+  color: #fff0cf;
+  font-size: clamp(17px, 1.65vw, 23px);
+  letter-spacing: 0.1em;
+}
+#roadbook .rb-local {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--route);
+  font-size: clamp(13px, 1vw, 15px);
+}
+#roadbook .rb-local .party-art {
+  width: clamp(18px, 2.7dvh, 25px);
+}
+#roadbook .rb-commands {
+  min-height: calc(var(--counter) + 15px);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  color: var(--route);
+}
+#roadbook :is(.rb-live, .rb-anchor) .rb-commands,
+#roadbook:not(.rb-draft) .rb-commands {
+  align-items: center;
+}
+#roadbook .rb-anchor .rb-commands {
+  color: #f0d39b;
+  background: #322a1e;
+}
+#roadbook:not(.rb-draft) .rb-ticket:not(.rb-chosen, .rb-anchor) .rb-commands {
+  color: #a6aca9;
+}
+#roadbook .rb-commands button {
+  flex: 1;
+}
+#content #roadbook .rb-commands button.rb-add {
+  border-color: #668d85;
+  background: linear-gradient(#314c4b, #193330);
+  color: #d7f7e8;
+}
+#content #roadbook .rb-chosen .rb-commands button.rb-add {
+  border-color: #9b7759;
+  background: linear-gradient(#553a2c, #2b201b);
+  color: #e6c29c;
+}
+#roadbook .rb-paper {
+  display: grid;
+  grid-template-rows: clamp(38px, 6dvh, 53px) 1fr clamp(37px, 5.75dvh, 52px) clamp(34px, 5.5dvh, 49px) clamp(
+      44px,
+      7dvh,
+      67px
+    );
+  padding: 0 var(--pad);
+  border: 1px solid #a88a537d;
+  background:
+    linear-gradient(135deg, #ffe3970a, transparent 29%),
+    radial-gradient(ellipse at 0% 0%, #25373d90, transparent 80%), #101a21;
+  box-shadow:
+    inset 0 0 0 3px #090d13,
+    inset 0 0 0 4px #ae955836;
+}
+#roadbook .rb-paper :is(header, footer),
+#roadbook .rb-paper header h3,
+#roadbook .rb-totals,
+#roadbook .rb-home {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#roadbook .rb-paper :is(header, footer) {
+  justify-content: space-between;
+}
+#roadbook .rb-paper header {
+  border-bottom: 1px solid var(--edge);
+}
+#roadbook .rb-paper header svg {
+  width: 25px;
+  height: 25px;
+}
+#content #roadbook .rb-paper button.rb-back {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  color: #e1c48a;
+}
+#roadbook .rb-legs {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  position: relative;
+}
+#roadbook .rb-legs::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 14px;
+  bottom: -24px;
+  border-left: 1px dashed #c19f6f82;
+}
+#roadbook .rb-leg {
+  display: grid;
+  position: relative;
+  grid-template-columns: 29px 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 4px 11px;
+  border-bottom: 1px solid #bdab7c32;
+}
+#roadbook .rb-number {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  color: var(--route);
+  background: #101d25;
+  border-radius: 50%;
+  border: 1px solid var(--route);
+  font: 700 18px/1 Georgia;
+  z-index: 1;
+}
+#roadbook .rb-leg .rb-number {
+  align-self: center;
+}
+#roadbook .rb-order {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: var(--counter);
+}
+#content #roadbook :is(.rb-order, .rb-home) strong {
+  color: var(--route);
+  font: 600 clamp(15px, 1.25vw, 18px)/1.3 var(--serif);
+  letter-spacing: 0.035em;
+}
+#roadbook .rb-order > strong {
+  margin-right: auto;
+}
+#roadbook .rb-counters {
+  display: flex;
+  align-items: stretch;
+  height: var(--counter);
+}
+#content #roadbook :is(.rb-less, .rb-more, .rb-earlier) {
+  font: 600 17px/1 var(--sans);
+  padding: 1px;
+  min-width: var(--counter);
+}
+#content #roadbook .rb-aim {
+  width: clamp(57px, 4.65vw, 68px);
+  font: 500 13px/1.3 var(--sans);
+}
+#roadbook .rb-counters input {
+  width: clamp(56px, 4.5vw, 67px);
+  min-width: 0;
+  font: 600 16px/1.33 Georgia;
+  letter-spacing: 0.04em;
+  text-align: center;
+  border: 1px solid #ad965c;
+  border-radius: 0;
+  appearance: textfield;
+  background: #070f15;
+  color: #fff0c1;
+  caret-color: #ffd892;
+  user-select: text;
+}
+#roadbook .rb-counters input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#roadbook .rb-counters input[aria-invalid="true"] {
+  color: #ffb9a4;
+  border-color: #ffa392;
+}
+#roadbook .rb-running {
+  color: #d9d9cc;
+}
+#roadbook .rb-progress {
+  position: absolute;
+  bottom: 0;
+  left: 40px;
+  right: 0;
+  height: 3px;
+  background: #4a5b616e;
+}
+#roadbook .rb-progress i {
+  display: block;
+  height: 100%;
+  background: var(--route);
+  min-width: 1px;
+}
+#roadbook .rb-substance {
+  display: flex;
+  gap: clamp(7px, 1vw, 16px);
+  font: clamp(12px, 1.03vw, 14px)/1.45 var(--sans);
+  color: #d4c8b0;
+  min-height: 17px;
+}
+#roadbook .rb-substance span:first-child {
+  color: var(--route);
+}
+#roadbook .rb-substance time {
+  margin-left: auto;
+  color: #a6c7c9;
+}
+#roadbook .rb-empty {
+  grid-row: span var(--rows);
+  align-self: center;
+  padding-left: 40px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+#content #roadbook .rb-empty small {
+  font-size: clamp(12px, 1vw, 14px);
+}
+#roadbook .rb-empty:not(.rb-short) {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#content #roadbook .rb-empty:not(.rb-short) strong {
+  font: 700 17px/1.3 var(--serif);
+}
+#roadbook .rb-empty svg {
+  width: clamp(44px, 8dvh, 79px);
+  height: auto;
+  color: #b99760;
+}
+#roadbook .rb-home {
+  border-top: 1px solid #b2945c57;
+}
+#roadbook .rb-home small {
+  margin-left: auto;
+}
+#roadbook .rb-totals {
+  border-block: 1px solid var(--edge);
+  color: #d3ded6;
+  background: linear-gradient(90deg, transparent, #70947c1c, transparent);
+}
+#roadbook .rb-totals span + span {
+  margin-left: 6px;
+}
+#roadbook .rb-totals span + strong {
+  margin-left: auto;
+  font: 700 19px/1 Georgia;
+}
+#roadbook .rb-cap {
+  color: #ffb392;
+  font-size: 13px;
+}
+#roadbook .rb-note {
+  font-size: clamp(12px, 0.95vw, 14px);
+  line-height: 1.4;
+  color: #c3b9a4;
+  flex: 1;
+  min-width: 0;
+}
+#content #roadbook footer button {
+  flex: none;
+  padding: 2px clamp(10px, 1.25vw, 21px);
+  min-height: clamp(31px, 5dvh, 43px);
+}
+@media (max-height: 655px) {
+  #roadbook .rb-leg {
+    gap: 3px 10px;
+  }
+  #roadbook .rb-land {
+    padding-block: 6px;
+  }
+  #roadbook .rb-commands {
+    padding: 4px;
+    min-height: calc(var(--counter) + 10px);
+  }
+}
+@media (max-width: 900px) {
+  #roadbook {
+    grid-template-columns: minmax(0, 0.9fr) minmax(416px, 1fr);
+    --pad: 10px;
+    --gap: 8px;
+  }
+  #content #roadbook .rb-commands button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+}
+/* Keep the ship's support description and the captain's fifth-fight
+   bonus on the same line. No card unfolds over auto-combat. */
+#content .party-income:has(#bookDoor) {
+  gap: 10px;
+  margin: 7px auto;
+}
+#bookDoor em {
+  font-style: normal;
+  color: #f1dcab;
+}
+#content .party-actions button[data-act="recruit"] small:has(span) {
+  font-size: 0;
+}
+#content .party-actions button[data-act="recruit"] small span {
+  font: 12px/1.5 var(--sans);
+}
+#content .party-actions button[data-act="recruit"] small span + span {
+  margin-inline-start: 6px;
+}
+@media (max-height: 738px), (max-width: 1100px) {
+  #content .party-income #bookDoor {
+    padding-inline: 6px;
+  }
+  #content .party-income #bookDoor em {
+    display: none;
+  }
+  #window[data-page="party"] #content .party-income:has(#bookDoor) {
+    gap: 7px;
+    margin: 5px auto;
+  }
+}
+@media (max-height: 665px) {
+  #window[data-page="party"] #content .party-income:has(#bookDoor) {
+    margin: 3px auto;
+  }
+}
+#roadbook .rb-home .rb-over {
+  color: #efbd7e;
+}
+#content #roadbook .rb-home small.rb-over {
+  font-size: clamp(12px, 1vw, 14px);
+  color: #efbd7e;
+}

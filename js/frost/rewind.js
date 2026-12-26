@@ -73,7 +73,11 @@ const FrostRewind = (() => {
     if (film?.field !== track.film?.field || film?.strength !== track.film?.strength)
       track.film = film ? { field: film.field, strength: film.strength } : null;
     const coating = live ? film : track.film;
-    return { pose, wraps, wear, pulse, flashHue, spot, bytes, coating };
+    // A bare face adds one packed sample for lids, brows and lips. The
+    // local mesh already belongs to the actor and never enters the tape.
+    const expression = actor.userData.expression?.packed;
+    if (expression !== undefined) bytes += 4;
+    return { pose, wraps, wear, pulse, flashHue, spot, bytes, coating, expression };
   }
   function restoreRig(track, state) {
     const { actor, nodes, cloth } = track;
@@ -103,6 +107,7 @@ const FrostRewind = (() => {
     actor.userData.lightPulse = pulse;
     actor.userData.flashHue = flashHue;
     data.spot = spot;
+    actor.userData.expression?.restore(state.expression);
     data.repose(state.coating);
   }
   // Released effects lose their GPU allocations as usual. Only the small

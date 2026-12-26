@@ -139,8 +139,14 @@ FrostFX.surface = (() => {
     const layer = Math.round(geom.attributes.finish.getX(index) * 1000);
     const stamp = Math.floor(geom.attributes.polish.getX(index) / 8) - 1;
     const slot = stamp > 0 && stamp !== 9 ? stamp : spot.part.garment;
+    if (slot === 4 && actor.userData.appearance?.helm && (layer === -1000 || layer === -2000)) {
+      const garment = layer === -1000 ? "面部" : "须发";
+      return { ...q, garment, coating: null, material: "hide", elastic: FrostPhysics.surfaces.hide[0] };
+    }
     const skin = actor.userData.outfit[slot];
-    const garment = FrostArsenal.names[slot]?.[skin] ?? FrostArsenal.slots[slot];
+    const garment = slot === 4 && actor.userData.appearance?.helm === 2
+      ? "束发与须饰"
+      : FrostArsenal.names[slot]?.[skin] ?? FrostArsenal.slots[slot];
     const material = layer === 911 ? "bronze" : layer === -5000 ? "leather" : layer <= 0 ? "cloth" : "plate";
     const coating = layer === 1240 ? "锁环" : layer === 1380 ? "珐琅" : layer === 1120 ? "錾纹钢" : null;
     return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
@@ -565,11 +571,13 @@ FrostFX.surface = (() => {
               (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
           ));
     if (!spot) return aim;
-    const face = dressed
-      ? dressing(actor, spot, q)
-      : spot.part.region && FrostPartners.contact(p.source)
-        ? region(actor, spot, q)
-        : q;
+    const face =
+      actor.userData.covering?.(spot, q) ??
+      (dressed
+        ? dressing(actor, spot, q)
+        : spot.part.region && FrostPartners.contact(p.source)
+          ? region(actor, spot, q)
+          : q);
     // A boot's upper and tread share a joint. On a pressure wave the
     // tread, rather than a decorative seam or spur, transmits the blow.
     if (boot) {
@@ -897,7 +905,7 @@ FrostFX.surface = (() => {
   // Reparent shafts before the combined mesh is scanned. Their tips
   // and nocks then participate in tumble, rebound and settling. A
   // neighbouring clasp or dangling cape must never drag one along.
-  function transfer(view, actor, prop, plate = null) {
+  function transfer(view, actor, prop, plate = null, frame = null) {
     prop.updateMatrixWorld(true);
     inv.copy(prop.matrixWorld).invert();
     for (let i = view.fx.length - 1; i >= 0; i--) {
@@ -907,7 +915,7 @@ FrostFX.surface = (() => {
       const joint = plate ? data.plateJoint : data.shieldJoint;
       if (!joint || (plate && joint !== plate)) continue;
       joint.updateWorldMatrix(true, false);
-      pin.matrix.multiplyMatrices(inv, joint.matrixWorld);
+      pin.matrix.multiplyMatrices(inv, frame ?? joint.matrixWorld);
       pin.matrixWorldNeedsUpdate = true;
       delete data.fixedTo;
       delete data.shieldJoint;

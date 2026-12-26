@@ -247,6 +247,8 @@ test("a lost gate redirects pressure. A bell cannot revive it. Two breaches end 
   assert.equal(gate.hp, 0);
   assert(q.hp > 24);
   assert.equal(s.uses, 1);
+  // The bell reset the clocks. Keep the second breach clear of artillery recoil.
+  silence(g);
   g.enemies = [claw];
   claw.x = q.x;
   claw.z = q.z - 1.2;

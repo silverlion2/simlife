@@ -63,7 +63,7 @@ const FrostJournal = (() => {
     "school",
   ];
   const names = [...counters, ...extra];
-  const bound = { crest: 3, zone: 6, mode: 5, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
+  const bound = { crest: 3, zone: 8, mode: 9, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
   const num = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
   const size = (a, n) => Array.isArray(a) && a.length === n;
   const positive = (v) =>
@@ -409,7 +409,7 @@ const FrostJournal = (() => {
     const r = {
       ...b.start,
       zone: g.zone,
-      mode: g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
+      mode: g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
       tier: g.leg?.depth ?? g.rank,
       result: win ? 1 : g.delve?.left ? 2 : 0,
       ms: b.frames.at(-1)[0],
@@ -432,6 +432,10 @@ const FrostJournal = (() => {
       frames: b.frames.map((row) => row.slice()),
       guard: guardRecord(g),
       ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
+      ...(g.boarding ? {deck:[g.boarding.parries,g.boarding.crossfire,g.boarding.snags,
+        g.boarding.disarms,g.boarding.rebounds,g.boarding.turned,g.boarding.escaped,g.boarding.rushes].map(positive)} : {}),
+      ...(g.vigil ? {night:[g.vigil.chapter,positive(g.vigil.swept),positive(g.vigil.calls),
+        positive(g.vigil.reveals),positive(g.vigil.strings?.count),positive(g.vigil.embers?.repels)]} : {}),
     };
     // Body fittings cannot be exchanged outside town. Keep the two
     // extra numbers together so older receipts remain byte-for-byte valid.
@@ -461,12 +465,18 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows","night","deck"].filter((key) => r[key] !== undefined)
             .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
       (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
+      ((r.deck!==undefined)!==(r.mode===9)) ||
+      (r.deck!==undefined&&(!size(r.deck,8)||!r.deck.every(n=>num(n))||r.deck[5]>r.deck[4])) ||
+      ((r.night!==undefined)!==(r.mode===8)) ||
+      (r.night!==undefined&&(!size(r.night,6)||!r.night.every(n=>num(n))||r.night[0]>2||
+        r.night[2]>r.night[1]||r.night[3]>(r.night[0]===1?r.tier+1:0)||
+        r.night[4]>(r.night[0]===2?3:0)||r.tier===1&&r.night[5])) ||
       (r.edging !== undefined &&
         (!size(r.edging, 2) ||
           !gear.edging.valid(r.edging[0]) ||
@@ -488,9 +498,13 @@ const FrostJournal = (() => {
     )
       return false;
     if (
-      r.zone > [4, 2, 4, 5, 6, 2][r.mode] ||
+      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2][r.mode] ||
       (r.mode === 3 && r.zone !== 5) ||
       (r.mode === 4 && r.zone !== 6) ||
+      (r.mode === 6 && (r.zone !== 7 || r.tier > 3)) ||
+      (r.mode === 7 && r.tier > 3) ||
+      (r.mode === 8 && (r.tier > 3 || r.zone !== 8)) ||
+      (r.mode === 9 && (r.tier > 3 || r.zone !== 2)) ||
       (r.result === 2 && r.mode !== 5)
     )
       return false;
@@ -521,7 +535,7 @@ const FrostJournal = (() => {
   function similar(list, index) {
     const a = list[index];
     if (!a) return -1;
-    return list.findIndex((b, i) => i > index && b.zone === a.zone && b.tier === a.tier && b.mode === a.mode);
+    return list.findIndex((b, i) => i > index && b.zone === a.zone && b.tier === a.tier && b.mode === a.mode && b.night?.[0]===a.night?.[0]);
   }
   function slice(r, i) {
     const a = r.frames[i],

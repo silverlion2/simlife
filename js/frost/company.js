@@ -3,6 +3,7 @@
 // deterministic action sequence at any point in the fight, including on load.
 const FrostCompany = (() => {
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
+  const itinerary = typeof module !== "undefined" ? require("./itinerary") : FrostItinerary;
   const MAX = 999999999,
     topRank = 8,
     topBanner = 5;
@@ -160,16 +161,189 @@ const FrostCompany = (() => {
       return false;
     if (a.claimed.some((n, i) => n && a.wins[i] < goals[n - 1])) return false;
     if (a.wins.some((n) => n > s.laps)) return false;
-    return true;
+    if (a.weave !== undefined && !validWeave(s)) return false;
+    if (a.drill !== undefined && a.drill !== 1 && a.drill !== 2) return false;
+    return itinerary.valid(s);
   }
   const line = (s) => s.company.active.filter((_, i) => s.party >= unlock[i]);
+  // One regiment, one badge. A hall bearing an explicit device outranks
+  // an undecorated hall. Equal-level ties use the same stable plot order
+  // as a district supplier, independent of the order in the save.
+  function headquarters(s) {
+    /** @type {{site:number, level:number, joinery?:number[]} | null} */
+    let post = null;
+    for (const b of s.buildings ?? []) {
+      if (b.type !== 6) continue;
+      const marked = !!b.joinery?.[3];
+      if (
+        !post ||
+        (marked !== !!post.joinery?.[3]
+          ? marked
+          : b.level > post.level || (b.level === post.level && b.site < post.site))
+      )
+        post = b;
+    }
+    return post;
+  }
+  // Bits 0..1 select the enamel and bits 2..3 its metal. This small
+  // impression can travel in a dispatch without copying buildings.
+  function badge(s) {
+    const arms = headquarters(s)?.joinery;
+    return arms?.[3] ? arms[3] + 4 * arms[4] : 0;
+  }
+  // The city loom works each pair of borders once, either direction.
+  // Store the paid recipes separately from the four reusable settings.
+  // Each setting lends 1..4 of its own studs to a second pennant, never
+  // the second pennant's *setting*. A reciprocal pair cannot make a cycle.
+  const pairs = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ];
+  const pairBit = (i, j) => {
+    const k = pairs.findIndex(([first, last]) => first === Math.min(i, j) && last === Math.max(i, j));
+    return k < 0 ? 0 : 1 << k;
+  };
+  const tie = (j, n) => (ok(j, 3) && ok(n, topBanner - 1) && n > 0 ? j * 4 + n : -1);
+  const fitting = (a, i = a.banner, code = a.weave?.ties[i] ?? 0) => {
+    if (!ok(i, 3) || !ok(code, 16)) return null;
+    const other = code ? Math.floor((code - 1) / 4) : -1;
+    if (other === i) return null;
+    const share = code ? code - other * 4 : 0;
+    const total = a.pennants[i],
+      rank = total - share;
+    // Both renderers split the hanging silk at the same point on a 24-panel grid.
+    const seam = share && total ? Math.round((5 * (rank - share)) / total) : 0;
+    return { id: i, total, code, rank, other, share, seam };
+  };
+  const permitted = (a, p) => p && p.rank > 0 && (!p.share || p.share <= a.pennants[p.other]);
+  const known = (a, i, j) => !!(a.weave?.pairs & pairBit(i, j));
+  function validWeave(s) {
+    const a = s.company,
+      w = a.weave;
+    // Staff may have moved on or the building may have been demolished.
+    // The pattern was paid for once in a city with an open market.
+    if (!s.civic?.open || !w || !ok(w.pairs, 63) || !w.pairs || !Array.isArray(w.ties) || w.ties.length !== 4)
+      return false;
+    for (const [index, [i, j]] of pairs.entries()) {
+      if (!(w.pairs & (1 << index))) continue;
+      if (!a.pennants[i] || !a.pennants[j] || Math.max(a.pennants[i], a.pennants[j]) < 2) return false;
+    }
+    for (let i = 0; i < 4; i++) {
+      const code = w.ties[i];
+      if (code === 0) continue;
+      const p = fitting(a, i, code);
+      if (!ok(code, 16) || !p || !permitted(a, p) || !known(a, i, p.other)) return false;
+    }
+    return true;
+  }
+  function inscription(a, i = a.banner, code = a.weave?.ties[i] ?? 0) {
+    const p = fitting(a, i, code);
+    if (!p || !permitted(a, p)) return "";
+    const piece = (id, n) => banners[id].key + " " + n + " · " + effect(id, n);
+    return p.share
+      ? piece(i, p.rank) + "　" + piece(p.other, p.share)
+      : banners[i].name + "　" + p.rank + " 阶　" + effect(i, p.rank);
+  }
+  function effect(i, n) {
+    if (!ok(i, 3) || !ok(n, topBanner) || !n) return "";
+    const label = {
+      vital: ["生命", ""],
+      armor: ["护甲", ""],
+      steel: ["物伤", "%"],
+      force: ["破防", "%"],
+      magic: ["法伤", "%"],
+      pierce: ["穿透", "%"],
+      resist: ["全抗", "%"],
+      regen: ["秒回", ""],
+    };
+    return Object.entries(banners[i].stats(n))
+      .map(([k, v]) => label[k][0] + " +" + v + label[k][1])
+      .join("、");
+  }
+  const borderFee = { cloth: 3, loot: 4 };
+  function loom(s, i, code) {
+    if (!ok(i, 3) || !ok(code, 16)) return null;
+    const a = s.company,
+      p = fitting(a, i, code);
+    if (!p) return null;
+    const old = a.weave?.ties[i] ?? 0;
+    const paid = !code || known(a, i, p.other);
+    const stamp = [i, code, p.total, a.pennants[p.other] ?? 0, old, +paid].join(".");
+    let reason = "",
+      source = -1,
+      flax = false;
+    if (old === code) reason = "当前配色";
+    else if (p.rank < 1) reason = "主旗至少留一钉";
+    else if (p.share > a.pennants[p.other])
+      reason = a.pennants[p.other] ? "副旗阶数不足" : "先缝制" + banners[p.other].name;
+    else if (!paid) {
+      const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
+      if (!s.civic.open) reason = "先在霜港开市";
+      else if (!s.buildings.some((b) => b.type === 12)) reason = "先建造织造坊";
+      else if (!civic.roster(s).level(12)) reason = "织造坊需开工";
+      else if (s.civic.goods[3] < borderFee.cloth) {
+        reason = "布匹不足";
+        // The mill uses two bundles per shift. Send a party for flax
+        // only when the mill is staffed and short of its actual input.
+        if (s.civic.goods[2] < 2) {
+          source = 0;
+          flax = true;
+        }
+      } else if (a.loot[i] < borderFee.loot) {
+        reason = names[i] + "不足";
+        source = i;
+      } else if (a.loot[p.other] < borderFee.loot) {
+        reason = names[p.other] + "不足";
+        source = p.other;
+      }
+    }
+    return { ...p, stamp, paid, reason, source, flax, ready: !reason };
+  }
+  function stitch(g, i, code, stamp) {
+    if (!g.town) return false;
+    const s = g.s,
+      a = s.company,
+      p = loom(s, i, code);
+    if (!p?.ready || stamp !== p.stamp) return false;
+    const route = s.tide.sailing ? 3 : s.route;
+    const speed = attuned(s, route);
+    let mask = a.weave?.pairs ?? 0;
+    const ties = a.weave?.ties.slice() ?? [0, 0, 0, 0];
+    if (!p.paid) {
+      mask |= pairBit(i, p.other);
+      s.civic.goods[3] -= borderFee.cloth;
+      a.loot[i] -= borderFee.loot;
+      a.loot[p.other] -= borderFee.loot;
+    }
+    ties[i] = code;
+    a.weave = { pairs: mask, ties };
+    if (i === a.banner) {
+      if (speed !== attuned(s, route)) s.tick = 0;
+      g.home();
+    }
+    return true;
+  }
   const bonus = (s) => {
     const a = s.company;
-    return a.banner < 0 ? null : banners[a.banner].stats(a.pennants[a.banner]);
+    if (a.banner < 0) return null;
+    if (!a.weave?.ties[a.banner]) return banners[a.banner].stats(a.pennants[a.banner]);
+    // Banner families have disjoint attributes. Total ranks remain
+    // exactly the number produced on the currently equipped main flag.
+    const p = fitting(a);
+    if (!p) return null;
+    const { id, rank, other, share } = p;
+    return { ...banners[id].stats(rank), ...banners[other].stats(share) };
   };
   const attuned = (s, i) => {
     const a = s.company;
-    return i === a.banner ? a.pennants[i] : 0;
+    if (!a.weave?.ties[a.banner]) return i === a.banner ? a.pennants[i] : 0;
+    const p = fitting(a);
+    if (!p) return 0;
+    return i === p.id ? p.rank : i === p.other ? p.share : 0;
   };
   const skill = (s, id) => (s.company.rank[id] >= dress[id % 3] ? s.company.trait[id] : -1);
   function measure(s, route) {
@@ -382,12 +556,25 @@ const FrostCompany = (() => {
     goals,
     topRank,
     topBanner,
+    itinerary,
+    // A preview of the real deposit, including a partly full last stack.
+    credit: (stock, gross) => Math.min(gross, Math.max(0, MAX - stock)),
     names,
     colors,
     initial,
     valid,
     line,
+    headquarters,
+    badge,
     bonus,
+    tie,
+    fitting,
+    attuned,
+    loom,
+    stitch,
+    borderFee,
+    effect,
+    inscription,
     skill,
     measure,
     supply,

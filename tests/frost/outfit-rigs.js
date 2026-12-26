@@ -1,0 +1,327 @@
+"use strict";
+// Exercise live joints and actual post-IK vertices. Includes a direction
+// reversal, a sprint, every attack in the combo, recoil and a held frame.
+const run = require("./hallmark-rigs");
+
+async function inspect() {
+  await Art.ready();
+  const A = FrostArsenal,
+    H = FrostHallmark,
+    T = THREE;
+  const kit = Frost.initial(0).equip;
+  const report = {
+    frames: 0,
+    rigs: 0,
+    frozen: 0,
+    clasp: 0,
+    warp: 0,
+    leak: 0,
+    ground: 100,
+    drift: 0,
+    move: 0,
+    turn: 0,
+    left: 0,
+    right: 0,
+    mail: 0,
+    skull: 0,
+    case: "",
+    low: 100,
+    base: 0,
+    nape: 0,
+    extension: 0,
+    lift: 1,
+    neckFrames: 0,
+    widest: 0,
+    narrowest: 2,
+    collar: "",
+  };
+  const ensure = (condition, detail) => {
+    if (!condition) throw Error(detail);
+  };
+  const axis = new T.Vector3(),
+    hinge = axis.clone(),
+    delta = axis.clone(),
+    prev = axis.clone(),
+    q = new T.Quaternion();
+  const half = Math.hypot(0.093, 0.135, 0.037);
+  for (const weapon of A.names[0].keys())
+    for (const coat of [0, 1, 2]) {
+      const armour = kit.map((p, i) =>
+        A.styled(
+          H.sample({ ...p, tier: 2, soul: i % 2 }, (i + weapon) % 5),
+          i ? (i + 10 + coat) % 3 : weapon,
+          (i + coat) % 8,
+        ),
+      );
+      const actor = Art.contours.actor(() =>
+        Art.warrior(-1, -1, armour, false, null, {
+          likeness: { ...FrostLikeness.base, helm: coat, hair: weapon, beard: 5, paint: 2 },
+        }),
+      );
+      const data = actor.userData,
+        torso = data.mantle;
+      const head = data.worn.find((p) => p.garment === 4).joint;
+      const seam = head.userData.throat;
+      const skin = data.worn.find(q => q.joint===head && data.hitSurface.geom.attributes.finish.getX(q.offset/3)===-1);
+      ensure(!!coat===!!seam && !!coat===!!skin, "wrong collar");
+      const previous = new T.Vector3(), start = new T.Vector3();
+      const last = new T.Vector3(), vertex = new T.Vector3();
+      const held = data.hitSurface.parts.filter(({ joint }) => {
+        for (let o = joint; o; o = o.parent)
+          if (o === data.hilt || o === data.buckler || o === data.secondBlade) return true;
+        return false;
+      });
+      const local = new T.Matrix4(),
+        toChest = new T.Matrix4(),
+        toSkull = new T.Matrix4();
+      const cape = torso.children.find((o) => o.userData.inertia);
+      const panel = cape.geometry.attributes.position.array,
+        cloth = cape.userData.inertia,
+        C = cape.userData.obstacles;
+      const pin = data.hitSurface.parts.find((p) => p.joint.parent === cape).joint;
+      const body = torso.children.find((o) => o.name === "Pendant");
+      const links = torso.children.filter((o) => o.name === "Collar chain");
+      ensure(body && links.length === 2, "missing links");
+      ensure(cloth.first === 3 * (cloth.width + 1), "missing cloth row");
+      const g = new Frost.World(
+        Frost.initial(0),
+        () => {},
+        () => 0.31,
+      );
+      g.s.equip = armour;
+      g.enter(0);
+      const name = A.names[0][weapon] + coat;
+      let time = 0;
+      for (const rate of [15, 30, 60, 144]) {
+        const step = 1 / rate;
+        const u = {
+          hp: 100,
+          max: 100,
+          x: 0,
+          z: 0,
+          angle: 0,
+          walk: 0,
+          cast: 0,
+          swing: 0,
+          combo: 0,
+          dash: 0,
+          flash: 0,
+          reaction: null,
+        };
+        let walk = 0,
+          frame = 0;
+        time += 2;
+        const pose = (label) => {
+          time += step;
+          const id = name + " " + rate + " " + label;
+          Object.assign(g.h, u);
+          g.art.cut = u.cut ?? null;
+          delete g.h.cut;
+          g.time = time;
+          const sample = FrostFencing.pose(g);
+          data.pose(sample, time, g);
+          actor.updateMatrixWorld(true);
+          // Interior bounds are in the moving joints' own frames, not
+          // camera space. They deliberately exclude decorative ridges,
+          // shoulder pads and the jousting rim under the gauntlets.
+          toChest.copy(torso.matrixWorld).invert();
+          toSkull.copy(head.matrixWorld).invert();
+          if (seam) {
+            const {cols,rows,offset}=seam;
+            const p=data.hitSurface.geom.attributes.position.array;
+            local.multiplyMatrices(toChest,actor.matrixWorld);
+            for(let i=0;i<cols;i+=3) {
+              let below = -1;
+              for(let j=0;j<=rows;j++) {
+                const k=offset+3*((cols+1)*j+i);
+                vertex.fromArray(p,k+skin.offset).applyMatrix4(local);
+                const angle=Math.atan2(vertex.x,(vertex.z+.02)/1.118);
+                const away=vertex.y - (1.849-.0154*Math.cos(angle)-.0034*Math.exp(-((angle/.291)**2)));
+                if(j && below<0 && away>=0){
+                  axis.copy(previous).lerp(vertex, -below/(away-below));
+                  const radius=Math.hypot(axis.x,(axis.z+.02)/1.118);
+                  if(radius>report.widest) report.collar=id;
+                  report.widest=Math.max(report.widest,radius);
+                  report.narrowest=Math.min(report.narrowest,radius);
+                }
+                below=away;
+                start.fromArray(skin.p,k);
+                if(!j) report.base=Math.max(report.base,axis.copy(start).add(head.position).distanceTo(vertex));
+                else {
+                  report.lift=Math.min(report.lift,(vertex.y-previous.y)/(start.y-last.y));
+                  report.extension=Math.max(report.extension,vertex.distanceTo(previous)/start.distanceTo(last));
+                }
+                if(j===rows) report.nape=Math.max(report.nape,axis.copy(start).applyMatrix4(head.matrix).distanceTo(vertex));
+                previous.copy(vertex);
+                last.copy(start);
+              }
+            }
+            report.neckFrames++;
+          }
+          for (const { p, joint } of held) {
+            const mesh = joint.matrixWorld;
+            const m = mesh.elements;
+            local.multiplyMatrices(toChest, mesh);
+            for (let j = 0; j < p.length; j += 6) {
+              const { x, y, z } = axis.fromArray(p, j).applyMatrix4(local);
+              if (y > 1.178 && y < 1.688) {
+                const overlap = 1 - (x / 0.285) ** 2 - (z / 0.227) ** 2;
+                if (overlap > report.mail) {
+                  const part =
+                    joint === data.hilt
+                      ? "front"
+                      : joint === data.secondBlade
+                        ? "rear"
+                        : joint === data.buckler
+                          ? "shield"
+                          : "trim";
+                  report.mail = overlap;
+                  report.case = [
+                    id,
+                    part,
+                    ...[x, y, z, p[j], p[j + 1], p[j + 2]].map((t) => t.toFixed(3)),
+                  ].join(" ");
+                }
+              }
+              report.low = Math.min(report.low, p[j] * m[1] + p[j + 1] * m[5] + p[j + 2] * m[9] + m[13]);
+            }
+            local.multiplyMatrices(toSkull, mesh);
+            for (let j = 0; j < p.length; j += 6) {
+              const { x, y, z } = axis.fromArray(p, j).applyMatrix4(local);
+              report.skull = Math.max(
+                report.skull,
+                1 - (x / 0.118) ** 2 - (y / 0.157) ** 2 - (z / 0.153) ** 2,
+              );
+            }
+          }
+          if (frame++) report.clasp = Math.max(report.clasp, pin.quaternion.angleTo(q));
+          q.copy(pin.quaternion);
+          hinge.set(0, 1.394, 0.368).applyQuaternion(body.quaternion).add(body.position);
+          if (frame > 1) report.turn = Math.max(report.turn, prev.distanceTo(hinge));
+          prev.copy(hinge);
+          ensure(
+            Math.abs(hinge.x) <= 0.03701 && hinge.z >= 0.36799 && hinge.z <= 0.41501,
+            "jewel outside cradle " + id,
+          );
+          report.left = Math.min(report.left, hinge.x);
+          report.right = Math.max(report.right, hinge.x);
+          report.move = Math.max(report.move, hinge.z - 0.368);
+          let chain = 0;
+          for (const link of links) {
+            const length = half * link.scale.y;
+            chain += length;
+            delta.set(0, length, 0).applyQuaternion(link.quaternion).add(link.position);
+            report.drift = Math.max(report.drift, hinge.distanceTo(delta));
+            ensure(
+              Math.abs(Math.abs(link.position.x) - 0.093) < 1e-8 &&
+                link.position.y === 1.529 &&
+                link.position.z === 0.331,
+              "collar moved " + id,
+            );
+          }
+          ensure(Math.abs(chain - half * 2) < 1e-7 && report.drift < 1e-7, "broken chain " + id);
+          for (let i = cloth.first; i < panel.length; i += 3) {
+            const x = panel[i],
+              y = panel[i + 1],
+              z = panel[i + 2],
+              j = i - cloth.first;
+            report.ground = Math.min(report.ground, axis.set(x, y, z).applyMatrix4(cape.matrixWorld).y);
+            report.warp = Math.max(
+              report.warp,
+              Math.hypot(x - panel[j], y - panel[j + 1], z - panel[j + 2]) / cloth.stop[i / 3],
+            );
+            for (let k = 0; k < C.length; k += 8) {
+              const a = x - C[k],
+                b = y - C[k + 1],
+                c = z - C[k + 2],
+                dx = C[k + 3],
+                dy = C[k + 4],
+                dz = C[k + 5];
+              const t = Math.min(1, Math.max(0, (a * dx + b * dy + c * dz) * C[k + 7]));
+              report.leak = Math.max(report.leak, C[k + 6] - Math.hypot(a - dx * t, b - dy * t, c - dz * t));
+            }
+          }
+          if (label === "hit2") {
+            const held = panel.slice();
+            const transforms = () =>
+              [body, pin, ...links].flatMap((o) => [
+                ...o.position.toArray(),
+                ...o.quaternion.toArray(),
+                ...o.scale.toArray(),
+              ]);
+            const v = transforms();
+            data.pose(sample, time, g);
+            ensure(
+              panel.every((p, i) => p === held[i]) && transforms().every((p, i) => p === v[i]),
+              "advanced during stop " + id,
+            );
+            report.frozen++;
+          }
+          report.frames++;
+        };
+        for (let i = 0; i < 0.541 * rate; i++) {
+          const sample = (i / rate) * 48;
+          u.x = Math.max(0, Math.min(14, sample - 4)) * 0.084 - Math.max(0, sample - 18) * 0.033;
+          u.angle = sample < 5 ? 0.05 * sample : sample < 18 ? 1.52 : -1.41;
+          u.walk = sample < 5 ? 0 : (walk += 0.186 * step * 48);
+          u.dash = sample >= 6 && sample < 12 ? 0.15 : 0;
+          pose("walk" + i);
+        }
+        const melee = weapon !== 3 && weapon !== 4;
+        for (let stroke = 0; stroke < (melee ? 6 : 3); stroke++) {
+          const combo = stroke % 3;
+          const wide = stroke >= 3;
+          const cut = melee ? FrostMelee.timeline(weapon, combo, 1, wide) : { life: 0.32 };
+          u.combo = combo;
+          u.cut = melee ? cut : null;
+          cut.angle = u.angle;
+          cut.taken = new Set();
+          cut.branch = wide ? 2 : 0;
+          cut.power = 1;
+          cut.crossed = false;
+          const samples = Math.ceil(cut.life * rate);
+          for (let i = 0; i <= samples; i++) {
+            const v = i / samples;
+            u.swing = (1 - v) * cut.life;
+            cut.age = v * cut.life;
+            pose((wide ? "sweep" : "cut") + combo + "." + i);
+          }
+          u.cut = null;
+        }
+        u.reaction = {
+          span: 0.625,
+          life: 0.41,
+          hit: { force: 1.39, side: 0.817, forward: -0.712, yaw: 0.673, school: 0 },
+        };
+        for (let i = 0; i < 0.42 * rate; i++) {
+          u.reaction.life = 0.42 - i * step;
+          pose("hit" + i);
+        }
+        report.rigs++;
+      }
+      Art.release(actor);
+    }
+  ensure(report.ground > 0.019 && report.warp < 1.045, "floor or warp " + JSON.stringify(report));
+  ensure(
+    report.neckFrames > 8400 && report.base<1e-6 && report.nape<1e-6 && Number.isFinite(report.extension),
+    "detached neck " + JSON.stringify(report),
+  );
+  ensure(
+    report.lift>.6 && report.extension<1.79 && report.widest<.115 && report.narrowest>.049,
+    "folded or exposed throat " + JSON.stringify(report),
+  );
+  ensure(report.clasp < 0.48 && report.leak < 0.005, "clasp or cape collision " + JSON.stringify(report));
+  ensure(
+    report.move > 0.02 && report.left < -0.02 && report.right > 0.02,
+    "missing momentum " + JSON.stringify(report),
+  );
+  ensure(
+    report.mail === 0 && report.skull === 0 && report.low > -0.004,
+    "held item collision " + JSON.stringify(report),
+  );
+  return report;
+}
+run(inspect, "Verified equipment motion at 15/30/60/144 Hz").catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

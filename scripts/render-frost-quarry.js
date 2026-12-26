@@ -30,47 +30,51 @@ async function bake() {
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto("http://bestiary.invalid/");
-    for (const name of [
-      "three",
-      "trajectory",
-      "plume",
-      "pounce",
-      "edging",
-      "traction",
-      "quake",
-      "wild",
-      "daylight",
-      "art",
-      "motion",
-      "footing",
-      "paws",
-      "smith",
-      "plates",
-      "hydraulics",
-      "creatures",
-      "carapace",
-    ]) {
-      await page.addScriptTag({
-        url: name === "three" ? "/vendor/three-180.min.js" : "/js/frost/" + name + ".js",
-      });
+    const tags = fs
+      .readFileSync(path.join(root, "index.html"), "utf8")
+      .match(/<script src="([^"]+)"><\/script>/g);
+    for (const tag of tags) {
+      const name = tag.split('"')[1];
+      await page.addScriptTag({ url: "/" + name });
+      if (name.endsWith("/carapace.js")) break;
     }
     if (errors.length) throw errors[0];
     const { data, stats } = await page.evaluate(async () => {
       await Art.ready();
+      Art.configure(false);
+      Art.detail = "fine";
       const T = THREE,
-        W = 384,
-        H = 272;
+        W = 480,
+        H = 340;
       const gl = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      gl.shadowMap.enabled = true;
+      gl.shadowMap.type = T.PCFShadowMap;
       gl.setSize(W, H);
       const scene = new T.Scene();
-      scene.add(new T.HemisphereLight(0xd4e9ff, 0xb78773, 1.69));
+      scene.add(new T.HemisphereLight(0xd4e9ff, 0xb78773, 1.31));
       for (const [c, v, x, y, z] of [
-        [0xffdfb4, 2.69, -4.5, 6, 4],
-        [0x9adeff, 3.38, 2, 4, -4],
-        [0xffb670, 0.793, 4, 2, 6],
+        [0xffdfb4, 2.93, -4.5, 6, 4],
+        [0x9adeff, 3.54, 2, 4, -4],
+        [0xffb670, 0.59, 4, 2, 6],
       ]) {
         const sun = new T.DirectionalLight(c, v);
         sun.position.set(x, y, z);
+        // Directional key separates overlapping plates and moving limbs.
+        if (x < 0) {
+          sun.castShadow = true;
+          sun.shadow.mapSize.set(1024, 1024);
+          Object.assign(sun.shadow.camera, {
+            left: -4.6,
+            right: 4.6,
+            top: 7,
+            bottom: -2.2,
+            near: 0.4,
+            far: 25,
+          });
+          sun.shadow.camera.updateProjectionMatrix();
+          sun.shadow.normalBias = 0.021;
+          sun.shadow.bias = -0.00036;
+        }
         scene.add(sun);
       }
       const sheet = document.createElement("canvas");
@@ -81,6 +85,9 @@ async function bake() {
       for (let i = 0; i < 4; i++) {
         const model = i === 3 ? Art.carapace(0, true) : Art.creature(i + 1, true);
         scene.add(model);
+        model.traverse((part) => {
+          if (part.isMesh && !part.material?.transparent) part.receiveShadow = part.castShadow = true;
+        });
         for (const child of model.children)
           if (child.material?.transparent && !child.isSprite) child.visible = false;
         // Keep one pixel scale and the same sole line for a whole species.

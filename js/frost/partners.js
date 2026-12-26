@@ -34,7 +34,7 @@ const FrostPartners = (() => {
       ? C.line(g.delve.map, a, b)
       : g.trail
         ? T.line(g.trail, a, b)
-        : !physics.training(g) || g.clearSight(a, b);
+        : !(g.vigil||g.boarding||physics.training(g)) || g.clearSight(a, b);
   const living = (e) => e && e.hp > 0 && !e.shield;
   const contact = (source) => tags.includes(source);
   const featherAngles = [-0.538, -0.269, 0, 0.269, 0.538];
@@ -151,6 +151,8 @@ const FrostPartners = (() => {
     let to = h;
     if (g.trail && !T.line(g.trail, p, h)) to = T.path(g.trail, p, h)[0] || h;
     if (g.delve) to = C.steer(g.delve.map, p, h) || h;
+    if (g.boarding && !g.clearSight(p,h)) to = (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).route(p,h)[0] || h;
+    if (g.vigil && !g.clearSight(p,h)) to = (typeof module!=="undefined" ? require("./alleys") : FrostAlleys).route(g.vigil.map,p,h)[0] || h;
     let gap = dist(p, to),
       walk = 0;
     if (to === h && (d < 1.024 || (!h.walk && d < 2.953))) {

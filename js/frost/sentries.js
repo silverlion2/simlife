@@ -68,12 +68,18 @@ const FrostSentries = (() => {
       c.restore();
     }
     function picture(c, index, n, x, y, size) {
+      // The high-resolution rows pack eight larger cells, with the same
+      // ground pivot as the ten-cell sheet stored in older browser caches.
+      const cell = index * 20 + n;
+      const cols = sheet.naturalHeight === 6400 ? 8 : 10;
+      const width = 3840 / cols,
+        height = (width * 2) / 3;
       c.drawImage(
         sheet,
-        (n % 10) * 384,
-        (index * 2 + Math.floor(n / 10)) * 256,
-        384,
-        256,
+        (cell % cols) * width,
+        Math.floor(cell / cols) * height,
+        width,
+        height,
         x - 192 * size,
         y - 216 * size,
         384 * size,
@@ -222,15 +228,44 @@ const FrostSentries = (() => {
       picture(c, slot, n, ox, oy, size);
       if (when !== undefined) {
         const sx = ox - (slot === 7 ? 97 : 38);
-        if (d < -0.02) light(c, sx, sy, 43, tone, clamp((d + 0.369) / 0.33) * 0.88);
-        if (i === 2 || slot === 7) {
+        const shot = i === 2 || slot === 7;
+        if (d < -0.02) light(c, sx, sy, 43, tone, clamp((d + 0.369) / 0.33) * (shot ? 0.49 : 0.88));
+        if (shot) {
           const u = (d + 0.193) / 0.193;
           if (u > 0 && u < 1.15) {
+            // A trail sample appears only after it leaves the weapon.
+            // Clamping all five on top of the hand blew out its silhouette.
+            const vx = hx + 42 - sx,
+              vy = oy - 79 - sy;
             for (let j = 4; j >= 0; j--) {
-              const k = clamp(u - j * 0.068);
-              const bx = sx + (hx + 42 - sx) * k;
-              const by = sy + (oy - 79 - sy) * k - 27 * sin(PI * k);
-              light(c, bx, by, 34 - j * 3, tone, 1 - 0.15 * j);
+              const k = u - j * 0.068;
+              if (k <= 0 || k > 1) continue;
+              const bx = sx + vx * k,
+                by = sy + vy * k - 27 * sin(PI * k);
+              light(c, bx, by, 27 - j * 3, tone, (j ? 0.399 - 0.064 * j : 0.626) * clamp((1.15 - u) / 0.15));
+              if (j) continue;
+              c.save();
+              c.translate(bx, by);
+              c.rotate(Math.atan2(vy - 27 * PI * cos(PI * k), vx));
+              c.fillStyle = slot === 7 ? "#0d6469" : "#493477";
+              c.strokeStyle = tone;
+              c.lineWidth = 1.6;
+              c.beginPath();
+              c.moveTo(9, 0);
+              c.lineTo(-1, -6);
+              c.lineTo(-17, 0);
+              c.lineTo(-1, 6);
+              c.closePath();
+              c.fill();
+              c.stroke();
+              c.fillStyle = "#fff8db";
+              c.beginPath();
+              c.moveTo(8, 0);
+              c.lineTo(-2, -4.5);
+              c.lineTo(-16, 0);
+              c.lineTo(-1, -1);
+              c.fill();
+              c.restore();
             }
           }
         } else slash(c, ox + 6, sy + 13, (d + 0.103) / 0.261, tone, false);
@@ -275,7 +310,10 @@ const FrostSentries = (() => {
     }
     function health(c, plan, i, x, y, stats, age, last, mini) {
       const w = plan.boss ? 244 : 188;
-      const top = Math.max(112, y - (plan.boss ? 238 : i === 3 ? 187 : 206));
+      // The compact field leaves the strip below the soles available
+      // (world y = 53..465). Its heading already occupies y = 53..103.
+      // A raised mallet can pass straight through a stacked boss title.
+      const top = mini ? 433 : y - (plan.boss ? 282 : i === 3 ? 187 : 232);
       const hp = stats.hp;
       const color = plan.boss ? "#ffb25b" : "#f5e3c8";
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.278))) / plan.health);
@@ -293,10 +331,13 @@ const FrostSentries = (() => {
         c.fillRect(x - w / 2, top + 10, (w * stats.armor) / plan.search.armor, 4);
       }
       const bar = stats.armor ? " 甲 " + stats.armor : "";
-      text(c, plan.name + (mini ? "" : "  " + hp + bar), x, top - 8, mini ? 29 : 21, color);
+      const label = plan.name + "  " + hp + bar;
+      if (mini || plan.boss)
+        text(c, label, x - w / 2 - 17, top + (mini ? 18 : 15), mini ? 29 : 21, color, "right");
+      else text(c, label, x, top - 8, 21, color);
       c.restore();
     }
-    function treasure(c, plan, i, x, y, t, p, stats, mini) {
+    function treasure(c, plan, i, x, y, t, p, stats, mini, amount = plan.search.treasure || 1) {
       const q = plan.search;
       const since = p - q.pitch;
       const v = clamp((since - 0.119) / 0.41);
@@ -361,7 +402,8 @@ const FrostSentries = (() => {
           c.strokeRect(-r, -r, r * 2, r * 2);
           c.restore();
         }
-        const word = q.treasure ? R.sites[i].gem + " +" + q.treasure : FrostCompany.names[i] + " +1";
+        const label = q.treasure ? R.sites[i].gem : FrostCompany.names[i];
+        const word = amount ? label + " +" + amount : label + " · 仓库已满";
         text(
           c,
           word,

@@ -94,7 +94,7 @@ async function south({ page, ready, press, save, errors, check, dir }) {
     await page
       .locator(".sq-icon")
       .first()
-      .evaluate((e) => getComputedStyle(e).backgroundImage.includes("data:image/png;base64,")),
+      .evaluate((e) => /data:image\/(?:png|webp);base64,/.test(getComputedStyle(e).backgroundImage)),
   );
   await use("place:0");
   const p = await toScreen(8, 0),

@@ -13,14 +13,14 @@ const FrostSchool = (() => {
     return `<div class="maneuvers" style="--hue:${f.color}">
        <div><kbd data-keycap="7">L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
        <small>${f.detail}消耗 ${D.cost} 战意，冷却 ${fmt(f.cool * g.attributes.cooldown)} 秒。</small></span></div>
-       <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 0.18 秒</b><small>正面刀斧与飞弹可反击，迟挡减伤 68%。${FrostShieldRush.freeHand(D.weapon(g.s)) ? "按住持续举盾，松开恢复臂力。" : "背袭和地面攻击需疾步躲避。"} </small></span></div>
+       <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 ${D.perfect} 秒</b><small>反击正面刀斧与飞弹，迟挡减伤 68%。${FrostShieldRush.freeHand(D.weapon(g.s)) ? "长按举盾，松手恢复臂力。" : "用疾步躲开背袭和地面攻击。"} </small></span></div>
     </div>`;
   }
   function book(g, u, { title, btn, icon }) {
     const s = g.s,
       d = s.discipline,
       focus = u.skill,
-      active = D.skill(s, focus, skills[focus]),
+      active = D.skill(s, focus, skills[focus], g.attributes),
       path = d.path[focus];
     const skillTabs = skills
       .slice(0, 4)
@@ -36,10 +36,15 @@ const FrostSchool = (() => {
           `${i === 0 && D.weapon(s) >= 3 ? FrostArmory.icon(s.equip[0], s.tide) : icon(i + 1)}<span><b>${sk.name} <kbd data-keycap="${i}">${sk.key}</kbd></b><small>${learned}　·　${branch?.[0] || "原式"}</small></span>`,
           i === focus ? "active" : "",
         );
-        const next = rank < 8 ? "+16%" : "+3%";
+        const step = rank < 8 ? 16 : 3;
+        const next = "+" + step + "%";
+        const branchIndex = D.reaches.indexOf(rank + 1);
+        const gain = branchIndex < 0 ? "" : "，解锁「" + D.variant(s,i,branchIndex + 1)[0] + "」";
+        const increase = Math.round(100 * (D.strength(s, i) - 1)) + step;
+        const move = level >= D.masterLimit ? "精通已满" : "消耗 1 技能点，等级增伤升至 " + increase + "%" + gain;
         const plus = btn(
           "learn:" + i,
-          `<span aria-label="升级${sk.name}">＋</span><small>${level >= D.masterLimit ? "已满" : next}</small>`,
+          `<span aria-label="升级${sk.name}，${move}" title="${move}">＋</span><small>${level >= D.masterLimit ? "已满" : next}</small>`,
           "drill-plus",
           disabled,
         );
@@ -47,7 +52,7 @@ const FrostSchool = (() => {
       })
       .join("");
     const base = `<div class="study-intro"><div><h3>${active.name}　·　${D.variant(s, focus)?.[0] || "原式"}</h3>
-      <small>${fmt(g.cooldown(focus))} 秒冷却　·　${active.cost} 魔力　·　伤害 +${Math.round((D.strength(s, focus) - 1) * 100)}%</small></div>
+      <small>${fmt(g.cooldown(focus))} 秒冷却　·　${g.skillCost(focus)} 魔力　·　等级增伤 ${Math.round((D.strength(s, focus) - 1) * 100)}%</small></div>
       ${btn("skillPath:0", "恢复原式", "", !path || !g.town)}</div>
       <p>${active.desc}${FrostChannel.forms[focus] ? "<br>按住蓄力，松开发动。" + FrostChannel.forms[focus].detail : ""}</p>`;
     const selection = D.schools[focus]
@@ -57,7 +62,7 @@ const FrostSchool = (() => {
           wear = path === j + 1;
         return btn(
           "skillPath:" + (j + 1),
-          `<b>${name}</b><span>${hint}</span><em>${wear ? "已选" : !ready ? D.reaches[j] + " 级" : g.town ? "选用" : "回城"}</em>`,
+          `<b>${name}</b><span>${hint}</span><em>${wear ? "已选" : !ready ? "需 " + D.reaches[j] + " 级" : g.town ? "选用" : "回城"}</em>`,
           wear ? "active" : "",
           !ready || !g.town || wear,
         );
@@ -71,11 +76,12 @@ const FrostSchool = (() => {
       ${btn("codex", "敌人图鉴　Y")}
       ${btn("sigils", "战印 · " + (Frost.sigils[s.sigil]?.name || "未佩戴"), "sigil-link")}
       ${btn("yard", "进入演武场", "primary", !g.town)}</div>
+      ${FrostSequenceUI.panel(g, focus, btn)}
       <div class="study-grid">
         <div class="study-skills">${skillTabs}</div>
         <section class="study-panel">${base}<div class="study-path">${selection}</div></section>
       </div>
-      <small class="study-note">${g.town ? "在城内可自由更换已解锁分支，每招可选一种。" : "战斗中可以升级，回城后再切换分支或洗点。"}技能升至 8 级后可再投入 18 点精通，每点增伤 3%。</small>
+      <small class="study-note">${g.town ? "点 ＋ 升级本招。回城可自由切换已解锁分支，每招选一种。" : "战斗中可以升级，回城后再切换分支或洗点。"}技能升至 8 级后可再投入 18 点精通，每点增伤 3%。</small>
       ${raid(g)}
       <div class="study-keys"><span><span data-keycap="4">空格</span>　疾步 · 冷却 ${fmt(g.cooldown(4))} 秒</span><span>命中、架挡、精准闪避可积攒战意</span><span><span data-keycap="5">F</span>　血瓶 × ${g.h.pots}</span></div>
     </section>`,
@@ -197,7 +203,7 @@ const FrostSchool = (() => {
       hint = "金色提示亮起时点按普攻。交锋后补一击，额外伤害 82%。";
     } else if (u.mode === 5) {
       heading = "借力破阵";
-      hint = "重击前排撞墙，点击右侧货堆试拆。Z 复原。";
+      hint = '重击前排撞墙，点击右侧货堆试拆。按 <span data-keycap="9">Z</span> 复原。';
     } else if (u.mode === 4) {
       heading = FrostWild.beasts[z].name;
       hint = FrostWild.beasts[z].skill;
@@ -209,7 +215,7 @@ const FrostSchool = (() => {
       hint = FrostShieldRush.freeHand(D.weapon(s))
         ? "臂力 " +
           FrostBrace.capacity(g.attributes) +
-          "。按住架挡，用 WASD 转向。" +
+          '。按住架挡，用 <span data-keycap="10">W</span> / <span data-keycap="11">A</span> / <span data-keycap="12">S</span> / <span data-keycap="13">D</span> 转向。' +
           ["滚轮向下平架接斧扫。", "滚轮向上高架接下劈。", "滚轮向下平架挡突刺。"][z] +
           "三卫轮战连守六击。"
         : "点按架挡迎击，或疾步避开后趁隙反击。换上持盾武器可开三卫轮战。";
@@ -321,7 +327,7 @@ const FrostSchool = (() => {
   function volleyScore(g) {
     return Number(!!g.art.parried) + Number(!!g.tally.stray) + Number(!!g.tally.avoidedLobs);
   }
-  function casterLesson(g, el, guard, dash) {
+  function casterLesson(g, el, guard, dash, reset) {
     const { task, eta, off, approach, at } = FrostMissiles.cue(g);
     const e = g.enemies[0],
       p = g.danger.find((p) => p.shape === "lob");
@@ -331,7 +337,7 @@ const FrostSchool = (() => {
       ratio = 0;
     if (g.practice.finished != null) {
       const complete = volleyScore(g) === 3;
-      label = (complete ? "三项达成" : "本轮结束") + " · Z 重练";
+      label = (complete ? "三项达成" : "本轮结束") + " · " + reset + " 重练";
       beat = complete ? "return" : "watch";
       ratio = volleyScore(g) / 3;
     } else if (p || q?.high) {
@@ -365,7 +371,7 @@ const FrostSchool = (() => {
     } else if (Frost.distance(g.h, e) > 7.53) {
       label = "靠近法师";
     } else if (e.turn > 0) {
-      if (task === 2) label = "出手中断 · Z 重练";
+      if (task === 2) label = "出手中断 · " + reset + " 重练";
       else if (task === 1) label = "即将高抛 · 留意红圈";
       else label = "下一发 · 疾步引火";
     }
@@ -567,7 +573,7 @@ const FrostSchool = (() => {
       beat = near ? "bind" : "watch";
       if (!s.trigger && a.defense > 0) text = move + " · 恢复 " + a.defense.toFixed(1) + " 秒";
       else if (!s.trigger) text = move + " · " + (!near ? "瞄准守卫" : heavy ? "点按 " + key : "按住 " + key);
-      else if (Math.cos(angle) < 0.883) text = move + " · WASD 转向";
+      else if (Math.cos(angle) < 0.883) text = move + " · 移动键转向";
       else if (s.high !== high) text = move + " · " + action;
       else {
         const ready = s.raised && (high ? s.level > 0.82 : s.level < 0.26);
@@ -584,7 +590,7 @@ const FrostSchool = (() => {
     switch (a.result) {
       case "越盾":
       case "侧漏":
-        if (a.side > 0.767) return "用 WASD 转向来敌";
+        if (a.side > 0.767) return "用移动键转向来敌";
         if (a.id === 1 && !a.high) return "重刃落下前上滚抬盾";
         if (a.id !== 1 && a.high) return "下滚护住胸腹";
         return "让盾心朝向刀刃";
@@ -658,7 +664,7 @@ const FrostSchool = (() => {
       pairs.push([i + 1 + "　" + name, label]);
     });
   }
-  function gunCue(g, el, guard, s) {
+  function gunCue(g, el, guard, s, reset) {
     const gun = g.enemies[0],
       p = s.flights[0],
       pass = s.passes.at(-1);
@@ -669,7 +675,7 @@ const FrostSchool = (() => {
       k = 0,
       beat = "watch";
     if (g.practice.finished != null) {
-      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · Z 重练";
+      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · " + reset + " 重练";
       k = 1;
       beat = s.gate.hp ? "return" : "watch";
     } else if (p) {
@@ -751,7 +757,7 @@ const FrostSchool = (() => {
     drill.dataset.flight = incoming ? "incoming" : p ? "returned" : "none";
     drill.dataset.returns = s.returns;
   }
-  function beamCue(g, el, guard, s) {
+  function beamCue(g, el, guard, s, reset) {
     const e = g.enemies[0],
       q = e?.aim?.ram;
     const pass = s.passes.at(-1);
@@ -760,7 +766,7 @@ const FrostSchool = (() => {
       beat = "watch",
       k = 0;
     if (g.practice.finished != null) {
-      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · Z 重练";
+      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · " + reset + " 重练";
       beat = s.gate.hp ? "return" : "watch";
       k = 1;
     } else if (mark || s.lastRam) {
@@ -862,11 +868,11 @@ const FrostSchool = (() => {
     drill.dataset.crush = w?.crush ? "yes" : "no";
   }
 
-  function shutterCue(g, el, guard) {
+  function shutterCue(g, el, guard, reset) {
     const e = g.enemies[0],
       s = g.practice.sluice;
-    if (s.ram) return beamCue(g, el, guard, s);
-    if (s.artillery) return gunCue(g, el, guard, s);
+    if (s.ram) return beamCue(g, el, guard, s, reset);
+    if (s.artillery) return gunCue(g, el, guard, s, reset);
     const a = e?.aim,
       q = e?.claws,
       read = s.hero || s.plank;
@@ -875,7 +881,7 @@ const FrostSchool = (() => {
     let beat = "watch",
       k = 0;
     if (ended) {
-      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · Z 重练";
+      hint = (s.gate.hp ? "保闸成功" : "闸门失守") + " · " + reset + " 重练";
       k = 1;
       beat = s.gate.hp ? "return" : "watch";
     } else if ((q || a) && !read) {
@@ -1044,7 +1050,7 @@ const FrostSchool = (() => {
           ]
         : [
             ["操作", "左键射击"],
-            ["弓手", "WASD 走位"],
+            ["弓手", "移动键走位"],
             [
               r.guided ? "提前量" : "判位",
               !p
@@ -1061,11 +1067,12 @@ const FrostSchool = (() => {
           ]),
     );
   }
-  function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格", camera = undefined) {
+  function update(g, $, chargeKey, key = "J", guardKey = "Shift", dashKey = "空格", camera = undefined, hot = undefined) {
     const drill = $("#drillScore"),
       row = $("#martial"),
       a = g.art;
     drill.hidden = !g.practice;
+    if (!g.practice?.sequence && drill.dataset.sequence) FrostSequenceUI.leave(drill);
     const slip = $("#wardReceipt");
     const summary = g.practice?.relay && g.practice.finished != null;
     slip.hidden = !summary;
@@ -1074,7 +1081,7 @@ const FrostSchool = (() => {
     course.hidden = !g.practice?.shooting;
     drill.toggleAttribute("data-archery", !course.hidden);
     const selector = $("#dummyMode");
-    selector.hidden = g.practice?.mode !== 0;
+    selector.hidden = g.practice?.mode !== 0 || !!g.practice.sequence;
     if (!selector.hidden) {
       const selected = String(g.practice.dummy || 0);
       if (selector.dataset.selected !== selected) {
@@ -1094,14 +1101,14 @@ const FrostSchool = (() => {
     const feather = g.practice?.mode === 4 && g.zone === 2;
     const sluice = g.practice?.sluice;
     tutor.hidden = !sluice && !lesson && !shield && !lane && !giant && !relay && !wolf && !wave && !feather;
-    if (sluice) shutterCue(g, tutor, guardKey);
+    if (sluice) shutterCue(g, tutor, guardKey, hot?.(9) || "Z");
     if (feather) featherLesson(g, tutor, guardKey);
     if (!tutor.hidden) tutor.querySelector("button").hidden = shield;
     if (wolf) wolfLesson(g, tutor, guardKey);
     if (wave) waveLesson(g, tutor, dashKey);
     if (relay) relayLesson(g, tutor, guardKey);
     if (giant) giantLesson(g, tutor, key, guardKey);
-    if (lane) casterLesson(g, tutor, guardKey, dashKey);
+    if (lane) casterLesson(g, tutor, guardKey, dashKey, hot?.(9) || "Z");
     if (lesson) guide(g, tutor, key);
     if (shield) guardLesson(g, tutor, guardKey, key);
     row.hidden = g.town;
@@ -1126,7 +1133,7 @@ const FrostSchool = (() => {
     guard.title =
       `按 ${guardKey} 正面架挡，前 0.18 秒可架反。\n` +
       (canHold
-        ? `按住持续举盾，臂力 ${Math.ceil(left)} / ${limit}。防护 ${FrostBrace.plate(g).arc}°，每秒消耗 ${FrostBrace.plate(g).drain} 点，转向和接招额外消耗。用 WASD 转向。滚轮上推或 PageUp 高架防下劈，每秒多耗 ${FrostBrace.overhead} 点。下拉或 PageDown 平架护身。臂力不足时减伤降低并被推开。松开后恢复。\n贴近举盾的盾卫，架挡时点 ${key} 盾击。`
+        ? `按住持续举盾，臂力 ${Math.ceil(left)} / ${limit}。防护 ${FrostBrace.plate(g).arc}°，每秒消耗 ${FrostBrace.plate(g).drain} 点，转向和接招额外消耗。用 ${hot ? [10,11,12,13].map(hot).join(" / ") : "WASD"} 转向。滚轮上推或 PageUp 高架防下劈，每秒多耗 ${FrostBrace.overhead} 点。下拉或 PageDown 平架护身。臂力不足时减伤降低并被推开。松开后恢复。\n贴近举盾的盾卫，架挡时点 ${key} 盾击。`
         : "此兵器可短暂架挡，无法持续举盾。");
     guard.querySelector("b").textContent =
       press || pushing
@@ -1171,6 +1178,7 @@ const FrostSchool = (() => {
       : `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
     $("#fervor i").style.width = (sustaining ? remaining : a.held ? power : a.valor) + "%";
     if (!g.practice) return;
+    if (g.practice.sequence) return FrostSequenceUI.guide(g, drill, hot);
     const r = D.score(g);
     drill.querySelector("strong").textContent = "对练　" + r.elapsed.toFixed(1) + " s";
     drill.querySelector("b").textContent = lane ? "达成 " + volleyScore(g) + " / 3" : "秒伤 " + r.perSecond;

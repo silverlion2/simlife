@@ -38,8 +38,14 @@ Art.residents = (() => {
       if (engage) duration += dt;
       else duration = 0;
       const greeting = engage && duration < 1.458 && distance > 0.86;
-      greet += (+greeting - greet) * Math.min(1, dt * 5.78);
-      if (!engage) local += dt;
+      // Take turns cheering at the streamers rather than stopping the
+      // whole street at once. The visitor and conversations take priority.
+      const beat = (t + i * 4.417) % 15.673;
+      const cheer = u.festival && !engage && !u.speak ? Math.max(0, 1 - Math.abs(beat - 1.414) / 1.367) : 0;
+      const pause = Math.min(1, cheer * 1.729);
+      const wave = cheer * (0.838 + 0.162 * Math.sin(beat * 7.821));
+      greet += (Math.max(Number(!!greeting), wave) - greet) * Math.min(1, dt * 5.78);
+      if (!engage) local += dt * (1 - pause);
       const rate = 0.636 + i * 0.022,
         angle = rate * local + [0, 2.17, 1.52, 1.417, 0.665, 4.62][i];
       const u1 = Math.cos(angle),
@@ -49,11 +55,11 @@ Art.residents = (() => {
       const face = visitor
         ? Math.atan2(visitor.x - person.position.x, visitor.z - person.position.z)
         : walkYaw;
-      const desired = engage ? face : walkYaw;
+      const desired = engage ? face : walkYaw + wrap(-sign * 1.295 - walkYaw) * pause;
       if (initial) yaw = desired;
       else yaw += wrap(desired - yaw) * Math.min(1, dt * 6.231);
       person.rotation.y = yaw;
-      const speed = engage ? 0 : Math.hypot(u1 * span, u2 * 0.321) * rate;
+      const speed = engage ? 0 : Math.hypot(u1 * span, u2 * 0.321) * rate * (1 - pause);
       u.champion = distance < 5.67;
       phase += speed * dt * 6.3;
       u.stride(
@@ -196,7 +202,9 @@ Art.residents = (() => {
     for (let i = 0; i < locations.length; i++) {
       if (!FrostNeighbors.known(game.s, i)) continue;
       const neighbor = previous?.children.find((o) => o.userData.neighbor === i);
-      people.add(neighbor || resident(i));
+      const person = neighbor || resident(i);
+      Art.seasonal?.dress(person, game.s.civic);
+      people.add(person);
     }
     // Midnight can change routes and warnings even when no facades change.
     // Retain matching actors, including the one a visitor is inspecting.

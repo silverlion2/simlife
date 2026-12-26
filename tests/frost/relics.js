@@ -61,7 +61,7 @@ async function journey({ page, ready, enter, save, check, loc, original }) {
   await page.evaluate(async () => {
     const image = FrostSentries.request();
     await image.decode();
-    if (!image.src.startsWith("data:image/png;base64,") || image.naturalWidth !== 3840)
+    if (!/^data:image\/(?:png|webp);base64,/.test(image.src) || image.naturalWidth !== 3840)
       throw Error("Missing portable sentry sheet");
   });
   await check("relic-expedition");

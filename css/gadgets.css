@@ -1,0 +1,583 @@
+/* A single bench for blueprint, firing demonstration and worn fitting. */
+#window.wide[data-page="gadgets"]:not(.inspecting) {
+  width: min(95.5vw, 1188px);
+  max-height: 94dvh;
+}
+#window[data-page="gadgets"]:not(.inspecting) .display-case.gearworks {
+  grid-template-columns: minmax(0, 0.875fr) minmax(0, 1.125fr);
+  align-items: start;
+  gap: clamp(13px, 1.72vw, 23px);
+}
+.gearworks {
+  --gw-edge: #ad8d5e68;
+  --gw-ink: #ffe2a9;
+  --gw-dim: #bbc9c9;
+  --gw-gap: clamp(8px, 1.52dvh, 17px);
+  --gw-inset: clamp(9px, 1.2vw, 17px);
+  --gw-size: clamp(14px, 1.17vw, 17px);
+  font-variant-numeric: tabular-nums;
+}
+#window:not(.inspecting) .gearworks .showpiece {
+  display: grid;
+  align-self: stretch;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  padding-block: 19px 15px;
+  background:
+    radial-gradient(
+      ellipse at 50% 43%,
+      color-mix(in srgb, var(--gw-hue) 18%, #1c252e),
+      #162533 49%,
+      #0a111a 79%
+    ),
+    #111d25;
+}
+#window:not(.inspecting) .gearworks .showpiece::before {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  width: 82%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -53%);
+  border-radius: 50%;
+  border: 1px solid #e5c58824;
+  background: repeating-conic-gradient(from 0deg, #ebca8c66 0 0.55deg, transparent 0.55deg 6deg);
+  mask-image: radial-gradient(closest-side, transparent 93%, #0007 93% 98%, transparent 98% 99%, #000 99%);
+  z-index: -1;
+}
+#window:not(.inspecting) .gearworks .showpiece::after {
+  width: calc(100% - 10px);
+  background: repeating-linear-gradient(124deg, transparent 0 2px, #b7d9e405 2px 3px);
+  border-top: 0;
+  border-bottom: 0;
+  z-index: -1;
+}
+.gw-caption {
+  color: var(--gw-hue);
+  font: 500 14px/1.5 var(--serif);
+}
+.gw-caption b {
+  color: var(--gw-ink);
+  font-size: 18px;
+  letter-spacing: 0.07em;
+}
+#gearBench {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: min(100%, calc(91dvh - 215px));
+  cursor: grab;
+}
+#gearBench:active {
+  cursor: grabbing;
+}
+#window.inspecting .gearworks :is(.gw-caption, .gw-tools) {
+  display: none;
+}
+#window.inspecting .gearworks #gearBench {
+  max-width: 100%;
+  width: auto;
+}
+.gw-tools,
+.gw-line,
+.gw-line > div,
+.gw-price,
+.gw-price > span,
+.gw-pair,
+.gw-talent,
+.gw-label {
+  display: flex;
+  align-items: center;
+}
+.gw-line,
+.gw-pair {
+  justify-content: space-between;
+}
+.gw-line > div,
+.gw-tools {
+  gap: 7px;
+}
+#content .gearworks button:not(.expand):not(.studio-tools button) {
+  letter-spacing: normal;
+  font-size: var(--gw-size);
+  line-height: 1.32;
+  margin: 0;
+  min-width: 0;
+}
+#content .gearworks :is(.gw-tools, .gw-order) button {
+  padding: 8px 13px;
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+#content .gw-tools button[data-act^="spin:"] {
+  border-radius: 50%;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  font-family: Georgia, serif;
+  font-size: 21px;
+}
+.gw-data {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--gw-gap);
+  color: #dfddd1;
+  font: 500 var(--gw-size)/1.48 var(--sans);
+}
+.gw-tabs,
+.gw-styles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#content .gw-tabs button,
+#content .gw-styles button {
+  background: linear-gradient(150deg, #282e34, #11171f);
+  border: 1px solid var(--gw-edge);
+  text-align: left;
+  color: var(--gw-ink);
+}
+#content .gw-tabs button {
+  display: grid;
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  padding: 10px 9px;
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 2px;
+}
+.gw-tabs svg {
+  width: 100%;
+  max-width: 48px;
+  grid-row: 1/3;
+  filter: drop-shadow(0 2px 2px #02050a);
+}
+#content .gw-tabs strong {
+  font: 700 clamp(16px, 1.34vw, 20px)/1.36 var(--serif);
+}
+#content .gw-tabs small,
+.gw-help,
+#content .gw-sheet small {
+  font: 500 clamp(13px, 1.05vw, 15px)/1.43 var(--sans);
+  color: var(--gw-dim);
+}
+#content .gw-tabs button[aria-pressed="true"],
+#content .gw-styles button[aria-pressed="true"] {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--gw-hue) 18%, #14202c), #111a23);
+  border-color: color-mix(in srgb, var(--gw-hue) 58%, #705b3a);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--gw-hue) 87%, #967945),
+    inset 0 0 11px #080b109c;
+}
+#content .gw-tabs button:is(:hover, :focus-visible),
+#content .gw-styles button:enabled:is(:hover, :focus-visible) {
+  border-color: #ffe2a3;
+  box-shadow: inset 0 0 21px #dfc98423;
+}
+.gw-sheet {
+  padding-inline: 4px;
+}
+.gw-line {
+  gap: 8px;
+  color: var(--gw-dim);
+}
+.gw-sheet strong {
+  font: 700 clamp(18px, 1.6vw, 22px)/1.4 var(--serif);
+  color: var(--gw-ink);
+}
+.gw-sheet kbd {
+  display: inline-block;
+  min-width: 25px;
+  padding: 1px 6px;
+  margin-right: 3px;
+  text-align: center;
+  font: 700 15px/1.45 var(--serif);
+  background: #091018d9;
+  border: 1px solid #b49968;
+  color: var(--gw-ink);
+}
+#content .gw-sheet p {
+  text-wrap: balance;
+  margin: 7px 0;
+  padding: 0;
+  line-height: 1.54;
+  color: #f3eadb;
+  text-align: left;
+  font-size: var(--gw-size);
+}
+#content .gw-sheet small {
+  color: var(--gw-hue);
+}
+.gw-styles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#content .gw-styles button {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 11px var(--gw-inset);
+  font-family: var(--sans);
+}
+#content .gw-styles button:disabled {
+  cursor: default;
+  filter: none;
+  opacity: 1;
+}
+.gw-label {
+  color: #d5d4c3;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid #bca87a3e;
+  gap: 2px;
+}
+.gw-label strong {
+  font: 700 17px/1.4 var(--serif);
+  color: var(--gw-ink);
+}
+.gw-label em {
+  margin-left: auto;
+  font: 500 13px/1.35 var(--sans);
+  color: var(--gw-hue);
+}
+.gw-pair {
+  color: var(--gw-dim);
+  font-size: clamp(13px, 1.08vw, 15px);
+}
+.gw-pair b {
+  color: #fff5dc;
+  font-weight: 600;
+}
+.gw-talent {
+  border-block: 1px solid var(--gw-edge);
+  color: #bdcace;
+  font-size: clamp(13px, 1.11vw, 16px);
+  padding: 11px 5px;
+  gap: 15px;
+}
+.gw-talent strong {
+  color: #e2c585;
+  font-family: var(--serif);
+  white-space: nowrap;
+}
+.gw-talent.mastered strong {
+  color: var(--gw-hue);
+}
+.gw-order {
+  margin-top: auto;
+  min-width: 0;
+  line-height: 1.45;
+}
+.gw-order-title {
+  color: var(--gw-ink);
+  margin: 0 3px 7px;
+}
+.gw-ask .gw-order-title {
+  color: #ffd59a;
+}
+.gw-help {
+  min-height: 1.45em;
+  text-align: left;
+}
+.gw-line > .gw-price {
+  gap: 12px;
+  color: #e6d3ac;
+  flex-wrap: wrap;
+}
+.gw-price > span {
+  gap: 3px;
+}
+.gw-price .warning {
+  color: #ffab93;
+}
+.gw-price > span > :not(b) {
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+#content .gw-order button:disabled {
+  opacity: 0.67;
+  cursor: default;
+}
+#content .gw-order .cta {
+  background: linear-gradient(145deg, #964621, #4d2415);
+  color: #ffe2a0;
+  border-color: #c89962;
+}
+#content .gw-order .cta:hover {
+  border-color: #ffeba8;
+  box-shadow: inset 0 0 18px #edc16e44;
+}
+
+/* The key sits beside the skill bar and above the existing three
+   loadouts. It reserves no space when an instrument is not carried. */
+#gearDevice {
+  position: absolute;
+  pointer-events: auto;
+  left: calc(100% + clamp(16px, 1.66vw, 42px));
+  bottom: 15px;
+  width: clamp(132px, calc(9.84vw + 18px), 168px);
+  min-height: 49px;
+  padding: 5px 6px 6px;
+  display: grid;
+  grid-template-columns: 33px 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 5px;
+  text-align: left;
+  color: #ffe3af;
+  border: 1px solid #ad905e;
+  font: 700 15px/1.28 var(--serif);
+  background: linear-gradient(115deg, #22252eeb, #0b1018f7);
+  box-shadow:
+    0 1px 0 2px #080a0e,
+    inset 0 0 11px #03060a77;
+  overflow: hidden;
+}
+#gearDevice.gw-ready {
+  border-color: color-mix(in srgb, var(--gw-hue) 67%, #ae874e);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--gw-hue) 19%, #15212a), #0b1018f7);
+}
+#gearDevice:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#gearDevice:enabled:is(:hover, :focus-visible) {
+  border-color: #ffe4af;
+  color: #fffcec;
+}
+#gearDevice svg,
+#gearDevice kbd {
+  grid-row: 1/3;
+  align-self: center;
+}
+#gearDevice svg {
+  width: 100%;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#gearDevice kbd {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 22px;
+  padding: 2px 4px;
+  font: 600 14px/1.25 var(--serif);
+  color: #ffe5ba;
+  text-align: center;
+  border: 1px solid #c8aa6f8a;
+  background: #0b1118b3;
+}
+#gearDevice.gw-long {
+  grid-template-columns: 40px 1fr;
+  font-size: 14px;
+}
+#gearDevice.gw-long svg {
+  grid-column: 1;
+  grid-row: 1;
+  width: 24px;
+  justify-self: center;
+  align-self: start;
+  margin-top: -3px;
+}
+#gearDevice.gw-long kbd {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: center;
+  font-size: 13px;
+  padding: 0 2px;
+}
+#gearDevice b,
+#gearDevice small {
+  grid-column: 2;
+  white-space: nowrap;
+}
+#gearDevice b {
+  grid-row: 1;
+}
+#gearDevice small {
+  grid-row: 2;
+}
+#gearDevice small {
+  font: 500 13px/1.3 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #c9d1d0;
+}
+#gearDevice:is(.gw-live, .gw-ready) small {
+  color: var(--gw-hue);
+}
+#gearDevice.gw-again kbd {
+  background: var(--gw-hue);
+  color: #0c1820;
+  border-color: #f5f7dc;
+}
+#gearDevice.gw-again,
+#gearDevice.gw-aim {
+  border-color: var(--gw-hue);
+}
+#gearDevice.gw-blocked {
+  border-color: #ffa17a;
+}
+#gearDevice.gw-blocked small {
+  color: #ffbe99;
+}
+#gearDevice i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--gw-hue);
+}
+#fieldArms:not([hidden]) + #gearDevice {
+  bottom: calc(23px + clamp(38px, 3.28vw, 56px));
+}
+
+@media (max-height: 780px), (max-width: 1080px) {
+  #window.wide[data-page="gadgets"]:not(.inspecting) {
+    padding: 15px 18px 19px;
+  }
+  #window[data-page="gadgets"]:not(.inspecting) #wallet {
+    padding: 8px 0;
+  }
+  #window[data-page="gadgets"]:not(.inspecting) #content {
+    margin-top: 7px;
+  }
+  .gearworks {
+    --gw-size: 14px;
+    --gw-gap: 9px;
+    --gw-inset: 10px;
+  }
+  #content .gw-tabs button {
+    padding: 7px 8px;
+    column-gap: 5px;
+  }
+  #content .gw-styles button {
+    padding-block: 8px;
+    gap: 5px;
+  }
+  .gw-talent {
+    padding: 8px 4px;
+  }
+  .gw-line > .gw-price {
+    gap: 8px;
+  }
+  #content .gearworks :is(.gw-order, .gw-tools) button {
+    padding: 7px 10px;
+  }
+  #content .gw-sheet p {
+    margin: 5px 0;
+  }
+}
+@media (max-width: 1070px) {
+  #gearDevice {
+    left: calc(100% + 12px);
+    width: 122px;
+    min-height: 43px;
+    grid-template-columns: 27px 1fr auto;
+    column-gap: 4px;
+    font-size: 14px;
+    padding: 4px 5px;
+  }
+  #fieldArms:not([hidden]) + #gearDevice {
+    bottom: 56px;
+  }
+}
+@media (max-height: 660px), (max-width: 980px) {
+  #window.wide[data-page="gadgets"]:not(.inspecting) {
+    padding: 12px 16px 15px;
+  }
+  #window[data-page="gadgets"] header h1 {
+    font-size: 20px;
+  }
+  #window[data-page="gadgets"]:not(.inspecting) #wallet {
+    padding: 6px 0 5px;
+  }
+  #window[data-page="gadgets"]:not(.inspecting) #content {
+    margin-top: 4px;
+  }
+  .gearworks {
+    --gw-gap: 7px;
+    --gw-inset: 9px;
+  }
+  #content .gw-tabs button {
+    padding: 6px 7px;
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  #content .gw-tabs strong,
+  .gw-label strong {
+    font-size: 15px;
+  }
+  #content .gw-tabs small,
+  .gw-pair,
+  .gw-talent,
+  .gw-help,
+  #content .gw-sheet small {
+    font-size: 13px;
+  }
+  #content .gw-sheet p {
+    margin: 3px 0;
+    line-height: 1.45;
+  }
+  .gw-sheet strong {
+    font-size: 17px;
+  }
+  .gw-sheet kbd {
+    font-size: 14px;
+  }
+  #content .gw-styles button {
+    padding-block: 7px;
+    gap: 4px;
+  }
+  .gw-talent {
+    padding: 6px 4px;
+  }
+  .gw-label {
+    padding-bottom: 4px;
+    margin: 0;
+  }
+  .gw-order-title {
+    margin-bottom: 5px;
+  }
+  #content .gearworks :is(.gw-order, .gw-tools) button {
+    padding: 7px 9px;
+  }
+  .gw-line > .gw-price {
+    gap: 6px;
+  }
+  .gw-line > .gw-price > span > :not(b) {
+    width: 18px;
+    height: 18px;
+  }
+  #window:not(.inspecting) .gearworks .showpiece {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding-block: 14px;
+  }
+  #gearBench {
+    max-width: min(100%, max(206px, calc(93dvh - 197px)));
+  }
+}
+
+/* Reuse the spare width below the school table. These figures already
+   count toward damage and shielding in the two global totals. */
+.aftermath .gw-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1px 7px;
+  border-top: 1px solid #d8ac693a;
+  padding: 5px 2px 0;
+  color: #ebd8b5;
+  font: 500 13px/1.46 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.aftermath .gw-report strong {
+  color: #f4d392;
+}
+.aftermath .gw-report span:last-child {
+  color: #b8d2d4;
+}

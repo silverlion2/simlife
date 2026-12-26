@@ -10,13 +10,13 @@ FrostFX.companions = (() => {
   const polar = (a, r, y = 0) => [Math.sin(a) * r, y, Math.cos(a) * r];
   const sides = [-1, 1],
     scale = FrostPartners.sizes;
-  const dye = (s) => s.equip[8]?.imprint?.dye || 0;
+  const dye = (s) => FrostLivery.cloakDye(s);
   const livery = (s, id) => (s.quarry.rank[id] ? { id, rank: s.quarry.rank[id], dye: dye(s) } : null);
   const key = (b) => (b ? [b.id, b.rank, b.dye].join("-") : "");
   // Split tabs with an embroidered edge. The front point is weighted with
   // a rank badge and the back one trails behind the shoulder.
   function trim(group, { id, rank, dye }) {
-    const [, shade, border, gem, drape] = FrostArsenal.dyes[dye];
+    const [, shade, border, gem, drape] = FrostLivery.palette[dye];
     const rim = alloy(dye ? border : 0xedbe67),
       bronze = chased(0x895330);
     const jewel = dye ? gem : colors[id];

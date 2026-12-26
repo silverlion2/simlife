@@ -2,9 +2,9 @@
 // Optional perspective battle camera. It replaces projection only. No
 // second simulation, actor copies, saved camera targets or hidden rewards.
 const FrostPursuit = (() => {
-  const { T, Form, pi, tau, lit } = Art,
+  const { T, Form, tau } = Art,
     C = FrostChase;
-  const moods = [2, 0, 2, 1, 2, 0, 2];
+  const moods = [2, 0, 2, 1, 2, 0, 2, 2];
   const skies = [
     [0x071321, 0x194849, 0x94cc9e, 0xd2d481, 0x102f3b, 0x629e88, 0x092126, 0x79b7ab, 0x2d574e],
     [0x130c1b, 0x7b2a22, 0xff8c42, 0xff5318, 0x351529, 0xbd4c29, 0x211522, 0x784433, 0x722820],
@@ -13,6 +13,7 @@ const FrostPursuit = (() => {
     [0x040418, 0x281539, 0x7d547a, 0xd598ff, 0x180c23, 0x633a78, 0x171125, 0x865d96, 0x241830],
     [0x0d1b2a, 0x505777, 0xe98f58, 0xffc368, 0x27283a, 0xb37257, 0x272038, 0x82abb8, 0x775959],
     [0x061220, 0x133b59, 0x46809b, 0xc1ede3, 0x182945, 0x44647a, 0x08293c, 0x87bdbe, 0x244458],
+    Art.aurora.sky,
   ];
   const near = new T.Vector3(),
     v = new T.Vector3();
@@ -29,6 +30,7 @@ const FrostPursuit = (() => {
         lights.push([o, o.visible]);
         return;
       }
+      if (o.userData.solidGround) return;
       const src = o.material;
       if (!src || !o.isMesh || src.isShaderMaterial || Array.isArray(src)) return;
       let copy = materials.get(src);
@@ -40,7 +42,7 @@ const FrostPursuit = (() => {
         copy.onBeforeCompile = (shader, renderer) => {
           src.onBeforeCompile(shader, renderer);
           shader.uniforms.knight = { value: center };
-          shader.uniforms.district = { value: view.game.delve ? 1 : 0 };
+          shader.uniforms.district = { value: view.game.boarding || view.game.vigil || view.game.delve || view.game.caravan ? 1 : 0 };
           shader.vertexShader =
             "varying vec3 vArchway;\n" +
             shader.vertexShader.replace(
@@ -82,8 +84,8 @@ const FrostPursuit = (() => {
     view.landscape.traverse(visit);
     view.monuments?.traverse(visit);
     return {
-      update(h, eye) {
-        center.set(h.x, 1.186, h.z);
+      update(h, eye, height = 1.186) {
+        center.set(h.x, height, h.z);
         near.subVectors(center, eye);
         const length = Math.max(0.001, near.lengthSq());
         for (const [o, orig] of lights) {
@@ -100,18 +102,26 @@ const FrostPursuit = (() => {
       },
     };
   }
+  function eclipse(g, sky) {
+    if (g.zone !== 4) return;
+    const boss = g.enemies.find(e => e.intent?.shape === "eclipse");
+    const shock = !boss && g.danger.find(p => p.r===3.78 && p.x===0 && p.z===0);
+    const q = boss ? 1-boss.intent.t/boss.intent.max : shock ? shock.t/shock.max : 0;
+    const x = Math.max(0,Math.min(1,q));
+    sky.userData.air.coverage.value = x*x*(3-2*x);
+  }
   function backdrop(g) {
+    if (g.boarding) return Art.prizeDeck.backdrop(g);
+    if (g.vigil) return Art.vigilCity.backdrop(g);
     const zone = g.zone,
-      sky = Art.fjord(skies[zone]);
-    if (g.delve) return sky;
+      sky = Art.fjord(skies[zone], false, zone === 4);
+    if (g.finale || g.delve || g.caravan) return sky;
     const f = new Form(),
       rnd = Art.random(316 + zone);
     const radius = g.trail ? 34 : 21;
     // Distant cliff edges and a second ring of silhouetted landmarks take
     // over when the player looks past the low rim of the original arena.
     const ink = [0x143433, 0x271517, 0x274261, 0x203046, 0x231830][zone];
-    const lamp = [0x69ffd2, 0xff5122, 0x75ecff, 0xffbc59, 0xd271ff][zone];
-    const r = zone === 4 ? 57 : 34;
     if (zone !== 3 && !g.siege && !g.wreck) {
       f.rod(ink, 0, -6.16, 0, 197, 1.31, 197);
       for (let i = 0; i < 48; i++) {
@@ -121,62 +131,17 @@ const FrostPursuit = (() => {
         const x = dist * Math.sin(a),
           z = dist * Math.cos(a);
         f.rock(ink, x, y, z, 7.6 + rnd() * 8, 4 + rnd() * 7, 7.2 + rnd() * 7, 0.31 * rnd(), a, 0.41 * rnd());
-        if (zone === 1) {
-          const h = 7 + rnd() * 14;
-          f.rod(ink, x, y + 0.42 * h, z, 3.87, h, 3.9);
-          f.rod(0x1d1119, x, y + h * 0.88, z, 4.46, 0.73, 4.46);
-          f.rod(lit(lamp), x, y + h * 0.84, z, 4.17, 0.094, 4.17);
-          f.rod(ink, x, y + h * 0.95, z, 2.16, 0.37 * h, 2.17);
-          if (i % 4 === 0) f.glow(x, y + 1.152 * h, z, lamp, 5.14, 0.876);
-        } else if (zone === 2) {
-          const h = rnd() * 11 + 3.2;
-          for (let j = 0; j < 3; j++) {
-            const n = h * (0.74 + rnd() * 0.57);
-            const dx = (j - 1) * 1.31;
-            f.tip(
-              j % 2 ? 0x7494b6 : 0x354678,
-              x + dx,
-              y + n * 0.52,
-              z,
-              2.991,
-              n * 1.5,
-              2.266,
-              rnd() * 0.287,
-              a,
-              dx * 0.132,
-            );
-          }
-        } else if (zone === 4 && i % 2 === 0) {
-          f.box(ink, x, y + 5, z, 1.86, 22.2, 1.785, 0, a);
-          f.tip(ink, x, y + 19, z, 2.117, 6.14, 2.27);
-          f.box(lit(lamp), x, y + 16, z, 2.14, 0.19, 2.144, 0, a);
-        }
       }
+      if (zone === 1 || zone === 2 || zone === 4) sky.add(Art.citadel.create(sky, zone, radius));
     }
     if (zone === 0) Art.woodline.plant(f, radius);
-    if (zone === 4) {
-      for (let j = 0; j < 4; j++)
-        f.hoop(
-          lit(j % 2 ? 0xbd8645 : 0x714777),
-          0,
-          10,
-          0,
-          r,
-          0.088,
-          0.66 + 0.491 * j,
-          1.15 * j,
-          0.457 * j,
-          100,
-        );
-      f.orb(lit(0xffda88), -29, 18, -42, 6.9, 6.9, 6.9);
-      f.glow(-29, 18, -42, 0xff773c, 24, 0.93);
-    }
     const far = f.bake();
     far.traverse((o) => {
       o.castShadow = o.receiveShadow = false;
     });
     sky.add(far);
     sky.userData.advance(0, moods[zone]);
+    eclipse(g,sky);
     return sky;
   }
   function save(view) {
@@ -194,7 +159,7 @@ const FrostPursuit = (() => {
       ortho: view.camera,
       sky,
       trim: cutaway(view),
-      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!g.delve, sky) : null,
+      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.boarding||g.vigil||g.delve||g.caravan), sky) : null,
       pixel: view.gl.getPixelRatio(),
     });
     view.camera = cam;
@@ -224,6 +189,7 @@ const FrostPursuit = (() => {
     if (!c) return;
     release(view);
     c.clipped?.dispose();
+    view.paving?.dispose();
     c.trim.restore();
     Art.release(c.sky);
     view.camera = c.ortho;
@@ -265,10 +231,12 @@ const FrostPursuit = (() => {
     view.focus.z = h.z;
     const n = view.frozen ? view.focus : FrostFX.contact.camera(view, dt);
     const p = C.pose(c, n);
-    cam.position.set(p.x, p.y, p.z);
-    cam.lookAt(p.tx, p.ty, p.tz);
     const ratio = view.w / view.h,
       fov = Math.max(49.5, Math.min(71, 65 / ratio));
+    if (g.boarding) Art.boarding.follow(g, c, p, view.w, view.h, fov, dt);
+    cam.position.set(p.x, p.y, p.z);
+    if (view.roadSurface) FrostRidgeline.clear(view.roadSurface,cam.position,h.x,1.186,h.z);
+    cam.lookAt(p.tx, p.ty, p.tz);
     if (cam.fov !== fov || cam.aspect !== ratio) {
       cam.aspect = ratio;
       cam.fov = fov;
@@ -276,12 +244,15 @@ const FrostPursuit = (() => {
     }
     cam.updateMatrixWorld();
     const fog = view.scene.fog;
-    fog.near = g.siege || g.wreck ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
-    fog.far = g.trail ? 45 : g.siege || g.wreck ? 48.39 : g.zone === 4 ? 57 : 39.85;
+    fog.near = g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
+    fog.far = g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 45 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
     // The canals extend outside the coastline used by the small arenas.
     // Keep all three rings of distant peaks behind the walkable district.
-    if (g.delve) c.sky.position.set(h.x, 0, h.z);
-    c.sky.userData.advance(view.t, moods[g.zone]);
+    // Only follow the rider on the horizontal plane. The painted strait
+    // lies below the live waves, 2.47 m down from a boarding deck.
+    if (g.boarding || g.delve || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
+    c.sky.userData.advance(view.t, g.boarding ? moods[7] : moods[g.zone]);
+    eclipse(g,c.sky);
     c.trim.update(h, cam.position);
     // The optional markers are drawn in the view's labels pass.
   }
@@ -339,7 +310,7 @@ const FrostPursuit = (() => {
       const p = view.project(e, e.kind === 2 ? 2 : 1.4);
       if (p[0] > 20 && p[0] < view.w - 20 && p[1] > 24 && p[1] < view.h - 78) continue;
       const a = C.indicator(c, g.h, e),
-        threat = e.wind || e.intent || e.hunt;
+        threat = e.wind || e.intent || e.hunt || (e.boarder != null && FrostBoarding.running(FrostBoarding.read(e)));
       const slot = Math.round(a * 6);
       if (cap.has(slot) && !threat) continue;
       cap.add(slot);

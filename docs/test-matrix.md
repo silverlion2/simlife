@@ -609,3 +609,41 @@ Run `node --test tests/frost/guardface.test.js` for centred, offset, over, low, 
 - Run `node tests/frost/offline-folder.js <directory> --electron` with the actual download and a current build. This opens the file URL in an isolated desktop profile with offline networking. The default mode tests the same files under Chromium using only intercepted local responses. Check for any script error or request outside the package. Inspect both screenshots under `artifacts/frost/desktop`.
 - Recruit, turn on the mini expedition, enter the first 3D zone and spend mana. Close the page, open it again and check that the second party member and the expedition window persist. A fresh profile must not import a real player's progress.
 - Replace `--electron` with `--transfer` to use two separate Chromium contexts and offline origins. Export via the game UI, close the old context, confirm the fresh profile still has one member during preview, then restore and compare buildings, level, party size and the mini expedition setting.
+
+### Last light release coverage
+
+Exercise level-one starts, legacy migrations, interrupted encounters, export and recovery, full bags, targeted rewards, unsupported orders, bridge route changes and stacked side activities. Verify the coda through normal campaign gates, all bindings and difficulty transitions. Check failed, abandoned and repeated runs for incorrect first-win rewards and unrelated progress. Test all primary weapon families, low-height PC layouts, pointer, keyboard, reduced motion, audio off, fresh offline launches and reloads from finished harbors. Inspect the real 3D models in motion.
+
+For desktop lighting, compare direct and processed views from the same game state in both perspective and orthographic cameras. Exercise a depth discontinuity, resizing, release, reduced quality, photo export and unsupported renderers. Qualitatively inspect weapon readability, ground contact and hazard colors on all three mainland stages. A failed graphics feature must not alter combat or progression.
+
+Check the same character in two Chromium tabs, unexpected writes from a previous client, read-only storage, interrupted reset, bad primary recovery, delayed manual confirmation, individual invalid checkpoints, replacement rollback, file transfer and an eight-hour idle catch-up. A checkpoint preview should neither switch saves nor pay offline rewards. Cross-profile imports still fail.
+
+### Town encounters and clock
+
+Use a fresh save, a prior save with a partially completed commission, a changed inventory and a finished harbor. Verify all six actors, three jobs each, first and repeat conversations, authority and stale choices, departure without spending, appointment and recovery of control, unlocks and harbor celebration. On the live desktop client check approach cancellation, ability rebinding, overlap at 960 × 600, varied camera and page scale, keyboard access, real meshes and camera occlusion, civic settlement while talking and return to combat. Compare all four seasons with opening light and user-controlled sightseeing. Recheck street activation, shipping lanes, celebrations, pauses and reload.
+
+### Nightfall and portrait checks
+
+Test every known building footprint, a starting town, a fully built town, narrow passages, grazing shots, a long input, route cancellation, swept contact during a roll and fast moving targets. Verify the six lamps read real accomplishments. Replay stage three using only ordinary attacks, then with counters. Follow the same attack through damage, F3 and the result. Migrate older saves and reject impossible victories. Confirm that defeat, repeat, restore and an unclaimed first clear never duplicate a prize. Cover a moving citizen, a stationary sign, a journey from the council, a street exchange, all six portrait rigs, armor appearance, old outfits, close camera, seasonal changes and a disabled motion setting.
+
+检查 M 在初始档、刚通关暮林至已开市、护送在途、归航后的任务、备战物品与阶级切换。测试最低桌面窗口的入口可见性、模型、焦点和实际进场。O 的街坊守夜入口在隐藏肖像栏的窗口也应可用。
+
+逐条检查三段驿路的台阶、房屋承台、矿架支座与落石。以实际三角面而非连续噪声高度作地面参考。对比画面、近身与拍照视角，复测可行走区、木桥和救援路线。
+
+以不同入射角、站位、帧率、举盾、硬直、脱离覆盖以及左右键映射检查读招。核对目标情报、引导、战斗通知与各模式专属控件在最小和常用窗口中的占位。
+
+## 近海引航
+
+真实解锁路径验证七航路与三阶难度、旧档迁移、冒领、重复发放、首通与最好纪录、造船与船首像花费、横版时钟并行及登舰存取。检查疾行穿礁、逆风驻船、贴岸脱离、截弹和拖救的边界，按相同舵令重放比对不同帧率。实机验证默认与重绑、掌舵和回港、失焦暂停及恢复、窄屏桌面、暗色天气、与商店和战斗输入隔离。
+
+## 东码头
+
+- `tests/frost/writ.test.js` 和 `fieldbook.test.js` 覆盖七种武器、改色、称呼、物品身份、首战提示、过期方案和旧档。
+- `tests/frost/arrival-rigs.js` 逐帧检查攻击、试装与近景。验证刀光、弓弦、飞弹、冲击时刻、足底穿地、遮脸和安全画幅。
+- `tests/frost/arrival-browser.js` 在 960×600 及宽桌面走真实启动路径。没有画布或存档替身。查输入法、焦点循环、取消、转向、试招、导入确认和再次启动。首次进港前不得自动写档。
+
+## 暂停、连招和地标
+
+- `npm run test:frost:handbook` 覆盖 16 桌面尺寸、最长称呼、存储告警、九章查询、改键、界面导航和演武场普攻衔接。布局探测独立于 WebGL，键鼠与实战走完整游戏。
+- `tests/frost/rhythm.test.js` 比较 7 种武器和 3 个时间步长，核对提前点按、按住攻击、瞄准方向、疾步、格挡、暂停与换手。
+- `npm run test:frost:horizons` 核对远景几何、材料、资源释放与甲板镜头。快速和精细模式各拍摄四个方向，对照隐藏近景水面后的像素，检查存档、着色器编译及渲染目标的清理。

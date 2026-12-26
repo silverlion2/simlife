@@ -1312,10 +1312,19 @@ header h1 {
   height: 43px;
   padding: 0 0 4px;
 }
-#veil:not([hidden]) + #notice {
+/* Keep menu feedback in the lower margin, outside the action row. */
+#veil:not([hidden]) ~ #notice {
   top: auto;
-  bottom: max(9px, env(safe-area-inset-bottom));
-  font-size: 15px;
+  bottom: max(clamp(2px, 0.36dvh, 5px), env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 1px 28px;
+  font-size: clamp(13px, 1.84dvh, 15px);
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  background: linear-gradient(90deg, transparent, #090e15f2 9% 91%, transparent);
 }
 @media (max-width: 450px) {
   #buildHud button:first-child {
@@ -3895,4 +3904,61 @@ header h1 {
   .elite-case hr {
     margin: 10px auto;
   }
+}
+
+/* Three basic strokes share a timing window, regardless of the number of hits. */
+#strokes {
+  --gleam: #ffcf71;
+  position: absolute;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  inset: -3px 4px auto;
+  height: 10px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(#131c24, #070b0d);
+  border: 1px solid #796142;
+  border-radius: 3px;
+}
+#strokes::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: -1px;
+  height: 2px;
+  transform: scaleX(var(--left,1));
+  transform-origin: left;
+  background: linear-gradient(to right, #e3873e, var(--gleam));
+}
+#strokes u {
+  width: 20%;
+  max-width: 10px;
+  height: 4px;
+  transform: skew(-22deg);
+  border: 1px solid #84735d;
+}
+#strokes u:first-child,
+#strokes:not([data-stroke="1"]) u:nth-child(2),
+#strokes[data-stroke="3"] u:last-child {
+  background: var(--gleam);
+  border-color: #fff2b5;
+  box-shadow: 0 0 5px #fea851b0;
+}
+#strokes.next u:last-child {
+  transform: rotate(45deg);
+  height: 6px;
+  width: 6px;
+  border-color: #fff5cb;
+  box-shadow: 0 0 6px 1px #ff983a;
+}
+#strokes[data-stroke="3"] {
+  --gleam: #fff6c2;
+  border-color: #edb460;
+  box-shadow: 0 0 7px #ffa81a8c;
+}
+#strokes.held {
+  outline: 1px solid white;
+  box-shadow: 0 0 6px #bcecff;
 }

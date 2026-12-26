@@ -18,6 +18,8 @@
 - Package the allowlist in `scripts/build-frost.js` for web delivery. Keep the Three.js license. Serve `index.html` at a stable HTTPS origin and keep the previous bundle available for rollback. Test that origin with `node tests/frost/browser.js <url>` using an isolated test profile. Verify accelerated graphics on the target device.
 - Test unpacked desktop candidates using `node tests/frost/electron.js <executable>`. The Windows installer lifecycle below tests the classic journey through `--classic`. Retest Frost Harbor on Windows before distributing a Windows build. Resolve the repository license conflict documented in `docs/asset-provenance.md` before public distribution.
 
+- Check the empty port and return from the Esc menu with `npm run test:frost:arrival`. Compare first entry and repeat launch. Confirm the downloaded portrait, import preview, first arrival with a transferred save and cancelled draft. Confirm the voyage clock only starts after the player departs the first pier.
+
 ## Classic game history
 
 
@@ -94,3 +96,8 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 1. Test a fresh download of the offline tag archive. Match all entries to the clean build, verify the included checksums, then run the offline directory tests in the test matrix.
 2. For native packages stored in Git LFS, download both objects to an empty LFS cache and compare their SHA-256 values with the published file. Link directly to the two files. GitHub's automatic source archives can contain LFS pointers.
 3. Review the release body and branch README from a second computer. They should agree on the known-good offline ZIP and list the entry files, save transfer steps, signature state and platforms actually exercised. Keep the previous version available. In case of regression, mark the affected release, point players to the previous verified version and preserve their exported saves. Never replace published tags.
+
+### PC expansion verification
+
+- Rebuild from the manifest, run `npm run test:frost:streets`, `npm run test:frost:depot`, `npm run test:frost:canto`, `npm run test:frost:records` and the isolated combat rig suites. Retest normal difficulty using earned equipment and both presentation modes. Record separate results for simulated battles, hands-on input, packaged web files and native executables.
+- Review the downloadable manifest for excluded source-only material and developer-only builds. Begin an ordinary new campaign on clean storage. Check timestamped backups, cross-profile rejection and recovery after interruption. Preserve links to earlier releases for rollback and use a separate release tag for each tested build.

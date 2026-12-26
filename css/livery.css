@@ -1,0 +1,528 @@
+/* The tailor shares the turntable, inventory frame and daylight of the armory. */
+#content .lv-shelf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+#content .lv-shelf :is(.lv-open, .loom-open) {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 1px 6px;
+  margin: 0;
+  padding: 6px 7px;
+  line-height: 1.3;
+  text-align: left;
+  min-width: 0;
+  color: #f7d998;
+  font-size: 14px;
+}
+#content .lv-shelf .lv-open {
+  background: linear-gradient(102deg, #23454369, transparent 75%), #121c23;
+  border-color: #8e7952;
+}
+#content .lv-shelf .lv-open:is(:hover, :focus-visible) {
+  background-color: #25484a;
+  border-color: #e6c077;
+}
+#content .lv-shelf :is(.lv-open, .loom-open) svg {
+  width: 28px;
+  height: 28px;
+  grid-row: 1/3;
+}
+#content .lv-shelf button b {
+  display: none;
+}
+#content .lv-shelf button small {
+  font-size: 11px;
+  line-height: 1.25;
+  color: #beae94;
+}
+#content .lv-shelf .lv-open small {
+  color: #a0c9c4;
+}
+#content .lv-compare {
+  font: 500 12px var(--serif);
+  letter-spacing: normal;
+  height: 24px;
+  padding: 2px 7px;
+  color: #f1d79a;
+  margin-left: 10px;
+}
+#content .outcome .lv-gift {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.5;
+  font-size: 12px;
+  color: var(--thread);
+  margin-top: 7px;
+}
+.lv-gift svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.livery {
+  --lv-ink: #f2d596;
+  --lv-dim: #aab9bb;
+  --lv-aqua: #89e1d1;
+  --lv-line: #ac915955;
+  --lv-gap: clamp(4px, 0.83vh, 10px);
+  --lv-type: clamp(13px, 1.07vw, 15px);
+  --lv-height: clamp(26px, 4.2vh, 40px);
+}
+.lv-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lv-gap);
+  align-content: start;
+  margin: 0;
+  color: #e2d6c2;
+}
+.lv-studio > [inert] {
+  opacity: 0.64;
+}
+#content .lv-studio :is(button, input) {
+  min-width: 0;
+  font-size: var(--lv-type);
+  line-height: 1.2;
+  padding: 5px 7px;
+  height: var(--lv-height);
+  white-space: nowrap;
+}
+#content .lv-studio button:not(.primary).active {
+  color: #a2f1db;
+  border-color: #d1b176;
+  background: linear-gradient(180deg, #3a77794d, transparent), #102729;
+  box-shadow:
+    inset 0 0 0 2px #0f1318,
+    0 1px 4px #03060999;
+}
+#content .lv-studio button:is(:focus-visible, :hover):not(:disabled) {
+  border-color: #f5d990;
+}
+.lv-tools,
+.lv-pages,
+.lv-samples,
+.lv-line,
+.lv-save,
+.lv-confirm,
+.lv-section header {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.38vw, 7px);
+}
+.lv-tools strong {
+  flex: 1;
+  color: var(--lv-ink);
+  font:
+    600 clamp(14px, 1.25vw, 18px) Georgia,
+    var(--serif);
+  text-align: left;
+  margin-left: 6px;
+}
+#content .lv-tools strong small {
+  display: inline;
+  color: var(--lv-dim);
+  font: 400 12px var(--serif);
+  margin-left: 12px;
+}
+.lv-tools button {
+  min-width: 74px;
+}
+#content .lv-tools button:first-child {
+  color: var(--lv-ink);
+}
+#content .lv-pages .lv-page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-block: 1px;
+  min-height: calc(var(--lv-height) + 3px);
+}
+#content .lv-page b {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: normal;
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+}
+.lv-page > span {
+  color: var(--lv-ink);
+  font:
+    600 14px Georgia,
+    serif;
+}
+.lv-page > i {
+  font-style: normal;
+  color: var(--lv-aqua);
+  font-size: 11px;
+}
+#content .lv-page:has(i) {
+  border-color: #6ab69b;
+}
+#content .lv-samples button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 3px 2px 4px;
+  position: relative;
+  flex: 1;
+  height: auto;
+  min-height: clamp(48px, 7.6vh, 70px);
+  background: linear-gradient(#262d30, #0a1018);
+  border-color: #9c805b66;
+  overflow: hidden;
+}
+.lv-samples span {
+  font-size: var(--lv-type);
+}
+#content .lv-samples i {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: clamp(28px, 4.6vh, 43px);
+  height: clamp(23px, 4vh, 39px);
+  background:
+    linear-gradient(
+      108deg,
+      transparent 17%,
+      #ffffff2b 25%,
+      #15162122 34%,
+      #0a0c1057 53%,
+      #ffffff26 79%,
+      transparent 92%
+    ),
+    linear-gradient(
+      90deg,
+      var(--gilt) 8%,
+      var(--fabric) 8% 17%,
+      var(--vat) 22% 79%,
+      var(--fabric) 82% 92%,
+      var(--gilt) 92%
+    );
+  color: var(--gilt);
+  border-block-start: 2px solid currentColor;
+  clip-path: polygon(0 0, 100% 0, 96% 73%, 50% 100%, 4% 73%);
+}
+.lv-samples svg {
+  height: 74%;
+  margin-bottom: 9%;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#content .lv-samples .lv-shut:not(.active) {
+  color: #a8a69e;
+}
+#content .lv-samples .lv-shut:not(.active) i {
+  filter: saturate(0.65) brightness(0.83);
+}
+.lv-shut {
+  position: relative;
+}
+.lv-shut::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 6px;
+  position: absolute;
+  top: 8px;
+  right: 5px;
+  background: #d8c594;
+  border: 1px solid #191813;
+  border-radius: 2px;
+  z-index: 2;
+}
+.lv-shut::after {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 7px;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 1px solid #e1cfad;
+  border-radius: 5px 5px 0 0;
+  z-index: 1;
+}
+.lv-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: clamp(3px, 0.48vh, 6px);
+  background: linear-gradient(100deg, #0f171cc7, transparent 96%);
+  border-top: 1px solid var(--lv-line);
+  padding-top: var(--lv-gap);
+}
+.lv-section header {
+  margin-bottom: 1px;
+}
+.lv-section header b {
+  color: var(--lv-ink);
+  font: 600 clamp(15px, 1.36vw, 18px) var(--serif);
+  letter-spacing: 0.11em;
+  margin-inline: 4px 6px;
+}
+#content .lv-section header small {
+  flex: 1;
+  color: var(--lv-dim);
+  font-size: 13px;
+  line-height: 1.26;
+}
+#content .lv-section header button {
+  height: clamp(24px, 3.74vh, 36px);
+  padding: 3px 7px;
+}
+.lv-line > label {
+  flex: 0 0 73px;
+  margin-left: 4px;
+  text-align: left;
+  color: #e8d8bb;
+  font-size: var(--lv-type);
+}
+#content .lv-line > small {
+  font-size: 13px;
+  color: #cab993;
+  letter-spacing: 0.01em;
+}
+#content .lv-line > button {
+  flex: 1;
+  padding: 3px 2px;
+}
+.lv-polish i {
+  display: inline-block;
+  width: 19px;
+  height: 12px;
+  margin-right: 5px;
+  border: 1px solid #050a0f;
+  vertical-align: middle;
+  background: linear-gradient(119deg, #565c64, #bbbcb3 44%, #4f5b69);
+}
+.lv-polish button:nth-of-type(2) i {
+  background: linear-gradient(110deg, #3e5469 12%, #b4d5e0 29%, #fff3cf 48%, #50697c 57%, #9aacb4);
+}
+.lv-polish button:nth-of-type(3) i {
+  background:
+    radial-gradient(circle at 40% 45%, #433128, transparent 60%) 0 0/4px 4px,
+    #c4a17f;
+}
+.lv-polish button:nth-of-type(4) i {
+  background: linear-gradient(118deg, #141621 30%, #46597a, #1a1d2c 78%);
+}
+.lv-polish button:nth-of-type(5) i {
+  background: repeating-linear-gradient(128deg, #d0c5af 0 2px, #635650 2px 4px);
+}
+.lv-polish.lv-weave i {
+  filter: sepia(0.6) hue-rotate(306deg) saturate(2.4);
+}
+#content .lv-swatches {
+  gap: clamp(3px, 0.31vw, 6px);
+}
+#content .lv-swatches label small {
+  display: inline-block;
+  margin-left: 6px;
+  color: #a2b1b3;
+  font-size: 12px;
+}
+#content .lv-swatches button {
+  padding: 3px;
+  background: #10171c;
+  border: 1px solid #76644491;
+  height: clamp(24px, 4.05vh, 37px);
+}
+#content .lv-swatches button.active i {
+  box-shadow:
+    0 0 0 1px white,
+    inset 0 0 5px #080e144d;
+}
+.lv-swatches i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  background:
+    linear-gradient(120deg, #28202266, #f0f4fa69 28%, #eeeeec12 47%, #121b2977 74%, #ffdaa55e), var(--paint);
+  box-shadow:
+    inset 0 0 0 1px #deeff621,
+    inset 0 1px 4px #0006;
+  font-size: 12px;
+  font-style: normal;
+}
+#content .lv-swatches button:first-of-type i {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(130deg, #141d2b, #3c5256);
+  color: #d8e1d8;
+}
+#content .lv-dye button:first-of-type i {
+  background: linear-gradient(118deg, #516571 0 34%, #c4934f 34% 49%, #862626 49% 71%, #48637b 71%);
+}
+.lv-edge i {
+  background:
+    linear-gradient(5deg, #190c16a8, transparent 44%, #ffffffaa 52%, transparent 67%, #22151e6b), var(--paint);
+}
+.lv-cloth i {
+  background: repeating-linear-gradient(113deg, #18192247 0 1px, #fff3 2px 3px), var(--paint);
+}
+.lv-gem i {
+  background:
+    conic-gradient(from 20deg, #fff9, #fff1, #070d1e66, #1820398a, #fff5, #fff0, #fff9), var(--paint);
+}
+#content .lv-swatches button.lv-shut {
+  opacity: 0.68;
+}
+#content .lv-swatches .lv-shut::before {
+  right: calc(50% - 4px);
+  top: calc(50% - 1px);
+  background: #ded6c0;
+}
+#content .lv-swatches .lv-shut::after {
+  right: calc(50% - 3px);
+  top: calc(50% - 5px);
+  border-color: #24130e;
+}
+#content .lv-border button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+#content .lv-border button span {
+  font-size: 12px;
+}
+.lv-border svg {
+  width: 18px;
+  height: 18px;
+  color: var(--lv-ink);
+}
+.lv-border .lv-shut::before,
+.lv-border .lv-shut::after {
+  display: none;
+}
+#content .lv-guide {
+  color: #c6cfcc;
+  margin-top: 2px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lv-save,
+.lv-confirm {
+  border-top: 1px solid var(--lv-line);
+  padding-top: var(--lv-gap);
+}
+#content .lv-save :is(button, input),
+#content .lv-confirm button {
+  height: calc(var(--lv-height) + 4px);
+}
+#content .lv-save button:nth-child(-n + 2) {
+  width: 37px;
+  color: var(--lv-ink);
+  font-size: 20px;
+  padding-block: 0;
+}
+#content #lv-name {
+  flex: 1;
+  border: 1px solid #897149a6;
+  background: #09121adb;
+  color: #fae0ad;
+  padding: 4px 9px;
+}
+#content #lv-name:focus-visible {
+  outline: 1px solid #ffdf8e;
+}
+#content .lv-save .lv-delete:not(:disabled) {
+  color: #ebb69b;
+}
+#content .lv-save button.primary {
+  min-width: 118px;
+}
+.lv-confirm {
+  background: linear-gradient(90deg, transparent, #66341852, transparent);
+}
+.lv-confirm strong {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #ffcf91;
+}
+@media (max-width: 1130px) {
+  #content .lv-studio button {
+    padding-inline: 4px;
+  }
+  #content .lv-shelf button small {
+    font-size: 11px;
+    grid-column: 1/3;
+    text-align: center;
+  }
+  #content .lv-shelf :is(.lv-open, .loom-open) {
+    padding-inline: 4px;
+    grid-template-columns: 37% 1fr;
+  }
+  #content .lv-shelf :is(.lv-open, .loom-open) svg {
+    grid-row: 1;
+    justify-self: end;
+    height: 23px;
+    width: 23px;
+  }
+  .lv-line > label {
+    flex-basis: 68px;
+  }
+  #content .lv-pages .lv-page {
+    gap: 3px;
+  }
+  #content .lv-page b {
+    font-size: 12px;
+    line-height: 1.06;
+  }
+}
+@media (max-height: 704px) {
+  #content .lv-shelf {
+    margin-top: 4px;
+  }
+  #content .lv-shelf :is(.lv-open, .loom-open) {
+    padding-block: 3px;
+  }
+  .livery {
+    --lv-gap: 3px;
+    --lv-height: 26px;
+    --lv-type: 13px;
+  }
+  #content .lv-section {
+    padding-top: 2px;
+    gap: 2px;
+  }
+  #content .lv-swatches button {
+    height: 24px;
+  }
+  #content .lv-samples button {
+    min-height: 43px;
+    gap: 2px;
+  }
+  #content .lv-samples i {
+    height: 20px;
+    width: 28px;
+  }
+  #content .lv-section header button {
+    height: 24px;
+  }
+  #content .lv-guide {
+    font-size: 12px;
+    margin: 0;
+  }
+}
+@media (min-height: 900px) {
+  #content .lv-samples button {
+    min-height: 77px;
+  }
+  .lv-section header {
+    margin-bottom: 4px;
+  }
+}

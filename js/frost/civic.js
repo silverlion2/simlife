@@ -739,7 +739,7 @@ const FrostCivic = (() => {
       saga.crest,
       saga.ending,
     ]);
-    return town + "/" + gate;
+    return town + "/" + gate + (s.canto?.lamp ? "/beacon/" + s.canto.lamp : "");
   }
   return {
     streets,

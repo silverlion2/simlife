@@ -14,7 +14,7 @@ const FrostChronicle = (() => {
     [84.5, 34.7, zones[4].name, "Ⅴ"],
   ];
   const passages = [
-    "第七艘船驶出湾口时，正午忽然变成了黑夜。三十天了，船钟的回声仍在冰下响。港口的铁匠替你留了一把剑。",
+    "第七艘船驶出湾口时，正午忽然变成了黑夜。三十天了，船钟的回声仍在冰下响。港口的铁匠替你修好了旧日的兵器。",
     "鹿角拱门下，独自守夜的领航员留下半页航志。被钟声惊醒的林兽，循着血迹守在那儿。",
     "熔炉里满是生锈的锚链。你听见有人在铁壁上敲击，三短一长。那是霜港船匠的求救声。",
     "王庭埋在蓝冰深处。每一本航海日志都停在同一天，只有一位抄谱师还记得回家的曲子。",
@@ -266,7 +266,7 @@ const FrostChronicle = (() => {
        <div class="signal-copy"><small>${crewText(g, Frost.route(s), level)}</small>
        <small>进场即可按 <span data-keycap="8">X</span> 支援。横版小队每胜 ${level === 3 ? 1 : 2} 场补满一次，换路线可更换支援。</small></div>
        ${cost}${upgrade}${actions}
-       <div class="pair">${btn("atlas", "航海图")}${btn("party", "远征路线")}</div>
+       <div class="pair at-berth">${btn("pilot", "掌舵出海")}${btn("atlas", "航海图")}${btn("party", "远征路线")}</div>
       </div></div>`,
       true,
     );
@@ -388,19 +388,30 @@ const FrostChronicle = (() => {
       true,
     );
   }
+  function cleared(g, next) {
+    const wins = g.clears(g.zone);
+    if (g.zone === 3) {
+      const tide = g.s.tide;
+      return (
+        `已讨伐 ${wins} 次　·　现有龙鳞 ${tide.scales} 枚。` +
+        (tide.crest ? "潮刃铭文 Lv." + tide.crest + "。" : "返回灯塔可铭刻潮刃。")
+      );
+    }
+    const progress = `已通关 ${wins} 次，最高可挑战第 ${wins + 1} 阶。`;
+    if (wins === 1 && g.zone < 2 && g.accessible(g.zone + 1))
+      return `已开启${zones[g.zone + 1].name}和${zones[g.zone].name}第 2 阶。`;
+    if (g.zone === 2 && !g.s.tide.tower) return progress + "点亮潮汐灯塔可前往沉潮海堤。";
+    if (g.zone === 2 && wins === 1 && g.accessible(3)) return progress + "已开启沉潮海堤。";
+    return progress + (next ? `第 ${next} 阶胜利可得 ${next * (g.zone + 1)} 枚魂核。` : "");
+  }
   function results(g, { btn }) {
     const win = g.result === "victory",
       a = g.s.saga,
       trail = g.trail,
       leg = g.leg;
     let name = zones[g.zone].name + " · 第 " + g.rank + " 阶";
-    let desc = win
-      ? g.zone === 3
-        ? "海堤重归平静。返回灯塔可用龙鳞铭刻潮刃。"
-        : g.zone === 2
-          ? "霜港的钟声再次响起。前往灯塔解锁沉潮海堤。"
-          : "新的秘境与挑战阶位已经开启。"
-      : "已拾取的物品都会保留。升级战技、强化装备后再试。";
+    const next = FrostLoot.nextRank(g);
+    let desc = "回城升级战技、强化装备后再试。";
     let primary = btn("home", "返回霜港", "primary"),
       secondary = btn("retry", "再次挑战");
     if (g.wreck) {
@@ -450,6 +461,9 @@ const FrostChronicle = (() => {
       desc = "司辰者的指针坠落，海上的一刻重新开始流动。";
       primary = btn("watchEnd", a.ending ? "回到码头" : "迎接船队", "primary");
       if (a.ending) secondary = btn("home", "返回霜港");
+    } else if (win) {
+      desc = cleared(g, next);
+      if (next) secondary += btn("nextRank", `挑战第 ${next} 阶`, "next-rank");
     }
     if (!win && !leg && !a.aid) desc += " 也可在设置开启战斗援助。";
     const stats = `<small>击破防御 ${g.breaks} 次　完美闪避 ${g.parries} 次${a.ship ? "　船队支援 " + g.salutes + " 次" : ""}${trail ? "　引航灯 " + trail.lamps + " / 2" : ""}</small>`;

@@ -6,11 +6,22 @@ Art.warrior = (() => {
     leather = Art.hide(0x422721),
     link = alloy(0x40404a);
   Art.mantle = mantle;
-  function mantle(cloth, border, ice, royal, cut = 0, soul = 0, harness = false, device = 0, polish = 0) {
+  function mantle(
+    cloth,
+    border,
+    ice,
+    royal,
+    cut = 0,
+    soul = 0,
+    harness = false,
+    device = 0,
+    polish = 0,
+    hem = 0,
+  ) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish);
+    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish, hem);
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
@@ -287,13 +298,12 @@ Art.warrior = (() => {
     }
   }
   function blade(f, p) {
-    const { steel, edge, gem, tier } = p;
-    const len = 1.62,
-      guard = 0.34;
+    const { edge, gem, tier } = p;
+    const len = 1.62;
     Art.armaments.longsword(f, p);
     if (p.crest) tideSword(f, p, len);
     f.turn(
-      leather,
+      p.tailored ? p.panel : leather,
       0,
       0,
       0,
@@ -307,43 +317,14 @@ Art.warrior = (() => {
       8,
     );
     f.rock(edge, 0, -0.31, 0, 0.15, 0.17, 0.15);
-    f.rod(edge, 0, 0.21, 0, 0.125, 0.09, 0.13);
-    for (const s of [-1, 1]) {
-      f.sweep(
-        edge,
-        [
-          [0, 0.23, 0, 0.064],
-          [s * guard * 0.56, 0.235, 0, 0.045],
-          [s * guard, 0.32, 0, 0.031],
-          [s * guard * 1.11, 0.415, 0, 0.002],
-        ],
-        6,
-      );
-      if (tier > 1)
-        f.sweep(
-          edge,
-          [
-            [s * 0.025, 0.28, 0.024],
-            [s * 0.18, 0.44, 0.01],
-            [s * 0.094, 0.65, 0.01],
-          ].map(([x, y, r], i) => [x, y, 0.01, i === 2 ? 0.001 : r]),
-          5,
-        );
-    }
-    f.rock(lit(gem), 0, 0.25, 0.073, 0.13, 0.19, 0.081);
-    for (const d of [-1, 1]) {
-      f.face(edge, [
-        [d * 0.081, 0.288, 0.078],
-        [d * 0.136, 0.367, 0.036],
-        [d * 0.039, 0.497, 0.035],
-        [0, 0.393, 0.059],
-      ]);
-      f.face(steel, [
-        [d * 0.075, 0.322, 0.079],
-        [d * 0.094, 0.378, 0.064],
-        [d * 0.033, 0.447, 0.053],
-      ]);
-    }
+    f.rod(p.tailored ? p.panel : edge, 0, 0.21, 0, 0.125, 0.09, 0.13);
+    if (tier > 1)
+      for (const s of [-1, 1])
+        f.sweep(edge, [
+          [s * 0.025, 0.28, 0.01, 0.024],
+          [s * 0.18, 0.44, 0.01, 0.01],
+          [s * 0.094, 0.65, 0.01, 0.001],
+        ], 5);
     if (tier > 0) {
       for (const s of [-1, 1]) {
         f.beam(edge, [s * 0.029, 0.383, 0.041], [s * 0.063, 0.654, 0.02], 0.018);
@@ -370,7 +351,7 @@ Art.warrior = (() => {
         }
       }
     }
-    f.glow(0, len - 0.11, 0.04, gem, 0.58 + p.temper * 0.048, 0.51);
+    if (!p.field) f.glow(0, len - 0.11, 0.04, gem, 0.58 + p.temper * 0.048, 0.51);
     for (let k = 0; k < Math.min(6, p.temper); k++)
       f.rock(lit(gem), 0, 0.563 + k * 0.161, 0.033, 0.057, 0.096, 0.013);
   }
@@ -759,7 +740,8 @@ Art.warrior = (() => {
     for (let i = 0; i < 8; i++) {
       const a = outline[i],
         b = outline[(i + 1) % 8];
-      f.face(steel, [[a[0], a[1], -0.026], [b[0], b[1], -0.026], vert(b, 1), vert(a, 1)]);
+      if (hero) Art.attire.board(f, p, a, b);
+      else f.face(steel, [[a[0], a[1], -0.026], [b[0], b[1], -0.026], vert(b, 1), vert(a, 1)]);
       for (const [r, s, c] of [
         [1, 0.89, edge],
         [0.89, 0.8, steel],
@@ -768,7 +750,8 @@ Art.warrior = (() => {
       ]) {
         f.face(c, [vert(a, r), vert(b, r), vert(b, s), vert(a, s)]);
       }
-      if (hero || boss) f.rock(edge, ...vert(a, 0.943), 0.045, 0.045, 0.045);
+      if (hero || boss)
+        f.rock(p.tailored && !(i % 2) ? lit(gem) : edge, ...vert(a, 0.943), 0.045, 0.045, 0.045);
     }
 
     if (p.crest) tideBuckler(f, p);
@@ -787,10 +770,10 @@ Art.warrior = (() => {
         const a = ((i + 0.5) * pi) / 4;
         f.rock(edge, 0.125 * Math.sin(a), 0.125 * Math.cos(a), 0.22, 0.023, 0.022, 0.019);
       }
+      return Art.attire.compass(f, p, outline);
     }
     f.hoop(edge, 0, 0, 0.222, 0.108, 0.016, 0, 0, 0, 18);
     f.rock(lit(p.sigil), 0, 0, 0.244, 0.123, 0.166, 0.066);
-    if (hero) f.glow(0, 0, 0.279, p.sigil, 0.272, 0.47);
     for (const d of [-1, 1]) {
       f.face(edge, [
         [-0.04, d * 0.058, 0.26],
@@ -802,22 +785,16 @@ Art.warrior = (() => {
         [d * 0.06, 0.04, 0.26],
         [d * 0.263, 0.03, 0.134],
       ]);
-      if (hero)
-        for (let i = 0; i < 4; i++) {
-          const x = 0.22 - i * 0.018,
-            y = 0.232 - 0.054 * i;
-          f.face(edge, [
-            [d * 0.07, y - 0.096, 0.206],
-            [d * x, y, 0.153],
-            [d * (x - 0.037), y - 0.067, 0.177],
-          ]);
-          f.rock(alloy(0xd6b379), d * (0.289 - i * 0.021), -0.054 * i, 0.122, 0.022, 0.022, 0.024);
-        }
     }
   }
-  function helm(f, p) {
+  function helm(f, p, likeness = null, studio = false, expression = null) {
     const { steel, edge, gem, hero, boss, mage, zone } = p;
-    if (mage) {
+    const open = hero && !!likeness?.helm;
+    if (open) {
+      Art.likeness.sculpt(f, likeness, studio, expression);
+      if (likeness.helm === 2) return;
+      Art.likeness.openFrame(f, p);
+    } else if (mage) {
       f.turn(
         p.cloth,
         0,
@@ -847,8 +824,10 @@ Art.warrior = (() => {
           5,
         );
     } else {
-      // Visor gap between a ridged sallet and a pointed bevor.
-      f.turn(
+      // The knight has a continuous shell. Low-detail enemy sallets
+      // use three simple sections for the visor, gap and pointed bevor.
+      if (hero) Art.attire.sallet(f, p);
+      else f.turn(
         steel,
         0,
         0,
@@ -863,9 +842,9 @@ Art.warrior = (() => {
           [0.22, 0],
         ],
         1.18,
-        hero ? 26 : boss ? 18 : 9,
+        boss ? 18 : 9,
       );
-      f.turn(
+      if (!hero) f.turn(
         black,
         0,
         0,
@@ -878,7 +857,7 @@ Art.warrior = (() => {
         1.28,
         10,
       );
-      f.turn(
+      if (!hero) f.turn(
         steel,
         0,
         0,
@@ -890,7 +869,7 @@ Art.warrior = (() => {
           [-0.043, 0.184],
         ],
         1.37,
-        hero ? 20 : 12,
+        12,
       );
       f.turn(
         edge,
@@ -903,7 +882,7 @@ Art.warrior = (() => {
           [0.044, 0.199],
         ],
         1.23,
-        13,
+        hero ? 32 : 13,
       );
       f.sweep(
         edge,
@@ -928,7 +907,7 @@ Art.warrior = (() => {
             ],
             6,
           );
-          for (let k = 0; k < 3; k++)
+          if (!hero) for (let k = 0; k < 3; k++)
             f.box(
               black,
               s * (0.038 + k * 0.031),
@@ -946,7 +925,8 @@ Art.warrior = (() => {
       }
     }
     for (const s of [-1, 1]) {
-      f.face(lit(gem), [
+      if (hero && !open) Art.attire.visor(f, p, s);
+      else if (!open) f.face(lit(gem), [
         [s * 0.018, -0.03, 0.266],
         [s * 0.124, -0.004, 0.215],
         [s * 0.105, -0.04, 0.223],
@@ -979,7 +959,7 @@ Art.warrior = (() => {
         ]);
       }
     }
-    if (hero) {
+    if (hero && !open) {
       for (const s of [-1, 1]) {
         f.sweep(
           edge,
@@ -994,9 +974,12 @@ Art.warrior = (() => {
         f.sweep(
           edge,
           [
-            [s * 0.044, 0.093, 0.214, 0.009],
-            [s * 0.156, 0.109, 0.136, 0.009],
-            [s * 0.171, 0.096, -0.079, 0.008],
+            [s * 0.021, 0.077, 0.227, 0.007],
+            [s * 0.081, 0.089, 0.205, 0.006],
+            [s * 0.142, 0.101, 0.134, 0.006],
+            [s * 0.173, 0.105, 0.049, 0.005],
+            [s * 0.179, 0.101, -0.035, 0.004],
+            [s * 0.169, 0.096, -0.079, 0.003],
           ],
           5,
         );
@@ -1007,42 +990,21 @@ Art.warrior = (() => {
         for (const a of [0.23, 0.49, 0.77, 1.08]) {
           f.rock(link, side * Math.sin(a) * 0.204, 0.028, Math.cos(a) * 0.249 + 0.011, 0.013, 0.013, 0.014);
         }
-        f.beam(edge, [side * 0.016, 0.063, 0.237], [side * 0.095, 0.079, 0.206], 0.006);
-        f.beam(edge, [side * 0.095, 0.079, 0.206], [side * 0.169, 0.09, 0.123], 0.006);
         f.beam(edge, [side * 0.114, -0.111, 0.199], [side * 0.146, -0.041, 0.188], 0.016);
-        f.beam(edge, [side * 0.113, -0.122, 0.197], [side * 0.035, -0.166, 0.224], 0.009);
+        f.sweep(edge, [
+          [side * 0.113, -0.122, 0.197, 0.007],
+          [side * 0.089, -0.144, 0.199, 0.005],
+          [side * 0.046, -0.158, 0.211, 0.005],
+          [side * 0.029, -0.168, 0.202, 0.003],
+        ], 5);
         f.rod(link, side * 0.217, -0.014, 0.008, 0.063, 0.022, 0.064, 0, 0, pi / 2);
         f.rock(edge, side * 0.235, -0.015, 0.007, 0.021, 0.036, 0.036);
         f.rock(edge, side * 0.138, -0.069, 0.197, 0.026, 0.027, 0.025);
       }
-      f.rock(edge, 0, 0.068, 0.246, 0.074, 0.098, 0.024);
-      f.rock(lit(p.sigil), 0, 0.068, 0.258, 0.038, 0.062, 0.022);
-      if (!p.skin) {
-        f.rod(edge, 0, 0.231, -0.024, 0.087, 0.079, 0.084);
-        for (let i = -2; i <= 2; i++) {
-          const d = i * 0.031;
-          f.sweep(
-            p.crest || p.dye
-              ? i % 2
-                ? p.cloth
-                : { tint: p.cloth, scale: 1.52 }
-              : i % 2
-                ? 0xce3825
-                : 0x8a1423,
-            [
-              [0, 0.25, -0.036, 0.041],
-              [d * 0.55, 0.34, -0.084, 0.046],
-              [d, 0.356, -0.18, 0.052],
-              [d, 0.288 + d, -0.338, 0.032],
-              [d * 0.81, 0.135 + d, -0.435, 0.019],
-              [d * 0.25, -0.028, -0.48, 0.001],
-            ],
-            6,
-          );
-        }
-      }
+      Art.attire.collet(f, p, 0, 0.068, 0.267, 0.033, 0.043, 0.092, true);
     }
-    if (hero) Art.attire.helmet(f, p);
+    if (hero && !p.skin) Art.attire.plume(f, p);
+    if (hero) Art.attire.helmet(f, p, open);
     if (p.crest && !p.skin) gorget(f, p);
     else if (hero && !p.skin && p.grade > 1) {
       // Tiered wing plates follow the sallet on turns.
@@ -1093,7 +1055,7 @@ Art.warrior = (() => {
       );
     }
     if (!hero) crest(f, p);
-    f.glow(0, -0.016, 0.27, gem, 0.38, hero ? 0.34 : 0.84);
+    if (!open && !p.field) f.glow(0, -0.016, 0.27, gem, 0.38, hero ? 0.285 : 0.84);
   }
   // Rigid tassets use the belt as their pivot. The mage's long skirt
   // hangs from the same belt but can gather when its owner crouches.
@@ -1137,7 +1099,7 @@ Art.warrior = (() => {
         Art.motion.stopAtGround(actor, plate, 0.071);
     }
   }
-  function breastplate(p, display = false) {
+  function breastplate(p, display = false, bare = false) {
     const f = new Form(),
       { hero, boss, steel, edge, cloth, gem, mage } = p;
     const n = hero ? 24 : boss ? 17 : 8;
@@ -1229,12 +1191,7 @@ Art.warrior = (() => {
       }
       if (hero)
         for (const s of [-1, 1]) {
-          for (let k = 0; k < 3; k++)
-            f.face(edge, [
-              [s * 0.046, 1.591 - 0.044 * k, 0.284],
-              [s * (0.28 - 0.036 * k), 1.667 - 0.053 * k, 0.177],
-              [s * 0.115, 1.551 - 0.044 * k, 0.268],
-            ]);
+          Art.attire.wings(f, p, s);
           for (let i = 0; i < 3; i++)
             f.sweep(
               edge,
@@ -1248,9 +1205,13 @@ Art.warrior = (() => {
               5,
             );
         }
-      f.rock(edge, 0, 1.572, 0.267, 0.182, 0.292, 0.066);
-      f.rock(lit(gem), 0, 1.578, 0.299, 0.084, 0.151, 0.026);
-      if (hero) f.glow(0, 1.58, 0.332, gem, 0.214, 0.39);
+      if (hero) {
+        Art.attire.collet(f, p, 0, 1.572, 0.313, 0.083, 0.129, 0.137);
+        if (!p.field) f.glow(0, 1.58, 0.332, gem, 0.214, 0.39);
+      } else {
+        f.rock(edge, 0, 1.572, 0.267, 0.182, 0.292, 0.066);
+        f.rock(lit(gem), 0, 1.578, 0.299, 0.084, 0.151, 0.026);
+      }
     }
     f.turn(
       leather,
@@ -1291,53 +1252,20 @@ Art.warrior = (() => {
       }
       flaps.push(suspended(f.group, flap, d * 0.083, 1.04, 0.246));
     }
-    f.turn(
-      cloth,
-      0,
-      0,
-      0,
-      [
-        [1.69, 0.29],
-        [1.752, 0.365],
-        [1.785, 0.296],
-        [1.848, 0.239],
-        [1.86, 0.132],
-      ],
-      0.82,
-      n,
-    );
-    if (hero)
-      for (let j = 0; j < 4; j++) {
-        const x = j * 0.031;
-        f.sweep(
-          j % 2 ? (p.crest ? { tint: cloth, scale: 0.634 } : 0x8e1423) : cloth,
-          [
-            [-0.291, 1.739 + x * 0.42, 0.118, 0.028],
-            [0, 1.696 + x * 0.88, 0.245 - x * 0.19, 0.033],
-            [0.27, 1.774 + x * 0.44, 0.129, 0.022],
-          ],
-          6,
-        );
-      }
-
+    if (hero) Art.attire.scarf(f, p, bare);
+    else f.turn(cloth, 0, 0, 0, [
+      [1.69, 0.29],
+      [1.752, 0.365],
+      [1.785, 0.296],
+      [bare ? 1.801 : 1.848, 0.239],
+      [bare ? 1.808 : 1.86, 0.132],
+    ], 0.82, n);
     if (hero) {
-      // Fine braid follows the collar. Belt fittings and the paired panels
-      // of the surcoat stay attached to the moving upper body.
+      // The clasps, belt fittings and paired panels of the surcoat
+      // stay attached to the moving upper body.
       for (const side of [-1, 1]) {
         const a = side;
-        f.sweep(
-          edge,
-          [
-            [0, 1.725, 0.311, 0.005],
-            [a * 0.086, 1.74, 0.305, 0.005],
-            [a * 0.165, 1.764, 0.284, 0.005],
-            [a * 0.212, 1.781, 0.246, 0.005],
-            [a * 0.275, 1.802, 0.174, 0.004],
-          ],
-          5,
-        );
-        f.rock(link, a * 0.299, 1.753, 0.185, 0.083, 0.083, 0.036);
-        f.rock(lit(p.sigil), a * 0.3, 1.753, 0.201, 0.049, 0.051, 0.019);
+        Art.attire.collet(f, p, a * 0.292, 1.753, 0.227, 0.044, 0.042, 0.117, true, a * 0.54);
         for (let i = 0; i < 3; i++) {
           f.rock(edge, a * 0.21, 1.226 + i * 0.093, 0.145 + i * 0.02, 0.022, 0.022, 0.019);
           f.rock(edge, a * 0.086, 1.235 + i * 0.093, 0.22 + i * 0.016, 0.017, 0.017, 0.017);
@@ -1377,6 +1305,9 @@ Art.warrior = (() => {
         24,
       );
       f.rod(black, 0, 1.805, 0, 0.247, 0.023, 0.237);
+    } else if (bare) {
+      Art.likeness.collar(f, p);
+      f.rod(black, 0, 1.793, 0, 0.316, 0.026, 0.329);
     } else f.rod(black, 0, 1.865, 0, 0.284, 0.22, 0.294);
     if (hero || boss) {
       f.sweep(
@@ -1735,8 +1666,17 @@ Art.warrior = (() => {
     );
     if (hero || boss) {
       for (let i = -1; i <= 1; i++)
-        f.rock(edge, 0.158 * i, -0.051, 0.259 - 0.085 * Math.abs(i), 0.039, 0.044, 0.044);
-      f.sweep(
+        f.rock(
+          p.tailored && !p.skin ? lit(gem) : edge,
+          0.158 * i + (hero ? 0.023 * d : 0),
+          -0.051,
+          (hero ? 0.265 : 0.259) - 0.085 * Math.abs(i),
+          0.039,
+          0.044,
+          0.044,
+        );
+      if (hero) Art.attire.pauldron(f, p, d);
+      else f.sweep(
         edge,
         [
           [0, -0.041, 0.256, 0.018],
@@ -1747,18 +1687,6 @@ Art.warrior = (() => {
         6,
       );
       if (hero) {
-        for (const s of [-1, 1]) {
-          f.sweep(
-            edge,
-            [
-              [s * 0.134, -0.052, 0.212, 0.011],
-              [s * 0.132, 0.038, 0.167, 0.011],
-              [s * 0.079, 0.123, 0.106, 0.012],
-              [0, 0.163, -0.02, 0.009],
-            ],
-            6,
-          );
-        }
         // Roll the edge of the two exposed lames using the same
         // elliptical profile and segment angles as the steel beneath.
         for (let i = 0; i < 2; i++) {
@@ -1795,28 +1723,14 @@ Art.warrior = (() => {
           }
         }
 
-        // Rolled ribs on each shoulder and an inset enamel boss.
+        // Flush studs on the rolled edge.
         for (const flank of [-1, 1]) {
           const a = d * 0.023;
-          f.sweep(
-            edge,
-            [
-              [a + flank * 0.115, -0.035, 0.216, 0.007],
-              [a + flank * 0.101, 0.022, 0.228, 0.008],
-              [a + flank * 0.074, 0.079, 0.204, 0.008],
-              [a + flank * 0.043, 0.135, 0.132, 0.007],
-              [a, 0.161, 0.02, 0.003],
-            ],
-            5,
-          );
           for (let i = 0; i < 3; i++) {
             const u = 0.21 + i * 0.276;
             f.rock(link, a + flank * 0.218 * Math.sin(u), -0.051, 0.267 * Math.cos(u), 0.018, 0.018, 0.018);
           }
         }
-        f.rock(link, 0.014, 0.011, 0.268, 0.056, 0.071, 0.029);
-        f.rock(lit(p.sigil), 0.014, 0.011, 0.284, 0.032, 0.049, 0.022);
-        f.rock(edge, 0.014, 0.018, 0.237, 0.078, 0.093, 0.06);
         if (p.grade > 0 && !p.skin) {
           for (let j = 0; j < p.grade; j++) {
             const z = 0.199 - 0.121 * j;
@@ -1848,6 +1762,12 @@ Art.warrior = (() => {
         }
     }
     f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
+    if (stand === 5) {
+      // The medallion and portrait stop at the pauldron. No need
+      // to forge two discarded grips and a full shield beneath it.
+      Art.attire.shoulders(f, p, d);
+      return f.bake();
+    }
     fore.turn(
       palm.steel,
       0,
@@ -1864,7 +1784,7 @@ Art.warrior = (() => {
       n,
     );
     fore.rod(palm.edge, 0, -0.303, 0, 0.215, 0.049, 0.213);
-    fore.rod(palm.edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
+    fore.rod(palm.tailored ? palm.panel : palm.edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
     fore.rod(leather, 0, -0.36, 0, 0.157, 0.134, 0.16);
     fore.rod(palm.edge, 0, -0.348, 0, 0.189, 0.019, 0.188);
     if (stand !== 6) fore.rock(leather, 0, -0.379, 0, 0.175, 0.154, 0.168);
@@ -1880,7 +1800,15 @@ Art.warrior = (() => {
           5,
         );
         for (let i = 0; i < 3; i++)
-          fore.rock(palm.edge, k * (0.086 + 0.011 * i), -0.267 + i * 0.069, -0.063, 0.022, 0.02, 0.025);
+          fore.rock(
+            palm.tailored ? lit(palm.gem) : palm.edge,
+            k * (0.086 + 0.011 * i),
+            -0.267 + i * 0.069,
+            -0.063,
+            0.022,
+            0.02,
+            0.025,
+          );
       }
       fore.turn(
         leather,
@@ -1935,12 +1863,8 @@ Art.warrior = (() => {
     if (hasShield && held.honor) Art.insignia.shield(item, held);
     if (hasShield && held.device) Art.emblems.relief(item, held);
     if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
-    if (hero && held.soul) Art.attire.bindSeal(item, held, hasShield);
+    if (hero && (hasShield || held.skin !== 6 || stand !== 0)) Art.attire.bindSeal(item, held, hasShield);
     if (stand === 0 || stand === 9) return item.bake();
-    if (stand === 5) {
-      Art.attire.shoulders(f, p, d);
-      return f.bake();
-    }
     const hand = glove(palm, d, mage && d > 0, hero && held.skin === 3 && d < 0);
     if (stand === 6) {
       Art.attire.hands(fore, palm);
@@ -2041,15 +1965,18 @@ Art.warrior = (() => {
       case 7:
         A.belt(model, p);
         break;
-      case 8:
+      case 8: {
         if (flag) {
           model.add(Art.emblems.banner(flag, false));
           break;
         }
         if (p.honor) Art.insignia.sails(model, p)(0.62, 0);
-        model.add(mantle(p.cloth, p.border, false, true, p.skin, p.soul, false, p.device, p.polish));
+        const cape = mantle(p.cloth, p.border, false, true, p.skin, p.soul, false, p.device, p.polish, p.hem);
+        A.pinMark(cape, p);
+        model.add(cape);
         model.rotation.y = pi;
         break;
+      }
       case 10:
         A.pendant(model, p, true);
         break;
@@ -2092,12 +2019,12 @@ Art.warrior = (() => {
     const crestLevel = hero ? tide?.crest || 0 : 0;
     const sea = crestLevel ? Art.beaconFinishes[tide.style] : null;
     const plate = grade === 0 ? 0x677d91 : [0, 0x365575, 0x343657, 0x282d48][grade];
-    const gem =
+    let gem =
       sea?.light ??
       (hero
         ? [0x9eecff, 0x45beff, 0xd698ff, 0xffb74e][tier]
         : (boss && variant.vault ? [0xffc166, 0xff4643, 0xd295ff] : [0xa5ff86, 0xff711f, 0x75faff])[zone]);
-    const cloth =
+    let cloth =
       sea?.cloth ??
       (hero
         ? 0xb41628
@@ -2126,6 +2053,11 @@ Art.warrior = (() => {
           ? Art.chased([0x324841, 0x44313b, 0x314d64][zone])
           : alloy([0x4a5148, 0x44373b, 0x4d657a][zone]),
     };
+    if(!hero&&variant.night){
+      Art.nightmask.palette(p,variant);
+      gem=p.gem;
+      cloth=p.cloth;
+    }
     const kit = hero ? Art.attire.parts(p, equip) : null;
     if (kit && variant.regalia?.badges) Art.insignia.bind(kit, variant.regalia);
     if (kit && variant.regalia?.device) {
@@ -2133,20 +2065,30 @@ Art.warrior = (() => {
       kit[8].device = H.worn(variant.regalia.device, H.cloth);
       kit[9].device = H.worn(variant.regalia.device, H.shield);
     }
+    if (kit && studio && variant.portrait)
+      return Art.likeness.bust(kit, variant.likeness, helm, breastplate, arm, variant.audition, variant.badgeFast);
     if (kit && studio && Number.isInteger(variant.part))
       return fitting(kit, variant.part, variant.deviceFlag, variant.underside);
     const actor = new T.Group(),
       body = new T.Group(),
-      upper = breastplate(kit?.[1] || p),
+      upper = breastplate(kit?.[1] || p, false, hero && !!variant.likeness?.helm),
       hat = new Form();
     const legs = [-1, 1].map((d) => leg(kit?.[11] || p, d, kit?.[3] || p)),
       arms = [-1, 1].map((d) => arm(kit?.[5] || p, d, kit?.[6] || p, kit?.[d < 0 ? 0 : 9] || p));
-    helm(hat, kit?.[4] || p);
+    if (hero && variant.likeness) actor.userData.appearance = variant.likeness;
+    // The live pier uses the studio's detail with the field rig's
+    // expressions, cloth contacts and two planted feet.
+    const fieldMotion = !studio || !!variant.pier;
+    const channels = hero && fieldMotion && variant.likeness?.helm ? [] : null;
+    if(variant.night&&!hero)Art.nightmask.helm(hat,p);
+    else helm(hat, kit?.[4] || p, actor.userData.appearance, studio, channels);
     const head = hat.bake();
+    const expression = channels ? Art.likeness.animate(head, channels) : null;
+    if (expression) actor.userData.expression = expression;
     head.position.set(0, 2.021, 0);
     const armorMotion = hero
-      ? Art.attire.dress(kit, upper, arms, legs)
-      : Art.bestiary.dress(p, head, upper, arms, legs);
+      ? Art.attire.dress(kit, upper, arms, legs, studio)
+      : variant.night ? Art.nightmask.dress(p,head,upper,arms) : Art.bestiary.dress(p, head, upper, arms, legs);
     const cape = mantle(
       kit?.[8].cloth ?? cloth,
       kit?.[8].border ?? border,
@@ -2157,14 +2099,18 @@ Art.warrior = (() => {
       kit?.[0].skin === 3,
       kit?.[8].device,
       kit?.[8].polish,
+      kit?.[8].hem,
     );
+    if (kit) Art.attire.pinMark(cape, kit[8]);
+    const gadget = hero && variant.gadget ? FrostFX.gadgets.bind(cape, variant.gadget, studio) : null;
+    if (gadget) actor.userData.gadget = gadget;
     const sails = kit?.[8].honor ? Art.insignia.sails(upper, kit[8]) : null;
     const talisman =
       hero && variant.talisman ? Art.trinket.bind(upper, variant.talisman, studio, kit[7].skin) : null;
     if (talisman) actor.userData.talisman = talisman;
-    const settleCloth = studio
+    const settleCloth = !fieldMotion
       ? null
-      : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0]);
+      : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0], hero);
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     const shade = Art.shadow(1.98, 1.41, 0.86);
@@ -2175,6 +2121,7 @@ Art.warrior = (() => {
     // Capture the physical shield before fitting a two-hand grip or bow.
     if (hero) {
       actor.userData.buckler = arms[1].weapon;
+      actor.userData.mantle = upper;
       if (FrostShieldRush.freeHand(kit[0].skin)) actor.userData.boardSkin = kit[9].skin;
     }
     const longarms =
@@ -2191,12 +2138,16 @@ Art.warrior = (() => {
     p.pole = hero && kit[0].skin === 5;
     p.bow = hero && kit[0].skin === 3;
     const shadowAnchors = FrostDaylight.harness(upper, head, arms, legs);
-    const updateMesh = Art.articulate(
+    let updateMesh = Art.articulate(
       actor,
       studio,
       p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
       shadowAnchors,
     );
+    if (head.userData.throat) updateMesh = Art.likeness.support(actor, head, updateMesh);
+    // Keep the soft-tissue channels bound even when the surrounding
+    // helmet takes a permanent dent for the rest of the encounter.
+    expression?.bind(actor.userData.hitSurface);
     if (p.bow) {
       const surface = actor.userData.hitSurface;
       surface.flexBow = FrostTiller.bind(actor.userData.hilt, surface.parts);
@@ -2289,7 +2240,8 @@ Art.warrior = (() => {
           ),
         )
       : null;
-    const soles = studio ? null : Art.footing.bind(actor, body, legs);
+    const soles = fieldMotion ? Art.footing.bind(actor, body, legs) : null;
+    const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
     let lastStep = 0,
       run = 0,
       clock = 0;
@@ -2505,11 +2457,28 @@ Art.warrior = (() => {
         arms[0].weapon.rotation.z += q * (0.264 + 0.136 * Math.sin(t * 8.76));
         body.position.y += 0.036 * Math.sin(pi * u * 3) * q;
       }
+      // Fit the necklace before the clearance probes. Their triangle
+      // tests must see the links worn on this frame, even during a stop.
+      if (hero && !studio) armorMotion?.(unit, t);
       if (hero && unit.cut?.id === 0 && !unit.cut.crossing && !unit.cut.wide && !unit.fall)
         Art.glance.bound(unit.cut, actor, upper, arms[0]);
+      if (!hero && !studio && !unit.fall && typeof FrostFX !== "undefined")
+        FrostFX.warband?.pose(actor, unit, body, upper, head, arms, t);
+      if (boss && !studio && typeof FrostFX !== "undefined")
+        FrostFX.regalia?.pose(actor, unit, body, upper, head, arms, t, p);
       if (spellGrip) Art.bindSteel.project(unit, body, upper, head, arms);
       if (actor.userData.guardPlate && unit.buckler)
         Art.bindSteel.brace(unit, body, upper, head, arms, crowded);
+      if (gait && !unit.cut && !unit.action && !fixedGrip) {
+        // Let a hard stop catch the chest a moment after the heel.
+        upper.rotation.x += gait.lean + 0.386 * gait.compression;
+        upper.rotation.z += gait.bank;
+        head.rotation.x -= 0.31 * gait.lean;
+        head.rotation.z -= 0.453 * gait.bank;
+      }
+      load?.take(unit, fixedGrip);
+      if (studio && hero && unit.atEase && variant.rest)
+        variant.rest(arms, upper, kit[0].skin, unit.atEase, t);
       // The archer holds the bow in the left hand and hooks the string
       // with the right. The small shield remains strapped to the forearm.
       if (hero && kit[0].skin === 3) {
@@ -2527,13 +2496,6 @@ Art.warrior = (() => {
           }
         }
       }
-      if (gait && !unit.cut && !unit.action && !fixedGrip) {
-        // Let a hard stop catch the chest a moment after the heel.
-        upper.rotation.x += gait.lean + 0.386 * gait.compression;
-        upper.rotation.z += gait.bank;
-        head.rotation.x -= 0.31 * gait.lean;
-        head.rotation.z -= 0.453 * gait.bank;
-      }
       if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
       if (!fixedGrip) soles?.place(unit);
       if (
@@ -2549,18 +2511,31 @@ Art.warrior = (() => {
       if (!studio) skirt(actor, upper, legs, unit, t, run);
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.
-      if (!unit.fall && !studio && !p.pole) {
+      if (!unit.fall && fieldMotion && !p.pole) {
         Art.motion.stopAtGround(actor, arms[0].lower, 0.023);
         Art.motion.stopAtGround(actor, arms[1].lower, 0.023);
       }
-      armorMotion?.(unit, t);
+      load?.keep(unit);
+      if (!hero || studio) armorMotion?.(unit, t);
+      expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
       sails?.(t, run);
       talisman?.animate(unit, t, step);
+      gadget?.animate(unit, t, step, world);
       if (!hero) Art.plates.pose(actor, unit);
       if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
+      if (boss && unit.fall && typeof FrostFX !== "undefined") FrostFX.regalia?.settle(actor, unit, arms);
       if (p.bow && unit.bowSnap) Art.longarms.carryString(actor, arms[0].weapon, unit.bowSnap);
-      updateMesh();
-      settleCloth?.(unit, t);
+      if (cape.userData.pinMark) {
+        // The articulated pin must be baked after cloth contacts, on this
+        // very frame. Unmarked actors retain the cheaper original order.
+        if (settleCloth) actor.updateMatrixWorld(true);
+        settleCloth?.(unit, t);
+        cape.userData.pinMark();
+        updateMesh();
+      } else {
+        updateMesh();
+        settleCloth?.(unit, t);
+      }
     };
     return actor;
   };

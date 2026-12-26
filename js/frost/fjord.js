@@ -32,6 +32,49 @@ Art.fjord = (() => {
        float r=length(fract(q)-(.17+.66*dice));
        return smoothstep(.978,1.,dice.y)*exp(-2.*r*r/(size*size))*min(.97,.078/size)*(.7+.3*sin(9.*dice.x+clock*1.1));
     }
+    #ifdef CLOCK_COURT
+    uniform float coverage;
+    // Solar and lunar discs share the sky ray. The sun must not move
+    // when the knight takes a step across the orrery. No billboards.
+    vec3 corona(vec3 sky,vec3 v,float a) {
+      const float radius=.053;
+      vec3 right=normalize(cross(sun,vec3(0.,1.,0.)));
+      vec3 above=cross(right,sun);
+      vec2 p=vec2(dot(v,right),dot(v,above))/radius;
+      float px=clamp(fwidth(a)/radius,.004,.148);
+      if(a>.265)return sky;
+      float r=length(p);
+      vec2 radial=p/max(.0001,r);
+      float time=clock*.012;
+      vec2 shear=vec2(-radial.y,radial.x);
+      vec2 spot=texture2D(grain,.053*radial+vec2(.282,-.101+time*.05)).rg;
+      vec2 faint=texture2D(grain,.124*radial+.025*shear*spot.x+time*.076).rg;
+      vec2 fine=texture2D(grain,.48*radial+.016*shear*faint.y+.082*radial*r-vec2(time*.13)).rg;
+      float bead=spot.x*.52+faint.r*.307+fine.g*.173;
+      float d=abs(r-1.);
+      float ray=exp(-d*(3.86-3.3*bead));
+      float veil=1.-smoothstep(2.7,4.93,r);
+      float plasma=(.18+.38*coverage)*ray*(.082+.33*bead+.91*fine.r*faint.r);
+      float fire=cos(3.16*radial.y+2.34*radial.x+clock*.071);
+      float edge=abs(r-.989-spot.x*.044-fine.g*.02);
+      float filament=exp(-edge*6.3)*pow(bead,.7)*(.63+.72*fine.g+.19*fire);
+      float rim=1.-smoothstep(.008,.041+px,d);
+      float disc=1.-smoothstep(1.-px,1.+px,r);
+      // The delayed central shock runs the umbra back off the disk.
+      // The diamond and the last visible crescent meet along its edge.
+      vec2 center=vec2(-.314,.136)*(1.-coverage);
+      float moon=length(p-center);
+      float umbra=1.-smoothstep(.941-px,.941+px,moon);
+      float cusp=length(p-vec2(.936,-.353));
+      float sparkle=exp(-6.87*cusp)*(1.56-.93*coverage);
+      vec3 flare=vec3(1.,.39,.092)*plasma+
+                 vec3(1.31,.325,.053)*filament+
+                 vec3(1.,.74,.32)*(.5*rim+2.3*disc);
+      vec3 shadow=vec3(.013,.005,.023)+vec3(.062,.009,.016)*pow(min(1.,moon),7.);
+      vec3 diamond=vec3(1.,.626,.232)*(sparkle+1.5*exp(-22.*cusp));
+      return mix(sky,mix(sky+flare,shadow,umbra)+diamond,veil);
+    }
+    #endif
     void main(){
        vec3 v=normalize(dir);
        float y=max(0.,v.y),a=length(v-sun);
@@ -42,6 +85,13 @@ Art.fjord = (() => {
        float radius=mix(.047,.057,night);
        float disk=1.-smoothstep(radius-.0012,radius+.00057,a);
        vec3 glow=light*(.24*exp(-37.*abs(a-radius))+.44*exp(-11.4*a)+.72*exp(-38.*a));
+       #ifdef CLOCK_COURT
+       vec2 fieldUV=v.xz/(.613+y);
+       color+=vec3(.88,.78,1.)*(field(fieldUV*133.)+.79*field(fieldUV*63.))*smoothstep(.081,.383,y);
+       color=mix(color,color*vec3(.414,.52,.87),.93*coverage);
+       glow=vec3(0.);
+       color=corona(color,v,a);
+       #else
        if(night>.5){
          vec2 sky=v.xz/(.64+y);
          float stars=field(sky*160.)+.94*field(sky*67.);
@@ -58,6 +108,7 @@ Art.fjord = (() => {
        }else{
          glow+=disk*vec3(2.,1.34,.85)*(1.08-dusk*.22);
        }
+       #endif
        // Project the lower cloud deck onto a shallow dome. A second sample
        // toward the light exposes the silver or diffused orange border.
        vec2 p=v.xz/(.135+y)*.021+vec2(.27,.743);
@@ -67,42 +118,77 @@ Art.fjord = (() => {
        float band=smoothstep(-.037,.13,f-shade);
        vec3 layer=mix(under,fringe,clamp(.19+band*.51+.66*(1.-opacity),.0,1.));
        layer+=light*warm*(.28+.64*band);
+       #ifdef CLOCK_COURT
+       // Dense cloud only grazes the edge of the solar disc.
+       opacity*=.107+.834*smoothstep(.047,.236,a);
+       layer*=1.-.51*coverage;
+       #endif
        color=mix(color+glow,layer+glow*.18,opacity*(.94-.35*night));
        gl_FragColor=vec4(max(color,vec3(.0)),1.);
        #include <colorspace_fragment>
     }
   `;
+  // Keep striations in the islands' local frame: the sea chart moves and
+  // scales the headlands as a group. Use world space only for the eye ray.
   const ridgeVertex = `
     attribute vec3 face;
-    varying vec3 rock,world;
+    varying vec3 rock,wall,ray;
     void main(){
-      rock=face;world=position;
+      rock=face;
+      wall=position;
+      ray=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }
   `;
   const ridgeFragment = `
-    varying vec3 rock,world;
+    varying vec3 rock,wall,ray;
+    uniform sampler2D grain;
     uniform vec3 horizon,shade,glacier,light,sun,fogColor;
-    uniform float night,dusk;
+    uniform float night,dusk,clock;
     void main(){
-      vec3 v=normalize(world-cameraPosition);
-      float back=rock.z;
-      float high=smoothstep(.28,8.8,world.y);
+      vec3 v=normalize(ray);
+      vec3 plane=cross(dFdx(wall),dFdy(wall));
+      vec3 n=plane*inversesqrt(max(1.e-16,dot(plane,plane)));
+      float back=rock.z, high=smoothstep(.11,9.,wall.y);
       float sunward=exp(-length(sun-v)*3.6);
-      float lit=clamp(rock.x,.0,1.);
-      vec3 base=shade*(.44+.72*lit);
-      base=mix(base,glacier*(.52+.57*lit),smoothstep(.55,.639,rock.y));
-      float haze=min(.89,.053+.46*back+.34*(1.-high));
-      vec3 tint=mix(fogColor,horizon,mix(.112,.58,high));
-      vec3 outColor=mix(base,tint,haze);
-      outColor+=light*sunward*(.074+.21*back+.16*lit*high);
+      // Overlapping strata run down the escarpment. Broad high shelves
+      // catch the snow first, leaving narrow gullies on the exposed face.
+      vec2 p=vec2(wall.x*.82+wall.z*.59+.19*wall.y,wall.y*.56-wall.x*.141+.203*wall.z);
+      vec2 g=texture2D(grain,p*.0021).rg;
+      vec2 h=texture2D(grain,p*.0064+g*.0063).rg;
+      vec2 b=texture2D(grain,p*vec2(.018,.034)+h*.007).rg;
+      // Directional veins break up the snow into runnels. A derivative
+      // taper keeps the far ridges quiet on lower-resolution displays.
+      vec2 fault=vec2(wall.x*.81-wall.z*.49+.16*wall.y,wall.y*.246+wall.z*.118);
+      vec2 rift=texture2D(grain,fault*.0091+g*.0073).rg;
+      float detail=1.-smoothstep(.11,.84,length(fwidth(fault)));
+      float drift=g.r*.26+h.r*.28+b.r*.15+.31*rift.x;
+      float ledge=.65*smoothstep(.11,.85,abs(n.y))+.35*g.g;
+      float ore=h.g*.63+b.g*.37;
+      float crest=smoothstep(.432,.577,rock.y+.21*(ledge-.48)+.53*(drift-.5)+.104*(ore-.5));
+      crest*=.764+.236*smoothstep(.128,.62,rift.g+.29*(ore-.434));
+      float carved=clamp(.34+.35*n.x+.51*dot(n,sun)+.64*n.y,0.,1.);
+      float relief=smoothstep(.24,.59,back);
+      float lit=mix(rock.x,carved,.61*relief);
+      float grainShadow=detail*(.45*rift.g+.55*b.g-.5);
+      vec3 dark=shade*(.367+.97*lit+.65*(ore-.48)+.17*grainShadow);
+      vec3 snow=glacier*(.29+.83*lit+.38*(drift-.48)+.148*grainShadow);
+      vec3 base=mix(dark,snow,crest);
+      // A thin band of moving mist hides the hard waterline. Separate the
+      // three depth bands without washing the snow into the horizon colour.
+      vec2 air=texture2D(grain,wall.xz*.00146+vec2(clock*.000114,0.)).rg;
+      float mist=1.-smoothstep(-.42,1.23+air.r*3.82+back*4.11,wall.y);
+      float haze=.046+.29*back+.147*(1.-high)+mist*(.154+.209*air.g);
+      vec3 tint=mix(fogColor,horizon,mix(.076,.54,high));
+      vec3 outColor=mix(base,tint,min(.864,haze));
+      outColor+=light*sunward*(.076+.157*back+.17*lit*high);
       if(rock.y<-.5)outColor=mix(outColor,vec3(.99,.47,.115),.38+dusk*.37+night*.56);
       gl_FragColor=vec4(outColor,1.);
       #include <colorspace_fragment>
     }
   `;
   function archipelago(south) {
-    const rng = Art.random(4281);
+    const rng = Art.random(4281), scree = Art.random(207467);
     const vertices = [],
       traits = [];
     // Open the southern sound around the new quay. Retain the northern
@@ -141,6 +227,23 @@ Art.fjord = (() => {
           v(a + 0.019 * Math.sin(a * 8 + k), r - 2.9 + rng(), h * (0.573 + 0.176 * rng())),
           v(a, r, h),
         ];
+        if (k) {
+          // The shoulder and the toe are displaced radially. A very narrow
+          // crest above a wide apron catches grazing light across the fjord.
+          // Leave the inshore ring (and its forest) unmodified.
+          const spur = Math.sin(13*a-k)+.44*Math.sin(31*a+2*k)+.21*Math.sin(62*a+4.41);
+          const crag = Math.sin(18*a+k)+.48*Math.cos(41*a-1.63*k);
+          const width = (k===2 ? 21 : 14.1) + 2.21*spur + .39*h;
+          const wind = .015*Math.sin(11*a+k)+.0062*Math.sin(37*a-k);
+          const u = .46*(scree()-.5);
+          points.splice(0, 3,
+            v(a+wind*2, r-width, -.97),
+            v(a+wind*1.65, r-.81*width+u, h*(.114+.043*crag)),
+            v(a+.59*wind, r-.53*width+.983*crag, h*(.336+.064*spur)+u),
+            v(a-.36*wind, r-.319*width+1.134*spur, h*(.583-.063*crag)-u),
+            v(a-.59*wind, r-.168*width-.652*spur, h*(.778+.063*crag)+u)
+          );
+        }
         profile.push({ a, r, h, points });
         if (k === 0 && h > 0.08) {
           for (let j = 0; j < 6; j++) {
@@ -157,15 +260,19 @@ Art.fjord = (() => {
           q = profile[(i + 1) % n],
           angle = p.a;
         const lit = Math.min(1, Math.max(0, 0.47 - 0.53 * Math.cos(angle * 8 + 3 * k) + 0.36 * (p.h - q.h)));
-        for (let j = 0; j < 3; j++) {
-          const top = j === 2 && k > 0;
-          const snow = top ? (k === 2 ? 0.173 : 0.15) + rng() * 0.085 : 0;
+        for (let j = 0; j < p.points.length - 1; j++) {
+          // A single snow line per ridge. Vary the rock below it without
+          // drawing hard borders along the tessellation rows.
+          const grain = j < 3 ? rng : scree;
+          const frost = k===2 ? .141 : .112;
+          const chance = j===2 && k ? rng() : scree();
+          const snow = k ? frost + chance*.034 : 0;
           const p1 = p.points[j],
             p2 = p.points[j + 1],
             q1 = q.points[j],
             q2 = q.points[j + 1];
-          face(p1, q1, p2, lit * 0.84 + rng() * 0.18, snow, far);
-          face(q1, q2, p2, lit * 0.8 + rng() * 0.24, top ? snow + 0.026 : 0, far);
+          face(p1, q1, p2, lit * 0.84 + grain() * 0.18, snow, far);
+          face(q1, q2, p2, lit * 0.8 + grain() * 0.24, snow, far);
         }
         if (k === 0 && p.h > 0.16 && (i % 31 === 7 || i % 61 === 8)) {
           const side = 0.005 + rng() * 0.007;
@@ -208,7 +315,7 @@ Art.fjord = (() => {
     [0x05091e, 0x142348, 0x62789a, 0x455796, 0x151c39, 0x304369, 0x090f22, 0x667bb3, 0x203252],
   ];
   const keys = ["zenith", "midair", "horizon", "light", "under", "fringe", "shade", "glacier", "fogColor"];
-  return function fjord(tint = null, south = false) {
+  return function fjord(tint = null, south = false, eclipse = false) {
     const ridge = new T.Group();
     const rng = Art.random(8455);
     const data = Uint8Array.from({ length: 256 * 256 * 2 }, () => Math.floor(rng() * 256));
@@ -222,10 +329,12 @@ Art.fjord = (() => {
       clock: { value: 0 },
       dusk: { value: 1 },
       night: { value: 0 },
+      coverage: { value: 0 },
     };
     for (const name of keys) uniforms[name] = { value: new T.Color() };
     const sky = new T.ShaderMaterial({
       uniforms,
+      defines: eclipse ? {CLOCK_COURT: 1} : {},
       vertexShader: skyVertex,
       fragmentShader: skyFragment,
       side: T.BackSide,
@@ -258,9 +367,11 @@ Art.fjord = (() => {
             ][mood],
           )
           .normalize();
+        if (eclipse) uniforms.sun.value.set(.373,.206,-1).normalize();
         keys.forEach((key, i) => uniforms[key].value.set((tint || sets[mood])[i]));
       }
     };
+    ridge.userData.air = uniforms;
     ridge.userData.sun = uniforms.sun.value;
     ridge.userData.advance(0, 0);
     return ridge;
@@ -277,8 +388,8 @@ Art.reflectChannel = (() => {
     c = new T.Vector4(),
     q = new T.Vector4();
   const colors = [0xffb55e, 0xb7dcfc, 0x75a7f8];
-  return function channel(view, photo = false) {
-    const { stroll: w, water, gl, scene, mood } = view;
+  return function channel(view, photo = false, w = view.stroll) {
+    const { water, gl, scene, mood } = view;
     if (!water) return;
     const { sea, reflection: r } = water,
       eye = w.camera;

@@ -1,0 +1,354 @@
+"use strict";
+// One draft, one actual campaign. All stat lines come from the selected
+// weapon profile including a saved balance, discipline and masteries.
+const FrostArrival=(()=>{
+  const W=FrostWrit,A=FrostArsenal,L=FrostLikeness;
+  const arrows=`<svg viewBox="0 0 70 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25">
+       <path d="M12 4Q2 7 2 12q1 7 24 8m18 0q21-1 24-8-1-5-9-8M7 3l5 1-1 5m52-6-4 1 1 5"/>
+       <path d="m35 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/></svg>`;
+  const emblem=`<svg viewBox="0 0 60 87" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="m30 2 7 17-7 13-7-13zM16 14l-5 18 9 26 10 14 10-14 9-26-5-18m-15 16v43M2 28l7 26 21 30 21-30 7-26"/>
+    <path fill="currentColor" d="m29 7 2 24 13 5-13 4-2 21-2-21-11-4 11-5z"/></svg>`;
+  const ink=value=>"#"+Number(value).toString(16).padStart(6,"0");
+  const choices=(list,kind,output,disabled=false)=>list.map((v,i)=>{
+    const title=Array.isArray(v)?v[0]:v.label;
+    return `<button type="button" aria-label="${title}" title="${title}" data-inlet="${kind}:${i}" aria-pressed="false"${disabled?" disabled":""}>${output(v,i)}</button>`;
+  }).join("");
+  function template(g,fresh,d){
+    const weapons=choices(W.weapons,"blade",({id,name})=>{
+      const piece=g.s.equip[0];
+      const replica=A.styled(piece,id,A.profile(piece).dye);
+      return FrostArmory.icon(replica,g.s.tide)+`<span>${name}</span>`;
+    });
+    const faces=choices(W.presets,"look",v=>v.label);
+    const cape=choices(A.dyes,"cape",(v,i)=>`<i style="--lustre:${ink(v[2])};--cloth:${ink(v[4])}"></i>`,d.covered);
+    return `<div class="entry-stage" id="eastPier"></div>
+      <div class="entry-vignette"></div>
+      <article class="entry-desk">
+        <header>
+          <div class="entry-mark">${emblem}<span>霜港</span></div>
+          <h1 id="entryGame">烬誓</h1>
+          <p>${fresh?"三十天前，七艘船消失在雾里。<br>今夜，霜港的守灯人回来了。":"潮汐一日两次。每一趟远行，都从这座码头出发。"}</p>
+        </header>
+        <div class="entry-fitting">
+          <nav aria-label="整备">
+            <button data-inlet="rack" aria-controls="entryRack" aria-pressed="true" title="按 1 至 7 选兵器，或用方向键切换">兵器</button>
+            <button data-inlet="portrait" aria-controls="entryLook" aria-pressed="false" title="按 C 切换整备页">容貌与衣装</button>
+            <button data-inlet="reset" title="还原此次预览">重置</button>
+          </nav>
+          <section id="entryRack" aria-label="选择手中兵器">
+            <div class="entry-weapons" role="group" aria-label="1 到 7 切换武器">${weapons}</div>
+            <div aria-live="polite" class="entry-cut">
+              <h2><b id="entryWeapon"></b><small id="entryTrait"></small></h2>
+              <p id="entryHint"></p>
+              <div class="entry-stats" id="entryNumbers"></div>
+            </div>
+          </section>
+          <section id="entryLoad" aria-label="确认存档" inert>
+            <h2><span id="entryTraveler"></span><span id="entryRank"></span></h2>
+            <time id="entryDate"></time>
+            <div class="entry-record"><span id="entryProgress"></span><span id="entryHarbor"></span></div>
+            <p>确认后回到这座港城，同时结算离线远征。<br>原存档文件会保留。</p>
+            <button data-inlet="back">返回试装　<kbd>Esc</kbd></button>
+          </section>
+          <section id="entryLook" aria-label="登记守灯人" inert>
+            <label for="entryName"><span>称呼</span>
+              <input id="entryName" type="text" spellcheck="false" autocomplete="off" maxlength="24" placeholder="烬誓骑士" aria-describedby="entryAlert"/></label>
+            <div class="entry-looks" role="group" aria-label="面貌预设">${faces}</div>
+            <div class="entry-cloth"><button data-inlet="helm" id="entryHelm"></button><span id="entryDye"></span></div>
+            <div class="entry-swatches" role="group" aria-label="披风染色">${cape}</div>
+          </section>
+        </div>
+        <div class="entry-actions">
+          <button data-inlet="apply" id="entryDepart"><span>${fresh?"踏入霜港":"确认换装"}</span><kbd>Enter</kbd></button>
+          <div role="status" id="entryAlert"></div>
+        </div>
+      </article>
+      <div class="entry-corner">
+        <button data-inlet="snap" id="entryPhoto">留影 <kbd>F3</kbd></button>
+        ${fresh?`<button data-inlet="restore">导入存档</button><input id="entryFile" type="file" accept=".json,application/json" hidden aria-label="导入霜港存档">`:`<button data-inlet="cancel">返回 <kbd>Esc</kbd></button>`}
+      </div>
+      <div class="entry-move">
+        <button data-inlet="rotate" aria-label="旋转到下一面" title="拖动骑士旋转，滚轮拉近">${arrows} <span>拖动旋转</span></button>
+        <button data-inlet="trial">试招 <kbd>空格</kbd></button>
+      </div>`;
+  }
+  function open(view,fresh,api){
+    const g=view.game,root=document.getElementById("entryHaven");
+    let d=W.open(g),visual=null,portrait=false,active=true,hold=null,tabbed=false;
+    if(!d||!root.hidden)return null;
+    root.hidden=false;
+    document.getElementById("game").inert=true;
+    root.innerHTML=template(g,fresh,d);
+    const $=q=>root.querySelector(q);
+    const backdrop=document.getElementById("loadingVista").cloneNode(false);
+    backdrop.id="entryVista";
+    root.prepend(backdrop);
+    const pier=$("#eastPier"),name=$("#entryName"),message=$("#entryAlert");
+    name.value=d.name;
+    let opened=false,failed=false,transfer=null,revision=0;
+    const file=$("#entryFile");
+    name.onchange=()=>correct();
+    const prompt=()=>transfer?"只预览了这份存档，尚未写入本机。":portrait?"入港后按 I，细调眉眼、发色和装束。":"进城后仍可在背包里免费更换兵器。";
+    const announce=(text="",bad=false)=>{
+      message.classList.toggle("bad",bad);
+      message.textContent=text||prompt();
+    };
+    function drop(){
+      if(!active)return;
+      active=false;
+      W.cancel(d);
+      if(transfer)W.cancel(transfer.d);
+      pier.querySelector('canvas')?.removeEventListener('webglcontextlost',freeze);
+      visual?.close();
+      root.onpointerdown=root.onclick=root.onkeydown=root.oninput=null;
+      root.innerHTML="";root.hidden=true;
+      document.getElementById("game").inert=false;
+    }
+    function freeze(){
+      if(failed||!active)return;
+      failed=true;
+      pier.querySelector('canvas')?.removeEventListener('webglcontextlost',freeze);
+      if(visual)visual.close();
+      visual=null;
+      root.classList.add("entry-still");
+      for(const q of ['[data-inlet="snap"]','[data-inlet="trial"]','[data-inlet="rotate"]'])$(q).disabled=true;
+      announce("暂时无法显示骑士，可以选择兵器后入港。",true);
+    }
+    function draw(dt){
+      if(!visual||!active||document.hidden)return;
+      try{visual.draw(dt);}
+      catch(error){console.warn("Pier preview unavailable",error);freeze();}
+    }
+    function sync(reset=false){
+      const target=transfer?.g||g,choice=transfer?.d||d;
+      const next=W.preview(target,choice);
+      if(!next){announce("当前装备已经变化，请返回后重试。",true);return;}
+      root.dataset.stage=transfer?"load":portrait?"look":"rack";
+      $("#entryLook").inert=!!transfer||!portrait;
+      $("#entryRack").inert=!!transfer||portrait;
+      $("#entryLoad").inert=!transfer;
+      $(".entry-fitting nav").inert=!!transfer;
+      if(fresh){
+        $("#entryDepart span").textContent=transfer?"确认恢复":"踏入霜港";
+        $('[data-inlet="restore"]').textContent=transfer?"更换文件":"导入存档";
+      }
+      if(transfer){
+        const s=target.s;
+        $("#entryTraveler").textContent=W.label(s);
+        $("#entryRank").textContent="Lv. "+s.level;
+        $("#entryDate").textContent="上次保存　"+FrostArchives.when(s.time);
+        $("#entryProgress").textContent="归航　"+FrostFieldbook.progress(s)+" / 16";
+        $("#entryHarbor").textContent="建筑　"+s.buildings.length+" 栋";
+      }
+      const w=W.weapons[d.blade],equipped=next.stat;
+      $("#entryWeapon").textContent=w.name;
+      $("#entryTrait").textContent=w.style+"　·　"+(FrostShieldRush.freeHand(d.blade)?"可持盾":"短架挡");
+      $("#entryHint").textContent=w.tip;
+      const reach=FrostBallistics.reach(d.blade)||FrostTechniques.lock(d.blade);
+      const cd=A.interval(equipped,0,Frost.skills[0].cd);
+      $("#entryNumbers").innerHTML=`<span>普攻间隔　<b>${cd.toFixed(2)} 秒</b></span><span>锁定距离　<b>${reach.toFixed(2)} 米</b></span>`;
+      $("#entryHelm").textContent="头盔　"+L.labels.helm[d.look.helm]+"　›";
+      $("#entryDye").textContent=d.covered?"已用衣装染色":"披风　"+A.dyes[d.cape][0];
+      for(const b of root.querySelectorAll("button[aria-pressed]")){
+        const [key,value]=b.dataset.inlet.split(":"),i=Number(value);
+        let on=key==="rack"?!portrait:key==="portrait"?portrait:key==="blade"?i===d.blade:key==="cape"?i===d.cape:false;
+        if(key==="look"){
+          const face=W.presets[i].look;
+          on=L.fields.every(k=>["helm","paint","ink","side"].includes(k)||d.look[k]===face[k]);
+        }
+        b.setAttribute("aria-pressed",String(on));
+      }
+      if(visual){
+        try{
+          visual.set(next,!transfer&&portrait,target);
+          if(reset)visual.pose(false);
+          if(!opened||view.software)visual.draw(0,true);
+        }catch(err){console.warn("Pier model unavailable",err);freeze();}
+      }
+      if(root.contains(document.activeElement)&&document.activeElement.closest("[inert]")){
+        tabbed=false;root.focus({preventScroll:true});
+      }
+      opened=true;if(!failed)announce();
+    }
+    function correct(){
+      const clean=W.clean(name.value);
+      if(clean!==null&&(!clean||W.validName(clean))){
+        name.removeAttribute("aria-invalid");return true;
+      }
+      name.setAttribute("aria-invalid","true");
+      announce("称呼最多 6 个汉字或 12 个英文字母，可留空。",true);
+      return false;
+    }
+    async function snap(){
+      if(!visual)return;
+      const b=$("#entryPhoto");
+      if(b.disabled)return;
+      b.disabled=true;announce("正在留影…");
+      try{
+        const blob=await visual.postcard(backdrop);
+        if(!active)return;
+        const a=document.createElement("a"),url=URL.createObjectURL(blob);
+        a.download="霜港-东码头-"+W.weapons[(transfer?.d||d).blade].name+".png";a.href=url;
+        a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        announce("已导出没有界面的留影。");
+      }catch{if(active)announce("暂时无法留影，请调整画质后重试。",true);}
+      finally{b.disabled=false;}
+    }
+    if(file)file.onchange=async()=>{
+      const chosen=file.files[0],ticket=++revision;
+      file.value="";
+      if(!chosen)return;
+      announce("正在核对存档…");
+      try{
+        if(chosen.size>api.vault.maxBytes)throw Error("Size");
+        const text=await chosen.text();
+        if(!active||ticket!==revision)return;
+        const data=api.vault.read(text,Date.now());
+        // No receipt, payment or timestamp change on preview. Use
+        // the same fully dressed actor, including dyes and ornaments.
+        const subject=new Frost.World(data);
+        const copy=W.open(subject);
+        if(!copy||!W.preview(subject,copy))throw Error("Campaign");
+        if(transfer)W.cancel(transfer.d);
+        transfer={g:subject,d:copy};
+        root.focus({preventScroll:true});tabbed=false;
+        sync(true);
+      }catch{
+        if(active&&ticket===revision)
+          announce("无法读取，请选用导出的霜港角色存档。",true);
+      }
+    };
+    function action(command){
+      if(!active)return;
+      api.awake();
+      const [key,val]=command.split(":"),value=Number(val);
+      if(key==="restore"&&file){
+        file.click();return;
+      }
+      revision++;
+      if(transfer){
+        if(key==="cancel"||key==="back"){
+          W.cancel(transfer.d);
+          transfer=null;sync(true);return;
+        }
+        if(key==="apply"){
+          const chosen=api.store(transfer.g.s);
+          if(!chosen){
+            announce("存档未写入，请检查本机空间和存储权限。",true);
+            return;
+          }
+          drop();api.done("restore",chosen);return;
+        }
+        if(!["trial","rotate","snap"].includes(key))return;
+      }
+      if(key==="apply"||key==="cancel"){
+        if(key==="apply"){
+          d.name=name.value;
+          if(!correct()){
+            if(!portrait){portrait=true;sync();correct();}
+            name.focus();return;
+          }
+          if(!W.confirm(g,d)){announce("装备已变化，请返回后重新选择。",true);return;}
+        }
+        drop();
+        api.done(key);
+        return;
+      }
+      switch(key){
+        case "rack":portrait=false;break;
+        case "portrait":portrait=true;break;
+        case "look":W.select(d,value);break;
+        case "blade":d.blade=value;portrait=false;break;
+        case "cape":if(!d.covered)d.cape=value;break;
+        case "helm":d.look.helm=(d.look.helm+1)%3;break;
+        case "rotate":visual?.turn(piStep);return;
+        case "reset":
+          W.cancel(d);d=W.open(g);
+          if(!d){drop();api.done("cancel");return;}
+          name.value=d.name;name.removeAttribute("aria-invalid");break;
+        case "trial":
+          if(portrait&&!transfer){portrait=false;sync();}
+          visual?.pose(true);
+          return;
+        case "snap":return snap();
+        default:return;
+      }
+      api.change();sync(key==="reset");
+    }
+    const piStep=Math.PI/2;
+    root.onpointerdown=()=>{tabbed=false;};
+    root.onclick=e=>{
+      const b=e.target.closest("[data-inlet]");
+      if(!b||b.disabled)return;
+      e.stopPropagation();
+      if(!tabbed&&!e.detail&&e.target===b)tabbed=true;
+      if(!tabbed)root.focus({preventScroll:true});
+      action(b.dataset.inlet);
+    };
+    root.oninput=e=>{
+      if(e.target===name){d.name=name.value;if(correct())announce();}
+    };
+    pier.onpointerdown=e=>{
+      if(e.button!==0||!visual)return;
+      e.preventDefault();api.awake();root.focus({preventScroll:true});
+      hold={x:e.clientX};pier.setPointerCapture(e.pointerId);
+    };
+    pier.onpointermove=e=>{
+      if(!hold||!visual)return;
+      const dx=e.clientX-hold.x;
+      visual.turn(dx*.012);
+      hold.x=e.clientX;
+    };
+    pier.onlostpointercapture=pier.onpointerup=pier.onpointercancel=()=>{hold=null;};
+    pier.onwheel=e=>{
+      e.preventDefault();
+      if(transfer||Math.abs(e.deltaY)<10)return;
+      const next=e.deltaY<0;
+      if(next!==portrait)action(next?"portrait":"rack");
+    };
+    root.onkeydown=e=>{
+      if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229)return;
+      if(e.code==="Tab"){
+        tabbed=true;
+        const elements=[...root.querySelectorAll("button:enabled,input:not([hidden])")]
+          .filter(b=>!b.closest("[inert]")&&b.getClientRects().length);
+        const index=elements.indexOf(document.activeElement);
+        if(index<0||index===(e.shiftKey?0:elements.length-1)){
+          e.preventDefault();
+          elements[e.shiftKey?elements.length-1:0]?.focus({preventScroll:true});
+        }
+        return;
+      }
+      if(e.target===name){
+        if(e.code==="Escape"||e.code==="Enter"||e.code==="NumpadEnter"){
+          e.preventDefault();root.focus({preventScroll:true});tabbed=false;
+          if(e.code!=="Escape")correct();
+        }
+        return;
+      }
+      if(tabbed&&e.target.tagName==="BUTTON"&&["Enter","Space"].includes(e.code))return;
+      const next=()=>((d.blade+(e.code==="ArrowRight"?1:6))%7);
+      let cmd=({Enter:"apply",NumpadEnter:"apply",Escape:"cancel",Space:"trial",
+        KeyR:"rotate",KeyC:portrait?"rack":"portrait",KeyH:"helm",F3:"snap"})[e.code];
+      if(/^Digit[1-7]$/.test(e.code))cmd="blade:"+(Number(e.code.slice(-1))-1);
+      if(e.code==="ArrowLeft"||e.code==="ArrowRight")cmd="blade:"+next();
+      if(e.code==="KeyA"||e.code==="KeyD"){
+        e.preventDefault();visual?.turn((e.code==="KeyD"?1:-1)*.167);return;
+      }
+      if(e.code==="F11"){e.preventDefault();api.fullscreen();return;}
+      if(!cmd)return;
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat){root.focus({preventScroll:true});tabbed=false;action(cmd);}
+    };
+    root.classList.remove("entry-still");
+    try{
+      visual=Art.muster.create(view,pier,api.sweep);
+      pier.querySelector("canvas")?.addEventListener("webglcontextlost",freeze,{once:true});
+    }catch(error){console.warn("Pier unavailable",error);freeze();}
+    sync();
+    root.focus({preventScroll:true});
+    return {fresh,draw,drop};
+  }
+  return {open,template,emblem};
+})();

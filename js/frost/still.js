@@ -9,6 +9,9 @@ const FrostStill = (() => {
   const center = new T.Vector3(),
     offset = new T.Vector3();
   function site(g) {
+    if (g.boarding) return FrostSeaway.routes[FrostSeaway.last].name + " · 沉锚号";
+    if (g.vigil) return FrostNightfall.place.name + " · " + FrostNightfall.nights[g.vigil.chapter].name;
+    if (g.caravan) return FrostPostroad.districts[g.zone].name;
     if (g.delve) return FrostDelve.regions[g.delve.floor][0];
     return g.practice ? "霜港演武场" : g.trail ? FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
   }
@@ -17,6 +20,10 @@ const FrostStill = (() => {
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
     if (e.hollow != null)
       return (e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
+    if (e.roadborn != null) return FrostRoadborn.names[e.roadborn];
+    if (g.caravan && e.raider) return "驿路持斧者";
+    if ((g.vigil || g.boarding) && e.name) return e.name;
+    if (g.vigil && e.kind === 2) return FrostNightfall.nights[g.vigil.chapter].boss;
     if (e.creature) return FrostWild.beasts[e.creature - 1].name;
     if (e.deep != null) return FrostWreck.names[e.deep];
     if (e.carapace) return FrostBastion.units[e.kind];
@@ -29,24 +36,27 @@ const FrostStill = (() => {
       g = view.game,
       e = p.all[p.index];
     const boss = e.kind === 2;
+    const profile = FrostChase.framing(g, e);
     const r =
-      e.hollow != null
+      profile?.radius ??
+      (e.hollow != null
         ? [1.079, 1.147, 0.891, 1.726, 2.137, 2.268][e.hollow] * (e.elite ? 1.166 : 1)
         : e === g.pet
           ? [0.614, 0.617, 0.573, 0.563][e.id]
           : e.deep != null
             ? [1.192, 1.215, 1.769, 1.669, 3.863][e.deep]
             : boss
-              ? [1.58, 1.68, 1.67, 3.78, 2.91, 2.188][g.zone]
+              ? ([1.58, 1.68, 1.67, 3.78, 2.91, 2.188, 3.86, 1.48][g.zone] ?? 1.57)
               : e.creature === 2
                 ? 0.796
-                : 1;
+                : 1);
     p.radius = 5.27 * r;
     p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle - 0.62;
     p.pitch = 0.205;
     p.x = e.x;
     p.y =
-      e.hollow != null
+      profile?.centre ??
+      (e.hollow != null
         ? [1.213, 1.344, 0.827, 1.872, 2.105, 2.437][e.hollow] * (e.elite ? 1.166 : 1)
         : e === g.pet
           ? [0.714, 0.661, 0.922, 0.489][e.id]
@@ -54,7 +64,7 @@ const FrostStill = (() => {
             ? [1.041, 1.291, 1.916, 1.748, 3.264][e.deep]
             : e.carapace
               ? [0.717, 0.895, 2.219][e.kind]
-              : 1.279 * r;
+              : 1.279 * r);
     p.z = e.z;
     if (p.review?.active) {
       // A creature may have returned to the knight by the time F3
@@ -75,6 +85,7 @@ const FrostStill = (() => {
       const yaw = q.angle + (e === g.h ? 0.684 : -0.62);
       Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose));
     } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
+    if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
     p.panX = p.panY = 0;
     p.r = r;
     p.roll = 0;
@@ -102,7 +113,10 @@ const FrostStill = (() => {
       light: 0,
       drag: null,
       ring: view.ring.visible,
+      guard: view.guardArc?.visible,
+      companion: view.companion?.mark.visible,
       silhouette: !!view.silhouette?.visible,
+      beacons: view.watches?.lights.map(({ obj, cropped, shown }) => ({ obj, shown: cropped ? shown : obj.visible })),
       hidden: false,
     });
     p.finish = Art.studioSurface(view.scene);
@@ -153,8 +167,10 @@ const FrostStill = (() => {
       lamp.dispose();
     }
     p.finish();
+    for (const { obj, shown } of p.beacons || []) obj.visible = shown;
     view.ring.visible = p.ring;
-    if (view.companion) view.companion.mark.visible = !view.game.town;
+    if (view.guardArc) view.guardArc.visible = p.guard;
+    if (view.companion) view.companion.mark.visible = p.companion;
     if (view.silhouette) view.silhouette.visible = p.silhouette;
     view.frozen = null;
     $("stillHud").hidden = true;
@@ -164,6 +180,27 @@ const FrostStill = (() => {
     view.camera.copy(p.pose);
     if (!p.was) FrostPursuit.stop(view);
     view.cameraStep(0);
+    view.boardDeck?.mask(view.camera);
+    if (view.watches) Art.watchlights.mask(view);
+  }
+  // Crop a pendant only while the photographer orbits directly into it.
+  // Its ground seal, the live tether and the simulation stay untouched.
+  function beacons(view, p, cam, x, y, z) {
+    if (!p.beacons) return;
+    const eye = cam.position;
+    const axis = center.set(x, y, z).sub(eye);
+    const span = axis.length();
+    axis.normalize();
+    for (const { obj, shown } of p.beacons) {
+      offset.copy(obj.position);
+      offset.y -= 0.61;
+      offset.sub(eye);
+      const depth = offset.dot(axis);
+      const reach = Math.max(1.233 - depth * 0.127, 0.841 + (p.r * depth) / Math.max(span, 0.01));
+      const hide =
+        depth > -0.62 && depth < span + 0.112 && offset.addScaledVector(axis, -depth).lengthSq() < reach ** 2;
+      obj.visible = shown && !hide;
+    }
   }
   function draw(view) {
     const p = view.frozen;
@@ -178,6 +215,7 @@ const FrostStill = (() => {
       r = p.radius * Math.cos(p.pitch);
     const height = Math.max(0.156, y + p.radius * Math.sin(p.pitch));
     cam.position.set(x + r * s, height, z + r * c);
+    if (view.roadSurface) FrostRidgeline.clear(view.roadSurface,cam.position,x,y,z);
     cam.lookAt(x, y, z);
     cam.rotateZ(p.roll);
     cam.aspect = view.w / view.h;
@@ -193,9 +231,12 @@ const FrostStill = (() => {
     b.color.set(p.light === 1 ? 0xa7e1ff : 0xe4aaff);
     l.intensity = p.light ? 1.983 : 0;
     b.intensity = p.light ? 1.257 : 0;
-    view.chase.trim.update({ x, z }, cam.position);
+    view.chase.trim.update({ x, z }, cam.position, view.roadSurface ? y : undefined);
+    view.vigilCity?.mask(cam, view.game.h, view.game.enemies, p.all[p.index]);
+    view.boardDeck?.mask(cam, p.all[p.index]);
+    beacons(view, p, cam, x, y, z);
     if (view.game.wreck) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
-    view.gl.render(view.scene, cam);
+    Art.lighting.render(view, view.scene, cam);
   }
   function press(view, e) {
     const p = view.frozen;

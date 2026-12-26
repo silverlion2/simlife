@@ -275,7 +275,7 @@ FrostFX.wear = (() => {
     const faces = [];
     const idx = geom.index.array;
     for (const part of data.parts) {
-      if (part.joint !== spot.joint) continue;
+      if (part.joint !== spot.joint || part.expression) continue;
       const p = part.p,
         offset = part.offset;
       const end = part.indexStart + part.indexCount;
@@ -409,7 +409,7 @@ FrostFX.wear = (() => {
       return false;
     if (q.arm === 4 || p.part != null || (q.arm < 0 && p.source !== "claw")) return false;
     const layer = data.geom.attributes.finish.getX(spot.match / 3);
-    if (layer === 2 || layer === -1) return false;
+    if (layer === 2 || layer === -1 || spot.part.expression) return false;
     const field = tool(p, q, layer);
     const r = reference(spot, q);
     if (r.scale < 0.149 || !r.m.every(Number.isFinite)) return false;
@@ -423,7 +423,10 @@ FrostFX.wear = (() => {
       const skin = spot.joint === rig.buckler ? rig.boardSkin : null;
       const zone =
         spot.joint === rig.guardPlate && FrostPhysics.shields[rig.boardZone] ? rig.boardZone : null;
-      for (const part of data.parts) if (part.joint === spot.joint) bend(data, s, part, field, r, skin, zone);
+      for (const part of data.parts) {
+        if (part.joint !== spot.joint || part.expression) continue;
+        bend(data, s, part, field, r, skin, zone);
+      }
     }
     pack(s, actor);
     follow(s, data.geom.attributes.position.array);

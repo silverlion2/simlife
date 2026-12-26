@@ -474,11 +474,11 @@ FrostFX.blades = (() => {
       const mesh = stroke.mesh();
       mesh.frustumCulled = false;
       mesh.visible = false;
-      if (!twin && !c.special && !c.wide && v.hero?.userData.hilt) {
+      if (!twin && !c.special && (!c.wide || v.fitting) && v.hero?.userData.hilt) {
         steelTrace(v, c, mesh, rows, silk, p.wind - p.half, p.wind + p.half);
         continue;
       }
-      if (twin && !c.special && !c.wide && v.hero?.userData.secondBlade) {
+      if (twin && !c.special && (!c.wide || v.fitting) && v.hero?.userData.secondBlade) {
         steelTrace(v, c, mesh, rows, silk, p.wind - p.half, p.wind + p.half, p.hand);
         continue;
       }
@@ -661,7 +661,7 @@ FrostFX.blades = (() => {
     sweep.band(rows, silk, () => [0, 0, 0]);
     const mesh = sweep.mesh();
     mesh.frustumCulled = false;
-    if (cut.id <= 2 && !cut.wide && v.hero?.userData.hilt) {
+    if (cut.id <= 2 && (!cut.wide || v.fitting) && v.hero?.userData.hilt) {
       return steelTrace(v, cut, mesh, rows, silk, cut.wind - cut.half, cut.wind + cut.half);
     }
     mesh.rotation.y = cut.angle;
@@ -693,6 +693,9 @@ FrostFX.blades = (() => {
       pos.needsUpdate = rgba.needsUpdate = true;
     });
   }
+  function trace(v,p) {
+    return p.parts ? technique(v,p) : slash(v,p);
+  }
   function event(v, type, p) {
     switch (type) {
       case "technique":
@@ -702,7 +705,7 @@ FrostFX.blades = (() => {
       case "backswing":
         if (p.crossing) return;
         if (p.id <= 2 || FrostTechniques.uses(p.id)) FrostFX.surface.windup(v, p);
-        return p.parts ? technique(v, p) : slash(v, p);
+        return trace(v, p);
       case "drawSteel":
         return wind(v, p);
       case "guard":
@@ -729,5 +732,5 @@ FrostFX.blades = (() => {
       }
     }
   }
-  return { event };
+  return { event, trace };
 })();

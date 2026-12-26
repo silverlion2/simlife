@@ -8,7 +8,10 @@ const FrostPromenade = (() => {
     N = FrostNeighbors;
   function survey(view) {
     const hasQuay = !!view.stroll?.quay;
-    const map = P.make(hasQuay ? FrostBorough.walking : null);
+    const map = P.make(
+      hasQuay ? FrostBorough.walking : null,
+      view.game.s.buildings.some((b) => b.type === 6),
+    );
     for (const b of view.game.s.buildings) {
       const { x, z } = Frost.plots[b.site];
       map.block(x, z, 1.78, 1.74);
@@ -17,7 +20,7 @@ const FrostPromenade = (() => {
     map.block(gate.x, gate.z, 1.18, 0.487);
     const skip = new Set([view.water?.sea, view.gate.userData.rotor, view.people, view.machines]);
     function add(o) {
-      if (skip.has(o)) return;
+      if (skip.has(o) || o.userData?.picketDisplay) return;
       if (o.isMesh && o.material.depthWrite && !o.material.transparent && !o.material.alphaTest) {
         const g = o.geometry;
         map.mesh(g.attributes.position.array, g.index?.array, o.matrixWorld.elements);
@@ -36,7 +39,8 @@ const FrostPromenade = (() => {
     }
     view.landscape.updateWorldMatrix(true, true);
     add(view.landscape);
-    if (view.standard) {
+    if (view.standard?.userData.survey) view.standard.userData.survey(map);
+    else if (view.standard) {
       view.standard.updateWorldMatrix(true, true);
       add(view.standard);
     }
@@ -59,6 +63,7 @@ const FrostPromenade = (() => {
       drag: null,
       focus: null,
       inspect: null,
+      station: false,
       fov: 61,
       frontage: null,
     });
@@ -75,9 +80,31 @@ const FrostPromenade = (() => {
   }
   function lookout(view, step = 1) {
     const w = view.stroll;
-    w.place = (w.place + step + P.lookouts.length) % P.lookouts.length;
-    const [, x, z, yaw, pitch] = P.lookouts[w.place];
+    const points = P.lookouts.slice();
+    if (view.posthouse) points.push(Art.posthouse.lookout);
+    if (view.harborlife) points.push(Art.harborlife.lookout(view));
+    const picket = Art.picket?.lookout(view);
+    if (picket) points.push(picket);
+    w.place = (w.place + step + points.length) % points.length;
+    const [, x, z, yaw, pitch] = points[w.place];
     aim(view, x, 1.816, z, yaw, pitch);
+    if (points[w.place] === picket) {
+      w.station = true;
+      w.fov = picket[5];
+    }
+  }
+  function inspectPicket(view, id) {
+    const w = view.stroll;
+    if (!w) return false;
+    Art.picket.refresh(view);
+    const lens = Art.picket.lookout(view, id % 3);
+    if (!lens) return false;
+    w.hidden = false;
+    const [, x, z, yaw, pitch] = lens;
+    aim(view, x, 1.816, z, yaw, pitch);
+    w.station = true;
+    w.fov = lens[5];
+    return true;
   }
   function visit(view) {
     const w = view.stroll;
@@ -183,6 +210,7 @@ const FrostPromenade = (() => {
     });
     FrostQuayWalk.init(view, w);
     w.grid = survey(view);
+    w.hasFlag = !!view.standard;
     w.plan = view.planSignature;
     view.vantage = 0;
     view.scene.add(fjord);
@@ -230,6 +258,7 @@ const FrostPromenade = (() => {
     view.cameraStep(1);
   }
   function rotate(w, dx, dy) {
+    w.station = false;
     w.inspect = null;
     w.frontage = null;
     w.yaw = (w.yaw - dx) % (2 * Math.PI);
@@ -275,7 +304,8 @@ const FrostPromenade = (() => {
       const dot = (x * fx + z * fz) / d;
       if (dot < Math.cos((0.69 * w.fov) / 61 + 0.109)) return;
       const merit = d * 0.46 + (1 - dot) * 4 + bias;
-      if (merit >= win || !P.visible(w.grid, w, p, offset)) return;
+      const visible = hit.picket != null ? P.sight : P.visible;
+      if (merit >= win || !visible(w.grid, w, p, offset)) return;
       best = hit;
       win = merit;
     }
@@ -286,6 +316,9 @@ const FrostPromenade = (() => {
       else if (delivery) trySpot(person.position, { delivery }, 3.3, delivery.ward != null ? -0.56 : 0.33);
       else if (person.userData.notice) trySpot(person.position, person.userData.notice, 3.85, -0.81, 0.46);
     }
+    if (view.posthouse) trySpot(FrostPostroad.office.counter, { posthouse: true }, 3.72, -0.57, 0.984);
+    if (view.harborlife) Art.harborlife.find(view, trySpot);
+    Art.picket?.find(view, trySpot);
     FrostQuayWalk.find(w, trySpot);
     trySpot(Frost.portal, { gate: true }, 5.29, -0.2, 1.97);
     if (w.z < -16.8) trySpot({ x: 0, z: -32.281 }, { beacon: true }, 16.04, 0, 6.11);
@@ -295,6 +328,9 @@ const FrostPromenade = (() => {
     return best;
   }
   const streets = (w) => {
+    if (w.interest?.posthouse) return "北境驿亭";
+    if (w.interest?.picket != null) return "哨兵营";
+    if (w.interest?.merchant != null) return "商路信桅";
     const title = FrostQuayWalk.at(w);
     if (title) return title;
     if (Math.abs(w.x) > 17.7) return w.x > 0 ? "东港船台" : "西港堤岸";
@@ -328,6 +364,14 @@ const FrostPromenade = (() => {
       label = spec ? spec.name + "　·　" + spec.title : "配送车　·　" + (cabs[kind] || "物资");
       detail = C.key(from) + " → " + C.key(to);
       button = spec ? "调度" : "查路线";
+    } else if (p.picket != null) {
+      [label, detail, button] = Art.picket.describe(view, p.picket);
+    } else if (p.merchant != null) {
+      [label, detail, button] = Art.harborlife.describe(view, p.merchant);
+    } else if (p.posthouse) {
+      label = "北境驿亭";
+      detail = Art.posthouse.summary(s);
+      button = "查看驿路";
     } else if (p.gate) {
       label = "裂隙之门";
       detail = "准备武器和军需，前往 3D 秘境。";
@@ -413,6 +457,8 @@ const FrostPromenade = (() => {
         const id = FrostWatch.running(view.game.s) ? Art.patrol.warning(b) : -1;
         if (id >= 0) disc(x, z, FrostWatch.closed(b) ? 1.82 : 1.121, FrostWatch.services[id].tint);
       }
+      if (view.posthouse) Art.posthouse.mark(ctx, FrostPostroad.office.x, FrostPostroad.office.z, 0.096);
+      if (view.harborlife) Art.harborlife.mark(view, ctx);
       for (const p of team.children) {
         const i = p.userData.neighbor;
         const id = p.userData.delivery?.ward;
@@ -510,6 +556,7 @@ const FrostPromenade = (() => {
     const run = Math.hypot(a, b);
     let dist = 0;
     if (run) {
+      w.station = false;
       w.frontage = null;
       w.inspect = null;
       const sn = Math.sin(w.yaw),
@@ -566,8 +613,9 @@ const FrostPromenade = (() => {
     const w = view.stroll,
       t = view.t,
       cam = w.camera;
-    if (FrostQuayWalk.refresh(view, w) || w.plan !== view.planSignature) {
+    if (FrostQuayWalk.refresh(view, w) || w.plan !== view.planSignature || w.hasFlag !== !!view.standard) {
       w.grid = survey(view);
+      w.hasFlag = !!view.standard;
       w.branches = null;
       Object.assign(w, P.nearest(w.grid, w.x, w.z));
       w.plan = view.planSignature;
@@ -594,14 +642,17 @@ const FrostPromenade = (() => {
     view.scene.background = view.scene.fog.color;
     view.landscape.visible = true;
     view.hero.visible = view.ring.visible = view.weather.visible = false;
-    if (view.standard) view.standard.scale.setScalar(1);
+    if (view.standard) {
+      view.standard.scale.setScalar(1);
+      view.standard.userData.wind?.(t);
+    }
     for (const m of view.houses.children) m.visible = true;
     for (const obj of [view.gate.userData.rotor, view.people, view.machines])
       if (obj.parent !== view.scene) view.scene.add(obj);
-    for (const hub of view.machines.children)
-      if (!hub.userData.stopped) hub.children[0].rotation.z = 0.633 + t * hub.userData.speed;
+    for (const hub of view.machines.children) Art.automata.advance(hub, t);
     for (const smoke of view.chimneys.children) smoke.userData.advance(t, cam);
     view.gate.userData.spin(t);
+    Art.tributes.draw(view, t);
     if (view.beam) {
       view.beam.visible = true;
       view.beam.rotation.y = -1.19 + t * 0.397;
@@ -612,6 +663,9 @@ const FrostPromenade = (() => {
     view.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * view.lampScale;
     view.gateLight.intensity = 32 + 5 * Math.sin(t * 2);
     w.fjord.userData.advance(t, view.mood);
+    view.posthouse?.move(t, view.lampScale);
+    Art.harborlife.update(view, t);
+    Art.seasonal.advance(view, t);
     view.people.userData.walk(t, w, dt);
     FrostQuayWalk.advance(view, w, dt);
     w.interest = focus(view);
@@ -621,7 +675,12 @@ const FrostPromenade = (() => {
     // behind walls. Photographs always render the full scene independently.
     if (view.software && w.pace < 0.0001 && !w.drag) {
       const moving = [view.people, view.chimneys, view.machines, view.gate.userData.rotor];
+      if (view.standard) moving.push(view.standard);
       if (view.beam) moving.push(view.beam);
+      if (view.posthouse) moving.push(view.posthouse.live);
+      if (view.tribute) moving.push(view.tribute);
+      if (view.harborlife) moving.push(view.harborlife.live);
+      if (view.seasonal) moving.push(view.seasonal.live);
       if (w.quay) moving.push(w.quay.life, ...w.quay.docks.userData.mills.values());
       const frameKey = [
         w.x,
@@ -632,11 +691,11 @@ const FrostPromenade = (() => {
         view.mood,
         view.w,
         view.h,
-        w.plan,
+        Art.picket?.scenery(view) ?? w.plan,
         w.quay?.docks.userData.version,
       ].join("|");
       (w.cache ??= Art.survey.scenery()).draw({ view, camera: cam, moving, frameKey });
-    } else view.gl.render(view.scene, cam);
+    } else Art.lighting.render(view, view.scene, cam);
     display(view, dt);
   }
   function zoom(w, amount) {
@@ -654,6 +713,7 @@ const FrostPromenade = (() => {
     press,
     release,
     lookout,
+    inspectPicket,
     visit,
     watch,
     quay,

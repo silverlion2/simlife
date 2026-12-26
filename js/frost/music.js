@@ -15,7 +15,7 @@ const FrostMusic = (() => {
       ? 1
       : game.town
         ? 0
-        : game.zone === 3 || game.siege || game.wreck || (game.delve && game.delve.stations[1].spawned)
+        : game.finale || game.zone === 3 || game.siege || game.wreck || (game.delve && game.delve.stations[1].spawned)
           ? 3
           : 2;
   function create(ctx) {

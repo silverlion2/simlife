@@ -619,3 +619,65 @@ When the six legs plant, walk into the inner refuge and stop against the brass c
 带上锯足潮蟹后按 V。朝并排的两个敌人出击，潮蟹会沿两人之间的空隙收螯接近，再左右探夹。重叠的钳口只能伤害同一目标一次。另一名敌人能挡住冲刺或让另一侧的钳子落空。出手之后改变站位也可以躲过钳击。
 
 无论钳击是否命中，九片潮甲持续 3.5 秒或承受一次攻击。先计算主动架挡、被动格挡、减伤和护衬，潮甲再吸收余力。超出的部分交给后续护盾和生命值。无敌与完全架反都保留潮甲。在演武场按 F3 回看每侧钳口和潮甲的独立落点。标注中的前一个数字是抵消量，后一个数字是这次传到潮甲的伤害。
+
+### The lamp beyond the harbor • 雾尽长歌
+
+A normal campaign begins with one level-one knight, starter gear, three buildings and a working expedition. Preserve earned progression, challenge, equipment choice and existing saves. The PC release should support a complete first playthrough with local saves and no connection, paid gates, imported characters or real-world appointments.
+
+- F1 opens the keeper’s field book at the current step. It gives one next action, explains how either the squad or the city can help and lets a player jump to the relevant place. Side chapters belong to the same harbor and can be pursued at the player’s pace.
+- Regular foes collaborate differently in each of the three inland regions. Show wind-up, contact and recovery. Players can interrupt attacks or turn enemy positioning to their advantage.
+- A chosen hunting order trades runes from expeditions for control over the next eligible piece of boss loot. The metalwork is visible on the equipped character. Preserve the rolled quality, the value of untargeted drops and the player’s locked items.
+- The tide bridge is a working piece of city infrastructure. Choose structural materials, balance a span on a test rig and operate shipping shifts. Its traffic depends on the way the player developed this harbor. Building it is optional.
+- The homecoming remains a complete ending. A coda unlocks on that save. Sail beyond the breakwater, break three bindings on a living sky whale and bring the final light back to the city. The goal is rescue. An interrupted attempt must never cost a voyage life or claim credit for another guardian. Skilled players can return for a more demanding performance.
+
+### One campaign on more than one computer
+
+The existing JSON export remains the transfer format. Keep the one active harbor and a small, local history of restore points. On opening a second window, protect the writer. On unexpected external modification, pause writes and offer an export of unsaved progress. Present previews before recovery, preserve the previous campaign when starting over, and keep a readable path to download a valid save even on a device that rejects storage. No cloud account, background service or network dependency.
+
+### 北境驿路
+
+Carry a light from 霜港 to three settlements on the far side of the inland passes. Each region becomes available after its normal guardian falls and the previous settlement receives a first delivery. The roads are optional for existing characters, including those with a voyage in progress. Never give an upgraded vehicle or siege gear to a fresh character.
+
+The knight travels on foot. Travel has to stay playable with either mouse or keyboard and either camera. Branches change which people, supplies and dangers the player encounters. The crew of the running side expedition can assist on the road. Restore a broken crossing, rescue a resident, hold off an attack on the cart and reach a unique guardian. Let players see what the cart carries, how much damage it takes, where to stand and how to recover at a stop. The player can choose a loadout at the depot, improve real parts over subsequent deliveries, and bring a new piece of equipment into future combat.
+
+Every journey must be safe to quit. The postmaster can recall a trip from its last safe stopping point. Never pay out twice for reaching a stop. New routes, goods and harder crossings are earned through play, with the original city and heroes kept intact.
+
+### 灯下街坊
+
+霜港的六位街坊可在城内直接交谈。守卫长洛岑和面包师阿芙从新档就在街上，其余居民随港城成长抵达。可以用鼠标跟上一个移动的人，也可以步行到他身边按互动键。谈话时继续按本机时间结算独立远征，人物和镜头留在实际街道。保留原来的城政厅与巡城操作。
+
+每个人对主线、初次见面、委托的三个阶段和值守有自己的回应。问清来历、领取工作、查看分工、交付、任命和离开要有清楚的选择。开市、消耗物资和更换值守先展示后果。任一次交付通过同一份库存、信任与进度结算。旧角色保留已接的委托，未开市也能先和居民说话。
+
+共同修复的六盏路灯纪念六段友谊。灯架、灯色、纹样和刻字取自实际完成的委托。角色可以在城内回看居民赠言。城市进度通过可见的变化来表达，不给新人物预先发放资源或战力。
+
+### 霜港守夜
+
+从开市后的街坊委托里解锁三场可重玩的夜战。每位街坊会为自己的灯讲一段故事。每夜点亮一对街灯，在自己的港城走位，把灯与骑士间的光绳扫过敌人。障碍会切断光路。打通旧城的十字路口、利用工坊设施和横版队员的特长，最后在长街迎战牵灯傀师。保留原有的全套战斗、格挡、装备和药剂。支持第一次到访、重复挑战、区域与伙伴未解锁、主动撤退和战败。守夜不会破坏已建的建筑、改变税率或中断横版小队。
+
+### 人物与装备
+
+保留满盔骑士的初始装束。提供露面和隐藏头盔的选择，角色面貌能随存档往返。所有外观与实装属性相互独立。玩家可以在穿上前比较套装收益，查看当前武器的出手与属性上限。试搭期不得回写物品、套装或存档。
+
+从 M 打开的秘境之门同时显示三座主线秘境、八条支线的去向、横版小队与下一步目标。新角色可以先了解锁定内容，开市后可备军需，归航后可从同一位置进入极光灯台。难度只作用于主线这一组。
+
+战斗时保留英雄正前方视野。目标情报在右侧显示，守恒原有的精确架挡和闪避窗口。近战预警按当前站位预测敌方刃口到达时间，允许移动脱离。在桌面操控中关闭目标情报会一起隐藏读招提示。
+
+## 近海引航
+
+在同一座霜港的船坞掌舵。新档可重走失踪船队最后的航程，临时借用引航艇。航路随着三座秘境、海堤、造船与归航依次打开。七条航路各三阶，涵盖搜救、辨灯、伏击、破冰、抢门、护航与登舰。船首像由玩家建造和选用，船体和纹章来自东岸船坞。横版小队照常远征，当前路线带来不同的随行技能。完成一段就能安全回港，最后的登舰战可在靠船后休整、换装、读档再战。无需氪金、签到或限时在线。
+
+### 初到霜港
+
+第一次用这台电脑进游戏时，在东码头登记称呼、试挥七类兵器、选脸和披风。按 Enter 用当前选择入港，Esc 使用旅者初装。已有进度的玩家从上次的港城继续，回城按 Esc 可再次到东码头。不拖慢普通续玩，不抢占损坏存档恢复和显卡恢复流程。试装用背包中本就免费的改型，不增加属性点、附魔、强化、质量或物品。守灯人的称呼可以留空。旧档不要求补登记。
+
+首次进港可以直接选用另一台电脑导出的角色文件。先看角色本人、称呼、等级、建筑、章节、存档时间，确认后结算一次离线远征。选错、重复选择、取消、只旋转、试招和留影都不应落盘。重新进港时，试装不暂停已经出发的小队。
+
+### 连招可读性与秘境远景
+
+普攻在冷却的最后 128 毫秒允许一次独立点按。移动准星后仍用点按时的地面方向。新指令不能越过招架、闪避、换装、瞄准器具和施法。技能图标同时展示主手造型、三段攻击进度与连招剩余时间。保留按住连续出手与六箭射术的逐次计分。
+
+近身镜头采用实际的远山、炉城与冰城建筑。地标要帮助玩家判断镜头转向。山脊雪线、堡楼、桥跨和炉芯在自由环视与拍照时固定在同一世界坐标上。战斗范围、敌人行为、碰撞和掉落不受远景影响。
+
+### 暂停时查阅
+
+打开菜单冻结动作和战场计时，小队保留实际的出战或休整状态。当前地点、角色和小队进度在暂停页左侧可见。新档和旧档均可查操作，无需提前解锁内容。按斜杠或点「操作指南」查找按键、系统和材料。用多个词缩小结果，搜不到时给出可用的例子。使用本机改键结果，避免把其他电脑的习惯写入角色档。暂停中可以直接打开存档管理。

@@ -22,6 +22,7 @@ const FrostPC = (() => {
     "Digit1",
     "Digit2",
     "Digit3",
+    "Digit4",
   ];
   const names = [
     "武器普攻",
@@ -42,6 +43,7 @@ const FrostPC = (() => {
     "切换兵装 Ⅰ",
     "切换兵装 Ⅱ",
     "切换兵装 Ⅲ",
+    "使用机关",
   ];
   const presets = [
     ["aim", 2],
@@ -76,7 +78,7 @@ const FrostPC = (() => {
       const p = JSON.parse(raw);
       // Upgrade only complete older layouts. Keep every physical binding,
       // including digits previously used for skills or movement.
-      if (Array.isArray(p?.keys) && [14, 15].includes(p.keys.length)) {
+      if (Array.isArray(p?.keys) && [14, 15, 18].includes(p.keys.length)) {
         for (let i = p.keys.length; i < defaults.length; i++) {
           const next = [defaults[i], ...defaults.slice(0, i)].find((k) => !p.keys.includes(k));
           p.keys.push(next);
@@ -234,14 +236,21 @@ const FrostPC = (() => {
     guide.style.setProperty("--here", ((100 * edge) / extent).toFixed(2) + "%");
     return true;
   }
+  function marked(g,p) {
+    if (!p.focus || g.town || g.result || g.practice?.shooting) return null;
+    const t = g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
+    return t && t.hp > 0 ? t : null;
+  }
   function target(g, p, el, m) {
-    const t =
-      g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
+    const t = marked(g,p);
     el.hidden = !!g.practice?.shooting || !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
     if (el.hidden) return;
     const boss = t.kind === 2,
       zone = g.zone;
     const name =
+      (g.vigil || g.boarding) && t.name ? t.name :
+      t.roadborn != null ? FrostRoadborn.names[t.roadborn] :
+      t.mooring != null ? FrostCanto.names[t.mooring] :
       t.hollow != null
         ? FrostHollows.names[t.hollow]
         : t.deep != null
@@ -271,8 +280,10 @@ const FrostPC = (() => {
         Math.max(0, t.star.until - g.time).toFixed(1) +
         "s"
       : "";
+    el.classList.toggle("primary-foe",boss);
+    el.classList.toggle("plain-foe",boss&&!affix&&!imprint);
     el.querySelector("b").textContent = affix + name + imprint;
-    el.querySelector("span").textContent = t.hp + " / " + t.max;
+    el.querySelector("span").textContent = Math.min(t.max, Math.max(0, t.hp)) + " / " + t.max;
     const ice = FrostConditions.ice(t);
     const readyToBind = threat?.move && FrostFencing.intercept(g) === t;
     const cover = FrostBulwark.ready(t) ? FrostBulwark.styles[t.buckler.zone] : null;
@@ -352,8 +363,9 @@ const FrostPC = (() => {
             : " · 刃距内";
     }
     const guided = distanceGuide(g, t, el, gap);
+    const order = t.charging ? FrostWarband.hint(t) : FrostRoadborn.hint(t) || FrostRegalia.hint(t);
     el.querySelector("small").textContent =
-      gap.toFixed(guided ? 2 : 1) + " 米" + (guided ? "" : cue) + "　·　" + detail + damaged;
+      gap.toFixed(guided ? 2 : 1) + " 米" + (guided ? "" : cue) + "　·　" + (order || detail) + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
     clasps(t, el.querySelector(".armor-meter"), m);
     const state = el.querySelector("em");
@@ -372,10 +384,12 @@ const FrostPC = (() => {
       if (state.textContent !== caption) state.textContent = caption;
     }
     el.classList.toggle("open", vulnerable);
-    el.classList.toggle("threat", !!(threat || t.hunt || t.aim || t.order || t.rush || t.sweep));
+    el.classList.toggle("threat", !!(order || threat || t.hunt || t.aim || t.order || t.rush || t.sweep));
+    return t;
   }
   return {
     target,
+    marked,
     defaults,
     names,
     fresh,

@@ -1,0 +1,394 @@
+/* The east pier is rendered live over a full-bleed view of our harbor.
+   Leave the beam, the ridge line and the view across the fjord open. */
+#entryHaven {
+  --cream: #f7e2b9;
+  --steel: #b3c6ce;
+  --sun: #f9ce81;
+  --amber: #ddb073;
+  --breath: clamp(9px, 2.4vh, 34px);
+  --intro: clamp(14px, min(1.27vw, 2.05vh), 25px);
+  position: fixed;
+  z-index: 26;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #06111f;
+  color: var(--cream);
+  font: 500 var(--intro)/1.5 var(--serif);
+  text-shadow: 0 2px 6px #000;
+  outline: 0;
+}
+#entryVista, .entry-stage, .entry-vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#entryVista {
+  object-fit: cover;
+  object-position: 46% 26%;
+  pointer-events: none;
+  z-index: -3;
+}
+.entry-stage {
+  cursor: grab;
+  z-index: -2;
+}
+.entry-stage:active { cursor: grabbing }
+.entry-stage canvas { width: 100%; height: 100%; display: block }
+.entry-vignette {
+  pointer-events: none;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #06101aef, #050f1cc7 26%, #050f1c8a 36%, transparent 51%),
+    linear-gradient(#0109175c, transparent 11%, transparent 82%, #020711bf 100%),
+    radial-gradient(ellipse at 61% 54%, transparent 59%, #020812ad 98%);
+}
+.entry-desk {
+  --desk: clamp(321px, min(33.35vw, 57vh), 678px);
+  position: absolute;
+  left: clamp(36px, 5vw, 148px);
+  width: var(--desk);
+  top: 50%;
+  transform: translateY(-49%);
+  display: grid;
+  gap: clamp(19px, 4.9vh, 78px);
+}
+.entry-desk h1,.entry-desk h2,.entry-desk p { margin: 0 }
+.entry-desk header {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  justify-content: start;
+  gap: var(--breath) 1.1em;
+}
+#entryGame::before,#entryGame::after { content: none }
+#entryGame {
+  display: block;
+  white-space: nowrap;
+  grid-row: 1;
+  grid-column: 1;
+  font: 900 clamp(60px, min(7.3vw, 12vh), 162px)/1.15 var(--serif);
+  letter-spacing: .17em;
+  text-indent: -.038em;
+  color: var(--cream);
+  background: linear-gradient(165deg,#fff9eb 12%,#ffe8b5 49%,#e1b775 72%,#fbdaa5 91%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 1px #54321e) drop-shadow(0 0 19px #dfa74e4f);
+}
+.entry-mark {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: var(--amber);
+  font-weight: 700;
+  width: fit-content;
+  margin-left: -.54em;
+}
+.entry-mark svg { height: clamp(45px, 8.25vh, 121px); width: auto }
+.entry-mark span { writing-mode: vertical-rl; letter-spacing: .35em; font-size: 1.16em; line-height: 1.36 }
+.entry-desk header p {
+  grid-column: span 2;
+  font-size: 1em;
+  line-height: 1.87;
+  letter-spacing: .062em;
+  color: #e6ded2;
+  text-shadow: 0 2px 4px #090c12, 0 0 10px #010816;
+}
+.entry-fitting { position: relative; display: grid; grid-template-columns:minmax(0,1fr) }
+.entry-fitting section { grid-area: 2 / 1 }
+.entry-fitting section[inert] { visibility: hidden; pointer-events: none }
+.entry-fitting nav {
+  display: flex;
+  gap: 1.95em;
+  border-bottom: 1px solid #e4c88c4f;
+  margin-bottom: var(--breath);
+}
+#entryHaven button:focus-visible, #entryName:focus-visible {
+  outline: 2px solid #ffdc92;
+  outline-offset: 3px;
+}
+.entry-fitting nav button {
+  position: relative;
+  min-width: 3em;
+  padding: .25em 0 .7em;
+  letter-spacing: .086em;
+  color: var(--steel);
+}
+.entry-fitting nav button:last-child {
+  letter-spacing: .05em;
+  margin-left: auto;
+  min-width: 0;
+  font-size: max(13px,.86em);
+}
+.entry-fitting nav button[aria-pressed="true"] {
+  color: #ffe4ac;
+  font-weight: 800;
+}
+.entry-fitting nav button[aria-pressed="true"]::before {
+  content: "";
+  background: linear-gradient(90deg, transparent,#f8bf68 13%,#fff1bb,#f8bf68 87%, transparent);
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  box-shadow: 0 -3px 16px #f8ae56a6;
+}
+.entry-fitting nav button[aria-pressed="true"]::after {
+  content: "";
+  width: .38em;
+  height: .38em;
+  background: #ffe4a2;
+  transform: rotate(45deg);
+  position: absolute;
+  inset: auto 0 -.19em;
+  margin: 0 auto;
+}
+.entry-weapons, .entry-swatches, .entry-looks {
+  display: grid;
+  grid-template-columns: repeat(7,1fr);
+  gap: max(6px, .62em);
+}
+.entry-weapons button { color: var(--steel); font-size: max(13px,.88em); letter-spacing: .04em }
+.entry-weapons i {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  display: block;
+  margin-bottom: .6em;
+  box-shadow: 0 0 0 1px #94a7b45e, inset 0 0 9px #0006;
+  background-color: #0a131ee6;
+  border-radius: 2px;
+  transition: box-shadow .21s;
+}
+.entry-weapons button[aria-pressed="true"] { color: #ffe6b3; font-weight: 700 }
+.entry-weapons button[aria-pressed="true"] i, .entry-swatches button[aria-pressed="true"] i {
+  box-shadow: 0 0 0 1px #ffeebd, 0 0 0 3px #a57737, 0 2px 24px #f19c404f, inset 0 0 10px #ffc35a77;
+  position: relative;
+}
+.entry-weapons button:hover i, .entry-swatches button:hover i { outline: 1px solid var(--sun) }
+.entry-cut {
+  margin-top: var(--breath);
+  display: grid;
+  gap: .54em;
+}
+.entry-cut h2 { display: flex; align-items: center; gap: .75em; font-size: 1.45em; font-weight: 700; letter-spacing: .06em }
+.entry-cut h2 small { font-size: .62em; color: var(--amber); font-weight: 500 }
+.entry-cut p { font-size: max(14px,.97em); line-height: 1.79; height: 3.58em; color: #ece6d9; text-wrap: balance }
+.entry-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6em;
+  font: 400 max(12px,.84em)/1.64 var(--sans);
+  color: var(--steel);
+  font-variant-numeric: tabular-nums;
+}
+.entry-stats b { font-weight: 500; color: var(--sun) }
+#entryLook {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .58em;
+}
+#entryHaven[data-stage="load"] #entryDepart { letter-spacing: .12em }
+#entryLook label, .entry-cloth {
+  display: flex;
+  gap: 1.25em;
+  align-items: center;
+}
+#entryName {
+  flex: 1;
+  min-width: 0;
+  padding: .5em .85em;
+  background: #0a131fcf;
+  border: 1px solid #8b806a;
+  font: inherit;
+  user-select: text;
+  color: var(--cream);
+  letter-spacing: .08em;
+}
+#entryName::placeholder { color: #b0babe }
+#entryName[aria-invalid="true"] { border-color: #fa8c70 }
+.entry-looks {
+  grid-template-columns: repeat(3,1fr);
+  margin: .25em 0;
+  font-size: max(13px,.93em);
+}
+.entry-looks button {
+  padding: .5em 0;
+  border: 1px solid #91a0ad6b;
+  background: #0a18259c;
+  color: #dbe1e3;
+}
+.entry-looks button[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: linear-gradient(#6d502cea, #332819e0);
+  color: #ffeabd;
+}
+.entry-cloth { justify-content: space-between; font-size: max(13px,.9em); color: #e5e8e5 }
+#entryHelm { color: var(--sun); padding: .27em 0 }
+.entry-swatches { grid-template-columns: repeat(8,1fr); gap: .8em }
+.entry-swatches button { padding: .15em 0 }
+.entry-swatches i {
+  display: block;
+  height: max(21px,1.56em);
+  border-bottom: 2px solid var(--lustre);
+  box-shadow: 0 0 0 1px #a7a18b82;
+  background:
+    linear-gradient(109deg,#03060a0f 14%,#232d4352 22%,#fff3 42%,transparent 73%,#0002 85%),
+    var(--cloth);
+}
+#entryHaven kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 max(11px,.83em)/1.27 var(--sans);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  letter-spacing: .02em;
+  padding: .17em .45em;
+  margin-left: .45em;
+  opacity: .84;
+}
+#entryDepart {
+  --notch: .6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  color: #2b1907;
+  font-weight: 900;
+  font-size: 1.2em;
+  letter-spacing: .23em;
+  width: 100%;
+  padding: .73em;
+  clip-path: polygon(var(--notch) 0,calc(100% - var(--notch)) 0,100% var(--notch),100% calc(100% - var(--notch)),calc(100% - var(--notch)) 100%,var(--notch) 100%,0 calc(100% - var(--notch)),0 var(--notch));
+  background: linear-gradient(#fff3ca 0%,#c79455 84%,#9b6a32 91%,#f8dda1 99%);
+  text-shadow: 0 1px 2px #ffedb7;
+}
+#entryDepart::before,#entryDepart::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  clip-path: inherit;
+  background: #52341b;
+}
+#entryDepart::after {
+  inset: 3px;
+  box-shadow: inset 0 0 0 1px #ffe6a670;
+  background:
+    linear-gradient(97deg,#5526024d, transparent 20%, transparent 80%, #52230566),
+    linear-gradient(#f7da99 0,#edc379 27%,#d49c50 92%,#c28c47 98%);
+}
+#entryDepart:focus-visible::before { background: white }
+#entryDepart:focus-visible { filter: brightness(1.25) }
+#entryDepart kbd { position:absolute; right: 1.3em; font-size: max(11px,.62em) }
+.entry-actions { text-align: center }
+#entryAlert {
+  padding-top: .95em;
+  color: #bdcbd1;
+  font-size: max(12px,.82em);
+  text-align: center;
+  height: 2.6em;
+}
+#entryAlert.bad { color: #ffba98 }
+.entry-move,.entry-corner {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1.75em;
+  font-size: max(13px,.9em);
+  color: #ebdbc2;
+}
+.entry-corner {
+  top: max(16px, 3vh);
+  right: max(23px, 3vw);
+  text-shadow: 0 2px 4px #000;
+}
+.entry-move { left: 69.4%; bottom: max(15px,2.6vh); transform: translateX(-50%) }
+.entry-corner button,.entry-move button {
+  white-space: nowrap;
+  display: flex;
+  gap: .28em;
+  align-items: center;
+  padding: .55em .34em;
+  font-weight: 600;
+  text-shadow: 0 2px 4px #000,0 0 5px #051123;
+}
+.entry-move button + button, .entry-corner button + button { position: relative }
+.entry-move button + button::before,.entry-corner button + button::before {
+  position: absolute;
+  left: -.9em;
+  content: "";
+  height: 1.3em;
+  width: 1px;
+  background: #e9e1c18c;
+}
+.entry-move svg { width: 3.8em; height: auto; color: var(--sun); margin-right: .2em }
+#entryHaven.entry-still .entry-stage, #entryHaven.entry-still .entry-move, #entryHaven.entry-still #entryPhoto { display: none }
+@media (max-aspect-ratio: 3/2) {
+  .entry-move { left: 71.4% }
+  .entry-desk { left: 4.21vw }
+  .entry-vignette {
+    background: linear-gradient(90deg,#020c1ae8,#030d19ad 29%,transparent 57%),linear-gradient(transparent 81%,#040a15e0);
+  }
+}
+@media (max-height: 688px) {
+  #entryHaven { --breath: 10px; --intro: 14px }
+  .entry-desk { gap: 20px }
+  #entryGame { font-size: 64px }
+  .entry-mark svg { height: 46px }
+  .entry-looks button { padding: .38em 0 }
+  #entryLook { gap: .45em }
+  .entry-cut { gap: .35em }
+  #entryDepart { padding: .55em }
+}
+@media (prefers-reduced-motion: reduce) {
+  #entryHaven * { transition: none }
+}
+
+#entryLoad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  color: #e9e2d7;
+}
+#entryHaven[data-stage="load"] .entry-fitting nav { visibility: hidden }
+#entryHaven[data-stage="load"] .entry-fitting::before {
+  content: "待恢复的守灯人";
+  position: absolute;
+  padding: .25em 0 .7em;
+  color: var(--sun);
+  letter-spacing: .145em;
+}
+#entryLoad h2 {
+  font-size: 1.5em;
+  font-weight: 700;
+  color: var(--cream);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .54em;
+  align-items: baseline;
+}
+#entryRank { color: var(--sun); font: 500 .64em var(--sans) }
+#entryLoad time,.entry-record { color: var(--steel); font: max(12px,.84em) var(--sans) }
+.entry-record { display: flex; align-items: baseline; gap: 2em }
+#entryLoad p { font-size: .95em; line-height: 1.7 }
+#entryLoad button { font-size: .95em; color: var(--sun); padding: .35em 0 }
+#vitals strong.has-name {
+  display: inline-block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  vertical-align: bottom;
+  max-width: calc(100% - var(--badge,0px) - var(--ward,0px));
+}
+#vitals:has(#wornSigil:not([hidden])) { --badge: 50px }
+#vitals:has(#ward:not([hidden])) { --ward: 65px }
+@media (max-width: 1040px) {
+  #vitals:has(#wornSigil:not([hidden])) strong.has-name { display: none }
+}

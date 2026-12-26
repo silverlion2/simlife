@@ -41,7 +41,7 @@ const FrostBulwark = (() => {
     const low = zone === 2 && (strong || arm === 2) ? styles[2].hp : 1;
     return max(low, Math.round(effort[arm] * gain * force));
   }
-  const strikeKinds = new Set(["blade", "cross", "arrow", "salvo", "art", "flurry", "riposte"]);
+  const strikeKinds = new Set(["blade", "cross", "arrow", "salvo", "art", "flurry", "riposte", "shuttle"]);
   const rising = 0.233,
     falling = 0.181;
   function create(zone, lesson = false) {
@@ -437,7 +437,8 @@ const FrostBulwark = (() => {
       }
       return 0;
     }
-    const arm = source === "arrow" || source === "salvo" ? 3 : g.s.equip[0]?.imprint?.skin || 0;
+    const shuttle = source === "shuttle";
+    const arm = source === "arrow" || source === "salvo" || shuttle ? 3 : g.s.equip[0]?.imprint?.skin || 0;
     const combo = source === "blade" ? g.h.combo : stroke;
     const strong = charged(source) || (combo === 2 && (!pass || pass.last));
     const mark = arm === 3 && "shieldRay" in origin ? origin.shieldRay : meet(e, origin, arm, strong);
@@ -452,7 +453,9 @@ const FrostBulwark = (() => {
       return 1;
     }
     const gain = source === "art" ? clamp(force * 1.37, 1.55, 3.331) : strong ? 1.846 : 1;
-    const loss = pressure(
+    // A thrown blade crosses the same raised rim as an arrow but has
+    // neither the equipped weapon's mass nor a fitted arrowhead.
+    const loss = shuttle ? 31 * force * (1 + g.attributes.m.force * 0.01) : pressure(
       g.attributes,
       arm,
       a.zone,

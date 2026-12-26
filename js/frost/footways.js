@@ -9,6 +9,10 @@ const FrostFootways = (() => {
     mx = 330,
     mz = 285;
   const regions = new WeakMap();
+  // A waist-high planter blocks a visitor's feet but need not hide an
+  // object on the wall behind it. Only streets with a barracks allocate
+  // this optional eye slice. It never participates in movement.
+  const eyes = new WeakMap();
   const berths = [-10.42, 0.614, 11.668];
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const key = (x, z) => Math.round(z * unit + mz) * W + Math.round(x * unit + mx);
@@ -38,8 +42,9 @@ const FrostFootways = (() => {
   ];
   const within = (map, x, z) => deck(x, z) || (z > 27.62 && !!regions.get(map)?.(x, z));
   const clear = (map, x, z) => within(map, x, z) && !map[key(x, z)];
-  function make(extension = null) {
+  function make(extension = null, sight = false) {
     const cells = new Uint8Array(W * H);
+    const eye = sight ? new Uint8Array(W * H) : null;
     function block(x, z, r, t = r) {
       const x0 = clamp(Math.round((x - r) * unit + mx), 0, W - 1),
         x1 = clamp(Math.round((x + r) * unit + mx), 0, W - 1);
@@ -47,8 +52,10 @@ const FrostFootways = (() => {
         let i = Math.max(0, Math.round((z - t) * unit + mz));
         i <= Math.min(H - 1, Math.round((z + t) * unit + mz));
         i++
-      )
+      ) {
         cells.fill(1, i * W + x0, i * W + x1 + 1);
+        if (eye) eye.fill(1, i * W + x0, i * W + x1 + 1);
+      }
     }
     // Rasterize two vertical edges and the silhouette of each triangle
     // through a slice from the visitor's hip to just above the eyes.
@@ -86,9 +93,16 @@ const FrostFootways = (() => {
         const zs = Math.max(0, Math.round(Math.min(z, z1, z2))),
           ze = Math.min(H - 1, Math.round(Math.max(z, z1, z2)));
         if (xe < xs || ze < zs) continue;
+        // Use the same transformed vertices. The small sight target sits
+        // at 1.74 m, the standing eye at 1.82 m. Keep a conservative band
+        // to either side, and don't inflate a visual line by body radius.
+        const tall = eye && Math.max(u, v, w) >= 1.624 && Math.min(u, v, w) <= 2.18;
         // Most scenery is made from tiny triangles, vertical posts or walls.
         if (xe - xs < 3 || ze - zs < 3) {
-          for (let j = zs; j <= ze; j++) cells.fill(1, j * W + xs, j * W + xe + 1);
+          for (let j = zs; j <= ze; j++) {
+            cells.fill(1, j * W + xs, j * W + xe + 1);
+            if (tall) eye.fill(1, j * W + xs, j * W + xe + 1);
+          }
           continue;
         }
         for (let j = zs; j <= ze; j++) {
@@ -109,8 +123,12 @@ const FrostFootways = (() => {
             lo = Math.min(lo, first, last);
             hi = Math.max(hi, first, last);
           }
-          if (lo <= hi)
-            cells.fill(1, j * W + Math.max(xs, Math.round(lo)), j * W + Math.min(xe, Math.round(hi)) + 1);
+          if (lo <= hi) {
+            const start = j * W + Math.max(xs, Math.round(lo)),
+              end = j * W + Math.min(xe, Math.round(hi)) + 1;
+            cells.fill(1, start, end);
+            if (tall) eye.fill(1, start, end);
+          }
         }
       }
     }
@@ -130,6 +148,10 @@ const FrostFootways = (() => {
           }
         }
       if (extension) regions.set(grid, extension);
+      if (eye) {
+        if (extension) regions.set(eye, extension);
+        eyes.set(grid, eye);
+      }
       return grid;
     }
     return { block, mesh, finish };
@@ -174,6 +196,7 @@ const FrostFootways = (() => {
       if (!clear(cells, p.x + (dx * j) / dist, p.z + (dz * j) / dist)) return false;
     return true;
   }
-  return { lookouts, berths, make, clear, deck, floor, nearest, move, visible };
+  const sight = (cells, p, t, margin) => visible(eyes.get(cells) ?? cells, p, t, margin);
+  return { lookouts, berths, make, clear, deck, floor, nearest, move, visible, sight };
 })();
 if (typeof module !== "undefined") module.exports = FrostFootways;

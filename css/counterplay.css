@@ -1,0 +1,172 @@
+/* Desktop fight. Preserve the middle of the floor, including the chase
+   camera's attack read, and keep all steering buttons above each other. */
+#hud:has(#place.encounter) {
+  --flank: min(24px,2vw);
+  --plate-top: 242px;
+  --plate-w: clamp(249px,21vw,303px);
+  --kit-left:clamp(16px,1.8vw,36px);
+}
+#hud #place.encounter{
+  --title-half:max(172px,calc(50vw - 350px));
+  top:14px;max-width:calc(2 * var(--title-half));
+  text-align:center;
+  anchor-name:--enemy-title;
+}
+#hud #place.encounter:not(.duel){width:max-content;min-width:min(319px,33vw)}
+#hud #place.encounter:not(.duel) div{justify-content:center}
+#hud #place.encounter div{
+  font-size:clamp(18px,2.45vh,24px);gap:10px;
+  line-height:1.38;
+}
+#hud #place.encounter div b{
+  white-space:normal;text-wrap:balance;letter-spacing:.092em;
+}
+#hud #place.encounter div:before,#hud #place.encounter div:after{
+  flex:0 1 52px;min-width:21px;
+}
+#hud #place.encounter small{
+  margin:auto;display:block;letter-spacing:.045em;
+  font:600 clamp(13px,1.65vh,17px)/1.5 var(--sans);
+  padding:2px 10px 3px;
+  background:linear-gradient(90deg,#151d2a00,#0d121cca 14% 86%,#181d2900);
+  white-space:normal;text-wrap:balance;
+  text-shadow:0 1px 2px #000,0 2px 6px #000;
+}
+#hud #place.encounter:not(.duel) small{margin-top:2px}
+#hud #place.duel {width:clamp(324px,33.6vw,490px)}
+#hud #place.encounter #bossMeter{margin:3px 4px}
+#hud #place.encounter #beat:not([hidden]){
+  --stitch:#ff956c;
+  display:flex;
+  align-items:center;justify-content:center;
+  width:min(100%,360px);margin:1px auto 0;padding:2px 18px;
+  background:linear-gradient(90deg,transparent,#060d14dd 16% 84%,transparent);
+  color:var(--stitch);
+  font:bold clamp(13px,1.6vh,17px)/1.5 var(--sans);
+  text-shadow:0 1px 3px black;letter-spacing:.046em;
+  font-variant-numeric:tabular-nums;
+}
+#hud #place #beat i{
+  height:4px;flex:1 1 1px;position:relative;
+  background:
+    linear-gradient(90deg,var(--stitch) 0 var(--tick),transparent var(--tick) 100%),
+    linear-gradient(90deg,#59484a calc(100% - var(--guard)),#6ba799 calc(100% - var(--guard)));
+  box-shadow:0 1px 1px #000;
+}
+#hud #place #beat i:after{
+  position:absolute;content:"";width:6px;height:6px;left:var(--tick);top:50%;translate:-50% -50%;
+  rotate:45deg;background:#fff0be;box-shadow:0 0 5px var(--stitch);
+}
+#hud #place #beat i:last-child{transform:scaleX(-1)}
+#hud #place #beat span{margin:0 1em;min-width:7.2em;white-space:normal}
+#hud #place.encounter #beat[data-tone="counter"]{--stitch:#89ffdd}
+#hud #place.encounter #beat[data-tone="bind"]{--stitch:#ffde80}
+#hud #place.encounter #beat[data-tone="held"]{--stitch:#bfe5ff}
+#hud #place.encounter #beat[data-tone="clear"]{--stitch:#bdd2c3}
+
+#hud:has(#place.encounter) #return {
+  white-space:nowrap;right:var(--flank);top:calc(var(--plate-top) - 44px);
+}
+#hud:has(#place.encounter) #routeChart{
+  top:calc(var(--plate-top) - 44px);right:calc(146px + var(--flank));
+}
+#hud:has(#place.encounter) #focusFoe{
+  top:var(--plate-top);left:auto;right:var(--flank);
+  width:var(--plate-w);min-width:0;translate:0;
+  pointer-events:none;
+  text-align:left;
+  padding:10px 13px 11px;
+  border:1px solid #e4c18a3d;
+  border-top-color:#ded2a868;
+  border-right:2px solid var(--tint);
+  color:#f7e7c5;
+  background:
+    linear-gradient(118deg,#0e141cde,#081019ef),
+    repeating-linear-gradient(-45deg,#7a6f5322 0 1px,transparent 1px 7px);
+  box-shadow:0 3px 10px #02040b4a;
+  white-space:normal;
+  font-variant-numeric:tabular-nums;
+}
+#hud #focusFoe:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 4px;
+}
+#hud #focusFoe>b{
+  font-size:clamp(14px,1.72vh,17px);
+  line-height:1.29;
+  white-space:normal;
+  text-wrap:balance;
+}
+#hud #focusFoe>span{margin:0;font-variant-numeric:tabular-nums}
+#hud #focusFoe :is(small,aside,output,em,div){
+  grid-column:1/-1;margin-top:0;
+}
+#hud #focusFoe small{line-height:1.4;text-wrap:pretty;font-size:clamp(13px,1.6vh,16px)}
+#hud #focusFoe>div {margin-bottom:2px}
+#hud #focusFoe .armor-meter{width:100%;max-width:none;text-align:center}
+#hud #focusFoe .strike-band:not([hidden]){min-width:0;max-width:none;width:100%;gap:5px;align-items:center;margin:1px 0 3px}
+#hud #focusFoe .strike-band u{white-space:normal}
+#hud #focusFoe em:not([hidden]){text-align:center}
+#hud:has(#place.duel) #focusFoe.primary-foe>b{grid-column:1/-1}
+#hud:has(#place.duel) #focusFoe.primary-foe>span,
+#hud:has(#place.duel) #focusFoe.primary-foe>div,
+#hud:has(#place.duel) #focusFoe.plain-foe>b{display:none}
+
+#game:has(#hud:not([hidden]):not([inert]) #place.encounter) #notice{
+  bottom:auto;
+  top:143px;
+  top:anchor(--enemy-title bottom, 136px);
+  margin-top:7px;
+  width:max-content;max-width:min(41vw,650px);
+  padding:5px clamp(12px,2vw,36px) 6px;
+  font:600 clamp(13px,1.61vh,16px)/1.45 var(--sans);
+  color:#ffe3aa;
+  text-shadow:0 2px 3px black;
+  white-space:normal;text-wrap:balance;
+}
+/* Keep hints away from charging enemies. The specified HUDs need
+   this same strip for their live meters, so retain the short strip
+   below the title on those maps. */
+#game:has(#hud:not([hidden],[inert]) #place.encounter):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
+  top:121px;bottom:auto;left:clamp(16px,1.8vw,36px);
+  translate:0;
+  width:fit-content;max-width:clamp(191px,21.5vw,314px);
+  padding:7px 13px 8px;margin:0;
+  border-left:2px solid #e7ba64;
+  background:linear-gradient(103deg,#0b1623f2 0%,#101921bf 89%,#1a1c2100 100%);
+  text-align:left;overflow-wrap:anywhere;
+  line-height:1.6;
+}
+#game:has(#hud:not([hidden],[inert]) #place.encounter):has(#soulTrack:not([hidden])):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
+  top:161px;
+}
+#hud:has(#place.encounter) #riposte{
+  top:auto;bottom:122px;
+  left:var(--kit-left);padding:5px 13px;
+  border:1px solid #57c5a9a8;
+  text-shadow:0 1px 2px #000;
+  background:linear-gradient(90deg,#133332ed,#0c1f29da);
+  color:#b1ffe1;pointer-events:none;
+}
+#hud:has(#place.encounter):has(#expedition.preview) #riposte{bottom:178px}
+#hud:has(#place.encounter) #dpUse{
+  top:clamp(264px,34vh,365px);bottom:auto;
+  left:var(--kit-left);translate:0;
+  max-width:min(28vw,313px);white-space:normal;letter-spacing:.05em;
+  padding:9px 14px;
+}
+#hud:has(#place.encounter) #dpTracker{left:var(--kit-left)}
+@media(max-width:1040px){
+  #hud:has(#place.encounter){--plate-top:194px}
+  #hud #place.encounter{--title-half:calc(50vw - 295px)}
+}
+@media(max-height:700px){
+  #hud:has(#place.encounter){--plate-top:194px;--plate-w:250px}
+  #hud:has(#place.encounter) #compass{width:112px;height:112px}
+  #hud:has(#place.encounter) #navigation{top:18px;gap:12px}
+  #hud:has(#place.encounter) #focusFoe{padding:7px 11px 8px}
+  #hud #focusFoe:not([hidden]){row-gap:2px}
+  #hud #focusFoe small{font-size:13px}
+  #hud #focusFoe em:not([hidden]){margin-top:1px}
+  #hud #place.encounter small{font-size:13px;letter-spacing:.019em}
+  #hud #place.encounter{top:12px}
+}

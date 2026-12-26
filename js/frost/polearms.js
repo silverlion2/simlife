@@ -3,7 +3,7 @@
 // down the shaft from the forward grip to the point. The rear grip is free
 // to slide between the leather bands during a committed thrust.
 Art.polearms = (() => {
-  const { T, Form, lit, alloy, pi } = Art;
+  const { T, Form, alloy, pi } = Art;
   const { mount, crest, leaf } = Art.craft;
   const polished = alloy(0xf6f7e7),
     blue = alloy(0x94bdd1),
@@ -15,19 +15,43 @@ Art.polearms = (() => {
   // thin polished cutting bevel. Reflect both faces of each strip.
   function edge(f, p, shape) {
     const u = [0, 0.113, 0.307, 0.377, 0.429, 0.578, 0.812, 0.855, 1];
-    const h = [0.037, 0.537, 1, 0.886, 0.61, 0.582, 0.511, 0.509, 0.013];
+    const h = [0, 0.537, 1, 0.886, 0.61, 0.582, 0.511, 0.509, 0];
     const mat = [blue, p.steel, p.edge, black, black, p.steel, blue, polished];
     const row = (i, s) => {
       const [ax, ay, bx, by, height] = shape[i];
       return u.map((t, j) => [ax + (bx - ax) * t, ay + (by - ay) * t, s * height * h[j]]);
     };
+    // The cutting edges meet at the physical stop. Close the short
+    // tang and tip as well, leaving no gap through a hooked blade.
+    for (const i of [0, shape.length - 1]) {
+      const a = row(i, 1), b = row(i, -1);
+      for (let j = 0; j < mat.length; j++) {
+        const cap = [a[j], a[j + 1]];
+        if (j + 1 < mat.length) cap.push(b[j + 1]);
+        if (j) cap.push(b[j]);
+        f.face(mat[j], i ? cap : cap.reverse());
+      }
+    }
     for (const s of sides) {
       for (let i = 1; i < shape.length; i++) {
         const a = row(i - 1, s),
           b = row(i, s);
         for (let j = 0; j < mat.length; j++) {
           const corners = [a[j], a[j + 1], b[j + 1], b[j]];
-          f.face(mat[j], s === 1 ? corners : corners.reverse());
+          if (s < 0) corners.reverse();
+          f.face(mat[j], corners);
+          if (j !== 5 || i === 1 || i === shape.length - 1) continue;
+          // Set the chevrons into the actual two triangles of the hollow
+          // rather than a flat plane above a strongly curving short sword.
+          const mark = (x, y) => {
+            const v = s > 0 ? y : 1 - y;
+            const weights = [1 - Math.max(x, v), Math.max(x - v, 0), Math.min(x, v), Math.max(v - x, 0)];
+            return [0, 1, 2].map(axis =>
+              weights.reduce((a, w, k) => a + w * corners[k][axis], axis === 2 ? s * 0.00063 : 0),
+            );
+          };
+          const leaf = [mark(0.077, 0.29), mark(0.68, 0.56), mark(0.838, 0.813), mark(0.319, 0.697)];
+          f.face(p.inlay, s > 0 ? leaf : leaf.reverse());
         }
       }
     }
@@ -45,7 +69,7 @@ Art.polearms = (() => {
   }
   function halberd(f, p) {
     const { steel, edge: rim, gem } = p,
-      flame = lit(gem);
+      flame = p.inlay;
     f.rod(steel, 0, 0.751, 0, 0.081, 3.164, 0.081);
     f.turn(
       rim,
@@ -76,10 +100,13 @@ Art.polearms = (() => {
         [0.516, 0.087],
         [0.665, 0.117],
         [0.885, 0.069],
+        [0.899, 0.042],
+        [0.904, 0],
       ],
       1,
       14,
     );
+    Art.armaments.collar(f, rim, 2.616, 0.084, 0.039, 14);
     grip(f, p, -0.812, -0.382, 0.052, 13);
     grip(f, p, -0.125, 0.265, 0.054, 12);
     grip(f, p, 0.753, 1.404, 0.046, 16);
@@ -169,8 +196,9 @@ Art.polearms = (() => {
       f.rock(flame, 0.3, 2.34, 0.061 * s, 0.061, 0.073, 0.027);
       f.hoop(rim, 0.3, 2.34, 0.06 * s, 0.047, 0.008, 0, 0, 0, 8);
     }
-    for (const z of [-0.12, 0.12]) crest(f, steel, rim, gem, 0, 2.384, z, 0.138, 8);
-    f.glow(0, 2.375, 0, gem, 0.723, 0.42);
+    crest(f, steel, rim, gem, 0, 2.384, 0.12, 0.138, 8);
+    Art.attire.peen(f, p, 0, 2.384, -0.142, 0.096);
+    if (!p.field) f.glow(0, 2.375, 0, gem, 0.723, 0.42);
     Art.attire.socketMarks(f, p, 0, 1.96, 0.089);
   }
   function saber(f, p) {
@@ -192,7 +220,7 @@ Art.polearms = (() => {
       10,
     );
     f.hoop(rim, 0.02, -0.193, 0, 0.068, 0.009, 0, 0, 0, 14);
-    f.rock(lit(gem), 0, -0.17, 0.048, 0.052, 0.071, 0.027);
+    for (const d of sides) f.rock(p.inlay, 0, -0.17, 0.041 * d, 0.052, 0.071, 0.027);
     edge(f, p, Art.sabers.sections);
     f.sweep(rim, [
       [0, 0.174, 0, 0.041],
@@ -213,14 +241,10 @@ Art.polearms = (() => {
         [0.222, 0.272, 0, 0.018],
         [0.225, 0.33, 0, 0.005],
       ]);
-      leaf(f, rim, steel, [-0.071, 0.197, 0.015 * s], [-0.184, 0.427, 0], 0.051, lit(gem));
+      leaf(f, rim, steel, [-0.071, 0.197, 0.015 * s], [-0.184, 0.427, 0], 0.051, p.inlay);
       leaf(f, rim, blue, [0.009, 0.223, 0.031 * s], [0.128, 0.417, 0], 0.034);
-      for (let k = 0; k < 4; k++) {
-        const y = 0.61 + 0.087 * k,
-          x = -0.009 * k * k + 0.028;
-        leaf(f, lit(gem), lit(gem), [x, y, 0.039 * s], [x - 0.029, y + 0.053, 0.039 * s], 0.011);
-      }
-      crest(f, steel, rim, gem, 0, 0.229, 0.063 * s, 0.091, 6);
+      if (s > 0) crest(f, steel, rim, gem, 0, 0.229, 0.063, 0.091, 6);
+      else Art.attire.peen(f, p, 0, 0.229, -0.079, 0.059);
     }
     f.sweep(rim, [
       [0.135, 0.169, 0, 0.012],
@@ -230,12 +254,14 @@ Art.polearms = (() => {
       [0, -0.143, 0, 0.009],
     ]);
     f.sweep(Art.hide(cloth), [
-      [0.122, 0.143, 0, 0.009],
+      [0.135, 0.169, 0, 0.009],
       [0.142, 0.03, 0, 0.013],
       [0.12, -0.091, 0, 0.011],
-      [0.071, -0.101, 0, 0.009],
+      [0.073, -0.148, 0, 0.009],
     ]);
-    f.glow(0, 0.21, 0, gem, 0.477, 0.343);
+    for (const [x, y] of [[0.135, 0.169], [0.069, -0.153]])
+      f.rod(blue, x, y, 0, 0.023, 0.047, 0.023, pi / 2);
+    if (!p.field) f.glow(0, 0.21, 0, gem, 0.477, 0.343);
     Art.attire.socketMarks(f, p, 0, 0.34, 0.047);
     Art.attire.ballast(f, p);
   }
@@ -246,6 +272,7 @@ Art.polearms = (() => {
     for (const side of sides) {
       const a = new Form();
       saber(a, p);
+      Art.attire.bindSeal(a, p, false);
       const blade = mount(f.group, a, -side * 0.228, 0.045, side * 0.142);
       blade.rotation.set(0.126 * side, side === 1 ? pi : 0, -side * 0.521, "ZXY");
     }
@@ -275,6 +302,26 @@ Art.polearms = (() => {
   const gripAt = (upper, arm, goal, guide, spot) => {
     Art.longarms.grasp(arm, upper, goal, guide, spot, arm.inverse);
   };
+  // The shield is strapped to the rear vambrace. Let the forearm turn
+  // outward with the elbow instead of drawing the rim across the ribs.
+  // Counter-rotate the wrist so neither palm slips along the stave.
+  function rollGuard(arm) {
+    hint.copy(arm.upper.quaternion).multiply(arm.lower.quaternion).invert();
+    local
+      .set(0, -0.121, 0)
+      .applyQuaternion(arm.lower.quaternion)
+      .add(arm.lower.position)
+      .applyQuaternion(arm.upper.quaternion)
+      .add(arm.upper.position);
+    normal.set(local.x, 0, local.z).normalize().applyQuaternion(hint);
+    const angle = Math.atan2(-normal.z, Math.max(0.175, normal.x));
+    const twist = Math.max(-1.291, Math.min(1.291, angle));
+    roll.setFromAxisAngle(up, twist);
+    arm.lower.quaternion.multiply(roll);
+    arm.inverse.premultiply(roll.invert());
+    arm.weapon.quaternion.premultiply(roll);
+    arm.fist.quaternion.copy(arm.weapon.quaternion);
+  }
   function stance(c, actor, legs, body, head, t, step, run, guard, weight, clench, twin) {
     let strongest = null,
       turn = 0,
@@ -299,6 +346,16 @@ Art.polearms = (() => {
         dip /= blend;
         drive /= blend;
         blend = 1;
+      }
+      if (twin && c.wide && samples.length === 2) {
+        // A crossed finisher hands the turn to the arriving blade.
+        // Giving the returning hand equal weight would turn the chest
+        // across the inside edge of its partner at the hand-off.
+        const a = samples[0],
+          b = samples[1];
+        const left = a.blend ** 4,
+          right = b.blend ** 4;
+        turn = ((a.turn * left + b.turn * right) * blend) / (left + right);
       }
       if (!twin && strongest) {
         // Counter-rotate the torso so that a line through the grips aims
@@ -332,7 +389,7 @@ Art.polearms = (() => {
       a.thigh.rotation.y += foot;
       a.thigh.rotation.z += (winding * 0.093 + blend * 0.119) * s;
     }
-    return { blend, strongest, samples };
+    return { blend, strongest, samples, free: false, wide: !!c?.wide };
   }
   function holdPole(arms, chest, state, studio, t, step, run, guard, weight, magic = null) {
     const [front, back] = arms;
@@ -352,7 +409,15 @@ Art.polearms = (() => {
       yaw = mix(yaw, magic.yaw, magic.blend);
     }
     axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
-    if (s) {
+    if (swing && state.free) {
+      // The feet and torso turn through the signed angle of the sweep.
+      // The shortest 3D arc can pass behind the shoulders on the return,
+      // pulling both hands through the breastplate. Follow the same turn
+      // as the hips, while retaining the exact full-stroke direction.
+      yaw = mix(yaw, s.yaw, b);
+      tilt = mix(tilt, s.tilt, b);
+      axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
+    } else if (s) {
       normal.set(sin(s.yaw) * cos(s.tilt), sin(s.tilt), cos(s.yaw) * cos(s.tilt));
       // Slerp between unit axes so the tip never shortens when drawing
       // the pole behind the shoulders.
@@ -368,6 +433,10 @@ Art.polearms = (() => {
       1.36 + float + sway + 0.131 * guard + 0.362 * high - 0.063 * b,
       0.406 + 0.049 * guard + 0.052 * wind + 0.091 * push - 0.071 * high,
     );
+    if (state.free) {
+      centre.z += 0.094 * (1 - b);
+      if (s?.mode === "cleave") centre.z += 0.036 * b;
+    }
     if (magic) {
       centre.x += magic.side * magic.blend;
       centre.y += magic.high * magic.blend;
@@ -378,8 +447,15 @@ Art.polearms = (() => {
     guide.set(-1.218, -0.932, -0.684 + 0.177 * run);
     goal.copy(centre).addScaledVector(axis, gap * 0.5);
     gripAt(chest, front, goal, guide, front.grip);
-    if (magic) Art.invocation.keepClear(chest, front.grip, axis, 1.194, true);
+    if (magic || state.free) {
+      normal.copy(axis);
+      Art.invocation.keepClear(chest, front.grip, axis, 1.194, true);
+      // The landing pitch is solved from the crescent's measured hull.
+      // Hand the stave back before that solve takes over the stroke.
+      if (s?.mode === "cleave") axis.lerp(normal, ease((s.phase + 0.33) / 0.434)).normalize();
+    }
     guide.set(1.365, -1.038, -0.316);
+    if (state.free) guide.applyQuaternion(chest.quaternion);
     goal.copy(front.grip).addScaledVector(axis, -gap);
     gripAt(chest, back, goal, guide, back.grip);
     // Both wrists must lie on the pole even at the limit of the forward
@@ -388,6 +464,7 @@ Art.polearms = (() => {
     const curl = s?.mode === "cleave" ? b * ease((s.phase + 1) * 0.892) : 0;
     turn(track, axis, mix(0.194 + guard * 0.894 - 0.921 * b * (swing ? -0.811 : 1), 1.476, curl));
     for (const arm of arms) arm.weapon.quaternion.copy(arm.inverse).multiply(track);
+    if (state.free) rollGuard(back);
   }
   // Both hands must stay on the shaft. Solve its pitch *after* planting
   // the leading knee. The first contact belongs to the convex cutting
@@ -454,6 +531,7 @@ Art.polearms = (() => {
   ];
   function paired(arms, chest, state, studio, t, step, run, guard, weight) {
     const { samples } = state;
+    const wheel = state.wide && state.free;
     for (let i = 0; i < 2; i++) {
       const arm = arms[i],
         d = i ? 1 : -1;
@@ -473,6 +551,10 @@ Art.polearms = (() => {
       const tilt = (studio ? 0.896 : 0.19) - 0.379 * run + 0.449 * guard + 0.34 * winding;
       const yaw = d * (held - 1.357 * guard + 0.723 * winding) + 0.067 * drift;
       axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
+      if (wheel) {
+        goal.applyQuaternion(chest.quaternion).add(chest.position);
+        axis.applyQuaternion(chest.quaternion);
+      }
       let slice = 0;
       for (const s of samples) {
         if (s.hand !== d) continue;
@@ -480,21 +562,44 @@ Art.polearms = (() => {
         if (!b) continue;
         slice = Math.max(slice, b);
         free.set(s.x, s.y, s.z);
+        // At full extension use the exact sampled edge. The withdrawing
+        // hand then follows the turning rib cage, instead of lingering
+        // behind the spine as the opposite hand finishes the arc.
+        const carry = wheel ? (chest.rotation.y - s.turn) * ease((1 - b) / 0.312) : 0;
+        const localYaw = wheel ? s.yaw + carry - chest.rotation.y : s.yaw;
+        if (carry) free.applyAxisAngle(up, carry);
         move.set(
-          d * 0.212 + sin(s.yaw) * 0.387,
+          d * 0.212 + sin(localYaw) * 0.387,
           1.275 + s.tilt * 0.341 + s.hand * 0.047,
-          0.756 * cos(s.yaw * 0.875) + s.shift,
+          0.756 * cos(localYaw * 0.875) + s.shift,
         );
+        if (wheel) move.applyQuaternion(chest.quaternion).add(chest.position);
+        // Fold the inside wrist around the cuirass before crossing the
+        // blades. A captured edge still gets the final say in sabers.pose.
+        hint.copy(chest.quaternion).invert();
+        local.copy(move).sub(chest.position).applyQuaternion(hint);
+        if (state.free && local.z < 0.585) {
+          local.z = 0.585;
+          move.copy(local).applyQuaternion(chest.quaternion).add(chest.position);
+        }
         goal.lerp(move, b);
         normal.subVectors(free, move).normalize();
         dir.setFromUnitVectors(axis, normal);
         hint.identity().slerp(dir, b);
         axis.applyQuaternion(hint);
       }
+      if (state.free && slice > 0 && slice < 1) {
+        // The pommel travels on the inside of the recovering wrist.
+        // Trace a shallow arc out from the ribs between the two holds.
+        normal.set(0, 0, 1).applyQuaternion(chest.quaternion);
+        goal.addScaledVector(normal, 0.334 * slice * (1 - slice));
+      }
       guide.set(d * 1.077, -0.891, -0.573);
+      if (wheel) guide.applyQuaternion(chest.quaternion);
       gripAt(chest, arm, goal, guide, arm.grip);
       turn(track, axis, (d > 0 ? pi : 0) + d * (-0.37 + 0.337 * slice) - guard * d * 0.726);
       arm.weapon.quaternion.copy(arm.inverse).multiply(track);
+      if (wheel && d > 0) rollGuard(arm);
     }
   }
   function rig(chest, arms, p, studio) {
@@ -510,7 +615,7 @@ Art.polearms = (() => {
     const other = new Form();
     if (twin) {
       saber(other, p);
-      if (p.soul) Art.attire.bindSeal(other, p, false);
+      Art.attire.bindSeal(other, p, false);
     }
     off.weapon = mount(off.lower, other, 0, -0.428, 0);
     for (const arm of arms) {
@@ -527,6 +632,15 @@ Art.polearms = (() => {
         c.age = (1 - sat(u.swing / 0.32)) * c.life;
       }
       const post = stance(c, chest, legs, body, head, t, step, run, guard, weight, u.dash > 0 ? 1 : 0, twin);
+      post.free =
+        !studio &&
+        !u.showCut &&
+        !u.fall &&
+        !guard &&
+        !u.spell &&
+        !c?.fixture &&
+        !c?.crossing &&
+        !(twin ? Art.sabers : Art.staffwork).tracked(c);
       const hold = twin ? paired : holdPole;
       hold(arms, chest, post, studio, t, step, run, guard, weight);
     };
@@ -534,5 +648,5 @@ Art.polearms = (() => {
   function raise(arms, chest, t, step, run, magic) {
     holdPole(arms, chest, { strongest: null, blend: 0 }, false, t, step, run, 0, 0, magic);
   }
-  return { halberd, twins, rig, setEdge, raise };
+  return { halberd, twins, rig, setEdge, raise, rollGuard };
 })();

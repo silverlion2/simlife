@@ -21,43 +21,24 @@ async function bake() {
     page.on("console", (m) => {
       if (m.type() === "error") console.warn(m.text().slice(0, 480));
     });
+    // Use the production script order, without starting a game. The
+    // articulated fittings share dependencies with live combat rigs.
+    const scripts = fs
+      .readFileSync(path.join(root, "index.html"), "utf8")
+      .match(/<script src="[^"]+"><\/script>/g)
+      .filter((s) => !s.includes("/play.js"))
+      .join("");
     await page.route("**/*", (route) => {
       const file = new URL(route.request().url()).pathname.slice(1);
       if (!file)
         return route.fulfill({
           contentType: "text/html",
-          body: '<meta charset=utf-8><link rel="icon" href="data:,">',
+          body: '<meta charset=utf-8><link rel="icon" href="data:,">' + scripts,
         });
       if (!files.includes(file)) return route.abort();
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto("http://workbench.invalid/");
-    for (const name of [
-      "three",
-      "conditions",
-      "edging",
-      "traction",
-      "lining",
-      "arsenal",
-      "daylight",
-      "art",
-      "motion",
-      "smith",
-      "attire",
-      "trinket",
-      "archer",
-      "polearms",
-      "brocade",
-      "bestiary",
-      "armaments",
-      "panoply",
-      "coast",
-      "warrior",
-    ]) {
-      await page.addScriptTag({
-        url: name === "three" ? "/vendor/three-180.min.js" : "/js/frost/" + name + ".js",
-      });
-    }
     if (errors.length) throw errors[0];
     const result = await page.evaluate(
       async ({ test, relics }) => {

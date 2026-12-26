@@ -36,7 +36,7 @@ async function bake() {
     for (const tag of tags) {
       const name = tag.split('"')[1];
       await page.addScriptTag({ url: "/" + name });
-      if (name.endsWith("/dragon.js")) break;
+      if (name.endsWith("/regalia-art.js")) break;
     }
     if (errors.length) throw errors[0];
     const { stats, data } = await page.evaluate(async () => {
@@ -44,25 +44,43 @@ async function bake() {
       Art.configure(false);
       Art.detail = "fine";
       const T = THREE,
-        W = 384,
-        H = 256,
-        cols = 10,
+        W = 480,
+        H = 320,
+        cols = 8,
         frames = 20,
-        foot = 216,
+        foot = 270,
         width = 1016,
         height = 718;
       const gl = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      gl.shadowMap.enabled = true;
+      gl.shadowMap.type = T.PCFShadowMap;
       gl.setSize(width, height);
       gl.setClearColor(0x000000, 0);
       const scene = new T.Scene();
-      scene.add(new T.HemisphereLight(0xdde9ff, 0xb8876a, 1.68));
+      scene.add(new T.HemisphereLight(0xdde9ff, 0xb8876a, 1.34));
       for (const [tone, strength, x, y, z] of [
-        [0xffdfac, 2.63, -6, 9, 5],
-        [0x7ccdff, 3.162, 2, 4, -5],
-        [0xb8caff, 0.71, 4, 1, 5],
+        [0xffdfac, 2.87, -6, 9, 5],
+        [0x7ccdff, 3.334, 2, 4, -5],
+        [0xb8caff, 0.56, 4, 1, 5],
       ]) {
         const light = new T.DirectionalLight(tone, strength);
         light.position.set(x, y, z);
+        // Directional key separates overlapping plates and moving limbs.
+        if (x < 0) {
+          light.castShadow = true;
+          light.shadow.mapSize.set(1024, 1024);
+          Object.assign(light.shadow.camera, {
+            left: -4.6,
+            right: 4.6,
+            top: 7,
+            bottom: -2.2,
+            near: 0.4,
+            far: 25,
+          });
+          light.shadow.camera.updateProjectionMatrix();
+          light.shadow.normalBias = 0.021;
+          light.shadow.bias = -0.00036;
+        }
         scene.add(light);
       }
       function surface(w, h) {
@@ -91,7 +109,79 @@ async function bake() {
           }
         return { left, top, right, bottom, count };
       }
-      const out = surface(cols * W, H * 16),
+      // Run one real level-two mechanism. Keep the same unit reference
+      // while the animation crosses the windup, release and recovery.
+      // Its hand, back fittings and shoulder sockets share this state.
+      function mechanism(g, u, site) {
+        Object.assign(g, { wave: 3, rank: 2, intro: 0 });
+        const R = FrostRegalia;
+        if (!R.step(g, u, 1e-6)) throw Error("Keeper did not engage");
+        const s = R.read(u),
+          tell = s.move.tell;
+        // Keep the spinning wheel and its edge streak in the side view.
+        // Omit its map-sized danger lane, dust and floor shadow.
+        let flight;
+        if (!site)
+          FrostFX.regalia.event(
+            {
+              game: g,
+              feedback: 1,
+              timed(group, span, tick) {
+                const wheel = group.getObjectByName("Free wheel");
+                const wake = group.getObjectByName("Briar streak");
+                scene.add(wheel, wake);
+                flight = { group, wheel, wake, tick };
+              },
+            },
+            { kind: "tell", state: s },
+          );
+        const has = ["Yew spring", "Piston housing", "Silvered panes"][site];
+        const local = [0.264, 0.578, 0.773, 0.943].map((x) => x * tell);
+        local.push(
+          tell + s.span * 0.142,
+          tell + s.span * 0.327,
+          tell + s.span + 0.241,
+          tell + s.span + 0.458,
+        );
+        let phase = 0;
+        return {
+          frame(n) {
+            const time = local[n - 9];
+            if (time > phase) R.step(g, u, time - phase);
+            phase = time ?? phase;
+            flight?.tick();
+          },
+          fitting(model, n) {
+            const o = model.getObjectByName(has);
+            if (!o || !o.visible || (site === 2 && o.count !== 6))
+              throw Error("Missing " + has + " at frame " + n);
+            if (flight && flight.wheel.visible !== (n === 13 || n === 14))
+              throw Error("Wheel did not leave the socket");
+          },
+          dispose() {
+            if (flight) {
+              Art.release(flight.wake);
+              Art.release(flight.wheel);
+              Art.release(flight.group);
+            }
+          },
+        };
+      }
+      // These cells are sampled independently in the side view. Give
+      // each its own impact and damped spine response at the actual
+      // contact height, including the exposed shoulder on the last blow.
+      function impact(g, u, hard) {
+        FrostPhysics.clear(u);
+        u.reaction = null;
+        u.strain = hard ? FrostImpact.limit(u) - 1 : 0;
+        g.h.combo = hard ? 2 : 1;
+        const angle = u.angle + (hard ? 0.483 : -0.674);
+        const from = { x: u.x + Math.sin(angle) * 1.68, z: u.z + Math.cos(angle) * 1.68 };
+        const hit = FrostImpact.blow(g, u, from, "blade", hard ? 29 : 8, hard, 0);
+        if (!hit.point || hard !== hit.broken) throw Error("Missing physical recoil");
+        FrostImpact.decay(u, hard ? 0.094 : 0.073);
+      }
+      const out = surface(cols * W, H * ((8 * frames) / cols)),
         stats = [];
       for (let i = 0; i < 8; i++) {
         const site = i % 4,
@@ -106,6 +196,9 @@ async function bake() {
                   elite: boss ? 0 : site + 1,
                 });
         scene.add(model);
+        model.traverse((part) => {
+          if (part.isMesh && !part.material?.transparent) part.receiveShadow = part.castShadow = true;
+        });
         model.traverse((o) => {
           if (o.isSprite || o.material?.transparent) o.visible = false;
         });
@@ -117,11 +210,35 @@ async function bake() {
         cam.lookAt(0, mid, 0);
         const angle = [-1.051, -0.962, -0.998, -0.96, -1.03, -0.99, -0.936, -0.82][i];
         const captures = [];
-        const g = new Frost.World(Frost.initial(0));
+        const g = new Frost.World(
+          Frost.initial(0),
+          () => {},
+          () => 0.5,
+        );
         g.zone = site;
         g.h.x = Math.sin(angle) * 1.83;
         g.h.z = Math.cos(angle) * 1.83;
         const blade = i < 2 ? FrostThreat.start(g, { x: 0, z: 0, angle, elite: site + 1 }) : null;
+        const u = {
+          kind: boss ? 2 : site === 2 ? 1 : 0,
+          elite: boss ? 0 : site + 1,
+          x: 0,
+          z: 0,
+          hp: 100,
+          max: 100,
+          angle,
+        };
+        // Approach the south rail for the mirror attack. This forces
+        // the open lane to the side so that the point of the staff
+        // sweeps across the picture, not along the camera axis.
+        const origin = boss && site === 2 ? 4.7 : 0;
+        u.z = origin;
+        g.h.z += origin;
+        const rig = boss && site !== 3 ? mechanism(g, u, site) : null;
+        const margin = 10;
+        const crown = site === 3 ? margin : boss && site !== 1 ? 14 : 26;
+        let space = Infinity,
+          high = Infinity;
         let scale = 10,
           error = false,
           min = Infinity,
@@ -132,9 +249,9 @@ async function bake() {
         for (let n = -2; n < frames; n++) {
           const t = 0.681 + 0.104 * n;
           const step = n < 6 ? ((n + 7) * Math.PI) / 3 : 0;
-          const u = {
+          Object.assign(u, {
             x: 0,
-            z: 0,
+            z: origin,
             hp: 100,
             max: 100,
             angle,
@@ -145,27 +262,34 @@ async function bake() {
             turn: 0,
             cool: 0,
             dash: 0,
-          };
-          if (n >= 9 && n <= 11) {
+            wind: null,
+            cast: null,
+            intent: null,
+          });
+          rig?.frame(n);
+          if (!rig && n >= 9 && n <= 11) {
             const q = (n - 8) / 3;
             u.wind = { t: 1 - 0.832 * q, max: 1, angle, ranged: site === 2 };
             if (i === 3) u.cast = { id: 0, t: 1 - q, max: 1 };
             if (i === 7) u.intent = { shape: "fan", t: 1 - q, max: 1 };
           }
-          if (n >= 12 && n <= 15) u.swing = (boss ? 0.55 : 0.32) * [0.973, 0.782, 0.474, 0.104][n - 12];
+          if (!rig && n >= 12 && n <= 15)
+            u.swing = (boss ? 0.55 : 0.32) * [0.973, 0.782, 0.474, 0.104][n - 12];
           if (n >= 16) {
             const hard = n > 16;
-            u.reaction = {
-              life: hard ? 0.793 : 0.762,
-              span: 1,
-              hit: {
-                force: hard ? 1.42 : 0.912,
-                side: hard ? 0.557 : -0.587,
-                yaw: -0.864,
-                forward: -0.991,
-                school: 1,
-              },
-            };
+            if (site !== 3 && n <= 17) impact(g, u, hard);
+            else
+              u.reaction = {
+                life: hard ? 0.793 : 0.762,
+                span: 1,
+                hit: {
+                  force: hard ? 1.42 : 0.912,
+                  side: hard ? 0.557 : -0.587,
+                  yaw: -0.864,
+                  forward: -0.991,
+                  school: 1,
+                },
+              };
             u.stun = 0.368;
             if (hard) {
               u.breach = 1.05;
@@ -176,6 +300,7 @@ async function bake() {
             if (n >= 18) {
               u.fall = n === 18 ? 0.205 : 0.402;
               u.reaction = null;
+              u.flex = null;
               u.dents = 2;
             }
           }
@@ -183,13 +308,18 @@ async function bake() {
           // the root one whole stride, then recenter only for the camera.
           const travel = Math.min(0, n - 5) * 0.2474 * model.scale.y;
           u.x = Math.sin(angle) * travel;
-          u.z = Math.cos(angle) * travel;
+          u.z = origin + Math.cos(angle) * travel;
           if (blade && n >= 9 && n <= 13) {
             u.wind = blade;
             blade.t = n <= 11 ? blade.span + (11 - n) * 0.083 : blade.span * (n === 12 ? 0.69 : 0.25);
             Art.bindSteel.approach({ game: g }, u, model);
           }
           model.userData.pose(u, t);
+          rig?.fitting(model, n);
+          if (rig && n === -2)
+            model.traverse((o) => {
+              if (o.isMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
+            });
           model.position.x -= u.x;
           model.position.z -= u.z;
           if (n < 0) continue;
@@ -207,15 +337,16 @@ async function bake() {
           const srcFoot = n >= 18 || (site === 3 && bottom > pivot + height * 0.08) ? bottom - 5 : pivot;
           scale = Math.min(
             scale,
-            (W * 0.5 - 5) / extent,
-            (foot - 5) / (srcFoot - top),
-            (H - foot - 5) / Math.max(1, bottom - srcFoot),
+            (W * 0.5 - margin) / extent,
+            (foot - crown) / (srcFoot - top),
+            (H - foot - margin) / Math.max(1, bottom - srcFoot),
           );
           captures.push({ src, srcFoot });
         }
         for (const [n, { src, srcFoot }] of captures.entries()) {
-          const x = (n % cols) * W,
-            y = (i * 2 + Math.floor(n / cols)) * H;
+          const cell = i * frames + n,
+            x = (cell % cols) * W,
+            y = Math.floor(cell / cols) * H;
           out.save();
           out.beginPath();
           out.rect(x, y, W, H);
@@ -230,11 +361,14 @@ async function bake() {
           out.restore();
           src.canvas.width = 1;
           const { left, top, right, bottom, count } = bounds(out, x, y, W, H);
-          if (left <= 0 || top <= 0 || right >= W - 1 || bottom >= H - 1) error = true;
+          space = Math.min(space, left, top, W - right - 1, H - bottom - 1);
+          high = Math.min(high, top);
+          if (space < margin - 2 || high < crown - 2) error = true;
           min = Math.min(min, count);
         }
+        rig?.dispose();
         Art.release(model);
-        stats.push({ i, scale: +scale.toFixed(3), extreme, min, error });
+        stats.push({ i, scale: +scale.toFixed(3), extreme, min, space, high, error });
       }
       gl.dispose();
       return { stats, data: out.canvas.toDataURL("image/png").split(",")[1] };

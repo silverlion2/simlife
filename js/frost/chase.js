@@ -86,27 +86,61 @@ const FrostChase = (() => {
     }
     return closest;
   }
+  // Route indices overlap the mainland, whereas a night in the harbour
+  // is beyond the mainland table. Each silhouette supplies both cameras
+  // with a height, an occluding half-width and a comfortable framing.
+  const road = [
+    { radius: 1.548, centre: 1.747, width: 1.851, height: 3.783, pull: 1.321 },
+    { radius: 1.424, centre: 1.301, width: 2.103, height: 2.981, pull: 1.257 },
+    { radius: 1.568, centre: 1.501, width: 2.747, height: 3.142, pull: 1.434 },
+  ];
+  const watch = [
+    { radius: 1.521, centre: 2.128, width: 1.134, height: 4.793, pull: 1.133 },
+    { radius: 1.557, centre: 2.233, width: 1.193, height: 4.861, pull: 1.296 },
+    { radius: 1.342, centre: 1.952, width: 1.691, height: 4.125, pull: 1.342 },
+  ];
+  const officers = [
+    { radius: 1.096, centre: 1.454, width: 1.128, height: 3.051, pull: 1.091 },
+    { radius: 0.853, centre: 1.057, width: 0.812, height: 2.249, pull: 0.553 },
+  ];
+  function framing(g, e) {
+    if (e?.boarder != null) return officers[e.boarder] ?? null;
+    if (e?.kind !== 2) return null;
+    if (e.roadborn != null || g.caravan) return road[e.roadborn ?? g.zone] ?? null;
+    if (e.marionette) return watch[2];
+    return g.vigil ? (watch[g.vigil.chapter] ?? null) : null;
+  }
   /** @param {{x:number,z:number,kind:number,retreat:number}|null} residual */
   function track(g, m, dt, magnification = 1, residual = null) {
     m.follow = primary(g, m);
     const target = residual || m.follow,
       h = g.h;
     const boss = target?.kind === 2;
-    const size = boss
-      ? target.hollow != null
-        ? [1.173, 1.697, 1.931][target.hollow - 3]
-        : g.zone === 3
-          ? 2.53
-          : g.zone === 4
-            ? 1.791
-            : g.siege
-              ? 2.041
-              : g.wreck
-                ? 3.24
-                : 1
-      : target?.deep >= 2
-        ? 1.416
-        : 0;
+    // A mirrored attendant can be the nearest target. Keep enough
+    // headroom to read its master's hammer without changing the lock.
+    const master = target?.mimic && !m.free ? g.vigil?.source : null;
+    const accompany =
+      master?.hp > 0 && reach(target, master) < 5.83 && reach(h, master) < 8.34
+        ? framing(g, master)?.pull
+        : null;
+    const size =
+      accompany ??
+      framing(g, target)?.pull ??
+      (boss
+        ? target.hollow != null
+          ? [1.173, 1.697, 1.931][target.hollow - 3]
+          : g.zone === 3
+            ? 2.53
+            : g.zone === 4
+              ? 1.791
+              : g.siege
+                ? 2.041
+                : g.wreck
+                  ? 3.24
+                  : 1
+        : target?.deep >= 2
+          ? 1.416
+          : 0);
     const dist = target ? reach(h, target) : 5;
     const close = clamp((7.6 - dist) / 6, 0, 1);
     const first = !m.kicked;
@@ -198,34 +232,55 @@ const FrostChase = (() => {
     const candidates = [g.h, ...g.enemies, ...(g.pet ? [g.pet] : [])].filter(
       (e) => e !== target && (e === g.pet || e.hp > 0),
     );
-    const focus = target === g.pet ? 0.44 : target.kind === 2 ? 1.1 : 0.6;
+    const focus = framing(g, target)?.width ?? (target === g.pet ? 0.44 : target.kind === 2 ? 1.1 : 0.6);
+    const map = g.vigil?.map;
+    const alleys = map ? (typeof module !== "undefined" ? require("./alleys") : FrostAlleys) : null;
     const bodies = candidates.map((e) => {
+      const profile = framing(g, e);
       const w =
-        e.hollow != null
+        profile?.width ??
+        (e.hollow != null
           ? [0.819, 0.866, 1.132, 1.423, 2.347, 2.641][e.hollow]
           : e === g.pet
             ? 0.57
             : e.kind === 2
-              ? [1.05, 1.19, 1.19, 3.04, 1.8, 2.63, 3.56][g.zone]
+              ? ([1.05, 1.19, 1.19, 3.04, 1.8, 2.63, 3.56, 1.39][g.zone] ?? 1.19)
               : e.deep != null
                 ? [0.789, 1.169, 1.875, 1.632][e.deep]
                 : e.creature || e.carapace
                   ? 0.968
-                  : 0.739;
+                  : 0.739);
       const h =
-        e.hollow != null
+        profile?.height ??
+        (e.hollow != null
           ? [2.693, 2.807, 1.472, 4.048, 4.412, 5.163][e.hollow] * (e.elite ? 1.166 : 1)
           : e === g.pet
             ? 1.412
             : e.kind === 2
               ? Math.max(3.44, w * 2.48)
-              : 2.421;
+              : 2.421);
       const point = pose(e);
       return { x: point.x - origin.x, z: point.z - origin.z, w, h };
     });
-    let best = { yaw, pitch: 0.205 },
+    // The six hanging beacons can be very near the lens at street
+    // level. Avoid their brass housings when first choosing an angle.
+    for (const lamp of g.vigil?.lamps || []) {
+      if (!lamp.choice) continue;
+      bodies.push({ x: lamp.x - origin.x, z: lamp.z - origin.z, w: 0.713, h: 3.567 });
+    }
+    if (g.boarding) {
+      const deck = typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath;
+      for (const p of deck.posts)
+        bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.r + (p.i > 2 ? 0.26 : 0), h: p.height });
+    }
+    const wagon = g.caravan?.cart;
+    if (wagon) bodies.push({ x: wagon.x - origin.x, z: wagon.z - origin.z, w: 1.619, h: 3.023 });
+    // A shallow portrait hides the far wing of the ray and the drill's
+    // upper gear train. Let the camera see their working surfaces.
+    const preferred = target.roadborn === 2 ? 0.489 : target.roadborn === 1 ? 0.327 : 0.205;
+    let best = { yaw, pitch: preferred },
       least = Infinity;
-    for (const pitch of [0.205, 0.371, 0.58, 0.789]) {
+    for (const pitch of [preferred, 0.371, 0.58, 0.789]) {
       const distance = radius * Math.cos(pitch);
       for (let n = -18; n < 18; n++) {
         const y = wrap(yaw + (n * Math.PI) / 18);
@@ -233,10 +288,17 @@ const FrostChase = (() => {
         const offset = Math.abs(wrap(y - (origin.angle || 0)));
         let score = wolf
           ? Math.abs(offset - 1.31) * 3.67 + Math.abs(n) * 0.012 + (pitch - 0.205) * 3.18
-          : Math.abs(n) * 0.163 + offset * 0.546 + (pitch - 0.205) * 4.93;
+          : Math.abs(n) * 0.163 + offset * 0.546 + Math.abs(pitch - preferred) * 4.93;
         if (score >= least) continue;
         const s = Math.sin(y),
           c = Math.cos(y);
+        if (alleys) {
+          // Prefer a clear street for the initial portrait. Free orbit
+          // still allows moving through an eave with the cutaway active.
+          const eye = { x: origin.x + s * distance, z: origin.z + c * distance };
+          const clear = alleys.clip(map, origin, eye, 0.218);
+          if (clear < 1) score += 7.4 + 2.17 * (1 - clear);
+        }
         for (const b of bodies) {
           const along = s * b.x + c * b.z;
           if (along < 0.002 || along > distance + b.w) continue;
@@ -263,6 +325,20 @@ const FrostChase = (() => {
       c = Math.cos(m.azimuth);
     return Math.atan2(x * c - z * s, -x * s - z * c);
   }
-  return { prefs, read, state, track, pose, cycle, movement, orbit, refocus, indicator, wrap, portrait };
+  return {
+    prefs,
+    read,
+    state,
+    track,
+    pose,
+    cycle,
+    movement,
+    orbit,
+    refocus,
+    indicator,
+    wrap,
+    framing,
+    portrait,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostChase;

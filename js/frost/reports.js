@@ -2,7 +2,7 @@
 // The party, offline receipt and encounter share a treasury. All numbers on
 // this screen have already been settled, except the explicitly marked forecast.
 const FrostReports = (() => {
-  const tabs = ["本次在线", "最近离线", "本场支援", "一小时预估"];
+  const tabs = ["本次在线", "最近离线", "本场支援", "一小时预估", "战斗回放"];
   const names = [...Frost.resources, "潮晶"];
   const columns = [0, 1, 2, 4, 5];
   const quantity = (n) => n.toLocaleString("zh-CN");
@@ -63,7 +63,7 @@ const FrostReports = (() => {
       ${town(record)}</section>`;
       })
       .join("")}</div>
-    <small class="supply-note">按当前小队、建筑和仓库余量，估算从现在起连续远征一小时的入库量。已含商路和每五战首领奖励。${game.s.paused ? "小队正在休整，按恢复后计算。" : ""}预览不会换线。</small>`;
+    <small class="supply-note">按当前小队、建筑和仓库余量，估算从现在起连续远征一小时的入库量。已含商路和每五战首领奖励。${game.s.paused ? "小队正在休整，按恢复后计算。" : ""}${game.s.company.itinerary ? "单条路线预估，不模拟路书。" : "预览不会换线。"}</small>`;
   }
   function receipt(record, tab, resource) {
     const n = record ? Frost.runCount(record) : 0;
@@ -73,10 +73,10 @@ const FrostReports = (() => {
       <p>${["小队获胜后，本次载入以来的在线入库量会显示在这里。", "下次回到游戏时可查看最近一笔离线入库。结算上限为 8 小时，休整时没有收益。", "进入 3D 秘境后，横版小队在本场带回的资源和刷新的护盾将记在这里。"][tab]}</p>
     </div>`;
     const index = record.runs.indexOf(Math.max(...record.runs));
-    const routes = record.runs
-      .map((v, i) => (v ? Frost.jobs[i].name + " " + quantity(v) + " 战" : ""))
-      .filter(Boolean)
-      .join("　");
+    const route = (i) => Frost.jobs[i].name + " " + quantity(record.runs[i]) + " 战";
+    const routes = record.legs
+      ? record.legs.map((p) => route(p.runs.findIndex((n) => n > 0))).join(" → ")
+      : record.runs.map((v, i) => (v ? route(i) : "")).filter(Boolean).join("　");
     const date = new Date(record.end);
     const when =
       tab === 1
@@ -96,9 +96,10 @@ const FrostReports = (() => {
       <tbody>${columns.map((i) => `<tr><th scope="row">${mark(i, resource)}</th><td>${quantity(count(record, i))}</td><td>${record.trade[i] ? "＋" + quantity(record.trade[i]) : "—"}</td></tr>`).join("")}</tbody></table>
       ${town(record)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
   }
-  function refresh(game, tab, resource) {
+  function refresh(game, tab, resource, feedback = 1) {
     const root = document.getElementById("supplyReport");
     if (!root) return;
+    if (tab === 4) return FrostReprise.mount(game, root, feedback, resource);
     root.innerHTML =
       tab === 3
         ? forecast(game, resource)
@@ -106,7 +107,7 @@ const FrostReports = (() => {
     for (const el of root.querySelectorAll("[data-route-art]"))
       Expedition.postcard(el, Number(el.dataset.routeArt));
   }
-  function panel(game, tab, { title, btn, resource }) {
+  function panel(game, tab, { title, btn, resource, feedback }) {
     const navigation = tabs
       .map((label, i) => (i === 2 && game.town ? "" : btn("logTab:" + i, label, tab === i ? "active" : "")))
       .join("");
@@ -114,8 +115,9 @@ const FrostReports = (() => {
       "远征战报",
       `<div class="tabs report-tabs">${navigation}</div><div id="supplyReport"></div>
     ${btn("party", "返回横版远征", "cta")}`,
+      tab === 4,
     );
-    refresh(game, tab, resource);
+    refresh(game, tab, resource, feedback);
   }
   function support(game) {
     const record = game.support,

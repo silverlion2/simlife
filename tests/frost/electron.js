@@ -84,8 +84,10 @@ async function test() {
     // whole landscape pass to complete before a click is acknowledged.
     const software = process.platform === "linux" && process.env.CI;
     if (software) page.setDefaultTimeout(120000);
-    const loaded = () =>
-      page.waitForSelector("#loading", { state: "hidden", timeout: software ? 300000 : 120000 });
+    const loaded = async () => {
+      await page.waitForSelector("#loading", { state: "hidden", timeout: software ? 300000 : 120000 });
+      await require("./arrive")(page);
+    };
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
     await loaded();

@@ -9,6 +9,8 @@ const FrostKits = (() => {
   const L = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const W = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const wardrobe = typeof module !== "undefined" ? require("./livery") : FrostLivery;
+  const likeness = typeof module !== "undefined" ? require("./likeness") : FrostLikeness;
   const count = 3,
     capacity = 72,
     carry = 36;
@@ -56,6 +58,8 @@ const FrostKits = (() => {
     if (
       !k ||
       k.version !== 1 ||
+      !wardrobe.valid(s) ||
+      !likeness.valid(s) ||
       !list(k.plans, count, (p) => p === null || planOK(s, p)) ||
       !Array.isArray(k.chest) ||
       k.chest.length > capacity ||
@@ -275,6 +279,7 @@ const FrostKits = (() => {
       v = a.volley;
     return !!(
       a.cut ||
+      (g.gadget?.p.id === 2 && g.gadget.action?.retired < 0) ||
       a.assault ||
       a.released ||
       a.casting.pending.length ||
@@ -399,6 +404,8 @@ const FrostKits = (() => {
       q.weight === undefined ? "" : "配重 " + A.stations[q.weight],
       item.locked ? "锁定" : "",
       item.kit ? "配装" : "",
+      q.hallmark ? "战徽 追猎 追猎令" : "",
+      ...q.mods.map((m) => "T" + m.rank),
       item.soul
         ? "铸魂 魂印 魂阶" +
           item.soul +

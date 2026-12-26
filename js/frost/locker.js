@@ -9,7 +9,11 @@ const FrostLocker = (() => {
   const active = (on) => (on ? "active" : "");
   const state = () => ({ plan: 0, whole: true, mode: "", stored: false, query: "", order: 0 });
   const source = (s, u) => (u.stored ? s.kits.chest : s.bag);
-  const listed = (s, u, filter) => K.find(source(s, u), filter, u.query, u.order, Frost.tiers);
+  function listed(g, u, filter) {
+    const items = source(g.s, u);
+    const ids = K.find(items, filter, u.query, u.order, Frost.tiers);
+    return u.order >= 4 ? FrostHallmark.ranked(g, items, ids, u.order === 4 ? "dps" : "life") : ids;
+  }
   const preview = (g, u) => (u.mode === "write" ? null : K.preview(g, u.plan, u.whole));
   const references = (s, item) =>
     s.kits.plans
@@ -213,6 +217,7 @@ const FrostLocker = (() => {
             ...q.pair.map((r) => [
               A.portrait(r.next, s.tide),
               r.next.imprint?.polish,
+              r.next.imprint?.hallmark,
               r.next.imprint?.weight,
               r.next.tier,
             ]),

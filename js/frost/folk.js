@@ -63,14 +63,14 @@ const FrostFolk = (() => {
     const before = active || supplied ? n : 0;
     return `<div class="ward-book">
       <div class="ward-list" aria-label="街坊名册">${people}</div>
-      <div class="ward-person">${avatar(i, true)}
+      <div class="ward-person">${has?btn("visitNeighbor:"+i,avatar(i,true)+`<span>${rank&&!b.lamps[i]?"题灯 · ":""}去交谈　›</span>`,"meet-neighbor"):avatar(i, true)}
        <h3>${r.name}　·　${r.job}</h3>
        <div class="friendship">${[0, 1, 2].map((k) => `<i class="${k < rank ? "filled" : ""}"></i>`).join("")}${names[rank]}</div>
        <small>${b.post < 0 ? "暂无街坊值守" : "正在值守　" + N.residents[b.post].name}</small>
       </div>
       <section class="ward-task">
         <div class="ward-chapters">${chapter}</div>
-        <h3>${title}</h3>
+        <div class="ward-heading"><h3>${title}</h3>${btn("eveOpen:"+Math.floor(i/2),"霜港守夜　›","eve-folk")}${has?btn("visitNeighbor:"+i,"找"+r.name+(rank&&!b.lamps[i]?"题灯":"交谈")+"　›","ward-hail"):""}</div>
         <blockquote>「${job ? job[1] : r.end}」</blockquote>
         ${
           !has

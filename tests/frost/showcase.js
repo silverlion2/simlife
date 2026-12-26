@@ -11,7 +11,7 @@ async function main() {
   fs.mkdirSync(out, { recursive: true });
   const files = new Map([
     ["/", "FrostHarbor.html"],
-    ["/tour", "FrostHarbor-Showcase.html"],
+    ["/tour", path.join(out, "FrostHarbor-Showcase.html")],
   ]);
   const server = http.createServer((req, res) => {
     if (!files.has(req.url)) return res.writeHead(404).end();
@@ -47,6 +47,7 @@ async function main() {
     const open = async (path) => {
       await page.goto(origin + path);
       await page.waitForSelector("#loading", { state: "hidden" });
+      await require("./arrive")(page);
       await ready();
     };
     const demo = "simlife.frost.showcase.v1",

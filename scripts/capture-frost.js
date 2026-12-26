@@ -87,6 +87,7 @@ async function main() {
       const open = async () => {
         await page.goto("http://127.0.0.1:" + server.address().port + "/");
         await page.waitForSelector("#loading", { state: "hidden" });
+        await require("../tests/frost/arrive")(page);
         await ready();
         assert(await page.evaluate(() => !!document.querySelector("#world").getContext("webgl2")));
       };

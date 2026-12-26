@@ -295,6 +295,7 @@ Art.longarms = (() => {
   }
   function bow(f, p, display) {
     const { edge, steel, gem, panel } = p;
+    const horn = Art.horn(0xcfa56f);
     binding(f, p, 0, 0.331, 0.046, 11);
     f.beam(edge, [-0.094, 0.123, 0], [0, 0.123, 0], 0.023);
     const lines = [];
@@ -312,10 +313,18 @@ Art.longarms = (() => {
           6,
         );
         f.sweep(
-          edge,
+          horn,
           limb.slice(1, -1).map(([y, z, r]) => [a * r * 0.91, y * d, z, r * 0.202]),
           5,
         );
+      }
+      // Transverse pins tie the horn and the two outer laminations to
+      // the neutral axis. They flex with both halves of the same limb.
+      for (const j of [1, 3, 6]) {
+        const [y, z, r] = limb[j];
+        f.rod(edge, 0, d * y, z, r * 0.374, r * 2.33, r * 0.374, 0, 0, pi / 2);
+        for (const side of both)
+          f.rock(steel, side * r * 1.157, d * y, z, r * 0.217, r * 0.276, r * 0.276);
       }
       f.sweep(
         panel,
@@ -341,7 +350,7 @@ Art.longarms = (() => {
           6,
         );
         leaf(f, edge, steel, [a * 0.051, d * 0.336, 0.088], [a * 0.097, d * 0.607, 0.011], 0.044, ivory);
-        leaf(f, edge, panel, [a * 0.044, d * 0.256, 0.104], [a * 0.149, d * 0.473, 0.052], 0.038, lit(gem));
+        leaf(f, edge, panel, [a * 0.044, d * 0.256, 0.104], [a * 0.149, d * 0.473, 0.052], 0.038, p.inlay);
         f.sweep(
           edge,
           [
@@ -363,7 +372,7 @@ Art.longarms = (() => {
         7,
       );
       f.sweep(
-        lit(gem),
+        p.inlay,
         [
           [0, d * 0.53, 0.017, 0.012],
           [0, d * 0.604, -0.009, 0.017],
@@ -372,7 +381,7 @@ Art.longarms = (() => {
         ],
         5,
       );
-      brooch(f, edge, gem, 0, d * 0.298, 0.182, 0.059);
+      Art.attire.collet(f, p, 0, d * 0.298, 0.2, 0.054, 0.077, 0.124);
       f.rod(edge, 0, d * 0.165, 0, 0.154, 0.039, 0.15);
       for (let j = 0; j < 4; j++)
         f.hoop(
@@ -391,11 +400,12 @@ Art.longarms = (() => {
       f.rod(panel, 0, eye, cordMarker[2], 0.086, 0.048, 0.086, 0.416 * d);
       for (const band of both) {
         f.rod(edge, 0, eye + band * 0.022, cordMarker[2] + 0.009 * band * d, 0.089, 0.009, 0.089, 0.416 * d);
+        f.rock(ivory, band * 0.043, eye, cordMarker[2], 0.024, 0.025, 0.032);
       }
       lines.push(mount(f.group, serving(edge, panel), 0, eye, cordMarker[2]));
     }
     Art.attire.socketMarks(f, p, 0, 0.396, 0.173);
-    f.glow(0, 0.301, 0.205, gem, 0.354, 0.39);
+    if (!p.field) f.glow(0, 0.301, 0.205, gem, 0.354, 0.39);
     if (display) f.group.rotation.y = -1.098;
     tension(lines, new T.Vector3(0, 0, cordMarker[2]));
     f.group.userData.lines = lines;
@@ -460,6 +470,29 @@ Art.longarms = (() => {
   }
   // A nested astrolabe with two free axes. Along with the stone, each band
   // moves as a rigid joint in the shared player skin, even in combat.
+  function prism(f, p) {
+    const glass = lit(p.gem);
+    const point = (j, r, y) => {
+      const a = (j * tau) / 8;
+      return [r * Math.cos(a), y, r * Math.sin(a)];
+    };
+    for (const d of both) {
+      for (let j = 0; j < 8; j++) {
+        const a = point(j, 0.118, 0);
+        const b = point(j + 1, 0.118, 0);
+        const c = point(j + 0.236 * d, 0.068, d * 0.073);
+        const e = point(j + 1 + 0.236 * d, 0.068, d * 0.073);
+        const light = j % 2 ? 0.796 : 1.314;
+        f.face(glass, [a, b, c], undefined, [0.339, light, 1.187]);
+        f.face(glass, [b, e, c], undefined, [0.557, light, 0.721]);
+        f.face(glass, [c, e, [0, d * 0.189, 0]], undefined, [0.463, light, 0.302]);
+      }
+      f.hoop(p.edge, 0, d * 0.025, 0, 0.096, 0.012, pi / 2, 0, 0, 9);
+      f.hoop(ivory, 0, d * 0.079, 0, 0.059, 0.008, pi / 2, 0, 0, 9);
+    }
+    f.glow(0, 0, 0, p.gem, 0.735 + 0.1 * p.tier, p.field ? 0.423 : 0.678);
+    f.glow(0, 0, 0.101, 0xffffff, 0.211, p.field ? 0.294 : 0.561);
+  }
   function staff(f, p) {
     const { edge, steel, gem, panel } = p;
     f.turn(
@@ -517,9 +550,9 @@ Art.longarms = (() => {
           7,
         );
       }
-      leaf(f, edge, panel, [0, -0.891, 0.018], [d * 0.045, -0.596, 0.028], 0.036, lit(gem));
+      leaf(f, edge, panel, [0, -0.891, 0.018], [d * 0.045, -0.596, 0.028], 0.036, p.inlay);
       leaf(f, edge, panel, [d * 0.019, 0.781, 0.083], [d * 0.194, 0.629, 0.021], 0.08, ivory);
-      leaf(f, steel, edge, [d * 0.055, 0.86, 0.111], [d * 0.212, 0.738, 0.046], 0.056, lit(gem));
+      leaf(f, steel, edge, [d * 0.055, 0.86, 0.111], [d * 0.212, 0.738, 0.046], 0.056, p.inlay);
       leaf(f, edge, steel, [d * 0.071, 0.877, 0.079], [d * 0.276, 0.859, 0], 0.061, ivory);
     }
     for (const [y, r] of [
@@ -545,6 +578,7 @@ Art.longarms = (() => {
         x = Math.sin(a),
         v = Math.cos(a);
       f.box(edge, x * 0.329, y + v * 0.329, 0.022, 0.018, i % 3 ? 0.047 : 0.077, 0.068, 0, 0, -a);
+      f.box(i % 6 ? edge : ivory, x * 0.329, y + v * 0.329, -0.038, 0.009, i % 3 ? 0.028 : 0.06, 0.013, 0, 0, -a);
       if (i % 3) continue;
       const span = i % 6 ? 0.429 : i === 0 ? 0.564 : 0.475;
       leaf(f, edge, steel, [x * 0.304, y + v * 0.304, 0.004], [x * span, y + v * span, 0], 0.038, ivory);
@@ -561,21 +595,15 @@ Art.longarms = (() => {
     gear.hoop(ivory, 0, 0, 0, 0.234, 0.009, 0.847, 0, 0, 28);
     for (let i = 0; i < 12; i++) {
       const a = (i * tau) / 12;
-      gear.rock(i % 3 ? steel : lit(gem), 0.256 * Math.sin(a), 0.256 * Math.cos(a), 0, 0.035, 0.036, 0.033);
+      gear.rock(i % 3 ? steel : p.inlay, 0.256 * Math.sin(a), 0.256 * Math.cos(a), 0, 0.035, 0.036, 0.033);
     }
-    for (const d of both) {
-      gemstone.tip(lit(gem), 0, d * 0.081, 0, 0.217, 0.217, 0.217, d === 1 ? 0 : pi);
-      gemstone.hoop(edge, 0, d * 0.025, 0, 0.096, 0.012, pi / 2, 0, 0, 9);
-      gemstone.hoop(ivory, 0, d * 0.079, 0, 0.059, 0.008, pi / 2, 0, 0, 9);
-    }
-    gemstone.rock(lit(gem), 0, 0, 0, 0.237, 0.138, 0.252);
-    gemstone.glow(0, 0, 0, gem, 1.035, 0.852);
-    gemstone.glow(0, 0, 0.101, 0xffffff, 0.295, 0.773);
+    prism(gemstone, p);
     const ring = mount(f.group, gear, 0, y, 0);
     ring.rotation.y = 0.903;
     const star = mount(f.group, gemstone, 0, y, 0);
     f.group.userData.orbit = { ring, star };
     crest(f, steel, edge, gem, 0, 0.832, 0.064, 0.102, 7);
+    Art.attire.peen(f, p, 0, 0.832, -0.122, 0.07);
     Art.attire.socketMarks(f, p, 0, 0.31, 0.061);
   }
   const v = new T.Vector3(),
@@ -738,6 +766,12 @@ Art.longarms = (() => {
           v.z += line.z;
           spot.lerp(v, align);
         }
+        if (!studio && !u.showCut && !brace && !snap && !line) {
+          // The shield rim follows the bow hand after a loose. Give the
+          // elbow room to clear the pauldron once the shaft is gone.
+          spot.x += 0.105 * push;
+          spot.z += 0.057 * push;
+        }
         reach(off, upper, spot, pole.set(1, -0.56, -0.37));
         weapon.quaternion.copy(hand).multiply(ready);
         const leftX = grip.x,
@@ -794,6 +828,14 @@ Art.longarms = (() => {
           0.236 + 0.133 * brace - 0.189 * aim,
         ),
       );
+      if (!studio && !u.showCut && !brace && !u.spell && !casting) {
+        // Keep the lower ferrule outside the breastplate on release, as
+        // for the invocation gesture. The tip rises around a fixed hand.
+        axis.copy(upTool).applyQuaternion(orient);
+        pole.copy(axis);
+        Art.invocation.keepClear(upper, grip, pole, 0.958, false);
+        orient.premultiply(ready.setFromUnitVectors(axis, pole));
+      }
       weapon.quaternion.copy(hand).multiply(orient);
       const y = 1.195 + 0.287 * brace + 0.15 * aim + bounce;
       reach(
@@ -885,8 +927,20 @@ Art.longarms = (() => {
     const forecast = forecasts.get(c);
     const aim = tool && !c.wide && !hit?.solid && (hit || forecast);
     const pose = FrostMelee.sample(c, c.age, aim ? null : hit);
-    const { blend, drop, yaw, tilt, x, y, z, clear, press } = pose;
-    let { turn, phase, dip, shift } = pose;
+    const { blend, drop, tilt, y, clear, press } = pose;
+    let { turn, phase, dip, shift, yaw, x, z } = pose;
+    // For the full-circle cut, share the turn between the rib cage and
+    // the arms. Solve the hand in that moving frame instead of drawing
+    // the steel directly through the head to reach a rear-facing point.
+    const pivot = c.wide && !hit && !c.fixture ? yaw * 0.595 : 0;
+    if (pivot) {
+      const cs = Math.cos(pivot),
+        sn = Math.sin(pivot);
+      x = pose.x * cs - pose.z * sn;
+      z = pose.x * sn + pose.z * cs;
+      yaw -= pivot;
+      turn = phase * c.sign * 0.163;
+    }
     if (aim && drop && c.age > aim.at) {
       // After contact the shoulders absorb the stroke before turning
       // back. Driving on through the unrestricted arc folds the grip.
@@ -967,6 +1021,37 @@ Art.longarms = (() => {
         (0.081 - (0.119 + 0.038 * edge.elastic) * room + 0.096 * Math.max(0, 1 - skim.hand.z / 0.51));
       spot.y += bounce * (drop ? 0.148 : 0.046);
     }
+    if (!aim && !approach && !hit && !c.fixture) {
+      // A sweeping arm has to pass in front of the *turned* cuirass.
+      // At the end of a return stroke a forward point in the actor frame
+      // can already lie behind the chest. Keep the wrist outside the
+      // guard and let reach() enforce the two actual bone lengths.
+      // A planned or captured contact owns its own constrained wrist.
+      if (drop) {
+        // Absorb the downswing with a turn of the ribs rather than
+        // pitching them over the wrist. Do not move the target hand
+        // or edge: they share the contact point with the ground scar.
+        const brace = ease((phase + 0.714) / 1.187) * b;
+        upper.rotation.x -= 0.317 * brace;
+        upper.rotation.y += 0.311 * brace;
+        upper.rotation.z -= 0.105 * brace;
+        head.rotation.x += 0.225 * brace;
+        head.rotation.y -= 0.252 * brace;
+        head.rotation.z += 0.071 * brace;
+      } else {
+        if (c.id === 0) off.upper.rotation.z += (0.081 + 0.092 * ease((Math.abs(phase) - 0.44) / 0.39)) * b;
+        inv.copy(upper.quaternion).invert();
+        v.copy(spot).sub(upper.position).applyQuaternion(inv);
+        const room = (c.id ? 0.646 : 0.573) + 0.147 * ease((0.603 - Math.abs(v.x)) / 0.369);
+        if (v.z < room) {
+          // Leave space for the counterweight behind the fist, too.
+          // Draw the grip inboard as the shoulder approaches extension.
+          v.x -= Math.max(0, v.x + 0.102) * 0.562 * ease((room - v.z) / 0.1);
+          v.z = room;
+          spot.copy(v).applyQuaternion(upper.quaternion).add(upper.position);
+        }
+      }
+    }
     reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53 - 0.247 * close));
     v.set(x, y - body.position.y, z).sub(grip);
     // Local X is the axe's cutting direction. Align it to the tangent.
@@ -1018,6 +1103,13 @@ Art.longarms = (() => {
     if (c.id === 0) Art.glance.orient(c, stops.get(c) || c.bite, ready, restingBlade, b);
     armPose.copy(upper.quaternion).multiply(main.upper.quaternion).multiply(main.lower.quaternion);
     main.weapon.quaternion.copy(armPose.invert()).multiply(ready);
+    if (pivot) {
+      edgeRoll.setFromAxisAngle(upTool, pivot * b);
+      upper.quaternion.premultiply(edgeRoll);
+      upper.position.applyQuaternion(edgeRoll);
+      head.rotation.y -= 0.291 * pivot * b;
+      for (const l of legs) l.thigh.rotation.y += 0.205 * pivot * b;
+    }
   }
   function grasp(arm, chest, dest, guide, point, local) {
     reach(arm, chest, dest, guide);
