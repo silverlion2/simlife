@@ -5,6 +5,8 @@ Art.muster=(()=>{
   const {T,tau,pi,random}=Art;
   const {abs,max,min,sin,cos,sqrt}=Math;
   const {stove,stage}=Art.landing;
+  // The eyeline is solved in head space against this same near lens.
+  const lens=Object.freeze({height:2.171,radius:3.898});
   const mix=(a,b,t)=>a+(b-a)*t;
   // Three-stroke envelopes in the camera plane at the weapon's best
   // presentation angle: yaw, left, right, height. Lead the cut smoothly
@@ -266,6 +268,7 @@ Art.muster=(()=>{
         if(reset){
           salute.reset();attack=null;
           const body=take(source,form,still,idle);
+          body.holdBlink=true;
           // Start from the same pose even after a long idle or reverse
           // seek. A full inter-frame jump resets cloth and ornaments.
           actorBase.rotation.y=0;
@@ -278,7 +281,9 @@ Art.muster=(()=>{
       dirty=true;
       draw(0,true);
     }
-    const resizeObserver=new ResizeObserver(detect);
+    const resizeObserver=new ResizeObserver(()=>{
+      if(host.clientWidth!==w||host.clientHeight!==h||density!==(view.uiScale||1))detect();
+    });
     resizeObserver.observe(host);
     function draw(dt,force=false){
       if(!ready||!actor)return;
@@ -336,6 +341,9 @@ Art.muster=(()=>{
           facing+=Math.atan2(sin(a),cos(a))*stance;
         }
         body.atEase=smooth(focus);
+        // A throttled or manually turned portrait may hold one frame
+        // indefinitely. Never settle on a passing blink.
+        body.holdBlink=reduced||view.software;
         body.pierRelax=1-stance;
         body.angle=facing;
         salute.prepare(body,local);
@@ -370,8 +378,8 @@ Art.muster=(()=>{
       fit=fit&&!reduced?max(need,fit-min(.677,elapsed*3.46)):need;
       relax=fit>need+.018;
       const height=mix(fit,1.196,focus);
-      const radius=mix(far,3.898,focus);
-      const y=mix(rise*fit,2.171,focus);
+      const radius=mix(far,lens.radius,focus);
+      const y=mix(rise*fit,lens.height,focus);
       camera.position.set(0,y,radius);
       camera.lookAt(0,y,0);
       camera.setViewOffset(w,h,(.5-centre)*w,0,w,h);
@@ -402,7 +410,8 @@ Art.muster=(()=>{
       gl.renderLists.dispose();
     }
     async function postcard(bg){
-      if(still&&dirty)draw(0,true);
+      // A resize can invalidate the framing between animation ticks.
+      if(dirty&&(still||!w||!h))draw(0,true);
       if(!ready||!w||!h||!bg.complete||!bg.naturalWidth)throw Error("Incomplete scene");
       const node=document.createElement("canvas"),c=node.getContext("2d");
       const ratio=max(1920/w,min(1.48,3840/w,2160/h));
@@ -411,11 +420,14 @@ Art.muster=(()=>{
       const bw=scale*bg.naturalWidth,bh=scale*bg.naturalHeight;
       c.drawImage(bg,(width-bw)*.46,(height-bh)*.26,bw,bh);
       const size=gl.getSize(new T.Vector2());
+      // F3 also works directly while the portrait is breathing.
+      const resumeBlink=actor.userData.expression?.holdBlink(actor.userData);
       try{
         gl.setSize(width,height,false);
         gl.render(scene,camera);
         c.drawImage(surface,0,0,width,height);
       }finally{
+        resumeBlink?.();
         gl.setSize(size.x,size.y,false);
         gl.render(scene,camera);
       }
@@ -427,5 +439,5 @@ Art.muster=(()=>{
     }
     return {draw,set,turn,pose,frame,close,detect,postcard,actor:()=>actor,camera,traces:salute.group};
   }
-  return {stage,dress,strokes,create};
+  return {stage,dress,strokes,create,lens};
 })();

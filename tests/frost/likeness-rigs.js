@@ -162,7 +162,7 @@ async function likeness() {
   // Look up the moving interior of both eyes before the expression rig
   // hands its buffers to the actor. A fully closed lid must cover each
   // pupil even at the extremes of the horizontal and vertical gaze.
-  let coveredEyes = 0;
+  let coveredEyes = 0, cornealFaces = 0;
   for (const studio of [false, true]) {
     for (const eyes of N.labels.eyes.keys()) {
       const form = new Art.Form(),
@@ -185,8 +185,20 @@ async function likeness() {
         pupil.length > 64 && pupil.some((i) => p[i] > 0) && pupil.some((i) => p[i] < 0),
         "missing pupil",
       );
-      for (const shift of [0, 23, 57]) {
+      const start = j.findIndex((i) => i * 3 >= gaze.start);
+      const projected = (k) => {
+        const a = j[k] * 3, b = j[k + 1] * 3, c = j[k + 2] * 3;
+        return (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1]);
+      };
+      const areas = Array.from({ length: (from - start) / 3 }, (_, k) => projected(start + k * 3));
+      for (const shift of [0, 23, 25, 55, 57]) {
         expression.restore((shift << 24) | 255);
+        // Even the most oblique diagonal glance must not invert a
+        // strip of the cornea where it approaches the lid margin.
+        for (let k = 0; k < areas.length; k++) {
+          ensure(projected(start + k * 3) / areas[k] > 0.02, "cornea folded under eyelid");
+          cornealFaces++;
+        }
         for (const i of pupil) {
           ensure(depthAt(p, i, p, j, from, until) > 0.0001, "visible pupil during blink");
           coveredEyes++;
@@ -705,6 +717,23 @@ async function likeness() {
     expression.pose(person, 5, 0, { ...sample, time: 100 });
     ensure(same(surface.base, original), "environment crossed into training or town");
   }
+  // A still may lift an idle blink. It may not anticipate a reaction,
+  // weaken a hit, lose weathering or move any other joint on release.
+  expression.pose(person, 2.229, 0, { zone: 2, time: 50 });
+  surface.repose();
+  const shut = expression.packed;
+  const positions = surface.geom.attributes.position.array;
+  const closed = positions.slice();
+  const reopen = expression.holdBlink(hero.userData);
+  ensure((shut & 255) === 255 && !!reopen && (expression.packed & 255) < 16, "closed eyes in photo");
+  ensure((shut >>> 8) === (expression.packed >>> 8) && !same(positions, closed), "wrong photo expression");
+  reopen();
+  ensure(expression.packed === shut && same(positions, closed), "photo changed the live frame");
+  const hit = { reaction: { span: 0.213, life: 0.139, hit: { force: 1.47 } } };
+  for (const reason of [hit, { fall: 0.62 }]) {
+    expression.pose({ ...person, ...reason }, 2.229);
+    ensure((expression.packed & 255) === 255 && !expression.holdBlink(hero.userData), "lost reaction");
+  }
   Art.release(hero);
   // The portrait camera faces the body along +Z. A manual rotation
   // must work even when motion feedback is off and time stands still.
@@ -719,19 +748,87 @@ async function likeness() {
   // Also exercise the actual pier pose. The portrait leans over the
   // planted feet, tucks the chin and looks slightly below the lens.
   const shore = new Frost.World(Frost.initial(0), () => {}, () => .5);
-  const arrival = Art.muster.dress(shore, {worn: shore.s.equip, portrait: look});
-  const relaxed = {x:0,z:0,walk:0,swing:0,dash:0,flash:0,angle:-.367,atEase:1,pierRelax:1};
-  const take = time => {
-    arrival.userData.pose(relaxed, time);
-    return arrival.userData.expression.packed;
-  };
-  const neutralView = take(.023);
-  const shoulder = arrival.userData.mantle;
-  ensure(shoulder.parent.position.y < -.03 && shoulder.rotation.x > .031, "pier weight missing");
-  ensure(bearing(neutralView) > 1 && ((neutralView >>> 28) & 3) === 2, "pier gaze " + neutralView);
-  ensure(((take(.917) ^ neutralView) & 0xff0000) !== 0, "silent portrait is not breathing");
-  ensure((take(2.231) & 255) > 230 && (take(2.495) & 255) < 64, "blink not released");
-  Art.release(arrival);
+  // Locate the centre of each *rendered* cornea from a lateral
+  // glance. Measure in world space to include the tucked chin and
+  // shoulder sway. An apparently level local gaze would aim too low.
+  function eyeLine(actor) {
+    const { expression, hitSurface } = actor.userData;
+    const { p, joint } = hitSurface.parts.find(
+      (part) => part.expression && hitSurface.geom.attributes.finish.getX(part.offset / 3) === -1,
+    );
+    expression.restore(0);
+    const rest = p.slice();
+    expression.restore(7 << 24);
+    const centres = [-1, 1].map((side) => {
+      const iris = [];
+      for (let k = 0; k < p.length; k += 3) {
+        if (rest[k] * side > 0 && p[k] - rest[k] > 0.00612) iris.push(k);
+      }
+      ensure(iris.length > 100, "missing cornea in portrait");
+      // A symmetric sampling band keeps the measurement independent
+      // of eye size, pigment and the number of vertices in each row.
+      const average = (j) => iris.reduce((sum, k) => sum + rest[k + j], 0) / iris.length;
+      const x = average(0), y = average(1);
+      const score = (k) => Math.hypot(rest[k] - x, rest[k + 1] - y);
+      return iris.reduce((best, k) => score(k) < score(best) ? k : best);
+    });
+    expression.restore(0);
+    return () => centres.map((k) => {
+      const pivot = new T.Vector3().fromArray(rest, k);
+      pivot.z -= 0.0256;
+      const ray = new T.Vector3().fromArray(p, k).sub(pivot).transformDirection(joint.matrixWorld);
+      const lens = Art.muster.lens;
+      const target = new T.Vector3(0, lens.height, lens.radius).sub(joint.localToWorld(pivot)).normalize();
+      return {
+        dx: Math.atan2(ray.x, ray.z) - Math.atan2(target.x, target.z),
+        dy: Math.asin(ray.y) - Math.asin(target.y),
+      };
+    });
+  }
+  let sightings = 0;
+  for (const preset of FrostWrit.presets) {
+    const portrait = { ...preset.look, helm: 2 };
+    const arrival = Art.muster.dress(shore, { worn: shore.s.equip, portrait });
+    const glance = eyeLine(arrival);
+    const relaxed = { x: 0, z: 0, walk: 0, swing: 0, dash: 0, flash: 0, angle: -0.367, atEase: 1, pierRelax: 1 };
+    const take = (time, holdBlink = false) => {
+      arrival.userData.pose({ ...relaxed, holdBlink }, time);
+      return arrival.userData.expression.packed;
+    };
+    const neutralView = take(0.023);
+    const shoulder = arrival.userData.mantle;
+    ensure(shoulder.parent.position.y < -0.03 && shoulder.rotation.x > 0.031, "pier weight missing");
+    ensure(bearing(neutralView) > 1, "pier gaze " + neutralView);
+    for (const angle of [-0.367, -0.225, 0, -0.367]) {
+      relaxed.angle = angle;
+      take(0.023);
+      const sights = glance();
+      for (const { dx, dy } of sights) {
+        ensure(Math.abs(dx) < 0.048 && dy > -0.077 && dy < -0.014, "staring past portrait lens");
+        sightings++;
+      }
+      ensure(Math.abs(sights[0].dy - sights[1].dy) < 0.013, "divergent eyes");
+    }
+    ensure(((take(0.917) ^ neutralView) & 0xff0000) !== 0, "silent portrait is not breathing");
+    const wink = take(2.231);
+    ensure((wink & 255) > 230, "blink missing");
+    const rig = arrival.userData;
+    const vertices = rig.hitSurface.geom.attributes.position.array;
+    const original = vertices.slice();
+    const eyes = glance();
+    const resume = rig.expression.holdBlink(rig);
+    ensure(!!resume && (rig.expression.packed & 255) < 64, "blink in quick postcard");
+    ensure(!same(vertices, original), "eyelids remained closed");
+    const focused = glance();
+    for (let i = 0; i < eyes.length; i++) {
+      ensure(eyes[i].dx === focused[i].dx && eyes[i].dy === focused[i].dy, "postcard redirected gaze");
+    }
+    resume();
+    ensure(rig.expression.packed === wink && same(vertices, original), "changed pose after postcard");
+    ensure((take(2.495) & 255) < 64, "blink not released");
+    ensure((take(2.231, true) & 255) < 64, "blink held on stationary renderer");
+    Art.release(arrival);
+  }
   return {
     shapes,
     branches,
@@ -741,6 +838,8 @@ async function likeness() {
     dents,
     moved,
     coveredEyes,
+    cornealFaces,
+    sightings,
     napeChecks,
     sweep,
     climates: colours.length,

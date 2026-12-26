@@ -130,6 +130,7 @@ const FrostStill = (() => {
       hidden: false,
     });
     p.finish = Art.studioSurface(view.scene);
+    if (!g.practice) p.resumeBlink = view.hero?.userData.expression?.holdBlink(view.hero.userData);
     view.ring.visible = false;
     if (view.guardArc) view.guardArc.visible = false;
     if (view.companion) view.companion.mark.visible = false;
@@ -171,6 +172,7 @@ const FrostStill = (() => {
     if (!p) return;
     release(view);
     FrostReview.close(view);
+    p.resumeBlink?.();
     for (const lamp of [p.lamp, p.fill]) {
       lamp.removeFromParent();
       lamp.target.removeFromParent();
