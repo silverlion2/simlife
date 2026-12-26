@@ -509,8 +509,18 @@ module.exports = async function marionette() {
     return { p, obj };
   });
   const snapshot = JSON.stringify(v.lamps);
+  // Keep the same split as the live view. F3 crops against the actual
+  // enemy surface and holds the separate hero's expression.
+  const portrait = Art.contours.actor(() => Art.marionette.create());
+  const knight = FrostView.prototype.forgeKnight.call({ game: port }, port.s.equip);
+  stage.add(portrait, knight);
+  portrait.userData.pose(puppet, 0, port);
+  knight.userData.pose(port.h, 0, port);
+  stage.updateMatrixWorld(true);
   const rigView = {
     game: port,
+    hero: knight,
+    units: new Map([[puppet, portrait]]),
     w: 1100,
     h: 686,
     scene: stage,
@@ -555,6 +565,8 @@ module.exports = async function marionette() {
   // F3 twice and make sure an intentional lamp hide is never undone.
   const m = rigView.chase;
   Object.assign(port.h, { x: -4.4, z: -8 });
+  knight.userData.pose(port.h, 1, port);
+  stage.updateMatrixWorld(true);
   m.yaw = Math.atan2(port.h.x - puppet.x, port.h.z - puppet.z) + 2.97;
   m.free = true;
   m.pitch = 0;
@@ -583,6 +595,7 @@ module.exports = async function marionette() {
     "perspective crop leaked into overhead view",
   );
   check(JSON.stringify(v.lamps) === snapshot, "chase altered a lamp");
+  check(portrait.visible && knight.visible, "crop leaked into a character");
   report.pendants = lights.length;
   // A crowded 960 px HUD. Both projected labels begin underneath real
   // client rectangles, one at the hotkeys and one on the focus panel.
@@ -709,6 +722,7 @@ module.exports = async function marionette() {
   );
   report.signs = 3;
   for (const el of labels) el.remove();
+  Art.release(stage);
   const volumes = new Set();
   for (const [kind, id] of [
     ["tell", 0],

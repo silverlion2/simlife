@@ -99,11 +99,254 @@ Art.footing = (() => {
     spin.copy(leg.thigh.quaternion).multiply(leg.shin.quaternion).invert();
     leg.ankle.quaternion.setFromEuler(angles.set(sole.tilt, sole.turn, 0, "YXZ")).premultiply(spin);
   }
+  // The reticle and weapon can turn a half-circle in a single tick.
+  // Let the pelvis and sabatons follow in their own time. Keep two
+  // separate poses: the gait planner owns timing, footfalls and torso
+  // height; the visible feet own the IK solution and printed marks.
+  function pivot(actor, soles, state) {
+    const plan = state.feet,
+      shown = plan.map((f) => ({ ...f }));
+    const wrap = (q) => Math.atan2(sin(q), cos(q));
+    const quarter = Math.PI / 2;
+    let scale = actor.scale.y,
+      driveX = 0,
+      driveZ = 0;
+    let switchLead = false,
+      firstPush = false;
+    let dt = 0,
+      time = 0,
+      yaw = 0,
+      heading = 0,
+      s = 0,
+      c = 1;
+
+    function advance(u, t) {
+      for (const p of soles) {
+        if (u.fall && state.t !== -Infinity) p.lastHip = time ? p.leg.thigh.position.clone() : null;
+        p.leg.thigh.position.copy(p.hip);
+      }
+      state.feet = plan;
+      if (u.fall) {
+        state.t = -Infinity;
+        state.freeze = true;
+        for (const f of plan) f.strike = 0;
+        return null;
+      }
+      dt = t - state.t;
+      scale = actor.scale.y;
+      const dx = u.x - state.x,
+        dz = u.z - state.z,
+        moving = state.active;
+      FrostFootwork.advance(state, u, t, scale);
+      const angle = u.angle || 0,
+        arc = abs(wrap(angle - heading));
+      s = sin(angle);
+      c = cos(angle);
+      // A teleport, a prepared pivot and the dedicated stagger reactions
+      // each specify a complete stance. Never carry a previous step in.
+      const reset =
+        u.pierRelax != null ||
+        dt < 0 ||
+        dt > 0.153 ||
+        Math.hypot(dx, dz) > 1.62 * scale ||
+        (!dt && !state.freeze);
+      if (reset || state.catch || state.swivel || state.flinch) {
+        switchLead = firstPush = false;
+        yaw = angle;
+        time = 0;
+      } else if (!state.freeze) {
+        const snap = arc > max(0.171, dt * 9.43);
+        const start = !moving && state.active && (state.pace > 1.16 || scale > 1.34);
+        // A dash carries both boots. Otherwise retain world anchors and
+        // unweight the sole before the foot swings around its support.
+        driveX = state.dash ? dx : 0;
+        driveZ = state.dash ? dz : 0;
+        if (state.dash) time = 0.144;
+        else if (snap || start) time = 0.247;
+        else time = max(0, time - dt);
+        // While braking, the planned step can run out of reach just
+        // before toe-off. Bleed the correction into the air phase.
+        if (!time && moving && state.active) {
+          for (let i = 0; i < 2; i++) {
+            const f = plan[i],
+              p = soles[i];
+            if (
+              f.down &&
+              p.down &&
+              !f.strike &&
+              Math.hypot(f.stampX - p.plantX, f.stampZ - p.plantZ) > 0.123 * scale
+            )
+              time = 0.116;
+          }
+        }
+        const turn = yaw + cap(wrap(angle - yaw), -dt * 11.34, dt * 11.34);
+        yaw = time ? angle + cap(wrap(turn - angle), -quarter, quarter) : angle;
+        if (snap && arc > 2.5) {
+          // For an about-face choose the arc that avoids crossing legs.
+          const [a, b] = soles;
+          const along = (b.plantZ - a.plantZ) * c + (b.plantX - a.plantX) * s;
+          yaw = angle - (along > 0 ? quarter : -quarter);
+        }
+        // On a hard left start the old right heel is still supporting
+        // the turn. Transfer the lead only between two scheduled stamps.
+        const [left, right] = plan;
+        switchLead =
+          state.active &&
+          left.down &&
+          !right.down &&
+          !left.strike &&
+          !right.strike &&
+          (switchLead || (!moving && state.pace > 4.35 && snap && wrap(yaw - angle) > 1.15));
+        if (!moving) firstPush = switchLead;
+        else if (!state.active || snap || time < 0.094) firstPush = false;
+      }
+      heading = angle;
+      return state;
+    }
+
+    function reach(u) {
+      const high = state.active && max(soles[0].target.y, soles[1].target.y) > 0.316;
+      if (!time && !high) return;
+      const off = wrap(yaw - heading),
+        sd = sin(off),
+        cd = cos(off);
+      // Turn the hip sockets less than the feet, keeping the femurs
+      // seated inside the belt on the first frame of a reversal.
+      const hipX = cos(off * 0.52),
+        hipZ = sin(off * 0.52);
+      const fade = cap(time / 0.108, 0, 1),
+        w = fade * fade * (3 - 2 * fade);
+      const pace = state.active ? state.pace : 0;
+      const lift = time > 0.222 && state.active;
+      const pitchRate = dt * (lift ? 4.26 : 8.12);
+      state.feet = shown;
+      for (let i = 0; i < 2; i++) {
+        const p = soles[i],
+          f = shown[i];
+        p.leg.thigh.position.set(p.hip.x * hipX, p.hip.y, -p.hip.x * hipZ);
+        if (state.freeze) {
+          // A held frame must use the same target, without another
+          // iteration of the smoother or another sound or scrape.
+          f.strike = 0;
+          f.scuff = null;
+          f.kind = "";
+          fit(f, p);
+          continue;
+        }
+        Object.assign(f, plan[i]);
+        if (time) {
+          if (switchLead) {
+            const other = plan[1 - i];
+            f.down = other.down;
+            f.locked = other.locked;
+            f.clearance = other.clearance;
+            f.pitch = other.pitch;
+          }
+          const x = (p.plantX - u.x + driveX) / scale,
+            z = (p.plantZ - u.z + driveZ) / scale;
+          const dx = x * c - z * s - f.x,
+            dz = z * c + x * s - f.z,
+            d = Math.hypot(dx, dz);
+          const push = firstPush && i === 1;
+          const grounded = f.clearance < 0.023 && p.raised < 0.023;
+          const rate = grounded
+            ? max(2.17, pace * (push ? 0.76 : 0.45))
+            : max(3.56, pace * (push ? 2.27 : lift ? 1.21 : 1.82));
+          if (d > rate * dt) {
+            const r = w * (1 - (rate * dt) / d);
+            f.x += r * dx;
+            f.z += r * dz;
+          }
+          // Keep the knee and boot to the outside of the planted leg.
+          const away = (f.x * cd - f.z * sd) * f.d;
+          const outward = max(0, 0.137 - away) * f.d;
+          f.x += outward * cd;
+          f.z -= outward * sd;
+          const turn = wrap(p.direction - heading - f.turn);
+          const roll = p.angle - f.pitch;
+          f.turn += w * (turn - cap(turn, -dt * 9.94, dt * 9.94));
+          if (abs(off) > 0.03) f.turn = off + f.d * cap(wrap(f.turn - off) * f.d, -0.117, 0.644);
+          f.pitch += w * (roll - cap(roll, -pitchRate, pitchRate));
+          f.clearance -= w * max(0, f.clearance - p.raised - dt * (lift ? 1.38 : 2.18));
+          fit(f, p);
+        }
+        // Pitch already lifts the heel above the ground. Avoid adding
+        // a full second lift on top, which would put an armoured knee
+        // through the belt during a sprint. Keep an air gap at toe-off.
+        if ((state.active || state.dash) && p.target.y > 0.316 && f.clearance > 0.029) {
+          f.clearance -= min(f.clearance - 0.029, 0.71 * (p.target.y - 0.316));
+          fit(f, p);
+        }
+      }
+    }
+    function keep(f, p, foot) {
+      // Undo the toe roll and include any reach limit from the IK pass.
+      const x = f.x + foot.x - p.target.x,
+        z = f.z + foot.z - p.target.z;
+      p.plantX = state.x + scale * (c * x + s * z);
+      p.plantZ = state.z + scale * (c * z - s * x);
+      p.direction = heading + f.turn;
+      p.angle = f.pitch;
+      p.raised = f.clearance;
+      p.down = f.down;
+      // An Euler X angle includes twist when the leg points sideways.
+      // Use the actual hip-to-knee line projected into the sagittal
+      // plane. Ease in before the yaw singularity, not after it flips.
+      const leg = p.leg;
+      leg.plateTravel = state.active || state.dash || time > 0;
+      const q = cap((abs(f.turn) - 0.49) * 3, 0, 1);
+      if (time && q > 0) {
+        y.set(0, -1, 0).applyQuaternion(leg.thigh.quaternion);
+        const lift = Math.atan2(y.z, -y.y),
+          raw = -leg.thigh.rotation.x;
+        leg.plateStride = raw + (lift - raw) * q * q * (3 - 2 * q);
+      } else leg.plateStride = null;
+      if (time && f.down) {
+        f.heading = p.direction;
+        f.stampX = p.plantX;
+        f.stampZ = p.plantZ;
+      }
+    }
+    return { advance, reach, keep };
+  }
+  // Fold each hinged tasset over *both* thighs. A lateral step can
+  // put the right knee below the left panel, especially with a drawn
+  // bow. Work in the belt frame so a turned chest cannot drag the
+  // panel through a thigh. No changes to the weapon or spine.
+  const courses = [0.393, 0.674];
+  function tasset(upper, legs, i) {
+    const leg = legs[i],
+      basic = cap(leg.plateStride ?? -leg.thigh.rotation.x, 0.061, 1.29);
+    if (!leg.plateTravel) return basic;
+    const hinge = upper.userData.flaps[i].position;
+    const tilt = 0.057 + 0.318 * max(0, upper.rotation.x),
+      rest = tilt + 0.67 * basic;
+    let target = rest;
+    spin.copy(upper.quaternion).invert();
+    for (const { thigh, shin } of legs) {
+      v.subVectors(thigh.position, upper.position).applyQuaternion(spin).sub(hinge);
+      x.copy(shin.position).applyQuaternion(thigh.quaternion).applyQuaternion(spin);
+      // The two widest courses of the cuisse. A panel has about 86 mm
+      // either side of its centre. Roll it off the far side gradually.
+      for (const at of courses) {
+        y.copy(v).addScaledVector(x, at);
+        const side = max(0, abs(y.x - (i ? 0.012 : -0.012)) - 0.086);
+        if (side >= 0.195) continue;
+        const radius = sqrt(max(0, 0.128 ** 2 - side * side)),
+          drop = max(0.148, -y.y);
+        const angle = Math.atan2(y.z, drop) + Math.asin(radius / Math.hypot(y.z, drop)) - 0.093;
+        const k = min(1, (0.195 - side) / 0.134);
+        target = max(target, rest + (min(1.14, angle) - rest) * k * k * (3 - 2 * k));
+      }
+    }
+    return target === rest ? basic : min(1.376, (target - tilt) / 0.67);
+  }
   function bind(actor, body, legs) {
     const state = FrostFootwork.create();
     actor.updateMatrixWorld(true);
     const soles = legs.map((leg) => ({
       leg,
+      hip: leg.thigh.position.clone(),
       rim: rim(actor.userData.hitSurface.parts, leg.ankle),
       target: new T.Vector3(),
       l1: -leg.shin.position.y,
@@ -115,20 +358,15 @@ Art.footing = (() => {
     let lastY = 0,
       live = false;
     actor.userData.footsteps = { state, soles };
-    function begin(u, t) {
-      if (u.fall) {
-        state.t = -Infinity;
-        for (const f of state.feet) f.strike = 0;
-        return null;
-      }
-      return FrostFootwork.advance(state, u, t, actor.scale.y);
-    }
+    const turn = pivot(actor, soles, state);
+    const begin = turn.advance;
     function place(u) {
       if (u.fall) {
         // Ease the last planted pose into the authored knee buckle.
         if (!live) return;
         const w = max(0, 1 - u.fall / 0.156) ** 2;
         for (const o of soles) {
+          if (o.lastHip) o.leg.thigh.position.lerp(o.lastHip, w);
           o.leg.thigh.quaternion.slerp(o.prev, w);
           o.leg.shin.quaternion.slerp(o.shin, w);
           o.leg.ankle.quaternion.slerp(o.boot, w);
@@ -148,6 +386,7 @@ Art.footing = (() => {
         const maxRise = sqrt(max(0.0176, (p.l1 + p.l2 - 0.002) ** 2 - dx * dx - dz * dz));
         body.position.y = min(body.position.y, max(limit, maxRise + target.y - hip.y));
       }
+      turn.reach(u);
       for (let i = 0; i < 2; i++) {
         const f = state.feet[i],
           p = soles[i],
@@ -167,6 +406,7 @@ Art.footing = (() => {
         // planted boot when the torso drives a heavy cut.
         const swivel = cap(l.thigh.rotation.y - f.d * 0.18, -0.35, 0.35);
         bend(p, a, b, f.turn + f.d * 0.071 + swivel * 0.391);
+        turn.keep(f, p, b);
         p.prev.copy(l.thigh.quaternion);
         p.shin.copy(l.shin.quaternion);
         p.boot.copy(l.ankle.quaternion);
@@ -176,5 +416,5 @@ Art.footing = (() => {
     }
     return { begin, place };
   }
-  return { bind, rim, fit, bend };
+  return { bind, rim, fit, bend, tasset };
 })();

@@ -1054,7 +1054,7 @@ Art.warrior = (() => {
         s = i ? 1 : -1;
       // The thigh raises the plate. The free side drops away from its
       // counterpart while the knee on the other side is in extension.
-      const stride = Math.min(1.29, Math.max(0.061, -leg.thigh.rotation.x));
+      const stride = Art.footing.tasset(upper, legs, i);
       plate.rotation.set(
         -0.057 - 0.67 * stride - 0.318 * Math.max(0, upper.rotation.x),
         -s * 0.087,

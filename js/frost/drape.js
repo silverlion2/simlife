@@ -174,6 +174,39 @@ Art.drape = (() => {
     const anchor = joint.clone(),
       axis = joint.clone(),
       normal = joint.clone();
+    // In a lateral lunge the two thigh capsules overlap behind the belt.
+    // Projecting in turn can trap a taut thread in the crease. Slide along
+    // the circle common to both contacts, clipped to the thread length.
+    const left = joint.clone(),
+      center = joint.clone(),
+      ray = joint.clone(),
+      edge = joint.clone();
+    function crease(limit, radius) {
+      const span = ray.subVectors(joint, left).length();
+      if (span < 1e-6 || span >= 2 * radius) return;
+      ray.multiplyScalar(1 / span);
+      center.lerpVectors(left, joint, 0.5);
+      const r = Math.sqrt(radius * radius - span * span * 0.25);
+      radial.subVectors(point, center).projectOnPlane(ray);
+      if (radial.lengthSq() < 1e-10) return;
+      radial.setLength(r);
+      if (edge.addVectors(center, radial).distanceToSquared(anchor) <= limit * limit) {
+        point.copy(edge);
+        return;
+      }
+      axis.subVectors(anchor, center);
+      const d2 = axis.lengthSq(),
+        d = axis.projectOnPlane(ray).length();
+      if (d < 1e-6) return;
+      const cut = (r * r + d2 - limit * limit) / (2 * d);
+      if (Math.abs(cut) >= r) return;
+      edge.crossVectors(ray, axis.multiplyScalar(1 / d));
+      const side = edge.dot(radial) < 0 ? -1 : 1;
+      point
+        .copy(center)
+        .addScaledVector(axis, cut)
+        .addScaledVector(edge, side * Math.sqrt(r * r - cut * cut));
+    }
     function clearFold() {
       const { points: p, first, stop, velocity } = skin;
       normal.fromArray(floor);
@@ -185,7 +218,8 @@ Art.drape = (() => {
         // A rolled edge can touch both calf and thigh. Only points
         // still touching a capsule need another alternating projection.
         for (let pass = 0; pass < 8; pass++) {
-          let touching = false;
+          let touching = false,
+            hip = false;
           for (let j = 0; j < contacts.length; j += 8) {
             const r = contacts[j + 6];
             const x = point.x - contacts[j],
@@ -198,6 +232,10 @@ Art.drape = (() => {
             radial.set(x - u * dx, y - u * dy, z - u * dz);
             if (radial.lengthSq() >= r * r - 1e-7) continue;
             joint.copy(point).sub(radial);
+            if (pass >= 4 && j === 0) {
+              left.copy(joint);
+              hip = true;
+            }
             if (radial.lengthSq() < 1e-8) radial.set(0, 0, -1);
             point.copy(radial.setLength(r + 0.00012)).add(joint);
             if (point.distanceToSquared(anchor) > limit * limit) {
@@ -214,6 +252,7 @@ Art.drape = (() => {
                   .add(radial.setLength(span));
               }
             }
+            if (hip && j === 16) crease(limit, r);
             axis.subVectors(point, joint).normalize();
             radial.fromArray(velocity, i);
             radial.addScaledVector(axis, -Math.min(0, axis.dot(radial))).toArray(velocity, i);
