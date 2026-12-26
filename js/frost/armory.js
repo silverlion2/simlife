@@ -135,6 +135,121 @@ const FrostArmory = (() => {
     const base = statText(item.slot, power(item) + combined);
     return base + (item.bonus && !combined ? gap + statText(item.attr, item.bonus) : "");
   }
+  function marks(n) {
+    // Earlier saves can retain up to +20. Preserve the old stat, even
+    // though the modern smith and the mesh have only twelve cuts.
+    const visible = Math.min(12, n);
+    const stamp = A.alloys.map((paint, j) => {
+      const marks = [1, 2, 3].map((i) => {
+        const k = j * 3 + i;
+        return `<i class="${k <= visible ? "struck" : k === visible + 1 ? "next" : ""}"></i>`;
+      });
+      return `<span style="--alloy:#${paint.toString(16)}">${marks.join("")}</span>`;
+    });
+    const hint = "强化一次，武器上多一道刻纹。每三道换一种金属。";
+    return `<span class="smith-marks" role="img" title="${hint}" aria-label="武器刻纹 ${visible} / 12">${stamp.join("")}</span>`;
+  }
+  const numeral = (n, slot) => Number(n.toFixed(slot === 3 ? 3 : 2));
+  function smithLine({ lines, unchanged, conditional, slot, cost }) {
+    const fmt = (v) => numeral(v, slot);
+    const rows = lines.map(({ label, from, to, unit }) => {
+      if (to == null || Math.abs(to - from) < 1e-8) return `<span>${label} ${fmt(from)}${unit}</span>`;
+      return `<span>${label} ${fmt(from)}${unit} <i>→</i> <strong>${fmt(to)}${unit}</strong></span>`;
+    });
+    const capped = lines.filter((q) => q.capped).length;
+    let hint = conditional;
+    if (capped) hint = capped === lines.length ? (unchanged || !cost ? "已到上限" : "达到上限") : "部分已满";
+    if (hint) rows.push(`<span class="smith-bound">${hint}</span>`);
+    return `<small class="smith-forecast">${rows.join("")}</small>`;
+  }
+  function smithy(g, btn) {
+    const { equip, tide } = g.s;
+    const limit = g.forgeLimit;
+    const outlook = A.forgeOutlook(g);
+    const stats = outlook
+      .slice(0, 4)
+      .map(({ lines: [v], slot }) => v.label + " " + numeral(v.from, slot) + v.unit)
+      .join("　");
+    const rows = outlook.map((q) => {
+      const i = q.slot,
+        item = equip[i];
+      const maxed = item.plus >= 12;
+      const action = q.cost ? (q.unchanged ? "仍强化" : "强化") : maxed ? "已满" : "待扩建";
+      const cost = q.cost
+        ? q.cost
+            .map((n, j) => (n ? `<span data-metal="${j}">${Frost.resources[j]} ${n}</span>` : ""))
+            .join("")
+        : maxed
+          ? item.plus > 12
+            ? "保留旧有强化与属性"
+            : "已完成全部强化"
+          : `铁匠铺总等级达到 ${Math.ceil((item.plus + 1) / 2)} 可强化至 +${item.plus + 1}`;
+      const title = mainStats(item) + (q.cost ? " → " + mainStats({ ...item, plus: item.plus + 1 }) : "");
+      const extra = q.unchanged ? " · 当前配装的这项属性已满，本次只提升单件数值" : "";
+      return `<div class="row" data-forge="${i}" data-frozen="${q.unchanged}">
+        ${icon(item, tide)}
+        <div><div class="smith-name" title="${title}${extra}">
+            <b class="t${item.tier}">${gearName(item)}</b>
+            ${i === 0 ? marks(item.plus) : ""}
+          </div>
+          ${smithLine(q)}
+          <small class="smith-cost">${cost}</small></div>
+        ${btn("upgradeGear:" + i, action, q.unchanged ? "smith-muted" : "primary", !q.cost)}
+      </div>`;
+    });
+    return `<div class="smith-tools">
+      <div><strong>强化上限 +${limit}</strong>　${limit === 12 ? "铁匠铺已达最高等级" : "铁匠铺每升一级，上限提高两阶"}
+        <p>${stats}</p>
+      </div>
+      <nav aria-label="铁匠铺">
+        ${btn("openBench", "镶嵌 · 铭文 · 重铸")}
+        ${btn("rwWorkshop", "拓印工坊　F8")}
+        ${btn("build", "规划城镇")}
+      </nav>
+    </div>
+    <small class="smith-guide">箭头显示单件强化后整套属性的变化，含套装与城镇加成。武器每强化一次，多一道刻纹。</small>
+    <div class="smithy">${rows.join("")}</div>
+    <small class="smith-guide">远征运回铁矿、符文与金币。从 +3 开始需消耗魂核，可击败 3D 秘境首领取得。</small>`;
+  }
+  // A shipment can arrive without closing the shop. Update just the cost
+  // labels and the existing buttons, preserving focus and scroll position.
+  function supply(g, panel) {
+    for (const row of panel.querySelectorAll(".smithy [data-forge]")) {
+      const gear = g.s.equip[+row.dataset.forge];
+      if (!gear) continue;
+      const button = row.querySelector("button");
+      if (gear.plus >= g.forgeLimit) {
+        button.disabled = true;
+        button.setAttribute(
+          "aria-label",
+          gearName(gear) + " · " + row.querySelector(".smith-cost").textContent,
+        );
+        continue;
+      }
+      const cost = g.forgeCost(gear);
+      const lacking = [];
+      for (const el of row.querySelectorAll("[data-metal]")) {
+        const i = +el.dataset.metal;
+        const name = Frost.resources[i],
+          n = cost[i],
+          stock = g.s.stock[i];
+        const deficit = n - stock;
+        const label = name + (deficit > 0 ? " 缺" + deficit : " " + n);
+        if (deficit > 0) lacking.push(label);
+        el.classList.toggle("warning", deficit > 0);
+        el.title = name + "需 " + n + "，现有 " + stock;
+        if (el.textContent !== label) el.textContent = label;
+      }
+      button.disabled = !g.town || lacking.length > 0;
+      const reason = lacking.length
+        ? lacking.join("，")
+        : row.dataset.frozen === "true"
+          ? "当前属性已满，本次只提升单件数值"
+          : "强化至 +" + (gear.plus + 1);
+      button.title = gearName(gear) + " · " + reason;
+      button.setAttribute("aria-label", button.title);
+    }
+  }
   function tile(item, cmd, label, current = false, tide = null) {
     const m = A.profile(item);
     const title =
@@ -1224,5 +1339,5 @@ const FrostArmory = (() => {
       ${FrostReliquary.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　${practice ? "秒伤从第一次交手算起，不足 1 秒按 1 秒计。" : "秒伤按整场时间与实际扣血计算。"}最高一击包含溢出伤害。${log.stray ? "敌军误伤单独统计。" : ""}</small></details>`;
   }
-  return { panel, icon, cut, testPad, state, info, recap, treadInfo, mainStats, turntable };
+  return { panel, icon, cut, testPad, state, info, recap, treadInfo, mainStats, turntable, smithy, supply };
 })();

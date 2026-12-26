@@ -1,0 +1,331 @@
+/* The route index stays one line on a 960 px desktop. Keep the names
+   used on the map, including the four-character names at the ends. */
+#window[data-page="codex"]:not(.inspecting) .codex-zones {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+  margin: 2px 0 14px;
+}
+#content .codex-zones button {
+  padding: 7px 1px;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  font-size: clamp(13px, 1.34vw, 15px);
+}
+#content .codex .lesson-open {
+  float: right;
+  margin: -3px 0 3px 9px;
+  color: #ffdb9c;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+#window:not(.inspecting) .display-case.codex-tactics {
+  align-items: center;
+  gap: clamp(14px, 1.72vw, 24px);
+}
+#window:not(.inspecting) .codex-tactics .showpiece {
+  align-self: center;
+  background:
+    radial-gradient(ellipse at 49% 43%, color-mix(in srgb, var(--glint) 18%, #15222c), transparent 68%),
+    radial-gradient(ellipse at 51% 70%, #182633, #070c16 87%);
+}
+#content .codex-tactics .tabs {
+  margin: 0 0 10px;
+}
+#content .codex-tactics .tabs button,
+#content .codex-tactics .pair button {
+  padding: 7px 3px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+#content .codex-tactics .lesson-tag {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+#content .codex-tactics .lesson-tag small {
+  letter-spacing: 0.08em;
+  color: #c4bbab;
+}
+#content .codex-tactics .lesson-tag small + small {
+  color: #f3cf96;
+  font-variant-numeric: tabular-nums;
+}
+#content .codex-tactics h2 {
+  margin: 1px 0 5px;
+  font-size: 27px;
+}
+#content .codex-tactics .folklore {
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  font: 14px/1.63 var(--serif);
+  letter-spacing: 0.033em;
+}
+#content .lesson-board {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 14px;
+  align-items: center;
+}
+#content .lesson-board figure {
+  margin: 0;
+  overflow: hidden;
+  background-color: #101922;
+  background-image:
+    linear-gradient(#5a715535 1px, transparent 1px), linear-gradient(90deg, #5a715525 1px, transparent 1px),
+    radial-gradient(ellipse at center, #253434, #0a1119 86%);
+  background-size:
+    18px 18px,
+    18px 18px,
+    100% 100%;
+  background-position: center;
+  border: 1px solid #b9965d71;
+  position: relative;
+}
+#content #lessonTrack {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+#content #lessonTrack:focus-visible {
+  outline: 2px solid #f3cf84;
+  outline-offset: -2px;
+}
+#content #lessonTrack[data-state]:not([data-state=""]) + figcaption {
+  color: #f4dcac;
+}
+#content .lesson-board figcaption {
+  font: 12px/1.82 var(--serif);
+  text-align: center;
+  color: #afcec3;
+  white-space: nowrap;
+  background: #11191fe3;
+}
+#content #lessonTip {
+  display: block;
+  color: var(--gold);
+  font: 700 17px/1.4 var(--serif);
+  letter-spacing: 0.096em;
+}
+#content #lessonExplain {
+  min-height: 4.97em;
+  margin: 5px 0 0;
+  font: 15px/1.64 var(--sans);
+  color: #e7e4d8;
+  text-wrap: pretty;
+}
+#content .lesson-time {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 6px 0 4px;
+}
+#content .lesson-time input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  appearance: none;
+  cursor: ew-resize;
+  background: transparent;
+}
+#content .lesson-time input::-webkit-slider-runnable-track {
+  height: 4px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(var(--crossing, -10%) - 2px),
+      var(--needle, transparent) 0 calc(var(--crossing, -10%) + 2px),
+      transparent 0
+    ),
+    linear-gradient(90deg, #e7c27f 0 var(--played), #5e5750 var(--played));
+  border-radius: 3px;
+  box-shadow: 0 1px #05090d;
+}
+#content .lesson-time input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2px solid #f7d396;
+  background-color: #855328;
+  box-shadow:
+    0 0 0 2px #241d17,
+    inset 0 0 0 2px #56321c;
+}
+#content .lesson-time input:focus-visible {
+  outline: 1px solid #ebc487;
+  outline-offset: 2px;
+}
+#content #lessonClock {
+  color: #d9c8a5;
+  font: 13px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 6.2em;
+  text-align: right;
+}
+#content .lesson-cues {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin-bottom: 4px;
+}
+#content .lesson-cues button {
+  font: 13px/1.58 var(--sans);
+  font-variant-numeric: tabular-nums;
+  padding: 4px 2px;
+  white-space: nowrap;
+  color: #ccc4b8;
+  background: linear-gradient(#202933, #141920);
+  border-color: #7667519c;
+}
+#content .lesson-cues button[aria-pressed="true"] {
+  color: var(--glint);
+  border-color: color-mix(in srgb, var(--glint) 73%, #252e37);
+  background: linear-gradient(color-mix(in srgb, var(--glint) 15%, #19222c), #17202a);
+}
+#content .lesson-cues button:hover {
+  color: #ffe3ae;
+  border-color: #dab576;
+}
+#content .codex-tactics .resist-strip {
+  padding: 5px 0 0;
+}
+#content .codex-tactics .pair {
+  margin-top: 10px;
+}
+#content .codex-tactics .pair button[aria-pressed="true"] {
+  color: #fff6cb;
+  border-color: #ffe099;
+}
+@media (max-width: 1000px) {
+  #content .codex-tactics .tabs button,
+  #content .codex-tactics .pair button {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  #content .lesson-board {
+    gap: 10px;
+  }
+  #content #lessonExplain {
+    font-size: 14px;
+  }
+}
+@media (max-height: 756px) {
+  #window[data-page="codex"]:not(.inspecting) {
+    padding-top: 17px;
+    padding-bottom: 18px;
+  }
+  #window[data-page="codex"]:not(.inspecting) #content {
+    margin-top: 6px;
+  }
+  #window[data-page="codex"]:not(.inspecting) .codex-zones {
+    margin-bottom: 9px;
+  }
+  #content .codex-zones button {
+    padding-block: 5px;
+  }
+  #content .codex-tactics h2 {
+    font-size: 24px;
+    margin: 1px 0 4px;
+  }
+  #content .codex-tactics .folklore {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+  }
+  #content .codex-tactics .tabs {
+    margin-bottom: 8px;
+  }
+  #content .codex-tactics .tabs button,
+  #content .codex-tactics .pair button {
+    padding-block: 5px;
+  }
+  #content .codex-tactics .pair {
+    margin-top: 6px;
+  }
+}
+@media (max-height: 650px) {
+  #window[data-page="codex"]:not(.inspecting) {
+    padding-block: 13px;
+  }
+  #content .codex-tactics h2 {
+    font-size: 22px;
+  }
+  #content .codex-tactics .folklore {
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+  }
+  #content .codex-tactics .tabs {
+    margin-bottom: 6px;
+  }
+  #content .codex-tactics .resist-strip {
+    padding-top: 1px;
+  }
+  #content .lesson-board {
+    grid-template-columns: 111px 1fr;
+  }
+  #content .lesson-board figcaption {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  #content #lessonTip {
+    font-size: 15px;
+  }
+  #content #lessonExplain {
+    margin-top: 2px;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 4.53em;
+  }
+  #content .lesson-time {
+    margin: 4px 0 1px;
+  }
+  #content .lesson-cues button {
+    padding-block: 2px;
+  }
+  #content .codex-tactics .pair {
+    margin-top: 3px;
+  }
+}
+/* Older wreck and siege pages have two tiers of tabs. Leave the last
+   replay controls within reach beside the portrait on a short monitor. */
+@media (max-height: 737px) {
+  #content .codex:not(.codex-tactics) .tabs {
+    margin: 0 0 7px;
+  }
+  #content .codex:not(.codex-tactics) .tabs button,
+  #content .codex:not(.codex-tactics) .pair button {
+    padding: 5px 3px;
+    font-size: 14px;
+  }
+  #content .codex:not(.codex-tactics) h2 {
+    font-size: 23px;
+    margin: 0 0 4px;
+  }
+  #content .codex:not(.codex-tactics) p {
+    font-size: 14px;
+    line-height: 1.48;
+    margin: 1px 0 6px;
+  }
+  #content .codex:not(.codex-tactics) p.folklore {
+    padding: 0 0 6px;
+  }
+  #content .codex:not(.codex-tactics) .weakness {
+    padding: 5px 10px;
+    margin-bottom: 5px;
+  }
+  #content .codex:not(.codex-tactics) .resist-strip {
+    padding-block: 2px 5px;
+  }
+  #content .codex:not(.codex-tactics) .pair {
+    margin-top: 7px;
+  }
+}

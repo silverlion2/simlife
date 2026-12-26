@@ -394,3 +394,25 @@ test("the baked harbour matches a new save and only a visible change invalidates
   s.buildings.push({ site: 7, type: 3, style: 1, level: 1, skin: 1, turn: 0 });
   assert.notEqual(C.panorama(s), expected);
 });
+
+test("a software first frame anticipates only an imminent seasonal or festival boundary",()=>{
+ const s=F.initial(0), c=s.civic;
+ assert(!C.changing(s,5));
+ Object.assign(c,{open:true,day:C.quarter-1,tick:C.pace-1});
+ const before=structuredClone(s);
+ assert(C.changing(s,7.58));
+ assert(!C.changing(s,11));
+ assert(!C.changing(s,NaN));
+ assert(!C.changing({...s,paused:true},7.58));
+ assert.deepEqual(s,before);
+ c.tick--;
+ assert(!C.changing(s,5));
+ s.tick=.42;
+ assert(C.changing(s,5));
+ c.day++;
+ assert(!C.changing(s,5));
+ c.festival=1;
+ assert(C.changing(s,5));
+ c.festival=2;
+ assert(!C.changing(s,5));
+});

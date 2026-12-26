@@ -1,6 +1,7 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
   const journal = typeof module !== "undefined" ? require("./journal") : FrostJournal;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
@@ -325,6 +326,7 @@ const Frost = (() => {
       vigil: nightfall.initial(),
       pilot: seaway.initial(),
       bookmark: 0,
+      kindling: kindling.initial(),
       arsenal: arsenal.initial(),
       delve: engram.initial(),
       lattice: lattice.initial(),
@@ -381,6 +383,7 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.pilot === undefined) s.pilot = seaway.initial();
     if (s && typeof s === "object" && s.road === undefined) s.road = postroad.initial();
     if (s && typeof s === "object" && s.gadgets === undefined) s.gadgets = gadgets.initial(s);
+    if (s && typeof s === "object" && s.kindling === undefined) s.kindling = kindling.initial(false);
     if (s && typeof s === "object" && s.bookmark === undefined) s.bookmark = 0;
     if (s && typeof s === "object" && s.delve === undefined) s.delve = engram.initial();
     if (s && typeof s === "object" && s.heritage === undefined) s.heritage = heritage.initial();
@@ -543,6 +546,7 @@ const Frost = (() => {
       !canto.valid(s) ||
       (s.callSign !== undefined && !writ.validName(s.callSign)) ||
       !ok(s.bookmark, 5) ||
+      !kindling.valid(s) ||
       !bastion.valid(s) ||
       !civic.valid(s) ||
       !tideworks.valid(s) ||
@@ -591,6 +595,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof caravan.state>|null} */ caravan = null;
     /** @type {ReturnType<typeof curfew.state>|null} */ vigil = null;
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
+    /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
     /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
     /** @type {ReturnType<typeof wreck.begin>|null} */ wreck = null;
     /** @type {ReturnType<typeof canto.begin>|null} */ finale = null;
@@ -807,6 +812,7 @@ const Frost = (() => {
             this.emit("ward", this.h.ward);
           }
           appendReport(this.support, batch);
+          if(this.kindling && !away) kindling.help(this);
         }
         return { batch, delivery };
       };
@@ -1091,6 +1097,7 @@ const Frost = (() => {
       this.caravan = null;
       this.vigil = null;
       this.boarding = null;
+      this.kindling = null;
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
       this.squall = 4;
       this.support = report();
@@ -1242,12 +1249,14 @@ const Frost = (() => {
       this.recall();
       return true;
     }
-    enter(zone, rank = 1, fork = -1) {
+    enter(zone, rank = 1, fork = -1, seek = false) {
+      if(seek && (fork !== -1 || zone >= 3)) return false;
       if (!this.town || !this.accessible(zone, rank)) return false;
       const leg = fork === -1 ? null : fleet.pick(this, fork);
       if (fork !== -1 && (!leg || leg.zone !== zone || rank !== 1)) return false;
       this.home();
       this.leg = leg;
+      if(seek)this.kindling=kindling.begin(zone);
       this.provisionShip();
       if (zone !== canto.zone) this.ration = civic.depart(this);
       this.zone = zone;
@@ -1329,6 +1338,7 @@ const Frost = (() => {
           walk: 0,
         });
       }
+      if(this.kindling)kindling.deploy(this);
       this.emit("wave", this.wave);
     }
     say(text) {
@@ -1359,6 +1369,12 @@ const Frost = (() => {
         this.lock = null;
         this.target = point;
         this.emit("mark", point);
+        return;
+      }
+      if(this.kindling&&point&&point===kindling.aim(this.kindling)){
+        this.lock=null;
+        this.target=point;
+        this.emit("mark",point);
         return;
       }
       const tagged = this.drops.find((drop) => drop === point);
@@ -1767,6 +1783,7 @@ const Frost = (() => {
       if (contact.wear?.broken) this.tally.fatigueBreaks++;
       warband.contact(this, e, contact);
       if (e.kind === 2) regalia.contact(this, e, contact);
+      if(this.kindling)kindling.punish(this,e,source,exposed);
       if (e.roadborn != null) roadborn.contact(this, e, contact);
       if (e.boarder != null) boarding.contact(this,e,contact);
       if (e.marionette) marionette.contact(this,e,contact);
@@ -2062,6 +2079,11 @@ const Frost = (() => {
             ? this.rank
             : (this.zone + 1 + (this.trail || this.delve ? 1 : 0)) * this.rank;
         this.summary.core = company.credit(this.s.stock[3], this.summary.core);
+        if(this.kindling){
+          const extra=kindling.settle(this);
+          this.kindling.bonus=company.credit(this.s.stock[3]+this.summary.core,extra);
+          this.summary.core+=this.kindling.bonus;
+        }
         this.gain([0, 0, 0, this.summary.core]);
         this.s.best = Math.max(this.s.best, this.rank);
         for (const d of this.drops) this.collect(d, true);
@@ -2400,6 +2422,7 @@ const Frost = (() => {
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
+      const lightStep=this.kindling?{x:h.x,z:h.z}:null;
       const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.enemies.some(
         (e) =>
@@ -2555,6 +2578,7 @@ const Frost = (() => {
         curfew.step(this,dt);
         if(this.result)return;
       }
+      if(lightStep)kindling.tick(this,dt,lightStep);
       if (this.trail) trails.scout(this, dt);
       if (this.siege || this.practice?.sluice?.artillery) {
         bastion.tick(this, dt, incoming);

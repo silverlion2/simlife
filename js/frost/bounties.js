@@ -66,6 +66,11 @@ const FrostBounties = (() => {
         quarry: { ...a, tier: a.tier.slice() },
         paused: false,
       };
+      // A practice hunt never joins a signed itinerary or displays its mail.
+      if (s.company.itinerary) {
+        trial.company = { ...s.company };
+        delete trial.company.itinerary;
+      }
       trial.quarry.tier[i] = ui.grade;
       ui.preview = trial;
       ui.clock = performance.now();
@@ -117,7 +122,7 @@ const FrostBounties = (() => {
        <div class="hunt-details"><span>伤害 ${sample.health - q.hp} / ${sample.health}</span><span>士气 ${q.resolve} / ${q.morale}</span><span>打断 ${q.responses.filter((r) => r.broken).length} 次</span></div>
        <small>${sample.orders.name}　${roster}　${q.pact ? "· 弱点配合生效" : ""}</small>
      </section>`;
-    const activeHere = active === k && i === Frost.route(s);
+    // The live clock can change the selected route during rehearsal.
     const desc = `<article>
        ${gradeList(g, ui, btn)}
        <div class="hunt-status"><h3>十二战预演</h3><strong>可胜 ${s.party >= 2 ? wins + " / 12" : "—"}</strong></div>
@@ -129,7 +134,7 @@ const FrostBounties = (() => {
         <small>每五战遇一次，四轮内击败目标。失手也可带回普通物资。</small>
        </div>
        <div class="hunt-status"><small data-hunt-lock></small><span>当前 · ${H.titles[active]}</span></div>
-       <div class="pair">${btn("huntStop", "恢复普通远征", "", !active || !g.town)}${btn("huntSign", activeHere ? "已签约" : active === k ? "转往此路线" : "签约并出发", "primary", true)}</div>
+       <div class="pair">${btn("huntStop", "恢复普通远征", "", !active || !g.town)}${btn("huntSign", "签约并出发", "primary", true)}</div>
      </article>`;
     return `<div class="hunt-halves">${preview}${desc}</div>`;
   }
@@ -182,13 +187,12 @@ const FrostBounties = (() => {
     if (!root) return;
     for (const el of root.querySelectorAll("[data-prints]"))
       el.textContent = short(a.marks[+el.dataset.prints]);
-    const last = a.last[i],
-      b = H.beasts[i];
+    // The saved result identifies the grade and outcome, not the amount
+    // credited after capping a full inventory. Keep actual totals above.
+    const last = a.last[i];
     const note = root.querySelector("[data-hunt-note]");
     note.textContent = last
-      ? H.titles[Math.abs(last)] +
-        "上次" +
-        (last > 0 ? "达成 · " + b.mark + " +" + H.yieldTable[last] : "失手")
+      ? H.titles[Math.abs(last)] + "上次" + (last > 0 ? "达成" : "失手")
       : s.paused
         ? "小队休整中"
         : "本线尚未挑战";
@@ -207,7 +211,11 @@ const FrostBounties = (() => {
       const hint = root.querySelector("[data-hunt-lock]");
       hint.classList.toggle("warning", !!lock);
       hint.textContent = lock || (activeHere ? "已签约。离线时继续结算。" : "改变路线或当前契约会重开本场。");
-      root.querySelector('[data-act="huntSign"]').disabled = !!lock || activeHere;
+      const sign = root.querySelector('[data-act="huntSign"]');
+      sign.disabled = !!lock || activeHere;
+      const label = activeHere ? "已签约" : a.tier[i] === k ? "转往此路线" : "签约并出发";
+      const caption = sign.disabled ? label : FrostRoadbook.redirect(s, i, label);
+      if (sign.innerHTML !== caption) sign.innerHTML = caption;
       for (const [n, btn] of root.querySelectorAll(".hunt-levels button").entries())
         btn.classList.toggle("locked", !H.canSign(s, i, n + 1));
       return;
@@ -280,13 +288,18 @@ const FrostBounties = (() => {
         ui.playing = true;
         ui.age = 0;
         break;
-      case "huntSign":
+      case "huntSign": {
         if (!g.town || !H.canSign(s, i, k)) return false;
+        const stopped = FrostRoadbook.disrupts(s, i);
         if (a.tier[i] !== k && !H.sign(g, i, k)) return false;
         if (Frost.route(s) !== i) g.setRoute(i);
-        h.say(s.paused ? "契约已签，小队休整中" : "已签约 · " + H.beasts[i].name);
+        h.say(
+          (stopped ? "路书已停 · " : "") +
+            (s.paused ? "契约已签，小队休整中" : "已签约 · " + H.beasts[i].name),
+        );
         h.chime();
         return true;
+      }
       case "huntStop":
         if (!H.sign(g, i, 0)) return false;
         h.say("已恢复普通远征");

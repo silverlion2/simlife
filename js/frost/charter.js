@@ -250,7 +250,7 @@ const FrostCharter = (() => {
       ${crates(t.cargo, null)}</div>
       <div class="co-foot">
        <div class="co-line"><span>${st === 3 ? "全收时船款" : "预计入库"}</span>${price({ ...t, pay: t.pay + Math.max(0, l.saved) * 17, seals: t.seals + Number(l.saved === 3) })}</div>
-       ${st === 3 ? btn("coSell", "卖出溢货并结款　" + r.gold + " 金币", "primary") : escort && l.guard < t.guard && (!matching || g.s.paused) ? btn("coEscort", "派小队去" + V.tracks[i], "primary") : btn("party", "查看横版远征　›")}
+       ${st === 3 ? btn("coSell", "卖出溢货并结款　" + r.gold + " 金币", "primary") : escort && l.guard < t.guard && (!matching || g.s.paused) ? btn("coEscort", FrostRoadbook.redirect(g.s, i, "派小队去" + V.tracks[i]), "primary") : btn("party", "查看横版远征　›")}
       </div>`;
   }
   function accounts(c, f, btn) {
@@ -453,11 +453,13 @@ const FrostCharter = (() => {
           u.pending = { kind: loss ? "loss" : "sell", q: V.receipt(c, l, C.room(g.s), loss), id: l.id };
         break;
       }
-      case "coEscort":
+      case "coEscort": {
         if (!l || l.mode !== 1 || V.phase(l) !== 0) return false;
+        const stopped = FrostRoadbook.disrupts(g.s, i);
         g.setRoute(i);
         g.s.paused = false;
-        return res(true, V.tracks[i] + " · 护航开始");
+        return res(true, (stopped ? "路书已停 · " : "") + V.tracks[i] + " · 护航开始");
+      }
       case "coStop":
         return res(C.schedule(g, i, -1), "已停止后续装船，现有航次继续");
       case "coAuto":

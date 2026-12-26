@@ -565,6 +565,299 @@ const FrostScenic = (() => {
   }
   // Near silhouettes move faster than the hill line and carry tiny
   // branch-level highlights. Fixed geometry is stamped once per biome.
+  // A brass relay post appears only for a scheduled detour. Its cloth
+  // tokens read left-to-right in the same order as the barracks rack.
+  // Cache the carpentry and embroidery. Only wind, lamp and courier move.
+  const mast = () =>
+    tile("relay", 390, 552, (g) => {
+      g.scale(2, 2);
+      g.translate(146, 254);
+      const dark = "#141c23",
+        edge = "#b68351",
+        gold = "#ecc58a",
+        iron = "#39424a";
+      const box = (paint, x, y, w, h) => {
+        g.fillStyle = paint;
+        g.fillRect(x, y, w, h);
+      };
+      const post = (x, y, w, h) => {
+        box(dark, x - w / 2, y, w, h);
+        box("#574331", x - w * 0.34, y, w * 0.64, h);
+        box("#846043", x - w * 0.31, y, w * 0.21, h);
+        box("#311f1c", x + w * 0.09, y, w * 0.16, h);
+        box("#e0aa67", x - w * 0.37, y, 1.2, h);
+      };
+      post(0, -230, 17, 235);
+      // Splayed feet, brackets and a brass hood over the glass.
+      for (const sign of [-1, 1]) {
+        line(g, 3 * sign, -62, 21 * sign, 2, dark, 9);
+        line(g, 4 * sign, -62, 22 * sign, 2, edge, 1.7);
+      }
+      for (const [y, w] of [
+        [-170, 22],
+        [-125, 21],
+        [-90, 24],
+        [-60, 25],
+        [-29, 28],
+        [-7, 37],
+        [0, 54],
+      ]) {
+        box(dark, -w / 2, y, w, 8);
+        box(iron, -w / 2 + 1, y + 1, w - 2, 5);
+        box(gold, -w / 2, y + 1, w, 1.3);
+        box("#deb76b", -4, y + 3, 3, 2);
+      }
+      line(g, -5, -138, -88, -185, dark, 8);
+      line(g, -5, -139, -88, -186, "#815d3b", 3);
+      line(g, -5, -141, -89, -188, gold, 1);
+      box(dark, -133, -194, 151, 12);
+      box("#8d6843", -131, -192, 147, 5);
+      line(g, -134, -193, 17, -193, gold, 1.7);
+      for (const x of [-128, -93, -48, 0, 13]) {
+        box(iron, x - 2, -196, 5, 16);
+        box(edge, x - 1, -195, 2, 13);
+      }
+      for (const [x, w] of [
+        [-124, 8],
+        [0, 21],
+      ]) {
+        box(dark, x - w * 0.57, -222, w * 1.14, 31);
+        box(iron, x - w * 0.54, -218, w * 1.08, 22);
+        for (const y of [-220, -201, -196]) box(edge, x - w * 0.7, y, w * 1.4, 2.4);
+        polygon(g, "#183343", [x - w, -221, x, -225 - w * 0.71, x + w, -221]);
+        polygon(g, "#4c8c84", [x - w, -221, x, -225 - w * 0.71, x - w * 0.24, -221]);
+        line(g, x - w, -221, x + w, -221, gold, 1.85);
+        line(g, x, -224 - w * 0.7, x, -229 - w * 0.7, edge, 3);
+      }
+      // A hinged destination pointer.
+      polygon(g, dark, [-24, -124, 25, -124, 41, -111, 25, -98, -24, -98]);
+      polygon(g, edge, [-22, -122, 24, -122, 38, -111, 24, -100, -22, -100]);
+      polygon(g, "#162c34", [-20, -120, 23, -120, 35, -111, 23, -102, -20, -102]);
+      line(g, -10, -111, 23, -111, gold, 2);
+      line(g, 14, -117, 24, -111, gold, 2.25);
+      line(g, 14, -105, 24, -111, gold, 2.25);
+    });
+  function ribbon(Q, i) {
+    return tile("course-" + i, 80, 144, (g) => {
+      g.scale(2, 2);
+      g.translate(20, 0);
+      const fabric = ["#175037", "#883424", "#493371", "#124962"][i];
+      polygon(g, "#100f1e", [-19, 6, 19, 6, 19, 71, 0, 58, -19, 71]);
+      polygon(g, Q.colors[i], [-17, 7, 17, 7, 17, 68, 0, 56, -17, 68]);
+      polygon(g, fabric, [-15, 7, 15, 7, 15, 64, 0, 53, -15, 64]);
+      polygon(g, "#ffe59622", [-14, 7, -9, 7, -7, 57, -14, 63]);
+      for (const x of [-11, 11]) line(g, x, 1, x, 11, "#bd965e", 3.5);
+      line(g, -16, 12, 16, 12, "#ecb878", 3);
+      g.translate(0, 32);
+      g.scale(11.5, -13);
+      for (const face of Q.seals[i]) polygon(g, "#ffebaf", face);
+    });
+  }
+  function tern(c, x, y, u, flap, from, mini) {
+    const ivory = "#fef5de",
+      ink = "#202c42",
+      blue = "#819aaf",
+      gold = "#efb75d";
+    const mix = (a, b) => a + (b - a) * u;
+    function done(color, edge = ink, width = 1.18) {
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+      if (edge) {
+        c.lineWidth = width;
+        c.strokeStyle = edge;
+        c.stroke();
+      }
+    }
+    function spot(x, y, rx, ry, color) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.ellipse(x, y, rx, ry, 0, 0, TAU);
+      c.fill();
+    }
+    function wing(far) {
+      // One articulated wrist carries six separate primaries. Projection
+      // foreshortens the far wing as both shoulders settle on the sill.
+      const beat = sin(TAU * flap + (far ? 0.17 : 0)),
+        lift = 1 - u;
+      const ex = mix(far ? 6 : -18, -14),
+        ey = mix((far ? -19 : -12) + 15 * beat, -6.5);
+      const tx = mix(far ? 11 : -55, -32),
+        ty = mix((far ? -26 : -13) + 34 * beat, -1);
+      const end = [-14, 4];
+      const feather = (j) => {
+        const f = j / 6;
+        const arc = sin(PI * f);
+        return [
+          tx + (end[0] - tx) * f - (far ? 12 : 6) * arc * lift,
+          ty + (end[1] - ty) * f + arc * (far ? 2 : 8),
+        ];
+      };
+      const layer = () => {
+        c.beginPath();
+        c.moveTo(8, -2);
+        c.bezierCurveTo(5, -6, ex + 7, ey - 3, ex, ey - 3);
+        c.quadraticCurveTo((ex + tx) * 0.5, (ey + ty) * 0.5 - 4, tx, ty);
+        for (let j = 1; j <= 6; j++) {
+          const [qx, qy] = feather(j);
+          const [px, py] = feather(j - 1);
+          const d = j <= 3 ? 1.65 : 0.8;
+          c.quadraticCurveTo((px + qx) * 0.5 - 1, (py + qy) * 0.5 + d, qx, qy);
+          if (j < 6) c.lineTo(qx + 0.56 * (ex - qx) * 0.19, qy + 0.21 * (ey - qy));
+        }
+        c.quadraticCurveTo(0, 8, 8, -2);
+      };
+      let coat = far ? "#667d93" : ivory;
+      if (!mini) {
+        const wash = c.createLinearGradient(tx, ty, 5, 2);
+        wash.addColorStop(0, far ? "#344357" : "#384459");
+        wash.addColorStop(0.25, far ? "#7189a7" : "#b0c3ca");
+        wash.addColorStop(0.68, far ? "#b6c4d4" : "#fef0c9");
+        wash.addColorStop(1, far ? "#7188a4" : "#a0afbd");
+        coat = wash;
+      }
+      layer();
+      done(coat);
+      if (far || mini) return;
+      c.save();
+      c.clip();
+      for (let j = 1; j <= 6; j++) {
+        const [px, py] = feather(j - 1),
+          [qx, qy] = feather(j);
+        const sx = ex * 0.53 - 2,
+          sy = ey * 0.68;
+        polygon(c, j <= 3 ? ink : "#c2c7c6", [sx, sy, px - 1, py + 1.4, qx, qy + 2]);
+        line(c, sx, sy, qx, qy, blue, 0.71);
+      }
+      c.beginPath();
+      c.moveTo(7, -3);
+      c.quadraticCurveTo(ex - 2, ey - 1, ex * 0.32 + tx * 0.68, ey * 0.34 + ty * 0.66);
+      c.quadraticCurveTo(ex + 5, ey + 5, -12, 4);
+      c.quadraticCurveTo(-3, 8, 7, -3);
+      done("#adbfd0", null);
+      line(c, ex, ey, 1, 0, "#d7e0e6", 2.4);
+      for (let j = 0; j < 6; j++) {
+        const f = j / 8,
+          rx = ex + (tx - ex) * f,
+          ry = ey + (ty - ey) * f;
+        line(c, rx, ry, rx + 3.4, ry + 2.3 + (j % 2), "#fbf4dc9e", 0.83);
+      }
+      c.restore();
+    }
+    c.save();
+    c.translate(x, y);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    wing(true);
+    // The feet fold back on takeoff and lower over the brass crossbar.
+    for (const sign of [-1, 1]) {
+      const px = sign * 5;
+      const ankle = mix(px - 7, px),
+        heel = mix(10, 19);
+      line(c, px, 5, ankle, heel, gold, 1.52);
+      line(c, ankle, heel, ankle + 3, heel + 0.8, gold, 1.24);
+    }
+    // Forked tail and breast.
+    c.beginPath();
+    c.moveTo(-13, 6);
+    c.quadraticCurveTo(-34, 2, -48, mix(-7, 1));
+    c.quadraticCurveTo(-42, 5, -30, 7);
+    c.quadraticCurveTo(-33, 9, -46, mix(15, 11));
+    c.quadraticCurveTo(-34, 15, -12, 9);
+    done(ivory);
+    line(c, -36, 10, -21, 6, blue, 1.45);
+    c.beginPath();
+    c.moveTo(-28, 6);
+    c.bezierCurveTo(-21, 2, -12, -4, 2, -6);
+    c.bezierCurveTo(7, -7, 6, -14, 15, -14);
+    c.bezierCurveTo(24, -14, 27, -6, 21, -2);
+    c.bezierCurveTo(16, 2, 12, 14, 1, 12);
+    c.bezierCurveTo(-11, 11, -23, 7, -28, 6);
+    done(ivory);
+    c.beginPath();
+    c.moveTo(-27, 6);
+    c.quadraticCurveTo(-8, 1, 4, 8);
+    c.quadraticCurveTo(9, 10, 16, 4);
+    c.quadraticCurveTo(8, 19, -27, 6);
+    done("#9daec0", null);
+    c.beginPath();
+    c.moveTo(2, -6);
+    c.quadraticCurveTo(12, -21, 22, -9);
+    c.quadraticCurveTo(12, -13, 7, -4);
+    done(ink, null);
+    spot(17, -7.3, 2.06, 2.29, ink);
+    spot(17.6, -8, 0.68, 0.63, "white");
+    polygon(c, "#814523", [21, -7, 38, -4, 23, -1]);
+    polygon(c, gold, [21, -7, 37, -4, 23, -3]);
+    wing(false);
+    // Brass-ended letter tube. Its wax seal carries the previous route.
+    line(c, 26, -3, 25, 10, "#e4aa59", 1.31);
+    c.save();
+    c.translate(25, 11);
+    c.rotate(0.13 + 0.29 * sin(flap * TAU) * (1 - u));
+    c.fillStyle = ink;
+    c.fillRect(-13, -4.8, 26, 9.6);
+    c.fillStyle = "#eed49a";
+    c.fillRect(-12, -3.7, 24, 7.4);
+    c.fillStyle = ivory;
+    c.fillRect(-12, -2.9, 23, 2.24);
+    for (const end of [-11, 11]) line(c, end, -4, end, 4, "#98522a", 2.13);
+    c.fillStyle = "#733027";
+    c.fillRect(-3, -4, 6, 9);
+    spot(0, 1, 4.63, 4.81, "#5b2825");
+    spot(0, 1, 3.17, 3.19, from);
+    spot(1, 0.2, 0.98, 0.83, "#fff3d1");
+    c.restore();
+    c.restore();
+  }
+  function relay(c, signal, pan, y, t, k, paused, mini, feedback) {
+    const { Q, trail, post, route, leaving } = signal;
+    const x = 1164 - pan * 0.29;
+    const lamp = paused ? "#c1cbd5" : Q.colors[route];
+    const arrival = post ? clamp(1 - (k - 0.51) / 0.15) : 0;
+    if (!trail && !arrival) return;
+    c.save();
+    c.translate(x, y - 7);
+    c.globalAlpha *= trail ? 0.85 : arrival * 0.85;
+    c.save();
+    c.scale(0.83, 1.074);
+    c.drawImage(mast(), -146, -254, 195, 276);
+    for (let j = 0; j < trail.length; j++) {
+      const i = Number(trail[j]),
+        sx = -28 - 38 * (trail.length - 1 - j);
+      c.save();
+      c.translate(sx, -188);
+      c.rotate(0.06 + 0.067 * sin(4 * t + j * 0.89));
+      c.scale(1, trail.length === 3 ? 0.73 : 0.84);
+      c.drawImage(ribbon(Q, i), -20, 0, 40, 72);
+      if (j === trail.length - 1) line(c, -15, 50, 15, 50, "#ffd181", 3);
+      if (!j && leaving) glow(c, 0, 30, 37, Q.colors[i], 0.29 + 0.12 * sin(6 * t));
+      c.restore();
+    }
+    c.fillStyle = lamp;
+    c.fillRect(-8, -217, 16, 16);
+    c.fillRect(-126, -217, 4, 17);
+    const pulse = paused ? 0 : 0.5 + 0.08 * sin(4.7 * t) + 0.21 * arrival;
+    glow(c, 0, -209, 41, lamp, pulse);
+    glow(c, -124, -209, 24, lamp, pulse * 0.8);
+    for (const mark of [-4, 4]) line(c, mark, -218, mark, -201, "#694526", 1.4);
+    c.restore();
+    if (post && arrival) {
+      const p = clamp(k / 0.267),
+        exit = smooth((k - 0.46) / 0.114);
+      const landing = smooth((p - 0.84) / 0.16) * (1 - exit);
+      const u = 0.34 * p + 0.66 * smooth(p);
+      const sx = -(x - 53) * (1 - u) - 50 + exit * 239;
+      const sy = -228 - 5 * sin(u * PI) - 52 * exit + sin(k * 55) * 3 * (1 - landing);
+      const from = Q.colors[post.from];
+      c.save();
+      c.globalAlpha *= arrival;
+      if (!mini && feedback > 0) glow(c, sx + 24, sy + 10, 27, from, 0.38);
+      tern(c, sx, sy, landing, 5.7 * p + 1.5 * exit, from, mini);
+      c.restore();
+    }
+    c.restore();
+  }
   function branch(petals, mirror) {
     return tile("branches" + petals + mirror, 390, 173, (g) => {
       const tint = petals ? "#903eab" : "#6aaa7c";
@@ -1198,6 +1491,6 @@ const FrostScenic = (() => {
     else if (route === 1) chains(c, t, pan);
     else breakers(c, t, pan);
   }
-  return { beat, tick, contact, morale, lunge, horizon, footfall, standard, foreground };
+  return { beat, tick, contact, morale, lunge, horizon, footfall, standard, foreground, relay };
 })();
 if (typeof module !== "undefined") module.exports = FrostScenic;

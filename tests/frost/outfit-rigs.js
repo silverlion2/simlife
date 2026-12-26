@@ -48,7 +48,7 @@ async function inspect() {
     for (const coat of [0, 1, 2]) {
       const armour = kit.map((p, i) =>
         A.styled(
-          H.sample({ ...p, tier: 2, soul: i % 2 }, (i + weapon) % 5),
+          H.sample({ ...p, tier: 2, soul: i % 2, plus: i ? 0 : [0, 3, 12][coat] }, (i + weapon) % 5),
           i ? (i + 10 + coat) % 3 : weapon,
           (i + coat) % 8,
         ),

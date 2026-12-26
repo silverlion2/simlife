@@ -17,7 +17,9 @@ function assertSafe(g,rank=1){
   assert.equal([...html.matchAll(/data-boss=/g)].length,3);
   assert.equal([...html.matchAll(/class="cross-go /g)].length,8);
   const acts=[...html.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(acts.length,17);
+  assert.equal(acts.length,19);
+  assert(acts.includes("kindling:0")&&acts.includes("kindling:1"));
+  assert(html.includes('data-act="kindling:'+(g.s.kindling.follow?0:1)+'" aria-pressed="true"'));
   assert(acts.includes('pilot')&&html.includes('掌舵出海'));
   assert.equal(new Set(acts).size,acts.length);
   for (const [i,p] of X.plans(g,rank).entries()){

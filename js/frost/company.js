@@ -12,6 +12,29 @@ const FrostCompany = (() => {
   const award = (a, n) => Math.min(MAX, a + n);
   const names = ["松珀", "焰钢", "月砂", "潮珠"];
   const colors = ["#aee4a1", "#ffb477", "#c9b2ff", "#83d8fd"];
+  // Counterclockwise facets, with up along +Y. The paper, street rack
+  // and expedition pennants show the same pine, anvil, star and wave.
+  const seals = [
+    [
+      [-0.86, -0.75, 0.86, -0.75, 0, 0.42],
+      [-0.68, -0.05, 0.68, -0.05, 0, 0.99],
+      [-0.17, -1, 0.17, -1, 0.17, -0.72, -0.17, -0.72],
+    ],
+    [
+      [-1, 0.68, -0.6, 0.01, 0.34, 0.01, 1, 0.68],
+      [-0.31, 0.04, -0.53, -0.73, 0.55, -0.73, 0.22, 0.04],
+      [-0.73, -0.99, 0.72, -0.99, 0.72, -0.72, -0.73, -0.72],
+    ],
+    [
+      [-0.28, 0, 0, -1, 0.28, 0, 0, 1],
+      [-1, 0, 0, -0.27, 1, 0, 0, 0.27],
+    ],
+    [
+      [-0.98, -0.72, -0.37, -0.72, 0.16, 0.19, -0.27, 0.47],
+      [-0.27, 0.47, 0.11, 0.16, 0.96, 0.36, 0.24, 0.76],
+      [-0.28, -0.72, 0.92, -0.72, 0.71, -0.25, 0.01, -0.36],
+    ],
+  ];
   const lanes = ["前锋", "射手", "后援"],
     unlock = [1, 2, 4];
   const party = [
@@ -561,6 +584,7 @@ const FrostCompany = (() => {
     credit: (stock, gross) => Math.min(gross, Math.max(0, MAX - stock)),
     names,
     colors,
+    seals,
     initial,
     valid,
     line,

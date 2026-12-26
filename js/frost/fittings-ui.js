@@ -12,17 +12,10 @@ const FrostFittingsUI = (() => {
   const range = (v, arr) => Number.isInteger(v) && v >= 0 && v < arr.length;
   const arrow = (cmd, label, text) =>
     `<button class="tf-arrow" data-act="${cmd}" aria-label="${label}" title="${label}">${text}</button>`;
-  const pips = [
-    "",
-    "M11 28Q6 21 12 12Q17 5 25 4Q25 16 16 20L10 21M9 26L20 10M8 20L4 18M7 15L5 10M13 9L10 5M17 24L23 23M22 19L28 16",
-    "M16 28Q1 23 9 10L12 15Q17 10 15 3Q22 8 21 16L25 12Q31 23 16 28ZM16 27Q11 25 15 20L17 16L20 22Q21 25 16 27Z",
-    "M16 2V30M4 9L28 23M4 23L28 9M12 5L16 9L20 5M12 27L16 23L20 27M4 14L10 13L9 7M28 14L22 13L23 7M4 18L10 19L9 25M28 18L22 19L23 25",
-    "M16 2L19 12L29 16L19 19L16 30L13 19L3 16L13 12ZM6 6L12 9M26 6L20 9M6 26L12 23M26 26L20 23M16 12L19 16L16 19L13 16Z",
-  ];
   const emblem = (
     i,
   ) => `<svg aria-hidden="true" viewBox="0 0 32 32" class="tf-emblem" style="color:${A.sets[i].color}">
-    <path d="${pips[i]}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/></svg>`;
+    <path d="${A.sets[i].motif}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/></svg>`;
   function entry(g, stock, btn) {
     const distinct = stock.slots.map((v, i) => (v.some(Boolean) ? A.slots[i] : "")).filter(Boolean);
     const tip = "已有部位　" + (distinct.join("、") || "暂无");
@@ -274,7 +267,10 @@ const FrostFittingsUI = (() => {
       })
       .join("");
     const all = labels(q, q.effects, true);
-    return `${opening(q)}${carryover(q.oldWaste, q.waste)}${positive}${technique(q)}
+    const badges = positive
+      ? "<small>默认披风两侧会绣上套装图案。每两件添一道金线，最多三道。自选绣边或纹章优先。</small>"
+      : "";
+    return `${opening(q)}${carryover(q.oldWaste, q.waste)}${positive}${badges}${technique(q)}
       <div class="tf-values">${all || "属性无变化"}</div>
       <small>按${zones[q.zone].boss}一阶满血、未破防估算。普攻按持续三击。战技按霜旋、天陨与雷链的未蓄力首轮直击除以各自冷却，假设魔力充足。有效生命按${A.schools[q.school]}减伤折算，不含闪避、格挡或临时护盾。估算不计战斗援助、后续追击及持续伤害。</small>`;
   }

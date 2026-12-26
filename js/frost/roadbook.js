@@ -145,13 +145,17 @@ const FrostRoadbook = (() => {
   }
 
   const materials = ["木材", "铁矿", "符文", "潮晶"];
+  function seal(i) {
+    const facets = Q.seals[i].map((row) => `<polygon points="${row.join(" ")}"/>`).join("");
+    return `<svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true" fill="currentColor"><g transform="scale(1,-1)">${facets}</g></svg>`;
+  }
   function ticket(s, book, i, running, done) {
     const active = I.here(s) === i;
     const home = book.home === i;
     const id = book.order.findIndex(([r]) => r === i);
     const selected = id >= 0;
     const [, , left] = book.order[id] || [];
-    const flag = home ? anchor + " 常驻" : selected ? "第" + numerals[id] + "段" : "";
+    const flag = home ? anchor + " 常驻" : selected ? seal(i) + "第" + numerals[id] + "段" : "";
     const pic = `<div class="rb-land">
       <canvas data-venue="${i}" width="860" height="344" aria-hidden="true"></canvas>
       <div class="rb-badges">${flag ? `<span>${flag}</span>` : ""}${active ? `<small>${s.paused ? "休整中" : "当前"}</small>` : ""}</div>
@@ -174,18 +178,20 @@ const FrostRoadbook = (() => {
     return `<section class="rb-ticket${active ? " rb-here" : ""}${home ? " rb-anchor" : ""}${selected ? " rb-chosen" : ""}" data-road="${i}" style="--route:${colours[i]}">
     ${pic}<div class="rb-commands">${ctrl}</div></section>`;
   }
+  function target(s, i) {
+    const range = missing(s, i),
+      name = names[i];
+    return {
+      text: range ? "到委托" : "＋100",
+      hint: range ? `${name} · 距第 ${s.company.wins[i] + range} 战还差 ${range} 战` : `${name}追加一百战`,
+    };
+  }
   function step(s, entry, n, running) {
     const [i, total, left] = entry,
       name = names[i];
     const up = button("earlier," + i, "↑", "rb-earlier", !n, name + "上移一段");
-    const range = missing(s, i);
-    const aim = button(
-      "aim," + i,
-      range ? "到委托" : "＋100",
-      "rb-aim",
-      false,
-      range ? `${name} · 距第 ${s.company.wins[i] + range} 战还差 ${range} 战` : `${name}追加一百战`,
-    );
+    const { text, hint } = target(s, i);
+    const aim = button("aim," + i, text, "rb-aim", false, hint);
     const field = running
       ? `<div class="rb-running">${n ? "待行" : "还剩"} <strong>${label(left)}</strong>${n ? "" : " / " + label(total)} 战</div>`
       : `<div class="rb-counters">
@@ -352,6 +358,16 @@ const FrostRoadbook = (() => {
     document.querySelectorAll(".camp-stock .scrip b").forEach((node, i) => {
       node.textContent = fmt(g.s.company.loot[i]);
     });
+    // A fight on the live route may finish a commission while an input
+    // on any other ticket is still being edited. Preserve its caret.
+    const route = I.here(g.s);
+    const aim = el.querySelector(`[data-leg="${route}"] .rb-aim`);
+    if (aim) {
+      const { text, hint } = target(g.s, route);
+      aim.textContent = text;
+      aim.title = hint;
+      aim.setAttribute("aria-label", hint);
+    }
     refresh(g, ui, el);
     return true;
   }
@@ -405,6 +421,28 @@ const FrostRoadbook = (() => {
     }
     refresh(g, ui, root);
   }
-  return { party, arrive, door, page, act, mount, entering, frame, quota, missing, horizon };
+  const disrupts = (s, i) => !!I.current(s) && I.here(s) !== i;
+  // In a long-running menu the clock can bring the company to the
+  // requested destination before activation. Ask again on each repaint.
+  function redirect(s, i, label, brief = label) {
+    return disrupts(s, i)
+      ? `${brief}<i class="rb-cut" title="改走${names[i]}将中止路书，重开本战">中止路书</i>`
+      : label;
+  }
+  return {
+    party,
+    arrive,
+    door,
+    page,
+    act,
+    mount,
+    entering,
+    frame,
+    quota,
+    missing,
+    horizon,
+    disrupts,
+    redirect,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostRoadbook;

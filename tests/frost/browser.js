@@ -168,6 +168,8 @@ async function main() {
     if (!address) await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     await page.goto(address || "http://127.0.0.1:" + server.address().port + "/");
     await page.waitForSelector("#loading", { state: "hidden" });
+    await page.waitForSelector("#entryHaven");
+    assert.equal(await page.locator("audio").count(), 0, "no music request before the first user input");
     await require("./arrive")(page);
     assert(await page.evaluate(() => document.querySelector("#world").getContext("webgl2") !== null));
     const hasStarterHarbor = () =>
@@ -188,7 +190,6 @@ async function main() {
         const score = document.querySelector('audio[data-score="' + i + '"]');
         return score && !score.paused && !score.error && score.currentTime > 0.01 && score.readyState >= 2;
       }, index);
-    assert.equal(await page.locator("audio").count(), 0, "no music request before the first user input");
     const resolution = () => page.locator("#world").evaluate((el) => el.width);
     assert.ok((await resolution()) >= 1100, "default view preserves desktop resolution");
     await click("#avatar");

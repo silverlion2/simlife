@@ -763,3 +763,13 @@ FrostSeaway 只拥有航路解锁、回港印记、船首像和登舰停泊点�
 - `FrostRhythm` 在一次战斗中最多保留一个待出手指令，使用模拟时间，手部动作、武器和角色变化时失效。跟随镜头的海平面与远景都在各场景的局部坐标中计算。跟随只修正水平位置，保留甲板与浪面的高度差。
 - `Art.fjord` 仅在共享纹理上对山体分层，用世界视线算太阳方向，用局部位置算岩层与雪。 `Art.citadel` 合并每个地标的静态建筑、窗火和流光。烟雾单独绘制。镜头剔遮只触及场内可交互的物体。
 - `FrostInterlude` 读取战场和小队时钟，菜单选择沿用 `play.js` 的操作派发。页面更替时清除键盘回调。`FrostHandbook` 从逻辑按键和本机配置构建索引。搜索词只做归一化和匹配，不插入 HTML。战斗按键在查询期间不透传至战场。
+
+### Kindling in mainland arenas
+
+FrostKindling owns the optional objective and the two points in the existing arena. Combat ticks advance fireflies, pressure and reflections. F2, HUD and desktop projection use those same coordinates. The idle clock only latches a single assistance event after a deposit. Never apply a reward on render or entry. A cleared pair and victory are both required before updating any trophy or objective reward. Quick play and fleet legs continue to share the encounter engine. No trial profile is imported or promoted to a playable slot.
+
+### Mainland falls and cold entry
+
+A lethal event snapshots a mainland lord into a presentation remnant. `FrostTopple` uses ground-constrained motion, mass, available room after yaw, remaining padding at the hero and 96 Hz piecewise ballistic samples. `Art.motion` writes world-space contacts from posed lower and upper armour. A second, ordered effect reads them immediately. It releases its own instanced fragments and never writes back to the opponent, loot generator or recorder.
+
+The PC loader counts decoded sheets from both image groups. Terrain has no fixed step count. Its caption is shown only while preparation is pending. On software WebGL a cold return near a change of season or the last feast shipment compiles real materials before the first draw. Advance only by actual elapsed time. A short-lived live scene can bridge the boundary so the outgoing city does not require a second full panorama. Profile changes, leaving the city and pausing the convoy cancel that path.

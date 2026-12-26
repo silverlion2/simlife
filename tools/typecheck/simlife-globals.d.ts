@@ -125,3 +125,6 @@ declare var FrostGunnery: typeof import("../../js/frost/gunnery");
 declare var FrostHelm: typeof import("../../js/frost/helm");
 declare var FrostWrit: typeof import("../../js/frost/writ");
 declare var FrostRhythm: typeof import("../../js/frost/rhythm");
+declare var FrostKindling: typeof import("../../js/frost/kindling");
+declare var FrostTopple: typeof import("../../js/frost/topple");
+declare var FrostThreshold: typeof import("../../js/frost/threshold");

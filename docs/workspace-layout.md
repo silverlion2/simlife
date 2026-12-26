@@ -106,6 +106,10 @@ docs/                   SOP, specs, plans, migration maps, and release notes
 | `seasonal.js`, `harborlife.js`, `tideworks.js` | City calendar, ship movements and canal works |
 | `fittings.js`, `livery.js`, `gadgets.js`, `hallmark.js` | Equipment comparisons, appearance, devices and selected drops |
 | `lighting.js`, `paving.js`, `loadpath.js` | Render passes, close terrain and impact transfer |
+| `kindling.js`, `waylight.js`, `threshold.js` | Mainland objectives, live lights, portal mementos and chapter plates |
+| `topple.js`, `topple-art.js` | Armour supports, ballistic paths and landing feedback |
+| `tactics.js`, `tactics-chart.js`, `tactics-probe.js`, `tactics-rig.js`, `tactics-ui.js` | PC codex, strike previews and placement tests |
+| `tests/frost/lightkeeper.js` | Reproducible ordinary campaign with weapon and travel choices |
 | `tests/frost/pc-fixture.js` | Local PC browser verification with isolated storage |
 
 The optional build-time codec in `scripts/frost-textures.js` writes disposable, source-addressed WebP files and a pixel verification report under `artifacts/texture-cache/`. `npm run build:offline` emits a separate verified folder in `artifacts/pc/` and prints its path. Keep the source PNGs and prior release folders intact.

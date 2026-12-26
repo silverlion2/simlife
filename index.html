@@ -9,6 +9,7 @@
     <link rel="icon" type="image/png" href="assets/frost/compass.png" />
     <link rel="stylesheet" href="css/frost.css" />
     <link rel="stylesheet" href="css/chronicle.css" />
+    <link rel="stylesheet" href="css/tactics.css" />
     <link rel="stylesheet" href="css/armory.css" />
     <link rel="stylesheet" href="css/hallmark.css" />
     <link rel="stylesheet" href="css/loom.css" />
@@ -175,6 +176,14 @@
           </div>
           <section id="soulTrack" aria-label="已引燃魂印" hidden></section>
         </section>
+        <button id="lightOrder" data-act="followLight" hidden>
+          <svg viewBox="-22 -22 44 44" aria-hidden="true" fill="none">
+            <circle r="17.4" stroke="currentColor" stroke-width=".9" opacity=".55"/>
+            <path d="M-4 -12 0 -16 4 -12 9 -5 6 7 0 12 -6 7 -9 -5Z M-9 -5H9M-6 7H6M-3 -2 0 5 3 -2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path id="lightBearing" d="M-7 -15 0 -22 7 -15 0 -17Z" fill="currentColor"/>
+          </svg>
+          <strong></strong><b></b><span></span><i></i>
+        </button>
         <button id="objective" data-go="quest">
           <strong></strong>
           <span></span>
@@ -433,11 +442,19 @@
       <div id="notice" role="status" aria-live="polite"></div>
       <aside id="tip" hidden></aside>
       <div id="transition" role="status" hidden>
+        <div class="threshold-vista" aria-hidden="true"></div>
         <section>
+          <span class="threshold-kind"></span>
           <strong id="destination"></strong>
-          <div class="voyage"><i></i></div>
-          <small>正在准备场景…</small>
+          <div class="threshold-rule" aria-hidden="true"></div>
+          <b class="threshold-goal"></b>
+          <p class="threshold-hint"></p>
         </section>
+        <div class="threshold-rail">
+          <small>正在准备场景…</small>
+          <div class="voyage"><i></i></div>
+          <small class="threshold-party"></small>
+        </div>
       </div>
     </main>
     <dialog id="saveGuard" aria-labelledby="saveGuardTitle" aria-describedby="saveGuardHint">
@@ -488,6 +505,7 @@
     <script src="js/frost/quake.js"></script>
     <script src="js/frost/wild.js"></script>
     <script src="js/frost/physics.js"></script>
+    <script src="js/frost/topple.js"></script>
     <script src="js/frost/ricochet.js"></script>
     <script src="js/frost/bulwark.js"></script>
     <script src="js/frost/shieldrush.js"></script>
@@ -506,6 +524,7 @@
     <script src="js/frost/impact.js"></script>
     <script src="js/frost/warband.js"></script>
     <script src="js/frost/regalia.js"></script>
+    <script src="js/frost/kindling.js"></script>
     <script src="js/frost/roadborn.js"></script>
     <script src="js/frost/boarding-course.js"></script>
     <script src="js/frost/marionette.js"></script>
@@ -725,6 +744,8 @@
     <script src="js/frost/hostile.js"></script>
     <script src="js/frost/warband-art.js"></script>
     <script src="js/frost/regalia-art.js"></script>
+    <script src="js/frost/waylight.js"></script>
+    <script src="js/frost/topple-art.js"></script>
     <script src="js/frost/roadborn-art.js"></script>
     <script src="js/frost/marionette-art.js"></script>
     <script src="js/frost/roadborn-fx.js"></script>
@@ -768,6 +789,11 @@
     <script src="js/frost/tide.js"></script>
     <script src="js/frost/navigation.js"></script>
     <script src="js/frost/chronicle.js"></script>
+    <script src="js/frost/tactics.js"></script>
+    <script src="js/frost/tactics-chart.js"></script>
+    <script src="js/frost/tactics-probe.js"></script>
+    <script src="js/frost/tactics-rig.js"></script>
+    <script src="js/frost/tactics-ui.js"></script>
     <script src="js/frost/codex.js"></script>
     <script src="js/frost/shotbench.js"></script>
     <script src="js/frost/defense.js"></script>
@@ -836,6 +862,7 @@
     <script src="js/frost/arrival.js"></script>
     <script src="js/frost/handbook.js"></script>
     <script src="js/frost/interlude.js"></script>
+    <script src="js/frost/threshold.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

@@ -151,8 +151,9 @@ const FrostLoot = (() => {
     const rank = nextRank(g),
       zone = g.zone;
     if (!rank) return false;
+    const seek=!!g.kindling;
     g.home();
-    return g.enter(zone, rank);
+    return g.enter(zone, rank,-1,seek);
   }
   // The pickup log is historical. Some of those objects may since have
   // been salvaged or replaced, or the knight may already be wearing one.

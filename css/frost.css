@@ -1759,32 +1759,148 @@ header h1 {
       serif;
   }
 }
+/* A static chapter plate only while the software renderer is preparing
+   terrain. Render the same high contrast text with or without the art. */
 #transition {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
-  background: radial-gradient(#1019258c, #0a0f1b99);
+  align-content: center;
+  background: #0a111a;
+  isolation: isolate;
   z-index: 9;
   pointer-events: none;
+  overflow:hidden;
+  --mist: #e8c98c;
+  --edge: clamp(60px,8vw,188px);
+  --accent: color-mix(in srgb,var(--hue) 38%,var(--mist));
+}
+#transition::before,#transition::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+}
+#transition .threshold-vista {
+  position:absolute;
+  inset:-1px;
+  z-index:-2;
+  background: var(--whale-art) center/cover no-repeat;
+}
+#transition:is([data-vista="land"],[data-vista="road"]) .threshold-vista {
+  height:clamp(100%,49vw,122%);
+  width: max(100%,200vh);
+  inset:50% 41% auto auto;
+  transform:translate(41%,-50%);
+  background:var(--threshold) center var(--cut)/100% 304% no-repeat;
+}
+#transition[data-vista="road"] .threshold-vista {background-image:var(--post-images)}
+#transition[data-vista="sea"] .threshold-vista {background-image:var(--chart-paper)}
+#transition[data-vista="night"] .threshold-vista {
+  left:auto;
+  width:clamp(52vh,64vw,99vh);
+  right:6vw;
+  background-image:var(--eve-art);
+  background-size:304% auto;
+  background-position:var(--cut) 24%;
+  mask-image:linear-gradient(90deg,transparent,black 25%, black 89%,transparent);
+
+}
+#transition::before {
+  background: linear-gradient(90deg, #050a12eb 0%, #0b131ecc 35%, #10132033 62%, #12141a0a),
+    linear-gradient(0deg, #050b12e6, #0c0f1866 16%, transparent 42%, #08142838 90%,#07111d99);
+}
+#transition::after {
+  inset:clamp(11px,1.52vw,33px);
+  border:1px solid #c397513d;
+  background:
+    linear-gradient(90deg,var(--accent),transparent) top left,
+    linear-gradient(180deg,var(--accent),transparent) top left,
+    linear-gradient(-90deg,var(--accent),transparent) bottom right,
+    linear-gradient(0deg,var(--accent),transparent) bottom right;
+  background-size:93px 1px,1px 93px;
+  background-repeat:no-repeat;
 }
 #transition section {
-  padding: 25px 30px;
-  min-width: min(320px, 90vw);
-  color: #fff1cd;
-  text-align: center;
-  background: linear-gradient(90deg, transparent, #0d1421ea 14% 86%, transparent);
+  margin:0 var(--edge) 2vh;
+  width:min(40vw,625px);
+  text-align:left;
+  color:#f3dec0;
+  text-shadow:0 2px 8px #03080c,0 1px 4px #161819;
 }
 #transition strong {
-  font: 700 20px/1.6 var(--serif);
-  letter-spacing: 0.2em;
+  display:block;
+  margin:.19em 0 .27em;
+  font:700 clamp(37px,4.21vw,77px)/1.22 var(--serif);
+  letter-spacing:.101em;
+  text-wrap:balance;
+  color:#fff4d9;
 }
-#transition .voyage {
-  margin: 12px auto;
+#transition .threshold-kind {
+  font:500 clamp(14px,1.17vw,23px) var(--serif);
+  color:var(--accent);
+  letter-spacing:.236em;
 }
+.threshold-rule {
+  width:min(100%,368px);
+  height:1px;
+  position:relative;
+  background:linear-gradient(90deg,var(--accent),transparent);
+  margin:clamp(23px,3.61vh,52px) 0;
+}
+.threshold-rule::before,.threshold-rule::after {
+  content:"";
+  top:-4px;
+  left:4%;
+  height:7px;width:7px;
+  position:absolute;
+  transform:rotate(45deg);
+  border:1px solid var(--accent);
+  outline:4px solid #181819;
+  background:#302923;
+  box-shadow:0 0 16px #daa453;
+}
+.threshold-rule::after {left:0;transform:rotate(45deg) scale(.56);background:var(--accent)}
+.threshold-goal {
+  display:block;
+  font:600 clamp(19px,1.74vw,33px) var(--serif);
+  letter-spacing:.077em;
+  color:var(--accent);
+}
+.threshold-hint {
+  margin:.6em 0 0;
+  color:#eee6d8;
+  font:400 clamp(15px,1.22vw,23px)/1.88 var(--sans);
+  max-width:23em;
+  text-wrap:pretty;
+}
+.threshold-rail {
+  position:absolute;
+  bottom:7%;
+  left:var(--edge);
+  right:var(--edge);
+  display:flex;
+  align-items:center;
+  gap:24px;
+  text-shadow:0 1px 5px #080808;
+}
+#transition .voyage {flex:1;margin:0;height:1px}
 #transition small {
-  font: 13px var(--sans);
-  color: var(--gold);
+  font:400 clamp(13px,1.05vw,19px) var(--sans);
+  color:#e3cfb0;
+  letter-spacing:.073em;
+}
+#transition small.threshold-party {color:var(--accent)}
+#loading .voyage.counting i {
+  animation:none;
+  background:linear-gradient(90deg,#bc8d4e,#fff2bd);
+  width:100%;
+  transform-origin:left;
+  transform:scaleX(var(--seen,0));
+  transition:transform .14s;
+}
+@media(prefers-reduced-motion:reduce){
+  #transition .voyage i,#loading .voyage i { animation:none; width:100% }
 }
 @media (max-width: 550px) {
   #place.encounter {

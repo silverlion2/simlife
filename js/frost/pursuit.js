@@ -224,6 +224,17 @@ const FrostPursuit = (() => {
         };
       }
     }
+    if (c.lord) {
+      const age = view.t - c.lord.time;
+      if (c.drag || c.free || h.walk || h.dash > 0 || g.result !== "victory" || age > 1.28) {
+        c.lord = null;
+      } else {
+        after = {
+          x: c.lord.x, z: c.lord.z, kind: 2,
+          retreat: Math.min(1, Math.max(0, age - 0.325) * 3.2) * 0.49,
+        };
+      }
+    }
     C.track(g, c, dt, view.lens3.zoom, after);
     // The camera boom rotates smoothly. Translating the player immediately
     // keeps the dodge and hit stop crisp even near an arena boundary.

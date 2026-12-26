@@ -631,6 +631,16 @@ Art.armaments = (() => {
             if (b[1]) pts.push(point(b, k + 1));
             pts.push(point(a, k + 1));
             facet(i === 1 && k === 2 ? edge : paints[k], pts);
+            if (k === 2 && p.temper && a[0] >= 0.89 && b[0] <= 1.716) {
+              // Start near the tip, clear of the grip, seal and sockets.
+              // Each row is an actual flat on this blade, including the
+              // flare at the top of the rare crowned form.
+              const [start, count] = crowned
+                ? (i === 7 ? [0, 3] : i === 6 ? [3, 3] : [6, 6])
+                : (i === 5 ? [0, 5] : [5, 7]);
+              for (let j = 0; j < count; j++)
+                Art.attire.strike(f, p, start + j, pts, 1 - (j + 1) / count, 1 - j / count);
+            }
           }
           const groove = ([y, w, h], r) => [r * w * s, y, d * (h * 0.697 + 0.0006)];
           if (a[0] >= 0.49 && b[0] <= 1.82) {

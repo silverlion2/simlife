@@ -71,6 +71,13 @@ const FrostRhythm = (() => {
     el.classList.toggle("held",beat.held);
     el.style.setProperty("--left",String(Math.round(beat.left*256)/256));
   }
-  return {advance,clear,strike,tick,read,paint};
+  // Round remaining time toward the next tenth. Zero belongs to the
+  // ready state. A real recovery never reads "0.0" on a blocked skill.
+  function countdown(seconds){
+    if(!(seconds>0))return "";
+    const n=Math.max(1,Math.ceil(seconds*10-1e-8));
+    return Math.floor(n/10)+"."+n%10;
+  }
+  return {advance,clear,strike,tick,read,paint,countdown};
 })();
 if(typeof module!=="undefined")module.exports=FrostRhythm;

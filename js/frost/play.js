@@ -12,8 +12,6 @@
     relics,
     slots,
     gearName,
-    statText,
-    power,
     clamp,
   } = Frost;
   const codex = FrostCodex.state(),
@@ -503,6 +501,17 @@
         FrostFX.roadborn.message(p, say);
         if (s.sound && audio) FrostRoadbornAudio.play(audio, music.effects, p, game.h, view?.camera);
         break;
+      case "kindle":
+        note(p.again?362:486,1392,.237,"sine",.069);
+        if(!p.again) note(1168,781,.312,"triangle",.025,.06);
+        break;
+      case "recallLight":
+        note(239,706,.208,"sine",.053);
+        break;
+      case "lightStrike":
+        note(167,53,.134,"triangle",.096);
+        note(1302,468,.164,"sine",.038);
+        break;
       case "regalia":
         FrostFX.regalia.message(p, say);
         if (s.sound && audio) FrostRegaliaAudio.play(audio, music.effects, p, game.h, view?.camera);
@@ -745,6 +754,7 @@
         break;
       case "supply":
         if (screen) wallet();
+        if (screen === "forge") FrostArmory.supply(game, el.content);
         if (screen === "bag" && tab === 1 && wardrobe.hunt) FrostHallmarkUI.supply(game, wardrobe.hunt);
         if (screen === "camp" && camp.tab === 4) FrostStorybook.arrive(s);
         else if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
@@ -813,10 +823,6 @@
       view.miniature(tile);
     wallet();
   }
-  function stats() {
-    const a = game.attributes;
-    return `<p class="center">攻击 ${a.attack}　生命 ${a.hp}　暴击 ${(a.crit * 100).toFixed(1)}%　移速 ${a.speed.toFixed(1)}</p>`;
-  }
   function gear(g) {
     return `${FrostArmory.icon(g, s.tide)}<div><b class="t${g.tier}">${gearName(g)}</b><small>${tiers[g.tier]} · ${FrostArmory.mainStats(g, "<br>")}${g.tier === 3 ? "<br>✦ " + relics[g.slot] : ""}${g.soul ? "<br>铸魂 · " + FrostSoulbook.itemTitle(g) : ""}</small></div>`;
   }
@@ -851,32 +857,8 @@
     });
   }
   function forge() {
-    title(
-      "霜港铁匠铺",
-      stats() +
-        `<p class="center">强化上限 +${game.forgeLimit}　·　扩建铁匠铺可提高上限</p>` +
-        btn("openBench", "镶嵌符石　·　铭文　·　重铸", "cta") +
-        btn("rwWorkshop", "拓印工坊　·　定向铭刻　 F8", "ln-link") +
-        '<div class="smithy">' +
-        s.equip
-          .map((g, i) =>
-            row(
-              `<b class="t${g.tier}">${gearName(g)}</b><small>${statText(i, power(g))} → ${statText(i, power(g) + 3)}</small>` +
-                (g.plus < game.forgeLimit ? `<small>${pay(game.forgeCost(g))}</small>` : ""),
-              btn(
-                "upgradeGear:" + i,
-                g.plus < game.forgeLimit ? "强化" : "已满",
-                "primary",
-                g.plus >= game.forgeLimit,
-              ),
-              FrostArmory.icon(g, s.tide),
-            ),
-          )
-          .join("") +
-        `</div><small>远征获得铁矿、符文与金币。强化 +3 起还需要 3D 首领掉落的魂核。</small>` +
-        btn("build", "规划城镇", "cta"),
-      true,
-    );
+    title("霜港铁匠铺", FrostArmory.smithy(game, btn), true);
+    FrostArmory.supply(game, el.content);
   }
   function gates(focus = "") {
     title("秘境之门", FrostCrossroads.page(game, rank, { portrait, resource, hot }), true);
@@ -924,7 +906,7 @@
           <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
         </svg>
       </button>${FrostWayside.menu(s)}</div>
-      <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + Q.names[i] + "</span>", r === i ? "active" : "")).join("")}</div>
+      <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + FrostRoadbook.redirect(s, i, Q.names[i]) + "</span>", r === i ? "active" : "")).join("")}</div>
       <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
       ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}${FrostRoadbook.party(s)}</div>
       <div class="party-actions">
@@ -1027,6 +1009,7 @@
             : "战斗失利",
       `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread" tabindex="0" data-scroll role="region" aria-label="本场奖励与战斗记录"><section><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
       <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　留存装备 ${spoils.total}　魂核 +${m.core}</p>
+      ${game.kindling ? FrostCrossroads.report(game) : ""}
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
@@ -1199,8 +1182,7 @@
       done(action, chosen) {
         arrival = null;
         if (fresh) {
-          $("#destination").textContent = "霜港城";
-          transition.hidden = false;
+          FrostThreshold.show(transition, "霜港城", {s: chosen?.data || s, town: true}, {});
         }
         if (action === "restore" && chosen) {
           s = chosen.data;
@@ -1744,25 +1726,7 @@
       tidePage = !s.tide.tower ? 0 : !guide && s.tide.kills && !s.tide.crest ? 2 : 1;
       rank = 1;
     }
-    if (name === "codex" && !game.town) {
-      const foe = game.lock || game.nearest(game.h);
-      codex.zone = game.zone;
-      codex.port = game.wreck?.port ?? 0;
-      codex.role = game.wreck
-        ? (foe?.deep ?? 4)
-        : game.siege
-          ? (foe?.kind ?? 2)
-          : foe?.creature
-            ? 5
-            : game.zone >= 3
-              ? 2
-              : foe?.kind === 2 && game.trail
-                ? 3
-                : foe?.elite
-                  ? 4
-                  : foe?.kind || 0;
-      codex.elite = foe?.elite || 1;
-    }
+    if (name === "codex" && !game.town) FrostCodex.focus(game, codex);
     if (name === "reliquary") FrostReliquary.open(s, relicUI, screen);
     if (name === "gadgets") {
       if (!game.town || view.build || view.stroll) return;
@@ -2012,8 +1976,7 @@
     if (!["fieldbook", "lamps", "cantor", "codex"].includes(screen)) return;
     if (cmd === "leafBack") return show("fieldbook", 4);
     if (cmd === "leafWhale") {
-      codex.zone = FrostCanto.zone;
-      codex.role = 2;
+      FrostCodex.region(codex, FrostCanto.zone);
       return show("codex");
     }
     if (cmd === "leafTips") return show("cantor");
@@ -2067,6 +2030,22 @@
       n = Number(param);
     if (cmd === "muster" && screen === "menu") return enterPier();
     if(cmd==="pilot")return pilot();
+    if(cmd==="followLight" && !screen && !view.frozen && game.kindling && !game.result){
+      const p=FrostKindling.aim(game.kindling);
+      if(p){
+        FrostRhythm.clear(game);
+        game.click(p);
+      }else show("fieldbook");
+      return;
+    }
+    if(cmd==="kindling" && screen==="gates" && game.town && (n===0||n===1)){
+      if(s.kindling.follow!==(n===0)){
+        s.kindling.follow=n===0;
+        save();
+        gates(action);
+      }
+      return;
+    }
     if (cmd==="deckLeave" && game.boarding && screen==="gangway") return show("leave");
     if (cmd==="deckLog" && game.boarding && game.result) {
       game.home();changeScene();return pilot(6);
@@ -2483,9 +2462,10 @@
         return;
       case "species":
         if (screen !== "codex" || !zones[n]) return;
-        codex.zone = n;
-        if (n === FrostWreck.zone) codex.role = 4;
-        else if (n > 2) codex.role = 2;
+        if (!FrostCodex.region(codex, n)) return;
+        break;
+      case "tactic":
+        if (screen !== "codex" || !FrostCodex.command(view, codex, param)) return;
         break;
       case "role":
         if (
@@ -2533,7 +2513,7 @@
         break;
       case "chartEnter":
       case "explore":
-        if (cmd === "explore" ? game.explore(n, chronicle.rank) : game.enter(n, chronicle.rank))
+        if (cmd === "explore" ? game.explore(n, chronicle.rank) : game.enter(n, chronicle.rank,-1,n<3 && s.kindling.follow))
           changeScene();
         return;
       case "travel": {
@@ -3087,12 +3067,14 @@
       case "logTab":
         logTab = n;
         break;
-      case "sail":
+      case "sail": {
+        const stopped = FrostRoadbook.disrupts(s, 3);
         game.setRoute(3);
         s.paused = false;
         s.mini = true;
-        say("小队已启航 · 胜利后自动收取潮晶");
+        say(stopped ? "路书已停 · 小队前往月沉海峡" : "小队已启航 · 胜利后自动收取潮晶");
         break;
+      }
       case "improve":
         if (!game.improveTide(param)) return;
         if (param === "tower") view.city();
@@ -3122,17 +3104,17 @@
         rank += n;
         break;
       case "enter":
-        if (game.enter(n, rank)) changeScene();
+        if (game.enter(n, rank,-1,n<3 && s.kindling.follow)) changeScene();
         return;
       case "retry": {
         if (game.boarding) return act("deckRetry");
         if (game.leg) return;
-        const { zone, rank: level, trail, wreck } = game;
+        const { zone, rank: level, trail, wreck, kindling } = game;
         if (wreck && game.result === "victory") return;
         game.home();
         if (wreck) game.rescue(wreck.port, wreck.id, level);
         else if (trail) game.explore(zone, level);
-        else game.enter(zone, level);
+        else game.enter(zone, level,-1,!!kindling);
         changeScene();
         return;
       }
@@ -3522,6 +3504,7 @@
     const coronet = FrostRegalia.read(boss);
     const roadDanger = FrostRoadborn.hint(boss);
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;
+    FrostCrossroads.lightOrder(game,view,$("#lightOrder"));
     if (iron) info = iron.move.name + " · " + iron.move.hint;
     else if (roadDanger) info = roadDanger;
     else if (FrostRegalia.active(coronet)) info = coronet.move.name + " · " + coronet.move.prompt;
@@ -3594,7 +3577,7 @@
           ? s.paused
             ? "远征休整"
             : "充能 " + game.charge + " / " + total
-          : cool.toFixed(1) + " 秒";
+          : FrostRhythm.countdown(cool) + " 秒";
       call.querySelector("i").style.width =
         100 * clamp((game.charge + (s.paused ? 0 : s.tick)) / total, 0, 1) + "%";
       call.disabled = !ready;
@@ -3643,9 +3626,7 @@
             : spell.age < 0.185
               ? "起手"
               : Math.floor(100 * channel.gather(spell)) + "%"
-        : h.cd[i] > 0
-          ? h.cd[i].toFixed(1)
-          : "";
+        : FrostRhythm.countdown(h.cd[i]);
       b.style.filter = h.mp < game.skillCost(i) ? "saturate(.15) brightness(.65)" : "";
     }
     const boot = $("#skill4"),
@@ -3872,6 +3853,13 @@
         if(game.vigil){
           const goal=FrostNightmap.hit(view,x,y);
           if(goal){FrostCurfew.click(game,goal);return;}
+        }
+        if(game.kindling){
+          const goal=FrostKindling.aim(game.kindling);
+          if(goal&&Art.waylight.pick(view,goal,x,y)){
+            game.click(goal);
+            return;
+          }
         }
         const focus = view.combatAt(x, y);
         if (focus) {
@@ -4221,6 +4209,7 @@
         else if (!screen && game.siege) act("rally");
         return;
       }
+      if (screen === "codex" && FrostCodex.key(view, codex, e)) return;
       if (!screen && !view.build && !game.town && e.code === "F3") {
         e.preventDefault();
         act("still");
@@ -4296,7 +4285,7 @@
         return;
       }
       const go = {
-        KeyY: "codex",
+        KeyY: game.delve ? "lantern" : "codex",
         KeyG: "sigils",
         KeyI: "bag",
         KeyK: "book",
@@ -4553,7 +4542,7 @@
     if (preparing && transition.hidden) {
       // Give the browser a frame to display the destination before the
       // software renderer reads back the terrain. Combat waits for the view.
-      $("#destination").textContent = game.town
+      const destination = game.town
         ? view.vantage
           ? views[view.vantage] + " · " + skies[view.mood]
           : view.build
@@ -4564,7 +4553,7 @@
           : game.trail
             ? T.regions[game.zone].name
             : zones[game.zone].name;
-      transition.hidden = false;
+      FrostThreshold.show(transition, destination, game, view);
       requestAnimationFrame(frame);
       return;
     }
@@ -4793,7 +4782,9 @@
     view.cameraStep(1);
   }
   try {
-    await Promise.all([Art.ready(), Expedition.ready()]);
+    const decode = FrostThreshold.progress($("#loading"));
+    await Promise.all([Art.ready(decode.town), Expedition.ready(decode.road)]);
+    decode.complete();
   } catch (err) {
     console.error(err);
     failure("场景资源未能载入。请检查游戏文件是否完整。");
@@ -4840,6 +4831,15 @@
       const m = view.camera.matrixWorld.elements;
       music.filing(note, (m[0] * dx + m[2] * dz) / 5.22, Math.hypot(dx, dz), !!game.delve);
     };
+    view.bodySound = (plan, x, z) => {
+      if (screen || !s.sound || !music) return;
+      const dx = x - game.h.x, dz = z - game.h.z;
+      const m = view.camera.matrixWorld.elements;
+      music.impact({
+        angle: plan.push, material: ["wood", "plate", "crystal"][plan.zone],
+        force: plan.force * 0.89, bump: true, heavy: true, boss: true,
+      }, (m[0] * dx + m[2] * dz) / 5.88, Math.hypot(dx, dz));
+    };
     view.looseSound = (kind, x, z, force, size, groundAtContact) => {
       if (screen || !s.sound || !music) return;
       const dx = x - game.h.x,
@@ -4879,6 +4879,8 @@
     });
     initHUD();
     controls();
+    if (!firstVisit && !corrupt && !storageError && view.liveArrival)
+      game.advance(Date.now());
     if (showcase) tour();
     hud();
     labels();

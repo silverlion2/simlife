@@ -117,6 +117,112 @@ async function verifyLooks() {
   }
   const code = FrostHeraldry.encode(FrostHeraldry.initial());
   ensure(!changed(sample(1, code), sample(7, code)), "wardrobe replaced personal heraldry");
+  for (const skin of A.names[8].keys()) {
+    const pieces = [0, 1, 2, 3].map((tier) => A.styled({ ...s.equip[8], tier }, skin, 0));
+    const base = pieces.map((part) => fitting(8, part).tex);
+    const custom = pieces.map((part) => fitting(8, L.project(part, material(part))).tex);
+    const personal = pieces.map((part) => fitting(8, part, { device: code }).tex);
+    for (const [i, layer] of base.entries()) {
+      for (let j = 0; j < i; j++) ensure(changed(layer, base[j]), "duplicate grade on cloak " + skin);
+      ensure(!changed(custom[0], custom[i]), "grade replaced a dyed cloak");
+      ensure(!changed(personal[0], personal[i]), "grade replaced an earned crest");
+    }
+  }
+  // The travelling cloak uses real set thresholds, including mixed
+  // ranks. A chosen hem or a personal commission always takes precedence.
+  const B = Art.brocade;
+  function group(ids) {
+    return s.equip.map((piece, i) => ({
+      ...piece,
+      tier: 2,
+      imprint: { ...A.profile(piece), family: ids[i] || 0 },
+    }));
+  }
+  const mixed = group([3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 1, 1]);
+  const marks = B.ranks(mixed);
+  ensure(marks === 0b10110001 && marks === B.ranks(mixed.toReversed()), "mixed set rank");
+  ensure(B.ranks(group([2])) === 0 && B.ranks(group(Array(12).fill(2))) === 12, "set threshold");
+  const cloth = (rank, hem = 0, device = 0) => {
+    const mat = B.material(0x7b2532, 0xebbd72, false, 1, 3, true, device, 0, hem, rank);
+    const im = mat.map.image;
+    const data = im.getContext("2d").getImageData(0, 0, im.width, im.height).data;
+    mat.dispose();
+    return data;
+  };
+  ensure(!changed(cloth(marks, 1), cloth(0, 1)), "set displaced the hem");
+  ensure(!changed(cloth(marks, 0, code), cloth(0, 0, code)), "set displaced player heraldry");
+  const unmarked = cloth(0);
+  const patterns = [];
+  for (const rank of [1, 4, 16, 64, 2, 3, marks]) {
+    const image = cloth(rank);
+    let altered = 0;
+    for (let i = 0; i < image.length; i++) {
+      if (image[i] === unmarked[i]) continue;
+      const x = (i >> 2) % 512;
+      ensure(x < 100 || x > 412, "set obscures the central motif");
+      altered++;
+    }
+    ensure(altered > 3200 && patterns.every((v) => changed(v, image)), "indistinct set embroidery");
+    patterns.push(image);
+  }
+  // A coloured chest can no longer hide the three Tideblade engravings.
+  // Compare geometry at fixed dye and verify only the inlay tone changes
+  // when a different lighthouse palette is selected.
+  const insignia = (crest, style) => {
+    const worn = s.equip.slice();
+    worn[1] = A.styled(worn[1], 1, 2, 1);
+    const q = Art.warrior(-1, -1, worn, true, { crest, style }, { part: 1 });
+    const { position, color } = q.userData.hitSurface.geom.attributes;
+    ensure(position.array.every(Number.isFinite), "nonfinite tide clasp");
+    const result = { size: position.count, rgb: color.array.slice() };
+    Art.release(q);
+    return result;
+  };
+  const order = [0, 1, 2, 3].map((n) => insignia(n, 0));
+  ensure(
+    order.every((m, i) => !i || m.size > order[i - 1].size),
+    "missing Tideblade ranks",
+  );
+  for (const i of [1, 2]) {
+    const q = insignia(3, i);
+    ensure(q.size === order[3].size && changed(q.rgb, order[3].rgb), "lighthouse tint");
+  }
+  // A rank is visible on both the common and crowned sword profiles.
+  // Check all twelve upgrades against the untempered envelope, including
+  // a working counterweight, a pair of sockets and an earned hallmark.
+  let strikes = 0;
+  for (const shape of [...A.names[0].keys(), 0]) {
+    const base = shape || strikes ? H.sample({ ...s.equip[0], tier: 3 }, shape % 5) : s.equip[0];
+    const piece = A.styled(base, shape, 1, 2);
+    if (base !== s.equip[0]) {
+      piece.imprint.holes = 2;
+      piece.imprint.stones = [1, 3];
+      piece.imprint.weight = 4;
+    }
+    let previous = 0,
+      envelope;
+    for (let plus = 0; plus <= 12; plus++) {
+      const worn = s.equip.slice();
+      worn[0] = { ...piece, plus };
+      const actor = Art.warrior(-1, -1, worn, true, null, { part: 0 });
+      const geom = actor.userData.hitSurface.geom;
+      const n = geom.index.count / 3;
+      const bounds = new THREE.Box3().setFromBufferAttribute(geom.attributes.position);
+      const label = A.names[0][shape] + " +" + plus;
+      ensure(geom.attributes.normal.array.every(Number.isFinite), "invalid relief " + label);
+      if (!plus) envelope = bounds;
+      else {
+        ensure(n > previous && n - previous <= 32, "absent or excessive new metal on " + label);
+        ensure(
+          bounds.min.distanceTo(envelope.min) < 0.002 && bounds.max.distanceTo(envelope.max) < 0.002,
+          "engraving changed the weapon's reach " + label,
+        );
+        strikes++;
+      }
+      previous = n;
+      Art.release(actor);
+    }
+  }
   // Project the final, posed vertices at an assortment of angles between
   // the turntable's samples. The two 38px equipment racks are 8px from
   // either edge in the 1024px desktop layout.
@@ -274,7 +380,7 @@ async function verifyLooks() {
     Art.release(actor);
   }
   ensure(hits === 7, "wear absent on " + (7 - hits) + " outfits");
-  return { cuts, channels, embroidery: textures.length, frames, hits, views };
+  return { cuts, channels, embroidery: textures.length, sets: patterns.length, strikes, frames, hits, views };
 }
 inspect(verifyLooks, "Verified independent dyes, borders, geometry and dynamic wear").catch((e) => {
   console.error(e);

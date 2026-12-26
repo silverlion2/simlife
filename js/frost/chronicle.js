@@ -119,7 +119,7 @@ const FrostChronicle = (() => {
         const relic = side && a.recovered[zone];
         const go = btn(
           "chartEnter:" + zone,
-          `${wins ? "再战" : "挑战"}${stage.boss}　›`,
+          `${side && s.kindling.follow?"循灯 · ":wins ? "再战" : "挑战"}${stage.boss}　›`,
           "cta" + (!side || !wins || relic ? " primary" : ""),
         );
         let extra =

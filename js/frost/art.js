@@ -68,7 +68,7 @@ const Art = (() => {
     t.anisotropy = 4;
     return t;
   });
-  async function ready() {
+  async function ready(progress) {
     await Promise.all(
       paths.map(async (src, i) => {
         const im = new Image();
@@ -76,6 +76,7 @@ const Art = (() => {
         await im.decode();
         maps[i].image = im;
         maps[i].needsUpdate = true;
+        progress?.(paths.length);
       }),
     );
   }

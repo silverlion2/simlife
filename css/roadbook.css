@@ -538,3 +538,371 @@
   font-size: clamp(12px, 1vw, 14px);
   color: #efbd7e;
 }
+
+/* The route slip is a window into one immutable offline receipt. */
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table)) {
+  width: min(95vw, 1070px);
+  max-height: 96dvh;
+  padding: clamp(11px, 2dvh, 23px) clamp(17px, 2vw, 26px);
+}
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table)) #wallet {
+  display: none;
+}
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table)) #content {
+  margin-top: clamp(4px, 0.9dvh, 11px);
+}
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table)) .report-tabs {
+  margin-bottom: clamp(5px, 1dvh, 12px);
+}
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table))
+  :is(.report-tabs button, .cta) {
+  padding-block: clamp(3px, 0.84dvh, 9px);
+}
+#window[data-page="report"]:has(.rb-history, #supplyReport > :is(.supply-grid, .supply-table)) .cta {
+  margin-top: clamp(5px, 1.15dvh, 14px);
+}
+.rb-history {
+  display: grid;
+  gap: clamp(7px, 1.1dvh, 12px) clamp(11px, 1.34vw, 19px);
+  grid-template-columns: minmax(249px, 1fr) minmax(0, 2.11fr);
+  color: #e0d9c9;
+  font-variant-numeric: tabular-nums;
+}
+.rb-history header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  grid-column: 1/-1;
+}
+#content .rb-history header h3 {
+  margin: 0;
+  letter-spacing: 0.12em;
+}
+.rb-history nav {
+  display: grid;
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(5px, 0.9dvh, 10px);
+}
+#content .rb-history nav button {
+  --route: #efd08f;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 2px 5px;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  align-content: center;
+  align-items: center;
+  color: var(--route);
+  background: linear-gradient(#283a40, #152531);
+  border-color: #bea36c75;
+  padding: clamp(4px, 1.2dvh, 12px) clamp(10px, 1.1vw, 15px);
+  font-size: clamp(14px, 1.25vw, 17px);
+  text-shadow:
+    0 2px 2px #040912,
+    0 0 8px #020916;
+}
+#content .rb-history nav button[data-part="-1"] {
+  padding-block: clamp(4px, 0.91dvh, 11px);
+}
+#content .rb-history nav button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: var(--route);
+  box-shadow:
+    inset 4px 0 0 var(--route),
+    inset 0 0 16px #ffdf9811;
+}
+#content .rb-history nav button[aria-pressed="true"] {
+  background: #473722;
+}
+.rb-history button canvas,
+.rb-history nav button:not([data-part="-1"])::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+}
+.rb-history nav button:not([data-part="-1"])::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #06131cbd, transparent 81%), linear-gradient(#0a122746, #09121adb);
+}
+.rb-history button b,
+.rb-history button strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rb-history button i {
+  font: italic 600 17px/1 Georgia;
+  margin-right: 10px;
+  color: #ffe1a7;
+}
+.rb-history button strong {
+  color: #ffeac0;
+  font: 600 clamp(14px, 1.2vw, 17px)/1.4 var(--sans);
+}
+#content .rb-history nav small {
+  margin: 0;
+  color: #edf0e1;
+  white-space: nowrap;
+  font-size: clamp(12px, 1.05vw, 14px);
+}
+.rb-history button :is(strong, small:last-child) {
+  text-align: right;
+}
+.rb-history .supply-art {
+  min-height: clamp(64px, 12dvh, 111px);
+  padding: clamp(5px, 1.3dvh, 12px) 14px;
+}
+.rb-history .supply-art > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+#content .rb-history .supply-art h3 {
+  font-size: clamp(17px, 1.52vw, 22px);
+}
+#content .rb-history .supply-art small,
+.rb-history .supply-art > span {
+  font: clamp(12px, 1.02vw, 15px)/1.5 var(--sans);
+}
+.rb-history .supply-art > span {
+  margin-top: 5px;
+  color: #f7e9cd;
+}
+#content .rb-history button[data-reel] {
+  flex: none;
+  border-color: #d7b477;
+  background: linear-gradient(#765138, #382517);
+  padding: 3px 9px;
+  color: #f5d296;
+  font-size: clamp(13px, 1.08vw, 16px);
+}
+#content .rb-history button[data-reel]:is(:hover, :focus-visible) {
+  background: linear-gradient(#825f3e, #543219);
+  border-color: #ffe1a0;
+}
+.rb-history .supply-table {
+  margin-block: clamp(5px, 1dvh, 10px);
+}
+.rb-history .supply-table tr > * {
+  padding: clamp(2px, 0.7dvh, 7px) clamp(10px, 1.12vw, 16px);
+}
+#content .rb-history :is(.supply-extra, .supply-note) {
+  margin-top: clamp(3px, 0.77dvh, 8px);
+  font-size: clamp(12px, 1.05vw, 14px);
+  line-height: 1.55;
+}
+#content .rb-reel .re-picks button {
+  min-width: 0;
+  padding-inline: clamp(6px, 0.7vw, 11px);
+}
+#content .rb-reel .re-picks {
+  flex-wrap: wrap;
+}
+@media (max-height: 700px) {
+  .rb-history .supply-table tr > * {
+    padding-block: 2px;
+  }
+  #supplyReport .rb-history .resource {
+    width: 18px;
+    height: 18px;
+  }
+  #content .rb-history :is(.supply-extra, .supply-note) {
+    font-size: 12px;
+    line-height: 1.46;
+    margin-top: 3px;
+  }
+  .rb-history .supply-art > span {
+    font-size: 12px;
+  }
+}
+.rb-history .supply-extra span {
+  white-space: nowrap;
+}
+#content .rb-history nav button:focus-visible {
+  outline: 2px solid var(--route);
+  outline-offset: 1px;
+}
+@media (max-height: 690px), (max-width: 1060px) {
+  #content .rb-reel .re-picks button {
+    padding-inline: 5px;
+  }
+}
+/* Only a manual change to a different route cancels a signed plan. */
+#content .rb-cut {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  margin: -0.13em 0 0 6px;
+  color: #ffe4a4;
+  font: 600 12px/1.23 var(--sans);
+  letter-spacing: 0;
+  padding: 1px 4px;
+  border: 1px solid #d4a36699;
+  border-radius: 2px;
+  background: #582b1e;
+}
+#content .routes button span:has(.rb-cut) {
+  display: grid;
+  justify-items: center;
+  font-size: 12px;
+  line-height: 1.06;
+}
+#content .routes .rb-cut {
+  display: block;
+  font-size: 12px;
+  line-height: 1;
+  margin: 1px 0 0;
+  padding: 0 3px 1px;
+  border: 0;
+}
+#content .relic-start button:has(.rb-cut) {
+  padding-inline: 4px;
+}
+#content .relic-start .rb-cut {
+  padding-inline: 2px;
+  margin-left: 3px;
+}
+#content .camp-route .rb-cut {
+  margin-left: 4px;
+}
+
+/* The sea dispatch action follows the current tower, boss or blade
+   controls. Keep it on screen even when all three material tips appear. */
+@media (min-width: 821px) and (max-height: 779px) {
+  #window[data-page="tide"]:not(.inspecting) {
+    padding: 13px 18px 14px;
+    max-height: 96dvh;
+  }
+  #window[data-page="tide"] #wallet {
+    padding-block: 5px 7px;
+  }
+  #window[data-page="tide"] #content {
+    margin-top: 4px;
+  }
+  #window:not(.inspecting) .tide-case .showpiece {
+    padding-block: 8px 10px;
+    align-self: center;
+  }
+  #window:not(.inspecting) .tide-case #blueprint {
+    width: auto;
+    max-width: 100%;
+    margin: auto;
+    max-height: calc(96dvh - 179px);
+  }
+  #content .tide-case .cta,
+  #content .tide-case .tide-route {
+    padding: 5px 8px;
+    min-height: 36px;
+    margin: 4px 0;
+  }
+  #content .tide-ledger h2 {
+    margin-top: 6px;
+    font-size: 20px;
+  }
+  #content .tide-ledger p {
+    margin-block: 4px;
+  }
+}
+@media (min-width: 821px) and (max-height: 679px) {
+  #content .tide-ledger .tabs,
+  #content .tide-guide,
+  #content .tide-ledger .dye-list,
+  #content .tide-ledger .tide-cost {
+    margin-block: 4px;
+  }
+  #content .tide-ledger .tide-cost {
+    padding: 5px 8px;
+    gap: 3px 10px;
+  }
+  #content .tide-wallet {
+    padding: 1px 0 7px;
+  }
+  #content .tide-ledger .tabs button,
+  #content .tide-ledger .cta,
+  #content .tide-ledger .tide-route {
+    padding-block: 4px;
+    min-height: 34px;
+  }
+}
+
+/* Read the same material across all four destinations without scrolling
+   between cards. Keep every actual deposit and every capped amount. */
+#supplyReport > .supply-table {
+  margin-block: clamp(5px, 1dvh, 10px);
+}
+#supplyReport > .supply-table tr > * {
+  padding-block: clamp(2px, calc(2.5dvh - 13px), 8px);
+}
+#supplyReport > .supply-art {
+  min-height: clamp(68px, 12dvh, 112px);
+  padding-block: clamp(5px, 1.1dvh, 12px);
+}
+#supplyReport > .supply-art h3 {
+  font-size: clamp(18px, 1.58vw, 22px);
+}
+#supplyReport > .supply-extra span {
+  white-space: nowrap;
+}
+#supplyReport > .supply-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(5px, 0.92vw, 11px);
+}
+#supplyReport .supply-grid .supply-art {
+  min-height: clamp(56px, 10dvh, 105px);
+  padding: 7px 9px;
+}
+#supplyReport .supply-amounts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  font-size: clamp(13px, 1.09vw, 15px);
+  padding: 6px 9px;
+  background: #10151b77;
+}
+#supplyReport .supply-amounts > div {
+  height: clamp(24px, 4.01dvh, 34px);
+  padding-inline: 4px;
+  border-bottom: 1px solid #9e845037;
+}
+#supplyReport .supply-amounts .supply-best {
+  background: linear-gradient(100deg, #5b4a2a20, #8e5d3436);
+}
+#supplyReport .supply-best b {
+  color: #ffe692;
+  font-weight: 700;
+}
+#supplyReport .supply-grid .supply-extra {
+  margin: 5px 9px;
+}
+#supplyReport .supply-grid .supply-extra span {
+  display: inline-block;
+}
+#supplyReport .supply-laps {
+  padding: 3px;
+  background: #302d26;
+  color: #ffdeb1;
+  text-align: center;
+  margin: 0;
+}
+@media (max-height: 710px) {
+  #supplyReport > .supply-table .resource,
+  #supplyReport .supply-amounts .resource {
+    width: 18px;
+    height: 18px;
+  }
+  #supplyReport > .supply-extra,
+  #supplyReport > .supply-note,
+  #supplyReport .supply-grid .supply-extra,
+  #supplyReport .supply-laps {
+    font-size: 12px;
+    line-height: 1.48;
+    margin-top: 3px;
+  }
+}

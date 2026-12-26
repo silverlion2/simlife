@@ -112,7 +112,31 @@ const FrostView = (() => {
     async primeHarbor() {
       if (!this.software || this.showcase || this.build || !this.game.town) return;
       const p = FrostHarborPass;
-      if (this.planSignature !== p.design || !this.fitsHarborPass()) return;
+      if (this.planSignature !== p.design || !this.fitsHarborPass()) {
+        const { s, period } = this.game;
+        if (!this.surfaces.has(-1) && FrostCivic.changing(s, period)) {
+          this.arrivalDay = s.civic.day;
+          this.arrivalUntil = s.time + 9200;
+          // Compile in parallel with the actual convoy. No forecast grants
+          // a receipt. If the day has turned before first paint, construct
+          // only the new season's panorama.
+          if (this.gl.compileAsync) {
+            try {
+              const shaders = this.gl.compileAsync(this.scene, this.camera);
+              const local = new Set();
+              this.scene.traverseVisible(o => {
+                const map = o.material?.map;
+                if (map?.image && !map.isRenderTargetTexture) local.add(map);
+              });
+              for (const map of local) this.gl.initTexture(map);
+              await shaders;
+            } catch {
+              // The normal draw handles an unavailable parallel compiler.
+            }
+          }
+        }
+        return;
+      }
       try {
         const image = new Image();
         image.src = p.src;
@@ -208,6 +232,7 @@ const FrostView = (() => {
     }
     reset() {
       FrostCadence.reset(this);
+      this.arrivalDay = null;
       this.rewind = null;
       this.rewindImpact = this.rewindBeasts = null;
       this.floorHit = null;
@@ -457,6 +482,7 @@ const FrostView = (() => {
       this.ring = circle(0.86, 0xffd47e, 0.033);
       this.ring.position.y = 0.047;
       this.scene.add(this.ring);
+      this.waylight=Art.waylight.create(this);
       this.focus = { x: this.game.h.x, z: this.game.h.z };
       if (!town && this.lens3.enabled) FrostPursuit.start(this);
       this.cameraStep(1);
@@ -1030,7 +1056,8 @@ const FrostView = (() => {
         turret = Number.isInteger(blueprint?.battery);
       const deep = foe?.deep,
         resident = foe?.hollow;
-      const subject = mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
+      const folio = foe?.folio;
+      const subject = folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
         ? Art.skywhale.study()
         : blueprint?.arrowBench
           ? Art.arrowBench(blueprint.arrowBench)
@@ -1099,7 +1126,7 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius =
+      const radius = folio ? folio.radius :
         resident != null
           ? [1.68, 1.426, 1.79, 2.528, 3.637, 2.724][resident]
           : deep != null
@@ -1149,7 +1176,7 @@ const FrostView = (() => {
         pedestal.visible = false;
         Art.likeness.light(scene);
       }
-      const center = face ? face.center :
+      const center = folio ? folio.center : face ? face.center :
         resident != null
           ? [1.243, 1.337, 0.839, 1.904, 2.174, 2.363][resident]
           : deep != null
@@ -1173,7 +1200,7 @@ const FrostView = (() => {
                               ? 1.579
                               : 1.336
                             : frame.max.y * 0.35;
-      const height = face ? face.height :
+      const height = folio ? folio.height : face ? face.height :
         resident != null
           ? [3.414, 3.41, 3.666, 5.413, 7.285, 7.47][resident]
           : deep != null
@@ -1233,7 +1260,7 @@ const FrostView = (() => {
       const rack = figure && !face && (canvas.id === "mannequin" || !!blueprint?.carrier) && !blueprint?.arrowBench
         ? FrostArmory.turntable(canvas, subject, cam, center, h, FrostArsenal.profile(equip[0]).skin)
         : null;
-      const initial =
+      const initial = folio ? folio.angle :
         resident != null
           ? [0.521, -0.357, 0.778, -0.415, 0.447, -0.114][resident]
           : deep != null
@@ -1277,7 +1304,7 @@ const FrostView = (() => {
         zoom = 1,
         offset = 0,
         dragging = null;
-      const maxZoom = figure || pier || foe?.whale ? 5 : 2.5;
+      const maxZoom = figure || pier || foe?.whale || folio ? 5 : 2.5;
       if ((rack || face) && Number.isFinite(crop?.zoom) && Number.isFinite(crop.offset)) {
         zoom = Frost.clamp(crop.zoom, 1, maxZoom);
         offset = crop.offset;
@@ -1450,7 +1477,8 @@ const FrostView = (() => {
         }
         // Keep camera pitch fixed. Translate the cropped view in the camera
         // plane so the player can inspect the helmet or the base of a tower.
-        const radius = rack ? rack.radius(angle, expanded) : pier
+        const study = folio && Art.tactics.frame(subject, angle, canvas.width / canvas.height);
+        const radius = study ? study.r : rack ? rack.radius(angle, expanded) : pier
           ? pier.radius * Math.max(1, canvas.height / canvas.width)
           : turret || pet || foe?.carapace || foe?.whale || deep != null || resident != null
             ? Math.max(
@@ -1465,10 +1493,10 @@ const FrostView = (() => {
         offset = Frost.clamp(offset, -limit, limit);
         const span = (radius * canvas.width) / canvas.height;
         Object.assign(cam, {
-          left: -span / zoom,
-          right: span / zoom,
-          top: radius / zoom + offset,
-          bottom: -radius / zoom + offset,
+          left: (study?.pan ?? 0) - span / zoom,
+          right: (study?.pan ?? 0) + span / zoom,
+          top: (study?.lift ?? 0) + radius / zoom + offset,
+          bottom: (study?.lift ?? 0) - radius / zoom + offset,
         });
         cam.updateProjectionMatrix();
         if (live) {
@@ -2200,6 +2228,7 @@ const FrostView = (() => {
       FrostFX.hunt.event(this, type, p);
       if (type === "warband") FrostFX.warband.event(this, p);
       if (type === "regalia") FrostFX.regalia.event(this, p);
+      if(type==="kindle"||type==="recallLight"||type==="lightStrike")Art.waylight.event(this,type,p);
       if(type==="coach" && this.passage)Art.passage.event(this,p);
       if (type === "roadborn") FrostFX.roadborn.event(this, p);
       if (type === "boarding") FrostFX.boarding.event(this, p);
@@ -2330,10 +2359,13 @@ const FrostView = (() => {
               Art.boarding.surrender(this, o, e, remnant);
               continue;
             }
+            const topple = FrostTopple.plan(g, e);
+            if (topple) remnant.landing = { knee: new T.Vector3(), shoulder: new T.Vector3() };
             const fall = FrostPhysics.fall(g, e);
             if (fall) FrostFX.surface.disarm(this, e, o);
             this.timed(o, e.anchor ? 0.361 : e.kind === 2 ? 1.269 : 0.921, (u) => {
-              FrostPhysics.tumble(fall, u, remnant);
+              if (topple) FrostTopple.at(topple, u, remnant);
+              else FrostPhysics.tumble(fall, u, remnant);
               o.userData.occlude?.(g.h, this.chase ? 2 : 1);
               o.userData.pose(remnant, this.t);
               if (remnant.height && !o.userData.resting) o.position.y += remnant.height;
@@ -2342,6 +2374,7 @@ const FrostView = (() => {
                 o.scale.setScalar(Math.max(0.002, 1 - u * u));
               }
             });
+            if (topple) FrostFX.topple.begin(this, topple, remnant);
           } else release(o);
         }
       for (const e of g.enemies) {
@@ -2502,6 +2535,7 @@ const FrostView = (() => {
         this.treads.strike(this.floorHit);
         this.floorHit = null;
       }
+      this.waylight?.step(t);
       this.hero.visible = this.ring.visible = !this.build;
       FrostFX.companions.draw(this, t);
       if (g.gadget || this.gearwork || this.gearAim) FrostFX.gadgets.draw(this);
@@ -2638,8 +2672,9 @@ const FrostView = (() => {
         this.watches?.update(t,dt);
         this.vigilCity.mask(this.camera,g.h,g.enemies,g.vigil.order||g.vigil.tie?.lamp);
       }
-      if (g.town && (!this.software || this.needsBackdrop)) this.reflectHarbor();
-      if (this.software && !this.chase) this.drawCached();
+      if (g.town && (!this.software || this.needsBackdrop || (this.liveArrival && !this.water?.key)))
+        this.reflectHarbor();
+      if (this.software && !this.chase && !this.liveArrival) this.drawCached();
       else {
         this.scene.background = this.scene.fog.color;
         this.landscape.visible = true;
@@ -2648,7 +2683,8 @@ const FrostView = (() => {
           if (this.gl.shadowMap.needsUpdate) cut.restore();
           else cut.update(this.camera);
           cut.render(this.camera);
-        } else Art.lighting.render(this, this.scene, this.camera);
+        } else if (this.liveArrival) this.gl.render(this.scene, this.camera);
+        else Art.lighting.render(this, this.scene, this.camera);
       }
       this.labels(dt);
     }
@@ -2662,8 +2698,14 @@ const FrostView = (() => {
           ? "plan" + this.vantage + "/" + this.mood
           : this.game.zone;
     }
+    get liveArrival() {
+      if (this.arrivalDay == null) return false;
+      const { s, town } = this.game;
+      return town && !this.build && !this.stroll && !this.south && !s.paused &&
+        s.civic.day === this.arrivalDay && s.time < this.arrivalUntil && !this.surfaces.has(-1);
+    }
     get needsBackdrop() {
-      if (!this.software || this.stroll || this.chase || this.south) return false;
+      if (!this.software || this.stroll || this.chase || this.south || this.liveArrival) return false;
       const last = this.surfaces.get(this.surfaceKey);
       return !last || last.design !== Art.picket.scenery(this) || last.quality !== this.quality;
     }

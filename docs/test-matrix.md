@@ -647,3 +647,10 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `npm run test:frost:handbook` 覆盖 16 桌面尺寸、最长称呼、存储告警、九章查询、改键、界面导航和演武场普攻衔接。布局探测独立于 WebGL，键鼠与实战走完整游戏。
 - `tests/frost/rhythm.test.js` 比较 7 种武器和 3 个时间步长，核对提前点按、按住攻击、瞄准方向、疾步、格挡、暂停与换手。
 - `npm run test:frost:horizons` 核对远景几何、材料、资源释放与甲板镜头。快速和精细模式各拍摄四个方向，对照隐藏近景水面后的像素，检查存档、着色器编译及渲染目标的清理。
+
+### 章节、循灯与装备
+
+- `node tests/frost/threshold-layout.js --source` 核对 25 次图景解码、实际目的地与各夜对手的取景，覆盖 28 组内容和 14 种电脑窗口。
+- `npm run test:frost:lights` 对照三座秘境的实景、倒影和主城船灯。核对普通开局、切换速战后重载、点击两次寻路、打败首领、额外魂核、远征并行和回城。用 `node tests/frost/lightkeeper.js 8 3` 比较七种兵器和三种打法。
+- `tests/frost/topple.test.js` 和 `tests/frost/topple-rigs.js` 检查三种铺面、正侧后方与靠墙倒地、头肩触地、碎片轨迹、镜头与资源释放。回归应包含膝肩分离的两次声音和晚到帧的消音。
+- `tests/frost/tactics.test.js` 与 `tests/frost/tactics-browser.js` 覆盖 25 招的试位、复位、回拨和图鉴离场。铁匠铺用 `tests/frost/smithy.test.js` 和 `tests/frost/smithy-browser.js` 比较缺货、升阶、封顶和新档实付。

@@ -153,6 +153,9 @@ const FrostArsenal = (() => {
   // chest both grant life but one point on each is worth 2 and 6 HP.
   const sharedBonus = (g) =>
     g.bonus && statNames[g.slot] === statNames[g.attr] ? g.bonus * (scale[g.attr] / scale[g.slot]) : 0;
+  // The twelve die marks on a weapon use the same alloy progression
+  // in the armourer's ledger and on the actual striking face.
+  const alloys = [0xd89a5e, 0xbadae8, 0xf6c457, 0xffeacc];
   // Affixes are stored as type + rank + integer percentile. Storing the roll
   // (instead of raw arithmetic results) keeps caps and previews reproducible.
   const edge = [0, 2, 5, 6, 10],
@@ -243,6 +246,7 @@ const FrostArsenal = (() => {
     null,
     {
       name: "棘林守誓",
+      motif: "M11 28Q6 21 12 12Q17 5 25 4Q25 16 16 20L10 21M9 26L20 10M8 20L4 18M7 15L5 10M13 9L10 5M17 24L23 23M22 19L28 16",
       color: "#99df93",
       powers: [
         ["护甲 +35，反射近战伤害 +35%", { armor: 35, thorns: 35 }],
@@ -252,6 +256,7 @@ const FrostArsenal = (() => {
     },
     {
       name: "赤炉誓火",
+      motif: "M16 28Q1 23 9 10L12 15Q17 10 15 3Q22 8 21 16L25 12Q31 23 16 28ZM16 27Q11 25 15 20L17 16L20 22Q21 25 16 27Z",
       color: "#ff946a",
       powers: [
         ["物理伤害 +10%，火焰伤害 +18%", { steel: 10, fire: 18 }],
@@ -261,6 +266,7 @@ const FrostArsenal = (() => {
     },
     {
       name: "霜庭残卷",
+      motif: "M16 2V30M4 9L28 23M4 23L28 9M12 5L16 9L20 5M12 27L16 23L20 27M4 14L10 13L9 7M28 14L22 13L23 7M4 18L10 19L9 25M28 18L22 19L23 25",
       color: "#8ce7ff",
       powers: [
         ["寒冰伤害 +20%，雷霆伤害 +20%", { ice: 20, storm: 20 }],
@@ -270,6 +276,7 @@ const FrostArsenal = (() => {
     },
     {
       name: "远海之星",
+      motif: "M16 2L19 12L29 16L19 19L16 30L13 19L3 16L13 12ZM6 6L12 9M26 6L20 9M6 26L12 23M26 26L20 23M16 12L19 16L16 19L13 16Z",
       color: "#d3b0ff",
       powers: [
         ["首领与精英伤害 +15%", { giant: 15 }],
@@ -648,6 +655,60 @@ const FrostArsenal = (() => {
     };
   }
 
+  // Quote one hammer stroke on each worn item independently. Read the
+  // entire build through assess(), including the ordinary cap and rounding
+  // order. Never grant the preview, install it in a kit or touch the RNG.
+  function forgeOutlook(g) {
+    const worn = g.s.equip,
+      limit = g.forgeLimit;
+    const base = g.assess(worn);
+    return worn.map((piece, slot) => {
+      const allowed = piece.plus < limit;
+      let next = base;
+      if (allowed) {
+        const trial = worn.slice();
+        trial[slot] = { ...piece, plus: piece.plus + 1 };
+        next = g.assess(trial);
+      }
+      const lines = [];
+      const show = (label, read, unit = "", ceiling = Infinity) => {
+        const a = read(base),
+          b = read(next);
+        lines.push({ label, from: a, to: allowed ? b : null, unit, capped: b >= ceiling - 1e-8 });
+      };
+      if (slot === 0) show("攻击", (s) => s.attack);
+      if (slot === 1 || slot === 7) show("生命", (s) => s.hp);
+      if (slot === 2) show("暴击率", (s) => s.crit * 100, "%", 80);
+      if (slot === 3) show("移速", (s) => s.speed, "", 6.1 * 1.7);
+      if (slot === 4 || slot === 11) show("护甲", (s) => s.armor);
+      if (slot === 5) show("物理加成", (s) => s.m.steel, "%");
+      if (slot === 6) show("攻速加成", (s) => (s.haste - 1) * 100, "%", 85);
+      if (slot === 8) {
+        const equal = (s) => s.resistances.slice(1).every((n) => n === s.resistances[1]);
+        if (equal(base) && equal(next)) show("全抗性", (s) => s.resistances[1], "%", 75);
+        else
+          for (const i of [1, 2, 3]) show(["", "火抗", "冰抗", "雷抗"][i], (s) => s.resistances[i], "%", 75);
+      }
+      if (slot === 9) show("格挡率", (s) => s.block * 100, "%", 50);
+      if (slot === 10) show("法术加成", (s) => s.m.magic, "%");
+      // Armour is still useful in later regions after the first dungeon's
+      // reduction cap. A staff still benefits from a physical riposte, even
+      // though its ordinary spark does not use the physical multiplier.
+      const conditional =
+        slot === 5 && base.weapon === weapons[4]
+          ? "星杖普攻不受益"
+          : (slot === 4 || slot === 11) && allowed && mitigation(base, 0, 1, 0) === mitigation(next, 0, 1, 0)
+            ? "首区一阶物理减伤已满"
+            : "";
+      return {
+        slot,
+        lines,
+        conditional,
+        unchanged: allowed && lines.every((q) => Math.abs(q.from - q.to) < 1e-8),
+        cost: allowed ? g.forgeCost(piece) : null,
+      };
+    });
+  }
   // Quotes are pure and deterministic. On confirmation recompute the price
   // and proposal from the actual equipped item. Failed calls cannot consume
   // currency or duplicate gems, even if the panel shows a stale preview.
@@ -1050,6 +1111,8 @@ const FrostArsenal = (() => {
     sets,
     statText,
     sharedBonus,
+    alloys,
+    forgeOutlook,
     schools,
     compare,
     initial,

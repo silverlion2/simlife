@@ -1,5 +1,5 @@
 /* Copper and phosphorescent glass. Each chapter owns a third of the painting. */
-#window{--eve-art:url("../assets/frost/nightfall.webp")}
+#window,#transition{--eve-art:url("../assets/frost/nightfall.webp")}
 #window:is([data-page="nightdesk"],[data-page="nightmap"]){
   width:min(1050px,94vw);
   max-height:94dvh;

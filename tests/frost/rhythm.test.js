@@ -175,3 +175,8 @@ test("hit-stop, deferred poses, pauses and guards invalidate unearned sub-frame 
  assert.equal(Cadence.since({carry:.16},1000,NaN),0);
  assert.equal(Cadence.since({carry:.16},1000,5500),.18);
 });
+
+test("a decimal recovery cannot display zero before a skill is ready",()=>{
+ for(const [time,label] of [[-.04,""],[0,""],[1e-16,"0.1"],[.049,"0.1"],[.10000000001,"0.1"],
+   [.101,"0.2"],[.92,"1.0"],[1.02,"1.1"],[12.8,"12.8"]])assert.equal(R.countdown(time),label);
+});

@@ -957,5 +957,26 @@
       across - tilt * rise + 0.043,
     );
   }
-  Object.assign(B, { fittings, deck, blocks, frame, follow, portrait });
+  // A single board fitting for the field guide, in the same deck
+  // coordinates as the hook or muzzle. The spar ends above the high
+  // catch so it can turn on the portrait stand without hiding the crew.
+  function exhibit(parent, gun) {
+    const post = gun ? gun.post : D.posts[0];
+    const assembly = new T.Group();
+    parent.add(assembly);
+    const f = new Form();
+    plinth(f, post);
+    if (gun) bed(f, Math.sign(post.x));
+    else {
+      anchorPost(f);
+      f.turn(oak, 0, 0, 0, [[1.311, 0.37], [2.437, 0.349], [2.452, 0]], 1, 16);
+      lash(f, 0, 1.59, 0, 0.368, 4, 0.053, rope);
+      hoop(f, lead, 2.266, 0.363, 0.112);
+      hoop(f, brass, 2.306, 0.366, 0.017);
+    }
+    joint(assembly, gun ? "旋炮床" : "挂钩桅座", post.x, 0, post.z, f);
+    const swivel = gun ? swivelGun(assembly, gun) : null;
+    return { assembly, swivel };
+  }
+  Object.assign(B, { fittings, deck, blocks, frame, follow, portrait, exhibit });
 })();

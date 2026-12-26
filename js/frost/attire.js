@@ -10,6 +10,15 @@ Art.attire = (() => {
     leather = 0x47251c,
     black = alloy(0x252435);
   const both = [-1, 1];
+  // The same red house cloak in field wool, silver trim, wine velvet
+  // and bright court gold. The lighthouse and each custom channel take
+  // priority over the clothier's stock colours.
+  const mantles = [
+    [0x8e1f2d, 0xb58e54],
+    [0x7f2941, 0xb7cddd],
+    [0x731c48, 0xe3b96d],
+    [0xb41628, 0xffce82],
+  ];
   function parts(root, equip) {
     const ring = equip[2]?.imprint;
     const setting = FrostLivery.detail(equip[2]);
@@ -48,8 +57,10 @@ Art.attire = (() => {
         tier || g.plus || g.soul || m?.hallmark || socket !== undefined ||
         root.crest || polish || dye || drape || rim || jewel
       );
-      const cloth = drape ? palette[drape][4] : field ? 0x8e1f2d : root.cloth;
-      const border = rim ? palette[rim][2] : root.crest || tier === 3 ? 0xffce82 : field ? 0xb58e54 : 0xe0af5c;
+      const mantle = i === 8 && !root.crest ? mantles[tier] : null;
+      const cloth = drape ? palette[drape][4] : mantle?.[0] ?? (field ? 0x8e1f2d : root.cloth);
+      const trim = root.crest || tier === 3 ? 0xffce82 : field ? 0xb58e54 : 0xe0af5c;
+      const border = rim ? palette[rim][2] : mantle?.[1] ?? trim;
       const gem =
         socket !== undefined
           ? Number.parseInt(A.stones[socket][4].slice(1), 16)
@@ -236,6 +247,47 @@ Art.attire = (() => {
       }
     }
     f.sweep(yarn, lip, 5);
+    if (p.crest) waves(f, p, row[6]);
+  }
+  // Each Tideblade engraving earns a pair of overlapping enamel scales.
+  // Follow the actual pleated collar, even with a dyed chest or a helmet
+  // that has no room for the winged crest.
+  function waves(f, p, ring) {
+    const enamel = Art.lacquer(p.beacon ?? p.gem);
+    const at = (u, v, lift) => {
+      const i = Math.floor(u), start = ring[(i + ring.length) % ring.length];
+      const stop = ring[(i + ring.length + 1) % ring.length];
+      const t = u - i;
+      const x = start.x + t * (stop.x - start.x);
+      const y = start.y + t * (stop.y - start.y);
+      const z = start.z + t * (stop.z - start.z);
+      return [x * (1 + lift / 0.36), y + v + 0.009 * Math.abs(u), z * (1 + lift / 0.297)];
+    };
+    function scale(side, u, width, slope, radius, lift) {
+      const profile = (k, depth) => [
+        at(side * (u - width * k), -slope * k, depth),
+        at(side * u, -radius * k, depth),
+        at(side * (u + width * k), slope * k, depth),
+        at(side * u, radius * k, depth),
+      ];
+      const base = profile(0.91, -0.011);
+      const rim = profile(1, lift * 0.59);
+      const stone = profile(0.682, lift * 0.84);
+      const apex = at(side * u, 0, lift);
+      const face = (paint, points, shade) =>
+        f.face(paint, side < 0 ? points.reverse() : points, undefined, shade);
+      for (let j = 0; j < 4; j++) {
+        const k = (j + 1) % 4;
+        face(black, [base[j], base[k], rim[k], rim[j]]);
+        face(p.edge, [rim[j], rim[k], stone[k], stone[j]]);
+        const light = [0.756, 0.462, 1.331, 1.123][j];
+        face(enamel, [stone[j], stone[k], apex], [light, light, light]);
+      }
+    }
+    for (const side of both)
+      for (let j = p.crest; j > 0; j--)
+        scale(side, j * 0.552, 0.395, 0.019, 0.016, 0.026 - j * 0.004);
+    scale(1, 0, 0.333, 0, 0.032, 0.028);
   }
   // A collar carries the boss's metal outside the soul setting. All facets
   // are authored in the scale and orientation of the host socket, including
@@ -515,6 +567,47 @@ Art.attire = (() => {
     }
     if (p.soul >= 4) tube(luster, 0.646, 0.498, 0.052);
     if (p.soul === 5) leaf(f, fire, luster, path(0, 0.729, 0.473), path(0, 2.017, 0.534), r * 0.219);
+  }
+  // One cut per successful temper, grouped in threes. The four alloys
+  // change the reflection of the stroke, never the finish of its host.
+  // Map each corner through the original triangle diagonal. A gilded
+  // bevel sits just proud of the flat, well inside its cutting edge.
+  const alloys = A.alloys.map((tone) => alloy(tone));
+  function strike(f, p, k, face, low = 0, high = 1, vertical = false, outward = 0, width = 1) {
+    if (!(k < p.temper && k >= 0 && k < 12)) return;
+    const [a, b, c, d] = face;
+    const axis = new T.Vector3().fromArray(a);
+    const up = new T.Vector3().fromArray(b).sub(axis);
+    up.cross(new T.Vector3().fromArray(d).sub(axis)).normalize();
+    if (outward * up.z < 0) up.negate();
+    const point = (s, t, h) => {
+      const along = low + s * (high - low);
+      const x = vertical ? t * width : along,
+        y = vertical ? along : t * width;
+      const x1 = 1 - Math.max(x, y),
+        x2 = Math.max(x - y, 0);
+      const x3 = Math.min(x, y),
+        x4 = Math.max(y - x, 0);
+      return [0, 1, 2].map((j) => a[j] * x1 + b[j] * x2 + c[j] * x3 + d[j] * x4 + up.getComponent(j) * h);
+    };
+    const end = k % 3 === 2;
+    const rim = [
+      point(0.069, 0.078, 0.00046),
+      point(end ? 0.883 : 0.621, 0.223, 0.00046),
+      point(0.937, 0.918, 0.00046),
+      point(0.372, end ? 0.902 : 0.723, 0.00046),
+    ];
+    if (vertical) rim.reverse();
+    const metal = { ...alloys[Math.floor(k / 3)], polish: p.steel.polish };
+    const crest = point(0.5, 0.51, 0.00189);
+    for (let j = 0; j < 4; j++) {
+      const tint = [0.764, 1.247, 0.971, 0.788][j];
+      f.face(j === 3 && !end ? black : metal, [rim[j], rim[(j + 1) % 4], crest], undefined, [
+        tint,
+        tint,
+        1.172,
+      ]);
+    }
   }
   function bindSeal(f, p, offhand) {
     if (!p.soul && !p.hallmark) return;
@@ -877,7 +970,10 @@ Art.attire = (() => {
               curve(b, k, side * d2),
               curve(b, r, side * d1),
             ];
-            f.face(material, s === side ? panel : panel.reverse());
+            const corners = s === side ? panel : panel.reverse();
+            f.face(material, corners);
+            // The outer half of this recess already carries five stones.
+            if (r === 0.52 && p.temper) strike(f, p, j, corners, 0.066, 0.934, true, 0, 0.432);
           }
         }
         for (const u of [0, 1])
@@ -981,6 +1077,16 @@ Art.attire = (() => {
           z = Math.cos(a);
         f.box(panel, d * 0.456, y + h * 0.273, z * 0.273, 0.062, 0.163, 0.013, -a);
         f.rock(edge, d * 0.456, y + h * 0.279, z * 0.279, 0.048, 0.043, 0.043);
+        if (p.temper) {
+          const mark = (u, t) => [d * 0.456 + u, y + h * 0.2795 + z * t, z * 0.2795 - h * t];
+          const lanes = [[3,1],[5],[4],[2,0]][j % 4];
+          for (const [i, rank] of lanes.entries()) {
+            const v = i ? 0.028 : -0.076;
+            strike(f, p, 2 * rank + (d < 0 ? 1 : 0), [
+              mark(-0.027, v), mark(0.027, v), mark(0.027, v + 0.048), mark(-0.027, v + 0.048),
+            ]);
+          }
+        }
         // The teeth are seated in the recess around the flat poll.
         // Their tips are below the surface that actually stops the swing.
         f.tip(
@@ -2665,6 +2771,7 @@ Art.attire = (() => {
   }
   return {
     parts,
+    strike,
     peen,
     collet,
     wings,

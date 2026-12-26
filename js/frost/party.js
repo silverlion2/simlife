@@ -1029,10 +1029,16 @@ const Expedition = (() => {
       image = backgrounds[route];
     const site = s.relics?.sites[route];
     const chapter = replay?.chapter ? replay : null;
+    const trail = replay ? "" : Q.itinerary.trail(s);
+    const handoff = replay ? null : Q.itinerary.handoff(s);
+    const leaving = !!trail && Q.itinerary.current(s).legs[0][2] === 1;
     const trace = Tales.signal(s);
     const badge = replay && s.badge !== undefined ? s.badge : Q.badge(s);
     const key = [
       route,
+      trail,
+      handoff?.from,
+      leaving,
       site?.running,
       site?.level,
       site?.ways,
@@ -1076,6 +1082,7 @@ const Expedition = (() => {
         cast,
         incident: chapter ? null : FrostWayside.arrange(s, route, plan, cast),
         tick: k,
+        signal: trail || handoff ? { Q, trail, post: handoff, route, leaving } : null,
         image: plan.elite ? Stage.sheet(route) : null,
         fleet: cast.wake && route === 3 ? (c, t, mini) => Stage.vessel(c, cast, t, mini) : null,
       };
@@ -1126,6 +1133,8 @@ const Expedition = (() => {
     canvas.dataset.pairs = cast.pairs.map((p) => p.name).join(" ");
     canvas.dataset.beacon = cast.call?.skill || "";
     canvas.dataset.route = String(route);
+    canvas.dataset.trail = trail;
+    canvas.dataset.transfer = handoff && k < 0.66 ? handoff.from + ":" + route : "";
     canvas.dataset.hunt = String(hunt?.tier || 0);
     canvas.dataset.search = String(search ? search.at + 1 : 0);
     const width = 1200;
@@ -1197,6 +1206,7 @@ const Expedition = (() => {
     if (image.naturalWidth) c.drawImage(image, -pan, -6, 1250, 491);
     Scenic.horizon(c, route, weather, pan, y, mini, s.tideworks?.stage === 3, scene.fleet);
     Stage.mast(c, cast, route, y, weather, pan, mini);
+    if (scene.signal) Scenic.relay(c, scene.signal, pan, y, weather, k, s.paused, mini, feedback);
     if (route === 3) foam(c, weather, pan, mini);
     air(c, route, weather, mini);
     if (incident) rescue.behind(c, incident, rescueFrame, y, mini);
@@ -1411,11 +1421,12 @@ const Expedition = (() => {
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     canvas.dataset.route = String(route);
   };
-  paint.ready = () =>
-    Promise.all(
-      [...backgrounds, sheet, company, companions, foes, drakes, hides, FrostRescue.sheet].map((image) =>
-        image.decode(),
-      ),
-    );
+  paint.ready = (progress) => {
+    const sheets = [...backgrounds, sheet, company, companions, foes, drakes, hides, FrostRescue.sheet];
+    return Promise.all(sheets.map(async (image) => {
+      await image.decode();
+      progress?.(sheets.length);
+    }));
+  };
   return paint;
 })();

@@ -6,6 +6,7 @@ const desktop = require("./pc-fixture");
 const { profile } = require("./atelier-browser");
 const F = require("../../js/frost/model");
 const I = require("../../js/frost/itinerary");
+const D = require("../../js/frost/dispatches");
 const Q = require("../../js/frost/company");
 async function verify({ context, key, origin, open, ready, act, saved, shot, check }) {
   const g = new F.World(profile()),
@@ -140,10 +141,12 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
   assert.equal(await tick(Math.ceil(g.period * 1000)), 1);
   await party(1);
   await visible('#window.expanded button.expand[aria-pressed="true"]');
+  await visible('#partyStage[data-trail="23"][data-transfer="0:1"]');
   await press("Escape");
   await visible('[data-act="route:1"].active');
   assert.match(await q(".party-income").innerText(), /焰钢/);
   await shot(p, "handover");
+  await visible('#partyStage[data-trail="23"][data-transfer="0:1"]');
   await click("camp:roadbook");
   await visible("#roadbook.rb-live");
   await measure();
@@ -202,11 +205,76 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
     /月沉海峡 4 战 → 星语遗址 8 战 → 松影哨道 6 战 → 沉铁矿道/,
   );
   await shot(p, "arrival");
+  await measure();
+  await click("logTab:3");
+  await visible(".supply-grid");
+  const cards = await p.locator(".supply-forecast").evaluateAll((rows) =>
+    rows.map((el) => ({
+      x: el.getBoundingClientRect().x,
+      y: el.getBoundingClientRect().y,
+      current: el.classList.contains("current"),
+      amounts: [...el.querySelectorAll(".supply-amounts b")].map((b) =>
+        Number(b.textContent.replace(/\D/g, "")),
+      ),
+      best: [...el.querySelectorAll(".supply-amounts > div")].map((b) => b.classList.contains("supply-best")),
+    })),
+  );
+  assert.equal(cards.length, 4);
+  const rows = F.jobs.map((_, i) => g.forecast(i));
+  for (const [i, row] of rows.entries()) {
+    assert.equal(cards[i].current, F.route(s) === i);
+    assert.equal(cards[i].y, cards[0].y);
+    if (i) assert(cards[i].x > cards[i - 1].x);
+    assert.deepEqual(cards[i].amounts, [row.cargo[0], row.cargo[1], row.cargo[2], row.cargo[4], row.glass]);
+    for (const [n, q] of cards[i].amounts.entries()) {
+      const amounts = cards.map((c) => c.amounts[n]);
+      assert.equal(cards[i].best[n], q === Math.max(...amounts) && q > Math.min(...amounts));
+    }
+  }
+  await measure();
+  await shot(p, "comparisons");
+  await click("logTab:1");
+  await visible(".rb-history");
+  const clips = D.crossing(g);
+  const routeTab = (i) => q(`.rb-history [data-part="${i}"]`);
+  assert.deepEqual(
+    clips.map((row) => row.route),
+    [3, 2, 0, 1],
+  );
+  await routeTab(-1).focus();
+  await press("End");
+  assert.equal(await routeTab(3).getAttribute("aria-pressed"), "true");
+  await press("ArrowUp");
+  assert.equal(await routeTab(2).getAttribute("aria-pressed"), "true");
+  await q(".rb-history [data-reel]").click();
+  for (const [i, clip] of clips.entries()) {
+    await q(`[data-recap="${i}"]`).click();
+    await visible(`.rb-reel[data-route="${clip.route}"][data-round="${clip.number}"]`);
+    await measure();
+    if (i === 1) {
+      assert.equal(await tick(Math.ceil(g.period * 1000)), 1);
+      await q(".rb-reel [data-seek='1']").click();
+      await visible(`.rb-reel[data-route="${clip.route}"][data-round="${clip.number}"]`);
+      await shot(p, "segment-film");
+    }
+  }
+  await q(".rb-reel .re-new").click();
+  assert.equal(await routeTab(3).getAttribute("aria-pressed"), "true");
+  await shot(p, "one-leg");
   await press("Escape");
   await party(1);
   await press("Escape");
   await compare();
   assert.equal(await offline(0), 0);
+  await click("report");
+  await click("logTab:1");
+  await visible(".rb-history");
+  assert.equal(await p.locator(".rb-history [data-reel]").count(), 0);
+  await routeTab(2).click();
+  await visible(".rb-history .supply-art");
+  assert.match(await q(".rb-history .supply-art").innerText(), /松影哨道.*第 3 段/);
+  await press("Escape");
+  await party(1);
   await desk();
   await book("add,2");
   await book("aim,2");
@@ -217,10 +285,14 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
   assert(I.sign(g, 1, [[2, target]]));
   await press("Escape");
   await party(2);
+  await visible('[data-act="route:3"] .rb-cut');
+  assert.equal(await p.locator(".routes .rb-cut").count(), 3);
+  assert.equal(await q('[data-act="route:2"] .rb-cut').count(), 0);
   await click("route:3");
   assert(g.setRoute(3));
   await party(3);
   assert.equal(await q("#bookDoor").count(), 0);
+  assert.equal(await p.locator(".rb-cut").count(), 0);
   await compare();
 }
 if (require.main === module)

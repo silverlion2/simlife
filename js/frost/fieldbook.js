@@ -3,6 +3,7 @@
 // here is a ribbon. Never cache a quote or change routes on page open.
 const FrostFieldbook = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
+  const K=typeof module!=="undefined"?require("./kindling"):FrostKindling;
   const Writ = typeof module !== "undefined" ? require("./writ") : FrostWrit;
   const C = typeof module !== "undefined" ? require("./canto") : FrostCanto;
   const V = typeof module !== "undefined" ? require("./voyage") : FrostVoyage;
@@ -322,6 +323,13 @@ const FrostFieldbook = (() => {
       "先拦截冲闸的敌兵。有炮弹落向外闸时，抢到落点架反。鸣钟抢修受损闸门。",
       "保住货箱。贴近巨魇，先击断拖锚腕和臼炮腕，再抓紧时间攻击心钟。",
     ];
+    if(g.kindling){
+      const k=g.kindling;
+      return {title:K.titles[i],ribbon:"战场手记　·　循灯 "+k.count+"/2",
+        line:K.briefs[i]+(k.help?"小队送来了灯油，灯圈已扩大。":"远征小队送达物资后会扩大灯圈。"),
+        prose:"前两波各有一盏。落下的灯可以回头补。攻击首领的空门或破防处，可引来灯火追击。"+hints[i],
+        primary:goal("继续战斗","resume"),side:goal("查看图鉴","codex")};
+    }
     const context = g.delve
       ? "打开两座引水闸，再向北寻找守关者。撤离前看清能带走多少灯髓。"
       : g.trail

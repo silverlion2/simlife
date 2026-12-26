@@ -35,7 +35,9 @@ Art.picket = (() => {
       code =
         code * 64 + (s.party < Q.unlock[lane] ? 0 : (id >= 3 ? 32 : 0) + 3 * a.rank[id] + Q.skill(s, id) + 1);
     }
-    return code;
+    let sequence = 0;
+    for (const c of Q.itinerary.trail(s)) sequence = sequence * 5 + Number(c) + 1;
+    return code + sequence * 2 ** 24;
   }
   // All weapon dimensions below are in metres, facing +Z. A single Form
   // gangs the polished bevels, leather, illuminated glass and fittings
@@ -393,6 +395,69 @@ Art.picket = (() => {
       }
     }
   }
+  function bunting(f, flags) {
+    // This crossbar is under the old bronze rail, well inside the pike
+    // cradle. The brass edge on the final flag marks the standing route.
+    const shades = [0x1b5634, 0x903e1b, 0x53347a, 0x164c74];
+    const rail = 0.859,
+      depth = 0.113,
+      width = 0.097;
+    f.box(bronze, 0, 0.959, 0.083, 0.244 * flags.length, 0.032, 0.036);
+    for (let n = 0; n < flags.length; n++) {
+      const i = Number(flags[n]),
+        x = (n - (flags.length - 1) * 0.5) * 0.24;
+      const paint = alloy(shades[i]),
+        stitch = lit(signals[i]);
+      const face = (mat, path, z = 0) =>
+        f.face(
+          mat,
+          path.map(([u, v]) => [x + u, rail + v, depth + z]),
+        );
+      face(paint, [
+        [-width, 0.108],
+        [-width, -0.121],
+        [width, -0.121],
+        [width, 0.108],
+      ]);
+      face(paint, [
+        [-width, -0.121],
+        [-width, -0.19],
+        [0, -0.121],
+      ]);
+      face(paint, [
+        [width, -0.19],
+        [width, -0.121],
+        [0, -0.121],
+      ]);
+      face(
+        brass,
+        [
+          [-width, 0.117],
+          [-width, 0.088],
+          [width, 0.088],
+          [width, 0.117],
+        ],
+        0.002,
+      );
+      if (n === flags.length - 1)
+        face(
+          gold,
+          [
+            [-width, -0.091],
+            [-width, -0.109],
+            [width, -0.109],
+            [width, -0.091],
+          ],
+          0.003,
+        );
+      for (const [k, row] of Q.seals[i].entries()) {
+        const pts = [];
+        for (let j = 0; j < row.length; j += 2) pts.push([row[j] * 0.074, row[j + 1] * 0.074]);
+        face(stitch, pts, 0.004 + k * 0.001);
+      }
+      for (const k of sides) f.box(trim, x + k * 0.068, 0.982, 0.106, 0.014, 0.067, 0.018);
+    }
+  }
   function canopy(f, s) {
     f.box(oak, 0, 2.678, -0.003, 1.418, 0.114, 0.231);
     f.box(trim, 0, 2.74, -0.008, 1.422, 0.029, 0.239);
@@ -442,6 +507,8 @@ Art.picket = (() => {
     const line = open(s) ? Q.line(s) : null;
     if (line) {
       canopy(f, s);
+      const flags = Q.itinerary.trail(s);
+      if (flags) bunting(f, flags);
       for (let lane = 0; lane < 3; lane++) fittings(f, lane, line[lane], s);
     } else {
       for (let i = 0; i < 5; i++) f.rock(iron, -0.454 + 0.23 * i, 2.747, 0.024, 0.163, 0.581, 0.162);
@@ -451,6 +518,7 @@ Art.picket = (() => {
     rack.name = line ? "远征武器架" : "长枪架";
     rack.userData.picketDisplay = true;
     rack.userData.line = line;
+    rack.userData.trail = line ? Q.itinerary.trail(s) : "";
     return rack;
   }
   const attached = new WeakMap(),
@@ -551,6 +619,7 @@ Art.picket = (() => {
       lane = id % 3;
     const member = Q.party[id];
     const skill = Q.skill(s, id);
+    const post = Q.itinerary.trail(s)[0];
     if (s.party < Q.unlock[lane])
       return [
         "哨兵营 · " + Q.lanes[lane] + "空位",
@@ -563,7 +632,8 @@ Art.picket = (() => {
         " 阶" +
         (skill >= 0 ? " · " + member.traits[skill].split(" ")[0] : "") +
         " · " +
-        (s.paused ? "休整中" : Frost.jobs[Frost.route(s)].name),
+        (s.paused ? "休整中" : Frost.jobs[Frost.route(s)].name) +
+        (post ? " → " + Frost.jobs[Number(post)].name : ""),
       "编队",
     ];
   }

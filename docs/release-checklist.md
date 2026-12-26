@@ -99,5 +99,9 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 
 ### PC expansion verification
 
+- Run `npm run test:frost:lights` and `node tests/frost/threshold-layout.js --source`. On a fresh profile, confirm level one, no upgrades, no trophies, and both travel choices. On a legacy save, check direct fights and the unearned lamp displays.
+- Visit the forge with a resource shortage, keep a button selected and receive a shipment. Check the transition to a reachable next rank, a workshop cap and an older item above that cap. Use `node tests/frost/smithy-browser.js --source`.
+- Use Y to pick a risky standing position and scrub the sweep with both mouse and keyboard. Check the first contact, recommended position and return to the same game. Compare regular and reduced camera feedback at a mainland lord's fall.
+
 - Rebuild from the manifest, run `npm run test:frost:streets`, `npm run test:frost:depot`, `npm run test:frost:canto`, `npm run test:frost:records` and the isolated combat rig suites. Retest normal difficulty using earned equipment and both presentation modes. Record separate results for simulated battles, hands-on input, packaged web files and native executables.
 - Review the downloadable manifest for excluded source-only material and developer-only builds. Begin an ordinary new campaign on clean storage. Check timestamped backups, cross-profile rejection and recovery after interruption. Preserve links to earlier releases for rollback and use a separate release tag for each tested build.

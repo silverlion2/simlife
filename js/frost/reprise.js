@@ -487,13 +487,13 @@ const FrostReprise = (() => {
       "</div></div>"
     );
   }
-  function mount(world, root, feedback = 1, resource) {
+  function mount(world, root, feedback = 1, resource, collection = null) {
     const current = mounted.get(root);
     if (current && current.world === world) {
       current.notice.hidden = D.read(world).latest === current.latest;
       return;
     }
-    const picks = D.choices(world);
+    const picks = collection?.picks || D.choices(world);
     if (!picks.length) {
       root.innerHTML =
         '<div class="supply-empty"><h3>等候第一场战斗</h3><p>本次载入后，小队完成一战就可逐击回看。' +
@@ -525,6 +525,11 @@ const FrostReprise = (() => {
     const find = (selector) => root.querySelector(selector);
     const controls = find(".reprise");
     const notice = find(".re-new");
+    if (collection) {
+      controls.classList.add("rb-reel");
+      notice.hidden = false;
+      notice.textContent = "返回结算";
+    }
     const latest = D.read(world).latest;
     const player = { world, notice, latest };
     mounted.set(root, player);
@@ -684,6 +689,7 @@ const FrostReprise = (() => {
       if (button === notice) {
         stop();
         mounted.delete(root);
+        if (collection) return collection.back(index);
         mount(world, root, feedback, resource);
       } else if (button.classList.contains("re-plan") && option) {
         stage(!row.trial);
@@ -697,7 +703,7 @@ const FrostReprise = (() => {
       else if (button.dataset.strike !== undefined) jump(+button.dataset.strike);
       else if (button.dataset.seek) shift(+button.dataset.seek);
     };
-    select(0);
+    select(collection?.start ?? 0);
   }
   return { score, reason, alternative, counsel, mount };
 })();

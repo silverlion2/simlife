@@ -504,6 +504,14 @@ const FrostMarionette = (() => {
     f.link = !a.frayed && sightline(a, foot) && dist(f, a.anvil) <= a.anvil.r + 1e-7;
     signal(g, s, f.link ? "link" : "lock", f, f.slot);
   }
+  function fallHit(a, f, at) {
+    const map = plans.get(a);
+    return (
+      dist(f, at) <= f.r + P.knightRadius &&
+      sightline(a, at) &&
+      (!map || alleys().clear(map, f, at, 0.041))
+    );
+  }
   function drops(g, s, before, now, from, to) {
     const a = s.action;
     for (const f of a.falls) {
@@ -520,13 +528,7 @@ const FrostMarionette = (() => {
       f.spent = true;
       signal(g, s, "land", { ...f, y: 0.15 }, f.slot);
       const at = sample(from, to, cap((f.land - before) / (now - before)));
-      const map = plans.get(a);
-      if (
-        dist(f, at) <= f.r + P.knightRadius &&
-        sightline(a, at) &&
-        (!map || alleys().clear(map, f, at, 0.041))
-      )
-        wound(g, s, f, "spell");
+      if (fallHit(a, f, at)) wound(g, s, f, "spell");
       if (!running(s) || g.result) return;
       if (f.link) return recover(g, s, "brake", a.anvil, true);
     }
@@ -774,6 +776,8 @@ const FrostMarionette = (() => {
     world,
     local,
     roadEnd,
+    moonContact,
+    fallHit,
     segment,
     prepare,
   };

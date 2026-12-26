@@ -440,3 +440,45 @@ test("a multi-leg receipt cannot disguise an invalid single route or an invented
   assert.deepEqual(migrated.company, Q.initial());
   assert.equal(migrated.offline, null);
 });
+
+test("only an actual live handover sends the courier, with no fresh event from signing, loading, pausing or a forecast", () => {
+  const s = F.initial(0),
+    g = new F.World(s);
+  const step = (n, offline = false) => g.advance(s.time + Math.ceil((n - s.tick) * g.period * 1000), offline);
+  assert(
+    I.sign(g, 0, [
+      [3, 2],
+      [2, 1],
+      [1, 3],
+    ]),
+  );
+  assert.equal(I.trail(s), "210");
+  I.forecast(g, I.current(s));
+  assert.equal(I.handoff(s), undefined);
+  assert.equal(step(1), 1);
+  assert.equal(I.handoff(s), undefined);
+  assert.equal(step(1), 1);
+  assert.deepEqual(I.handoff(s), { from: 3, route: 2, home: false });
+  assert.equal(I.trail(s), "10");
+  assert.equal(I.handoff(F.load(JSON.stringify(s), s.time)), undefined);
+  s.paused = true;
+  assert.equal(step(12), 0);
+  assert.equal(I.trail(s), "10");
+  s.paused = false;
+  assert.equal(step(1, true), 1);
+  assert.equal(I.handoff(s), undefined);
+  assert.equal(I.trail(s), "0");
+  assert.equal(step(3), 3);
+  assert.deepEqual(I.handoff(s), { from: 1, route: 0, home: true });
+  assert(!I.trail(s));
+  assert(g.setRoute(2));
+  assert.equal(I.handoff(s), undefined);
+  assert(
+    I.sign(g, 0, [
+      [3, 1],
+      [1, 1],
+    ]),
+  );
+  assert(g.advance(s.time + 120000) > 2);
+  assert.equal(I.handoff(s), undefined);
+});

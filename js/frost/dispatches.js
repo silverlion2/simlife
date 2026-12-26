@@ -1,5 +1,5 @@
 "use strict";
-// Only the last settled expedition of each kind is kept in this session.
+// Keep the latest encounter of each kind and any still-current offline crossing.
 // No copies of the hero, input, random stream or full campaign save.
 // Battle plans are generated on demand when a report is opened.
 const FrostDispatches = (() => {
@@ -9,6 +9,35 @@ const FrostDispatches = (() => {
   const W = typeof module !== "undefined" ? require("./tideworks") : FrostTideworks;
   const B = typeof module !== "undefined" ? require("./ballads") : FrostBallads;
   const history = new WeakMap();
+  // Keep the exact pre-credit image of each disconnected leg under the
+  // identity of that leg's receipt. Imported numbers have no battle image:
+  // never reconstruct an old fight using today's gear or expedition line.
+  const receipts = new WeakMap();
+  function crossing(world) {
+    const legs = world.s.offline?.legs;
+    const found = receipts.get(world);
+    if (!legs || !found) return null;
+    const clips = [];
+    for (const receipt of legs) {
+      const item = found.get(receipt);
+      if (!item) return null;
+      const lost = setback(item);
+      const offset =
+        lost >= 0 ? lost : receipt.leaders ? captain(item) : receipt.explored ? search(item) : item.count - 1;
+      const moment =
+        lost >= 0
+          ? "受挫"
+          : receipt.hunts
+            ? "悬赏"
+            : receipt.leaders
+              ? "首领"
+              : receipt.explored
+                ? "寻宝"
+                : "末战";
+      clips.push({ item, route: item.start.route, offset, moment, number: item.start.laps + offset + 1 });
+    }
+    return clips;
+  }
   const read = (world) => history.get(world) || {};
   const copy = (record) => {
     const clone = { ...record };
@@ -50,7 +79,11 @@ const FrostDispatches = (() => {
     if (batch.hunts) log.hunt = item;
     if (batch.explored) log.ruin = item;
     if (batch.retreated || batch.hunts > batch.catches) log.setback = item;
-    if (away) log.offline = item;
+    if (away) {
+      log.offline = item;
+      if (!receipts.has(world)) receipts.set(world, new WeakMap());
+      receipts.get(world).set(batch, item);
+    }
     history.set(world, log);
   }
   // Counts may cover eight hours. Query the closed-form simulation for
@@ -172,6 +205,6 @@ const FrostDispatches = (() => {
     if (log.offline) append("离线", log.offline, log.offline.count - 1);
     return entries;
   }
-  return { record, read, frame, choices, fight };
+  return { record, read, frame, choices, fight, crossing };
 })();
 if (typeof module !== "undefined") module.exports = FrostDispatches;

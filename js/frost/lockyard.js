@@ -92,7 +92,10 @@ const FrostLockyard = (() => {
     const option =
       active && !s.paused
         ? btn("party", "查看远征 ›")
-        : btn("lockRoute:" + i, active ? "继续远征" : s.paused ? "派队出发" : "派往此地");
+        : btn(
+            "lockRoute:" + i,
+            FrostRoadbook.redirect(s, i, active ? "继续远征" : s.paused ? "派队出发" : "派往此地", "派遣"),
+          );
     return (
       '<div class="ly-route">' +
       FrostCamp.art(i) +
@@ -647,14 +650,16 @@ const FrostLockyard = (() => {
           success = "已开市 · 商品送达城政仓库";
         }
         break;
-      case "lockRoute":
+      case "lockRoute": {
         if (!digit(i, 4)) return;
+        const stopped = FrostRoadbook.disrupts(s, i);
         if (g.setRoute(i) || s.paused) {
           s.paused = false;
           changed = true;
-          success = "小队已出发 · " + Frost.jobs[i].name;
+          success = (stopped ? "路书已停 · " : "小队已出发 · ") + Frost.jobs[i].name;
         }
         break;
+      }
       case "lockBuild":
         expected = true;
         if (W.build(g, i, a)) {

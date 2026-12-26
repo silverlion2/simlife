@@ -310,3 +310,47 @@ test("all nineteen plots and four facings have a clear, selectable street view o
     Art.release(v.standard);
   }
 });
+
+test("three forthcoming signs use the old clearances; only a change of destination order rebuilds the display", () => {
+  const s = veteran(),
+    g = new F.World(s),
+    I = Q.itinerary;
+  s.paused = false;
+  g.setRoute(2);
+  s.tick = 0.5;
+  const empty = R.stamp(s);
+  const seen = new Set();
+  for (const home of [0, 1, 3]) {
+    const arms = [0, 1, 3].filter((i) => i !== home);
+    for (let n = 0; n <= 2; n++) {
+      assert(I.sign(g, home, [[2, 8], ...arms.slice(0, n).map((i) => [i, 5])]));
+      const key = R.stamp(s);
+      seen.add(key);
+      assert.notEqual(key, empty);
+      assert.equal(I.trail(s), arms.slice(0, n).join("") + home);
+      for (const software of [true, false]) {
+        Art.configure(software);
+        const rack = R.display(hall(), s);
+        assert.equal(rack.userData.trail, I.trail(s));
+        const b = budget(rack);
+        assert(b.calls <= 4 && b.tris < 4300, JSON.stringify(b));
+        rack.position.set(0, 0, 0);
+        const box = new T.Box3().setFromObject(rack, true);
+        assert(
+          box.min.x > -0.72 &&
+            box.max.x < 0.72 &&
+            box.min.y >= 0 &&
+            box.max.y < 3.04 &&
+            box.min.z > -0.198 &&
+            box.max.z < 0.198,
+        );
+        Art.release(rack);
+      }
+      g.advance(s.time + Math.ceil(g.period * 1000));
+      assert.equal(R.stamp(s), key);
+      assert(I.stop(s));
+      assert.equal(R.stamp(s), empty);
+    }
+  }
+  assert.equal(seen.size, 9);
+});

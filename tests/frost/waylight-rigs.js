@@ -1,0 +1,128 @@
+"use strict";
+// Same movement, renderer, victory flags and saved equipment as campaign
+// play. Freeze the clock for the camera comparison, not for the objectives.
+const fs = require("node:fs"),
+  path = require("node:path");
+const desktop = require("./pc-fixture"),
+  P = require("./lightkeeper");
+async function play({ save, zone }) {
+  await Art.ready();
+  let seed = 3;
+  const K = FrostKindling,
+    F = Frost;
+  const game = new F.World(
+    F.load(JSON.stringify(save), save.time),
+    () => {},
+    () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
+  );
+  if (zone >= 0 && !game.enter(zone, 1, -1, true)) throw Error("campaign access");
+  const canvas = document.createElement("canvas");
+  const view = new FrostView(game, canvas, document.createElement("canvas"));
+  const images = {},
+    stats = [];
+  view.qualityMode(2);
+  function snap(tag) {
+    const { scene, gl } = view,
+      c = gl.getContext();
+    const state = JSON.stringify(game.s);
+    view.draw(0.025, true);
+    scene.background = scene.fog.color;
+    view.landscape.visible = true;
+    view.cameraStep(0.67);
+    view.chase?.clipped?.restore();
+    Art.lighting.render(view, scene, view.camera);
+    if (c.getError() !== c.NO_ERROR || gl.getRenderTarget()) throw Error("WebGL error");
+    for (const p of gl.info.programs) if (p.diagnostics?.runnable === false) throw Error("shader error");
+    const k = game.kindling;
+    const root = view.waylight?.root;
+    if (!root) throw Error("lights unavailable");
+    let triangles = 0,
+      objects = 0;
+    root.updateMatrixWorld();
+    root.traverseVisible((o) => {
+      if (o.isMesh) {
+        triangles += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3;
+        objects++;
+      }
+      if (o.matrixWorld.elements.some((x) => !Number.isFinite(x))) throw Error("invalid transform " + tag);
+    });
+    if (k) {
+      for (const [i, n] of k.nodes.entries()) {
+        const item = root.children[i];
+        if (i === K.target(k) && (!item.visible || item.position.x !== n.x || item.position.z !== n.z))
+          throw Error("rendered lamp and collision disagree");
+      }
+      if (tag === "shadow" && !root.getObjectByName("Mirror of the keeper")?.visible)
+        throw Error("missing mirror");
+    } else if (!K.names.every((n) => root.getObjectByName(n))) throw Error("missing harbor trophy");
+    if (JSON.stringify(game.s) !== state) throw Error("renderer changed campaign");
+    const key = zone + "-" + tag;
+    images[key] = canvas.toDataURL("image/png").slice(22);
+    stats.push({ key, objects, triangles: Math.round(triangles), light: k?.count });
+  }
+  const k = game.kindling;
+  const step = () => {
+    game.step(0.025);
+    game.advance(game.s.time + 25);
+  };
+  if (zone < 0) {
+    snap("home");
+  } else {
+    for (let i = 0; i < 23; i++) step();
+    snap("first");
+    FrostPursuit.start(view);
+    snap("chase");
+    FrostPursuit.stop(view);
+    for (let n = 0; n < 800 && k.count < 1; n++) {
+      const p = K.aim(k),
+        h = game.h;
+      if (F.distance(h, p) > 0.25) game.direction(p.x - h.x, p.z - h.z);
+      else game.direction(0, 0);
+      step();
+      if (game.result) break;
+    }
+    if (!k.count) throw Error("first light unreachable");
+    if (zone === 2) {
+      game.direction(1, 0);
+      for (let i = 0; i < 16; i++) step();
+      snap("shadow");
+    }
+    if (zone === 1 || zone === 0) snap("taken");
+    game.home();
+    view.reset();
+    if (view.waylight?.root?.name === "Seafarers' lights") throw Error("portal leaked an arena");
+  }
+  if (view.chase) FrostPursuit.stop(view);
+  Art.lighting.release(view);
+  Art.release(view.scene);
+  view.gl.dispose();
+  return { images, stats };
+}
+async function main() {
+  if (!process.argv.includes("--source")) process.argv.push("--source");
+  const save = P.route().g.s;
+  const i = process.argv.indexOf("--zone");
+  const zones = i < 0 ? [0, 1, 2, -1] : [Number(process.argv[i + 1])];
+  await desktop(
+    "waylight",
+    async ({ open, context, check, dir }) => {
+      await context.route("**/play.js", (r) =>
+        r.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
+      );
+      const p = await open();
+      for (const zone of zones) {
+        const { images, stats } = await p.evaluate(play, { save, zone });
+        for (const [key, b64] of Object.entries(images))
+          fs.writeFileSync(path.join(dir, key + ".png"), Buffer.from(b64, "base64"));
+        console.table(stats);
+        check();
+      }
+    },
+    { width: 1120, height: 630, timeout: 172000 },
+  );
+}
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e.stack);
+    process.exitCode = 1;
+  });

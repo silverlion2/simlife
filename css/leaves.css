@@ -41,7 +41,7 @@
 #ribbon.inscribed svg {
   color: inherit;
 }
-#window {
+#window, #transition {
   --whale-art: url("../assets/frost/beacon.webp");
 }
 #window[data-page="fieldbook"] {

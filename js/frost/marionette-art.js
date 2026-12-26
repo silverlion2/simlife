@@ -2089,7 +2089,7 @@ Art.marionette = (() => {
       carrier.updateMatrix();
     }
   }
-  function suspension(sling, arm) {
+  function suspension(sling, arm, displayReach) {
     const { d, high, grip } = arm;
     const slot = (high ? 0 : 4) + (d > 0 ? 1 : 0);
     const drive = silkLine(sling, 4, silk, 0.013);
@@ -2126,6 +2126,13 @@ Art.marionette = (() => {
         tip = M.local(actor, line.xx, line.zz);
       const heel = V(origin.x, line.y, origin.z),
         end = V(tip.x, line.y, tip.z);
+      // A cutaway on the turntable retains the moving start of the
+      // cord. Its full street-length sweep is drawn in the plan view.
+      if (Number.isFinite(displayReach)) {
+        const k = min(1, displayReach / Math.hypot(end.x, end.z));
+        end.x *= k;
+        end.z *= k;
+      }
       const wind = sin(a.prep * PI);
       inside(brace, heel, 0.082 * wind, 0.07 * wind * d, max(0.0001, growth));
       cast(heel, V().lerpVectors(heel, end, growth), 0, 0, max(0.0001, growth));
@@ -2276,7 +2283,7 @@ Art.marionette = (() => {
       flame.visible = lit;
     };
   }
-  function create(studio = false) {
+  function create(studio = false, displayReach = Infinity) {
     const actor = new T.Group();
     actor.name = M.name;
     actor.userData.champion = true;
@@ -2299,7 +2306,7 @@ Art.marionette = (() => {
     sling.userData.champion = true;
     sling.add(rig.cross);
     const lamps = rig.hooks.map((h) => lantern(sling, h.slot));
-    const wires = arms.map((arm) => suspension(sling, arm));
+    const wires = arms.map((arm) => suspension(sling, arm, displayReach));
     const stays = side.map(() => silkLine(sling, 3, scarlet, 0.011));
     const guides = side.map(() => silkLine(sling, 3, gold, 0.009));
     const bake = Art.articulate(actor, studio, { local: true, bounds: new T.Sphere(V(0, 1.731, 0), 3.84) });

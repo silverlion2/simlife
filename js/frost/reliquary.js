@@ -187,7 +187,7 @@ const FrostReliquary = (() => {
       <div class="relic-start">
       ${btn("camp", "调整编队")}
       ${r.running ? btn("digStop", "暂停寻宝", "", locked(g)) : ""}
-      ${btn("digStart", label, "primary", locked(g) || (configured && !s.paused))}</div>
+      ${btn("digStart", locked(g) ? label : FrostRoadbook.redirect(s, i, label, newTrip && r.at ? "重探" : s.paused ? "唤醒" : "改道"), "primary", locked(g) || (configured && !s.paused))}</div>
     </section>`;
   }
   function cost(label, current, need) {
@@ -323,10 +323,11 @@ const FrostReliquary = (() => {
     else if (cmd === "digInspect") u.inspect = !u.inspect;
     else if (locked(g)) return false;
     else if (cmd === "digStart") {
+      const stopped = FrostRoadbook.disrupts(s, i);
       const started = R.configure(g, i, u.level, u.ways);
       if (!started && !s.paused) return false;
       s.paused = false;
-      say("小队出发 · " + R.sites[i].name + "　" + R.titles[u.level]);
+      say((stopped ? "路书已停 · " : "小队出发 · ") + R.sites[i].name + "　" + R.titles[u.level]);
       return true;
     } else if (cmd === "digStop" && R.stop(g, i)) {
       say("保留灯火与进度 · 小队恢复常规战斗");

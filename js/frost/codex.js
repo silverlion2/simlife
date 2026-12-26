@@ -75,7 +75,8 @@ const FrostCodex = (() => {
       "击断双腕后，抓住心钟破防的时间进攻。疾步穿过钟波，大浪来时进入青色通道。",
     ],
   ];
-  const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0, port: 0 });
+  const guide = FrostTacticsUI;
+  const state = () => ({ zone: 0, role: 0, elite: 1, dents: 0, port: 0, ...FrostTactics.state() });
   function details(s) {
     const zone = s.zone,
       role = s.role,
@@ -138,7 +139,7 @@ const FrostCodex = (() => {
   }
   function whale(g, view, { btn, title, detailTools }) {
     const region=FrostCanto.place,foe={kind:2, zone:FrostCanto.zone, whale:true};
-    const nav=Frost.zones.map((z,i)=>btn("species:"+i,z.name,i===foe.zone?"active":"")).join("");
+    const nav=guide.tabs({zone:foe.zone},btn);
     const enter=g.finale||g.s.saga.ending;
     title("远征手记　·　北海来客",
       `<div class="tabs codex-zones">${nav}</div>
@@ -161,6 +162,8 @@ const FrostCodex = (() => {
   }
   function panel(g, view, s, { btn, title, detailTools }) {
     s.dents = 0;
+    if (s.zone === FrostNightfall.zone && !s.page) FrostTactics.open(s, "night", 2);
+    if (s.page) return guide.show(view, s, {btn, title, detailTools, resistances, injury});
     if (s.zone===FrostCanto.zone) return whale(g, view, { btn, title, detailTools });
     const { zone, region, foe, name, area, technique, role, beast } = details(s);
     const boss = foe.kind === 2;
@@ -170,7 +173,7 @@ const FrostCodex = (() => {
       : foe.carapace
         ? FrostBastion.units
         : ["近卫", "术士", "首领", "守库人", "精英", "异兽"];
-    const nav = Frost.zones.map((z, i) => btn("species:" + i, z.name, i === zone ? "active" : "")).join("");
+    const nav = guide.tabs(s, btn);
     const roles =
       zone > 2 && !foe.carapace && !atSea
         ? ""
@@ -216,7 +219,7 @@ const FrostCodex = (() => {
        <section class="entry">${roles}${elite}
        <small>${area}　 /　${mastery}</small><h2>${name}${suffix}</h2>
        <p class="folklore">${plot}</p>
-       <h3>${technique[0]}</h3>
+       <h3>${technique[0]}${zone < 3 && role === 2 ? btn("tactic:crown", "机关拆招", "lesson-open") : ""}</h3>
        <p>${technique[1]}</p>
        <div class="resist-strip" title="基础抗性，负值是弱点。玩家的元素穿透会进一步降低火、冰和雷抗。"><small>抗性</small>${defenses}</div>
        <div class="weakness"><b>韧性　${I.limit(foe)}</b>　 <span>破防后承伤 +23%　·　${boss ? "1.66" : "1.25"} 秒</span></div>
@@ -231,7 +234,31 @@ const FrostCodex = (() => {
       zone === 3 ? "dragon" : zone === 4 ? "keeper" : { foe },
     );
   }
+  function injury(t, boss) {
+    const base={age:t*1.39, breach:0, reaction:null};
+    const v = t < 0.44 ? (t - 0.1) / 0.286 : (t - 0.47) / 0.364;
+    if (v >= 0 && v <= 1) {
+      const sign = t < 0.44 ? 1 : -1;
+      base.reaction = {
+        life: 1 - v,
+        span: 1,
+        hit: {
+          school: 0,
+          side: 0.679 * sign,
+          forward: -0.79,
+          yaw: sign,
+          force: sign > 0 ? 0.886 : 1.512,
+        },
+      };
+    }
+    if (t >= 0.47) {
+      base.breach = Math.max(0, 0.95 - t) * 2.21;
+      if (!boss) base.staggered = Math.max(0, 0.51 - (t - 0.47) * 1.32);
+    }
+    return base;
+  }
   function replay(view, s, impact) {
+    if (s.page) return view.inspection?.lesson?.replay(impact);
     if(s.zone===FrostCanto.zone)
       return view.inspection?.replay(t=>({
         turning:t,bank:Math.sin(t*Math.PI*2),
@@ -277,27 +304,8 @@ const FrostCodex = (() => {
           firstBreak: -1,
         };
         if (foe.creature && !impact) return { ...base, ...FrostWild.demo(foe.creature, t / 0.966) };
-        if (impact) {
-          const v = t < 0.44 ? (t - 0.1) / 0.286 : (t - 0.47) / 0.364;
-          if (v >= 0 && v <= 1) {
-            const sign = t < 0.44 ? 1 : -1;
-            base.reaction = {
-              life: 1 - v,
-              span: 1,
-              hit: {
-                school: 0,
-                side: 0.679 * sign,
-                forward: -0.79,
-                yaw: sign,
-                force: sign > 0 ? 0.886 : 1.512,
-              },
-            };
-          }
-          if (t >= 0.47) {
-            base.breach = Math.max(0, 0.95 - t) * 2.21;
-            if (!boss) base.staggered = Math.max(0, 0.51 - (t - 0.47) * 1.32);
-          }
-        } else {
+        if (impact) Object.assign(base, injury(t, boss));
+        else {
           if (t < 0.438) {
             const k = 1 - t / 0.438;
             if (foe.deep != null) base.cast = { id: foe.deep, t: k, max: 1, length: 4.617 };
@@ -317,5 +325,5 @@ const FrostCodex = (() => {
       impact ? 1.39 : 1.58,
     );
   }
-  return { state, panel, replay };
+  return { state, panel, replay, focus:FrostTactics.focus, region:FrostTactics.region, command:guide.command, key:guide.key };
 })();

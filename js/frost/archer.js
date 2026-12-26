@@ -301,11 +301,28 @@ Art.longarms = (() => {
     const lines = [];
     for (const d of both) {
       Art.attire.ballast(f, p, limb, d);
+      const start = f.parts.get(steel.material)?.p.length || 0;
       f.sweep(
         steel,
         limb.map(([y, z, r]) => [0, y * d, z, r]),
         10,
       );
+      if (p.temper) {
+        // Use the actual sweep, including the angle of each joint.
+        // FrostTiller will bend each mark with the loaded limb.
+        const points = f.parts.get(steel.material).p;
+        const at = (j, i) => {
+          const k = start + (j * 11 + i) * 3;
+          return points.slice(k, k + 3);
+        };
+        for (let j = 1; j <= 6; j++)
+          for (const i of [1, 3, 6, 8]) {
+            const quad = [at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i)];
+            const rank = j < 4 ? 6 + 2 * (3 - j) : 2 * (j - 4);
+            for (let h = 0; h < 2; h++)
+              Art.attire.strike(f, p, rank + h, quad, h / 2, (h + 1) / 2, true);
+          }
+      }
       for (const a of both) {
         f.sweep(
           a === 1 ? edge : panel,
@@ -596,6 +613,16 @@ Art.longarms = (() => {
     for (let i = 0; i < 12; i++) {
       const a = (i * tau) / 12;
       gear.rock(i % 3 ? steel : p.inlay, 0.256 * Math.sin(a), 0.256 * Math.cos(a), 0, 0.035, 0.036, 0.033);
+      if (p.temper > i) {
+        // A new bridge in the rotating astrolabe at each detent.
+        const theta = a + pi / 12;
+        const x = Math.sin(theta), v = Math.cos(theta);
+        gear.box(steel, x * 0.247, v * 0.247, 0, 0.052, 0.036, 0.037, 0, 0, -theta);
+        for (const side of both) {
+          const at = (s, r) => [x * r + v * s * side, v * r - x * s * side, side * 0.0185];
+          Art.attire.strike(gear, p, i, [at(-0.025, 0.231), at(0.025, 0.231), at(0.025, 0.263), at(-0.025, 0.263)]);
+        }
+      }
     }
     prism(gemstone, p);
     const ring = mount(f.group, gear, 0, y, 0);

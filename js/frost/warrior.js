@@ -17,11 +17,12 @@ Art.warrior = (() => {
     device = 0,
     polish = 0,
     hem = 0,
+    marks = 0,
   ) {
     const w = royal ? 24 : 10,
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
-    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish, hem);
+    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish, hem, marks);
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
@@ -352,8 +353,6 @@ Art.warrior = (() => {
       }
     }
     if (!p.field) f.glow(0, len - 0.11, 0.04, gem, 0.58 + p.temper * 0.048, 0.51);
-    for (let k = 0; k < Math.min(6, p.temper); k++)
-      f.rock(lit(gem), 0, 0.563 + k * 0.161, 0.033, 0.057, 0.096, 0.013);
   }
   function roundShield(f, p) {
     const { edge, steel, gem, cloth } = p;
@@ -2043,6 +2042,7 @@ Art.warrior = (() => {
       zone,
       temper,
       crest: crestLevel,
+      beacon: sea?.light,
       greaves: equip[3]?.tier || 0,
       sabaton: hero ? alloy([0x637482, 0x537e93, 0x786385, 0x967141][equip[3]?.tier || 0]) : link,
       sigil: sea ? gem : hero ? [0x8eddfe, 0x36c6ff, 0xcf8dff, 0xff9b3c][equip[2]?.tier || 0] : gem,
@@ -2100,6 +2100,7 @@ Art.warrior = (() => {
       kit?.[8].device,
       kit?.[8].polish,
       kit?.[8].hem,
+      kit ? Art.brocade.ranks(equip) : 0,
     );
     if (kit) Art.attire.pinMark(cape, kit[8]);
     const gadget = hero && variant.gadget ? FrostFX.gadgets.bind(cape, variant.gadget, studio) : null;

@@ -167,14 +167,12 @@ const FrostCamp = (() => {
           progress = m ? Math.min(a.wins[i] / m.aim, 1) * 100 : 100;
         return `<section class="camp-route">
          <div class="camp-land"><canvas data-venue="${i}" width="860" height="344"></canvas><h3>${Frost.jobs[i].name}　·　${name}</h3><span>${a.claimed[i]} / ${Q.goals.length}</span></div>
-         <div class="camp-sum"><div class="camp-row"><b>${m ? "完成 " + a.wins[i] + " / " + m.aim : "委托全清 · " + a.wins[i] + " 战"}</b>${btn("campSail:" + i, Frost.route(s) === i ? "当前路线" : "改走此路", "", Frost.route(s) === i)}</div>
+         <div class="camp-sum"><div class="camp-row"><b>${m ? "完成 " + a.wins[i] + " / " + m.aim : "委托全清 · " + a.wins[i] + " 战"}</b>${btn("campSail:" + i, Frost.route(s) === i ? "当前路线" : FrostRoadbook.redirect(s, i, "改走此路", "改道"), "", Frost.route(s) === i)}</div>
          <div class="camp-track"><i style="width:${progress}%"></i></div>
          ${m ? `<div class="camp-row">${costs(a, m.prize, true)}${btn("campClaim:" + i + "," + m.k, m.ready ? "领取物资" : "未达成", "primary", !m.ready || !g.town)}</div>` : "<small>已领完全部奖赏。仍可持续收取材料。</small>"}</div>
         </section>`;
       })
-      .join(
-        "",
-      )}</div>${FrostRoadbook.door(g)}`;
+      .join("")}</div>${FrostRoadbook.door(g)}`;
   }
 
   // Predict the very next affordable deposit instead of dividing by the
@@ -364,8 +362,8 @@ const FrostCamp = (() => {
         <div class="loom-ledger"><div><small>路线</small><small>${editing ? "调整" : "配色"}</small><small>骑士属性</small><small>清场</small></div>${rows}</div>
         <div class="loom-advice">${note}</div>
         <footer><small>${message}</small>
-          ${target !== undefined && here ? btn("campSail:" + target, "改走" + Frost.jobs[target].name) : ""}
-          ${editing ? sample + action : here && need ? btn("campSail:" + need.i, (need.current ? "当前 · " : "改走") + Frost.jobs[need.i].name, "", need.current) : ""}</footer>
+          ${target !== undefined && here ? btn("campSail:" + target, FrostRoadbook.redirect(s, target, "改走" + Frost.jobs[target].name)) : ""}
+          ${editing ? sample + action : here && need ? btn("campSail:" + need.i, FrostRoadbook.redirect(s, need.i, (need.current ? "当前 · " : "改走") + Frost.jobs[need.i].name), "", need.current) : ""}</footer>
       </section>
     </div>`;
   }
@@ -380,8 +378,8 @@ const FrostCamp = (() => {
     const body = itinerary
       ? FrostRoadbook.page(g, ui)
       : story
-      ? FrostStorybook.page(s, ui)
-      : [members, marching, milestones, standards][ui.tab](g, ui, tools);
+        ? FrostStorybook.page(s, ui)
+        : [members, marching, milestones, standards][ui.tab](g, ui, tools);
     title(
       story ? "远征见闻" : itinerary ? "远征路书" : "远征营地",
       `<div class="camp${story ? " camp-story" : ""}">

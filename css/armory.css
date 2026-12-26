@@ -624,28 +624,164 @@
   font-size: 17px;
 }
 #window[data-page="forge"] {
-  width: min(1030px, 95vw);
+  width: min(1088px, 96vw);
+  max-height: 95dvh;
+}
+.smith-tools,
+.smith-tools nav,
+.smith-name,
+.smith-marks,
+.smith-marks > span,
+#content .smithy .row small {
+  display: flex;
+  align-items: center;
+}
+.smith-tools {
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #c3c6c6;
+}
+.smith-tools strong {
+  font: 700 17px/1.5 var(--serif);
+  color: var(--gold);
+}
+.smith-tools nav {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#content .smith-tools p {
+  text-align: left;
+  font-size: 13px;
+  margin: 0;
+}
+#content .smith-tools button {
+  padding: 6px 13px;
+  font-size: 14px;
+}
+#content .smith-guide {
+  margin: 8px 0;
 }
 .smithy {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 18px;
+  gap: 5px 12px;
+  font-variant-numeric: tabular-nums;
 }
 #content .smithy .row {
   min-width: 0;
-  gap: 10px;
-  padding: 9px 3px;
+  gap: 11px;
+  padding: 7px 9px;
   margin: 0;
+  line-height: 1.4;
 }
 #content .smithy .row > div {
   min-width: 0;
 }
+.smith-name {
+  gap: 3px 12px;
+  flex-wrap: wrap;
+}
+.smith-marks {
+  gap: 5px;
+  padding-inline: 2px;
+  cursor: help;
+}
+.smith-marks > span {
+  gap: 2px;
+  transform: skew(-17deg);
+}
+.smith-marks i {
+  width: 4px;
+  height: 10px;
+  background: #45494e;
+  box-shadow: 1px 1px 0 #030811;
+}
+.smith-marks .next {
+  box-shadow: inset 0 0 0 1px var(--alloy);
+}
+.smith-marks .struck {
+  background: linear-gradient(176deg, #fffff6, var(--alloy) 32%, var(--alloy) 75%, #221913);
+}
 #content .smithy .row small {
-  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 0 11px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.smith-forecast span,
+.smith-cost span {
+  white-space: nowrap;
+}
+.smith-cost span {
+  cursor: help;
+}
+#content .smithy .smith-forecast {
+  color: #e0dfd7;
+}
+.smith-forecast i {
+  font-style: normal;
+  color: #a59f94;
+}
+.smith-forecast strong {
+  color: #9ae4b9;
+}
+.smith-bound {
+  color: #ebc582;
 }
 #content .smithy .row button {
-  min-width: max-content;
-  font-size: 13px;
+  min-width: 70px;
+  font-size: 14px;
+  padding: 8px;
+}
+#content .smithy .row button.smith-muted {
+  color: #ffcf8f;
+}
+@media (max-width: 1080px), (max-height: 790px) {
+  #window[data-page="forge"] {
+    padding: 13px 16px 14px;
+  }
+  #window[data-page="forge"] #wallet {
+    padding-block: 4px 7px;
+  }
+  #window[data-page="forge"] #content {
+    margin-top: 2px;
+  }
+  #content .smith-tools p,
+  #content .smithy .row small {
+    line-height: 1.36;
+  }
+  #content .smith-guide {
+    margin: 4px 0;
+  }
+  #content .smithy {
+    gap: 3px 8px;
+  }
+  #content .smithy .row {
+    gap: 9px;
+    padding: 4px 7px;
+  }
+  .smithy .arm-icon {
+    width: 43px;
+    height: 43px;
+  }
+}
+@media (max-height: 659px) {
+  #content .smith-tools p {
+    display: none;
+  }
+  #content .smith-guide {
+    line-height: 1.4;
+    margin: 3px 0;
+  }
+  #content .smithy .row {
+    padding-block: 3px;
+    line-height: 1.25;
+  }
+  #content .smithy .row small {
+    line-height: 1.28;
+  }
 }
 @media (max-width: 1060px) {
   .armory {

@@ -359,7 +359,84 @@ Art.brocade = (() => {
       c.restore();
     }
   }
-  function cloth(tint, border, ice, cut, soul, code, hem) {
+  // A pair earns one chevron. A mixed build can show all its schools,
+  // including a 6 + 4 + 2 combination. Pack each rank into two bits so
+  // swapping two pieces of the same set reuses the same woven map.
+  function ranks(equip) {
+    const counts = [0, 0, 0, 0, 0];
+    for (const item of equip) {
+      const family = item?.imprint?.family;
+      if (family > 0 && family < counts.length) counts[family]++;
+    }
+    let marks = 0;
+    for (let id = 1; id < counts.length; id++)
+      marks |= Math.min(3, counts[id] >> 1) << (2 * (id - 1));
+    return marks;
+  }
+  function badges(c, border, marks) {
+    const patches = [];
+    let length = 0;
+    for (let i = 1; i <= 4; i++) {
+      const rank = (marks >> (2 * (i - 1))) & 3;
+      if (!rank) continue;
+      const { motif, color } = FrostArsenal.sets[i];
+      const height = 78 + 14 * rank;
+      length += height;
+      patches.push({ rank, height, path: new Path2D(motif), color });
+    }
+    const spacing = Math.min(1.46, 395 / length);
+    let y = 241 - spacing * length / 2;
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    // Leave the house device and any soul knots untouched. Mirror the
+    // positions but keep the sprig and flame facing their original way.
+    for (const { rank, height, path, color } of patches) {
+      const rise = 22 + 14 * rank;
+      for (const x of [66, 446]) {
+        c.save();
+        c.translate(x, y + 35 * spacing);
+        c.scale(1, spacing);
+        c.beginPath();
+        c.moveTo(0, -33);
+        c.lineTo(26, -17);
+        c.lineTo(22, rise - 8);
+        c.lineTo(0, rise + 5);
+        c.lineTo(-22, rise - 8);
+        c.lineTo(-26, -17);
+        c.closePath();
+        c.fillStyle = "#251c29";
+        c.fill();
+        c.strokeStyle = css(border);
+        c.lineWidth = 3.3;
+        c.stroke();
+        c.save();
+        c.scale(1.26, 1.23);
+        c.translate(-16, -16);
+        c.strokeStyle = color;
+        c.lineWidth = 2.71;
+        c.stroke(path);
+        c.restore();
+        for (let i = 0; i < rank; i++) {
+          const bottom = 31 + 14 * i;
+          c.beginPath();
+          c.moveTo(-17, bottom - 10);
+          c.lineTo(0, bottom);
+          c.lineTo(17, bottom - 10);
+          c.lineWidth = 6;
+          c.strokeStyle = color;
+          c.stroke();
+          c.lineWidth = 1.66;
+          c.strokeStyle = "#fff1c1";
+          c.stroke();
+        }
+        c.restore();
+      }
+      y += height * spacing;
+    }
+    c.restore();
+  }
+  function cloth(tint, border, ice, cut, soul, code, hem, marks) {
     const device = code ? FrostHeraldry.read(code) : null;
     twill();
     if (!inset) {
@@ -374,6 +451,7 @@ Art.brocade = (() => {
       if (device) Art.emblems.stitch(s, device, soul, cut);
       else gold(s, border, ice, cut, soul);
       if (hem && !device) embroidery(s, border, hem);
+      else if (marks && !device) badges(s, border, marks);
       couching(s, w, device ? Art.emblems.colors(device)[0] : border);
       s.restore();
       // A half-stitch contact shadow and the polished upper edge.
@@ -474,10 +552,11 @@ Art.brocade = (() => {
       if (silk.size <= 16) break;
     }
   }
-  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0, hem = 0) {
-    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul, hem].join("/");
+  function material(tint, border, ice, cut, soul, royal, code = 0, polish = 0, hem = 0, marks = 0) {
+    if (code || hem) marks = 0;
+    const key = code ? ["custom", code, cut, soul].join("/") : [tint, border, ice, cut, soul, hem, marks].join("/");
     let e = silk.get(key);
-    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code, hem) };
+    if (!e) e = { users: 0, map: cloth(tint, border, ice, cut, soul, code, hem, marks) };
     else silk.delete(key);
     silk.set(key, e);
     const opts = { map: e.map, side: T.DoubleSide };
@@ -496,5 +575,5 @@ Art.brocade = (() => {
     collect();
     return mat;
   }
-  return { material };
+  return { material, ranks };
 })();

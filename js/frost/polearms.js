@@ -40,6 +40,15 @@ Art.polearms = (() => {
           const corners = [a[j], a[j + 1], b[j + 1], b[j]];
           if (s < 0) corners.reverse();
           f.face(mat[j], corners);
+          if (p.temper && j === 1 && shape.length === 8 && i >= 2 && i <= 6) {
+            // Five strips of the cutting flat are wide enough to carry
+            // the marks. Leave the back hook and the spear point clean.
+            const [start, count] = [[0, 2], [2, 3], [5, 3], [8, 2], [10, 2]][i - 2];
+            for (let k = 0; k < count; k++) {
+              const at = s > 0 ? k : count - k - 1;
+              Art.attire.strike(f, p, start + k, corners, at / count, (at + 1) / count, true, s);
+            }
+          }
           if (j !== 5 || i === 1 || i === shape.length - 1) continue;
           // Set the chevrons into the actual two triangles of the hollow
           // rather than a flat plane above a strongly curving short sword.

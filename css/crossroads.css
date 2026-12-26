@@ -1,6 +1,7 @@
 /* One departure board on the smallest supported desktop. The three
    portraits remain live, with the northern landscapes behind them. */
 #window { --cross-mural:url("../assets/frost/crossroads.webp"); }
+#window, #transition { --threshold:url("../assets/frost/threshold.webp"); }
 #window.wide[data-page="gates"] {
   --cross-space:clamp(7px,1.16vh,13px);
   --cross-type:clamp(13px,1.58vh,16px);
@@ -97,7 +98,7 @@
   background:
     linear-gradient(90deg,#0a0b1254,#0b1420df 39%,#0f161ded 53%,#101722a1),
     linear-gradient(0deg,#07111f9a,transparent),
-    var(--post-images) center var(--pan)/100% 300%;
+    var(--threshold) center var(--pan)/100% 304%;
   transition:filter .18s;
 }
 .cross-model{
@@ -217,4 +218,56 @@
 @media(prefers-reduced-motion:reduce){
   #content .cross-board button,#content .cross-board button:before,.cross-model canvas{transition:none}
   #content .cross-board button:is(:hover,:focus-visible):enabled .cross-model canvas{transform:none}
+}
+
+.cross-modes{
+  display:grid;grid-template-columns:1fr 1fr;
+  border:1px solid #e2c68170;background:#0b111b;padding:2px;gap:1px;
+}
+#content .cross-modes button{
+  min-width:clamp(49px,5.1vw,73px);height:clamp(22px,3.7vh,32px);
+  padding:0 5px;color:#c0c7cd;font-size:var(--cross-type);
+  background:transparent;border-color:transparent;line-height:1;
+}
+#content .cross-modes button[aria-pressed="true"]{
+  background:linear-gradient(#81563387,#49331d78),#392b1d;
+  border:1px solid #e4ba69;color:#ffe6a7;
+}
+#content .cross-modes button:hover{border-color:#f1d8a0}
+.cross-boot em{color:#ffe195;font-style:normal;font-weight:650}
+@media(max-width:1060px) {
+  .cross-main .cross-head,.cross-shift{gap:5px}
+  #content .cross-main .cross-head h2{font-size:16px}
+  #content .cross-main .cross-step{width:27px;}
+  .cross-shift{font-size:15px}
+  .cross-shift strong{min-width:4.3em}
+}
+.cross-receipt{color:#ffe3a2;font-size:clamp(13px,1.48vh,15px);line-height:1.6}
+.cross-receipt small{display:block;color:#f1dbb6;max-width:32em;margin:auto;font-size:.95em}
+
+#hud #lightOrder{
+  position:absolute;top:132px;left:24px;min-width:184px;
+  max-width:23vw;display:grid;grid-template-columns:39px 1fr auto;
+  column-gap:8px;row-gap:2px;align-items:center;
+  padding:9px 14px 10px 10px;text-align:left;
+  font:14px/1.38 var(--sans);color:#ffdf90;
+  background:linear-gradient(110deg,#141819ec,#0e111bc2 89%,#0b151ddd);
+  border:1px solid #9c834b75;border-left:2px solid currentColor;box-shadow:1px 3px 9px #090b124a;
+}
+#hud #lightOrder[hidden]{display:none}
+#hud:has(#soulTrack:not([hidden])) #lightOrder{top:169px}
+#hud #lightOrder[data-armed="true"]{color:#9affd0}
+#hud #lightOrder:hover,#hud #lightOrder:focus-visible{border-color:#fff1c5}
+#hud #lightOrder svg{width:100%;grid-column:1;grid-row:1/3;filter:drop-shadow(0 1px 4px #ffab344a)}
+#lightOrder span{grid-column:2/-1;color:#eee4cf;white-space:nowrap;font-size:.94em}
+#lightOrder b{font:bold 1.03em Georgia,serif;font-variant-numeric:tabular-nums}
+#lightOrder i{position:absolute;bottom:0;left:0;width:100%;height:2px;background:currentColor;transform-origin:left}
+#lightOrder strong{font:600 1.06em/1.34 var(--serif);white-space:nowrap}
+@media(max-width:1300px),(max-height:740px){
+  #hud #lightOrder{top:117px;left:17px;min-width:165px;font-size:13px;grid-template-columns:34px 1fr auto;padding:7px 11px 9px 8px}
+  #hud:has(#soulTrack:not([hidden])) #lightOrder{top:153px}
+}
+@media(max-width:1060px),(max-height:650px){
+  #hud #lightOrder{top:105px;left:13px}
+  #hud:has(#soulTrack:not([hidden])) #lightOrder{top:141px}
 }

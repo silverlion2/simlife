@@ -9,6 +9,18 @@ const FrostItinerary = (() => {
   const route = (i) => natural(i, 0, 3);
   const here = (s) => (s.tide?.sailing ? 3 : s.route);
   const current = (s) => s.company?.itinerary;
+  // Transient semaphore. The stamp is a sequence of actual destinations
+  // after the current leg, ending in the permanent route. The courier
+  // appears only on the very next live encounter, never in an old replay.
+  const transfers = new WeakMap();
+  function trail(s) {
+    const plan = current(s);
+    if (!plan) return "";
+    let result = "";
+    for (let n = 1; n < plan.legs.length; n++) result += plan.legs[n][0];
+    return result + plan.home;
+  }
+  const handoff = (s) => transfers.get(s);
   // The first leg can be partly fulfilled. Later legs have not started.
   // Include the permanent route in the distinctness test. In particular,
   // no entry can switch a completed plan back onto itself.
@@ -62,10 +74,12 @@ const FrostItinerary = (() => {
     // A same-route departure preserves the current fractional fight.
     // Starting elsewhere follows the ordinary manual switch rule.
     if (first !== here(s) && !g.setRoute(first)) return false;
+    transfers.delete(s);
     s.company.itinerary = book;
     return true;
   }
   function stop(s) {
+    transfers.delete(s);
     if (current(s) === undefined) return false;
     delete s.company.itinerary;
     return true;
@@ -89,14 +103,17 @@ const FrostItinerary = (() => {
   function settle(g, period, arrive, blank, append, away) {
     const s = g.s,
       book = current(s);
+    transfers.delete(s);
     if (!book) {
       const n = Math.floor(s.tick);
       s.tick -= n;
       return arrive(n, period);
     }
     const pieces = [];
-    let delivery = null;
+    let delivery = null,
+      last;
     while (s.tick >= 1) {
+      last = undefined;
       const leg = book.legs[0];
       const n = Math.min(Math.floor(s.tick), leg ? leg[2] : Infinity);
       const transition = !!leg && n === leg[2];
@@ -114,6 +131,7 @@ const FrostItinerary = (() => {
       const next = book.legs[0]?.[0] ?? book.home;
       g.setRoute(next);
       if (book.legs.length) s.company.itinerary = book;
+      if (!away) last = { from: leg[0], route: next, home: !book.legs.length };
       if (!excess) break;
       // Carry elapsed *time*, not the old route's fraction. In particular
       // a hunt in the destination can have a very different period.
@@ -121,6 +139,7 @@ const FrostItinerary = (() => {
       period = g.period;
       s.tick = precise(remaining / period);
     }
+    if (last) transfers.set(s, last);
     if (pieces.length === 1) return { batch: pieces[0], delivery };
     const batch = blank();
     for (const piece of pieces) append(batch, piece);
@@ -201,6 +220,21 @@ const FrostItinerary = (() => {
     }
     return { home: book.home, legs, leaders, duration };
   }
-  return { maximum, capacity, here, current, valid, chart, sign, stop, elapsed, settle, receipt, forecast };
+  return {
+    maximum,
+    capacity,
+    here,
+    current,
+    valid,
+    chart,
+    sign,
+    stop,
+    elapsed,
+    settle,
+    receipt,
+    forecast,
+    trail,
+    handoff,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostItinerary;

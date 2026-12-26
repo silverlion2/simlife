@@ -23,6 +23,11 @@ const FrostTide = (() => {
       ${missing("潮晶", plan.glass, "glass")}${missing("龙鳞", plan.scales, "scales")}
       ${plan.cost.map((n, i) => missing(Frost.resources[i], n, i)).join("")}</div>`;
   }
+  function partyOrder(s) {
+    return s.tide.sailing && !s.paused
+      ? ["party", "月沉海峡　·　远征中　›"]
+      : ["sail", FrostRoadbook.redirect(s, 3, "派小队前往月沉海峡")];
+  }
   function refresh(game) {
     const glass = document.getElementById("glass");
     if (!glass) return;
@@ -39,6 +44,12 @@ const FrostTide = (() => {
     }
     const button = document.querySelector(".tide-up");
     if (button) button.disabled = short;
+    const action = document.querySelector(".tide-route");
+    if (action) {
+      const [cmd, label] = partyOrder(s);
+      action.dataset.act = cmd;
+      if (action.innerHTML !== label) action.innerHTML = label;
+    }
   }
   function panel(game, view, index, rank, { btn, title, detailTools }) {
     const s = game.s,
@@ -55,10 +66,8 @@ const FrostTide = (() => {
         return `<button data-act="dye:${i}" aria-pressed="${t.style === i}" style="--dye:#${color}"><i></i>${name}</button>`;
       })
       .join("")}</div>`;
-    const flag = !!t.sailing && !s.paused;
-    const route = flag
-      ? btn("party", "月沉海峡　·　远征中　›", "tide-route")
-      : btn("sail", "派小队前往月沉海峡", "tide-route");
+    const [order, caption] = partyOrder(s);
+    const route = btn(order, caption, "tide-route");
     let body = "",
       label = names[index];
     if (dragon) {

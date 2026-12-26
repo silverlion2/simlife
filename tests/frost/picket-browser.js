@@ -18,6 +18,13 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
   const home = Q.headquarters(s);
   assert(home);
   assert.equal(Q.badge(s), 9);
+  assert(
+    Q.itinerary.sign(g, 1, [
+      [0, 2],
+      [3, 5],
+      [2, 4],
+    ]),
+  );
   const now = Date.now();
   s.time = now;
   assert.deepEqual(F.load(JSON.stringify(s), now), s);
@@ -74,6 +81,7 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
     await visible("#strollHud");
     await text("#strollAct", Q.party[id].name);
     await text("#strollAct", Q.party[id].role);
+    await text("#strollAct", F.jobs[3].name);
     await text("#streetTitle", "哨兵营");
     await frames();
   };
@@ -93,9 +101,9 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
     await click("campPicket");
     await framed(id);
   };
-  await visible('#mini[data-badge="9"]');
+  await visible('#mini[data-badge="9"][data-trail="321"]');
   await press("p");
-  await visible('#partyStage[data-badge="9"]');
+  await visible('#partyStage[data-badge="9"][data-trail="321"]');
   await click("camp");
   await click("campTab:0");
   await inspect(0);

@@ -396,7 +396,7 @@ Art.motion = (() => {
       sample(upper, d * 0.426, 1.68, 0, 0.293);
     }
     let trunk = floor;
-    const parts = relax ? (actor.userData.support ??= contacts(actor, arms, legs)) : null;
+    const parts = relax || u.landing ? (actor.userData.support ??= contacts(actor, arms, legs)) : null;
     if (parts) {
       // The shoulder can rest on a protruding backpack. Limit its lift
       // so a single horn cannot suspend the rest of the body.
@@ -415,8 +415,17 @@ Art.motion = (() => {
     const correction = (-floor + (floor - trunk) * relax + 0.009 - lower) * landing;
     body.position.y += correction + (u.height || 0) / scale;
     body.updateMatrixWorld(true);
+    const ground = (0.006 - lower) * scale + (u.height || 0);
+    if (u.landing) {
+      // The lords' pauldrons and back plates project well beyond the
+      // general torso proxies. Fit those before laying the hands and feet.
+      const edge = support(parts.core);
+      if(edge<ground){
+        body.position.y+=(ground-edge)*smooth(u.fall/.116)/scale;
+        body.updateMatrixWorld(true);
+      }
+    }
     if (relax > 0) {
-      const ground = (0.006 - lower) * scale + (u.height || 0);
       for (let i = 0; i < 2; i++) {
         const l = legs[i],
           a = arms[i];
@@ -430,6 +439,26 @@ Art.motion = (() => {
     shade.rotation.z = fall * Math.atan2(tilt, alongFall);
     shade.scale.set(1 + 0.389 * fall, 1 + 0.51 * collapse + 1.31 * fall * (1 - brace), 1);
     shade.material.opacity = (0.74 - 0.42 * (u.height || 0)) * (1 - sink);
+    if(u.landing){
+      // Sample the actual plated surfaces once their joints have settled.
+      // A trapped shoulder can stay clear of the ground. In that case the
+      // braced greaves, rather than a floating shoulder, carry the load.
+      const rim=u.landing;
+      const pads=parts??(actor.userData.support??=contacts(actor,arms,legs));
+      function sole(point,patches){
+        point.y=Infinity;
+        for(const patch of patches)if(support(patch)<point.y)point.copy(lowest);
+      }
+      sole(rim.knee,pads.feet);
+      sole(rim.shoulder,[pads.core,...pads.arms]);
+      const residual=(ground-Math.min(rim.knee.y,rim.shoulder.y))*smooth(u.fall/.138);
+      if(residual>0){
+        body.position.y+=residual/scale;
+        body.updateMatrixWorld(true);
+        rim.knee.y+=residual;
+        rim.shoulder.y+=residual;
+      }
+    }
     cape?.userData.drape((0.019 - lower) * scale, relax, scale, u.fall);
   }
   const { Vector3, Quaternion } = Art.T;

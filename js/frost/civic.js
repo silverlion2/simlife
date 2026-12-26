@@ -714,6 +714,17 @@ const FrostCivic = (() => {
   }
   // Only changes that affect the fixed streets need a new panorama.
   // Goods, residents on the move and the knight are drawn separately.
+  // A town day settles on its last actual shipment. A nearby change of
+  // season or end of a feast replaces the static landscape. A cold software
+  // renderer shows the live scene during that gap instead of baking a map
+  // that will be discarded before the first keypress. Never advance time or
+  // predict a route's rewards here.
+  function changing(s, period) {
+    const c = s.civic;
+    if (!c?.open || s.paused || !Number.isFinite(period) || period <= 0) return false;
+    if ((c.day + 1) % quarter !== 0 && c.festival !== 1) return false;
+    return (pace - c.tick - s.tick) * period <= 8.5;
+  }
   function streets(s) {
     const { civic, buildings } = s;
     return JSON.stringify([
@@ -744,6 +755,7 @@ const FrostCivic = (() => {
   return {
     streets,
     panorama,
+    changing,
     plans,
     plots,
     street,
