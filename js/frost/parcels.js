@@ -1227,6 +1227,58 @@ Art.parcels = (() => {
   }
   // A roof rises from the eaves to a ridge along local X. Front and
   // reverse have the same number of courses and return around the ends.
+  const verge = tile(0, 0xe1b593),
+    drip = tile(0, 0x966d54),
+    bevel = tile(0, 0xffd896, 1.126);
+  // A planed bevel catches light above the recessed, tarred beam. Both
+  // boards together replace two box beams for the same 24 triangles.
+  // The inner board meets masonry on the back and the ridge at its end.
+  function barge(f, x, z, low, high, dz, side, slope, outer) {
+    const length = Math.hypot(high - low, dz),
+      dy = dz / length,
+      offset = (slope * (high - low)) / length;
+    const ring = outer
+      ? [
+          [-0.066, -0.067],
+          [0.066, -0.067],
+          [0.066, 0.019],
+          [0.033, 0.067],
+          [-0.066, 0.067],
+        ]
+      : [
+          [-0.008, -0.047],
+          [0.038, -0.047],
+          [0.038, 0.047],
+          [-0.008, 0.047],
+        ];
+    const dyes = outer ? [verge, verge, bevel, oak, post] : [post, drip, oak];
+    const row = (height, at) => ring.map(([a, b]) => [x + a * side, height + b * dy, at + b * offset]);
+    const start = row(low, z + slope * dz),
+      top = row(high, z),
+      flip = slope !== side;
+    // Grain follows the pitch of the roof, including on the bevel.
+    const along = Math.min(0.956, 0.04 + length / 3.13);
+    for (let j = 0; j < dyes.length; j++) {
+      const k = (j + 1) % ring.length,
+        u = flip ? k : j,
+        v = flip ? j : k;
+      const y = 0.073 + j * 0.181;
+      f.face(
+        dyes[j],
+        [start[u], top[u], top[v], start[v]],
+        [
+          [0.04, y],
+          [along, y],
+          [along, y + 0.039],
+          [0.04, y + 0.039],
+        ],
+        [0.814, 1, 1, 0.814],
+      );
+    }
+    const cap = ring.map(([a, b]) => [0.43 + a, 0.57 + b]);
+    f.face(drip, flip ? start.reverse() : start, cap);
+    if (outer) f.face(oak, flip ? top : top.reverse(), cap);
+  }
   function roof(f, x, y, z, w, d, rise, material, dormers = 0, end = cream) {
     const dx = w * 0.5 + 0.157,
       dz = d * 0.5 + 0.18;
@@ -1252,7 +1304,7 @@ Art.parcels = (() => {
           [0.73, 0.744, 1, 1],
         );
       }
-      f.box(char, x, low - 0.054, v, dx * 2 + 0.061, 0.115, 0.138);
+      f.box(drip, x, low - 0.054, v, dx * 2 + 0.061, 0.115, 0.138);
       f.box(zinc, x, low - 0.002, v + 0.061 * sign, dx * 2 + 0.108, 0.061, 0.079);
       const u = x + sign * w * 0.5;
       f.face(end, [
@@ -1261,8 +1313,8 @@ Art.parcels = (() => {
         [u, y + rise, z],
       ]);
       for (const j of both) {
-        f.beam(post, [x + sign * dx, low, z + dz * j], [x + sign * dx, high, z], 0.132, 0.134);
-        f.beam(char, [u, y, z + dz * j * 0.973], [u, high, z], 0.075, 0.094);
+        barge(f, x + sign * dx, z, low, high, dz, sign, j, true);
+        barge(f, u, z, y, high, dz * 0.973, sign, j, false);
       }
       f.box(post, u, y + 0.445 * rise, z, 0.122, 0.896 * rise, 0.11);
       for (let j = 0; j < dormers; j++) {

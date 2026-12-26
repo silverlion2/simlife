@@ -92,6 +92,11 @@ Art.survey = (() => {
     const { view: v, base } = d;
     for (const o of [d.ghost, d.docks, d.life]) if (o) Art.release(o);
     d.cache?.dispose();
+    if (base.ocean) {
+      const { mesh, original, sheet } = base.ocean;
+      if (mesh.geometry === sheet) mesh.geometry = original;
+      sheet.dispose();
+    }
     v.south = null;
     if (v.backdrop) v.backdrop.hidden = false;
     v.scene.background = base.sky;
@@ -179,6 +184,33 @@ Art.survey = (() => {
     d.fitMode = range;
     position(d);
   }
+  // At minimum pitch a wide panorama can look beyond the edge of the
+  // harbour mesh. Stretch only the outer four edges, retaining the exact
+  // hole under the old city and the scale of every ripple and reflection.
+  function offshore(d) {
+    const mesh = d.view.water?.sea;
+    if (!mesh || !d.base || d.base.ocean) return;
+    const original = mesh.geometry,
+      sheet = original.clone(),
+      { position, uv } = sheet.attributes;
+    const bounds = new T.Box3().setFromBufferAttribute(position);
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i),
+        z = position.getZ(i);
+      if (x === bounds.min.x || x === bounds.max.x) {
+        position.setX(i, x * 4);
+        uv.setX(i, (uv.getX(i) - 0.5) * 4 + 0.5);
+      }
+      if (z === bounds.min.z || z === bounds.max.z) {
+        position.setZ(i, z * 4);
+        uv.setY(i, (uv.getY(i) - 0.5) * 4 + 0.5);
+      }
+    }
+    sheet.computeBoundingBox();
+    sheet.computeBoundingSphere();
+    d.base.ocean = { mesh, original, sheet };
+    mesh.geometry = sheet;
+  }
   function position(d) {
     const { view: v, pose: p, camera: cam } = d;
     const { gutter, foot, head, safeW, safeH } = measures(d);
@@ -203,12 +235,23 @@ Art.survey = (() => {
       dx = (0.5 * (v.w + gutter)) / v.w,
       dy = (0.5 * (v.h + head - foot)) / v.h + ((p.lift || 0) * Math.cos(p.pitch)) / p.h;
     Object.assign(cam, { left: -w * dx, right: w * (1 - dx), top: p.h * dy, bottom: -p.h * (1 - dy) });
+    // At a grazing angle the bottom of the near plane formerly dipped
+    // beneath the sea, cutting a straight grey band across the picture.
+    // Keep that edge above the skyline. Moving an orthographic camera
+    // along its own axis preserves the crop and ground picking. Carry
+    // the fog interval along by the same amount to preserve visibility.
+    const tilt = Math.sin(p.pitch),
+      up = Math.cos(p.pitch);
+    const arm = Math.max(92, (12 - cam.bottom * up) / tilt),
+      back = arm * up;
+    if (v.scene?.fog) Object.assign(v.scene.fog, { near: arm + 27, far: arm + 89 });
+    cam.far = arm + 169;
     cam.updateProjectionMatrix();
-    const arm = 92,
-      back = arm * Math.cos(p.pitch);
+    const reach = Math.hypot(Math.max(-cam.left, cam.right), (Math.max(cam.top, -cam.bottom) + 1.2) / tilt);
+    if (reach + Math.hypot(p.x, p.z) > 320) offshore(d);
     cam.position.set(
       p.x + back * Math.sin(p.a),
-      focusY + arm * Math.sin(p.pitch),
+      focusY + arm * tilt,
       p.z + back * Math.cos(p.a),
     );
     cam.lookAt(p.x, focusY, p.z);

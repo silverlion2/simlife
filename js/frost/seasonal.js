@@ -452,8 +452,32 @@ Art.seasonal = (() => {
 
   // An indexed stream per material. No particle owns an Object3D and
   // a turn of the camera or a new season never touches the save's RNG.
+  // Soft edges on the two folded triangles. Work in coordinates along
+  // and across the fold. The blossom has a small notch at the wide tip,
+  // the leaf a darker midrib. One tiny mask is owned by each live stream.
+  function leafMap(spring) {
+    const n = 32,
+      rgba = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const i = (y * n + x) * 4;
+        const a = (x + y + 1) / n - 1,
+          b = (x - y) / n;
+        const tip = spring ? 0.172 * smooth((a - 0.412) * 4) * Math.exp(-136 * b * b) : 0;
+        const h = (a + tip) / (spring ? 0.806 : 0.893),
+          w = b / (spring ? 0.476 + 0.099 * a : 0.416 - 0.026 * a);
+        const tint = spring ? 255 : 255 - 69 * smooth(1 - abs(b) * 12);
+        rgba[i] = rgba[i + 1] = rgba[i + 2] = tint;
+        rgba[i + 3] = 255 * smooth((1 - h * h - w * w) * 3.24);
+      }
+    const map = new T.DataTexture(rgba, n, n);
+    map.magFilter = T.LinearFilter;
+    map.minFilter = T.LinearMipmapLinearFilter;
+    map.generateMipmaps = map.needsUpdate = true;
+    return map;
+  }
   class Stream {
-    constructor(capacity, glow, name) {
+    constructor(capacity, glow, name, spring = false) {
       const p = new T.BufferGeometry();
       const uv = [],
         indices = [];
@@ -463,14 +487,14 @@ Art.seasonal = (() => {
         indices.push(j, j + 1, j + 2, j + 2, j + 3, j);
       }
       p.setIndex(indices);
-      if (glow) p.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      p.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       this.xyz = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage);
       this.rgba = new T.BufferAttribute(new Float32Array(capacity * 16), 4).setUsage(T.DynamicDrawUsage);
       p.setAttribute("position", this.xyz);
       p.setAttribute("color", this.rgba);
       p.setDrawRange(0, 0);
       const surface = new T.MeshBasicMaterial({
-        map: glow ? Art.haze : null,
+        map: glow ? Art.haze : leafMap(spring),
         vertexColors: true,
         side: T.DoubleSide,
         depthWrite: false,
@@ -560,7 +584,7 @@ Art.seasonal = (() => {
     const glow = q === 1 || q === 3;
     const n = [236, 127, 191, 467][q];
     const rng = random(7873 + q * 71);
-    const stream = new Stream(n * (q === 1 ? 2 : 1), glow, ["落英", "流萤", "风叶", "细雪"][q]);
+    const stream = new Stream(n * (q === 1 ? 2 : 1), glow, ["落英", "流萤", "风叶", "细雪"][q], q === 0);
     const hues = [pale, [0xffe374, 0xffeda2, 0xb4f890], warm, [0xe9faff, 0xffffff, 0xdceeff]][q].map(
       (c) => new T.Color(c),
     );
@@ -597,6 +621,11 @@ Art.seasonal = (() => {
           const d2 = dx * dx + dz * dz;
           weight *= v.parley ? 0.467 * smooth((d2 - 13.175) / 19.31) : smooth((d2 - 1.32) / 4.322);
         }
+        // Blossom and autumn leaves gather along the gardens, not on
+        // the exposed timber span. Keep this fade world-anchored so
+        // petals never stick to the masonry as the visitor turns.
+        if (!glow && z > 25 && z < 42.5 && abs(x) < 4)
+          weight *= 1 - smooth((z - 25) * 0.44) * smooth((42.5 - z) * 0.24) * smooth((4 - abs(x)) * 0.58);
         if (!glow || q === 3) weight *= smooth(min(phase * 18, (1 - phase) * 12.46));
         if (weight < 0.04) continue;
         const floor = z > 28 ? 0.59 : abs(x) > 17.89 ? 0.67 : 0.032;
@@ -617,13 +646,13 @@ Art.seasonal = (() => {
           continue;
         }
         const a2 = a + u * 2.091;
-        const len = (q === 0 ? 0.057 : 0.084) * p.len;
+        const len = (q === 0 ? 0.066 : 0.09) * p.len;
         stream.leaf(
           x,
           y,
           z,
           len,
-          len * (q === 0 ? 0.79 : 0.616),
+          len * (q === 0 ? 0.984 : 0.798),
           a + u * 1.721,
           a2 + 0.39 * gust,
           0.866 * sin(a2),

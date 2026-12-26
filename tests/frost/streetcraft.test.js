@@ -1639,3 +1639,142 @@ test("southern placement caches rotation, refreshes the lot and hull and release
     for (const resource of shared) resource.removeEventListener("dispose", count);
   }
 });
+
+test("a grazing panorama keeps the near sea, wet edges and reflection coordinates across zoom and exit", () => {
+  const harbor = new A.Form(),
+    root = new T.Scene(),
+    Q = A.survey;
+  A.harbor(harbor);
+  const { water } = harbor.group.userData;
+  const original = water.sea.geometry,
+    plane = new T.Plane(new T.Vector3(0, 1, 0), 0.119),
+    ray = new T.Raycaster(),
+    axis = new T.Vector2(),
+    point = new T.Vector3();
+  root.fog = new T.Fog(0x86a1af, 31, 67);
+  const v = {
+    landscape: new T.Group(),
+    scene: root,
+    water,
+    sun: new T.DirectionalLight(),
+    gl: { shadowMap: {}, domElement: { style: {} } },
+    ctx: { clearRect() {} },
+    cityLight() {},
+    cameraStep() {},
+    refreshCity() {},
+  };
+  const bars = {
+    ".sq-panel": { offsetWidth: 232 },
+    ".sq-dock": { offsetHeight: 126 },
+    ".sq-top": { offsetHeight: 51 },
+  };
+  let removed = 0;
+  for (let i = 0; i < 2; i++) {
+    const d = { view: v, root: { querySelector: (name) => bars[name] } };
+    Q.enter(d);
+    for (const [w, h] of [
+      [960, 600],
+      [1920, 1080],
+      [3840, 1080],
+    ]) {
+      Object.assign(v, { w, h });
+      for (const pitch of [0.261, 0.372, 0.931, 1.486])
+        for (const area of [55, 136])
+          for (const clean of [true, false])
+            for (let j = 0; j < 8; j++) {
+              d.clean = clean;
+              Object.assign(d.pose, { pitch, a: (j * Math.PI) / 4, x: 33, z: 91, h: area });
+              Q.position(d);
+              const cam = d.camera;
+              const arm = cam.position.distanceTo(point.set(33, 0.99, 91));
+              near(root.fog.near, arm + 27);
+              near(root.fog.far, arm + 89);
+              for (const u of [-1, 1]) {
+                ray.setFromCamera(axis.set(u, -1), cam);
+                assert(ray.ray.intersectPlane(plane, point), "water clipped by near plane");
+                assert(Math.abs(point.clone().project(cam).z) <= 1);
+                assert(
+                  ray.intersectObject(water.sea).length || (Math.abs(point.x) < 19 && Math.abs(point.z) < 22),
+                );
+              }
+            }
+    }
+    const sheet = water.sea.geometry;
+    assert.notEqual(sheet, original);
+    sheet.addEventListener("dispose", () => removed++);
+    const { position, uv } = sheet.attributes;
+    for (let k = 0; k < position.count; k++) {
+      near(uv.getX(k), 0.5 + position.getX(k) / 94);
+      near(uv.getY(k), 0.5 - position.getZ(k) / 94);
+    }
+    Q.exit(d);
+    assert.equal(removed, i + 1);
+    assert.equal(water.sea.geometry, original);
+    assert.equal(root.fog.near, 31);
+    assert.equal(root.fog.far, 67);
+  }
+  A.release(harbor.group);
+});
+
+test("a raised watchtower clears the controls and the exposed bridge stays clear of large drifting petals", () => {
+  const B = ctx.FrostBorough,
+    Q = vm.runInContext("FrostQuayWalk", ctx);
+  const game = new F.World(F.initial(0));
+  assert(C.develop(game, B.quote(game.s, B.settlement())));
+  const tiles = game.s.civic.south.tiles,
+    at = B.index(7, 0);
+  const cam = new T.PerspectiveCamera(61, 1.6, 0.06, 186);
+  const v = {
+    scene: new T.Scene(),
+    landscape: new T.Group(),
+    feedback: 0,
+    quality: "fine",
+    mood: 0,
+    stroll: { camera: cam },
+    game,
+  };
+  A.seasonal.install(v);
+  for (let stage = 1; stage <= 3; stage++) {
+    if (stage > 1) assert.equal(B.change(tiles, { op: "rise", at }, 6), "");
+    const net = B.network(tiles);
+    v.stroll.quay = { net, work: B.crew(net, C.roster(game.s).free) };
+    const { x, z, yaw, pitch, fov } = Q.arrival(v.stroll);
+    if (stage === 1) assert.equal(fov, 61);
+    const k = (z - 28.11) / 12.46;
+    cam.position.set(x, 1.816 - 0.461 * k * k * (3 - 2 * k) + P.floor(x, z), z);
+    cam.rotation.set(pitch, yaw, 0, "YXZ");
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const roof = A.parcels.fitting(net.cells[at]),
+      p = B.point(at);
+    const high = new T.Box3().setFromObject(roof, true).max.y;
+    const tip = new T.Vector3(p.x, high + A.parcels.worldY, p.z).project(cam);
+    assert(tip.y < 0.795 && tip.y > 0.4);
+    assert(Math.hypot(x - B.point(B.gate).x, z - B.point(B.gate).z) < 9.851);
+    A.release(roof);
+  }
+  let released = 0;
+  for (const quarter of [0, 2]) {
+    game.s.civic.day = quarter * C.quarter;
+    A.seasonal.install(v);
+    const { weather } = v.seasonal;
+    const mask = weather.mesh.material.map;
+    assert(mask && mask !== A.haze);
+    mask.addEventListener("dispose", () => released++);
+    const { data, width } = mask.image;
+    assert.equal(data[3], 0);
+    assert(data[4 * (width + 1) * Math.floor(width * 0.5) + 3] > 240);
+    for (const t of [0, 1.4, 11.8, 29.98, 30, 30.02, 40.23]) {
+      A.seasonal.advance(v, t);
+      assert(weather.count > 34);
+      for (let j = 0; j < weather.count * 4; j++) {
+        const x = weather.xyz.getX(j),
+          z = weather.xyz.getZ(j);
+        assert(Math.abs(x) > 2.1 || z < 28 || z > 38);
+      }
+    }
+  }
+  A.release(v.scene);
+  assert.equal(released, 2);
+});
