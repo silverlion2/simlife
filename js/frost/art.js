@@ -907,7 +907,7 @@ const Art = (() => {
         outgoingLight=portraitLight(outgoingLight,diffuseColor.rgb,normal,vPolish,castAt,density,pores);
       }
       else if(vFinish>1.5) {
-        outgoingLight=jewel(diffuseColor.rgb,normal);
+        outgoingLight=jewel(diffuseColor.rgb,normal,castAt,density);
       }
       else if(vFinish>0.5) {
         vec3 r=roomRay(normal);
@@ -1090,7 +1090,8 @@ const Art = (() => {
       void main(){
         vec3 n=normalize(nView);
         if(n.z<0.) n=-n;
-        float detail=1.-smoothstep(.018,.104,length(fwidth(grainAt)));
+        float density=length(fwidth(grainAt));
+        float detail=1.-smoothstep(.018,.104,density);
         vec2 localUV=layer< -1.5?grainAt.xy:facePlane(grainAt);
         float grain=tooling(layer,localUV,detail);
         vec2 marks=texture2D(workMarks,localUV*1.46).rg-vec2(.42,.498);
@@ -1099,7 +1100,7 @@ const Art = (() => {
         vec3 result=base*vSoft;
         if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
         else if(layer<-.5)result=portraitLight(result,base,n,vPolish,grainAt,length(fwidth(grainAt)),0.);
-        else if(layer>1.5)result=jewel(base,n);
+        else if(layer>1.5)result=jewel(base,n,grainAt,density);
         else if(layer>.5){
           vec3 r=roomRay(n);
           float horizon=smoothstep(-.43,.147,r.y);

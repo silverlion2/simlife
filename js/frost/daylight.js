@@ -391,14 +391,48 @@ const FrostDaylight = (() => {
       }
       return mix(rgb,wet,water);
     }
-    vec3 jewel(vec3 base,vec3 n){
+    // Rough crystal. The reflecting facet follows worn armour. Internal
+    // planes are cut in the unposed stone, so their inclusions stay put.
+    vec3 jewel(vec3 base,vec3 n,vec3 at,float density){
       vec3 cut=normalize((vec4(n,0.)*viewMatrix).xyz);
       vec3 ray=roomRay(n);
       float light=max(.0,dot(cut,roomSun));
-      float facet=.827+.231*cut.y+.302*light+.252*max(0.,dot(cut,roomRim));
-      float spark=roomHighlight(ray,roomSun,12.);
-      float glint=roomHighlight(ray,roomRim,28.);
-      return base*facet+roomKey*spark*1.6+roomEdge*glint*1.25+roomSky*pow(1.-clamp(abs(n.z),0.,1.),3.)*.316;
+      float rim=max(0.,dot(cut,roomRim));
+      float farGlow=.827+.231*cut.y+.302*light+.252*rim;
+      float close=1.-smoothstep(.0054,.024,density);
+      vec3 eye=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
+      if(!isOrthographic)eye=normalize(cameraPosition-vRoomPoint);
+      float side=clamp(abs(dot(eye,cut)),0.,1.);
+      float edge=pow(1.-side,3.);
+      vec3 deep=base*farGlow;
+      if(close>.0) {
+        // Crossed growth planes refract the light from the far side.
+        vec3 q=at*vec3(12.46,8.31,13.77);
+        vec3 p=fract(vec3(q.x+q.z*.57+q.y*.29,q.y-q.z*.47,q.x*.61-q.y*.78+q.z))-.5;
+        float shear=dot(p,vec3(1.42,.96,.43));
+        float sliver=1.-smoothstep(.014,.048+.58*density,abs(shear));
+        float split=dot(p,vec3(.68,-1.41,1.1));
+        float facet=smoothstep(-.079,.079,split);
+        float caustic=roomHighlight(ray,normalize(vec3(.521,.281,-.792)),5.);
+        float path=.041+.118*light+.182*rim+.139*facet;
+        path+=.203*smoothstep(-.58,.34,shear)+.315*pow(1.-side,2.);
+        vec3 vein=base*base;
+        vec3 belly=mix(vein*vein,base,.147+.245*facet);
+        vec3 through=refract(-eye,cut,.605);
+        float fire=roomHighlight(through,-roomRim,15.)+.61*roomHighlight(through,-roomSun,9.);
+        vec3 dust=abs(fract(q.yzx*4.78+shear*.214+facet*.115)-.5);
+        float seed=(1.-smoothstep(.0,.023,dot(dust,dust)))*(1.-smoothstep(.002,.0075,density));
+        float gleam=pow(1.-abs(clamp(split+.377,-1.,1.)),24.);
+        float frost=pow(1.-abs(clamp(shear+split*.42+.311,-1.,1.)),17.);
+        vec3 body=belly*path+base*(sliver*.386+caustic*.83+.069);
+        body+=mix(base,roomSky,.34)*(gleam*.28+frost*.163+seed*.761+fire*.674);
+        body+=vec3(.676,.892,1.)*pow(smoothstep(.615,.927,ray.y),6.)*.549;
+        body+=mix(roomSoil,roomSky,.5+.5*ray.y)*(.013+.12*edge);
+        deep=mix(deep,body,close);
+      }
+      float spark=roomHighlight(ray,roomSun,12.+close*41.);
+      float glint=roomHighlight(ray,roomRim,28.+close*38.);
+      return deep+roomKey*spark*(1.6+1.7*close)+roomEdge*glint*(1.25+close)+roomSky*edge*.316;
     }
     vec3 surroundings(vec3 ray,vec3 base,float kind,float coat,float grain,float mode,float fresnel){
       float slope=1.-smoothstep(.053,.31,abs(grain));
