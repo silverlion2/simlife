@@ -2128,7 +2128,12 @@ Art.warrior = (() => {
     let updateMesh = Art.articulate(
       actor,
       studio,
-      p.pole ? { local: true, bounds: new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) } : null,
+      {
+        local: true,
+        rigid: true,
+        expression: expression ? head : null,
+        bounds: p.pole ? new T.Sphere(new T.Vector3(0, 1.31, 0), 4.91) : null,
+      },
       shadowAnchors,
     );
     if (head.userData.throat) updateMesh = Art.likeness.support(actor, head, updateMesh);

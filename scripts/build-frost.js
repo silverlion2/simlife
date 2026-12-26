@@ -55,6 +55,7 @@ const files = [
   ...[
     "daylight",
     "art",
+    "pose-stream",
     "waycoach",
     "contours",
     "coverage",

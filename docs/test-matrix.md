@@ -717,3 +717,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 脸部近景
 
 `npm run test:frost:portrait` 检查所有形象的眼睑、表情通道和颈肩接缝，轮换七种兵器并按三个桌面比例核对头盔投影。近景逐像素对照六个预设，检查光泽只覆盖眼睛和嘴唇、眨眼时被眼皮盖住、姿态停止时反射稳定。试装不得改写存档。
+
+### 同一招式的两条渲染路径
+
+`npm run test:frost:poses` 用独立 Chromium 运行七种主手的成对对练。一边启用向量指令，另一边使用原始逐点计算。逐帧核对双方全部位置、法线和颜色的单精度位模式，含正负零。确认弓臂确实换入弯曲数组、受损护甲确实凹陷，清除战损后恢复。角色创建交替使用精细和精简显示。站姿、打击、贴身交锋和倒地画面另由 `npm run test:frost:rigs` 在 WebGL 渲染。

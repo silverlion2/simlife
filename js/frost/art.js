@@ -1215,8 +1215,11 @@ const Art = (() => {
       o.removeFromParent();
       part.mesh = null;
     }
-    const pos = new T.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(T.DynamicDrawUsage);
-    const nor = new T.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(T.DynamicDrawUsage);
+    const fast = !studio && skin?.rigid && Art.poseStream?.(vertices * 3, parts, skin.expression);
+    const pos = new T.BufferAttribute(fast?.position ?? new Float32Array(vertices * 3), 3)
+      .setUsage(T.DynamicDrawUsage);
+    const nor = new T.BufferAttribute(fast?.normal ?? new Float32Array(vertices * 3), 3)
+      .setUsage(T.DynamicDrawUsage);
     geom.setIndex(ids);
     geom.setAttribute("color", colors);
     geom.setAttribute("finish", finish);
@@ -1262,6 +1265,12 @@ const Art = (() => {
       actor.userData.hitSurface.flexBow?.();
       for (const { joint: node, offset, p, n } of parts) {
         const a = joint.multiplyMatrices(inv, node.matrixWorld).elements;
+        // A bent bow, dented plate or rewound pose supplies alternate
+        // bind points. Follow those exact arrays until the rig restores them.
+        if (fast && p.buffer === fast.buffer && n.buffer === fast.buffer) {
+          fast.apply(a, offset, p.length);
+          continue;
+        }
         for (let j = 0, k = offset; j < p.length; j += 3, k += 3) {
           const u = p[j],
             v = p[j + 1],
