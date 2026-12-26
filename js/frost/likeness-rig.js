@@ -2559,39 +2559,75 @@ Art.likeness = (() => {
   // The creases below each socket and at the bridge of the nose have
   // a lit and a recessed side. Interpolate against the actual cheek
   // triangles so the fine edge of each fold stays buried in the skin.
-  function creases(f,m) {
-    const {skin,mid,age,Y,skinAt,studio} = m;
-    if(!studio)return;
-    const line = (steps,width,weight,profile) => {
-      sheet(f,complexion(skin),steps,4,(u,t)=>{
-        const [x,y] = profile(u,(t-.5)*width);
-        const arc = sin(pi*u)**.778;
-        const crest = bell(t-.253,.203), trough = bell(t-.584,.197);
-        const contrast = arc*weight;
-        const z = skinAt(x,y)+(y<0 ? .153+contrast*(.119*crest-.032*trough) : .177+contrast*(.476*crest-.064*trough));
-        const value = 1 + contrast*(.024*crest-.549*trough);
-        return [x,Y(y),z,value,value*(1-.078*contrast),value*(1-.034*contrast)];
+  function creases(f, m) {
+    const { skin, mid, age, Y, sections, studio } = m;
+    if (!studio) return;
+    // These narrow sheets have the same pores and wet sheen as the
+    // triangular patch underneath, even at glancing angles to the sun.
+    const original = f.group.userData.skinGrain;
+    const first = f.parts.get(complexion(0).material).p.length / 3;
+    const surface = {},
+      grain = [];
+    const line = (steps, width, weight, profile) => {
+      sheet(f, complexion(skin), steps, 4, (u, t) => {
+        const [x, y] = profile(u, (t - 0.5) * width);
+        const arc = sin(pi * u) ** 0.778;
+        const crest = bell(t - 0.253, 0.203),
+          trough = bell(t - 0.584, 0.197);
+        const contrast = arc * weight;
+        const depth = cheekHeight(sections, x, y, surface);
+        const { a, b, c, u: wa, v: wb, w: wc } = surface;
+        grain.push(Math.round(original[a / 3] * wa + original[b / 3] * wb + original[c / 3] * wc));
+        const z =
+          depth +
+          (y < 0
+            ? 0.153 + contrast * (0.119 * crest - 0.032 * trough)
+            : 0.177 + contrast * (0.32 * crest - 0.055 * trough));
+        const value = 1 + contrast * (0.024 * crest - 0.549 * trough);
+        return [x, Y(y), z, value, value * (1 - 0.078 * contrast), value * (1 - 0.034 * contrast)];
       });
-      softenEdge(f,m,steps,4,(u,t)=>1-.728*sin(pi*t)**.6*band(min(u,1-u),.041,.271));
+      softenEdge(
+        f,
+        m,
+        steps,
+        4,
+        (u, t) => 1 - 0.728 * sin(pi * t) ** 0.6 * band(min(u, 1 - u), 0.041, 0.271),
+      );
     };
-    for(const d of sides) {
-      const h=mid*d;
-      line(22,7.41,.567+.316*age,(u,r)=>{
-        const k=d>0?u:1-u;
-        return [h+d*(61.54*k-29.8),-7.31-10.42*sin(k*pi*.926)+1.39*d+2.71*k+r];
+    for (const d of sides) {
+      const h = mid * d;
+      line(22, 7.41, 0.567 + 0.316 * age, (u, r) => {
+        const k = d > 0 ? u : 1 - u;
+        return [h + d * (61.54 * k - 29.8), -7.31 - 10.42 * sin(k * pi * 0.926) + 1.39 * d + 2.71 * k + r];
       });
-      line(14,6.56,.23+.336*age,(u,r)=>{
-        const k=d>0?u:1-u;
-        return [h+d*(42.17*k-19),-15.56-7.49*sin(k*pi*.871)+d+2.17*k+r];
+      line(14, 6.56, 0.23 + 0.336 * age, (u, r) => {
+        const k = d > 0 ? u : 1 - u;
+        return [h + d * (42.17 * k - 19), -15.56 - 7.49 * sin(k * pi * 0.871) + d + 2.17 * k + r];
       });
-      line(11,5.52,.227+.314*age,(u,r)=>[d*(8.71+5.52*u+1.661*sin(pi*u))-r,24.76+26.73*u+d*2.657]);
+      line(11, 5.52, 0.227 + 0.314 * age, (u, r) => [
+        d * (8.71 + 5.52 * u + 1.661 * sin(pi * u)) - r,
+        24.76 + 26.73 * u + d * 2.657,
+      ]);
     }
-    if (age>0)for(let i=0;i<2;i++) {
-      line(24,5.291,.123+.368*age,(u,r)=>{
-        const x=(u-.5)*(121-i*21.17);
-        return [x,58.23+i*16.63+r+1.75*cos(.063*x+1.14*i)+.5*sin(.311*x-2.1*i)-.00141*x*x];
-      });
-    }
+    if (age > 0)
+      for (let i = 0; i < 2; i++) {
+        line(24, 5.291, 0.123 + 0.368 * age, (u, r) => {
+          const x = (u - 0.5) * (121 - i * 21.17);
+          return [
+            x,
+            58.23 +
+              i * 16.63 +
+              r +
+              1.75 * cos(0.063 * x + 1.14 * i) +
+              0.5 * sin(0.311 * x - 2.1 * i) -
+              0.00141 * x * x,
+          ];
+        });
+      }
+    const mask = new Int8Array(first + grain.length);
+    mask.set(original);
+    mask.set(grain, first);
+    f.group.userData.skinGrain = mask;
   }
 
   function sculpt(f, look, studio, tracks = null) {

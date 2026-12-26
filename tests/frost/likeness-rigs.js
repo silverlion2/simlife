@@ -142,6 +142,19 @@ async function likeness() {
       const p = behind(body.p);
       const hair = behind(f.parts.get(Art.pelt(0).material).p);
       const skull = f.group.userData.throat.offset;
+      if (studio) {
+        // The eyebrows, eyelids, ears and throat are outside this window.
+        // Read only added folds above the brow, in front of the skull.
+        const mask = f.group.userData.skinGrain;
+        let folds = 0;
+        for (let i = skull; i < p.length; i += 3) {
+          if (Math.abs(p[i]) > 0.043 || p[i + 1] < 0.055 || p[i + 1] > 0.083 || p[i + 2] > -0.065)
+            continue;
+          ensure(mask[i / 3] > 119, "unlit forehead seam " + [face, i / 3, mask[i / 3]]);
+          folds++;
+        }
+        ensure(folds > 75, "missing forehead detail " + [face, folds]);
+      }
       const width = [[0, 0], [0, 0]];
       for (let i = 0; i < p.length; i += 3) {
         if (p[i + 1] <= -0.054 || p[i + 1] >= -0.038 || Math.abs(p[i + 2]) >= 0.032) continue;
