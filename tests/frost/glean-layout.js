@@ -18,6 +18,8 @@ async function fields() {
     btn,
     detailTools:
       btn("examine", "↗", "expand loupe") +
+      btn("caseLight", "原光 L", "case-light") +
+      btn("casePhoto", "留影 F", "case-photo") +
       '<div class="studio-tools">' +
       btn("detail:-1", "−") +
       btn("detail:0", "100%") +
@@ -40,7 +42,11 @@ async function fields() {
   const u = G.state();
   const view = {
     gleanMode: 1,
-    preview(canvas, mode, gear) {
+    preview(canvas, mode, gear, tide, angle, crop) {
+      const frame = crop || { angle: -2.41, zoom: 1.75, offset: 0.33 };
+      this.inspection = { crop: () => frame };
+      if (crop && (angle !== crop.angle || crop.zoom !== 1.75 || crop.offset !== 0.33))
+        throw Error("crop reset");
       if (gear === g.s.equip || !gear.includes(u.before ? g.s.equip[u.pick.slot] : u.pick))
         throw Error("wrong equipment");
       if (!canvas || u.body === !!mode) throw Error("wrong framing");
@@ -110,6 +116,26 @@ async function fields() {
     }
     if (mode === 2) {
       w.classList.add("inspecting");
+      const anchor = $(".gl-compare"),
+        sheet = $(".gl-sheet"),
+        entries = $(".gl-list");
+      const savedPose = view.inspection.crop();
+      const trial = sheet.innerHTML;
+      if (!anchor || !view.inspection.gleanPiece) throw Error("missing comparison target");
+      anchor.focus();
+      for (let i = 1; i >= 0; i--) {
+        FrostGleanUI.compare(g, view, u, svc.armory, i);
+        if (
+          view.inspection.crop() !== savedPose ||
+          document.activeElement !== anchor ||
+          $(".gl-list") !== entries
+        )
+          throw Error("comparison moved the camera, keyboard focus or ledger");
+        if (Number(u.before) !== i || !$(".gl-part").textContent.startsWith(i ? "身上" : "试穿"))
+          throw Error("stale item label");
+        if ((sheet.innerHTML === trial) !== !i) throw Error("incorrect comparison details");
+      }
+      if (JSON.stringify(g.s) !== original) throw Error("comparison modified save");
       for (const el of w.querySelectorAll("#mannequin, .gl-preview button")) {
         const b = el.getBoundingClientRect();
         const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);

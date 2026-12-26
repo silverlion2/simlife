@@ -922,6 +922,7 @@ const FrostView = (() => {
       if (this.inspection) {
         this.inspection.detach();
         this.inspection.onDispose?.();
+        this.inspection.releaseShadow?.();
         release(this.inspection.scene);
         this.inspection = null;
       }
@@ -1066,6 +1067,7 @@ const FrostView = (() => {
         beacon = blueprint === "tower";
       const pole = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pole;
       const pair = figure && !fitting && FrostArsenal.profile(equip[0]).skin === FrostTechniques.pair;
+      const displayedPole = pole && canvas.id === "mannequin" && !blueprint?.portrait;
       const trinket = blueprint?.trinket;
       const mechanism = blueprint?.gearwork;
       const ornament = blueprint?.ornament;
@@ -1127,7 +1129,10 @@ const FrostView = (() => {
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
       if (dragon) subject.userData.pose({ hp: 1, max: 1 }, 0.89);
       if ((figure && !fitting) || foe)
-        subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
+        subject.userData.pose({
+          x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0,
+          displayPole: displayedPole ? 1 : 0,
+        }, 0.76);
       subject.position.set(0, 0, 0);
       if (ornament) subject.position.y = 1.546;
       if (mechanism) {
@@ -1144,7 +1149,9 @@ const FrostView = (() => {
       // aspect for a portrait slot. Measure before fitting the weapon racks.
       const mannequin = canvas.id === "mannequin";
       const dimensions = [canvas.width, canvas.height];
-      let expanded = false;
+      // An item comparison can replace the model without leaving the loupe.
+      // Its first render must already have the full-size camera and lighting.
+      let expanded = !!canvas.closest?.("#window.inspecting");
       const resolution = () => {
         let [w, h] = dimensions;
         if (mannequin || expanded) {
@@ -1211,6 +1218,10 @@ const FrostView = (() => {
         pedestal.visible = false;
         Art.likeness.light(scene);
       }
+      const switchLight = mannequin && Art.dais.lights(scene);
+      const releaseShadow = mannequin && figure && !fitting
+        ? Art.dais.cast(this.studio, scene, this.quality)
+        : undefined;
       const center = folio ? folio.center : face ? face.center :
         resident != null
           ? [1.243, 1.337, 0.839, 1.904, 2.174, 2.363][resident]
@@ -1231,7 +1242,7 @@ const FrostView = (() => {
                         : beacon
                           ? frame.max.y * 0.462
                           : figure
-                            ? pole
+                            ? pole && !displayedPole
                               ? 1.579
                               : 1.336
                             : frame.max.y * 0.35;
@@ -1263,7 +1274,7 @@ const FrostView = (() => {
                           : beacon
                             ? frame.max.y + 2.494
                             : figure
-                              ? pole
+                              ? pole && !displayedPole
                                 ? 4.133
                                 : regalia.badges & 32 && !fitting && canvas.id === "mannequin"
                                   ? 3.96
@@ -1587,6 +1598,17 @@ const FrostView = (() => {
         canvas.style.opacity = "0";
         live = true;
       };
+      const lamp = mannequin && canvas.parentElement.querySelector(".case-light");
+      const illuminate = () => {
+        const number = expanded ? (this.caseLight || 0) : 0;
+        if (!lamp || !switchLight) return;
+        switchLight(number);
+        const name = Art.dais.names[number];
+        canvas.parentElement.dataset.lamp = String(number);
+        lamp.querySelector("span").textContent = name;
+        lamp.title = "当前为" + name + "，按 L 切换照明";
+        lamp.setAttribute("aria-label", lamp.title);
+      };
       const fit = () => {
         const changed = resolution();
         if (rack && !expanded) rack.resize();
@@ -1596,6 +1618,7 @@ const FrostView = (() => {
       };
       this.inspection = {
         scene,
+        releaseShadow,
         detach,
         angle: () => subject.rotation.y,
         turn: (d) => paint(subject.rotation.y + d),
@@ -1632,12 +1655,23 @@ const FrostView = (() => {
           animation = requestAnimationFrame(tick);
         },
         magnify,
+        plate: lamp ? (transparent) => {
+          if (!expanded || live || dragging || scheduled || animation) return;
+          return Art.dais.plate(this.studio, scene, cam, pedestal, this.caseLight || 0, transparent);
+        } : null,
+        light: lamp ? () => {
+          if (!expanded) return;
+          this.caseLight = ((this.caseLight || 0) + 1) % Art.dais.names.length;
+          illuminate();
+          paint(subject.rotation.y);
+        } : null,
         crop: () => ({ angle: subject.rotation.y, zoom, offset }),
         resize: () => {
           if (fit()) paint(subject.rotation.y);
         },
         enlarge: (active) => {
           expanded = active;
+          illuminate();
           fit();
           magnify(0);
         },
@@ -1676,12 +1710,16 @@ const FrostView = (() => {
         e.preventDefault();
         magnify(-Math.sign(e.deltaY));
       };
-      canvas.onkeydown = (e) => {
+      // In the loupe the canvas and the surrounding tool buttons share
+      // keyboard control. A key consumed by the target must be applied once.
+      const steer = (e) => {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           e.preventDefault();
           this.inspection.turn(e.key === "ArrowLeft" ? -0.34 : 0.34);
-        } else if (expanded || ((rack || ornament) && !e.ctrlKey && !e.altKey && !e.metaKey)) {
+        } else if (expanded || rack || ornament) {
           if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+            if (!expanded && zoom === 1) return;
             e.preventDefault();
             offset += (height * (e.key === "ArrowUp" ? 0.093 : -0.093)) / zoom;
             paint(subject.rotation.y);
@@ -1691,6 +1729,8 @@ const FrostView = (() => {
           }
         }
       };
+      this.inspection.steer = canvas.onkeydown = steer;
+      if (expanded) illuminate();
       if (rack) scaleLabel();
       paint(angle ?? (rack && !fitting ? rack.angle : initial));
     }

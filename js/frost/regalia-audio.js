@@ -3,6 +3,16 @@
 // the return at the wheel's actual turning point so a stopped wheel falls silent.
 const FrostRegaliaAudio = (() => {
   const audio = typeof module !== "undefined" ? require("./warband-audio") : FrostWarbandAudio;
+  // The ten shards draw a single breath. A freeze suspends the same
+  // turn and may bring its visual warning back after the ice breaks.
+  const heard = new WeakMap();
+  function scatter(context, bus, e, g, camera) {
+    if (!context || !bus || heard.get(e) === e.turn) return;
+    heard.set(e, e.turn);
+    const { ring, breath } = audio.voice(context, bus, e, g.h, camera);
+    breath(394, 2492, 1.87, 0.138, 0.082);
+    ring([567, 419, 1516][g.zone], [921, 818, 2213][g.zone], 0.117, 0.034);
+  }
   function play(context, bus, p, hero, camera) {
     if (p.kind === "hit") return; // the live armour or heel already sounded
     const { ring, breath } = audio.voice(context, bus, p, hero, camera);
@@ -68,6 +78,6 @@ const FrostRegaliaAudio = (() => {
       }
     }
   }
-  return { play };
+  return { play, scatter };
 })();
 if (typeof module !== "undefined") module.exports = FrostRegaliaAudio;

@@ -111,11 +111,15 @@ Art.residents = (() => {
       const distance = visitor
         ? Math.hypot(visitor.x - person.position.x, visitor.z - person.position.z)
         : Infinity;
+      // When the lens visits the resident's lamp the two speakers have
+      // not walked away. Keep their feet and heading at the exchange.
+      const speaking = visitor?.portrait && visitor.actor === person;
       const engage =
-        visitor &&
-        (!line || line.subject === person) &&
-        distance < 3.36 &&
-        (!visitor.interest || visitor.interest.neighbor === i || distance < 2.42);
+        speaking ||
+        (visitor &&
+          (!line || line.subject === person) &&
+          distance < 3.36 &&
+          (!visitor.interest || visitor.interest.neighbor === i || distance < 2.42));
       // Take turns cheering at the streamers rather than stopping the
       // whole street at once. The visitor and conversations take priority.
       const beat = (t + i * 4.417) % 15.673;
@@ -132,7 +136,11 @@ Art.residents = (() => {
       const face = visitor
         ? Math.atan2(visitor.x - person.position.x, visitor.z - person.position.z)
         : walkYaw;
-      const desired = engage ? face : walkYaw + wrap(-sign * 1.295 - walkYaw) * pause;
+      const desired = speaking
+        ? (visitor.heading ?? face)
+        : engage
+          ? face
+          : walkYaw + wrap(-sign * 1.295 - walkYaw) * pause;
       // A visitor can arrive directly behind a walker. Rotate the shoulders
       // over two short steps before raising a hand, even on a slow frame.
       const reach = 5.92 * dt;
@@ -156,6 +164,7 @@ Art.residents = (() => {
           (1.094 * person.scale.y * Art.neighbor.stepReach[i] * Math.max(0.29, stride));
       else if (pivot) phase += Math.abs(spin) * 1.937;
       const actor = Art.streetcraft?.resident(person, visitor, u.calendar) || u;
+      if (speaking) return; // The close camera already posed the visible body.
       actor.stride(t, phase + pi / 2, stride, Math.max(-0.93, Math.min(0.93, remaining)), greet);
     };
     u.walk(0, null, 0);

@@ -6,43 +6,47 @@ const fs = require("node:fs"),
   path = require("node:path");
 const { chromium } = require("playwright");
 const Bake = require("./render-frost-ballads");
+const jobs = require("../js/frost/wayside").passengers;
+const luggage = require("./frost-packs");
 const width = 204,
   height = 256,
   steps = 16,
-  people = 8,
+  people = jobs.length,
   rows = people + 2;
 const foot = Bake.foot - (Bake.height - height);
 const out = path.resolve(process.env.FROST_RESCUE_DEST || path.resolve(__dirname, "../assets/frost"));
-const { PI, sin, cos, abs } = Math;
+const { PI, sin, cos } = Math;
 function porter(Art, k) {
-  const road = k >> 1,
-    role = k % 2;
+  const job = jobs[k];
   const { T, Form, alloy, lit } = Art;
   // Vary stature, tailoring and gear independently from the townsfolk.
-  const faces = [2, 1, 3, 2, 4, 1, 5, 3];
+  const faces = [4, 2, 1, 3, 2, 4, 4, 1, 5, 2, 3, 1];
   const palette = [
+    [0xb67d55, 0x473021, 0x926746, 0x694129, 0xa37145, 0x261918, 0x1d3232, 1.023, 1.013],
     [0xd8986c, 0x553522, 0xc89e6b, 0x294936, 0xc6954f, 0x142c22, 0x574521, 1.01, 1.06],
     [0xbb774d, 0x39271c, 0x8c705b, 0x795532, 0xcaba7e, 0x3a281b, 0x233714, 0.981, 0.946],
     [0xbf7e59, 0x532b22, 0xc1724a, 0x804027, 0xeeb04c, 0x372020, 0x493341, 1.029, 1.098],
     [0x895441, 0x2c1914, 0x684833, 0x4f3634, 0xd5a64b, 0x312534, 0x212931, 0.99, 1.041],
+    [0xb9875f, 0x473321, 0x9f7754, 0x324856, 0xd69f6c, 0x19262d, 0x252632, 0.992, 0.978],
     [0xb97f66, 0x827767, 0xddc9b4, 0x4b427f, 0xc99d61, 0x252249, 0x273a51, 1.004, 0.98],
     [0xf0c292, 0x58432c, 0x986e49, 0x633156, 0xe5c88c, 0x381d3c, 0x442331, 1.034, 0.947],
     [0xc18158, 0x472a1e, 0xab7146, 0x12405b, 0xf9bb6d, 0x132738, 0x314737, 0.965, 0.94],
+    [0xc19173, 0x311c12, 0x634e3b, 0x425940, 0xaf875c, 0x172534, 0x243532, 1.019, 1.021],
     [0xe8b579, 0x342418, 0x834831, 0x266160, 0xeec266, 0x123738, 0x412f43, 1.014, 1.132],
+    [0x8e5440, 0x2c1a12, 0x75513b, 0x6e2f21, 0xce9f60, 0x28150c, 0x413124, 1.01, 0.997],
   ][k];
   palette[0] = Art.complexion(palette[0]);
-  const root = Art.neighbor(faces[k], palette, true);
+  const root = Art.neighbor(faces[k], palette, true, true);
   root.rotation.y = 1.113;
   root.scale.multiplyScalar(75);
   const torso = root.userData.coat;
-  const hips = torso.parent;
+  const hip = new T.Vector3(0, Art.neighbor.hip, 0);
   const head = root.userData.expression.head;
-  const arms = torso.children.filter((o) => Math.abs(o.position.y - 1.266) < 0.01);
-  const legs = hips.children.filter((o) => Math.abs(o.position.y - 0.801) < 0.01);
-  const carry = arms[0].children[0];
+  const arms = ["left", "right"].map((s) => root.getObjectByName(s + "-upper-arm"));
+  const [carry, free] = ["left", "right"].map((s) => root.getObjectByName(s + "-bracer"));
+  if (!arms.every(Boolean) || !carry || !free) throw Error("Missing escort sockets " + k);
   const brass = alloy(0xd6a14b),
-    iron = alloy(0x3a3f48),
-    grain = 0x7c4a2f;
+    iron = alloy(0x3a3f48);
   const lamp = new Form();
   lamp.hoop(brass, 0, -0.051, 0, 0.076, 0.012, 0, PI / 2, 0, 12);
   lamp.rod(brass, 0, -0.123, 0, 0.162, 0.04, 0.159);
@@ -54,90 +58,37 @@ function porter(Art, k) {
     lamp.rod(brass, 0.071 * sin(a), -0.205, 0.071 * cos(a), 0.015, 0.157, 0.015);
   }
   const lampBody = lamp.bake();
-  lampBody.position.set(0, -0.322, 0.038);
+  lampBody.position.set(0, -0.347, 0.021);
   carry.add(lampBody);
-  const pack = new Form();
-  pack.box(0x462d22, 0, 1.091, -0.221, 0.439, 0.529, 0.282);
-  pack.box(grain, 0, 1.231, -0.312, 0.462, 0.188, 0.192);
-  pack.box(0x9c6734, 0, 1.303, -0.283, 0.462, 0.088, 0.298);
-  for (const s of [-1, 1]) {
-    pack.box(0xb68b54, s * 0.147, 1.096, -0.394, 0.044, 0.492, 0.047);
-    pack.box(brass, s * 0.147, 1.133, -0.412, 0.073, 0.062, 0.036);
-    pack.beam(0x7c4a2c, [s * 0.139, 1.305, -0.277], [s * 0.171, 1.37, 0.066], 0.035);
-  }
-  if (road === 0) {
-    for (let i = 0; i < 7; i++) {
-      const x = (i - 3) * 0.049,
-        h = 1.441 + 0.045 * (i % 4);
-      pack.beam(0x598055, [x, 1.324, -0.293], [x * 1.22, h, -0.411], 0.026);
-      for (let j = 0; j < 3; j++) {
-        const t = j * 0.63 + 0.52;
-        pack.rock(
-          [0x87b969, 0x46663a, 0xcfab4b][j],
-          x * 1.19,
-          h + 0.027 * j,
-          -0.426 + 0.029 * j,
-          0.05,
-          0.153,
-          0.057,
-          -t,
-          0.28,
-          i * 0.271,
-        );
-      }
-    }
-  } else if (road === 1) {
-    pack.beam(0xbd844c, [-0.279, 0.821, -0.41], [0.227, 1.414, -0.401], 0.057);
-    pack.beam(iron, [-0.031, 1.616, -0.413], [0.431, 1.221, -0.399], 0.084, 0.073);
-    pack.rod(brass, 0.167, 1.374, -0.407, 0.137, 0.092, 0.133);
-    pack.beam(iron, [0.41, 1.249, -0.398], [0.425, 1.148, -0.388], 0.048, 0.066);
-    pack.beam(iron, [-0.062, 1.592, -0.415], [0.051, 1.546, -0.415], 0.105);
-  } else if (road === 2) {
-    for (const s of [-1, 0, 1]) {
-      pack.rod(0xefd6a0, s * 0.119, 1.438, -0.31, 0.108, 0.347 + 0.081 * s, 0.11, -0.163, 0.14);
-      pack.rod(brass, s * 0.119, 1.497, -0.325, 0.119, 0.058, 0.119, -0.163, 0.14);
-      pack.rod(0x451e17, s * 0.119, 1.614 + 0.04 * s, -0.335, 0.062, 0.018, 0.062, -0.163, 0.14);
-    }
-  } else {
-    for (const d of [-1, 0, 1])
-      pack.hoop(d ? 0x8d5b27 : 0xe2b457, -0.231 + d * 0.036, 1.122, -0.272, 0.212, 0.027, 0, PI / 2, 0, 20);
-    pack.rod(0xc18e49, 0, 1.391, -0.294, 0.154, 0.612, 0.15, 0, 0, PI / 2);
-    for (const s of [-1, 1]) pack.rod(iron, 0.176 * s, 1.391, -0.294, 0.163, 0.056, 0.16, 0, 0, PI / 2);
-  }
-  torso.add(pack.bake());
+  const packBody = luggage(Art, job);
+  packBody.position.set(0, Art.neighbor.shoulder(faces[k]) - 1.37, -0.028);
+  packBody.scale.set(0.875, 1, 0.915);
+  torso.add(packBody);
   const angle = new T.Quaternion(),
     point = new T.Vector3(),
     projection = new T.Matrix4().makeRotationX(0.064);
   const light = () => point.set(0, -0.206, 0).applyMatrix4(lampBody.matrixWorld).applyMatrix4(projection);
   function pose(index) {
-    const running = index < 10,
-      waiting = index === 10 || index === 11;
+    const running = index < 10;
     const phase = running ? index * PI * 0.2 : 0;
     const wave = index === 12 ? 0.55 : index === 13 ? 0.97 : 0;
     const guard = index >= 14 ? (index === 14 ? 0.42 : 0.96) : 0;
-    root.userData.stride(0.791 + index / 20, phase, 0, 0, wave, 0, 0);
+    // Keep the same planted soles, draping and breathing as the town.
+    // Move only the upper body at the waist for the two guarding poses.
+    root.userData.stride(0.791 + index / 20, phase, running ? 1 : 0, 0, 0);
     const lift = sin(phase);
     const stride = running ? 1 : 0;
-    hips.position.y = 0.015 + (running ? 0.064 * abs(cos(phase)) - 0.027 : 0) - guard * 0.16;
-    torso.rotation.x = 0.045 + stride * 0.071 + guard * 0.121;
-    torso.rotation.y = 0.088 * lift;
-    torso.position.z = -0.066 - stride * 0.022 - guard * 0.088;
+    torso.rotation.x += 0.036 + stride * 0.052 + guard * 0.36;
+    torso.rotation.y += 0.075 * guard;
+    torso.position.copy(hip).applyQuaternion(torso.quaternion).multiplyScalar(-1).add(hip);
     head.rotation.x = 0.02 - 0.037 * stride + 0.133 * guard - 0.126 * wave;
     head.rotation.y = -0.128 - (index === 11 ? 0.31 : 0) + 0.076 * lift;
     arms[0].rotation.x = -0.346 + lift * 0.194 - 0.133 * guard - 0.226 * wave;
     carry.rotation.x = -0.816 - 0.097 * cos(phase) - 0.391 * guard;
-    if (!wave) {
-      arms[1].rotation.x = -0.052 - lift * 0.647 - 0.291 * guard;
-      arms[1].children[0].rotation.x = -0.284 - 0.591 * stride - guard * 1.294;
-    }
-    for (let j = 0; j < 2; j++) {
-      const a = phase + j * PI;
-      legs[j].rotation.x =
-        stride * (-0.633 * sin(a) - 0.18 * Math.max(0, cos(a))) - guard * (j ? 0.288 : 0.74);
-      legs[j].children[0].rotation.x =
-        stride * (0.23 + 0.898 * Math.max(0, cos(a))) + guard * (j ? 1.12 : 0.92);
-    }
-    if (waiting) hips.position.y += index === 11 ? 0.012 : 0;
+    arms[1].rotation.x = -0.052 - lift * 0.518 - 0.389 * guard - wave * 0.981;
+    arms[1].rotation.z = 0.057 + wave * 0.379;
+    free.rotation.x = -0.294 - 0.417 * stride - guard * 1.54 - wave * 1.71;
+    free.rotation.z = 0.17 * sin(6.87 * wave);
     root.userData.hitSurface.repose();
     carry.getWorldQuaternion(angle);
     lampBody.quaternion.copy(angle.invert());
@@ -438,7 +389,7 @@ function lampHalo(frame, point, scale) {
     }
 }
 async function bake() {
-  const Art = Bake.kit(["smith", "visage", "townsfolk"].map((n) => "js/frost/" + n + ".js"));
+  const Art = Bake.kit(["smith", "visage", "streetcraft", "townsfolk"].map((n) => "js/frost/" + n + ".js"));
   const sheet = Buffer.alloc(steps * rows * width * height * 4);
   const ratio = 1.36;
   for (let k = 0; k < rows; k++) {
@@ -467,7 +418,7 @@ async function bake() {
         );
     }
     Art.release(rig.root);
-    console.log("escort", k);
+    console.log("escort", k, jobs[k] || "freight");
   }
   const browser = await chromium.launch({
     executablePath:

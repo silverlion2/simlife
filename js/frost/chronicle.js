@@ -404,7 +404,7 @@ const FrostChronicle = (() => {
     if (g.zone === 2 && wins === 1 && g.accessible(3)) return progress + "已开启沉潮海堤。";
     return progress + (next ? `第 ${next} 阶胜利可得 ${next * (g.zone + 1)} 枚魂核。` : "");
   }
-  function results(g, { btn }) {
+  function results(g, { btn, lesson = "" }) {
     const win = g.result === "victory",
       a = g.s.saga,
       trail = g.trail,
@@ -464,7 +464,7 @@ const FrostChronicle = (() => {
     } else if (win) {
       desc = cleared(g, next);
       if (next) secondary += btn("nextRank", `挑战第 ${next} 阶`, "next-rank");
-    }
+    } else if (lesson && g.result === "defeat" && g.zone >= 0 && g.zone < 3 && g.rank === 1) desc = lesson;
     if (!win && !leg && !a.aid) desc += " 也可在设置开启战斗援助。";
     const stats = `<small>击破防御 ${g.breaks} 次　完美闪避 ${g.parries} 次${a.ship ? "　船队支援 " + g.salutes + " 次" : ""}${trail ? "　引航灯 " + trail.lamps + " / 2" : ""}</small>`;
     return {

@@ -53,6 +53,105 @@ async function piers() {
     check(resource.size === 0, label + " stale resources " + resource.size);
     return { label, meshes, objects, triangles, signature, roof, props };
   }
+  // The portrait uses an additional fill lamp. Neither type of studio
+  // may drift in temperature or strength after repeated comparisons.
+  for (const portrait of [true, false]) {
+    const studio = new T.Scene();
+    const rim = new T.DirectionalLight(0xaf5c24, 2.15);
+    rim.position.set(4, 6, -4);
+    studio.add(new T.DirectionalLight(0xffedca, 2.36), rim, new T.HemisphereLight(0xffffff, 0x746062, 1.52));
+    if (portrait) Art.likeness.light(studio);
+    const light = Art.dais.lights(studio);
+    const status = () =>
+      JSON.stringify(studio.children.map((l) => [l.position, l.color, l.intensity, l.groundColor]));
+    const origin = status();
+    for (let n = 0; n < 30; n++) {
+      light(1);
+      const fire = status();
+      light(2);
+      check(fire !== origin && fire !== status() && status() !== origin, "indistinguishable lighting");
+      light(0);
+      check(status() === origin, "changed the dye reference");
+    }
+  }
+  // Exercise the actual exporter, including interruption and reuse, against
+  // a small deterministic framebuffer. The desktop run uses the GPU.
+  const target = document.createElement("canvas");
+  const stand = { visible: true };
+  const photoScene = new T.Scene();
+  const key = new T.DirectionalLight();
+  const contact = Art.shadow(0.7);
+  const hiddenContact = Art.shadow(0.2);
+  hiddenContact.visible = false;
+  photoScene.add(key, contact, hiddenContact);
+  const device = {
+    shadowMap: { enabled: false, type: T.BasicShadowMap },
+    domElement: target,
+    capabilities: { maxTextureSize: 256 },
+    getContext: () => ({ isContextLost: () => false }),
+    setSize: (w, h) => {
+      target.width = w;
+      target.height = h;
+    },
+    render: () => {
+      const ctx = target.getContext("2d");
+      ctx.fillStyle = "#852931";
+      ctx.fillRect(80, 40, 76, 85);
+      if (stand.visible) ctx.fillRect(10, 125, 205, 8);
+      if (contact.visible) ctx.fillRect(14, 140, 180, 8);
+    },
+  };
+  device.setSize(128, 80);
+  const read = async (light, cut) => {
+    const pending = Art.dais.plate(device, photoScene, null, stand, light, cut);
+    check(stand.visible && target.width === 128 && target.height === 80, "studio not immediately reusable");
+    check(contact.visible && !hiddenContact.visible, "altered contact visibility");
+    device.render(); // next scene may already be on screen by the time the PNG is ready
+    const image = await createImageBitmap(await pending);
+    check(image.width === 256 && image.height === 160, "lost plate aspect");
+    const still = document.createElement("canvas");
+    still.width = 256;
+    still.height = 160;
+    const ctx = still.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    image.close();
+    const pixel = (x, y) => ctx.getImageData(x, y, 1, 1).data;
+    check(pixel(93, 46).join() === "133,41,49,255", "changed subject colour");
+    check(pixel(15, 127)[3] === (cut ? 0 : 255), "stand on cutout or hole in backing");
+    check(pixel(16, 141)[3] === (cut ? 0 : 255), "contact on cutout");
+    check(pixel(15, 20)[3] === (cut ? 0 : 255), "backdrop");
+    return pixel(50, 96);
+  };
+  const resetShadow = Art.dais.cast(device, photoScene, "fine");
+  check(key.castShadow && key.shadow.mapSize.x === 256 && device.shadowMap.enabled, "soft key light");
+  const [warm, frost] = await Promise.all([read(1, false), read(2, false), read(1, true)]);
+  check(warm[0] > frost[0] && frost[2] > warm[2], "lights on plate");
+  resetShadow();
+  check(
+    !key.castShadow && !device.shadowMap.enabled && device.shadowMap.type === T.BasicShadowMap,
+    "studio leak",
+  );
+  Art.release(photoScene);
+  let lost = false;
+  try {
+    await Art.dais.plate(
+      {
+        ...device,
+        render: () => {
+          throw Error("interrupted");
+        },
+      },
+      null,
+      null,
+      stand,
+      1,
+      true,
+    );
+  } catch (e) {
+    lost = e.message === "interrupted";
+  }
+  check(lost && stand.visible && target.width === 128 && target.height === 80, "interrupted capture restore");
+
   for (const r of [1.08, 1.248, 2.903, 6.638]) {
     const dial = Art.dais.pedestal(r);
     const box = new T.Box3().setFromObject(dial, true);

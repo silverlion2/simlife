@@ -865,21 +865,49 @@ Art.carapace = (() => {
     flex(arm.wrist, f.wrist, k);
     flex(arm.thumb, f.thumb, k);
   }
+  // A bonded crab closes on a turning shin. Keep the rigid segments at
+  // their drawn lengths by opening the elbow first, then fold the wrist
+  // onto the captured facet. The old bend plane selects the near solution.
+  function reach(arm, tip, to, weight) {
+    const { elbow, wrist } = arm;
+    const a = wrist.position.clone().applyQuaternion(elbow.quaternion);
+    const hand = tip.clone().sub(a).applyQuaternion(elbow.quaternion.clone().invert());
+    const length = a.length(),
+      palm = hand.length();
+    const axis = to.clone().normalize();
+    const pole = a.clone().addScaledVector(axis, -a.dot(axis));
+    if (pole.lengthSq() < 1e-9 || to.lengthSq() < 1e-9) return;
+    const depth = clamp(to.length(), Math.abs(length - palm) + 0.001, length + palm - 0.001);
+    const along = (length * length + depth * depth - palm * palm) / (2 * depth);
+    const bend = Math.sqrt(Math.max(0, length * length - along * along));
+    function aim(joint, from, end, limit) {
+      const angle = from.angleTo(end);
+      if (!(angle > 1e-6)) return;
+      const rotation = new T.Quaternion().setFromUnitVectors(from.normalize(), end.normalize());
+      joint.quaternion.premultiply(new T.Quaternion().slerp(rotation, weight * Math.min(1, limit / angle)));
+    }
+    aim(elbow, a, pole.setLength(bend).addScaledVector(axis, along), 0.52);
+    const end = to.applyQuaternion(elbow.quaternion.clone().invert()).sub(wrist.position);
+    aim(wrist, hand, end, 0.62);
+  }
   // The claws are independently checked at their own teeth. The
   // exoskeleton stops at the first shell or greave, closing the far
   // jaw around the contact before letting it slide free.
-  function catchClaw(arm, mark, tip) {
+  function catchClaw(arm, mark, bonded) {
     const pin = seats.get(mark);
     const age = mark.age;
     if (!pin || age >= 0.184) return;
     const weight = 1 - ease((age - 0.037) / 0.147);
     const force = mark.load * weight * ease(age / 0.04);
     arm.thumb.rotation.x += 0.64 * force;
-    const at = tip(mark.part);
-    const v = pin.joint.localToWorld(pin.at.clone());
     const elbow = arm.elbow;
     const upper = elbow.parent;
-    const offset = upper.worldToLocal(v).sub(upper.worldToLocal(at));
+    const target = upper.worldToLocal(pin.joint.localToWorld(pin.at.clone()));
+    if (bonded) {
+      const at = upper.worldToLocal(arm.tip(mark.part));
+      reach(arm, at.sub(elbow.position), target.clone().sub(elbow.position), weight);
+    }
+    const offset = target.sub(upper.worldToLocal(arm.tip(mark.part)));
     offset.clampLength(0, 0.785);
     elbow.position.addScaledVector(offset, 0.337 * weight);
     arm.wrist.position.addScaledVector(
@@ -936,7 +964,7 @@ Art.carapace = (() => {
           const k = mark ? mix(mark.phase, q.k, ease((mark.age - 0.044) / 0.145)) : q.k;
           const f = q.hostile ? FrostBreakwater.grasp(k, d, q) : P.pose(k, d);
           bend(arm, f, 1 - ease(q.release / 0.224));
-          if (mark) catchClaw(arm, mark, arm.tip);
+          if (mark) catchClaw(arm, mark, u.bonded);
         } else if ((u.aim?.ram || u.brake) && !fall) {
           const { k, run, bend: give } = FrostRam.pose(u);
           // Fold the jaws away from the load path. The rail, not a

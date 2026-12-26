@@ -14,7 +14,8 @@
   --case-edge:
     inset 0 0 0 1px #120d0a, inset 0 0 0 2px #93724f65, inset 0 0 10px 1px #010105a3, 0 2px 3px #01000391;
   --umber: #130f0e;
-  --vestry: linear-gradient(0deg, #0908087a, transparent 14%, #120d0b0f 72%, #08050535),
+  --vestry:
+    linear-gradient(0deg, #0908087a, transparent 14%, #120d0b0f 72%, #08050535),
     url("../assets/frost/vestry.webp") center / 100% 100% no-repeat, #101414;
   --hot-iron: #ddac6d;
 }
@@ -26,7 +27,7 @@
 }
 #game:not(:has(#hud[hidden])) #shade {
   box-shadow: inset 0 -17px 48px #05040445;
-}/* A tapered edge glint points back at an incoming blow. The overlay
+} /* A tapered edge glint points back at an incoming blow. The overlay
    stays clear of the fighter, the foe's wind-up and all damage numbers. */
 #injury {
   position: absolute;
@@ -461,7 +462,9 @@
 #window #content .showpiece:is(.outfit-preview, .kn-stage),
 #window.inspecting #content .showpiece:has(#mannequin) {
   background: var(--vestry);
-  box-shadow: inset 0 -15px 28px #09060466, inset 0 0 0 1px #0a0807;
+  box-shadow:
+    inset 0 -15px 28px #09060466,
+    inset 0 0 0 1px #0a0807;
 }
 #window.inspecting .showpiece:has(#mannequin)::before,
 #window.inspecting .showpiece:has(#mannequin)::after {
@@ -469,4 +472,60 @@
 }
 #window #content .showpiece #mannequin {
   background: transparent;
+}
+
+/* Directional study lights appear only in the enlarged garment view. */
+#window #content .showpiece :is(.case-light, .case-photo) {
+  display: none;
+}
+#window.inspecting #content .showpiece:has(#mannequin) :is(.case-light, .case-photo) {
+  position: absolute;
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  bottom: 16px;
+  left: 15px;
+  z-index: 3;
+  color: #ead1a3;
+  background: linear-gradient(#30231bd6, #120e0cdb), var(--leather);
+  font: 15px var(--serif);
+  height: 36px;
+  padding: 0 10px;
+  border-color: #987955a3;
+}
+#window.inspecting #content .showpiece:has(#mannequin) .case-photo {
+  left: 117px;
+}
+#window.inspecting
+  #content
+  .showpiece:has(#mannequin)
+  :is(.case-light, .case-photo):is(:hover, :focus-visible) {
+  border-color: #e7b777;
+  color: #fff0c2;
+}
+#window.inspecting :is(.case-light, .case-photo) kbd {
+  font: 13px Georgia;
+  color: #ad9572;
+}
+#window.inspecting .showpiece:has(#mannequin)[data-lamp="1"] {
+  background: radial-gradient(ellipse at left 66%, #ac431e52, transparent 65%), var(--vestry);
+}
+#window.inspecting .showpiece:has(#mannequin)[data-lamp="2"] {
+  background: radial-gradient(ellipse at right 15%, #5377a161, #0e182724 64%), var(--vestry);
+}
+#window.inspecting .showpiece[data-lamp="1"] .case-light svg {
+  color: #ffa15e;
+}
+#window.inspecting .showpiece[data-lamp="2"] .case-light svg {
+  color: #9acfff;
+}
+@media (max-width: 952px), (max-height: 828px) {
+  #window.inspecting .showpiece:has(#mannequin) .rotate {
+    justify-content: center;
+    padding-left: 0;
+  }
+  #window.inspecting .showpiece:has(#mannequin) .rotate span {
+    display: none;
+  }
 }

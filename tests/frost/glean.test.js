@@ -149,3 +149,52 @@ test("label mode accepts only a single valid local preference", () => {
   assert(!G.visible(g, p, 1));
   assert(G.visible(g, { ...p, imprint: { hallmark: 1 } }, 2));
 });
+
+test("field forecasts show broken suites and inscriptions and use the current boss for both attack rows", () => {
+  const A = require("../../js/frost/arsenal");
+  const D = require("../../js/frost/fencing");
+  const weapon = (slot, tier, extras) => {
+    const raw = { ...A.blank(slot), tier };
+    return { ...raw, imprint: { ...A.profile(raw), ...extras } };
+  };
+  const g = new F.World(
+    F.initial(0),
+    () => {},
+    () => 0.145,
+  );
+  g.s.equip[0] = weapon(0, 3, { family: 1, stones: [2, 3], holes: 2 });
+  g.s.equip[1] = weapon(1, 3, { family: 1 });
+  assert(g.enter(0, 1, -1, true));
+  drop(g, weapon(0, 2, { skin: 3, head: 1 }));
+  const stance = D.preview(g.s);
+  let matched = 0;
+  const before = structuredClone(g.s);
+  for (const zone of [0, 1, 2, 5, 6, 8]) {
+    g.zone = zone;
+    const row = G.list(g)[0];
+    const lost = row.stats.filter((x) => !x.positive);
+    for (const effect of ["失去棘林守誓 2 件", "失去「鸣雷」", "失去传说"]) {
+      assert(
+        lost.some((entry) => entry.text.startsWith(effect)),
+        effect,
+      );
+    }
+    const enemy = H.opponent(g, zone);
+    const next = g.assess(row.trial);
+    const was = A.estimate(g.attributes, stance, zone, 2, enemy);
+    const trial = A.estimate(next, stance, zone, 2, enemy);
+    for (const [key, name] of [
+      ["dps", "普攻秒伤"],
+      ["finisher", "第三击"],
+    ]) {
+      const n = trial[key] - was[key];
+      if (n !== A.estimate(next, stance)[key] - A.estimate(g.attributes, stance)[key]) matched++;
+      const line = row.stats.find((x) => x.text.startsWith(name + " "));
+      if (n === 0) assert.equal(line, undefined);
+      else assert.deepEqual(line, { text: name + " " + (n > 0 ? "+" : "") + n, positive: n > 0 });
+    }
+    assert.equal(row.dps, trial.dps - was.dps);
+  }
+  assert(matched > 0, "test needs a boss modifier");
+  assert.deepEqual(g.s, before);
+});

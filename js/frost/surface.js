@@ -128,6 +128,28 @@ FrostFX.surface = (() => {
   function worn(actor, point, remember = false) {
     return find(actor, { ...point, pad: 0.543 }, actor.userData.worn, remember, true);
   }
+  // A body check captures the whole cluster of teeth. A projecting
+  // glove outside that cluster must not pull a passing canine backwards.
+  // Fit the actual tip in the pose already locked by the sweep.
+  function canine(actor, p, aim) {
+    const bite = p.incoming.bite;
+    if (!Number.isFinite(bite.phase) || !FrostPounce.tips[bite.part]) return null;
+    const tip = FrostPounce.jaw(bite.phase, bite.low, FrostPounce.tips)[bite.part];
+    const c = cos(bite.angle),
+      s = sin(bite.angle);
+    return find(
+      actor,
+      {
+        ...aim,
+        exact: true,
+        pad: 0.543,
+        x: p.fromX + tip.x * c + tip.z * s,
+        y: tip.y,
+        z: p.fromZ - tip.x * s + tip.z * c,
+      },
+      actor.userData.worn,
+    );
+  }
   // Read the same slot and treatment as the armour shader. Plain
   // straps and the underside of a glove inherit the nearest worn joint.
   // Do not let an off-hand colour reference name the shield as a wound.
@@ -484,7 +506,7 @@ FrostFX.surface = (() => {
     // second blade cannot land inside the first blow's old silhouette.
     const pole = q.arm === FrostTechniques.pole && p.source === "blade";
     const paired = q.arm === FrostTechniques.pair && (p.source === "blade" || p.source === "cross");
-    if ((p.plume || p.round) && p.defender && actor.userData.pose)
+    if ((p.plume || p.round || p.incoming?.bite) && p.defender && actor.userData.pose)
       actor.userData.pose(FrostFencing.pose(view.game), view.t ?? view.game.time, view.game);
     if (
       (((p.plume || p.heat || p.fang || p.pincer || p.round || p.entry?.quarrel) && !p.defender) ||
@@ -533,6 +555,7 @@ FrostFX.surface = (() => {
       );
     const spot =
       boot ||
+      (dressed && p.incoming?.bite && canine(actor, p, aim)) ||
       (dressed
         ? worn(actor, aim, true)
         : find(

@@ -403,7 +403,7 @@ function theatre() {
         [this.naturalWidth, this.naturalHeight] = require("../../js/frost/pilgrims").sheets[+value.at(-6)];
       } else if (value.endsWith("escorts.webp")) {
         this.naturalWidth = 3264;
-        this.naturalHeight = 2560;
+        this.naturalHeight = 3584;
       } else this.naturalHeight = value.endsWith("quarry.png") ? 2720 : 6400;
     }
     get src() {

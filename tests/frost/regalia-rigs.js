@@ -281,6 +281,61 @@ module.exports = async function keepers() {
     }
     Art.release(actor);
   }
+  // Compare the warning to the live actor's hand and the ten actual
+  // bearings. A frozen or removed caster must never leave a false tell.
+  for (let zone = 0; zone < 3; zone++) {
+    const s = Frost.initial(0);
+    s.wins = [1, 1, 1];
+    const g = new Frost.World(s);
+    g.enter(zone);
+    g.wave = 2;
+    g.enemies = [];
+    g.spawn();
+    g.intro = 0;
+    const e = g.enemies[0], actor = Art.warrior(2, zone);
+    Object.assign(e, { spellDue: true, cool: 0.4, hp: Math.floor(e.max * 0.33), turn: 1 });
+    const view = { game: g, camera, units: new Map([[e, actor]]), feedback: 1 };
+    const ac = new OfflineAudioContext(2, 22050, 44100);
+    const ring = () => FrostFX.regalia.warning(view, ac, ac.destination);
+    const mesh = () => actor.getObjectByName("Ten shard bearings");
+    const glove = () => actor.getObjectByName("Shard grip");
+    for (let i = 0; i < 24; i++) {
+      e.angle = (i * Math.PI) / 12;
+      e.cool = (24 - i) / 60;
+      const n = actor.userData.hitSurface.parts.length;
+      ring();
+      actor.userData.pose(e, i / 60, g);
+      actor.updateMatrixWorld(true);
+      assert(mesh()?.visible && glove()?.visible, "missing hand or shard geometry");
+      assert(glove().parent === actor.userData.hilt, "glow detached from grip");
+      assert(n === actor.userData.hitSurface.parts.length, "warning became body armour");
+      const skull = Art.foeTailor.visor(actor).getWorldPosition(a);
+      assert(skull.distanceTo(glove().getWorldPosition(b)) > 0.65, "shards cover the visor");
+      for (let j = 0; j < 10; j++) {
+        const angle = e.angle + 0.31 * (e.turn + 1) + (j * Math.PI) / 5;
+        b.fromBufferAttribute(mesh().geometry.attributes.position, 6 * j).applyMatrix4(mesh().matrixWorld);
+        const error = Math.abs((b.x - e.x) * Math.cos(angle) - (b.z - e.z) * Math.sin(angle));
+        assert(error < 1e-5 && b.y > 0 && b.y < 1.01, "scatter direction or height");
+      }
+      totals.frames++;
+    }
+    view.feedback = 0;
+    ring();
+    assert(mesh().visible && !glove().visible, "reduced feedback removed a read");
+    e.stun = 0.1;
+    ring();
+    assert(!mesh().visible && !glove().visible, "warning survived stun");
+    e.stun = 0;
+    ring();
+    g.enemies = [];
+    ring();
+    assert(!mesh().visible && !glove().visible, "warning survived scene change");
+    const sound = await ac.startRendering();
+    const peak = sound.getChannelData(0).reduce((x, y) => Math.max(x, Math.abs(y)), 0);
+    assert(peak > 0.002 && peak < 0.18, "silent or repeating draw-in");
+    totals.sounds++;
+    Art.release(actor);
+  }
   const tones = new Set();
   for (let zone = 0; zone < 3; zone++) {
     for (const kind of ["tell", "release", "close", "break", ...(zone ? [] : ["turn"])]) {

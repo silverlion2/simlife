@@ -58,7 +58,7 @@ Art.muster=(()=>{
   function rest(arms,chest,id,blend,t){
     if(id===5){
       Art.polearms.raise(arms,chest,t,0,0,{
-        tilt:-.125,yaw:-1.389,side:0,high:-.272,front:.064,blend
+        tilt:-.125,yaw:-1.389,side:0,high:-.272,front:.064,blend,display:1-blend
       });
       return;
     }
@@ -97,7 +97,7 @@ Art.muster=(()=>{
   }
   function dress(g,source){
     return Art.warrior(-1,-1,source.worn,true,g.s.tide,{
-      ornament:g.s.prism?.mantle,
+      ornament:source.mantle??g.s.prism?.mantle,
       pier:true,poise,rest,likeness:source.portrait,regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s),
       gadget:FrostGadgets.equipped(g.s)
     });
@@ -207,7 +207,7 @@ Art.muster=(()=>{
       source=p;
       const shape=FrostArsenal.profile(p.gear[0]).skin;
       if(form!==shape){fit=0;if(!head)yaw=angle(shape);form=shape;}
-      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[8]]);
+      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[8],p.page,p.mantle]);
       if(next!==signature){
         const model=dress(g,p);
         model.userData.pose(idle(),t);
@@ -226,7 +226,7 @@ Art.muster=(()=>{
       }
       dirty=true;
     }
-    const angle=id=>[-.483,.153,.314,-.363,.056,.248,-.014][id];
+    const angle=id=>[-.483,.153,.314,-.363,.056,.536,-.014][id];
     function turn(d){
       if(still)return;
       yaw=(yaw+d+tau)%tau;
@@ -351,7 +351,7 @@ Art.muster=(()=>{
       const centre=mix(home,reduced?home:cross,stance);
       const rise=mix(.377,form===5?.281:.335,stance);
       const far=13.452;
-      const minimum=[3.562,3.619,3.612,3.237,3.772,5.465,3.186][form];
+      const minimum=[3.562,3.619,3.612,3.237,3.772,3.588,3.186][form];
       const span=max(c,a/(aspect*(cross-edge)),b/(aspect*(.978-cross)));
       let need=mix(minimum,max(minimum,span),stance);
       const surface=actor.userData.hitSurface.geom.attributes.position.array;

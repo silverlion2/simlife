@@ -14,6 +14,48 @@ const FrostRegalia = (() => {
   const blend = (a, b, t) => a + (b - a) * t;
   const marks = new WeakMap();
   const read = (e) => marks.get(e);
+  // This warning reads the recovery of a committed melee -> spell pair.
+  // Never advance, lock a direction or reserve a roll here. The caster can
+  // still turn, freeze, or die before the ordinary World.ai release.
+  const scatterSpan = 0.432;
+  function scatter(g, e) {
+    if (
+      !e?.spellDue ||
+      e.kind !== 2 ||
+      !(e.hp > 0) ||
+      !(e.cool <= scatterSpan) ||
+      e.wind ||
+      e.fall ||
+      e.shield ||
+      e.stun > 0 ||
+      e.staggered > 0 ||
+      e.swing > 0.038 ||
+      e.opening > 0 ||
+      e.turned ||
+      g.intro > 0 ||
+      g.wave !== 3 ||
+      g.zone < 0 ||
+      g.zone > 2 ||
+      g.result ||
+      g.town ||
+      g.practice ||
+      g.trail ||
+      g.wreck ||
+      g.siege ||
+      g.delve ||
+      g.caravan ||
+      g.finale ||
+      g.vigil ||
+      g.boarding ||
+      g.prism ||
+      !g.enemies.includes(e)
+    )
+      return null;
+    const rules = typeof module !== "undefined" ? require("./model") : Frost;
+    if (g.zone !== 2 && e.hp >= e.max * rules.enrageAt) return null;
+    const left = max(0, e.cool);
+    return { left, span: scatterSpan, fill: 1 - left / scatterSpan, offset: (e.turn + 1) * 0.31 };
+  }
   const moves = [
     {
       name: "荆轮回旋",
@@ -396,6 +438,7 @@ const FrostRegalia = (() => {
   }
   return {
     read,
+    scatter,
     active,
     running,
     moves,

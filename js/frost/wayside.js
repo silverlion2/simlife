@@ -204,6 +204,13 @@ const FrostWayside = (() => {
       ward: cover ? Math.sin(Math.PI * clamp((local + 0.492) / 1.34)) : 0,
     };
   }
+  // Each rescue can include a second traveller. The named lead and the
+  // companion use separate strips, then the cargo rotates on the last two.
+  const passengers = Object.freeze(roads.flatMap((road) => road.roles));
+  function row(incident, index = 0) {
+    const roles = roads[incident.i].roles;
+    return passengers.indexOf(roles[(incident.variant + index) % roles.length]);
+  }
   function runner(incident, frame, index) {
     const { at, cover, act, seed } = incident;
     const p = frame.d + at;
@@ -226,6 +233,6 @@ const FrostWayside = (() => {
       worry: clamp((frame.fall - 0.242) * 2.1) * (1 - clamp(frame.local * 3.42)),
     };
   }
-  return { roads, menu, change, arrange, sample, runner };
+  return { roads, menu, change, arrange, sample, runner, passengers, row };
 })();
 if (typeof module !== "undefined") module.exports = FrostWayside;

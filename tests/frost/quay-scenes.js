@@ -8,8 +8,12 @@ const width = process.argv.includes("--small") ? 960 : process.argv.includes("--
 const height = width === 960 ? 600 : width === 1920 ? 1080 : 900;
 const full = !process.argv.includes("--short");
 const detailed = process.argv.includes("--fine");
-async function inspect({ open, shot, ready, context, saved, check, act }) {
-  if (detailed) await context.addInitScript(() => localStorage.setItem("frost.quality", "fine"));
+async function inspect({ open, shot, ready, context, saved, check, act, origin, file }) {
+  if (detailed) {
+    await context.addInitScript((game) => {
+      if (location.href === game) localStorage.setItem("frost.quality", "fine");
+    }, origin);
+  }
   const page = await open();
   const key = (k) => page.keyboard.press(k);
   const look = (k) => page.locator('[data-inlet="' + k + '"]');
@@ -26,6 +30,7 @@ async function inspect({ open, shot, ready, context, saved, check, act }) {
   const press = (key) => act(page, key);
   await hidden("#loading");
   await visible("#entryDepart");
+  if (detailed) assert.equal(await page.evaluate(() => localStorage.getItem("frost.quality")), "fine");
   await visible("#eastPier canvas");
   assert.equal(await saved(page), null);
   const layout = async () => {
@@ -74,6 +79,13 @@ async function inspect({ open, shot, ready, context, saved, check, act }) {
   await key("Enter");
   await ready(page);
   await visible("#enter");
+  assert(
+    await page.locator("#enter").evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    }),
+    "the arch label needs a clear click target",
+  );
   await scene("06-quay");
   const born = await saved(page);
   assert.equal(born.level, 1);
@@ -89,9 +101,49 @@ async function inspect({ open, shot, ready, context, saved, check, act }) {
     await scene("07-dress");
     await press("examine");
     await scene("08-outfit");
+    if (width === 960) {
+      await key("l");
+      assert.equal(await page.textContent(".case-light span"), "炉火");
+      await scene("08a-forge");
+      await press("caseLight");
+      assert.equal(await page.textContent(".case-light span"), "月光");
+      await scene("08b-frost");
+      const pre = await saved(page);
+      const studio = page.locator("#mannequin");
+      const sizing = () => studio.evaluate((c) => [c.width, c.height, c.clientWidth, c.clientHeight]);
+      const dims = await sizing();
+      const clean = await file(page, () => press("casePhoto"), "08c-silver.png");
+      const isolated = await file(page, () => key("Shift+f"), "08d-actor.png");
+      const sharp = require("sharp");
+      const original = sharp(clean);
+      const cut = sharp(isolated);
+      const metadata = await original.metadata();
+      const shape = await cut.metadata();
+      assert(metadata.width > dims[0] && metadata.height > dims[1]);
+      assert(metadata.width * metadata.height <= 5_242_880 && metadata.width <= 3072);
+      assert.equal(shape.width, metadata.width);
+      assert.equal(shape.height, metadata.height);
+      assert(Math.abs(shape.width / shape.height - dims[2] / dims[3]) < 0.003);
+      const colors = await original.ensureAlpha().stats();
+      const alpha = (await cut.ensureAlpha().stats()).channels[3];
+      assert.equal(colors.channels[3].min, 255, "backdrop cannot have holes");
+      assert(colors.channels[0].stdev > 10);
+      assert.equal(alpha.min, 0);
+      assert.equal(alpha.max, 255);
+      assert(alpha.mean > 6 && alpha.mean < 125);
+      assert.deepEqual(await sizing(), dims);
+      assert.equal(await page.textContent(".case-light span"), "月光");
+      assert.deepEqual((await saved(page)).equip, pre.equip);
+      await key("l");
+    }
     await press("detail:1");
     await press("detail:1");
     await press("detail:1");
+    assert.equal(await page.textContent(".studio-tools output"), "175%");
+    await page.locator("#mannequin").focus();
+    await key("ArrowUp");
+    await key("ArrowUp");
+    await key("ArrowUp");
     await scene("09-helmet");
     await key("Escape");
     await key("Escape");

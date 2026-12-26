@@ -231,6 +231,7 @@ async function verifyLooks() {
     const T = THREE;
     const rect = (left, width, height) => ({ left, right: left + width, width, height });
     const canvas = {
+      id: "mannequin",
       width: 974,
       height: 1062,
       clientWidth: 332,
@@ -245,16 +246,15 @@ async function verifyLooks() {
       },
     };
     const subject = Art.warrior(-1, -1, worn, true, s.tide, {});
-    subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0 }, 0.76);
+    subject.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, swing: 0, stun: 0, flash: 0, dash: 0, displayPole: skin === 5 ? 1 : 0 }, 0.76);
     subject.position.set(0, 0, 0);
     subject.updateMatrixWorld(true);
-    const center = skin === 5 ? 1.579 : 1.336,
-      h = skin === 5 ? 2.0665 : 1.744;
+    const center = 1.336, h = 1.744;
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 64);
     camera.position.set(0, center + 3, 12);
     camera.lookAt(0, center, 0);
     const framing = FrostArmory.turntable(canvas, subject, camera, center, h, skin);
-    ensure(framing.radius(framing.angle, false) < h * 1.25, "unreadably small hero");
+    ensure(framing.radius(framing.angle, false) < h * 1.25, "unreadably small hero " + [skin, salon, framing.radius(framing.angle, false)]);
     const point = new T.Vector3(),
       projection = new T.Matrix4(),
       world = new T.Matrix4();

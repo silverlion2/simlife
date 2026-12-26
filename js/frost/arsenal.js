@@ -1010,9 +1010,10 @@ const FrostArsenal = (() => {
   // Compare the completed builds, not the raw values on two items. A small
   // loss of a capped stat can have no effect while taking off one piece
   // might disable both a set bonus and an inscription.
-  function compare(base, next, level, toLevel = level) {
-    const before = estimate(base, level),
-      after = estimate(next, toLevel);
+  /** @param {Parameters<typeof estimate>[4]} [target] */
+  function compare(base, next, level, toLevel = level, zone = 0, target = null) {
+    const before = estimate(base, level, zone, target?.kind ?? 0, target),
+      after = estimate(next, toLevel, zone, target?.kind ?? 0, target);
     const changes = /** @type {{text:string,positive:boolean}[]} */ ([]);
     const effect = (name, on, old) => {
       if (on !== old) changes.push({ text: (on ? "获得" : "失去") + name, positive: on });

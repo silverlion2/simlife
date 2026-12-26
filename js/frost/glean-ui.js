@@ -25,7 +25,11 @@ const FrostGleanUI = (() => {
       recycle: "拾取时将拆解这件装备。",
       replace: "收下这件装备，同时拆解" + (row.cost ? "「" + tag(row.cost) + "」" : "旧装备") + "。",
     }[row.plan.path];
-    return text + (row.plan.hold ? "已留一格给本场奖励。" : "") + (row.plan.path === "bag" ? "" : "沿途拾取会改变结果。");
+    return (
+      text +
+      (row.plan.hold ? "已留一格给本场奖励。" : "") +
+      (row.plan.path === "bag" ? "" : "沿途拾取会改变结果。")
+    );
   }
   function ledger(g, u, pin, A) {
     const rows = u.lines
@@ -46,8 +50,19 @@ const FrostGleanUI = (() => {
     const site = Frost.zones[zone]?.name || "当前战场";
     return `<section class="gl-quote" aria-label="换装预估">
        ${line("秒伤", "dps")}${line("生存", "life")}
-       <small>${site} · 第 ${rank} 阶　生存按${FrostArsenal.schools[school]}减伤估算。</small>
+       <small>${site} · 第 ${rank} 阶首领　生存按${FrostArsenal.schools[school]}减伤估算。</small>
     </section>`;
+  }
+  function sheetData(row, s, item, A) {
+    const entries = row.stats.map(
+      ({ text, positive }) =>
+        `<li class="${positive ? "gl-up" : "gl-down"}"><span aria-hidden="true">${positive ? "↑" : "↓"}</span>${text}</li>`,
+    );
+    const list = entries.length ? `<ul>${entries.join("")}</ul>` : "<small>实战属性没有变化</small>";
+    return (
+      A.info(item, false, s.tide) +
+      `<section class="gl-gains"><h4>换上「${tag(row.piece)}」后的变化</h4>${list}</section>`
+    );
   }
   function plate(row, s, u, btn, tools, pin, A) {
     const { piece: p } = row,
@@ -63,14 +78,18 @@ const FrostGleanUI = (() => {
       <div class="showpiece gl-preview">
         <canvas id="mannequin" width="782" height="864" tabindex="0" aria-label="${tag(item)}，拖动或用左右方向键旋转，滚轮缩放"></canvas>
         ${tools}
-        <div class="gl-part">${u.before ? "身上" : "试穿"} · ${tag(item)}</div>
+        <div class="gl-part" aria-live="polite">${u.before ? "身上" : "试穿"} · ${tag(item)}</div>
+        <button class="gl-compare" data-act="glCompare" aria-keyshortcuts="C" title="保持角度和缩放，按 C 切换">
+        <svg aria-hidden="true" width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M2 5h15l-4-4M18 13H3l4 4"/></svg>
+        <span>${u.before ? "看试穿" : "看身上"}</span><kbd>C</kbd></button>
       </div>
       <div class="gl-modes">${btn("glWear:0", "试穿", !u.before ? "selected" : "")}
         ${btn("glWear:1", "身上", u.before ? "selected" : "")}
         ${btn("glBody", u.body ? "看部件" : "看全身")}</div>
     </div>
     <div class="gl-data">
-      <div class="gl-sheet" tabindex="0" aria-label="装备详情">${A.info(item, false, s.tide)}</div>
+      <div class="gl-sheet" tabindex="0" aria-label="装备详情">${sheetData(row, s, item, A)}</div>
       ${measure(row)}
     </div>
     <div class="gl-foot">
@@ -83,7 +102,7 @@ const FrostGleanUI = (() => {
     const row = G.open(g, u),
       pin = G.get(g);
     const old = document.querySelector(".gl-list")?.scrollTop;
-    const turn = view.inspection?.focused === !u.body ? view.inspection.angle() : undefined;
+    const crop = framing(view, u);
     const label = G.labels[view.gleanMode] ?? G.labels[0];
     const total = g.drops.length;
     const content = row
@@ -120,12 +139,55 @@ const FrostGleanUI = (() => {
       l = list.getBoundingClientRect();
     if (a.bottom > l.bottom) list.scrollTop += a.bottom - l.bottom + 2;
     else if (a.top < l.top) list.scrollTop -= l.top - a.top + 2;
+    dress(g, view, u, row, crop);
+  }
+  function framing(view, u) {
+    const old = view.inspection;
+    if (old && old.gleanPiece === u.pick && old.focused === !u.body) return old.crop();
+  }
+  function dress(g, view, u, row, crop) {
     // Keep the other slot cosmetics. Show real steel in the selected slot
     // even if the player's wardrobe currently hides it.
     const part = row.piece.slot;
     const worn = u.before ? g.s.equip.slice() : row.trial;
     const visible = FrostLivery.wear(g.s, worn, undefined, part);
-    view.preview(document.querySelector("#mannequin"), u.body ? null : { part }, visible, g.s.tide, turn);
+    view.preview(
+      document.querySelector("#mannequin"),
+      u.body ? null : { part },
+      visible,
+      g.s.tide,
+      crop?.angle,
+      crop,
+    );
+    if (view.inspection) {
+      view.inspection.gleanPiece = row.piece;
+      view.inspection.focused = !u.body;
+    }
   }
-  return { page, routeText };
+  // The book is paused. Refit this slot in place without rebuilding the
+  // ledger, stealing keyboard focus or picking the drop up off the ground.
+  function compare(g, view, u, armory, before) {
+    const row = u.lines.find((r) => r.piece === u.pick);
+    const stage = document.querySelector(".gl-preview");
+    if (!row || !stage || view.inspection?.gleanPiece !== u.pick) return;
+    const canvas = stage.querySelector("#mannequin"),
+      part = stage.querySelector(".gl-part"),
+      swap = stage.querySelector(".gl-compare span"),
+      sheet = document.querySelector(".gl-sheet");
+    if (!canvas || !part || !swap || !sheet) return;
+    if (before === Number(u.before) || !G.change(g, u, "glWear", before)) return;
+    const item = u.before ? g.s.equip[row.piece.slot] : row.piece;
+    part.textContent = (u.before ? "身上" : "试穿") + " · " + tag(item);
+    swap.textContent = u.before ? "看试穿" : "看身上";
+    canvas.setAttribute("aria-label", tag(item) + "，拖动或用左右方向键旋转，滚轮缩放");
+    sheet.innerHTML = sheetData(row, g.s, item, armory);
+    sheet.scrollTop = 0;
+    for (const control of document.querySelectorAll('.gl-modes button[data-act^="glWear:"]')) {
+      const chosen = control.getAttribute("data-act") === "glWear:" + before;
+      control.classList.toggle("selected", chosen);
+      control.setAttribute("aria-pressed", String(chosen));
+    }
+    dress(g, view, u, row, framing(view, u));
+  }
+  return { page, routeText, compare };
 })();

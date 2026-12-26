@@ -30,6 +30,10 @@ const FrostArmory = (() => {
   // of the posed model to keep long handles and axe heads clear of them.
   // Sample half a turn once when fitting a new mesh. Opposite views share
   // the horizontal span and reverse the depth term of the camera pitch.
+  const stances = [-0.24, 0.359, 0.393, -0.413, 0.104, 0.536, 0];
+  function facing(weapon, mannequin = true) {
+    return weapon === 5 && !mannequin ? 0.19 : stances[weapon];
+  }
   function turntable(canvas, subject, camera, center, half, weapon) {
     const n = 16,
       across = new Float32Array(n),
@@ -94,7 +98,7 @@ const FrostArmory = (() => {
     const at = (table, i, t) => table[i % table.length] * (1 - t) + table[(i + 1) % table.length] * t;
     return {
       // Face the cutting edge toward the viewer without hiding the chest.
-      angle: [-0.24, 0.359, 0.393, -0.413, 0.104, 0.19, 0][weapon],
+      angle: facing(weapon, canvas.id === "mannequin"),
       resize,
       radius(yaw, expanded) {
         const p = (((yaw * n) / Math.PI) % (2 * n)) + 2 * n,
@@ -332,6 +336,8 @@ const FrostArmory = (() => {
     const dirty = m.dye !== current.dye || m.skin !== current.skin || m.polish !== current.polish;
     const masked = FrostLivery.active(g.s)?.parts[slot];
     const hiddenHelmet = slot === 4 && FrostLikeness.read(g.s).helm === 2;
+    const honors = g.town && !dirty && !!g.s.bastion.wins[0];
+    const explain = honors && slot !== 0 && slot !== 9 && (masked || hiddenHelmet);
     const hint = !g.town
       ? "副本中可以试穿，回到霜港后保存。"
       : hiddenHelmet
@@ -344,8 +350,8 @@ const FrostArmory = (() => {
     return `<div class="locker">
       <div>
         ${FrostLiveryUI.entry(g.s, btn, FrostLikenessUI.entry(g, btn))}
-        ${info(part, false, g.s.tide)}
         <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
+        ${info(part, false, g.s.tide)}
       </div>
       <div class="alter">
         <h3>${masked ? "实装 · " : ""}${slots[slot]}　·　${A.dyes[m.dye][0]}<span>${A.surface(slot)[m.polish][0]}</span></h3>
@@ -353,10 +359,10 @@ const FrostArmory = (() => {
         <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
         ${swatches(part, btn)}
         ${finishTools(part)}
-        <p>${slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
+        <p>${explain ? hint : slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
         ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
         <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", masked ? "保存实装" : "保存造型", "primary", !dirty || !g.town)}</div>
-        ${g.town && !dirty && g.s.bastion.wins[0] ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${hint}</small>`}
+        ${honors ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${hint}</small>`}
       </div>
     </div>`;
   }
@@ -1339,5 +1345,5 @@ const FrostArmory = (() => {
       ${FrostReliquary.receipt(g)}
       <small>${log.taken ? "承受最多的是" + A.schools[peak] + "伤害。" + hint : "本场未损失生命。"} 　${practice ? "秒伤从第一次交手算起，不足 1 秒按 1 秒计。" : "秒伤按整场时间与实际扣血计算。"}最高一击包含溢出伤害。${log.stray ? "敌军误伤单独统计。" : ""}</small></details>`;
   }
-  return { panel, icon, cut, testPad, state, info, recap, treadInfo, mainStats, turntable, smithy, supply };
+  return { panel, icon, cut, testPad, state, info, recap, treadInfo, mainStats, facing, turntable, smithy, supply };
 })();

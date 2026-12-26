@@ -305,3 +305,69 @@
     line-height: 1.45;
   }
 }
+
+/* Use the quiet space by the loupe. The boots and the base ring stay
+   visible, including on the shortest supported desktop window. */
+#window #content .gl-preview .gl-compare {
+  display: none;
+}
+#window.inspecting #content .gl-preview .gl-compare {
+  position: absolute;
+  top: 12px;
+  right: 57px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  background: linear-gradient(#30231bd6, #120e0cdb), var(--leather);
+  font: 15px var(--serif);
+  color: #ead1a3;
+  border-color: #987955a3;
+}
+#window.inspecting .gl-compare kbd {
+  font: 13px Georgia;
+  color: #bea17e;
+}
+#window.inspecting #content .gl-preview .gl-compare:is(:hover, :focus-visible) {
+  color: #fff0c2;
+  border-color: #e7b777;
+}
+#window.inspecting .gl-part {
+  width: calc(100% - 190px);
+  padding: 15px;
+}
+
+.gl-gains {
+  margin-top: 0.85em;
+  padding: 0 0.46em 0.5em;
+  font: 0.92em/1.55 var(--sans);
+  color: #d7c6ab;
+  text-align: left;
+}
+.gl-gains h4 {
+  margin: 0 0 0.52em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--gl-edge);
+  color: #efcc94;
+  font: 600 1.08em/1.5 var(--serif);
+}
+.gl-gains ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  gap: 0.24em 0.38em;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.gl-gains li {
+  display: flex;
+  gap: 0.4em;
+  align-items: baseline;
+  line-height: 1.48;
+}
+.gl-gains li span {
+  font:
+    1em Georgia,
+    serif;
+}

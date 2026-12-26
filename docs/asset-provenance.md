@@ -2,6 +2,10 @@
 
 ## Frost Harbor
 
+The empty armory chapel in `assets/frost/vestry.webp` is an original generated illustration for the equipment inspector, encoded to WebP at 1254 × 1254. All armour, characters, weapons and the two-material inlaid stone dial are runtime geometry. The dial is built in `js/frost/dais.js`.
+
+The twelve rescuable travellers and four obstacles in `assets/frost/escorts.webp` are a local capture of the walking town rigs, trade kits from `scripts/frost-packs.js` and obstacles in `scripts/render-frost-escorts.js`. The 3264 × 3584 atlas has sixteen columns. Twelve rows hold 192 human poses, followed by two rows with 32 views of freight. Rebuild with `npm run art:frost:escorts`. Each shot uses the street gait, the actual wrist socket and a counter-rotating lantern.
+
 The aged landing, tidal arch, lighthouse foundations, glacial shelves and loose ice are original meshes built in `landing.js`, `obelisk.js` and `calving.js`. The ice and the wake use the same generated wave data. Mountain folds in `fjord.js` are computed from neighboring points on each ridge. No network texture or environment map is needed.
 
 The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe3.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
@@ -93,5 +97,3 @@ The older manifest and source packs below are outside the Frost Harbor web distr
 `assets/isokennynl` has no colocated license or source metadata. It is retained as source-only and excluded from packaged builds until its origin is resolved or the files are removed in a reviewed change.
 
 The repository-level license is also unresolved: `package.json` declares ISC while `README.md` says MIT and no root license file exists. Project-owned branding, character, and custom-source rights must be documented after that legal choice is made.
-
-The empty armory chapel in `assets/frost/vestry.webp` is an original generated illustration for the equipment inspector, encoded to WebP at 1254 × 1254. All armour, characters, weapons and the two-material inlaid stone dial are runtime geometry. The dial is built in `js/frost/dais.js`.

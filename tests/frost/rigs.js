@@ -757,9 +757,8 @@ async function render() {
     );
     hero.userData.pose(FrostFencing.pose(g), 0.27);
     if (fracture && (id === 2 || id === 1)) {
-      const p = hero.userData.hilt.localToWorld(
-        id === 2 ? new T.Vector3(0.576, 1.285, 0) : new T.Vector3(0.571, 1.327, 0),
-      );
+      const { x, y } = Art.armaments.faces[id];
+      const p = hero.userData.hilt.localToWorld(new T.Vector3(x, y, 0));
       const difference = p.distanceTo(spot.world);
       ensure(difference < 0.028, "misaligned striking edge " + id + " by " + difference);
     }
@@ -3028,7 +3027,10 @@ async function render() {
           }
           ensure(trail, "missing edge trail " + [id, combo, dist]);
           if (!id) expected.set(0, 1.92, 0);
-          else expected.set((combo === 1 ? -1 : 1) * (id === 2 ? 0.576 : 0.571), id === 2 ? 1.285 : 1.327, 0);
+          else {
+            const { x, y } = Art.armaments.faces[id];
+            expected.set((combo === 1 ? -1 : 1) * x, y, 0);
+          }
           hilt.getWorldQuaternion(prev);
           for (let i = 0; i < 80; i++) {
             g.step(id ? 1 / 90 : 1 / 120);
@@ -3284,11 +3286,7 @@ async function render() {
   const workingEdges = [
     [0, 3.246],
     [0, -1.072],
-    [-0.513, 2.418],
-    [-0.488, 2.554],
-    [-0.437, 2.688],
-    [-0.321, 2.818],
-    [-0.256, 2.886],
+    ...Art.armaments.pole.edges.map(([x, y]) => [-x, y]),
   ];
   function exercisePole(zone, guard, angles, distances, animal = false) {
     const combos = [0, 1, 2];
@@ -3442,7 +3440,7 @@ async function render() {
               hit++;
               if (marker.shield) block++;
             }
-            for (const [x, y] of [...workingEdges, [0.459, 2.063]]) {
+            for (const [x, y] of [...workingEdges, Art.armaments.pole.hook]) {
               hilt.localToWorld(a.set(x, y, 0));
               ensure(a.y > 0.011, "halberd through paving " + [...label, a.y]);
             }
@@ -3676,7 +3674,8 @@ async function render() {
       },
     };
     view.treads = FrostFX.treads.create(view);
-    const edge = () => hero.userData.hilt.localToWorld(new T.Vector3(0.576, 1.285, 0));
+    const hammer = Art.armaments.faces[2];
+    const edge = () => hero.userData.hilt.localToWorld(new T.Vector3(hammer.x, hammer.y, 0));
     function frame(dt) {
       view.t += dt;
       enemy.userData.pose(e, view.t, g);
@@ -4662,9 +4661,13 @@ async function render() {
         parts++;
       }
     }
-    let count = 0;
+    // A stationary fitting includes the portrait mesh. The field has a
+    // cheaper head. Polish may regroup triangles by material, but it must
+    // preserve the shape and triangle count inside each detail tier.
+    const counts = [];
     for (const quality of ["studio", "fine", "fast"]) {
       Art.detail = quality === "studio" ? "auto" : quality;
+      let reference;
       for (let n = 0; n < 5; n++) {
         const equipped = kit.map((e, i) => A.styled(e, 0, 0, (i + n) % 5));
         const model = Art.warrior(-1, -1, equipped, quality === "studio");
@@ -4676,14 +4679,41 @@ async function render() {
           const k = Math.floor(id / 8) - 1;
           ensure(k >= 0 && k < kit.length && k !== 8 && id === address(k, (k + n) % 5), "crossed part codes");
         }
-        if (!count) count = data.position.count;
-        ensure(data.position.count === count, "cosmetic finish altered topology");
+        const vertices = data.position.count;
+        const indices = model.userData.hitSurface.geom.index.count;
+        // Unpainted emitters (notably the two slits in a field visor)
+        // are recessed for raw iron. Compare the stamped surfaces by
+        // slot and position, independently of material batching order.
+        const posed = data.position;
+        const points = [];
+        for (let j = 0; j < vertices; j++) {
+          const region = Math.floor(data.polish.array[j] / 8);
+          if (!region) continue;
+          const xyz = [posed.getX(j), posed.getY(j), posed.getZ(j)].map((v) => Math.round(v * 1e5));
+          points.push(region + "/" + xyz.join("/"));
+        }
+        points.sort();
+        if (!reference) {
+          counts.push([vertices, indices]);
+          reference = { vertices, indices, points };
+        }
+        ensure(
+          vertices === reference.vertices && indices === reference.indices,
+          "cosmetic finish altered topology " + [quality, n, vertices, indices],
+        );
+        ensure(
+          points.length === reference.points.length && points.every((s, j) => reference.points[j] === s),
+          "cosmetic finish moved the surface " + [quality, n],
+        );
         scene.add(model);
         draw();
         Art.release(model);
         combinations++;
       }
     }
+    const [studio, fine, fast] = counts;
+    ensure(fast.every((v, i) => v <= fine[i] && fine[i] <= studio[i]), "inverted detail cost");
+    totals.finishGeometry = counts;
     Art.detail = "fast";
     totals.finishForms = parts;
     totals.finishMixes = combinations;

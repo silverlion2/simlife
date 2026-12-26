@@ -1143,7 +1143,7 @@ Art.attire = (() => {
     // A concave double crescent with a distinct spine, hollow faces,
     // polished bevel, sharpening edge and hooks swept back to the haft.
     for (const s of both) {
-      const { x: reach, y: height } = Art.armaments.faces[1];
+      const { x: reach, y: height } = Art.armaments.faces[1].blank;
       const curve = (u, w, d) => {
         const t = u - 0.5;
         const x = reach - 0.128 * (1 - Math.sin(pi * u)) - 0.188 * t * t * t;
@@ -1212,7 +1212,7 @@ Art.attire = (() => {
   function hammer(f, p) {
     const { steel, edge, gem, panel } = p;
     haft(f, p);
-    const { x: reach, y } = Art.armaments.faces[2];
+    const { x: reach, y } = Art.armaments.faces[2].blank;
     // Octagonal faces with a shoulder, recessed collar and tooth inlays.
     f.turn(
       steel,
@@ -1599,31 +1599,53 @@ Art.attire = (() => {
   // front without poking through the plates over the nape.
   function sallet(f, p) {
     const n = 32;
+    // The crown is drawn up over the comb. Its sides sit inside the
+    // pivots instead of flaring out as a brim. The throat tapers towards
+    // a blunt point above the aventail and falls lower at the back.
     const profile = [
-      [-0.214, 0.054, 0.093, 0.053, 0.42],
-      [-0.167, 0.141, 0.208, 0.154, 0.686],
-      [-0.157, 0.151, 0.223, 0.173, 0.834],
-      [-0.13, 0.162, 0.238, 0.189, 0.901],
-      [-0.11, 0.169, 0.247, 0.2, 0.995],
-      [-0.066, 0.185, 0.269, 0.221, 1.106],
-      [-0.043, 0.184, 0.264, 0.228, 1.207],
-      [-0.035, 0.185, 0.235, 0.229, 0.73],
-      [0.012, 0.198, 0.231, 0.237, 0.795],
-      [0.044, 0.194, 0.228, 0.229, 0.76],
-      [0.083, 0.19, 0.224, 0.224, 1.037],
-      [0.14, 0.163, 0.192, 0.192, 0.972],
-      [0.19, 0.114, 0.135, 0.135, 0.886],
-      [0.213, 0.061, 0.069, 0.069, 0.795],
-      [0.224, 0.014, 0.014, 0.014, 0.618],
+      [-.217,.039,.106,.027,.387],
+      [-.188,.102,.191,.107,.547],
+      [-.171,.126,.217,.149,.817],
+      [-.133,.145,.242,.196,.964],
+      [-.112,.151,.251,.202,1.033],
+      [-.069,.161,.268,.214,1.086],
+      [-.047,.166,.269,.219,1.218],
+      [-.033,.163,.219,.221,.593],
+      [.013,.169,.216,.226,.671],
+      [.031,.173,.245,.227,.846],
+      [.057,.168,.229,.223,1.043],
+      [.104,.159,.201,.211,.993],
+      [.147,.137,.163,.182,.964],
+      [.179,.108,.118,.157,.914],
+      [.208,.074,.066,.119,.871],
+      [.227,.043,.017,.077,.834],
+      [.234,.011,-.019,.042,.696],
     ];
-    const shell = profile.map(([y, r, fore, back]) =>
-      Array.from({ length: n }, (_, i) => {
-        const a = i * tau / n;
-        const z = (fore - back + (fore + back) * Math.cos(a)) * 0.5;
-        return new T.Vector3(r * Math.sin(a), y, z);
+    const shell = profile.map(([y,r,fore,back]) =>
+      Array.from({length:n},(_,i)=>{
+        const a = i*tau/n;
+        const front = Math.cos(a), side = Math.sin(a);
+        // Pinch the visor towards the nasal rib. Above it a slight
+        // pair of flutes meets the base of the plume.
+        const crease = y < .031 ? .048 : .021;
+        const pull = Math.max(0,front) * Math.abs(Math.sin(a*2.33))**1.7;
+        const z = (fore-back+(fore+back)*front)*.5 - crease*pull*Math.max(.13,1-4.24*Math.abs(y));
+        return new T.Vector3(r*side,y,z);
       }),
     );
-    surface(f, p.steel, shell, profile.map(r => r[4]));
+    surface(f,p.steel,shell,profile.map(r=>r[4]));
+    // The high point is a narrow beaten ridge with one burnished edge.
+    // Carry it right over the helmet and into the crimped plume keeper.
+    const arch = [
+      [0,-.179,.207,.003], [0,-.133,.244,.009], [0,-.063,.272,.013],
+      [0,-.039,.273,.017], [0,.003,.27,.014], [0,.039,.249,.018],
+      [0,.105,.206,.019],[0,.149,.168,.019], [0,.183,.12,.017],
+      [0,.211,.069,.013], [0,.237,-.027,.011], [0,.201,-.13,.006],
+      [0,.148,-.184,.002],
+    ];
+    f.sweep(p.steel,arch,6);
+    f.sweep(p.edge,arch.map(([x,y,z,r])=>[x,y+r*Math.max(0,(y-.101)*6.81),z+(z>=0?r:-r)*.89,r*.314]),5);
+    collet(f,p,0,.075,.247,.023,.036,.068,true);
     // Sample the facets themselves. Each breathing slot has a chamfer
     // on one side and a shallow, dark rebate on the other.
     const slot = (y, x, relief) => {
@@ -1648,7 +1670,7 @@ Art.attire = (() => {
         };
         const band = (y) => [at(y,-0.007,0), at(y,-0.005,0.00171), at(y,0.005,0.00171), at(y,0.007,0)];
         let row = band(y0);
-        for (const y of [-0.13, -0.11, y1]) {
+        for (const y of [-.133,-.112,y1]) {
           const next = band(y);
           for (let i = 0; i < 3; i++) {
             const cut = [row[i], row[i+1], next[i+1], next[i]];
@@ -1657,6 +1679,26 @@ Art.attire = (() => {
           row = next;
         }
       }
+      // Two very shallow flutes spread from the high point. Each
+      // is staked against its own section of the curved skull.
+      for (const [heel,r] of [[3,.0047],[7,.0038]]) {
+        const ridge=[];
+        for (let j=10;j<=15;j++) {
+          const i=heel-(j>13?1:0);
+          const v=shell[j][i];
+          const a = i*tau/n;
+          ridge.push([s*(v.x+.0009*Math.sin(a)),v.y,v.z+.001*Math.cos(a),r*(j===15?.324:1)]);
+        }
+        f.sweep(heel===3 ? p.steel : black,ridge,5);
+      }
+      const line=[];
+      for(let i=1;i<=15;i++) {
+        const v=shell[10][i].clone().lerp(shell[11][i],.301);
+        const x=s*(v.x+.00197*Math.sin(i*tau/n)),z=v.z+.00194*Math.cos(i*tau/n);
+        line.push([x,v.y,z,.0031]);
+        if(i%3===1) f.rock(p.edge,x,v.y,z,.011,.012,.013);
+      }
+      f.sweep(black,line,4);
       // Two overlapping lames protect the nape behind the hinge.
       for (const j of [2, 5]) {
         const trim = [];
@@ -1677,9 +1719,9 @@ Art.attire = (() => {
   // while a plain field helm catches a small cold glint behind the slit.
   function visor(f, p, side) {
     const point = (u, v, lift = 0) => [
-      side * (0.014 + 0.119 * u),
-      -0.007 + u * 0.019 - (0.037 + u * 0.011) * v,
-      0.269 - u * (0.046 + 0.015 * u) - Math.sin(u * pi) * (1 - v) * 0.004 + lift,
+      side * (.011 + .111*u),
+      -.005 + u*.023 - (.031 + u*.003)*v,
+      .26 - u*(.061 + .034*u) - Math.sin(u*pi)*(1-v)*.003 + lift,
     ];
     const inset = side > 0
       ? (paint, a, b, c, d, lo, hi) => f.face(paint, [a, b, c, d], undefined, [lo, lo, hi, hi])
@@ -1700,18 +1742,40 @@ Art.attire = (() => {
     const eye = (u, v) => point(u, v, 0.00155);
     const depth = p.field ? 0.105 : 0.154;
     inset(shard, eye(left, 0.592), eye(0.414, 0.605 + depth), eye(right, 0.642), eye(0.414, 0.615 - depth), 0.51, 1.32);
-    // Both weights of the cheek guard are riveted into the hinge.
-    const bolt = [side * 0.202, -0.012, 0.018];
-    const ridge = [side * 0.19, -0.026, 0.133];
-    const tip = [side * 0.112, -0.13, 0.209];
-    const vane = [side * 0.203, 0.09, 0.097];
-    const peak = [side * 0.225, 0.17, 0.007];
-    const heel = [side * 0.143, -0.13, 0.078];
-    const bridge = [side * 0.131, -0.076, 0.17];
-    for (const [a, b, c] of [[bolt, ridge, vane], [bolt, vane, peak], [bolt, heel, ridge], [ridge, heel, tip], [tip, bridge, ridge]])
-      f.face(p.steel, side === 1 ? [a, c, b] : [a, b, c], undefined, [0.637, 0.939, 0.817]);
-    f.beam(p.edge, bolt, peak, 0.008, 0.008);
-    f.beam(p.edge, [side * 0.116, -0.126, 0.204], [side * 0.136, -0.112, 0.114], 0.012);
+    // The brow turns down over the slit and ends at a riveted pivot.
+    // No ornamental wing reaches above it on a plain field helmet.
+    const sidePoint = (x,y,z,r) => [side*x,y,z,r];
+    const rolled = [
+      [.004,.013,.267,.014], [.064,.024,.230,.015],
+      [.124,.034,.171,.014], [.166,.029,.102,.013],
+      [.178,.018,.038,.011], [.173,.011,-.018,.008],
+    ];
+    f.sweep(p.steel,rolled.map(q=>sidePoint(...q)),7);
+    f.sweep(p.edge,rolled.map(([x,y,z,r])=>sidePoint(x,y-r*.471,z+r*.907,r*.409)),5);
+    for(const j of [1,2,3]) {
+      const [x,y,z,r] = rolled[j];
+      f.rock(p.edge,side*x,y+r*.343,z+r*.843,.011,.012,.012);
+    }
+    const laps = [
+      [[.181,.019,.017],[.171,.023,.107],[.128,.027,.175],[.116,.018,.182]],
+      [[.179,-.041,.014],[.168,-.053,.109],[.131,-.043,.171],[.113,-.037,.188]],
+      [[.157,-.106,.011],[.151,-.097,.095],[.116,-.112,.167],[.093,-.124,.188]],
+      [[.116,-.166,.024],[.121,-.157,.084],[.088,-.162,.166],[.062,-.173,.196]],
+    ];
+    for(let i=1;i<laps.length;i++) for(let j=0;j<3;j++) {
+      const shell=[laps[i-1][j],laps[i][j],laps[i][j+1],laps[i-1][j+1]].map(([x,y,z])=>[side*x,y,z]);
+      f.face(j===2 ? p.panel : p.steel, side<0 ? shell : shell.reverse(),undefined,[.734,1.064,.912,.939]);
+    }
+    const folded = laps.map((row,i)=>sidePoint(...row[2],[.008,.009,.009,.005][i]));
+    f.sweep(p.edge,folded,6);
+    f.sweep(black,laps[3].map(q=>sidePoint(...q,.006)),5);
+    const pivot = (metal,x,r,w) => f.rod(metal,side*x,-.012,.021,r,w,r,0,0,pi/2);
+    pivot(black,.178,.097,.026);
+    pivot(p.edge,.191,.071,.013);
+    pivot(p.steel,.198,.054,.011);
+    pivot(p.edge,.206,.026,.009);
+    for (const [x,y,z] of [[.119,-.113,.168],[.151,-.097,.095],[.127,.031,.164]])
+      f.rock(p.edge,side*x,y,z,.019,.019,.019);
   }
   // Spring leaves, nested plates and straps are attached to the same
   // five load paths that receive a player's hit. Each has its own joint.
@@ -2998,6 +3062,91 @@ Art.attire = (() => {
       }
     }
   }
+  // A mail gusset crosses the actual knee pivot. The metal above it
+  // follows the thigh; the rounded poleyn, overlap and calf plates
+  // follow the shin. Their rear edges are relieved for a deep step.
+  function poleyn(thigh, shin, p, d) {
+    const n = 16, angle = i => tau*i/n;
+    const row = (y,r,fore,back,fold) => Array.from({length:n},(_,i)=>{
+      const a=angle(i), s=Math.sin(a), c=Math.cos(a);
+      const peak = Math.max(0,c)**10;
+      const swept = fold*Math.max(0,-c);
+      return new T.Vector3(
+        s*r + d*.0061*fold*12,
+        y + swept - peak*.006,
+        .5*(fore-back+(fore+back)*c)+peak*.0078,
+      );
+    });
+    // Below the last thigh rivets small leather folds compress into
+    // the hollow of the knee when the two bones turn towards each other.
+    const gusset=[
+      [-.139,.093,.105,.111,.003],[-.098,.104,.114,.123,.002],
+      [-.063,.107,.118,.119,.009],[-.035,.113,.129,.105,-.011],
+      [-.014,.117,.138,.118,-.003],[.003,.115,.137,.109,.011],
+      [.034,.11,.124,.12,.008],[.077,.098,.113,.1,.004],
+    ];
+    surface(shin,Art.links(0x454554),gusset.map(q=>row(...q)),[.46,.74,.91,.62,.91,.54,.78,.51]);
+    const hinge = [
+      [-.437,.105,.119,.116,.004],[-.416,.112,.124,.122,.003],
+      [-.389,.106,.115,.114,-.001],[-.337,.117,.132,.127,.008],
+      [-.309,.126,.147,.134,.009],
+    ];
+    surface(thigh,p.steel,hinge.map(q=>row(...q)),[.655,1.108,.727,.92,.871]);
+    // Short angled ribs leave the back of the greave rounded and carry
+    // the front ridge into the central guard on each chosen skin.
+    const calf=[
+      [-.445,.094,.093,.111,.001],[-.354,.094,.101,.113,.002],
+      [-.258,.115,.122,.139,.006],[-.193,.13,.134,.151,.011],
+      [-.143,.127,.138,.129,-.004],[-.124,.119,.141,.114,-.011],
+      [-.095,.117,.144,.11,-.029],[-.078,.106,.123,.106,-.057],
+    ];
+    const rows=calf.map(q=>row(...q));
+    surface(shin,p.steel,rows,[.57,.72,.844,.981,.71,1.098,.956,.48]);
+    const piping=(form,paint,points,w)=>{
+      const path=points.map(v=>[v.x,v.y,v.z,w]);
+      form.sweep(paint,[...path,path[0]],4);
+    };
+    piping(thigh,p.edge,row(...hinge[1]),.0054);
+    piping(shin,p.edge,rows[5],.0054);
+    piping(shin,black,rows[6],.0036);
+    for (const side of both) {
+      const seam = rows.slice(1,7).map((band,j)=>{
+        const hit=band[side>0?4:12];
+        return [hit.x,hit.y,hit.z,j===0?.002:.0049];
+      });
+      shin.sweep(p.panel,seam,4);
+    }
+    // The central rake is beaten out of a single convex knee cop.
+    // The small wing toward the outside protects the lateral hinge.
+    const cap=[
+      [-.172,.048,.146,-.086],[-.151,.092,.158,-.061],[-.104,.118,.18,-.016],
+      [-.063,.136,.204,.042],[-.034,.14,.214,.061],[.012,.129,.196,.052],
+      [.039,.117,.164,.047],[.061,.082,.129,.031],[.065,.047,.119,-.023],
+    ];
+    const guards=cap.map(([y,r,fore,back])=>row(y,r,fore,back,0));
+    surface(shin,p.steel,guards,[.512,.717,.938,1.081,1.134,.976,.926,.751,.431]);
+    const ridge=guards.slice(1,-1).map((band,i)=>[0,band[0].y,band[0].z,i===0?.003:.009]);
+    shin.sweep(p.edge,ridge,5);
+    for (const side of both) {
+      const rim=[];
+      for(let i=1;i<8;i++) {
+        const v=guards[i][i<3?2:i<7?3:1];
+        rim.push([side*v.x,v.y,v.z,i===7?.003:.0052]);
+      }
+      shin.sweep(p.edge,rim,5);
+      shin.rod(black,side*.132,-.038,.072,.076,.016,.076,0,0,pi/2);
+      shin.rod(p.edge,side*.141,-.038,.072,.051,.012,.051,0,0,pi/2);
+      shin.rock(p.steel,side*.149,-.038,.072,.017,.027,.028);
+    }
+    const peak = [d*.159,-.043,.026];
+    const lobe = [[.124,.021,.086],[.144,.057,.005],[.142,.018,-.058],
+      [.149,-.083,-.097],[.115,-.115,.032],[.108,-.086,.127]].map(([x,y,z])=>[d*x,y,z]);
+    for(let i=0;i<lobe.length;i++) {
+      const a=lobe[i],b=lobe[(i+1)%lobe.length];
+      shin.face(p.steel,d>0?[a,b,peak]:[b,a,peak],undefined,[.721,.896,1.03]);
+    }
+    shin.sweep(p.edge,lobe.slice(0,5).map(v=>[...v,.0041]),4);
+  }
   function stride(f, p, d, boot, toe = f) {
     if (boot) seal(f, p, 0, -0.341, 0.147, 0.062);
     else seal(f, p, 0, -0.039, p.skin === 2 ? 0.273 : 0.215, 0.068);
@@ -3199,6 +3348,7 @@ Art.attire = (() => {
     shoulders,
     hands,
     bracer,
+    poleyn,
     stride,
     outsole,
   };

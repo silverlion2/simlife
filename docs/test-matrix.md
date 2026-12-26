@@ -673,3 +673,16 @@ Test every known building footprint, a starting town, a fully built town, narrow
 | `npm run test:frost:troupe` | 横版全队与敌人的地面定位、武器、接触帧、全窗和小窗、记录回放 |
 
 在脚本末尾加入 `-- --small` 或 `-- --wide` 可复查港口最小窗口或 1080p。拾遗脚本的 `-- --wide` 采用 1920 × 900。
+
+### PC 试穿与护送
+
+- `npm run test:frost:glean` 在 11 种窗口尺寸核对 55 组面板状态。进入模型放大页，检查画布、返回按钮及三个缩放键的点击位置。`npm run test:frost:glean:pc -- --wide` 检查掉落的部件与全身是否共用正确像素比例，并验证旋转、放大、复位、撤回和拾取。
+- `node --test tests/frost/wayside.test.js tests/frost/scenic.test.js` 读取真实护送图集，核对全部 224 格的透明边、职业排序、192 幅旅人落地和提灯状态。对照前台与离线账本，确保切换观看方式和复看战报不产生第二笔收益。
+- `node tests/frost/quay-scenes.js --source --wide --fine` 用 1920 × 1080 新档检查整身、护领、近身战及受击方位。`npm run test:frost:harbor:rigs` 另外检查四种比例的石台、脚底支撑面与查看页关闭后的资源释放。
+
+### 装备原图与战场对照
+
+- `npm run test:frost:harbor:rigs` 核验两组灯光反复切换、三张并发导出、渲染失败和立即复用画布。
+- `npm run test:frost:harbor:pc -- --small` 从新档进城，拍下月光人物和透明底，校验尺寸、透明度、染色与随后缩放。
+- `npm run test:frost:glean` 核验六区守关者、套装丢失、铭文丢失、不同窗幅下的切换、焦点和列表连续性。
+- `npm run test:frost:glean:pc` 用新档真实掉落，切光、转动、缩放和对照后按像素抽查。标记的物品仍须走近才收入背包。

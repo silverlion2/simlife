@@ -121,12 +121,7 @@ Art.streetcraft = (() => {
         }
       }
     } else if (id === 1) {
-      const seam = [];
-      for (let j = -9; j <= 9; j++) {
-        const a = (j * pi) / 15;
-        seam.push([0.153 * sin(a), 0.054 + 0.126 * cos(a), 0.097 - 0.011 * cos(a), 0.006]);
-      }
-      f.sweep(linen, seam, 6);
+      // The hood itself carries the edge braid in this close view.
       for (const d of sides) {
         f.hoop(alloy(0xb69151), d * 0.049, 0.013, 0.138, 0.036, 0.0028, 0, 0.143 * d, 0, 15);
         f.beam(brass, [0.084 * d, 0.013, 0.131], [0.133 * d, 0.005, 0.018], 0.005);
@@ -167,7 +162,7 @@ Art.streetcraft = (() => {
       f.beam(0xd08e49, [0.135, 0.029, -0.089], [0.13, 0.05, 0.079], 0.014);
       f.rock(soot, 0.131, 0.05, 0.082, 0.011, 0.011, 0.019);
     } else {
-      for (const d of sides) f.hoop(brass, 0.121 * d, -0.051, 0.037, 0.016, 0.003, 0, 0, 0, 8);
+      // The carter already wears the hoops from the navigator's model.
       f.rock(shine, 0.098, 0.067, 0.07, 0.022, 0.031, 0.017);
     }
   }
@@ -187,16 +182,16 @@ Art.streetcraft = (() => {
       chin = mount(head, parts.chin),
       mouth = mount(head, parts.mouth),
       brows = mount(head, parts.brows);
+    const pose = Art.visage.expressions(head, eyes, chin, mouth);
     return (time, phase, pace, attention, held, look) => {
       const q = time + skull * 0.451;
       const close = (q + 0.69) % (3.143 + 0.164 * skull);
       const slit = clamp(abs(close - 0.193) * 9.7, 0.076);
       eyes.scale.y = slit;
-      eyes.position.y = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][skull] * (1 - slit);
-      eyes.position.x = 0.0021 * sin(time * 1.907 + skull) * cos(q * 0.613);
+      eyes.position.y = ([0.008, 0.011, 0.009, 0.01, 0.017, 0.009][skull] - 0.0017) * (1 - slit);
       const nod = held ? 0.5 + 0.5 * sin(2.317 * q) : 0;
+      pose(Math.min(1, (1 - slit) / 0.924), sin(time * 1.907 + skull) * cos(q * 0.613), 0.142 * nod);
       brows.position.y = nod * 0.003 - (1 - slit) * 0.003;
-      chin.position.y = mouth.position.y = -0.0018 * nod;
       head.rotation.x =
         -0.046 - 0.104 * attention + 0.029 * sin(time * 1.189) + 0.029 * sin(phase * 2) * pace + 0.058 * nod;
       head.rotation.y = look * 0.827 + 0.093 * cos(time * 1.321 + skull) - 0.041 * sin(phase) * pace;
@@ -782,12 +777,12 @@ Art.streetcraft = (() => {
   }
   function greave(f, d, far) {
     const iron = chased(0x393f46);
-    const knee = alloy(0x5c6260);
+    const knee = alloy(0x4b5355);
     const facets = far ? 5 : 10;
     const profile = [
-      [-0.338, 0.066, 0.067],
-      [-0.258, 0.067, 0.073],
-      [-0.107, 0.091, 0.1],
+      [-0.338, 0.072, 0.076],
+      [-0.258, 0.078, 0.085],
+      [-0.107, 0.096, 0.103],
       [-0.034, 0.098, 0.106],
       [0.017, 0.101, 0.112],
       [0.058, 0.094, 0.095],
@@ -819,7 +814,19 @@ Art.streetcraft = (() => {
         [1, 2, 3].map((k) => [...point(k, 0.5), 0.0037]),
         5,
       );
-      welt(f, belt, -0.203, 0.082, 0.037, 1.049);
+      for (const x of [0.316, 0.684]) {
+        f.sweep(
+          alloy(0x52626b),
+          [
+            [...point(0, x), 0.0014],
+            [...point(1, x), 0.0027],
+            [...point(2, x), 0.0033],
+            [...point(3, x), 0.0012],
+          ],
+          4,
+        );
+      }
+      welt(f, belt, -0.203, 0.08, 0.032, 1.049);
       f.rock(brass, d * 0.079, -0.201, -0.013, 0.027, 0.032, 0.021);
     }
   }
@@ -938,19 +945,20 @@ Art.streetcraft = (() => {
         13,
       );
       welt(shin, saddle, -0.091, 0.094, 0.056, 1.043);
-      welt(shin, gold, -0.049, 0.1, 0.012);
+      welt(shin, armoured ? belt : brass, -0.049, 0.098, 0.011);
       welt(shin, belt, -0.281, 0.071, 0.026, 1.05);
       shin.box(brass, 0.091 * d, -0.073, 0.018, 0.017, 0.034, 0.055);
       shin.box(belt, 0.101 * d, -0.074, 0.018, 0.008, 0.021, 0.034);
-      shin.sweep(
-        leatherLace,
-        [
-          [0.029 * d, -0.072, 0.089, 0.009],
-          [0.026 * d, -0.195, 0.08, 0.008],
-          [0.024 * d, -0.29, 0.063, 0.005],
-        ],
-        6,
-      );
+      if (!armoured)
+        shin.sweep(
+          leatherLace,
+          [
+            [0.029 * d, -0.072, 0.089, 0.009],
+            [0.026 * d, -0.195, 0.08, 0.008],
+            [0.024 * d, -0.29, 0.063, 0.005],
+          ],
+          6,
+        );
       shoe = oxford(parent, d, armoured);
     }
     if (armoured) greave(shin, d, far);
@@ -1019,8 +1027,7 @@ Art.streetcraft = (() => {
   // gestures as their conversation portraits. Only the approaching actor
   // receives finger joints and independently planted boots.
   function fingers(f, i, d, palm) {
-    const staff = i === 0 && d < 0,
-      glass = i === 5 && d > 0;
+    const glass = i === 5 && d > 0;
     const bare = i === 1 || i === 4 || i === 5;
     const skin = bare ? palm : hide(0x4b2c21);
     const seam = bare
@@ -1040,22 +1047,14 @@ Art.streetcraft = (() => {
     for (let n = 0; n < 4; n++) {
       const z = -0.035 + n * 0.028;
       const k = n === 0 ? 0.77 : n === 3 ? 0.89 : 1;
-      const curl = staff || glass;
-      const p = staff
-        ? [
-            [0.033 * d, -0.331 + n * 0.026, -0.028, 0.014],
-            [0.017 * d, -0.332 + n * 0.026, -0.033, 0.014],
-            [-0.021 * d, -0.334 + n * 0.026, -0.026, 0.013],
-            [-0.029 * d, -0.335 + n * 0.026, 0.007, 0.012],
-            [-0.021 * d, -0.334 + n * 0.026, 0.018, 0.01],
-          ]
-        : [
-            [0.021 * d, -0.289, z, 0.016],
-            [0.019 * d, -0.319, z, 0.014],
-            [curl ? -0.001 * d : 0.012 * d, -0.326 - 0.022 * k, z + 0.003, 0.014],
-            [(curl ? -0.032 : -0.006) * d, -0.333 - 0.027 * k, z + 0.003, 0.012],
-            [(curl ? -0.046 : -0.023) * d, (curl ? -0.325 : -0.349) - 0.023 * k, z, 0.009],
-          ];
+      // The navigator's fingers close around the telescope tube.
+      const p = [
+        [0.021 * d, -0.289, z, 0.016],
+        [0.019 * d, -0.319, z, 0.014],
+        [(glass ? -0.001 : 0.012) * d, -0.326 - 0.022 * k, z + 0.003, 0.014],
+        [(glass ? -0.032 : -0.006) * d, -0.333 - 0.027 * k, z + 0.003, 0.012],
+        [(glass ? -0.046 : -0.023) * d, (glass ? -0.325 : -0.349) - 0.023 * k, z, 0.009],
+      ];
       f.sweep(skin, p, 7);
       const end = p.at(-1);
       f.rock(seam, ...end.slice(0, 3), 0.014, 0.012, 0.012);
@@ -1083,24 +1082,7 @@ Art.streetcraft = (() => {
         6,
       );
     }
-    if (staff) {
-      f.rod(brass, 0, -0.924, -0.086, 0.048, 0.068, 0.048, 0.14);
-      for (let j = 0; j < 6; j++) {
-        const y = 0.504 + j * 0.043;
-        f.rod(j % 2 ? brass : leatherLace, 0, y, 0.047 + 0.14 * y, 0.05, 0.029, 0.05, 0.14);
-      }
-      f.sweep(
-        gold,
-        [
-          [0.004, 0.785, 0.173, 0.008],
-          [0, 0.903, 0.196, 0.006],
-          [0, 1.052, 0.227, 0.002],
-        ],
-        5,
-      );
-      f.beam(gold, [0, 0.769, 0.129], [-0.069, 0.561, -0.081], 0.005);
-      f.beam(brass, [-0.069, 0.561, -0.081], [0, 0.619, 0.139], 0.006);
-    }
+    // The curved lens sits just past the knuckles.
     if (glass) {
       f.hoop(gold, 0, -0.312, 0.378, 0.042, 0.005, 0, 0, 0, 19);
       f.rod(lacquer(0x174e6a), 0, -0.312, 0.38, 0.071, 0.005, 0.071, half);
@@ -1202,7 +1184,7 @@ Art.streetcraft = (() => {
     const exchange = visitor?.portrait && visitor.actor === person;
     const on = !!(visitor && u.study && !exchange);
     if (!on) {
-      if (u.approach) u.approach.root.visible = false;
+      if (u.approach) u.approach.root.visible = !!exchange && u.approach.root === visitor.portrait;
       u.hitSurface.draw.visible = !exchange;
       if (u.clasp) u.clasp.visible = !exchange;
       return u;

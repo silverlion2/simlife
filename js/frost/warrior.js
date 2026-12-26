@@ -802,6 +802,8 @@ Art.warrior = (() => {
       Art.likeness.sculpt(f, likeness, studio, expression);
       if (likeness.helm === 2) return;
       Art.likeness.openFrame(f, p);
+    } else if (hero) {
+      Art.attire.sallet(f, p);
     } else if (mage) {
       f.turn(
         p.cloth,
@@ -832,10 +834,8 @@ Art.warrior = (() => {
           5,
         );
     } else {
-      // The knight has a continuous shell. Low-detail enemy sallets
-      // use three simple sections for the visor, gap and pointed bevor.
-      if (hero) Art.attire.sallet(f, p);
-      else f.turn(
+      // A patrol uses three light sections for the visor, slit and bevor.
+      f.turn(
         steel,
         0,
         0,
@@ -852,7 +852,7 @@ Art.warrior = (() => {
         1.18,
         boss ? 18 : 9,
       );
-      if (!hero) f.turn(
+      f.turn(
         black,
         0,
         0,
@@ -865,7 +865,7 @@ Art.warrior = (() => {
         1.28,
         10,
       );
-      if (!hero) f.turn(
+      f.turn(
         steel,
         0,
         0,
@@ -890,7 +890,7 @@ Art.warrior = (() => {
           [0.044, 0.199],
         ],
         1.23,
-        hero ? 32 : 13,
+        13,
       );
       f.sweep(
         edge,
@@ -904,7 +904,7 @@ Art.warrior = (() => {
         ],
         6,
       );
-      if (hero || boss) {
+      if (boss) {
         for (const s of [-1, 1]) {
           f.sweep(
             edge,
@@ -915,7 +915,7 @@ Art.warrior = (() => {
             ],
             6,
           );
-          if (!hero) for (let k = 0; k < 3; k++)
+          for (let k = 0; k < 3; k++)
             f.box(
               black,
               s * (0.038 + k * 0.031),
@@ -966,50 +966,6 @@ Art.warrior = (() => {
           [s * 0.299, 0.312, -0.088, 0.001],
         ]);
       }
-    }
-    if (hero && !open) {
-      for (const s of [-1, 1]) {
-        f.sweep(
-          edge,
-          [
-            [s * 0.112, -0.13, 0.209, 0.005],
-            [s * 0.19, -0.026, 0.133, 0.014],
-            [s * 0.207, 0.093, 0.104, 0.016],
-            [s * 0.225, 0.171, 0.007, 0.009],
-          ],
-          5,
-        );
-        f.sweep(
-          edge,
-          [
-            [s * 0.021, 0.077, 0.227, 0.007],
-            [s * 0.081, 0.089, 0.205, 0.006],
-            [s * 0.142, 0.101, 0.134, 0.006],
-            [s * 0.173, 0.105, 0.049, 0.005],
-            [s * 0.179, 0.101, -0.035, 0.004],
-            [s * 0.169, 0.096, -0.079, 0.003],
-          ],
-          5,
-        );
-      }
-
-      // Ribbed visor, hinged cheek guards and the split-sun insignia.
-      for (const side of [-1, 1]) {
-        for (const a of [0.23, 0.49, 0.77, 1.08]) {
-          f.rock(link, side * Math.sin(a) * 0.204, 0.028, Math.cos(a) * 0.249 + 0.011, 0.013, 0.013, 0.014);
-        }
-        f.beam(edge, [side * 0.114, -0.111, 0.199], [side * 0.146, -0.041, 0.188], 0.016);
-        f.sweep(edge, [
-          [side * 0.113, -0.122, 0.197, 0.007],
-          [side * 0.089, -0.144, 0.199, 0.005],
-          [side * 0.046, -0.158, 0.211, 0.005],
-          [side * 0.029, -0.168, 0.202, 0.003],
-        ], 5);
-        f.rod(link, side * 0.217, -0.014, 0.008, 0.063, 0.022, 0.064, 0, 0, pi / 2);
-        f.rock(edge, side * 0.235, -0.015, 0.007, 0.021, 0.036, 0.036);
-        f.rock(edge, side * 0.138, -0.069, 0.197, 0.026, 0.027, 0.025);
-      }
-      Art.attire.collet(f, p, 0, 0.068, 0.267, 0.033, 0.043, 0.092, true);
     }
     if (hero && !p.skin) Art.attire.plume(f, p);
     if (hero) Art.attire.helmet(f, p, open);
@@ -1352,24 +1308,27 @@ Art.warrior = (() => {
       1.09,
       n,
     );
-    boot.turn(
-      p.steel,
-      0,
-      0,
-      0,
-      [
-        [-0.486, 0.102],
-        [-0.395, 0.085],
-        [-0.141, 0.132],
-        [-0.038, 0.118],
-      ],
-      1.04,
-      n,
-    );
-    for (const y of [-0.397, -0.124])
-      boot.rod(edge, 0, y, 0, y === -0.397 ? 0.202 : 0.264, 0.034, y === -0.397 ? 0.22 : 0.292);
-    boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
-    boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
+    if (hero) Art.attire.poleyn(f, boot, p, d);
+    else {
+      boot.turn(
+        p.steel,
+        0,
+        0,
+        0,
+        [
+          [-0.486, 0.102],
+          [-0.395, 0.085],
+          [-0.141, 0.132],
+          [-0.038, 0.118],
+        ],
+        1.04,
+        n,
+      );
+      for (const y of [-0.397, -0.124])
+        boot.rod(edge, 0, y, 0, y === -0.397 ? 0.202 : 0.264, 0.034, y === -0.397 ? 0.22 : 0.292);
+      boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
+      boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
+    }
     const foot = new Form();
     foot.turn(
       black,
@@ -1454,24 +1413,25 @@ Art.warrior = (() => {
       const plate = boot;
       Art.attire.stride(plate, p, d, false);
       plate.rod(edge, 0, -0.447, 0, 0.217, 0.036, 0.216);
+      // The mail gusset is continuous with the articulated knee.
+      // On a stand only the lining inside the top course is exposed.
       plate.turn(
         leather,
         0,
         0,
         0,
         [
-          [-0.13, 0.114],
-          [0.02, 0.127],
-          [0.082, 0.13],
-          [0.087, 0.123],
-          [0.081, 0.108],
-          [0, 0.091],
+          [-0.05, 0.084],
+          [0.059, 0.096],
+          [0.075, 0.098],
+          [0.08, 0.095],
+          [0.073, 0.081],
+          [0.025, 0.067],
         ],
-        1.081,
-        20,
+        1.061,
+        16,
       );
-      plate.rod(black, 0, 0.034, 0, 0.203, 0.021, 0.212);
-      plate.hoop(edge, 0, 0.083, 0, 0.132, 0.011, pi / 2, 0, 0, 20);
+      plate.rod(black, 0, 0.021, 0, 0.143, 0.018, 0.151);
       const guard = plate.bake();
       Art.physique.boot(guard);
       return guard;
@@ -1862,7 +1822,9 @@ Art.warrior = (() => {
     if (hasShield && held.device) Art.emblems.relief(item, held);
     if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
     if (hero && (hasShield || held.skin !== 6 || stand !== 0)) Art.attire.bindSeal(item, held, hasShield);
-    if (stand === 0 || stand === 9) return item.bake();
+    const weapon = item.bake();
+    if (hero && !hasShield) Art.physique.reforge(weapon, held.skin);
+    if (stand === 0 || stand === 9) return weapon;
     const hand = glove(palm, d, mage && d > 0, hero && held.skin === 3 && d < 0);
     if (stand === 6) {
       Art.attire.hands(fore, palm);
@@ -1902,8 +1864,7 @@ Art.warrior = (() => {
       return guard;
     }
     const upper = f.bake(),
-      lower = fore.bake(),
-      weapon = item.bake();
+      lower = fore.bake();
     upper.position.set(d * 0.39, 1.646, 0);
     lower.position.set(0, -0.416, 0);
     weapon.position.set(hasShield ? 0.066 : 0, -0.428, hasShield ? 0.028 : 0);

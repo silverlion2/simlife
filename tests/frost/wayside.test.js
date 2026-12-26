@@ -74,12 +74,59 @@ test("live battles, the eight-hour cap, full storage and wear are unchanged unde
     }
 });
 
-test("the 128 local poses and 32 physical obstacles share one transparent, fully bounded sheet", () => {
+test("all twelve named passengers lead with their own kit and a distinct partner from the same road", () => {
+  const unique = new Set();
+  for (const [i, road] of W.roads.entries()) {
+    for (const [variant, name] of road.roles.entries()) {
+      const captain = W.row({ i, variant });
+      const friend = W.row({ i, variant }, 1);
+      assert.equal(W.passengers[captain], name);
+      assert(!unique.has(captain));
+      unique.add(captain);
+      assert(road.roles.includes(W.passengers[friend]) && friend !== captain);
+    }
+  }
+  assert.equal(unique.size, 12);
+  assert.equal(unique.size, W.passengers.length);
+});
+
+test("the 192 local poses and 32 physical obstacles share one transparent sheet", () => {
   const file = fs.readFileSync(require.resolve("../../assets/frost/escorts.webp"));
   assert.equal(file.toString("ascii", 8, 16), "WEBPVP8X");
   assert(file[20] & 16);
   assert.equal(file.readUIntLE(24, 3) + 1, 204 * 16);
-  assert.equal(file.readUIntLE(27, 3) + 1, 256 * 10);
+  assert.equal(file.readUIntLE(27, 3) + 1, 256 * (W.passengers.length + 2));
+});
+
+test("each escort lands on the same ground, carries a lit lamp and leaves a clear atlas gutter", async () => {
+  const { data, info } = await require("sharp")(require.resolve("../../assets/frost/escorts.webp"))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < W.passengers.length + 2; i++) {
+    for (let f = 0; f < 16; f++) {
+      let foot = 0,
+        occupied = 0,
+        bright = 0,
+        edge = 0;
+      for (let y = 0; y < 256; y++) {
+        let k = ((256 * i + y) * info.width + f * 204) * 4;
+        for (let x = 0; x < 204; x++, k += 4) {
+          if (data[k + 3] && (!x || !y || x === 203 || y === 255)) edge++;
+          if (data[k + 3] <= 104) continue;
+          occupied++;
+          foot = y;
+          if (y > 100 && data[k] > 235 && data[k + 1] > 182 && data[k + 2] > 69) bright++;
+        }
+      }
+      const code = (W.passengers[i] || "cargo") + " frame " + f;
+      assert(edge === 0 && occupied > 7200, code + " spills or missing surface");
+      if (i < W.passengers.length) {
+        assert(Math.abs(foot - 232) <= 2, code + " floats above ground");
+        assert(bright >= 136, code + " lost lamp");
+      }
+    }
+  }
 });
 
 test("no foreground incident replaces a captain, quarry or active relic section", () => {

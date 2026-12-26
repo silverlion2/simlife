@@ -39,20 +39,21 @@ Art.haft = (() => {
   const sat = (x) => min(1, max(0, x));
   const ease = (t) => sat(t) ** 2 * (3 - 2 * sat(t));
   // Two orthogonal segments cover the haft and either blade or anvil.
-  function piece(at, width, length) {
+  function piece(at, width, tool) {
     sep.subVectors(at, hand);
-    const along = max(0.208, min(length, sep.dot(rod)));
+    const along = max(0.208, min(tool.shaft, sep.dot(rod)));
     sep.addScaledVector(rod, -along);
     let cost = max(0, width + 0.05 - sep.length()) ** 2;
     sep.subVectors(at, point);
-    sep.addScaledVector(side, min(1.15, max(0, -sep.dot(side))));
-    cost += max(0, width + 0.168 - sep.length()) ** 2;
+    sep.addScaledVector(side, min(2 * tool.x, max(0, -sep.dot(side))));
+    cost += max(0, width + 0.168 * tool.depth - sep.length()) ** 2;
     return cost;
   }
   // Project the scanned defence into the two axes of a proposed
   // orientation. The octagonal hammer has a broad flat poll. The axe
   // has a much thinner crescent and the same central shaft.
-  function testFit(cloud, height, half, length, hammer, cost, maxCost) {
+  function testFit(cloud, tool, hammer, cost, maxCost) {
+    const { y: height, x: half, shaft: length, breadth, gauge, depth: thickness } = tool;
     if (!cloud) return cost;
     let deepest = 0;
     for (let i = 0; i < cloud.length; i += 3) {
@@ -60,21 +61,22 @@ Art.haft = (() => {
         y = cloud[i + 1],
         z = cloud[i + 2];
       const out = x * side.x + y * side.y + z * side.z;
-      if (out > 0.048 || out < -1.244) continue;
+      if (out > 0.048 || out < -2 * half - 0.092) continue;
       const along = x * rod.x + y * rod.y + z * rod.z;
       if (along + height < 0.161 || along > 0.626) continue;
       const flat2 = max(0, x * x + y * y + z * z - out * out - along * along);
       if (flat2 > 0.145) continue;
       const lateral = abs(half + out);
-      const shaft = 0.129 - sqrt(lateral * lateral + flat2 + max(0, along + height - length) ** 2);
+      const shaft = 0.096 - sqrt(lateral * lateral + flat2 + max(0, along + height - length) ** 2);
       let depth;
       if (hammer) {
-        const w = lateral > 0.525 ? 0.261 : lateral < 0.16 ? 0.345 : 0.302;
-        depth = min(0.594 - lateral, w - sqrt(flat2 + along * along));
+        const w = lateral > 0.525 * breadth ? 0.261 : lateral < 0.16 * breadth ? 0.345 : 0.302;
+        depth = min(0.594 * breadth - lateral, w * gauge - sqrt(flat2 + along * along));
       } else {
-        const width = 0.239 + 0.471 * lateral;
-        const h = along + 0.207 * lateral ** 2;
-        depth = min(width - abs(h), 0.587 - lateral - 0.444 * h * h, 0.112 - sqrt(flat2));
+        const span = lateral / breadth;
+        const width = 0.239 + 0.471 * span;
+        const h = along / gauge + 0.207 * span ** 2;
+        depth = min((width - abs(h)) * gauge, (0.587 - span - 0.444 * h * h) * breadth, 0.112 * thickness - sqrt(flat2));
       }
       if (max(shaft, depth) <= deepest) continue;
       deepest = max(depth, shaft);
@@ -82,17 +84,17 @@ Art.haft = (() => {
     }
     return cost + 6.8 * deepest * deepest;
   }
-  function obstruction(length) {
+  function obstruction(tool) {
     return (
-      piece(shoulder, 0.261, length) +
-      piece(heart, 0.369, length) +
-      piece(head, 0.298, length) +
-      piece(shield, 0.294, length) +
-      piece(elbow, 0.365, length) +
-      piece(hip, 0.292, length) +
-      piece(leadKnee, 0.185, length) +
-      piece(bend, 0.148, length) +
-      piece(forearm, 0.118, length)
+      piece(shoulder, 0.261, tool) +
+      piece(heart, 0.369, tool) +
+      piece(head, 0.298, tool) +
+      piece(shield, 0.294, tool) +
+      piece(elbow, 0.365, tool) +
+      piece(hip, 0.292, tool) +
+      piece(leadKnee, 0.185, tool) +
+      piece(bend, 0.148, tool) +
+      piece(forearm, 0.118, tool)
     );
   }
   function plan(c, aim, face, room, close) {
@@ -134,7 +136,8 @@ Art.haft = (() => {
     const result = { grip: v(), side: v(), rod: v(), frame: q() };
     const leadElbow = v(),
       leadForearm = v();
-    const length = Art.armaments.faces[c.id].shaft;
+    const tool = Art.armaments.faces[c.id];
+    const length = tool.shaft;
     for (let i = 0; i <= 3; i++) {
       const angle = (maxAngle * i) / 3,
         count = i ? 20 : 1;
@@ -174,7 +177,7 @@ Art.haft = (() => {
             .copy(drive)
             .multiplyScalar(radius / face.y)
             .addScaledVector(side, -half / face.y);
-          const own = obstruction(length);
+          const own = obstruction(tool);
           let guess =
             base +
             102 * own +
@@ -183,8 +186,19 @@ Art.haft = (() => {
             0.21 * max(0, 0.342 - hand.z) ** 2 +
             0.41 * max(0, 0.138 - side.z) ** 2;
           if (guess >= cost) continue;
-          guess = testFit(aim.skin?.cloud, face.y, half, length, c.id === 2, guess, cost);
+          guess = testFit(aim.skin?.cloud, tool, c.id === 2, guess, cost);
           if (guess >= cost) continue;
+          // The cutting face can clear the temple while the point
+          // behind it catches on the visor. Compare both axes before
+          // transporting the chosen grip through the windup.
+          if (aim.skin) {
+            const from = sep.subVectors(hand, point).addScaledVector(rod, 0.201);
+            if (!Art.glance.clearLine(aim.skin, from, rod, length - 0.201)) guess += 1.82;
+            if (guess >= cost) continue;
+            if (!Art.glance.clearLine(aim.skin, sep.copy(side).multiplyScalar(0.011 - 2*half), side, 2*half - 0.04))
+              guess += 1.18;
+            if (guess >= cost) continue;
+          }
           leadElbow.copy(bend);
           leadForearm.copy(forearm);
           result.grip.copy(hand);
@@ -212,7 +226,7 @@ Art.haft = (() => {
             .copy(drive)
             .multiplyScalar(radius / face.y)
             .addScaledVector(side, -half / face.y);
-          if (obstruction(length) > 0.0017) continue;
+          if (obstruction(tool) > 0.0017) continue;
           if (!Art.glance.clearLine(aim.skin, sep.copy(side).multiplyScalar(start), side, -start - 0.017))
             continue;
           const from = sep.subVectors(hand, point).addScaledVector(rod, 0.215);
@@ -309,13 +323,13 @@ Art.haft = (() => {
   // Follow the animated defender and the solved elbow, not just the
   // opening stance. A twist about grip → striking face preserves both.
   function deflect(grip, face, f, ready, body, actor, length) {
-    if (f < 0.815 || !actor?.userData.hitSurface) return;
+    if (f < 0.642 || !actor?.userData.hitSurface) return;
     body.updateWorldMatrix(true, false);
     touch.actor = actor;
     touch.pick.copy(actor.matrixWorld).invert().multiply(body.matrixWorld);
     pivot.copy(face).normalize().applyQuaternion(ready);
     const span = abs(face.x);
-    for (let i = 0; i <= 18; i++) {
+    for (let i = 0; i <= 24; i++) {
       const twist = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.048;
       proposed.copy(ready).premultiply(tilt.setFromAxisAngle(pivot, twist));
       rod.copy(up).applyQuaternion(proposed);
@@ -325,10 +339,9 @@ Art.haft = (() => {
         .addScaledVector(rod, face.y)
         .addScaledVector(side, 0.01 - span);
       if (!Art.glance.clearLine(touch, start, side, 2 * span - 0.039)) continue;
-      if (
-        i &&
-        !Art.glance.clearLine(touch, start.copy(grip).addScaledVector(rod, 0.212), rod, length - 0.212)
-      )
+      // A narrow head clears the opponent before the top of its
+      // longer haft does. Check both even in the zero-twist pose.
+      if (!Art.glance.clearLine(touch, start.copy(grip).addScaledVector(rod, 0.212), rod, length - 0.212))
         continue;
       ready.copy(proposed);
       break;
@@ -371,29 +384,28 @@ Art.haft = (() => {
     handle[1].set(0,shaft,0);
     poll[0].set(-edge.x, edge.y, 0);
     poll[1].copy(edge);
-    // The cutting face is more than a head width from each end.
+    // Only plan a correction while the face is near the actor's head.
     const here = target.set(0,edge.y,0).applyQuaternion(bearing).add(wrist);
-    if (here.distanceToSquared(brow) > 1.12) return;
-    const armour = Art.clearance.shell(actor);
-    const free = frame =>
-      Art.clearance.clear(armour, wrist, frame, poll) && Art.clearance.clear(armour, wrist, frame, handle);
-    if (free(bearing)) return;
-    if (opponent?.userData.hitSurface) {
-      touch.actor = opponent;
-      touch.pick.copy(opponent.matrixWorld).invert();
-    }
+    const armour = here.distanceToSquared(brow) <= 1.12 ? Art.clearance.shell(actor) : null;
+    touch.actor = opponent?.userData.hitSurface ? opponent : null;
+    if (touch.actor) touch.pick.copy(opponent.matrixWorld).invert();
+    else if (!armour) return;
+    // Verify the blended, planted pose on the moving opponent too.
+    // Binding the wrist can move the shaft after the original solve.
     pivot.copy(edge).normalize().applyQuaternion(bearing);
-    for(let i=1;i<=26;i++) {
-      const twist = (i%2?1:-1) * Math.ceil(i/2) * .034;
+    for (let i = 0; i <= 26; i++) {
+      const twist = (i % 2 ? 1 : -1) * Math.ceil(i/2) * 0.034;
       candidate.copy(bearing).premultiply(tilt.setFromAxisAngle(pivot, twist));
-      if (!free(candidate)) continue;
+      if (armour && (!Art.clearance.clear(armour, wrist, candidate, poll) ||
+          !Art.clearance.clear(armour, wrist, candidate, handle))) continue;
       if (touch.actor) {
         rod.copy(up).applyQuaternion(candidate);
-        side.set(Math.sign(edge.x),0,0).applyQuaternion(candidate);
-        start.copy(wrist).addScaledVector(rod,edge.y).addScaledVector(side,.008-abs(edge.x));
-        if (!Art.glance.clearLine(touch,start,side,2*abs(edge.x)-.037) ||
-            !Art.glance.clearLine(touch,start.copy(wrist).addScaledVector(rod,.212),rod,shaft-.212)) continue;
+        side.set(Math.sign(edge.x), 0, 0).applyQuaternion(candidate);
+        start.copy(wrist).addScaledVector(rod, edge.y).addScaledVector(side, 0.008 - abs(edge.x));
+        if (!Art.glance.clearLine(touch, start, side, 2*abs(edge.x) - 0.037) ||
+            !Art.glance.clearLine(touch, start.copy(wrist).addScaledVector(rod, 0.212), rod, shaft - 0.212)) continue;
       }
+      if (!i) break;
       weapon.parent.getWorldQuaternion(parent);
       weapon.quaternion.copy(parent.invert()).multiply(candidate);
       touch.actor = null;

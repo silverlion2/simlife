@@ -149,6 +149,10 @@ Art.physique = (() => {
     }
     visit(root);
   }
+  function reforge(weapon, skin) {
+    const pattern = skin === 5 ? Art.armaments.pole : Art.armaments.faces[skin];
+    if (pattern) alter(weapon, pattern.guide);
+  }
   function chest(upper) {
     alter(upper, trunk);
     // The tassets hang from the lower edge of the new belt. Their
@@ -199,5 +203,5 @@ Art.physique = (() => {
       a.lower.position.y = -body.humerus;
     }
   }
-  return { body, fit, chest, shoulder, helm, gauntlet, boot };
+  return { body, fit, reforge, chest, shoulder, helm, gauntlet, boot };
 })();

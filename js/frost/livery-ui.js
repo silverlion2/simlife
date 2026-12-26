@@ -27,7 +27,7 @@ const FrostLiveryUI = (() => {
   function entry(s, btn, portrait = "") {
     const worn = L.active(s);
     const tag = worn ? (worn.name.length > 6 ? worn.name : `常驻 · ${worn.name}`) : "换装保留外观";
-    return `<div class="lv-shelf">${btn("dressOpen", tabard + "造型册<small>" + tag + "</small><b>›</b>", "lv-open")}${FrostLoom.entry(s, btn)}${portrait}</div>`;
+    return `<div class="lv-shelf">${btn("dressOpen", tabard + "造型册<small>" + tag + "</small><b>›</b>", worn ? "lv-open lv-worn" : "lv-open")}${FrostLoom.entry(s, btn)}${portrait}</div>`;
   }
   function compare(state) {
     return option(
@@ -231,11 +231,12 @@ const FrostLiveryUI = (() => {
     target?.focus({ preventScroll: true });
   }
   function start(s, u, n) {
+    if (u.accessories) inspect(u, 0);
     const saved = L.page(s, n);
     const body = L.active(s);
     // An unused page starts from the currently visible outfit for variants.
     const paper =
-      saved || (body ? { ...body, name: body.name.slice(0, 8) + " 副" } : L.actual(s, "霜港行装"));
+      saved || (body ? {parts:body.parts, name: body.name.slice(0, 8) + " 副" } : L.actual(s, "霜港行装"));
     Object.assign(u, {
       at: n,
       prior: saved,
@@ -247,6 +248,9 @@ const FrostLiveryUI = (() => {
       raw: false,
       locked: -1,
       whole: false,
+      accessories: false,
+      reverted: false,
+      peek: false,
     });
   }
   function open(s, slot) {
@@ -263,7 +267,11 @@ const FrostLiveryUI = (() => {
       ? "实装对照"
       : u.locked >= 0
         ? "色稿预览 · " + L.recipes[u.locked].name
-        : u.focus
+        : u.focus && u.accessories && u.slot === 4
+          ? u.peek ? "预览 · 临时摘盔" : "面容近看"
+          : u.focus && u.accessories && u.slot === 8
+            ? "镜坠近看"
+            : u.focus
           ? "部位特写 · " + A.slots[u.slot]
           : "全身试穿 · " + A.slots[u.slot];
   function folios(s, u, btn, town) {
@@ -369,10 +377,111 @@ const FrostLiveryUI = (() => {
       })
       .join("")}</div>`;
   }
+  const rows = ["helm", "paint", "ink", "side", "mantle"];
+  const titles = ["盔型","战妆","颜料","位置","镜坠"];
+  const names = (k) => k === "mantle" ? FrostPrism.ornaments : FrostLikeness.labels[k];
+  function summary(m) {
+    const face = m.paint ? names("paint")[m.paint] + " · " + names("ink")[m.ink] + " · " + names("side")[m.side] : "素面";
+    return names("helm")[m.helm] + " · " + face + " · " + (m.mantle ? names("mantle")[m.mantle] : "无镜坠");
+  }
+  function mark(key, n) {
+    const face = FrostLikeness;
+    if (key === "ink") {
+      const body = color(face.tones.ink[n]), rim = color(face.trim[n]);
+      return `<i aria-hidden="true" style="--ink:${body};--trim:${rim}"></i>`;
+    }
+    if (key !== "paint") return "";
+    const cuts = face.marks[n];
+    const path = n ? cuts.map(line => "M" + line.map(pt => pt.join(" ")).join("L")).join("") :
+      "M10 7L9 14L13 23L20 27L29 25L35 15L34 8M14 14H18M26 14H30M19 21H25";
+    return `<svg viewBox="0 0 44 32" aria-hidden="true"><path d="${path}"/></svg>`;
+  }
+  function dressing(g, u) {
+    const s = g.s, snapshot = !u.raw && u.draft.memory, m = snapshot || L.memory(s);
+    const groups = rows.map((key, i) => {
+      const choices = names(key).map((label, n) => {
+        const locked = key === "mantle" ? !FrostPrism.wears(s.prism, n) :
+          key === "paint" && !L.unlocked(s, n);
+        const disabled = !snapshot || locked || ((key === "ink" || key === "side") && !m.paint);
+        const detail = locked ? key === "paint" ? lockedLabel(n) :
+          n === 4 ? "镜厅三阶都要三盏齐明" : "通关镜厅第 " + n + " 阶" : titles[i];
+        const name = key === "mantle" && !n ? "无" : label;
+        return option("dressChoice:" + (i * 16 + n), mark(key, n) + name, m[key] === n,
+          name + " · " + detail, disabled, locked ? "lv-shut" : "");
+      }).join("");
+      return `<div class="lv-line lv-attire" data-brush="${key}" role="group" aria-label="${titles[i]}">
+        <label>${titles[i]}</label>${choices}</div>`;
+    }).join("");
+    const view = !u.focus ? 0 : u.slot === 8 ? 3 : u.peek && !u.raw ? 2 : 1;
+    return `<div class="lv-section lv-makeup">
+      <header><b>${u.raw ? "实装对照" : "随页换妆"}</b><small>${u.raw ? "当前使用的妆饰" : snapshot ? "启用时一并换妆" : "妆饰不随衣甲更换"}</small>
+        ${option("dressMemory:0", "只换衣甲", !snapshot && !u.raw, "启用此页时保留当前妆饰", u.raw)}
+        ${option("dressMemory:1", "记录妆饰", !!snapshot, "记录并搭配本页的盔型、战妆和镜坠", u.raw)}
+      </header>
+      <small>${u.raw ? "对照当前妆饰。返回草稿可继续搭配。" : snapshot ? "替换盔型、战妆和镜坠，保留脸型、发型和属性。" : "选择「记录妆饰」可在此页保存盔型、战妆与镜坠。"}</small>
+      ${groups}
+      <div class="lv-line lv-attire lv-study" role="group" aria-label="预览机位">
+        <label>试穿</label>
+        ${["看全身", "看面容", "临时摘盔", "看镜坠"].map((title, i) =>
+          option("dressStudy:" + i, title, i === view, title + " · 仅供预览", u.raw || (i === 2 && m.helm === 2))).join("")}
+      </div>
+    </div>`;
+  }
+  function inspect(u, mode) {
+    u.focus = mode !== 0;
+    u.peek = mode === 2;
+    u.slot = mode === 3 ? 8 : 4;
+    const side = u.draft.memory?.side;
+    u.angle = mode === 3 || mode === 0 ? null : side === 1 ? -0.447 : side === 2 ? 0.447 : -0.241;
+  }
+  function accessory(s, u, cmd, n) {
+    if (cmd === "dressAccessories") {
+      u.reverted = false;
+      u.accessories = !u.accessories;
+      inspect(u, u.accessories ? 1 : 0);
+      return true;
+    }
+    if (!u.accessories || !Number.isInteger(n)) return false;
+    if (cmd === "dressStudy" && n >= 0 && n <= 3) {
+      if (n === 2 && (u.draft.memory || L.memory(s)).helm === 2) return false;
+      inspect(u, n);
+      return true;
+    }
+    const next = L.clone(u.draft);
+    let mode = 1;
+    if (cmd === "dressMemory" && (n === 0 || n === 1)) {
+      if (n === 0) delete next.memory;
+      else if (!next.memory) next.memory = L.memory(s);
+    } else if (cmd === "dressChoice" && next.memory) {
+      const key = rows[Math.floor(n / 16)];
+      if (!key) return false;
+      const m = next.memory;
+      m[key] = n % 16;
+      if (key === "paint" && !m.paint) m.ink = m.side = 0;
+      if (!L.validMemory(s, m)) return false;
+      mode = key === "mantle" ? 3 : key !== "helm" && !m.helm ? 2 : 1;
+    } else return false;
+    remember(u, next);
+    u.reverted = false;
+    inspect(u, mode);
+    return true;
+  }
   function guide(g, u, look) {
     if (!g.town) return "副本中仅能试穿，回到霜港可保存造型。";
     if (u.locked >= 0) return lockedLabel(u.locked) + "本套色稿、专属染料与绣边。";
     if (u.raw) return "当前为实装对照，造型草稿保留。";
+    if(u.reverted)return "已撤回换妆。衣甲、本人面容和保存的造型页不变。";
+    if(u.ask?.cmd==="dressSave"&&look.memory)return "换上　"+summary(look.memory)+"　·　面容不变";
+    if(u.accessories){
+      const m = look.memory || L.memory(g.s);
+      if (u.peek && u.focus) return "仅预览时摘盔，确认后仍为" + names("helm")[m.helm] + "。";
+      if (!look.memory) return "当前　" + summary(m);
+      if (!m.helm && m.paint) return "全盔遮住了战妆。可临时摘盔查看。";
+      if (u.slot === 8) return "通关各阶镜厅取得镜坠。每阶三盏齐明可获三光冠。";
+      return "当前　" + summary(L.memory(g.s));
+    }
+    if(L.reversible(g,u))return "已换妆。手动修改仍会生效，停用常驻只还原衣甲。";
+    if(look.memory)return "妆饰　"+summary(look.memory)+(L.differs(g.s,look)?"　·　试穿":"");
     if (u.slot === 4 && FrostLikeness.read(g.s).helm === 2)
       return "骑士已隐藏头盔。部位特写可查看头盔，穿戴外观由骑士面貌决定。";
     if (!look.parts.some(Boolean)) return "所有部位均随实物。选一件固定外观，或停用常驻。";
@@ -388,8 +497,9 @@ const FrostLiveryUI = (() => {
   function controls(g, u, btn) {
     const blocked = !g.town,
       active = L.index(g.s) === u.at;
+    const recall=active&&!changed(u)&&L.differs(g.s,u.draft);
     if (u.ask)
-      return `<div class="lv-confirm">${btn("dressCancel", "取消")}<strong>${u.ask.label}</strong>${btn("dressYes", u.ask.button, "primary")}</div>`;
+      return `<div class="lv-confirm" role="group" aria-label="${u.ask.label}" aria-describedby="lv-guide">${btn("dressCancel", "取消")}<strong>${u.ask.label}</strong>${btn("dressYes", u.ask.button, "primary")}</div>`;
     if (u.locked >= 0 || u.raw)
       return `<div class="lv-confirm"><strong>${u.raw ? "实装预览" : "预览中　·　" + L.recipes[u.locked].name}</strong>${btn("dressReturn", "返回草稿", "primary")}</div>`;
     return `<div class="lv-save">
@@ -398,12 +508,13 @@ const FrostLiveryUI = (() => {
       <input id="lv-name" type="text" data-submit="dressSave" maxlength="10" autocomplete="off" spellcheck="false" aria-label="造型名称" placeholder="造型名称" title="1 至 10 个字，可用中英文、数字与间隔符">
       ${btn("dressDelete", "删除", "lv-delete", blocked || !u.prior)}
       ${active ? "" : btn("dressKeep", "只保存", "", blocked || (!!u.prior && !changed(u)))}
-      ${btn("dressSave", active ? "保存更改" : u.prior && !changed(u) ? "启用常驻" : "保存并常驻", "primary", blocked || (active && !changed(u)))}
+      ${btn("dressSave",recall?"重新换妆":active ? "保存更改" : u.prior && !changed(u) ? "启用常驻" : "保存并常驻", "primary", blocked || (active && !changed(u)&&!recall))}
     </div>`;
   }
   function bindName(g, u) {
     const studio = document.querySelector(".lv-studio");
-    for (const row of studio.children) row.inert = !!u.ask && !row.classList.contains("lv-confirm");
+    for (const row of studio.children) row.inert = !!u.ask && !row.matches(".lv-confirm, .lv-guide");
+    for (const row of document.querySelectorAll(".livery .rack")) row.inert = !!u.ask;
     const field = document.getElementById("lv-name");
     if (!field) return;
     field.value = u.draft.name;
@@ -416,7 +527,8 @@ const FrostLiveryUI = (() => {
       const button = document.querySelector('.lv-save [data-act="dressSave"]');
       const keep = document.querySelector('.lv-save [data-act="dressKeep"]');
       if (keep) keep.disabled = !g.town || (!!u.prior && !dirty);
-      button.disabled = !g.town || (worn && !dirty);
+      button.disabled = !g.town || (worn && !dirty&&!L.differs(g.s,u.draft));
+      if(worn)button.textContent=!dirty&&L.differs(g.s,u.draft)?"重新换妆":"保存更改";
       if (!worn) button.textContent = u.prior && !dirty ? "启用常驻" : "保存并常驻";
     });
   }
@@ -427,18 +539,21 @@ const FrostLiveryUI = (() => {
     const locked = L.recipes.filter((_, i) => !L.unlocked(s, i)).length;
     const scope = look.parts.filter(Boolean).length;
     const album =
-      g.town && !hidden(u) && !changed(u) && L.earned(s).length
+      !hidden(u)&&!changed(u)&&L.reversible(g,u)
+      ?btn("dressRevert","撤回换妆","lv-album")
+      :g.town && !hidden(u) && !changed(u) && L.earned(s).length
         ? btn("dressAlbum", "归港新衣", "lv-album")
         : locked
           ? "<small>未解锁也可预览</small>"
           : "";
     return `<div class="lv-tools">${btn("dressBack", "‹ 穿戴中")}
           <strong>色稿 ${L.recipes.length - locked} / ${L.recipes.length}${album}</strong>
+          ${option("dressAccessories",u.accessories?"返回调色":look.memory?"本页妆饰":"随页换妆",u.accessories,"记录盔型、战妆和镜坠",hidden(u))}
           ${option("dressReal", u.raw ? "返回草稿" : "对照实装", u.raw)}
-          ${btn("spin:4", "转身")}${btn("dressFocus", u.focus ? "查看全身" : "部位特写")}
+          ${btn("spin:4", "转身")}${btn("dressFocus", u.focus ? "查看全身" : u.accessories ? u.slot === 8 ? "看镜坠" : "看面容" : "部位特写")}
         </div>
         ${folios(s, u, btn, g.town)}
-        ${recipes(s, u)}
+        ${u.accessories ? dressing(g, u) : `${recipes(s, u)}
         ${shapes(g, u, p, look, btn)}
         <div class="lv-section lv-paint">
           <header><b>调色</b><small>绣边用于披风</small>
@@ -446,18 +561,32 @@ const FrostLiveryUI = (() => {
           </header>
           ${colors(s, u, p, look)}
           ${hems(s, u, look)}
-        </div>
-        <small class="lv-guide" role="status">${guide(g, u, look)}</small>
+        </div>`}
+        <small id="lv-guide" class="lv-guide" role="status">${guide(g, u, look)}</small>
         ${controls(g, u, btn)}`;
   }
-  const signature = (u) => JSON.stringify([u.slot, u.focus, u.locked, u.raw, u.draft.parts]);
+  const signature = (u) => JSON.stringify([u.slot, u.focus, u.locked, u.raw, u.draft.parts,u.accessories,u.peek,u.reverted,u.draft.memory]);
   function menu(g, view, state, { title, btn, detailTools, paperdoll }) {
     const s = g.s,
       u = state.livery;
     if (u.scene) return displayReward(g, view, u, { title, btn, detailTools });
     const look = u.locked >= 0 ? L.sample(u.locked) : u.draft;
     const worn = u.raw ? s.equip.slice() : L.wear(s, s.equip, look);
-    const focus = u.focus ? u.slot : -1;
+    const accessories = u.accessories;
+    const bust = accessories && u.focus && u.slot === 4;
+    const rear = accessories && u.focus && u.slot === 8;
+    // An isolated part has no back mount. Send a mirror target only to
+    // the full, articulated figure that can actually carry it.
+    const part = !rear && !bust && u.focus;
+    let tide = u.raw || u.reverted || part ? s.tide : L.preview(s, look);
+    if (rear && tide.previewMantle == null) tide = { ...tide, previewMantle:s.prism?.mantle || 0 };
+    if (bust && u.peek && !u.raw) {
+      const face = tide.previewFace || FrostLikeness.read(s);
+      tide = { ...tide, previewFace:{ ...FrostLikeness.base, ...face, helm:2 } };
+    }
+    const memory = tide.previewMantle != null;
+    const front = memory && !rear && !bust;
+    const focus = bust ? -2 : rear ? -3 : u.focus ? u.slot : -1;
     const crop = view.inspection?.styling === focus ? view.inspection.crop?.() : undefined;
     const angle =
       u.angle ??
@@ -477,11 +606,11 @@ const FrostLiveryUI = (() => {
     bindName(g, u);
     view.preview(
       document.getElementById("mannequin"),
-      u.focus ? { part: u.slot } : null,
+      part || bust ? { part: u.slot, portrait:bust } : null,
       worn,
-      s.tide,
-      angle,
-      crop,
+      tide,
+      angle ?? (front ? FrostArmory.facing(A.profile(worn[0]).skin) : undefined),
+      crop ?? (front ? { zoom: 1, offset: 0 } : undefined),
     );
     if (view.inspection) view.inspection.styling = focus;
     u.angle = null;
@@ -502,6 +631,7 @@ const FrostLiveryUI = (() => {
     if (u.undo.length > 32) u.undo.shift();
     u.redo = [];
     u.draft = look;
+    u.reverted=false;
     if (!look.parts.some(Boolean)) u.whole = false;
   }
   function selectSlot(u, n) {
@@ -511,6 +641,11 @@ const FrostLiveryUI = (() => {
   function edit(s, u, cmd, n) {
     const slot = u.slot;
     if (cmd === "outfit" && Number.isInteger(n) && s.equip[n]) {
+      if (u.accessories) {
+        u.accessories = false;
+        u.peek = false;
+        u.focus = false;
+      }
       selectSlot(u, n);
       return true;
     }
@@ -530,15 +665,22 @@ const FrostLiveryUI = (() => {
     if (cmd === "dressRecipe" && Number.isInteger(n) && L.recipes[n]) {
       u.raw = false;
       u.locked = L.unlocked(s, n) ? -1 : n;
-      if (u.locked === -1) remember(u, L.sample(n));
+      if (u.locked === -1) {
+        const look=L.sample(n);
+        if(u.draft.memory)look.memory={...u.draft.memory};
+        remember(u,look);
+      }
       return true;
     }
     if (hidden(u)) return false;
+    if(["dressAccessories","dressMemory","dressChoice","dressStudy"].includes(cmd))return accessory(s,u,cmd,n);
     if (cmd === "dressUndo" || cmd === "dressRedo") {
       const [from, to] = cmd === "dressUndo" ? [u.undo, u.redo] : [u.redo, u.undo];
       if (!from.length) return false;
       to.push(u.draft);
       u.draft = from.pop();
+      if (u.accessories && u.peek && (u.draft.memory || L.memory(s)).helm === 2) u.peek = false;
+      u.reverted=false;
       if (!u.draft.parts.some(Boolean)) u.whole = false;
       return true;
     }
@@ -547,7 +689,10 @@ const FrostLiveryUI = (() => {
       return true;
     }
     let next;
-    if (cmd === "dressCapture") next = L.actual(s, u.draft.name);
+    if (cmd === "dressCapture") {
+      next=L.actual(s,u.draft.name);
+      if(u.draft.memory)next.memory={...u.draft.memory};
+    }
     else if (cmd === "dressFollow")
       next = L.paint(s, u.draft, slot, u.draft.parts[slot] ? null : L.capture(s.equip[slot]));
     else if (cmd === "dressCut" && !L.pair(slot)) next = L.paint(s, u.draft, slot, { skin: n });
@@ -564,7 +709,7 @@ const FrostLiveryUI = (() => {
     return true;
   }
   function confirm(u, cmd, n, label, button) {
-    u.ask = { cmd, n, label, button };
+    u.ask = { cmd, n, label, button, trigger:document.activeElement?.dataset?.act || cmd };
   }
   function apply(g, state, u, cmd, n, yes, { say, chime, save }, view) {
     const s = g.s;
@@ -581,12 +726,16 @@ const FrostLiveryUI = (() => {
       else return false;
       return true;
     }
-    if (!["dressSave", "dressKeep", "dressOff", "dressDelete"].includes(cmd)) return edit(s, u, cmd, n);
+    if (!["dressSave", "dressKeep", "dressOff", "dressDelete", "dressRevert"].includes(cmd)) return edit(s, u, cmd, n);
     if (!g.town) return false;
     const was = L.active(s);
-    if (cmd === "dressOff") {
+    if(cmd==="dressRevert"){
+      if(hidden(u)||changed(u)||!L.revert(g,u))return false;
+      u.reverted=true;
+      say("已撤回换妆，保留衣甲与造型页");
+    } else if (cmd === "dressOff") {
       if (!L.select(g, -1)) return false;
-      say("常驻造型已停用，恢复装备原貌");
+      say(was?.memory?"停用常驻，只还原衣甲，保留当前妆饰":"常驻造型已停用，恢复装备原貌");
     } else {
       if (hidden(u)) return false;
       if (u.prior !== L.page(s, u.at)) {
@@ -614,18 +763,24 @@ const FrostLiveryUI = (() => {
           say("请选择至少一件要保留的外观。");
           return false;
         }
+        if(wear&&L.differs(s,u.draft)&&!yes){
+          const hint=u.prior&&changed(u)?"覆盖本页并":"";
+          confirm(u,cmd,n,hint+"替换盔型、战妆与镜坠？","确认换妆");
+          u.ask.memory=JSON.stringify(L.memory(s));
+          return true;
+        }
         if (u.prior && changed(u) && !yes) {
           confirm(u, cmd, n, "覆盖「" + u.prior.name + "」的外观记录？", wear ? "保存并常驻" : "确认保存");
           return true;
         }
-        const success =
-          u.prior && !changed(u) ? wear && L.select(g, u.at) : L.save(g, u.at, u.draft, wear, u.prior);
+        const success = L.recall(g,u,()=>
+          u.prior && !changed(u) ? wear && L.select(g, u.at) : L.save(g, u.at, u.draft, wear, u.prior));
         if (!success) return false;
         say((wear ? "已常驻 · " : "已保存 · ") + u.draft.name);
       }
       start(s, u, u.at);
     }
-    if (was !== L.active(s)) {
+    if (was !== L.active(s)||L.reversible(g,u)||cmd==="dressRevert") {
       state.original = false;
       view.dress();
     }
@@ -634,7 +789,7 @@ const FrostLiveryUI = (() => {
     return true;
   }
   const pageGroups =
-    ".lv-swatches,.lv-pages,.lv-samples,.lv-border,.lv-polish,.lv-shapes,.lv-lenses,.lv-earned";
+    ".lv-swatches,.lv-pages,.lv-samples,.lv-border,.lv-polish,.lv-shapes,.lv-lenses,.lv-earned,.lv-attire";
   // A row of thirteen pigment chips is a single tab stop. Arrow navigation
   // preserves focus when changing a colour rebuilds the model and controls.
   function stops(content) {
@@ -646,7 +801,7 @@ const FrostLiveryUI = (() => {
   }
   function act(g, view, state, tab, cmd, n, env) {
     const { display, content } = env;
-    const button = document.activeElement?.dataset?.act;
+    const button = state.livery?.ask?.trigger || document.activeElement?.dataset?.act;
     const y = content.scrollTop;
     const u = state.livery;
     if (tab === 0 && u && (u.scene || cmd === "dressAlbum")) return rewardAction(g, state, cmd, n, env);
@@ -660,7 +815,9 @@ const FrostLiveryUI = (() => {
       if (cmd === "dressYes") {
         const confirmed = u.ask;
         u.ask = null;
-        apply(g, state, u, confirmed.cmd, confirmed.n, true, env, view);
+        if(confirmed.memory&&confirmed.memory!==JSON.stringify(L.memory(g.s)))
+          env.say("当前妆饰已改动，请重新确认。");
+        else apply(g, state, u, confirmed.cmd, confirmed.n, true, env, view);
       } else if (cmd === "dressCancel" || cmd === "dressBack") u.ask = null;
       else return;
     } else if (!apply(g, state, u, cmd, n, false, env, view)) return;

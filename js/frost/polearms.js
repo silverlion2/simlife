@@ -150,8 +150,8 @@ Art.polearms = (() => {
       [-0.091, 2.287, -0.513, 2.418, 0.076],
       [-0.071, 2.443, -0.488, 2.554, 0.081],
       [-0.203, 2.548, -0.437, 2.688, 0.064],
-      [-0.268, 2.685, -0.321, 2.818, 0.041],
-      [-0.254, 2.879, -0.256, 2.886, 0.007],
+      [-0.304, 2.691, -0.423, 2.818, 0.041],
+      [-0.596, 2.875, -0.603, 2.886, 0.007],
     ]);
     edge(f, p, [
       [0.048, 2.282, 0.056, 2.413, 0.067],
@@ -314,7 +314,7 @@ Art.polearms = (() => {
   // The shield is strapped to the rear vambrace. Let the forearm turn
   // outward with the elbow instead of drawing the rim across the ribs.
   // Counter-rotate the wrist so neither palm slips along the stave.
-  function rollGuard(arm) {
+  function rollGuard(arm, factor = 1) {
     hint.copy(arm.upper.quaternion).multiply(arm.lower.quaternion).invert();
     local
       .set(0, -0.121, 0)
@@ -325,7 +325,7 @@ Art.polearms = (() => {
     normal.set(local.x, 0, local.z).normalize().applyQuaternion(hint);
     const angle = Math.atan2(-normal.z, Math.max(0.175, normal.x));
     const twist = Math.max(-1.291, Math.min(1.291, angle));
-    roll.setFromAxisAngle(up, twist);
+    roll.setFromAxisAngle(up, twist * factor);
     arm.lower.quaternion.multiply(roll);
     arm.inverse.premultiply(roll.invert());
     arm.weapon.quaternion.premultiply(roll);
@@ -413,6 +413,13 @@ Art.polearms = (() => {
     // and points away from the head and the front knee during a run.
     let tilt = (studio ? 0.717 : 0.527) - 0.284 * wind - 0.307 * guard + step * 0.069;
     let yaw = (studio ? -0.566 : -1.379) + wind * 1.12 + 0.213 * guard + step * 0.072;
+    // At the pier, shoulder the pole between its two leather bands.
+    // Feed both hands back toward the butt before a stroke starts.
+    const display = state.display || magic?.display || 0;
+    if (display) {
+      tilt = mix(tilt, 0.571, display);
+      yaw = mix(yaw, -1.197, display);
+    }
     if (magic) {
       tilt = mix(tilt, magic.tilt, magic.blend);
       yaw = mix(yaw, magic.yaw, magic.blend);
@@ -451,6 +458,11 @@ Art.polearms = (() => {
       centre.y += magic.high * magic.blend;
       centre.z += magic.front * magic.blend;
     }
+    if (display) {
+      centre.x += 0.058 * display;
+      centre.y -= 0.059 * display;
+      centre.z += 0.128 * display;
+    }
     centre.applyQuaternion(chest.quaternion).add(chest.position);
     centre.z += 0.197 * push;
     guide.set(-1.218, -0.932, -0.684 + 0.177 * run);
@@ -473,7 +485,11 @@ Art.polearms = (() => {
     const curl = s?.mode === "cleave" ? b * ease((s.phase + 1) * 0.892) : 0;
     turn(track, axis, mix(0.194 + guard * 0.894 - 0.921 * b * (swing ? -0.811 : 1), 1.476, curl));
     for (const arm of arms) arm.weapon.quaternion.copy(arm.inverse).multiply(track);
-    if (state.free) rollGuard(back);
+    if (display) {
+      front.weapon.position.set(0, -0.866 * display, 0)
+        .applyQuaternion(front.weapon.quaternion).add(front.fist.position);
+      rollGuard(back, display);
+    } else if (state.free) rollGuard(back);
   }
   // Both hands must stay on the shaft. Solve its pitch *after* planting
   // the leading knee. The first contact belongs to the convex cutting
@@ -532,12 +548,7 @@ Art.polearms = (() => {
       arm.fist.quaternion.copy(arm.weapon.quaternion);
     }
   }
-  const facets = [
-    [0.513, 2.418],
-    [0.488, 2.554],
-    [0.437, 2.688],
-    [0, 3.246],
-  ];
+  const facets = [...Art.armaments.pole.edges, [0, 3.246]];
   function paired(arms, chest, state, studio, t, step, run, guard, weight) {
     const { samples } = state;
     const wheel = state.wide && state.free;
@@ -650,6 +661,7 @@ Art.polearms = (() => {
         !c?.fixture &&
         !c?.crossing &&
         !(twin ? Art.sabers : Art.staffwork).tracked(c);
+      if (studio && !twin) post.display = sat(u.displayPole ?? u.pierRelax ?? 0);
       const hold = twin ? paired : holdPole;
       hold(arms, chest, post, studio, t, step, run, guard, weight);
     };

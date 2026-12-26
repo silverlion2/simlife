@@ -65,8 +65,9 @@ Art.staffwork = (() => {
     test = V();
   const point = V(0, 3.246, 0),
     cap = V(0, -1.072, 0);
-  const edge = [V(-0.513, 2.418), V(-0.488, 2.554), V(-0.437, 2.688), V(-0.321, 2.818), V(-0.256, 2.886)];
-  const spike = V(0.459, 2.063);
+  const { edges, hook } = Art.armaments.pole;
+  const edge = edges.map(([x, y]) => V(-x, y));
+  const spike = V(hook[0], hook[1]);
   // The intersection of the straight shaft with the reachable sphere
   // of each shoulder gives the intervals where a hand may close on it.
   const front = {},
@@ -114,11 +115,11 @@ Art.staffwork = (() => {
   function strikeClear(at, dir, blade) {
     ray.copy(at).addScaledVector(dir, -1.049);
     if (!Art.glance.clearLine(probe, ray, dir, 4.251)) return false;
-    ray.copy(at).addScaledVector(dir, 2.338).addScaledVector(blade, -0.012);
+    ray.copy(at).addScaledVector(dir, edge[0].y).addScaledVector(blade, -0.012);
     along.copy(blade).multiplyScalar(-1);
-    if (!Art.glance.clearLine(probe, ray, along, 0.432)) return false;
-    ray.copy(at).addScaledVector(dir, 2.178);
-    return Art.glance.clearLine(probe, ray, blade, 0.352);
+    if (!Art.glance.clearLine(probe, ray, along, -edge[0].x - 0.053)) return false;
+    ray.copy(at).addScaledVector(dir, spike.y + 0.084);
+    return Art.glance.clearLine(probe, ray, blade, spike.x * 0.768);
   }
   function trunk(at, dir, limit) {
     const n = dir.x * dir.x + dir.z * dir.z;
@@ -152,11 +153,10 @@ Art.staffwork = (() => {
   const thrust = [point],
     butt = [cap],
     blades = [...edge, point];
-  function choose(m, lowGrip, mode) {
-    const best = { rotation: Q(), point: null };
-    let price = Infinity;
+  function choose(m, lowGrip, mode, cant = 0) {
+    const best = { rotation: Q(), point: null, price: Infinity };
     const cutting = mode !== "jab";
-    const targets = lowGrip ? butt : cutting ? blades : thrust;
+    const targets = lowGrip ? butt : cant ? edge : cutting ? blades : thrust;
     const planted = lowGrip && m.actor?.userData.guardPieces?.includes(m.spot.part);
     const prior = m.previous;
     const yaw = atan2(anchor.x - desiredRear.x, anchor.z - desiredRear.z);
@@ -170,6 +170,7 @@ Art.staffwork = (() => {
         else if (mode === "cleave") face.copy(up);
         else face.set(-1, mode === "jab" ? 0.19 : 0, 0);
         face.projectOnPlane(axis).normalize();
+        if (cant) face.applyAxisAngle(axis, cant);
         normal.crossVectors(face, axis);
         rotation.setFromRotationMatrix(basis.makeBasis(face, axis, normal));
         for (const mark of targets) {
@@ -202,15 +203,23 @@ Art.staffwork = (() => {
               9.4 * (1 - abs(rotation.dot(prior.rotation))) +
               0.83 * (f - prior.front) ** 2 +
               6 * (fore.distanceToSquared(oldFront) + rear.distanceToSquared(oldBack));
-          if (cost >= price) continue;
+          if (cost >= best.price) continue;
           if (!strikeClear(station, axis, face)) cost += 23;
-          if (cost >= price) continue;
-          price = cost;
+          if (cost >= best.price) continue;
+          best.price = cost;
           best.rotation.copy(rotation);
           best.point = mark;
           best.front = f;
           best.back = b;
         }
+      }
+    }
+    // A broad animal can stop the long point before a vertical cut
+    // reaches the flank. A small roll presents the upper horn first.
+    if (best.point && m.animal && !cant && cutting && best.point === point && !prior) {
+      for (const angle of [0.631, -0.631]) {
+        const angled = choose(m, false, mode, angle);
+        if (angled && angled.price + 0.078 < best.price) return angled;
       }
     }
     return best.point ? best : null;
@@ -266,12 +275,33 @@ Art.staffwork = (() => {
     }
     return null;
   }
+  // As an angled shoulder turns, a long sweep can suddenly switch
+  // from horn to spear point. Try a small turn about the same contact
+  // first, preserving the two palm positions and both reach limits.
+  function easeEdge(prior) {
+    const trial = { ...prior, rotation: Q() };
+    for (const step of [0.024, 0.049, 0.076, 0.107]) {
+      for (let i = 0; i < 8; i++) {
+        const angle = i * PI / 4;
+        const tilt = nudge.set(cos(angle), 0, sin(angle));
+        trial.rotation.setFromAxisAngle(tilt, step).premultiply(prior.rotation);
+        const next = follow(trial);
+        if (next) return next;
+      }
+    }
+    return null;
+  }
   function chooseGrip(m, mode, choice) {
     if (m.previous) {
       const steady = follow(m.previous) || (m.previous.point===cap && easeFerrule(m.previous));
       if (steady) return steady;
     }
-    return choose(m, choice, mode) ?? choose(m, !choice, mode);
+    const chosen = choose(m, choice, mode) ?? choose(m, !choice, mode);
+    const prior = m.previous;
+    if (prior && chosen && prior.point !== cap && chosen.point !== cap &&
+        prior.point.distanceTo(chosen.point) > 0.317)
+      return easeEdge(prior) || chosen;
+    return chosen;
   }
   const grip = V(),
     guide = V(),
@@ -348,7 +378,12 @@ Art.staffwork = (() => {
   let previous = null,
     drag = 0;
   function track(c, chest, arms) {
-    const h = bendHistory.get(c) ?? { first: V(), last: V(), front: Q(), rear: Q() };
+    const h = bendHistory.get(c) ?? { first: V(), last: V(), front: Q(), rear: Q(), hand: V(), origin: V() };
+    const a = arms[0];
+    h.slide = nudge.subVectors(a.fist.position, a.weapon.position)
+      .dot(probePoint.copy(up).applyQuaternion(a.weapon.quaternion));
+    h.origin.copy(a.grip).addScaledVector(solved, -h.slide);
+    h.hand.copy(a.grip);
     h.first.copy(down).applyQuaternion(arms[0].upper.quaternion).applyQuaternion(chest.quaternion);
     h.last.copy(down).applyQuaternion(arms[1].upper.quaternion).applyQuaternion(chest.quaternion);
     h.front.copy(chest.quaternion).multiply(arms[0].upper.quaternion).multiply(arms[0].lower.quaternion);
@@ -524,10 +559,13 @@ Art.staffwork = (() => {
     saveRotation.copy(held);
     baseHand.copy(f.grip);
     direction.copy(solved);
-    // Against a closing snout, exhaust the available grip first.
-    // A small sideways swerve can point the blade at the next limb.
-    if (m.animal && m.preview && !short) {
+    // Against a closing snout or when lifting out of a sweep, use
+    // the sliding wrap before sidestepping the full width of a guard.
+    if (!short && (m.animal ? m.preview : !m.preview)) {
       for (const step of pullSteps) {
+        // Over a handspan, try moving both elbows before dragging
+        // the entire shaft through the palms on a single beat.
+        if (step > 0.32) break;
         if (slide + step > 1.626 || !open(baseHand, direction, slide + step)) continue;
         f.weapon.position
           .set(0, -slide - step, 0)
@@ -559,6 +597,37 @@ Art.staffwork = (() => {
           if (!open(shifted,direction,wrap)) continue;
         }
         solve(chest, arms, shifted, saveRotation, wrap, gap);
+        return;
+      }
+    }
+  }
+  // Two sides of a guard can yield valid clearances on successive
+  // frames. Carry the hand and the sliding wrap together on the way
+  // out. Any candidate still has to clear the opponent and both elbows.
+  const lastHold = V();
+  function carryBack(chest, arms, c) {
+    if (!previous || previous.age >= c.age) return;
+    const [a, b] = arms;
+    const slide = nudge.subVectors(a.fist.position, a.weapon.position)
+      .dot(probePoint.copy(up).applyQuaternion(a.weapon.quaternion));
+    const travel = lastHold.copy(a.grip).addScaledVector(solved, -slide);
+    const limit = max(0.19, 25 * (c.age - previous.age));
+    if (a.grip.distanceTo(previous.hand) <= limit && travel.distanceTo(previous.origin) <= limit) return;
+    const span = a.grip.distanceTo(b.grip);
+    frontShoulder.copy(a.upper.position).applyQuaternion(chest.quaternion).add(chest.position);
+    rearShoulder.copy(b.upper.position).applyQuaternion(chest.quaternion).add(chest.position);
+    for (const carry of [0.55, 0.37, 0.723, 0.891, 0.223]) {
+      shifted.lerpVectors(a.grip, previous.hand, carry);
+      const next = mix(slide, previous.slide, carry);
+      const A = shifted.distanceTo(frontShoulder);
+      const B = distal.copy(shifted).addScaledVector(solved, -span).distanceTo(rearShoulder);
+      if (min(A, B) < 0.166 || max(A, B) > armSpan - 0.006) continue;
+      for (const release of [0, 0.076, 0.143, 0.216, 0.293, 0.368]) {
+        const wrap = next + release;
+        if (wrap - span < -0.874 || wrap > 1.627) continue;
+        const step = lastHold.copy(shifted).addScaledVector(solved, -wrap);
+        if (step.distanceTo(previous.origin) > 0.36 || !open(shifted, solved, wrap)) continue;
+        solve(chest, arms, shifted, saveRotation.copy(held), wrap, span);
         return;
       }
     }
@@ -809,6 +878,7 @@ Art.staffwork = (() => {
     drag = previous ? min(18, 0.107 / max(0.002, c.age - previous.age)) : 0;
     solve(upper, arms, grip, planned, offset, mix(restSpan, slide - trail, k));
     if (m.preview || age) clearPath(m, body, upper, arms, offset);
+    if (age > 0) carryBack(upper, arms, c);
     braceAgainst(actor, upper, arms);
     if (m.preview || age) liftClear(arms);
     track(c, upper, arms);

@@ -149,9 +149,93 @@ const FrostLivery = (() => {
       )
     );
   }
+  // A page may recall these five choices once, when explicitly worn.
+  // It can never replace a face, a reward flag or a campaign value. There
+  // is no ongoing override: a later direct edit always wins.
+  const portrait = () => typeof module !== "undefined" ? require("./likeness") : FrostLikeness;
+  const glass = () => typeof module !== "undefined" ? require("./prism") : FrostPrism;
+  const paintFields = ["helm", "paint", "ink", "side"];
+  function memory(s) {
+    const look = portrait().read(s);
+    return {
+      helm: look.helm,
+      paint: look.paint ?? 0,
+      ink: look.ink ?? 0,
+      side: look.side ?? 0,
+      mantle: s.prism?.mantle ?? 0,
+    };
+  }
+  // These are the same three victories/perfect runs used by the actual
+  // mirror pedestal. Reject sparse arrays, truthy strings or an injected
+  // perfect flag even if a caller supplies an untrusted draft directly.
+  function validMemory(s, v) {
+    const p = s.prism;
+    return !!(
+      keys(v, 5) && Object.hasOwn(v, "mantle") &&
+      paintFields.every((k) => Object.hasOwn(v, k) && portrait().value(k, v[k])) &&
+      unlocked(s, v.paint) && (v.paint || (!v.ink && !v.side)) &&
+      list(p?.wins, 3, n => ok(n,1e9)) &&
+      list(p.perfect, 3, (v,i) => typeof v === "boolean" && (!v || p.wins[i] > 0)) &&
+      glass().wears(p, v.mantle)
+    );
+  }
+  const alike = (a, b) => a === b || !!(
+    a && b && a.mantle === b.mantle && paintFields.every((k) => a[k] === b[k])
+  );
+  const differs = (s, v) => !!(v?.memory && !alike(memory(s), v.memory));
+  function applyFace(look, m) {
+    if (m) for (const k of paintFields) look[k] = m[k];
+    return look;
+  }
+  function preview(s, v) {
+    if (!v?.memory || !validMemory(s,v.memory)) return s.tide;
+    const N = portrait();
+    const face = applyFace({ ...N.base, ...N.read(s) }, v.memory);
+    return { ...s.tide, previewFace:face, previewMantle:v.memory.mantle };
+  }
+  const inPort = (g) => !!g?.town && !g.result && !g.practice;
+  function applyMemory(g, m) {
+    const s = g.s;
+    if (!inPort(g) || !validMemory(s,m)) return false;
+    const N = portrait();
+    const face = applyFace({ ...N.base, ...N.read(s) }, m);
+    if (!N.same(face, N.read(s))) {
+      const draft = N.open(g);
+      if (!draft || !N.change(draft, applyFace({}, m)) || !N.commit(g, draft)) return false;
+    }
+    // Both public predicates of wear() were checked above. No yield,
+    // inventory action or save event may split the two writes.
+    return glass().wear(g, m.mantle);
+  }
+  // A one-step correction belongs to the open studio, not the save. An
+  // external change or even a round trip through the field makes it stale.
+  const receipts = new WeakMap();
+  function recall(g, studio, mutation) {
+    const before = memory(g.s);
+    if (!mutation()) return false;
+    receipts.delete(studio);
+    const after = memory(g.s);
+    if (!alike(before, after)) receipts.set(studio, {
+      owner:g.s, hero:g.h, book:g.s.kits.livery, face:portrait().read(g.s), before, after
+    });
+    return true;
+  }
+  function reversible(g, studio) {
+    const r = receipts.get(studio);
+    return !!(r && inPort(g) && g.s === r.owner && g.h === r.hero &&
+      g.s.kits.livery === r.book && portrait().read(g.s) === r.face &&
+      alike(memory(g.s), r.after) && validMemory(g.s, r.before));
+  }
+  function revert(g, studio) {
+    if (!reversible(g,studio)) return false;
+    const r = receipts.get(studio);
+    receipts.delete(studio);
+    return applyMemory(g, r.before);
+  }
   const validLook = (s, v) =>
     !!(
-      keys(v, 2) &&
+      (v && Object.hasOwn(v, "memory") ? keys(v, 3) && validMemory(s,v.memory) : keys(v, 2) && !("memory" in v)) &&
+      Object.hasOwn(v,"name") && Object.hasOwn(v,"parts") &&
       nameOK(v.name) &&
       list(v.parts, A.slots.length, (p, j) => validPart(s, p, j)) &&
       v.parts.some(Boolean)
@@ -201,13 +285,15 @@ const FrostLivery = (() => {
     };
   }
   const actual = (s, name) => ({ name, parts: s.equip.map(capture) });
-  const clone = (v) => ({ name: v.name, parts: v.parts.map((p) => p && { ...p }) });
+  const clone = (v) => ({ name: v.name, parts: v.parts.map((p) => p && { ...p }),
+    ...(v.memory ? { memory:{ ...v.memory } } : {}) });
   const same = (a, b) =>
     a === b ||
     !!(
       a &&
       b &&
       a.name === b.name &&
+      alike(a.memory, b.memory) &&
       a.parts.every((p, i) => {
         const q = b.parts[i];
         return p === q || !!(p && q && Object.keys(p).every((k) => p[k] === q[k]));
@@ -218,7 +304,7 @@ const FrostLivery = (() => {
   function save(g, i, look, wear = true, prior = null) {
     const s = g.s;
     if (
-      !g.town ||
+      !inPort(g) ||
       !ok(i, count - 1) ||
       typeof wear !== "boolean" ||
       !validLook(s, look) ||
@@ -226,20 +312,26 @@ const FrostLivery = (() => {
     )
       return false;
     if (!wear && index(s) === i) return false;
-    if (same(look, prior) && (!wear || index(s) === i)) return false;
+    if (same(look, prior) && (!wear || (index(s) === i && !differs(s,look)))) return false;
     const pages = Array.from({ length: count }, (_, j) => (j === i ? clone(look) : page(s, j)));
+    if (wear && differs(s,look) && !applyMemory(g,look.memory)) return false;
     s.kits.livery = { version: 1, active: wear ? i : index(s), pages };
     return true;
   }
-  function select(g, i) {
+  function select(g, i, recallFace = true) {
     const s = g.s;
-    if (!g.town || i === index(s) || (i !== -1 && !(ok(i, count - 1) && page(s, i)))) return false;
+    if (!inPort(g) || typeof recallFace !== "boolean") return false;
+    const chosen = i === -1 ? null : page(s,i);
+    if (i !== -1 && !(ok(i,count-1) && validLook(s,chosen))) return false;
+    const change = recallFace && differs(s,chosen);
+    if (i === index(s) && !change) return false;
+    if (change && !applyMemory(g,chosen.memory)) return false;
     s.kits.livery = { ...s.kits.livery, active: i };
     return true;
   }
   function remove(g, i, prior) {
     const s = g.s;
-    if (!g.town || !ok(i, count - 1) || !prior || page(s, i) !== prior) return false;
+    if (!inPort(g) || !ok(i, count - 1) || !prior || page(s, i) !== prior) return false;
     const pages = s.kits.livery.pages.slice();
     pages[i] = null;
     if (!pages.some(Boolean)) delete s.kits.livery;
@@ -325,6 +417,13 @@ const FrostLivery = (() => {
     stitches,
     valid,
     validLook,
+    memory,
+    validMemory,
+    differs,
+    preview,
+    recall,
+    reversible,
+    revert,
     index,
     page,
     active,

@@ -793,3 +793,11 @@ In the canal district `Art.canals.sound` places the foot of the closest island o
 The world emits the net damage as before and an optional third argument containing the impact origin. `FrostInjury` projects the incoming direction through the current camera's right and up axes at hit time. A glancing pitch has a small, bounded vertical response. The cue has no input surface. It replaces its previous animation and never writes to the save.
 
 `FrostPilgrims` holds poses, ground registration, weapon sockets and atlas bounds for the side expedition. `FrostTroupe` selects a pose, and the scenic renderer places its feet at the same coordinates as the combat log. Full-size, compact and replay views use the same pose clock.
+
+The mannequin camera reads its CSS box before measuring the weapon silhouette. At rest, a two-dimensional copy retains the final pose. During rotation a transparent WebGL layer follows the box and the copy handles input. Resizing and enlarging use the same aspect and a 2.5 megapixel limit. The stone dial keeps its physical radius when the death viewer widens the root for a fallen body. A single floating fitting does not need floor contact.
+
+`FrostWayside.passengers` lists each rescue occupation in route order. Its row function resolves the speaker and companion without changing an encounter or consuming a new random number. The generator uses the same order. The work of shaping the coat, keeping the shoes planted, turning the head and levelling the lantern is finished before packing, leaving the player with a small number of sprites per frame.
+
+### 装备间的实物对照
+
+拾遗用物品对象和部位模式识别一个试穿对象。切换身上与试穿时只重建转台的模型，复用相机角度、裁切、照明和列表节点。切换物品或从部位切到全身时重新取景。对照双方通过同一个守关者模型估算输出。装备留影在同一渲染器中按当前相机单独绘制，最长边 3072 像素，总面积不超过 5242880 像素。同步复制完成即归还底座和渲染器尺寸，再异步合成背景或直接导出透明通道。照明不写入角色进度。

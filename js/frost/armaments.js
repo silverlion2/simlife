@@ -680,6 +680,52 @@ Art.armaments = (() => {
     quillons(f, p);
   }
   // Model and grip solver share the centre of each striking face.
-  const faces = { 1: { x: 0.571, y: 1.327, shaft: 1.87 }, 2: { x: 0.576, y: 1.285, shaft: 1.53 } };
-  return { staff, weapon, kit, longsword, spiral, collar, faces };
+  // The gripped radius of a blow is invariant. A narrower bit rides
+  // farther up its handle, keeping the wrist, striking distance and tip.
+  // Each register is [blank height, fitted height, breadth, thickness].
+  // Use the same registers for every inlay, worn finish and spindle.
+  function head(x, y, shaft, width, gauge, depth, crown, heel) {
+    const rise = Math.sqrt(y * y + x * x - width * width);
+    const breadth = width / x;
+    const low = y - heel;
+    const high = y + 0.428;
+    const guide = [
+      [-0.65, -0.65, 0.685, 0.685],
+      [-0.243, -0.243, 0.791, 0.791],
+      [0.231, 0.231, 0.791, 0.791],
+      [0.361, 0.381, 0.676, 0.676],
+      [low, rise + (low - y) * gauge, breadth, depth],
+      [high, rise + (high - y) * gauge, breadth, depth],
+      [crown, crown, 0.621, 0.665],
+    ];
+    return { blank: { x, y }, x: width, y: rise, shaft, guide, breadth, gauge, depth };
+  }
+  const faces = {
+    1: head(0.571, 1.327, 1.87, 0.286, 0.523, 0.599, 1.874, 0.552),
+    2: head(0.576, 1.285, 1.53, 0.242, 0.418, 0.418, 1.839, 0.363),
+  };
+  // Keep the two ends and every cutting radius on the pole. The bottom
+  // of the blade draws up to leave a visible ferrule above the forward fist.
+  const span = 0.519;
+  const section = (x, y, width) => [span * width, Math.sqrt(y * y + x * x - (width * span) ** 2)];
+  const bill = [
+    [0.513, 2.418, 0.513], [0.488, 2.554, 0.488], [0.437, 2.688, 0.437],
+    [0.321, 2.818, 0.423], [0.256, 2.886, 0.603],
+  ];
+  const edges = bill.map(([x, y, width]) => section(x, y, width));
+  const hook = [0.459 * span, 2.233];
+  const pole = {
+    edges, hook,
+    guide: [
+      [-1.072, -1.072, 0.746, 0.746],
+      [-0.812, -0.812, 0.781, 0.781],
+      [1.405, 1.405, 0.781, 0.781],
+      [1.62, 1.62, 0.687, 0.687],
+      [1.915, 2.132, span, 0.611],
+      [2.063, hook[1], span, 0.611],
+      ...bill.map(([, y], i) => [y, edges[i][1], span, 0.611]),
+      [3.246, 3.246, 0.597, 0.635],
+    ],
+  };
+  return { staff, weapon, kit, longsword, spiral, collar, faces, pole };
 })();

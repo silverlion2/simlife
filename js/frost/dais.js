@@ -120,5 +120,152 @@ Art.dais = (() => {
     stand.children.forEach((m) => m.geometry.scale(radius, radius, radius));
     return stand;
   }
-  return { pedestal };
+  // Sample the actual studio lights after applying the portrait setup.
+  // Returning to the first stop restores those precise RGB values.
+  const names = ["原光", "炉火", "月光"];
+  function lights(scene) {
+    const spots = scene.children.filter((o) => o.isDirectionalLight);
+    const sky = scene.children.find((o) => o.isHemisphereLight);
+    const original = [...spots, sky].map((light) => ({
+      light,
+      color: light.color.clone(),
+      ground: light.groundColor?.clone(),
+      position: light.position.clone(),
+      power: light.intensity,
+    }));
+    function apply(mode) {
+      for (const { light, color, ground, position, power } of original) {
+        light.color.copy(color);
+        if (ground) light.groundColor.copy(ground);
+        light.intensity = power;
+        light.position.copy(position);
+      }
+      if (!mode) return;
+      const [key, rim, bounce] = spots;
+      const warm = mode === 1;
+      if (warm) {
+        // Low copper key across the tooling, blue rim on the cloth.
+        key.color.set(0xffab63);
+        key.position.set(-5.7, 1.6, 4.1);
+        key.intensity = 3.47;
+        rim.color.set(0x719bcd);
+        rim.position.set(3.1, 4.16, -5.45);
+        rim.intensity = 2.17;
+        sky.color.set(0xbeb3af);
+        sky.groundColor.set(0x90401e);
+        sky.intensity = 1.05;
+      } else {
+        key.color.set(0xc4d9ff);
+        key.position.set(4.87, 5.94, 3.2);
+        key.intensity = 2.97;
+        rim.color.set(0xc5f7ff);
+        rim.position.set(-4.15, 3.32, -4.7);
+        rim.intensity = 3.93;
+        sky.color.set(0x96bdea);
+        sky.groundColor.set(0x614e56);
+        sky.intensity = 1.23;
+      }
+      if (bounce) {
+        bounce.position.x = warm ? 2.64 : -2.64;
+        bounce.color.set(warm ? 0xeccaad : 0xabceff);
+        bounce.intensity = 0.354;
+      }
+    }
+    return apply;
+  }
+  // The actor's origin is at the feet. Bias the shadow frustum upward
+  // to include the crest and polearm without dimming the rim and bounce.
+  function cast(renderer, scene, quality) {
+    const source = scene.children.find((child) => child.isDirectionalLight);
+    if (!source) return;
+    const shadow = source.shadow;
+    const side = Math.min(renderer.capabilities.maxTextureSize, quality === "fine" ? 2048 : 1024);
+    const was = renderer.shadowMap.enabled;
+    const mode = renderer.shadowMap.type;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = Art.T.PCFSoftShadowMap;
+    source.castShadow = true;
+    shadow.mapSize.set(side, side);
+    shadow.intensity = 0.7;
+    shadow.normalBias = 0.008;
+    shadow.bias = -0.00029;
+    Object.assign(shadow.camera, { left: -2.55, right: 2.55, top: 3.72, bottom: -1.38, near: 0.2, far: 15 });
+    shadow.camera.updateProjectionMatrix();
+    return () => {
+      source.castShadow = false;
+      renderer.shadowMap.enabled = was;
+      renderer.shadowMap.type = mode;
+      shadow.dispose();
+    };
+  }
+  // Render the same camera into a fresh, high-resolution PNG. Copy the
+  // actual frame before awaiting the background decode. The user may
+  // return to play, change light or inspect another item in the meantime.
+  async function plate(renderer, scene, camera, pedestal, light, cutout) {
+    const surface = renderer.domElement;
+    const w = surface.width,
+      h = surface.height;
+    const max = Math.min(3072, renderer.capabilities.maxTextureSize);
+    const scale = Math.min(max / Math.max(w, h), Math.sqrt(5_242_880 / (w * h)));
+    const image = document.createElement("canvas");
+    image.width = Math.max(1, Math.floor(w * scale));
+    image.height = Math.max(1, Math.floor(h * scale));
+    const ctx = image.getContext("2d");
+    if (!ctx || renderer.getContext().isContextLost()) throw Error("Studio unavailable");
+    const base = pedestal.visible;
+    const contacts = [];
+    if (cutout && scene)
+      scene.traverseVisible((o) => {
+        if (o.userData.floorContact) contacts.push(o);
+      });
+    try {
+      if (cutout) pedestal.visible = false;
+      for (const o of contacts) o.visible = false;
+      renderer.setSize(image.width, image.height, false);
+      renderer.render(scene, camera);
+      if (renderer.getContext().isContextLost()) throw Error("Studio interrupted");
+      ctx.drawImage(surface, 0, 0, image.width, image.height);
+    } finally {
+      pedestal.visible = base;
+      for (const o of contacts) o.visible = true;
+      renderer.setSize(w, h, false);
+    }
+    if (!cutout) {
+      const background = new Image();
+      background.src = "assets/frost/vestry.webp";
+      await background.decode();
+      mount(ctx, image.width, image.height, background, light);
+    }
+    return new Promise((resolve, reject) =>
+      image.toBlob((blob) => (blob ? resolve(blob) : reject(Error("Studio PNG export failed"))), "image/png"),
+    );
+  }
+  function mount(ctx, w, h, background, light) {
+    // Match the window's ambient tint behind the metal. Keep the pixels
+    // from the physically lit portrait, excluding gauges, labels and frame.
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    if (light) {
+      const x = light === 1 ? 0 : w,
+        y = h * (light === 1 ? 0.66 : 0.15);
+      const lamp = ctx.createRadialGradient(x, y, 0, x, y, Math.hypot(w, h) * 0.72);
+      lamp.addColorStop(0, light === 1 ? "#ac431e52" : "#5377a161");
+      lamp.addColorStop(1, "#0e182700");
+      ctx.fillStyle = lamp;
+      ctx.fillRect(0, 0, w, h);
+    }
+    const shade = ctx.createLinearGradient(0, h, 0, 0);
+    shade.addColorStop(0, "#0908087a");
+    shade.addColorStop(0.14, "#09080800");
+    shade.addColorStop(0.72, "#120d0b0f");
+    shade.addColorStop(1, "#08050535");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(background, 0, 0, w, h);
+    ctx.fillStyle = "#101414";
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  return { pedestal, lights, names, plate, cast };
 })();

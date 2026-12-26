@@ -101,6 +101,42 @@ async function dimensions() {
       strides++;
     }
   }
+  // Read the forged steel itself, independent of the animation
+  // constraints. The rising, narrower bits keep their old radii.
+  const old = {
+    1: [[0.571, 1.327]],
+    2: [[0.576, 1.285]],
+    5: [[0.513, 2.418], [0.488, 2.554], [0.437, 2.688], [0.321, 2.818], [0.256, 2.886]],
+  };
+  let faces = 0;
+  function checkTool(actor, id) {
+    if (!old[id]) return;
+    const { hilt, hitSurface } = actor.userData;
+    const parts = hitSurface.parts.filter(p => p.joint === hilt);
+    const tip = id === 1 ? 1.874 : id === 2 ? 1.839 : 3.246;
+    const tool = Art.armaments.faces[id];
+    const points = id === 5 ? Art.armaments.pole.edges : [[tool.x, tool.y]];
+    ensure(points.length === old[id].length, "lost edge " + id);
+    let left = Infinity, right = -Infinity, top = -Infinity;
+    for (const { p } of parts) for (let j = 0; j < p.length; j += 3) {
+      left = Math.min(left, p[j]);
+      right = Math.max(right, p[j]);
+      top = Math.max(top, p[j + 1]);
+    }
+    ensure(Math.abs(top - tip) < 0.002, "changed shaft length " + [id, top, tip]);
+    const width = right - left;
+    ensure(width > 0.422 && width < 0.617, "unbalanced steel " + [id, width]);
+    for (const [index, [x, y]] of points.entries()) {
+      ensure(Math.abs(Math.hypot(x,y) - Math.hypot(...old[id][index])) < 1e-5, "changed reach " + id);
+      for (const direction of id === 5 ? [-1] : [-1,1]) {
+        let distance = Infinity;
+        for (const { p } of parts) for (let j = 0; j < p.length; j += 3)
+          distance = Math.min(distance, Math.hypot(p[j]-direction*x, p[j+1]-y, p[j+2]));
+        ensure(distance < 1e-5, "unforged contact " + [id, index, direction, distance]);
+        faces++;
+      }
+    }
+  }
   for (let i = 0; i < 24; i++) {
     const weapon = i % 7,
       tier = i < 6 ? 0 : i < 12 ? 1 : 3;
@@ -110,6 +146,7 @@ async function dimensions() {
     const gear = s.equip.map((g, j) => A.styled({ ...g, tier }, j ? style : weapon, 0));
     const regalia = i >= 18 ? { badges: 63, patina: i % 3 } : null;
     const actor = Art.warrior(-1, -1, gear, false, null, { likeness: look, regalia });
+    checkTool(actor, weapon);
     const skin = actor.userData.hitSurface;
     const chest = actor.userData.mantle;
     const surfaces = actor.userData.worn;
@@ -287,6 +324,7 @@ async function dimensions() {
   ];
   return {
     variants: sample.length,
+    faces,
     cutChecks,
     head: range(4),
     spread: range(5),

@@ -45,7 +45,9 @@ const FrostGlean = (() => {
     const next = g.assess(trial);
     const metrics = H.forecast(g, next);
     const stance = D.preview(g.s);
-    const stats = A.compare(g.attributes, next, stance);
+    // The third stroke and the overall forecast must face the same armour
+    // and resistance, especially with material-specific arrowheads.
+    const stats = A.compare(g.attributes, next, stance, stance, metrics.zone, H.opponent(g, metrics.zone));
     const plan = row.item ? H.delivery(g, p) : null;
     const waiting = row.item && g.hunt?.step === 2 && g.hunt.gear === p;
     const cost = plan?.path === "replace" ? g.s.bag[plan.index] : null;

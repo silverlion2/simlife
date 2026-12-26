@@ -400,7 +400,24 @@ Art.sabers = (() => {
         Art.longarms.grasp(arm, chest, grip, guide, arm.grip, arm.inverse);
         arm.weapon.quaternion.copy(arm.inverse).multiply(localRotation.copy(q).premultiply(bodyRot));
         arm.fist.quaternion.copy(arm.weapon.quaternion);
-        if (!i) shell(actor);
+        if (!i || !pinned) shell(actor);
+        if (pinned) return;
+        // A withdrawal shifts the elbow as well as the hilt. Test the
+        // final vambrace against the strong of the blade before settling.
+        arm.weapon.getWorldPosition(wrist);
+        arm.weapon.getWorldQuaternion(staged);
+        if (clear(armour, wrist, staged, core)) return;
+        bendAxes(staged, i ? 1 : -1);
+        for (const slope of [0.022, 0.046, 0.081, 0.138, 0.206, 0.294, 0.369]) {
+          for (const angle of sweeps) {
+            bend(staged, angle, slope);
+            if (m?.bearing && c.age >= m.bearingAge && sampleQ.angleTo(m.bearing) > 78 * (c.age - m.bearingAge))
+              continue;
+            if (!clearOfBoth(sampleQ)) continue;
+            settle(sampleQ);
+            return;
+          }
+        }
       };
       // At a bind, pivot about the exact point on the curved edge.
       // A small change of elbow angle lifts the metal over a bent knee

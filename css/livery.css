@@ -23,6 +23,11 @@
   background: linear-gradient(102deg, #23454369, transparent 75%), #121c23;
   border-color: #8e7952;
 }
+#content .lv-shelf .lv-open.lv-worn {
+  color: #a1eee1;
+  border-color: #62aa9f;
+  background: linear-gradient(135deg, #25444073, transparent 80%), #102524;
+}
 #content .lv-shelf .lv-open:is(:hover, :focus-visible) {
   background-color: #25484a;
   border-color: #e6c077;
@@ -458,6 +463,81 @@
   flex: 1;
   padding: 3px 2px;
 }
+#content .lv-makeup {
+  gap: clamp(5px, 1.04vh, 12px);
+  padding-top: var(--lv-gap);
+}
+#content .lv-makeup > small {
+  font-size: 13px;
+  line-height: 1.36;
+  color: #dfceb2;
+  text-align: left;
+  padding-left: 4px;
+}
+#content .lv-makeup .lv-attire button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .39em;
+  height: clamp(30px, 4.81vh, 47px);
+}
+#content .lv-makeup [data-brush="paint"] button {
+  height: clamp(50px, 7.9vh, 73px);
+  flex-direction: column;
+  gap: .18em;
+}
+#content .lv-makeup [data-brush="paint"] svg {
+  height: clamp(21px, 3.7vh, 36px);
+  fill: none;
+  stroke: var(--lv-ink);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.15;
+}
+#content .lv-makeup [data-brush="ink"] i {
+  width: 1.4em;
+  height: 1em;
+  box-shadow: inset 0 0 0 1px #eedcbc81;
+  background: linear-gradient(120deg, var(--ink) 50%, var(--trim) 51%, var(--trim) 63%, var(--ink) 64%);
+}
+#content .lv-makeup .lv-study {
+  padding-top: var(--lv-gap);
+  border-top: 1px solid var(--lv-line);
+}
+#content .lv-makeup .lv-study button.active {
+  color: #ffda98;
+  border-color: #d4a653;
+  background: #462d18;
+}
+#content .lv-makeup .lv-attire button:is(:disabled,.lv-shut) {
+  color:#c3c9be;
+  opacity:.67;
+}
+#content .lv-makeup .lv-attire button:disabled.active {
+  color:#e7c78e;
+  opacity:.78;
+}
+#content .lv-tools button[data-act="dressAccessories"] {
+  color:#a2e5d4;
+}
+#content .lv-tools strong {
+  white-space:nowrap;
+}
+#content .lv-tools strong .lv-album {
+  vertical-align:middle;
+  margin-left:.6em;
+}
+@media(max-width:1070px){
+  #content .lv-tools strong small {
+    display:none;
+  }
+  #content .lv-tools button{
+    padding-inline:5px;
+  }
+  #content .lv-tools strong{
+    font-size:13px;
+  }
+}
 .lv-polish i {
   display: inline-block;
   width: 19px;
@@ -677,7 +757,7 @@
     height: 24px;
   }
   #content .lv-guide {
-    font-size: 12px;
+    font-size: 13px;
     margin: 0;
   }
 }
@@ -688,4 +768,48 @@
   .lv-section header {
     margin-bottom: 4px;
   }
+}
+
+/* Existing pages are available at the pier without adding a setup step.
+   Leave the first-visit panel and its shortcuts completely untouched. */
+.entry-outfits {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: .32em;
+  font-size: max(13px, .92em);
+}
+#entryHaven .entry-outfits button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  padding: .38em .22em;
+  color: #ded4bd;
+  border: 1px solid #a0947e70;
+  background: linear-gradient(#35291caa,#160f0cad);
+}
+#entryHaven .entry-outfits button[aria-pressed=true] {
+  color: #ffe3a4;
+  border-color: var(--amber);
+  background: linear-gradient(#594430,#302116);
+}
+#entryHaven .entry-outfits button:is(:hover,:focus-visible) { color: #fff }
+#entryLook:has(.entry-outfits) {
+  gap: .4em;
+}
+#entryLook .entry-outfits ~ .entry-swatches:has(:disabled) {
+  opacity: .58;
+}
+@media (max-height: 704px) {
+  #entryLook:has(.entry-outfits) { gap: .26em }
+  #entryLook:has(.entry-outfits) .entry-looks { margin: 0 }
+  #entryLook:has(.entry-outfits) .entry-looks button,
+  #entryHaven .entry-outfits button { padding-block: .26em }
+}
+#entryHaven .entry-outfits button span {
+  display: inline-block;
+  margin-right: .27em;
+  color: var(--amber);
+  font-family: Georgia, var(--serif);
 }

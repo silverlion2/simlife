@@ -62,6 +62,20 @@ const FrostArrival=(()=>{
       </footer>
     </section>`;
   }
+  // The first visit stays a choice of weapon and face. Only an existing
+  // campaign with a saved outfit gets this row, on the same clothing page.
+  function sheets(g,fresh){
+    const pages=g.s.kits.livery?.pages;
+    if(fresh||!pages?.some(Boolean))return "";
+    const options=[{name:"随实装"},...pages].map((p,i)=>{
+      if(!p||i&&!FrostLivery.nameOK(p.name))return "";
+      const title=p.name.length>4?p.name.slice(0,2)+"…"+p.name.at(-1):p.name;
+      const mark=i?`<span aria-hidden="true">${["Ⅰ","Ⅱ","Ⅲ"][i-1]}</span>`:"";
+      const label=i?"第 "+i+" 页 · "+p.name+(p.memory?" · 随页换妆":" · 保留本人妆饰"):"实装外观，保留本人妆饰";
+      return `<button type="button" data-inlet="outfit:${i-1}" aria-pressed="false" title="${label}" aria-label="${label}">${mark}${title}</button>`;
+    });
+    return `<div class="entry-outfits" role="group" aria-label="造型册，选择后预览全身">${options.join("")}</div>`;
+  }
   function template(g,fresh,d){
     const weapons=choices(W.weapons,"blade",({id,name})=>{
       const piece=g.s.equip[0];
@@ -76,7 +90,7 @@ const FrostArrival=(()=>{
         <header>
           <div class="entry-mark">${emblem}<span>霜港</span></div>
           <h1 id="entryGame">烬誓</h1>
-          <p>${fresh?"三十天前，七艘船消失在雾里。<br>今夜，霜港的守灯人回来了。":"潮汐一日两次。每一趟远行，都从这座码头出发。"}</p>
+          <p>${fresh?"三十天前，七艘船消失在雾里。<br>今夜，霜港的守灯人回来了。":"潮汐一日两次。远行从这座码头出发。"}</p>
         </header>
         <div class="entry-fitting">
           <nav aria-label="整备">
@@ -103,6 +117,7 @@ const FrostArrival=(()=>{
             <label for="entryName"><span>称呼</span>
               <input id="entryName" type="text" spellcheck="false" autocomplete="off" maxlength="24" placeholder="烬誓骑士" aria-describedby="entryAlert"/></label>
             <div class="entry-looks" role="group" aria-label="面貌预设">${faces}</div>
+            ${sheets(g,fresh)}
             <div class="entry-cloth"><button data-inlet="helm" id="entryHelm"></button><span id="entryDye"></span></div>
             <div class="entry-swatches" role="group" aria-label="披风染色">${cape}</div>
           </section>
@@ -125,6 +140,7 @@ const FrostArrival=(()=>{
   function open(view,fresh,api){
     const g=view.game,root=document.getElementById("entryHaven");
     let d=W.open(g),visual=null,portrait=false,active=true,hold=null,tabbed=false;
+    let fitting=false,recall="";
     if(!d||!root.hidden)return null;
     root.hidden=false;
     document.getElementById("game").inert=true;
@@ -232,7 +248,8 @@ const FrostArrival=(()=>{
       refreshFrame(key==="turn"||key==="seek");
     }
     name.onchange=()=>correct();
-    const prompt=()=>transfer?"只预览了这份存档，尚未写入本机。":portrait?"入港后按 I，细调眉眼、发色和装束。":"进城后仍可在背包里免费更换兵器。";
+    const prompt=()=>transfer?"只预览了这份存档，尚未写入本机。":recall||
+      (portrait?"入港后按 I，细调眉眼、发色和装束。":"进城后仍可在背包里免费更换兵器。");
     const announce=(text="",bad=false)=>{
       message.classList.toggle("bad",bad);
       message.textContent=text||prompt();
@@ -294,10 +311,22 @@ const FrostArrival=(()=>{
       const cd=A.interval(equipped,0,Frost.skills[0].cd);
       $("#entryNumbers").innerHTML=`<span>普攻间隔　<b>${cd.toFixed(2)} 秒</b></span><span>锁定距离　<b>${reach.toFixed(2)} 米</b></span>`;
       $("#entryHelm").textContent="头盔　"+L.labels.helm[d.look.helm]+"　›";
-      $("#entryDye").textContent=d.covered?"已用衣装染色":"披风　"+A.dyes[d.cape][0];
+      $("#entryDye").textContent=d.covered?"披风随造型页":"披风　"+A.dyes[d.cape][0];
+      recall="";
+      if(!transfer&&next.recalled){
+        const m=next.portrait;
+        const paint=m.paint?L.labels.paint[m.paint]:"素面";
+        const pin=next.mantle?FrostPrism.ornaments[next.mantle]:"无镜坠";
+        recall="确认换妆　"+L.labels.helm[m.helm]+" · "+paint+" · "+pin;
+      }else if(!transfer&&d.page!==FrostLivery.index(g.s))recall="只换衣装，保留本人妆饰。";
       for(const b of root.querySelectorAll(".entry-desk button[aria-pressed]")){
         const [key,value]=b.dataset.inlet.split(":"),i=Number(value);
         let on=key==="rack"?!portrait:key==="portrait"?portrait:key==="blade"?i===d.blade:key==="cape"?i===d.cape:false;
+        if(key==="outfit")on=i===d.page;
+        if(key==="cape"){
+          b.disabled=d.covered;
+          if(d.covered)on=false;
+        }
         if(key==="look"){
           const face=W.presets[i].look;
           on=L.fields.every(k=>["helm","paint","ink","side"].includes(k)||d.look[k]===face[k]);
@@ -306,7 +335,7 @@ const FrostArrival=(()=>{
       }
       if(visual){
         try{
-          visual.set(next,!transfer&&portrait,target);
+          visual.set(next,!transfer&&portrait&&!fitting,target);
           if(reset)visual.pose(false);
           if(!opened||view.software)visual.draw(0,true);
         }catch(err){console.warn("Pier model unavailable",err);freeze();}
@@ -407,14 +436,17 @@ const FrostArrival=(()=>{
       }
       switch(key){
         case "rack":portrait=false;break;
-        case "portrait":portrait=true;break;
-        case "look":W.select(d,value);break;
+        case "portrait":portrait=true;fitting=false;break;
+        case "look":W.select(d,value);fitting=false;break;
+        case "outfit":
+          if(!portrait||fresh||!W.outfit(g,d,value))return;
+          fitting=true;break;
         case "blade":d.blade=value;portrait=false;break;
         case "cape":if(!d.covered)d.cape=value;break;
-        case "helm":d.look.helm=(d.look.helm+1)%3;break;
+        case "helm":d.look.helm=(d.look.helm+1)%3;fitting=false;break;
         case "rotate":visual?.turn(piStep);return;
         case "reset":
-          W.cancel(d);d=W.open(g);
+          fitting=false;W.cancel(d);d=W.open(g);
           if(!d){drop();api.done("cancel");return;}
           name.value=d.name;name.removeAttribute("aria-invalid");break;
         case "trial":
@@ -467,7 +499,7 @@ const FrostArrival=(()=>{
       }
       if(transfer||Math.abs(e.deltaY)<10)return;
       const next=e.deltaY<0;
-      if(next!==portrait)action(next?"portrait":"rack");
+      if(next!==portrait||next&&fitting)action(next?"portrait":"rack");
     };
     root.onkeydown=e=>{
       if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229)return;
@@ -504,6 +536,16 @@ const FrostArrival=(()=>{
         if(!cmd)return;
         e.preventDefault();e.stopPropagation();
         if(!e.repeat||/^(turn|seek):/.test(cmd))action(cmd);
+        return;
+      }
+      if(e.target.closest(".entry-outfits")&&["ArrowLeft","ArrowRight","Home","End"].includes(e.code)){
+        e.preventDefault();e.stopPropagation();
+        const keys=[...root.querySelectorAll(".entry-outfits button")];
+        const step=e.code==="ArrowRight"?1:-1;
+        const index=e.code==="Home"?0:e.code==="End"?keys.length-1:(keys.indexOf(e.target)+step+keys.length)%keys.length;
+        const chosen=keys[index];
+        chosen.focus({preventScroll:true});
+        tabbed=true;action(chosen.dataset.inlet);
         return;
       }
       const next=()=>((d.blade+(e.code==="ArrowRight"?1:6))%7);

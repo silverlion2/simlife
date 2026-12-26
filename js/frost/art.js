@@ -459,6 +459,7 @@ const Art = (() => {
     );
     m.rotation.x = -pi / 2;
     m.position.y = 0.031;
+    m.userData.floorContact = true;
     return m;
   }
   // Rigid skinning. A part keeps its local rest pose and its joint, but shares one indexed

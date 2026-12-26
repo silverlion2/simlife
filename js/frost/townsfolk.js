@@ -189,36 +189,118 @@ Art.neighbor = (() => {
     mesh.computeVertexNormals();
     f.mesh(mesh, metal, 0, 0, 0);
     mesh.dispose();
+    if (metal.material === steel.material) {
+      // A cool oxide shadow at each overlapped edge and scattered warm
+      // residues where the rolled lip has been burnished by hand.
+      const rgb = f.parts.get(metal.material).c;
+      const base = rgb.length - xyz.length;
+      for (let k = 0; k < profile.length; k++) {
+        const seam = k === 0 ? 0.22 : k === profile.length - 1 ? 0.514 : 0;
+        for (let j = 0; j < sections; j++) {
+          const a = (tau * j) / sections,
+            b = base + 3 * (k * sections + j);
+          const worn = 0.437 + 0.314 * Math.sin(13.4 * a + k * 0.76) + 0.232 * Math.cos(6 * a - 2.32 * k);
+          const shade = 1.069 - 0.269 * worn - 0.379 * seam;
+          rgb[b] *= shade + 0.12 * worn;
+          rgb[b + 1] *= shade;
+          rgb[b + 2] *= shade + 0.092 - 0.11 * worn;
+        }
+      }
+    }
     function edge(index, material, radius, start = -pi, end = pi) {
       const path = [];
       for (let j = 0; j <= sections; j++)
         path.push([...point(index, start + ((end - start) * j) / sections, 0.001), radius]);
       f.sweep(material, path, 5);
     }
-    return { point, edge };
+    function line(row, angle, depth = 0) {
+      const k = Math.min(profile.length - 2, Math.floor(row)),
+        u = row - k;
+      const a = point(k, angle, depth),
+        b = point(k + 1, angle, depth);
+      return a.map((x, j) => x + (b[j] - x) * u);
+    }
+    return { point, edge, line };
   }
   function warhelm(f, i, portrait) {
     const guard = i === 0;
     const iron = alloy(guard ? 0x3c444a : 0x53453b);
     const rim = guard ? alloy(0xa38d6d) : alloy(0xb48649);
-    const peak = guard ? 0.27 : 0.252;
-    const rings = [
-      [0.054, 0.167, 0.167, 0.004, 0.096, 0.016],
-      [0.073, 0.169, 0.165, 0.006, 0.078, 0.012],
-      [0.099, 0.152, 0.154, 0.005, 0.051, 0.011],
-      [0.142, 0.138, 0.133, 0.004, 0.014, 0.007],
-      [0.191, 0.104, 0.105],
-      [peak - 0.03, 0.04, 0.064],
-      [peak, 0.001, 0.001],
-    ];
-    const helm = plate(f, iron, rings, portrait ? 30 : 16);
+    const peak = guard ? 0.232 : 0.252;
+    const rings = guard
+      ? [
+          [0.051, 0.161, 0.161, 0.003, 0.096, 0.016],
+          [0.076, 0.165, 0.164, 0.006, 0.078, 0.013],
+          [0.101, 0.153, 0.155, 0.004, 0.052, 0.01],
+          [0.151, 0.138, 0.138, 0.003, 0.022, 0.006],
+          [0.197, 0.103, 0.106, 0, 0.003],
+          [peak - 0.011, 0.051, 0.059],
+          [peak, 0.001, 0.002],
+        ]
+      : [
+          [0.054, 0.167, 0.167, 0.004, 0.096, 0.016],
+          [0.073, 0.169, 0.165, 0.006, 0.078, 0.012],
+          [0.099, 0.152, 0.154, 0.005, 0.051, 0.011],
+          [0.142, 0.138, 0.133, 0.004, 0.014, 0.007],
+          [0.191, 0.104, 0.105],
+          [peak - 0.03, 0.04, 0.064],
+          [peak, 0.001, 0.001],
+        ];
+    const helm = plate(f, iron, rings, portrait ? 42 : 16);
     helm.edge(0, rim, 0.0052);
     helm.edge(1, bronze, 0.0026);
+    if (portrait) {
+      helm.edge(1, steel, 0.0017, -1.371, 1.371);
+      const lip = alloy(guard ? 0x514034 : 0x604329);
+      const n = 40;
+      for (let j = 0; j < n; j++) {
+        const a = (j - n * 0.5) * 0.076,
+          b = a + 0.076;
+        f.face(
+          j % 5 ? lip : bronze,
+          [
+            helm.line(0.08, a, 0.003),
+            helm.line(0.08, b, 0.003),
+            helm.line(0.86, b, 0.003),
+            helm.line(0.86, a, 0.003),
+          ],
+          undefined,
+          [0.56, 0.67, 1.168, 0.72],
+        );
+      }
+      f.sweep(
+        iron,
+        Array.from({ length: 15 }, (_, j) => [...helm.line(j / 3, 0, 0.004), 0.0089 - 0.00031 * j]),
+        6,
+      );
+      for (const d of both) {
+        // Small lapped segments catch the furnace light without a large
+        // polished field above the eyes.
+        for (let i = 0; i < 3; i++) {
+          const a = d * (0.521 + i * 0.66);
+          const curve = Array.from({ length: 9 }, (_, j) => [
+            ...helm.line(1 + j * 0.606, a, 0.002),
+            0.0033 - 0.00025 * j,
+          ]);
+          f.sweep(i === 2 ? bronze : steel, curve, 5);
+          f.rock(lip, ...helm.point(2, a, 0.005), 0.011, 0.011, 0.011);
+        }
+        f.sweep(
+          bronze,
+          [
+            [...helm.line(0.127, d * 0.25, 0.005), 0.002],
+            [...helm.line(0.251, d * 0.138, 0.006), 0.0034],
+            [...helm.line(1.15, d * 0.031, 0.006), 0.002],
+          ],
+          5,
+        );
+      }
+    }
     f.sweep(
       rim,
       [
         ...rings.map((_, j) => [...helm.point(j, 0, 0.003), 0.005]),
-        [0, peak - 0.032, -0.066, 0.005],
+        [0, rings[5][0], -rings[5][2] - 0.003, 0.005],
         [0, 0.191, -0.108, 0.003],
       ],
       6,
@@ -229,74 +311,155 @@ Art.neighbor = (() => {
       // The cheek leaves are hinged independently from the brow,
       // leaving the eyes and the moving mouth unobstructed.
       const p = (x, y, z) => [d * x, y, z];
-      const a = p(0.153, 0.077, 0.072),
-        b = p(0.163, 0.059, -0.038);
-      const c = p(0.132, -0.091, -0.008),
-        e = p(0.098, -0.126, 0.074);
-      const h = p(0.117, -0.021, 0.099),
-        boss = p(0.158, -0.007, 0.057);
-      const ring = [a, b, c, e, h, a];
-      for (let k = 1; k < ring.length; k++) {
-        const band = [boss, ring[k], ring[k - 1]];
-        f.face(k === 3 ? steel : iron, d > 0 ? band : band.reverse());
-      }
-      f.sweep(
-        bronze,
-        [c, e, h, a].map((q) => [...q, 0.004]),
-        5,
-      );
-      f.rock(rim, ...p(0.155, 0.038, 0.071), 0.031, 0.036, 0.031);
-      f.rock(iron, ...p(0.162, 0.038, 0.076), 0.017, 0.019, 0.016);
-      for (let j = 0; j < (portrait ? 7 : 3); j++) {
-        const angle = d * (0.218 + j * (portrait ? 0.243 : 0.481));
-        const q = helm.point(1, angle, 0.002);
-        f.rock(rim, q[0], q[1] - 0.009, q[2], 0.009, 0.009, 0.009);
-      }
-      if (!portrait) continue;
-      // Small brass feathers flank the central keel. Short scratches
-      // break up the light on the skull without enlarging the silhouette.
-      for (let k = 0; k < 3; k++) {
-        const angle = 0.189 + 0.097 * k;
-        leaf(
-          f,
-          rim,
+      if (guard) {
+        const a = p(0.153, 0.077, 0.072),
+          b = p(0.163, 0.059, -0.038);
+        const c = p(0.132, -0.091, -0.008),
+          e = p(0.098, -0.126, 0.074);
+        const h = p(0.117, -0.021, 0.099),
+          boss = p(0.158, -0.007, 0.057);
+        const ring = [a, b, c, e, h, a];
+        for (let k = 1; k < ring.length; k++) {
+          const band = [boss, ring[k], ring[k - 1]];
+          f.face(k === 3 ? steel : iron, d > 0 ? band : band.reverse());
+        }
+        f.sweep(
           bronze,
-          helm.point(2, d * 0.031, 0.014),
-          helm.point(k === 2 ? 2 : 3, d * angle, 0.012),
-          0.0064,
+          [c, e, h, a].map((q) => [...q, 0.004]),
+          5,
         );
-        const mark = helm.point(3, d * (0.59 + k * 0.037), 0.0018);
-        const nick = helm.point(4, d * (0.756 + k * 0.059), 0.0019);
-        f.beam(steel, mark, nick, 0.0017, 0.0021, true);
-      }
-    }
-    const count = guard ? 3 : 4;
-    for (let k = 0; k < count; k++) {
-      const root = [-0.135, 0.124, -0.033];
-      const end = [-0.173 - 0.024 * k, 0.237 - 0.018 * k, -0.147 - 0.041 * k];
-      const line = [];
-      const dye = Art.quill(guard ? 0xa59579 : 0x73221d);
-      const turns = portrait ? 10 : 5;
-      for (let j = 0; j <= turns; j++) {
-        const t = j / turns,
-          bend = Math.sin(pi * t);
-        const x = root[0] + (end[0] - root[0]) * t - 0.041 * bend;
-        const y = root[1] + (end[1] - root[1]) * t + 0.036 * bend;
-        const z = root[2] + (end[2] - root[2]) * t;
-        const q = 0.016 * bend + 0.002;
-        line.push([x, y, z, 0.0018]);
-        if (!j) continue;
-        const prior = line[j - 1].slice(0, 3);
-        for (const d of both) {
-          const old = 0.016 * Math.sin((pi * (j - 1)) / turns) + 0.002;
-          const edge = [x + 0.37 * q * d, y + q * d, z + q * 0.79 * d];
-          const before = [prior[0] + 0.37 * old * d, prior[1] + old * d, prior[2] + old * 0.79 * d];
-          const blade = [[x, y, z], prior, before, edge];
-          f.face(dye, blade);
-          f.face(dye, blade.reverse());
+        f.rock(rim, ...p(0.155, 0.038, 0.071), 0.031, 0.036, 0.031);
+        f.rock(iron, ...p(0.162, 0.038, 0.076), 0.017, 0.019, 0.016);
+        if (portrait) {
+          f.sweep(
+            leather,
+            [
+              [...p(0.129, -0.014, 0.082), 0.004],
+              [...p(0.114, -0.093, 0.077), 0.005],
+              [...p(0.071, -0.129, 0.061), 0.004],
+            ],
+            6,
+          );
+          for (let k = 0; k < 3; k++) {
+            const x = 0.151 - 0.0059 * k,
+              y = -0.008 - 0.019 * k;
+            const a = p(x, y, 0.059),
+              b = p(0.127 - 0.004 * k, y - 0.012, 0.089 - 0.006 * k);
+            f.sweep(
+              k === 0 ? bronze : steel,
+              [
+                [...a, 0.0026],
+                [...b, 0.0037],
+              ],
+              5,
+            );
+          }
         }
       }
-      f.sweep(guard ? bronze : leather, line, 4);
+      // Iron pins secure the leather band.
+      for (let j = 0; j < (portrait ? 7 : 3); j++) {
+        const angle = d * (0.218 + j * (portrait ? 0.243 : 0.481));
+        const q = helm.line(0.5, angle, 0.0047);
+        f.rock(rim, q[0], q[1], q[2], 0.008, 0.008, 0.008);
+      }
+      if (!portrait) continue;
+      // Two stamped leaves beside the captain's central rib.
+      if (guard)
+        for (let k = 0; k < 2; k++) {
+          const root = helm.line(1.092 + k * 0.462, d * 0.026, 0.007);
+          const end = helm.line(1.768 + k * 0.734, d * (0.287 - 0.053 * k), 0.005);
+          leaf(f, rim, bronze, root, end, 0.0047);
+        }
+      for (let k = 0; k < 3; k++) {
+        const r = 2.77 + k * 0.188;
+        const mark = helm.line(r, d * (0.62 + k * 0.047), 0.0037);
+        const nick = helm.line(r + 0.387, d * (0.83 + k * 0.059), 0.0038);
+        f.sweep(
+          k === 1 ? iron : steel,
+          [
+            [...mark, 0.0013],
+            [...nick, 0.00017],
+          ],
+          3,
+        );
+      }
+    }
+    if (!guard) {
+      // The harbour officer wears a small eight-pointed compass star.
+      const center = [0, 0.135, 0.169];
+      for (let j = 0; j < 8; j++) {
+        const a = (j * pi) / 4,
+          l = j % 2 ? 0.031 : 0.046;
+        leaf(
+          f,
+          alloy(0xbc9959),
+          bronze,
+          center,
+          [l * Math.sin(a), 0.132 + l * Math.cos(a), 0.161 - 0.018 * Math.cos(a)],
+          0.0069,
+        );
+      }
+      f.rock(gold, ...center, 0.02, 0.021, 0.012);
+    }
+    const count = guard ? 4 : 5;
+    for (let k = 0; k < count; k++) {
+      const h = k / count;
+      const turns = portrait ? 16 : 6;
+      const ink = guard
+        ? [0x827561, 0xb0997d, 0xc2b395, 0xb39f7a][k]
+        : [0x67211c, 0x77291b, 0x972f21, 0x8d301e, 0x692017][k];
+      const feather = Art.quill(ink);
+      const sample = (t) => [
+        -0.137 - (0.115 + 0.052 * h) * t - 0.047 * Math.sin(pi * t),
+        0.128 + (0.08 + 0.042 * h) * Math.sin(pi * 0.814 * t) - (0.031 + 0.131 * h) * t * t,
+        -0.024 - (0.067 + 0.098 * h) * t - 0.018 * Math.sin(5 * t + h),
+      ];
+      const line = [];
+      let previous;
+      for (let j = 0; j <= turns; j++) {
+        const t = j / turns,
+          c = sample(t),
+          a = sample(t - 0.01),
+          b = sample(t + 0.01);
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          len = Math.hypot(dx, dy);
+        const row = [c];
+        const width = 0.002 + 0.0174 * Math.sin(pi * t) ** 0.75;
+        for (const d of both) {
+          const w = d * width * (0.929 + 0.134 * Math.sin(46 * t + 3 * d));
+          const u = Math.sin(t * pi) * 0.007;
+          row.push([
+            c[0] + (-dy * w + dx * u) / len,
+            c[1] + (dx * w + dy * u) / len,
+            c[2] - 0.006 + w * 0.318,
+          ]);
+        }
+        if (previous) {
+          for (let s = 1; s <= 2; s++) {
+            f.face(
+              feather,
+              [previous[0], previous[s], row[s], row[0]],
+              undefined,
+              [0.939, 0.684, 0.89, 1.163],
+            );
+            if (portrait && j % 3 === 1) {
+              const edge = row[s];
+              f.sweep(
+                ink,
+                [
+                  [...previous[0], 0.00084],
+                  [edge[0] - 0.003, edge[1] - 0.002, edge[2], 0.00013],
+                ],
+                3,
+              );
+            }
+          }
+        }
+        line.push([...c, 0.00176 - 0.00151 * t]);
+        previous = row;
+      }
+      f.sweep(guard ? alloy(0x857660) : leather, line, 3);
     }
     brooch(f, rim, guard ? 0x44565e : 0x7d3021, -0.148, 0.121, -0.018, 0.024);
   }
@@ -328,8 +491,56 @@ Art.neighbor = (() => {
     const q = pt(-d * 0.147, 0.46);
     f.rock(lit(0xe8d4bd), q[0], q[1], q[2] + 0.0017, 0.0038, 0.0031, 0.0022);
   }
+  function spectacles(f, portrait) {
+    const wire = alloy(0xa87c43);
+    const n = portrait ? 28 : 12;
+    for (const d of both) {
+      const lens = (a, q = 1) => {
+        const c = Math.cos(a) * q,
+          s = Math.sin(a) * q;
+        return [d * (0.053 + 0.0371 * c), -0.011 + 0.0227 * s + 0.0023 * c, 0.151 - 0.0081 * c + 0.0033 * s];
+      };
+      const width = portrait ? 0.00218 : 0.00319;
+      f.sweep(
+        wire,
+        Array.from({ length: n + 1 }, (_, j) => [...lens((tau * j) / n), width]),
+        portrait ? 6 : 4,
+      );
+      f.sweep(
+        bronze,
+        [
+          [...lens(0), width],
+          [d * 0.096, -0.01, 0.142, width],
+          [d * 0.129, 0.004, 0.047, width],
+          [d * 0.127, 0.007, 0.014, width],
+          [d * 0.122, -0.019, -0.017, width * 0.73],
+        ],
+        5,
+      );
+      f.rock(wire, ...lens(0), 0.008, 0.007, 0.009);
+      if (portrait) {
+        const arc = Array.from({ length: 8 }, (_, j) => [...lens(0.197 + 0.211 * j, 1.057), 0.00071]);
+        f.sweep(pearl, arc, 3);
+        const q = Array.from({ length: 4 }, (_, j) => [...lens(3.62 + 0.053 * j, 0.867), 0.00041]);
+        f.sweep(pearl, q, 3);
+        f.rock(steel, ...lens(0), 0.004, 0.004, 0.012);
+      }
+    }
+    f.sweep(
+      wire,
+      [
+        [-0.022, -0.005, 0.157, 0.0024],
+        [-0.014, 0.003, 0.162, 0.0027],
+        [0, 0.008, 0.164, 0.0021],
+        [0.014, 0.003, 0.162, 0.0027],
+        [0.022, -0.005, 0.157, 0.0024],
+      ],
+      6,
+    );
+  }
   function face(i, palette = null, duty = -1, features = null) {
-    const [skin, hair, shine, coat, trim, lining, iris] = palette || styles[i];
+    const style = palette || styles[i];
+    const [skin, hair, shine, coat, trim, lining, iris] = style;
     const old = i === 4,
       guard = i === 0 || i === 3,
       wide = i === 0 || i === 1 || old,
@@ -338,7 +549,7 @@ Art.neighbor = (() => {
       tone = Art.complexion(old ? 0x8c4c35 : i === 1 ? 0x673222 : 0xc47b58);
     const w = wide ? 1.071 : 1;
     if (features?.portrait) {
-      Art.visage.face(f, i, palette, features);
+      Art.visage.face(f, i, style, features);
     } else {
       // A jaw narrower than the brow and a continuous cheek from ear to mouth.
       const cheek = new T.LatheGeometry(
@@ -432,11 +643,9 @@ Art.neighbor = (() => {
       );
       (features?.chin ?? f).orb(tone, 0, -0.086, 0.11, 0.061, 0.019, 0.027);
     }
-    // Salt caught in the guard's beard. Clumps bend towards the chin
-    // and finish at different lengths, with finer hairs at portrait LOD.
-    if (i === 0) {
-      const thick = features?.portrait;
-      const count = thick ? 42 : 18;
+    // At map scale a single row of locks carries the beard silhouette.
+    if (i === 0 && !features?.portrait) {
+      const count = 18;
       f.orb(Art.pelt(hair), 0, -0.122, 0.002, 0.241, 0.141, 0.256);
       const random = Art.random(2944);
       for (let k = 0; k < count; k++) {
@@ -446,9 +655,9 @@ Art.neighbor = (() => {
           c = Math.cos(a);
         const z = 0.12 * c,
           mid = 0.124 + random() * 0.016;
-        const y = -0.137 - c * (0.052 + random() * 0.026);
+        const y = -0.118 - c * (0.054 + random() * 0.017);
         const bend = 0.006 * Math.sin(27 * t);
-        const width = (thick ? 0.0096 : 0.019) * (0.84 + 0.51 * random());
+        const width = 0.0168 * (0.84 + 0.51 * random());
         const ends = [
           [x, -0.061 - 0.012 * c, z - 0.009, width * 0.69],
           [x * 1.042, -0.089, z + 0.009, width],
@@ -456,89 +665,84 @@ Art.neighbor = (() => {
           [x * 0.91 + bend * 1.34, y + 0.018, z - 0.003, width * 0.481],
           [x * 0.76 + bend, y, z - 0.022, 0.00058],
         ];
-        f.sweep(Art.pelt(k % 5 === 0 ? 0x4d3c32 : hair), ends, thick ? 6 : 5);
-        if (thick && k % 3 !== 0) {
-          const strands = ends.map(([x, y, z, r]) => [
-            x + bend * 0.396,
-            y + 0.006,
-            z + 0.949 * r,
-            0.0012 + r * 0.078,
-          ]);
-          f.sweep(k % 3 === 1 ? 0x634d42 : shine, strands, 4);
-        }
+        f.sweep(Art.pelt(k % 5 === 0 ? 0x4d3c32 : hair), ends, 5);
       }
     }
-    if (i === 0 || old)
+    if ((i === 0 || old) && !features?.portrait)
       for (const d of both) {
         f.sweep(hair, [
-          [0, -0.062, 0.13, 0.01],
-          [d * 0.034, -0.065, 0.137, 0.021],
-          [d * 0.061, -0.081, 0.119, 0.015],
-          [d * 0.093, -0.08, 0.078, 0.008],
-          [d * 0.102, -0.052, 0.067, 0.001],
+          [0, -0.068, 0.136, 0.0048],
+          [d * 0.034, -0.067, 0.134, 0.0112],
+          [d * 0.057, -0.079, 0.104, 0.0087],
+          [d * 0.079, old ? -0.072 : -0.087, 0.084, 0.0048],
+          [d * 0.087, old ? -0.061 : -0.089, 0.065, 0.001],
         ]);
         f.sweep(
           shine,
           [
-            [d * 0.008, -0.063, 0.147, 0.002],
-            [d * 0.04, -0.067, 0.151, 0.003],
-            [d * 0.073, -0.082, 0.114, 0.001],
+            [d * 0.008, -0.067, 0.14, 0.0009],
+            [d * 0.034, -0.065, 0.144, 0.0011],
+            [d * 0.059, -0.078, 0.113, 0.0006],
           ],
           5,
         );
       }
-    f.orb(hair, 0, 0.047, -0.054, 0.273, 0.31, 0.219);
-    const waves = old || i === 5 || i === 1;
-    for (const d of both) {
-      for (let j = 0; j < (waves ? 8 : 5); j++) {
-        const a = 0.086 + 0.202 * j,
-          x = 0.117 * Math.cos(a) * w * d,
-          z = -0.107 * Math.sin(a) + 0.011;
-        const len = waves ? 0.075 + 0.031 * (j % 4) : i === 2 ? 0.37 : 0.146;
-        if (waves) f.rock(hair, x, 0.022 - 0.013 * j, z, 0.078, 0.11, 0.105, 0.24, j * 0.43);
-        f.sweep(
-          hair,
-          [
-            [x * 0.765, guard ? 0.079 : 0.142, z + 0.057, 0.022],
-            [x * 1.02, guard ? 0.039 : 0.066, z + 0.064, 0.026],
-            [x * 1.141, 0.013, z + 0.041, 0.022],
-            [x, -len * 0.53, z, 0.026],
-            [x * 1.23, -len * 0.926, z - 0.039, 0.028],
-            [x, -len, z - 0.076, 0.005],
-          ],
-          6,
-        );
-        if (j % 2 === 0)
+    // Tuck the hair inside the nape of the war helm.
+    if (guard || (i === 2 && features?.portrait)) f.orb(hair, 0, 0.028, -0.029, 0.231, 0.267, 0.171);
+    else f.orb(hair, 0, 0.047, -0.054, 0.273, 0.31, 0.219);
+    if (!features?.portrait) {
+      const waves = old || i === 5 || i === 1;
+      for (const d of both) {
+        for (let j = 0; j < (waves ? 8 : 5); j++) {
+          const a = 0.086 + 0.202 * j,
+            x = 0.117 * Math.cos(a) * w * d,
+            z = -0.107 * Math.sin(a) + 0.011;
+          const len = waves ? 0.075 + 0.031 * (j % 4) : i === 2 ? 0.37 : 0.146;
+          if (waves) f.rock(hair, x, 0.022 - 0.013 * j, z, 0.078, 0.11, 0.105, 0.24, j * 0.43);
           f.sweep(
-            shine,
+            hair,
             [
-              [x, 0.093, z + 0.077, 0.005],
-              [x * 1.2, 0.023, z + 0.05, 0.004],
-              [x, -len * 0.54, z + 0.014, 0.001],
-            ],
-            5,
-          );
-      }
-    }
-    if (i === 2 || i === 5 || i === 1) {
-      if (i === 2) f.orb(hair, 0, 0.133, 0.029, 0.242, 0.131, 0.177);
-      for (const d of both)
-        for (let j = 0; j < 5; j++) {
-          const x = j * 0.013;
-          f.sweep(
-            j % 4 === 0 ? shine : hair,
-            [
-              [x * d - 0.036, 0.106, 0.057, 0.018],
-              [x * d, 0.091, 0.106, 0.023],
-              [d * (0.071 + x * 0.43), 0.085 - 0.005 * j, 0.112, 0.013],
-              [d * (0.1 + x * 0.423), 0.066 - j * 0.013, 0.073, 0.01],
-              [d * 0.112, 0.049 - j * 0.024, 0.088, 0.002],
+              [x * 0.765, guard ? 0.079 : 0.142, z + 0.057, 0.022],
+              [x * 1.02, guard ? 0.039 : 0.066, z + 0.064, 0.026],
+              [x * 1.141, 0.013, z + 0.041, 0.022],
+              [x, -len * 0.53, z, 0.026],
+              [x * 1.23, -len * 0.926, z - 0.039, 0.028],
+              [x, -len, z - 0.076, 0.005],
             ],
             6,
           );
+          if (j % 2 === 0)
+            f.sweep(
+              shine,
+              [
+                [x, 0.093, z + 0.077, 0.005],
+                [x * 1.2, 0.023, z + 0.05, 0.004],
+                [x, -len * 0.54, z + 0.014, 0.001],
+              ],
+              5,
+            );
         }
+      }
+      if (i === 2 || i === 5 || i === 1) {
+        if (i === 2) f.orb(hair, 0, 0.133, 0.029, 0.242, 0.131, 0.177);
+        for (const d of both)
+          for (let j = 0; j < 5; j++) {
+            const x = j * 0.013;
+            f.sweep(
+              j % 4 === 0 ? shine : hair,
+              [
+                [x * d - 0.036, 0.106, 0.057, 0.018],
+                [x * d, 0.091, 0.106, 0.023],
+                [d * (0.071 + x * 0.43), 0.085 - 0.005 * j, 0.112, 0.013],
+                [d * (0.1 + x * 0.423), 0.066 - j * 0.013, 0.073, 0.01],
+                [d * 0.112, 0.049 - j * 0.024, 0.088, 0.002],
+              ],
+              6,
+            );
+          }
+      }
     }
-    // Helm, doctor's hood, flour-dusted kerchief, soft beret and sailor's badge.
+    // War helm, herbalist's hood, baker's kerchief, beret and sailor's badge.
     if (guard) {
       if (duty !== 0) {
         warhelm(f, i, features?.portrait);
@@ -591,6 +795,8 @@ Art.neighbor = (() => {
         f.hoop(gold, 0, 0.089, 0, 0.161, 0.006, pi * 0.5 - 0.093);
         return f;
       }
+    } else if (i === 2 && features?.portrait) {
+      Art.visage.hood(f, style, duty === 1);
     } else if (i === 2) {
       f.turn(
         coat,
@@ -629,7 +835,7 @@ Art.neighbor = (() => {
       }
     } else {
       const cap = i === 1 && !palette ? 0xbc4a1b : coat;
-      if (features?.portrait) Art.visage.headcloth(f, i, palette);
+      if (features?.portrait) Art.visage.headcloth(f, i, style);
       else {
         f.turn(
           cap,
@@ -662,7 +868,7 @@ Art.neighbor = (() => {
         );
       }
       if (i === 5) {
-        brooch(f, gold, 0xffce7b, 0.062, 0.133, 0.148, 0.028);
+        if (!features?.portrait) brooch(f, gold, 0xffce7b, 0.062, 0.133, 0.148, 0.028);
         f.hoop(pearl, 0.113, 0.137, 0.119, 0.008, 0.003);
         f.beam(gold, [0.113, 0.129, 0.122], [0.113, 0.101, 0.122], 0.007);
         f.sweep(gold, [
@@ -670,7 +876,7 @@ Art.neighbor = (() => {
           [0.113, 0.098, 0.123, 0.005],
           [0.132, 0.118, 0.095, 0.004],
         ]);
-      } else {
+      } else if (!features?.portrait) {
         f.rock(lining, -0.13, 0.096, -0.128, 0.119, 0.105, 0.104);
         f.sweep(cap, [
           [-0.119, 0.095, -0.15, 0.046],
@@ -680,16 +886,83 @@ Art.neighbor = (() => {
         ]);
       }
     }
-    if (old) {
-      for (const d of both) {
-        f.hoop(gold, d * 0.061, 0.013, 0.157, 0.041, 0.0035, 0.11, 0.131 * d, 0, 20);
-        f.beam(bronze, [d * 0.106, 0.008, 0.149], [d * 0.136, 0.013, 0.004], 0.006);
-      }
-      f.beam(gold, [-0.017, 0.012, 0.157], [0.017, 0.012, 0.157], 0.006);
-    }
+    if (old) spectacles(f, features?.portrait);
     return f;
   }
+  // The first view of the baker in the square is often from behind.
+  // The two apron ribbons cross at the shoulder blades, meet the sash
+  // at the waist and end in a hand-tied bow above the folds of the skirt.
+  function apronStrings(f, portrait) {
+    const linen = 0xb29669,
+      border = 0x774329;
+    const steps = portrait ? 18 : 9;
+    const waist = (t, s) => {
+      const a = t * pi * 0.721;
+      return [0.197 * Math.sin(a), 0.94 + s * 0.024 - 0.017 * Math.cos(a), -0.179 * Math.cos(a)];
+    };
+    for (let k = 0; k < steps; k++) {
+      const a = (2 * k) / steps - 1,
+        b = (2 * (k + 1)) / steps - 1;
+      f.face(linen, [waist(a, 0), waist(a, 1), waist(b, 1), waist(b, 0)]);
+    }
+    const ends = [
+      [0.152, 0.064],
+      [0.164, 0.039],
+      [0.159, -0.058],
+      [0.146, -0.127],
+      [0.104, -0.151],
+      [0.024, -0.176],
+      [-0.076, -0.149],
+      [-0.114, -0.112],
+      [-0.112, -0.143],
+    ];
+    const heights = [1.35, 1.377, 1.353, 1.299, 1.258, 1.197, 1.107, 1.03, 0.943];
+    for (const d of both) {
+      const tab = (j, s) => {
+        const [x, z] = ends[j];
+        const t = s * (j <= 3 ? 0.018 : 0.025);
+        return [
+          d * (x + t),
+          heights[j] - t * Math.min(1, 0.207 * j),
+          z + t * x * 2.41 + (d === 1 && j > 3 && j < 7 ? -0.008 : 0),
+        ];
+      };
+      for (let j = 1; j < ends.length; j++) {
+        const q = [tab(j - 1, -1), tab(j - 1, 1), tab(j, 1), tab(j, -1)];
+        f.face(linen, d < 0 ? q.reverse() : q, undefined, [0.828, 0.972, 1.092, 0.767]);
+      }
+      for (const s of both) {
+        const line = ends.map((_, k) => [...tab(k, s), 0.0037]);
+        f.sweep(border, line, portrait ? 5 : 3);
+      }
+      f.sweep(
+        linen,
+        [
+          [0.014 * d, 0.943, -0.181, 0.014],
+          [0.062 * d, 0.979, -0.19, 0.018],
+          [0.097 * d, 0.967, -0.177, 0.016],
+          [0.087 * d, 0.938, -0.182, 0.018],
+          [0.015 * d, 0.931, -0.207, 0.014],
+        ],
+        portrait ? 7 : 4,
+      );
+      f.sweep(
+        d < 0 ? 0xa78152 : 0xae8a62,
+        [
+          [0.014 * d, 0.936, -0.2, 0.013],
+          [0.036 * d, 0.877, -0.208, 0.019],
+          [0.082 * d, 0.827, -0.214, 0.024],
+          [0.097 * d, 0.757 + d * 0.028, -0.221, 0.014],
+        ],
+        portrait ? 6 : 4,
+      );
+    }
+    f.rock(border, 0, 0.94, -0.191, 0.065, 0.067, 0.06);
+    f.rock(linen, 0, 0.94, -0.209, 0.057, 0.064, 0.042, 0.133, 0, 0.519);
+    // Both loose ends move with the walking skirt.
+  }
   function apron(f, portrait) {
+    apronStrings(f, portrait);
     // Keep the pocket, wear patch and side bindings on the same
     // pleats as the flour-stained linen, down to its uneven lower edge.
     const profile = [
@@ -729,6 +1002,23 @@ Art.neighbor = (() => {
     for (const d of both) f.beam(0x674126, F(3, d * 0.55, 0.035), F(5, d * 0.55, 0.027), 0.011);
     f.beam(paper, F(3, -0.55, 0.034), F(3, 0.55, 0.034), 0.016);
     if (!portrait) return;
+    for (const d of both)
+      strap(
+        f,
+        [
+          [0.146, 1.294, -0.125, 0.018],
+          [0.151, 1.357, -0.062, 0.017],
+          [0.164, 1.378, 0.038, 0.018],
+          [0.158, 1.358, 0.098, 0.018],
+          [0.147, 1.327, 0.146, 0.019],
+          [0.129, 1.297, 0.182, 0.019],
+          [0.115, 1.241, 0.191, 0.017],
+          [0.115, 1.21, 0.19, 0.013],
+        ],
+        d,
+        Art.hide(0x893b23),
+        true,
+      );
     for (let n = 0; n < 3; n++) {
       const t = -0.39 + n * 0.145;
       f.beam(saddle, F(3, t, 0.017), F(2, t - 0.071, 0.022), 0.019);
@@ -744,52 +1034,235 @@ Art.neighbor = (() => {
       leaf(f, 0xba9967, 0x81562c, F(8, d * 0.716, 0.012), F(7, d * 0.615, 0.012), 0.021);
     }
   }
+  // Flat straps are cut from the same station list as both rolled edges,
+  // so the straps can turn over a shoulder without the stitching floating.
+  function strap(f, tabs, d, material, portrait) {
+    function edge(row, t, z = 0) {
+      const [x, y, r, w, rise = 0.338, curve = -0.625] = tabs[row];
+      const off = t * w;
+      return [d * (x + off), y + off * rise, r + z + curve * off * Math.min(1, row / 4) - 0.004 * t * t];
+    }
+    for (let k = 1; k < tabs.length; k++) {
+      for (const t of [-1, 0]) {
+        const q = [edge(k - 1, t), edge(k, t), edge(k, t + 1), edge(k - 1, t + 1)];
+        f.face(
+          material,
+          d < 0 ? q.reverse() : q,
+          undefined,
+          t ? [1.11, 0.798, 0.581, 0.796] : [0.597, 0.793, 1.224, 0.941],
+        );
+      }
+    }
+    for (const t of both) {
+      f.sweep(
+        leather,
+        tabs.map((_, k) => [...edge(k, t), 0.0037]),
+        portrait ? 5 : 3,
+      );
+      if (!portrait) continue;
+      for (let k = 2; k < tabs.length - 1; k++) {
+        const a = edge(k, t * 0.806, 0.0021),
+          b = edge(k + 1, t * 0.806, 0.0021);
+        for (const q of [0.17, 0.651]) {
+          const spot = (u) => a.map((x, j) => x + (b[j] - x) * u);
+          f.sweep(
+            0x976c48,
+            [
+              [...spot(q), 0.00117],
+              [...spot(q + 0.245), 0.00121],
+            ],
+            4,
+          );
+        }
+      }
+    }
+    return edge;
+  }
+  function sling(f, i) {
+    // The medical bag and rolled charts hang opposite the resident's
+    // brooch. Slip the strap under the cravat and the compass.
+    const edge = strap(
+      f,
+      [
+        [0.164, 1.294, -0.135, 0.035],
+        [0.185, 1.353, -0.068, 0.035],
+        [0.182, 1.373, 0.013, 0.032, -0.27],
+        [0.173, 1.342, 0.104, 0.031, -0.33],
+        [0.147, 1.296, 0.179, 0.029, -0.439],
+        [0.133, 1.254, 0.18, 0.028, -0.561],
+        [0.112, 1.216, 0.176, 0.027, -0.646],
+        [0.068, 1.174, 0.159, 0.026, -0.816],
+        [0.019, 1.125, 0.158, 0.026, -0.861, -0.157],
+        [-0.064, 1.042, 0.149, 0.026, -0.876, 0.119],
+        [-0.159, 0.966, 0.085, 0.033, -0.916, 0.626],
+        [-0.178, 0.931, 0.059, 0.044, -0.535, 0.756],
+      ],
+      -1,
+      Art.hide(i === 2 ? 0x412622 : 0x362122),
+      true,
+    );
+    brooch(f, bronze, i === 5 ? 0x397d76 : i === 4 ? 0x894431 : 0x96743b, ...edge(4, 0, 0.007), 0.037);
+    for (const t of both) f.rock(bronze, ...edge(5, t * 0.621, 0.004), 0.008, 0.009, 0.009);
+  }
+  // A working harness lies flat against the shoulder and ends under the
+  // breastplate pin. Each edge follows the same stitching line as the buckle.
+  function harness(f, d, guard, portrait) {
+    const material = Art.hide(guard ? 0x48291e : 0x563225);
+    const tabs = [
+      [0.174, 1.306, -0.154, 0.022],
+      [0.187, 1.365, -0.079, 0.021],
+      [0.189, 1.387, 0.035, 0.024],
+      [0.171, 1.354, 0.125, 0.024],
+      [0.149, 1.31, 0.172, 0.024],
+      [0.131, 1.277, 0.192, 0.023],
+      [0.117, 1.241, 0.205, 0.022],
+      [0.113, 1.211, 0.211, 0.016],
+      [0.113, 1.201, 0.208, 0.007],
+    ];
+    const edge = strap(f, tabs, d, material, portrait);
+    f.rock(bronze, ...edge(7, 0, 0.003), 0.021, 0.018, 0.014);
+    if (!portrait) return;
+    const buckle = alloy(0x977246);
+    for (const j of [4, 5]) {
+      f.sweep(
+        buckle,
+        [
+          [-1.17, 0.004],
+          [0, 0.011],
+          [1.17, 0.004],
+        ].map(([t, z]) => [...edge(j, t, z), 0.0042]),
+        6,
+      );
+    }
+    for (const t of both)
+      f.sweep(
+        buckle,
+        [
+          [...edge(4, t * 1.17, 0.004), 0.0042],
+          [...edge(5, t * 1.17, 0.004), 0.0042],
+        ],
+        6,
+      );
+    f.sweep(
+      bronze,
+      [
+        [...edge(4, 0, 0.012), 0.0021],
+        [...edge(5, 0, 0.012), 0.0021],
+      ],
+      5,
+    );
+    f.rock(buckle, ...edge(6, 0, 0.005), 0.011, 0.011, 0.009);
+  }
+  function shawl(f, guard, portrait) {
+    const cloth = guard ? 0x1e324e : 0x8f5522,
+      light = guard ? 0x304864 : 0xa76d30;
+    const count = portrait ? 28 : 14,
+      rows = portrait ? 5 : 3;
+    const spot = (u, v) => {
+      const a = (u - 0.5) * pi * 1.24,
+        side = Math.sin(a),
+        c = Math.cos(a);
+      const band = 1 - v;
+      const drape = 0.0057 * Math.sin(6.62 * u + 0.29) + (guard ? 0.0049 : 0.0124) * side;
+      const fold = Math.sin(10.17 * v + u * 3.32) * 0.0057;
+      return [
+        side * (0.136 + 0.065 * band + fold),
+        1.388 - 0.018 * c * c - (guard ? 0.048 : 0.071) * band * c * c + 0.033 * v * side * side + drape,
+        c * (0.147 + 0.074 * band + fold) + 0.009,
+      ];
+    };
+    for (let k = 0; k < count; k++)
+      for (let j = 0; j < rows; j++) {
+        const a = k / count,
+          b = (k + 1) / count,
+          r = j / rows,
+          t = (j + 1) / rows;
+        const paint = j === rows - 1 ? light : cloth;
+        f.face(
+          paint,
+          [spot(a, r), spot(b, r), spot(b, t), spot(a, t)],
+          undefined,
+          [0.689, 0.89, 1.13, 0.938],
+        );
+      }
+    for (const v of portrait ? [0, 0.423, 0.856, 1] : [0, 1]) {
+      const path = Array.from({ length: count + 1 }, (_, j) => [
+        ...spot(j / count, v),
+        v === 1 ? 0.0073 : 0.0047,
+      ]);
+      f.sweep(v === 0 ? leather : v === 1 ? cloth : light, path, portrait ? 5 : 3);
+    }
+    if (!portrait) return;
+    const dye = guard ? 0x726044 : 0xba8750;
+    for (let j = 3; j < count - 3; j++) {
+      const l = j / count,
+        r = (j + 0.603) / count;
+      f.sweep(
+        dye,
+        [
+          [...spot(l, 0.14), 0.0017],
+          [...spot(r, 0.156), 0.0018],
+        ],
+        3,
+      );
+    }
+  }
   function watchcoat(f, i, portrait) {
     const guard = i === 0;
-    const rim = alloy(guard ? 0x9a8262 : 0xaa814c);
+    const rim = alloy(guard ? 0x8b7352 : 0x987148);
     const under = alloy(guard ? 0x252d34 : 0x342c29);
     const plateColor = guard ? steel : alloy(0x54463e);
-    const n = portrait ? 26 : 14;
-    const chest = plate(
+    const n = portrait ? 36 : 14;
+    // Dark backing below the sliding lames. Each subsequent ring
+    // overlaps the lower one and leaves an unbroken line of reflected sky.
+    plate(
       f,
-      plateColor,
+      under,
       [
-        [0.987, 0.19, 0.147, 0.036, 0, 0.017],
-        [1.062, 0.204, 0.168, 0.033, 0, 0.016],
-        [1.168, 0.231, 0.192, 0.024, 0, 0.019],
-        [1.226, 0.241, 0.191, 0.011, 0, 0.017],
-        [1.288, 0.224, 0.169, 0.006, 0, 0.013],
+        [0.978, 0.183, 0.146, 0.03, 0, 0.012],
+        [1.068, 0.192, 0.152, 0.03, 0, 0.013],
+        [1.137, 0.203, 0.161, 0.024, 0, 0.012],
+        [1.213, 0.226, 0.179, 0.012, 0, 0.016],
+        [1.283, 0.218, 0.164, 0.006, 0, 0.013],
         [1.342, 0.142, 0.122, 0.013],
       ],
       n,
     );
-    const keel = [];
-    for (let j = 0; j <= 5; j++) keel.push([...chest.point(j, 0, 0.002), 0.0047]);
-    f.sweep(rim, keel, 5);
-    // Three fitted lames slide under the gorget. The oldest set has
-    // three pairs of harness rivets, the harbour officer wears two.
     for (let k = 0; k < 3; k++) {
-      const a = 1.043 + k * 0.073,
-        h = 0.047 - 0.005 * k;
-      const w = 0.209 + 0.015 * k,
-        r = 0.169 + 0.012 * k;
+      const a = 1.032 + k * 0.073,
+        h = 0.033 - 0.002 * k;
+      const w = 0.214 + 0.0143 * k,
+        r = 0.17 + 0.0138 * k;
       const layer = plate(
         f,
-        k === 1 ? under : plateColor,
+        plateColor,
         [
-          [a, w, r, h, 0.011, 0.015],
-          [a + 0.023, w - 0.005, r - 0.003, h, 0.013, 0.014],
-          [a + 0.075, w - 0.009, r - 0.006, h, 0.011, 0.016],
+          [a, w, r, h, 0.013, 0.016],
+          [a + 0.013, w + 0.002, r + 0.002, h, 0.013, 0.017],
+          [a + 0.03, w - 0.001, r - 0.001, h, 0.011, 0.016],
+          [a + 0.105, w - 0.007, r - 0.007, h, 0.011, 0.012],
         ],
         n,
       );
-      layer.edge(0, k === 1 ? bronze : rim, 0.0042);
+      layer.edge(0, under, 0.0069);
+      if (portrait) layer.edge(1, k === 1 ? bronze : rim, 0.00206, -1.5, 1.5);
+      const keel = [0, 1, 2, 3].map((j) => [...layer.point(j, 0, 0.0014), j === 3 ? 0.0057 : 0.0081]);
+      f.sweep(guard ? alloy(0x596572) : bronze, keel, 5);
       for (const d of both) {
-        const t = d * 0.795;
-        f.rock(rim, ...layer.point(1, t, 0.002), 0.016, 0.016, 0.016);
-        if (portrait) {
-          f.beam(bronze, layer.point(1, d * 0.132, 0.002), layer.point(2, d * 0.523, 0.016), 0.0049);
-          if (guard || k < 2) f.rock(gold, ...layer.point(1, d * 1.073, 0.006), 0.012, 0.012, 0.015);
+        for (const t of [0.784, 1.079]) {
+          const spot = layer.point(2, t * d, 0.002);
+          if (portrait) f.rock(under, ...spot, 0.022, 0.022, 0.019);
+          f.rock(t < 1 ? rim : bronze, ...layer.point(2, t * d, 0.007), 0.012, 0.013, 0.012);
+        }
+        if (!portrait) continue;
+        // Shallow flutes following the steel. A bent raised lip remains
+        // darker than the exposed shoulder, even in midday sun.
+        for (const a of [0.027, 0.418, 0.684]) {
+          const bend = [0, 1, 2, 3].map((j) => [
+            ...layer.point(j, d * (a + 0.046 * j), 0.0012),
+            j === 0 ? 0.0013 : j === 3 ? 0.0005 : 0.0033,
+          ]);
+          f.sweep(a < 0.07 ? under : alloy(guard ? 0x445461 : 0x64544c), bend, 4);
         }
       }
     }
@@ -797,18 +1270,18 @@ Art.neighbor = (() => {
       f,
       under,
       [
-        [1.31, 0.238, 0.193, 0.109, 0.072, 0.014],
-        [1.327, 0.223, 0.189, 0.086, 0.046, 0.014],
+        [1.298, 0.236, 0.204, 0.084, 0.072, 0.014],
+        [1.315, 0.226, 0.196, 0.081, 0.046, 0.014],
         [1.342, 0.178, 0.166, 0.047, 0.036, 0.012],
         [1.385, 0.132, 0.133, 0.024, 0.026, 0.004],
         [1.408, 0.134, 0.131, 0.031, 0.038, 0.003],
       ],
       n,
     );
-    gorget.edge(0, rim, 0.0057);
-    gorget.edge(4, bronze, 0.0053);
+    gorget.edge(0, rim, 0.0045);
+    gorget.edge(4, bronze, 0.0032);
     f.turn(
-      Art.links(0x394049),
+      Art.links(0x364047),
       0,
       0,
       0,
@@ -820,35 +1293,48 @@ Art.neighbor = (() => {
       0.947,
       14,
     );
-    for (const d of both) {
-      const l = gorget.point(1, d * 0.428, 0.003);
-      const r = gorget.point(2, d * 0.093, 0.002);
-      leaf(f, rim, bronze, l, r, 0.008);
-      f.rock(rim, ...gorget.point(1, d * 0.81, 0.005), 0.017, 0.017, 0.017);
-      const a = d * 0.194;
-      f.sweep(
-        leather,
-        [
-          [a, 1.348, -0.122, 0.021],
-          [a, 1.372, 0.025, 0.023],
-          [d * 0.151, 1.302, 0.159, 0.028],
-          [d * 0.112, 1.209, 0.197, 0.019],
-        ],
-        6,
-      );
-      f.rock(rim, d * 0.113, 1.218, 0.214, 0.023, 0.025, 0.017);
-      if (portrait) {
-        for (let k = 0; k < 3; k++)
-          f.beam(
-            k === 1 ? rim : bronze,
-            [d * (0.136 + 0.007 * k), 1.281 - 0.017 * k, 0.19 + 0.009 * k],
-            [d * (0.171 - 0.001 * k), 1.265 - 0.017 * k, 0.172 + 0.009 * k],
-            0.007,
-            0.003,
-          );
+    if (portrait) {
+      gorget.edge(1, alloy(0x555952), 0.0029, -1.28, 1.28);
+      for (const j of [2, 3]) gorget.edge(j, under, 0.0047, -1.879, 1.879);
+      // Padded neck roll. Corduroy folds sit behind the steel plates.
+      for (let k = 0; k < 2; k++) {
+        const line = [];
+        for (let l = 0; l <= 24; l++) {
+          const a = (l / 24 - 0.5) * pi * 1.14;
+          line.push([
+            0.129 * Math.sin(a),
+            1.403 + 0.009 * k - 0.018 * Math.cos(2 * a) + 0.002 * Math.sin(4 * a),
+            0.109 * Math.cos(a),
+            0.0087 - 0.0026 * k,
+          ]);
+        }
+        f.sweep(k ? leather : Art.pelt(guard ? 0x32425b : 0x6b3b24), line, 6);
       }
+      f.rock(steel, ...gorget.line(1.197, 0, 0.005), 0.038, 0.052, 0.009);
+      f.rock(bronze, ...gorget.line(1.197, 0, 0.009), 0.027, 0.033, 0.011);
+      f.rock(under, ...gorget.line(1.197, 0, 0.015), 0.015, 0.017, 0.009);
     }
-    brooch(f, rim, guard ? 0x375264 : 0x772716, -0.116, 1.272, 0.187, 0.039);
+    for (const d of both) {
+      f.rock(rim, ...gorget.point(1, d * 0.799, 0.005), 0.016, 0.016, 0.016);
+      if (portrait) {
+        for (let k = 0; k < 4; k++) {
+          const t = 0.137 + k * 0.135;
+          const a = gorget.line(1.114, d * t, 0.004),
+            b = gorget.line(1.397, d * (t + 0.069), 0.006);
+          f.sweep(
+            k < 3 ? rim : bronze,
+            [
+              [...a, 0.00131],
+              [...b, 0.00247],
+            ],
+            4,
+          );
+        }
+      }
+      harness(f, d, guard, portrait);
+    }
+    shawl(f, guard, portrait);
+    brooch(f, rim, guard ? 0x305163 : 0x661d16, -0.117, 1.256, 0.207, 0.03);
     // Three pointed, leather-backed faulds emphasize the break at the
     // waist. Their skirt follows the existing moving coat in a stride.
     f.turn(
@@ -913,16 +1399,24 @@ Art.neighbor = (() => {
             ],
         n,
       );
-      panel.edge(0, k === 1 ? bronze : rim, 0.0045);
+      panel.edge(0, k === 1 ? leather : backing, 0.0069);
+      if (portrait) {
+        const edge = [];
+        for (let j = 0; j <= 15; j++) {
+          const t = d * (j * 0.204 - 0.157);
+          edge.push([...panel.line(k === 2 ? 0.183 : 0.791, t, 0.002), 0.0021]);
+        }
+        f.sweep(k === 1 ? bronze : rim, edge, 4);
+      }
       f.rock(rim, ...panel.point(1, d * 1.278, 0.002), 0.018, 0.023, 0.02);
       if (portrait) {
         for (const a of [0.298, 0.592, 2.274])
           f.rock(rim, ...panel.point(1, d * a, 0.002), 0.011, 0.011, 0.011);
         if (k === 2)
           for (let a = 0; a < 3; a++) {
-            const t = d * (0.57 + a * 0.416);
+            const t = d * (0.367 + a * 0.512);
             f.sweep(
-              a === 1 ? rim : backing,
+              a === 1 ? bronze : backing,
               [0, 1, 2, 3, 4].map((j) => [...panel.point(j, t, 0.002), 0.003]),
               5,
             );
@@ -1223,18 +1717,19 @@ Art.neighbor = (() => {
           ],
           5,
         );
-        f.sweep(
-          Art.pelt(0xa49375),
-          [
-            [d * 0.074, 1.396, 0.093, 0.019],
-            [d * 0.063, 1.322, 0.155, 0.036],
-            [d * 0.039, 1.263, 0.183, 0.028],
-            [d * 0.016, 1.222, 0.174, 0.017],
-          ],
-          6,
-        );
+        if (!portrait)
+          f.sweep(
+            Art.pelt(0xa49375),
+            [
+              [d * 0.074, 1.396, 0.093, 0.019],
+              [d * 0.063, 1.322, 0.155, 0.036],
+              [d * 0.039, 1.263, 0.183, 0.028],
+              [d * 0.016, 1.222, 0.174, 0.017],
+            ],
+            6,
+          );
       }
-      brooch(f, bronze, 0x682626, 0, 1.215, 0.201, 0.041);
+      brooch(f, bronze, 0x682626, 0, 1.215, portrait ? 0.223 : 0.201, 0.041);
       if (portrait) {
         // A steel needle and two differently wound spools in the loop.
         for (const d of both) {
@@ -1261,15 +1756,639 @@ Art.neighbor = (() => {
       );
       coatEdge.edge(1, lining, 0.009);
       coatEdge.edge(3, leather, 0.009);
+      if (portrait) {
+        // Storm leather with a brass vine. Both ends run underneath the
+        // belt or the seam, including when the navigator turns away.
+        for (const d of both) {
+          const point = (t, h = 0) => coatEdge.line(1.65 + 0.711 * t + h, d * (0.312 + 1.033 * t), 0.0096);
+          const cord = Array.from({ length: 19 }, (_, k) => [...point(k / 18), 0.0029]);
+          f.sweep(0x81623d, cord, 6);
+          for (let k = 0; k < 5; k++) {
+            const t = 0.047 + 0.171 * k;
+            leaf(f, bronze, 0x977449, point(t), point(t + 0.136, k % 2 ? 0.255 : -0.252), 0.0049);
+          }
+        }
+      } else
+        f.sweep(
+          0x967647,
+          [
+            [-0.179, 1.33, 0.087, 0.021],
+            [-0.094, 1.293, 0.151, 0.022],
+            [0.044, 1.321, 0.149, 0.018],
+            [0.179, 1.351, 0.056, 0.013],
+          ],
+          7,
+        );
+    }
+  }
+  // The scabbard hangs from a leather frog, outside the flexible coat.
+  // Sway the whole fitting about the belt instead of bending the blade
+  // with the moving knee.
+  function hanger(body, portrait) {
+    const f = new Form(),
+      n = portrait ? 10 : 6;
+    const rim = alloy(0x856e4e),
+      iron = alloy(0x222c34);
+    f.turn(
+      leather,
+      0,
+      0,
+      0,
+      [
+        [-0.616, 0],
+        [-0.578, 0.024],
+        [-0.44, 0.028],
+        [-0.08, 0.034],
+        [-0.061, 0.033],
+      ],
+      0.55,
+      n,
+    );
+    f.turn(
+      iron,
+      0,
+      0,
+      0,
+      [
+        [-0.629, 0.002],
+        [-0.619, 0.018],
+        [-0.592, 0.028],
+        [-0.555, 0.027],
+      ],
+      0.694,
+      n,
+    );
+    f.turn(
+      iron,
+      0,
+      0,
+      0,
+      [
+        [-0.107, 0.031],
+        [-0.098, 0.037],
+        [-0.061, 0.041],
+        [-0.054, 0.036],
+      ],
+      0.631,
+      n,
+    );
+    f.turn(
+      saddle,
+      0,
+      0,
+      0,
+      [
+        [-0.049, 0.018],
+        [-0.019, 0.015],
+        [0.064, 0.017],
+        [0.092, 0.022],
+      ],
+      0.927,
+      n,
+    );
+    f.turn(
+      rim,
+      0,
+      0,
+      0,
+      [
+        [0.086, 0.017],
+        [0.097, 0.024],
+        [0.109, 0.022],
+        [0.116, 0.006],
+      ],
+      0.818,
+      n,
+    );
+    f.rock(iron, 0, 0.114, 0, 0.026, 0.021, 0.023);
+    f.sweep(
+      steel,
+      [
+        [-0.086, -0.063, 0, 0.009],
+        [-0.081, -0.041, 0, 0.007],
+        [-0.036, -0.039, 0, 0.012],
+        [0, -0.041, 0, 0.015],
+        [0.048, -0.046, 0, 0.011],
+        [0.077, -0.032, 0, 0.008],
+        [0.084, -0.023, 0, 0.009],
+      ],
+      n,
+    );
+    for (const d of both) {
+      f.rock(bronze, d * 0.085, d * 0.02 - 0.043, 0, 0.022, 0.019, 0.023);
+      f.rock(rim, 0, -0.042, d * 0.012, 0.041, 0.026, 0.009);
       f.sweep(
-        0x967647,
+        saddle,
         [
-          [-0.179, 1.33, 0.087, 0.021],
-          [-0.094, 1.293, 0.151, 0.022],
-          [0.044, 1.321, 0.149, 0.018],
-          [0.179, 1.351, 0.056, 0.013],
+          [-0.057, 0.022, 0.006 * d, 0.012],
+          [0.027, -0.038, 0.021 * d, 0.013],
+          [0.033, -0.073, 0.013 * d, 0.015],
+          [0.012, -0.106, 0.025 * d, 0.012],
+          [-0.05, -0.027, 0.017 * d, 0.015],
         ],
-        7,
+        5,
+      );
+      if (!portrait) continue;
+      f.sweep(
+        bronze,
+        [
+          [d * 0.025, -0.113, 0.014, 0.0028],
+          [d * 0.018, -0.559, 0.009, 0.0016],
+        ],
+        4,
+      );
+      f.rock(iron, 0, -0.041, 0.016 * d, 0.016, 0.018, 0.014);
+      f.rock(rim, 0.03, -0.073, d * 0.025, 0.009, 0.009, 0.008);
+    }
+    if (portrait) {
+      for (const h of [-0.574, -0.103, -0.061]) {
+        const w = h < -0.28 ? 0.029 : 0.038;
+        f.turn(
+          bronze,
+          0,
+          h,
+          0,
+          [
+            [-0.004, w],
+            [0, w + 0.002],
+            [0.003, w],
+          ],
+          0.692,
+          n,
+        );
+      }
+      const line = [];
+      for (let k = 0; k <= 54; k++)
+        line.push([0.016 * Math.sin(k * 0.854), -0.022 + 0.00187 * k, 0.016 * Math.cos(k * 0.854), 0.0021]);
+      f.sweep(leather, line, 4);
+    }
+    const group = mount(body, f, 0.186, 1.036, -0.014);
+    group.name = "watch-hanger";
+    return (step) => {
+      group.rotation.set(0.617 + 0.137 * step, 0.078, 0.124 + 0.037 * step);
+    };
+  }
+  function mantle(f, coat, lining, portrait, guard) {
+    // The two hanging panels split below the belt. A little worn thread
+    // catches light at the edge, without a solid metal strip on the hem.
+    const n = portrait ? 13 : 5,
+      r = portrait ? 8 : 4;
+    for (const d of both) {
+      const point = (u, t) => {
+        const fold = Math.sin(15.34 * u + 0.91 * d + 0.93 * t) * (0.013 + 0.012 * t) * Math.min(1, 5 * u);
+        return [
+          d * ((0.224 + 0.031 * t) * u + 0.014 * Math.max(0, 2 * t - 1) ** 2),
+          1.353 - 0.067 * u * u - 0.849 * t + 0.058 * u * u * t + 0.14 * fold,
+          -0.223 + 0.104 * u * u - 0.066 * t - 0.029 * u * t + fold,
+        ];
+      };
+      for (let j = 1; j <= r; j++)
+        for (let k = 1; k <= n; k++) {
+          const a = (k - 1) / n,
+            b = k / n,
+            h = (j - 1) / r,
+            t = j / r;
+          const c =
+            d < 0
+              ? [point(a, h), point(a, t), point(b, t), point(b, h)]
+              : [point(b, h), point(b, t), point(a, t), point(a, h)];
+          f.face(k === n ? lining : coat, c, undefined, [
+            1.049 - 0.317 * h,
+            0.728 - 0.299 * t,
+            0.891 - 0.399 * t,
+            0.94 - 0.317 * h,
+          ]);
+        }
+      // Lay the ship and the pilot star on the exact triangles of the
+      // drape. Near and far geometry have different folds at the same UV.
+      const pointOnFold = (x, y, w) => {
+        const row = Math.floor(y * r),
+          col = Math.floor(x * n);
+        const l = col / n,
+          h = row / r;
+        const a = d < 0 ? l : l + 1 / n,
+          b = d < 0 ? l + 1 / n : l;
+        const t = d < 0 ? x * n - col : 1 - x * n + col,
+          v = y * r - row;
+        const hinge = point(a, h),
+          opposite = point(b, h + 1 / r);
+        const other = t <= v ? point(a, h + 1 / r) : point(b, h);
+        const q = hinge.map(
+          (p, k) => p * (1 - Math.max(t, v)) + opposite[k] * Math.min(t, v) + other[k] * Math.abs(t - v),
+        );
+        q[2] -= w * 0.64;
+        return [...q, w];
+      };
+      const thread = (ink, path, w) => {
+        const out = [pointOnFold(...path[0], w)];
+        for (let j = 1; j < path.length; j++) {
+          const [x, y] = path[j - 1],
+            [s, t] = path[j];
+          const count = Math.ceil(Math.max(Math.abs(x - s) * n, Math.abs(y - t) * r)) || 1;
+          for (let k = 1; k <= count; k++)
+            out.push(pointOnFold(x + ((s - x) * k) / count, y + ((t - y) * k) / count, w));
+        }
+        f.sweep(ink, out, portrait ? 4 : 3);
+      };
+      const flax = guard ? 0xb4925d : 0xad8052;
+      thread(
+        flax,
+        [
+          [0, 0.075],
+          [0.593, 0.174],
+          [0, 0.331],
+        ],
+        0.0057,
+      );
+      thread(
+        flax,
+        [
+          [0, 0.092],
+          [0, 0.273],
+        ],
+        0.0056,
+      );
+      if (guard) {
+        // The watch captain carries a two-sailed cutter.
+        thread(
+          flax,
+          [
+            [0.061, 0.143],
+            [0.283, 0.209],
+            [0.057, 0.204],
+          ],
+          0.0081,
+        );
+        thread(
+          flax,
+          [
+            [0.331, 0.226],
+            [0.192, 0.247],
+            [0, 0.251],
+          ],
+          0.0094,
+        );
+      } else {
+        thread(
+          flax,
+          [
+            [0, 0.133],
+            [0.118, 0.177],
+            [0.412, 0.19],
+            [0.1, 0.208],
+            [0, 0.254],
+          ],
+          0.0074,
+        );
+      }
+      if (portrait) {
+        thread(
+          0x74543a,
+          [
+            [0, 0.056],
+            [0.706, 0.172],
+            [0, 0.365],
+          ],
+          0.0038,
+        );
+        thread(
+          0x896a40,
+          [
+            [0.009, 0.376],
+            [0.496, 0.232],
+            [0.711, 0.229],
+          ],
+          0.0027,
+        );
+      }
+      const seam = (t, w) => Array.from({ length: n + 1 }, (_, j) => [...point(j / n, t), w]);
+      f.sweep(lining, seam(1, 0.009), 4);
+      if (portrait) {
+        f.sweep(0x946c45, seam(0.977, 0.0038), 4);
+        f.sweep(
+          lining,
+          Array.from({ length: r + 1 }, (_, j) => [...point(1, j / r), 0.0067]),
+          4,
+        );
+        f.sweep(
+          0x906540,
+          Array.from({ length: r + 1 }, (_, j) => [...point(1 - 1 / n, j / r), 0.0036]),
+          4,
+        );
+        for (let k = 1; k < n; k++) {
+          const a = point((k - 0.43) / n, 0.938),
+            b = point(k / n, 0.949);
+          f.sweep(
+            k % 3 ? 0x71533a : 0x806443,
+            [
+              [...a, 0.0014],
+              [...b, 0.0014],
+            ],
+            3,
+          );
+        }
+      }
+    }
+  }
+  function clasp(f, portrait) {
+    const rim = alloy(0x95764a);
+    const shape = [
+      [-0.057, -0.017],
+      [-0.055, -0.026],
+      [-0.039, -0.03],
+      [0.025, -0.03],
+      [0.052, -0.025],
+      [0.059, -0.012],
+      [0.059, 0.014],
+      [0.052, 0.026],
+      [0.032, 0.03],
+      [-0.039, 0.03],
+      [-0.054, 0.027],
+      [-0.057, 0.016],
+      [-0.057, -0.017],
+    ];
+    f.sweep(
+      rim,
+      shape.map(([x, y]) => [x, 0.926 + y, 0.18 - 0.97 * x * x, 0.0063]),
+      portrait ? 7 : 4,
+    );
+    f.sweep(
+      steel,
+      [
+        [-0.013, 0.896, 0.182, 0.0043],
+        [-0.013, 0.956, 0.182, 0.0043],
+      ],
+      5,
+    );
+    f.sweep(
+      bronze,
+      [
+        [-0.013, 0.926, 0.181, 0.005],
+        [0.052, 0.926, 0.19, 0.0054],
+        [0.063, 0.926, 0.18, 0.003],
+      ],
+      5,
+    );
+    f.box(saddle, -0.053, 0.926, 0.17, 0.146, 0.041, 0.014);
+    if (!portrait) return;
+    for (let k = 0; k < 3; k++) f.rock(0x140d0d, -0.033 - 0.02 * k, 0.926, 0.178, 0.006, 0.007, 0.003);
+    for (const d of both) {
+      const strap = Array.from({ length: 13 }, (_, k) => {
+        const t = k * 0.126;
+        return [0.201 * Math.sin(t) * d, 0.925 + d * 0.024, 0.167 * Math.cos(t), 0.0024];
+      });
+      f.sweep(0x84553c, strap, 4);
+      f.rock(bronze, 0.102 * d, 0.927, 0.148, 0.014, 0.014, 0.009);
+      f.box(leather, d * 0.077, 0.925, 0.169, 0.023, 0.076, 0.017, 0, 0.469 * d);
+    }
+  }
+  function compass(f, portrait) {
+    // Correct for the coat cutter's different chest and waist grades.
+    const n = portrait ? 34 : 14,
+      ash = alloy(0x1f343b);
+    const spot = (a, r, z) => [r * 1.276 * Math.sin(a), 1.15 + r * 0.944 * Math.cos(a), z];
+    const ring = (r, z, w) => Array.from({ length: n + 1 }, (_, k) => [...spot((tau * k) / n, r, z), w]);
+    f.sweep(bronze, ring(0.052, 0.214, 0.0064), portrait ? 7 : 4);
+    f.sweep(steel, ring(0.041, 0.216, 0.0051), 4);
+    for (let j = 0; j < n; j++) {
+      const a = (j * tau) / n,
+        b = ((j + 1) * tau) / n;
+      f.face(ash, [spot(a, 0.053, 0.214), spot(b, 0.053, 0.214), spot(0, 0, 0.214)]);
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = (j * pi) / 4;
+      leaf(
+        f,
+        j % 2 ? bronze : pearl,
+        bronze,
+        spot(a, 0.006, 0.219),
+        spot(a, j % 2 ? 0.025 : 0.037, 0.219),
+        0.0036,
+      );
+    }
+    const north = pi * 0.164;
+    for (const d of both) {
+      const c = d === 1 ? 0x9f3424 : pearl;
+      const a = d === 1 ? north : north + pi;
+      leaf(f, c, d === 1 ? bronze : steel, spot(a, -0.009, 0.223), spot(a, 0.045, 0.224), 0.0061);
+    }
+    f.rock(gold, 0, 1.15, 0.23, 0.019, 0.014, 0.012);
+    f.hoop(bronze, 0, 1.214, 0.208, 0.012, 0.0036);
+    for (const d of both) {
+      f.sweep(
+        saddle,
+        [
+          [0, 1.217, 0.214, 0.004],
+          [d * 0.034, 1.242, 0.198, 0.004],
+          [d * 0.058, 1.269, 0.184, 0.004],
+          [d * 0.101, 1.307, 0.162, 0.005],
+          [d * 0.129, 1.335, 0.117, 0.006],
+        ],
+        5,
+      );
+    }
+    if (portrait) {
+      f.sweep(gold, ring(0.047, 0.22, 0.002), 5);
+      for (let j = 0; j < 32; j++) {
+        const a = (j * pi) / 16;
+        f.sweep(
+          j % 4 ? gold : pearl,
+          [
+            [...spot(a, 0.039, 0.22), 0.0015],
+            [...spot(a, 0.047, 0.22), 0.001],
+          ],
+          3,
+        );
+      }
+    }
+  }
+  function tape(f, portrait) {
+    // A folded yoke under the tailor's tape. Keep the embroidery close
+    // to the shoulders, above the moving rear hem.
+    const panels = portrait ? 12 : 6;
+    const fold = (t, v) => {
+      const x = Math.sin(t * 1.287);
+      const bulge = Math.cos(t * 1.287);
+      return [
+        x * (0.227 - 0.012 * v),
+        1.083 + 0.179 * x * x + v * (0.254 - 0.113 * x * x),
+        -0.061 - bulge * (0.174 + 0.026 * (1 - v)),
+      ];
+    };
+    for (let j = -panels; j < panels; j++) {
+      const a = j / panels,
+        b = (j + 1) / panels;
+      f.face(j % 2 ? 0x46232b : 0x482129, [fold(a, 0), fold(a, 1), fold(b, 1), fold(b, 0)]);
+    }
+    for (const v of [0, 0.071]) {
+      const edge = Array.from({ length: panels * 2 + 1 }, (_, k) => [
+        ...fold((k - panels) / panels, v),
+        v ? 0.0032 : 0.0064,
+      ]);
+      f.sweep(v ? 0x97724c : 0x311923, edge, portrait ? 5 : 3);
+    }
+    for (const d of both) {
+      const spot = (u, v, w) => {
+        const [x, y, z] = fold(u * d, v);
+        return [x, y, z - 0.006, w];
+      };
+      f.sweep(0x977147, [spot(0, 0.192, 0.0057), spot(0.243, 0.44, 0.0037), spot(0.463, 0.555, 0.0036)], 4);
+      for (let k = 0; k < 3; k++) {
+        const u = 0.069 + 0.117 * k,
+          v = 0.25 + k * 0.084;
+        f.sweep(
+          0x9a7543,
+          [spot(u, v, 0.0034), spot(u + 0.031, v + 0.114, 0.0081), spot(u + 0.031, v + 0.16, 0.0013)],
+          3,
+        );
+      }
+    }
+    // The cloth measuring tape goes behind the neck, with a weighted brass
+    // end on each side. Measurements and cut marks follow the fabric bend.
+    const width = 0.0227;
+    const cloth = Art.hide(0x997347);
+    const wrap = portrait ? 22 : 11;
+    const neck = (t, d) => {
+      const a = (t - 0.5) * pi;
+      return [
+        (0.163 + d * width) * Math.sin(a),
+        1.361 + 0.03 * Math.cos(a) - d * 0.014,
+        0.002 - (0.129 + d * width) * Math.cos(a),
+      ];
+    };
+    for (let j = 0; j < wrap; j++)
+      f.face(cloth, [
+        neck(j / wrap, -1),
+        neck(j / wrap, 1),
+        neck((j + 1) / wrap, 1),
+        neck((j + 1) / wrap, -1),
+      ]);
+    for (const sign of both) {
+      const path = new T.CatmullRomCurve3(
+        [
+          [0.163, 1.361, 0.002],
+          [0.177, 1.357, 0.087],
+          [0.172, 1.313, 0.16],
+          [0.157, 1.218, 0.192],
+          [0.16, 1.091, 0.175],
+          [0.167, 0.971, 0.166],
+          [0.172, 0.851, 0.199],
+          [0.161, 0.757 + 0.039 * sign, 0.224],
+        ].map((a) => new T.Vector3(...a)),
+      );
+      const n = portrait ? 24 : 10;
+      const station = (u, d, lift = 0) => {
+        const p = path.getPointAt(u);
+        const slope = Math.min(1, u * 7.27);
+        const twist = 0.291 + 0.23 * Math.sin(7.03 * u + 0.73 * sign);
+        return [
+          sign * (p.x + d * width),
+          p.y - d * 0.014 * (1 - slope),
+          p.z + lift - d * width * twist * slope,
+        ];
+      };
+      for (let j = 0; j < n; j++) {
+        const u = j / n,
+          v = (j + 1) / n;
+        const patch = [station(u, -1), station(v, -1), station(v, 1), station(u, 1)];
+        f.face(cloth, sign > 0 ? patch : patch.reverse(), undefined, [0.963, 1.115, 0.891, 0.833]);
+      }
+      if (portrait)
+        for (const d of both) {
+          // The long edge shares the visible station points.
+          f.sweep(
+            0x6f4529,
+            Array.from({ length: n + 1 }, (_, j) => [...station(j / n, d), 0.00193]),
+            4,
+          );
+        }
+      const marks = portrait ? 27 : 14;
+      for (let j = 0; j < marks; j++) {
+        const t = 0.198 + (0.772 * (j + 0.12)) / marks;
+        const a = station(t, 0.919, 0.0024),
+          b = station(t, j % 4 ? 0.096 : -0.746, 0.0024);
+        f.sweep(
+          0x30191a,
+          [
+            [...a, 0.00169],
+            [...b, 0.00189],
+          ],
+          3,
+        );
+      }
+      for (const t of [0.985, 1])
+        f.sweep(
+          bronze,
+          [
+            [...station(t, -1), 0.0064],
+            [...station(t, 1), 0.0064],
+          ],
+          4,
+        );
+    }
+    // Pins sit in a small velvet cushion on the left lapel.
+    f.orb(0x571524, 0.087, 1.079, 0.166, 0.091, 0.044, 0.056);
+    f.hoop(bronze, 0.087, 1.079, 0.179, 0.038, 0.003, pi * 0.5);
+    for (let j = 0; j < 5; j++) {
+      const x = 0.052 + 0.016 * j,
+        y = 1.131 + 0.012 * Math.sin(1.017 * j);
+      f.beam(steel, [0.086, 1.08, 0.171], [x, y, 0.204], 0.004);
+      f.rock(j % 2 ? pearl : bronze, x, y, 0.204, 0.012, 0.014, 0.012);
+    }
+  }
+  function phials(f, portrait) {
+    for (const d of both) {
+      const x = 0.194 * d,
+        z = 0.166;
+      const glass = Art.lacquer(d < 0 ? 0x234f45 : 0x503144);
+      f.turn(
+        glass,
+        x,
+        0.811,
+        z,
+        [
+          [-0.061, 0.004],
+          [-0.057, 0.029],
+          [-0.04, 0.043],
+          [-0.022, 0.048],
+          [0.019, 0.043],
+          [0.038, 0.021],
+          [0.062, 0.018],
+        ],
+        1,
+        portrait ? 17 : 8,
+      );
+      // The cup and its strap carry the weight of each flask. Leave the
+      // coloured belly exposed just above the two lip rings.
+      f.beam(leather, [d * 0.153, 0.927, 0.082], [x, 0.811, 0.124], 0.042, 0.014);
+      f.rod(saddle, x, 0.782, z, 0.102, 0.02, 0.106);
+      f.rod(bronze, x, 0.864, z, 0.052, 0.021, 0.052);
+      f.rod(0x8a6344, x, 0.883, z, 0.038, 0.019, 0.038);
+      if (!portrait) continue;
+      const edge = d < 0 ? 0x43795e : 0x775265;
+      f.hoop(bronze, x, 0.791, z, 0.051, 0.0031, pi * 0.5, 0, 0, 21);
+      f.hoop(bronze, x, 0.773, z, 0.051, 0.0031, pi * 0.5, 0, 0, 21);
+      f.hoop(edge, x, 0.837, z, 0.035, 0.0034, pi * 0.5, 0, 0, 21);
+      for (const sign of both) {
+        f.sweep(
+          saddle,
+          [
+            [x + 0.039 * sign, 0.781, z + 0.025, 0.0071],
+            [x + 0.024 * sign, 0.756, z + 0.021, 0.0068],
+            [x, 0.749, z + 0.009, 0.0067],
+          ],
+          5,
+        );
+        f.rock(bronze, x + 0.033 * sign, 0.782, z + 0.037, 0.012, 0.013, 0.013);
+      }
+      f.sweep(
+        d < 0 ? 0x6f977c : 0x886275,
+        [
+          [x - 0.029, 0.829, z + 0.031, 0.0017],
+          [x - 0.026, 0.817, z + 0.04, 0.0038],
+          [x - 0.025, 0.803, z + 0.041, 0.0017],
+        ],
+        5,
       );
     }
   }
@@ -1326,18 +2445,13 @@ Art.neighbor = (() => {
     }
     if (armor) {
       watchcoat(f, i, portrait);
-      // Slung sword and bronze scabbard mouth.
-      f.beam(leather, [0.225, 1.008, 0.008], [0.23, 0.441, -0.392], 0.084, 0.061);
-      f.beam(gold, [0.213, 0.51, -0.349], [0.23, 0.424, -0.394], 0.091, 0.064);
-      f.beam(saddle, [0.222, 0.964, -0.028], [0.219, 1.114, 0.093], 0.047, 0.051, true);
-      f.rock(gold, 0.219, 1.119, 0.1, 0.072, 0.067, 0.073);
-      f.beam(bronze, [0.22, 0.897, 0.094], [0.218, 1.051, -0.114], 0.044);
+      mantle(f, coat, lining, portrait, i === 0);
     }
     if (i === 1) {
       // Linen straps run from the back seam to the bib.
       // The close apron carries fitted leather loops and buttonholes.
-      if (!portrait) for (const d of both)
-        f.beam(paper, [0.148 * d, 1.36, 0.063], [0.114 * d, 1.21, 0.184], 0.038, 0.02);
+      if (!portrait)
+        for (const d of both) f.beam(paper, [0.148 * d, 1.36, 0.063], [0.114 * d, 1.21, 0.184], 0.038, 0.02);
       apron(f, portrait);
     } else if (!armor) {
       f.turn(
@@ -1355,30 +2469,19 @@ Art.neighbor = (() => {
         12,
       );
       lapels(f, i, style, portrait);
-      f.beam(leather, [-0.204, 1.334, 0.126], [0.172, 0.954, 0.132], 0.091, 0.062);
-      for (const d of both)
-        f.beam(
-          saddle,
-          [-0.179 + d * 0.029, 1.334 + d * 0.029, 0.161],
-          [0.18 + d * 0.029, 0.964 + d * 0.029, 0.161],
-          0.007,
-        );
-      brooch(f, bronze, i === 5 ? 0x397d76 : i === 4 ? 0x894431 : 0x96743b, -0.147, 1.296, 0.176, 0.04);
-      if (i === 5) {
-        f.hoop(pearl, 0, 1.203, 0.228, 0.069, 0.007);
-        for (let j = 0; j < 8; j++) {
-          const a = (j * pi) / 4;
-          leaf(
-            f,
-            pearl,
-            bronze,
-            [0, 1.203, 0.23],
-            [Math.sin(a) * 0.078, 1.203 + Math.cos(a) * 0.078, 0.232],
-            0.013,
+      if (portrait) sling(f, i);
+      else {
+        f.beam(leather, [-0.204, 1.334, 0.126], [0.172, 0.954, 0.132], 0.091, 0.062);
+        for (const d of both)
+          f.beam(
+            saddle,
+            [-0.179 + d * 0.029, 1.334 + d * 0.029, 0.161],
+            [0.18 + d * 0.029, 0.964 + d * 0.029, 0.161],
+            0.007,
           );
-        }
-        f.rock(lit(0xffd47e), 0, 1.203, 0.249, 0.027, 0.027, 0.027);
+        brooch(f, bronze, i === 5 ? 0x397d76 : i === 4 ? 0x894431 : 0x96743b, -0.147, 1.296, 0.176, 0.04);
       }
+      if (i === 5) compass(f, portrait);
     }
     f.turn(
       leather,
@@ -1392,16 +2495,12 @@ Art.neighbor = (() => {
       0.832,
       16,
     );
-    if (i !== 1) {
-      f.box(bronze, 0, 0.926, 0.189, 0.116, 0.092, 0.045);
-      f.box(leather, 0, 0.926, 0.214, 0.085, 0.068, 0.014);
-      f.beam(gold, [0, 0.926, 0.228], [0.053, 0.926, 0.218], 0.014);
-    }
+    if (i !== 1) clasp(f, portrait);
     coatPocket(f, portrait);
     if (i === 1 || i === 3)
       (portrait ? Art.visage.plait : braid)(
         f,
-        [i === 1 ? 0.138 : -0.143, 1.492, -0.114],
+        [i === 1 ? 0.053 : -0.053, 1.528, -0.068],
         hair,
         shine,
         i === 1 ? 1 : -1,
@@ -1438,68 +2537,344 @@ Art.neighbor = (() => {
           f.rod(0x915e36, x - 0.15 * twist, y + 0.071, -0.238, 0.064, 0.009, 0.067, 0, 0, twist);
         }
       }
-      if (i === 2)
-        for (const d of both) {
-          f.turn(
-            d < 0 ? 0x258069 : 0x8946a1,
-            0.196 * d,
-            0.811,
-            0.163,
-            [
-              [-0.061, 0.014],
-              [-0.031, 0.048],
-              [0.019, 0.043],
-              [0.038, 0.021],
-              [0.062, 0.018],
-            ],
-            1,
-            8,
-          );
-          f.rod(gold, 0.196 * d, 0.865, 0.163, 0.058, 0.021, 0.057);
-        }
+      if (i === 2) phials(f, portrait);
     } else if (i === 4) {
-      for (const d of both) {
-        f.beam(trim, [d * 0.167, 1.31, 0.178], [d * 0.152, 0.766, 0.201], 0.061, 0.014);
-        for (let j = 0; j < 22; j++)
-          f.box(
-            ink,
-            d * (0.166 - j * 0.000625),
-            1.297 - j * 0.024,
-            0.19 + j * 0.001,
-            j % 4 ? 0.021 : 0.044,
-            0.005,
-            0.005,
-          );
-      }
+      tape(f, portrait);
       chain(f, gold, [0.04, 0.932, 0.199], [0.218, 0.912, 0.104], 0.128, 0.007, 11);
-      for (let j = 0; j < 5; j++) {
-        const x = 0.096 + 0.014 * j;
-        f.beam(steel, [0.101, 1.071, 0.168], [x, 1.144, 0.208], 0.004);
-        f.rock(j % 2 ? pearl : coat, x, 1.147, 0.208, 0.016, 0.017, 0.016);
-      }
-    } else if (armor) {
-      // Gold-edged split mantle lies outside the breastplate at the back.
-      for (const d of both) {
-        const a = [d * 0.226, 1.287, -0.087],
-          b = [d * 0.235, 0.483, -0.288],
-          c = [d * 0.017, 0.517, -0.242],
-          q = [0, 1.36, -0.151];
-        f.face(coat, [a, b, c, q]);
-        f.face(coat, [q, c, b, a]);
-        f.beam(gold, b, c, 0.027);
-        f.beam(lining, b, a, 0.017);
-        leaf(f, bronze, gold, [0, 0.742, -0.239], [d * 0.13, 1.073, -0.222], 0.023);
-      }
     }
     return f;
   }
-  function arm(i, d, parent, style = styles[i], portrait = false, walking = false) {
+  // The captain carries an ash pike. Wrist and cuff are separate pivots:
+  // the shaft is upright even while the forearm swings under the elbow.
+  function grip(f, portrait) {
+    const glove = Art.hide(0x4d2c21),
+      rivet = alloy(0xa8875a);
+    const n = portrait ? 9 : 5;
+    f.sweep(
+      glove,
+      [
+        [0, -0.001, -0.082, 0.036],
+        [-0.006, 0.001, -0.051, 0.043],
+        [-0.018, 0.0, -0.027, 0.038],
+        [-0.025, 0.0, -0.011, 0.031],
+      ],
+      n,
+    );
+    f.rock(glove, -0.024, 0, -0.018, 0.054, 0.096, 0.056);
+    // Fingers curl around the leather wrap. The thumb opposes them,
+    // leaving the throat of the grip just visible above the index finger.
+    for (let j = 0; j < 4; j++) {
+      const y = 0.033 - 0.022 * j;
+      const m = [0.942, 1, 0.968, 0.872][j];
+      f.sweep(
+        glove,
+        [
+          [-0.031 * m, y, -0.022, 0.013 * m],
+          [-0.031 * m, y, 0.008, 0.0128 * m],
+          [-0.021 * m, y - 0.002, 0.026, 0.0119 * m],
+          [0.004, y - 0.003, 0.031 * m, 0.0115 * m],
+          [0.026 * m, y - 0.003, 0.017, 0.0107 * m],
+          [0.029 * m, y - 0.002, -0.002, 0.0091 * m],
+          [0.021 * m, y - 0.001, -0.018, 0.0071 * m],
+        ],
+        n,
+      );
+      if (!portrait) continue;
+      const joint = [-0.021 * m, y - 0.002, 0.034];
+      f.rock(steel, ...joint, 0.022 * m, 0.02 * m, 0.012);
+      f.rock(rivet, joint[0] - 0.001, y - 0.003, 0.039, 0.006, 0.006, 0.004);
+      f.sweep(
+        saddle,
+        [
+          [0.008, y - 0.012, 0.034 * m, 0.0015],
+          [0.001, y - 0.013, 0.042 * m, 0.0017],
+          [-0.017, y - 0.012, 0.037 * m, 0.0011],
+        ],
+        4,
+      );
+      f.sweep(
+        steel,
+        [
+          [-0.036 * m, y, -0.031, 0.011],
+          [-0.046 * m, y, 0.002, 0.0089],
+          [-0.039 * m, y, 0.027, 0.0083],
+          [-0.029 * m, y, 0.033, 0.0057],
+        ],
+        5,
+      );
+    }
+    f.sweep(
+      glove,
+      [
+        [0.018, 0.004, -0.046, 0.022],
+        [0.033, 0.022, -0.028, 0.018],
+        [0.037, 0.034, 0.001, 0.016],
+        [0.028, 0.022, 0.026, 0.014],
+        [0.014, 0.016, 0.031, 0.011],
+      ],
+      n,
+    );
+    if (!portrait) return;
+    f.sweep(
+      saddle,
+      [
+        [0.03, 0.017, -0.044, 0.0023],
+        [0.046, 0.033, -0.022, 0.0033],
+        [0.048, 0.042, 0.009, 0.0021],
+        [0.032, 0.027, 0.038, 0.0014],
+      ],
+      5,
+    );
+    f.rock(rivet, 0.03, 0.024, 0.036, 0.007, 0.007, 0.006);
+    for (const d of both) {
+      f.beam(steel, [-0.043, d * 0.026, -0.019], [-0.037, d * 0.011, -0.061], 0.024, 0.006);
+      f.rock(rivet, -0.043, d * 0.024, -0.026, 0.008, 0.007, 0.007);
+    }
+  }
+  function pikeHead(f, portrait) {
+    // Forged leaf with a raised central ridge and two sharpened bevels.
+    // Deliberately small bright planes keep the edge readable on the sky.
+    const blue = alloy(0x4e5c66),
+      dark = alloy(0x28323e),
+      light = alloy(0xabb1ad);
+    const rings = [
+      [0.846, 0.011, 0.013],
+      [0.864, 0.017, 0.012],
+      [0.877, 0.041, 0.012],
+      [0.919, 0.047, 0.015],
+      [0.973, 0.035, 0.013],
+      [1.082, 0.012, 0.0064],
+      [1.157, 0.00031, 0.00054],
+    ];
+    for (const d of both)
+      for (const s of both) {
+        const sharp = (j, t) => {
+          const [y, w, r] = rings[j];
+          return [d * t * w, y, s * r * (1 - 0.927 * t)];
+        };
+        for (let j = 1; j < rings.length; j++) {
+          const edge = portrait ? 0.808 : 1;
+          const shape = (a, b) => [sharp(j - 1, a), sharp(j - 1, b), sharp(j, b), sharp(j, a)];
+          f.face(d === s ? blue : dark, shape(0, edge), undefined, [1.24, 0.79, 0.82, 1.22]);
+          if (portrait) f.face(d === s ? light : steel, shape(edge, 1));
+        }
+        if (portrait) {
+          leaf(f, pearl, bronze, [0, 0.861, 0.016 * s], [0.021 * d, 0.922, 0.012 * s], 0.003);
+          f.sweep(
+            bronze,
+            [
+              [0.013 * d, 0.862, 0.011 * s, 0.004],
+              [0.025 * d, 0.874, 0.008 * s, 0.003],
+              [0.033 * d, 0.89, 0.007 * s, 0.002],
+              [0.031 * d, 0.916, 0.005 * s, 0.0007],
+            ],
+            5,
+          );
+        }
+      }
+    for (const d of both) {
+      f.sweep(
+        gold,
+        [
+          [0, 0.829, 0.017 * d, 0.0035],
+          [0, 0.913, 0.016 * d, 0.003],
+          [0, 1.052, 0.009 * d, 0.00029],
+        ],
+        5,
+      );
+      if (portrait) {
+        f.rock(steel, 0, 0.895, d * 0.016, 0.017, 0.028, 0.009);
+        f.rock(pearl, 0, 0.895, d * 0.02, 0.009, 0.011, 0.006);
+      }
+    }
+  }
+  function streamer(parent, coat, portrait) {
+    const { sin, cos } = Math;
+    const f = new Form(),
+      count = portrait ? 14 : 5,
+      lining = 0x101d2a;
+    // Two tails pull in different directions and share a stiffened edge.
+    for (const d of both) {
+      const sample = (q, t) => {
+        const fold = sin(pi * q);
+        const cut = q === 1 && t > 0.143 && t < 0.856 ? 0.024 : 0;
+        return [
+          -0.009 - (d > 0 ? 0.218 : 0.176) * q + cut,
+          d * (0.006 + t * 0.058 + 0.012 * q) -
+            0.047 * q -
+            0.031 * sin(3.9 * q) +
+            0.009 * fold * sin(17.6 * q + t * 1.6),
+          0.017 - 0.128 * q + 0.033 * fold * sin(9.1 * q + t * 1.8 + d * 0.69),
+        ];
+      };
+      for (let j = 0; j < count; j++) {
+        const a = j / count,
+          b = (j + 1) / count;
+        const band = (t, u, paint) =>
+          f.face(paint, [sample(a, t), sample(a, u), sample(b, u), sample(b, t)], undefined, [
+            0.66 + 0.114 * sin(12 * a),
+            1,
+            0.857 + 0.14 * cos(12 * b),
+            0.512,
+          ]);
+        band(0, 0.491, j === 1 ? bronze : lining);
+        band(0.491, 0.913, j === 1 ? gold : coat);
+        if (portrait) band(0.913, 1, j % 6 === 5 ? bronze : 0x9f7949);
+      }
+      if (portrait) {
+        f.sweep(
+          saddle,
+          Array.from({ length: count + 1 }, (_, j) => [...sample(j / count, 0), 0.00188]),
+          4,
+        );
+        for (const t of [0.201, 0.576, 0.875]) f.rock(bronze, ...sample(0.049, t), 0.007, 0.007, 0.007);
+      }
+    }
+    const flag = mount(parent, f, 0, 0.723, 0);
+    flag.name = "watch-pennant";
+    return flag;
+  }
+  function pike(arm, hand, portrait, coat) {
+    const f = new Form();
+    const iron = alloy(0x242831),
+      ash = Art.hide(0x4c2e1e);
+    const n = portrait ? 12 : 7;
+    f.turn(
+      ash,
+      0,
+      0,
+      0,
+      [
+        [-0.923, 0.013],
+        [-0.672, 0.016],
+        [0.097, 0.0162],
+        [0.821, 0.014],
+      ],
+      1,
+      n,
+    );
+    f.turn(
+      iron,
+      0,
+      0,
+      0,
+      [
+        [-0.946, 0.00074],
+        [-0.924, 0.018],
+        [-0.878, 0.021],
+        [-0.851, 0.0163],
+      ],
+      1,
+      n,
+    );
+    f.turn(
+      leather,
+      0,
+      0,
+      0,
+      [
+        [-0.163, 0.0163],
+        [-0.149, 0.0185],
+        [0.151, 0.0185],
+        [0.16, 0.0161],
+      ],
+      1,
+      n,
+    );
+    f.turn(
+      steel,
+      0,
+      0,
+      0,
+      [
+        [0.682, 0.016],
+        [0.702, 0.024],
+        [0.741, 0.022],
+        [0.819, 0.017],
+        [0.851, 0.021],
+        [0.865, 0.014],
+      ],
+      1,
+      n,
+    );
+    for (const h of [-0.885, -0.144, 0.148, 0.694, 0.752, 0.818, 0.847])
+      f.turn(
+        bronze,
+        0,
+        h,
+        0,
+        [
+          [-0.011, 0.018],
+          [-0.006, 0.023],
+          [0.006, 0.023],
+          [0.008, 0.0177],
+        ],
+        1,
+        n,
+      );
+    if (portrait) {
+      const path = [];
+      for (let j = 0; j < 159; j++) {
+        const y = -0.144 + (0.29 * j) / 158;
+        const a = 0.589 * j;
+        path.push([0.0182 * Math.sin(a), y, 0.0182 * Math.cos(a), 0.0014]);
+      }
+      f.sweep(saddle, path, 3);
+      for (const y of [-0.873, 0.761, 0.788, 0.838]) {
+        f.turn(
+          gold,
+          0,
+          y,
+          0,
+          [
+            [-0.002, 0.019],
+            [0, 0.021],
+            [0.002, 0.019],
+          ],
+          1,
+          n,
+        );
+        for (let j = 0; j < 6; j++) {
+          const a = (j * tau) / 6;
+          f.rock(
+            y === 0.788 ? iron : bronze,
+            0.02 * Math.sin(a),
+            y,
+            0.02 * Math.cos(a),
+            0.0047,
+            0.0047,
+            0.0047,
+          );
+        }
+      }
+    }
+    pikeHead(f, portrait);
+    grip(f, portrait);
+    const shaft = mount(hand, f, 0, -0.342, 0);
+    shaft.name = "watch-pike";
+    const flag = streamer(shaft, coat, portrait);
+    const pose = new T.Euler(),
+      target = new T.Quaternion();
+    return (time, step) => {
+      // Cancel the bracer's bend without hiding its wrist movement.
+      pose.set(0.037 + 0.026 * step, -0.114 + 0.045 * Math.sin(1.73 * time), -0.015 + 0.019 * step);
+      shaft.quaternion
+        .copy(arm.quaternion)
+        .multiply(hand.quaternion)
+        .invert()
+        .multiply(target.setFromEuler(pose));
+      flag.rotation.y = 0.144 * Math.sin(3.19 * time + 0.389) + 0.117 * step;
+      flag.rotation.z = 0.062 * Math.sin(2.37 * time);
+    };
+  }
+  function arm(i, d, parent, style = styles[i], portrait = false) {
     const [skin, , , coat, trim, lining] = style,
-      guard = i === 0 || i === 3;
+      guard = i === 0 || i === 3,
+      carry = i === 0 && d < 0;
     const f = new Form(),
       lower = new Form();
     const base = i === 1 ? 0xb19267 : coat;
-    f.beam(base, [0, 0.011, 0], [0.051 * d, -0.32, 0], 0.141, 0.138, true);
+    f.beam(guard ? Art.links(0x30363b) : base, [0, 0.011, 0], [0.051 * d, -0.32, 0], 0.141, 0.138, true);
     if (portrait) Art.visage.sleeve(f, i, d, style, base);
     else
       f.turn(
@@ -1522,7 +2897,12 @@ Art.neighbor = (() => {
         0.158 * d,
       );
     if (guard) spaulders(f, i, d, portrait);
-    f.rod(trim, 0.035 * d, -0.192, 0, 0.172, 0.021, 0.173);
+    f.rod(guard ? leather : saddle, 0.035 * d, -0.192, 0, 0.172, 0.021, 0.173);
+    if (guard && portrait) {
+      f.rod(bronze, 0.035 * d, -0.184, 0, 0.176, 0.004, 0.177);
+      f.rock(steel, 0.092 * d, -0.299, 0, 0.094, 0.142, 0.149);
+      f.rock(bronze, 0.137 * d, -0.307, 0, 0.017, 0.018, 0.021);
+    }
     lower.turn(
       guard ? steel : i === 1 ? skin : base,
       0,
@@ -1539,47 +2919,52 @@ Art.neighbor = (() => {
       9,
     );
     for (const y of [-0.203, -0.056]) {
-      lower.rod(guard ? bronze : leather, 0, y, 0, 0.141, 0.035, 0.145);
-      lower.rod(trim, 0, y + 0.018, 0, 0.143, 0.009, 0.146);
+      lower.rod(guard ? leather : saddle, 0, y, 0, 0.141, 0.035, 0.145);
+      lower.rod(guard ? bronze : leather, 0, y + 0.018, 0, 0.143, 0.007, 0.146);
+      if (portrait) {
+        lower.rock(bronze, 0.067 * d, y, 0.016, 0.016, 0.019, 0.023);
+        lower.rock(gold, 0.073 * d, y, 0.017, 0.007, 0.011, 0.013);
+      }
+    }
+    if (guard && portrait) {
+      for (const a of [0.248, 1.176, 1.894]) {
+        const x = d * Math.sin(a),
+          z = Math.cos(a);
+        lower.sweep(
+          alloy(0x425361),
+          [
+            [x * 0.061, -0.188, z * 0.061, 0.0031],
+            [x * 0.067, -0.142, z * 0.067, 0.0063],
+            [x * 0.069, -0.081, z * 0.069, 0.0034],
+          ],
+          5,
+        );
+      }
     }
     const palm = i === 1 || i === 4 || i === 5 ? skin : leather;
-    if (walking && portrait) Art.streetcraft.fingers(lower, i, d, palm);
+    if (carry) {
+      lower.turn(
+        leather,
+        0,
+        0,
+        0,
+        [
+          [-0.267, 0.043],
+          [-0.22, 0.052],
+          [-0.201, 0.039],
+        ],
+        1,
+        portrait ? 10 : 7,
+      );
+      lower.rod(bronze, 0, -0.234, 0, 0.111, 0.013, 0.112);
+    } else if (portrait && Art.streetcraft?.fingers) Art.streetcraft.fingers(lower, i, d, palm);
     else {
       lower.orb(palm, 0, -0.29, 0.012, 0.106, 0.128, 0.142);
       lower.rock(palm, -0.039 * d, -0.29, 0.073, 0.047, 0.083, 0.056);
       for (let j = 0; j < 4; j++)
         lower.rod(palm, -0.016 * d, -0.336, -0.032 + j * 0.03, 0.045, 0.06, 0.036, 0.32, 0, -0.361 * d);
     }
-    if (i === 0 && d === -1) {
-      lower.beam(saddle, [0, walking ? -0.946 : -1.084, -0.097], [0, 0.843, 0.172], 0.036, 0.046, true);
-      leaf(lower, steel, pearl, [0, 0.782, 0.16], [0, 1.069, 0.222], 0.047);
-      for (const h of [0.731, 0.806, -0.218, -0.409])
-        lower.rod(bronze, 0, h, 0.047 + 0.14 * h, 0.053, 0.04, 0.051, 0.14);
-      const stream = [
-        [-0.004, 0.775, 0.146],
-        [-0.004, 0.623, 0.135],
-        [-0.071, 0.572, 0.027],
-        [-0.06, 0.699, 0.011],
-      ];
-      lower.face(coat, stream);
-      lower.face(coat, stream.slice().reverse());
-      for (const end of [
-        [-0.139, 0.515, -0.139],
-        [-0.149, 0.635, -0.116],
-      ]) {
-        lower.face(lining, [stream[2], end, stream[3]]);
-        lower.beam(saddle, stream[2], end, 0.007);
-      }
-      lower.sweep(
-        bronze,
-        [
-          [0, 0.613, 0.132, 0.004],
-          [-0.074, 0.57, 0.026, 0.004],
-          [-0.139, 0.512, -0.14, 0.003],
-        ],
-        5,
-      );
-    }
+    // The telescope remains fixed in the navigator's other hand.
     if (i === 5 && d === 1) {
       lower.rod(saddle, 0, -0.312, 0.098, 0.067, 0.315, 0.064, pi / 2);
       lower.rod(bronze, 0, -0.312, 0.28, 0.077, 0.167, 0.081, pi / 2);
@@ -1592,7 +2977,8 @@ Art.neighbor = (() => {
     const arm = mount(parent, f, d * cuts[i][0], shoulder(i), 0);
     const hand = mount(arm, lower, d * 0.049 * width, -0.324, 0);
     arm.name = d < 0 ? "left-upper-arm" : "right-upper-arm";
-    return { arm, hand };
+    hand.name = d < 0 ? "left-bracer" : "right-bracer";
+    return { arm, hand, pike: carry ? pike(arm, hand, portrait, coat) : null };
   }
   function leg(i, d, parent) {
     const f = new Form(),
@@ -1674,7 +3060,7 @@ Art.neighbor = (() => {
       brows: portrait ? new Form() : null,
     };
     const chest = torso(i, style, portrait);
-    if (portrait) Art.visage.tailoring(chest, i, style);
+    if (portrait) Art.visage.tailoring(chest, i);
     const body = mount(hips, fit(chest, i)),
       head = mount(body, face(i, style, -1, features));
     placeHead(head, i);
@@ -1683,9 +3069,11 @@ Art.neighbor = (() => {
       chin = mount(head, features.chin);
     const brow = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][i];
     const brows = portrait ? mount(head, features.brows) : null;
+    const pose = portrait ? Art.visage.expressions(head, eyes, chin, mouth) : null;
     g.userData.expression = { head, eyes, mouth, chin, brows };
     g.userData.gaze = collar(i) + 0.024;
-    const arms = both.map((d) => arm(i, d, body, style, portrait, walking));
+    const arms = both.map((d) => arm(i, d, body, style, portrait));
+    const scabbard = i === 0 || i === 3 ? hanger(body, portrait) : null;
     const feet = walking ? Art.streetcraft.walker(g, i, !portrait) : null;
     const legs = feet ? [] : both.map((d) => leg(i, d, hips));
     g.add(hips);
@@ -1704,16 +3092,19 @@ Art.neighbor = (() => {
       const clock = (time + i * 0.783) % (3.14 + i * 0.203);
       const shut = Math.max(0.092, Math.min(1, Math.abs(clock - 0.127) * 10.9));
       eyes.scale.y = shut;
-      eyes.position.y = brow * (1 - shut);
+      eyes.position.y = (brow - (pose ? 0.0017 : 0)) * (1 - shut);
       const volume = speak?.open || 0;
       if (brows) {
         brows.position.y = 0.0073 * (speak?.emphasis || 0) - 0.0021 * (1 - shut);
         brows.rotation.z = (speak?.tilt || 0) * 0.19;
-        eyes.position.x = 0.0018 * Math.sin(2.11 * time + i) * Math.cos(3 * time);
+        const glance = Math.sin(2.11 * time + i) * Math.cos(3 * time);
+        pose?.(Math.min(1, (1 - shut) / 0.908), glance, volume);
       }
-      mouth.scale.y = 1 + volume * 1.45;
-      mouth.position.y = 0.081 * (mouth.scale.y - 1) - 0.0037 * volume;
-      chin.position.y = -volume * (portrait ? 0.0069 : 0.009);
+      if (!pose) {
+        mouth.scale.y = 1 + volume * 1.45;
+        mouth.position.y = 0.081 * (mouth.scale.y - 1) - 0.0037 * volume;
+        chin.position.y = -volume * 0.009;
+      }
       const step = Math.sin(phase) * strength * stepReach[i];
       hips.position.y = (Math.abs(step) * 0.028 - 0.027) * strength + 0.013;
       if (kneel && !feet) hips.position.y -= 0.389 * kneel;
@@ -1736,10 +3127,12 @@ Art.neighbor = (() => {
           boot.rotation.x = bend * 0.559 + 0.104 * strength;
         }
         arm.rotation.x = carry
-          ? -0.158
+          ? 0.138 + step * 0.067
           : step * 0.318 * d - 0.038 - wave * (0.596 + Math.cos(7 * time) * 0.085);
-        arm.rotation.z = d * (0.037 + wave * 0.386);
-        hand.rotation.x = carry ? 0.294 : -0.211 - wave * 1.489 - (i === 5 && j ? 0.515 : 0);
+        arm.rotation.z = carry ? -0.081 + step * 0.019 : d * (0.037 + wave * 0.386);
+        hand.rotation.x = carry
+          ? -1.497 - 0.102 * step + 0.021 * Math.sin(time * 2.49)
+          : -0.211 - wave * 1.489 - (i === 5 && j ? 0.515 : 0);
         hand.rotation.z = wave * Math.sin(7 * time) * 0.229;
         if (wave && walking && !speak) {
           // The watch captain salutes with a free hand. The harbour
@@ -1810,6 +3203,8 @@ Art.neighbor = (() => {
         head.rotation.x += 0.311 * rests;
         body.rotation.x += 0.113 * rests;
       }
+      arms[0].pike?.(time, step);
+      scabbard?.(step);
       // Turn about the pelvis so the coat follows the stepping hip
       // through a greeting, a glance over one shoulder or a kneel.
       body.position.copy(waist).applyQuaternion(body.quaternion).multiplyScalar(-1).add(waist);

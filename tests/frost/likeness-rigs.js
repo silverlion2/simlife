@@ -552,6 +552,18 @@ async function likeness() {
     ensure(!same(idle.skin, shut.skin), "blink did not reach the skin mesh");
     expression.restore(0);
     ensure(still(), "expression drifted after a hit");
+    const rest = skin.p.slice();
+    expression.restore(127 << 16);
+    let chin = 0;
+    for (let k = 0; k < seam.offset; k += 3) {
+      if (rest[k + 1] < -0.141 && rest[k + 2] > 0.107)
+        chin = Math.max(chin, rest[k + 1] - skin.p[k + 1]);
+      if (rest[k + 1] > 0.035)
+        ensure(rest[k + 1] === skin.p[k + 1], "breathing moved the forehead");
+    }
+    ensure(chin > 0.003 && chin < 0.007, "jaw did not follow lower lip " + chin);
+    expression.restore(0);
+    ensure(still(), "jaw did not reset");
     expression.restore(255);
     ensure(same(hair.p, fresh[face.indexOf(hair)][0]), "blink moved the eyebrows");
     expression.restore(calm.mask);

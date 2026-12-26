@@ -590,7 +590,8 @@ Art.creature = (() => {
     const mouth = mount(head, jaw, 0, ...FrostPounce.hinge);
     const nodeOf = (i) => (i < 2 ? head : mouth);
     const anchor = new T.Vector3(),
-      offset = new T.Vector3();
+      offset = new T.Vector3(),
+      nod = new T.Quaternion();
     actor.userData.fangs = {
       body,
       throat,
@@ -877,9 +878,27 @@ Art.creature = (() => {
               const v = body.worldToLocal(anchor.copy(pin.world));
               const tooth = nodeOf(bite.part).localToWorld(offset.copy(points[bite.part]));
               body.worldToLocal(tooth);
+              // An unguarded flank can recess behind the shoulder. Turn
+              // the neck to face that triangle, then carry the shoulders
+              // into the bite. The leg solver below keeps the pads planted.
+              if (!unit.bonded && !bite.held) {
+                const aim = v.clone().sub(throat.position);
+                const ray = tooth.sub(throat.position);
+                const turn = Math.min(0.86, 0.224 / ray.angleTo(aim));
+                nod.setFromUnitVectors(ray.clone().normalize(), aim.normalize());
+                pin.nod = new T.Quaternion().slerp(nod, turn);
+                tooth.applyQuaternion(pin.nod).add(throat.position);
+                const drive = v.clone().sub(tooth).applyQuaternion(body.quaternion);
+                pin.lean = clamp(drive.z * 0.38, -0.073, 0.106);
+                tooth.add(drive.set(0, 0, pin.lean).applyQuaternion(body.quaternion.clone().invert()));
+              }
               pin.local = v.sub(tooth).clone().clampLength(0, 0.278);
             }
             const correction = 1 - ease(bite.age / 0.103);
+            if (pin.nod) {
+              throat.quaternion.premultiply(nod.identity().slerp(pin.nod, correction));
+              body.position.z += pin.lean * correction;
+            }
             if (bite.age < 0.053) {
               const v = pin.joint.localToWorld(anchor.copy(pin.at));
               body.worldToLocal(v);

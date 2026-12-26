@@ -1,7 +1,7 @@
 "use strict";
 // A GPU is unnecessary to check street-space motion, planted soles,
 // chassis clearances and visibility through inspection or conversation.
-// The only stub is the image canvas used to initialise Art's textures.
+// Three computes the pose and camera. No image is sent to a display.
 const { test } = require("node:test");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
@@ -17,6 +17,8 @@ const ctx = vm.createContext({
   FrostFootways: P,
   FrostBorough: require("../../js/frost/borough"),
   FrostWatch: require("../../js/frost/watch"),
+  FrostConvoy: require("../../js/frost/convoy"),
+  FrostParley: require("../../js/frost/parley"),
   FrostNeighbors: require("../../js/frost/neighbors"),
   document: {
     createElement: () => ({
@@ -56,6 +58,10 @@ for (const name of [
     "parcels",
     "procession",
     "promenade",
+    "fjord",
+    "tributes",
+    "harborlife",
+    "face-to-face",
   ].map((n) => "js/frost/" + n),
 ]) {
   const file = path.resolve(__dirname, "../..", name + ".js");
@@ -478,6 +484,118 @@ test("the camera follows one walker, seasons survive dialogue and hot-swapping t
   assert.equal(u.approach.root, close, "cached rig reused");
   A.release(people);
 });
+test("G to Z lends one body to conversation and returns its skin, pose, shadow and rosette", () => {
+  const Faces = vm.runInContext("FrostFaces", ctx);
+  const game = new F.World(F.initial(0));
+  assert(C.found(game));
+  const before = structuredClone(game.s);
+  const people = A.residents(game);
+  const [guard, baker] = people.children;
+  const fjord = new T.Group();
+  fjord.userData.advance = () => {};
+  const stroll = {
+    inspect: guard,
+    fjord,
+    x: guard.position.x,
+    z: guard.position.z + 2.07,
+    cache: { key: "lane" },
+  };
+  people.userData.walk(1, stroll, 0.016);
+  const body = guard.userData.approach.root;
+  const { draw, geom } = body.userData.hitSurface;
+  const pin = body.userData.clasp,
+    material = draw.material;
+  let releases = 0,
+    ratio = 2;
+  geom.addEventListener("dispose", () => releases++);
+  const view = {
+    people,
+    game,
+    stroll,
+    scene: new T.Scene(),
+    light: new T.PointLight(),
+    sun: new T.DirectionalLight(),
+    gl: { getPixelRatio: () => ratio, setPixelRatio: (r) => (ratio = r), shadowMap: {} },
+    w: 960,
+    h: 600,
+    t: 1,
+    mood: 0,
+    software: true,
+    fx: [],
+    hero: new T.Group(),
+    ring: new T.Group(),
+    ctx: { clearRect() {} },
+    cameraStep() {},
+    landscape: new T.Group(),
+    chimneys: new T.Group(),
+    machines: new T.Group(),
+    houses: new T.Group(),
+    gate: { userData: { rotor: new T.Group(), spin() {} } },
+    seaTime: { value: 0 },
+  };
+  view.scene.fog = new T.Fog(0, 3, 27);
+  view.light.position.set(1, 2, 3);
+  view.landscape.visible = false;
+  for (const [i, quality, cancel] of [
+    [0, "fast", false],
+    [0, "auto", true],
+    [0, "fine", false],
+    [1, "fast", false],
+  ]) {
+    view.quality = quality;
+    assert(Faces.start(view, i));
+    assert(!Faces.start(view, i), "reopening must leave ownership alone");
+    const b = view.parley;
+    assert.equal(b.borrowed, i === 0);
+    assert.equal(b.portrait === body, i === 0);
+    let shaders = 0,
+      temporary = 0;
+    b.shading?.addEventListener("dispose", () => shaders++);
+    if (i) b.portrait.userData.hitSurface.geom.addEventListener("dispose", () => temporary++);
+    if (!cancel) {
+      b.cache = { draw() {}, dispose() {} };
+      b.sentence = "去看看灯。";
+      const street = b.actor.userData.hitSurface.geom.getAttribute("position");
+      const prior = street.version;
+      Faces.draw(view, 0.064);
+      assert(b.portrait.visible && b.portrait.userData.speak.open > 0);
+      assert(!b.actor.userData.hitSurface.draw.visible && !b.actor.userData.clasp.visible);
+      assert(!view.hero.visible && !view.ring.visible);
+      if (b.shading) assert.equal(b.portrait.userData.hitSurface.draw.material, b.shading);
+      b.exhibit = i;
+      const face = b.portrait.userData.hitSurface.geom.getAttribute("position");
+      const held = face.version;
+      Faces.setup(view, b);
+      for (let step = 0; step < 6; step++) Faces.draw(view, 0.115);
+      assert(!b.actor.visible);
+      assert.equal(face.version, held, "the lamp view suspends skinning");
+      b.exhibit = -1;
+      Faces.setup(view, b);
+      Faces.draw(view, 0.055);
+      assert(b.actor.visible && b.portrait.visible && face.version > held);
+      assert.equal(street.version, prior, "hidden body does not skin while the portrait speaks");
+    }
+    view.gl.shadowMap.needsUpdate = false;
+    Faces.stop(view);
+    Faces.stop(view);
+    near(b.actor.position.distanceTo(b.subject), 0);
+    assert.equal(temporary, i);
+    assert.equal(shaders, quality === "fine" ? 0 : 1);
+    assert.equal(releases, 0);
+    assert.equal(body.userData.speak, null);
+    assert.equal(body.userData.clasp, pin);
+    assert.equal(draw.material, material);
+    assert(body.visible && pin.visible && guard.visible && !guard.userData.hitSurface.draw.visible);
+    assert(!baker.userData.approach && baker.userData.hitSurface.draw.visible);
+    assert(view.hero.visible && view.ring.visible && !view.landscape.visible);
+    assert(view.gl.shadowMap.needsUpdate && stroll.fresh && stroll.cache.key === "");
+    assert(view.scene.fog.near === 3 && view.scene.fog.far === 27 && ratio === 2);
+    assert(view.light.position.equals(new T.Vector3(1, 2, 3)));
+  }
+  assert.deepEqual(game.s, before);
+  A.release(people);
+  assert.equal(releases, 1);
+});
 test("a visitor directly behind a neighbor gets a bounded turn without a sliding root", () => {
   const people = A.residents(new F.World(F.initial(0)));
   const walker = people.children[0],
@@ -807,4 +925,58 @@ test("scaled southern chassis and ordinary chassis cover a metre on the same roa
   }
   A.release(a);
   A.release(b);
+});
+
+test("the pike is carried by a bent wrist clear of the vambrace, knees and paving on both rigs", () => {
+  const v = new T.Vector3(),
+    toShaft = new T.Matrix4();
+  for (const walking of [false, true])
+    for (const portrait of [false, true]) {
+      const actor = A.neighbor(0, undefined, portrait, walking),
+        u = actor.userData,
+        shaft = actor.getObjectByName("watch-pike"),
+        flag = actor.getObjectByName("watch-pennant"),
+        sword = actor.getObjectByName("watch-hanger");
+      assert.equal(shaft.parent.name, "left-bracer");
+      assert.equal(flag.parent, shaft);
+      const { geom, parts } = u.hitSurface;
+      let clearance = 1,
+        roll = 0,
+        swing = 0;
+      const neutral = geom.attributes.position.array.slice();
+      for (const phase of [0, 0.614, 1.57, 2.854, 4.712, 5.664, 6.418, 7.037]) {
+        const time = 0.19 + phase * 0.719;
+        if (phase > 6.5) u.speak = { open: 0.78, emphasis: 0.6, tilt: 0.08, nod: 0.13, armLift: 0.88 };
+        u.stride(time, phase, phase > 6 ? 0 : 1, Math.sin(time), phase > 4 ? 0.81 : 0);
+        actor.updateMatrixWorld(true);
+        const bottom = shaft.localToWorld(new T.Vector3(0, -0.946, 0)),
+          top = shaft.localToWorld(new T.Vector3(0, 1.157, 0));
+        assert(bottom.y > 0.01 && top.y > 2.1, "iron tip or ferrule entered the ground");
+        assert(top.sub(bottom).normalize().y > 0.98, "unrestrained swing");
+        roll = Math.max(roll, Math.abs(flag.rotation.y));
+        swing = Math.max(swing, Math.abs(sword.rotation.x - 0.617));
+        // Move each other joint's actual source vertices into shaft space.
+        // This detects a shaft that was simply moved to the side in front view.
+        for (const part of parts) {
+          if (part.joint === shaft || part.joint === flag) continue;
+          toShaft.copy(shaft.matrixWorld).invert().multiply(part.joint.matrixWorld);
+          for (let j = 0; j < part.p.length; j += 3) {
+            v.fromArray(part.p, j).applyMatrix4(toShaft);
+            if (v.y < -0.946 || v.y > 1.157) continue;
+            const radius = v.y > 0.859 ? 0.047 : v.y > 0.681 ? 0.023 : Math.abs(v.y) < 0.151 ? 0.0185 : 0.016;
+            clearance = Math.min(clearance, Math.hypot(v.x, v.z) - radius);
+          }
+        }
+      }
+      assert(clearance > 0.009, "touching the shaft outside the glove");
+      assert(roll > 0.1 && swing > 0.09);
+      delete u.speak;
+      u.stride(0, 0, 0);
+      const back = geom.attributes.position.array;
+      assert(
+        back.every((k, j) => Math.abs(k - neutral[j]) < 1e-6),
+        "weapon drifted after speech",
+      );
+      A.release(actor);
+    }
 });

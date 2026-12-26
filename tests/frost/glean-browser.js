@@ -128,6 +128,73 @@ desktop(
     assert(await p.locator("#window.inspecting").isVisible());
     await repaint();
     await press("ArrowLeft");
+    const light = p.locator(".case-light");
+    const sign = async () => {
+      const ticket = await body.evaluate((c) => {
+        const rgb = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let points = 0,
+          sum = 0,
+          hot = 0,
+          cool = 0;
+        for (let i = 0; i < rgb.length; i += 44) {
+          if (rgb[i + 3] <= 90) continue;
+          points++;
+          sum += i;
+          hot += rgb[i];
+          cool += rgb[i + 2];
+        }
+        return { points, sum, temperature: (hot - cool) / points };
+      });
+      assert(ticket.points > 1200);
+      return ticket;
+    };
+    const standard = await sign();
+    await press("l");
+    assert.equal(await light.locator("span").textContent(), "炉火");
+    const fire = await sign();
+    await snap("05b-firelight");
+    await click("caseLight");
+    assert.equal(await light.locator("span").textContent(), "月光");
+    const moon = await sign();
+    assert.equal(fire.sum, standard.sum);
+    assert.equal(moon.sum, standard.sum);
+    assert(fire.temperature - moon.temperature > 9, "lighting did not reach the armour");
+    await snap("05c-moonlight");
+    await click("detail:1");
+    await body.focus();
+    await press("ArrowLeft");
+    await press("ArrowUp");
+    const angled = await sign();
+    const switcher = ui(".gl-compare");
+    await press("c");
+    assert((await p.textContent(".gl-part")).startsWith("身上"));
+    assert.equal(await switcher.locator("span").textContent(), "看试穿");
+    assert.equal(await p.textContent(".gl-preview output"), "125%");
+    assert.equal(await light.locator("span").textContent(), "月光");
+    assert(await body.evaluate((c) => document.activeElement === c), "comparison lost keyboard focus");
+    await snap("05d-worn");
+    await click("glCompare");
+    assert.deepEqual(await sign(), angled, "restoring trial should restore the exact rotated, lit crop");
+    await press("ArrowRight");
+    assert.notDeepEqual(await sign(), angled, "arrow key ignored after using a button");
+    await press("ArrowLeft");
+    assert.deepEqual(await sign(), angled, "steered twice");
+    await press("+");
+    assert.equal(await p.textContent(".gl-preview output"), "150%");
+    await press("-");
+    assert.deepEqual(await sign(), angled);
+    assert((await p.textContent(".gl-part")).includes(first));
+    await snap("05e-back");
+    await press("c");
+    await press("c");
+    assert.deepEqual(await sign(), angled);
+    assert.deepEqual((await saved(p)).equip, old.equip);
+    assert.deepEqual((await saved(p)).bag, old.bag);
+    await click("detail:0");
+    await body.focus();
+    await press("ArrowRight");
+    await press("l");
+    assert.deepEqual(await sign(), standard);
     await click("detail:1");
     assert.equal(await p.textContent(".gl-preview output"), "125%");
     await click("detail:0");

@@ -300,3 +300,85 @@ test("only an un-aimed guard tap facing a real incoming wheel takes the return b
     assert.equal(count("break"), input === "idle" ? 1 : 0, input);
   }
 });
+
+test("ten-shard warning reads the next spell without moving its release or consuming a roll", () => {
+  const cadence = require("../../js/frost/cadence");
+  const feedback = require("../../js/frost/counterplay");
+  function volley(zone, hz, watch) {
+    const { g, e, draws } = fight(zone, hz, 1, 1.74);
+    if (zone !== 2) e.hp = Math.floor(e.max * (F.enrageAt - 0.03));
+    const view = { game: g, hold: 0 };
+    let first, last;
+    for (let i = 0; i < hz * 8 && !g.shots.length; i++) {
+      if (watch) {
+        const cue = R.scatter(g, e);
+        const visible = feedback.read(g, e, () => null, String);
+        assert.equal(!!visible?.text.startsWith("散射 · "), !!cue);
+        if (cue) {
+          assert(cue.left >= 0 && cue.left <= cue.span);
+          assert.equal(visible.fill, cue.fill);
+          first ??= { clock: g.time, ...cue };
+          assert(!last || last.fill <= cue.fill);
+          last = cue;
+        }
+      }
+      cadence.run(view, 1 / hz, (dt) => {
+        g.step(dt);
+        return dt;
+      });
+    }
+    assert.equal(g.shots.length, 10);
+    if (watch) {
+      assert(first && last);
+      assert(g.time - first.clock > 0.31, "warning too late");
+      assert(Math.abs(g.time - first.clock - first.left) < 1 / hz + 1e-7);
+      assert.equal(R.scatter(g, e), null);
+      for (const [i, shot] of g.shots.entries()) {
+        const a = e.angle + first.offset + (i * Math.PI) / 5;
+        assert(Math.hypot(Math.sin(a) * 4.1 - shot.vx, Math.cos(a) * 4.1 - shot.vz) < 1e-7);
+      }
+    }
+    return structuredClone({ hero: g.h, life: e.hp, shots: g.shots, save: g.s, time: g.time, draws: draws() });
+  }
+  for (const zone of [0, 1, 2])
+    for (const hz of [20, 30, 60, 120]) assert.deepEqual(volley(zone, hz, true), volley(zone, hz, false));
+});
+
+test("shards vanish on a freeze, an opening, death or a change of scene", () => {
+  const { g, e } = fight(0, 60, 1);
+  g.intro = 0;
+  Object.assign(e, { spellDue: true, cool: 0.28, hp: e.max * F.enrageAt });
+  assert.equal(R.scatter(g, e), null, "the rage threshold is strict");
+  e.hp -= 1;
+  const cue = R.scatter(g, e);
+  assert(cue);
+  const read = () => require("../../js/frost/counterplay").read(g, e, () => null, String).text;
+  assert.equal(read(), "散射 · 找空隙");
+  g.h.z = e.z + 1.77;
+  assert.equal(read(), "散射 · 迎弹闪");
+  g.h.cd[4] = 1.5;
+  assert.equal(read(), "散射 · 迎面挡");
+  g.art.defense = 1;
+  assert.equal(read(), "散射 · 拉开");
+  assert.equal(R.scatter({ ...g, enemies: [] }, e), null, "removed owner");
+  for (const key of ["stun", "staggered", "shield", "wind", "fall", "opening", "turned", "swing"]) {
+    const old = e[key];
+    e[key] = 1;
+    assert.equal(R.scatter(g, e), null, key);
+    e[key] = old;
+    assert.deepEqual(R.scatter(g, e), cue);
+  }
+  for (const key of ["practice", "trail", "wreck", "siege", "delve", "caravan", "finale", "vigil", "boarding", "prism"]) {
+    const old = g[key];
+    g[key] = {};
+    assert.equal(R.scatter(g, e), null, key);
+    g[key] = old;
+  }
+  e.spellDue = false;
+  assert.equal(R.scatter(g, e), null);
+  e.spellDue = true;
+  e.hp = 0;
+  assert.equal(R.scatter(g, e), null);
+  g.home();
+  assert.equal(R.scatter(g, e), null);
+});

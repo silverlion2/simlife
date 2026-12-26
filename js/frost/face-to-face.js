@@ -23,13 +23,19 @@ const FrostFaces=(()=>{
       age:0,clock:0,paragraph:0,freeze:false,heading:0,
       inspect:actor,interest:{neighbor:i},subject:actor.position.clone(),
       zoom:1,plan:"",anchor:true,refresh:true};
-    // The close-up only lives for the duration of the conversation.
-    // Street motion, seasonal badges and shadow still belong to the resident.
-    const portrait=b.portrait=Art.neighbor(i,undefined,true);
-    portrait.scale.set(1,1,1);
+    // G already has a fully articulated face in view. Keep its cloth,
+    // brooch and skin buffers through Z. An exchange from above still
+    // owns a temporary portrait and never expands the walking cache.
+    const close=stroll&&actor.userData.approach?.root;
+    b.borrowed=close?.parent===actor&&close.visible;
+    const portrait=b.portrait=b.borrowed?close:Art.neighbor(i,undefined,true);
+    if(!b.borrowed){
+      portrait.scale.set(1,1,1);
+      actor.add(portrait);
+    }
+    b.streetSurface=portrait.userData.hitSurface.draw.material;
     if(v.software&&v.quality!=="fine")b.shading=Art.visage.lighting(v.mood);
     actor.userData.hitSurface.draw.visible=false;
-    actor.add(portrait);
     if(!stroll)scene.add(fjord);
     scene.fog.near=4.39;
     scene.fog.far=29;
@@ -134,9 +140,11 @@ const FrostFaces=(()=>{
     v.portLights?.userData.animate?.(t,v.lampScale);
     Art.tributes.draw(v,t);
     actor.userData.speak=expression(b,v.feedback);
-    b.portrait.userData.speak=actor.userData.speak;
-    b.portrait.userData.stride(t,0,0);
-    if(b.shading)b.portrait.userData.hitSurface.draw.material=b.shading;
+    if(b.exhibit<0){
+      b.portrait.userData.speak=actor.userData.speak;
+      b.portrait.userData.stride(t,0,0);
+      if(b.shading)b.portrait.userData.hitSurface.draw.material=b.shading;
+    }
     v.people.userData.walk(t,b,dt);
     actor.position.copy(b.subject);
     actor.rotation.y=b.heading;
@@ -161,8 +169,11 @@ const FrostFaces=(()=>{
     if(!v.stroll)Art.release(b.fjord);
     actor.userData.speak=null;
     actor.userData.hitSurface.draw.visible=true;
-    if(b.shading&&b.shading!==b.portrait.userData.hitSurface.draw.material)b.shading.dispose();
-    Art.release(b.portrait);
+    b.portrait.userData.speak=null;
+    b.portrait.userData.hitSurface.draw.material=b.streetSurface;
+    b.shading?.dispose();
+    if(b.borrowed)b.portrait.visible=false;
+    else Art.release(b.portrait);
     const scene=v.scene;
     scene.fog.near=base.near;scene.fog.far=base.far;
     scene.background=base.sky;

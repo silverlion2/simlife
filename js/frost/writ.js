@@ -5,6 +5,7 @@ const FrostWrit=(()=>{
   const A=typeof module!=="undefined"?require("./arsenal"):FrostArsenal;
   const L=typeof module!=="undefined"?require("./likeness"):FrostLikeness;
   const Ward=typeof module!=="undefined"?require("./livery"):FrostLivery;
+  const Glass=typeof module!=="undefined"?require("./prism"):FrostPrism;
   const presets=[
     ["守门人",{helm:1}],
     ["引航员",{helm:2,face:1,age:0,skin:3,nose:0,eyes:1,iris:1,brow:3,hair:5,tint:3,beard:0,scar:6}],
@@ -23,7 +24,7 @@ const FrostWrit=(()=>{
     ["双刃","连击","绕侧贴身，左右连斩。第三招会接连命中两次。"]
   ].map(([label,style,tip],id)=>({label,style,tip,id,name:A.weapons[id].name}));
   const ids=new WeakMap();
-  const stamp=s=>JSON.stringify([s.callSign,L.key(L.read(s)),s.equip,s.kits.livery]);
+  const stamp=s=>JSON.stringify([s.callSign,L.key(L.read(s)),s.equip,s.kits.livery,s.prism?.mantle]);
   const free=g=>g?.town&&!g.result&&!g.practice;
   // Small names also fit the health display at 960 px. Accept unified
   // ideographs or Latin names, with internal word separators only.
@@ -40,9 +41,9 @@ const FrostWrit=(()=>{
     const u={
       name:s.callSign||"",blade:A.profile(s.equip[0]).skin,
       cape:A.profile(s.equip[8]).dye,look:{...L.base,...L.read(s)},
-      covered:!!Ward.active(s)?.parts[8]
+      page:Ward.index(s),covered:!!Ward.active(s)?.parts[8]
     };
-    ids.set(u,{s,h:g.h,state:stamp(s),look:L.open(g)});
+    ids.set(u,{s,h:g.h,state:stamp(s),look:L.open(g),page:u.page,mantle:s.prism?.mantle??0,custom:u.cape});
     return u;
   }
   function candidate(g,u){
@@ -52,26 +53,64 @@ const FrostWrit=(()=>{
     if(!Number.isInteger(u.blade)||!weapons[u.blade]||!Number.isInteger(u.cape)||!A.dyes[u.cape])return null;
     if(!L.validLook(u.look)||!L.unlocked(s,u.look.paint)||(!u.look.paint&&(u.look.ink||u.look.side)))return null;
     const weapon=A.profile(gear[0]),cloak=A.profile(gear[8]);
-    if(Ward.active(s)?.parts[8]&&cloak.dye!==u.cape)return null;
+    if(u.page!==old.page||!Glass.wears(s.prism,old.mantle))return null;
+    const style=Ward.page(s,u.page);
+    if(u.page!==-1&&!Ward.validLook(s,style))return null;
+    if(!!style?.parts[8]!==u.covered||u.covered&&cloak.dye!==u.cape)return null;
     gear[0]=A.styled(gear[0],u.blade,weapon.dye);
     gear[8]=A.styled(gear[8],cloak.skin,u.cape);
     return gear;
   }
+  // Keep the player's unsaved cape and helmet choices behind the page.
+  // Cycling back to the physical equipment restores this exact draft,
+  // including a manual helmet change made after trying a saved page.
+  function outfit(g,u,i){
+    if(!candidate(g,u)||!Number.isInteger(i)||i< -1||i>=Ward.count)return false;
+    const s=g.s,page=Ward.page(s,i);
+    if(i!==-1&&!Ward.validLook(s,page))return false;
+    const old=ids.get(u);
+    if(!u.covered)old.custom=u.cape;
+    if(old.start){
+      const helm=u.look.helm;
+      Object.assign(u.look,old.start);
+      if(helm!==old.hat)u.look.helm=helm;
+    }
+    old.start=null;
+    old.mantle=s.prism?.mantle??0;
+    if(page?.memory){
+      const {helm,paint,side,ink}=u.look;
+      old.start={helm,paint,side,ink};
+      old.hat=page.memory.helm;
+      for(const k of Object.keys(old.start))u.look[k]=page.memory[k];
+      old.mantle=page.memory.mantle;
+    }
+    u.covered=!!page?.parts[8];
+    u.cape=u.covered?A.profile(s.equip[8]).dye:old.custom;
+    u.page=old.page=i;
+    return true;
+  }
   function preview(g,u){
     const gear=candidate(g,u);
     if(!gear)return null;
-    return {gear,stat:g.assess(gear),worn:Ward.wear(g.s,gear),portrait:{...u.look}};
+    const style=Ward.page(g.s,u.page),old=ids.get(u);
+    return {gear,stat:g.assess(gear),worn:Ward.wear(g.s,gear,style),portrait:{...u.look},
+      page:u.page,mantle:old.mantle,recalled:!!old.start};
   }
   function confirm(g,u){
     const name=clean(u?.name);
     if(name===null||(name&&!validName(name)))return false;
     const gear=candidate(g,u);
     if(!gear)return false;
-    const {s,look}=ids.get(u);
+    const {s,look,page,mantle}=ids.get(u);
     if(!L.same(u.look,L.read(s))){
       const edit=Object.fromEntries(L.fields.map(key=>[key,u.look[key]]));
       if(!look||!L.change(look,edit)||!L.commit(g,look))return false;
     }else if(look)L.cancel(look);
+    // The owner's stamp and every projected field were checked above.
+    // Only activate the clothing here: the reviewed face has precedence
+    // over a page that was edited manually before the final confirmation.
+    if(page!==Ward.index(s))Ward.select(g,page,false);
+    if(s.prism&&mantle!==s.prism.mantle)Glass.wear(g,mantle);
     ids.delete(u);
     if(name)s.callSign=name;
     else delete s.callSign;
@@ -96,6 +135,6 @@ const FrostWrit=(()=>{
     u.look={...presets[i].look,paint,ink,side};
     return true;
   }
-  return {open,cancel,select,preview,confirm,validName,label,clean,presets,weapons};
+  return {open,cancel,select,outfit,preview,confirm,validName,label,clean,presets,weapons};
 })();
 if(typeof module!=="undefined")module.exports=FrostWrit;

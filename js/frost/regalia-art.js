@@ -1208,5 +1208,84 @@ FrostFX.regalia = (() => {
     if (p.kind === "tell") say(s.move.name + "　·　" + s.move.cue, (s.move.tell + s.span * 0.372) * 1000);
     else if (p.kind === "break") say(["弹开荆轮", "击碎阀门", "镜刃反转"][s.zone] + "　·　趁势反击", 1160);
   }
-  return { pose, settle, event, message };
+  // Folded sparks run inward across the boots. Each point turns with
+  // the live stance, along the actual bearing of one outgoing shard.
+  // The grip holds a smaller cluster, clear of the helmet and eyes.
+  const scatterLights = new WeakMap();
+  function scatterFacets(grip, zone) {
+    const vertices = [],
+      colors = [],
+      indices = [];
+    const point = new T.Vector3();
+    const fire = new T.Color([0xff7238, 0xff5426, 0xff6758][zone]);
+    const hot = new T.Color([0xffedaf, 0xffd58b, 0xffefdc][zone]);
+    const soot = new T.Color(0x9b3124);
+    const n = grip ? 5 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n;
+      const base = vertices.length / 3;
+      function pin(x, y, z, color) {
+        point.set(x * cos(a) + z * sin(a), y, z * cos(a) - x * sin(a));
+        vertices.push(point.x, point.y, point.z);
+        colors.push(color.r, color.g, color.b);
+      }
+      // A raised keel keeps the facet visible at shoulder height. The
+      // tapered tail stays dark so gaps remain obvious in the overhead lens.
+      pin(0, -0.037, 1.177, hot);
+      pin(-0.071, 0, 0.931, fire);
+      pin(0, 0.124, 0.975, hot);
+      pin(0.071, 0, 0.931, fire);
+      pin(0, 0.037, 0.693, soot);
+      pin(0, -0.097, 0.957, fire);
+      for (const k of [2, 5]) {
+        for (const t of [0, 1, k, 1, 4, k, 4, 3, k, 3, 0, k]) indices.push(base + t);
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    const o = new T.Mesh(
+      geometry,
+      new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide }),
+    );
+    o.name = grip ? "Shard grip" : "Ten shard bearings";
+    o.renderOrder = 2;
+    o.material.forceSinglePass = true;
+    return o;
+  }
+  function gather(view, context, bus) {
+    const g = view.game;
+    for (const [e, actor] of view.units) {
+      if (e.kind !== 2) continue;
+      const cue = R.scatter(g, e);
+      let light = scatterLights.get(actor);
+      if (!cue) {
+        if (light) light.hand.visible = light.feet.visible = false;
+        continue;
+      }
+      if (!light) {
+        const feet = scatterFacets(false, g.zone),
+          hand = scatterFacets(true, g.zone);
+        actor.add(feet);
+        actor.userData.hilt.add(hand);
+        light = { feet, hand };
+        scatterLights.set(actor, light);
+      }
+      const { hand, feet } = light;
+      const u = view.feedback ? smooth(cue.fill) : 0.429;
+      const r = (1.464 - 0.587 * u) / actor.scale.x;
+      feet.visible = true;
+      feet.scale.set(r, 1 / actor.scale.y, r);
+      feet.position.y = (0.189 + 0.716 * u) / actor.scale.y;
+      feet.rotation.y = cue.offset;
+      feet.material.opacity = 0.816 + 0.179 * u;
+      hand.visible = !!view.feedback;
+      hand.scale.setScalar(0.144 + 0.119 * (1 - u));
+      hand.rotation.y = 1.921 * u;
+      hand.material.opacity = 0.553 + 0.364 * u;
+      FrostRegaliaAudio.scatter(context, bus, e, g, view.camera);
+    }
+  }
+  return { pose, settle, event, message, warning: gather };
 })();

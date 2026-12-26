@@ -223,6 +223,7 @@
     guard.showModal();
   }
   function event(type, p, origin = null) {
+    FrostDebrief.record(game, type, p, origin);
     view?.event(type, p);
     if (game?.wreck && s.sound) music?.sea(game, type, p);
     if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
@@ -837,6 +838,16 @@
       <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
     </svg>
   </button>
+  <button data-act="caseLight" aria-keyshortcuts="L" aria-label="切换照明" class="case-light">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45">
+      <path d="M12 1c2 6-4 6-4 10 0 3 2 4 4 4s4-1 4-4c0-2-1-4-4-10ZM4 13l4 5h8l4-5M12 18v4m-5 0h10"/>
+    </svg><span aria-live="polite">原光</span><kbd>L</kbd>
+  </button>
+  <button data-act="casePhoto" aria-keyshortcuts="F Shift+F" class="case-photo" aria-label="保存装备原图，Shift 加 F 导出透明底" title="F 保存原图 · Shift + F 导出透明底">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M2 7H7L9 4H15L17 7H22V20H2Z"/><circle cx="12" cy="13" r="4"/>
+    </svg><span>留影</span><kbd>F</kbd>
+  </button>
   <div class="studio-tools">
     <button data-act="detail:-1" aria-label="缩小模型">−</button>
     <button data-act="detail:0" aria-label="还原模型视野"><output>100%</output></button>
@@ -996,7 +1007,7 @@
     if (game.caravan) return FrostDepot.result(game, {title,btn,prize});
     if (game.finale) return FrostLeaves.result(game, { title, btn, prize });
     if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
-    const end = FrostChronicle.results(game, { btn });
+    const end = FrostChronicle.results(game, { btn, lesson: FrostDebrief.lesson(game, hot) });
     title(
       game.wreck
         ? win
@@ -1533,6 +1544,34 @@
     $("#lookout").textContent = views[n];
     cameraInfo();
   }
+  function savePicture(blob, title) {
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.download = title;
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async function casePhoto(transparent = false) {
+    const tool = $("#window.inspecting .case-photo");
+    if (!tool || tool.disabled || !view.inspection?.plate) return;
+    const name = "烬誓-" + (transparent ? "透明" : "") + "行装-" +
+      Art.dais.names[view.caseLight || 0] + ".png";
+    const label = tool.querySelector("span");
+    tool.disabled = true;
+    try {
+      const picture = view.inspection.plate(transparent);
+      if (!picture) return;
+      label.textContent = "绘制";
+      savePicture(await picture, name);
+    } catch (err) {
+      console.error(err);
+      say("装备原图保存失败，请重试");
+    } finally {
+      tool.disabled = false;
+      label.textContent = "留影";
+    }
+  }
   async function photograph() {
     const walking = view.stroll,
       district = view.south,
@@ -1568,12 +1607,7 @@
           skies[view.mood] +
           ".png";
       const blob = await (district ? FrostSouth.capture(district) : view.photograph());
-      const a = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      a.download = title;
-      a.href = url;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      savePicture(blob, title);
     } catch (err) {
       console.error(err);
       say("风景导出失败，请降低画质后重试");
@@ -2072,6 +2106,9 @@
     const [cmd, param] = action.split(":"),
       n = Number(param);
     if(screen==="glean" && FrostGlean.on(game)){
+      if (cmd === "glCompare" || cmd === "glWear")
+        return FrostGleanUI.compare(game, view, gleanPage, FrostArmory,
+          cmd === "glCompare" ? Number(!gleanPage.before) : n);
       if(cmd==="glWalk"){
         const item=FrostGlean.route(game,gleanPage);
         if(!item)return display();
@@ -2635,6 +2672,11 @@
         break;
       case "replay":
         if (screen === "codex") FrostCodex.replay(view, codex, n);
+        return;
+      case "casePhoto":
+        return casePhoto();
+      case "caseLight":
+        view.inspection?.light?.();
         return;
       case "detail":
         view.inspection?.magnify(n);
@@ -3822,11 +3864,16 @@
     ]) {
       const e = $("#" + id),
         [x, y] = view.project(p, height);
-      const inArea = game.town && x > 0 && x < innerWidth && y > 62 && y < innerHeight - 128;
+      // The arch can reach the top edge on short 16:10 windows. If
+      // the doorway is still on screen keep its action on the lintel.
+      const top = id === "enter" ? 72 : 62;
+      const active = game.town && x > 0 && x < innerWidth && y < innerHeight - 128;
+      const onGate = active && id === "enter" && y <= top && view.project(p, 0)[1] > top + 36;
+      const inArea = active && (y > top || onGate);
       e.hidden = !inArea;
       if (inArea) {
         e.style.left = clamp(x, 66, innerWidth - 66) + "px";
-        e.style.top = y + "px";
+        e.style.top = Math.max(top, y) + "px";
       }
     }
   }
@@ -4205,6 +4252,28 @@
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
       if (conflict || arrival) return;
+      if (view?.inspection?.steer && el.win.classList.contains("inspecting")) {
+        view.inspection.steer(e);
+        if (e.defaultPrevented) return;
+      }
+      if (e.defaultPrevented && e.target?.id === "mannequin") return;
+      if (screen === "glean" && e.code === "KeyC" && !e.altKey && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (!e.repeat) act("glCompare");
+        return;
+      }
+      if (e.code === "KeyF" && !e.altKey && !e.metaKey && !e.ctrlKey &&
+          view?.inspection?.plate && el.win.classList.contains("inspecting")) {
+        e.preventDefault();
+        if (!e.repeat) casePhoto(e.shiftKey);
+        return;
+      }
+      if (e.code === "KeyL" && !e.altKey && !e.metaKey && !e.ctrlKey &&
+          view?.inspection?.light && el.win.classList.contains("inspecting")) {
+        e.preventDefault();
+        if (!e.repeat) view.inspection.light();
+        return;
+      }
       if (piloting && e.code !== "F11") {
         audioOn();
         return piloting.key(e,true);
@@ -4797,6 +4866,7 @@
     else if (!screen) {
       if (view.stroll) street.step(view, dt, keys, note);
       if (game.gadget?.aim) FrostGadgets.guide(game, mouse ? view.point(mouse.x, mouse.y) : null);
+      FrostFX.regalia.warning(view, s.sound ? audio : null, music?.effects);
       view.draw(actionTime);
       if (pc.meter) {
         frameCount++;

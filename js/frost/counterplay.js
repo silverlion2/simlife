@@ -68,6 +68,15 @@ const FrostCounterplay=(()=>{
       const full=e.turned?1:Threat.lords[e.tutor??g.zone]?.opening||1.4;
       return bar(e.turned?"追斩":"破绽","counter",e.opening,max(e.opening,full));
     }
+    const burst=G.scatter(g,e);
+    if(burst){
+      // At radius r the midpoint of a gap is r sin(π / 10) from
+      // either ray. Do not advise stepping through a body-sized gap.
+      const far=Math.hypot(e.x-g.h.x,e.z-g.h.z)*Math.sin(Math.PI/10)>.77;
+      const tip=far?"找空隙":g.h.cd[4]<=burst.left?"迎弹闪":
+        g.art.guard||F.canRaise(g)?"迎面挡":"拉开";
+      return bar("散射 · "+tip,"danger",burst.left,burst.span);
+    }
     const w=e.wind;
     if(w?.move&&!w.ranged&&w.t>0){
       const meeting=Threat.forecast(g,e,w);

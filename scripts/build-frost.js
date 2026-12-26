@@ -453,6 +453,7 @@ const files = [
     "pilotage",
     "gangway",
     "counterplay",
+    "debrief",
     "rhythm",
     "salute",
     "landing",

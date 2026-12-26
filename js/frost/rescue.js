@@ -60,7 +60,7 @@ const FrostRescue = (() => {
       h = 256;
     const turn = Math.round(3.5 + 3.495 * sin(q.rotation * 1.12 + e.act * 0.446));
     const ink = ((i % 2) * 8 + turn) * w,
-      row = (8 + (i >> 1)) * h;
+      row = (FrostWayside.passengers.length + (i >> 1)) * h;
     const scale = [0.884, 0.875, 1.016, 0.93][e.act] * 0.753;
     c.save();
     c.globalAlpha *= q.opacity;
@@ -95,7 +95,7 @@ const FrostRescue = (() => {
   // duck read from the final six cells, also at the same camera angle.
   function runner(c, e, v, y, j) {
     if (v.x > 1255 || v.x < -52 || !sheet.naturalWidth) return;
-    const row = e.i * 2 + ((e.variant + j) % 2);
+    const row = FrostWayside.row(e, j);
     const step = ((Math.floor((v.phase * 10) / tau) % 10) + 10) % 10;
     const pose =
       v.stride > 0.27
