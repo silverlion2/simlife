@@ -1396,7 +1396,8 @@ const Frost = (() => {
         this.lock = null;
       }
     }
-    click(point) {
+    /** @param {(piece:Gear)=>boolean} [allowPickup] */
+    click(point, allowPickup) {
       if (this.result) return;
       this.sight = null;
       if (this.delve && crates.has(this, point)) {
@@ -1425,7 +1426,7 @@ const Frost = (() => {
       }
       const tagged = this.drops.find((drop) => drop === point);
       const near = tagged ? null : this.nearest(point, 1.35);
-      const loot = tagged || this.drops.find((d) => distance(d, point) < 1);
+      const loot = tagged || this.drops.find((d) => distance(d, point) < 1 && (!allowPickup || allowPickup(d.gear)));
       if (this.delve) {
         delve.clear(this);
         if (!near) {

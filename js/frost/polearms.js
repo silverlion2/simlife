@@ -276,12 +276,19 @@ Art.polearms = (() => {
   }
   // Only one blade appears on an arm. The turntable and the inventory
   // portrait show the matched pair with the two edges facing away.
-  function twins(f, p, stand) {
+  function twins(f, p, stand, field = false) {
     if (!stand) return saber(f, p);
     for (const side of sides) {
       const a = new Form();
       saber(a, p);
       Art.attire.bindSeal(a, p, false);
+      if (field) {
+        // The crossed blades on the wall stand hang at different depths.
+        // Open the pair on the ground so both guards have real support.
+        const blade = mount(f.group, a, -side * 0.371, 0, 0);
+        blade.rotation.set(0, side === 1 ? pi : 0, side * 0.207, "ZXY");
+        continue;
+      }
       const blade = mount(f.group, a, -side * 0.228, 0.045, side * 0.142);
       blade.rotation.set(0.126 * side, side === 1 ? pi : 0, -side * 0.521, "ZXY");
     }

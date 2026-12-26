@@ -2057,12 +2057,13 @@ const FrostView = (() => {
     // Request exact mesh hits first, then allow a small screen-space margin
     // around the cursor. Depth wins between overlapping meshes, distance between
     // neighbours. Spawn order and the zoom factor must not pick the target.
-    combatAt(x, y) {
+    combatAt(x, y, pickup = false) {
       for (const label of this.lootLabels) {
         if (
           Math.abs(label.x - x) <= label.w &&
           Math.abs(label.y - y) <= label.h &&
-          this.game.drops.includes(label.item)
+          this.game.drops.includes(label.item) &&
+          FrostFX.allowPickup(this, label.item.gear, true)
         )
           return label.item;
       }
@@ -2118,7 +2119,7 @@ const FrostView = (() => {
         const order = FrostCanalChart.pick(this, x, y);
         if (order) return order;
       }
-      return target || close;
+      return target || (pickup && FrostFX.pickup(this, x, y)) || close;
     }
     // The guard bar belongs to #actions. Several smaller controls extend
     // past their parent box, especially when switching arms on a short PC
@@ -2242,10 +2243,17 @@ const FrostView = (() => {
         labels.push(tag);
         // Paint all leaders first. A common item's line must never cross
         // the lettering of a more valuable drop in the same pile.
-        if (Math.abs(x - u) > 2 || Math.abs(y - v) > 2) {
+        const stand = this.items?.get(item)?.userData;
+        const shift = stand?.foot;
+        const moved = shift && (shift.x !== item.x || shift.z !== item.z);
+        if (moved || Math.abs(x - u) > 2 || Math.abs(y - v) > 2) {
           c.strokeStyle = color + "73";
           c.beginPath();
-          c.moveTo(x, y + 0.387 * unit);
+          const jewel = stand?.jewel;
+          const end = jewel && this.project(jewel, jewel.y);
+          if (end && end[0] >= 0 && end[0] <= this.w && end[1] >= 0 && end[1] <= this.h)
+            c.moveTo(end[0], end[1]);
+          else c.moveTo(x, y + 0.387 * unit);
           c.lineTo(u, v);
           c.stroke();
         }
@@ -2588,7 +2596,7 @@ const FrostView = (() => {
               : flying.includes(p) || wells.includes(p)
                 ? FrostFX.volley.build(p)
                 : p.gear
-                  ? FrostFX.drop(p.gear)
+                  ? FrostFX.drop(p.gear, this)
                   : p.r
                     ? FrostFX.astral.alarm(p)
                     : p.flight?.limit

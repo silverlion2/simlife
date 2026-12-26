@@ -131,6 +131,9 @@ const FrostStill = (() => {
       hidden: false,
     });
     p.finish = Art.studioSurface(view.scene);
+    // A still uses the full contours. Refresh their shadow once on
+    // entry and once on return, even on software with a cached atlas.
+    if (view.gl?.shadowMap) view.gl.shadowMap.needsUpdate = true;
     if (!g.practice) p.resumeBlink = view.hero?.userData.expression?.holdBlink(view.hero.userData);
     view.ring.visible = false;
     if (view.guardArc) view.guardArc.visible = false;
@@ -175,12 +178,13 @@ const FrostStill = (() => {
     release(view);
     FrostReview.close(view);
     p.resumeBlink?.();
+    for (const item of view.items?.values() || []) item.userData.shutter?.(false);
     for (const lamp of [p.lamp, p.fill]) {
       lamp.removeFromParent();
       lamp.target.removeFromParent();
       lamp.dispose();
     }
-    if (p.foreground?.hidden.size && view.gl?.shadowMap) view.gl.shadowMap.needsUpdate = true;
+    if (view.gl?.shadowMap) view.gl.shadowMap.needsUpdate = true;
     p.finish();
     for (const { obj, shown } of p.beacons || []) obj.visible = shown;
     view.ring.visible = p.ring;
@@ -421,6 +425,7 @@ const FrostStill = (() => {
     if (FrostReview.act(view, cmd)) return;
     if (cmd === "hide") {
       $("stillHud").hidden = p.hidden = !p.hidden;
+      for (const item of view.items?.values() || []) item.userData.shutter?.(p.hidden);
     } else if (cmd === "solo") {
       isolate(view);
     } else if (cmd === "lighting") {

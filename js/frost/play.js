@@ -4083,6 +4083,7 @@
       if (button.dataset.go) show(button.dataset.go);
       else if (button.dataset.act) act(button.dataset.act);
     });
+    const allowDrop = (gear) => FrostFX.allowPickup(view, gear);
     function tap(x, y) {
       if (screen || view.vantage || game.result) return;
       FrostRhythm.clear(game);
@@ -4131,13 +4132,13 @@
             return;
           }
         }
-        const focus = view.combatAt(x, y);
+        const focus = view.combatAt(x, y, true);
         if (focus) {
           if (game.delve && focus.station != null) {
             if (!FrostDelve.walkTo(game, focus.station, focus.glyph)) say("暂时没有可行的路线");
             return;
           }
-          game.click(focus);
+          game.click(focus, allowDrop);
           return;
         }
       }
@@ -4164,7 +4165,7 @@
         p.x = clamp(p.x, -18, 18);
         p.z = clamp(p.z, -18, 18);
       }
-      game.click(p);
+      game.click(p, allowDrop);
     }
     $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();

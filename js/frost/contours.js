@@ -252,6 +252,30 @@ Art.contours = (() => {
       for (const [o, fast] of reset) o.geometry = fast;
     };
   }
+  // Only for static field drawings. Typed arrays never change after
+  // fitting, but each copy must own its GPU buffers, LOD switches and
+  // disposal events. Picking and a stopped portrait still see the full mesh.
+  function staticCopy(draw) {
+    const variants = records.get(draw);
+    const base = variants?.full || draw.geometry;
+    const g = new T.BufferGeometry();
+    for (const [name, a] of Object.entries(base.attributes))
+      g.setAttribute(name, new T.BufferAttribute(a.array, a.itemSize, a.normalized));
+    g.setIndex(new T.BufferAttribute(base.index.array, 1));
+    g.boundingSphere = base.boundingSphere?.clone() ?? null;
+    const mesh = new T.Mesh(g, draw.material);
+    mesh.receiveShadow = draw.receiveShadow;
+    mesh.castShadow = draw.castShadow;
+    if (variants) {
+      const { full, normal, fast } = variants;
+      attach(mesh, {
+        regular: normal === full ? null : normal.index.array,
+        compact: fast === normal ? null : fast.index.array,
+      });
+      choose(mesh, Art.detail);
+    }
+    return mesh;
+  }
   function dispose(o) {
     const g = records.get(o);
     if (!g) return;
@@ -269,6 +293,7 @@ Art.contours = (() => {
     attach,
     choose,
     photo,
+    staticCopy,
     dispose,
   };
 })();

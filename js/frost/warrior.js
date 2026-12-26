@@ -1558,11 +1558,53 @@ Art.warrior = (() => {
     f.rock(skin, -d * 0.061, 0.058, 0.086, 0.043, 0.057, 0.036);
     return f;
   }
-  function arm(p, d, palm = p, held = p, stand = -1) {
+  // A dropped weapon and a cased weapon share the same grip, alloy,
+  // sockets and maker's mark. Neither needs a discarded arm and glove.
+  function handpiece(p, d, held, stand, hasShield, field = false) {
+    const { hero, mage, gem } = p;
+    const item = new Form();
+    if (mage) {
+      if (d < 0) Art.armaments.staff(item, p);
+      else {
+        item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
+        item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
+      }
+    } else if (hero) {
+      if (hasShield) {
+        if (held.skin) Art.attire.shield(item, held);
+        else {
+          shield(item, held);
+          Art.attire.socketMarks(item, held, -0.078, -0.191, 0.201, false);
+        }
+      } else if (held.skin === 1) Art.attire.axe(item, held);
+      else if (held.skin === 2) Art.attire.hammer(item, held);
+      else if (held.skin === 3) Art.longarms.bow(item, held, stand === 0);
+      else if (held.skin === 4) Art.longarms.staff(item, held);
+      else if (held.skin === 5) Art.polearms.halberd(item, held);
+      else if (held.skin === 6) Art.polearms.twins(item, held, stand === 0, field);
+      else {
+        blade(item, held);
+        Art.attire.socketMarks(item, held, 0, 0.471, 0.076);
+      }
+    } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
+      // The keeper carries the weapon shown on the seal.
+    } else if (hasShield) shield(item, p);
+    else Art.armaments.weapon(item, p);
+    if (hero && hasShield && held.edging) Art.attire.edging(item, held);
+    if (hasShield && held.honor) Art.insignia.shield(item, held);
+    if (hasShield && held.device) Art.emblems.relief(item, held);
+    if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
+    if (hero && (hasShield || held.skin !== 6 || stand !== 0)) Art.attire.bindSeal(item, held, hasShield);
+    const weapon = item.bake();
+    if (hero && !hasShield) Art.physique.reforge(weapon, held.skin);
+    return weapon;
+  }
+  function arm(p, d, palm = p, held = p, stand = -1, field = false) {
     const { hero, boss, steel, edge, gem, mage, zone } = p;
+    const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
+    if (stand === 0 || stand === 9) return handpiece(p, d, held, stand, hasShield, field);
     const f = new Form(),
-      fore = new Form(),
-      item = new Form();
+      fore = new Form();
     const n = hero ? 20 : boss ? 16 : 7;
     if (p.crest && !p.skin) fins(f, p, d);
     f.turn(
@@ -1789,42 +1831,6 @@ Art.warrior = (() => {
       );
     }
     if (!hero) Art.panoply.arms(f, fore, p, d);
-    const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
-    if (mage) {
-      if (d < 0) Art.armaments.staff(item, p);
-      else {
-        item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
-        item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
-      }
-    } else if (hero) {
-      if (hasShield) {
-        if (held.skin) Art.attire.shield(item, held);
-        else {
-          shield(item, held);
-          Art.attire.socketMarks(item, held, -0.078, -0.191, 0.201, false);
-        }
-      } else if (held.skin === 1) Art.attire.axe(item, held);
-      else if (held.skin === 2) Art.attire.hammer(item, held);
-      else if (held.skin === 3) Art.longarms.bow(item, held, stand === 0);
-      else if (held.skin === 4) Art.longarms.staff(item, held);
-      else if (held.skin === 5) Art.polearms.halberd(item, held);
-      else if (held.skin === 6) Art.polearms.twins(item, held, stand === 0);
-      else {
-        blade(item, held);
-        Art.attire.socketMarks(item, held, 0, 0.471, 0.076);
-      }
-    } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
-      // The keeper carries the weapon shown on the seal.
-    } else if (hasShield) shield(item, p);
-    else Art.armaments.weapon(item, p);
-    if (hero && hasShield && held.edging) Art.attire.edging(item, held);
-    if (hasShield && held.honor) Art.insignia.shield(item, held);
-    if (hasShield && held.device) Art.emblems.relief(item, held);
-    if (hero && !hasShield && held.skin !== 6 && held.skin !== 3) Art.attire.ballast(item, held);
-    if (hero && (hasShield || held.skin !== 6 || stand !== 0)) Art.attire.bindSeal(item, held, hasShield);
-    const weapon = item.bake();
-    if (hero && !hasShield) Art.physique.reforge(weapon, held.skin);
-    if (stand === 0 || stand === 9) return weapon;
     const hand = glove(palm, d, mage && d > 0, hero && held.skin === 3 && d < 0);
     if (stand === 6) {
       Art.attire.hands(fore, palm);
@@ -1863,6 +1869,7 @@ Art.warrior = (() => {
       Art.physique.gauntlet(guard, fist);
       return guard;
     }
+    const weapon = handpiece(p, d, held, stand, hasShield);
     const upper = f.bake(),
       lower = fore.bake();
     upper.position.set(d * 0.39, 1.646, 0);
@@ -1882,7 +1889,7 @@ Art.warrior = (() => {
   }
   // The case reuses the actual bind-pose equipment. Keep a single part
   // centered on the spindle while orbiting, even for asymmetric shapes.
-  function fitting(kit, i, flag, underside = false) {
+  function fitting(kit, i, flag, underside = false, field = false) {
     const p = kit[i],
       A = Art.attire;
     const model = new T.Group(),
@@ -1896,7 +1903,7 @@ Art.warrior = (() => {
       case 5:
       case 6:
       case 9: {
-        const piece = arm(kit[5], i === 9 ? 1 : -1, kit[6], p, i);
+        const piece = arm(kit[5], i === 9 ? 1 : -1, kit[6], p, i, field);
         if (i === 5) Art.physique.shoulder(piece, -1);
         model.add(piece);
         if (i === 0) twist = -0.31;
@@ -1975,7 +1982,7 @@ Art.warrior = (() => {
     tray.position.y = 1.392;
     if (i === 9) actor.userData.grip = model;
     if (i !== 8) {
-      const bake = Art.articulate(actor, true);
+      const bake = Art.articulate(actor, !field);
       bake();
       if (compress)
         actor.userData.pose = (unit) => {
@@ -2048,7 +2055,7 @@ Art.warrior = (() => {
     if (kit && studio && variant.portrait)
       return Art.likeness.bust(kit, variant.likeness, helm, breastplate, arm, variant.audition, variant.badgeFast);
     if (kit && studio && Number.isInteger(variant.part))
-      return fitting(kit, variant.part, variant.deviceFlag, variant.underside);
+      return fitting(kit, variant.part, variant.deviceFlag, variant.underside, variant.field);
     const actor = new T.Group(),
       body = new T.Group(),
       upper = breastplate(kit?.[1] || p, false, hero && !!variant.likeness?.helm),

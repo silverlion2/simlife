@@ -306,275 +306,601 @@ const FrostFX = (() => {
     g.rotation.y = Math.atan2(p.vx, p.vz);
     return g;
   }
-  function drop(gear) {
-    const c = [0xe7dec5, 0x47b7ff, 0xd795ff, 0xffad2b][gear.tier];
-    const fx = new Strokes();
-    fx.ring(0.395, [
-      [-0.13, c, 0],
-      [-0.024, c, 1],
-      [0.021, c, 0.6],
-      [0.106, c, 0],
-    ]);
-    for (let j = 0; j <= gear.tier; j++) {
-      const a = (j * tau) / 3,
-        r = j ? 0.15 : 0;
-      fx.ribbon(
-        [
-          [r * Math.cos(a), 0.017, r * Math.sin(a), j ? 0.061 : 0.296],
-          [r * Math.cos(a), j ? 0.99 : 1.84, r * Math.sin(a), 0.001],
-        ],
-        c,
-        j ? 0.51 : 0.87,
-      );
+  // The ground piece is the same object shown in the case. Bake just
+  // that slot once, then let the bind pose, joints and halos go. The
+  // remaining draw retains its real alloy, wear, sockets and engraving.
+  const casting = new WeakMap();
+  function common(gear) {
+    const m = gear.imprint;
+    if (gear.slot === 8 || gear.tier === 3 || gear.soul || gear.plus || m?.hallmark ||
+        m?.polish || m?.stones?.length || m?.lining || m?.sole || m?.edging ||
+        m?.weight != null || FrostArsenal.fletching.read(m) || FrostLivery.detail(gear)) return "";
+    return [gear.slot, m?.skin || 0, gear.tier, m?.dye || 0, Art.software, Art.detail].join("/");
+  }
+  function castoff(gear, view, owner) {
+    const key = common(gear);
+    if (key && view?.items) {
+      // Only inspect pieces that are still on this floor. No persistent
+      // asset cache or inventory references outlive the room.
+      for (const o of view.items.values()) {
+        const copy = casting.get(o);
+        if (copy?.key !== key) continue;
+        const draw = Art.contours.staticCopy(copy.draw);
+        casting.set(owner, { key, draw, bounds: copy.bounds, shade: copy.shade });
+        return draw;
+      }
     }
-    const g = fx.mesh(),
-      part = new Form(),
-      gilt = 0xb48c47,
-      silver = 0x536178;
-    const skin = gear.imprint?.skin || 0;
-    // Loot shares the silhouette of its actual slot even before collection.
-    // Keep these miniatures cheap, since a room can hold many at once.
-    if (gear.slot === 0 && skin) {
-      part.rod(0x5a2f1a, 0, 0, 0, 0.053, 0.84, 0.059);
-      for (const y of [-0.399, -0.133, 0.114, 0.398]) part.rod(gilt, 0, y, 0, 0.081, 0.044, 0.081);
-      if (skin === 1) {
-        for (const d of [-1, 1]) {
-          const p = d * 0.147;
-          for (const z of [-0.018, 0.018]) {
-            part.face(silver, [
-              [0, 0.214, z],
-              [p, 0.113, z],
-              [p * 1.73, 0.26, z],
-              [0, 0.342, z],
-            ]);
-            part.face(gilt, [
-              [p, 0.113, z],
-              [p, 0.063, z],
-              [p * 1.833, 0.264, z],
-              [p * 1.73, 0.26, z],
-            ]);
-            part.face(silver, [
-              [0, 0.214, z],
-              [p * 1.73, 0.26, z],
-              [p, 0.418, z],
-              [0, 0.342, z],
-            ]);
+    const kit = [];
+    kit[gear.slot] = gear.imprint ? { ...gear, imprint: FrostArsenal.profile(gear) } : gear;
+    const field = Art.contours.actor(() =>
+      Art.warrior(-1, -1, kit, true, null, { part: gear.slot, field: true }),
+    );
+    const draw = field.userData.hitSurface?.draw;
+    if (draw) {
+      draw.removeFromParent();
+      Art.release(field);
+      draw.castShadow = false;
+      if (key && view?.items) casting.set(owner, { key, draw });
+      return draw;
+    }
+    // Cloaks use their own weave shader. Keep its brooch attached and
+    // suppress the additive gemstone sprites, as in the item portrait.
+    field.traverse((o) => {
+      o.castShadow = false;
+      if (o.isSprite || o.material?.blending === T.AdditiveBlending) o.visible = false;
+    });
+    return field;
+  }
+  // Long axis in metres and local XYZ angles. Each row matches the
+  // arsenal's slot and form order. Fit these planes to the convex hull
+  // of the actual display pieces so the handle and head can both rest
+  // on the ground. Yaw is independent of support and faces the camera
+  // once, at the instant of the drop.
+  const facing = [-1.097, -0.636, 0.282, -0.461, -0.455, 1.628, -1.369, 0.473, 0.372, -1.119, 0.391, 1.291];
+  const resting = [
+    [ // 武器
+      [1.164, -1.6294, 0, 0.31],
+      [1.079, -1.552, 0.1458, 0.3046],
+      [1.019, -1.518, 0.1214, 0.3035],
+      [1.229, -1.5684, -0.289, 0.3183],
+      [1.364, -1.4931, 0.0225, 0.3085],
+      [1.541, -1.5521, -0.3137, 0.3216],
+      [0.931, -1.657, 0, 0.31],
+    ],
+    [ // 胸铠
+      [0.947, -1.5213, -0.111, 0.0899],
+      [0.947, -1.5213, -0.111, 0.0899],
+      [0.947, -1.5165, -0.2338, 0.1226],
+    ],
+    [ // 戒指
+      [0.398, 0.4166, -0.0083, -0.1956],
+      [0.398, 0.4541, -0.0099, -0.1988],
+      [0.398, 0.2894, -0.0058, -0.1996],
+    ],
+    [ // 战靴
+      [0.637, 0, -0.0006, 0],
+      [0.637, -0.0856, -0.0025, 0.0135],
+      [0.637, 0, -0.0006, 0],
+    ],
+    [ // 头盔
+      [0.658, -0.3788, 0.0047, 0.0594],
+      [0.658, -1.0307, 0.0245, 0.0409],
+      [0.658, -0.197, -0.0238, 0.18],
+    ],
+    [ // 肩铠
+      [0.624, -1.3555, 0.2048, -0.0687],
+      [0.624, -1.358, -0.0193, 0.0239],
+      [0.624, -1.345, 0.1799, -0.0594],
+    ],
+    [ // 手甲
+      [0.608, -1.4699, -0.2333, 0.1134],
+      [0.608, -1.4699, -0.2332, 0.1134],
+      [0.608, -1.4699, -0.2332, 0.1134],
+    ],
+    [ // 腰带
+      [0.633, -1.4335, -0.305, 0.3393],
+      [0.633, -0.3627, 0.0122, 0.0046],
+      [0.633, -0.5784, 0.0153, 0.01],
+    ],
+    [ // 披风
+      [0.929, -1.3959, 0.031, 0.0288],
+      [0.929, -1.3891, 0.0282, 0.0293],
+      [0.929, -1.3627, 0.0424, 0.0258],
+    ],
+    [ // 盾牌
+      [0.831, -1.3551, 0.5696, -0.3433],
+      [0.831, -1.4553, 0.4021, -0.2883],
+      [0.831, -1.3976, 0.524, -0.3222],
+    ],
+    [ // 坠饰
+      [0.564, -1.1954, -0.0261, -0.0662],
+      [0.564, -1.2096, -0.0252, -0.0667],
+      [0.564, -1.2227, -0.0244, -0.0672],
+    ],
+    [ // 胫甲
+      [0.731, -1.4287, -0.2693, 0.1021],
+      [0.731, -1.6576, -0.2612, 0.0689],
+      [0.731, -1.6576, -0.2612, 0.0689],
+    ],
+  ];
+  const lootTints = [0xe4d6bc, 0x62bdff, 0xd792ff, 0xffab37];
+  // A low cut-stone marker above a broken inlaid ring. Its facets and
+  // one to four groups of ticks distinguish tiers even without colour.
+  function dropSeal(gear, width, h, tagged = false) {
+    const tier = gear.tier,
+      c = lootTints[tier],
+      key = 0xffefbd,
+      dark = 0x211922,
+      r = width + (tagged ? 0.086 : 0),
+      z = -0.411 * r;
+    const marks = new Strokes();
+    const stone = (x, y, radius, length, ink) => {
+      const left = [x - radius, y, z], right = [x + radius, y, z];
+      const head = [x, y + length, z], foot = [x, y - length, z];
+      marks.triangle(left, head, right, ink, 0.98);
+      marks.triangle(left, foot, right, ink, 0.98);
+    };
+    if (tagged) {
+      for (const d of [-1, 1]) {
+        marks.ribbon([[d * 0.114, h + 0.217, z, 0.006],
+          [d * 0.076, h + 0.169, z, 0.029], [0, h + 0.135, z, 0.014]], key);
+        marks.band(14, [[-0.041, key, 0], [0, key, 0.99], [0.037, key, 0]],
+          (u, w) => onFloor(d * pi / 2 + (u - 0.5) * 1.246, r + w));
+      }
+      stone(0, h + 0.211, 0.027, 0.044, key);
+    } else {
+      const band = [[-0.076, c, 0], [-0.016, dark, 0.45], [0, c, 0.97],
+        [0.008, c, 0.78], [0.046, c, 0]];
+      const step = tau / 4;
+      for (let j = 0; j < 4; j++) {
+        const a = j * step;
+        marks.band(13, band, (u, w) => onFloor(a + 0.092 + u * (step - 0.184), r + w));
+        for (let i = 0; i <= tier; i++) {
+          const angle = a + (i - tier / 2) * 0.106;
+          marks.triangle(onFloor(angle - 0.041, r - 0.008), onFloor(angle + 0.041, r - 0.008),
+            onFloor(angle, r + (i ? 0.036 : 0.071)), c, 1);
+        }
+      }
+      const gem = 0.038 + 0.006 * tier, tip = gem * 1.61;
+      marks.ribbon([[0, 0.03, z, 0.004], [0, h - tip, z, 0.016 + 0.004 * tier],
+        [0, h + tip, z, 0.027], [0, h + tip + 0.104, z, 0.001]], c, 0.64);
+      stone(0, h, gem + 0.014, tip + 0.019, dark);
+      stone(0, h, gem, tip, c);
+      stone(0, h, 0.39 * gem, 0.43 * tip, tier ? key : dark);
+      if (tier > 1 || gear.imprint?.hallmark)
+        for (const d of [-1, 1])
+          marks.triangle([d * gem * 1.33, h - 0.019, z], [d * gem * 1.33, h + 0.021, z],
+            [d * gem * 2.243, h + 0.037, z], c, 1);
+      if (gear.imprint?.hallmark) stone(0, h + tip + 0.066, 0.023, 0.034, key);
+    }
+    return marks.mesh(tagged);
+  }
+  // A pile gets separate ground arcs, never several luminous rings
+  // crossing the same equipage. Fade only the affected floor vertices.
+  // The hanging stone stays intact and is still picked at mesh depth.
+  const rims = new WeakMap();
+  function shadeRim(rim) {
+    const { foot, peers, sign, badge, tag } = rim;
+    const turn = rim.turn = sign.rotation.y;
+    const c = Math.cos(turn), s = Math.sin(turn);
+    function fade(node) {
+      const { position: p, color } = node.geometry.attributes;
+      if (!node.userData.alpha) {
+        const alpha = new Float32Array(color.count);
+        for (let i = 0; i < color.count; i++) if (p.getY(i) === 0) alpha[i] = color.getW(i);
+        node.userData.alpha = alpha;
+      }
+      const { alpha } = node.userData;
+      for (let i = 0; i < alpha.length; i++) {
+        if (!alpha[i]) continue;
+        const u = p.getX(i), v = p.getZ(i);
+        const x = foot.x + c * u + s * v, z = foot.z - s * u + c * v;
+        let k = 1;
+        for (const other of peers) {
+          const dx = x - other.foot.x, dz = z - other.foot.z;
+          const r = other.radius + (other.tag?.visible ? 0.066 : 0);
+          const shade = (dx * dx + dz * dz - r * r) * 12.2;
+          if (shade < k) k = shade;
+          if (k <= 0) break;
+        }
+        color.setW(i, alpha[i] * (k > 0 ? k : 0));
+      }
+      color.needsUpdate = true;
+    }
+    fade(badge);
+    if (tag?.visible) fade(tag);
+  }
+  function groundArc(rim, foot, near) {
+    rim.foot = foot;
+    rims.set(foot, rim);
+    for (const q of near) {
+      const other = rims.get(q);
+      if (!other || Math.hypot(q.x - foot.x, q.z - foot.z) > rim.radius + other.radius + 0.231) continue;
+      rim.peers.add(other);
+      other.peers.add(rim);
+      shadeRim(other);
+    }
+    if (rim.peers.size) shadeRim(rim);
+    // Picking up either neighbour restores the missing arc immediately,
+    // including when the other item hasn't moved or been redrawn.
+    rim.badge.geometry.addEventListener("dispose", () => {
+      for (const other of rim.peers) {
+        other.peers.delete(rim);
+        shadeRim(other);
+      }
+      rim.peers.clear();
+      rims.delete(foot);
+    });
+  }
+  // A blade can cut across an inside corner even when its hilt, tip
+  // and all four corners of its box lie on open tiles. Test the small
+  // set of wall tiles in its projected span along both blade axes too.
+  function spansWall(map, x, z, u, v, w, h, c, s, extent) {
+    const C = FrostCatacomb;
+    const halfX = (Math.abs(u) + Math.abs(w)) * 0.5;
+    const halfZ = (Math.abs(v) + Math.abs(h)) * 0.5;
+    const first = C.cell(x - halfX), last = C.cell(x + halfX);
+    const front = C.cell(z - halfZ), back = C.cell(z + halfZ);
+    const reach = C.world * 0.5 * (Math.abs(c) + Math.abs(s));
+    for (let i = first; i <= last; i++) {
+      for (let j = front; j <= back; j++) {
+        if (C.free(map, C.hash(i, j))) continue;
+        const dx = C.axis(i) - x, dz = C.axis(j) - z;
+        if (Math.abs(dx * c - dz * s) < reach + extent.x * 0.5 &&
+            Math.abs(dx * s + dz * c) < reach + extent.z * 0.5) return true;
+      }
+    }
+    return false;
+  }
+  // Separate coincident drops on the ground without moving the actual
+  // pickup points. Prefer a short lateral shift over a long one into the
+  // camera. At a quay edge, turn a projecting blade along the parapet.
+  function berth(view, root, angle, yaw, extent, rim, gear) {
+    const { x, z } = root.position;
+    const g = view?.game;
+    const near = [];
+    for (const item of view?.items?.values() || []) {
+      const q = item.userData.foot;
+      if (q && Math.abs(q.x - x) < 1.3 && Math.abs(q.z - z) < 1.3) near.push(q);
+    }
+    // If several rewards are born at exactly the same point, let the
+    // first one land a hand's breadth to the side. Never move a piece
+    // already on the ground, even when the next one lands on top of it.
+    const waiting = !near.length && g?.drops?.length > 1 && view.items && g.drops.some((d) =>
+      d.gear !== gear && !view.items.has(d) && Math.hypot(d.x - x, d.z - z) < 0.121);
+    const normal = extent.z >= extent.x ? yaw : yaw + pi / 2;
+    const side = Math.cos(angle), ahead = Math.sin(angle);
+    // Keep each piece's oriented footprint. Test the four separating
+    // axes with a slight inset for the last few studs or a spike.
+    const halfX = extent.x * 0.432, halfZ = extent.z * 0.432;
+    const point = { x, z, yaw, edge: false, halfX, halfZ, cos: 0, sin: 0 };
+    const contact = (x, z, a) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      let cost = 0;
+      for (const q of near) {
+        const dx = q.x - x, dz = q.z - z;
+        const u = Math.abs(c * q.cos + s * q.sin), v = Math.abs(s * q.cos - c * q.sin);
+        const depth = Math.min(
+          halfX + q.halfX * u + q.halfZ * v - Math.abs(dx * c - dz * s),
+          halfZ + q.halfX * v + q.halfZ * u - Math.abs(dz * c + dx * s),
+          q.halfX + halfX * u + halfZ * v - Math.abs(dx * q.cos - dz * q.sin),
+          q.halfZ + halfX * v + halfZ * u - Math.abs(dz * q.cos + dx * q.sin),
+        );
+        if (depth > 0) cost += 3.5 * depth * depth;
+      }
+      return cost;
+    };
+    const floor = g?.combatFloor ? (x, z) => g.combatFloor(x, z) : () => true;
+    // Crew, cave and city collision reserve space around the hero.
+    // Check the actual corners against the map without that body radius.
+    const deck = g?.boarding ? (x, z) => FrostBoardPath.inside(x, z, 0)
+      : g?.vigil ? (x, z) => FrostAlleys.open(g.vigil.map, x, z, 0)
+      : null;
+    // The combat boundary already allows for a boot or a ship rail.
+    // Rank partial clearances when a corner cannot fit the entire box.
+    const penalty = (x, z, dx, dz) =>
+      floor(x + 0.49 * dx, z + 0.49 * dz) ? 0 :
+      floor(x + 0.33 * dx, z + 0.33 * dz) ? 0.3 :
+      floor(x + 0.18 * dx, z + 0.18 * dz) ? 2 : 4;
+    const support = (x, z, a) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      const u = c * extent.x, v = s * extent.x;
+      const w = s * extent.z, h = c * extent.z;
+      const over = g?.delve ? spansWall(g.delve.map, x, z, u, v, w, h, c, s, extent) : deck && (
+        !deck(x + (u + w) * 0.5, z + (h - v) * 0.5) ||
+        !deck(x - (u + w) * 0.5, z - (h - v) * 0.5) ||
+        !deck(x + (u - w) * 0.5, z - (h + v) * 0.5) ||
+        !deck(x - (u - w) * 0.5, z + (h + v) * 0.5)
+      );
+      return (over ? 20 : 0) + penalty(x, z, u, -v) + penalty(x, z, -u, v) +
+        penalty(x, z, w, h) + penalty(x, z, -w, -h);
+    };
+    let best = Infinity;
+    const fit = (a, r) => {
+      const u = x + r * Math.cos(a), v = z - r * Math.sin(a);
+      if (r && (!floor(u, v) || (g?.clearSight && !g.clearSight(root.position, { x: u, z: v })))) return;
+      let cost = 0.074 * r * r;
+      if (waiting) {
+        const offset = r * Math.abs(Math.cos(a - normal));
+        cost += 0.39 * Math.max(0, 0.224 - offset) ** 2;
+      }
+      for (const q of near) {
+        const dx = q.x - u, dz = q.z - v;
+        const horizontal = side * dx - ahead * dz;
+        const depth = (ahead * dx + side * dz) * (view.chase ? 0.49 : 0.769);
+        const overlap = Math.max(0, 0.524 - Math.hypot(horizontal, depth));
+        cost += overlap * overlap;
+      }
+      if (cost >= best) return;
+      let loss = support(u, v, yaw) * 10, facing = yaw;
+      if (loss) {
+        if (!r) point.edge = true;
+        for (const k of [1, -1, 2, -2, 3, -3, 4]) {
+          const spin = yaw + k * pi / 8;
+          const next = support(u, v, spin) * 10 + 0.006 * Math.abs(k);
+          if (next < loss) {
+            loss = next;
+            facing = spin;
+            if (next < 0.3) break;
           }
         }
-      } else {
-        part.box(silver, 0, 0.261, 0, 0.56, 0.261, 0.235);
-        for (const d of [-1, 1]) part.box(gilt, d * 0.216, 0.261, 0, 0.043, 0.287, 0.266);
       }
-      part.rock(lit(c), 0, 0.265, 0, 0.126, 0.191, 0.297);
-    } else if (gear.slot === 0) {
-      part.sweep(
-        silver,
-        [
-          [0, -0.182, 0, 0.076],
-          [0, 0.328, 0, 0.066],
-          [0, 0.501, 0, 0.001],
-        ],
-        4,
-      );
-      part.box(gilt, 0, -0.173, 0, 0.416, 0.066, 0.074);
-      part.rod(0x923f26, 0, -0.303, 0, 0.071, 0.281, 0.071);
-      part.rock(lit(c), 0, -0.462, 0, 0.111, 0.123, 0.111);
-    } else if (gear.slot === 1) {
-      part.turn(
-        silver,
-        0,
-        0,
-        0,
-        [
-          [-0.276, 0.224],
-          [-0.129, 0.193],
-          [0.085, 0.312],
-          [0.246, 0.259],
-          [0.285, 0.133],
-        ],
-        0.7,
-        10,
-      );
-      part.rod(0x12151f, 0, 0.277, 0, 0.29, 0.066, 0.235);
-      part.rod(gilt, 0, -0.267, 0, 0.46, 0.053, 0.341);
-      for (const d of [-1, 1]) {
-        part.beam(gilt, [0, 0.019, 0.224], [0.247 * d, 0.167, 0.127], 0.026);
-        part.beam(gilt, [0, 0.019, -0.224], [0.247 * d, 0.167, -0.127], 0.026);
+      if (near.length) cost += contact(u, v, facing);
+      if (cost + loss < best) {
+        best = cost + loss;
+        point.x = u;
+        point.z = v;
+        point.yaw = facing;
       }
-      for (let j = 0; j < 3; j++)
-        part.rod(
-          j === 1 ? gilt : 0x333645,
-          0,
-          -0.207 + j * 0.059,
-          0,
-          0.452 + j * 0.019,
-          0.028,
-          0.344 + j * 0.016,
-        );
-      for (const s of [-1, 1]) part.rock(gilt, 0.317 * s, 0.155, 0, 0.25, 0.243, 0.354);
-      part.rock(lit(c), 0, 0.057, 0.223, 0.136, 0.201, 0.135);
-    } else if (gear.slot === 2) {
-      part.hoop(gilt, 0, 0, 0, 0.209, 0.053);
-      part.rock(lit(c), 0, 0.236, 0, 0.209, 0.203, 0.218);
-    } else if (gear.slot === 4) {
-      part.turn(
-        silver,
-        0,
-        0,
-        0,
-        [
-          [-0.198, 0.188],
-          [0.039, 0.219],
-          [0.168, 0.138],
-          [0.21, 0.029],
-        ],
-        1.08,
-        9,
-      );
-      part.box(0x1a1923, 0, -0.034, 0.203, 0.28, 0.069, 0.054);
-      part.box(gilt, 0, -0.072, 0.229, 0.049, 0.252, 0.038);
-      part.rock(lit(c), 0, 0.059, 0.238, 0.095, 0.098, 0.043);
-      if (skin === 0) part.rock(lit(c), 0, 0.274, -0.073, 0.073, 0.216, 0.353);
-      else
-        for (const d of [-1, 1])
-          part.sweep(
-            gilt,
-            [
-              [d * 0.155, 0.083, 0, 0.054],
-              [d * 0.271, 0.196, -0.044, 0.064],
-              [d * (skin === 1 ? 0.351 : 0.253), 0.34, 0, 0.006],
-            ],
-            6,
-          );
-    } else if (gear.slot === 5) {
-      for (let i = 0; i < 3; i++) {
-        const r = 0.303 - i * 0.038;
-        part.turn(
-          i === 1 ? gilt : silver,
-          0,
-          i * 0.077 - 0.178,
-          0,
-          [
-            [0, r],
-            [0.049, r],
-            [0.173, r * 0.711],
-            [0.221, 0.013],
-          ],
-          0.771,
-          8,
-        );
-      }
-      for (let j = -1; j <= 1; j++)
-        part.tip(gilt, j * 0.175, 0.218 - 0.039 * Math.abs(j), 0, 0.139, 0.271, 0.124, -0.26, 0, -0.536 * j);
-      part.rock(lit(c), 0, 0.015, 0.208, 0.171, 0.158, 0.134);
-    } else if (gear.slot === 6 || gear.slot === 11) {
-      part.turn(
-        silver,
-        0,
-        0,
-        0,
-        [
-          [-0.188, 0.104],
-          [0.098, 0.147],
-          [0.213, 0.183],
-        ],
-        0.94,
-        9,
-      );
-      for (const y of [-0.143, 0.176])
-        part.rod(gilt, 0, y, 0, y > 0 ? 0.351 : 0.25, 0.046, y > 0 ? 0.341 : 0.246);
-      if (gear.slot === 6) {
-        part.rock(silver, 0, -0.199, 0.025, 0.269, 0.201, 0.223);
-        for (let i = 0; i < 4; i++) part.box(gilt, i * 0.053 - 0.08, -0.241, 0.066, 0.036, 0.093, 0.096);
-        part.rock(silver, -0.136, -0.153, 0.068, 0.095, 0.16, 0.111);
-      } else part.rock(gilt, 0, 0.189, 0.122, 0.271, 0.297, 0.133);
-      part.rock(lit(c), 0, 0.145, 0.182, 0.139, 0.176, 0.061);
-    } else if (gear.slot === 7) {
-      part.turn(
-        0x743e25,
-        0,
-        0,
-        0,
-        [
-          [-0.081, 0.31],
-          [0.081, 0.31],
-        ],
-        0.749,
-        16,
-      );
-      for (const y of [-0.072, 0.072])
-        part.turn(
-          gilt,
-          0,
-          y,
-          0,
-          [
-            [0, 0.311],
-            [0.019, 0.311],
-          ],
-          0.751,
-          16,
-        );
-      part.box(gilt, 0, 0, 0.248, 0.196, 0.209, 0.048);
-      part.rock(lit(c), 0, 0, 0.278, 0.144, 0.134, 0.054);
-    } else if (gear.slot === 8) {
-      const cloth = FrostArsenal.dyes[gear.imprint?.dye || 0][4];
-      for (let i = -2; i <= 2; i++) {
-        const x = 0.116 * i;
-        part.beam(cloth, [x * 0.61, 0.248, 0], [x, -0.237 + 0.039 * Math.abs(i), -0.087], 0.147, 0.102);
-        part.beam(gilt, [x, -0.237 + 0.039 * Math.abs(i), -0.032], [x * 0.61, 0.197, 0.045], 0.016);
-      }
-      part.rock(silver, 0, 0.239, 0, 0.431, 0.123, 0.213);
-      part.rock(lit(c), 0, 0.21, 0.098, 0.179, 0.173, 0.123);
-    } else if (gear.slot === 9) {
-      part.rod(silver, 0, 0.042, 0, 0.539, 0.101, 0.521, pi / 2);
-      part.hoop(gilt, 0, 0.042, 0.051, 0.243, 0.037);
-      if (skin !== 1) part.tip(gilt, 0, -0.201, 0, 0.411, 0.352, 0.109, 0, 0, pi);
-      part.rock(lit(c), 0, 0.046, 0.071, 0.141, 0.224, 0.107);
-      for (const d of [-1, 1]) part.beam(gilt, [0, -0.119, 0.074], [d * 0.177, 0.119, 0.081], 0.029);
-    } else if (gear.slot === 10) {
-      for (const d of [-1, 1])
-        part.sweep(
-          gilt,
-          [
-            [0, 0.293, -0.078, 0.014],
-            [d * 0.256, 0.214, 0, 0.019],
-            [d * 0.144, 0.019, 0.084, 0.014],
-            [0, -0.091, 0.113, 0.019],
-          ],
-          6,
-        );
-      part.hoop(gilt, 0, -0.157, 0.121, 0.111, 0.024, 0, 0, 0, 6);
-      part.rock(lit(c), 0, -0.157, 0.121, 0.14, 0.203, 0.119);
-    } else {
-      part.turn(
-        silver,
-        0,
-        0.01,
-        0,
-        [
-          [-0.206, 0.129],
-          [0.16, 0.183],
-          [0.253, 0.19],
-        ],
-        1,
-        8,
-      );
-      part.box(gilt, 0, -0.183, 0.105, 0.288, 0.168, 0.451);
-      part.rod(lit(c), 0, 0.184, 0, 0.42, 0.049, 0.42);
-    }
-    const token = part.bake(),
-      light = halo(c, 2.16, 0.7);
-    g.add(token, light);
-    g.material.opacity = 0.63 + gear.tier * 0.092;
-    light.position.y = 0.42;
-    token.rotation.z = gear.slot === 0 ? -0.57 : -0.16;
-    g.userData.animate = (t) => {
-      token.rotation.y = t * 1.43;
-      token.position.y = 0.63 + 0.085 * Math.sin(t * 3);
-      light.material.opacity = 0.29 + 0.066 * gear.tier + 0.095 * Math.sin(t * 3);
     };
-    return g;
+    fit(angle, 0);
+    if (best > 0)
+      for (const r of [0.231, 0.346, 0.438])
+        for (let i = 0; i < 8; i++) fit(angle + i * pi / 4, r);
+    if (!point.edge && support(point.x, point.z, point.yaw - 0.353)) point.edge = true;
+    point.cos = Math.cos(point.yaw);
+    point.sin = Math.sin(point.yaw);
+    groundArc(rim, point, near);
+    return point;
+  }
+  // A printed label is an explicit order even during a strike. Physical
+  // pickups and the short ground-click magnet must not divert an attack,
+  // take a queued spell's aim or target a trophy held until victory.
+  function allowPickup(view, gear, label = false) {
+    const g = view.game, a = g.art;
+    if (g.hunt?.step === 2 && g.hunt.gear === gear) return false;
+    if (!FrostGlean.visible(g, gear, view.gleanMode)) return false;
+    return label || !(g.h.swing > 0 || g.h.dash > 0 || g.gadget?.aim ||
+      a?.held || a?.press || a?.guard || a?.cut || a?.assault || a?.released ||
+      a?.recoil || a?.volley?.draw || a?.change || (a && FrostChannel.occupied(g)));
+  }
+  // A click on a separated object must resolve to the original drop,
+  // even for several identical pieces at one battle coordinate. Labels
+  // and exact enemy or objective hits have already taken precedence.
+  function pickup(view, x, y) {
+    const g = view.game;
+    if (!view.items || !g.drops.length) return null;
+    let physical, jewel;
+    let nearest = Infinity, reach = 8;
+    for (const item of g.drops) {
+      const obj = view.items.get(item);
+      if (!obj?.visible || !allowPickup(view, item.gear)) continue;
+      const hit = obj.userData.solid?.(view.cast);
+      if (hit && hit.distance < nearest) {
+        nearest = hit.distance;
+        physical = item;
+      }
+      const sign = obj.userData.jewel;
+      if (sign) {
+        const [u, v] = view.project(sign, sign.y);
+        const d = Math.hypot(u - x, v - y);
+        if (d < reach) {
+          reach = d;
+          jewel = item;
+        }
+      }
+    }
+    return physical || jewel;
+  }
+  // All steel and leather have already been baked into one rigid
+  // position buffer. Take the exact extrema in the fitted pose without
+  // fetching morph and skin data for every vertex of a static pickup.
+  function dropBounds(fit, part) {
+    const bounds = new T.Box3();
+    if (!part.isMesh) return bounds.setFromObject(fit, true);
+    const p = part.geometry.attributes.position.array;
+    const m = part.matrixWorld.elements, lo = bounds.min, hi = bounds.max;
+    for (let i = 0; i < p.length; i += 3) {
+      const u = p[i], v = p[i + 1], w = p[i + 2];
+      const x = m[0] * u + m[4] * v + m[8] * w + m[12];
+      const y = m[1] * u + m[5] * v + m[9] * w + m[13];
+      const z = m[2] * u + m[6] * v + m[10] * w + m[14];
+      if (x < lo.x) lo.x = x;
+      if (x > hi.x) hi.x = x;
+      if (y < lo.y) lo.y = y;
+      if (y > hi.y) hi.y = y;
+      if (z < lo.z) lo.z = z;
+      if (z > hi.z) hi.z = z;
+    }
+    return bounds;
+  }
+  // Project the lowest visible studs, blade, sole and padding on a
+  // small contact map. One draw still covers both shoes or both swords.
+  function impression(part, bounds, width, height) {
+    const nx = Math.max(14, Math.ceil(width * 26));
+    const nz = Math.max(14, Math.ceil(height * 26));
+    const cells = new Float32Array(nx * nz), shadow = new Float32Array(cells.length);
+    const p = part.geometry.attributes.position.array, m = part.matrixWorld.elements;
+    const center = bounds.getCenter(new T.Vector3());
+    const stride = 3 * Math.max(1, Math.ceil(p.length / 3600));
+    for (let i = 0; i < p.length; i += stride) {
+      const u = p[i], v = p[i + 1], w = p[i + 2];
+      const above = m[1] * u + m[5] * v + m[9] * w + m[13] - bounds.min.y;
+      if (above > 0.34) continue;
+      const x = m[0] * u + m[4] * v + m[8] * w + m[12] - center.x;
+      const z = m[2] * u + m[6] * v + m[10] * w + m[14] - center.z;
+      const index = (((0.5 - z / height) * nz) | 0) * nx + (((0.5 + x / width) * nx) | 0);
+      const density = 1 / (1 + above * 11.7);
+      if (density > cells[index]) cells[index] = density;
+    }
+    // Compact radial footprint. A faint broad patch under the body
+    // remains even where the lames arch clear of the ground.
+    for (let i = 0; i < cells.length; i++) {
+      if (!cells[i]) continue;
+      const x = i % nx, y = (i / nx) | 0;
+      for (let v = -3; v <= 3; v++) {
+        if (y + v < 0 || y + v >= nz) continue;
+        for (let u = -3; u <= 3; u++) {
+          const weight = 1 - (u * u + v * v) / 14;
+          if (weight <= 0 || x + u < 0 || x + u >= nx) continue;
+          const j = i + v * nx + u;
+          const density = cells[i] * weight * weight * weight;
+          if (density > shadow[j]) shadow[j] = density;
+        }
+      }
+    }
+    const rgba = new Uint8Array(cells.length * 4);
+    for (let i = 0; i < shadow.length; i++) {
+      const x = (i % nx + 0.5) * 2 / nx - 1, y = (((i / nx) | 0) + 0.5) * 2 / nz - 1;
+      const curve = 1 - x * x - y * y;
+      const body = curve > 0 ? curve : 0;
+      rgba[i * 4] = 6;
+      rgba[i * 4 + 1] = 4;
+      rgba[i * 4 + 2] = 14;
+      const edge = i < nx || i >= shadow.length - nx || i % nx === 0 || i % nx === nx - 1;
+      const density = 239 * shadow[i] + 67 * body * body;
+      rgba[i * 4 + 3] = edge ? 0 : density >= 255 ? 255 : density;
+    }
+    return { rgba, nx, nz };
+  }
+  function contactShade(part, bounds, extent, record) {
+    const width = Math.max(0.49, extent.x * 1.75), height = Math.max(0.55, extent.z * 1.66);
+    const lamp = Art.shadow(width, height, 0.87);
+    if (part.isMesh) {
+      const imprint = record?.shade ?? impression(part, bounds, width, height);
+      if (record) record.shade = imprint;
+      const map = new T.DataTexture(imprint.rgba, imprint.nx, imprint.nz);
+      map.magFilter = map.minFilter = T.LinearFilter;
+      map.colorSpace = T.SRGBColorSpace;
+      map.needsUpdate = true;
+      lamp.material.map = map;
+    }
+    return lamp;
+  }
+  function drop(gear, view) {
+    const slot = gear.slot, skin = gear.imprint?.skin || 0;
+    const root = new T.Group(), mark = new T.Group();
+    const part = castoff(gear, view, root);
+    const [span, pitch, side, bank] = resting[slot][skin];
+    // A raised seal sits under the reversed blade of a matched pair.
+    const embossed = slot === 0 && skin === 6 && gear.imprint?.hallmark;
+    const rest = new T.Group(), token = new T.Group(), fit = new T.Group();
+    fit.add(part);
+    fit.rotation.set(pitch, embossed ? 0.061 : side, bank);
+    fit.scale.setScalar(span / 2.317);
+    // Rest angle and scale match on a common piece. Its immutable
+    // support box can be reused even if the live instance is mid-bounce.
+    const record = casting.get(root);
+    let bounds = record?.bounds;
+    if (!bounds) {
+      fit.updateMatrixWorld(true);
+      bounds = dropBounds(fit, part);
+      if (record) record.bounds = bounds;
+    }
+    const extent = bounds.getSize(new T.Vector3());
+    // Use the actual lowest vertex, including a spiked boss, heel or
+    // projecting crossguard. Shallow shadows sit below the contact patch.
+    bounds.getCenter(fit.position).negate();
+    fit.position.y = -bounds.min.y;
+    const shade = contactShade(part, bounds, extent, record);
+    shade.position.y = -0.006;
+    token.add(fit);
+    rest.add(token, shade);
+    root.add(rest, mark);
+    const sign = new T.Vector3();
+    const radius = 0.329 + 0.138 * span;
+    const point = Math.max(0.501, extent.y + 0.136) + gear.tier * 0.044;
+    const badge = dropSeal(gear, radius, point);
+    mark.add(badge);
+    const rim = { sign: mark, peers: new Set(), radius, badge, tag: null, turn: 0 };
+    mark.position.y = 0.023;
+    rest.position.y = -0.023;
+    const stone = gear.slot === 2 || gear.slot === 10;
+    const weight = slot === 8 ? 0.024 : stone ? 0.348 : slot === 4 ? 0.281 : 0.163;
+    const height = slot === 8 ? 0.149 : stone ? 0.362 : 0.293;
+    const land = Math.sqrt((2 * height) / 9.81), echo = land * weight * 2;
+    let born, origin, target = null, done = false, detail;
+    root.userData.jewel = sign;
+    // Test the cut-stone faces at their actual depth. Otherwise the
+    // blade behind a neighbour's raised jewel would steal that click in
+    // the overhead camera. Ignore the floor rings, shadows and thin stem.
+    const lowerTip = (0.038 + 0.006 * gear.tier) * 1.61 + 0.019;
+    root.userData.solid = (ray) => ray.intersectObject(root, true).find(({ object, point: hit }) => {
+      if (!object.visible || !object.isMesh || object === shade) return false;
+      if (object === badge || object === target) return mark.visible && hit.y >= sign.y - lowerTip;
+      return object.material.blending !== T.AdditiveBlending;
+    });
+    root.userData.shutter = (hide) => { mark.visible = !hide; };
+    root.userData.animate = (t) => {
+      const g = view?.game;
+      const motion = view?.feedback !== 0;
+      const aim = view?.camera?.position;
+      const parallel = view?.camera?.isOrthographicCamera && view.camera.matrixWorld.elements;
+      const turn = parallel ? Math.atan2(parallel[8], parallel[10]) :
+        aim ? Math.atan2(aim.x - root.position.x, aim.z - root.position.z) : 0;
+      mark.rotation.y = turn;
+      if (born === undefined) {
+        born = t;
+        origin = turn + facing[slot] + 0.124 * Math.sin(3 * root.position.x + root.position.z);
+        const foot = berth(view, root, turn, origin, extent, rim, gear);
+        root.userData.foot = foot;
+        origin = foot.yaw;
+        mark.position.x = rest.position.x = foot.x - root.position.x;
+        mark.position.z = rest.position.z = foot.z - root.position.z;
+        if (view?.roadSurface) {
+          const lift = Math.max(0, view.roadSurface(foot.x, foot.z));
+          mark.position.y += lift;
+          rest.position.y += lift;
+        }
+      }
+      sign.set(-0.411 * radius * Math.sin(turn), point, -0.411 * radius * Math.cos(turn));
+      sign.add(mark.position).add(root.position);
+      if (!done) {
+        const dt = Math.max(0, t - born);
+        done = !motion || dt >= land + echo;
+        const u = Math.min(1, dt / land), v = Math.max(0, (dt - land) / echo);
+        // Fall from the apex. The second arc uses a lower velocity on
+        // both axes so the piece never skates once it has come to rest.
+        const rise = done ? 0 : u < 1 ? 1 - u * u : 4 * weight * weight * v * (1 - v);
+        const twist = done ? 0 : (1 - dt / (land + echo)) ** 2;
+        rest.rotation.y = origin - (root.userData.foot.edge ? 0 : 0.353 * twist);
+        token.position.y = height * rise;
+        shade.material.opacity = 0.87 - rise * 0.53;
+        shade.scale.setScalar(1 + 0.437 * rise);
+      }
+      const pinned = g && FrostGlean.get(g) === gear;
+      if (pinned && !target) {
+        target = rim.tag = dropSeal(gear, radius, point, true);
+        target.visible = false;
+        mark.add(target);
+      }
+      if (target && target.visible !== !!pinned) {
+        target.visible = !!pinned;
+        for (const other of rim.peers) shadeRim(other);
+        if (rim.peers.size || target.userData.alpha) shadeRim(rim);
+      }
+      if (rim.peers.size && Math.abs(turn - rim.turn) > 0.017) shadeRim(rim);
+      const show = !g || FrostGlean.visible(g, gear, view.gleanMode);
+      badge.material.opacity = (show ? 0.916 : 0.617) +
+        (motion && show ? 0.077 * Math.sin(2.868 * (t - born)) : 0);
+      const level = Art.detail === "auto" && !pinned && (!view?.chase || g?.drops.length > 5)
+        ? "fast" : Art.detail;
+      if (part.isMesh && detail !== level && !view?.frozen) {
+        detail = level;
+        Art.contours.choose(part, detail);
+      }
+    };
+    return root;
   }
 
   function binding() {
@@ -714,5 +1040,5 @@ const FrostFX = (() => {
     };
     return plume;
   }
-  return { Strokes, binding, weather, smoke, cast, lightning, eruption, warning, missile, drop, cinder };
+  return { Strokes, binding, weather, smoke, cast, lightning, eruption, warning, missile, drop, allowPickup, pickup, cinder };
 })();
