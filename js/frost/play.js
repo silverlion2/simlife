@@ -1619,7 +1619,7 @@
       button.innerHTML = original;
     }
   }
-  function southPlan(at = -1) {
+  function southPlan(at = -1, dispatch = null) {
     if (!game.town || screen || view.south || view.stroll || view.frozen) return;
     const original = view.build;
     buildMode(true);
@@ -1633,6 +1633,7 @@
       save,
       snap: photograph,
       initialLot: at,
+      dispatch,
       leave: (destination, viewingLot) => {
         if (destination === "walk") {
           buildMode(true);
@@ -1948,7 +1949,7 @@
     if (p.quay != null) {
       clearInput();
       street.stop(view);
-      return southPlan(p.quay);
+      return southPlan(p.quay, p.dispatch);
     }
     if (p.merchant != null) {
       clearInput();
