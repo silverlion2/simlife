@@ -270,6 +270,26 @@
 .sq-scroll > * {
   flex: none;
 }
+.sq-tally {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.83em;
+}
+/* Keep the last price legible even with all four materials and a
+   vertical scrollbar. The chevron is redundant beside the verb. */
+@media (max-width: 1439px), (max-height: 720px) {
+  #southHud .sq-improve:has(.sq-money:nth-of-type(4)) .sq-mark {
+    display: none;
+  }
+  #southHud .sq-improve .sq-money {
+    font-size: 13px;
+    gap: 1px;
+  }
+  #southHud .sq-improve .resource {
+    width: 16px;
+    height: 16px;
+  }
+}
 .sq-scroll :where(.sq-titleline, .sq-heading) {
   padding-bottom: 9px;
   border-bottom: 1px solid #a58a574d;

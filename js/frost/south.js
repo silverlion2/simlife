@@ -29,6 +29,7 @@ const FrostSouth = (() => {
     const route = Frost.route(s);
     const forecast = C.outlook(model, route);
     d.work = forecast.result.ledger.south;
+    if (d.dispatch) d.dispatch = Art.procession.trace(d.work, d.dispatch);
     d.future = forecast.next.civic;
     // Keep the prediction separate from today's occupied tiles.
     d.net = B.network(d.q.tiles);
@@ -39,6 +40,8 @@ const FrostSouth = (() => {
   function update(d, force = false) {
     if (force) inspect(d);
     if (d.selected >= 0 && d.net.cells[d.selected]) d.selected = d.net.cells[d.selected].at;
+    if (d.mode !== "inspect" || d.dispatch?.from !== d.selected) d.dispatch = null;
+    if (d.path && !d.work.by.get(d.selected)?.from[d.path]) d.path = 0;
     ui.render(d);
     if (!d.viewport) S.fit(d, "plan");
     S.update(d, force);
@@ -47,6 +50,7 @@ const FrostSouth = (() => {
   }
   function clear(d) {
     d.selected = -1;
+    d.dispatch = null;
     d.mode = "inspect";
     d.preview = null;
     d.path = 0;
@@ -85,10 +89,12 @@ const FrostSouth = (() => {
     if (name === "confirm") d.estimate = d.q;
     ui.render(d);
   }
-  function select(d, at, zoom = false) {
+  function select(d, at, zoom = false, dispatch = null) {
     clear(d);
     if (B.land(at)) {
       d.selected = d.net.cells[at]?.at ?? at;
+      if (dispatch?.from === d.selected) d.dispatch = Art.procession.trace(d.work, dispatch);
+      else if (dispatch?.to === d.selected && d.net.cells[d.selected]?.k === 1) d.path = dispatch.k;
       if (zoom) S.focus(d, d.selected, true);
     }
     update(d);
@@ -450,7 +456,7 @@ const FrostSouth = (() => {
         d.path = d.path === n ? 0 : n;
         break;
       case "locate":
-        return select(d, n, true);
+        return select(d, n, true, d.dispatch);
       case "layers":
         d.menu = !d.menu;
         break;
@@ -628,7 +634,7 @@ const FrostSouth = (() => {
       }
     };
     update(d, true);
-    if (B.land(api.initialLot)) select(d, api.initialLot, true);
+    if (B.land(api.initialLot)) select(d, api.initialLot, true, api.dispatch);
   }
   function stop(v) {
     const d = v.south;

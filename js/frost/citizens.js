@@ -501,14 +501,17 @@ Art.residents = (() => {
       const offset = held
         ? wrap(Math.atan2(visitor.x - g.position.x, visitor.z - g.position.z) - g.rotation.y)
         : 0;
-      if (Art.streetcraft?.work(g, visitor, time, held, offset)) return;
-      const slit = Art.visage.crewBlink(eyes, skull, time, index, visitor?.steady && held);
+      // A southern cart may have to wait several seconds for a turn.
+      // Keep the crew looking around while wheel and foot travel pause.
+      const gesture = g.userData.haul.gestureTime ?? time;
+      if (Art.streetcraft?.work(g, visitor, gesture, held, offset)) return;
+      const slit = Art.visage.crewBlink(eyes, skull, gesture, index, visitor?.steady && held);
       brows.position.y = -0.0021 * (1 - slit);
       face?.(Math.min(1, (1 - slit) / 0.924), 0, 0);
       head.rotation.y =
-        (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(time * 1.257 + index)) -
+        (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(gesture * 1.257 + index)) -
         0.038 * step;
-      head.rotation.x = held ? -0.138 + 0.078 * Math.sin(time * 2.343) : -0.022 + step * 0.037;
+      head.rotation.x = held ? -0.138 + 0.078 * Math.sin(gesture * 2.343) : -0.022 + step * 0.037;
       body.rotation.y += 0.169 * head.rotation.y;
       g.userData.champion = held;
       const motion = g.userData.haul;

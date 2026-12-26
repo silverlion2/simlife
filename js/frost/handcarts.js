@@ -832,14 +832,16 @@ Art.handcarts = (() => {
     const wheels = sides.map((d) => wheel(base, d));
     const cargo = new Form();
     let action = null,
-      light = null;
+      light = null,
+      hold = null;
     if (id != null) {
       const tone = Art.patrol.colors[id];
       cargo.box(lacquer(coat), 0, 0.63, 0.5, 0.428, 0.183, 0.054);
       Art.patrol.seal(cargo, id, 0, 0.641, 0.534, 0.111);
       action = [pump, pharmacy, winch][id](deck);
       light = lantern(deck, -1, tone);
-    } else Art.traffic.payload(deck, cargo, delivery.kind);
+    } else if (delivery.cargo != null) hold = Art.traffic.stow(deck, delivery.cargo, true);
+    else Art.traffic.payload(deck, cargo, delivery.kind);
     mount(deck, cargo);
 
     base.add(contact(wheels));
@@ -853,6 +855,7 @@ Art.handcarts = (() => {
         deck.position.y = 0.0033 * cos(6 * r) + 0.0028 * sin(10 * r);
         deck.rotation.x = 0.007 * sin(5 * r);
         deck.rotation.z = 0.004 * sin(7 * r);
+        hold?.(m.load);
         if (light) {
           light.rotation.z = 0.083 * sin(2.419 * time) + 0.08 * cos(m.phase);
           light.rotation.x = 0.102 * sin(2.071 * time) + 0.136 * sin(m.phase);

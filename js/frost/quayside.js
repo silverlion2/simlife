@@ -187,6 +187,28 @@ const FrostQuayside = (() => {
       ${caption(moving ? "左键落位，右键取消。" : "左键放置，右键退出建造。", "muted")}`
     );
   }
+  function trip(d) {
+    const run = d.dispatch;
+    if (!run) return "";
+    if (run.to === B.gate) {
+      const label = run.k === 15 ? "本车从老城仓库取货" : "本车前往老城仓库";
+      return btn("goods", label + "　›", "sq-plain sq-trip", "查看今夜库存");
+    }
+    const stop = d.work.by.get(run.to);
+    const job =
+      run.k === 3
+        ? stop.meal < 0
+          ? "空载"
+          : B.provisions[stop.meal]
+        : { 2: stop.open ? "清水" : "空载", 7: "巡防", 8: "洗浴", 9: "授课", 14: "巡演" }[run.k];
+    const address = B.address(run.to);
+    return btn(
+      "locate:" + run.to,
+      "本车　" + job + " → " + address + "　›",
+      "sq-plain sq-trip",
+      "查看 " + B.rankName(stop.t) + " " + address,
+    );
+  }
   function inspectors(d) {
     const t = d.net.cells[d.selected],
       l = d.work.by.get(d.selected);
@@ -213,8 +235,7 @@ const FrostQuayside = (() => {
           "improve",
           sigil("rise") +
             (k ? "升级" : "铺石") +
-            "　" +
-            (needHall ? "需议事厅 " + (t.l + 1) + " 级" : moneyList(d, extra)),
+            (needHall ? "　需议事厅 " + (t.l + 1) + " 级" : moneyList(d, extra)),
           "wide sq-improve",
           "将升级费用加入图纸",
           !!needHall,
@@ -237,11 +258,16 @@ const FrostQuayside = (() => {
         btn("issue:road", sigil("layer") + "查看路网", "wide")
       );
     }
-    const message = l.need.length
-      ? caption(l.need.join(" · "), "short")
-      : l.made.length
-        ? caption(l.made.join("　"), "good")
-        : "";
+    // One hold can be full while the other still takes cargo. Show both
+    // sides of the same forecast beside the selected workshop.
+    const made = l.made.length ? "今夜 " + l.made.join(" · ") : "",
+      need = l.need.join(" · ");
+    const message =
+      made && need
+        ? caption(`<span class="good">${made}</span><span class="short">${need}</span>`, "sq-tally")
+        : made || need
+          ? caption(made || need, made ? "good" : "short")
+          : "";
     const risk = stat(
       "火险 " + t.risk + "%",
       B.danger(t) ? "火情停用" : l.warded || (k === 7 && l.open) ? "巡防保护" : "未巡防",
@@ -285,6 +311,7 @@ const FrostQuayside = (() => {
     }
     return (
       titleline +
+      trip(d) +
       message +
       home +
       service +

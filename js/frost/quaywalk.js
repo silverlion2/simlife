@@ -33,21 +33,50 @@ const FrostQuayWalk = (() => {
     view.sun.shadow.camera.updateProjectionMatrix();
     view.gl.shadowMap.needsUpdate = true;
   }
+  function stocked(previous, current) {
+    for (let i = 0; i < current.length; i++) if (previous[i] !== current[i]) return false;
+    return true;
+  }
   function refresh(view, w) {
     const u = w.quay;
     if (!u) return false;
     const { s } = view.game,
       c = s.civic,
       b = c.south;
-    if (u.day === c.day && u.revision === b.revision) return false;
+    const route = Frost.route(s),
+      rebuild = u.day !== c.day || u.revision !== b.revision || u.tiles !== b.tiles;
+    if (
+      !rebuild &&
+      u.plan === view.planSignature &&
+      u.rules === b.rules &&
+      u.festival === c.festival &&
+      u.route === route &&
+      u.order === s.company?.itinerary &&
+      u.tick === c.tick &&
+      stocked(u.goods, c.goods)
+    )
+      return false;
     const version = u.docks?.userData.version;
-    u.docks = P.assemble(b.tiles, C.season(c), u.docks, { keels: b.keels, streetCache: view.software });
-    if (!version && view.feedback) u.breeze = P.breeze(u.docks);
-    if (!u.docks.parent) view.landscape.add(u.docks);
-    u.net = u.docks.userData.network;
-    u.work = B.crew(u.net, C.roster(s).free);
+    if (rebuild) {
+      u.docks = P.assemble(b.tiles, C.season(c), u.docks, { keels: b.keels, streetCache: view.software });
+      if (!version && view.feedback) u.breeze = P.breeze(u.docks);
+      if (!u.docks.parent) view.landscape.add(u.docks);
+      u.net = u.docks.userData.network;
+    }
+    // A purchase, shipment or change of route can alter tonight's loads
+    // without changing the streets. Moving the camera advances neither.
+    u.work = C.outlook(s, route).result?.ledger?.south ?? B.crew(u.net, C.roster(s).free);
+    for (const l of u.work.stages) l.t = u.net.cells[l.at];
     u.life.userData.update(u.net, u.work, -1, null, view.software ? 7 : 17);
     u.day = c.day;
+    u.plan = view.planSignature;
+    u.tiles = b.tiles;
+    u.festival = c.festival;
+    u.order = s.company?.itinerary;
+    u.tick = c.tick;
+    u.goods = c.goods.slice();
+    u.rules = b.rules;
+    u.route = route;
     u.revision = b.revision;
     view.gl.shadowMap.needsUpdate = true;
     return version !== u.docks.userData.version;
@@ -92,7 +121,11 @@ const FrostQuayWalk = (() => {
         d = dx * dx + dz * dz;
       const px = dx + 0.777 * Math.sin(person.rotation.y),
         pz = dz + 0.777 * Math.cos(person.rotation.y);
-      person.visible = d < 995 && d > 0.421 && px * px + pz * pz > 0.371;
+      person.visible =
+        !person.userData.transit?.queued &&
+        d < Art.procession.reach &&
+        d > 0.421 &&
+        px * px + pz * pz > 0.371;
     }
   }
   function at(w) {
@@ -111,8 +144,23 @@ const FrostQuayWalk = (() => {
     const prefer = (at, bias) => (w.frontage === at ? -8 : bias);
     for (const person of u.life.children) {
       if (!person.visible || !person.userData.line) continue;
-      const line = person.userData.line;
-      trySpot(person.position, { quay: line.from, dispatch: line }, 3.48, -0.83, 0.31);
+      const { line, delivery, haul } = person.userData;
+      // At a busy crossing hold a readable address while the visitor
+      // stands still. Walking, turning or losing sight releases it.
+      const reading = w.interest?.dispatch === line && !w.drag && w.pace < 0.3;
+      trySpot(
+        person.position,
+        {
+          quay: line.from,
+          dispatch: line,
+          cargo: delivery.cargo,
+          returning: haul.returning,
+          transfer: haul.transfer,
+        },
+        reading ? 3.86 : 3.48,
+        reading ? -1.59 : -0.83,
+        0.31,
+      );
     }
     for (const l of u.net.sites) {
       const p = P.center(l.t);
@@ -121,17 +169,50 @@ const FrostQuayWalk = (() => {
     }
     if (w.z < B.shore + 0.36) trySpot(B.point(B.gate), { quay: B.gate }, 9.851, prefer(B.gate, 0.29), 1.049);
   }
+  const service = { 7: "巡防车", 8: "送洗车", 9: "讲师车", 14: "巡演车" };
+  const manifests = new Map([
+    [Art.traffic.waterLoad, "清水"],
+    [0, ""],
+  ]);
+  function cargoName(mask) {
+    if (!manifests.has(mask)) manifests.set(mask, B.provisions.filter((_, i) => mask & (1 << i)).join("、"));
+    return manifests.get(mask);
+  }
+  function emptyReason(work, source, to) {
+    const target = work.by.get(to);
+    if (source.t.k === 2 && target && !target.open)
+      return B.types[target.t.k].name + (target.need[0] || "未开工");
+    if (source.t.k === 3) return target?.need.includes("口粮已预留") ? "口粮已预留" : "今夜未分口粮";
+    return source.need.join(" · ") || "今夜无货";
+  }
   function describe(w, p) {
     const l = w.quay.work.by.get(p.quay);
     if (!l) return ["南堤桥门", "通往老城的唯一陆路。", "建设"];
     const t = l.t;
     if (p.dispatch) {
       const { from, to } = p.dispatch;
-      return [
-        B.types[t.k].name + "　·　" + (t.k === 7 ? "巡防车" : "配送车"),
-        B.address(from) + "　→　" + (to === B.gate ? "老城仓库" : B.address(to)),
-        "追踪",
-      ];
+      // Both halves of a depot turn refer to the same shipment.
+      const back = !!p.returning && !p.transfer;
+      const workshop = B.address(from),
+        store = to === B.gate ? "老城仓库" : B.address(to);
+      const route = back !== (t.k === 15) ? store + " → " + workshop : workshop + " → " + store;
+      if (p.cargo != null) {
+        const goods = cargoName(p.cargo);
+        const order = goods
+          ? (back || p.transfer ? "今夜计划 " : "今夜预计运送 ") + goods
+          : emptyReason(w.quay.work, l, to);
+        const journey = p.transfer
+          ? p.transfer > 0
+            ? "停靠取货"
+            : "停靠卸货"
+          : back
+            ? "空车回程"
+            : goods
+              ? "配送车去程"
+              : "空车去程";
+        return [B.types[t.k].name + "　·　" + journey, route + "　·　" + order, "追踪"];
+      }
+      return [B.types[t.k].name + "　·　" + (service[t.k] ?? "配送车"), route, "追踪"];
     }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
@@ -175,7 +256,7 @@ const FrostQuayWalk = (() => {
       rect(i, t.k ? 3.244 : B.cell + 0.129, t.k ? shade : t.l === 2 ? "#b2a283" : "#948068");
     }
     for (const o of u.life.children) {
-      if (!o.userData.line) continue;
+      if (!o.userData.line || o.userData.transit?.queued) continue;
       ctx.fillStyle = Art.survey.tones[o.userData.line.k] || "#bceaac";
       ctx.beginPath();
       ctx.arc(o.position.x, o.position.z, 0.833, 0, Math.PI * 2);

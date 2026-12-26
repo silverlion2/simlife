@@ -255,7 +255,7 @@ Art.traffic = (() => {
     return Art.patina?.bake(f) ?? f.bake();
   }
 
-  function trolley(kind, ward) {
+  function trolley(kind, ward, cargo = null) {
     const cart = new T.Group(),
       body = new Form(),
       wheels = [];
@@ -289,6 +289,7 @@ Art.traffic = (() => {
     }
     body.box(pine, 0, 0.392, 0.061, 0.721, 0.086, 0.903);
     if (ward != null) Art.patrol.cargo(body, ward);
+    else if (cargo != null) cart.userData.hold = stow(cart, cargo);
     else payload(cart, body, kind);
     cart.add(body.bake());
     cart.userData.roll = (distance, turn = 0) => {
@@ -298,10 +299,10 @@ Art.traffic = (() => {
   }
   // Two glazed water jars are slung beside a short coopered butt.
   // Every part sits on the same deck in both map and walking views.
-  function waterJars(f) {
+  function waterJars(f, removable = false) {
     const z = -0.126;
     f.turn(
-      oak,
+      removable ? Art.hide(0x755035) : oak,
       0,
       0.433,
       z,
@@ -332,7 +333,7 @@ Art.traffic = (() => {
       );
     }
     f.turn(
-      post,
+      removable ? Art.hide(0x462b1e) : post,
       0,
       0.943,
       z,
@@ -430,8 +431,465 @@ Art.traffic = (() => {
       }
     }
   }
+  // A shallow carrier sits between the cart rails in either level of
+  // detail. Keep the load's centre inside the wheelbase. Flour and salt
+  // are too fine to read from above, so the shape of the load comes first.
+  const rope = Art.hide(0xb58851),
+    flaxen = Art.pelt(0xd0b47a),
+    willow = Art.hide(0x8c5630);
+  function wheatBags(f, fine) {
+    // Leave one sack open for inspection. The tied tops and bent ears
+    // distinguish a grain wagon from the smaller merchant sacks.
+    for (const d of both)
+      for (const side of both) {
+        const x = d * 0.148,
+          z = 0.053 + side * 0.179;
+        const seam = side > 0 ? 0x966637 : 0xb38a54;
+        const open = d === 1 && side === 1;
+        f.turn(
+          Art.pelt(seam),
+          x,
+          0.438,
+          z,
+          [
+            [0, 0.106],
+            [0.08, 0.137],
+            [0.207, 0.126],
+            [0.276, open ? 0.124 : 0.089],
+            [0.308, open ? 0.109 : 0.039],
+            [0.352, open ? 0.091 : 0.052],
+          ],
+          1.154,
+          fine ? 11 : 8,
+        );
+        if (!open) {
+          f.turn(
+            flaxen,
+            x,
+            0.753,
+            z,
+            [
+              [0, 0.038],
+              [0.062, 0.094],
+              [0.06, 0.056],
+              [0.025, 0.016],
+              [0, 0],
+            ],
+            1,
+            fine ? 8 : 6,
+          );
+          f.rod(willow, x, 0.752, z, 0.111, 0.016, 0.114);
+          f.beam(rope, [x, 0.753, z + 0.039], [x + 0.041, 0.638, z + 0.151], 0.019);
+        } else {
+          f.turn(
+            flaxen,
+            x,
+            0.762,
+            z,
+            [
+              [0, 0.108],
+              [0.027, 0.106],
+              [0.031, 0.088],
+              [0.018, 0.081],
+            ],
+            1.143,
+            fine ? 11 : 8,
+          );
+          f.turn(
+            0xd6a03f,
+            x,
+            0.782,
+            z,
+            [
+              [0, 0.086],
+              [0.024, 0.055],
+              [0.038, 0],
+            ],
+            1.157,
+            fine ? 9 : 7,
+          );
+          for (let j = -1; j <= 1; j++) {
+            const stalk = (h, dx = 0, dz = 0) => [x + j * (h - 0.711) * 0.422 + dx, h, z - j * 0.031 + dz];
+            const tip = 0.99 - Math.abs(j) * 0.021;
+            f.beam(0xddad4b, stalk(0.784), stalk(tip), 0.007);
+            for (let k = 0; k < 5; k++) {
+              const q = tip - 0.038 - k * 0.018,
+                dir = k % 2 ? 1 : -1;
+              const blade = k % 2 ? 0xe3ad43 : 0xffdc72;
+              f.face(blade, [
+                stalk(q - 0.022),
+                stalk(q + 0.017, dir * 0.016),
+                stalk(q + 0.038, dir * 0.019),
+                stalk(q + 0.006),
+              ]);
+              if (fine) f.rock(blade, ...stalk(q, dir * 0.009), 0.022, 0.043, 0.022, 0.09, 0, -0.413 * dir);
+            }
+          }
+        }
+      }
+  }
+  function hamper(f, fine) {
+    f.box(willow, 0, 0.451, 0.059, 0.589, 0.031, 0.717);
+    for (const d of both) {
+      f.box(willow, d * 0.283, 0.543, 0.059, 0.027, 0.181, 0.707);
+      f.box(willow, 0, 0.543, 0.059 + d * 0.343, 0.581, 0.181, 0.021);
+      f.box(rope, d * 0.283, 0.618, 0.059, 0.039, 0.033, 0.726);
+      f.box(rope, 0, 0.618, 0.059 + d * 0.343, 0.581, 0.033, 0.035);
+      if (fine)
+        for (const r of both) {
+          f.box(rope, d * 0.283, 0.557, 0.059 + r * 0.231, 0.031, 0.183, 0.026);
+          f.box(rope, 0.171 * r, 0.557, 0.059 + 0.343 * d, 0.022, 0.183, 0.03);
+        }
+    }
+  }
+  function bread(f, fine) {
+    hamper(f, fine);
+    // The upper loaves bridge the gaps between the lower ones.
+    for (const d of both)
+      for (let k = 0; k < 5; k++) {
+        const x = [-0.174, 0, 0.174, -0.087, 0.087][k],
+          y = k > 2 ? 0.672 : 0.544,
+          z = 0.058 + d * 0.164;
+        f.turn(
+          k % 2 ? 0xce762d : 0xdf8f38,
+          x,
+          y,
+          z,
+          [
+            [-0.155, 0],
+            [-0.129, 0.059],
+            [0, 0.089],
+            [0.13, 0.057],
+            [0.156, 0],
+          ],
+          0.923,
+          fine ? 11 : 7,
+          pi / 2,
+        );
+        if (!fine && k < 3) continue;
+        for (const j of both) {
+          f.rock(0xffce7b, x, y + 0.075, z + j * 0.04, 0.119, 0.017, 0.036, 0, 0.37);
+          if (fine) f.rock(0x864620, x, y + 0.081, z + j * 0.04, 0.089, 0.008, 0.013, 0, 0.37);
+        }
+      }
+  }
+  function catchOfDay(f, fine) {
+    hamper(f, fine);
+    const scales = alloy(0x9ab4b9),
+      back = alloy(0x3d6577),
+      fins = alloy(0x677f8d);
+    for (let i = 0; i < 5; i++) {
+      const x = [-0.177, 0, 0.177, -0.089, 0.089][i],
+        y = i > 2 ? 0.647 : 0.528;
+      const d = i % 2 ? -1 : 1;
+      const q = (u, h, k) => [x + u * d, y + h, 0.056 + k * d];
+      f.turn(
+        scales,
+        x,
+        y,
+        0.056,
+        [
+          [-0.32, 0],
+          [-0.236, 0.074],
+          [-0.143, 0.086],
+          [0.039, 0.055],
+          [0.168, 0.022],
+          [0.227, 0],
+        ],
+        0.824,
+        fine ? 11 : 7,
+        (d * pi) / 2,
+      );
+      f.face(fins, [q(-0.019, 0, 0.158), q(0, 0.023, 0.274), q(0.019, 0, 0.158)]);
+      for (const side of both) {
+        const fin = [q(0, 0.024, 0.252), q(0.079 * side, 0.042, 0.328), q(0, 0.016, 0.166)];
+        f.face(fins, side < 0 ? fin.reverse() : fin);
+        if (fine) f.beam(0xb68563, q(side * 0.063, 0.029, -0.219), q(side * 0.067, 0.027, -0.148), 0.012);
+      }
+      f.sweep(
+        back,
+        [
+          [...q(0, 0.044, -0.267), 0.014],
+          [...q(0, 0.055, -0.146), 0.024],
+          [...q(0, 0.038, 0.052), 0.017],
+          [...q(0, 0.012, 0.225), 0.005],
+        ],
+        fine ? 6 : 4,
+      );
+      f.rock(0x201921, ...q(-0.031, 0.059, -0.229), 0.034, 0.022, 0.034);
+      if (fine) f.rock(0xf8d799, ...q(-0.036, 0.067, -0.231), 0.013, 0.009, 0.013);
+    }
+    if (fine)
+      for (const d of both)
+        for (let i = 0; i < 7; i++)
+          f.rock(
+            0xbcd9d2,
+            d * (0.226 + 0.005 * Math.cos(i)),
+            0.593 + 0.014 * Math.sin(4 * i),
+            -0.222 + 0.091 * i,
+            0.072,
+            0.059,
+            0.081,
+            0,
+            2.21 * i,
+          );
+  }
+  function jugPair(f, z, fine) {
+    const rim = Art.lacquer(0x546c72);
+    f.box(willow, 0, 0.529, z, 0.022, 0.173, 0.304);
+    for (const d of both) {
+      f.box(willow, 0, 0.501, z + d * 0.139, 0.596, 0.128, 0.022);
+      f.box(rope, 0, 0.554, z + d * 0.139, 0.597, 0.022, 0.028);
+    }
+    for (const d of both) {
+      const x = d * 0.152,
+        y = 0.439;
+      const glaze = Art.lacquer(d < 0 ? 0xcbb897 : 0x4e8683);
+      f.turn(
+        glaze,
+        x,
+        y,
+        z,
+        [
+          [0, 0.085],
+          [0.04, 0.091],
+          [0.152, 0.136],
+          [0.211, 0.115],
+          [0.248, 0.073],
+          [0.306, 0.065],
+          [0.327, 0.08],
+          [0.343, 0.079],
+          [0.327, 0.057],
+          [0.264, 0.039],
+        ],
+        1,
+        fine ? 13 : 8,
+      );
+      f.turn(
+        rim,
+        x,
+        y,
+        z,
+        [
+          [0.151, 0.137],
+          [0.171, 0.131],
+          [0.189, 0.125],
+        ],
+        1,
+        fine ? 13 : 8,
+      );
+      f.rod(0x674228, x, y + 0.318, z, 0.116, 0.042, 0.107);
+      f.sweep(
+        glaze,
+        [
+          [x, y + 0.292, z - 0.052, 0.016],
+          [x, y + 0.29, z - 0.125, 0.015],
+          [x, y + 0.212, z - 0.149, 0.016],
+          [x, y + 0.165, z - 0.111, 0.021],
+        ],
+        fine ? 7 : 4,
+      );
+      if (fine)
+        for (let i = 0; i < 10; i++) {
+          const a = (i * tau) / 10;
+          f.rock(rim, x + 0.096 * Math.cos(a), y + 0.228, z + 0.096 * Math.sin(a), 0.02, 0.028, 0.02);
+        }
+    }
+  }
+  // Wind the cloth around visible unfinished rods and add the same
+  // tension straps seen on a smaller bale at a shipyard.
+  function bolt(f, z, y, dye, fine) {
+    const pigment = Art.pelt(dye);
+    f.rod(pigment, 0, y, z, 0.211, 0.529, 0.212, 0, 0, pi / 2);
+    f.rod(0xc39d75, 0, y, z, 0.057, 0.594, 0.057, 0, 0, pi / 2);
+    for (const d of both) {
+      f.rod(rope, d * 0.171, y, z, 0.214, 0.021, 0.217, 0, 0, pi / 2);
+      if (fine) f.rod(0xebcc99, d * 0.263, y, z, 0.125, 0.009, 0.126, 0, 0, pi / 2);
+    }
+  }
+  function merchant(f, z, spice, fine) {
+    if (spice) {
+      for (const d of both) {
+        const x = d * 0.149;
+        f.turn(
+          flaxen,
+          x,
+          0.441,
+          z,
+          [
+            [0, 0.103],
+            [0.065, 0.121],
+            [0.176, 0.137],
+            [0.239, 0.118],
+            [0.261, 0.131],
+            [0.277, 0.121],
+            [0.268, 0.097],
+            [0.241, 0.094],
+          ],
+          1,
+          fine ? 13 : 8,
+        );
+        const pigment = d < 0 ? 0xb14b22 : 0xf4b530;
+        f.turn(
+          pigment,
+          x,
+          0.7,
+          z,
+          [
+            [-0.016, 0.112],
+            [0.03, 0.069],
+            [0.071, 0],
+          ],
+          1,
+          fine ? 11 : 7,
+        );
+        if (fine)
+          for (let i = 0; i < 11; i++) {
+            const u = i * 2.39996,
+              r = 0.033 * Math.sqrt(i);
+            f.rock(
+              i % 2 ? pigment : d < 0 ? 0x8f2116 : 0xcf7926,
+              x + r * Math.cos(u),
+              0.776 - r * 0.746,
+              z + r * Math.sin(u),
+              0.023,
+              0.022,
+              0.023,
+            );
+          }
+      }
+    } else {
+      // Raw clay is traded as bound cakes; the ceramicist does the firing.
+      for (let j = 0; j < 3; j++)
+        for (const d of both)
+          f.box(j === 1 ? 0x875541 : 0xa26046, d * 0.122, 0.479 + 0.079 * j, z, 0.235, 0.078, 0.242);
+      for (const d of both) f.box(rope, d * 0.186, 0.56, z, 0.024, 0.251, 0.263);
+    }
+  }
+  function flax(f, z, fine) {
+    for (const d of both) {
+      const h = 0.532 + (d + 1) * 0.077;
+      f.turn(
+        flaxen,
+        0,
+        h,
+        z,
+        [
+          [-0.286, 0.088],
+          [-0.17, 0.047],
+          [0, 0.08],
+          [0.152, 0.053],
+          [0.274, 0.091],
+        ],
+        1,
+        fine ? 11 : 7,
+        0,
+        0,
+        pi / 2,
+      );
+      for (const side of both) {
+        f.rod(willow, side * 0.157, h, z, 0.123, 0.031, 0.127, 0, 0, pi / 2);
+        f.rod(d < 0 ? 0xb1a673 : 0xd1be86, side * 0.271, h, z, 0.169, 0.021, 0.17, 0, 0, pi / 2);
+        for (let i = 0; i < (fine ? 17 : 8); i++) {
+          const a = i * 2.3999632,
+            r = 0.079 * Math.sqrt((i + 1) / (fine ? 17 : 8));
+          const u = h + r * Math.sin(a),
+            v = z + r * Math.cos(a);
+          const points = [
+            [0.252 * side, u - 0.012, v],
+            [(0.287 + 0.022 * Math.sin(i * 3)) * side, u, v + 0.012],
+            [0.252 * side, u + 0.012, v + 0.018],
+          ];
+          f.face(i % 2 ? 0xceaa57 : 0x9b8b4a, side > 0 ? points : points.reverse());
+        }
+      }
+    }
+  }
+  // Freight uses the eight goods bits of the civic ledger. A well is
+  // independent of the storehouse and delivers from a ninth, local bit.
+  const waterLoad = 1 << 8;
+  function stow(parent, cargo, fine = false) {
+    if (!cargo) return null;
+    const f = new Form();
+    if (cargo === waterLoad) waterJars(f, true);
+    else if (cargo === 1) wheatBags(f, fine);
+    else if (cargo === 2) bread(f, fine);
+    else if (cargo === 64) catchOfDay(f, fine);
+    else if (cargo & (8 | 32)) {
+      // A shipyard order pairs cut fabric for sails with a pair of jars.
+      const cloth = !!(cargo & 8),
+        pottery = !!(cargo & 32);
+      if (pottery) jugPair(f, -0.122, fine);
+      if (!cloth) jugPair(f, 0.234, fine);
+      else if (pottery) {
+        bolt(f, 0.137, 0.548, 0x3e6b72, fine);
+        bolt(f, 0.35, 0.548, 0x84442d, fine);
+        bolt(f, 0.244, 0.732, 0xd2bc8b, fine);
+      } else {
+        for (let j = 0; j < 5; j++)
+          bolt(
+            f,
+            [-0.181, 0.065, 0.311, -0.058, 0.188][j],
+            j < 3 ? 0.548 : 0.722,
+            [0xa35735, 0x3f796f, 0x665270, 0x952e29, 0x365273][j],
+            fine,
+          );
+      }
+    } else {
+      // Either half of a merchant load can be missing when stores fill.
+      const spice = cargo & 128,
+        raw = cargo & (4 | 16);
+      if (spice) merchant(f, raw ? 0.232 : 0.061, true, fine);
+      if (raw === 4) flax(f, spice ? -0.109 : 0.061, fine);
+      if (raw === 16) merchant(f, spice ? -0.109 : 0.061, false, fine);
+    }
+    const joint = f.bake();
+    joint.name = "南堤货物";
+    parent.add(joint);
+    // Most pieces join the driver's single skinned draw. Their parent
+    // visibility alone would leave them in mid-air on an empty return.
+    // Tuck the folded joint inside the oak bed and lift at handover.
+    let previous = -1;
+    return (amount) => {
+      if (amount === previous) return;
+      previous = amount;
+      const size = Math.min(1, Math.max(0.0001, amount * 4));
+      const lift = amount > 0 && amount < 1 ? Math.sin(amount * pi) : 0;
+      joint.visible = amount > 0;
+      joint.scale.setScalar(size);
+      joint.position.set(-0.037 * lift, (1 - size) * 0.413 + 0.069 * lift + 0.007 * size, (1 - size) * 0.056);
+      joint.rotation.z = 0.056 * lift;
+    };
+  }
   function payload(cart, body, kind) {
-    if (kind === "food") {
+    if (kind === "wash") {
+      // The bathhouse returns with its own copper basin and towels.
+      body.turn(
+        alloy(0x984821),
+        0,
+        0.441,
+        0.223,
+        [
+          [0, 0.18],
+          [0.061, 0.24],
+          [0.171, 0.286],
+          [0.18, 0.295],
+          [0.196, 0.292],
+          [0.188, 0.276],
+          [0.079, 0.22],
+          [0.063, 0],
+        ],
+        0.68,
+        12,
+      );
+      for (const d of both) {
+        body.box(trim, 0.274 * d, 0.613, 0.223, 0.054, 0.041, 0.113);
+        body.box(flaxen, 0, 0.651 + d * 0.034, 0.213, 0.32, 0.065, 0.175);
+        body.box(0x40656b, 0.107 * d, 0.651 + d * 0.034, 0.213, 0.021, 0.069, 0.179);
+      }
+      bolt(body, -0.191, 0.549, 0xddd1b9, false);
+      bolt(body, -0.191, 0.758, 0x647a70, false);
+    } else if (kind === "food") {
       // Low oak dividers keep fruit from rolling onto the road. The second
       // layer fits between four pieces, not directly on their centres.
       for (const s of both) body.box(0x49301f, 0.106 * s, 0.512, 0.061, 0.018, 0.182, 0.798);
@@ -604,7 +1062,7 @@ Art.traffic = (() => {
       moving = length / speed + rest * stops.length;
     const half = moving + pause,
       lane = delivery.lane ?? 0.21;
-    const trolleyModel = trolley(delivery.kind, delivery.ward);
+    const trolleyModel = trolley(delivery.kind, delivery.ward, delivery.cargo);
     trolleyModel.position.set(0, 0, 1.177);
     group.add(trolleyModel);
     const motion = (group.userData.haul = {
@@ -615,13 +1073,15 @@ Art.traffic = (() => {
       cycle: half * 2,
       phase: 0,
       depot: 0,
+      returning: false,
+      load: 0,
       pivot: 0,
       speed,
     });
     const stagger = (((index + 3) * 0.347) % 1) * half * 2;
     const ease = (q) => q * q * (3 - 2 * q);
     const smooth = (q) => Math.max(0, Math.min(1, q));
-    return (time, probe = null) => {
+    const travel = (time, probe = null) => {
       const stamp = time + stagger,
         cycle = Math.floor(stamp / (half * 2)),
         tick = stamp - cycle * (half * 2);
@@ -705,8 +1165,11 @@ Art.traffic = (() => {
       if (probe) {
         probe.x = px;
         probe.z = pz;
-        probe.x1 = px + 1.177 * si * scale;
-        probe.z1 = pz + 1.177 * co * scale;
+        // The bed is centred 6.6 cm beyond the chassis pivot.
+        probe.x1 = px + 1.243 * si * scale;
+        probe.z1 = pz + 1.243 * co * scale;
+        probe.sin = si;
+        probe.cos = co;
         return;
       }
       group.position.set(px, 0.024, pz);
@@ -718,12 +1181,27 @@ Art.traffic = (() => {
       motion.distance = (arc - lane * yawTotal) / scale;
       motion.heading = yawTotal;
       motion.depot = delay;
-      motion.pace = pace;
+      // Transfer during the stop, while the shafts turn through the
+      // kerb. A hairpin on the road is never a delivery. Both camera
+      // distances read this exact clock, including a wait at a crossing.
+      const turned = turn >= 0.5;
+      motion.returning = back !== turned;
+      if (trolleyModel.userData.hold) {
+        // The handover occupies the whole stop. The cart is unloaded
+        // before it turns and reloaded only after it faces the road.
+        motion.transfer = delay > 0 ? (back ? 1 : -1) : 0;
+        motion.load = ease(smooth(((back ? delay : 1 - delay) - 0.682) / 0.223));
+        trolleyModel.userData.hold(motion.load);
+      }
+      motion.pace = pace * (motion.rate ?? 1);
       motion.phase = ((arc / scale + 0.473 * turns) * tau) / 1.094;
       trolleyModel.userData.roll(motion.distance, yawTotal);
       group.userData.knee = Math.cos(motion.phase) * motion.pace;
       return Math.sin(motion.phase) * motion.pace;
     };
+    motion.probe = (time, point) => travel(time, point);
+    if (delivery.way) motion.coast = travel;
+    return travel;
   }
   // Bind the canvas, braid and badges together by rest coordinates, even
   // where they share a draw call with a ring or the rigid pole. Two cached
@@ -1007,5 +1485,5 @@ Art.traffic = (() => {
     pole.userData.badge = badge;
     return pole;
   }
-  return { streets, journey, standard, trolley, payload, spray };
+  return { streets, journey, standard, trolley, payload, stow, waterLoad, spray };
 })();

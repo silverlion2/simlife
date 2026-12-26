@@ -249,11 +249,7 @@ Art.survey = (() => {
     cam.updateProjectionMatrix();
     const reach = Math.hypot(Math.max(-cam.left, cam.right), (Math.max(cam.top, -cam.bottom) + 1.2) / tilt);
     if (reach + Math.hypot(p.x, p.z) > 320) offshore(d);
-    cam.position.set(
-      p.x + back * Math.sin(p.a),
-      focusY + arm * tilt,
-      p.z + back * Math.cos(p.a),
-    );
+    cam.position.set(p.x + back * Math.sin(p.a), focusY + arm * tilt, p.z + back * Math.cos(p.a));
     cam.lookAt(p.x, focusY, p.z);
     cam.updateMatrixWorld(true);
     d.reflection = ["south", p.a.toFixed(4), p.pitch.toFixed(4), d.serial].join("/");
@@ -401,14 +397,17 @@ Art.survey = (() => {
         position(d);
       }
     }
-    if (force || d.lifeKey !== d.mask + "/" + d.selected) {
-      d.lifeKey = d.mask + "/" + d.selected;
+    const focus = d.mask + "/" + d.selected + "/" + d.path + "/" + (d.dispatch?.to ?? -1);
+    if (force || d.lifeKey !== focus) {
+      d.lifeKey = focus;
       d.life.userData.update(
         d.net,
         d.work,
         d.selected,
         d.veil,
         v.software ? 7 : v.quality === "fast" ? 11 : 17,
+        d.path,
+        d.dispatch,
       );
       d.dirty = true;
     }
@@ -611,11 +610,17 @@ Art.survey = (() => {
     }
     if (selection) {
       const specific = d.path;
-      const routes = work.walks.filter(
-        (m) => (m.from === selection.at || m.to === selection.at) && (!specific || specific === m.k),
-      );
+      const routes = d.dispatch
+        ? [d.dispatch]
+        : work.walks.filter(
+            (m) => (m.from === selection.at || m.to === selection.at) && (!specific || specific === m.k),
+          );
       if (!routes.length && selection.linked) line(selection.walk.map(B.point), copper, 2.311, true);
-      for (const m of routes) line(Art.procession.route(net, m), tones[m.k], 2.959, true);
+      for (const m of routes) {
+        const way = Art.procession.route(net, m);
+        if (m.k === 15) way.reverse();
+        line(way, m.to === B.gate ? copper : tones[m.k], 2.959, true);
+      }
     }
     for (const l of work.stages) {
       if (!map && l.linked && !B.danger(l.t)) continue;
@@ -771,8 +776,7 @@ Art.survey = (() => {
     v.seaTime.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);
     if (v.people?.visible && !v.software) v.people.userData.walk(v.t);
-    for (const hub of v.machines.children)
-      Art.automata.advance(hub, v.t);
+    for (const hub of v.machines.children) Art.automata.advance(hub, v.t);
     v.reflectHarbor();
     if (v.software) (d.cache ??= scenery()).draw(d);
     else v.gl.render(v.scene, d.camera);

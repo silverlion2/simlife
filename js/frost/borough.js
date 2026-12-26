@@ -628,6 +628,9 @@ const FrostBorough = (() => {
       from: /** @type {(any|null)[]} */ (Array(16).fill(null)),
       need: /** @type {string[]} */ ([]),
       made: /** @type {string[]} */ ([]),
+      // Transient waybill. Each bit refers to a provision actually
+      // credited to stores, or issued from stores to a shipwright.
+      cargo: 0,
       levy: 0,
       score: 0,
       warded: false,
@@ -710,6 +713,7 @@ const FrostBorough = (() => {
     const stock = c.goods;
     const reserve = stock.map((n) => Math.floor(n * [0.3, 0, 0.6][b.rules]));
     const free = (i) => stock[i] - reserve[i];
+    const shortage = (i, needed) => (stock[i] >= needed ? provisions[i] + "已预留" : "缺" + provisions[i]);
     const remove = (i, n) => {
       stock[i] -= n;
       out.used[i] += n;
@@ -720,7 +724,10 @@ const FrostBorough = (() => {
       out.harvest[i] += credit;
       out.waste[i] += n - credit;
       if (n > credit) l.need.push(provisions[i] + "仓满");
-      if (credit) l.made.push(provisions[i] + " +" + credit);
+      if (credit) {
+        l.cargo |= 1 << i;
+        l.made.push(provisions[i] + " +" + credit);
+      }
       return credit;
     };
     night.unfilled = work.vacancies;
@@ -745,8 +752,14 @@ const FrostBorough = (() => {
         0,
         Math.min(t.l, Math.floor(free(input) / 2), Math.floor((capacity - stock[input + 1]) / amount)),
       );
-      if (n < t.l)
-        l.need.push(free(input) < t.l * 2 ? "缺" + provisions[input] : provisions[input + 1] + "仓满");
+      if (n < t.l) {
+        // Report the next whole batch's bottleneck. Two free spaces
+        // cannot hold three loaves even when a mill has plenty of grain.
+        const space = capacity - stock[input + 1] - n * amount;
+        if (space < amount)
+          l.need.push(provisions[input + 1] + (space > 0 ? "需腾 " + (amount - space) + " 格" : "仓满"));
+        if (free(input) < (n + 1) * 2) l.need.push(shortage(input, (n + 1) * 2));
+      }
       if (!n) continue;
       remove(input, 2 * n);
       const made = produce(l, input + 1, n * amount);
@@ -796,7 +809,7 @@ const FrostBorough = (() => {
               if (tier < min || (t.at + c.day) % gap) continue;
               if (free(item) < 1) {
                 if (item === 3) missingCloth = true;
-                add("缺" + provisions[item]);
+                add(shortage(item, 1));
               } else remove(item, 1);
             }
           }
@@ -823,10 +836,14 @@ const FrostBorough = (() => {
       const t = l.t;
       if (t.k === 15 && l.open) {
         const progress = Math.min(t.l, free(3), free(5));
-        if (!progress) l.need.push("等布匹与陶器");
-        else {
+        if (progress < t.l) {
+          if (free(3) === progress) l.need.push(shortage(3, progress + 1));
+          if (free(5) === progress) l.need.push(shortage(5, progress + 1));
+        }
+        if (progress) {
           remove(3, progress);
           remove(5, progress);
+          l.cargo = (1 << 3) | (1 << 5);
           b.keels += progress;
           l.made.push("船材 +" + progress);
           if (b.keels >= 4) {

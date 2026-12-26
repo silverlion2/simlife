@@ -57,6 +57,7 @@ for (const name of [
     "seasonal",
     "land",
     "parcels",
+    "effects",
     "survey",
     "procession",
     "quaywalk",
@@ -804,7 +805,7 @@ test("the actual watch can wait for inspection and switching crews evicts the ol
   assert(crews.every((p) => p.parent === null));
   A.release(people);
 });
-test("a shared southern lane uses the smaller carter only from street level", () => {
+test("a shared southern lane uses the smaller carter only from street level", (t) => {
   const B = ctx.FrostBorough;
   const game = new F.World(F.initial(0));
   const quote = B.quote(game.s, B.settlement());
@@ -842,8 +843,34 @@ test("a shared southern lane uses the smaller carter only from street level", ()
     u = actor.userData;
   near(actor.scale.y, 0.709);
   assert(u.approach && u.study && !u.hitSurface.draw.visible);
-  life.userData.advance(0.05, 1.19, cam, docks);
+  // At a stop, the worker can still breathe and look around.
+  const turnAt = actor.position.clone(),
+    wheel = u.haul.distance;
+  u.haul.rate = 0;
+  u.walk(u.transit.clock, guest);
+  const posture = u.approach.pivot.matrix.clone();
+  u.haul.gestureTime += 0.71;
+  u.walk(u.transit.clock, guest);
+  assert(!u.approach.pivot.matrix.equals(posture));
+  near(actor.position.distanceTo(turnAt), 0);
+  near(u.haul.distance, wheel);
+  const far = { ...guest, x: 0, z: -8 };
+  const walking = t.mock.method(u, "walk");
+  life.userData.advance(0.05, 1.19, cam, docks, far);
   assert(!u.study && u.hitSurface.draw.visible && !u.approach.root.visible);
+  assert.equal(walking.mock.callCount(), 1, "dismissing the close-up still restores the distant cart");
+  for (let i = 1; i <= 35; i++) {
+    life.userData.advance(0.11, 1.19 + i * 0.11, cam, docks, far);
+    const p = {};
+    u.haul.probe(u.transit.clock, p);
+    near(actor.position.x, p.x);
+    near(actor.position.z, p.z);
+    near(Math.sin(actor.rotation.y), p.sin);
+  }
+  assert.equal(walking.mock.callCount(), 1, "the invisible driver skips skinning");
+  assert.notEqual(wheel, u.haul.distance, "the vehicle still advances along its route");
+  life.userData.advance(0.05, 5.09, cam, docks);
+  assert.equal(walking.mock.callCount(), 2, "the full planning view needs every driver");
   life.userData.update(net, { stages: [], walks: [] }, -1, null, 4);
   assert.equal(actor.parent, null);
   assert.equal(life.userData.studies.length, 0);
@@ -1777,4 +1804,566 @@ test("a raised watchtower clears the controls and the exposed bridge stays clear
   }
   A.release(v.scene);
   assert.equal(released, 2);
+});
+
+test("south quay silhouettes fit either wagon and stow without leaving a floating load", () => {
+  for (const fine of [false, true]) {
+    const fingerprints = new Set();
+    for (const mask of [1, 2, 4, 8, 16, 32, 64, 128, 132, 144, 40, A.traffic.waterLoad]) {
+      const cart = new T.Group(),
+        move = A.traffic.stow(cart, mask, fine);
+      move(1);
+      const full = scan(cart);
+      const box = new T.Box3().setFromObject(cart, true);
+      assert(box.min.x >= -0.31 && box.max.x <= 0.31);
+      assert(box.min.y >= 0.436 && box.max.y <= 1.01);
+      assert(box.min.z >= -0.329 && box.max.z <= 0.465);
+      assert(full.tris > 0 && full.tris <= (fine ? 2550 : 1150));
+      fingerprints.add(full.colour);
+      move(0);
+      assert.equal(scan(cart).draws, 0);
+      move(1);
+      assert.deepEqual(scan(cart), full);
+      A.release(cart);
+    }
+    assert.equal(fingerprints.size, 12);
+  }
+});
+
+test("a baker turns back empty in both street rigs, including the merged skin at a sharp corner", () => {
+  const B = ctx.FrostBorough,
+    walk = vm.runInContext("FrostQuayWalk", ctx);
+  const g = new F.World(F.initial(0));
+  assert(C.develop(g, B.quote(g.s, B.settlement())));
+  const baseline = structuredClone(g.s);
+  const net = B.network(g.s.civic.south.tiles);
+  const work = C.outlook(g.s, F.route(g.s)).result.ledger.south;
+  const life = A.procession.newLife();
+  life.userData.update(net, work, -1, null);
+  const u = life.children.find((p) => p.userData.line?.k === 5).userData;
+  const { haul, worker, line, delivery } = u;
+  assert.equal(delivery.cargo, 2);
+  const stagger = ((worker.index + 3) * 0.347) % 1;
+  const clock = (q) => (2 + q - stagger) * haul.cycle;
+  const w = { quay: { work } },
+    p = { quay: line.from, dispatch: line, cargo: delivery.cargo };
+  const docks = new T.Group();
+  docks.userData.mills = new Map();
+  life.userData.advance(0.016, 1, new T.PerspectiveCamera(), docks);
+  const visitor = { x: 0, z: B.point(25).z, quay: { work, net, life }, pace: 0, interest: p };
+  const priority = () => {
+    const candidates = [];
+    walk.find(visitor, (pos, hit, radius, bias) => {
+      if (hit.dispatch) candidates.push({ line: hit.dispatch, radius, bias });
+    });
+    return candidates;
+  };
+  const car = life.children.find((a) => a.userData === u);
+  const read = priority().find((entry) => entry.line === line);
+  assert(priority().some((entry) => entry.radius < read.radius && entry.bias > read.bias));
+  visitor.pace = 1;
+  assert(priority().every((entry) => entry.radius < read.radius && entry.bias > read.bias));
+  visitor.pace = 0;
+  car.visible = false;
+  assert(!priority().some((entry) => entry.line === line), "a lost target is discarded immediately");
+  car.visible = true;
+  for (const close of [false, true]) {
+    u.study = close;
+    const visit = close ? { steady: true } : null;
+    for (const phase of [0.08, 0.29, 0.59, 0.76, 1.12]) {
+      u.walk(clock(phase), visit);
+      const empty = phase > 0.5 && phase < 1;
+      assert.equal(haul.returning, empty);
+      assert.equal(haul.load, Number(!empty));
+      const joint = (close ? u.approach.carriage.deck : haul.cart).getObjectByName("南堤货物");
+      assert.equal(joint.visible, !empty);
+      const skin = close ? u.approach.root.userData.hitSurface : u.hitSurface;
+      const pos = skin.geom.attributes.position.array;
+      let top = -Infinity;
+      for (const part of skin.parts)
+        if (part.joint === joint)
+          for (let i = part.offset + 1; i < part.offset + part.p.length; i += 3) top = Math.max(top, pos[i]);
+      // The joint has already been batched with the driver. Hiding only
+      // its source mesh would leave the loaves hovering over the bed.
+      assert(empty ? Math.abs(top - 0.413) < 0.011 : top > 0.72);
+      const [name, detail] = walk.describe(w, { ...p, returning: haul.returning });
+      assert.match(name, empty ? /空车回程/ : /配送车去程/);
+      assert.match(detail, empty ? /老城仓库 → .*今夜计划 面包/ : /→ 老城仓库.*今夜预计运送 面包/);
+    }
+    // Sample the depot pause, excluding the road's intermediate pivots.
+    for (const [entry, end] of [
+      [0.5, 0],
+      [1, 1],
+    ]) {
+      const visitAt = (delay) => u.walk(clock(entry) - (1 - delay) * 1.27, visit);
+      visitAt(0);
+      near(haul.load, 1 - end);
+      visitAt(end ? 0.79 : 0.21);
+      assert(haul.load > 0 && haul.load < 1);
+      for (const delay of [0.21, 0.41, 0.59, 0.79]) {
+        visitAt(delay);
+        const { returning, transfer } = haul;
+        const [name, order] = walk.describe(w, { ...p, returning, transfer });
+        assert.match(name, end ? /停靠取货/ : /停靠卸货/);
+        assert.match(order, /→ 老城仓库.*今夜计划 面包/);
+      }
+      visitAt(0.99);
+      near(haul.load, end);
+    }
+  }
+  A.release(life);
+  assert.deepEqual(g.s, baseline);
+});
+
+test("street dispatches track provisions, orders and the last meal without rebuilding the district each frame", (t) => {
+  const B = ctx.FrostBorough,
+    walk = vm.runInContext("FrostQuayWalk", ctx);
+  const I = require("../../js/frost/itinerary");
+  const g = new F.World(F.initial(0)),
+    s = g.s;
+  assert(C.develop(g, B.quote(s, B.settlement())));
+  const baker = s.civic.south.tiles.find((t) => t.k === 5);
+  assert(C.develop(g, B.quote(s, [{ op: "priority", at: baker.at, priority: 0 }])));
+  const c = s.civic;
+  c.goods.fill(0);
+  c.goods[1] = c.goods[6] = 2;
+  const view = {
+      scene: new T.Scene(),
+      landscape: new T.Group(),
+      game: g,
+      software: true,
+      feedback: 0,
+      sun: new T.DirectionalLight(),
+      gl: { shadowMap: {} },
+      water: { reflection: { embankment: { value: 0 } } },
+    },
+    w = {};
+  const ledger = t.mock.method(C, "outlook");
+  const build = t.mock.method(A.parcels, "assemble");
+  const before = structuredClone(s);
+  walk.init(view, w);
+  const street = w.quay;
+  const car = (k) => street.life.children.find((p) => p.userData.line?.k === k);
+  const water = car(2);
+  const menu = () => car(3).userData.delivery.cargo;
+  assert.equal(water.userData.delivery.cargo, A.traffic.waterLoad);
+  assert.equal(menu(), 2);
+  for (let i = 0; i < 120; i++) assert(!walk.refresh(view, w));
+  assert.deepEqual(s, before);
+  assert.equal(ledger.mock.callCount(), 1);
+  const previous = car(3);
+  const cam = new T.PerspectiveCamera();
+  for (let i = 0; i < 8; i++) street.life.userData.advance(0.05, 2 + i * 0.05, cam, street.docks);
+  const clock = previous.userData.transit.clock;
+  assert(Number.isFinite(clock));
+  previous.userData.study = true;
+  previous.userData.walk(clock, { steady: true });
+  assert(previous.userData.approach.root.visible);
+  const at = previous.position.clone();
+  const yaw = previous.rotation.y,
+    distance = previous.userData.haul.distance;
+  assert(C.pack(g, 0));
+  assert(!walk.refresh(view, w));
+  assert.equal(menu(), 0);
+  assert(!car(3).getObjectByName("南堤货物"));
+  near(car(3).position.distanceTo(at), 0);
+  near(car(3).rotation.y, yaw);
+  near(car(3).userData.haul.distance, distance);
+  near(car(3).userData.transit.clock, clock);
+  assert.equal(previous.parent, null);
+  assert(!street.life.userData.studies.includes(previous));
+  // Sign a single leg on this very route, followed by the fishing run.
+  // Today has not changed and no fish have been paid yet.
+  assert(I.sign(g, 3, [[F.route(s), 1]]));
+  const signed = structuredClone(s);
+  assert(!walk.refresh(view, w));
+  assert.deepEqual(s, signed);
+  assert.equal(menu(), 64);
+  near(car(3).position.distanceTo(at), 0);
+  assert.equal(c.goods[6], 0);
+  assert.equal(car(2), water);
+  assert(I.stop(s));
+  assert(!walk.refresh(view, w));
+  assert.equal(menu(), 0);
+  assert(C.unpack(g));
+  assert(!walk.refresh(view, w));
+  assert.equal(menu(), 2);
+  assert.equal(build.mock.callCount(), 1);
+  assert.equal(ledger.mock.callCount(), 5);
+  assert.equal(car(2), water);
+  walk.stop(view, w);
+  assert.equal(view.water.reflection.embankment.value, 0);
+  assert.equal(street.life.parent, null);
+  assert.equal(street.docks.parent, null);
+});
+
+test("a mixed shipment sheds full compartments and restarts when capacity returns, with the shipwright inbound", () => {
+  const B = ctx.FrostBorough,
+    walk = vm.runInContext("FrostQuayWalk", ctx);
+  const s = F.initial(0),
+    c = s.civic;
+  // Use the actual developed layout and inhabited houses so that every
+  // workplace has its full shift in this isolated forecast.
+  s.buildings[0].level = 3;
+  const q = B.quote(s, B.quarter());
+  assert.equal(q.error, "");
+  c.open = true;
+  c.south = B.initial();
+  c.south.tiles = q.tiles;
+  for (const t of q.tiles) if (t.k === 1) t.h = 19;
+  const net = B.network(q.tiles),
+    room = C.roster(s).capacity;
+  const mask = new Set(q.tiles.map((t) => t.at));
+  const life = A.procession.newLife();
+  const car = (k) => life.children.find((p) => p.userData.line?.k === k).userData;
+  const panel = (u, returning = false) =>
+    walk.describe(
+      { quay: { work: life.userData.work } },
+      {
+        quay: u.line.from,
+        dispatch: u.line,
+        cargo: u.delivery.cargo,
+        returning,
+      },
+    );
+  // The raw material switches between clay and flax on alternate nights.
+  for (const [day, spice, raw, expected, route = 0] of [
+    [0, 10, 10, 144],
+    [0, room, 10, 16],
+    [1, room, 10, 4],
+    [1, room, room, 0],
+    [1, 10, room, 128],
+    // A returning forest patrol takes the final flax space before
+    // tonight's imports. Switching to fish leaves room for one bale.
+    [1, 10, room - 1, 128],
+    [1, 10, room - 1, 132, 3],
+  ]) {
+    c.day = day;
+    c.goods.fill(10);
+    c.goods[7] = spice;
+    c.goods[day ? 2 : 4] = raw;
+    const before = structuredClone(s);
+    const quote = C.outlook(s, route),
+      work = quote.result.ledger.south;
+    assert.equal(work.vacancies, 0);
+    life.userData.update(net, work, -1, mask, 24);
+    const merchant = car(13),
+      ship = car(15);
+    assert.equal(merchant.delivery.cargo, expected);
+    assert.equal(!!merchant.haul.cart.getObjectByName("南堤货物"), !!expected);
+    assert.equal(ship.delivery.cargo, 40);
+    near(ship.delivery.way[0].z, B.shore - 9.81);
+    assert.match(panel(ship)[1], /老城仓库 → .*布匹、陶器/);
+    assert.match(panel(ship, true)[1], /→ 老城仓库/);
+    for (const k of [7, 8, 9, 14]) {
+      const service = car(k);
+      assert.equal(service.delivery.cargo, null);
+      assert(!service.haul.cart.getObjectByName("南堤货物"));
+      assert.doesNotMatch(panel(service, true)[0], /空车/);
+    }
+    const [name, detail] = panel(merchant);
+    if (!expected) {
+      assert.match(name, /空车/);
+      assert.match(detail, /仓满/);
+    } else {
+      for (const i of [2, 4, 7]) assert.equal(detail.includes(B.provisions[i]), !!(expected & (1 << i)));
+    }
+    assert.deepEqual(s, before);
+    const real = C.advance(before, route, C.pace, true).ledger.south;
+    assert.equal(real.by.get(merchant.line.from).cargo, expected);
+    assert.deepEqual(before.civic, quote.next.civic);
+  }
+  c.goods.fill(0);
+  const unpaid = C.outlook(s, 3);
+  life.userData.update(net, unpaid.result.ledger.south, -1, mask, 24);
+  assert.equal(car(15).delivery.cargo, 0);
+  assert.match(panel(car(15))[1], /缺陶器/);
+  assert.doesNotMatch(panel(car(15))[1], /缺布匹/);
+  assert.equal(unpaid.next.civic.south.keels, c.south.keels);
+  A.release(life);
+});
+
+test("a household distinguishes a reserved final item from an empty shelf without taking the reserve", () => {
+  const B = ctx.FrostBorough,
+    s = F.initial(0),
+    c = s.civic;
+  s.buildings[0].level = 3;
+  const layout = B.quote(s, B.quarter());
+  assert.equal(layout.error, "");
+  c.open = true;
+  c.south = B.initial();
+  c.south.tiles = layout.tiles;
+  for (const t of layout.tiles) {
+    if (t.k === 1) t.h = 19;
+    if ([11, 12, 13, 14, 15].includes(t.k)) t.priority = 0;
+  }
+  for (const kept of [true, false]) {
+    c.goods.fill(2);
+    c.goods[1] = 28;
+    c.south.rules = kept ? 2 : 1;
+    const live = structuredClone(s),
+      quote = C.outlook(s, 3);
+    const report = quote.result.ledger.south.homes.flatMap((home) => home.need);
+    for (const i of [3, 5, 7]) {
+      const name = B.provisions[i];
+      assert.equal(report.includes(name + "已预留"), kept);
+      assert.equal(report.includes("缺" + name), !kept);
+      assert.equal(quote.next.civic.goods[i], kept ? 1 : 0);
+    }
+    C.advance(live, 3, C.pace, true);
+    assert.deepEqual(live.civic, quote.next.civic);
+  }
+});
+
+test("a full shelf, room for two loaves and reserved grain each block baking for the right reason", () => {
+  const B = ctx.FrostBorough;
+  const g = new F.World(F.initial(0)),
+    s = g.s,
+    c = s.civic;
+  assert(C.develop(g, B.quote(s, B.settlement())));
+  const site = (k) => c.south.tiles.find((t) => t.k === k).at;
+  assert(C.develop(g, B.quote(s, [{ op: "priority", at: site(4), priority: 0 }])));
+  const room = C.roster(s).capacity;
+  for (const [grain, slots, rule, reason] of [
+    [2, 0, 1, "面包仓满"],
+    [2, 1, 1, "面包需腾 2 格"],
+    [2, 2, 1, "面包需腾 1 格"],
+    [2, 3, 2, "小麦已预留"],
+    [1, 3, 1, "缺小麦"],
+    [2, 3, 1, ""],
+  ]) {
+    c.goods.fill(0);
+    c.goods[0] = grain;
+    c.goods[1] = room - slots;
+    B.regulate(g, rule);
+    const copy = structuredClone(s),
+      quote = C.outlook(s, F.route(s));
+    assert.deepEqual(s, copy);
+    const forecast = quote.result.ledger.south.by.get(site(5));
+    assert.equal(forecast.need.join(""), reason);
+    assert.equal(forecast.cargo, reason ? 0 : 2);
+    const arrived = C.advance(copy, F.route(s), C.pace, true);
+    assert.deepEqual(arrived.ledger.south.by.get(site(5)).made, forecast.made);
+    assert.equal(copy.civic.goods[0], reason ? grain : 0);
+    assert.deepEqual(copy.civic, quote.next.civic);
+  }
+});
+
+test("a busy well and a short-stocked market show assigned runs unless the player follows another stop", () => {
+  const B = ctx.FrostBorough,
+    walk = vm.runInContext("FrostQuayWalk", ctx);
+  const s = F.initial(0),
+    c = s.civic;
+  s.buildings[0].level = 3;
+  const q = B.quote(s, B.quarter());
+  c.open = true;
+  c.south = B.initial();
+  c.south.tiles = q.tiles;
+  for (const t of q.tiles) {
+    if (t.k === 1) t.h = 19;
+    if ([4, 5, 6, 8].includes(t.k)) t.priority = 0;
+  }
+  for (const day of [18, 72]) {
+    c.day = day;
+    c.goods.fill(0);
+    c.goods[1] = day % 14;
+    const work = C.outlook(s, day % 4).result.ledger.south;
+    const served = (v) => (v.k === 2 ? work.by.get(v.to).open : work.by.get(v.to).meal >= 0);
+    for (const line of A.procession.transports(work, -1)) {
+      if (![2, 3].includes(line.k)) continue;
+      const calls = work.walks.filter((v) => v.from === line.from);
+      if (calls.some(served)) assert(served(line));
+    }
+    const closed = work.walks.find((v) => v.k === 2 && !served(v));
+    assert(closed);
+    const [first] = A.procession.transports(work, closed.from, 0, closed);
+    assert.equal(first, closed);
+    const [name, detail] = walk.describe({ quay: { work } }, { quay: first.from, dispatch: first, cargo: 0 });
+    assert.match(name, /空车去程/);
+    assert.match(detail, /浴场已停工/);
+  }
+});
+
+test("selected southern services win a visible run and carts yield through the same bends without clipping", (t) => {
+  const B = ctx.FrostBorough;
+  // The other tests check both worker meshes. Keep every journey and
+  // axle but omit the skin updates for this longer fixed-world sweep.
+  t.mock.method(A.residents, "porter", (pass, index) => {
+    const p = new T.Group();
+    const move = A.traffic.journey(p, pass, index);
+    p.userData.delivery = pass;
+    p.userData.walk = (time) => move(time);
+    return p;
+  });
+  for (const mature of [false, true]) {
+    const s = F.initial(0),
+      c = s.civic;
+    if (mature) {
+      s.buildings[0].level = 3;
+      const q = B.quote(s, B.quarter());
+      assert.equal(q.error, "");
+      c.open = true;
+      c.south = B.initial();
+      c.south.tiles = q.tiles;
+      for (const t of q.tiles) if (t.k === 1) t.h = 19;
+      c.goods.fill(10);
+    } else assert(C.develop(new F.World(s), B.quote(s, B.settlement())));
+    const before = structuredClone(s);
+    const net = B.network(c.south.tiles),
+      work = C.outlook(s, F.route(s)).result.ledger.south;
+    for (const l of work.stages) l.t = net.cells[l.at];
+    const mask = new Set(work.stages.map((l) => l.at));
+    for (const v of work.walks) {
+      const list = [...A.procession.transports(work, v.to, v.k)];
+      assert.equal(list[0], v);
+      assert.equal(new Set(list.map((l) => l.from)).size, list.length);
+      // An E inspection starts on the provider, but singles out the
+      // visited destination even when that home is served last.
+      const trace = A.procession.trace(work, { ...v, path: [] });
+      assert.equal(trace, v);
+      assert.equal(A.procession.transports(work, v.from, 0, trace)[0], v);
+      assert.equal(A.procession.trace(work, { ...v, to: B.gate }), null);
+    }
+    for (const line of A.procession.transports(work, -1)) {
+      if (line.to !== B.gate) continue;
+      const applied = A.procession.trace(work, { ...line, path: [] });
+      assert.deepEqual([...applied.path], [...line.path]);
+      assert.equal(A.procession.trace(work, { ...line, k: 7 }), null);
+      const desk = structuredClone(s);
+      desk.civic.south.tiles.find((t) => t.at === line.from).priority = 0;
+      const next = C.outlook(desk, F.route(desk)).result.ledger.south;
+      assert.equal(A.procession.trace(next, line), null, "stopping a shop clears its traced route");
+    }
+    const scene = A.procession.newLife(),
+      u = scene.userData;
+    u.update(net, work, -1, mask, mature ? 17 : 7);
+    const vehicles = scene.children.filter((p) => p.userData.delivery);
+    assert.equal(vehicles.length, mature ? 17 : 5);
+    const cam = new T.PerspectiveCamera(),
+      docks = { userData: { mills: new Map() } };
+    let stopped = false,
+      easing = false,
+      elapsed = 0;
+    const entry = new Map();
+    // Check the four actual bed corners in the other cart's frame.
+    // A point at the axle alone misses side swipes on a tight turn.
+    function corners(a, b) {
+      for (const x of [-0.271, 0.271])
+        for (const z of [-0.31, 0.31]) {
+          const dx = a.x - b.x + x * a.c + z * a.s;
+          const dz = a.z - b.z - x * a.s + z * a.c;
+          assert(Math.abs(dx * b.c - dz * b.s) >= 0.261 || Math.abs(dx * b.s + dz * b.c) >= 0.3);
+        }
+    }
+    for (let frame = 0; frame < 640; frame++) {
+      const dt = [0, 0.033, 0.059, 0.156, 0.016][frame % 5];
+      elapsed += dt;
+      u.advance(dt, elapsed, cam, docks);
+      const discs = [],
+        beds = [];
+      for (const p of vehicles) {
+        const d = p.userData;
+        assert(p.visible && !d.transit.queued);
+        if (!frame) entry.set(p, d.transit.clock);
+        if (elapsed > 1 && d.haul.rate === 0) stopped = true;
+        if (d.haul.rate > 0.04 && d.haul.rate < 0.96) easing = true;
+        const a = p.rotation.y;
+        const c = Math.cos(a),
+          s = Math.sin(a);
+        const bed = { c, s, x: p.position.x + 0.883 * s, z: p.position.z + 0.883 * c };
+        for (const b of beds) {
+          const dx = b.x - bed.x,
+            dz = b.z - bed.z;
+          if (dx * dx + dz * dz < 0.72) {
+            corners(b, bed);
+            corners(bed, b);
+          }
+        }
+        beds.push(bed);
+        // Independent footprints at the driver's chest and loaded deck.
+        for (const [along, r] of [
+          [0.041, 0.225],
+          [0.858, 0.334],
+        ]) {
+          const x = p.position.x + Math.sin(a) * along,
+            z = p.position.z + Math.cos(a) * along;
+          for (const q of discs) {
+            if (p === q.p) continue;
+            const dx = q.x - x,
+              dz = q.z - z,
+              min = q.r + r - 0.035;
+            assert(dx * dx + dz * dz >= min * min);
+          }
+          discs.push({ p, x, z, r });
+        }
+      }
+    }
+    assert(stopped && easing);
+    for (const p of vehicles) {
+      const { transit, haul } = p.userData;
+      assert(transit.clock - entry.get(p) > elapsed * 0.55);
+      const at = p.position.clone(),
+        distance = haul.distance,
+        yaw = p.rotation.y;
+      const next = {};
+      haul.probe(transit.clock + 2, next);
+      assert(Number.isFinite(next.x1 + next.z1));
+      // A prediction, a paused render or refreshing the same service
+      // must not advance the actor or cause it to change phase.
+      u.update(net, work, -1, mask, mature ? 17 : 7);
+      u.advance(0, elapsed, cam, docks);
+      near(p.position.distanceTo(at), 0);
+      near(p.rotation.y, yaw);
+      near(haul.distance, distance);
+    }
+    assert.deepEqual(s, before);
+    A.release(scene);
+  }
+});
+
+test("a one-square handover reserves its turn while another crew can serve a different house", () => {
+  const B = ctx.FrostBorough,
+    s = F.initial(0);
+  s.buildings[0].level = 3;
+  const road = B.avenue(8, 0, 8, 11),
+    lot = (x, y, k) => B.place(B.index(x, y), k);
+  const q = B.quote(s, [
+    ...road,
+    ...road.map(({ at }) => ({ op: "rise", at })),
+    lot(7, 11, 1),
+    lot(7, 7, 2),
+    lot(9, 7, 8),
+    lot(9, 9, 3),
+    lot(9, 10, 9),
+    lot(9, 11, 7),
+    lot(7, 3, 1),
+    lot(9, 5, 2),
+    lot(9, 2, 3),
+    lot(10, 2, 10),
+    lot(6, 1, 4),
+  ]);
+  assert.equal(q.error, "");
+  const c = s.civic;
+  c.open = true;
+  c.south = B.initial();
+  c.south.tiles = q.tiles;
+  c.goods.fill(14);
+  for (const t of q.tiles) if (t.k === 1) t.h = 19;
+  const before = structuredClone(s);
+  const work = C.outlook(s, F.route(s)).result.ledger.south;
+  const home = B.index(7, 11),
+    curb = B.index(8, 11);
+  const patrol = [...A.procession.transports(work, home, 7)];
+  assert.equal(patrol[0].k, 7);
+  assert.equal(patrol[0].to, home);
+  assert.deepEqual([...patrol[0].path], [curb]);
+  assert(!patrol.slice(1).some((v) => v.path[0] === curb || v.path.at(-1) === curb));
+  const lunch = patrol.find((v) => v.k === 3);
+  assert.equal(lunch.to, B.index(7, 3));
+  const market = [...A.procession.transports(work, home, 3)];
+  assert.equal(market[0].k, 3);
+  assert.equal(market[0].to, home);
+  assert(market.some((v) => v.k === 7 && v.path.length > 1));
+  assert(work.walks.includes(lunch) && work.walks.includes(market[0]));
+  assert.deepEqual(s, before);
 });

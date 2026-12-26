@@ -31,6 +31,7 @@ function profile() {
 
 const fine = process.argv.includes("--fine");
 const steady = process.argv.includes("--steady");
+const freight = process.argv.includes("--freight");
 async function verify({ context, key, origin, open, ready, saved, shot, check }) {
   const s = profile();
   const p = await open(context, "empty");
@@ -73,6 +74,80 @@ async function verify({ context, key, origin, open, ready, saved, shot, check })
   await wait("#buildHud");
   await press("w");
   await wait("#streetWatch");
+  if (freight) {
+    await press("F6");
+    await read("南堤桥门");
+    await p.keyboard.down("w");
+    try {
+      await p.waitForFunction(() => document.querySelector("#streetTitle")?.textContent.includes("I2"));
+    } finally {
+      await p.keyboard.up("w");
+    }
+    await p.mouse.move(481, 254);
+    await p.mouse.down({ button: "right" });
+    await p.mouse.move(481, 345, { steps: 2 });
+    await p.mouse.up({ button: "right" });
+    const approach = () =>
+      p.waitForFunction(() => {
+        const el = document.querySelector("#strollAct");
+        return el?.offsetWidth && /今夜预计运送|今夜计划/.test(el.innerText) && el.innerText.includes("追踪");
+      });
+    await approach();
+    await snap("freight-stride");
+    // Read the public address on the exact keydown. A different cart
+    // may already be passing by the time a screenshot has been saved.
+    const receipt = p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          window.addEventListener(
+            "keydown",
+            () => {
+              const el = document.querySelector("#strollAct");
+              resolve([el.querySelector("strong")?.innerText, el.querySelector("small")?.innerText]);
+            },
+            { capture: true, once: true },
+          ),
+        ),
+    );
+    await approach();
+    await press("e");
+    const [plate, order] = await receipt;
+    assert.match(plate, /配送车去程|空车回程|停靠取货|停靠卸货/);
+    assert.match(order, /→.*今夜/);
+    const name = plate.split(/[ 　·]/)[0];
+    await wait("#southHud .sq-heading");
+    const heading = await p.innerText("#southHud .sq-heading");
+    assert(heading.includes(name), "wrong workshop for " + plate + " " + heading);
+    const source = heading.match(/[A-Q]\d+/)[0];
+    const target = order.match(/[A-Q]\d+|老城仓库/g).find((address) => address !== source);
+    const trip = p.locator("#southHud .sq-trip");
+    await trip.waitFor();
+    assert((await trip.innerText()).includes(target));
+    await snap("freight-desk");
+    await trip.click();
+    if (target === "老城仓库") {
+      await wait(".sq-modal");
+      assert.match(await p.innerText(".sq-modal"), /全城仓库/);
+      await press("Escape");
+      await gone(".sq-modal");
+    } else {
+      const workshop = B.ground.find((i) => B.address(i) === source);
+      const service = B.types.find((t) => t.name === name);
+      await wait('#southHud .sq-paths .on[data-sq="path:' + service.k + '"]');
+      assert((await p.innerText(".sq-heading")).includes(target));
+      await snap("freight-door");
+      await p.locator('#southHud [data-sq="locate:' + workshop + '"]').click();
+      assert((await p.innerText(".sq-heading")).includes(source));
+      assert.equal(await trip.count(), 0);
+    }
+    await press("j");
+    await wait("#strollHud");
+    await read(name);
+    await snap("freight-return");
+    await compare();
+    console.log("PASS followed", plate, order, "to", heading.replaceAll("\n", " "));
+    return;
+  }
   for (let id = 0; id < 3; id++) {
     const service = W.services[id];
     await press("j");
@@ -169,7 +244,7 @@ if (require.main === module)
   desktop("streetcraft", verify, {
     width: fine ? 1280 : 960,
     height: fine ? 720 : 600,
-    timeout: 56000,
+    timeout: freight ? 132000 : 56000,
   }).catch((e) => {
     console.error(e);
     process.exitCode = 1;
