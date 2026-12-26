@@ -141,17 +141,19 @@ Art.contours = (() => {
       grids.set(geom, { normal: bucket.loops, compact: bucket.compact.loops, omit: bucket.compact.omitted });
   }
   const select = (i, n, k) => (k === n ? i : Math.round((Math.round((i * k) / n) * n) / k));
-  function append(dst, g, offset, low = false) {
+  function append(dst, g, offset, low = false, start = dst.length, scratch = null) {
+    let head = start;
     const a = g.index.array,
       row = grids.get(g),
       loops = (low ? row?.compact : row?.normal) || [],
       omit = low && row?.omit;
     if (!loops.length && !omit) {
-      for (let i = 0; i < a.length; i++) dst.push(a[i] + offset);
-      return;
+      for (let i = 0; i < a.length; i++) dst[head++] = a[i] + offset;
+      return head;
     }
-    const map = new Uint32Array(g.attributes.position.count);
-    for (let i = 0; i < map.length; i++) map[i] = i + offset;
+    const points = g.attributes.position.count;
+    const map = scratch ?? new Uint32Array(points);
+    for (let i = 0; i < points; i++) map[i] = i + offset;
     for (let k = 0; k < loops.length; k += 5) {
       const base = loops[k],
         cols = loops[k + 1],
@@ -169,9 +171,43 @@ Art.contours = (() => {
       const u = map[a[i]],
         v = map[a[i + 1]],
         w = map[a[i + 2]];
-      if (u !== v && v !== w && w !== u && u !== 0xffffffff && v !== 0xffffffff && w !== 0xffffffff)
-        dst.push(u, v, w);
+      if (u !== v && v !== w && w !== u && u !== 0xffffffff && v !== 0xffffffff && w !== 0xffffffff) {
+        dst[head++] = u;
+        dst[head++] = v;
+        dst[head++] = w;
+      }
     }
+    return head;
+  }
+  // A display pass can never add triangles. Share one temporary index
+  // list and one part-sized remap across both passes. Only the exact
+  // final slices can outlive this call, including after a costume change.
+  function levels(parts, indices, vertices) {
+    let normal = false,
+      fast = false,
+      maxPart = 0;
+    for (const part of parts) {
+      const g = part.mesh.geometry,
+        grid = grids.get(g);
+      if (!grid) continue;
+      if (grid.normal?.length) normal = true;
+      if (grid.compact?.length || grid.omit?.length) fast = true;
+      maxPart = Math.max(maxPart, g.attributes.position.count);
+    }
+    if (!normal && !fast) return null;
+    const scratch = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+    const map = new Uint32Array(maxPart);
+    function pass(low, limit) {
+      let head = 0;
+      for (const part of parts) head = append(scratch, part.mesh.geometry, part.offset / 3, low, head, map);
+      if (!head || head >= limit * 0.93) return null;
+      const view = scratch.subarray(0, head);
+      if (vertices > 65535 && !view.some((i) => i >= 65535)) return new Uint16Array(view);
+      return view.slice();
+    }
+    const regular = normal ? pass(false, indices) : null;
+    const compact = fast ? pass(true, regular?.length ?? indices) : null;
+    return regular || compact ? { regular, compact } : null;
   }
   function exactPick(ray, hits) {
     const current = this.geometry;
@@ -182,18 +218,18 @@ Art.contours = (() => {
       this.geometry = current;
     }
   }
-  function attach(draw, indices, lowest) {
+  function attach(draw, { regular, compact }) {
     const full = draw.geometry;
     const variant = (list, source) => {
-      if (!list?.length || list.length >= source.index.count * 0.93) return source;
+      if (!list) return source;
       const g = new T.BufferGeometry();
       for (const name in full.attributes) g.setAttribute(name, full.attributes[name]);
-      g.setIndex(list);
+      g.setIndex(new T.BufferAttribute(list, 1));
       g.boundingSphere = full.boundingSphere;
       return g;
     };
-    const normal = variant(indices, full),
-      fast = variant(lowest, normal);
+    const normal = variant(regular, full),
+      fast = variant(compact, normal);
     if (fast === full) return;
     records.set(draw, { full, normal, fast });
     draw.raycast = exactPick;
@@ -222,5 +258,17 @@ Art.contours = (() => {
     for (const group of new Set([g.full, g.fast, g.normal])) if (group !== o.geometry) group.dispose();
     records.delete(o);
   }
-  return { actor, measuring: () => measuring, section, sweep, note, append, attach, choose, photo, dispose };
+  return {
+    actor,
+    measuring: () => measuring,
+    section,
+    sweep,
+    note,
+    append,
+    levels,
+    attach,
+    choose,
+    photo,
+    dispose,
+  };
 })();

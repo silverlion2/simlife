@@ -105,3 +105,7 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 
 - Rebuild from the manifest, run `npm run test:frost:streets`, `npm run test:frost:depot`, `npm run test:frost:canto`, `npm run test:frost:records` and the isolated combat rig suites. Retest normal difficulty using earned equipment and both presentation modes. Record separate results for simulated battles, hands-on input, packaged web files and native executables.
 - Review the downloadable manifest for excluded source-only material and developer-only builds. Begin an ordinary new campaign on clean storage. Check timestamped backups, cross-profile rejection and recovery after interruption. Preserve links to earlier releases for rollback and use a separate release tag for each tested build.
+
+- Compare a fresh mainland battle, a late duel and a city walk at both compact and wide desktop sizes. Inspect helmet scale, waist, grounded feet, the sword hand and shield at contact. Test combat picking after switching cameras.
+- Inspect a drop, compare the same slot, mark it, walk to it and verify the actual bag or salvage outcome. Close and reopen the game to check filters and earned ornaments. Review a draft in town and discard it. Compare inventory, routes and buildings before and after.
+- Run the mirror, optics, loot, photography and district checks listed in the test matrix before packaging. Reopen the portable build without a connection. Compare a fresh save with an imported campaign and verify a safe exit back to town.

@@ -248,7 +248,7 @@ const FrostPC = (() => {
     const boss = t.kind === 2,
       zone = g.zone;
     const name =
-      (g.vigil || g.boarding) && t.name ? t.name :
+      (g.vigil || g.boarding || g.prism) && t.name ? t.name :
       t.roadborn != null ? FrostRoadborn.names[t.roadborn] :
       t.mooring != null ? FrostCanto.names[t.mooring] :
       t.hollow != null

@@ -759,6 +759,7 @@ Art.bestiary = (() => {
   function dress(p, head, torso, arms, legs) {
     const loops = [];
     [grove, furnace, court][p.zone](p, head, torso, arms, legs, loops);
+    if (p.boss && !p.vault) loops.push(Art.diadem.fit(p, head));
     trophies(p, torso, loops);
     return (u, t) => {
       for (const move of loops) move(u, t);

@@ -139,6 +139,7 @@ const FrostPhysics = (() => {
   ];
   function profile(g, u) {
     if (u === g.h) return knight;
+    if (u.lookingGlass) return [0.611, 2.67, 1.426, 1.772, 0.542];
     if (u.mooring != null) return stay;
     if (u.boarder != null) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).officers[u.boarder];
     if (u.marionette) return puppet;
@@ -818,7 +819,7 @@ const FrostPhysics = (() => {
       let gap = hypot(nx, nz);
       // Use the circular wall normal even if an axis was accepted by
       // the sliding floor solver. On grids, use the blocked component.
-      if (!g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > 10.35) {
+      if (!g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > (g.prism?9.6:10.35)) {
         nx = x;
         nz = z;
         gap = hypot(x, z);

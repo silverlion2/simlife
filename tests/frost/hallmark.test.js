@@ -145,6 +145,8 @@ test("only the selected standard boss can progress a bounty, victory without a b
     "practice",
     "caravan",
     "vigil",
+    "boarding",
+    "prism",
     "finale",
     "hunt",
     "result",
@@ -168,12 +170,24 @@ test("a marked drop is sealed until the win, cannot be banked on defeat, and res
   const fallen = leader(g);
   assert.equal(fallen.gear.imprint.hallmark, 1);
   g.collect(fallen);
+  g.collect(fallen, true);
+  H.settle(g);
+  assert(!g.hunt.settled);
   assert(!g.s.bag.includes(fallen.gear));
   assert(!g.trophies.includes(fallen.gear));
   g.finish(false);
   assert.equal(g.s.arsenal.hunt.wins, 1);
   assert(!g.s.bag.includes(fallen.gear));
+  g.collect(fallen, true);
+  H.settle(g);
+  assert(!g.hunt.settled);
+  g.home();
+  g.collect(fallen, true);
+  assert(!g.s.bag.includes(fallen.gear));
   const after = make(reload(g.s));
+  after.collect(fallen, true);
+  after.collect({ gear: structuredClone(fallen.gear) }, true);
+  assert.deepEqual(after.s, g.s);
   const piece = clear(after);
   const earned = structuredClone(after.s);
   after.finish(true);
@@ -183,6 +197,72 @@ test("a marked drop is sealed until the win, cannot be banked on defeat, and res
   assert.equal(after.s.bag.filter((p) => p === piece).length, 1);
   assert(!after.s.arsenal.hunt);
   assert(!after.s.bag.some((p) => p === fallen.gear));
+});
+test("a court order and a worn lamp survive withdrawing, relighting, loading and defeating the mirror", () => {
+  const P = require("./looking-glass"),
+    L = require("./lightkeeper"),
+    R = require("../../js/frost/prism");
+  const g = P.run(P.stage(3, 1));
+  assert(H.sign(g, order(8, 2)));
+  const departure = structuredClone(g.s);
+  assert(g.enterPrism());
+  assert(!H.standard(g));
+  assert(!H.target(g));
+  g.home();
+  assert.deepEqual(g.s, departure);
+  assert(g.enterPrism());
+  assert(P.duel(g, "master").won);
+  assert(!g.hunt);
+  assert.deepEqual(g.s.arsenal.hunt, departure.arsenal.hunt);
+  g.home();
+  const plain = structuredClone(g.attributes);
+  assert(R.wear(g, 1));
+  assert.deepEqual(structuredClone(g.attributes), plain);
+  assert(g.enter(2, 1, -1, true));
+  assert(H.standard(g));
+  assert(L.fight(g).won);
+  assert.equal(g.s.arsenal.hunt.wins, 1);
+  g.home();
+  const next = P.run(g.s);
+  assert.equal(next.s.prism.mantle, 1);
+  const module = require("node:fs").readFileSync(require.resolve("../../js/frost/hallmark-ui"), "utf8");
+  const ui = require("node:vm").runInNewContext(module + "\nFrostHallmarkUI", {
+    Frost: F,
+    FrostArsenal: A,
+    FrostHallmark: H,
+    FrostPrism: R,
+  });
+  const wardrobe = { hunt: ui.draft(next) };
+  const act = (command, slot) => ui.act(next, wardrobe, command, slot, { say() {}, chime() {} });
+  const before = structuredClone(next.s);
+  act("markSlot", 0);
+  act("markSign");
+  assert.equal(wardrobe.hunt.ask, next.s.arsenal.hunt);
+  act("markCancel");
+  act("markReplace");
+  act("markBack");
+  assert.equal(wardrobe.hunt, null);
+  assert.deepEqual(next.s, before);
+  assert(next.enterPrism());
+  assert.equal(ui.boss(next, 2), R.boss);
+  assert(!H.target(next));
+  assert(!H.reserve(next, A.blank(8)));
+  assert(!R.wear(next, 0));
+  assert(P.duel(next, "master").won);
+  assert(!next.hunt);
+  assert.equal(next.s.arsenal.hunt.wins, 1);
+  assert(!next.trophies.some((p) => p.imprint?.hallmark));
+  next.home();
+  assert(next.enter(2));
+  assert.equal(ui.boss(next, 2), F.zones[2].boss);
+  assert(L.fight(next).won);
+  const prize = next.hunt.gear;
+  assert.equal(prize.slot, 8);
+  assert.equal(prize.imprint.hallmark, 3);
+  assert.equal(prize.imprint.huntWin, next.s.wins[2]);
+  assert.equal(next.s.arsenal.hunt, undefined);
+  assert.equal(next.s.prism.mantle, 1);
+  assert.deepEqual(reload(next.s), next.s);
 });
 test("the second clear preserves ordinary rarity, main stats, slot level, percentile, sockets and set roll", () => {
   const baseline = hall(),
@@ -367,7 +447,7 @@ test("the overflow rule preserves a rare already in the pack", () => {
   assert(H.stow(g, roll(3), rare));
 });
 const fill = (count) => Array.from({ length: count }, () => ({ ...A.blank(2), locked: true }));
-const special = ["ordinary", "leg", "trail", "siege", "delve", "finale", "caravan", "vigil", "wreck"];
+const special = ["ordinary", "leg", "trail", "siege", "delve", "finale", "caravan", "vigil", "wreck", "boarding", "prism"];
 for (const key of special) {
   test(key + " – rare drops use free space once and never overwrite full locked storage", () => {
     for (const [bag, chest] of [
@@ -484,6 +564,16 @@ test("arrowheads and boss forecasts model each rescue port and night with a fres
   assert.equal(check(8, { marionette: false }), a);
   g.vigil.chapter = 2;
   assert.notEqual(check(8, { marionette: true, material: "bronze" }), a);
+  g.vigil = null;
+  check(2, { material: "crystal" });
+  assert.equal(H.forecast(g, bow).school, 2);
+  g.prism = {};
+  check(2, { material: "crystal" });
+  assert.equal(H.forecast(g, bow).school, 0);
+  g.prism = null;
+  g.boarding = {};
+  check(2, { boarder: 0, material: "bronze" });
+  assert.equal(H.forecast(g, bow).school, 0);
 });
 test("battle forecasts use the active boss, stance and capped mitigation from the complete candidate build", () => {
   const g = hall(),
@@ -614,7 +704,7 @@ test("the selected order never holds space for a voyage, rehearsal, different bo
   g.home();
   assert(g.enter(0));
   assert(H.reserve(g, A.blank(2)));
-  for (const field of ["leg", "trail", "practice", "wreck", "delve", "siege", "caravan", "vigil", "finale"]) {
+  for (const field of special.slice(1).concat("practice")) {
     const previous = g[field];
     g[field] = {};
     assert(!H.reserve(g, A.blank(2)));

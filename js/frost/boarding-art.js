@@ -367,5 +367,5 @@
       rig.pose(rest, view.t);
     });
   }
-  Object.assign(B, { create, surrender });
+  Object.assign(B, { hinge, create, surrender });
 })();

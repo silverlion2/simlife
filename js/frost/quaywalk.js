@@ -76,7 +76,7 @@ const FrostQuayWalk = (() => {
     u.docks.visible = south;
     u.life.visible = south;
     if (!south) return;
-    u.life.userData.advance(dt, view.t, w.camera, u.docks);
+    u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
     for (const person of u.life.children) {
       const v = person.userData.line;
       if (!v) continue;

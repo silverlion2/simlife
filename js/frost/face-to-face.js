@@ -60,12 +60,14 @@ const FrostFaces=(()=>{
       // open side of their shoulder, away from each shop's overhang.
       const direction=p.z<-.4?-1:1;
       const side=p.x<0?1:-1;
-      const height=1.55*actor.scale.y;
+      // The dialogue portrait keeps the same gaze and proportions as
+      // the walker. The previous fixed eye height cropped taller helmets.
+      const height=p.y+(actor.userData?.gaze??1.661)*actor.scale.y;
       b.x=p.x+(.469+b.side*.265)*side;
       b.z=p.z+direction*1.827;
       camera.position.set(b.x,height+.045,b.z);
       b.heading=Math.atan2(b.x-p.x,b.z-p.z);
-      const y=height-(.29+(1-b.zoom)*.31);
+      const y=height-(.237+(1-b.zoom)*.206);
       camera.lookAt(p.x+.102*direction,y,p.z);
       v.light.position.set(p.x+side*.68,height+.611,p.z+direction*1.42);
       v.light.intensity=[2.08,1.03,2.18][v.mood];
@@ -78,7 +80,7 @@ const FrostFaces=(()=>{
       v.light.position.set(x-.77*side,y+.15,z+.91);
       v.light.intensity=2.88;
     }
-    camera.fov=(near?38.9:37.9)/(b.zoom*horizontal);
+    camera.fov=(near?33.1:37.9)/(b.zoom*horizontal);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
     b.screen=[v.w,v.h].join(":");
     b.stamp=[b.i,b.exhibit,b.heading,b.zoom,b.screen,b.turn].join("|");

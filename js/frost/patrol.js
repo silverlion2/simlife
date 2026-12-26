@@ -7,7 +7,7 @@ Art.patrol = (() => {
   const { leaf, mount } = Art.craft;
   const C = FrostCivic,
     W = FrostWatch;
-  const coats = [0x942b1a, 0x246949, 0x184c82];
+  const coats = [0x702c20, 0x235441, 0x283f57];
   const colors = [0xff963f, 0x76f1b4, 0x8ccfff];
   const copper = alloy(0xc7652b),
     brass = alloy(0xffca69),
@@ -387,5 +387,5 @@ Art.patrol = (() => {
     };
     return g;
   }
-  return { coats, colors, posts, uniform, cargo, warning, notice };
+  return { coats, colors, posts, uniform, cargo, warning, notice, seal };
 })();

@@ -654,3 +654,10 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `npm run test:frost:lights` 对照三座秘境的实景、倒影和主城船灯。核对普通开局、切换速战后重载、点击两次寻路、打败首领、额外魂核、远征并行和回城。用 `node tests/frost/lightkeeper.js 8 3` 比较七种兵器和三种打法。
 - `tests/frost/topple.test.js` 和 `tests/frost/topple-rigs.js` 检查三种铺面、正侧后方与靠墙倒地、头肩触地、碎片轨迹、镜头与资源释放。回归应包含膝肩分离的两次声音和晚到帧的消音。
 - `tests/frost/tactics.test.js` 与 `tests/frost/tactics-browser.js` 覆盖 25 招的试位、复位、回拨和图鉴离场。铁匠铺用 `tests/frost/smithy.test.js` 和 `tests/frost/smithy-browser.js` 比较缺货、升阶、封顶和新档实付。
+
+### 镜厅、街区与战场拾遗
+
+- `npm run test:frost:mirrors` 核对挂饰、剑尖、倒影、地图和招式轨迹。`npm run test:frost:glass` 从实际进度入场，用键鼠引灯，检查战利品、纪念物与重载后的战报。
+- `npm run test:frost:optics` 核对战场投影和点地误差，检查普通与备用武器栏、生命和法力读数，逐一拍摄三座秘境。
+- `npm run test:frost:glean` 覆盖同名装备、名额预留、分解预告、锁定掉落和需走近拾取。空列表、部件、全身和已收下视图要能退出并保留原有装备。
+- `npm run test:frost:streetsigns` 核对四季推演、远征试算、供给图、换位和草案复核。`npm run test:frost:photography` 复核定格与镜头转动。

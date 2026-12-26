@@ -202,3 +202,53 @@ test("the pier never replaces another writer or a rollback copy with a blank pro
   assert.throws(()=>file.replace(store,progress,null,60_000),R.Conflict);
   assert.equal(file.put(store,received.data),false);
 });
+
+test("first lamp rewards and a complete three-light duel keep a restorable copy, farming does not rotate it",()=>{
+  const P=require("./looking-glass"),{store,file}=scenario();
+  const record=P.stage(3,1);
+  const g=P.run(record);
+  file.put(store,g.s);
+  let tick=g.s.time;
+  file.prepare(g.s,tick);
+  assert(file.pin(store,g.s,tick,file.pinInfo(store)));
+  const saved=structuredClone(g.s);
+  const step=(plan,expected)=>{
+     assert(g.enterPrism(1));
+     const score=P.duel(g,plan);
+     assert(score.won);
+     g.home();
+     assert(file.put(store,g.s));
+     const now=g.s.time;
+     assert(now>tick&&now-tick<R.span);
+     assert.equal(file.automatic(store,g.s,now),expected);
+     tick=now;
+  };
+  step("stand",true);
+  assert(!g.s.prism.perfect[0]);
+  step("master",true);
+  assert(g.s.prism.perfect[0]);
+  const full=structuredClone(g.s);
+  step("master",null);
+  const [pin,all,one]=file.history(store,tick);
+  assert.deepEqual(file.choose(store,pin,tick),saved);
+  assert.deepEqual(file.choose(store,all,tick),full);
+  assert.equal(all.label,"旅程进展");
+  assert(!one.data.prism.perfect[0]);
+  assert.equal(one.data.prism.wins[0],1);
+});
+test("new road lights, chart rank and nightwatch rank have independent checkpoint triggers",()=>{
+  // Check only the decision to schedule a write. The fixture above
+  // exercises the real pack, read, choose and restore validation.
+  for(const [field,row,win] of [["pilot",6,1],["vigil",1,1],["kindling",2,2]]){
+     const {store,state}=scenario();
+     const file=R.create(key,{pack:JSON.stringify,read:JSON.parse.bind(null)});
+     file.read(store);file.prepare(state,0);
+     if(field==="kindling")state.kindling.best[row]=win;
+     else state[field].wins[row][win]=1;
+     file.put(store,state);
+     assert.equal(file.automatic(store,state,1),true);
+     if(field==="kindling")state.kindling.follow=false;
+     else state[field].wins[row][win]++;
+     assert.equal(file.automatic(store,state,2),null);
+  }
+});

@@ -22,6 +22,7 @@ const FrostTopple = (() => {
     !g.vigil &&
     !g.siege &&
     !g.wreck &&
+    !g.prism &&
     !g.boarding &&
     !g.caravan &&
     !g.finale &&

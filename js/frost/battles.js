@@ -4,11 +4,12 @@
 const FrostBattles = (() => {
   const J = FrostJournal,
     A = FrostArsenal;
-  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰"];
+  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
   const mode = (r) => scenes[r.mode] + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
+    r.mode === 10 ? "逆光镜厅 · " + FrostPrism.tiers[r.tier - 1] :
     r.mode === 9 ? "沉锚号 · 霍岑" :
     r.mode === 8 ? FrostNightfall.nights[r.night[0]].name :
     r.mode === 7 ? FrostPostroad.districts[r.zone].name :
@@ -188,6 +189,8 @@ const FrostBattles = (() => {
       ...(r.cargo ? [["货堆 / 封蜡", pair(r.cargo, r.sealed)]] : []),
       ...(r.bashes || r.shieldsBroken ? [["盾击 / 破盾", pair(r.bashes, r.shieldsBroken)]] : []),
       ...(r.walls || r.clashes ? [["撞人 / 撞墙", pair(r.clashes, r.walls)]] : []),
+      ...(r.prism ? [["留影 / 折返",pair(r.prism[0],r.prism[1])],
+        ["避开 / 架反",pair(r.prism[2],r.prism[3])],["灯火反击",number(r.prism[4])]] : []),
       ...(r.deck ? [["架反 / 卡锚",pair(r.deck[0],r.deck[2])],
         ["缴械 / 误击",pair(r.deck[3],r.deck[1])],["弹回 / 命中",pair(r.deck[4],r.deck[5])],
         ["挣脱 / 冲舷",pair(r.deck[6],r.deck[7])]] : []),

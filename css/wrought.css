@@ -1,0 +1,436 @@
+/* The upper readouts retain exact totals. Two blood-glass gauges flank
+   the keys whenever a desktop has room beside the weapon rack. */
+:root {
+  --gold: #e8c88e;
+  --line: #8c6947;
+  --paper: #f3e2c7;
+  --smoke: #bfb9ad;
+  --jade: #a2e3c1;
+  --metal: linear-gradient(141deg, #e9c697, #826044 24%, #493b31 53%, #b18756);
+  --panel: linear-gradient(148deg, #282424, #171717e8 53%, #110f10);
+  --leather: url(../assets/frost/charhide.webp) repeat center / 192px;
+  --fitting: url(../assets/frost/palladium.webp);
+  --inlay: linear-gradient(148deg, #eed5a4, #674d37 24%, #ae8656 56%, #5b4432 79%, #b89971);
+  --case-edge:
+    inset 0 0 0 1px #120d0a, inset 0 0 0 2px #93724f65, inset 0 0 10px 1px #010105a3, 0 2px 3px #01000391;
+  --umber: #130f0e;
+  --hot-iron: #ddac6d;
+}
+#shade {
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 37%, #0505091a 59%, #08080bb3 99%),
+    linear-gradient(#0303097d, transparent 20%, transparent 72%, #050408ba);
+}
+#game:not(:has(#hud[hidden])) #shade {
+  box-shadow: inset 0 -17px 48px #05040445;
+}
+#status {
+  filter: drop-shadow(0 3px 4px #010005bb);
+}
+#avatar,
+#compass,
+#nav .orb {
+  background: var(--umber);
+  box-shadow:
+    inset 0 0 2px 2px #1a1412,
+    0 1px 6px 1px #000d;
+}
+#avatar::before,
+#compass::before,
+#nav .orb::before {
+  content: "";
+  position: absolute;
+  inset: -9.8%;
+  background: var(--fitting) 100% 0 / 200% 200%;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px #030406ad);
+}
+#compass::before {
+  inset: -6.3%;
+  opacity: 0.93;
+}
+#compass {
+  isolation: isolate;
+}
+#compass canvas {
+  border-color: #120e0a;
+}
+#compass > *:not(canvas) {
+  z-index: 2;
+}
+#avatar i.art:has(.kn-portrait) {
+  background: radial-gradient(ellipse at 44% 28%, #5e4937, #251c19 59%, #100d0b 85%);
+  box-shadow: inset 0 0 9px #080403;
+}
+#avatar b {
+  z-index: 2;
+  border-radius: 15% 15% 43% 43%;
+  color: #f9e5ad;
+  background: linear-gradient(#4130257a, #130c0aca), var(--leather);
+  border-color: #be9862;
+  box-shadow:
+    inset 0 0 4px #030304,
+    0 0 0 2px #17100c,
+    0 0 0 3px #8a6544;
+  text-shadow: 0 2px 1px #090506;
+}
+#vitals {
+  background: linear-gradient(90deg, #0c0906bd, #0c090625 70%, transparent);
+}
+#vitals strong {
+  text-shadow:
+    0 2px 1px #020202,
+    0 0 5px #030304;
+}
+#vitals .bar {
+  border: 1px solid #967147;
+  background: linear-gradient(#0d0606d6, #21151792), var(--leather);
+  box-shadow:
+    inset 0 0 4px #030303,
+    0 0 0 2px #120c09,
+    0 3px 1px 1px #35261c;
+  transform: skew(-8deg);
+}
+#vitals .bar::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 2px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #eee0cd29 calc(25% - 1px) 25%),
+    linear-gradient(#ffe8c340 0 6%, transparent 14% 67%, #0503055e);
+  box-shadow: inset 0 0 3px #100d0b;
+}
+#vitals .bar span {
+  z-index: 2;
+  transform: skew(8deg);
+  text-shadow:
+    1px 1px 2px #030305,
+    -1px -1px 1px #010101,
+    0 0 3px #020302;
+}
+#health i {
+  background: linear-gradient(#6b1110, #af211e 20%, #c33328 51%, #74130c 81%, #370504);
+}
+#mana i {
+  background: linear-gradient(#11305d, #255699 25%, #396ca3 52%, #183d72 80%, #061a34);
+}
+#hud #actions {
+  --glass: clamp(79px, calc(5.24vw + 9px), 113px);
+  --flask: 0px;
+  filter: drop-shadow(0 3px 5px #010003c1);
+}
+.wick {
+  position: absolute;
+  width: var(--glass);
+  height: var(--glass);
+  bottom: -7px;
+  display: none;
+  color: ivory;
+  isolation: isolate;
+}
+#lifeGlass {
+  --blood: #540606;
+  --tone: #aa1411;
+  --light: #fb3626;
+  --surface: #fa8760;
+  --rim: #ffb596;
+  --tail: #ffa657b0;
+  right: calc(100% - 3px);
+}
+#spiritGlass {
+  --blood: #091141;
+  --tone: #132f89;
+  --light: #177ddd;
+  --surface: #5fc3f0;
+  --rim: #90cbf4;
+  --tail: #3ee7e9a8;
+  left: calc(100% - 3px);
+}
+.wick:before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  background: #100d0c;
+  border-radius: 50%;
+  box-shadow:
+    0 0 4px 1px #060402,
+    inset 0 0 5px 4px #130e0b;
+}
+.wick:after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--fitting) 0 0 / 200% 200% no-repeat;
+  filter: drop-shadow(0 1.5px 1px #040303b5);
+}
+.wick .lens {
+  position: absolute;
+  inset: 14.84%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 44% 23%, #302728, #130f0e 48%, #090707 73%);
+}
+.wick .lens::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--leather);
+  mix-blend-mode: overlay;
+  opacity: 0.69;
+  z-index: 1;
+}
+.wick .lens:after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 4% 3% at 26% 19%, #fffbe7de, transparent),
+    radial-gradient(ellipse 2.1% 1.2% at 67.2% 87%, #fcfbedef, transparent),
+    radial-gradient(ellipse 27% 12% at 40% 15%, #ffffff66 0%, #fffdef23 52%, transparent 72%),
+    radial-gradient(ellipse 34% 23% at 56% 101%, var(--tail), transparent 79%),
+    radial-gradient(circle at 48% 52%, transparent 48%, #160b0861 61%, #ffffff24 64%, transparent 74%);
+  box-shadow:
+    inset 2px 2px 4px 3px #050105cb,
+    inset 0 -4px 6px 2px #08020352;
+  z-index: 1;
+}
+.wick .lens i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 100%;
+  transform: translateY(var(--depth, 0%));
+  transition: transform 0.19s cubic-bezier(0.2, 0.48, 0.28, 1);
+  background:
+    radial-gradient(ellipse 134% 95% at 37% 14%, transparent 40%, var(--blood) 80%),
+    radial-gradient(ellipse 81% 38% at 47% 54%, var(--light), var(--tone) 78%), var(--blood);
+  border-top: 1px solid var(--surface);
+  box-shadow: inset 0 4px 11px -3px var(--rim);
+}
+.wick .lens i:after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 6%;
+  width: 88%;
+  height: 6%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--surface), transparent);
+  opacity: 0.74;
+}
+.wick b {
+  position: absolute;
+  inset: 0 6%;
+  padding-top: 4%;
+  display: grid;
+  place-items: center;
+  text-shadow:
+    0 2px 2px #150707,
+    0 0 3px #030004,
+    1px 0 #100605,
+    -1px 0 #240f09;
+  font:
+    700 clamp(13px, 1.13vw, 18px)/1 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff0d5;
+  z-index: 3;
+}
+#lifeGlass.bleeding .lens {
+  outline: 1px solid #ffad60;
+  box-shadow: 0 0 9px 2px #f13816;
+}
+#lifeGlass.bleeding b {
+  color: #ffcf88;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wick .lens i {
+    transition: none;
+  }
+}
+@media (min-width: 1080px) and (min-height: 620px) {
+  #hud #actions {
+    --flask: var(--glass);
+  }
+  #actions .wick {
+    display: block;
+  }
+  #actions #gearDevice,
+  #actions #fieldArms {
+    left: calc(100% + var(--flask) + 6px);
+  }
+}
+@media (max-width: 1250px) {
+  #hud #actions:has(:is(#gearDevice, #fieldArms):not([hidden])) {
+    --flask: 0px;
+  }
+  #actions:has(:is(#gearDevice, #fieldArms):not([hidden])) .wick {
+    display: none;
+  }
+}
+@media (min-width: 1251px) and (max-width: 1520px) {
+  #hud:has(#gearDevice:not([hidden]), #fieldArms:not([hidden])) #nav {
+    gap: 10px;
+    right: 18px;
+  }
+  #hud:has(#gearDevice:not([hidden]), #fieldArms:not([hidden])) #nav .orb {
+    width: 3.3vw;
+  }
+}
+#hud #skills {
+  position: relative;
+  isolation: isolate;
+}
+#skills:before {
+  content: "";
+  position: absolute;
+  inset: -6px -9px -13px;
+  background: linear-gradient(0deg, #150c09bd, #1d1311a6), var(--leather);
+  border: 1px solid #a98655;
+  border-image: var(--inlay) 1;
+  box-shadow:
+    0 0 0 2px #0c0908,
+    var(--case-edge);
+  z-index: -1;
+}
+#skills .skill {
+  background:
+    linear-gradient(#0e0b0be0, #120e0ec6) padding-box,
+    var(--inlay) border-box;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px #0a0604,
+    0 0 0 2px #6a50323d;
+}
+#skills .skill i {
+  box-shadow: inset 0 0 6px 1px #0c0606;
+  border-radius: 1.4px;
+  filter: saturate(0.86);
+}
+#skills .skill kbd {
+  border-radius: 0;
+  background: linear-gradient(#211a13c4, #0c0908e0), var(--leather);
+  color: #ffe7bd;
+  box-shadow: 0 1px 0 1px #0b0706;
+  border-color: #aa7c4d;
+}
+#actions #xp {
+  box-shadow: 0 2px 0 1px #0b0706;
+  border: 1px solid #7f6142;
+  background: #0d0a08;
+}
+#actions #xp i {
+  background: linear-gradient(#fae292, #bb8541 57%, #583b20);
+  box-shadow: 0 0 3px #b46d32;
+}
+#actions #martial {
+  background: linear-gradient(90deg, #100c0bdb, #271d19b3, #100c0bdb), var(--leather);
+  box-shadow: var(--case-edge);
+  border-image: var(--inlay) 1;
+}
+#nav .orb::before {
+  inset: -11.37%;
+}
+#nav .orb em {
+  z-index: 2;
+  top: -2px;
+  right: -2px;
+}
+#nav .orb span {
+  top: calc(100% + 7.5px);
+  color: #f2ddba;
+}
+#hud #expedition {
+  border-color: #a08658;
+  box-shadow:
+    var(--case-edge),
+    0 0 0 3px #100b09bb;
+}
+#hud :is(#objective, #ribbon, #lightOrder):not(:hover, :focus-visible, [data-mirror]) {
+  background-color: #191411da;
+  box-shadow: var(--case-edge);
+  border-color: #9b7952;
+}
+#window {
+  background:
+    radial-gradient(ellipse at top, #6049317d, transparent 65%),
+    linear-gradient(90deg, #0b08096e, transparent 16%, transparent 84%, #100c0a85),
+    linear-gradient(#1d1815a3, #0e0c0add), var(--leather);
+  border-image: var(--inlay) 1;
+  box-shadow:
+    inset 0 0 0 3px #16100c,
+    inset 0 0 0 4px #b7996973,
+    inset 0 0 45px 9px #10080584,
+    0 0 0 2px #090807,
+    0 0 0 4px #614730,
+    0 15px 85px 9px #030205e6;
+}
+#window .corner {
+  background: var(--fitting) 0 100% / 200% 200% no-repeat;
+}
+#window .corner use {
+  display: none;
+}
+#window #close {
+  border-color: #916e4d;
+  background: radial-gradient(ellipse at 50% -20%, #5945388c, #110d0baa 70%), var(--leather);
+  color: #efd6ab;
+  box-shadow: var(--case-edge);
+}
+#window > header h1 {
+  color: #f9dbae;
+  text-shadow:
+    0 2px 1px #140906,
+    0 0 17px #b15c2182;
+}
+#window #wallet {
+  border-color: #89684580;
+}
+#window #wallet > span {
+  color: #e8d3ba;
+}
+#window #wallet b {
+  color: #ffe8b3;
+}
+#window:not(.expanded) #content > .pair button:not(:disabled, .primary, .chosen) {
+  background: linear-gradient(#32251b8e, #180f0ec7), var(--leather);
+  border-color: #785b40;
+}
+
+/* A narrow desktop window still has a separate, clickable device above
+   the spare weapons. The two rows cannot share an anchor. */
+@media (min-width: 900px) and (max-width: 920px) {
+  #actions #fieldArms {
+    bottom: 12px;
+  }
+}
+#hud .wick {
+  bottom: -2px;
+}
+#hud #actions {
+  --glass: clamp(77px, calc(6.03vw + 8px), 126px);
+}
+#hud:not(:has(#gearDevice:not([hidden]), #fieldArms:not([hidden]))) #actions {
+  --glass: clamp(84px, calc(6.55vw + 10px), 134px);
+}
+#hud .wick .lens i {
+  background:
+    radial-gradient(ellipse 106% 72% at 45% 6%, transparent 27%, var(--blood) 86%),
+    radial-gradient(ellipse 108% 45% at 52% 42%, var(--light), var(--tone) 78%);
+}
+#hud .wick .lens i::after {
+  background: linear-gradient(180deg, var(--surface), var(--tone));
+}
+#hud .wick .lens::after {
+  box-shadow:
+    inset 2px 2px 4px 2px #050105ad,
+    inset 0 -4px 6px 1px #0802034e;
+}

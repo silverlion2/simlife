@@ -1,0 +1,718 @@
+/* Old quarter planning desk. The chart uses the same streets and miniature
+   renderer as the free swap map, with its own compact forecast controls. */
+#content .ward-entry:not(.swatch) {
+  padding: 7px 10px;
+  font: 700 14px/1.4 var(--serif);
+  color: #d8f4de;
+  border-color: #669587;
+  background: radial-gradient(ellipse at top, #325d59, #142d32 75%);
+}
+#content .trade-ledger .ward-entry {
+  width: 100%;
+  margin-top: 10px;
+}
+.ward-charter {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin: 12px auto;
+}
+#content .ward-charter button {
+  min-width: 220px;
+  padding: 10px 18px;
+}
+#window[data-page="district"]:has(.ward-desk) {
+  width: min(1140px, 96vw);
+  max-height: 95dvh;
+}
+#window:has(.ward-desk) #wallet {
+  padding-block: 7px 10px;
+}
+#window:has(.ward-desk) #content {
+  margin-top: 7px;
+}
+#content .ward-desk {
+  --sea: #93e7de;
+  --amber: #edbb77;
+  --alert: #ffa187;
+  --rail: #92816677;
+  --w-gap: clamp(6px, 0.9vh, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-gap);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #d2d4cd;
+  font-variant-numeric: tabular-nums;
+}
+#content .ward-desk button:not(.quarter) {
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+#content .ward-desk :is(s, i, em) {
+  font-style: normal;
+  text-decoration: none;
+}
+#content .ward-desk s {
+  color: #bfbbaf;
+}
+#content .ward-desk b {
+  color: var(--paper);
+}
+#content .ward-desk :is(.down, .ward-when em) {
+  color: var(--alert);
+}
+#content .ward-desk .up {
+  color: var(--jade);
+}
+#content .ward-desk .pending {
+  color: var(--amber);
+}
+#content .ward-desk p {
+  margin: 0;
+  color: #c3cacf;
+  line-height: 1.5;
+  font-size: 14px;
+}
+#content .ward-desk h3 {
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+#content .ward-desk button[aria-pressed="true"]:not(.quarter) {
+  border-color: #78c1b1;
+  color: #ceffe8;
+  background: radial-gradient(ellipse at top, #355f58, #173033 82%);
+  box-shadow: inset 0 -2px #7ac0aa;
+  opacity: 1;
+  filter: none;
+}
+#content .ward-desk button:not(:disabled):is(:hover, :focus-visible) {
+  border-color: #ffe5a9;
+  color: #fff1bf;
+}
+#content .ward-desk button:focus-visible {
+  outline: 2px solid #ffe5a9;
+  outline-offset: 1px;
+}
+.ward-bar,
+.ward-bar > div,
+.ward-foot,
+.ward-actions,
+.ward-taxes,
+.ward-delivery,
+.ward-staff,
+.ward-trade,
+.ward-report,
+.ward-capacity,
+.ward-when,
+.ward-lines > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ward-bar > div {
+  gap: 3px;
+}
+.ward-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
+  gap: clamp(10px, 1.5vw, 20px);
+}
+.ward-left,
+.ward-right,
+.ward-focus,
+.ward-stock,
+.ward-dates,
+.ward-tip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-gap);
+}
+.ward-left,
+.ward-right {
+  justify-content: space-between;
+  min-width: 0;
+}
+.ward-left {
+  min-height: clamp(390px, 58dvh, 560px);
+}
+.ward-dates {
+  gap: 4px;
+}
+.ward-ticks {
+  display: flex;
+  gap: 3px;
+}
+#content .ward-ticks button:not(.quarter) {
+  padding: 4px 0 6px;
+  flex: 1;
+  min-width: 0;
+  font:
+    700 13px/1.25 Georgia,
+    serif;
+  color: var(--sea);
+  border: 1px solid #6276756b;
+  border-bottom: 3px solid var(--season);
+  background: #67848016;
+  box-shadow: none;
+}
+#content .ward-ticks button.need:not(.quarter) {
+  color: #ffb397;
+  background: #d55f3225;
+}
+#content .ward-ticks button.wish:not(.quarter) {
+  color: #efd094;
+  background: #dfb05c23;
+}
+#content .ward-ticks button[aria-pressed="true"]:not(.quarter) {
+  outline: 1px solid #f3da9d;
+  outline-offset: 0;
+  color: #fff1ca;
+  background: #62513b;
+  box-shadow: none;
+}
+.ward-ticks .weather0 {
+  --season: #73bba2;
+}
+.ward-ticks .weather1 {
+  --season: #e7ca80;
+}
+.ward-ticks .weather2 {
+  --season: #ba723f;
+}
+.ward-ticks .weather3 {
+  --season: #79afd0;
+}
+#content .ward-when b {
+  color: var(--gold);
+}
+.ward-when span {
+  color: var(--sea);
+}
+#content .ward-map.district-map {
+  min-height: 287px;
+  aspect-ratio: auto;
+  flex: 1;
+  background:
+    repeating-linear-gradient(90deg, #a9d5bc08 0 1px, transparent 1px 3.85%),
+    repeating-linear-gradient(0deg, #c8caa607 0 1px, transparent 1px 4%),
+    radial-gradient(ellipse at center, #284643, #10202a 75%, #0e151a);
+}
+#content .ward-map .quarter {
+  width: 18.4%;
+  height: 16%;
+  line-height: 1.25;
+}
+#content .ward-map .quarter span {
+  font-size: clamp(11px, 1.15vw, 14px);
+}
+#content .ward-map .vacant em {
+  font-size: 22px;
+  line-height: 1.1;
+}
+#content .ward-map .sealed em {
+  font-size: 16px;
+}
+#content .ward-map .quarter.built {
+  border-color: #95825c;
+}
+#content .ward-map .quarter.paved::after {
+  content: "";
+  position: absolute;
+  height: 4px;
+  bottom: 0;
+  inset-inline: 16%;
+  background: repeating-linear-gradient(90deg, #abbdc9a6 0 6px, #334650 6px 7px);
+  box-shadow: 0 1px 2px #0008;
+}
+#content .ward-map .paved span {
+  padding-bottom: 5px;
+}
+#content .ward-map .quarter b {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0 2px;
+  border: 1px solid #83c4ae;
+  background: #1d4640;
+  font: 700 12px/17px var(--sans);
+  color: #d4ffe9;
+  box-shadow: 0 1px 3px #04080a;
+}
+#content .ward-map .quarter.need {
+  border-color: #ec8365;
+}
+#content .ward-map .quarter.need b {
+  background: #762f22;
+  border-color: #fa9572;
+  color: #fff0cf;
+}
+#content .ward-map .quarter.wish b {
+  background: #6c4c1e;
+  border-color: #dfb063;
+  color: #ffdf97;
+}
+#content .ward-map .quarter.along {
+  background: radial-gradient(ellipse at center, #4f6d66, #20363c 62%, #101820);
+}
+#content .ward-map .quarter.source {
+  border-color: var(--sea);
+  box-shadow:
+    inset 0 0 0 2px #4a897f,
+    0 0 12px #6dcbd75c;
+}
+#content .ward-map .quarter.origin {
+  border-color: #fff1be;
+  outline: 2px solid #efc370;
+  box-shadow: 0 0 12px #eeaf5088;
+}
+#content .ward-map.moving .quarter:not(.origin, .sealed, .gateway) {
+  border-color: var(--sea);
+  border-style: dashed;
+}
+.ward-ribbon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #74d7fa;
+  fill: currentColor;
+  pointer-events: none;
+}
+.ward-ribbon.market {
+  color: #ffd16f;
+}
+.ward-ribbon.missing {
+  color: #fc9379;
+}
+.ward-ribbon polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2;
+  stroke-dasharray: 10 5;
+  animation: ward-van 1.35s linear infinite;
+}
+.ward-ribbon.missing polyline {
+  stroke-dasharray: 3 3;
+  animation: none;
+}
+@keyframes ward-van {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ward-ribbon polyline {
+    animation: none;
+  }
+}
+.ward-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+}
+#content .ward-desk .ward-totals > *:not(.quarter) {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  border: 0;
+  border-top: 1px solid #a3937077;
+  padding: 5px 3px;
+  color: #b9c6c5;
+  font: 13px/1.35 var(--sans);
+  background: linear-gradient(120deg, #36505260, #2a414544);
+  box-shadow: none;
+  filter: none;
+  opacity: 1;
+}
+#content .ward-desk .ward-totals > :not(:first-child) {
+  border-left: 1px solid var(--rail);
+}
+#content .ward-desk .ward-totals button:not(.quarter):not(:disabled) {
+  color: #f9cb96;
+}
+#content .ward-desk .ward-totals button:not(.quarter):not(:disabled):hover {
+  background-color: #41585b;
+}
+.ward-totals span {
+  font-size: clamp(14px, 1.42vw, 17px);
+}
+#content .ward-desk .ward-totals button:not(:disabled) span::after {
+  content: " ›";
+  color: var(--gold);
+}
+.ward-focus {
+  padding: 10px 12px;
+  border-block: 1px solid var(--rail);
+  background: linear-gradient(105deg, #2938359e, #14212a6e);
+  flex: 1;
+}
+#content .ward-desk .ward-actions h3 {
+  margin-right: auto;
+}
+#content .ward-desk .ward-actions i {
+  margin-left: 0.6em;
+  font: 13px var(--sans);
+  color: #b4c4ca;
+}
+.ward-tip {
+  margin-block: auto;
+}
+#content .ward-delivery button:not(.quarter),
+#content .ward-staff button:not(.quarter) {
+  flex: 1;
+}
+.ward-delivery span {
+  margin-left: auto;
+}
+.ward-report {
+  justify-content: flex-start;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.ward-select {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+#content .ward-select button:not(.quarter) {
+  padding-inline: 2px;
+}
+.ward-stock {
+  gap: 5px;
+}
+.ward-capacity,
+.ward-trade,
+.ward-report {
+  font-size: 13px;
+}
+.ward-capacity > span,
+.ward-trade i {
+  margin-left: auto;
+}
+.ward-shelves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.ward-shelves > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #597b7930;
+  padding: 4px 8px;
+  color: #c6d0c9;
+}
+#content .ward-shelves .bare {
+  background: #b8634528;
+  color: #fdaf93;
+}
+.ward-trade {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.ward-trade .resource {
+  height: 18px;
+  width: 18px;
+  margin-right: 2px;
+}
+.ward-taxes {
+  border-top: 1px solid var(--rail);
+  padding-top: var(--w-gap);
+}
+.ward-taxes button {
+  flex: 1;
+}
+.ward-foot {
+  border-top: 1px solid var(--rail);
+  padding-top: var(--w-gap);
+}
+.ward-foot > span:nth-last-child(2) {
+  margin-left: auto;
+}
+.ward-foot > span:first-child {
+  font-size: 13px;
+  color: var(--sea);
+}
+#content .ward-desk .ward-foot button:not(.quarter) {
+  min-width: 124px;
+  padding: 8px 14px;
+}
+.ward-review-main {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 16px;
+}
+.ward-review-main > section {
+  padding: 12px 14px;
+  background: #19333d44;
+  border-block: 1px solid var(--rail);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ward-review-main section:first-child {
+  min-height: 300px;
+}
+.ward-review-main section ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: clamp(130px, 35vh, 335px);
+}
+.ward-review-main li {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #a0b7b722;
+}
+.ward-review-main li i,
+.ward-lines > div span {
+  margin-left: auto;
+}
+#content .ward-review-main li b {
+  color: var(--sea);
+}
+.ward-lines > div {
+  padding: 4px 0;
+}
+#content .ward-desk .ward-important {
+  color: var(--amber);
+}
+@media (max-height: 790px), (max-width: 1070px) {
+  #window[data-page="district"]:has(.ward-desk) {
+    padding: 14px 18px 16px;
+  }
+  #window:has(.ward-desk) #wallet {
+    padding-block: 3px 7px;
+  }
+  #window:has(.ward-desk) #content {
+    margin-top: 4px;
+  }
+  #content .ward-desk {
+    font-size: 13px;
+    --w-gap: 6px;
+  }
+  #content .ward-desk h3 {
+    font-size: 15px;
+  }
+  #content .ward-desk p {
+    font-size: 13px;
+  }
+  #content .ward-desk button:not(.quarter) {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  #content .ward-ticks button:not(.quarter) {
+    padding: 3px 0;
+    font-size: 12px;
+  }
+  .ward-left {
+    min-height: clamp(346px, 58dvh, 450px);
+  }
+  .ward-focus {
+    padding: 8px 10px;
+  }
+  .ward-staff,
+  .ward-delivery,
+  .ward-actions,
+  .ward-taxes,
+  .ward-trade {
+    gap: 5px;
+  }
+  .ward-shelves > div {
+    padding: 3px 4px;
+  }
+  .ward-ticks {
+    gap: 2px;
+  }
+  #content .ward-desk .ward-entry {
+    font-size: 13px;
+  }
+  .ward-charter {
+    margin-block: 6px;
+  }
+  #content .ward-charter button {
+    min-width: 190px;
+    font-size: 13px;
+  }
+  #content .trade-ledger .ward-entry {
+    margin-top: 5px;
+    padding-block: 5px;
+  }
+}
+@media (max-height: 665px) {
+  #content .ward-desk {
+    --w-gap: 5px;
+  }
+  #window:has(.ward-desk) header h1 {
+    font-size: 20px;
+  }
+  #window:has(.ward-desk) #wallet .resource {
+    height: 19px;
+    width: 19px;
+  }
+  #content .ward-desk button:not(.quarter) {
+    padding-block: 4px;
+  }
+  #content .ward-desk .ward-foot button:not(.quarter) {
+    padding-block: 5px;
+  }
+  #content .ward-desk .ward-totals > *:not(.quarter) {
+    padding-block: 2px;
+  }
+  .ward-left {
+    min-height: 337px;
+  }
+  .ward-focus {
+    padding-block: 6px;
+  }
+  .ward-shelves > div {
+    padding-block: 2px;
+  }
+  .ward-review-main > section {
+    padding: 8px;
+    gap: 6px;
+  }
+  .ward-review-main li {
+    padding: 5px 0;
+  }
+  .ward-lines > div {
+    padding: 1px 0;
+  }
+  #content .trade-ledger .ward-entry {
+    font-size: 13px;
+    padding: 4px;
+  }
+}
+@media (max-width: 920px) {
+  #content .ward-desk button:not(.quarter) {
+    padding-inline: 4px;
+  }
+  #content .ward-desk .ward-ticks button:not(.quarter) {
+    padding-inline: 0;
+  }
+  .ward-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ward-bar,
+  .ward-foot,
+  .ward-when,
+  .ward-delivery,
+  .ward-actions {
+    flex-wrap: wrap;
+  }
+  .ward-bar {
+    gap: 4px;
+  }
+  .ward-report {
+    gap: 4px;
+  }
+}
+
+.ward-standing {
+  font-size: 12px;
+  color: #bdc9ca;
+  margin-top: auto;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.ward-standing > div {
+  flex: 1;
+  height: 8px;
+  position: relative;
+  box-shadow: inset 0 0 2px 1px #070b0b;
+  border: 1px solid #678083;
+  background: #19282b;
+}
+.ward-standing > div::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(26.666% - 1px), #ced5b5 26.666%);
+}
+.ward-standing > div i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(100deg, #427b71, #82d9be);
+}
+@media (max-height: 766px) {
+  #window[data-page="district"]:has(.trade-ledger) {
+    max-height: 95dvh;
+    padding: 14px 18px 16px;
+  }
+  #window:has(.trade-ledger) #wallet {
+    padding-block: 3px 6px;
+  }
+  #window:has(.trade-ledger) #content {
+    margin-top: 5px;
+  }
+  .district .district-map {
+    aspect-ratio: 1.24;
+  }
+  .trade-ledger .trade-revenue {
+    margin-top: 6px;
+  }
+  .trade-ledger ul {
+    margin: 3px 0 5px;
+  }
+  .trade-ledger li {
+    padding-block: 3px;
+  }
+  #content .trade-ledger > small {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+@media (max-height: 665px) {
+  .charter-land canvas {
+    width: 154px;
+  }
+  .charter-land canvas:nth-child(2) {
+    width: 148px;
+    margin: 0 -36px -8px;
+  }
+  .charter-steps {
+    margin-block: 14px;
+  }
+  .district .district-map {
+    aspect-ratio: 1.29;
+  }
+  #content .trade-command {
+    padding-block: 6px;
+  }
+  #content .trade-command .pair {
+    margin-top: 6px;
+  }
+  #content .ward-desk .ward-focus p {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+#content .ward-map .quarter.culture {
+  outline: 1px solid #74deb4;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 18px #24574e;
+}
+#content .ward-map .quarter.noise {
+  outline: 1px solid #f48e75;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 18px #902d28;
+}
+#content .ward-map .quarter:is(.noise, .culture) b {
+  min-width: 23px;
+}
+#content .ward-desk .ward-report span {
+  overflow-wrap: anywhere;
+}

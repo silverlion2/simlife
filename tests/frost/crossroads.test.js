@@ -17,7 +17,11 @@ function assertSafe(g,rank=1){
   assert.equal([...html.matchAll(/data-boss=/g)].length,3);
   assert.equal([...html.matchAll(/class="cross-go /g)].length,8);
   const acts=[...html.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(acts.length,19);
+  assert.equal(acts.length,20);
+  const lit=g.s.kindling.best.filter(Boolean).length;
+  assert(acts.includes("prism"));
+  assert(html.includes("镜厅 <span>"+(lit===3?"›":lit+"/3")+"</span>"));
+  assert(html.includes(lit===3?"挑战背灯人":"在三座秘境各带回一盏船灯"));
   assert(acts.includes("kindling:0")&&acts.includes("kindling:1"));
   assert(html.includes('data-act="kindling:'+(g.s.kindling.follow?0:1)+'" aria-pressed="true"'));
   assert(acts.includes('pilot')&&html.includes('掌舵出海'));

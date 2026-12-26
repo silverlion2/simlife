@@ -50,6 +50,7 @@ desktop(
           Frost.zones[zone].name,
         ]),
       ];
+      for(let level=0;level<3;level++)cases.push([{zone:2,rank:level+1,prism:{level}},"逆光镜厅 · "+FrostPrism.tiers[level]]);
       window.place = (i) => {
         const [params, title, view] = cases[i];
         const state = { s, rank: 12, ...params };
@@ -108,7 +109,7 @@ desktop(
         width === 960 && height === 600
           ? [2, 7, 9, 11, 23]
           : width === 1280 && height === 720
-            ? [0, 2, 4, 6, 10, 11, 12, 13, 14]
+            ? [0, 2, 4, 6, 10, 11, 12, 13, 14, n-3, n-2, n-1]
             : width === 3440
               ? [4]
               : [];

@@ -567,9 +567,9 @@ const FrostFX = (() => {
     const geo = new T.BufferGeometry();
     const shades = new T.BufferAttribute(new Float32Array(count * 4), 4).setUsage(T.DynamicDrawUsage);
     geo.setAttribute("color", shades);
-    tint.set(fire ? 0xff9a31 : zone === 0 ? 0xc2ffba : 0xfff9f0);
+    tint.set(fire ? 0xff9a31 : zone === 0 ? 0xe4dbc2 : 0xfff9f0);
     for (let i = 0; i < n; i++) shades.setXYZW(i, tint.r, tint.g, tint.b, 0.894);
-    const emberTint = new T.Color([0xa4ffad, 0xff9b39, 0x6addff, 0xffac57][zone] ?? 0xffffff);
+    const emberTint = new T.Color([0xffb66e, 0xff9b39, 0xffdb99, 0xffac57][zone] ?? 0xffffff);
     geo.setAttribute("position", attr.setUsage(T.DynamicDrawUsage));
     const points = new T.Points(
       geo,

@@ -78,6 +78,7 @@ Art.drape = (() => {
           }
         }
       }
+      mesh.userData.beltGuide?.(skin.points, skin.velocity);
       F.fit(skin, contacts, floor);
     }
     // Pulling a warp thread taut can leave a point just inside a bent

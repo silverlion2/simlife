@@ -148,6 +148,12 @@ async function verify({ context, key, origin, open, ready, act, saved, shot, che
   await visible('#window[data-page="tide"]');
   await press("Escape");
   await idle();
+  // The lighthouse opens the campaign desk, which leaves both inspection
+  // and construction. Return to street level through the regular route.
+  await visible("#hud");
+  await press("b");
+  await visible("#buildHud");
+  await press("w");
   await visible("#strollHud");
   await press("g");
   await text("#strollAct", "交谈");

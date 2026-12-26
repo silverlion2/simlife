@@ -323,6 +323,13 @@ const FrostFieldbook = (() => {
       "先拦截冲闸的敌兵。有炮弹落向外闸时，抢到落点架反。鸣钟抢修受损闸门。",
       "保住货箱。贴近巨魇，先击断拖锚腕和臼炮腕，再抓紧时间攻击心钟。",
     ];
+    if(g.prism){
+      const p=g.prism;
+      return {title:"逆光镜厅",ribbon:"战场手记　·　引灯 "+p.returned+"/3",
+       line:"背灯人记住了你的一击。带着倒影踏入船灯，再等白圈锁定。",
+       prose:"倒影没被灯火收走时，避开它挥过的地方。"+(p.level?"留心回扫，架反可将它截断。":"趁对手收势时反击。")+"点齐三灯再获胜，留下本阶的三灯记录。",
+       primary:goal("继续战斗","resume"),side:goal("查看镜厅","prismField")};
+    }
     if(g.kindling){
       const k=g.kindling;
       return {title:K.titles[i],ribbon:"战场手记　·　循灯 "+k.count+"/2",

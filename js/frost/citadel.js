@@ -415,5 +415,5 @@ Art.citadel = (() => {
     if(exhaust.length)result.add(plumes(exhaust,air));
     return result;
   }
-  return {create};
+  return {create,plumes};
 })();

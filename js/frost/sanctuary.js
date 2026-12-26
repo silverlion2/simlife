@@ -106,7 +106,7 @@ Object.assign(
       // The inner seal is recessed into the pavement material.
     }
     function brazier(f, x, z, h, zone) {
-      const c = [0x58ffa6, 0xff6325, 0x75e3ff][zone];
+      const c = [0xff9a44, 0xff6423, 0xffae6b][zone];
       f.turn(
         stone,
         x,
@@ -153,7 +153,7 @@ Object.assign(
         f.rock(granite,x+r*dx,h+.385,z+r*dz,.228,.136,.251,.18,a);
         f.rock(lit(c),x+.78*r*dx,h+.446,z+.78*r*dz,.165,.04,.094,.14,a+.217);
       }
-      f.glow(x, h + 0.686, z + 0.23, c, 3.93, 0.95);
+      f.glow(x, h + 0.686, z + 0.23, c, 3.39, 0.67);
     }
     // A mineral has a tapered, irregular section and separate split faces at its
     // termination. Keep planes sharp, with the chips lit from within at the tip.
@@ -710,6 +710,7 @@ Object.assign(
           for (let k = 0; k < 3; k++)
             bush(f, x, z, 1.24, 0.83 + rand() * 0.7, k === 2 ? 3 : 2, a + (k * pi) / 3);
       }
+      Art.cloister.stonework(f,zone);
       if (frozen) citadel(f, rand);
     }
     return { sanctuary, crystal };

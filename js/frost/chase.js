@@ -103,11 +103,18 @@ const FrostChase = (() => {
     { radius: 1.096, centre: 1.454, width: 1.128, height: 3.051, pull: 1.091 },
     { radius: 0.853, centre: 1.057, width: 0.812, height: 2.249, pull: 0.553 },
   ];
+  // Its raised mallet reaches above the crown. Use a stable
+  // boom throughout the bout so the landing and the counter share a view.
+  const forge = { radius: 1.863, centre: 2.537, width: 1.19, height: 5.51, pull: 1.748 };
   function framing(g, e) {
+    if (e?.lookingGlass) return {radius:1.213,centre:1.396,width:1.23,height:2.86,pull:.931};
     if (e?.boarder != null) return officers[e.boarder] ?? null;
     if (e?.kind !== 2) return null;
     if (e.roadborn != null || g.caravan) return road[e.roadborn ?? g.zone] ?? null;
     if (e.marionette) return watch[2];
+    if (g.zone === 1 && g.wave === 3 && (g.rank >= 2 || g.kindling) && !g.trail && !g.delve && !g.vigil &&
+        !g.boarding && !g.prism && !g.siege && !g.wreck && !g.finale && !g.practice && !g.leg)
+      return forge;
     return g.vigil ? (watch[g.vigil.chapter] ?? null) : null;
   }
   /** @param {{x:number,z:number,kind:number,retreat:number}|null} residual */
@@ -149,7 +156,7 @@ const FrostChase = (() => {
     // At melee distance open the angle until both silhouettes read in
     // profile. Keep the horizontal offset on the same side across blows.
     if (target && !m.free && dist > 0.4) {
-      const bias = 0.083 + close * (boss ? 0.493 : 0.772);
+      const bias = 0.083 + close * (g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
       const diff = wrap(heading(h, target) + bias - m.yaw);
       const max = first ? Math.PI : 3.694 * dt;
       m.yaw = wrap(m.yaw + clamp(diff * speed, -max, max));
@@ -273,6 +280,7 @@ const FrostChase = (() => {
       for (const p of deck.posts)
         bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.r + (p.i > 2 ? 0.26 : 0), h: p.height });
     }
+    for(const a of g.prism?.stations||[])bodies.push({x:a.x-origin.x,z:a.z-origin.z,w:.399,h:1.85});
     const wagon = g.caravan?.cart;
     if (wagon) bodies.push({ x: wagon.x - origin.x, z: wagon.z - origin.z, w: 1.619, h: 3.023 });
     // A shallow portrait hides the far wing of the ray and the drill's

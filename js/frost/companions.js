@@ -397,7 +397,7 @@ FrostFX.companions = (() => {
     if (!b) return;
     if (!fx) {
       const body = new T.Group(),
-        rig = actor(b),
+        rig = Art.contours.actor(() => actor(b)),
         mark = seal(p.id);
       rig.scale.setScalar(scale[p.id]);
       body.add(rig, mark);

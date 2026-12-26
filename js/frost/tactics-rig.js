@@ -179,11 +179,27 @@ Art.tactics = (() => {
         down = min(down, b);
       }
     }
-    // Preserve the camera axis through the feet except for extended
-    // tools. The shortest possible pan keeps a snared anchor in frame.
-    const r = max(lesson.height * 0.5, (up - down) / 1.79, (hi - lo) / 1.814 / aspect);
-    const side = r * aspect * 0.907;
-    return { r, pan: max(hi - side, min(0, lo + side)), lift: max(up - 0.882 * r, min(0, down + 0.908 * r)) };
+    // The stand is a sibling, not part of the moving silhouette. Its
+    // bottom disc sits 2.64 steps below the feet. Keep the opposite rim
+    // visible when a hook or wing drags the framing off centre. The rim
+    // can come closer to the edge than moving steel.
+    const rim = lesson.radius,
+      floor = -Q * (lesson.center + rim * (2.64 * 0.054 + 0.061 / 2)) - P * rim;
+    const r = max(
+      lesson.height * 0.5,
+      (up - down) / 1.79,
+      (up - floor) / (0.882 + 0.954),
+      (hi - lo) / 1.814 / aspect,
+      (rim + max(hi, -lo)) / (0.907 + 0.954) / aspect,
+      rim / 0.954 / aspect,
+    );
+    const side = r * aspect * 0.907,
+      base = r * aspect * 0.954;
+    return {
+      r,
+      pan: max(hi - side, rim - base, min(0, lo + side, base - rim)),
+      lift: max(up - 0.882 * r, min(0, down + 0.908 * r, floor + 0.954 * r)),
+    };
   }
   function create(folio) {
     const stage = new T.Group(),

@@ -153,7 +153,7 @@ Art.waylight = (() => {
     }
     root.add(unlit(fixtures.bake()));
     return {
-      root,
+      root,hinges,
       step(t) {
         const parent = view.gate.userData.rotor.parent;
         if (parent && root.parent !== parent) parent.add(root);
@@ -497,5 +497,16 @@ Art.waylight = (() => {
     if (hypot(b[0] - x, b[1] - y) < 14) return !view.combatAt(x, y);
     return false;
   }
-  return { lantern, create, event, pick };
+  function awardAt(view,x,y){
+    if(!view.game.town||!view.waylight?.hinges)return false;
+    const point=new T.Vector3();
+    for(const {hinge} of view.waylight.hinges){
+      point.set(0,-.625,0);
+      hinge.localToWorld(point);
+      const [sx,sy]=view.project(point,point.y);
+      if(hypot(sx-x,sy-y)<16)return true;
+    }
+    return false;
+  }
+  return { lantern, create, event, pick,awardAt };
 })();

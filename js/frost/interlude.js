@@ -13,6 +13,7 @@ const FrostInterlude = (() => {
 
   function place(g) {
     if (g.town) return ["霜港城", "dawn"];
+    if (g.prism) return [FrostPrism.title+" · "+FrostPrism.tiers[g.prism.level],["pines","forge","ice"][g.prism.level]];
     if (g.boarding) return ["沉锚号", "deck"];
     if (g.wreck) return ["断潮海眼", "deck"];
     if (g.siege) return ["霜港外闸", "wall"];

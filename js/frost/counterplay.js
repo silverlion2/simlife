@@ -8,6 +8,7 @@ const FrostCounterplay=(()=>{
   const G=typeof module!=="undefined"?require("./regalia"):FrostRegalia;
   const M=typeof module!=="undefined"?require("./marionette"):FrostMarionette;
   const Officers=typeof module!=="undefined"?require("./boarding"):FrostBoarding;
+  const Prism=typeof module!=="undefined"?require("./prism"):FrostPrism;
   const {max,min}=Math;
   const clamp=x=>min(1,max(0,x));
   const time=t=>max(.01,t).toFixed(2)+" 秒";
@@ -32,6 +33,13 @@ const FrostCounterplay=(()=>{
   }
   function read(g,e,aim,hot){
     if(!e||e.hp<=0||g.town||g.result||g.practice||g.intro>.02)return null;
+    if(e.lookingGlass){
+      const cue=Prism.cue(g);
+      if(!cue)return null;
+      const {eta,span,source,clear,a}=cue;
+      if(clear)return bar("刃线外","clear",Prism.remaining(a),span);
+      return blade(g,e,eta,span,F.faces(g,source,aim()),hot,a.shape.form==="line");
+    }
     if(e.boarder!=null){
       const note=Officers.cue(g,e);
       if(note){

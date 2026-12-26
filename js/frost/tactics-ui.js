@@ -1,6 +1,6 @@
 "use strict";
 // The studio owns playback and disposes its RAF when the player leaves.
-// Only the selected chapter is retained across visits to the field guide.
+// Only chapter, move and standing positions persist across field guide visits.
 const FrostTacticsUI = (() => {
   const Guide = FrostTactics;
   const Chart = FrostTacticsChart,
@@ -84,7 +84,7 @@ const FrostTacticsUI = (() => {
         '<canvas id="blueprint" tabindex="0" width="958" height="918" aria-label="' +
         f.name +
         '的立体模型，拖动或用方向键旋转"></canvas>' +
-        '<div class="rotate"><button data-act="spin:-1" aria-label="向左观察">↶</button><span>拖动环视　·　点按放大查看细节</span><button data-act="spin:1" aria-label="向右观察">↷</button></div>' +
+        '<div class="rotate"><button data-act="spin:-1" aria-label="向左观察">↶</button><span>拖动环视 · 滚轮缩放 · 1–3 定格</span><button data-act="spin:1" aria-label="向右观察">↷</button></div>' +
         "</section>" +
         '<section class="entry">' +
         '<div class="tabs lesson-roles">' +
@@ -149,6 +149,16 @@ const FrostTacticsUI = (() => {
     function armor() {
       $(".resist-strip").innerHTML = "<small>抗性</small>" + resistances(f.zone, motion().e, f.dents);
       plate.textContent = (f.dents === 3 ? "重装 " : "碎甲 ") + f.dents + "/3";
+      if (f.page === "crown") {
+        const crest = ["外角", "铜角", "冰冠"][f.slot];
+        plate.title = [
+          "拆开一侧肩扣，观察同侧" + crest + "如何下垂。实战中两侧都能先破。",
+          "再拆另一侧肩扣，两侧" + crest + "都会松脱。",
+          "拆开胸扣，观察面甲下方的锁片如何分开。",
+          "复原两侧肩甲、胸扣和面甲，比较破甲前后的抗性。",
+        ][f.dents];
+        plate.setAttribute("aria-description", plate.title);
+      }
     }
     function status() {
       const active = playing
@@ -166,7 +176,9 @@ const FrostTacticsUI = (() => {
       const c = motion();
       const q = Guide.timeline(c, t);
       time = q.t;
-      const k = Math.round((1000 * time) / c.duration);
+      // The last tick belongs to the terminal pose. Rounding an earlier
+      // frame to 1000 could show the end while the action was still live.
+      const k = time >= c.duration ? 1000 : Math.min(999, Math.round((1000 * time) / c.duration));
       seek.value = String(k);
       seek.style.setProperty("--played", k * 0.1 + "%");
       clock.textContent = seconds(time) + " / " + seconds(c.duration) + " 秒";
@@ -308,6 +320,7 @@ const FrostTacticsUI = (() => {
       for (const [i, b] of steps.entries()) {
         b.textContent = actions[i] + " " + seconds(times[i]) + " 秒";
         b.title = "按 " + (i + 1) + " 定格" + actions[i];
+        b.setAttribute("aria-keyshortcuts", String(i + 1));
       }
       for (const [i, b] of skills.entries()) {
         b.classList.toggle("active", i === index);
@@ -371,11 +384,33 @@ const FrostTacticsUI = (() => {
         if (view.inspection === studio) hold(scheduledTime);
       });
     };
-    canvas.addEventListener("pointerdown", () => {
+    // The live turntable ignores study/replay until it has released the
+    // pointer. Keep one requested action so auto-repeat during an orbit
+    // neither skips a pose nor starts a second render loop.
+    let orbit = null,
+      queued = null;
+    const afterOrbit = (fn) => (arg) => {
+      if (orbit === null) fn(arg);
+      else queued = () => fn(arg);
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      orbit = e.pointerId;
       cancel();
       rest();
     });
-    studio.lesson = { choose, step, replay, reset };
+    canvas.addEventListener("lostpointercapture", (e) => {
+      if (e.pointerId !== orbit) return;
+      orbit = null;
+      const next = queued;
+      queued = null;
+      if (view.inspection === studio) next?.();
+    });
+    studio.lesson = {
+      choose: afterOrbit(choose),
+      step: afterOrbit(step),
+      replay: afterOrbit(replay),
+      reset: afterOrbit(reset),
+    };
     // A live canvas is aligned to the old CSS box. Freeze the exact
     // frame before enlarging or resizing so it cannot outlive its slot.
     const freeze = () => {
@@ -386,6 +421,8 @@ const FrostTacticsUI = (() => {
     window.addEventListener("resize", freeze);
     studio.onDispose = () => {
       pointer = null;
+      queued = null;
+      orbit = null;
       cancel();
       window.removeEventListener("resize", freeze);
     };

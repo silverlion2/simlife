@@ -128,20 +128,7 @@ const FrostLoot = (() => {
   }
   // A special encounter owns its route back to town. In particular, a
   // wardrobe shortcut must never skip a first homecoming or a voyage stop.
-  const regular = (g) =>
-    !g.town &&
-    !!g.result &&
-    !g.trail &&
-    !g.leg &&
-    !g.delve &&
-    !g.siege &&
-    !g.wreck &&
-    !g.practice &&
-    !g.caravan &&
-    !g.boarding && !g.vigil &&
-    !g.finale &&
-    g.zone >= 0 &&
-    g.zone <= 4;
+  const regular = (g) => !!g.result && FrostHallmark.standard(g);
   function nextRank(g) {
     if (!regular(g) || g.zone >= 3 || g.result !== "victory") return 0;
     const rank = g.rank + 1;
@@ -175,7 +162,8 @@ const FrostLoot = (() => {
     // Specials have their own route back. Reviewing their loot is read-only.
     // Neither bag nor locker gets reordered when paging through acquisition.
     const pages = !!g.result && !g.town && !g.practice && retained.length > 1;
-    const at = pages ? Math.max(0, retained.indexOf(reviewing.get(g.trophies))) : 0;
+    const pin = typeof FrostGlean === "undefined" ? null : FrostGlean.get(g);
+    const at = pages ? Math.max(0, retained.indexOf(reviewing.get(g.trophies) || pin)) : 0;
     const best = retained[at];
     const stash = retained.filter((p) => chest.includes(p)).length;
     const location = !best ? "" : chest.includes(best) ? "私库" : equip.includes(best) ? "穿戴中" : "背包";

@@ -52,24 +52,38 @@ Object.assign(
           base*=1.-.53*(1.-smoothstep(2.66,3.97,dist));
         #elif BIOME == 1
           vec3 old=texture2D(map,a+vec2(.5,.5)).rgb;
-          base=mix(old,moss,smoothstep(.24,.68,noise)*.6)*vec3(.68,.85,.75);
-          base*=.68+.42*smoothstep(6.1,9.,dist);
+          // Mottled serpentine and peat under worn flags, with green
+          // confined to the mortar. The pools reflect actual braziers.
+          vec3 grit=base*vec3(.84,.823,.75);
+          float moisture=clamp(.48+noise*.26-old.g*.87,0.,1.);
+          vec3 humid=mix(old,moss,smoothstep(.24,.68,noise)*.6);
+          base=mix(grit,humid*vec3(.72,.764,.69),moisture);
+          base*=.69+.18*smoothstep(6.1,8.6,dist);
         #elif BIOME == 2
           vec3 lava=texture2D(map,a).rgb;
           vec3 ash=texture2D(map,b).rgb;
           float hot=smoothstep(7.2,10.2,dist+noise);
           float vein=max(0.,lava.r-lava.g*1.5);
-          totalEmissiveRadiance+=vec3(1.,.16,.022)*vein*(.36+hot*2.3);
+          totalEmissiveRadiance+=vec3(1.,.196,.032)*vein*(.228+hot*1.78);
           base=mix(base*vec3(.58,.46,.41),lava,.49+.4*hot);
-          base+=ash*hot*.16;
+          base+=ash*hot*.117;
         #else
           vec3 frost=texture2D(map,a+vec2(.5,0.)).rgb;
           vec3 snow=texture2D(map,b+vec2(.5,0.)).rgb;
           float crust=smoothstep(5.,9.4,dist+noise*1.43);
-          base=mix(frost,snow,.47*noise)*(.31+.6*crust);
+          base=mix(frost,snow,.47*noise)*(.276+.46*crust);
           base=mix(base,texture2D(map,b+vec2(0.,.5)).rgb*vec3(.45,.62,.95),.54*(1.-crust));
         #endif
-        diffuseColor.rgb*=base*(.84+noise*.28);
+        #if BIOME > 0
+          // Dirt gathers against the encircling kerb and at the feet of
+          // buttresses. Leave the ring and telegraph surfaces uncovered.
+          vec2 gritUV=fract(grid*vec2(.419,.376)+vec2(.347,.189))*.474+.013;
+          vec3 dust=texture2D(map,gritUV+vec2(0.,.5)).rgb;
+          float attrition=smoothstep(9.,12.1,dist+1.2*noise);
+          base*=mix(.864,1.134,clamp(2.37*dust.g,0.,1.));
+          base*=1.-attrition*.55;
+        #endif
+        diffuseColor.rgb*=base*(.85+noise*.28);
       `,
           )
           .replace(
@@ -187,34 +201,46 @@ Object.assign(
       }
     }
     // Each tree has layered sprays on a tapered trunk. Wings slope down at their tips.
-    function pine(f, x, z, h, snow, rand) {
+    function pine(f, x, z, h, snow, rand, base = 0, close = false) {
       f.sweep(
         oak,
         [
-          [x, 0, z, 0.041 * h],
-          [x, 0.38 * h, z, 0.031 * h],
-          [x + 0.11, h * 0.96, z, 0.004 * h],
+          [x, base, z, 0.041 * h],
+          [x, base + 0.38 * h, z, 0.031 * h],
+          [x + 0.11, base + h * 0.96, z, 0.004 * h],
         ],
         6,
       );
       const start = rand() * tau,
         slope = rand() * 0.17;
       const offset = rand() * 0.22;
-      for (let j = 0; j < 10; j++) {
-        const u = j / 10;
-        const count = j < 5 ? 7 : 5;
+      const layers = close ? 17 : 10;
+      for (let j = 0; j < layers; j++) {
+        const u = j / layers;
+        const count = u < 0.5 ? 7 : 5;
         const color = new T.Color(0xe8f5ff).multiplyScalar((0.45 + 0.66 * u) * (snow ? 0.83 : 0.93));
         for (let k = 0; k < count; k++) {
           const a = start + (tau * k) / count + 1.478 * j + rand() * 0.28;
           const r = h * (0.277 - 0.224 * u) * (0.76 + rand() * 0.44);
-          const y = h * (0.212 + 0.78 * u + 0.032 * rand());
+          const y = base + h * (0.212 + 0.78 * u + 0.032 * rand());
           const out = (distance, rise, side) => [
             x + 0.11 * u + r * (distance * Math.sin(a) + side * Math.cos(a)),
             y + r * rise,
             z + r * (distance * Math.cos(a) - side * Math.sin(a)),
           ];
-          const rise = -0.48 + u * 0.91 + slope;
+          const rise = close ? -0.576 + u * 0.687 + rand() * 0.524 : -0.48 + u * 0.91 + slope;
           const paint = leaf(snow && rand() < 0.21 + offset + 0.31 * u ? 1 : 0, color);
+          // Viewed from below the branch plane, hanging sprays hide
+          // the open joints between whorls. Avoid extra overdraw in
+          // the town or the large groves seen from the fixed camera.
+          if (close && k % 2 === 0) {
+            f.face(paint, [
+              out(-0.03, -0.56, 0.02),
+              out(0.053, 0.46, -0.03),
+              out(1, rise + 0.366, -0.061),
+              out(1.164, rise - 0.403, 0.03),
+            ], [[0,0],[1,0],[1,1],[0,1]], [0.403,0.696,1,0.906]);
+          }
           for (const s of [-1, 1]) {
             f.face(
               paint,
@@ -236,7 +262,7 @@ Object.assign(
         }
       }
       for (let j = 0; j < 4; j++)
-        bush(f, x + 0.11, z, h * 0.18, h * 0.24, snow ? 1 : 0, (j * pi) / 4, 0.808 * h);
+        bush(f, x + 0.11, z, h * (close ? 0.11 : 0.18), h * 0.24, snow ? 1 : 0, (j * pi) / 4, base + 0.808 * h);
     }
     function bush(f, x, z, w, h, id, a, y = 0.002) {
       const dx = Math.cos(a) * w * 0.5,

@@ -4,6 +4,7 @@
 const FrostThreshold = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
   const K = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const R = typeof module !== "undefined" ? require("./prism") : FrostPrism;
   const tips = [
     "双斧绕身时先横移。斧刃落下的一刻举盾，能把进攻变成反击。",
     "避开地上的火印。冲出熔环，趁炉锤还在地上时贴身反击。",
@@ -34,6 +35,7 @@ const FrostThreshold = (() => {
           : q?.[1] || "打开守灯人手记，看看港里还需要什么。",
       ];
     }
+    if(g.prism) return ["mirror", R.title+"　·　"+R.tiers[g.rank-1], "背灯人", "击中对手会留下倒影。带它走到船灯下面，白圈锁定后便可离开。按 M 暂停看地图。"];
     if (g.practice)
       return ["home", "演武场", "先练一招", "在木桩上试出兵器的发力距离。换一把，再听听碰撞的声音。"];
     if (g.boarding)
@@ -66,7 +68,7 @@ const FrostThreshold = (() => {
       paint = (sel, v) => {
         el.querySelector(sel).textContent = v;
       };
-    const x = Math.max(0, Math.min(2, g.vigil?.chapter ?? g.zone ?? 0));
+    const x = Math.max(0, Math.min(2, g.prism?.level ?? g.vigil?.chapter ?? g.zone ?? 0));
     el.dataset.vista = place;
     el.style.setProperty("--cut", x * 50 + "%");
     el.style.setProperty("--hue", F.zones[g.zone]?.color || "#e4c182");

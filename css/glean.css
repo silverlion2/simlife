@@ -1,0 +1,302 @@
+/* Battle ledger. Three independently scrollable panes keep the selected
+   item, the actual delivery cost and the way back to combat together. */
+#window.wide[data-page="glean"]:not(.inspecting) {
+  width: min(96vw, 1276px);
+  max-height: 96vh;
+  padding: clamp(14px, 2vh, 24px) clamp(18px, 2vw, 29px) 22px;
+}
+#window[data-page="glean"] #wallet {
+  display: none;
+}
+#window[data-page="glean"]:not(.inspecting) header h1 {
+  font-size: clamp(20px, 2.28vw, 29px);
+}
+#window[data-page="glean"]:not(.inspecting) #content {
+  margin-top: 11px;
+  overflow: hidden;
+  max-height: none;
+}
+.gl-book {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 0.767fr) minmax(0, 0.996fr) minmax(0, 1.16fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(679px, calc(93vh - 104px));
+  gap: clamp(8px, 1vw, 15px);
+  font: clamp(14px, 1.21vw, 17px)/1.42 var(--serif);
+  font-variant-numeric: tabular-nums;
+  --gl-edge: #9973498a;
+  --gl-ivory: #f7deb4;
+  --gl-iron: #1a1513;
+}
+.gl-book > * {
+  min-height: 0;
+  min-width: 0;
+}
+.gl-options,
+.gl-foot,
+.gl-turn,
+.gl-options > div,
+.gl-modes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 0.624vw, 9px);
+}
+.gl-options,
+.gl-foot {
+  grid-column: 1/-1;
+}
+.gl-options > div {
+  margin-right: auto;
+}
+#content .gl-book button {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.491em 0.991em;
+  border-color: var(--gl-edge);
+  background: linear-gradient(#2a211dc4, #15100fc7), var(--leather);
+  box-shadow: var(--case-edge);
+  line-height: 1.39;
+  white-space: nowrap;
+  color: #e7d1b1;
+}
+#content .gl-book button.selected,
+#content .gl-book button[aria-pressed="true"] {
+  color: #ffe4b8;
+  border-color: #c59a5f;
+  background: linear-gradient(#75442592, #31180ff1), var(--leather);
+}
+#content .gl-book button.primary {
+  min-width: 10em;
+  color: #fff0cf;
+  background: linear-gradient(#984920a9, #652a12a9), var(--leather);
+  border-color: #cf9455;
+}
+#content .gl-options > button {
+  flex: 0 0 10em;
+}
+#content .gl-book button:focus-visible {
+  outline-offset: -3px;
+}
+.gl-list,
+.gl-stage,
+.gl-sheet,
+.gl-quote,
+.gl-empty {
+  background: linear-gradient(#1f1914ed, #0f0c0bf0), var(--leather);
+  border: 1px solid var(--gl-edge);
+  box-shadow: inset 0 0 15px #10080570;
+}
+.gl-stage,
+.gl-data {
+  display: grid;
+  gap: 9px;
+}
+.gl-stage {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 9px;
+}
+#content .gl-book .gl-turn button {
+  font-size: 1.3em;
+  line-height: 1;
+  padding: 0.099em 0.54em 0.21em;
+}
+.gl-modes button {
+  flex: 1;
+}
+.gl-list,
+.gl-sheet {
+  scrollbar-color: #805e3d #170f0b;
+  scrollbar-width: thin;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 7px;
+}
+#content .gl-book .gl-pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.52em 0.36em;
+  gap: 0.57em;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 0.99em;
+  white-space: normal;
+}
+#content .gl-book .gl-pick + .gl-pick {
+  margin-top: 6px;
+}
+#content .gl-book .gl-pick > span {
+  min-width: 0;
+  flex: 1;
+}
+#content .gl-book .gl-pick > i:first-child {
+  width: clamp(34px, 3.16vw, 48px);
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
+}
+#content .gl-pick b,
+#content .gl-pick small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#content .gl-pick small {
+  margin-top: 4px;
+  color: #caba9f;
+  font: 500 0.89em var(--sans);
+}
+#content .gl-book em {
+  font:
+    700 1em Georgia,
+    serif;
+}
+.gl-up {
+  color: #a6e8bd;
+}
+.gl-down {
+  color: #f5866a;
+}
+.gl-flat {
+  color: #c5b197;
+}
+#window[data-page="glean"]:not(.inspecting) .gl-preview {
+  border: 1px solid var(--gl-edge);
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #544636ad, #1a1511bd 64%, #100c0aee), var(--leather);
+}
+#window[data-page="glean"]:not(.inspecting) .gl-preview canvas {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.gl-part {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% - 51px);
+  padding: 10px;
+  text-shadow: 0 1px 2px #000;
+  text-align: left;
+  color: #f2d8a8;
+  font: 700 0.91em var(--serif);
+  pointer-events: none;
+}
+#content .gl-book .gl-preview button {
+  padding: 1px;
+  display: grid;
+  place-items: center;
+}
+.gl-data {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.gl-quote {
+  padding: 0.56em 0.85em 0.65em;
+}
+.gl-sheet .dossier {
+  text-align: left;
+}
+#content .gl-quote > small {
+  display: block;
+  font: 0.861em/1.43 var(--sans);
+  margin-top: 0.51em;
+  color: #cdbca4;
+}
+.gl-quote > div {
+  display: grid;
+  grid-template-columns: 2.8em 1fr auto;
+  align-items: center;
+  font:
+    1em/1.61 Georgia,
+    var(--serif);
+}
+#content .gl-quote > div > small {
+  font: inherit;
+  color: #d1b799;
+}
+.gl-quote b,
+.gl-turn b {
+  color: var(--gl-ivory);
+}
+#content .gl-foot p {
+  margin: 0 auto 0 0;
+  text-align: left;
+  font: 500 0.94em/1.43 var(--sans);
+}
+.gl-none {
+  color: #c2a787;
+  padding: 15px 8px;
+  text-align: center;
+  font-size: 0.92em;
+}
+.gl-empty {
+  grid-column: 2/-1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1em;
+  text-align: center;
+  color: #e0c9ac;
+}
+.gl-empty strong {
+  color: var(--gl-ivory);
+  letter-spacing: 0.106em;
+  font-size: 1.31em;
+}
+.gl-empty svg {
+  width: 76px;
+  margin-bottom: 1.23em;
+  color: #cbaa74;
+}
+#content .gl-empty p {
+  max-width: 32em;
+  font: 1em/1.56 var(--sans);
+  margin: 0.69em 0 0;
+}
+#window[data-page="glean"].inspecting .gl-book {
+  display: block;
+}
+#window[data-page="glean"].inspecting :is(.gl-data, .gl-options, .gl-list, .gl-turn, .gl-modes, .gl-foot) {
+  display: none;
+}
+#window[data-page="glean"].inspecting .gl-stage {
+  display: contents;
+}
+@media (max-width: 1090px), (max-height: 705px) {
+  .gl-book {
+    font-size: 14px;
+    gap: 8px;
+    height: calc(94vh - 89px);
+  }
+  #content .gl-book button {
+    padding: 0.418em 0.64em;
+  }
+  #content .gl-options > button {
+    flex-basis: 10em;
+  }
+  .gl-stage,
+  .gl-list,
+  .gl-sheet {
+    padding: 5px;
+  }
+  .gl-quote {
+    padding: 0.44em 0.636em;
+  }
+  .gl-quote > div {
+    line-height: 1.45;
+  }
+}

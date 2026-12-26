@@ -91,25 +91,26 @@ const FrostHallmark = (() => {
     g.s.arsenal.hunt = { zone, slot, mod, wins: 0 };
     return true;
   }
+  // Shared with the return route on the loot screen. Several encounters
+  // borrow a standard zone, wave and climate without defeating its boss.
+  // Lighting the lamps during a regular run still counts as a normal clear.
+  const standard = (g) =>
+    !g.town &&
+    index(g.zone, marks) &&
+    !g.practice &&
+    !g.leg &&
+    !g.trail &&
+    !g.siege &&
+    !g.wreck &&
+    !g.delve &&
+    !g.caravan &&
+    !g.vigil &&
+    !g.boarding &&
+    !g.prism &&
+    !g.finale;
   function active(g) {
     const q = g.s.arsenal.hunt;
-    if (
-      !q ||
-      q.zone !== g.zone ||
-      g.result ||
-      !g.clears(q.zone) ||
-      g.practice ||
-      g.leg ||
-      g.trail ||
-      g.siege ||
-      g.wreck ||
-      g.delve ||
-      g.caravan ||
-      g.vigil ||
-      g.boarding ||
-      g.finale
-    )
-      return null;
+    if (!q || q.zone !== g.zone || g.result || !standard(g) || !g.clears(q.zone)) return null;
     // Old saves can already have a contract at the clear counter's cap.
     // Retry paid rewards after pack overflow, without issuing two crests
     // under the same capped serial or making the next save unloadable.
@@ -144,22 +145,34 @@ const FrostHallmark = (() => {
   }
   function mark(g, order, gear) {
     const step = order.wins + 1;
+    const clear = Math.min(limit(order.zone), g.clears(order.zone) + 1);
     if (step === 2) {
       // Substitute an ID, never a higher roll or an extra affix. An item
       // that already rolled the requested ID retains its entire affix list.
       const q = gear.imprint.mods;
       if (!q.some((m) => m.id === order.mod)) q[0].id = order.mod;
       Object.assign(gear, sample(gear, order.zone), { locked: true });
-      gear.imprint.huntWin = Math.min(limit(order.zone), g.clears(order.zone) + 1);
+      gear.imprint.huntWin = clear;
     }
-    return { order, gear, step, settled: false };
+    return { order, gear, step, clear, settled: false };
   }
+  // World.finish advances this region's clear count before collecting
+  // sealed items. A deferred pickup from a lost or abandoned wave has
+  // neither the current commission nor its earned clear.
+  const resolving = (g, run) =>
+    !!run &&
+    !run.settled &&
+    !g.result &&
+    run.order === g.s.arsenal.hunt &&
+    run.order.zone === g.zone &&
+    run.clear === g.clears(g.zone) &&
+    standard(g);
   // The marked piece stays on the ground until the victory transaction.
   // Abandoning, dying, saving mid-fight or running an expedition cannot
   // collect a reward while also keeping the commission ready to repeat.
   function settle(g) {
     const run = g.hunt;
-    if (!run || run.settled || run.order !== g.s.arsenal.hunt) return;
+    if (!resolving(g, run)) return;
     run.settled = true;
     if (run.step === 1) run.order.wins = 1;
     else if (g.trophies.includes(run.gear)) delete g.s.arsenal.hunt;
@@ -171,6 +184,11 @@ const FrostHallmark = (() => {
   const claimed = new WeakMap();
   function claim(g, gear) {
     if (!gear || typeof gear !== "object") return false;
+    if (
+      gear.imprint?.hallmark !== undefined &&
+      (g.hunt?.gear !== gear || g.hunt.step !== 2 || !resolving(g, g.hunt))
+    )
+      return false;
     let seen = claimed.get(g);
     if (
       seen?.has(gear) ||
@@ -186,18 +204,43 @@ const FrostHallmark = (() => {
   // Still recycle ordinary items first. The rescue prize and a paid
   // commission can reserve the final space. Seals, blueprints and records
   // have no physical item to reserve. All their rare drops use the locker.
-  function stow(g, next, weakest) {
+  function wantsLocker(g, next, weakest) {
     const finalSpace = g.s.kits.chest.length === K.capacity - 1;
     const rescue = g.wreck && !g.wreck.destination && g.wreck.prize !== next;
-    if (
+    return !(
       g.practice ||
       g.s.kits.chest.length >= K.capacity ||
       (finalSpace && (rescue || reserve(g, next))) ||
       next.tier < 2 ||
       !next.imprint?.mods.length ||
       (weakest && weakest.tier < 2)
-    )
-      return false;
+    );
+  }
+  // A quote is for ONE physical item, evaluated against the pack as it
+  // stands now. Crossing another drop en route can change the next quote.
+  function delivery(g, next) {
+    const s = g.s;
+    const voyage = !!g.wreck && g.wreck.prize === next;
+    const locker = s.kits.chest.length < K.capacity;
+    if (voyage && s.bag.length >= K.carry && locker)
+      return { path:"rescue", index:-1, hold:false };
+    const hold = !locker && s.bag.length < K.carry &&
+      !!((g.wreck && !g.wreck.destination && !voyage) || reserve(g, next));
+    if (s.bag.length < K.carry - Number(hold))
+      return { path:"bag", index:-1, hold:false };
+    // Same-slot replacement needs clear dominance. Locked pieces, prizes
+    // and upgraded items are subject to the live outrank rules.
+    let index = -1;
+    s.bag.forEach((piece, i) => {
+      if (g.wreck?.prize === piece || !A.outranks(next, piece)) return;
+      const old = s.bag[index];
+      if (!old || old.tier > piece.tier || (old.tier === piece.tier && old.base > piece.base)) index = i;
+    });
+    const path = wantsLocker(g, next, s.bag[index]) ? "locker" : index < 0 ? "recycle" : "replace";
+    return { path, index, hold };
+  }
+  function stow(g, next, weakest) {
+    if (!wantsLocker(g, next, weakest)) return false;
     g.s.kits.chest.push(next);
     g.trophies.push(next);
     g.summary.gear++;
@@ -231,6 +274,7 @@ const FrostHallmark = (() => {
       kind: 2,
       hp: 1,
       max: 1,
+      ...(zone === 2 && g.boarding ? { boarder: 0 } : {}),
       ...(zone === 5 ? { carapace: true } : {}),
       ...(zone === 6 ? { deep: 4, armor: g.wreck?.port ?? 0 } : {}),
       ...(zone === 8 ? { marionette: (g.vigil?.chapter ?? 2) === 2 } : {}),
@@ -238,7 +282,9 @@ const FrostHallmark = (() => {
     return { ...e, material: I.armour({ zone }, e) };
   }
   function measure(g, zone, rank) {
-    const school = I.typeFor("spell", zone),
+    // Both the lantern bearer's echoes and the captain's hook use
+    // physical contact. The deck guns still fire separate ice missiles.
+    const school = I.typeFor(zone === 2 && (g.prism || g.boarding) ? "claw" : "spell", zone),
       target = opponent(g, zone),
       stance = D.preview(g.s);
     const metrics = (a) => ({
@@ -352,6 +398,7 @@ const FrostHallmark = (() => {
     same,
     valid,
     sign,
+    standard,
     target,
     reserve,
     sample,
@@ -359,6 +406,7 @@ const FrostHallmark = (() => {
     settle,
     claim,
     stow,
+    delivery,
     range,
     focus,
     opponent,

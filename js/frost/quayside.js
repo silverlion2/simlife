@@ -411,7 +411,7 @@ const FrostQuayside = (() => {
       ${title("老城储备", b ? "立即生效" : "首次施工后可调整")}
       ${choices("rule", B.rules, d.b.rules, !b)}
       <p>老城居民先用货物。预留比例保护剩余库存，南堤当日新产出可直接使用。</p>
-      ${caption("按当前远征路线和图纸试算，不含手动交易。七日后南堤预计 " + week.south.last.pop + " 人，累计交船 " + week.south.ships + " 艘。", "good")}
+      ${caption((s.paused ? "小队恢复后，" : "") + (s.company.itinerary ? "按现有路书" : "按当前路线") + "和图纸试算，不含手动交易。七日后南堤预计 " + week.south.last.pop + " 人，累计交船 " + week.south.ships + " 艘。", "good")}
       ${!c.open ? caption("首次施工自动开市，今日按开市物资计。", "muted") : ""}
       ${btn("office", "前往老城城政厅　›", "wide")}`;
   }

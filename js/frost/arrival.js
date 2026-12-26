@@ -14,6 +14,54 @@ const FrostArrival=(()=>{
     const title=Array.isArray(v)?v[0]:v.label;
     return `<button type="button" aria-label="${title}" title="${title}" data-inlet="${kind}:${i}" aria-pressed="false"${disabled?" disabled":""}>${output(v,i)}</button>`;
   }).join("");
+  const mounts=["整备","背绣","持兵礼","试招定格"];
+  const focal=["广角","标准","长焦"];
+  const anchor=["左","中","右"];
+  const reference={pose:0,phase:14,yaw:0,side:1,lens:1};
+  // Camera settings live on this PC only. There is no reference to a hero,
+  // save, draft or inventory here. Reject partial, stale and coercible data.
+  const positions={pose:3,phase:180,yaw:359,side:2,lens:2};
+  const localFrame="simlife.frost.pier.view.v1";
+  function viewfinder(raw){
+    try{
+      const data=JSON.parse(raw);
+      if(data&&!Array.isArray(data)&&Object.keys(data).length===5&&
+        Object.entries(positions).every(([k,n])=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=n))return data;
+    }catch{}
+    return {...reference};
+  }
+  function plate(){
+    return `<section id="pierPlate" aria-label="东码头取景" hidden>
+      <header>
+        <div>
+          <strong>东码头</strong>
+          <span id="pierStatus" role="status"></span>
+        </div>
+        <div>
+          <button data-inlet="quiet" title="按 H 或双击画面恢复界面">隐藏界面 <kbd>H</kbd></button>
+          <button data-inlet="saveFrame" id="pierCopy">留影 <kbd>F3</kbd></button>
+          <button data-inlet="returnView">返回 <kbd>Esc</kbd></button>
+        </div>
+      </header>
+      <footer>
+        <nav aria-label="姿势">${mounts.map((name,i)=>
+          `<button data-inlet="stance:${i}" aria-pressed="false" title="数字键 ${i+1}">${name}</button>`).join("")}
+        </nav>
+        <button data-inlet="turn" id="pierTurn" title="拖动骑士旋转，A、D 微调">
+          ${arrows}<span></span>
+        </button>
+        <label id="pierSeek">
+          <output for="pierMoment"></output>
+          <input type="range" min="0" max="180" step="1" id="pierMoment" aria-label="试招进度" />
+        </label>
+        <div>
+          <button data-inlet="side" id="pierSide" title="骑士在画面中的位置"></button>
+          <button data-inlet="lens" id="pierLens" title="用滚轮切换焦段，保持全身入镜"></button>
+          <button data-inlet="recenter">复位 <kbd>R</kbd></button>
+        </div>
+      </footer>
+    </section>`;
+  }
   function template(g,fresh,d){
     const weapons=choices(W.weapons,"blade",({id,name})=>{
       const piece=g.s.equip[0];
@@ -65,13 +113,14 @@ const FrostArrival=(()=>{
         </div>
       </article>
       <div class="entry-corner">
+        <button data-inlet="compose" id="entryCompose" aria-controls="pierPlate">取景 <kbd>P</kbd></button>
         <button data-inlet="snap" id="entryPhoto">留影 <kbd>F3</kbd></button>
         ${fresh?`<button data-inlet="restore">导入存档</button><input id="entryFile" type="file" accept=".json,application/json" hidden aria-label="导入霜港存档">`:`<button data-inlet="cancel">返回 <kbd>Esc</kbd></button>`}
       </div>
       <div class="entry-move">
         <button data-inlet="rotate" aria-label="旋转到下一面" title="拖动骑士旋转，滚轮拉近">${arrows} <span>拖动旋转</span></button>
         <button data-inlet="trial">试招 <kbd>空格</kbd></button>
-      </div>`;
+      </div>${plate()}`;
   }
   function open(view,fresh,api){
     const g=view.game,root=document.getElementById("entryHaven");
@@ -88,6 +137,100 @@ const FrostArrival=(()=>{
     name.value=d.name;
     let opened=false,failed=false,transfer=null,revision=0;
     const file=$("#entryFile");
+    // A still is an alternate camera over this very draft. Closing it
+    // returns to the same tab and never confirms a character or import.
+    const plateBox=$("#pierPlate"),moment=$("#pierMoment");
+    let settings=null,quiet=false,drag=0,queued=null;
+    const caption=()=>settings.pose===3
+      ? "左右键逐帧，拖动骑士旋转，滚轮切换镜位。"
+      : "左右键选姿势，拖动骑士旋转，滚轮切换镜位。";
+    function frameStatus(text=""){
+      if(settings)$("#pierStatus").textContent=text||caption();
+    }
+    function clearFrame(){
+      if(queued!==null)cancelAnimationFrame(queued);
+      queued=null;
+      settings=null;quiet=false;hold=null;
+      delete root.dataset.framing;
+      plateBox.hidden=true;
+      for(const el of [$(".entry-desk"),$(".entry-corner"),$(".entry-move")])el.inert=false;
+    }
+    function drawFrame(){
+      if(queued!==null)cancelAnimationFrame(queued);
+      queued=null;
+      if(!active||!settings||!visual)return;
+      try{visual.frame(settings);}
+      catch(error){console.warn("Pier framing unavailable",error);freeze();}
+    }
+    function refreshFrame(sliding=false){
+      if(!settings)return;
+      root.dataset.framing=quiet?"quiet":"edit";
+      plateBox.hidden=quiet;
+      for(const button of plateBox.querySelectorAll("[data-inlet^='stance:']"))
+        button.setAttribute("aria-pressed",String(button.dataset.inlet==="stance:"+settings.pose));
+      const study=settings.pose===3;
+      if(document.activeElement===(study?$("#pierTurn"):moment)){
+        root.focus({preventScroll:true});tabbed=false;
+      }
+      $("#pierTurn").hidden=study;
+      $("#pierTurn span").textContent=settings.yaw?settings.yaw+"°":"旋转";
+      $("#pierSeek").hidden=!study;
+      moment.value=String(settings.phase);
+      const phase="第"+["一","二","三"][Math.min(2,Math.floor(settings.phase/60))]+"式";
+      $("#pierSeek output").textContent=phase;
+      moment.setAttribute("aria-valuetext",phase+"，进度 "+Math.round(100*settings.phase/180)+"%");
+      $("#pierLens").innerHTML=focal[settings.lens]+" <kbd>V</kbd>";
+      $("#pierSide").innerHTML="位置 · "+anchor[settings.side]+" <kbd>Q</kbd>";
+      frameStatus();
+      if(sliding)queued??=requestAnimationFrame(drawFrame);
+      else drawFrame();
+    }
+    function enterFrame(){
+      if(!visual)return;
+      let raw;
+      try{raw=localStorage.getItem(localFrame);}catch{}
+      settings=viewfinder(raw);
+      hold=null;quiet=false;tabbed=false;
+      root.focus({preventScroll:true});
+      for(const el of [$(".entry-desk"),$(".entry-corner"),$(".entry-move")])el.inert=true;
+      refreshFrame();
+    }
+    function leaveFrame(){
+      if(!settings)return;
+      try{localStorage.setItem(localFrame,JSON.stringify(settings));}catch{}
+      clearFrame();
+      root.focus({preventScroll:true});tabbed=false;
+      try{visual.frame(null);}
+      catch(error){console.warn("Pier reset unavailable",error);freeze();}
+    }
+    function adjustFrame(key,n){
+      switch(key){
+        case "returnView":
+        case "compose":return leaveFrame();
+        case "saveFrame":
+        case "snap":return snap();
+        case "quiet":
+          quiet=!quiet;
+          root.focus({preventScroll:true});tabbed=false;
+          root.dataset.framing=quiet?"quiet":"edit";
+          plateBox.hidden=quiet;
+          return;
+        case "stance":
+          if(!Number.isInteger(n)||!mounts[n])return;
+          settings.pose=n;settings.yaw=0;
+          break;
+        case "side":settings.side=(settings.side+1)%3;break;
+        case "lens":settings.lens=(settings.lens+(n<0?2:1))%3;break;
+        case "turn":settings.yaw=(settings.yaw+(Number.isFinite(n)?Math.round(n):90)+36000)%360;break;
+        case "seek":
+          if(settings.pose!==3||!Number.isInteger(n))return;
+          settings.phase=Math.min(180,Math.max(0,n));
+          break;
+        case "recenter":settings={...reference};break;
+        default:return;
+      }
+      refreshFrame(key==="turn"||key==="seek");
+    }
     name.onchange=()=>correct();
     const prompt=()=>transfer?"只预览了这份存档，尚未写入本机。":portrait?"入港后按 I，细调眉眼、发色和装束。":"进城后仍可在背包里免费更换兵器。";
     const announce=(text="",bad=false)=>{
@@ -96,6 +239,7 @@ const FrostArrival=(()=>{
     };
     function drop(){
       if(!active)return;
+      if(settings)clearFrame();
       active=false;
       W.cancel(d);
       if(transfer)W.cancel(transfer.d);
@@ -107,12 +251,13 @@ const FrostArrival=(()=>{
     }
     function freeze(){
       if(failed||!active)return;
+      if(settings)clearFrame();
       failed=true;
       pier.querySelector('canvas')?.removeEventListener('webglcontextlost',freeze);
       if(visual)visual.close();
       visual=null;
       root.classList.add("entry-still");
-      for(const q of ['[data-inlet="snap"]','[data-inlet="trial"]','[data-inlet="rotate"]'])$(q).disabled=true;
+      for(const q of ['[data-inlet="snap"]','[data-inlet="trial"]','[data-inlet="rotate"]','#entryCompose'])$(q).disabled=true;
       announce("暂时无法显示骑士，可以选择兵器后入港。",true);
     }
     function draw(dt){
@@ -150,7 +295,7 @@ const FrostArrival=(()=>{
       $("#entryNumbers").innerHTML=`<span>普攻间隔　<b>${cd.toFixed(2)} 秒</b></span><span>锁定距离　<b>${reach.toFixed(2)} 米</b></span>`;
       $("#entryHelm").textContent="头盔　"+L.labels.helm[d.look.helm]+"　›";
       $("#entryDye").textContent=d.covered?"已用衣装染色":"披风　"+A.dyes[d.cape][0];
-      for(const b of root.querySelectorAll("button[aria-pressed]")){
+      for(const b of root.querySelectorAll(".entry-desk button[aria-pressed]")){
         const [key,value]=b.dataset.inlet.split(":"),i=Number(value);
         let on=key==="rack"?!portrait:key==="portrait"?portrait:key==="blade"?i===d.blade:key==="cape"?i===d.cape:false;
         if(key==="look"){
@@ -181,19 +326,22 @@ const FrostArrival=(()=>{
       return false;
     }
     async function snap(){
+      if(queued!==null)drawFrame();
       if(!visual)return;
       const b=$("#entryPhoto");
       if(b.disabled)return;
-      b.disabled=true;announce("正在留影…");
+      const notice=text=>settings?frameStatus(text):announce(text);
+      b.disabled=$("#pierCopy").disabled=true;
+      notice("正在留影…");
       try{
         const blob=await visual.postcard(backdrop);
         if(!active)return;
         const a=document.createElement("a"),url=URL.createObjectURL(blob);
         a.download="霜港-东码头-"+W.weapons[(transfer?.d||d).blade].name+".png";a.href=url;
         a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-        announce("已导出没有界面的留影。");
-      }catch{if(active)announce("暂时无法留影，请调整画质后重试。",true);}
-      finally{b.disabled=false;}
+        notice("已导出没有界面的留影。");
+      }catch{if(active)notice("暂时无法留影，请调整画质后重试。");}
+      finally{if(active)b.disabled=$("#pierCopy").disabled=false;}
     }
     if(file)file.onchange=async()=>{
       const chosen=file.files[0],ticket=++revision;
@@ -223,10 +371,12 @@ const FrostArrival=(()=>{
       if(!active)return;
       api.awake();
       const [key,val]=command.split(":"),value=Number(val);
+      if(settings)return adjustFrame(key,value);
       if(key==="restore"&&file){
         file.click();return;
       }
       revision++;
+      if(key==="compose")return enterFrame();
       if(transfer){
         if(key==="cancel"||key==="back"){
           W.cancel(transfer.d);
@@ -287,22 +437,34 @@ const FrostArrival=(()=>{
       action(b.dataset.inlet);
     };
     root.oninput=e=>{
+      if(settings&&e.target===moment)return adjustFrame("seek",Number(moment.value));
       if(e.target===name){d.name=name.value;if(correct())announce();}
     };
     pier.onpointerdown=e=>{
       if(e.button!==0||!visual)return;
       e.preventDefault();api.awake();root.focus({preventScroll:true});
-      hold={x:e.clientX};pier.setPointerCapture(e.pointerId);
+      hold={x:e.clientX};drag=0;pier.setPointerCapture(e.pointerId);
     };
     pier.onpointermove=e=>{
       if(!hold||!visual)return;
       const dx=e.clientX-hold.x;
-      visual.turn(dx*.012);
+      if(settings){
+        drag+=dx*.694;
+        const n=Math.trunc(drag);
+        if(n){drag-=n;adjustFrame("turn",n);}
+      }else visual.turn(dx*.012);
       hold.x=e.clientX;
     };
     pier.onlostpointercapture=pier.onpointerup=pier.onpointercancel=()=>{hold=null;};
+    pier.ondblclick=e=>{
+      if(settings&&e.button===0)adjustFrame("quiet");
+    };
     pier.onwheel=e=>{
       e.preventDefault();
+      if(settings){
+        if(Math.abs(e.deltaY)>=10)adjustFrame("lens",Math.sign(e.deltaY));
+        return;
+      }
       if(transfer||Math.abs(e.deltaY)<10)return;
       const next=e.deltaY<0;
       if(next!==portrait)action(next?"portrait":"rack");
@@ -310,8 +472,9 @@ const FrostArrival=(()=>{
     root.onkeydown=e=>{
       if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229)return;
       if(e.code==="Tab"){
+        if(settings&&quiet)adjustFrame("quiet");
         tabbed=true;
-        const elements=[...root.querySelectorAll("button:enabled,input:not([hidden])")]
+        const elements=[...root.querySelectorAll("button:enabled,input:enabled:not([hidden])")]
           .filter(b=>!b.closest("[inert]")&&b.getClientRects().length);
         const index=elements.indexOf(document.activeElement);
         if(index<0||index===(e.shiftKey?0:elements.length-1)){
@@ -328,9 +491,24 @@ const FrostArrival=(()=>{
         return;
       }
       if(tabbed&&e.target.tagName==="BUTTON"&&["Enter","Space"].includes(e.code))return;
+      if(settings){
+        if(e.code==="F11"){e.preventDefault();api.fullscreen();return;}
+        if(e.target===moment&&["Home","End","PageUp","PageDown","ArrowUp","ArrowDown"].includes(e.code))return;
+        let cmd=({Escape:"compose",KeyP:"compose",F3:"snap",KeyH:"quiet",KeyV:"lens",
+          KeyQ:"side",KeyR:"recenter",KeyA:"turn:-3",KeyD:"turn:3",Space:"stance:3"})[e.code];
+        if(/^Digit[1-4]$/.test(e.code))cmd="stance:"+(Number(e.code.slice(-1))-1);
+        if(e.code==="ArrowLeft"||e.code==="ArrowRight"){
+          const step=e.code==="ArrowLeft"?-1:1;
+          cmd=settings.pose===3?"seek:"+(settings.phase+step):"stance:"+((settings.pose+step+4)%4);
+        }
+        if(!cmd)return;
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat||/^(turn|seek):/.test(cmd))action(cmd);
+        return;
+      }
       const next=()=>((d.blade+(e.code==="ArrowRight"?1:6))%7);
       let cmd=({Enter:"apply",NumpadEnter:"apply",Escape:"cancel",Space:"trial",
-        KeyR:"rotate",KeyC:portrait?"rack":"portrait",KeyH:"helm",F3:"snap"})[e.code];
+        KeyR:"rotate",KeyC:portrait?"rack":"portrait",KeyH:"helm",KeyP:"compose",F3:"snap"})[e.code];
       if(/^Digit[1-7]$/.test(e.code))cmd="blade:"+(Number(e.code.slice(-1))-1);
       if(e.code==="ArrowLeft"||e.code==="ArrowRight")cmd="blade:"+next();
       if(e.code==="KeyA"||e.code==="KeyD"){
@@ -350,5 +528,5 @@ const FrostArrival=(()=>{
     root.focus({preventScroll:true});
     return {fresh,draw,drop};
   }
-  return {open,template,emblem};
+  return {open,template,emblem,viewfinder};
 })();

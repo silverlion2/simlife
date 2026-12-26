@@ -113,3 +113,15 @@ docs/                   SOP, specs, plans, migration maps, and release notes
 | `tests/frost/pc-fixture.js` | Local PC browser verification with isolated storage |
 
 The optional build-time codec in `scripts/frost-textures.js` writes disposable, source-addressed WebP files and a pixel verification report under `artifacts/texture-cache/`. `npm run build:offline` emits a separate verified folder in `artifacts/pc/` and prints its path. Keep the source PNGs and prior release folders intact.
+
+### Mirror Hall, street planning and battlefield equipment
+
+| Area | Responsibility |
+| --- | --- |
+| `js/frost/prism.js`, `facets.js`, `facet-trace.js` | Duel simulation, confirmed copies, optics and contact |
+| `looking-knight.js`, `looking-cloth.js`, `looking-steel.js`, `aftercast.js`, `prism-art.js`, `meridian.js`, `mirror-court.js` | Rival, recorded player, court and lamps |
+| `prism-ui.js`, `mirror-audio.js`, `mirrors.js` | Controls, cues, wearable awards and display |
+| `diadem.js` | Articulated crown catches on mainland bosses |
+| `glean.js`, `glean-ui.js`, `css/glean.css` | Battlefield ledger and equipment preview |
+| `wardplan.js`, `district.js`, `handcarts.js`, `streetcraft.js` | Drafts, district effects and articulated dock work |
+| `vespers.js`, `cloister.js`, `css/wrought.css`, `scripts/engrave-frost.js` | Mainland camera and lighting, relief atlas and desktop frame |

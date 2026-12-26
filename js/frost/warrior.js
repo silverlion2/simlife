@@ -80,6 +80,7 @@ Art.warrior = (() => {
         const carry = 1 - u * u * (3 - 2 * u);
         for (let i = f.first; i < a.array.length; i++) a.array[i] += (f.points[i] - a.array[i]) * carry;
       }
+      m.userData.beltGuide?.(a.array);
       inverse.copy(m.matrixWorld).invert();
       for (let i = 0; i < a.count; i++) {
         corner.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
@@ -491,7 +492,7 @@ Art.warrior = (() => {
           [s * 0.182, -0.115, 0.132],
           [s * 0.073, -0.247, 0.147],
         ]);
-        if (boss) {
+        if (boss && p.vault) {
           f.sweep(
             edge,
             [
@@ -511,6 +512,8 @@ Art.warrior = (() => {
             ],
             5,
           );
+        }
+        if (boss) {
           for (let j = 0; j < 4; j++) {
             const u = s * (0.058 + 0.033 * j);
             f.sweep(
@@ -524,7 +527,7 @@ Art.warrior = (() => {
           }
         }
       } else if (zone === 1) {
-        if (boss) {
+        if (boss && p.vault) {
           f.sweep(
             edge,
             [
@@ -1024,21 +1027,22 @@ Art.warrior = (() => {
         }
     }
     if (boss && zone === 2) {
-      for (let j = 0; j < 10; j++) {
-        const a = (j * tau) / 10,
-          x = 0.206 * Math.sin(a),
-          z = 0.23 * Math.cos(a);
-        f.sweep(
-          edge,
-          [
-            [x, 0.031, z, 0.04],
-            [x * 1.06, 0.176, z * 1.06, 0.056],
-            [x * 1.21, j % 2 ? 0.32 : 0.52, z * 1.22, 0.003],
-          ],
-          6,
-        );
-        f.rock(lit(gem), x * 1.21, 0.167, z * 1.21, 0.036, 0.149, 0.048);
-      }
+      if (p.vault)
+        for (let j = 0; j < 10; j++) {
+          const a = (j * tau) / 10,
+            x = 0.206 * Math.sin(a),
+            z = 0.23 * Math.cos(a);
+          f.sweep(
+            edge,
+            [
+              [x, 0.031, z, 0.04],
+              [x * 1.06, 0.176, z * 1.06, 0.056],
+              [x * 1.21, j % 2 ? 0.32 : 0.52, z * 1.22, 0.003],
+            ],
+            6,
+          );
+          f.rock(lit(gem), x * 1.21, 0.167, z * 1.21, 0.036, 0.149, 0.048);
+        }
       f.turn(
         edge,
         0,
@@ -2146,6 +2150,7 @@ Art.warrior = (() => {
       shadowAnchors,
     );
     if (head.userData.throat) updateMesh = Art.likeness.support(actor, head, updateMesh);
+    const ornament = hero && variant.ornament ? Art.mirrors.bind(actor, cape, variant.ornament, studio) : null;
     // Keep the soft-tissue channels bound even when the surrounding
     // helmet takes a permanent dent for the rest of the encounter.
     expression?.bind(actor.userData.hitSurface);
@@ -2247,6 +2252,7 @@ Art.warrior = (() => {
       run = 0,
       clock = 0;
     actor.userData.pose = (unit, t, world) => {
+      if (studio && ornament && unit.trialMantle != null) return ornament.trial(unit.trialMantle);
       const stride = unit.walk !== lastStep && unit.walk !== 0;
       const dt = Math.min(0.12, t - clock);
       clock = t;
@@ -2537,6 +2543,7 @@ Art.warrior = (() => {
         updateMesh();
         settleCloth?.(unit, t);
       }
+      ornament?.(unit, t, step, run, thrust);
     };
     return actor;
   };

@@ -1,0 +1,544 @@
+/* Mirror cabinet and rooftop duel. */
+#window,
+#transition {
+  --prism-art: url("../assets/frost/prism.webp");
+}
+#transition[data-vista="mirror"] .threshold-vista {
+  width: max(100vw, 260vh);
+  height: 100%;
+  inset: 0 26% auto auto;
+  transform: translateX(26%);
+  background: var(--prism-art) center var(--cut) / 100% 303% no-repeat;
+}
+#content .cross-board .cross-mirror {
+  border-color: #6a9692;
+  color: #cdf4ed;
+  padding: 2px clamp(6px, 0.68vw, 14px);
+  gap: 5px;
+  height: clamp(26px, 4.14vh, 36px);
+  background:
+    linear-gradient(150deg, #112c38bb, #113730e3),
+    var(--prism-art) 70% top / 100% 301%;
+}
+#content .cross-board .cross-mirror span {
+  color: #f0d293;
+}
+#hud #lightOrder[data-mirror] {
+  min-width: 216px;
+  color: #ffe2a3;
+}
+#hud #lightOrder[data-mirror="safe"] {
+  color: #9affd0;
+}
+#hud #lightOrder[data-mirror="alert"] {
+  color: #f7aeff;
+}
+@media (max-width: 1160px) {
+  #content .cross-main .cross-head > h2 {
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    gap: 6px;
+  }
+  #content .cross-main .cross-modes button {
+    min-width: 42px;
+  }
+  .cross-main .cross-shift strong {
+    min-width: 3.58em;
+  }
+  .cross-main .cross-shift,
+  .cross-main .cross-head {
+    gap: 5px;
+  }
+  #content .cross-board .cross-step {
+    width: 28px;
+  }
+  #hud #lightOrder[data-mirror] {
+    min-width: 188px;
+  }
+}
+
+#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) {
+  --prism-size: clamp(13px, min(1.68vh, 1.29vw), 17px);
+  --prism-gap: clamp(7px, min(1.36vh, 1vw), 15px);
+  width: min(94vw, 1240px);
+  height: clamp(540px, 92dvh, 856px);
+  max-height: 95dvh;
+  padding: 1.22em 1.76em 1.48em;
+  display: grid;
+  grid-template-columns: minmax(212px, 1fr) auto;
+  grid-template-rows: 2.74em minmax(0, 1fr);
+  row-gap: var(--prism-gap);
+  font-size: var(--prism-size);
+  background:
+    radial-gradient(ellipse at top left, #32626d38, transparent 47%),
+    linear-gradient(160deg, #1a2631, #060e17);
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1/-1;
+  grid-row: 1;
+  border-bottom: 1px solid #b5976491;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]) #title {
+  font: 700 1.64em/1.32 var(--serif);
+  gap: 0.47em;
+  letter-spacing: 0.1em;
+}
+#window.wide[data-page="prismField"] #title {
+  font-size: 1.48em;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]) #title:before {
+  width: 2em;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]) #title:after {
+  width: 2em;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]) #close {
+  top: auto;
+  right: auto;
+  position: relative;
+  align-self: center;
+  font-size: 25px;
+  line-height: 1.25;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) #wallet {
+  grid-row: 1;
+  grid-column: 2;
+  padding: 0;
+  margin-right: 52px;
+  align-self: center;
+  flex-wrap: nowrap;
+  gap: 1em;
+  border: 0;
+  font-size: 1em;
+  z-index: 1;
+}
+#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) #content {
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: stretch;
+  padding: 0;
+  margin: 0;
+  font: 1em/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#window:not(.inspecting) #content :is(.prism-cabinet, .prism-guide) {
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  gap: calc(var(--prism-gap) * 1.7);
+  height: 100%;
+  min-height: 410px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+#window:not(.inspecting) #content .prism-cabinet .showpiece {
+  --dust: color-mix(in srgb, var(--tint) 16%, transparent);
+  position: relative;
+  align-self: stretch;
+  padding: 0.9em;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 32%, var(--dust), transparent 56%),
+    linear-gradient(#060b13d9, #050e1b80 45%, #080e16f6 79%),
+    var(--prism-art) 18% 100% / auto 325%;
+}
+#window:not(.inspecting) .prism-cabinet #glassPiece {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: grab;
+  align-self: center;
+  justify-self: center;
+  min-height: 0;
+}
+#window .prism-cabinet #glassPiece:active {
+  cursor: grabbing;
+}
+/* A worn ornament opens on the actual cloak. Fade only the outer edge
+   of this crop. The inspection view and the freestanding jewels stay crisp. */
+#window:not(.inspecting) .prism-cabinet #glassPiece.glass-fitting {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  mask-image:
+    linear-gradient(transparent, black 7% 93%, transparent),
+    linear-gradient(90deg, transparent, black 5% 95%, transparent);
+  mask-composite: intersect;
+}
+#window .prism-cabinet .studio-tools {
+  display: none;
+}
+#window.inspecting .prism-cabinet .studio-tools {
+  display: flex;
+}
+#window.inspecting .prism-cabinet :is(.prism-case-top, .prism-loops) {
+  display: none;
+}
+.prism-case-top {
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+  padding: 0.27em 0.52em;
+  color: #b4d4dc;
+  pointer-events: none;
+  z-index: 1;
+}
+.prism-case-top strong {
+  font: 600 1.52em/1.4 var(--serif);
+  letter-spacing: 0.13em;
+  color: var(--tint);
+}
+.prism-case-top [role="status"] {
+  margin-inline: auto 42px;
+  white-space: nowrap;
+}
+.prism-loops {
+  display: grid;
+  gap: 0.71em;
+}
+.prism-loops > span {
+  color: #d7c5a1;
+  text-align: center;
+}
+.prism-picks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.42em;
+}
+#content .prism-picks button {
+  padding: 0.46em 0.1em;
+  display: grid;
+  place-items: center;
+  gap: 0.19em;
+  border-color: #7f8c927f;
+  background: linear-gradient(167deg, #1d2b38, #0e161f);
+  font-size: 1.04em;
+}
+#content .prism-picks button[aria-pressed="true"] {
+  border-color: var(--trim);
+  background: linear-gradient(167deg, color-mix(in srgb, var(--trim) 18%, #0c1825), #131d2a);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--trim) 11%, transparent),
+    inset 0 0 0 2px #0009;
+}
+.prism-picks button span {
+  font: 400 1em/1.44 var(--sans);
+  color: #a5c0cb;
+}
+.prism-picks svg {
+  width: 1.89em;
+  filter: drop-shadow(0 0 4px #eeeeff2a);
+}
+.prism-case-buttons,
+.prism-order {
+  display: grid;
+  grid-template-columns: 1fr 1.24fr;
+  gap: var(--prism-gap);
+}
+#content :is(.prism-case-buttons, .prism-order) button {
+  font-size: 1.12em;
+  line-height: 1.48;
+  padding: 0.47em 0.8em;
+}
+.prism-ledger {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--prism-gap);
+}
+.prism-lights {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.46em;
+  color: #f7ebd4;
+  align-items: center;
+  white-space: nowrap;
+}
+.prism-lights span {
+  display: flex;
+  align-items: center;
+  gap: 0.31em;
+  font: 600 1.04em/1.4 var(--serif);
+}
+.prism-lights i {
+  color: #8ad4bf;
+  font: 400 0.95em/1.4 var(--sans);
+}
+.prism-lights svg,
+.prism-target svg {
+  width: 1.71em;
+  flex: none;
+}
+.prism-lights span[data-lit="false"] :is(svg, i) {
+  filter: grayscale(1);
+  opacity: 0.73;
+}
+.prism-stack {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--prism-gap);
+}
+#content .prism-stack .prism-stair {
+  padding: 0.42em 1.25em;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(2px, 0.55vh, 8px);
+  font: 1em/1.41 var(--sans);
+  color: #e3d9ca;
+  border: 1px solid #647081ab;
+  background: #07111c;
+  box-shadow: 0 3px 6px #07071070;
+}
+#content .prism-stack .prism-stair:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #0d151ffa, #0e151fca 42%, transparent 84%),
+    var(--prism-art) right var(--cut) / 100% 309% no-repeat;
+  opacity: 0.72;
+}
+#content .prism-stack .prism-stair[aria-pressed="true"]:before {
+  opacity: 1;
+}
+#content .prism-stack .prism-stair[aria-pressed="true"] {
+  border-color: var(--trim);
+  box-shadow:
+    inset 3px 0 0 var(--trim),
+    inset 0 0 0 3px #0c121c9a,
+    0 0 18px #f6c98316;
+}
+#content .prism-stack .prism-stair[aria-pressed="true"]:after {
+  content: "";
+  width: 0.41em;
+  height: 0.41em;
+  background: var(--trim);
+  position: absolute;
+  left: 0.3em;
+  top: calc(50% - 0.21em);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px currentColor;
+}
+#content .prism-stack .prism-stair span:first-child {
+  color: var(--trim);
+  letter-spacing: 0.04em;
+}
+#content .prism-stack .prism-stair span b {
+  font: 600 1.55em/1.26 var(--serif);
+  letter-spacing: 0.14em;
+}
+#content .prism-stack .prism-stair strong {
+  color: #ffdfa2;
+  letter-spacing: 0.018em;
+  font-weight: 500;
+}
+#content
+  :is(.prism-stack .prism-stair, .prism-picks button, .prism-target button):is(
+    :focus-visible,
+    :hover
+  ):enabled {
+  border-color: #fbe7ab;
+  box-shadow: inset 0 0 0.6em #fbe7ab41;
+}
+#content .prism-cabinet :focus-visible,
+#content .prism-guide :focus-visible {
+  outline: 1px solid #fae5bc;
+  outline-offset: -3px;
+}
+.prism-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26em;
+  color: #c0c8cc;
+}
+.prism-plan strong {
+  color: #ffe3ab;
+  font: 600 1.13em/1.47 var(--serif);
+}
+
+.prism-guide {
+  background:
+    linear-gradient(90deg, #07141ba3, #0c1921 43%, #0e1720),
+    var(--prism-art) 50% 100% / auto 319%;
+  padding: 1em;
+  box-shadow: inset 0 0 0 1px #be9a6359;
+}
+.prism-guide > section:first-child {
+  display: grid;
+  grid-template-rows: 1fr 2.42em;
+  align-content: center;
+}
+.prism-chart {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  filter: drop-shadow(3px 5px 4px #01051166);
+}
+.prism-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.33em;
+  color: #f5d88d;
+}
+.prism-key b:nth-child(2) {
+  color: #ff9479;
+}
+.prism-key b:nth-child(3) {
+  color: #e3bcff;
+}
+.prism-section {
+  align-self: center;
+  display: grid;
+  gap: var(--prism-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.prism-section > strong {
+  color: #ffe0a9;
+  font: 600 1.63em/1.34 var(--serif);
+  letter-spacing: 0.092em;
+}
+#content .prism-section p {
+  font: 1.14em/1.45 var(--sans);
+  color: #dad4c6;
+  margin: 0;
+}
+.prism-target {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.48em;
+}
+#content .prism-target button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.34em;
+  align-items: center;
+  padding: 0.55em 0.55em;
+  font-size: 1em;
+  line-height: 1.48;
+  background: #132635;
+  border-color: #647d86aa;
+}
+#content .prism-target button.prism-near {
+  border-color: #efc078;
+  background: linear-gradient(152deg, #455e57, #162c32);
+}
+.prism-target svg {
+  grid-row: 1/3;
+  width: 2.2em;
+}
+.prism-target b {
+  font: 400 1em/1.65 var(--sans);
+  color: #a2d8df;
+}
+.prism-section dl {
+  margin: 0.2em 0 0.55em;
+  display: grid;
+  grid-template-columns: 3em 1fr;
+  gap: var(--prism-gap) 0.4em;
+  font-size: 1.045em;
+  line-height: 1.68;
+}
+.prism-section dt {
+  font-weight: 700;
+  color: #ffe0a6;
+}
+.prism-section dd {
+  margin: 0;
+  color: #d3d8db;
+}
+.prism-record {
+  padding: 0 0.5em 0 0;
+  align-self: start;
+  font-size: clamp(13px, 1.6vh, 16px);
+}
+.prism-fresco {
+  border: 1px solid #b39665b5;
+  padding: 1.2em 1.57em;
+  background:
+    linear-gradient(90deg, #0b161dec, #0c1320b8 40%, transparent 75%),
+    var(--prism-art) center var(--cut) / 100% 310%;
+}
+#content .prism-fresco h2 {
+  font-size: 1.57em;
+  color: #ffe7b5;
+  letter-spacing: 0.12em;
+  margin: 0.12em 0;
+}
+#content .prism-fresco small {
+  color: #ffeac1;
+}
+.prism-fresco strong {
+  font:
+    500 1.18em/1.29 Georgia,
+    serif;
+  color: #edd5a0;
+  letter-spacing: 0.08em;
+}
+.prism-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.96em;
+  color: #b1cdda;
+}
+.prism-lines > span {
+  white-space: nowrap;
+}
+#content .prism-record p {
+  font-size: 1.064em;
+  color: #ede3d3;
+  margin: 0.72em 0;
+}
+.prism-record .prism-lights {
+  padding: 0.66em 0;
+  border-block: 1px solid #7c674657;
+  margin-bottom: 0.56em;
+}
+.post-buttons:has([data-act="glassLog"]) {
+  margin-top: 0.74em;
+}
+@media (max-height: 720px), (max-width: 1034px) {
+  .prism-lights span {
+    gap: 0.2em;
+  }
+  .prism-lights span i {
+    font-size: 0.91em;
+  }
+  .prism-ledger .prism-lights span {
+    font-size: 1em;
+  }
+  .prism-section dl {
+    line-height: 1.55;
+    font-size: 1.02em;
+  }
+  .prism-target svg {
+    width: 1.9em;
+  }
+  .prism-section > strong {
+    font-size: 1.52em;
+  }
+  .prism-fresco {
+    padding: 0.94em;
+  }
+  #content .prism-record p {
+    margin: 0.52em 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #content .prism-cabinet button {
+    transition: none;
+  }
+}

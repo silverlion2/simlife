@@ -63,7 +63,7 @@ const FrostJournal = (() => {
     "school",
   ];
   const names = [...counters, ...extra];
-  const bound = { crest: 3, zone: 8, mode: 9, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
+  const bound = { crest: 3, zone: 8, mode: 10, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
   const num = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
   const size = (a, n) => Array.isArray(a) && a.length === n;
   const positive = (v) =>
@@ -409,7 +409,7 @@ const FrostJournal = (() => {
     const r = {
       ...b.start,
       zone: g.zone,
-      mode: g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
+      mode: g.prism ? 10 : g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
       tier: g.leg?.depth ?? g.rank,
       result: win ? 1 : g.delve?.left ? 2 : 0,
       ms: b.frames.at(-1)[0],
@@ -432,6 +432,8 @@ const FrostJournal = (() => {
       frames: b.frames.map((row) => row.slice()),
       guard: guardRecord(g),
       ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
+      ...(g.prism ? {prism:[g.prism.copies,g.prism.returned,g.prism.missed,
+        g.prism.parries,g.prism.turnedDamage,g.prism.mask].map(positive)} : {}),
       ...(g.boarding ? {deck:[g.boarding.parries,g.boarding.crossfire,g.boarding.snags,
         g.boarding.disarms,g.boarding.rebounds,g.boarding.turned,g.boarding.escaped,g.boarding.rushes].map(positive)} : {}),
       ...(g.vigil ? {night:[g.vigil.chapter,positive(g.vigil.swept),positive(g.vigil.calls),
@@ -465,12 +467,16 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows","night","deck"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows","night","deck","prism"].filter((key) => r[key] !== undefined)
             .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
       (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
+      ((r.prism!==undefined)!==(r.mode===10)) ||
+      (r.prism!==undefined&&(!size(r.prism,6)||!r.prism.every(n=>num(n))||
+        r.prism[1]+r.prism[2]>r.prism[0]||r.prism[3]>r.parries||r.prism[5]>7||
+        (!r.prism[1]&&r.prism[4])||[1,2,4].filter(b=>r.prism[5]&b).length!==r.prism[1])) ||
       ((r.deck!==undefined)!==(r.mode===9)) ||
       (r.deck!==undefined&&(!size(r.deck,8)||!r.deck.every(n=>num(n))||r.deck[5]>r.deck[4])) ||
       ((r.night!==undefined)!==(r.mode===8)) ||
@@ -498,13 +504,13 @@ const FrostJournal = (() => {
     )
       return false;
     if (
-      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2][r.mode] ||
+      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2, 2][r.mode] ||
       (r.mode === 3 && r.zone !== 5) ||
       (r.mode === 4 && r.zone !== 6) ||
       (r.mode === 6 && (r.zone !== 7 || r.tier > 3)) ||
       (r.mode === 7 && r.tier > 3) ||
       (r.mode === 8 && (r.tier > 3 || r.zone !== 8)) ||
-      (r.mode === 9 && (r.tier > 3 || r.zone !== 2)) ||
+      ((r.mode === 9 || r.mode === 10) && (r.tier > 3 || r.zone !== 2)) ||
       (r.result === 2 && r.mode !== 5)
     )
       return false;

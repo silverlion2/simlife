@@ -27,7 +27,11 @@ const FrostRecords=(()=>{
   }
   const progress=s=>[
     s.quest, s.tide.tower>0, s.tide.kills>0,s.tide.crest>0,s.saga.ship>0,
-    ...s.saga.recovered.map(Boolean),s.saga.wins>0,s.saga.ending,...s.canto.wins.map(Boolean),...s.road.wins.map(Boolean)
+    ...s.saga.recovered.map(Boolean),s.saga.wins>0,s.saga.ending,...s.canto.wins.map(Boolean),...s.road.wins.map(Boolean),
+    // Capture firsts, not each successful farming trip or the outfit
+    // change which follows it. Save only the persistent harbor.
+    ...s.kindling.best,...s.prism.wins.map(Boolean),...s.prism.perfect,
+    ...s.vigil.wins.flatMap(row=>row.map(Boolean)),...s.pilot.wins.flatMap(row=>row.map(Boolean))
   ].join("/");
   const changed=(index,raw)=>({index,raw});
   class Conflict extends Error {

@@ -773,3 +773,13 @@ FrostKindling owns the optional objective and the two points in the existing are
 A lethal event snapshots a mainland lord into a presentation remnant. `FrostTopple` uses ground-constrained motion, mass, available room after yaw, remaining padding at the hero and 96 Hz piecewise ballistic samples. `Art.motion` writes world-space contacts from posed lower and upper armour. A second, ordered effect reads them immediately. It releases its own instanced fragments and never writes back to the opponent, loot generator or recorder.
 
 The PC loader counts decoded sheets from both image groups. Terrain has no fixed step count. Its caption is shown only while preparation is pending. On software WebGL a cold return near a change of season or the last feast shipment compiles real materials before the first draw. Advance only by actual elapsed time. A short-lived live scene can bridge the boundary so the outgoing city does not require a second full panorama. Profile changes, leaving the city and pausing the convoy cancel that path.
+
+### Battle previews, duels and season planning
+
+Each entry in `FrostGlean` refers to a live drop or a retained piece from the current battle. A WeakMap ties the selection mark to a single trophy list. `FrostHallmark.delivery` serves both the capacity preview and collection. Movement still passes through the world click handler. Only label visibility is a device preference. Equipping, salvaging and saving remain separate actions.
+
+`FrostPrism` records a confirmed attack, freezes its bearing and checks a station when it locks. The world simulation owns contact, return strikes and the once-per-duel expedition assist. The 3D afterimage keeps separate joints and shared read-only meshes. `FrostPrismUI` projects the same station coordinates for the order button, paused map and report. Only completed duels affect records and keepsakes.
+
+`FrostWardplan` compares a copy of the current district with a draft over the same calendar. Both use settlement rules and start from the same inventory. A route choice is hypothetical. Recheck the plan against the current city before charging any materials. Close spectators use articulated bodies and cart contacts. Distance chooses the street representation independently of production.
+
+The mainland arena uses one view and its inverse for rendering and pointer projection. Town, close pursuit and the photo camera retain their own transforms. Stone relief and candle windows belong to static scenery. Their geometry cannot alter walking or striking ranges.

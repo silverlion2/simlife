@@ -102,13 +102,25 @@ async function main() {
   if (!process.argv.includes("--source")) process.argv.push("--source");
   const save = P.route().g.s;
   const i = process.argv.indexOf("--zone");
-  const zones = i < 0 ? [0, 1, 2, -1] : [Number(process.argv[i + 1])];
+  const zones =
+    i < 0 ? (process.argv.includes("--vaults") ? [0, 1, 2] : [0, 1, 2, -1]) : [Number(process.argv[i + 1])];
+  const ideal = process.argv.includes("--gpu");
   await desktop(
-    "waylight",
+    ideal ? "waylight-standard" : "waylight",
     async ({ open, context, check, dir }) => {
       await context.route("**/play.js", (r) =>
         r.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
       );
+      if (ideal) {
+        const location = path.resolve(__dirname, "../../js/frost/view.js");
+        const original = fs.readFileSync(location, "utf8");
+        const body = original.replace("this.software = cpuRenderer(context);", "this.software = false;");
+        if (original === body) throw Error("renderer has moved");
+        await context.route("**/view.js", (r) => r.fulfill({ body, contentType: "text/javascript" }));
+        await context.addInitScript(() => {
+          if (location.protocol === "http:") localStorage.setItem("frost.quality", "fine");
+        });
+      }
       const p = await open();
       for (const zone of zones) {
         const { images, stats } = await p.evaluate(play, { save, zone });

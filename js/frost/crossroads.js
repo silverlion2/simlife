@@ -212,6 +212,9 @@ const FrostCrossroads = (() => {
     </button>`,
       )
       .join("");
+    const lit=s.kindling.best.filter(Boolean).length;
+    const prism=`<button class="cross-mirror" data-act="prism" data-hint="${lit<3?"逆光镜厅 · 选循灯，在三座秘境各带回一盏船灯。可先试戴挂饰。":"逆光镜厅 · 挑战背灯人。将他唤出的倒影引回船灯，赢取挂饰。"}">
+      镜厅 <span>${lit===3?"›":lit+"/3"}</span></button>`;
     const bottom = prep(g)
       .map(
         (
@@ -225,7 +228,7 @@ const FrostCrossroads = (() => {
     return `<section class="cross-board">
       <div class="cross-main">
         <div class="cross-head"><h2>主线秘境</h2>
-          <div class="cross-modes" role="group" aria-label="秘境玩法">${modes}</div>
+          <div class="cross-modes" role="group" aria-label="秘境玩法">${modes}</div>${prism}
           <div class="cross-shift" data-hint="当前可选最高难度为第 ${max} 阶。每座秘境的挑战阶级分别解锁。">
             ${step(-1, "降低", rank === 1)}<strong>第 ${rank} 阶</strong>${step(1, "提高", rank >= max)}
           </div>

@@ -196,9 +196,14 @@ async function bake() {
                   elite: boss ? 0 : site + 1,
                 });
         scene.add(model);
+        const hinges = [];
         model.traverse((part) => {
           if (part.isMesh && !part.material?.transparent) part.receiveShadow = part.castShadow = true;
+          if (part.userData.diadem) hinges.push(part);
         });
+        // The third keeper is the vault variant, whose fixed crown
+        // stays intact. The first two wear the campaign catches.
+        if (hinges.length !== (boss && site < 2 ? 2 : 0)) throw Error("Unexpected headgear in row " + i);
         model.traverse((o) => {
           if (o.isSprite || o.material?.transparent) o.visible = false;
         });
@@ -315,6 +320,12 @@ async function bake() {
             Art.bindSteel.approach({ game: g }, u, model);
           }
           model.userData.pose(u, t);
+          if (n === 0 || n >= 17)
+            for (const pin of hinges) {
+              const unlatched = n >= 18 || (n === 17 && pin.userData.diadem === -1);
+              if ((Math.abs(pin.rotation.z) > 0.091) !== unlatched)
+                throw Error("Incorrect catch in row " + i + " frame " + n);
+            }
           rig?.fitting(model, n);
           if (rig && n === -2)
             model.traverse((o) => {

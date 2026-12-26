@@ -60,6 +60,12 @@ Art.paving=(()=>{
         gloss=(.041+.38*edge)*smoothstep(.008,.124,reliefGrad+.063);
         rough=1.32;
         tint=vec3(.97,.724,.613);
+      #elif BIOME == 4
+        // A polished volcanic glass plate. Metal seams are masked below.
+        gloss=.261+.571*edge;
+        rough=.21+.81*joint;
+        tint=mix(vec3(.798,.876,.941),sqrt(stoneLight),.14);
+        offset*=.261;
       #else
         // Bare ice is a sharp mirror. Frost scatters the reflection.
         float frostLine=smoothstep(.082,.313,frost.r*.578+snow.g*.194+.111*crust);
@@ -130,7 +136,7 @@ Art.paving=(()=>{
       mirror.updateMatrixWorld();
       u.reflectionProjection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
       const {autoUpdate,needsUpdate}=gl.shadowMap;
-      const hidden=[ground,view.ring,view.weather,view.silhouette].filter(o=>o?.visible);
+      const hidden=[ground,view.ring,view.weather,view.silhouette,...(ground.userData.excludeFromMirror||[])].filter(o=>o?.visible);
       try{
         for(const o of hidden)o.visible=false;
         gl.shadowMap.autoUpdate=false;

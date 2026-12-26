@@ -2,6 +2,11 @@
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
   const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const prism = typeof module !== "undefined" ? require("./prism") : FrostPrism;
+  // A late contact from a duel that was left and re-entered cannot
+  // credit the current run or strike a copy in a different encounter.
+  const foreignDuelist = (g,e) => (e.lookingGlass&&g.prism?.owner!==e) ||
+    (e.boarder!=null&&g.boarding?.captain!==e&&g.boarding?.gunner!==e);
   const journal = typeof module !== "undefined" ? require("./journal") : FrostJournal;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
@@ -327,6 +332,7 @@ const Frost = (() => {
       pilot: seaway.initial(),
       bookmark: 0,
       kindling: kindling.initial(),
+      prism: prism.initial(),
       arsenal: arsenal.initial(),
       delve: engram.initial(),
       lattice: lattice.initial(),
@@ -384,6 +390,7 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.road === undefined) s.road = postroad.initial();
     if (s && typeof s === "object" && s.gadgets === undefined) s.gadgets = gadgets.initial(s);
     if (s && typeof s === "object" && s.kindling === undefined) s.kindling = kindling.initial(false);
+    if (s && typeof s === "object" && s.prism === undefined) s.prism = prism.initial();
     if (s && typeof s === "object" && s.bookmark === undefined) s.bookmark = 0;
     if (s && typeof s === "object" && s.delve === undefined) s.delve = engram.initial();
     if (s && typeof s === "object" && s.heritage === undefined) s.heritage = heritage.initial();
@@ -547,6 +554,7 @@ const Frost = (() => {
       (s.callSign !== undefined && !writ.validName(s.callSign)) ||
       !ok(s.bookmark, 5) ||
       !kindling.valid(s) ||
+      !prism.valid(s) ||
       !bastion.valid(s) ||
       !civic.valid(s) ||
       !tideworks.valid(s) ||
@@ -596,6 +604,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof curfew.state>|null} */ vigil = null;
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
     /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
+    /** @type {ReturnType<typeof prism.begin>|null} */ prism = null;
     /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
     /** @type {ReturnType<typeof wreck.begin>|null} */ wreck = null;
     /** @type {ReturnType<typeof canto.begin>|null} */ finale = null;
@@ -813,6 +822,7 @@ const Frost = (() => {
           }
           appendReport(this.support, batch);
           if(this.kindling && !away) kindling.help(this);
+          if(this.prism && !away) prism.help(this);
         }
         return { batch, delivery };
       };
@@ -1098,6 +1108,7 @@ const Frost = (() => {
       this.vigil = null;
       this.boarding = null;
       this.kindling = null;
+      this.prism = null;
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
       this.squall = 4;
       this.support = report();
@@ -1199,6 +1210,25 @@ const Frost = (() => {
       this.h.angle = Math.PI;
       this.recall();
       this.provisionShip();
+      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      return true;
+    }
+    enterPrism(rank = 1) {
+      if (!this.town || this.result || !prism.can(this.s, rank)) return false;
+      this.home();
+      // Winter court lighting and frost defenses. Progress belongs to
+      // the mirror even though the chamber shares the court's climate.
+      this.zone = 2;
+      this.rank = rank;
+      this.wave = 3;
+      this.intro = 1;
+      this.h.z = 4.36;
+      this.h.angle = Math.PI;
+      this.prism = prism.begin(this);
+      this.recall();
+      this.provisionShip();
+      this.h.hp = this.attributes.hp;
+      this.h.pots = this.attributes.pots;
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
       return true;
     }
@@ -1371,6 +1401,12 @@ const Frost = (() => {
         this.emit("mark", point);
         return;
       }
+      if (this.prism && this.prism.stations.includes(point) && !point.used) {
+        this.lock = null;
+        this.target = point;
+        this.emit("mark", point);
+        return;
+      }
       if(this.kindling&&point&&point===kindling.aim(this.kindling)){
         this.lock=null;
         this.target=point;
@@ -1447,6 +1483,7 @@ const Frost = (() => {
       if (physics.training(this) && (physics.drills(x, z, 0.402, this) || crates.near(this, x, z, 0.402)))
         return false;
       if (this.delve) return cave.inside(this.delve.map, x, z);
+      if (this.prism) return prism.inside(x, z);
       if (this.finale) return Math.hypot(x, z) <= canto.radius;
       if (this.wreck) return wreck.inside(x, z);
       if (this.zone === 3) return Math.abs(x) <= shore.x && Math.abs(z) <= shore.z;
@@ -1652,7 +1689,7 @@ const Frost = (() => {
       pass = /** @type {{hand:number,last:boolean}|null} */ (null),
       edge = -1,
     ) {
-      if (e.hp <= 0 || e.shield || this.result) return;
+      if (e.hp <= 0 || e.shield || this.result || foreignDuelist(this,e)) return;
       const stats = this.attributes;
       if (
         source !== "direct" &&
@@ -1695,7 +1732,7 @@ const Frost = (() => {
           (crit ? stats.critDamage : 1) *
           (0.92 + this.random() * 0.16),
       );
-      const n = this.boarding ? boarding.damage(this,e,damage) : this.vigil ? curfew.damage(this,e,damage) : this.finale ? canto.damage(this.finale, damage) : fleet.guard(this, e, Math.max(1, damage));
+      const n = this.prism ? prism.damage(this,damage) : this.boarding ? boarding.damage(this,e,damage) : this.vigil ? curfew.damage(this,e,damage) : this.finale ? canto.damage(this.finale, damage) : fleet.guard(this, e, Math.max(1, damage));
       const dealt = Math.min(n, e.hp);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
@@ -1782,7 +1819,8 @@ const Frost = (() => {
       if (gap) this.tally.gaps++;
       if (contact.wear?.broken) this.tally.fatigueBreaks++;
       warband.contact(this, e, contact);
-      if (e.kind === 2) regalia.contact(this, e, contact);
+      if (this.prism) prism.capture(this, e, contact, fencing.weapon(this.s));
+      else if (e.kind === 2) regalia.contact(this, e, contact);
       if(this.kindling)kindling.punish(this,e,source,exposed);
       if (e.roadborn != null) roadborn.contact(this, e, contact);
       if (e.boarder != null) boarding.contact(this,e,contact);
@@ -1846,6 +1884,7 @@ const Frost = (() => {
       }
       if (e.hp <= 0) {
         if (this.lock === e) this.lock = this.target = null;
+        if (this.prism) return prism.down(this,e);
         if (this.boarding) return boarding.down(this,e);
         if(this.vigil)return curfew.down(this,e);
         if(this.caravan)return caravan.down(this,e);
@@ -1864,8 +1903,9 @@ const Frost = (() => {
       return this.siege || this.wreck ? Math.min(4, this.rank - 1) : this.zone;
     }
     reward(e,quiet=false) {
-      if (this.town || this.practice || this.result || this.rewarded.has(e)) return;
+      if (this.town || this.practice || this.result || this.rewarded.has(e) || foreignDuelist(this,e)) return;
       // An unfinished boarding can be retried from the same gangway.
+      if (this.prism && !this.prism.granted) return;
       if (this.boarding && !this.boarding.granted) return;
       this.rewarded.add(e);
       const boss = e.kind === 2,
@@ -1979,8 +2019,8 @@ const Frost = (() => {
       // Reserve the final pack space if no locker remains at home. If the
       // hero already has a full pack, put this voyage's unique prize into
       // storage before considering any normal overflow replacements.
-      const locker = s.kits.chest.length < kits.capacity;
-      if (voyagePrize && s.bag.length >= kits.carry && locker) {
+      const { path, hold, index } = hallmark.delivery(this, drop.gear);
+      if (voyagePrize && path === "rescue") {
         s.kits.chest.push(drop.gear);
         voyagePrize.destination = "装备箱";
         this.trophies.push(drop.gear);
@@ -1989,20 +2029,9 @@ const Frost = (() => {
         this.say("背包已满，救援奖励送入装备箱");
         return;
       }
-      const hold =
-        !locker && s.bag.length < kits.carry &&
-        ((this.wreck && !this.wreck.destination && !voyagePrize) || hallmark.reserve(this, drop.gear));
-      if (s.bag.length >= kits.carry - Number(hold)) {
-        // Keep locked and enhanced pieces. For equal rarity, only replace
-        // a strictly dominated version of the same slot and affix.
+      if (path !== "bag") {
         const next = drop.gear;
-        let index = -1;
-        s.bag.forEach((g, i) => {
-          if (this.wreck?.prize === g || !arsenal.outranks(next, g)) return;
-          const old = s.bag[index];
-          if (!old || old.tier > g.tier || (old.tier === g.tier && old.base > g.base)) index = i;
-        });
-        if (hallmark.stow(this, next, s.bag[index])) return;
+        if (path === "locker" && hallmark.stow(this, next, s.bag[index])) return;
         this.recycled++;
         if (index < 0) {
           heritage.reclaim(this.s, next);
@@ -2029,6 +2058,12 @@ const Frost = (() => {
     finish(win) {
       if (this.practice) return;
       if (this.town || this.result) return;
+      if (this.prism) {
+        if (win) {
+          if (!prism.settle(this)) return;
+          this.reward(this.prism.owner, true);
+        } else this.prism.failed = true;
+      }
       if (this.boarding) {
         const b = this.boarding;
         if (win) {
@@ -2072,8 +2107,8 @@ const Frost = (() => {
           this.s.tide.kills = Math.min(1e9, this.s.tide.kills + 1);
           this.summary.scales = company.credit(this.s.tide.scales, this.rank);
           this.s.tide.scales += this.summary.scales;
-        } else if (!this.delve && !this.vigil && !this.boarding) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
-        this.summary.core = this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
+        } else if (!this.delve && !this.vigil && !this.boarding && !this.prism) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
+        this.summary.core = this.prism ? 3*this.rank+this.prism.returned : this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
           ? this.rank + this.wreck.count
           : this.siege
             ? this.rank
@@ -2300,6 +2335,7 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt, true, prior)) return;
+      if (this.prism) return prism.ai(this, e, dt, prior);
       if (e.roadborn != null) return roadborn.step(this, e, dt, prior);
       if (this.boarding) return boarding.ai(this,e,dt,prior);
       if(this.vigil)return curfew.ai(this,e,dt,prior);
@@ -2422,7 +2458,7 @@ const Frost = (() => {
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
-      const lightStep=this.kindling?{x:h.x,z:h.z}:null;
+      const lightStep=(this.kindling||this.prism)?{x:h.x,z:h.z}:null;
       const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.enemies.some(
         (e) =>
@@ -2578,7 +2614,10 @@ const Frost = (() => {
         curfew.step(this,dt);
         if(this.result)return;
       }
-      if(lightStep)kindling.tick(this,dt,lightStep);
+      if (this.prism && lightStep) {
+        prism.tick(this, dt, lightStep);
+        if (this.result) return;
+      } else if(lightStep)kindling.tick(this,dt,lightStep);
       if (this.trail) trails.scout(this, dt);
       if (this.siege || this.practice?.sluice?.artillery) {
         bastion.tick(this, dt, incoming);
@@ -2615,6 +2654,7 @@ const Frost = (() => {
         if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
         this.art.press = null;
         if (this.practice) return;
+        if (this.prism) return this.finish(true);
         if (this.boarding) {
           if (this.boarding.finished) this.finish(true);
           return;
@@ -2663,7 +2703,7 @@ const Frost = (() => {
       fleet.current(this, dt);
       formation.arrange(this, dt);
       warband.step(this, dt);
-      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, prior);
+      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism ? lightStep : prior);
       if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);

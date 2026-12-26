@@ -27,13 +27,13 @@ const FrostSouth = (() => {
       civic: { ...c, open: true, goods: d.baseStock, south: { ...d.b, tiles: d.q.tiles } },
     };
     const route = Frost.route(s);
-    const forecast = C.forecast(model, route);
+    const forecast = C.outlook(model, route);
     d.work = forecast.result.ledger.south;
     d.future = forecast.next.civic;
     // Keep the prediction separate from today's occupied tiles.
     d.net = B.network(d.q.tiles);
     for (const l of d.work.stages) l.t = d.net.cells[l.at];
-    if (d.dialog === "goods") d.week = C.forecast(model, route, C.pace * 7 - c.tick).next.civic;
+    if (d.dialog === "goods") d.week = C.outlook(model, route, C.pace * 7 - c.tick).next.civic;
     d.population = d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
   }
   function update(d, force = false) {

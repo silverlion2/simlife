@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="css/lattice.css" />
     <link rel="stylesheet" href="css/soulbook.css" />
     <link rel="stylesheet" href="css/guild.css" />
+    <link rel="stylesheet" href="css/wardplan.css" />
     <link rel="stylesheet" href="css/camp.css" />
     <link rel="stylesheet" href="css/ballads.css" />
     <link rel="stylesheet" href="css/wayside.css" />
@@ -41,6 +42,7 @@
     <link rel="stylesheet" href="css/depot.css" />
     <link rel="stylesheet" href="css/nightdesk.css" />
     <link rel="stylesheet" href="css/crossroads.css" />
+    <link rel="stylesheet" href="css/prism.css" />
     <link rel="stylesheet" href="css/latitude.css" />
     <link rel="stylesheet" href="css/binnacle.css" />
     <link rel="stylesheet" href="css/gangway.css" />
@@ -49,6 +51,8 @@
     <link rel="stylesheet" href="css/atelier.css" />
     <link rel="stylesheet" href="css/arrival.css" />
     <link rel="stylesheet" href="css/handbook.css" />
+    <link rel="stylesheet" href="css/wrought.css" />
+    <link rel="stylesheet" href="css/glean.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -317,6 +321,8 @@
           </div>
           <div id="fieldArms" aria-label="随身兵装" hidden></div>
           <button id="gearDevice" data-act="gearworksUse" hidden></button>
+          <div class="wick" id="lifeGlass" aria-hidden="true"><div class="lens"><i></i></div><b></b></div>
+          <div class="wick" id="spiritGlass" aria-hidden="true"><div class="lens"><i></i></div><b></b></div>
           <div id="skills"></div>
           <div id="xp"><i></i></div>
         </section>
@@ -525,6 +531,8 @@
     <script src="js/frost/warband.js"></script>
     <script src="js/frost/regalia.js"></script>
     <script src="js/frost/kindling.js"></script>
+    <script src="js/frost/facets.js"></script>
+    <script src="js/frost/prism.js"></script>
     <script src="js/frost/roadborn.js"></script>
     <script src="js/frost/boarding-course.js"></script>
     <script src="js/frost/marionette.js"></script>
@@ -604,8 +612,10 @@
     <script src="js/frost/contours.js"></script>
     <script src="js/frost/coverage.js"></script>
     <script src="js/frost/lighting.js"></script>
+    <script src="js/frost/vespers.js"></script>
     <script src="js/frost/paving.js"></script>
     <script src="js/frost/braziers.js"></script>
+    <script src="js/frost/cloister.js"></script>
     <script src="js/frost/harbor-pass.js"></script>
     <script src="js/frost/loadpath.js"></script>
     <script src="js/frost/loadpath-art.js"></script>
@@ -659,6 +669,8 @@
     <script src="js/frost/intaglio.js"></script>
     <script src="js/frost/sanctuary.js"></script>
     <script src="js/frost/likeness-rig.js"></script>
+    <script src="js/frost/mirrors.js"></script>
+    <script src="js/frost/diadem.js"></script>
     <script src="js/frost/warrior.js"></script>
     <script src="js/frost/nightmask.js"></script>
     <script src="js/frost/deepfolk.js"></script>
@@ -720,6 +732,8 @@
     <script src="js/frost/townsfolk.js"></script>
     <script src="js/frost/visage.js"></script>
     <script src="js/frost/portrait-focus.js"></script>
+    <script src="js/frost/handcarts.js"></script>
+    <script src="js/frost/streetcraft.js"></script>
     <script src="js/frost/citizens.js"></script>
     <script src="js/frost/procession.js"></script>
     <script src="js/frost/survey.js"></script>
@@ -745,6 +759,9 @@
     <script src="js/frost/warband-art.js"></script>
     <script src="js/frost/regalia-art.js"></script>
     <script src="js/frost/waylight.js"></script>
+    <script src="js/frost/meridian.js"></script>
+    <script src="js/frost/mirror-court.js"></script>
+    <script src="js/frost/facet-trace.js"></script>
     <script src="js/frost/topple-art.js"></script>
     <script src="js/frost/roadborn-art.js"></script>
     <script src="js/frost/marionette-art.js"></script>
@@ -770,6 +787,11 @@
     <script src="js/frost/boarding-cloth.js"></script>
     <script src="js/frost/boarding-anchor.js"></script>
     <script src="js/frost/boarding-art.js"></script>
+    <script src="js/frost/looking-steel.js"></script>
+    <script src="js/frost/looking-cloth.js"></script>
+    <script src="js/frost/looking-knight.js"></script>
+    <script src="js/frost/aftercast.js"></script>
+    <script src="js/frost/prism-art.js"></script>
     <script src="js/frost/boarding-deck.js"></script>
     <script src="js/frost/boarding-fx.js"></script>
     <script src="js/frost/view.js"></script>
@@ -801,6 +823,7 @@
     <script src="js/frost/lantern.js"></script>
     <script src="js/frost/canalchart.js"></script>
     <script src="js/frost/rubbings.js"></script>
+    <script src="js/frost/wardplan.js"></script>
     <script src="js/frost/district.js"></script>
     <script src="js/frost/folk.js"></script>
     <script src="js/frost/brigade.js"></script>
@@ -813,6 +836,7 @@
     <script src="js/frost/school.js"></script>
     <script src="js/frost/desktop.js"></script>
     <script src="js/frost/loot.js"></script>
+    <script src="js/frost/glean.js"></script>
     <script src="js/frost/locker.js"></script>
     <script src="js/frost/hallmark-ui.js"></script>
     <script src="js/frost/livery-ui.js"></script>
@@ -824,11 +848,13 @@
     <script src="js/frost/armory.js"></script>
     <script src="js/frost/loom.js"></script>
     <script src="js/frost/soulbook.js"></script>
+    <script src="js/frost/glean-ui.js"></script>
     <script src="js/frost/music.js"></script>
     <script src="js/frost/warband-audio.js"></script>
     <script src="js/frost/regalia-audio.js"></script>
     <script src="js/frost/roadborn-audio.js"></script>
     <script src="js/frost/boarding-audio.js"></script>
+    <script src="js/frost/mirror-audio.js"></script>
     <script src="js/frost/marionette-audio.js"></script>
     <script src="js/frost/coach-audio.js"></script>
     <script src="js/frost/night-audio.js"></script>
@@ -849,6 +875,7 @@
     <script src="js/frost/nightdesk.js"></script>
     <script src="js/frost/nightmap.js"></script>
     <script src="js/frost/crossroads.js"></script>
+    <script src="js/frost/prism-ui.js"></script>
     <script src="js/frost/rose.js"></script>
     <script src="js/frost/latitude.js"></script>
     <script src="js/frost/sailing-audio.js"></script>

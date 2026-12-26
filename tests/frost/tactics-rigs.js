@@ -25,6 +25,7 @@ async function inspect() {
     frames: 0,
     vertices: 0,
     peak: 0,
+    rim: 0,
     whale: 0,
     released: 0,
     attacks: 0,
@@ -113,6 +114,27 @@ async function inspect() {
     else result.peak = Math.max(result.peak, peak);
     check(Number.isFinite(peak) && seen > 4000, "empty or nonfinite geometry");
     check(peak < 0.985, "weapon outside frame at " + peak);
+    if (!whale) {
+      let points = 0;
+      const stand = renderer.scene.children.find((node) => node !== subject && !node.isLight);
+      stand.traverseVisible((o) => {
+        if (!o.isMesh) return;
+        const a = mvp.multiplyMatrices(eye, o.matrixWorld).elements,
+          p = o.geometry.attributes.position.array;
+        for (let k = 0; k < p.length; k += 3) {
+          const x = p[k],
+            y = p[k + 1],
+            z = p[k + 2];
+          result.rim = Math.max(
+            result.rim,
+            Math.abs(x * a[0] + y * a[4] + z * a[8] + a[12]),
+            Math.abs(x * a[1] + y * a[5] + z * a[9] + a[13]),
+          );
+          points++;
+        }
+      });
+      check(points && result.rim < 0.961, "clipped pedestal " + result.rim);
+    }
     result.frames++;
     result.vertices += seen;
   }
@@ -187,8 +209,14 @@ async function inspect() {
           vertices();
         }
         studio.replay = (sample) => {
-          for (const t of [0, 0.165, 0.548, 0.84, 1]) {
+          const playing = $('[data-act="replay:0"]').getAttribute("aria-pressed") === "true";
+          for (const t of [0, 0.165, 0.548, 0.84, 0.9999, 1]) {
             studio.study(sample(t));
+            if (playing && t === 0.9999) check($("#lessonSeek").value === "999", "premature end");
+            if (playing && t === 1) {
+              check($("#lessonSeek").value === "1000", "incomplete replay");
+              check($('[data-act="replay:0"]').textContent === "重播招式", "missing replay state");
+            }
             vertices();
           }
           result.attacks++;

@@ -30,6 +30,7 @@ const FrostWarband = (() => {
     g.zone >= 0 &&
     g.zone < orders.length &&
     !g.caravan &&
+    !g.prism &&
     !g.boarding &&
     !g.finale &&
     !g.practice &&

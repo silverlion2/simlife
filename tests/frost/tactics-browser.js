@@ -132,13 +132,21 @@ desktop(
       await p.mouse.move(box.x + 0.38 * box.width, box.y + 0.4 * box.height);
       await p.mouse.down();
       await p.mouse.move(box.x + 0.64 * box.width, box.y + 0.42 * box.height, { steps: 5 });
+      const beforeStep = await value();
+      await press("Digit3");
+      assert.equal(await value(), beforeStep, "stage and pose stay together while orbiting");
       await p.mouse.up();
+      await visible(pressed("tactic:step,2"));
+      assert(Number(await value()) > Number(beforeStep));
       await frame();
       const after = await measure();
       assert.notEqual(before.sum, after.sum, "mouse orbit");
+      await hold(1);
+      assert.notEqual(before.sum, (await measure()).sum, "returning to the first pose preserves yaw");
       await c.focus();
+      const turned = await measure();
       await press("ArrowRight");
-      assert.notEqual(after.sum, (await measure()).sum, "keyboard orbit");
+      assert.notEqual(turned.sum, (await measure()).sum, "keyboard orbit");
     }
     async function position(page, index) {
       const s = Guide.state();
@@ -297,7 +305,23 @@ desktop(
         await verify(F.zones[i].boss);
         assert.match(await text(".lesson-tag"), /循灯各阶.*速战二阶起/);
         await hold(1);
-        await picture(["briar", "furnace", "mirror"][i]);
+        assert.match(await p.locator(command("replay:2")).getAttribute("title"), /同侧/);
+        const name = ["briar", "furnace", "mirror"][i];
+        await picture(name);
+        const time = await text(clock),
+          intact = (await measure()).sum;
+        let previous = intact;
+        // Hold the attack on one frame: each shell catch must change
+        // the silhouette, then the turntable must restore the same pose.
+        for (let n = 1; n <= 4; n++) {
+          await click("replay:2");
+          const current = (await measure()).sum;
+          assert.notEqual(current, previous, name + " catch " + n);
+          assert.equal(await text(clock), time);
+          if (wide && n === 3) await picture(name + "-broken");
+          previous = current;
+        }
+        assert.equal(previous, intact, "mended plate did not return to its seat");
         if (i === 2) await position("crown", 2);
       }
       await click("species:0");

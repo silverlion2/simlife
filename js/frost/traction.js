@@ -130,6 +130,7 @@ const FrostTraction = (() => {
         0.116 * rain(x * 1.389, z * 1.389);
       return depth > 0.664 ? "water" : "stone";
     }
+    if (g.prism) return Math.hypot(x,z)>8.34 ? "bronze" : "ice";
     if (g.wreck || g.boarding) return "deck";
     if (g.town) return min(abs(x) - 2.8, abs(z) - 2.45) > 0.341 ? "earth" : "stone";
     if (g.zone === 3) return "water";

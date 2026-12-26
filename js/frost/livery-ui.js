@@ -44,7 +44,191 @@ const FrostLiveryUI = (() => {
     if (id < 0) return "";
     const recipe = L.recipes[id],
       tint = L.palette[recipe.tones[0]];
-    return `<small class="lv-gift" style="--thread:${color(tint[2])}">${marks(id + 1)}首通解锁 · ${recipe.name}色稿与${FrostLikeness.labels.paint[id]}战妆　行装 › 穿戴中</small>`;
+    const button =
+      L.reward(g) === id
+        ? `<button data-act="rewardStyle:${id}">回港试色</button>`
+        : "<span>行装 › 穿戴中</span>";
+    return `<small class="lv-gift" style="--thread:${color(tint[2])}">${marks(id + 1)}<span>首通解锁 · ${recipe.name}色稿与${FrostLikeness.labels.paint[id]}战妆</span>${button}</small>`;
+  }
+  const story = [
+    "披风的深绿取自雪线下的苔藓。猎手把枝角绣在下摆，替林中归来的人留个记号。",
+    "炉底流出的红釉冷却后，深得近乎黑色。只有衣摆翻起，才露出一道橙亮的火边。",
+    "王庭旧时的仪仗服用银线缝出六道冰棱。最后一道由平安归来的人亲手收针。",
+    "水手用一枚潮珠换来这卷蓝布。顺着紫色的经线找，能看到一双收拢的潮翼。",
+    "钟匠把一圈日轮缝在夜色里。针脚指向的时刻，正是远航的船重新靠岸的那一刻。",
+  ];
+  const ink = [2, 1, 3, 5, 0];
+  const lenses = ["全身", "背绣", "战妆"];
+  function visit(g, id) {
+    if (!g.town || g.result || g.practice || !L.earned(g.s).includes(id)) return null;
+    return { slot: 8, scene: { id, lens: 0, compare: false, back: null } };
+  }
+  function colorsFor(id) {
+    return { paint: id, ink: ink[L.recipes[id].zone], side: 0 };
+  }
+  // Preview the actual knight, including earned clasps and the equipped
+  // weapon. The temporary open helmet exists only on the face camera.
+  function displayReward(g, view, u, { title, btn, detailTools }) {
+    const s = g.s,
+      N = FrostLikeness;
+    const { id, lens, compare } = u.scene;
+    const recipe = L.recipes[id],
+      code = colorsFor(id);
+    const stamp = L.sample(id),
+      palette = L.palette[recipe.tones[0]];
+    const look = { ...N.base, ...N.read(s), ...(compare ? {} : code) };
+    const face = lens === 2,
+      hidden = face && !look.helm;
+    if (hidden) look.helm = 2;
+    const gear = L.wear(s, s.equip, compare ? L.active(s) : stamp);
+    const current = L.space(s, id),
+      page = L.page(s, current);
+    const same = L.same(stamp, page);
+    const cloth = L.borders[id + 1][0];
+    const crest = FrostHeraldry.worn(s.bastion.device, FrostHeraldry.cloth);
+    const status = compare
+      ? "当前装束"
+      : face
+        ? N.labels.paint[id] + " · " + N.labels.ink[code.ink]
+        : lens === 1
+          ? crest
+            ? "个人纹章"
+            : cloth + "绣边"
+          : "色稿试穿";
+    const note = [
+      "兵器种类、战徽和镶嵌效果不变。保存为常驻造型后，换装也能保留这套外观。",
+      crest
+        ? "个人纹章取代了" + cloth + "绣边。可在骑士行装的纹章页取下披风纹章。"
+        : "打开造型册，可为整套调色，也能单独换上" + cloth + "绣边。",
+      (hidden ? "临时摘盔，原有头盔不变。" : "") + "进入面貌编辑可调整颜色与左右位置，保存后生效。",
+    ][lens];
+    const colors = channels
+      .map(
+        ([key, name, channel], i) =>
+          `<span><i style="--paint:${color(L.palette[recipe.tones[i]][channel])}"></i>${name}</span>`,
+      )
+      .join("");
+    const labels = lenses.map((name, j) => option("dressLens:" + j, name, j === lens)).join("");
+    const chapters = L.earned(s);
+    const choices = chapters
+      .map((n) => option("dressExhibit:" + n, marks(n + 1), n === id, L.recipes[n].name))
+      .join("");
+    const caption = compare
+      ? "正在对照当前装束"
+      : face
+        ? "战妆与装备分别保存"
+        : same
+          ? "已有同款 · 第 " + symbols[current] + " 页"
+          : page
+            ? "三页已满，保存前会请你确认"
+            : "可保存到空白第 " + symbols[current] + " 页";
+    const command = face
+      ? btn("dressPaint", "去试妆", "primary", compare)
+      : btn("dressEdit", "去调色", "primary", compare);
+    const styles = `--fabric:${color(palette[4])};--gilt:${color(palette[2])};--vat:${color(palette[1])}`;
+    const keep = view.inspection?.exhibit === lens;
+    const angle = keep ? view.inspection.angle() : [undefined, Math.PI, -0.416][lens];
+    const crop = keep ? view.inspection.crop() : lens === 1 ? { zoom: 1.5, offset: -0.193 } : undefined;
+    title(
+      "归港新衣",
+      `<div class="display-case armory livery kn-salon lv-exhibit" style="${styles}">
+      <section class="showpiece kn-stage${face ? " kn-close" : ""}">
+        ${detailTools}
+        <div class="kn-title"><strong>${status}</strong><span>${hidden ? "临时摘盔" : "仅供预览"}</span></div>
+        <canvas id="mannequin" width="880" height="956" tabindex="0"
+          aria-label="${status}，拖动或左右方向键旋转，滚轮或加减键缩放，按 0 复位。"></canvas>
+        <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button>
+          <span>拖动旋转　·　滚轮缩放</span>
+          <button data-act="spin:1" aria-label="向右旋转">↷</button></div>
+        <div class="kn-switch lv-lenses" role="group" aria-label="试穿视角">
+          ${labels}${option("dressNow", compare ? "返回试穿" : "对照当前", compare)}
+        </div>
+      </section>
+      <section class="lv-reward">
+        <nav class="lv-earned" aria-label="首通色稿"><span>${Frost.zones[recipe.zone].name}　·　首通</span>${choices}</nav>
+        <article>
+          <div class="lv-silk">${marks(id + 1)}</div>
+          <div><h2>${recipe.name}</h2><span>${palette[0]}染色　·　${cloth}绣边　·　${N.labels.paint[id]}战妆</span></div>
+        </article>
+        <p>${story[recipe.zone]}</p>
+        <div class="lv-chips">${colors}</div>
+        <p class="lv-try-tip" role="status">${note}</p>
+        <footer>${btn("dressBack", u.scene.back ? "返回造型册" : "返回行装")}<span>${caption}</span>${command}</footer>
+      </section>
+    </div>`,
+      true,
+    );
+    const canvas = document.getElementById("mannequin");
+    if (canvas.clientWidth && canvas.clientHeight)
+      canvas.width = Math.round(
+        canvas.height * Math.min(1.47, Math.max(0.89, canvas.clientWidth / canvas.clientHeight)),
+      );
+    view.preview(
+      canvas,
+      face ? { part: 4, portrait: true } : null,
+      gear,
+      { ...s.tide, previewFace: look },
+      angle,
+      crop,
+    );
+    if (view.inspection) view.inspection.exhibit = lens;
+    const content = canvas.closest?.(".lv-exhibit");
+    if (content) stops(content);
+  }
+
+  function rewardAction(g, state, cmd, n, { display, content }) {
+    const s = g.s;
+    if (!g.town || g.result || g.practice || state.loom || state.likeness) return;
+    const u = state.livery,
+      panel = u.scene;
+    const earned = L.earned(s);
+    let aim = cmd;
+    if (cmd === "dressAlbum" && !panel && !u.ask && !hidden(u) && !changed(u)) {
+      const next = visit(g, earned[earned.length - 1]);
+      if (!next) return;
+      // Retain the exact unedited tab, item and history for Back.
+      next.scene.back = u;
+      state.livery = next;
+      aim = "dressLens:0";
+    } else if (!panel || !earned.includes(panel.id)) return;
+    else if (cmd === "dressLens" && Number.isInteger(n) && lenses[n]) {
+      panel.lens = n;
+      panel.compare = false;
+      aim += ":" + n;
+    } else if (cmd === "dressNow") {
+      panel.compare = !panel.compare;
+    } else if (cmd === "dressExhibit" && earned.includes(n)) {
+      panel.id = n;
+      panel.compare = false;
+      aim += ":" + n;
+    } else if (cmd === "dressBack") {
+      state.livery = panel.back;
+      state.slot = panel.back?.slot ?? 8;
+      aim = panel.back ? "dressAlbum" : "dressOpen";
+    } else if (!panel.compare && cmd === "dressEdit" && panel.lens !== 2) {
+      const target = L.space(s, panel.id);
+      if (!(target >= 0)) return;
+      const next = open(s, 8);
+      start(s, next, target);
+      remember(next, L.sample(panel.id));
+      next.angle = panel.lens === 1 ? Math.PI : null;
+      state.livery = next;
+      aim = "dressPage:" + target;
+    } else if (!panel.compare && cmd === "dressPaint" && panel.lens === 2) {
+      const next = FrostLikeness.open(g);
+      if (!next) return;
+      FrostLikeness.change(next, colorsFor(panel.id));
+      next.peek = !next.draft.helm;
+      next.page = 3;
+      state.livery = null;
+      state.likeness = next;
+      aim = "portraitPage:3";
+    } else return;
+    display();
+    content.scrollTop = 0;
+    stops(content);
+    const target = [...content.querySelectorAll("button:not(:disabled)")].find((b) => b.dataset.act === aim);
+    target?.focus({ preventScroll: true });
   }
   function start(s, u, n) {
     const saved = L.page(s, n);
@@ -242,8 +426,14 @@ const FrostLiveryUI = (() => {
     const p = look.parts[u.slot] || L.capture(s.equip[u.slot]);
     const locked = L.recipes.filter((_, i) => !L.unlocked(s, i)).length;
     const scope = look.parts.filter(Boolean).length;
+    const album =
+      g.town && !hidden(u) && !changed(u) && L.earned(s).length
+        ? btn("dressAlbum", "归港新衣", "lv-album")
+        : locked
+          ? "<small>未解锁也可预览</small>"
+          : "";
     return `<div class="lv-tools">${btn("dressBack", "‹ 穿戴中")}
-          <strong>色稿 ${L.recipes.length - locked} / ${L.recipes.length}${locked ? "<small>未解锁也可预览</small>" : ""}</strong>
+          <strong>色稿 ${L.recipes.length - locked} / ${L.recipes.length}${album}</strong>
           ${option("dressReal", u.raw ? "返回草稿" : "对照实装", u.raw)}
           ${btn("spin:4", "转身")}${btn("dressFocus", u.focus ? "查看全身" : "部位特写")}
         </div>
@@ -264,6 +454,7 @@ const FrostLiveryUI = (() => {
   function menu(g, view, state, { title, btn, detailTools, paperdoll }) {
     const s = g.s,
       u = state.livery;
+    if (u.scene) return displayReward(g, view, u, { title, btn, detailTools });
     const look = u.locked >= 0 ? L.sample(u.locked) : u.draft;
     const worn = u.raw ? s.equip.slice() : L.wear(s, s.equip, look);
     const focus = u.focus ? u.slot : -1;
@@ -442,7 +633,8 @@ const FrostLiveryUI = (() => {
     save();
     return true;
   }
-  const pageGroups = ".lv-swatches,.lv-pages,.lv-samples,.lv-border,.lv-polish,.lv-shapes";
+  const pageGroups =
+    ".lv-swatches,.lv-pages,.lv-samples,.lv-border,.lv-polish,.lv-shapes,.lv-lenses,.lv-earned";
   // A row of thirteen pigment chips is a single tab stop. Arrow navigation
   // preserves focus when changing a colour rebuilds the model and controls.
   function stops(content) {
@@ -457,6 +649,7 @@ const FrostLiveryUI = (() => {
     const button = document.activeElement?.dataset?.act;
     const y = content.scrollTop;
     const u = state.livery;
+    if (tab === 0 && u && (u.scene || cmd === "dressAlbum")) return rewardAction(g, state, cmd, n, env);
     if (cmd === "dressOriginal") {
       if (u || state.loom || !L.active(g.s) || state.hunt || ![0, 1, 2, 4, 5].includes(tab)) return;
       state.original = !state.original;
@@ -529,5 +722,5 @@ const FrostLiveryUI = (() => {
     list[n].focus();
     return true;
   }
-  return { open, entry, gift, compare, menu, act, key };
+  return { open, entry, gift, visit, compare, menu, act, key };
 })();

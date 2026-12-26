@@ -2,6 +2,8 @@
 
 ## Frost Harbor
 
+The Mirror Hall illustration in `assets/frost/prism.webp` is an original generated plate for the three duels. Geometry, lighting, insignia, projected marks, keepsakes, attack sounds and reflections come from the game's own code. `npm run art:frost:hud` draws the metal settings and leather in `palladium.webp` and `charhide.webp` from deterministic procedural surfaces.
+
 The chapter paintings in `assets/frost/threshold.webp` are an original generated triptych for this game. The forest, foundry and mirror court occupy three equal strips of a 1024 × 1536 canvas. The loader and the arena buttons share the same WebP. The figures in front of them at the gate are live opponent rigs.
 
 The offshore pier panorama in `assets/frost/dawn.webp` is an original generated backdrop. The rotating character, cape, weapons, stage and brazier are separate live Three.js objects. `scripts/frost-textures.js` uses Sharp at build time to change the storage format of the project's PNG sheets for the standalone browser edition. It does not download or create artwork.

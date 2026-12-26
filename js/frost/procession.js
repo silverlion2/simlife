@@ -218,9 +218,11 @@ Art.procession = (() => {
         Art.release(obj);
         actors.delete(key);
       }
+      if (old.size) Art.streetcraft?.prune(root);
     };
     const curbside = [];
-    u.advance = (dt, time, cam, docks) => {
+    u.advance = (dt, time, cam, docks, visitor = null) => {
+      const study = visitor && Art.streetcraft?.focus(root, visitor);
       for (const [i, hub] of docks.userData.mills) {
         const station = u.work?.by.get(i);
         if (station?.open) hub.children[0].rotation.z -= dt * (0.416 + station.t.l * 0.095);
@@ -232,6 +234,8 @@ Art.procession = (() => {
           d.advance(time, cam);
           continue;
         }
+        d.study = person === study;
+        const guest = d.study ? visitor : null;
         const p = person.position;
         const blocked = () =>
           curbside.some((q) => {
@@ -239,25 +243,26 @@ Art.procession = (() => {
               z = p.z - q.position.z;
             const a = person.rotation.y,
               b = q.rotation.y;
-            const dx = x + 0.541 * (Math.sin(a) - Math.sin(b)),
-              dz = z + 0.541 * (Math.cos(a) - Math.cos(b));
+            const pivot = 0.5885 * person.scale.z;
+            const dx = x + pivot * (Math.sin(a) - Math.sin(b)),
+              dz = z + pivot * (Math.cos(a) - Math.cos(b));
             if (dx * dx + dz * dz > 3.08) return false;
             const cos = Math.cos(b),
               sin = Math.sin(b);
             return Math.abs(dx * cos - dz * sin) < 0.71 && Math.abs(dx * sin + dz * cos) < 1.552;
           });
-        d.walk(time - d.delay);
+        d.walk(time - d.delay, guest);
         if (blocked()) {
           // If a junction is occupied, yield for a step. On a new route
           // stagger the initial departure instead of spawning inside a cart.
           if (!d.dispatched) {
             for (let k = 0; k < 6 && blocked(); k++) {
               d.delay -= 1.71;
-              d.walk(time - d.delay);
+              d.walk(time - d.delay, guest);
             }
           } else {
             d.delay += dt;
-            d.walk(time - d.delay);
+            d.walk(time - d.delay, guest);
           }
         }
         d.dispatched = true;

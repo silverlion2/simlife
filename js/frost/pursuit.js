@@ -42,7 +42,7 @@ const FrostPursuit = (() => {
         copy.onBeforeCompile = (shader, renderer) => {
           src.onBeforeCompile(shader, renderer);
           shader.uniforms.knight = { value: center };
-          shader.uniforms.district = { value: view.game.boarding || view.game.vigil || view.game.delve || view.game.caravan ? 1 : 0 };
+          shader.uniforms.district = { value: view.game.prism || view.game.boarding || view.game.vigil || view.game.delve || view.game.caravan ? 1 : 0 };
           shader.vertexShader =
             "varying vec3 vArchway;\n" +
             shader.vertexShader.replace(
@@ -111,6 +111,7 @@ const FrostPursuit = (() => {
     sky.userData.air.coverage.value = x*x*(3-2*x);
   }
   function backdrop(g) {
+    if(g.prism)return Art.mirrorCourt.backdrop(g);
     if (g.boarding) return Art.prizeDeck.backdrop(g);
     if (g.vigil) return Art.vigilCity.backdrop(g);
     const zone = g.zone,
@@ -159,7 +160,7 @@ const FrostPursuit = (() => {
       ortho: view.camera,
       sky,
       trim: cutaway(view),
-      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.boarding||g.vigil||g.delve||g.caravan), sky) : null,
+      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.prism||g.boarding||g.vigil||g.delve||g.caravan), sky) : null,
       pixel: view.gl.getPixelRatio(),
     });
     view.camera = cam;
@@ -255,14 +256,14 @@ const FrostPursuit = (() => {
     }
     cam.updateMatrixWorld();
     const fog = view.scene.fog;
-    fog.near = g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
-    fog.far = g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 45 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
+    fog.near = g.prism || g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
+    fog.far = g.prism || g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 45 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
     // The canals extend outside the coastline used by the small arenas.
     // Keep all three rings of distant peaks behind the walkable district.
     // Only follow the rider on the horizontal plane. The painted strait
     // lies below the live waves, 2.47 m down from a boarding deck.
-    if (g.boarding || g.delve || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
-    c.sky.userData.advance(view.t, g.boarding ? moods[7] : moods[g.zone]);
+    if (g.prism || g.boarding || g.delve || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
+    c.sky.userData.advance(g.prism&&view.feedback===0?0:view.t, g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
     eclipse(g,c.sky);
     c.trim.update(h, cam.position);
     // The optional markers are drawn in the view's labels pass.

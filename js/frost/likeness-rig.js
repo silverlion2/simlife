@@ -207,10 +207,11 @@ Art.likeness = (() => {
       const taper = lerp(brow, [-14, -25, 2, -21, -9, -13][v.hair], band(r, 0.96, 1.143));
       const ear = lerp(taper, 34 + 4.337 * sin(9 * a), band(r, 1.18, 1.426));
       const neck =
-        [-64, -91, -82, -84, -93, -83][v.hair] -
-        11.2 * bell(r - 2.428, 0.288) +
-        8.27 * cos(3 * a) +
-        3.41 * sin(7 * a);
+        [-53, -69, -62, -68, -71, -59][v.hair] -
+        (v.hair === 4 ? 19.18 : 12.29) * bell(r - 2.521, 0.282) -
+        15.61 * bell(r - pi, 0.323) +
+        5.71 * sin(6 * a) +
+        3.99 * cos(11 * a + 0.74);
       const broken = 2.43 * sin(17*a + 1.643*sin(a*4.91)) + 1.37 * cos(31 * a + 0.59) + 1.14 * sin(63 * a - 0.85);
       const base = lerp(ear, neck, band(r, 1.677, 2.284));
       if (v.beard < 4 || v.helm !== 2 || v.hair === 6) return base + broken;
@@ -364,7 +365,6 @@ Art.likeness = (() => {
     throat(f, m);
     jawline(f.parts.get(complexion(0).material), chin, f.group.userData.throat, studio);
     for (const d of sides) {
-      const w = section(0)[0];
       // Sculpt the folds into a single sheet rolled over its own rim.
       // The two arms of the antihelix rise out of the concha and merge
       // toward the lobe. Turned faces no longer show separate hard tubes.
@@ -383,17 +383,21 @@ Art.likeness = (() => {
         const fork = bell(lateral + 0.413 + 0.207 * (axial - 0.507), 0.14) * bell(axial - 0.386, 0.266);
         const tragus = bell(lateral - 0.627, 0.19) * bell(axial + 0.055, 0.197);
         const antitragus = bell(lateral - 0.177, 0.223) * bell(axial + 0.493, 0.181);
-        const y = -18.1 + axial * 46.41;
-        const z = 11.1 + lateral * (22.31 + 4.8 * axial) - 7.22 * axial + 2.42 * rim - 4.29 * notch;
-        const ridgework = 7.33 * ridge + 4.89 * fork + 5.18 * tragus + 4.41 * antitragus;
+        const y = -16.7 + axial * 43.62;
+        const z = 8.31 + lateral * (22.76 + 4.8 * axial) - 8.41 * axial + 2.42 * rim - 4.29 * notch;
+        // Taper into the actual cheek at this height. A constant skull
+        // width would leave both lobes sticking out on a narrow jaw.
+        const [w, center, radius] = section(y);
+        const temple = w * sqrt(max(0, 1 - ((z - center) / radius) ** 2));
+        const ridgework = 6.49 * ridge + 4.47 * fork + 5.73 * tragus + 4.83 * antitragus;
         const x =
-          (7.49 - 7.83 * lateral + 5.87 * axial + 9.73 * rim - 4.12 * canal + 3.94 * lobe + ridgework) *
-          (1 - 0.416 * band(abs(axial), 0.394, 0.953));
+          (4.17 - 8.41 * lateral + 2.83 * axial + 8.54 * rim - 3.23 * canal + 2.91 * lobe + ridgework) *
+          (1 - 0.284 * band(abs(axial), 0.426, 0.952));
         const tint =
           0.637 + 0.263 * rim - 0.158 * recess - 0.339 * canal + 0.208 * lobe - 0.166 * back +
           0.032 * ridgework;
         return [
-          (w + lerp(x, -21, back)) * d,
+          (temple + lerp(x, -17, back)) * d,
           Y(y),
           lerp(z, 8 + (z - 8) * 0.65, back),
           tint * (1.093 + 0.143 * rim),
@@ -816,8 +820,12 @@ Art.likeness = (() => {
   function iris(f, m, d, azimuth = 0, altitude = 0) {
     const { v, studio, half, mid, level, Y } = m;
     const eye = globe(m, d);
-    const pigment = new T.Color(FrostLikeness.tones.iris[v.iris]).multiplyScalar(1-.168*band(v.skin,4,7));
-    const pale = new T.Color(0xe1d9d4).multiplyScalar(0.842 - 0.407 * band(v.skin, 1, 7)),
+    // Bright irises need a broader limbal shadow so their outer ring
+    // remains distinct from the white of the eye under a cold rim light.
+    const pigment = new T.Color(FrostLikeness.tones.iris[v.iris]);
+    const light = band(0.27 * pigment.r + 0.63 * pigment.g + 0.1 * pigment.b, 0.193, 0.443);
+    pigment.multiplyScalar((1 - 0.392 * light) * (1 - 0.208 * band(v.skin, 4, 7)));
+    const pale = new T.Color(0xe1d9d4).multiplyScalar(0.772 - 0.392 * band(v.skin, 1, 7)),
       umber = new T.Color(0x362924),
       dark = new T.Color(0x110f14),
       gleam = new T.Color(0xe0f1ff),
@@ -837,17 +845,17 @@ Art.likeness = (() => {
         const fibre = studio
           ? 0.186 * sin(angle * 13 + rad) + sin(angle * 29 + rad) * 0.176 + sin(angle * 47 - rad * 2) * 0.099
           : 0;
-        const limbus = band(rad, 0.772, 0.995);
+        const limbus = band(rad, 0.729 - 0.061 * light, 0.941);
         const focus =
           (0.272 + 0.708 * band(t, 0.972, 0.392)) *
           (0.28 + 0.69 * band(abs(2 * u - 1), 1, 0.325)) *
           (0.983 - 0.207 * band(t, 0.174, 0.001));
         color
           .copy(pigment)
-          .multiplyScalar(1.126 + fibre - 0.711 * k)
+          .multiplyScalar(1.091 + fibre - 0.773 * k)
           .lerp(umber, 0.184 * bell(rad - 0.536, 0.049))
-          .lerp(umber, 0.812 * limbus)
-          .lerp(dark, band(rad, 0.476, 0.392))
+          .lerp(umber, 0.864 * limbus)
+          .lerp(dark, band(rad, 0.498, 0.423))
           .lerp(pale, band(rad, 0.963, 1.074))
           .lerp(corner, 0.681 * band(u, 0.179, 0.047))
           .multiplyScalar(focus)
@@ -1404,8 +1412,25 @@ Art.likeness = (() => {
       const face = curls ? 0.734 + 0.306 * curl : 0.587 + 0.361 * ridge + 0.167 * wave + 0.084 * strand;
       const limit = band(t, 0, short ? 0.149 : bound ? 0.214 : 0.142) * band(t, 1, 0.819);
       const r = lerp(studio ? 1.36 : 2.46, massAt * (face - 0.323 * parting), limit);
-      const xx = sin(a) * w;
-      const zz = front > 0 ? depth(xx, y) : c + h * front;
+      let xx = sin(a) * w;
+      let zz = front > 0 ? depth(xx, y) : c + h * front;
+      // At the nape the neck overtakes the curve of the skull. Drape the
+      // roots over the union of both surfaces, with a little clearance
+      // for the blended turn of the upper neck. The same projection also
+      // keeps the fine ends from disappearing into a straight cut line.
+      if (front < -0.32 && y < -53) {
+        const neckY = Y(y) / (1 + 0.788 * (m.sy - 1));
+        const [width, forward, rear] = sampleAt(throatRows, neckY);
+        const center = (forward + rear) * 0.5;
+        const radius = (forward - rear) * 0.5 + 2.361;
+        const span = width + m.mid - 57 + 2.154;
+        const k = Math.hypot(xx / span, (zz - center) / radius);
+        const overlap = 1 - k;
+        const lift = (overlap + sqrt(overlap * overlap + 0.0054)) * 0.5 / max(0.1, k);
+        const blend = lift * band(front, -0.32, -0.685) * band(y, -53, -77);
+        xx += xx * blend;
+        zz += (zz - center) * blend;
+      }
       const radial = r * (1 - 0.493 * curve);
       const top = t ** 3;
       const quiff = style === 2 ? band(front, 0.14, 0.86) * band(t, 0.012, 0.196) * band(t, 1, 0.564) : 0;

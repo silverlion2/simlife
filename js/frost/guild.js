@@ -40,7 +40,7 @@ const FrostGuild = (() => {
        <div>${tag("贰")}安家与通商<small>小队每胜五场，城镇结算一天。保障居民用水和餐食，住户会带来税金和工人。</small></div>
        <div>${tag("叁")}物资与备战<small>用货物换取订单酬金和港印，修建地标。出发前打包军需，带进下一场秘境。</small></div>
      </div>
-     ${btn("portFound", "签署开市令　·　领取首批货物", "primary")}
+     <div class="ward-charter">${btn("wardOpen","先试算四季　·　不会开市","ward-entry")}${btn("portFound", "签署开市令　·　领取首批货物", "primary")}</div>
      <small>免费开启，所有现有建筑和装备都会保留。按 O 可随时回到城政厅。</small></article>`;
   }
   function manifest(g, ctx, { btn, resource }) {
@@ -168,7 +168,8 @@ const FrostGuild = (() => {
      </div>
      ${b?.type === 2 ? homeReport(b, ctx, c) : b?.type >= 8 ? staffReport(b, ctx, api) : `<div class="port-census"><b>${b ? plans[b.type].effect : "经营新街区"}</b><small>${b ? "要调整位置，可前往街区规划免费搬迁。" : "新建民居可增加四名居民。市集配送物资，引水塔供水。相邻的铁匠铺、矿场和陶窑会产生噪声。"}</small></div>`}
      <small>${hint}</small>
-     <div class="port-actions">${paved ? btn("district", "搬迁与商路") : btn("portPave", `铺石板路<small>${pay(C.pavingCost)}</small>`, "", !C.fits(s.stock, C.pavingCost))}${btn(paved ? "build" : "district", paved ? "查看城镇" : "街区规划")}</div>
+     <div class="port-actions">${paved ? btn("district", "搬迁与商路") : btn("portPave", `铺石板路<small>${pay(C.pavingCost)}</small>`, "", !C.fits(s.stock, C.pavingCost))}
+     ${btn("wardOpen", `四季推演<small>${b?.type === 2 && (!water || !m) ? "诊断未接通的街道" : "试建、换位与供需"}</small>`, "ward-entry")}</div>
      </section>`;
   }
   function production(g, ui, ctx, { btn }) {
@@ -189,19 +190,19 @@ const FrostGuild = (() => {
     const body = c.goods
       .map((n, i) => {
         const after = prediction.next.civic.goods[i],
-          harvest = next.harvest[i] + (i === prediction.result.kind ? prediction.result.received : 0);
+          harvest = next.harvest[i] + prediction.incoming[i];
         return `<tr><td>${iconName(i)}</td><td>${n}</td><td>${harvest ? tint(signed(harvest), true) : "—"}</td>
        <td>${next.used[i] ? "−" + next.used[i] : "—"}</td><td>${next.sold[i] || "—"}</td><td><b>${after}</b></td>
        <td>${C.shops[i]}</td></tr>`;
       })
       .join("");
-    const gone = next.waste.reduce((n, a) => n + a, 0);
+    const gone = next.waste.reduce((n, a) => n + a, prediction.lost);
     const duty = FrostFolk.duty(s, [1, 4]);
     return `<div class="port-body">
-     <section class="port-ledger"><div class="port-headline"><h3>换班预报</h3>${receipt(next)}</div>
+     <section class="port-ledger"><div class="port-headline"><h3 title="按小队当前行动和已签路书推演">换班预报</h3>${receipt(next)}</div>
      <table class="port-table"><thead><tr><th>货物</th><th>现存</th><th>入库</th><th>消耗</th><th>出口</th><th>结余</th><th>主要来源</th></tr></thead>
      <tbody>${body}</tbody></table>
-     <small>${gone ? tint("麦仓将溢出 " + gone + " 袋。", false) : ""}${duty ? tint(duty + "。", true) : ""}商栈出口超出仓容 65% 的余货，每班最多五件。</small>
+     <small>${gone ? tint("满仓无法收下 " + gone + " 件。", false) : ""}${duty ? tint(duty + "。", true) : ""}商栈出口超出仓容 65% 的余货，每班最多五件。</small>
      <div class="port-headline">${c.last ? "昨日账册 " + receipt(c.last) : "首日结算后将记入账册"}</div></section>
      <section class="port-ledger port-factory">
        <div><div class="port-headline"><h3>排班表</h3><span>专职 ${team.trades}　住户帮工 ${team.guests}</span></div>
@@ -289,7 +290,7 @@ const FrostGuild = (() => {
     const { title, btn } = api,
       c = g.s.civic;
     if (!c.open) return title("霜港城政", welcome(api), true);
-    const ctx = { ...C.inspect(g.s), prediction: C.forecast(g.s, Frost.route(g.s)) };
+    const ctx = { ...C.inspect(g.s), prediction: C.outlook(g.s, Frost.route(g.s)) };
     const pending = FrostFolk.jobs(g.s);
     const alerts = FrostWatch.running(g.s) ? FrostBrigade.count(g.s) : 0;
     const tabs = titles.concat(

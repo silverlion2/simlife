@@ -1028,89 +1028,90 @@ const Art = (() => {
   );
   tempered.onBeforeRender = lightRoom.sample;
   function articulate(actor, studio, skin = null, anchors = null) {
-    const reduced = !studio && Art.contours?.measuring() ? [] : null;
-    const lowest = reduced ? [] : null;
+    const reduced = !studio && Art.contours?.measuring();
     const materials = [
       surface,
       metal,
       luminous,
       ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather, patina]),
     ];
-    const uvs = [];
-    const parts = [],
-      colors = [],
-      indices = [],
-      finish = [],
-      polish = [];
+    // Collect the source ranges first, then write directly into final
+    // attributes. Keep bind points independent of the animated draw:
+    // the bow, collar and contact wear all deform in local space.
+    const parts = [];
+    let vertices = 0,
+      indices = 0;
     actor.traverse((o) => {
-      if (!o.isMesh) return;
-      const kind = materials.indexOf(o.material);
-      if (kind < 0) return;
-      const geom = o.geometry,
-        { position, normal, color } = geom.attributes,
-        offset = colors.length;
-      if (skin && !skin.local) {
-        if (geom.attributes.uv) for (const value of geom.attributes.uv.array) uvs.push(value);
-        else for (let j = 0; j < position.count * 2; j++) uvs.push(0);
-      }
-      if (reduced) {
-        Art.contours.append(reduced, geom, offset / 3);
-        Art.contours.append(lowest, geom, offset / 3, true);
-      }
-      for (const i of geom.index.array) indices.push(offset / 3 + i);
-      for (const c of color.array) colors.push(c);
-      const treatment = skin?.shader ? kind : [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816][kind];
-      for (let i = 0; i < position.count; i++) {
-        const bronze = !skin?.shader && kind === 1 && color.getX(i) > 1.48 * color.getZ(i) + 0.012;
-        finish.push(bronze ? 0.911 : treatment);
-        polish.push(geom.userData.polish?.[i] || 0);
-      }
+      if (!o.isMesh || !materials.includes(o.material)) return;
+      const { position, normal } = o.geometry.attributes;
+      const count = o.geometry.index.count;
       parts.push({
         joint: o.parent,
-        indexStart: indices.length - geom.index.count,
-        indexCount: geom.index.count,
-        offset,
+        indexStart: indices,
+        indexCount: count,
+        offset: vertices * 3,
         p: position.array,
         n: normal.array,
-        uv: treatment < -1.5 ? geom.attributes.uv.array : null,
         mesh: o,
       });
+      vertices += position.count;
+      indices += count;
     });
-    for (const part of parts) {
-      part.mesh.removeFromParent();
-      part.mesh = null;
-    }
+    const levels = reduced ? Art.contours.levels(parts, indices, vertices) : null;
     const geom = new T.BufferGeometry();
-    geom.setIndex(indices);
-    geom.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    geom.setAttribute("finish", new T.Float32BufferAttribute(finish, 1));
-    geom.setAttribute("polish", new T.Uint8BufferAttribute(polish, 1));
-    const pos = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
-    const nor = new T.BufferAttribute(new Float32Array(colors.length), 3).setUsage(T.DynamicDrawUsage);
-    geom.setAttribute("position", pos);
-    geom.setAttribute("normal", nor);
-    geom.boundingSphere = skin?.bounds ?? new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
-    if (skin && !skin.local) {
-      geom.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-    } else {
-      const rest = new Float32Array(colors.length);
-      for (const part of parts) {
-        const off = part.offset;
-        if (finish[off / 3] >= -1.5) rest.set(part.p, off);
-        else {
-          const a = part.uv;
-          for (let j = 0, k = off; j < a.length; j += 2, k += 3) {
-            rest[k] = a[j];
-            rest[k + 1] = a[j + 1];
-          }
-          part.uv = null;
+    const ids =
+      vertices > 65535 ? new T.Uint32BufferAttribute(indices, 1) : new T.Uint16BufferAttribute(indices, 1);
+    const colors = new T.Float32BufferAttribute(vertices * 3, 3),
+      finish = new T.Float32BufferAttribute(vertices, 1),
+      polish = new T.Uint8BufferAttribute(vertices, 1);
+    const textured = skin && !skin.local;
+    const bind = textured
+      ? new T.Float32BufferAttribute(vertices * 2, 2)
+      : new T.Float32BufferAttribute(vertices * 3, 3);
+    const finishes = [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816];
+    for (const part of parts) {
+      const o = part.mesh,
+        origin = o.geometry,
+        kind = materials.indexOf(o.material),
+        base = part.offset / 3,
+        { color, uv } = origin.attributes;
+      const src = origin.index.array;
+      for (let i = 0; i < src.length; i++) ids.array[part.indexStart + i] = base + src[i];
+      colors.array.set(color.array, part.offset);
+      const treatment = skin?.shader ? kind : finishes[kind];
+      finish.array.fill(treatment, base, base + color.count);
+      if (!skin?.shader && kind === 1)
+        for (let i = 0; i < color.count; i++) {
+          if (color.getX(i) > 1.48 * color.getZ(i) + 0.012) finish.array[base + i] = 0.911;
+        }
+      const marks = origin.userData.polish;
+      if (marks) for (let i = 0; i < color.count; i++) polish.array[base + i] = marks[i] || 0;
+      if (textured) {
+        if (uv) bind.array.set(uv.array, base * 2);
+      } else if (treatment >= -1.5) bind.array.set(part.p, part.offset);
+      else {
+        const a = uv.array;
+        for (let j = 0, k = part.offset; j < a.length; j += 2, k += 3) {
+          bind.array[k] = a[j];
+          bind.array[k + 1] = a[j + 1];
         }
       }
-      geom.setAttribute("rest", new T.BufferAttribute(rest, 3));
+      o.removeFromParent();
+      part.mesh = null;
     }
+    const pos = new T.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(T.DynamicDrawUsage);
+    const nor = new T.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(T.DynamicDrawUsage);
+    geom.setIndex(ids);
+    geom.setAttribute("color", colors);
+    geom.setAttribute("finish", finish);
+    geom.setAttribute("polish", polish);
+    geom.setAttribute("position", pos);
+    geom.setAttribute("normal", nor);
+    geom.setAttribute(textured ? "uv" : "rest", bind);
+    geom.boundingSphere = skin?.bounds ?? new T.Sphere(new T.Vector3(0, 1.24, 0), 3.15);
     const draw = new T.Mesh(geom, skin?.shader ?? armour);
     if (anchors) lightRoom.dress(draw, actor, anchors, armour, tempered);
-    if (reduced) Art.contours.attach(draw, reduced, lowest);
+    if (levels) Art.contours.attach(draw, levels);
     const tint = geom.getAttribute("color");
     const original = new Float32Array(tint.array);
     actor.userData.hitSurface = {

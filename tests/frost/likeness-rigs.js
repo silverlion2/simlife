@@ -124,6 +124,41 @@ async function likeness() {
 
     return front - coords[i + 2];
   }
+  // A rear view exposes two possible seams. The ears must taper into
+  // either jaw, and the roots at the nape must continue over the moving
+  // neck instead of disappearing along the top edge of the throat.
+  let napeChecks = 0;
+  const behind = (p) => p.map((v, i) => (i % 3 === 1 ? v : -v));
+  for (const studio of [true, false]) {
+    for (const face of N.labels.face.keys()) {
+      const f = new Art.Form();
+      Art.likeness.sculpt(f, { ...hidden, face, hair: face, beard: 0 }, studio);
+      const body = f.parts.get(Art.complexion(0).material);
+      const p = behind(body.p);
+      const hair = behind(f.parts.get(Art.pelt(0).material).p);
+      const skull = f.group.userData.throat.offset;
+      const width = [[0, 0], [0, 0]];
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i + 1] <= -0.054 || p[i + 1] >= -0.038 || Math.abs(p[i + 2]) >= 0.032) continue;
+        const side = width[p[i] < 0 ? 0 : 1];
+        const row = i < skull ? 0 : 1;
+        side[row] = Math.max(side[row], Math.abs(p[i]));
+      }
+      for (const [cheek, ear] of width) {
+        ensure(ear - cheek > 0.009 && ear - cheek < 0.023, "ear separated from jaw " + [studio, face]);
+      }
+      let visible = 0;
+      for (let i = 0; i < hair.length; i += 3) {
+        if (hair[i + 1] <= -0.108 || hair[i + 1] >= -0.066) continue;
+        if (hair[i + 2] <= 0.096 || Math.abs(hair[i]) >= 0.073) continue;
+        const gap = -depthAt(hair, i, p, body.idx);
+        if (gap > 0.00012 && gap < 0.018) visible++;
+      }
+      ensure(visible >= (studio ? 15 : 3), "roots hidden by neck " + [studio, face, visible]);
+      napeChecks++;
+    }
+  }
+
   // Look up the moving interior of both eyes before the expression rig
   // hands its buffers to the actor. A fully closed lid must cover each
   // pupil even at the extremes of the horizontal and vertical gaze.
@@ -678,6 +713,7 @@ async function likeness() {
     dents,
     moved,
     coveredEyes,
+    napeChecks,
     sweep,
     climates: colours.length,
     maxTriangles: maxes,

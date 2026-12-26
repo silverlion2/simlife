@@ -154,7 +154,8 @@ Art.motion = (() => {
       rebound(u.grip, body, upper, head, arms, legs, p);
     const shock = FrostLimbs.sample(u);
     if (m === rest && !(u.breach > 0) && !shock) return;
-    const buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
+    let buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
+    if (head.userData?.crowned && !u.fall) buckle = Art.diadem.brace(u, body, m, shock, buckle);
     const { along, side, twist, k, collapse, fall, sink } = m;
     upper.rotation.x += along * 0.214 + buckle * 0.484;
     upper.rotation.z += -side * 0.341 + twist * 0.101 + buckle * 0.105;
@@ -728,9 +729,28 @@ Art.motion = (() => {
       return false;
     });
   }
+  // Project a conservative box first for the rigid arms and greaves
+  // of ordinary guards. Flexible bows, dents, cloth and other actors
+  // still use the full contact scan without a cache.
+  const boxes = new WeakMap();
+  function above(parts, ground) {
+    for (const { joint, p } of parts) {
+      let box = boxes.get(p);
+      if (!box) boxes.set(p, (box = new Art.T.Box3().setFromArray(p)));
+      const m = joint.matrixWorld.elements;
+      const x = m[1] < 0 ? box.max.x : box.min.x,
+        y = m[5] < 0 ? box.max.y : box.min.y,
+        z = m[9] < 0 ? box.max.z : box.min.z;
+      if (x * m[1] + y * m[5] + z * m[9] + m[13] < ground + 1e-6) return false;
+    }
+    return true;
+  }
   function stopAtGround(actor, bone, ground = 0.009) {
     const parts = (bone.userData.sole ??= descendants(actor, bone));
     bone.updateWorldMatrix(true, true);
+    const u = actor.userData;
+    if (u.champion === false && u.hilt && !u.hitSurface.wear && !u.hitSurface.flexBow && above(parts, ground))
+      return;
     if (support(parts) < ground) restLimb(bone, parts, ground, 1);
   }
   return { sample, person, transfer, arc, stagger, settle, support, edge, stopAtGround };

@@ -55,16 +55,179 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
   line-height: 1.5;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--thread);
   margin-top: 7px;
+}
+#content .lv-gift button,
+#content .lv-tools .lv-album {
+  padding: 4px 10px;
+  font-size: 13px;
+  color: #a6ecdd;
+  border-color: #87c1ab88;
+  background-color: #153438;
+}
+#content .lv-tools .lv-album {
+  margin-left: 1em;
+}
+#content :is(.lv-gift, .lv-tools) button:is(:hover, :focus-visible) {
+  border-color: #fae4aa;
 }
 .lv-gift svg {
   width: 20px;
   height: 20px;
   flex: none;
+}
+/* A first clear earns an actual sample of the cloth, hem and face paint.
+   The turntable shares the salon's keyboard and inspection controls. */
+.lv-reward {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: var(--kn-gap);
+  color: var(--kn-ink);
+}
+.lv-reward :is(nav, footer, article) {
+  display: flex;
+  align-items: center;
+  gap: var(--kn-gap);
+}
+.lv-reward :is(nav, footer) {
+  justify-content: space-between;
+}
+.lv-reward nav {
+  border-bottom: 1px solid var(--kn-rule);
+  padding-bottom: var(--kn-gap);
+}
+.lv-reward nav > span {
+  flex: 1;
+  color: var(--lv-ink);
+  font: 500 clamp(14px, 1.22vw, 19px)/1.4 var(--serif);
+  text-align: left;
+  letter-spacing: 0.1em;
+}
+#content .lv-reward :is(nav, footer) button {
+  min-width: 0;
+  padding: 5px 10px;
+  line-height: 1.2;
+  font-size: var(--lv-type);
+}
+#content .lv-reward nav button {
+  padding: 4px;
+  color: #c2c8bf;
+  line-height: 0;
+}
+.lv-reward nav svg {
+  width: clamp(22px, 2.4vw, 34px);
+  aspect-ratio: 1;
+}
+#content .lv-reward nav button:is(.active, :focus-visible, :hover) {
+  color: var(--gilt);
+  background: var(--fabric);
+  border-color: var(--gilt);
+}
+.lv-reward article {
+  gap: clamp(15px, 1.5vw, 27px);
+}
+.lv-silk {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(70px, 12dvh, 123px);
+  aspect-ratio: 0.87;
+  color: var(--gilt);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 5%,
+      currentColor 6%,
+      transparent 8% 92%,
+      currentColor 94%,
+      transparent 95%
+    ),
+    repeating-linear-gradient(162deg, #fff1 0 1px, #0001 2px, transparent 3px 4px),
+    linear-gradient(101deg, #0009, #fff1 21%, #0004 46%, #fff1 75%, #0006),
+    linear-gradient(var(--vat), var(--fabric));
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+  border-top: 3px double;
+}
+.lv-silk svg {
+  width: 68%;
+  margin-bottom: 11%;
+  filter: drop-shadow(0 2px 2px #050917de);
+}
+#content .lv-reward h2 {
+  margin: 0 0 0.24em;
+  text-align: left;
+  font: 600 clamp(23px, 2.24vw, 38px)/1.2 var(--serif);
+  color: var(--gilt);
+  letter-spacing: 0.13em;
+}
+.lv-reward article span {
+  color: #e3d5be;
+  font-size: var(--lv-type);
+  line-height: 1.5;
+}
+#content .lv-reward p {
+  margin: 0;
+  font: 400 clamp(14px, 1.22vw, 19px)/1.72 var(--serif);
+  color: #e3d9c8;
+  text-align: left;
+  text-wrap: balance;
+}
+.lv-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+  font-size: var(--lv-type);
+  color: var(--lv-dim);
+}
+.lv-chips span i {
+  display: block;
+  height: clamp(18px, 3dvh, 30px);
+  margin-bottom: 6px;
+  background:
+    linear-gradient(121deg, #05040a66, transparent 38%, #fff3 42%, transparent 72%, #040a1344), var(--paint);
+  border: 1px solid #fff3;
+  box-shadow:
+    inset 0 1px #fffece44,
+    inset 0 -2px #0004;
+}
+#content .lv-reward .lv-try-tip {
+  padding: var(--kn-gap) 13px;
+  color: var(--kn-frost);
+  border-left: 2px solid var(--gilt);
+  background: #0a161ecc;
+  font: 400 var(--lv-type)/1.6 var(--serif);
+  min-height: calc(var(--lv-type) * 3.2 + var(--kn-gap) * 2);
+}
+.lv-reward footer {
+  border-top: 1px solid var(--kn-rule);
+  padding-top: var(--kn-gap);
+}
+.lv-reward footer span {
+  color: #d0bf9f;
+  font-size: var(--lv-type);
+  line-height: 1.4;
+  text-align: center;
+}
+.lv-reward footer button {
+  flex-shrink: 0;
+  min-height: calc(var(--lv-height) + 5px);
+}
+#content .lv-reward footer button.primary {
+  padding-inline: 1.3em;
+}
+@media (max-width: 1020px) {
+  #content .lv-tools .lv-album {
+    margin-left: 5px;
+    padding-inline: 6px;
+  }
 }
 .livery {
   --lv-ink: #f2d596;

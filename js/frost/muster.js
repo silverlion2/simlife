@@ -178,6 +178,7 @@ Art.muster=(()=>{
   }
   function dress(g,source){
     return Art.warrior(-1,-1,source.worn,true,g.s.tide,{
+      ornament:g.s.prism?.mantle,
       pier:true,rest,likeness:source.portrait,regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s),
       gadget:FrostGadgets.equipped(g.s)
     });
@@ -189,6 +190,60 @@ Art.muster=(()=>{
     let phases;
     FrostArmory.cut({inspection:{trial,replay(sample,duration){phases={sample,duration,period:trial.interval};}}});
     return phases;
+  }
+  // Compose around the entire visible figure, not just the combat shell.
+  // Measure depth before projection so a pole pointing towards the camera
+  // and the end of a windblown cape both get their actual screen margins.
+  // This is paid once for a changed still, never during live combat.
+  function compose(actor,camera,w,h,settings){
+    const distance=[6.6,11.9,17.9][settings.lens];
+    const aspect=w/h,eye=1.386;
+    let left=0,right=0,low=0,high=0;
+    actor.updateWorldMatrix(true,true);
+    actor.traverseVisible(o=>{
+      if(!o.isMesh||o.material?.visible===false)return;
+      const a=o.geometry.attributes.position;
+      if(!a)return;
+      const m=o.matrixWorld.elements,b=a.array;
+      const count=3*min(a.count,o.geometry.drawRange?.count??Infinity);
+      for(let j=0;j<count;j+=3){
+        const x=b[j],y=b[j+1],z=b[j+2];
+        const depth=m[2]*x+m[6]*y+m[10]*z+m[14];
+        const k=distance/max(.31,distance-depth);
+        const u=k*(m[0]*x+m[4]*y+m[8]*z+m[12]);
+        const v=k*(m[1]*x+m[5]*y+m[9]*z+m[13]-eye);
+        left=min(left,u);right=max(right,u);low=min(low,v);high=max(high,v);
+      }
+    });
+    const size=max(2.89,(high-low)/.772,(right-left)/(.914*aspect));
+    const target=[.326,.5,.674][settings.side];
+    const centre=min(.957-right/(size*aspect),max(.043-left/(size*aspect),target));
+    const foot=min(.878,.559+.5*(high-low)/size);
+    const height=foot+low/size;
+    camera.position.set(0,eye,distance);
+    camera.lookAt(0,eye,0);
+    camera.setViewOffset(w,h,(.5-centre)*w,(.5-height)*h,w,h);
+    camera.fov=360/pi*Math.atan(.5*size/distance);
+    camera.updateProjectionMatrix();
+  }
+  // A sample can be sought backwards, rotated and exported repeatedly.
+  // Never create the attack emitter, play audio or spawn a real arrow.
+  function take(source,form,still,idle){
+    if(still.plan){
+      const plan=still.plan;
+      const age=still.phase/180*3*plan.period;
+      const body=plan.sample(age/plan.duration);
+      if(form===FrostBallistics.bow&&body.action){
+        body.action.nocked=FrostBallistics.nocked({
+          art:{volley:{draw:{id:form}}},s:{equip:source.gear},attributes:source.stat
+        });
+      }
+      return body;
+    }
+    const body=idle();
+    if(still.pose===0)body.atEase=.91;
+    if(still.pose===1)body.atEase=.53;
+    return body;
   }
   function create(view,host,voice){
     let g=view.game;
@@ -223,10 +278,11 @@ Art.muster=(()=>{
     surface.setAttribute("aria-hidden","true");
     host.prepend(surface);
     let actor=null,remove=null,source=null,form=0,signature="";
-    let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.342;
+    let attack=null,t=0,time=0,distance=0,head=false,focus=0,priorYaw=0,yaw=-.342,still=null;
     let fit=0,w=0,h=0,edge=.397,dirty=true,ready=true,relax=false;
     const idle=()=>({x:0,z:0,angle:0,walk:0,swing:0,flash:0,combo:0,stun:0,dash:0,cast:0});
     function set(p,portrait=false,subject=view.game){
+      if(still)frame(null);
       if(subject!==g){signature="";g=subject;}
       source=p;
       const shape=FrostArsenal.profile(p.gear[0]).skin;
@@ -252,11 +308,12 @@ Art.muster=(()=>{
     }
     const angle=id=>[-.342,.153,.314,-.363,.056,.248,-.014][id];
     function turn(d){
+      if(still)return;
       yaw=(yaw+d+tau)%tau;
       dirty=true;
     }
     function pose(tap){
-      if(!ready||!source)return;
+      if(!ready||!source||still)return;
       if(!tap){
         salute.reset();attack=null;
         yaw=head?-.207:angle(form);
@@ -271,10 +328,41 @@ Art.muster=(()=>{
       dirty=true;
     }
     const detect=()=>{dirty=true;w=h=0;};
+
+    // Rotation happens around the posed actor. A camera drag must never
+    // accelerate the cloth or change the sampled pose beneath the visor.
+    function frame(settings){
+      if(!ready||!source)return;
+      if(!settings){
+        if(!still)return;
+        still=null;
+        actorBase.rotation.y=0;
+        relax=false;distance=0;fit=0;t+=.33;
+      }else{
+        const plan=settings.pose===3?(still?.plan||strokes(g,source)):null;
+        const reset=!still||still.pose!==settings.pose||still.phase!==settings.phase;
+        const base=[angle(form),pi-.102,angle(form),arcs[form][0]][settings.pose];
+        still={...settings,plan};
+        if(reset){
+          salute.reset();attack=null;
+          const body=take(source,form,still,idle);
+          // Start from the same pose even after a long idle or reverse
+          // seek. A full inter-frame jump resets cloth and ornaments.
+          actorBase.rotation.y=0;
+          const clock=1.3+still.phase/180;
+          actor.userData.pose(body,clock-.37);
+          actor.userData.pose(body,clock);
+        }
+        actorBase.rotation.y=base+settings.yaw*pi/180;
+      }
+      dirty=true;
+      draw(0,true);
+    }
     const resizeObserver=new ResizeObserver(detect);
     resizeObserver.observe(host);
     function draw(dt,force=false){
       if(!ready||!actor)return;
+      if(still&&!dirty&&!force)return;
       const reduced=!view.feedback;
       if(attack||relax||(!reduced&&!view.software)||abs(focus-Number(head))>.001){
         distance+=dt;
@@ -293,6 +381,12 @@ Art.muster=(()=>{
         const limit=view.software?(view.quality==="fine"?1840000:1260000):view.quality==="fast"?1370000:3710000;
         const k=min(sqrt(limit/(w*h)),max(1.154,devicePixelRatio));
         gl.setSize(Math.round(w*k),Math.round(h*k),false);
+      }
+      if(still){
+        compose(actor,camera,w,h,still);
+        illuminate(2.411);
+        gl.render(scene,camera);
+        return;
       }
       // Sample the articulated grip more often than a slow display.
       // A flick of the second saber can fit between two software frames.
@@ -361,10 +455,13 @@ Art.muster=(()=>{
       camera.setViewOffset(w,h,(.5-centre)*w,0,w,h);
       camera.fov=360/pi*Math.atan(.5*height/radius);
       camera.updateProjectionMatrix();
-      coal.userData.time.value=t;
-      fire.intensity=20+2.645*sin(8.19*t)+1.3*cos(19.13*t);
-      dust.tick(t);sparks.tick(t);
+      illuminate(t);
       gl.render(scene,camera);
+    }
+    function illuminate(clock){
+      coal.userData.time.value=clock;
+      fire.intensity=20+2.645*sin(8.19*clock)+1.3*cos(19.13*clock);
+      dust.tick(clock);sparks.tick(clock);
     }
     function close(){
       if(!ready)return;
@@ -383,6 +480,7 @@ Art.muster=(()=>{
       gl.renderLists.dispose();
     }
     async function postcard(bg){
+      if(still&&dirty)draw(0,true);
       if(!ready||!w||!h||!bg.complete||!bg.naturalWidth)throw Error("Incomplete scene");
       const node=document.createElement("canvas"),c=node.getContext("2d");
       const ratio=max(1920/w,min(1.48,3840/w,2160/h));
@@ -405,7 +503,7 @@ Art.muster=(()=>{
       return new Promise((resolve,reject)=>node.toBlob(
         blob=>blob?resolve(blob):reject(Error("No picture")),"image/png"));
     }
-    return {draw,set,turn,pose,close,detect,postcard,actor:()=>actor,camera,traces:salute.group};
+    return {draw,set,turn,pose,frame,close,detect,postcard,actor:()=>actor,camera,traces:salute.group};
   }
   return {stage,dress,strokes,create};
 })();

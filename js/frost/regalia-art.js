@@ -492,8 +492,20 @@ FrostFX.regalia = (() => {
       0.086 + 0.441 * strike + 0.079 * sin(tell * PI),
     );
     place(body, upper, arms[0], w, PI / 2);
-    point.set(0.662, 1.193 + 0.108 * strike, 0.352 + 0.091 * strike);
-    axis.set(0.629, 0.114, 0.779);
+    // On the downswing he counters the mallet's momentum with his
+    // off hand. Start lifting the shield before the knight reaches its
+    // rim. The last simulation sample is also used by the photo rig.
+    const near = R.local(s, s.before, s.owner);
+    const tuck =
+      smooth((2.49 - Math.hypot(near.x, near.z)) / 0.95) *
+      smooth((near.x - 0.182) / 0.831) *
+      smooth((near.z + 0.47) / 1.07);
+    point.set(
+      0.662 + 0.295 * tuck + 0.124 * strike,
+      1.193 + 0.108 * strike + 0.598 * tuck,
+      0.352 + 0.154 * strike - 0.412 * tuck,
+    );
+    axis.set(0.629 + 0.356 * tuck, 0.114 + 0.414 * tuck, 0.779 - 0.657 * tuck);
     place(body, upper, arms[1], w);
   }
   function fold(r, body, upper, head, arms, s, w, tell, loss) {

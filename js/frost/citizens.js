@@ -13,8 +13,76 @@ Art.residents = (() => {
     [-1.19, -0.208, 1.73],
     [-0.897, 14.31, 1.84],
   ];
+  // Only G and J give the subject right of way. A passer-by already
+  // crossing the shot keeps moving until clear. Approaching carts and
+  // pedestrians can instead see the obstruction before reaching it.
+  function footprint(person) {
+    const { x, z } = person.position;
+    const span = person.userData.delivery ? 1.177 : 0;
+    const yaw = person.rotation.y;
+    return { x, z, x1: x + span * Math.sin(yaw), z1: z + span * Math.cos(yaw), span };
+  }
+  function overlap(a, b) {
+    // Sample the shafts as well as the two ends. This also catches a
+    // right-angle crossing with the driver's body clear of both axles.
+    const clearance = a.span && b.span ? 1.175 : a.span || b.span ? 1.015 : 0.798;
+    for (let i = 0; i <= (a.span ? 2 : 0); i++) {
+      const x = a.x + (a.x1 - a.x) * i * 0.5;
+      const z = a.z + (a.z1 - a.z) * i * 0.5;
+      for (let j = 0; j <= (b.span ? 2 : 0); j++) {
+        const dx = b.x + (b.x1 - b.x) * j * 0.5 - x;
+        const dz = b.z + (b.z1 - b.z) * j * 0.5 - z;
+        if (dx * dx + dz * dz < clearance * clearance) return true;
+      }
+    }
+    return false;
+  }
+  function courtesy(person, preview, cart) {
+    const probe = { span: cart ? 1.177 : 0 };
+    const u = person.userData;
+    let pace = 1;
+    return (line, stamp, dt) => {
+      const subject = line?.subject;
+      if (person === subject) {
+        u.crossing = u.waiting = false;
+        pace = 1;
+        return pace;
+      }
+      if (!line && pace === 1) {
+        if (u.crossing) u.crossing = false;
+        return pace;
+      }
+      let desired = 1;
+      u.crossing = u.waiting = false;
+      if (line) {
+        const dx = person.position.x - subject.position.x;
+        const dz = person.position.z - subject.position.z;
+        if (dx * dx + dz * dz < 7.2 * 7.2) {
+          preview(stamp, probe);
+          u.crossing = overlap(probe, line.focus) || line.queue.some((other) => overlap(probe, other));
+          if (!u.crossing) {
+            // The first occupied sample sets a speed ceiling. At the final
+            // sample the axle has already stopped, even at a 180 ms frame.
+            for (let i = 1; i <= 5; i++) {
+              preview(stamp + i * 0.131, probe);
+              if (overlap(probe, line.focus) || line.queue.some((other) => overlap(probe, other))) {
+                desired = (i - 1) * 0.2;
+                break;
+              }
+            }
+          }
+        }
+      }
+      pace = Math.min(desired, pace + 2.86 * dt);
+      if (line && desired <= 0.2) {
+        u.waiting = true;
+        line.queue.push(footprint(person));
+      }
+      return pace;
+    };
+  }
   function resident(i) {
-    const person = Art.neighbor(i),
+    const person = Art.neighbor(i, undefined, false, !!Art.streetcraft),
       u = person.userData;
     const [x, z, span] = locations[i],
       sign = x < 0 ? -1 : 1;
@@ -23,8 +91,20 @@ Art.residents = (() => {
       yaw = 0,
       last = -1,
       greet = 0,
-      duration = 0;
-    u.walk = (t, visitor, elapsed) => {
+      duration = 0,
+      stride = 0;
+    const rate = 0.636 + i * 0.022,
+      phase0 = [0, 2.17, 1.52, 1.417, 0.665, 4.62][i];
+    const defer = courtesy(
+      person,
+      (clock, next) => {
+        const angle = clock * rate + phase0;
+        next.x1 = next.x = x + 0.321 * sign * Math.cos(angle);
+        next.z1 = next.z = z + span * Math.sin(angle);
+      },
+      false,
+    );
+    u.walk = (t, visitor, elapsed, line) => {
       const dt = elapsed ?? Math.min(0.17, Math.max(0, t - last));
       const initial = last < 0;
       last = t;
@@ -33,21 +113,18 @@ Art.residents = (() => {
         : Infinity;
       const engage =
         visitor &&
+        (!line || line.subject === person) &&
         distance < 3.36 &&
         (!visitor.interest || visitor.interest.neighbor === i || distance < 2.42);
-      if (engage) duration += dt;
-      else duration = 0;
-      const greeting = engage && duration < 1.458 && distance > 0.86;
       // Take turns cheering at the streamers rather than stopping the
       // whole street at once. The visitor and conversations take priority.
       const beat = (t + i * 4.417) % 15.673;
       const cheer = u.festival && !engage && !u.speak ? Math.max(0, 1 - Math.abs(beat - 1.414) / 1.367) : 0;
       const pause = Math.min(1, cheer * 1.729);
       const wave = cheer * (0.838 + 0.162 * Math.sin(beat * 7.821));
-      greet += (Math.max(Number(!!greeting), wave) - greet) * Math.min(1, dt * 5.78);
-      if (!engage) local += dt * (1 - pause);
-      const rate = 0.636 + i * 0.022,
-        angle = rate * local + [0, 2.17, 1.52, 1.417, 0.665, 4.62][i];
+      const proceed = (1 - pause) * defer(line, local, dt);
+      if (!engage) local += dt * proceed;
+      const angle = rate * local + phase0;
       const u1 = Math.cos(angle),
         u2 = Math.sin(angle);
       person.position.set(x + 0.321 * sign * u1, 0.021, z + span * u2);
@@ -56,30 +133,105 @@ Art.residents = (() => {
         ? Math.atan2(visitor.x - person.position.x, visitor.z - person.position.z)
         : walkYaw;
       const desired = engage ? face : walkYaw + wrap(-sign * 1.295 - walkYaw) * pause;
-      if (initial) yaw = desired;
-      else yaw += wrap(desired - yaw) * Math.min(1, dt * 6.231);
+      // A visitor can arrive directly behind a walker. Rotate the shoulders
+      // over two short steps before raising a hand, even on a slow frame.
+      const reach = 5.92 * dt;
+      const spin = Math.max(-reach, Math.min(reach, wrap(desired - yaw) * (1 - Math.exp(-8.7 * dt))));
+      yaw = initial ? desired : yaw + spin;
       person.rotation.y = yaw;
-      const speed = engage ? 0 : Math.hypot(u1 * span, u2 * 0.321) * rate * (1 - pause);
+      const remaining = wrap(desired - yaw);
+      const facing = Math.abs(remaining) < 1.234;
+      if (!engage) duration = 0;
+      else if (facing) duration += dt;
+      const greeting = engage && facing && duration < 1.458 && distance > 0.86;
+      greet += (Math.max(Number(!!greeting), wave) - greet) * Math.min(1, dt * 5.78);
+      const speed = engage ? 0 : Math.hypot(u1 * span, u2 * 0.321) * rate * proceed;
       u.champion = distance < 5.67;
-      phase += speed * dt * 6.3;
-      u.stride(
-        t,
-        phase,
-        Math.min(1, speed * 1.06),
-        Math.max(-0.93, Math.min(0.93, wrap(desired - yaw))),
-        greet,
-      );
+      const pivot = engage && !visitor.steady && dt > 0 ? Math.min(0.39, (Math.abs(spin) * 0.087) / dt) : 0;
+      const swing = speed ? Math.min(1, 0.267 + speed * 0.733) : pivot;
+      stride += (swing - stride) * (initial ? 1 : Math.min(1, 9.18 * dt));
+      if (speed)
+        phase +=
+          (speed * dt * 2 * pi) /
+          (1.094 * person.scale.y * Art.neighbor.stepReach[i] * Math.max(0.29, stride));
+      else if (pivot) phase += Math.abs(spin) * 1.937;
+      const actor = Art.streetcraft?.resident(person, visitor, u.calendar) || u;
+      actor.stride(t, phase + pi / 2, stride, Math.max(-0.93, Math.min(0.93, remaining)), greet);
     };
     u.walk(0, null, 0);
     return person;
   }
+  function driverSleeve(g, body, d, skull, coat, boot, linen) {
+    const { cut, cuts, shoulder } = Art.neighbor;
+    const upper = new Form(),
+      forearm = new Form(),
+      palm = new Form();
+    upper.turn(
+      coat,
+      0,
+      0,
+      0,
+      [
+        [-0.298, 0.064],
+        [-0.182, 0.076],
+        [-0.037, 0.091],
+        [0.024, 0.089],
+        [0.077, 0.042],
+      ],
+      1,
+      8,
+    );
+    upper.rod(boot, 0, -0.229, 0, 0.169, 0.051, 0.169);
+    upper.rod(Art.alloy(0xb79054), 0, -0.21, 0, 0.174, 0.011, 0.174);
+    forearm.turn(
+      linen,
+      0,
+      0,
+      0,
+      [
+        [-0.187, 0.051],
+        [-0.064, 0.074],
+        [0.017, 0.066],
+        [0.059, 0.036],
+      ],
+      1,
+      8,
+    );
+    forearm.turn(
+      boot,
+      0,
+      0,
+      0,
+      [
+        [-0.271, 0.048],
+        [-0.202, 0.054],
+        [-0.124, 0.07],
+      ],
+      1,
+      8,
+    );
+    palm.rock(boot, 0, 0.027, 0, 0.104, 0.066, 0.13);
+    for (let j = 0; j < 4; j++) {
+      const z = -0.036 + 0.025 * j;
+      palm.beam(boot, [0.027 * d, 0.028, z], [0.042 * d, -0.033, z], 0.024, 0.022, true);
+      palm.beam(boot, [0.042 * d, -0.033, z], [0.003 * d, -0.048, z], 0.021, 0.019, true);
+    }
+    palm.rock(boot, -0.031 * d, 0.015, 0.035, 0.042, 0.042, 0.066);
+    const glove = mount(g, palm, d * 0.234, 0.795, 0.251);
+    if (Art.streetcraft) return Art.streetcraft.reach(g, d, skull, upper, forearm, glove);
+    // Static model previews can omit the walking solver.
+    const left = mount(body, cut(upper, 0.78, 1.18), d * cuts[skull][0], shoulder(skull, true), 0);
+    const right = mount(left, cut(forearm, 0.805, 1.094), 0, -0.315, 0);
+    right.rotation.x = -0.817;
+    return null;
+  }
   function porter(delivery, index) {
     const g = new T.Group(),
       f = new Form(),
-      boot = 0x49332a;
+      boot = Art.hide(0x473027);
     const id = delivery.ward;
-    const coat = delivery.coat ?? Art.patrol.coats[id] ?? [0x6a3640, 0x365c56, 0x865134, 0x563956][index % 4],
-      linen = 0xd7ae7d;
+    const coat = delivery.coat ?? Art.patrol.coats[id] ?? [0x532c34, 0x314744, 0x644531, 0x433248][index % 4],
+      linen = 0xb5956f;
     const hair = [0x502a1e, 0x261613, 0x1f1618][id] ?? [0x632f1d, 0x231b17, 0xa57b47, 0x663628][index % 4];
     const skin = Art.complexion(
       [0xcd845a, 0xe3a06f, 0x975134][id] ?? [0xecad78, 0x9c6342, 0xe9a873, 0xb3734c][index % 4],
@@ -130,66 +282,84 @@ Art.residents = (() => {
       0.836,
       9,
     );
+    const feet = Art.streetcraft?.walker(g, -1, true);
     const legs = [],
       arms = [];
     for (const d of [-1, 1]) {
       f.beam(boot, [d * 0.131, 1.236, 0.093], [d * 0.118, 1.094, 0.196], 0.038);
-      legs.push(Art.neighbor.leg(skull, d, g));
-      const arm = new Form();
-      arm.beam(coat, [0, 0, 0], [0.053 * d, -0.279, 0.007], 0.149, 0.153, true);
-      arm.rock(coat, 0, -0.028, 0, 0.203, 0.216, 0.22);
-      arm.beam(linen, [0.054 * d, -0.269, 0.003], [d * 0.022, -0.348, 0.284], 0.127, 0.122, true);
-      arm.rod(boot, 0.053 * d, -0.247, 0.016, 0.169, 0.056, 0.169);
-      arm.rod(Art.alloy(0xba905c), 0.053 * d, -0.222, 0.016, 0.174, 0.014, 0.174);
-      arm.beam(boot, [d * 0.028, -0.335, 0.207], [d * 0.025, -0.36, 0.31], 0.131, 0.114, true);
-      arm.rock(boot, d * 0.025, -0.332, 0.319, 0.119, 0.091, 0.138);
-      for (let j = 0; j < 4; j++) {
-        const z = 0.284 + 0.027 * j;
-        arm.beam(boot, [d * 0.056, -0.337, z], [d * 0.071, -0.397, z], 0.026, 0.023, true);
-        arm.beam(boot, [d * 0.071, -0.397, z], [d * 0.027, -0.411, z], 0.024, 0.021, true);
-      }
-      arm.rock(boot, -0.01 * d, -0.358, 0.363, 0.049, 0.056, 0.078);
-      arms.push(mount(g, arm, 0.208 * d, 1.151, 0));
+      if (!feet) legs.push(Art.neighbor.leg(skull, d, g));
     }
-    const body = mount(g, f);
+    const body = mount(g, Art.neighbor.fit(f, skull, true));
+    for (const d of [-1, 1]) arms.push(driverSleeve(g, body, d, skull, coat, boot, linen));
     const head = mount(
       body,
       Art.neighbor.face(skull, [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422], id),
-      0,
-      1.458,
-      -0.024,
     );
+    Art.neighbor.placeHead(head, skull, true);
+    g.userData.gaze = head.position.y + 0.023;
     g.add(Art.shadow(1.044, 0.822, 0.89));
     const move = Art.traffic.journey(g, delivery, index);
+    const defer = courtesy(g, move, true);
     const skinning = Art.articulate(g, false);
+    const cloth = feet && Art.streetcraft.drape(g, body, feet.legs);
     g.userData.delivery = delivery;
+    g.userData.worker = {
+      delivery,
+      index,
+      skull,
+      palette: [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422],
+    };
     let paused = 0,
       previous = 0;
-    g.userData.walk = (time, visitor) => {
+    // J cuts to a waiting crew. If that point is behind a built facade,
+    // sample further along this same visual route. Keep the chosen offset
+    // when leaving so the driver continues exactly where they stopped.
+    if (id != null)
+      g.userData.inspection = () => {
+        const base = previous - paused;
+        return (seconds) => {
+          paused = previous - base - seconds;
+          move(base + seconds);
+        };
+      };
+    g.userData.walk = (time, visitor, elapsed, line) => {
       const held = id != null && visitor?.inspect === g;
       if (time < previous) paused = 0;
-      if (held) paused += Math.max(0, time - previous);
+      const dt = Math.max(0, time - previous);
+      const rate = defer(line, previous - paused, dt);
+      if (held || rate < 1) paused += dt * (held ? 1 : 1 - rate);
       previous = time;
-      const step = move(time - paused) * (held ? 0 : 1);
-      body.position.y = 0.033 * Math.abs(step);
+      const step = move(time - paused) * (held ? 0 : rate);
+      if (rate < 1) {
+        g.userData.haul.pace *= rate;
+        g.userData.knee *= rate;
+      }
+      body.position.y = 0.015 + 0.018 * Math.abs(step);
       body.rotation.y = 0.076 * step;
       body.rotation.x = 0.042;
       const offset = held
         ? wrap(Math.atan2(visitor.x - g.position.x, visitor.z - g.position.z) - g.rotation.y)
         : 0;
+      if (Art.streetcraft?.work(g, visitor, time, held, offset)) return;
       head.rotation.y =
         (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(time * 1.257 + index)) -
         0.038 * step;
       head.rotation.x = held ? -0.138 + 0.078 * Math.sin(time * 2.343) : -0.022 + step * 0.037;
       body.rotation.y += 0.169 * head.rotation.y;
       g.userData.champion = held;
+      const motion = g.userData.haul;
+      feet?.(body, motion.phase + pi / 2, held ? 0 : motion.pace, motion.pivot);
+      body.updateMatrix();
       for (let k = 0; k < 2; k++) {
         const direction = k ? 1 : -1,
           bend = direction * (held ? 0 : g.userData.knee);
-        legs[k].thigh.rotation.x = -direction * 0.451 * step - 0.266 * Math.max(0, bend);
-        legs[k].boot.rotation.x = 0.564 * Math.max(0, bend) + 0.069 * Math.abs(step);
-        arms[k].rotation.x = -direction * 0.021 * step;
+        if (!feet) {
+          legs[k].thigh.rotation.x = -direction * 0.451 * step - 0.266 * Math.max(0, bend);
+          legs[k].boot.rotation.x = 0.564 * Math.max(0, bend) + 0.069 * Math.abs(step);
+        }
+        arms[k]?.move(body.matrix, null);
       }
+      cloth?.();
       skinning();
     };
     g.userData.walk(0);
@@ -203,8 +373,10 @@ Art.residents = (() => {
       if (!FrostNeighbors.known(game.s, i)) continue;
       const neighbor = previous?.children.find((o) => o.userData.neighbor === i);
       const person = neighbor || resident(i);
+      person.userData.calendar = game.s.civic;
       Art.seasonal?.dress(person, game.s.civic);
       people.add(person);
+      if (person.userData.approach) (people.userData.studies ??= []).push(person);
     }
     // Midnight can change routes and warnings even when no facades change.
     // Retain matching actors, including the one a visitor is inspecting.
@@ -244,12 +416,31 @@ Art.residents = (() => {
         }
       }
       for (const old of stale.values()) Art.release(old);
+      if (stale.size) Art.streetcraft?.prune(people);
       return changed || !!stale.size;
     };
     people.userData.refresh();
     people.userData.walk = (t, visitor = null, dt = undefined) => {
-      for (const person of people.children) {
-        person.userData.walk(t, visitor, dt);
+      const study = Art.streetcraft?.focus(people, visitor);
+      const target = visitor?.inspect ?? visitor?.visiting;
+      const driver = !!target?.userData.delivery;
+      const line =
+        target?.parent === people && !visitor.portrait
+          ? { subject: target, focus: footprint(target), queue: [] }
+          : null;
+      // Evaluate the inner lane first, including any stopped trolley. The
+      // renderer and next G shortcut retain the original resident order.
+      const order = line
+        ? people.children
+            .slice()
+            .sort(
+              (a, b) =>
+                a.position.distanceToSquared(target.position) - b.position.distanceToSquared(target.position),
+            )
+        : people.children;
+      for (const person of order) {
+        person.userData.study = person === study;
+        person.userData.walk(t, visitor, dt, line);
         const p = person.position,
           data = person.userData;
         // Let a trolley pass by, even on the narrowest street. Keep the
@@ -257,18 +448,20 @@ Art.residents = (() => {
         const dz = data.delivery ? Math.cos(person.rotation.y) * 0.63 : 0;
         const dx = data.delivery ? Math.sin(person.rotation.y) * 0.63 : 0;
         person.visible =
-          !visitor ||
-          Math.hypot(p.x + dx - visitor.x, p.z + dz - visitor.z) > (data.delivery ? 0.985 : 0.436);
-        if (!visitor?.inspect || person === visitor.inspect || !person.visible || data.notice) continue;
-        // During a crew inspection, cut away any passers-by between the
-        // visitor and the cart. Everyone keeps walking on their own clock.
-        const target = visitor.inspect;
-        const X = target.position.x + Math.sin(target.rotation.y) * 0.588 - visitor.x;
-        const Z = target.position.z + Math.cos(target.rotation.y) * 0.588 - visitor.z;
+          !data.crossing &&
+          (!visitor ||
+            Math.hypot(p.x + dx - visitor.x, p.z + dz - visitor.z) > (data.delivery ? 0.985 : 0.436));
+        if (target?.parent !== people || person === target || !person.visible || data.notice) continue;
+        // J frames the driver and their cart. G frames just the resident.
+        // A passing delivery should neither hide a face nor steal E. Keep
+        // following the service path even while hidden behind this cut.
+        const X = target.position.x + (driver ? Math.sin(target.rotation.y) * 0.588 : 0) - visitor.x;
+        const Z = target.position.z + (driver ? Math.cos(target.rotation.y) * 0.588 : 0) - visitor.z;
         const x = p.x + dx - visitor.x,
           z = p.z + dz - visitor.z;
         const u = Math.min(1, Math.max(0, (x * X + z * Z) / (X * X + Z * Z || 1)));
-        if (Math.hypot(x - X * u, z - Z * u) < (data.delivery ? 1.623 : 1.132)) person.visible = false;
+        const gap = driver ? (data.delivery ? 1.623 : 1.132) : data.delivery ? 1.37 : 0.738;
+        if (Math.hypot(x - X * u, z - Z * u) < gap) person.visible = false;
       }
     };
     return people;

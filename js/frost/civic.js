@@ -296,6 +296,18 @@ const FrostCivic = (() => {
     const capacity = room(s);
     return { hands, housing, free, trades, population, guests, settled, capacity, level };
   }
+  // The planning overlay shows actual contributing lots. Use the same
+  // adjacency and workshop switch here and in the daily score.
+  function surroundings(buildings, site) {
+    const p = plots[site];
+    const adjacent = buildings.filter(
+      (b) => b.site !== site && Math.hypot(p.z - plots[b.site].z, p.x - plots[b.site].x) < 8,
+    );
+    return {
+      noise: adjacent.filter((b) => [1, 4, 13].includes(b.type) && status(b)),
+      culture: adjacent.filter((b) => [5, 6, 7].includes(b.type)),
+    };
+  }
   function reach(s, team, roads) {
     const c = s.civic;
     const sources = (water) => {
@@ -326,11 +338,9 @@ const FrostCivic = (() => {
     const water = sources(true),
       market = sources(false);
     const amenities = plots.map((_, i) => {
-      const neighbors = s.buildings.filter(
-        (b) => b.site !== i && Math.hypot(plots[i].z - plots[b.site].z, plots[i].x - plots[b.site].x) < 8,
-      );
-      const noise = neighbors.filter((b) => [1, 4, 13].includes(b.type) && status(b)).length;
-      const culture = neighbors.filter((b) => [5, 6, 7].includes(b.type)).length;
+      const nearby = surroundings(s.buildings, i);
+      const noise = nearby.noise.length,
+        culture = nearby.culture.length;
       const score =
         c.paving[i] + Number(!!water[i]) + Number(!!market[i]?.main) + culture + Number(!!c.festival) - noise;
       return { score, noise, culture };
@@ -531,10 +541,29 @@ const FrostCivic = (() => {
   function advance(s, route, n, details = false) {
     const c = s.civic;
     if (!c.open || !ok(route, 3) || !ok(n) || !n) return null;
-    const kind = routeGoods[route],
-      limit = room(s);
     const roads = c.tick + n >= pace ? roadMap(c.paving) : null;
     const sectors = roads && c.south ? borough.network(c.south.tiles) : null;
+    return dispatch(s, route, n, details, roads, sectors);
+  }
+  // The season chart follows several days of the same layout. The road
+  // graphs are constant. Staffing, emergencies, festivals and stock are
+  // recomputed for every day, using exactly the same dispatch as live play.
+  // Use a private copy so the graphs cannot refer to tiles on the live map.
+  function sequence(s) {
+    const next = structuredClone(s);
+    const c = next.civic;
+    const roads = roadMap(c.paving);
+    const sectors = c.south ? borough.network(c.south.tiles) : null;
+    function arrive(route, n) {
+      if (!c.open || !ok(route, 3) || !ok(n) || !n) return null;
+      return dispatch(next, route, n, true, roads, sectors);
+    }
+    return { next, roads, arrive };
+  }
+  function dispatch(s, route, n, details, roads, sectors) {
+    const c = s.civic,
+      kind = routeGoods[route],
+      limit = room(s);
     const before = c.bank;
     let received = 0,
       days = 0;
@@ -555,8 +584,8 @@ const FrostCivic = (() => {
     }
     return { kind, received, days, profit: c.bank - before, ledger };
   }
-  function forecast(s, route, n = pace - s.civic.tick) {
-    const copy = {
+  function projection(s) {
+    return {
       buildings: s.buildings.map((b) => (b.risk ? { ...b, risk: b.risk.slice() } : { ...b })),
       civic: {
         ...s.civic,
@@ -569,8 +598,44 @@ const FrostCivic = (() => {
         ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
         : neighbors.initial(),
     };
+  }
+  function forecast(s, route, n = pace - s.civic.tick) {
+    const copy = projection(s);
     const result = advance(copy, route, n, n <= pace);
     return { next: copy, result };
+  }
+  // Official schedules are measured in victories rather than elapsed time.
+  // An unsigned plan always falls back to the current permanent route.
+  function deliveries(s, route, follow = true) {
+    const book = follow ? s.company?.itinerary : null;
+    const legs = book ? book.legs.map(([id, , remaining]) => ({ route: id, remaining })) : [];
+    legs.push({ route: book?.home ?? route, remaining: Infinity });
+    return legs;
+  }
+  // Guild reports and both districts follow the signed route. Keep the
+  // single-route forecast for deliberate "what if I stay here?" estimates.
+  function outlook(s, route, n = pace - s.civic.tick) {
+    const next = projection(s),
+      c = next.civic;
+    const incoming = zeros();
+    if (!c.open || !ok(route, 3) || !ok(n) || !n) return { next, result: null, incoming, lost: 0 };
+    const roads = c.tick + n >= pace ? roadMap(c.paving) : null;
+    const sectors = roads && c.south ? borough.network(c.south.tiles) : null;
+    const before = c.bank;
+    const result = { days: 0, profit: 0, ledger: /** @type {ReturnType<typeof settle>|null} */ (null) };
+    let lost = 0;
+    for (const leg of deliveries(s, route)) {
+      const count = Math.min(n, leg.remaining);
+      const part = dispatch(next, leg.route, count, n <= pace, roads, sectors);
+      incoming[part.kind] += part.received;
+      lost += count - part.received;
+      result.ledger = part.ledger;
+      result.days += part.days;
+      n -= count;
+      if (!n) break;
+    }
+    result.profit = c.bank - before;
+    return { next, result, incoming, lost };
   }
   function pave(g, site) {
     const c = g.s.civic;
@@ -790,8 +855,12 @@ const FrostCivic = (() => {
     roadMap,
     path,
     roster,
+    surroundings,
     inspect,
     advance,
+    sequence,
+    deliveries,
+    outlook,
     forecast,
     quote,
     order,

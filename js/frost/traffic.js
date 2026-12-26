@@ -172,10 +172,10 @@ Art.traffic = (() => {
     for (const d of both) {
       const x = d * 0.234;
       body.box(oak, x, 0.386, 0.012, 0.072, 0.083, 0.902);
-      body.beam(oak, [x, 0.396, -0.398], [x, 0.703, -0.818], 0.067, 0.07, true);
-      body.beam(0x8b5134, [x, 0.703, -0.814], [x, 0.714, -1.032], 0.05, 0.05, true);
-      body.rod(trim, x, 0.711, -1.037, 0.067, 0.036, 0.067, pi / 2);
-      body.rod(bronze, x, 0.695, -0.803, 0.074, 0.055, 0.074, pi / 2);
+      body.beam(oak, [x, 0.396, -0.398], [x, 0.793, -0.818], 0.067, 0.07, true);
+      body.beam(0x8b5134, [x, 0.793, -0.814], [x, 0.797, -1.032], 0.05, 0.05, true);
+      body.rod(trim, x, 0.797, -1.037, 0.067, 0.036, 0.067, pi / 2);
+      body.rod(bronze, x, 0.792, -0.803, 0.074, 0.055, 0.074, pi / 2);
       body.box(post, d * 0.359, 0.473, 0.066, 0.052, 0.172, 0.883);
       body.box(bronze, d * 0.374, 0.567, 0.066, 0.063, 0.051, 0.911);
       body.box(post, 0, 0.501, 0.066 + d * 0.434, 0.743, 0.157, 0.073);
@@ -199,7 +199,15 @@ Art.traffic = (() => {
     }
     body.box(pine, 0, 0.392, 0.061, 0.721, 0.086, 0.903);
     if (ward != null) Art.patrol.cargo(body, ward);
-    else if (kind === "food" || kind === "wheat") {
+    else payload(cart, body, kind);
+    cart.add(body.bake());
+    cart.userData.roll = (distance, turn = 0) => {
+      for (const m of wheels) m.rotation.x = (distance - m.position.x * turn) / 0.338;
+    };
+    return cart;
+  }
+  function payload(cart, body, kind) {
+    if (kind === "food" || kind === "wheat") {
       for (let j = 0; j < 4; j++)
         for (let i = -1; i <= 1; i++) {
           const color = kind === "food" ? [0xe1ac4d, 0xa42e1a, 0x799348][i + 1] : 0xe9bd52;
@@ -257,27 +265,36 @@ Art.traffic = (() => {
       cart.add(g);
       for (const d of both) body.rod(0x5e96b7, d * 0.19, 0.851, 0.231, 0.247, 0.757, 0.244);
     } else crate(body, 0, 0.061, 0.443, 0.563);
-    cart.add(body.bake());
-    cart.userData.roll = (distance) => {
-      for (const m of wheels) m.rotation.x = distance / 0.309;
-    };
-    return cart;
   }
-  // Arc-length traversal with rounded corners. Drivers turn at the curb,
-  // pause briefly to unload and follow the same route back to their depot.
+  // Payload geometry is identical in both street views.
+  // The service itinerary remains an arc-length clock shared with the
+  // south quay and bridge. Pivot about the midpoint between driver and axle,
+  // rather than swinging the load in a full circle around planted feet.
   function journey(group, delivery, index) {
-    const way = delivery.way?.slice() ?? C.path(delivery.nodes),
-      line = [way[0]];
-    // A watch assigned only to its own frontage still works along the curb.
+    const source = delivery.way ?? C.path(delivery.nodes);
+    const way = source.filter(
+      (p, i) => !i || Math.hypot(p.x - source[i - 1].x, p.z - source[i - 1].z) > 0.0001,
+    );
     if (way.length === 1) way.push({ ...way[0], z: way[0].z + 1.784 });
+    const line = [way[0]];
     const toward = (p, b) => {
-      const k = Math.min(0.44 / Math.hypot(b.x - p.x, b.z - p.z), 0.39);
+      const k = Math.min(0.71 / Math.hypot(b.x - p.x, b.z - p.z), 0.39);
       return { x: p.x + (b.x - p.x) * k, z: p.z + (b.z - p.z) * k };
     };
     for (let j = 1; j < way.length - 1; j++) {
       const p = way[j],
         a = toward(p, way[j - 1]),
         b = toward(p, way[j + 1]);
+      const ax = p.x - a.x,
+        az = p.z - a.z,
+        bx = b.x - p.x,
+        bz = b.z - p.z;
+      // The route may visit one frontage and double back over the same
+      // kerb. A curve through those three coordinates has zero tangent.
+      if (ax * bx + az * bz < -0.758 * Math.hypot(ax, az) * Math.hypot(bx, bz)) {
+        line.push(p);
+        continue;
+      }
       for (let i = 0; i <= 4; i++) {
         const u = i * 0.25,
           v = 1 - u;
@@ -288,50 +305,159 @@ Art.traffic = (() => {
       }
     }
     line.push(way.at(-1));
-    const legs = line
-      .slice(1)
-      .map((b, i) => {
-        const a = line[i];
-        return { a, b, len: Math.hypot(b.x - a.x, b.z - a.z), angle: Math.atan2(b.x - a.x, b.z - a.z) };
-      })
-      .filter((l) => l.len > 0.0001);
-    const length = legs.reduce((n, l) => n + l.len, 0);
+    const legs = [],
+      stops = [];
+    let length = 0,
+      swing = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        len = Math.hypot(dx, dz);
+      if (len < 0.0001) continue;
+      const prev = legs.at(-1),
+        az = Math.atan2(dx, dz);
+      const da = prev ? Math.atan2(Math.sin(az - prev.yaw), Math.cos(az - prev.yaw)) : 0;
+      const yaw = prev ? prev.yaw + da : az;
+      const pivot = Math.abs(da) > 2.43;
+      // Unwrap crossing -π and blend the two neighboring tangents across
+      // the join. Heading, wheel rotation and hands are continuous there.
+      const r = prev && !pivot ? Math.min(len * 0.5, prev.len * 0.5, 0.291) : 0;
+      if (pivot) stops.push({ at: length, leg: legs.length, a, yaw: prev.yaw, angle: da, swing });
+      else if (prev) {
+        prev.out = r;
+        prev.turnOut = da;
+      }
+      swing += Math.abs(da);
+      legs.push({ a, b, len, yaw, in: r, out: 0, turnIn: da, turnOut: 0, swing });
+      length += len;
+    }
     const speed = delivery.speed ?? 1.472 + 0.153 * (index % 3);
     const pause = 1.27,
-      half = length / speed + pause;
-    const lane = delivery.lane ?? 0.21;
+      rest = 0.971,
+      moving = length / speed + rest * stops.length;
+    const half = moving + pause,
+      lane = delivery.lane ?? 0.21;
     const trolleyModel = trolley(delivery.kind, delivery.ward);
-    trolleyModel.position.set(0, 0.078, 1.177);
+    trolleyModel.position.set(0, 0, 1.177);
     group.add(trolleyModel);
-    return (time) => {
-      const tick = (time + (((index + 3) * 0.347) % 1) * half * 2) % (2 * half);
-      const back = tick > half,
-        t = tick % half;
-      const delay = Math.max(0, t - length / speed) / pause;
-      let dist = back ? Math.max(0, length - t * speed) : Math.min(length, t * speed);
-      let step = legs[0];
-      for (const item of legs) {
-        step = item;
-        if (dist <= step.len) break;
-        dist -= step.len;
+    const motion = (group.userData.haul = {
+      cart: trolleyModel,
+      distance: 0,
+      pace: 0,
+      heading: 0,
+      cycle: half * 2,
+      phase: 0,
+      depot: 0,
+      pivot: 0,
+      speed,
+    });
+    const stagger = (((index + 3) * 0.347) % 1) * half * 2;
+    const ease = (q) => q * q * (3 - 2 * q);
+    const smooth = (q) => Math.max(0, Math.min(1, q));
+    return (time, probe = null) => {
+      const stamp = time + stagger,
+        cycle = Math.floor(stamp / (half * 2)),
+        tick = stamp - cycle * (half * 2);
+      const back = tick >= half,
+        t = back ? tick - half : tick;
+      const delay = smooth((t - moving) / pause);
+      const turn = ease(smooth((delay - 0.118) / 0.764));
+      let along, roll, bearing, x, z, pace, pivoting;
+      let clock = back ? Math.max(0, moving - t) : Math.min(t, moving);
+      let first = 0,
+        last = legs.length - 1,
+        start = 0,
+        finish = length,
+        halt = null;
+      // A reverse trip replays the same physical road backwards. Time at
+      // a sharp bend is rotation, not fictitious distance on the odometer.
+      for (const stop of stops) {
+        const contact = stop.at / speed;
+        if (clock < contact) {
+          last = stop.leg - 1;
+          finish = stop.at;
+          break;
+        }
+        if (clock < contact + rest) {
+          halt = stop;
+          break;
+        }
+        clock -= rest;
+        first = stop.leg;
+        start = stop.at;
       }
-      const { a, b, len, angle } = step;
-      const k = Math.min(1, dist / len);
-      const yaw = angle + (back ? pi : 0) + pi * delay * delay * (3 - 2 * delay);
-      group.position.set(
-        a.x + (b.x - a.x) * k + lane * Math.cos(yaw),
-        0.038,
-        a.z + (b.z - a.z) * k - lane * Math.sin(yaw),
-      );
+      if (halt) {
+        const pivot = ease(smooth((clock - halt.at / speed) / rest));
+        along = halt.at;
+        roll = halt.yaw + halt.angle * pivot;
+        bearing = halt.swing + Math.abs(halt.angle) * pivot;
+        x = halt.a.x;
+        z = halt.a.z;
+        pace = Math.sin(pivot * pi) * 0.84;
+        pivoting = pivot;
+      } else {
+        const raw = Math.min(Math.max(clock * speed, start), finish);
+        const end = Math.min(raw - start, finish - raw);
+        const u = smooth(end / Math.min((finish - start) * 0.259, speed * 0.206));
+        along = raw + (raw < (start + finish) * 0.5 ? -1 : 1) * end * (1 - u) * (1 - u);
+        let dist = along - start;
+        let step = legs[first];
+        // The summed decimal lengths can exceed their re-subtracted
+        // remainder by a few ulps at a depot. Clamp to the final endpoint
+        // instead of wrapping to the start of the final segment.
+        for (let i = first; i <= last; i++) {
+          step = legs[i];
+          if (i === last || dist <= step.len) break;
+          dist -= step.len;
+        }
+        const { a, b, len } = step;
+        dist = Math.max(0, Math.min(len, dist));
+        const k = dist / len;
+        const s0 = step.in && dist < step.in ? ease(0.5 - (0.5 * dist) / step.in) : 0;
+        const s1 = step.out && len - dist < step.out ? ease(0.5 - (0.5 * (len - dist)) / step.out) : 0;
+        roll = step.yaw - step.turnIn * s0 + step.turnOut * s1;
+        bearing = step.swing - Math.abs(step.turnIn) * s0 + Math.abs(step.turnOut) * s1;
+        x = a.x + (b.x - a.x) * k;
+        z = a.z + (b.z - a.z) * k;
+        pace = Math.max(ease(u), Math.sin(turn * pi) * 0.84);
+        pivoting = turn;
+      }
+      const yaw = roll + (back ? pi : 0) + pi * turn;
+      const co = Math.cos(yaw),
+        si = Math.sin(yaw);
+      // On the southern quay both the driver and the cart are smaller.
+      // Follow the same centre line in world metres, count revolutions
+      // and strides in local metres so neither tyre nor foot slides.
+      const scale = group.scale.z;
+      const pivot = 0.5885 * scale;
+      const px = x + lane * co - pivot * si,
+        pz = z - lane * si - pivot * co;
+      // A waiting vehicle needs the swept shape of a bend, including
+      // depot turns. Read the same centre line without moving any joint,
+      // clock or wheel. Ordinary travel takes the direct path below.
+      if (probe) {
+        probe.x = px;
+        probe.z = pz;
+        probe.x1 = px + 1.177 * si * scale;
+        probe.z1 = pz + 1.177 * co * scale;
+        return;
+      }
+      group.position.set(px, 0.024, pz);
+      motion.pivot = pivoting;
       group.rotation.y = yaw;
-      const travel = Math.min(t * speed, length);
-      trolleyModel.userData.roll(
-        travel +
-          (back ? length : 0) +
-          2 * length * Math.floor((time + (((index + 3) * 0.347) % 1) * half * 2) / (2 * half)),
-      );
-      group.userData.knee = delay ? 0 : Math.cos(travel * 6.4);
-      return delay ? 0 : Math.sin(travel * 6.4);
+      const arc = cycle * 2 * length + (back ? 2 * length - along : along);
+      const yawTotal = cycle * tau + yaw - legs[0].yaw;
+      const turns = cycle * 2 * (swing + pi) + (back ? swing * 2 - bearing + pi : bearing) + pi * turn;
+      motion.distance = (arc - lane * yawTotal) / scale;
+      motion.heading = yawTotal;
+      motion.depot = delay;
+      motion.pace = pace;
+      motion.phase = ((arc / scale + 0.473 * turns) * tau) / 1.094;
+      trolleyModel.userData.roll(motion.distance, yawTotal);
+      group.userData.knee = Math.cos(motion.phase) * motion.pace;
+      return Math.sin(motion.phase) * motion.pace;
     };
   }
   // Bind the canvas, braid and badges together by rest coordinates, even
@@ -616,5 +742,5 @@ Art.traffic = (() => {
     pole.userData.badge = badge;
     return pole;
   }
-  return { streets, journey, standard, trolley };
+  return { streets, journey, standard, trolley, payload };
 })();

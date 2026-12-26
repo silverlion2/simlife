@@ -306,6 +306,7 @@ const FrostRegalia = (() => {
     !g.delve &&
     !g.caravan &&
     !g.boarding &&
+    !g.prism &&
     !g.finale &&
     !g.town &&
     !g.result;

@@ -63,6 +63,7 @@ const FrostPromenade = (() => {
       drag: null,
       focus: null,
       inspect: null,
+      visiting: null,
       station: false,
       fov: 61,
       frontage: null,
@@ -115,8 +116,9 @@ const FrostPromenade = (() => {
     const x = p.x * 0.215,
       z = p.z + 1.941;
     w.last = next.userData.neighbor;
-    const h = 1.533 * next.scale.y;
-    aim(view, x, 1.816, z, Math.atan2(x - p.x, z - p.z), Math.atan2(h - 2.038, 2.22));
+    const h = (next.userData.gaze ?? 1.533) * next.scale.y;
+    aim(view, x, 1.816, z, Math.atan2(x - p.x, z - p.z), Math.atan2(h - 2.191, 2.22));
+    w.visiting = next;
   }
   // Branches can be walked through but the camera should avoid looking
   // through them. This mask is built only if the player visits a crew.
@@ -138,40 +140,110 @@ const FrostPromenade = (() => {
     const id = ((w.crew ?? -1) + 1) % 3;
     const person = view.people.children.find((p) => p.userData.delivery?.ward === id);
     if (!person) return false;
-    const yaw = person.rotation.y;
-    const x = person.position.x + Math.sin(yaw) * 0.594;
-    const z = person.position.z + Math.cos(yaw) * 0.594;
     w.branches ??= greenery(view);
-    const cart = { x: x + Math.sin(yaw) * 0.664, z: z + Math.cos(yaw) * 0.664 };
-    let lens = null,
-      merit = Infinity;
-    for (const dist of [2.739, 2.413, 3.219]) {
-      for (const angle of [0.868, -0.868, 1.235, -1.235, 1.63, -1.63, 0.47, -0.47, 2.11, -2.11, 0, Math.PI]) {
-        const a = yaw + angle,
-          p = { x: x + Math.sin(a) * dist, z: z + Math.cos(a) * dist };
-        if (!P.clear(w.grid, p.x, p.z)) continue;
-        const score =
-          Math.abs(dist - 2.739) +
-          Math.abs(Math.abs(angle) - 1.07) +
-          (Math.abs(angle) < 0.62 ? 1 : 0) +
-          (P.visible(w.grid, p, person.position, 0.47) ? 0 : 6) +
-          (P.visible(w.grid, p, cart, 0.381) ? 0 : 3) +
-          (P.visible(w.branches, p, person.position, 0.232) &&
-          P.visible(w.branches, p, cart, 0.236) &&
-          P.clear(w.branches, p.x, p.z)
-            ? 0
-            : 5);
-        if (score < merit) {
-          lens = p;
-          merit = score;
+    function sight() {
+      const yaw = person.rotation.y;
+      const x = person.position.x + Math.sin(yaw) * 0.594;
+      const z = person.position.z + Math.cos(yaw) * 0.594;
+      const sn = Math.sin(yaw),
+        cs = Math.cos(yaw);
+      const targets = (side) => {
+        const point = (h, y, l) =>
+          new T.Vector3(person.position.x + cs * h + sn * l, y, person.position.z + cs * l - sn * h);
+        return [
+          point(0, person.userData.gaze ?? 1.55, 0.082),
+          point(0.39 * side, 1.387, 0.327),
+          point(0.246 * side, 0.764, 1.254),
+        ];
+      };
+      const left = targets(-1),
+        right = targets(1);
+      const offers = [];
+      // Prefer the side that exposes the breast badge and the instrument.
+      // Narrow lanes may need a smaller radius or a view over one shoulder.
+      for (const dist of [2.827, 2.568, 3.165, 3.411]) {
+        for (const bend of [
+          1.071, 0.843, 1.331, 0.674, 1.531, 1.758, 0.486, 1.95, 2.131, 0.245, 2.441, 2.77,
+        ]) {
+          for (const d of [-1, 1]) {
+            const theta = yaw + bend * d;
+            const p = new T.Vector3(x + Math.sin(theta) * dist, 1.816, z + Math.cos(theta) * dist);
+            if (!P.clear(w.grid, p.x, p.z)) continue;
+            p.y += P.floor(p.x, p.z);
+            const line = d < 0 ? left : right;
+            const score =
+              Math.abs(dist - 2.827) +
+              Math.abs(bend - 1.1) +
+              (bend < 0.5 ? 2 : 0) +
+              (bend > 1.781 ? 4 * (bend - 1.781) : 0) +
+              (P.sight(w.grid, p, line[0], 0.25) ? 0 : 0.76) +
+              (P.visible(w.grid, p, line[2], 0.354) ? 0 : 0.52) +
+              (P.visible(w.branches, p, line[0], 0.232) &&
+              P.visible(w.branches, p, line[2], 0.236) &&
+              P.clear(w.branches, p.x, p.z)
+                ? 0
+                : 2.85);
+            offers.push({ score, p, line });
+          }
         }
       }
+      offers.sort((a, b) => a.score - b.score);
+      let lens = null,
+        merit = Infinity;
+      const open = Art.streetcraft?.glass(view, x, z);
+      for (const { score, p, line } of offers) {
+        if (score >= merit) break;
+        let total = score;
+        if (open) {
+          if (!open(p, line[0])) total += 15;
+          if (total >= merit) continue;
+          if (!open(p, line[1])) total += 9;
+          if (total >= merit) continue;
+          if (!open(p, line[2])) total += 6;
+        }
+        if (total < merit) {
+          merit = total;
+          lens = p;
+        }
+      }
+
+      return { x, z, lens, merit };
     }
+    // An exceptionally deep porch can cover a service kerb. Select one
+    // clear stop before the cut, then leave both driver and lens alone
+    // until the visitor chooses to leave. Never move the city's clock.
+    let selected = sight(),
+      offset = 0;
+    if (selected.merit >= 6 && person.userData.inspection) {
+      const shift = person.userData.inspection();
+      const cycle = person.userData.haul.cycle;
+      for (const delta of [0.926, 1.852, 3.311, cycle * 0.395, cycle * 0.636]) {
+        shift(delta);
+        const candidate = sight();
+        if (candidate.merit < selected.merit) {
+          selected = candidate;
+          offset = delta;
+        }
+        if (selected.merit < 6) break;
+      }
+      shift(offset);
+    }
+    const { x, z } = selected;
+    let lens = selected.lens;
     if (!lens) lens = P.nearest(w.grid, x * 0.837, z + 2.231);
     const distance = Math.hypot(lens.x - x, lens.z - z);
-    aim(view, lens.x, 1.816, lens.z, Math.atan2(lens.x - x, lens.z - z), Math.atan2(-0.846, distance));
+    // Leave room for the action plate underneath the tyre and the helmet
+    // below the skyline, including short angles on the outer quay.
+    const elevation = 1.816 + P.floor(lens.x, lens.z);
+    const pitch = clamp(Math.atan2(elevation - 0.036, distance - 0.704) - 0.302, 0.274, 0.396);
+    aim(view, lens.x, 1.816, lens.z, Math.atan2(lens.x - x, lens.z - z), -pitch);
     w.fov = 57;
     w.inspect = person;
+    // Keep the plate on the driver's side. At 960x600 it would otherwise
+    // conceal the lower spoke and the nearest tyre during a J inspection.
+    const yaw = person.rotation.y;
+    const side = (lens.x - x) * Math.cos(yaw) - (lens.z - z) * Math.sin(yaw);
+    w.inspectSide = side < 0 ? "left" : "right";
     w.crew = id;
     return true;
   }
@@ -260,6 +332,7 @@ const FrostPromenade = (() => {
   function rotate(w, dx, dy) {
     w.station = false;
     w.inspect = null;
+    w.visiting = null;
     w.frontage = null;
     w.yaw = (w.yaw - dx) % (2 * Math.PI);
     w.pitch = clamp(w.pitch - dy, -1.21, 1.32);
@@ -292,6 +365,8 @@ const FrostPromenade = (() => {
     const w = view.stroll,
       s = view.game.s;
     if (w.inspect?.parent && w.inspect.visible) return { delivery: w.inspect.userData.delivery };
+    if (w.visiting?.visible && w.visiting.parent === view.people)
+      return { neighbor: w.visiting.userData.neighbor };
     const fx = -Math.sin(w.yaw),
       fz = -Math.cos(w.yaw);
     let best = null,
@@ -362,7 +437,8 @@ const FrostPromenade = (() => {
       const { kind, from, to, ward } = p.delivery;
       const spec = FrostWatch.services[ward];
       label = spec ? spec.name + "　·　" + spec.title : "配送车　·　" + (cabs[kind] || "物资");
-      detail = C.key(from) + " → " + C.key(to);
+      detail = spec && from === to ? "驻守 · " + C.key(from) : C.key(from) + " → " + C.key(to);
+      if (spec && p.delivery.sites) detail += "　·　覆盖 " + p.delivery.sites.length + " 栋";
       button = spec ? "调度" : "查路线";
     } else if (p.picket != null) {
       [label, detail, button] = Art.picket.describe(view, p.picket);
@@ -519,6 +595,11 @@ const FrostPromenade = (() => {
     $("streetWatch").hidden = !c.watch?.active;
     $("streetQuay").hidden = !w.quay;
     const focusText = prompt(view);
+    const side = w.inspect ? w.inspectSide : "";
+    if (side !== w.side) {
+      $("strollAct").dataset.driver = side;
+      w.side = side;
+    }
     if (w.focus !== focusText) {
       $("strollAct").innerHTML = focusText;
       $("strollAct").hidden = !focusText;
@@ -559,6 +640,7 @@ const FrostPromenade = (() => {
       w.station = false;
       w.frontage = null;
       w.inspect = null;
+      w.visiting = null;
       const sn = Math.sin(w.yaw),
         cs = Math.cos(w.yaw);
       dist = P.move(
@@ -666,6 +748,7 @@ const FrostPromenade = (() => {
     view.posthouse?.move(t, view.lampScale);
     Art.harborlife.update(view, t);
     Art.seasonal.advance(view, t);
+    w.steady = view.feedback === 0;
     view.people.userData.walk(t, w, dt);
     FrostQuayWalk.advance(view, w, dt);
     w.interest = focus(view);

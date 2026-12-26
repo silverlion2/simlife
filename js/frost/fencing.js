@@ -257,7 +257,9 @@ const FrostFencing = (() => {
     return !(g.town || g.result || a.defense > 0 || g.h.dash > 0 || a.held || a.released > 0.21);
   }
   const incoming = (g) =>
-    g.boarding
+    g.prism
+      ? (typeof module !== "undefined" ? require("./prism") : FrostPrism).cue(g)?.source
+      : g.boarding
       ? (typeof module !== "undefined" ? require("./boarding") : FrostBoarding).incoming(g)
       : regalia.incomingWheel(g);
   function faces(g, e, point) {

@@ -1036,6 +1036,14 @@
     0 5px 21px #0c10159c;
   white-space: nowrap;
 }
+@media (min-width: 880px) {
+  #strollHud #strollAct[data-driver="left"] {
+    left: 24%;
+  }
+  #strollHud #strollAct[data-driver="right"] {
+    left: 76%;
+  }
+}
 #strollAct::after,
 #strollAct::before {
   content: "";

@@ -393,7 +393,8 @@ Art.seasonal = (() => {
     group.name = "霜港 · " + C.seasons[q] + "襟章";
     group.userData.quarter = q;
     group.userData.festival = festival;
-    group.position.set(0.126, 1.264, id === 1 ? 0.182 : 0.192);
+    group.scale.setScalar(0.817);
+    group.position.set(0.103, 1.413, id === 1 ? 0.145 : 0.154);
     group.rotation.y = 0.23;
     return group;
   }

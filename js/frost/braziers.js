@@ -67,9 +67,9 @@ Art.braziers = (({ T }) => {
     }
   `;
   const pigments=[
-    [0x13f68c,0xcaffe1],
+    [0xc33a0d,0xffe095],
     [0xff5216,0xffdd83],
-    [0x409dff,0xd4faff],
+    [0xdb5515,0xffebaf],
   ];
   return function flames(zone,pots,lite,scale=1){
     const time={value:0};

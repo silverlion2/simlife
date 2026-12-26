@@ -103,7 +103,8 @@ const FrostBallistics = (() => {
       if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
       else {
         const r = Math.hypot(dest.x, dest.z);
-        if (r > 10.6) dest = { x: (dest.x * 10.6) / r, z: (dest.z * 10.6) / r };
+        const rim=g.prism?9.87:10.6;
+        if (r > rim) dest = { x: (dest.x * rim) / r, z: (dest.z * rim) / r };
       }
     }
     const half = 0.344 + 0.298 * charge;

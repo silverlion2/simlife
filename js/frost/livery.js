@@ -290,19 +290,27 @@ const FrostLivery = (() => {
   }
   function first(g) {
     return g.result === "victory" &&
-      !g.trail &&
-      !g.leg &&
-      !g.delve &&
-      !g.wreck &&
-      !g.siege &&
-      !g.caravan &&
-      !g.boarding && !g.vigil &&
-      !g.finale &&
-      !g.practice &&
-      ok(g.zone, 4) &&
+      (typeof module !== "undefined" ? require("./hallmark") : FrostHallmark).standard(g) &&
       g.clears(g.zone) === 1
       ? g.zone + 2
       : -1;
+  }
+  // The final return to port must still go through the homecoming.
+  // Opening the album never requires the original drop to be retained.
+  const reward = (g) => (g.zone === 4 && !g.s?.saga?.ending ? -1 : first(g));
+  const earned = (s) => recipes.flatMap((r, i) => (r.zone >= 0 && unlocked(s, i) ? [i] : []));
+  function space(s, id) {
+    if (!earned(s).includes(id)) return -1;
+    const look = sample(id);
+    const pages = Array.from({ length: count }, (_, i) => i);
+    // Reuse an exact copy, then an empty page. Leave the active page
+    // alone when the player has already filled every available page.
+    return (
+      pages.find((i) => same(look, page(s, i))) ??
+      pages.find((i) => !page(s, i)) ??
+      pages.find((i) => i !== index(s)) ??
+      -1
+    );
   }
   return {
     count,
@@ -335,6 +343,9 @@ const FrostLivery = (() => {
     wear,
     cloakDye,
     first,
+    reward,
+    earned,
+    space,
   };
 })();
 if (typeof module !== "undefined") module.exports = FrostLivery;
