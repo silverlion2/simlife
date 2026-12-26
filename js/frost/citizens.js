@@ -170,7 +170,7 @@ Art.residents = (() => {
     u.walk(0, null, 0);
     return person;
   }
-  function driverSleeve(g, body, d, skull, coat, boot, linen) {
+  function driverSleeve(g, body, d, skull, coat, boot, linen, id) {
     const { cut, cuts, shoulder } = Art.neighbor;
     const upper = new Form(),
       forearm = new Form(),
@@ -185,9 +185,52 @@ Art.residents = (() => {
         [-0.182, 0.076],
         [-0.037, 0.091],
         [0.024, 0.089],
-        [0.077, 0.042],
+        [0.064, 0.068],
+        [0.081, 0.035],
+        [0.084, 0],
       ],
       1,
+      8,
+    );
+    if (id === 0 || id === 2) {
+      upper.turn(
+        id === 0 ? Art.lacquer(0x672919) : Art.links(0x547079),
+        0,
+        0,
+        0,
+        [
+          [-0.042, 0.104],
+          [0.014, 0.1],
+          [0.069, 0.074],
+          [0.086, 0.047],
+          [0.094, 0],
+        ],
+        1.02,
+        10,
+      );
+      upper.turn(
+        Art.alloy(0xb79054),
+        0,
+        0,
+        0,
+        [
+          [-0.052, 0.106],
+          [-0.037, 0.109],
+        ],
+        1.02,
+        10,
+      );
+    }
+    upper.turn(
+      Art.alloy(0xbc9258),
+      0,
+      0,
+      0,
+      [
+        [-0.098, 0.094],
+        [-0.084, 0.096],
+      ],
+      1.043,
       8,
     );
     upper.rod(boot, 0, -0.229, 0, 0.169, 0.051, 0.169);
@@ -202,6 +245,7 @@ Art.residents = (() => {
         [-0.064, 0.074],
         [0.017, 0.066],
         [0.059, 0.036],
+        [0.069, 0],
       ],
       1,
       8,
@@ -243,68 +287,175 @@ Art.residents = (() => {
       linen = 0xb5956f;
     const hair = [0x502a1e, 0x261613, 0x1f1618][id] ?? [0x632f1d, 0x231b17, 0xa57b47, 0x663628][index % 4];
     const skin = Art.complexion(
-      [0xcd845a, 0xe3a06f, 0x975134][id] ?? [0xecad78, 0x9c6342, 0xe9a873, 0xb3734c][index % 4],
+      [0xcd845a, 0xe3a06f, 0x975134][id] ?? [0xcb895e, 0x935739, 0xc98662, 0xa96046][index % 4],
     );
     const shine = [0xae7954, 0x68412b, 0x4d3027][id] ?? 0x996043;
     const skull = [0, 2, 1][id] ?? [1, 5, 4, 5][index % 4];
+    const palette = [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422];
+    const brass = Art.alloy(0xbf9655),
+      rim = Art.hide(0x815037);
+    const hem = id === 1 ? 0.527 : id === 2 ? 0.536 : 0.584;
+    const fabric = Art.pelt(coat);
     f.turn(
-      coat,
+      fabric,
       0,
       0,
       0,
       [
-        [0.57, 0.237],
-        [0.7, 0.211],
-        [0.886, 0.163],
-        [1.141, 0.248],
-        [1.232, 0.099],
+        [hem, 0.247],
+        [hem + 0.044, 0.252],
+        [0.679, 0.223],
+        [0.784, 0.198],
+        [0.884, 0.181],
+        [0.94, 0.201],
+        [1.057, 0.236],
+        [1.165, 0.252],
+        [1.203, 0.219],
+        [1.247, 0.114],
       ],
-      0.719,
-      10,
+      0.757,
+      12,
     );
+    if (id === 2) {
+      f.turn(
+        rim,
+        0,
+        0,
+        0,
+        [
+          [hem, 0.252],
+          [0.582, 0.254],
+          [0.764, 0.228],
+          [0.835, 0.191],
+        ],
+        0.794,
+        12,
+      );
+      f.box(boot, 0.009, 0.698, 0.191, 0.165, 0.132, 0.036);
+      for (let j = 0; j < 3; j++)
+        f.beam(
+          j ? Art.alloy(0x787672) : brass,
+          [0.009 + 0.037 * (j - 1), 0.721, 0.212],
+          [0.009 + 0.056 * (j - 1), 0.863, 0.188],
+          0.02,
+        );
+      f.box(rim, 0.009, 0.716, 0.216, 0.157, 0.073, 0.02);
+    }
+    f.turn(
+      brass,
+      0,
+      0,
+      0,
+      [
+        [hem + 0.019, 0.257],
+        [hem + 0.034, 0.256],
+      ],
+      id === 2 ? 0.807 : 0.77,
+      12,
+    );
+    f.rod(skin, 0, 1.275, 0, 0.157, 0.236, 0.149);
+    f.turn(
+      fabric,
+      0,
+      0,
+      0,
+      [
+        [1.179, 0.206],
+        [1.224, 0.165],
+        [1.252, 0.148],
+        [1.294, 0.113],
+        [1.285, 0.084],
+      ],
+      0.852,
+      12,
+    );
+    f.turn(
+      brass,
+      0,
+      0,
+      0,
+      [
+        [1.26, 0.149],
+        [1.273, 0.14],
+      ],
+      0.84,
+      12,
+    );
+    Art.patrol.uniform(f, id, delivery.level);
     f.turn(
       boot,
       0,
       0,
       0,
       [
-        [0.814, 0.194],
-        [0.882, 0.181],
+        [0.818, 0.199],
+        [0.9, 0.19],
       ],
-      0.766,
-      10,
+      0.921,
+      12,
     );
-    f.box(boot, 0, 1.013, 0.173, 0.296, 0.298, 0.061);
-    f.box(linen, 0, 0.937, 0.219, 0.147, 0.079, 0.03);
-    f.rod(skin, 0, 1.267, 0, 0.145, 0.208, 0.153);
-    if (id != null) Art.patrol.uniform(f, id, delivery.level);
     f.turn(
-      linen,
+      rim,
       0,
       0,
       0,
       [
-        [1.175, 0.218],
-        [1.216, 0.151],
-        [1.259, 0.122],
+        [0.821, 0.201],
+        [0.837, 0.2],
       ],
-      0.836,
-      9,
+      0.925,
+      12,
     );
+    f.box(brass, 0, 0.856, 0.18, 0.104, 0.071, 0.022);
+    f.box(boot, 0, 0.856, 0.193, 0.076, 0.044, 0.009);
+    f.box(brass, 0, 0.856, 0.201, 0.038, 0.009, 0.011);
+    for (const d of [-1, 1]) {
+      f.box(boot, d * 0.187, 0.801, 0.052, 0.089, 0.163, 0.158, 0.031, 0.09 * d, -d * 0.081);
+      f.box(rim, d * 0.226, 0.818, 0.054, 0.027, 0.088, 0.159, 0.031, 0.073 * d, -d * 0.122);
+      f.rock(brass, d * 0.242, 0.798, 0.056, 0.017, 0.026, 0.028);
+      if (id !== 2)
+        for (let j = 0; j < 2; j++) {
+          const a = d * (0.464 + j * 0.612);
+          f.sweep(
+            j ? fabric : 0x906441,
+            [
+              [0.248 * Math.sin(a), hem + 0.056, 0.197 * Math.cos(a), 0.012],
+              [0.217 * Math.sin(a), 0.725, 0.164 * Math.cos(a), 0.013],
+              [0.185 * Math.sin(a), 0.828, 0.135 * Math.cos(a), 0.003],
+            ],
+            4,
+          );
+        }
+    }
+    if (id != null) {
+      // The roll or medicine bag seen from behind is the same size
+      // and rides at the same height on the close driver.
+      f.box(Art.hide([0x8d3522, 0x5a765b, 0x3b5571][id]), 0, 1.001, -0.202, 0.346, 0.297, 0.145, 0.049);
+      f.box(rim, 0, 1.074, -0.267, 0.354, 0.121, 0.069, 0.094);
+      for (const d of [-1, 1]) {
+        f.box(boot, d * 0.104, 0.997, -0.303, 0.034, 0.254, 0.032);
+        f.box(brass, d * 0.104, 0.986, -0.324, 0.046, 0.049, 0.012);
+      }
+      if (id === 0) f.rod(0xb39066, 0, 1.203, -0.213, 0.131, 0.358, 0.131, 0, 0, pi / 2);
+    }
     const feet = Art.streetcraft?.walker(g, -1, true);
     const legs = [],
       arms = [];
     for (const d of [-1, 1]) {
-      f.beam(boot, [d * 0.131, 1.236, 0.093], [d * 0.118, 1.094, 0.196], 0.038);
-      if (!feet) legs.push(Art.neighbor.leg(skull, d, g));
+      if (!feet) legs.push(Art.neighbor.leg(skull, d, g)); // Full games use the planted stride solver.
     }
     const body = mount(g, Art.neighbor.fit(f, skull, true));
-    for (const d of [-1, 1]) arms.push(driverSleeve(g, body, d, skull, coat, boot, linen));
-    const head = mount(
-      body,
-      Art.neighbor.face(skull, [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422], id),
-    );
+    for (const d of [-1, 1]) arms.push(driverSleeve(g, body, d, skull, coat, boot, linen, id));
+    const parts = Art.neighbor.traits();
+    const portrait = Art.neighbor.face(skull, palette, id, parts);
+    Art.streetcraft?.hat(portrait, id, palette, true);
+    const head = mount(body, portrait);
     Art.neighbor.placeHead(head, skull, true);
+    const eyes = mount(head, parts.eyes),
+      chin = mount(head, parts.chin),
+      mouth = mount(head, parts.mouth),
+      brows = mount(head, parts.brows);
+    const face = Art.visage.expressions(head, eyes, chin, mouth);
     g.userData.gaze = head.position.y + 0.023;
     g.add(Art.shadow(1.044, 0.822, 0.89));
     const move = Art.traffic.journey(g, delivery, index);
@@ -316,8 +467,9 @@ Art.residents = (() => {
       delivery,
       index,
       skull,
-      palette: [skin, hair, shine, coat, 0xe4b571, 0xb98246, 0x533422],
+      palette,
     };
+    eyes.name = "worker-eyes";
     let paused = 0,
       previous = 0;
     // J cuts to a waiting crew. If that point is behind a built facade,
@@ -350,6 +502,9 @@ Art.residents = (() => {
         ? wrap(Math.atan2(visitor.x - g.position.x, visitor.z - g.position.z) - g.rotation.y)
         : 0;
       if (Art.streetcraft?.work(g, visitor, time, held, offset)) return;
+      const slit = Art.visage.crewBlink(eyes, skull, time, index, visitor?.steady && held);
+      brows.position.y = -0.0021 * (1 - slit);
+      face?.(Math.min(1, (1 - slit) / 0.924), 0, 0);
       head.rotation.y =
         (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(time * 1.257 + index)) -
         0.038 * step;

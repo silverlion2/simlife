@@ -82,8 +82,15 @@ async function bake() {
           [-0.169, 0.06, 0],
           [-0.353, 0.145, 0.079],
         ];
+        // Sight down the longer hafts so the head, grip and pommel still read
+        // together at inventory size. Fit to the full projected mesh as usual.
+        const steel = {
+          1: [0.37, 0.786, 0.339],
+          2: [0.68, 0.603, 0.467],
+          5: [0.65, 0.921, 0.365],
+        };
         const seen = new Set();
-        function frame(i, actor) {
+        function frame(i, actor, skin = -1) {
           const [yaw, pitch, roll] = relics
             ? [
                 [0.212, 0.152, -0.1],
@@ -91,7 +98,9 @@ async function bake() {
                 [0.325, 0.163, -0.162],
                 [0.223, 0.176, -0.102],
               ][i]
-            : angles[i];
+            : i === 0 && steel[skin]
+              ? steel[skin]
+              : angles[i];
           const cam = new T.OrthographicCamera(-2, 2, 2, -2, 0.05, 42);
           cam.position.set(
             10 * Math.cos(pitch) * Math.sin(yaw),
@@ -166,7 +175,7 @@ async function bake() {
               if (o.isSprite || o.material?.blending === T.AdditiveBlending) o.visible = false;
             });
             scene.add(actor);
-            const cam = frame(slot, actor);
+            const cam = frame(slot, actor, skin);
             const x = (i % columns) * unit,
               y = unit * (1 - Math.floor(i / columns));
             gl.setViewport(x, y, unit, unit);

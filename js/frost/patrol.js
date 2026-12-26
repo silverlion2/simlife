@@ -13,12 +13,25 @@ Art.patrol = (() => {
     brass = alloy(0xffca69),
     snow = 0xffdfa6;
   const sides = [-1, 1];
-  function seal(f, id, x, y, z, r) {
-    f.rod(iron, x, y, z, r * 2.09, 0.041, r * 2.09, pi / 2);
-    f.rod(coats[id], x, y, z + 0.024, r * 1.84, 0.031, r * 1.84, pi / 2);
-    f.hoop(trim, x, y, z + 0.042, r * 0.922, r * 0.084, 0, 0, 0, 12);
+  function seal(f, id, x, y, z, r, aspect = 1) {
+    f.rod(iron, x, y, z, r * 2.09, 0.041, r * 2.09 * aspect, pi / 2);
+    f.rod(coats[id], x, y, z + 0.024, r * 1.84, 0.031, r * 1.84 * aspect, pi / 2);
+    if (aspect === 1) f.hoop(trim, x, y, z + 0.042, r * 0.922, r * 0.084, 0, 0, 0, 12);
+    else {
+      const point = (t) => [
+        x + r * 0.922 * Math.cos(t),
+        y + r * aspect * 0.922 * Math.sin(t),
+        z + 0.042,
+        r * 0.076,
+      ];
+      f.sweep(
+        trim,
+        Array.from({ length: 15 }, (_, i) => point((tau * i) / 14)),
+        4,
+      );
+    }
     const c = lit(colors[id]);
-    const p = (a, b) => [x + r * a, y + r * b, z + 0.054];
+    const p = (a, b) => [x + r * a, y + r * aspect * b, z + 0.054];
     if (!id) {
       leaf(f, c, snow, p(0, -0.624), p(0.19, 0.785), r * 0.37);
       leaf(f, c, trim, p(-0.17, -0.46), p(-0.56, 0.291), r * 0.137);
@@ -31,82 +44,290 @@ Art.patrol = (() => {
       f.beam(c, p(-0.08, 0.651), p(0.612, 0.087), r * 0.421, 0.036);
     }
   }
-  function uniform(f, id, rank) {
-    const coat = coats[id];
-    // A leather apron for stonework, a broad cape for the infirmary
-    // and the brass fasteners of the pump brigade.
-    if (id === 2) {
+  // The same cut, button spacing and grade marks must survive a change
+  // of detail at street level. Work out the curves on the fitted coat,
+  // before Art.neighbor.fit takes the wearer's measurements.
+  function uniform(f, id, rank, close = false) {
+    const saddle = Art.hide(0x744630),
+      strap = Art.hide(0x39251f),
+      brass = alloy(0xbc8c4d);
+    const scuff = Art.hide(0x9e6845),
+      straw = Art.pelt(0xc7a782);
+    const fire = id === 0,
+      medic = id === 1,
+      works = id === 2,
+      duty = id != null;
+    const line = (paint, points) => f.sweep(paint, points, close ? 6 : 4);
+    const seam = medic ? straw : scuff;
+    // A waist seam and a rolled, raised edge catch the raking light.
+    // Rows are height, half span, front depth, side dart, offset.
+    const panel = (paint, rows, edge, thickness = 0.005, end = false) => {
+      const cuts = close ? 10 : 6;
+      const field = rows.map(([y, h, z, r, offset = 0], j) =>
+        Array.from({ length: cuts + 1 }, (_, k) => {
+          const a = (2 * k) / cuts - 1,
+            fold = Math.sin(10 * a + 0.82 * j);
+          return [
+            offset + a * h,
+            y - (1 - a * a) * (j === 0 ? 0.011 : j === rows.length - 1 ? 0.008 : 0.003),
+            z - r * a * a + 0.0026 * fold,
+          ];
+        }),
+      );
+      for (let j = 1; j < field.length; j++) {
+        const low = field[j],
+          high = field[j - 1];
+        const dark = j === 1 ? 0.683 : 1.0;
+        for (let k = 1; k <= cuts; k++) {
+          const crease = 0.891 + 0.084 * Math.cos(2.31 * k + j * 0.549),
+            cut = k === 1 || k === cuts ? 0.714 : 1;
+          const a = crease * cut,
+            b = 0.935 * cut;
+          f.face(paint, [low[k - 1], low[k], high[k], high[k - 1]], undefined, [a, b, b * dark, a * dark]);
+        }
+      }
+      for (const k of [0, cuts]) {
+        line(
+          edge,
+          field.map((r) => [...r[k], thickness]),
+        );
+      }
+      const rim = (r) =>
+        line(
+          edge,
+          r.map(([x, y, z]) => [x, y, z + 0.003, thickness * 0.871]),
+        );
+      rim(field[0]);
+      if (end) rim(field.at(-1));
+      if (close)
+        for (let k = 0; k < cuts; k += 1) {
+          const a = field[0][k],
+            b = field[0][k + 1];
+          const at = (t) => [
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]) - 0.009,
+            a[2] + t * (b[2] - a[2]) + 0.002,
+          ];
+          f.beam(0xc09864, at(0.111), at(0.691), 0.0024, 0.0028);
+        }
+    };
+    // Suspenders bend over the shoulder. Covering the whole strip with
+    // metal would make the two leather straps look like stiff rods.
+    for (const d of sides) {
+      const path = [
+        [0.117, 0.861, 0.111],
+        [0.133, 0.983, 0.139],
+        [0.163, 1.147, 0.138],
+        [0.153, 1.22, 0.069],
+        [0.136, 1.231, -0.036],
+        [0.144, 1.192, -0.141],
+        [0.117, 0.926, duty ? -0.204 : -0.147],
+      ];
+      const a = path.map(([x, y, z], k) => [(x - 0.021) * d, y, z + (k >= 4 ? -0.006 : 0.008)]);
+      const b = path.map(([x, y, z], k) => [(x + 0.022) * d, y, z - (k >= 4 ? -0.009 : 0.012)]);
+      for (let k = 1; k < path.length; k++) {
+        const n = [a[k - 1], b[k - 1], b[k], a[k]];
+        f.face(medic ? straw : strap, d > 0 ? n : n.reverse(), undefined, [0.941, 0.519, 0.72, 1.054]);
+      }
+      line(
+        seam,
+        a.map((q) => [...q, 0.004]),
+      );
+      if (close)
+        line(
+          seam,
+          b.map((q) => [...q, 0.0037]),
+        );
+      f.box(brass, d * 0.149, 1.067, 0.147, 0.05, 0.054, 0.013, 0.066, 0.346 * d, -0.177 * d);
+      f.box(strap, d * 0.151, 1.068, 0.154, 0.033, 0.034, 0.009, 0.066, 0.346 * d, -0.177 * d);
+      // Soft lapels from either side tuck under the apron.
+      const cloth = fire ? 0x823526 : medic ? 0x427055 : works ? 0x314964 : 0x845c42;
+      const curve = [
+        [d * 0.157, 1.217, 0.098],
+        [d * 0.116, 1.164, 0.175],
+        [d * 0.021, 1.065, 0.192],
+      ];
+      const fold = [
+        [d * 0.076, 1.255, 0.112],
+        [d * 0.041, 1.191, 0.182],
+        [d * 0.002, 1.128, 0.198],
+      ];
+      for (let k = 1; k < 3; k++) {
+        const n = [curve[k], curve[k - 1], fold[k - 1], fold[k]];
+        f.face(cloth, d > 0 ? n : n.reverse(), undefined, [0.68, 1.17, 0.81, 0.51]);
+      }
+      line(
+        brass,
+        curve.map((q) => [...q, 0.00361]),
+      );
+    }
+    if (fire) {
+      // Pressed leather, backed by a second yoke at the hot edge.
       f.turn(
-        0x543429,
+        Art.lacquer(0x772518),
         0,
         0,
         0,
         [
-          [0.562, 0.252],
-          [0.634, 0.239],
-          [0.819, 0.198],
-          [0.88, 0.188],
+          [1.14, 0.257],
+          [1.164, 0.243],
+          [1.21, 0.217],
+          [1.249, 0.139],
         ],
-        0.779,
-        11,
-      );
-      f.box(0x764739, 0, 1.022, 0.161, 0.298, 0.251, 0.069);
-      f.box(bootColor, 0, 0.711, 0.164, 0.169, 0.106, 0.061);
-      f.beam(trim, [-0.169, 0.712, 0.201], [0.053, 0.712, 0.201], 0.016);
-    } else if (id === 1) {
-      f.turn(
-        coat,
-        0,
-        0,
-        0,
-        [
-          [0.497, 0.259],
-          [0.721, 0.222],
-          [0.837, 0.192],
-        ],
-        0.875,
-        11,
+        0.752,
+        close ? 18 : 12,
       );
       f.turn(
-        trim,
+        brass,
         0,
-        0.511,
+        0,
         0,
         [
-          [0, 0.264],
-          [0.043, 0.257],
+          [1.133, 0.26],
+          [1.146, 0.256],
         ],
-        0.876,
-        11,
+        0.764,
+        close ? 18 : 12,
       );
-      f.sweep(
-        coat,
+      panel(
+        strap,
         [
-          [0, 1.124, -0.018, 0.216],
-          [0, 0.913, -0.096, 0.179],
-          [0, 0.721, -0.169, 0.212],
-          [0, 0.464, -0.276, 0.196],
+          [1.109, 0.084, 0.2, 0.007],
+          [1.076, 0.111, 0.203, 0.017],
+          [0.959, 0.105, 0.181, 0.022],
+          [0.887, 0.076, 0.171, 0.016],
         ],
-        8,
+        saddle,
       );
+      panel(
+        saddle,
+        [
+          [0.983, 0.086, 0.196, 0.016],
+          [0.944, 0.072, 0.197, 0.021],
+          [0.906, 0.034, 0.181, 0.011],
+        ],
+        scuff,
+        0.004,
+        true,
+      );
+      for (const d of sides) f.rock(brass, d * 0.064, 0.96, 0.19, 0.014, 0.013, 0.01);
+      f.rod(brass, 0, 1.047, 0.201, 0.076, 0.019, 0.076, pi / 2);
+      leaf(f, 0xf26427, 0xffc179, [0, 1.018, 0.216], [0.013, 1.073, 0.216], 0.017);
+    } else if (medic) {
+      panel(
+        straw,
+        [
+          [1.16, 0.112, 0.205, 0.017],
+          [1.061, 0.112, 0.198, 0.021],
+          [0.914, 0.105, 0.168, 0.019],
+          [0.851, 0.098, 0.164, 0.022],
+          [0.694, 0.134, 0.189, 0.024],
+          [0.568, 0.151, 0.211, 0.024],
+        ],
+        0xc69350,
+        0.006,
+        true,
+      );
+      f.box(Art.lacquer(0x245943), 0, 1.021, 0.201, 0.025, 0.111, 0.012);
+      f.box(Art.lacquer(0x245943), 0, 1.021, 0.201, 0.094, 0.027, 0.014);
+    } else if (works) {
+      panel(
+        saddle,
+        [
+          [1.114, 0.101, 0.207, 0.011],
+          [1.086, 0.132, 0.208, 0.021],
+          [0.963, 0.12, 0.188, 0.031],
+          [0.861, 0.106, 0.173, 0.02],
+        ],
+        scuff,
+      );
+      panel(
+        strap,
+        [
+          [1.023, 0.085, 0.213, 0.007],
+          [1.004, 0.084, 0.214, 0.009],
+          [0.925, 0.067, 0.206, 0.011],
+        ],
+        saddle,
+        0.004,
+        true,
+      );
+      for (const d of sides) f.rock(brass, d * 0.061, 1.001, 0.213, 0.014, 0.014, 0.012);
     } else {
-      for (const d of sides) {
-        for (let j = 0; j < 3; j++) f.rock(brass, d * 0.062, 0.937 + j * 0.058, 0.173, 0.021, 0.027, 0.021);
-        f.beam(bootColor, [d * 0.18, 1.182, 0.111], [d * 0.095, 0.879, 0.132], 0.057, 0.035);
+      // A travelling messenger's folded linen, broad shoulder sling,
+      // leather envelope and peaked flap, with a brass fastening.
+      line(straw, [
+        [-0.084, 1.261, 0.091, 0.03],
+        [-0.054, 1.222, 0.159, 0.037],
+        [0.007, 1.191, 0.181, 0.034],
+        [0.064, 1.219, 0.151, 0.037],
+        [0.085, 1.258, 0.084, 0.028],
+      ]);
+      line(straw, [
+        [0.009, 1.202, 0.184, 0.027],
+        [0.053, 1.151, 0.187, 0.032],
+        [0.036, 1.053, 0.187, 0.022],
+      ]);
+      panel(
+        strap,
+        [
+          [1.233, 0.026, 0.129, 0.012, 0.13],
+          [1.156, 0.027, 0.211, 0.005, 0.111],
+          [1.094, 0.029, 0.211, 0.005, 0.053],
+          [0.98, 0.028, 0.191, 0.007, -0.11],
+          [0.863, 0.024, 0.102, 0.012, -0.169],
+        ],
+        scuff,
+        0.0035,
+      );
+      panel(
+        saddle,
+        [
+          [1.063, 0.081, 0.214, 0.021, -0.046],
+          [1.031, 0.092, 0.226, 0.023, -0.048],
+          [0.94, 0.084, 0.219, 0.019, -0.051],
+          [0.914, 0.061, 0.202, 0.016, -0.053],
+        ],
+        strap,
+        0.006,
+        true,
+      );
+      panel(
+        strap,
+        [
+          [1.057, 0.092, 0.226, 0.021, -0.046],
+          [1.031, 0.093, 0.241, 0.026, -0.047],
+          [0.993, 0.018, 0.237, 0.003, -0.051],
+        ],
+        scuff,
+        0.004,
+        true,
+      );
+      f.rock(brass, -0.051, 1.007, 0.241, 0.027, 0.028, 0.019);
+      return;
+    }
+    // Same gilded seal, same chevrons and same grade in either camera.
+    // Grade the brooch in the inverse ratio of the fitted shoulders.
+    seal(f, id, -0.114, 1.119, 0.153, 0.051, 0.604);
+    if (rank > 0) {
+      const tab = (x, y, raise = 0) => [x, y, 0.198 + 0.406 * (0.114 - x) + raise];
+      const left = 0.089,
+        mid = 0.117,
+        right = 0.143;
+      const foot = 1.14 - 0.021 * Math.min(3, rank);
+      f.face(
+        strap,
+        [tab(left, foot), tab(right, foot), tab(right, 1.151), tab(left, 1.151)],
+        undefined,
+        [0.709, 0.816, 1.101, 0.844],
+      );
+      for (let n = 0; n < Math.min(3, rank); n++) {
+        const y = 1.141 - 0.021 * n;
+        const at = (x, d) => tab(x, y + d, 0.004);
+        f.face(brass, [at(left, 0), at(mid, -0.008), at(mid, 0.001), at(left, 0.009)]);
+        f.face(brass, [at(mid, -0.008), at(right, 0), at(right, 0.009), at(mid, 0.001)]);
       }
     }
-    f.beam(coat, [-0.161, 1.199, 0.138], [0.161, 1.199, 0.138], 0.066, 0.058);
-    for (const d of sides) {
-      f.rock(bootColor, d * 0.15, 0.812, 0.107, 0.104, 0.161, 0.093);
-      f.box(trim, d * 0.151, 0.818, 0.159, 0.074, 0.026, 0.023);
-      f.rock(coat, d * 0.173, 1.175, 0.071, 0.173, 0.121, 0.224);
-      f.rod(trim, d * 0.186, 1.166, 0.062, 0.167, 0.018, 0.192);
-    }
-    f.box(trim, 0, 0.853, 0.154, 0.116, 0.069, 0.042);
-    f.box(bootColor, 0, 0.853, 0.177, 0.082, 0.041, 0.017);
-    seal(f, id, 0, 1.127, 0.19, 0.083);
-    for (let j = 0; j < rank; j++)
-      f.box(brass, (j - (rank - 1) * 0.5) * 0.041, 1.003, 0.211, 0.025, 0.025, 0.016, 0, 0, pi / 4);
   }
   const bootColor = 0x4a2e21;
   function bottle(f, x, y, z, tint, scale) {
@@ -160,21 +381,56 @@ Art.patrol = (() => {
         const d = dy > 1 ? 0.251 : 0.565;
         f.rod(trim, 0, dy, 0.012, d, 0.034, d);
       }
-      f.rod(iron, 0, 1.23, 0.012, 0.072, 0.212, 0.071);
+      // The same pressure dial, pump lever and fire hose read in the
+      // overview. Keep the needle on the brass tube, clear of the handle.
+      f.rod(iron, 0, 1.231, 0.012, 0.072, 0.212, 0.071);
+      f.rod(bronze, 0, 1.212, 0.012, 0.109, 0.094, 0.109);
+      f.rod(iron, 0, 1.321, 0.012, 0.126, 0.118, 0.126, pi / 2);
       f.box(brass, 0, 1.321, 0.012, 0.746, 0.058, 0.068, 0, 0, 0.165);
-      for (const d of sides)
-        f.box(bootColor, d * 0.305, 1.321 + 0.051 * d, 0.012, 0.161, 0.077, 0.079, 0, 0, 0.165);
-      for (let i = 0; i < 3; i++) f.hoop(0x50382c, 0, 0.882, 0.3 + 0.054 * i, 0.207, 0.032, 0, 0, 0, 14);
+      for (const d of sides) {
+        const u = d * 0.312,
+          v = 1.32 + d * 0.052;
+        f.rod(bootColor, u, v, 0.012, 0.072, 0.171, 0.072, 0, 0, pi / 2 + 0.165);
+        f.rod(bronze, d * 0.222, 1.32 + d * 0.037, 0.012, 0.084, 0.027, 0.084, 0, 0, pi / 2 + 0.165);
+        f.rod(iron, 0, 0.887, 0.012 + d * 0.291, 0.21, 0.106, 0.21, pi / 2);
+        f.rod(lit(0xffcb75), 0, 0.887, 0.012 + d * 0.348, 0.168, 0.022, 0.168, pi / 2);
+        f.hoop(brass, 0, 0.887, 0.012 + d * 0.356, 0.093, 0.013, 0, 0, 0, 16);
+        f.beam(iron, [0, 0.887, 0.012 + d * 0.364], [0.039 * d, 0.941, 0.012 + d * 0.364], 0.014);
+        for (let j = -2; j <= 2; j++) {
+          const a = j * 0.663;
+          const at = (r) => [r * Math.sin(a), 0.887 + r * Math.cos(a), 0.012 + d * 0.364];
+          f.beam(j === 2 ? 0x652a1f : iron, at(0.058), at(0.077), 0.008);
+        }
+        for (let j = 0; j < 6; j++) {
+          const a = (j * pi) / 3;
+          f.rock(
+            brass,
+            0.273 * Math.sin(a),
+            d > 0 ? 0.997 : 0.838,
+            0.012 + 0.273 * Math.cos(a),
+            0.025,
+            0.026,
+            0.025,
+          );
+        }
+      }
+      const hose = [];
+      for (let j = 0; j <= 54; j++) {
+        const a = (tau * j) / 18;
+        hose.push([Math.cos(a) * 0.203, 0.881 + Math.sin(a) * 0.203, 0.294 + (0.121 * j) / 54, 0.026]);
+      }
+      f.sweep(0x382421, hose, 6);
       f.sweep(
-        trim,
+        bronze,
         [
-          [0.193, 0.846, 0.401, 0.026],
+          [0.203, 0.881, 0.415, 0.031],
+          [0.212, 0.956, 0.397, 0.038],
           [0.247, 1.027, 0.343, 0.039],
           [0.218, 1.119, 0.323, 0.061],
         ],
         7,
       );
-      f.orb(lit(0xffce76), 0, 0.896, 0.306, 0.092, 0.089, 0.081);
+      f.rod(iron, 0.218, 1.118, 0.323, 0.093, 0.021, 0.094, -0.184, 0, 0.295);
     } else if (id === 1) {
       // The roof protects the glass cabinet, with herbs drying at the side.
       for (const d of sides)
@@ -188,13 +444,18 @@ Art.patrol = (() => {
               0.174 * k,
               0.682 + j * 0.281,
               0.025 + d * 0.222,
-              [0x46ca91, 0xffb351, 0x88ccde, 0xd96276][k + 1 + j],
+              [0x338969, 0xc38141, 0x549693, 0xac4658][k + 1 + j],
               1 - k * 0.095,
             );
       }
       for (const d of sides) {
         f.box(fabric, d * 0.179, 1.321, 0.028, 0.403, 0.044, 0.869, 0, 0, -d * 0.438);
         f.box(trim, d * 0.358, 1.221, 0.028, 0.038, 0.045, 0.873);
+        f.box(oak, d * 0.352, 1.197, 0.028, 0.043, 0.03, 0.878);
+        for (const h of sides) {
+          f.beam(bronze, [0, 1.406, 0.023 + h * 0.428], [d * 0.355, 1.228, 0.023 + h * 0.428], 0.03);
+          f.beam(oak, [d * 0.29, 1.081, 0.031 + h * 0.339], [d * 0.159, 1.29, 0.031 + h * 0.339], 0.029);
+        }
         for (let i = 0; i < 6; i++) {
           const z = -0.268 + i * 0.119;
           leaf(
@@ -218,13 +479,39 @@ Art.patrol = (() => {
         f.hoop(bronze, d * 0.309, 1.152, 0.053, 0.17, 0.022, 0, pi / 2, 0, 11);
       }
       f.rod(iron, 0, 1.149, 0.052, 0.073, 0.817, 0.076, 0, 0, pi / 2);
-      for (let i = -3; i <= 3; i++) f.hoop(0xc49762, i * 0.066, 1.149, 0.052, 0.133, 0.032, 0, pi / 2, 0, 11);
+      // A single line winds around the timber drum before passing
+      // over the forward spar. Both ratchets are pinned to its axle.
+      f.rod(oak, 0, 1.149, 0.052, 0.212, 0.531, 0.212, 0, 0, pi / 2);
+      const rope = [];
+      for (let j = 0; j <= 104; j++) {
+        const a = (tau * j) / 13;
+        rope.push([
+          0.215 - (j * 0.427) / 104,
+          1.149 + 0.133 * Math.sin(a),
+          0.052 + 0.133 * Math.cos(a),
+          0.027,
+        ]);
+      }
+      f.sweep(0x9d7146, rope, 5);
+      for (const d of sides) {
+        f.rod(iron, d * 0.268, 1.149, 0.052, 0.321, 0.047, 0.321, 0, 0, pi / 2);
+        f.rod(bronze, d * 0.362, 1.149, 0.052, 0.128, 0.077, 0.128, 0, 0, pi / 2);
+        for (let j = 0; j < 6; j++) {
+          const a = (tau * j) / 6;
+          const at = (r) => [d * 0.318, 1.149 + r * Math.sin(a), 0.052 + r * Math.cos(a)];
+          f.beam(bronze, at(0.014), at(0.159), 0.023);
+          f.rock(trim, ...at(0.159), 0.034, 0.037, 0.034);
+        }
+      }
+      f.beam(iron, [-0.379, 1.149, 0.052], [-0.379, 1.03, -0.067], 0.031);
+      f.rod(bootColor, -0.428, 1.03, -0.067, 0.036, 0.128, 0.036, 0, 0, pi / 2);
       f.sweep(
         0xaa885c,
         [
-          [0.024, 1.184, 0.186, 0.03],
-          [0.121, 1.117, 0.263, 0.03],
-          [0.133, 0.946, 0.318, 0.03],
+          [-0.212, 1.149, 0.185, 0.026],
+          [-0.188, 1.109, 0.249, 0.025],
+          [-0.147, 1.038, 0.319, 0.026],
+          [-0.142, 0.954, 0.369, 0.024],
         ],
         6,
       );

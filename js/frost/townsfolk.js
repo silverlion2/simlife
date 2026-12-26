@@ -463,33 +463,8 @@ Art.neighbor = (() => {
     }
     brooch(f, rim, guard ? 0x44565e : 0x7d3021, -0.148, 0.121, -0.018, 0.024);
   }
-  function eyeLine(f, i, d, w, iris) {
-    // An eight-strip almond follows the socket. It reads at street
-    // scale with a fraction of the former overlapping sphere count.
-    const y = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][i];
-    const half = i === 4 ? 0.022 : 0.0242;
-    const aperture = i === 2 || i === 4 ? 0.0067 : 0.0078;
-    function pt(u, level) {
-      const x = 0.046 * w + half * u;
-      const z = 0.01 + (w > 1 ? 0.984 : 1.032) * Math.sqrt((0.117 * w) ** 2 - x * x);
-      const tilt = i === 2 ? 0.0034 : i === 4 ? -0.0021 : 0.0016;
-      const arch = Math.max(0, 1 - u * u) ** 0.712;
-      return [d * x, y + u * tilt + level * aperture * arch, z + 0.004 * arch];
-    }
-    const points = [-1, -0.719, -0.414, -0.196, 0, 0.188, 0.412, 0.713, 1],
-      lash = [];
-    for (let j = 0; j < points.length; j++) {
-      const b = points[j];
-      lash.push([...pt(b, 1.017), 0.00041 + 0.00137 * (1 - b * b)]);
-      if (!j) continue;
-      const a = points[j - 1];
-      const corners = [pt(a, -0.709), pt(b, -0.709), pt(b, 1), pt(a, 1)];
-      const t = Math.abs(a + b) * 0.5;
-      f.face(t < 0.189 ? black : t < 0.431 ? iris : 0xb9a892, d > 0 ? corners : corners.reverse());
-    }
-    f.sweep(ink, lash, 4);
-    const q = pt(-d * 0.147, 0.46);
-    f.rock(lit(0xe8d4bd), q[0], q[1], q[2] + 0.0017, 0.0038, 0.0031, 0.0022);
+  function traits(portrait = false) {
+    return { eyes: new Form(), mouth: new Form(), chin: new Form(), brows: new Form(), portrait };
   }
   function spectacles(f, portrait) {
     const wire = alloy(0xa87c43);
@@ -540,109 +515,13 @@ Art.neighbor = (() => {
   }
   function face(i, palette = null, duty = -1, features = null) {
     const style = palette || styles[i];
-    const [skin, hair, shine, coat, trim, lining, iris] = style;
+    const [, hair, shine, coat, trim, lining] = style;
     const old = i === 4,
       guard = i === 0 || i === 3,
-      wide = i === 0 || i === 1 || old,
-      woman = i === 1 || i === 3 || i === 5 || duty === 1;
-    const f = new Form(),
-      tone = Art.complexion(old ? 0x8c4c35 : i === 1 ? 0x673222 : 0xc47b58);
+      wide = i === 0 || i === 1 || old;
+    const f = new Form();
     const w = wide ? 1.071 : 1;
-    if (features?.portrait) {
-      Art.visage.face(f, i, style, features);
-    } else {
-      // A jaw narrower than the brow and a continuous cheek from ear to mouth.
-      const cheek = new T.LatheGeometry(
-        [
-          [-0.147, 0.021],
-          [-0.139, 0.055],
-          [-0.11, 0.091 * w],
-          [-0.061, 0.107 * w],
-          [-0.019, 0.119 * w],
-          [0.025, 0.115 * w],
-          [0.057, 0.12 * w],
-          [0.106, 0.107 * w],
-          [0.161, 0.072],
-          [0.173, 0],
-        ].map(([h, r]) => new T.Vector2(r, h)),
-        24,
-      );
-      const verts = cheek.attributes.position;
-      for (let n = 0; n < verts.count; n++) {
-        const u = Math.max(0, -verts.getY(n) * 7.1);
-        verts.setZ(n, verts.getZ(n) + u * u * 0.026);
-      }
-      cheek.computeVertexNormals();
-      f.mesh(cheek, skin, 0, 0, 0.008, 1, 1, wide ? 0.984 : 1.032);
-      for (const d of both) {
-        f.orb(skin, d * 0.116 * w, -0.026, -0.005, 0.044, 0.081, 0.041, -0.18, 0, -d * 0.18);
-        f.rock(tone, d * 0.126 * w, -0.023, 0.014, 0.019, 0.048, 0.018);
-        const x = d * 0.049 * w;
-        const ex = old ? 0.007 : 0;
-        eyeLine(features?.eyes ?? f, i, d, w, iris);
-        const tip = guard ? 0.043 : 0.029;
-        f.sweep(
-          hair,
-          [
-            [d * 0.017, (guard ? 0.033 : 0.041) + ex, 0.139, woman ? 0.003 : 0.006],
-            [x, 0.048 + ex, 0.127, woman ? 0.006 : 0.01],
-            [d * 0.077 * w, tip + 0.006 + ex, 0.108, 0.008],
-            [d * 0.093 * w, 0.034 + ex, 0.093, 0.002],
-          ],
-          6,
-        );
-        // Raised cheekbones, dimples and weathered creases on older faces.
-        f.rock(skin, d * 0.057, -0.028, 0.059, 0.082, 0.058, 0.059, 0, d * 0.51);
-        if (i === 0 || old) {
-          f.sweep(
-            tone,
-            [
-              [x, -0.01, 0.122, 0.001],
-              [d * 0.077, -0.016, 0.113, 0.0025],
-              [d * 0.094, -0.009, 0.096, 0.0006],
-            ],
-            5,
-          );
-          f.beam(tone, [d * 0.029, -0.05, 0.129], [d * 0.065, -0.078, 0.103], 0.004);
-        }
-        if (woman) {
-          f.hoop(gold, d * 0.138, -0.083, 0.013, i === 3 ? 0.012 : 0.021, 0.0035, 0, d * 0.26, 0, 12);
-          f.rock(pearl, d * 0.138, -0.065, 0.014, 0.013, 0.012, 0.012);
-          if (i === 3) f.rock(gold, d * 0.138, -0.12, 0.014, 0.017, 0.038, 0.019);
-        }
-      }
-      const bridge = old ? 0.151 : 0.144;
-      f.sweep(skin, [
-        [0, 0.047, 0.127, 0.009],
-        [0, -0.017, 0.131, 0.012],
-        [0, -0.035, bridge, 0.019],
-        [0, -0.046, 0.132, 0.025],
-      ]);
-      f.orb(skin, 0, -0.038, bridge, old ? 0.066 : 0.036, 0.033, 0.035);
-      for (const d of both) f.rock(tone, 0.016 * d, -0.049, bridge + 0.002, 0.013, 0.006, 0.012);
-      const smile = old || i === 1 ? 0.014 : i === 3 ? -0.004 : 0.004;
-      f.sweep(
-        woman ? 0x823e32 : 0x78402b,
-        [
-          [-0.045, -0.081 + smile, 0.106, 0.002],
-          [-0.017, -0.074, 0.12, 0.006],
-          [0, -0.076, 0.12, 0.005],
-          [0.017, -0.074, 0.12, 0.006],
-          [0.045, -0.081 + smile, 0.106, 0.002],
-        ],
-        6,
-      );
-      (features?.mouth ?? f).sweep(
-        ink,
-        [
-          [-0.046, -0.081 + smile, 0.108, 0.002],
-          [0, -0.081, 0.124, 0.003],
-          [0.046, -0.081 + smile, 0.108, 0.002],
-        ],
-        5,
-      );
-      (features?.chin ?? f).orb(tone, 0, -0.086, 0.11, 0.061, 0.019, 0.027);
-    }
+    Art.visage.face(f, i, style, features || { eyes: f, brows: f, mouth: f, chin: f });
     // At map scale a single row of locks carries the beard silhouette.
     if (i === 0 && !features?.portrait) {
       const count = 18;
@@ -3049,16 +2928,53 @@ Art.neighbor = (() => {
       }
     };
   }
+  // A planted stance has a leading shoulder and a free hand. Keep the
+  // other hand on its tool, or low against the coat, between sentences.
+  // Values are local joint angles; each pair is an elbow at rest and at
+  // emphasis. The tailor and the baker lift opposite hands.
+  const habits = [
+    { lead: 1, turn: -0.19, tilt: 0.027, bend: -0.927, lift: 0.813, cross: 0.508, roll: 0.175 },
+    { lead: -1, turn: 0.208, tilt: -0.051, bend: -0.973, lift: 0.536, cross: 0.216, roll: 1.128 },
+    { lead: 1, turn: -0.152, tilt: -0.033, bend: -1.393, lift: 0.812, cross: 0.626, roll: -0.375 },
+    { lead: -1, turn: 0.186, tilt: 0.042, bend: -1.137, lift: 1.056, cross: 0.623, roll: -0.187 },
+    { lead: 1, turn: -0.237, tilt: -0.056, bend: -1.544, lift: 0.718, cross: 0.383, roll: 0.377 },
+    { lead: -1, turn: 0.158, tilt: 0.039, bend: -0.771, lift: 0.647, cross: 0.413, roll: 0.756 },
+  ];
+  function speakTo(i, body, head, arms, t, voice) {
+    const { nod, tilt, emphasis, armLift, motion = 1 } = voice;
+    const h = habits[i],
+      d = h.lead;
+    const breath = Math.sin(1.733 * t + 3.094 * i) * motion;
+    const shift = Math.sin(0.812 * t + 2.17 * i) * motion;
+    const accent = Math.min(1, 1.21 * armLift + 0.198 * Math.abs(emphasis));
+    // Rotation about the pelvis keeps both soles still. The head answers
+    // much less than the shoulders so attention remains on the visitor.
+    body.rotation.z = h.tilt + 0.021 * shift - d * 0.019 * accent;
+    body.rotation.y = h.turn + 0.037 * shift - d * 0.064 * emphasis;
+    body.rotation.x = (i === 4 ? 0.074 : 0.016) + 0.013 * breath + 0.23 * nod;
+    head.rotation.x = -0.019 + 0.796 * nod - 0.907 * body.rotation.x;
+    head.rotation.z = 0.779 * tilt - 0.628 * body.rotation.z;
+    head.rotation.y = -0.953 * body.rotation.y + (0.019 * breath + 0.026 * shift) - d * 0.024 * emphasis;
+    const gesture = arms[d > 0 ? 1 : 0],
+      spare = arms[d > 0 ? 0 : 1];
+    gesture.arm.rotation.x = (i === 1 ? -0.347 : -0.166) - 0.284 * accent - 0.025 * shift;
+    gesture.arm.rotation.z = d * (0.068 + 0.173 * accent + 0.026 * breath);
+    gesture.hand.rotation.x = h.bend - h.lift * accent + 0.067 * breath;
+    gesture.hand.rotation.z = -d * (h.cross + 0.107 * emphasis - 0.041 * shift);
+    // A baker offers an open palm. The apothecary turns it back
+    // towards her sash. Roll around the bracer without moving the elbow.
+    gesture.hand.rotateY(d * h.roll * (0.448 + 0.552 * accent));
+    if (i !== 0) {
+      spare.arm.rotation.x = (i === 1 ? 0.074 : -0.031) - 0.077 * accent - 0.043 * breath;
+      spare.arm.rotation.z = -d * (0.126 + 0.028 * shift);
+      spare.hand.rotation.x = (i === 5 ? -1.063 : i === 2 ? -0.917 : -0.681) - 0.107 * accent;
+      spare.hand.rotation.z = d * (i === 5 || i === 3 ? 0.147 : 0.29);
+    }
+  }
   function neighbor(i, style = styles[i], portrait = false, walking = false) {
     const g = new T.Group(),
       hips = new T.Group();
-    const features = {
-      eyes: new Form(),
-      mouth: new Form(),
-      chin: new Form(),
-      portrait,
-      brows: portrait ? new Form() : null,
-    };
+    const features = traits(portrait);
     const chest = torso(i, style, portrait);
     if (portrait) Art.visage.tailoring(chest, i);
     const body = mount(hips, fit(chest, i)),
@@ -3067,9 +2983,8 @@ Art.neighbor = (() => {
     const eyes = mount(head, features.eyes),
       mouth = mount(head, features.mouth),
       chin = mount(head, features.chin);
-    const brow = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][i];
-    const brows = portrait ? mount(head, features.brows) : null;
-    const pose = portrait ? Art.visage.expressions(head, eyes, chin, mouth) : null;
+    const brows = mount(head, features.brows);
+    const pose = Art.visage.expressions(head, eyes, chin, mouth);
     g.userData.expression = { head, eyes, mouth, chin, brows };
     g.userData.gaze = collar(i) + 0.024;
     const arms = both.map((d) => arm(i, d, body, style, portrait));
@@ -3091,20 +3006,12 @@ Art.neighbor = (() => {
       const speak = g.userData.speak;
       const clock = (time + i * 0.783) % (3.14 + i * 0.203);
       const shut = Math.max(0.092, Math.min(1, Math.abs(clock - 0.127) * 10.9));
-      eyes.scale.y = shut;
-      eyes.position.y = (brow - (pose ? 0.0017 : 0)) * (1 - shut);
+      Art.visage.slit(eyes, i, shut);
       const volume = speak?.open || 0;
-      if (brows) {
-        brows.position.y = 0.0073 * (speak?.emphasis || 0) - 0.0021 * (1 - shut);
-        brows.rotation.z = (speak?.tilt || 0) * 0.19;
-        const glance = Math.sin(2.11 * time + i) * Math.cos(3 * time);
-        pose?.(Math.min(1, (1 - shut) / 0.908), glance, volume);
-      }
-      if (!pose) {
-        mouth.scale.y = 1 + volume * 1.45;
-        mouth.position.y = 0.081 * (mouth.scale.y - 1) - 0.0037 * volume;
-        chin.position.y = -volume * 0.009;
-      }
+      brows.position.y = 0.0073 * (speak?.emphasis || 0) - 0.0021 * (1 - shut);
+      brows.rotation.z = (speak?.tilt || 0) * 0.19;
+      const glance = portrait ? Math.sin(2.11 * time + i) * Math.cos(3 * time) * (speak?.glance ?? 1) : 0;
+      pose?.(Math.min(1, (1 - shut) / 0.908), glance, volume);
       const step = Math.sin(phase) * strength * stepReach[i];
       hips.position.y = (Math.abs(step) * 0.028 - 0.027) * strength + 0.013;
       if (kneel && !feet) hips.position.y -= 0.389 * kneel;
@@ -3133,6 +3040,7 @@ Art.neighbor = (() => {
         hand.rotation.x = carry
           ? -1.497 - 0.102 * step + 0.021 * Math.sin(time * 2.49)
           : -0.211 - wave * 1.489 - (i === 5 && j ? 0.515 : 0);
+        hand.rotation.y = 0;
         hand.rotation.z = wave * Math.sin(7 * time) * 0.229;
         if (wave && walking && !speak) {
           // The watch captain salutes with a free hand. The harbour
@@ -3182,18 +3090,8 @@ Art.neighbor = (() => {
           hand.rotation.z -= d * 0.279 * rests;
         }
       }
-      if (speak) {
-        const { nod, tilt, emphasis, armLift } = speak;
-        head.rotation.x += nod;
-        head.rotation.z = tilt;
-        body.rotation.y += emphasis * 0.095;
-        body.rotation.x += nod * 0.24;
-        const gesture = arms[1];
-        gesture.arm.rotation.x -= armLift * (i === 5 ? 0.18 : 0.314);
-        gesture.arm.rotation.z += armLift * 0.19;
-        gesture.hand.rotation.x -= armLift * (i === 5 ? 0.42 : 0.89);
-        gesture.hand.rotation.z -= emphasis * 0.169;
-      } else head.rotation.z = 0;
+      if (speak) speakTo(i, body, head, arms, time, speak);
+      else head.rotation.z = 0;
       if (kneel) {
         if (!feet && !fold) fold = kneelingSkirt(g, body, legs);
         body.rotation.x += 0.124 * kneel;
@@ -3219,5 +3117,17 @@ Art.neighbor = (() => {
     if (portrait) Art.visage.occlude(g);
     return g;
   }
-  return Object.assign(neighbor, { face, leg, cut, fit, placeHead, cuts, collar, shoulder, hip, stepReach });
+  return Object.assign(neighbor, {
+    face,
+    traits,
+    leg,
+    cut,
+    fit,
+    placeHead,
+    cuts,
+    collar,
+    shoulder,
+    hip,
+    stepReach,
+  });
 })();

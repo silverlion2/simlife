@@ -205,3 +205,100 @@ test("face patches follow the local depth, colour and normal of either side of e
   }
   assert.equal(contours.size, 6, "two residents share the same facial landmarks");
 });
+
+test("residents address the visitor from opposite planted stances and release the pose", () => {
+  const turns = new Set();
+  for (let i = 0; i < 6; i++) {
+    const person = A.neighbor(i, undefined, true);
+    const u = person.userData,
+      head = u.expression.head;
+    const { position } = u.hitSurface.geom.attributes;
+    const neutral = position.array.slice();
+    const wrists = ["left-bracer", "right-bracer"].map((name) => person.getObjectByName(name));
+    const [, shot] = camera(i, person);
+    function pose(clock, level = 2) {
+      shot.clock = clock;
+      u.speak = F.expression(shot, level);
+      u.stride(0.717 + clock, 0, 0);
+      person.updateMatrixWorld(true);
+      const face = point(0, 0, 1).transformDirection(head.matrixWorld);
+      assert(face.z > 0.969, "the head turns away from the visitor");
+      return wrists.map((joint) => joint.localToWorld(point(0, -0.315, 0)));
+    }
+    const held = pose(5.052);
+    const spoken = pose(0.393);
+    turns.add(Math.round(u.coat.rotation.y * 100));
+    const lead = [0, 2, 4].includes(i) ? 1 : 0;
+    const span = held[lead].distanceTo(spoken[lead]);
+    assert(span > 0.08 && span < 0.61, "gesture should start at the coat, " + i + " " + span);
+    const quiet = pose(5.052, 0);
+    const reduced = pose(0.393, 0);
+    assert(quiet[lead].distanceTo(reduced[lead]) < span, "reduced motion softens the gesture");
+    u.speak = null;
+    u.stride(0, 0, 0);
+    assert(position.array.every((v, j) => Math.abs(v - neutral[j]) < 0.000001));
+    A.release(person);
+  }
+  assert(turns.size >= 5);
+});
+
+test("street molds follow the speaking faces without sharing dye or a blink", () => {
+  for (let i = 0; i < 6; i++) {
+    const fit = (compact, hex) => {
+      const m = A.visage.sculpture(i),
+        f = new A.Form(),
+        dye = A.complexion(hex);
+      m.skin(f, dye, compact);
+      const b = f.parts.get(dye.material);
+      return { m, b };
+    };
+    const first = fit(true, 0xbf8366),
+      near = fit(false, 0xbf8366);
+    assert(first.b.idx.length < near.b.idx.length * 0.15, "the map rebuilt a close head");
+    const points = first.b.p.slice(),
+      wool = first.b.c.slice();
+    const dark = fit(true, 0x814527);
+    assert(
+      first.b.c.some((c, j) => Math.abs(c - dark.b.c[j]) > 0.05),
+      "one dye replaced the next",
+    );
+    first.b.p.fill(0);
+    first.b.c.fill(0);
+    const fresh = fit(true, 0xbf8366);
+    assert.deepEqual(fresh.b.p, points);
+    assert.deepEqual(fresh.b.c, wool);
+    let variance = 0,
+      n = 0;
+    for (let j = 0; j < 27; j++)
+      for (let k = 0; k < 37; k++) {
+        const y = -0.126 + j * 0.007,
+          x = (k - 18) * 0.00471;
+        if (Math.abs(x) >= near.m.width(y) * 0.923) continue;
+        const gap = fresh.m.depth(x, y) - near.m.depth(x, y);
+        variance += gap * gap;
+        n++;
+      }
+    assert(Math.sqrt(variance / n) < 0.0018, "the same cheek changed shape during approach");
+    const actor = A.neighbor(i),
+      u = actor.userData;
+    const { head, eyes } = u.expression;
+    const skin = u.hitSurface.parts.find(
+      (part) => part.joint === head && u.hitSurface.geom.attributes.finish.getX(part.offset / 3) === -1,
+    );
+    const time = 0.127 + (3.14 + i * 0.203) * 2 - i * 0.783;
+    u.stride(time + 0.414, 0, 0);
+    const source = skin.p.slice();
+    u.stride(time, 0, 0);
+    assert(eyes.scale.y < 0.1);
+    assert(
+      skin.p.some((v, j) => j % 3 === 1 && Math.abs(v - source[j]) > 0.005),
+      "the compact eyelid stayed up",
+    );
+    u.stride(time + 0.414, 0, 0);
+    assert(
+      source.every((v, j) => Math.abs(skin.p[j] - v) < 0.000001),
+      "blink drift",
+    );
+    A.release(actor);
+  }
+});

@@ -104,6 +104,8 @@ const FrostFaces=(()=>{
     const shape=b.pose;
     const first=shape==="remember"||shape==="ask";
     const soft=feedback===0?.56:1;
+    q.motion=feedback===0?.29:1;
+    q.glance=.551;
     const ease=min(1,t*3.1);
     const energy=pulse(t,.39,12)+pulse(t,1.59,7.1)*.49;
     q.open=syllable?sin(pi*u)**2*(.59+.35*cos(11.1*t)):0;

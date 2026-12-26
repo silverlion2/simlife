@@ -980,3 +980,42 @@ test("the pike is carried by a bent wrist clear of the vambrace, knees and pavin
       A.release(actor);
     }
 });
+
+test("street drivers keep their badge, blink and independent dyes below inspection range", () => {
+  const looks = new Set();
+  for (let i = 0; i < 4; i++) {
+    const duty = order(i),
+      ref = structuredClone(duty);
+    const group = A.residents.porter(duty, i),
+      u = group.userData;
+    const eyes = group.getObjectByName("worker-eyes");
+    const skull = u.worker.skull;
+    const t = 0.193 + (3.143 + 0.164 * skull) * 3 - (skull * 0.451 + i * 0.749 + 0.69);
+    const before = scan(group);
+    looks.add(before.colour);
+    const material = u.hitSurface.draw.material;
+    u.walk(t, null);
+    assert(eyes.scale.y < 0.1);
+    u.walk(t + 0.4, null);
+    assert.equal(eyes.scale.y, 1);
+    assert.equal(u.hitSurface.draw.material, material);
+    assert(!u.approach, "a distant worker loaded the studio model");
+    assert.deepEqual(duty, ref);
+    A.release(group);
+    if (i < 3) {
+      for (const close of [false, true]) {
+        const badges = new Set();
+        for (let rank = 0; rank <= 3; rank++) {
+          const form = new A.Form();
+          A.patrol.uniform(form, i, rank, close);
+          const jacket = form.bake(),
+            info = scan(jacket);
+          badges.add(info.colour);
+          A.release(jacket);
+        }
+        assert.equal(badges.size, 4, "the uniform lost a service stripe");
+      }
+    }
+  }
+  assert.equal(looks.size, 4);
+});

@@ -199,6 +199,7 @@ Art.visage = (() => {
   // No allocations, UV writes, colour upload or geometry replacement in a
   // facial pose. A held look with the eyes open only moves the iris samples.
   function expressions(head, eyes, chin, mouth) {
+    // The compact and speaking rigs use the same lid anchor.
     const tracks = [],
       groups = [head, eyes, chin, mouth];
     for (const group of groups) {
@@ -227,10 +228,52 @@ Art.visage = (() => {
       }
     };
   }
+  const lids = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009];
+  function slit(eyes, i, open) {
+    eyes.scale.y = open;
+    eyes.position.y = (lids[i] - 0.0017) * (1 - open);
+  }
+  // Per-driver phase prevents two carters sharing a sculpt from
+  // blinking together. Hold the lids open during a still inspection.
+  function crewBlink(eyes, skull, t, index, still = false) {
+    const at = (t + skull * 0.451 + index * 0.749 + 0.69) % (3.143 + 0.164 * skull);
+    const open = still ? 1 : clamp(abs(at - 0.193) * 9.7, 0.076, 1);
+    slit(eyes, skull, open);
+    return open;
+  }
+  // The street mesh retains the cheek, lid, bridge and jaw planes of
+  // the conversation rig. Only six unpainted sources exist. Form.mesh
+  // copies their arrays, so neither a new dye nor a pose can reach them.
+  const molds = [];
+  const knots = (bridge, eyes) => [
+    -0.147,
+    -0.135,
+    -0.118,
+    -0.106,
+    -0.093,
+    -0.081,
+    -0.071,
+    -0.061,
+    bridge - 0.01,
+    bridge - 0.005,
+    bridge,
+    bridge + 0.008,
+    -0.016,
+    eyes - 0.015,
+    eyes - 0.005,
+    eyes + 0.001,
+    eyes + 0.009,
+    eyes + 0.017,
+    eyes + 0.028,
+    0.057,
+    0.084,
+    0.122,
+    0.17,
+  ];
   function sculpture(i) {
     const [size, jaw, cheeks, brows, , nose, reach, smile, age] = heads[i];
     const [templeCut, fullness, chinDepth, cavity, span, shift, round, tilt] = planes[i];
-    const eyes = [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][i];
+    const eyes = lids[i];
     const center = [0.0461, 0.0442, 0.0467, 0.0453, 0.0443, 0.0458][i] * size;
     const bridge = -0.037 * reach;
     const width = (y) =>
@@ -338,15 +381,24 @@ Art.visage = (() => {
         curve + 0.311 * curve * (1 - curve) * soft((0.148 - y) / 0.067) * soft((y + 0.146) / 0.052);
       return profile(y, 3) + profile(y, 2) * flat + soft(curve * 2.173) * features;
     }
-    function skin(form, skin) {
+    function cast({ mesh, tints, n, m }, form, paint) {
+      form.mesh(mesh, paint, 0, 0, 0);
+      const buffer = form.parts.get(paint.material).c;
+      const start = buffer.length - tints.length;
+      for (let k = 0; k < tints.length; k++) buffer[start + k] *= tints[k];
+      at = sampler(mesh.attributes.position.array, mesh.attributes.normal.array, buffer.slice(start), n, m);
+    }
+    function skin(form, skin, street = false) {
+      if (street && molds[i]) return cast(molds[i], form, skin);
       const mesh = new T.BufferGeometry(),
         xyz = [],
         idx = [],
         tints = [];
       // Concentrate the knots over the moving face. Spare rings on the
       // back of a cap would never be visible through the folded cloth.
-      const n = 96,
-        m = 72;
+      const rings = street ? knots(bridge, eyes) : null;
+      const n = street ? 36 : 96,
+        m = street ? rings.length - 1 : 72;
       const circles = [];
       for (let k = 0; k <= n; k++) {
         const u = (k / n - 0.5) * 3;
@@ -354,8 +406,9 @@ Art.visage = (() => {
         circles.push([sin(angle), cos(angle)]);
       }
       for (let j = 0; j <= m; j++) {
-        const y =
-          j <= 10
+        const y = street
+          ? rings[j]
+          : j <= 10
             ? mix(-0.147, -0.107, j / 10)
             : j <= 27
               ? mix(-0.107, -0.051, (j - 10) / 17)
@@ -414,12 +467,10 @@ Art.visage = (() => {
       mesh.setIndex(idx);
       mesh.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
       mesh.computeVertexNormals();
-      form.mesh(mesh, skin, 0, 0, 0);
-      const buffer = form.parts.get(skin.material).c;
-      const start = buffer.length - tints.length;
-      for (let k = 0; k < tints.length; k++) buffer[start + k] *= tints[k];
-      at = sampler(mesh.attributes.position.array, mesh.attributes.normal.array, buffer.slice(start), n, m);
-      mesh.dispose();
+      const mold = { mesh, tints: street ? new Float32Array(tints) : tints, n, m };
+      cast(mold, form, skin);
+      if (street) molds[i] = mold;
+      else mesh.dispose();
     }
     const depth = (x, y, n, c) =>
       at ? at(x, y, n, c) : shape(x, y, width(y), sqrt(max(0, 1 - (x / width(y)) ** 2)));
@@ -460,8 +511,8 @@ Art.visage = (() => {
     sheet(
       parts.eyes,
       skin,
-      36,
-      12,
+      parts.portrait ? 36 : 16,
+      parts.portrait ? 12 : 4,
       (u, v, turn) => {
         const [x, y, z, a] = globe(u, v);
         const dx = x - d * (center - 0.00054),
@@ -485,7 +536,7 @@ Art.visage = (() => {
         const offset = 0.00179 * turn * a * soft((0.516 - abs(v - 0.5)) / 0.229);
         return [x + offset, y, z - offset * (0.36 * d + 0.594 * (2 * u - 1)), pigment];
       },
-      "gaze",
+      parts.portrait ? "gaze" : null,
     );
     const high = new T.Color(skin.tint),
       crease = new T.Color(0x693125);
@@ -530,12 +581,12 @@ Art.visage = (() => {
         col.lerp(skinColor, edgeFade);
         return [x, y, z, col, skinNormal, edgeFade];
       };
-      sheet(f, skin, 24, 8, lid, "lid");
+      sheet(f, skin, parts.portrait ? 24 : 8, parts.portrait ? 8 : 2, lid, "lid");
       sheet(
         f,
         skin,
-        24,
-        2,
+        parts.portrait ? 24 : 8,
+        parts.portrait ? 2 : 1,
         (u, t, closed) => {
           const [x, y, z, c] = lid(u, 0, closed);
           const r = pow(max(0, sin(pi * u)), 0.618);
@@ -546,7 +597,7 @@ Art.visage = (() => {
         },
         "lid",
       );
-      if (!up) continue;
+      if (!up || !parts.portrait) continue;
       const rng = Art.random(9811 + d + i * 613);
       for (let k = 0; k < 17; k++) {
         const u = 0.154 + (k + 0.532 * rng()) * 0.048;
@@ -596,7 +647,7 @@ Art.visage = (() => {
     };
     const rng = Art.random(16725 + i * 57 + d);
     const eyebrow = parts.brows;
-    sheet(eyebrow, skin, 22, 4, (u, v) => {
+    sheet(eyebrow, skin, parts.portrait ? 22 : 8, parts.portrait ? 4 : 2, (u, v) => {
       const [x, y, z] = line(u, v);
       const shadeFactor = 0.433 + 0.521 * sin(v * pi) + 0.246 * sin(pi * u);
       return [
@@ -609,6 +660,7 @@ Art.visage = (() => {
           .lerp(new T.Color(skin.tint), 0.56 * (1 - soft(u / 0.13))),
       ];
     });
+    if (!parts.portrait) return;
     for (let j = 0; j < 49; j++) {
       const a = (j + 0.7 * rng()) * 0.0196;
       const span = 0.041 + 0.103 * rng();
@@ -652,8 +704,8 @@ Art.visage = (() => {
     sheet(
       parts.mouth,
       skin,
-      32,
-      6,
+      parts.portrait ? 32 : 12,
+      parts.portrait ? 6 : 2,
       (s, t, opened) => {
         const u = s * 2 - 1,
           w = abs(u),
@@ -673,8 +725,8 @@ Art.visage = (() => {
       sheet(
         up ? f : parts.chin,
         skin,
-        32,
-        8,
+        parts.portrait ? 32 : 12,
+        parts.portrait ? 8 : 3,
         (s, t, opened) => {
           const u = s * 2 - 1,
             w = abs(u),
@@ -1190,28 +1242,37 @@ Art.visage = (() => {
   function face(f, i, p, parts) {
     const m = sculpture(i);
     const [skin] = p;
-    m.skin(f, skin);
+    const close = parts.portrait;
+    m.skin(f, skin, !close);
     const blush = complexion(blend(skin, 0xa44734, 0.45));
     const rng = Art.random(31176 + i * 7311);
     for (const d of sides) {
       glance(i, d, m, f, p, parts);
-      complexionMarks(f, i, d, m, skin, rng);
+      if (close) complexionMarks(f, i, d, m, skin, rng);
       const ear = m.width(-0.024) * d;
-      f.orb(skin, ear, -0.019, 0.002, 0.052, 0.079, 0.047, -0.234, 0, -d * 0.31);
-      f.orb(blush, ear + 0.008 * d, -0.016, 0.018, 0.023, 0.051, 0.018, -0.31, 0, -d * 0.24);
-      f.orb(blush, ear + 0.001 * d, -0.052, 0.009, 0.029, 0.029, 0.033);
+      if (!close) {
+        f.rock(skin, ear, -0.019, 0.002, 0.054, 0.082, 0.049, -0.234, 0, -d * 0.31);
+        f.rock(blush, ear + 0.008 * d, -0.016, 0.017, 0.023, 0.051, 0.018, -0.31, 0, -d * 0.24);
+      } else {
+        f.orb(skin, ear, -0.019, 0.002, 0.052, 0.079, 0.047, -0.234, 0, -d * 0.31);
+        f.orb(blush, ear + 0.008 * d, -0.016, 0.018, 0.023, 0.051, 0.018, -0.31, 0, -d * 0.24);
+        f.orb(blush, ear + 0.001 * d, -0.052, 0.009, 0.029, 0.029, 0.033);
+      }
       // Cast bronze with a pearl or a pendant.
       if (i === 1 || i === 3 || i === 5) {
         const x = ear + 0.012 * d;
         f.rock(gold, x, -0.056, 0.024, 0.012, 0.012, 0.014);
-        f.hoop(gold, x, -0.079, 0.021, i === 3 ? 0.014 : 0.021, 0.0029, 0.08, d * 0.24, 0, 24);
+        f.hoop(gold, x, -0.079, 0.021, i === 3 ? 0.014 : 0.021, 0.0029, 0.08, d * 0.24, 0, close ? 24 : 10);
         if (i === 3) f.rock(gold, x, -0.103, 0.019, 0.014, 0.033, 0.013);
-        else f.orb(pearl, x, -0.101, 0.021, 0.008, 0.01, 0.008);
+        else if (close) f.orb(pearl, x, -0.101, 0.021, 0.008, 0.01, 0.008);
+        else f.rock(pearl, x, -0.101, 0.021, 0.009, 0.011, 0.009);
       }
     }
-    locks(f, i, p, m);
-    if (i === 0) salt(f, m, p);
-    if (i === 0 || i === 4) whiskers(f, i, m, p);
+    if (close) {
+      locks(f, i, p, m);
+      if (i === 0) salt(f, m, p);
+      if (i === 0 || i === 4) whiskers(f, i, m, p);
+    }
     speak(i, m, f, p, parts);
   }
   // A gathered linen blouse, an overlap under the hood, a cravat
@@ -1946,5 +2007,7 @@ Art.visage = (() => {
     hood,
     fabric,
     expressions,
+    slit,
+    crewBlink,
   };
 })();

@@ -74,8 +74,40 @@ Art.streetcraft = (() => {
       n,
     );
   }
-  function hat(f, id, p) {
-    const [, , shine, coat] = p;
+  function hat(f, id, p, street = false) {
+    const [, , shine] = p;
+    if (street && id === 0) {
+      for (const d of sides) {
+        f.sweep(
+          brass,
+          [
+            [d * 0.153, 0.06, 0.064, 0.009],
+            [d * 0.143, 0.132, 0.033, 0.009],
+            [d * 0.089, 0.189, -0.002, 0.009],
+            [0, 0.217, -0.006, 0.006],
+          ],
+          4,
+        );
+        f.sweep(
+          saddle,
+          [
+            [d * 0.133, 0.065, 0.049, 0.009],
+            [d * 0.121, -0.042, 0.054, 0.014],
+            [d * 0.09, -0.115, 0.065, 0.008],
+          ],
+          4,
+        );
+      }
+      return;
+    }
+    if (street && id === 1) {
+      for (const d of sides) {
+        f.hoop(brass, 0.049 * d, 0.013, 0.138, 0.036, 0.0036, 0, 0.143 * d, 0, 10);
+        f.beam(brass, [d * 0.083, 0.013, 0.131], [d * 0.131, 0.005, 0.019], 0.006);
+      }
+      f.beam(brass, [-0.015, 0.012, 0.142], [0.015, 0.012, 0.142], 0.006);
+      return;
+    }
     if (id === 0) {
       // Sewn leather nape, pressed copper ribs, studs and brass bell.
       const arc = [];
@@ -146,7 +178,7 @@ Art.streetcraft = (() => {
         f.rod(boot, d * 0.061, 0.119, 0.129, 0.107, 0.044, 0.105, half, 0.207 * d);
         f.rod(brass, d * 0.061, 0.119, 0.151, 0.096, 0.018, 0.096, half, 0.207 * d);
         f.rod(lacquer(0x244253), d * 0.061, 0.119, 0.162, 0.081, 0.012, 0.081, half, 0.207 * d);
-        f.hoop(gold, d * 0.061, 0.119, 0.166, 0.042, 0.005, 0, 0.207 * d, 0, 14);
+        if (!street) f.hoop(gold, d * 0.061, 0.119, 0.166, 0.042, 0.005, 0, 0.207 * d, 0, 14);
         f.sweep(
           pewter,
           [
@@ -166,14 +198,8 @@ Art.streetcraft = (() => {
       f.rock(shine, 0.098, 0.067, 0.07, 0.022, 0.031, 0.017);
     }
   }
-  function portrait(parent, skull, p, id) {
-    const parts = {
-      eyes: new Form(),
-      mouth: new Form(),
-      brows: new Form(),
-      chin: new Form(),
-      portrait: true,
-    };
+  function portrait(parent, skull, p, id, index) {
+    const parts = Art.neighbor.traits(true);
     const face = Art.neighbor.face(skull, p, id ?? -1, parts);
     hat(face, id, p);
     const head = mount(parent, face);
@@ -183,12 +209,9 @@ Art.streetcraft = (() => {
       mouth = mount(head, parts.mouth),
       brows = mount(head, parts.brows);
     const pose = Art.visage.expressions(head, eyes, chin, mouth);
-    return (time, phase, pace, attention, held, look) => {
+    return (time, phase, pace, attention, held, look, steady) => {
       const q = time + skull * 0.451;
-      const close = (q + 0.69) % (3.143 + 0.164 * skull);
-      const slit = clamp(abs(close - 0.193) * 9.7, 0.076);
-      eyes.scale.y = slit;
-      eyes.position.y = ([0.008, 0.011, 0.009, 0.01, 0.017, 0.009][skull] - 0.0017) * (1 - slit);
+      const slit = Art.visage.crewBlink(eyes, skull, time, index, steady && held);
       const nod = held ? 0.5 + 0.5 * sin(2.317 * q) : 0;
       pose(Math.min(1, (1 - slit) / 0.924), sin(time * 1.907 + skull) * cos(q * 0.613), 0.142 * nod);
       brows.position.y = nod * 0.003 - (1 - slit) * 0.003;
@@ -198,7 +221,7 @@ Art.streetcraft = (() => {
       head.rotation.z = -0.047 * look + 0.018 * sin(q * 1.672);
     };
   }
-  function serviceBelt(f, id, coat, trim, rank) {
+  function serviceBelt(f, id, trim) {
     welt(f, boot, 0.818, 0.199, 0.083, 0.859, 18);
     welt(f, brass, 0.817, 0.202, 0.014, 0.86, 18);
     welt(f, saddle, 0.878, 0.192, 0.015, 0.87, 18);
@@ -213,21 +236,14 @@ Art.streetcraft = (() => {
       for (let i = 0; i < 4; i++)
         f.rock(trim, d * (0.061 + 0.027 * i), 0.85, 0.17 - 0.012 * i, 0.013, 0.014, 0.011);
     }
-    // The service stripe counts the very same rank as the watch panel.
-    for (let n = 0; n < min(4, rank); n++) {
-      const y = 1.141 - 0.022 * n;
-      f.beam(gold, [0.101, y, 0.154], [0.129, y - 0.009, 0.149], 0.008, 0.011);
-      f.beam(gold, [0.128, y - 0.009, 0.149], [0.144, y, 0.137], 0.008, 0.011);
-    }
+    // The front straps, badge and grade are sewn by Art.patrol.uniform.
     if (id == null) return;
     for (const d of sides) {
       f.box(saddle, 0.247 * d, 0.84, 0.086, 0.049, 0.063, 0.077);
       f.rod(brass, 0.279 * d, 0.846, 0.075, 0.054, 0.036, 0.054, half);
       f.rock(gold, 0.262 * d, 0.847, 0.128, 0.019, 0.023, 0.011);
     }
-    // Badge on the left breast. A billet book or medicine satchel sits
-    // directly under the shoulder strap, clear of the driver's wrists.
-    Art.patrol.seal(f, id, -0.102, 1.121, 0.12, 0.054);
+    // A medicine satchel sits under the strap clear of the driver's wrists.
     const tone = id === 1 ? 0x5a765b : id === 2 ? 0x3b5571 : 0x8d3522;
     f.box(hide(tone), 0, 1.001, -0.202, 0.346, 0.297, 0.145, 0.049);
     f.box(saddle, 0, 1.074, -0.267, 0.354, 0.121, 0.069, 0.094);
@@ -332,38 +348,7 @@ Art.streetcraft = (() => {
           6,
         );
       }
-      const strap = id === 1 ? hide(0xedc885) : belt;
-      f.sweep(
-        strap,
-        [
-          [d * 0.111, 0.959, -0.193, 0.026],
-          [d * 0.143, 1.192, -0.141, 0.026],
-          [d * 0.136, 1.231, -0.031, 0.027],
-          [d * 0.154, 1.222, 0.071, 0.026],
-          [d * 0.16, 1.156, 0.132, 0.023],
-          [d * 0.135, 0.983, 0.139, 0.022],
-          [d * 0.119, 0.856, 0.116, 0.024],
-        ],
-        8,
-      );
-      f.box(trim, d * 0.153, 1.079, 0.142, 0.043, 0.063, 0.018, 0.159, 0, -d * 0.182);
-      f.box(belt, d * 0.154, 1.078, 0.152, 0.023, 0.039, 0.011, 0.159, 0, -d * 0.182);
-      const lapel = id === 0 ? 0x631f18 : id === 2 ? 0x264060 : lining;
-      f.face(lapel, [
-        [d * 0.161, 1.205, 0.121],
-        [d * 0.073, 1.23, 0.147],
-        [0.009 * d, 1.008, 0.18],
-        [d * 0.13, 1.146, 0.175],
-      ]);
-      f.sweep(
-        trim,
-        [
-          [d * 0.147, 1.212, 0.118, 0.007],
-          [d * 0.132, 1.146, 0.174, 0.006],
-          [d * 0.011, 1.009, 0.184, 0.003],
-        ],
-        5,
-      );
+      // The lapels and straps share the low-detail cut.
       for (let n = 0; n < 3; n++) {
         const t = n / 2;
         f.rod(trim, d * 0.051, 0.926 + t * 0.126, 0.158 + 0.021 * t, 0.023, 0.017, 0.022, half);
@@ -385,29 +370,8 @@ Art.streetcraft = (() => {
       17,
     );
     welt(f, trim, 1.261, 0.143, 0.012, 0.814);
-    if (id === 0) {
-      // Fire-resistant outer wrap and cross-buckled leather bib.
-      f.turn(
-        lacquer(0x851e13),
-        0,
-        0,
-        0,
-        [
-          [1.14, 0.257],
-          [1.176, 0.229],
-          [1.201, 0.223],
-          [1.249, 0.139],
-        ],
-        0.752,
-        16,
-      );
-      welt(f, gold, 1.139, 0.259, 0.015, 0.76);
-      f.box(boot, 0, 0.989, 0.179, 0.203, 0.23, 0.031);
-      f.box(saddle, 0, 0.941, 0.196, 0.169, 0.085, 0.023);
-      for (const d of sides) f.rock(gold, d * 0.079, 0.952, 0.216, 0.011, 0.011, 0.009);
-      f.rod(trim, 0, 1.047, 0.201, 0.073, 0.024, 0.073, half);
-      leaf(f, 0xf26427, light, [0, 1.018, 0.216], [0.013, 1.073, 0.216], 0.017);
-    } else if (id === 1) {
+    if (id === 1) {
+      // The medicine crew alone wears a long cape.
       // A fitted mantle. Its centre runs behind the satchel instead of
       // filling the whole back with a solid tube.
       const points = Array.from({ length: 17 }, (_, n) => {
@@ -441,29 +405,7 @@ Art.streetcraft = (() => {
           points[d < 0 ? 0 : 16].map((p) => [...p, 0.006]),
           5,
         );
-      const apron = [
-        [1.16, 0.114, 0.197],
-        [1.061, 0.112, 0.189],
-        [0.914, 0.103, 0.162],
-        [0.851, 0.098, 0.164],
-        [0.694, 0.134, 0.189],
-        [0.568, 0.151, 0.211],
-      ];
-      for (const d of sides) {
-        const edge = apron.map(([y, w, z]) => [w * d, y, z - 0.023]);
-        for (let j = 1; j < edge.length; j++) {
-          const [ya, , za] = apron[j - 1],
-            [yb, , zb] = apron[j];
-          f.face(linen, [[0, ya, za], [0, yb, zb], edge[j], edge[j - 1]]);
-        }
-        f.sweep(
-          0xd5a95d,
-          edge.map((v) => [...v, 0.007]),
-          5,
-        );
-      }
-      f.box(lacquer(0x307051), 0, 1.021, 0.191, 0.023, 0.109, 0.011);
-      f.box(lacquer(0x307051), 0, 1.021, 0.191, 0.091, 0.024, 0.012);
+      // The apron is fitted over the shared mantle.
     } else if (id === 2) {
       f.turn(
         saddle,
@@ -479,7 +421,7 @@ Art.streetcraft = (() => {
         0.794,
         17,
       );
-      f.box(hide(0x74492d), 0, 1.005, 0.167, 0.247, 0.284, 0.041);
+      // Brass punches and chisel pocket below the broad belt.
       f.box(boot, 0.009, 0.698, 0.191, 0.161, 0.136, 0.039);
       for (let j = 0; j < 3; j++)
         f.rod(
@@ -495,30 +437,9 @@ Art.streetcraft = (() => {
           (j - 1) * 0.115,
         );
       f.box(saddle, 0.009, 0.716, 0.216, 0.157, 0.073, 0.02);
-    } else {
-      f.sweep(
-        linen,
-        [
-          [-0.078, 1.256, 0.081, 0.031],
-          [0, 1.216, 0.168, 0.038],
-          [0.067, 1.251, 0.086, 0.029],
-        ],
-        7,
-      );
-      f.sweep(
-        0xcaa881,
-        [
-          [0.023, 1.221, 0.169, 0.023],
-          [0.055, 1.12, 0.18, 0.032],
-          [0.039, 1.039, 0.186, 0.027],
-        ],
-        6,
-      );
-      f.box(saddle, -0.049, 0.986, 0.174, 0.153, 0.143, 0.032);
-      f.box(belt, -0.053, 1.036, 0.196, 0.148, 0.046, 0.018);
-      f.rock(gold, -0.026, 1.021, 0.209, 0.023, 0.022, 0.012);
     }
-    serviceBelt(f, id, coat, trim, rank);
+    Art.patrol.uniform(f, id, rank, true);
+    serviceBelt(f, id, trim);
     return mount(parent, Art.neighbor.fit(f, skull, true), 0, -Art.neighbor.hip, 0);
   }
   function gauntlet(parent, d, id, paint) {
@@ -1365,7 +1286,7 @@ Art.streetcraft = (() => {
     const coat = palette[3],
       trim = alloy(palette[4]);
     const torso = tunic(pivot, id, palette, delivery.level ?? 1, skull);
-    const look = portrait(torso, skull, palette, id);
+    const look = portrait(torso, skull, palette, id, index);
     const arms = sides.map((d) => arm(root, d, id, coat, trim, skull));
     const legs = sides.map((d) => leg(root, d));
     const carriage = Art.handcarts.make(root, delivery, coat);
@@ -1403,7 +1324,7 @@ Art.streetcraft = (() => {
       chest.multiplyMatrices(pivot.matrix, torso.matrix);
       visit?.act(time, m, chest, held, face, steady);
       const check = (visit?.show || 0) * (0.5 + 0.5 * sin(now * 2.261));
-      look(time, phase, pace, held ? 1 - check * 3.71 : abs(face) * 0.38, held, face);
+      look(time, phase, pace, held ? 1 - check * 3.71 : abs(face) * 0.38, held, face, steady);
       for (const a of arms) a.move(chest, visit);
       for (const foot of legs) foot.plant(drop);
       cloth();
@@ -1525,5 +1446,5 @@ Art.streetcraft = (() => {
     rig.paint(time, u.haul, held ? 0 : u.haul.pace, held, glance, visitor?.steady);
     return true;
   }
-  return { work, focus, walker, resident, fingers, prune, glass, reach, drape };
+  return { work, focus, walker, resident, fingers, prune, glass, reach, drape, hat };
 })();
