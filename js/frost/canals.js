@@ -63,16 +63,22 @@ Art.canals = (() => {
     return sky;
   }
   // Preserve a stratified skyline instead of flattening every building
-  // beyond the normal arena fog into the same ink. Both rendering paths
-  // apply the thin layer of sea smoke in the output colour space.
+  // beyond the normal arena fog into the same ink. Convert the silver
+  // veil from linear light just once at the boundary of each pass. The
+  // cached coast writes to a texture and the cargo to the screen.
   const haar = `
     vec3 tidalMist(vec3 rgb, vec3 at, float depth) {
+      if(depth<=16.)return rgb;
+      // Cargo can land directly on an sRGB framebuffer. The distant
+      // street is cached in linear light. Blend both in the latter.
+      if(linearToOutputTexel(vec4(.5)).r>.55)
+        rgb=sRGBTransferEOTF(vec4(rgb,1.)).rgb;
       float distanceBand=smoothstep(23.,114.,depth);
       float eddy=sin(at.z*.256+sin(at.x*.169)*1.57)+.45*sin(dot(at.xz,vec2(.471,.229)));
       float veil=1.-smoothstep(.15,8.59+eddy*1.46,at.y);
-      vec3 silver=vec3(.568,.626,.691)+vec3(.033,.036,.046)*eddy;
-      float stripe=.23*veil*smoothstep(16.,52.,depth);
-      return mix(rgb, silver, .52*distanceBand+stripe);
+      vec3 silver=vec3(.394,.497,.603)+vec3(.037,.042,.053)*eddy;
+      float stripe=.241*veil*smoothstep(16.,52.,depth);
+      return linearToOutputTexel(vec4(mix(rgb,silver,.46*distanceBand+stripe),1.)).rgb;
     }
   `;
 
@@ -161,15 +167,25 @@ Art.canals = (() => {
   }
   function canalBed(time, palette) {
     const shader = new T.ShaderMaterial({
+      fog: true,
       uniforms: {
+        ...T.UniformsUtils.clone(T.UniformsLib.fog),
         clock: time,
         low: { value: new T.Color(palette.water[0]) },
         tide: { value: new T.Color(palette.water[1]) },
         crest: { value: new T.Color(palette.water[2]) },
       },
       vertexShader: `varying vec3 wPos;
-        void main(){wPos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);}`,
+        #include <fog_pars_vertex>
+        void main(){
+          wPos=(modelMatrix*vec4(position,1.)).xyz;
+          vec4 mvPosition=viewMatrix*vec4(wPos,1.);
+          gl_Position=projectionMatrix*mvPosition;
+          #include <fog_vertex>
+        }`,
       fragmentShader: `varying vec3 wPos;
+        ${haar}
+        #include <fog_pars_fragment>
         uniform float clock;
         uniform vec3 low,tide,crest;
         float chop(vec2 p){
@@ -192,10 +208,19 @@ Art.canals = (() => {
           }
           gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
+          // The same sea fog crosses the freight, the quay wall and
+          // all the way down the open lanes between the buildings.
+          #ifdef USE_FOG
+          if(!isOrthographic){
+            #include <fog_fragment>
+            gl_FragColor.rgb=tidalMist(gl_FragColor.rgb,wPos,vFogDepth);
+          }
+          #endif
         }`,
       side: T.DoubleSide,
     });
     const m = new T.Mesh(new T.PlaneGeometry(242, 242), shader);
+    m.name = "Tidal lanes";
     m.rotation.x = -pi / 2;
     m.position.y = -1.436;
     // Let the solid quay fill depth before shading the water below it.

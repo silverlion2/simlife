@@ -5226,6 +5226,18 @@ async function render() {
       const still = pixels();
       ensure(delta(still, right) > 730 && !L.uniforms.roomGlow.value[0].w, "torch did not go out");
       ensure(delta(still, pixels()) === 0, "lighting flicker at rest");
+      const wetCalls = gl.info.render.calls,
+        faces = gl.info.render.triangles;
+      room.userData.rain = new T.Vector2(1, 0.615);
+      const wet = pixels();
+      ensure(delta(wet, still, 0, 0.45) > 1500 && delta(wet, still, 0.55, 1) > 1500, "wet finish missing");
+      ensure(delta(wet, pixels()) === 0, "water moving while the view is frozen");
+      ensure(gl.info.render.calls === wetCalls && gl.info.render.triangles === faces, "extra rain mesh");
+      delete room.userData.rain;
+      ensure(
+        delta(still, pixels()) === 0 && L.uniforms.roomRain.value.x === 0,
+        "rain followed a dry fitting",
+      );
       // Roll only the camera. A highlight glued to the screen would move.
       focus.rotation.z = Math.PI;
       const roll = pixels();
@@ -8550,6 +8562,85 @@ async function render() {
     totals.fitting = { pan, patterns: patterns.size, stamps };
   }
   await testTreads();
+
+  function testWetSteps() {
+    const floor = new T.Mesh(new T.PlaneGeometry(96, 96), new T.MeshStandardMaterial());
+    const paving = Art.paving.attach(floor);
+    const input = { uniforms: {}, fragmentShader: "#include <opaque_fragment>" };
+    floor.material.onBeforeCompile(input);
+    const rain = paving.rain();
+    const marks = input.uniforms.soleWaves.value;
+    const heard = [],
+      scars = [];
+    const v = {
+      scene: new T.Scene(),
+      camera: new T.PerspectiveCamera(52, 1, 0.02, 100),
+      t: 4,
+      feedback: 1,
+      paving,
+      fx: [],
+      footSound: (o) => heard.push(o),
+      timed: (o) => {
+        scars.push(o);
+        v.scene.add(o);
+      },
+      game: { h: { x: 0, z: 0 }, s: Frost.initial(79), zone: 0 },
+    };
+    const batch = FrostFX.treads.create(v);
+    const f = { d: 1, kind: "plant", strike: 0.9, stampX: 0, stampZ: 0.1, heading: 0.7 };
+    const state = { feet: [f], steps: 1 };
+    const actor = (v.hero = { userData: { footsteps: { state } }, scale: { y: 1 } });
+    const press = (expected) => {
+      batch.contact(actor, true);
+      batch.contact(actor, true);
+      ensure(heard.length === expected && heard.at(-1).film > 0.69, "wet foley " + expected);
+      ensure(heard.at(-1).material !== "water", "puddle changed foot traction");
+      v.t += 0.032;
+      batch.update();
+      const geo = batch.mesh.geometry;
+      const quads = geo.drawRange.count / 6;
+      ensure(batch.mesh.visible && quads > 0 && quads <= 256, "missing or unbounded splash");
+      ensure(geo.attributes.position.array.subarray(0, quads * 12).every(Number.isFinite), "invalid droplet");
+      return quads;
+    };
+    const plant = press(1);
+    ensure(marks[0].y === -0.1 && marks[0].z === 4 && marks[1].w === 0, "stamp detached from rain grid");
+    const fall = marks[0].w;
+    f.scuff = { id: 55, x: 0, z: 0.1, dx: 0.147, dz: 0, speed: 5 };
+    press(2);
+    const skid = marks[1].w;
+    ensure(skid > 0 && skid < fall && heard[1].scrape, "slip as hard as heel strike");
+    f.scuff = { ...f.scuff, dx: 0.21 };
+    press(2);
+    ensure(marks[0].z === 4, "one slide restarted the wave");
+    batch.strike({
+      ground: heard[0].material,
+      x: 0,
+      z: 0.1,
+      angle: 0,
+      point: { arm: 2 },
+      soft: true,
+      force: 1.19,
+    });
+    const strike = marks[0].w;
+    ensure(scars[0].position.z === 0.1 && strike > fall, "heavy gouge lost splash");
+    v.t += 9;
+    batch.update();
+    ensure(!batch.mesh.visible, "splash still active after draining");
+    const before = JSON.stringify(marks);
+    v.feedback = 0;
+    state.steps++;
+    f.scuff = null;
+    const muted = press(3);
+    ensure(plant > muted + 10 && before === JSON.stringify(marks), "spray in reduced mode");
+    Art.release(v.scene);
+    rain.material.dispose();
+    rain.geometry.dispose();
+    floor.material.dispose();
+    floor.geometry.dispose();
+    totals.wet = { plant, muted, skid, fall, strike };
+  }
+  testWetSteps();
 
   function testWeights() {
     // Inspect both the forge turntable and the moving field mesh. Each

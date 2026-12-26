@@ -95,6 +95,11 @@ const FrostPursuit = (() => {
     };
     view.landscape.traverse(visit);
     view.monuments?.traverse(visit);
+    // Timber is a separate moving assembly. It shares the ground's
+    // aerial perspective even when drawn after the scenery cache.
+    if (view.game.delve) view.freight?.traverse((o) => {
+      if (o.material && !o.material.transparent) visit(o);
+    });
     return {
       update(h, eye, height = 1.186) {
         center.set(h.x, height, h.z);

@@ -26,6 +26,7 @@ async function inspect() {
     ankleStep: 0,
     lining: 0,
     portraits: 0,
+    crops: 0,
     landings: 0,
   };
   const check = (ok, note) => {
@@ -266,6 +267,65 @@ async function inspect() {
     check(p.radius < zoom, "ordinary sword remains zoomed out");
     Art.release(actor);
   }
+  function foreground(game, actor, subject) {
+    // A second frozen enemy can stand in the lens when inspecting the
+    // creature behind it. Locate the actual front plate along the sightline.
+    const target = game.h;
+    const camera = new T.PerspectiveCamera(49.5, 1.6, 0.093, 184);
+    const direction = new T.Vector3(0, 0, -1);
+    const from = new T.Vector3(subject.x, 1.34, subject.z + 6);
+    const hit = new T.Raycaster(from, direction).intersectObject(actor.userData.hitSurface.draw, false)[0];
+    check(hit, "cannot locate front plate in F3");
+    camera.position.copy(hit.point).addScaledVector(direction, -0.138);
+    camera.updateMatrixWorld();
+    const shutter = { all: [target, subject], index: 0 },
+      shadowMap = { needsUpdate: false };
+    let during = null,
+      fail = false;
+    const view = {
+      frozen: shutter,
+      camera,
+      quality: "fast",
+      units: new Map([[subject, actor]]),
+      gl: {
+        shadowMap,
+        render() {
+          during = actor.visible;
+          if (fail) throw Error("cancelled export");
+        },
+      },
+    };
+    function render(expected) {
+      const matrix = camera.matrixWorld.clone();
+      const before = actor.visible;
+      during = null;
+      try {
+        FrostStill.render(view);
+      } catch (e) {
+        if (!fail || e.message !== "cancelled export") throw e;
+      }
+      check(during === expected && actor.visible === before, "clipped actor leaked from F3");
+      check(camera.matrixWorld.equals(matrix), "F3 changed manual framing");
+      totals.crops++;
+    }
+    render(false);
+    check(shadowMap.needsUpdate, "foreground shadow remained");
+    shadowMap.needsUpdate = false;
+    fail = true;
+    render(false);
+    fail = false;
+    check(!shadowMap.needsUpdate, "unchanged crop refreshed shadow");
+    shutter.index = 1;
+    render(true);
+    check(shadowMap.needsUpdate, "subject shadow not restored");
+    shutter.index = 0;
+    camera.position.z += 1.87;
+    camera.updateMatrixWorld();
+    render(true);
+    actor.visible = false;
+    render(false);
+    actor.visible = true;
+  }
   function submerged() {
     const game = new Frost.World(
       Frost.initial(0),
@@ -301,6 +361,7 @@ async function inspect() {
         return lit;
       };
       const rest = line();
+      if (!i) foreground(game, actor, u);
       FrostHollows.begin(game, u, i);
       u.order.t = u.order.max * 0.07;
       const cast = line();

@@ -726,8 +726,10 @@
           const m = view?.camera.matrixWorld.elements;
           const pan = m ? (m[0] * dx + m[2] * dz) / 4.96 : dx / 5;
           const distance = Math.hypot(dx, dz);
-          if (type === "groundStrike") music.ground(p, pan, distance, !!game.delve);
-          else
+          if (type === "groundStrike") {
+            const film = view?.paving?.depth(p.x, p.z);
+            music.ground(film ? { ...p, film } : p, pan, distance, !!game.delve);
+          } else
             music.impact(
               type === "contact" || type === "shieldHit" ? p : { ...p, bump: true },
               pan,

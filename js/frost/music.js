@@ -15,7 +15,11 @@ const FrostMusic = (() => {
       ? 1
       : game.town
         ? 0
-        : game.finale || game.zone === 3 || game.siege || game.wreck || (game.delve && game.delve.stations[1].spawned)
+        : game.finale ||
+            game.zone === 3 ||
+            game.siege ||
+            game.wreck ||
+            (game.delve && game.delve.stations[1].spawned)
           ? 3
           : 2;
   function create(ctx) {
@@ -721,6 +725,7 @@ const FrostMusic = (() => {
       substrate(
         {
           material: p.ground,
+          film: p.film,
           hero: true,
           land: true,
           right: false,
@@ -793,13 +798,21 @@ const FrostMusic = (() => {
     }
     function substrate(p, now, strike) {
       const sole = strike ? 0 : p.sole || 0;
+      // Two cached water depths per dry recording. Never key the cache by position.
+      const depth = FrostFoley.filmDepth(p.film);
       const id =
-        p.material + "/" + sole + (p.scrape ? "-skid" : "") + (strike ? "-hit" : p.right ? "-R" : "-L");
+        p.material +
+        "/" +
+        sole +
+        (p.scrape ? "-skid" : "") +
+        (strike ? "-hit" : p.right ? "-R" : "-L") +
+        (depth ? "/rain" + depth : "");
       let buffer = footsteps.get(id);
       if (!buffer) {
-        const pcm = p.scrape
+        const dry = p.scrape
           ? FrostFoley.scrape(ctx.sampleRate, p.material, p.right, sole)
           : FrostFoley.render(ctx.sampleRate, p.material, p.right, strike, sole);
+        const pcm = depth ? FrostFoley.spray(ctx.sampleRate, dry, p.right, depth, p.scrape, strike) : dry;
         buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
         buffer.copyToChannel(pcm, 0);
         footsteps.set(id, buffer);

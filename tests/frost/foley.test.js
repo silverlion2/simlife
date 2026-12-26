@@ -172,3 +172,34 @@ test("mounted soles color landings and scrapes on each walking surface without r
     }
   }
 });
+
+test("a shallow film adds a second transient without replacing the tread or extending the voice", () => {
+  const delta = (a, b) => Math.sqrt(a.reduce((sum, x, i) => sum + (x - b[i]) ** 2, 0) / a.length);
+  assert.deepEqual([undefined, 0, 0.15, 0.151, 0.69, 0.691, 1].map(F.filmDepth), [0, 0, 0, 0.5, 0.5, 1, 1]);
+  for (const rate of [44100, 48000])
+    for (const surface of ["stone", "earth"]) {
+      for (const right of [true, false])
+        for (const kind of ["heel", "skid", "slam"]) {
+          const skid = kind === "skid",
+            slam = kind === "slam";
+          const dry = skid ? F.scrape(rate, surface, right, 2) : F.render(rate, surface, right, slam, 2);
+          const saved = dry.slice();
+          const wet = (level, buf = dry) => F.spray(rate, buf, right, level, skid, slam);
+          assert.equal(wet(0), dry);
+          const shallow = wet(0.5),
+            deep = wet(1);
+          assert.deepEqual(deep, wet(1));
+          assert.deepEqual(dry, saved);
+          assert(delta(deep, dry) > 1.85 * delta(shallow, dry) && delta(shallow, dry) > 0.008);
+          for (const pcm of [shallow, deep]) {
+            assert.equal(pcm.length, dry.length);
+            assert(pcm.every((x) => Number.isFinite(x) && Math.abs(x) < 1));
+            assert.equal(Math.abs(pcm.at(-1)), 0);
+          }
+          if (!slam) {
+            const studs = skid ? F.scrape(rate, surface, right, 3) : F.render(rate, surface, right, false, 3);
+            assert(delta(wet(1, studs), deep) > 0.01);
+          }
+        }
+    }
+});

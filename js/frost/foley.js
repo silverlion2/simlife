@@ -187,6 +187,45 @@ const FrostFoley = (() => {
       data[i] = Math.tanh(data[i] * 1.483) * Math.min(1, (data.length - i - 1) / (rate * 0.028));
     return data;
   }
+  // The heel still hits the stone underneath a thin puddle. Mix a
+  // separate burst of air and collapsing droplets into that recording,
+  // preserving the sole and the timing of the first impact.
+  function filmDepth(value) {
+    return value > 0.69 ? 1 : value > 0.15 ? 0.5 : 0;
+  }
+  function spray(rate, dry, right, depth, slide = false, slam = false) {
+    if (!(depth > 0)) return dry;
+    const { tone, rasp, random, data } = instrument(
+      rate,
+      right ? 1.034 : 0.972,
+      (right ? 729 : 137) + (slam ? 75 : slide ? 148 : 0),
+      dry.length / rate,
+    );
+    const gain = Math.min(1, depth) * (slam ? 1.13 : slide ? 0.692 : 0.86);
+    rasp(0.002, 1787, 0.024, 0.345, 0.0019);
+    rasp(slide ? 0.021 : 0.011, 4198, slide ? 0.058 : 0.036, 0.411, 0.0031);
+    // The smaller air pockets break first. The return spray scatters
+    // over time. A sliding sole leaves a longer, less forceful trail.
+    const count = slam ? 41 : slide ? 24 : 30;
+    for (let k = 0; k < count; k++) {
+      const u = random();
+      const t = 0.013 + u * u * (slide ? 0.183 : 0.161);
+      const radius = 0.91 + 1.497 * random() + 0.485 * u;
+      const hz = 3280 / radius;
+      const amp = (0.117 + 0.193 * random()) * (1 - 0.43 * u);
+      rasp(t, hz * 2.68, 0.0041 + 0.005 * random(), amp, 0.00047);
+      if (k % 2 === 0) tone(t + 0.001, hz, 0.0053 * radius, amp * 0.237, -0.58);
+    }
+    finish(data, rate);
+    const match = new Float32Array(dry.length);
+    const bed = 1 - gain * 0.229;
+    for (let j = 0; j < match.length; j++) {
+      const mixed = bed * dry[j] + gain * 0.719 * data[j];
+      const peak = Math.max(0, Math.abs(mixed) - 0.76);
+      match[j] = mixed - Math.sign(mixed) * (peak - peak / (1 + 4.35 * peak));
+    }
+    return match;
+  }
   // A shell first opens at a stressed point, then the detached pieces
   // sound at each actual landing. The early waves are the fragment's
   // bending modes, followed by the surface responding to the impact.
@@ -360,6 +399,6 @@ const FrostFoley = (() => {
     }
     return finish(data, rate);
   }
-  return { rows, render, scrape, scatter, filing, steel, stroke };
+  return { rows, render, scrape, filmDepth, spray, scatter, filing, steel, stroke };
 })();
 if (typeof module !== "undefined") module.exports = FrostFoley;

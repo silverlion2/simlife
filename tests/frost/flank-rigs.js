@@ -42,6 +42,9 @@ async function contact(mode) {
     view.cameraStep(1);
     view.chase?.clipped?.restore();
     if (light.z !== 1) throw Error("nearby guards did not reach the knight");
+    const film = scene.userData.rain;
+    if (!film || film.x!==1 || film.y!==(mode==="fast"?0:view.t))
+      throw Error("forest rain separated from the world clock");
     const pose = view.hero.userData.hitSurface;
     const pos = pose.draw.matrixWorld.elements;
     if (Math.hypot(pos[12] - h.x, pos[14] - h.z) > 0.05) throw Error("lost the source of the light");

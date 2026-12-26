@@ -188,3 +188,56 @@ test("forest rain lands on the reflecting plane and shares the clock through a c
   geometry.dispose();
   paving.dispose();
 });
+
+test("contact samples the reflecting floor in world metres and a crowd leaves both hero ripples intact", () => {
+  const { paving, u, ground } = scenario(),
+    marks = u.soleWaves.value;
+  assert.equal(u.wetBed.value, 0);
+  assert.equal(paving.depth(0, 0), 0);
+  paving.disturb(0, 0, 1, 1, true);
+  assert(marks.every((a) => a.w === 0));
+  const rain = paving.rain();
+  assert.equal(u.wetBed.value, 1);
+  let shallow = 0,
+    deep = 0,
+    dry = 0,
+    opposite = 0;
+  const ref = (x, v) => {
+    const noise =
+      0.5 + 0.27 * Math.sin(x * 1.24 + Math.sin(v * 2.9)) + 0.23 * Math.sin(v * 0.91 + Math.sin(x * 2.23));
+    const level =
+      0.42 +
+      0.22 * Math.cos(2.06 * v + Math.sin(x * 3.67)) +
+      0.26 * Math.cos(x * 1.27 + 1.32 * Math.cos(v * 1.28)) +
+      noise * 0.091;
+    return T.MathUtils.smoothstep(level, 0.457, 0.649);
+  };
+  for (let i = 0; i < 127; i++)
+    for (let j = 0; j < 127; j++) {
+      const x = (i - 63) / 6,
+        z = (j - 63) / 6;
+      const value = paving.depth(x, z);
+      assert(Math.abs(value - ref(x, -z)) < 1e-10);
+      if (Math.abs(value - ref(x, z)) > 0.55) opposite++;
+      if (value === 0) dry++;
+      else if (value === 1) deep++;
+      else shallow++;
+    }
+  assert(dry > 5100 && deep > 2100 && shallow > 1900 && opposite > 2200);
+  paving.disturb(0.7, -1, 18, 0.5, true);
+  paving.disturb(-0.7, 1, 18.1, 2.91, true);
+  for (let i = 0; i < 47; i++) paving.disturb(i, -0.7, 18.12 + i * 0.001, 1, false);
+  assert.equal(marks.length, 6);
+  assert.deepEqual(Array.from(marks[0].toArray()), [0.7, 1, 18, 0.5]);
+  assert.deepEqual(Array.from(marks[1].toArray()), [-0.7, -1, 18.1, 1.72]);
+  assert.deepEqual(Array.from(marks.slice(2), (v) => v.x).sort(), [43, 44, 45, 46]);
+  const before = JSON.stringify(marks);
+  for (const bad of [0, -1, NaN, Infinity]) paving.disturb(-2.7, 0.4, 18.3, bad, true);
+  paving.disturb(0, NaN, 18.4, 0.3, false);
+  assert.equal(JSON.stringify(marks), before);
+  paving.disturb(2.15, 1, 18.3, 1, true);
+  assert.equal(marks[0].x, 2.15);
+  rain.material.dispose();
+  rain.geometry.dispose();
+  ground.material.dispose();
+});

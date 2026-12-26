@@ -202,7 +202,7 @@ async function coast() {
     const map = FrostCatacomb.make(floor, Math.imul(21691, floor + 1));
     game.zone = floor;
     game.town = false;
-    game.delve = { map };
+    game.delve = { map, freight: FrostCrates.load(map) };
     const landscape = Art.canals.scene(game);
     const scene = new T.Scene();
     scene.fog = new T.Fog(0x212d50, 34, 55);
@@ -220,7 +220,34 @@ async function coast() {
       gl: { getPixelRatio: () => 1, shadowMap: {} },
       camera: new T.OrthographicCamera(),
     };
+    const bed = landscape.getObjectByName("Tidal lanes");
+    if (
+      !bed?.material.fog ||
+      bed.material.uniforms.clock !== landscape.userData.seaTime ||
+      !bed.material.fragmentShader.includes(Art.canals.haar)
+    )
+      throw Error("canal bed missing mist");
+    const cargo = (view.freight = Art.freight(view));
+    scene.add(cargo);
+    const timber = [];
+    cargo.traverse((o) => {
+      if (o.isMesh && !o.material.transparent) timber.push([o, o.material]);
+    });
+    const shadows = cargo.children.filter((o) => o.userData.floorContact).map((o) => [o, o.material]);
+    const fragment = THREE.ShaderLib.phong;
     FrostPursuit.start(view);
+    for (const [mesh, original] of timber) {
+      const shader = {
+        vertexShader: fragment.vertexShader,
+        fragmentShader: fragment.fragmentShader,
+        uniforms: {},
+      };
+      mesh.material.onBeforeCompile(shader);
+      if (mesh.material === original || !shader.fragmentShader.includes(Art.canals.haar))
+        throw Error("cargo floating against the distant quay");
+    }
+    if (shadows.some(([mesh, original]) => mesh.material !== original))
+      throw Error("fog replaced the shadow under a stack");
     const { sky } = view.chase;
     const shore = sky.children.find((o) => o.geometry?.attributes.face);
     sky.updateWorldMatrix(true, true);
@@ -319,8 +346,47 @@ async function coast() {
         eyes++;
       }
     }
-    runs.push({ floor, lots, eyes, vertices: count, faces, meshes, extent, min, max, far: view.camera.far });
+    const stacks = game.delve.freight;
+    if (!stacks.length || timber.length < 2 * stacks.length || shadows.length !== stacks.length)
+      throw Error("missing cargo on coast " + floor);
+    const q = stacks[0],
+      pick = cargo.userData.pick,
+      fragments = [];
+    const center = new T.Vector3(q.x, 1.1, q.z);
+    const eye = center.clone().add(new T.Vector3(0, 0, 2.9));
+    const cast = new T.Raycaster(eye, center.sub(eye).normalize());
+    cargo.updateMatrixWorld(true);
+    if (pick(cast, 4.2, 0, 0) !== q) throw Error("unpickable freight in mist");
+    view.pc = { numbers: 2 };
+    view.timed = (o, life, tick) => {
+      scene.add(o);
+      fragments.push({ o, tick });
+    };
+    q.hp = 0;
+    cargo.userData.impact({
+      q,
+      mark: { x: 0, y: 1.27, z: q.d, n: 54, arm: 2, yaw: Math.PI, face: 0, rank: 4, heavy: true },
+      drive: 1.012,
+      hp: 0,
+    });
+    if (pick(cast, 4.2, 0, 0) === q || fragments.length !== 18 || shadows[0][0].parent)
+      throw Error("stale or unsplit cargo " + [floor, fragments.length]);
+    for (const { tick } of fragments) tick(0.4);
+    runs.push({
+      floor,
+      lots,
+      eyes,
+      vertices: count,
+      faces,
+      meshes,
+      extent,
+      min,
+      max,
+      far: view.camera.far,
+      stacks: stacks.length,
+    });
     FrostPursuit.stop(view);
+    if (timber.some(([mesh, src]) => mesh.material !== src)) throw Error("cargo kept cutaway material");
     Art.release(scene);
   }
   return runs;

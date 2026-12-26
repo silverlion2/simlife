@@ -4,6 +4,17 @@
 // stay attached to their sources. The view is never flipped on screen.
 Art.paving=(()=>{
   const {T}=Art;
+  // Map metres to the same broad depressions used by the ground shader.
+  // A thin film changes the sound and spray, never the grip in the model.
+  const wakes=6;
+  function depth(x,z){
+    const y=-z;
+    const noise=.5+.27*Math.sin(x*1.24+Math.sin(y*2.9))+.23*Math.sin(y*.91+Math.sin(x*2.23));
+    const level=.42+.22*Math.cos(2.06*y+Math.sin(x*3.67))+
+          .26*Math.cos(x*1.27+1.32*Math.cos(y*1.28))+noise*.091;
+    const h=Math.max(0,Math.min(1,(level-.457)/.192));
+    return h*h*(3-2*h) || 0;
+  }
   // Every chord of rain runs on the same world grid as its expanding
   // wave. Use integer cell labels so the vertex and fragment stages
   // agree even when a cold cell falls right on the phase boundary.
@@ -26,6 +37,29 @@ Art.paving=(()=>{
     uniform float coat;
     uniform sampler2D reflectedScene;
     uniform mat4 reflectionProjection;
+    #if BIOME==1
+      uniform vec4 soleWaves[${wakes}];
+      uniform float wetBed;
+      vec2 bootWash(vec2 at) {
+        vec2 ripple=vec2(0.);
+        for(int i=0;i<${wakes};++i){
+          vec4 mark=soleWaves[i];
+          float age=seconds-mark.z;
+          if(mark.w<=0. || age<0. || age>=.612) continue;
+          vec2 relative=at-mark.xy;
+          float d2=dot(relative,relative);
+          if(d2>1.61) continue;
+          float distanceM=sqrt(d2);
+          float r=.066+age*(1.23+.357*mark.w-.531*age);
+          float advance=distanceM-r;
+          float farWave=sin(advance*65.)*exp2(-32.*abs(advance));
+          float reverse=sin(advance*47.)*exp2(-24.*abs(advance+.121));
+          float fade=(1.-smoothstep(.033,.612,age))*smoothstep(0.,.034,age);
+          ripple+=relative/max(.035,distanceM)*(farWave-.39*reverse)*fade*mark.w;
+        }
+        return ripple;
+      }
+    #endif
     // One drop per cell. The wake dies before reaching the boundary.
     vec2 wake(vec2 grid,float band) {
       vec2 q=sheet(band);
@@ -39,6 +73,15 @@ Art.paving=(()=>{
     }
   `;
   const layer=`
+    #if BIOME == 1
+      float basin=.42+.22*cos(2.06*grid.y+sin(grid.x*3.67))+
+          .26*cos(grid.x*1.27+1.32*cos(grid.y*1.28))+noise*.091;
+      float wet=smoothstep(.457,.649,basin);
+      // The same waterline remains visible in a static backdrop or a
+      // reduced-effects shot where the mirror pass is disabled.
+      vec3 damp=mix(vec3(.96,.978,.991),vec3(.671,.794,.843),wet);
+      outgoingLight=mix(outgoingLight,outgoingLight*damp+vec3(.003,.009,.013)*wet,wetBed);
+    #endif
     if(coat>.01){
       vec4 pos=reflectionProjection*vec4(grid.x,0.,-grid.y,1.);
       vec2 st=pos.xy/pos.w*.5+.5;
@@ -55,15 +98,14 @@ Art.paving=(()=>{
       vec3 tint=vec3(1.);
       #if BIOME == 1
         // Water settles in the lower patches of moss, away from raised brass.
-        float basin=.42+.22*cos(2.06*grid.y+sin(grid.x*3.67))+
-          .26*cos(grid.x*1.27+1.32*cos(grid.y*1.28))-.43*reliefGrad;
-        float wet=smoothstep(.44,.626,basin+noise*.091);
+        float sheen=clamp(wet-.43*reliefGrad,0.,1.);
         vec2 ripple=precipitation*(wake(grid,0.)+.46*wake(grid,1.));
+        if(wetBed>.5 && wet>.012 && precipitation>.0)ripple+=bootWash(grid)*wet;
         offset+=vec2(ripple.x,-ripple.y)*.006;
         float sparkle=pow(length(ripple),1.331)*wet;
         outgoingLight+=vec3(.12,.234,.191)*sparkle;
-        gloss=(.062+.63*edge)*(.29+.884*wet);
-        rough=1.3-.89*wet;
+        gloss=(.062+.63*edge)*(.29+.884*sheen);
+        rough=1.3-.89*sheen;
         tint=vec3(.762,.914,.944);
       #elif BIOME == 2
         // The lower iron is blackened. Light breaks through at the joints.
@@ -172,8 +214,18 @@ Art.paving=(()=>{
   function attach(ground){
     const m=ground.material;
     const shade=m.onBeforeCompile;
+    // The player's two recent landings have their own slots. A pack of
+    // guards can displace each other's oldest wake but not the player's.
+    const marks=Array.from({length:wakes},()=>new T.Vector4(0,0,-2,0));
+    let own=0, other=0;
+    function disturb(x,z,time,force,hero){
+      if(!u.wetBed.value || !(force>0) || !Number.isFinite(time+x+z+force))return;
+      const i=hero ? own++ % 2 : 2+(other++ % (wakes-2));
+      marks[i].set(x,-z,time,Math.min(1.72,force));
+    }
     const u={
-      coat:{value:0},seconds:{value:0},precipitation:{value:1},
+      coat:{value:0},seconds:{value:0},precipitation:{value:0},
+      wetBed:{value:0},soleWaves:{value:marks},
       reflectedScene:{value:null},
       reflectionProjection:{value:new T.Matrix4()}
     };
@@ -240,7 +292,14 @@ Art.paving=(()=>{
       u.seconds.value=view.t;
       u.coat.value=1;
     }
-    return {dispose,reflect,rain:()=>rain(u)};
+    return {
+      dispose,reflect,disturb,
+      depth:(x,z)=>u.wetBed.value ? depth(x,z) : 0,
+      rain(){
+        u.wetBed.value=1;
+        return rain(u);
+      }
+    };
   }
   return {attach};
 })();

@@ -59,7 +59,7 @@ async function play({ save, zone }) {
     if (JSON.stringify(game.s) !== state) throw Error("renderer changed campaign");
     const key = zone + "-" + tag;
     images[key] = canvas.toDataURL("image/png").slice(22);
-    let strokes;
+    let strokes, wakePixels;
     const shower = view.weather.getObjectByName("Rain on the hospice");
     if ((zone === 0) !== !!shower) throw Error("weather crossed a threshold");
     if (tag === "chase" && shower) {
@@ -88,11 +88,41 @@ async function play({ save, zone }) {
           strokes++;
       }
       if (strokes < 40 || strokes > live.length * 0.009) throw Error("rain coverage " + strokes);
+      if (Art.lighting.enabled(view)) {
+        // Pick a visible patch of reflective moss to either side of the
+        // hero. The weather and the reflection camera stay at the same time.
+        const candidate = new THREE.Vector3();
+        let best = null;
+        for (let dx = -16; dx <= 16; dx++)
+          for (let dz = -16; dz <= 16; dz++) {
+            const x = game.h.x + dx * 0.25,
+              z = game.h.z + dz * 0.25;
+            const at = candidate.set(x, 0, z).project(view.camera);
+            if (at.z > 1 || at.z < -1 || Math.abs(at.x) > 0.82 || at.y < -0.84 || at.y > -0.24) continue;
+            const score =
+              view.paving.depth(x, z) - 0.43 * Math.abs(Math.abs(at.x) - 0.36) - 0.32 * Math.abs(at.y + 0.59);
+            if (!best || score > best.score) best = { x, z, score };
+          }
+        if (!best || best.score < 0.51) throw Error("no puddle by hero");
+        view.paving.disturb(best.x, best.z, view.t - 0.135, 1.32, true);
+        Art.lighting.render(view, scene, view.camera);
+        const spray = pixels();
+        wakePixels = 0;
+        for (let i = 0; i < live.length; i += 4) {
+          const delta =
+            Math.abs(live[i] - spray[i]) +
+            Math.abs(live[i + 1] - spray[i + 1]) +
+            Math.abs(live[i + 2] - spray[i + 2]);
+          if (delta > 8) wakePixels++;
+        }
+        if (wakePixels < 7 || wakePixels > live.length * 0.007)
+          throw Error("unbounded or missing foot displacement " + JSON.stringify({ best, wakePixels }));
+      }
       shower.userData.advance(view.t, 0, view.quality);
       if (shower.visible || shower.material.uniforms.precipitation.value) throw Error("rain in still mode");
       shower.userData.advance(view.t, view.feedback, view.quality);
     }
-    stats.push({ key, objects, triangles: Math.round(triangles), light: k?.count, strokes });
+    stats.push({ key, objects, triangles: Math.round(triangles), light: k?.count, strokes, wakePixels });
   }
   const k = game.kindling;
   const step = () => {

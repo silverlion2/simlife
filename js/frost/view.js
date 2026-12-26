@@ -501,6 +501,7 @@ const FrostView = (() => {
       this.raiseStandard();
       const shower = zone === 0 && Art.vespers.arena(this.game) ? this.paving?.rain() : null;
       this.weather = FrostFX.weather(zone, terrain.userData.firepots, shower);
+      if (shower) this.scene.userData.rain = new T.Vector2(1, 0);
       this.scene.add(this.weather);
       this.light = light(0, 2, 1, 0xffeccf, 3.6, 4);
       this.dress();
@@ -903,7 +904,8 @@ const FrostView = (() => {
         this.landscape.visible = true;
         this.gl.shadowMap.needsUpdate = true;
         this.gl.setRenderTarget(target);
-        Art.lighting.render(this, this.scene, this.south?.camera ?? this.stroll?.camera ?? this.camera);
+        if (this.frozen) FrostStill.render(this);
+        else Art.lighting.render(this, this.scene, this.south?.camera ?? this.stroll?.camera ?? this.camera);
         this.gl.readRenderTargetPixels(target, 0, 0, w, h, data);
       } finally {
         this.gl.setRenderTarget(current);
@@ -2781,6 +2783,8 @@ const FrostView = (() => {
       }
       this.weather.visible = !this.build && !this.seasonal && !g.vigil && !g.boarding && !g.prism;
       if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
+      const rain = this.scene.userData.rain;
+      if (rain) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
       if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
       this.treads.update();

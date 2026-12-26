@@ -176,6 +176,7 @@ const FrostStill = (() => {
       lamp.target.removeFromParent();
       lamp.dispose();
     }
+    if (p.foreground?.hidden.size && view.gl?.shadowMap) view.gl.shadowMap.needsUpdate = true;
     p.finish();
     for (const { obj, shown } of p.beacons || []) obj.visible = shown;
     view.ring.visible = p.ring;
@@ -212,6 +213,67 @@ const FrostStill = (() => {
       obj.visible = shown && !hide;
     }
   }
+  // The player can orbit the lens directly inside another combatant.
+  // Keep their chosen angle and zoom. A near-plane crossing must cover
+  // both the centre and part of the frame, not just the edge of a blade.
+  function foreground(p, cam, unit, actor) {
+    const mesh = actor.userData.hitSurface?.draw;
+    if (!actor.visible || !mesh?.visible || unit === p.all[p.index] || unit === p.review?.focus?.hit?.subject)
+      return false;
+    const { bounds, ray, uv, inv, eye } = p.foreground;
+    mesh.updateWorldMatrix(true, false);
+    eye.copy(cam.position).applyMatrix4(inv.copy(mesh.matrixWorld).invert());
+    ray.far = cam.near * 3.5;
+    const reach = ray.far * inv.getMaxScaleOnAxis();
+    const geom = mesh.geometry;
+    if (geom.boundingSphere?.distanceToPoint(eye) > reach) return false;
+    // One box per frozen pose. Scrubbing a recording updates the real
+    // position buffer, even when the combat clock itself stays paused.
+    const pos = geom.attributes.position;
+    let b = bounds.get(pos);
+    if (!b) bounds.set(pos, (b = { box: new T.Box3(), version: -1 }));
+    if (b.version !== pos.version) {
+      b.box.setFromBufferAttribute(pos);
+      b.version = pos.version;
+    }
+    if (b.box.distanceToPoint(eye) > reach) return false;
+    const touches = (angle) => {
+      ray.setFromCamera(uv.set(angle, angle * 0.54), cam);
+      return ray.intersectObject(mesh, false).length > 0;
+    };
+    return touches(0) && (touches(0.265) || touches(-0.265));
+  }
+  // The screen and the full-resolution PNG use separate render calls.
+  // Clip the whole rig (including its own ice shell) only for the draw.
+  function render(view) {
+    const p = view.frozen,
+      cam = view.camera;
+    const crop = (p.foreground ??= {
+      hidden: new Set(),
+      bounds: new WeakMap(),
+      ray: new T.Raycaster(),
+      uv: new T.Vector2(),
+      inv: new T.Matrix4(),
+      eye: new T.Vector3(),
+    });
+    const next = new Set();
+    try {
+      for (const [unit, actor] of view.units) {
+        if (!foreground(p, cam, unit, actor)) continue;
+        next.add(actor);
+        actor.visible = false;
+      }
+      if (
+        view.gl?.shadowMap &&
+        (next.size !== crop.hidden.size || [...next].some((actor) => !crop.hidden.has(actor)))
+      )
+        view.gl.shadowMap.needsUpdate = true;
+      crop.hidden = next;
+      Art.lighting.render(view, view.scene, cam);
+    } finally {
+      for (const actor of next) actor.visible = true;
+    }
+  }
   function draw(view) {
     const p = view.frozen;
     if (!p.dirty) return;
@@ -246,7 +308,7 @@ const FrostStill = (() => {
     view.boardDeck?.mask(cam, p.all[p.index]);
     beacons(view, p, cam, x, y, z);
     if (view.game.wreck) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
-    Art.lighting.render(view, view.scene, cam);
+    render(view);
   }
   function press(view, e) {
     const p = view.frozen;
@@ -314,5 +376,5 @@ const FrostStill = (() => {
     else if (cmd === "in" || cmd === "out") zoom(view, cmd === "in" ? -1 : 1);
     p.dirty = true;
   }
-  return { start, stop, draw, act, site, name, press, release, drag, zoom, commands };
+  return { start, stop, draw, render, act, site, name, press, release, drag, zoom, commands };
 })();

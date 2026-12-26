@@ -864,6 +864,7 @@ const Art = (() => {
         outgoingLight+=excess/(1.+excess*3.)-excess;
       }
       if(vFinish<=.5)outgoingLight*=.183+.817*vContact;
+      outgoingLight=rainFinish(outgoingLight,normal,localUV,vFinish,metalDepth);
       outgoingLight=lampWash(outgoingLight,diffuseColor.rgb,normal,vFinish);
       #include <opaque_fragment>
     `,
@@ -875,8 +876,9 @@ const Art = (() => {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       vertexColors: true,
-      uniforms: { roomMelee: lightRoom.uniforms.roomMelee },
+      uniforms: { roomMelee: lightRoom.uniforms.roomMelee, roomRain: lightRoom.uniforms.roomRain },
       vertexShader: lightRoom.border + lightRoom.reflectors + `
+      uniform vec2 roomRain;
       attribute float finish;
       attribute float polish;
       varying vec3 tint;
@@ -906,6 +908,14 @@ const Art = (() => {
         }
         tint=finish>1.5?color:finish>.5?steel:color*env;
         tint*=.65+.35*smoothstep(.0,1.,position.y);
+        // The fast material keeps broad wet/dry separation at vertex cost.
+        if(roomRain.x>0. && finish<1.5 && (finish>-.5 || finish< -1.5)){
+          float above=max(0.,(mat3(modelMatrix)*normal).y);
+          float hard=step(.5,finish);
+          float wet=roomRain.x*(.383+.617*min(1.,above));
+          tint*=1.-wet*mix(.313,.074,hard);
+          tint+=wet*vec3(.037,.068,.092)*(rim+.52*above)*(.34+.66*hard);
+        }
         tint=lineLight(tint,color,n,finish,bearer());
         #ifdef RIME
           vein=(rest.xy+rest.z*vec2(.33,-.73))*.569;
@@ -947,6 +957,7 @@ const Art = (() => {
   hoarfrost.defines = { RIME: 1 };
   hoarfrost.uniforms = {
     roomMelee: lightRoom.uniforms.roomMelee,
+    roomRain: lightRoom.uniforms.roomRain,
     lace: { value: null },
     line: { value: 0 },
     summit: { value: 1 },
@@ -1049,6 +1060,7 @@ const Art = (() => {
         }
         else if(layer>-.5)result*=1.+grain*.438;
         if(layer<=.5)result*=.183+.817*vContact;
+        result=rainFinish(result,n,localUV,layer,grain);
         result=lampWash(result,base,n,layer);
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>

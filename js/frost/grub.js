@@ -104,6 +104,33 @@ Art.grub = (() => {
     }
     return f;
   }
+  // Narrow ridges bleach where the mine-salt scours the shell. At the
+  // roots it stays almost black. Run the growth bands around the actual
+  // spines, so they follow a mandible as it turns instead of sliding.
+  function grain(b, i) {
+    const k = i / 3 * 2;
+    const t = b.uv[k + 1];
+    b.uv[k] += 0.056 * sin(t * 9);
+    b.uv[k + 1] = t * 2.431 + 0.117 * b.n[i] + 0.103 * b.n[i + 2];
+    return t;
+  }
+  function brow(f, start, d) {
+    const b = f.parts.get(shell.material);
+    const dark = new T.Color(0x38242a),
+      middle = new T.Color(0x866650),
+      ridge = new T.Color(0xd5bc90),
+      salt = new T.Color(0xc1c6a6),
+      wash = new T.Color();
+    for (let i = start; i < b.p.length; i += 3) {
+      const t = grain(b, i);
+      const outer = b.n[i] * d;
+      const lip = max(0, 0.71 * b.n[i + 1] + 0.643 * outer + 0.29 * b.n[i + 2]);
+      const seam = max(0, -0.67 * outer + 0.551 * b.n[i + 1]);
+      wash.copy(dark).lerp(middle, 0.072 + 0.493 * t + 0.319 * max(0, b.n[i + 1]));
+      wash.lerp(ridge, 0.622 * lip ** 7).lerp(salt, 0.569 * seam ** 7 + 0.232 * t ** 6);
+      wash.toArray(b.c, i);
+    }
+  }
   function skull(lenses, gem) {
     const f = new Form();
     f.orb(hard, 0, 0.016, 0.048, 0.763, 0.531, 0.614);
@@ -111,6 +138,7 @@ Art.grub = (() => {
     f.orb(slit, 0, -0.127, 0.304, 0.271, 0.169, 0.194);
     for (const d of sides) {
       // Upper hood, chitin shelf and a cluster of independent lenses.
+      const start = f.parts.get(shell.material)?.p.length || 0;
       f.sweep(
         shell,
         [
@@ -121,6 +149,7 @@ Art.grub = (() => {
         ],
         9,
       );
+      brow(f, start, d);
       f.sweep(
         polish,
         [
@@ -241,13 +270,13 @@ Art.grub = (() => {
       ],
       8,
     );
-    const base = new T.Color(umber.tint),
-      tip = new T.Color(shell.tint),
+    const base = new T.Color(0x321e27),
+      tip = new T.Color(0xe3cb99),
       wash = new T.Color();
     for (let i = start; i < blade.p.length; i += 3) {
       const ridge = Math.max(0, blade.n[i + 1] * 0.92 + blade.n[i + 2] * 0.28);
-      const worn = Math.max(0, blade.p[i + 2] - 0.26);
-      wash.copy(base).lerp(tip, 0.067 + 0.51 * ridge ** 5 + 0.67 * worn);
+      const wear = grain(blade, i);
+      wash.copy(base).lerp(tip, 0.031 + 0.545 * ridge ** 9 + 0.411 * wear ** 3);
       wash.toArray(blade.c, i);
     }
     for (let k = 0; k < 3; k++) {

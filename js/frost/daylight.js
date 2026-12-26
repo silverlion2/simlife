@@ -20,6 +20,7 @@ const FrostDaylight = (() => {
     target = v();
   const uniforms = {
     roomQuay: { value: 0 },
+    roomRain: { value: new T.Vector2() },
     roomMelee: { value: v() },
     roomSky: { value: sky },
     roomSoil: { value: soil },
@@ -42,6 +43,9 @@ const FrostDaylight = (() => {
     lastFrame = f;
     lastRenderer = gl.info.render;
     uniforms.roomQuay.value = scene.userData?.quay ? 1 : 0;
+    const rain = scene.userData?.rain;
+    if (rain) uniforms.roomRain.value.copy(rain);
+    else uniforms.roomRain.value.set(0, 0);
     const crowd = scene.userData?.melee;
     if (crowd) uniforms.roomMelee.value.copy(crowd);
     else uniforms.roomMelee.value.set(0, 0, 0);
@@ -317,6 +321,74 @@ const FrostDaylight = (() => {
       float centre=max(0.,dot(ray,light));
       float d=1.+(1.-centre)*rough;
       return centre/(d*d);
+    }
+    // The short water film is lit by the same sky and key as the
+    // underlying surface. Droplets are fixed to the unposed sheet of metal.
+    // Measure its tangent frame after animation so gravity is still vertical
+    // in the world when a shield is raised or a shoulder rolls forward.
+    uniform vec2 roomRain;
+    vec3 beadHash(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1037,.11369,.12987));
+      q+=dot(q,q.yzx+31.32);
+      return fract((q.xxy+q.yzz)*q.zyx);
+    }
+    vec3 rainFinish(vec3 rgb,vec3 n,vec2 uv,float kind,float bite){
+      if(roomRain.x<=.0)return rgb;
+      vec2 a=dFdx(uv), b=dFdy(uv);
+      vec3 dx=dFdx(vRoomPoint), dy=dFdy(vRoomPoint);
+      if(kind>1.5 || (kind<-.5 && kind> -1.5))return rgb;
+      vec3 facing=(vec4(n,0.)*viewMatrix).xyz;
+      vec3 ray=roomRay(n);
+      float plate=step(.5,kind);
+      float hide=kind< -3.5?1.:0.;
+      float repel=plate+hide*.64;
+      float up=clamp(dot(facing,vec3(-.117,.992,.048)),0.,1.);
+      float splash=1.-smoothstep(.13,.49,vRoomPoint.y);
+      float reach=clamp(.336+.659*up+.521*splash-.111*bite,.12,1.);
+      float water=roomRain.x*reach*(.354+.646*vContact);
+      // Woven cloth absorbs the film. A hard surface carries a much
+      // narrower reflection which turns with the view, including in F3.
+      float sheet=smoothstep(-.13,.53,ray.y);
+      float rim=1.-min(1.,abs(dot(ray,facing)));
+      float band=roomHighlight(ray,roomRim,14.)+roomHighlight(ray,roomSun,24.);
+      float take=mix(.374,.114,repel);
+      vec3 wet=rgb*(1.-take*vec3(1.06,1.,.93));
+      wet+=roomSky*(.017+.035*sheet+rim*rim*.131)*(.37+.73*repel);
+      wet+=band*vec3(.114,.154,.191)*(.087+repel);
+      float fade=1.-smoothstep(.0028,.0112,max(length(a),length(b)));
+      if(fade*repel>.002){
+        float orient=sign(a.x*b.y-a.y*b.x);
+        vec3 u=(b.y*dx-a.y*dy)*orient;
+        vec3 v=(a.x*dy-b.x*dx)*orient;
+        u*=inversesqrt(max(1.e-17,dot(u,u)));
+        v*=inversesqrt(max(1.e-17,dot(v,v)));
+        vec2 flow=-vec2(u.y,v.y);
+        vec2 grid=uv*23.61;
+        vec3 seed=beadHash(floor(grid));
+        float slide=smoothstep(.53,.94,seed.z);
+        float t=fract(seed.x*4.631+roomRain.y*(.317+.253*seed.y));
+        float adhere=smoothstep(.34,.93,t);
+        float radius=.032+.079*seed.x;
+        vec2 origin=(seed.xy-.5)*.341+slide*flow*(adhere-.5)*.329;
+        vec2 d=(fract(grid)-.5-origin)/radius;
+        // The bulge pulls a short teardrop behind it at release.
+        float side=dot(d,flow);
+        d-=flow*side*(side < 0. ? .58 : .099)*slide;
+        float r2=dot(d,d);
+        float alive=smoothstep(.0,.18,t)*(1.-smoothstep(.85,1.,t));
+        float edge=1.-smoothstep(.32,1.37,r2);
+        float weight=edge*fade*repel*(.45+.55*seed.z)*mix(1.,alive,slide);
+        if(weight>.001){
+          vec3 slope=facing+(u*d.x+v*d.y)*1.643;
+          slope*=inversesqrt(max(1.e-9,dot(slope,slope)));
+          vec3 glint=reflect(reflect(ray,facing),slope);
+          vec3 dome=roomSky*max(0.,glint.y)*.75+.032;
+          dome+=roomKey*roomHighlight(glint,roomSun,13.)*3.7;
+          dome+=roomEdge*roomHighlight(glint,roomRim,11.)*3.4;
+          wet=mix(wet,wet*.573+dome,weight);
+        }
+      }
+      return mix(rgb,wet,water);
     }
     vec3 jewel(vec3 base,vec3 n){
       vec3 cut=normalize((vec4(n,0.)*viewMatrix).xyz);

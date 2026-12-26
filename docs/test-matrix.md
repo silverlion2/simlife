@@ -706,3 +706,10 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `npm run test:frost:crowd` 以自然靠拢的三名守卫为样本，让两台镜头分别走快速、精细和标准着色路径。在同一帧只关掉贴身反光，比较像素覆盖并校验锁定、存档与 WebGL 状态。
 
 - `npm run test:frost:viewport` 覆盖 801 组比例、窗口回切和 7 轮浏览器尺寸测试。使用原投影、地块和键鼠事件检查左右键落点、按键可达性、人物展示窗、秘境入口与窗口边界。此测试在内存中记录画布尺寸，图形驱动与真实战斗另由桌面流程覆盖。
+
+### 暮林雨战与沉城远水
+
+- `node --test tests/frost/{paving,foley}.test.js` 核对鞋底与击地采样、干湿分区、音效缓存和缓冲区轮换。
+- `node tests/frost/waylight-rigs.js --source --gpu --zone 0` 固定跟随镜头，逐像素区分雨丝和水面扰动，检查真实 WebGL 材质编译。
+- `node tests/frost/rigs.js` 用两名同装角色切换干湿、定格和试装，检查高光、绘制次数、接触点和水花方向。
+- `node tests/frost/quay-rigs.js --source` 核对沉城外水、货摊雾层、遮挡、破碎与相机复原。
