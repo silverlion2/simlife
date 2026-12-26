@@ -22,9 +22,11 @@ async function inspect() {
     raises: 0,
     wings: 0,
     shutters: [],
+    eyeSeams: [],
     ankleStep: 0,
     lining: 0,
     portraits: 0,
+    landings: 0,
   };
   const check = (ok, note) => {
     if (!ok) throw Error(note);
@@ -65,6 +67,31 @@ async function inspect() {
     totals.neck = Math.max(totals.neck, head.scale.x);
     totals.hip = Math.max(totals.hip, Math.abs(thigh.position.x));
     totals.guards++;
+  }
+  function visorSeams(actor) {
+    const head = Art.foeTailor.visor(actor);
+    const { geom, draw } = actor.userData.hitSurface;
+    const ray = new T.Raycaster(),
+      forward = new T.Vector3();
+    // Scan the lower, slanted edge from the front and both sides. The
+    // iron socket must not swallow the slit or swell into a bright dot.
+    for (const [i, eye] of head.userData.expression.iris.entries()) {
+      const counts = [];
+      for (const yaw of [0, 0.39, -0.39]) {
+        forward.set(-Math.sin(yaw), -0.096, -Math.cos(yaw)).transformDirection(head.matrixWorld);
+        let lit = 0;
+        for (let j = -10; j <= 10; j++) {
+          const x = j * 0.004;
+          eye.localToWorld(world.set(i ? x : -x, 0.235 * x - 0.006, 0.019));
+          ray.set(world.addScaledVector(forward, -0.083), forward);
+          const hit = ray.intersectObject(draw, false)[0];
+          if (hit && geom.attributes.finish.getX(hit.face.a) === 2) lit++;
+        }
+        counts.push(lit);
+        check(lit >= 10 && lit < 20, "smith's eye seam obscured or unbounded: " + lit);
+      }
+      totals.eyeSeams.push(counts);
+    }
   }
   function closeCombat(actor, cast) {
     const camera = new T.PerspectiveCamera(49.5, 1.6, 0.093, 184);
@@ -316,6 +343,21 @@ async function inspect() {
       }
     }
     seraphPortrait(game, actor, enemy(5));
+    // A falling attacker can roll onto a pointed shoe, the tip of a
+    // ribbon or either end of the sceptre. Probe the actual fused rig,
+    // through the initial collapse and the roll up to the ash fade.
+    for (const angle of [0, 1.13, 2.74, -1.83]) {
+      const hit = { side: Math.sin(angle), forward: Math.cos(angle), force: 1.24, yaw: 1 };
+      const fallen = Object.assign(enemy(5), { hp: 0, reaction: { life: 0.328, span: 0.328, hit } });
+      for (let i = 1; i <= 30; i++) {
+        fallen.fall = i * 0.023;
+        sample(actor, fallen, 6.18 + fallen.fall * 1.269, game);
+        const floor = Art.motion.support(actor.userData.hitSurface.parts);
+        check(floor > -0.003, "sceptre, ribbons or toes below stone " + floor);
+        for (const { ankle } of feet) check(Math.abs(ankle.position.y + 0.515) < 1e-5, "moved ankle hinge");
+        totals.landings++;
+      }
+    }
     Art.release(actor);
   }
   function seraphPortrait(game, actor, u) {
@@ -367,6 +409,10 @@ async function inspect() {
       if (o.userData.flow) skirt = o;
     });
     check(skirt, "missing closed robe");
+    check(
+      skirt.material.shadowSide === T.BackSide && skirt.castShadow && skirt.receiveShadow,
+      "closed robe must cast shadow from its back face",
+    );
     const p = new T.Vector3(),
       edge = p.clone(),
       axis = p.clone();
@@ -441,6 +487,7 @@ async function inspect() {
         };
         sample(actor, unit, 0.12);
         measure(actor, kind);
+        if (variant.elite === 2) visorSeams(actor);
         for (let j = 0; j < 13; j++) {
           unit.walk = j * 0.49;
           sample(actor, unit, 0.144 + j / 30);

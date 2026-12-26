@@ -382,7 +382,7 @@ Art.seraph = (() => {
     }
     return f;
   }
-  function vestments() {
+  function vestments(sashes) {
     const f = new Form();
     f.turn(
       veil,
@@ -451,6 +451,7 @@ Art.seraph = (() => {
           pale,
         );
       }
+      const ribbon = new Form();
       const hem = [
         [0.031, 1.173, 0.208],
         [0.114, 1.02, 0.201],
@@ -468,12 +469,13 @@ Art.seraph = (() => {
       const line = hem.map(([x, y, z]) => [d * x, y, z]);
       const rim = edge.map(([x, y, z]) => [d * x, y, z]);
       for (let i = 1; i < hem.length; i++)
-        f.face(i === 1 ? flax : i % 2 ? cream : linen, [line[i - 1], line[i], rim[i], rim[i - 1]]);
-      cable(f, gold, line, 0.009, 5);
-      cable(f, bronze, rim, 0.011, 5);
+        ribbon.face(i === 1 ? flax : i % 2 ? cream : linen, [line[i - 1], line[i], rim[i], rim[i - 1]]);
+      cable(ribbon, gold, line, 0.009, 5);
+      cable(ribbon, bronze, rim, 0.011, 5);
       chain(f, [d * 0.09, 1.172, 0.211], [d * 0.313, 1.036, -0.034], 0.007, stitch, 0.065, 0.116);
-      f.hoop(gold, d * 0.196, 0.773, 0.299, 0.044, 0.009, 0, 0, 0, 14);
-      f.rock(ember, d * 0.196, 0.751, 0.307, 0.031, 0.113, 0.027);
+      ribbon.hoop(gold, d * 0.196, 0.773, 0.299, 0.044, 0.009, 0, 0, 0, 14);
+      ribbon.rock(ember, d * 0.196, 0.751, 0.307, 0.031, 0.113, 0.027);
+      sashes.push(new T.Group().add(ribbon.bake()));
     }
     brooch(f, pale, gem, 0, 1.17, 0.25, 0.074);
     return f;
@@ -649,8 +651,9 @@ Art.seraph = (() => {
     return arm;
   }
   function seraph(studio = false) {
+    const sashes = [];
     const parts = {
-      torso: vestments(),
+      torso: vestments(sashes),
       hat: mask(),
       arms: sides.map(sleeve),
       legs: sides.map(greave),
@@ -664,7 +667,7 @@ Art.seraph = (() => {
     };
     const rig = D.core(parts, studio, 0, 1.246, 2);
     const { actor, body, upper, head, arms, legs } = rig;
-    upper.add(parts.cape);
+    upper.add(parts.cape, ...sashes);
     const halo = mount(upper, clock(), 0, 2.096, -0.488);
     const aurora = Art.halo(0x638dff, 3.779, 0.485);
     halo.add(aurora);
@@ -727,6 +730,7 @@ Art.seraph = (() => {
       }
     };
     function pose(u, m) {
+      for (const sash of sashes) sash.quaternion.identity();
       const { use, t, jog, rock, speed } = m;
       const { id, prepare: q, release, recover, age } = use;
       const fire = release ? sin(pi * cap(recover * 1.57)) : 0;
@@ -829,13 +833,35 @@ Art.seraph = (() => {
         if (!u.fall && (rank === 2 || knock || shock)) Art.motion.stopAtGround(actor, shoulder, 0.048);
       }
     }
-    // Soften the wing roots when the shoulders land. Rest the six
-    // frames in overlapping layers, then constrain each outer hinge.
+    let landing;
+    // A rigid staff can touch down at either end. Let the wrist yield
+    // first, then the elbow and shoulder. The glove must rotate with the
+    // hilt even while that arm is the primary support for the body.
     parts.ground = (u) => {
       const { collapse, sink } = actor.userData.resting;
+      const ground = (0.009 - sink * 2.6) * rig.scale;
+      if (orb.weapon.scale.x > 0.2) Art.motion.stopAtGround(actor, orb.weapon, ground);
+      for (const a of arms) {
+        a.fist.quaternion.copy(a.weapon.quaternion);
+        Art.motion.stopAtGround(actor, a.lower, ground);
+        Art.motion.stopAtGround(actor, a.upper, ground);
+      }
+      // Pointed toes can land before the ankle contact sphere. Raise
+      // the pelvis by any residual overlap instead of flipping a nearly
+      // straight knee or stretching the ankle away from the greave.
+      landing ??= actor.userData.hitSurface.parts.filter(
+        ({ joint }) =>
+          legs.some((l) => joint === l.ankle) || arms.some((a) => joint === a.fist || joint === a.weapon),
+      );
+      const dip = ground - Art.motion.support(landing);
+      if (dip > 0) {
+        body.position.y += dip / rig.scale;
+        body.updateMatrixWorld(true);
+      }
+      for (const sash of sashes) Art.motion.stopAtGround(actor, sash, ground);
+      // Settle the six leaded frames in overlapping layers.
       upper.getWorldQuaternion(inverse).invert();
       actor.getWorldQuaternion(twist);
-      const ground = (0.017 - sink * 2.6) * rig.scale;
       for (const { d, rank, shoulder, fan } of fans) {
         const target = ground + 0.114 + 0.058 * (2 - rank);
         shoulder.getWorldPosition(hinge);
@@ -860,9 +886,15 @@ Art.seraph = (() => {
         hinge.y += below;
         halo.position.copy(upper.worldToLocal(hinge));
       }
-      if (orb.weapon.scale.x > 0.2) Art.motion.stopAtGround(actor, orb.weapon, ground);
     };
-    return D.bind(rig, pose, late, 5.616);
+    const model = D.bind(rig, pose, late, 5.616);
+    // Bind the woven strips in the same frame as the fitted tunic. Move
+    // only the pivot to the clasp, preserving each vertex's bind position.
+    for (const [j, sash] of sashes.entries()) {
+      sash.position.set(sides[j] * 0.041, 1.29, 0.132);
+      sash.children[0].position.copy(sash.position).negate();
+    }
+    return model;
   }
   return seraph;
 })();

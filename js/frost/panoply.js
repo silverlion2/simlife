@@ -479,23 +479,24 @@ Art.panoply = (() => {
       );
       eye.rock(lit(0xfff8ca), -0.011, 0.006, 0.025, 0.009, 0.008, 0.006);
     } else if (p.zone === 1) {
-      // Two hot seams behind the smith's heavy filter.
+      // Two hot seams behind the smith's heavy filter. Keep the inner
+      // leaves clear of the curved iron socket as the slit opens.
       for (const j of [-1, 1]) {
-        const y = j * 0.005;
+        const y = j * 0.0046;
         eye.face(
           j > 0 ? lit(0xffbc65) : t.seed,
           [
-            s(-0.042, -0.011 + y, 0.014),
-            s(0.016, -0.002 + y, 0.019),
-            s(0.047, 0.012 + y, 0.001),
-            s(0.004, 0.006 + y, 0.016),
+            s(-0.039, -0.011 + y, 0.0165),
+            s(0.015, -0.002 + y, 0.024),
+            s(0.046, 0.012 + y, 0.007),
+            s(0.005, 0.005 + y, 0.021),
           ],
           undefined,
           [0.41, 0.97, 0.36, 0.89],
         );
       }
-      eye.box(t.band, d * 0.017, 0.002, 0.021, 0.007, 0.022, 0.006, 0, 0, d * 0.225);
-      eye.rock(lit(0xffdc84), -0.003 * d, 0, 0.02, 0.017, 0.01, 0.008);
+      eye.box(t.band, d * 0.017, 0.002, 0.026, 0.006, 0.022, 0.006, 0, 0, d * 0.225);
+      eye.rock(lit(0xffdc84), -0.003 * d, 0, 0.025, 0.017, 0.01, 0.008);
     } else {
       // A long polished fissure in dark silver.
       eye.sweep(

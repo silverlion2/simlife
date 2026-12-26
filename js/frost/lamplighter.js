@@ -529,6 +529,9 @@ Art.lamplighter = (() => {
     const material = new T.MeshPhongMaterial({
       map: cloth(),
       side: T.DoubleSide,
+      // The robe is closed around the knees. Let only the far folds write
+      // depth or the sun grazes the front panel and stamps black triangles.
+      shadowSide: T.BackSide,
       vertexColors: true,
       specular: 0x21171e,
       shininess: 11,
