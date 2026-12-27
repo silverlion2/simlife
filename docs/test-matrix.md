@@ -818,3 +818,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 横版远征的刷新时机
 
 `npm run test:frost:troupe` 覆盖 30、60、90、144 Hz 和四种队伍规模，检查 3,840 次前排攻击与反击。浏览器另测第八战，同一终结斩同时绘到两张画布，检查刃口位置、护甲像素、音效次数和存档。
+
+### 胫甲、战靴和脚下接触
+
+- `npm run test:frost:proportions` 中的 `leg-armor-rigs` 在 30 只脚上逐一比较鞋面顶点和着地轮廓，覆盖五种鞋底、三种靴型和 780 次脚踝俯仰。左右脚的鞋尖向内侧收拢，膝翼向外。换靴面保留同一种鞋底的站立高度。
+- `node tests/frost/sallet-scenes.js --source --large --greaves` 用装备台灯光检查护膝、靴扣、足尖和战功羽翼。`--spread` 可另拍全身，检查同一身高下的六套穿戴。

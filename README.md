@@ -67,6 +67,10 @@
 
 [![战功甲饰在肩缘、盔冠、胸口和盾面的变化](docs/screenshots/gilt-plate.webp)](docs/screenshots/gilt-plate.webp)
 
+[护膝和靴面的正面细节](docs/screenshots/boot-front.webp)　·　[侧看叠甲、靴扣与羽翼](docs/screenshots/boot-side.webp)
+
+战靴和胫甲可以分开搭配。铁匠铺能替换鞋底，试穿时翻到底面，可以看清冰爪和鞋钉。
+
 </details>
 
 <details>
