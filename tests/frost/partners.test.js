@@ -617,6 +617,89 @@ test("all four bonded canines sweep independently and a moving body can cross a 
     );
   }
 });
+// A wolf sees the position at the start of each simulation interval.
+// Move the prey after the animal, in the same order as World.step.
+function crossing(hz, side, change = "run", dist = 6.4) {
+  const { g, e, p, contacts } = fangLane(dist);
+  const dt = 1 / hz;
+  const velocity = 2.47 * side;
+  e.x = -velocity * p.stats.wind;
+  assert(g.command());
+  const c = p.craft;
+  let fixed = null;
+  for (let i = 0; i < hz && p.craft; i++) {
+    const old = Missiles.poses(g, dt);
+    P.step(g, dt);
+    if (c.released && !fixed) {
+      fixed = { ...c.end, angle: c.angle, length: c.length };
+      const radius = (o) => Math.hypot(o.x - c.start.x, o.z - c.start.z);
+      assert(Math.abs(radius(e) - radius(c.end)) < 1e-8);
+      // Every change of direction from here on is a real dodge.
+      if (change === "post") {
+        g.practice.mode = 5;
+        g.practice.posts = [{ x: 0.22 * side, z: 2.55, w: 0.69, d: 0.22, y: 1.7, material: "wood" }];
+      }
+    }
+    const direction = !fixed || change === "run" || change === "post" ? 1 : change === "stop" ? 0 : -1;
+    e.x += velocity * dt * direction;
+    if (p.flight) P.fangs(g, old);
+    if (fixed) assert.deepEqual({ ...c.end, angle: c.angle, length: c.length }, fixed);
+  }
+  assert(fixed);
+  return { g, p, e, c, contacts, fixed };
+}
+test("a companion reads a running start before committing the four teeth to a fixed lane", () => {
+  for (const side of [-1, 1]) {
+    for (const hz of [12, 20, 24, 40, 60, 120, 240]) {
+      for (const change of ["run", "stop", "turn", "post"]) {
+        const { g, p, contacts, fixed } = crossing(hz, side, change);
+        assert(fixed.x * side > 0.55);
+        assert.equal(g.tally.beastCasts, 1);
+        const expected = change === "run" ? 1 : 0;
+        assert.equal(g.tally.beastHits, expected, [hz, side, change, fixed.x].join("/"));
+        assert.equal(contacts.length, expected);
+        if (expected) assert(contacts[0].fang && contacts[0].point);
+        if (change === "post") assert(p.z < 2.55 - 0.22);
+      }
+    }
+  }
+});
+test("loss of a reliable track cancels the wolf's lead during preparation", () => {
+  for (const change of ["stop", "new prey", "knockback", "obstacle", "turn"]) {
+    const { g, p, e } = fangLane(6);
+    e.x = -0.5;
+    assert(g.command());
+    const c = p.craft;
+    for (let n = 0; n <= 8; n++) {
+      e.x = (n - 8) / 16;
+      P.step(g, 0.02);
+    }
+    assert(c.time > 0 && c.end.x > 0.75 && c.end.x <= 0.86);
+    const before = [c.time, c.end.x, c.end.z, p.angle];
+    P.step(g, 0);
+    P.step(g, 0);
+    assert.deepEqual([c.time, c.end.x, c.end.z, p.angle], before);
+    if (change === "new prey") {
+      g.enemies.push({ ...e, x: 0.0625 });
+      e.hp = 0;
+    }
+    if (change === "turn") e.x = -0.0625;
+    if (change === "knockback") e.x = 1;
+    if (change === "obstacle") {
+      e.x = 0.0625;
+      g.practice.mode = 5;
+      g.practice.posts = [{ x: 0.76, z: 5.17, w: 0.11, d: 0.17, y: 1.7, material: "wood" }];
+    }
+    P.step(g, c.time);
+    assert(c.released);
+    if (change === "turn") {
+      assert(c.end.x < e.x && Math.abs(c.end.x - e.x) < 0.09);
+    } else {
+      assert.equal(c.end.x, p.target.x, change);
+      assert.equal(c.end.z, p.target.z, change);
+    }
+  }
+});
 test("a pounce can be sidestepped, screened or obstructed after takeoff", () => {
   for (const kind of ["side", "screen", "cover", "dead", "shield"]) {
     const { g, p, e, contacts } = fangLane(6);

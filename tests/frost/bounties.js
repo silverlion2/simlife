@@ -118,12 +118,43 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   assert(await loc("huntEquip").isDisabled());
   await enter("$Escape", "$Escape");
   await page.waitForSelector("#wallWatch");
-  // Continuous weapon contacts avoid a full lightning wipe before the
-  // companion's wind-up when this character rolls three critical strikes.
   await press("Tab");
-  await page.keyboard.down("j");
-  await hit();
-  await page.keyboard.up("j");
+  assert.equal(await page.getAttribute("#pact", "data-hits"), "0");
+  // Attack to signal an assist, then give the wolf its own turn. A
+  // high-level knight can otherwise kill every mark before it lands.
+  // The companion decides when to act. No V command in this encounter.
+  const waitFor = (ready) =>
+    page
+      .waitForFunction(
+        (wantReady) => {
+          const ability = document.getElementById("pact");
+          if (Number(ability.dataset.hits) > 0) return "hit";
+          if (document.querySelector('[data-act="wallReport"]')) return "recap";
+          return !ability.disabled === wantReady ? "turn" : false;
+        },
+        ready,
+        { timeout: 180000 },
+      )
+      .then(async (handle) => {
+        const result = await handle.jsonValue();
+        await handle.dispose();
+        return result;
+      });
+  let signal = await waitFor(true);
+  while (signal === "turn") {
+    await page.keyboard.down("j");
+    try {
+      signal = await waitFor(false);
+    } finally {
+      await page.keyboard.up("j");
+    }
+    if (signal === "turn") signal = await waitFor(true);
+  }
+  const casts = Number(await page.getAttribute("#pact", "data-casts"));
+  const strikes = Number(await page.getAttribute("#pact", "data-hits"));
+  assert.equal(signal, "hit", "siege ended after " + casts + " attempts without an assist");
+  assert(casts > 0 && strikes > 0);
+  console.log("Siege companion", casts, "automatic commands and", strikes, "hits");
   await check("hunt-assist");
   await press("t");
   await page.locator('[data-act="home"]:visible, [data-act="wallReport"]:visible').first().waitFor();

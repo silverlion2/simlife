@@ -376,7 +376,7 @@ const FrostPartners = (() => {
     p.aim = null;
     p.swing = 0.53;
     if (p.id === 0) {
-      const d = dist(p, c.end);
+      const d = dist(p, p.target);
       c.start = point(p);
       c.angle = p.angle;
       c.low = d < 3.22;
@@ -475,7 +475,54 @@ const FrostPartners = (() => {
   function pinch(g, previous) {
     Pincer.collide(g, previous, clear, strike);
   }
+  // The companion can watch a runner during the crouch. Measure only
+  // continuous ground motion of the same target. The animal cannot steer
+  // its body or change the destination after the hind feet leave the floor.
+  function watchStride(g, p, c, e) {
+    const track = c.track;
+    if (!track || p.target !== e) {
+      c.track = { x: e.x, z: e.z, time: c.time, moving: 0, vx: 0, vz: 0 };
+      return;
+    }
+    const elapsed = track.time - c.time;
+    if (elapsed <= 0) return;
+    const vx = (e.x - track.x) / elapsed;
+    const vz = (e.z - track.z) / elapsed;
+    track.x = e.x;
+    track.z = e.z;
+    track.time = c.time;
+    const speed = Math.hypot(vx, vz);
+    if (speed < 0.04 || speed > 5.2) {
+      track.moving = 0;
+      return;
+    }
+    if (vx * track.vx + vz * track.vz <= 0) track.moving = 0;
+    const blend = track.moving ? 1 - Math.exp(-elapsed / 0.05) : 1;
+    track.vx += (vx - track.vx) * blend;
+    track.vz += (vz - track.vz) * blend;
+    track.moving += elapsed;
+    const d = dist(p, e);
+    const trust = ease(Math.min(1, track.moving / 0.125)) * ease(bound((d - 1.5) / 2, 0, 1));
+    if (trust <= 0) return;
+    // Rotate the launch lane without extending the range. Only lateral
+    // motion matters. A target running straight away can still outrun it.
+    const nx = (e.x - p.x) / d;
+    const nz = (e.z - p.z) / d;
+    const lateral = track.vx * nz - track.vz * nx;
+    // Time still on the ground plus the approach to the bite. Estimate
+    // in world seconds because the final crouch can end between ticks.
+    const side = trust * bound(lateral * (c.time + c.span * 0.8), -0.86, 0.86);
+    if (Math.abs(side) < 0.0001) return;
+    const reach = Math.sqrt(d * d - side * side);
+    const next = {
+      x: p.x + reach * nx + side * nz,
+      z: p.z + reach * nz - side * nx,
+    };
+    const open = (from) => clear(g, from, next) && g.clearSight(from, next);
+    if (g.combatFloor(next.x, next.z) && open(p) && open(e)) c.end = next;
+  }
   function cast(g, p, dt) {
+    if (p.id === 0 && dt <= 0) return;
     const c = p.craft;
     const whole = dt;
     if (c.time > 0) {
@@ -484,9 +531,10 @@ const FrostPartners = (() => {
         p.craft = p.target = p.aim = p.hunt = null;
         return;
       }
-      p.target = e;
       c.end = point(e);
-      p.angle = bearing(p, e);
+      if (p.id === 0) watchStride(g, p, c, e);
+      p.target = e;
+      p.angle = bearing(p, c.end);
       if (p.id === 1) c.aim = Brazier.solve(p, e);
       const used = Math.min(c.time, dt);
       if (p.id === 0) brace(g, p, e, used);
