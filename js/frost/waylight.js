@@ -314,17 +314,21 @@ Art.waylight = (() => {
       vertexShader: `
         attribute vec4 mote;
         uniform float h;
+        varying float visibility;
         void main(){
           gl_Position=projectionMatrix*modelViewMatrix*vec4(mote.xyz,1.);
-          gl_PointSize=clamp(mote.w*h*projectionMatrix[1][1]/gl_Position.w,1.,72.);
+          visibility=projectionMatrix[2][3]<0. ? smoothstep(.54,2.06,gl_Position.w) : 1.;
+          float size=mote.w*h*projectionMatrix[1][1]/max(.01,gl_Position.w);
+          gl_PointSize=max(1.,min(size,72.)*visibility);
         }
       `,
       fragmentShader: `
         uniform vec3 tint;
+        varying float visibility;
         void main(){
           vec2 d=2.*gl_PointCoord-1.;
           float a=max(0.,1.-dot(d,d));
-          gl_FragColor=vec4(mix(tint,vec3(1.),pow(a,12.)),.164*a*a+.813*pow(a,7.));
+          gl_FragColor=vec4(mix(tint,vec3(1.),pow(a,12.)),visibility*(.164*a*a+.813*pow(a,7.)));
           #include <colorspace_fragment>
         }
       `,
@@ -377,6 +381,44 @@ Art.waylight = (() => {
       a.needsUpdate = true;
     };
   }
+  // Check the line from the actual eye to the selected body, including
+  // panned or rolled portraits. The gold diamond can be closer than the
+  // near plane when the orbit goes through a moving cluster of fireflies.
+  const aim = new T.Vector3(), local = new T.Vector3();
+  function trim(camera, subject, sites, hide, solo = false) {
+    const inv = camera.matrixWorldInverse;
+    const width = 0.74 * (subject.r || 1);
+    const height = 1.41 * (subject.r || 1);
+    aim.set(subject.x, subject.y ?? 1.279, subject.z).applyMatrix4(inv);
+    const extent = max(0.001, -aim.z);
+    // Two support directions of an upright body in the rolled frame.
+    const ex = width + Math.abs(inv.elements[4]) * height;
+    const ey = width + Math.abs(inv.elements[5]) * height;
+    function covers(root, object, radius) {
+      local.addVectors(root.position, object.position).applyMatrix4(inv);
+      const depth = -local.z;
+      if (depth <= -radius || depth > extent + radius * 0.45) return false;
+      if (depth < radius + 2.2) return true;
+      const fraction = depth / extent;
+      return Math.abs(local.x - aim.x * fraction) < radius + ex * fraction &&
+        Math.abs(local.y - aim.y * fraction) < radius + ey * fraction;
+    }
+    for (const { root, fixture, light, ring, progress, pin, aura, swarm } of sites) {
+      if (!root.visible) continue;
+      if (solo || (pin.visible && covers(root, pin, 0.444))) hide(pin);
+      if (solo) {
+        hide(ring);
+        hide(progress);
+      }
+      // Ground valves and mirrors stay on the floor. Only the carrier
+      // and the orbiting metal housing can cross the sight line.
+      if (light.visible && covers(root, light, 0.812 * light.scale.x)) {
+        hide(light);
+        if (swarm) hide(fixture);
+        hide(aura);
+      }
+    }
+  }
   function site(parent, z) {
     const root = group(parent, "Signal");
     const fixture = base(z),
@@ -389,7 +431,7 @@ Art.waylight = (() => {
     const pin = unlit(arrow.bake());
     const aura = halo(hot[z], 3.397, 0.6);
     root.add(fixture, light, ring, progress, pin, aura);
-    return (k, p, i, t, view) => {
+    function update(k, p, i, t, view) {
       const active = i === K.target(k),
         taken = p.lit >= 0,
         lit = taken && !active;
@@ -425,7 +467,8 @@ Art.waylight = (() => {
       if (pin.visible) pin.quaternion.copy(view.camera.quaternion);
       aura.position.y = lit ? 1 : 0.222;
       aura.material.opacity = active ? 0.546 + 0.072 * sin(t * 4.07) : passed ? 0.064 : 0.163;
-    };
+    }
+    return { root, fixture, light, ring, progress, pin, aura, swarm: z === 0, update };
   }
   function create(view) {
     const k = view.game.kindling;
@@ -435,11 +478,32 @@ Art.waylight = (() => {
     const fireflies = sparks(root, k.zone);
     let stamp = null,
       mirror = null;
+    const suspended = [];
+    function restore() {
+      for (const object of suspended) object.visible = true;
+      suspended.length = 0;
+    }
+    function hide(object) {
+      if (!object.visible) return;
+      suspended.push(object);
+      object.visible = false;
+    }
     return {
       root,
+      restore,
+      marker(point) {
+        const site = sites[k.nodes.indexOf(point)];
+        return site?.root.visible && site.pin.visible ? site.pin : null;
+      },
+      portrait(camera, subject, crop) {
+        trim(camera, subject, sites, crop, subject.solo);
+        if (subject.solo && mirror) crop(mirror);
+      },
       step() {
+        restore();
         const t = k.age;
-        sites.forEach((fn, i) => fn(k, k.nodes[i], i, t, view));
+        sites.forEach((part, i) => part.update(k, k.nodes[i], i, t, view));
+        if (view.chase) trim(view.camera, view.game.h, sites, hide);
         fireflies(k, view);
         if (k.zone !== 2) return;
         if (stamp !== k.echo) {
@@ -490,12 +554,23 @@ Art.waylight = (() => {
       view.pulse(p, pale[z], 2.38);
     } else if (type === "recallLight") view.pulse(p, hot[z], 1.366);
   }
+  const pointer = new T.Vector2(), picker = new T.Raycaster();
   function pick(view, p, x, y) {
-    const a = view.project(p, 1.667),
-      b = view.project(p, 0.105);
-    if (hypot(a[0] - x, a[1] - y) < 17) return true;
-    if (hypot(b[0] - x, b[1] - y) < 14) return !view.combatAt(x, y);
-    return false;
+    const pin = view.waylight?.marker?.(p);
+    if (pin) {
+      const a = view.project(p, pin.position.y);
+      if (hypot(a[0] - x, a[1] - y) < 17) return true;
+      // Up close the moving diamond can extend beyond the usual
+      // tolerance. A click on either end should still pick that lamp.
+      if (view.chase && a[0] > -1e4) {
+        pointer.set(2 * x / view.w - 1, 1 - 2 * y / view.h);
+        picker.setFromCamera(pointer, view.camera);
+        pin.updateWorldMatrix(true, true);
+        if (picker.intersectObject(pin, true).length) return true;
+      }
+    }
+    const b = view.project(p, 0.105);
+    return hypot(b[0] - x, b[1] - y) < 14 && !view.combatAt(x, y);
   }
   function awardAt(view,x,y){
     if(!view.game.town||!view.waylight?.hinges)return false;

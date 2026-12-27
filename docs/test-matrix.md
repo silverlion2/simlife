@@ -763,3 +763,10 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node tests/frost/goldwork-rigs.js --source` 在 3 种胸甲 × 3 种项坠 × 素面和定制两套外观上，交错取 15、30、60、144 Hz。把身上的胸甲逐片投影到躯干坐标系，测量转身、急停和挥击时坠体、活动链和固定链顶点到甲面的前后间距。预埋铆钉和领石内的固定端不计。
 - 同一脚本还检查佩饰与狮眼的相对位置、嵌石的部位标记和地上胸甲的绘制批次。快速、标准和近景分别对两眼、鼻梁和两侧狮鬃投射五条射线，比较实际命中面和距离。
+
+### 近身视线、横版动作与跨页引用
+
+- `node tests/frost/waylight-lens.js --source` 取三处区域的实际灯具和骑士模型，按 192 × 120 栅格对照有无遮挡处理时的深度。验证 F2、F3、单人取景、滚转、平移和还原，检查菱形两端、空地目标圈和敌人重叠处的点击。
+- `node tests/frost/host-armor-rigs.js --source` 测量敌方护具、握柄、法器和挥空收势。`node tests/frost/stillface-rigs.js --source` 对照战斗与定格时的脸部细节和还原。
+- `npm run test:frost:troupe` 逐项核对横版武器接触、守卫手位、步伐、后撤和小窗轮廓。重绘守卫或队员图集后要重新检查接触点。
+- `node tests/frost/kit-tools.js --source` 核对机关随配装记录、近看、恢复、取消、卸下和重载。`node --test tests/frost/streetcraft.test.js` 检查南堤住户、服务与物流计划。

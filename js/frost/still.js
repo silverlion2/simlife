@@ -112,6 +112,7 @@ const FrostStill = (() => {
     if (!was) FrostPursuit.start(view);
     FrostPursuit.release(view);
     view.chase.clipped?.restore();
+    view.waylight?.restore?.();
     const lamp = new T.DirectionalLight(0xffdfa2, 0),
       fill = new T.DirectionalLight(0x93a3ff, 0);
     view.scene.add(lamp, lamp.target, fill, fill.target);
@@ -320,6 +321,7 @@ const FrostStill = (() => {
     };
     const face = p.portrait, live = face?.draw.geometry;
     try {
+      view.waylight?.portrait?.(cam, p, hide);
       if (p.solo) isolateFrame(view, p, hide);
       else
         for (const [unit, actor] of view.units)
