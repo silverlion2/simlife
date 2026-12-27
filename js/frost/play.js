@@ -770,6 +770,7 @@
       case "supply":
         if (screen) wallet();
         if (screen === "forge") FrostArmory.supply(game, el.content);
+        if (screen === "bag" && tab === 5) FrostLocker.supply(game, wardrobe);
         if (screen === "bag" && tab === 1 && wardrobe.hunt) FrostHallmarkUI.supply(game, wardrobe.hunt);
         if (screen === "camp" && camp.tab === 4) FrostStorybook.arrive(s);
         else if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();

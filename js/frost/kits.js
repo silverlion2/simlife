@@ -324,6 +324,7 @@ const FrostKits = (() => {
       s.lattice,
       s.gadgets,
       s.heritage.active,
+      g.forgeLimit,
       g.attributes,
     ]);
   }
@@ -455,11 +456,44 @@ const FrostKits = (() => {
         piece,
         old: old[which],
         next: next[which],
+        oldPlus: before.parts[piece.slot].piece.plus,
       });
     }
     return options.sort((a, b) => a.weight - b.weight || b.delta - a.delta)[0] ?? null;
   }
   const available = (g, list) => current(g, shelves.get(list));
+  // Only the inspected item needs this projection. Rebuild each reachable
+  // tier on the intended page. A higher legacy enhancement cannot raise
+  // the current smith's limit or reduce the level already on the candidate.
+  function forgeTrial(g, list, after) {
+    const target = list.old.piece.plus;
+    const slot = list.slot;
+    const equip = after.equip.slice();
+    const start = equip[slot].plus;
+    if (start >= target) return null;
+    const limit = g.forgeLimit;
+    const T = fittingRoom();
+    const foe = T.scenario(after, 0, 1);
+    const stages = [];
+    let cost = g.s.stock.map(() => 0);
+    for (let plus = start + 1; plus <= Math.min(target, limit); plus++) {
+      const price = g.forgeCost(equip[slot]);
+      cost = cost.map((n, i) => n + price[i]);
+      equip[slot] = { ...equip[slot], plus };
+      const stat = g.assess(equip, after.training, after.poses);
+      stages.push({
+        plus,
+        cost,
+        scores: score(after, foe, stat),
+        effects: A.compare(after.stat, stat, D.preview(after)).filter(
+          (d) => !d.text.startsWith("普攻秒伤"),
+        ),
+        over: T.waste(stat, 0),
+      });
+    }
+    // Never expose a forged item, a pin or an alternative apply() input.
+    return { start, target, limit, stages };
+  }
   function difference(g, list, row) {
     if (!available(g, list) || !list.rows.includes(row)) return null;
     const before = preview(g, list.page, true);
@@ -484,6 +518,7 @@ const FrostKits = (() => {
       effects,
       over: [T.waste(before.stat, 0), T.waste(after.stat, 0)],
       opening: [T.opening(before, before.stat, 0), T.opening(after, after.stat, 0)],
+      forge: forgeTrial(g, list, after),
     };
     previews.set(result, {
       proof: shelves.get(list),

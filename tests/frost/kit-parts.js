@@ -515,6 +515,70 @@ async function links(env) {
   );
 }
 
+async function forge({ context, key, origin, ready, act, shot, saved }) {
+  const { s, piece, test } = require("./smith-fixture")();
+  const page = await context.newPage();
+  await page.clock.setFixedTime(s.time);
+  await page.goto(origin + "empty");
+  await page.evaluate(({ key, s }) => localStorage.setItem(key, JSON.stringify(s)), { key, s });
+  await page.goto(origin);
+  await ready(page);
+  await page.keyboard.press("i");
+  for (const command of ["select:" + s.bag.indexOf(piece), "kitFromLoot", "kitMore"])
+    await act(page, command);
+  const range = page.locator(".kit-forge input");
+  const budget = page.locator(".kit-budget");
+  const inspect = async (plus) => {
+    assert.equal(await range.inputValue(), String(plus));
+    const stage = test.forge.stages[plus - 1];
+    const values = await page.locator(".kit-projection tbody td:nth-child(4)").allTextContents();
+    assert.deepEqual(values, stage.scores.map(String));
+    const actual = await page.locator(".kit-payment b").allTextContents();
+    assert.deepEqual(actual, stage.cost.filter(Boolean).map(String));
+    assert.equal(await page.locator(".quick-stats strong").last().textContent(), "808");
+    const visible = await range.evaluate((slider) => {
+      const clip = slider.closest("#content").getBoundingClientRect();
+      const box = slider.getBoundingClientRect();
+      const bill = document.querySelector(".kit-budget").getBoundingClientRect();
+      return (
+        box.top >= clip.top &&
+        bill.bottom <= clip.bottom &&
+        slider === document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      );
+    });
+    assert(visible);
+  };
+  await inspect(8);
+  assert.match(await budget.innerText(), /缺 202[\s\S]*缺 2/);
+  await shot(page, "same-grade");
+  await range.press("Home");
+  await inspect(1);
+  await range.press("ArrowRight");
+  await range.press("ArrowRight");
+  await inspect(3);
+  assert.match(await budget.innerText(), /缺 22/);
+  // The real mine pays in the open panel. The slider and model keep the
+  // chosen position, and this computation never spends the delivery.
+  await page.clock.setFixedTime(s.time + 60000);
+  await page.waitForFunction(() => document.querySelector(".kit-budget").innerText.includes("材料已备齐"));
+  await inspect(3);
+  assert.equal(await range.evaluate((slider) => document.activeElement === slider), true);
+  await shot(page, "mine-arrival");
+  await page.keyboard.press("Escape");
+  await act(page, "kitReview");
+  const scores = await page.locator(".kit-measures > div strong").allInnerTexts();
+  assert.equal(scores[0].replace(/\s/g, ""), "900→808");
+  await act(page, "kitReplace");
+  const stored = await saved(page);
+  assert(stored.stock[1] >= 36);
+  assert.equal(stored.stock[3], 7);
+  assert.equal(stored.equip[0].plus, 8);
+  assert.equal(stored.bag[s.bag.indexOf(piece)].plus, 0);
+  assert.deepEqual(F.load(JSON.stringify(stored), stored.time), stored);
+  await page.close();
+  console.log("Verified the paid forge projection, live iron, actual scores and unchanged items");
+}
+
 if (require.main === module) {
   desktop(
     "kit-parts",
@@ -524,6 +588,7 @@ if (require.main === module) {
       if (!only || only === "--first-only") await inspect(env, true);
       if (!only || only === "--locker-only") await inspect(env, false);
       if (!only || only === "--links-only") await links(env);
+      if (!only || only === "--forge-only") await forge(env);
     },
     { timeout: 90000 },
   ).catch((e) => {

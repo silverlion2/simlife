@@ -1354,7 +1354,7 @@ const FrostArmory = (() => {
         back && bagItem === back.piece && back.width === grid.clientWidth && back.height === grid.clientHeight;
       follow(view.inspection, grid, ".chosen", !!same);
     }
-    if (tab === 5) L.connect(state, (root, selector) => follow(view.inspection, root, selector));
+    if (tab === 5) L.connect(state, (root, selector) => follow(view.inspection, root, selector), g);
     if (hunt) reveal(document.querySelector(".hm-mods"), ".active");
   }
   // A monitor change can hide a selected row when a tray shrinks. Keep

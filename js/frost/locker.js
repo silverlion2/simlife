@@ -196,7 +196,7 @@ const FrostLocker = (() => {
 
   // Use a single tab stop for a large collection. Arrow keys always
   // move through the visible sort, not through raw inventory indices.
-  function connect(u, reveal) {
+  function connect(u, reveal, game) {
     // Enter may still be held when focus has already moved from
     // confirmation to its undo button. Require a fresh press there.
     const page = document.querySelector(".kit-tabs")?.closest(".gear-list");
@@ -207,6 +207,8 @@ const FrostLocker = (() => {
       };
     const host = document.querySelector(".kit-choices");
     if (host) {
+      const scale = document.querySelector(".kit-forge input");
+      if (scale) scale.oninput = () => supply(game, u);
       host.scrollTop = binding(u)?.scroll || 0;
       reveal(host, '[aria-pressed="true"]');
       host.closest(".kit-picker").onkeydown = (e) => {
@@ -262,7 +264,8 @@ const FrostLocker = (() => {
       hint.old +
       " → " +
       hint.next +
-      "。点击查看其他变化，实物仍在原处。";
+      "。点击查看其他变化，实物仍在原处。" +
+      (piece.plus < hint.oldPlus ? "原件 +" + hint.oldPlus + "，可在词缀对照里试算强化。" : "");
     return (
       '<button class="kit-offer" data-act="kitFromLoot" title="' +
       tip +
@@ -479,12 +482,93 @@ const FrostLocker = (() => {
   }
   const prices = (effects) =>
     effects.length ? `<div class="kit-prices">${effects.map(effectLine).join("")}</div>` : "";
-  function detail(g, t, limits) {
+  // The upper comparison and replacement always refer to today's item.
+  // Keep the projection below the fold, beside the reasons for the gap.
+  function smithReport(t, stage, order) {
+    const { stages, target, start } = t.forge;
+    const names = ["普攻秒伤", "三招爆发", "有效生命"];
+    const scores = t.list.scores;
+    const body = names.map(
+      (label, i) => `<tr><th scope="row">${label}</th><td>${scores[i]}</td><td>${t.row.scores[i]}</td>
+        <td>${stage.scores[i]}</td><td>${displayChange(stage.scores[i] - scores[i])}</td></tr>`,
+    );
+    const first = stages.find((r) => r.scores[order] > scores[order]);
+    const ahead =
+      t.row.scores[order] <= scores[order] && first
+        ? `升到 +${first.plus} 时${names[order]}首次高于原件。`
+        : "";
+    const added = stage.effects.map((x) => x.text).join("　");
+    const over = caps({ over: [t.over[1], stage.over] });
+    return `<table><thead><tr><th>本页整套</th><th>原件 +${target}</th><th>候选 +${start}</th>
+      <th>试算 +${stage.plus}</th><th>比原件</th></tr></thead><tbody>${body.join("")}</tbody></table>
+      <small>相对候选 +${start}　${added || "面板数值不变"}${over.length ? "　" + over.join("　") : ""}</small>
+      ${ahead ? `<small class="kit-turning">${ahead}</small>` : ""}`;
+  }
+  // Stock may change with every expedition while this panel is open.
+  // Count the respec only once, outside the smith's cumulative prices.
+  function smithCost(g, t, stage) {
+    const wallet = g.s.stock;
+    const fee = t.after.cost;
+    const available = (i) => wallet[i] - (i === 4 ? fee : 0);
+    const missing = [];
+    const lines = stage.cost.map((n, i) => {
+      if (!n) return "";
+      const gap = n - available(i);
+      if (gap > 0) missing.push(i);
+      return `<span>${Frost.resources[i]} <b>${n}</b>${gap > 0 ? `<em>缺 ${gap}</em>` : ""}</span>`;
+    });
+    const now = t.forge.stages.filter((r) => r.cost.every((n, i) => n <= available(i))).at(-1);
+    const status = missing.length
+      ? now
+        ? "当前材料可升到 +" + now.plus
+        : "当前材料还不够升一级"
+      : "材料已备齐";
+    const routes = ["", "铁矿去沉铁矿道", "符文去星语遗址", "魂核靠通关秘境", "金币来自远征和战斗"];
+    return `<div class="kit-payment">${lines.join("")}</div>
+      <small>${status}${fee ? "，已为本页洗点预留 " + fee + " 金币" : ""}。${missing.map((i) => routes[i]).join("，")}</small>`;
+  }
+  function supply(g, u) {
+    const c = binding(u);
+    if (!c?.test?.forge?.stages.length || c.confirm) return;
+    const box = document.querySelector(".kit-forge");
+    if (!box) return;
+    const { stages } = c.test.forge;
+    const scale = box.querySelector("input");
+    const stage = scale ? stages[scale.valueAsNumber - stages[0].plus] : stages[0];
+    if (!stage) return;
+    if (scale && box.dataset.plus !== String(stage.plus)) {
+      box.dataset.plus = String(stage.plus);
+      scale.setAttribute("aria-valuetext", "试算强化 +" + stage.plus);
+      box.querySelector(".kit-projection").innerHTML = smithReport(c.test, stage, c.order);
+    }
+    box.querySelector(".kit-budget").innerHTML = smithCost(g, c.test, stage);
+  }
+  function projection(g, t, order) {
+    if (!t.forge) return "";
+    const { start, target, limit, stages } = t.forge;
+    const top = stages.at(-1);
+    const cap = target > limit ? `，达不到原件 +${target}` : "";
+    const heading = `<h4>${cap ? "强化试算" : "同强化试算"}<span>铁匠铺上限 +${limit}${cap}</span></h4>`;
+    if (!top)
+      return `<section class="kit-forge">${heading}<small>候选 +${start} 已达或超过当前上限，无法继续强化。</small></section>`;
+    const slider =
+      stages.length > 1
+        ? `<label>+${start + 1}<input type="range" min="${start + 1}" max="${top.plus}" step="1" value="${top.plus}"
+          aria-label="试算强化等级" aria-valuetext="试算强化 +${top.plus}">+${top.plus}</label>`
+        : "";
+    return `<section class="kit-forge" data-plus="${top.plus}">${heading}
+      <small>只试算，不扣材料。换件后仍是 +${start}，穿上后可到铁匠铺强化。</small>
+      ${slider}
+      <div class="kit-projection" aria-live="polite">${smithReport(t, top, order)}</div>
+      <div class="kit-budget">${smithCost(g, t, top)}</div></section>`;
+  }
+  function detail(g, t, limits, order) {
     const gear = (entry, label) =>
       `<div><small>${label} · ${location(entry)}</small>${FrostArmory.info(entry.piece, true, g.s.tide)}</div>`;
     const [old, trial] = t.opening;
     const changes = t.effects.filter((e) => !e.text.startsWith("普攻秒伤"));
     return `<details class="inside kit-rolls"><summary>词缀与收益明细</summary>
+      ${projection(g, t, order)}
       ${prices(changes)}
       ${limits.length ? `<small>超出上限的部分不生效　${limits.join("　")}</small>` : ""}
       <small>霜旋 → 天陨 → 雷链　${old.frost.total} → ${trial.frost.total}
@@ -550,12 +634,12 @@ const FrostLocker = (() => {
       <div class="pair">${btn("kitCompare", c.original ? "看候选" : "看原件", active(c.original))}${btn("kitReview", "更新本页 ›", "primary")}</div>`
       : `${line(list.old, "原件")}<p>这件已经记在本页。选另一件试穿，或切换上方配装对照。</p>`;
     return `<div class="kit-picker"><header>${back}<b>${title} · ${position}${rows.length}</b>
-      ${test ? btn("kitMore", "对照词缀") : ""}
+      ${test ? btn("kitMore", test.forge ? "词缀 · 强化试算" : "对照词缀") : ""}
       ${rows.length > 1 ? "<small>↑ ↓ 试穿</small>" : ""}
       <div role="group" aria-label="按此项排序并试穿首件">${sort}</div></header>
       <div class="locker"><div class="kit-choices" role="group" aria-label="${title}候选，方向键上下试穿">${chooser(g, rows, c)}</div>
       <section>${compare}</section></div>
-      ${test ? detail(g, test, surplus) : ""}
+      ${test ? detail(g, test, surplus, c.order) : ""}
       <small>按本页整套试算 · 点人偶两侧切换部位</small></div>`;
   }
 
@@ -912,6 +996,7 @@ const FrostLocker = (() => {
     rack,
     beltLabel,
     connect,
+    supply,
     stepBack,
     offer,
     link,

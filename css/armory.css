@@ -1717,6 +1717,88 @@
   font-size: 14px;
   color: var(--gilt);
 }
+.kit-forge {
+  margin-bottom: 12px;
+  padding: 12px 15px;
+  background: linear-gradient(118deg, #2e241ae8, #15171b7d 75%);
+  border: 1px solid #87654191;
+  border-inline-start: 3px solid #af8051;
+  font-variant-numeric: tabular-nums;
+}
+#content .kit-forge h4,
+.kit-forge label,
+.kit-payment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  color: var(--gilt);
+  margin: 0;
+}
+#content .kit-forge h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.kit-forge h4 span,
+.kit-forge label {
+  font-size: 13px;
+  font-weight: 500;
+}
+#content .armory .kit-forge input {
+  flex: 1;
+  cursor: pointer;
+  accent-color: #eab677;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  height: 32px;
+}
+.kit-projection table {
+  margin: 4px 0;
+  border-collapse: collapse;
+}
+.kit-projection :is(th,td) {
+  padding: 3px 5px;
+  border-block-end: 1px solid var(--edge);
+  font-size: 14px;
+  font-weight: 500;
+}
+.kit-projection th {
+  color: #cfbfa5;
+}
+.kit-projection th[scope="row"] {
+  text-align: left;
+}
+.kit-projection :is(th,td):nth-child(4) {
+  color: #ffdf9e;
+  background: #b9844119;
+  font-weight: 650;
+}
+#content .kit-forge .kit-turning {
+  color: #85dfbf;
+}
+.kit-payment {
+  color: var(--muted);
+  gap: 4px 10px;
+  border-top: 1px solid var(--edge);
+  margin-top: 8px;
+  padding-top: 7px;
+}
+.kit-payment span {
+  white-space: nowrap;
+}
+.kit-payment b {
+  font-weight: 600;
+  color: #f7e7c6;
+}
+.kit-payment em {
+  margin-left: 5px;
+  font-style: normal;
+  color: #ff996f;
+}
 #content .kit-review h3 {
   margin: 0 0 7px;
   font-size: 16px;
@@ -1729,6 +1811,16 @@
   font-size: 14px;
 }
 @media(max-width: 1120px), (max-height: 718px) {
+  #content .kit-picker:has(.kit-forge) header small {
+    display: none;
+  }
+  .kit-forge {
+    padding: 8px 10px;
+  }
+  .kit-payment,
+  .kit-projection :is(th,td) {
+    font-size: 13px;
+  }
   #content .kit-picker header button,
   #content .kit-none button {
     font-size: 13px;
