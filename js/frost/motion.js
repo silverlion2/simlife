@@ -113,7 +113,7 @@ Art.motion = (() => {
       if (weight) follow(arms[i], shock.arms[i], weight);
     }
   }
-  function person(actor, u, body, upper, head, legs, arms, p) {
+  function person(actor, u, body, upper, head, legs, arms, p, coil = null, world = null) {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
       const giant = u.wind.lord;
@@ -146,7 +146,12 @@ Art.motion = (() => {
         l.shin.rotation.x += 0.412 * q;
       }
     }
-    if (u.action && u.action.id < 3) technique(u.action, body, upper, head, legs, arms);
+    if (u.action && u.action.id < 3) {
+      technique(u.action, body, upper, head, legs, arms, coil);
+      // Open the loaded guard before allowing a surviving wrist impulse
+      // to move it. A fresh cut inherits that same impulse, not a new one.
+      if (coil && world) Art.measure.ready(u, world, upper, arms, u.action.id, false, coil);
+    }
     if (u.action && !u.fall) {
       const a = u.action;
       if (a.block && a.recoil > 0) receive(a, body, upper, head, legs, arms);
@@ -467,6 +472,7 @@ Art.motion = (() => {
   }
   const { Vector3, Quaternion } = Art.T;
   const up = new Vector3(0, 1, 0),
+    right = new Vector3(1, 0, 0),
     point = new Vector3(),
     orient = new Quaternion(),
     correction = new Quaternion();
@@ -480,14 +486,14 @@ Art.motion = (() => {
     if (a.recoil > 0) return a.guard ? 1 : a.block?.endure ? smooth(a.recoil) : smooth(a.recoil * rate);
     return Math.min(smooth(a.guard * 4.31), 0.39 + 0.61 * smooth((1 - a.guard) * 8.1));
   }
-  function technique(a, body, upper, head, legs, arms) {
+  function technique(a, body, upper, head, legs, arms, coil) {
     const [main, off] = arms;
     const brace = shieldWeight(a, 1.46);
-    const recover = smooth(a.strike * 2);
-    const draw = a.held ? 0.18 + 0.82 * smooth(a.weight * 1.48) : 0;
+    const recover = coil?.drive ?? smooth(a.strike * 2);
+    const draw = coil?.draw ?? (a.held ? 0.18 + 0.82 * smooth(a.weight * 1.48) : 0);
     const slam = a.id === 2;
     const cut = a.id === 1;
-    const impact = a.strike > 0 ? Math.sin(Math.PI * smooth((1 - a.strike) * 1.8)) : 0;
+    const impact = coil?.drive ?? (a.strike > 0 ? Math.sin(Math.PI * smooth((1 - a.strike) * 1.8)) : 0);
     const load = (slam ? 0.64 : 0.78) * draw + (slam ? 0.43 : 0.24) * recover + 0.83 * brace;
     const turn = -(cut ? 1.04 : slam ? 0.33 : 0.67) * draw - 0.64 * brace + impact * (cut ? 0.86 : 0.321);
     body.position.y -= 0.119 * load + 0.082 * impact;
@@ -512,16 +518,31 @@ Art.motion = (() => {
       main.lower.rotation.x -= 0.332 * brace;
       main.weapon.rotation.z -= 0.31 * brace;
     }
-    if (draw) {
+    // The blade and the striking face have different paths. Extend the
+    // sword along its line, turn the shoulder behind a lateral axe and
+    // transfer the overhead load of the maul through the forward knee.
+    const drive = coil?.drive ?? 0;
+    if (drive) {
+      upper.rotation.x += (slam ? 0.365 : cut ? 0.089 : 0.205) * drive;
+      upper.rotation.y += (cut ? 0.221 : slam ? -0.131 : 0.202) * drive;
+      main.upper.rotation.x -= (slam ? 0.936 : cut ? 1.067 : 1.27) * drive;
+      main.upper.rotation.z += (slam ? -0.108 : cut ? -0.174 : 0.155) * drive;
+      main.lower.rotation.x += (slam ? 0.456 : 0.694) * drive;
+      off.upper.rotation.x -= (cut ? 0.319 : 0.47) * drive;
+      off.lower.rotation.x += 0.159 * drive;
+      off.weapon.rotation.x += 0.312 * drive;
+    }
+    if (draw || drive) {
       main.upper.rotation.x += (slam ? -2.095 : cut ? 0.198 : 0.459) * draw;
       main.upper.rotation.z -= (slam ? 0.184 : cut ? 1.09 : 0.576) * draw;
       main.lower.rotation.x -= (slam ? 0.081 : 0.4) * draw;
       off.upper.rotation.x -= 0.56 * draw;
       off.weapon.rotation.x += 0.53 * draw;
       off.upper.rotation.z += 0.14 * draw;
-      if (slam) point.set(-0.216, 0.417, -0.955);
-      else if (cut) point.set(-0.89, 0.26, -0.603);
-      else point.set(0.138, 0.189, 0.992);
+      const phase = coil?.phase ?? 0;
+      if (slam) point.set(-0.216 + 0.13 * phase, 0.417, -0.955).applyAxisAngle(right, 2.986 * phase);
+      else if (cut) point.set(-0.89, 0.26 - 0.416 * phase, -0.603).applyAxisAngle(up, 3.38 * phase);
+      else point.set(0.138 - 0.105 * phase, 0.189 - 0.105 * phase, 0.992);
       orient.setFromUnitVectors(up, point.normalize());
       correction
         .copy(upper.quaternion)
@@ -529,7 +550,7 @@ Art.motion = (() => {
         .multiply(main.lower.quaternion)
         .invert()
         .multiply(orient);
-      main.weapon.quaternion.slerp(correction, draw);
+      main.weapon.quaternion.slerp(correction, draw + drive);
     }
   }
   const bracePoint = new Vector3(),

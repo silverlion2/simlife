@@ -443,6 +443,10 @@ const FrostFencing = (() => {
       k = Math.min(1, t / 0.055);
     return 1 - (t * k * (2 - k)) / 0.238;
   }
+  // A charged sword, axe or hammer spends its power immediately. Keep
+  // the final wrist load only for drawing the release in this encounter.
+  // Pose queries never advance this value or modify the combat record.
+  const releasedLoad = new WeakMap();
   function pose(g) {
     const a = g.art;
     if (a.change?.ready) return { ...g.h, change: a.change, cast: -1, swing: 0 };
@@ -470,6 +474,7 @@ const FrostFencing = (() => {
         press: a.press,
         held: a.held,
         weight: amount(g),
+        drawn: a.released > 0 ? releasedLoad.get(a) ?? 0 : 0,
         strike: a.released / 0.425,
         nocked: B.nocked(g),
         drawing: a.volley.draw ? 1 - a.volley.draw.life / a.volley.draw.span : 0,
@@ -495,6 +500,7 @@ const FrostFencing = (() => {
     cancel(g);
     a.valor -= cost;
     a.wait = style.cool * g.attributes.cooldown;
+    releasedLoad.set(a, p.charge);
     a.released = 0.425;
     a.strikes++;
     const h = g.h;

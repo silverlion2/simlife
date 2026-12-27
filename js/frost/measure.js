@@ -192,14 +192,40 @@ Art.measure = (() => {
   const settled = (a) => 1 - ease(a.strike / 0.417);
   const atRest = (u, id) => (1 - raised(id, u.action)) * (resumed(u) ? settled(u.action) : 1);
   const opening = (well) => (well ? 1 - ease(well.t / 0.081) : 0);
+  // The special strike sends its shock wave on key-up. At that instant
+  // the joints still hold their load. Follow through with the leading
+  // shoulder and rejoin the idle guard by the first legal basic attack.
+  function chamber(a) {
+    if (!a || a.id >= 3 || (!a.held && !a.strike) || a.guard || a.recoil || a.ease) return null;
+    const charge = a.held ? a.weight : (a.drawn ?? 0);
+    const age = a.held ? 0 : (1 - a.strike) * 0.425;
+    const lift = ease(prepare(a.id, charge));
+    const span = a.id === 1 ? 0.14 : a.id === 2 ? 0.154 : 0.119;
+    const carry = 1 - ease(age / span);
+    const finish = ease((age - span) / (0.286 - span));
+    return {
+      rest: (1 - lift) * carry + finish,
+      drive: (1 - carry) * (1 - finish),
+      phase: 1 - carry,
+      draw: lift * (0.18 + 0.82 * ease(charge * 1.48)) * carry,
+    };
+  }
+  // The first contact window starts 48 ms into the flurry.
+  // At the first possible contact, the sampled blade has full control.
+  function twinLift(u) {
+    const a = u.action,
+      c = u.cut;
+    if (a?.held) return ease(prepare(6, a.weight));
+    return c?.special ? ease(prepare(6, c.charge)) * (1 - ease(c.age / 0.048)) : 0;
+  }
   // Spell gestures blend from and return to this same guard. Skipping
   // it while casting would drop the wrist to the walking pose for a frame.
-  function ready(u, g, upper, arms, id, casting = false) {
+  function ready(u, g, upper, arms, id, casting = false, coil = null) {
     const a = u.action;
     const channel = (id === 3 || id === 4) && !casting && !u.cut;
     const ranged = channel && (a?.held || (u.cast === 0 && (u.swing > 0 || a?.strike > 0)));
     const lifting = ranged && a && !a.guard && !a.recoil && !a.ease && (id === 4 || a.strike > 0);
-    const winding = id === 5 && a?.held;
+    const winding = (id === 5 || id === 6) && a?.held;
     const nextShot = ranged && resumed(u);
     if (nextShot && (id === 3 || g?.art?.volley?.draw?.id !== id)) return;
     if (
@@ -210,9 +236,9 @@ Art.measure = (() => {
       u.fall ||
       u.dash > 0 ||
       u.castTime > 0 ||
-      (a && !lifting && !winding) ||
+      (a && !lifting && !winding && !coil) ||
       u.stun > 0 ||
-      (!casting && (u.spell || (u.swing > 0 && !u.cut && !ranged)))
+      (!casting && (u.spell || (u.swing > 0 && !u.cut && !ranged && !coil)))
     )
       return;
     if (id === 5 && (winding || u.poleFacing || Art.polearms.lifting(u.cut))) {
@@ -221,8 +247,20 @@ Art.measure = (() => {
       return;
     }
     if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
+    const twinFree = id === 6 ? 1 - twinLift(u) : 1;
     if (id === 6 && u.cut?.parts && !u.cut.crossing) {
       const contact = crowded(g, u, false);
+      if (u.cut.special) {
+        // Both arms travel with the chest through the last full circle.
+        // Wait until it unwinds before tucking either wrist near a foe.
+        let free = 1;
+        for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
+        const last = u.cut.parts.at(-1);
+        if (u.cut.age > last.wind + last.half) free = ease((free - 0.46) / 0.54);
+        free *= twinFree;
+        if (free > 0.001) for (let j = 0; j < 2; j++) settle(u, g, upper, arms, id, j, free, contact);
+        return;
+      }
       for (let j = 0; j < 2; j++) {
         let free = 1;
         for (let i = 0; i < u.cut.parts.length; i++) {
@@ -233,7 +271,7 @@ Art.measure = (() => {
       }
       return;
     }
-    let free = 1;
+    let free = coil?.rest ?? twinFree;
     if (lifting && a.strike > 0 && !nextShot) {
       const well = id === 4 && g.art?.volley?.wells?.at(-1);
       const pulse = opening(well);
@@ -445,6 +483,8 @@ Art.measure = (() => {
   return {
     ready,
     prepare,
+    chamber,
+    twinLift,
     raised,
     resumed,
     opening,

@@ -387,6 +387,7 @@ Art.polearms = (() => {
       blend = 0,
       lean = 0;
     const samples = [];
+    const flurry = twin && c?.special;
     if (c) {
       for (let i = 0; i < c.parts.length; i++) {
         const s = FrostTechniques.sample(c, i);
@@ -414,6 +415,18 @@ Art.polearms = (() => {
         const left = a.blend ** 4,
           right = b.blend ** 4;
         turn = ((a.turn * left + b.turn * right) * blend) / (left + right);
+      }
+      // Up to three cuts overlap during the flurry. Favour the driving
+      // shoulder without losing the motion of the two returning hands.
+      if (flurry && samples.length > 1) {
+        let spin = 0,
+          n = 0;
+        for (const s of samples) {
+          const w = s.blend ** 1.25;
+          spin += s.turn * w;
+          n += w;
+        }
+        turn = (spin * blend) / n;
       }
       if (!twin && strongest) {
         // Counter-rotate the torso so that a line through the grips aims
@@ -447,7 +460,7 @@ Art.polearms = (() => {
       a.thigh.rotation.y += foot;
       a.thigh.rotation.z += (winding * 0.093 + blend * 0.119) * s;
     }
-    return { blend, strongest, samples, free: false, wide: !!c?.wide };
+    return { blend, strongest, samples, free: false, wide: !!c?.wide, flurry };
   }
   function holdPole(arms, chest, state, studio, t, step, run, guard, weight, magic = null) {
     const [front, back] = arms;
@@ -600,7 +613,8 @@ Art.polearms = (() => {
   const facets = [...Art.armaments.pole.edges, [0, 3.246]];
   function paired(arms, chest, state, studio, t, step, run, guard, weight) {
     const { samples } = state;
-    const wheel = state.wide && state.free;
+    const wheel = (state.wide || (state.flurry && state.blend > 0)) && state.free;
+    const swing = state.flurry ? ease(state.blend / 0.652) : 1;
     for (let i = 0; i < 2; i++) {
       const arm = arms[i],
         d = i ? 1 : -1;
@@ -621,8 +635,9 @@ Art.polearms = (() => {
       const yaw = d * (held - 1.357 * guard + 0.723 * winding) + 0.067 * drift;
       axis.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
       if (wheel) {
-        goal.applyQuaternion(chest.quaternion).add(chest.position);
-        axis.applyQuaternion(chest.quaternion);
+        hint.identity().slerp(chest.quaternion, swing);
+        goal.applyQuaternion(hint).addScaledVector(chest.position, swing);
+        axis.applyQuaternion(hint);
       }
       let slice = 0;
       for (const s of samples) {
@@ -634,7 +649,7 @@ Art.polearms = (() => {
         // At full extension use the exact sampled edge. The withdrawing
         // hand then follows the turning rib cage, instead of lingering
         // behind the spine as the opposite hand finishes the arc.
-        const carry = wheel ? (chest.rotation.y - s.turn) * ease((1 - b) / 0.312) : 0;
+        const carry = wheel ? (chest.rotation.y - s.turn) * ease((1 - b) / (state.flurry ? 0.53 : 0.312)) : 0;
         const localYaw = wheel ? s.yaw + carry - chest.rotation.y : s.yaw;
         if (carry) free.applyAxisAngle(up, carry);
         move.set(
@@ -664,11 +679,14 @@ Art.polearms = (() => {
         goal.addScaledVector(normal, 0.334 * slice * (1 - slice));
       }
       guide.set(d * 1.077, -0.891, -0.573);
-      if (wheel) guide.applyQuaternion(chest.quaternion);
+      if (wheel) guide.applyQuaternion(hint.identity().slerp(chest.quaternion, swing));
       gripAt(chest, arm, goal, guide, arm.grip);
-      turn(track, axis, (d > 0 ? pi : 0) + d * (-0.37 + 0.337 * slice) - guard * d * 0.726);
+      // Carry the edge with the forearm through a complete turn. The
+      // blade axis still follows the attack sample at full extension.
+      const carried = state.flurry ? chest.rotation.y * swing * 1.15 : 0;
+      turn(track, axis, (d > 0 ? pi : 0) + d * (-0.37 + 0.337 * slice) - guard * d * 0.726 + carried);
       arm.weapon.quaternion.copy(arm.inverse).multiply(track);
-      if (wheel && d > 0) rollGuard(arm);
+      if (wheel && d > 0) rollGuard(arm, swing);
     }
   }
   function rig(chest, arms, p, studio) {
@@ -694,9 +712,9 @@ Art.polearms = (() => {
     return (u, t, run, step, legs, body, head) => {
       const action = u.action;
       const guard = action ? Math.max(ease(action.guard * 3.46), ease(action.recoil)) : 0;
-      const charging = action?.held || (!twin && lifting(u.cut));
+      const charging = action?.held || (twin ? u.cut?.special && u.cut.age < 0.048 : lifting(u.cut));
       const power = charging ? (action?.weight ?? u.cut?.charge ?? 0) : 0;
-      const raised = charging && !twin ? ease(Art.measure.prepare(5, power)) : 1;
+      const raised = !charging ? 0 : twin ? Art.measure.twinLift(u) : ease(Art.measure.prepare(5, power));
       const weight = charging ? ease(0.29 + 0.71 * power) * raised : 0;
       let c = u.cut;
       if (!c && u.showCut) {

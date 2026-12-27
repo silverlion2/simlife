@@ -2334,8 +2334,9 @@ Art.warrior = (() => {
         FrostFX.warband?.returningLance(unit);
       // The warden has a separate bell hand and a rigid, fitted axe.
       const checked = !hero && (!!bind?.normal || spentCut || !!p.knell || !!lance);
+      const coil = hero && !studio && !unit.fall && !spell ? Art.measure.chamber(unit.action) : null;
       const time =
-          checked || spell || (boss && unit.spellDue)
+          checked || spell || coil || (boss && unit.spellDue)
             ? 0
             : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
@@ -2406,7 +2407,7 @@ Art.warrior = (() => {
         if (hero && d < 0) {
           // Leave a palm-width for the sword pommel or the axe ferrule
           // between the idle wrist and the belt.
-          if (!studio && !longarms && !unit.action) arm.upper.rotation.z -= 0.374;
+          if (!studio && !longarms && (!unit.action || coil)) arm.upper.rotation.z -= 0.374 * (coil?.rest ?? 1);
           arm.upper.rotation.x -= lift * 1.36;
           arm.lower.rotation.x += lift * 0.24;
         }
@@ -2488,7 +2489,7 @@ Art.warrior = (() => {
         head.rotation.z += 0.071 * side;
         head.rotation.y += 0.102 * front;
       }
-      if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin, !!spell);
+      if (hero && !studio && world && !coil) Art.measure.ready(unit, world, upper, arms, kit[0].skin, !!spell);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
         const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
         if (!unit.cut) cut.age = progress * cut.life;
@@ -2508,7 +2509,7 @@ Art.warrior = (() => {
         head.rotation.x += 0.208 * Math.abs(k);
         arms[k > 0 ? 1 : 0].upper.rotation.z += 0.263 * k;
       }
-      const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p);
+      const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p, coil, world);
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =
         !!actor.userData.bind?.crossed ||
