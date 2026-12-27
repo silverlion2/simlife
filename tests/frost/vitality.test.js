@@ -118,3 +118,33 @@ test("Stacked combatants keep their own indicators clear of heads and earlier he
   v.game.practice = { shooting: true };
   assert.deepEqual(V.layout(v, [visor]), []);
 });
+
+test("A crowded clash can move up, down or across without occupying the boss beat", () => {
+  for (const x of [29, 311, 480, 943]) {
+    const view = { w: 960, h: 600 };
+    const used = [
+      { x, y: 191, w: 27, size: 46 },
+      { x: x + 24, y: 141, w: 39, size: 19 },
+    ];
+    const top = 116;
+    for (let i = 0; i < 22; i++) {
+      const box = V.number(view, used, x, 169, i % 3 === 2 ? 66.25 : 24.7, i % 2 === 1 ? 23 : 34, top);
+      assert.ok(box);
+      assert.ok(box.x >= box.w && box.x + box.w <= view.w);
+      assert.ok(box.y - box.size >= top && box.y <= view.h);
+      for (const o of used)
+        assert.ok(
+          Math.abs(o.x - box.x) >= box.w + o.w + 3.99 ||
+            o.y + box.size + 3.99 <= box.y ||
+            box.y + o.size + 3.99 <= o.y,
+        );
+      used.push(box);
+    }
+  }
+});
+
+test("A distant hit behind the camera stays off screen and a clear number stays put", () => {
+  const v = { w: 1280, h: 800 };
+  assert.equal(V.number(v, [], -1e5, -1e5, 19, 28, 86), undefined);
+  assert.deepEqual(V.number(v, [], 603.125, 184.5, 31, 24, 86), { x: 603.125, y: 184.5, w: 31, size: 24 });
+});

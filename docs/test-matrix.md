@@ -792,8 +792,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 ### 失血显示与面甲
 
-- `node --test tests/frost/vitality.test.js` 校验实际扣血、伤害叠加、重击、计时冻结、治疗、切目标与静稳模式。
-- `node tests/frost/vitality-rigs.js --source` 用三处战场、五个推进时刻、四档机位和一周 36 个角度投影面甲。逐项检查血条间距、是否挡脸，在 Canvas 上读回命中时与 600 毫秒后的像素。
+- `node --test tests/frost/vitality.test.js` 校验实际扣血、伤害叠加、重击、计时冻结、治疗、切目标与静稳模式。把 22 条飘字堆在同一受力点，检查靠边时的行距与首领预警留位。
+- `node tests/frost/vitality-rigs.js --source` 用三处战场、五个推进时刻、四档机位和一周 36 个角度投影面甲。逐项检查血条间距、是否挡脸，在 Canvas 上读回命中时与 600 毫秒后的像素。另用四种屏宽、四档缩放和两种字号测试日常俯视镜头。让近身的双方同时打出受击、回响、暴击和破防，要求五条提示避开头盔、生命条、界面顶部和彼此。
 - `npm run test:frost:mouse` 的真实点击测试在两个桌面分辨率核对首次命中后目标栏的剩余长度、失血范围和实战数值。
 
 ### 骑士的视线

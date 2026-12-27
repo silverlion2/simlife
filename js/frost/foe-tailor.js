@@ -6,7 +6,16 @@ Art.foeTailor = (() => {
   const { T, Form, links, alloy, chased } = Art;
   const { sqrt } = Math;
   const visors = new WeakMap();
-  const visor = (actor) => visors.get(actor);
+  // The player already carries a list of contact surfaces per garment.
+  // Bind the helmet joint once per assembled outfit, including bare heads.
+  function visor(actor) {
+    let head = visors.get(actor);
+    if (!head && actor.userData.worn) {
+      head = actor.userData.worn.find((part) => part.garment === 4)?.joint;
+      if (head) visors.set(actor, head);
+    }
+    return head;
+  }
   const dyes = [0x192f29, 0x642422, 0x223e52];
   const vaultDyes = [0x523626, 0x55263a, 0x44385a];
   const linings = [0x2c382d, 0x3c2f2b, 0x455868];

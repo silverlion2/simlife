@@ -3219,7 +3219,7 @@ const FrostView = (() => {
       if(g.vigil) FrostNightmap.labels(this,label);
       if(g.caravan) FrostWaybill.labels(this,label);
       FrostFX.warband.labels(this, label);
-      const drawn = this.chase && g.enemies.length ? FrostPursuit.visors(this) : [];
+      const drawn = g.enemies.length || this.text.length ? FrostPursuit.visors(this) : [];
       const bars = FrostVitality.layout(this, drawn);
       for (const { e, x, y, w } of bars) {
         if (g.practice?.relay && e === FrostRelay.active(g)) {
@@ -3306,39 +3306,31 @@ const FrostView = (() => {
       }
       if (this.text.length)
         for (const b of bars) drawn.push({ x: b.x, y: b.y + b.bottom, w: b.half, size: b.top + b.bottom });
-      const visors = drawn.length;
+      const boss = this.text.length && g.enemies.some((e) => e.kind === 2 && e.hp > 0);
+      // Reserve the encounter title and the moving parry beat even between
+      // enemy attacks. Their visibility must not shuffle a pending hit.
+      const margin = boss ? Math.min(148, Math.max(116, 81 + this.h * 0.061)) : 86;
       this.text = this.text.filter((n) => {
         n.t += dt;
-        const [x, y] = this.project(n, (n.title ? 3.39 : 2.4) + n.t * 1.66);
-        c.globalAlpha = Frost.clamp((0.7 - n.t) * 4, 0, 1);
+        const rise = (n.title ? 0.99 : 0) + n.t * 1.66;
+        const [x, base] = this.project(n, this.chase ? 2.4 : 2.4 + rise);
+        // In a pitched perspective camera, projecting a rising point at
+        // full height also slides it sideways. Rise in screen space from
+        // the same point on the wearer's body throughout the hit instead.
+        const y = this.chase ? base - Math.min(this.h * 0.158, FrostPursuit.unit(this, n) * rise) : base;
         const pop = 1 + 0.338 * Math.pow(Math.max(0, 1 - n.t / 0.141), 2);
         const size = Math.round(
           (this.pc?.ink ? 1.24 : 1) * pop * (n.crit ? 26 : n.title ? 21 : n.echo ? 15 : 19),
         );
-        if (visors) c.font = "bold " + size + "px 'Noto Serif CJK SC',serif";
-        const w = (visors ? c.measureText(n.s).width * 0.5 : size * 0.35 * n.s.length) + 3;
-        let px = x + n.side * (1 + n.t * 0.92),
-          py = y - 16 - Math.sin(n.t * 4.5) * 12;
-        if (n.echo) px += 26;
-        for (let i = 0; i < 6; i++) {
-          const overlap = drawn.find(
-            (b) => Math.abs(px - b.x) < b.w + w && py - b.y < size + 4 && b.y - py < b.size + 4,
-          );
-          if (!overlap) break;
-          const above = overlap.y - overlap.size - (visors ? 5 : 4);
-          if (visors && ((i === 0 && overlap.visor && n.echo) || above < 86 + size)) {
-            // At the top of the screen, favour a flank over the boss gauge.
-            const right = overlap.x + overlap.w + w + 1;
-            const left = overlap.x - overlap.w - w - 1;
-            if (!n.echo && left - w > 6) px = left;
-            else if (right + w < this.w - 6) px = right;
-            else if (left - w > 6) px = left;
-            else py = above;
-          } else if (n.echo && i === 0) px = overlap.x + overlap.w + w;
-          else py = above;
-        }
-        drawn.push({ x: px, y: py, w, size });
-        label(n.s, px, py, n.c, size);
+        c.font = "bold " + size + "px 'Noto Serif CJK SC',serif";
+        const w = c.measureText(n.s).width * 0.5 + 3;
+        const px = x + n.side * (1 + n.t * 0.92) + (n.echo ? 26 : 0);
+        const py = y - 16 - Math.sin(n.t * 4.5) * 12;
+        const at = FrostVitality.number(this, drawn, px, py, w, size, margin);
+        if (!at) return n.t < 0.7;
+        drawn.push(at);
+        c.globalAlpha = Frost.clamp((0.7 - n.t) * 4, 0, 1);
+        label(n.s, at.x, at.y, n.c, size);
         c.globalAlpha = 1;
         return n.t < 0.7;
       });

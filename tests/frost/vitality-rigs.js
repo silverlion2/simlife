@@ -33,7 +33,8 @@ async function inspect() {
       lootLabels: [],
       items: new Map(),
       cast: new T.Raycaster(),
-      chase: {},
+      chase: FrostChase.state(),
+      pc: FrostPC.fresh(),
       camera: new T.PerspectiveCamera(49.5, 1.6, 0.093, 184),
     });
     const hero = (v.hero = v.forgeKnight(g.s.equip));
@@ -47,7 +48,94 @@ async function inspect() {
     scene.updateMatrixWorld(true);
     return v;
   };
-  const stats = { bars: 0, views: 0, mask: 0, bunch: 0, checked: 0 };
+  const stats = { unmasked: 0, court: 0, bars: 0, views: 0, mask: 0, bunch: 0, checked: 0 };
+  const scores = { digits: 0, mask: 0, overlap: 0, tag: 0, lost: 0, nearHUD: 0, drift: 0 };
+  const words = ["发力　70", "−26", "电火 13", "断扣 164", "破防"];
+  const hit = document.createElement("canvas").getContext("2d"),
+    notices = [];
+  hit.fillText = (s, x, y) => {
+    if (!words.includes(s)) return;
+    const size = parseFloat(hit.font.split("px")[0].replace("bold ", ""));
+    notices.push({ x, y, w: hit.measureText(s).width * 0.5, size });
+  };
+  function crowd(v, heads, bars) {
+    // Read actual canvas calls for a clash, an echoed hit, and a break at
+    // the front of the group. Sample when both fighters are in the frame.
+    const h = v.game.h;
+    const enemies = bars.map((b) => b.e).sort((a, b) => F.distance(h, a) - F.distance(h, b));
+    const e = enemies[0];
+    if (!e) return;
+    const p = [e, h, e, enemies[1] || e, e];
+    for (const q of p) {
+      const [x, y] = v.project(q, 2.4);
+      if (x < 100 || x > v.w - 100 || y < 121 || y > v.h - 100) return;
+    }
+    v.ctx = hit;
+    v.text = words.map((s, i) => ({
+      s,
+      x: p[i].x,
+      z: p[i].z,
+      c: "#ff0",
+      t: 0.03 * (4 - i),
+      side: i === 1 ? -18 : 0,
+      echo: i === 2,
+      crit: i === 3,
+      title: i === 4,
+    }));
+    notices.length = 0;
+    v.labels(1 / 60);
+    if (notices.length !== words.length)
+      throw Error(
+        "missing impact " +
+          JSON.stringify({
+            projected: p.map((q) => v.project(q, 2.4)),
+            notices,
+            chase: !!v.chase,
+            w: v.w,
+            h: v.h,
+          }),
+      );
+    for (const [i, b] of notices.entries()) {
+      const touches = (o) => Math.abs(b.x - o.x) < o.w + b.w && b.y - o.y < b.size && o.y - b.y < o.size;
+      if (heads.some(touches)) scores.mask++;
+      if (notices.slice(0, i).some(touches)) scores.overlap++;
+      if (bars.some((q) => touches({ x: q.x, y: q.y + q.bottom, w: q.half, size: q.top + q.bottom })))
+        scores.tag++;
+      if (b.x < b.w || b.x + b.w > v.w || b.y < b.size || b.y > v.h) scores.lost++;
+      if (b.y < b.size + 82 && Math.abs(b.x - v.w / 2) < 195 + b.w) scores.nearHUD++;
+      scores.drift = Math.max(scores.drift, Math.round(Math.abs(b.x - v.project(p[i], 2.4)[0])));
+      scores.digits++;
+    }
+  }
+  function verify(v) {
+    const heads = FrostPursuit.visors(v);
+    const seen = [];
+    if (!v.chase) {
+      // Independently project the helmet, even if the new screen guard
+      // was accidentally disabled for a camera or an equipment swap.
+      const joint = v.hero.userData.hitSurface.parts.find((q) => q.garment === 4).joint;
+      const eye = new T.Vector3(0, 0.074, 0.173).applyMatrix4(joint.matrixWorld).project(v.camera);
+      const px = (1 + eye.x) * v.w * 0.5,
+        py = (1 - eye.y) * v.h * 0.5;
+      if (!heads.some((o) => Math.abs(o.x - px) < 1 && o.size >= 8 && Math.abs(o.y - o.size * 0.5 - py) < 1))
+        throw Error("missing wearer's visor");
+      for (const b of FrostVitality.layout(v, []))
+        if (heads.some((h) => Math.abs(b.x - h.x) < h.w + b.w / 2 && b.y - 2 < h.y && b.y + 6 > h.y - h.size))
+          stats.unmasked++;
+      stats.court++;
+    }
+    for (const b of FrostVitality.layout(v, heads)) {
+      if (b.x < 0 || b.x > v.w || b.y < 0 || b.y > v.h) continue;
+      if (heads.some((h) => Math.abs(b.x - h.x) < h.w + b.w / 2 && b.y - 2 < h.y && b.y + 6 > h.y - h.size))
+        stats.mask++;
+      if (seen.some((c) => Math.abs(b.x - c.x) < (c.w + b.w) * 0.5 + 2 && Math.abs(b.y - c.y) < 9))
+        stats.bunch++;
+      seen.push(b);
+      stats.bars++;
+    }
+    crowd(v, heads, seen);
+    stats.views++;
+  }
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d");
   canvas.width = 128;
@@ -68,23 +156,27 @@ async function inspect() {
           );
           v.camera.lookAt(h.x, 1.23, h.z);
           v.camera.updateMatrixWorld(true);
-          const heads = FrostPursuit.visors(v);
-          const seen = [];
-          for (const b of FrostVitality.layout(v, heads)) {
-            if (b.x < 0 || b.x > v.w || b.y < 0 || b.y > v.h) continue;
-            if (
-              heads.some(
-                (h) => Math.abs(b.x - h.x) < h.w + b.w / 2 && b.y - 2 < h.y && b.y + 6 > h.y - h.size,
-              )
-            )
-              stats.mask++;
-            if (seen.some((c) => Math.abs(b.x - c.x) < (c.w + b.w) * 0.5 + 2 && Math.abs(b.y - c.y) < 9))
-              stats.bunch++;
-            seen.push(b);
-            stats.bars++;
-          }
-          stats.views++;
+          verify(v);
         }
+      const { run, rise } = Art.vespers.court;
+      v.chase = null;
+      for (const [w, height] of [
+        [960, 600],
+        [1280, 720],
+        [1920, 1080],
+        [3440, 1440],
+      ])
+        for (const ink of [true, false])
+          for (const zoom of [0.7, 1, 1.2, 1.5]) {
+            const y = (15.47 / zoom) * 0.5,
+              x = (y * w) / height;
+            const camera = new T.OrthographicCamera(-x, x, y, -y, 0.1, 105);
+            Object.assign(v, { camera, w, h: height, pc: { ink } });
+            camera.position.set(h.x, rise, h.z + run);
+            camera.lookAt(h.x, 0.77, h.z);
+            camera.updateMatrixWorld(true);
+            verify(v);
+          }
       const enemy = g.enemies.find((e) => e.kind !== 2 && e.hp > 0);
       if (enemy) {
         const e = { ...enemy, max: 100, hp: 64 };
@@ -103,9 +195,26 @@ async function inspect() {
       }
       Art.release(v.scene);
     }
-  if (stats.mask || stats.bunch || stats.bars < 4600 || stats.checked < 12)
+  if (
+    stats.mask ||
+    stats.bunch ||
+    stats.bars < 4600 ||
+    stats.checked < 12 ||
+    stats.court !== 480 ||
+    !stats.unmasked
+  )
     throw Error(JSON.stringify(stats));
-  return stats;
+  if (
+    scores.digits < 1810 ||
+    scores.mask ||
+    scores.overlap ||
+    scores.lost ||
+    scores.tag ||
+    scores.nearHUD ||
+    scores.drift > 184
+  )
+    throw Error(JSON.stringify(scores));
+  return { stats, scores };
 }
 run(inspect, "Checked painted combat wounds and clear sight of visors").catch((e) => {
   console.error(e);

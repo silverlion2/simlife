@@ -184,6 +184,60 @@ const FrostVitality = (() => {
     return bars;
   }
 
-  return { clear, lose, wound, meter, ribbon, layout };
+  // A clash can issue a direct hit, a riposte, reflected damage and
+  // several echoes on the same frame. Use the nearest free space on each
+  // row. Moving past an obstacle only exposes the next interval in that
+  // direction, so the search cannot bounce between two adjacent helmets.
+  function number(view, used, x, y, w, size, top) {
+    const gap = 4;
+    const left = w + gap,
+      right = view.w - left;
+    const floor = top + size,
+      bottom = view.h - gap;
+    if (x < -w || x > view.w + w || y < -size || y > view.h + size || left > right || floor > bottom) return;
+    const aim = min(right, max(left, x));
+    const home = min(bottom, max(floor, y));
+    let cost = Infinity,
+      bestX = aim,
+      bestY = home;
+    function row(py) {
+      if (py < floor || py > bottom) return;
+      const dy = py - home;
+      const vertical = dy * dy * (dy > 0 ? 1.65 : 1);
+      if (vertical >= cost) return;
+      for (const dir of [-1, 1]) {
+        let px = aim;
+        while (px >= left && px <= right) {
+          const dx = px - aim;
+          const c = vertical + 1.24 * dx * dx;
+          if (c >= cost) break;
+          const start = px;
+          for (const o of used) {
+            if (py <= o.y - o.size - gap || py >= o.y + size + gap) continue;
+            const reach = o.w + w + gap;
+            if (px > o.x - reach && px < o.x + reach) px = o.x + dir * reach;
+          }
+          if (start !== px) continue;
+          cost = c;
+          bestX = px;
+          bestY = py;
+          if (px === aim) return;
+          break;
+        }
+      }
+    }
+    row(home);
+    if (cost > 0) {
+      // The nearest clear baseline is either the desired one or flush
+      // with the top or bottom of a label. Test only those boundaries.
+      for (const o of used) {
+        row(o.y - o.size - gap);
+        row(o.y + size + gap);
+      }
+    }
+    return { x: bestX, y: bestY, w, size };
+  }
+
+  return { clear, lose, wound, meter, ribbon, layout, number };
 })();
 if (typeof module !== "undefined") module.exports = FrostVitality;

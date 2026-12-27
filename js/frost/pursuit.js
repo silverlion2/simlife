@@ -341,9 +341,12 @@ const FrostPursuit = (() => {
     const drawn = [];
     const { w, h, camera } = view;
     const focal = h * camera.projectionMatrix.elements[5] * 0.5;
-    for (const unit of view.game.enemies) {
-      if (unit.hp <= 0) continue;
-      const actor = view.units.get(unit);
+    const foes = view.game.enemies;
+    // Keep the wearer's visor last so existing per-opponent queries can
+    // still read the first projected helmet for an isolated opponent.
+    for (let i = 0; i <= foes.length; i++) {
+      if (i < foes.length && foes[i].hp <= 0) continue;
+      const actor = i === foes.length ? view.hero : view.units.get(foes[i]);
       const head = actor?.visible && Art.foeTailor.visor(actor);
       if (!head) continue;
       const m = head.matrixWorld;
@@ -351,7 +354,8 @@ const FrostPursuit = (() => {
       if (v.z >= -0.35) continue;
       const a = m.elements;
       const scale = Math.hypot(a[0], a[1], a[2]);
-      const r = Math.min(h * 0.124, (0.314 * scale * focal) / -v.z);
+      const depth = camera.isOrthographicCamera ? 1 : -v.z;
+      const r = Math.min(h * 0.124, (0.314 * scale * focal) / depth);
       if (r < 4) continue;
       v.applyMatrix4(camera.projectionMatrix);
       const x = (1 + v.x) * w * 0.5;
