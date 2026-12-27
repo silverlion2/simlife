@@ -62,6 +62,23 @@
 
 [近看炉王的甲扣](docs/screenshots/hinge-break.webp)　第一枚扣铆已经飞离肩座，胸前的炉心还在转动。
 
+<details>
+<summary>看守卫迈步时的盔甲与落脚处</summary>
+
+同一场暮林遭遇里，按 F3 定格，Tab 切到斧卫，V 单独看他。把视角转到侧面，可以看清前脚踏进积水和后脚离地的瞬间。
+
+| 俯视，灯旁的四名守军 | 同一帧，最先赶来的斧卫 |
+| --- | --- |
+| [![暮林遗迹的引航灯和守军](docs/screenshots/grove-ring.webp)](docs/screenshots/grove-ring.webp) | [![荆藤斧卫抬起一只脚，另一只脚下泛起水纹](docs/screenshots/glade-pounce.webp)](docs/screenshots/glade-pounce.webp) |
+
+| 暮林遗迹 | 燎骨熔炉 | 永夜王庭 |
+| --- | --- | --- |
+| [![鹿角盔、长斧和圆盾](docs/screenshots/grove-sentinel.webp)](docs/screenshots/grove-sentinel.webp) | [![炉甲、短剑和方盾](docs/screenshots/kiln-sentinel.webp)](docs/screenshots/kiln-sentinel.webp) | [![带冰刺的护肩和盾面](docs/screenshots/rime-sentinel.webp)](docs/screenshots/rime-sentinel.webp) |
+| [![水纹从脚边漾开](docs/screenshots/grove-stride.webp)](docs/screenshots/grove-stride.webp) | [![提踵时的甲靴](docs/screenshots/kiln-stride.webp)](docs/screenshots/kiln-stride.webp) | [![鞋尖朝下时的冰翼](docs/screenshots/rime-stride.webp)](docs/screenshots/rime-stride.webp) |
+| [鞋尖的三根骨爪](docs/screenshots/pine-hold.webp) | [胫甲下的铜肋](docs/screenshots/furnace-hold.webp) | [靴侧的冰翼](docs/screenshots/rime-hold.webp) |
+
+</details>
+
 ### 六阶首领战
 
 四阶起，开场成功破招就能阻止首领再袭。只避开这一击也可以继续打。等首领打完一轮常规招式，生命剩六成或更低时，留意地面上变化的路线。
@@ -170,30 +187,16 @@
 | 亲自护送灯车，路上修车或拦截 | **F10** 驿路 |
 | 找不到下一个目标或某个键位 | **F1** 看手记。Esc 后按 **/** 搜索操作和材料 |
 
-<details>
-<summary>早期版本的操作记录与守城慢放</summary>
+### 从规划到开市
 
-[看守城攻防慢放（MP4，23.9 秒）](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/bastion.mp4) · [查看存档恢复界面](docs/screenshots/restore.jpg)
-
-七段无声特写取自游戏演武场，使用专用镜头和数据字幕。试着比较第二、第三段的盾牌高度，再看左上角的受伤和门损数值。最后两段可以看到炮弹从盾缘弹回，击中巨螯的甲壳。
-
-| 3D 战斗与横版远征 | 换装与属性 |
+| 西岸 08 号地 | 紧邻铁匠铺的矿场 |
 | --- | --- |
-| [![暮林遗迹与左下角的横版远征](docs/screenshots/ruins.jpg)](docs/screenshots/ruins.jpg) | [![骑士换装与词缀对比](docs/screenshots/outfit.jpg)](docs/screenshots/outfit.jpg) |
+| [![在营造师面板查看西岸空地](docs/screenshots/west-berth.webp)](docs/screenshots/west-berth.webp) | [![查看矿场建成后的样子](docs/screenshots/iron-quay.webp)](docs/screenshots/iron-quay.webp) |
+| [矿场和伐木场建成后](docs/screenshots/new-works.webp) | [灯火亮起后的街区](docs/screenshots/ward-night.webp) |
 
-| 建筑设计 | 建成后的城区 |
-| --- | --- |
-| [![设计伐木场的配色、旗灯和朝向](docs/screenshots/design.jpg)](docs/screenshots/design.jpg) | [![西侧地块建成伐木场](docs/screenshots/town-plan.jpg)](docs/screenshots/town-plan.jpg) |
+在城里按 B 打开城建，再按 W 巡城，按 G 找街坊。按 Z 和眼前的居民交谈，按 E 处理开市令或查看委托。按 Esc 退出交谈，继续沿街走。对照一下灯市街角的[开工前](docs/screenshots/quay-before.webp)和[完工后](docs/screenshots/quay-after.webp)。
 
-| 霜港全景 | 演武场近景 |
-| --- | --- |
-| [![建成后的霜港全景](docs/screenshots/harbor.jpg)](docs/screenshots/harbor.jpg) | [![演武场近景攻防](docs/screenshots/foundry.jpg)](docs/screenshots/foundry.jpg) |
-
-| 西闸校射台 | 海龙来袭 |
-| --- | --- |
-| [![西闸校射台试射破列钉](docs/screenshots/pier.jpg)](docs/screenshots/pier.jpg) | [![覆潮海龙迎面吐息](docs/screenshots/tide.jpg)](docs/screenshots/tide.jpg) |
-
-</details>
+[早期操作记录和守城演示存档](https://github.com/silverlion2/simlife/tree/v2.0.0-frost.1/docs/screenshots)
 
 <details>
 <summary>进阶战斗、工坊和城防指南</summary>
