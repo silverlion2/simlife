@@ -116,6 +116,24 @@ async function test() {
     assert((await first.textContent()).includes("保存进度"));
     await page.keyboard.press("Enter");
     assert((await page.locator("section:target h2").innerText()).includes("保存进度"));
+    await page.locator('section:target .picture[href$="/export-knight.webp"]').click();
+    const shieldPhoto = async (name) => {
+      const img = page.locator("dialog #full");
+      await img.waitFor();
+      await img.evaluate((el) => el.decode());
+      assert.equal(new URL(await img.evaluate((el) => el.src)).pathname.split("/").at(-1), name + ".webp");
+      assert.deepEqual(await img.evaluate((el) => [el.naturalWidth, el.naturalHeight]), [1600, 900]);
+    };
+    await shieldPhoto("export-knight");
+    await page.keyboard.press("ArrowRight");
+    await shieldPhoto("restore-knight");
+    await shot("shield");
+    await page.keyboard.press("ArrowLeft");
+    await shieldPhoto("export-knight");
+    await page.keyboard.press("ArrowLeft");
+    await shieldPhoto("restore-inspect");
+    await page.keyboard.press("Escape");
+    assert(!(await page.isVisible("dialog")));
     await page.keyboard.press("/");
     await input.fill("长弓 靶");
     assert((await page.locator("#toc a:visible").count()) > 0);
