@@ -2454,7 +2454,7 @@ Art.warrior = (() => {
       if (p.knell && !studio) arms[0].weapon.rotation.z -= 0.164;
       if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit, run);
       const crossing = hero && unit.cut?.crossing;
-      if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
+      if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head, world);
       const crowded =
         !hero && !boss && !p.vault && !studio && world
           ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x, checked)

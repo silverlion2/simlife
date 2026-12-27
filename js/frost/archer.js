@@ -252,6 +252,7 @@ Art.longarms = (() => {
     }
   }
   const { cordMarker, limb } = FrostTiller;
+  const flipThread = new T.Quaternion(0, 0, 1, 0);
   function tension(lines, nock) {
     const [y, z] = FrostTiller.ties(nock);
     for (let i = 0; i < 2; i++) {
@@ -259,7 +260,10 @@ Art.longarms = (() => {
       l.position.set(0, both[i] * y, z);
       const v = vector.copy(nock).sub(l.position);
       l.scale.y = v.length();
-      l.quaternion.setFromUnitVectors(up, v.normalize());
+      // Work from the nearer pole. Rotating +Y to almost -Y would
+      // quantize away the last fraction of the string's recoil.
+      if (both[i] > 0) l.quaternion.setFromUnitVectors(down, v.normalize()).multiply(flipThread);
+      else l.quaternion.setFromUnitVectors(up, v.normalize());
     }
   }
   const vector = new T.Vector3();
@@ -889,7 +893,7 @@ Art.longarms = (() => {
       pack = quiver(upper, p);
       buckler.scale.setScalar(0.649);
     }
-    return (u, t, run, step, legs, body, head) => {
+    return (u, t, run, step, legs, body, head, world) => {
       const phase = 1 - Math.max(0, u.swing / 0.32);
       const act = u.showCut
         ? {
@@ -970,9 +974,6 @@ Art.longarms = (() => {
         }
         reach(off, upper, spot, pole.set(1, -0.56, -0.37));
         weapon.quaternion.copy(hand).multiply(ready);
-        const leftX = grip.x,
-          leftY = grip.y,
-          leftZ = grip.z;
         // The buckler sits on the outside of the bow arm. On a parry
         // the forearm comes across and presents its face to the attacker.
         orient.setFromEuler(euler.set(-0.032, 1.293 - brace * 1.238, 0.074));
@@ -981,6 +982,11 @@ Art.longarms = (() => {
           .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
           .addScaledVector(down, -off.fist.position.y)
           .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
+        if (!studio && !u.showCut && !brace && !snap && line && !act.held)
+          Art.measure.nocking(u, world, upper, arms, grip, ready);
+        const leftX = grip.x,
+          leftY = grip.y,
+          leftZ = grip.z;
         v.copy(nock).applyQuaternion(ready).add(grip);
         const reachString = act?.held ? 1 : ease(drawing * 2);
         const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);

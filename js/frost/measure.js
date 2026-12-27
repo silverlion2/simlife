@@ -78,7 +78,13 @@ Art.measure = (() => {
         gapAhead = min(gapAhead, distance - (e.buckler?.hp > 0 ? 0.237 + 0.29 * (e.buckler.lift ?? 0) : 0));
       const extent = id === 5 ? 2.427 : id < 3 ? 1.95 : 1.481;
       const avoid = ease((extent + 0.534 - distance) / 0.691) * lateral;
-      const level = max(avoid, ease((0.473 - gap) / 0.451));
+      // A lowering ferrule may sweep through a distant sightline. Only
+      // tuck a bow or wand if that opponent could reach the resting grip.
+      const close =
+        (id === 3 || id === 4) && unit.cast === 0 && unit.swing > 0
+          ? ease((extent + 0.534 - distance) / 0.341)
+          : 1;
+      const level = max(avoid, ease((0.473 - gap) / 0.451) * close);
       pressure = max(pressure, level);
       const own = (level * level) / (0.2 + distance * distance);
       weight += own;
@@ -174,9 +180,22 @@ Art.measure = (() => {
     if (arms[1].hasShield) tucked(arms[1], upper, f, true);
     return f;
   }
+  // Start translating the palm immediately. The wrist rolls more
+  // gradually. Both clear the flight line before full extension.
+  const atRest = (u) => 1 - sat(u.action.drawing / 0.786);
   // Spell gestures blend from and return to this same guard. Skipping
   // it while casting would drop the wrist to the walking pose for a frame.
   function ready(u, g, upper, arms, id, casting = false) {
+    const ranged = (id === 3 || id === 4) && !casting && u.cast === 0 && !u.cut && u.swing > 0;
+    const lift =
+      ranged &&
+      id === 4 &&
+      u.action &&
+      !u.action.held &&
+      !u.action.guard &&
+      !u.action.recoil &&
+      !u.action.strike &&
+      !u.action.ease;
     if (
       !g ||
       g.town ||
@@ -185,9 +204,9 @@ Art.measure = (() => {
       u.fall ||
       u.dash > 0 ||
       u.castTime > 0 ||
-      u.action ||
+      (u.action && !lift) ||
       u.stun > 0 ||
-      (!casting && (u.spell || (u.swing > 0 && !u.cut)))
+      (!casting && (u.spell || (u.swing > 0 && !u.cut && !ranged)))
     )
       return;
     if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
@@ -204,14 +223,38 @@ Art.measure = (() => {
       return;
     }
     let free = 1;
+    if (lift) free = atRest(u);
+    else if (ranged) free = 1 - ease(u.swing / (0.135 * (g.attributes?.balance?.beat ?? 1)));
     if (u.cut?.parts && !u.cut.crossing) {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
     }
     if (free < 0.001) return;
+    // A measured hit has its own path. For a free stroke, open
+    // from the same two-handed stance that follows the recovery.
+    const c = u.cut;
+    if (
+      id === 5 &&
+      c?.parts &&
+      !c.crossing &&
+      !c.fixture &&
+      !c.special &&
+      !c.wide &&
+      !Art.staffwork.tracked(c)
+    )
+      return Art.invocation.foldPole(upper, arms, g, u, free);
     const contact = crowded(g, u, false);
     if (id < 3 || id === 4) tucked(arms[1], upper, contact * free, true);
     settle(u, g, upper, arms, id, 0, free, contact);
     if (id === 6) settle(u, g, upper, arms, id, 1, free, contact);
+  }
+  // Close the elbow around the raised grip before solving the string.
+  // By full draw the flight line has sole control of both hands.
+  function nocking(u, g, upper, arms, position, rotation) {
+    if (!g?.enemies?.length || g.town || u.fall || u.stun > 0 || u.dash > 0 || u.castTime > 0) return;
+    const free = atRest(u);
+    if (free < 0.001 || !settle(u, g, upper, arms, 3, 0, free, crowded(g, u, false))) return;
+    position.copy(grip);
+    rotation.copy(inv).invert().multiply(arms[0].weapon.quaternion);
   }
   function settle(u, g, upper, arms, id, index, free, contact) {
     const a = arms[id === 3 ? 1 : index],
@@ -247,6 +290,8 @@ Art.measure = (() => {
     }
     current.lerp(next, f);
     elbow.set(side * 1.41, -0.474, -1.116);
+    if (id === 3) elbow.lerp(armLine.set(1, -0.56, -0.37), 1 - free);
+    if (id === 4) elbow.lerp(armLine.set(-1, -0.469, -0.57), 1 - free);
     Art.longarms.grasp(a, upper, current, elbow, grip, inv);
     normal.set(side * (0.039 - 0.09 * turn), 1, id === 4 ? 0.024 : -0.147 + 0.284 * turn).normalize();
     if (id === 1 || id === 2)
@@ -259,11 +304,13 @@ Art.measure = (() => {
     turned.setFromUnitVectors(up, normal);
     if (id === 3) turned.multiply(base.setFromAxisAngle(up, angle + 1.442));
     else turned.multiply(base.setFromAxisAngle(up, id === 0 || id === 6 ? side * a0 : -angle));
-    axis.copy(rod).lerp(normal, f).normalize();
-    turned.slerp(start, 1 - f);
+    const roll = (id === 3 || id === 4) && u.action ? ease(free) * max(pressure, contact) : f;
+    axis.copy(rod).lerp(normal, roll).normalize();
+    turned.slerp(start, 1 - roll);
     armLine.copy(up).applyQuaternion(turned);
     track.setFromUnitVectors(armLine, axis);
     item.quaternion.copy(inv).multiply(track).multiply(turned);
+    return true;
   }
   const rear = q(),
     mate = v(),
@@ -376,5 +423,5 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
-  return { ready, crowded, clearance, tucked, sentry, withdraw, change, lord };
+  return { ready, nocking, crowded, clearance, tucked, sentry, withdraw, change, lord };
 })();

@@ -120,6 +120,13 @@ Art.invocation = (() => {
   function frame(out, chest, arm) {
     return out.copy(chest.quaternion).multiply(arm.upper.quaternion).multiply(arm.lower.quaternion);
   }
+  function beginPole(chest, arms) {
+    frame(start, chest, arms[0]).multiply(arms[0].weapon.quaternion);
+    for (let i = 0; i < 2; i++) {
+      armsFrom[i].upper.copy(arms[i].upper.quaternion);
+      armsFrom[i].lower.copy(arms[i].lower.quaternion);
+    }
+  }
   function returnPole(chest, arms, b) {
     const [a, rear] = arms;
     frame(ready, chest, a)
@@ -143,6 +150,11 @@ Art.invocation = (() => {
     axis.subVectors(a.grip, rear.grip).normalize();
     ready.premultiply(angle.setFromUnitVectors(along, axis));
     for (const arm of arms) arm.weapon.quaternion.copy(arm.inverse).multiply(ready);
+  }
+  function foldPole(chest, arms, world, unit, b) {
+    if (b < 1) beginPole(chest, arms);
+    Art.staffwork.ready(arms, chest, world, unit);
+    if (b < 1) returnPole(chest, arms, b);
   }
   function gesture(form, t, run, step, skin, body, chest, head, arms, legs) {
     const frost = form.id === 1,
@@ -194,13 +206,7 @@ Art.invocation = (() => {
       legs[i].shin.rotation.x += b * (0.207 + dip);
     }
     if (pole) {
-      if (b < 1) {
-        frame(start, chest, arms[0]).multiply(arms[0].weapon.quaternion);
-        for (let i = 0; i < 2; i++) {
-          armsFrom[i].upper.copy(arms[i].upper.quaternion);
-          armsFrom[i].lower.copy(arms[i].lower.quaternion);
-        }
-      }
+      if (b < 1) beginPole(chest, arms);
       Art.polearms.raise(arms, chest, t, step, run, {
         blend: b,
         tilt: frost ? 0.666 - 0.847 * arc : fire ? 1.224 - 0.983 * arc : 0.477 - 0.397 * arc + 0.066 * pulse,
@@ -252,5 +258,5 @@ Art.invocation = (() => {
     reach(chest, off, off.weapon, 1, ox, oy, oz, b, -0.069);
     return weight;
   }
-  return { sample, gesture, keepClear };
+  return { sample, gesture, keepClear, foldPole };
 })();
