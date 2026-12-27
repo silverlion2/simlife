@@ -2574,7 +2574,7 @@ Art.warrior = (() => {
         Art.longarms.guard(unit.cut, actor, arms[0], head);
       if (!hero || studio) armorMotion?.(unit, t, world);
       expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
-      sails?.(t, run);
+      if (sails) sails(t, run, world?.art?.parriedAt >= 0 ? world.time - world.art.parriedAt : -1);
       talisman?.animate(unit, t, step);
       gadget?.animate(unit, t, step, world);
       if (!hero) Art.plates.pose(actor, unit);

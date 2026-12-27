@@ -5,14 +5,14 @@ Art.insignia = (() => {
   const { Form, pi, tau, lit, alloy, chased, lacquer } = Art;
   const { leaf, brooch, mount } = Art.craft;
   const bronze = alloy(0xa36532),
-    silver = alloy(0xffe2a7),
+    silver = alloy(0xd0b689),
     dark = alloy(0x352637);
   const sides = [-1, 1];
   function bind(kit, o) {
     const palettes = [
-      [0x15716c, 0x0c414a, 0xe6ae56, 0x58fff2],
-      [0x356cb8, 0x202f60, 0xceddf2, 0xaeeaff],
-      [0xb43b24, 0x781b1b, 0xffad5a, 0xffcc8c],
+      [0x15484c, 0x102c35, 0xb28346, 0x6cccb9],
+      [0x334b71, 0x202a45, 0xaab9c0, 0xaccded],
+      [0x7b2a26, 0x491b21, 0xc58041, 0xf6b779],
     ];
     FrostBastion.prizes.forEach(([, id], i) => {
       if (!(o.badges & (1 << i))) return;
@@ -126,45 +126,95 @@ Art.insignia = (() => {
     f.rock(lit(gem), d * 0.118, 0.363, 0, 0.104, 0.089, 0.14);
   }
   function crown(f, p) {
-    const h = p.honor,
-      { edge, gem, c, deep } = h;
+    const { edge, gem, c, deep } = p.honor;
     for (const d of sides) {
-      // Polished conch sections spiral back around the sallet.
+      // Keep the temple clear for the cheek plate. The coiled shell
+      // narrows towards its raised spire, behind the eye and brow.
       const path = [];
-      for (let i = 0; i <= 24; i++) {
-        const t = i / 24,
-          a = t * 5.362 - 0.779;
-        const r = 0.254 - 0.16 * t;
+      for (let i = 0; i <= 26; i++) {
+        const t = i / 26,
+          a = t * 5.36 - 0.779;
+        const r = 0.198 - 0.131 * t;
         path.push([
-          d * (0.184 + 0.162 * t + 0.046 * Math.sin(pi * t)),
-          0.199 - r * Math.cos(a),
-          -0.071 - r * Math.sin(a) - 0.131 * t,
-          0.083 - 0.062 * t,
+          d * (0.186 + 0.138 * t + 0.031 * Math.sin(pi * t)),
+          0.174 - r * Math.cos(a),
+          -0.054 - r * Math.sin(a) - 0.128 * t,
+          0.063 - 0.049 * t,
         ]);
       }
-      f.sweep(deep, path, 9);
-      for (let i = 0; i < 24; i += 2) {
+      f.sweep(deep, path, 12);
+      for (let i = 0; i < 26; i += 2) {
         const [x, y, z, r] = path[i],
           n = path[i + 1];
-        const end = [x + (n[0] - x) * 0.55, y + (n[1] - y) * 0.55, z + (n[2] - z) * 0.55, r * 1.124];
-        f.sweep(i % 4 ? edge : bronze, [[x, y, z, r * 1.092], end], 9);
+        const end = [x + (n[0] - x) * 0.373, y + (n[1] - y) * 0.373, z + (n[2] - z) * 0.373, r * 1.104];
+        f.sweep(i % 4 ? edge : bronze, [[x, y, z, r * 1.066], end], 11);
       }
-      f.rock(lit(gem), path[24][0], path[24][1], path[24][2], 0.086, 0.11, 0.092);
+      const [x, y, z] = path[26];
+      f.rock(edge, x, y, z, 0.06, 0.068, 0.059);
+      f.rock(lit(gem), x + d * 0.011, y, z + 0.01, 0.036, 0.045, 0.036);
+      // Paired ogives over the brow. The lower scallops follow the
+      // fluted cap and the rolled rim tips back up at the centre.
+      const brow = [
+        [d * 0.217, 0.024, 0.095, 0.011],
+        [d * 0.186, 0.061, 0.179, 0.014],
+        [d * 0.156, 0.118, 0.223, 0.014],
+        [d * 0.093, 0.121, 0.262, 0.012],
+        [0, 0.151, 0.293, 0.017],
+      ];
+      f.sweep(edge, brow, 9);
+      const socket = [d * 0.203, 0.076, 0.143, 0.018];
+      const finial = [d * 0.142, 0.398, 0.008, 0.003];
+      const peak = [0, 0.472, 0.081, 0.004];
+      f.sweep(deep, [socket, [d * 0.183, 0.193, 0.099, 0.029], [d * 0.156, 0.275, 0.038, 0.016], finial], 10);
       f.sweep(
         edge,
         [
-          [0.204 * d, -0.006, 0.117, 0.028],
-          [0.148 * d, 0.085, 0.24, 0.03],
-          [0, 0.132, 0.291, 0.025],
+          [d * 0.173, 0.091, 0.172, 0.009],
+          [d * 0.184, 0.203, 0.127, 0.012],
+          [d * 0.16, 0.289, 0.063, 0.007],
+          finial,
         ],
         7,
       );
-      leaf(f, c, edge, [d * 0.201, 0.068, 0.152], [d * 0.24, 0.402, -0.051], 0.072, lit(gem));
-      leaf(f, deep, silver, [d * 0.168, 0.094, 0.214], [d * 0.148, 0.547, 0.022], 0.063, edge);
+      f.sweep(
+        edge,
+        [
+          [d * 0.161, 0.154, 0.219, 0.008],
+          [d * 0.105, 0.222, 0.216, 0.011],
+          [d * 0.079, 0.31, 0.187, 0.009],
+          [d * 0.021, 0.342, 0.157, 0.011],
+          peak,
+        ],
+        7,
+      );
+      f.sweep(
+        bronze,
+        [
+          [d * 0.091, 0.12, 0.251, 0.009],
+          [d * 0.066, 0.184, 0.245, 0.008],
+          [d * 0.091, 0.228, 0.221, 0.008],
+          [d * 0.162, 0.24, 0.101, 0.004],
+        ],
+        6,
+      );
+      leaf(f, c, edge, [d * 0.156, 0.226, 0.105], [d * 0.143, 0.382, 0.026], 0.025, deep);
+      f.rock(edge, d * 0.098, 0.221, 0.226, 0.04, 0.035, 0.033);
+      f.rock(lit(gem), d * 0.097, 0.221, 0.239, 0.021, 0.023, 0.018);
+      f.rock(bronze, d * 0.215, 0.046, 0.105, 0.044, 0.044, 0.043);
     }
-    leaf(f, deep, edge, [0, 0.031, 0.262], [0, 0.649, 0.162], 0.087, edge);
-    brooch(f, edge, gem, 0, 0.137, 0.284, 0.077, 7);
-    f.rock(lit(gem), 0, 0.393, 0.249, 0.051, 0.163, 0.042);
+    leaf(f, deep, edge, [0, 0.106, 0.283], [0, 0.476, 0.079], 0.044, edge, 0.417);
+    f.sweep(
+      bronze,
+      [
+        [0, 0.046, 0.258, 0.009],
+        [0, 0.151, 0.286, 0.011],
+        [0, 0.331, 0.178, 0.008],
+        [0, 0.471, 0.081, 0.003],
+      ],
+      7,
+    );
+    brooch(f, edge, gem, 0, 0.144, 0.286, 0.05, 10);
+    f.rock(lit(gem), 0, 0.309, 0.198, 0.023, 0.062, 0.019);
   }
   function shield(f, p) {
     const h = p.honor,
@@ -271,76 +321,143 @@ Art.insignia = (() => {
     f.hoop(silver, 0, 1.693, 0.353, 0.077, 0.021, 0, 0, 0, 12);
     brooch(f, edge, gem, 0, 1.547, 0.375, 0.09, 8);
   }
+  // The award is a pair of miniature lateen sails. Tension on the
+  // shield opens the hinge pins successively, starting with the head
+  // of the sail. Each spar and its attached cloth pivot as a rigid
+  // section. Keep the ship's colours and the mantle device readable.
   function sails(root, p) {
     const { edge, gem, c, deep } = p.honor;
     const f = new Form(),
-      blades = [];
-    f.rod(dark, 0, 1.546, -0.351, 0.402, 0.182, 0.402, pi / 2);
-    f.hoop(bronze, 0, 1.514, -0.433, 0.216, 0.026);
-    for (let i = 0; i < 10; i++) {
-      const a = (i * tau) / 10;
-      f.rock(edge, 0.214 * Math.cos(a), 1.514 + 0.214 * Math.sin(a), -0.468, 0.042, 0.048, 0.042);
+      vanes = [];
+    const pivot = 0.177,
+      at = 1.49,
+      z = -0.486;
+    const bossZ = z - 0.011;
+    f.rod(dark, 0, at, -0.342, 0.271, 0.286, 0.271, pi / 2, 0, 0, 22);
+    f.hoop(bronze, 0, at, bossZ, 0.138, 0.015, 0, 0, 0, 24);
+    f.hoop(edge, 0, at, bossZ - 0.008, 0.109, 0.007, 0, 0, 0, 28);
+    f.rock(deep, 0, at, bossZ, 0.192, 0.193, 0.054);
+    for (let i = 0; i < 12; i++) {
+      const a = (tau * i) / 12,
+        x = Math.cos(a),
+        y = Math.sin(a);
+      f.rock(i % 3 ? bronze : edge, x * 0.134, at + y * 0.134, bossZ - 0.019, 0.016, 0.016, 0.013);
+      if (i % 3 === 0)
+        leaf(
+          f,
+          edge,
+          bronze,
+          [x * 0.034, at + y * 0.034, bossZ - 0.044],
+          [x * 0.11, at + y * 0.11, bossZ - 0.026],
+          0.017,
+        );
     }
-    f.rock(lit(gem), 0, 1.529, -0.454, 0.269, 0.299, 0.184);
+    f.rock(lit(gem), 0, at, bossZ - 0.061, 0.078, 0.103, 0.056);
     for (const d of sides) {
-      const fan = new Form();
-      f.beam(edge, [0, 1.41, -0.39], [d * 0.418, 1.636, -0.389], 0.076);
-      f.hoop(edge, d * 0.301, 1.533, -0.453, 0.069, 0.013);
-      // Split lateen sails on hinged copper spars. Model the billow and
-      // stitching, and pivot at the hinge instead of deforming the cape.
-      for (let i = 0; i < 4; i++) {
-        const span = 1.061 - i * 0.093;
-        const a = 1.128 - i * 0.368;
-        const pos = (k, t) => {
-          const angle = a - (0.433 - 0.109 * t) * k;
-          const r = span * (t * (1 - 0.134 * Math.sin(pi * k)) + 0.167);
+      f.sweep(
+        dark,
+        [
+          [d * 0.025, at - 0.079, z + 0.12, 0.061],
+          [d * pivot, at, z, 0.037],
+          [d * 0.253, at + 0.114, z + 0.104, 0.026],
+        ],
+        10,
+      );
+      f.hoop(edge, d * pivot, at, z - 0.032, 0.045, 0.008, 0, 0, 0, 14);
+      f.rod(bronze, d * pivot, at, z, 0.062, 0.138, 0.062, pi / 2);
+      for (let i = 0; i < 3; i++) {
+        const fan = new Form();
+        const point = (v, t, relief = 0) => {
+          const pitch = i + v;
+          const scoop = Math.sin(pi * v);
+          // Curved luff, ridge along each rib, scalloped leech.
+          const depth = 0.443 + 0.067 * pitch - 0.046 * pitch * pitch;
+          const h = 0.69 - 0.281 * pitch;
+          const x = 0.277 + 0.065 * pitch - 0.012 * pitch * pitch;
+          const tuck = t * (1 - 0.128 * scoop);
+          const fill = 0.054 * Math.sin(pi * t) * scoop;
           return [
-            d * r * Math.cos(angle),
-            r * Math.sin(angle),
-            -0.568 * t - 0.166 * k * t - 0.093 * Math.sin(pi * k) * Math.sin(pi * t),
+            d * (x * tuck + 0.016 * Math.sin(pi * t)),
+            h * tuck - 0.056 * t * scoop,
+            -depth * tuck - 0.079 * t * t - 0.013 * i - fill - relief,
           ];
         };
-        fan.sweep(
-          edge,
-          [
-            [0, 0, 0, 0.047],
-            [...pos(0, 0.724), 0.026],
-            [...pos(0, 1), 0.011],
-          ],
-          6,
-        );
-        fan.rock(lit(gem), ...pos(0, 0.948), 0.056, 0.081, 0.053);
-        for (let j = 0; j < 8; j++)
-          for (let k = 0; k < 6; k++) {
-            const u = j / 8,
-              v = (j + 1) / 8,
-              b = k / 6,
-              h = (k + 1) / 6;
-            fan.face(k === 5 || j === 0 ? edge : j % 3 ? c : deep, [
-              pos(u, b),
-              pos(u, h),
-              pos(v, h),
-              pos(v, b),
+        for (let j = 0; j < 6; j++)
+          for (let k = 1; k < 8; k++) {
+            const u = j / 6,
+              v = (j + 1) / 6,
+              a = k / 8,
+              b = (k + 1) / 8;
+            fan.face(j === 0 || j === 5 || k === 7 ? deep : c, [
+              point(u, a),
+              point(u, b),
+              point(v, b),
+              point(v, a),
             ]);
           }
-        const start = pos(0.159, 0.801),
-          last = pos(0.059, 0.532);
-        fan.beam(silver, start, last, 0.009);
-        fan.beam(silver, start, pos(0.477, 0.625), 0.009);
-        fan.beam(edge, pos(1, 1), pos(0.069, 0.177), 0.017);
+        // The lower section carries the trailing rib.
+        for (const v of i === 2 ? [0, 1] : [0]) {
+          fan.sweep(
+            dark,
+            [
+              [...point(v, 0), 0.028],
+              [...point(v, 0.417), 0.022],
+              [...point(v, 0.81), 0.015],
+              [...point(v, 1.064), 0.004],
+            ],
+            7,
+          );
+          fan.sweep(
+            edge,
+            [
+              [...point(v, 0.071, 0.017), 0.008],
+              [...point(v, 0.519, 0.019), 0.007],
+              [...point(v, 1.051), 0.002],
+            ],
+            5,
+          );
+          fan.rock(bronze, ...point(v, 0.736), 0.037, 0.033, 0.036);
+          fan.rock(edge, ...point(v, 0.928), 0.032, 0.045, 0.037);
+          fan.rock(lit(gem), ...point(v, 0.931, 0.018), 0.018, 0.026, 0.017);
+        }
+        // Bound edge and short ivory stitches.
+        for (const b of [0.853, 1]) {
+          const path = Array.from({ length: 10 }, (_, j) => [
+            ...point(j / 9, b, b === 1 ? 0 : 0.009),
+            b === 1 ? 0.007 : 0.0042,
+          ]);
+          fan.sweep(b === 1 ? bronze : edge, path, 5);
+        }
+        fan.sweep(
+          silver,
+          [
+            [...point(0.131, 0.72, 0.013), 0.003],
+            [...point(0.517, 0.58, 0.013), 0.004],
+            [...point(0.869, 0.729, 0.013), 0.003],
+          ],
+          5,
+        );
+        const node = mount(root, fan, d * pivot, at, z);
+        node.userData.lateen = i;
+        vanes.push({ d, i, node });
       }
-      const node = mount(root, fan, 0.165 * d, 1.433, -0.409);
-      blades.push(node);
     }
     mount(root, f);
-    return (t, run) => {
-      for (let i = 0; i < 2; i++) {
-        const d = i ? 1 : -1;
-        const node = blades[i],
-          q = Math.sin(2.7 * t + 0.61 * i);
-        node.rotation.y = d * (0.101 + 0.103 * q - 0.139 * run);
-        node.rotation.z = d * (-0.114 + 0.047 * q - 0.096 * run);
-        node.rotation.x = -0.085 + 0.124 * run;
+    const smooth = (x) => {
+      x = Math.max(0, Math.min(1, x));
+      return x * x * (3 - 2 * x);
+    };
+    return (t, run, elapsed = -1) => {
+      for (const { i, d, node } of vanes) {
+        const q = Math.sin(2.69 * t + 0.36 * d + 0.155 * i);
+        const h = elapsed - 0.024 * i;
+        const lift = smooth(h / 0.139) * (1 - smooth((h - 0.202) / 0.489));
+        node.rotation.set(
+          -0.081 + 0.119 * run + 0.032 * q + 0.041 * lift,
+          d * (0.046 + 0.029 * q + 0.173 * run - (0.67 + 0.037 * i) * lift),
+          d * (-0.013 + 0.032 * q - 0.063 * run + (0.144 - 0.161 * i) * lift),
+          "YXZ",
+        );
       }
     };
   }

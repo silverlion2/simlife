@@ -219,6 +219,7 @@ const FrostFencing = (() => {
     block: /** @type {ReturnType<typeof bracing>|null} */ (null),
     defense: 0,
     parried: 0,
+    parriedAt: -1,
     aim: /** @type {{x:number,z:number}|null} */ (null),
     held: false,
     serial: 0,
@@ -367,6 +368,7 @@ const FrostFencing = (() => {
     g.emit("deflect", { x: h.x, z: h.z, angle: h.angle, strong, block });
     if (!strong) return chip;
     a.parried++;
+    a.parriedAt = g.time;
     H.parry(g);
     h.inv = Math.max(h.inv, 0.176);
     h.mp = Math.min(100, h.mp + 12);

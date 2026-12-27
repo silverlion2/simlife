@@ -405,6 +405,7 @@ test("the second peal takes the guide even on a stagger, a lethal shield return 
     assert(D.guard(g, a));
     stepUntil(g, () => a.spent);
     assert(Math.abs(a.contact - first) < 1e-8);
+    assert(g.art.parriedAt > 0 && g.art.parriedAt === g.time);
     assert.equal(n.returns, 1);
     assert(n.unbound);
     assert.equal(signals.filter((s) => s === "parry").length, 1);

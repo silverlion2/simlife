@@ -155,7 +155,7 @@ const FrostDefense = (() => {
       .map(([name, slot], i) => {
         const active = !!(badges & (1 << i)),
           won = !!o.wins[i];
-        const hint = won ? "已解锁" : "首胜解锁";
+        const hint = (won ? "已解锁" : "首胜解锁") + (i === 5 ? " · 精准架挡时展开背帆" : "");
         return `<button data-act="wallPiece:${i}" class="${active ? "active" : ""} ${won ? "earned" : ""}" aria-pressed="${active}" title="第 ${i + 1} 阶 · ${W.fronts[i].name}　${hint}">
        <i>${numerals[i]}</i><span>${name}<small>${Frost.slots[slot]}　·　${won ? "已获得" : W.fronts[i].name}</small></span>
        <b aria-hidden="true">${active ? "✓" : ""}</b></button>`;
@@ -169,9 +169,11 @@ const FrostDefense = (() => {
       .join("");
     const hint = locked
       ? "仅供试穿。首胜对应阶次即可解锁，点选甲饰可以取下。"
-      : dirty
-        ? "保存后可随配装方案切换。甲饰不改变装备属性。"
-        : "当前造型。选择任意甲饰试穿，战功由各阶首胜获得。";
+      : badges & 32
+        ? "精准架挡时，归航背帆会依次展开。甲饰不改变属性。"
+        : dirty
+          ? "保存后可随配装方案切换。甲饰不改变装备属性。"
+          : "当前造型。选择任意甲饰试穿，战功由各阶首胜获得。";
     title(
       "霜港外闸　·　战功甲饰",
       `<div class="wall-fitting wall-honors">

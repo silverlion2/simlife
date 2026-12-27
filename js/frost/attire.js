@@ -1525,7 +1525,7 @@ Art.attire = (() => {
 
     const at = (t) =>
       new T.Vector3(
-        d * (socket + 0.128 * Math.sin(pi * t) + 0.046 * t),
+        d * (socket + (open ? 0.094 : 0.121) * Math.sin(pi * t) + 0.043 * t),
         0.061 + 0.377 * t,
         -0.004 - 0.201 * t + 0.024 * Math.sin(2.6 * pi * t),
       );
@@ -1582,42 +1582,55 @@ Art.attire = (() => {
       for (const d of both) {
         horns(f, p, d, open);
         if (open) continue;
-        leaf(f, edge, panel, [d * 0.212, 0.019, 0.083], [d * 0.084, -0.247, 0.201], 0.077, steel, 0.451);
-        f.sweep(
-          edge,
-          [
-            [d * 0.201, 0.035, 0.148, 0.021],
-            [d * 0.092, 0.007, 0.244, 0.027],
-            [0, 0.016, 0.277, 0.018],
-          ],
-          6,
-        );
-        for (let j = 0; j < 3; j++)
-          f.box(
-            ink,
-            d * (0.063 + 0.026 * j),
-            -0.121,
-            0.273 - j * 0.017,
-            0.012,
-            0.078,
-            0.022,
-            0,
-            d * 0.487,
-            0.077 * d,
-          );
+        // Overlapping lames rise towards the ear pin. Keep the existing
+        // bevelled breathing holes on the bevor instead of floating extra
+        // grille bars in front of the chin.
+        const rim = [
+          [d * 0.186, 0.023, 0.092, 0.009],
+          [d * 0.173, 0.056, 0.164, 0.014],
+          [d * 0.127, 0.065, 0.211, 0.013],
+          [d * 0.066, 0.047, 0.246, 0.013],
+          [0, 0.052, 0.263, 0.011],
+        ];
+        f.sweep(edge, rim, 8);
+        const outer = [
+          [d * 0.172, 0.027, 0.118, 0.009],
+          [d * 0.177, -0.042, 0.101, 0.013],
+          [d * 0.156, -0.107, 0.088, 0.013],
+          [d * 0.109, -0.192, 0.101, 0.008],
+          [d * 0.081, -0.214, 0.13, 0.003],
+        ];
+        const inner = [
+          [d * 0.163, 0.021, 0.126, 0.008],
+          [d * 0.141, -0.052, 0.163, 0.011],
+          [d * 0.12, -0.107, 0.163, 0.009],
+          [d * 0.105, -0.158, 0.153, 0.007],
+          [d * 0.081, -0.214, 0.13, 0.003],
+        ];
+        for (let j = 0; j < 4; j++) {
+          const v = (q) => q.slice(0, 3);
+          const frame = [v(outer[j]), v(outer[j + 1]), v(inner[j + 1]), v(inner[j])];
+          f.face(j % 2 ? panel : steel, d > 0 ? frame.reverse() : frame);
+        }
+        f.sweep(steel, outer, 7);
+        f.sweep(edge, inner, 7);
+        for (let j = 1; j < 4; j++) f.rock(edge, ...outer[j].slice(0, 3), 0.027, 0.024, 0.025);
       }
-      f.turn(
-        steel,
-        0,
-        0.171,
-        0,
-        [
-          [0, 0.166],
-          [0.067, 0.154],
-          [0.111, 0],
-        ],
-        1.143,
-        13,
+      // A ridged comb follows the skull into the nape.
+      const ridge = [
+        [0, 0.127, 0.204, 0.014],
+        [0, 0.17, 0.161, 0.018],
+        [0, 0.213, 0.094, 0.023],
+        [0, 0.247, 0.017, 0.023],
+        [0, 0.242, -0.068, 0.02],
+        [0, 0.205, -0.146, 0.012],
+        [0, 0.14, -0.194, 0.004],
+      ];
+      f.sweep(steel, ridge, 10);
+      f.sweep(
+        edge,
+        ridge.map(([x, y, z, r]) => [x, y + r * 0.91, z + 0.58 * r, 0.006]),
+        6,
       );
       crest(f, steel, edge, gem, 0, open ? 0.144 : 0.113, 0.223, open ? 0.072 : 0.111, 6);
     }
@@ -1626,6 +1639,7 @@ Art.attire = (() => {
   // A crimped ferrule gathers separate quills. The plume falls with a
   // gradual change in direction instead of hinging at the top of the cap.
   function plume(f, p) {
+    if (p.honor) return;
     f.turn(p.edge, 0, 0, -0.024, [
       [0.194, 0.032], [0.211, 0.05], [0.219, 0.053],
       [0.226, 0.039], [0.249, 0.039], [0.261, 0.051],

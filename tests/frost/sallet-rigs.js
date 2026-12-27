@@ -103,7 +103,49 @@ async function inspect() {
           Art.release(actor);
         }
     }
+  // Read the hinge nodes packed into the live actor, in the chest's
+  // local frame. A shield contact is allowed to unfold the rig; idling,
+  // scrubbing backwards or a repaired state cannot leave it stuck open.
+  const guard = new Frost.World(Frost.initial(0));
+  const kit = s.equip.map((o) => A.styled(o, 0, 0));
+  const actor = Art.warrior(-1, -1, kit, false, null, { regalia: { badges: 32, patina: 0 } });
+  const rig = actor.userData,
+    inverse = new T.Matrix4(),
+    mat = new T.Matrix4();
+  const parts = rig.hitSurface.parts.filter((p) => p.joint.userData.lateen != null);
+  if (new Set(parts.map((p) => p.joint)).size !== 6) throw Error("unbound lateen hinge");
+  const sheet = (elapsed) => {
+    guard.time = 10 + elapsed;
+    guard.art.parriedAt = 10;
+    rig.pose(FrostFencing.pose(guard), 4.034, guard);
+    actor.updateMatrixWorld(true);
+    const bound = new T.Box3();
+    inverse.copy(rig.mantle.matrixWorld).invert();
+    const pose = [];
+    for (const p of parts) {
+      mat.multiplyMatrices(inverse, p.joint.matrixWorld);
+      pose.push(...mat.elements);
+      for (let j = 0; j < p.p.length; j += 3) bound.expandByPoint(v.fromArray(p.p, j).applyMatrix4(mat));
+    }
+    // All six pins remain behind the collar, off the helm and above
+    // the belt. The base stance has no visible stretch or moving clasp.
+    if (!(bound.min.y > 1.39 && bound.max.y < 2.438 && bound.max.z < -0.351 && bound.min.z > -0.99))
+      throw Error("spar through plate " + JSON.stringify(bound));
+    return { spread: wide(bound), pose };
+  };
+  const rest = sheet(-1);
+  const frames = Array.from({ length: 26 }, (_, i) => sheet(i / 32));
+  const lifted = Math.max(...frames.map((f) => f.spread));
+  if (!(rest.spread > 0.775 && rest.spread < 0.925 && lifted > 1.277 && lifted < 1.38))
+    throw Error("sail hinge " + [rest.spread, lifted]);
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const after = sheet(i / 32).pose,
+      ref = i === 0 || i === frames.length - 1 ? rest.pose : frames[i].pose;
+    if (!after.every((n, j) => Math.abs(n - ref[j]) < 1e-6)) throw Error("lateen changed on seek " + i);
+  }
+  Art.release(actor);
   return {
+    lateen: [rest.spread, lifted],
     cases,
     vertices,
     ...Object.fromEntries([...limits].map(([k, v]) => [k, v.map((n) => +n.toFixed(3))])),
