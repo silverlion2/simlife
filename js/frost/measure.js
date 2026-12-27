@@ -54,7 +54,10 @@ Art.measure = (() => {
     // A returning saber crosses the line to the opponent again. Base
     // idle clearance on its resting bearing, not that passing sweep.
     // Otherwise the hilt can tuck, reopen and tuck again in one beat.
-    const rest = id === 6 && unit.cut?.parts && !unit.cut.crossing;
+    // The first 48 ms start in the same moving guard as key-down.
+    // Switching projections on key-up would snap a partly drawn wrist.
+    const rest =
+      id === 6 && unit.cut?.parts && !unit.cut.crossing && (!unit.cut.special || unit.cut.age >= 0.048);
     const rx = rest ? side * sin(0.624) * cos(0.19) : rod.x,
       rz = rest ? cos(0.624) * cos(0.19) : rod.z;
     const d2 = max(1e-5, rx * rx + rz * rz);
@@ -218,27 +221,69 @@ Art.measure = (() => {
     if (a?.held) return ease(prepare(6, a.weight));
     return c?.special ? ease(prepare(6, c.charge)) * (1 - ease(c.age / 0.048)) : 0;
   }
-  // Only the first blade is attacking. The turning chest can sweep
-  // the other point through a nearby opponent before its own slash.
-  // Roll that wrist out, leaving both arm paths free. The second
-  // blade is fully released before its contact window at 185 ms.
-  function leadGuard(u, g, upper, a) {
-    const age = u.cut.age;
-    if (!(age > 0 && age < 0.172)) return;
-    const weight = crowded(g, u, false, 1.28);
-    if (!weight) return;
-    project(a, upper, hand, start);
-    const angle = near(g, u, 6, 1).angle;
-    const flank = ease((angle - 0.219) / 0.373);
-    // An opponent already at the guard shoulder is outside this opening.
-    const front = 1 - ease((angle - 0.542) / 0.153);
-    const cover = weight * front * ease(age / 0.038) * (1 - ease((age - 0.061 - 0.044 * flank) / 0.067));
-    if (cover <= 0) return;
+  // The chest turns through both shoulders during a flurry. Chamber each
+  // saber until its own live window, even if the opener kills the last
+  // nearby enemy. The original swing controls the entire active stroke.
+  function coverBlade(u, upper, arm, index) {
+    const age = u.cut?.special ? u.cut.age : 0;
+    const stroke = u.cut?.parts?.[index];
+    const remaining = stroke ? stroke.wind - stroke.half - age : 1;
+    if (remaining <= 0) return;
+    const drawn = (u.action?.weight ?? u.cut?.charge ?? 0) * FrostFencing.forms[6].wind;
+    const lift = ease(drawn / 0.078);
+    const take = lift + (1 - lift) * ease(age / (index ? 0.051 : 0.029));
+    const cover = take * ease(remaining / (index ? 0.038 : 0.046));
+    if (!cover) return;
+    project(arm, upper, hand, start);
+    if (index) {
+      // Carry the return hand inside the first arc, then open the elbow.
+      const sweep = ease((age - 0.076) / 0.087);
+      const twist = sin(Math.PI * sat(age / 0.148));
+      next.set(
+        0.539 + 0.117 * sweep - 0.112 * twist,
+        1.349 + 0.129 * sweep,
+        0.353 - 0.341 * sweep + 0.054 * twist,
+      );
+      hand.lerp(next, cover);
+      normal.set(0.052 + 0.123 * sweep, 1 - 0.13 * sweep, 0.067 - 0.382 * sweep).normalize();
+    } else {
+      // Pull the leading edge behind the shoulder before sweeping out.
+      next.set(-0.492, 1.432, 0.046 - 0.203 * ease(age / 0.033));
+      hand.lerp(next, cover);
+      const draw = ease(age / 0.036) * ease(remaining / 0.01);
+      hand.x += 0.087 * draw;
+      hand.z -= 0.201 * draw;
+      normal.set(-0.046, 1, -0.195).normalize();
+    }
+    elbow.set(index ? 1.234 : -1.234, -1.16, -0.787);
+    Art.longarms.grasp(arm, upper, hand, elbow, grip, inv);
     axis.copy(up).applyQuaternion(start);
-    normal.set(0.876 + 0.09 * flank, 0.412 - 0.123 * flank, 0.253 - 0.2 * flank).normalize();
     track.setFromUnitVectors(axis, normal);
-    inv.identity().slerp(track, cover);
-    a.weapon.quaternion.copy(base.invert()).multiply(inv).multiply(start);
+    turned.identity().slerp(track, cover);
+    arm.weapon.quaternion.copy(inv).multiply(turned).multiply(start);
+  }
+  function leadGuard(u, upper, arms) {
+    coverBlade(u, upper, arms[0], 0);
+    coverBlade(u, upper, arms[1], 1);
+  }
+  // Let a quick mouse turn steer the actor immediately. Only the old
+  // guard's local clearance still uses its initial bearing. This cache
+  // holds scalars for one input, never a target, weapon or replay frame.
+  const bearings = new WeakMap();
+  function initialGuard(g, u, paired) {
+    const a = g.art;
+    const old = bearings.get(a);
+    if (!paired) {
+      const entry = old ?? {};
+      entry.at = g.time;
+      entry.angle = u.angle;
+      entry.serial = a.serial;
+      if (!old) bearings.set(a, entry);
+      return u;
+    }
+    if (!old || old.serial + 1 !== a.serial || g.time < old.at || g.time - old.at > 0.227) return u;
+    const loading = u.action?.held ? prepare(6, u.action.weight) < 1 : u.cut.age < 0.048;
+    return loading ? { ...u, angle: old.angle } : u;
   }
   // Spell gestures blend from and return to this same guard. Skipping
   // it while casting would drop the wrist to the walking pose for a frame.
@@ -248,12 +293,14 @@ Art.measure = (() => {
     const ranged = channel && (a?.held || (u.cast === 0 && (u.swing > 0 || a?.strike > 0)));
     const lifting = ranged && a && !a.guard && !a.recoil && !a.ease && (id === 4 || a.strike > 0);
     const winding = (id === 5 || id === 6) && a?.held;
+    const paired = id === 6 && (winding || (u.cut?.special && !u.cut.crossing));
+    if (g?.art && id === 6) u = initialGuard(g, u, paired);
     const nextShot = ranged && resumed(u);
     if (nextShot && (id === 3 || g?.art?.volley?.draw?.id !== id)) return;
     if (
       !g ||
       g.town ||
-      !g.enemies?.length ||
+      (!g.enemies?.length && !(paired && g.enemies)) ||
       u.showCut ||
       u.fall ||
       u.dash > 0 ||
@@ -281,7 +328,7 @@ Art.measure = (() => {
         if (u.cut.age > last.wind + last.half) free = ease((free - 0.46) / 0.54);
         free *= twinFree;
         if (free > 0.001) for (let j = 0; j < 2; j++) settle(u, g, upper, arms, id, j, free, contact);
-        leadGuard(u, g, upper, arms[1]);
+        leadGuard(u, upper, arms);
         return;
       }
       for (let j = 0; j < 2; j++) {
@@ -304,7 +351,10 @@ Art.measure = (() => {
     if (u.cut?.parts && !u.cut.crossing) {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
     }
-    if (free < 0.001) return;
+    if (free < 0.001) {
+      if (paired) leadGuard(u, upper, arms);
+      return;
+    }
     // A measured hit has its own path. For a free stroke, open
     // from the same two-handed stance that follows the recovery.
     const c = u.cut;
@@ -321,7 +371,10 @@ Art.measure = (() => {
     const contact = crowded(g, u, false);
     if (id < 3 || id === 4) tucked(arms[1], upper, contact * free, true);
     settle(u, g, upper, arms, id, 0, free, contact);
-    if (id === 6) settle(u, g, upper, arms, id, 1, free, contact);
+    if (id === 6) {
+      settle(u, g, upper, arms, id, 1, free, contact);
+      if (winding) leadGuard(u, upper, arms);
+    }
     if (id === 5 && c?.special) {
       const rest = Art.polearms.returning(u);
       if (rest > 0.001) Art.invocation.foldPole(upper, arms, g, u, rest);

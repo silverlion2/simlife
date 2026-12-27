@@ -28,6 +28,10 @@ async function inspect() {
     returns: 0,
     second: 0,
     breaks: 0,
+    kills: 0,
+    flank: 0,
+    tracked: 0,
+    turnsChecked: 0,
     clear: 0,
     repeats: 0,
     full: 0,
@@ -139,8 +143,8 @@ async function inspect() {
       path(0, [vec(0, 0.25), vec(0, [1.92, 1.87, 1.53][id])]);
       if (id) path(0, [vec(0.012 - face.x, face.y), vec(face.x - 0.003, face.y)]);
     }
-    function drill(hz, when, hold, rear, distance = 1.35, follow = false, stop = 0, aim = 0) {
-      const trace = [id, hz, when, hold, rear, distance, follow, stop, aim];
+    function drill(hz, when, hold, rear, distance = 1.35, follow = false, stop = 0, aim = 0, track = "") {
+      const trace = [id, hz, when, hold, rear, distance, follow, stop, aim, track];
       const queue = id !== 0 && hz === 40 && hold === 0;
       const limit = F.forms[id].wind;
       const full = hold >= limit;
@@ -170,12 +174,19 @@ async function inspect() {
         elapsed: 0,
         feedback: 0,
       };
-      check(F.practice(g, 0, 1), "practice", trace);
+      const lethal = track === "down";
+      check(lethal ? g.enter(0) : F.practice(g, 0, 1), "start encounter", trace);
       const h = g.h,
         e = g.enemies[0];
       Object.assign(h, { x: 0, z: 0, angle: 0 });
       Object.assign(e, { x: 0, z: distance, angle: Math.PI, cool: 9, kind: 0, buckler: null });
-      g.enemies = [e];
+      if (lethal) {
+        // A living enemy out of reach keeps the wave active. The first
+        // cut should finish the near guard without resetting the wrist.
+        Object.assign(e, { hp: 1, creature: 0 });
+        const far = Object.assign(g.enemies[1], { x: 5, z: 5, cool: 9 });
+        g.enemies = [e, far];
+      } else g.enemies = [e];
       g.sight = e;
       g.lock = null;
       view.units.set(e, target);
@@ -200,6 +211,23 @@ async function inspect() {
         target.userData.pose(e, view.t, g);
         target.updateMatrixWorld(true);
         const next = project();
+        // The torso follows the mouse. Measure in body space so a fast
+        // pointer turn cannot mask a jump at the wrist or at the tip.
+        if (aim && (stage === "held" || (u.cut?.special && u.cut.age <= 0.185 && stage === "spent"))) {
+          const m = next[1],
+            prior = previous[1];
+          const point = saber.at(-1);
+          const d = position(m).distanceTo(position(prior));
+          const tip = point.clone().applyMatrix4(m).distanceTo(point.clone().applyMatrix4(prior));
+          const angle = tilt(m).angleTo(tilt(prior));
+          const [reach, roll, arc] = {
+            24: [0.86, 1.57, 1.64],
+            40: [0.57, 1.13, 1.28],
+            120: [0.211, 0.45, 0.585],
+          }[hz];
+          check(d < reach && angle < roll && tip < arc, "discontinuous guard", [...at, d, angle, tip]);
+          report.turnsChecked++;
+        }
         if (pause) {
           const later = project();
           check(
@@ -215,7 +243,8 @@ async function inspect() {
           if (u.cut.age > 0 && u.cut.age < start) {
             // On the opening slash the other hand is still a guard.
             check(!u.cut.hands[1].has(e), "early return hit", at);
-            clear(at, true, true);
+            const first = u.cut.parts[0];
+            clear(at, e.hp > 0, !(aim && u.cut.age < first.wind - first.half));
             report.returns++;
           }
           if (!second && u.cut.hands[1].has(e)) {
@@ -267,23 +296,28 @@ async function inspect() {
             report.ankle = Math.max(report.ankle, error);
             report.sole++;
           }
-          if (u.action?.held) clear(at, g.art.elapsed > 0 && g.art.elapsed < 0.151);
+          if (u.action?.held) {
+            clear(at, g.art.elapsed > 0 && g.art.elapsed < 0.151);
+            if (aim && g.art.elapsed >= 0.151) clear(at, true);
+          }
           grip(u, at, stage);
           check(state(g) === before, "pose advanced simulation", at);
         }
         report.steps++;
       }
       sample("basic");
-      if (follow) {
-        g.combo = 0.3;
-        h.combo = 0;
-      }
-      R.strike(g, null, true, 0);
-      if (follow) check(g.art.cut.combo === 1, "missed off-hand attack", trace);
-      check(g.art.cut?.id === id || g.art.volley.draw?.id === id, "ordinary swing", trace);
-      for (let t = 0; t < when - 1e-8; t += dt) {
-        tick(Math.min(dt, when - t));
-        sample("basic");
+      if (when) {
+        if (follow) {
+          g.combo = 0.3;
+          h.combo = 0;
+        }
+        R.strike(g, null, true, 0);
+        if (follow) check(g.art.cut.combo === 1, "missed off-hand attack", trace);
+        check(g.art.cut?.id === id || g.art.volley.draw?.id === id, "ordinary swing", trace);
+        for (let t = 0; t < when - 1e-8; t += dt) {
+          tick(Math.min(dt, when - t));
+          sample("basic");
+        }
       }
       g.art.valor = 100;
       // Compare in body space, including a retarget by half a turn
@@ -296,7 +330,8 @@ async function inspect() {
         g.sight = null;
         report.turns++;
       }
-      const point = aim ? { x: e.x, z: e.z } : rear ? { x: h.x, z: h.z - 3 } : null;
+      if (track === "lock") g.lock = e;
+      const point = aim && !g.lock ? { x: e.x, z: e.z } : rear ? { x: h.x, z: h.z - 3 } : null;
       check(F.wind(g, point), "wind", trace);
       check(!g.art.cut && !g.art.volley.draw, "double attack", trace);
       sample("wind", true);
@@ -308,8 +343,15 @@ async function inspect() {
       const span = full ? limit - 1e-7 : hold;
       for (let i = 0; i * dt < span - 1e-8; i++) {
         // As with a live pointer, move the aim just before letting go.
-        if (aim && (i + 1) * dt >= span)
-          g.art.aim = { x: h.x - 3 * Math.sin(aim), z: h.z + 3 * Math.cos(aim) };
+        if (aim && (track === "lock" || track === "pointer" || (i + 1) * dt >= span)) {
+          const a = aim * Math.min(((i + 1) * dt) / span, 1);
+          const x = -Math.sin(a),
+            z = Math.cos(a);
+          if (track === "lock") {
+            // A moving lock must work without supplying a mouse point.
+            Object.assign(e, { x: h.x + distance * x, z: h.z + distance * z, angle: Math.PI - a });
+          } else g.art.aim = { x: h.x + 3 * x, z: h.z + 3 * z };
+        }
         tick(Math.min(dt, span - i * dt));
         sample("held", i === 1);
         if (i === 1 && full) {
@@ -326,7 +368,11 @@ async function inspect() {
         report.full++;
       } else check(F.release(g), "release", trace);
       sample("release", true);
-      if (aim) check(Math.abs(g.art.assault.angle + aim) < 1e-5, "wrong cursor bearing", trace);
+      if (aim) {
+        check(Math.abs(g.art.assault.angle + aim) < 1e-5, "wrong guard bearing", trace);
+        report.flank++;
+        if (track === "lock" || track === "pointer") report.tracked++;
+      }
       check(
         events.length === 1 && Math.abs(events[0].charge - hold / F.forms[id].wind) < 1e-6,
         "wrong charge",
@@ -337,12 +383,21 @@ async function inspect() {
         sample("queue", true);
       }
       const returning = id === 6 && !rear && !stop;
-      const end = stop ? 5 : Math.ceil((returning ? 0.286 : 0.125) * hz);
+      const end = stop
+        ? Math.round(0.042 * hz)
+        : Math.ceil((returning ? (aim < 0 ? 0.308 : 0.286) : 0.125) * hz);
       for (let j = 1; j <= end; j++) {
         tick(dt);
         sample("spent", j === 2);
       }
-      if (returning) check(second, "lost the second blade", trace);
+      if (lethal) {
+        check(
+          g.summary.kills === 1 && !g.enemies.includes(e) && g.art.assault?.hands[0].has(e) && !second,
+          "wrong follow-through after a kill",
+          trace,
+        );
+        report.kills++;
+      } else if (returning) check(second, "lost the second blade", trace);
       if (stop) {
         // Use the actual guard and dodge inputs during the first turn.
         const hits = g.tally.hits;
@@ -397,16 +452,40 @@ async function inspect() {
       drill(120, 0.094, 0.16, false, 1.35, false, 2);
       // Also aim at open ground on either side of the target.
       for (const aim of [-0.24, 0.2, 0.47]) drill(120, 0.155, 0.165, false, 1.35, false, 0, aim);
+      // Charge from rest as well. The previous cut's contact is over.
+      // At arm's length test an abrupt redirection, a continuous pointer
+      // sweep, a moving lock and cancellation by both defensive inputs.
+      for (const hz of [24, 40, 120]) {
+        for (const aim of [0.62, 0.7, Math.PI / 2, -Math.PI / 2])
+          drill(hz, 0, 0.165, false, 1.35, false, 0, aim);
+        drill(hz, 0, 0.165, false, 1.35, false, 0, 1.05, "pointer");
+        drill(hz, 0, 0.165, false, 1.35, false, 0, 0.291, "lock");
+        drill(hz, 0, 0.165, false, 1.35, false, 1, 0.7);
+        drill(hz, 0, 0.165, false, 1.35, false, 2, 0.62);
+        drill(hz, 0, 0.165, false, 1.35, false, 0, 0.62, "down");
+        // An early release still overlaps the idle guard at arm's length
+        // and at the outer reach of the blade.
+        for (const a of [-0.7, 0.62]) {
+          drill(hz, 0, 0.032, false, 1.35, false, 0, a);
+          drill(hz, 0, 0.1, false, 2.4, false, 0, a);
+        }
+      }
+      for (const aim of [0.54, 0.58, 0.65, 0.73, 0.81, 0.94, 1.22, 1.46])
+        drill(120, 0, 0.165, false, 1.35, false, 0, aim);
     }
     Art.release(target);
     Art.release(hero);
   }
   check(
-    report.bouts === 95 &&
+    report.bouts === 142 &&
       report.returns > 200 &&
-      report.second === 19 &&
-      report.breaks === 2 &&
-      report.live === 34 &&
+      report.second === 57 &&
+      report.breaks === 8 &&
+      report.live === 77 &&
+      report.flank === 50 &&
+      report.kills === 3 &&
+      report.tracked === 6 &&
+      report.turnsChecked > 500 &&
       report.clear > 300 &&
       report.repeats === 7 &&
       report.queued === 6 &&
