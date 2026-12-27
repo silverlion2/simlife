@@ -770,3 +770,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node tests/frost/host-armor-rigs.js --source` 测量敌方护具、握柄、法器和挥空收势。`node tests/frost/stillface-rigs.js --source` 对照战斗与定格时的脸部细节和还原。
 - `npm run test:frost:troupe` 逐项核对横版武器接触、守卫手位、步伐、后撤和小窗轮廓。重绘守卫或队员图集后要重新检查接触点。
 - `node tests/frost/kit-tools.js --source` 核对机关随配装记录、近看、恢复、取消、卸下和重载。`node --test tests/frost/streetcraft.test.js` 检查南堤住户、服务与物流计划。
+
+### 战斗中的左键
+
+- `node --test tests/frost/mouse-walk.test.js` 覆盖点地、拖动、Ctrl 走位、键盘接管、角色和镜头更换、九室过桥与缩放。以 24、30、60 和 144 Hz 对比同一方向序列的状态。
+- `npm run test:frost:mouse` 在 960 × 600 和 2400 × 1350 的训练场检查离开画布、切镜头、定格、暂停、键盘接管、普通追击和走位箭头。

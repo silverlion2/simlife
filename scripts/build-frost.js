@@ -178,6 +178,7 @@ const files = [
     "melee",
     "partners",
     "chase",
+    "mouse-walk",
     "relay",
     "fencing",
     "sequence",

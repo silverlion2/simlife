@@ -1486,6 +1486,7 @@
     return FrostGadgets.cancel(game);
   }
   function clearInput(keepSpell = false) {
+    FrostMouseWalk.end(view);
     talk?.cancel();
     FrostRhythm.clear(game);
     cancelGadget();
@@ -2790,6 +2791,7 @@
         break;
       case "chase":
         if (screen || game.town || game.result || view.build) return;
+        FrostMouseWalk.end(view);
         if (view.chase) FrostPursuit.stop(view, true);
         else FrostPursuit.start(view, true);
         mouse = null;
@@ -4213,6 +4215,7 @@
         p.z = clamp(p.z, -18, 18);
       }
       game.click(p, allowDrop);
+      return !game.town && !!game.target && !game.lock && !game.drops.includes(game.target);
     }
     $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();
@@ -4254,7 +4257,18 @@
         if (view.lens.mag > 1) el.world.style.cursor = "grabbing";
         return;
       }
-      if (e.button === 0) tap(e.clientX, e.clientY);
+      if (e.button !== 0) return;
+      const steer = e.pointerType === "mouse" && FrostMouseWalk.available(view);
+      const walking = walk.some((key) => keys.has(key));
+      if (steer && e.ctrlKey) {
+        e.preventDefault();
+        if (!walking) {
+          FrostRhythm.clear(game);
+          FrostMouseWalk.begin(view, e, true);
+        }
+      } else if (tap(e.clientX, e.clientY) === true && steer && !walking) {
+        FrostMouseWalk.begin(view, e);
+      }
     };
     el.world.onpointermove = (e) => {
       e = FrostViewport.pointer(view, e);
@@ -4262,6 +4276,7 @@
       if (view.south) return FrostSouth.move(view, e);
       if (view.stroll) return street.drag(view, e);
       if (view.chase && FrostPursuit.drag(view, e)) return;
+      FrostMouseWalk.drag(view, e);
       if (!view.build && !screen) {
         mouse = { x: e.clientX, y: e.clientY };
         if (pc.right === 2 && game.art.casting.pending.length && e.buttons & 2)
@@ -4285,6 +4300,7 @@
     };
     function up(e) {
       e = FrostViewport.pointer(view, e);
+      FrostMouseWalk.end(view, e);
       if (e.type === "pointercancel") {
         D.lower(game, "bar" + e.pointerId);
         D.lower(game, "right" + e.pointerId);
@@ -4319,6 +4335,9 @@
     }
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
+    el.world.addEventListener("lostpointercapture", (e) => {
+      if (!el.world.hasPointerCapture(e.pointerId)) FrostMouseWalk.end(view, e);
+    });
     el.world.onwheel = (e) => {
       e = FrostViewport.pointer(view, e);
       if (view.south) return FrostSouth.zoom(view, e);
@@ -4790,7 +4809,10 @@
         cast(i, k, null, e.timeStamp);
       }
       keys.add(k);
-      if (walk.includes(k)) movement();
+      if (walk.includes(k)) {
+        FrostMouseWalk.end(view);
+        movement();
+      }
     };
     window.onkeyup = (e) => {
       if (conflict || arrival) return;
@@ -4971,7 +4993,7 @@
     }
     let actionTime = dt;
     if (!screen && !view.build) {
-      if (view.chase && (game.move.x || game.move.z)) syncMovement();
+      if (!FrostMouseWalk.step(view, dt) && view.chase && (game.move.x || game.move.z)) syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = drawPoint();
       actionTime = FrostCadence.run(view, dt, combatStep, game.practice ? practiceSample : undefined, inHitStop);
       if (game.result && view.aftermath >= 1.22) {

@@ -1391,9 +1391,9 @@ const Frost = (() => {
     say(text) {
       this.emit("text", text);
     }
-    direction(x, z) {
+    direction(x, z, cancelOrder = false) {
       this.move = { x, z };
-      if (x || z) {
+      if (x || z || cancelOrder) {
         if (this.boarding) boarding.cancel(this.boarding);
         if(this.vigil)curfew.cancel(this.vigil);
         if(this.caravan) caravan.cancel(this);

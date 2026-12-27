@@ -141,7 +141,7 @@ const FrostPC = (() => {
        <div class="pc-shortcuts"><section><h3>战斗与移动</h3>${btn("defaultKeys", "还原键位")}</section>
        <div class="pc-keys">${buttons}</div>
        <p class="${raised ? "pc-record" : ""}">${note}</p>
-       <small>方向键始终可用。界面快捷键保持固定，观景模式下仍用 V 和 L。左键点击敌人追击，滚轮缩放。</small></div>
+       <small>方向键始终可用。左键点敌追击，拖动空地走位。Ctrl 加左键只走位。滚轮缩放。</small></div>
        <div class="pc-side">
          ${options("远程、架挡与蓄力方向", "aim", ["移动或锁定", "朝鼠标"])}
          ${options("鼠标右键", "right", ["普攻", "霜旋", "天陨", "雷链", "架挡", "蓄力"])}

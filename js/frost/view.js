@@ -3198,6 +3198,7 @@ const FrostView = (() => {
         }
         return;
       }
+      FrostMouseWalk.draw(this);
       if (this.chase) FrostPursuit.pointers(this);
       if (g.siege) FrostFX.barrage.labels(this, label);
       if (g.wreck) FrostFX.undertow.labels(this, label);
