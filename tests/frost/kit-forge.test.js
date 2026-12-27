@@ -121,6 +121,49 @@ test("a shoulder plate that helps against a guard can be worse against the next 
   round(s);
 });
 
+test("an explicit shelf sort compares that metric across plans and ignores pages already using the find", () => {
+  const g = P.voyage(1, undefined, undefined, false, true);
+  const s = g.s;
+  assert(K.save(g, 0, "返航"));
+  assert(g.equip(s.bag.findIndex((p) => p.name === "旅者长剑")));
+  assert(K.save(g, 1, "练剑"));
+  const boots = s.bag.find((p) => p.slot === 3 && p.name === "守誓·飞翼靴");
+  assert(boots);
+  const byLife = K.recommend(g, boots, "boss", "life");
+  const byDamage = K.recommend(g, boots, "boss", "dps");
+  assert.equal(byLife.page, 0);
+  assert(byLife.delta > 0);
+  assert.equal(byDamage.page, 1);
+  assert(byDamage.delta < 0);
+  assert.equal(K.recommend(g, boots, "boss", "unknown"), null);
+  assert.deepEqual(K.recommend(g, boots, "boss"), byLife);
+
+  assert(g.equip(s.bag.findIndex((p) => p.name === "赤锋·狼首肩铠")));
+  assert(K.save(g, 2, "试甲"));
+  assert(K.transfer(g, false, [s.bag.indexOf(boots)]));
+  const before = structuredClone(s);
+  for (const [key, metric] of [["dps", 0], ["life", 2]]) {
+    const choices = [0, 1, 2].map((page) => compare(g, boots, "boss", page));
+    const hint = K.recommend(g, boots, "boss", key);
+    const t = choices[hint.page];
+    const change = (x) => x.row.scores[metric] - x.list.scores[metric];
+    assert.equal(hint.which, metric);
+    assert.equal(hint.from, 2);
+    assert.equal(hint.delta, Math.max(...choices.map(change)));
+    assert.equal(hint.delta, change(t));
+    assert.equal(hint.zone, t.list.zone);
+    assert.deepEqual(s, before);
+    const receipt = K.replace(g, t);
+    assert(receipt);
+    const next = K.recommend(g, boots, "boss", key);
+    assert.notEqual(next.page, hint.page);
+    assert.equal(next.delta, Math.max(...choices.filter((x) => x !== t).map(change)));
+    assert(K.undo(g, receipt));
+    assert.deepEqual(s, before);
+    round(s);
+  }
+});
+
 test("a paid +8 hammer first loses to its replacement at +3, without altering the actual transaction", () => {
   const { g, s, piece, test: t } = smith();
   const before = structuredClone(s);

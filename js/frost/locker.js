@@ -23,10 +23,12 @@ const FrostLocker = (() => {
     revisit: null,
   });
   const source = (s, u) => (u.stored ? s.kits.chest : s.bag);
+  const criterion = (order) => (order === 4 ? "dps" : order === 5 ? "life" : "");
   function listed(g, u, filter) {
     const items = source(g.s, u);
     const ids = K.find(items, filter, u.query, u.order, Frost.tiers);
-    return u.order >= 4 ? FrostHallmark.ranked(g, items, ids, u.order === 4 ? "dps" : "life") : ids;
+    const key = criterion(u.order);
+    return key ? FrostHallmark.ranked(g, items, ids, key) : ids;
   }
 
   const origins = ["身上", "背包", "私库"];
@@ -261,7 +263,7 @@ const FrostLocker = (() => {
   }
 
   function offer(g, u, piece) {
-    u.suggestion = K.recommend(g, piece, "boss");
+    u.suggestion = K.recommend(g, piece, "boss", criterion(u.order));
     const hint = u.suggestion;
     if (!hint) return "";
     if (hint.first)
@@ -303,7 +305,7 @@ const FrostLocker = (() => {
     if (tab === 1 && cmd === "kitFromLoot" && g.town && !u.hunt) {
       const part = source(g.s, u)[selected],
         was = u.suggestion;
-      const now = K.recommend(g, part, "boss");
+      const now = K.recommend(g, part, "boss", criterion(u.order));
       if (
         !was ||
         !now ||
@@ -996,7 +998,7 @@ const FrostLocker = (() => {
         if (starting) {
           u.origin.first = false;
           u.slot = u.origin.piece.slot;
-          if (open(g, u, u.origin.piece, 0)) {
+          if (open(g, u, u.origin.piece, criterion(u.origin.order) === "life" ? 2 : 0)) {
             u.kitFocus = "row";
             say("已记下身上这套，试穿不会换掉实装");
             chime();

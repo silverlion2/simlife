@@ -633,8 +633,9 @@ const FrostKits = (() => {
 
   // Check the selected physical find against saved pages only. An
   // unsold drop, detached appraisal or equipment preview is never a source.
-  function recommend(g, piece, mode = "guard") {
-    if (!canBind(g) || !piece || !intact(g.s)) return null;
+  function recommend(g, piece, mode = "guard", criterion = "") {
+    if (!canBind(g) || !piece || !["", "dps", "life"].includes(criterion) || !intact(g.s)) return null;
+    const requested = criterion === "life" ? 2 : criterion === "dps" ? 0 : null;
     const stores = sources(g.s);
     const from = stores.findIndex((items) => items.includes(piece));
     if (from < 1) return null;
@@ -652,12 +653,12 @@ const FrostKits = (() => {
       const old = score(before, enemy),
         next = score(after, enemy);
       if (!old || !next) continue;
-      // Prefer a gain to the same primary number the bag already shows.
-      // If none exists, a spell or armour gain can still be worth a look.
+      // Respect the metric chosen on the shelf, even for ties and losses.
+      // Without that preference any gain can suggest a useful build.
       const value = next.map((v, i) => v - old[i]);
       const good = value.findIndex((v) => v > 0);
       const loss = value.findIndex((v) => v < 0);
-      const which = good >= 0 ? good : Math.max(0, loss);
+      const which = requested ?? (good >= 0 ? good : Math.max(0, loss));
       // Prefer a tie over a loss. If every page loses something,
       // defer the first penalty as far down the priority list as possible.
       const weight = good >= 0 ? good : loss < 0 ? 3 : 6 - loss;
@@ -674,7 +675,12 @@ const FrostKits = (() => {
         ...enemy,
       });
     }
-    return options.sort((a, b) => a.weight - b.weight || b.delta - a.delta)[0] ?? null;
+    // When comparing one metric, rank the actual improvement across
+    // pages first. Secondary gains break ties between equal deltas.
+    return options.sort((a, b) => {
+      if (requested !== null && a.delta !== b.delta) return b.delta - a.delta;
+      return a.weight - b.weight || b.delta - a.delta;
+    })[0] ?? null;
   }
   const available = (g, list) => current(g, shelves.get(list));
   // Only the inspected item needs this projection. Rebuild each reachable
