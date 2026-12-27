@@ -142,6 +142,20 @@ async function likeness() {
       const p = behind(body.p);
       const hair = behind(f.parts.get(Art.pelt(0).material).p);
       const skull = f.group.userData.throat.offset;
+      // Check the anatomical silhouette before ears, hair and equipment.
+      // A bare, long jaw should still meet the raised collar at both LODs.
+      const { cols, rows } = f.group.userData.throat;
+      let half = 0, slender = Infinity;
+      for (let i = 0; i < skull; i += 3) half = Math.max(half, Math.abs(p[i]));
+      const aspect = 2 * half / (p[skull - 2] - p[1]);
+      for (let j = 0; j <= rows; j++) {
+        let span = 0;
+        for (let i = 0; i <= cols; i++)
+          span = Math.max(span, Math.abs(p[skull + 3 * ((cols + 1) * j + i)]));
+        slender = Math.min(slender, span / half);
+      }
+      ensure(aspect > 0.612 && aspect < 0.765, "compressed skull " + [studio, face, aspect]);
+      ensure(slender > 0.54 && slender < 0.639, "neck taper " + [studio, face, slender]);
       if (studio) {
         // The eyebrows, eyelids, ears and throat are outside this window.
         // Read only added folds above the brow, in front of the skull.
@@ -180,7 +194,7 @@ async function likeness() {
   // Look up the moving interior of both eyes before the expression rig
   // hands its buffers to the actor. A fully closed lid must cover each
   // pupil even at the extremes of the horizontal and vertical gaze.
-  let coveredEyes = 0, cornealFaces = 0, glances = 0, sealedCorners = 0;
+  let coveredEyes = 0, cornealFaces = 0, glances = 0, sealedCorners = 0, lipChecks = 0;
   for (const studio of [false, true]) {
     for (const eyes of N.labels.eyes.keys()) {
       const form = new Art.Form(),
@@ -272,6 +286,40 @@ async function likeness() {
           if (side * p[i] < edge * 0.947) continue;
           ensure(depthAt(q, i, q, j, from, until) > 0.0001, "light escaped the outer canthus");
           sealedCorners++;
+        }
+      }
+      // Lip colour and the dark inside of the mouth use separate strips.
+      // Their edges must coincide, and the outer edges must sit in the
+      // moving skin, including between the inhalation and clench targets.
+      const film = form.group.userData.skinGrain;
+      const lips = film.indexOf(-64) * 3;
+      let end = lips;
+      while (film[end / 3] === -64) end += 3;
+      const upper = (lips + end) / 2;
+      const faceEnd = form.group.userData.throat.offset;
+      const faceTriangles = [];
+      for (let k = 0; k < j.length; k += 3) {
+        const a = j[k] * 3;
+        if (a >= faceEnd) break;
+        if (p[a + 1] < -0.16 || p[a + 1] > -0.054 || p[a + 2] < 0.07) continue;
+        faceTriangles.push(j[k], j[k + 1], j[k + 2]);
+      }
+      let stride = 3;
+      while (lips + stride < upper && p[lips + stride] > p[lips + stride - 3]) stride += 3;
+      ensure(lips >= 0 && stride >= 45 && (upper - lips) % stride === 0, "missing lip margins");
+      for (const press of [0, 44, 85, 127, 192, 255]) {
+        expression.restore(press << 16);
+        for (const side of [0, 1]) {
+          const lip = side ? upper : lips;
+          const inside = end + side * stride * 2;
+          const outside = (side ? end : upper) - stride;
+          for (let k = 0; k < stride; k++) {
+            ensure(Math.abs(p[lip + k] - p[inside + k]) < 1e-7, "open lip seam");
+            if (k % 3) continue;
+            const dz = depthAt(p, outside + k, p, faceTriangles);
+            ensure(dz > -0.00035 && dz < 0.0021, "lip detached from jaw " + [studio, eyes, press, dz]);
+            lipChecks++;
+          }
         }
       }
       Art.release(actor);
@@ -911,6 +959,7 @@ async function likeness() {
     cornealFaces,
     glances,
     sealedCorners,
+    lipChecks,
     sightings,
     napeChecks,
     sweep,

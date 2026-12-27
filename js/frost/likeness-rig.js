@@ -76,14 +76,14 @@ Art.likeness = (() => {
   // Section heights, half widths, front and back surfaces. The chin
   // rounds under and overhangs the neck. The skull extends behind the jaw.
   const skull = [
-    [-177, 0.7, 118, 116],
-    [-173, 29.2, 132, 81],
-    [-166, 48.3, 142.7, 49],
-    [-151, 74.6, 149.8, 13],
-    [-135, 92.9, 150.1, -19],
-    [-121, 101.4, 152.7, -48],
-    [-97, 110.5, 160.9, -89],
-    [-68, 117.6, 161.8, -132],
+    [-177, 0.7, 117.2, 115.8],
+    [-173, 30.7, 139.5, 78],
+    [-166, 48.7, 149.9, 47],
+    [-151, 69.8, 154.1, 10],
+    [-135, 86.7, 152.7, -27],
+    [-121, 97.6, 153.1, -62],
+    [-97, 107.3, 159.9, -107],
+    [-68, 113.2, 160.5, -141],
     [-36, 128, 157, -166],
     [-14, 132, 153, -177],
     [14, 131, 151, -181],
@@ -97,19 +97,19 @@ Art.likeness = (() => {
   ];
   // Width, jaw, cheek strength and height, skull height, brow and lip.
   const builds = [
-    [1, 1.002, 14.66, -28, 1.012, 16.13, .931],
-    [0.943, 0.914, 10.2, -32, 1.036, 10.77, 0.904],
-    [1.024, 0.992, 11, -36, 0.996, 9, 1.12],
-    [0.977, 0.929, 17.7, -20.6, 1.022, 11.84, 0.96],
-    [1.077, 1.006, 11, -28, 0.993, 14, 1.04],
-    [0.947, 0.846, 10.84, -26, 1.007, 6.37, 1.128],
+    [0.979, 0.977, 16.45, -27.6, 1.018, 16.13, .931],
+    [0.934, 0.91, 11.75, -31.5, 1.039, 11.48, 0.904],
+    [0.994, 0.963, 11.75, -34, 1.005, 9.7, 1.11],
+    [0.962, 0.917, 18.25, -21.1, 1.024, 13.26, 0.96],
+    [1.044, 0.989, 13.11, -29, 1, 14.69, 1.04],
+    [0.929, 0.857, 11.51, -24, 1.012, 7.83, 1.128],
   ];
   // Wing placement, length, bridge height, width, upper bridge and tip.
   const noses = [
-    [25, -49.1, 36, 17.3, 5, 25],
-    [19, -47.6, 33.41, 15.47, 6.64, 24],
-    [28, -41, 25, 21, -1, 23],
-    [23, -40, 26, 19, -2, 34],
+    [24.1, -47.1, 33.6, 17.9, 3.2, 21.4],
+    [20.8, -49.6, 35.41, 16.47, 7.64, 21.2],
+    [28.1, -42, 23.1, 21, -1, 20.87],
+    [23.76, -42.5, 24.1, 21, -2, 27.1],
   ];
   // Width of eye, lift, centre, upper and lower lid heights.
   const eyes = [
@@ -188,13 +188,13 @@ Art.likeness = (() => {
       // A little irregularity at the corner carries through to the lip.
       const pad =
         cheek * 0.789 * bell(a - 78, 37.8) * bell(y - high - d * 0.229, 25.37) +
-        (2.56 + cheek * 0.093) * bell(a - 86, 29.3) * bell(y - high - d * 0.403, 16.77) +
+        (2.81 + cheek * 0.101) * bell(a - 86, 29.3) * bell(y - high - d * 0.403, 16.77) +
         (4.29 - 2.64 * age) * bell(a - 62, 33) * bell(y + 69 - d * 0.508, 39);
       // The relatively flat masseter at the rear of the jaw is distinct
       // from the cheek and from the diagonal muscle meeting the lip.
       const masseter = (4.138 + 1.138 * age) * bell(a - 104 - (y + 81) * .095, 22) * bell(y + 84, 41);
       const cheekLine = (3.324 - .805 * age) * bell(a - 69 - (y + 69) * .539, 16.53) * bell(y + 68, 32.56);
-      const hollow = -(10.186 + age * 4.937 + (v.face === 3 ? 3.17 : 0)) *
+      const hollow = -(11.711 + age * 5.041 + (v.face === 3 ? 3.17 : 0)) *
         bell(a - 88 - (y + 76) * .293, 26.4) * bell(y + 76, 33.5);
       const trough = -(2.54 + age * 3.041) * bell(a - fold(y), 7.36) * bell(y + 79, 28);
       // Direct the nasal bones out of a recessed nasion. Build the
@@ -206,11 +206,11 @@ Art.likeness = (() => {
       const bone = reach * (.592 * bell(y + 22.4, 33.4) + .293 * bell(y + 33, 43.1));
       const spine = (bone + hook * bell(y + 16, 16.53)) * bridge - root;
       const tipY = y - tip;
-      const nose = point * .927 * bell(tipY, 14.72) * bell(x, width * 1.223)
+      const nose = point * .953 * bell(tipY, 16.537) * bell(x, width * 1.284)
         + 3.157 * bell(tipY + 2.67, 8.97) * bell(a - 8.16, 6.12)
-        - .86 * bell(x, 4.17) * bell(tipY, 8.23);
+        - .584 * bell(x, 4.79) * bell(tipY, 8.859);
       const ala = a - wing;
-      const flares = (17.54 + .124*wing) * bell(ala, 11.92) * bell(tipY + 5.28 - d*.046, 12.21)
+      const flares = (16.54 + .116 * wing) * bell(ala, 11.92) * bell(tipY + 5.28 - d*.046, 12.21)
         - 3.37 * bell(ala - 10.434 + .026 * (tipY + 6.3) ** 2, 4.73) * bell(tipY + 3.31, 10.24)
         - 3.24 * bell(ala + 7.77, 5.687) * bell(tipY - 1.41, 8.79);
       const funnel = bell(a-wing*.651,wing*.327) * bell(tipY + 12.41 - (a-wing*.664)*.258, 5.36);
@@ -231,7 +231,7 @@ Art.likeness = (() => {
         + 3.54 * bell(a - 90, 22.4) * bell(y + 109, 24.7)
         - 2.663 * bell(a - 59.45, 12.9) * bell(y+117, 17.8);
       const chin =
-        (9.868 + (v.face===0 || v.face===4 ? 4.171 : 1.916) * bell(a - 14.17, 12.24)) * bell(x, 42.83) * bell(y + 141, 21.26)
+        (9.456 + (v.face===0 || v.face===4 ? 3.678 : 1.71) * bell(a - 14.17, 12.24)) * bell(x, 42.83) * bell(y + 141, 21.26)
         - 1.942 * bell(x, 35.166) * bell(y + 122.171 - 0.0031 * x * x, 8.477);
       return (
         ridge +
@@ -502,16 +502,16 @@ Art.likeness = (() => {
   // between the collarbones. The hollow under the chin needs a longer
   // upper section on a long face, even though the collar never moves.
   const throatRows = [
-    [-249, 109, 80, -133], [-211, 91, 79, -129], [-192, 85, 83, -129],
-    [-175, 86, 101, -129], [-154, 90, 121, -127], [-123, 92, 110, -125],
-    [-92, 93, 98, -119], [-69, 94, 90, -115],
+    [-249, 109, 80, -133], [-222, 91, 77.5, -123], [-200, 81, 78, -116],
+    [-184, 78, 83, -112], [-172, 78, 98, -111], [-153, 79.5, 125, -113],
+    [-124, 84, 111, -117], [-92, 91, 97, -118], [-69, 94, 90, -115],
   ];
   function throat(f, m) {
     const cols = m.studio ? 40 : 18;
     const rows = m.studio ? 17 : 8;
     const offset = f.parts.get(complexion(0).material).p.length;
     f.group.userData.throat = {offset, cols, rows};
-    const strength = m.v.face === 0 || m.v.face === 4 ? 1.1 : 0.879;
+    const strength = [1.027, 0.752, 0.851, 1.04, 0.972, 0.828][m.v.face];
     let section, overhang;
     sheet(f, complexion(m.skin), cols, rows, (u, t) => {
       const y = -249 + 180*t;
@@ -522,21 +522,28 @@ Art.likeness = (() => {
         overhang = Array.from({length:7}, (_,j) => m.section((vertical+12.5*j)/m.sy));
       }
       const [w, front, back] = section;
-      const angle = (u-.5)*tau;
-      const a = abs(angle), k=cos(angle);
-      const cord = .324 + 1.376*band(y,-232,-94);
-      const flank = bell(a-cord,.241) * bell(y+171,73);
-      const hollow = bell(a-cord+.294,.15)*bell(y+178,36);
-      const backLine = bell(a-1.938,.371)*bell(y+117,54);
-      const notch = bell(a,.213)*bell(y+187,10.321);
-      const cleft = bell(a,.186) * bell(y+202,4.5);
-      const fold = bell(y+174-9*a,5.1) * band(a,1.5,.31);
-      const cut = strength*(7.78*flank+2.71*backLine+6.942*notch-3.421*hollow-1.52*cleft-1.05*fold);
-      const x = sin(angle)*(w+cut+(m.mid-57)*reach);
-      const z = (front+back)*.5 + k*((front-back)*.5+cut);
-      const jaw = band(k, .276, .866) * band(y,-210,-143);
-      const muscle = (.143*flank-.184*hollow + .106*notch-.116*cleft-.091*fold)*strength;
-      const warm = .071*jaw + .051*bell(y+114,54) + .046*bell(y+190,24)*band(a,1.55,.726);
+      // Give more samples to the tendons and the larynx. Preserve the
+      // outer ring of the collar and the seam under the hair at the back.
+      const theta = (u - 0.5) * tau;
+      const angle = theta - 0.251 * sin(theta);
+      const a = abs(angle), k = cos(angle);
+      const cord = 0.112 + 1.596 * band(y, -254, -92) + 0.022 * sin(angle);
+      const flank = bell(a - cord, m.studio ? 0.206 : 0.274) * bell(y + 163, 73);
+      const hollow = bell(a - cord + 0.267, 0.153) * bell(y + 154, 52);
+      const blade = bell(a - cord - 0.344, 0.263) * bell(y + 201, 48);
+      const nape = bell(a - 2.156, 0.348) * bell(y + 138, 62);
+      const notch = bell(a, 0.235) * bell(y + 187 + 7.9 * a, 9.426);
+      const cleft = bell(a, 0.209) * bell(y + 202, 6.67);
+      const duct = bell(a - 0.241, 0.142) * bell(y + 197, 31);
+      const fold = bell(y + 171 - 9 * a, 5.1) * band(a, 1.5, 0.31);
+      const cut = strength * (9.17 * flank + 4.15 * blade + 4.13 * nape + 9.462 * notch
+        - 3.777 * hollow - 1.819 * cleft + 1.49 * duct - 1.05 * fold);
+      const x = sin(angle) * (w + cut + (m.mid - 57) * reach);
+      const z = (front + back) * 0.5 + k * ((front - back) * 0.5 + cut);
+      const jaw = band(k, 0.276, 0.866) * band(y, -210, -143);
+      const muscle = strength * (0.186 * flank - 0.235 * hollow + 0.071 * blade +
+        0.162 * notch - 0.159 * cleft - 0.104 * fold + 0.076 * nape);
+      const warm = 0.067 * jaw + 0.053 * bell(y + 114, 54) + 0.049 * bell(y + 190, 24) * band(a, 1.55, 0.726);
       // Approximate the sky occluded by the actual jaw above this
       // patch. A narrow chin and a wide one cast different shadows.
       let occlusion=0;
@@ -546,8 +553,9 @@ Art.likeness = (() => {
         occlusion=max(occlusion,band(q,1.767,.927)*(1-j/7));
       }
       const shadow = (
-        .614 + .227*bell(y+167,41) + .126*bell(y+103,31) -
-        .147*jaw - .158*bell(y+210,12.82) - .072*bell(y+196,4.9)*band(a,1.33,.32) - .163*band(a,1.81,3.02) + muscle
+        0.642 + 0.203 * bell(y + 167, 49) + 0.122 * bell(y + 103, 31)
+        - 0.135 * jaw - 0.117 * bell(y + 211, 22.37) - 0.056 * bell(y + 197, 6.49) * band(a, 1.33, 0.32)
+        - 0.173 * band(a, 1.81, 3.02) + muscle
       )*(1-.512*occlusion) * (.658 + .342*band(y,-231,-178));
       return [x, vertical, z, shadow + warm, shadow, shadow - warm*.254];
     });
@@ -1252,13 +1260,27 @@ Art.likeness = (() => {
     f.group.userData.skinGrain = mask;
   }
 
+  // The skin, jaw, beard and the lip targets share one pivot. Values in
+  // the bind mesh are in model units, the sculpt is in thousandths.
+  const jawWeight = (y, z) =>
+    band(y, -0.102, -0.143) * band(z, -0.067, 0.089) * band(y, -0.229, -0.174);
+  const jawAngle = (amount) => amount * (amount < 0 ? -0.03267 : -0.00613);
+  function hingePoint(p, n, k, y, z, ny, nz, angle) {
+    // The small angle approximation is also used for the moving skin.
+    const square = angle * angle;
+    const s = angle * (1 - square / 6), c = 1 - square * 0.5;
+    p[k] = y + (y + 0.033) * (c - 1) - (z - 0.012) * s;
+    p[k + 1] = z + (z - 0.012) * (c - 1) + (y + 0.033) * s;
+    n[k] = ny * c - nz * s;
+    n[k + 1] = nz * c + ny * s;
+  }
   function features(f, m, pressure = 0) {
     const { v, skin, age, wing, tip, mouth, studio, skinAt, Y } = m;
     const tight = max(0, pressure);
     const inhale = max(0, -pressure);
     const lip = m.lip * [1.024, 1.19, 1.106, 1.054, 1.029, 1.024][v.face] * (1 - 0.282 * tight - 0.046 * inhale) * (1 - age * 0.083);
     const width = mouth * (1 + 0.028 * tight - 0.027 * inhale);
-    const throat = complexion(mix(shade(skin, 0.238), 0x542829, 0.351));
+    const throat = complexion(mix(shade(skin, 0.134), 0x431d22, 0.413));
     const blush = mix(shade(skin, 0.827), 0x9e3d3b, 0.356 - 0.232 * band(v.skin, 1, 6));
     const base = studio ? .319 : 1.084;
     for (const d of sides) {
@@ -1336,13 +1358,14 @@ Art.likeness = (() => {
     const lips = f.parts.get(complexion(0).material).p.length;
     const n = studio ? 42 : 18;
     const rows = studio ? 10 : 5;
+    const inner = [[], []];
     for (const d of sides) {
       const upper = d > 0;
       sheet(f, complexion(upper ? blush : shade(blush,1.11)), n, rows, (u,t) => {
         const [x,seam,gap,fat] = line(u);
         const a = abs(x);
         const bow = 1 - 0.141 * bell(x, 7.941) + 0.137 * bell(a - 14.87, 9.328);
-        const height = upper ? 14.398 * bow : 13.954 + 2.941 * bell(x, 28.417);
+        const height = upper ? 13.711 * bow : 14.137 + 3.133 * bell(x, 28.417);
         const y = seam + d * (gap*.931 + t*(.721 + fat*height));
         // Shallow vertical folds fan out from the middle. Keep the
         // varnish and relief asynchronous so they don't read as stripes.
@@ -1356,7 +1379,7 @@ Art.likeness = (() => {
           : 1.027 * bell(a - 14.612, 13.523);
         const crest = upper ? 0.309 : 0.376;
         const curve = bell(t - crest, upper ? 0.466 : 0.527);
-        const reach = upper ? 3.83 : 4.763;
+        const reach = upper ? 4.16 : 4.416;
         const turn = band(t, 1.143, 0.261);
         const relief = (reach + pad + subtle) * curve * turn
           + 0.398 * bell(t, 0.218) + (upper ? 0 : 0.216) * bell(t - 0.506, 0.292);
@@ -1364,18 +1387,39 @@ Art.likeness = (() => {
         const fibre = studio ? 0.035 * sin(groove * 1.173 + 0.721 * sin(x)) : 0;
         const edge = (upper ? 0.873 : 0.94) - (0.243 + 0.138 * bell(a - 26.51, 16.89)) * bell(t, 0.177)
           + subtle * 0.613 + fibre + bloom;
-        return [x,Y(y),skinAt(x,y) + base + .036 + fat*relief,edge*1.022,edge*.891,edge*.989];
+        const rim = max(band(t, 0.803, 1), band(min(u, 1 - u), 0.048, 0));
+        const z = skinAt(x, y) + base + 0.036 + fat * relief - (base + (studio ? 0.474 : 0.963)) * rim;
+        const point = [x, Y(y), z, edge * 1.022, edge * 0.891, edge * 0.989];
+        if (!t) inner[+upper].push(point);
+        return point;
       },d<0);
       softenEdge(f, m, n, rows, (u, t) =>
         1 - band(min(u, 1 - u), 0.021, 0.226) * band(t, 0.921, upper ? 0.483 : 0.512));
     }
     if (!pressure) film(f, lips, -64);
-    sheet(f,throat,n,2,(u,t)=>{
-      const [x,y,gap,fat]=line(u);
-      const h = y + gap*(t*2-1)*1.137;
-      return [x, Y(h), skinAt(x, h) + base + fat * 2.128, 0.789 + (0.511 - 0.348 * inhale) * (1-t)];
+    // Use the actual upper and lower lip edges at both ends. A separate
+    // strip behind the mouth lets skin peek through at grazing angles.
+    sheet(f, throat, n, 2, (u, t) => {
+      const i = Math.round(n * u);
+      if (t !== 0.5) {
+        const [x, y, z] = inner[t][i];
+        return [x, y, z, t ? 0.714 : 1.196];
+      }
+      const [x, y, , fat] = line(u);
+      return [x, Y(y), skinAt(x, y) + base + fat * 1.492, 0.513];
     });
     softenEdge(f, m, n, 2, (u) => band(min(u, 1 - u), 0.204, 0.021));
+    // Seat both targets on the jaw after blending with the unposed skin.
+    // During playback the mouth channel supplies these positions directly.
+    if (pressure) {
+      const { p, n } = f.parts.get(complexion(0).material);
+      const angle = jawAngle(pressure);
+      for (let k = lips + 1; k < p.length; k += 3) {
+        const y = p[k], z = p[k + 1];
+        const a = angle * jawWeight(y, z);
+        if (a) hingePoint(p, n, k, y, z, n[k], n[k + 1], a);
+      }
+    }
   }
 
   function history(f, m) {
@@ -2917,7 +2961,7 @@ Art.likeness = (() => {
       const keys=[], points=[];
       for (let i=first;i<last;i+=3) {
         const y=p[i+1], z=p[i+2];
-        const weight = band(y,-.102,-.143) * band(z,-.067,.089) * band(y,-.229,-.174);
+        const weight = jawWeight(y, z);
         if (weight<.001) continue;
         keys.push(i+1);
         points.push(y,z,n[i+1],n[i+2],weight);
@@ -2925,17 +2969,12 @@ Art.likeness = (() => {
       if (keys.length) layers.push({p,n,keys:Uint32Array.from(keys),points:Float32Array.from(points)});
     }
     return (amount) => {
-      const angle = amount*(amount<0 ? -.03267 : -.00613);
+      const angle = jawAngle(amount);
       for (const {p,n,keys,points} of layers) {
         for (let i=0,j=0; i<keys.length; i++,j+=5) {
           const k=keys[i];
           const y=points[j], z=points[j+1], ny=points[j+2], nz=points[j+3];
-          const a=angle*points[j+4], square=a*a;
-          const s=a*(1-square/6), c=1-square*.5;
-          p[k]=y+(y+.033)*(c-1)-(z-.012)*s;
-          p[k+1]=z+(z-.012)*(c-1)+(y+.033)*s;
-          n[k]=ny*c-nz*s;
-          n[k+1]=nz*c+ny*s;
+          hingePoint(p, n, k, y, z, ny, nz, angle * points[j + 4]);
         }
       }
     };
