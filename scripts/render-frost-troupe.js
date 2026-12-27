@@ -11,6 +11,7 @@ const { timeline, project } = require("./frost-troupe/pose");
 const { floor } = require("./frost-troupe/foes");
 const { kit } = require("./render-frost-ballads");
 const make = require("./frost-troupe/actor");
+const contacts = require("./frost-troupe/contacts");
 const root = path.resolve(__dirname, "..");
 const destination = process.env.FROST_TROUPE_DEST ? path.resolve(process.env.FROST_TROUPE_DEST) : root;
 const MAX = 4096;
@@ -88,7 +89,9 @@ function pressure(foot) {
 // source skeleton before publishing any coordinates or images.
 function guides(A, member) {
   const rig = make(A, member.id);
-  const groups = {};
+  const groups = {}, surfaces = {};
+  const sample = member.id < 6 ? null : contacts(A, rig, member.id);
+
   for (const { mode, k, pins, contact, profile } of member.clips) {
     assert.equal(contact?.length, 4, "Rebake missing foot anchors for actor " + member.id);
     rig.pose([mode, k]);
@@ -114,14 +117,18 @@ function guides(A, member) {
     }
     if (profile) {
       assert.equal(profile.length, 13);
-      row.push(...profile);
+      const { outline, marks } = sample(profile);
+      row.push(...outline);
+      const frames = (surfaces[mode] ??= []);
+      assert.equal(frames.length, k);
+      frames.push(marks);
     }
     assert(row.every(Number.isFinite));
     const poses = (groups[mode] ??= []);
     assert.equal(poses.length, k);
     poses.push(row);
   }
-  return groups;
+  return { guides: groups, surfaces };
 }
 
 async function pack() {
@@ -191,7 +198,7 @@ async function pack() {
         assert.equal(sequence.length, k);
         sequence.push(box);
       }
-      actors.push({ atlas, scale: member.scale, clips, guides: guides(A, member) });
+      actors.push({ atlas, scale: member.scale, clips, ...guides(A, member) });
     }
   }
   // One line per frame keeps regenerated changes readable in version control.
@@ -203,12 +210,14 @@ async function pack() {
     "// Parallel guides give sole centres and clearance, then near elbow and wrist for companions,",
     "// and shield yaw and roll in radians for the shield bearer. Enemy attack",
     "// and first recoil frames store chest depth samples at heights 68,70,...,92.",
+    "// Surfaces at the same heights give the contact material, then the",
+    "// outward normal times 100, with Y up and Z towards camera.",
     "const FrostPilgrims = {",
     "  sheets: " + JSON.stringify(sheets) + ",",
     "  timeline: " + JSON.stringify(timeline) + ",",
     "  actors: [",
   ];
-  for (const { atlas, scale, clips, guides } of actors) {
+  for (const { atlas, scale, clips, guides, surfaces } of actors) {
     lines.push(`    { atlas: ${atlas}, scale: ${scale}, clips: {`);
     for (const [name, frames] of Object.entries(clips)) {
       lines.push(
@@ -220,6 +229,12 @@ async function pack() {
     lines.push("    }, guides: {");
     for (const [name, rows] of Object.entries(guides))
       lines.push("      " + name + ": " + JSON.stringify(rows) + ",");
+    if (surfaces.attack) {
+      lines.push("    }, surfaces: {");
+      for (const [mode, rows] of Object.entries(surfaces)) {
+        lines.push("      " + mode + ": [", ...rows.map((row) => "        " + JSON.stringify(row) + ","), "      ],");
+      }
+    }
     lines.push("    } },");
   }
   lines.push("  ],", "};", 'if (typeof module !== "undefined") module.exports = FrostPilgrims;', "");

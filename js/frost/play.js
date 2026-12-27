@@ -893,7 +893,7 @@
     title("秘境之门", FrostCrossroads.page(game, rank, { portrait, resource, hot }), true);
     FrostCrossroads.bind(el.content, focus);
   }
-  function partyHit(id, finish, crit, absorbed = 0, route = Frost.route(s), boss = s.laps % 5 === 4) {
+  function partyHit(id, finish, crit, absorbed = 0, route = Frost.route(s), boss = s.laps % 5 === 4, touch = null) {
     if (!s.sound || !audio || !music) return;
     if (id === -3) {
       for (const [i, hz] of [831, 1246, 1661].entries())
@@ -907,7 +907,7 @@
     }
     if (id === 5)
       for (const [i, hz] of [440, 553, 659].entries()) note(hz, hz * 0.992, 0.34, "triangle", 0.04, i * 0.04);
-    const material = id === -1 || absorbed ? "plate" : ["wood", "plate", "crystal", "scale"][route];
+    const material = id === -1 || absorbed ? "plate" : touch?.material ?? ["wood", "plate", "crystal", "scale"][route];
     music.impact({
       material,
       force: finish ? 1.17 : crit ? 0.669 : 0.32,
@@ -916,7 +916,8 @@
       angle: id < 0 ? -0.91 : 0.78,
       school: id === 2 ? 2 : 0,
       boss,
-    });
+      point: touch?.point,
+    }, undefined, 0, touch?.facet);
   }
   function huntName() {
     const i = Frost.route(s);

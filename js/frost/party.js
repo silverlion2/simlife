@@ -743,15 +743,22 @@ const Expedition = (() => {
       const [dx, h] = brows[index];
       return { x: px + scale * dx, y: py - scale * h };
     }
+    // Lunge and flare use the pose at the scheduled crossing. Rescue
+    // knockback can move the shaft before or after the steel arrives.
+    const stored = stage.landings.get(hit);
+    if (stored) return stored;
+    const rescue = stage.incident && FrostWayside.sample(stage.incident, hit.at, stage.front, stage.post, ground);
+    const mark = stage.post + (rescue?.impulse ?? 0);
+    const deck = ground - (rescue?.lift ?? 0);
     const id = Crew.foe(route, plan.boss);
     const frame = Crew.enemy(id, 0, false, d, 0, 0);
     const scale = Crew.build[id];
-    const advance = Crew.reach(id, enemy - stage.lead, plan.guard, plan.actors[0]);
+    const advance = Crew.reach(id, mark - stage.front, plan.guard, plan.actors[0]);
     const air = Scenic.spring(counterStep(d), advance);
-    const sample = Math.round(((stage.deck - air - stage.ey) / scale - 68) / 2);
-    const depth = guides.get(frame)[4 + Math.max(0, Math.min(12, sample))];
-    // Meet the antialiased edge one model unit inside the silhouette.
-    return { x: enemy - counterStep(d) * advance - Math.max(0, depth - 1) * scale, y: stage.ey };
+    const { inset, face } = Crew.profile(frame, (deck - air - stage.ey) / scale);
+    const at = { x: mark - counterStep(d) * advance - inset * scale, y: stage.ey, face, anchor: mark };
+    stage.landings.set(hit, at);
+    return at;
   }
   // Below the waist, follow the lower part of the rigged downswing.
   // The steel reaches the shell on the same beat as the ordinary strike.
@@ -820,7 +827,8 @@ const Expedition = (() => {
     }
     sprite(c, id, frame, x, y, 0, actor, stage);
     if (!shot) return;
-    const { x: ex, y: ey } = target(plan, stage, shot);
+    const aim = target(plan, stage, shot);
+    const { x: ex, y: ey } = aim;
     const from = d < 0 ? frame : Crew.strike(id);
     const sx = x + from[12],
       sy = y - from[13];
@@ -831,7 +839,7 @@ const Expedition = (() => {
         age: p - shot.at,
         angle: incoming(plan, stage, shot, ex),
         tone: Cast.talent(actor),
-        x: ex - stage.enemy,
+        x: ex - (aim.anchor ?? stage.enemy),
       };
   }
   function duel(c, plan, x, y, t, p, walking, advance, actor, stage) {
@@ -1006,13 +1014,19 @@ const Expedition = (() => {
     ["#7342b0", "#bc95ff", "#e7dcff"],
     ["#19658f", "#58c9ce", "#e7ffec"],
   ];
-  function fragments(c, hit, route, x, y, ground, d, feedback, mini) {
+  function fragments(c, hit, material, x, y, ground, d, feedback, mini) {
     if (d < 0.004 || d > 0.545 || feedback <= 0) return;
-    const type = hit.absorbed ? 1 : route;
-    const [dark, tone, flash] = chips[type],
-      heavy = hit.crit || hit.finish || hit.shatter;
+    // Fibres slow sharply in air. The thicker hide pieces tumble more
+    // quickly and carry farther than frayed wool.
+    const soft = material === "cloth" || material === "hide" || material === "leather";
+    const cloth = material === "cloth";
+    const type = material === "wood" ? 0 : material === "crystal" ? 2 : material === "scale" ? 3 : 1;
+    const [dark, tone, flash] = soft
+      ? cloth ? ["#50314c", "#bb7e8f", "#f8d5b7"] : ["#492a1c", "#ad7642", "#f2c986"]
+      : material === "bronze" ? ["#873613", "#fbc574", "#fff5ce"] : chips[type];
+    const heavy = hit.crit || hit.finish || hit.shatter;
     const size = heavy ? 1.3 : 1,
-      num = mini ? 4 : heavy ? 15 : 8;
+      num = mini ? 4 : soft ? (heavy ? 11 : 6) : heavy ? 15 : 8;
     c.save();
     for (let j = 0; j < num; j++) {
       const hash = j * 9.373 + hit.id * 3.15 + hit.at * 6.36;
@@ -1029,7 +1043,8 @@ const Expedition = (() => {
       const dy = onFloor
         ? Math.min(h, h - (vy + 2 * gravity * bounce) * 0.31 * delta + gravity * delta * delta)
         : vy * u + gravity * u * u;
-      const dx = vx * (onFloor ? bounce + delta * 0.61 : u);
+      const wind = soft ? Math.exp((cloth ? -3.3 : -1.9) * u) : 1;
+      const dx = vx * (onFloor ? bounce + delta * 0.61 : u) * (soft ? 0.28 + wind : 1);
       const radius = (1.18 + v * 1.93) * size;
       c.save();
       c.globalAlpha *= clamp((1 - u) * 2.19) * Math.min(1, feedback) * clamp((d - 0.004) / 0.054);
@@ -1045,6 +1060,18 @@ const Expedition = (() => {
         poly(c, dark, [-1.1, -2.3, 0.5, -2, 1.1, 1, -0.7, 1.1]);
         poly(c, Math.sin(turn) > 0.78 ? flash : tone, [-1.1, -2.3, 0.5, -2, 1.1, 1, 0.3, 0.2]);
         line(c, "#c49159", 0.5, -0.9, 1.1, 1.2, 0.7);
+      } else if (soft) {
+        const twist = Math.sin(9 * u + hash);
+        c.rotate(hash + (cloth ? 4 : 8) * u + twist);
+        c.scale(radius, radius * (0.21 + Math.abs(twist) * 0.78));
+        c.strokeStyle = j % 3 ? tone : flash;
+        c.lineWidth = cloth ? 0.52 : 0.91;
+        c.beginPath();
+        c.moveTo(-1.56, 0.38);
+        c.quadraticCurveTo(0, twist * 2.1, 1.89, 0);
+        c.stroke();
+        if (cloth) Cast.line(c, tone, 0.31, -1.3, 0.38, -2.8, -twist);
+        else Cast.line(c, dark, 0.61, -0.73, twist, 0.53, 0.28);
       } else if (type === 1) {
         // Tangential streaks follow the instantaneous velocity, reversing
         // on a hard bounce. Alloy sparks cool from white to rust.
@@ -1175,9 +1202,9 @@ const Expedition = (() => {
       if (d < 0 || d > 0.6) continue;
       const color = Q.party[hit.id].color,
         amount = hit.finish ? 1.55 : hit.crit ? 1.26 : 1;
-      const { x: at, y } = target(plan, stage, hit);
+      const { x: at, y, face } = target(plan, stage, hit);
       if ((!mini || hit.shatter) && !(plan.search && (hit.absorbed || hit.crit || hit.finish)))
-        fragments(c, hit, route, at, y, ground, d, feedback, mini);
+        fragments(c, hit, Crew.material(route, plan, hit, face), at, y, ground, d, feedback, mini);
       if (hit.absorbed && !hit.amount && hit.id === 1)
         rebound(c, at, y, ground, d, incoming(plan, stage, hit, at, y), stage);
       const tint = hit.absorbed ? "#88e9ff" : color;
@@ -1551,6 +1578,7 @@ const Expedition = (() => {
         cast,
         incident: chapter ? null : FrostWayside.arrange(s, route, plan, cast),
         lap: l,
+        landings: new Map(),
         tick: k,
         signal: trail || handoff ? { Q, trail, post: handoff, route, leaving } : null,
         image: plan.elite ? Stage.sheet(route) : null,
@@ -1621,7 +1649,8 @@ const Expedition = (() => {
     const y = baseLine[route];
     const back = stats?.retreat || 0;
     const approach = (a - 1) * 285 - back * 131;
-    const x = 540 + approach + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0);
+    const front = 540 + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0);
+    const x = front + approach;
     const gap = hunt ? 231 : search ? 224 : elite ? 212 : 246;
     const enemy = 965 - a * gap;
     const rescueFrame = incident ? FrostWayside.sample(incident, p, x, enemy, y) : null;
@@ -1644,20 +1673,7 @@ const Expedition = (() => {
                 : 95);
     const shake =
       !mini && last && (last.crit || last.finish) && age < 0.132 ? feedback * 3 * (1 - age / 0.132) : 0;
-    const prev = Scenic.beat(scene.tick);
-    if (!replay && !s.paused && cue && k >= scene.tick && k - scene.tick < 0.13) {
-      if (search?.treasure && elapsed >= search.pitch + 0.307 && prev < search.pitch + 0.307) cue(-3);
-      else if (last && last.at > prev && age < 0.2) cue(last.id, last.finish, last.crit, last.absorbed);
-      else if (plan.counters.some((h) => prev < h && elapsed >= h && elapsed - h < 0.2))
-        cue(
-          -1,
-          false,
-          hunt
-            ? hunt.responses.some((h) => h.at > prev && h.at <= elapsed && !h.broken && h.parry)
-            : plan.guard,
-        );
-      else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && elapsed >= h.launch)) cue(-2);
-    }
+    const priorTick = scene.tick, prev = Scenic.beat(priorTick);
     scene.tick = k;
     scene.crossing = Scenic.nextContact(plan, elapsed);
     c.save();
@@ -1722,6 +1738,12 @@ const Expedition = (() => {
       closing: (a - 1) * gap,
       last,
       start: (l % 1000) * 8,
+      incident,
+      landings: scene.landings,
+      // The first windup starts while both lines are still walking.
+      // Cache against the final marks even when that frame is seen first.
+      front,
+      post: 965 - gap,
       enemy: ex,
       lead: x,
       ey,
@@ -1730,6 +1752,25 @@ const Expedition = (() => {
       ordinary: route !== 3 && !hunt && !search && !elite,
       lights: [],
     };
+    if (!replay && !s.paused && cue && k >= priorTick && k - priorTick < 0.13) {
+      if (search?.treasure && elapsed >= search.pitch + 0.307 && prev < search.pitch + 0.307) cue(-3);
+      else if (last && last.at > prev && age < 0.2) {
+        const { y: contactY, face } = target(plan, stage, last);
+        const edge = face && !last.lane ? Crew.stroke(last.id, cut(last.id, y - contactY), face) : null;
+        cue(last.id, last.finish, last.crit, last.absorbed, route, boss, {
+          material: Crew.material(route, plan, last, face),
+          ...edge,
+        });
+      } else if (plan.counters.some((h) => prev < h && elapsed >= h && elapsed - h < 0.2))
+        cue(
+          -1,
+          false,
+          hunt
+            ? hunt.responses.some((h) => h.at > prev && h.at <= elapsed && !h.broken && h.parry)
+            : plan.guard,
+        );
+      else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && elapsed >= h.launch)) cue(-2);
+    }
     if (last) {
       const flash = clamp(1 - (elapsed - last.at) / 0.16);
       const at = target(plan, stage, last);

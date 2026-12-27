@@ -54,6 +54,47 @@ const FrostTroupe = (() => {
         : pose === 0 || pose === 1
           ? mode(id, "run")[pose * 5 + 2]
           : mode(id, "idle")[2];
+  // Match the sampled armor, weapon or coat to the same exposed frame
+  // used by the silhouette solver. Hosts face left on the stage.
+  const facets = new WeakMap();
+  for (const actor of actors) {
+    if (!actor.surfaces) continue;
+    for (const [mode, rows] of Object.entries(actor.surfaces))
+      rows.forEach((marks, i) => {
+        facets.set(actor.clips[mode][i], { marks, guide: actor.guides[mode][i] });
+      });
+  }
+  function profile(frame, height) {
+    const band = Math.max(0, Math.min(12, Math.round((height - 68) / 2)));
+    const { marks, guide } = facets.get(frame);
+    return { inset: Math.max(0, guide[4 + band] - 1), face: marks[band] };
+  }
+  function material(route, plan, hit, face) {
+    if (hit.absorbed) return "plate";
+    if (face) return face[0];
+    if (plan.hunt) return ["hide", "bronze", "crystal", "scale"][route];
+    return ["wood", "plate", "crystal", "scale"][route];
+  }
+  // The tip travels in the side-view plane, with Y up. The 3D foley
+  // solver projects that velocity onto the actual face normal. Use
+  // rig speed in stage widths per beat, independent of playback rate.
+  function stroke(id, index, face) {
+    if (!face || (id !== 0 && id !== 3)) return null;
+    const clip = actors[id].clips.attack;
+    const dx = clip[index][8] - clip[index - 1][8];
+    const dy = clip[index][9] - clip[index - 1][9];
+    const dt = timeline.attack[index] - timeline.attack[index - 1];
+    return {
+      point: {
+        arm: id === 3 ? 2 : 0,
+        material: face[0],
+        edge: dx < 0 ? -Math.PI / 2 : Math.PI / 2,
+        vertical: dy / Math.max(Math.abs(dx), 1e-6),
+        speed: Math.hypot(dx, dy) / (1200 * dt),
+      },
+      facet: { nx: face[1] / 100, ny: face[2] / 100, nz: face[3] / 100 },
+    };
+  }
   function fit(id, box, width, height) {
     const [, , w, h, left, foot] = box;
     const scale = Math.min((height - 4) / h, (width - 4) / w) * 0.958;
@@ -85,6 +126,9 @@ const FrostTroupe = (() => {
     enemy,
     strike,
     portrait,
+    profile,
+    material,
+    stroke,
     fit,
     reach,
     block,

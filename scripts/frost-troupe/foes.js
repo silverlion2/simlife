@@ -208,6 +208,8 @@ function edge(f, p, path, vein) {
     ]);
   }
 }
+const binding = { spacing: 6.46, count: 4, width: 2.636 };
+module.exports.binding = binding;
 function longarm(f, p) {
   const { id, gem, iron, dark, shine, trim } = p;
   f.sweep(p.wax, [
@@ -216,9 +218,9 @@ function longarm(f, p) {
     [12, 0, 0, 2.472],
     [39, 0, 0, 1.96],
   ]);
-  for (let j = -4; j <= 4; j++) {
-    const x = j * 6.46;
-    f.rod(j % 2 ? dark : shine, x, 0, 0, 5.442, j % 2 ? 2.636 : 1.361, 5.44, 0, 0, PI / 2);
+  for (let j = -binding.count; j <= binding.count; j++) {
+    const x = j * binding.spacing;
+    f.rod(j % 2 ? dark : shine, x, 0, 0, 5.442, j % 2 ? binding.width : 1.361, 5.44, 0, 0, PI / 2);
   }
   f.rock(p.iron, -29.44, 0, 0, 7.681, 6.848, 6.848);
   if (id === 6) {

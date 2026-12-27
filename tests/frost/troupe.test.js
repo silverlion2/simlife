@@ -131,3 +131,49 @@ test("camp cards preserve a single body scale, keep the tip and heel inside, and
       }
     }
 });
+
+test("every land impact has a sampled material and an outward unit normal for the steel layer", () => {
+  const Foley = require("../../js/frost/foley");
+  const tally = new Set();
+  const touch = timeline.attack.indexOf(0);
+  let samples = 0;
+  for (const actor of actors.slice(6)) {
+    for (const mode of ["attack", "recoil"]) {
+      const clips = actor.clips[mode];
+      assert.equal(actor.surfaces[mode].length, mode === "attack" ? clips.length : 1);
+      for (const [i, row] of actor.surfaces[mode].entries()) {
+        assert.equal(row.length, 13);
+        for (const [k, face] of row.entries()) {
+          const { inset, face: actual } = Crew.profile(clips[i], 68 + k * 2);
+          assert.equal(inset, Math.max(0, actor.guides[mode][i][k + 4] - 1));
+          assert.equal(actual, face);
+          const kind = Crew.material(0, {}, {}, face);
+          assert.equal(kind, face[0]);
+          tally.add(kind);
+          almost(Math.hypot(...face.slice(1)), 100, 0.87);
+          for (const id of [0, 3]) {
+            const { point, facet } = Crew.stroke(id, touch, face);
+            const motion = Foley.stroke(point, facet, null);
+            assert.equal(motion.arm, id ? 2 : 0);
+            assert.equal(point.material, kind);
+            assert(Number.isFinite(motion.travel) && motion.speed > 0);
+            almost(motion.slide ** 2 + motion.closing ** 2, 1);
+          }
+          samples++;
+        }
+      }
+    }
+  }
+  assert.equal(samples, 1404);
+  assert.deepEqual(tally, new Set(["wood", "plate", "bronze", "crystal", "leather", "cloth"]));
+  const scout = Crew.foe(0, false);
+  const frame = Crew.enemy(scout, 0, false, 1, 0, 0);
+  const low = Crew.profile(frame, 90 / Crew.build[scout]).face;
+  const high = Crew.profile(frame, 95 / Crew.build[scout]).face;
+  assert.equal(low[0], "plate");
+  assert.equal(high[0], "leather");
+  assert.equal(Crew.material(3, {}, { absorbed: 2 }, high), "plate");
+  assert.equal(Crew.material(0, { hunt: true }, {}), "hide");
+  assert.equal(Crew.material(3, {}, {}), "scale");
+  assert.equal(Crew.stroke(1, touch, low), null, "arrow should not ring like the sword");
+});

@@ -180,6 +180,26 @@ module.exports = async function contact() {
   }
   if (arrivals.length !== 1 || arrivals[0][0] !== strike.id || !arrivals[0][1])
     throw Error("Missing or duplicated finishing sound");
+  const audible = arrivals[0][6];
+  if (audible?.material !== "leather" || audible.point?.arm !== 0 || !audible.facet?.nx)
+    throw Error("Lost the axe binding or the sword on the finishing blow");
+  // Both the late joiner and an actor that enters during the windup see
+  // the same first target. Its position is sampled after the approach.
+  let live = null;
+  for (let i = 0; i < 2; i++) {
+    const board = canvas(1800, 720);
+    const first = Frost.initial(0);
+    if (i) {
+      first.tick = FrostScenic.tick(-0.028);
+      Expedition(board.canvas, first);
+    }
+    first.tick = FrostScenic.tick(0.343);
+    Expedition(board.canvas, first);
+    const pixels = new Uint32Array(board.getImageData(620, 312, 580, 344).data.buffer);
+    if (live && pixels.some((value, k) => value !== live[k]))
+      throw Error("The approach changed the resting contact point");
+    live = pixels;
+  }
 
   const s = Frost.initial(0);
   s.party = 4;
