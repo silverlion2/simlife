@@ -497,7 +497,7 @@ Art.staffwork = (() => {
       Art.polearms.rollGuard(arms[1]);
     }
   }
-  function swivel(hand, weapon, p, k, slide, short, mode, animal) {
+  function swivel(hand, weapon, p, k, slide, short, mode, { animal, preview }) {
     const heading = atan2(axis.x, axis.z);
     const from = atan2(restAxis.x, restAxis.z);
     const yaw = short && heading > 0 ? heading - 2 * PI : heading;
@@ -527,10 +527,10 @@ Art.staffwork = (() => {
     hand.y += step * (rollIn ? 0.746 : short ? 0.144 : 0.282);
     const limit =
       advance.y > 0.01 ? (hand.y - (animal && !short ? 0.218 : 0.087)) / advance.y - 1.072 : 1.603;
-    // A long muzzle or braced foreleg can catch the middle of the
-    // stave before the point comes around. Choke up first, then lower
-    // the head into the line. Reverse that order on recovery.
-    if (animal && !short && slide > 0) {
+    // Slide both grips up the wrap before lowering the point. A
+    // braced foreleg or an opponent's leading arm can catch the shaft
+    // in mid-turn. Use the full planned grip at contact either way.
+    if (!short && slide > 0 && (animal || (preview && mode === "jab"))) {
       const catchUp = 1 - (1 - k) ** 2.72;
       return min(catchUp * slide, limit);
     }
@@ -872,7 +872,7 @@ Art.staffwork = (() => {
       trail = gap(trail, slide);
     }
     grip.copy(station).addScaledVector(axis, slide);
-    const offset = swivel(grip, planned, p, k, slide, short, c.parts[0].mode, m.animal);
+    const offset = swivel(grip, planned, p, k, slide, short, c.parts[0].mode, m);
     previous = bendHistory.get(c);
     if (previous?.age > c.age) previous = null;
     drag = previous ? min(18, 0.107 / max(0.002, c.age - previous.age)) : 0;

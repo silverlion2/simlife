@@ -121,7 +121,15 @@ FrostFX.surface = (() => {
     joint.updateWorldMatrix(true, false);
     inv.copy(joint.matrixWorld).invert();
     const local = world.clone().applyMatrix4(inv);
-    const spot = { world, surface, part, match, joint, at: V(), local, focus: point.mass > 3 ? 6.4 : 11.43 };
+    let spot = { world, surface, part, match, joint, at: V(), local, focus: point.mass > 3 ? 6.4 : 11.43 };
+    // A lowered shield can project past the ordinary pick radius. Once
+    // the short strike has found that shield, cast back from the wrap
+    // along the same line to catch its outer rim before the back plate.
+    if (point.ferruleReach && !only && front < Infinity && actor.userData.guardPieces?.includes(part)) {
+      const reach = point.ferruleReach / actor.scale.x;
+      if (reach > pad)
+        spot = find(actor, { ...point, pad: reach }, actor.userData.guardPieces, false, true) ?? spot;
+    }
     if (remember) data.spot = spot;
     return spot;
   }
@@ -356,6 +364,7 @@ FrostFX.surface = (() => {
     if (faceNormal.dot(cast.ray.direction) > 0) faceNormal.negate();
     return facet({ x: point.x, y: point.y, z: point.z }, faceNormal);
   }
+  const leadOffset = 0.56;
   // Aim into the target from the attacking shoulder. Casting from
   // the opposite side of the arc can put the first hit behind the ribs.
   function approach(g, p, q) {
@@ -400,10 +409,15 @@ FrostFX.surface = (() => {
         const a = c.angle,
           shift = 0.249;
         const normal = a + 0.344;
+        const x = p.x + shift * cos(a) - 0.229 * sin(normal),
+          z = p.z - shift * sin(a) - 0.229 * cos(normal);
+        const reach =
+          (x - g.h.x + leadOffset * cos(a)) * sin(normal) + (z - g.h.z - leadOffset * sin(a)) * cos(normal);
         return {
           ...q,
-          x: p.x + shift * cos(a) - 0.229 * sin(normal),
-          z: p.z - shift * sin(a) - 0.229 * cos(normal),
+          x,
+          z,
+          ferruleReach: max(0, min(reach, -Art.armaments.pole.guide[0][0])),
           y: min(1.337, q.y),
           normal,
           vertical: 0,
@@ -437,8 +451,7 @@ FrostFX.surface = (() => {
       dz = q.z - h.z,
       r = Math.hypot(dx, dz);
     if (r > 1.96 || r < 0.689) return q;
-    const side = 0.56;
-    return { ...q, normal: Math.atan2(dx + side * cos(h.angle), dz - side * sin(h.angle)) };
+    return { ...q, normal: Math.atan2(dx + leadOffset * cos(h.angle), dz - leadOffset * sin(h.angle)) };
   }
   function forecast(view, cut, part) {
     const g = view.game;
