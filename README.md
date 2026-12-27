@@ -40,6 +40,8 @@
 
 ![横版小队在松影哨道掩护路人](docs/screenshots/first-watch.webp)
 
+同一场自动远征的[举剑](docs/screenshots/pine-arc.webp)、[命中](docs/screenshots/first-watch.webp)与[拾取松珀](docs/screenshots/pine-spoils.webp)。按 P 可以把哨道画面放大，收回小窗后小队照常战斗。
+
 ## 从刀刃看过去
 
 按 F3 定格交锋，Tab 切换观察对象，拖动鼠标转到侧面。F 导出照片。以下画面都来自游戏里的这一套镜头。
