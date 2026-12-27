@@ -97,12 +97,12 @@ Art.likeness = (() => {
   ];
   // Width, jaw, cheek strength and height, skull height, brow and lip.
   const builds = [
-    [1, .961, 15, -28, 1.012, 17, .916],
-    [0.943, 0.956, 9, -34, 1.036, 11, 0.88],
+    [1, 1.002, 14.66, -28, 1.012, 16.13, .931],
+    [0.943, 0.914, 10.2, -32, 1.036, 10.77, 0.904],
     [1.024, 0.992, 11, -36, 0.996, 9, 1.12],
-    [0.977, 0.932, 16, -22, 1.022, 11, 0.96],
+    [0.977, 0.929, 17.7, -20.6, 1.022, 11.84, 0.96],
     [1.077, 1.006, 11, -28, 0.993, 14, 1.04],
-    [0.947, 0.851, 9, -29, 0.996, 5, 1.19],
+    [0.947, 0.846, 10.84, -26, 1.007, 6.37, 1.128],
   ];
   // Wing placement, length, bridge height, width, upper bridge and tip.
   const noses = [
@@ -135,7 +135,8 @@ Art.likeness = (() => {
     const skin = FrostLikeness.tones.skin[v.skin],
       hair = FrostLikeness.tones.tint[v.tint];
     const age = [0, 0.31, 1][v.age],
-      mouth = [56.43, 57.21, 55.93, 57.41, 58.14, 55.83][v.face] * breadth;
+      mouth = [58.7, 56.98, 58.73, 61.47, 59.31, 57.29][v.face] * breadth;
+    const dental = [5.17, 4.27, 6.51, 4.19, 4.28, 4.342][v.face];
     const corner = [-0.66, 0.43, 1.13, -1.32, -0.74, 1.54][v.face] - age * 1.196;
     const tiltLip = [0.94, -1.31, 1.41, 1.17, -1.47, -1.07][v.face];
     const mouthY = (x) => {
@@ -143,11 +144,11 @@ Art.likeness = (() => {
       // The upper lip closes over the centre. Its outer corners lose
       // volume unevenly and never form a ruler-straight seam.
       const centre = 1.131 * sin(0.946 * v.face) - 1.17 * tiltLip;
-      const depth = [1.318, 0.954, 1.218, 1.117, 0.854, 1.166][v.face];
-      const pillow = 0.683 * bell(a - 18.31 - tiltLip * axis, 13.42);
+      const depth = [1.324, 1.271, 1.09, 1.156, 0.951, 1.252][v.face];
+      const pillow = 0.853 * bell(a - 18.31 - tiltLip * axis, 13.42);
       const edge = (corner + tiltLip * (axis + 0.177)) * axis * axis;
       return -99.081 - depth * bell(x - centre, 10.784) + pillow
-        - 0.674 * bell(a - 37.8, 10.923) + 0.274 * sin(x * 0.148 - v.face) * bell(a - 28, 22)
+        - 0.625 * bell(a - 37.8, 10.923) + 0.274 * sin(x * 0.148 - v.face) * bell(a - 28, 22)
         + edge + 0.466 * tiltLip * axis + 0.172 * sin(x * 0.267 + v.face * 0.816);
     };
     function section(y) {
@@ -195,7 +196,7 @@ Art.likeness = (() => {
       const cheekLine = (3.324 - .805 * age) * bell(a - 69 - (y + 69) * .539, 16.53) * bell(y + 68, 32.56);
       const hollow = -(10.186 + age * 4.937 + (v.face === 3 ? 3.17 : 0)) *
         bell(a - 88 - (y + 76) * .293, 26.4) * bell(y + 76, 33.5);
-      const trough = -(1.884 + age * 2.26) * bell(a - fold(y), 9.19) * bell(y + 79, 28);
+      const trough = -(2.54 + age * 3.041) * bell(a - fold(y), 7.36) * bell(y + 79, 28);
       // Direct the nasal bones out of a recessed nasion. Build the
       // two lateral cartilages, soft tip, septum and alar grooves in
       // the same skin so their planes read under raking light.
@@ -214,13 +215,14 @@ Art.likeness = (() => {
         - 3.24 * bell(ala + 7.77, 5.687) * bell(tipY - 1.41, 8.79);
       const funnel = bell(a-wing*.651,wing*.327) * bell(tipY + 12.41 - (a-wing*.664)*.258, 5.36);
       const septum = 9.18 * bell(x, 8.281) * bell(tipY + 13.45, 9.86) - 7.71 * funnel;
-      const groove = bell(y + 78.3, 13.34) * (
-        2.682 * bell(a - 9.72 + (y + 78) * 0.226, 5.849)
-        - 1.941 * bell(x, 6.047)
+      const groove = bell(y + 76.3, 16.74) * (
+        2.179 * bell(a - 9.24 + (y + 78) * 0.226, 5.849)
+        - 1.396 * bell(x, 6.377)
       );
       const up = y - mouthY(x);
       const lips =
-        4.443 * lip * bell(x, 48.31) * bell(up - 2.11, 21.83)
+        dental * bell(x, 57.19) * bell(up - 7.09, 29.72)
+        + 4.719 * lip * bell(x, 51.31) * bell(up - 1.93, 19.83)
         + 2.263 * bell(a - 30.81, 16.946) * bell(up - 4.31, 16.89)
         - (3.563 + 0.423 * side) * bell(a - mouth + 0.426 * up, 8.683) * bell(up, 8.927)
         - (0.621 + age * 0.897) * bell(a - mouth - 2.916 + 0.397 * up, 5.784) * bell(up + 9.41, 12.839);
@@ -229,8 +231,8 @@ Art.likeness = (() => {
         + 3.54 * bell(a - 90, 22.4) * bell(y + 109, 24.7)
         - 2.663 * bell(a - 59.45, 12.9) * bell(y+117, 17.8);
       const chin =
-        (7.693 + (v.face===0 || v.face===4 ? 3.771 : 1.92) * bell(a - 14.17, 12.24)) * bell(x, 39.3) * bell(y + 143, 19.26)
-        - 2.913 * bell(x, 34.617) * bell(y + 122.171 - 0.0031 * x * x, 8.477);
+        (9.868 + (v.face===0 || v.face===4 ? 4.171 : 1.916) * bell(a - 14.17, 12.24)) * bell(x, 42.83) * bell(y + 141, 21.26)
+        - 1.942 * bell(x, 35.166) * bell(y + 122.171 - 0.0031 * x * x, 8.477);
       return (
         ridge +
         frown +
@@ -890,7 +892,7 @@ Art.likeness = (() => {
   // A single curved aperture owns both lid margins. The short nasal
   // corner sits lower than the arch, the temporal corner is pulled taut.
   // Clamp the cornea to the measured face mesh, including at combat LOD.
-  function globe(m, d) {
+  function globe(m, d, lining = 0) {
     const { mid, half, level, tilt, bottom, top, skinAt } = m;
     const rise = level + d * .421;
     const center = skinAt(mid * d, rise) + (m.v.eyes === 2 ? 20.625 : 17.673);
@@ -902,16 +904,17 @@ Art.likeness = (() => {
       if (cached) return cached;
       const r = 2 * u - 1;
       const x = d * (mid + half * r);
-      const arch = max(0.001, 1 - r * r) ** (0.617 + 0.092 * r);
+      const arch = max(0.001, 1 - r * r) ** (0.722 + 0.073 * r);
       const duct = bell(r + .844, .157);
-      const line = rise + 0.5 * tilt * r - 1.056 * duct + 0.334 * bell(r + 0.226, 0.434);
-      // The upper lid folds over the cornea. The lower lid is fuller
-      // toward the temple and lifts into the inner canthus.
-      const low = -bottom * (0.891 + 0.262 * r) + 0.427 * duct - 0.691 * bell(r - 0.223, 0.442);
-      const high = top * (0.863 - 0.143 * r) * (1 + 0.031 * d)
-        - 1.012 * duct - 0.515 * bell(r - 0.446, 0.398) - 0.653 * bell(r + 0.633, 0.239);
+      const line = rise + 0.591 * tilt * r - 1.249 * duct + 0.489 * bell(r + 0.226, 0.434);
+      // The lower lid is fuller toward the temple. Continue the surface
+      // under both lids so the iris can move out of view as a disc.
+      const tucked = lining * band(abs(r), 0.891, 0.329);
+      const low = -tucked - bottom * (0.998 + 0.194 * r) + 0.623 * duct - 0.489 * bell(r - 0.223, 0.442);
+      const high = tucked + top * (1.006 - 0.188 * r) * (1 + 0.028 * d)
+        - 1.012 * duct - 0.277 * bell(r - 0.413, 0.336) - 0.503 * bell(r + 0.633, 0.239);
       const column = {
-        r, x, arch, line, low, high, span: arch * (high - low),
+        r, x, arch, line, low, high, tucked, span: arch * (high - low),
         edge: skinAt(x, line) + 0.49 + arch * 10.81,
         blend: band(abs(r), 0.294, 0.978),
       };
@@ -919,34 +922,55 @@ Art.likeness = (() => {
       return column;
     }
     const height = (c, t) => c.line + c.arch * lerp(c.low, c.high, t);
+    // The iris shifts against a stationary lid. Let the pupil travel as
+    // a disc and let the margins of the sclera take up the difference.
+    // Bound both diagonals together: replay can apply the full vertical
+    // and horizontal poses at once. Reserve a strip at each aperture edge.
+    const slide = (u) => d * 6.47 / (2 * half) * band(abs(2 * u - 1), 1, 0.352);
+    function track(u, source) {
+      if (source.track) return source.track;
+      const step = slide(u), left = section(u - step), right = section(u + step);
+      const span = min(source.span, left.span, right.span);
+      const travel = min(3.117, source.span * 0.197, 0.291 * span);
+      const low = height(source, 0), high = height(source, 1);
+      const loss = max(0, height(left, 0) - low, height(right, 0) - low);
+      const drop = max(0, high - height(left, 1), high - height(right, 1));
+      // Leave the narrowest of the three columns room to absorb both
+      // axes of a diagonal glance without inverting an edge triangle.
+      const reserve = span * 0.873;
+      const ramp = (shift) => min(0.443, max(0.214, (travel + shift) / reserve));
+      const hold = min(1, (0.443 * reserve - travel) / max(0.00001, loss, drop));
+      source.track = { travel, low, high, before: ramp(loss), after: ramp(drop), hold };
+      return source.track;
+    }
+    // Round off the end of a linear ramp with matched slopes at both ends.
+    function ease(t) {
+      return t < 0.9 ? t : t >= 1.1 ? 1 : 1 - 2.5 * (1.1 - t) ** 2;
+    }
     return (u, t, azimuth = 0, altitude = 0) => {
-      const q = u + ((d * azimuth * 6.47) / (2 * half)) * band(abs(2 * u - 1), 1, 0.352);
-      const column = section(q);
-      const { r, x, span, edge, blend } = column;
+      const column = section(u + azimuth * slide(u));
+      const { r, x, edge, blend } = column;
+      let y = height(column, t);
       if (azimuth || altitude) {
-        // A horizontal glance must not climb a sloping eyelid. Offset
-        // the midpoint, easing to zero at both margins. Leave room
-        // for the independent vertical track even at the narrow outer
-        // corners. A sine here can fold the last row inside out.
-        const arc = (sqrt(1.04) - sqrt((2 * t - 1) ** 2 + 0.04)) / (sqrt(1.04) - 0.2);
-        const reach = 0.213;
-        let lift = reach * altitude;
-        if (azimuth) {
-          const source = section(u);
-          const centre = height(source, t) - height(column, t) + (span - source.span) * (t - 0.5);
-          const room = max(0, 0.369 - reach * source.span / span);
-          lift = min(room, max(-room, centre / span));
+        const source = section(u);
+        const { travel, low, high, before, after, hold } = track(u, source);
+        const bottom = ease(t / before), top = ease((1 - t) / after);
+        if (altitude) y += altitude * travel * bottom * top;
+        else {
+          const lo = (height(column, 0) - low) * (1 - bottom);
+          const hi = (height(column, 1) - high) * (1 - top);
+          y = lerp(y, height(source, t) + lo + hi, hold);
         }
-        t += lift * arc;
       }
-      const y = height(column, t);
       // Keep the visual axes parallel. Using the depth of each local
       // orbital wall to bend the iris makes the eyes appear divergent.
       // The spherical cap instead blends into that wall at the canthi.
       const rr = (half*r + .614)**2 + (y - rise)**2;
       const z = center - rr / (56.7 - rr*.0117) + .651 * bell(rr,124);
       const base = skinAt(x,y);
-      return [x, y, max(lerp(z, edge, blend), base + 0.349)];
+      // The covered border turns back into the socket beneath the crease.
+      const rolled = 0.38 * column.tucked * band(abs(2 * t - 1), 0.662, 1);
+      return [x, y, max(lerp(z, edge, blend), base + 0.349) - rolled];
     };
   }
 
@@ -961,7 +985,7 @@ Art.likeness = (() => {
     pigment.multiplyScalar((1 - 0.392 * light) * (1 - 0.208 * band(v.skin, 4, 7)));
     // The sclera picks up warmth near both corners. Keep the broad
     // reflection under the upper lid below the pinprick on the cornea.
-    const pale = new T.Color(0xe5d9ca).multiplyScalar(0.502 - 0.235 * band(v.skin, 1, 7)),
+    const pale = new T.Color(0xe5d9ca).multiplyScalar(0.56 - 0.251 * band(v.skin, 1, 7)),
       umber = new T.Color(0x362924),
       dark = new T.Color(0x110f14),
       gleam = new T.Color(0xe0f1ff),
@@ -988,24 +1012,25 @@ Art.likeness = (() => {
           : 0;
         const limbus = band(rad, .702 - .064 * light, .979);
         const focus =
-          (0.207 + 0.737 * band(t, 0.957, 0.437)) *
-          (.267 + .699 * band(abs(2 * u - 1), 1, .237)) *
-          (.971 - .266 * band(t, .271, 0));
+          (0.106 + 0.824 * band(t, 0.965, 0.404)) *
+          (.228 + .793 * band(abs(2 * u - 1), 1, .264)) *
+          (.992 - .354 * band(t, .186, 0));
         color
           .copy(pigment)
-          .multiplyScalar(.914 + fibre - .631 * k)
-          .lerp(umber, 0.231 * bell(rad - 0.536, 0.055))
-          .lerp(umber, 0.836 * limbus)
-          .lerp(dark, band(rad, 0.546, 0.431))
+          .multiplyScalar(.99 + fibre - .73 * k)
+          .lerp(umber, 0.267 * bell(rad - 0.496, 0.071))
+          .lerp(umber, 0.928 * limbus)
+          .lerp(dark, band(rad, 0.481, 0.399))
           .lerp(pale, band(rad, .938, 1.117))
           .lerp(corner, 0.649 * band(u, 0.183, 0.042) + 0.232 * band(abs(u - 0.5), 0.237, 0.514) + 0.261 * band(t, 0.193, 0))
           .multiplyScalar(focus)
           .lerp(
             gleam,
-            (studio ? 0.612 : 0.398) *
-              bell(h + .266 + d*.012, studio ? .101 : .149) *
-              bell(k - .264, studio ? .117 : .132) +
-              .083 * bell(h - .437, .097) * bell(k + .264, .113),
+            (studio ? 0.936 : 0.597) *
+              bell(h + .289 + d*.012, studio ? .146 : .173) *
+              bell(k - .301, studio ? .148 : .173) +
+              .084 * bell(k - .389 - .128 * h, .121) * bell(h, .751) +
+              .161 * bell(h - .437, .097) * bell(k + .264, .113),
           );
         return [x, Y(y), z, color.r, color.g, color.b];
       },
@@ -1038,26 +1063,34 @@ Art.likeness = (() => {
           const arch = sin(pi * u) ** 0.711;
           const extent = side * (5.384 + (upper ? 10.723 : 12.159) * arch);
           const y = lerp(a, rest + extent, t);
-          const x = px + d * (u - 0.5) * 7.627 * t;
+          // Return the corner to the socket behind the lashes. It has
+          // to hide the end of the globe even in a profile view.
+          const corner = band(abs(2 * u - 1), 0.875, 1);
+          const x = px + d * (u - 0.5) * (7.627 * t + 7.641 * corner);
           const past = (y - rest) / extent;
           const outer = skinAt(x, y);
-          const crease = bell(t - (upper ? 0.414 + u * 0.113 : 0.568), upper ? 0.093 : 0.139);
+          const crease = bell(t - (upper ? 0.452 + u * 0.152 : 0.564), upper ? 0.142 : 0.169);
           const arc = arch * sin(pi*t);
           const pad = upper
-            ? 1.574 * arc + 1.442 * arch * bell(t - 0.231, 0.119)
-            : 2.643 * arc + 0.351 * arch * bell(t - 0.147, 0.126);
+            ? 1.663 * arc + 2.393 * arch * bell(t - 0.241, 0.127)
+            : 3.095 * arc + 0.846 * arch * bell(t - 0.132, 0.148);
           const transfer = band(past, upper ? -.048 : -.061, upper ? .902 : .967);
-          const z = lerp(b + 1.13, outer - .193, transfer) + pad - (upper ? 1.194 : .536) * crease;
-          const recess = (upper ? 0.441 : 0.161 + 0.13 * age) * crease * arch;
+          // The upper fold flattens as it draws down over the globe.
+          const indentation = upper ? 1.194 - 0.76 * pressed : 0.536;
+          const z = lerp(b + 1.13, outer - .193, transfer) + pad - indentation * crease;
+          const recess = (upper ? 0.554 : 0.217 + 0.142 * age) * crease * arch;
           const fold = bell(t - .281, .203) * arch;
-          const rim = (upper ? .324 : .148) * bell(t,.126) * arch;
-          const shade = (upper ? .836 : .899) + (upper ? .036 : .113)*fold - recess - rim;
+          const rim = (upper ? .474 : .294) * bell(t,.141) * arch;
+          const shade = (upper ? .836 : .899) + (upper ? .147 : .146)*fold - recess - rim;
           // Round the transition onto the socket. A hard intersection
           // here left a triangular highlight as the upper lid lowered.
           const floor = outer + arch * (upper ? 1.37 : 0.953) * band(t, 0.792, 0.327)
             + 0.233 - 0.411 * band(t, 0.738, 0.998);
           const depth = 0.5 * (floor + z + sqrt((floor - z) ** 2 + 1.267 * arch));
-          return [x, Y(y), depth, shade * 0.963, shade * 0.837, shade * 0.881];
+          // Bury the last row under the orbital ridge. Interpolating
+          // across it at a grazing angle must not open the far eye.
+          const seam = lerp(depth, outer - 1.229, corner) - 1.426 * band(t, 0.831, 0.994);
+          return [x, Y(y), seam, shade * 0.963, shade * 0.837, shade * 0.881];
         },
         d !== side,
       );
@@ -1068,12 +1101,12 @@ Art.likeness = (() => {
         rows,
         (u, t) =>
           1 -
-          band(min(u, 1 - u), 0.011, upper ? 0.162 : 0.228) *
-          band(t, upper ? 0.837 : 0.807, upper ? 0.472 : 0.274),
+          band(min(u, 1 - u), 0.017, upper ? 0.126 : 0.169) *
+          band(t, upper ? 0.907 : 0.887, upper ? 0.584 : 0.375),
       );
       // Soft inner corners, a moist rim below and a thicker lash line
       // that tapers to a fine point just beyond the outside corner.
-      const paint = upper ? mix(mix(0x311d18, hair, 0.083), skin, 0.107) : mix(skin, 0xa45651, 0.316);
+      const paint = upper ? mix(mix(0x231619, hair, 0.042), skin, 0.066) : mix(skin, 0xa34d47, 0.441);
       sheet(
         f,
         complexion(paint),
@@ -1082,21 +1115,21 @@ Art.likeness = (() => {
         (u, t) => {
           const [x, y, z] = margin(u);
           const arch = sin(pi * u) ** 0.651;
-          const span = 0.114 + arch * (upper ? 0.884 + 1.038 * u : 1.727 + 0.232 * cos(7.43 * u));
+          const span = 0.114 + arch * (upper ? 1.262 + 1.944 * u : 2.171 + 0.291 * cos(7.43 * u));
           if (!upper) {
             const lip = sin(t * pi);
-            const wet = bell(t - 0.231, 0.238) * (0.541 * bell(u - 0.461, 0.114) + 0.29 * bell(u - 0.271, 0.083));
+            const wet = bell(t - 0.231, 0.238) * (0.862 * bell(u - 0.461, 0.114) + 0.29 * bell(u - 0.271, 0.083));
             const shade = 0.59 + 0.311 * lip + wet;
-            return [x, Y(y - (t - 0.263) * span), z + (1.436 + lip * 0.461) * arch + 0.311,
+            return [x, Y(y - (t - 0.263) * span), z + (1.707 + lip * 0.648) * arch + 0.611,
               shade, 0.869 * shade + 0.156 * wet, 0.911 * shade + 0.173 * wet];
           }
           const light = 0.696 + 1.178 * t + 0.147 * sin(u * 71.3 + d) + 1.398 * band(u, 0.252, 0.042);
-          return [x, Y(y + (t - 0.398) * span), z + 1.743 * arch + 0.27, light];
+          return [x, Y(y + (t - 0.326) * span), z + 2.346 * arch + 0.57, light];
         },
         d !== side,
       );
       softenEdge(f, m, count, studio ? 3 : 2, (u, t) => {
-        const tip = band(t, 0.296, 1) * (upper ? 0.694 : 0.634);
+        const tip = band(t, 0.296, 1) * (upper ? 0.522 : 0.612);
         const end = .683 * band(min(u, 1 - u), upper ? .197 : .132, .029);
         return max(tip, end);
       });
@@ -1223,10 +1256,10 @@ Art.likeness = (() => {
     const { v, skin, age, wing, tip, mouth, studio, skinAt, Y } = m;
     const tight = max(0, pressure);
     const inhale = max(0, -pressure);
-    const lip = m.lip * (1 - 0.337 * tight - 0.046 * inhale) * (1 - age * 0.083);
+    const lip = m.lip * [1.024, 1.19, 1.106, 1.054, 1.029, 1.024][v.face] * (1 - 0.282 * tight - 0.046 * inhale) * (1 - age * 0.083);
     const width = mouth * (1 + 0.028 * tight - 0.027 * inhale);
     const throat = complexion(mix(shade(skin, 0.238), 0x542829, 0.351));
-    const blush = mix(shade(skin, 0.886), 0x9c4745, 0.302 - 0.192 * band(v.skin, 1, 6));
+    const blush = mix(shade(skin, 0.827), 0x9e3d3b, 0.356 - 0.232 * band(v.skin, 1, 6));
     const base = studio ? .319 : 1.084;
     for (const d of sides) {
       const n = studio ? 18 : 8, rows = studio ? 8 : 4;
@@ -1290,7 +1323,7 @@ Art.likeness = (() => {
       const x = r * width;
       // The orbicularis retracts at one corner before the opposite
       // corner follows. The upper lip stays nearly still on inhalation.
-      const arch = sin(pi * u) ** 0.831;
+      const arch = sin(pi * u) ** 0.741;
       const side = r * (v.face % 2 ? -1 : 1);
       const y = m.mouthY(x) + tight * (1.613 - 4.483 * r * r + 1.784 * side)
         - inhale * (0.443 + 2.164 * arch + 0.913 * side);
@@ -1308,8 +1341,8 @@ Art.likeness = (() => {
       sheet(f, complexion(upper ? blush : shade(blush,1.11)), n, rows, (u,t) => {
         const [x,seam,gap,fat] = line(u);
         const a = abs(x);
-        const bow = 1 - 0.133 * bell(x, 8.882) + 0.143 * bell(a - 14.87, 10.328);
-        const height = upper ? 12.479 * bow : 13.341 + 2.868 * bell(x, 28.417);
+        const bow = 1 - 0.141 * bell(x, 7.941) + 0.137 * bell(a - 14.87, 9.328);
+        const height = upper ? 14.398 * bow : 13.954 + 2.941 * bell(x, 28.417);
         const y = seam + d * (gap*.931 + t*(.721 + fat*height));
         // Shallow vertical folds fan out from the middle. Keep the
         // varnish and relief asynchronous so they don't read as stripes.
@@ -1319,22 +1352,22 @@ Art.likeness = (() => {
         // lateral pillows blend into the cheeks; below it the paired
         // pads curve into a single short labiomental fold.
         const pad = upper
-          ? 0.539 * bell(x, 13.638) + 0.691 * bell(a - 28.243, 15.173)
-          : 0.711 * bell(a - 14.612, 13.523);
-        const crest = upper ? 0.171 : 0.346;
+          ? 0.924 * bell(x, 11.43) + 0.867 * bell(a - 28.243, 15.173)
+          : 1.027 * bell(a - 14.612, 13.523);
+        const crest = upper ? 0.309 : 0.376;
         const curve = bell(t - crest, upper ? 0.466 : 0.527);
-        const reach = upper ? 2.498 : 3.713;
+        const reach = upper ? 3.83 : 4.763;
         const turn = band(t, 1.143, 0.261);
         const relief = (reach + pad + subtle) * curve * turn
           + 0.398 * bell(t, 0.218) + (upper ? 0 : 0.216) * bell(t - 0.506, 0.292);
         const bloom = upper ? 0 : bell(t - 0.314, 0.219) * 0.186 * bell(a, 30.404);
         const fibre = studio ? 0.035 * sin(groove * 1.173 + 0.721 * sin(x)) : 0;
-        const edge = (upper ? 0.827 : 0.958) - (0.134 + 0.18 * bell(a - 26.51, 16.89)) * bell(t, 0.177)
+        const edge = (upper ? 0.873 : 0.94) - (0.243 + 0.138 * bell(a - 26.51, 16.89)) * bell(t, 0.177)
           + subtle * 0.613 + fibre + bloom;
         return [x,Y(y),skinAt(x,y) + base + .036 + fat*relief,edge*1.022,edge*.891,edge*.989];
       },d<0);
       softenEdge(f, m, n, rows, (u, t) =>
-        1 - band(min(u, 1 - u), 0.03, 0.247) * band(t, 0.927, upper ? 0.411 : 0.462));
+        1 - band(min(u, 1 - u), 0.021, 0.226) * band(t, 0.921, upper ? 0.483 : 0.512));
     }
     if (!pressure) film(f, lips, -64);
     sheet(f,throat,n,2,(u,t)=>{
@@ -2651,14 +2684,16 @@ Art.likeness = (() => {
     creases(f,m);
     if (look.scar >= 6) spots(f, m, cheeks);
     if (look.paint) warpaint(f, m, cheeks);
-    const apertures = sides.map((d) => [d, globe(m, d)]);
+    const apertures = sides.map((d) => [d, globe(m, d), globe(m, d, 3.046)]);
     const corneas = offset(skin);
     shape(
       f,
       tracks,
       "gaze",
       (out, axis) => {
-        for (const [d, eye] of apertures) iris(out, m, d, eye, abs(axis) === 1 ? axis : 0, abs(axis) === 2 ? axis / 2 : 0);
+        const azimuth = abs(axis) === 1 ? axis : 0;
+        const altitude = abs(axis) === 2 ? axis / 2 : 0;
+        for (const [d, , surface] of apertures) iris(out, m, d, surface, azimuth, altitude);
       },
       [1, -1, 2, -2],
     );

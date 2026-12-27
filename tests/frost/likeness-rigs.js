@@ -180,7 +180,7 @@ async function likeness() {
   // Look up the moving interior of both eyes before the expression rig
   // hands its buffers to the actor. A fully closed lid must cover each
   // pupil even at the extremes of the horizontal and vertical gaze.
-  let coveredEyes = 0, cornealFaces = 0;
+  let coveredEyes = 0, cornealFaces = 0, glances = 0, sealedCorners = 0;
   for (const studio of [false, true]) {
     for (const eyes of N.labels.eyes.keys()) {
       const form = new Art.Form(),
@@ -203,6 +203,39 @@ async function likeness() {
         pupil.length > 64 && pupil.some((i) => p[i] > 0) && pupil.some((i) => p[i] < 0),
         "missing pupil",
       );
+      // Estimate the optical centres from the neutral aperture, independently
+      // of face scale, iris colour and the ordering of vertices in each eye.
+      const centres = [-1, 1].map((sign) => {
+        const disk = [];
+        let left = Infinity, right = -Infinity, top = -Infinity, bottom = Infinity;
+        for (let i = gaze.start; i < lid.start; i += 3) {
+          if (p[i] * sign <= 0) continue;
+          left = Math.min(left, p[i]);
+          right = Math.max(right, p[i]);
+          bottom = Math.min(bottom, p[i + 1]);
+          top = Math.max(top, p[i + 1]);
+        }
+        const x = (left + right) / 2 - sign * 0.001;
+        const y = (top + bottom) / 2;
+        for (let i = gaze.start; i < lid.start; i += 3)
+          if (Math.hypot(p[i] - x, p[i + 1] - y) < 0.00391)
+            disk.push({ i, x: p[i], y: p[i + 1] });
+        ensure(disk.length >= 7, "undersampled pupil");
+        return disk;
+      });
+      for (const shift of [7, 9, 16, 48, 23, 25, 55, 57]) {
+        expression.restore(shift << 24);
+        for (const disk of centres) {
+          const dx = disk.map(({ i, x }) => p[i] - x);
+          const dy = disk.map(({ i, y }) => p[i + 1] - y);
+          const spread = (s) => Math.max(...s) - Math.min(...s);
+          ensure(spread(dx) < 0.0005 && spread(dy) < 0.0005, "stretched pupil on glance");
+          if (shift & 15) ensure(Math.min(...dx.map(Math.abs)) > 0.0056, "insufficient lateral gaze");
+          if (shift & 48) ensure(Math.min(...dy.map(Math.abs)) > 0.0025, "insufficient vertical gaze");
+          glances++;
+        }
+      }
+      expression.restore(0);
       const start = j.findIndex((i) => i * 3 >= gaze.start);
       const projected = (k) => {
         const a = j[k] * 3, b = j[k + 1] * 3, c = j[k + 2] * 3;
@@ -220,6 +253,25 @@ async function likeness() {
         for (const i of pupil) {
           ensure(depthAt(p, i, p, j, from, until) > 0.0001, "visible pupil during blink");
           coveredEyes++;
+        }
+      }
+      expression.restore(255);
+      // Check from the temple. An eyelid which covers the pupil straight
+      // on can still leave a thin, bright wedge at the outer corner.
+      for (const side of [-1, 1]) {
+        const q = p.slice();
+        const turn = -side * 1.23;
+        const c = Math.cos(turn), s = Math.sin(turn);
+        let edge = 0;
+        for (let i = gaze.start; i < lid.start; i += 3) edge = Math.max(edge, side * p[i]);
+        for (let i = gaze.start; i < lid.start + lid.targets[0].p.length; i += 3) {
+          q[i] = c * p[i] + s * p[i + 2];
+          q[i + 2] = c * p[i + 2] - s * p[i];
+        }
+        for (let i = gaze.start; i < lid.start; i += 3) {
+          if (side * p[i] < edge * 0.947) continue;
+          ensure(depthAt(q, i, q, j, from, until) > 0.0001, "light escaped the outer canthus");
+          sealedCorners++;
         }
       }
       Art.release(actor);
@@ -857,6 +909,8 @@ async function likeness() {
     moved,
     coveredEyes,
     cornealFaces,
+    glances,
+    sealedCorners,
     sightings,
     napeChecks,
     sweep,
