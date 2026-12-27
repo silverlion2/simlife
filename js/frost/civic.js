@@ -805,9 +805,13 @@ const FrostCivic = (() => {
   function panorama(s, signature = streets(s)) {
     const { buildings, tide, saga } = s;
     const gate = heraldry.worn(s.bastion.device, heraldry.gate);
+    // streets() already records the visible tenancy band and work status.
+    // A partial rent payment or a rising fire risk changes no masonry.
+    // Actual warning lamps travel with the residents, not the terrain.
+    const parcels = buildings.map(({ standing, priority, risk, ...shape }) => shape);
     const town = JSON.stringify([
       signature,
-      buildings,
+      parcels,
       tide.tower,
       tide.tower ? tide.style : 0,
       saga.ship,

@@ -97,6 +97,228 @@ function scan(group) {
   });
   return { draws, tris, colour };
 }
+// The real refresh and readback paths run with no GL context. Substitute
+// small empty lots for the meshes and count transfers of the static layer.
+function softwareHarbor() {
+  const group = () => new T.Group();
+  const units = {
+    ...A,
+    patina: null,
+    ship() {},
+    flotilla: group,
+    grove: group,
+    traffic: { streets: group },
+    house: group,
+    lampwork: { install() {} },
+    tributes: { install() {} },
+    automata: { mount() {} },
+    residents: Object.assign(() => {
+      const people = group();
+      people.userData.refresh = () => false;
+      return people;
+    }, { paving() {} }),
+  };
+  const canvas = () => ({
+    style: {},
+    replaceWith() {},
+    setAttribute() {},
+    getContext: () => ({ putImageData() {} }),
+  });
+  const scope = vm.createContext({
+    THREE: T,
+    Art: units,
+    Frost: F,
+    FrostCivic: C,
+    FrostHeraldry: require("../../js/frost/heraldry"),
+    FrostWatch: require("../../js/frost/watch"),
+    FrostCompany: require("../../js/frost/company"),
+    FrostKnell: require("../../js/frost/knell"),
+    FrostTideworks: require("../../js/frost/tideworks"),
+    FrostPostroad: require("../../js/frost/postroad"),
+    FrostSeaway: require("../../js/frost/seaway"),
+    document: { createElement: canvas },
+    ImageData: class {},
+    devicePixelRatio: 1,
+  });
+  for (const name of ["lockspan", "posthouse", "picket", "carillon", "crosswind", "vespers", "view"]) {
+    const file = path.resolve(__dirname, "../../js/frost", name + ".js");
+    vm.runInContext(fs.readFileSync(file, "utf8"), scope, { filename: file });
+  }
+  const View = vm.runInContext("FrostView", scope);
+  let reads = 0;
+  const v = Object.assign(Object.create(View.prototype), scene(), {
+    software: true, quality: "fast", w: 96, h: 60, build: false, vantage: 0, flagCode: -1,
+    surfaces: new Map(), backdrop: canvas(), lens: { mag: 1, x: 0, y: 0 },
+    focus: { x: 0, z: 0 }, origin: { x: 0, z: 0 },
+    cityLight() {},
+    camera: new T.OrthographicCamera(-9, 9, 6, -6, 0.1, 105),
+    gl: {
+      shadowMap: {}, capabilities: { maxTextureSize: 512 },
+      setRenderTarget() {}, render() {}, readRenderTargetPixels() { reads++; },
+    },
+  });
+  const { rise, run } = units.vespers.view(v.game);
+  v.camera.position.set(0, rise, run);
+  v.camera.lookAt(0, 0.77, 0);
+  v.camera.updateMatrixWorld();
+  v.scene.fog = new T.Fog(0x888888, 34, 55);
+  v.city();
+  v.flags();
+  function frame(expected, note) {
+    assert.equal(v.needsBackdrop, expected, note);
+    const before = reads;
+    v.drawCached();
+    assert.equal(v.needsBackdrop, false, "cannot invalidate its own frame");
+    v.drawCached();
+    assert.equal(reads - before, Number(expected), note);
+  }
+  return { v, s: v.game.s, units, frame, scope };
+}
+
+test("one software panorama per season, not per civic receipt, including the fourth change in one visit", () => {
+  const { v, s, frame, units } = softwareHarbor();
+  const pass = require("../../js/frost/harbor-pass");
+  assert.equal(v.planSignature, pass.design);
+  assert.equal(units.vespers.profile(), pass.projection);
+  assert(v.fitsHarborPass());
+  frame(true, "starter scene");
+  assert(C.found(v.game));
+  for (let day = 0; day <= C.quarter * 4; day++) {
+    if (day) C.advance(s, 0, C.pace, true);
+    v.refreshCity();
+    const season = Q.stamp(s);
+    assert(v.planSignature.includes(season), season + " missing after bridge installation");
+    frame(day % C.quarter === 0, "day " + day);
+    // Re-entering the same harbor rebuilds the meshes, not the readback.
+    v.city();
+    frame(false, "revisit on day " + day);
+  }
+  A.release(v.scene);
+});
+
+test("an active ship, lamp grades and coastal landmarks survive independent scenery edits", () => {
+  const { v, s, frame } = softwareHarbor();
+  frame(true);
+  s.pilot.marks[0].fill(7);
+  v.city();
+  frame(false, "a harbor loaner has no installed lamp");
+  s.saga.ship = 1;
+  v.city();
+  frame(true, "flagship");
+  s.pilot.proa = 1;
+  v.city();
+  frame(true, "figurehead");
+  s.pilot.marks[1].fill(7);
+  v.city();
+  frame(false, "new marks within one lamp grade");
+  s.pilot.marks[2][0] = 7;
+  v.city();
+  frame(true, "next lamp");
+  s.road.wins[0] = 1;
+  v.stampHarbor();
+  frame(true, "posthouse");
+  s.saga.bells.wins[0] = 1;
+  v.stampHarbor();
+  frame(true, "first bell");
+  s.tideworks.stage = 1;
+  v.stampHarbor();
+  frame(true, "bridge");
+  s.saga.bells.answered[0] = true;
+  v.stampHarbor();
+  frame(true, "answered bell");
+  assert.match(v.planSignature, /\/bridge\/.+\/post\/1\/bells\/200\/fleet\/1\/2$/);
+  A.release(v.scene);
+});
+
+test("the pilot returns a visual refresh only for an installed prow or a new grade of harbor lamps", () => {
+  const { v, s, scope } = softwareHarbor();
+  Object.assign(scope, {
+    AbortController,
+    window: new EventTarget(),
+    FrostLatitude: { fresh: () => ({ tab: "map", chapter: 0 }), page: () => "" },
+    FrostLeadline: { clamp: F.clamp },
+    FrostHelm: {},
+    FrostBinnacle: {},
+  });
+  const file = path.resolve(__dirname, "../../js/frost/pilotage.js");
+  vm.runInContext(fs.readFileSync(file, "utf8"), scope, { filename: file });
+  const pilot = vm.runInContext("FrostPilotage", scope);
+  const box = Object.assign(new EventTarget(), { dataset: {}, focus() {} });
+  function marks(total) {
+    for (const row of s.pilot.marks) {
+      for (let i = 0; i < row.length; i++) {
+        const n = Math.min(3, total);
+        row[i] = (1 << n) - 1;
+        total -= n;
+      }
+    }
+  }
+  function returnFrom(before, after, change, prow = 0) {
+    marks(before);
+    const changes = [];
+    const trip = pilot.create(v.game, { clearStudio() {} }, box, {
+      done: (_, refreshShip) => changes.push(refreshShip),
+    });
+    marks(after);
+    s.pilot.proa = prow;
+    const snap = structuredClone(s);
+    trip.stop("");
+    trip.stop("");
+    assert.deepEqual(changes, [change], before + " to " + after);
+    assert.deepEqual(s, snap, "closing the chart may not pay again");
+  }
+  returnFrom(6, 7, false); // a borrowed pilot boat
+  s.saga.ship = 1;
+  for (const step of [7, 21, 42, 63]) {
+    returnFrom(step - 2, step - 1, false);
+    returnFrom(step - 1, step, true);
+    returnFrom(step, step, false);
+  }
+  returnFrom(63, 63, true, 2);
+  returnFrom(63, 63, false, 2);
+  returnFrom(63, 63, true, 0);
+  A.release(v.scene);
+});
+
+test("warning lamps update a fixed street view while the live town reuses its terrain", () => {
+  const { v, s, frame } = softwareHarbor();
+  frame(true);
+  v.build = true;
+  frame(true, "planning table");
+  v.vantage = 1;
+  frame(true, "first overlook");
+  const house = s.buildings.find(b => b.type === 2);
+  house.risk = [55, 0, 0];
+  house.standing = 3;
+  v.city();
+  frame(false, "progress before a visual threshold");
+  const lamp = new T.Group();
+  v.people.add(lamp);
+  v.people.userData.refresh = () => true;
+  for (const n of [75, 100]) {
+    house.risk[0] = n;
+    lamp.userData.route = ["alert", house.site, A.patrol.warning(house), ctx.FrostWatch.closed(house)].join("/");
+    v.refreshCity();
+    frame(true, "warning or closure visible");
+    v.vantage = 0;
+    frame(false, "no people incorporated by planning view");
+    v.build = false;
+    frame(false, "no people incorporated by overhead view");
+    v.build = true;
+    v.vantage = 1;
+  }
+  v.city();
+  frame(true, "no closed street from the previous visit");
+  v.harborlife = {};
+  frame(true, "berth occupied");
+  v.harborlife = null;
+  frame(true, "no old signal after loading a harbor with empty berths");
+  house.standing = 4;
+  v.refreshCity();
+  frame(true, "new tenancy band");
+  A.release(v.scene);
+});
+
 test("closed ports preserve original grass, opening follows settled quarters and revisiting does not compound the tint", () => {
   const v = scene(),
     s = v.game.s,

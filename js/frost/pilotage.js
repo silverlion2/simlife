@@ -10,12 +10,15 @@ const FrostPilotage=(()=>{
   const moving=["brake","fire","trim","bell","call"];
   function create(game,view,box,options){
     const s=game.s,held=new Set(),u=L.fresh(s,options.initial);
+    // The home port still holds the ship we left at the berth. A free
+    // refit or a newly earned pair of lights can change its silhouette.
+    const berth=s.saga.ship?Art.crosswind.colors(s):null;
     const {hot}=options;
     const abort=new AbortController();
     const bind=(node,name,handler,opts={})=>node.addEventListener(name,handler,{signal:abort.signal,...opts});
     const one=q=>box.querySelector(q);
     let r=null,v=null,dial=null,mode="",prior="",sound=null,paid=null;
-    let drag=null,point=null,pressed=null,spent=false,ended=false,ready=false;
+    let drag=null,point=null,pressed=null,ended=false,ready=false;
     let saving=false,width=0,height=0,quality=0,dirty=true,pending=0,displayScale=1;
     const fire=()=>held.has("KeyJ")||pressed==="fire"||!!point;
     const axis=(a,b)=>Number(held.has(a)||held.has(b));
@@ -64,7 +67,9 @@ const FrostPilotage=(()=>{
       box.innerHTML="";
       box.hidden=true;
       delete box.dataset.scene;delete box.dataset.nav;
-      options.done(where,spent,u.chapter);
+      const returning=berth&&Art.crosswind.colors(s);
+      const refreshShip=!!returning&&(returning.proa!==berth.proa||returning.lamp!==berth.lamp);
+      options.done(where,refreshShip,u.chapter);
     }
     function table(tab=u.tab,focus="",note=""){
       reset();
@@ -140,7 +145,6 @@ const FrostPilotage=(()=>{
         u.plan=n;return table("hull",focus||"figure:"+n);
       }
       if(a==="fit"&&S.fit(game,u.plan)){
-        spent=true;
         table("hull","figure:"+u.plan,S.heads[u.plan].name+" 已装上船首");
         checkpoint();return;
       }

@@ -733,6 +733,7 @@ const FrostLockyard = (() => {
       save();
       wallet();
       Art.lockspan.install(view);
+      view.stampHarbor();
     }
     if (success) {
       chime();

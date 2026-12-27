@@ -564,10 +564,7 @@ const FrostView = (() => {
       this.ensign = code ? f.bake() : Art.patina?.bake(f) ?? f.bake();
       this.landscape.add(this.ensign);
       this.gl.shadowMap.needsUpdate = true;
-      // Include the poles in both the harbour reflection and the software
-      // panorama keys. Revisiting the same harbour can reuse both.
-      this.planSignature =
-        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s) + Art.carillon.stamp(this.game.s);
+      this.stampHarbor();
     }
     // A keyed off-scene actor retains the old item's nicks and cloth.
     // Only the worn set and up to three carried pairs can enter this map.
@@ -684,15 +681,37 @@ const FrostView = (() => {
           this.readyKnight(gear);
         }
     }
+    // A flag change, a bridge refit and a full rebuild share the same
+    // scenery key for the reflection, snapshots and software backdrop.
+    stampHarbor() {
+      const { s } = this.game;
+      const fleet = s.saga.ship ? Art.crosswind.colors(s) : null;
+      this.planSignature =
+        FrostCivic.panorama(s, this.civicSignature) +
+        Art.lockspan.stamp(s) +
+        Art.posthouse.stamp(s) +
+        Art.seasonal.stamp(s) +
+        Art.carillon.stamp(s) +
+        (fleet ? "/fleet/" + fleet.proa + "/" + fleet.lamp : "");
+      return fleet;
+    }
+    // Only oblique software panoramas include the carts and warning
+    // lamps in the depth-tested pass. Compare the actual visible routes
+    // across a full scene reset too, when there are no old actors to diff.
+    stampCrowd() {
+      if (!this.software) return;
+      this.crowdSignature = this.people.children
+        .map((actor) => actor.userData.route)
+        .filter(Boolean)
+        .sort()
+        .join("|");
+    }
     refreshCity() {
       Art.tributes.install(this);
       if (Art.carillon.changed(this) || Art.seasonal.changed(this) || Art.posthouse.changed(this)) return this.city();
       if (this.civicSignature !== FrostCivic.streets(this.game.s)) return this.city();
       if (this.people?.userData.refresh()) {
-        // No change to the street geometry. Only redraw software panoramas
-        // that actually include a group of pedestrians.
-        for (const [key, layer] of this.surfaces)
-          if (typeof key === "string" && key.startsWith("plan")) layer.design = null;
+        this.stampCrowd();
         if (this.stroll?.inspect && !this.stroll.inspect.parent) this.stroll.inspect = null;
         this.gl.shadowMap.needsUpdate = true;
       }
@@ -711,10 +730,9 @@ const FrostView = (() => {
     city() {
       const { tide, saga } = this.game.s;
       this.civicSignature = FrostCivic.streets(this.game.s);
-      this.planSignature =
-        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s) + Art.carillon.stamp(this.game.s);
+      const fleet = this.stampHarbor();
       if (this.fleet) release(this.fleet);
-      if (saga.ship) this.fleet = Art.flotilla(saga,Art.crosswind?.colors(this.game.s));
+      if (saga.ship) this.fleet = Art.flotilla(saga, fleet);
       else {
         const launch = new Art.Form();
         Art.ship(launch, 26.49, 0.614, 1, 1);
@@ -748,6 +766,7 @@ const FrostView = (() => {
       if (previousPeople) release(previousPeople);
       this.scene.add(this.people);
       Art.lockspan.install(this);
+      this.stampCrowd();
       Art.posthouse.install(this);
       Art.tributes.install(this);
       if (this.chimneys) release(this.chimneys);
@@ -2901,7 +2920,8 @@ const FrostView = (() => {
     get needsBackdrop() {
       if (!this.software || this.stroll || this.chase || this.south || this.liveArrival) return false;
       const last = this.surfaces.get(this.surfaceKey);
-      return !last || last.design !== Art.picket.scenery(this) || last.quality !== this.quality;
+      if (!last || last.design !== Art.picket.scenery(this) || last.quality !== this.quality) return true;
+      return !!this.vantage && (last.crowd !== this.crowdSignature || last.merchant !== !!this.harborlife);
     }
     // An orthographic pan only translates a static layer. On software WebGL, rasterize
     // the playable area once and composite it behind the live, transparent actors.
@@ -3047,7 +3067,12 @@ const FrostView = (() => {
         for (const o of dynamic) o.visible = true;
 
         this.surfaces.delete(key);
-        this.surfaces.set(key, { c, design, width, height, glints, cuts, quality: profile });
+        const layer = { c, design, width, height, glints, cuts, quality: profile };
+        if (this.vantage) {
+          layer.crowd = this.crowdSignature;
+          layer.merchant = !!this.harborlife;
+        }
+        this.surfaces.set(key, layer);
         // Bound storage by pixels, not the number of scenes. Small fixed views
         // shouldn't evict a much larger town backdrop after a sightseeing trip.
         let used = 0;

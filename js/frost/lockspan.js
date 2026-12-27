@@ -866,7 +866,6 @@ Art.lockspan = (() => {
     const old = view.lockspan,
       s = view.game.s,
       sig = stamp(s);
-    view.planSignature = FrostCivic.panorama(s, view.civicSignature) + sig;
     // reset() already released an old, detached scene. Do not release its
     // shared visual resources a second time when a new save is restored.
     if (old && (old.parent === view.scene || old.parent === view.landscape)) {

@@ -440,7 +440,12 @@ test("bounties, relics, convoy, bridge and camp all honor the same signed route 
       assert(C.sail(g, V.proposal(s.civic, C.pier(s), d, 1, 1)));
       M.act(g, { ...M.state(), port: d }, "coEscort", 0, h);
     },
-    (g, h, d) => L.act(g, {}, L.state(), "lockRoute", String(d), { ...h, wallet() {}, save() {} }),
+    (g, h, d) => {
+      let stamps = 0;
+      const view = { stampHarbor() { stamps++; } };
+      L.act(g, view, L.state(), "lockRoute", String(d), { ...h, wallet() {}, save() {} });
+      assert.equal(stamps, 1);
+    },
     (g, h, d, c) => c.act(g, c.state(), "campSail", String(d), h),
   ];
   for (const apply of tasks)
