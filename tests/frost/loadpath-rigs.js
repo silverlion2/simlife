@@ -17,6 +17,7 @@ module.exports = function contactRig() {
     strays: 0,
     frames: 0,
     replay: 0,
+    headings: 0,
     hips: 0,
     instant: 0,
     turn: 0,
@@ -225,6 +226,33 @@ module.exports = function contactRig() {
         }
         Tape.close(view, tape);
         check(hilt.matrixWorld.equals(live), "seeking changed live weapon");
+        // A matrix alone cannot distinguish Euler branches. The next
+        // step writes only the roots' yaw, so seek the same frame twice
+        // while the hero holds guard and then actually write that yaw.
+        view.frozen = null;
+        const yaw = [Math.PI, -2.31, 1.73][zone] * (kind ? 1 : -1);
+        Object.assign(g.h, { stun: 0, dash: 0 });
+        const point = { x: g.h.x + Math.sin(yaw), z: g.h.z + Math.cos(yaw) };
+        check(F.guard(g, point, "key"), "practice guard failed");
+        e.angle = -yaw;
+        hero.userData.pose(F.pose(g), g.time, g);
+        hero.updateMatrixWorld(true);
+        pose();
+        const heading = [hero, enemy].map((m) => m.rotation.clone());
+        const held = [hero, enemy].map((m) => m.userData.hilt.matrixWorld.clone());
+        const restore = Tape.open(view);
+        const end = restore.tape.clips.length - 1;
+        view.frozen = {};
+        for (const j of [0, 5, end, 3, 5]) Tape.seek(view, restore, j, j === end);
+        Tape.close(view, restore);
+        for (const [i, m] of [hero, enemy].entries()) {
+          check(m.rotation.equals(heading[i]), "turn on leaving review " + [zone, kind, i]);
+          m.rotation.y = heading[i].y;
+          m.updateMatrixWorld(true);
+          check(m.userData.hilt.matrixWorld.equals(held[i]), "held weapon moved after review");
+          report.headings++;
+        }
+        check(g.art.guard > 0, "review consumed active guard");
         for (const f of fx) {
           scene.remove(f.o);
           Art.release(f.o);

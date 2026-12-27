@@ -42,11 +42,25 @@ const FrostRewind = (() => {
     const { nodes, actor, cloth } = track;
     const data = actor.userData.hitSurface;
     const pose = live ? new Float64Array(stride * nodes.length) : new Float32Array(stride * nodes.length);
+    // A quaternion does not remember the Euler branch. Turning the root
+    // to face south via y alone becomes (-π, 0, -π) if decoded from a
+    // quaternion. Overwriting y on the next step then turns the actor
+    // around. Keep authored angles only for the live return, never on
+    // the recorded frames. IK-driven joints keep their exact quaternion.
+    const turns = live ? [] : null;
+    const axis = live ? new T.Quaternion() : null;
+    const euler = live ? new T.Euler() : null;
     let bytes = pose.byteLength;
     let j = 0;
     for (const n of nodes) {
       n.position.toArray(pose, j);
       n.quaternion.toArray(pose, j + 3);
+      if (
+        turns &&
+        !euler.setFromQuaternion(n.quaternion, n.rotation.order).equals(n.rotation) &&
+        axis.setFromEuler(n.rotation).equals(n.quaternion)
+      )
+        turns[j / stride] = n.rotation.clone();
       n.scale.toArray(pose, j + 7);
       pose[j + 10] = +n.visible;
       j += stride;
@@ -77,7 +91,7 @@ const FrostRewind = (() => {
     // local mesh already belongs to the actor and never enters the tape.
     const expression = actor.userData.expression?.packed;
     if (expression !== undefined) bytes += 4;
-    return { pose, wraps, wear, pulse, flashHue, spot, bytes, coating, expression };
+    return { pose, turns, wraps, wear, pulse, flashHue, spot, bytes, coating, expression };
   }
   function restoreRig(track, state) {
     const { actor, nodes, cloth } = track;
@@ -85,7 +99,9 @@ const FrostRewind = (() => {
     let j = 0;
     for (const n of nodes) {
       n.position.fromArray(pose, j);
-      n.quaternion.fromArray(pose, j + 3);
+      const turn = state.turns?.[j / stride];
+      if (turn) n.rotation.copy(turn);
+      else n.quaternion.fromArray(pose, j + 3);
       n.scale.fromArray(pose, j + 7);
       n.visible = !!pose[j + 10];
       j += stride;
