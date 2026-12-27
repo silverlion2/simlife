@@ -157,9 +157,27 @@ async function dimensions() {
     ensure(bone && head.userData.throat, "missing skull");
     const weight = skin.geom.attributes.grainWeight;
     ensure(weight?.normalized && weight.array.some((n) => n > 119), "no skin grain");
+    // Folds, nose joins and individual beard roots sample the cheek.
+    // They follow the throat in the buffer, outside the first skull grid.
+    // Compare every assembled vertex against the original signed face mask
+    // while independently excluding the throat and every non-face material.
+    const mask = head.userData.skinGrain;
+    const { offset, rows, cols } = head.userData.throat;
+    const endNeck = offset + (cols + 1) * (rows + 1) * 3;
+    ensure(mask?.length * 3 <= bone.p.length, "mask exceeds face mesh");
+    let detail = 0;
     const film = [0, 0];
     for (let j = 0; j < weight.count; j++) {
       const tag = weight.array[j];
+      const local = 3 * j - bone.offset;
+      const expected = local >= 0 && local < 3 * mask.length ? mask[local / 3] : 0;
+      ensure(tag === expected, "misaligned facial grain " + [face, j]);
+      if (tag > 0) {
+        ensure(local < offset || local >= endNeck, "face pigment on throat");
+        ensure(skin.geom.attributes.finish.getX(j) === -1, "skin coating outside face");
+        ensure(skin.geom.attributes.polish.getX(j) === 0, "cosmetic changed physical slot");
+        if (local >= endNeck) detail++;
+      }
       if (tag >= 0) continue;
       ensure(tag === -64 || tag === -127, "unknown thin film");
       film[Number(tag === -64)]++;
@@ -169,14 +187,7 @@ async function dimensions() {
         "eye or lip overwrote garment attributes");
     }
     ensure(film[0] === 2 * 33 * 11 && film[1] === 2 * 19 * 6, "missing eyes or lips " + film);
-    for (let j = 0; j < weight.count; j += 7) {
-      if (weight.array[j] <= 0) continue;
-      ensure(
-        3 * j >= bone.offset && 3 * j < bone.offset + head.userData.throat.offset,
-        "skin coating outside face",
-      );
-      ensure(skin.geom.attributes.polish.getX(j) === 0, "cosmetic changed physical slot");
-    }
+    ensure(detail > 0, "no grain on the facial details");
     ensure(actor.scale.equals(new T.Vector3(1, 1, 1)), "actor resized");
     actor.updateMatrixWorld(true);
     upperFrame.copy(chest.matrixWorld).invert();
