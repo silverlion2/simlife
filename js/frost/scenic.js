@@ -37,6 +37,38 @@ const FrostScenic = (() => {
     return { scale, dx, dy };
   }
 
+  // The full stage has two separate planes. Move the ground, feet,
+  // weapons and contact sparks as one. Meters stay at reading size.
+  function tracking(plan, route, ground, tick, feedback, rescue) {
+    const crew = plan.actors.length;
+    let centre = [0, 626, 591, 563][crew];
+    let gain = [0, 0.716, 0.612, 0.497][crew];
+    if (plan.hunt) gain = [0.28, 0.25, 0.16, 0.28][route];
+    else if (plan.search) gain = plan.boss ? 0.126 : 0.323;
+    else if (plan.elite) gain = 0.278;
+    else if (route === 3) gain = plan.boss ? 0.241 : 0.322;
+    else if (plan.boss) gain = 0.437;
+
+    // Keep the incoming runners under the hanging load. Only close in
+    // when they start to cross the line or the vanguard drives it back.
+    if (!feedback) {
+      centre = 600;
+      gain = Math.min(gain, crew === 1 ? 0.276 : 0.197);
+    } else if (rescue) {
+      const ready = smooth((beat(tick) - rescue.at + (rescue.cover ? 0.86 : 0.18)) / 1.343);
+      centre = 607 + (centre - 607) * ready;
+      gain = 0.254 + (gain - 0.254) * ready;
+    }
+    const ease = feedback ? smooth((tick - 0.066) / 0.198) * smooth((1 - tick) / 0.126) : 1;
+    const scale = 1 + ease * gain;
+    const floor = plan.search ? 389 : plan.hunt ? 401 : 404;
+    return {
+      scale,
+      dx: ease * (600 - centre) - centre * (scale - 1),
+      dy: Math.max(-478 * (scale - 1), Math.min(0, ease * (floor - ground) - ground * (scale - 1))),
+    };
+  }
+
   // Keep the instant of contact, and every following contact, unchanged.
   // The first few hundredths of a beat show the contact pose. Recover with
   // a Hermite curve whose exit slope is one, before another weapon lands.
@@ -1669,6 +1701,7 @@ const FrostScenic = (() => {
     beat,
     tick,
     watch,
+    tracking,
     contact,
     nextContact,
     morale,

@@ -239,6 +239,11 @@ async function main() {
     await hears(1);
     await action("expand");
     assert.equal(await page.getAttribute(".expand", "aria-pressed"), "true");
+    assert.equal(await page.getAttribute("#partyStage", "data-lens"), "wide");
+    await page.keyboard.press("F2");
+    await page.waitForSelector('#partyStage[data-lens="follow"]');
+    await action("partyLens");
+    assert.equal(await page.getAttribute("#partyStage", "data-lens"), "wide");
     assert.ok(!(await page.isVisible("#wallet")));
     await page.keyboard.press("Escape");
     assert.equal(await page.getAttribute(".expand", "aria-pressed"), "false");

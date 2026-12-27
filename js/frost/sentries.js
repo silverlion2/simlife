@@ -232,7 +232,7 @@ const FrostSentries = (() => {
     }
     // A moving, faceted lamp above the party. Each reply travels from the
     // actual point of contact to the cage and depletes the visible flame.
-    function lamp(c, plan, route, foot, hero, t, p, stats, mini) {
+    function lamp(c, plan, route, foot, hero, t, p, stats, mini, lens) {
       const { flame, reply, retreat } = stats;
       const hit = reply ? clamp(1 - (p - reply.at) / 0.46) : 0;
       const tone = flame > 18 ? "#ffc25f" : "#ff5836";
@@ -253,7 +253,12 @@ const FrostSentries = (() => {
             0.73 * hit,
           );
         }
-        text(c, "−" + reply.amount, x - 31, y - 10 - 39 * s, mini ? 33 : 23, "#ffa66a", "right");
+        c.save();
+        c.translate(x, y);
+        const offset = lens ? Math.max(91 - (y * lens.scale + lens.dy), -10 - 39 * s) : -10 - 39 * s;
+        if (lens) c.scale(1 / lens.scale, 1 / lens.scale);
+        text(c, "−" + reply.amount, -31, offset, mini ? 33 : 23, "#ffa66a", "right");
+        c.restore();
       }
       c.translate(x, y);
       c.rotate(0.079 * sin(t * 1.817) + hit * sin(t * 14) * 0.21);
@@ -531,12 +536,13 @@ const FrostSentries = (() => {
       }
       return { ox, sy };
     }
-    function health(c, plan, i, x, y, stats, age, last, mini) {
+    function health(c, plan, i, x, y, stats, age, last, mini, scale = 1) {
       const w = plan.boss ? 244 : 188;
       // The compact field leaves the strip below the soles available
       // (world y = 53..465). Its heading already occupies y = 53..103.
       // A raised mallet can pass straight through a stacked boss title.
-      const top = mini ? 433 : y - (plan.boss ? 282 : i === 3 ? 187 : 232);
+      const lift = plan.boss ? 282 : i === 3 ? 187 : 232;
+      const top = mini ? 433 : Math.max(plan.boss ? 69 : 95, y - lift * scale);
       const hp = stats.hp;
       const color = plan.boss ? "#ffb25b" : "#f5e3c8";
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.278))) / plan.health);

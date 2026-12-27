@@ -1223,11 +1223,25 @@ const Expedition = (() => {
       c.save();
       c.globalAlpha *= clamp(1.88 - 1.95 * q);
       const lane = mini ? 0 : hit.lane;
-      const labelX = x + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + lane * 19;
-      const labelY = plan.hunt
-        ? Math.max(175, stage.ey + 55 - 38 * q - lane * 47)
-        : stage.ey - 3 - (mini ? 25 : 46) * q - lane * 55;
+      const lens = stage.tracking;
       const through = hit.absorbed && hit.amount;
+      let anchor = x;
+      let height = stage.ey;
+      if (lens) {
+        // Undo only the dolly. Impact text stays at its normal type size
+        // and retains the direction and timing of the hit underneath.
+        c.scale(1 / lens.scale, 1 / lens.scale);
+        c.translate(-lens.dx, -lens.dy);
+        anchor = x * lens.scale + lens.dx;
+        height = Math.max(251, stage.ey * lens.scale + lens.dy);
+      }
+      const labelX = Math.min(
+        lens ? (through ? 973 : 1082) : Infinity,
+        anchor + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + lane * 19,
+      );
+      const labelY = plan.hunt
+        ? Math.max(175, height + 55 - 38 * q - lane * 47)
+        : height - 3 - (mini ? 25 : 46) * q - lane * 55;
       if (through && !mini) text(c, "甲 −" + hit.absorbed, labelX - 47, labelY, 24, "#98eaff", "left");
       text(
         c,
@@ -1525,6 +1539,7 @@ const Expedition = (() => {
       image = backgrounds[route];
     const site = s.relics?.sites[route];
     const chapter = replay?.chapter ? replay : null;
+    const track = !mini && !replay && canvas.dataset.lens === "follow";
     const trail = replay ? "" : Q.itinerary.trail(s);
     const handoff = replay ? null : Q.itinerary.handoff(s);
     const leaving = !!trail && Q.itinerary.current(s).legs[0][2] === 1;
@@ -1602,6 +1617,7 @@ const Expedition = (() => {
       const still = [
         k,
         mini,
+        track,
         feedback,
         canvas.width,
         canvas.height,
@@ -1682,7 +1698,8 @@ const Expedition = (() => {
     c.imageSmoothingQuality = mini ? "medium" : "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
-    const angle = mini && !chapter && Scenic.watch(plan, route, y, k, feedback);
+    const tracking = track && Scenic.tracking(plan, route, y, k, feedback, incident);
+    const angle = tracking || (mini && !chapter && Scenic.watch(plan, route, y, k, feedback));
     if (angle) {
       c.save();
       c.translate(angle.dx, angle.dy);
@@ -1706,7 +1723,7 @@ const Expedition = (() => {
     if (scene.signal) Scenic.relay(c, scene.signal, pan, y, weather, k, s.paused, mini, feedback);
     if (route === 3) foam(c, weather, pan, mini);
     air(c, route, weather, mini);
-    if (incident) rescue.behind(c, incident, rescueFrame, y, mini);
+    if (incident) rescue.behind(c, incident, rescueFrame, y, mini, tracking);
     Cast.transfer(c, cast, plan, x, y, p, mini, feedback, text);
     const banner = s.company.banner;
     if (banner >= 0 && s.company.pennants[banner]) {
@@ -1729,6 +1746,7 @@ const Expedition = (() => {
     const gait = walk && !rest && !mini && feedback;
     const stage = {
       mini,
+      tracking,
       feedback,
       route,
       gait,
@@ -1801,13 +1819,14 @@ const Expedition = (() => {
     duel(c, plan, x, y, t, p, walk, advance, cast.actors[0], stage);
     if (incident) rescue.front(c, incident, rescueFrame, x, y, plan.orders.offset, mini, feedback);
     if (chapter) Stage.ending(c, chapter, y);
-    if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini);
+    if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini, tracking);
     Scenic.foreground(c, route, weather, pan, mini);
     impact(c, plan, p, chapter, elapsed, stage);
     if (angle) c.restore();
     // Measurements below this point are in stage coordinates, so the
     // nameplate and the two hunt meters never drift with the background.
     const at = angle ? ex * angle.scale + angle.dx : ex;
+    const floor = angle ? y * angle.scale + angle.dy : y;
     if (chapter) {
       c.restore();
       c.restore();
@@ -1815,12 +1834,12 @@ const Expedition = (() => {
     }
     if (search) {
       if (!stats.ended || (stats.hp && !stats.retreat))
-        sentries.health(c, plan, route, ex, y, stats, age, last, mini);
+        sentries.health(c, plan, route, at, floor, stats, age, last, mini, tracking?.scale);
       if (!replay?.trial) {
         const amount = search.treasure
           ? (replay?.shards ?? Q.credit(site.shards, search.treasure))
           : (replay?.spoils ?? Q.credit(s.company.loot[route], plan.bounty));
-        sentries.treasure(c, plan, route, ex, y, t, p, stats, mini, amount);
+        sentries.treasure(c, plan, route, at, floor, t, p, stats, mini, amount);
       } else if (stats.ended) {
         c.fillStyle = "#080e1aeb";
         c.fillRect(466, 78, 268, 56);
@@ -1840,7 +1859,7 @@ const Expedition = (() => {
       );
     else if (!last?.finish) {
       // Keep the readout above the falling load through the whole shot.
-      const top = mini
+      const position = mini
         ? 105
         : incident
           ? 95
@@ -1851,6 +1870,7 @@ const Expedition = (() => {
                 ? 93
                 : 113
               : y - (boss ? 221 : 183);
+      const top = tracking ? Math.max(92, position * tracking.scale + tracking.dy) : position;
       const hp = plan.hits.reduce((v, h) => (h.at <= p ? v - h.amount : v), plan.health);
       const trail = Math.min(1, (hp + (last?.amount || 0) * (1 - clamp(age / 0.236))) / plan.health);
       const size = mini ? 227 : boss ? 210 : 162;
@@ -1872,10 +1892,10 @@ const Expedition = (() => {
       );
     } else if (dead > 0) {
       const v = clamp(age / 0.76);
-      light(c, ex, y - 34, 55, "#ffb240", 1 - v * 0.76);
+      light(c, at, floor - 34, 55, "#ffb240", 1 - v * 0.76);
       for (let j = 0; j < 7; j++) {
-        const px = ex + Math.sin(j * 32.86) * v * 89,
-          py = y - 9 - Math.abs(Math.sin(Math.PI * Math.min(1, v * (1 + 0.081 * j)))) * (47 + j * 8);
+        const px = at + Math.sin(j * 32.86) * v * 89,
+          py = floor - 9 - Math.abs(Math.sin(Math.PI * Math.min(1, v * (1 + 0.081 * j)))) * (47 + j * 8);
         c.fillStyle = "#ffd16d";
         c.beginPath();
         c.ellipse(px, py, 3.3 + Math.cos(j + v * 12), 5.4, j + v * 6, 0, tau);
@@ -1896,7 +1916,7 @@ const Expedition = (() => {
                   ? "　首领击破"
                   : ""),
           at + 30,
-          (angle ? y * angle.scale + angle.dy : y) - 99 - v * 31,
+          floor - 99 - v * 31,
           mini ? 42 : 29,
           Q.colors[route],
         );

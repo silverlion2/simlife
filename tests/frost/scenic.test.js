@@ -876,3 +876,49 @@ test("the watch moves in on a whole formation and keeps the deck, exit and fixed
       }
   assert.equal(cases, 16416);
 });
+
+test("expanded tracking holds the same formation, attack timing and full stage coverage", () => {
+  let sweeps = 0;
+  for (const type of ["patrol", "captain", "hunt", "search"])
+    for (const [route, y] of [402, 356, 373, 362].entries())
+      for (const level of [1, 2, 4])
+        for (const form of [0, 1, 2, 3]) {
+          const { plan } = battle(route, level, form, type, form + 1);
+          const before = JSON.stringify(plan);
+          const lens = (k, feedback = 1) =>
+            Scenic.tracking(
+              plan,
+              route,
+              y,
+              k,
+              feedback,
+              type === "patrol" ? { at: 1.534, cover: form % 2 === 0 } : null,
+            );
+          const still = lens(0, 0);
+          const exit = lens(1);
+          assert.equal(exit.scale, 1);
+          assert.equal(lens(0).scale, 1);
+          let prev = 1;
+          for (let j = 0; j <= 512; j++) {
+            const k = j / 512;
+            const { scale, dx, dy } = lens(k);
+            assert.deepEqual(lens(k, 0), still);
+            assert(Math.abs(prev - scale) < 0.018, "motion step");
+            prev = scale;
+            assert(dx <= 1e-8 && scale * 1200 + dx >= 1199.999, "horizontal seam");
+            assert(dy <= 1e-8 && scale * 480 + dy >= 479.999, "sky or floor seam");
+            const floor = dy + y * scale;
+            assert(floor >= 355.99 && floor < 405);
+            if (k > 0.264 && k < 0.86) {
+              assert(scale > 1.1);
+              const lead = 540 + plan.orders.offset[0] - (plan.hunt ? 34 : plan.search ? 17 : 0);
+              for (const n of plan.actors.keys())
+                assert(dx + scale * (lead + (n ? plan.orders.offset[n] : 0)) > 72, "dropped the last rank");
+              assert(dx + scale * (plan.hunt ? 734 : 775) < 953, "cut through the shield");
+            }
+            sweeps++;
+          }
+          assert.equal(JSON.stringify(plan), before);
+        }
+  assert.equal(sweeps, 98496);
+});

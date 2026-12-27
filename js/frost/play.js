@@ -932,11 +932,15 @@
     title(
       "横版远征",
       `<div class="theater">
-      <canvas id="partyStage" width="1800" height="720" aria-label="横版小队自动战斗"></canvas>
-      <button class="expand" data-act="expand" aria-label="放大远征画面" aria-pressed="false" title="放大远征画面">
+      <canvas id="partyStage" width="1800" height="720" data-lens="wide" aria-label="横版小队自动战斗"></canvas>
+      <button class="expand" data-act="expand" aria-label="放大远征画面" aria-pressed="false" title="放大远征画面　·　F2 跟拍">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
         </svg>
+      </button>
+      <button class="party-lens" data-act="partyLens" aria-label="跟拍远征" aria-pressed="false"
+        aria-keyshortcuts="F2" aria-controls="partyStage" title="F2　跟拍小队交锋">
+        <span>跟拍</span><kbd>F2</kbd>
       </button>${FrostWayside.menu(s)}</div>
       <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + FrostRoadbook.redirect(s, i, Q.names[i]) + "</span>", r === i ? "active" : "")).join("")}</div>
       <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
@@ -1881,11 +1885,24 @@
     view.inspection.enlarge(active);
     (active ? $(".showpiece canvas") : toggle).focus({ preventScroll: true });
   }
+  // The lens is a per-session preference. Leave the walk, battle ledger
+  // and picture-in-picture on their own clocks, even while resting.
+  let followParty = false;
+  function frameParty(expanded) {
+    const active = expanded && followParty;
+    const canvas = $("#partyStage");
+    const button = $(".party-lens");
+    button.setAttribute("aria-pressed", String(active));
+    button.title = active ? "F2　返回远征全景" : "F2　跟拍小队交锋";
+    canvas.dataset.lens = active ? "follow" : "wide";
+    Expedition(canvas, s, false, null, view.feedback);
+  }
   function expandParty(flag) {
     el.win.classList.toggle("expanded", flag);
     const toggle = $(".expand");
     toggle.setAttribute("aria-pressed", String(flag));
-    toggle.title = flag ? "还原远征画面" : "放大远征画面";
+    frameParty(flag);
+    toggle.title = flag ? "还原远征画面" : "放大远征画面　·　F2 跟拍";
     toggle.setAttribute("aria-label", toggle.title);
     el.content.scrollTop = 0;
     toggle.focus({ preventScroll: true });
@@ -3422,6 +3439,15 @@
       case "expand":
         expandParty(!el.win.classList.contains("expanded"));
         return;
+      case "partyLens":
+        if (!el.win.classList.contains("expanded")) {
+          followParty = true;
+          expandParty(true);
+        } else {
+          followParty = !followParty;
+          frameParty(true);
+        }
+        return;
       case "toggleMini":
         s.mini = !s.mini;
         close();
@@ -4503,6 +4529,11 @@
       if (e.code === "F11") {
         e.preventDefault();
         toggleFullscreen();
+        return;
+      }
+      if (screen === "party" && e.code === "F2") {
+        e.preventDefault();
+        act("partyLens");
         return;
       }
       if (view.frozen) {

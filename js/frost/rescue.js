@@ -250,7 +250,7 @@ const FrostRescue = (() => {
     c.restore();
   }
   function create({ text, light, pulse, burst }) {
-    function behind(c, e, q, y, mini) {
+    function behind(c, e, q, y, mini, lens) {
       c.save();
       c.lineJoin = "round";
       c.lineCap = "round";
@@ -260,7 +260,8 @@ const FrostRescue = (() => {
         const v = FrostWayside.runner(e, q, j);
         runner(c, e, v, y - 8, j);
         if (!mini && j === 0 && q.d < -0.57 && v.x > 886 && v.x < 1096) {
-          c.globalAlpha *= clamp((-0.57 - q.d) * 4);
+          const edge = lens ? clamp((1138 - v.x * lens.scale - lens.dx) / 39) : 1;
+          c.globalAlpha *= edge * clamp((-0.57 - q.d) * 4);
           const chroma = rays[e.i];
           const a = y - 133 + sin(v.phase) * 3;
           poly(c, chroma, [v.x - 8, a, v.x + 8, a, v.x, a + 9], ink, 1.3);
