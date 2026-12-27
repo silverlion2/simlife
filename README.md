@@ -139,6 +139,16 @@
 | [![站在苔岸执铃人面前，铃波开始扩散](docs/screenshots/bell-river.webp)](docs/screenshots/bell-river.webp) | [![霜页执铃人的双向缺口](docs/screenshots/bell-ice.webp)](docs/screenshots/bell-ice.webp) |
 
 <details>
+<summary>三地执铃人的全身与脚步</summary>
+
+| 苔岸 | 赤链 | 霜页 |
+| --- | --- | --- |
+| [![苔岸执铃人的绿色披巾和铜枝盔](docs/screenshots/warden-0-solo.webp)](docs/screenshots/warden-0-solo.webp) | [![赤链执铃人正举起铜铃](docs/screenshots/warden-1-solo.webp)](docs/screenshots/warden-1-solo.webp) | [![霜页执铃人站在冰桥前](docs/screenshots/warden-2-solo.webp)](docs/screenshots/warden-2-solo.webp) |
+| [前掌叠甲](docs/screenshots/warden-0-boots.webp) | [护膝铰链](docs/screenshots/warden-1-cuff.webp) | [蓝釉靴口](docs/screenshots/warden-2-leg.webp) |
+
+</details>
+
+<details>
 <summary>看渡口的月亮和铸坊对岸的引航灯</summary>
 
 [![桥头的古树和月光下的渡槽](docs/screenshots/bell-forest.webp)](docs/screenshots/bell-forest.webp)
