@@ -566,7 +566,7 @@ FrostFX.surface = (() => {
         actor.userData.worn.filter((part) => part.garment === 3),
         true,
       );
-    const spot =
+    let spot =
       boot ||
       (dressed && p.incoming?.bite && canine(actor, p, aim)) ||
       (dressed
@@ -607,6 +607,13 @@ FrostFX.surface = (() => {
               (p.part == null && ((q.arm >= 0 && q.arm !== 4) || p.source === "claw")),
           ));
     if (!spot) return aim;
+    // A direct cut can reach an exposed seam after a plate falls.
+    // Keep attached armour, counters and secondary targets authoritative.
+    const cut = view.game.art?.cut;
+    if (q.arm === 0 && cut?.id === 0 && !joint && actor.userData.champion === false) {
+      const visible = Art.glance.approachFace(view.game, p, q, cut, spot.world);
+      if (visible !== q) spot = find(actor, visible, null, true, true) || spot;
+    }
     const face =
       actor.userData.covering?.(spot, q) ??
       (dressed

@@ -1101,6 +1101,11 @@ Art.longarms = (() => {
     const skim = edge?.skin && c.age >= edge.at && Art.glance.solve(edge, body, upper, main, spot);
     const elapsed = skim ? c.age - edge.at : 0;
     const hold = skim ? 1 - ease((elapsed - 0.014) / (drop ? 0.122 : 0.116)) : 0;
+    const brace = skim ? skim.reserve * hold : approach?.reserve || 0;
+    if (brace) {
+      upper.rotation.x -= brace;
+      head.rotation.x += 0.818 * brace;
+    }
     let bounce = 0;
     if (skim) {
       spot.set(-0.631, 1.423 + (drop ? 0.041 : 0), 0.783 - 0.357 * room).lerp(skim.hand, hold);
@@ -1110,6 +1115,21 @@ Art.longarms = (() => {
         bounce *
         (0.081 - (0.119 + 0.038 * edge.elastic) * room + 0.096 * Math.max(0, 1 - skim.hand.z / 0.51));
       spot.y += bounce * (drop ? 0.148 : 0.046);
+      // As the blade recoils high, sweep the crossguard outside the brow.
+      if (drop) spot.x -= 0.123 * bounce * ease((spot.y - 1.475) / 0.26);
+      else {
+        const high = ease((skim.hand.y - 1.85) / 0.29);
+        spot.x -= 0.192 * bounce * high;
+        spot.z += 0.121 * bounce * (high + ease((skim.hand.x - 0.045) / 0.153));
+        // Keep the cuff and both quillons ahead of the turning breastplate.
+        v.copy(spot).sub(upper.position).applyQuaternion(inv.copy(upper.quaternion).invert());
+        const cross = bounce * ease((v.x - 0.083) / 0.15);
+        if (cross) {
+          v.x -= 0.12 * cross;
+          v.z += 0.08 * cross;
+          spot.copy(v).applyQuaternion(upper.quaternion).add(upper.position);
+        }
+      }
     }
     if (!aim && !approach && !hit && !c.fixture) {
       // A sweeping arm has to pass in front of the *turned* cuirass.
@@ -1140,6 +1160,19 @@ Art.longarms = (() => {
           v.z = room;
           spot.copy(v).applyQuaternion(upper.quaternion).add(upper.position);
         }
+      }
+    }
+    if (approach && !skim) {
+      // Chamber the elbow while the chest tips into the strike.
+      // Only the final, measured contact may need a straight arm.
+      v.copy(spot)
+        .sub(upper.position)
+        .applyQuaternion(inv.copy(upper.quaternion).invert())
+        .sub(main.upper.position);
+      const reach = v.length();
+      if (reach > 0.636) {
+        v.setLength(0.636 + 0.115 * Math.tanh((reach - 0.636) / 0.115));
+        spot.copy(v.add(main.upper.position)).applyQuaternion(upper.quaternion).add(upper.position);
       }
     }
     reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53 - 0.247 * close));

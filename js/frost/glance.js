@@ -76,11 +76,18 @@ Art.glance = (() => {
     if (normal.dot(local) > 0.05) local.lerp(normal, 0.224).normalize();
     const old = previews.get(cut);
     const lead =
-      !preview && old?.actor === actor && spot.world.distanceTo(old.point) < 0.427 ? old.result : null;
+      !preview && old?.actor === actor && !old.result.feint && spot.world.distanceTo(old.point) < 0.427
+        ? old.result
+        : null;
     return {
       actor,
       pick,
       lead,
+      // A moving plate may turn or give way between the initial
+      // estimate and the real strike. It can guide the arm, but only
+      // a nearby facet may also constrain the blade's orientation.
+      carry: !preview && !lead && old?.actor === actor ? old.result : null,
+      preview,
       sign: cut.sign,
       overhead: cut.overhead,
       cloud: points,
@@ -115,6 +122,7 @@ Art.glance = (() => {
     axis: vec(),
     rotation: new T.Quaternion(),
     cost: 0,
+    risk: 0,
   }));
   const lowerCost = (a, b) => a.cost - b.cost;
   const order = [];
@@ -240,29 +248,86 @@ Art.glance = (() => {
     }
     return true;
   }
-  function solve(mark, body, upper, main, desired) {
+  const back = new T.Quaternion(),
+    palm = vec(),
+    shaft = vec(),
+    chamber = vec(),
+    fork = vec();
+  const brace = { position: vec(), quaternion: new T.Quaternion() },
+    tilt = new T.Quaternion();
+  // Measure the gauntlet and counterweight against the moving
+  // breastplate. A hand in front of the feet can still be behind
+  // the sternum once the wearer turns or pitches forward.
+  function inside(upper, extension) {
+    palm.copy(hand).sub(upper.position).applyQuaternion(back);
+    shaft.copy(axis).applyQuaternion(back);
+    const side = max(0, -palm.x);
+    const front = max(0, palm.z);
+    const guard = 0.438 - Math.hypot(side, front);
+    // A hilt can pass outside the ribs while the forward quillon
+    // still cuts through the shoulder. Sample the nearest point of
+    // the steel in the horizontal plane, in the moving chest frame.
+    const k = clamp(
+      -(palm.x * shaft.x + palm.z * shaft.z) / max(0.0001, shaft.x ** 2 + shaft.z ** 2),
+      0.163,
+      1.18,
+    );
+    const y = palm.y + k * shaft.y;
+    const bar = (y < 1.988 ? 0.463 : 0.351) - Math.hypot(palm.x + k * shaft.x, palm.z + k * shaft.z);
+    // The sword's bowed quillons can be wider than the glove.
+    fork.copy(out).applyQuaternion(back);
+    let horn = 0;
+    for (let s = -1; s <= 1; s += 2) {
+      const y = palm.y + 0.35 * shaft.y + s * 0.348 * fork.y;
+      const r = y > 2.05 ? 0.272 : y < 1.02 ? 0.292 : 0.386;
+      horn = max(
+        horn,
+        r -
+          Math.hypot(
+            palm.x + 0.35 * shaft.x + s * 0.348 * fork.x,
+            palm.z + 0.35 * shaft.z + s * 0.348 * fork.z,
+          ),
+      );
+    }
+    const fold = max(0, palm.x - 0.142) * clamp((0.817 - palm.z) / 0.183, 0, 1);
+    palm.addScaledVector(shaft, -0.31);
+    const weight = 0.359 + 0.054 * clamp((1.421 - palm.y) / 0.256, 0, 1) - Math.hypot(palm.x, max(0, palm.z));
+    return max(0, guard, weight, max(bar, horn, fold) * extension);
+  }
+  function fit(mark, body, upper, main, desired, reserve) {
     const skin = mark.skin;
-    if (!skin) return null;
-    if (skin.solved !== undefined) return skin.solved;
-    const { normal, cloud, rare, lead } = skin;
+    const { normal, cloud, rare, lead, carry } = skin;
     socket.set(mark.x, mark.y, mark.z).sub(body.position);
     arm.copy(main.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
     relative.subVectors(socket, arm);
     goal.subVectors(socket, desired);
     const length = relative.length();
-    if (length < 0.03 || length > 2.84) {
-      skin.cloud = null;
-      return (skin.solved = false);
-    }
+    if (length < 0.03 || length > 2.84) return null;
     base.copy(relative).normalize();
     across.crossVectors(up, base);
     if (across.lengthSq() < 0.0001) across.set(1, 0, 0);
     across.normalize();
     vertical.crossVectors(base, across);
     order.length = 0;
+    back.copy(upper.quaternion).invert();
+    // On the far side of a return slash a thrust with the tip can
+    // look viable until the other guard turns. Prefer a line to the
+    // broader cutting section, leaving room for the elbow to follow.
+    // In a clinch the guard is held against the breastplate. Make room
+    // for the steel as the elbow starts to extend beyond the shield.
+    const extension = clamp((socket.z - 1.016) / 0.36, 0, 1);
+    const wing = skin.preview && !skin.overhead ? clamp((mark.x - 0.789) / 0.573, 0, 1) : 0;
     function offer(cost) {
+      if (wing) {
+        const station = socket.dot(axis) - hand.dot(axis);
+        cost +=
+          wing *
+          wing *
+          (12 * (station - 1.575) ** 2 + 4.91 * (hand.z - 0.684) ** 2 + 3.72 * (hand.y - 1.526) ** 2);
+      }
       const q = candidates[order.length];
-      q.cost = cost;
+      q.risk = inside(upper, extension);
+      q.cost = cost + 24 * q.risk;
       q.hand.copy(hand);
       q.axis.copy(axis);
       q.rotation.setFromRotationMatrix(matrix.makeBasis(out, axis, flat));
@@ -272,7 +337,9 @@ Art.glance = (() => {
     // On every ray, the two line/sphere intersections bound the part
     // of the blade that can sit on the target.
     function continuity() {
-      return lead ? 1.64 * hand.distanceToSquared(lead.hand) + 3.75 * (1 - axis.dot(lead.axis)) : 0;
+      if (lead) return 1.64 * hand.distanceToSquared(lead.hand) + 3.75 * (1 - axis.dot(lead.axis));
+      if (carry) return 2.31 * hand.distanceToSquared(carry.hand) + 0.636 * (1 - axis.dot(carry.axis));
+      return 0;
     }
     function reachPoint() {
       // When only the point can reach, its contact lies ahead of the
@@ -280,7 +347,12 @@ Art.glance = (() => {
       const station = 1.937;
       hand.copy(socket).addScaledVector(axis, -station);
       const d = hand.distanceToSquared(arm);
-      if (d > 0.84 ** 2 || d < 0.165 ** 2 || hand.z < -0.127 || (hand.z < 0.38 && abs(hand.x) < 0.49))
+      if (
+        d > 0.84 ** 2 ||
+        d < 0.165 ** 2 ||
+        hand.z < -0.127 ||
+        (!reserve && hand.z < 0.38 && abs(hand.x) < 0.49)
+      )
         return false;
       const cost =
         continuity() + 0.111 + hand.distanceToSquared(desired) * 0.227 + max(0, 0.41 - hand.z) * 0.283;
@@ -297,7 +369,7 @@ Art.glance = (() => {
       offer(cost);
       return true;
     }
-    function candidate() {
+    function candidate(prefer = goal) {
       const l = relative.dot(axis);
       if (l < -0.238 || axis.y < -0.748) return;
       out.copy(normal).addScaledVector(axis, -normal.dot(axis));
@@ -319,7 +391,7 @@ Art.glance = (() => {
       // Both grip stations use the same narrow cross-section of the
       // defence. Project each cell once, even when testing the end of
       // the reachable range as well as the wrist's preferred location.
-      const first = clamp(max(0.835, goal.dot(axis)), t0, t1);
+      const first = clamp(max(0.835, prefer.dot(axis)), t0, t1);
       const second = t1 >= 1.44 && t1 - first >= 0.072;
       let shift0 = width(first, rare) + 0.011;
       let shift1 = second ? width(t1, rare) + 0.011 : Infinity;
@@ -353,8 +425,11 @@ Art.glance = (() => {
           continue;
         const torso = max(0, 0.432 - hand.z) * max(0, 0.626 - abs(hand.x));
         const mismatch = axis.dot(goal) / max(0.02, goal.length());
+        // A glancing angle is legitimate, but a large lateral gap
+        // leaves the impact visibly floating away from the cutting edge.
         const cost =
           continuity() +
+          max(0, shift - 0.275) * 296 +
           max(0, shift - r - 0.063) * 25.11 +
           (!skin.overhead ? max(0, -skin.sign * axis.x) * 0.331 : 0) +
           (shift - r) * 6.83 +
@@ -370,6 +445,18 @@ Art.glance = (() => {
     if (lead) {
       axis.copy(lead.axis);
       candidate();
+    }
+    // On an oblique cleave the old grip can fall between samples of
+    // the shoulder cone. Try the marked facet from that moving hand.
+    const prior = lead || carry;
+    // At grappling distance the shield-side grip already governs the
+    // lever and the old hand position can point into the other guard.
+    if (prior && socket.z > 1.09) {
+      const forward = chamber.subVectors(socket, prior.hand);
+      axis.copy(forward).normalize();
+      candidate(forward);
+      axis.lerp(prior.axis, 0.5).normalize();
+      candidate(forward);
     }
     axis.copy(base);
     candidate();
@@ -387,15 +474,39 @@ Art.glance = (() => {
         candidate();
       }
     }
-    skin.cloud = null;
     order.sort(lowerCost);
     const chosen = order.find((q) => {
       axis.copy(q.axis);
       hand.copy(q.hand);
       return clearEdge(skin);
     });
-    if (!chosen) return (skin.solved = false);
-    const best = { hand: chosen.hand.clone(), axis: chosen.axis.clone(), rotation: chosen.rotation.clone() };
+    if (!chosen) return null;
+    return {
+      hand: chosen.hand.clone(),
+      axis: chosen.axis.clone(),
+      rotation: chosen.rotation.clone(),
+      risk: chosen.risk,
+      reserve,
+    };
+  }
+  function solve(mark, body, upper, main, desired) {
+    const skin = mark.skin;
+    if (!skin) return null;
+    if (skin.solved !== undefined) return skin.solved;
+    const { lead } = skin;
+    let best = fit(mark, body, upper, main, desired, 0);
+    // At close quarters a moving shield can occupy every line from
+    // the usual grip. Raise the chest and try the same marked facet
+    // from the actual new shoulder, with unchanged reach and guard.
+    if (relative.lengthSq() < 2.651 ** 2 && (!best || best.risk > 0.082 || skin.carry?.reserve)) {
+      const pitch = 0.463;
+      brace.position.copy(upper.position);
+      brace.quaternion.copy(upper.quaternion).premultiply(tilt.setFromAxisAngle(north, -pitch));
+      const trial = fit(mark, body, brace, main, desired, pitch);
+      if (trial && trial.risk < 0.039) best = trial;
+    }
+    skin.cloud = null;
+    if (!best) return (skin.solved = false);
     // Preserve the same face of a double-edged sword throughout a stroke.
     const lateral = vec().set(1, 0, 0).applyQuaternion(best.rotation);
     const reference = lead
@@ -411,9 +522,43 @@ Art.glance = (() => {
   const previews = new WeakMap();
   const dummy = { position: vec() },
     frame = { position: vec(), quaternion: new T.Quaternion() };
-  const handBone = { upper: { position: new T.Vector3(-0.39, 1.646, 0) } };
+  const { shoulder, acromion } = Art.physique.body;
+  const handBone = { upper: { position: new T.Vector3(-shoulder, acromion, 0) } };
   const expect = vec(),
     angles = new T.Euler();
+  // A moving guard can hide the predicted facet at the start of
+  // the stroke. Chamber the sword just outside the nearer rim. This
+  // guides the approach only, never the contact or the damage test.
+  function covered(mark) {
+    const { skin } = mark;
+    if (mark.z < 1.43 || mark.z > 2.614 || Math.abs(mark.x) > 0.718) return null;
+    // Stay wide on a descending stroke. On a tight lateral cut
+    // leave the quillons in front of the breastplate instead.
+    const tight = mark.z < 1.87 || skin.overhead;
+    if (skin.overhead) hand.set(-0.764, 1.911, 0.187);
+    else if (tight) hand.set(-0.821, 1.784, 0.716);
+    else hand.set(-0.278, 1.612, 0.289);
+    socket.set(mark.x, mark.y, mark.z).sub(dummy.position);
+    const lead = skin.normal.x < 0 ? -1 : 1;
+    for (const side of [1, -1, 2, -2, 3, -3, 4, -4]) {
+      axis.subVectors(socket, hand).normalize();
+      axis.x += 0.102 * side * lead;
+      axis.normalize();
+      if (!clearEdge(skin)) continue;
+      out.copy(skin.normal).projectOnPlane(axis);
+      if (out.lengthSq() < 1e-6) continue;
+      out.normalize();
+      flat.crossVectors(out, axis);
+      return {
+        hand: hand.clone(),
+        axis: axis.clone(),
+        rotation: new T.Quaternion().setFromRotationMatrix(matrix.makeBasis(out, axis, flat)),
+        reserve: tight ? 0 : 0.426,
+        feint: true,
+      };
+    }
+    return null;
+  }
   function plan(g, cut, at, actor, p, spot) {
     const skin = capture(g, actor, p, spot, true);
     if (!skin) return;
@@ -441,7 +586,7 @@ Art.glance = (() => {
       1.282 + 0.317 * sin(f.tilt),
       0.757 * cos(f.yaw * 0.809) + f.shift,
     );
-    const result = solve(mark, dummy, frame, handBone, expect);
+    const result = solve(mark, dummy, frame, handBone, expect) || covered(mark);
     if (result) previews.set(cut, { at, result, actor, point: spot.world.clone(), z: mark.z });
   }
   const raised = vec(),
@@ -465,6 +610,22 @@ Art.glance = (() => {
       .set(-0.604 - 0.11 * c.sign, 1.55 + (c.overhead ? 0.32 : 0), 0.685 - 0.227 * near)
       .lerp(result.hand, ease);
     guide.z += (0.281 * flex - 0.031 - 0.041 * near) * sin(Math.PI * u);
+    // A high, close deflection can move below the visor during
+    // the windup. Lead with a bent elbow rather than reaching behind
+    // the helmet for a position the guard may already have vacated.
+    const close = 1 - blend(clamp((forecast.z - 1.81) / 0.45, 0, 1));
+    const high = close * blend(clamp((result.hand.y - 2.081) / 0.18, 0, 1)) * ease;
+    guide.y -= max(0, guide.y - 1.78) * high;
+    guide.x -= max(0, guide.x + 0.693) * high;
+    guide.z += (0.267 - guide.z) * 0.523 * high;
+    // If a close guard forces the overhead line behind the
+    // shoulder, keep the forearm folded in front until impact.
+    if (c.overhead && result.hand.z < 0.19) {
+      const block = close * ease * blend(clamp((0.19 - result.hand.z) / 0.28, 0, 1));
+      guide.x += (-0.31 - guide.x) * block;
+      guide.y += (1.572 - guide.y) * block;
+      guide.z += (0.613 - guide.z) * block;
+    }
     spot.lerp(guide, weight);
     toward.copy(up).applyQuaternion(result.rotation);
     raised.set(-0.742 * c.sign, c.overhead ? 1.67 : 0.62, 0.136).normalize();
@@ -472,9 +633,16 @@ Art.glance = (() => {
     swing.y += (0.217 + 0.446 * max(0, -0.295 - raised.dot(toward))) * sin(Math.PI * u);
     swing.z -=
       (0.173 - 0.058 * flex + 0.067 * near + 0.314 * max(0, result.hand.y - 1.603)) * sin(Math.PI * u);
+    // A turning guard can briefly expose a steep downward line.
+    // Keep the point ahead of the wrist until the true face is known.
+    if (!c.overhead) {
+      const plunge =
+        blend(clamp((-result.axis.y - 0.48) / 0.211, 0, 1)) * blend(clamp((forecast.z - 1.12) / 0.226, 0, 1));
+      swing.y += plunge * max(0, -0.24 * Math.hypot(swing.x, swing.z) - swing.y);
+    }
     swing.normalize();
     guideRotation.copy(result.rotation).premultiply(guideTurn.setFromUnitVectors(toward, swing));
-    return { rotation: guideRotation, weight };
+    return { rotation: guideRotation, weight, reserve: result.reserve * ease * weight };
   }
   const north = vec().set(1, 0, 0),
     transported = vec(),
@@ -494,7 +662,15 @@ Art.glance = (() => {
     const start = roll(resting);
     const q = start > 1.47 ? start - 2 * Math.PI : start;
     const raw = roll(link.rotation);
-    const end = raw + Math.round((-1.66 - raw) / Math.PI) * Math.PI;
+    // Both edges cut. Continue the roll already shown in the backswing
+    // when the true facet shifts across the seam between the two faces.
+    const preview = previews.get(c)?.result;
+    let target = -1.66;
+    if (preview && preview !== link) {
+      const early = roll(preview.rotation);
+      target = early + Math.round((target - early) / Math.PI) * Math.PI;
+    }
+    const end = raw + Math.round((target - raw) / Math.PI) * Math.PI;
     // Wind the palm over the approach, even after the elbow reaches
     // its lead pose. Rolling entirely in the first 30 ms snaps the wrist.
     const at = mark?.at ?? previews.get(c)?.at ?? c.wind;
@@ -626,5 +802,44 @@ Art.glance = (() => {
     clash.set(amount * sides[best], 1, amount * depths[best]).normalize();
     weapon.quaternion.multiply(adjust.setFromUnitVectors(up, clash));
   }
-  return { roll, clearLine, cloud, capture, solve, plan, approach, orient, space, bound };
+  // An oblique cut can pick the far side of a turned cuirass.
+  // Cast again only when the first mark is buried at least a blade
+  // width beyond the aim, measured from the actual sword shoulder.
+  function approachFace(g, p, q, c, exposed) {
+    if (
+      q.arm !== 0 ||
+      c.id !== 0 ||
+      !Number.isFinite(c.angle) ||
+      c.crossing ||
+      c.special ||
+      c.wide ||
+      p.source !== "blade" ||
+      p.defender ||
+      p.block ||
+      p.pommel ||
+      p.entry ||
+      (p.part != null && !p.gap) ||
+      !c.bite ||
+      c.bite.point !== p.point
+    )
+      return q;
+    const x = q.x - g.h.x,
+      z = q.z - g.h.z,
+      sn = sin(c.angle),
+      cs = cos(c.angle);
+    const dx = x + shoulder * cs,
+      dz = z - shoulder * sn;
+    if (cos(q.normal - Math.atan2(dx, dz)) > 0.718) return q;
+    if ((exposed.x - q.x) * dx + (exposed.z - q.z) * dz <= 0.082 * Math.hypot(dx, dz)) return q;
+    // Follow the free hand lane on the outside of the shield arm.
+    const reach = x + 0.56 * cs,
+      depth = z - 0.56 * sn;
+    return {
+      ...q,
+      normal: Math.atan2(reach, depth),
+      vertical: ((q.y - 1.57) * 4.9) / max(0.73, Math.hypot(reach, depth)),
+      pad: 0.983,
+    };
+  }
+  return { approachFace, roll, clearLine, cloud, capture, solve, plan, approach, orient, space, bound };
 })();
