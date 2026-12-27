@@ -1011,6 +1011,97 @@ test("the pike is carried by a bent wrist clear of the vambrace, knees and pavin
     }
 });
 
+test("the right hand finds the moving visor or spectacles with fixed-length bones on both street meshes", () => {
+  const m = new T.Matrix4(),
+    p = new T.Vector3();
+  for (const i of [0, 4])
+    for (const close of [false, true]) {
+      const person = A.neighbor(i, undefined, close, true);
+      const u = person.userData,
+        head = u.expression.head;
+      const hand = person.getObjectByName("right-bracer");
+      const finger = u.hitSurface.parts.filter((part) => part.joint === hand);
+      const elbow = hand.position.clone();
+      // Model-space contact centre on the rolled lower edge or the temple wire.
+      const mark = i === 0 ? new T.Vector3(0.104, 0.056, 0.127) : new T.Vector3(0.09, -0.009, 0.143);
+      for (const facing of [-0.93, -0.69, 0, 0.73, 0.93]) {
+        for (const age of [0.37, 3.11, 5.713]) {
+          u.stride(age, age * 0.411, age > 5 ? 0 : 0.3, facing, 1);
+          person.updateMatrixWorld(true);
+          const touch = mark.clone().applyMatrix4(head.matrixWorld);
+          m.copy(hand.matrixWorld);
+          let nearest = 1;
+          for (const { p: xyz } of finger)
+            for (let j = 0; j < xyz.length; j += 3) {
+              if (xyz[j + 1] > -0.38) continue;
+              nearest = Math.min(nearest, p.fromArray(xyz, j).applyMatrix4(m).distanceTo(touch));
+            }
+          assert(nearest < 0.014, "fingertip drift " + i + " " + nearest);
+          near(hand.position.distanceTo(elbow), 0);
+          for (const joint of [hand, hand.parent]) near(joint.scale.distanceTo(p.set(1, 1, 1)), 0);
+        }
+      }
+      A.release(person);
+    }
+});
+
+test("sword hilts clear the swinging bracer as both watch officers change stance", () => {
+  const m = new T.Matrix4(),
+    v = new T.Vector3();
+  for (const i of [0, 3])
+    for (const close of [false, true]) {
+      const person = A.neighbor(i, undefined, close, true);
+      const u = person.userData,
+        hand = person.getObjectByName("right-bracer");
+      const sword = person.getObjectByName("watch-hanger");
+      const parts = u.hitSurface.parts.filter((part) => part.joint === sword);
+      let gap = 1;
+      for (let k = 0; k < 32; k++) {
+        const phase = (k * Math.PI) / 12;
+        const greet = Math.max(0, (k - 23) / 8);
+        u.stride(phase * 0.717, phase, k < 24 ? 1 : 0, Math.sin(phase), greet);
+        person.updateMatrixWorld(true);
+        m.copy(hand.matrixWorld).invert().multiply(sword.matrixWorld);
+        // Test the sword vertices in elbow space against the cylindrical
+        // bracer and the flared ends of the cuff.
+        for (const { p } of parts)
+          for (let j = 0; j < p.length; j += 3) {
+            v.fromArray(p, j).applyMatrix4(m);
+            const y = Math.max(-0.227, Math.min(-0.02, v.y));
+            gap = Math.min(gap, Math.hypot(v.x, v.y - y, v.z) - 0.05);
+          }
+      }
+      assert(gap > 0.003 && gap < 0.15, "bracer clearance " + i + " " + gap);
+      A.release(person);
+    }
+});
+
+test("the herbalist and tailor carry their wares in the free hand and leave them in town", () => {
+  for (const i of [2, 4]) {
+    const key = i === 2 ? "herbalist-starleaf" : "tailor-bobbin";
+    for (const detail of [false, true]) {
+      const person = A.neighbor(i, undefined, detail, true);
+      const prop = person.getObjectByName(key);
+      assert.equal(prop.parent, person.getObjectByName("left-bracer"));
+      const at = new T.Vector3(),
+        first = prop.getWorldPosition(at).clone();
+      const grip = prop.position.clone();
+      assert(grip.y < -0.33 && grip.y > -0.397);
+      person.userData.stride(0.536, 1.42, 0.946, 0.33, 0);
+      assert(prop.getWorldPosition(at).distanceTo(first) > 0.012);
+      person.userData.stride(1.437, 1.42, 0, 0, 1);
+      near(prop.position.distanceTo(grip), 0);
+      assert(person.userData.hitSurface.parts.some((p) => p.joint === prop && p.p.length > 100));
+      A.release(person);
+    }
+    const palette = [0xb67d55, 0x473021, 0x926746, 0x694129, 0xa37145, 0x261918, 0x1d3232, 1.023, 1.013];
+    palette[0] = A.complexion(palette[0]);
+    const rescue = A.neighbor(i, palette, true, true);
+    assert(!rescue.getObjectByName(key));
+    A.release(rescue);
+  }
+});
+
 test("street drivers keep their badge, blink and independent dyes below inspection range", () => {
   const looks = new Set();
   for (let i = 0; i < 4; i++) {

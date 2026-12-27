@@ -821,6 +821,16 @@ Art.streetcraft = (() => {
     foot.box(saddle, 0, 0.025, 0.036, 0.149, 0.029, 0.11, 0.358);
     return mount(parent, Art.neighbor.cut(foot, 0.82, 1, 1));
   }
+  // The leading and trailing boots settle at different angles. Leave the
+  // pivot at the ankle so that a weight transfer moves neither sole.
+  const station = [
+    [0.132, -0.116, 0.326, 0.148],
+    [0.093, 0.079, 0.161, 0.293],
+    [0.102, -0.081, 0.273, 0.107],
+    [0.125, 0.112, 0.107, 0.389],
+    [0.112, -0.069, 0.258, 0.122],
+    [0.099, 0.087, 0.183, 0.267],
+  ];
   function leg(parent, d, far = false, armoured = false) {
     const thigh = new Form(),
       shin = new Form();
@@ -899,7 +909,7 @@ Art.streetcraft = (() => {
       hip,
       knee,
       shoe,
-      target(frame, phase, pace, turn, lean) {
+      target(frame, phase, pace, turn, lean, foot = null, rest = 0) {
         hip.set(d * 0.088, 0, 0).applyMatrix4(frame);
         const stride = stance(phase, d);
         const roll = stride.pitch * pace;
@@ -910,11 +920,12 @@ Art.streetcraft = (() => {
           0.098 * cos(roll) + (0.19 * (roll > 0 ? 1 : 0) - 0.067 * (roll < 0 ? 1 : 0)) * sin(roll),
         );
         shoe.position.set(
-          d * (0.094 + pace * 0.008) + stride.z * turn * 0.116,
+          d * (0.094 + pace * 0.008 + (foot ? (foot[0] - 0.094) * rest : 0)) + stride.z * turn * 0.116,
           lift + stride.height * pace,
-          0.018 + stride.z * pace + d * 0.069 * (1 - pace),
+          0.018 + stride.z * pace + d * (0.069 * (1 - pace) + (foot ? (foot[1] - 0.069) * rest : 0)),
         );
-        shoe.rotation.set(roll, 0.077 * d + turn * 0.096, -0.017 * lean);
+        const splay = foot ? rest * (foot[d < 0 ? 2 : 3] - 0.077) : 0;
+        shoe.rotation.set(roll, (0.077 + splay) * d + turn * 0.096, -0.017 * lean);
         const reachSq =
           (knee.a + knee.b - 0.002) ** 2 - (hip.x - shoe.position.x) ** 2 - (hip.z - shoe.position.z) ** 2;
         return max(0, hip.y - shoe.position.y - sqrt(max(0, reachSq)));
@@ -947,13 +958,55 @@ Art.streetcraft = (() => {
   // Named residents retain the same dyes, face, proportions and speech
   // gestures as their conversation portraits. Only the approaching actor
   // receives finger joints and independently planted boots.
-  function fingers(f, i, d, palm) {
+  function grasp(f, ink, seam, bare) {
+    // In pattern space +Z runs along the spindle and the radius at
+    // the grip is 19 mm. Wrap every fingertip underneath it. Keep the
+    // knuckle seam on the outside and overlap the thumb at the top.
+    f.sweep(
+      ink,
+      [
+        [0, -0.215, 0, 0.041],
+        [0, -0.243, 0.004, 0.047],
+        [-0.01, -0.278, 0.009, 0.039],
+      ],
+      10,
+    );
+    f.orb(ink, -0.009, -0.281, 0.007, 0.084, 0.069, 0.117);
+    for (let j = 0; j < 4; j++) {
+      const z = 0.037 - 0.025 * j;
+      const end = j === 3 ? 0.011 : 0.022;
+      const finger = [
+        [-0.025, -0.281, z, 0.017],
+        [-0.038, -0.309, z, 0.015],
+        [-0.032, -0.337, z, 0.013],
+        [-0.014, -0.357, z, 0.012],
+        [end, -0.356, z, 0.011],
+        [end + 0.015, -0.343, z, 0.009],
+      ];
+      f.sweep(ink, finger, 7);
+      f.rock(seam, end + 0.019, -0.348, z, 0.011, 0.011, 0.013);
+      if (!bare) f.rock(pewter, -0.043, -0.309, z, 0.021, 0.023, 0.019);
+    }
+    f.sweep(
+      ink,
+      [
+        [0.011, -0.264, 0.028, 0.019],
+        [0.033, -0.293, 0.049, 0.021],
+        [0.045, -0.327, 0.043, 0.017],
+        [0.038, -0.345, 0.022, 0.014],
+      ],
+      8,
+    );
+    f.rock(seam, 0.05, -0.344, 0.024, 0.013, 0.012, 0.018);
+  }
+  function fingers(f, i, d, palm, trade = false) {
     const glass = i === 5 && d > 0;
     const bare = i === 1 || i === 4 || i === 5;
     const skin = bare ? palm : hide(0x4b2c21);
     const seam = bare
       ? complexion(new T.Color(palm.tint ?? palm).lerp(new T.Color(0xefbdac), 0.43).getHex())
       : saddle;
+    if (trade) return grasp(f, skin, seam, bare);
     f.sweep(
       skin,
       [
@@ -1085,15 +1138,17 @@ Art.streetcraft = (() => {
   function walker(root, i, far = false) {
     const feet = sides.map((d) => leg(root, d, far, i === 0 || i === 3));
     const frame = new T.Matrix4();
-    const walk = (hips, phase, strength, pivot = 0) => {
+    const walk = (hips, phase, strength, pivot = 0, balance = 0) => {
       const pace = strength * (Art.neighbor.stepReach[i] ?? 1);
       const p = phase - half;
       const lean = sin(p) * pace;
       const lift = 0.943 - (0.013 + 0.018 * cos(p * 2)) * pace;
-      const side = lean * 0.023;
+      const rest = balance ? (1 - strength) ** 2 : 0;
+      const side = lean * 0.023 + balance * rest;
       frame.makeTranslation(side, lift, 0);
       let drop = 0;
-      for (const f of feet) drop = max(drop, f.target(frame, p, pace, sin(pi * pivot), lean));
+      for (const f of feet)
+        drop = max(drop, f.target(frame, p, pace, sin(pi * pivot), lean, station[i], rest));
       for (const f of feet) f.plant(drop);
       hips.position.x = side;
       hips.position.y = lift - drop - Art.neighbor.hip;

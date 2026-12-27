@@ -1663,7 +1663,7 @@ Art.neighbor = (() => {
   // The scabbard hangs from a leather frog, outside the flexible coat.
   // Sway the whole fitting about the belt instead of bending the blade
   // with the moving knee.
-  function hanger(body, portrait) {
+  function hanger(body, portrait, duty) {
     const f = new Form(),
       n = portrait ? 10 : 6;
     const rim = alloy(0x856e4e),
@@ -1801,10 +1801,17 @@ Art.neighbor = (() => {
         line.push([0.016 * Math.sin(k * 0.854), -0.022 + 0.00187 * k, 0.016 * Math.cos(k * 0.854), 0.0021]);
       f.sweep(leather, line, 4);
     }
-    const group = mount(body, f, 0.186, 1.036, -0.014);
+    // On patrol the crossguard runs fore-and-aft along the hip. A
+    // transverse guard would go directly through a swinging vambrace.
+    const group = mount(body, f, duty ? 0.188 : 0.186, 1.036, duty ? -0.032 : -0.014);
     group.name = "watch-hanger";
     return (step) => {
-      group.rotation.set(0.617 + 0.137 * step, 0.078, 0.124 + 0.037 * step);
+      group.rotation.set(
+        0.617 + 0.137 * step,
+        duty ? -1.364 : 0.078,
+        (duty ? 0.156 : 0.124) + 0.037 * step,
+        duty ? "ZXY" : "XYZ",
+      );
     };
   }
   function mantle(f, coat, lining, portrait, guard) {
@@ -2746,10 +2753,174 @@ Art.neighbor = (() => {
       flag.rotation.z = 0.062 * Math.sin(2.37 * time);
     };
   }
+  // The crops gathered for the herb plot have split silver tips. Carry
+  // the stems under the thumb and tie them below the lowest node.
+  function starleaf(f, close) {
+    const leafGreen = 0x487454,
+      dew = 0xb5c08b,
+      n = close ? 8 : 5;
+    f.turn(
+      0x566746,
+      0,
+      0,
+      0,
+      [
+        [-0.102, 0.012],
+        [0.045, 0.014],
+        [0.117, 0.009],
+      ],
+      1,
+      n,
+    );
+    f.turn(
+      0x97431e,
+      0,
+      0,
+      0,
+      [
+        [0.048, 0.016],
+        [0.057, 0.017],
+        [0.063, 0.014],
+      ],
+      1,
+      n,
+    );
+    for (const side of [-1, 0, 1]) {
+      const sprout = [side * 0.039, side ? (side < 0 ? 0.174 : 0.197) : 0.237, side ? 0.018 : -0.013];
+      f.sweep(
+        leafGreen,
+        [
+          [0, 0.067, 0, 0.005],
+          [side * 0.014, 0.149, 0, 0.004],
+          [...sprout, 0.003],
+        ],
+        n,
+      );
+      for (let q = 0; q < 5; q++) {
+        const a = (q * tau) / 5 + 0.61 * side;
+        const radius = (side ? 0.031 : 0.037) * (q === 0 ? 1.145 : 1);
+        const [x, y, z] = sprout;
+        leaf(
+          f,
+          0x6d8e65,
+          dew,
+          sprout,
+          [x + Math.cos(a) * radius, y + Math.sin(a) * radius, z + 0.014],
+          radius * 0.32,
+        );
+      }
+      f.rock(0xd2c9ee, sprout[0], sprout[1], sprout[2] + 0.01, 0.019, 0.017, 0.023);
+      f.rock(0x8968aa, sprout[0], sprout[1] + 0.007, sprout[2] + 0.004, 0.026, 0.021, 0.018);
+      if (close) {
+        const a = [side * 0.009, 0.101, 0.007],
+          b = [side * 0.069 - 0.012, 0.14 - side * 0.019, 0.028];
+        f.sweep(
+          leafGreen,
+          [
+            [0, -0.019, 0, 0.004],
+            [side * 0.007, -0.099, 0, 0.004],
+            [side * 0.019, -0.122 + 0.008 * side, 0.005, 0.0025],
+          ],
+          5,
+        );
+        leaf(f, leafGreen, 0x698e4e, a, b, 0.017, dew);
+        f.sweep(
+          0xbe8a4b,
+          [
+            [0.015, 0.051, 0, 0.003],
+            [0, 0.054, 0.017, 0.003],
+            [-0.014, 0.063, 0.007, 0.003],
+          ],
+          5,
+        );
+      }
+    }
+    if (close)
+      for (const d of both) {
+        f.sweep(
+          Art.pelt(0x96341a),
+          [
+            [0, 0.062, 0.017, 0.005],
+            [d * 0.014, 0.049, 0.021, 0.004],
+            [d * 0.021, 0.029, 0.024, 0.003],
+          ],
+          6,
+        );
+      }
+  }
+  // Boxwood bobbin, two turned flanges, and a contrasting silk wound
+  // crosswise over the upper half. The narrower handle is inside the fist.
+  function bobbin(f, close) {
+    const wood = Art.hide(0x704321),
+      thread = Art.pelt(0x852a37),
+      n = close ? 13 : 7;
+    f.turn(
+      wood,
+      0,
+      0,
+      0,
+      [
+        [-0.084, 0.001],
+        [-0.081, 0.022],
+        [-0.07, 0.023],
+        [-0.064, 0.015],
+        [0.06, 0.015],
+        [0.064, 0.046],
+        [0.075, 0.046],
+        [0.077, 0.022],
+        [0.157, 0.021],
+        [0.161, 0.046],
+        [0.171, 0.046],
+        [0.175, 0.019],
+        [0.176, 0.013],
+      ],
+      1,
+      n,
+    );
+    f.turn(
+      thread,
+      0,
+      0,
+      0,
+      [
+        [0.073, 0.028],
+        [0.078, 0.04],
+        [0.118, 0.043],
+        [0.155, 0.038],
+        [0.163, 0.031],
+      ],
+      1,
+      n,
+    );
+    for (const h of [0.07, 0.165]) f.rod(bronze, 0, h, 0, 0.094, 0.005, 0.094);
+    if (!close) return;
+    for (let q = 0; q < 7; q++) {
+      const line = [];
+      for (let j = 0; j <= n; j++) {
+        const a = (j * tau) / n,
+          y = 0.086 + q * 0.01 + Math.sin(a + q * 1.413) * 0.009;
+        const radius = 0.045 - Math.abs(y - 0.116) * 0.077;
+        line.push([radius * Math.sin(a), y, radius * Math.cos(a), 0.0016]);
+      }
+      f.sweep(q === 2 || q === 4 ? 0xe7bb77 : 0xbc5551, line, 4);
+    }
+    f.rod(black, 0, 0.175, 0, 0.025, 0.001, 0.025);
+    f.rod(gold, 0, -0.077, 0, 0.047, 0.004, 0.047);
+  }
+  function commission(hand, i, portrait) {
+    const f = new Form();
+    if (i === 2) starleaf(f, portrait);
+    else bobbin(f, portrait);
+    const prop = mount(hand, f, 0.006, -0.371, 0);
+    prop.name = i === 2 ? "herbalist-starleaf" : "tailor-bobbin";
+    prop.rotation.set(pi / 2, 0, 0);
+    return prop;
+  }
   function arm(i, d, parent, style = styles[i], portrait = false) {
     const [skin, , , coat, trim, lining] = style,
       guard = i === 0 || i === 3,
-      carry = i === 0 && d < 0;
+      carry = i === 0 && d < 0,
+      trade = d < 0 && (i === 2 || i === 4) && style === styles[i];
     const f = new Form(),
       lower = new Form();
     const base = i === 1 ? 0xb19267 : coat;
@@ -2836,7 +3007,7 @@ Art.neighbor = (() => {
         portrait ? 10 : 7,
       );
       lower.rod(bronze, 0, -0.234, 0, 0.111, 0.013, 0.112);
-    } else if (portrait && Art.streetcraft?.fingers) Art.streetcraft.fingers(lower, i, d, palm);
+    } else if (portrait && Art.streetcraft?.fingers) Art.streetcraft.fingers(lower, i, d, palm, trade);
     else {
       lower.orb(palm, 0, -0.29, 0.012, 0.106, 0.128, 0.142);
       lower.rock(palm, -0.039 * d, -0.29, 0.073, 0.047, 0.083, 0.056);
@@ -2857,6 +3028,7 @@ Art.neighbor = (() => {
     const hand = mount(arm, lower, d * 0.049 * width, -0.324, 0);
     arm.name = d < 0 ? "left-upper-arm" : "right-upper-arm";
     hand.name = d < 0 ? "left-bracer" : "right-bracer";
+    if (trade) commission(hand, i, portrait);
     return { arm, hand, pike: carry ? pike(arm, hand, portrait, coat) : null };
   }
   function leg(i, d, parent) {
@@ -2936,7 +3108,7 @@ Art.neighbor = (() => {
     { lead: 1, turn: -0.19, tilt: 0.027, bend: -0.927, lift: 0.813, cross: 0.508, roll: 0.175 },
     { lead: -1, turn: 0.208, tilt: -0.051, bend: -0.973, lift: 0.536, cross: 0.216, roll: 1.128 },
     { lead: 1, turn: -0.152, tilt: -0.033, bend: -1.393, lift: 0.812, cross: 0.626, roll: -0.375 },
-    { lead: -1, turn: 0.186, tilt: 0.042, bend: -1.137, lift: 1.056, cross: 0.623, roll: -0.187 },
+    { lead: -1, turn: 0.186, tilt: 0.042, bend: -1.137, lift: 0.682, cross: 0.472, roll: -0.187 },
     { lead: 1, turn: -0.237, tilt: -0.056, bend: -1.544, lift: 0.718, cross: 0.383, roll: 0.377 },
     { lead: -1, turn: 0.158, tilt: 0.039, bend: -0.771, lift: 0.647, cross: 0.413, roll: 0.756 },
   ];
@@ -2957,8 +3129,8 @@ Art.neighbor = (() => {
     head.rotation.y = -0.953 * body.rotation.y + (0.019 * breath + 0.026 * shift) - d * 0.024 * emphasis;
     const gesture = arms[d > 0 ? 1 : 0],
       spare = arms[d > 0 ? 0 : 1];
-    gesture.arm.rotation.x = (i === 1 ? -0.347 : -0.166) - 0.284 * accent - 0.025 * shift;
-    gesture.arm.rotation.z = d * (0.068 + 0.173 * accent + 0.026 * breath);
+    gesture.arm.rotation.x = (i === 1 ? -0.347 : -0.166) - (i === 3 ? 0.201 : 0.284) * accent - 0.025 * shift;
+    gesture.arm.rotation.z = d * (0.199 + 0.126 * accent + 0.019 * breath);
     gesture.hand.rotation.x = h.bend - h.lift * accent + 0.067 * breath;
     gesture.hand.rotation.z = -d * (h.cross + 0.107 * emphasis - 0.041 * shift);
     // A baker offers an open palm. The apothecary turns it back
@@ -2966,10 +3138,97 @@ Art.neighbor = (() => {
     gesture.hand.rotateY(d * h.roll * (0.448 + 0.552 * accent));
     if (i !== 0) {
       spare.arm.rotation.x = (i === 1 ? 0.074 : -0.031) - 0.077 * accent - 0.043 * breath;
-      spare.arm.rotation.z = -d * (0.126 + 0.028 * shift);
+      spare.arm.rotation.z = -d * (0.203 + 0.026 * shift);
       spare.hand.rotation.x = (i === 5 ? -1.063 : i === 2 ? -0.917 : -0.681) - 0.107 * accent;
-      spare.hand.rotation.z = d * (i === 5 || i === 3 ? 0.147 : 0.29);
+      spare.hand.rotation.z = d * (i === 5 || i === 3 ? 0.129 : 0.176);
+      if (i === 2 || i === 4) {
+        spare.arm.rotation.x -= 0.147;
+        spare.hand.rotation.x -= 0.23;
+      }
     }
+  }
+  // While a visitor is in the lane the feet have stopped, but different
+  // people still favour different sides.  Each sleeve is cut from the same
+  // two bones as the greeting.  Flex/abduction turn the upper sleeve; the
+  // two following angles place the forearm.  Pronation is local, so a turn
+  // of the palm cannot pull the wrist back through a cuff or sword hilt.
+  const relief = [
+    // body yaw, lean, supporting hip; left and right sleeves in coat space.
+    [-0.226, 0.031, 0.028, null, [-0.225, 0.229, -1.078, -1.048, -0.252]],
+    [0.216, -0.043, -0.036, [-0.488, 0.166, -1.113, -1.022, -0.274], [-0.36, 0.195, -0.694, -0.873, 0.214]],
+    [-0.157, 0.037, 0.029, [-0.164, 0.172, -1.592, -0.369, 0.177], [0.074, 0.192, -0.427, -0.087, 0.173]],
+    [0.267, -0.039, -0.037, [0.212, 0.4, -0.811, -0.462, 0.409], [0.024, 0.196, -0.542, -0.11, 0.228]],
+    [0.171, -0.047, -0.026, [-0.217, 0.206, -1.218, -0.376, 0.824], [0.142, 0.185, -0.477, -0.093, 0.309]],
+    [-0.294, 0.049, 0.043, [0.117, 0.201, -0.399, -0.126, 0.162], [-0.163, 0.19, -1.394, -0.54, -0.262]],
+  ];
+  function easeInLane(i, arms, body, head, time, strength, greet) {
+    const rest = (1 - strength) ** 2;
+    const [turn, tilt] = relief[i];
+    const inhale = Math.sin(time * (1.571 + i * 0.051) + i * 2.209);
+    const shift = Math.sin(time * 0.869 + 1.419 * i);
+    body.rotation.y += rest * turn;
+    body.rotation.z += rest * (tilt + 0.009 * shift);
+    head.rotation.y -= rest * (0.952 * turn + 0.074 * Math.sin(time * 1.27 + i));
+    head.rotation.z = -0.619 * body.rotation.z;
+    for (let j = 0; j < 2; j++) {
+      const slot = relief[i][j + 3];
+      if (!slot) continue;
+      const d = both[j],
+        { arm, hand } = arms[j];
+      const holds = j ? i === 5 : i === 2 || i === 4;
+      const weight = holds ? 1 - 0.142 * strength : rest;
+      const w = j === (i === 5 ? 0 : 1) ? weight * (1 - greet) ** 2 : weight;
+      // Clear the baker's flared apron before the two hands meet.
+      if (i === 1) arm.rotation.z += d * w * 0.419;
+      const [pitch, spread, curl, bend, roll] = slot;
+      arm.rotation.x += w * (pitch + 0.015 * shift - arm.rotation.x);
+      arm.rotation.z += w * (d * (spread + 0.009 * inhale) - arm.rotation.z);
+      hand.rotation.x += w * (curl - 0.032 * inhale - hand.rotation.x);
+      hand.rotation.z += w * (d * (bend + 0.012 * shift) - hand.rotation.z);
+      hand.rotateY(d * w * (roll + 0.052 * shift));
+    }
+  }
+  // Solve the pointing fingertip in coat space. The visor and the wire
+  // of the spectacles turn with the head while the shoulder stays on the
+  // torso. Project the animated elbow onto the remaining bend circle.
+  // Both bone lengths and the authored roll of the glove survive the solve.
+  function touchBrow(i, head, { arm, hand }, close) {
+    const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+    const goal = i === 0 ? v(0.109, 0.056, close ? 0.136 : 0.142) : v(0.094, -0.009, 0.15);
+    const pad = close ? v(-0.016, -0.415, 0.046) : v(-0.013, -0.412, 0.051);
+    const upper = hand.position.length(),
+      lower = pad.length();
+    const hinge = v(),
+      axis = v(),
+      target = v(),
+      pole = v(),
+      fore = v();
+    const elbow = new T.Quaternion(),
+      wrist = new T.Quaternion(),
+      adjust = new T.Quaternion();
+    return (weight) => {
+      if (weight <= 0.414) return;
+      const k = Math.min(1, (weight - 0.414) / 0.424);
+      const w = k * k * (3 - 2 * k);
+      target.copy(goal);
+      target.z += 0.936 * Math.max(0, 0.973 - weight) ** 2;
+      target.multiply(head.scale).applyQuaternion(head.quaternion).add(head.position).sub(arm.position);
+      const distance = target.length();
+      axis.copy(target).normalize();
+      const along = (distance * distance + upper * upper - lower * lower) / (2 * distance);
+      const bend = Math.sqrt(Math.max(0, upper * upper - along * along));
+      fore.copy(hand.position).applyQuaternion(arm.quaternion).normalize();
+      pole.copy(fore).addScaledVector(axis, -fore.dot(axis)).normalize();
+      hinge.copy(axis).multiplyScalar(along).addScaledVector(pole, bend);
+      adjust.setFromUnitVectors(fore, axis.copy(hinge).normalize());
+      elbow.multiplyQuaternions(adjust, arm.quaternion);
+      wrist.multiplyQuaternions(arm.quaternion, hand.quaternion);
+      fore.copy(pad).applyQuaternion(wrist).normalize();
+      adjust.setFromUnitVectors(fore, target.sub(hinge).normalize());
+      wrist.premultiply(adjust);
+      arm.quaternion.slerp(elbow, w);
+      hand.quaternion.slerp(wrist.premultiply(elbow.invert()), w);
+    };
   }
   function neighbor(i, style = styles[i], portrait = false, walking = false) {
     const g = new T.Group(),
@@ -2988,8 +3247,12 @@ Art.neighbor = (() => {
     g.userData.expression = { head, eyes, mouth, chin, brows };
     g.userData.gaze = collar(i) + 0.024;
     const arms = both.map((d) => arm(i, d, body, style, portrait));
-    const scabbard = i === 0 || i === 3 ? hanger(body, portrait) : null;
+    // Custom palettes also dress the rescued passengers, who carry lamps
+    // and luggage. Only the six named residents wear their working kit.
+    const duty = style === styles[i];
+    const scabbard = i === 0 || i === 3 ? hanger(body, portrait, duty) : null;
     const feet = walking ? Art.streetcraft.walker(g, i, !portrait) : null;
+    const salute = duty && walking && (i === 0 || i === 4) ? touchBrow(i, head, arms[1], portrait) : null;
     const legs = feet ? [] : both.map((d) => leg(i, d, hips));
     g.add(hips);
     if (!portrait) g.add(Art.shadow(1.164, 0.892, 0.922));
@@ -3021,22 +3284,27 @@ Art.neighbor = (() => {
       head.rotation.y = 0.51 * look + Math.sin(time * 1.27 + i) * 0.124 + step * 0.049;
       head.rotation.x =
         -0.054 + Math.sin(phase * 2) * 0.017 * strength - greet * 0.079 + Math.sin(time * 1.98) * 0.04;
-      feet?.(hips, phase, strength);
+      feet?.(hips, phase, strength, 0, duty ? relief[i][2] : 0);
       for (let j = 0; j < 2; j++) {
         const d = both[j],
           { arm, hand } = arms[j],
           { thigh, boot } = legs[j] || {},
           carry = !j && i === 0;
         const wave = j === (i === 5 && (walking || kneel) ? 0 : 1) ? greet : 0;
+        const sword = duty && j && scabbard;
         const bend = Math.max(0, Math.cos(phase) * d) * strength;
         if (!feet) {
           thigh.rotation.x = -step * 0.437 * d - 0.262 * bend;
           boot.rotation.x = bend * 0.559 + 0.104 * strength;
         }
+        // The salute solves all three axes. Start each frame from the sleeve pattern.
+        arm.rotation.y = 0;
         arm.rotation.x = carry
           ? 0.138 + step * 0.067
           : step * 0.318 * d - 0.038 - wave * (0.596 + Math.cos(7 * time) * 0.085);
-        arm.rotation.z = carry ? -0.081 + step * 0.019 : d * (0.037 + wave * 0.386);
+        arm.rotation.z = carry
+          ? -0.081 + step * 0.019
+          : d * ((sword ? 0.203 : duty && feet ? 0.191 : 0.037) + wave * 0.386);
         hand.rotation.x = carry
           ? -1.497 - 0.102 * step + 0.021 * Math.sin(time * 2.49)
           : -0.211 - wave * 1.489 - (i === 5 && j ? 0.515 : 0);
@@ -3050,10 +3318,10 @@ Art.neighbor = (() => {
           const bow = i === 2 || i === 3;
           if (i === 0 || i === 4 || bow) {
             const w = wave * wave * (3 - 2 * wave);
-            const elbow = bow ? (i === 2 ? -0.183 : -0.358) : i === 0 ? -1.516 : -1.356;
-            const turn = bow ? -2.348 : i === 0 ? -2.321 : -2.387;
+            const elbow = bow ? (i === 2 ? -0.223 : -0.288) : i === 0 ? -1.47 : -1.356;
+            const turn = bow ? (i === 2 ? -2.041 : -1.956) : i === 0 ? -2.321 : -2.387;
             arm.rotation.x += (elbow - arm.rotation.x) * w;
-            arm.rotation.z += ((bow ? 0.193 : i === 0 ? 0.205 : 0.337) - arm.rotation.z) * w;
+            arm.rotation.z += ((bow ? 0.244 : i === 0 ? 0.205 : 0.337) - arm.rotation.z) * w;
             hand.rotation.x += (turn - hand.rotation.x) * w;
             hand.rotation.z += ((bow ? -0.731 : i === 0 ? -0.301 : -0.337) - hand.rotation.z) * w;
             if (bow || i === 4) {
@@ -3091,6 +3359,7 @@ Art.neighbor = (() => {
         }
       }
       if (speak) speakTo(i, body, head, arms, time, speak);
+      else if (duty && feet) easeInLane(i, arms, body, head, time, strength, greet);
       else head.rotation.z = 0;
       if (kneel) {
         if (!feet && !fold) fold = kneelingSkirt(g, body, legs);
@@ -3101,6 +3370,7 @@ Art.neighbor = (() => {
         head.rotation.x += 0.311 * rests;
         body.rotation.x += 0.113 * rests;
       }
+      if (!speak && salute) salute(greet);
       arms[0].pike?.(time, step);
       scabbard?.(step);
       // Turn about the pelvis so the coat follows the stepping hip
