@@ -63,14 +63,23 @@ const FrostScenic = (() => {
     contacts.set(plan, events);
     return events;
   }
+  // Hit-frames can fall between two normal watch updates. Publish only
+  // the next crossing. A seek or another canvas must never share cursors.
+  function nextContact(plan, p) {
+    for (const event of timing(plan)) if (event.at > p) return tick(event.at);
+    return Infinity;
+  }
   function contact(plan, p, feedback) {
     if (!feedback) return p;
     for (const e of timing(plan)) {
       const d = p - e.at;
       if (d < 0) break;
       if (d >= e.span) continue;
-      const lead = Math.min(e.span * 0.09, 0.012);
-      const stop = Math.min(e.span * 0.37, e.freeze * (feedback > 1 ? 1.24 : 1));
+      // Hold the touching pose, before the recoil has pulled the tip
+      // outside the armor. Preserve the original end of the pause.
+      const lead = Math.min(e.span * 0.04, 0.0034);
+      const stop = Math.min(e.span * 0.09, 0.012) - lead +
+        Math.min(e.span * 0.37, e.freeze * (feedback > 1 ? 1.24 : 1));
       if (d <= lead) return p;
       if (d <= lead + stop) return e.at + lead;
       const width = e.span - lead - stop;
@@ -1661,6 +1670,7 @@ const FrostScenic = (() => {
     tick,
     watch,
     contact,
+    nextContact,
     morale,
     lunge,
     spring,

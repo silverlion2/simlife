@@ -877,3 +877,7 @@ The mannequin camera reads its CSS box before measuring the weapon silhouette. A
 ### Cursor inspection
 
 `FrostSightline` uses the same signal, label, entity, floor and short-range choices as a click. Each actual press runs a fresh pick. Reading the HUD never writes an order or changes the spell and guard target. Angular rejection at the full animated vertices skips triangles entirely outside either ray plane. The final ray/triangle test uses Three.js and the live world transform. Hidden parts are skipped and separate equipment and other meshes retain their own raycasters. Pointer motion is sampled once per rendered frame at most. A stationary mouse continues to track moving armour.
+
+### Sampling expedition contacts on a desktop
+
+Each theater canvas remembers its last painted lap and next hit or riposte. The main loop can draw a single frame ahead of the usual 62 ms miniature or 30 ms expedition interval. `FrostScenic.contact` holds the contact pose before the hurt motion separates the actors. The original event time, recovery endpoint and next blow stay fixed. Payment still belongs to `World.advance`. A pause, an independent canvas and a replay cannot issue the main theater's combat cue.

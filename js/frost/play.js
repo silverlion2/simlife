@@ -4982,7 +4982,7 @@
       }
       FrostRhythm.paint(game,$("#strokes"));
       if (!view.stroll && !view.south) labels();
-      if (s.mini && now - miniTime > 62 && !view.build) {
+      if (s.mini && !view.build && (now - miniTime > 62 || Expedition.due($("#mini"), s))) {
         Expedition($("#mini"), s, true, null, view.feedback);
         miniTime = now;
       }
@@ -5006,7 +5006,7 @@
     } else if (screen === "quarry" && bounties.tab === 0 && now - atlasTime > 30) {
       FrostBounties.frame(bounties, now, view.feedback);
       atlasTime = now;
-    } else if (screen === "party" && now - atlasTime > 30) {
+    } else if (screen === "party" && (now - atlasTime > 30 || Expedition.due($("#partyStage"), s))) {
       Expedition($("#partyStage"), s, false, partyHit, view.feedback);
       atlasTime = now;
     }

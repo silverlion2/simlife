@@ -141,6 +141,46 @@ module.exports = async function contact() {
     if (numbers.length !== 1 || numbers[0].x < 0 || numbers[0].end > c.canvas.width)
       throw Error("Crowded watch " + label + " " + JSON.stringify(numbers));
   }
+  // Land the last blow in the first rescue with an actual fast clock.
+  // Sampling two independent canvases on either side of the same tick
+  // must not replay an audio cue or borrow the other's start time.
+  const early = new Frost.World(Frost.initial(0));
+  early.advance(70001);
+  const road = early.s;
+  const fight = FrostQuarry.fight(road, 0);
+  const strike = fight.hits.at(-1);
+  if (!strike.finish || road.laps !== 7) throw Error("Unexpected eighth battle");
+  const arrivals = [];
+  const draw = (index, step, sounds = null) => {
+    const surface = surfaces[index].canvas;
+    road.tick = FrostScenic.tick(strike.at + step);
+    const state = JSON.stringify(road);
+    bodies.length = 0;
+    spark = null;
+    Expedition(surface, road, !!index, sounds);
+    if (JSON.stringify(road) !== state || Expedition.due(surface, road)) throw Error("Duplicate settlement");
+  };
+  for (const i of [0, 1]) draw(i, -0.01);
+  const due = () => surfaces.map((c) => Number(Expedition.due(c.canvas, road))).join("");
+  road.tick = FrostScenic.tick(strike.at + 0.024);
+  if (due() !== "11" || due() !== "11") throw Error("A contact was lost before drawing");
+  road.paused = true;
+  if (due() !== "00") throw Error("Expedition advancing while paused");
+  road.paused = false;
+  for (const i of [1, 0]) {
+    const cue = i ? null : (...args) => arrivals.push(args);
+    draw(i, 0.024, cue);
+    if (due() !== (i ? "10" : "00")) throw Error("Shared watch cursor");
+    const [foe, knight] = bodies;
+    if (foe.id !== 6 || knight.id !== 0) throw Error("Missing lead actor");
+    const [x, y] = position(knight, knight.frame[8], knight.frame[9]);
+    if (!spark || Math.hypot(spark.e - x, spark.f - y) > 0.43 * knight.world.a || !opaque(foe, x, y))
+      throw Error("Lost the touching pose in the watch");
+    draw(i, 0.024, cue);
+  }
+  if (arrivals.length !== 1 || arrivals[0][0] !== strike.id || !arrivals[0][1])
+    throw Error("Missing or duplicated finishing sound");
+
   const s = Frost.initial(0);
   s.party = 4;
   s.company.rank.fill(8);

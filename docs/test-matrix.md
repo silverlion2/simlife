@@ -814,3 +814,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node tests/frost/waylight-browser.js --source --full` 用键鼠取回三盏引航灯，检查每份首通战报中可见的装备、初次染色、灯火收据和同期远征物资。
 - `npm run build:web && node tests/frost/livery-browser.js --fresh-only` 在 960 × 480 到 1920 × 1080 的屏幕间切换。翻页时保持结算动作固定，核对滚动范围、标题栏方向提示、鼠标命中和页脚键盘焦点。
+
+### 横版远征的刷新时机
+
+`npm run test:frost:troupe` 覆盖 30、60、90、144 Hz 和四种队伍规模，检查 3,840 次前排攻击与反击。浏览器另测第八战，同一终结斩同时绘到两张画布，检查刃口位置、护甲像素、音效次数和存档。

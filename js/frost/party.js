@@ -1550,6 +1550,7 @@ const Expedition = (() => {
         plan,
         cast,
         incident: chapter ? null : FrostWayside.arrange(s, route, plan, cast),
+        lap: l,
         tick: k,
         signal: trail || handoff ? { Q, trail, post: handoff, route, leaving } : null,
         image: plan.elite ? Stage.sheet(route) : null,
@@ -1658,6 +1659,7 @@ const Expedition = (() => {
       else if (plan.hits.some((h) => h.id === 4 && prev < h.launch && elapsed >= h.launch)) cue(-2);
     }
     scene.tick = k;
+    scene.crossing = Scenic.nextContact(plan, elapsed);
     c.save();
     c.scale(canvas.width / width, canvas.height / (mini ? 412 : 480));
     c.translate(0, mini ? -53 : 0);
@@ -1922,6 +1924,14 @@ const Expedition = (() => {
     }
     c.restore();
   }
+  // The miniature normally redraws less often than the world. Bring a
+  // single frame forward on contact, even with a fast late-game crew.
+  // This is only a read. A paused canvas and a replay never cue the game.
+  paint.due = (canvas, s) => {
+    const scene = scenes.get(canvas);
+    return !!scene && !s.paused && !scene.replay && s.laps === scene.lap &&
+      s.tick > scene.tick && s.tick >= scene.crossing;
+  };
   paint.quarry = (canvas, i, n = 5) => {
     const c = canvas.getContext("2d");
     c.clearRect(0, 0, canvas.width, canvas.height);

@@ -76,6 +76,54 @@ test("slow poses preserve every contact and recovery order, including rapid fire
       }
     }
 });
+test("wake the watch on contact even when the expedition outruns the miniature redraw rate", () => {
+  let tested = 0;
+  for (const party of [1, 4, 8, 12]) {
+    const g = new F.World(F.initial(0));
+    g.advance(70001);
+    const s = g.s;
+    s.party = party;
+    const duration = g.period * 1000;
+    const plan = H.fight(s, 0);
+    const events = [
+      ...plan.hits.map((h) => ({ at: h.at, front: !h.lane })),
+      ...plan.counters.map((at) => ({ at, front: true })),
+    ].sort((a, b) => a.at - b.at);
+    for (const rate of [30, 60, 90, 144]) {
+      for (const interval of [62, 30]) {
+        const frame = 1000 / rate;
+        for (let phase = 0; phase < 20; phase++) {
+          let next = 0, prior = -Infinity, crossing = Infinity, extra = 0;
+          for (let ms = (frame * phase) / 20; ms < duration; ms += frame) {
+            const tick = ms / duration;
+            if (ms - prior <= interval) {
+              if (tick < crossing) continue;
+              extra++;
+            }
+            prior = ms;
+            const p = Scenic.beat(tick);
+            const shown = Scenic.contact(plan, p, 1);
+            while (next < events.length && events[next].at <= p) {
+              const { at, front } = events[next++];
+              assert(ms - Scenic.tick(at) * duration <= frame + 1e-7);
+              if (front) {
+                // On either side of the first exposed clip lies an entirely
+                // different blade position. Holding the following clip is too late.
+                assert(shown >= at && shown - at < 0.0165);
+                tested++;
+              }
+            }
+            crossing = Scenic.nextContact(plan, p);
+            assert.equal(crossing, events[next] ? Scenic.tick(events[next].at) : Infinity);
+          }
+          assert.equal(next, events.length);
+          assert(extra <= events.length);
+        }
+      }
+    }
+  }
+  assert.equal(tested, 3840);
+});
 test("chronological event cards count actual HP and armor, offset overkill and only announce genuine parries", () => {
   const found = new Set();
   for (let i = 0; i < 4; i++)
