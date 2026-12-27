@@ -1,0 +1,204 @@
+"use strict";
+// Optional release check with a real copy of the previous desktop ZIP.
+// Each stage opens a blank, offline profile. The game is the only writer
+// of progress. Only the file selected at the dock crosses between stages.
+const { chromium, _electron } = require("playwright");
+const fs = require("node:fs"),
+  path = require("node:path");
+const assert = require("node:assert/strict");
+const origin = "http://migration.invalid";
+const A = require("../../js/frost/arsenal");
+
+const [step, source] = process.argv.slice(2);
+const fromOld = step === "export",
+  player = step === "native";
+const out = path.resolve(__dirname, "../../artifacts/frost/previous-pc");
+const save = path.join(out, "campaign.json");
+const evidence = path.join(out, "equipment.json");
+const locationOf = (name) => path.join(out, step + "-" + name + ".png");
+const state = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("simlife.frost.v1")));
+const button = (p, cmd) =>
+  p
+    .locator('[data-act="' + cmd + '"]:visible')
+    .first()
+    .click();
+const inspect = async (p) => {
+  await p.keyboard.press("i");
+  for (const cmd of ["tab:0", "outfit:0", "examine"]) await button(p, cmd);
+  const model = p.locator("#window.inspecting #mannequin");
+  await model.waitFor();
+  await p.mouse.move(1, 1);
+  await p.screenshot({ path: locationOf("knight") });
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("#window", { state: "hidden" });
+};
+
+async function older(p) {
+  await p.click("#expedition");
+  await button(p, "recruit");
+  await button(p, "toggleMini");
+  await p.waitForSelector("#mini");
+  if (await p.locator("#window").isVisible()) await p.keyboard.press("Escape");
+  await p.keyboard.press("i");
+  for (const cmd of ["tab:0", "outfit:9", "form:1", "finish:3", "polish:2", "applyFit"]) await button(p, cmd);
+  await p.keyboard.press("Escape");
+  const original = await state(p);
+  assert.equal(original.level, 1);
+  assert.equal(original.party, 2);
+  assert(original.mini);
+  assert(original.equip.every((o) => !o.plus && !o.tier));
+  const { skin, dye, polish } = A.profile(original.equip[9]);
+  assert.deepEqual({ skin, dye, polish }, { skin: 1, dye: 3, polish: 2 });
+  console.log("Previous copy, starting gear, hand-finished shield, party of two");
+  await inspect(p);
+  await p.keyboard.press("Escape");
+  await button(p, "backups");
+  const pending = p.waitForEvent("download");
+  await button(p, "exportSave");
+  const file = await pending;
+  await file.saveAs(save);
+  assert.equal(JSON.parse(fs.readFileSync(save, "utf8")).slot, "campaign");
+  const { buildings, equip, party, mini, level } = original;
+  fs.writeFileSync(evidence, JSON.stringify({ buildings, equip, party, mini, level }));
+  console.log("PASS exported normal campaign from previous archive", file.suggestedFilename());
+}
+
+async function restore(p) {
+  const expected = JSON.parse(fs.readFileSync(evidence, "utf8"));
+  await p.waitForSelector("#entryDepart");
+  assert.equal(await state(p), null);
+  const pick = async () => {
+    const picker = p.waitForEvent("filechooser");
+    await p.click('[data-inlet="restore"]');
+    await (await picker).setFiles(save);
+    await p.locator("#entryDepart span", { hasText: "确认恢复" }).waitFor();
+    assert.equal(await state(p), null, "preview created an active slot");
+    console.log("Previewed shield at the pier, slot still empty");
+  };
+  await pick();
+  await p.keyboard.press("Escape");
+  await p.locator("#entryDepart span", { hasText: "踏入霜港" }).waitFor();
+  assert.equal(await state(p), null, "cancel wrote progress");
+  await pick();
+  await p.mouse.move(1, 1);
+  await p.screenshot({ path: locationOf("inspect") });
+  await p.click("#entryDepart");
+  await p.waitForSelector("#entryHaven", { state: "hidden" });
+  async function verify(label) {
+    await p.waitForSelector("#transition", { state: "hidden" });
+    await p.waitForSelector("#mini");
+    const now = await state(p);
+    assert.equal(now.party, expected.party);
+    assert.equal(now.mini, expected.mini);
+    assert.equal(now.level, expected.level);
+    assert.deepEqual(now.equip, expected.equip);
+    assert.deepEqual(now.buildings, expected.buildings);
+    console.log(
+      label,
+      "level",
+      now.level,
+      "items",
+      now.equip.length,
+      "buildings",
+      now.buildings.length,
+      "party",
+      now.party,
+    );
+  }
+  await verify("Restored");
+  await inspect(p);
+  await p.reload();
+  await p.waitForSelector("#loading", { state: "hidden" });
+  await verify("Reopened");
+  await p.screenshot({ path: locationOf("harbor") });
+  console.log("PASS previous campaign, canceled preview, confirmed transfer, saved fittings and reopen");
+}
+
+async function run() {
+  assert(
+    source && (fromOld || step === "restore" || player),
+    "previous-pc.js export <previous folder> | restore <new folder> | native <packaged executable>",
+  );
+  const entry = path.resolve(source, player ? "" : "FrostHarbor.html");
+  assert(fs.statSync(entry).isFile());
+  if (!player) {
+    const pack = path.resolve(source, "game");
+    assert(
+      fs.existsSync(pack) && fs.readdirSync(pack).some((name) => /^pack-\d+\.(css|js)$/.test(name)),
+      "Provide an extracted PC folder with the game packs, not the single-file build",
+    );
+  }
+  fs.mkdirSync(out, { recursive: true });
+  const issues = [];
+  const observe = (p) => {
+    p.setDefaultTimeout(300000);
+    p.on("pageerror", (e) => issues.push(String(e)));
+    p.on("console", (msg) => {
+      if (msg.type() === "error") issues.push(msg.text().slice(0, 275));
+    });
+    p.on("request", (r) => {
+      if (/^https?:/.test(r.url()) && (player || new URL(r.url()).origin !== origin))
+        issues.push("unexpected network " + r.url().slice(0, 80));
+    });
+  };
+  let app, page, profile;
+  try {
+    if (player) {
+      const args = ["--host-rules=MAP * ~NOTFOUND", "--disable-background-networking"];
+      if (process.platform === "linux" && process.env.CI)
+        args.push("--no-sandbox", "--enable-unsafe-swiftshader");
+      profile = fs.mkdtempSync(path.join(out, "isolated-"));
+      app = await _electron.launch({
+        executablePath: entry,
+        args,
+        env: { ...process.env, SIMLIFE_TEST_USER_DATA: profile },
+      });
+      await app.evaluate(({ session }) => session.defaultSession.enableNetworkEmulation({ offline: true }));
+      page = await app.firstWindow({ timeout: 120000 });
+      observe(page);
+    } else {
+      app = await chromium.launch({
+        executablePath:
+          process.env.SIMLIFE_CHROME_PATH ||
+          ["/usr/bin/chromium", "/usr/bin/google-chrome"].find(fs.existsSync),
+        args: ["--enable-unsafe-swiftshader"],
+      });
+      const context = await app.newContext({
+        viewport: { width: 1600, height: 900 },
+        offline: true,
+        acceptDownloads: true,
+      });
+      // Hand only the archive entry and its local packs to the isolated
+      // origin. No server, domain resolution or access to unrelated files.
+      await context.route("**/*", (route) => {
+        const { origin: host, pathname } = new URL(route.request().url());
+        if (host !== origin || !/^\/(?:FrostHarbor\.html|game\/pack-\d+\.(?:js|css))$/.test(pathname)) {
+          issues.push("unexpected asset " + pathname.slice(0, 80));
+          return route.abort();
+        }
+        return route.fulfill({ path: path.join(path.dirname(entry), pathname.slice(1)) });
+      });
+      page = await context.newPage();
+      observe(page);
+      await page.goto(origin + "/FrostHarbor.html");
+    }
+    await page.waitForSelector("#loading", { state: "hidden" });
+    assert(!(await page.locator("#showcaseProfile").count()));
+    console.log("Loaded", step, await page.title());
+    if (fromOld) await older(page);
+    else await restore(page);
+    assert.deepEqual(issues, []);
+  } catch (err) {
+    console.error(issues.slice(0, 3));
+    await page?.screenshot({ path: locationOf("failure"), timeout: 20000 }).catch(() => {});
+    throw err;
+  } finally {
+    await app?.close();
+    if (profile) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  }
+}
+run().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

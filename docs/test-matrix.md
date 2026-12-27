@@ -877,3 +877,9 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 普攻收势时蓄力
 
 - `npm run test:frost:footwork` 包含 `switch-grip-rigs.js`。七种兵器在普攻中途转入蓄势，检查腕部和虎口、双脚支撑、转身、重复按键、换装队列、定格与恢复。双刃分别检测主手、副手与双方护甲。已经贴上甲片的刀锋允许沿惯性离开，离开后再次进入会报错。
+
+### 从上版离线包换电脑
+
+1. 分别解压上版和待发版的电脑 ZIP，核对各包中 `SHA256SUMS.txt`。执行 `node tests/frost/previous-pc.js export <上版目录>`。在独立的空档中招募第二名队员、常驻小队、锻造曜金锤纹日轮盾并从菜单导出。保留本机 `artifacts/frost/previous-pc` 里的测试文件。
+2. 执行 `node tests/frost/previous-pc.js restore <待发版目录>`。浏览器使用空白、离线的配置，只向页面提供解压目录内的入口和打包资源。东码头选档、按 Esc 取消，确认没有落盘。再选同一文件，确认后逐件对照装备、逐栋对照建筑，核对等级、队员数和小队显示状态。重新打开页面再比一次。
+3. 对解压的客户端执行 `node tests/frost/previous-pc.js native <可执行文件路径>`。用临时配置执行相同的导入检查。对照两次「穿戴中」的整身截图，确认外形变化后仍看得到原来的盾面和金属工艺。测试存档、配置目录和日志都留在本机。
