@@ -16,6 +16,11 @@ Art.vespers = (() => {
   }
   const original = lens((Math.atan2(18.23, 23) * 180) / PI);
   const court = lens(31.65);
+  // Give a mailed figure in a room the same stature as in a field
+  // duel. Preserve the span along the paving so the next doorway and
+  // its floor signals stay in view. No world axes or rigs are scaled.
+  const gallery = lens(32.45);
+  const galleryHeight = 14.76;
   const quay = lens(32.54),
     townHeight = 13.12;
   // The baked software panorama is an orthographic projection at this
@@ -35,7 +40,27 @@ Art.vespers = (() => {
     !g.finale &&
     !g.wreck &&
     !g.siege;
-  const view = (g, building = false) => (g.town && !building ? quay : arena(g) ? court : original);
+  const view = (g, building = false) => {
+    if (g.town) return building ? original : quay;
+    if (g.trail || g.delve) return gallery;
+    return arena(g) ? court : original;
+  };
+  // The same projected opening for a portcullis and the portico over
+  // a street. An arch may be fifteen metres down the lane. Reveal only
+  // its fragments which are closer than the knight at that pixel.
+  const aperture = `
+    float streetCover(vec3 p,vec2 base,float height){
+      vec3 q=mat3(viewMatrix)*(p-vec3(base.x,0.,base.y));
+      vec3 up=viewMatrix[1].xyz;
+      float h=dot(q.xy,up.xy)/max(.01,dot(up.xy,up.xy));
+      if(q.z<=up.z*h)return 0.;
+      float d=length(q.xy-clamp(h,.46,height)*up.xy);
+      return 1.-smoothstep(.821,1.459,d);
+    }
+    float streetGrain(){
+      return fract(dot(gl_FragCoord.xy,vec2(.7548777,.5698403)));
+    }
+  `;
   // Cool skylight and the edge from the apse are separate from the light
   // washing the face of the knight. Burning baskets are local emitters.
   const vaults = [
@@ -114,5 +139,18 @@ Art.vespers = (() => {
       bulb.position.y = 2.33;
     }
   }
-  return { arena, view, ignite, original, court, vaults, quay, townHeight, profile };
+  return {
+    arena,
+    view,
+    ignite,
+    original,
+    court,
+    gallery,
+    galleryHeight,
+    vaults,
+    quay,
+    townHeight,
+    profile,
+    aperture,
+  };
 })();

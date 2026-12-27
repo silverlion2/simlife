@@ -151,7 +151,7 @@ Art.ruins = (() => {
           float cranny=paving*lip*(.68+.32*plane);
           #if SHORE == 0
             float slick=smoothstep(.229,.657,tarnish-.656*grain);
-            vec3 look=isOrthographic ? vec3(0.,.619,.785) : normalize(cameraPosition-roadVertex);
+            vec3 look=isOrthographic ? vec3(0.,0.,1.)*mat3(viewMatrix) : normalize(cameraPosition-roadVertex);
             float gleam=pow(max(0.,1.-abs(look.y)),3.);
             float gust=.58+.27*cos(st.x*2.82+3.71*salt.r+1.3*st.y)+.15*sin(st.y*20.+st.x*.67+4.*salt.g+tideClock*.51);
             outgoingLight*=1.+.26*acid-.266*slick;

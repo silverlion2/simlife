@@ -828,16 +828,16 @@ Art.tribute = (() => {
   // In the fixed camera a whole awning can hide the hero. Clear a
   // soft-edged aperture in the obstructing faces only. All furniture
   // shares one focal point, leaving collision meshes and shadows intact.
-  function aperture(pieces) {
-    const focus = new T.Vector3();
+  function aperture() {
+    const focus = new T.Vector3(), mark = new T.Vector3();
     const styles = new Map();
-    for (const q of pieces) {
-      if (!q.gate && !q.site.room.fixture) continue;
-      q.root.traverse((o) => {
+    function fit(root) {
+      root.traverse((o) => {
         const src = o.material;
         if (
           !o.isMesh ||
           o.isSkinnedMesh ||
+          o.geometry?.attributes?.finish ||
           !src ||
           src.transparent ||
           src.isShaderMaterial ||
@@ -848,10 +848,12 @@ Art.tribute = (() => {
         if (!m) {
           m = src.clone();
           m.userData.sharedMap = true;
-          m.customProgramCacheKey = () => "street-aperture:" + src.customProgramCacheKey();
+          if (src.defines) m.defines = { ...src.defines };
+          m.customProgramCacheKey = () => "street-arch:" + src.customProgramCacheKey();
           m.onBeforeCompile = (shader, renderer) => {
             src.onBeforeCompile(shader, renderer);
             shader.uniforms.streetEye = { value: focus };
+            shader.uniforms.streetMark = { value: mark };
             shader.vertexShader =
               "varying vec3 vParapet;\n" +
               shader.vertexShader.replace(
@@ -859,19 +861,17 @@ Art.tribute = (() => {
                 "#include <project_vertex>\nvParapet=(modelMatrix*vec4(transformed,1.)).xyz;",
               );
             shader.fragmentShader =
-              "varying vec3 vParapet;uniform vec3 streetEye;\n" +
+              "varying vec3 vParapet;uniform vec3 streetEye; uniform vec3 streetMark;\n" + Art.vespers.aperture +
               shader.fragmentShader.replace(
                 "#include <clipping_planes_fragment>",
                 `
                     #include <clipping_planes_fragment>
-                    float front=vParapet.z-streetEye.z;
-                    if(streetEye.y>0. && front>.193 && front<7.0 && vParapet.y>.128){
-                        // The orthographic boom rises 18.23 m in 23 m.
-                        float y=vParapet.y-front*.7926087;
-                        vec2 local=vec2(vParapet.x-streetEye.x,(y-1.273)*.734);
-                        float edge=smoothstep(1.081,1.841,length(local));
-                        float grain=fract(dot(gl_FragCoord.xy,vec2(.7548777,.5698403)));
-                        if(edge<grain)discard;
+                    if(isOrthographic && streetEye.y>0. && vParapet.y>.119){
+                        float cover=streetCover(vParapet,streetEye.xz,2.53);
+                        if(streetMark.y>0.){
+                            cover=max(cover,streetCover(vParapet,streetMark.xz,streetMark.y));
+                        }
+                        if(cover>streetGrain())discard;
                     }`,
               );
           };
@@ -880,7 +880,7 @@ Art.tribute = (() => {
         o.material = m;
       });
     }
-    return focus;
+    return { focus, mark, fit };
   }
   // Culling a component mustn't stop the state transition. If a valve
   // opens out of sight it stays open when the player returns to town.
@@ -925,7 +925,9 @@ Art.tribute = (() => {
       const glow = sparkle(grating, 0, 0.193, 0, warm, 1.679);
       vents.push({ p, glow, grating });
     }
-    const focus = aperture(pieces);
+    const { focus, mark, fit } = aperture();
+    fit(root);
+    root.userData.aperture = fit;
     root.userData.locations = locations;
     const near = (p) => {
       const id = C.index(p.x, p.z),
@@ -946,6 +948,12 @@ Art.tribute = (() => {
       const dt = cap(t - previous, 0, 0.067);
       previous = t;
       focus.set(h.x, camera ? -1 : 1, h.z);
+      // Reveal a selected foe only when the character has an open
+      // line to it. Never give away a guard on the far side of a wall.
+      const e = g.lock || g.sight || g.target;
+      if (!camera && e?.hp > 0 && g.enemies.includes(e) && C.distance(h, e) < 13 && g.clearSight(h, e))
+        mark.set(e.x, e.kind === 2 ? 3.49 : 2.38, e.z);
+      else mark.y = 0;
       for (const fn of animate) fn(t, h, camera);
       const radius = camera ? 48 : 34;
       for (const q of pieces) {

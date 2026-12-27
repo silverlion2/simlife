@@ -62,7 +62,7 @@
     // side of that sill, braced to its teeth. This leaves the fighter's
     // torso visible even standing against the southern stop in plan.
     const f = new Form(),
-      p = bay(0, 0.387);
+      p = bay(0, 0.507);
     const wax = m.plate(3, 0xff7664, 4.1),
       rng = random(12143);
     const pin = link + 0.065;
@@ -167,17 +167,13 @@
             "#include <project_vertex>\npilotView=(modelMatrix*vec4(transformed,1.)).xyz;",
           );
         shader.fragmentShader =
-          "varying vec3 pilotView; uniform vec2 pilot;\n" +
+          "varying vec3 pilotView; uniform vec2 pilot;\n" + Art.vespers.aperture +
           shader.fragmentShader.replace(
             "#include <clipping_planes_fragment>",
             `
             #include <clipping_planes_fragment>
             if(isOrthographic&&pilotView.y>.138){
-              vec3 q=(viewMatrix*vec4(pilotView-vec3(pilot.x,1.,pilot.y),0.)).xyz;
-              float d=length(q.xy*vec2(.927,.726));
-              float cover=smoothstep(-1.,-.24,q.z)*(1.-smoothstep(.702,1.281,d));
-              float grain=fract(dot(gl_FragCoord.xy,vec2(.569840296,.754877666)));
-              if(cover>grain)discard;
+              if(streetCover(pilotView,pilot,2.53)>streetGrain())discard;
             }
           `,
           );

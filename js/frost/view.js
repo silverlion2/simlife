@@ -410,6 +410,9 @@ const FrostView = (() => {
                   : zone === 3
                     ? Art.seaFort()
                     : Art.terrain(zone, town);
+      // In the software overhead path the city is already a backdrop,
+      // behind the actors. Never bake a hole at the initial position.
+      if (this.game.delve && !this.software) this.monuments.userData.aperture(terrain);
       this.landscape.add(terrain);
       this.paving = terrain.userData.paving;
       this.fire = this.paving && !this.game.prism ? Art.braziers(zone, terrain.userData.firepots, this.software && this.quality !== "fine") : null;
@@ -1924,6 +1927,8 @@ const FrostView = (() => {
           ? this.duelFrame
           : b
             ? Math.max(35.8, 41 / aspect)
+            : angle === Art.vespers.gallery
+              ? Math.max(Art.vespers.galleryHeight, Math.min(22, 13.6 / aspect)) / g.s.zoom
             : g.prism
               ? Math.max(17.32,21.34/aspect)/g.s.zoom
             : g.boarding
@@ -1955,7 +1960,7 @@ const FrostView = (() => {
         const pad = this.w <= 550 ? 132 : this.h <= 520 ? 64 : this.w <= 760 ? 76 : 103;
         for (const e of g.enemies) {
           if (Math.abs(e.x - g.h.x) > 2.94) continue;
-          const top = h + (e.z - g.h.z) * angle.floor - (Art.vespers.arena(g) ? 1.82 : 1.514);
+          const top = h + (e.z - g.h.z) * angle.floor - (angle === Art.vespers.original ? 1.514 : 1.82);
           const shift = Frost.clamp((height * pad) / this.h - top, 0, height * 0.101);
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / angle.floor));
         }
@@ -2018,7 +2023,7 @@ const FrostView = (() => {
         const dz = boss.z - g.h.z,
           dx = boss.x - g.h.x;
         const pad = this.w <= 550 ? 157 : this.h <= 520 ? 67 : 118;
-        const top = h + dz * angle.floor - (Art.vespers.arena(g)?3.52:3.29);
+        const top = h + dz * angle.floor - (angle === Art.vespers.original ? 3.29 : 3.52);
         const adjust = Frost.clamp((height * pad) / this.h - top, 0, height * 0.143);
         tz = Frost.clamp(tz - adjust / angle.floor, -limit, limit);
         tx += Frost.clamp(dx, -w * 0.29, w * 0.29) * Frost.clamp(((Math.abs(dx) - w * 0.48) / w) * 2, 0, 1);

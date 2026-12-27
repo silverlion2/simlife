@@ -127,10 +127,10 @@ Art.canals = (() => {
         float edge=1.-smoothstep(.004,.021,abs(pool-.65));
         // Damp flags darken before they begin to reflect. As the eye
         // descends, disturbed reflections of windows cross the grooves.
-        float nv=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        float nv=clamp(abs(isOrthographic ? normal.z : dot(normal,normalize(vViewPosition))),0.,1.);
         float grazing=pow(1.-nv,2.631);
         float drift=.049*sin(tideClock*.852+p.x*3.312+pore*4.);
-        vec3 eye=normalize(cameraPosition-vPlace);
+        vec3 eye=isOrthographic ? vec3(0.,0.,1.)*mat3(viewMatrix) : normalize(cameraPosition-vPlace);
         vec2 mirror=p+eye.xz*(pore+.357)*1.971+vec2(drift,-drift);
         float fenestration=smoothstep(.681,.969,sin(mirror.x*3.64+rain(mirror*.34)*4.11));
         float line=pow(max(0.,cos(mirror.y*16.561+pore*8.726+tideClock*.38)),5.);

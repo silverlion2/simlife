@@ -144,7 +144,8 @@ function shader(mat) {
 }
 function projection() {
   const camera = new T.OrthographicCamera(-10, 10, 7, -7, 0.05, 140);
-  camera.position.set(0, 19, 23);
+  const { rise, run } = A.vespers.view({ town: false, trail: {} });
+  camera.position.set(0, rise, run);
   camera.lookAt(0, 0.77, 0);
   return camera;
 }
@@ -334,7 +335,7 @@ function exercise(t, m, frame, v) {
     for (let i = 0; i < p.count; i++) {
       const out = p.getZ(i) + 0.066;
       assert(out >= -1e-6, "the chain crosses into the active room");
-      assert(p.getY(i) - (out * (19 - 0.77)) / 23 < 0.72, "the post hides the fighter");
+      assert(p.getY(i) - out * A.vespers.gallery.floor / A.vespers.gallery.standing < 0.72, "the post hides the fighter");
     }
   }
   for (const r of t.rooms) {
