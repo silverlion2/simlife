@@ -180,6 +180,7 @@ const files = [
     "chase",
     "mouse-walk",
     "sightline",
+    "vitality",
     "relay",
     "fencing",
     "sequence",

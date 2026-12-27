@@ -141,7 +141,7 @@
 }
 #focusFoe div {
   height: 3px;
-  background: #181318;
+  background: linear-gradient(90deg, rgba(255, 199, 109, var(--fresh, 0)) var(--wound, 0%), transparent var(--wound, 0%)), #181318;
   margin-top: 4px;
 }
 #focusFoe i {

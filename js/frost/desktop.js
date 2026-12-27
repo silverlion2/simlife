@@ -352,6 +352,7 @@ const FrostPC = (() => {
     el.querySelector("small").textContent =
       gap.toFixed(guided ? 2 : 1) + " 米" + (guided ? "" : cue) + "　·　" + (order || detail) + damaged;
     el.querySelector("i").style.width = 100 * Math.min(1, t.hp / t.max) + "%";
+    FrostVitality.meter(g, t, el.querySelector("div"));
     clasps(t, el.querySelector(".armor-meter"), m);
     const state = el.querySelector("em");
     const heat = FrostTemper.hot(g, t),

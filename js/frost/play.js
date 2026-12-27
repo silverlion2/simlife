@@ -3665,6 +3665,8 @@
         glass.querySelector("b").textContent = current;
       }
     }
+    FrostVitality.meter(game, h, $("#health"));
+    FrostVitality.meter(game, h, $("#lifeGlass"));
     const worn = $("#wornSigil");
     worn.hidden = s.sigil < 0;
     if (!worn.hidden) {
@@ -3718,6 +3720,7 @@
         (game.prism ? 0 : game.boarding ? .529 : game.vigil ? boss.marionette?0:.35 : game.delve?.map ? 0.496 : game.wreck ? 0.51 : Frost.enrageAt) * 100 + "%",
       );
       meter.querySelector("i").style.width = ratio * 100 + "%";
+      FrostVitality.meter(game, boss, meter);
       meter.querySelector("span").textContent = remaining + " / " + boss.max;
       if (announcing) info = zones[game.zone].name + " · 第 " + game.rank + " 阶";
       else if (game.zone === 3) {

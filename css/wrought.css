@@ -107,7 +107,9 @@
 }
 #vitals .bar {
   border: 1px solid #967147;
-  background: linear-gradient(#0d0606d6, #21151792), var(--leather);
+  background:
+    linear-gradient(90deg, rgba(255, 199, 109, var(--fresh, 0)) var(--wound, 0%), transparent var(--wound, 0%)) content-box,
+    linear-gradient(#0d0606d6, #21151792), var(--leather);
   box-shadow:
     inset 0 0 4px #030303,
     0 0 0 2px #120c09,
@@ -134,6 +136,7 @@
     0 0 3px #020302;
 }
 #health i {
+  transition: none;
   background: linear-gradient(#6b1110, #af211e 20%, #c33328 51%, #74130c 81%, #370504);
 }
 #mana i {
@@ -195,7 +198,9 @@
   inset: 14.84%;
   border-radius: 50%;
   overflow: hidden;
-  background: radial-gradient(circle at 44% 23%, #302728, #130f0e 48%, #090707 73%);
+  background:
+    linear-gradient(0deg, rgba(255, 199, 109, var(--fresh, 0)) var(--wound, 0%), transparent var(--wound, 0%)),
+    radial-gradient(circle at 44% 23%, #302728, #130f0e 48%, #090707 73%);
 }
 .wick .lens::before {
   content: "";
@@ -236,6 +241,9 @@
     radial-gradient(ellipse 81% 38% at 47% 54%, var(--light), var(--tone) 78%), var(--blood);
   border-top: 1px solid var(--surface);
   box-shadow: inset 0 4px 11px -3px var(--rim);
+}
+#lifeGlass .lens i {
+  transition: none;
 }
 .wick .lens i:after {
   content: "";

@@ -1670,7 +1670,9 @@ header h1 {
   padding: 2px;
   margin: 3px 5px 4px;
   height: 18px;
-  background: linear-gradient(#281317, #0a0810 49%, #412020);
+  background:
+    linear-gradient(90deg, rgba(255, 199, 109, var(--fresh, 0)) var(--wound, 0%), transparent var(--wound, 0%)) content-box,
+    linear-gradient(#281317, #0a0810 49%, #412020);
   border: 1px solid #dfb576;
   box-shadow:
     0 0 0 2px #1b1112,

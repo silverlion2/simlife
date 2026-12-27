@@ -5,28 +5,6 @@ const FrostView = (() => {
     tau = pi * 2;
   const v = new T.Vector3();
   const { release } = Art;
-  function foeBar(view, e) {
-    const at = view.project(
-      e,
-      e.knell ? 3.038 : e.boarder === 1 ? 2.332 : e.hollow != null
-        ? [2.811, 2.914, 1.511][e.hollow] * (e.elite ? 1.166 : 1)
-        : e.deep != null
-          ? [2.211, 3.223, 5.181, 4.318][e.deep]
-          : e.carapace
-            ? e.kind === 1
-              ? 2.442
-              : 1.785
-            : e.creature
-              ? [2.862, 2.398, 3.176][e.creature - 1]
-              : e.anchor
-                ? 2.97
-                : e.elite
-                  ? 3.557
-                  : 2.921,
-    );
-    at.push(e.knell ? 78 : view.w < 650 ? 34 : 46);
-    return at;
-  }
   function markBar(c, x, y, w, active) {
     c.fillStyle = active ? "#ffdf88" : "#c4e7eb";
     for (const d of [-1, 1]) {
@@ -272,6 +250,7 @@ const FrostView = (() => {
     feedbackMode(level) {
       if (![0, 1, 2].includes(level)) return;
       this.feedback = level;
+      if (!level) FrostVitality.clear();
       this.hold = 0;
       this.impulse = null;
       try {
@@ -279,6 +258,7 @@ const FrostView = (() => {
       } catch {}
     }
     reset() {
+      FrostVitality.clear();
       FrostCadence.reset(this);
       this.garrison?.release();
       this.garrison = null;
@@ -2470,6 +2450,10 @@ const FrostView = (() => {
         });
       }
       if (type === "hit" || type === "hurt") {
+        if (this.feedback) {
+          if (type === "hurt") FrostVitality.lose(this.game, h, p);
+          else FrostVitality.lose(this.game, p.unit, p.n, p.contact, p.crit);
+        }
         const density = this.pc?.numbers;
         if (
           density === 2 ||
@@ -3233,9 +3217,9 @@ const FrostView = (() => {
       if(g.vigil) FrostNightmap.labels(this,label);
       if(g.caravan) FrostWaybill.labels(this,label);
       FrostFX.warband.labels(this, label);
-      for (const e of g.enemies) {
-        if (e.kind === 2 || g.practice?.shooting) continue;
-        const [x, y, w] = foeBar(this, e);
+      const drawn = this.chase && g.enemies.length ? FrostPursuit.visors(this) : [];
+      const bars = FrostVitality.layout(this, drawn);
+      for (const { e, x, y, w } of bars) {
         if (g.practice?.relay && e === FrostRelay.active(g)) {
           const move = FrostThreat.moves[e.tutor].name;
           label(
@@ -3260,10 +3244,7 @@ const FrostView = (() => {
           );
         if (e.knell)
           label(e.bellArmor ? "铃甲" : "甲碎", x, y - 6, e.bellArmor ? "#ffd77a" : "#bcf8df", 13);
-        c.fillStyle = "#130e10";
-        c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
-        c.fillStyle = FrostConditions.ice(e) > 0 ? "#83e7ff" : e.stun > 0 ? "#f4b856" : "#df4731";
-        c.fillRect(x - w / 2, y, (w * e.hp) / e.max, 4);
+        FrostVitality.ribbon(c, g, e, x, y, w);
         if (e.buckler?.hp) {
           const raised = FrostBulwark.ready(e);
           const s = FrostBulwark.styles[e.buckler.zone];
@@ -3317,9 +3298,12 @@ const FrostView = (() => {
       this.dropLabels();
       FrostSightline.update(this);
       const hover = this.underMouse;
-      if (hover && hover.kind !== 2 && hover !== g.lock && hover !== g.sight)
-        markBar(c, ...foeBar(this, hover), false);
-      const drawn = this.chase && this.text.length ? FrostPursuit.visors(this) : [];
+      if (hover && hover !== g.lock && hover !== g.sight) {
+        const b = bars.find((bar) => bar.e === hover);
+        if (b) markBar(c, b.x, b.y, b.w, false);
+      }
+      if (this.text.length)
+        for (const b of bars) drawn.push({ x: b.x, y: b.y + b.bottom, w: b.half, size: b.top + b.bottom });
       const visors = drawn.length;
       this.text = this.text.filter((n) => {
         n.t += dt;

@@ -160,12 +160,29 @@ desktop(
     await press("Escape");
     await p.waitForSelector("#veil", { state: "hidden" });
     // A normal click still places the original enemy order.
+    await p.evaluate(() => {
+      const meter = document.querySelector("#focusFoe div");
+      const cut = new MutationObserver(() => {
+        const edge = parseFloat(meter.style.getPropertyValue("--wound"));
+        const width = parseFloat(meter.querySelector("i").style.width);
+        if (edge > width && width > 0) {
+          const g = window.field.game;
+          window.cut = { edge, width, hp: 100 * g.enemies[0].hp / g.enemies[0].max };
+          cut.disconnect();
+        }
+      });
+      cut.observe(meter, { attributes: true, attributeFilter: ["style"] });
+    });
     await p.mouse.click(...(await foe()));
     await p.waitForFunction(
       () => window.field.game.lock === window.field.game.enemies[0] && !window.field.walkPointer,
     );
     await p.waitForSelector("#focusFoe:not(.reading-foe)");
     await shot(p, "pursuit");
+    await p.waitForFunction(() => window.cut, null, { timeout: 30000 });
+    const cut = await p.evaluate(() => window.cut);
+    assert.ok(cut.edge <= 100 && Math.abs(cut.width - cut.hp) < 0.001, JSON.stringify(cut));
+    console.log("First landed wound, %", cut);
     console.log("Checked ground steering, manual movement, release, keyboard, both views and pursuit");
   },
   { width: size[0], height: size[1], timeout: 180000 },
