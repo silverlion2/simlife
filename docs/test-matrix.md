@@ -873,3 +873,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node --test tests/frost/refit.test.js` 对照十二个部位的原装、试穿、常驻造型和特写。七种武器分别检查实际数值与试招。无区别时保留常驻造型的切换入口。副本和守城中不能保存。
 - `node tests/frost/refit-browser.js --source` 从一级角色开始，换重锤、调工艺、转动人偶，再按 C。放大后选月光，按 F 分别导出两张 PNG。比较头盔、盾面与武器区域。缩到 960 × 540 后看披风正反、调色、保存和重新读档。对打包文件执行同一命令时省略 `--source`。
+
+### 普攻收势时蓄力
+
+- `npm run test:frost:footwork` 包含 `switch-grip-rigs.js`。七种兵器在普攻中途转入蓄势，检查腕部和虎口、双脚支撑、转身、重复按键、换装队列、定格与恢复。双刃分别检测主手、副手与双方护甲。已经贴上甲片的刀锋允许沿惯性离开，离开后再次进入会报错。
