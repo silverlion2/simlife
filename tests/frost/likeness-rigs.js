@@ -109,7 +109,7 @@ async function likeness() {
 
   // Compare a test point to the front-facing surface at the exact same
   // coordinates. Positive is covered, negative sits outside the skin.
-  function depthAt(coords, i, p, j, from = 0, until = j.length) {
+  function depthAt(coords, i, p, j, from = 0, until = j.length, at = null) {
     const x = coords[i],
       y = coords[i + 1];
     let front = -Infinity;
@@ -124,7 +124,9 @@ async function likeness() {
       const u = ((p[b + 1] - p[c + 1]) * (x - p[c]) + (p[c] - p[b]) * (y - p[c + 1])) / det;
       const w = ((p[c + 1] - p[a + 1]) * (x - p[c]) + (p[a] - p[c]) * (y - p[c + 1])) / det;
       if (u < -1e-6 || w < -1e-6 || u + w > 1.000001) continue;
-      front = Math.max(front, p[a + 2] * u + p[b + 2] * w + p[c + 2] * (1 - u - w));
+      const z = p[a + 2] * u + p[b + 2] * w + p[c + 2] * (1 - u - w);
+      if (z > front && at) Object.assign(at, { a, b, c, u, w });
+      front = Math.max(front, z);
     }
 
     return front - coords[i + 2];
@@ -369,7 +371,7 @@ async function likeness() {
     const surface = (look) => {
       const f = new Art.Form();
       Art.likeness.sculpt(f, look, studio);
-      return f.parts.get(Art.complexion(0).material);
+      return { ...f.parts.get(Art.complexion(0).material), grain: f.group.userData.skinGrain };
     };
     const base = surface({ ...v, paint: 0, side: 0, ink: 0, scar: 0 }),
       actual = surface(v);
@@ -384,7 +386,19 @@ async function likeness() {
       const x = actual.p[i],
         y = actual.p[i + 1];
       if (!v.scar && v.side) ensure(x > 0 === (v.side === 1), "paint crossed the nose");
-      const gap = -depthAt(actual.p, i, base.p, base.idx);
+      const at = v.scar >= 6 ? {} : null;
+      const gap = -depthAt(actual.p, i, base.p, base.idx, 0, base.idx.length, at);
+      if (at) {
+        // A raised dot with a different normal flickers as the key light
+        // passes. Compare to the drawn skin triangle at the same location.
+        const { a, b, c, u, w } = at;
+        const normal = new T.Vector3();
+        for (let k = 0; k < 3; k++) {
+          normal.setComponent(k, base.n[a + k] * u + base.n[b + k] * w + base.n[c + k] * (1 - u - w));
+        }
+        const dot = normal.normalize().dot(new T.Vector3().fromArray(actual.n, i));
+        ensure(dot > 0.9999 && actual.grain[i / 3] > 0, "discontinuous pigment " + [studio, x, y, dot]);
+      }
       ensure(
         gap > 0.00012 && gap < (studio ? 0.0011 : 0.00185),
         "floating or buried paint " + [N.key(v), studio, x, y, gap],
