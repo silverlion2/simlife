@@ -101,7 +101,18 @@ async function results(page, shot, nextFrame) {
     const m = await check();
     assert(!m.outside && !m.blocked && !m.overlap, JSON.stringify({ width, height, m }));
     if (height >= 600) await shot(width === 1366 ? "first-dye" : "first-dye-" + width);
+    const hint = () =>
+      report.evaluate(() => getComputedStyle(document.querySelector("#window > header"), "::after").content);
+    assert.equal(await report.locator(".battle-purse span").count(), 5);
+    assert.equal((await hint()).includes("PgDn"), m.scroll > 0);
     if (m.scroll > 2) {
+      const footer = page.locator(".outcome > .pair [data-act='home']");
+      await footer.focus();
+      await page.keyboard.press("PageDown");
+      assert(await report.evaluate((el) => el.scrollTop > 0), "footer did not turn the page");
+      assert(await footer.evaluate((el) => document.activeElement === el));
+      await page.keyboard.press("PageUp");
+      assert.equal(await report.evaluate((el) => el.scrollTop), 0);
       await report.focus();
       await page.keyboard.press("End");
       await page.waitForFunction(() => {
@@ -109,6 +120,8 @@ async function results(page, shot, nextFrame) {
         return el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
       });
       assert.deepEqual(await check(), m);
+      await nextFrame();
+      assert.match(await hint(), /PgUp/);
       await page.keyboard.press("Home");
       await page.waitForFunction(() => !document.activeElement.scrollTop);
     }

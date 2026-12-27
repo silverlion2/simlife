@@ -160,6 +160,14 @@ desktop(
       if (holding) await p.keyboard.up("j");
       await p.waitForSelector(".cross-receipt", { timeout: 33000 });
       await shot(p, z + "-reward");
+      const visible = await p.locator(".combat-spread").evaluate((sheet) => {
+        const edge = sheet.getBoundingClientRect().bottom;
+        const total = sheet.querySelectorAll(".battle-purse span");
+        const rewards = [...sheet.querySelectorAll(".best-drop, .lv-gift, .run-supply, .cross-receipt")];
+        return total.length === 5 && rewards.length >= 3 &&
+          rewards.every((el) => el.getBoundingClientRect().bottom <= edge + 1);
+      });
+      assert(visible, "first clear clipped its loot or the concurrent expedition");
       console.log(z, await p.innerText(".cross-receipt"));
       assert.equal(lit, 2, "the lamps were both earned on foot");
       assert(presses >= 2);

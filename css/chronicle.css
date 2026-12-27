@@ -1053,3 +1053,89 @@
     flex-wrap: wrap;
   }
 }
+
+/* Pair each amount with its label even when a long first clear wraps. */
+#content .battle-heading .battle-purse {
+  color: #d6c6ae;
+  text-wrap: balance;
+  line-height: 1.6;
+}
+.battle-purse span {
+  display: inline-block;
+  margin-inline: 0.33em;
+  white-space: nowrap;
+}
+.battle-purse b {
+  color: #fff2ce;
+  font-weight: 600;
+}
+/* Share the first two lines with the boss on short desktop windows.
+   Keep the full-size trophy in taller widescreen views. */
+@media (max-height: 720px) and (min-width: 730px) {
+  .combat-spread .battle-heading {
+    display: grid;
+    grid-template-columns: clamp(62px, 11.8dvh, 89px) minmax(0, 1fr);
+    column-gap: 7px;
+    margin-bottom: 5px;
+  }
+  #content .combat-spread .battle-heading .effigy {
+    width: 100%;
+    grid-row: 1 / 3;
+  }
+  #content .combat-spread .battle-heading h2 {
+    align-self: end;
+    margin-bottom: 1px;
+  }
+  #content .combat-spread .battle-heading .battle-purse {
+    align-self: start;
+  }
+}
+/* A local scroll timeline is inactive when the last line fits. */
+#window[data-page="result"]:has(.combat-spread) {
+  timeline-scope: --battle-record;
+}
+.outcome > .combat-spread {
+  scroll-timeline: --battle-record block;
+  scrollbar-color: #af8a56 #100e0b80;
+  scroll-padding-block: 7px;
+}
+#window[data-page="result"]:has(.combat-spread) > header::before,
+#window[data-page="result"]:has(.combat-spread) > header::after {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  color: #dbccae;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+@media (min-width: 760px) {
+  #window[data-page="result"]:has(.combat-spread .drop-turn) > header::before {
+    content: "←  →　翻看装备";
+    left: 14px;
+  }
+  @supports (timeline-scope: --battle-record) and (scroll-timeline: --battle-record block) {
+    #window[data-page="result"]:has(.combat-spread) > header::after {
+      right: 14px;
+      content: "";
+      color: #f1cf92;
+      animation: ledger-turn auto linear both;
+      animation-timeline: --battle-record;
+    }
+  }
+}
+@keyframes ledger-turn {
+  0%,
+  0.1% {
+    content: "PgDn　向下翻页";
+  }
+  0.2%,
+  99.8% {
+    content: "PgUp / PgDn　翻页";
+  }
+  99.9%,
+  100% {
+    content: "PgUp　向上翻页";
+  }
+}

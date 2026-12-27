@@ -809,3 +809,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `npm run test:frost:lighting` 在原始画面、完整光照和半透明人物层上测试斜刃覆盖率。对比解析面积与实际像素，确认细至一像素的横丝、周围平涂、透明边沿都保留，反复改尺寸后回收纹理。
 - `node tests/frost/order-spacing.js --source` 从 960 × 600 逐级放大到 3840 × 2160 再缩回。魂印追踪、引灯目标分别开关时，检查合钳预警的可见范围、垂直间距和按钮命中区域。该项已收录在 `npm run test:frost:lights` 中。
+
+### 通关、收获与重试
+
+- `node tests/frost/waylight-browser.js --source --full` 用键鼠取回三盏引航灯，检查每份首通战报中可见的装备、初次染色、灯火收据和同期远征物资。
+- `npm run build:web && node tests/frost/livery-browser.js --fresh-only` 在 960 × 480 到 1920 × 1080 的屏幕间切换。翻页时保持结算动作固定，核对滚动范围、标题栏方向提示、鼠标命中和页脚键盘焦点。

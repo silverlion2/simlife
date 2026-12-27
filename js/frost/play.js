@@ -1008,8 +1008,6 @@
     FrostDrawing.panel(game, view, design, { title, detailTools, pay, dispatch: act, close });
   }
   function result() {
-    const win = game.result === "victory",
-      m = game.summary;
     const spoils = FrostLoot.spoils(game);
     const prize = FrostLoot.prize(game, { row, gear }, spoils);
     if (game.prism) return FrostPrismUI.result(game,{title,btn,prize});
@@ -1018,40 +1016,7 @@
     if (game.caravan) return FrostDepot.result(game, {title,btn,prize});
     if (game.finale) return FrostLeaves.result(game, { title, btn, prize });
     if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
-    const end = FrostChronicle.results(game, { btn, lesson: FrostDebrief.lesson(game, hot) });
-    title(
-      game.wreck
-        ? win
-          ? "商船脱险"
-          : "救援受挫"
-        : game.siege
-          ? win
-            ? "外闸守住了"
-            : "守城失利"
-          : win
-            ? game.leg
-              ? "航路打通"
-              : game.trail
-                ? "取回信物"
-                : game.zone === 4
-                  ? "长夜破晓"
-                  : "秘境净化"
-            : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread" tabindex="0" data-scroll role="region" aria-label="本场奖励与战斗记录"><section><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
-      <p>击杀 ${m.kills}　经验 +${m.xp}　金币 +${m.gold}　留存装备 ${spoils.total}　魂核 +${m.core}</p>
-      ${game.kindling ? FrostCrossroads.report(game) : ""}
-      ${game.trail ? "" : FrostSigils.notice(game)}
-      ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
-      ${prize}
-      ${FrostDefense.recap(game)}
-      ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
-      </section><section>
-      ${FrostArmory.recap(game)}
-      ${FrostReports.support(game)}
-      ${end.summary}</section></div>${end.actions}</div>`,
-      false,
-      false,
-    );
+    FrostChronicle.report(game, { btn, hot, portrait, prize, spoils, title });
   }
   const saveDetails = FrostArchives.details;
   const storageNotice = () => FrostArchives.warning(corrupt,storageError,extraFull);
@@ -4462,6 +4427,7 @@
       )
         return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (screen === "result" && FrostChronicle.reportKey(e, el.content)) return;
       if (e.repeat) {
         if (view.frozen?.review && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
           e.preventDefault();
