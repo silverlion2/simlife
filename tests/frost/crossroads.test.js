@@ -75,3 +75,21 @@ test("returning fleets can go straight to the beacon or a rescue without droppin
   assert.equal(V.phase(leg),1);
   assert.match(assertSafe(g),/货船求援/);
 });
+
+test("capacity advice stays outside the changing keyboard hint until there is space for loot", () => {
+  const g = new F.World(require("./fittings-fixture").locker());
+  for (const seek of [true, false]) {
+    g.s.kindling.follow = seek;
+    assert.match(assertSafe(g), /role="status">[^<]+<\/span><span class="cross-load">背包、私库均满/);
+  }
+  const before = g.s.bag.slice();
+  const spare = g.s.kits.chest.splice(-2);
+  g.s.bag.splice(-6);
+  assert.match(assertSafe(g), /背包余 6 格，私库余 2 格/);
+  g.s.bag.pop();
+  assert.doesNotMatch(assertSafe(g), /cross-load/);
+  assert.match(assertSafe(g), /方向键选择/);
+  g.s.kits.chest.push(...spare);
+  g.s.bag=before;
+  assert.match(assertSafe(g), /cross-load/);
+});

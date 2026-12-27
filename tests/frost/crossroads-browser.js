@@ -133,6 +133,20 @@ desktop(
     await p.waitForSelector('[data-act="postResume"]');
     await mid.close();
     check();
+    const nearing = await profile();
+    const full = require("./fittings-fixture").locker();
+    p = await load(nearing, full);
+    const danger = p.locator(".cross-load");
+    await danger.waitFor();
+    assert.match(await danger.textContent(), /均满/);
+    await p.locator('[data-act="enter:0"]').hover();
+    await layout(p, "full-pack");
+    await p.mouse.move(4,4);
+    await act(p,"kindling:1");
+    await p.locator('[data-act="enter:0"]').focus();
+    assert.match(await danger.textContent(), /自动分解/);
+    await nearing.close();
+    check();
     const finish = await profile(),
       h = beyond();
     p = await load(finish, h.s, 1440, 900);
@@ -150,8 +164,12 @@ desktop(
       if (!seek) await act(p, "kindling:1");
       for (let i = 0; i < 3; i++) {
         const card = p.locator('[data-act="enter:' + i + '"]');
-        if (i === 0) await card.hover();
-        else await card.focus();
+        if (i === 0) {
+          await card.hover();
+          assert((await p.locator(".cross-note [role=status]").textContent()).includes(R.reprises[0].name));
+          await p.mouse.move(4, 4);
+        }
+        await card.focus();
         const hint = await p.locator(".cross-note [role=status]").textContent();
         const life = A.profile(i, 4, seek).hp[2];
         assert(hint.includes(R.reprises[i].name) && hint.includes(life), hint);

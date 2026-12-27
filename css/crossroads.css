@@ -181,6 +181,11 @@
   border:1px solid #e2c38f;transform:rotate(45deg);
 }
 .cross-note span:last-child{color:#b7c0c7;letter-spacing:.035em;white-space:nowrap}
+.cross-note .cross-load:last-child{color:#ffc588;letter-spacing:normal}
+.cross-note .cross-load:last-child:before{
+  content:"";display:inline-block;margin-right:.6em;vertical-align:.13em;width:.43em;height:.43em;
+  background:#ffb167;box-shadow:0 0 7px #ff952b90;transform:rotate(45deg)
+}
 .cross-foot {
   display:grid;grid-template-columns:1.1fr .87fr 1fr;
   min-height:clamp(40px,6.5vh,62px);gap:var(--cross-space);grid-column:1/-1;

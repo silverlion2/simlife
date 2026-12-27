@@ -10,6 +10,7 @@ const FrostCrossroads = (() => {
   const K = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
   const R = typeof module !== "undefined" ? require("./regalia") : FrostRegalia;
   const A = typeof module !== "undefined" ? require("./arena") : FrostArena;
+  const S = typeof module !== "undefined" ? require("./salvage") : FrostSalvage;
   const Book = typeof module !== "undefined" ? require("./fieldbook") : FrostFieldbook;
   const KEYS = ["F8", "F10", "", "H", "N", "F4", "F7", ""];
   const path = (act, label, mark, tip, signal = "") => ({ act, label, mark, tip, signal });
@@ -186,6 +187,7 @@ const FrostCrossroads = (() => {
     const { s } = g;
     const max = 1 + Math.max(...s.wins);
     const seek = s.kindling.follow;
+    const warning = S.warning(g);
     const hint = rank >= A.echoRank
       ? "首领剩六成生命后可能再出奇招。开场破招可阻止再袭。"
       : seek
@@ -261,7 +263,7 @@ const FrostCrossroads = (() => {
         <button class="cross-pilot" data-act="pilot" data-hint="掌舵出海 · 营救、追逐、护航与登舰作战。首航由霜港借船。">${s.pilot.moored ? "继续登舰" : "掌舵出海"} <kbd>${hot(8)}</kbd></button>
         <span>旅程 ${under(Book.progress(s))} / 16</span>
       </div>${paths}</div>
-      <div class="cross-note"><span role="status">${hint}</span><span>方向键选择　Enter 确认</span></div>
+      <div class="cross-note"><span role="status">${hint}</span>${warning ? `<span class="cross-load">${warning}</span>` : "<span>方向键选择　Enter 确认</span>"}</div>
       <div class="cross-foot">${bottom}</div>
     </section>`;
   }
