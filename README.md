@@ -4,13 +4,37 @@
 
 一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料在同一座港城里汇合。铸一把顺手的兵器，给街角的炉房接通石板路，最后出海寻找失踪的船队。
 
-[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+[电脑下载](#电脑下载)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
 
 ![一级剑盾骑士在月光下的装备留影](docs/screenshots/watchman.webp)
 
 ## 电脑下载
 
-当前源码可通过 [构建与验证](#构建与验证) 生成离线游戏包。
+**[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**
+
+完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
+
+| 独立客户端 | 启动方式 |
+| --- | --- |
+| [Windows 10/11 x64 · ZIP · 约 338 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0/FrostHarbor-Windows-x64.zip) | 解压后打开 `FrostHarbor` 文件夹，双击 `FrostHarbor.exe` |
+| [Linux x64 · tar.gz · 约 315 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0/FrostHarbor-Linux-x64.tar.gz) | 解压后阅读 `FrostHarbor/START-HERE.txt`，在图形桌面启动 |
+
+两个客户端均由 Git LFS 提供。独立客户端未签名。[核对客户端 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0/SHA256SUMS.txt)。Linux 版已在隔离环境验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。若大文件下载受限，请用上方的电脑离线版。
+
+<details>
+<summary>用 Git LFS 下载两个独立客户端</summary>
+
+如果网页只下载到几百字节的指针文件，可以在已有 Git 和 Git LFS 的电脑上运行下面三行。两份客户端合计约 653 MiB。第二行只在新目录里启用 LFS。
+
+```sh
+git clone --depth 1 --single-branch --branch pc-native-v2.0.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC
+git -C FrostHarbor-PC lfs install --local
+git -C FrostHarbor-PC lfs pull
+```
+
+打开新目录 `FrostHarbor-PC`，按 `SHA256SUMS.txt` 核对文件。选对应系统的压缩包解压。若网络无法连接 Git LFS，可使用上面的电脑离线版，主线和存档格式相同。
+
+</details>
 
 压缩包里附有[图文手册](docs/screenshots/pc-handbook.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“长弓 靶”。点图可放大，按左右方向键翻图，按 Esc 返回。
 
