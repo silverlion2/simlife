@@ -66,7 +66,8 @@ desktop(
           m = v.game.move;
         return [!!v.walkPointer, m.x, m.z];
       });
-      assert.deepEqual(s, [false, 0, 0]);
+      // Rotating a stationary vector into camera space can give signed zero.
+      assert.ok(!s[0] && s[1] === 0 && s[2] === 0, "held input survived release " + JSON.stringify(s));
       check();
     };
     const begin = async (at, ctrl = true) => {

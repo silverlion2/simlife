@@ -125,10 +125,17 @@ async function run(fn = inspect, title = "Verified regional fittings and moving 
   });
   try {
     const page = await browser.newPage();
-    const scripts = fs
-      .readFileSync(path.join(root, "index.html"), "utf8")
-      .match(/<script src="[^"]+"><\/script>/g)
-      .filter((s) => !s.includes("/play.js"))
+    // Capture one revision and inline its classic scripts in the same order
+    // as the offline build. Otherwise every rig makes over 400 round trips
+    // through Playwright just to load the page, even on a local machine.
+    const pageSource = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    const scripts = [...pageSource.matchAll(/<script src="([^"]+)"><\/script>/g)]
+      .map(([, name]) => {
+        if (!files.includes(name)) throw Error("Unknown rig script " + name);
+        if (name.endsWith("/play.js")) return "";
+        const source = fs.readFileSync(path.join(root, name), "utf8");
+        return "<script>" + source.replace(/<\/script/gi, "<\\/script") + "\n//# sourceURL=" + name + "\n</script>";
+      })
       .join("");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
