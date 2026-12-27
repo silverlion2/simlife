@@ -230,7 +230,7 @@ const FrostBounties = (() => {
     gate.classList.toggle("warning", a.best[i] < q.need);
     gate.textContent = "需要胜阶　" + H.titles[q.need] + (a.best[i] >= q.need ? " ✓" : "");
     const costs = [
-      [b.mark, a.marks[i], q.marks],
+      [H.beasts[i].mark, a.marks[i], q.marks],
       [C.names[i], s.company.loot[i], q.ore],
       ["魂核", s.stock[3], q.cores],
     ];

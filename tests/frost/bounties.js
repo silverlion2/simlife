@@ -21,6 +21,22 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   await enter("huntMode:1");
   assert(await loc("huntQuote:0").isDisabled());
   await check("hunt-wild");
+  const prices = () => page.locator("[data-hunt-price]").allTextContents();
+  // Switch while the party keeps moving. Income can tick between two
+  // clicks, but both currency names and the quoted costs must follow
+  // the selected animal, even when the contract is still locked.
+  for (const [route, mark, ore] of [
+    [1, "熔心", "焰钢"],
+    [2, "霜翎", "月砂"],
+    [3, "螯甲", "潮珠"],
+    [0, "棘牙", "松珀"],
+  ]) {
+    await enter("huntRoad:" + route);
+    const cost = await prices();
+    assert.equal(cost.length, 2);
+    assert.match(cost[0], new RegExp("^" + mark + " [0-9.万]+ / 2$"));
+    assert.match(cost[1], new RegExp("^" + ore + " [0-9.万]+ / 4$"));
+  }
   assert((await fits()) < 2);
   await enter("huntMode:0", "huntLevel:1", "huntSign");
   assert.equal((await save()).quarry.tier[0], 1);
@@ -47,6 +63,10 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   assert.equal(after.quarry.marks[0], bank.quarry.marks[0] - 2);
   assert.equal(after.quarry.active, 0);
   assert.equal(await loc("huntTrain:0").count(), 0);
+  const next = await prices();
+  assert.equal(next[0], "棘牙 " + after.quarry.marks[0] + " / 8");
+  assert.match(next[1], /^松珀 [0-9.万]+ \/ 11$/);
+  assert.match(next[2], /^魂核 [0-9.万]+ \/ 1$/);
   await check("hunt-friend");
   await page.setViewportSize({ width: 960, height: 600 });
   await enter("huntAuto");
@@ -92,6 +112,12 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   assert(!(await page.isVisible("#pact")));
   await enter("$F4", "wallGo");
   await ready();
+  // Test the live siege lock before attacking. A companion hit can
+  // finish the last wave during the screenshot and open the recap.
+  await enter("$p", "quarry", "huntMode:1");
+  assert(await loc("huntEquip").isDisabled());
+  await enter("$Escape", "$Escape");
+  await page.waitForSelector("#wallWatch");
   // Continuous weapon contacts avoid a full lightning wipe before the
   // companion's wind-up when this character rolls three critical strikes.
   await press("Tab");
@@ -99,9 +125,15 @@ async function hunters({ page, ready, enter, save, errors, check, loc, press }) 
   await hit();
   await page.keyboard.up("j");
   await check("hunt-assist");
-  await enter("$p", "quarry", "huntMode:1");
-  assert(await loc("huntEquip").isDisabled());
-  await enter("$Escape", "$Escape", "$t", "home");
+  await press("t");
+  await page.locator('[data-act="home"]:visible, [data-act="wallReport"]:visible').first().waitFor();
+  if (await loc("wallReport").isVisible()) {
+    await enter("wallReport");
+    await loc("wallGo").waitFor();
+    await press("Escape");
+  } else {
+    await enter("home");
+  }
   await ready();
   assert.equal((await save()).quarry.active, 0);
   assert.deepEqual(errors, []);

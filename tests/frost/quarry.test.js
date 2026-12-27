@@ -138,6 +138,57 @@ test("one-hour forecasts, single encounters and an offline batch agree over the 
     assert.equal(offline.s.offline.hunts, forecast.leaders);
   }
 });
+test("a live stable quote follows the selected beast, flags shortages, and locks outside town", () => {
+  const g = world();
+  const marks = [0, 1, 2, 3].map((prints) => ({ dataset: { prints } }));
+  const prices = [0, 1, 2].map((huntPrice) => ({
+    dataset: { huntPrice },
+    classList: { toggle: (name, on) => (prices[huntPrice][name] = on) },
+  }));
+  const button = {};
+  const root = {
+    querySelectorAll: (key) => (key === "[data-prints]" ? marks : prices.slice(0, rows)),
+    querySelector: (key) => (key.includes("huntTrain:") ? button : { classList: { toggle() {} } }),
+  };
+  const code = require("node:fs").readFileSync(require.resolve("../../js/frost/bounties"), "utf8");
+  const board = require("node:vm").runInNewContext(code + "\nFrostBounties", {
+    FrostQuarry: Q,
+    FrostCompany: C,
+    document: { querySelector: () => root },
+  });
+  let rows = 2;
+  const ui = { ...board.state(), tab: 1 };
+  const refresh = (index) => {
+    ui.index = index;
+    const before = structuredClone(g.s);
+    board.refresh(g, ui);
+    assert.deepEqual(g.s, before);
+    return prices.slice(0, rows).map((p) => p.textContent);
+  };
+  for (const i of [2, 1, 3, 0]) {
+    assert.deepEqual(refresh(i), [Q.beasts[i].mark + " 0 / 2", C.names[i] + " 0 / 4"]);
+    assert(button.disabled && prices[0].warning && prices[1].warning);
+  }
+  assert(Q.sign(g, 0, 1));
+  march(g, 26);
+  refresh(0);
+  assert.equal(marks[0].textContent, String(g.s.quarry.marks[0]));
+  assert(!button.disabled && !prices[0].warning && !prices[1].warning);
+  assert(Q.train(g, 0, 0));
+  rows = 3;
+  assert.deepEqual(refresh(0), [
+    "棘牙 " + g.s.quarry.marks[0] + " / 8",
+    "松珀 " + g.s.company.loot[0] + " / 11",
+    "魂核 0 / 1",
+  ]);
+  assert(button.disabled && prices[2].warning);
+  g.s.stock[3] = 1;
+  assert.equal(refresh(0)[2], "魂核 1 / 1");
+  assert(!button.disabled && !prices[2].warning);
+  assert(g.enter(0));
+  refresh(0);
+  assert(button.disabled);
+});
 test("rank costs are atomic, held in both inventories, and never re-spent by a stale click", () => {
   const g = world(),
     s = g.s;
