@@ -547,6 +547,7 @@ const FrostArmory = (() => {
     );
     const spare = "<i class='empty-slot'></i>".repeat(empty);
     const count = s.bag.some(FrostHallmark.loose);
+    const manual = !stored && !count && FrostSalvage.canChoose(g);
     const move = stored ? "取回" : "存入";
     const limit = stored ? K.carry - s.bag.length : K.capacity - s.kits.chest.length;
     const label = stored ? "私库" : "背包";
@@ -580,7 +581,7 @@ const FrostArmory = (() => {
       }</section>
     <section class="loot-shelf">
     <div class="loot-tools"><input id="lootQuery" maxlength="24" type="search" autocomplete="off" spellcheck="false" placeholder="装备、词缀、T阶…" data-submit="findLoot" aria-label="检索装备">${btn("findLoot", "查找")}${btn("sortLoot", classes[state.order], "sort-gear")}</div>
-    <div class="filters">${filters}${stored ? btn("clearLoot", "清除筛选", "", !state.query && filter === -1) : btn("scrap:-1", "批量分解", "", !count)}</div>
+    <div class="filters">${filters}${stored ? btn("clearLoot", "清除筛选", "", !state.query && filter === -1) : btn("scrap:-1", manual ? "逐件挑选" : "批量分解", "", !count && !manual)}</div>
     ${part ? L.offer(g, state, part) : ""}
     <div class="loot-grid" role="region" aria-label="${label}物品" tabindex="0">${cells.join("")}${spare}</div>
     <div class="depot-foot"><small>${state.query || filter >= 0 ? btn("clearLoot", "显示全部", "compact") : "共 " + ids.length + " 件"}</small>

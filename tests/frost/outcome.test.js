@@ -17,6 +17,7 @@ const context = vm.createContext({
   Frost: F,
   FrostArsenal: A,
   FrostHallmark: H,
+  FrostSalvage: require("../../js/frost/salvage"),
   FrostKits: K,
   FrostHeritage: Y,
   FrostLivery: require("../../js/frost/livery"),

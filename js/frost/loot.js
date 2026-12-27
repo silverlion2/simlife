@@ -29,7 +29,12 @@ const FrostLoot = (() => {
     }
     if (!list.length) return '<div class="trial-stats">实战属性相同</div>';
     const rows = (entries) =>
-      entries.map((e) => `<b class="${e.positive === null ? "replacement" : e.positive ? "up" : "down"}">${e.text}</b>`).join("");
+      entries
+        .map(
+          (e) =>
+            `<b class="${e.positive === null ? "replacement" : e.positive ? "up" : "down"}">${e.text}</b>`,
+        )
+        .join("");
     return (
       `<div class="trial-stats">${rows(list.slice(0, 4))}</div>` +
       (list.length > 4
@@ -38,7 +43,7 @@ const FrostLoot = (() => {
     );
   }
   function adjust(game, batch, cmd, n) {
-    if (!batch || typeof batch !== "object") return false;
+    if (!batch || typeof batch !== "object" || FrostSalvage.active(batch)) return false;
     const q = FrostHallmark.quote(game, batch);
     if (q.stale) return false;
     if (cmd === "scopeScrap" && (n === 0 || n === 1)) {
@@ -75,7 +80,8 @@ const FrostLoot = (() => {
   const balance = (q) => JSON.stringify([q.income, q.ore, q.stones, q.lost]);
   const archive = (s, targets) =>
     JSON.stringify(targets.map((item) => item.imprint?.mods.map((m) => s.delve.prints[m.id])));
-  function confirm(game, index) {
+  function confirm(game, index, token = NaN) {
+    if (FrostSalvage.active(index)) return FrostSalvage.settle(game, index, token);
     const seen = pending.get(game);
     pending.delete(game);
     if (!seen || seen.index !== index) return "stale";
@@ -91,7 +97,138 @@ const FrostLoot = (() => {
     const ok = typeof index === "object" ? FrostHallmark.dismantle(game, index) : game.salvage(index);
     return !ok ? "stale" : q.capped ? "limited" : "complete";
   }
+  // Opening the comparison of a bottom row must reveal its context,
+  // including at 2x desktop zoom. Return to the same place after review.
+  const manualScroll = new WeakMap();
+  function refocus(batch, cmd, content, refresh) {
+    const stable = ["salvagePick", "salvageCompare", "salvageKeep"].includes(cmd);
+    if (cmd === "salvageReview") manualScroll.set(batch, content.querySelector("[data-scroll]").scrollTop);
+    refresh(!stable);
+    const list = content.querySelector("[data-scroll]");
+    if (!list) return;
+    if (cmd === "salvageEdit") list.scrollTop = manualScroll.get(batch) || 0;
+    if (!stable) (content.querySelector('[data-act="salvageEdit"]') || list).focus({ preventScroll: true });
+    if (cmd !== "salvageCompare") return;
+    const row = list.querySelector('[aria-expanded="true"]')?.closest(".sv-offer");
+    if (row) {
+      const a = FrostViewport.box(row),
+        b = FrostViewport.box(list);
+      const shift = Math.min(a.top - b.top, Math.max(0, a.bottom - b.bottom));
+      list.scrollTop += shift;
+    }
+  }
+  function manual(g, batch, { title, btn, resource }) {
+    const q = FrostSalvage.quote(g, batch);
+    if (!q) {
+      title("逐件挑选", `<p>装备已变动，请返回背包重新挑选。</p>${btn("backLoot", "返回背包")}`);
+      return;
+    }
+    const s = g.s,
+      A = FrostArsenal,
+      H = FrostHallmark;
+    const numbers = H.forecast(g, g.attributes);
+    const boss = FrostHallmarkUI.boss(g, numbers.zone);
+    const active = !!q.review;
+    const { available, choice, add } = H.printPlan(s, q.rows, q.keep);
+    const lines = active ? q.targets : q.rows;
+    const arrow = (n) => (n > 0 ? "+" + n : n === 0 ? "持平" : String(n));
+    function score(piece) {
+      const equip = s.equip.slice();
+      equip[piece.slot] = piece;
+      const { before, after } = H.forecast(g, g.assess(equip));
+      const stat = (k, caption) => {
+        const change = after[k] - before[k];
+        const type = change > 0 ? "gain" : change < 0 ? "loss" : "";
+        return `<span>${caption} <b class="${type}">${arrow(change)}</b></span>`;
+      };
+      return `<div class="sv-score">${stat("dps", "秒伤")}${stat("life", "生存")}</div>`;
+    }
+    function describe(p, location, compare = false) {
+      const m = A.profile(p);
+      const mods = m.mods
+        .map((v) => {
+          const highlight = !compare && available.has(v);
+          const tip = choice.get(p) === v.id ? "荐 " : "";
+          return `<span class="${highlight ? "sv-ink" : ""}">${tip}${A.describe(v)} T${v.rank} · ${v.roll}%</span>`;
+        })
+        .join("");
+      const family = A.sets[m.family];
+      const details = [Frost.tiers[p.tier], "物等 " + m.level, FrostArmory.mainStats(p)];
+      if (family) details.push(family.name);
+      if (m.holes) details.push(m.holes + " 孔");
+      if (p.locked || p.kit) details.push("受保护");
+      return `<div class="sv-describe">
+        <div>${FrostArmory.icon(p, s.tide)}<span><b class="t${p.tier}">${Frost.gearName(p)}</b>
+        <em>${location}</em><small>${details.join(" · ")}</small></span></div>
+        ${mods ? `<div class="sv-mods">${mods}</div>` : ""}
+      </div>`;
+    }
+    function item(p) {
+      const at = batch.all.indexOf(p);
+      const chosen = !q.keep.has(p);
+      const peers = FrostSalvage.peers(g, p).filter((t) => t.from !== 0);
+      const compare = q.compare === at;
+      const name = Frost.gearName(p);
+      const action = `<button data-act="salvagePick:${at}" aria-pressed="${chosen}" aria-label="选择分解 背包 ${at + 1} ${name}">${chosen ? "已选" : "选择"}</button>`;
+      const label = compare
+        ? "收起"
+        : !peers.length
+          ? "对照"
+          : (p.imprint?.family ? "同套 " : "同部位 ") + peers.length;
+      const toggle = `<button data-act="salvageCompare:${at}" aria-expanded="${compare}" title="对比穿戴、背包和私库的同部位装备">${label}</button>`;
+      const examples =
+        !compare || active
+          ? ""
+          : [{ piece: s.equip[p.slot], from: 0, at: p.slot }, ...peers]
+              .map((other) => {
+                const spot =
+                  other.from === 0 ? "穿戴中" : (other.from === 1 ? "背包 " : "私库 ") + (other.at + 1);
+                const removing = q.targets.includes(other.piece);
+                return `<div class="sv-peer">${describe(other.piece, spot + (removing ? " · 已选" : ""), true)}${score(other.piece)}</div>`;
+              })
+              .join("");
+      return `<article class="sv-offer" data-chosen="${chosen}">
+        ${describe(p, "背包 " + (at + 1))}${score(p)}
+        ${active ? "" : '<div class="sv-controls">' + toggle + action + "</div>"}
+        ${examples}
+      </article>`;
+    }
+    const scope = batch.shown.length !== batch.all.length;
+    const count = q.targets.length;
+    const high = q.targets.filter((p) => p.tier === 3).length;
+    const total = [1, 4].map((i) => resource(i) + Frost.resources[i] + " +" + q.income[i]).join("　");
+    const cap = q.capped ? '<small class="sv-caution">仓储已满，超过容量的材料无法入库。</small>' : "";
+    const option =
+      !active && scope
+        ? btn("salvageScope:" + Number(!q.filtered), q.filtered ? "显示全包" : "只看筛选", "", !!count)
+        : "";
+    const print = !active && add.length ? btn("salvageKeep", "留拓印 " + add.length) : "";
+    const risk = active
+      ? `<small class="sv-caution">含传说 ${high} 件${add.length ? " · 建议保留 " + add.length + " 件用于拓印" : ""}。分解后无法找回。</small>`
+      : `<small>逐件选择，可包含套装与传说。锁定、配装、强化、铸魂、加工、战徽与私库均受保护。</small>`;
+    const back = active ? btn("salvageEdit", "返回调整", "primary") : btn("backLoot", "取消");
+    const next = active
+      ? btn("confirmScrap:" + q.review, "确认分解 " + count + " 件", "sv-destroy")
+      : btn("salvageReview", "核对 " + count + " 件", "primary", !count);
+    const actions = active ? next + back : back + btn("salvageClear", "清空选择", "", !count) + next;
+    const hint = q.filtered ? "筛选内" : "背包";
+    const list = lines.map(item).join("") || "<p>当前范围没有可选装备。</p>";
+    title(
+      active ? "核对分解清单" : "逐件挑选",
+      `<div class="sv-intro"><div><strong>${hint} · 已选 ${count} 件</strong> <span>${total}</span></div>${option}${print}</div>
+      <div class="sv-guidance">${cap}${risk}
+        <small>对照当前穿戴，按${boss}的秒伤与${A.schools[numbers.school]}有效生命估算。<b>荐</b> 标记可拓印的优选词缀。</small>
+      </div>
+      <div class="scrap-list sv-list" tabindex="0" role="region" data-scroll aria-label="背包自选装备">${list}</div>
+      <div class="pair sv-steps">${actions}</div>`,
+      true,
+    );
+  }
   function quote(game, index, { btn, gear, title, row, resource }) {
+    if (FrostSalvage.active(index)) {
+      pending.delete(game);
+      return manual(game, index, { title, btn, resource });
+    }
     const batch = typeof index === "object" ? index : null;
     const result = sale(game, index);
     const { targets, income } = result;
@@ -139,6 +276,7 @@ const FrostLoot = (() => {
     const filters = batch
       ? `<div class="hm-scrap-options">
       ${scope ? btn("scopeScrap:0", "整个背包", batch.filtered ? "" : "active") + btn("scopeScrap:1", "只分筛选内", batch.filtered ? "active" : "") : ""}
+      ${FrostSalvage.canChoose(game) ? btn("salvageOpen", "逐件挑选") : ""}
       ${result.rares ? btn("rareScrap", (batch.rare ? "移除" : "加入") + "稀有散件 " + result.rares, batch.rare ? "active" : "") : ""}
     </div>`
       : "";
@@ -177,9 +315,9 @@ const FrostLoot = (() => {
     const rank = nextRank(g),
       zone = g.zone;
     if (!rank) return false;
-    const seek=!!g.kindling;
+    const seek = !!g.kindling;
     g.home();
-    return g.enter(zone, rank,-1,seek);
+    return g.enter(zone, rank, -1, seek);
   }
   // The pickup log is historical. Some of those objects may since have
   // been salvaged or replaced, or the knight may already be wearing one.
@@ -271,13 +409,28 @@ const FrostLoot = (() => {
           game.s.kits.chest.includes(game.wreck.prize),
       );
     if (stored > 0) notes.push(stored + " 件装备已存入私库");
-    if (game.recycled) notes.push("本场自动分解 " + game.recycled + " 件装备");
+    if (game.recycled && !FrostSalvage.ledger(game).rows.length)
+      notes.push("本场自动分解 " + game.recycled + " 件装备");
     return (
       found +
       FrostHallmarkUI.receipt(game) +
       FrostLiveryUI.gift(game) +
-      (notes.length ? "<small>" + notes.join("　·　") + "</small>" : "")
+      (notes.length ? "<small>" + notes.join("　·　") + "</small>" : "") +
+      FrostSalvage.receipt(game)
     );
   }
-  return { changes, delta, quote, confirm, adjust, first, prize, spoils, cycle, nextRank, advance };
+  return {
+    changes,
+    delta,
+    quote,
+    confirm,
+    refocus,
+    adjust,
+    first,
+    prize,
+    spoils,
+    cycle,
+    nextRank,
+    advance,
+  };
 })();

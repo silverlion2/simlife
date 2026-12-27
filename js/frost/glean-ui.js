@@ -42,7 +42,7 @@ const FrostGleanUI = (() => {
       </button>`;
       })
       .join("");
-    return `<div class="gl-list" aria-label="本场装备">${rows || '<div class="gl-none">没有符合条件的装备</div>'}</div>`;
+    return `<div class="gl-list" aria-label="本场装备">${FrostSalvage.receipt(g, true)}${rows || '<div class="gl-none">没有符合条件的装备</div>'}</div>`;
   }
   function measure({ metrics: { before, after, zone, rank, school } }) {
     const line = (label, k) =>
@@ -98,11 +98,31 @@ const FrostGleanUI = (() => {
       ${row.item ? btn("glWalk", row.waiting ? "待结算" : "前往拾取", "primary", row.waiting) : btn("close", "继续战斗", "primary")}
     </div>`;
   }
-  function page(g, view, u, { btn, title, detailTools, armory }) {
+  const risk = (row) => row?.plan?.path === "recycle" || row?.plan?.path === "replace";
+  // Keep a reference to the *actual* drop, never an index. A player can
+  // change weapons or clear a slot without running one frame of combat.
+  function pack(g, view, u) {
+    if (!G.on(g) || !risk(G.open(g, u))) return null;
+    return {
+      field: g.trophies,
+      piece: u.pick,
+      scroll: document.querySelector(".gl-list")?.scrollTop || 0,
+      expanded: !!document.querySelector(".gl-list .sv-events[open]"),
+      crop: framing(view, u),
+    };
+  }
+  function page(
+    g,
+    view,
+    u,
+    { btn, title, detailTools, armory },
+    resume = /** @type {ReturnType<typeof pack>} */ (null),
+  ) {
     const row = G.open(g, u),
       pin = G.get(g);
-    const old = document.querySelector(".gl-list")?.scrollTop;
-    const crop = framing(view, u);
+    const back = !!resume && resume.field === g.trophies && resume.piece === u.pick;
+    const old = back ? resume.scroll : document.querySelector(".gl-list")?.scrollTop;
+    const crop = back ? resume.crop : framing(view, u);
     const label = G.labels[view.gleanMode] ?? G.labels[0];
     const total = g.drops.length;
     const content = row
@@ -121,6 +141,7 @@ const FrostGleanUI = (() => {
       "战场拾遗　·　地面 " + total + " 件",
       `<section class="gl-book"><div class="gl-options">
         <div role="group" aria-label="拾遗范围">${sources.map((name, i) => btn("glFrom:" + i, name, u.source === i ? "selected" : "")).join("")}</div>
+        ${risk(row) ? btn("glPack", "整理背包", "selected") : ""}
         ${btn("glSort", "排序　" + G.sort[u.order])}
         ${btn("glLabel", "地面标签　" + label)}
       </div>
@@ -131,6 +152,7 @@ const FrostGleanUI = (() => {
     );
     const list = document.querySelector(".gl-list");
     if (!list) return;
+    if (back && resume.expanded) list.querySelector(".sv-events")?.setAttribute("open", "");
     if (old) list.scrollTop = old;
     if (!row) return;
     const active = list.querySelector('[aria-pressed="true"]');
@@ -189,5 +211,5 @@ const FrostGleanUI = (() => {
     }
     dress(g, view, u, row, framing(view, u));
   }
-  return { page, routeText, compare };
+  return { page, routeText, compare, pack };
 })();

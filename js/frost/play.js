@@ -867,6 +867,7 @@
   </div>`;
   const historyUI = FrostBattles.state();
   const gleanPage = FrostGlean.state();
+  let gleanPack = null;
   const gearworks = FrostGadgetsUI.state();
   const wardrobe = FrostArmory.state();
   const A = FrostArsenal,
@@ -1304,7 +1305,8 @@
         FrostCodex.panel(game, view, codex, { title, btn, detailTools });
         break;
       case "glean":
-        FrostGleanUI.page(game,view,gleanPage,{title,btn,detailTools,armory:FrostArmory});
+        FrostGleanUI.page(game,view,gleanPage,{title,btn,detailTools,armory:FrostArmory},gleanPack);
+        gleanPack = null;
         break;
       case "battles":
         FrostBattles.panel(game, historyUI, { title, btn, dispatch: act });
@@ -1468,6 +1470,13 @@
     el.tip.hidden = true;
   }
   function close() {
+    if (screen === "bag" && gleanPack && gleanPack.field === game.trophies && FrostGlean.on(game)) {
+      FrostLikenessUI.leave(wardrobe);
+      el.win.classList.remove("expanded", "inspecting");
+      pending = null;
+      return show("glean", "fromBag");
+    }
+    gleanPack = null;
     manualKey = null;
     if (screen === "design") FrostDrawing.leave(design);
     if (screen === "district") FrostDistrict.start(game);
@@ -1635,7 +1644,8 @@
     if (game.result && name !== "result") return;
     if(name==="glean"){
       if(!FrostGlean.on(game)||view.build||view.stroll||view.frozen)return;
-      FrostGlean.open(game,gleanPage,true);
+      if (origin !== "fromBag") gleanPack = null;
+      FrostGlean.open(game,gleanPage,!gleanPack);
     }
     if (name === "fieldbook") {
       if (view.build || view.stroll) return;
@@ -2093,6 +2103,11 @@
       if (cmd === "glCompare" || cmd === "glWear")
         return FrostGleanUI.compare(game, view, gleanPage, FrostArmory,
           cmd === "glCompare" ? Number(!gleanPage.before) : n);
+      if (cmd === "glPack") {
+        gleanPack = FrostGleanUI.pack(game, view, gleanPage);
+        if (gleanPack) show("bag");
+        return;
+      }
       if(cmd==="glWalk"){
         const item=FrostGlean.route(game,gleanPage);
         if(!item)return display();
@@ -2367,6 +2382,15 @@
       }
       if ((result === "save" || result === "refresh") && FrostHallmarkUI.redraw(game, wardrobe.hunt, btn)) return;
       refreshLedger(result === "reset");
+      return;
+    }
+    if (screen === "scrap" && cmd.startsWith("salvage")) {
+      if (FrostSalvage.change(game, discard, cmd, n)) {
+        FrostLoot.refocus(discard, cmd, el.content, refreshLedger);
+      } else if (FrostSalvage.active(discard) && !FrostSalvage.quote(game, discard)) {
+        say("装备已变动，请重新挑选");
+        return act("backLoot");
+      }
       return;
     }
     if (screen === "scrap" && ["scopeScrap","rareScrap","keepScrap","printScrap"].includes(cmd)) {
@@ -3183,7 +3207,9 @@
         if (screen !== "bag" || tab !== 1 || wardrobe.stored) return;
         if (n === -1) {
           discard = FrostHallmark.batch(game, L.listed(game,wardrobe,category));
-          if (!discard || !s.bag.some(FrostHallmark.loose)) return;
+          if (!discard) return;
+          if (!s.bag.some(FrostHallmark.loose) && !FrostSalvage.change(game, discard, "salvageOpen", n))
+            return;
         } else {
           if (!game.salvageQuote(n).targets.length) return;
           discard = n;
@@ -3193,7 +3219,7 @@
       case "confirmScrap":
         if (screen !== "scrap") return;
         {
-          const settlement=FrostLoot.confirm(game, discard);
+          const settlement = FrostLoot.confirm(game, discard, n);
           if (settlement === "capacity") {
             refreshLedger(false);
             return say("仓储余量已变化，请核对回收所得");
@@ -4052,7 +4078,7 @@
     else if (screen === "copies") show("backups");
     else if (screen === "replaceCopy") show("copies");
     else if (screen === "controls" || screen === "manual") show("menu");
-    else if (screen === "scrap") act("backLoot");
+    else if (screen === "scrap") act(FrostSalvage.reviewing(discard) ? "salvageEdit" : "backLoot");
     else if (screen === "unlearn" || screen === "yard") show("book");
     else if (screen === "elite") show("journey");
     else if (screen === "reliquary") act(relicUI.inspect ? "digInspect" : "digBack");
@@ -4662,7 +4688,9 @@
         KeyT: game.town ? "gates" : "leave",
       }[k];
       if (screen) {
-        if (go === screen) close();
+        if (screen === "glean" && go === "bag" && !el.win.classList.contains("inspecting"))
+          return act("glPack");
+        if (go === screen || (go === "glean" && screen === "bag" && gleanPack)) close();
         return;
       }
       if (view.stroll) {

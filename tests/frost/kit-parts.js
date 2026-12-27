@@ -801,6 +801,229 @@ async function grips({ profile, key, origin, ready, act, shot, saved }) {
   console.log("Verified free weapon comparison, cancellation, zoom and deliberate chest confirmation");
 }
 
+// A deliberately full test vault. Earn the first loose drop in combat,
+// then free exactly one chosen pack position without resuming the fight.
+async function field({ profile, key, origin, ready, act, shot, saved }) {
+  const { locker } = require("./fittings-fixture");
+  const s = locker();
+  const g = new F.World(s),
+    kit = W.open(g);
+  kit.blade = 3;
+  assert(W.confirm(g, kit));
+  const at = s.bag.findIndex((p) => require("../../js/frost/salvage").eligible(p));
+  assert(at > 0 && s.bag[0].locked);
+  s.paused = true;
+  s.time = Date.now();
+  const c = await profile(),
+    p = await c.newPage();
+  await p.clock.setFixedTime(s.time);
+  await p.goto(origin + "empty");
+  await p.evaluate(({ key, s }) => localStorage.setItem(key, JSON.stringify(s)), { key, s });
+  await p.goto(origin);
+  await ready(p);
+  const ui = (sel) => p.locator(sel);
+  const press = (key) => p.keyboard.press(key);
+  const click = (cmd) => act(p, cmd);
+  const pack = ui('[data-act="glPack"]'),
+    label = ui(".gl-foot p"),
+    plate = ui(".gl-part");
+  const gear = async () => {
+    const r = await saved(p);
+    assert.deepEqual(r.bag, s.bag);
+    assert.deepEqual(r.equip, s.equip);
+    assert.deepEqual(r.kits, s.kits);
+    assert.deepEqual(F.load(JSON.stringify(r), r.time), r);
+  };
+  await press("m");
+  await click("kindling:1");
+  await click("enter:0");
+  await ready(p);
+  const drops = ui("#nav [data-go=glean] em");
+  await p.keyboard.down("j");
+  try {
+    for (let i = 0; i < 84 && !(await drops.isVisible()); i++) {
+      if (i === 1 || i % 9 === 8) await press("q");
+      if (i === 4 || i % 17 === 16) await press("r");
+      await p.waitForTimeout(246);
+    }
+    assert(await drops.isVisible(), "opening volley leaves a loose item");
+  } finally {
+    await p.keyboard.up("j");
+  }
+  await press("b");
+  await pack.waitFor();
+  await click("glFrom:1");
+  await click("glWear:1");
+  await click("examine");
+  await click("detail:1");
+  await press("Escape");
+  const worn = await plate.textContent();
+  const danger = await label.textContent();
+  const product = () => ui('.gl-pick[aria-pressed="true"]').getAttribute("title");
+  const first = await product();
+  const paused = async () => {
+    await plate.waitFor();
+    assert.equal(await plate.textContent(), worn);
+    assert.equal(await product(), first);
+    assert.equal(await ui('.gl-options [data-act="glFrom:1"].selected').count(), 1);
+    assert.equal(await ui(".gl-preview output").textContent(), "125%");
+    await gear();
+  };
+  assert.match(danger, /拆解/);
+  await shot(p, "field-risk");
+  await click("glPack");
+  assert(await ui('[data-act="scrap:0"]').isDisabled());
+  assert(await ui('[data-act="store:1"]').isDisabled());
+  await press("Escape");
+  await paused();
+  assert.equal(await label.textContent(), danger);
+  await press("i");
+  await click("select:" + at);
+  await click("scrap:" + at);
+  await press("Escape");
+  await press("Escape");
+  await paused();
+  assert.equal(await label.textContent(), danger);
+  await click("glPack");
+  await click("select:" + at);
+  await click("scrap:" + at);
+  await click("confirmScrap");
+  assert(g.salvage(at));
+  await press("Escape");
+  await paused();
+  assert.equal(await pack.count(), 0);
+  assert.match(await label.textContent(), /收入背包/);
+  await shot(p, "field-room");
+  await click("glWear:0");
+  assert((await plate.textContent()).includes(first));
+  await c.close();
+  console.log(
+    "Field ledger restored the same paused object, warning and zoom, then safely freed one chosen slot",
+  );
+}
+
+async function salvage({ profile, key, origin, ready, act, shot, saved }) {
+  const PC = require("../../js/frost/desktop");
+  const { g, s, at, item, peer } = require("./salvage-fixture")();
+  const context = await profile(),
+    page = await context.newPage();
+  const prefs = PC.fresh();
+  assert(PC.setting(prefs, "ink", 1));
+  await page.clock.setFixedTime(s.time);
+  await page.goto(origin + "empty");
+  await page.evaluate(
+    ({ key, s, prefs }) => {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem("frost.pc.v1", JSON.stringify(prefs));
+    },
+    { key, s, prefs },
+  );
+  await page.goto(origin);
+  await ready(page);
+  const check = async () => {
+    const receipt = await saved(page);
+    for (const k of ["equip", "bag", "kits", "stock", "arsenal", "delve"])
+      assert.deepEqual(receipt[k], s[k]);
+    assert.deepEqual(F.load(JSON.stringify(receipt), receipt.time), receipt);
+  };
+  const click = async (...commands) => {
+    for (const command of commands) await act(page, command);
+  };
+  const get = (cmd) => page.locator('[data-act="' + cmd + '"]');
+  const commit = page.locator('[data-act^="confirmScrap:"]');
+  const geometry = async () => {
+    const bad = await page.evaluate(() => {
+      const root = document.querySelector("#content"),
+        r = root.getBoundingClientRect();
+      return [
+        ...root.querySelectorAll(
+          ".sv-intro button,.sv-steps button,.sv-list,.sv-offer,.sv-controls button,.sv-peer,.sv-score",
+        ),
+      ]
+        .filter((e) => {
+          const b = e.getBoundingClientRect();
+          if (b.left < r.left - 1 || b.right > r.right + 1 || e.scrollWidth > e.clientWidth + 1)
+            return true;
+          if (e.closest(".sv-list") && !e.matches(".sv-list")) return false;
+          return (
+            b.top < r.top - 1 ||
+            b.bottom > r.bottom + 1 ||
+            !e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+          );
+        })
+        .map((e) => e.dataset.act || e.className);
+    });
+    assert.deepEqual(bad, []);
+  };
+  await page.keyboard.press("i");
+  assert.equal(await get("scrap:-1").innerText(), "逐件挑选");
+  await click("scrap:-1");
+  assert(await get("salvageReview").isDisabled());
+  assert.equal(await commit.count(), 0);
+  assert.equal(await page.locator('.sv-offer[data-chosen="true"]').count(), 0);
+  assert.equal(await get("salvagePick:0").count(), 0);
+  await geometry();
+  await shot(page, "salvage-start");
+  await click("salvageCompare:" + at);
+  assert.match(
+    await page
+      .locator(".sv-peer")
+      .allTextContents()
+      .then((rows) => rows.join("")),
+    /私库/,
+  );
+  assert(await page.locator(".sv-peer").filter({ hasText: peer.name }).count());
+  await geometry();
+  const visible = async () => {
+    const box = await page.locator(".sv-list").boundingBox();
+    const card = await page.locator(".sv-peer").filter({ hasText: peer.name }).first().boundingBox();
+    assert(
+      card.y >= box.y - 1 && card.y + card.height <= box.y + box.height + 1,
+      "comparison is outside the visible scroll area",
+    );
+  };
+  await visible();
+  await shot(page, "salvage-compare");
+  await click("salvagePick:" + at);
+  assert(await get("salvageKeep").isVisible());
+  await click("salvageKeep");
+  assert(await get("salvageReview").isDisabled());
+  await check();
+  await click("salvagePick:" + at);
+  const open = await get("salvageReview").boundingBox();
+  await click("salvageReview");
+  await geometry();
+  const confirm = await commit.boundingBox();
+  assert(confirm.x + confirm.width < open.x, "a second click could confirm a manual sale");
+  assert.equal(await page.locator(".sv-offer").count(), 1);
+  assert((await page.locator(".sv-list").textContent()).includes(item.name));
+  assert(await get("salvageEdit").evaluate((b) => document.activeElement === b));
+  await shot(page, "salvage-review");
+  await page.keyboard.press("Escape");
+  assert.equal(await commit.count(), 0);
+  assert.equal(await get("salvagePick:" + at).getAttribute("aria-pressed"), "true");
+  await visible();
+  await page.keyboard.press("Escape");
+  await check();
+  await click("scrap:-1");
+  assert(await get("salvageReview").isDisabled());
+  await click("salvagePick:" + at);
+  await get("salvageReview").focus();
+  await page.keyboard.press("Enter");
+  await commit.waitFor();
+  assert(!(await commit.evaluate((b) => document.activeElement === b)));
+  await commit.focus();
+  await page.keyboard.press("Enter");
+  assert(g.salvage(at));
+  await get("scrap:-1").waitFor();
+  await check();
+  await page.reload();
+  await ready(page);
+  await check();
+  console.log("Empty manual selection, actual chest comparison, safe review and exact one-piece refund");
+  await context.close();
+}
+
 if (require.main === module) {
   desktop(
     "kit-parts",
@@ -812,6 +1035,8 @@ if (require.main === module) {
       if (!only || only === "--links-only") await links(env);
       if (!only || only === "--forge-only") await forge(env);
       if (!only || only === "--grip-only") await grips(env);
+      if (!only || only === "--salvage-only") await salvage(env);
+      if (!only || only === "--field-only") await field(env);
       if (!only || only === "--prints-only") await prints(env);
     },
     { timeout: 90000 },

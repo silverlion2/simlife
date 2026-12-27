@@ -51,6 +51,7 @@ declare var FrostLivery: typeof import("../../js/frost/livery");
 declare var FrostLikeness: typeof import("../../js/frost/likeness");
 declare var FrostKits: typeof import("../../js/frost/kits");
 declare var FrostHallmark: typeof import("../../js/frost/hallmark");
+declare var FrostSalvage: typeof import("../../js/frost/salvage");
 declare var FrostGadgets: typeof import("../../js/frost/gadgets");
 declare var FrostNeighbors: typeof import("../../js/frost/neighbors");
 declare var FrostChase: typeof import("../../js/frost/chase");

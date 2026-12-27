@@ -28,6 +28,7 @@ const Frost = (() => {
   const bastion = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const hallmark = typeof module !== "undefined" ? require("./hallmark") : FrostHallmark;
+  const salvage = typeof module !== "undefined" ? require("./salvage") : FrostSalvage;
   const gadgets = typeof module !== "undefined" ? require("./gadgets") : FrostGadgets;
   const postroad = typeof module !== "undefined" ? require("./postroad") : FrostPostroad;
   const caravan = typeof module !== "undefined" ? require("./caravan") : FrostCaravan;
@@ -2077,10 +2078,12 @@ const Frost = (() => {
         const next = drop.gear;
         if (path === "locker" && hallmark.stow(this, next, s.bag[index])) return;
         this.recycled++;
+        const credit = salvage.record(this, next, index, salvageValue(index < 0 ? next : s.bag[index]));
         if (index < 0) {
           heritage.reclaim(this.s, next);
           const gold = s.stock[4];
           this.gain(salvageValue(next));
+          credit();
           if (!this.town && !this.result) this.summary.gold += s.stock[4] - gold;
           if (voyagePrize) voyagePrize.destination = "背包与装备箱均满 · 已分解";
           this.say(hold ?
@@ -2090,6 +2093,7 @@ const Frost = (() => {
         }
         const gold = s.stock[4];
         this.salvage(index);
+        credit();
         if (!this.town && !this.result) this.summary.gold += s.stock[4] - gold;
         this.say("背包已满，已分解较弱的未锁定装备");
       }

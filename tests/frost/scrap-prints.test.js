@@ -15,6 +15,7 @@ const L = vm.runInNewContext(
     Frost: F,
     FrostArsenal: A,
     FrostHallmark: H,
+    FrostSalvage: require("../../js/frost/salvage"),
     FrostHeritage: require("../../js/frost/heritage"),
   },
 );
