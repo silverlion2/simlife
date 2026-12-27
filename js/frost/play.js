@@ -2008,12 +2008,12 @@
     piloting = FrostPilotage.create(game, view, $("#pilotDesk"), {
       save, hot, initial, logical:code=>PC.action(pc,code),
       audio:()=>s.sound && audio ? FrostSailingAudio.group(audio,music.effects) : null,
-      done(where,spent) {
+      done(where,refreshShip) {
         piloting=null;
         $("#game").classList.remove("piloting");
         el.hud.inert=false;
         clearInput();
-        if (spent) view.city();
+        if (refreshShip) view.city();
         last=performance.now();
         if(where==="board" && game.beginBoarding()){
           changeScene();
