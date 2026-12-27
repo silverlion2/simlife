@@ -13,6 +13,131 @@ Art.residents = (() => {
     [-1.19, -0.208, 1.73],
     [-0.897, 14.31, 1.84],
   ];
+  // The knight's projected ring needs the visible surface, down to the
+  // joints between stones. Build a table in world XZ. Never raycast
+  // the town or allocate a vector per foot sample.
+  const staticStones = new WeakMap();
+  const { max, min, floor } = Math;
+  function indexStones(cells, root) {
+    if (!root) return;
+    root.updateWorldMatrix(true, true);
+    root.traverse((mesh) => {
+      if (!mesh.isMesh || mesh.isInstancedMesh) return;
+      const material = mesh.material;
+      if (!material?.depthWrite || material.transparent || material.alphaTest) return;
+      const data = mesh.geometry,
+        p = data.attributes.position.array,
+        ids = data.index?.array,
+        limit = ids?.length ?? p.length / 3;
+      const m = mesh.matrixWorld,
+        e = m.elements,
+        planar = !e[1] && !e[9] && !e[4] && !e[6],
+        areaScale = e[0] * e[10] - e[2] * e[8];
+      for (let i = 0; i < limit; i += 3) {
+        const j = ids ? ids[i] * 3 : i * 3;
+        const y = p[j] * e[1] + p[j + 1] * e[5] + p[j + 2] * e[9] + e[13];
+        if (y <= 0 || y > 0.721) continue;
+        const k = ids ? ids[i + 1] * 3 : j + 3,
+          l = ids ? ids[i + 2] * 3 : j + 6;
+        const dx = p[k] - p[j], dz = p[k + 2] - p[j + 2],
+          ux = p[l] - p[j], uz = p[l + 2] - p[j + 2];
+        if (planar && (dx * uz - dz * ux) * areaScale > -0.0016) continue;
+        const dy = p[k + 1] - p[j + 1], uy = p[l + 1] - p[j + 1];
+        const by = dx * e[1] + dy * e[5] + dz * e[9],
+          cy = ux * e[1] + uy * e[5] + uz * e[9];
+        if (y + by <= 0 || y + by > 0.721 || y + cy <= 0 || y + cy > 0.721) continue;
+        const bx = dx * e[0] + dy * e[4] + dz * e[8],
+          bz = dx * e[2] + dy * e[6] + dz * e[10],
+          cx = ux * e[0] + uy * e[4] + uz * e[8],
+          cz = ux * e[2] + uy * e[6] + uz * e[10];
+        const det = bx * cz - bz * cx;
+        // Upward triangles with at least 8 cm² of projected area.
+        // Exclude little rivets, decorative grasses and upright faces.
+        if (det > -0.0016) continue;
+        if ((bz * cy - by * cz) ** 2 + (by * cx - bx * cy) ** 2 > det * det) continue;
+        const x = p[j] * e[0] + p[j + 1] * e[4] + p[j + 2] * e[8] + e[12],
+          z = p[j] * e[2] + p[j + 1] * e[6] + p[j + 2] * e[10] + e[14];
+        const loX = x + min(0, bx, cx), loZ = z + min(0, bz, cz);
+        const hiX = x + max(0, bx, cx), hiZ = z + max(0, bz, cz);
+        const x0 = max(0, floor(64 + 2 * loX)), z0 = max(0, floor(64 + 2 * loZ));
+        const x1 = min(127, floor(64 + 2 * hiX)), z1 = min(127, floor(64 + 2 * hiZ));
+        // The edge tolerance in surfaceAt permits a tiny extrapolation
+        // on sloping faces. Flat treads give an exact common height.
+        const high = y + max(0, by, cy) + (by || cy ? 0.000003 : 0);
+        const padX = (hiX - loX) * 0.000003, padZ = (hiZ - loZ) * 0.000003;
+        const facet = [x, z, cz / det, -cx / det, -bz / det, bx / det, y, by, cy,
+          high, loX - padX, loZ - padZ, hiX + padX, hiZ + padZ];
+        for (let row = z0; row <= z1; row++)
+          for (let col = x0; col <= x1; col++) {
+            const cell = (cells[(row << 7) + col] ??= { high, faces: [] });
+            if (cell.high < high) cell.high = high;
+            cell.faces.push(facet);
+          }
+      }
+    });
+  }
+  function surfaceAt(bin, x, z, height) {
+    if (!bin || height >= bin.high) return height;
+    for (let i = 0; i < bin.faces.length; i++) {
+      const p = bin.faces[i],
+        dx = x - p[0],
+        dz = z - p[1];
+      const u = dx * p[2] + dz * p[3];
+      if (u < -1e-6 || u > 1.000001) continue;
+      const v = dx * p[4] + dz * p[5];
+      if (v < -1e-6 || u + v > 1.000001) continue;
+      const h = p[6] + u * p[7] + v * p[8];
+      if (h >= bin.high) return h;
+      if (h > height) height = h;
+    }
+    return height;
+  }
+  function peak(bin, x0, z0, x1, z1, y) {
+    if (!bin || y >= bin.high) return y;
+    // A tall stone may only touch a corner of this half-metre cell.
+    // Test its extents before sending every sole to the detailed sampler.
+    for (let i = 0; i < bin.faces.length; i++) {
+      const p = bin.faces[i];
+      if (p[9] <= y || p[10] > x1 || p[11] > z1 || p[12] < x0 || p[13] < z0) continue;
+      y = p[9];
+      if (y >= bin.high) return y;
+    }
+    return y;
+  }
+  // World metres, no extra clearance. Streets and rotated foundations
+  // change when building. The static quay belongs to one town scene.
+  function paving(terrain, traffic, houses) {
+    let town = staticStones.get(terrain);
+    if (!town) {
+      town = new Array(128 * 128);
+      indexStones(town, terrain);
+      if (terrain) staticStones.set(terrain, town);
+    }
+    const built = new Array(128 * 128);
+    indexStones(built, traffic);
+    indexStones(built, houses);
+    function ground(x, z) {
+      if (x < -32 || x >= 32 || z < -32 || z >= 32) return 0;
+      const cell = ((64 + 2 * z) << 7) + ((64 + 2 * x) | 0);
+      return surfaceAt(built[cell], x, z, surfaceAt(town[cell], x, z, 0));
+    }
+    // Conservative upper bound within [x ± radius, z ± radius]. Allows
+    // planted boots and contact shadows to skip per-vertex floor queries.
+    ground.high = (x, z, radius = 0) => {
+      const x0 = x - radius, z0 = z - radius, x1 = x + radius, z1 = z + radius;
+      const left = max(0, floor(64 + 2 * x0)), top = max(0, floor(64 + 2 * z0));
+      const right = min(127, floor(64 + 2 * x1)), bottom = min(127, floor(64 + 2 * z1));
+      let y = 0;
+      for (let row = top; row <= bottom; row++)
+        for (let col = left; col <= right; col++) {
+          const cell = (row << 7) + col;
+          y = peak(town[cell], x0, z0, x1, z1, y);
+          y = peak(built[cell], x0, z0, x1, z1, y);
+        }
+      return y;
+    };
+    return ground;
+  }
   // Only G and J give the subject right of way. A passer-by already
   // crossing the shot keeps moving until clear. Approaching carts and
   // pedestrians can instead see the obstruction before reaching it.
@@ -633,5 +758,5 @@ Art.residents = (() => {
     };
     return people;
   }
-  return Object.assign(residents, { porter });
+  return Object.assign(residents, { porter, paving });
 })();

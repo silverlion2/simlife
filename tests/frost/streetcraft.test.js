@@ -2458,3 +2458,52 @@ test("a one-square handover reserves its turn while another crew can serve a dif
   assert(work.walks.includes(lunch) && work.walks.includes(market[0]));
   assert.deepEqual(s, before);
 });
+
+test("walkable stone heights match the actual quay, six steps, paved roads and moved houses", () => {
+  const game = new F.World(F.initial(0));
+  const terrain = A.terrain(-1, true);
+  const bare = A.residents.paving(terrain);
+  const grade = [0.088, 0.152, 0.216, 0.28, 0.344, 0.408];
+  for (let i = 0; i < grade.length; i++) near(bare(1.92, -8 - i * 0.39), grade[i]);
+  near(bare(2.834, -6.421), 0.1025);
+  near(bare(0, 21.217), 0.5145);
+  near(bare(1.94, -5.821), 0);
+  near(bare.high(0, -6.2, 0.45), 0);
+  // The same permanent quay is reused after each city edit. The square
+  // and the streets own separate samples, even where the two overlap.
+  assert(C.found(game));
+  game.s.civic.paving[0] = 1;
+  const path = A.traffic.streets(game);
+  const lot = new T.Group();
+  const building = { ...game.s.buildings[2], turn: 3 };
+  lot.add(A.house(building));
+  const paving = A.residents.paving(terrain, path, lot);
+  const curb = C.curb(0);
+  const stone = { x: curb.x, z: curb.z - 0.671 };
+  near(bare(stone.x, stone.z), 0);
+  near(paving(stone.x, stone.z), 0.068);
+  near(paving(stone.x + 0.481, stone.z), 0.082);
+  assert(paving(curb.x, curb.z) > 0.13);
+  const p = F.plots[building.site];
+  assert(paving(p.x, p.z) > 0.2);
+  const meshes = [];
+  lot.traverse((o) => {
+    if (o.isMesh && o.material.depthWrite && !o.material.transparent) meshes.push(o);
+  });
+  const ray = new T.Raycaster(new T.Vector3(p.x, 0.721, p.z), new T.Vector3(0, -1, 0), 0, 0.721);
+  near(paving(p.x, p.z), ray.intersectObjects(meshes, false)[0].point.y);
+  lot.position.x = -15.2;
+  const moved = A.residents.paving(terrain, path, lot);
+  near(moved(p.x, p.z), bare(p.x, p.z));
+  near(moved(p.x - 15.2, p.z), paving(p.x, p.z));
+  // A broad-phase query may overestimate but must never miss the edge
+  // of a step beneath a sole, even at exact half-metre grid boundaries.
+  for (const [x, z] of [[2.5, -10], [1.5, -8], [-2, -5.5], [0, 0], [p.x, p.z], [0, 20.5], [32, -32]]) {
+    for (const radius of [0, 0.125, 0.45, 0.5, 1.2]) {
+      const upper = paving.high(x, z, radius);
+      for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++)
+        assert(paving(x + a * radius / 8, z + b * radius / 8) <= upper);
+    }
+  }
+  for (const root of [lot, path, terrain]) A.release(root);
+});
