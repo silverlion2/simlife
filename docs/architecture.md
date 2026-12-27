@@ -873,3 +873,7 @@ The mannequin camera reads its CSS box before measuring the weapon silhouette. A
 夜渡复用九室地图的房间、门锁、通行边和战斗时钟。地图、场景和碰撞都从一次追击状态读取。执铃人只能在桥头改道。英雄暂处桥上时允许通过，封印只在有落脚空间的房间内闭合。铃波依照实际的扩散半径和角色的移动轨迹结算接触。戒指和法术仍走现有护甲、抗性与架挡机制。悬停、拍照和读图不会消耗随机数或推进战斗。
 
 本次出航的目标、敌人和临时效果随战场释放。守关奖励沿用原有的单件首领掉落与背包规则。完成夜渡才写入区域记录，以免在回港或失败后重复结算。旧港口从尚未敲响的三口铃开始。
+
+### Cursor inspection
+
+`FrostSightline` uses the same signal, label, entity, floor and short-range choices as a click. Each actual press runs a fresh pick. Reading the HUD never writes an order or changes the spell and guard target. Angular rejection at the full animated vertices skips triangles entirely outside either ray plane. The final ray/triangle test uses Three.js and the live world transform. Hidden parts are skipped and separate equipment and other meshes retain their own raycasters. Pointer motion is sampled once per rendered frame at most. A stationary mouse continues to track moving armour.

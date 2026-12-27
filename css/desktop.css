@@ -750,3 +750,33 @@
     #9d96865c var(--end));
 }
 #focusFoe .strike-band[data-range="heel"] { --marker: #ffbb7d; }
+
+/* A stable centre at (17, 17) for all five PC cursors. Only the outer prongs change. */
+#world[data-intent='move'] {
+  cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='-17 -17 34 34' stroke-linejoin='round' stroke-linecap='round'><defs><g id='s'><path d='M0-13.5 -2.3-9 0-4 2.3-9Z' fill='%2375553a' stroke='%23130f0b' stroke-width='1.55'/><path d='M0-12.3 -1.7-9 0-5.2 0-8 1.7-9Z' fill='%23fff6d3'/></g></defs><use href='%23s' transform='rotate(0)'/><use href='%23s' transform='rotate(90)'/><use href='%23s' transform='rotate(180)'/><use href='%23s' transform='rotate(270)'/><path d='M-1 0 0-1 1 0 0 1Z' fill='%23fff3c5' stroke='%23090808' stroke-width='1'/></svg>") 17 17, crosshair;
+}
+#world[data-intent='attack'] {
+  cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='-17 -17 34 34' stroke-linejoin='round' stroke-linecap='round'><defs><g id='s'><path d='M0-2.5 -3.2-6.8 -3-10 -5-9 -6-10 -3-13 -1.5-12 -1.5-16 1.5-16 1.5-12 3-13 6-10 5-9 3-10 3.2-6.8Z' fill='%23d54b20' stroke='%23090808' stroke-width='1.82'/><path d='M0-4 -2.5-7 -2-11 0-10Z' fill='%23fffbd9'/><path d='M0-4 2.5-7 2-11 0-10Z' fill='%23eb5d37'/><path d='M-5-10 -3-12 0-11 3-12 5-10 0-10Z' fill='%23ffdf90'/><path d='M0-12.2 -1-14 0-15.5 1-14Z' fill='%23ffb948'/></g></defs><use href='%23s' transform='rotate(-45)'/><use href='%23s' transform='rotate(135)'/><defs><g id='p'><g transform='scale(.87)'><path d='M0-4 -6.5-9.5 -8-14.6 -3-12.7 0-8.6 3-12.7 8-14.6 6.5-9.5Z' fill='%23813123' stroke='%23090808' stroke-width='1.7'/><path d='M0-5 -5.9-9.6 -7.1-13.8 0-8.3 7.1-13.8 5.8-9.65Z' fill='%23ec452d'/><path d='M0-5 -7.1-13.8 0-8.3 7.1-13.8Z' fill='%23ffaf70'/></g></g></defs><use href='%23p' transform='rotate(45)'/><use href='%23p' transform='rotate(225)'/><path d='M-1 0 0-1 1 0 0 1Z' fill='%23fff3c5' stroke='%23090808' stroke-width='1'/></svg>") 17 17, crosshair;
+}
+#world[data-intent='claim'] {
+  cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='-17 -17 34 34' stroke-linejoin='round' stroke-linecap='round'><path d='M0-5 -5-10 0-15 5-10Z' fill='%23c97019' stroke='%23090808' stroke-width='1.76'/><path d='M0-6 -4.19-10 0-14Z' fill='%23ffed96'/><path d='M0-14 4-10 -4-10Z' fill='%23fff7e0'/><path d='M-3.9-10 0-11.8 0-13.7Z' fill='%23ffcf60'/><defs><g id='k'><path d='M0-13.5 -2.3-9 0-4 2.3-9Z' fill='%2375553a' stroke='%23130f0b' stroke-width='1.55'/><path d='M0-12.3 -1.7-9 0-5.2 0-8 1.7-9Z' fill='%23fff6d3'/></g></defs><use href='%23k' transform='rotate(90)'/><use href='%23k' transform='rotate(270)'/><path d='M-1 0 0-1 1 0 0 1Z' fill='%23fff3c5' stroke='%23090808' stroke-width='1'/><g transform='rotate(180)'><path d='M-5-6 -5-12 0-9 5-12 5-6 9-8 8-3 0-4 -8-3 -9-8Z' fill='%23b78127' stroke='%23130f0b' stroke-width='1.45'/><path d='M-8-7 -4-5 -4-11 0-8 4-11 4-5 8-7 7-4 -7-4Z' fill='%23ffda62'/><path d='M0-8 -3-10 -3-5 0-6 3-5 3-10Z' fill='%23fffdd2'/></g></svg>") 17 17, crosshair;
+}
+#world[data-intent='use'] {
+  cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='-17 -17 34 34' stroke-linejoin='round' stroke-linecap='round'><defs><g id='s'><path d='M-6-8 0-14 6-8 5-4 0-9 -5-4Z' fill='%2323616a' stroke='%23090808' stroke-width='1.7'/><path d='M-5-7 0-13 5-7 0-10Z' fill='%23a2faf7'/><path d='M-3-10 0-13 0-10Z' fill='%23fffdde'/></g></defs><use href='%23s' transform='rotate(0)'/><use href='%23s' transform='rotate(180)'/><defs><g id='q'><path d='M0-13.5 -2.3-9 0-4 2.3-9Z' fill='%2375553a' stroke='%23130f0b' stroke-width='1.55'/><path d='M0-12.3 -1.7-9 0-5.2 0-8 1.7-9Z' fill='%23fff6d3'/></g></defs><use href='%23q' transform='rotate(90)'/><use href='%23q' transform='rotate(270)'/><path d='M-1 0 0-1 1 0 0 1Z' fill='%23fff3c5' stroke='%23090808' stroke-width='1'/></svg>") 17 17, crosshair;
+}
+#world[data-intent='sealed'] {
+  cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='-17 -17 34 34' stroke-linejoin='round' stroke-linecap='round'><defs><g id='s'><path d='M-9 -3 -8 -8 -3 -9 -4 -6 -6 -6 -6 -4Z' fill='%23b5babe' stroke='%23130f0b' stroke-width='1.34'/></g></defs><use href='%23s' transform='rotate(0)'/><use href='%23s' transform='rotate(90)'/><use href='%23s' transform='rotate(180)'/><use href='%23s' transform='rotate(270)'/><path d='M-5 5 5 -5' fill='none' stroke='%23130f0b' stroke-width='4'/><path d='M-5 5 5 -5' fill='none' stroke='%23f0d8ac' stroke-width='1.6'/></svg>") 17 17, crosshair;
+}
+
+#hud #focusFoe.reading-foe > b {
+  color: #c6ebef;
+}
+#hud #focusFoe.reading-foe > b::before {
+  content: "";
+  display: inline-block;
+  margin-right: 7px;
+  width: .88em;
+  height: .88em;
+  vertical-align: -.06em;
+  background: center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'><path fill='%23c6ebef' fill-rule='evenodd' d='M0 8Q10 -6 20 8Q10 22 0 8M2.7 8Q10 -2 17.3 8Q10 18 2.7 8'/><path fill='%23c6ebef' d='M10 3L13.4 8L10 13L6.6 8Z'/></svg>");
+}

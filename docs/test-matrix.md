@@ -775,3 +775,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node --test tests/frost/mouse-walk.test.js` 覆盖点地、拖动、Ctrl 走位、键盘接管、角色和镜头更换、九室过桥与缩放。以 24、30、60 和 144 Hz 对比同一方向序列的状态。
 - `npm run test:frost:mouse` 在 960 × 600 和 2400 × 1350 的训练场检查离开画布、切镜头、定格、暂停、键盘接管、普通追击和走位箭头。
+
+### 鼠标下的敌人
+
+`npm run test:frost:mouse` 包含姿态和控制两层。在三个区域用正面、俯视和侧面相机遍历受击和残甲，与完整几何的 Three.js 点击结果对照。覆盖重叠、消失的护片、遮挡、背面、投影边缘、层掩码和远近裁切。实机部分从空存档进入演武场，在 960 和 2400 宽度依次检查悬停、按住 Ctrl、追击、改用键盘、切镜头和打开菜单。

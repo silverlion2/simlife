@@ -5,6 +5,40 @@ const FrostView = (() => {
     tau = pi * 2;
   const v = new T.Vector3();
   const { release } = Art;
+  function foeBar(view, e) {
+    const at = view.project(
+      e,
+      e.knell ? 3.038 : e.boarder === 1 ? 2.332 : e.hollow != null
+        ? [2.811, 2.914, 1.511][e.hollow] * (e.elite ? 1.166 : 1)
+        : e.deep != null
+          ? [2.211, 3.223, 5.181, 4.318][e.deep]
+          : e.carapace
+            ? e.kind === 1
+              ? 2.442
+              : 1.785
+            : e.creature
+              ? [2.862, 2.398, 3.176][e.creature - 1]
+              : e.anchor
+                ? 2.97
+                : e.elite
+                  ? 3.557
+                  : 2.921,
+    );
+    at.push(e.knell ? 78 : view.w < 650 ? 34 : 46);
+    return at;
+  }
+  function markBar(c, x, y, w, active) {
+    c.fillStyle = active ? "#ffdf88" : "#c4e7eb";
+    for (const d of [-1, 1]) {
+      const u = x + d * w * 0.5;
+      c.beginPath();
+      c.moveTo(u + d * 2, y + 2);
+      c.lineTo(u + d * 8, y - 3);
+      c.lineTo(u + d * 8, y + 7);
+      c.closePath();
+      c.fill();
+    }
+  }
   function cpuRenderer(gl) {
     const ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return !!ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
@@ -2111,13 +2145,9 @@ const FrostView = (() => {
         if (model) {
           // Articulated limbs and weapons live under pivots. Skip
           // detached plates and decorations on hidden joints.
-          const solid = [];
-          model.traverseVisible((o) => {
-            if (o.isMesh && o.castShadow) solid.push(o);
-          });
-          const hit = this.cast.intersectObjects(solid, false)[0];
-          if (hit && hit.distance < depth) {
-            depth = hit.distance;
+          const hit = FrostSightline.distance(this.cast, model);
+          if (hit < depth) {
+            depth = hit;
             target = e;
           }
         }
@@ -3208,24 +3238,7 @@ const FrostView = (() => {
       FrostFX.warband.labels(this, label);
       for (const e of g.enemies) {
         if (e.kind === 2 || g.practice?.shooting) continue;
-        const [x, y] = this.project(
-          e,
-          e.knell ? 3.038 : e.boarder === 1 ? 2.332 : e.hollow != null
-            ? [2.811, 2.914, 1.511][e.hollow] * (e.elite ? 1.166 : 1)
-            : e.deep != null
-              ? [2.211, 3.223, 5.181, 4.318][e.deep]
-              : e.carapace
-                ? e.kind === 1
-                  ? 2.442
-                  : 1.785
-                : e.creature
-                  ? [2.862, 2.398, 3.176][e.creature - 1]
-                  : e.anchor
-                    ? 2.97
-                    : e.elite
-                      ? 3.557
-                      : 2.921,
-        );
+        const [x, y, w] = foeBar(this, e);
         if (g.practice?.relay && e === FrostRelay.active(g)) {
           const move = FrostThreat.moves[e.tutor].name;
           label(
@@ -3250,7 +3263,6 @@ const FrostView = (() => {
           );
         if (e.knell)
           label(e.bellArmor ? "铃甲" : "甲碎", x, y - 6, e.bellArmor ? "#ffd77a" : "#bcf8df", 13);
-        const w = e.knell ? 78 : this.w < 650 ? 34 : 46;
         c.fillStyle = "#130e10";
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
         c.fillStyle = FrostConditions.ice(e) > 0 ? "#83e7ff" : e.stun > 0 ? "#f4b856" : "#df4731";
@@ -3277,18 +3289,7 @@ const FrostView = (() => {
             2,
           );
         }
-        if (g.lock === e || g.sight === e) {
-          c.fillStyle = "#ffdf88";
-          for (const d of [-1, 1]) {
-            const u = x + d * w * 0.5;
-            c.beginPath();
-            c.moveTo(u + d * 2, y + 2);
-            c.lineTo(u + d * 8, y - 3);
-            c.lineTo(u + d * 8, y + 7);
-            c.closePath();
-            c.fill();
-          }
-        }
+        if (g.lock === e || g.sight === e) markBar(c, x, y, w, true);
       }
       if (g.trail) {
         const t = g.trail;
@@ -3317,6 +3318,10 @@ const FrostView = (() => {
       else if (g.practice?.range) FrostFX.bank.guide(this, label);
       else this.freight?.userData.labels(label);
       this.dropLabels();
+      FrostSightline.update(this);
+      const hover = this.underMouse;
+      if (hover && hover.kind !== 2 && hover !== g.lock && hover !== g.sight)
+        markBar(c, ...foeBar(this, hover), false);
       const drawn = this.chase && this.text.length ? FrostPursuit.visors(this) : [];
       const visors = drawn.length;
       this.text = this.text.filter((n) => {

@@ -85,6 +85,34 @@ desktop(
       });
       assert.deepEqual(state, [false, false, true]);
     };
+    // Neither a passive pointer nor reading a name can target a foe.
+    await p.mouse.move(...(await foe()));
+    await p.waitForSelector("#focusFoe.reading-foe:not([hidden])");
+    await p.waitForSelector("#world[data-intent=attack]");
+    const info = await p.evaluate(() => {
+      const v = window.field,
+        g = v.game,
+        t = v.underMouse;
+      const bar = document.querySelector("#focusFoe");
+      return [
+        t === g.enemies[0],
+        !!(g.target || g.lock || g.sight || v.walkPointer),
+        bar.querySelector("b").textContent.includes(FrostStill.name(g, t, false)),
+        bar.querySelector("span").textContent === t.hp + " / " + t.max,
+        getComputedStyle(v.gl.domElement).cursor.startsWith('url("data:image/svg+xml,'),
+      ];
+    });
+    assert.deepEqual(info, [true, false, true, true, true]);
+    await shot(p, "inspect");
+    await p.keyboard.down("Control");
+    await p.waitForSelector("#world[data-intent=move]");
+    await p.waitForSelector("#focusFoe", { state: "hidden" });
+    await p.keyboard.up("Control");
+    await p.waitForSelector("#world[data-intent=attack]");
+    await p.waitForSelector("#focusFoe.reading-foe:not([hidden])");
+    await p.mouse.move(...(await onGround(1)));
+    await p.waitForSelector("#world[data-intent=move]");
+    await p.waitForSelector("#focusFoe", { state: "hidden" });
     const x0 = await p.evaluate(() => window.field.game.h.x);
     await begin(await onGround(1), false);
     await active();
@@ -136,7 +164,7 @@ desktop(
     await p.waitForFunction(
       () => window.field.game.lock === window.field.game.enemies[0] && !window.field.walkPointer,
     );
-    await p.waitForSelector("#focusFoe");
+    await p.waitForSelector("#focusFoe:not(.reading-foe)");
     await shot(p, "pursuit");
     console.log("Checked ground steering, manual movement, release, keyboard, both views and pursuit");
   },

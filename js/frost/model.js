@@ -1403,6 +1403,15 @@ const Frost = (() => {
         this.lock = null;
       }
     }
+    // Resolve short ground attraction without issuing an order. Both the PC
+    // cursor and an actual press must honour explicit labels and shields.
+    /** @param {(piece:Gear)=>boolean} [allowPickup] */
+    atPoint(point, allowPickup) {
+      const tagged = this.drops.find((drop) => drop === point);
+      const near = tagged ? null : this.nearest(point, 1.35);
+      const loot = tagged || this.drops.find((d) => distance(d, point) < 1 && (!allowPickup || allowPickup(d.gear)));
+      return { near, loot };
+    }
     /** @param {(piece:Gear)=>boolean} [allowPickup] */
     click(point, allowPickup) {
       if (this.result) return;
@@ -1431,9 +1440,7 @@ const Frost = (() => {
         this.emit("mark",point);
         return;
       }
-      const tagged = this.drops.find((drop) => drop === point);
-      const near = tagged ? null : this.nearest(point, 1.35);
-      const loot = tagged || this.drops.find((d) => distance(d, point) < 1 && (!allowPickup || allowPickup(d.gear)));
+      const { near, loot } = this.atPoint(point, allowPickup);
       if (this.delve) {
         delve.clear(this);
         if (!near) {

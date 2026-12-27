@@ -146,7 +146,7 @@ const FrostPC = (() => {
          ${options("远程、架挡与蓄力方向", "aim", ["移动或锁定", "朝鼠标"])}
          ${options("鼠标右键", "right", ["普攻", "霜旋", "天陨", "雷链", "架挡", "蓄力"])}
          ${options("伤害飘字", "numbers", ["全部", "关键打击", "关闭数值"])}
-         ${options("目标情报", "focus", ["关闭", "锁定时", "最近敌人"])}
+         ${options("目标情报", "focus", ["关闭", "指向与锁定", "最近敌人"])}
          ${options("战斗提示字号", "ink", ["标准", "加大"])}
          ${options("帧率读数", "meter", ["关闭", "显示"])}
        </div></div>
@@ -241,31 +241,16 @@ const FrostPC = (() => {
     const t = g.lock || (g.sight === g.opponent ? g.sight : null) || (p.focus === 2 ? g.nearest(g.h, 11) : null);
     return t && t.hp > 0 ? t : null;
   }
-  function target(g, p, el, m) {
-    const t = marked(g,p);
+  // Hovering is read-only. The timing guide, movement, skills and guard
+  // prediction can only observe the actual mark, never a passing cursor.
+  function target(g, p, el, m, hover = null) {
+    const active = marked(g, p);
+    const t = active || (p.focus === 1 && hover?.hp > 0 && g.enemies.includes(hover) ? hover : null);
+    el.classList.toggle("reading-foe", !!t && !active);
     el.hidden = !!g.practice?.shooting || !p.focus || g.town || !t || t.hp <= 0 || !!g.result;
     if (el.hidden) return;
-    const boss = t.kind === 2,
-      zone = g.zone;
-    const name =
-      (g.vigil || g.boarding || g.prism) && t.name ? t.name :
-      t.roadborn != null ? FrostRoadborn.names[t.roadborn] :
-      t.mooring != null ? FrostCanto.names[t.mooring] :
-      t.hollow != null
-        ? FrostHollows.names[t.hollow]
-        : t.deep != null
-          ? FrostWreck.names[t.deep]
-          : t.carapace
-            ? FrostBastion.units[t.kind]
-            : t.creature
-              ? FrostWild.beasts[t.creature - 1].name
-              : t.anchor
-                ? "钟摆"
-                : boss
-                  ? g.trail
-                    ? FrostTrail.regions[zone].keeper
-                    : Frost.zones[zone].boss
-                  : FrostImpact.zones[Math.min(2, t.tutor ?? zone)][t.kind];
+    const boss = t.kind === 2;
+    const name = FrostStill.name(g, t, false);
     const affix = t.elite
       ? (t.hollow != null ? FrostHollows.temper[t.elite] : FrostTrail.affixes[t.elite - 1]) + " · "
       : "";
@@ -385,7 +370,7 @@ const FrostPC = (() => {
     }
     el.classList.toggle("open", vulnerable);
     el.classList.toggle("threat", !!(order || threat || t.hunt || t.aim || t.order || t.rush || t.sweep));
-    return t;
+    return active;
   }
   return {
     target,

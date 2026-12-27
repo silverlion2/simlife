@@ -16,12 +16,13 @@ const FrostStill = (() => {
     if (g.delve) return FrostDelve.regions[g.delve.floor][0];
     return g.practice ? "霜港演武场" : g.trail ? (g.trail.night ? "夜渡 · " : "") + FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
   }
-  function name(g, e) {
+  function name(g, e, decorated = true) {
     if (e === g.h) return "烬誓骑士";
     if (e.knell) return FrostKnell.regions[g.zone].name;
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
+    if (e.mooring != null) return FrostCanto.names[e.mooring];
     if (e.hollow != null)
-      return (e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
+      return (decorated && e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
     if (e.roadborn != null) return FrostRoadborn.names[e.roadborn];
     if (g.caravan && e.raider) return "驿路持斧者";
     if ((g.vigil || g.boarding || g.prism) && e.name) return e.name;

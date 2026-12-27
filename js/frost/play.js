@@ -1487,6 +1487,7 @@
   }
   function clearInput(keepSpell = false) {
     FrostMouseWalk.end(view);
+    FrostSightline.clear(view);
     talk?.cancel();
     FrostRhythm.clear(game);
     cancelGadget();
@@ -2792,6 +2793,7 @@
       case "chase":
         if (screen || game.town || game.result || view.build) return;
         FrostMouseWalk.end(view);
+        FrostSightline.clear(view);
         if (view.chase) FrostPursuit.stop(view, true);
         else FrostPursuit.start(view, true);
         mouse = null;
@@ -3828,7 +3830,7 @@
     FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4), view?.camera.matrixWorld.elements, hot);
     L.rack(game, $("#fieldArms"), hot);
     FrostGadgetsUI.hud(game, $("#gearDevice"), hot);
-    const marked = PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements);
+    const marked = PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements, view?.underMouse);
     FrostCounterplay.update(game,marked,pc.focus&&boss,$("#beat"),cursorPoint,hot);
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
@@ -4142,8 +4144,8 @@
         else if (game.practice.shooting.finished) say("本轮已结束，按 Z 再试六箭。");
         return;
       }
-      const p = view.point(x, y);
       if (game.town) {
+        const p = view.point(x, y);
         talk.cancel();
         if(!view.build&&Art.waylight.awardAt(view,x,y))return show("prism");
         if (!view.build && talk.hail(FrostFaces.hit(view,x,y)))return;
@@ -4160,62 +4162,26 @@
           return;
         }
         if (view.build) return;
-      }
-      if (!game.town) {
-        if(game.caravan){
-          const point=FrostWaybill.hit(view,x,y);
-          if(point){FrostCaravan.serve(game,point);return;}
-        }
-        if(game.vigil){
-          const goal=FrostNightmap.hit(view,x,y);
-          if(goal){FrostCurfew.click(game,goal);return;}
-        }
-        if(game.prism){
-          const a=Art.prism.pick(view,x,y);
-          if(a){game.click(a);return;}
-        }
-        if(game.kindling){
-          const goal=FrostKindling.aim(game.kindling);
-          if(goal&&Art.waylight.pick(view,goal,x,y)){
-            game.click(goal);
-            return;
-          }
-        }
-        const focus = view.combatAt(x, y, true);
-        if (focus) {
-          if (game.delve && focus.station != null) {
-            if (!FrostDelve.walkTo(game, focus.station, focus.glyph)) say("暂时没有可行的路线");
-            return;
-          }
-          game.click(focus, allowDrop);
-          return;
-        }
-      }
-      const r = Math.hypot(p.x, p.z);
-      if (game.wreck) {
-        const t = { x: 0, z: 0 };
-        FrostWreck.move(t, p.x, p.z);
-        p.x = t.x;
-        p.z = t.z;
-      } else if (game.siege) {
-        const limit = FrostBastion.limit;
-        p.x = clamp(p.x, -limit.x, limit.x);
-        p.z = clamp(p.z, -limit.z, limit.z);
-      } else if (game.zone === 3) {
-        p.x = Frost.clamp(p.x, -Frost.shore.x, Frost.shore.x);
-        p.z = Frost.clamp(p.z, -Frost.shore.z, Frost.shore.z);
-      } else if(game.prism&&r>9.82){
-        p.x*=9.82/r;p.z*=9.82/r;
-      } else if (!game.town && !game.boarding && !game.caravan && !game.vigil && !game.trail && !game.delve && r > 10.4) {
-        p.x *= 10.4 / r;
-        p.z *= 10.4 / r;
-      }
-      if (game.town) {
         p.x = clamp(p.x, -18, 18);
         p.z = clamp(p.z, -18, 18);
+        game.click(p, allowDrop);
+        return;
       }
-      game.click(p, allowDrop);
-      return !game.town && !!game.target && !game.lock && !game.drops.includes(game.target);
+      const { kind, point } = FrostSightline.pick(view, x, y);
+      if (kind === "caravan") {
+        FrostCaravan.serve(game, point);
+        return;
+      }
+      if (kind === "vigil") {
+        FrostCurfew.click(game, point);
+        return;
+      }
+      if (kind === "station") {
+        if (!FrostDelve.walkTo(game, point.station, point.glyph)) say("暂时没有可行的路线");
+        return;
+      }
+      game.click(point, allowDrop);
+      return kind === "ground" && !!game.target && !game.lock && !game.drops.includes(game.target);
     }
     $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();
@@ -4230,7 +4196,7 @@
         hud();
         return;
       }
-      if (view.chase && FrostPursuit.press(view, e)) return;
+      if (view.chase && FrostPursuit.press(view, e)) return FrostSightline.clear(view);
       if (e.button === 2) {
         if (view.build) return;
         mouse = { x: e.clientX, y: e.clientY };
@@ -4259,6 +4225,7 @@
       }
       if (e.button !== 0) return;
       const steer = e.pointerType === "mouse" && FrostMouseWalk.available(view);
+      FrostSightline.observe(view, e);
       const walking = walk.some((key) => keys.has(key));
       if (steer && e.ctrlKey) {
         e.preventDefault();
@@ -4270,6 +4237,7 @@
         FrostMouseWalk.begin(view, e);
       }
     };
+    el.world.onpointerleave = () => FrostSightline.clear(view);
     el.world.onpointermove = (e) => {
       e = FrostViewport.pointer(view, e);
       if (view.frozen) return FrostStill.drag(view, e);
@@ -4279,6 +4247,7 @@
       FrostMouseWalk.drag(view, e);
       if (!view.build && !screen) {
         mouse = { x: e.clientX, y: e.clientY };
+        FrostSightline.observe(view, e);
         if (pc.right === 2 && game.art.casting.pending.length && e.buttons & 2)
           channel.pointAt(game, "right" + e.pointerId, view.point(e.clientX, e.clientY));
       }
@@ -4373,6 +4342,7 @@
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
       if (conflict || arrival) return;
+      FrostSightline.modifier(view, e);
       if (transition.hasAttribute("data-muster")) {
         if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code !== "F11") e.preventDefault();
         return;
@@ -4816,6 +4786,7 @@
     };
     window.onkeyup = (e) => {
       if (conflict || arrival) return;
+      FrostSightline.modifier(view, e);
       if (piloting) return piloting.key(e,false);
       if(film)return;
       D.lower(game, "key" + e.code);
