@@ -8,6 +8,8 @@ async function inspect() {
   const T = THREE,
     M = FrostMissiles;
   const totals = {
+    drops: 0,
+    scrub: 0,
     guards: 0,
     faces: 0,
     ejections: 0,
@@ -607,10 +609,119 @@ async function inspect() {
       else totals.guards++;
     };
   }
+  // Freeze at a real practice frame, scrub backwards and return before a
+  // lethal hit. The training room normally prevents death, so leave its
+  // protection only after the recording closes, keeping the live actors.
+  function handoff(view, actor, u, zone, elite) {
+    const { hero, game: g } = view;
+    const { hilt, guardPlate } = actor.userData;
+    const scene = new T.Scene(),
+      dt = 1 / 60;
+    scene.add(hero, actor);
+    Object.assign(view, {
+      scene,
+      items: new Map(),
+      camera: new T.PerspectiveCamera(49.5, 1.6, 0.093, 183),
+      light: new T.DirectionalLight(),
+      gl: { shadowMap: {}, render() {} },
+      ctx: { clearRect() {} },
+      chase: { ...FrostChase.state(), trim: { update() {} } },
+      focus: g.h,
+      ring: new T.Group(),
+      w: 1100,
+      h: 686,
+      cameraStep() {},
+      timed(o, life, tick) {
+        scene.add(o);
+        this.fx.push({ o, life, tick, at: this.t });
+      },
+    });
+    view.treads = FrostFX.treads.create(view);
+    const clips = [];
+    function draw() {
+      hero.userData.pose(FrostFencing.pose(g), view.t, g);
+      if (u.wind) Art.bindSteel.approach(view, u, actor);
+      actor.userData.pose(u, view.t, g);
+      scene.updateMatrixWorld(true);
+      const count = clips.length;
+      FrostRewind.record(view);
+      if (view.rewind.clips.length > count) clips.push(hilt.matrixWorld.clone());
+    }
+    u.wind = FrostThreat.start(g, u);
+    for (let n = 0; u.wind && n < 100; n++) {
+      draw();
+      view.t += dt;
+      FrostThreat.advance(g, u, u.wind, dt);
+    }
+    check(!u.wind && u.swing > 0, "blade never released");
+    const end = (elite ? [1, 7, 14] : [0, 6, 11])[zone];
+    for (let i = 0; i < end; i++) {
+      draw();
+      g.step(dt);
+      view.t += dt;
+    }
+    draw();
+    check(!!actor.userData.bind, "lost live blade");
+    const arms = [hilt, hilt.parent, hilt.parent.parent, guardPlate];
+    const live = arms.map((o) => o.matrixWorld.clone());
+    const clock = g.time;
+    FrostStill.start(view);
+    const tape = view.frozen.review;
+    check(tape && clips.length > 4, "failed to open recording");
+    for (const j of [clips.length - 2, 0, 3, clips.length - 1, 2]) {
+      FrostRewind.seek(view, tape, j);
+      const delta = clips[j].elements.map((v, i) => Math.abs(v - hilt.matrixWorld.elements[i]));
+      check(Math.max(...delta) < 0.00001, "frozen grip drift", j);
+      totals.scrub++;
+    }
+    FrostStill.stop(view);
+    check(
+      g.time === clock && arms.every((o, i) => o.matrixWorld.equals(live[i])),
+      "seeking disturbed the grip",
+    );
+    const direction = hilt.getWorldQuaternion(new T.Quaternion());
+    g.practice = null;
+    g.wave = 3;
+    u.hp = 57;
+    u.max = 88;
+    g.hit(u, 300, "blade", g.h, 1);
+    g.step(dt);
+    view.t += dt;
+    check(u.hp <= 0 && !g.enemies.includes(u), "guard still standing");
+    FrostView.prototype.poseUnits.call(view);
+    const drop = view.fx.find((t) => t.o.userData.thrown);
+    const fall = view.fx.find((t) => t.o === actor);
+    check(fall && drop, "lost body or detached steel");
+    const change = (o, m) =>
+      o.getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3().setFromMatrixPosition(m));
+    const steel = drop.o.children[0];
+    check(
+      direction.angleTo(steel.getWorldQuaternion(new T.Quaternion())) < 0.00001,
+      "blade rotated at release",
+    );
+    fall.tick(0);
+    actor.updateMatrixWorld(true);
+    for (const [i, o] of arms.entries())
+      check(change(o, live[i]) < 0.00001, "fatal grip snap", [i, change(o, live[i])]);
+    check(!actor.userData.bind && !actor.userData.carry, "ghost hand constraint");
+    fall.tick(0.053);
+    actor.updateMatrixWorld(true);
+    const early = arms.map((o) => o.matrixWorld.clone());
+    fall.tick(0.053);
+    actor.updateMatrixWorld(true);
+    for (const [i, o] of arms.entries())
+      check(change(o, early[i]) < 0.00001, "freeze drift during fall", [i, change(o, early[i])]);
+    fall.tick(0.35);
+    actor.updateMatrixWorld(true);
+    check(change(hilt, live[0]) > 0.12, "rig did not collapse");
+    totals.drops++;
+    for (const f of view.fx) Art.release(f.o);
+    Art.release(hero);
+  }
   function shoulders(zone, elite, attack = "cut") {
     const block = attack === "block",
       recoil = attack === "recoil",
-      miss = attack === "miss" || recoil;
+      miss = attack === "miss" || recoil || (attack === "release" && !elite);
     let view;
     const g = new Frost.World(
       Frost.initial(1),
@@ -652,6 +763,7 @@ async function inspect() {
     const hero = FrostView.prototype.forgeKnight.call({ game: g }, g.s.equip);
     const actor = Art.contours.actor(() => Art.warrior(0, zone, [], false, null, { elite }));
     view = { game: g, hero, units: new Map([[u, actor]]), t: 1, quality: "fast", fx: [] };
+    if (attack === "release") return handoff(view, actor, u, zone, elite);
     const rig = actor.userData;
     const caps = [];
     actor.traverse((o) => {
@@ -756,9 +868,11 @@ async function inspect() {
       shoulders(zone, low ? 1 : 0);
       shoulders(zone, low ? 1 : 0, "block");
       shoulders(zone, low ? 1 : 0, "miss");
+      shoulders(zone, low ? 1 : 0, "release");
       if (!low && !zone) shoulders(zone, 0, "recoil");
     }
   }
+  check(totals.drops === 6 && totals.scrub === 30, "missing fatal handoff");
   check(totals.walking === 216, "incomplete stride probes", totals.walking);
   check(totals.checks === 1, "missed recoil");
   check(totals.ferrules >= 49, "incomplete ferrule checks", totals.ferrules);

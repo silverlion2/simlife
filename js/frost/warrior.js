@@ -1593,6 +1593,17 @@ Art.warrior = (() => {
     f.rock(skin, -d * 0.061, 0.058, 0.086, 0.043, 0.057, 0.036);
     return f;
   }
+  function grip(arm, vault) {
+    arm.fist.quaternion.copy(arm.weapon.quaternion);
+    if (arm.hasShield && !vault) {
+      // Rotate around the centre of the wrapped grip, rather than
+      // rotating the plate through the fingers during a block.
+      arm.weapon.position
+        .set(0, 0, Art.craft.gripDepth)
+        .applyQuaternion(arm.weapon.quaternion)
+        .add(arm.fist.position);
+    }
+  }
   // A dropped weapon and a cased weapon share the same grip, alloy,
   // sockets and maker's mark. Neither needs a discarded arm and glove.
   function handpiece(p, d, held, stand, hasShield, field = false) {
@@ -2290,6 +2301,10 @@ Art.warrior = (() => {
         )
       : null;
     const soles = fieldMotion ? Art.footing.bind(actor, body, legs) : null;
+    const handover =
+      kind === 0 && !studio && !p.knell && !p.night && !p.vault
+        ? Art.bindSteel.handover(body, upper, head, arms)
+        : null;
     const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
     let lastStep = 0,
       run = 0,
@@ -2552,17 +2567,7 @@ Art.warrior = (() => {
       if (hero && kit[0].skin === 3) {
         arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
       } else {
-        for (const arm of arms) {
-          arm.fist.quaternion.copy(arm.weapon.quaternion);
-          if (arm.hasShield && !p.vault) {
-            // Rotate around the centre of the wrapped grip, rather than
-            // rotating the plate through the fingers during a block.
-            arm.weapon.position
-              .set(0, 0, Art.craft.gripDepth)
-              .applyQuaternion(arm.weapon.quaternion)
-              .add(arm.fist.position);
-          }
-        }
+        for (const arm of arms) grip(arm, p.vault);
       }
       if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
       if (!fixedGrip) soles?.place(unit);
@@ -2586,6 +2591,7 @@ Art.warrior = (() => {
         Art.motion.stopAtGround(actor, arms[1].lower, 0.023);
       }
       load?.keep(unit);
+      if (handover?.(unit, t, bind)) for (const arm of arms) grip(arm, false);
       if (hero && !studio && !unit.fall && !crossing && (unit.cut?.id===1 || unit.cut?.id===2))
         Art.longarms.guard(unit.cut, actor, arms[0], head);
       if (!hero || studio) armorMotion?.(unit, t, world);

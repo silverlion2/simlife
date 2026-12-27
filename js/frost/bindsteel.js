@@ -518,6 +518,57 @@ Art.bindSteel = (() => {
       point.lerp(carryTarget.applyQuaternion(upper.quaternion).add(upper.position), x);
     }
   }
+  // The fatal impact detaches the weapon in its last live frame. Keep
+  // the empty hand and the bracing hand on that same frame, then yield
+  // to the fall. Sample after grounding the feet, elbows and weapon.
+  // A second draw at the same time never advances the sample.
+  function handover(body, upper, head, arms) {
+    const joints = [body, upper, head, ...arms.flatMap((a) => [a.upper, a.lower, a.weapon])];
+    const frame = () => ({ pose: joints.map(q), hip: v(), chest: v() });
+    let last, prior, owner;
+    let at = -1, dt = 0;
+    return (u, t, active) => {
+      if (!(u.hp <= 0) || u.fall == null) {
+        if (!active && !u.wind && !(u.swing > 0 || u.buckler?.lift > 0)) {
+          owner = null;
+          return;
+        }
+        if (!last) {
+          last = frame();
+          prior = frame();
+        }
+        if (owner !== u || t < at || t - at > 0.1) {
+          dt = 0;
+          owner = u;
+        } else if (t > at) {
+          dt = t - at;
+          const swap = prior;
+          prior = last;
+          last = swap;
+        }
+        at = t;
+        for (let i = 0; i < joints.length; i++) last.pose[i].copy(joints[i].quaternion);
+        last.hip.copy(body.position);
+        last.chest.copy(upper.position);
+        return;
+      }
+      if (!owner || u.fall >= 0.206) return;
+      // Use the fall clock, not the time since the last draw. A pause,
+      // a skipped render or a held inspection cannot change the arc.
+      const carry = dt > 0 ? min(0.57, (u.fall * 0.921) / dt) * (1 - smooth(u.fall / 0.072)) : 0;
+      const trunk = 1 - smooth(u.fall / 0.164),
+        hands = 1 - smooth(u.fall / 0.206);
+      body.position.lerp(last.hip, trunk);
+      upper.position.lerp(last.chest, trunk);
+      for (let i = 0; i < joints.length; i++) {
+        const a = last.pose[i];
+        const turn = carry ? min(carry, 0.131 / max(0.001, a.angleTo(prior.pose[i]))) : 0;
+        const start = piece.copy(a).slerp(prior.pose[i], -turn);
+        joints[i].quaternion.slerp(start, i < 3 ? trunk : hands);
+      }
+      return true;
+    };
+  }
   function settle(data, arm, upper, t, lock, age, w, large) {
     const old = data.carry;
     const hold = old ?? (data.carry = { pos: v(), rotation: q(), time: -1, plane: null });
@@ -1037,5 +1088,5 @@ Art.bindSteel = (() => {
     arm.lower.quaternion.slerp(oldLower, 1 - b);
     arm.weapon.quaternion.slerp(oldHilt, 1 - b);
   }
-  return { intercept, approach, resolve, finish, receive, brace, project };
+  return { handover, intercept, approach, resolve, finish, receive, brace, project };
 })();
