@@ -1274,6 +1274,17 @@ Art.traffic = (() => {
     );
     out.x -= Math.sign(x) * (pull * (1 - arch) + 0.38 * arch) * Math.min(1, u / 1.94) * bend;
     out.z -= 0.052 * alley * lamp;
+    // The centre of the compass is the homecoming point. The cross street
+    // follows its outer ring and bends inwards around the fountain lips.
+    // Fade before the next service junction on each side. Both the
+    // odometer table and the preview of a waiting handcart use this map.
+    if (z > -5.8 && z < 6.27 && u < 3.1) {
+      const plaza = fair((3.1 - u) / 1.16);
+      const neck = fair((1.5 - Math.abs(z - 1.7)) / 1.06);
+      const crossing = fair((z + 5.8) / 7.5) * fair((6.27 - z) / 4.57);
+      out.x -= Math.sign(x) * Math.sin(Math.min(u / 1.94, 1) * pi * 0.5) * 0.319 * neck * plaza;
+      out.z += 0.913 * crossing * plaza;
+    }
     out.width = (1 - fair((u - 1.94) / 0.531) * alley) * (1 - arch * (1 - 0.057 / lane));
   }
   // Keep the same route, load clock and stops, but count the metres
@@ -1313,7 +1324,13 @@ Art.traffic = (() => {
     const way = source.filter(
       (p, i) => !i || Math.hypot(p.x - source[i - 1].x, p.z - source[i - 1].z) > 0.0001,
     );
-    if (way.length === 1) way.push({ ...way[0], z: way[0].z + 1.784 });
+    if (way.length === 1) {
+      // A local watch still reverses on its short beat. At the two
+      // fountain lots use the cross street instead of turning in the basin.
+      const p = way[0];
+      const across = !delivery.way && Math.abs(p.x) === 1.94 && p.z === 1.7;
+      way.push(across ? { x: p.x - Math.sign(p.x) * 1.784, z: p.z } : { ...p, z: p.z + 1.784 });
+    }
     const line = [way[0]];
     const toward = (p, b) => {
       const k = Math.min(0.71 / Math.hypot(b.x - p.x, b.z - p.z), 0.39);

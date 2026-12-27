@@ -232,6 +232,95 @@ test("the three stranded passengers kneel on a shin then rise onto both boots", 
   }
 });
 
+test("the ring road clears the returning knight and both fountains, including the short watch beat", () => {
+  // Collect every straight, turn and terminus next to the two fountain
+  // sites, as well as deliveries which cross to the opposite side.
+  const routes = [];
+  for (const [site, across, outer, north, south] of [
+    [3, 4, 5, 0, 7],
+    [4, 3, 6, 19, 8],
+  ]) {
+    const from = [null, north, south, outer];
+    const to = site === 3 ? [null, 19, 8, 6] : [null, 0, 7, 5];
+    for (const a of from) {
+      for (const b of to) routes.push([a, site, across, b].filter((k) => k !== null));
+      for (const b of from) if (a !== b || a === null) routes.push([a, site, b].filter((k) => k !== null));
+    }
+  }
+  let closest = Infinity,
+    axle = Infinity,
+    body = Infinity,
+    passage = 0,
+    blocked = 0,
+    fastest = 0,
+    steps = 0;
+  for (const [i, nodes] of routes.entries()) {
+    const group = new T.Group(),
+      reference = new T.Group();
+    const local = nodes.length === 1;
+    const delivery = local ? { nodes, kind: "patrol", ward: 1 } : { nodes, kind: "food" };
+    const road = C.path(nodes);
+    const move = A.traffic.journey(group, delivery, i);
+    const old = A.traffic.journey(reference, { ...delivery, way: road }, i);
+    const haul = group.userData.haul;
+    const probe = {};
+    near(haul.cycle, reference.userData.haul.cycle);
+    const count = Math.ceil(haul.cycle * 40);
+    let prev;
+    for (let tick = 0; tick <= count; tick++) {
+      const t = (haul.cycle * tick) / count;
+      haul.probe(t, probe);
+      const { x, z, x1, z1, sin, cos } = probe;
+      const center = [x + 0.5885 * sin, z + 0.5885 * cos];
+      if (prev)
+        fastest = Math.max(
+          fastest,
+          (Math.hypot(center[0] - prev[0], center[1] - prev[1]) * count) / haul.cycle,
+        );
+      prev = center;
+      if (tick % 29 === 0) {
+        old(t);
+        move(t);
+        near(group.position.x, x);
+        near(group.position.z, z);
+        near(haul.pivot, reference.userData.haul.pivot);
+        near(haul.depot, reference.userData.haul.depot);
+        assert.equal(haul.returning, reference.userData.haul.returning);
+      }
+      if (Math.abs(x) > 5 || Math.abs(z) > 6) continue;
+      steps++;
+      const along = Math.max(0, Math.min(1.243, -x * sin - z * cos));
+      closest = Math.min(closest, Math.hypot(x + along * sin, z + along * cos));
+      for (const side of [-1, 1]) {
+        // In the cart frame test the tyre and bed extents against
+        // the outer stone course of each basin, including pivots.
+        const dx = side * 2.782 - x1,
+          dz = 3.318 - z1;
+        const X = Math.abs(dx * cos - dz * sin),
+          Z = dx * sin + dz * cos;
+        axle = Math.min(axle, Math.hypot(Math.max(0, X - 0.495), Math.max(0, Math.abs(Z - 0.012) - 0.333)));
+        body = Math.min(body, Math.hypot(Math.max(0, X - 0.382), Math.max(0, Math.abs(Z + 0.07) - 0.52)));
+      }
+      // Count the box centres under the knight on the fixed home
+      // projection separately from world-space clearance. A few frames
+      // at the ends of the turns can still overlap the boots.
+      if (Math.abs(x1) < 0.8 && z1 > 0) {
+        passage++;
+        if (z1 < 2.09) blocked++;
+      }
+    }
+    assert.deepEqual(C.path(nodes), road);
+    A.release(group);
+    A.release(reference);
+  }
+  assert.equal(routes.length, 58);
+  assert(steps > 30000);
+  assert(closest > 1.18, "a cart cut through the homecoming circle: " + closest);
+  assert(axle > 0.89 && body > 0.89, "fountain clearance: " + Math.min(axle, body));
+  assert(fastest < 3.76);
+  assert(passage > 500 && blocked < passage * 0.14);
+});
+
 test("arc-length delivery clocks traverse both depots continuously in either direction", () => {
   const paths = [
     { way: line },
