@@ -515,6 +515,116 @@ async function links(env) {
   );
 }
 
+async function prints({ profile, key, origin, ready, act, shot, saved }) {
+  const PC = require("../../js/frost/desktop");
+  const H = require("../../js/frost/hallmark");
+  const E = require("../../js/frost/engram");
+  const g = require("./print-fixture")();
+  const { s } = g;
+  const context = await profile();
+  const page = await context.newPage();
+  const prefs = PC.fresh();
+  assert(PC.setting(prefs, "ink", 1));
+  await page.clock.setFixedTime(s.time);
+  await page.goto(origin + "empty");
+  await page.evaluate(
+    ({ key, s, prefs }) => {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem("frost.pc.v1", JSON.stringify(prefs));
+    },
+    { key, s, prefs },
+  );
+  await page.goto(origin);
+  await ready(page);
+  const get = (command) => page.locator('[data-act="' + command + '"]');
+  const click = async (...commands) => {
+    for (const command of commands) await act(page, command);
+  };
+  const check = async () => {
+    const receipt = await saved(page);
+    assert.deepEqual(receipt.bag, s.bag);
+    assert.deepEqual(receipt.stock, s.stock);
+    assert.deepEqual(receipt.delve, s.delve);
+    assert.deepEqual(F.load(JSON.stringify(receipt), receipt.time), receipt);
+  };
+  const geometry = async () => {
+    const blocked = await page.evaluate(() => {
+      const content = document.querySelector("#content");
+      const box = content.getBoundingClientRect();
+      const controls = content.querySelectorAll(".hm-scrap-options button, .hm-print-retain, .pair button");
+      return [...controls]
+        .filter((item) => {
+          const r = item.getBoundingClientRect();
+          return (
+            r.left < box.left ||
+            r.right > box.right ||
+            r.top < box.top ||
+            r.bottom > box.bottom ||
+            !item.contains(document.elementFromPoint(r.x + r.width * 0.5, r.y + r.height * 0.5))
+          );
+        })
+        .map((el) => el.dataset.act);
+    });
+    assert.deepEqual(blocked, []);
+  };
+  const host = s.bag[7];
+  const b = H.batch(
+    g,
+    s.bag.map((_, i) => i),
+  );
+  const keep = H.printPlan(s, H.quote(g, b).rows).add;
+  await page.keyboard.press("i");
+  await click("select:7", "scrap:7");
+  assert.match(await page.locator(".hm-print-notice").innerText(), /失去拓印机会/);
+  assert.match(await page.locator(".scrap-list").innerText(), /近战吸血/);
+  assert(!(await get("printScrap").count()));
+  await geometry();
+  await shot(page, "print-warning");
+  await page.keyboard.press("Escape");
+  await click("category:1", "scrap:-1", "scopeScrap:1", "rareScrap", "printScrap");
+  assert(await get("confirmScrap").isDisabled());
+  assert(await get("printScrap").isDisabled());
+  await geometry();
+  await shot(page, "print-filter");
+  await get("keepScrap:2").press("Enter");
+  assert.equal(await get("confirmScrap").textContent(), "确认分解 1 件");
+  await page.keyboard.press("Escape");
+  await check();
+  await click("scrap:-1");
+  await geometry();
+  assert.equal(await get("printScrap").textContent(), "本次留拓印 9 件");
+  await shot(page, "print-batch");
+  await get("printScrap").press("Enter");
+  for (const p of keep) {
+    b.keep.add(p);
+    assert.equal(await get("keepScrap:" + s.bag.indexOf(p)).getAttribute("aria-pressed"), "true");
+  }
+  await click("keepScrap:7");
+  assert.equal(await get("printScrap").textContent(), "本次留拓印 1 件");
+  await get("printScrap").press("Space");
+  await check();
+  await geometry();
+  await shot(page, "print-retained");
+  await page.locator(".scrap-list").focus();
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => {
+    const list = document.querySelector(".scrap-list");
+    return list.scrollTop > 0 && list.scrollHeight - list.scrollTop - list.clientHeight <= 2;
+  });
+  await geometry();
+  await click("confirmScrap");
+  assert(H.dismantle(g, b));
+  await check();
+  const at = s.bag.indexOf(host);
+  await click("category:6", "select:" + at, "rwFrom:" + at, "rwCheck");
+  await check();
+  await click("rwCommit");
+  assert(E.record(g, E.source(g, at, 0)));
+  await check();
+  await context.close();
+  console.log("Verified optional imprint retention at large text, then one real workshop extraction");
+}
+
 async function forge({ context, key, origin, ready, act, shot, saved }) {
   const { s, piece, test } = require("./smith-fixture")();
   const page = await context.newPage();
@@ -589,6 +699,7 @@ if (require.main === module) {
       if (!only || only === "--locker-only") await inspect(env, false);
       if (!only || only === "--links-only") await links(env);
       if (!only || only === "--forge-only") await forge(env);
+      if (!only || only === "--prints-only") await prints(env);
     },
     { timeout: 90000 },
   ).catch((e) => {

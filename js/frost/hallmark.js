@@ -4,6 +4,7 @@
 const FrostHallmark = (() => {
   const A = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
+  const E = typeof module !== "undefined" ? require("./engram") : FrostEngram;
   const I = typeof module !== "undefined" ? require("./impact") : FrostImpact;
   const K = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const Y = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
@@ -335,6 +336,42 @@ const FrostHallmark = (() => {
       source: all.map((item) => JSON.stringify(item)),
     };
   }
+  // Protect the best upgrade to each print in this scope. Returning from
+  // a hunt or running out of lamp marrow does not invalidate a future
+  // rubbing. The workshop still checks town, price and item on extraction.
+  function printPlan(s, rows, held = new Set()) {
+    const available = new Set();
+    const best = new Map();
+    for (const piece of rows) {
+      if (piece.locked || piece.kit) continue;
+      for (const mod of piece.imprint?.mods || []) {
+        if (!E.better(mod, s.delve.prints[mod.id])) continue;
+        available.add(mod);
+        const prior = best.get(mod.id);
+        if (!prior || E.better(mod, prior.mod)) best.set(mod.id, { mod, pieces: [piece] });
+        else if (!E.better(prior.mod, mod)) prior.pieces.push(piece);
+      }
+    }
+    // A rubbing consumes its host. If a helmet carries A and B and another
+    // carries an identical A, pair the helmet with B and the other with A.
+    // Match already retained gear first, then only add necessary spares.
+    const choice = new Map();
+    function match(group, seen, heldOnly) {
+      for (const piece of group.pieces) {
+        if (seen.has(piece) || (heldOnly && !held.has(piece))) continue;
+        seen.add(piece);
+        const other = choice.get(piece);
+        if (other !== undefined && !match(best.get(other), seen, heldOnly)) continue;
+        choice.set(piece, group.mod.id);
+        return true;
+      }
+      return false;
+    }
+    const groups = [...best.values()].sort((a, b) => a.pieces.length - b.pieces.length);
+    const missing = groups.filter((group) => !match(group, new Set(), true));
+    for (const group of missing) match(group, new Set(), false);
+    return { available, choice, add: [...choice.keys()].filter((piece) => !held.has(piece)) };
+  }
   // Quantity previews use the same capacity rule as World.gain. Group
   // repeated stones and shared soul ores before applying the remaining room.
   function recovery(s, targets, gross) {
@@ -417,6 +454,7 @@ const FrostHallmark = (() => {
     ranked,
     loose,
     batch,
+    printPlan,
     recovery,
     quote,
     dismantle,

@@ -2373,7 +2373,7 @@
       refreshLedger(result === "reset");
       return;
     }
-    if (screen === "scrap" && ["scopeScrap","rareScrap","keepScrap"].includes(cmd)) {
+    if (screen === "scrap" && ["scopeScrap","rareScrap","keepScrap","printScrap"].includes(cmd)) {
       if (FrostLoot.adjust(game,discard,cmd,n)) refreshLedger(cmd !== "keepScrap");
       return;
     }

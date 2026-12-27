@@ -37,6 +37,11 @@ const FrostLoot = (() => {
       batch.rare = !batch.rare;
       return true;
     }
+    if (cmd === "printScrap") {
+      const { add } = FrostHallmark.printPlan(game.s, q.rows, batch.keep);
+      for (const piece of add) batch.keep.add(piece);
+      return add.length > 0;
+    }
     if (cmd !== "keepScrap" || !Number.isInteger(n)) return false;
     const item = batch.all[n];
     if (!q.rows.includes(item)) return false;
@@ -54,6 +59,8 @@ const FrostLoot = (() => {
     return { targets, ...H.recovery(game.s, targets, income) };
   }
   const balance = (q) => JSON.stringify([q.income, q.ore, q.stones, q.lost]);
+  const archive = (s, targets) =>
+    JSON.stringify(targets.map((item) => item.imprint?.mods.map((m) => s.delve.prints[m.id])));
   function confirm(game, index) {
     const seen = pending.get(game);
     pending.delete(game);
@@ -62,6 +69,7 @@ const FrostLoot = (() => {
     if (
       !q.targets.length ||
       q.targets.length !== seen.targets.length ||
+      archive(game.s, q.targets) !== seen.archive ||
       q.targets.some((p, i) => p !== seen.targets[i] || JSON.stringify(p) !== seen.pieces[i])
     )
       return "stale";
@@ -78,14 +86,24 @@ const FrostLoot = (() => {
       targets,
       pieces: targets.map((p) => JSON.stringify(p)),
       total: balance(result),
+      archive: archive(game.s, targets),
     });
     const rows = batch ? result.rows : targets;
+    const { available, choice, add } = FrostHallmark.printPlan(game.s, rows, batch?.keep);
+    const candidate = (item, mod) => {
+      const text = FrostArsenal.describe(mod);
+      if (!available.has(mod)) return text;
+      const aim = batch && choice.get(item) === mod.id;
+      const label = game.s.delve.prints[mod.id] ? "可提升" : "未收录";
+      return `<span class="${aim ? "hm-print-first" : "hm-print-option"}" title="T${mod.rank} · ${mod.roll}%">${aim ? "荐 " : ""}${text} · ${label}</span>`;
+    };
     const list = rows
       .map((g) => {
-        if (!batch) return row(gear(g), "");
-        const held = batch.keep.has(g);
-        const stats = g.imprint?.mods.map((m) => FrostArsenal.describe(m)).join(" · ");
+        if (!batch && !available.size) return row(gear(g), "");
+        const stats = g.imprint?.mods.map((m) => candidate(g, m)).join("　");
         const label = gear(g) + (stats ? `<small class="hm-scrap-mods">${stats}</small>` : "");
+        if (!batch) return row(label, "");
+        const held = batch.keep.has(g);
         return row(
           label,
           `<button data-act="keepScrap:${batch.all.indexOf(g)}" class="${held ? "active" : ""}" aria-pressed="${held}" aria-label="本次保留 ${Frost.gearName(g)}">${held ? "已留存" : "本次保留"}</button>`,
@@ -110,8 +128,14 @@ const FrostLoot = (() => {
       ${result.rares ? btn("rareScrap", (batch.rare ? "移除" : "加入") + "稀有散件 " + result.rares, batch.rare ? "active" : "") : ""}
     </div>`
       : "";
+    const wax = game.s.delve.wax;
+    const preserve = !available.size
+      ? ""
+      : `<div class="hm-print-notice"><div><b>${batch ? "按词缀保留本批最佳原件，需另行拓印" : "直接分解会失去拓印机会"}</b>
+        <small>${game.town ? "拓印工坊" : "回城后去拓印工坊"}每件只能取一条，耗灯髓 1${wax ? "（持有 " + wax + "）" : "，可去沉城收集"}</small></div>
+        ${batch ? btn("printScrap", add.length ? "本次留拓印 " + add.length + " 件" : "已留 " + choice.size + " 件待拓印", "hm-print-retain", !add.length) : ""}</div>`;
     const notice = batch
-      ? (batch.rare ? "包含未保护的稀有散件。" : "默认只分解精制和魔法装备。") +
+      ? (batch.rare ? "包含稀有散件。" : "只分解精制和魔法装备。") +
         "保留锁定、配装、套装、铸魂、战徽、强化及加工件。"
       : "分解后无法找回装备，强化材料不会全部返还。";
     title(
@@ -122,7 +146,8 @@ const FrostLoot = (() => {
       ${returned.length ? "<p>返还魂材　" + returned.join("　") + "</p>" : ""}
       ${stones.length ? "<p>返还符石　" + stones.join(" · ") + "</p>" : ""}
       <small class="${batch?.rare || outside ? "warning" : ""}">${outside ? "包含筛选外的 " + outside + " 件。" : ""}${notice}</small></div>
-      <div class="scrap-list${batch ? " hm-scrap" : ""}" tabindex="0" data-scroll role="region" aria-label="待分解装备">${list || '<p class="center">当前范围没有可分解的装备。</p>'}</div>
+      ${preserve}
+      <div class="scrap-list${batch || available.size ? " hm-scrap" : ""}" tabindex="0" data-scroll role="region" aria-label="待分解装备">${list || '<p class="center">当前范围没有可分解的装备。</p>'}</div>
       <div class="pair">${btn("backLoot", "取消")}${btn("confirmScrap", "确认分解 " + targets.length + " 件", "primary", !targets.length)}</div>`,
     );
   }
