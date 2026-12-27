@@ -511,6 +511,8 @@ K → 格挡对练。三个地区的守卫各持不同的兵器。起手时地�
 | [赤链](screenshots/warden-1-solo.webp) | [格栅和铸铁兽脊](screenshots/warden-1-face.webp) | 双铸两声，第二声换边 |
 | [霜页](screenshots/warden-2-solo.webp) | [银釉尖拱](screenshots/warden-2-face.webp) | 星轨的缺口会转，跟着金光移动 |
 
+贴近时也能从披巾认人。苔岸用苔绿布和三叶扣，赤链用锈红布和齿轮扣，霜页用靛蓝布和四向星扣。定格后按住鼠标左键拖动，可以绕着执铃人查看细节。试着在苔岸找出[盔后的藤纹](screenshots/warden-0-back.webp)，到赤链再看[护肩上的铸铁印](screenshots/warden-1-side.webp)。
+
 进入灯室后，赶在蓄力结束前清掉最后一名守军就能打断执铃人。看见斧柄向肩后抬起，转身面向执铃人，赶在斧刃落下时按 Shift 架盾，或向侧面疾步避开斧刃。想看清起手，按 F3 定格，用 Tab 切到执铃人，再按 V 单独取景，按 H 隐藏界面。可对照[苔岸劈向盾沿](screenshots/warden-0-catch.webp)和[霜页落斧的一刻](screenshots/warden-2-catch.webp)。
 
 造好远征旗舰，击败海堤上的巨龙并铭刻潮刃后，按 N 打开海图。选择已经打通对应关卡的遗迹，点「夜渡」。每个地区有三个可指定的装备部位。确认器魂、难度与背包空间再出发，界面会在背包和装备箱都满时提醒你。
