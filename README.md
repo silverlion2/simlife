@@ -60,6 +60,17 @@
 
 [近看炉王的甲扣](docs/screenshots/hinge-break.webp)　第一枚扣铆已经飞离肩座，胸前的炉心还在转动。
 
+### 六阶首领战
+
+四阶起，开场成功破招就能阻止首领再袭。只避开这一击也可以继续打。等首领打完一轮常规招式，生命剩六成或更低时，留意地面上变化的路线。
+
+| 地区 | 再袭预警 | 出手与应对 |
+| --- | --- | --- |
+| 暮林遗迹 | [荆轮反旋](docs/screenshots/flail-mark.webp) | [回刃从另一边折返](docs/screenshots/flail-cross.webp)，迎刃架挡 |
+| 燎骨熔炉 | [熔炉转钳](docs/screenshots/vise-turn.webp) | [沿箭头脱身](docs/screenshots/vise-press.webp)，或从亮侧击破阀门 |
+| 永夜王庭 | [错镜回潮](docs/screenshots/mirror-tell.webp) | [移动到新缺口](docs/screenshots/mirror-approach.webp)，让[冰环从两侧擦过](docs/screenshots/mirror-return.webp) |
+
+
 <details>
 <summary>放大看六套剑盾装束</summary>
 
