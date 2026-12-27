@@ -427,6 +427,65 @@ Art.longarms = (() => {
     tension(lines, new T.Vector3(0, 0, cordMarker[2]));
     f.group.userData.lines = lines;
   }
+  // Turn the upper strap in to the collar and cross the lower strap
+  // to the belt. Both ends stay beneath the cloth as the quiver rocks.
+  function harness(f, edge, top) {
+    const leather = Art.hide(0x583324);
+    const seam = Art.hide(0x8d6441);
+    const tie = top
+      ? [
+          [0.274, 0.167],
+          [0.215, 0.19],
+          [0.165, 0.247],
+          [0.132, 0.341],
+        ]
+      : [
+          [0, 0.19],
+          [-0.006, 0.233],
+          [-0.071, 0.269],
+          [-0.114, 0.33],
+        ];
+    // A rectangular strap with a finished edge and a brass keeper.
+    const point = (i, across, depth) => {
+      const [u, z] = tie[i];
+      const v = u + 0.78 * depth;
+      const w = z + 0.62 * depth;
+      return top ? [across, v, w] : [v, -0.346 + across, w];
+    };
+    const width = 0.044,
+      thick = 0.012;
+    for (const d of both) {
+      const h = d * thick,
+        x = d * width;
+      for (let i = 0; i < tie.length - 1; i++) {
+        const j = i + 1;
+        const face = [point(i, -x, h), point(j, -x, h), point(j, x, h), point(i, x, h)];
+        const rim = [point(i, x, h), point(j, x, h), point(j, x, -h), point(i, x, -h)];
+        if (!top) face.reverse();
+        if (top ? d < 0 : d > 0) rim.reverse();
+        f.face(leather, face);
+        f.face(seam, rim);
+      }
+      f.sweep(
+        edge,
+        [
+          [...point(1, x, -thick), 0.007],
+          [...point(1, x, thick), 0.007],
+        ],
+        5,
+      );
+      f.sweep(
+        edge,
+        [
+          [...point(1, -x, h), 0.007],
+          [...point(1, x, h), 0.007],
+        ],
+        5,
+      );
+      const stud = point(2, d * 0.023, thick);
+      f.rock(edge, stud[0], stud[1], stud[2], 0.014, 0.014, 0.014);
+    }
+  }
   function quiver(torso, p) {
     const { steel, edge, gem, panel } = p;
     const f = new Form();
@@ -476,12 +535,14 @@ Art.longarms = (() => {
     // the same local anchors as the cloth constraint beneath the tube.
     for (const d of both) {
       const y = d > 0 ? 0.304 : -0.346;
+      harness(f, edge, d > 0);
       f.box(Art.hide(0x41251e), 0, y, 0.144, 0.121, 0.084, 0.152);
       f.box(edge, 0, y, 0.18, 0.14, 0.102, 0.032);
       f.hoop(edge, 0, y, 0, d > 0 ? 0.163 : 0.13, 0.008, pi * 0.5, 0, 0, 14);
       for (const x of [-0.113, 0.113]) f.rock(edge, x, y, -0.073, 0.024, 0.027, 0.024);
     }
     const q = mount(torso, f, -0.015, 1.75, -0.475);
+    q.name = "Quiver";
     q.scale.set(0.838, 0.938, 0.838);
     q.rotation.set(-0.078, 0, 0.822);
     return q;

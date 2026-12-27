@@ -13,6 +13,7 @@ async function inspect() {
   const report = {
     frames: 0,
     rigs: 0,
+    hinges: 0,
     frozen: 0,
     clasp: 0,
     warp: 0,
@@ -40,6 +41,44 @@ async function inspect() {
   const ensure = (condition, detail) => {
     if (!condition) throw Error(detail);
   };
+  // Shoot through the actual distal faces of each bow-case attachment.
+  // A centreline cannot catch a tab ending just above a curled cloak edge.
+  function harnessProbe(data, cloth) {
+    const housing = data.mantle.getObjectByName("Quiver");
+    ensure(housing, "missing bow case");
+    const tips = [null, null];
+    for (const { joint, p } of data.worn) {
+      if (joint !== housing) continue;
+      for (let i = 0; i < p.length; i += 3) {
+        const end = new T.Vector3().fromArray(p, i);
+        const side = Number(end.y > 0);
+        if (end.z > (tips[side]?.z ?? 0.18)) tips[side] = end;
+      }
+    }
+    ensure(tips.every(Boolean), "missing harness fittings");
+    const { index, attributes } = cloth.geometry;
+    const trace = new T.Ray();
+    const relative = new T.Matrix4();
+    const tip = new T.Vector3(),
+      hit = tip.clone();
+    const points = [tip.clone(), tip.clone(), tip.clone()];
+    return (id) => {
+      relative.copy(cloth.matrixWorld).invert().multiply(housing.matrixWorld);
+      for (const end of tips) {
+        tip.copy(end).applyMatrix4(relative);
+        trace.direction.set(0, 0, 1).transformDirection(relative);
+        trace.origin.copy(tip).addScaledVector(trace.direction, -0.24);
+        let crossed = false;
+        for (let i = 0; i < index.count && !crossed; i += 3) {
+          for (let j = 0; j < 3; j++) points[j].fromBufferAttribute(attributes.position, index.getX(i + j));
+          const touch = trace.intersectTriangle(points[0], points[1], points[2], false, hit);
+          crossed = touch && hit.distanceTo(trace.origin) <= 0.24;
+        }
+        ensure(crossed, "floating quiver attachment " + id + " y=" + end.y);
+        report.hinges++;
+      }
+    };
+  }
   const axis = new T.Vector3(),
     hinge = axis.clone(),
     delta = axis.clone(),
@@ -77,6 +116,7 @@ async function inspect() {
         toChest = new T.Matrix4(),
         toSkull = new T.Matrix4();
       const cape = torso.children.find((o) => o.userData.inertia);
+      const harness = weapon === 3 ? harnessProbe(data, cape) : null;
       const panel = cape.geometry.attributes.position.array,
         cloth = cape.userData.inertia,
         C = cape.userData.obstacles;
@@ -125,6 +165,7 @@ async function inspect() {
           const sample = FrostFencing.pose(g);
           data.pose(sample, time, g);
           actor.updateMatrixWorld(true);
+          if (harness && !(frame % 17)) harness(id);
           // Interior bounds are in the moving joints' own frames, not
           // camera space. They deliberately exclude decorative ridges,
           // shoulder pads and the jousting rim under the gauntlets.
