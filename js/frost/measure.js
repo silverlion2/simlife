@@ -218,6 +218,28 @@ Art.measure = (() => {
     if (a?.held) return ease(prepare(6, a.weight));
     return c?.special ? ease(prepare(6, c.charge)) * (1 - ease(c.age / 0.048)) : 0;
   }
+  // Only the first blade is attacking. The turning chest can sweep
+  // the other point through a nearby opponent before its own slash.
+  // Roll that wrist out, leaving both arm paths free. The second
+  // blade is fully released before its contact window at 185 ms.
+  function leadGuard(u, g, upper, a) {
+    const age = u.cut.age;
+    if (!(age > 0 && age < 0.172)) return;
+    const weight = crowded(g, u, false, 1.28);
+    if (!weight) return;
+    project(a, upper, hand, start);
+    const angle = near(g, u, 6, 1).angle;
+    const flank = ease((angle - 0.219) / 0.373);
+    // An opponent already at the guard shoulder is outside this opening.
+    const front = 1 - ease((angle - 0.542) / 0.153);
+    const cover = weight * front * ease(age / 0.038) * (1 - ease((age - 0.061 - 0.044 * flank) / 0.067));
+    if (cover <= 0) return;
+    axis.copy(up).applyQuaternion(start);
+    normal.set(0.876 + 0.09 * flank, 0.412 - 0.123 * flank, 0.253 - 0.2 * flank).normalize();
+    track.setFromUnitVectors(axis, normal);
+    inv.identity().slerp(track, cover);
+    a.weapon.quaternion.copy(base.invert()).multiply(inv).multiply(start);
+  }
   // Spell gestures blend from and return to this same guard. Skipping
   // it while casting would drop the wrist to the walking pose for a frame.
   function ready(u, g, upper, arms, id, casting = false, coil = null) {
@@ -259,6 +281,7 @@ Art.measure = (() => {
         if (u.cut.age > last.wind + last.half) free = ease((free - 0.46) / 0.54);
         free *= twinFree;
         if (free > 0.001) for (let j = 0; j < 2; j++) settle(u, g, upper, arms, id, j, free, contact);
+        leadGuard(u, g, upper, arms[1]);
         return;
       }
       for (let j = 0; j < 2; j++) {

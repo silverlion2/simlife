@@ -25,6 +25,9 @@ async function inspect() {
     ankle: 0,
     queued: 0,
     live: 0,
+    returns: 0,
+    second: 0,
+    breaks: 0,
     clear: 0,
     repeats: 0,
     full: 0,
@@ -111,7 +114,7 @@ async function inspect() {
         report.string++;
       }
     }
-    function clear(at, withdrawing) {
+    function clear(at, withdrawing, other = false) {
       if (id > 2 && id !== 6) return;
       // Check the real geometry of the gauntlets, head, chest and shield.
       const shell = Art.clearance.shell(hero);
@@ -128,7 +131,7 @@ async function inspect() {
         report.overlap++;
       }
       if (id === 6) {
-        path(0, saber);
+        if (!other) path(0, saber);
         path(1, saber);
         return;
       }
@@ -136,8 +139,8 @@ async function inspect() {
       path(0, [vec(0, 0.25), vec(0, [1.92, 1.87, 1.53][id])]);
       if (id) path(0, [vec(0.012 - face.x, face.y), vec(face.x - 0.003, face.y)]);
     }
-    function drill(hz, when, hold, rear, distance = 1.35, follow = false) {
-      const trace = [id, hz, when, hold, rear, distance, follow];
+    function drill(hz, when, hold, rear, distance = 1.35, follow = false, stop = 0, aim = 0) {
+      const trace = [id, hz, when, hold, rear, distance, follow, stop, aim];
       const queue = id !== 0 && hz === 40 && hold === 0;
       const limit = F.forms[id].wind;
       const full = hold >= limit;
@@ -181,6 +184,7 @@ async function inspect() {
         R.tick(g, span, span);
         view.t = g.time;
       }
+      let second = false;
       let previous = null,
         live = false;
       function sample(stage, pause = false) {
@@ -204,6 +208,25 @@ async function inspect() {
             at,
           );
           report.stops++;
+        }
+        if (id === 6 && u.cut?.special) {
+          const strike = u.cut.parts[1];
+          const start = strike.wind - strike.half;
+          if (u.cut.age > 0 && u.cut.age < start) {
+            // On the opening slash the other hand is still a guard.
+            check(!u.cut.hands[1].has(e), "early return hit", at);
+            clear(at, true, true);
+            report.returns++;
+          }
+          if (!second && u.cut.hands[1].has(e)) {
+            check(
+              u.cut.hands[0].has(e) && u.cut.age >= start && u.cut.age <= strike.wind + strike.half + dt,
+              "wrong edge or timing",
+              at,
+            );
+            second = true;
+            report.second++;
+          }
         }
         if (!live && u.cut?.special && u.cut.age >= (id === 5 ? 0.054 : 0.048)) {
           // A fresh art state has no saved grip. By the first active
@@ -273,7 +296,8 @@ async function inspect() {
         g.sight = null;
         report.turns++;
       }
-      check(F.wind(g, rear ? { x: h.x, z: h.z - 3 } : null), "wind", trace);
+      const point = aim ? { x: e.x, z: e.z } : rear ? { x: h.x, z: h.z - 3 } : null;
+      check(F.wind(g, point), "wind", trace);
       check(!g.art.cut && !g.art.volley.draw, "double attack", trace);
       sample("wind", true);
       if (serving) check(pin().distanceTo(serving) < 0.0001, "reset the half-drawn string", trace);
@@ -283,6 +307,9 @@ async function inspect() {
       if (queue) check(!FrostKits.draw(g, 0), "swapped while held", trace);
       const span = full ? limit - 1e-7 : hold;
       for (let i = 0; i * dt < span - 1e-8; i++) {
+        // As with a live pointer, move the aim just before letting go.
+        if (aim && (i + 1) * dt >= span)
+          g.art.aim = { x: h.x - 3 * Math.sin(aim), z: h.z + 3 * Math.cos(aim) };
         tick(Math.min(dt, span - i * dt));
         sample("held", i === 1);
         if (i === 1 && full) {
@@ -299,6 +326,7 @@ async function inspect() {
         report.full++;
       } else check(F.release(g), "release", trace);
       sample("release", true);
+      if (aim) check(Math.abs(g.art.assault.angle + aim) < 1e-5, "wrong cursor bearing", trace);
       check(
         events.length === 1 && Math.abs(events[0].charge - hold / F.forms[id].wind) < 1e-6,
         "wrong charge",
@@ -308,9 +336,27 @@ async function inspect() {
         check(FrostKits.draw(g, 0) && !g.art.change.ready, "lost buffered swap", trace);
         sample("queue", true);
       }
-      for (let j = 1; j <= Math.ceil(0.125 * hz); j++) {
+      const returning = id === 6 && !rear && !stop;
+      const end = stop ? 5 : Math.ceil((returning ? 0.286 : 0.125) * hz);
+      for (let j = 1; j <= end; j++) {
         tick(dt);
         sample("spent", j === 2);
+      }
+      if (returning) check(second, "lost the second blade", trace);
+      if (stop) {
+        // Use the actual guard and dodge inputs during the first turn.
+        const hits = g.tally.hits;
+        check(g.art.assault && !second, "not interrupting a flurry", trace);
+        if (stop === 1) check(F.guard(g), "failed to brace", trace);
+        else g.use(4, null);
+        check(!g.art.assault && (stop === 1 ? g.art.guard > 0 : h.dash > 0), "missed interrupt", trace);
+        sample("basic", true);
+        for (let k = 1; k <= Math.ceil(0.3 * hz); k++) {
+          tick(dt);
+          sample("basic", k === 3);
+          check(!F.pose(g).cut && g.tally.hits === hits, "orphaned hit after interrupt", trace);
+        }
+        report.breaks++;
       }
       if (queue) {
         for (let i = 0; g.art.change && i < 3 * hz; i++) {
@@ -346,13 +392,21 @@ async function inspect() {
       drill(120, 19 / 120, 0.16, false, 1.35, true);
       drill(120, 20 / 120, 0.16, false, 1.35, true);
       drill(120, 0.1, 0.16, false, 1.93, true);
+      drill(120, 0.155, 0, false, 1.35, true);
+      drill(120, 0.155, 0, false, 1.35, true, 1);
+      drill(120, 0.094, 0.16, false, 1.35, false, 2);
+      // Also aim at open ground on either side of the target.
+      for (const aim of [-0.24, 0.2, 0.47]) drill(120, 0.155, 0.165, false, 1.35, false, 0, aim);
     }
     Art.release(target);
     Art.release(hero);
   }
   check(
-    report.bouts === 89 &&
-      report.live === 30 &&
+    report.bouts === 95 &&
+      report.returns > 200 &&
+      report.second === 19 &&
+      report.breaks === 2 &&
+      report.live === 34 &&
       report.clear > 300 &&
       report.repeats === 7 &&
       report.queued === 6 &&
