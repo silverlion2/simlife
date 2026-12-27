@@ -318,6 +318,7 @@ const files = [
     "mirrors",
     "diadem",
     "foe-tailor",
+    "watchful",
     "warrior",
     "nightmask",
     "knell-art",

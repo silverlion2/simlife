@@ -795,3 +795,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node --test tests/frost/vitality.test.js` 校验实际扣血、伤害叠加、重击、计时冻结、治疗、切目标与静稳模式。
 - `node tests/frost/vitality-rigs.js --source` 用三处战场、五个推进时刻、四档机位和一周 36 个角度投影面甲。逐项检查血条间距、是否挡脸，在 Canvas 上读回命中时与 600 毫秒后的像素。
 - `npm run test:frost:mouse` 的真实点击测试在两个桌面分辨率核对首次命中后目标栏的剩余长度、失血范围和实战数值。
+
+### 骑士的视线
+
+- `node --test tests/frost/watchful.test.js` 在 15 至 144 Hz 检查固定目标的转动速度、切换方向、身高差、遮挡、退场和出招。
+- `node tests/frost/watchful-rigs.js --source` 用七种武器和全盔、露面盔、摘盔三种外观，检查 1,113 个站姿和跑动姿势的持械三角面与头部局部包围盒，覆盖操作转向、墙后复位、冻结和握柄位置。

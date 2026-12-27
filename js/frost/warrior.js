@@ -2306,6 +2306,7 @@ Art.warrior = (() => {
         ? Art.bindSteel.handover(body, upper, head, arms)
         : null;
     const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
+    const attend = hero && !studio ? Art.watchful(head, kit[0].skin) : null;
     let lastStep = 0,
       run = 0,
       clock = 0;
@@ -2591,6 +2592,7 @@ Art.warrior = (() => {
         Art.motion.stopAtGround(actor, arms[1].lower, 0.023);
       }
       load?.keep(unit);
+      attend?.(unit, t, world);
       if (handover?.(unit, t, bind)) for (const arm of arms) grip(arm, false);
       if (hero && !studio && !unit.fall && !crossing && (unit.cut?.id===1 || unit.cut?.id===2))
         Art.longarms.guard(unit.cut, actor, arms[0], head);
