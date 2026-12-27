@@ -1014,13 +1014,17 @@ const Frost = (() => {
       const s = this.s,
         source = stored ? s.kits.chest : s.bag,
         g = source[i];
-      if (!g) return false;
+      if (!g || kits.wearBlock(this, g.slot)) return false;
       fencing.cancelChange(this);
       source[i] = s.equip[g.slot];
       s.equip[g.slot] = g;
       this.combatStats = null;
       this.h.hp = Math.min(this.attributes.hp, this.h.hp);
       if (this.town) this.home();
+      else if (!this.result && (g.slot === 0 || g.slot === 9)) {
+        this.combo = this.h.combo = 0;
+        this.h.cast = -1;
+      }
       return true;
     }
     lockItem(index, stored = false) {

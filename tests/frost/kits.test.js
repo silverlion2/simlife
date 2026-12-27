@@ -427,6 +427,110 @@ function paired(id = 3) {
   g.intro = 0;
   return g;
 }
+test("opening the bag during a real shot cannot give the arrow a hammer's damage or armour rolls", () => {
+  const s = F.initial(0);
+  const g = new F.World(s, () => {}, () => 0.87);
+  const hammer = A.styled(s.equip[0], 2, 0);
+  s.bag.push(hammer, { ...A.blank(1), base: 12 }, A.blank(3));
+  assert(A.refit(g, 0, 3, 1));
+  assert(K.save(g, 0, "长弓"));
+  round(s);
+  assert(g.enter(0));
+  const bow = s.equip[0];
+  const enemy = g.enemies[0];
+  const hp = enemy.hp;
+  const stat = g.attributes;
+  g.use(0);
+  assert(g.art.volley.draw);
+  assert(!g.equip(0));
+  frames(g, 0.11);
+  assert.equal(g.art.volley.flying.length, 1);
+  assert.equal(enemy.hp, hp);
+  const before = structuredClone(s);
+  for (const at of [0, 1]) {
+    assert.match(K.wearBlock(g, s.bag[at].slot), /Esc.*攻击结算/);
+    assert(!g.equip(at));
+  }
+  assert(!A.refit(g, 0, 2, 0));
+  assert(!K.tryGrip(g, 0));
+  assert(!K.apply(g, 0));
+  assert.deepEqual(s, before);
+  assert.strictEqual(g.attributes, stat);
+  assert.strictEqual(s.equip[0], bow);
+  assert.strictEqual(s.bag[0], hammer);
+  // Browsing, locking and clearing unrelated items remain available.
+  assert.deepEqual(K.find(s.bag, 0, "", 0), [0]);
+  assert(g.lockItem(1));
+  assert(g.salvage(2));
+  frames(g, 0.41);
+  assert.equal(hp - enemy.hp, 22);
+  assert.equal(g.tally.dealt[0], 22);
+  assert.equal(K.wearBlock(g, 0), "");
+  assert(g.combo > 0);
+  assert(g.equip(0));
+  assert.equal(g.combo, 0);
+  assert.strictEqual(s.equip[0], hammer);
+  assert.strictEqual(s.bag[0], bow);
+  round(s);
+});
+test("a paused bag observes the same attack windows as drawing a saved pair", () => {
+  const g = paired();
+  const a = g.art;
+  const gates = [
+    [a, "cut", {}],
+    [a, "assault", {}],
+    [a, "released", 0.1],
+    [a.casting, "pending", [{}]],
+    [a.casting, "echo", {}],
+    [a.volley, "wells", [{}]],
+    [a, "follow", [{}]],
+    [g.h, "swing", 0.2],
+    [g, "gadget", { p: { id: 2 }, action: { retired: -1 } }],
+  ];
+  for (const [owner, key, value] of gates) {
+    const prior = owner[key];
+    owner[key] = value;
+    assert(K.draw(g, 0), key);
+    const queue = a.change;
+    assert(!queue.ready, key);
+    assert(!g.equip(9), key);
+    assert(!g.equip(1), key);
+    assert.strictEqual(a.change, queue, key);
+    owner[key] = prior;
+    D.cancelChange(g);
+    assert.equal(K.wearBlock(g, 9), "", key);
+  }
+  for (const [owner, key] of [
+    [g.h, "dash"],
+    [g, "evading"],
+    [g.h, "stun"],
+    [a, "held"],
+    [a, "guard"],
+    [a, "recoil"],
+  ]) {
+    const prior = owner[key];
+    owner[key] = 1;
+    assert(!K.draw(g, 0), key);
+    assert.match(K.wearBlock(g, 0), /Esc.*动作结束/);
+    assert(!g.equip(0), key);
+    owner[key] = prior;
+  }
+  assert(g.equip(1));
+  g.home();
+  assert(g.equip(9));
+});
+test("walking targets keep their bow while the bag still accepts non-weapon changes", () => {
+  const g = hero();
+  assert(A.refit(g, 0, 3, 1));
+  assert(D.shoot(g, 0));
+  assert.match(K.wearBlock(g, 0), /走靶.*离场/);
+  assert(!g.equip(0));
+  assert(g.equip(1));
+  assert.equal(D.weapon(g.s), 3);
+  g.home();
+  assert(g.equip(0));
+  assert.equal(D.weapon(g.s), 0);
+});
 test("the outgoing bow owns its flight while a buffered draw blocks repeat fire", () => {
   const g = paired(),
     s = g.s,
@@ -439,6 +543,9 @@ test("the outgoing bow owns its flight while a buffered draw blocks repeat fire"
   assert(g.art.volley.draw);
   assert(K.draw(g, 0));
   assert.equal(g.art.change.ready, false);
+  const draw = g.art.change;
+  assert(!g.equip(1));
+  assert.strictEqual(g.art.change, draw);
   let flight = 0;
   for (let j = 0; j < 160; j++) {
     g.use(0, e);

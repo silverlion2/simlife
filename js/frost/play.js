@@ -3217,16 +3217,17 @@
         say("装备已变动，请重新试穿");
         return display();
       }
-      case "wear":
-        if (screen !== "bag" || tab !== 1 || wardrobe.grip?.changed || !L.source(s, wardrobe)[n]) return;
-        selected = L.source(s, wardrobe)[n].slot;
-        wardrobe.slot = selected;
+      case "wear": {
+        if (screen !== "bag" || tab !== 1 || wardrobe.grip?.changed) return;
+        const item = L.source(s, wardrobe)[n];
+        if (!item || !game.equip(n, wardrobe.stored)) return;
+        selected = wardrobe.slot = item.slot;
         wardrobe.style = wardrobe.operation = null;
-        if (!game.equip(n, wardrobe.stored)) return;
         tab = 0;
         view.dress();
         say("已更换装备");
         break;
+      }
       case "scrap":
         if (screen !== "bag" || tab !== 1 || wardrobe.stored) return;
         if (n === -1) {

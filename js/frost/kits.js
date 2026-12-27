@@ -853,6 +853,16 @@ const FrostKits = (() => {
       g.h.swing > 0
     );
   }
+  // Pausing to inspect a drop must not switch the stats of an arrow or
+  // spell in flight. Armour can carry damage bonuses too. The paused bag
+  // cannot wait out an attack the way a queued combat draw can.
+  function wearBlock(g, slot) {
+    if (g.town || g.result) return "";
+    if (slot === 0 && g.practice?.shooting) return "走靶赛固定长弓，离场后可换武器";
+    if (!stable(g)) return "按 Esc 返回，动作结束后可穿戴";
+    if (busy(g)) return "按 Esc 返回，攻击结算后可穿戴";
+    return "";
+  }
   function refusal(g, v) {
     if (!v) return "回港后在行装里记录配装";
     if (v.locked) return "武器或盾牌在仓库，回港后取到背包";
@@ -1032,6 +1042,7 @@ const FrostKits = (() => {
     gripReady,
     equipGrip,
     hands,
+    wearBlock,
     draw,
     drawStep,
     transfer,

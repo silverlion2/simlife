@@ -578,14 +578,16 @@ const FrostArmory = (() => {
         : "在秘境拾取装备，或在工坊按部位锻造套装。";
     const classes = ["原序", "倒序", "品质", "部位", "秒伤", "生存"];
     const shown = state.grip?.changed ? state.grip.trial.next : part;
+    const blocked = part && K.wearBlock(g, part.slot);
     const actions = part
       ? `${gripOptions(g, part, state.grip)}
         <div class="pair loot-actions" role="group" aria-label="${gearName(part)}操作">
-          ${state.grip?.changed ? `<button data-act="wearGrip:${state.grip.id}" class="primary grip-confirm" aria-describedby="grip-note">改型穿戴</button>` : btn("wear:" + index, "穿戴", "primary")}
+          ${state.grip?.changed ? `<button data-act="wearGrip:${state.grip.id}" class="primary grip-confirm" aria-describedby="grip-note">改型穿戴</button>` : btn("wear:" + index, "穿戴", "primary", !!blocked)}
           ${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}
           ${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}
           ${stored ? "" : btn("scrap:" + index, "分解…", "reclaim", !!part.locked || !!part.kit)}
         </div>
+        ${blocked ? `<small class="kit-safe" role="status">${blocked}</small>` : ""}
         ${part.kit ? `<small class="kit-safe">配装保护　${L.references(s, part)}</small>` : ""}`
       : "";
     return `<div class="locker inventory">
