@@ -3045,6 +3045,114 @@ Art.likeness = (() => {
     };
   }
 
+  // Build an independent set of buffers for one frozen frame. The
+  // actor's bind points, collision ranges and live LOD remain untouched.
+  // Keep the draw order of every garment and every vertex of a dent.
+  function portraitSurface(field, fine) {
+    const finish = (surface, part) => surface.geom.attributes.finish.getX(part.offset / 3);
+    const replacements = new Map();
+    for (const part of fine.parts)
+      if (part.expression) replacements.set(finish(fine, part), part);
+
+    const sections = [];
+    let vertices = 0, indices = 0;
+    for (const source of field.parts) {
+      const part = source.expression ? replacements.get(finish(field, source)) : source;
+      if (!part) return;
+      const geom = source.expression ? fine.geom : field.geom;
+      const start = part.offset / 3, count = part.p.length / 3;
+      sections.push({ geom, part, start, count });
+      vertices += count;
+      indices += part.indexCount;
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.boundingSphere = field.geom.boundingSphere.clone();
+    for (const [name, attribute] of Object.entries(field.geom.attributes)) {
+      const size = attribute.itemSize;
+      const data = new attribute.array.constructor(vertices * size);
+      let at = 0;
+      for (const { geom, start, count } of sections) {
+        const source = geom.attributes[name].array;
+        data.set(source.subarray(start * size, (start + count) * size), at);
+        at += count * size;
+      }
+      geometry.setAttribute(name, new T.BufferAttribute(data, size, attribute.normalized));
+    }
+    const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+    let base = 0, at = 0;
+    for (const { geom, part, start, count } of sections) {
+      const source = geom.index.array, shift = base - start;
+      const end = part.indexStart + part.indexCount;
+      for (let i = part.indexStart; i < end; i++) index[at++] = source[i] + shift;
+      base += count;
+    }
+    geometry.setIndex(new T.BufferAttribute(index, 1));
+    return { draw: field.draw, geometry };
+  }
+
+  // The HUD sitting has already carved the studio likeness, including
+  // on software where only a closed helmet uses a cheaper material.
+  // Keep one CPU-only model. It has its own bind points and no references
+  // to the sitting, live knight, scene or renderer.
+  let template;
+  function forget() {
+    if (template) Art.release(template.model);
+    template = null;
+  }
+  function remember(key, source, tracks) {
+    forget();
+    const head = new T.Group(), rib = new T.Group(), model = new T.Group();
+    head.userData.throat = { ...source.userData.throat };
+    head.userData.skinGrain = source.userData.skinGrain.slice();
+    for (const mesh of source.children) {
+      if (mesh.material === complexion(0).material || mesh.material === pelt(0).material)
+        head.add(new T.Mesh(mesh.geometry.clone(), mesh.material));
+    }
+    rib.matrixAutoUpdate = false;
+    rib.add(head);
+    model.add(rib);
+    template = { key, head, rib, model, expression: animate(head, tracks) };
+  }
+
+  // Art.studioSurface restores all of the field triangles. For a bare
+  // or open helm, apply this frame's expression to the same finer face.
+  // Use the actual parent transform: a lunge can turn the shoulders and
+  // the jaw independently. A previous photo's hit light must never carry.
+  function still(actor) {
+    const rig = actor?.userData;
+    if (!rig?.expression || !rig.appearance?.helm || rig.cinders?.strength) return;
+    const field = rig.hitSurface;
+    const source = field.parts.find((part) => part.expression)?.joint;
+    if (!source || field.draw.geometry !== field.geom) return;
+    const key = FrostLikeness.key(rig.appearance);
+    if (template?.key !== key) {
+      const form = new Art.Form(), tracks = [];
+      sculpt(form, rig.appearance, true, tracks);
+      remember(key, form.bake(), tracks);
+    }
+    const { head, rib, model, expression } = template;
+    head.position.copy(source.position);
+    head.quaternion.copy(source.quaternion);
+    head.scale.copy(source.scale);
+    rib.matrix.copy(actor.matrixWorld).invert().multiply(source.parent.matrixWorld);
+    if (!model.userData.hitSurface) {
+      const bake = Art.articulate(model, true, { local: true });
+      support(model, head, bake);
+      expression.bind(model.userData.hitSurface);
+    }
+    const fine = model.userData.hitSurface;
+    expression.restore(rig.expression.packed);
+    model.userData.lightPulse = rig.lightPulse;
+    model.userData.flashHue = rig.flashHue?.slice();
+    const spot = field.spot;
+    fine.spot = spot && rig.lightPulse
+      ? { at: new T.Vector3(), joint: model, local: spot.at.clone(), focus: spot.focus }
+      : null;
+    fine.restored = true;
+    fine.repose();
+    return portraitSurface(field, fine);
+  }
+
   // A raised brow, padded cheek hinges and a flared nape replace the
   // visor. The rest of the helm still uses the player's actual crest,
   // dye, surface treatment, plume, wings or horns.
@@ -3238,9 +3346,12 @@ Art.likeness = (() => {
       Art.physique.shoulder(shoulder,d);
       upper.add(shoulder);
     }
+    const key = !audition && look?.helm ? FrostLikeness.key(look) : null;
+    const capture = key && template?.key !== key ? [] : null;
     const tracks = audition && look?.helm ? Object.assign([], { pending: [] }) : null;
-    helm(hat, kit[4], look, true, tracks);
+    helm(hat, kit[4], look, true, tracks || capture);
     const head = hat.bake();
+    if (capture) remember(key, head, capture);
     const expression = tracks ? animate(head, tracks) : null;
     Art.physique.helm(head,look);
     upper.add(head);
@@ -3311,6 +3422,7 @@ Art.likeness = (() => {
     if (!host) return;
     const s = view.game.s,
       look = FrostLikeness.read(s);
+    if (template && template.key !== FrostLikeness.key(look)) forget();
     const gear = FrostLivery.wear(s);
     const badgeFast = !look.helm && view.software && view.quality !== "fine";
     const key = JSON.stringify([
@@ -3366,5 +3478,5 @@ Art.likeness = (() => {
       if (size) view.studio.setSize(size.x, size.y, false);
     }
   }
-  return { sculpt, animate, openFrame, bust, frame, light, avatar, duration, support, collar };
+  return { sculpt, animate, openFrame, bust, frame, light, avatar, duration, support, collar, still };
 })();

@@ -135,7 +135,10 @@ const FrostStill = (() => {
     // A still uses the full contours. Refresh their shadow once on
     // entry and once on return, even on software with a cached atlas.
     if (view.gl?.shadowMap) view.gl.shadowMap.needsUpdate = true;
-    if (!g.practice) p.resumeBlink = view.hero?.userData.expression?.holdBlink(view.hero.userData);
+    if (!g.practice) {
+      p.resumeBlink = view.hero?.userData.expression?.holdBlink(view.hero.userData);
+      p.portrait = Art.likeness.still(view.hero);
+    }
     view.ring.visible = false;
     if (view.guardArc) view.guardArc.visible = false;
     if (view.companion) view.companion.mark.visible = false;
@@ -178,6 +181,8 @@ const FrostStill = (() => {
     if (!p) return;
     release(view);
     FrostReview.close(view);
+    p.portrait?.geometry.dispose();
+    p.portrait = null;
     p.resumeBlink?.();
     for (const item of view.items?.values() || []) item.userData.shutter?.(false);
     for (const lamp of [p.lamp, p.fill]) {
@@ -313,6 +318,7 @@ const FrostStill = (() => {
       next.add(object);
       object.visible = false;
     };
+    const face = p.portrait, live = face?.draw.geometry;
     try {
       if (p.solo) isolateFrame(view, p, hide);
       else
@@ -324,8 +330,10 @@ const FrostStill = (() => {
       )
         view.gl.shadowMap.needsUpdate = true;
       crop.hidden = next;
+      if (face) face.draw.geometry = face.geometry;
       Art.lighting.render(view, view.scene, cam);
     } finally {
+      if (face) face.draw.geometry = live;
       for (const actor of next) actor.visible = true;
     }
   }

@@ -44,6 +44,26 @@ function step(t) {
   ]);
   return { x, y, pitch };
 }
+// Offset the rising boot, then roll the planted boot around its actual
+// sole. Hold the contact exposures (including the low cut) unchanged.
+// The same step is shorter for an iron sentinel or a rooted watchman.
+const push = [
+  // time, front x, clearance, roll, rear x, clearance, roll
+  [-0.292, 0, 0, 0, 0, 0, 0],
+  [-0.221, -1.7, 3.419, -0.119, 0, 0, 0],
+  [-0.161, -4.37, 8.225, -0.208, 1.52, 0, -0.194],
+  [-0.124, 0.26, 13.69, -0.115, 2.874, 0, -0.373],
+  [-0.09, 5.86, 11.43, 0.135, -3.92, 0, -0.503],
+  [-0.064, 6.41, 6.72, 0.224, -4.724, 0, -0.381],
+  [-0.039, 3.38, 1.93, 0.176, 0.831, 0, -0.102],
+  [-0.019, 0.621, 0, 0.061, 0.32, 0, -0.027],
+  [0, 0, 0, 0, 0, 0, 0],
+  [0.068, 0, 0, 0, 0, 0, 0],
+  [0.121, -1.29, 0, 0.166, -3.67, 6.86, 0.087],
+  [0.196, 4.007, 0, 0.224, -7.34, 7.64, -0.018],
+  [0.275, 2.126, 2.231, -0.096, 1.031, 0, -0.126],
+  [0.37, 0, 0, 0, 0, 0, 0],
+];
 const sides = [-1, 1];
 function pose(id, mode, k) {
   const running = mode === "run",
@@ -74,14 +94,22 @@ function pose(id, mode, k) {
   const death = fall ? timeline.fall[k] : 0;
   const a = melee ? 1 : 0.46;
   const sink = running ? 1.83 : idle ? 0.32 : 0;
+  const pushOff = melee && strike && t > -0.292 && t < 0.37 && (t < 0 || t > 0.068) ? curve(t, push) : null;
   const feet = sides.map((i) => {
     const b = running ? step(u + (i > 0 ? 0.5 : 0)) : { x: -i * (16 + i * 1.02) - 3, y: 0, pitch: 0 };
-    // The forward heel plants before the blade hits. The rear toe drags
-    // on recovery so there is always one clearly supported boot.
+    // Roll around the toe on the way out and the loaded heel on the
+    // way back. World translation and airtime are sampled in Scenic.
     b.x += a * (i < 0 ? 9 * drive + 3 * follow : 1.04 * drive) - i * 4 * hurt;
     if (i > 0) {
       b.pitch -= 0.21 * a * drive;
       b.y += a * drive * 2.7;
+    }
+    if (pushOff) {
+      const j = i < 0 ? 0 : 3;
+      const reach = id === 8 ? 0.621 : heavy ? 0.816 : 1;
+      b.x += pushOff[j] * reach;
+      b.clearance = pushOff[j + 1] * reach;
+      b.pitch += pushOff[j + 2] * reach;
     }
     return { ...b, z: i * (7.3 + (running ? -1 : 0)) };
   });

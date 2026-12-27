@@ -515,16 +515,77 @@ const FrostBalladArt = (() => {
     if (feedback && d > 0 && d < 0.21) halo(c, tone, target, y - 84, 45, 1 - d / 0.21);
     c.restore();
   }
-  function captain(c, image, plan, i, x, y, hx, t, p, last, age, dead, feedback, mini, chapter) {
-    if (!image?.naturalWidth) return false;
-    if (!chapter && dead === 1) return true;
+  // The four captains have ten distinct reachable profiles. Mark the
+  // near rim, antler harness or shield in frames 6..15 relative to their
+  // common floor pin. A counter can cross an arrow already in flight.
+  const marks = [
+    [
+      [-24, 96],
+      [-21, 96],
+      [-18, 96],
+      [-18, 96],
+      [-33, 96],
+      [-34, 93],
+      [-34, 96],
+      [-34, 96],
+      [-33, 96],
+      [-20, 96],
+    ],
+    [
+      [-32, 98],
+      [-28, 98],
+      [-23, 98],
+      [-23, 98],
+      [-37, 98],
+      [-41, 98],
+      [-41, 98],
+      [-41, 98],
+      [-39, 98],
+      [-30, 98],
+    ],
+    [
+      [-51, 108],
+      [-42, 108],
+      [-56, 106],
+      [-52, 106],
+      [-48, 102],
+      [-48, 108],
+      [-46, 108],
+      [-53, 108],
+      [-48, 113],
+      [-51, 108],
+    ],
+    [
+      [-57, 82],
+      [-57, 82],
+      [-56, 86],
+      [-55, 88],
+      [-61, 82],
+      [-51, 82],
+      [-51, 82],
+      [-46, 82],
+      [-38, 82],
+      [-57, 82],
+    ],
+  ];
+  function posture(plan, i, x, p, t, last, age) {
     const frame = FrostBallads.posture(plan, p, t, last, age);
     const elapsed = plan.counters.find((q) => p >= q - 0.346 && p < q + 0.31);
     const d = p - elapsed;
-    const z = scale[i];
     const recoil = last && age < 0.25 ? fade(age / 0.25) * (last.crit ? 10.2 : 5.8) : 0;
     const lean = elapsed === undefined ? 0 : [31, 17, 7, 39][i] * fade((d + 0.217) / 0.445);
-    const ox = x + recoil - lean;
+    return { frame, elapsed, d, ox: x + recoil - lean };
+  }
+  function project(plan, i, x, y, hit) {
+    const { frame, ox } = posture(plan, i, x, hit.at, 0, hit, 0);
+    const [u, v] = marks[i][frame - 6];
+    return { x: ox + u, y: y - v };
+  }
+  function captain(c, image, plan, i, x, y, hx, t, p, last, age, dead, feedback, mini, chapter) {
+    if (!image?.naturalWidth) return false;
+    if (!chapter && dead === 1) return true;
+    const { frame, elapsed, d, ox } = posture(plan, i, x, p, t, last, age);
+    const z = scale[i];
     c.save();
     c.globalAlpha = chapter ? 1 : 1 - clamp((dead - 0.624) / 0.376);
     c.fillStyle = "#080d17aa";
@@ -962,5 +1023,5 @@ const FrostBalladArt = (() => {
     endings[route](c, v, u, time, y);
     c.restore();
   }
-  return { sheet, heights, heart, captain, vessel, mast, lens, ending };
+  return { sheet, heights, heart, project, captain, vessel, mast, lens, ending };
 })();

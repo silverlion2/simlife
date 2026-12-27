@@ -84,12 +84,17 @@ module.exports = function make(A, id) {
       const shoe = feet[j];
       const ankle = [shoe.x, shoe.y + 6.7, shoe.z];
       const hip = add(seat, [s * 2.18, 0, s * 6.44 * p.width]);
-      const knee = joint(ankle, hip, [1, 1.31 * q.death, s * 0.341], 32, 34);
-      knees.push(knee);
-      pegs.push(ankle);
       const foot = part("boot" + s, (f) => (id === 8 ? wood.root : garb.boot)(f, p), ankle);
       turn(foot, -shoe.pitch, s * 0.144);
       if (q.fall) foot.position.y += max(0, -foes.floor(foot));
+      if (shoe.clearance !== undefined) {
+        // Iron boots and splayed roots pivot on different toe shapes.
+        foot.position.y += shoe.clearance - foes.floor(foot);
+        ankle[1] = foot.position.y;
+      }
+      const knee = joint(ankle, hip, [1, 1.31 * q.death, s * 0.341], 32, 34);
+      knees.push(knee);
+      pegs.push(ankle);
       bone("thigh", true, true, s, knee, hip, 34);
       bone("shin", true, false, s, ankle, knee, 32);
       const hand = tool.hands[j],

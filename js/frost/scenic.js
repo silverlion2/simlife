@@ -307,7 +307,18 @@ const FrostScenic = (() => {
       for (let j = 0; j < 20; j++) {
         const x = 11 + noise(j + 10) * 45,
           z = 36 + noise(j + 5) * 11;
-        polygon(g, j % 2 ? "#a23817" : "#ff7e32", [x - 5, z, x, z - 5, x + 4, z - 3, x + 7, z + 3, x, z + 7]);
+        polygon(g, j % 2 ? "#a23817" : "#ff7e32", [
+          x - 5,
+          z,
+          x,
+          z - 5,
+          x + 4,
+          z - 3,
+          x + 7,
+          z + 3,
+          x,
+          z + 7,
+        ]);
       }
       polygon(g, "#101923", [6, 40, 60, 40, 53, 72, 15, 72]);
       polygon(g, "#48332b", [13, 47, 50, 47, 46, 66, 18, 66]);
@@ -1039,7 +1050,15 @@ const FrostScenic = (() => {
         const y = noise(j * 3 + 7) * 72;
         const span = 1 + 7 * noise(j + 17);
         g.globalAlpha = 0.15 + noise(j + 41) * 0.6;
-        line(g, x, y, x + span, y + 1.46 * sin(x * 0.1 + y), j % 5 ? "#174359" : "#8eebff", 0.61 + noise(j));
+        line(
+          g,
+          x,
+          y,
+          x + span,
+          y + 1.46 * sin(x * 0.1 + y),
+          j % 5 ? "#174359" : "#8eebff",
+          0.61 + noise(j),
+        );
       }
     });
     c.save();
@@ -1078,38 +1097,162 @@ const FrostScenic = (() => {
     }
     c.restore();
   }
-  // Short pressure puffs under the leading foot use a ballistic trajectory;
-  // hook, lift, the airborne foot and the landing all share a gait period.
-  function footfall(c, route, x, y, t, force, mini) {
-    if (mini || force <= 0) return;
-    const step = t * 6,
-      age = wrap(step);
+  // Sample the same twelve exposures as the boots. The heel accepts
+  // weight first. The departing toe then sends grit back along the road.
+  // Both phases are in actor space, including the opposing leftward gait.
+  const roadDust = [
+    ["#333d29", "#7c8253", "#bdbe91"],
+    ["#482b24", "#bf7747", "#ffc687"],
+    ["#363852", "#9088b7", "#d7e4fc"],
+    ["#274653", "#78b1ba", "#cff3ef"],
+  ];
+  // Measured travel between poses sharing the same grounded sole
+  // vertices. The heel rolls slowly, the full foot passes quickly, and
+  // after 60 units the other leg leads. Signed distance also works for
+  // a measured backstep, without reversing the fighter's facing.
+  const contactAt = [0, 5.98, 16.4, 30.41, 37.51, 48.16, 60];
+  function march(distance) {
+    const d = wrap(distance / 120) * 120;
+    const x = d % 60;
+    let k = 0;
+    while (k < 6 && x * 2 >= contactAt[k] + contactAt[k + 1]) k++;
+    return (k + (d >= 60 ? 6 : 0)) % 12;
+  }
+  function footfall(c, route, pins, phase, toes, force, back) {
+    const [low, mid, high] = roadDust[route],
+      wet = route === 3;
+    const lift = wet ? 15 : route === 1 ? 9 : 7;
+    const alpha = c.globalAlpha * force;
     c.save();
-    const lift = [13, 9, 17, 22][route];
-    for (let i = 0; i < 11; i++) {
-      const f = (age + i / 11) * 0.69;
-      if (f >= 1) continue;
-      const d = noise(i + 1) * 24;
-      c.globalAlpha = force * (1 - f) ** 2 * (0.52 + noise(i + 5) * 0.44);
-      const u = x - 42 - age * 22 - d * f * 2;
-      const v = y - 2 - (lift + i) * f * (1 - f) * 3.5;
-      c.fillStyle = ["#cbdf9a", "#ffc883", "#dad6ff", "#b9f5f9"][route];
-      c.fillRect(u, v, 2 + noise(i + 18) * 4, route === 3 ? 4 : 2);
+    for (let j = 0; j < 4; j += 2) {
+      const u = wrap(phase + 0.25 * j);
+      const x = pins[j],
+        y = j ? 0.46 : -0.49;
+      if (u < 0.37) {
+        const a = u / 0.37;
+        const centre = x + a * (back ? -4 : 4);
+        const power = clamp(1 - pins[j + 1] / 5);
+        c.globalAlpha = alpha * (1 - a) * power * 0.54;
+        c.beginPath();
+        c.ellipse(centre, y + 1, 7 + 9 * a, 1.5 + 1.3 * a, 0, 0, TAU);
+        c.fillStyle = low;
+        c.fill();
+        if (wet) {
+          c.strokeStyle = mid;
+          c.lineWidth = 0.93;
+          c.beginPath();
+          c.ellipse(centre, y, 11 + 8 * a, 1.81 + 2.73 * a, 0, 0.14, PI - 0.44);
+          c.stroke();
+        }
+      }
+      if (u < 0.25 || u >= 0.754) continue;
+      const age = (u - 0.25) / 0.504;
+      for (let i = 0; i < (force > 0.72 ? 7 : 4); i++) {
+        const turn = noise(i * 4.713 + force * 31 + j * 11.17);
+        const a = (age - turn * 0.185) * 1.229;
+        if (a < 0 || a >= 1) continue;
+        const h = noise(i * 11.43 + 1.3);
+        const velocity = lift * (0.54 + 0.88 * h);
+        const px = toes[j / 2] + (back ? -1 : 1) * (4 - 60 * age - (2 + 11 * turn) * a);
+        const py = y - 1 - velocity * 4 * a * (1 - a);
+        c.globalAlpha = alpha * (1 - a) * 0.88;
+        c.fillStyle = turn > 0.534 ? high : mid;
+        c.beginPath();
+        const d = 0.769 + h * 0.622;
+        if (wet) {
+          const tilt = Math.atan2(velocity * 4 * (1 - 2 * a), 2 + 11 * turn);
+          c.ellipse(px, py, d * (route === 3 ? 2.17 : 1.47), d * 0.694, tilt, 0, TAU);
+        } else {
+          c.moveTo(px - d * 2.34, py);
+          c.lineTo(px + d, py - d);
+          c.lineTo(px + d * 0.56, py + d);
+        }
+        c.fill();
+      }
     }
     c.restore();
+  }
+
+  // Debris is left on the landing mark. It must not follow the shin
+  // when the fighter lifts the other leg to withdraw.
+  function heel(c, route, x, y, direction, age, weight) {
+    const wet = route === 3;
+    const [low, mid, high] = roadDust[route];
+    const t = age / 0.163;
+    const alpha = c.globalAlpha * weight;
+    c.save();
+    c.translate(x, y);
+    c.scale(direction, 1);
+    c.fillStyle = low;
+    c.globalAlpha = alpha * 0.63 * (1 - t);
+    c.beginPath();
+    c.ellipse(0, 1.1, 8 + 21 * t, 1.66 + t * 2.8, 0, 0, TAU);
+    c.fill();
+    if (wet) {
+      c.strokeStyle = mid;
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.ellipse(0, 1, 10 + 24 * t, 2.1 + 3.8 * t, 0, 0.13, PI - 0.36);
+      c.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const u = noise(3.112 * i + route + direction);
+      const a = t * (1 + 0.44 * u);
+      if (a > 1) continue;
+      const side = i % 3 ? 1 : -1;
+      const speed = 12.8 + ((i * 4.121) % 9) + u * 18;
+      const rise = (wet ? 11.1 : 8.3) * (0.51 + 0.56 * u) * (0.49 + weight * 0.62);
+      const dx = side * (6 + speed * a);
+      const dy = 1.5 - rise * 4 * a * (1 - a);
+      c.globalAlpha = alpha * (1 - a) * (wet ? 0.81 : 0.73);
+      c.fillStyle = i % 3 === 1 ? high : mid;
+      const angle = Math.atan2(rise * 4 * (2 * a - 1), side * speed);
+      c.beginPath();
+      if (wet) c.ellipse(dx, dy, 3.4 - a, 0.54 + u * 0.81, angle, 0, TAU);
+      else {
+        const span = Math.cos(angle) * (2.5 - a);
+        const tilt = Math.sin(angle) * (2.5 - a);
+        c.moveTo(dx + span, dy + tilt);
+        c.lineTo(dx - span, dy - tilt);
+        c.lineTo(dx + 0.66 * tilt, dy - 0.66 * span);
+      }
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // Against a low shell the cut reaches the target one or two exposures
+  // later in the same downswing. Warp the middle of the swing on either
+  // side of contact, preserving both endpoints. The trail needs its inverse.
+  function swing(age, offset, before) {
+    const pose = age + offset * clamp(1 - Math.abs(age) / 0.28);
+    return age < 0 && offset ? Math.min(pose, before) : pose;
+  }
+  function swingAge(pose, offset) {
+    if (!offset || Math.abs(pose) >= 0.28) return pose;
+    const dt = pose - offset;
+    return dt / (1 - (Math.sign(dt) * offset) / 0.28);
   }
   // The drawn sword point and mace head have different ankle-relative
   // lengths. Meet the same target in every formation. For airborne enemies
   // the apex of the jump must coincide with contact, not with the windup.
-  function lunge(id, distance, height, age) {
-    const reach = id === 0 ? 121 : 78;
-    const tip = id === 0 ? 95 : 90;
-    const stride = Math.max(0, distance - reach);
-    const approach = stride > 74 ? 0.21 : 0.137;
-    const f = smooth((age + approach) / (approach - 0.015)) * (1 - smooth((age - 0.051) / 0.27));
+  const counterStep = (d) => (d < 0 ? smooth((d + 0.167) / 0.154) : 1 - smooth((d - 0.055) / 0.192));
+  function spring(step, stride) {
+    // Both feet leave the ground during the transfer. The stance is
+    // completely settled through contact, even on a reverse seek.
+    return 4 * step * (1 - step) * Math.min(7.2, 2.64 + Math.abs(stride) * 0.047);
+  }
+  function lunge(id, distance, height, age, pin) {
+    const reach = pin ? pin[8] : id === 0 ? 121 : 78;
+    const tip = pin ? pin[9] : id === 0 ? 95 : 90;
+    // Large claws can cross the vanguard's mark during a leap. A short
+    // step back keeps the point on the shell instead of halfway through it.
+    const stride = distance - reach;
+    const approach = Math.abs(stride) > 74 ? 0.199 : 0.174;
+    const f = smooth((age + approach) / (approach - 0.015)) * (1 - smooth((age - 0.051) / 0.194));
     const arc = Math.max(0, 1 - (age / 0.193) ** 2);
-    const air = Math.max(0, height - tip) * arc;
-    return { reach, tip, air, stride: stride * f };
+    const air = Math.max(spring(f, stride), (height - tip) * arc);
+    return { reach, tip, air, stride: f ? stride * f : 0 };
   }
   // An equipped standard rides the rear harness during the approach.
   // The carrier sets its ferrule down before combat, then shoulders it for
@@ -1513,6 +1656,24 @@ const FrostScenic = (() => {
     else if (route === 1) chains(c, t, pan);
     else breakers(c, t, pan);
   }
-  return { beat, tick, watch, contact, morale, lunge, horizon, footfall, standard, foreground, relay };
+  return {
+    beat,
+    tick,
+    watch,
+    contact,
+    morale,
+    lunge,
+    spring,
+    swing,
+    swingAge,
+    counterStep,
+    horizon,
+    march,
+    footfall,
+    heel,
+    standard,
+    foreground,
+    relay,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostScenic;

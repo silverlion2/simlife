@@ -23,11 +23,138 @@ const FrostSentries = (() => {
     ["#184353", "#98f9ef"],
   ];
   function create({ text, light, burst, slash, pulse, clamp }) {
+    // Ten riveted scales fold over a dark central rib. Damage travels
+    // inward from the lip. At the breaking hit release only what was still
+    // attached on the previous beat, even after seeking backwards.
+    const ribs = [
+      [-53, 0, -53],
+      [-34, 23, -42],
+      [-10, 25, -16],
+      [11, 20, 12],
+      [28, 13, 30],
+      [46, 0, 46],
+    ];
+    const alloys = [
+      ["#1d302c", "#385846", "#9d7546", "#ead094"],
+      ["#282331", "#58413d", "#ac6034", "#ffc989"],
+      ["#1d233d", "#46476a", "#857495", "#e2d0ed"],
+      ["#112733", "#34515d", "#658891", "#b8dfd9"],
+    ];
+    const order = [8, 6, 4, 7, 0, 3, 2, 1, 9, 5];
+    function segment(c, ink, w, x, y, u, v) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(u, v);
+      c.strokeStyle = ink;
+      c.lineWidth = w;
+      c.stroke();
+    }
+    function plate(c, x, sy, route, life, blink, flying, mini) {
+      const [dark, iron, copper, shine] = alloys[route];
+      const damage = 1 - life;
+      c.save();
+      c.translate(x, sy);
+      c.rotate(-0.07 + damage * 0.14 + blink * 0.09);
+      c.scale(0.98 - 0.12 * damage, 0.97);
+      c.lineJoin = "round";
+      const alpha = c.globalAlpha;
+      const glow = blink > 0.42 ? "#ddfaff" : "#96dbe4";
+      for (let j = 0; j < 10; j++) {
+        const side = j % 2 === 0 ? -1 : 1;
+        const i = j >> 1;
+        const strength = clamp(life * 10 - order[j]);
+        if (flying > 0 && !strength) continue;
+        const [a, r, b] = ribs[i];
+        const [d, s, e] = ribs[i + 1];
+        const radius = (r + s) / 2 + 1.4;
+        const middle = (b + e) / 2;
+        const chip = (1 - strength) * (i === 2 ? 4.6 : 3.1);
+        c.save();
+        c.scale(side, 1);
+        if (flying > 0) {
+          const t = clamp(flying * (0.968 + 0.032 * j));
+          c.translate((16 + 4 * i) * t, (56 + 2 * j) * t * t - (37 + 3 * i) * t);
+          c.rotate((j % 3 === 0 ? -0.67 : 0.61) * t);
+          c.globalAlpha = alpha * (1 - t);
+        }
+        c.globalAlpha *= strength ? 0.87 + 0.11 * blink : 0.41;
+        c.beginPath();
+        c.moveTo(0, a);
+        c.lineTo(r, b);
+        c.lineTo(radius - chip, middle - 3);
+        c.lineTo(radius + 0.27, middle + 1);
+        c.lineTo(s, e);
+        c.lineTo(0, d);
+        c.closePath();
+        c.fillStyle = strength ? (side < 0 ? iron : dark) : "#1a1b28";
+        c.fill();
+        c.lineWidth = 1.7;
+        c.strokeStyle = "#101521";
+        c.stroke();
+        if (strength) {
+          c.beginPath();
+          c.moveTo(0, a + 1);
+          c.lineTo(r - 0.49, b + 1);
+          c.lineTo(radius - 2.6, middle - 1);
+          c.lineTo(3.6, d - 2.2);
+          c.fillStyle = side < 0 ? "#90b2bb42" : "#6e8eb32a";
+          c.fill();
+          segment(c, side < 0 ? shine : copper, 0.81, 1, a + 1, r, b + 1);
+        }
+        segment(c, dark, 4.4, r, b, radius - chip, middle);
+        segment(c, dark, 4.4, radius, middle, s, e);
+        segment(c, strength ? copper : dark, 2.7, r, b, radius - chip, middle);
+        segment(c, strength ? copper : dark, 2.7, radius, middle, s, e);
+        if (strength) {
+          c.globalAlpha *= 0.34 + 0.66 * strength;
+          segment(c, glow, mini ? 2.16 : 1.32, r, b, radius - chip, middle);
+          segment(c, glow, mini ? 2.16 : 1.32, radius, middle, s, e);
+          if (!mini) {
+            c.beginPath();
+            c.arc(radius - 3.35, middle + 0.75, 1.3, 0, tau);
+            c.fillStyle = shine;
+            c.fill();
+          }
+        } else {
+          segment(c, "#080f17", 2, 2, d - 4, radius * 0.56, middle + 1);
+          segment(c, "#080f17", 2, radius * 0.56, middle + 1, radius - 5, middle - 4);
+          segment(c, iron, 0.87, radius * 0.59, middle + 2, radius - 4, middle - 3);
+        }
+        c.restore();
+      }
+      c.globalAlpha *= 1 - flying;
+      segment(c, dark, 5, 0, -52, 0, 46);
+      segment(c, copper, 2.8, -0.95, -51, -0.95, 44);
+      segment(c, shine, 1.2, -1.92, -46, -1.92, 21);
+      c.beginPath();
+      c.arc(0, 0, 10, 0, tau);
+      c.fillStyle = dark;
+      c.fill();
+      c.lineWidth = 2.4;
+      c.strokeStyle = copper;
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, 9.55, -2.88, -0.47);
+      c.lineWidth = 1.31;
+      c.strokeStyle = shine;
+      c.stroke();
+      const radius = 3.4 + life * 2.8;
+      c.beginPath();
+      c.arc(0, 0, radius, 0, tau);
+      c.fillStyle = glow;
+      c.fill();
+      c.beginPath();
+      c.arc(-1, -2, radius * 0.54, 0, tau);
+      c.fillStyle = "#fff6d6";
+      c.fill();
+      c.restore();
+    }
+
     // A fragment hits the ground then rebounds with only a fraction of its
     // original vertical speed. The seed follows the actual lane and strike.
     function chips(c, x, y, floor, v, amount, route, metal, mini) {
       if (v < 0 || v >= 0.62) return;
-      const max = (mini ? 4 : 9) + (metal ? 4 : 0);
+      const max = metal ? (mini ? 3 : 6) : mini ? 4 : 9;
       const [back, front] = materials[metal ? 1 : route];
       c.save();
       for (let j = 0; j < max; j++) {
@@ -47,9 +174,9 @@ const FrostSentries = (() => {
         }
         c.save();
         c.translate(dx, dy);
-        c.globalAlpha *= clamp(2.18 - 3.55 * d);
+        c.globalAlpha *= clamp(2.18 - 3.55 * d) * clamp(d / 0.037);
         c.rotate(a + d * (sin(a * 7) * 17 + 6));
-        const span = (metal ? 8 : 5) + (j % 5);
+        const span = (metal ? 5.5 : 5) + (j % 5);
         c.fillStyle = back;
         c.beginPath();
         c.moveTo(0, -span);
@@ -175,19 +302,87 @@ const FrostSentries = (() => {
       }
       c.restore();
     }
-    function strike(c, plan, i, x, y, hx, t, p, age, dead, last, mini, stats) {
-      const { boss, search } = plan,
-        slot = i + (boss ? 4 : 0);
-      const tone = tints[i],
-        metal = search.armor > 0;
-      const size = [1.04, 1.03, 0.977, 1.14, 1.235, 1.24, 1.22, 1.22][slot];
+    function guardStep(d) {
+      return d < 0 ? clamp((d + 0.184) / 0.168) : 1 - clamp((d - 0.05) / 0.237);
+    }
+    // Wrist and rib contacts in the four poses able to strike through a
+    // stagger (11..14) and two distinct recoil poses (16 and 17). Offsets
+    // belong to the sentry's local floor pivot, not its health strip.
+    const marks = [
+      [
+        [-34, 85],
+        [-22, 85],
+        [-19, 85],
+        [-19, 85],
+        [-28, 85],
+        [-36, 85],
+      ],
+      [
+        [-2, 85],
+        [-16, 87],
+        [-30, 86],
+        [-19, 85],
+        [-26, 85],
+        [-35, 85],
+      ],
+      [
+        [-27, 88],
+        [-28, 86],
+        [-17, 85],
+        [-17, 85],
+        [-11, 85],
+        [-28, 85],
+      ],
+      [
+        [-38, 87],
+        [-57, 72],
+        [-48, 79],
+        [-38, 79],
+        [-31, 79],
+        [-20, 79],
+      ],
+      [
+        [-14, 106],
+        [-26, 106],
+        [-23, 106],
+        [-26, 106],
+        [-27, 106],
+        [-22, 106],
+      ],
+      [
+        [-22, 106],
+        [-43, 106],
+        [-43, 106],
+        [-43, 106],
+        [-41, 106],
+        [-34, 106],
+      ],
+      [
+        [-31, 105],
+        [-32, 105],
+        [-28, 105],
+        [-41, 107],
+        [-21, 107],
+        [-33, 106],
+      ],
+      [
+        [-25, 115],
+        [-54, 106],
+        [-54, 106],
+        [-54, 97],
+        [-54, 106],
+        [-52, 106],
+      ],
+    ];
+    function posture(plan, i, x, y, t, p, age, dead, last, rigid, retreat) {
+      const slot = i + (plan.boss ? 4 : 0);
+
       const when = plan.counters.find((n) => p > n - 0.369 && p < n + 0.32);
       const d = when === undefined ? 2 : p - when;
-      const heavy = !!last && (last.crit || last.finish || (last.absorbed && !stats.armor));
-      const rigid = stats.armor > 0;
+      const heavy = !!last && (last.crit || last.finish || (last.absorbed && !rigid));
       const hit = age < (heavy ? 0.223 : 0.169) && Math.abs(d) > 0.097;
       const recoil = hit ? sin(PI * clamp(age / (heavy ? 0.223 : 0.169))) : 0;
-      const contact = d < 0 ? clamp((d + 0.184) / 0.168) : 1 - clamp((d - 0.05) / 0.237);
+      const contact = guardStep(d);
       const walking = p < 0;
       const n =
         dead > 0.571
@@ -210,8 +405,36 @@ const FrostSentries = (() => {
         recoil * (rigid ? 6 : heavy ? 37 : 16) -
         contact * (i === 2 || slot === 7 ? 13 : 49) +
         36 * dead +
-        stats.retreat * 57;
+        retreat * 57;
       const oy = y + 3 + dead * 8 - (slot === 3 ? 6 : 0) - contact * (1 - contact) * 28;
+      return { ox, oy, n, when, d, slot };
+    }
+    const guardY = (oy, i) => oy - (i === 3 ? 79 : 85);
+    function project(plan, i, x, y, h) {
+      const { ox, oy, n, slot } = posture(plan, i, x, y, 0, h.at, 0, 0, h, false, 0);
+      if (h.absorbed) return { x: ox - 41, y: guardY(oy, i) };
+      const [u, v] = marks[slot][n > 15 ? n - 12 : n - 11];
+      return { x: ox + u, y: oy - v };
+    }
+    function strike(c, plan, i, x, y, hx, t, p, age, dead, last, mini, stats, feedback = 1) {
+      const { boss, search } = plan;
+      const metal = search.armor > 0,
+        rigid = stats.armor > 0,
+        tone = tints[i];
+      const { ox, oy, n, when, d, slot } = posture(
+        plan,
+        i,
+        x,
+        y,
+        t,
+        p,
+        age,
+        dead,
+        last,
+        rigid,
+        stats.retreat,
+      );
+      const size = [1.04, 1.03, 0.977, 1.14, 1.235, 1.24, 1.22, 1.22][slot];
       const sy = oy - (boss ? 105 : 77);
       c.save();
       c.globalAlpha *= 1 - dead * dead;
@@ -242,7 +465,14 @@ const FrostSentries = (() => {
               if (k <= 0 || k > 1) continue;
               const bx = sx + vx * k,
                 by = sy + vy * k - 27 * sin(PI * k);
-              light(c, bx, by, 27 - j * 3, tone, (j ? 0.399 - 0.064 * j : 0.626) * clamp((1.15 - u) / 0.15));
+              light(
+                c,
+                bx,
+                by,
+                27 - j * 3,
+                tone,
+                (j ? 0.399 - 0.064 * j : 0.626) * clamp((1.15 - u) / 0.15),
+              );
               if (j) continue;
               c.save();
               c.translate(bx, by);
@@ -271,40 +501,33 @@ const FrostSentries = (() => {
         } else slash(c, ox + 6, sy + 13, (d + 0.103) / 0.261, tone, false);
       }
       if (metal) {
-        const side = ox - 41;
-        if (rigid) {
-          const blink = clamp(1 - age / 0.133);
-          c.save();
-          c.translate(side, sy);
-          c.globalAlpha *= 0.47 + blink * 0.47;
-          c.strokeStyle = "#c7ffff";
-          c.lineWidth = 3;
-          c.fillStyle = "#4467838f";
-          c.beginPath();
-          c.moveTo(-31, -57);
-          c.lineTo(0, -68);
-          c.lineTo(32, -53);
-          c.lineTo(26, 20);
-          c.lineTo(0, 54);
-          c.lineTo(-22, 28);
-          c.closePath();
-          c.stroke();
-          c.fill();
-          c.rotate(0.785);
-          c.strokeRect(-10, -10, 20, 20);
-          c.restore();
-        } else if (last?.absorbed && age < 0.25) {
-          pulse(c, side, sy, "#97eeff", age / 0.25, 73);
+        const blink = feedback && last?.absorbed ? clamp(1 - age / 0.133) : 0;
+        if (rigid) plate(c, ox - 41, guardY(oy, i), i, clamp(stats.armor / search.armor), blink, 0, mini);
+        else if (last?.absorbed && age < 0.25) {
+          if (feedback)
+            plate(
+              c,
+              ox - 41,
+              guardY(oy, i),
+              i,
+              clamp(last.absorbed / search.armor),
+              blink,
+              clamp(age / 0.234),
+              mini,
+            );
           if (!mini) text(c, "碎甲", ox + 48, sy + 4 - age * 187, 28, "#a6f5ff");
         }
       }
+
       c.restore();
       // Use the impact location even after the mortally wounded actor
       // has fallen. Only shards from a broken guard use a steel response.
       for (const h of plan.hits) {
         const v = p - h.at;
-        if (v >= 0 && v < 0.62 && (h.absorbed || h.crit || h.finish))
-          chips(c, x - 24, sy, y, v, h.amount, i, h.absorbed > 0, mini);
+        if (feedback && v >= 0 && v < 0.62 && (h.absorbed || h.crit || h.finish)) {
+          const start = project(plan, i, x, y, h);
+          chips(c, start.x, start.y, y, v, h.amount + (h.absorbed || 0), i, h.absorbed > 0, mini);
+        }
       }
       return { ox, sy };
     }
@@ -483,7 +706,7 @@ const FrostSentries = (() => {
       }
       c.restore();
     }
-    return { strike, health, treasure, roll, bar, lamp, assets };
+    return { strike, project, health, treasure, roll, bar, lamp, assets };
   }
   return { create, request };
 })();

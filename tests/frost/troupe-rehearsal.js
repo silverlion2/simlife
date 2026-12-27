@@ -126,6 +126,7 @@ desktop(
         }
         console.log("Inspected", tag);
       }
+    console.log("Verified stage contacts", await p.evaluate(require("./troupe-contact")));
     check();
     assert.deepEqual([...phases].sort(), ["attack", "fall", "idle", "recoil", "run"]);
     console.log("PASS six land encounters, portraits, picture in picture and reverse seeks");

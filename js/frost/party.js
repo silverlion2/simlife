@@ -38,21 +38,34 @@ const Expedition = (() => {
     [435, 635, 590, 355, 702, 823],
     [1025, 522, 511, 485, 1230, 808],
   ];
-  function fly(c, x, y, t, phase, walk, boss) {
+  // Brow coordinates on the six independently pivoted drake frames.
+  // Aim at the breathing head rather than the centre of the wing span.
+  const brows = [
+    [-163, 45],
+    [-163, 45],
+    [-166, 26],
+    [-135, 124],
+    [-208, 68],
+    [-169, 13],
+  ];
+  function flight(x, y, t, phase, walk, boss) {
     const up = (Math.cos(t * 10.3) + 1) / 2;
     const wing = up > 0.7 ? 0 : up < 0.24 ? 2 : 1;
     const index = walk || phase < 0.124 || phase > 0.84 ? wing : phase < 0.34 ? 3 : phase < 0.55 ? 4 : 5;
-    const [sx, sy, w, h, ax, ay] = wings[index];
     const strike = index === 4 ? Math.sin(((phase - 0.34) / 0.21) * Math.PI) : 0;
     const px = x + (boss ? 36 : 20) - strike * 26;
     const py = y - (boss ? 122 : 105) + Math.sin(t * 5.15) * 6 + strike * 7;
+    return { index, px, py, scale: boss ? 0.513 : 0.423 };
+  }
+  function fly(c, x, y, t, phase, walk, boss) {
+    const { index, px, py, scale } = flight(x, y, t, phase, walk, boss);
+    const [sx, sy, w, h, ax, ay] = wings[index];
     c.fillStyle = "#04142477";
     c.beginPath();
     c.ellipse(px, y, 74, 7, 0, 0, tau);
     c.fill();
     c.save();
     c.translate(px, py);
-    const scale = boss ? 0.513 : 0.423;
     c.scale(scale, scale);
     if (index === 3 || index === 4) {
       c.beginPath();
@@ -183,12 +196,16 @@ const Expedition = (() => {
   // Desaturate the distant painting only once. Lamps, foreground ribbons
   // and particles are composited after this pass in their original colours.
   const toned = new WeakMap(),
+    watchPlate = new WeakMap(),
     shade = new WeakMap();
-  function plate(source, route) {
-    let image = toned.get(source);
+  function plate(source, route, mini) {
+    // Pre-filter the 480px watch at its nearest camera scale instead of
+    // downsampling a two-megapixel matte on every combat tick.
+    const cache = mini ? watchPlate : toned;
+    let image = cache.get(source);
     if (image) return image;
     image = document.createElement("canvas");
-    image.width = Math.min(source.naturalWidth, 1920);
+    image.width = Math.min(source.naturalWidth, mini ? 714 : 1875);
     image.height = Math.round((image.width * 491) / 1250);
     const g = image.getContext("2d");
     g.imageSmoothingQuality = "high";
@@ -208,7 +225,17 @@ const Expedition = (() => {
     halo.addColorStop(1, "#090817c0");
     g.fillStyle = halo;
     g.fillRect(0, 0, w, h);
-    toned.set(source, image);
+    if (mini) {
+      // At watch scale thin tools compete with timber and gears. Drop
+      // the middle ground slightly into shadow but leave the sky intact.
+      const mist = g.createLinearGradient(0, h * 0.25, 0, h * 0.89);
+      mist.addColorStop(0, "#100e1800");
+      mist.addColorStop(0.67, "#0c0d1c4e");
+      mist.addColorStop(1, "#10111c00");
+      g.fillStyle = mist;
+      g.fillRect(0, 0, w, h);
+    }
+    cache.set(source, image);
     return image;
   }
   function shadow(atlas) {
@@ -226,9 +253,136 @@ const Expedition = (() => {
     shade.set(atlas, image);
     return image;
   }
+  const guides = new WeakMap();
+  // Both heels leave the deck a quarter cycle apart from their landing.
+  // After that the spray trails behind the runner, not the raised heel.
+  const toes = Crew.actors.map(({ guides: { run } }) => [
+    run[run.length / 4][0],
+    run[(3 * run.length) / 4][2],
+  ]);
+  // A retreat loads the ball of the foot first, then rolls back
+  // over the heel. Keep the sword, shield and eyes on the opponent.
+  const heels = Crew.actors.map(({ guides: { run } }) => [run[2][0], run[8][2]]);
+  function march(id, t, stage) {
+    if (stage.rest) return Crew.travel(id, t, false);
+    const travel = id < 6 ? stage.approach : stage.closing;
+    const offset = id >= 6 ? 7.1 : (id % 3) * 16.347;
+    return Crew.actors[id].clips.run[Scenic.march(travel / Crew.build[id] + offset)];
+  }
+  for (const a of Crew.actors) {
+    for (const [action, frames] of Object.entries(a.clips)) {
+      frames.forEach((frame, i) => guides.set(frame, a.guides[action][i]));
+    }
+  }
+  // A single soft stamp for the diffuse shadow and the two contact patches.
+  // The pressure point follows the rolled sole, with no dark disk under
+  // a raised heel. Ground contact stays at the same depth during a lunge.
+  let shadeStamp;
+  function footing(c, pins, air) {
+    if (!shadeStamp) {
+      shadeStamp = document.createElement("canvas");
+      shadeStamp.width = 128;
+      shadeStamp.height = 32;
+      const g = shadeStamp.getContext("2d");
+      g.scale(4, 1);
+      const falloff = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      falloff.addColorStop(0, "#090812ff");
+      falloff.addColorStop(0.31, "#080611ce");
+      falloff.addColorStop(0.68, "#09081056");
+      falloff.addColorStop(1, "#09081000");
+      g.fillStyle = falloff;
+      g.fillRect(0, 0, 32, 32);
+    }
+    const a = c.globalAlpha;
+    const mid = (pins[0] + pins[2]) / 2;
+    const width = 81 + Math.abs(pins[2] - pins[0]);
+    c.globalAlpha = a * (0.41 - 0.23 * clamp(air / 33));
+    c.drawImage(shadeStamp, mid - width / 2, -7.8, width, 15.6);
+    for (let side = 0; side < 4; side += 2) {
+      const lift = pins[side + 1] + air;
+      if (lift >= 14) continue;
+      const reach = 16.33 + lift * 0.221;
+      c.globalAlpha = a * 0.92 * (1 - lift / 14);
+      c.drawImage(shadeStamp, pins[side] - reach, side ? -3.81 : -4.6, reach * 2, 8.43);
+    }
+    c.globalAlpha = a;
+  }
+
+  // One quarter-scale mask, reused by all four actors and both canvases.
+  // The emitter lights the side facing the blow. Subtracting the offset
+  // silhouette keeps the centre muted, including during overlapping casts.
+  const mist = ["#8ab1af", "#d89865", "#aab2d2", "#87b8c6"];
+  let silver;
+  function glint(c, stage, id, frame, atlas, x, y) {
+    const lane = id < 6 ? id % 3 : 0;
+    const scale = Crew.build[id],
+      res = Crew.actors[id].scale;
+    let power = 0,
+      source;
+    for (const light of stage.lights) {
+      const distance = Math.hypot(x - light.x, y - 87 * scale - light.y);
+      const value = light.power * clamp(1 - distance / light.r);
+      if (value > power) {
+        source = light;
+        power = value;
+      }
+    }
+    if (stage.mini && power < 0.072) return;
+    const [sx, sy, w, h, left, foot] = frame;
+    const width = Math.ceil(w / 4),
+      height = Math.ceil(h / 4);
+    if (!silver) {
+      silver = document.createElement("canvas");
+      silver.width = silver.height = 128;
+    }
+    if (silver.width < width) silver.width = width;
+    if (silver.height < height) silver.height = height;
+    const g = silver.getContext("2d"),
+      mask = shadow(atlas);
+    const factor = scale * (id >= 6 ? -1 : 1);
+    const cx = source ? ((left + (res * (source.x - x)) / factor) * width) / w : id < 6 ? -18 : width + 18;
+    const cy = source ? ((foot + (res * (source.y - y)) / scale) * height) / h : -height * 0.2;
+    const a = Math.atan2(cy - height * 0.5, cx - width * 0.5);
+    const shift = source ? 3.25 : 1.25;
+    g.clearRect(0, 0, silver.width, silver.height);
+    g.drawImage(mask, sx / 4, sy / 4, w / 4, h / 4, 0, 0, width, height);
+    g.globalCompositeOperation = "destination-out";
+    g.globalAlpha = source ? 0.752 : 0.81 - lane * 0.194;
+    g.drawImage(
+      mask,
+      sx / 4,
+      sy / 4,
+      w / 4,
+      h / 4,
+      -Math.cos(a) * shift,
+      -Math.sin(a) * shift,
+      width,
+      height,
+    );
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-in";
+    if (source) {
+      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, (source.r * res * 0.25) / scale);
+      glow.addColorStop(0, source.color);
+      glow.addColorStop(0.41, source.color + "ad");
+      glow.addColorStop(1, source.color + "00");
+      g.fillStyle = glow;
+    } else g.fillStyle = mist[stage.route];
+    g.fillRect(0, 0, width, height);
+    g.globalCompositeOperation = "source-over";
+    c.save();
+    c.globalAlpha *= source ? source.power : 0.122 + lane * 0.054;
+    if (source) c.globalCompositeOperation = "screen";
+    c.drawImage(silver, 0, 0, width, height, -left / res, -foot / res, w / res, h / res);
+    c.restore();
+  }
+  function illuminate(stage, x, y, color, power, r) {
+    if (stage.feedback && power > 0.014)
+      stage.lights.push({ x, y, color, power: power * (stage.feedback > 1 ? 1.1 : 1), r });
+  }
   // All figures share a fixed vertical and horizontal scale. Crop origin,
   // footing, outfit and casting points are taken from the very same pose.
-  function sprite(c, id, frame, x, y, air = 0, actor = null) {
+  function sprite(c, id, frame, x, y, air = 0, actor = null, stage = null) {
     const member = Crew.actors[id],
       atlas = troupe[member.atlas];
     if (!atlas.naturalWidth) return;
@@ -239,8 +393,8 @@ const Expedition = (() => {
     c.translate(x, y);
     c.scale(id < 6 ? scale : -scale, scale);
     c.save();
-    c.globalAlpha *= 0.52 - 0.23 * clamp(air / 26);
-    c.transform(1, 0, id < 6 ? 0.346 : -0.346, 0.091, 0, 1);
+    c.globalAlpha *= 0.273 - 0.135 * clamp(air / 26);
+    c.transform(1, 0, id < 6 ? 0.326 : -0.326, 0.096, 0, 1);
     c.drawImage(
       shadow(atlas),
       sx / 4,
@@ -253,19 +407,51 @@ const Expedition = (() => {
       h / res,
     );
     c.restore();
-    const reach = Math.max(15, 42 - air * 0.31);
-    c.fillStyle = air > 12 ? "#09080d4c" : "#09080d9b";
-    c.beginPath();
-    c.ellipse(0, 0, reach, Math.max(2, 4.5 - air * 0.034), 0, 0, tau);
-    c.fill();
+    const pose = guides.get(frame);
+    footing(c, pose, air / scale);
+    if (stage?.gait) {
+      const run = member.clips.run;
+      const n = run.indexOf(frame);
+      if (n >= 0)
+        Scenic.footfall(
+          c,
+          stage.route,
+          pose,
+          (stage.back ? 5 - n : n) / run.length,
+          stage.back ? heels[id] : toes[id],
+          id >= 6 ? 0.76 : id === 3 ? 0.93 : id === 0 ? 0.82 : id % 3 === 1 ? 0.59 : 0.47,
+          stage.back,
+        );
+    }
     if (air) c.translate(0, -air / scale);
     c.drawImage(atlas, sx, sy, w, h, -left / res, -foot / res, w / res, h / res);
-    if (actor) Cast.equipment(c, actor, frame);
+    if (actor) Cast.equipment(c, actor, frame, pose, stage?.mini);
+    if (stage) glint(c, stage, id, frame, atlas, x, y - air);
     c.restore();
   }
-  // The afterimage follows the blade, including the shield user's shorter
-  // reach. Age comes from the impact clock, so a hit stop also holds its tip.
-  function streak(c, id, frame, x, y, color, fade) {
+  // Keep the trail in the room, not in the current actor's coordinates.
+  // Sampling the previous lunges matters on long approaches and jump hits.
+  const counterStep = Scenic.counterStep;
+  function trail(c, points, fresh) {
+    const [x, y] = points[0];
+    if (fresh) c.moveTo(x, y);
+    else c.lineTo(x, y);
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[Math.max(0, i - 1)],
+        b = points[i],
+        d = points[i + 1],
+        e = points[Math.min(i + 2, points.length - 1)];
+      c.bezierCurveTo(
+        b[0] + (d[0] - a[0]) / 6,
+        b[1] + (d[1] - a[1]) / 6,
+        d[0] - (e[0] - b[0]) / 6,
+        d[1] - (e[1] - b[1]) / 6,
+        d[0],
+        d[1],
+      );
+    }
+  }
+  function streak(c, id, frame, x, y, color, fade, motion) {
     if (fade <= 0) return;
     const clip = Crew.actors[id].clips.attack,
       k = clip.indexOf(frame);
@@ -273,53 +459,121 @@ const Expedition = (() => {
     const scale = Crew.build[id],
       dir = id < 6 ? 1 : -1,
       from = Math.max(4, k - 4);
+    const contact = [],
+      root = [],
+      double = [];
+    for (let i = from; i <= k; i++) {
+      const row = clip[i],
+        time = Crew.timeline.attack[i];
+      let dx = 0,
+        dy = 0;
+      if (i !== k) {
+        if (id >= 6) {
+          const step = counterStep(time);
+          dx = ((step - motion.step) * motion.advance) / scale;
+          dy = (motion.air - Scenic.spring(step, motion.advance)) / scale;
+        } else {
+          const age = Scenic.swingAge(time, motion.shift);
+          const before = Scenic.lunge(id, motion.gap, motion.rise, age, motion.pin);
+          dx = before.stride - motion.stride;
+          dy = motion.air - before.air;
+        }
+      }
+      const u = (i - from) / (k - from),
+        px = dx + row[8],
+        py = dy - row[9];
+      // For the morning star the second anchor belongs to the other hand.
+      const wrist = id === 3 ? guides.get(row) : null;
+      const q = (id === 0 ? 0.196 : id === 3 ? 0.23 : 0.107) * (0.14 + 0.86 * u);
+      const vx = ((wrist ? wrist[6] : row[10]) - row[8]) * q;
+      const vy = (row[9] - (wrist ? wrist[7] : row[11])) * q;
+      contact.push([px, py]);
+      root.push([px + vx, py + vy]);
+      if (motion.double) double.push([px + 1.73 * vx, py + 1.73 * vy]);
+    }
     c.save();
     c.translate(x, y);
     c.scale(dir * scale, scale);
-    c.globalCompositeOperation = "lighter";
-    c.fillStyle = c.strokeStyle = color;
+    const [a, b] = contact[0],
+      [u, v] = contact.at(-1);
+    const edge = c.createLinearGradient(a, b, u, v);
+    edge.addColorStop(0, color + "00");
+    edge.addColorStop(0.42, color + "75");
+    edge.addColorStop(0.92, color);
+    edge.addColorStop(1, "#fff1cd");
+    c.fillStyle = c.strokeStyle = edge;
     c.lineCap = "round";
+    c.globalCompositeOperation = "lighter";
     const alpha = c.globalAlpha * fade;
-    for (let i = from; i < k; i++) {
-      const a = clip[i],
-        b = clip[i + 1];
-      const u = (i + 1 - from) / (k - from);
-      const width = (id === 0 ? 0.19 : 0.089) * u;
-      c.globalAlpha = alpha * (0.106 + 0.172 * u);
+    c.globalAlpha = alpha * 0.235;
+    c.beginPath();
+    trail(c, contact, true);
+    trail(c, root.reverse(), false);
+    c.closePath();
+    c.fill();
+    c.globalAlpha = alpha * 0.714;
+    c.lineWidth = motion.mini ? 2.11 : 1.536;
+    c.beginPath();
+    trail(c, contact, true);
+    c.stroke();
+    if (motion.double) {
+      c.globalAlpha = alpha * 0.496;
+      c.lineWidth = motion.mini ? 1.5 : 0.854;
       c.beginPath();
-      c.moveTo(a[8], -a[9]);
-      c.lineTo(b[8], -b[9]);
-      c.lineTo(b[8] + (b[10] - b[8]) * width, -b[9] - (b[11] - b[9]) * width);
-      c.lineTo(a[8] + (a[10] - a[8]) * width * 0.64, -a[9] - (a[11] - a[9]) * width * 0.64);
-      c.fill();
-      c.lineWidth = 0.62 + u * 1.71;
-      c.globalAlpha = alpha * (0.12 + 0.382 * u);
-      c.beginPath();
-      c.moveTo(a[8], -a[9]);
-      c.lineTo(b[8], -b[9]);
+      trail(c, double, true);
       c.stroke();
     }
     c.restore();
   }
-  function flare(c, x, y, color, u, wide = 1) {
-    if (u < 0 || u > 1) return;
+
+  // A shallow graze and a head-on blow shouldn't make the same star.
+  // Keep the metal visible at the point of contact. Sparks follow the
+  // incoming tangent and immediately open out from the tip.
+  function glance(c, x, y, tint, u, theta, size, stage, id) {
+    if (u < 0 || u >= 1) return;
+    const { mini, feedback } = stage;
+    const alpha = c.globalAlpha;
     c.save();
     c.translate(x, y);
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha *= (1 - u) * (1 - u);
-    c.rotate(-0.36 + u * 0.8);
-    for (let j = 0; j < 6; j++) {
-      c.rotate(Math.PI / 3);
-      const h = wide * (u + 0.43) * (j % 3 === 0 ? 104 : 57);
-      c.beginPath();
-      c.moveTo(-5, 0);
-      c.lineTo(0, h);
-      c.lineTo(5, 0);
-      c.fillStyle = j % 2 ? color : "#ffefb6";
-      c.fill();
+    c.rotate(theta);
+    c.scale(size, size);
+    c.save();
+    c.scale(1.13, 0.69);
+    light(c, 0, 0, feedback ? 14 : 9, tint, (feedback ? 0.54 : 0.196) * (1 - u) ** 2);
+    c.restore();
+    if (feedback) {
+      const count = mini ? 4 : size > 1 ? 8 : 6;
+      c.globalCompositeOperation = "screen";
+      for (let i = 0; i < count; i++) {
+        const z = (id + 1.628) * 6.95 + i * 3.276,
+          seed = 0.5 + 0.5 * Math.sin(z * 5.77);
+        const angle = (i % 2 === 0 ? -1 : 1) * (0.135 + 1.627 * seed + (i === 3 ? 0.958 : 0));
+        const reach = 2.644 + 0.627 * i + (11 + 17 * seed) * u;
+        const len = (4 + Math.cos(z * 5.821) * 2.75) * (1 + u * 0.35);
+        const width = (mini ? 1.39 : 0.723) + 0.395 * seed;
+        c.save();
+        c.rotate(angle);
+        c.globalAlpha = alpha * (1 - u) ** 1.62 * (feedback > 1 ? 1 : 0.843);
+        Cast.poly(c, i % 3 ? tint : "#fff2c3", [
+          reach - 1,
+          0,
+          reach + len * 0.63,
+          -width,
+          reach + len,
+          0,
+          reach + len * 0.82,
+          width,
+        ]);
+        c.restore();
+      }
+      if (id === 5 || size > 1.18) {
+        c.globalAlpha = alpha * (1 - u) ** 1.447 * 0.544;
+        Cast.arc(c, 1, 0, 5 + 19 * u, -1.04, 1.36, tint, mini ? 2.429 : 1.36);
+      }
     }
     c.restore();
   }
+
   function pulse(c, x, y, color, u, size = 55) {
     if (u < 0 || u > 1) return;
     c.save();
@@ -332,123 +586,256 @@ const Expedition = (() => {
     c.stroke();
     c.restore();
   }
-  function projectile(c, id, x, y, ex, ey, q) {
-    if (q < 0 || q > 1) return;
-    const color = Q.party[id].color;
-    const px = x + (ex - x) * q,
-      py = y + (ey - y) * q;
-    if (id === 5) {
-      for (let i = 0; i < 3; i++) {
-        const a = q - i * 0.078;
-        if (a <= 0) continue;
-        const cx = x + (ex - x) * a,
-          cy = y + (ey - y) * a;
-        light(c, cx, cy, 23, color, 0.65);
-        c.save();
-        c.lineWidth = 4 - i;
-        c.strokeStyle = color;
-        c.shadowColor = "#ad6cff";
-        c.shadowBlur = 6;
-        c.beginPath();
-        c.arc(cx - 17, cy, 22 + 8 * a, -0.86, 0.86);
-        c.stroke();
-        c.restore();
-      }
-      return;
-    }
-    const arc = id === 1 ? 17 : id === 2 ? 39 : 0;
-    const y0 = py - arc * Math.sin(q * Math.PI);
+  // The leading edge of each pulse reaches the enemy on its actual beat.
+  // The echoes trail behind the strings; none pass through the musician.
+  function loft(id, stage, ey) {
+    // Leave a lane above the front helmet for arrows and cast ice. A tall
+    // airborne target supplies part of this height on its own.
+    const rise = id === 1 ? 42 : id === 2 ? 55 : id === 5 ? 27 : 0;
+    return Math.max(0, rise - Math.max(0, stage.ground - ey - 100) * 0.5);
+  }
+  function chord(c, actor, x, y, dx, dy, q, stage) {
+    const tone = Cast.talent(actor);
+    const count = stage.feedback ? (actor.trait === 0 ? 4 : 3) : 1;
     c.save();
-    c.translate(px, y0);
-    c.rotate(Math.atan2(ey - y - arc * Math.PI * Math.cos(q * Math.PI), ex - x));
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha *= id === 1 ? 0.34 : 0.79;
-    const g = c.createLinearGradient(-92, 0, 0, 0);
-    g.addColorStop(0, color + "00");
-    g.addColorStop(1, color);
-    c.fillStyle = g;
-    c.beginPath();
-    c.moveTo(-97, 0);
-    c.lineTo(0, -3);
-    c.lineTo(0, 3);
-    c.closePath();
-    c.fill();
-    if (id === 1) {
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = "source-over";
-    }
-    if (id === 2) {
-      light(c, 0, 0, 26, color, 0.9);
-      for (let k = 0; k < 3; k++) {
-        c.fillStyle = k ? "#61d7ff" : "#d9ffff";
-        c.beginPath();
-        c.moveTo(13, 0);
-        c.lineTo(-3, -7);
-        c.lineTo(-36, 0);
-        c.lineTo(-6, 4);
-        c.closePath();
-        c.fill();
-        c.translate(-14, k ? 29 : -14);
-        c.scale(0.69, 0.69);
+    c.lineCap = "round";
+    const alpha = c.globalAlpha;
+    for (let i = count - 1; i >= 0; i--) {
+      const u = q - i * 0.059;
+      if (u <= 0) continue;
+      const strength = clamp(u * 11) * clamp((1.13 - u) * 5.6);
+      const r = (19 + 9 * Math.sin(u * Math.PI) - 2.23 * i) * Math.sqrt(strength);
+      const cx = x + dx * u,
+        cy = y + dy * u - loft(5, stage, y + dy) * Math.sin(Math.PI * u);
+      c.globalAlpha = alpha * strength * (1 - i * 0.217);
+      const g = c.createLinearGradient(cx, cy - r, cx, cy + r);
+      g.addColorStop(0, tone + "00");
+      g.addColorStop(0.295, tone);
+      g.addColorStop(0.51, i === 0 ? "#ffedc6" : tone);
+      g.addColorStop(0.752, tone);
+      g.addColorStop(1, tone + "00");
+      Cast.arc(c, cx - r, cy, r, -1.133, 1.133, g, (stage.mini ? 4.6 : 2.84) - i * 0.49);
+      if (i === 0 && stage.feedback) {
+        light(c, cx, cy, 11, tone, 0.435);
+        Cast.arc(c, cx - r * 1.345, cy, r * 1.235, -0.81, 0.81, tone + "94", 1.03);
       }
-    } else if (id === 4) {
-      light(c, 0, 0, 15, color);
-      c.fillStyle = "#ffed99";
-      c.fillRect(-73, -1, 73, 2);
-    } else {
-      c.fillStyle = "#d9e0b9";
-      c.beginPath();
-      c.moveTo(10, 0);
-      c.lineTo(-7, -4);
-      c.lineTo(-4, 0);
-      c.lineTo(-7, 4);
-      c.fill();
-      c.fillStyle = "#675329";
-      c.fillRect(-49, -1.92, 45, 3.84);
-      c.fillStyle = "#adbd84";
-      c.fillRect(-51, -1, 50, 2);
-      for (const k of [-1, 1]) {
-        c.fillStyle = k < 0 ? "#e2f3bd" : "#5aa876";
-        c.beginPath();
-        c.moveTo(-32, 0);
-        c.lineTo(-43, 5 * k);
-        c.lineTo(-52, 5 * k);
-        c.lineTo(-47, 0);
-        c.fill();
-      }
-      c.fillStyle = "#ffd771";
-      c.fillRect(-9, -1.82, 3.61, 3.64);
+      if (actor.trait === 1 && !stage.mini && i > 0)
+        Cast.note(c, cx - 6, cy + r * 0.82 * Math.sin(u * 6 + i * 2.4), 0.145 + 0.33 * i, 7.4, tone);
     }
     c.restore();
   }
-  function support(c, actor, x, y, ex, ey, t, p, plan, walk, feedback, mini) {
+  function arrow(c, tone, mini) {
+    const { poly, line } = Cast;
+    line(c, "#35251c", mini ? 4.4 : 2.71, -60, 0, -3, 0);
+    line(c, mini ? "#e4d7b4" : "#c5b98c", mini ? 2.7 : 1.25, -60, -0.43, -3, -0.43);
+    poly(c, "#37413a", [0, 0, -12, 4.62, -8, 0, -12, -4.652], "#131c23", 0.694);
+    poly(c, "#dfede4", [0, 0, -12, -4.652, -8, 0]);
+    poly(c, "#8da0a5", [0, 0, -12, 4.62, -8, 0]);
+    line(c, "#dfba74", 2, -11, -1.284, -11, 1.284);
+    for (const k of [-1, 1])
+      poly(c, k < 0 ? tone : "#477256", [-41.3, 0, -50.5, 4.005 * k, -59.46, 4.74 * k, -56.26, 0]);
+    line(c, "#f3cf94", 1.44, -59, -1.073, -59, 1.073);
+  }
+  function projectile(c, actor, x, y, q, ex, ey, stage) {
+    if (q < 0 || q > 1) return;
+    const { id, trait } = actor;
+    const { mini, feedback } = stage;
+    const dx = ex - x,
+      dy = ey - y;
+    if (id === 5) {
+      chord(c, actor, x, y, dx, dy, q, stage);
+      return;
+    }
+    const tone = Cast.talent(actor);
+    const arc = loft(id, stage, ey);
+    const progress = q * Math.PI;
+    const px = x + dx * q,
+      py = y + dy * q - arc * Math.sin(progress);
+    let angle = Math.atan2(dy - arc * Math.PI * Math.cos(progress), dx);
+    if (id === 1 && q < 0.19) {
+      const wrist = guides.get(Crew.strike(id));
+      const shot = Crew.strike(id);
+      const release = Math.atan2(wrist[7] - shot[13], shot[12] - wrist[6]);
+      angle = release + ((angle - release) * q) / 0.19;
+    }
+    const { poly, line } = Cast;
+    c.save();
+    c.translate(px, py);
+    c.rotate(angle);
+    c.lineJoin = "round";
+    const length = Math.min(dx * q, id === 4 ? 93 : 79);
+    if (feedback && length > 1) {
+      const g = c.createLinearGradient(-length, 0, 0, 0);
+      g.addColorStop(0, tone + "00");
+      g.addColorStop(1, tone + (id === 1 ? "60" : "da"));
+      const wide = id === 4 ? 2.23 : id === 2 ? 5.69 : 2.94;
+      poly(c, g, [-length, 0, -2, -wide, 0, 0, -2, wide]);
+    }
+    if (id === 1) {
+      arrow(c, tone, mini);
+      if (feedback && trait === 0) {
+        c.globalAlpha *= Math.sin(progress);
+        for (let j = 0; j < (mini ? 2 : 4); j++) {
+          const h = 14 + j * 16;
+          if (h > length) continue;
+          Cast.petal(
+            c,
+            -h,
+            Math.sin(q * 8 + j * 3.12) * (j * 1.38 + 5.88),
+            3.323 - 0.718 * Math.sin(j * 4.46),
+            8.3 - j,
+            tone,
+          );
+        }
+      } else if (feedback && trait === 1) {
+        line(c, tone, 1.2, -8.184, -2.81, 0, 0);
+      }
+    } else if (id === 2) {
+      if (feedback) light(c, -11, 0, 19, "#74c9ff", 0.51);
+      poly(c, "#406289", [0, 0, -22, 6.77, -43, 0, -22, -5.795], "#73d1f6", 0.935);
+      poly(c, "#a3cbee", [0, 0, -32, 0, -22, -5.795]);
+      poly(c, "#5eb5d0", [0, 0, -27, 1.572, -22, 6.77]);
+      poly(c, "#ecffff", [0, 0, -31, -0.7, -22, -2.61]);
+      if (feedback && trait === 1)
+        Cast.arc(c, -29.71, 0, 19.33, -1.315, 1.312, "#c5abffe8", mini ? 3.7 : 2.392);
+      if (feedback) {
+        const rise = (trait === 0 ? 11.6 : 8.28) * Math.sin(progress);
+        for (const side of [-1, 1]) {
+          const cy = rise * side;
+          poly(c, tone, [-19, cy, -44, cy - 1.958, -51, cy, -36, cy + 2.336]);
+          line(c, "#e0f9ff", 0.783, -28, cy, -47, cy - 0.5);
+        }
+      }
+    } else {
+      if (feedback) light(c, -3, 0, 11, "#f67738", 0.718);
+      poly(c, "#ee8942", [-13, 0, -4, -2.41, 0, 0, -4, 2.424]);
+      line(c, "#ffe6a5", mini ? 2.871 : 1.413, -Math.max(7, length * 0.46), -0.177, 0, -0.177);
+    }
+    c.restore();
+  }
+
+  // Solve the visible contact on the scheduled beat, even before the
+  // missile launches. Counter lunges and flying targets have their own
+  // pivot motion. All coordinates remain in physical stage units.
+  function target(plan, stage, hit) {
+    const { route, enemy, ground } = stage;
+    if (!hit) return { x: enemy - 35, y: stage.ey };
+    if (plan.search) return sentries.project(plan, route, enemy, ground, hit);
+    if (plan.elite) return Stage.project(plan, route, enemy, ground, hit);
+    if (plan.hunt) {
+      const { frame, ox, oy } = quarryPose(plan, route, enemy, ground, 0, hit.at, 0, 0, hit);
+      const [dx, h] = quarryMarks[route][frame - 10];
+      return { x: ox + dx, y: oy - h };
+    }
+    const counter = plan.counters.find((a) => hit.at > a - 0.383 && hit.at < a + 0.426);
+    const d = counter === undefined ? 1 : hit.at - counter;
+    if (route === 3) {
+      const phase = counter === undefined ? 0.05 : 0.36 + d;
+      const clock = stage.start + Scenic.tick(hit.at) * 8;
+      const { index, px, py, scale } = flight(
+        enemy - counterStep(d) * 37,
+        stage.deck,
+        clock,
+        phase,
+        false,
+        plan.boss,
+      );
+      const [dx, h] = brows[index];
+      return { x: px + scale * dx, y: py - scale * h };
+    }
+    const id = Crew.foe(route, plan.boss);
+    const frame = Crew.enemy(id, 0, false, d, 0, 0);
+    const scale = Crew.build[id];
+    const advance = Crew.reach(id, enemy - stage.lead, plan.guard, plan.actors[0]);
+    const air = Scenic.spring(counterStep(d), advance);
+    const sample = Math.round(((stage.deck - air - stage.ey) / scale - 68) / 2);
+    const depth = guides.get(frame)[4 + Math.max(0, Math.min(12, sample))];
+    // Meet the antialiased edge one model unit inside the silhouette.
+    return { x: enemy - counterStep(d) * advance - Math.max(0, depth - 1) * scale, y: stage.ey };
+  }
+  // Below the waist, follow the lower part of the rigged downswing.
+  // The steel reaches the shell on the same beat as the ordinary strike.
+  const strikeAt = Crew.timeline.attack.indexOf(0);
+  function cut(id, height) {
+    const clip = Crew.actors[id].clips.attack;
+    for (let i = strikeAt; i < strikeAt + 2; i++) if (height >= clip[i][9] - 0.24) return i;
+    return strikeAt + 2;
+  }
+  function landing(c, stage, id, x, y, age, stride, rise, pin) {
+    if (!stage.feedback || stage.mini || age < 0 || Math.abs(stride) < 10) return;
+    const back = age >= 0.247;
+    const t = back ? age - 0.247 : age;
+    if (t > 0.163 || (!back && rise > 0.45)) return;
+    const scale = Crew.build[id],
+      face = id < 6 ? 1 : -1;
+    const stance = back ? Crew.actors[id].guides.attack.at(-1) : guides.get(pin);
+    const offset = (back ? 0 : stride) + scale * stance[back ? 2 : 0];
+    const direction = face * Math.sign(stride) * (back ? -1 : 1);
+    const power = Math.min(1, (Math.abs(stride) + (back ? Math.max(0, rise) : 0)) / 72);
+    Scenic.heel(
+      c,
+      stage.route,
+      x + face * offset,
+      y + (back ? 0.45 : -0.47) * scale,
+      direction,
+      t,
+      power * (back ? 0.68 : 1),
+    );
+  }
+  function incoming(plan, stage, hit, ex, ey = stage.ey) {
+    const id = hit.id;
+    if (hit.lane === 0) {
+      const clip = Crew.actors[id].clips.attack;
+      const n = cut(id, stage.ground - ey);
+      const begin = clip[n - 1],
+        strike = clip[n];
+      return Math.atan2(begin[9] - strike[9], strike[8] - begin[8]);
+    }
+    const strike = Crew.strike(id);
+    const from = stage.lead + plan.orders.offset[hit.lane] + strike[12];
+    const rise = stage.ground - (hit.lane === 1 ? 3 : 7) - strike[13];
+    const arc = loft(id, stage, ey);
+    return Math.atan2(ey - rise + arc * Math.PI, ex - from);
+  }
+
+  function support(c, actor, x, y, t, p, plan, walk, stage) {
+    const { mini, feedback } = stage;
     const id = actor.id;
     if (walk) {
-      sprite(c, id, Crew.travel(id, t, true), x, y, 0, actor);
+      sprite(c, id, march(id, t, stage), x, y, 0, actor, stage);
       return;
     }
     const color = Q.party[id].color;
     const shot = plan.hits.find((h) => h.id === id && p > h.launch - 0.26 && p < h.at + 0.23);
     const d = shot ? p - shot.launch : -1;
     const frame = shot ? Crew.cast(id, d) : Crew.travel(id, t, false);
-    sprite(c, id, frame, x, y, 0, actor);
+    if (shot && (id === 2 || id === 4 || id === 5)) {
+      const hot =
+        id === 4
+          ? d >= 0
+            ? 0.79 * clamp(1 - d / 0.154) ** 2
+            : 0
+          : (id === 2 ? 0.44 : 0.247) * clamp(1 - Math.abs(d) / (d < 0 ? 0.26 : 0.15));
+      illuminate(stage, x + frame[12], y - frame[13], color, hot, id === 4 ? 166 : 121);
+    }
+    sprite(c, id, frame, x, y, 0, actor, stage);
     if (!shot) return;
+    const { x: ex, y: ey } = target(plan, stage, shot);
     const from = d < 0 ? frame : Crew.strike(id);
     const sx = x + from[12],
       sy = y - from[13];
-    if (d < 0) {
-      if (id === 2) light(c, sx, sy, 29, color, clamp(4 * (d + 0.25)));
-      if (id === 5) pulse(c, sx, sy, color, (d + 0.26) / 0.31, 49);
-    }
-    if (id === 4) {
-      burst(c, sx, sy, d / 0.31, "#ed9229");
-      flare(c, sx, sy, color, d / 0.16, 0.8);
-    }
-    if (id === 5) pulse(c, sx, sy, color, d / 0.46, 80);
-    Cast.support(c, actor, sx, sy, ex, ey, shot, p, feedback, mini);
-    projectile(c, id, sx, sy, ex, ey, d / (shot.at - shot.launch));
+    Cast.support(c, actor, frame, guides.get(frame), x, y, sx, sy, ex, ey, d, feedback, mini);
+    projectile(c, actor, sx, sy, d / (shot.at - shot.launch), ex, ey, stage);
+    if (id === 1 && stage.ordinary && feedback && p > shot.at && p < shot.at + 0.18 && !shot.absorbed)
+      stage.arrow = {
+        age: p - shot.at,
+        angle: incoming(plan, stage, shot, ex),
+        tone: Cast.talent(actor),
+        x: ex - stage.enemy,
+      };
   }
-  function duel(c, plan, x, y, t, p, walking, advance, ex, ey, actor, feedback, mini) {
+  function duel(c, plan, x, y, t, p, walking, advance, actor, stage) {
+    const { mini, feedback } = stage;
     const id = plan.actors[0],
       shot = plan.hits.find((h) => h.lane === 0 && p > h.at - 0.39 && p < h.at + 0.43);
     const counter = plan.counters.find((a) => p >= a && p < a + 0.24);
@@ -456,20 +843,22 @@ const Expedition = (() => {
       ? plan.hunt.responses.some((a) => a.at === counter && a.parry && !a.broken)
       : plan.guard;
     const d = shot ? p - shot.at : 2;
-    const { stride, air } = Scenic.lunge(id, ex - x, y - ey, d);
+    const { x: ex, y: ey } = target(plan, stage, shot);
+    const n = cut(id, y - ey);
+    const pin = Crew.actors[id].clips.attack[n];
+    const shift = Crew.timeline.attack[n];
+    const pose = Scenic.swing(d, shift, Crew.timeline.attack[n - 1]);
+    const { stride, air } = Scenic.lunge(id, ex - x, y - ey, d, pin);
     const hurt = counter === undefined ? 0 : Math.sin(((p - counter) / 0.24) * Math.PI);
-    const hx =
-      x + stride - hurt * (defended ? 8 : 19) - (counter === undefined ? 6 * clamp((-d - 0.1) * 4) : 0);
+    // The rig leans back over a planted heel during windup. Sliding
+    // that heel backwards a second time makes it snap when seeking.
+    const hx = x + stride - hurt * clamp((Math.abs(d) - 0.051) / 0.07) * (defended ? 8 : 19);
     const frame = walking
-      ? Crew.travel(id, t, true)
-      : Crew.lead(id, t, d, counter === undefined ? -1 : p - counter, defended);
-    if (walking) sprite(c, id, frame, x + advance, y, 0, actor);
+      ? march(id, t, stage)
+      : Crew.lead(id, t, pose, counter === undefined ? -1 : p - counter, defended);
+    if (walking) sprite(c, id, frame, x + advance, y, 0, actor, stage);
     else {
-      if (d < -0.04 && shot?.finish) {
-        const r = (d + 0.38) / 0.34;
-        light(c, hx - 3, y - 141, 57, "#ffac46", 0.5);
-        pulse(c, hx, y - 74, "#ffbc63", r, 93);
-      }
+      if (shot) landing(c, stage, id, x, y, d, ex - x - pin[8], y - ey - pin[9], pin);
       if (shot && feedback)
         streak(
           c,
@@ -479,11 +868,44 @@ const Expedition = (() => {
           y - air,
           shot.finish ? "#ffeb9b" : id === 3 ? "#ffdd85" : "#e99143",
           clamp(1 - Math.abs(d) / 0.23) * Math.min(1, feedback),
+          {
+            gap: ex - x,
+            rise: y - ey,
+            stride,
+            air,
+            mini,
+            pin,
+            shift,
+            double: id === 0 && actor.trait === 0,
+          },
         );
-      sprite(c, id, frame, hx, y, air, actor);
-      Cast.front(c, actor, hx, y - air, ex, ey, shot, d, feedback, mini);
-      if (shot && feedback && Math.abs(d) < 0.124)
-        light(c, hx + frame[8], y - air - frame[9], 16, "#ffba69", clamp(1 - Math.abs(d) / 0.13));
+      if (shot)
+        illuminate(
+          stage,
+          hx + frame[8],
+          y - air - frame[9],
+          Q.party[id].color,
+          (shot.finish ? 0.61 : 0.364) * clamp(1 - Math.abs(d) / 0.161),
+          148,
+        );
+      if (counter !== undefined && defended) {
+        const [ix, iy] = Crew.block(frame, true);
+        illuminate(stage, hx + ix, y - air - iy, "#9de2ff", 0.53 * clamp(1 - (p - counter) / 0.151), 119);
+      }
+      sprite(c, id, frame, hx, y, air, actor, stage);
+      Cast.front(
+        c,
+        actor,
+        frame,
+        guides.get(frame),
+        hx,
+        y - air,
+        shot && Crew.actors[id].clips.attack.includes(frame) ? shot : null,
+        d,
+        defended && counter !== undefined ? (p - counter) / 0.24 : -1,
+        feedback,
+        mini,
+      );
     }
     if (counter !== undefined) {
       const u = (p - counter) / 0.26,
@@ -491,21 +913,33 @@ const Expedition = (() => {
       const sx = hx + ix,
         sy = y - air - iy;
       if (defended) {
-        pulse(c, sx, sy, "#83ebff", u, 43);
+        if (id !== 3 && feedback) pulse(c, sx, sy, "#83ebff", u, 23);
         text(c, plan.search ? "护灯" : "格挡", x - 5, y - 154 - 32 * u, 20, "#81e7ff");
       }
-      if (feedback) burst(c, sx, sy, u, defended ? "#7cddff" : "#fe9948");
+      if (feedback)
+        glance(
+          c,
+          sx,
+          sy,
+          defended ? "#a0e1ff" : "#fe9954",
+          u * 1.74,
+          2.544,
+          defended ? 1.26 : 1,
+          stage,
+          -1,
+        );
     }
   }
-  function adversary(c, plan, route, x, y, t, p, walk, age, dead, last, front, feedback) {
+  function adversary(c, plan, x, y, t, p, walk, age, dead, last, front, stage) {
+    const { route, feedback } = stage;
     const attack = plan.counters.find((a) => p > a - 0.383 && p < a + 0.426);
     const d = attack === undefined ? 1 : p - attack;
-    const step = d < 0 ? clamp((d + 0.167) / 0.154) : 1 - clamp((d - 0.03) / 0.269);
+    const step = counterStep(d);
     const hurt = clamp(age / 0.225);
     const force =
       (last?.finish ? 1.34 : last?.crit ? 1.19 : last?.lane ? 0.72 : 1) *
       (plan.boss ? 0.62 : route === 1 ? 0.73 : 1);
-    const recoil = hurt > 0 && hurt < 1 ? Math.sin((0.1 + 0.9 * hurt) * Math.PI) * 17 * force : 0;
+    const recoil = hurt > 0 && hurt < 1 ? Math.sin(hurt * Math.PI) * 17 * force : 0;
     const settle = 1 - clamp((age - 0.1) / 0.27),
       heel = settle * Math.sin(clamp((age - 0.09) / 0.28) * Math.PI);
     const drake = route === 3,
@@ -515,23 +949,50 @@ const Expedition = (() => {
     c.save();
     c.globalAlpha = 1 - clamp((dead - 0.653) / 0.347) ** 2;
     if (drake) {
-      fly(c, rx, y + dead * 25, t, attack === undefined ? 0.05 : 0.36 + d, walk, plan.boss);
+      // Hold the addressed wing through a hit-stop. Without this the next
+      // wing beat can drag the head off a missile during the contact frame.
+      const hold = last && feedback && age < 0.072 ? age * clamp((0.072 - age) / 0.045) : 0;
+      const beat = hold ? stage.start + 8 * Scenic.tick(p - hold) : t;
+      fly(c, rx, y + dead * 25, beat, attack === undefined ? 0.05 : 0.36 + d - hold, walk, plan.boss);
     } else {
-      const frame = Crew.enemy(id, t, walk, d, age, dead);
+      const frame = walk && !dead ? march(id, t, stage) : Crew.enemy(id, t, false, d, age, dead);
+      const air = dead || walk ? 0 : Scenic.spring(step, advance);
+      if (!dead && !walk && attack !== undefined)
+        landing(c, stage, id, x, y, d, advance, 0, Crew.strike(id));
       const tint = ["#efb453", "#ff8041", "#87d3ff"][route];
       if (feedback && attack !== undefined && !dead) {
         if (d < -0.051)
           light(
             c,
             rx - Crew.build[id] * frame[8],
-            y - Crew.build[id] * frame[9],
+            y - air - Crew.build[id] * frame[9],
             31,
             tint,
             0.37 * clamp((d + 0.37) * 4),
           );
-        else streak(c, id, frame, rx, y, tint, 0.81 * clamp(1 - Math.abs(d) / 0.196));
+        else
+          streak(c, id, frame, rx, y - air, tint, 0.81 * clamp(1 - Math.abs(d) / 0.196), {
+            air,
+            step,
+            advance,
+            mini: stage.mini,
+          });
       }
-      sprite(c, id, frame, rx, y);
+      if (stage.arrow && !dead && step === 0) {
+        const { age, angle, tone, x: entry } = stage.arrow;
+        const rest = Crew.actors[id].clips.recoil[0];
+        const scale = Crew.build[id];
+        c.save();
+        c.globalAlpha *= clamp((0.18 - age) / 0.103);
+        c.translate(
+          rx + entry + (rest[6] - frame[6]) * scale,
+          stage.ey + 0.5 * (rest[7] - frame[7]) * scale,
+        );
+        c.rotate(angle + Math.sin(age * 167) * 0.104 * clamp(1 - age / 0.08));
+        arrow(c, tone, stage.mini);
+        c.restore();
+      }
+      sprite(c, id, frame, rx, y, air, null, stage);
     }
     c.restore();
     return rx;
@@ -545,13 +1006,13 @@ const Expedition = (() => {
     ["#7342b0", "#bc95ff", "#e7dcff"],
     ["#19658f", "#58c9ce", "#e7ffec"],
   ];
-  function fragments(c, hit, route, x, y, ground, d, feedback) {
-    if (d < 0 || d > 0.545 || feedback <= 0) return;
+  function fragments(c, hit, route, x, y, ground, d, feedback, mini) {
+    if (d < 0.004 || d > 0.545 || feedback <= 0) return;
     const type = hit.absorbed ? 1 : route;
     const [dark, tone, flash] = chips[type],
       heavy = hit.crit || hit.finish || hit.shatter;
     const size = heavy ? 1.3 : 1,
-      num = heavy ? 15 : 8;
+      num = mini ? 4 : heavy ? 15 : 8;
     c.save();
     for (let j = 0; j < num; j++) {
       const hash = j * 9.373 + hit.id * 3.15 + hit.at * 6.36;
@@ -571,9 +1032,20 @@ const Expedition = (() => {
       const dx = vx * (onFloor ? bounce + delta * 0.61 : u);
       const radius = (1.18 + v * 1.93) * size;
       c.save();
-      c.globalAlpha = clamp((1 - u) * 2.19) * Math.min(1, feedback);
+      c.globalAlpha *= clamp((1 - u) * 2.19) * Math.min(1, feedback) * clamp((d - 0.004) / 0.054);
       c.translate(x + dx, y + dy);
-      if (type === 1) {
+      if (hit.shatter && (mini || j % 2 === 0)) {
+        // Lamellae break away from the binding. The bright edge travels
+        // with the shard and catches light once when it tumbles.
+        const { poly, line } = Cast;
+        const turn = hash + u * (7.2 + 3 * v);
+        c.rotate(turn);
+        c.scale(radius, radius);
+        poly(c, "#151523", [-1.5, -2.6, 0.8, -2.3, 1.5, 1.1, 0.4, 2, -0.9, 1.4]);
+        poly(c, dark, [-1.1, -2.3, 0.5, -2, 1.1, 1, -0.7, 1.1]);
+        poly(c, Math.sin(turn) > 0.78 ? flash : tone, [-1.1, -2.3, 0.5, -2, 1.1, 1, 0.3, 0.2]);
+        line(c, "#c49159", 0.5, -0.9, 1.1, 1.2, 0.7);
+      } else if (type === 1) {
         // Tangential streaks follow the instantaneous velocity, reversing
         // on a hard bounce. Alloy sparks cool from white to rust.
         c.rotate(
@@ -648,7 +1120,12 @@ const Expedition = (() => {
     c.fillRect(181, 20, (113 * current) / shift.load, 7);
     const x = 181 + (113 * (current + (predicted - current) * step)) / shift.load;
     c.fillStyle = "#ffdd90";
-    c.fillRect(181 + (113 * current) / shift.load, 20, (113 * (predicted - current) * step) / shift.load, 7);
+    c.fillRect(
+      181 + (113 * current) / shift.load,
+      20,
+      (113 * (predicted - current) * step) / shift.load,
+      7,
+    );
     c.fillStyle = seal ? "#ffe7ae" : "#ece2cc";
     c.fillRect(x - 6, 11, 12, 9);
     c.fillStyle = "#7b5435";
@@ -675,65 +1152,66 @@ const Expedition = (() => {
     );
     c.restore();
   }
+  // A stopped arrow leaves its tip at the shield for one beat, turns as
+  // the shaft slides free, then drops. A piercing hit must not rebound.
+  function rebound(c, x, y, floor, d, theta, stage) {
+    if (!stage.feedback || d <= 0 || d >= 0.27) return;
+    const u = clamp((d - 0.018) / 0.252);
+    c.save();
+    c.globalAlpha *= clamp((1 - u) * 3.6);
+    c.translate(x - 3 - u * 58, y + u * ((floor - y + 19) * u - 19));
+    c.rotate(theta + (1.83 - theta) * u + 0.1 * Math.sin(u * 13));
+    arrow(c, "#719456", stage.mini);
+    c.restore();
+  }
+
   // The contact clock intentionally holds a heavy blow. The bright
   // edge should finish during that pause. Sample the unheld expedition
   // time so a paused frame and a replay still show exactly the same hit.
-  function sentryGlint(c, hit, x, y, age, color, feedback, mini) {
-    const duration = feedback ? (hit.finish ? 0.107 : hit.crit ? 0.089 : 0.068) : 0.037;
-    if (age >= duration || age < 0) return;
-    const u = age / duration;
-    const size = (hit.finish ? 1.302 : hit.crit ? 1.151 : 1) * (mini ? 0.88 : 1);
-    const tint = hit.absorbed ? "#88e9ff" : color;
-    c.save();
-    c.translate(x - 39, y + 11);
-    c.rotate(hit.lane ? 0.38 + hit.lane * 0.149 : -0.629);
-    c.scale(size, size);
-    const glow = feedback ? (feedback > 1 ? 0.712 : 0.593) : 0.288;
-    light(c, 0, 0, 26, tint, glow * (1 - u) ** 2);
-    if (feedback) {
-      c.globalAlpha *= glow;
-      flare(c, 0, 0, tint, u, 0.582);
-      if (hit.finish || hit.crit) pulse(c, 0, 0, tint, u, 31);
-    }
-    c.restore();
-  }
-  function impact(c, plan, x, y, p, mini, route, ground, feedback, chapter, elapsed) {
+  function impact(c, plan, p, chapter, elapsed, stage) {
+    const { enemy: x, mini, route, ground, feedback } = stage;
     for (const hit of plan.hits) {
       const d = p - hit.at;
       if (d < 0 || d > 0.6) continue;
       const color = Q.party[hit.id].color,
         amount = hit.finish ? 1.55 : hit.crit ? 1.26 : 1;
-      if (!mini) fragments(c, hit, route, x - 36, y, ground, d, feedback);
-      if (plan.search) sentryGlint(c, hit, x, y, elapsed - hit.at, color, feedback, mini);
-      else {
-        // The blade has its own gleam. A brief edge light must clear
-        // before the freeze ends and leave the silhouette in view.
-        const unheld = Math.max(0, elapsed - hit.at);
-        const u = unheld / (hit.finish ? 0.138 : hit.crit ? 0.114 : 0.086);
-        const reduced = !feedback;
-        if (u < 1) {
-          c.save();
-          c.globalAlpha *= reduced ? 0.21 : feedback > 1 ? 0.87 : 0.66;
-          light(c, x - 35, y, (reduced ? 14 : 23) * amount, color, (1 - u) ** 2);
-          if (!reduced) flare(c, x - 35, y, color, u, 0.57 * amount);
-          c.restore();
-        }
-        if (!reduced) {
-          if (hit.crit || hit.finish) pulse(c, x - 35, y, color, unheld / 0.231, 41 * amount);
-          if (hit.finish) burst(c, x + 9, y - 16, (unheld - 0.044) / 0.33, "#f3ca76");
-        }
+      const { x: at, y } = target(plan, stage, hit);
+      if ((!mini || hit.shatter) && !(plan.search && (hit.absorbed || hit.crit || hit.finish)))
+        fragments(c, hit, route, at, y, ground, d, feedback, mini);
+      if (hit.absorbed && !hit.amount && hit.id === 1)
+        rebound(c, at, y, ground, d, incoming(plan, stage, hit, at, y), stage);
+      const tint = hit.absorbed ? "#88e9ff" : color;
+      const duration = feedback ? (hit.finish ? 0.142 : hit.crit ? 0.118 : 0.094) : 0.037;
+      const u = (elapsed - hit.at) / (plan.search ? duration * 0.77 : duration);
+      if (u < 1) {
+        const size = amount * (plan.search ? 0.804 : 1) * (mini ? 1.073 : 1);
+        const aim = incoming(plan, stage, hit, at, y);
+        glance(c, at, y, tint, u, aim, size, stage, hit.id);
       }
-      if (chapter || (mini && hit.lane)) continue;
+
+      // At 175px across, stack-free handoff on each beat leaves room for
+      // the actual shot. It also lets both support roles show their hits.
+      if (chapter || (mini && hit !== stage.last)) continue;
       const q = d / 0.6;
       c.save();
       c.globalAlpha *= clamp(1.88 - 1.95 * q);
+      const lane = mini ? 0 : hit.lane;
+      const labelX = x + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + lane * 19;
+      const labelY = plan.hunt
+        ? Math.max(175, stage.ey + 55 - 38 * q - lane * 47)
+        : stage.ey - 3 - (mini ? 25 : 46) * q - lane * 55;
+      const through = hit.absorbed && hit.amount;
+      if (through && !mini) text(c, "甲 −" + hit.absorbed, labelX - 47, labelY, 24, "#98eaff", "left");
       text(
         c,
-        hit.absorbed && !hit.amount ? "甲 −" + hit.absorbed : (hit.crit ? "暴击 " : "−") + hit.amount,
-        x + (plan.hunt ? 220 : mini ? 140 : 142) + 23 * q + hit.lane * 19,
-        plan.hunt ? Math.max(175, y + 55 - 38 * q - hit.lane * 47) : y - 3 - 46 * q - hit.lane * 55,
-        (mini ? 44 : 27) * amount,
+        hit.absorbed && !hit.amount
+          ? "甲 −" + hit.absorbed
+          : (through && mini ? "破甲 −" : hit.crit ? "暴击 " : "−") + hit.amount,
+        labelX + (through && !mini ? 59 : 0),
+        labelY,
+        (mini ? (through ? 43 : 46) : 27) * amount,
         hit.absorbed && !hit.amount ? "#98eaff" : hit.crit ? "#ffda78" : color,
+        through && !mini ? "left" : "center",
       );
       c.restore();
     }
@@ -786,9 +1264,41 @@ const Expedition = (() => {
       sheetHeight * size,
     );
   }
-  function quarry(c, plan, i, x, y, hero, t, p, age, dead, last, mini) {
+  // Local marks on the near antler, plate, beak and raised claw during
+  // counter/normal/heavy responses (poses 10..14). Include the leap in
+  // the projection. In particular the owl lifts during its own attack.
+  const quarryMarks = [
+    [
+      [-67, 96],
+      [-77, 96],
+      [-66, 96],
+      [-82, 97],
+      [-80, 96],
+    ],
+    [
+      [-73, 101],
+      [-73, 101],
+      [-73, 101],
+      [-73, 101],
+      [-65, 87],
+    ],
+    [
+      [-21, 134],
+      [-22, 125],
+      [-36, 126],
+      [-36, 138],
+      [-13, 116],
+    ],
+    [
+      [-78, 66],
+      [-78, 66],
+      [-78, 66],
+      [-78, 66],
+      [-64, 66],
+    ],
+  ];
+  function quarryPose(plan, i, x, y, t, p, age, dead, last) {
     const h = plan.hunt,
-      spec = H.beasts[i],
       ended = p >= h.finish;
     const walk = p < 0,
       retreat = !h.win && ended ? clamp((p - h.finish) / 0.6) : 0;
@@ -824,6 +1334,21 @@ const Expedition = (() => {
         (hurt ? Math.sin(Math.PI * clamp(age / (stagger ? 0.35 : 0.151))) * (stagger ? 29 : 18) : 0) -
         leap * 66,
       oy = y - Math.sin(leap * Math.PI) * 26 + dead * 16;
+    return { frame, ox, oy, ready, d, hit, leap, retreat, stagger };
+  }
+  function quarry(c, plan, i, x, y, hero, t, p, age, dead, last, mini) {
+    const spec = H.beasts[i];
+    const { frame, ox, oy, ready, d, hit, leap, retreat, stagger } = quarryPose(
+      plan,
+      i,
+      x,
+      y,
+      t,
+      p,
+      age,
+      dead,
+      last,
+    );
     c.save();
     c.globalAlpha = (1 - dead * dead) * (1 - retreat);
     c.fillStyle = "#0906179c";
@@ -865,22 +1390,9 @@ const Expedition = (() => {
       } else if (hit) slash(c, ox - 43, oy - (i === 0 ? 59 : 47), (d + 0.092) / 0.244, tone, false);
     }
     c.restore();
-    if (stagger) {
-      const u = clamp(age / 0.36);
-      for (let j = 0; j < 8; j++) {
-        const vx = Math.cos(j * 7.1) * u * 105;
-        const vy = -Math.sin(Math.PI * u) * (0.3 + j * 0.079) * 143 + 66 * u;
-        c.save();
-        c.translate(ox - 22 + vx, oy - 87 + vy);
-        c.rotate(j + 11 * u);
-        c.fillStyle = tone;
-        c.globalAlpha = 1 - u * u;
-        c.fillRect(-5, -11, 9, 18);
-        c.restore();
-      }
-      if (!mini) text(c, "破防", ox + 20, oy - 167 - u * 31, 26, "#ffdd8d");
-    }
+    if (stagger && !mini) text(c, "破防", ox + 20, oy - 167 - clamp(age / 0.36) * 31, 26, "#ffdd8d");
   }
+
   function meter(c, x, y, w, h, u, tint, lag = u) {
     c.fillStyle = "#050914ea";
     c.fillRect(x - 3, y - 3, w + 6, h + 6);
@@ -1106,9 +1618,11 @@ const Expedition = (() => {
       weather = chapter ? chapter.time + route * 3.82 : ((l % 1000) + k) * 8,
       t = chapter ? 7 + chapter.time * 0.71 : ((l % 1000) + Scenic.tick(p)) * 8;
     const y = baseLine[route];
-    const x =
-      255 + a * 285 + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0) - (stats?.retreat || 0) * 131;
-    const enemy = 965 - a * (hunt ? 231 : search ? 224 : elite ? 212 : 246);
+    const back = stats?.retreat || 0;
+    const approach = (a - 1) * 285 - back * 131;
+    const x = 540 + approach + plan.orders.offset[0] - (hunt ? 34 : search ? 17 : 0);
+    const gap = hunt ? 231 : search ? 224 : elite ? 212 : 246;
+    const enemy = 965 - a * gap;
     const rescueFrame = incident ? FrostWayside.sample(incident, p, x, enemy, y) : null;
     const ex = enemy + (rescueFrame?.impulse ?? 0);
     const advance = chapter || stats?.stopped ? 0 : clamp((k - 0.91) / 0.09) * 94;
@@ -1147,7 +1661,7 @@ const Expedition = (() => {
     c.save();
     c.scale(canvas.width / width, canvas.height / (mini ? 412 : 480));
     c.translate(0, mini ? -53 : 0);
-    c.imageSmoothingQuality = "high";
+    c.imageSmoothingQuality = mini ? "medium" : "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
     const angle = mini && !chapter && Scenic.watch(plan, route, y, k, feedback);
@@ -1164,7 +1678,11 @@ const Expedition = (() => {
       c.scale(impulse, impulse);
       c.translate(-ex, -ey);
     }
-    if (image.naturalWidth) c.drawImage(plate(image, route), -pan, -6, 1250, 491);
+    if (image.naturalWidth) {
+      c.imageSmoothingQuality = "low";
+      c.drawImage(plate(image, route, mini), -pan, -6, 1250, 491);
+      c.imageSmoothingQuality = mini ? "medium" : "high";
+    }
     Scenic.horizon(c, route, weather, pan, y, mini, s.tideworks?.stage === 3, scene.fleet);
     Stage.mast(c, cast, route, y, weather, pan, mini);
     if (scene.signal) Scenic.relay(c, scene.signal, pan, y, weather, k, s.paused, mini, feedback);
@@ -1189,29 +1707,60 @@ const Expedition = (() => {
         badge,
       );
     }
-    if (walk && (!stats?.stopped || stats.retreat)) Scenic.footfall(c, route, x + advance, y, t, 0.81, mini);
+    const rest = back >= 1;
+    const gait = walk && !rest && !mini && feedback;
+    const stage = {
+      mini,
+      feedback,
+      route,
+      gait,
+      rest,
+      back: back > 0,
+      approach: approach + advance,
+      closing: (a - 1) * gap,
+      last,
+      start: (l % 1000) * 8,
+      enemy: ex,
+      lead: x,
+      ey,
+      ground: y,
+      deck: y - (rescueFrame?.lift ?? 0),
+      ordinary: route !== 3 && !hunt && !search && !elite,
+      lights: [],
+    };
+    if (last) {
+      const flash = clamp(1 - (elapsed - last.at) / 0.16);
+      const at = target(plan, stage, last);
+      illuminate(
+        stage,
+        at.x,
+        at.y,
+        last.absorbed ? "#a1dceb" : Q.party[last.id].color,
+        (last.finish ? 0.79 : last.crit ? 0.652 : 0.49) * flash ** 2,
+        143,
+      );
+    }
     for (let lane = 2; lane >= 1; lane--) {
       const id = plan.actors[lane];
       if (id === undefined) continue;
       const ax = x + plan.orders.offset[lane] + advance,
         ay = y - (lane === 1 ? 3 : 7);
-      support(c, cast.actors[lane], ax, ay, ex - 34, ey, t + lane * 0.431, p, plan, walk, feedback, mini);
+      support(c, cast.actors[lane], ax, ay, t + lane * 0.431, p, plan, walk, stage);
     }
     if (search && sentries.assets())
-      sentries.strike(c, plan, route, ex, y, x, t, p, age, dead, last, mini, stats);
+      sentries.strike(c, plan, route, ex, y, x, t, p, age, dead, last, mini, stats, feedback);
     else if (elite && scene.image.naturalWidth)
       Stage.captain(c, scene.image, plan, route, ex, y, x, t, p, last, age, dead, feedback, mini, chapter);
     else if (dead < 1) {
       if (hunt) quarry(c, plan, route, ex, y, x, t, p, age, dead, last, mini);
-      else
-        adversary(c, plan, route, ex, y - (rescueFrame?.lift ?? 0), t, p, walk, age, dead, last, x, feedback);
+      else adversary(c, plan, ex, y - (rescueFrame?.lift ?? 0), t, p, walk, age, dead, last, x, stage);
     }
-    duel(c, plan, x, y, t, p, walk, advance, ex - 35, ey, cast.actors[0], feedback, mini);
+    duel(c, plan, x, y, t, p, walk, advance, cast.actors[0], stage);
     if (incident) rescue.front(c, incident, rescueFrame, x, y, plan.orders.offset, mini, feedback);
     if (chapter) Stage.ending(c, chapter, y);
     if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini);
     Scenic.foreground(c, route, weather, pan, mini);
-    impact(c, plan, ex, ey, p, mini, route, y, feedback, chapter, elapsed);
+    impact(c, plan, p, chapter, elapsed, stage);
     if (angle) c.restore();
     // Measurements below this point are in stage coordinates, so the
     // nameplate and the two hunt meters never drift with the background.
@@ -1270,7 +1819,14 @@ const Expedition = (() => {
       c.fillRect(at - size / 2, top + 3, size * trail, 8);
       c.fillStyle = boss ? "#f77832" : "#c94439";
       c.fillRect(at - size / 2, top + 3, (size * hp) / plan.health, 8);
-      text(c, plan.name + (mini ? "" : "  " + hp), at, top - 9, mini ? 36 : 22, boss ? "#ffce7f" : "#fff3d2");
+      text(
+        c,
+        plan.name + (mini ? "" : "  " + hp),
+        at,
+        top - 9,
+        mini ? 36 : 22,
+        boss ? "#ffce7f" : "#fff3d2",
+      );
     } else if (dead > 0) {
       const v = clamp(age / 0.76);
       light(c, ex, y - 34, 55, "#ffb240", 1 - v * 0.76);
@@ -1289,7 +1845,13 @@ const Expedition = (() => {
           c,
           Q.names[route] +
             (spoils ? " +" + spoils : "已满") +
-            (mini ? "" : route === 3 ? "　潮晶" + (glass ? " +" + glass : "已满") : boss ? "　首领击破" : ""),
+            (mini
+              ? ""
+              : route === 3
+                ? "　潮晶" + (glass ? " +" + glass : "已满")
+                : boss
+                  ? "　首领击破"
+                  : ""),
           at + 30,
           (angle ? y * angle.scale + angle.dy : y) - 99 - v * 31,
           mini ? 42 : 29,

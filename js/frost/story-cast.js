@@ -79,314 +79,614 @@ const FrostCast = (() => {
     c.restore();
   }
 
-  // Each rank family is visible on the shoulder, with the chosen talent
-  // repeated in the gem. Tint the fittings, never the face or clothes.
-  function brooch(c, actor, x, y, metal) {
-    const { rank, id, trait } = actor;
-    const tint = trait === 1 ? accent[id] : colors[id];
+  // The atlas exposes both ends of the actual instrument. Work in stage
+  // units, so a clasp keeps the same scale as its wearer in the tiny card.
+  const alloys = [
+    { rim: "#4d261f", body: "#955231", face: "#c78249", shine: "#f1c38c" },
+    { rim: "#242a38", body: "#455363", face: "#8399ac", shine: "#dce6de" },
+    { rim: "#422021", body: "#85502d", face: "#c99348", shine: "#f5d893" },
+  ];
+  const talent = (actor) => (actor.trait === 1 ? accent : colors)[actor.id];
+  function setting(c, x, y, r, metal, tone) {
     c.save();
     c.translate(x, y);
-    if (rank >= 4 && id === 1) {
-      for (let j = 0; j < 3; j++) petal(c, -3, -2, 3.26 + j * 0.387, 41 - j * 5, j % 2 ? tint : "#427456");
-    } else if (rank >= 4 && id === 2) {
-      for (let j = 0; j < 3; j++)
-        crystal(c, -17 + j * 13, -13 - j * 2, 9 + 5 * (j % 2), j % 2 ? tint : "#6b8cb7");
-    } else if (rank >= 4 && id === 5) {
-      for (let j = 0; j < 3; j++) {
-        const phase = j * 0.71;
-        line(c, "#d6bc74", 2.43, -6, -4, -23 - 9 * Math.cos(phase), -11 - j * 7);
-        disc(c, -23 - 9 * Math.cos(phase), -11 - j * 7, 3.72, tint);
-      }
-    } else if (rank >= 4 && id === 4) {
-      for (let j = 0; j < 3; j++) {
-        line(c, "#452517", 7.386, -21 + j * 7, -13 + j * 5, -30 + j * 7, 5 + j * 5);
-        line(c, "#ebcb85", 4.671, -21 + j * 7, -13 + j * 5, -30 + j * 7, 5 + j * 5);
-      }
-    } else if (rank >= 5) {
-      for (let n = 0; n < 3; n++) {
-        const high = n * 10;
-        poly(
-          c,
-          metal,
-          [-4, 8 - high * 0.35, -30 + high * 0.35, -1 - high, -15 + high * 0.29, -3 - high, 4, -6],
-          "#321e15",
-          1.45,
-        );
-        line(c, "#ffebbd", 1.75, -28 + high * 0.34, -1 - high, -4, -2 - high * 0.35);
-      }
-    }
-    const crest =
-      id === 3
-        ? [-17, -15, 15, -17, 19, 1, 0, 24, -20, 5]
-        : [-20, 0, -11, -16, 10, -19, 23, -8, 15, 9, 3, 19, -14, 11];
-    poly(c, metal, crest, "#331f21", 2.45);
-    poly(c, "#171e2b", [-13, -1, -3, -12, 14, -9, 12, 1, 4, 11, -9, 7]);
-    line(c, "#fff0b8", 2.41, -11, -14, 8, -16);
-    crystal(c, 2, -0.7, rank > 5 ? 8.9 : 6.95, tint);
-    if (rank === 8) halo(c, tint, 2, 0, 24, 0.51);
-    if (rank >= 3)
-      for (let n = 0; n < ((rank - 1) % 3) + 1; n++) disc(c, 1 + 6 * n, 14 - 3 * n, 2.4, "#feecb7");
+    c.scale(r, r);
+    // Gold cut rim, recessed bed and the returning facet of the stone.
+    poly(c, metal.face, [0, -1.41, 1.19, -0.24, 0.67, 0.87, -0.28, 1.32, -1.17, 0.14], metal.rim, 0.36);
+    poly(c, "#211c21", [0, -1.15, 0.97, -0.19, 0.55, 0.78, -0.25, 1.06, -0.93, 0.08]);
+    poly(c, tone, [0, -0.95, 0.78, -0.18, 0.17, 0.85, -0.73, 0.09]);
+    poly(c, "#150e2299", [-0.73, 0.09, 0.19, -0.11, 0.78, -0.18, 0.17, 0.85]);
+    poly(c, "#fff8d6dd", [0, -0.95, 0.08, -0.31, -0.73, 0.09]);
     c.restore();
   }
-  function equipment(c, actor, frame) {
-    if (!actor || actor.rank < 2) return;
-    const { rank, id, trait } = actor;
-    const unit = 0.342;
-    const x = frame[6] / unit,
-      y = -frame[7] / unit,
-      tx = frame[8] / unit,
-      ty = -frame[9] / unit,
-      hx = frame[10] / unit,
-      hy = -frame[11] / unit;
-    const tint = trait === 1 ? accent[id] : colors[id];
-    const metal = c.createLinearGradient(-17, -15, 21, 21);
-    metal.addColorStop(0, rank < 4 ? "#c17b42" : rank < 6 ? "#52769d" : "#dc8f34");
-    metal.addColorStop(0.35, rank < 4 ? "#cba476" : rank < 6 ? "#f5ffff" : "#fff1a7");
-    metal.addColorStop(0.64, rank < 4 ? "#77432b" : rank < 6 ? "#718eaf" : "#ce7530");
-    metal.addColorStop(1, rank < 4 ? "#563734" : rank < 6 ? "#37516d" : "#6f321c");
+  function band(c, x, y, r, w, metal, color = metal.face) {
+    // Sheet rolled around a circular shaft. The thin dark lip keeps the
+    // silver strip legible on top of an already sunlit iron barrel.
+    const l = x - w * 0.5;
+    c.fillStyle = metal.rim;
+    c.fillRect(l - 0.47, y - r, w + 0.94, 2 * r);
+    c.fillStyle = color;
+    c.fillRect(l, y - r * 0.85, w, 1.39 * r);
+    c.fillStyle = "#20151f5c";
+    c.fillRect(l, y + 0.04 * r, w, 0.46 * r);
+    c.fillStyle = metal.shine;
+    c.fillRect(l - 0.12, y - r * 0.69, w + 0.24, r * 0.32);
+  }
+  function brooch(c, actor, metal, tone, small) {
+    const { rank, id } = actor;
+    const wing = rank >= 5;
+    if (small) {
+      // Fewer than nine pixels across in the watch. Keep the stepped
+      // silhouette and branch colour rather than subpixel scratchwork.
+      if (wing) poly(c, metal.body, [-11, 1, -13, -4, -7, -3, -8, -8, 1, -6, -2, 4], metal.face, 1);
+      disc(c, 0, 0, rank < 4 ? 6 : 7, metal.rim);
+      disc(c, 0, -0.6, rank < 4 ? 4.9 : 5.8, metal.face);
+      disc(c, 0, 0, rank < 4 ? 3.7 : 4.4, "#23232a");
+      crystal(c, 0, 0, rank < 6 ? 2.12 : 2.87, tone, metal.body);
+      return;
+    }
+    const shield = id === 3;
+    // A shoulder clasp is mounted on the near pauldron, never the face.
+    c.rotate(-0.12);
+    if (wing) {
+      if (id === 4) {
+        for (let j = 0; j < 3; j++) {
+          const x = -10.8 + j * 2.72,
+            y = -2 + j * 1.31;
+          line(c, "#241819", 3.4, x, y + 4, x + 3.4, y - 3.69);
+          line(c, metal.face, 2.2, x, y + 4, x + 3.4, y - 3.69);
+          line(c, metal.shine, 0.81, x - 0.4, y + 2.56, x + 2.78, y - 3.32);
+          line(c, metal.rim, 1.34, x + 2.32, y - 2.4, x + 4.13, y - 1.48);
+        }
+      } else if (id === 2) {
+        for (let j = 0; j < 3; j++) {
+          const x = -10.16 + j * 3.91,
+            y = -3.83 - 2.33 * j;
+          poly(c, metal.face, [-6, 3, x, y, 1.35, -1], metal.rim, 0.88);
+          poly(c, j === 1 ? tone : metal.shine, [-4, 1, x, y, x + 3, y + 2]);
+        }
+      } else {
+        for (let j = 0; j < 3; j++) {
+          const x = -13.12 + j * (id === 1 ? 1.47 : 2.17),
+            y = 0.93 - j * 3.4;
+          if (id === 5) {
+            line(c, metal.rim, 2.28, x + 1, y, -1, -1);
+            line(c, metal.face, 1.24, x + 1, y, -1, -1);
+            disc(c, x + 1.75, y, 1.26, j === 1 ? tone : metal.shine);
+          } else {
+            poly(c, metal.body, [-3, 5, x + 2, y + 3, x, y, -4, -2], metal.rim, 0.99);
+            poly(c, id === 1 ? "#65794d" : metal.face, [x, y, x + 5, y + 1.86, -3, 0, -4, -2]);
+            line(c, metal.shine, 0.73, x + 0.35, y + 0.25, -4, -0.25 - j * 0.88);
+          }
+        }
+      }
+    }
+    const rim = shield
+      ? [-6.7, -4.4, 0, -7.27, 6.6, -4.2, 5.75, 2.44, 0, 8.6, -5.79, 2.28]
+      : [-6.37, -2.61, -1.48, -6.73, 3.39, -5.49, 6.45, -1.02, 4.9, 4.1, -1.53, 6.46, -6.21, 2.92];
+    if (rank < 4) c.scale(0.81, 0.81);
+    c.translate(0, 0.79);
+    poly(c, "#251820", rim, "#1c1820", 1.15);
+    c.translate(0, -0.79);
+    poly(c, metal.body, rim, metal.rim, 0.65);
+    poly(c, metal.face, rim.slice(0, 8).concat(1, 0, -5, 1));
+    line(c, metal.shine, 1.13, rim[0], rim[1], rim[2], rim[3]);
+    line(c, metal.shine, 0.75, rim[2], rim[3], rim[4], rim[5]);
+    c.scale(0.75, 0.75);
+    poly(c, "#252329", rim, metal.shine, 0.42);
+    if (rank >= 4 && !small) {
+      for (let j = 0; j < (rank % 2 ? 3 : 2); j++) {
+        const a = -2.53 + 1.11 * j;
+        disc(c, 5.78 * Math.cos(a), 5.78 * Math.sin(a), 0.82, metal.shine);
+      }
+    }
+    setting(c, 0, 0, rank >= 7 ? 4.16 : rank >= 3 ? 3.28 : 2.46, metal, tone);
+    if (rank === 8 && !small) line(c, "#fff4d8", 0.64, -1.91, -1.39, 0.94, -2.97);
+  }
+  // Both ends of the bow are exported nocks. Its bent handle sits 7.13
+  // units forward of their centre. Fit each limb independently of the draw.
+  function nocks(c, rank, m, tone) {
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(1, side);
+      poly(
+        c,
+        m.body,
+        [-2.26, 38.91, -1.3, 42.81, 1.15, 47.4, 1.9, 44.9, 0.21, 41.21, 0.18, 38.12],
+        m.rim,
+        0.68,
+      );
+      line(c, m.shine, 0.92, 1.1, 46.3, -0.49, 40.64);
+      if (rank >= 5) {
+        poly(c, m.face, [0.19, 39.4, -0.59, 33.99, 2.71, 27.6, 3, 34.1], m.rim, 0.63);
+        poly(c, tone, [0, 35.36, 2.48, 28.57, 1.92, 33.4]);
+        for (let j = 0; j < 2; j++) line(c, m.shine, 0.82, -2.2, 39.09 + j * 1.57, 0.52, 39.53 + j * 1.57);
+      }
+      if (rank >= 7) {
+        poly(c, m.body, [6.82, 11, 10.6, 9.64, 12.4, 16.6, 8, 24.9, 8.4, 16.5], m.rim, 0.77);
+        poly(c, m.shine, [9.4, 11.5, 11.6, 16.6, 8.3, 23.9, 10.3, 15.8]);
+        setting(c, 8.7, 13.49, 1.93, m, tone);
+      }
+      c.restore();
+    }
+  }
+  function cage(c, rank, m, tone) {
+    band(c, -17.31, 0, 3.1, 3.1, m);
+    if (rank >= 5) band(c, -11.9, 0, 4.3, 2.51, m, tone);
+    for (const s of [-1, 1]) {
+      c.save();
+      c.scale(1, s);
+      poly(c, m.body, [-15.4, 0.4, -11.94, 5.6, -3.6, 9, 2.76, 8.4, -5.79, 5.4], m.rim, 0.66);
+      poly(c, m.shine, [-13.55, 3, -3.65, 7.6, 2.76, 8.4, -4.8, 8.3]);
+      if (rank >= 7) {
+        poly(c, m.face, [-8, 4.3, -4.6, 8.7, 2.92, 12.2, -0.43, 7.6], m.rim, 0.53);
+        poly(c, tone, [-5.5, 6.5, 0.17, 9.4, 1.64, 11.1, -2.92, 8.9]);
+      }
+      c.restore();
+    }
+    if (rank >= 5) setting(c, -2, 0, 3.8, m, tone);
+  }
+  // Cut out the near arm before gilding the shield or soundbox behind it.
+  // Each occluder clips separately, so crossing two bones doesn't reopen
+  // a hole at the elbow. No pixel readback from the viewport or atlas.
+  function cover(c, x, y, u, v, r, cx, cy, reach) {
+    const dx = u - x,
+      dy = v - y;
+    const at = saturate(((cx - x) * dx + (cy - y) * dy) / Math.max(0.01, dx * dx + dy * dy));
+    if ((x + at * dx - cx) ** 2 + (y + at * dy - cy) ** 2 > (r + reach) ** 2) return;
+    const a = Math.atan2(v - y, u - x) - Math.PI / 2;
+    c.beginPath();
+    const margin = reach + 3;
+    c.moveTo(cx - margin, cy - margin);
+    c.lineTo(cx + margin, cy - margin);
+    c.lineTo(cx + margin, cy + margin);
+    c.lineTo(cx - margin, cy + margin);
+    c.closePath();
+    c.moveTo(u + Math.cos(a) * r, v + Math.sin(a) * r);
+    c.arc(u, v, r, a, a + Math.PI);
+    c.arc(x, y, r, a + Math.PI, a + tau);
+    c.closePath();
+    c.clip("evenodd");
+  }
+  function sleeve(c, pose, x, y, reach) {
+    cover(c, pose[4], -pose[5], pose[6], -pose[7], 4.64, x, y, reach);
+  }
+  function quarter(c, frame, pose) {
+    const yaw = pose[8],
+      roll = pose[9];
+    c.translate(frame[10], -frame[11] - roll * 8.12 * Math.sin(yaw));
+    c.rotate(-roll);
+    c.scale(Math.cos(yaw), 1);
+  }
+
+  function behindArm(c, frame, pose, r) {
+    const [, , , , ex, ey, hx, hy] = pose;
+    const tx = frame[8],
+      ty = frame[9],
+      x = frame[10],
+      y = -frame[11];
+    cover(c, frame[6], -frame[7], ex, -ey, 5.31, x, y, r);
+    sleeve(c, pose, x, y, r);
+    cover(c, hx - 0.416 * (tx - hx), -hy + 0.416 * (ty - hy), tx, -ty, 2.25, x, y, r);
+    cover(c, tx - 2, -ty, tx + 2, -ty, 8.5, x, y, r);
+    quarter(c, frame, pose);
+  }
+  function buckler(c, frame, pose, rank, m, tone) {
     c.save();
-    c.scale(unit, unit);
+    behindArm(c, frame, pose, 21);
+    const n = rank >= 7 ? 8 : 4;
+    for (let i = 0; i < n; i++) {
+      const r = i % (n / 2) === 0 ? (rank >= 5 ? 20 : 14) : i % 2 === 0 ? 11 : 9.8;
+      poly(c, m.face, [-2.38, -6.2, -2.78, -r * 0.63, 0, -r, 2.68, -r * 0.66, 1.93, -5.61], m.rim, 0.58);
+      poly(c, m.shine, [0, -r, -2.45, -r * 0.65, -1.49, -7, 0, -8.1]);
+      c.rotate(tau / n);
+    }
+    disc(c, 0, 0, 7.6, m.rim);
+    arc(c, 0, 0, 6.8, 0, tau, m.face, 1.65);
+    arc(c, 0, 0, 6.72, -2.98, -1.05, m.shine, 1.3);
+    if (rank >= 5)
+      for (let j = 0; j < 8; j++)
+        disc(c, 5.29 * Math.sin((j * tau) / 8), 5.29 * Math.cos((j * tau) / 8), 0.7, m.shine);
+    setting(c, 0, 0, rank >= 7 ? 4.5 : 3.6, m, tone);
+    c.restore();
+    if (rank >= 5) setting(c, frame[8], -frame[9], rank >= 7 ? 2.9 : 2.19, m, tone);
+  }
+  function rose(c, rank, m, tone) {
+    // Bridge and strings keep their natural wood. Inlay only the pegbox,
+    // the exposed half of the rim and the rose under the plucking hand.
+    arc(c, 1.8, 0, 11.1, 1.8, 4.7, m.rim, 1.73);
+    arc(c, 1.8, 0, 11.3, 1.8, 4.7, m.face, 1.06);
+    if (rank >= 5) {
+      arc(c, 6.42, 0, 5, 0, tau, m.rim, 1.78);
+      for (let i = 0; i < 6; i++) {
+        const q = (i * tau) / 6;
+        arc(c, 6.42 + 2.22 * Math.cos(q), 2.22 * Math.sin(q), 2.21, 0, tau, i % 2 ? tone : m.shine, 0.59);
+      }
+      arc(c, 6.42, 0, 4.97, 0, tau, m.face, 1);
+      for (let j = 0; j < 3; j++) line(c, "#ffe5b48a", 0.44, -4.1, j * 1.44 - 1.41, 19.5, j * 1.39 - 1.39);
+    }
+    for (let i = 0; i < (rank >= 7 ? 6 : 2); i++) {
+      const x = 48.2 - i * 1.14,
+        y = i % 2 === 0 ? -5.2 : 5.2;
+      line(c, m.rim, 1.62, x, 0, x, y);
+      disc(c, x, y, 1.76, m.body);
+      disc(c, x - 0.35, y - 0.4, 1.11, i < 2 ? tone : m.shine);
+    }
+    if (rank >= 7) setting(c, 49.7, 0, 2.15, m, tone);
+  }
+  // At a 175px watch the original nock and cutting edge can be thinner
+  // than half a pixel. Follow actual projected tool pins. No enlarged
+  // weapon silhouettes, additive flashes or coloured outlines.
+  function smallTool(c, id, frame, pose) {
+    const x = frame[8],
+      y = -frame[9];
+    let u = frame[10],
+      v = -frame[11];
+    if (id === 3) {
+      // The other pin is the kite shield. Start at the mace hand.
+      u = pose[6];
+      v = -pose[7];
+    }
+    const length = Math.hypot(x - u, y - v);
+    if (length < 8) return;
+    c.save();
+    c.translate(u, v);
+    c.rotate(Math.atan2(y - v, x - u));
+    if (id === 1) {
+      c.scale(length / 89.6, 1);
+      for (const end of [0, 1]) {
+        c.save();
+        c.translate(end ? 89.6 : 0, 0);
+        c.scale(end ? -1 : 1, 1);
+        c.beginPath();
+        c.moveTo(3, 0);
+        c.bezierCurveTo(15, 4, 22, 13, 37, 10);
+        c.strokeStyle = "#d7b67bbd";
+        c.lineWidth = 2.4;
+        c.stroke();
+        c.restore();
+      }
+    } else {
+      const start = id === 3 ? 4 : id === 5 ? length * 0.33 : 2;
+      const end = id === 3 ? length - 7 : length - 1;
+      const drop = id === 4 ? -1.6 : 0;
+      line(c, "#241c20a8", 4.1, start, 1.7 + drop, end, 1.7);
+      line(c, id === 0 || id === 2 ? "#daeeeeca" : "#e6bd84bc", 2.4, start, -0.7 + drop, end, -0.7);
+    }
+    c.restore();
+  }
+  function equipment(c, actor, frame, pose, small = false) {
+    if (!actor) return;
+    if (small) smallTool(c, actor.id, frame, pose);
+    if (actor.rank < 2) return;
+    const { rank, id } = actor;
+    const m = alloys[rank < 4 ? 0 : rank < 6 ? 1 : 2],
+      tone = talent(actor);
+    const tx = frame[8],
+      ty = -frame[9],
+      hx = frame[10],
+      hy = -frame[11];
+    const angle = Math.atan2(ty - hy, tx - hx);
+    const length = Math.hypot(tx - hx, ty - hy);
+    c.save();
     c.lineJoin = "round";
     c.lineCap = "round";
-    brooch(c, actor, x, y, metal);
+    c.save();
+    const vx = pose[4] - frame[6],
+      vy = pose[5] - frame[7];
+    sleeve(c, pose, frame[6], -frame[7], 17);
+    c.translate(frame[6] + 0.173 * vx, -frame[7] - 0.172 * vy + 0.84);
+    c.rotate(-vx / 75);
+    brooch(c, actor, m, tone, small);
+    c.restore();
     if (rank >= 3) {
-      const gold = rank < 6 ? "#dfc798" : "#ffe199";
+      c.save();
       switch (id) {
-        case 0: {
-          const turn = Math.atan2(ty - hy, tx - hx),
-            d = Math.hypot(tx - hx, ty - hy);
-          c.save();
+        case 0:
           c.translate(hx, hy);
-          c.rotate(turn);
-          if (rank >= 6) {
-            poly(c, "#ffae414d", [8, -7, d, 0, 8, 8]);
-            line(c, tint, 2.8, 9, -5, d, 0);
+          c.rotate(angle);
+          if (rank >= 5) {
+            poly(c, m.rim, [2, -1.65, length * 0.8, 0, 2, 1.66]);
+            poly(c, rank >= 7 ? tone : m.face, [5, -0.83, length * 0.75, 0, 5, 0.54]);
+            line(c, m.shine, 0.67, 6.4, -1.61, length * 0.61, -0.44);
           }
-          poly(c, gold, [-6, -2, -8, -25, 6, -15, 15, 0, 6, 15, -8, 25, -6, 2], "#7d3d1a", 2);
-          crystal(c, 3, 0.25, 7, tint, "#87382a");
-          c.restore();
-          break;
-        }
-        case 1:
-          petal(c, tx, ty, -2.44, 22, gold);
-          petal(c, tx, ty, -1.71, 17, tint);
-          if (rank >= 5) petal(c, tx, ty, -3.21, 17, "#87c56c");
-          break;
-        case 2:
-          if (rank >= 5) arc(c, tx, ty, 22, -2.7, 1.6, gold, 2.7);
-          crystal(c, tx, ty, rank >= 6 ? 17 : 12, tint);
-          break;
-        case 3:
-          if (hx !== undefined) {
+          for (const side of [-1, 1]) {
             c.save();
-            c.translate(hx, hy);
-            c.scale(0.59, 1);
-            arc(c, 0, 0, 34, 0, tau, gold, 4.1);
-            for (let j = 0; j < 6; j++) {
-              c.rotate(tau / 6);
-              poly(c, gold, [0, -46, 7, -25, -7, -25]);
-            }
-            crystal(c, 0, 0, 12, tint);
+            c.scale(1, side);
+            poly(c, m.body, [0, 1.82, -2.67, 6.6, 0, 11.1, 1.44, 8.2, 5.4, 2.05], m.rim, 0.71);
+            poly(c, m.shine, [0, 11.1, -1.13, 6.1, 2.24, 1.86, 1.52, 6.47]);
+            if (rank >= 7) line(c, tone, 0.83, 1.52, 7.5, 5.5, 2.64);
             c.restore();
           }
-          if (rank >= 5)
-            for (let j = 0; j < 4; j++)
-              crystal(c, tx + 11 * Math.cos(j * 1.57), ty + 11 * Math.sin(j * 1.57), 5, tint);
+          setting(c, 2.86, 0, rank >= 7 ? 3.6 : 2.83, m, tone);
+          break;
+        case 1:
+          c.translate((hx + tx) / 2, (hy + ty) / 2);
+          c.rotate(angle + Math.PI / 2);
+          c.scale(1, length / 89.6);
+          nocks(c, rank, m, tone);
+          break;
+        case 2:
+          c.translate(tx, ty);
+          c.rotate(angle);
+          cage(c, rank, m, tone);
+          break;
+        case 3:
+          buckler(c, frame, pose, rank, m, tone);
           break;
         case 4:
-          c.save();
           c.translate(tx, ty);
-          c.rotate(Math.atan2(ty - hy, tx - hx));
-          for (let j = 0; j < (rank >= 6 ? 3 : 2); j++) {
-            const r = 10 + 2 * j;
-            line(c, "#673317", 7, -15 * j, -r, -15 * j, r);
-            line(c, j === 1 ? tint : gold, 3.6, -15 * j, -r, -15 * j, r);
+          c.rotate(angle + Math.atan2(3.799, 58.61));
+          if (rank >= 5) band(c, -15.76, 0, 4.2, 2.5, m);
+          if (rank >= 7) {
+            band(c, -23.61, 0, 3.8, 1.79, m, tone);
+            line(c, m.shine, 0.79, -23.79, -2.68, -5.3, -2.72);
           }
-          c.restore();
+          band(c, -9.8, 0, 4.3, 2.17, m, tone);
+          band(c, -4.9, 0, 5.42, 1.88, m);
+          band(c, -1.27, 0, 6.44, 2.48, m);
+          line(c, "#211a20", 1.09, -0.07, -3.1, -0.07, 3.12);
           break;
         case 5:
-          arc(c, hx, hy, 24, 0, tau, gold, 2.48);
-          if (rank >= 5)
-            for (let j = 0; j < 8; j++)
-              disc(c, hx + 24 * Math.cos((j * tau) / 8), hy + 24 * Math.sin((j * tau) / 8), 3, tint);
-          petal(c, tx, ty, -1.6, 20, tint);
-          petal(c, tx, ty, -1.04, 15, gold);
+          sleeve(c, pose, hx, hy, 53);
+          c.translate(hx, hy);
+          c.rotate(angle);
+          rose(c, rank, m, tone);
           break;
       }
-      if (rank >= 7) halo(c, tint, tx, ty, rank === 8 ? 33 : 21, rank === 8 ? 0.8 : 0.5);
+      c.restore();
+      if (rank === 8) {
+        // Pinpoint catch light on the metal only. Leave the surrounding
+        // silhouette dark enough to distinguish an actual release.
+        const h = id === 5 || id === 3 || id === 0;
+        const x = h ? hx : tx,
+          y = h ? hy : ty;
+        halo(c, tone, x, y, id === 3 ? 8.5 : 6.1, small ? 0.36 : 0.44);
+      }
     }
     c.restore();
   }
 
-  function support(c, actor, sx, sy, ex, ey, shot, p, feedback, mini) {
-    const { id, trait } = actor;
-    const d = p - shot.launch,
-      v = saturate(d / (shot.at - shot.launch));
-    const focus = saturate((d + 0.26) / 0.26);
-    const tone = trait === 1 ? accent[id] : colors[id];
-    const cx = sx + (ex - sx) * v,
-      cy = sy + (ey - sy) * v;
-    if (mini && !feedback) return;
+  function bowSight(c, x, y, u, trait, mini) {
+    if (trait !== 1 || u <= 0) return;
+    const r = 9.4 + 12.6 * (1 - u);
     c.save();
-    c.lineCap = "round";
-    if (d < 0 && id === 1) {
-      const x = sx - 3;
-      line(c, tone, 2.1, x - 17, sy, x + 2, sy);
-      if (trait === 1) {
-        const r = 9 + 23 * (1 - focus);
-        arc(c, ex, ey, r, 0, tau, "#a7f8bdc2", 1.6);
-        for (let n = 0; n < 4; n++) {
-          const q = (n * Math.PI) / 2;
-          line(
-            c,
-            tone,
-            1.4,
-            ex + (r + 4) * Math.sin(q),
-            ey + (r + 4) * Math.cos(q),
-            ex + (r - 5) * Math.sin(q),
-            ey + (r - 5) * Math.cos(q),
-          );
-        }
-      }
-    }
-    if (d < 0 && id === 2) {
-      const x = sx,
-        y = sy;
-      c.globalAlpha *= focus;
-      if (trait === 1) {
-        arc(c, x, y, 23, -2.45, 1.39, tone, 3);
-        arc(c, x - 3, y, 28, -2.68, 1.26, tone, 1.4);
-      } else if (trait === 0) {
-        for (let n = 0; n < 4; n++) {
-          const q = (n * tau) / 4 + 0.41 * focus;
-          petal(c, x, y, q, n % 2 ? 19 : 28, "#b2f3ff");
-        }
-      }
-      for (let n = 0; n < 3; n++) {
-        const q = (n * tau) / 3 + focus * 1.55;
-        crystal(c, x + 31 * Math.sin(q), y + 22 * Math.cos(q), 4, tone);
-      }
-    }
-    if (d >= 0 && id === 4) {
-      const age = saturate(d / 0.33);
-      if (feedback && !mini) {
-        for (let n = 0; n < 5; n++) {
-          const u = saturate((age - n * 0.06) * 1.22);
-          const r = (3 + 12 * u) * (1 + n * 0.08);
-          c.globalAlpha = 0.39 * fade(u);
-          disc(
-            c,
-            sx + 16 * u + n * 8,
-            sy - 34 * u + 7 * Math.sin(n * 28 + u),
-            r,
-            trait === 1 ? "#ffbe81" : "#cedbea",
-          );
-        }
-        if (trait === 0)
-          for (let j = 0; j < 2; j++) {
-            const u = saturate((d - j * 0.062) / 0.27);
-            c.save();
-            c.translate(sx - 61 - u * 44, sy - 7 - 46 * Math.sin(u * 3.1) + 55 * u * u);
-            c.rotate(u * 8 + j);
-            c.globalAlpha = fade(u);
-            c.fillStyle = "#7e401e";
-            c.fillRect(-5, -3, 10, 6);
-            c.fillStyle = "#ffe49a";
-            c.fillRect(-5, -2, 10, 3);
-            c.restore();
-          }
-      }
-      if (trait === 1 && age < 1) {
-        c.globalAlpha = fade(age) * 0.83;
-        for (let n = 0; n < 4; n++) {
-          const h = (n - 1.5) * Math.sin(age * 2.71) * 14;
-          line(c, "#f9cc8d", 1.6, sx + 15, sy - h * 0.16, sx + 57 + 13 * n, sy + h);
-        }
-      }
-    }
-    if (feedback && d >= 0 && v < 1) {
-      c.globalAlpha = fade(v);
-      if (id === 1) {
-        const a = cy - 17 * Math.sin(v * Math.PI);
-        if (trait === 0)
-          for (let n = 0; n < (mini ? 2 : 6); n++)
-            petal(
-              c,
-              cx - 26 - n * 11,
-              a + Math.sin(v * 7 + n * 2) * (n * 2 + 7),
-              2.89 + Math.cos(n) * 0.64,
-              14 - 0.95 * n,
-              tone,
-            );
-        else if (trait === 1) for (const k of [-1, 1]) line(c, tone, 2, cx - 42, a + k * 9, cx - 18, a);
-      }
-      if (id === 2 && trait === 1) {
-        const x = cx - 22,
-          y = cy - 39 * Math.sin(v * Math.PI);
-        arc(c, x, y, 26, -1.35, 1.35, "#b39aff", 4);
-        arc(c, x, y, 28, -1.23, 1.23, "#cfffff", 2);
-      }
-      if (id === 5) {
-        for (let j = 0; j < (mini ? 2 : 5); j++) {
-          const u = saturate(v - j * 0.035);
-          const x = sx + (ex - sx) * u - 23,
-            y = sy + (ey - sy) * u;
-          const swing = Math.sin(u * 6 + j * 1.4);
-          if (trait === 1) note(c, x, y + 36 * swing, 0.24 + swing * 0.48, 13, tone);
-          else if (trait === 0)
-            arc(c, x - 27 * j, y + swing * 12, 22 + 18 * u, -0.69, 0.69, "#a88bec", 3 - j * 0.43);
-          else if (j < 3) note(c, x, y + 21 * swing, 0.075 + swing * 0.32, 9, tone);
-        }
-      }
+    c.globalAlpha *= fade(u) * 0.73;
+    for (const k of [-1, 1]) {
+      const start = k < 0 ? Math.PI : 0;
+      arc(c, x, y, r, start - 0.67, start + 0.67, "#b4e9c4", mini ? 2 : 1.16);
+      line(c, "#c0e1b3", 1.286, x + k * (r + 2.7), y, x + k * (r - 3.314), y);
     }
     c.restore();
   }
-  function front(c, actor, x, y, ex, ey, shot, d, feedback, mini) {
-    if (!shot || d < -0.21 || d > 0.23) return;
-    const { trait, id } = actor,
-      col = trait === 1 ? accent[id] : colors[id];
+  function frost(c, x, y, u, trait, tone, mini) {
+    const focus = 0.37 + 0.63 * u;
+    c.save();
+    c.translate(x, y);
+    c.globalAlpha *= focus;
+    halo(c, tone, 0, 0, 11 + 7 * focus, focus * 0.531);
+    if (trait === 1) {
+      c.rotate(-0.44 + u * 0.94);
+      const r = 19 - 5 * u;
+      c.beginPath();
+      c.moveTo(r * 0.11, -r);
+      c.bezierCurveTo(r * 1.31, -r * 0.484, r * 1.42, r * 0.477, -r * 0.18, r);
+      c.bezierCurveTo(r * 0.885, r * 0.293, r * 0.84, -r * 0.386, r * 0.11, -r);
+      c.fillStyle = "#a6ceffcd";
+      c.fill();
+      arc(c, -r * 0.057, 0, r * 1.031, -0.573, 0.691, "#e1ffff", 0.81);
+    } else if (trait === 0) {
+      c.rotate(0.51 - u * 0.72);
+      for (let n = 0; n < 6; n++) {
+        c.rotate(tau / 6);
+        const r = n % 2 ? 10 : 16.3;
+        poly(c, n === 2 ? "#99dfff" : "#a6dbff", [-1.35, -5, 0, -r * focus - 3, 1.51, -5]);
+      }
+    }
+    for (let n = 0; n < (mini ? 2 : 4); n++) {
+      const turn = n * 1.56 + u * 0.966;
+      const r = 7 + 17 * (1 - u) + (n % 2) * 3;
+      c.save();
+      c.rotate(turn);
+      crystal(c, 0, -r, 1.631 + 0.922 * u, tone);
+      c.restore();
+    }
+    c.restore();
+  }
+  function report(c, x, y, a, sx, sy, d, tone, trait, mini) {
+    const fire = saturate(1 - d / 0.077);
+    if (fire > 0) {
+      // The short jet recoils with the muzzle; the detached powder cloud
+      // stays where the charge fired. The pan flashes at the breech.
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      const length = fire * (trait === 1 ? 40 : 33);
+      c.globalAlpha *= Math.sqrt(fire);
+      halo(c, "#db6029", 3, 0, 19, 0.74);
+      halo(c, tone, -53, 1, 9, 0.58);
+      poly(c, "#dc6a28c0", [
+        0,
+        -3.61,
+        length * 0.4,
+        -7.91,
+        length * 0.37,
+        -3,
+        length,
+        0,
+        length * 0.42,
+        3,
+        length * 0.58,
+        6.8,
+        1,
+        2.26,
+      ]);
+      poly(c, "#ffe5ad", [
+        0,
+        -2.892,
+        length * 0.36,
+        -2.23,
+        length * 0.83,
+        0,
+        length * 0.19,
+        1.746,
+        0,
+        2.31,
+      ]);
+      c.restore();
+    }
+    if (mini || d >= 0.36) return;
+    const alpha = c.globalAlpha;
+    for (let n = 0; n < 5; n++) {
+      const t = saturate((d - 0.016 * n) / 0.286);
+      if (t === 0 || t === 1) continue;
+      const h = sx + 9 + n * 4 + (11 + 2.1 * n) * t,
+        v = sy - (21 + 3 * n) * t + 5 * Math.sin(n * 2.942 + t * 2);
+      const r = (4 + 13 * t) * (0.83 + 0.09 * n);
+      const smoke = c.createRadialGradient(h, v, 0, h, v, r);
+      smoke.addColorStop(0, t < 0.292 ? "#ffbb7f" : "#bbb0a7");
+      smoke.addColorStop(0.546, "#a39c94a9");
+      smoke.addColorStop(1, "#b5b0a500");
+      c.globalAlpha = alpha * fade(t) * 0.25;
+      c.fillStyle = smoke;
+      c.fillRect(h - r, v - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < (trait === 1 ? 8 : 5); i++) {
+      const t = saturate(d / (0.154 + i * 0.023));
+      if (t === 1) continue;
+      const back = trait === 0 && i === 2;
+      const vx = back ? -22 : 31 + 16 * Math.sin(3.533 * i);
+      const h = sx + (back ? -54 : 5) + vx * t,
+        v = sy - (back ? 32 : 18 * Math.cos(1.843 * i)) * t + 17 * t * t;
+      c.globalAlpha = alpha * (1 - t);
+      line(c, i % 2 ? "#f9a35e" : tone, 0.88, h, v, h - vx * 0.079, v + 1.23);
+    }
+  }
+  function strings(c, frame, pose, x, y, age, tone, mini) {
+    const phase = age < 0 ? saturate(age / 0.254 + 1) : saturate(1 - age / 0.192);
+    if (phase <= 0) return;
+    c.save();
+    c.translate(x, y);
+    sleeve(c, pose, frame[10], -frame[11], 28);
+    c.translate(frame[10], -frame[11]);
+    c.rotate(Math.atan2(frame[11] - frame[9], frame[8] - frame[10]));
+    c.globalAlpha *= phase;
+    const swing = age < 0 ? phase : Math.sin(age * 114) * phase;
+    for (const k of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(-4.7, k * 1.52);
+      c.quadraticCurveTo(8, k * 1.78 + 4.9 * swing, 27, k * 1.7);
+      c.strokeStyle = k === 1 ? tone : "#ffe5ab";
+      c.lineWidth = mini ? 1.259 : 0.852;
+      c.stroke();
+    }
+    halo(c, tone, 6, 0, 9, 0.422);
+    c.restore();
+  }
+  // Draw from the hand while winding up, then leave the free projectile
+  // and its smoke at the actual release point, independent of recovery.
+  function support(c, actor, frame, pose, x, y, sx, sy, ex, ey, d, feedback, mini) {
+    if (!feedback) return;
+    const { id, trait } = actor,
+      tone = talent(actor);
+    const u = saturate((d + 0.26) / 0.26);
     c.save();
     c.lineCap = "round";
-    if (id === 3 && trait === 1) {
-      const u = saturate((d + 0.21) / 0.44);
-      c.globalAlpha = 0.96 * fade(u);
-      for (let n = 0; n < 4; n++) {
-        const a = -0.96 + n * 0.49;
-        const b = a + 0.408;
-        const r = 47 + 7 * fade(u),
-          cx = x + 21,
-          cy = y - 78;
-        const points = [
-          cx + r * Math.cos(a),
-          cy + r * Math.sin(a),
-          cx + (r + 6) * Math.cos(a),
-          cy + (r + 6) * Math.sin(a),
-          cx + (r + 6) * Math.cos(b),
-          cy + (r + 6) * Math.sin(b),
-          cx + r * Math.cos(b),
-          cy + r * Math.sin(b),
-        ];
-        poly(c, "#7ad2fde0", points, "#e2f9ff", 1.31);
+    if (id === 1 && d < 0) bowSight(c, ex, ey, u, trait, mini);
+    if (id === 2 && d < 0) frost(c, sx, sy, u, trait, tone, mini);
+    if (id === 4 && d >= 0) {
+      const a = Math.atan2(frame[11] - frame[9], frame[8] - frame[10]) + Math.atan2(3.799, 58.61);
+      report(c, x + frame[12], y - frame[13], a, sx, sy, d, tone, trait, mini);
+    }
+    if (id === 5) strings(c, frame, pose, x, y, d, tone, mini);
+    c.restore();
+  }
+
+  // The barrier springs from the front rail of the kite shield. Its
+  // curvature, pitch and occlusion are those of the actual wooden board.
+  function ward(c, frame, pose, u, mini, feedback) {
+    if (u <= 0 || u >= 1) return;
+    c.save();
+    behindArm(c, frame, pose, 38);
+    const strength = fade(u);
+    const spread = 2.4 + 5 * strength;
+    const r = 17.7 - 4.71 * Math.tan(pose[8]);
+    const edge = c.createLinearGradient(-6, -29, 8, 37);
+    edge.addColorStop(0, "#519cb010");
+    edge.addColorStop(0.21, "#78d4fa");
+    edge.addColorStop(0.4, "#d1f9ff");
+    edge.addColorStop(0.67, "#86dcfe");
+    edge.addColorStop(1, "#1c609012");
+    c.globalAlpha *= strength * (feedback ? 0.89 : 0.49);
+    c.beginPath();
+    c.moveTo(-3, -31);
+    c.quadraticCurveTo(r + spread + 7, -19, r + spread, -3);
+    c.quadraticCurveTo(r + spread - 2, 19, -3, 36);
+    c.quadraticCurveTo(r - 1, 12, r - 1, -17);
+    c.closePath();
+    const glass = c.createLinearGradient(-3, 4, r + spread, 4);
+    glass.addColorStop(0, "#10305100");
+    glass.addColorStop(0.52, "#278ec642");
+    glass.addColorStop(0.84, "#75c8fb62");
+    glass.addColorStop(1, "#e3ffff10");
+    c.fillStyle = glass;
+    c.fill();
+    c.beginPath();
+    c.moveTo(-3, -31);
+    c.quadraticCurveTo(r + spread + 7, -19, r + spread, -3);
+    c.quadraticCurveTo(r + spread - 2, 19, -3, 36);
+    c.strokeStyle = edge;
+    c.lineWidth = mini ? 2.83 : 1.56;
+    c.stroke();
+    if (!mini && feedback) {
+      c.beginPath();
+      c.moveTo(8, -25);
+      c.quadraticCurveTo(r + spread + 8.5, -15, r + spread + 3, -4);
+      c.quadraticCurveTo(r + spread + 2, 7, r - 3, 19);
+      c.lineWidth = 0.73;
+      c.stroke();
+    }
+    c.restore();
+  }
+  function front(c, actor, frame, pose, x, y, shot, d, block, feedback, mini) {
+    if (!shot && block < 0) return;
+    const { trait, id } = actor;
+    const col = talent(actor);
+    c.save();
+    c.translate(x, y);
+    c.lineCap = "round";
+    if (id === 3 && (trait === 1 || block >= 0)) {
+      const u = block >= 0 ? 0.27 + 0.73 * block : (d + 0.21) / 0.44;
+      ward(c, frame, pose, u, mini, feedback);
+    }
+    if (shot && d >= -0.364 && d < 0.171) {
+      const charge = d < 0 ? 1 + d / 0.364 : 1 - d / 0.171;
+      const strength = charge ** (shot.finish ? 0.62 : 1.8);
+      c.globalAlpha *= strength * (feedback ? 0.89 : 0.386);
+      const x = frame[8],
+        y = -frame[9];
+      if (id === 0) {
+        const a = frame[10],
+          b = -frame[11];
+        const g = c.createLinearGradient(a, b, x, y);
+        g.addColorStop(0, col + "00");
+        g.addColorStop(0.36, col + "7a");
+        g.addColorStop(0.87, col);
+        g.addColorStop(1, "#fff2c9");
+        line(c, g, shot.finish ? 2.626 : 1.116, a, b, x, y);
       }
-    } else if (id === 0 && trait === 0) {
-      const u = saturate((d + 0.11) / 0.3);
-      c.globalAlpha = 0.83 * fade(u);
-      for (const k of [-1, 1]) {
-        const a = -1.04 + 1.15 * u;
-        arc(c, x - 12, y - 72, 91 + 9 * k, a, a + 0.65, "#ffe5a8", 1.95);
-      }
-    } else if (trait >= 0 && d >= 0) {
-      const u = saturate(d / 0.23);
-      c.globalAlpha = fade(u);
-      for (let n = 0; n < (mini ? 4 : 7); n++) {
-        const a = (n - 3) * 0.36;
-        if (id === 3) {
-          arc(c, ex, ey, 14 + u * (52 + 13 * n), a - 0.135, a + 0.14, col, 3.8 * (1 - u) + 0.49);
-        } else {
-          const x = ex + u * (50 + 37 * Math.cos(n * 13)) * Math.cos(a),
-            y = ey + 95 * u * Math.sin(a);
-          poly(c, col, [x - 12, y - 4, x + 13 * Math.cos(a), y + 13 * Math.sin(a), x - 7, y + 3]);
-          if (feedback && !mini) line(c, "#fff0b7", 1.4, x, y, x - 28 * Math.cos(a), y - 28 * Math.sin(a));
+      if (feedback) {
+        halo(
+          c,
+          col,
+          x,
+          y,
+          shot.finish ? 14 : id === 3 ? 7 : 5,
+          0.26 + 0.35 * saturate(Math.abs(d) / 0.052),
+        );
+        if (id === 3 && trait === 0 && d >= 0) {
+          const u = d / 0.171;
+          arc(c, x + 2, y, 4 + 16 * u, -1.344, 0.96, col, (mini ? 3.1 : 1.784) * (1 - u) + 0.38);
         }
       }
     }
@@ -458,5 +758,5 @@ const FrostCast = (() => {
     }
     c.restore();
   }
-  return { equipment, support, front, transfer, poly, disc, line, halo, arc, crystal, petal };
+  return { equipment, support, front, transfer, poly, disc, line, halo, arc, crystal, petal, note, talent };
 })();

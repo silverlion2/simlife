@@ -7,7 +7,10 @@ const fs = require("node:fs"),
   sharp = require("sharp");
 const assert = require("node:assert/strict");
 const { bake, out, modes } = require("./frost-troupe/bake");
-const { timeline } = require("./frost-troupe/pose");
+const { timeline, project } = require("./frost-troupe/pose");
+const { floor } = require("./frost-troupe/foes");
+const { kit } = require("./render-frost-ballads");
+const make = require("./frost-troupe/actor");
 const root = path.resolve(__dirname, "..");
 const destination = process.env.FROST_TROUPE_DEST ? path.resolve(process.env.FROST_TROUPE_DEST) : root;
 const MAX = 4096;
@@ -30,12 +33,95 @@ function layout(group) {
       entries.push([entry, shelf.x, shelf.y]);
       shelf.x += entry.width;
     }
-    height += height % 2;
+    // The contact shadow keeps the same crop coordinates at 1/4 scale.
+    height = Math.ceil(height / 4) * 4;
     if (height <= MAX && (!best || width * height < best.width * best.height))
       best = { width, height, entries };
   }
   assert(best, "No 4096×4096 layout for group " + group[0].id);
   return best;
+}
+
+// A spear held clear of the body is not the target. At each chest height
+// follow the first connected opaque span, including a gauntlet in front
+// of the cuirass. Keep these taps in model space so display scale and
+// formation can change without needing the original cut-outs at run time.
+function chest(entry, pixels, scale) {
+  const row = [];
+  const { origin, foot, width, height } = entry;
+  for (let y = 68; y <= 92; y += 2) {
+    const v = Math.round(foot - y * scale);
+    let edge = origin;
+    if (v >= 0 && v < height) {
+      for (let u = origin; u < width && u - edge <= scale * 3; u++) {
+        if (pixels[(v * width + u) * 4 + 3] >= 127) edge = u;
+      }
+    }
+    row.push(Math.round((edge - origin) / scale));
+  }
+  return row;
+}
+
+// Keep the pressure patch on the support face when the ankle pitches.
+// A flat sabaton bears on most of its sole; a rolling heel or root leaves
+// only a short curved edge. A soft 0.35-unit band excludes the upper.
+function pressure(foot) {
+  const low = floor(foot),
+    m = foot.matrix.elements;
+  let left = Infinity,
+    right = -Infinity;
+  for (const mesh of foot.children) {
+    const a = mesh.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const y = m[1] * a[i] + m[5] * a[i + 1] + m[9] * a[i + 2] + m[13];
+      if (y > low + 0.35) continue;
+      const x = m[0] * a[i] + m[4] * a[i + 1] + m[8] * a[i + 2] + m[12];
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  }
+  return [Math.round((left + right) * 5) / 10, Math.round(Math.max(0, low) * 10) / 10];
+}
+
+// --pack can read older caches without elbow guides. A new boot roll
+// can leave the weapon unchanged, so check both anchors against the
+// source skeleton before publishing any coordinates or images.
+function guides(A, member) {
+  const rig = make(A, member.id);
+  const groups = {};
+  for (const { mode, k, pins, contact, profile } of member.clips) {
+    assert.equal(contact?.length, 4, "Rebake missing foot anchors for actor " + member.id);
+    rig.pose([mode, k]);
+    const row = [-1, 1].flatMap((side) => pressure(rig.root.getObjectByName("boot" + side)));
+    const { anchors, tool, pegs } = rig.data;
+    const solved = [...anchors, project(tool.muzzle || tool.tip)].flat();
+    assert(
+      solved.every((n, i) => Math.abs(n - pins[i]) <= 0.00501) &&
+        pegs
+          .map(project)
+          .flat()
+          .every((n, i) => Math.abs(n - contact[i]) <= 0.00501),
+      member.id + " " + mode + " " + k + " stale pose cache",
+    );
+    if (member.id < 6) {
+      const elbow = rig.root.getObjectByName("upper1").position;
+      for (const point of [elbow.toArray(), tool.hands[1]])
+        for (const n of project(point)) row.push(Math.round(n * 10) / 10);
+      if (member.id === 3) {
+        const { y, z } = rig.root.getObjectByName("shield").rotation;
+        row.push(Math.round(y * 1000) / 1000, Math.round(z * 1000) / 1000);
+      }
+    }
+    if (profile) {
+      assert.equal(profile.length, 13);
+      row.push(...profile);
+    }
+    assert(row.every(Number.isFinite));
+    const poses = (groups[mode] ??= []);
+    assert.equal(poses.length, k);
+    poses.push(row);
+  }
+  return groups;
 }
 
 async function pack() {
@@ -53,10 +139,15 @@ async function pack() {
     return member;
   });
   const files = new Map();
+  const A = kit();
   const sheets = [],
     actors = [];
   for (let atlas = 0; atlas < 4; atlas++) {
     const group = all.slice(atlas * 3, atlas * 3 + 3);
+    for (const member of group) {
+      if (member.id < 6) continue;
+      for (const entry of member.clips) entry.enemyScale = member.scale;
+    }
     const { width, height, entries } = layout(group);
     const pixels = Buffer.alloc(width * height * 4);
     for (const [entry, x, y] of entries) {
@@ -65,6 +156,8 @@ async function pack() {
         .raw()
         .toBuffer({ resolveWithObject: true });
       assert.deepEqual([info.width, info.height, info.channels], [entry.width, entry.height, 4]);
+      if (entry.enemyScale && (entry.mode === "attack" || (entry.mode === "recoil" && entry.k === 0)))
+        entry.profile = chest(entry, data, entry.enemyScale);
       const stride = info.width * 4;
       for (let k = 0; k < info.height; k++)
         data.copy(pixels, 4 * (x + width * (y + k)), stride * k, stride * (k + 1));
@@ -98,7 +191,7 @@ async function pack() {
         assert.equal(sequence.length, k);
         sequence.push(box);
       }
-      actors.push({ atlas, scale: member.scale, clips });
+      actors.push({ atlas, scale: member.scale, clips, guides: guides(A, member) });
     }
   }
   // One line per frame keeps regenerated changes readable in version control.
@@ -107,12 +200,15 @@ async function pack() {
     "// Generated by scripts/render-frost-troupe.js. Each row starts with the crop x y w h,",
     "// origin x and ground y in pixels. The next four (x,rise) pairs are the shoulder,",
     "// weapon tip, grip and projectile origin in world units, relative to ground.",
+    "// Parallel guides give sole centres and clearance, then near elbow and wrist for companions,",
+    "// and shield yaw and roll in radians for the shield bearer. Enemy attack",
+    "// and first recoil frames store chest depth samples at heights 68,70,...,92.",
     "const FrostPilgrims = {",
     "  sheets: " + JSON.stringify(sheets) + ",",
     "  timeline: " + JSON.stringify(timeline) + ",",
     "  actors: [",
   ];
-  for (const { atlas, scale, clips } of actors) {
+  for (const { atlas, scale, clips, guides } of actors) {
     lines.push(`    { atlas: ${atlas}, scale: ${scale}, clips: {`);
     for (const [name, frames] of Object.entries(clips)) {
       lines.push(
@@ -121,6 +217,9 @@ async function pack() {
         "      ],",
       );
     }
+    lines.push("    }, guides: {");
+    for (const [name, rows] of Object.entries(guides))
+      lines.push("      " + name + ": " + JSON.stringify(rows) + ",");
     lines.push("    } },");
   }
   lines.push("  ],", "};", 'if (typeof module !== "undefined") module.exports = FrostPilgrims;', "");
