@@ -125,6 +125,8 @@
 2. 改看西岸 08，隔壁 04 是铁匠铺。商路再加 2 铁，合计每战增加 5 铁，原来的住户也保住了环境。对照[西岸空地](screenshots/west-berth.webp)和[矿场建成预览](screenshots/iron-quay.webp)。
 3. 确认西岸矿场，再在东岸 09 建伐木场。初始材料够用，未开市时每战的木材从 6 变成 9，铁矿从 2 变成 7。[两处建成后的霜港](screenshots/new-works.webp)。
 
+按 B 再按 W 走到灯市，面向铁匠铺往左看。对照同一处街角[开工前](screenshots/quay-before.webp)和[完工后](screenshots/quay-after.webp)的景象，矿场的绞架、灯窗和料斗都能从街上看见。
+
 已有建筑也能选别的地块，先检查换址加升级的合计变化。只想调整商路，点「只搬迁或互换」把两个地址带到街区规划，确认后免费调位。开市赠货只领一次，城日收益按当前小队的远征安排估算。十五类建筑的三档外观都能提前看，包括[三级市集](screenshots/roof-market.webp)和[扩建后的老城](screenshots/ward-night.webp)。
 
 ## 南堤街区
