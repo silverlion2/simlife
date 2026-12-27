@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+PRODUCT = "烬誓 · 霜港"
 HOST = {"linux": "linux", "win32": "windows"}.get(sys.platform)
 VERIFY = r"""
 const asar = require("@electron/asar");
@@ -21,7 +22,7 @@ const fs = require("node:fs"), assert = require("node:assert/strict");
 const bundle = process.argv[1];
 const identity = JSON.parse(asar.extractFile(bundle, "package.json").toString("utf8"));
 const original = require("./package.json");
-for (const key of ["name", "version", "main"]) assert.equal(identity[key], original[key], key);
+for (const key of ["name", "version", "main", "productName"]) assert.equal(identity[key], original[key], key);
 const expected = ["main.js","preload.js","classic.html",...require("./scripts/build-frost.js")];
 for (const file of expected) {
   assert(asar.extractFile(bundle, file).equals(fs.readFileSync(file)), file);
@@ -105,7 +106,9 @@ def build(platform, destination, stage):
         f"--config.{short}.executableName=FrostHarbor",
     ]
     if windows:
-        command.append("--config.win.signExecutable=false")
+        # Keep the original profile name inside app.asar. Only the title
+        # of the Windows binary changes, so existing saves remain visible.
+        command += ["--config.win.signExecutable=false", "--config.productName=" + PRODUCT]
     electron = os.environ.get("FROST_" + platform.upper() + "_ELECTRON")
     if platform == HOST and not electron:
         electron = "node_modules/electron/dist"
@@ -117,6 +120,9 @@ def build(platform, destination, stage):
     folder = out / (short + "-unpacked")
     executable = "FrostHarbor.exe" if windows else "FrostHarbor"
     check_executable(folder / executable, windows)
+    if windows:
+        subprocess.run(["node", "scripts/verify-frost-resources.js", str(folder / executable), PRODUCT],
+                       check=True)
     asar = folder / "resources/app.asar"
     for name in ["LICENSE.electron.txt", "LICENSES.chromium.html", "locales/zh-CN.pak",
                  "resources.pak", "icudtl.dat", "resources/app.asar"]:
