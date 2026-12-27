@@ -378,7 +378,16 @@ Art.staffwork = (() => {
   let previous = null,
     drag = 0;
   function track(c, chest, arms) {
-    const h = bendHistory.get(c) ?? { first: V(), last: V(), front: Q(), rear: Q(), hand: V(), origin: V() };
+    // A photo or contact probe can pose the same instant twice. Keep
+    // the last distinct sample separate so an extra pose cannot feed
+    // its own elbow back into the solver. Neither buffer owns a joint.
+    const history = bendHistory.get(c) ?? { prior: null, now: null };
+    if (history.now && history.now.age !== c.age) {
+      const spare = history.prior;
+      history.prior = history.now.age < c.age ? history.now : null;
+      history.now = spare;
+    }
+    const h = (history.now ??= { first: V(), last: V(), front: Q(), rear: Q(), hand: V(), origin: V() });
     const a = arms[0];
     h.slide = nudge.subVectors(a.fist.position, a.weapon.position)
       .dot(probePoint.copy(up).applyQuaternion(a.weapon.quaternion));
@@ -389,7 +398,7 @@ Art.staffwork = (() => {
     h.front.copy(chest.quaternion).multiply(arms[0].upper.quaternion).multiply(arms[0].lower.quaternion);
     h.rear.copy(chest.quaternion).multiply(arms[1].upper.quaternion).multiply(arms[1].lower.quaternion);
     h.age = c.age;
-    bendHistory.set(c, h);
+    bendHistory.set(c, history);
     previous = null;
   }
   function elbowGuide(arm, chest, hand, rod, ref, history) {
@@ -489,10 +498,10 @@ Art.staffwork = (() => {
     restAxis.lerp(brace.set(-0.372, 0.904, -0.117), tight).normalize();
     restSpan = mix(0.619, 0.528, tight);
     rest.setFromUnitVectors(up, restAxis).multiply(roll.setFromAxisAngle(up, 0.243));
+    // Carry both wrists with the moving torso, including the first and
+    // last frame of a measured swing. Tight guard uses the original gap.
+    neutral.z += clamp(upper.rotation.x * 0.817, 0, 0.14) * (1 - tight) * (1 - rise);
     if (arms) {
-      // A running torso pitches into a stationary shaft. Carry the two
-      // wrists forward by the same small fraction, except in tight guard.
-      neutral.z += clamp(upper.rotation.x * 0.817, 0, 0.14) * (1 - tight) * (1 - rise);
       solve(upper, arms, neutral, rest, 0, restSpan);
       Art.polearms.rollGuard(arms[1]);
     }
@@ -873,12 +882,16 @@ Art.staffwork = (() => {
     }
     grip.copy(station).addScaledVector(axis, slide);
     const offset = swivel(grip, planned, p, k, slide, short, c.parts[0].mode, m);
-    previous = bendHistory.get(c);
+    const history = bendHistory.get(c);
+    previous = history?.now.age === c.age ? history.prior : history?.now;
     if (previous?.age > c.age) previous = null;
     drag = previous ? min(18, 0.107 / max(0.002, c.age - previous.age)) : 0;
     solve(upper, arms, grip, planned, offset, mix(restSpan, slide - trail, k));
     if (m.preview || age) clearPath(m, body, upper, arms, offset);
     if (age > 0) carryBack(upper, arms, c);
+    // Let the rear vambrace turn away from the ribs as the point comes
+    // down. Keep the palm fixed and leave room for the collision solve.
+    if (k < 0.472) Art.polearms.rollGuard(b, 1 - ease(k / 0.472));
     braceAgainst(actor, upper, arms);
     if (m.preview || age) liftClear(arms);
     track(c, upper, arms);
