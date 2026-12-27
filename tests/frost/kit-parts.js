@@ -7,6 +7,7 @@ const earned = require("./gadgets-browser");
 const F = require("../../js/frost/model");
 const A = require("../../js/frost/arsenal");
 const K = require("../../js/frost/kits");
+const L = require("../../js/frost/livery");
 const W = require("../../js/frost/writ");
 const P = require("./homecoming");
 
@@ -35,6 +36,10 @@ function fixture(first, blank = false) {
     piece = s.bag[i];
     assert(g.lockItem(i));
     assert(K.transfer(g, false, [i]));
+    // A long page name and an earned outfit must leave room for the loupe,
+    // all twelve slots and a possible note about a lost set threshold.
+    assert(K.rename(g, 0, "暮林雪原守望者第一队战戟"));
+    assert(L.save(g, 1, L.sample(4)));
   }
   s.paused = true;
   s.time = Date.now();
@@ -129,6 +134,32 @@ async function connect({ context, origin, key, ready, act, check, saved }, first
         .map((b) => b.dataset.act),
     );
     assert.deepEqual(blocked, []);
+    if (!first) {
+      assert.equal(await page.locator(".kit-tabs button.active b").getAttribute("title"), t.before.p.name);
+      assert((await page.locator(".kit-preserve").innerText()).includes(L.active(s).name));
+      const clipped = await page.locator(".armory").evaluate((panel) => {
+        const rect = (q) => panel.querySelector(q).getBoundingClientRect();
+        const view = panel.closest("#content").getBoundingClientRect();
+        const failures = [];
+        if (rect(".level-banner").right > rect(".outfit-preview .loupe").left) failures.push("page title");
+        const keys = panel.querySelectorAll(
+          ".rack button, .lv-compare, .kit-picker .pair button, .kit-review .pair button",
+        );
+        for (const b of keys) {
+          const r = b.getBoundingClientRect();
+          if (
+            r.left < view.left - 1 ||
+            r.top < view.top - 1 ||
+            r.bottom > view.bottom + 1 ||
+            r.right > view.right + 1 ||
+            !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          )
+            failures.push(b.dataset.act);
+        }
+        return failures;
+      });
+      assert.deepEqual(clipped, []);
+    }
   };
   return { g, s, piece, main, trial, label, page, click, camera, figure, crop, state, compare };
 }
@@ -156,6 +187,12 @@ async function inspect(env, first) {
     await compare(trial(0));
     assert.equal(await camera(), "100%");
     await shot(page, "alternate");
+    const costume = await figure();
+    await click("dressOriginal");
+    await compare(trial(0));
+    await click("dressOriginal");
+    assert((await figure()) === costume, "restoring the pinned look changed the item, pose or crop");
+    await state();
     // Resize in place on a row well below the best score. A monitor
     // change must not leave its active item outside the scroll container.
     const front = trial(0).list;

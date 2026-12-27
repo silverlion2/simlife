@@ -1201,7 +1201,7 @@ const FrostArmory = (() => {
       ? "战徽预览 · " + slots[slot]
       : tab === 5
         ? kit
-          ? kit.p.name + " · " + suffix
+          ? `<b class="kit-tag" title="${kit.p.name}">${kit.p.name}</b>${suffix}`
           : "当前配装"
         : bagItem
           ? "试穿预览"

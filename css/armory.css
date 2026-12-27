@@ -1331,6 +1331,40 @@
   font-size: 12px;
   color: #c8bdac;
 }
+/* Reserve room for the loupe. The state and compare button stay visible
+   even if a long page name has to be read on the adjacent selected tab. */
+#window:not(.inspecting) #content .armory:has(.kit-tabs) .level-banner {
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 7px;
+  margin-inline: 7px 46px;
+}
+.armory:has(.kit-tabs) .level-banner > span {
+  display: flex;
+  min-width: 0;
+  letter-spacing: normal;
+  align-items: center;
+}
+#content .armory:has(.kit-tabs) .lv-compare {
+  flex: none;
+  font-size: 13px;
+  margin-left: 7px;
+}
+.level-banner .kit-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+  font-weight: inherit;
+  border-right: 1px solid #9d8452;
+  margin-right: 7px;
+  padding-right: 7px;
+}
+@media (max-width: 1160px) {
+  .level-banner:has(.lv-compare) .kit-tag {
+    display: none;
+  }
+}
 .kit-facts,
 .kit-right {
   font-size: 14px;
@@ -1653,6 +1687,10 @@
 }
 #content .armory small.kit-preserve {
   color: #eac787;
+}
+.kit-preserve span {
+  display: inline-block;
+  color: var(--muted);
 }
 #content .kit-picker .pair,
 #content .kit-review .pair {
@@ -2044,6 +2082,28 @@
   }
   #content .armory:has(.locker,.weight-bench) .quick-stats strong {
     font-size: 18px;
+  }
+  /* Full style and set-break notes must fit above the two actions. */
+  #content .armory:has(.kit-tabs) .quick-stats {
+    padding-block: 3px;
+    margin-bottom: 6px;
+  }
+  #content .kit-picker header {
+    margin-bottom: 6px;
+  }
+  #content .kit-picker .locker .pair {
+    margin: 5px 0 0;
+  }
+  #content .armory:has(.kit-tabs) .quick-stats > div {
+    display: flex;
+    gap: 1px 5px;
+    flex: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+  }
+  #content .armory:has(.kit-tabs) .quick-stats small {
+    letter-spacing: normal;
   }
   #content .armory:has(.locker,.weight-bench) .gear-nav {
     margin-bottom: 5px;

@@ -453,7 +453,8 @@ const FrostLocker = (() => {
   function summary(g, t) {
     const part = t.list.slot;
     const style = A.profile(t.after.equip[part]);
-    const held = FrostLivery.active(g.s)?.parts[part];
+    const look = FrostLivery.active(g.s);
+    const cover = look?.parts[part] ? `<span>常驻外观优先 · ${look.name}</span>` : "";
     const finish = [A.names[part][style.skin], A.dyes[style.dye][0], A.surface(part)[style.polish][0]].join(
       " · ",
     );
@@ -470,7 +471,7 @@ const FrostLocker = (() => {
       return `<div title="${notes[i]}"><span>${name}</span><strong>${a} <i>→</i> ${b}</strong>${displayChange(b - a)}</div>`;
     });
     return `${line(t.list.old, "原件")}${line(t.row.entry, "候选")}
-      <small class="kit-preserve">成套后 ${finish}${held ? " · 常驻外观优先" : ""}</small>
+      <small class="kit-preserve">成套后 ${finish} ${cover}</small>
       <div class="kit-measures">${numbers.join("")}</div>`;
   }
   function effectLine(e) {
@@ -743,7 +744,7 @@ const FrostLocker = (() => {
           : "记录身上装备";
         return btn(
           "kitPick:" + id,
-          `<span>${numerals[id]}<kbd data-keycap="${id + 15}">${id + 1}</kbd></span><b>${p ? p.name : "空位"}</b><small>${detail}</small>`,
+          `<span>${numerals[id]}<kbd data-keycap="${id + 15}">${id + 1}</kbd></span><b${p ? ` title="${p.name}"` : ""}>${p ? p.name : "空位"}</b><small>${detail}</small>`,
           active(id === u.plan),
         );
       })
