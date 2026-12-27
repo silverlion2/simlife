@@ -40,6 +40,14 @@
 
 在旧版打造曜金锤纹日轮盾，招募第二名队员，带着这份存档回到[新版东码头](docs/screenshots/restore-inspect.webp)。两张图都在「穿戴中」以默认视角和 100% 缩放拍摄，骑士仍是一级，十二件装备都没强化。点图可看盔甲、腰带和膝甲的细节。
 
+### 月光下的起始行装
+
+| 剑盾正面 | 持剑一侧 | 披风背纹 | 持盾一侧 |
+| --- | --- | --- | --- |
+| [![一级骑士的剑盾](docs/screenshots/lunar-front.webp)](docs/screenshots/lunar-front.webp) | [![握把和胸甲的间距](docs/screenshots/lunar-sword.webp)](docs/screenshots/lunar-sword.webp) | [![披风与肩扣](docs/screenshots/lunar-mantle.webp)](docs/screenshots/lunar-mantle.webp) | [![举盾的前臂与盾沿](docs/screenshots/lunar-shield.webp)](docs/screenshots/lunar-shield.webp) |
+
+在东码头选剑盾，按 **C** 进入「容貌与衣装」。拖动骑士旋转，点放大镜，按 **L** 切到月光。四张照片使用同一套十二件起始装备和固定视角，每次转动 90°。
+
 ## 在霜港的第一个夜晚
 
 1. **东码头**　按 1 至 7 换兵器，空格试一套连招，C 查看容貌和披风，H 切换头盔，Enter 入城。七种兵器均从一级、零强化出发。想换手感时，在城里按 Esc 回到东码头。
