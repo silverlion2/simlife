@@ -11,7 +11,7 @@
     "test:frost:rigs": "node tests/frost/rigs.js",
     "test:frost:poses": "node tests/frost/pose-rigs.js --source",
     "test:frost:mouse": "node --test tests/frost/mouse-walk.test.js && node tests/frost/sightline-rigs.js --source && node tests/frost/mouse-walk-pc.js --source && node tests/frost/mouse-walk-pc.js --source --scaled",
-    "test:frost:footwork": "node tests/frost/groundstroke-rigs.js --source && node tests/frost/footwork-rigs.js --source && node tests/frost/outfit-rigs.js --source",
+    "test:frost:footwork": "node tests/frost/groundstroke-rigs.js --source && node tests/frost/footwork-rigs.js --source && node tests/frost/stairs-rigs.js --source && node tests/frost/outfit-rigs.js --source",
     "test:frost:staging": "node tests/frost/garrison-rigs.js --source",
     "test:frost:isolation": "node tests/frost/portrait-arc-rigs.js --source && node tests/frost/quay-scenes.js --source --wide --short --solo",
     "test:frost:monitors": "node tests/frost/quay-scenes.js --source --ultrawide && node tests/frost/quay-scenes.js --source --uhd",

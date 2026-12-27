@@ -80,6 +80,7 @@ const files = [
     "measure",
     "drape",
     "footing",
+    "stairs",
     "paws",
     "smith",
     "host-armor",

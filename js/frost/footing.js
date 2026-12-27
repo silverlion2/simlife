@@ -387,6 +387,7 @@ Art.footing = (() => {
         body.position.y = min(body.position.y, max(limit, maxRise + target.y - hip.y));
       }
       turn.reach(u);
+      if (actor.userData.paving) Art.stairs.stand(actor, body, soles, state);
       for (let i = 0; i < 2; i++) {
         const f = state.feet[i],
           p = soles[i],

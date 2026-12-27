@@ -290,6 +290,7 @@ const FrostView = (() => {
         this.silhouette = null;
         this.portLights = this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
         this.trees = this.fleet = this.traffic = this.machines = null;
+        this.cityTerrain = null;
         this.lockspan = null;
         this.posthouse = null;
         this.harborlife = null;
@@ -415,6 +416,7 @@ const FrostView = (() => {
       if (this.fire) this.scene.add(this.fire);
       this.seaTime = terrain.userData.seaTime;
       this.roadSurface = terrain.userData.roadSurface;
+      this.cityTerrain = town ? terrain : null;
       this.water = terrain.userData.water;
       this.shimmer = null;
       this.lamps = [];
@@ -777,6 +779,7 @@ const FrostView = (() => {
           this.chimneys.add(plume);
         }
       }
+      this.people.userData.paving = Art.residents.paving(this.cityTerrain, this.traffic, this.houses);
       if (this.stroll) this.stroll.inspect = null;
       this.workshops();
       if (this.south) Art.survey.light(this.south, this.mood);
@@ -2697,6 +2700,7 @@ const FrostView = (() => {
         !knight.cut.crossing &&
         !knight.cut.wide;
       if (posed) this.poseUnits();
+      this.hero.userData.paving = g.town && !this.build ? this.people?.userData.paving : null;
       this.hero.userData.pose(
         g.result === "defeat" && !g.delve?.left
           ? { ...h, swing: 0, walk: 0, fall: Math.min(0.69, this.aftermath / 0.982) }
@@ -2770,6 +2774,7 @@ const FrostView = (() => {
           (!!boss && h.z - boss.z < 2.65 && Math.abs(h.x - boss.x) < 7.6 && h.z - boss.z > -10.9);
       }
       this.ring.scale.setScalar(shield ? 1 + 0.057 * Math.sin(t * 6) : 1);
+      Art.stairs.marks(this);
       this.freight?.userData.advance(t, h);
       if (this.monuments) {
         this.monuments.userData.advance(t, h, this.chase ? this.camera.position : null);

@@ -707,6 +707,7 @@ FrostFX.treads = (() => {
       mesh.visible = false;
       if (view.build) return;
       const m = view.camera.matrixWorld.elements;
+      const street = view.game.town && view.people?.userData.paving;
       let index = 0;
       for (const p of slots) {
         if (!p.life) continue;
@@ -807,12 +808,12 @@ FrostFX.treads = (() => {
             t = j > 1,
             sign = u ? 1 : -1,
             front = t ? 1 : -1;
-          position.setXYZ(
-            index,
-            x + sign * wx + front * dx,
-            y + sign * wy + front * dy,
-            z + sign * wz + front * dz,
-          );
+          const tx = x + sign * wx + front * dx;
+          const tz = z + sign * wz + front * dz;
+          // Dust and airborne particles rise from one contact. A footprint
+          // or skid has corners which may occupy different paving stones.
+          const floor = !street ? 0 : p.type === 2 || p.type === 3 ? street(p.x, p.z) : street(tx, tz);
+          position.setXYZ(index, tx, y + sign * wy + front * dy + floor, tz);
           color.setXYZW(index, p.rgb.r, p.rgb.g, p.rgb.b, alpha);
           if (p.type === 0) {
             const id = p.sole ?? 0;
