@@ -83,6 +83,8 @@ const FrostPromenade = (() => {
   function lookout(view, step = 1) {
     const w = view.stroll;
     const points = P.lookouts.slice();
+    const bell = Art.carillon.lookout(view);
+    if (bell) points.splice(2, 0, bell);
     if (view.posthouse) points.push(Art.posthouse.lookout);
     if (view.harborlife) points.push(Art.harborlife.lookout(view));
     const picket = Art.picket?.lookout(view);
@@ -90,6 +92,7 @@ const FrostPromenade = (() => {
     w.place = (w.place + step + points.length) % points.length;
     const [, x, z, yaw, pitch] = points[w.place];
     aim(view, x, 1.816, z, yaw, pitch);
+    if (points[w.place] === bell) w.fov = bell[5];
     if (points[w.place] === picket) {
       w.station = true;
       w.fov = picket[5];
@@ -380,7 +383,7 @@ const FrostPromenade = (() => {
       const dot = (x * fx + z * fz) / d;
       if (dot < Math.cos((0.69 * w.fov) / 61 + 0.109)) return;
       const merit = d * 0.46 + (1 - dot) * 4 + bias;
-      const visible = hit.picket != null ? P.sight : P.visible;
+      const visible = hit.picket != null || hit.bell != null ? P.sight : P.visible;
       if (merit >= win || !visible(w.grid, w, p, offset)) return;
       best = hit;
       win = merit;
@@ -394,6 +397,7 @@ const FrostPromenade = (() => {
     }
     if (view.posthouse) trySpot(FrostPostroad.office.counter, { posthouse: true }, 3.72, -0.57, 0.984);
     if (view.harborlife) Art.harborlife.find(view, trySpot);
+    Art.carillon.find(view, trySpot);
     Art.picket?.find(view, trySpot);
     FrostQuayWalk.find(w, trySpot);
     trySpot(Frost.portal, { gate: true }, 5.29, -0.2, 1.97);
@@ -404,6 +408,7 @@ const FrostPromenade = (() => {
     return best;
   }
   const streets = (w) => {
+    if (w.interest?.bell != null) return "东港归铃";
     if (w.interest?.posthouse) return "北境驿亭";
     if (w.interest?.picket != null) return "哨兵营";
     if (w.interest?.merchant != null) return "商路信桅";
@@ -420,6 +425,7 @@ const FrostPromenade = (() => {
       { s } = g,
       p = w.interest;
     if (!p) return "";
+    if (p.bell != null) return Art.carillon.prompt(view, p.bell);
     let label = "",
       detail = "",
       portrait = "",
@@ -749,6 +755,7 @@ const FrostPromenade = (() => {
     view.posthouse?.move(t, view.lampScale);
     Art.harborlife.update(view, t);
     Art.seasonal.advance(view, t);
+    Art.carillon.advance(view, t);
     w.steady = view.feedback === 0;
     view.people.userData.walk(t, w, dt);
     FrostQuayWalk.advance(view, w, dt);
@@ -765,6 +772,7 @@ const FrostPromenade = (() => {
       if (view.tribute) moving.push(view.tribute);
       if (view.harborlife) moving.push(view.harborlife.live);
       if (view.seasonal) moving.push(view.seasonal.live);
+      if (view.carillon) moving.push(view.carillon.rack);
       if (w.quay) moving.push(w.quay.life, ...w.quay.docks.userData.mills.values());
       if (w.quay?.gateMotion) moving.push(w.quay.gateMotion);
       const frameKey = [

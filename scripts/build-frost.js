@@ -315,6 +315,7 @@ const files = [
     "knell-art",
     "belfry",
     "bell-wake",
+    "carillon",
     "deepfolk",
     "dredger",
     "lamplighter",

@@ -1974,6 +1974,7 @@
       return show("camp");
     }
     if (p.gate) return show("gates");
+    if (p.bell != null) return Art.carillon.pull(view, p.bell, note);
     if (p.ship) return show("atlas");
     if (p.beacon) return show("tide");
     if (p.neighbor != null) {

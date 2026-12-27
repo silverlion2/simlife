@@ -143,7 +143,8 @@ const FrostKnellUI = (() => {
       "取回" +
       region(g.zone).heirloom +
       "。" +
-      (t.rescued ? region(g.zone).ally + " 已登船。" : "")
+      (t.rescued ? region(g.zone).ally + " 已登船。" : "") +
+      (medal ? "<br>回城后按 B、W 步行，按 R 换景到东港归铃，按 E 听铃。" : "")
     );
   }
   const marker = (n) => (n.state === "duel" ? n.owner : n);
@@ -199,6 +200,22 @@ const FrostKnellUI = (() => {
     ctx.fill();
     ctx.restore();
   }
+  function bronze(note, base, gain) {
+    note(778, 113, 0.075, "triangle", 0.141 * gain);
+    for (const [r, level, life] of [
+      [0.507, 0.074, 0.989],
+      [1, 0.083, 1.319],
+      [1.197, 0.038, 0.914],
+      [2.023, 0.044, 0.733],
+      [3.261, 0.035, 0.424],
+      [4.041, 0.018, 0.254],
+    ]) {
+      note(base * r, base * r * 0.993, life, "sine", level * gain, 0.009);
+    }
+  }
+  function dock(note, z, bright) {
+    bronze(note, [191, 147, 223][z] * (bright ? 1.31 : 1), 0.74);
+  }
   function sound(g, { event, value }, note, say) {
     const z = g.zone;
     if (!g.trail?.night) return;
@@ -225,22 +242,12 @@ const FrostKnellUI = (() => {
       (bright ? 1.31 : event === "quiet" ? 0.71 : 1) *
       (event === "sound" && value.index ? 0.922 : 1);
     const gain = distance ? 0.4 : bright ? 1 : 0.73;
-    note(778, 113, 0.075, "triangle", 0.141 * gain);
-    for (const [r, level, life] of [
-      [0.507, 0.074, 0.989],
-      [1, 0.083, 1.319],
-      [1.197, 0.038, 0.914],
-      [2.023, 0.044, 0.733],
-      [3.261, 0.035, 0.424],
-      [4.041, 0.018, 0.254],
-    ]) {
-      note(base * r, base * r * 0.993, life, "sine", level * gain, 0.009);
-    }
+    bronze(note, base, gain);
     if (bright) {
       if (event === "vow") say("归铃 · 已打断" + T.specials[z][0]);
       else
         say((event === "lamp" ? "灯火破甲" : event === "parry" ? "精准架挡" : "接住铃波") + "　·　三孔已开");
     }
   }
-  return { invite, atlas, choose, phase, heading, guidance, receipt, map, mini, sound };
+  return { invite, atlas, choose, phase, heading, guidance, receipt, map, mini, sound, dock };
 })();

@@ -434,3 +434,13 @@
     margin-bottom: 3px;
   }
 }
+
+/* Face the water off the east pier. Long inscriptions wrap above the controls. */
+#strollAct .kb-listen {
+  white-space: normal;
+  width: min(23em, 37vw);
+  text-wrap: pretty;
+}
+#strollAct .kb-listen strong {
+  color: #f7dcaa;
+}

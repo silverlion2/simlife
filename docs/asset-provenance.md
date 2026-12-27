@@ -87,7 +87,7 @@ The older manifest and source packs below are outside the Frost Harbor web distr
 
 `assets/provenance.json` is the machine-checked inventory for verified third-party source packs, selected generated runtime art, and explicitly unresolved third-party source material.
 
-The night crossing triple panel in `assets/frost/knell.webp` is an original generated painting for choosing a contract in the voyage atlas. The individual pursuers, fluted handbells with moving clappers, regional axes, headpieces and gilded wave markings use authored geometry and shaders in `knell-art.js`, `belfry.js` and `bell-wake.js`. The bronze sounds are procedural impact effects. The field plate, sea plate and visor comparisons in the gallery use the playable character rig and equipment meshes, posed by the quay code under the equipment room lights.
+The night crossing triple panel in `assets/frost/knell.webp` is an original generated painting for choosing a contract in the voyage atlas. The individual pursuers, fluted handbells with moving clappers, regional axes, headpieces and gilded wave markings use authored geometry and shaders in `knell-art.js`, `belfry.js` and `bell-wake.js`. The bronze sounds are procedural impact effects. The earned east pier rack in `carillon.js` reuses the same castings. The pier and grove images are in-engine captures using the normal street photograph and combat freeze controls. The field plate, sea plate and visor comparisons in the gallery use the playable character rig and equipment meshes, posed by the quay code under the equipment room lights.
 
 ## Policy
 

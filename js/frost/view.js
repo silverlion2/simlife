@@ -280,6 +280,7 @@ const FrostView = (() => {
         this.posthouse = null;
         this.harborlife = null;
         this.seasonal = null;
+        this.carillon = null;
         this.tribute = null;
 
         this.sun.shadow.dispose();
@@ -551,7 +552,7 @@ const FrostView = (() => {
       // Include the poles in both the harbour reflection and the software
       // panorama keys. Revisiting the same harbour can reuse both.
       this.planSignature =
-        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s);
+        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s) + Art.carillon.stamp(this.game.s);
     }
     // A keyed off-scene actor retains the old item's nicks and cloth.
     // Only the worn set and up to three carried pairs can enter this map.
@@ -670,7 +671,7 @@ const FrostView = (() => {
     }
     refreshCity() {
       Art.tributes.install(this);
-      if (Art.seasonal.changed(this) || Art.posthouse.changed(this)) return this.city();
+      if (Art.carillon.changed(this) || Art.seasonal.changed(this) || Art.posthouse.changed(this)) return this.city();
       if (this.civicSignature !== FrostCivic.streets(this.game.s)) return this.city();
       if (this.people?.userData.refresh()) {
         // No change to the street geometry. Only redraw software panoramas
@@ -696,7 +697,7 @@ const FrostView = (() => {
       const { tide, saga } = this.game.s;
       this.civicSignature = FrostCivic.streets(this.game.s);
       this.planSignature =
-        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s);
+        FrostCivic.panorama(this.game.s, this.civicSignature) + Art.lockspan.stamp(this.game.s) + Art.posthouse.stamp(this.game.s) + Art.seasonal.stamp(this.game.s) + Art.carillon.stamp(this.game.s);
       if (this.fleet) release(this.fleet);
       if (saga.ship) this.fleet = Art.flotilla(saga,Art.crosswind?.colors(this.game.s));
       else {
@@ -720,6 +721,7 @@ const FrostView = (() => {
       }
       this.gl.shadowMap.needsUpdate = true;
       Art.seasonal.install(this);
+      Art.carillon.install(this);
       const previousPeople = this.people;
       if (this.traffic) release(this.traffic);
       if (this.machines) release(this.machines);
@@ -2751,6 +2753,7 @@ const FrostView = (() => {
         this.posthouse?.move(t, this.lampScale);
         Art.harborlife.update(this, t);
         Art.seasonal.advance(this, t);
+        Art.carillon.advance(this, t);
         Art.tributes.draw(this,t);
         this.portLights?.userData.animate?.(t,this.lampScale);
         if (this.flagCode && (!this.software || this.needsBackdrop))
