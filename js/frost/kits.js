@@ -166,6 +166,10 @@ const FrostKits = (() => {
     if (!planOK(s, p)) return null;
     const parts = resolve(s, i);
     if (!parts) return null;
+    return layout(g, p, parts, full);
+  }
+  function layout(g, p, parts, full) {
+    const s = g.s;
     const equip = parts.map(({ piece }, j) => A.styled(piece, p.looks[j][0], p.looks[j][1], p.polish?.[j]));
     const talents = full ? p.talents : s.talents,
       discipline = full ? p.discipline : s.discipline;
@@ -272,6 +276,254 @@ const FrostKits = (() => {
     }
     T.choose(s, v.talisman);
     g.home();
+    return true;
+  }
+
+  // Rebinding a page moves one bit, never an item or the price of a
+  // respec. These handles are useful only for this open-town session.
+  const shelves = new WeakMap();
+  const previews = new WeakMap();
+  const revisions = new WeakMap();
+  const latest = new WeakMap();
+  const canBind = (g) => !!g?.town && !g.practice && !g.result && !g.gadget;
+
+  // Resolve the save reader, provenance and combat estimates lazily.
+  // Each one is loaded after the bookmarks it uses.
+  const fittingRoom = () => (typeof module !== "undefined" ? require("./fittings") : FrostFittings);
+  function intact(s) {
+    const F = typeof module !== "undefined" ? require("./model") : Frost;
+    const marks = typeof module !== "undefined" ? require("./hallmark") : FrostHallmark;
+    if (!Array.isArray(s?.equip) || !Array.isArray(s.bag) || !Array.isArray(s.kits?.chest)) return false;
+    const items = all(s);
+    return (
+      s.equip.length === A.slots.length &&
+      s.bag.length <= carry &&
+      s.kits.chest.length <= capacity &&
+      new Set(sources(s)).size === 3 &&
+      new Set(items).size === items.length &&
+      items.every(F.validGear) &&
+      s.equip.every((piece, i) => piece.slot === i) &&
+      valid(s, F.validGear) &&
+      marks.valid(s)
+    );
+  }
+
+  // Include the two physical containers and the complete saved pages.
+  // Idle deposits and time alone must not invalidate a confirmation.
+  function signature(g) {
+    const s = g.s;
+    return JSON.stringify([
+      s.equip,
+      s.bag,
+      s.kits,
+      s.level,
+      s.points,
+      s.arsenal.points,
+      s.talents,
+      s.discipline,
+      s.lattice,
+      s.gadgets,
+      s.heritage.active,
+      g.attributes,
+    ]);
+  }
+  function witness(g) {
+    const s = g.s;
+    return {
+      g,
+      owner: s,
+      hero: g.h,
+      version: latest.get(g),
+      stores: sources(s),
+      objects: all(s),
+      pages: s.kits.plans.slice(),
+      stamp: signature(g),
+    };
+  }
+  function current(g, record) {
+    if (
+      !record ||
+      !canBind(g) ||
+      g !== record.g ||
+      g.s !== record.owner ||
+      g.h !== record.hero ||
+      latest.get(g) !== record.version ||
+      !intact(g.s)
+    )
+      return false;
+    const stores = sources(g.s);
+    const items = all(g.s);
+    return (
+      record.stores.every((list, i) => list === stores[i]) &&
+      record.pages.every((p, i) => p === g.s.kits.plans[i]) &&
+      items.length === record.objects.length &&
+      items.every((piece, i) => piece === record.objects[i]) &&
+      record.stamp === signature(g)
+    );
+  }
+
+  // Use the same single ordinary target as the dressing-room total.
+  // The other two columns use a three-skill opening and incoming school
+  // from the same region's first boss. No equipped page is required.
+  function score(v, enemy, stat = v.stat) {
+    const first = fittingRoom().opening(v, stat, 0);
+    if (!first) return null;
+    const values = [
+      A.estimate(stat, D.preview(v)).dps,
+      first[first.best].total,
+      Math.round(stat.hp / (1 - A.mitigation(stat, 0, 1, enemy.school))),
+    ];
+    return Object.freeze(values);
+  }
+  function borrowed(g, before, part, entry) {
+    const parts = before.parts.slice();
+    parts[part] = entry;
+    return layout(g, before.p, parts, true);
+  }
+  function alternatives(g, i, part) {
+    if (!canBind(g) || !slot(i) || !ok(part, A.slots.length - 1) || !intact(g.s)) return null;
+    const before = preview(g, i, true);
+    if (!before) return null;
+    const enemy = fittingRoom().scenario(before, 0, 1);
+    if (!enemy) return null;
+    const rows = [];
+    const old = before.parts[part];
+    const counts = A.slots.map(() => 0);
+    // The other eleven slots, talents and appearance were already checked.
+    // Rebuild the entire page only for a piece the player chooses to inspect.
+    const equip = before.equip.slice();
+    const [skin, dye] = before.p.looks[part];
+    for (const [from, items] of sources(g.s).entries()) {
+      for (const [at, piece] of items.entries()) {
+        if (member(piece, i)) continue;
+        counts[piece.slot]++;
+        if (piece.slot !== part) continue;
+        const entry = Object.freeze({ piece, from, at });
+        equip[part] = A.styled(piece, skin, dye, before.p.polish?.[part]);
+        const stat = g.assess(equip, before.training, before.poses);
+        rows.push(Object.freeze({ entry, scores: score(before, enemy, stat), id: rows.length }));
+      }
+    }
+    const list = Object.freeze({
+      page: i,
+      slot: part,
+      old: Object.freeze(old),
+      scores: score(before, enemy),
+      rows: Object.freeze(rows),
+      counts: Object.freeze(counts),
+      school: enemy.school,
+    });
+    shelves.set(list, witness(g));
+    return list;
+  }
+
+  // Check the selected physical find against saved pages only. An
+  // unsold drop, detached appraisal or equipment preview is never a source.
+  function recommend(g, piece) {
+    if (!canBind(g) || !piece || !intact(g.s)) return null;
+    const stores = sources(g.s);
+    const from = stores.findIndex((items) => items.includes(piece));
+    if (from < 1) return null;
+    if (!g.s.kits.plans.some(Boolean)) return { first: true, from, piece, page: 0 };
+    const entry = { from, at: stores[from].indexOf(piece), piece };
+    const options = [];
+    for (let page = 0; page < count; page++) {
+      if (member(piece, page)) continue;
+      const before = preview(g, page, true);
+      if (!before) continue;
+      const after = borrowed(g, before, piece.slot, entry);
+      const enemy = fittingRoom().scenario(before, 0, 1);
+      if (!after || !enemy) continue;
+      const old = score(before, enemy),
+        next = score(after, enemy);
+      if (!old || !next) continue;
+      // Prefer a gain to the same primary number the bag already shows.
+      // If none exists, a spell or armour gain can still be worth a look.
+      const value = next.map((v, i) => v - old[i]);
+      const good = value.findIndex((v) => v > 0);
+      const loss = value.findIndex((v) => v < 0);
+      const which = good >= 0 ? good : Math.max(0, loss);
+      // Prefer a tie over a loss. If every page loses something,
+      // defer the first penalty as far down the priority list as possible.
+      const weight = good >= 0 ? good : loss < 0 ? 3 : 6 - loss;
+      options.push({
+        page,
+        which,
+        weight,
+        delta: value[which],
+        from,
+        piece,
+        old: old[which],
+        next: next[which],
+      });
+    }
+    return options.sort((a, b) => a.weight - b.weight || b.delta - a.delta)[0] ?? null;
+  }
+  const available = (g, list) => current(g, shelves.get(list));
+  function difference(g, list, row) {
+    if (!available(g, list) || !list.rows.includes(row)) return null;
+    const before = preview(g, list.page, true);
+    if (!before) return null;
+    const after = borrowed(g, before, list.slot, row.entry);
+    if (!after) return null;
+    const T = fittingRoom();
+    const effects = A.compare(before.stat, after.stat, D.preview(before));
+    const seal = H.bySlot[list.slot];
+    if (before.seals.includes(seal.id)) {
+      const a = H.rank(list.old.piece),
+        b = H.rank(row.entry.piece);
+      const describe = (rank) => (rank ? rank + " 阶" : "休眠");
+      if (a !== b)
+        effects.unshift({ text: seal.name + " " + describe(a) + " → " + describe(b), positive: b > a });
+    }
+    const result = {
+      before,
+      after,
+      row,
+      list,
+      effects,
+      over: [T.waste(before.stat, 0), T.waste(after.stat, 0)],
+      opening: [T.opening(before, before.stat, 0), T.opening(after, after.stat, 0)],
+    };
+    previews.set(result, {
+      proof: shelves.get(list),
+      page: list.page,
+      from: list.old.piece,
+      to: row.entry.piece,
+    });
+    return result;
+  }
+
+  // A locked source is usable without unpinning it. Other plans keep
+  // their own bits, even when all three refer to the same physical item.
+  function movePin(g, record) {
+    if (!record || !current(g, record.proof)) return false;
+    const { page, from, to } = record;
+    if (from === to || from.slot !== to.slot || !member(from, page) || member(to, page)) return false;
+    for (const piece of [from, to]) {
+      const d = Object.getOwnPropertyDescriptor(piece, "kit");
+      if (!Object.isExtensible(piece) || (d && (!d.configurable || !d.writable))) return false;
+    }
+    const mask = 1 << page;
+    to.kit = (to.kit || 0) | mask;
+    if (from.kit === mask) delete from.kit;
+    else from.kit &= ~mask;
+    latest.set(g, {});
+    return true;
+  }
+  function replace(g, result) {
+    const record = previews.get(result);
+    if (!movePin(g, record)) return null;
+    previews.delete(result);
+    const { page, from, to } = record;
+    const receipt = Object.freeze({ page, slot: to.slot });
+    revisions.set(receipt, { proof: witness(g), page, from: to, to: from });
+    return receipt;
+  }
+  const reversible = (g, receipt) => current(g, revisions.get(receipt)?.proof);
+  function undo(g, receipt) {
+    if (!movePin(g, revisions.get(receipt))) return false;
+    revisions.delete(receipt);
     return true;
   }
   // Combat can reach only the two items worn on the hands or physically
@@ -494,6 +746,13 @@ const FrostKits = (() => {
     preview,
     apply,
     member,
+    alternatives,
+    recommend,
+    available,
+    difference,
+    replace,
+    reversible,
+    undo,
     hands,
     draw,
     drawStep,

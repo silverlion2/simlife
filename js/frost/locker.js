@@ -7,20 +7,541 @@ const FrostLocker = (() => {
     K = FrostKits;
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ"];
   const active = (on) => (on ? "active" : "");
-  const state = () => ({ plan: 0, whole: true, mode: "", stored: false, query: "", order: 0 });
+  const state = () => ({
+    plan: 0,
+    whole: true,
+    mode: "",
+    stored: false,
+    query: "",
+    order: 0,
+    change: null,
+    repair: null,
+    kitFocus: null,
+    suggestion: null,
+    origin: null,
+    revisit: null,
+  });
   const source = (s, u) => (u.stored ? s.kits.chest : s.bag);
   function listed(g, u, filter) {
     const items = source(g.s, u);
     const ids = K.find(items, filter, u.query, u.order, Frost.tiers);
     return u.order >= 4 ? FrostHallmark.ranked(g, items, ids, u.order === 4 ? "dps" : "life") : ids;
   }
-  const preview = (g, u) => (u.mode === "write" ? null : K.preview(g, u.plan, u.whole));
+
+  const origins = ["身上", "背包", "私库"];
+  const priorities = ["普攻", "连招", "承伤"];
+  const location = ({ from, at }) => origins[from] + (from ? " " + (at + 1) : "");
+  const signed = (n) => (n > 0 ? "+" + n : n < 0 ? String(n) : "持平");
+  const grade = (n) => (n > 0 ? "up" : n < 0 ? "down" : "neutral");
+  const displayChange = (n) => '<b class="' + grade(n) + '">' + signed(n) + "</b>";
+  const rankBy = (rows, sort) =>
+    rows.slice().sort((a, b) => b.scores[sort] - a.scores[sort] || a.id - b.id);
+  const binding = (u) => (u.mode === "binding" ? u.change : null);
+  const selected = (u) => binding(u)?.test?.row;
+  function leave(u) {
+    u.change = null;
+    if (u.mode === "binding") u.mode = "";
+  }
+  function choose(g, u, row) {
+    const change = binding(u);
+    const test = row && K.difference(g, change.list, row);
+    if (!test) return false;
+    change.test = test;
+    change.original = change.confirm = false;
+    return true;
+  }
+  // Keep the very same piece when changing the reference page. If the
+  // other page already holds it, say so and wait for a new selection.
+  function open(g, u, keep = null, order = binding(u)?.order ?? 0) {
+    const list = K.alternatives(g, u.plan, u.slot);
+    leave(u);
+    if (!list) return false;
+    const rows = rankBy(list.rows, order);
+    u.change = { list, order, test: null, original: false, confirm: false, scroll: 0 };
+    u.mode = "binding";
+    if (!rows.length || list.old.piece === keep) return true;
+    const row = rows.find((r) => r.entry.piece === keep) ?? rows[0];
+    return choose(g, u, row);
+  }
+  function preview(g, u) {
+    let change = binding(u);
+    if (!change) leave(u);
+    if (change) {
+      if (!K.available(g, change.list)) leave(u);
+      else if (change.list.slot !== u.slot || change.list.page !== u.plan) open(g, u);
+      change = binding(u);
+      if (change) {
+        if (change.test) return change.original ? change.test.before : change.test.after;
+        return K.preview(g, u.plan, true);
+      }
+    }
+    u.change = null;
+    return u.mode === "write" ? null : K.preview(g, u.plan, u.whole);
+  }
+  function changeAct(g, u, cmd, n, { say, chime }) {
+    const c = binding(u);
+    const focus = (control) => {
+      u.kitFocus = control;
+      return "draw";
+    };
+    const stale = () => {
+      leave(u);
+      u.repair = null;
+      say("装备或配装已变动，请重新选择");
+      return focus("kitMatch");
+    };
+    if (!g.town) return "draw";
+    if (cmd === "kitMatch" && !u.mode) {
+      if (!open(g, u)) return stale();
+      return focus(selected(u) ? "row" : "kitDone");
+    }
+    if (cmd === "kitUndo" && !u.mode) {
+      if (u.repair?.page !== u.plan || !K.undo(g, u.repair)) return stale();
+      u.slot = u.repair.slot;
+      u.repair = null;
+      u.kitFocus = "kitMatch";
+      say("已撤回换件，原有保护已恢复");
+      chime();
+      return "save";
+    }
+    if (!c) return "draw";
+    if (cmd === "kitDone") {
+      leave(u);
+      return focus("kitMatch");
+    }
+    if (!K.available(g, c.list) || u.plan !== c.list.page || u.slot !== c.list.slot) return stale();
+    if (cmd === "kitPick" && Number.isInteger(n) && n >= 0 && n < K.count) {
+      const keep = selected(u)?.entry.piece ?? c.list.old.piece;
+      u.plan = n;
+      if (!g.s.kits.plans[n]) leave(u);
+      else if (!open(g, u, keep)) return stale();
+      return focus("kitPick:" + n);
+    }
+    if (cmd === "kitBack") {
+      c.confirm = false;
+      return focus("kitReview");
+    }
+    if (c.confirm) {
+      if (cmd !== "kitReplace") return "draw";
+      const receipt = K.replace(g, c.test);
+      if (!receipt) return stale();
+      u.repair = receipt;
+      leave(u);
+      u.kitFocus = "kitUndo";
+      say("已更新「" + g.s.kits.plans[u.plan].name + "」的" + A.slots[u.slot] + "，身上装备未动");
+      chime();
+      return "save";
+    }
+    if (cmd === "kitJump" && c.list.counts[n]) {
+      u.slot = n;
+      if (!open(g, u)) return stale();
+      return focus("row");
+    }
+    if (cmd === "kitScore" && priorities[n] && c.list.rows.length) {
+      const next = rankBy(c.list.rows, n)[0];
+      if (!choose(g, u, next)) return stale();
+      c.order = n;
+      c.scroll = 0;
+      return focus("kitScore:" + n);
+    }
+    if ((cmd === "kitMore" || cmd === "kitRows") && c.test) {
+      const content = document.querySelector("#content"),
+        drawer = content?.querySelector(".kit-rolls");
+      if (!drawer) return "draw";
+      const more = cmd === "kitMore";
+      drawer.open = more;
+      const target = more
+        ? drawer.querySelector("summary")
+        : content.querySelector('.kit-choices [tabindex="0"]');
+      if (more) content.scrollTop += FrostViewport.box(drawer).top - FrostViewport.box(content).top - 4;
+      else content.scrollTop = 0;
+      target?.focus({ preventScroll: true });
+      return "focus";
+    }
+    c.scroll = document.querySelector(".kit-choices")?.scrollTop ?? 0;
+    if (cmd === "kitSelect" && c.list.rows[n]) {
+      if (!choose(g, u, c.list.rows[n])) return stale();
+      return focus("row");
+    }
+    if (cmd === "kitCompare" && c.test) {
+      c.original = !c.original;
+      return focus("kitCompare");
+    }
+    if (cmd === "kitReview" && c.test) {
+      c.original = false;
+      c.confirm = true;
+      return focus("kitBack");
+    }
+    return "draw";
+  }
+
+  // Use a single tab stop for a large collection. Arrow keys always
+  // move through the visible sort, not through raw inventory indices.
+  function connect(u, reveal) {
+    // Enter may still be held when focus has already moved from
+    // confirmation to its undo button. Require a fresh press there.
+    const page = document.querySelector(".kit-tabs")?.closest(".gear-list");
+    if (page)
+      page.onkeydown = (e) => {
+        if (e.repeat && e.key === "Enter" && e.target.closest('button[data-act^="kit"]'))
+          e.preventDefault();
+      };
+    const host = document.querySelector(".kit-choices");
+    if (host) {
+      host.scrollTop = binding(u)?.scroll || 0;
+      reveal(host, '[aria-pressed="true"]');
+      host.closest(".kit-picker").onkeydown = (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.code];
+        if (!step) return;
+        const buttons = Array.from(host.querySelectorAll("button"));
+        if (e.target.closest(".kit-rolls")) return;
+        const index = buttons.indexOf(
+          host.contains(e.target) ? e.target : host.querySelector('[tabindex="0"]'),
+        );
+        if (index < 0) return;
+        e.preventDefault();
+        const next = Math.max(0, Math.min(index + step, buttons.length - 1));
+        if (next !== index) buttons[next].click();
+      };
+    }
+    const focus = u.kitFocus;
+    u.kitFocus = null;
+    if (!focus) return;
+    const control =
+      focus === "row"
+        ? host?.querySelector('[tabindex="0"]')
+        : focus === "name"
+          ? document.querySelector("#kitName")
+          : document.querySelector('[data-act="' + focus + '"]');
+    if (control)
+      queueMicrotask(() => {
+        if (!control.isConnected) return;
+        const content = document.querySelector("#content");
+        if (content) content.scrollTop = 0;
+        control.focus({ preventScroll: true });
+        if (focus === "name") control.select();
+      });
+  }
+
+  function offer(g, u, piece) {
+    u.suggestion = K.recommend(g, piece);
+    const hint = u.suggestion;
+    if (!hint) return "";
+    if (hint.first)
+      return '<button class="kit-offer" data-act="kitFromLoot" title="先记录身上的整套装备，再用本件试配。"><em>配装</em><strong>先记下身上这套</strong><span>试配</span><i aria-hidden="true">›</i></button>';
+    const p = g.s.kits.plans[hint.page];
+    const form = A.names[0][p.looks[0][0]];
+    const measure = ["秒伤", "爆发", "有效生命"][hint.which];
+    const line = numerals[hint.page] + "　" + p.name + " · " + form;
+    const tip =
+      "按「" +
+      p.name +
+      "」整套估算，" +
+      measure +
+      " " +
+      hint.old +
+      " → " +
+      hint.next +
+      "。点击查看其他变化，实物仍在原处。";
+    return (
+      '<button class="kit-offer" data-act="kitFromLoot" title="' +
+      tip +
+      '"><em>试配</em><strong>' +
+      line +
+      "</strong><span>" +
+      measure +
+      " " +
+      displayChange(hint.delta) +
+      '</span><i aria-hidden="true">›</i></button>'
+    );
+  }
+
+  // A bag visit borrows the existing equipment editor. Store the shelf
+  // context only in this UI session, never on a plan or saved item.
+  function link(g, u, view, request) {
+    const { tab, cmd, n, selected, category, bagScroll, top } = request;
+    if (tab === 1 && cmd === "kitFromLoot" && g.town && !u.hunt) {
+      const part = source(g.s, u)[selected],
+        was = u.suggestion;
+      const now = K.recommend(g, part);
+      if (
+        !was ||
+        !now ||
+        was.first !== now.first ||
+        was.piece !== part ||
+        was.from !== now.from ||
+        was.page !== now.page ||
+        was.which !== now.which ||
+        was.old !== now.old ||
+        was.next !== now.next
+      ) {
+        const ids = listed(g, u, category),
+          previous = source(g.s, u).indexOf(was?.piece);
+        const next = [previous, selected].find((i) => ids.includes(i)) ?? ids[0] ?? -1;
+        return { ...request, selected: next, message: "这件装备或配装已变动，请重新选择" };
+      }
+      const origin = {
+        first: !!now.first,
+        piece: part,
+        stored: u.stored,
+        order: u.order,
+        query: u.query,
+        typed: document.querySelector("#lootQuery")?.value,
+        plan: u.plan,
+        slot: u.slot,
+        whole: u.whole,
+        selected,
+        category,
+        bagScroll,
+        top,
+        crop: view.inspection?.crop?.(),
+        frame: view.inspection?.gearFrame,
+      };
+      u.plan = now.page;
+      u.slot = part.slot;
+      u.whole = true;
+      if (!now.first && !open(g, u, part, now.which)) {
+        u.plan = origin.plan;
+        u.slot = origin.slot;
+        u.whole = origin.whole;
+        return { ...request, message: "装备已变动，请重新选择" };
+      }
+      u.origin = origin;
+      u.kitFocus = now.first ? "name" : "row";
+      return { ...request, tab: 5, top: 0 };
+    }
+    if (tab !== 5 || !u.origin || !(cmd === "kitDone" || cmd === "kitToLoot" || (cmd === "tab" && n === 1)))
+      return null;
+    const back = u.origin;
+    leave(u);
+    Object.assign(u, {
+      origin: null,
+      plan: back.plan,
+      slot: back.slot,
+      whole: back.whole,
+      stored: back.stored,
+      order: back.order,
+      query: back.query,
+      mode: "",
+      kitFocus: null,
+    });
+    const stock = source(g.s, u),
+      at = stock.indexOf(back.piece);
+    const choices = listed(g, u, back.category);
+    const index = choices.includes(at)
+      ? at
+      : choices.includes(back.selected)
+        ? back.selected
+        : (choices[0] ?? -1);
+    u.revisit = back;
+    return {
+      tab: 1,
+      category: back.category,
+      selected: index,
+      bagScroll: back.bagScroll,
+      top: back.top,
+      message: at < 0 ? "原件已移出，返回之前的仓位" : at !== index ? "这件已不符合原筛选条件" : "",
+    };
+  }
+  function revisit(u, part, frame) {
+    const back = u.revisit;
+    u.revisit = null;
+    if (!back) return null;
+    const control =
+      document.querySelector(".kit-offer, .loot-grid .chosen") || document.querySelector(".loot-grid");
+    if (control)
+      queueMicrotask(() => {
+        if (control.isConnected) control.focus({ preventScroll: true });
+      });
+    return part === back.piece && frame === back.frame ? back.crop : null;
+  }
+  function entry(g, u, v, slot, btn) {
+    if (!v || !g.town || u.mode) return "";
+    if (u.repair && !K.reversible(g, u.repair)) u.repair = null;
+    const undo = u.repair?.page === u.plan;
+    if (undo || u.origin) {
+      const buttons = [];
+      if (undo) buttons.push(btn("kitUndo", "撤回" + A.slots[u.repair.slot] + "更换"));
+      if (u.origin) buttons.push(btn("kitToLoot", u.origin.stored ? "返回私库" : "返回背包"));
+      if (buttons.length === 1) buttons.push(btn("kitMatch", "再换一件"));
+      return `<div class="kit-revision">${buttons.join("")}</div>`;
+    }
+    const count = [...g.s.equip, ...g.s.bag, ...g.s.kits.chest].filter(
+      (p) => p.slot === slot && !K.member(p, u.plan),
+    ).length;
+    const label = count
+      ? count + " 件可选"
+      : g.s.bag.length + g.s.kits.chest.length
+        ? "查看其他部位"
+        : "暂无候选";
+    return btn("kitMatch", "换一件 · " + label, "kit-edit-part");
+  }
+  function chooser(g, rows, c) {
+    const { list, order, test } = c;
+    return rows
+      .map((r, i) => {
+        const { piece } = r.entry;
+        const selected = test?.row === r;
+        const marker = piece.kit ? numerals.filter((_, j) => K.member(piece, j)).join("") : "";
+        const source = [
+          location(r.entry),
+          "物等 " + A.profile(piece).level,
+          marker,
+          piece.locked ? "锁定" : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const change = r.scores[order] - list.scores[order];
+        const name = Frost.gearName(piece);
+        const hint = [
+          name,
+          Frost.tiers[piece.tier],
+          source,
+          references(g.s, piece),
+          priorities[order] + " " + signed(change),
+        ]
+          .filter(Boolean)
+          .join("　");
+        const tab = selected || (!test && !i) ? 0 : -1;
+        return `<button data-act="kitSelect:${r.id}" title="${hint}" tabindex="${tab}" aria-pressed="${selected}">
+        ${FrostArmory.icon(piece, g.s.tide)}<span><strong class="t${piece.tier}">${name}</strong><small>${source}</small></span>
+        ${displayChange(change)}</button>`;
+      })
+      .join("");
+  }
+  function thresholds(test) {
+    const changes = test.effects.filter((x) => /^(获得|失去)|阶 →|休眠/.test(x.text));
+    return changes.sort((a, b) => Number(a.positive) - Number(b.positive));
+  }
+  function caps(test) {
+    const [before, after] = test.over.map((rows) => new Map(rows.map((x) => [x.name, x.extra])));
+    const out = [];
+    for (const name of new Set([...before.keys(), ...after.keys()])) {
+      const from = before.get(name) || 0,
+        to = after.get(name) || 0;
+      if (from !== to) out.push(name + "超限 " + from + "% → " + to + "%");
+    }
+    return out;
+  }
+  function line(entry, name) {
+    const text = Frost.gearName(entry.piece);
+    return `<div class="kit-source" title="${text}"><span>${name}</span><b class="t${entry.piece.tier}">${text}</b><em>${location(entry)}</em></div>`;
+  }
+  function summary(g, t) {
+    const part = t.list.slot;
+    const style = A.profile(t.after.equip[part]);
+    const held = FrostLivery.active(g.s)?.parts[part];
+    const finish = [A.names[part][style.skin], A.dyes[style.dye][0], A.surface(part)[style.polish][0]].join(
+      " · ",
+    );
+    const school = A.schools[t.list.school];
+    const names = ["普攻秒伤", "三招爆发", "有效生命"];
+    const notes = [
+      "暮林普通近卫 · 持续三击",
+      "暮林首领 · 霜旋、天陨、雷链的两种先手取较高值",
+      "暮林首领 · " + school + "减伤折算",
+    ];
+    const numbers = names.map((name, i) => {
+      const a = t.list.scores[i],
+        b = t.row.scores[i];
+      return `<div title="${notes[i]}"><span>${name}</span><strong>${a} <i>→</i> ${b}</strong>${displayChange(b - a)}</div>`;
+    });
+    return `${line(t.list.old, "原件")}${line(t.row.entry, "候选")}
+      <small class="kit-preserve">成套后 ${finish}${held ? " · 常驻外观优先" : ""}</small>
+      <div class="kit-measures">${numbers.join("")}</div>`;
+  }
+  function effectLine(e) {
+    return `<span class="${e.positive ? "up" : "down"}">${e.text}</span>`;
+  }
+  const prices = (effects) =>
+    effects.length ? `<div class="kit-prices">${effects.map(effectLine).join("")}</div>` : "";
+  function detail(g, t, limits) {
+    const gear = (entry, label) =>
+      `<div><small>${label} · ${location(entry)}</small>${FrostArmory.info(entry.piece, true, g.s.tide)}</div>`;
+    const [old, trial] = t.opening;
+    const changes = t.effects.filter((e) => !e.text.startsWith("普攻秒伤"));
+    return `<details class="inside kit-rolls"><summary>词缀与收益明细</summary>
+      ${prices(changes)}
+      ${limits.length ? `<small>超出上限的部分不生效　${limits.join("　")}</small>` : ""}
+      <small>霜旋 → 天陨 → 雷链　${old.frost.total} → ${trial.frost.total}
+      <br>天陨 → 霜旋 → 雷链　${old.fire.total} → ${trial.fire.total}</small>
+      <div class="locker">${gear(t.list.old, "原件")}${gear(t.row.entry, "候选")}</div>
+      <small>按本页整套试算。普攻秒伤按暮林普通近卫。爆发按暮林一阶首领满血、未破防，间隔 0.5 秒，三招首击含星痕，两种顺序取较高值。有效生命按${A.schools[t.list.school]}减伤折算。未计临时增益、护盾、追击和治疗。</small>
+      <button data-act="kitRows">返回候选</button></details>`;
+  }
+  function explanation(g, t) {
+    const { from, piece } = t.row.entry;
+    const former = t.list.old.piece;
+    const others = g.s.kits.plans
+      .filter((p, i) => p && i !== t.list.page && K.member(former, i))
+      .map((p) => p.name);
+    const old = former.locked
+      ? "仍有手动锁。"
+      : others.length
+        ? "仍受「" + others.join("」「") + "」保护。"
+        : A.saved({ ...former, kit: undefined })
+          ? "解除本页保护，其他保护照旧。"
+          : "解除本页保护，整理时请留意。";
+    const stored = from === 2 && (piece.slot === 0 || piece.slot === 9);
+    const risks = thresholds(t).filter((e) => !e.positive);
+    return `<p>新件加入本页保护，仍在${origins[from]}。原件${old}</p>
+      ${prices(risks)}
+      ${stored ? "<small>武器或副手在私库，战中换手前需先取回或穿上。</small>" : ""}
+      ${t.after.cost ? `<small>按当前加点，整套切换仍需 ${t.after.cost} 金币。</small>` : ""}`;
+  }
+  function exchange(g, u, c, btn) {
+    const { list, test } = c;
+    const title = A.slots[list.slot];
+    const back = btn("kitDone", u.origin ? (u.origin.stored ? "‹ 私库" : "‹ 背包") : "‹ 配装");
+    if (!list.rows.length) {
+      const options = list.counts
+        .map((n, i) => (n ? btn("kitJump:" + i, A.slots[i] + " · " + n) : ""))
+        .join("");
+      const hint = options
+        ? `<p>身上、背包和私库里只有本页这一件。可以试试其他部位。</p><div class="kit-next">${options}</div>`
+        : "<p>身上、背包和私库里还没有替换件。拿到新装备后，在人偶两侧选部位再来试试。</p>";
+      return `<div class="kit-none"><div>${back}<b>${title} · 暂无替换件</b></div>${hint}</div>`;
+    }
+    if (c.confirm && test)
+      return `<div class="locker kit-review"><section>${summary(g, test)}</section><section>
+      <h3>只改「${test.before.p.name}」的${title}</h3><small>保留其余部位、造型和加点。实物不移动，换件免费。</small>
+      <div class="pair">${btn("kitBack", "返回试穿")}${btn("kitReplace", "确认换件", "primary")}</div>
+      ${explanation(g, test)}</section></div>`;
+    const sort = priorities
+      .map(
+        (name, i) =>
+          `<button data-act="kitScore:${i}" aria-pressed="${i === c.order}" title="按${name}排序并试穿首件">${name}</button>`,
+      )
+      .join("");
+    const warning = test ? thresholds(test) : [];
+    const surplus = test ? caps(test) : [];
+    const loss = warning.length
+      ? effectLine(warning[0]) + (warning.length > 1 ? " 等 " + warning.length + " 项" : "")
+      : surplus[0];
+    const rows = rankBy(list.rows, c.order);
+    const position = test ? rows.indexOf(test.row) + 1 + "/" : "";
+    const compare = test
+      ? `${summary(g, test)}
+      ${loss ? `<small class="kit-warning">${loss}</small>` : ""}
+      <div class="pair">${btn("kitCompare", c.original ? "看候选" : "看原件", active(c.original))}${btn("kitReview", "更新本页 ›", "primary")}</div>`
+      : `${line(list.old, "原件")}<p>这件已经记在本页。选另一件试穿，或切换上方配装对照。</p>`;
+    return `<div class="kit-picker"><header>${back}<b>${title} · ${position}${rows.length}</b>
+      ${test ? btn("kitMore", "对照词缀") : ""}
+      ${rows.length > 1 ? "<small>↑ ↓ 试穿</small>" : ""}
+      <div role="group" aria-label="按此项排序并试穿首件">${sort}</div></header>
+      <div class="locker"><div class="kit-choices" role="group" aria-label="${title}候选，方向键上下试穿">${chooser(g, rows, c)}</div>
+      <section>${compare}</section></div>
+      ${test ? detail(g, test, surplus) : ""}
+      <small>按本页整套试算 · 点人偶两侧切换部位</small></div>`;
+  }
+
   const references = (s, item) =>
     s.kits.plans
       .filter((p, i) => p && K.member(item, i))
       .map((p) => p.name)
       .join("、");
-  function description(g, u, v, slot) {
+  function description(g, u, v, slot, btn) {
     const s = g.s;
     const piece = (v?.equip || s.equip)[slot];
     const wt = A.profile(piece);
@@ -55,6 +576,7 @@ const FrostLocker = (() => {
       .join("");
     return `<div class="kit-facts">
       <div class="kit-detail">${FrostArmory.icon(piece, v?.tide || s.tide)}<div><strong class="t${piece.tier}">${Frost.gearName(piece)}</strong><small>${["身上", "背包", "私库"][part]} · ${name} · ${A.dyes[wt.dye][0]}</small></div></div>
+      ${entry(g, u, v, slot, btn)}
       <div class="kit-points">${stats}</div>
       <div class="stats-block">${skills}<div><span>战印</span><b>${mark >= 0 ? Frost.sigils[mark].name : "未装备"}</b></div>
       ${FrostTalismans.outfit(s, v?.talisman) ? `<div><span>遗器</span><b>${FrostTalismans.label(s, v?.talisman)}</b></div>` : ""}
@@ -106,13 +628,15 @@ const FrostLocker = (() => {
     const confirm = (cmd, label) => pair(btn("kitCancel", "取消"), btn(cmd, label, "primary", !g.town));
     if (!p || mode === "write" || mode === "rename") {
       const renaming = mode === "rename";
+      const starting = !p && u.origin?.first;
       const name = p?.name || D.forms[D.weapon(s)].name + " " + (id + 1);
       const submit = renaming ? "kitName" : "kitWrite";
       const action = renaming ? "保存名称" : p ? "确认覆盖" : "记录身上配装";
-      return `<h3>${renaming ? "重命名" : p ? "用身上配装替换" : "记录当前配装"}</h3>
+      return `<h3>${renaming ? "重命名" : p ? "用身上配装替换" : starting ? "先记下身上这套" : "记录当前配装"}</h3>
+       ${starting ? `<small>保存整套实装和加点，再试穿「${Frost.gearName(u.origin.piece)}」。候选仍在${u.origin.stored ? "私库" : "背包"}。</small>` : ""}
        <label class="kit-label" for="kitName">方案名称　·　最多 12 个字</label>
        <input id="kitName" data-submit="${submit}" autocomplete="off" spellcheck="false" maxlength="12" value="${name}" ${g.town ? "" : "disabled"}>
-       ${p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
+       ${starting ? pair(btn("kitToLoot", u.origin.stored ? "返回私库" : "返回背包"), btn(submit, "保存并试穿", "primary", !g.town)) : p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
        ${renaming ? "" : mechanism(s, null)}
        <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技、战印、星痕盘、遗器、魂印与战兽出战方式。先试穿再确认，切换需回城。"}</p>
        <small>方案共用实物，沿用最新的强化和镶嵌。${s.gadgets.level.some(Boolean) ? "整套切换会复原机关和结构，沿用现有阶级。副本内只换主手和盾牌。" : "副本中按方案旁的快捷键可换上身上或背包里的主手和盾牌。"}</small>`;
@@ -202,8 +726,10 @@ const FrostLocker = (() => {
         );
       })
       .join("");
+    const change = binding(u);
+    if (change) return `<div class="kit-tabs">${options}</div>` + exchange(g, u, change, btn);
     return `<div class="kit-tabs">${options}</div><div class="locker plans">
-    ${description(g, u, v, slot)}<div class="kit-right">${book(g, u, v, btn)}</div></div>`;
+    ${description(g, u, v, slot, btn)}<div class="kit-right">${book(g, u, v, btn)}</div></div>`;
   }
   function beltLabel(room, button, home) {
     room.beltHome = home;
@@ -215,6 +741,8 @@ const FrostLocker = (() => {
     const i = u.plan;
     const n = Number(param);
     const p = g.s.kits.plans[i];
+    if (binding(u) || cmd === "kitMatch" || cmd === "kitUndo")
+      return changeAct(g, u, cmd, n, { say, chime });
     if (cmd === "kitTurn") {
       const room = view.inspection;
       const button = document.querySelector('[data-act="kitTurn"]');
@@ -249,7 +777,27 @@ const FrostLocker = (() => {
         field.oninput = () => field.setCustomValidity("");
         return "focus";
       }
-      if ((cmd === "kitName" ? K.rename : K.save)(g, i, name)) message = "已保存 · " + name;
+      const starting = !p && cmd === "kitWrite" && u.origin?.first;
+      if (starting) {
+        const check = K.recommend(g, u.origin.piece);
+        if (!check?.first || check.from !== (u.origin.stored ? 2 : 1)) {
+          say("试穿的装备已变动，请返回重选");
+          return "draw";
+        }
+      }
+      if ((cmd === "kitName" ? K.rename : K.save)(g, i, name)) {
+        message = "已保存 · " + name;
+        if (starting) {
+          u.origin.first = false;
+          u.slot = u.origin.piece.slot;
+          if (open(g, u, u.origin.piece, 0)) {
+            u.kitFocus = "row";
+            say("已记下身上这套，试穿不会换掉实装");
+            chime();
+            return "save";
+          }
+        }
+      }
     } else if (cmd === "kitForget" && u.mode === "forget" && K.remove(g, i))
       message = "已移除方案 · 物品已保留";
     else if (cmd === "kitApply" && u.mode === "confirm" && K.apply(g, i, u.whole)) {
@@ -330,5 +878,19 @@ const FrostLocker = (() => {
       fg.hidden = !label;
     }
   }
-  return { state, source, listed, preview, references, plans, act, rack, beltLabel };
+  return {
+    state,
+    source,
+    listed,
+    preview,
+    references,
+    plans,
+    act,
+    rack,
+    beltLabel,
+    connect,
+    offer,
+    link,
+    revisit,
+  };
 })();

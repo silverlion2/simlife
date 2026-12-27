@@ -1270,9 +1270,26 @@
 }
 #content .inventory .loot-actions {
   gap: 4px;
+  margin: 9px 0 6px;
 }
 #content .inventory .loot-actions button {
-  padding-block: 7px;
+  padding: 6px 2px;
+  white-space: nowrap;
+}
+#content .inventory .loot-actions .reclaim {
+  flex: 0 0 auto;
+  min-width: 4.25em;
+  margin-left: clamp(8px, 1cqw, 15px);
+  font-size: 13px;
+}
+#content .inventory .loot-actions .reclaim:enabled {
+  color: #efb59b;
+  border-color: #a56752aa;
+}
+#content .inventory .loot-actions .reclaim:is(:hover, :focus-visible):enabled {
+  color: #ffdac5;
+  background: #51291f;
+  border-color: #e19773;
 }
 .kit-tabs,
 .kit-options {
@@ -1389,6 +1406,338 @@
 }
 #content .kit-options button:last-child {
   color: #e5ac98;
+}
+/* A single-slot comparison stays inside the three existing saved-page tabs.
+   Only the candidate rail scrolls when both stores are full. */
+#content .loot-shelf .kit-offer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 9px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 6px;
+  border-color: #98784894;
+  background: linear-gradient(112deg, #332717bd, #141f26cc 77%);
+  font-size: 13px;
+  padding: 5px 8px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: nowrap;
+}
+#content .loot-shelf .kit-offer:is(:hover, :focus-visible) {
+  background: linear-gradient(112deg, #594127, #1c3039 77%);
+  border-color: var(--gilt);
+}
+.kit-offer em,
+.kit-offer i {
+  font-style: normal;
+  color: var(--gilt);
+}
+.kit-offer i {
+  font: 20px/0.8 var(--serif);
+}
+.kit-offer strong {
+  color: #e3d7c0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.kit-offer span {
+  color: #c2ced3;
+  font-variant-numeric: tabular-nums;
+}
+.kit-offer .neutral {
+  color: var(--blue);
+}
+#content .kit-edit-part,
+#content .kit-revision button {
+  font-size: 14px;
+  padding: 6px 4px;
+  min-width: 0;
+  color: #ffe0a5;
+}
+#content .kit-edit-part,
+.kit-revision {
+  width: 100%;
+  margin: 0 0 9px;
+}
+#content .kit-edit-part {
+  background: linear-gradient(#4937268a, #2e211a88), var(--panel);
+}
+#content .kit-edit-part:hover {
+  background-color: #765231;
+}
+.kit-revision {
+  display: flex;
+  gap: 6px;
+}
+.kit-revision button {
+  flex: 1;
+}
+.kit-picker,
+.kit-review,
+.kit-none {
+  --muted: #c3b8a4;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+#content :is(.kit-picker, .kit-review, .kit-none) small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: normal;
+  color: var(--muted);
+  margin: 6px 0;
+}
+#content .kit-picker header,
+.kit-none > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+#content .kit-picker header button,
+#content .kit-none button {
+  min-width: 0;
+  color: #e8d7b7;
+  font-size: 14px;
+  padding: 6px 11px;
+}
+.kit-picker [data-act^="kitScore"][aria-pressed="true"]::after {
+  content: "↓";
+}
+#content .kit-picker header small {
+  margin: 0;
+  color: #c3bdb2;
+}
+.kit-picker header b,
+.kit-none b {
+  font-size: 15px;
+  color: var(--gilt);
+  font-weight: 600;
+}
+.kit-picker header div {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 4px;
+}
+#content .kit-picker button[aria-pressed="true"] {
+  color: #ffe5b3;
+  border-color: #ce9954;
+  background: linear-gradient(100deg,#4a2d1f,#71472687 50%,#392619);
+}
+.kit-next {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.kit-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  max-height: clamp(208px, calc(100cqh - 395px), 378px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8b6944 #100e0d;
+  padding-inline-end: 3px;
+  background: #060b0e70;
+}
+#content .kit-choices button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(5px, 0.7cqw, 10px);
+  align-items: center;
+  background: linear-gradient(105deg,#17232cdb,#091017cb);
+  border-color: #70604592;
+  padding: 7px 8px;
+  height: auto;
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: left;
+  box-shadow: none;
+}
+#content .kit-choices button:hover,
+#content .kit-choices button:focus-visible {
+  border-color: #f2c37c;
+  background-color: #39271a;
+}
+#content .kit-choices button:focus-visible {
+  outline: 1px solid #ffe5ad;
+  outline-offset: -3px;
+}
+.kit-choices .arm-icon {
+  width: 36px;
+  height: 36px;
+}
+.kit-choices strong,
+#content .kit-choices small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+.kit-choices strong {
+  font-weight: 600;
+}
+.kit-choices b,
+.kit-measures b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.kit-picker .neutral,
+.kit-review .neutral {
+  color: var(--muted);
+  font-weight: 400;
+}
+.kit-picker .locker > section,
+.kit-review > section {
+  min-width: 0;
+  background: linear-gradient(140deg, #161f27dd, #080d14d1 75%);
+  border: 1px solid var(--edge);
+  padding: 10px 12px;
+}
+.kit-source,
+.kit-measures > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.kit-source b,
+.kit-measures strong {
+  font-weight: 500;
+  font-size: 15px;
+  color: #fff0d4;
+}
+.kit-source b {
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.kit-source em,
+.kit-measures b {
+  margin-inline-start: auto;
+  text-align: right;
+}
+.kit-source em,
+.kit-source span,
+.kit-measures span {
+  flex: none;
+  font-style: normal;
+  font-size: 13px;
+}
+.kit-measures {
+  padding: 7px 0;
+  border-block: 1px solid var(--edge);
+  margin: 8px 0;
+}
+.kit-measures > div {
+  row-gap: 0;
+  flex-wrap: wrap;
+}
+.kit-measures strong {
+  color: #f4e3c7;
+  font-variant-numeric: tabular-nums;
+}
+.kit-measures i {
+  color: #ba8e50;
+  font-style: normal;
+}
+#content .armory small.kit-preserve {
+  color: #eac787;
+}
+#content .kit-picker .pair,
+#content .kit-review .pair {
+  margin: 8px 0 0;
+}
+#content .kit-picker .pair button,
+#content .kit-review .pair button {
+  flex: auto;
+  padding-block: 7px;
+}
+#content .kit-picker .kit-warning {
+  font-weight: 600;
+}
+.kit-prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 13px;
+  font-size: 13px;
+}
+#content .kit-rolls {
+  margin: 10px 0 0;
+}
+#content .kit-rolls summary {
+  font-size: 14px;
+  color: var(--gilt);
+}
+#content .kit-review h3 {
+  margin: 0 0 7px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+#content .kit-review p,
+#content .kit-picker p {
+  color: #ece1cd;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+@media(max-width: 1120px), (max-height: 718px) {
+  #content .kit-picker header button,
+  #content .kit-none button {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+  #content .kit-choices button {
+    font-size: 13px;
+    padding: 5px;
+  }
+  .kit-choices .arm-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .kit-picker .locker > section,
+  .kit-review > section {
+    padding: 6px 8px;
+  }
+  #content :is(.kit-picker, .kit-review) small {
+    margin: 3px 0;
+    line-height: 1.4;
+  }
+  #content .kit-choices small {
+    margin: 1px 0 0;
+  }
+  .kit-measures {
+    padding: 4px 0;
+    margin: 4px 0;
+  }
+  .kit-source b,
+  .kit-measures strong {
+    font-size: 14px;
+  }
+  .kit-source,
+  .kit-measures > div {
+    gap: 0 5px;
+  }
+  #content .kit-picker .pair,
+  #content .kit-review .pair {
+    margin-top: 5px;
+  }
+  #content .kit-picker .pair button,
+  #content .kit-review .pair button,
+  #content .kit-edit-part,
+  #content .kit-revision button {
+    padding-block: 5px;
+    font-size: 13px;
+  }
 }
 .kit-label {
   display: block;
@@ -1522,9 +1871,6 @@
 }
 #content .inventory .compare-old {
   margin: 6px 0;
-}
-#content .inventory .loot-actions {
-  margin: 7px 0 0;
 }
 #content .kit-delta > small {
   text-align: center;

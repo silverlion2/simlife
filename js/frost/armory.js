@@ -399,7 +399,7 @@ const FrostArmory = (() => {
     <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
    </section>`;
   }
-  function info(piece, light = false, tide = null) {
+  function info(piece, light = false, tide = null, actions = "") {
     const m = A.profile(piece);
     const breakdown = A.sharedBonus(piece)
       ? "基础 " + statText(piece.slot, power(piece)) + " · 附加 " + statText(piece.attr, piece.bonus)
@@ -409,6 +409,7 @@ const FrostArmory = (() => {
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
      <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}</small></div></div>
+     ${actions}
      <p class="main-line" title="${breakdown}">${mainStats(piece)}</p>
      ${FrostHallmarkUI.itemLine(piece)}
      ${FrostSoulbook.itemLine(piece)}
@@ -504,21 +505,29 @@ const FrostArmory = (() => {
         ? "回到背包页，选择需要收藏的装备存入私库。"
         : "在秘境拾取装备，或在工坊按部位锻造套装。";
     const classes = ["原序", "倒序", "品质", "部位", "秒伤", "生存"];
+    const actions = part
+      ? `<div class="pair loot-actions" role="group" aria-label="${gearName(part)}操作">
+          ${btn("wear:" + index, "穿戴", "primary")}
+          ${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}
+          ${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}
+          ${stored ? "" : btn("scrap:" + index, "分解…", "reclaim", !!part.locked || !!part.kit)}
+        </div>
+        ${part.kit ? `<small class="kit-safe">配装保护　${L.references(s, part)}</small>` : ""}`
+      : "";
     return `<div class="locker inventory">
     <section>
       <div class="pair depot">${btn("store:0", "背包 " + s.bag.length + "/36", active(stored, false))}${btn("store:1", g.town ? "私库 " + s.kits.chest.length + "/72" : "私库 · 回城", active(stored, true), !g.town)}${FrostHallmarkUI.launch(g, btn)}</div>
       ${
         part
-          ? `<div class="comparison">${info(part, true, s.tide)}</div>
-       ${part.kit ? `<small class="kit-safe">配装保护　${L.references(s, part)}</small>` : ""}
+          ? `<div class="comparison">${info(part, true, s.tide, actions)}</div>
        ${g.town && !stored && part.imprint?.mods.length ? btn("rwFrom:" + index, "拆解拓印预览　›", "compact rw-via", !!part.locked || !!part.kit) : ""}
-       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>
-       <div class="pair loot-actions">${btn("wear:" + index, "穿戴", "primary")}${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}${stored ? "" : btn("scrap:" + index, "分解", "", !!part.locked || !!part.kit)}${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}</div>`
+       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>`
           : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
       }</section>
     <section class="loot-shelf">
     <div class="loot-tools"><input id="lootQuery" maxlength="24" type="search" autocomplete="off" spellcheck="false" placeholder="装备、词缀、T阶…" data-submit="findLoot" aria-label="检索装备">${btn("findLoot", "查找")}${btn("sortLoot", classes[state.order], "sort-gear")}</div>
     <div class="filters">${filters}${stored ? btn("clearLoot", "清除筛选", "", !state.query && filter === -1) : btn("scrap:-1", "批量分解", "", !count)}</div>
+    ${part ? L.offer(g, state, part) : ""}
     <div class="loot-grid" role="region" aria-label="${label}物品" tabindex="0">${cells.join("")}${spare}</div>
     <div class="depot-foot"><small>${state.query || filter >= 0 ? btn("clearLoot", "显示全部", "compact") : "共 " + ids.length + " 件"}</small>
     ${g.town && ids.length ? btn("relocate:-1", ids.length > limit ? "对侧仅余 " + limit + " 格" : move + "所示 " + ids.length + " 件", "compact", ids.length > limit) : ""}</div>
@@ -1125,6 +1134,8 @@ const FrostArmory = (() => {
       return FrostFittingsUI.panel(g, view, state, { title, btn, pay, detailTools, paperdoll, info, icon });
     const hunt = tab === 1 ? state.hunt : null;
     const bagItem = tab === 1 && !hunt ? L.source(s, state)[index] : null;
+    if (tab !== 5) state.change = state.repair = state.kitFocus = state.origin = null;
+    state.suggestion = null;
     const kit = tab === 5 ? L.preview(g, state) : null;
     const worn = kit?.equip || s.equip.slice();
     let slot = state.slot;
@@ -1182,11 +1193,15 @@ const FrostArmory = (() => {
     const skin = A.profile(worn[9]).skin;
     const probe = edging && rimProbe(skin, state, stat.edging);
     const skill = A.estimate(stat, FrostFencing.preview(kit || s));
+    const fitting = state.change;
+    const suffix = fitting
+      ? fitting.original || !fitting.test ? "原件" : "换件试穿"
+      : kit?.differs ? "试穿" : "已穿戴";
     const label = hunt
       ? "战徽预览 · " + slots[slot]
       : tab === 5
         ? kit
-          ? kit.p.name + (kit.differs ? " · 试穿" : " · 已穿戴")
+          ? kit.p.name + " · " + suffix
           : "当前配装"
         : bagItem
           ? "试穿预览"
@@ -1288,8 +1303,10 @@ const FrostArmory = (() => {
         const subtitle = link.querySelector("small")?.textContent;
         if (subtitle) link.title = subtitle;
       }
+    const back = tab === 1 ? state.revisit : null;
+    const returnCrop = back ? L.revisit(state, bagItem, frame) : null;
     const belt = tab === 5 && document.querySelector('[data-act="kitTurn"]');
-    const restore = belt ? null : beltHome;
+    const restore = belt ? null : (returnCrop ?? beltHome);
     view.preview(
       document.querySelector("#mannequin"),
       focused
@@ -1328,13 +1345,14 @@ const FrostArmory = (() => {
     }
     if (boot) FrostFX.treads.sample(document.querySelector("#proofPrint"), stat.sole);
     const query = document.querySelector("#lootQuery");
-    if (query) query.value = state.query;
+    if (query) query.value = back?.typed ?? state.query;
     if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
     const grid = document.querySelector(".loot-grid");
     if (grid) {
       grid.scrollTop = scroll;
-      reveal(grid, ".chosen");
+      if (!back || bagItem !== back.piece) reveal(grid, ".chosen");
     }
+    if (tab === 5) L.connect(state, reveal);
     if (hunt) reveal(document.querySelector(".hm-mods"), ".active");
   }
   // Reopen a long filtered list on the actual selection. Scrolling the

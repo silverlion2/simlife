@@ -706,3 +706,467 @@ test("fees settle before switching a mechanism, and a field swap cannot cancel o
   assert(K.hands(s, 0).worn);
   assert.equal(new F.World(round(s)).gadget, null);
 });
+
+const fixtures = require("./fittings-fixture");
+const fitting = require("../../js/frost/fittings");
+const objects = (s) => [...s.equip, ...s.bag, ...s.kits.chest];
+function rowFor(g, page, target) {
+  const board = K.alternatives(g, page, target.slot);
+  assert(board && K.available(g, board));
+  const row = board.rows.find((r) => r.entry.piece === target);
+  assert(row);
+  const ticket = K.difference(g, board, row);
+  assert(ticket);
+  return ticket;
+}
+
+test("a first clear can edit a dormant sword plan from worn twin blades without paying for a reset", () => {
+  const journey = require("./homecoming"),
+    W = require("../../js/frost/writ");
+  const g = journey.run(3),
+    s = g.s;
+  assert(W.confirm(g, W.open(g)));
+  assert.equal(K.alternatives(g, 0, 0), null);
+  assert(K.save(g, 0, "初雪"));
+  assert.deepEqual(K.alternatives(g, 0, 0).rows, []);
+  assert(g.enter(0));
+  assert.equal(K.alternatives(g, 0, 0), null);
+  assert.equal(journey.duel(g, true), "victory");
+  g.home();
+  const where = s.bag.findIndex((p) => p.slot === 0 && A.profile(p).skin === 6);
+  assert(g.equip(where));
+  assert(A.train(g, 2));
+  assert(g.learn(1));
+  assert(K.save(g, 1, "暮林"));
+  const old = structuredClone(s),
+    target = s.equip[0],
+    original = s.bag[where];
+  const order = objects(s),
+    ticket = rowFor(g, 0, target);
+  assert.deepEqual(s, old);
+  assert.equal(ticket.row.entry.from, 0);
+  assert.equal(ticket.before.cost, A.respecFee + D.respecFee);
+  assert.equal(ticket.after.cost, ticket.before.cost);
+  assert.equal(A.profile(ticket.after.equip[0]).skin, 0);
+  assert.equal(A.profile(target).skin, 6);
+  assert(ticket.row.scores[0] > ticket.list.scores[0]);
+  const receipt = K.replace(g, ticket);
+  assert(K.reversible(g, receipt));
+  assert.equal(original.kit, undefined);
+  assert.equal(target.kit, 3);
+  assert.deepEqual(s.stock, old.stock);
+  assert.deepEqual(s.talents, old.talents);
+  assert.deepEqual(s.arsenal.points, old.arsenal.points);
+  assert.deepEqual(s.kits.plans, old.kits.plans);
+  assert.equal(A.profile(target).skin, 6);
+  assert.deepEqual(K.preview(g, 0).stat, ticket.after.stat);
+  assert(objects(s).every((p, i) => p === order[i]));
+  round(s);
+  assert.equal(K.replace(g, ticket), null);
+  assert(K.undo(g, receipt));
+  assert(!K.undo(g, receipt));
+  assert.deepEqual(s, old);
+  assert.equal(K.replace(g, ticket), null);
+  assert(K.replace(g, rowFor(g, 0, target)));
+  assert(K.apply(g, 0));
+  assert.equal(s.stock[4], old.stock[4] - ticket.before.cost);
+  assert.deepEqual(g.attributes, ticket.after.stat);
+  assert.equal(A.profile(s.equip[0]).skin, 0);
+  round(s);
+});
+
+test("each plan compares one physical item in its own weapon form, stance, attributes and lattice", () => {
+  const g = hero(),
+    s = g.s;
+  const current = fixtures.piece(0, 1, 5),
+    candidate = fixtures.piece(0, 2, 12);
+  current.soul = 2;
+  s.equip[0] = current;
+  s.equip[1] = fixtures.piece(1, 1);
+  s.equip[2] = fixtures.piece(2, 2);
+  s.heritage.active[0] = 0;
+  s.bag[0] = candidate;
+  assert(K.save(g, 0, "重刺"));
+  for (let i = 0; i < 8; i++) assert(D.advance(g, 0));
+  assert(D.select(g, 0, 2));
+  assert(A.train(g, 1));
+  assert(A.refit(g, 0, 0, 4, 3));
+  assert(K.save(g, 1, "引锋"));
+  s.heritage.active[0] = -1;
+  assert(A.refit(g, 0, 1, 4, 2));
+  assert(K.save(g, 2, "壁垒"));
+  assert(g.equip(1));
+  assert(K.transfer(g, false, [0]));
+  for (const page of [0, 1, 2]) {
+    const saved = structuredClone(s);
+    const ticket = rowFor(g, page, candidate);
+    const { before, after, row, list } = ticket;
+    assert.equal(row.entry.from, 2);
+    assert.equal(A.profile(after.equip[0]).skin, s.kits.plans[page].looks[0][0]);
+    assert.equal(A.profile(after.equip[0]).polish, s.kits.plans[page].polish[0]);
+    assert(after.equip.every((_, i) => i === 0 || before.parts[i].piece === after.parts[i].piece));
+    assert.equal(before.stat.counts[1], 2);
+    assert.equal(after.stat.counts[1], 1);
+    assert.equal(before.stat.counts[2], 1);
+    assert.equal(after.stat.counts[2], 2);
+    assert(ticket.effects.some((e) => e.text.includes(A.sets[1].name) && !e.positive));
+    assert(ticket.effects.some((e) => e.text.includes(A.sets[2].name) && e.positive));
+    assert.equal(
+      ticket.effects.some((e) => e.text.includes("回猎") && e.text.includes("休眠")),
+      page !== 2,
+    );
+    for (const [v, score] of [
+      [before, list.scores],
+      [after, row.scores],
+    ]) {
+      const initial = fitting.opening(v, v.stat, 0);
+      assert.deepEqual(score, [
+        A.estimate(v.stat, D.preview(v)).dps,
+        Math.max(initial.frost.total, initial.fire.total),
+        fitting.scenario(v, 0, 1).metrics(v.stat)[2],
+      ]);
+    }
+    assert.deepEqual(s, saved);
+    const receipt = K.replace(g, ticket);
+    assert(K.hands(s, page).locked);
+    assert.deepEqual(K.preview(g, page).stat, after.stat);
+    const other = new F.World(round(s));
+    assert(!K.undo(other, receipt));
+    assert(K.apply(other, page));
+    assert.deepEqual(other.attributes, after.stat);
+    assert.equal(A.estimate(other.attributes, D.preview(other.s)).dps, row.scores[0]);
+    assert(K.undo(g, receipt));
+    assert.deepEqual(s, saved);
+    assert(!K.hands(s, page).locked);
+  }
+});
+
+test("a full bag and vault can rebind even the last alternative, without moving or unlocking either item", () => {
+  const s = fixtures.locker(2),
+    g = new F.World(s);
+  const old = s.equip[4],
+    target = s.kits.chest.at(-1);
+  old.locked = target.locked = true;
+  for (const i of [0, 1, 2]) assert(K.save(g, i, "密柜" + i));
+  assert(K.replace(g, rowFor(g, 1, target)));
+  assert.equal(old.kit, 5);
+  assert.equal(target.kit, 2);
+  const initial = structuredClone(s),
+    refs = objects(s);
+  const t = rowFor(g, 0, target);
+  assert.equal(t.list.rows.length, 108);
+  assert.equal(t.list.counts[4], 108);
+  assert.equal(t.row.id, 107);
+  assert.equal(t.row.entry.at, 71);
+  assert(t.list.rows.every((r) => r.scores.every(Number.isFinite)));
+  const receipt = K.replace(g, t);
+  assert.equal(target.kit, 3);
+  assert.equal(old.kit, 4);
+  assert(old.locked && target.locked);
+  assert(objects(s).every((p, i) => p === refs[i]));
+  assert.equal(s.bag.length, 36);
+  assert.equal(s.kits.chest.length, 72);
+  assert.equal(K.preview(g, 2).parts[4].piece, old);
+  round(s);
+  assert(K.undo(g, receipt));
+  assert.deepEqual(s, initial);
+  assert(objects(s).every((p, i) => p === refs[i]));
+});
+
+test("legacy pages inherit their current settings after a single-slot change and retain all omissions", () => {
+  const g = hero(),
+    s = g.s;
+  assert(K.save(g, 0, "旧簿"));
+  const page = s.kits.plans[0];
+  for (const key of [
+    "poses",
+    "polish",
+    "badges",
+    "patina",
+    "seals",
+    "talisman",
+    "device",
+    "bond",
+    "gadget",
+  ])
+    delete page[key];
+  const old = structuredClone(page);
+  round(s);
+  const ticket = rowFor(g, 0, s.bag[2]);
+  const before = s.stock.slice();
+  g.advance(s.time + Math.ceil(g.period * 1000));
+  assert.notDeepEqual(s.stock, before);
+  const income = s.stock.slice();
+  const receipt = K.replace(g, ticket);
+  assert(receipt);
+  assert.deepEqual(s.stock, income);
+  assert.deepEqual(s.kits.plans[0], old);
+  round(s);
+  g.advance(s.time + Math.ceil(g.period * 1000));
+  const second = s.stock.slice();
+  assert(K.undo(g, receipt));
+  assert.deepEqual(s.stock, second);
+  assert.deepEqual(s.kits.plans[0], old);
+  round(s);
+});
+
+test("stale or forged confirmations never transfer a protection to a different physical item", () => {
+  for (const change of [
+    (g) => g.salvage(0),
+    (g) => g.s.bag.reverse(),
+    (g) => {
+      g.s.bag[0] = structuredClone(g.s.bag[0]);
+    },
+    (g) => {
+      g.s.equip[0] = structuredClone(g.s.equip[0]);
+    },
+    (g) => {
+      g.s.kits.plans[0] = structuredClone(g.s.kits.plans[0]);
+    },
+    (g) => g.lockItem(0),
+    (g) => K.transfer(g, false, [0]),
+    (g) => K.rename(g, 0, "更名"),
+    (g) => K.remove(g, 0),
+    (g) => g.equip(2),
+    (g) => g.forge(0),
+    (g) => {
+      g.s.bag[0].plus++;
+    },
+    (g) => {
+      g.s.bag[0].bonus++;
+    },
+    (g) => {
+      g.s.kits.chest = g.s.bag;
+    },
+    (g) => {
+      g.s.equip[0].kit = 0;
+    },
+    (g) => {
+      g.practice = {};
+    },
+    (g) => {
+      g.result = "victory";
+    },
+    (g) => {
+      g.gadget = {};
+    },
+    (g) => g.enter(0),
+    (g) => g.home(),
+  ]) {
+    const g = hero(),
+      s = g.s;
+    assert(K.save(g, 0, "刻记"));
+    const t = rowFor(g, 0, s.bag[0]);
+    assert.equal(K.difference(g, t.list, { ...t.row }), null);
+    assert.equal(K.replace(g, { ...t }), null);
+    change(g);
+    const after = structuredClone(s);
+    assert(!K.available(g, t.list), String(change));
+    assert.equal(K.difference(g, t.list, t.row), null);
+    assert.equal(K.replace(g, t), null);
+    assert.deepEqual(s, after);
+  }
+});
+
+test("bad equipment, duplicate ownership and overfilled stores never open as a source", () => {
+  for (const breakIt of [
+    (s) => s.bag.push(s.equip[0]),
+    (s) => s.kits.chest.push(s.bag[0]),
+    (s) => {
+      s.bag[0].name = "<bad>";
+    },
+    (s) => {
+      s.bag[1].plus = -1;
+    },
+    (s) => {
+      s.bag[0].soul = 5;
+    },
+    (s) => {
+      s.bag[0].base = Infinity;
+    },
+    (s) => {
+      s.bag[0].imprint = null;
+    },
+    (s) => {
+      s.bag[0].slot = 12;
+    },
+    (s) => {
+      s.bag[0].slot = -1;
+    },
+    (s) => {
+      s.bag[0].locked = 1;
+    },
+    (s) => {
+      s.bag[0].kit = 1;
+    },
+    (s) => {
+      s.bag[0] = null;
+    },
+    (s) => {
+      delete s.bag[0];
+    },
+    (s) => {
+      s.equip.reverse();
+    },
+    (s) => {
+      s.kits.plans[0].looks[0] = [44, 0];
+    },
+    (s) => {
+      s.bag = Array.from({ length: 37 }, () => A.blank(0));
+    },
+    (s) => {
+      s.kits.chest = Array.from({ length: 73 }, () => A.blank(0));
+    },
+  ]) {
+    const g = hero();
+    assert(K.save(g, 0, "刻记"));
+    breakIt(g.s);
+    assert.equal(K.alternatives(g, 0, 0), null, String(breakIt));
+  }
+  for (const freeze of [(s) => Object.freeze(s.bag[0]), (s) => Object.freeze(s.equip[0])]) {
+    const g = hero();
+    assert(K.save(g, 0, "刻记"));
+    const t = rowFor(g, 0, g.s.bag[0]);
+    freeze(g.s);
+    const old = structuredClone(g.s);
+    assert.equal(K.replace(g, t), null);
+    assert.deepEqual(g.s, old);
+  }
+});
+
+test("an obsolete undo cannot restore a destroyed item or cancel a newer revision", () => {
+  for (const mutate of [
+    (g) => g.salvage(0),
+    (g) => g.lockItem(0),
+    (g) => K.transfer(g, false, [0]),
+    (g) => K.remove(g, 0),
+    (g) => g.enter(0),
+    (g) => {
+      g.s.bag[0] = structuredClone(g.s.bag[0]);
+    },
+    (g) => K.replace(g, rowFor(g, 0, g.s.bag[1])),
+  ]) {
+    const g = hero(),
+      s = g.s;
+    assert(K.save(g, 0, "刻记"));
+    assert(g.equip(0));
+    const receipt = K.replace(g, rowFor(g, 0, s.equip[0]));
+    assert(K.reversible(g, receipt));
+    mutate(g);
+    const after = structuredClone(s);
+    assert(!K.reversible(g, receipt), String(mutate));
+    assert(!K.undo(g, receipt));
+    assert.deepEqual(s, after);
+  }
+});
+
+test("only an owned, inspectable shelf item can link to an unbound saved page", () => {
+  const marks = require("../../js/frost/hallmark");
+  const g = hero(),
+    s = g.s,
+    piece = s.bag[0];
+  assert.deepEqual(K.recommend(g, piece), { first: true, from: 1, page: 0, piece });
+  assert.equal(K.recommend(g, structuredClone(piece)), null);
+  assert.equal(K.recommend(g, s.equip[0]), null);
+  assert(s.kits.plans.every((p) => p === null));
+  assert(K.save(g, 0, "首航"));
+  const saved = structuredClone(s);
+  assert.equal(K.recommend(g, s.equip[0]), null);
+  assert.equal(K.recommend(g, structuredClone(piece)), null);
+  assert.equal(K.recommend(g, marks.sample(piece, 1)), null);
+  assert.equal(K.recommend(g, undefined), null);
+  const next = K.recommend(g, piece);
+  assert(next && next.piece === piece);
+  assert.equal(next.from, 1);
+  assert.equal(next.page, 0);
+  assert.deepEqual(s, saved);
+  const ticket = rowFor(g, 0, piece),
+    proof = K.replace(g, ticket);
+  assert(proof);
+  assert.equal(K.recommend(g, piece), null);
+  assert(K.undo(g, proof));
+  assert.deepEqual(s, saved);
+  for (const key of ["result", "gadget", "practice"]) {
+    const old = g[key];
+    g[key] = {};
+    assert.equal(K.recommend(g, piece), null);
+    g[key] = old;
+  }
+  assert(g.equip(0));
+  assert.equal(K.recommend(g, piece), null);
+  assert.equal(K.recommend(g, s.bag[0]), null);
+  assert(K.save(g, 1, "次航"));
+  assert.equal(K.recommend(g, s.bag[0]).page, 1);
+  assert(g.equip(0));
+  assert.equal(K.recommend(g, piece).page, 0);
+  assert(K.transfer(g, false, [0]));
+  assert.equal(K.recommend(g, piece).from, 2);
+  const linked = rowFor(g, 0, piece);
+  assert(K.replace(g, linked));
+  assert.equal(K.recommend(g, piece), null);
+  assert(K.save(g, 2, "等风"));
+  assert.equal(K.recommend(g, piece).page, 2);
+  const restored = new F.World(round(s));
+  assert.equal(K.recommend(restored, piece), null);
+  assert.equal(K.recommend(restored, restored.s.kits.chest[0]).page, 2);
+  assert(g.enter(0));
+  assert.equal(K.recommend(g, piece), null);
+});
+
+test("shelf suggestions use the exact gains of each independent page and do not mutate full holdings", () => {
+  const g = new F.World(fixtures.locker(1)),
+    s = g.s;
+  for (let i = 0; i < 3; i++) {
+    assert(A.refit(g, 0, [2, 0, 5][i], i, 0));
+    assert(K.save(g, i, ["山峦", "薄暮", "暖冬"][i]));
+  }
+  const before = structuredClone(s);
+  const fronts = A.slots.map((_, slot) => s.kits.plans.map((p, i) => K.alternatives(g, i, slot)));
+  const seen = new Set();
+  for (const item of [...s.bag, ...s.kits.chest]) {
+    const suggestion = K.recommend(g, item);
+    assert(suggestion);
+    const { page, which, delta, old, next, piece, from } = suggestion;
+    assert.equal(piece, item);
+    assert.equal(from, s.bag.includes(item) ? 1 : 2);
+    const scores = fronts[item.slot].map((board) => {
+      const entry = board.rows.find((r) => r.entry.piece === item);
+      return entry.scores.map((v, i) => v - board.scores[i]);
+    });
+    seen.add(page);
+    const best = fronts[item.slot][page];
+    assert.equal(old, best.scores[which]);
+    assert.equal(delta, scores[page][which]);
+    assert.equal(next, old + delta);
+    const firstBetter = [0, 1, 2].find((metric) => scores.some((v) => v[metric] > 0));
+    if (firstBetter !== undefined) {
+      assert.equal(which, firstBetter);
+      assert.equal(delta, Math.max(...scores.map((v) => v[which])));
+    } else assert(delta <= 0);
+  }
+  assert(seen.size > 1);
+  assert.deepEqual(s, before);
+  const item = s.bag[1];
+  assert(K.recommend(g, item));
+  item.imprint.mods[0].rank = 6;
+  assert.equal(K.recommend(g, item), null);
+});
+
+test("a withdrawn or salvaged item can never be substituted by an equal-looking clone", () => {
+  const g = hero(),
+    s = g.s,
+    piece = s.bag[0];
+  assert(K.save(g, 0, "余烬"));
+  assert(K.recommend(g, piece));
+  const ticket = rowFor(g, 0, piece);
+  assert(g.salvage(0));
+  assert.equal(K.recommend(g, piece), null);
+  const copy = structuredClone(piece);
+  s.bag.unshift(copy);
+  assert(K.recommend(g, copy));
+  assert.equal(K.recommend(g, piece), null);
+  const spent = structuredClone(s);
+  assert.equal(K.replace(g, ticket), null);
+  assert.deepEqual(s, spent);
+  assert.equal(copy.kit, undefined);
+});

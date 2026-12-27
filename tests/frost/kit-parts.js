@@ -1,0 +1,415 @@
+"use strict";
+// Real, earned pages with different weapon forms. The chosen polearm is
+// weaker in the live page and stronger in the reserve sword configuration.
+const assert = require("node:assert/strict");
+const desktop = require("./pc-fixture");
+const earned = require("./gadgets-browser");
+const F = require("../../js/frost/model");
+const A = require("../../js/frost/arsenal");
+const K = require("../../js/frost/kits");
+const W = require("../../js/frost/writ");
+const P = require("./homecoming");
+
+function fixture(first, blank = false) {
+  const g = first ? P.run(3) : new F.World(earned());
+  const s = g.s;
+  let piece;
+  if (first) {
+    assert(W.confirm(g, W.open(g)));
+    if (!blank) assert(K.save(g, 0, "初雪"));
+    assert(g.enter(0));
+    assert.equal(P.duel(g, true), "victory");
+    g.home();
+    const at = s.bag.findIndex((p) => p.slot === 0 && A.profile(p).skin === 6);
+    assert(at >= 0);
+    piece = s.bag[at];
+    if (!blank) {
+      assert(g.equip(at));
+      assert(A.train(g, 2));
+      assert(g.learn(1));
+      assert(K.save(g, 1, "暮林"));
+    }
+  } else {
+    const i = s.bag.findIndex((p) => p.slot === 0 && A.profile(p).skin === 5 && !p.kit);
+    assert(i >= 0);
+    piece = s.bag[i];
+    assert(g.lockItem(i));
+    assert(K.transfer(g, false, [i]));
+  }
+  s.paused = true;
+  s.time = Date.now();
+  const trial = (i) => {
+    const board = K.alternatives(g, i, 0);
+    const row = board.rows.find((r) => r.entry.piece === piece);
+    assert(row);
+    return K.difference(g, board, row);
+  };
+  const main = first ? 0 : 1;
+  if (!blank) {
+    const reserve = trial(main);
+    const primary = first ? null : trial(0);
+    if (primary) assert(primary.row.scores[0] < primary.list.scores[0]);
+    assert(reserve.row.scores[0] > reserve.list.scores[0]);
+    assert.equal(reserve.after.cost, first ? A.respecFee + require("../../js/frost/fencing").respecFee : 0);
+  }
+  assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
+  return { g, s, piece, main, trial };
+}
+
+async function connect({ context, origin, key, ready, act, check, saved }, first, blank = false) {
+  const { g, s, piece, main, trial } = fixture(first, blank);
+  const label = first ? "first" : "locker";
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.clock.setFixedTime(s.time);
+  await page.goto(new URL("/empty", origin).href);
+  await page.evaluate(({ key, s }) => localStorage.setItem(key, JSON.stringify(s)), { key, s });
+  await page.goto(origin);
+  await ready(page);
+  const click = async (...commands) => {
+    for (const name of commands) {
+      if (name === "open") await page.keyboard.press("i");
+      else await act(page, name);
+      check();
+    }
+  };
+  const camera = () => page.locator(".outfit-preview .studio-tools output").textContent();
+  const figure = () => page.locator("#mannequin").evaluate((c) => c.toDataURL());
+  const crop = async () => {
+    const area = await page.locator("#mannequin").boundingBox();
+    const x = area.x + area.width / 2,
+      y = area.y + area.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -86);
+    await page.waitForFunction(
+      () => document.querySelector(".outfit-preview .studio-tools output").textContent === "125%",
+    );
+    await page.mouse.down();
+    await page.mouse.move(x + 36, y - 18);
+    await page.mouse.up();
+  };
+  const state = async () => {
+    const stored = await saved(page);
+    for (const field of [
+      "equip",
+      "bag",
+      "kits",
+      "gadgets",
+      "stock",
+      "arsenal",
+      "discipline",
+      "talents",
+      "points",
+      "heritage",
+      "lattice",
+      "road",
+    ])
+      assert.deepEqual(stored[field], s[field], field + " diverged from the planned transaction");
+    assert.deepEqual(F.load(JSON.stringify(stored), s.time), stored);
+  };
+  const compare = async (t) => {
+    const metrics = await page.locator(".kit-measures > div strong").allInnerTexts();
+    assert.deepEqual(
+      metrics.map((s) => s.replace(/\s/g, "")),
+      t.list.scores.map((n, i) => n + "→" + t.row.scores[i]),
+    );
+    assert((await page.locator(".kit-source").nth(1).textContent()).includes(piece.name));
+    const stats = await page.locator(".quick-stats strong").allTextContents();
+    assert.equal(Number(stats.at(-1)), t.row.scores[0]);
+    const blocked = await page.locator(".kit-picker, .kit-review").evaluate((el) =>
+      [
+        ...el.querySelectorAll(
+          '[data-act="kitReplace"],[data-act="kitReview"],[data-act="kitCompare"],[aria-pressed="true"]',
+        ),
+      ]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        })
+        .map((b) => b.dataset.act),
+    );
+    assert.deepEqual(blocked, []);
+  };
+  return { g, s, piece, main, trial, label, page, click, camera, figure, crop, state, compare };
+}
+
+async function inspect(env, first) {
+  const { shot, ready } = env;
+  const { g, s, piece, main, trial, label, page, click, camera, figure, crop, state, compare } =
+    await connect(env, first);
+  const target = trial(main);
+  const show = () => click("kitMatch", "kitSelect:" + target.row.id);
+  await click("open", "tab:5", "kitPick:" + main, "outfit:0");
+  await crop();
+  const old = await figure();
+  await show();
+  await compare(target);
+  const preview = await figure();
+  assert.equal(await camera(), "125%");
+  await click("kitCompare");
+  assert((await figure()) === old, "before must render the stored page, not the currently worn gear");
+  await click("kitCompare");
+  assert((await figure()) === preview, "the selected item shifted after the original view");
+  await shot(page, label + "-preview");
+  if (!first) {
+    await click("kitPick:0");
+    await compare(trial(0));
+    assert.equal(await camera(), "100%");
+    await shot(page, "alternate");
+    await click("kitPick:" + main);
+    await compare(target);
+    await click("kitMore");
+    await page.locator(".kit-rolls[open]").waitFor();
+    assert((await page.locator(".kit-rolls").innerText()).includes(piece.name));
+    await shot(page, "affixes");
+    await click("kitRows");
+    await page.keyboard.press("Home");
+    await page.waitForSelector('.kit-choices button[aria-pressed="true"]:first-child');
+    await click("kitSelect:" + target.row.id);
+  }
+  await click("kitReview");
+  await compare(target);
+  if (first) assert((await page.locator(".kit-review").innerText()).includes(target.after.cost + " 金币"));
+  else assert.match(await page.locator(".kit-review").innerText(), /战中换手/);
+  await shot(page, label + "-review");
+  await click("kitBack");
+  await state();
+  const ticket = trial(main);
+  await click("kitReview");
+  await page.locator('[data-act="kitReplace"]').focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitUndo");
+  const receipt = K.replace(g, ticket);
+  assert(receipt);
+  await state();
+  if (!first) assert(K.hands(s, main).locked);
+  await click("kitUndo");
+  assert(K.undo(g, receipt));
+  await state();
+  await show();
+  await click("kitReview", "kitReplace");
+  assert(K.replace(g, trial(main)));
+  await state();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.reload();
+  await ready(page);
+  await click("open", "tab:5", "kitPick:" + main);
+  await state();
+  assert.equal(await camera(), "100%");
+  assert.equal(await page.locator('[data-act="kitUndo"]').count(), 0);
+  await click("kitEdit:confirm", "kitApply");
+  assert(K.apply(g, main));
+  assert.equal(s.equip[0], piece);
+  assert.deepEqual(g.attributes, target.after.stat);
+  assert.equal(A.profile(piece).skin, s.kits.plans[main].looks[0][0]);
+  assert(!K.hands(s, main).locked);
+  await state();
+  await shot(page, label + "-applied");
+  console.log(
+    "Verified a single-slot change, undo, reload and application",
+    label,
+    target.list.scores[0],
+    target.row.scores[0],
+    target.after.cost,
+  );
+  await page.close();
+}
+
+async function newcomer(env) {
+  const { g, s, piece, main, trial, page, click, state, compare } = await connect(env, true, true);
+  assert.equal(s.level, 2);
+  assert(s.kits.plans.every((p) => p === null));
+  const at = s.bag.indexOf(piece);
+  const offer = page.locator(".kit-offer"),
+    label = page.locator("#kitName");
+  await click("open", "category:0", "select:" + at);
+  assert.match(await offer.innerText(), /先记下身上这套/);
+  await click("kitFromLoot");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "kitName");
+  assert.match(await page.locator(".kit-right").innerText(), /整套.*加点/);
+  await env.shot(page, "newcomer");
+  await label.fill("不合法!");
+  await label.press("Enter");
+  await state();
+  await click("kitToLoot");
+  assert.equal(await page.locator(".loot-grid .chosen").getAttribute("data-act"), "select:" + at);
+  await state();
+  await click("kitFromLoot", "kitPick:1", "kitPick:0");
+  await label.fill("落雪");
+  await label.press("Enter");
+  assert(K.save(g, main, "落雪"));
+  assert(s.equip.every((p) => K.member(p, main)));
+  assert(!K.member(piece, main));
+  await state();
+  const t = trial(main);
+  await compare(t);
+  await click("kitDone");
+  assert.match(await offer.innerText(), /落雪[\s\S]*秒伤\s*\+28/);
+  await click("kitFromLoot", "kitReview", "kitReplace", "kitToLoot");
+  assert(K.replace(g, t));
+  await state();
+  assert.equal(await offer.count(), 0);
+  assert(await page.locator('[data-act="scrap:' + at + '"]').isDisabled());
+  assert.notEqual(s.equip[0], piece);
+  assert.equal(s.bag[at], piece);
+  await state();
+  console.log("Verified the first kit prompt, cancellation, whole-set save, preview and single-slot edit");
+  await page.close();
+}
+
+async function links(env) {
+  const { g, s, piece, main, trial, page, click, camera, figure, crop, state, compare } = await connect(
+    env,
+    false,
+  );
+  const get = (a) => page.locator('[data-act="' + a + '"]');
+  const press = async (a) => {
+    await get(a).press("Enter");
+    env.check();
+  };
+  const input = page.locator("#lootQuery");
+  const actionBar = async () => {
+    const covered = await page.locator(".loot-actions").evaluate((row) => {
+      const area = document.querySelector("#content").getBoundingClientRect();
+      return [...row.querySelectorAll("button")]
+        .filter((b) => {
+          const box = b.getBoundingClientRect();
+          return (
+            box.right > area.right ||
+            box.left < area.left ||
+            box.top < area.top ||
+            box.bottom > area.bottom ||
+            b.scrollWidth > b.clientWidth + 1 ||
+            !b.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+          );
+        })
+        .map((b) => b.dataset.act);
+    });
+    assert.deepEqual(covered, []);
+  };
+  const held = s.kits.chest.indexOf(piece);
+  assert(held >= 0);
+  await click("open", "store:1", "category:0", "sortLoot");
+  await input.fill("战戟");
+  await input.press("Enter");
+  await get("select:" + held).waitFor();
+  assert.match(await get("kitFromLoot").innerText(), /破阵[\s\S]*秒伤\s*\+180/);
+  await actionBar();
+  await crop();
+  const shelf = await figure();
+  await input.fill("未提交");
+  await env.shot(page, "cross-page-finder");
+  await click("kitFromLoot");
+  await compare(trial(main));
+  await click("kitPick:0");
+  await compare(trial(0));
+  await click("kitDone");
+  const intact = async () => {
+    assert.equal(await camera(), "125%");
+    assert((await figure()) === shelf, "return changed the item, camera or pose");
+    assert.equal(await input.inputValue(), "未提交");
+    assert.equal(await get("sortLoot").textContent(), "倒序");
+    assert.equal(await page.locator(".loot-grid .chosen").getAttribute("data-act"), "select:" + held);
+    assert.equal(await page.locator(".depot .active").getAttribute("data-act"), "store:1");
+    assert.equal(await page.locator(".filters .active").getAttribute("data-act"), "category:0");
+    await state();
+  };
+  await intact();
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitFromLoot");
+  await page.keyboard.press("Enter");
+  await click("tab:1");
+  await intact();
+  await press("kitFromLoot");
+  await click("kitReview", "kitReplace");
+  const receipt = K.replace(g, trial(main));
+  assert(receipt);
+  await state();
+  await click("kitUndo", "kitToLoot");
+  assert(K.undo(g, receipt));
+  await intact();
+  await click("kitFromLoot", "kitReview", "kitReplace");
+  assert(K.replace(g, trial(main)));
+  await click("kitToLoot");
+  await state();
+  assert.match(await page.locator(".kit-safe").innerText(), /破阵/);
+  assert(!(await get("scrap:" + held).count()));
+  await click("clearLoot", "relocate:" + held);
+  assert(K.transfer(g, true, [held]));
+  await state();
+  assert(!(await get("kitFromLoot").count()));
+  const target = s.bag.indexOf(piece);
+  assert(target >= 0);
+  await click("store:0", "select:" + target);
+  assert(await get("scrap:" + target).isDisabled());
+  await click("lockItem:" + target);
+  assert(g.lockItem(target));
+  assert(await get("scrap:" + target).isDisabled(), "the page still reserves it after the manual unlock");
+  await state();
+
+  // Confirming a different item's salvage shifts the original bag indices.
+  // Subsequent wear and selection must still operate on the chosen physical item.
+  const at = s.bag.findIndex((p) => p.slot === 1 && !p.locked && !p.kit);
+  assert(at >= 0 && at < target);
+  await click("category:1", "select:" + at, "lockItem:" + at);
+  assert(g.lockItem(at));
+  assert(await get("scrap:" + at).isDisabled());
+  await press("lockItem:" + at);
+  assert(g.lockItem(at));
+  await actionBar();
+  const spot = await get("scrap:" + at).boundingBox();
+  await click("scrap:" + at);
+  assert(await get("confirmScrap").isVisible());
+  const overlap = await get("confirmScrap").evaluate(
+    (el, r) => el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+    spot,
+  );
+  assert(!overlap, "a double click must not land on the confirmation");
+  await state();
+  await page.keyboard.press("Escape");
+  await state();
+  await press("scrap:" + at);
+  assert((await page.locator(".scrap-list").innerText()).includes(s.bag[at].name));
+  await state();
+  await press("confirmScrap");
+  assert(g.salvage(at));
+  await state();
+  assert.equal(s.bag.indexOf(piece), target - 1);
+  const old = s.equip[0];
+  await click("category:0", "select:" + (target - 1));
+  await actionBar();
+  await click("wear:" + (target - 1));
+  assert(g.equip(target - 1));
+  await state();
+  assert.equal(s.equip[0], piece);
+  await click("tab:1", "category:0", "select:" + (target - 1));
+  assert.equal(old, s.bag[target - 1]);
+  assert((await page.locator(".comparison .gear-heading b").first().textContent()).includes(old.name));
+  assert(await get("scrap:" + (target - 1)).isDisabled());
+  await actionBar();
+  await env.shot(page, "displaced-item");
+  await page.close();
+  console.log(
+    "Verified a shelf round-trip, direct replacement, dual protection, salvage and shifted indices",
+  );
+}
+
+if (require.main === module) {
+  desktop(
+    "kit-parts",
+    async (env) => {
+      const only = process.argv.find((flag) => flag.endsWith("-only"));
+      if (!only || only === "--newcomer-only") await newcomer(env);
+      if (!only || only === "--first-only") await inspect(env, true);
+      if (!only || only === "--locker-only") await inspect(env, false);
+      if (!only || only === "--links-only") await links(env);
+    },
+    { timeout: 90000 },
+  ).catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+}
+module.exports = fixture;
