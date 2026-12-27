@@ -10,14 +10,20 @@ const FrostGleanUI = (() => {
     const n = Math.round(value);
     return `<em class="gl-${n > 0 ? "up" : n < 0 ? "down" : "flat"}">${n > 0 ? "+" : ""}${stat(n)}</em>`;
   };
-  function routeText(row) {
+  function routeText(row, pin) {
     if (!row.item)
       return (
         "现在" +
         (row.location === "穿戴中" ? "穿戴中" : "在" + row.location + "里") +
         "，打开行装可管理装备。"
       );
-    if (row.waiting) return "悬赏委托的猎物仍在场，完成委托后再领取。";
+    if (row.waiting) {
+      if (row.plan.path === "recycle")
+        return "若胜利时仍无空位，这件战徽装备将自动分解，追猎令保留。";
+      if (row.cost)
+        return "胜利结算将拆解「" + tag(row.cost) + "」给战徽腾位。可先整理背包。";
+      return "战徽装备只在胜利时发放。";
+    }
     const text = {
       bag: "拾取后收入背包。",
       rescue: "行囊已满，救援战利品将转入私库。",
@@ -27,6 +33,7 @@ const FrostGleanUI = (() => {
     }[row.plan.path];
     return (
       text +
+      (row.plan.path === "recycle" || (row.cost && row.cost === pin) ? "标记不能防止分解。" : "") +
       (row.plan.hold ? "已留一格给本场奖励。" : "") +
       (row.plan.path === "bag" ? "" : "沿途拾取会改变结果。")
     );
@@ -93,7 +100,7 @@ const FrostGleanUI = (() => {
       ${measure(row)}
     </div>
     <div class="gl-foot">
-      <p class="${row.cost || row.plan?.path === "recycle" ? "warning" : ""}">${routeText(row)}</p>
+      <p class="${row.cost || row.plan?.path === "recycle" ? "warning" : ""}">${routeText(row, pin)}</p>
       ${btn("glMark", pin === p ? "取消标记" : "✦ 标记", pin === p ? "selected" : "")}
       ${row.item ? btn("glWalk", row.waiting ? "待结算" : "前往拾取", "primary", row.waiting) : btn("close", "继续战斗", "primary")}
     </div>`;
@@ -122,17 +129,20 @@ const FrostGleanUI = (() => {
       pin = G.get(g);
     const back = !!resume && resume.field === g.trophies && resume.piece === u.pick;
     const old = back ? resume.scroll : document.querySelector(".gl-list")?.scrollTop;
+    const expanded = back ? resume.expanded : !!document.querySelector(".gl-list .sv-events[open]");
     const crop = back ? resume.crop : framing(view, u);
     const label = G.labels[view.gleanMode] ?? G.labels[0];
     const total = g.drops.length;
+    const spent = !u.source && !row && g.recycled > 0;
+    const empty = u.source ? "这一栏暂时没有装备" : spent ? "本场已无可试穿的装备" : "还没有发现战利品";
     const content = row
       ? plate(row, g.s, u, btn, detailTools, pin, armory)
       : `<div class="gl-empty">
         <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
          <path d="M48 6 78 32 72 66 48 90 24 66 18 32Z M48 13 70 34 66 62 48 81 30 62 26 34Z M30 34 46 43 48 68 50 43 66 34 M48 23 53 31 48 39 43 31Z"/>
         </svg>
-        <strong>${u.source ? "这一栏暂时没有装备" : "还没有发现战利品"}</strong>
-        <p>可在此试穿本场装备，比较换装前后的秒伤与生存。</p>
+        <strong>${empty}</strong>
+        <p>${spent ? "展开左侧自动分解明细，核对装备与实际入库的材料。" : "可在此试穿本场装备，比较换装前后的秒伤与生存。"}</p>
         <p>地面标签只影响名称显示。标记会保留这件物品的标签，拾取后可在结算时优先查看。</p>
       </div><div class="gl-foot">
         <p>战斗进度已暂停。按 B 返回战场。</p>
@@ -152,7 +162,7 @@ const FrostGleanUI = (() => {
     );
     const list = document.querySelector(".gl-list");
     if (!list) return;
-    if (back && resume.expanded) list.querySelector(".sv-events")?.setAttribute("open", "");
+    if (expanded) list.querySelector(".sv-events")?.setAttribute("open", "");
     if (old) list.scrollTop = old;
     if (!row) return;
     const active = list.querySelector('[aria-pressed="true"]');

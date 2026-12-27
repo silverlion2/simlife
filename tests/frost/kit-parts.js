@@ -865,11 +865,14 @@ async function field({ profile, key, origin, ready, act, shot, saved }) {
     await plate.waitFor();
     assert.equal(await plate.textContent(), worn);
     assert.equal(await product(), first);
+    assert.match(await ui('.gl-pick[aria-pressed="true"]').innerText(), /✦/);
     assert.equal(await ui('.gl-options [data-act="glFrom:1"].selected').count(), 1);
     assert.equal(await ui(".gl-preview output").textContent(), "125%");
     await gear();
   };
-  assert.match(danger, /拆解/);
+  assert.match(danger, /标记不能防止分解/);
+  await click("glMark");
+  assert.equal(await label.textContent(), danger);
   await shot(p, "field-risk");
   await click("glPack");
   assert(await ui('[data-act="scrap:0"]').isDisabled());
