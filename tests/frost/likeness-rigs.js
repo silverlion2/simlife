@@ -174,6 +174,20 @@ async function likeness() {
         edges++;
       }
       joined(fibre, first, comb.locks - 3);
+      // Every UV column must meet the same physical pole. Check both
+      // the uncovered head and the haircut, including the normal.
+      const pole = (part, end) => {
+        let count = 0;
+        for (let i = end - 3; i >= 0 && part.p[i + 1] === part.p[end - 2]; i -= 3) {
+          joined(part, i, end - 3);
+          ensure(part.n[i + 1] > 0.995, "inverted crown");
+          count++;
+        }
+        ensure(count > 48, "split crown " + [studio, face, count]);
+        return count;
+      };
+      pole(body, skull);
+      ensure(pole(fibre, comb.locks) * 3 === comb.locks - first, "cap pole outside the chart");
       ensure(edges >= 10, "missing scalp rings");
       ensure(aspect > 0.612 && aspect < 0.765, "compressed skull " + [studio, face, aspect]);
       ensure(slender > 0.54 && slender < 0.639, "neck taper " + [studio, face, slender]);

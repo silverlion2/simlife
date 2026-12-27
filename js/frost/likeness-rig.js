@@ -18,7 +18,7 @@ Art.likeness = (() => {
 
   // All contiguous sheets are indexed once. Vertex paint gives cheeks,
   // follicles and the iris their detail without additional texture draws.
-  function sheet(f, paint, n, m, sample, flip = false, wrap = 1) {
+  function sheet(f, paint, n, m, sample, flip = false, wrap = 1, crown = false) {
     const p = [],
       idx = [],
       rgb = [],
@@ -34,12 +34,30 @@ Art.likeness = (() => {
         if (i && j) {
           const a = j * (n + 1) + i,
             b = a - n - 1;
-          if (flip) idx.push(b - 1, a, b, b - 1, a - 1, a);
+          if (crown && j === m) idx.push(b - 1, b, a);
+          else if (flip) idx.push(b - 1, a, b, b - 1, a - 1, a);
           else idx.push(b - 1, b, a, b - 1, a, a - 1);
         }
       }
     }
+    // A fan closes the crown. Each meridian needs its own UV at the
+    // pole, but they all meet at one vertex with one surface normal.
+    if (crown) {
+      const last = p.length - 3 * (n + 1);
+      for (let k = 0; k < 3; k++) {
+        let mean = 0;
+        for (let i = 0; i < n; i++) mean += p[last + 3 * i + k];
+        for (let i = 0; i <= n; i++) p[last + 3 * i + k] = mean / n;
+      }
+    }
     attach(f, paint, p, idx, rgb, uv);
+    if (crown) {
+      const { n: normals } = f.parts.get(paint.material);
+      for (let i = normals.length - 3 * (n + 1); i < normals.length; i += 3) {
+        normals[i] = normals[i + 2] = 0;
+        normals[i + 1] = 1;
+      }
+    }
   }
   function attach(f, paint, p, idx, rgb, uv) {
     const surface = new T.BufferGeometry();
@@ -460,7 +478,7 @@ Art.likeness = (() => {
         dark*(1.012-.691*flush-.913*lid+.016*sun-.233*capillary) + tone*stubble[1],
         dark*(1.056-.523*flush-.413*lid+.109*cool-.112*sun-.271*capillary) + tone*stubble[2],
       ];
-    });
+    }, false, 1, true);
     const shell = f.parts.get(complexion(0).material);
     const mask = new Int8Array(chin/3 + weights.length);
     for(let i=0;i<weights.length;i++)mask[chin/3+i] = Math.round(127*weights[i]);
@@ -1672,6 +1690,10 @@ Art.likeness = (() => {
       const flick = 0.068 * cos(7 * a + t * 5.77) + 0.117 * sin(3 * a - 4.37 * t);
       return k * (sweep + flick * (short ? .51 : bound ? .264 : 1)) + t * (bound ? -.016 : .241);
     }
+    function whorl(t) {
+      const turn = [-1.24, 1.058, -0.732, 1.07, -0.117, 0.358][style];
+      return turn * (0.718 * band(t, 0.348, 0.982) + 0.461 * band(t, 0.763, 1));
+    }
     function cap(a, t) {
       const root = hairline(a),
         y = lerp(root, 194, t);
@@ -1679,7 +1701,8 @@ Art.likeness = (() => {
       const curve = band(y, 67, 194),
         front = cos(a);
       const crown = curve * (0.72 + 0.28 * band(front, -0.89, 0.71));
-      const phi = a + direction(a, t);
+      // The comb curls around the crown to either side of a parting.
+      const phi = a + direction(a, t) + whorl(t);
       const swirl = bound
         ? .696*sin(3*phi + .713*t) + .418*cos(7*phi - 1.072*t)
         : 1.114 * sin(3 * phi + 3.241 * t) + 0.636 * cos(7 * phi - t * 2.94);
@@ -1736,7 +1759,10 @@ Art.likeness = (() => {
       const low = band(front,.861,-.891) * band(t,.79,.106);
       const shade = bound ? .183 + .466*face + .089*strand + .131*wave + .147*bunch
         : .183 + .496*face + .167*strand + .171*wave + .153*bunch;
-      const light = lerp(.411, shade, band(t,0,.241)) * (1-.531*parting) * (1-.361*low) * (1+.164*clump);
+      const value = lerp(.411, shade, band(t,0,.241)) * (1-.531*parting) * (1-.361*low) * (1+.164*clump);
+      const lock = .5 + .5 * cos(11 * phi + .93 * cos(7.91 * phi - t * 2.763) + 1.77 * t);
+      const hue = value * (1 + .613 * (lock - .5) * band(t, .481, .833));
+      const light = lerp(hue, 0.731, band(t, 0.96, 1));
       const blend = burn && abs(a) < 1.38 ? band(y + 3.81 * strand, 2, -42) : 0;
       const x = xx + sin(a)*radial + offX, up = y + offY;
       let z = zz + front*radial + offZ;
@@ -1759,7 +1785,8 @@ Art.likeness = (() => {
     }
     const width = studio ? 147 : 60;
     const rows = studio ? (curls ? 46 : 30) : 12;
-    sheet(f, pelt(hair), width, rows, (u, t) => {
+    sheet(f, pelt(hair), width, rows, (u, h) => {
+      const t = h + .929 * (1 - h) * band(h, .506, 1);
       const a = 2 * u - 1;
       const phi = pi * (a * 0.778 + a ** 3 * 0.222);
       const sample = cap(phi, t);
@@ -1774,7 +1801,7 @@ Art.likeness = (() => {
       }
       sample[6] += (2 / tau - 0.20713) * (phi - sin(phi));
       return sample;
-    });
+    }, false, 1, true);
     softenEdge(
       f,
       m,
@@ -1808,23 +1835,52 @@ Art.likeness = (() => {
       );
     const warm = shade(hair, m.v.tint >= 6 ? 1.138 : 1.267);
     if (short) {
-      // A broken, tapered fringe avoids an unbroken ridge across the
-      // forehead. Short, overlapping clumps lie against the temples.
-      for (let i = -7; i <= 7; i++) {
-        const a = i * 0.121 + 0.03 * sin(7.82 * i);
-        const [x, y, z] = cap(a + 0.063, 0.294);
-        const [p, q, r] = cap(a, 0.069);
-        const [u, h, j] = cap(a - 0.033, 0.004);
-        const w = 3.881 + 1.94 * cos(2.74 * i);
-        const end = h - (4.99 + 4.372 * cos(i * 1.91));
-        const tip = u - 4.62 + 6.46 * sin(3.653 * i);
-        wisp(f, i % 2 ? shade(hair, 0.746) : warm, [
-          [x, y, z - 1.27, 0.34],
-          [lerp(x, p, 0.642) + 1.57, lerp(y, q, 0.571), lerp(z, r, 0.671) + 2.74, w],
-          [p, q, r + 2.86, w * 0.897],
-          [u, h, j + 1.915, w * 0.527],
-          [tip, end, m.skinAt(tip, end / m.sy) + 0.973, 0.11],
-        ]);
+      // The hair is cut in banks. Anchor each bank in the crown, then
+      // measure its taper against the sitter's brow all the way down to
+      // the skin. Adjacent tips share a bend without ending in a line.
+      const rows = studio ? 13 : 6;
+      const columns = studio ? 6 : 3;
+      for (let i = -9; i <= 9; i++) {
+        const a = i * 0.092 + 0.011 * sin(4.83 * i);
+        const k = cos(i * 1.973 + 2.091);
+        const roll = sin(4.732 * i + 0.397);
+        const lean = 0.173 + 0.038 * cos(8.16 * a) + 0.047 * k;
+        const span = 0.072 + 0.016 * k + 0.009 * roll;
+        const drop = (3.93 + 4.46 * k + 2.319 * roll + 3.916 * cos(6.61 * a)) * band(abs(a), 0.999, 0.581);
+        const rise = 52.1 + 5.7 * k - 11.56 * roll;
+        const angle = (t) => a + lean * (1 - t) ** 1.263 + 0.027 * roll * sin(t * pi);
+        const edge = (u, t) => {
+          const x = 2 * u - 1;
+          const sweep = sin(t * pi);
+          const width = span * (0.011 + 0.849 * sweep ** 0.729 + 0.159 * (1 - t));
+          const b = angle(t) + width * x;
+          const level = hairline(b);
+          const y = level + rise * (1 - t) ** 1.227 - drop * t * t;
+          const [w] = section(y);
+          const raw = w * sin(b);
+          const [p, h, z] = y > level
+            ? cap(b, (y - level) / (194 - level))
+            : [raw, Y(y), m.skinAt(raw, y)];
+          const curl = sin(7.734 * x + 3.12 * t + roll);
+          const ridge = 1 - x * x;
+          const top = (0.961 + 1.318 * ridge + 0.146 * curl) * sweep;
+          const lift = top + 0.164 + k * 0.171 - 0.976 * band(t, 0.32, 0) - x*x*0.627;
+          const light = 0.584 + 0.419 * ridge + 0.187 * curl + 0.173 * roll;
+          return [p + sin(b) * lift, h, z + cos(b) * lift, light, light, light, u * 0.077, t * 0.412];
+        };
+        sheet(f, pelt(roll < -0.827 ? shade(pepper, 0.784) : hair), columns, rows, edge, true);
+        softenEdge(f, m, columns, rows, (u, t) =>
+          0.616 * band(t, 0.714, 1) + 0.176 * abs(2 * u - 1) ** 4 * band(t, 0.449, 0.776), pelt(0).material);
+        if (studio) {
+          const points = [];
+          for (let j = 0; j <= 9; j++) {
+            const t = 0.103 + 0.093 * j;
+            const arc = sin(pi * j / 9);
+            const [x, h, z] = edge(0.389 + 0.198 * k + 0.173 * arc, t);
+            points.push([x, h, z + 0.418 * arc, 0.071 + 0.419 * arc]);
+          }
+          wisp(f, k > -0.13 ? warm : shade(hair, 0.608), points);
+        }
       }
     } else if (part) {
       comb(
@@ -2266,20 +2322,23 @@ Art.likeness = (() => {
         const fine = i % 3 !== 0;
         const k = sin(i * 1.448 + 0.227);
         const points = [];
-        const steps = 11;
+        const crown = i % 3 === 2;
+        const steps = crown ? 20 : 8;
         for (let j = 0; j <= steps; j++) {
           const u = j / steps;
-          const t = bound ? .029 + (.873 + .073*k)*u
-            : .081 + .041 * k + (.56 + .252 * k) * u;
+          const rising = .482 + k * .149;
+          const t = crown ? lerp(rising, .981 + .012 * k, 1 - (1 - u) ** 1.419)
+            : bound ? .029 + (.873 + .073*k)*u : .081 + .041 * k + (.56 + .252 * k) * u;
           const arch = sin(pi * u);
-          const b = a - direction(a, t) * (.752 + k*.196) + (bound ? .153*t*sin(a) : 0);
+          const b = a - direction(a, t) * (.752 + k*.196) + (bound ? .153*t*sin(a) : 0)
+            - whorl(t) * (crown ? .891 + .119*k : .521);
           const [x, y, z] = cap(b, t);
-          const lift = arch * (fine ? 1.774 : 2.631) - .621 + (bound ? .491*arch : 0);
+          const lift = arch * (crown ? 2.122 + .517*k : fine ? 1.774 : 2.631) - .621 + (bound ? .491*arch : 0);
           points.push([
             x + lift * sin(b),
-            y + lift * 0.572,
+            y + lift * (crown ? .894 : .572),
             z + lift * cos(b),
-            0.112 + (fine ? 0.917 : 1.78) * arch ** 0.477,
+            0.112 + (crown ? 0.78 : fine ? 0.917 : 1.78) * arch ** 0.477,
           ]);
         }
         wisp(f, i % 7 === 0 ? pepper : shade(hair, fine ? (m.v.tint>=6 ? .939 : 1.079) : bound ? .494 : .619), points);
