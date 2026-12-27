@@ -2003,6 +2003,49 @@
     font-size: 13px;
   }
 }
+@media (max-height: 900px) {
+  /* The disclosure has its own row below the candidates. A set-break
+     warning or a pinned costume can take two lines alongside it. */
+  .kit-picker {
+    --kit-rows: clamp(208px, 94cqh - 439px, 378px);
+  }
+  .kit-picker:has(> .kit-rolls:not([open])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto fit-content(var(--kit-rows)) auto;
+    column-gap: clamp(9px, 1.24vw, 18px);
+    align-items: start;
+  }
+  .kit-picker:has(> .kit-rolls:not([open])) > :is(header, small) {
+    grid-column: 1 / -1;
+  }
+  .kit-picker:has(> .kit-rolls:not([open])) > .locker {
+    display: contents;
+  }
+  .kit-picker:has(> .kit-rolls:not([open])) > .locker > section {
+    grid-area: 2 / 2 / 4 / 3;
+  }
+  .kit-picker .kit-choices {
+    max-height: var(--kit-rows);
+  }
+  #content .kit-picker .kit-rolls {
+    margin-top: 2px;
+  }
+  #content .kit-picker .kit-rolls summary {
+    padding-block: 3px;
+  }
+}
+@media (max-height: 700px) {
+  #content .kit-picker > .locker > section {
+    line-height: 1.4;
+  }
+  #content .kit-picker .kit-measures {
+    padding-block: 2px;
+  }
+  .kit-picker {
+    --kit-rows: clamp(208px, 94cqh - 357px, 302px);
+  }
+}
 .kit-label {
   display: block;
   margin: 12px 0 7px;

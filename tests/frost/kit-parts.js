@@ -249,6 +249,32 @@ async function inspect(env, first) {
         return row.top >= host.top - 1 && row.bottom <= host.bottom + 1;
       });
       assert(fit, "hidden candidate at " + width + " x " + height);
+      const summary = page.locator(".kit-rolls summary");
+      assert(
+        await summary.evaluate((el) => {
+          const row = el.getBoundingClientRect(), pane = el.closest("#content").getBoundingClientRect();
+          return row.top >= pane.top && row.bottom <= pane.bottom + 1;
+        }),
+        "clipped disclosure at " + width + " x " + height,
+      );
+      if (width === 960) {
+        // The final candidate stays in view after the disclosure scrolls
+        // the affixes up from the bottom edge of the desktop.
+        for (const key of ["click", "Enter"]) {
+          if (key === "click") await summary.click();
+          else await summary.press(key);
+          assert(
+            await summary.evaluate((el) => {
+              const pane = el.closest("#content").getBoundingClientRect();
+              return el.parentElement.open && document.activeElement === el && el.getBoundingClientRect().top < pane.top + 16;
+            }),
+          );
+          await page.keyboard.press(key === "click" ? "Escape" : "Space");
+          assert.equal(await page.locator(".kit-rolls[open]").count(), 0);
+          assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitSelect:" + tail.id);
+          assert.equal(await page.locator("#content").evaluate((pane) => pane.scrollTop), 0);
+        }
+      }
       if (width === 3840 || width === 960) await click("kitCompare", "kitCompare");
       await compare(bottom);
     }

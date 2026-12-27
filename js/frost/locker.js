@@ -219,7 +219,7 @@ const FrostLocker = (() => {
     const page = document.querySelector(".kit-tabs")?.closest(".gear-list");
     if (page)
       page.onkeydown = (e) => {
-        if (e.repeat && e.key === "Enter" && e.target.closest('button[data-act^="kit"]'))
+        if (e.repeat && e.key === "Enter" && e.target.closest('button[data-act^="kit"], .kit-rolls summary'))
           e.preventDefault();
       };
     const host = document.querySelector(".kit-choices");
@@ -228,7 +228,18 @@ const FrostLocker = (() => {
       if (scale) scale.oninput = () => supply(game, u);
       host.scrollTop = binding(u)?.scroll || 0;
       reveal(host, '[aria-pressed="true"]');
-      host.closest(".kit-picker").onkeydown = (e) => {
+      const picker = host.closest(".kit-picker");
+      const drawer = picker.querySelector(".kit-rolls");
+      // A native disclosure opens below the fold on short screens.
+      // Use the toolbar's scroll, stale-item check and focus restoration.
+      if (drawer)
+        drawer.querySelector("summary").onclick = (e) => {
+          const toggle = picker.querySelector(drawer.open ? '[data-act="kitRows"]' : '[data-act="kitMore"]');
+          if (!toggle) return;
+          e.preventDefault();
+          toggle.click();
+        };
+      picker.onkeydown = (e) => {
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.code];
         if (!step) return;
