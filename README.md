@@ -56,6 +56,17 @@
 
 [近看炉王的甲扣](docs/screenshots/hinge-break.webp)　第一枚扣铆已经飞离肩座，胸前的炉心还在转动。
 
+<details>
+<summary>放大看六套剑盾装束</summary>
+
+两排都用游戏里的同一机位和光源。第一排左侧是开局行装，另外两套换了盔甲和盾牌。第二排从左到右依次展示重甲、带有海潮装饰的甲片和六件战功甲饰。游戏里按 I 可逐件试穿，回城按 F4 挑选已经赢得的甲饰。
+
+[![开局剑盾和两套不同剪裁的护甲](docs/screenshots/full-plate.webp)](docs/screenshots/full-plate.webp)
+
+[![战功甲饰在肩缘、盔冠、胸口和盾面的变化](docs/screenshots/gilt-plate.webp)](docs/screenshots/gilt-plate.webp)
+
+</details>
+
 ## 霜港内外
 
 东码头、霜港城和下方的暮林遭遇战来自同一名新建的一级骑士。其余地区用战役存档拍摄。
