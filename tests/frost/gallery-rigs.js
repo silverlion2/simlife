@@ -135,11 +135,13 @@ async function inspect() {
     const uniforms = new Set(),
       targets = new Set();
     let materials = 0;
+    let flares = 0;
     for (const root of [live, world])
       root.traverse((node) => {
+        const flare = node.material?.customProgramCacheKey?.().startsWith("street-flare:");
         if (
           !node.isMesh ||
-          node.material.transparent ||
+          (node.material.transparent && !flare) ||
           node.material.isShaderMaterial ||
           node.isSkinnedMesh ||
           node.geometry.attributes.finish
@@ -152,6 +154,11 @@ async function inspect() {
           fragmentShader: T.ShaderLib.phong.fragmentShader,
         };
         src.onBeforeCompile(shader, {});
+        if (flare) {
+          flares++;
+          assert(src.transparent && !src.depthWrite && src.blending === T.AdditiveBlending, "solid halo");
+          assert(shader.fragmentShader.includes("diffuseColor.a*=1.-cover;"), "floating halo");
+        }
         assert(shader.uniforms.streetEye, "eye", src.name);
         assert(
           shader.fragmentShader.includes("up=viewMatrix[1]") &&
@@ -163,6 +170,7 @@ async function inspect() {
         targets.add(shader.uniforms.streetMark.value);
         materials++;
       });
+    assert(flares > 0, "no lamps found");
     assert(uniforms.size === 1 && targets.size === 1, "desync");
     const [eye] = uniforms,
       [mark] = targets;

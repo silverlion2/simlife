@@ -839,7 +839,7 @@ Art.tribute = (() => {
           o.isSkinnedMesh ||
           o.geometry?.attributes?.finish ||
           !src ||
-          src.transparent ||
+          (src.transparent && src !== Art.spill) ||
           src.isShaderMaterial ||
           Array.isArray(src)
         )
@@ -849,7 +849,11 @@ Art.tribute = (() => {
           m = src.clone();
           m.userData.sharedMap = true;
           if (src.defines) m.defines = { ...src.defines };
-          m.customProgramCacheKey = () => "street-arch:" + src.customProgramCacheKey();
+          // A lantern casts a separate additive halo. Fade it at the
+          // same depth as the post, preserving its pool on the paving.
+          const glow = src === Art.spill;
+          const hook = glow ? "#include <map_fragment>" : "#include <clipping_planes_fragment>";
+          m.customProgramCacheKey = () => (glow ? "street-flare:" : "street-arch:") + src.customProgramCacheKey();
           m.onBeforeCompile = (shader, renderer) => {
             src.onBeforeCompile(shader, renderer);
             shader.uniforms.streetEye = { value: focus };
@@ -863,15 +867,15 @@ Art.tribute = (() => {
             shader.fragmentShader =
               "varying vec3 vParapet;uniform vec3 streetEye; uniform vec3 streetMark;\n" + Art.vespers.aperture +
               shader.fragmentShader.replace(
-                "#include <clipping_planes_fragment>",
+                hook,
                 `
-                    #include <clipping_planes_fragment>
+                    ${hook}
                     if(isOrthographic && streetEye.y>0. && vParapet.y>.119){
                         float cover=streetCover(vParapet,streetEye.xz,2.53);
                         if(streetMark.y>0.){
                             cover=max(cover,streetCover(vParapet,streetMark.xz,streetMark.y));
                         }
-                        if(cover>streetGrain())discard;
+                        ${glow ? "diffuseColor.a*=1.-cover;" : "if(cover>streetGrain())discard;"}
                     }`,
               );
           };

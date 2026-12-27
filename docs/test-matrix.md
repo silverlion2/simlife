@@ -823,3 +823,9 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `npm run test:frost:proportions` 中的 `leg-armor-rigs` 在 30 只脚上逐一比较鞋面顶点和着地轮廓，覆盖五种鞋底、三种靴型和 780 次脚踝俯仰。左右脚的鞋尖向内侧收拢，膝翼向外。换靴面保留同一种鞋底的站立高度。
 - `node tests/frost/sallet-scenes.js --source --large --greaves` 用装备台灯光检查护膝、靴扣、足尖和战功羽翼。`--spread` 可另拍全身，检查同一身高下的六套穿戴。
+
+### 柱廊与门洞
+
+- `node tests/frost/gallery-rigs.js --source` 在六种场景中比较投影身高、脚下点击、追踪目标和门洞净空。沉港石材与灯晕必须共享同一组视点。
+- `node tests/frost/gallery-scenes.js --source --all --wide` 在无显示器的 WebGL 驱动上执行实时渲染路径。固定三处门洞的站位，逐像素对照启用和停用遮挡裁切的图像，再从 F2 跟随视角切回。检查人物身旁的变化范围、视角切换和存档一致性。
+- `node tests/frost/ferrule-rigs.js --source` 对照戟尾接触的第一层盾沿与火星位置。覆盖斜盾、贴身、架挡、背击和邻兵，按 40、60、120 Hz 的姿势序列检查近身滑握。

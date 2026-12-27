@@ -889,3 +889,7 @@ The expedition atlas baker samples the visible mesh at the same thirteen heights
 `Art.legArmor` fits each type of shoe to separate left and right sections. The outer edges of the welts and overlapping plates follow the same last. Its tip extends on the inside, leaving room on the outside for buckles and feathers. The boot cuff stays on the shin and the articulated shoe rolls about the ankle. The kneecap, fang mounts and ceremonial fan belong to slot 11, the plates and outsole to slot 3. A regional or soul seal uses the same setting as the small gem. The armoury and the on-foot character run the same surface builders and body cuts.
 
 `Art.craft.relief` constructs indexed surfaces from each smith's local coordinates. The normal and fast index buffers share the detailed vertices used for picking and contact. At binding, `Art.footing` extracts a lower hull from the actual shoe in the ankle frame. When the hero steps, just that hull is needed to find the point of support for a given pitch.
+
+### 地宫视线与灯光
+
+九室秘境和沉港地宫采用同一套缓倾的正交镜头。`Art.vespers.aperture` 借助当前视图矩阵把顶点和人物身高投影到同一平面，再比较视线深度。石拱只在挡住人时局部淡出。灯罩和柱身走相同的深度判定，灯晕沿轮廓连续衰减，地面光池保留。F2 的透视相机沿用自己的遮挡处理。静态背景缓存不写入随主角移动的开口。
