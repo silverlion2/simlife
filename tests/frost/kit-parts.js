@@ -211,6 +211,23 @@ async function inspect(env, first) {
       [960, 600],
     ]) {
       await page.setViewportSize({ width, height });
+      // A software renderer can deliver animation frames at the new width
+      // before the native resize event reaches the game's viewport handler.
+      await page.waitForFunction(
+        ({ width, height }) => {
+          const zoom = Number(document.documentElement.style.zoom) || 1;
+          const expected = Math.max(1, Math.min(width / 1920, height / 1080));
+          const view = document.querySelector("#game").getBoundingClientRect();
+          return (
+            innerWidth === width &&
+            innerHeight === height &&
+            Math.abs(zoom - expected) < 1e-5 &&
+            Math.abs(view.width - width) < 1 &&
+            Math.abs(view.height - height) < 1
+          );
+        },
+        { width, height },
+      );
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
       );
