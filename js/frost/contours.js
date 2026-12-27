@@ -136,6 +136,15 @@ Art.contours = (() => {
         r < 0.038 && last > 3 ? Math.ceil(last * 0.69) : last,
       );
   }
+  // Chased plate reliefs use their own anatomical rows. Keep every
+  // landmark in the raycast surface and coarsen only the index buffers.
+  function relief(bucket, first, columns, rows, normal, fast) {
+    if (!measuring) return;
+    if (normal) grid(bucket, first, columns, rows, normal[0], normal[1]);
+    const tiny = (bucket.compact ??= {});
+    if (fast) grid(tiny, first, columns, rows, fast[0], fast[1]);
+    else omit(tiny, first, (columns + 1) * (rows + 1));
+  }
   function note(bucket, geom) {
     if (bucket.compact)
       grids.set(geom, { normal: bucket.loops, compact: bucket.compact.loops, omit: bucket.compact.omitted });
@@ -285,6 +294,7 @@ Art.contours = (() => {
   return {
     actor,
     measuring: () => measuring,
+    relief,
     section,
     sweep,
     note,

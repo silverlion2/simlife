@@ -758,3 +758,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node --test tests/frost/knell.test.js` 走完三地九个目标，逐项比较回放记录和结算实物。补测满仓分解、致命盾反、跨地图对照、六次长战斗的导入、旧记录以及畸形时间、房间、位置和词缀。
 - `node tests/frost/wake-layout.js --source` 在 24 种桌面尺寸检查六次出击、五组实物记录，覆盖时间轴按键、地图遮蔽、倍率、切换对照、关闭与暂停。独立的布局检查禁用 WebGL。
 - `node tests/frost/knell-pc.js --source` 从自然进度取得一件夜渡装备，回港从时间轴跳到破甲，按 F9 战报里的「查看实物」打开对应的背包或装备箱，检查选择和战报未被修改。
+
+### 胸甲浮雕与项坠
+
+- `node tests/frost/goldwork-rigs.js --source` 在 3 种胸甲 × 3 种项坠 × 素面和定制两套外观上，交错取 15、30、60、144 Hz。把身上的胸甲逐片投影到躯干坐标系，测量转身、急停和挥击时坠体、活动链和固定链顶点到甲面的前后间距。预埋铆钉和领石内的固定端不计。
+- 同一脚本还检查佩饰与狮眼的相对位置、嵌石的部位标记和地上胸甲的绘制批次。快速、标准和近景分别对两眼、鼻梁和两侧狮鬃投射五条射线，比较实际命中面和距离。

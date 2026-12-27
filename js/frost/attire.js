@@ -2080,64 +2080,6 @@ Art.attire = (() => {
       joints[4].position.z = 0.024 * spine;
     };
   }
-  // The lion is repoussé, backed by dark steel. Carry the silhouette
-  // with broad ribs. The eyes, nose and undercuts only resolve up close.
-  function lion(f, p) {
-    const { steel, edge } = p;
-    for (const d of both) {
-      const point = (x, y, z) => [d * x, 1.541 + y, z];
-      const cover = (paint, vertices, tone) => {
-        if (d < 0) { vertices.reverse(); tone.reverse(); }
-        f.face(paint, vertices, undefined, tone);
-      };
-      const crown = point(0, 0.113, 0.345), brow = point(0, 0.042, 0.381);
-      const bridge = point(0, -0.022, 0.404), nose = point(0, -0.052, 0.427);
-      const temple = point(0.098, 0.095, 0.332), ear = point(0.133, 0.132, 0.314);
-      const cheek = point(0.123, 0.021, 0.342), cheekbone = point(0.087, -0.027, 0.373);
-      const snout = point(0.051, -0.051, 0.403), whisker = point(0.071, -0.086, 0.39);
-      const jaw = point(0.105, -0.103, 0.328), chin = point(0, -0.141, 0.345);
-      const inner = point(0.031, 0.006, 0.398), outer = point(0.092, 0.044, 0.37);
-      const arch = point(0.051, 0.054, 0.405), crownSide = point(0.057, 0.09, 0.352);
-      // Raised flutes reinforce the outer face where it meets the collar.
-      for (let i = 0; i < 5; i++) {
-        const x = 0.325 - i * 0.012 - i * i * 0.0069;
-        const h = 0.141 - i * 0.078;
-        const start = point(0.067, 0.073 - i * 0.038, 0.311);
-        const peak = point(x * 0.59, h * 0.787, 0.304 - Math.abs(i - 2) * 0.002);
-        const tip = point(x, h, 0.168 + 0.027 * i);
-        const upper = point(x * 0.64, h + 0.044, 0.199);
-        const lower = point(x * 0.661, h - 0.048, 0.196);
-        cover(i % 2 ? edge : steel, [start, peak, tip, upper], [0.328, 1.18, 0.827, 0.544]);
-        cover(i % 2 ? steel : edge, [start, lower, tip, peak], [0.452, 0.391, 0.644, 1.159]);
-        f.sweep(edge, [[...start, 0.005], [...peak, 0.008], [...tip, 0.005]], 5);
-      }
-      for (let j = 0; j < 5; j++) {
-        const root = point(0.061, 0.073 - j * 0.036, 0.312);
-        const tip = point(0.178 - 0.008 * j, 0.114 - j * 0.068, 0.256 + 0.015 * j);
-        leaf(f, edge, steel, root, tip, 0.036);
-      }
-      cover(edge, [crown, brow, arch, crownSide], [0.894, 1.054, 1.173, 0.697]);
-      cover(edge, [crownSide, arch, outer, temple], [1.063, 1.211, 1.311, 0.463]);
-      cover(edge, [temple, outer, cheek, ear], [0.711, 1.173, 0.669, 1.127]);
-      cover(edge, [brow, inner, outer, arch], [1.113, 0.512, 0.567, 1.328]);
-      cover(black, [inner, cheekbone, cheek, outer], [0.811, 0.887, 0.276, 0.679]);
-      cover(edge, [inner, snout, cheekbone], [0.719, 0.977, 1.141]);
-      cover(edge, [cheek, cheekbone, jaw], [1.117, 1.337, 0.539]);
-      cover(edge, [cheekbone, whisker, jaw], [0.752, 0.794, 0.572]);
-      cover(edge, [brow, bridge, nose, inner], [1.107, 1.251, 0.966, 0.622]);
-      cover(edge, [inner, nose, snout], [0.621, 1.113, 1.238]);
-      const muzzle = point(0, -0.096, 0.403);
-      cover(edge, [nose, muzzle, whisker, snout], [0.731, 0.729, 0.721, 1.363]);
-      cover(steel, [muzzle, chin, jaw, whisker], [0.753, 1.14, 0.572, 0.317]);
-      const eye = point(0.06, 0.016, 0.397);
-      f.rock(edge, ...eye, 0.069, 0.027, 0.036, 0, 0, 0.482 * d);
-      f.rock(p.inlay, ...point(0.059, 0.017, 0.408), 0.051, 0.016, 0.022, 0, 0, 0.482 * d);
-      f.tip(bright, ...point(0.044, -0.109, 0.391), 0.022, 0.061, 0.021, 0, 0, pi);
-      for (let i = 0; i < 3; i++) stud(f, steel, ...point(0.019 + i * 0.011, -0.083 + i * 0.004, 0.406), 0.0036);
-    }
-    f.rock(black, 0, 1.481, 0.416, 0.071, 0.052, 0.043);
-    leaf(f, p.edge, p.steel, [0, 1.574, 0.379], [0, 1.682, 0.298], 0.027, p.edge);
-  }
   // Two separate harness straps follow the cage of the ribs. Sections
   // are cut across the hide, with a rolled edge, thread and a keeper.
   function crossbelt(f, p, d) {
@@ -2209,7 +2151,7 @@ Art.attire = (() => {
   function chest(root, p) {
     const { steel, skin, panel } = p;
     const f = new Form();
-    if (skin === 1) lion(f, p);
+    if (skin === 1) Art.goldwork.lion(f, p);
     else if (skin === 2) {
       for (const d of both) {
         crossbelt(f, p, d);
@@ -2825,22 +2767,83 @@ Art.attire = (() => {
       }
     }
   }
-  function pendant(root, p, display = false, studio = false) {
+  // Suspend the moving loop in the plane of the dressed breastplate.
+  // Tilting the whole cradle clears the jaw while keeping the length of
+  // the two interlocked chains and the physics in local space unchanged.
+  function seat(bridge, plate, jewel) {
+    const scale = 0.807;
+    let y = 1.661,
+      z = 0.26,
+      angle = 0.074;
+    if (plate.skin === 1) {
+      // A long cross and the inlaid leaves of a crescent project above
+      // the suspension point. They hang a little lower between the fangs.
+      const cross = jewel.skin === 2;
+      const short = jewel.skin === 1 && !jewel.tailored;
+      y = cross ? 1.604 : short ? 1.625 : jewel.skin === 1 ? 1.605 : 1.617;
+      z = cross ? 0.34 : short ? 0.326 : 0.316;
+      angle = cross ? 0.306 : 0.263;
+    } else if (plate.skin === 2) {
+      z = 0.286;
+      angle = 0.127;
+    } else if (plate.soul || plate.hallmark || plate.tailored) {
+      z = 0.294;
+      angle = 0.243;
+    }
+    bridge.rotation.x = angle;
+    bridge.scale.setScalar(scale);
+    const home = new T.Vector3(0, 1.394, 0.368);
+    home.applyQuaternion(bridge.quaternion).multiplyScalar(scale);
+    bridge.position.set(0, y, z).sub(home);
+    bridge.updateMatrix();
+  }
+  function pendant(root, p, display = false, studio = false, plate = {}) {
     const { skin, edge, gem, steel, panel } = p,
       f = new Form(),
       collar = display ? f : new Form();
     for (const d of both) {
-      const path = display
-        ? [[d * 0.207, 1.773, 0.234]]
-        : [[d * 0.263, 1.812, 0.20], [d * 0.218, 1.756, 0.256]];
-      path.push([d * 0.168, 1.672, 0.291], [d * 0.093, 1.529, 0.331]);
-      if (display) path.push([0, 1.394, 0.368]);
+      let path;
+      if (display) path = [
+        [d * 0.207, 1.773, 0.234],
+        [d * 0.168, 1.672, 0.291],
+        [d * 0.093, 1.529, 0.331],
+        [0, 1.394, 0.368],
+      ];
+      else if (plate.skin === 1) {
+        // Two riveted bails in the lower jaw carry the hanging chains.
+        const x = d * 0.093;
+        collar.sweep(plate.panel, [
+          [x, 1.552, 0.221, 0.023],
+          [x, 1.547, 0.302, 0.017],
+          [x, 1.548, 0.323, 0.016],
+        ], 7);
+        collar.hoop(edge, x, 1.528, 0.331, 0.023, 0.006, 0, 0, 0, 11);
+        collar.rock(steel, x, 1.55, 0.335, 0.009, 0.012, 0.007);
+        continue;
+      } else {
+        // Inset the fixed strand between the collar stones and the
+        // lateral seals, then lead it down the inside of the gems.
+        const inv = root.matrix.clone().invert();
+        const seal = !!(plate.soul || plate.hallmark || plate.tailored);
+        const rise = seal ? 0.29 : plate.skin === 2 || plate.honor ? 0.267 : 0.224;
+        const inner = seal ? 0.294 : plate.skin === 2 || plate.honor ? 0.274 : 0.232;
+        path = [
+          [0.211, 1.998, 0.166],
+          [0.178, 1.964, seal ? 0.246 : 0.215],
+          [0.136, 1.919, rise],
+          [0.107, 1.869, inner],
+          [0.087, 1.817, inner],
+        ].map(([x, y, z]) => new T.Vector3(d * x, y, z).applyMatrix4(inv).toArray());
+        path.push([d * 0.093, 1.529, 0.331]);
+      }
       cable(collar, p.tailored ? steel : edge, path, studio || display);
     }
     const y = 1.346,
       z = 0.381;
     if (!display) {
-      for (const d of both) collar.rock(edge, d * 0.093, 1.529, 0.331, 0.029, 0.026, 0.025);
+      if (plate.skin !== 1) {
+        for (const d of both) collar.rock(edge, d * 0.093, 1.529, 0.331, 0.029, 0.026, 0.025);
+      }
       mount(root, collar);
       f.hoop(edge, 0, 1.394, 0.368, 0.015, 0.005, 0, 0, 0, 10);
     }
@@ -3424,10 +3427,9 @@ Art.attire = (() => {
     bridge.userData.chainRig = true;
     torso.userData.necklace = bridge;
     bridge.name = 'Necklace';
-    bridge.position.y = .536;
-    bridge.scale.setScalar(.807);
+    seat(bridge, parts[1], parts[10]);
     torso.add(bridge);
-    const pendantObject = pendant(bridge, parts[10], false, studio);
+    const pendantObject = pendant(bridge, parts[10], false, studio, parts[1]);
     const swing = chainMotion(bridge, pendantObject, parts[10], studio);
     for (let j = 0; j < 2; j++) {
       const d = j ? 1 : -1;

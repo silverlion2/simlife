@@ -289,37 +289,7 @@ Art.insignia = (() => {
     leaf(f, c, edge, [0, -0.371, 0.13], [d * 0.167, 0.078, 0.111], 0.052, lit(gem));
   }
   function coat(f, p) {
-    const { edge, gem, c, deep } = p.honor;
-    for (const d of sides) {
-      for (let j = 0; j < 4; j++) {
-        const y = 1.258 + 0.089 * j;
-        leaf(
-          f,
-          j === 3 ? edge : deep,
-          c,
-          [d * 0.028, y, 0.304],
-          [d * (0.31 + 0.024 * j), y + 0.167, 0.113],
-          0.087,
-          edge,
-        );
-        f.beam(edge, [d * 0.064, y - 0.018, 0.311], [d * 0.297, y + 0.079, 0.226], 0.021);
-      }
-      f.sweep(
-        silver,
-        [
-          [0, 1.407, 0.347, 0.029],
-          [d * 0.151, 1.421, 0.339, 0.033],
-          [d * 0.21, 1.491, 0.304, 0.016],
-        ],
-        6,
-      );
-      leaf(f, edge, silver, [d * 0.151, 1.416, 0.339], [d * 0.213, 1.544, 0.292], 0.045);
-      f.rock(lit(gem), d * 0.262, 1.666, 0.247, 0.051, 0.067, 0.043);
-    }
-    leaf(f, c, edge, [0, 1.267, 0.304], [0, 1.619, 0.336], 0.123, edge);
-    f.beam(edge, [0, 1.386, 0.37], [0, 1.616, 0.367], 0.046);
-    f.hoop(silver, 0, 1.693, 0.353, 0.077, 0.021, 0, 0, 0, 12);
-    brooch(f, edge, gem, 0, 1.547, 0.375, 0.09, 8);
+    Art.goldwork.harbor(f, p);
   }
   // The award is a pair of miniature lateen sails. Tension on the
   // shield opens the hinge pins successively, starting with the head
