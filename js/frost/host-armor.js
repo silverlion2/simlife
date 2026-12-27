@@ -187,6 +187,40 @@ Art.hostArmor = (() => {
     pin(f, brass, d * 0.148, 0.219, 0.031, 0.068, 0.07, 0.039);
     pin(f, dark, d * 0.148, 0.219, 0.05, 0.043, 0.039, 0.016);
   }
+  // The vent hangs on a pair of trunnions. The lower edge follows the
+  // elbow but its front stays outboard even when the hammer is drawn
+  // behind the head. Steering from the elbow direction keeps a wrist
+  // twist, an interrupted attack or a seek in F9 from rolling the case.
+  function trunnion(arm, drum, loops, d) {
+    arm.trunnion = drum;
+    drum.name = "Furnace trunnion";
+    const elbow = new Art.T.Vector3(),
+      tilt = new Art.T.Euler(),
+      inverse = new Art.T.Quaternion();
+    loops.push(() => {
+      const bone = arm.upper.quaternion;
+      elbow.set(0, -1, 0).applyQuaternion(bone);
+      const rise = elbow.y + 0.5,
+        spread = elbow.x * d - 0.72;
+      if (d < 0)
+        tilt.set(
+          0.023 + 0.282 * rise - 0.304 * elbow.z - 0.182 * spread,
+          0.054 - 0.094 * rise - 0.019 * elbow.z + 0.282 * spread,
+          -0.049,
+          "YXZ",
+        );
+      else
+        tilt.set(
+          -0.028 + 0.272 * rise + 0.7 * elbow.z + 0.162 * spread,
+          0.104 - 0.664 * rise - 0.7 * elbow.z - 0.144 * spread,
+          0.053,
+          "YXZ",
+        );
+      tilt.x = Math.max(-0.416, Math.min(0.39, tilt.x));
+      tilt.y = Math.max(-0.306, Math.min(0.534, tilt.y));
+      drum.quaternion.setFromEuler(tilt).premultiply(inverse.copy(bone).invert());
+    });
+  }
   // The outer shoulder shells hang from a sliding rivet through the
   // joint. Allow the arm to rise into the shell once the shell's stop
   // reaches the collar. Only the shell turns: the breakable badge,
@@ -195,6 +229,7 @@ Art.hostArmor = (() => {
   const names = ["Grove antler", "Wrought stop", "Rime quills"];
   function shoulder(p, arm, shell, loops, d) {
     const o = mount(arm.upper, shell);
+    if (furnace(p)) return trunnion(arm, o, loops, d);
     if (!mainland(p) || p.boss || p.mage) return;
     o.name = names[p.zone];
     if (d > 0 && p.zone === 0) return;
@@ -236,6 +271,89 @@ Art.hostArmor = (() => {
     const a = arms[1].upper.rotation;
     a.set(a.x - 0.167 * w, a.y - 0.093 * w, a.z + 0.048 * w);
   }
+  // The shoulder catch is bolted onto a filed flat. Clip only the new
+  // band, leaving the rolled profile and the rear silhouette untouched.
+  function billet(f, paint, x, y, profile, face) {
+    const { p, n } = f.start(paint),
+      side = Math.sign(x),
+      start = p.length;
+    f.turn(paint, x, y, 0, profile, 1, 9);
+    for (let i = start; i < p.length; i += 3) {
+      // The skirt of the drum sweeps up on the outside, so the forearm
+      // can fold against it. Transform its normals by the inverse transpose.
+      const width = (p[i] - x) * side;
+      if (width > 0) {
+        p[i] = x + side * width * 0.568;
+        p[i + 1] += 0.304 * width;
+        n[i] = (n[i] - side * 0.304 * n[i + 1]) / 0.568;
+        const inv = 1 / (Math.hypot(n[i], n[i + 1], n[i + 2]) || 1);
+        n[i] *= inv;
+        n[i + 1] *= inv;
+        n[i + 2] *= inv;
+      }
+      if (p[i + 2] <= face) continue;
+      p[i + 2] = face;
+      n[i] = n[i + 1] = 0;
+      n[i + 2] = 1;
+    }
+  }
+  // Low domes pressed into the sheet need no hidden shank or second
+  // nested cap. A dark rolled rim blends into the polished centre.
+  function stamp(f, paint, x, y, z, w, h, d, cap = paint) {
+    const b = f.start(paint),
+      first = b.p.length / 3;
+    for (const [u, v] of head)
+      f.vertex(
+        b,
+        point.set(x + u * w * 0.5, y + v * h * 0.5, z - d * 0.4),
+        normal.set(u * 0.8, v * 0.8, 0.6),
+        0.5 + u * 0.5,
+        0.5 + v * 0.5,
+        0.67,
+      );
+    f.start(cap);
+    f.vertex(b, point.set(x, y, z + d * 0.5), normal.set(0, 0, 1), 0.5, 0.5, 1.27);
+    for (let j = 0; j < 6; j++) b.idx.push(first + j, first + ((j + 1) % 6), first + 6);
+  }
+  // An octagonal hobnail seats into the tread. The top is buried in
+  // leather and the contact plane and both axial diameters are unchanged.
+  const nail = Array.from({ length: 8 }, (_, i) => [Math.sin((i * pi) / 4), Math.cos((i * pi) / 4)]),
+    nailUV = nail.map(([u, v]) => [0.5 + 0.5 * u, 0.5 + 0.5 * v]).reverse();
+  function hobnail(f, paint, x, z) {
+    const at = ([u, v], y) => [x + 0.0115 * u, y, z + 0.0115 * v];
+    for (let i = 0; i < 8; i++) {
+      const a = nail[i],
+        b = nail[(i + 1) % 8];
+      f.face(paint, [at(a, -0.6285), at(b, -0.6285), at(b, -0.6215), at(a, -0.6215)]);
+    }
+    f.face(paint, nail.map((q) => at(q, -0.6285)).reverse(), nailUV);
+  }
+  // After the loose vent cover tears away, the four cold-set rivets
+  // and the dark flange stay on the arm, around the fractured catch.
+  function flange(f, x) {
+    f.turn(
+      dark,
+      x,
+      0,
+      0.269,
+      [
+        [-0.019, 0.147],
+        [0.009, 0.158],
+        [0.016, 0.142],
+        [0.017, 0.121],
+        [-0.012, 0.117],
+      ],
+      0.79,
+      8,
+      pi * 0.5,
+    );
+    for (const a of sides)
+      for (const b of sides) {
+        const u = x + a * 0.102,
+          v = b * 0.083;
+        stamp(f, iron, u, v, 0.281, 0.051, 0.046, 0.042, bronze);
+      }
+  }
   function gate(f, p, outline, point) {
     if (!furnace(p)) return false;
     // A canted lip and a narrow burnished shoulder catch light even
@@ -265,10 +383,9 @@ Art.hostArmor = (() => {
         );
       }
       f.face(iron, [point(b, 0.636, 0.112), point(a, 0.636, 0.112), [0, 0, 0.111]]);
-      pin(f, iron, ...point(a, 0.911, 0.164), 0.073, 0.071, 0.052);
-      pin(f, brass, ...point(a, 0.911, 0.184), 0.042, 0.041, 0.021);
+      stamp(f, iron, ...point(a, 0.911, 0.165), 0.073, 0.071, 0.059, brass);
       const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      pin(f, edge, ...point(mid, 0.916, 0.164), 0.023, 0.023, 0.021);
+      stamp(f, edge, ...point(mid, 0.916, 0.164), 0.023, 0.023, 0.021);
     }
     // The bed is a shallow vault, not a luminous sheet on the front.
     // Separate firebrick seams show through the moving draught plates.
@@ -297,16 +414,21 @@ Art.hostArmor = (() => {
       f.face(dark, [at(a, 1, 0.124), at(b, 1, 0.124), at(b, 1, 0.197), at(a, 1, 0.197)]);
       f.face(bronze, [at(b, 1.087, 0.185), at(a, 1.087, 0.185), at(a, 1, 0.197), at(b, 1, 0.197)]);
       f.face(iron, [at(b, 1.157, 0.108), at(a, 1.157, 0.108), at(a, 1.087, 0.185), at(b, 1.087, 0.185)]);
-      f.beam(brass, at(a, 1.102, 0.181), at(b, 1.102, 0.181), 0.017, 0.021);
-      pin(f, edge, ...at(a, 1.048, 0.196), 0.022, 0.022, 0.027);
+      f.face(brass, [at(b, 1.134, 0.18), at(a, 1.134, 0.18), at(a, 1.066, 0.193), at(b, 1.066, 0.193)]);
+      stamp(f, edge, ...at(a, 1.048, 0.196), 0.022, 0.022, 0.027);
     }
     for (let i = -2; i <= 2; i++) {
       const x = i * 0.082,
         half = 0.301 - 0.042 * Math.abs(i);
-      f.box(i % 2 === 0 ? lit(0xf17522) : cinder, x, 0, 0.136, 0.069, half * 2, 0.007);
+      f.face(i % 2 === 0 ? lit(0xf17522) : cinder, [
+        [x - 0.0345, -half, 0.1395],
+        [x + 0.0345, -half, 0.1395],
+        [x + 0.0345, half, 0.1395],
+        [x - 0.0345, half, 0.1395],
+      ]);
       for (let j = 0; j < 3; j++) {
         const y = (j - 1) * half * 0.588;
-        pin(f, Math.abs(i) + Math.abs(j - 1) <= 1 ? heart : coal, x, y, 0.142, 0.055, half * 0.516, 0.015);
+        stamp(f, Math.abs(i) + Math.abs(j - 1) <= 1 ? heart : coal, x, y, 0.142, 0.055, half * 0.516, 0.015);
       }
     }
     for (const side of sides) {
@@ -358,8 +480,7 @@ Art.hostArmor = (() => {
           ],
           6,
         );
-        pin(f, brass, side * 0.209, d * 0.328, 0.178, 0.066, 0.067, 0.037);
-        pin(f, iron, side * 0.209, d * 0.328, 0.196, 0.024, 0.023, 0.021);
+        stamp(f, brass, side * 0.209, d * 0.328, 0.181, 0.066, 0.067, 0.051, iron);
       }
       for (const [k, y] of rows.entries()) {
         const x = side * journals[k];
@@ -371,7 +492,7 @@ Art.hostArmor = (() => {
           ],
           7,
         );
-        pin(f, brass, x, y, 0.224, 0.031, 0.034, 0.026);
+        stamp(f, brass, x, y, 0.224, 0.031, 0.034, 0.026);
       }
     }
     pin(f, iron, 0, 0.414, 0.161, 0.218, 0.194, 0.124);
@@ -396,10 +517,9 @@ Art.hostArmor = (() => {
           ],
           6,
         );
-        pin(f, brass, d * (x - 0.026), 0.004, 0.021, 0.024, 0.025, 0.015);
+        stamp(f, brass, d * (x - 0.026), 0.004, 0.021, 0.024, 0.025, 0.015);
       }
-      pin(f, bronze, 0, -0.002, 0.02, 0.076, 0.067, 0.03);
-      pin(f, iron, 0, -0.002, 0.036, 0.042, 0.04, 0.016);
+      stamp(f, bronze, 0, -0.002, 0.026, 0.076, 0.067, 0.036, iron);
       const o = mount(parent, f, 0, y, 0.195);
       o.userData.shutter = k + 1;
       return o;
@@ -960,5 +1080,5 @@ Art.hostArmor = (() => {
     if (furnace(p)) vents(arms[1].weapon, loops);
     if (caster(p)) fittings[p.zone](arms[1].weapon, p, loops);
   }
-  return { gate, gauntlet, grip, dress, pin, fork, stop, shoulder, carry };
+  return { furnace, hobnail, billet, flange, gate, gauntlet, grip, dress, pin, fork, stop, shoulder, carry };
 })();

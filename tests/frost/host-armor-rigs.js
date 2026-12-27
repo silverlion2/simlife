@@ -9,6 +9,8 @@ async function inspect() {
     M = FrostMissiles;
   const totals = {
     guards: 0,
+    faces: 0,
+    ejections: 0,
     boards: 0,
     deflections: 0,
     misses: 0,
@@ -221,6 +223,122 @@ async function inspect() {
     }
     Art.release(actor);
   }
+  // Project the actual posed surface along the face of a catch. A check
+  // against attachment coordinates alone misses a cover sealed inside
+  // the arm. After a breach its bent rivet should come into view too.
+  function catchFace(actor, side, shed) {
+    const { hitSurface: rig, plates } = actor.userData;
+    const cover = plates.get(side).node,
+      clasp = cover.parent,
+      frame = shed ? clasp : cover;
+    check(cover.visible !== shed, "wrong cover visibility", side);
+    const m = frame.matrixWorld.clone().invert().multiply(rig.draw.matrixWorld);
+    const layers = [[], [], []];
+    for (const part of rig.parts) {
+      if (part.region !== "上臂" && part.region !== "肩甲") continue;
+      let mesh = part.joint;
+      while (
+        mesh &&
+        mesh !== cover &&
+        mesh !== clasp &&
+        mesh !== clasp.parent &&
+        mesh !== clasp.parent.parent
+      )
+        mesh = mesh.parent;
+      if (!mesh || (shed && mesh === cover)) continue;
+      const points = layers[mesh === cover ? 2 : mesh === clasp ? 1 : 0];
+      for (let i = part.indexStart; i < part.indexStart + part.indexCount; i++)
+        points.push(
+          new T.Vector3()
+            .fromBufferAttribute(rig.geom.attributes.position, rig.geom.index.array[i])
+            .applyMatrix4(m),
+        );
+    }
+    const ray = new T.Ray(new T.Vector3(), new T.Vector3(0, 0, -1)),
+      point = new T.Vector3();
+    function front(points) {
+      let z = -Infinity;
+      for (let i = 0; i < points.length; i += 3)
+        if (ray.intersectTriangle(points[i], points[i + 1], points[i + 2], false, point))
+          z = Math.max(z, point.z);
+      return z;
+    }
+    for (let j = -4; j <= 4; j++)
+      for (let i = -4; i <= 4; i++) {
+        if (i * i + j * j > 16) continue;
+        const unit = shed ? 0.012 : 0.024;
+        ray.origin.set(i * unit, j * unit, 1);
+        const back = front(layers[0]);
+        const z = front(layers[shed ? 1 : 2]);
+        check(Number.isFinite(z) && z > back + 0.001, "catch behind drum", [side, shed, i, j, z, back]);
+        totals.faces++;
+      }
+  }
+  // Breach on either hand. Even if the skin is repainted before the
+  // effect arrives, the released part must leave its last visible socket.
+  function breach(actor, side) {
+    const g = world(1);
+    g.wave = 2;
+    g.enemies.length = 0;
+    g.spawn();
+    const u = g.enemies[0];
+    Object.assign(u, { x: 0, z: 0, angle: 0, shield: false, anchor: false });
+    Object.assign(g.h, { x: side * 0.838, z: 1.28, combo: side < 0 ? 0 : 1, angle: Math.PI });
+    const view = {
+      game: g,
+      units: new Map([[u, actor]]),
+      quality: "fine",
+      fx: [],
+      timed(o, life, tick) {
+        this.fx.push({ o, life, tick });
+      },
+    };
+    const { pose, plates } = actor.userData;
+    pose(u, g.time, g);
+    actor.updateMatrixWorld(true);
+    const frame = plates.get(side).node.matrixWorld.clone(),
+      socket = new T.Vector3().setFromMatrixPosition(frame);
+    u.strain = FrostImpact.limit(u) - 0.01;
+    const hit = FrostImpact.blow(g, u, g.h, "blade", 11);
+    check(hit.broken && hit.part === side, "wrong catch released", hit.part);
+    if (side > 0) {
+      pose(u, g.time, g);
+      actor.updateMatrixWorld(true);
+    }
+    const record = Art.plates.burst(view, u, hit);
+    check(record && view.fx.length === 1 && !Art.plates.burst(view, u, hit), "lost or double release", side);
+    const piece = view.fx[0].o;
+    piece.updateMatrixWorld(true);
+    const matrix = piece.children[0].matrixWorld;
+    check(
+      frame.elements.every((v, i) => Math.abs(v - matrix.elements[i]) < 1e-6),
+      "vent jumped",
+      side,
+    );
+    const p = record.p;
+    const material = hit.material === "bronze" ? "bronze" : hit.material === "scale" ? "scale" : "plate";
+    const origin = Math.atan2(socket.x - u.x, socket.z - u.z);
+    const direct = FrostLoadpath.separate(
+      p,
+      u,
+      hit,
+      FrostFX.contact.measured(hit.point) ?? hit.point,
+      piece.children[0].scale.x,
+      origin,
+      FrostPhysics.surfaces[material][0],
+    );
+    const speed = (r) => Math.hypot(r.vx, r.vy, r.vz);
+    check(Math.abs(speed(p) - speed(direct)) < 1e-7, "guide added energy");
+    check(
+      ["wx", "wy", "wz"].every((k) => Math.abs(p[k] - direct[k]) < 1e-7),
+      "guide changed spin",
+    );
+    check(p.vx * Math.sin(origin) + p.vz * Math.cos(origin) > 0, "inward launch", side);
+    const direction = new T.Vector3(p.vx, p.vy, p.vz).transformDirection(frame.invert());
+    check(direction.z > 0 && direction.y * side > 0.42, "slot points into moving equipment", side);
+    totals.ejections++;
+    Art.release(piece);
+  }
   function shutters() {
     const g = world(1, 2);
     g.wave = 2;
@@ -239,6 +357,11 @@ async function inspect() {
       m = new T.Matrix4(),
       v = new T.Vector3();
     const windows = vents.map(() => new T.Box3());
+    const cases = [-1, 1].map((d) => {
+      const joint = actor.userData.plates.get(d).node.parent.parent;
+      check(joint.name === "Furnace trunnion", "unlinked vent");
+      return { joint, axis: new T.Vector3(), motion: 0 };
+    });
     let previous,
       phase,
       open = false,
@@ -251,6 +374,15 @@ async function inspect() {
       // The original lord draws three meshes alone, fourteen with
       // his two rams, and fifteen when the coil is lit.
       budget(actor, n ? 15 : 3, n ? 61500 : 56500);
+      // The cup rides beside the collar as the hammer rolls past the
+      // ear. The riveted front must never overturn with the upper arm.
+      for (const c of cases) {
+        m.copy(c.joint.parent.parent.matrixWorld).invert().multiply(c.joint.matrixWorld);
+        v.set(0, 0, 1).transformDirection(m);
+        check(v.z > 0.78, "reversed shoulder vent", [n, v.z]);
+        if (!n) c.axis.copy(v);
+        else c.motion = Math.max(c.motion, c.axis.angleTo(v));
+      }
       const angles = vents.map((o) => o.rotation.x);
       for (let i = 0; i < angles.length; i++) {
         const a = angles[i];
@@ -301,11 +433,19 @@ async function inspect() {
       if (open && phase === "recover" && angles[2] < 0.109) close = true;
     }
     check(open && close, "no recoverable stroke");
+    for (const c of cases) check(c.motion > 0.128, "rigid shoulder drum", c.motion);
     const limits = new T.Box3(
       new T.Vector3(-0.4271, -0.6301, -0.2541),
       new T.Vector3(0.4271, 0.7949, 0.2541),
     );
     check(limits.containsBox(shield), "shield outside fixed rim", JSON.stringify(shield));
+    for (const wear of [0, 35, 72, 99, 100]) {
+      const shed = wear === 100;
+      pose({ ...u, fasteners: [wear, 0, wear], dents: shed ? 2 : 0, firstBreak: 1 }, g.time, g);
+      actor.updateMatrixWorld(true);
+      for (const side of [-1, 1]) catchFace(actor, side, shed);
+    }
+    for (const side of [-1, 1]) breach(actor, side);
     Art.release(actor);
   }
   function band(zone) {
@@ -444,7 +584,11 @@ async function inspect() {
             throw Error(
               [
                 where,
-                legs ? "equipment caught the leg" : board ? "board caught arm or blade" : "steel through visor",
+                legs
+                  ? "equipment caught the leg"
+                  : board
+                    ? "board caught arm or blade"
+                    : "steel through visor",
                 totals.guards,
                 q.id,
                 f.id,

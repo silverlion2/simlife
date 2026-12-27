@@ -232,17 +232,26 @@ Art.plates = (() => {
       pin(actor, body, p, 0, [0, 1.455, 0.305], [0.071, 0, 0], 0.704);
       return;
     }
-    for (const [i, d] of sides.entries())
-      pin(
-        actor,
-        arms[i].upper,
-        p,
-        d,
-        [d * 0.106, 0.035, 0.189],
-        [-0.427, d * 0.54, -d * 0.096],
-        spec.mage ? 0.778 : spec.boss ? 1.123 : 0.961,
-      );
     const furnace = spec.zone === 1;
+    for (const [i, d] of sides.entries()) {
+      const drum = arms[i].trunnion;
+      if (drum) {
+        pin(actor, drum, p, d, [d * 0.086, -0.005, 0.318], [-0.023, d * 0.063, -d * 0.046], 0.812);
+        // The hammer catch runs down its slot. The opposite one lifts
+        // over the raised shield.
+        const rail = d < 0 ? new T.Vector3(0, -0.81, 1) : new T.Vector3(0.63, 3.39, 1);
+        actor.userData.plates.get(d).slot = rail.normalize();
+      } else
+        pin(
+          actor,
+          arms[i].upper,
+          p,
+          d,
+          [d * 0.106, 0.035, 0.189],
+          [-0.427, d * 0.54, -d * 0.096],
+          spec.mage ? 0.778 : spec.boss ? 1.123 : 0.961,
+        );
+    }
     pin(
       actor,
       body,
@@ -381,8 +390,44 @@ Art.plates = (() => {
     const out = Math.hypot(rx, rz) > 0.025 ? Math.atan2(rx, rz) : unit.angle + side * 0.94;
     return FrostFX.loose.throwPiece(view, o, unit, {
       material,
-      release: (body) =>
-        FrostLoadpath.separate(body, unit, hit, point, o.scale.x, out, FrostPhysics.surfaces[material][0]),
+      release(body) {
+        const velocity = FrostLoadpath.separate(
+          body,
+          unit,
+          hit,
+          point,
+          o.scale.x,
+          out,
+          FrostPhysics.surfaces[material][0],
+        );
+        if (!plate.slot) return velocity;
+        // A slotted pin guides just the initial direction. Retain the
+        // measured strike's energy and moment, even on a late frame.
+        const impulse = new T.Vector3(velocity.vx, velocity.vy, velocity.vz);
+        const speed = impulse.length();
+        const rail = new T.Vector3(0, 0, 1).applyQuaternion(initial);
+        const alignment = impulse.dot(rail) / speed;
+        // A glancing blow shears the short shield-side lip before it
+        // can lift the catch. The hammer-side slot is open to gravity.
+        if (side > 0 && alignment < 1 / 3) return velocity;
+        rail.copy(plate.slot).applyQuaternion(initial).addScaledVector(impulse, 0.034 / speed);
+        // A stop keeps the lower chute pitched away from the advancing
+        // gauntlet as the shoulder rolls up. A blow driven into the seat
+        // is deflected outwards by the flange in proportion to its normal
+        // energy, saturating at the same angle that shears the upper lip.
+        if (side < 0) rail.y = Math.min(rail.y, -0.7 * Math.hypot(rail.x, rail.z));
+        const x = Math.sin(out),
+          z = Math.cos(out),
+          press = Math.min(1, Math.max(0, -3 * alignment));
+        const bias = Math.max(press * press, 0.12 - x * rail.x - z * rail.z);
+        rail.x += x * bias;
+        rail.z += z * bias;
+        rail.setLength(speed);
+        velocity.vx = rail.x;
+        velocity.vy = rail.y;
+        velocity.vz = rail.z;
+        return velocity;
+      },
     });
   }
   return { pin, palette, soldier, shellback, wolf, spider, owl, drake, clock, pose, position, burst };

@@ -95,6 +95,7 @@ Art.craft = (() => {
   const gripDepth = 0.201;
   function lining(f, p, rim) {
     const { edge, steel } = p,
+      stamped = Art.hostArmor.furnace(p),
       ornate = p.hero || p.boss || p.elite;
     const iron = alloy(0x382d2b),
       clasp = alloy(0x90603b),
@@ -102,6 +103,17 @@ Art.craft = (() => {
     const wrap = Art.hide(0x3b231f),
       buff = Art.hide(0x89563a),
       raw = 0xb18358;
+    // A raised stitch is a ridge with both hems sunk into the leather.
+    // This avoids four hidden sides on each thread across the forge door.
+    function stitch(paint, a, b, width) {
+      if (!stamped) return f.beam(paint, a, b, width);
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        unit = width / (2 * Math.hypot(dx, dy));
+      const at = ([x, y, z], d) => [x - d * dy * unit, y + d * dx * unit, z + (d ? 0.25 : -0.48) * width];
+      f.face(paint, [at(a, 1), at(b, 1), at(b, 0), at(a, 0)]);
+      f.face(paint, [at(a, 0), at(b, 0), at(b, -1), at(a, -1)]);
+    }
     const n = rim.length;
     const sample = (i, r, shift) => {
       const [x, y, z] = rim[i % n];
@@ -127,12 +139,12 @@ Art.craft = (() => {
       const a = sample(i, 0.912, -0.024);
       if (i % 2 === 0 || n < 14) f.rock(ornate ? edge : clasp, ...a, 0.033, 0.033, 0.024);
       if (ornate) {
-        f.beam(buff, sample(i, 0.746, -0.023), sample(i, 0.41, -0.014), 0.009);
+        stitch(buff, sample(i, 0.746, -0.023), sample(i, 0.41, stamped ? -0.009 : -0.014), 0.009);
         const b = sample(i, 0.801, -0.019),
           c = sample(i + 1, 0.801, -0.019);
         for (let j = 0; j < 4; j++) {
           const q = (u) => b.map((v, k) => v + u * (c[k] - v));
-          f.beam(raw, q((j + 0.08) / 4), q((j + 0.61) / 4), 0.005);
+          stitch(raw, q((j + 0.08) / 4), q((j + 0.61) / 4), 0.005);
         }
       }
     }
@@ -144,18 +156,18 @@ Art.craft = (() => {
       const y = d * 0.179;
       f.rod(buff, 0, y, -0.033, 0.147, 0.046, 0.147, pi / 2);
       f.rod(iron, 0, y, -0.055, 0.109, 0.031, 0.109, pi / 2);
-      f.hoop(ornate ? edge : clasp, 0, y, -0.063, 0.058, 0.011, 0, 0, 0, 12);
+      f.hoop(ornate ? edge : clasp, 0, y, -0.063, 0.058, 0.011, 0, 0, 0, stamped ? 8 : 12);
       f.rod(steel, 0, y, -0.126, 0.079, 0.157, 0.079, pi / 2);
       f.rock(clasp, 0, y, -gripDepth, 0.104, 0.09, 0.097);
       f.rock(ornate ? edge : steel, 0, y, -gripDepth - 0.044, 0.046, 0.054, 0.021);
-      f.hoop(ornate ? edge : clasp, 0, d * 0.139, -gripDepth, 0.044, 0.009, pi / 2, 0, 0, 12);
+      f.hoop(ornate ? edge : clasp, 0, d * 0.139, -gripDepth, 0.044, 0.009, pi / 2, 0, 0, stamped ? 8 : 12);
     }
     if (!ornate) return;
     const cord = Array.from({ length: 49 }, (_, j) => {
       const a = (j * tau) / 8;
       return [0.044 * Math.sin(a), -0.137 + (0.274 * j) / 48, 0.044 * Math.cos(a) - gripDepth, 0.006];
     });
-    f.sweep(buff, cord, 4);
+    f.sweep(buff, cord, stamped ? 3 : 4);
     // Leather carrying loop with a brass roller buckle on the free end.
     // A guard wears a deeper vambrace. Stitch the carrying loop closer
     // to the lining so its buckle clears the thigh during a low recovery.
@@ -199,7 +211,7 @@ Art.craft = (() => {
     f.beam(fine, loop(-0.216, 0.083, -0.177), loop(-0.218, 0.009, -0.211), 0.012);
     // Maker's mark set into the reinforced outer panel.
     f.rod(wrap, 0.172, 0, -0.035, 0.161, 0.044, 0.161, pi / 2);
-    f.hoop(clasp, 0.172, 0, -0.061, 0.073, 0.007);
+    f.hoop(clasp, 0.172, 0, -0.061, 0.073, 0.007, 0, 0, 0, stamped ? 16 : 24);
     for (let i = 0; i < 6; i++) {
       const a = (i * tau) / 6;
       f.beam(

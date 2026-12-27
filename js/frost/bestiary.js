@@ -428,11 +428,26 @@ Art.bestiary = (() => {
         const cant = boss ? 0 : d < 0 ? -0.196 : -0.137;
         const axis = (boss ? 0.086 : 0.075) * d;
         const back = boss ? 0 : -0.052;
-        a.turn(
+        const milled = Art.hostArmor.furnace(p);
+        const roll = (paint, height, profile, face) => {
+          if (milled) Art.hostArmor.billet(a, paint, axis, height, profile, face);
+          else
+            a.turn(
+              paint,
+              axis - height * Math.sin(cant),
+              height * Math.cos(cant),
+              back,
+              profile,
+              1,
+              9,
+              0,
+              0,
+              cant,
+            );
+        };
+        roll(
           iron,
-          axis,
           0,
-          back,
           [
             [-0.139, size * 0.774],
             [-0.076, size],
@@ -440,56 +455,47 @@ Art.bestiary = (() => {
             [0.199, size * 0.66],
             [0.222, 0],
           ],
-          1,
-          9,
-          0,
-          0,
-          cant,
+          0.266,
         );
         for (let k = 0; k < 3; k++) {
           const r = (size + 0.013) * (k === 2 ? 0.74 : 1);
-          const height = -0.088 + k * 0.127;
-          a.turn(
+          roll(
             k === 1 ? copper : brass,
-            axis - height * Math.sin(cant),
-            height * Math.cos(cant),
-            back,
+            -0.088 + k * 0.127,
             [
               [-0.026, r],
               [0.01, r],
               [0.022, r * 0.97],
             ],
-            1,
-            9,
-            0,
-            0,
-            cant,
+            0.275,
           );
         }
-        for (let i = -1; i <= 1; i++) {
-          const slide = (boss ? 0.137 : 0.123) * i;
-          const x = axis + d * 0.003 + slide * Math.cos(cant),
-            y = slide * Math.sin(cant),
-            z = back + size * (i ? 0.872 : 1);
-          if (!boss) {
-            a.box(Art.verdigris(0x5d3826), x, y - 0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36, cant);
-            const yaw = i * 0.36;
-            a.light(
-              i === d ? 0xd17136 : 0xb54322,
-              x + 0.018 * Math.sin(yaw),
-              y - 0.007,
-              z + 0.013,
-              0.049,
-              0.058,
-              0.007,
-              0,
-              yaw,
-              cant,
-            );
-          } else a.light(gem, x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
-          a.rock(brass, x, y + 0.053, z + 0.017, 0.034, 0.038, 0.031);
-          a.box(iron, x, y - 0.01, z + 0.013, 0.018, 0.111, 0.017, 0, i * 0.36, cant);
-        }
+        if (milled) Art.hostArmor.flange(a, axis);
+        else
+          for (let i = -1; i <= 1; i++) {
+            const slide = (boss ? 0.137 : 0.123) * i;
+            const x = axis + d * 0.003 + slide * Math.cos(cant),
+              y = slide * Math.sin(cant),
+              z = back + size * (i ? 0.872 : 1);
+            if (!boss) {
+              a.box(Art.verdigris(0x5d3826), x, y - 0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36, cant);
+              const yaw = i * 0.36;
+              a.light(
+                i === d ? 0xd17136 : 0xb54322,
+                x + 0.018 * Math.sin(yaw),
+                y - 0.007,
+                z + 0.013,
+                0.049,
+                0.058,
+                0.007,
+                0,
+                yaw,
+                cant,
+              );
+            } else a.light(gem, x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
+            a.rock(brass, x, y + 0.053, z + 0.017, 0.034, 0.038, 0.031);
+            a.box(iron, x, y - 0.01, z + 0.013, 0.018, 0.111, 0.017, 0, i * 0.36, cant);
+          }
         if (!boss) Art.hostArmor.stop(a, d);
         else
           for (let i = -1; i <= 1; i++)

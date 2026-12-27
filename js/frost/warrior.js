@@ -1403,7 +1403,8 @@ Art.warrior = (() => {
             foot.box(tread, side * width * 0.57, -0.616, z, width, 0.022, 0.035, 0, side * 0.213, 0);
           }
           for (const z of [-0.097, 0.038, 0.135, 0.209]) {
-            foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
+            if (Art.hostArmor.furnace(p)) Art.hostArmor.hobnail(foot, bootPart.edge, side * 0.061, z);
+            else foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
           }
         }
       }
