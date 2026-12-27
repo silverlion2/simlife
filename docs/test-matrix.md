@@ -883,3 +883,21 @@ Test every known building footprint, a starting town, a fully built town, narrow
 1. 分别解压上版和待发版的电脑 ZIP，核对各包中 `SHA256SUMS.txt`。执行 `node tests/frost/previous-pc.js export <上版目录>`。在独立的空档中招募第二名队员、常驻小队、锻造曜金锤纹日轮盾并从菜单导出。保留本机 `artifacts/frost/previous-pc` 里的测试文件。
 2. 执行 `node tests/frost/previous-pc.js restore <待发版目录>`。浏览器使用空白、离线的配置，只向页面提供解压目录内的入口和打包资源。东码头选档、按 Esc 取消，确认没有落盘。再选同一文件，确认后逐件对照装备、逐栋对照建筑，核对等级、队员数和小队显示状态。重新打开页面再比一次。
 3. 对解压的客户端执行 `node tests/frost/previous-pc.js native <可执行文件路径>`。用临时配置执行相同的导入检查。对照两次「穿戴中」的整身截图，确认外形变化后仍看得到原来的盾面和金属工艺。测试存档、配置目录和日志都留在本机。
+
+### 旧港城的离线结算
+
+用上版源码 `v2.0.0-frost.1` 自带的 `tests/frost/metropolis.js` 完成旧战役。只把导出的 JSON 带进本版的测试。下面的命令从本版仓库根目录执行，旧提交须已在本地。
+
+```sh
+set -e
+mkdir -p artifacts/frost
+sample=$(mktemp -d artifacts/frost/previous-city-XXXXXX)
+git archive 7427e6a3e76c15a3bc4a43a9afca8d75d0e3f46b js/frost tests/frost | tar -x -C "$sample"
+(
+  cd "$sample"
+  node -e 'const F = require("./js/frost/model"), v = require("./js/frost/vault")(F, "transfer", false), g = require("./tests/frost/metropolis").metropolis(); require("node:fs").writeFileSync("harbor.json", v.pack(g.s))'
+)
+node tests/frost/previous-pc.js town "$OFFLINE_FOLDER" "$sample/harbor.json"
+```
+
+`OFFLINE_FOLDER` 指向待发版离线 ZIP 的解压目录。旧档通关后已有十九栋建筑和六份战报。逐项核对旧存档值，允许新玩法补上初始字段。新电脑的时钟比导出时间晚十小时，另外独立计算八小时结算值。取消再确认后对照物资、建筑、离线战报与回港时间。重开后所有数据仍应一致。测试不会给玩家写入进度。
