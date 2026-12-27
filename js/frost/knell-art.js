@@ -632,38 +632,146 @@ Art.knell = (() => {
     upper.add(tail);
     return tail;
   }
+  // The shoulders carry the scarf. Its folds run up to the paired
+  // suspension points and sag under the chains at the front, leaving
+  // room for the flared mail below the hinged visor.
+  function scarf(f, p) {
+    const n = 32,
+      z = p.zone;
+    const paint = hide(p.cloth),
+      cord = hide([0x887653, 0x975533, 0x5e6480][z]);
+    const chain = Art.links([0x302e24, 0x3c302c, 0x343540][z]);
+    const throat = [
+      [1.801, 0.153, 0.158, 0.29],
+      [1.898, 0.118, 0.119, 0.41],
+      [1.943, 0.096, 0.107, 0.79],
+      [1.976, 0.088, 0.097, 0.91],
+      [1.992, 0.084, 0.092, 0.72],
+      [2.027, 0.079, 0.087, 0.54],
+      [2.072, 0.076, 0.079, 0.25],
+      [2.123, 0.071, 0.076, 0.21],
+    ];
+    const folds = [
+      // height, width, depth, shade in the crease, weight at breast
+      [1.728, 0.201, 0.195, 0.326, 0.073],
+      [1.762, 0.225, 0.222, 0.511, 0.083],
+      [1.805, 0.257, 0.241, 0.873, 0.105],
+      [1.816, 0.258, 0.253, 1.186, 0.114],
+      [1.824, 0.253, 0.253, 0.796, 0.115],
+      [1.829, 0.245, 0.238, 0.436, 0.112],
+      [1.837, 0.231, 0.214, 0.544, 0.109],
+      [1.847, 0.225, 0.232, 1.038, 0.104],
+      [1.856, 0.219, 0.235, 1.331, 0.101],
+      [1.863, 0.204, 0.226, 1.088, 0.097],
+      [1.868, 0.193, 0.204, 0.548, 0.095],
+      [1.871, 0.187, 0.198, 0.396, 0.09],
+      [1.876, 0.184, 0.209, 0.934, 0.084],
+      [1.883, 0.18, 0.213, 1.418, 0.079],
+      [1.894, 0.167, 0.198, 0.973, 0.073],
+      [1.904, 0.163, 0.173, 0.49, 0.067],
+      [1.909, 0.151, 0.169, 0.341, 0.061],
+      [1.916, 0.158, 0.177, 1.101, 0.049],
+      [1.923, 0.148, 0.163, 1.214, 0.037],
+      [1.926, 0.133, 0.142, 0.683, 0.029],
+      [1.932, 0.127, 0.139, 0.464, 0.018],
+      [1.941, 0.126, 0.141, 1.113, 0.014],
+      [1.946, 0.12, 0.134, 1.313, 0.013],
+      [1.948, 0.103, 0.116, 0.648, 0.013],
+      [1.936, 0.09, 0.094, 0.263, 0.013],
+    ];
+    function roll(paint, rows, fold) {
+      const b = f.start(paint),
+        k = b.p.length / 3;
+      const rings = rows.map(([y, w, d, shade, drag], j) =>
+        Array.from({ length: n }, (_, i) => {
+          const a = (i * tau) / n;
+          const x = sin(a),
+            c = cos(a),
+            front = max(0, c);
+          if (!fold) return new T.Vector3(w * x, y + 0.004 * sin(3 * a), 0.004 + c * d);
+          const t = j / (rows.length - 1);
+          // The upper turn tucks into the return on the right breast.
+          const lean = 0.017 * sin(a - 0.318) * sin(j * 0.194 + 0.23);
+          const wrinkle = sin(7 * a + 0.36 * j) * 0.0034 + sin(4 * a - 0.24 * j) * 0.0046;
+          const crossed = front * front * (0.47 + 0.53 * front);
+          const draw = 0.016 * x * front * sin(j * 0.291 + 0.23 * z);
+          const reach = 1 + 0.014 * sin(3 * a - 0.127 * j) + 0.029 * sin(6 * a - 0.112 * j) * t;
+          // Fold the back flat below the embroidered edge of the cloak.
+          // Leave the front loose enough to bear the weight of the chain.
+          const tuck = 1 - 0.309 * max(0, -c) * (1 - t * t * 0.582);
+          return new T.Vector3(
+            x * w * reach,
+            y - drag * crossed + draw + lean + wrinkle * (0.67 + 0.33 * x),
+            c * d * reach * tuck + 0.003 + crossed * (0.029 - 0.019 * t),
+          );
+        }),
+      );
+      const u = new T.Vector3(),
+        v = new T.Vector3();
+      for (let j = 0; j < rings.length; j++) {
+        const row = rings[j];
+        for (let i = 0; i <= n; i++) {
+          const a = i % n;
+          u.subVectors(row[(a + 1) % n], row[(a - 1 + n) % n]);
+          v.subVectors(rings[min(rings.length - 1, j + 1)][a], rings[max(0, j - 1)][a]);
+          f.vertex(b, row[a], u.cross(v).normalize(), (3 * i) / n, j * 0.041, rows[j][3]);
+          if (!j || !i) continue;
+          const r = k + j * (n + 1) + i;
+          b.idx.push(r - n - 2, r - n - 1, r, r - n - 2, r, r - 1);
+        }
+      }
+      return rings;
+    }
+    roll(chain, throat, false);
+    const rows = roll(paint, folds, true);
+    function hem(i, j, depth = 0.002) {
+      const q = rows[j][(i + n) % n],
+        a = (i * tau) / n;
+      return [q.x + sin(a) * depth, q.y, q.z + cos(a) * depth];
+    }
+    for (const j of [3, 13, 22]) {
+      const length = j === 3 ? 9 : j === 13 ? 8 : 11;
+      const seam = [];
+      for (let i = -length; i <= length; i++) seam.push([...hem(i, j), j === 3 ? 0.0041 : 0.0026]);
+      f.sweep(j === 3 ? p.edge : cord, seam, 5);
+    }
+    // A pin passes through the rolled hem at each end of the sling.
+    // The front setting distinguishes a leaf, a wheel and a compass.
+    for (const s of sides) {
+      const [x, y, h] = hem(s * 4, 8, 0.008);
+      const at = (r, a, w) => [
+        x + r * cos(a) * 0.821 + w * 0.56 * s,
+        y + sin(a) * r,
+        h - 0.56 * s * r * cos(a) + w * 0.821,
+      ];
+      const ring = (r, tube, w, material, parts = 12) => {
+        const path = Array.from({ length: parts + 1 }, (_, i) => [...at(r, (tau * i) / parts, w), tube]);
+        f.sweep(material, path, 5);
+      };
+      f.beam(old, [s * 0.188, 1.809, 0.152], [x, y, h], 0.014);
+      ring(0.028, 0.006, 0.004, old);
+      ring(0.022, 0.0037, 0.008, p.edge);
+      const count = [3, 8, 4][z];
+      for (let i = 0; i < count; i++) {
+        const a = pi / 2 + (i * tau) / count,
+          t = 0.031 + (z === 0 && i === 0 ? 0.011 : 0);
+        const l = at(0.014, a - 0.354, 0.009),
+          r = at(0.014, a + 0.354, 0.009);
+        const tip = at(t, a, 0.012),
+          knot = at(0.018, a, 0.018);
+        f.face(p.edge, [l, tip, knot]);
+        f.face(old, [tip, r, knot]);
+      }
+      f.rock(p.edge, ...at(0, 0, 0.008), 0.034, 0.042, 0.031);
+      f.rock(lit(p.gem), ...at(0, 0, 0.022), 0.013, 0.018, 0.011);
+    }
+  }
   function livery(upper, p) {
     const f = new Form(),
       z = p.zone;
-    const fabric = hide(p.cloth);
-    f.turn(
-      fabric,
-      0,
-      0,
-      0,
-      [
-        [1.775, 0.201],
-        [1.836, 0.236],
-        [1.897, 0.19],
-        [1.932, 0.17],
-        [1.961, 0.143],
-      ],
-      0.893,
-      20,
-    );
+    scarf(f, p);
     for (const s of sides) {
       const point = (x, y, w) => [x * s, y, w];
-      const collar = (j, h) =>
-        point(
-          0.198 * (1 - h),
-          1.859 - 0.151 * h - 0.078 * sin(pi * h) + 0.031 * j,
-          0.107 + 0.141 * h + 0.016 * j,
-        );
-      for (let j = 0; j < 3; j++) {
-        const path = Array.from({ length: 7 }, (_, i) => collar(j, i / 6));
-        line(f, fabric, 0.025, ...path);
-        line(f, j === 0 ? p.edge : old, 0.006, ...path.map(([x, y, w]) => [x, y - 0.013, w + 0.021]));
-      }
       // Alternating link planes, following the curved cuirass.
       const chain = (u) =>
         point(0.188 - 0.293 * u, 1.809 - 0.534 * u, 0.152 + 0.149 * sin(pi * u) + 0.047 * u);

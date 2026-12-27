@@ -1230,7 +1230,7 @@ Art.warrior = (() => {
       flaps.push(suspended(f.group, flap, d * 0.083, 1.04, 0.246));
     }
     if (hero) Art.attire.scarf(f, p, bare);
-    else f.turn(cloth, 0, 0, 0, [
+    else if (!p.knell) f.turn(cloth, 0, 0, 0, [
       [1.69, 0.29],
       [1.752, 0.365],
       [1.785, 0.296],
@@ -1286,7 +1286,7 @@ Art.warrior = (() => {
         [1.795,.191],[1.832,.165],[1.884,.153],[1.925,.148],[1.977,.161]
       ],1.069,28);
       for(const y of [1.884,1.892,1.944])f.hoop(leather,0,y,-.005,.154,.006,pi/2,0,0,28);
-    } else f.rod(black, 0, 1.865, 0, 0.284, 0.22, 0.294);
+    } else if (!p.knell) f.rod(black, 0, 1.865, 0, 0.284, 0.22, 0.294);
     if (hero || boss) {
       f.sweep(
         edge,

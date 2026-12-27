@@ -22,6 +22,24 @@ async function inspect() {
     const rig = actor.userData;
     const { bell, tongue, arms, head, panels, legs } = rig.knell;
     const { parts, geom } = rig.hitSurface;
+    // Measure the visible gap between helmet and shoulders on the
+    // assembled mesh. Sampling in chest space includes the inset mail
+    // even when a second collar is parented to a different node.
+    actor.updateWorldMatrix(true, true);
+    const chest = new T.Matrix4().copy(head.parent.matrixWorld).invert();
+    const collar = { reach: 0, depth: 0, coverage: 0 };
+    for (const { joint, region, p } of parts) {
+      if (region !== "躯干") continue;
+      m.multiplyMatrices(chest, joint.matrixWorld);
+      for (let i = 0; i < p.length; i += 3) {
+        q.fromArray(p, i).applyMatrix4(m);
+        if (!Number.isFinite(q.lengthSq())) throw Error("invalid mantle vertex");
+        if (q.y < 1.967 || q.y > 2.01) continue;
+        collar.reach = Math.max(collar.reach, Math.abs(q.x));
+        collar.depth = Math.max(collar.depth, Math.abs(q.z));
+        collar.coverage |= 1 << (Math.floor((Math.atan2(q.x, q.z) / (2 * Math.PI) + 1) * 16) % 16);
+      }
+    }
     const e = {
       x: 0,
       z: 0,
@@ -38,6 +56,7 @@ async function inspect() {
     const bellSet = parts.filter((p) => p.joint === bell || p.joint === tongue);
     const legSet = parts.filter((p) => /大腿|小腿|裙甲|足部/.test(p.region));
     const row = {
+      collar,
       z,
       v: geom.attributes.position.count,
       t: geom.index.count / 3,
@@ -83,6 +102,33 @@ async function inspect() {
       if (count) row.clash.push([+t.toFixed(3), count]);
     };
     fit(0);
+    // Project the upper edge of the cloak through the shoulder padding.
+    // Nothing on the back of the chest may emerge behind this edge.
+    const cloak = head.parent.children.find((o) => o.userData.fly);
+    const firstRow = Array.from({ length: cloak.geometry.parameters.widthSegments + 1 }, (_, i) =>
+      new T.Vector3().fromBufferAttribute(cloak.geometry.attributes.position, i),
+    );
+    const frame = new T.Matrix4().copy(cloak.matrixWorld).invert();
+    let depth = Infinity,
+      seam = 0;
+    for (const { joint, region, p } of parts) {
+      if (region !== "躯干") continue;
+      m.multiplyMatrices(frame, joint.matrixWorld);
+      for (let i = 0; i < p.length; i += 3) {
+        q.fromArray(p, i).applyMatrix4(m);
+        const dy = firstRow[0].y - q.y;
+        if (q.z > -0.03 || dy < -0.006 || dy > 0.201) continue;
+        const right = firstRow.findIndex((v) => v.x >= q.x);
+        if (right < 1) continue;
+        const a = firstRow[right - 1],
+          b = firstRow[right];
+        const plane = T.MathUtils.lerp(a.z, b.z, (q.x - a.x) / (b.x - a.x));
+        depth = Math.min(depth, (q.z - plane) * cloak.scale.z);
+        seam++;
+      }
+    }
+    if (seam < 100 || depth < 0.003) throw Error("cloth through cloak " + [z, seam, depth]);
+    row.seam = { count: seam, depth };
     for (let i = 1; i <= 24; i++) {
       e.walk = i * 0.287;
       fit(0.025 * i);
@@ -146,6 +192,14 @@ async function inspect() {
       if (!ok) throw Error(what + " at " + JSON.stringify(row));
     };
     ensure(row.v >= 22000 && row.v <= 50500 && row.t > 18300, "missing detail or over budget");
+    ensure(
+      collar.coverage === 0xffff &&
+        collar.reach > 0.074 &&
+        collar.reach < 0.101 &&
+        collar.depth > 0.08 &&
+        collar.depth < 0.114,
+      "broken neck mail or overlapping collars",
+    );
     ensure(
       head.position.y > 2.1 &&
         head.scale.x < 0.634 &&

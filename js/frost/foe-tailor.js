@@ -219,7 +219,7 @@ Art.foeTailor = (() => {
     visors.set(actor, head);
     const weight = p.mage ? 0.912 : p.boss ? 1.121 : p.elite ? 1.047 : 1;
     cut(upper, [head, cape, ...arms.map((a) => a.upper)], trunk, weight);
-    aventail(upper);
+    if (!p.knell) aventail(upper);
     head.position.set(0, 2.117, 0.018);
     head.scale.setScalar(p.mage ? 0.648 : p.boss ? 0.653 : p.elite ? 0.619 : 0.604);
     const half = p.mage ? 0.243 : p.boss ? 0.289 : p.elite ? 0.273 : 0.259;
