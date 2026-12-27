@@ -127,25 +127,29 @@ async function study({ indices, opt }) {
         open > 315 && lips > 164 && skin > 18500,
         "missing exposed optical surfaces " + [id, open, lips, skin],
       );
-      // Only the coloured locks and beard strips carry a third coordinate.
-      // Render the identical sitting with those strips made matte.
+      // Positive tags carry the sheen of the hair. Use the matte tag
+      // from the brow to keep exactly the same response to the lamp.
       const { rest, finish } = hitSurface.geom.attributes;
       const strands = [];
       for (let i = 0; i < rest.count; i++) {
-        if (finish.getX(i) !== -2 || rest.getZ(i) === 0) continue;
+        if (finish.getX(i) !== -2 || rest.getZ(i) <= 0) continue;
         strands.push([i, rest.getZ(i)]);
-        rest.setZ(i, 0);
+        rest.setZ(i, -0.25);
       }
       ok(strands.length > 500, "missing hair coordinates");
       rest.needsUpdate = true;
       const dull = sample(cam);
       for (const [i, tag] of strands) rest.setZ(i, tag);
       rest.needsUpdate = true;
-      let locks = 0, response = 0, outside = 0;
+      let locks = 0,
+        response = 0,
+        outside = 0;
       for (let i = 0; i < image.length; i += 4) {
         const affected = Math.abs(matte[i + 3] - 128) <= 1;
         if (affected) locks++;
-        const diff = Math.abs(image[i] - dull[i]) + Math.abs(image[i + 1] - dull[i + 1]) +
+        const diff =
+          Math.abs(image[i] - dull[i]) +
+          Math.abs(image[i + 1] - dull[i + 1]) +
           Math.abs(image[i + 2] - dull[i + 2]);
         if (diff <= 5) continue;
         if (affected) response++;
@@ -198,6 +202,94 @@ async function study({ indices, opt }) {
         leak: film[2] + film[3],
         calls,
       });
+    }
+    // Hold the shape, expression, camera and lighting while changing
+    // only the colour chosen at the quay. Sample real fragments within
+    // the skin mask, excluding hair, corneal film, lips and the armour.
+    if (opt) {
+      const key = new T.DirectionalLight();
+      const fill = new T.DirectionalLight();
+      // Sample the real axe strike. The point source sits about 1.4 m
+      // from the exposed face for a single frame, or until F3 is released.
+      const flash = new T.PointLight(0xe38834, 0, 4, 1.65);
+      room.add(key, key.target, fill, fill.target, flash);
+      W.select(draft, 1);
+      draft.look.helm = 2;
+      const falloff = [Infinity, Infinity, Infinity, Infinity];
+      for (let skin = 0; skin < FrostLikeness.labels.skin.length; skin++) {
+        draft.look.skin = skin;
+        stage.set(W.preview(game, draft), true);
+        stage.draw(0, true);
+        const joint = stage.actor().userData.hitSurface.parts.find((p) => p.expression).joint;
+        const at = joint.localToWorld(new T.Vector3(0, 0, 0.052));
+        const cam = stage.camera.clone();
+        cam.clearViewOffset();
+        cam.aspect = 1;
+        cam.fov = 7.138;
+        cam.lookAt(at);
+        cam.updateProjectionMatrix();
+        const yaw = Math.atan2(cam.position.x - at.x, cam.position.z - at.z);
+        const s = Math.sin(yaw),
+          c = Math.cos(yaw);
+        key.position.set(4 * s + 4 * c, 3.749, 4 * c - 4 * s).add(at);
+        fill.position.set(-2 * s - 4 * c, 2.26, -2 * c + 4 * s).add(at);
+        key.target.position.copy(at);
+        flash.position.set(1.038 * s - 0.838 * c, 0.39, 1.038 * c + 0.838 * s).add(at);
+        fill.target.position.copy(at);
+        room.overrideMaterial = mask;
+        const matte = sample(cam);
+        room.overrideMaterial = null;
+        const levels = [];
+        for (let mode = 0; mode < 4; mode++) {
+          key.intensity = mode === 1 || mode === 2 ? 1.983 : 0;
+          fill.intensity = mode === 1 || mode === 2 ? 1.257 : 0;
+          flash.intensity = mode === 3 ? 23.391 : 0;
+          key.color.set(mode === 1 ? 0xffd6a6 : 0xa0d9ff);
+          fill.color.set(mode === 1 ? 0xa7e1ff : 0xe4aaff);
+          const frame = sample(cam, "skin-" + skin + "-" + mode);
+          let brightness = 0,
+            warmth = 0,
+            peak = 0,
+            count = 0,
+            clipped = 0,
+            black = 0;
+          for (let i = 0; i < frame.length; i += 4)
+            if (matte[i + 2] > 150) {
+              const m = Math.max(frame[i], frame[i + 1], frame[i + 2]);
+              const y = frame[i] * 0.2126 + frame[i + 1] * 0.7152 + frame[i + 2] * 0.0722;
+              brightness += y;
+              warmth += frame[i] - frame[i + 1];
+              peak = Math.max(m, peak);
+              if (m >= 254) clipped++;
+              if (y < 8) black++;
+              count++;
+            }
+          brightness /= count;
+          const colour = Math.round(warmth / count);
+          levels.push([Math.round(brightness * 100) / 100, peak, clipped, black, colour]);
+          if (mode === 3) {
+            const red = colour - levels[0][4];
+            ok(red > 0 && red <= 26 && brightness > levels[0][0], "flash cast " + JSON.stringify(levels));
+          }
+          ok(
+            count > 18000 && clipped < count * 0.001 && black < count * 0.002,
+            "skin range " + JSON.stringify(levels),
+          );
+          ok(
+            brightness < falloff[mode] - 0.4,
+            "light erased complexion " + [skin, mode, brightness, falloff[mode]],
+          );
+          falloff[mode] = brightness;
+        }
+        ok(JSON.stringify(game.s) === goal, "lighting changed progress");
+        results.push({
+          sample: skin,
+          quay: levels[0].slice(0, 4).join("/"),
+          warm: levels[1].slice(0, 4).join("/"),
+          cool: levels[2].slice(0, 4).join("/"),
+          spark: levels[3].join("/"),
+        });
+      }
     }
   } finally {
     stage.close();

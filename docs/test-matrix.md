@@ -829,3 +829,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node tests/frost/gallery-rigs.js --source` 在六种场景中比较投影身高、脚下点击、追踪目标和门洞净空。沉港石材与灯晕必须共享同一组视点。
 - `node tests/frost/gallery-scenes.js --source --all --wide` 在无显示器的 WebGL 驱动上执行实时渲染路径。固定三处门洞的站位，逐像素对照启用和停用遮挡裁切的图像，再从 F2 跟随视角切回。检查人物身旁的变化范围、视角切换和存档一致性。
 - `node tests/frost/ferrule-rigs.js --source` 对照戟尾接触的第一层盾沿与火星位置。覆盖斜盾、贴身、架挡、背击和邻兵，按 40、60、120 Hz 的姿势序列检查近身滑握。
+
+### 八种肤色与打击闪光
+
+`node tests/frost/portrait-light.js --source --full` 固定同一张脸和身体朝向，依次切换东码头环境光、暖灯、冷灯和近距离斧击的单帧火星。检查八种肤色的明暗顺序、过亮和过暗像素。单独量火星在面颊带来的红绿差值，确保还能看出热光，并检查眼膜、唇面、哑光眉毛与头发不会互相串光。

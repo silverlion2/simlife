@@ -730,6 +730,21 @@ const Art = (() => {
       }
       return light;
     }
+    // The eye film keeps its tiny window reflections. Elsewhere, take
+    // the strongest channel through a soft shoulder before bloom sees
+    // the skin. Share most of that gain across RGB so a warm lantern
+    // still reads as a lantern when the red channel approaches white.
+    vec3 skinExposure(vec3 rgb,float layer,float tag){
+      if(abs(layer+1.)>.1 || tag>.72)return rgb;
+      float peak=max(rgb.r,max(rgb.g,rgb.b));
+      float excess=max(0.,peak-.337);
+      if(excess<=0.)return rgb;
+      float knee=excess/(1.+1.574*excess);
+      float gain=(.337+knee)/peak;
+      vec3 bright=max(rgb-.337,vec3(0.));
+      vec3 soft=min(rgb,vec3(.337))+bright/(1.+1.574*bright);
+      return mix(rgb*gain,soft,.183);
+    }
     vec3 portraitLight(vec3 lit,vec3 base,vec3 n,float tag,vec3 rest,float density,float pores){
       float detail=1.-smoothstep(.0031,.0136,density);
       if(abs(tag)*detail<.001)return lit;
@@ -846,6 +861,30 @@ const Art = (() => {
       organic +
       "uniform sampler2D chasing; varying float vFinish; varying vec3 vPlate;\n" +
       shader.fragmentShader
+        .replace(
+          "#include <lights_pars_begin>",
+          `
+          #include <lights_pars_begin>
+          #if NUM_POINT_LIGHTS > 0
+            // The same moving spark lights the visor and the exposed
+            // face. Bound the incident energy on skin and fine hair
+            // before multiplying by pigment. Specular metal keeps the
+            // full falloff, even at the closest distance to the blade.
+            void portraitEmitter(const in PointLight lamp, const in vec3 pt, out IncidentLight beam) {
+              getPointLightInfo(lamp,pt,beam);
+              if(abs(vFinish+1.)<.1 || (abs(vFinish+2.)<.1 && abs(vPlate.z)>.01)){
+                float peak=max(beam.color.r,max(beam.color.g,beam.color.b));
+                if(peak>1.12){
+                  float excess=peak-1.12;
+                  float soft=excess/(1.+.693*excess);
+                  beam.color*=(1.12+soft)/peak;
+                }
+              }
+            }
+            #define getPointLightInfo portraitEmitter
+          #endif
+          `,
+        )
         .replace(
           "#include <color_fragment>",
           `
@@ -968,6 +1007,7 @@ const Art = (() => {
       if(vFinish<=.5)outgoingLight*=.183+.817*vContact;
       outgoingLight=rainFinish(outgoingLight,normal,localUV,vFinish,metalDepth);
       outgoingLight=lampWash(outgoingLight,diffuseColor.rgb,normal,vFinish);
+      outgoingLight=skinExposure(outgoingLight,vFinish,vPolish);
       #include <opaque_fragment>
     `,
         );
@@ -1177,6 +1217,7 @@ const Art = (() => {
         if(layer<=.5)result*=.183+.817*vContact;
         result=rainFinish(result,n,localUV,layer,grain);
         result=lampWash(result,base,n,layer);
+        result=skinExposure(result,layer,vPolish);
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>
       }
@@ -1263,8 +1304,11 @@ const Art = (() => {
           // Organic surfaces only need two coordinates. The third
           // carries a constant per strip, independent of skin grain.
           const at = k - part.offset;
-          if (comb && at >= comb.hair && at < comb.end)
-            bind.array[k + 2] = at < comb.locks ? 0.33 : at < comb.whiskers ? 1 : 0.47;
+          if (comb && at < comb.end) {
+            // The brow lies before the first long lock. Keep it matte
+            // while letting it share the rest of the face's flash response.
+            bind.array[k + 2] = at < comb.hair ? -0.25 : at < comb.locks ? 0.33 : at < comb.whiskers ? 1 : 0.47;
+          }
         }
       }
       o.removeFromParent();
