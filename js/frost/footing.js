@@ -6,6 +6,7 @@ Art.footing = (() => {
   const { T } = Art;
   const { sin, cos, sqrt, min, max, abs } = Math;
   const cap = (v, a, b) => min(b, max(a, v));
+  const ease = (t) => t * t * (3 - 2 * t);
   const a = new T.Vector3(),
     b = a.clone(),
     v = a.clone(),
@@ -103,7 +104,7 @@ Art.footing = (() => {
   // Let the pelvis and sabatons follow in their own time. Keep two
   // separate poses: the gait planner owns timing, footfalls and torso
   // height; the visible feet own the IK solution and printed marks.
-  function pivot(actor, soles, state) {
+  function pivot(actor, soles, state, load) {
     const plan = state.feet,
       shown = plan.map((f) => ({ ...f }));
     const wrap = (q) => Math.atan2(sin(q), cos(q));
@@ -122,7 +123,8 @@ Art.footing = (() => {
 
     function advance(u, t) {
       for (const p of soles) {
-        if (u.fall && state.t !== -Infinity) p.lastHip = time ? p.leg.thigh.position.clone() : null;
+        if (u.fall && state.t !== -Infinity)
+          p.lastHip = time || !p.leg.thigh.position.equals(p.hip) ? p.leg.thigh.position.clone() : null;
         p.leg.thigh.position.copy(p.hip);
       }
       state.feet = plan;
@@ -150,6 +152,7 @@ Art.footing = (() => {
         dt > 0.153 ||
         Math.hypot(dx, dz) > 1.62 * scale ||
         (!dt && !state.freeze);
+      if (reset) load.at = -Infinity;
       if (reset || state.catch || state.swivel || state.flinch) {
         switchLead = firstPush = false;
         yaw = angle;
@@ -317,8 +320,9 @@ Art.footing = (() => {
   function tasset(upper, legs, i) {
     const leg = legs[i],
       basic = cap(leg.plateStride ?? -leg.thigh.rotation.x, 0.061, 1.29);
-    if (!leg.plateTravel) return basic;
     const hinge = upper.userData.flaps[i].position;
+    if (leg.strap) hinge.copy(leg.strap);
+    if (!leg.plateTravel) return basic;
     const tilt = 0.057 + 0.318 * max(0, upper.rotation.x),
       rest = tilt + 0.67 * basic;
     let target = rest;
@@ -339,9 +343,88 @@ Art.footing = (() => {
         target = max(target, rest + (min(1.14, angle) - rest) * k * k * (3 - 2 * k));
       }
     }
-    return target === rest ? basic : min(1.376, (target - tilt) / 0.67);
+    const stride = target === rest ? basic : min(leg.sliding ? 1.592 : 1.376, (target - tilt) / 0.67);
+    if (leg.sliding && stride > 1.15) {
+      // A fully raised knee can catch the hinge itself. Let the leather
+      // suspension ride up the edge of the belt as the plate folds.
+      leg.strap ??= hinge.clone();
+      const lift = min(1, (stride - 1.15) / 0.27);
+      const t = ease(lift);
+      hinge.y += 0.029 * t;
+      hinge.z += 0.02 * t;
+    }
+    return stride;
   }
-  function bind(actor, body, legs) {
+  function ankleTarget(body, p) {
+    a.copy(p.leg.thigh.position).add(body.position);
+    b.copy(p.target);
+    const flat = (p.l1 + p.l2 - 0.0009) ** 2 - (a.y - b.y) ** 2;
+    const side = b.x - a.x,
+      front = b.z - a.z;
+    const delta = side * side + front * front;
+    if (delta > flat && delta > 0) {
+      const w = sqrt(max(0, flat) / delta);
+      b.x = a.x + side * w;
+      b.z = a.z + front * w;
+    }
+  }
+  // A heavy cut can carry the belt all the way past the hips. Seat both
+  // femurs under it together, leaving the blade and shoulders untouched.
+  // Preserve the exact boot targets of the unshifted pose. As the rear
+  // leg straightens its reach sets a ceiling on the new hip height.
+  const seat = new T.Vector3();
+  function balance(upper, soles, cut) {
+    const height = soles[0].hip.y;
+    seat.set(0, height, 0).applyQuaternion(upper.quaternion).add(upper.position);
+    seat.y -= height;
+    // Transfer weight before the head of an axe reaches the target.
+    // The follow-through can stop at the face of a shield. Keep the
+    // transfer tied to the attack clock rather than the grip's recoil.
+    let drive = 0;
+    if (cut?.overhead && !cut.wide && cut.half > 0) {
+      const phase = (cut.age - cut.wind) / cut.half;
+      const x = cap((phase + 1.08) / 1.07, 0, 1);
+      const y = cap((phase - 0.28) / 1.38, 0, 1);
+      drive = 0.223 * ease(x) * (1 - ease(y));
+    }
+    seat.z -= drive;
+    // Small shifts are a twist of the waist. Share larger ones between
+    // the lower spine and the hip, continuously through the transition.
+    const reach = Math.hypot(seat.x, seat.z);
+    if (reach <= 0.17 && !drive) return false;
+    const slack = 0.17 + 0.052 * Math.tanh((reach - 0.17) / 0.052);
+    seat.multiplyScalar(reach <= 0.17 ? 0 : 1 - slack / reach);
+    seat.z += drive;
+    seat.y = min(0, seat.y);
+    return true;
+  }
+  const spans = [a.clone(), a.clone()];
+  function support(body, soles) {
+    // Intersect the desired travel with the disks reachable by each leg.
+    // A trailing boot that has no room to slide limits the whole pelvis.
+    const length = seat.x * seat.x + seat.z * seat.z;
+    const maxDrop = 0.091 - seat.y * 0.83;
+    let factor = 1;
+    for (let i = 0; i < 2; i++) {
+      const p = soles[i];
+      ankleTarget(body, p);
+      const r = spans[i].subVectors(a, b);
+      const d = r.x * seat.x + r.z * seat.z;
+      const flat = (p.l1 + p.l2 - 0.0009) ** 2 - max(0, r.y - maxDrop) ** 2;
+      const budget = max(0, flat - r.x * r.x - r.z * r.z);
+      if (length + 2 * d > budget && length > 0)
+        factor = min(factor, (sqrt(d * d + budget * length) - d) / length);
+    }
+    seat.multiplyScalar(factor);
+    for (let i = 0; i < 2; i++) {
+      const p = soles[i],
+        r = spans[i];
+      const dx = r.x + seat.x,
+        dz = r.z + seat.z;
+      seat.y = min(seat.y, sqrt(max(0.0176, (p.l1 + p.l2 - 0.0009) ** 2 - dx * dx - dz * dz)) - r.y);
+    }
+  }
+  function bind(actor, body, legs, upper) {
     const state = FrostFootwork.create();
     actor.updateMatrixWorld(true);
     const soles = legs.map((leg) => ({
@@ -358,10 +441,12 @@ Art.footing = (() => {
     let lastY = 0,
       live = false;
     actor.userData.footsteps = { state, soles };
-    const turn = pivot(actor, soles, state);
+    const load = { at: -Infinity, last: new T.Vector3() };
+    const turn = pivot(actor, soles, state, load);
     const begin = turn.advance;
     function place(u) {
       if (u.fall) {
+        load.at = -Infinity;
         // Ease the last planted pose into the authored knee buckle.
         if (!live) return;
         const w = max(0, 1 - u.fall / 0.156) ** 2;
@@ -388,26 +473,38 @@ Art.footing = (() => {
       }
       turn.reach(u);
       if (actor.userData.paving) Art.stairs.stand(actor, body, soles, state);
+      const field = !!upper && !actor.userData.paving;
+      const bearing = field && (actor.userData.mantle ? u.cut?.id <= 2 : u.stun > 0 || u.reaction?.life > 0);
+      let loaded = false;
+      if (bearing) {
+        loaded = balance(upper, soles, u.cut);
+        load.at = loaded ? state.t : -Infinity;
+        if (loaded) load.last.copy(seat);
+      } else if (field && state.t >= load.at && state.t < load.at + 0.089) {
+        // The attack may be interrupted before the authored recovery.
+        // Keep its weight on the bent knee for the next fraction of a step.
+        const t = (state.t - load.at) / 0.089;
+        seat.copy(load.last).multiplyScalar(1 - ease(t));
+        loaded = true;
+      } else load.at = -Infinity;
+      if (loaded) support(body, soles);
       for (let i = 0; i < 2; i++) {
         const f = state.feet[i],
           p = soles[i],
           l = p.leg;
-        a.copy(l.thigh.position).add(body.position);
-        b.copy(p.target);
-        const flat = (p.l1 + p.l2 - 0.0009) ** 2 - (a.y - b.y) ** 2;
-        const side = b.x - a.x,
-          front = b.z - a.z;
-        const delta = side * side + front * front;
-        if (delta > flat) {
-          const w = sqrt(max(0, flat) / delta);
-          b.x = a.x + side * w;
-          b.z = a.z + front * w;
+        ankleTarget(body, p);
+        if (loaded) {
+          l.thigh.position.add(seat);
+          a.add(seat);
         }
         // Retain the turn of the combat pose without dragging the
         // planted boot when the torso drives a heavy cut.
         const swivel = cap(l.thigh.rotation.y - f.d * 0.18, -0.35, 0.35);
         bend(p, a, b, f.turn + f.d * 0.071 + swivel * 0.391);
         turn.keep(f, p, b);
+        l.sliding = field;
+        if (field && (loaded || bearing || u.cut || u.charging || u.wind || u.swing > 0))
+          l.plateTravel = true;
         p.prev.copy(l.thigh.quaternion);
         p.shin.copy(l.shin.quaternion);
         p.boot.copy(l.ankle.quaternion);

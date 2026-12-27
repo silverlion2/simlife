@@ -2279,7 +2279,7 @@ Art.warrior = (() => {
           ),
         )
       : null;
-    const soles = fieldMotion ? Art.footing.bind(actor, body, legs) : null;
+    const soles = fieldMotion ? Art.footing.bind(actor, body, legs, boss || p.knell ? null : upper) : null;
     const handover =
       kind === 0 && !studio && !p.knell && !p.night && !p.vault
         ? Art.bindSteel.handover(body, upper, head, arms)
