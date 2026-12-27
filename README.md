@@ -76,9 +76,15 @@ git -C FrostHarbor-PC lfs pull
 
 1. **东码头**　按 1 至 7 换兵器，空格试一套连招，C 查看容貌和披风，H 切换头盔，Enter 入城。七种兵器均从一级、零强化出发。想换手感时，在城里按 Esc 回到东码头。
 2. **点燃炉火**　按 U 强化一件装备，再点左侧任务领取奖励。按 K 学战技或进入演武场。想试试用重锤把敌人撞到墙上，可以挑「碰撞试炼」。
-3. **第一次出战**　按 T 选暮林遗迹。WASD 移动，点敌人追击，按住 J 连砍，Shift 架挡，空格疾步。F2 切换[俯视](docs/screenshots/forest-company.webp)和肩后镜头，F3 停在这一击上取景。
-4. **两边一起打**　右键点左下角的远征牌，打开[画中画](docs/screenshots/harbor-company.webp)。亲自打首领取装备和魂核，小队沿途带回松珀、焰钢、月砂或潮珠。按 P 调路线、安排编队，或让小队休整。
+3. **第一次出战**　按 T 选暮林遗迹。WASD 移动，点敌人追击，按住 J 连砍，Shift 架挡，空格疾步。F2 切换俯视和肩后镜头，F3 停在这一击上取景。
+4. **两边一起打**　右键点左下角的远征牌，打开画中画。亲自打首领取装备和魂核，小队沿途带回松珀、焰钢、月砂或潮珠。按 P 调路线、安排编队，或让小队休整。
 5. **建城与远航**　回港按 B 设计建筑，再按 W 走上街头。F6 展开南堤街区，拖出道路、安排民居与工坊。两岸共用一套仓库和人手。按 N 看海图，X 到船坞掌舵。
+
+| 霜港广场 | 暮林第一波 · 俯视 | 第二波 · 肩后 |
+| --- | --- | --- |
+| [![出发前，横版小队在松影哨道交锋](docs/screenshots/harbor-company.webp)](docs/screenshots/harbor-company.webp) | [![长剑击破斧卫的防御，左下角同步出战](docs/screenshots/forest-company.webp)](docs/screenshots/forest-company.webp) | [![右侧斧卫逼近，红线指向骑士落脚处](docs/screenshots/pursuit-company.webp)](docs/screenshots/pursuit-company.webp) |
+
+三张都是一级角色在 1920×1080 下的完整界面。最后两张来自同一次暮林战斗。按 **F2** 切换镜头，左下角的小队会继续出战。肩后镜头里，留意右侧斧卫举起武器时铺到脚下的红线。
 
 ![松影哨道，跟拍罗安挥剑命中斧卫](docs/screenshots/pine-break.webp)
 
