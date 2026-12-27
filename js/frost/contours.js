@@ -145,6 +145,20 @@ Art.contours = (() => {
     if (fast) grid(tiny, first, columns, rows, fast[0], fast[1]);
     else omit(tiny, first, (columns + 1) * (rows + 1));
   }
+  // Before tailoring, local positions and normals are still mutable.
+  // A new geometry must keep the same immutable lower-detail grid plan.
+  function blank(original) {
+    const copy = new T.BufferGeometry();
+    // The typed attribute subclasses would copy both at construction
+    // and in .copy(). A blank needs only one array per field.
+    const fresh = (a) => new T.BufferAttribute(a.array.slice(), a.itemSize, a.normalized);
+    copy.setIndex(fresh(original.index));
+    for (const name in original.attributes) copy.setAttribute(name, fresh(original.attributes[name]));
+    if (original.userData.polish) copy.userData.polish = original.userData.polish.slice();
+    const plan = grids.get(original);
+    if (plan) grids.set(copy, plan);
+    return copy;
+  }
   function note(bucket, geom) {
     if (bucket.compact)
       grids.set(geom, { normal: bucket.loops, compact: bucket.compact.loops, omit: bucket.compact.omitted });
@@ -298,6 +312,7 @@ Art.contours = (() => {
     section,
     sweep,
     note,
+    blank,
     append,
     levels,
     attach,

@@ -2094,10 +2094,15 @@ Art.warrior = (() => {
       return fitting(kit, variant.part, variant.deviceFlag, variant.underside, variant.field);
     const actor = new T.Group(),
       body = new T.Group(),
-      upper = breastplate(kit?.[1] || p, false, hero && !!variant.likeness?.helm),
       hat = new Form();
-    const legs = [-1, 1].map((d) => leg(kit?.[11] || p, d, kit?.[3] || p)),
-      arms = [-1, 1].map((d) => arm(kit?.[5] || p, d, kit?.[6] || p, kit?.[d < 0 ? 0 : 9] || p));
+    function forge() {
+      return {
+        upper: breastplate(kit?.[1] || p, false, hero && !!variant.likeness?.helm),
+        legs: [-1, 1].map((d) => leg(kit?.[11] || p, d, kit?.[3] || p)),
+        arms: [-1, 1].map((d) => arm(kit?.[5] || p, d, kit?.[6] || p, kit?.[d < 0 ? 0 : 9] || p)),
+      };
+    }
+    const { upper, legs, arms } = variant.uniform ? variant.uniform(kind, forge) : forge();
     if (hero && variant.likeness) actor.userData.appearance = variant.likeness;
     // The live pier uses the studio's detail with the field rig's
     // expressions, cloth contacts and two planted feet.

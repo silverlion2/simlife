@@ -847,3 +847,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 行军甲靴的外形
 
 `node tests/frost/foe-tailor-rigs.js --source` 依次读取三档画质实际绘制的三角形。每条腿在小腿六处高度各测十二个方向，从鞋跟到鞋尖八处各测八个方向。测试同时要求后跟和前掌都有支撑点。三地的步兵、法师、精英和首领共 126 条腿，覆盖 9,072 条护胫射线与 8,064 条靴面射线。
+
+### 三波守军与连续施法
+
+- `npm run test:frost:staging` 逐个比对单独制作和预先装配的 36 个角色。检查各档网格、光效位置和骨架的独立性，末区改用 JavaScript 顶点计算路径验证结果。提前退场时检查已出场角色仍可使用。
+- `npm run test:frost:poses` 还会按 24、40 和 120 Hz 采样七种武器的施法动作。对连续施法、蓄力、转向、普攻、架挡和定格，比较收招前后手腕的位置与朝向。

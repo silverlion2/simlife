@@ -9,6 +9,12 @@ async function verify() {
     if (!v) throw Error(why);
   };
   const report = { rooms: 0, waves: 0, actors: 0, components: 0, disposed: 0 };
+  const equal = (x, y, key) => {
+    ok(x.length === y.length, "different surface " + key);
+    for (let i = 0; i < x.length; i++)
+      if (!Object.is(x[i], y[i])) throw Error([key, i, x[i], y[i]].join("/"));
+    report.components += x.length;
+  };
   const world = (zone) => {
     const r = { rolls: 0, events: 0 };
     const g = new Frost.World(
@@ -36,22 +42,46 @@ async function verify() {
       treads: { contact() {} },
       t: 0,
     });
+  const poseStream = Art.poseStream;
   for (const zone of [0, 1, 2]) {
     Art.configure(zone === 1);
+    // The last room uses plain typed arrays throughout, including
+    // its initial tailoring and the pose of the final wave.
+    Art.poseStream = zone === 2 ? null : poseStream;
     const { g, r } = world(zone);
     const original = draft(g, r);
     const cast = Art.garrison(g);
     ok(cast?.pending && !cast.count, "missing cast");
     const assembled = new Set(),
       snapshots = new Set();
+    const joints = new Set(),
+      lamps = new Set();
     const factory = Art.contours.actor;
     Art.contours.actor = (f) => {
       const actor = factory(f);
       ok(!actor.parent && !assembled.has(actor), "an actor is already in the world");
       assembled.add(actor);
-      const positions = actor.userData.hitSurface.geom.attributes.position.array;
-      ok(!snapshots.has(positions.buffer), "another actor owns the same armour");
-      snapshots.add(positions.buffer);
+      const { geom, parts, base } = actor.userData.hitSurface;
+      const local = new Set([base.buffer]);
+      for (const { array } of Object.values(geom.attributes)) local.add(array.buffer);
+      for (const { p, n } of parts) {
+        local.add(p.buffer);
+        local.add(n.buffer);
+      }
+      // The pose stream may share a memory page within one rig, never
+      // with a neighbour. A dent or flash is local to a single fighter.
+      for (const memory of local) {
+        ok(!snapshots.has(memory), "another actor owns the same armour");
+        snapshots.add(memory);
+      }
+      actor.traverse((part) => {
+        ok(!joints.has(part), "shared limb");
+        joints.add(part);
+        if (part.isSprite) {
+          ok(!lamps.has(part.material), "shared lamp");
+          lamps.add(part.material);
+        }
+      });
       return actor;
     };
     try {
@@ -80,15 +110,27 @@ async function verify() {
         const a = live.units.get(e),
           b = direct.units.get(e);
         ok(assembled.delete(a), "assembled twice or missed the pool");
-        for (const key of ["position", "normal", "color", "finish"]) {
-          const data = (m) => m.userData.hitSurface.geom.attributes[key].array;
-          const x = data(a),
-            y = data(b);
-          ok(x.length === y.length, "different surface " + key);
-          for (let i = 0; i < x.length; i++)
-            if (!Object.is(x[i], y[i])) throw Error([zone, wave, key, i, x[i], y[i]].join("/"));
-          report.components += x.length;
+        const surface = a.userData.hitSurface,
+          directSurface = b.userData.hitSurface;
+        for (const [key, attr] of Object.entries(directSurface.geom.attributes))
+          equal(surface.geom.attributes[key].array, attr.array, [zone, wave, key]);
+        for (const quality of ["fast", "normal", "fine"]) {
+          for (const item of [surface, directSurface]) Art.contours.choose(item.draw, quality);
+          equal(surface.draw.geometry.index.array, directSurface.draw.geometry.index.array, [
+            zone,
+            wave,
+            quality,
+          ]);
         }
+        const points = (actor) => {
+          const out = [];
+          actor.traverse((o) => {
+            if (o.isSprite)
+              out.push(...o.matrixWorld.elements, o.material.opacity, o.material.color.getHex());
+          });
+          return out;
+        };
+        equal(points(a), points(b), [zone, wave, "glow"]);
         report.actors++;
       }
       report.waves++;
@@ -99,6 +141,7 @@ async function verify() {
     Art.release(direct.scene);
     report.rooms++;
   }
+  Art.poseStream = poseStream;
   const { g } = world(0);
   const early = Art.garrison(g);
   const factory = Art.contours.actor;

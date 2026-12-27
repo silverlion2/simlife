@@ -9,6 +9,61 @@ Art.garrison = (game) => {
     Frost.lineup(zone, rank, wave).map(({ kind, creature }) => ({ wave, kind, creature, model: null })),
   );
   let built = 0;
+  // A blank has no pose, hit reactions or scripts yet. Copy only the
+  // untrimmed armour pieces. Every soldier gets a fresh skeleton and
+  // separate buffers before fitting and articulation move any vertices.
+  function issue(blank) {
+    const joints = new Map();
+    function duplicate(piece) {
+      // The skirt and hem refer to actual pivots, which can't be copied
+      // through Object3D's JSON userData round trip.
+      let own;
+      if (piece.isGroup) {
+        own = new Art.T.Group();
+        own.position.copy(piece.position);
+        own.quaternion.copy(piece.quaternion);
+        own.scale.copy(piece.scale);
+      } else {
+        own = piece.clone(false);
+        if (piece.isMesh) own.geometry = Art.contours.blank(piece.geometry);
+        if (piece.isSprite) own.material = piece.material.clone();
+      }
+      joints.set(piece, own);
+      for (const child of piece.children) own.add(duplicate(child));
+      return own;
+    }
+    const local = (source) => joints.get(source);
+    const upper = duplicate(blank.upper);
+    const { flaps, hem } = blank.upper.userData;
+    upper.userData.flaps = flaps.map(local);
+    if (hem) upper.userData.hem = local(hem);
+    const legs = blank.legs.map(({ thigh, shin, ankle, shoe }) => ({
+      thigh: duplicate(thigh),
+      shin: local(shin),
+      ankle: local(ankle),
+      shoe: local(shoe),
+    }));
+    const arms = blank.arms.map(({ upper, lower, weapon, hasShield, fist }) => ({
+      upper: duplicate(upper),
+      lower: local(lower),
+      weapon: local(weapon),
+      hasShield,
+      fist: local(fist),
+    }));
+    return { upper, legs, arms };
+  }
+  const stocks = new Map();
+  function uniform(kind, forge) {
+    const blank = stocks.get(kind) || forge();
+    // The last matching soldier can take the original blank. A boss
+    // appears only once, so this also avoids cloning boss equipment.
+    if (!jobs.some((job, i) => i > built && !job.creature && job.kind === kind)) {
+      stocks.delete(kind);
+      return blank;
+    }
+    stocks.set(kind, blank);
+    return issue(blank);
+  }
   return {
     get pending() {
       return built < jobs.length;
@@ -21,7 +76,7 @@ Art.garrison = (game) => {
       if (built === jobs.length) return;
       const job = jobs[built];
       job.model = Art.contours.actor(() =>
-        job.creature ? Art.creature(job.creature) : Art.warrior(job.kind, zone),
+        job.creature ? Art.creature(job.creature) : Art.warrior(job.kind, zone, [], false, null, { uniform }),
       );
       built++;
     },
@@ -42,6 +97,7 @@ Art.garrison = (game) => {
         if (slot.model) Art.release(slot.model);
         slot.model = null;
       }
+      stocks.clear();
       built = jobs.length;
     },
   };
