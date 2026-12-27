@@ -486,8 +486,112 @@ Art.longarms = (() => {
       f.rock(edge, stud[0], stud[1], stud[2], 0.014, 0.014, 0.014);
     }
   }
+  // Two stamped saddles share the tube's curve, then narrow to a
+  // chamfered leather eye. The upper pivot turns across the lower one.
+  function saddle(f, { steel, edge }, y, radius) {
+    const leather = Art.hide(0x533024);
+    const contour = (x, h, cut, z, curved) =>
+      [
+        [-x + cut, -h],
+        [x - cut, -h],
+        [x, -h + cut],
+        [x, h - cut],
+        [x - cut, h],
+        [-x + cut, h],
+        [-x, h - cut],
+        [-x, -h + cut],
+      ].map(([u, v]) => [u, y + v, z + (curved ? Math.sqrt(radius * radius - u * u) : 0)]);
+    // Sink the plate's foot beneath the tapered shell on both sides
+    // of the narrow band. Keep the band itself flush, even at the top
+    // mount where the tube has no steel sleeve beneath it.
+    const band = (surface, profile) =>
+      f.turn(
+        surface,
+        0,
+        y,
+        0,
+        profile.map(([h, r]) => [h, radius + r]),
+        1,
+        14,
+      );
+    band(steel, [
+      [-0.014, -0.032],
+      [-0.008, -0.004],
+      [0.008, -0.004],
+      [0.014, -0.032],
+    ]);
+    band(edge, [
+      [-0.009, -0.006],
+      [0, 0.008],
+      [0.009, -0.006],
+    ]);
+    let base = contour(0.095, 0.034, 0.02, -0.039, true);
+    function loft(metal, x, h, cut, z, curved = false) {
+      const rim = contour(x, h, cut, z, curved);
+      for (let i = 0; i < base.length; i++) {
+        const j = (i + 1) % base.length;
+        f.face(metal, [base[i], base[j], rim[j], rim[i]]);
+      }
+      base = rim;
+    }
+    loft(steel, 0.103, 0.036, 0.021, 0.008, true);
+    loft(edge, 0.093, 0.039, 0.019, 0.014, true);
+    loft(leather, 0.061, 0.043, 0.015, 0.176);
+    loft(edge, 0.067, 0.05, 0.017, 0.183);
+    loft(steel, 0.067, 0.05, 0.017, 0.195);
+    loft(edge, 0.06, 0.043, 0.015, 0.202);
+    loft(leather, 0.048, 0.032, 0.012, 0.213);
+    for (let i = 0; i < base.length; i++)
+      f.face(leather, [base[i], base[(i + 1) % base.length], [0, y, 0.216]]);
+    if (y > 0) leaf(f, steel, edge, [-0.039, y, 0.214], [0.039, y, 0.214], 0.017, null, 0.5);
+    const pivot = (s) => (y > 0 ? [s * 0.053, y - 0.046, 0.188] : [-0.006, y + s * 0.041, 0.208]);
+    f.sweep(
+      steel,
+      both.map((s) => [...pivot(s), 0.011]),
+      6,
+    );
+    for (const s of both) {
+      const [x, h, z] = pivot(s);
+      f.rock(edge, x, h, z, 0.026, 0.026, 0.026);
+      f.rock(edge, s * 0.066, y, 0.189, 0.02, 0.022, 0.02);
+    }
+  }
+  // The case faces local -Z. Roll the bezel out towards the viewer
+  // over the curved shell, keeping the stone inside its four brass pins.
+  function bezel(f, { steel, edge, inlay, gem }) {
+    const stone = inlay ?? lit(gem);
+    const facets = Array.from({ length: 12 }, (_, i) => {
+      const a = (i * tau) / 12;
+      return [Math.sin(a), Math.cos(a)];
+    });
+    const oval = (w, h, r) =>
+      facets.map(([u, v]) => {
+        const x = w * u;
+        return [x, 0.007 + h * v, -Math.sqrt(r * r - x * x)];
+      });
+    let rim = oval(0.061, 0.067, 0.114);
+    function seat(metal, w, h, r) {
+      const next = oval(w, h, r);
+      for (let i = 0; i < rim.length; i++) {
+        const j = (i + 1) % rim.length;
+        f.face(metal, [rim[i], rim[j], next[j], next[i]]);
+      }
+      rim = next;
+    }
+    seat(steel, 0.064, 0.07, 0.134);
+    seat(edge, 0.059, 0.064, 0.141);
+    for (const i of [1, 5, 7, 11]) {
+      const [x, y, z] = rim[i];
+      f.rock(edge, x, y, z, 0.014, 0.015, 0.014);
+    }
+    seat(steel, 0.042, 0.051, 0.135);
+    seat(edge, 0.033, 0.043, 0.146);
+    seat(stone, 0.014, 0.018, 0.156);
+    for (let i = 0; i < rim.length; i++)
+      f.face(stone, [rim[i], rim[(i + 1) % rim.length], [0, 0.007, -0.158]]);
+  }
   function quiver(torso, p) {
-    const { steel, edge, gem, panel } = p;
+    const { steel, edge, panel } = p;
     const f = new Form();
     f.turn(
       panel,
@@ -516,29 +620,31 @@ Art.longarms = (() => {
     }
     f.rod(hide, 0, 0.423, 0, 0.296, 0.008, 0.296);
     for (let j = 0; j < 6; j++) {
-      const a = (j * tau) / 6 + 0.3;
+      // Centre the stamped badge between ribs. The shafts retain
+      // their stagger around the lip of the case.
+      const rib = ((j + 0.5) * tau) / 6;
       f.sweep(
         edge,
         [
-          [-0.1 * Math.sin(a), -0.38, 0.1 * Math.cos(a), 0.009],
-          [-0.143 * Math.sin(a), 0.254, 0.143 * Math.cos(a), 0.012],
+          [-0.1 * Math.sin(rib), -0.38, 0.1 * Math.cos(rib), 0.009],
+          [-0.143 * Math.sin(rib), 0.254, 0.143 * Math.cos(rib), 0.012],
         ],
         5,
       );
+      const a = (j * tau) / 6 + 0.3;
       const bolt = new Form();
       Art.shaft(bolt, p.headType ?? 0, FrostFletching.shaft, { quiver: true });
       const tail = mount(f.group, bolt, 0.142 * Math.sin(a), 0.796 + (j % 3) * 0.062, 0.142 * Math.cos(a));
       tail.rotation.set(pi / 2 + 0.157 * Math.cos(a), -0.164 * Math.sin(a), j * 2);
     }
-    brooch(f, edge, gem, 0, 0.007, -0.124, 0.067);
+    bezel(f, p);
     // Harness tabs tie the tube to the gorget and rear belt. Use
     // the same local anchors as the cloth constraint beneath the tube.
     for (const d of both) {
       const y = d > 0 ? 0.304 : -0.346;
       harness(f, edge, d > 0);
-      f.box(Art.hide(0x41251e), 0, y, 0.144, 0.121, 0.084, 0.152);
-      f.box(edge, 0, y, 0.18, 0.14, 0.102, 0.032);
-      f.hoop(edge, 0, y, 0, d > 0 ? 0.163 : 0.13, 0.008, pi * 0.5, 0, 0, 14);
+      const radius = d > 0 ? 0.163 : 0.13;
+      saddle(f, p, y, radius);
       for (const x of [-0.113, 0.113]) f.rock(edge, x, y, -0.073, 0.024, 0.027, 0.024);
     }
     const q = mount(torso, f, -0.015, 1.75, -0.475);

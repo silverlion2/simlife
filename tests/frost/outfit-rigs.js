@@ -14,6 +14,7 @@ async function inspect() {
     frames: 0,
     rigs: 0,
     hinges: 0,
+    bezels: 0,
     frozen: 0,
     clasp: 0,
     warp: 0,
@@ -41,11 +42,40 @@ async function inspect() {
   const ensure = (condition, detail) => {
     if (!condition) throw Error(detail);
   };
+  // Look into the back of the actual quiver, just off the centre of
+  // the stone. A standard front-facing brooch buries its inlay in the tube.
+  function bezel(data, starter = false) {
+    const q = data.mantle.getObjectByName("Quiver");
+    const { geom, parts } = data.hitSurface;
+    const ray = new T.Ray(new T.Vector3(0.004, 0.009, -0.3), new T.Vector3(0, 0, 1));
+    const sample = new T.Vector3(), normal = sample.clone();
+    const face = [sample.clone(), sample.clone(), sample.clone()];
+    let front = Infinity, finish = 0, facing = 0;
+    for (const part of parts) {
+      if (part.joint !== q) continue;
+      for (let i = part.indexStart; i < part.indexStart + part.indexCount; i += 3) {
+        for (let j = 0; j < 3; j++) face[j].fromArray(part.p, geom.index.getX(i + j) * 3 - part.offset);
+        if (!ray.intersectTriangle(...face, false, sample) || sample.z >= front) continue;
+        front = sample.z;
+        finish = geom.attributes.finish.getX(geom.index.getX(i));
+        facing = T.Triangle.getNormal(...face, normal).z;
+      }
+    }
+    ensure(front < -0.135 && facing < -0.75, "reversed quiver setting " + [front, facing]);
+    ensure(starter ? finish > 1.3 && finish < 1.5 : finish > 1.5, "hidden quiver inlay " + finish);
+    report.bezels++;
+  }
+  const plain = kit.slice();
+  plain[0] = A.styled(kit[0], 3, 0);
+  const archer = Art.contours.actor(() => Art.warrior(-1, -1, plain, false, null));
+  bezel(archer.userData, true);
+  Art.release(archer);
   // Shoot through the actual distal faces of each bow-case attachment.
   // A centreline cannot catch a tab ending just above a curled cloak edge.
   function harnessProbe(data, cloth) {
     const housing = data.mantle.getObjectByName("Quiver");
     ensure(housing, "missing bow case");
+    bezel(data);
     const tips = [null, null];
     for (const { joint, p } of data.worn) {
       if (joint !== housing) continue;
