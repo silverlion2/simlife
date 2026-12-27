@@ -2314,8 +2314,17 @@ Art.warrior = (() => {
         !unit.wind &&
         unit.swing > 0
       );
+      // The ice lance uses swing to time its return. Blending a second
+      // sword cut underneath it flips the wrist midway through the turn.
+      const lance =
+        kind === 0 &&
+        !studio &&
+        !unit.fall &&
+        unit.arcCast &&
+        typeof FrostFX !== "undefined" &&
+        FrostFX.warband?.returningLance(unit);
       // The warden has a separate bell hand and a rigid, fitted axe.
-      const checked = !hero && (!!bind?.normal || spentCut || !!p.knell);
+      const checked = !hero && (!!bind?.normal || spentCut || !!p.knell || !!lance);
       const time =
           checked || spell || (boss && unit.spellDue)
             ? 0

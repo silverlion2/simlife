@@ -530,6 +530,17 @@ FrostFX.warband = (() => {
     r.tip.material.opacity = raised * (0.313 + 0.588 * settle) * (1 - smooth(age / 0.081));
     r.tip.visible = r.tip.material.opacity > 0.001;
   }
+  function returningLance(e, b = FrostWarband.role(e)) {
+    return (
+      b?.zone === 2 &&
+      e === b.leader &&
+      e.swing > 0 &&
+      e.swing <= 0.32 &&
+      e.arcCast &&
+      e.arcCast === b.lanes?.[0].orb &&
+      !(e.stun > 0)
+    );
+  }
   function pose(actor, e, body, upper, head, arms, t) {
     const b = FrostWarband.role(e);
     if (!b) return;
@@ -546,14 +557,7 @@ FrostFX.warband = (() => {
     r.aura.visible = cast || run;
     r.aura.material.opacity = raised * (0.55 + 0.17 * sin(t * 14.3)) + (run ? 0.71 : 0);
     if (r.fabric) standard(r, e, actor, body, upper, b, t, dt, raised);
-    const fired =
-      !herald &&
-      b.zone === 2 &&
-      e.swing > 0 &&
-      e.swing <= 0.32 &&
-      e.arcCast &&
-      e.arcCast === b.lanes?.[0].orb &&
-      !(e.stun > 0);
+    const fired = returningLance(e, b);
     if (!cast && !run && !fired) return;
     const hand = arms[0],
       off = arms[1];
@@ -964,5 +968,5 @@ FrostFX.warband = (() => {
     else if (p.kind === "clash") say("冲阵受阻　·　反击", 1060);
     else if (p.kind === "stop") say(p.zone === 1 ? "震波已断　·　趁势反击" : "攻势中断", 916);
   }
-  return { pose, event, labels, message, trim };
+  return { pose, event, labels, message, trim, returningLance };
 })();
