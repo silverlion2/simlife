@@ -330,6 +330,128 @@ Art.legArmor = (() => {
     f.rod(p.steel, d * 0.143, -0.494, -0.015, 0.074, 0.017, 0.074, 0, 0, pi / 2);
     f.rock(p.inlay, d * 0.151, -0.493, -0.015, 0.034, 0.048, 0.049);
   }
+  // Rank and file move in packs. Fold the lower courses, counters
+  // and overlapping plates into one continuous skin on the same last.
+  // Keep the bearing points at the same height as the articulated boots.
+  function march(f, zone, d, t, sole) {
+    const skin = 2 - zone,
+      model = styles[skin],
+      point = pattern({ skin }, d);
+    const cap = zone === 0 ? t.skin : t.steel;
+    const crown = (q, u, high, tone) => {
+      const middle = 1 - abs(u);
+      const crease = max(0, 1 - abs(u) * 4);
+      const sweep = min(1, q * 0.27, (15 - q) * 0.33);
+      const rise = (high + (zone === 2 ? 10 : 4) * crease * sweep) * middle;
+      return point(
+        q + middle * sweep * 0.417,
+        (u * pi) / 2,
+        5 + rise,
+        tone * (0.79 + 0.22 * middle + crease * 0.14),
+      );
+    };
+    const panel = (paint, rows) => {
+      const length = rows.length - 1;
+      sheet(
+        f,
+        paint,
+        8,
+        length,
+        (i, j) => {
+          const [q, h, light] = rows[j];
+          return crown(q, i / 4 - 1, h, light);
+        },
+        [6, length],
+        [4, length],
+      );
+    };
+    panel(cap, [
+      [0, 0, 0.47],
+      [1, 4, 0.83],
+      [2, 7, 1],
+      [3, 5, 0.91],
+      [4, -2, 0.528],
+    ]);
+    const lames = [t.dark, cap, zone === 1 ? t.paint : t.dark];
+    for (let i = 0; i < lames.length; i++) {
+      const q = 4 + i * 2;
+      const start = [q, -2, 0.528],
+        crest = [q + 1.736, 12, 1.18];
+      panel(lames[i], [start, [q + 1, 6, 0.935], crest]);
+      panel(t.band, [crest, [q + 2, -2, 0.528]]);
+    }
+    const end = [
+      [10, -2, 0.528],
+      [11, 6, 0.91],
+      [12, 9, 1.113],
+      [13, 7, 1.02],
+      [14, 4, 0.94],
+      [15, 0, 0.536],
+    ];
+    panel(zone === 0 ? t.band : cap, end);
+    // A central ice rib or three copper flutes. Interpolate between
+    // vertices on the actual cap before turning each edge underneath it.
+    if (zone)
+      for (const s of zone === 1 ? [-1, 0, 1] : [0]) {
+        const forge = zone === 1;
+        const width = forge
+          ? [0.042, 0.146, 0.162, 0.168, 0.151, 0.092]
+          : [0.031, 0.093, 0.333, 0.202, 0.159, 0.037];
+        sheet(
+          f,
+          forge ? t.band : t.trim,
+          2,
+          5,
+          (i, j) => {
+            const u = s * 0.5,
+              [q, h] = end[j],
+              a = crown(q, u, h, 1),
+              b = crown(q, u + (i - 1) * 0.5, h, 1);
+            const apex = i === 1;
+            const k = apex ? 0 : width[j] * 2;
+            const lift = (apex ? (forge ? 13 : 21) : -2) * [0.07, 0.76, 1, 1, 0.77, 0.04][j];
+            return [
+              a[0] + k * (b[0] - a[0]) + sin(u) * lift,
+              a[1] + k * (b[1] - a[1]) + cos(u) * lift,
+              a[2] + k * (b[2] - a[2]) + lift * j * 0.075,
+              apex ? 1.23 : 0.381,
+            ];
+          },
+          [2, 5],
+          [2, 3],
+        );
+      }
+    // The sides meet along the underside. Stations are shared with
+    // the skin, and the tread is level at the four bearing positions.
+    function edge(i, q) {
+      const s = i < 3 ? 1 : -1,
+        k = s > 0 ? i : 5 - i;
+      const [z, w, , x, y, rise] = model[q];
+      return [
+        d * x + s * (w + [5, 9, -2][k]),
+        k === 2 ? -616 + rise : y - 10 * k,
+        z + 5 * max(0, (q - 13) * 0.5),
+        [1.165, 0.822, 0.625][k],
+      ];
+    }
+    sheet(f, sole, 3, 15, (i, j) => edge(i + 1, j), [3, 15], [3, 15]);
+    for (const k of [0, 4]) sheet(f, t.band, 1, 15, (i, j) => edge(i + k, j), [1, 15], [1, 15]);
+    for (const q of [0, 15]) {
+      const rim = Array.from({ length: 9 }, (_, j) => crown(q, j / 4 - 1, 0, 1));
+      for (let j = 1; j < 5; j++) rim.push(edge(j, q));
+      const [z, , , x, y] = model[q];
+      const centre = [d * x, y, z + (q ? 8 : -3)];
+      for (let i = 0; i < rim.length; i++) {
+        const tri = [centre, rim[i], rim[(i + 1) % rim.length]].map((p) => inMetres(p.slice(0, 3)));
+        f.face(i < 8 ? cap : sole, q ? tri.reverse() : tri);
+      }
+    }
+    // One bevel per plate end, seated on the outer surface of the boot.
+    for (const q of [5.28, 7.28, 9.28]) {
+      const [x, y, z] = crown(q, d * 0.686, 9, 1);
+      f.rock(t.border, x * 0.001, y * 0.001, z * 0.001, 0.016, 0.018, 0.018);
+    }
+  }
   function forge(f, p, d) {
     const point = pattern(p, d);
     sheet(
@@ -654,5 +776,5 @@ Art.legArmor = (() => {
       f.sweep(p.tailored ? Art.lit(p.gem) : p.edge, ridge, 5);
     }
   }
-  return { forge, ankle, guard, pinions };
+  return { forge, march, ankle, guard, pinions };
 })();

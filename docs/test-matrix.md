@@ -843,3 +843,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 游戏外的图文手册
 
 `node tests/frost/portable-guide.js` 在断网的 Chromium 环境里读取打包结果，逐张解码，核对 960×600、1366×768 和 2560×1440 的正文与目录。测试覆盖换机入口、双关键词、导航顺序、空结果和大图。`node tests/frost/portable-guide.js <解压目录> --electron` 用项目自带的桌面运行时复查真实本地文件路径。目录的位置与 `FrostHarbor-Guide.html` 相同。
+
+### 行军甲靴的外形
+
+`node tests/frost/foe-tailor-rigs.js --source` 依次读取三档画质实际绘制的三角形。每条腿在小腿六处高度各测十二个方向，从鞋跟到鞋尖八处各测八个方向。测试同时要求后跟和前掌都有支撑点。三地的步兵、法师、精英和首领共 126 条腿，覆盖 9,072 条护胫射线与 8,064 条靴面射线。

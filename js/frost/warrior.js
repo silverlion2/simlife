@@ -1360,23 +1360,23 @@ Art.warrior = (() => {
         1.079,
         p.knell ? n : 8,
       );
-      boot.turn(
-        p.steel,
-        0,
-        0,
-        0,
-        [
-          [-0.486, 0.102],
-          [-0.395, 0.085],
-          [-0.141, 0.132],
-          [-0.038, 0.118],
-        ],
-        1.04,
-        n,
-      );
-      if (!p.knell) {
-        // One open band fits the taper. The second lies under the
-        // ankle leather, except on the bare greaves of a spellcaster.
+      if (p.knell || p.mage) {
+        boot.turn(
+          p.steel,
+          0,
+          0,
+          0,
+          [
+            [-0.486, 0.102],
+            [-0.395, 0.085],
+            [-0.141, 0.132],
+            [-0.038, 0.118],
+          ],
+          1.04,
+          n,
+        );
+      }
+      if (p.mage) {
         boot.turn(
           edge,
           0,
@@ -1391,44 +1391,13 @@ Art.warrior = (() => {
           1.079,
           n,
         );
-        if (p.mage) boot.rod(edge, 0, -0.397, 0, 0.202, 0.034, 0.22);
+        boot.rod(edge, 0, -0.397, 0, 0.202, 0.034, 0.22);
         boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
         boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
       }
     }
     const foot = new Form();
     if (hero) Art.legArmor.forge(foot, bootPart, d);
-    else if (!p.knell) {
-      foot.turn(
-        black,
-        0,
-        0,
-        0.067,
-        [
-          [-0.616, 0],
-          [-0.616, 0.13],
-          [-0.585, 0.134],
-          [-0.492, 0.116],
-          [-0.44, 0.074],
-        ],
-        1.831,
-        n,
-      );
-      foot.turn(
-        bootPart.sabaton,
-        0,
-        0,
-        0.15,
-        [
-          [-0.587, 0.13],
-          [-0.53, 0.136],
-          [-0.474, 0.088],
-          [-0.465, 0],
-        ],
-        1.48,
-        n,
-      );
-    }
     if (hero || boss) {
       // Segmented soles and recessed hobnails under the moving foot.
       // Leave the arch unsupported between heel and forefoot.
@@ -1446,7 +1415,6 @@ Art.warrior = (() => {
           }
         }
       }
-      if (!hero) boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
     }
     if (stand === 3) {
       const cuff = new Form();

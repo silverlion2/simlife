@@ -29,6 +29,8 @@ async function inspect() {
     crops: 0,
     landings: 0,
     boots: 0,
+    calf: 0,
+    shoe: 0,
     tumbles: 0,
     brake: 0,
   };
@@ -45,6 +47,61 @@ async function inspect() {
       for (let i = 0; i < array.length; i += 31) check(Number.isFinite(array[i]), "unbounded plate");
     }
     totals.samples++;
+  }
+  // Work from the visible index buffer. Character picking deliberately
+  // retains every triangle, even when a software display uses fewer.
+  function inspectLegs(actor, label) {
+    const { hitSurface, footsteps } = actor.userData;
+    const { draw, parts } = hitSurface;
+    const ray = new T.Ray(),
+      hit = new T.Vector3();
+    const ix = draw.geometry.index.array;
+    function profile(joint) {
+      const vertices = [];
+      for (const { joint: node, p, offset } of parts) {
+        if (node !== joint) continue;
+        const first = offset / 3,
+          end = first + p.length / 3;
+        const points = Array.from({ length: p.length / 3 }, (_, i) => new T.Vector3().fromArray(p, i * 3));
+        for (let n = 0; n < ix.length; n += 3) {
+          if (ix[n] < first || ix[n] >= end) continue;
+          vertices.push(points[ix[n] - first], points[ix[n + 1] - first], points[ix[n + 2] - first]);
+        }
+      }
+      return (at, dir) => {
+        ray.origin.set(...at);
+        ray.direction.set(...dir);
+        let depth = 0;
+        for (let i = 0; i < vertices.length; i += 3)
+          if (ray.intersectTriangle(vertices[i + 2], vertices[i + 1], vertices[i], true, hit))
+            depth = Math.max(depth, hit.distanceTo(ray.origin));
+        return depth;
+      };
+    }
+    for (const { leg, pads } of footsteps.soles) {
+      const knee = profile(leg.shin),
+        foot = profile(leg.shoe);
+      for (const y of [-0.44, -0.295, -0.177, -0.076, -0.017, 0.028]) {
+        for (let k = 0; k < 12; k++) {
+          const a = ((k + 0.037) * Math.PI) / 6;
+          const r = knee([0, y, 0], [Math.sin(a), 0, Math.cos(a)]);
+          check(r > 0.031 && r < 0.247, "open or enlarged greave " + [label, y, k, r]);
+          totals.calf++;
+        }
+      }
+      for (const z of [-0.122, -0.066, 0.006, 0.113, 0.186, 0.25, 0.31, 0.341]) {
+        for (let k = 0; k < 8; k++) {
+          const a = ((k + 0.017) * Math.PI) / 4;
+          const r = foot([0, -0.56, z], [Math.sin(a), Math.cos(a), 0]);
+          check(r > 0.009 && r < 0.238, "open or distorted boot " + [label, z, k, r]);
+          totals.shoe++;
+        }
+      }
+      check(
+        pads.length === 2 && pads[0].local.z < -0.038 && pads[1].local.z > 0.169,
+        "lost heel or ball of foot",
+      );
+    }
   }
   function measure(actor, role) {
     const { hilt: held, plates, hitSurface } = actor.userData;
@@ -673,6 +730,13 @@ async function inspect() {
         };
         sample(actor, unit, 0.12);
         measure(actor, kind);
+        inspectLegs(actor, [kind, zone, Art.detail]);
+        if (low) {
+          const surface = actor.userData.hitSurface;
+          Art.contours.choose(surface.draw, "normal");
+          inspectLegs(actor, [kind, zone, "normal"]);
+          Art.contours.choose(surface.draw, Art.detail);
+        }
         if (variant.elite === 2) visorSeams(actor);
         for (let j = 0; j < 13; j++) {
           unit.walk = j * 0.49;

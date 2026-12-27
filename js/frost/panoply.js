@@ -28,220 +28,256 @@ Art.panoply = (() => {
       n,
     );
   }
-  // A curved plate is made from three transverse sections, with rolled
-  // hems where one lame overlaps the next. No floating lines.
-  function toe(f, t, paint, z0, z1, r0, r1, h0, h1, rivet) {
-    const n = 8;
-    function arc(z, r, h) {
-      return Array.from({ length: n + 1 }, (_, i) => {
-        const a = (i / n - 0.5) * pi;
-        return [r * sin(a), -0.579 + h * cos(a), z];
+  // All courses, from the welt to the top edge, share the exact
+  // section at each joint. The collar sweeps down behind the knee.
+  function greave(f, p, d, t) {
+    const wood = p.zone === 0,
+      kiln = p.zone === 1;
+    const n = 12,
+      angle = (i) => (i * tau) / n;
+    // Height at back, height at crest, radius, projection, tone.
+    // Leave enough room behind the hinge for the crushed mail.
+    const plan = [
+      [-498, -492, 96, 101, 0.57],
+      [-431, -433, 99, 105, 0.82],
+      [-418, -414, 112, 123, 0.84],
+      [-409, -402, 119, 132, 1.11],
+      [-393, -389, 118, 131, 0.73],
+      [-344, -343, 113, 127, 0.82],
+      [-332, -328, 121, 137, 1.13],
+      [-316, -312, 119, 138, 0.94],
+      [-303, -302, 108, 128, 0.72],
+      [-253, -238, 117, 151, 0.92],
+      [-157, -171, 132, 163, 1.06],
+      [-121, -143, 135, 175, 0.92],
+      [-108, -116, 131, 193, 0.91],
+      [-86, -52, 137, kiln ? 242 : 226, 1.02],
+      [-73, 4, 132, 213, 1.15],
+      [-58, 48, 123, 178, 0.95],
+      [-51, kiln ? 72 : wood ? 64 : 98, 116, 141, 0.88],
+      [-53, kiln ? 75 : wood ? 67 : 101, 111, 133, 1.12],
+      [-64, 53, 103, 103, 0.64],
+    ];
+    const field = plan.map(([back, front, r, tip, light]) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const a = angle(i - n / 2),
+          c = cos(a),
+          side = sin(a);
+        const face = Math.max(0, c),
+          peak = face ** (kiln ? 2 : 4);
+        return [
+          side * r,
+          back + (front - back) * face ** (kiln ? 1.34 : 2.26),
+          c * r * 1.08 + peak * (tip - r * 1.08),
+          light * (0.92 + 0.18 * peak),
+        ];
+      }),
+    );
+    const body = ([x, y, z]) => new Art.T.Vector3(x * 0.001, y * 0.001, z * 0.001);
+    function course(paint, lo, hi) {
+      const m = hi - lo;
+      Art.craft.relief(body, f, paint, n, m, (i, j) => field[lo + j][i], {
+        wrap: true,
+        // Keep columns 1, 2, 4 and 5 on both sides. The two that may
+        // collapse sit directly beneath the round knee pivots.
+        fast: [10, m],
       });
     }
-    const rows = [
-      arc(z0, r0, h0),
-      arc(z0 + 0.012, r0 + 0.003, h0 + 0.004),
-      arc(z1 - 0.008, r1 + 0.004, h1 + 0.004),
-      arc(z1, r1, h1 - 0.004),
-    ];
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < n; j++) {
-        const front = rows[i + 1],
-          rear = rows[i];
-        f.face(i === 2 ? t.trim : i === 0 ? soot : paint, [rear[j], front[j], front[j + 1], rear[j + 1]]);
+    course(t.dark, 0, 1);
+    course(t.skin, 1, 2);
+    course(t.band, 2, 4);
+    course(t.skin, 4, 5);
+    course(t.band, 5, 8);
+    course(p.steel, 8, 11);
+    course(t.dark, 11, 12);
+    course(t.steel, 12, 16);
+    course(t.band, 16, 18);
+    // Interpolate on the same diagonal as the hit surface. Rivets and
+    // raised seams then sit on the curved steel even where it flares.
+    function on(x, y, r = 0) {
+      const a = Math.floor(x),
+        b = Math.floor(y),
+        u = x - a,
+        v = y - b,
+        i = a + n / 2;
+      const start = field[b][i],
+        end = field[b + 1][i + 1];
+      const mid = u > v ? field[b][i + 1] : field[b + 1][i];
+      const value = (k) =>
+        start[k] * (1 - Math.max(u, v)) + mid[k] * Math.abs(u - v) + end[k] * Math.min(u, v);
+      return [
+        (value(0) + r * sin(angle(x))) * 0.001,
+        value(1) * 0.001,
+        (value(2) + r * cos(angle(x))) * 0.001,
+      ];
+    }
+    // A peened head seats against the metal, leaving no hidden sphere
+    // behind it. The ring vertices share the smooth convex normal.
+    const T = Art.T;
+    function stud(paint, x, y, h) {
+      const point = new T.Vector3(),
+        normal = new T.Vector3();
+      const axis = new T.Vector3(sin(angle(x)), 0, cos(angle(x)));
+      const side = new T.Vector3(axis.z, 0, -axis.x);
+      const base = new T.Vector3(...on(x, y, -1.4));
+      const bucket = f.start(paint),
+        first = bucket.p.length / 3;
+      f.vertex(bucket, point.set(...on(x, y, h)), axis, 0.5, 0.5, 1.139);
+      for (let j = 0; j < 8; j++) {
+        const a = j * pi * 0.25,
+          u = cos(a),
+          v = sin(a);
+        point.copy(base).addScaledVector(side, 0.0146 * u);
+        point.y += 0.015 * v;
+        normal.copy(axis).multiplyScalar(0.47).addScaledVector(side, u);
+        normal.y += v;
+        f.vertex(bucket, point, normal.normalize(), 0.5 + 0.5 * u, 0.5 + 0.5 * v, 0.736);
+        bucket.idx.push(first, first + 1 + j, first + 1 + ((j + 1) % 8));
       }
-    if (rivet)
-      for (const d of both) {
-        f.rock(t.border, d * r1 * 0.887, -0.579 + h1 * 0.51, z1 - 0.019, 0.021, 0.023, 0.024);
+    }
+    const ridge = (paint, r, ...points) =>
+      f.sweep(
+        paint,
+        points.map(([x, y, h = 1]) => [...on(x, y, h), r * 0.001]),
+        r < 6 ? 4 : 5,
+      );
+    // A fitted lower stud and the outer pin of the poleyn.
+    f.rock(t.trim, ...on(2.7 * d, 4.52, 3), 0.039, 0.052, 0.047);
+    f.rock(soot, ...on(2.7 * d, 4.52, 15), 0.024, 0.036, 0.03);
+    f.rod(t.dark, d * 0.131, -0.068, 0.003, 0.135, 0.044, 0.135, 0, 0, pi / 2);
+    f.rod(t.band, d * 0.155, -0.068, 0.003, 0.099, 0.019, 0.099, 0, 0, pi / 2);
+    f.rock(t.paint, d * 0.168, -0.068, 0.003, 0.027, 0.06, 0.063);
+    // A ridge over the tendon and two rear catches, cast into the rim.
+    ridge(soot, 8, [-5, 6], [-5, 8], [-5, 9], [-5, 10], [-5, 12]);
+    ridge(soot, 8, [5, 6], [5, 8], [5, 9], [5, 10], [5, 12]);
+    for (const i of [9.86, 11.39]) stud(t.band, 4 * d, i, 13);
+    const crest = wood
+      ? [0.042, 0.51, 0.774, 0.436, 0.052]
+      : kiln
+        ? [0.421, 0.725, 0.729, 0.616, 0.369]
+        : [0.061, 0.443, 0.83, 0.388, 0.035];
+    const pos = ([x, y, z]) => new Art.T.Vector3(x, y, z);
+    Art.craft.relief(
+      pos,
+      f,
+      t.paint,
+      4,
+      4,
+      (i, j) => {
+        const x = ((i - 2) * crest[j]) / 2;
+        return [...on(x, j + 12, i === 2 ? 6 : i % 2 ? 3 : -1), i === 2 ? 1.11 : 0.863];
+      },
+      { normal: [4, 4], fast: [2, 4] },
+    );
+    ridge(t.trim, 4, [0, 12, 7], [0, 13, 7], [0, 14, 7], [0, 15, 7], [0, 16, 7]);
+    if (wood) {
+      for (let j = 0; j < 3; j++) {
+        const y = 11.616 - j * 1.16;
+        ridge(j % 2 ? t.skin : t.band, 7, ...[-2, -1, 0, 1, 2].map((k) => [k * d, y - 0.265 * k, 2]));
+        stud(bone, 2 * d, y - 0.53, 19);
       }
-    return rows[3];
+    } else if (kiln) {
+      for (const s of both) {
+        ridge(
+          t.band,
+          8,
+          [s * 0.77, 7],
+          [s, 8],
+          [s * 1.31, 9],
+          [s * 1.529, 10],
+          [s * 1.65, 11],
+          [s * 1.75, 12],
+          [s * 1.88, 13],
+          [s * 1.78, 14],
+        );
+        for (const [x, y] of [
+          [1.31, 9],
+          [1.65, 11],
+          [1.88, 13],
+        ])
+          stud(t.border, s * x, y, 21);
+      }
+      for (let i = -1; i <= 1; i++) ridge(soot, 5, [i * 0.424, 9.333], [i * 0.424, 10], [i * 0.424, 10.47]);
+    } else {
+      for (const s of both) {
+        ridge(
+          t.trim,
+          6,
+          [0, 7],
+          [s * 0.42, 8],
+          [s * 0.77, 9],
+          [s * 1.151, 10],
+          [s * 1.531, 11],
+          [s * 1.872, 12],
+          [s * 2, 13],
+        );
+        leaf(f, t.steel, t.border, on(s * 0.792, 9), on(s * 1.464, 11, 0.6), 0.024, t.seed);
+      }
+      leaf(f, t.band, t.trim, on(d * 3.2, 12), [d * 0.161, 0.097, -0.118], 0.037);
+    }
   }
+
   function sabatons(foot, boot, thigh, p, d) {
     if (p.hero) return;
     const t = palette(p),
       wood = p.zone === 0,
       kiln = p.zone === 1;
     const bronze = t.band;
-    // Stacked hide heel and a plated toe. Keep the lowest tread on the
-    // original contact plane so this art cannot change the planted foot.
-    foot.turn(
-      sole,
-      0,
-      0,
-      0.094,
-      [
-        [-0.616, 0.128],
-        [-0.607, 0.14],
-        [-0.58, 0.146],
-        [-0.565, 0.139],
-      ],
-      1.853,
-      11,
-    );
-    foot.turn(
-      bronze,
-      0,
-      0,
-      0.091,
-      [
-        [-0.596, 0.144],
-        [-0.591, 0.147],
-        [-0.579, 0.148],
-        [-0.575, 0.14],
-      ],
-      1.886,
-      11,
-    );
-    foot.box(sole, 0, -0.592, -0.116, 0.191, 0.047, 0.114);
     const plate = wood ? t.skin : kiln ? chased(0x3a3038) : chased(0x495d78);
-    const bands = [
-      [-0.046, 0.131, 0.146],
-      [0.056, 0.134, 0.165],
-      [0.142, 0.146, 0.139],
-      [0.218, 0.148, 0.114],
-      [0.294, 0.131, 0.094],
-      [kiln ? 0.368 : wood ? 0.352 : 0.392, kiln ? 0.081 : 0.041, kiln ? 0.069 : 0.041],
-    ];
-    for (let i = 0; i < bands.length - 1; i++) {
-      const [z, r, h] = bands[i],
-        [end, R, H] = bands[i + 1];
-      const metal = i === 4 ? (kiln ? alloy(0x985039) : t.band) : i === 3 && kiln ? t.paint : plate;
-      const last = toe(foot, t, metal, z, end + 0.006, r, R, h, H, i === 2 || i === 4);
-      if (i === 4) {
-        const centre = [0, -0.586, end + 0.006];
-        for (let j = 0; j < 8; j++) foot.face(t.band, [last[j + 1], last[j], centre]);
-      }
-    }
-    for (const s of both) {
-      foot.box(plate, s * 0.109, -0.514, -0.087, 0.031, 0.137, 0.142, -0.1);
-      foot.rock(t.border, s * 0.128, -0.518, -0.064, 0.026, 0.044, 0.041);
-    }
+    Art.legArmor.march(foot, p.zone, d, t, sole);
     // Rear heel decorations are side-specific and clear the opposite
     // boot during a crossing step.
     if (wood) {
       for (const s of [-1, 0, 1]) {
-        const x = s * 0.085;
+        const x = s * 0.077 - d * 0.014;
+        const edge = Math.abs(s);
         foot.sweep(
           bone,
           [
-            [x, -0.541, 0.279, 0.024],
-            [x, -0.524, 0.317, 0.031],
-            [x, -0.552, 0.374 - 0.023 * Math.abs(s), 0.017],
-            [x, -0.596, 0.411 - 0.036 * Math.abs(s), 0.002],
+            [x, -0.505 - 0.022 * edge, 0.272, 0.021],
+            [x, -0.468 - 0.026 * edge, 0.324 - 0.021 * edge, 0.03],
+            [x, -0.494 - 0.022 * edge, 0.39 - 0.029 * edge, 0.022],
+            [x, -0.543 - 0.01 * edge, 0.42 - 0.026 * edge, 0.013],
+            [x, -0.592, 0.427 - 0.026 * edge, 0.001],
           ],
           6,
         );
       }
-      foot.rock(t.skin, d * 0.128, -0.501, 0.013, 0.051, 0.147, 0.169);
-      foot.rock(bronze, d * 0.153, -0.493, 0.017, 0.024, 0.069, 0.069);
+      foot.rock(t.skin, d * 0.109, -0.501, 0.013, 0.071, 0.147, 0.169);
+      foot.rock(bronze, d * 0.141, -0.493, 0.017, 0.024, 0.069, 0.069);
     } else if (kiln) {
-      for (const s of [-1, 0, 1]) {
-        foot.box(soot, s * 0.046, -0.553, 0.343, 0.037, 0.079, 0.051, 0.269);
-        foot.box(t.band, s * 0.046, -0.549, 0.368, 0.027, 0.028, 0.015, 0.124);
-      }
-      foot.rock(t.steel, d * 0.129, -0.487, -0.014, 0.085, 0.159, 0.156);
+      foot.rock(t.steel, d * 0.119, -0.487, -0.014, 0.094, 0.159, 0.156);
       foot.rod(bronze, d * 0.17, -0.487, -0.014, 0.101, 0.026, 0.101, 0, 0, pi / 2);
       foot.rod(t.seed, d * 0.186, -0.487, -0.014, 0.041, 0.011, 0.041, 0, 0, pi / 2);
     } else {
-      leaf(foot, t.steel, t.border, [0.083 * d, -0.443, -0.066], [0.141 * d, -0.359, -0.254], 0.033);
+      leaf(foot, t.steel, t.border, [0.061 * d, -0.47, -0.066], [0.141 * d, -0.359, -0.254], 0.033);
       foot.sweep(
         t.trim,
         [
-          [d * 0.116, -0.459, -0.039, 0.024],
+          [d * 0.09, -0.471, -0.064, 0.024],
           [d * 0.098, -0.474, -0.174, 0.023],
           [d * 0.082, -0.428, -0.266, 0.003],
         ],
         6,
       );
-      foot.sweep(
-        t.trim,
-        [
-          [0, -0.464, 0.23, 0.019],
-          [0, -0.492, 0.309, 0.021],
-          [0, -0.524, 0.413, 0.002],
-        ],
-        6,
-      );
     }
     if (p.mage) return;
-    ring(boot, t.skin, -0.363, 0.116, 0.132);
-    for (const y of [-0.387, -0.341]) ring(boot, bronze, y, 0.122, 0.024);
-    boot.rock(t.trim, d * 0.103, -0.361, 0.019, 0.061, 0.078, 0.066);
-    boot.rock(soot, d * 0.129, -0.361, 0.026, 0.027, 0.046, 0.043);
-    for (let j = 0; j < 2; j++) {
-      const y = -0.16 - j * 0.15;
-      boot.sweep(
-        bronze,
-        [
-          [0.021 * d, y, -0.126, 0.018],
-          [d * 0.113, y, 0.001, 0.022],
-          [d * 0.084, y + 0.006, 0.112, 0.017],
-        ],
-        6,
-      );
-      boot.rock(t.border, d * 0.088, y, 0.122, 0.033, 0.032, 0.024);
-    }
-    // A side pivot, return strap and protected tendon behind the knee.
-    boot.rod(t.steel, d * 0.128, -0.065, -0.003, 0.147, 0.06, 0.147, 0, 0, pi / 2);
-    boot.rod(t.trim, d * 0.158, -0.065, -0.003, 0.093, 0.024, 0.093, 0, 0, pi / 2);
-    boot.rock(t.paint, d * 0.178, -0.065, -0.003, 0.031, 0.059, 0.059);
-    boot.sweep(
-      soot,
+    greave(boot, p, d, t);
+    thigh.turn(
+      links(0x605967),
+      0,
+      0,
+      0,
       [
-        [0, -0.116, -0.127, 0.024],
-        [0, -0.274, -0.116, 0.027],
-        [0, -0.434, -0.116, 0.014],
+        [-0.437, 0.101],
+        [-0.424, 0.118],
+        [-0.37, 0.13],
+        [-0.329, 0.127],
       ],
-      6,
+      1.066,
+      12,
     );
-    if (wood) {
-      for (let j = 0; j < 4; j++) {
-        const y = -0.097 - j * 0.067;
-        boot.sweep(
-          j % 2 ? t.skin : t.trim,
-          [
-            [d * 0.101, y - 0.048, 0.074, 0.012],
-            [0, y, 0.164, 0.011],
-            [-d * 0.097, y + 0.023, 0.101, 0.013],
-          ],
-          5,
-        );
-        boot.rock(bone, d * 0.088, y - 0.047, 0.097, 0.035, 0.039, 0.031);
-      }
-    } else if (kiln) {
-      for (const s of both) {
-        boot.sweep(
-          t.band,
-          [
-            [s * 0.124, -0.066, 0.131, 0.017],
-            [s * 0.111, -0.238, 0.153, 0.014],
-            [s * 0.057, -0.349, 0.108, 0.021],
-          ],
-          6,
-        );
-        for (let i = 0; i < 3; i++)
-          boot.rock(t.border, s * (0.097 - 0.011 * i), -0.088 - i * 0.087, 0.162, 0.029, 0.027, 0.024);
-      }
-      for (let i = -1; i <= 1; i++) boot.box(soot, i * 0.039, -0.178, 0.166, 0.011, 0.054, 0.014);
-      boot.rock(ironGrey, d * 0.103, -0.101, -0.113, 0.068, 0.162, 0.063);
-      boot.sweep(
-        t.trim,
-        [
-          [d * 0.099, -0.116, -0.11, 0.019],
-          [d * 0.123, -0.258, -0.096, 0.022],
-          [d * 0.103, -0.38, -0.043, 0.021],
-        ],
-        7,
-      );
-    } else {
-      for (const s of both) {
-        leaf(boot, t.steel, t.border, [0, -0.368, 0.121], [s * 0.113, -0.104, 0.156], 0.044, t.seed);
-        if (s === d)
-          leaf(boot, t.band, t.trim, [d * 0.134, -0.123, 0.024], [d * 0.156, 0.094, -0.116], 0.037);
-      }
-    }
-    ring(thigh, links(0x605967), -0.379, 0.119, 0.106);
-    ring(thigh, t.band, -0.314, 0.148, 0.024);
+    ring(thigh, t.band, -0.344, 0.151, 0.03, 1.092, 12);
     for (let j = 0; j < 2; j++) {
       const y = -0.219 + j * 0.111;
       thigh.box(plate, d * 0.146, y, 0.013, 0.039, 0.128, 0.203, 0, d * 0.063, 0.086 * d);
