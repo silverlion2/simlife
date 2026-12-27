@@ -2436,7 +2436,7 @@ Art.warrior = (() => {
         arms[1].upper.rotation.z -= 0.061 * yaw * free;
       }
       if (!hero && !boss && !studio) Art.foeTailor.poise(arms, mage, unit);
-      if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit);
+      if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit, run);
       const crossing = hero && unit.cut?.crossing;
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
       const crowded =

@@ -222,10 +222,15 @@ Art.hostArmor = (() => {
   // Roll the axe butt clear of the outside thigh and lead the shield
   // knee with the elbow. The slight inward yaw keeps the edge near the
   // ribs. Yield the whole pose before the active part of a blow or block.
-  function carry(p, arms, u) {
+  function carry(p, arms, u, run = 0) {
     if (!mainland(p)) return;
     const idle = u.wind ? ease(((u.wind.t || 0) - 0.163) / 0.139) : ease((0.194 - (u.swing || 0)) / 0.158);
-    const w = idle * (1 - (u.buckler?.lift || 0)) * (1 - ease((u.fall || 0) / 0.232));
+    // Close quarters leave little room for the foundry guard's high axe
+    // and shield rim. Draw the elbows in as the feet settle, keeping the
+    // counterweight clear of a passing knee during the approach.
+    let tuck = 0;
+    if (p.zone === 1 && !p.boss) tuck = 0.172 * (1 - ease(run)) * ease((0.112 - (u.swing || 0)) / 0.112);
+    const w = idle * (1 - tuck) * (1 - (u.buckler?.lift || 0)) * (1 - ease((u.fall || 0) / 0.232));
     if (!w) return;
     arms[0].upper.rotation.z -= 0.176 * w;
     const a = arms[1].upper.rotation;
