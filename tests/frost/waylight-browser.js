@@ -83,16 +83,35 @@ desktop(
         lit = 0,
         presses = 0;
       for (let n = 0; n < 400 && Date.now() - start < 240000; n++) {
-        const state = await info.evaluate((b) => ({
-          result: !!document.querySelector('[data-act="retry"]'),
-          armed: b.dataset.armed === "true",
-          active: !b.hidden && b.querySelector("path#lightBearing").style.visibility === "visible",
-          count: b.querySelector("b").textContent,
-          caption: b.querySelector("strong").textContent,
-          hint: b.querySelector("span").textContent,
-          boss: !document.querySelector("#bossMeter").hidden,
-        }));
+        const state = await info.evaluate((b) => {
+          const text = (selector) => document.querySelector(selector).textContent;
+          const [hp, full] = text("#health span").split("/").map(Number);
+          const beat = document.querySelector("#beat:not([hidden])");
+          const notice = document.querySelector("#notice").getBoundingClientRect();
+          const order = b.getBoundingClientRect();
+          return {
+            life: hp / full,
+            pots: +text("#skill5 b"),
+            ready: Array.from({ length: 6 }, (_, i) => !text("#skill" + i + " span")),
+            cue: beat ? beat.querySelector("span").textContent : "",
+            overlap:
+              !!beat &&
+              order.height > 0 &&
+              notice.height > 0 &&
+              notice.left < order.right &&
+              notice.top < order.bottom &&
+              notice.bottom > order.top,
+            result: !!document.querySelector('[data-act="retry"]'),
+            armed: b.dataset.armed === "true",
+            active: !b.hidden && b.querySelector("path#lightBearing").style.visibility === "visible",
+            count: b.querySelector("b").textContent,
+            caption: b.querySelector("strong").textContent,
+            hint: b.querySelector("span").textContent,
+            boss: !document.querySelector("#bossMeter").hidden,
+          };
+        });
         if (state.result) break;
+        assert(!state.overlap, "the live warning must leave the lamp objective legible");
         if (state.armed) lit = 2;
         else if (state.count === "1/2") lit = Math.max(1, lit);
         const key = lit + "/" + state.active + "/" + state.boss;
@@ -102,6 +121,20 @@ desktop(
           if (!seen.has(key)) {
             seen.add(key);
             if (lit === 2 || state.boss) await shot(p, z + "-" + lit + "-" + (state.boss ? "boss" : "waves"));
+          }
+        }
+        // Use the same public information as the player. Healing on a
+        // wall-clock cadence wastes all three flasks early on a slow GPU.
+        if (state.life <= 0.53 && state.pots && state.ready[5]) await press("f");
+        const eta = Number(state.cue.match(/[\d.]+(?= 秒)/)?.[0]);
+        if (state.boss && !state.active) {
+          const dodge = state.ready[4] && /蓄势|发动|余时|落灯/.test(state.cue) && eta <= 0.33;
+          const guard = /架反/.test(state.cue) || (/^(刃口|铁弹)　/.test(state.cue) && eta <= 0.23);
+          if (dodge || guard) {
+            console.log("React", z, state.cue, Math.round(state.life * 100), state.pots);
+            await press(dodge ? "Space" : "Shift");
+            await p.waitForTimeout(147);
+            continue;
           }
         }
         if (state.active) {
@@ -120,10 +153,9 @@ desktop(
         // Trigger normal abilities. If the exit mirror is waiting, keep
         // running, as aiming a heavy cast would cancel a click-to-move.
         if (!state.active || (z === 1 && /持盾/.test(state.hint))) {
-          for (const k of ["q", "r", "e"]) await press(k);
+          for (const i of [1, 3, 2]) if (state.ready[i]) await press("jqer"[i]);
         }
-        if (n % 9 === 8) await press("f");
-        await p.waitForTimeout(243);
+        await p.waitForTimeout(state.boss ? 124 : 208);
       }
       if (holding) await p.keyboard.up("j");
       await p.waitForSelector(".cross-receipt", { timeout: 33000 });

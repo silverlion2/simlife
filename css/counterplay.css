@@ -123,11 +123,17 @@
   text-shadow:0 2px 3px black;
   white-space:normal;text-wrap:balance;
 }
+/* The objective shares the portrait column with boss warnings. Reserve
+   the lamp button's two lines on every layout, including the mirror hall.
+   Its containing block is separate from the notice, so an anchor may
+   resolve to its fallback even in browsers with anchor positioning. */
 /* Keep hints away from charging enemies. The specified HUDs need
    this same strip for their live meters, so retain the short strip
    below the title on those maps. */
 #game:has(#hud:not([hidden],[inert]) #place.encounter):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
-  top:121px;bottom:auto;left:clamp(16px,1.8cqw,36px);
+  --notice-row:121px;
+  top:calc(var(--notice-row) + var(--order-space,0px));
+  bottom:auto;left:clamp(16px,1.8cqw,36px);
   translate:0;
   width:fit-content;max-width:clamp(191px,21.5vw,314px);
   padding:7px 13px 8px;margin:0;
@@ -137,7 +143,7 @@
   line-height:1.6;
 }
 #game:has(#hud:not([hidden],[inert]) #place.encounter):has(#soulTrack:not([hidden])):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
-  top:161px;
+  --notice-row:161px;
 }
 #hud:has(#place.encounter) #riposte{
   top:auto;bottom:122px;
