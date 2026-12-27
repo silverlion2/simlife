@@ -15,6 +15,7 @@ const ctx = vm.createContext({
   Frost: F,
   FrostCivic: C,
   FrostConvoy: V,
+  FrostKnell: require("../../js/frost/knell"),
   FrostFootways: P,
   FrostNeighbors: require("../../js/frost/neighbors"),
   document: {
@@ -30,7 +31,7 @@ const ctx = vm.createContext({
 });
 for (const name of [
   "vendor/three-180.min",
-  ...["daylight", "art", "town", "harborlife", "promenade", "land"].map((f) => "js/frost/" + f),
+  ...["daylight", "art", "town", "harborlife", "carillon", "promenade", "land"].map((f) => "js/frost/" + f),
 ]) {
   const file = path.resolve(__dirname, "../..", name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });

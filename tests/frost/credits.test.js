@@ -159,8 +159,21 @@ test("an opened trail chest credits only the coins which fit, with automatic sal
       assert.equal(cache[0].gold, credit(n + bonus, 45));
       assert.equal(g.summary.gold, s.stock[4] - n);
       assert.equal(g.summary.gear, Number(!packed));
-      g.finish(true);
+      // A victory receipt includes the two beacons and the vault. Visit
+      // them in order, omitting combat drops to isolate the chest credit.
+      for (const kind of ["light", "light", "vault"]) {
+        const r = g.trail.rooms.find((r) => r.kind === kind && !r.cleared);
+        Object.assign(g.h, { x: r.x, z: r.z });
+        g.step(0.025);
+        assert.equal(g.trail.active, r.id);
+        g.enemies.length = 0;
+        g.step(0.025);
+        assert(r.cleared);
+      }
+      assert.equal(g.result, "victory");
       assert.equal(s.saga.recovered[0], 1);
+      assert.equal(g.summary.gold, s.stock[4] - n);
+      assert.equal(cache.length, 1);
       journal(g);
     }
 });
