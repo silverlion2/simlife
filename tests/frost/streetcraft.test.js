@@ -2507,3 +2507,466 @@ test("walkable stone heights match the actual quay, six steps, paved roads and m
   }
   for (const root of [lot, path, terrain]) A.release(root);
 });
+
+test("the timber waterfront appears only with an open fourth-rank town, with both slopes in the floor sampler", () => {
+  const game = new F.World(F.initial(0));
+  const hall = game.s.buildings[0];
+  const check = (open, rank) => {
+    hall.level = rank;
+    if (open && !game.s.civic.open) assert(C.found(game));
+    const before = structuredClone(game.s);
+    const road = A.traffic.streets(game);
+    const ground = A.residents.paving(null, road);
+    const stone = A.residents.cobbles(game);
+    const points = [[1.72, 18.052], [2.395, 19.432], [4.714, 20.982], [6.8, 23.384], [10.7, 20.789], [11.249, 18.579]];
+    for (const [x, z] of points) {
+      const y = open && rank === 4 ? A.traffic.slipway(x, z) : 0;
+      if (open && rank === 4) assert(y > 0.09);
+      for (const side of [-1, 1]) {
+        if (!open) {
+          assert(ground(x * side, z) <= 0.069);
+          continue;
+        }
+        near(ground(x * side, z), y || stone(x * side, z, true), 0.001);
+        near(stone(x * side, z, true), Math.max(y, ground(x * side, z)), 0.001);
+        assert(ground.high(x * side, z, 0.191) >= y - 0.0001);
+      }
+    }
+    // Preserve the gap for boats and the stone spine. No invisible plate.
+    for (const x of [0, -6, 6]) near(ground(x, 20.92), 0);
+    const info = scan(road);
+    A.release(road);
+    assert.deepEqual(game.s, before);
+    return info;
+  };
+  const unopened = check(false, 4);
+  const earlier = check(true, 3);
+  const timber = check(true, 4);
+  assert(timber.tris > unopened.tris + 1800 && timber.tris < earlier.tris + 8300);
+  assert(timber.draws <= earlier.draws + 2);
+});
+
+test("waterfront deliveries keep their real stops and transfer times while using separate lanes", () => {
+  for (const nodes of [[16, 18], [18, 16], [15, 17], [17, 15]]) {
+    const scene = new T.Group(), reference = new T.Group();
+    const cargo = { kind: "goods", nodes };
+    const move = A.traffic.journey(scene, cargo, 1);
+    const old = A.traffic.journey(reference, { ...cargo, way: C.path(nodes) }, 1);
+    const m = scene.userData.haul, b = reference.userData.haul;
+    assert(m.waterfront && !b.waterfront);
+    near(m.cycle, b.cycle);
+    const probe = {}, tracks = [];
+    for (let i = 0; i < 617; i++) {
+      const t = m.cycle * i / 617;
+      const previous = scene.position.clone();
+      const odometer = m.distance;
+      m.probe(t, probe);
+      near(previous.distanceTo(scene.position), 0);
+      old(t);
+      move(t);
+      near(probe.x, scene.position.x);
+      near(probe.z1, scene.position.z + 1.243 * Math.cos(scene.rotation.y));
+      near(Math.abs(probe.sin - Math.sin(scene.rotation.y)), 0);
+      near(m.depot, b.depot);
+      near(m.pivot, b.pivot);
+      assert.equal(m.returning, b.returning);
+      const u = Math.abs(probe.x + 0.5885 * probe.sin);
+      if (u > 6.819 && u < 7.456) {
+        tracks[Number(m.returning)] = probe.z + 0.5885 * probe.cos;
+        if (i > 0) near(m.distance - odometer, previous.distanceTo(scene.position), 0.001);
+      }
+    }
+    tracks.sort((a, b) => a - b);
+    near(tracks[0], 22.242, 0.002);
+    near(tracks[1], 23.75, 0.002);
+    A.release(scene);
+    A.release(reference);
+  }
+});
+
+test("a waterfront through-route reads actual facade clearance only once per rebuild", () => {
+  const parent = new T.Group(), car = new T.Group();
+  parent.add(car);
+  const move = A.traffic.journey(car, { kind: "food", nodes: [8, 16, 18, 10] }, 0);
+  const m = car.userData.haul;
+  let reads = 0;
+  function sweep(side) {
+    parent.userData.paving = {
+      high: (x) => {
+        reads++;
+        return (x - 11.4) * side > -0.119 ? 0.831 : 0.088;
+      },
+    };
+    const start = reads;
+    let seen = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const prev = reads;
+      for (let i = 0; i < 401; i++) {
+        move(m.cycle * i / 401);
+        const x = car.position.x + 0.5885 * Math.sin(car.rotation.y);
+        const z = car.position.z + 0.5885 * Math.cos(car.rotation.y);
+        if (x > 10 && Math.abs(z - 16.7) < 0.05) {
+          assert((x - 11.4) * side < -0.112);
+          seen++;
+        }
+      }
+      if (pass) assert.equal(reads, prev);
+    }
+    assert(seen && reads > start && reads - start < 80);
+  }
+  sweep(-1);
+  sweep(1);
+  A.release(parent);
+});
+
+test("stone crossings clear the lamp foot and parapet with both hubcap models", () => {
+  const game = new F.World(F.initial(0));
+  game.s.buildings[0].level = 2;
+  assert(C.found(game));
+  const group = new T.Group();
+  group.userData.cobbles = A.residents.cobbles(game);
+  const v = new T.Vector3();
+  for (const nodes of [[3, 5], [4, 6]]) {
+    const actor = A.residents.porter({ kind: "patrol", ward: 0, nodes, level: 3 }, 0);
+    const u = actor.userData, m = u.haul;
+    group.add(actor);
+    for (const close of [false, true]) {
+      u.study = close;
+      let poses = 0;
+      const probe = {};
+      for (let i = 0; i < 320; i++) {
+        const t = i * m.cycle / 320;
+        m.probe(t, probe);
+        if (Math.abs(probe.x1) < 2.55 || Math.abs(probe.x1) > 4.41) continue;
+        u.walk(t, close ? { x: 1, z: 3 } : null);
+        actor.updateWorldMatrix(true, true);
+        const wheels = close ? u.approach.carriage.wheels : m.cart.children.slice(0, 2);
+        for (const wheel of wheels) {
+          wheel.traverseVisible((o) => {
+            if (!o.isMesh) return;
+            const pos = o.geometry.attributes.position;
+            for (let j = 0; j < pos.count; j++) {
+              v.fromBufferAttribute(pos, j).applyMatrix4(o.matrixWorld);
+              const x = Math.abs(v.x);
+              // The widest step of the cast iron shoe is at ground level.
+              if (v.y < 0.117 && Math.hypot(x - 2.83, v.z - 5.51) < 0.241)
+                assert.fail("tyre over lantern pedestal");
+              if (Math.abs(x - 3.61) < 0.58 && v.z > 6.70) assert.fail("hub against limestone");
+            }
+          });
+        }
+        poses++;
+      }
+      assert(poses > 15);
+    }
+    group.remove(actor);
+    A.release(actor);
+  }
+});
+
+test("both boots plant on a waterfront slope while hands stay on the shafts and J fits the helmet and axle", () => {
+  const Street = vm.runInContext("FrostPromenade", ctx);
+  const game = new F.World(F.initial(0));
+  game.s.buildings[0].level = 4;
+  assert(C.found(game) && W.charter(game, -1));
+  const road = A.traffic.streets(game);
+  const people = new T.Group();
+  const paving = A.residents.paving(null, road);
+  people.userData.cobbles = A.residents.cobbles(game);
+  people.userData.paving = paving;
+  const driver = A.residents.porter({ kind: "patrol", ward: 0, nodes: [16, 18], level: 2 }, 0);
+  people.add(driver);
+  const landscape = new T.Group();
+  landscape.add(road, people);
+  const u = driver.userData, m = u.haul;
+  const origin = structuredClone(game.s);
+  const v = new T.Vector3();
+  u.study = true;
+  const done = [0, 0];
+  let stop;
+  for (let i = 0; i < 119; i++) {
+    const t = m.cycle * i / 119;
+    u.walk(t, { x: 4, z: 18 });
+    driver.updateWorldMatrix(true, true);
+    const p = driver.position;
+    if (p.z > 22.19 && p.x > 6 && p.x < 8.6) stop = t;
+    if (p.z < 18.58 || p.z > 20.63 || p.x > 5.1) continue;
+    const rig = u.approach;
+    let clearance = Infinity;
+    for (const [index, leg] of rig.legs.entries()) {
+      near(leg.knee.lower.scale.y, 1);
+      near(leg.knee.upper.scale.y, 1);
+      for (const z of [-0.056, -0.01, 0.092, 0.149, 0.18]) {
+        v.set(0, -0.098, z).applyMatrix4(leg.shoe.matrixWorld);
+        const gap = v.y - paving(v.x, v.z);
+        clearance = Math.min(clearance, gap);
+        if (gap < 0.014) done[index]++;
+      }
+    }
+    assert(clearance > -0.02 && clearance < 0.054, "contact " + clearance);
+    for (const arm of rig.arms) {
+      near(arm.glove.position.distanceTo(v.set(Math.sign(arm.shoulder.x) * 0.234, 0.795, 0.251)), 0);
+      assert(arm.shoulder.distanceTo(arm.wrist) < arm.elbow.a + arm.elbow.b);
+    }
+  }
+  assert(done.every((n) => n > 2));
+  assert(Number.isFinite(stop));
+  u.walk(stop);
+  const camera = new T.PerspectiveCamera(57, 960 / 600, 0.058, 176);
+  const stroll = { camera, grid: P.make().finish(), branches: P.make().finish() };
+  assert(Street.watch({ game, landscape, people, stroll }));
+  const at = driver.position.clone();
+  assert(at.y > 0.62);
+  u.walk(stop + 0.233, stroll);
+  driver.updateWorldMatrix(true, true);
+  near(driver.position.distanceTo(at), 0);
+  camera.fov = stroll.fov;
+  camera.updateProjectionMatrix();
+  camera.position.set(stroll.x, camera.position.y, stroll.z);
+  camera.rotation.set(stroll.pitch, stroll.yaw, 0, "YXZ");
+  camera.updateMatrixWorld(true);
+  const head = u.approach.root.getObjectByName("resident-head");
+  v.set(0, 0.215, 0.051).applyMatrix4(head.matrixWorld).project(camera);
+  assert(v.y < 0.89 && Math.abs(v.x) < 0.77);
+  for (const side of [-1, 1]) {
+    v.set(side * 0.426, 0.001, 1.255).applyMatrix4(driver.matrixWorld).project(camera);
+    assert(v.y > -0.856 && Math.abs(v.x) < 0.854);
+  }
+  const wheels = u.approach.carriage.wheels;
+  const yaw = driver.rotation.y, distance = m.distance;
+  const angle = wheels.map((w) => w.rotation.x);
+  u.walk(stop + 0.233);
+  near(driver.position.distanceTo(at), 0);
+  near(driver.rotation.y, yaw);
+  near(m.distance, distance);
+  for (const [i, wheel] of wheels.entries()) near(wheel.rotation.x, angle[i]);
+  u.walk(stop + 0.268);
+  assert(driver.position.distanceTo(at) < 0.138);
+  assert.deepEqual(game.s, origin);
+  A.release(landscape);
+});
+
+test("opposing waterfront patrols share the working berth without clipping the waiting driver", () => {
+  const game = new F.World(F.initial(0));
+  game.s.buildings[0].level = 4;
+  assert(C.found(game) && W.charter(game, -1));
+  const roads = C.roadMap(game.s.civic.paving);
+  for (const [id, post, end] of [[0, 16, 18], [1, 18, 16], [2, 15, 17]]) {
+    assert(W.deploy(game, id, post, true, F.plots, roads));
+    assert(W.deploy(game, id, end, false, F.plots, roads));
+  }
+  const people = A.residents(game), state = structuredClone(game.s);
+  const routes = people.userData.berths;
+  assert.equal(routes.length, 3);
+  const east = routes.filter((p) => p.userData.delivery.ward !== 2);
+  assert.equal(east.length, 2);
+  const stations = (actor) => {
+    const yaw = actor.rotation.y, { x, z } = actor.position;
+    const station = (d, r) => [x + d * Math.sin(yaw), z + d * Math.cos(yaw), r];
+    return [station(-0.06, 0.28), station(0.569, 0.214), station(0.915, 0.394), station(1.355, 0.452)];
+  };
+  const travelled = [];
+  let waiting = 0, passing = 0;
+  for (let i = 0; i <= 449; i++) {
+    for (const [id, actor] of routes.entries()) {
+      actor.userData.walk(7 + i / 9);
+      const haul = actor.userData.haul;
+      if (!i) travelled[id] = haul.distance;
+      if (!haul.depot && haul.pace < 0.011) waiting++;
+    }
+    const [a, b] = east;
+    if (a.position.z > 21.5 && b.position.z > 21.5 && Math.abs(a.position.x - b.position.x) < 2.5) passing++;
+    for (let j = 1; j < routes.length; j++)
+      for (let k = 0; k < j; k++)
+        for (const [x, z, r] of stations(routes[j]))
+          for (const [u, v, h] of stations(routes[k]))
+            assert(Math.hypot(x - u, z - v) >= r + h, "shared turntable " + i);
+  }
+  assert(waiting > 1 && passing > 1, [waiting, passing].join(","));
+  for (const [i, actor] of routes.entries())
+    assert(actor.userData.haul.distance > travelled[i] + 18, "clear the berth after yielding");
+  // A cached overview uses a fixed stamp. The observer can re-enter
+  // much later, then hold one of the same three porters through a cut.
+  people.userData.walk(1.7);
+  people.userData.walk(319.44);
+  const cart = routes[0], pause = cart.position.clone();
+  const visitor = { x: pause.x + 1.9, z: pause.z + 1.3, inspect: cart };
+  people.userData.walk(320.7, visitor);
+  near(cart.position.distanceTo(pause), 0);
+  people.userData.walk(320.723);
+  assert(cart.position.distanceTo(pause) < 0.135);
+  assert(!people.userData.refresh());
+  assert.equal(people.userData.berths, routes);
+  assert.deepEqual(game.s, state);
+  A.release(people);
+});
+
+test("G keeps a north-gate resident at eye level without making the observer bob on six steps", () => {
+  const Street = vm.runInContext("FrostPromenade", ctx);
+  const game = new F.World(F.initial(0));
+  game.s.wins[0] = game.s.wins[1] = 1;
+  const people = A.residents(game);
+  const resident = people.children.find((p) => p.userData.neighbor === 3);
+  const old = structuredClone(game.s);
+  const terrain = A.terrain(-1, true);
+  const ground = (people.userData.paving = A.residents.paving(terrain));
+  for (let i = 0; i < 6; i++) {
+    const z = -8.1 - i * 0.39;
+    const centre = 0.088 + 0.064 * i;
+    near(A.residents.northEye(0, z), centre);
+    near(people.userData.cobbles(1, z), centre);
+  }
+  for (let z = -12; z < -6; z += 0.02)
+    assert(Math.abs(A.residents.northEye(1, z + 0.02) - A.residents.northEye(1, z)) < 0.009);
+  const t = 4.698;
+  resident.userData.walk(t, null, t);
+  const at = resident.position.clone();
+  assert(at.y > 0.32 && at.z < -9.5);
+  const camera = new T.PerspectiveCamera(61, 1.6, 0.058, 176);
+  const stroll = { last: 2, grid: P.make().finish(), camera };
+  Street.visit({ people, game, stroll });
+  assert.equal(stroll.visiting, resident);
+  near(camera.position.y, 1.816 + A.residents.northEye(stroll.x, stroll.z));
+  camera.position.set(stroll.x, camera.position.y, stroll.z);
+  camera.rotation.set(stroll.pitch, stroll.yaw, 0, "YXZ");
+  camera.updateMatrixWorld(true);
+  const eye = at.clone();
+  eye.y += resident.userData.gaze * resident.scale.y;
+  eye.project(camera);
+  near(eye.x, 0);
+  assert(eye.y > 0 && eye.y < 0.67);
+  resident.userData.walk(t + 0.144, stroll, 0.144);
+  near(resident.position.distanceTo(at), 0);
+  const point = new T.Vector3();
+  let error = 0;
+  for (let i = 1; i <= 44; i++) {
+    resident.userData.walk(t + 0.144 + i / 9, null, 1 / 9);
+    resident.updateMatrixWorld(true);
+    const pos = resident.userData.hitSurface.geom.attributes.position.array;
+    let gap = Infinity;
+    for (let j = 0; j < pos.length; j += 3) {
+      if (pos[j + 1] > 0.151) continue;
+      point.fromArray(pos, j).applyMatrix4(resident.matrixWorld);
+      gap = Math.min(gap, point.y - ground(point.x, point.z));
+    }
+    error += Math.abs(gap);
+  }
+  assert(error / 44 < 0.006, "sole error " + error / 44);
+  assert.deepEqual(game.s, old);
+  A.release(people);
+  A.release(terrain);
+});
+
+test("a commissioned drawbridge uses both southern lanes, hands off at its own gate, and clears a retired cart", () => {
+  const bridge = require("../../js/frost/tideworks");
+  ctx.FrostTideworks = bridge;
+  const file = path.resolve(__dirname, "../../js/frost/lockspan.js");
+  vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
+  const game = new F.World(F.initial(0));
+  const s = game.s;
+  s.buildings[0].level = 4;
+  assert(C.found(game));
+  const people = A.residents(game);
+  const view = { game, people, scene: new T.Scene(), gl: { shadowMap: {} } };
+  const get = () => people.children.filter((o) => o.userData.bridge);
+  let previous;
+  for (const [shift, a, b] of [[0, 16, 18], [1, 17, 15], [2, 15, 17]]) {
+    s.tideworks = { ...bridge.initial(), stage: 3, shift, weight: 4, hook: 2, rigs: [42, 0, 0] };
+    assert(bridge.valid(s));
+    s.buildings.splice(1, s.buildings.length - 1, ...[a, b].map((site, i) => ({
+      site, type: bridge.shifts[shift].pair[i], level: 1, style: 0, skin: 0, turn: 0,
+    })));
+    const old = structuredClone(s);
+    const plan = bridge.itinerary(s, shift);
+    A.lockspan.install(view);
+    const group = get()[0];
+    assert(group && get().length === 1);
+    A.lockspan.install(view);
+    assert.equal(get()[0], group);
+    if (previous) assert.equal(previous.parent, null);
+    const bays = people.userData.berths;
+    assert(bays.includes(group) && !bays.includes(previous));
+    previous = group;
+    const u = group.userData, m = u.haul;
+    assert.deepEqual(u.delivery.nodes, plan.nodes);
+    assert.equal(u.delivery.cargo, [1, 16, 8][shift]);
+    const reference = new T.Group();
+    A.traffic.journey(reference, { ...u.delivery, bridge: false }, 21 + shift);
+    near(m.cycle, reference.userData.haul.cycle);
+    const load = m.cart.getObjectByName("南堤货物");
+    const point = {};
+    const direction = new Set();
+    let unload, dock;
+    for (let i = 0; i < 4096; i++) {
+      const t = m.cycle * i / 4096;
+      const lastX = point.x, lastZ = point.z;
+      m.probe(t, point);
+      if (i) assert(Math.hypot(point.x - lastX, point.z - lastZ) < 0.17, "cart jumped at " + t);
+      if (i % 8) continue;
+      m.coast(t);
+      near(group.position.x, point.x);
+      assert.equal(load.visible, m.load > 0);
+      if (point.z > 22 && Math.abs(point.x) > 6.7 && Math.abs(point.x) < 7.5) {
+        direction.add(m.returning);
+        near(m.load, Number(!m.returning));
+      }
+      if (m.transfer === -1) {
+        dock = t;
+        if (m.load > 0 && m.load < 1) unload = t;
+        const x = group.position.x + 0.5885 * point.sin;
+        const z = group.position.z + 0.5885 * point.cos;
+        near(Math.hypot(x + 10.63, z + 18.28), 0.122);
+      }
+    }
+    assert(direction.size === 2 && Number.isFinite(unload) && Number.isFinite(dock));
+    u.study = true;
+    u.walk(unload, { x: -11, z: -17 });
+    const rig = u.approach;
+    near(rig.root.getObjectByName("南堤货物").scale.x, load.scale.x);
+    for (const arm of rig.arms) {
+      const grip = new T.Vector3(Math.sign(arm.shoulder.x) * 0.234, 0.795, 0.251);
+      near(arm.glove.position.distanceTo(grip), 0);
+    }
+    if (shift === 0) {
+      // A local delivery and a returning patrol can already be committed
+      // to the bend when the bridge crew arrives from the next block.
+      const traffic = [
+        A.residents.porter({ kind: "wheat", nodes: [16, 18] }, 0),
+        A.residents.porter({ kind: "patrol", ward: 0, nodes: [18, 16] }, 12),
+        group,
+      ];
+      const start = 113.502;
+      const clocks = traffic.map(() => start);
+      const load = traffic.map(() => ({}));
+      for (const driver of traffic) driver.userData.berth.ready = false;
+      for (let frame = 0; frame < 1586; frame++) {
+        for (const [i, driver] of traffic.entries()) {
+          const { berth, haul } = driver.userData;
+          const dt = frame === 0 ? 0 : 1 / 13;
+          const rate = berth.tick(clocks[i], dt, traffic);
+          clocks[i] += berth.lead + dt * rate;
+          const p = load[i];
+          haul.probe(clocks[i], p);
+          driver.position.set(p.x, 0, p.z);
+          driver.rotation.y = Math.atan2(p.sin, p.cos);
+        }
+        for (const a of load.slice(0, 2)) {
+          const b = load[2];
+          if (a.z1 > 18 && b.z1 > 18)
+            assert(Math.hypot(a.x1 - b.x1, a.z1 - b.z1) > 0.871, "blocked bend at " + frame);
+        }
+      }
+      assert(clocks.every((time) => time > start + 50));
+      for (const driver of traffic.slice(0, 2)) A.release(driver);
+    }
+    assert.deepEqual(s, old);
+    A.release(reference);
+  }
+  s.buildings.pop();
+  A.lockspan.install(view);
+  assert.equal(get().length, 0);
+  assert(!people.userData.berths.includes(previous));
+  assert(!people.userData.studies.includes(previous));
+  A.release(view.scene);
+  A.release(people);
+});

@@ -51,6 +51,13 @@ const FrostPromenade = (() => {
   const clamp = Frost.clamp,
     skies = ["暮色", "晴昼", "月夜"];
   const cabs = { water: "水桶", food: "餐食", wheat: "小麦", cloth: "布匹", goods: "货物" };
+  function floor(view, x, z) {
+    const ground = P.floor(x, z);
+    // Isolated frontage previews can omit traffic and people entirely.
+    if (z < -6 && z > -13) return Math.max(ground, Art.residents?.northEye?.(x, z) ?? 0);
+    if (z < 17.2 || z > 20.6 || !view.game?.s?.civic?.open || view.game.hall < 4) return ground;
+    return Math.max(ground, Art.traffic?.slipway?.(x, z, 0.839) ?? 0);
+  }
   function aim(view, x, y, z, yaw, pitch) {
     const w = view.stroll;
     if (!w) return;
@@ -68,7 +75,7 @@ const FrostPromenade = (() => {
       fov: 61,
       frontage: null,
     });
-    w.camera.position.y = y + P.floor(w.x, w.z);
+    w.camera.position.y = y + floor(view, w.x, w.z);
     w.fresh = true;
   }
   function quay(view, at) {
@@ -120,8 +127,12 @@ const FrostPromenade = (() => {
     const x = p.x * 0.215,
       z = p.z + 1.941;
     w.last = next.userData.neighbor;
-    const h = (next.userData.gaze ?? 1.533) * next.scale.y;
-    aim(view, x, 1.816, z, Math.atan2(x - p.x, z - p.z), Math.atan2(h - 2.191, 2.22));
+    const h = p.y + (next.userData.gaze ?? 1.533) * next.scale.y;
+    aim(view, x, 1.816, z, 0, 0);
+    // Aim from the legal point returned by nearest(). On the stairs the
+    // resident and the visitor's camera can stand on different treads.
+    w.yaw = Math.atan2(w.x - p.x, w.z - p.z);
+    w.pitch = Math.atan2(h - w.camera.position.y - 0.375, 2.22);
     w.visiting = next;
   }
   // Branches can be walked through but the camera should avoid looking
@@ -147,16 +158,17 @@ const FrostPromenade = (() => {
     w.branches ??= greenery(view);
     function sight() {
       const yaw = person.rotation.y;
-      const x = person.position.x + Math.sin(yaw) * 0.594;
-      const z = person.position.z + Math.cos(yaw) * 0.594;
-      const sn = Math.sin(yaw),
-        cs = Math.cos(yaw);
+      person.updateWorldMatrix(true, false);
+      const point = (h, y, l) => new T.Vector3(h, y, l).applyMatrix4(person.matrixWorld);
+      const { x, z } = point(0, 0.339, 0.594);
+      // A loaded axle tilts with the kerb. The arms and trolley share
+      // that frame, but the driver keeps their upper body upright.
+      const pad = person.userData.worker?.pad;
+      const brow = point(0.76 * (pad?.roll || 0), person.userData.gaze ?? 1.55, 0.085 - 0.946 * (pad?.pitch || 0));
       const targets = (side) => {
-        const point = (h, y, l) =>
-          new T.Vector3(person.position.x + cs * h + sn * l, y, person.position.z + cs * l - sn * h);
         return [
-          point(0, person.userData.gaze ?? 1.55, 0.082),
-          point(0.39 * side, 1.387, 0.327),
+          brow,
+          point(0.42 * side, 1.405, 0.365),
           point(0.246 * side, 0.764, 1.254),
         ];
       };
@@ -165,7 +177,9 @@ const FrostPromenade = (() => {
       const offers = [];
       // Prefer the side that exposes the breast badge and the instrument.
       // Narrow lanes may need a smaller radius or a view over one shoulder.
-      for (const dist of [2.827, 2.568, 3.165, 3.411]) {
+      const radii = [2.827, 2.568, 3.165, 3.411];
+      if (z > 20.27) radii.push(3.904, 4.437);
+      for (const dist of radii) {
         for (const bend of [
           1.071, 0.843, 1.331, 0.674, 1.531, 1.758, 0.486, 1.95, 2.131, 0.245, 2.441, 2.77,
         ]) {
@@ -173,7 +187,7 @@ const FrostPromenade = (() => {
             const theta = yaw + bend * d;
             const p = new T.Vector3(x + Math.sin(theta) * dist, 1.816, z + Math.cos(theta) * dist);
             if (!P.clear(w.grid, p.x, p.z)) continue;
-            p.y += P.floor(p.x, p.z);
+            p.y += floor(view, p.x, p.z);
             const line = d < 0 ? left : right;
             const score =
               Math.abs(dist - 2.827) +
@@ -194,7 +208,7 @@ const FrostPromenade = (() => {
       offers.sort((a, b) => a.score - b.score);
       let lens = null,
         merit = Infinity;
-      const open = Art.streetcraft?.glass(view, x, z);
+      const open = offers.length ? Art.streetcraft?.glass(view, x, z, person) : null;
       for (const { score, p, line } of offers) {
         if (score >= merit) break;
         let total = score;
@@ -211,7 +225,9 @@ const FrostPromenade = (() => {
         }
       }
 
-      return { x, z, lens, merit };
+      const steep = Math.abs(pad?.pitch || 0) > 0.137 || Math.abs(pad?.roll || 0) > 0.134;
+      const base = [point(0, 0, -0.164), point(-0.451, 0, 1.295), point(0.451, 0, 1.295)];
+      return { x, z, lens, brow, base, merit: merit + (open?.blocked ? 8 : 0) + (steep ? 6 : 0) };
     }
     // An exceptionally deep porch can cover a service kerb. Select one
     // clear stop before the cut, then leave both driver and lens alone
@@ -235,13 +251,18 @@ const FrostPromenade = (() => {
     const { x, z } = selected;
     let lens = selected.lens;
     if (!lens) lens = P.nearest(w.grid, x * 0.837, z + 2.231);
-    const distance = Math.hypot(lens.x - x, lens.z - z);
-    // Leave room for the action plate underneath the tyre and the helmet
-    // below the skyline, including short angles on the outer quay.
-    const elevation = 1.816 + P.floor(lens.x, lens.z);
-    const pitch = clamp(Math.atan2(elevation - 0.036, distance - 0.704) - 0.302, 0.274, 0.396);
+    const distance = Math.max(0.1, Math.hypot(lens.x - x, lens.z - z));
+    // The lens may be on dry stone while the crew stands higher on
+    // a step or the quay. Project the helmet and both contact patches
+    // onto the sight axis, leaving room for the action plate at the foot.
+    const elevation = 1.816 + floor(view, lens.x, lens.z);
+    const depth = (p) => ((p.x - lens.x) * (x - lens.x) + (p.z - lens.z) * (z - lens.z)) / distance;
+    const top = Math.atan2(selected.brow.y + 0.234 - elevation, depth(selected.brow) - 0.109);
+    const low = Math.min(...selected.base.map((p) => Math.atan2(p.y - elevation, depth(p))));
+    const pitch = -0.5 * (top + low);
     aim(view, lens.x, 1.816, lens.z, Math.atan2(lens.x - x, lens.z - z), -pitch);
-    w.fov = 57;
+    const fit = (360 / Math.PI) * Math.atan(Math.tan((top - low) / 2) / 0.753);
+    w.fov = clamp(fit, distance > 3.6 ? 42 : 57, 66);
     w.inspect = person;
     // Keep the plate on the driver's side. At 960x600 it would otherwise
     // conceal the lower spoke and the nearest tyre during a J inspection.
@@ -443,7 +464,9 @@ const FrostPromenade = (() => {
     } else if (p.delivery) {
       const { kind, from, to, ward } = p.delivery;
       const spec = FrostWatch.services[ward];
-      label = spec ? spec.name + "　·　" + spec.title : "配送车　·　" + (cabs[kind] || "物资");
+      label = spec
+        ? spec.name + "　·　" + spec.title
+        : (p.delivery.bridge ? "引桥货车" : "配送车") + "　·　" + (cabs[kind] || "物资");
       detail = spec && from === to ? "驻守 · " + C.key(from) : C.key(from) + " → " + C.key(to);
       if (spec && p.delivery.sites) detail += "　·　覆盖 " + p.delivery.sites.length + " 栋";
       button = spec ? "调度" : "查路线";
@@ -719,7 +742,7 @@ const FrostPromenade = (() => {
     const eye =
       1.816 -
       0.461 * stretch * stretch * (3 - 2 * stretch) +
-      P.floor(w.x, w.z) +
+      floor(view, w.x, w.z) +
       sway * 0.023 * Math.cos(2 * w.bob);
     w.age += dt;
     cam.position.set(w.x, eye, w.z);

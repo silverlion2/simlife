@@ -13,6 +13,16 @@ Art.residents = (() => {
     [-1.19, -0.208, 1.73],
     [-0.897, 14.31, 1.84],
   ];
+  // The walking camera has its own eye-level ramp. Traffic needs the
+  // actual height beneath a boot or a tyre, including the brass kerb.
+  // Round over the joints so each individual sett isn't a little step.
+  function edge(distance) {
+    if (distance < -0.118) return 0;
+    if (distance > 0.05) return 1;
+    const t = (distance + 0.118) / 0.168;
+    return t * t * (3 - 2 * t);
+  }
+  const compass = (x, z) => 0.013 * edge((3.38 ** 2 - x * x - z * z) / 6.76);
   // The knight's projected ring needs the visible surface, down to the
   // joints between stones. Build a table in world XZ. Never raycast
   // the town or allocate a vector per foot sample.
@@ -138,6 +148,237 @@ Art.residents = (() => {
     };
     return ground;
   }
+  function contact(distance) {
+    if (distance < -0.058) return 0;
+    if (distance > 0.008) return 1;
+    const t = (distance + 0.058) / 0.066;
+    return t * t * (3 - 2 * t);
+  }
+  // Six rows of quoins in land.js. Feet need individual treads. The
+  // first-person lens follows their centres as a continuous incline.
+  const stair = { front: 7.874, half: 2.908, tread: 0.39, depth: 0.452, first: 0.088, rise: 0.064, last: 5 };
+  const rear = stair.front + stair.tread * stair.last + stair.depth;
+  const crown = stair.first + stair.rise * stair.last;
+  function ease(q) {
+    return q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q);
+  }
+  function northEye(x, z) {
+    const d = -z - stair.front - stair.depth / 2;
+    const centre = Math.max(0, Math.min(crown, stair.first + d * stair.rise / stair.tread));
+    return centre * ease((z + rear + 1.39) / 1.39) * ease((stair.half + 0.363 - Math.abs(x)) / 0.902);
+  }
+  function cobbles(game) {
+    const c = game.s.civic,
+      C = FrostCivic;
+    const { abs } = Math;
+    const sides = [[], []];
+    const quay = c.open && game.hall >= 4;
+    // Same cuts and eligibility as Art.traffic.streets. Store one row
+    // per street, not a collision mesh per pedestrian or per camera.
+    if (c.open) {
+      for (let i = 0; i < C.plots.length; i++) {
+        if (C.plots[i].need > game.hall) continue;
+        const { x, z } = C.curb(i);
+        const outer = Math.abs(x) > 5;
+        if (!outer && !c.paving[i]) continue;
+        const cross = outer && z < 15 ? C.crossing(z) : null;
+        const row = { x, z, improved: c.paving[i], cross };
+        const slots = sides[Number(x > 0)];
+        const first = floor(min(z - 3.8, (cross ?? z) - 0.5));
+        const last = floor(max(z + 3.8, (cross ?? z) + 0.5));
+        // A tyre can query dozens of points on the same tread. Keep the
+        // adjacent row at joins, but do not test every road at each point.
+        for (let k = first; k <= last; k++) (slots[k + 24] ??= []).push(row);
+      }
+    }
+    return (x, z, hard = false) => {
+      const ramp = hard ? contact : edge;
+      const u = abs(x), v = abs(z);
+      let y = compass(x, z);
+      if (quay && z > 17.55) y = Math.max(y, Art.traffic.slipway(x, z, hard ? 0 : 0.143));
+      // The original gate's stairs and both stone kerbs are permanent.
+      // Residents use them before there is even a market charter.
+      if (u > 2.311 && u < 3.052 && v > 4.316 && v < 16.818) {
+        const margin = Math.min(u - 2.43, 2.934 - u, v - 4.435, 16.7 - v);
+        y = Math.max(y, (0.0815 + 0.021 * ramp(u - 2.719)) * ramp(margin));
+      }
+      if (u < stair.half + 0.119 && z < -stair.front + 0.119 && z > -rear - 0.119) {
+        const d = -z - stair.front;
+        const k = Math.min(stair.last, Math.floor((d + 0.119) / stair.tread));
+        const lip = ramp(d - stair.tread * k);
+        const top = k ? stair.first + stair.rise * (k + lip - 1) : stair.first * lip;
+        y = Math.max(y, top * ramp(Math.min(stair.half - u, rear + z)));
+      }
+      if (u < 1.27 || u > 12.07) return y;
+      const rows = sides[Number(x > 0)][floor(z) + 24];
+      if (!rows) return y;
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (row.cross !== null) {
+          const gap = abs(z - row.cross);
+          if (gap < 0.5)
+            y = Math.max(y, 0.089 * ramp(Math.min(u - 2.2965, 11.0615 - u, 0.378 - gap)));
+        }
+        const dx = abs(row.x - x);
+        if (dx > 0.669) continue;
+        const dz = abs(row.z - z);
+        if (dz > 3.8) continue;
+        const slab = ramp(Math.min(0.5485 - dx, 3.6745 - dz));
+        const rim = row.improved ? 0.011 * ramp(0.019 - abs(dx - 0.481)) : 0;
+        y = Math.max(y, (0.068 + rim) * slab);
+        if (row.improved && dx + dz < 0.5) {
+          const boss = 0.044 * ramp(0.356 - dx - dz) + 0.02 * ramp(0.24 - dx - dz);
+          y = Math.max(y, 0.068 + boss + 0.033 * ramp(0.096 - Math.sqrt(dx * dx + dz * dz)));
+        }
+      }
+      return y;
+    };
+  }
+  // Offsets from the southern procession root (12 mm above the blocks).
+  // At the gate the planks give way to a single 61 mm stone riser.
+  const quay = (x, z) => -0.043 + 0.061 * edge(z - FrostBorough.shore);
+  // Tangent samples from both sides of a 338 mm wheel. Flat travel
+  // uses the centre and shoulders. Only the gate needs the whole arc.
+  const rim = Array.from({ length: 19 }, (_, i) => {
+    const theta = (i - 9) * 0.16;
+    return { y: 0.339 - 0.338 * Math.cos(theta), z: 1.255 + 0.338 * Math.sin(theta) };
+  });
+  function footing(person, cart) {
+    const p = person.position,
+      scale = person.scale;
+    let surface,
+      c = 1,
+      s = 0,
+      grade = 0,
+      cross = 0,
+      vertical = 1,
+      forward = 1;
+    const pad = { pitch: 0, roll: 0, place, land };
+    function wheel(x, z) {
+      // The iron circle meets the corner of the next slab before its
+      // centre passes over it. Check both shoulders while backing too.
+      const a = 0.126 * scale.z;
+      return Math.max(
+        surface(x, z),
+        surface(x + s * a, z + c * a) - 0.0244 * scale.y,
+        surface(x - s * a, z - c * a) - 0.0244 * scale.y,
+      );
+    }
+    function gap(d, first = 0) {
+      let lift = -1;
+      for (let i = first; i < rim.length - first; i++) {
+        const { y, z } = rim[i];
+        const a = (d * vertical - y * cross) / forward,
+          b = z * forward - grade * (d * cross + y * vertical) / forward;
+        const floor = surface(p.x + c * a + s * b, p.z - s * a + c * b, true);
+        lift = Math.max(lift, floor - (p.y + d * cross + y * vertical + z * grade));
+      }
+      return lift;
+    }
+    function place() {
+      const u = person.userData;
+      surface = u.transit && u.line ? quay : person.parent?.userData.cobbles;
+      const h = (surface || compass)(p.x, p.z);
+      p.y = h + 0.0015;
+      if (!surface) return;
+      const yaw = person.rotation.y;
+      c = Math.cos(yaw);
+      s = Math.sin(yaw);
+      if (!cart) return;
+      // Tilt the shafts, hand targets and bed as a single frame. Preserve
+      // the exact XZ route, heading, distances and independently rolled tyres.
+      const length = 1.255 * scale.z,
+        half = 0.426 * scale.x;
+      const x = p.x + s * length,
+        z = p.z + c * length;
+      const left = wheel(x - c * half, z + s * half),
+        right = wheel(x + c * half, z - s * half);
+      grade = ((left + right) * 0.5 - h) / length;
+      cross = (right - left) / (2 * half);
+      forward = Math.sqrt(1 - grade * grade);
+      vertical = Math.sqrt(1 - grade * grade - cross * cross);
+      // Changing the tilt of the cart also shifts each axle in XZ.
+      // Fit the shafts to the curved tyres before planting the boots.
+      const gate = z < -stair.front + 0.414 && z > -rear - 0.496 && Math.abs(x) < stair.half + 0.955;
+      const pier = z > 17.42 && z < 21.467 && u.haul?.waterfront;
+      if ((gate || pier) && scale.z === 1) {
+        const skip = gate ? 0 : 5;
+        for (let i = 0; i < (gate ? 5 : 3); i++) {
+          const a = gap(-half, skip), b = gap(half, skip);
+          if (Math.max(Math.abs(a), Math.abs(b)) < 0.004) break;
+          grade += 0.51 * (a + b) / (2 * length);
+          cross += 0.51 * (b - a) / (2 * half);
+          forward = Math.sqrt(1 - grade * grade);
+          vertical = Math.sqrt(1 - grade * grade - cross * cross);
+        }
+      }
+      pad.pitch = -Math.asin(grade);
+      pad.roll = Math.atan2(cross, vertical);
+      person.rotation.set(pad.pitch, yaw, pad.roll, "YXZ");
+    }
+    function land(shoe, roll, side, rows) {
+      if (!surface) return;
+      const foot = shoe.position,
+        x = foot.x * scale.x,
+        z = foot.z * scale.z;
+      const yaw = person.rotation.y + shoe.rotation.y;
+      const dx = Math.sin(yaw) * scale.z,
+        dz = Math.cos(yaw) * scale.z;
+      const angle = Math.sin(roll);
+      const a = p.x + c * x + s * z - 0.098 * dx * angle,
+        b = p.z - s * x + c * z - 0.098 * dz * angle;
+      // A boot can straddle a kerb even with its centre over the
+      // lower lane. Heel and forefoot have different contact widths.
+      const toe = Math.max(
+        surface(a + 0.148 * dx + 0.054 * dz, b + 0.148 * dz - 0.054 * dx, true),
+        surface(a + 0.148 * dx - 0.054 * dz, b + 0.148 * dz + 0.054 * dx, true),
+        surface(a + 0.187 * dx, b + 0.187 * dz, true),
+      );
+      const heel = Math.max(
+        surface(a - 0.063 * dx + 0.040 * dz, b - 0.063 * dz - 0.040 * dx, true),
+        surface(a - 0.063 * dx - 0.040 * dz, b - 0.063 * dz + 0.040 * dx, true),
+      );
+      const rise = 0.257 * angle * scale.y;
+      let floor = Math.max(heel - Math.max(0, rise), toe + Math.min(0, rise), surface(a, b, true) - Math.abs(0.41 * rise));
+      // A loose stone can land under the lip of a boot. Test the real
+      // welt from streetcraft.js only when a taller surface lies nearby.
+      const ground = (!cart || person.userData.study) && person.parent?.userData.paving;
+      if (ground?.high && rows && p.z < 17.43) {
+        const high = ground.high(a + dx * 0.06, b + dz * 0.06, 0.17);
+        if (high > 0.001 || floor > 0.001) {
+          let raised = -Infinity, rest = Infinity;
+          shoe.updateMatrix();
+          const m = shoe.matrix.elements;
+          for (let i = 0; i < rows.length; i++) {
+            const row = rows[i], l = row[0], w = row[1] + 0.003;
+            for (let j = -1; j <= 1; j += 2) {
+              const u = j * w + side * row[3];
+              const y1 = (m[1] * u - m[5] * 0.098 + m[9] * l + m[13]) * scale.y;
+              rest = Math.min(rest, y1);
+              if (y1 + raised >= high) continue;
+              const x1 = (m[0] * u - m[4] * 0.098 + m[8] * l + m[12]) * scale.x;
+              const z1 = (m[2] * u - m[6] * 0.098 + m[10] * l + m[14]) * scale.z;
+              const contact = ground(p.x + c * x1 + s * z1, p.z - s * x1 + c * z1) - y1;
+              if (contact > raised) raised = contact;
+            }
+          }
+          const measured = raised + rest;
+          if (measured < floor + 0.102) floor = Math.max(floor - 0.057, measured);
+        }
+      }
+      const y = foot.y * scale.y + floor + 0.0015 - p.y;
+      // Work back from a planted boot in the horizontal street frame.
+      // Inverting the two axle slopes preserves its XZ position as well.
+      if (cart) {
+        const side = (x * vertical - z * grade * cross) / forward;
+        foot.x = (side + y * cross) / scale.x;
+        foot.z = (z * forward + y * grade) / scale.z;
+        shoe.rotation.set(roll - pad.pitch, shoe.rotation.y, shoe.rotation.z - pad.roll, "ZXY");
+      }
+      foot.y = (y * vertical - (x * cross + z * grade * vertical) / forward) / scale.y;
+    }
+    return pad;
+  }
   // Only G and J give the subject right of way. A passer-by already
   // crossing the shot keeps moving until clear. Approaching carts and
   // pedestrians can instead see the obstruction before reaching it.
@@ -206,11 +447,96 @@ Art.residents = (() => {
       return pace;
     };
   }
+  // The two lanes share the warehouse turntable. Give a vehicle
+  // leaving it a clear run, then cross on the broad, level stretch.
+  // A pause only changes this driver's existing visual walk offset.
+  function dockTraffic(person) {
+    const sample = {};
+    let pace = 1;
+    const state = { ready: false, lead: 0, tick };
+    function tick(stamp, dt, boats) {
+      const first = !state.ready;
+      state.ready = true;
+      state.lead = 0;
+      if (boats.length < 2) return (pace = 1);
+      const motion = person.userData.haul;
+      let target = 1;
+      for (let attempt = 0; attempt < (first ? 83 : 1); attempt++) {
+        const t = stamp + (attempt % 73) * motion.cycle / 73;
+        motion.probe(t, sample);
+        const x = sample.x + 0.5885 * sample.sin, z = sample.z + 0.5885 * sample.cos;
+        if (z < 12.7) {
+          state.lead = t - stamp;
+          return (pace = 1);
+        }
+        const u = Math.abs(x), out = sample.sin * x > 0;
+        // Open on a clear turning bay or on the straight middle part
+        // of a passing lane. Leave braking distance on both approaches.
+        if (first && attempt < 73 && u > 4.1 && u < 9.96 && (u < 6.71 || u > 7.35)) continue;
+        let occupied = false;
+        for (const other of boats) {
+          if (other === person || !other.userData.berth.ready) continue;
+          const a = other.rotation.y;
+          const ox = other.position.x + 0.5885 * Math.sin(a), oz = other.position.z + 0.5885 * Math.cos(a);
+          const inbound = Math.abs(ox) < 2.81 && Math.abs(oz - 16.7) < 0.95 && Math.sin(a) * x > 0;
+          // A turn under the arch reaches the other carriageway.
+          // Even opposite banks share that one manoeuvring space.
+          const opposite = ox * x < 0 && !inbound;
+          if ((opposite && (u > 8.1 || Math.abs(ox) > 5.88)) || oz < 8.26) continue;
+          const v = Math.abs(ox);
+          if (first) {
+            // On the first frame only, choose a clear point on this same
+            // trip. Re-entering the view keeps an existing crew's place.
+            if ((attempt < 73 && ((u < 5.88 && v < 5.88) || (u > 8.19 && v > 8.19))) ||
+              (Math.hypot(u - v, z - oz) < 2.594 && (Math.abs(z - oz) < 1.465 || Math.min(z, oz) < 22.1))) {
+              occupied = true;
+              break;
+            }
+          }
+          if (z > 21.23 && u > 4.83 && u < 9.9) {
+            // Once past the stop line, complete the bend. A new arrival
+            // from the north waits by its shop until that bay is clear.
+            if (out && u < 8.47 && v > 8.53) target = Math.min(target, (7.929 - u) * 1.63);
+            if (!out && v < 5.45 && (!opposite || v < u || (v === u && ox > 0)))
+              target = Math.min(target, (u - 6.019) * 1.63);
+          }
+          if (opposite) {
+            if (z < 16.31 && sample.cos > 0.6 && u < 2.11 && v < 2.2 && oz > 16.22)
+              target = Math.min(target, (oz - z - 2.39) * 1.48);
+            continue;
+          }
+          if (u > 9.68 && z < 18.31 && sample.cos > 0.39 && v > 8.41 && oz > 18.35)
+            target = Math.min(target, (16.79 - z) * 1.48);
+          if (z < 20.45 && sample.cos > 0.35 && oz < 21.43 &&
+              (u < 6) === (v < 6) && oz > z) {
+            target = Math.min(target, (oz - z - 2.39) * 1.48);
+          }
+          if (z > 17.91 && oz > 17.91 && (Math.sin(a) * ox > 0) === out) {
+            // On the flared entry two loaded carts can still be on
+            // the same winding lane before either reaches the straight.
+            const ahead = (v - u) * (out ? 1 : -1);
+            if (ahead > 0) target = Math.min(target, (Math.hypot(ahead, oz - z) - 2.394) * 1.57);
+          }
+        }
+        if (occupied) {
+          target = 1;
+          continue;
+        }
+        state.lead = t - stamp;
+        if (first) return 1;
+        pace = Math.max(0, Math.min(target, pace + 2.86 * dt));
+        return pace;
+      }
+      return 1;
+    }
+    return state;
+  }
   function resident(i) {
     const person = Art.neighbor(i, undefined, false, !!Art.streetcraft),
       u = person.userData;
     const [x, z, span] = locations[i],
       sign = x < 0 ? -1 : 1;
+    u.footing = footing(person, false);
     let local = 0,
       phase = 0,
       yaw = 0,
@@ -256,7 +582,7 @@ Art.residents = (() => {
       const angle = rate * local + phase0;
       const u1 = Math.cos(angle),
         u2 = Math.sin(angle);
-      person.position.set(x + 0.321 * sign * u1, 0.021, z + span * u2);
+      if (!speaking) person.position.set(x + 0.321 * sign * u1, person.position.y, z + span * u2);
       const walkYaw = Math.atan2(-sign * u2 * 0.321, span * u1);
       const face = visitor
         ? Math.atan2(visitor.x - person.position.x, visitor.z - person.position.z)
@@ -272,6 +598,7 @@ Art.residents = (() => {
       const spin = Math.max(-reach, Math.min(reach, wrap(desired - yaw) * (1 - Math.exp(-8.7 * dt))));
       yaw = initial ? desired : yaw + spin;
       person.rotation.y = yaw;
+      if (!speaking) u.footing.place();
       const remaining = wrap(desired - yaw);
       const facing = Math.abs(remaining) < 1.234;
       if (!engage) duration = 0;
@@ -301,7 +628,7 @@ Art.residents = (() => {
       forearm = new Form(),
       palm = new Form();
     upper.turn(
-      coat,
+      Art.pelt(coat),
       0,
       0,
       0,
@@ -358,19 +685,32 @@ Art.residents = (() => {
       1.043,
       8,
     );
-    upper.rod(boot, 0, -0.229, 0, 0.169, 0.051, 0.169);
-    upper.rod(Art.alloy(0xb79054), 0, -0.21, 0, 0.174, 0.011, 0.174);
+    upper.turn(boot, 0, 0, 0, [[-0.255, 0.081], [-0.204, 0.086]], 1, 8);
+    upper.turn(Art.alloy(0xb79054), 0, 0, 0, [[-0.218, 0.089], [-0.204, 0.088]], 1, 8);
     forearm.turn(
-      linen,
+      Art.pelt(coat),
+      0,
+      0,
+      0,
+      [
+        [-0.055, 0.068],
+        [0.017, 0.066],
+        [0.059, 0.036],
+        [0.069, 0],
+      ],
+      1,
+      8,
+    );
+    forearm.turn(
+      Art.pelt(id === 2 ? 0xa58062 : id === 0 ? 0xca9d6d : linen),
       0,
       0,
       0,
       [
         [-0.187, 0.051],
-        [-0.064, 0.074],
-        [0.017, 0.066],
-        [0.059, 0.036],
-        [0.069, 0],
+        [-0.064, 0.073],
+        [-0.044, 0.075],
+        [-0.038, 0.056],
       ],
       1,
       8,
@@ -436,7 +776,6 @@ Art.residents = (() => {
         [1.057, 0.236],
         [1.165, 0.252],
         [1.203, 0.219],
-        [1.247, 0.114],
       ],
       0.757,
       12,
@@ -478,34 +817,8 @@ Art.residents = (() => {
       id === 2 ? 0.807 : 0.77,
       12,
     );
-    f.rod(skin, 0, 1.275, 0, 0.157, 0.236, 0.149);
-    f.turn(
-      fabric,
-      0,
-      0,
-      0,
-      [
-        [1.179, 0.206],
-        [1.224, 0.165],
-        [1.252, 0.148],
-        [1.294, 0.113],
-        [1.285, 0.084],
-      ],
-      0.852,
-      12,
-    );
-    f.turn(
-      brass,
-      0,
-      0,
-      0,
-      [
-        [1.26, 0.149],
-        [1.273, 0.14],
-      ],
-      0.84,
-      12,
-    );
+    Art.patrol.throat(f, skin, id);
+    Art.patrol.tailoring(f, id, fabric, brass);
     Art.patrol.uniform(f, id, delivery.level);
     f.turn(
       boot,
@@ -535,9 +848,6 @@ Art.residents = (() => {
     f.box(boot, 0, 0.856, 0.193, 0.076, 0.044, 0.009);
     f.box(brass, 0, 0.856, 0.201, 0.038, 0.009, 0.011);
     for (const d of [-1, 1]) {
-      f.box(boot, d * 0.187, 0.801, 0.052, 0.089, 0.163, 0.158, 0.031, 0.09 * d, -d * 0.081);
-      f.box(rim, d * 0.226, 0.818, 0.054, 0.027, 0.088, 0.159, 0.031, 0.073 * d, -d * 0.122);
-      f.rock(brass, d * 0.242, 0.798, 0.056, 0.017, 0.026, 0.028);
       if (id !== 2)
         for (let j = 0; j < 2; j++) {
           const a = d * (0.464 + j * 0.612);
@@ -563,7 +873,7 @@ Art.residents = (() => {
       }
       if (id === 0) f.rod(0xb39066, 0, 1.203, -0.213, 0.131, 0.358, 0.131, 0, 0, pi / 2);
     }
-    const feet = Art.streetcraft?.walker(g, -1, true);
+    const feet = Art.streetcraft?.teamster(g, skull, index, true, id);
     const legs = [],
       arms = [];
     for (const d of [-1, 1]) {
@@ -584,7 +894,17 @@ Art.residents = (() => {
     g.userData.gaze = head.position.y + 0.023;
     g.add(Art.shadow(1.044, 0.822, 0.89));
     const move = Art.traffic.journey(g, delivery, index);
+    const pad = footing(g, true);
+    if (g.userData.haul.coast) {
+      // The quay skips distant joints but keeps both wheels on the deck.
+      g.userData.haul.coast = (time) => {
+        move(time);
+        pad.place();
+      };
+    }
     const defer = courtesy(g, move, true);
+    const berth = g.userData.haul.waterfront ? dockTraffic(g) : null;
+    if (berth) g.userData.berth = berth;
     const skinning = Art.articulate(g, false);
     const cloth = feet && Art.streetcraft.drape(g, body, feet.legs);
     g.userData.delivery = delivery;
@@ -593,6 +913,7 @@ Art.residents = (() => {
       index,
       skull,
       palette,
+      pad,
     };
     eyes.name = "worker-eyes";
     let paused = 0,
@@ -606,23 +927,29 @@ Art.residents = (() => {
         return (seconds) => {
           paused = previous - base - seconds;
           move(base + seconds);
+          pad.place();
         };
       };
     g.userData.walk = (time, visitor, elapsed, line) => {
       const held = id != null && visitor?.inspect === g;
       if (time < previous) paused = 0;
       const dt = Math.max(0, time - previous);
-      const rate = defer(line, previous - paused, dt);
+      let rate = defer(line, previous - paused, dt);
+      const berths = berth && !held && g.parent?.userData.berths;
+      if (held && berth) berth.ready = true;
+      if (berths) {
+        const stamp = (berth.ready ? previous : time) - paused;
+        rate = Math.min(rate, berth.tick(stamp, dt, berths));
+        paused -= berth.lead;
+      }
       if (held || rate < 1) paused += dt * (held ? 1 : 1 - rate);
       previous = time;
       const step = move(time - paused) * (held ? 0 : rate);
+      pad.place();
       if (rate < 1) {
         g.userData.haul.pace *= rate;
         g.userData.knee *= rate;
       }
-      body.position.y = 0.015 + 0.018 * Math.abs(step);
-      body.rotation.y = 0.076 * step;
-      body.rotation.x = 0.042;
       const offset = held
         ? wrap(Math.atan2(visitor.x - g.position.x, visitor.z - g.position.z) - g.rotation.y)
         : 0;
@@ -633,15 +960,22 @@ Art.residents = (() => {
       const slit = Art.visage.crewBlink(eyes, skull, gesture, index, visitor?.steady && held);
       brows.position.y = -0.0021 * (1 - slit);
       face?.(Math.min(1, (1 - slit) / 0.924), 0, 0);
-      head.rotation.y =
-        (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(gesture * 1.257 + index)) -
-        0.038 * step;
-      head.rotation.x = held ? -0.138 + 0.078 * Math.sin(gesture * 2.343) : -0.022 + step * 0.037;
-      body.rotation.y += 0.169 * head.rotation.y;
       g.userData.champion = held;
       const motion = g.userData.haul;
-      feet?.(body, motion.phase + pi / 2, held ? 0 : motion.pace, motion.pivot);
-      body.updateMatrix();
+      if (feet) {
+        const glance = 0.21 * Math.sin(gesture * 0.641 + index);
+        feet.trail(head, skull, gesture, motion.phase, motion.pace, glance);
+        feet.drive(body, gesture, motion, motion.pace, pad, glance);
+      } else {
+        head.rotation.y =
+          (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(gesture * 1.257 + index)) -
+          0.038 * step;
+        head.rotation.x = held ? -0.138 + 0.078 * Math.sin(gesture * 2.343) : -0.022 + step * 0.037;
+        body.position.y = 0.015 + 0.018 * Math.abs(step);
+        body.rotation.y = 0.076 * step + 0.169 * head.rotation.y;
+        body.rotation.x = 0.042;
+        body.updateMatrix();
+      }
       for (let k = 0; k < 2; k++) {
         const direction = k ? 1 : -1,
           bend = direction * (held ? 0 : g.userData.knee);
@@ -659,6 +993,7 @@ Art.residents = (() => {
   }
   function residents(game, previous) {
     const people = new T.Group();
+    people.userData.cobbles = cobbles(game);
     // Housing and festivals can change at midnight. Reparent the existing
     // neighbors so the person being addressed never jumps to an old position.
     for (let i = 0; i < locations.length; i++) {
@@ -668,10 +1003,14 @@ Art.residents = (() => {
       person.userData.calendar = game.s.civic;
       Art.seasonal?.dress(person, game.s.civic);
       people.add(person);
+      if (!person.userData.speak) person.userData.footing.place();
       if (person.userData.approach) (people.userData.studies ??= []).push(person);
     }
     // Midnight can change routes and warnings even when no facades change.
     // Retain matching actors, including the one a visitor is inspecting.
+    people.userData.refreshBerths = () => {
+      people.userData.berths = people.children.filter((p) => p.userData.berth);
+    };
     people.userData.refresh = () => {
       const stale = new Map(
         people.children.filter((p) => p.userData.route).map((p) => [p.userData.route, p]),
@@ -682,6 +1021,7 @@ Art.residents = (() => {
         const actor = build();
         actor.userData.route = key;
         people.add(actor);
+        actor.userData.worker?.pad.place();
         changed = true;
       }
       if (game.s.civic.open) {
@@ -709,12 +1049,20 @@ Art.residents = (() => {
       }
       for (const old of stale.values()) Art.release(old);
       if (stale.size) Art.streetcraft?.prune(people);
+      if (changed || stale.size || !people.userData.berths) people.userData.refreshBerths();
       return changed || !!stale.size;
     };
     people.userData.refresh();
+    let lastStreet = 0;
     people.userData.walk = (t, visitor = null, dt = undefined) => {
       const study = Art.streetcraft?.focus(people, visitor);
       const target = visitor?.inspect ?? visitor?.visiting;
+      // The cached overview and the moving street can have unrelated
+      // timestamps. Rejoin a clear section on a cut, never mid-stride.
+      if (t < lastStreet || t - lastStreet > 0.55) {
+        for (const cart of people.userData.berths) cart.userData.berth.ready = cart === target;
+      }
+      lastStreet = t;
       const driver = !!target?.userData.delivery;
       const line =
         target?.parent === people && !visitor.portrait
@@ -758,5 +1106,5 @@ Art.residents = (() => {
     };
     return people;
   }
-  return Object.assign(residents, { porter, paving });
+  return Object.assign(residents, { porter, paving, cobbles, northEye });
 })();

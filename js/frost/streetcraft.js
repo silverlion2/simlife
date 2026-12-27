@@ -38,12 +38,12 @@ Art.streetcraft = (() => {
       hinge = V(),
       dir = V(),
       pole = V(x, y, z);
-    function solve(start, end) {
+    function solve(start, end, direction = pole) {
       axis.subVectors(end, start);
       const len = axis.length();
       if (len < 1e-6) return;
       axis.multiplyScalar(1 / len);
-      normal.copy(pole).addScaledVector(axis, -pole.dot(axis)).normalize();
+      normal.copy(direction).addScaledVector(axis, -direction.dot(axis)).normalize();
       const cosine = clamp((a * a + len * len - b * b) / (2 * a * len), -1, 1);
       hinge
         .copy(start)
@@ -79,84 +79,75 @@ Art.streetcraft = (() => {
     if (street && id === 0) {
       for (const d of sides) {
         f.sweep(
-          brass,
-          [
-            [d * 0.153, 0.06, 0.064, 0.009],
-            [d * 0.143, 0.132, 0.033, 0.009],
-            [d * 0.089, 0.189, -0.002, 0.009],
-            [0, 0.217, -0.006, 0.006],
-          ],
-          4,
-        );
-        f.sweep(
           saddle,
           [
-            [d * 0.133, 0.065, 0.049, 0.009],
-            [d * 0.121, -0.042, 0.054, 0.014],
-            [d * 0.09, -0.115, 0.065, 0.008],
+            [d * 0.145, 0.064, 0.018, 0.014],
+            [d * 0.142, 0.017, 0.023, 0.014],
+            [d * 0.13, -0.042, 0.042, 0.012],
+            [d * 0.091, -0.123, 0.077, 0.008],
           ],
           4,
         );
       }
       return;
     }
-    if (street && id === 1) {
+    if (id === 1) {
+      // Curve the wire over the temple and behind the ear, from the
+      // same hinge as the outermost point of each circular frame.
       for (const d of sides) {
-        f.hoop(brass, 0.049 * d, 0.013, 0.138, 0.036, 0.0036, 0, 0.143 * d, 0, 10);
-        f.beam(brass, [d * 0.083, 0.013, 0.131], [d * 0.131, 0.005, 0.019], 0.006);
+        f.sweep(
+          brass,
+          [
+            [d * 0.0846, 0.013, 0.133, 0.0035],
+            [d * 0.096, 0.014, 0.128, 0.0031],
+            [d * 0.12, 0.018, 0.078, 0.0028],
+            [d * 0.13, 0.014, 0.027, 0.0025],
+            [d * 0.122, -0.012, -0.012, 0.0027],
+          ],
+          street ? 4 : 6,
+        );
       }
-      f.beam(brass, [-0.015, 0.012, 0.142], [0.015, 0.012, 0.142], 0.006);
-      return;
+      if (street) {
+        for (const d of sides) f.hoop(brass, 0.049 * d, 0.013, 0.138, 0.036, 0.0036, 0, 0.143 * d, 0, 10);
+        f.beam(brass, [-0.015, 0.012, 0.142], [0.015, 0.012, 0.142], 0.006);
+        return;
+      }
     }
     if (id === 0) {
-      // Sewn leather nape, pressed copper ribs, studs and brass bell.
+      // Soft nape and cheek strap beneath the rigid copper rim.
       const arc = [];
       for (let i = 0; i <= 12; i++) {
         const a = -1.39 + i * 0.23167;
-        arc.push([0.142 * sin(a), -0.042 - 0.037 * cos(a), -0.143 * cos(a), 0.009]);
-        if (i % 2 === 0) f.rock(light, 0.148 * sin(a), 0.111, -0.124 * cos(a), 0.019, 0.018, 0.018);
+        arc.push([0.145 * sin(a), -0.042 - 0.064 * cos(a), -0.158 * cos(a), 0.006]);
         if (!i) continue;
         const l = arc[i - 1],
           r = arc[i];
         f.face(
           saddle,
-          [l, r, [r[0], 0.075, r[2]], [l[0], 0.075, l[2]]].map((pt) => pt.slice(0, 3)),
+          [r, l, [l[0], 0.055, l[2]], [r[0], 0.055, r[2]]].map((pt) => pt.slice(0, 3)),
         );
       }
-      f.sweep(gold, arc, 5);
+      f.sweep(belt, arc, 5);
       for (const d of sides) {
         f.sweep(
-          brass,
+          belt,
           [
-            [d * 0.153, 0.06, 0.064, 0.008],
-            [d * 0.143, 0.132, 0.033, 0.009],
-            [d * 0.089, 0.189, -0.002, 0.009],
-            [0, 0.217, -0.006, 0.006],
-          ],
-          7,
-        );
-        f.sweep(
-          saddle,
-          [
-            [d * 0.132, 0.067, 0.043, 0.009],
-            [d * 0.123, -0.011, 0.047, 0.011],
-            [d * 0.118, -0.056, 0.043, 0.009],
-            [d * 0.094, -0.116, 0.059, 0.007],
+            [d * 0.148, 0.061, 0.021, 0.018],
+            [d * 0.142, 0.017, 0.023, 0.016],
+            [d * 0.131, -0.029, 0.045, 0.01],
+            [d * 0.117, -0.071, 0.057, 0.011],
+            [d * 0.091, -0.123, 0.077, 0.008],
           ],
           6,
         );
-        f.rod(brass, d * 0.142, 0.017, 0.013, 0.051, 0.011, 0.051, 0, 0, half);
-        f.rock(gold, d * 0.153, 0.017, 0.013, 0.013, 0.024, 0.024);
-        for (let j = 0; j < 6; j++) {
-          const a = d * (0.23 + j * 0.214);
-          f.rock(light, 0.158 * sin(a), 0.077 - 0.019 * cos(a), 0.166 * cos(a), 0.012, 0.012, 0.013);
-        }
+        f.rod(brass, d * 0.155, 0.017, 0.023, 0.042, 0.011, 0.043, 0, 0, half);
+        f.rock(gold, d * 0.162, 0.017, 0.023, 0.013, 0.024, 0.024);
       }
     } else if (id === 1) {
       // The hood itself carries the edge braid in this close view.
       for (const d of sides) {
         f.hoop(alloy(0xb69151), d * 0.049, 0.013, 0.138, 0.036, 0.0028, 0, 0.143 * d, 0, 15);
-        f.beam(brass, [0.084 * d, 0.013, 0.131], [0.133 * d, 0.005, 0.018], 0.005);
+        f.rock(pewter, d * 0.088, 0.013, 0.132, 0.012, 0.009, 0.011);
         f.hoop(gold, d * 0.122, -0.052, 0.059, 0.013, 0.003, 0, 0, 0, 10);
         f.rock(lacquer(0x2fac82), d * 0.122, -0.077, 0.06, 0.016, 0.026, 0.014);
       }
@@ -173,22 +164,40 @@ Art.streetcraft = (() => {
       leaf(f, 0x608e52, 0xa7bd5e, [-0.116, 0.129, 0.1], [-0.098, 0.199, 0.09], 0.017);
       brooch(f, gold, 0x65cfc1, -0.116, 0.133, 0.107, 0.021);
     } else if (id === 2) {
-      // Glasses are worn above the eyes during the street inspection.
+      // Match the tilt of the felt cap. The glass, its bezel and the
+      // short reflection on the rim have the same optical axis.
       for (const d of sides) {
-        f.rod(boot, d * 0.061, 0.119, 0.129, 0.107, 0.044, 0.105, half, 0.207 * d);
-        f.rod(brass, d * 0.061, 0.119, 0.151, 0.096, 0.018, 0.096, half, 0.207 * d);
-        f.rod(lacquer(0x244253), d * 0.061, 0.119, 0.162, 0.081, 0.012, 0.081, half, 0.207 * d);
-        if (!street) f.hoop(gold, d * 0.061, 0.119, 0.166, 0.042, 0.005, 0, 0.207 * d, 0, 14);
+        const yaw = 0.207 * d;
+        const lens = (mat, profile) =>
+          f.turn(mat, d * 0.061, 0.119, 0.159, profile, 1, street ? 10 : 18, half, 0, -yaw);
+        lens(boot, [[-0.056, 0.039], [-0.044, 0.052], [-0.017, 0.055], [-0.01, 0.047]]);
+        lens(brass, [[-0.019, 0.051], [-0.004, 0.049], [0.006, 0.047], [0.006, 0.039]]);
+        lens(lacquer(0x274556), [[0.003, 0.042], [0.007, 0.032], [0.009, 0]]);
+        if (!street)
+          f.hoop(gold, d * 0.061, 0.119, 0.159, 0.049, 0.0027, 0, yaw, 0, 18);
+        const ray = (x, y, r) =>
+          [0.063 * d + x * cos(yaw), 0.119 + y, 0.168 - x * sin(yaw), r];
         f.sweep(
           pewter,
-          [
-            [0.061 * d - 0.029, 0.126, 0.169, 0.003],
-            [0.061 * d - 0.02, 0.14, 0.171, 0.003],
-            [0.061 * d - 0.008, 0.146, 0.171, 0.001],
-          ],
+          [ray(-0.029, 0.007, 0.0018), ray(-0.02, 0.021, 0.003), ray(-0.008, 0.027, 0.001)],
           5,
         );
-        f.beam(saddle, [d * 0.096, 0.12, 0.119], [d * 0.153, 0.098, 0.016], 0.031);
+        const strap = (k, h) => {
+          const a = 0.57 + 0.217 * k,
+            x = d * 0.166 * sin(a),
+            z = 0.176 * cos(a);
+          return [x, 0.101 + 0.128 * x + 0.17 * z + h, z - 0.021];
+        };
+        const stitching = [];
+        for (let k = 0; k < 8; k++) {
+          stitching.push([...strap(k, -0.016), 0.0023]);
+          if (!k) continue;
+          const q = [strap(k - 1, -0.021), strap(k, -0.021), strap(k, 0.021), strap(k - 1, 0.021)];
+          f.face(belt, d > 0 ? q : q.reverse(), undefined, [0.61, 0.91, 0.78, 0.6]);
+        }
+        f.sweep(saddle, stitching, 4);
+        f.box(brass, ...strap(2, 0), 0.014, 0.047, 0.022, -0.17, -0.57 * d);
+        f.rock(boot, ...strap(3, 0), 0.012, 0.014, 0.016);
       }
       f.beam(brass, [-0.022, 0.121, 0.159], [0.022, 0.121, 0.159], 0.009);
       f.beam(0xd08e49, [0.135, 0.029, -0.089], [0.13, 0.05, 0.079], 0.014);
@@ -197,6 +206,11 @@ Art.streetcraft = (() => {
       // The carter already wears the hoops from the navigator's model.
       f.rock(shine, 0.098, 0.067, 0.07, 0.022, 0.031, 0.017);
     }
+  }
+  function trail(head, skull, time, phase, pace, look, nod = 0) {
+    head.rotation.x = -0.046 + 0.029 * sin(time * 1.189) + 0.029 * sin(phase * 2) * pace + 0.058 * nod;
+    head.rotation.y = look * 0.827 + 0.093 * cos(time * 1.321 + skull) - 0.041 * sin(phase) * pace;
+    head.rotation.z = -0.047 * look + 0.018 * sin((time + skull * 0.451) * 1.672);
   }
   function portrait(parent, skull, p, id, index) {
     const parts = Art.neighbor.traits(true);
@@ -209,16 +223,38 @@ Art.streetcraft = (() => {
       mouth = mount(head, parts.mouth),
       brows = mount(head, parts.brows);
     const pose = Art.visage.expressions(head, eyes, chin, mouth);
-    return (time, phase, pace, attention, held, look, steady) => {
+    const rest = head.position.clone(),
+      localFrame = new T.Matrix4(),
+      target = V();
+    return (time, phase, pace, held, look, steady, visit, matrix) => {
       const q = time + skull * 0.451;
       const slit = Art.visage.crewBlink(eyes, skull, time, index, steady && held);
       const nod = held ? 0.5 + 0.5 * sin(2.317 * q) : 0;
       pose(Math.min(1, (1 - slit) / 0.924), sin(time * 1.907 + skull) * cos(q * 0.613), 0.142 * nod);
       brows.position.y = nod * 0.003 - (1 - slit) * 0.003;
-      head.rotation.x =
-        -0.046 - 0.104 * attention + 0.029 * sin(time * 1.189) + 0.029 * sin(phase * 2) * pace + 0.058 * nod;
-      head.rotation.y = look * 0.827 + 0.093 * cos(time * 1.321 + skull) - 0.041 * sin(phase) * pace;
-      head.rotation.z = -0.047 * look + 0.018 * sin(q * 1.672);
+      trail(head, skull, time, phase, pace, look, nod);
+      head.position.copy(rest);
+      if (held) head.rotation.x -= 0.104;
+      // Look down before releasing the rail and again when putting the
+      // instrument back. Follow its moving end, even on a sloped street.
+      if (visit?.study) {
+        localFrame.copy(matrix).invert();
+        target
+          .set(0, 0.041, 0.104)
+          .applyQuaternion(visit.tool.quaternion)
+          .add(visit.tool.position)
+          .applyMatrix4(localFrame)
+          .sub(head.position);
+        const turn = Math.atan2(target.x, max(0.074, target.z));
+        const tilt = Math.atan2(-target.y, Math.hypot(target.x, target.z));
+        head.rotation.y += (clamp(turn, -0.975, 0.975) - head.rotation.y) * visit.study;
+        head.rotation.x += (clamp(tilt, -0.145, 0.427) - head.rotation.x) * visit.study;
+        // The bend starts at the nape, not the middle of the skull.
+        const dip = max(0, head.rotation.x);
+        head.position.z += (id === 0 ? 0.145 : 0.119) * sin(dip);
+        head.position.x += 0.024 * sin(head.rotation.y) * visit.study;
+        head.position.y -= 0.052 * (1 - cos(dip));
+      }
     };
   }
   function serviceBelt(f, id, trim) {
@@ -229,20 +265,11 @@ Art.streetcraft = (() => {
     f.box(belt, 0, 0.856, 0.193, 0.078, 0.044, 0.009);
     f.box(gold, 0, 0.856, 0.201, 0.039, 0.009, 0.011);
     for (const d of sides) {
-      f.box(belt, d * 0.184, 0.801, 0.05, 0.089, 0.164, 0.157, 0.031, 0.09 * d, -d * 0.081);
-      f.box(saddle, d * 0.226, 0.818, 0.054, 0.027, 0.088, 0.159, 0.031, 0.073 * d, -d * 0.122);
-      f.box(gold, d * 0.243, 0.796, 0.056, 0.017, 0.026, 0.028);
-      f.beam(belt, [d * 0.148, 0.884, 0.109], [d * 0.237, 0.846, 0.077], 0.029, 0.055);
       for (let i = 0; i < 4; i++)
         f.rock(trim, d * (0.061 + 0.027 * i), 0.85, 0.17 - 0.012 * i, 0.013, 0.014, 0.011);
     }
     // The front straps, badge and grade are sewn by Art.patrol.uniform.
     if (id == null) return;
-    for (const d of sides) {
-      f.box(saddle, 0.247 * d, 0.84, 0.086, 0.049, 0.063, 0.077);
-      f.rod(brass, 0.279 * d, 0.846, 0.075, 0.054, 0.036, 0.054, half);
-      f.rock(gold, 0.262 * d, 0.847, 0.128, 0.019, 0.023, 0.011);
-    }
     // A medicine satchel sits under the strap clear of the driver's wrists.
     const tone = id === 1 ? 0x5a765b : id === 2 ? 0x3b5571 : 0x8d3522;
     f.box(hide(tone), 0, 1.001, -0.202, 0.346, 0.297, 0.145, 0.049);
@@ -255,13 +282,13 @@ Art.streetcraft = (() => {
     if (id === 0) {
       f.rod(linen, 0, 1.203, -0.213, 0.127, 0.373, 0.127, 0, 0, half);
       for (const d of sides) f.rod(belt, d * 0.106, 1.203, -0.213, 0.138, 0.042, 0.138, 0, 0, half);
-      f.hoop(brass, 0.224, 0.668, -0.007, 0.069, 0.009, 0, half, 0, 15);
+      f.hoop(brass, 0.256, 0.668, -0.065, 0.069, 0.009, 0, half, 0, 15);
       f.sweep(
         saddle,
         [
-          [0.218, 0.732, -0.01, 0.021],
-          [0.203, 0.786, -0.013, 0.019],
-          [0.176, 0.844, -0.029, 0.018],
+          [0.255, 0.732, -0.066, 0.021],
+          [0.227, 0.777, -0.067, 0.019],
+          [0.176, 0.844, -0.069, 0.018],
         ],
         6,
       );
@@ -283,9 +310,9 @@ Art.streetcraft = (() => {
         for (let z = 0; z < 3; z++)
           f.rock(j % 3 ? 0x9d72ad : 0xe8c887, k + 0.002 * z, a + 0.014 * z, pt[2], 0.016, 0.024, 0.017);
       }
-      f.rod(lacquer(0x436877), -0.233, 0.705, 0.039, 0.065, 0.137, 0.066);
-      f.rod(gold, -0.233, 0.767, 0.039, 0.046, 0.036, 0.046);
-      f.rod(linen, -0.233, 0.705, 0.039, 0.069, 0.036, 0.07);
+      f.rod(lacquer(0x436877), -0.222, 0.705, -0.058, 0.065, 0.137, 0.066);
+      f.rod(gold, -0.222, 0.767, -0.058, 0.046, 0.036, 0.046);
+      f.rod(linen, -0.222, 0.705, -0.058, 0.069, 0.036, 0.07);
     }
     if (id === 2) {
       for (const d of sides) {
@@ -306,7 +333,7 @@ Art.streetcraft = (() => {
       cloth = pelt(coat);
     const y = id === 1 ? 0.527 : id === 2 ? 0.679 : 0.584;
     f.turn(
-      coat,
+      cloth,
       0,
       0,
       0,
@@ -324,7 +351,6 @@ Art.streetcraft = (() => {
         [1.057, 0.236],
         [1.165, 0.252],
         [1.203, 0.219],
-        [1.247, 0.114],
       ],
       0.757,
       18,
@@ -333,7 +359,7 @@ Art.streetcraft = (() => {
       welt(f, cloth, y + 0.019, 0.256, 0.045, 0.762, 18);
       welt(f, trim, y + 0.053, 0.251, 0.011, 0.767);
     }
-    f.rod(skin, 0, 1.275, 0, 0.157, 0.236, 0.149);
+    Art.patrol.throat(f, skin, id, true);
     // Long darts, folded lapels, collar, edge braid and double stitching.
     for (const d of sides) {
       for (let n = 0; n < (id === 2 ? 0 : 3); n++) {
@@ -354,22 +380,7 @@ Art.streetcraft = (() => {
         f.rod(trim, d * 0.051, 0.926 + t * 0.126, 0.158 + 0.021 * t, 0.023, 0.017, 0.022, half);
       }
     }
-    f.turn(
-      cloth,
-      0,
-      0,
-      0,
-      [
-        [1.179, 0.206],
-        [1.224, 0.165],
-        [1.252, 0.148],
-        [1.294, 0.113],
-        [1.285, 0.084],
-      ],
-      0.852,
-      17,
-    );
-    welt(f, trim, 1.261, 0.143, 0.012, 0.814);
+    Art.patrol.tailoring(f, id, cloth, trim, true);
     if (id === 1) {
       // The medicine crew alone wears a long cape.
       // A fitted mantle. Its centre runs behind the satchel instead of
@@ -499,9 +510,9 @@ Art.streetcraft = (() => {
     const upper = new Form(),
       cuff = new Form(),
       cloth = pelt(color);
-    const linenCuff = id === 2 ? 0xa58062 : id === 0 ? 0xe3a96f : linen;
+    const linenCuff = pelt(id === 2 ? 0xa58062 : id === 0 ? 0xca9d6d : linen);
     upper.turn(
-      color,
+      cloth,
       0,
       0,
       0,
@@ -543,7 +554,7 @@ Art.streetcraft = (() => {
       welt(upper, brass, -0.043, 0.109, 0.015);
     }
     upper.rock(gold, 0.098 * d, -0.01, 0.013, 0.019, 0.037, 0.035);
-    cuff.orb(linenCuff, 0, 0.004, 0, 0.145, 0.141, 0.151);
+    cuff.orb(cloth, 0, 0.004, 0, 0.15, 0.141, 0.151);
     cuff.turn(
       linenCuff,
       0,
@@ -553,25 +564,14 @@ Art.streetcraft = (() => {
         [-0.211, 0.048],
         [-0.134, 0.058],
         [-0.054, 0.071],
-        [0.003, 0.068],
-        [0.017, 0.053],
+        [-0.041, 0.075],
+        [-0.037, 0.054],
       ],
       1.01,
       12,
     );
     for (let i = 0; i < 3; i++)
-      cuff.hoop(
-        i % 2 ? linenCuff : flax,
-        0,
-        -0.064 - i * 0.021,
-        0,
-        0.066 - 0.002 * i,
-        0.006,
-        half,
-        0.041 * d,
-        0.096 * d,
-        12,
-      );
+      welt(cuff, i % 2 ? linenCuff : flax, -0.073 - i * 0.021, 0.074 - 0.003 * i, 0.013, 1.01, 12);
     cuff.turn(
       boot,
       0,
@@ -603,12 +603,13 @@ Art.streetcraft = (() => {
       mount(parent, cut(cuff, 0.802, b / 0.262, 0.822)),
       a,
       b,
-      0.653 * d,
-      -0.68,
-      -0.738,
+      0.652 * d,
+      -0.853,
+      -0.773,
     );
     const shoulder = V(),
       wrist = V(),
+      guide = V(),
       grip = glove.position.clone();
     return {
       elbow,
@@ -623,36 +624,40 @@ Art.streetcraft = (() => {
         glove.quaternion.identity();
         if (weight > 0) {
           glove.position.lerp(visit.tool.position, weight);
-          glove.position.x += 0.081 * d * release;
-          glove.position.y += 0.114 * release;
+          glove.position.x += 0.029 * d * release;
+          glove.position.y += 0.135 * release;
           glove.quaternion.slerp(visit.tool.quaternion, weight);
         }
         if (fingers) fingers.rotation.z = 0.891 * d * release;
         if (base) base.rotation.z = -0.647 * d * release;
         wrist
-          .set(-d * 0.009, 0.036, -0.066)
+          .set(d * 0.014, 0.043, -0.063)
           .applyQuaternion(glove.quaternion)
           .add(glove.position);
         shoulder.set(span * d, height(skull, true), -0.006).applyMatrix4(matrix);
-        elbow.solve(shoulder, wrist);
+        // Swing the elbow out while reaching across the body, then
+        // bring it back alongside the ribs for an ordinary push.
+        const open = weight ? weight * (1 - visit.show) : 0;
+        elbow.solve(shoulder, wrist, open ? guide.set((0.652 + 0.185 * open) * d, -0.853, -0.773 + 0.292 * open) : undefined);
       },
     };
   }
   // Longitudinal sections from heel to toe. Inside and outside edges
   // follow a different curve. Heel and toe are at the exact two heights
   // used by the contact solver, including during toe-off.
+  const sections = [
+    [-0.067, 0.035, -0.012, 0],
+    [-0.051, 0.056, 0.032, -0.002],
+    [-0.011, 0.062, 0.071, -0.003],
+    [0.041, 0.066, 0.039, -0.004],
+    [0.081, 0.069, -0.009, -0.004],
+    [0.118, 0.073, -0.024, -0.003],
+    [0.148, 0.067, -0.029, -0.006],
+    [0.177, 0.044, -0.037, -0.013],
+    [0.19, 0.017, -0.046, -0.016],
+  ];
   function last(f, d, armoured, far) {
-    const rows = [
-      [-0.067, 0.035, -0.012, 0],
-      [-0.051, 0.056, 0.032, -0.002],
-      [-0.011, 0.062, 0.071, -0.003],
-      [0.041, 0.066, 0.039, -0.004],
-      [0.081, 0.069, -0.009, -0.004],
-      [0.118, 0.073, -0.024, -0.003],
-      [0.148, 0.067, -0.029, -0.006],
-      [0.177, 0.044, -0.037, -0.013],
-      [0.19, 0.017, -0.046, -0.016],
-    ];
+    const rows = sections;
     const n = far ? 4 : 9;
     const polish = alloy(0x555253);
     const tone = hide(armoured ? 0x251b1b : 0x472d23);
@@ -782,7 +787,7 @@ Art.streetcraft = (() => {
   }
   // Across the square the same soles remain planted. These rings replace
   // the eyelets, leather seams and lace plaits of the close pair.
-  function farBoot(parent, thigh, shin, d, pants, armoured) {
+  function farBoot(parent, thigh, shin, d, pants, armoured, worker) {
     thigh.turn(
       pants,
       0,
@@ -813,12 +818,36 @@ Art.streetcraft = (() => {
       1.042,
       8,
     );
-    shin.rod(saddle, 0, -0.069, 0, 0.184, 0.065, 0.173);
-    shin.rod(brass, 0, -0.043, 0, 0.185, 0.01, 0.177);
+    if (worker) {
+      // Match the asymmetric eight-sided calf. A round strap cuts behind
+      // the front facet of the boot at the end of every step.
+      welt(shin, saddle, -0.101, 0.095, 0.065, 1.042, 8);
+      welt(shin, brass, -0.052, 0.099, 0.014, 1.042, 8);
+    } else {
+      shin.rod(saddle, 0, -0.069, 0, 0.184, 0.065, 0.173);
+      shin.rod(brass, 0, -0.043, 0, 0.185, 0.01, 0.177);
+    }
     shin.box(gold, 0.083 * d, -0.069, 0, 0.023, 0.03, 0.044);
     const foot = new Form();
     last(foot, d, armoured, true);
-    foot.box(saddle, 0, 0.025, 0.036, 0.149, 0.029, 0.11, 0.358);
+    if (worker) {
+      foot.turn(
+        saddle,
+        0,
+        0.009,
+        0.007,
+        [
+          [0, 0.066],
+          [0.005, 0.073],
+          [0.024, 0.073],
+          [0.032, 0.065],
+        ],
+        1.128,
+        8,
+        0.18,
+      );
+      foot.box(brass, 0.071 * d, 0.024, 0.011, 0.011, 0.021, 0.03);
+    } else foot.box(saddle, 0, 0.025, 0.036, 0.149, 0.029, 0.11, 0.358);
     return mount(parent, Art.neighbor.cut(foot, 0.82, 1, 1));
   }
   // The leading and trailing boots settle at different angles. Leave the
@@ -831,12 +860,12 @@ Art.streetcraft = (() => {
     [0.112, -0.069, 0.258, 0.122],
     [0.099, 0.087, 0.183, 0.267],
   ];
-  function leg(parent, d, far = false, armoured = false) {
+  function leg(parent, d, far = false, armoured = false, worker = false) {
     const thigh = new Form(),
       shin = new Form();
     const pants = 0x36303a;
     let shoe;
-    if (far) shoe = farBoot(parent, thigh, shin, d, pants, armoured);
+    if (far) shoe = farBoot(parent, thigh, shin, d, pants, armoured, worker);
     else {
       thigh.turn(
         pants,
@@ -909,7 +938,7 @@ Art.streetcraft = (() => {
       hip,
       knee,
       shoe,
-      target(frame, phase, pace, turn, lean, foot = null, rest = 0) {
+      target(frame, phase, pace, turn, lean, foot = null, rest = 0, pad = null) {
         hip.set(d * 0.088, 0, 0).applyMatrix4(frame);
         const stride = stance(phase, d);
         const roll = stride.pitch * pace;
@@ -926,6 +955,7 @@ Art.streetcraft = (() => {
         );
         const splay = foot ? rest * (foot[d < 0 ? 2 : 3] - 0.077) : 0;
         shoe.rotation.set(roll, (0.077 + splay) * d + turn * 0.096, -0.017 * lean);
+        pad?.land(shoe, roll, d, sections);
         const reachSq =
           (knee.a + knee.b - 0.002) ** 2 - (hip.x - shoe.position.x) ** 2 - (hip.z - shoe.position.z) ** 2;
         return max(0, hip.y - shoe.position.y - sqrt(max(0, reachSq)));
@@ -1146,9 +1176,10 @@ Art.streetcraft = (() => {
       const rest = balance ? (1 - strength) ** 2 : 0;
       const side = lean * 0.023 + balance * rest;
       frame.makeTranslation(side, lift, 0);
+      const pad = root.userData.footing ?? root.parent?.userData.footing;
       let drop = 0;
       for (const f of feet)
-        drop = max(drop, f.target(frame, p, pace, sin(pi * pivot), lean, station[i], rest));
+        drop = max(drop, f.target(frame, p, pace, sin(pi * pivot), lean, station[i], rest, pad));
       for (const f of feet) f.plant(drop);
       hips.position.x = side;
       hips.position.y = lift - drop - Art.neighbor.hip;
@@ -1180,13 +1211,52 @@ Art.streetcraft = (() => {
     root.userData.champion = true;
     return root.userData;
   }
+  function outside(p, a, b, c, lo, hi) {
+    return (
+      (p[a + 1] < lo.y && p[b + 1] < lo.y && p[c + 1] < lo.y) ||
+      (p[a + 1] > hi.y && p[b + 1] > hi.y && p[c + 1] > hi.y) ||
+      (p[a] < lo.x && p[b] < lo.x && p[c] < lo.x) ||
+      (p[a] > hi.x && p[b] > hi.x && p[c] > hi.x) ||
+      (p[a + 2] < lo.z && p[b + 2] < lo.z && p[c + 2] < lo.z) ||
+      (p[a + 2] > hi.z && p[b + 2] > hi.z && p[c + 2] > hi.z)
+    );
+  }
+  // You can see a driver's face over a flower bed while a wheel is
+  // inside it. Check solid fittings against the tilted bed and tyres
+  // once per proposed stop, never on a movement or drawing frame.
+  const carriage = [
+    new T.Box3(V(-0.383, 0.357, 0.699), V(0.383, 0.659, 1.768)),
+    new T.Box3(V(-0.493, 0.209, 0.958), V(-0.372, 0.504, 1.552)),
+    new T.Box3(V(0.372, 0.209, 0.958), V(0.493, 0.504, 1.552)),
+    new T.Box3(V(-0.189, 0.249, -0.145), V(0.189, 1.423, 0.172)),
+  ];
+  const clearance = carriage.reduce((box, part) => box.union(part), new T.Box3());
+  function occupied(packs, person) {
+    const inverse = person.matrixWorld.clone().invert(),
+      m = new T.Matrix4(),
+      tri = new T.Triangle(),
+      test = new T.Box3();
+    for (const { p, matrix, world, triangles } of packs) {
+      test.copy(clearance).applyMatrix4(m.multiplyMatrices(matrix, person.matrixWorld));
+      m.multiplyMatrices(inverse, world);
+      for (let i = 0; i < triangles.length; i += 3) {
+        const a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+        if (outside(p, a, b, c, test.min, test.max)) continue;
+        tri.a.fromArray(p, a).applyMatrix4(m);
+        tri.b.fromArray(p, b).applyMatrix4(m);
+        tri.c.fromArray(p, c).applyMatrix4(m);
+        for (const part of carriage) if (part.intersectsTriangle(tri)) return true;
+      }
+    }
+    return false;
+  }
   // A press of J needs three narrow sight lines through the actual
   // architecture. The walking grid is necessarily broader and excludes
   // many display-only fittings. Cut the neighbourhood once per inspection
   // instead of raycasting the whole island for every proposed lens.
-  function glass(view, x, z) {
+  function glass(view, x, z, person = null) {
     const { landscape, water, gate, people, machines } = view;
-    const square = new T.Box3(V(x - 3.65, 0.62, z - 3.65), V(x + 3.65, 2.118, z + 3.65));
+    const square = new T.Box3(V(x - 3.65, person ? 0.174 : 0.62, z - 3.65), V(x + 3.65, 2.118, z + 3.65));
     const bounds = new T.Box3(),
       packs = [];
     function visit(o) {
@@ -1209,15 +1279,10 @@ Art.streetcraft = (() => {
             const a = idx ? idx[i] * 3 : i * 3,
               b = idx ? idx[i + 1] * 3 : a + 3,
               c = idx ? idx[i + 2] * 3 : a + 6;
-            if (p[a + 1] < lo.y && p[b + 1] < lo.y && p[c + 1] < lo.y) continue;
-            if (p[a + 1] > hi.y && p[b + 1] > hi.y && p[c + 1] > hi.y) continue;
-            if (p[a] < lo.x && p[b] < lo.x && p[c] < lo.x) continue;
-            if (p[a] > hi.x && p[b] > hi.x && p[c] > hi.x) continue;
-            if (p[a + 2] < lo.z && p[b + 2] < lo.z && p[c + 2] < lo.z) continue;
-            if (p[a + 2] > hi.z && p[b + 2] > hi.z && p[c + 2] > hi.z) continue;
+            if (outside(p, a, b, c, lo, hi)) continue;
             triangles.push(a, b, c);
           }
-          if (triangles.length) packs.push({ p, matrix, triangles });
+          if (triangles.length) packs.push({ p, matrix, triangles, world: o.matrixWorld });
         }
       }
       for (const child of o.children) visit(child);
@@ -1232,29 +1297,77 @@ Art.streetcraft = (() => {
       a = V(),
       b = V(),
       c = V();
-    return (eye, target) => {
+    const open = (eye, target) => {
       const core = 1 - 0.052 / eye.distanceTo(target);
       for (const { p, matrix, triangles } of packs) {
         ray.origin.copy(eye).applyMatrix4(matrix);
-        ray.direction.copy(target).applyMatrix4(matrix).sub(ray.origin);
+        ray.direction.copy(target).applyMatrix4(matrix);
+        bounds.makeEmpty().expandByPoint(ray.origin).expandByPoint(ray.direction);
+        ray.direction.sub(ray.origin);
         const length = ray.direction.lengthSq() * core * core;
         for (let i = 0; i < triangles.length; i += 3) {
-          a.fromArray(p, triangles[i]);
-          b.fromArray(p, triangles[i + 1]);
-          c.fromArray(p, triangles[i + 2]);
+          const ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
+          if (outside(p, ia, ib, ic, bounds.min, bounds.max)) continue;
+          a.fromArray(p, ia);
+          b.fromArray(p, ib);
+          c.fromArray(p, ic);
           if (ray.intersectTriangle(a, b, c, false, hit) && hit.distanceToSquared(ray.origin) < length)
             return false;
         }
       }
       return true;
     };
+    open.blocked = !!person && occupied(packs, person);
+    return open;
   }
-  // During inspection the near hand leaves its rail, uncurls and closes
-  // around the tool on the belt. The other hand never loses the cart. Both
-  // the tool and the gloves live in actor space, not in camera coordinates.
+  // Two padded jaws on the rigid shafts, independent of the sprung deck.
+  // Both drivers' hands can reach the same instrument. The distant rig
+  // has a simple silhouette in this socket instead of the working model.
+  const dock = V(0, 1.094, 0.434);
+  function cradle(parent, id, far) {
+    const f = new Form();
+    for (const d of sides) {
+      f.beam(iron, [d * 0.234, -0.387, 0], [d * 0.017, -0.091, 0.016], 0.031, 0.042);
+      const z = d * 0.071;
+      f.box(boot, 0, -0.067, z, 0.041, 0.089, 0.021);
+      if (far) continue;
+      f.rod(brass, 0.208 * d, -0.349, 0.002, 0.029, 0.059, 0.029, half);
+      f.rod(gold, 0.208 * d, -0.349, -0.027, 0.015, 0.008, 0.015, half);
+      if (d < 0) {
+        // The short rear seat leaves room for the heel of either glove.
+        f.rod(brass, 0, -0.038, z, 0.027, 0.056, 0.027, 0, 0, half);
+      } else f.sweep(
+        brass,
+        [
+          [-0.034, 0.006, z, 0.01],
+          [-0.029, -0.016, z, 0.009],
+          [-0.019, -0.029, z, 0.011],
+          [0, -0.034, z, 0.013],
+          [0.019, -0.029, z, 0.011],
+          [0.029, -0.016, z, 0.009],
+          [0.034, 0.006, z, 0.01],
+        ],
+        7,
+      );
+      f.box(gold, 0, -0.074, d * 0.083, 0.046, 0.015, 0.006);
+      f.box(iron, 0.031 * d, -0.107, 0.019, 0.054, 0.041, 0.051);
+      f.rock(brass, 0.038 * d, -0.103, -0.009, 0.011, 0.011, 0.007);
+    }
+    f.box(iron, 0, -0.099, 0, 0.058, 0.032, 0.164);
+    if (far) {
+      f.box(belt, 0, 0, 0, 0.042, 0.045, 0.16);
+      if (id === 0) f.rod(gold, 0, 0.063, 0.089, 0.139, 0.045, 0.139, half);
+      else if (id === 1) f.rod(lacquer(0x226b5c), 0, 0.015, 0.125, 0.099, 0.139, 0.099);
+      else f.box(brass, 0, 0.047, 0.106, 0.073, 0.129, 0.032);
+    }
+    mount(parent, f, 0, dock.y, dock.z);
+  }
+  // Release the rail, uncurl the fingers and close them on the stem.
+  // Lift out of both jaws before turning to display the instrument.
   function consultation(parent, id) {
     const device = Art.handcarts.instrument(parent, id);
     if (!device) return null;
+    cradle(parent, id, false);
     const { tool, tick } = device;
     const lift = V(),
       rotation = new T.Quaternion(),
@@ -1263,6 +1376,7 @@ Art.streetcraft = (() => {
       retreat = -1,
       lastGrip = 0,
       lastLift = 0,
+      lastStudy = 0,
       angle = 0;
     const range = (x, a, b) => ease(clamp((x - a) / (b - a)));
     return {
@@ -1270,11 +1384,12 @@ Art.streetcraft = (() => {
       side: 1,
       grasp: 0,
       show: 0,
+      study: 0,
       reset() {
         start = retreat = -1;
-        this.grasp = this.show = 0;
+        this.grasp = this.show = this.study = 0;
       },
-      act(time, m, matrix, held, face, steady) {
+      act(time, m, held, face, steady) {
         if (steady) {
           // The same inspection can be read as a single held pose.
           this.reset();
@@ -1293,10 +1408,14 @@ Art.streetcraft = (() => {
           const age = (time - start) % 8.74;
           this.grasp = range(age, 0.132, 0.582) - range(age, 4.19, 4.72);
           this.show = range(age, 0.657, 1.367) - range(age, 3.426, 4.072);
+          this.study =
+            range(age, 0, 0.423) - range(age, 0.784, 1.525) +
+            range(age, 3.242, 3.963) - range(age, 4.252, 4.918);
         } else {
           if (start >= 0) {
             lastGrip = this.grasp;
             lastLift = this.show;
+            lastStudy = this.study;
             start = -1;
             retreat = time;
           }
@@ -1305,13 +1424,14 @@ Art.streetcraft = (() => {
             const slot = 0.283 * lastLift;
             this.show = lastLift * (1 - range(elapsed, 0, 0.283));
             this.grasp = lastGrip * (1 - range(elapsed, slot, slot + 0.239));
-            if (this.grasp === 0) retreat = -1;
+            this.study = lastStudy * (1 - range(elapsed, 0, 0.264));
+            if (this.grasp === 0 && this.study === 0) retreat = -1;
           }
         }
         const d = this.side,
           show = this.show;
-        tool.position.set(0.226 * d, 0.987, 0.105).applyMatrix4(matrix);
-        tool.quaternion.setFromRotationMatrix(matrix);
+        tool.position.copy(dock);
+        tool.quaternion.identity();
         if (show > 0) {
           const wave = sin(time * 2.171);
           lift.set(
@@ -1319,19 +1439,75 @@ Art.streetcraft = (() => {
             1.354 + 0.04 * cos(time * 3.251),
             0.307 + 0.025 * sin(time * 2.91),
           );
-          tool.position.lerp(lift, show);
-          tool.position.x += 0.068 * d * sin(pi * show);
+          const turn = range(show, 0.111, 1);
+          tool.position.lerp(lift, turn);
+          tool.position.y = dock.y + show * (lift.y - dock.y) + 0.055 * sin(pi * show);
           tilt.set(
             -0.285 + 0.078 * wave,
             0.885 * angle + 0.073 * sin(time * 3.67),
             d * (0.134 + 0.103 * wave),
             "YXZ",
           );
-          tool.quaternion.slerp(rotation.setFromEuler(tilt), show);
+          tool.quaternion.slerp(rotation.setFromEuler(tilt), turn);
         }
         tick(time, m, show);
       },
     };
+  }
+  // Use the same hip, knees and stance from above the city and on foot.
+  // The shafts follow the axle, but the driver's weight stays over the
+  // boots. Rock forward to push up a step, brace to check a descent.
+  function teamster(root, skull, index, far = false, id = null) {
+    if (far && id != null) cradle(root, id, true);
+    const legs = sides.map((d) => leg(root, d, far, false, true));
+    const side = index % 2 ? -1 : 1;
+    const stance = [0.119, 0.102 * side, side > 0 ? 0.161 : 0.089, side > 0 ? 0.083 : 0.178];
+    const width = Art.neighbor.cuts[skull][0],
+      shoulder = Art.neighbor.shoulder(skull, true) - Art.neighbor.hip;
+    const joint = V();
+    function drive(pivot, time, m, pace, pad, face) {
+      const phase = m.phase,
+        now = time + index * 0.749;
+      const lean = sin(phase - 0.127) * pace;
+      const rest = (1 - pace) ** 2;
+      const weight = side * rest * (0.026 + 0.006 * cos(now * 0.926));
+      const rise = -pad.pitch,
+        bank = pad.roll;
+      pivot.position.set(
+        0.019 * lean + 0.281 * bank - weight,
+        0.943 - (0.013 + 0.018 * cos(phase * 2)) * pace + 0.0031 * cos(2.65 * now),
+        -0.025 + 0.005 * lean + 0.152 * rise,
+      );
+      pivot.rotation.set(
+        0.053 + 0.003 * cos(2.21 * now) + pace * (0.039 + 0.014 * sin(phase * 2)) + 1.19 * rise,
+        0.171 * face - 0.042 * lean + 0.018 * sin(now * 0.681) - 1.935 * weight,
+        0.029 * lean + 0.791 * weight - 0.709 * bank,
+      );
+      pivot.updateMatrix();
+      const turn = sin(pi * m.pivot);
+      let drop = 0;
+      for (const f of legs)
+        drop = max(drop, f.target(pivot.matrix, phase, pace, turn, lean, stance, rest, pad));
+      // A tall driver reaching over a tilted outside wheel has to bend
+      // their knees too. Keep a little flex in both elbows at full reach.
+      for (const d of sides) {
+        joint.set(width * d, shoulder, -0.006).applyMatrix4(pivot.matrix);
+        const span = 0.612 ** 2 - (joint.x - 0.248 * d) ** 2 - (joint.z - 0.188) ** 2;
+        drop = max(drop, joint.y - 0.838 - sqrt(max(0, span)));
+      }
+      pivot.position.y -= drop;
+      if (far) {
+        // The distant tunic includes the hip offset in its own vertices.
+        const { hip } = Art.neighbor,
+          e = pivot.matrix.elements;
+        pivot.position.x -= e[4] * hip;
+        pivot.position.y -= e[5] * hip;
+        pivot.position.z -= e[6] * hip;
+      }
+      pivot.updateMatrix();
+      for (const f of legs) f.plant(drop);
+    }
+    return { legs, drive, trail };
   }
   function driver(info) {
     const { delivery, skull, palette, index } = info,
@@ -1343,7 +1519,7 @@ Art.streetcraft = (() => {
     const torso = tunic(pivot, id, palette, delivery.level ?? 1, skull);
     const look = portrait(torso, skull, palette, id, index);
     const arms = sides.map((d) => arm(root, d, id, coat, trim, skull));
-    const legs = sides.map((d) => leg(root, d));
+    const { legs, drive } = teamster(root, skull, index);
     const carriage = Art.handcarts.make(root, delivery, coat);
     const visit = consultation(root, id);
     const chest = new T.Matrix4();
@@ -1356,32 +1532,12 @@ Art.streetcraft = (() => {
       if (held && steady) time = 1.814;
       const phase = m.phase;
       const face = clamp(bearing, -1.155, 1.155);
-      const now = time + index * 0.749;
-      const lean = sin(phase - 0.127) * pace;
-      const lift = cos(phase * 2);
-      pivot.position.set(
-        0.018 * lean,
-        0.943 - (0.013 + 0.018 * lift) * pace + 0.0031 * cos(2.65 * now),
-        0.005 * lean,
-      );
-      pivot.rotation.set(
-        0.053 + 0.003 * cos(2.21 * now) + pace * (0.039 + 0.014 * sin(phase * 2)),
-        0.171 * face - 0.042 * lean + 0.018 * sin(now * 0.681),
-        0.029 * lean,
-      );
-      pivot.updateMatrix();
+      drive(pivot, time, m, pace, info.pad, face);
       torso.updateMatrix();
-      const turn = sin(pi * m.pivot);
-      let drop = 0;
-      for (const foot of legs) drop = max(drop, foot.target(pivot.matrix, phase, pace, turn, lean));
-      pivot.position.y -= drop;
-      pivot.updateMatrix();
       chest.multiplyMatrices(pivot.matrix, torso.matrix);
-      visit?.act(time, m, chest, held, face, steady);
-      const check = (visit?.show || 0) * (0.5 + 0.5 * sin(now * 2.261));
-      look(time, phase, pace, held ? 1 - check * 3.71 : abs(face) * 0.38, held, face, steady);
+      visit?.act(time, m, held, face, steady);
+      look(time, phase, pace, held, face, steady, visit, chest);
       for (const a of arms) a.move(chest, visit);
-      for (const foot of legs) foot.plant(drop);
       cloth();
       carriage.pose(time, m);
       skin();
@@ -1501,5 +1657,5 @@ Art.streetcraft = (() => {
     rig.paint(time, u.haul, held ? 0 : u.haul.pace, held, glance, visitor?.steady);
     return true;
   }
-  return { work, focus, walker, resident, fingers, prune, glass, reach, drape, hat };
+  return { work, focus, walker, teamster, resident, fingers, prune, glass, reach, drape, hat };
 })();

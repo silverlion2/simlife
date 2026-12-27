@@ -833,8 +833,12 @@ Art.lockspan = (() => {
       if (previous.userData.bridge === key) return;
       if (view.stroll?.inspect === previous) view.stroll.inspect = null;
       Art.release(previous);
+      Art.streetcraft?.prune(view.people);
     }
-    if (!schedule) return;
+    if (!schedule) {
+      if (previous) view.people.userData.refreshBerths();
+      return;
+    }
     const { nodes, from, to } = schedule,
       way = FrostCivic.path(nodes);
     way.push({ x: -11.4, z: -17.05 }, { x: x0, z: -17.64 }, { x: x0, z: -18.28 });
@@ -844,7 +848,9 @@ Art.lockspan = (() => {
         to,
         nodes,
         way,
+        bridge: true,
         kind: ["wheat", "goods", "cloth"][w.shift],
+        cargo: [1, 16, 8][w.shift],
         coat: colors[w.shift],
         lane: 0.122,
         speed: schedule.cost <= 3 ? 1.77 : 1.325,
@@ -853,6 +859,7 @@ Art.lockspan = (() => {
     );
     porter.userData.bridge = key;
     view.people.add(porter);
+    view.people.userData.refreshBerths();
   }
   function install(view) {
     service(view);

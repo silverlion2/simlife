@@ -154,6 +154,122 @@ Art.traffic = (() => {
     }
     stream.finish();
   }
+  // The city-side approach fans around the gate. The warehouse apron
+  // doubles as a loading bay. Both join the span outside the existing
+  // lamps. Each course is [Z, walking height, near X, far X], mirrored.
+  const apron = [
+    [
+      [17.66, 0.089, 0.647, 2.784], [18.39, 0.148, 0.681, 3.728],
+      [18.88, 0.237, 0.806, 4.323], [19.617, 0.406, 1.18, 5.397],
+      [20.031, 0.497, 1.535, 5.625], [20.636, 0.641, 2.273, 5.739],
+      [20.84, 0.668, 2.273, 5.799], [21.572, 0.668, 2.273, 5.849],
+    ],
+    [
+      [17.981, 0.086, 10.961, 11.606], [18.436, 0.207, 10.676, 11.635],
+      [18.871, 0.299, 10.228, 11.896], [19.19, 0.377, 9.981, 12.162],
+      [19.536, 0.438, 9.86, 12.216], [20.264, 0.487, 9.857, 12.234],
+      [20.933, 0.668, 10.112, 11.772], [21.572, 0.668, 9.931, 11.772],
+    ],
+    [
+      [21.572, 0.668, 2.273, 11.772], [22.37, 0.668, 2.357, 11.714],
+      [23.58, 0.668, 2.733, 11.333], [24.573, 0.668, 3.803, 10.244],
+    ],
+  ];
+  function slipway(x, z, ease = 0) {
+    const u = Math.abs(x);
+    const rows = apron[z >= 21.572 ? 2 : u < 7 ? 0 : 1];
+    if (z < rows[0][0] - ease || z > rows[rows.length - 1][0]) return 0;
+    let i = 1;
+    while (z > rows[i][0]) i++;
+    const a = rows[i - 1], b = rows[i];
+    const t = Math.max(0, (z - a[0]) / (b[0] - a[0]));
+    const left = a[2] + (b[2] - a[2]) * t, right = a[3] + (b[3] - a[3]) * t;
+    const margin = Math.min(u - left, right - u, z - rows[0][0]);
+    const y = a[1] + (b[1] - a[1]) * t;
+    if (!ease) return margin < 0 ? 0 : y;
+    // The visitor can cross the side of the ramp. Ease from the stones
+    // in that case. A wheel on the timber stays on the actual grade.
+    const q = Math.max(0, Math.min(1, 0.5 + margin / ease));
+    return y * q * q * (3 - 2 * q);
+  }
+  function timberQuay(f, d) {
+    const damp = tile(0, 0x735449), heart = tile(0, 0x936e56);
+    const band = alloy(0x82776a), nail = alloy(0xa58662);
+    const palette = [oak, heart, damp, heart, oak, heart, heart];
+    let count = 0;
+    // Each skewed cross-board has its own end grain, caulked seam and
+    // wear. No unmodelled cracks for the point sampler to fall through.
+    for (const rows of apron) for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1], b = rows[i];
+      const n = Math.max(1, Math.round((b[0] - a[0]) / 0.249));
+      const point = (t, u, drop = 0) => {
+        const l = a[2] + t * (b[2] - a[2]);
+        const r = a[3] + t * (b[3] - a[3]);
+        return [d * (l + (r - l) * u), a[1] + t * (b[1] - a[1]) - drop, a[0] + t * (b[0] - a[0])];
+      };
+      const face = (m, pts) => f.face(m, d > 0 ? pts : pts.reverse());
+      for (let j = 0; j < n; j++) {
+        const t = j / n, h = (j + 1) / n;
+        const inset = t + 0.043 / n;
+        const m = ++count;
+        const joints = rows === apron[2] ? (m % 2 ? [0, 0.41, 0.75, 1] : [0, 0.26, 0.64, 1]) : [0, 1];
+        face(post, [point(t, 0), point(inset, 0), point(inset, 1), point(t, 1)]);
+        for (let p = 1; p < joints.length; p++) {
+          const u = joints[p - 1], v = joints[p];
+          const paint = palette[(m + 2 * p) % palette.length];
+          const pts = [point(inset, u), point(h, u), point(h, v), point(inset, v)];
+          const row = ((m * 3 + p) % 7) * 0.119;
+          const uv = [[0, row], [0, row + 0.151], [1, row + 0.151], [1, row]];
+          f.face(paint, d > 0 ? pts : pts.reverse(), d > 0 ? uv : uv.reverse(), [0.78, 1, 1.08, 0.84]);
+        }
+        for (const u of [0, 1]) {
+          const edge = [point(t, u), point(t, u, 0.132), point(h, u, 0.132), point(h, u)];
+          face(m % 2 ? damp : heart, u === 0 ? edge : edge.reverse());
+          if (m % 3 !== 1) continue;
+          const pin = point((j + 0.5) / n, u ? 0.97 : 0.03, -0.002);
+          f.box(nail, ...pin, 0.034, 0.009, 0.034);
+        }
+      }
+      for (const u of [0, 1]) {
+        f.beam(post, point(0, u, 0.154), point(1, u, 0.154), 0.161, 0.147);
+        f.beam(band, point(0, u, 0.028), point(1, u, 0.028), 0.048, 0.039);
+      }
+      // Keep the cleats at the sides of the ramps below ankle height.
+      if (a[1] < b[1]) for (const u of [0, 1]) {
+        const pt = point(0.5, u, 0.094);
+        f.box(iron, ...pt, 0.184, 0.217, 0.085);
+        f.box(band, ...pt, 0.194, 0.044, 0.097);
+      }
+    }
+    f.box(post, 7.024 * d, 0.524, 24.546, 6.668, 0.219, 0.168);
+    f.box(heart, 7.024 * d, 0.59, 24.566, 6.513, 0.101, 0.163);
+    f.box(band, 7.024 * d, 0.654, 24.555, 6.48, 0.043, 0.093);
+    f.box(damp, 7.89 * d, 0.578, 21.567, 4.119, 0.144, 0.098);
+    // Leave the bow of the sheltered skiff clear under the west quay.
+    const knots = [[2.259, 22.166], [3.773, 24.528], [5.957, 24.603], [8.143, 24.603], [10.28, 24.52], [11.8, 22.166]];
+    for (let i = 0; i < knots.length; i++) {
+      const [u, z] = knots[i], x = u * d;
+      const hull = d < 0 && i === 1;
+      const mooring = i !== 2 && i !== 3;
+      const base = hull ? 0.457 : -0.543, top = mooring ? 0.987 : 0.787;
+      f.rod(post, x, (top + base) / 2, z, 0.217, top - base, 0.217);
+      f.rod(iron, x, top - 0.051, z, 0.246, 0.088, 0.246);
+      f.rod(band, x, top - 0.017, z, 0.252, 0.024, 0.252);
+      if (mooring) f.rod(bronze, x, 0.751, z, 0.233, 0.051, 0.233);
+      if (!hull) {
+        f.beam(heart, [x, -0.182, z], [x + (u < 7 ? 1 : -1) * d * 0.691, 0.481, z - 0.384], 0.139);
+        f.rod(iron, x, 0.204, z, 0.232, 0.081, 0.232);
+      }
+    }
+    for (const u of [3.768, 10.316]) {
+      const s = u < 7 ? -d : d;
+      const x = u * d;
+      f.sweep(heart, [[x, 0.852, 24.553, 0.032], [x + 0.462 * s, 0.729, 24.034, 0.027],
+        [x + 0.91 * s, 0.773, 23.654, 0.024]], 5);
+      f.rod(post, x + 0.91 * s, 0.607, 23.654, 0.168, 0.511, 0.168);
+      f.rod(band, x + 0.91 * s, 0.832, 23.654, 0.187, 0.05, 0.187);
+    }
+  }
   function streets(g) {
     const s = g.s,
       c = s.civic;
@@ -180,7 +296,7 @@ Art.traffic = (() => {
           f.rock(iron, x, 0.139, z, 0.255, 0.074, 0.255);
         }
       }
-      if (outer) {
+      if (outer && z < 15) {
         const zz = C.crossing(z);
         // Cross the avenue through the same gates used by deliveries.
         for (let j = 0; j < 14; j++)
@@ -250,6 +366,7 @@ Art.traffic = (() => {
         }
       }
     }
+    if (g.hall >= 4 && c.open) for (const d of both) timberQuay(f, d);
     Art.seasonal?.decorate(f, s);
     Art.patrol.posts(f, s);
     return Art.patina?.bake(f) ?? f.bake();
@@ -275,7 +392,7 @@ Art.traffic = (() => {
         [0.27, oak],
       ])
         wheel.hoop(m, 0, 0, 0, r, 0.031, 0, pi / 2, 0, 17);
-      wheel.rod(bronze, 0, 0, 0, 0.145, 0.126, 0.151, 0, 0, pi / 2);
+      wheel.rod(bronze, -0.012 * d, 0, 0, 0.145, 0.102, 0.151, 0, 0, pi / 2);
       for (let j = 0; j < 4; j++) {
         const a = (pi * j) / 4,
           y = 0.27 * Math.sin(a),
@@ -993,6 +1110,204 @@ Art.traffic = (() => {
   // The service itinerary remains an arc-length clock shared with the
   // south quay and bridge. Pivot about the midpoint between driver and axle,
   // rather than swinging the load in a full circle around planted feet.
+  // The last row has a real breakwater and deep, rotating shop fronts.
+  // The carts pass one another on two curved plank tracks outboard of
+  // the lamps. Each approach starts and ends on its original stone road.
+  const slip = 17.76, dock = 3.235, quayLine = 11.014, bendZ = 21.002;
+  // A through delivery still has to pass a shop on either side of
+  // the old kerb. Probe the actual masonry after a city edit, once
+  // per waterfront, then hold that line until the next rebuild.
+  const loading = new WeakMap();
+  function access(paving, side) {
+    if (!paving?.high) return 11.4;
+    let pair = loading.get(paving);
+    if (!pair) loading.set(paving, (pair = []));
+    const i = Number(side > 0);
+    if (pair[i] != null) return pair[i];
+    let pick = 11.4, cost = Infinity;
+    for (let j = -6; j <= 6; j++) {
+      const x = 11.4 + j * 0.073;
+      let total = Math.abs(j) * 0.004;
+      for (const z of [15.833, 16.721, 17.606, 18.491]) {
+        const obstacle = paving.high(x * side, z, 0.482);
+        total += Math.max(0, obstacle - (z > 18 ? 0.352 : 0.193));
+      }
+      if (total < cost) {
+        pick = x;
+        cost = total;
+      }
+    }
+    return (pair[i] = pick);
+  }
+  const tracks = [];
+  function track(inside) {
+    const id = Number(inside);
+    if (tracks[id]) return tracks[id];
+    const a = inside ? 5 : 2.965, u = inside ? 1.617 : 1.503;
+    const b = quayLine;
+    const radius = inside ? 1.31 : 2.742, bend = inside ? 20.932 : 21.008;
+    const last = bendZ;
+    const other = bend + radius - last;
+    const line = [];
+    let length = 0;
+    function push(x, z, yaw) {
+      const prev = line[line.length - 1];
+      if (prev) length += Math.hypot(x - prev.x, z - prev.z);
+      line.push({ x, z, yaw, at: length });
+    }
+    // Flare the entrance lanes around the existing masonry bollard.
+    for (let j = 0; j <= 32; j++) {
+      const t = j / 32;
+      const flare = inside ? 0.49 : -0.49;
+      const arc = Math.sin(pi * t) ** 2;
+      const slope = pi * Math.sin(2 * pi * t) * (1 - t) - arc;
+      const angle = Math.atan2((a - u) * 6 * t * (1 - t) + flare * slope, bend - slip);
+      push(u + (a - u) * t * t * (3 - 2 * t) + flare * arc * (1 - t), slip + (bend - slip) * t, angle);
+    }
+    for (let j = 1; j <= 24; j++) {
+      const angle = (j * pi) / 48;
+      push(a + radius * (1 - Math.cos(angle)), bend + radius * Math.sin(angle), angle);
+    }
+    for (let j = 24; j <= 48; j++) {
+      const angle = (j * pi) / 48;
+      push(b - other * (1 + Math.cos(angle)), last + other * Math.sin(angle), angle);
+    }
+    push(b, slip, pi);
+    return (tracks[id] = { line, length });
+  }
+  function plankRoute(legs, lane, length) {
+    const segments = [];
+    let origin = -1, endstop = Infinity;
+    let offset = 0, start = 0, outward = 0, inward = 0, turn = 0;
+    for (const { a, b, len } of legs) {
+      if (a.z < slip && b.z >= slip) start = offset + (slip - a.z);
+      if (a.z >= slip && b.z < slip) {
+        const end = offset + (a.z - slip);
+        const side = Math.sign(a.x), outer = Math.abs(a.x) > 5;
+        const span = end - start;
+        // End-of-line cargo goes to the outer lot's new loading apron.
+        // Only through traffic needs to pass between the shop fronts.
+        const terminal = outer ? length - end < 1.061 : start < 1.061;
+        if (terminal && outer) endstop = end;
+        if (terminal && !outer) origin = start;
+        const cut = terminal ? dock : 0;
+        const near = track(true).length - cut - span + pi * lane;
+        const far = track(false).length - cut - span - pi * lane;
+        segments.push({ start, end, span, side, outer, near, far, cut });
+        outward += outer === (side > 0) ? near : far;
+        inward += outer !== (side > 0) ? near : far;
+        turn += outer === (side > 0) ? pi : -pi;
+      }
+      offset += len;
+    }
+    return { segments, outward, inward, turn, origin, endstop };
+  }
+  function plankPose(road, out, cycle, along, back, lane) {
+    // One clock for both tracks. Keep every original unloading time and
+    // count revolutions over the distance actually covered on each track.
+    let extra = cycle * (road.outward + road.inward) + (back ? road.outward : 0);
+    let turn = back ? road.turn : 0;
+    out.berth = along <= road.origin || along >= road.endstop;
+    out.on = false;
+    out.shift = out.swing = 0;
+    for (let i = 0; i < road.segments.length; i++) {
+      const seg = road.segments[i];
+      const d = back ? seg.end - along : along - seg.start;
+      if (d <= 0) continue;
+      const forward = seg.outer !== back;
+      const inside = forward === (seg.side > 0);
+      if (d >= seg.span) {
+        extra += inside ? seg.near : seg.far;
+        turn += inside ? pi : -pi;
+        continue;
+      }
+      const rail = track(inside);
+      const run = rail.length - seg.cut;
+      const at = run * (forward ? d / seg.span : 1 - d / seg.span);
+      let lo = 0, hi = rail.line.length - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rail.line[mid].at > at) hi = mid;
+        else lo = mid;
+      }
+      const a = rail.line[lo], b = rail.line[hi];
+      const k = (at - a.at) / (b.at - a.at);
+      const yaw = a.yaw + k * (b.yaw - a.yaw);
+      const old = Math.acos(Math.cos(out.yaw)) * (inside ? 1 : -1);
+      out.x = seg.side * (a.x + k * (b.x - a.x));
+      out.z = a.z + k * (b.z - a.z);
+      out.yaw += seg.side * (forward ? yaw : yaw - pi) - old;
+      out.on = true;
+      out.street = !seg.cut && at >= rail.line[rail.line.length - 2].at;
+      // Move the turn centre towards the axle on the bends. The load
+      // should clear the lights as readily as the wheels do.
+      const fade = Math.min(1, at * 0.44, (run - at) * 1.28);
+      turn += old;
+      out.swing = pi * d / seg.span - Math.abs(old);
+      out.shift = 0.225 * fade * fade * (3 - 2 * fade);
+      extra -= out.shift;
+      extra += (run / seg.span - 1) * d + lane * old;
+    }
+    out.stride = extra - lane * turn;
+    return extra;
+  }
+  // Aim the shafts through the actual missing blocks of the parapet.
+  // The eastern and western quays have matching openings. The one by
+  // the lantern is only 95 cm at the feet, so centre the axle and line
+  // up well before the leading corner reaches the post on either trip.
+  const fair = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const pinch = (z) => fair((2.94 - Math.abs(z)) / 2.15);
+  function through(x, z, out, lane = 0.21) {
+    out.x = x;
+    out.z = z;
+    out.width = 1;
+    const u = Math.abs(x);
+    if (u >= 7.89 || z > slip) return;
+    const alley = fair((7.89 - u) / 1.98), bend = fair((7.89 - u) / 5.21);
+    const arch = fair((z - 16.7) / 1.06);
+    const lamp = pinch(z - 6.27);
+    const verge = 0.461 * fair((Math.abs(z) - 1.68) / 2.82);
+    const pull = Math.max(
+      verge + Math.max(0.411 * pinch(z + 9.55), 0.318 * pinch(z + 5.8), 0.411 * pinch(z - 12.97), 0.589 * lamp),
+      0.895 * fair((4.36 - Math.abs(z - 3.318)) / 2.31),
+      1.176 * fair((z - 13.6) / 2.22),
+    );
+    out.x -= Math.sign(x) * (pull * (1 - arch) + 0.38 * arch) * Math.min(1, u / 1.94) * bend;
+    out.z -= 0.052 * alley * lamp;
+    out.width = (1 - fair((u - 1.94) / 0.531) * alley) * (1 - arch * (1 - 0.057 / lane));
+  }
+  // Keep the same route, load clock and stops, but count the metres
+  // actually rolled and walked. Build this small arc table only once.
+  function alleys(legs, length) {
+    const n = Math.ceil(length * 8);
+    const metres = new Float32Array(n + 1);
+    const line = { x: 0, z: 0, width: 1, adjust };
+    let first = 0, index = 0, correction = 0;
+    let px, pz, ox, oz;
+    for (let i = 0; i <= n; i++) {
+      const along = length * i / n;
+      while (index + 1 < legs.length && along > first + legs[index].len) first += legs[index++].len;
+      const { a, b, len } = legs[index];
+      const k = (along - first) / len;
+      const x = a.x + k * (b.x - a.x), z = a.z + k * (b.z - a.z);
+      through(x, z, line);
+      if (i && z <= slip && oz <= slip) {
+        correction += Math.hypot(px - line.x, pz - line.z) - Math.hypot(ox - x, oz - z);
+      }
+      px = line.x;
+      pz = line.z;
+      ox = x;
+      oz = z;
+      metres[i] = correction;
+    }
+    function adjust(along, back, cycle) {
+      const k = along * n / length;
+      const i = Math.min(n - 1, Math.max(0, Math.floor(k)));
+      const shift = metres[i] + (k - i) * (metres[i + 1] - metres[i]);
+      return (cycle + Number(back)) * 2 * metres[n] + (back ? -shift : shift);
+    }
+    return line;
+  }
   function journey(group, delivery, index) {
     const source = delivery.way ?? C.path(delivery.nodes);
     const way = source.filter(
@@ -1062,11 +1377,19 @@ Art.traffic = (() => {
       moving = length / speed + rest * stops.length;
     const half = moving + pause,
       lane = delivery.lane ?? 0.21;
+    // The drawbridge extends a city itinerary by three private waypoints.
+    // Keep its narrower lane until it meets the shared plank entrance.
+    const town = delivery.bridge || (!delivery.way && delivery.lane == null);
+    const chicane = town && source.some((p) => Math.abs(p.x) < 7.89) ? alleys(legs, length) : null;
+    const ramp = town && source.some((p) => p.z > 20)
+      ? plankRoute(legs, lane, length) : null;
+    const pose = ramp ? { x: 0, z: 0, yaw: 0, on: false, street: false, berth: false, shift: 0, swing: 0, stride: 0 } : null;
     const trolleyModel = trolley(delivery.kind, delivery.ward, delivery.cargo);
     trolleyModel.position.set(0, 0, 1.177);
     group.add(trolleyModel);
     const motion = (group.userData.haul = {
       cart: trolleyModel,
+      waterfront: !!ramp,
       distance: 0,
       pace: 0,
       heading: 0,
@@ -1149,16 +1472,49 @@ Art.traffic = (() => {
         pace = Math.max(ease(u), Math.sin(turn * pi) * 0.84);
         pivoting = turn;
       }
-      const yaw = roll + (back ? pi : 0) + pi * turn;
+      const original = roll + (back ? pi : 0) + pi * turn;
+      let yaw = original, extra = 0, offset = lane;
+      if (ramp) {
+        pose.yaw = original;
+        extra = plankPose(ramp, pose, cycle, along, back, lane);
+        if (pose.on) {
+          x = pose.x;
+          z = pose.z;
+          yaw = pose.yaw;
+          offset = 0;
+          if (pose.street) {
+            const side = Math.sign(x);
+            const sweep = side * (access(group.parent?.userData.paving, side) - quayLine);
+            const q = smooth((bendZ - z) / 2.183);
+            x += sweep * ease(q);
+            yaw -= Math.atan(sweep * 6 * q * (1 - q) / 2.183);
+          }
+        } else if (Math.abs(x) > 9.87 && z > 15.05) {
+          if (pose.berth) z += dock;
+          const neck = ease(smooth((Math.abs(x) - 9.87) / 1.53)) * ease(smooth((z - 15.05) / 1.65));
+          const side = Math.sign(x);
+          const depot = pose.berth
+            ? quayLine + 0.044 * ease(smooth((slip + dock - z) / 1.06))
+            : access(group.parent?.userData.paving, side);
+          x += side * (depot - 11.4) * neck;
+          offset *= 1 - neck;
+        }
+      }
+      if (chicane && !pose?.on) {
+        through(x, z, chicane, lane);
+        x = chicane.x;
+        z = chicane.z;
+        offset *= chicane.width;
+      }
       const co = Math.cos(yaw),
         si = Math.sin(yaw);
       // On the southern quay both the driver and the cart are smaller.
       // Follow the same centre line in world metres, count revolutions
       // and strides in local metres so neither tyre nor foot slides.
       const scale = group.scale.z;
-      const pivot = 0.5885 * scale;
-      const px = x + lane * co - pivot * si,
-        pz = z - lane * si - pivot * co;
+      const pivot = 0.5885 * scale + (pose?.shift || 0);
+      const px = x + offset * co - pivot * si,
+        pz = z - offset * si - pivot * co;
       // A waiting vehicle needs the swept shape of a bend, including
       // depot turns. Read the same centre line without moving any joint,
       // clock or wheel. Ordinary travel takes the direct path below.
@@ -1175,10 +1531,10 @@ Art.traffic = (() => {
       group.position.set(px, 0.024, pz);
       motion.pivot = pivoting;
       group.rotation.y = yaw;
-      const arc = cycle * 2 * length + (back ? 2 * length - along : along);
+      const arc = cycle * 2 * length + (back ? 2 * length - along : along) + (chicane?.adjust(along, back, cycle) || 0);
       const yawTotal = cycle * tau + yaw - legs[0].yaw;
       const turns = cycle * 2 * (swing + pi) + (back ? swing * 2 - bearing + pi : bearing) + pi * turn;
-      motion.distance = (arc - lane * yawTotal) / scale;
+      motion.distance = (arc - lane * (cycle * tau + original - legs[0].yaw) + extra) / scale;
       motion.heading = yawTotal;
       motion.depot = delay;
       // Transfer during the stop, while the shafts turn through the
@@ -1194,7 +1550,7 @@ Art.traffic = (() => {
         trolleyModel.userData.hold(motion.load);
       }
       motion.pace = pace * (motion.rate ?? 1);
-      motion.phase = ((arc / scale + 0.473 * turns) * tau) / 1.094;
+      motion.phase = (((arc + (pose?.stride || 0)) / scale + 0.473 * (turns + (pose?.swing || 0))) * tau) / 1.094;
       trolleyModel.userData.roll(motion.distance, yawTotal);
       group.userData.knee = Math.cos(motion.phase) * motion.pace;
       return Math.sin(motion.phase) * motion.pace;
@@ -1485,5 +1841,5 @@ Art.traffic = (() => {
     pole.userData.badge = badge;
     return pole;
   }
-  return { streets, journey, standard, trolley, payload, stow, waterLoad, spray };
+  return { streets, slipway, journey, standard, trolley, payload, stow, waterLoad, spray };
 })();

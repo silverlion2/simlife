@@ -466,6 +466,91 @@ Art.neighbor = (() => {
   function traits(portrait = false) {
     return { eyes: new Form(), mouth: new Form(), chin: new Form(), brows: new Form(), portrait };
   }
+  // The pump crew have a swept copper helmet. All fittings, including
+  // the crown ridge and brow studs, take their anchors from that shell.
+  function firehelm(f, close) {
+    const copper = alloy(0x914b2f),
+      lip = alloy(0xbe8b53);
+    const cuts = close ? 36 : 18;
+    const head = plate(
+      f,
+      copper,
+      [
+        [0.046, 0.17, 0.181, -0.027, 0.107, 0.009],
+        [0.059, 0.173, 0.18, -0.022, 0.1, 0.007],
+        [0.081, 0.154, 0.159, -0.012, 0.058, 0.005],
+        [0.106, 0.151, 0.154, -0.007, 0.032, 0.004],
+        [0.151, 0.135, 0.14, -0.002, 0.015],
+        [0.191, 0.099, 0.109, 0, 0.005],
+        [0.212, 0.054, 0.066],
+        [0.22, 0.013, 0.029],
+        [0.221, 0, 0],
+      ],
+      cuts,
+    );
+    head.edge(0, lip, 0.0054);
+    head.edge(2, bronze, 0.0042);
+    if (close) head.edge(3, lip, 0.0021);
+    const liner = (a) => {
+      const [x, y, z] = head.point(0, a);
+      return [0.681 * x, y + 0.008, 0.681 * z];
+    };
+    for (let j = 1; j <= cuts; j++) {
+      const a = (tau * (j - 1)) / cuts,
+        b = (tau * j) / cuts;
+      f.face(leather, [head.point(0, b), head.point(0, a), liner(a), liner(b)]);
+    }
+    // Pressed comb. Its broad foot lies against the lacquer along the
+    // whole seam and folds down beyond the crown to protect the nape.
+    const spine = [
+      [3.75, 0, 0.007],
+      [4.24, 0, 0.031],
+      [5, 0, 0.042],
+      [6, 0, 0.046],
+      [7, 0, 0.044],
+      [7, pi, 0.04],
+      [6, pi, 0.033],
+      [5, pi, 0.026],
+      [4, pi, 0.017],
+      [3, pi, 0.006],
+    ].map(([k, a, h]) => {
+      const [, y, z] = head.line(k, a);
+      return { y, z, h };
+    });
+    const fin = ({ y, z, h }, d, tip) =>
+      tip ? [d * 0.006, y + h, z * 1.055] : [d * 0.017, y - 0.004, z * 0.963];
+    for (const d of both) {
+      for (let j = 1; j < spine.length; j++) {
+        const a = spine[j - 1],
+          b = spine[j];
+        const face = [fin(a, d, false), fin(b, d, false), fin(b, d, true), fin(a, d, true)];
+        f.face(bronze, d > 0 ? face : face.reverse(), undefined, [0.52, 0.69, 0.943, 1.03]);
+        if (d < 0)
+          f.face(lip, [fin(a, -1, true), fin(a, 1, true), fin(b, 1, true), fin(b, -1, true)]);
+      }
+      if (close)
+        f.sweep(lip, spine.map((r) => [...fin(r, d, true), 0.0032]), 5);
+      for (const a of [0.794, 2.072]) {
+        const points = [];
+        for (let k = 3; k <= 7; k++) points.push([...head.point(k, a * d, 0.002), k === 7 ? 0.001 : 0.004]);
+        f.sweep(lip, points, close ? 6 : 4);
+      }
+      const n = close ? 7 : 3;
+      for (let j = 0; j < n; j++) {
+        const a = d * (0.33 + (j * 2.454) / (n - 1));
+        f.rock(lip, ...head.line(2.54, a, 0.002), 0.014, 0.013, 0.014);
+      }
+    }
+    // Flame on the brow. Project its backing and rolled edge onto the
+    // same taper so the emblem still meets the shell in profile.
+    const edge = [[2.15, 0], [2.7, 0.222], [3.81, 0.257], [4.27, 0], [3.81, -0.257], [2.7, -0.222]];
+    const tag = edge.map(([k, a]) => head.line(k, a, 0.006));
+    const centre = head.line(3.29, 0, 0.014);
+    for (let j = 0; j < tag.length; j++) f.face(steel, [centre, tag[j], tag[(j + 1) % tag.length]]);
+    f.sweep(lip, [...tag, tag[0]].map((p) => [...p, 0.004]), 5);
+    leaf(f, lip, pearl, [0, 0.108, 0.177], [0.008, 0.153, 0.156], 0.019);
+    leaf(f, gold, bronze, [-0.006, 0.11, 0.176], [-0.02, 0.134, 0.164], 0.008);
+  }
   function spectacles(f, portrait) {
     const wire = alloy(0xa87c43);
     const n = portrait ? 28 : 12;
@@ -627,53 +712,8 @@ Art.neighbor = (() => {
         warhelm(f, i, features?.portrait);
         return f;
       }
-      const armor = chased(0x884527),
-        crown = alloy(0xc29259);
-      f.turn(
-        armor,
-        0,
-        0,
-        0,
-        [
-          [0.049, 0.181],
-          [0.062, 0.18],
-          [0.106, 0.147],
-          [0.155, 0.131],
-          [0.203, 0.08],
-          [0.219, 0.03],
-          [0.22, 0],
-        ],
-        1.059,
-        22,
-        -0.093,
-      );
-      f.hoop(crown, 0, 0.056, 0, 0.181, 0.007, pi * 0.5 - 0.093);
-      f.sweep(
-        crown,
-        [
-          [0, 0.073, 0.188, 0.011],
-          [0, 0.144, 0.127, 0.01],
-          [0, 0.206, 0.052, 0.008],
-          [0, 0.22, -0.011, 0.009],
-          [0, 0.192, -0.081, 0.006],
-        ],
-        7,
-      );
-      crest(f, gold, pearl, 0xffbe5d, 0, 0.125, 0.157, 0.033, 8);
-      {
-        f.sweep(
-          gold,
-          [
-            [0, 0.118, 0.147, 0.009],
-            [0, 0.248, 0.086, 0.027],
-            [0, 0.255, -0.046, 0.028],
-            [0, 0.148, -0.137, 0.012],
-          ],
-          8,
-        );
-        f.hoop(gold, 0, 0.089, 0, 0.161, 0.006, pi * 0.5 - 0.093);
-        return f;
-      }
+      firehelm(f, features?.portrait);
+      return f;
     } else if (i === 2 && features?.portrait) {
       Art.visage.hood(f, style, duty === 1);
     } else if (i === 2) {

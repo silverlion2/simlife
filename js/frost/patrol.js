@@ -44,6 +44,135 @@ Art.patrol = (() => {
       f.beam(c, p(-0.08, 0.651), p(0.612, 0.087), r * 0.421, 0.036);
     }
   }
+  // A carter keeps the manifest in a gusseted leather case, independent
+  // of the actual goods being loaded and unloaded on the cart.
+  function manifest(f, close, strap, saddle, scuff, brass) {
+    const n = close ? 10 : 4;
+    const cut = (w, y, z, arc, v = 0) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const a = (2 * i) / n - 1;
+        return [a * w, y + v * Math.abs(a) + 0.006 * a, z + arc * a * a];
+      });
+    const body = [
+      cut(0.114, 0.879, -0.141, 0.041),
+      cut(0.121, 0.892, -0.227, 0.022),
+      cut(0.135, 0.929, -0.237, 0.018),
+      cut(0.138, 1.048, -0.236, 0.022),
+      cut(0.131, 1.08, -0.19, 0.012),
+      cut(0.119, 1.093, -0.125, 0.012),
+    ];
+    const lip = [
+      cut(0.011, 0.937, -0.246, 0.003),
+      cut(0.129, 0.982, -0.253, 0.027, 0.023),
+      cut(0.137, 1.059, -0.236, 0.02, -0.006),
+      cut(0.133, 1.091, -0.186, 0.011, -0.002),
+    ];
+    const seam = (path, depth = 0.004) =>
+      f.sweep(scuff, path.map(([x, y, z]) => [x, y, z - 0.003, depth]), close ? 5 : 4);
+    for (const rows of [body, lip]) {
+      for (let j = 1; j < rows.length; j++) {
+        const a = rows[j - 1],
+          b = rows[j];
+        for (let i = 0; i < n; i++)
+          f.face(rows === body ? strap : saddle, [a[i], b[i], b[i + 1], a[i + 1]], undefined, [
+            0.711 + 0.112 * Math.cos(i * 4.73),
+            0.93,
+            0.81,
+            0.762,
+          ]);
+        if (rows !== body) continue;
+        for (const end of [0, n]) {
+          const side = [a[end], b[end], [b[end][0], b[end][1], -0.104], [a[end][0], a[end][1], -0.104]];
+          f.face(j === 1 ? strap : saddle, end ? side : side.reverse());
+        }
+      }
+      for (const end of [0, n]) seam(rows.map((r) => r[end]));
+    }
+    seam(lip[1]);
+    for (const d of sides) {
+      f.box(strap, 0.093 * d, 1.086, -0.182, 0.047, 0.047, 0.063, -0.162);
+      f.box(brass, 0.093 * d, 1.093, -0.212, 0.051, 0.018, 0.013, -0.161);
+    }
+    f.rod(brass, 0, 0.972, -0.259, 0.057, 0.011, 0.057, pi / 2);
+    f.rod(Art.lacquer(0x80251c), 0, 0.972, -0.269, 0.043, 0.014, 0.043, pi / 2);
+    if (!close) return;
+    f.box(brass, 0, 0.972, -0.277, 0.018, 0.018, 0.006, 0, 0, pi / 4);
+    for (const d of sides) {
+      f.rock(brass, 0.113 * d, 1.028, -0.235, 0.017, 0.018, 0.013);
+      seam(body.map((r) => r[d > 0 ? n - 1 : 1]).slice(1, 3), 0.0028);
+      f.box(saddle, 0.141 * d, 0.966, -0.168, 0.009, 0.021, 0.081, 0.143);
+    }
+    for (let j = 1; j <= n; j++) {
+      const a = lip[1][j - 1],
+        b = lip[1][j];
+      const point = (t) => [
+        a[0] + t * (b[0] - a[0]),
+        a[1] + t * (b[1] - a[1]) + 0.012,
+        a[2] + t * (b[2] - a[2]) - 0.003,
+      ];
+      f.beam(0xc8a771, point(0.11), point(0.64), 0.0026, 0.0028);
+    }
+  }
+  // The driver bends far enough to show the nape in the inspection
+  // camera. Keep the base tucked into all four collars. Narrow the throat
+  // just below the jaw and give the two tendons a muted line of light.
+  function throat(f, skin, id, close = false) {
+    const collar = id === 0 ? 1.236 : id === 2 ? 1.259 : id === 1 ? 1.273 : 1.291;
+    const waist = id === 0 ? 0.071 : 0.068;
+    const rings = [
+      [1.192, 0.094],
+      [collar - 0.003, 0.077],
+      [1.316, waist],
+      [1.369, 0.081],
+      [1.394, 0.078],
+    ];
+    if (close) {
+      rings.splice(2, 0, [(1.316 + collar) / 2, waist + 0.003]);
+      rings.splice(4, 0, [1.342, waist + 0.004]);
+    }
+    const b = f.start(skin);
+    const start = b.p.length;
+    f.turn(skin, 0, 0, 0, rings, 0.968, close ? 18 : 8);
+    for (let i = start; i < b.p.length; i += 3) {
+      const u = Math.max(0, (b.p[i + 1] - collar) / (1.394 - collar));
+      const a = Math.atan2(Math.abs(b.p[i]), b.p[i + 2]) - 0.454 - 1.272 * u;
+      const sinew = Math.sin(Math.PI * u) * Math.exp(-7.1 * a * a);
+      const value = 0.676 - 0.248 * u + 0.148 * Math.sin(Math.PI * u) + 0.173 * sinew;
+      b.p[i] *= 1 + sinew * 0.065;
+      b.p[i + 2] += 0.012 * u;
+      for (let k = 0; k < 3; k++) b.c[i + k] *= value;
+    }
+  }
+  // Finish the coat from the last ring of the shoulders to the neck.
+  // The welt shares both contours of the fabric. A lower crew neck lets
+  // the fire officer bend to read a manometer without burying his beard.
+  function tailoring(f, id, cloth, rim, close = false) {
+    const n = close ? 18 : 12;
+    const strip = (paint, profile) => f.turn(paint, 0, 0, 0, profile, 0.757, n);
+    const shoulder = [1.203, 0.219];
+    if (id === 1) {
+      strip(cloth, [shoulder, [1.228, 0.164], [1.252, 0.143], [1.273, 0.107], [1.268, 0.069]]);
+    } else {
+      const low = id === 0,
+        middle = id === 2;
+      const hem = low ? [1.21, 0.201] : middle ? [1.237, 0.154] : [1.256, 0.147];
+      const lip = low ? [1.225, 0.165] : middle ? [1.249, 0.145] : [1.27, 0.139];
+      const height = low ? 1.236 : middle ? 1.259 : 1.291;
+      strip(cloth, low ? [shoulder, hem] : [shoulder, [1.229, 0.163], hem]);
+      strip(rim, [hem, [hem[0] + 0.002, hem[1] + 0.003], [lip[0] - 0.002, lip[1] + 0.004], lip]);
+      strip(cloth, [lip, [height, 0.111], [height - 0.004, 0.071]]);
+    }
+    // Rear hip pouches stay behind the elbow during the push. Their
+    // centres and clasps occupy the same place in both street rigs.
+    const leather = Art.hide(0x39201f),
+      flap = Art.hide(0x85502f);
+    for (const d of sides) {
+      f.box(leather, d * 0.17, 0.798, -0.057, 0.084, 0.151, 0.116, 0.031, -0.23 * d, -d * 0.081);
+      f.box(flap, d * 0.208, 0.818, -0.062, 0.027, 0.088, 0.117, 0.031, -0.21 * d, -d * 0.122);
+      f.box(rim, d * 0.226, 0.796, -0.059, 0.017, 0.026, 0.028);
+      if (close) f.beam(leather, [d * 0.128, 0.883, 0.046], [d * 0.201, 0.845, -0.025], 0.034, 0.055);
+    }
+  }
   // The same cut, button spacing and grade marks must survive a change
   // of detail at street level. Work out the curves on the fitted coat,
   // before Art.neighbor.fit takes the wearer's measurements.
@@ -117,14 +246,18 @@ Art.patrol = (() => {
       const path = [
         [0.117, 0.861, 0.111],
         [0.133, 0.983, 0.139],
-        [0.163, 1.147, 0.138],
-        [0.153, 1.22, 0.069],
-        [0.136, 1.231, -0.036],
-        [0.144, 1.192, -0.141],
-        [0.117, 0.926, duty ? -0.204 : -0.147],
+        [0.151, 1.065, 0.149],
+        [0.158, 1.147, 0.154],
+        [0.153, 1.205, 0.123],
+        [0.142, 1.226, 0.076],
+        [0.136, 1.238, -0.036],
+        [0.144, 1.192, -0.149],
+        [0.118, 1.152, -0.176],
+        [0.093, 1.087, -0.181],
+        [0.093, duty ? 0.926 : 0.894, duty ? -0.204 : -0.149],
       ];
-      const a = path.map(([x, y, z], k) => [(x - 0.021) * d, y, z + (k >= 4 ? -0.006 : 0.008)]);
-      const b = path.map(([x, y, z], k) => [(x + 0.022) * d, y, z - (k >= 4 ? -0.009 : 0.012)]);
+      const a = path.map(([x, y, z]) => [(x - 0.021) * d, y, z + (z < 0 ? -0.006 : 0.008)]);
+      const b = path.map(([x, y, z]) => [(x + 0.022) * d, y, z - (z < 0 ? -0.009 : 0.012)]);
       for (let k = 1; k < path.length; k++) {
         const n = [a[k - 1], b[k - 1], b[k], a[k]];
         f.face(medic ? straw : strap, d > 0 ? n : n.reverse(), undefined, [0.941, 0.519, 0.72, 1.054]);
@@ -138,17 +271,17 @@ Art.patrol = (() => {
           seam,
           b.map((q) => [...q, 0.0037]),
         );
-      f.box(brass, d * 0.149, 1.067, 0.147, 0.05, 0.054, 0.013, 0.066, 0.346 * d, -0.177 * d);
-      f.box(strap, d * 0.151, 1.068, 0.154, 0.033, 0.034, 0.009, 0.066, 0.346 * d, -0.177 * d);
+      f.box(brass, d * 0.149, 1.067, 0.155, 0.05, 0.054, 0.013, 0.066, 0.346 * d, -0.177 * d);
+      f.box(strap, d * 0.151, 1.068, 0.163, 0.033, 0.034, 0.009, 0.066, 0.346 * d, -0.177 * d);
       // Soft lapels from either side tuck under the apron.
       const cloth = fire ? 0x823526 : medic ? 0x427055 : works ? 0x314964 : 0x845c42;
       const curve = [
-        [d * 0.157, 1.217, 0.098],
+        [d * 0.157, fire ? 1.204 : 1.217, fire ? 0.119 : 0.098],
         [d * 0.116, 1.164, 0.175],
         [d * 0.021, 1.065, 0.192],
       ];
       const fold = [
-        [d * 0.076, 1.255, 0.112],
+        [d * 0.076, fire ? 1.206 : works ? 1.237 : 1.249, fire ? 0.154 : 0.112],
         [d * 0.041, 1.191, 0.182],
         [d * 0.002, 1.128, 0.198],
       ];
@@ -169,12 +302,13 @@ Art.patrol = (() => {
         0,
         0,
         [
-          [1.14, 0.257],
-          [1.164, 0.243],
-          [1.21, 0.217],
-          [1.249, 0.139],
+          [1.14, 0.258],
+          [1.164, 0.259],
+          [1.19, 0.239],
+          [1.203, 0.224],
+          [1.21, 0.201],
         ],
-        0.752,
+        0.757,
         close ? 18 : 12,
       );
       f.turn(
@@ -184,7 +318,7 @@ Art.patrol = (() => {
         0,
         [
           [1.133, 0.26],
-          [1.146, 0.256],
+          [1.146, 0.26],
         ],
         0.764,
         close ? 18 : 12,
@@ -304,6 +438,7 @@ Art.patrol = (() => {
         true,
       );
       f.rock(brass, -0.051, 1.007, 0.241, 0.027, 0.028, 0.019);
+      manifest(f, close, strap, saddle, scuff, brass);
       return;
     }
     // Same gilded seal, same chevrons and same grade in either camera.
@@ -674,5 +809,5 @@ Art.patrol = (() => {
     };
     return g;
   }
-  return { coats, colors, posts, uniform, cargo, warning, notice, seal };
+  return { coats, colors, posts, uniform, tailoring, throat, cargo, warning, notice, seal };
 })();

@@ -92,12 +92,14 @@ Art.handcarts = (() => {
       f.beam(n % 2 ? post : oak, [0, 0.059 * y, 0.059 * z], [0, 0.271 * y, 0.271 * z], 0.036, 0.027);
       f.beam(brushed, [0, 0.235 * y, 0.235 * z], [0, 0.254 * y, 0.254 * z], 0.041, 0.032);
       f.rock(gold, 0.041 * side, 0.282 * y, 0.282 * z, 0.012, 0.016, 0.016);
-      if (!(n % 2)) f.rock(gun, 0.064 * side, 0.059 * y, 0.059 * z, 0.017, 0.019, 0.019);
+      if (!(n % 2)) f.rock(gun, 0.032 * side, 0.059 * y, 0.059 * z, 0.017, 0.019, 0.019);
     }
-    f.rod(brushed, 0, 0, 0, 0.169, 0.124, 0.169, 0, 0, half);
-    f.rod(brass, 0.063 * side, 0, 0, 0.113, 0.024, 0.113, 0, 0, half);
-    f.rod(gun, 0.074 * side, 0, 0, 0.069, 0.028, 0.069, 0, 0, half);
-    f.box(gold, 0.087 * side, 0, 0, 0.014, 0.044, 0.044, 0.27);
+    // Recess the linchpin into its bronze washer. The old projecting
+    // pin would scrape the parapet at the lantern opening.
+    f.rod(brushed, -0.016 * side, 0, 0, 0.169, 0.092, 0.169, 0, 0, half);
+    f.rod(brass, 0.032 * side, 0, 0, 0.113, 0.013, 0.113, 0, 0, half);
+    f.rod(gun, 0.038 * side, 0, 0, 0.069, 0.011, 0.069, 0, 0, half);
+    f.box(gold, 0.044 * side, 0, 0, 0.009, 0.044, 0.044, 0.27);
     return mount(parent, f, 0.426 * side, 0.339, 0.078);
   }
   function chassis(root, coat) {
