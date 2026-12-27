@@ -144,7 +144,84 @@ async function inspect() {
     if (!after.every((n, j) => Math.abs(n - ref[j]) < 1e-6)) throw Error("lateen changed on seek " + i);
   }
   Art.release(actor);
+  // Turn the shield around the real wrap. Use the same entry actors as
+  // the game and keep the inside edge off the belt buckle when at rest.
+  const point = new T.Vector3(),
+    axis = new T.Vector3(),
+    grip = new T.Vector3(),
+    anchor = new T.Vector3();
+  let wrists = 0,
+    inside = Infinity,
+    low = Infinity;
+  for (const style of [0, 1, 2])
+    for (const form of [0, 1, 2, 4]) {
+      const temp = Frost.initial(0);
+      const worn = temp.equip.map((g, j) => A.styled({ ...g, tier: 3 }, j ? style : form, 0));
+      const subject = Art.muster.dress({ s: temp }, { worn, portrait: { ...L.base, helm: 0 } });
+      const rig = subject.userData,
+        board = rig.buckler;
+      const { parts, geom } = rig.hitSurface;
+      const metal = parts.filter((p) => p.joint === board);
+      if (!metal.length || rig.boardSkin !== style)
+        throw Error("shield skin " + [style, form, rig.boardSkin]);
+      const p = geom.attributes.position.array;
+      const wrap = board.parent.children.find(
+        (o) => o !== board && Math.abs(o.position.y + Art.physique.body.forearm) < 0.002,
+      );
+      const ready = new T.Matrix4();
+      if (!wrap) throw Error("shield fist missing");
+      for (const [k, blend] of [0, 0.24, 0.71, 1, 1, 0.3, 0].entries()) {
+        rig.pose(
+          {
+            x: 0,
+            z: 0,
+            angle: 0,
+            hp: 100,
+            max: 100,
+            walk: 0,
+            cast: 0,
+            combo: 0,
+            swing: 0,
+            dash: 0,
+            flash: 0,
+            stun: 0,
+            pierRelax: blend,
+            atEase: k === 4 ? 0.91 : 0,
+          },
+          k === 6 ? 0 : 0.45 * k,
+        );
+        subject.updateMatrixWorld(true);
+        grip.set(0, 0, -Art.craft.gripDepth).applyMatrix4(board.matrixWorld);
+        wrap.getWorldPosition(anchor);
+        if (grip.distanceTo(anchor) > 1e-5)
+          throw Error("open shield grip " + [form, style, k, grip.distanceTo(anchor)]);
+        board.getWorldDirection(axis);
+        if (blend === 1 && axis.x < 0.423)
+          throw Error("shield still across body " + [form, style, k, axis.x]);
+        if (!k) ready.copy(board.matrixWorld);
+        if (
+          k === 6 &&
+          !board.matrixWorld.elements.every((n, index) => Math.abs(n - ready.elements[index]) < 1e-5)
+        )
+          throw Error("shield did not return " + [form, style, axis.x]);
+        if (blend === 1 && axis.x > 0.817) throw Error("edge on " + [form, style, k, axis.x]);
+        for (const part of metal)
+          for (let j = part.offset; j < part.offset + part.p.length; j += 3) {
+            point.fromArray(p, j);
+            low = Math.min(low, point.y);
+            if (blend === 1 && point.y > 0.79 && point.y < 1.44)
+              inside = Math.min(inside, point.x * Math.cos(0.136) - point.z * Math.sin(0.136));
+          }
+        wrists++;
+      }
+      Art.release(subject);
+    }
+  if (!(inside > 0.013 && inside < 0.45 && low > 0.31 && low < 1))
+    throw Error("belt and shield clearance " + [inside, low]);
   return {
+    wrists,
+    inside,
+    low,
     lateen: [rest.spread, lifted],
     cases,
     vertices,

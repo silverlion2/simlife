@@ -5,7 +5,8 @@
 const desktop = require("./pc-fixture");
 const assert = require("node:assert/strict");
 const large = process.argv.includes("--large");
-const width = large ? 2160 : 1440,
+const spread = process.argv.includes("--spread");
+const width = spread ? (large ? 4050 : 2700) : large ? 2160 : 1440,
   height = large ? 1200 : 800;
 async function ready() {
   await Art.ready();
@@ -68,6 +69,14 @@ async function ready() {
     camera.right = -camera.left;
     camera.position.set(12 * Math.sin(yaw), centre + 0.866, 12 * Math.cos(yaw));
     camera.lookAt(0, centre, 0);
+    const broad = w / h > 1;
+    // An optional wide exposure includes all three sword points. Hold
+    // the same lens and offset for all fittings at each bearing.
+    if (!close && set < 2) {
+      const centre = broad ? -0.314 : 0.106;
+      camera.left += centre;
+      camera.right += centre;
+    }
     camera.updateProjectionMatrix();
     const results = [];
     gl.setScissorTest(true);
@@ -95,7 +104,26 @@ async function ready() {
         gl.render(scene, camera);
         const { pierHead, hitSurface } = subject.userData;
         const head = pierHead.getWorldPosition(new T.Vector3()).project(camera);
-        results.push([head.x, head.y, hitSurface.geom.attributes.position.count, gl.info.render.triangles]);
+        let edge = 0;
+        if (broad && !close && set < 2) {
+          const pos = hitSurface.geom.attributes.position;
+          const v = new T.Vector3();
+          const transform = camera.projectionMatrix
+            .clone()
+            .multiply(camera.matrixWorldInverse)
+            .multiply(subject.matrixWorld);
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(transform);
+            edge = Math.max(edge, Math.abs(v.x), Math.abs(v.y));
+          }
+        }
+        results.push([
+          head.x,
+          head.y,
+          hitSurface.geom.attributes.position.count,
+          gl.info.render.triangles,
+          edge,
+        ]);
       } finally {
         restore();
         Art.release(subject);
@@ -121,9 +149,18 @@ async function inspect({ context, open, shot, check }) {
     brace: [3, 0, false, Math.PI],
   };
   for (const [name, args] of Object.entries(views)) {
+    if (spread && name !== "field" && name !== "late") continue;
     const vertices = await p.evaluate((x) => window.printSallet(x), args);
-    for (const [x, y, n, t] of vertices)
-      assert(Math.abs(x) < 0.32 && Math.abs(y) < 0.911 && n > 5000 && t > 20000, [name, x, y, n, t]);
+    if (spread) console.log(name, vertices.map((v) => v[4]));
+    for (const [x, y, n, t, edge] of vertices)
+      assert(Math.abs(x) < 0.32 && Math.abs(y) < 0.911 && n > 5000 && t > 20000 && edge < 0.995, [
+        name,
+        x,
+        y,
+        n,
+        t,
+        edge,
+      ]);
     check();
     await shot(p, name);
   }

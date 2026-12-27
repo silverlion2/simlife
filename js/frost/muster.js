@@ -81,7 +81,7 @@ Art.muster=(()=>{
   // Take the weight on the forward boot. Move the pelvis first, then
   // turn the rib cage about the belt so that the soles can stay planted.
   // A salute is back on its own two feet by the first cutting frame.
-  function poise(unit,t,pelvis,chest,head){
+  function poise(unit,t,pelvis,chest,head,arms,form){
     const e=unit.pierRelax,portrait=unit.atEase||0;
     const breath=sin(t*2.48-1.061),sway=sin(t*.983);
     const lean=(.041+.004*breath)*e,bank=(.013+.002*sway)*e;
@@ -96,6 +96,23 @@ Art.muster=(()=>{
     head.rotation.y+=(.151+.074*portrait+.011*sin(t*1.17))*e;
     head.rotation.x+=(.039+.031*portrait-.006*breath)*e;
     head.rotation.z-=(.018+.004*sway)*e;
+    // Rest a one-handed shield on the outside of the lead thigh.
+    // Turn the upper arm out, let the elbow drop and counter its pitch
+    // at the grip. The same knuckles, wrist loop, and boss are still
+    // driven by the wrapped handle as the salute starts.
+    if (arms && FrostShieldRush.freeHand(form)) {
+      const {upper,lower,weapon}=arms[1];
+      // The staff rig already presents the board at 0.471 radians.
+      const hang=e*(.911+.089*portrait)*(form===4?.51:1);
+      const drop=hang*(.181+.008*sway);
+      upper.rotation.x+=drop*.421;
+      upper.rotation.y+=hang*.134;
+      upper.rotation.z+=hang*.033;
+      lower.rotation.x+=drop*.579;
+      weapon.rotation.x-=drop;
+      weapon.rotation.y+=hang*.491;
+      weapon.rotation.z-=hang*.079;
+    }
   }
   function dress(g,source){
     return Art.warrior(-1,-1,source.worn,true,g.s.tide,{

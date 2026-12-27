@@ -745,3 +745,9 @@ Test every known building footprint, a starting town, a fully built town, narrow
 - `node tests/frost/portrait-arc-rigs.js --source` 在新角色战戟前刺时，逐个核对完整武器是否入画。从摄影机向头、胸甲和戟身各投 18 条射线，直接检查周围敌兵和披风的三角形。保留头、胸各 15 条和兵器 10 条清晰视线。
 - `node tests/frost/footwork-rigs.js --source` 轮换四个帧率，检查负重脚急转、交替落地、侧步时左右裙甲、起落与脚音的相位、倒地与定格。俯身和回放时不允许脚部再推进一次。
 - `node tests/frost/outfit-rigs.js --source` 以 15、30、60 和 144 Hz 交叉检查长弓、短兵和披风。转向时同时推挤披风的双腿、急停动作和死后垂坠都要维持原有衣料长度和穿透容差。
+
+### 夜渡、陈列与东港归铃
+
+- `npm run test:frost:knell` 检查老档迁移、三地九个指定部位、真实通关、追击路径、桥边撤离、双响交接、致命架挡、满仓与伪造记录。检查真实执铃人模型、铃舌、脱手和预警环，运行 21 种桌面尺寸的海图和夜渡页面，再经键鼠进场并撤回。
+- `npm run test:frost:carillon` 枚举三只铃的 27 种组合。对照铃架、空钩与破甲标记，检查 520 帧铃身和铃舌的摆动、最小间距、声音参数、响应锁、静止时的几何上传和关闭动态反馈。实机流程先赢得三次夜渡，再用鼠标和键盘听遍三只铃，确认可继续前往灯塔，退出后装备与战绩不变。
+- `npm run test:frost:sallet` 检查面部、闭盔、肩甲、背帆与披风在站立、架挡、转向和停步时的轮廓。`node tests/frost/sallet-scenes.js --source --large --spread` 使用同一宽幅镜头拍摄三套护具和后期佩饰，逐顶点检查武器和盾缘进入画幅。

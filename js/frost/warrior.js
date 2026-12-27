@@ -2528,7 +2528,7 @@ Art.warrior = (() => {
       }
       load?.take(unit, fixedGrip);
       if (studio && hero && unit.pierRelax && variant.poise)
-        variant.poise(unit, t, body, upper, head);
+        variant.poise(unit, t, body, upper, head, arms, kit[0].skin);
       if (studio && hero && unit.atEase && variant.rest)
         variant.rest(arms, upper, kit[0].skin, unit.atEase, t);
       // The archer holds the bow in the left hand and hooks the string
