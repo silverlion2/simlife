@@ -2535,7 +2535,8 @@ Art.warrior = (() => {
       if (hero && !studio) armorMotion?.(unit, t);
       if (hero && unit.cut?.id === 0 && !unit.cut.crossing && !unit.cut.wide && !unit.fall)
         Art.glance.bound(unit.cut, actor, upper, arms[0]);
-      if (!hero && !studio && !unit.fall && typeof FrostFX !== "undefined")
+      // A fallen herald can still carry the last frame of the signal.
+      if (!hero && !studio && typeof FrostFX !== "undefined")
         FrostFX.warband?.pose(actor, unit, body, upper, head, arms, t);
       if (boss && !studio && typeof FrostFX !== "undefined")
         FrostFX.regalia?.pose(actor, unit, body, upper, head, arms, t, p);
