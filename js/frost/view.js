@@ -263,8 +263,7 @@ const FrostView = (() => {
       this.garrison?.release();
       this.garrison = null;
       this.arrivalDay = null;
-      this.rewind = null;
-      this.rewindImpact = this.rewindBeasts = null;
+      FrostRewind.forget(this);
       this.floorHit = null;
       this.guardArc = null;
       this.song = null;
@@ -2518,6 +2517,7 @@ const FrostView = (() => {
         if (!g.enemies.includes(e)) {
           this.units.delete(e);
           if (e.hp <= 0) {
+            if (this.rewind?.field) FrostRewind.falling(this, e, o);
             if (o.userData.cinders) FrostFX.cinders.remove(o);
             if (o.userData.rime) FrostFX.rime.thaw(this, o, true);
             if (o.userData.binding) release(o.userData.binding);
@@ -2656,7 +2656,7 @@ const FrostView = (() => {
       this.fx = this.fx.filter((f) => {
         f.age += dt;
         if (f.age >= f.life) {
-          release(f.o);
+          if (!this.rewind?.field || !FrostRewind.retire(this, f.o)) release(f.o);
           return false;
         }
         f.tick(f.age / f.life);
@@ -2844,7 +2844,7 @@ const FrostView = (() => {
       if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
       this.treads.update();
-      if (g.practice) FrostRewind.record(this);
+      if (FrostRewind.encounter(this)) FrostRewind.record(this);
       if (sample) return;
       Art.watchtrail.update(this);
       if (g.siege || g.practice?.sluice) FrostFX.barrage.step(this);

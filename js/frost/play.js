@@ -3490,7 +3490,10 @@
         return;
       case "adjust": {
         const [name, value] = param.split(",");
-        if (PC.setting(pc, name, Number(value))) storePC();
+        if (PC.setting(pc, name, Number(value))) {
+          if (name === "review" && !pc.review && !game.practice) FrostRewind.forget(view);
+          storePC();
+        }
         request = -1;
         break;
       }
@@ -3820,10 +3823,11 @@
           "s";
     }
     const stillButton = $("#stillButton");
-    if (stillButton.dataset.review !== String(!!game.practice)) {
-      stillButton.dataset.review = String(!!game.practice);
-      stillButton.querySelector("b").textContent = game.practice ? "回看" : "定格";
-      stillButton.title = game.practice ? "回看上次交锋　F3　空格播放　方向键逐帧" : "定格拍照　F3";
+    const canReview = !!game.practice || FrostRewind.available(view);
+    if (stillButton.dataset.review !== String(canReview)) {
+      stillButton.dataset.review = String(canReview);
+      stillButton.querySelector("b").textContent = canReview ? "回看" : "定格";
+      stillButton.title = canReview ? "回看上次交锋　F3　空格播放　方向键逐帧" : "定格拍照　F3";
     }
     if (game.practice) {
       const relay = game.practice.relay;

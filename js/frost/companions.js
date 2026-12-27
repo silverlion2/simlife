@@ -366,7 +366,7 @@ FrostFX.companions = (() => {
     });
     // Emit a separate, zero-damage marker even if another ward also
     // fires or the blow penetrates to the knight in this tick.
-    if (view.game.practice) {
+    if (FrostRewind.encounter(view)) {
       const event = {
         angle: hit.normal + pi,
         source: "beastShell",
@@ -382,7 +382,7 @@ FrostFX.companions = (() => {
         nz: Math.cos(hit.normal),
         garment: "潮甲",
       });
-      view.land = true;
+      if (view.game.practice) view.land = true;
     }
   }
   function draw(v, t) {

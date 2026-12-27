@@ -112,7 +112,16 @@ function panels() {
     dispatch: () => {},
   };
   host.dataset.page = "controls";
-  FrostPC.panel(FrostPC.fresh(), -1, kit);
+  const bindings = FrostPC.fresh();
+  const content = $("#content");
+  for (const request of [9, 17, -1]) {
+    FrostPC.panel(bindings, request, kit);
+    const box = content.getBoundingClientRect();
+    const actions = $(".pc-actions").getBoundingClientRect();
+    if (content.scrollHeight > content.clientHeight + 1 || actions.bottom > box.bottom + 1)
+      throw Error("cropped controls " + [innerWidth, innerHeight, request, actions.bottom, box.bottom]);
+    if (request === 17) FrostPC.assign(bindings, request, "Digit7");
+  }
   output.controls = measure("#window");
   output.actions = measure(".pc-actions");
   for (const button of host.querySelectorAll(".pc-keys button, .pc-options button, .pc-actions button")) {
@@ -124,6 +133,7 @@ function panels() {
     )
       throw Error("unreachable control " + button.textContent);
   }
+  if (innerWidth < 1920) return output;
   host.dataset.page = "gates";
   kit.title("秘境之门", FrostCrossroads.page(g, 1, kit), true);
   output.route = measure("#window");
@@ -152,6 +162,9 @@ if (require.main === module)
         [2411, 1365],
         [3440, 1440],
         [960, 600],
+        [960, 540],
+        [1280, 720],
+        [1366, 768],
         [1920, 1080],
       ]) {
         await p.setViewportSize({ width, height });
@@ -164,8 +177,8 @@ if (require.main === module)
           assert.equal(point.site, site);
           assert(point.distance < 0.04, "ground mismatch " + JSON.stringify(point));
         }
+        const sizes = await p.evaluate(panels);
         if (width >= 1920) {
-          const sizes = await p.evaluate(panels);
           reference ??= sizes;
           if (width * 9 === height * 16) {
             for (const [key, axes] of Object.entries(sizes))

@@ -45,6 +45,22 @@ test("the keyboard map is unique and reserved shortcuts are outside the profile"
   assert(PC.setting(p, "focus", 2));
   assert.equal(PC.read(JSON.stringify(p)).focus, 2);
 });
+test("mainland review is a local opt-in and upgrading keeps physical keys and existing readouts", () => {
+  const p = PC.fresh();
+  assert.equal(p.review, 0);
+  assert(PC.assign(p, 1, "Digit3"));
+  assert(PC.setting(p, "meter", 1));
+  assert(PC.setting(p, "ink", 1));
+  const old = { ...p };
+  delete old.review;
+  assert.deepEqual(PC.read(JSON.stringify(old)), p);
+  assert(PC.setting(p, "review", 1));
+  assert.deepEqual(PC.read(JSON.stringify(p)), p);
+  for (const bad of [null, -1, true, 0.5, 2, "1"]) {
+    assert(!PC.setting(p, "review", bad));
+    assert.deepEqual(PC.read(JSON.stringify({ ...p, review: bad })), PC.fresh());
+  }
+});
 test("incomplete, duplicate and stale layouts all recover without changing the campaign", () => {
   const p = PC.fresh();
   for (const bad of [

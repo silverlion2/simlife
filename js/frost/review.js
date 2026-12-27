@@ -134,7 +134,9 @@ const FrostReview = (() => {
             : "招式回看";
       value.textContent = "";
     }
-    $("reviewCount").textContent = r.marks.length ? r.marks.length + " 个落点" : "自由演练";
+    $("reviewCount").textContent = r.marks.length
+      ? r.marks.length + " 个落点"
+      : r.tape.field ? "行进中" : "自由演练";
   }
   // The user can pan off-centre. Keep that framing as the selected actor
   // moves, including when stepping backwards across a lunge or a shove.
@@ -146,7 +148,11 @@ const FrostReview = (() => {
     const unit = mark ? mark.hit.subject : p.all[p.index];
     if (!unit) return null;
     const model =
-      unit === view.game.h ? view.hero : unit === view.game.pet ? view.companion?.body : view.units.get(unit);
+      unit === view.game.h
+        ? view.hero
+        : unit === view.game.pet
+          ? view.companion?.body
+          : Replay.enemy(view, unit);
     return model?.position;
   }
   function pick(view, index, manual = true, live = false, choice = null) {
@@ -163,6 +169,7 @@ const FrostReview = (() => {
       p.x += root.x - x;
       p.z += root.z - z;
     }
+    if (r.tape.fallen.size) FrostStill.roster(view);
     if (manual) r.clock = clip.time;
     info(r);
   }
@@ -188,6 +195,7 @@ const FrostReview = (() => {
       panel = $("reviewHead");
     bar.hidden = panel.hidden = !r;
     if (!r) return;
+    panel.querySelector("span").textContent = r.tape.field ? "秘境回看" : "演武回看";
     r.speed = 1;
     const clips = r.tape.clips;
     const start = clips[0].time;
@@ -324,6 +332,7 @@ const FrostReview = (() => {
   function occluders(tracks) {
     const list = [];
     for (const track of tracks) {
+      if (!track.root.visible) continue;
       const skin = track.actor.userData.hitSurface?.draw;
       if (skin) list.push(skin);
       for (const m of track.nodes) {

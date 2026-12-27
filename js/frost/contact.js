@@ -124,7 +124,7 @@ FrostFX.contact = (() => {
       view.hold = Math.max(view.hold, stop * (view.feedback === 2 ? 1.28 : 1));
       view.freeAt = view.t + 0.138;
     }
-    if (view.game.practice) FrostRewind.mark(view, p, joint ?? { x, y: lift, z });
+    if (FrostRewind.encounter(view)) FrostRewind.mark(view, p, joint ?? { x, y: lift, z });
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
     const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
     if (

@@ -342,7 +342,9 @@ FrostFX.loose = (() => {
     const width = (shaft ? 0.091 : thrown ? 0.289 : 0.581) * size;
     const shell = new T.Group();
     const shade = Art.shadow(1, 1, 0.642);
-    shell.userData = { thrown, splinter, shaft, freight };
+    // After separation only the transforms and the shadow keep moving.
+    // Rewind can retain the finished mesh once for the entire trajectory.
+    shell.userData = { thrown, splinter, shaft, freight, ballistic: true };
     shell.add(piece, shade);
     let tick = 0,
       nextRing = 0,

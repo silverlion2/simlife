@@ -78,11 +78,11 @@ const FrostStill = (() => {
               : 1.279 * r);
     p.z = e.z;
     const foreground = g.boarding && e.boarder != null ? Art.boarding.foreground(view, e) : undefined;
-    if (p.review?.active) {
+    if (p.review?.active || (p.review?.tape.field && e.hp <= 0)) {
       // A creature may have returned to the knight by the time F3
       // opens. Aim from the recorded joints and recorded neighbours.
       const pose = (u) => {
-        const rig = u === g.h ? view.hero : u === g.pet ? view.companion.rig : view.units.get(u);
+        const rig = u === g.h ? view.hero : u === g.pet ? view.companion.rig : FrostRewind.enemy(view, u);
         if (!rig) return u;
         const root = u === g.pet ? view.companion.body : rig;
         // Restoring a quaternion folds Euler Y into [-pi/2,pi/2].
@@ -165,6 +165,7 @@ const FrostStill = (() => {
     $("hud").hidden = true;
     $("stillHud").hidden = false;
     FrostReview.open(view);
+    if (p.review?.tape.fallen.size) roster(view);
     $("game").classList.add("framed");
     $("world").style.cursor = "grab";
     view.ctx.clearRect(0, 0, view.w, view.h);
@@ -265,25 +266,58 @@ const FrostStill = (() => {
     p.solo = active;
     $("stillSolo").setAttribute("aria-pressed", String(active));
   }
+  // Tab and V follow the actors visible at this point on the timeline.
+  // Retired enemies are selectable only in their own frames, even if an
+  // adjacent frame has another fighter in exactly the same spot.
+  function roster(view) {
+    const p = view.frozen;
+    const r = p.review;
+    const selected = p.all[p.index], target = r.focus?.hit.subject;
+    const live = (p.present ??= p.all);
+    const extra = r.tape.enemies
+      .filter(([, actor]) => r.tape.fallen.has(actor) && actor.visible)
+      .map(([e]) => e);
+    p.all = extra.length ? live.concat(extra) : live;
+    p.index = p.all.indexOf(selected);
+    if (p.index >= 0 && (!target || p.all.includes(target))) return;
+    // The body just left the scene. Never lock a solo camera to an
+    // invisible actor, or leave the close-up heading on a vacant patch.
+    if (p.index < 0) p.index = 0;
+    solo(p, false);
+    p.beforeSolo = null;
+    FrostReview.act(view, "reset");
+    reset(view);
+  }
   function isolate(view) {
     const p = view.frozen;
     if (p.solo) {
       const prior = p.beforeSolo;
       solo(p, false);
       p.beforeSolo = null;
-      if (prior && prior.subject === p.index && prior.clip === p.review?.index) Object.assign(p, prior.pose);
-      else reset(view);
+      if (prior && prior.subject === p.all[p.index] && prior.clip === p.review?.index && p.all.includes(prior.origin)) {
+        Object.assign(p, prior.pose);
+        p.index = p.all.indexOf(prior.origin);
+        if (prior.focus) {
+          p.review.focus = prior.focus;
+          $("reviewFocus").setAttribute("aria-pressed", "true");
+          $("stillTitle").textContent = prior.title;
+        }
+      } else reset(view);
       return;
     }
     FrostReview.pause(view);
     const { x, y, z, yaw, pitch, roll, radius, panX, panY, r } = p;
-    p.beforeSolo = p.review?.focus
-      ? null
-      : {
-          subject: p.index,
-          clip: p.review?.index,
-          pose: { x, y, z, yaw, pitch, roll, radius, panX, panY, r },
-        };
+    const origin = p.all[p.index], focus = p.review?.focus;
+    const aimed = p.all.indexOf(focus?.hit.subject);
+    if (aimed >= 0) p.index = aimed;
+    p.beforeSolo = {
+      subject: p.all[p.index],
+      origin,
+      focus,
+      title: $("stillTitle").textContent,
+      clip: p.review?.index,
+      pose: { x, y, z, yaw, pitch, roll, radius, panX, panY, r },
+    };
     FrostReview.act(view, "reset");
     solo(p, true);
     reset(view);
@@ -293,9 +327,10 @@ const FrostStill = (() => {
     if (subject !== view.game.h) hide(view.hero);
     if (subject !== view.game.pet) hide(view.companion?.body);
     hide(view.companion?.guard);
-    for (const [unit, actor] of view.units) if (unit !== subject) hide(actor);
+    for (const [unit, actor] of p.review?.tape.enemies ?? view.units) if (unit !== subject) hide(actor);
     for (const model of view.items.values()) hide(model);
-    for (const effect of view.fx) hide(effect.o);
+    const falling = p.review?.tape.fallen.size ? FrostRewind.enemy(view, subject) : null;
+    for (const effect of view.fx) if (effect.o !== falling) hide(effect.o);
     for (const model of view.barrage.values()) hide(model);
     hide(p.review?.group);
     hide(view.monuments?.userData.hunter);
@@ -320,12 +355,13 @@ const FrostStill = (() => {
       next.add(object);
       object.visible = false;
     };
-    const face = p.portrait, live = face?.draw.geometry;
+    // A live portrait is fitted to this instant, not to the recorded neck.
+    const face = p.review?.active ? null : p.portrait, live = face?.draw.geometry;
     try {
       view.waylight?.portrait?.(cam, p, hide);
       if (p.solo) isolateFrame(view, p, hide);
       else
-        for (const [unit, actor] of view.units)
+        for (const [unit, actor] of p.review?.tape.enemies ?? view.units)
           if (foreground(p, cam, unit, actor)) hide(actor);
       if (
         view.gl?.shadowMap &&
@@ -451,5 +487,5 @@ const FrostStill = (() => {
     else if (cmd === "in" || cmd === "out") zoom(view, cmd === "in" ? -1 : 1);
     p.dirty = true;
   }
-  return { start, stop, draw, render, act, site, name, press, release, drag, zoom, commands };
+  return { start, stop, draw, render, act, roster, site, name, press, release, drag, zoom, commands };
 })();

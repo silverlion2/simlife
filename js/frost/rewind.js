@@ -1,5 +1,5 @@
 "use strict";
-// Short, local motion history for a single training encounter. No World
+// Short, local motion history for one wave or training encounter. No World
 // objects are cloned or stepped here. A pose contains transforms, not a
 // framebuffer, so even a stopped impact can be examined from behind.
 const FrostRewind = (() => {
@@ -10,6 +10,46 @@ const FrostRewind = (() => {
   const byteLimit = 24 * 1024 * 1024,
     maxFX = 152 * 1024;
   const stride = 11;
+  // Field review is opt-in and restricted to the three mainland arenas.
+  // The practice range always keeps its existing take. The actual encounter
+  // object changes on reentry, even when the player repeats the same map.
+  function encounter(view) {
+    const g = view.game;
+    return g.practice || (view.pc?.review && !g.town ? g.arena : null);
+  }
+  function clear(view) {
+    // Retired actors no longer have a scene or a timed effect to dispose
+    // them. A body still falling is owned by its normal effect until expiry.
+    if (view.rewind) for (const actor of view.rewind.parked) Art.release(actor);
+    view.rewind = null;
+  }
+  function forget(view) {
+    clear(view);
+    view.rewindImpact = view.rewindBeasts = null;
+  }
+  function falling(view, unit, actor) {
+    const tape = view.rewind;
+    if (tape?.field && tape.enemies.some(([u, model]) => u === unit && model === actor))
+      tape.fallen.add(actor);
+  }
+  // A dead enemy leaves the simulation immediately. Keep its articulated
+  // mesh out of the live scene after the normal fall, never reinsert it into
+  // the unit map or use it in collision queries. A new wave releases it.
+  function retire(view, actor) {
+    const tape = view.rewind;
+    if (!tape?.fallen.has(actor)) return false;
+    actor.removeFromParent();
+    actor.visible = false;
+    tape.parked.add(actor);
+    return true;
+  }
+  function enemy(view, unit) {
+    return view.units.get(unit) ?? view.frozen?.review?.tape.enemies.find(([e]) => e === unit)?.[1];
+  }
+  function available(view) {
+    const tape = view.rewind;
+    return !!encounter(view) && current(view, tape) && tape.clips.length > 1;
+  }
   function fittings(actor) {
     const { cinders, binding, rime, trace } = actor.userData;
     return [cinders?.jets, rime?.shell, rime?.bloom, binding, trace].filter(Boolean);
@@ -22,7 +62,10 @@ const FrostRewind = (() => {
       if (view.monuments) all.push(view.monuments);
     }
     if (view.freight) all.push(view.freight);
-    for (let j = view.fx.length - 1; j >= 0; j--) all.push(view.fx[j].o);
+    for (let j = view.fx.length - 1; j >= 0; j--) {
+      const o = view.fx[j].o;
+      if (!tape.fallen.has(o)) all.push(o);
+    }
     all.push(...view.items.values());
     if (view.treads?.mesh) all.push(view.treads.mesh);
     return all;
@@ -94,6 +137,10 @@ const FrostRewind = (() => {
     return { pose, turns, wraps, wear, pulse, flashHue, spot, bytes, coating, expression };
   }
   function restoreRig(track, state) {
+    if (state.absent) {
+      track.root.visible = false;
+      return;
+    }
     const { actor, nodes, cloth } = track;
     const { pose, wraps, wear, pulse, flashHue, spot } = state;
     let j = 0;
@@ -131,7 +178,8 @@ const FrostRewind = (() => {
   // the live prefix of the footprint atlas rather than its full capacity.
   function effects(view, tape) {
     const entries = [];
-    let bytes = 0;
+    let bytes = 0,
+      rigid = false;
     const treads = view.treads?.mesh;
     function capture(node) {
       if (!node.isMesh && !node.isSprite && !node.isPoints && !node.isLine) return;
@@ -161,7 +209,10 @@ const FrostRewind = (() => {
       let size = 128;
       // A frost coating borrows the articulated draw buffer. Its own
       // geometry is the pose of that frame, already restored by repose.
-      if (!sprite && !borrow) {
+      // Detached weapons and plate shards were articulated once before
+      // launch. Their attribute versions are nonzero but the points stay
+      // fixed in local space. makeEffect clones that geometry only once.
+      if (!sprite && !borrow && !rigid) {
         for (const [key, attr] of Object.entries(g.attributes)) {
           if (attr.isInterleavedBufferAttribute) continue;
           if (!attr.version && attr.usage === T.StaticDrawUsage) continue;
@@ -204,6 +255,7 @@ const FrostRewind = (() => {
     }
     for (const o of recordables(view, tape)) {
       if (!o?.visible) continue;
+      rigid = o.userData.ballistic === true;
       o.updateWorldMatrix(true, true);
       o.traverseVisible(capture);
     }
@@ -275,13 +327,14 @@ const FrostRewind = (() => {
   function current(view, tape) {
     if (
       !tape ||
-      tape.encounter !== view.game.practice ||
+      tape.encounter !== encounter(view) ||
       view.hero !== tape.hero ||
       view.companion?.body !== tape.pet ||
-      view.units.size !== tape.enemies.length
+      view.units.size + tape.fallen.size !== tape.enemies.length
     )
       return false;
-    for (const [unit, model] of tape.enemies) if (view.units.get(unit) !== model) return false;
+    for (const [unit, model] of tape.enemies)
+      if (!tape.fallen.has(model) && view.units.get(unit) !== model) return false;
     return true;
   }
   function create(view) {
@@ -290,7 +343,10 @@ const FrostRewind = (() => {
     const pet = view.companion?.body;
     if (pet) tracks.push(track(pet, view.companion.rig));
     return {
-      encounter: view.game.practice,
+      encounter: encounter(view),
+      field: !view.game.practice,
+      fallen: new Set(),
+      parked: new Set(),
       hero: view.hero,
       pet,
       enemies,
@@ -473,7 +529,7 @@ const FrostRewind = (() => {
     return label + " · 臂力 −" + Math.round(b.paid);
   }
   function mark(view, hit, q = hit.point) {
-    if (!view.game.practice) return;
+    if (!encounter(view)) return;
     // Bind, block and scenery events use synthetic numbers to seed
     // debris. Never present them as damage dealt.
     const value = hit.caught || hit.bump ? 0 : hit.n || 0;
@@ -601,24 +657,29 @@ const FrostRewind = (() => {
     }
   }
   function record(view) {
-    if (!view.game.practice || view.frozen || !view.hero || view.build) return;
+    if (!encounter(view) || view.frozen || !view.hero || view.build) return;
     let tape = view.rewind;
-    if (!current(view, tape)) tape = view.rewind = create(view);
+    if (!current(view, tape)) {
+      clear(view);
+      tape = view.rewind = create(view);
+    }
     const last = tape.lead.at(-1) ?? tape.clips.at(-1);
     const assists = view.rewindBeasts;
     const hit = view.rewindImpact || assists?.[0];
     if (last && view.t - last.time < framePeriod - 1e-6 && !hit) return;
     const contacts = assists ? (view.rewindImpact ? [hit, ...assists] : assists) : null;
     view.rewindImpact = view.rewindBeasts = null;
-    const rigs = tape.tracks.map((o) => saveRig(o));
+    const rigs = tape.tracks.map((o) =>
+      tape.parked.has(o.root) ? { absent: true, bytes: 0 } : saveRig(o),
+    );
     const fx = effects(view, tape);
     const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320);
-    const move = view.game.practice.displacement;
+    const move = view.game.practice?.displacement;
     const drift =
       move && view.game.time - move.at < 0.94
         ? { distance: move.distance, speed: move.speed, initial: move.initial }
         : null;
-    const opponent = view.game.practice.mode === 7 && view.game.enemies[0];
+    const opponent = view.game.practice?.mode === 7 && view.game.enemies[0];
     const guard = opponent?.buckler;
     let plate = null;
     if (guard?.hp > 0 && guard.lift > 0.887) {
@@ -640,12 +701,13 @@ const FrostRewind = (() => {
   }
   function open(view) {
     const tape = view.rewind;
-    if (!view.game.practice || !current(view, tape) || tape.clips.length < 2) return null;
+    if (!available(view)) return null;
     const live = tape.tracks.map((o) => saveRig(o, true));
     const hide = recordables(view, tape).filter((o) => o?.visible);
     const group = new T.Group();
     for (const tr of tape.tracks) tr.shown = tr.revision;
     view.scene.add(group);
+    for (const actor of tape.parked) view.scene.add(actor);
     return {
       tape,
       live,
@@ -695,6 +757,7 @@ const FrostRewind = (() => {
     if (!ui) return;
     resume(view, ui);
     ui.group.removeFromParent();
+    for (const actor of ui.tape.parked) actor.removeFromParent();
     for (const [s, o] of ui.batch) {
       if (o.isInstancedMesh) o.dispose();
       if (!o.isSprite && !s.borrow) o.geometry.dispose();
@@ -702,5 +765,5 @@ const FrostRewind = (() => {
     }
     ui.batch.clear();
   }
-  return { record, mark, open, seek, close, horizon, frames, byteLimit };
+  return { record, mark, open, seek, close, encounter, available, enemy, falling, retire, forget, horizon, frames, byteLimit };
 })();

@@ -852,3 +852,9 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `npm run test:frost:staging` 逐个比对单独制作和预先装配的 36 个角色。检查各档网格、光效位置和骨架的独立性，末区改用 JavaScript 顶点计算路径验证结果。提前退场时检查已出场角色仍可使用。
 - `npm run test:frost:poses` 还会按 24、40 和 120 Hz 采样七种武器的施法动作。对连续施法、蓄力、转向、普攻、架挡和定格，比较收招前后手腕的位置与朝向。
+
+### 三地秘境逐帧回看
+
+- `npm run test:frost:replay` 使用真实场景和正常成长存档。两场战斗的操作与随机序列保持一致，一场反复打开 F3。逐步比较骑士与敌人位置、生命、行动、击杀和奖励。核对飞出的护甲在局部坐标内不变，倒地的敌人只在历史画面重新出现，换波和停用后释放。
+- 在「键鼠与战场」启用三地秘境回看。击倒近处守卫后按 F3，点命中标记，按 C、V。应单独看到受击者，再按 V 返回原机位。移到倒地结束后，应解除对已不可见角色的单独观察。
+- `node tests/frost/viewport-browser.js --source` 检查从 960×540 到 3840×2160 的改键、按钮边界、鼠标投影和缩放。`node tests/frost/desktop.js --arms` 在真实出战中改键后核对兵装和背包。

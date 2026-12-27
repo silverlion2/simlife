@@ -52,6 +52,7 @@ const FrostPC = (() => {
     ["focus", 3],
     ["meter", 2],
     ["ink", 2],
+    ["review", 2],
   ];
   const fresh = () => ({
     version: 1,
@@ -62,6 +63,7 @@ const FrostPC = (() => {
     focus: 1,
     meter: 0,
     ink: 0,
+    review: 0,
   });
   const canonical = (k) => (k === "ShiftRight" ? "ShiftLeft" : k);
   const allowed = (k) =>
@@ -76,6 +78,8 @@ const FrostPC = (() => {
   function read(raw) {
     try {
       const p = JSON.parse(raw);
+      // Preserve every binding and readout in pre-review PC profiles.
+      if (p?.version === 1 && p.review === undefined) p.review = 0;
       // Upgrade only complete older layouts. Keep every physical binding,
       // including digits previously used for skills or movement.
       if (Array.isArray(p?.keys) && [14, 15, 18].includes(p.keys.length)) {
@@ -124,8 +128,8 @@ const FrostPC = (() => {
       `<div><h3>${name}</h3><div class="pc-options">${items.map((item, i) => btn("adjust:" + key + "," + i, item, p[key] === i ? "active" : "")).join("")}</div></div>`;
     const raised = request !== -1;
     const note = raised
-      ? `按下「${names[request]}」的新按键，Esc 取消。已占用的按键会互换。`
-      : "选择要修改的按键。可用战斗键、数字或小键盘，已占用的键会互换。";
+      ? `为「${names[request]}」按新键，Esc 取消。冲突时互换。`
+      : "点选动作再按战斗键、数字或小键盘键。冲突时互换。";
     const buttons = names
       .map((n, i) =>
         btn(
@@ -141,14 +145,17 @@ const FrostPC = (() => {
        <div class="pc-shortcuts"><section><h3>战斗与移动</h3>${btn("defaultKeys", "还原键位")}</section>
        <div class="pc-keys">${buttons}</div>
        <p class="${raised ? "pc-record" : ""}">${note}</p>
-       <small>方向键始终可用。左键点敌追击，拖动空地走位。Ctrl 加左键只走位。滚轮缩放。</small></div>
+       <small>方向键移动。点敌追击，拖动走位。Ctrl 加左键只移动。滚轮缩放。</small></div>
        <div class="pc-side">
          ${options("远程、架挡与蓄力方向", "aim", ["移动或锁定", "朝鼠标"])}
          ${options("鼠标右键", "right", ["普攻", "霜旋", "天陨", "雷链", "架挡", "蓄力"])}
          ${options("伤害飘字", "numbers", ["全部", "关键打击", "关闭数值"])}
          ${options("目标情报", "focus", ["关闭", "指向与锁定", "最近敌人"])}
-         ${options("战斗提示字号", "ink", ["标准", "加大"])}
-         ${options("帧率读数", "meter", ["关闭", "显示"])}
+         <section class="pc-readouts">
+           ${options("战斗提示字号", "ink", ["标准", "加大"])}
+           ${options("帧率读数", "meter", ["关闭", "显示"])}
+         </section>
+         ${options("三地秘境回看 · F3", "review", ["关闭", "记录当前波次"])}
        </div></div>
        <div class="pc-actions">${btn("menu", "返回设置")}${btn("fullscreen", document.fullscreenElement ? "退出全屏　F11" : "全屏游戏　F11", "", !document.fullscreenEnabled)}${btn("close", "继续游戏", "primary")}</div>`,
       true,

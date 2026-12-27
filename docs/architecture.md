@@ -925,3 +925,9 @@ The expedition atlas baker samples the visible mesh at the same thirteen heights
 ### 同型守军的装配
 
 一个秘境的整备期间，`Art.garrison` 按兵种保存尚未合身的盔甲。新卫兵取一份独立的骨架和顶点数据，裙甲的转轴与袖口、握柄重新对应。各档画质只共用不可变的采样规则。面甲、披风、呼吸、局部损伤与倒地都在分配后绑定，最后一人取走底样。提前退场时不再持有底样和未登场的人物。首领只有一名，直接穿自己的盔甲。
+
+### Mainland encounter review
+
+The local `frost.pc.v1` setting `review` defaults to 0. The practice range always records. The optional field recorder uses the encounter created by `FrostArena.profile`, so it follows the ordinary and guided paths through the first three regions. It observes poses already submitted to the renderer. It leaves input scheduling, hit stop, damage, the reward generator and the saved World unchanged.
+
+A fall still runs in the existing timed effects list. On expiry the recorder detaches its model until the next take. F3 can put that model back into the scene for an earlier frame. It never returns to the live opponent map. The timeline's Tab and V selectors include a defeated enemy only while its pose is visible. A fresh wave, changed hero rig, reset or disabled recording releases the retained models. Transforms, cloth and effects share the existing limit of 244 samples, four seconds of action and a 24 MiB payload estimate. That estimate excludes active render resources and retained meshes. Loose rigid pieces store each trajectory as matrices over fixed local vertices.

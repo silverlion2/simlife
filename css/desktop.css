@@ -18,6 +18,11 @@
   justify-content: space-between;
   gap: 9px;
 }
+.pc-readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
 .pc-shortcuts > section {
   display: flex;
   align-items: center;
@@ -643,6 +648,12 @@
   .pc-actions {margin-top:9px}
 }
 @media (min-width: 900px) and (max-height: 650px) {
+  #window[data-page="controls"] {
+    max-height: 94cqh;
+    padding-block: 15px 16px;
+  }
+  #window[data-page="controls"] #content { margin-top: 7px; }
+  .pc-keys { row-gap: 4px; }
   .pc-panel {padding-block:7px}
   #content .pc-keys button {padding:4px 5px 4px 6px;font-size:13px}
   .pc-side {gap:5px}
