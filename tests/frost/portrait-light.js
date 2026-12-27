@@ -34,20 +34,27 @@ async function study({ indices, opt }) {
     side: T.DoubleSide,
     vertexShader: `
       attribute float grainWeight;
+      attribute float finish;
+      attribute vec3 rest;
       varying float face;
+      varying float comb;
       void main(){
         face=grainWeight;
+        comb = finish == -2. ? rest.z : 0.;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }
     `,
     fragmentShader: `
       varying float face;
+      varying float comb;
       void main(){
-        gl_FragColor=vec4(face<-.8?1.:0.,face<-.1&&face>-.7?1.:0.,face>.05?1.:0.,1.);
+        gl_FragColor=vec4(face<-.8?1.:0.,face<-.1&&face>-.7?1.:0.,face>.05?1.:0.,comb > 0. ? .5 : 1.);
       }
     `,
   });
   mask.defaultAttributeValues.grainWeight = [0];
+  mask.defaultAttributeValues.finish = [0];
+  mask.defaultAttributeValues.rest = [0, 0, 0];
   const glCtx = gl.getContext(),
     images = {},
     results = [];
@@ -120,6 +127,34 @@ async function study({ indices, opt }) {
         open > 315 && lips > 164 && skin > 18500,
         "missing exposed optical surfaces " + [id, open, lips, skin],
       );
+      // Only the coloured locks and beard strips carry a third coordinate.
+      // Render the identical sitting with those strips made matte.
+      const { rest, finish } = hitSurface.geom.attributes;
+      const strands = [];
+      for (let i = 0; i < rest.count; i++) {
+        if (finish.getX(i) !== -2 || rest.getZ(i) === 0) continue;
+        strands.push([i, rest.getZ(i)]);
+        rest.setZ(i, 0);
+      }
+      ok(strands.length > 500, "missing hair coordinates");
+      rest.needsUpdate = true;
+      const dull = sample(cam);
+      for (const [i, tag] of strands) rest.setZ(i, tag);
+      rest.needsUpdate = true;
+      let locks = 0, response = 0, outside = 0;
+      for (let i = 0; i < image.length; i += 4) {
+        const affected = Math.abs(matte[i + 3] - 128) <= 1;
+        if (affected) locks++;
+        const diff = Math.abs(image[i] - dull[i]) + Math.abs(image[i + 1] - dull[i + 1]) +
+          Math.abs(image[i + 2] - dull[i + 2]);
+        if (diff <= 5) continue;
+        if (affected) response++;
+        else outside++;
+      }
+      ok(
+        locks > 7500 && response > 0.14 * locks && outside < 10,
+        "hair lighting " + [id, locks, response, outside],
+      );
       const still = changes(image, sample(cam), matte);
       ok(!still.some(Boolean), "moving reflection on a still face");
       // Keep the signed pore values intact. Turn only the thin films off.
@@ -155,6 +190,9 @@ async function study({ indices, opt }) {
         lips,
         skin,
         closed,
+        locks,
+        response,
+        outside,
         glints: film[0],
         highlights: film[1],
         leak: film[2] + film[3],

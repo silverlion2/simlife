@@ -148,12 +148,33 @@ async function likeness() {
       let half = 0, slender = Infinity;
       for (let i = 0; i < skull; i += 3) half = Math.max(half, Math.abs(p[i]));
       const aspect = 2 * half / (p[skull - 2] - p[1]);
+      const joined = (surface, a, b) => {
+        for (const field of [surface.p, surface.n]) {
+          for (let k = 0; k < 3; k++)
+            ensure(Math.abs(field[a + k] - field[b + k]) < 1e-6, "open seam at nape");
+        }
+      };
       for (let j = 0; j <= rows; j++) {
+        const start = skull + j * (cols + 1) * 3;
+        joined(body, start, start + cols * 3);
         let span = 0;
         for (let i = 0; i <= cols; i++)
           span = Math.max(span, Math.abs(p[skull + 3 * ((cols + 1) * j + i)]));
         slender = Math.min(slender, span / half);
       }
+      const fibre = f.parts.get(Art.pelt(0).material);
+      const comb = f.group.userData.combed;
+      let edges = 0;
+      // Find the hair cap seam from the two sides of the UV chart.
+      let first = comb.hair;
+      for (let i = first + 3; i < comb.locks; i += 3) {
+        if (Math.abs(fibre.uv[(i / 3) * 2] - fibre.uv[(i / 3 - 1) * 2]) < 1.6) continue;
+        joined(fibre, first, i - 3);
+        first = i;
+        edges++;
+      }
+      joined(fibre, first, comb.locks - 3);
+      ensure(edges >= 10, "missing scalp rings");
       ensure(aspect > 0.612 && aspect < 0.765, "compressed skull " + [studio, face, aspect]);
       ensure(slender > 0.54 && slender < 0.639, "neck taper " + [studio, face, slender]);
       if (studio) {

@@ -273,7 +273,7 @@ Art.likeness = (() => {
       // around the front of the ear and stays out of the outer ear fold.
       const temple = lerp(brow, 21.31 + 3.69 * sin(12.63 * a), band(r, .843, 1.079));
       const taper = lerp(temple, [-9,-16,3,-12,-6,-8][v.hair], band(r, .984, 1.157));
-      const ear = lerp(taper, 27.283 + 4.337 * sin(9 * a), band(r, 1.161, 1.526));
+      const ear = lerp(taper, 24.866 + 3.442 * sin(9 * a), band(r, 1.191, 1.547));
       const neck =
         [-53, -69, -62, -68, -71, -59][v.hair] -
         (v.hair === 4 ? 19.18 : 12.29) * bell(r - 2.521, 0.282) -
@@ -281,13 +281,15 @@ Art.likeness = (() => {
         5.71 * sin(6 * a) +
         3.99 * cos(11 * a + 0.74);
       const broken = 2.43 * sin(17*a + 1.643*sin(a*4.91)) + 1.37 * cos(31 * a + 0.59) + 1.14 * sin(63 * a - 0.85);
-      const base = lerp(ear, neck, band(r, 1.677, 2.284));
-      if (v.beard < 4 || v.helm !== 2 || v.hair === 6) return base + broken;
+      const tuck = v.hair === 0 ? 0.126 : v.hair === 4 || v.hair === 5 ? 0.064 : 0;
+      const base = lerp(ear, neck, band(r, 1.556 + tuck * 0.56, 2.104 + tuck));
+      const drift = (4.83 * sin(29 * a + sin(17 * a)) + 3.87 * sin(12 * a + 1.6)) * band(r, 1.724, 2.196);
+      if (v.beard < 4 || v.helm !== 2 || v.hair === 6) return base + drift + broken;
       // Full beards blend into the sideburn at both mesh resolutions.
       // Stop in front of the ear, leaving the helix and face paint clear.
       const bridge = band(r, 1.059, 1.143) * band(r, 1.362, 1.255);
       const root = -49.8 + max(0, r - 1.156) * 69.1 + 1.81 * sin(46 * a);
-      return lerp(base, min(base, root), bridge) + broken;
+      return lerp(base, min(base, root), bridge) + drift + broken;
     }
     return {
       v,
@@ -340,6 +342,19 @@ Art.likeness = (() => {
         }
         light.normalize().toArray(bucket.n, k);
       }
+    }
+  }
+
+  // The UVs split at the nape. Share a normal across the two copies
+  // of each seam point so that the lighting can travel across it.
+  function closeRings({ n }, first, cols, rows) {
+    const normal = new T.Vector3();
+    for (let j = 0; j <= rows; j++) {
+      const a = first + j * (cols + 1) * 3, b = a + cols * 3;
+      normal.set(n[a] + n[b], n[a + 1] + n[b + 1], n[a + 2] + n[b + 2]);
+      if (normal.lengthSq() < 1e-12) continue;
+      normal.normalize().toArray(n, a);
+      normal.toArray(n, b);
     }
   }
 
@@ -452,7 +467,10 @@ Art.likeness = (() => {
     f.group.userData.skinGrain = mask;
     soften(shell, n, rows, studio);
     throat(f, m);
-    jawline(f.parts.get(complexion(0).material), chin, f.group.userData.throat, studio);
+    const seam = f.group.userData.throat;
+    jawline(shell, chin, seam, studio);
+    closeRings(shell, chin, n, rows);
+    closeRings(shell, seam.offset, seam.cols, seam.rows);
     for (const d of sides) {
       // Sculpt the folds into a single sheet rolled over its own rim.
       // The two arms of the antihelix rise out of the concha and merge
@@ -989,11 +1007,16 @@ Art.likeness = (() => {
     // Bright irises need a broader limbal shadow so their outer ring
     // remains distinct from the white of the eye under a cold rim light.
     const pigment = new T.Color(FrostLikeness.tones.iris[v.iris]);
-    const light = band(0.27 * pigment.r + 0.63 * pigment.g + 0.1 * pigment.b, 0.193, 0.443);
-    pigment.multiplyScalar((1 - 0.392 * light) * (1 - 0.208 * band(v.skin, 4, 7)));
+    const value = 0.27 * pigment.r + 0.63 * pigment.g + 0.1 * pigment.b;
+    const light = band(value, 0.193, 0.443);
+    // Cool irises reflect the sky in the film above them. Temper the
+    // pigment beneath it so the pupil still reads in a warm interior.
+    const cool = band(pigment.b - pigment.r, 0.027, 0.217);
+    pigment.lerp(new T.Color(value, value * 0.948, value * 0.936), 0.064 + 0.186 * cool);
+    pigment.multiplyScalar((0.942 - 0.398 * light - 0.176 * cool) * (1 - 0.267 * band(v.skin, 4, 7)));
     // The sclera picks up warmth near both corners. Keep the broad
     // reflection under the upper lid below the pinprick on the cornea.
-    const pale = new T.Color(0xe5d9ca).multiplyScalar(0.56 - 0.251 * band(v.skin, 1, 7)),
+    const pale = new T.Color(0xe5d9ca).multiplyScalar(0.526 - 0.256 * band(v.skin, 1, 7)),
       umber = new T.Color(0x362924),
       dark = new T.Color(0x110f14),
       gleam = new T.Color(0xe0f1ff),
@@ -1018,9 +1041,9 @@ Art.likeness = (() => {
         const fibre = studio
           ? 0.186 * sin(angle * 13 + rad) + sin(angle * 29 + rad) * 0.176 + sin(angle * 47 - rad * 2) * 0.099
           : 0;
-        const limbus = band(rad, .702 - .064 * light, .979);
+        const limbus = band(rad, 0.697 - 0.066 * light, 0.992);
         const focus =
-          (0.106 + 0.824 * band(t, 0.965, 0.404)) *
+          (0.082 + 0.826 * band(t, 0.944, 0.413)) *
           (.228 + .793 * band(abs(2 * u - 1), 1, .264)) *
           (.992 - .354 * band(t, .186, 0));
         color
@@ -1034,7 +1057,7 @@ Art.likeness = (() => {
           .multiplyScalar(focus)
           .lerp(
             gleam,
-            (studio ? 0.936 : 0.597) *
+            (studio ? 0.971 : 0.614) *
               bell(h + .289 + d*.012, studio ? .146 : .173) *
               bell(k - .301, studio ? .148 : .173) +
               .084 * bell(k - .389 - .128 * h, .121) * bell(h, .751) +
@@ -1403,7 +1426,7 @@ Art.likeness = (() => {
       const i = Math.round(n * u);
       if (t !== 0.5) {
         const [x, y, z] = inner[t][i];
-        return [x, y, z, t ? 0.714 : 1.196];
+        return [x, y, z, t ? 0.846 : 1.261];
       }
       const [x, y, , fat] = line(u);
       return [x, Y(y), skinAt(x, y) + base + fat * 1.492, 0.513];
@@ -1584,11 +1607,13 @@ Art.likeness = (() => {
       }
       const s = (u - 0.5) * tau;
       const turn = 0.71 * sin(v * 4.38 + breakUp) + 0.319 * sin(s * 2 + breakUp);
+      const split = 0.777 * sin(3.8 * s + 2.419 * v + turn) + 0.221 * cos(5.61 * s - 1.69 * v);
       const ridge = fringe ? .917 + .157*cos(2*s + 4.711*v + turn) + .088*sin(3*s + breakUp + 8.832*v)
         : 0.731 + 0.414 * abs(sin(5 * s + turn));
       const x = h * sin(s) * (0.93 + 0.085 * ridge),
         z = h * slim * cos(s) * (0.61 + ridge * 0.423);
-      const glow = ridge * (0.72 + 0.311 * sin(pi * v)) * (0.881 + 0.247 * cos(2 * s + turn));
+      const root = fringe ? 0.783 + 0.217 * sin(pi * v) + 0.161 * split : 1;
+      const glow = ridge * (0.72 + 0.311 * sin(pi * v)) * (0.881 + 0.247 * cos(2 * s + turn)) * root;
       return [
         point.x + across.x * x + up.x * z,
         point.y + across.y * x + up.y * z,
@@ -1736,7 +1761,19 @@ Art.likeness = (() => {
     const rows = studio ? (curls ? 46 : 30) : 12;
     sheet(f, pelt(hair), width, rows, (u, t) => {
       const a = 2 * u - 1;
-      return cap(pi * (a * 0.778 + a ** 3 * 0.222), t);
+      const phi = pi * (a * 0.778 + a ** 3 * 0.222);
+      const sample = cap(phi, t);
+      // Close the irregular flow at the nape, keeping two complete
+      // texture repeats. Add density at the back where the part turns.
+      const fade = 0.5 * band(abs(phi), 2.677, pi);
+      if (fade > 0) {
+        const turn = Math.sign(phi) * tau;
+        const alt = cap(phi - turn, t);
+        alt[6] += turn * 0.20713;
+        for (let i = 0; i < sample.length; i++) sample[i] = lerp(sample[i], alt[i], fade);
+      }
+      sample[6] += (2 / tau - 0.20713) * (phi - sin(phi));
+      return sample;
     });
     softenEdge(
       f,
@@ -1746,6 +1783,9 @@ Art.likeness = (() => {
       (u,t) => band(t,short ? .173 : .154,.014) * (short ? .819 : .753),
       pelt(0).material,
     );
+    const capPart = f.parts.get(pelt(0).material);
+    const lockStart = capPart.p.length;
+    closeRings(capPart, lockStart - 3 * (width + 1) * (rows + 1), width, rows);
     const comb = (points, color = hair, slim = 0.357, out = null) =>
       lock(
         f,
@@ -1861,7 +1901,7 @@ Art.likeness = (() => {
         const wave=sin(i*6.983), bend=cos(i*4.53);
         const path=[];
         const xEnd = 14 - k*118 + wave*7.14;
-        const yEnd = 87 + 16.72*sin(k*pi)-9.34*k + bend*8.62;
+        const yEnd = 89 + 13.73 * sin(k * pi) - 10.61 * k + bend * 9.74;
         for(let j=0;j<=9;j++){
           const t=j/9;
           const arch=sin(t*pi);
@@ -2194,23 +2234,25 @@ Art.likeness = (() => {
       const a = pi * (r * 0.652 + r ** 3 * 0.348) + 0.014 * sin(i * 43.6);
       const k = sin(27.387 * i + 0.835);
       const bias = cos(i * 4.178 - 1.226);
-      const tip = 3.431 + 3.515 * bias + (abs(a) > 2.184 ? 3.719 : 0);
+      const tail = band(abs(a), 1.645, 1.963) * (short ? 0.36 : bound || plaited ? 0.674 : 1);
+      const tip = 3.787 + 3.515 * bias + tail * (9.41 + 7.73 * k);
       const length = .226 + .126*k;
-      const width = (studio ? .921 : 2.154) * (1+.357*bias);
+      const width = (studio ? 0.921 : 2.154) * (1 + 0.357 * bias + 1.524 * tail);
       const points = [];
       for (let j = 0; j <= strokes; j++) {
         const u = j / strokes,
           t = length * (1 - u);
         const b = a + (0.054 * k + 0.029 * bias) * sin(pi * u) - 0.153 * direction(a, t) + (u - 0.5) * 0.072;
         const [x, y, z] = cap(b, t);
-        const end = u ** 5;
+        const end = u ** (5 - tail * 1.861);
         const s = x + sin(b) * (1.947 - end) + end * k * 2.36;
         const h = y - end * tip;
+        const drift = tail * (2.673 + 6.436 * k + 2.139 * bias) * u * u;
         const edge = z > 77 ? m.skinAt(s, h / m.sy) + 1.05 : z + cos(b) * 1.513;
         points.push([
-          s,
+          s + drift * cos(b),
           h,
-          lerp(z + cos(b) * (-.481 + 2.389 * sin(pi * u) + .519 * sin(3.1 * u + k)), edge, end),
+          -drift * sin(b) + lerp(z + cos(b) * (-.481 + 2.389 * sin(pi * u) + .519 * sin(3.1 * u + k)), edge, end),
           width * sin(pi * u) ** 0.653 + 0.118,
         ]);
       }
@@ -2314,6 +2356,7 @@ Art.likeness = (() => {
       wisp(f,shade(tint,.719+.237*s),path);
       softenEdge(f,m,2,steps,(_u,t)=>.721*band(t,.618,1),pelt(0).material);
     }
+    return lockStart;
   }
 
   // Reuse this outline for both the dense beard and the few short
@@ -2748,9 +2791,13 @@ Art.likeness = (() => {
     shape(f, tracks, "mouth", (out, pressure) => features(out, m, pressure), [1, -1]);
     const lower = offset(skin);
     history(f, m);
-    if (look.helm === 2) hairdo(f, m);
+    const hair = offset(fibre);
+    const locks = look.helm === 2 ? hairdo(f, m) ?? hair : hair;
     const whiskers = offset(fibre);
     beard(f, m);
+    // Only these intervals follow the comb. Leave the brows, lashes
+    // and the braid rings in their own original materials.
+    f.group.userData.combed = { hair, locks, whiskers, end: offset(fibre) };
     if (tracks) tracks.jaw = [
       [skin,first,f.group.userData.throat.offset],
       [skin,lower,offset(skin)],
@@ -3177,6 +3224,7 @@ Art.likeness = (() => {
     forget();
     const head = new T.Group(), rib = new T.Group(), model = new T.Group();
     head.userData.throat = { ...source.userData.throat };
+    head.userData.combed = { ...source.userData.combed };
     head.userData.skinGrain = source.userData.skinGrain.slice();
     for (const mesh of source.children) {
       if (mesh.material === complexion(0).material || mesh.material === pelt(0).material)

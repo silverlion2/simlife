@@ -776,6 +776,41 @@ const Art = (() => {
       return mix(lit,diffuse+specular*seed*.652,detail*clamp(-tag,0.,1.));
     }
 
+    // Two reflection lobes follow the fibre direction on a combed lock.
+    // The tangent is in world space. Both the camera and the head may turn.
+    vec3 strandLight(vec3 shaft,vec3 n,vec3 h,vec3 tint,float shift){
+      float face=max(0.,dot(n,h));
+      float angle=dot(shaft,h);
+      float sharp=angle+shift*face;
+      float broad=angle-.134*face;
+      float d=1.+51.*sharp*sharp;
+      float e=1.+14.*broad*broad;
+      return face*face*(vec3(.057/(d*d))+tint*(.046/(e*e)));
+    }
+    vec3 combedLight(vec3 lit,vec3 base,vec3 n,vec3 coord,float height){
+      vec2 u=dFdx(coord.xy), v=dFdy(coord.xy);
+      vec3 dx=dFdx(vRoomPoint), dy=dFdy(vRoomPoint);
+      float zoom=1.-smoothstep(.0015,.008,max(length(dx),length(dy)));
+      vec3 strand=dy*u.x-dx*v.x;
+      float span=dot(strand,strand), det=u.x*v.y-u.y*v.x;
+      if(zoom<=0. || span<1.e-22 || abs(det)<1.e-13)return lit;
+      vec3 shaft=strand*inversesqrt(span)*sign(det);
+      vec3 facing=normalize((vec4(n,0.)*viewMatrix).xyz);
+      vec3 eye=isOrthographic?vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z):normalize(cameraPosition-vRoomPoint);
+      vec3 tint=sqrt(clamp(base*2.,0.,1.));
+      float fine=texture2D(fibres,coord.xy*vec2(1.923,.748)+vec2(.17,.23)).r-.5;
+      float flow=clamp(height+.617*fine,-.321,.379);
+      float shift=.067+flow*.183;
+      vec3 lights=vec3(0.);
+      vec3 key=eye+roomSun;
+      vec3 rim=eye+roomRim;
+      key*=inversesqrt(max(.0001,dot(key,key)));
+      rim*=inversesqrt(max(.0001,dot(rim,rim)));
+      lights+=strandLight(shaft,facing,key,tint,shift)*roomKey*smoothstep(-.28,.532,dot(facing,roomSun));
+      lights+=strandLight(shaft,facing,rim,tint,shift)*roomEdge*smoothstep(-.37,.281,dot(facing,roomRim));
+      float breakup=clamp(.781+flow*1.56,.244,1.347);
+      return lit+(lights*breakup*(1.+.347*roomRain.x)+lit*(flow*.429-.048))*zoom*coord.z;
+    }
     float growth(float kind,vec2 coord){
       vec4 detail=texture2D(fibres,coord);
       float h=kind< -4.5?detail.a:kind< -3.5?detail.b:kind< -2.5?detail.g:detail.r;
@@ -897,7 +932,10 @@ const Art = (() => {
         .replace(
           "#include <opaque_fragment>",
           `
-      if(vFinish< -1.5)outgoingLight=scatter(outgoingLight,vFinish,coatHeight,dot(normal,normalize(vViewPosition)));
+      if(vFinish< -1.5){
+        outgoingLight=scatter(outgoingLight,vFinish,coatHeight,dot(normal,normalize(vViewPosition)));
+        if(vPlate.z>0.)outgoingLight=combedLight(outgoingLight,diffuseColor.rgb,normal,vPlate,coatHeight);
+      }
       else if(vFinish<-.5){
         // Warm bounce on skin, with no woven thread or metallic highlights.
         float softRim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
@@ -1104,7 +1142,11 @@ const Art = (() => {
         float coat=workshop(grainAt,detail,grain,marks);
         if(layer>-.5 && layer<1.5)n=etchedNormal(n,localUV,grain,coat,step(.5,layer),marks);
         vec3 result=base*vSoft;
-        if(layer< -1.5)result=scatter(result,layer,growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.),n.z);
+        if(layer< -1.5){
+          float height=growth(layer,grainAt.xy)+(layer< -3.5?grain*.664:0.);
+          result=scatter(result,layer,height,n.z);
+          if(grainAt.z>0.)result=combedLight(result,base,n,grainAt,height);
+        }
         else if(layer<-.5)result=portraitLight(result,base,n,vPolish,grainAt,length(fwidth(grainAt)),0.);
         else if(layer>1.5)result=jewel(base,n,grainAt,density);
         else if(layer>.5){
@@ -1214,9 +1256,15 @@ const Art = (() => {
       } else if (treatment >= -1.5) bind.array.set(part.p, part.offset);
       else {
         const a = uv.array;
+        const comb = treatment === -2 && part.joint.userData.combed;
         for (let j = 0, k = part.offset; j < a.length; j += 2, k += 3) {
           bind.array[k] = a[j];
           bind.array[k + 1] = a[j + 1];
+          // Organic surfaces only need two coordinates. The third
+          // carries a constant per strip, independent of skin grain.
+          const at = k - part.offset;
+          if (comb && at >= comb.hair && at < comb.end)
+            bind.array[k + 2] = at < comb.locks ? 0.33 : at < comb.whiskers ? 1 : 0.47;
         }
       }
       o.removeFromParent();
