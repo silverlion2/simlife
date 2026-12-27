@@ -70,3 +70,56 @@ test("world, UI blockers and construction clicks share one reference frame at fr
     );
   }
 });
+
+test("town signs find the closest open point even at the corner of the journal and the quest", () => {
+  const stage = { width: 124, height: 83 };
+  const signs = [
+    { left: 0, top: 0, right: 42, bottom: 38 },
+    { left: 1, top: 40, right: 68, bottom: 54 },
+    { left: 98, top: 0, right: 124, bottom: 30 },
+    { left: 77, top: 62, right: 124, bottom: 83 },
+  ];
+  // Exhaust the pixel grid independently of the candidate-edge algorithm.
+  const w = 18,
+    h = 10,
+    space = [];
+  function clear(x, y) {
+    return signs.every(
+      (p) => x >= p.right + 6 || x + w <= p.left - 6 || y >= p.bottom + 6 || y + h <= p.top - 6,
+    );
+  }
+  for (let y = 6; y <= stage.height - h - 6; y++)
+    for (let x = 6; x <= stage.width - w - 6; x++) if (clear(x, y)) space.push([x, y]);
+  for (let y = -8; y <= 96; y += 3) {
+    for (let x = -4; x <= 132; x += 3) {
+      let best = Infinity;
+      for (const [left, top] of space) best = Math.min(best, (left - x) ** 2 + (top - y) ** 2);
+      const b = V.berth(x, y, w, h, stage, signs);
+      assert.ok(b && clear(b.left, b.top));
+      assert.equal((b.left - x) ** 2 + (b.top - y) ** 2, best);
+      assert.equal(b.right - b.left, w);
+      assert.equal(b.bottom - b.top, h);
+      assert.deepEqual(V.berth(b.left, b.top, w, h, stage, signs), b);
+    }
+  }
+  assert.equal(V.berth(4, 10, 124, 83, stage, signs), undefined);
+});
+
+test("fractional monitor scaling preserves the nearest free side of a sign", () => {
+  for (let zoom = 100; zoom <= 300; zoom++) {
+    const view = { uiScale: zoom / 100 };
+    const barrier = V.rect(view, {
+      left: 684.25,
+      top: 0,
+      right: 1000,
+      bottom: 800,
+      width: 315.75,
+      height: 800,
+    });
+    const w = 104.75 / view.uiScale,
+      h = 26 / view.uiScale;
+    const clear = V.berth(barrier.left - w, 42, w, h, { width: 960, height: 540 }, [barrier]);
+    assert.equal(clear.left, barrier.left - w - 6);
+    assert.equal(clear.top, 42);
+  }
+});

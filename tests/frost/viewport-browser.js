@@ -145,6 +145,90 @@ function panels() {
   $("#veil").hidden = true;
   return output;
 }
+async function townOverlaps() {
+  const by = (s) => document.querySelector(s);
+  const wait = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const { w, h } = FrostViewport.apply();
+  const fixed = [
+    "status",
+    "objective",
+    "ribbon",
+    "place",
+    "chartLinks",
+    "navigation",
+    "expedition",
+    "actions",
+    "nav",
+  ];
+  const names = ["enter", "smith", "postSign", "hail"];
+  by("#veil").hidden = true;
+  by("#game").inert = by("#hud").hidden = by("#hud").inert = false;
+  for (const id of [...fixed, ...names]) by("#" + id).hidden = false;
+  for (const id of ["bossMeter", "beat", "combatCameras", "sailing"]) by("#" + id).hidden = true;
+  by("#objective strong").textContent = "点燃炉火";
+  by("#objective span").textContent = "在铁匠铺强化一件装备";
+  by("#ribbon span").textContent = "守灯人手记";
+  by("#postSign").textContent = "北境驿亭　Z";
+  by("#hail").innerHTML = "<i></i><span>阿芙</span><small>可交付</small><kbd>Z</kbd>";
+  by("#expedition").classList.add("preview");
+  window.fitHarbor ||= FrostViewport.townSigns(by("#hud"));
+  const seen = [];
+  const overlaps = (a, b) => a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top;
+  const stamp = () =>
+    [...names.map((id) => by("#" + id))].map((el) => [el.style.marginLeft, el.style.marginTop]);
+  for (const [i, coords] of [
+    [
+      [w * 0.7, 72],
+      [198, 211],
+      [w * 0.82, 194],
+      [w / 2, h * 0.64],
+    ],
+    [
+      [w * 0.5, 78],
+      [89, 119],
+      [148, 156],
+      [171, 198],
+    ],
+    [
+      [w - 81, 96],
+      [w * 0.4, h * 0.57],
+      [w * 0.4, h * 0.57],
+      [w * 0.4, h * 0.57],
+    ],
+  ].entries()) {
+    by("#objective span").textContent = i === 0 ? "在铁匠铺强化一件装备" : "已完成 · 点击领取奖励";
+    by("#ribbon span").textContent = i === 1 ? "出海之前的准备 · 守灯人手记" : "守灯人手记";
+    by("#expedition").classList.toggle("preview", i !== 1);
+    for (const [j, id] of names.entries()) {
+      const el = by("#" + id);
+      el.style.left = coords[j][0] + "px";
+      el.style.top = coords[j][1] + "px";
+    }
+    window.fitHarbor();
+    await wait();
+    const positions = stamp();
+    window.fitHarbor();
+    if (JSON.stringify(stamp()) !== JSON.stringify(positions)) throw Error("town labels drifted");
+    const blocks = fixed
+      .map((id) => [id, FrostViewport.box(by("#" + id))])
+      .filter(([, r]) => r.width && r.height);
+    for (const id of names) {
+      const el = by("#" + id),
+        b = FrostViewport.box(el);
+      if (!b.width || !b.height || b.left < 0 || b.top < 0 || b.right > w || b.bottom > h)
+        throw Error("outside " + id + " " + JSON.stringify(b));
+      const hit = blocks.find(([, p]) => overlaps(p, b));
+      if (hit) throw Error("covered " + [i, id, hit[0]] + " " + JSON.stringify([b, hit[1]]));
+      const r = el.getBoundingClientRect();
+      const target = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!el.contains(target)) throw Error("unreachable " + id + " " + target?.id);
+      blocks.push([id, b]);
+      seen.push(id);
+    }
+  }
+  return seen.length;
+}
+
 if (require.main === module)
   desktop(
     "desktop-scale",
@@ -192,6 +276,11 @@ if (require.main === module)
         }
         check();
         samples.push({ width, height, k, area, overlay });
+      }
+      for (const sample of samples) {
+        await p.setViewportSize({ width: sample.width, height: sample.height });
+        assert.equal(await p.evaluate(townOverlaps), 12);
+        check();
       }
       console.table(samples);
     },

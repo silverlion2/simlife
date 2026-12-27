@@ -4026,6 +4026,7 @@
     }
     FrostMap($("#map"), game);
   }
+  let townSigns;
   function labels() {
     Art.posthouse.label(view, $("#postSign"), hot(9));
     talk.marker(mouse,hot(9));
@@ -4046,6 +4047,10 @@
         e.style.left = clamp(x, 66, view.w - 66) + "px";
         e.style.top = Math.max(top, y) + "px";
       }
+    }
+    if (game.town && !view.build) {
+      townSigns ??= FrostViewport.townSigns(el.hud);
+      townSigns();
     }
   }
   function initHUD() {

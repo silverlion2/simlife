@@ -66,6 +66,84 @@ const FrostViewport = (() => {
       element.getBoundingClientRect(),
     );
   }
-  return { fit, apply, pointer, rect, box };
+
+  // Find the closest clear position for a projected town sign. Only the
+  // control moves. Its 3D doorway, citizen and world hit test stay put.
+  function berth(x, y, width, height, stage, occupied) {
+    const gap = 6;
+    const right = stage.width - width - gap;
+    const bottom = stage.height - height - gap;
+    const startX = Math.max(gap, Math.min(right, x));
+    const startY = Math.max(gap, Math.min(bottom, y));
+    let cost = Infinity;
+    let box;
+    function tryAt(left, top) {
+      const distance = (left - x) ** 2 + (top - y) ** 2;
+      if (distance >= cost || left < gap || left > right || top < gap || top > bottom) return;
+      for (const p of occupied) {
+        if (
+          left > p.left - width - gap &&
+          left < p.right + gap &&
+          top > p.top - height - gap &&
+          top < p.bottom + gap
+        )
+          return;
+      }
+      box = { left, top, right: left + width, bottom: top + height };
+      cost = distance;
+    }
+    tryAt(startX, startY);
+    if (box) return box;
+    // The nearest free point lies on a side or at the intersection of
+    // two sides. Check corners too, where the handbook meets a long task.
+    const cols = [startX],
+      rows = [startY];
+    for (const p of occupied) {
+      cols.push(p.left - width - gap, p.right + gap);
+      rows.push(p.top - height - gap, p.bottom + gap);
+    }
+    for (const left of cols) for (const top of rows) tryAt(left, top);
+    return box;
+  }
+
+  function townSigns(hud) {
+    const fixed = hud.querySelectorAll(
+      "#status, #objective, #ribbon, #place, #chartLinks, #navigation, #expedition, #actions, #nav",
+    );
+    const signs = ["enter", "smith", "postSign", "hail"].map((id) => ({
+      el: hud.querySelector("#" + id),
+      anchor: id === "hail" ? 1 : 0.5,
+    }));
+    let stage, barriers;
+    function arrange() {
+      if (!stage?.width || hud.hidden) return;
+      const occupied = barriers.slice();
+      for (const { el, anchor, size } of signs) {
+        if (el.hidden || !size.width || !el.style.left || !el.style.top) continue;
+        const x = parseFloat(el.style.left) - size.width / 2;
+        const y = parseFloat(el.style.top) - size.height * anchor;
+        const clear = berth(x, y, size.width, size.height, stage, occupied);
+        const dx = clear ? Math.round(clear.left - x) : 0;
+        const dy = clear ? Math.round(clear.top - y) : 0;
+        const mx = dx ? dx + "px" : "";
+        const my = dy ? dy + "px" : "";
+        if (el.style.marginLeft !== mx) el.style.marginLeft = mx;
+        if (el.style.marginTop !== my) el.style.marginTop = my;
+        if (clear) occupied.push(clear);
+      }
+    }
+    // Measure after actual layout changes (including new quest text and
+    // the mini expedition). Panning only needs the projected coordinates.
+    const observer = new ResizeObserver(() => {
+      stage = box(hud);
+      barriers = Array.from(fixed, box).filter((rect) => rect.width && rect.height);
+      for (const sign of signs) sign.size = box(sign.el);
+      arrange();
+    });
+    for (const el of [hud, ...fixed, ...signs.map((sign) => sign.el)])
+      observer.observe(el, { box: "border-box" });
+    return arrange;
+  }
+  return { fit, apply, pointer, rect, box, berth, townSigns };
 })();
 if (typeof module !== "undefined") module.exports = FrostViewport;
