@@ -56,6 +56,8 @@
 
 ## 从刀刃看过去
 
+[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/blades-in-motion.mp4)　从暮林遗迹到永夜王庭，再进燎骨熔炉迎战炉王。四段交锋来自游戏内回放，每秒采集 40 帧，以 24 帧播放，速度为原来的 60%。无声，约 24 MiB。
+
 按 F3 定格交锋，Tab 切换观察对象，拖动鼠标转到侧面。F 导出照片。以下画面都来自游戏里的这一套镜头。
 
 [![两把剑交错划过前排守卫，后排守卫从左侧赶来](docs/screenshots/anvil-return.webp)](docs/screenshots/anvil-return.webp)
