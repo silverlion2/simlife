@@ -12,7 +12,7 @@
     "test:frost:replay": "node tests/frost/field-review-rigs.js --source",
     "test:frost:poses": "node tests/frost/pose-rigs.js --source && node tests/frost/spell-return-rigs.js --source && node tests/frost/raising-rigs.js --source && node tests/frost/pole-bearing-rigs.js --source",
     "test:frost:mouse": "node --test tests/frost/mouse-walk.test.js && node tests/frost/sightline-rigs.js --source && node tests/frost/mouse-walk-pc.js --source && node tests/frost/mouse-walk-pc.js --source --scaled",
-    "test:frost:footwork": "node tests/frost/groundstroke-rigs.js --source && node tests/frost/footwork-rigs.js --source && node tests/frost/stance-rigs.js --source && node tests/frost/sword-room-rigs.js --source && node tests/frost/stairs-rigs.js --source && node tests/frost/outfit-rigs.js --source && node tests/frost/contact-light.js --source",
+    "test:frost:footwork": "node tests/frost/groundstroke-rigs.js --source && node tests/frost/footwork-rigs.js --source && node tests/frost/charged-rigs.js --source && node tests/frost/stance-rigs.js --source && node tests/frost/sword-room-rigs.js --source && node tests/frost/stairs-rigs.js --source && node tests/frost/outfit-rigs.js --source && node tests/frost/contact-light.js --source",
     "test:frost:staging": "node tests/frost/garrison-rigs.js --source",
     "test:frost:isolation": "node tests/frost/portrait-arc-rigs.js --source && node tests/frost/quay-scenes.js --source --wide --short --solo",
     "test:frost:monitors": "node tests/frost/quay-scenes.js --source --ultrawide && node tests/frost/quay-scenes.js --source --uhd",
