@@ -158,8 +158,13 @@ Art.motion = (() => {
       if (a.press || a.block?.press || a.block?.support) pressShield(a, body, upper, head, legs, arms);
       else if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil || a.ease)) braceShield(a, upper, arms[1]);
     }
-    if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0))
+    if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0)) {
+      if (coil && u.action.fading) {
+        const age = (1 - u.action.strike) * 0.425;
+        if (u.action.fading.t + age < 0.324) rebound(u.action.fading, body, upper, head, arms, legs, p, age);
+      }
       rebound(u.grip, body, upper, head, arms, legs, p);
+    }
     const shock = FrostLimbs.sample(u);
     if (m === rest && !(u.breach > 0) && !shock) return;
     let buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
@@ -269,9 +274,10 @@ Art.motion = (() => {
   // The returned load is carried by the wrist, shoulder and front
   // knee. With a two-handed haft we preserve both solved hand positions
   // relative to the chest. The impulse is shared by both arms.
-  function rebound(g, body, upper, head, arms, legs, p) {
-    const t = g.t,
-      force = g.force * Math.exp(-t * 15.69) * (g.drop ? 0.34 : 1);
+  function rebound(g, body, upper, head, arms, legs, p, previous = 0) {
+    const t = g.t + previous,
+      gain = previous ? 1 - smooth(previous / 0.072) : 1,
+      force = g.force * gain * Math.exp(-t * 15.69) * (g.drop ? 0.34 : 1);
     const compression = force * Math.sin(t * 44);
     const kick = force * Math.sin(t * 63);
     const angle = g.thrust ? 0.16 : g.drop ? 0.31 : 1;

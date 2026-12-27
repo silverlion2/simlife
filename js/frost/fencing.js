@@ -457,6 +457,7 @@ const FrostFencing = (() => {
         ? (a.brace?.ease || 0) / cover.lowering
         : 0;
     const bowSnap = B.recovery(g);
+    const load = a.released > 0 ? releasedLoad.get(a) : null;
     if (!ease && !a.guard && !a.held && !a.released && !a.recoil && !a.volley.draw) {
       const spell = channel.pose(g);
       return spell ? { ...g.h, cast: spell.id, spell } : bowSnap ? { ...g.h, bowSnap } : g.h;
@@ -474,7 +475,8 @@ const FrostFencing = (() => {
         press: a.press,
         held: a.held,
         weight: amount(g),
-        drawn: a.released > 0 ? releasedLoad.get(a) ?? 0 : 0,
+        drawn: load?.charge ?? 0,
+        fading: a.released > 0.353 ? (load?.fading ?? null) : null,
         strike: a.released / 0.425,
         nocked: B.nocked(g),
         drawing: a.volley.draw ? 1 - a.volley.draw.life / a.volley.draw.span : 0,
@@ -500,7 +502,8 @@ const FrostFencing = (() => {
     cancel(g);
     a.valor -= cost;
     a.wait = style.cool * g.attributes.cooldown;
-    releasedLoad.set(a, p.charge);
+    const back = p.id < 3 && g.h.grip;
+    releasedLoad.set(a, { charge: p.charge, fading: null });
     a.released = 0.425;
     a.strikes++;
     const h = g.h;
@@ -524,6 +527,12 @@ const FrostFencing = (() => {
       if (e.hp > 0 && !e.shield && covers(p, e)) {
         g.hit(e, dmg, "art", h, style.force * (0.73 + 1.24 * p.charge));
       }
+    // The wave can replace a kick which has barely reached the wrist.
+    // Copy its six scalar parameters only when a fresh impact took over.
+    if (back && back !== h.grip) {
+      const { t, force, dir, drop, thrust, arm } = back;
+      releasedLoad.get(a).fading = { t, force, dir, drop, thrust, arm };
+    }
     if (p.id === 1 && p.charge >= 0.999) {
       a.follow.push({ ...p, power: dmg * 0.47, delay: 0.286, kind: "returnCut" });
     }

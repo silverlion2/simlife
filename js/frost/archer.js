@@ -866,6 +866,54 @@ Art.longarms = (() => {
     }
     tension(weapon.userData.lines, nock);
   }
+  // If a regular draw is interrupted, carry the serving with the
+  // fingers. If its shot has already left, spend the remaining impulse
+  // in that shot's frame before putting a fresh arrow on the string.
+  function bridgeDraw(actor, front, back, r, g) {
+    const weapon = front.weapon;
+    if (r.id === 4) {
+      // The staff's moving core should not go dark between two draws.
+      const star = weapon.userData.orbit.star;
+      if (!r.mix) r.pulse = star.scale.x;
+      else star.scale.setScalar(star.scale.x + (r.pulse - star.scale.x) * r.mix);
+      return;
+    }
+    const shaft = weapon.children.find((o) => o.userData.nocked);
+    const shield = back.weapon;
+    if (!r.mix) {
+      (r.cuff ??= new T.Vector3()).copy(shield.position);
+      (r.buckler ??= new T.Quaternion()).copy(shield.quaternion);
+      (r.pin ??= new T.Vector3()).copy(shaft.position);
+      r.visible = shaft.scale.x > 0.5;
+      if (r.visible) r.pin.sub(weapon.worldToLocal(front.fist.getWorldPosition(spot)));
+      return;
+    }
+    shield.position.lerp(r.cuff, r.mix);
+    shield.quaternion.slerp(r.buckler, r.mix);
+    const snap =
+      r.snap &&
+      FrostBallistics.recovery({
+        h: { x: g.h.x, z: g.h.z, angle: r.yaw },
+        art: { volley: { snap: { ...r.snap, age: r.snap.age + (g.time - r.at) } } },
+      });
+    if (snap && freeTime(snap, 1) <= 0) {
+      shaft.scale.setScalar(0.0001);
+      carryString(actor, weapon, snap);
+      return;
+    }
+    weapon.worldToLocal(front.fist.getWorldPosition(spot));
+    if (r.visible) {
+      nock.copy(spot).addScaledVector(r.pin, r.mix);
+      shaft.scale.setScalar(1);
+    } else {
+      if (snap) rebound(snap, freeTime(snap, 1), 1);
+      else nock.copy(r.pin);
+      nock.lerp(shaft.position, 1 - r.mix);
+      if (spot.distanceTo(nock) > 0.048) shaft.scale.setScalar(0.0001);
+    }
+    shaft.position.copy(nock);
+    tension(weapon.userData.lines, nock);
+  }
   function rebound(snap, clock, follow) {
     // The slow heavy point keeps a little more of the impulse in the
     // arrow. A fast light shaft leaves a livelier string. Its two
@@ -1373,5 +1421,5 @@ Art.longarms = (() => {
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, carryString, cut, guard, grasp, constrain, stops, edgePoint, lead };
+  return { bow, staff, rig, carryString, bridgeDraw, cut, guard, grasp, constrain, stops, edgePoint, lead };
 })();

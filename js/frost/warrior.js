@@ -2578,6 +2578,7 @@ Art.warrior = (() => {
       }
       if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
       if (p.knell && !studio) Art.knell.recover(actor, unit, t, world);
+      const carry = hero && !studio && Art.measure.carryStep(unit, world, kit[0].skin, body, legs, gait);
       if (!fixedGrip) soles?.place(stance);
       // The pole and short blades test the current tassets. A knee can
       // lift one plate across the old grip between consecutive frames.
@@ -2603,6 +2604,10 @@ Art.warrior = (() => {
       if (handover?.(unit, t, bind)) for (const arm of arms) grip(arm, false);
       if (hero && !studio && !unit.fall && !crossing && (unit.cut?.id===1 || unit.cut?.id===2))
         Art.longarms.guard(unit.cut, actor, arms[0], head);
+      if (carry && Art.measure.carryGrip(carry, actor, upper, head, arms, world)) {
+        if (p.bow) arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
+        else for (const arm of arms) grip(arm, false);
+      }
       if (!hero || studio) armorMotion?.(unit, t, world);
       expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
       if (sails) sails(t, run, world?.art?.parriedAt >= 0 ? world.time - world.art.parriedAt : -1);

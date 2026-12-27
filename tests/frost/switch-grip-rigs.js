@@ -1,0 +1,387 @@
+"use strict";
+// Interrupt an ordinary strike with the equipped charged attack while
+// in reach of another body. Re-sample the same instants as still mode.
+const desktop = require("./pc-fixture");
+async function inspect() {
+  await Art.ready();
+  const T = THREE,
+    F = FrostFencing,
+    R = FrostRhythm,
+    S = FrostFX.surface;
+  Art.configure(false);
+  Art.detail = "fine";
+  const report = {
+    bouts: 0,
+    stops: 0,
+    steps: 0,
+    grips: 0,
+    overlap: 0,
+    pairs: 0,
+    string: 0,
+    launch: 0,
+    sole: 0,
+    clasp: 0,
+    slip: 0,
+    ankle: 0,
+    queued: 0,
+    live: 0,
+    clear: 0,
+    repeats: 0,
+    full: 0,
+    turns: 0,
+    rates: {},
+  };
+  const check = (ok, msg, w) => {
+    if (!ok) throw Error(msg + " " + JSON.stringify(w));
+  };
+  const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+  const position = (m) => vec().setFromMatrixPosition(m);
+  const tilt = (m) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(m));
+  const saber = [vec(0, 0.296), vec(0.017, 0.735), vec(-0.064, 1.027), vec(-0.169, 1.18)];
+  function state(g) {
+    const { h, art: a } = g;
+    return JSON.stringify([
+      g.time,
+      h.hp,
+      h.mp,
+      h.x,
+      h.z,
+      h.angle,
+      h.swing,
+      h.cd,
+      g.tally.hits,
+      g.enemies[0].hp,
+      a.valor,
+      a.serial,
+      a.elapsed,
+      a.assault?.age,
+      a.volley.draw?.life,
+      a.volley.snap?.age,
+      a.volley.flying.length,
+    ]);
+  }
+  for (const id of [0, 1, 2, 3, 4, 5, 6]) {
+    const s = Frost.initial(0);
+    check(FrostKits.save(new Frost.World(s), 0, "剑盾"), "bookmark", id);
+    s.equip[0] = FrostArsenal.styled(s.equip[0], id, 1, 4);
+    s.equip[9] = FrostArsenal.styled(s.equip[9], id % 3, 1, 1);
+    const hero = Art.contours.actor(() => Art.warrior(-1, -1, s.equip, false, s.tide)),
+      target = Art.contours.actor(() => Art.warrior(0, 0));
+    const { hilt, buckler, secondBlade, footsteps, hitSurface } = hero.userData;
+    const tools = [hilt, secondBlade ?? buckler];
+    const shaft = hilt.children.find((j) => j.userData.nocked),
+      lines = hilt.userData.lines;
+    const shoes = footsteps.soles.map(({ leg }) =>
+      hitSurface.parts.filter(({ joint }) => {
+        for (let node = joint; node; node = node.parent) if (node === leg.ankle) return true;
+        return false;
+      }),
+    );
+    function grip(u, at, stage) {
+      if (id === 5) {
+        const palm = (o) =>
+          hilt.worldToLocal(vec(0, -Art.physique.body.forearm).applyMatrix4(o.parent.matrixWorld));
+        const a = palm(hilt),
+          b = palm(buckler);
+        check(
+          Math.max(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) < 0.001 &&
+            a.y - b.y > 0.288 &&
+            a.y - b.y < 0.98,
+          "loose rear grip",
+          [...at, a, b],
+        );
+        report.pairs++;
+      }
+      if (id === 3) {
+        const [a, b] = lines.map((o) => vec(0, 1).applyMatrix4(o.matrixWorld));
+        check(
+          a.distanceTo(b) < 0.0001 && Math.abs(lines[0].scale.y + lines[1].scale.y - 2.086) < 0.00001,
+          "split serving",
+          at,
+        );
+        if (shaft.scale.x > 0.01) {
+          check(a.distanceTo(position(shaft.matrixWorld)) < 0.0001, "string detached from shaft", at);
+          report.clasp++;
+        }
+        if (stage === "release" && u.bowSnap?.age < 1e-6) {
+          const p = u.bowSnap.tail;
+          check(a.distanceTo(hero.localToWorld(vec(p.x, p.y, p.z))) < 0.0001, "missed launch", at);
+          report.launch++;
+        }
+        report.string++;
+      }
+    }
+    function clear(at, withdrawing) {
+      if (id > 2 && id !== 6) return;
+      // Check the real geometry of the gauntlets, head, chest and shield.
+      const shell = Art.clearance.shell(hero);
+      const foe = withdrawing && Art.clearance.shell(target);
+      function path(j, points) {
+        const o = tools[j],
+          p = o.getWorldPosition(vec()),
+          q = o.getWorldQuaternion(new T.Quaternion());
+        check(Art.clearance.clear(shell, p, q, points), "cut through armour", [...at, j]);
+        if (foe) {
+          check(Art.clearance.clear(foe, p, q, points), "caught the opponent on the return", [...at, j]);
+          report.clear++;
+        }
+        report.overlap++;
+      }
+      if (id === 6) {
+        path(0, saber);
+        path(1, saber);
+        return;
+      }
+      const face = Art.armaments.faces[id];
+      path(0, [vec(0, 0.25), vec(0, [1.92, 1.87, 1.53][id])]);
+      if (id) path(0, [vec(0.012 - face.x, face.y), vec(face.x - 0.003, face.y)]);
+    }
+    function drill(hz, when, hold, rear, distance = 1.35, follow = false) {
+      const trace = [id, hz, when, hold, rear, distance, follow];
+      const queue = id !== 0 && hz === 40 && hold === 0;
+      const limit = F.forms[id].wind;
+      const full = hold >= limit;
+      const dt = 1 / hz;
+      const stats = (report.rates[hz] ??= { arc: 0, gap: 0 });
+      const events = [];
+      const g = new Frost.World(
+        JSON.parse(JSON.stringify(s)),
+        (event, p) => {
+          if (event === "backswing" && !p.crossing) S.windup(view, p);
+          if (event === "contact") S.resolve(view, p);
+          if (event === "warArt") events.push(p);
+        },
+        () => 0.53,
+      );
+      const view = {
+        scene: new T.Scene(),
+        timed() {},
+        game: g,
+        hero,
+        units: new Map(),
+        t: 0,
+        impactId: 0,
+        quality: "fine",
+        fx: [],
+        text: [],
+        elapsed: 0,
+        feedback: 0,
+      };
+      check(F.practice(g, 0, 1), "practice", trace);
+      const h = g.h,
+        e = g.enemies[0];
+      Object.assign(h, { x: 0, z: 0, angle: 0 });
+      Object.assign(e, { x: 0, z: distance, angle: Math.PI, cool: 9, kind: 0, buckler: null });
+      g.enemies = [e];
+      g.sight = e;
+      g.lock = null;
+      view.units.set(e, target);
+      function tick(span) {
+        g.step(span);
+        R.tick(g, span, span);
+        view.t = g.time;
+      }
+      let previous = null,
+        live = false;
+      function sample(stage, pause = false) {
+        const u = F.pose(g);
+        const at = [...trace, stage, g.time];
+        const before = state(g);
+        function project(world = g) {
+          hero.userData.pose(u, view.t, world);
+          hero.updateMatrixWorld(true);
+          const inv = hero.matrixWorld.clone().invert();
+          return tools.map((t) => inv.clone().multiply(t.matrixWorld));
+        }
+        target.userData.pose(e, view.t, g);
+        target.updateMatrixWorld(true);
+        const next = project();
+        if (pause) {
+          const later = project();
+          check(
+            next.every((m, i) => m.elements.every((n, j) => Math.abs(n - later[i].elements[j]) < 1e-5)),
+            "pause drift",
+            at,
+          );
+          report.stops++;
+        }
+        if (!live && u.cut?.special && u.cut.age >= (id === 5 ? 0.054 : 0.048)) {
+          // A fresh art state has no saved grip. By the first active
+          // sample the physical weapon must agree exactly with it.
+          const open = Object.create(g);
+          open.art = { ...g.art };
+          const actual = project(open);
+          check(
+            next.every((m, i) => m.elements.every((n, j) => Math.abs(n - actual[i].elements[j]) < 1e-5)),
+            "shortened an active stroke",
+            at,
+          );
+          report.live++;
+          live = true;
+        }
+        const pressed = stage === "wind" || stage === "queue" || (stage === "release" && id !== 3);
+        if (pressed || stage === "held")
+          for (const [j, m] of next.entries()) {
+            const d = position(m).distanceTo(position(previous[j]));
+            const a = tilt(m).angleTo(tilt(previous[j]));
+            if (pressed) {
+              check(d < 0.001 && a < 0.001, "input snap", [...at, j, d, a]);
+              report.slip = Math.max(report.slip, d);
+              report.grips++;
+            } else {
+              const [reach, turn] = { 24: [0.805, 1.47], 40: [0.525, 1.07], 120: [0.193, 0.45] }[hz];
+              check(d < reach && a < turn, "lost guard on draw", [...at, j, d, a]);
+              stats.gap = Math.max(stats.gap, d);
+              stats.arc = Math.max(stats.arc, a);
+            }
+          }
+        previous = next;
+        if (stage !== "basic") {
+          for (const [k, boot] of shoes.entries()) {
+            const y = Art.motion.support(boot) / hero.scale.y;
+            const error = Math.abs(y - footsteps.state.feet[k].clearance - 0.011);
+            check(error < 0.001, "airborne heel", [...at, k, error]);
+            report.ankle = Math.max(report.ankle, error);
+            report.sole++;
+          }
+          if (u.action?.held) clear(at, g.art.elapsed > 0 && g.art.elapsed < 0.151);
+          grip(u, at, stage);
+          check(state(g) === before, "pose advanced simulation", at);
+        }
+        report.steps++;
+      }
+      sample("basic");
+      if (follow) {
+        g.combo = 0.3;
+        h.combo = 0;
+      }
+      R.strike(g, null, true, 0);
+      if (follow) check(g.art.cut.combo === 1, "missed off-hand attack", trace);
+      check(g.art.cut?.id === id || g.art.volley.draw?.id === id, "ordinary swing", trace);
+      for (let t = 0; t < when - 1e-8; t += dt) {
+        tick(Math.min(dt, when - t));
+        sample("basic");
+      }
+      g.art.valor = 100;
+      // Compare in body space, including a retarget by half a turn
+      // while the previous shot is still bearing on the string.
+      const pin = () => hero.worldToLocal(vec(0, 1).applyMatrix4(lines[0].matrixWorld));
+      const serving = id === 3 && pin();
+      const star = hilt.userData.orbit?.star,
+        pulse = star?.scale.x;
+      if (rear) {
+        g.sight = null;
+        report.turns++;
+      }
+      check(F.wind(g, rear ? { x: h.x, z: h.z - 3 } : null), "wind", trace);
+      check(!g.art.cut && !g.art.volley.draw, "double attack", trace);
+      sample("wind", true);
+      if (serving) check(pin().distanceTo(serving) < 0.0001, "reset the half-drawn string", trace);
+      if (id === 4) check(Math.abs(star.scale.x - pulse) < 0.0001, "lost the staff pulse", trace);
+      // A stowed pair has to wait for the shot, flurry or shockwave
+      // to finish. Accepting that queue must not drop the current grip.
+      if (queue) check(!FrostKits.draw(g, 0), "swapped while held", trace);
+      const span = full ? limit - 1e-7 : hold;
+      for (let i = 0; i * dt < span - 1e-8; i++) {
+        tick(Math.min(dt, span - i * dt));
+        sample("held", i === 1);
+        if (i === 1 && full) {
+          const snapshot = state(g);
+          check(!F.wind(g, null) && state(g) === snapshot, "repeated key restarted draw", trace);
+          sample("wind", true);
+          report.repeats++;
+        }
+      }
+      if (full) {
+        check(g.art.held, "premature release", trace);
+        tick(2e-7);
+        check(!g.art.held && !F.release(g), "double release", trace);
+        report.full++;
+      } else check(F.release(g), "release", trace);
+      sample("release", true);
+      check(
+        events.length === 1 && Math.abs(events[0].charge - hold / F.forms[id].wind) < 1e-6,
+        "wrong charge",
+        trace,
+      );
+      if (queue) {
+        check(FrostKits.draw(g, 0) && !g.art.change.ready, "lost buffered swap", trace);
+        sample("queue", true);
+      }
+      for (let j = 1; j <= Math.ceil(0.125 * hz); j++) {
+        tick(dt);
+        sample("spent", j === 2);
+      }
+      if (queue) {
+        for (let i = 0; g.art.change && i < 3 * hz; i++) {
+          tick(dt);
+          if (g.art.change?.ready && !g.art.change.taken) sample("change");
+        }
+        check(!g.art.change && F.weapon(g.s) === 0 && !F.pose(g).action?.fading, "unfinished swap", trace);
+        report.queued++;
+      }
+      report.bouts++;
+    }
+    for (const hz of [24, 40, 120]) {
+      drill(hz, 0.094, 0.165, false);
+      drill(hz, 0.155, 0.032, true);
+      drill(hz, 0.056, 0, false);
+    }
+
+    drill(40, 0.125, 0.55, false);
+    drill(24, 0.099, F.forms[id].wind, true);
+    // At these distances an uncorrected return can drag the cheek
+    // of an axe across a visor, or a saber through the shield arm.
+    if (id === 1 || id === 2 || id === 6) {
+      const interrupted = id === 1 ? 0.1 : id === 2 ? 0.125 : 0.15;
+      drill(120, interrupted, 0.16, false);
+      drill(120, id === 6 ? 0.1875 : interrupted, 0.16, false, 1.93);
+    }
+    if (id === 6) {
+      // The two hands can pass on either side of the centre line.
+      // Sample one tick before and after motion changes direction.
+      drill(120, 0.155, 0.16, false);
+      drill(120, 19 / 120, 0.16, false);
+      drill(120, 0.1, 0.16, false, 1.35, true);
+      drill(120, 19 / 120, 0.16, false, 1.35, true);
+      drill(120, 20 / 120, 0.16, false, 1.35, true);
+      drill(120, 0.1, 0.16, false, 1.93, true);
+    }
+    Art.release(target);
+    Art.release(hero);
+  }
+  check(
+    report.bouts === 89 &&
+      report.live === 30 &&
+      report.clear > 300 &&
+      report.repeats === 7 &&
+      report.queued === 6 &&
+      report.full === 7 &&
+      report.turns === 28 &&
+      report.stops > 250 &&
+      report.pairs > 150 &&
+      report.string > 150 &&
+      report.launch === 11 &&
+      report.clasp > 45 &&
+      report.sole > 2000 &&
+      report.overlap > 450,
+    "coverage",
+    report,
+  );
+  return report;
+}
+desktop(
+  "switch-grip",
+  async ({ context, open, check }) => {
+    await context.route("**/play.js", (r) =>
+      r.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
+    );
+    const page = await open();
+    console.log("Ordinary strikes into charged attacks", await page.evaluate(inspect));
+    check();
+  },
+  { rig: true, timeout: 180000 },
+).catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

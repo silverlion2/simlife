@@ -182,8 +182,8 @@ Art.measure = (() => {
   }
   // Move the grip immediately. The wrist rolls more gradually. A held
   // attack has a shorter preparation than its complete charge.
-  const prepare = (id, charge = 0) =>
-    sat((charge * FrostFencing.forms[id].wind) / (id === 3 ? 0.086 : id === 4 ? 0.124 : 0.151));
+  const liftTime = (id) => (id === 3 ? 0.086 : id === 4 ? 0.124 : 0.151);
+  const prepare = (id, charge = 0) => sat((charge * FrostFencing.forms[id].wind) / liftTime(id));
   const raised = (id, action) =>
     max(sat((action.drawing ?? 0) / 0.786), action.held ? prepare(id, action.weight) : 0);
   // The attack cooldown can end before the 425 ms release. On a new
@@ -480,7 +480,187 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
+  // A primary strike can be interrupted anywhere in its arc. Keep
+  // only the rendered joints. The cut, defender and actor need not stay
+  // alive to let this weapon join its next charge in the same encounter.
+  const interrupted = new WeakMap();
+  function carryStep(u, g, id, body, legs, gait) {
+    const a = g?.art;
+    if (!a) return null;
+    const old = interrupted.get(a);
+    if (
+      g.town ||
+      g.result ||
+      u.fall ||
+      u.showCut ||
+      u.spell ||
+      u.dash > 0 ||
+      u.stun > 0 ||
+      a.change?.ready ||
+      a.guard
+    ) {
+      if (old) interrupted.delete(a);
+      return null;
+    }
+    const cut = u.cut && u.cut === a.cut && !u.cut.special;
+    const shot =
+      (id === 3 || id === 4) && u.cast === 0 && !a.released && (a.volley?.draw || u.bowSnap || u.swing > 0);
+    // A click outside reach can turn into a running approach. Catch
+    // the lean of the stopping stride as well as an actual swing.
+    const approach =
+      !u.cut && !u.action && !u.castTime && gait && (gait.lean || gait.compression || gait.bank);
+    if (cut || shot || approach) {
+      const r = old ?? {
+        hips: v(),
+        chest: v(),
+        head: q(),
+        waist: q(),
+        hands: [0, 1].map(() => ({ humerus: q(), elbow: q(), tool: q() })),
+      };
+      if (!old) interrupted.set(a, r);
+      r.id = id;
+      r.stroke = !!cut;
+      r.at = g.time;
+      r.serial = a.serial;
+      r.mix = 0;
+      r.hips.copy(body.position);
+      r.left = legs[0].thigh.rotation.y;
+      r.right = legs[1].thigh.rotation.y;
+      if (id === 3) {
+        r.yaw = u.angle;
+        r.snap = u.bowSnap && a.volley?.snap ? Object.assign(r.snap ?? {}, a.volley.snap) : null;
+      }
+      return r;
+    }
+    if (!old) return null;
+    const held = u.action?.held;
+    const special = u.cut?.special;
+    const strike = u.action?.strike > 0 && id !== 3;
+    if (old.id !== id || old.serial + 1 !== a.serial || !(held || special || strike)) {
+      interrupted.delete(a);
+      return null;
+    }
+    // Giving the key back quickly should keep the old grip, too. The
+    // shaft and twin blades must be completely free on the first live
+    // contact. The bow follows the actual arrow on the release frame.
+    const charged = held ? a.elapsed : (u.cut?.charge ?? u.action?.drawn ?? 0) * FrostFencing.forms[id].wind;
+    const released = held ? 0 : special ? u.cut.age : (1 - u.action.strike) * 0.425;
+    const span = liftTime(id);
+    const limit = special ? 0.048 : id === 4 ? 0.081 : 0.106;
+    const w = (1 - ease((charged + released) / span)) * (1 - ease(released / limit));
+    if (!(w > 0) || g.time < old.at || g.time - old.at > span + 0.086) {
+      interrupted.delete(a);
+      return null;
+    }
+    // Give the live foot solver the original seat and knee swivel.
+    // Never move the planted boots or a walking target after IK.
+    old.mix = w;
+    body.position.lerp(old.hips, w);
+    legs[0].thigh.rotation.y += (old.left - legs[0].thigh.rotation.y) * w;
+    legs[1].thigh.rotation.y += (old.right - legs[1].thigh.rotation.y) * w;
+    return old;
+  }
+  function shaftGrip(arms, chest, slide) {
+    const [front, back] = arms;
+    // The pommel can slide through the hands. Align to both palms
+    // again after the shoulders turn, while keeping the original roll.
+    project(front, chest, hand, start);
+    project(back, chest, current, turned);
+    normal.subVectors(hand, current).normalize();
+    axis.copy(up).applyQuaternion(start);
+    start.premultiply(track.setFromUnitVectors(axis, normal));
+    for (const a of arms)
+      a.weapon.quaternion
+        .copy(chest.quaternion)
+        .multiply(a.upper.quaternion)
+        .multiply(a.lower.quaternion)
+        .invert()
+        .multiply(start);
+    front.weapon.position.set(0, -slide, 0).applyQuaternion(front.weapon.quaternion).add(front.fist.position);
+  }
+  function carryGrip(r, actor, chest, head, arms, g) {
+    const w = r.mix;
+    const [front, back] = arms;
+    const bow = r.id === 3;
+    const pole = r.id === 5;
+    if (!w) {
+      r.chest.copy(chest.position);
+      r.waist.copy(chest.quaternion);
+      r.head.copy(head.quaternion);
+      if (pole)
+        r.slide = hand
+          .subVectors(front.fist.position, front.weapon.position)
+          .dot(axis.copy(up).applyQuaternion(front.weapon.quaternion));
+    } else {
+      start.copy(chest.quaternion);
+      chest.position.lerp(r.chest, w);
+      chest.quaternion.slerp(r.waist, w);
+      head.quaternion.slerp(r.head, w);
+    }
+    for (let j = 0; j < 2; j++) {
+      const a = arms[j],
+        b = r.hands[j];
+      // The bow is in the off hand. The other glove draws its string.
+      const slot = bow ? (j === 0 ? front.fist : front.weapon) : a.weapon;
+      // Solve the tool in actor space. Interpolating the wrist in
+      // forearm space would add the whole elbow arc to the blade.
+      turned
+        .copy(w ? start : chest.quaternion)
+        .multiply(a.upper.quaternion)
+        .multiply(a.lower.quaternion)
+        .multiply(slot.quaternion);
+      if (!w) {
+        b.humerus.copy(a.upper.quaternion);
+        b.elbow.copy(a.lower.quaternion);
+        b.tool.copy(turned);
+        continue;
+      }
+      turned.slerp(b.tool, w);
+      if (r.stroke && (r.id === 6 || (!j && (r.id === 1 || r.id === 2)))) {
+        // Recover over the visor with an axe. For a forward saber,
+        // clear the shield rim on the outside before drawing it back.
+        // Both arcs retain the exact original and ending directions.
+        const amount = 4 * w * (1 - w);
+        normal.copy(up).applyQuaternion(turned);
+        axis.copy(up).applyQuaternion(b.tool);
+        if (r.id === 6) {
+          // Continue a cut that has already crossed the centre line
+          // up and over the rim. The outside glove can fold straight
+          // back. Let the longer off-hand sweep settle a little later.
+          const side = j ? 1 : -1;
+          const open = ease((axis.z - 0.32) / 0.54) * Math.sqrt(amount) * w ** 0.25;
+          const inside = ease((j ? -axis.x - 0.27 : axis.x + 0.5 * axis.y - 0.09) / 0.14);
+          const kick = w ** 7;
+          const fan = j ? w ** 4 : kick * w;
+          const turn = mix(mix(0.23, j ? 1.55 : 0.85, fan), mix(-0.27, -1.41, kick), inside);
+          const rise = mix(mix(0.44, j ? 0.62 : 1.1, fan), mix(0.71, 1.49, kick), inside);
+          const yaw = Math.atan2(normal.x, normal.z) + side * open * turn;
+          const tilt = Math.atan2(normal.y, hypot(normal.x, normal.z)) + open * rise;
+          normal.set(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt));
+        } else {
+          const raise = ease((axis.x - 0.086) / 0.723) * amount;
+          normal.y += 0.623 * raise;
+          normal.z += 0.225 * raise;
+        }
+        axis.copy(up).applyQuaternion(turned);
+        turned.premultiply(track.setFromUnitVectors(axis, normal.normalize()));
+      }
+      a.upper.quaternion.slerp(b.humerus, w);
+      a.lower.quaternion.slerp(b.elbow, w);
+      slot.quaternion
+        .copy(chest.quaternion)
+        .multiply(a.upper.quaternion)
+        .multiply(a.lower.quaternion)
+        .invert()
+        .multiply(turned);
+    }
+    if (bow || r.id === 4) Art.longarms.bridgeDraw(actor, front, back, r, g);
+    if (w && pole) shaftGrip(arms, chest, r.slide * w);
+    return w > 0;
+  }
   return {
+    carryStep,
+    carryGrip,
     ready,
     prepare,
     chamber,
