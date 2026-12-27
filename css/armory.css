@@ -91,6 +91,51 @@
 .inspecting .rack {
   display: none;
 }
+/* A real refit and the original share a camera. Keep this one control
+   reachable when the rest of the rack is put away under the loupe. */
+#content .armory .level-banner:has(.fit-compare) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  line-height: 26px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#content .armory .level-banner .fit-compare {
+  height: 26px;
+  min-height: 0;
+  margin-left: 6px;
+  padding: 0 8px;
+  font: 13px var(--serif);
+  letter-spacing: 0;
+  vertical-align: top;
+  border-color: #a88955;
+  background: linear-gradient(#403327ed, #221912ed), var(--leather);
+  color: #ffdd9f;
+}
+#content .armory .level-banner .fit-compare:is(:hover, :focus-visible) {
+  color: #fff6d7;
+  border-color: #ffd37b;
+}
+.armory .fit-compare kbd {
+  margin-left: 6px;
+  color: #dcc99e;
+  font: 13px Georgia;
+}
+#window.inspecting #content .armory .level-banner:has(.fit-compare) {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 15px;
+  padding: 4px 6px 4px 12px;
+  box-shadow: inset 0 0 0 1px #95755080, 0 3px 10px #0008;
+  background: #100f0ce8;
+}
+#window.inspecting #content .armory .level-banner .fit-compare {
+  height: 30px;
+  font-size: 15px;
+}
 #content .unit-slot {
   background: radial-gradient(#445562, #050b14 75%);
   border: 1px solid var(--grade);

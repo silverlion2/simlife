@@ -868,3 +868,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `npm run test:frost:wharf` 的 `expedition-photo.js` 打开第 11 战，回看前一战悬赏失利时的最后一击。校对实时远征、回放与试演下载的三张 PNG，其 1800 × 720 个像素应分别与按键前对应的画面相符。文件名保留路线、战斗编号、镜头和试演标记。
 - 左右键切换落点再切回、全景与跟拍来回切换、试演回到实战后，原帧应能恢复。出现新战斗提醒时，旧的回放仍保持原战原帧。四种桌面尺寸的时间轴和操作按钮应各自可点。
+
+### C 键对照行装
+
+- `node --test tests/frost/refit.test.js` 对照十二个部位的原装、试穿、常驻造型和特写。七种武器分别检查实际数值与试招。无区别时保留常驻造型的切换入口。副本和守城中不能保存。
+- `node tests/frost/refit-browser.js --source` 从一级角色开始，换重锤、调工艺、转动人偶，再按 C。放大后选月光，按 F 分别导出两张 PNG。比较头盔、盾面与武器区域。缩到 960 × 540 后看披风正反、调色、保存和重新读档。对打包文件执行同一命令时省略 `--source`。

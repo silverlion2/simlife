@@ -100,6 +100,18 @@
 | 永夜王庭 | [错镜回潮](docs/screenshots/mirror-tell.webp) | [移动到新缺口](docs/screenshots/mirror-approach.webp)，让[冰环从两侧擦过](docs/screenshots/mirror-return.webp) |
 
 
+### 同一位骑士，两种手感
+
+回港按 I，点主手，选重锤、紫晶和锤纹。按 C 在原装和试穿之间切换。旋转、缩放、放大后的照明都会保留。点「试挥武器」，比较第三击的力度和收招时间。
+
+| 一级长剑 · 普攻秒伤 62 | 试穿重锤 · 普攻秒伤 59 |
+| --- | --- |
+| [![一级骑士手持原装长剑](docs/screenshots/refit-blade.webp)](docs/screenshots/refit-blade.webp) | [![保持同一角度，试穿紫晶重锤](docs/screenshots/refit-iron.webp)](docs/screenshots/refit-iron.webp) |
+
+两边攻击都是 20。换成重锤，第三击多打 14 点，出手间隔也长了约 0.18 秒。这些数值来自图中的一级行装。点「还原」可放弃这次试穿，点「保存造型」才会改动装备。
+
+[月光下的原装长剑](docs/screenshots/refit-moon-original.webp)　·　[换成重锤](docs/screenshots/refit-moon.webp)　放大人偶，按 L 切换照明，按 C 对照，按 F 留影。
+
 <details>
 <summary>放大看六套剑盾装束</summary>
 

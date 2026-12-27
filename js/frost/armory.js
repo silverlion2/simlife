@@ -13,6 +13,7 @@ const FrostArmory = (() => {
     soul: null,
     slot: 0,
     style: null,
+    compareFit: null,
     loom: null,
     hunt: null,
     livery: null,
@@ -457,12 +458,22 @@ const FrostArmory = (() => {
       .join("");
     return `<div class="surface-choice${part.slot === 8 ? " woven" : ""}" role="group" aria-label="${part.slot === 8 ? "织法" : "表面工艺"}">${swatches}</div>`;
   }
-  function wardrobe(g, state, preview, btn) {
+  // The left rack, estimates and practice cut follow the metal in view.
+  // Leave the right-hand palette on the unsaved proposal on both sides.
+  function comparison(before) {
+    const name = before ? "原装" : "试穿";
+    const next = before ? "试穿" : "原装";
+    return `<span class="fit-side" aria-live="polite">${name}</span>
+      <button class="fit-compare" data-act="fitCompare" aria-keyshortcuts="C" aria-label="看${next}"
+        title="保持视角与照明，按 C 切换">看${next}<kbd>C</kbd></button>`;
+  }
+  function wardrobe(g, state, preview, btn, before) {
     const slot = state.slot,
       part = preview[slot],
       old = g.s.equip[slot],
       m = A.profile(part),
       current = A.profile(old);
+    const shown = before ? g.s.equip : preview;
     const shield = FrostBrace.form(m.skin, m.edging);
     const board = `持盾 ${shield.arc}° · 转向 ${shield.turn}°/秒<br>每秒耗 ${shield.drain} 臂力 · 承受推力 ${Math.round(shield.transfer * 100)}%`;
     const dirty = m.dye !== current.dye || m.skin !== current.skin || m.polish !== current.polish;
@@ -482,16 +493,16 @@ const FrostArmory = (() => {
     return `<div class="locker">
       <div>
         ${FrostLiveryUI.entry(g.s, btn, FrostLikenessUI.entry(g, btn))}
-        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
-        ${info(part, false, g.s.tide, "", { g })}
+        <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(shown[0]).skin) ? "试射武器" : "试挥武器")}</div>
+        ${info(shown[slot], false, g.s.tide, "", { g })}
       </div>
       <div class="alter">
-        <h3>${masked ? "实装 · " : ""}${slots[slot]}　·　${A.dyes[m.dye][0]}<span>${A.surface(slot)[m.polish][0]}</span></h3>
+        <h3>${before ? "试穿 · " : masked ? "实装 · " : ""}${slots[slot]}　·　${A.dyes[m.dye][0]}<span>${A.surface(slot)[m.polish][0]}</span></h3>
         ${slot ? "" : `<small>更换类型会影响出手速度和伤害</small>`}
         <div class="shapes">${A.names[slot].map((s, i) => btn("form:" + i, s, active(i, m.skin))).join("")}</div>
         ${swatches(part, btn)}
         ${finishTools(part)}
-        <div class="pair">${btn("resetFit", "还原", "", !dirty)}${btn("applyFit", masked ? "保存实装" : "保存造型", "primary", !dirty || !g.town)}</div>
+        <div class="pair">${btn("resetFit", "还原", "", !dirty)}${before ? btn("resumeFit", "返回试穿", "primary") : btn("applyFit", masked ? "保存实装" : "保存造型", "primary", !dirty || !g.town)}</div>
         ${dirty && slot === 0 && m.skin !== current.skin ? FrostLoot.changes(g, preview) : ""}
         <p>${explain ? hint : slot === 9 ? board : slot ? "保留强化、词缀、镶孔和套装属性。" : A.weapons[m.skin].detail}</p>
         ${honors ? btn("honors", "战功甲饰　·　已解锁 " + g.s.bastion.wins.filter(Boolean).length + " / 6　›", "wardrobe-honors") : `<small>${hint}</small>`}
@@ -1216,7 +1227,7 @@ const FrostArmory = (() => {
     if (tab !== 5) state.change = state.repair = state.kitFocus = state.kitReference = state.origin = null;
     state.suggestion = null;
     const kit = tab === 5 ? L.preview(g, state) : null;
-    const worn = kit?.equip || s.equip.slice();
+    let worn = kit?.equip || s.equip.slice();
     let slot = state.slot;
     if (hunt) {
       slot = hunt.slot;
@@ -1231,6 +1242,13 @@ const FrostArmory = (() => {
       const { skin, dye, polish } = { ...A.profile(active), ...state.style };
       worn[slot] = A.styled(active, skin, dye, polish);
     }
+    // styled returns the same piece for a no-op. A new colour, surface
+    // or shape replaces the draft, so looking at the original is temporary.
+    const fittingRoom = tab === 0 && state.style && worn[slot] !== s.equip[slot];
+    const proposalGear = worn;
+    const before = !!fittingRoom && state.compareFit === state.style;
+    if (before) worn = s.equip.slice();
+    else state.compareFit = null;
     if (tab === 0 && state.livery)
       return FrostLiveryUI.menu(g, view, state, { title, btn, detailTools, paperdoll });
     if (tab === 0 && state.loom)
@@ -1266,7 +1284,7 @@ const FrostArmory = (() => {
     // Combat calculations and item descriptions always use physical gear.
     // Show the actual item under the brush during an individual refit.
     const mask = hunt || tab === 3 ? null : FrostLivery.active(s);
-    const editing = tab === 0 && state.style;
+    const editing = !!fittingRoom;
     const visible = mask && !state.original ? FrostLivery.wear(s, worn, mask, editing ? slot : -1) : worn;
     const stat = kit?.stat || g.assess(worn);
     const skin = A.profile(worn[9]).skin;
@@ -1288,8 +1306,8 @@ const FrostArmory = (() => {
           ? grip?.changed
             ? "试穿 · " + A.names[0][grip.trial.next.imprint.skin]
             : "试穿预览"
-          : tab === 0 && state.style
-            ? "实装预览"
+          : fittingRoom
+            ? comparison(before)
             : sample
               ? "箭镞试装 · " + A.fletching.styles[sample.id].name
               : edging
@@ -1344,7 +1362,7 @@ const FrostArmory = (() => {
                         : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
-                : wardrobe(g, state, worn, btn);
+                : wardrobe(g, state, proposalGear, btn, before);
     const overview =
       chip("攻击", stat.attack) +
       chip("生命", stat.hp) +
@@ -1357,13 +1375,15 @@ const FrostArmory = (() => {
     const frame = focused
       ? "part:" + slot + ":" + (boot && state.underside ? "sole" : "face")
       : "body:" + A.profile(visible[0]).skin;
-    const previous = view.inspection?.gearFrame === frame ? view.inspection : null;
+    const sameDraft = fittingRoom && view.inspection?.fitDraft === state.style && view.inspection.focused === focused;
+    const previous = sameDraft || view.inspection?.gearFrame === frame ? view.inspection : null;
     // Remember the angle and zoom separately for each form in this one trial.
     if (grip && view.inspection?.gripId === grip.id && view.inspection.crop)
       grip.views.set(view.inspection.gearFrame, view.inspection.crop());
     const crop = previous?.crop?.() ?? grip?.views.get(frame);
     const beltHome = previous?.beltHome;
-    const angle =
+    const capeBack = tab === 0 && slot === 8 && !focused;
+    let angle =
       ((hunt && view.inspection?.huntSlot === slot) ||
         (heads && view.inspection?.heads) ||
         (weighing && view.inspection?.weighing) ||
@@ -1373,6 +1393,11 @@ const FrostArmory = (() => {
       view.inspection.focused === focused
         ? view.inspection.angle()
         : crop?.angle;
+    // The back of the cape is a view, not a command to turn on every
+    // redraw. Carry the player's rotation through colour and surface edits.
+    if (capeBack !== !!previous?.capeBack && !focused) {
+      angle = (angle ?? facing(A.profile(visible[0]).skin)) + (capeBack ? Math.PI : -Math.PI);
+    }
     title(
       "骑士行装",
       `<div class="display-case armory${hunt ? " hunting" : ""}">${paperdoll(s, slot, visible, detailTools, label + (mask && !editing ? FrostLiveryUI.compare(state) : ""), kit?.tide || s.tide)}
@@ -1414,6 +1439,11 @@ const FrostArmory = (() => {
     if (view.inspection) {
       if (belt && beltHome) L.beltLabel(view.inspection, belt, beltHome);
       view.inspection.gearFrame = frame;
+      view.inspection.capeBack = capeBack;
+      if (fittingRoom) {
+        view.inspection.fitDraft = state.style;
+        view.inspection.fitSide = before ? "原装" : "试穿";
+      }
       view.inspection.gripId = grip?.id;
       view.inspection.huntSlot = hunt ? slot : null;
       view.inspection.heads = heads;
@@ -1433,7 +1463,6 @@ const FrostArmory = (() => {
     if (boot) FrostFX.treads.sample(document.querySelector("#proofPrint"), stat.sole);
     const query = document.querySelector("#lootQuery");
     if (query) query.value = back?.typed ?? state.query;
-    if (tab === 0 && slot === 8 && !state.focus) view.inspection.turn(Math.PI);
     const grid = document.querySelector(".loot-grid");
     if (grid) {
       grid.scrollTop = scroll;

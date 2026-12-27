@@ -1566,7 +1566,8 @@
   async function casePhoto(transparent = false) {
     const tool = $("#window.inspecting .case-photo");
     if (!tool || tool.disabled || !view.inspection?.plate) return;
-    const name = "烬誓-" + (transparent ? "透明" : "") + "行装-" +
+    const side = view.inspection.fitSide;
+    const name = "烬誓-" + (transparent ? "透明" : "") + "行装-" + (side ? side + "-" : "") +
       Art.dais.names[view.caseLight || 0] + ".png";
     const label = tool.querySelector("span");
     tool.disabled = true;
@@ -1900,13 +1901,17 @@
       FrostThreshold.show(transition, zones[game.zone].name, game, view);
     }
   }
-  function examine(active) {
-    if (!view.inspection) return;
-    el.win.classList.toggle("inspecting", active);
+  function labelLoupe(active) {
     const toggle = $(".loupe");
     toggle.setAttribute("aria-pressed", String(active));
     toggle.title = active ? "返回面板" : "放大模型";
     toggle.setAttribute("aria-label", toggle.title);
+    return toggle;
+  }
+  function examine(active) {
+    if (!view.inspection) return;
+    el.win.classList.toggle("inspecting", active);
+    const toggle = labelLoupe(active);
     el.content.scrollTop = 0;
     view.inspection.enlarge(active);
     (active ? $(".showpiece canvas") : toggle).focus({ preventScroll: true });
@@ -2951,6 +2956,20 @@
           return;
         wardrobe.style = { ...wardrobe.style, [cmd === "form" ? "skin" : "dye"]: n };
         break;
+      case "fitCompare":
+      case "resumeFit": {
+        if (screen !== "bag" || tab !== 0 || !wardrobe.style ||
+            view.inspection?.fitDraft !== wardrobe.style) return;
+        const before = wardrobe.compareFit === wardrobe.style;
+        if (cmd === "resumeFit" && !before) return;
+        const focusModel = document.activeElement?.id === "mannequin";
+        wardrobe.compareFit = before ? null : wardrobe.style;
+        refreshLedger();
+        if (el.win.classList.contains("inspecting")) labelLoupe(true);
+        if (focusModel) $("#mannequin")?.focus({ preventScroll: true });
+        else if (cmd === "resumeFit") $('[data-act="fitCompare"]')?.focus({ preventScroll: true });
+        return;
+      }
       case "fitFocus":
         wardrobe.focus = !wardrobe.focus;
         break;
@@ -2966,7 +2985,7 @@
         wardrobe.style = null;
         break;
       case "applyFit": {
-        if (screen !== "bag" || tab !== 0 || !wardrobe.style) return;
+        if (screen !== "bag" || tab !== 0 || !wardrobe.style || wardrobe.compareFit === wardrobe.style) return;
         const i = wardrobe.slot;
         const next = { ...A.profile(s.equip[i]), ...wardrobe.style };
         if (A.refit(game, i, next.skin, next.dye, next.polish)) {
@@ -4457,6 +4476,13 @@
         if (e.defaultPrevented) return;
       }
       if (e.defaultPrevented && e.target?.id === "mannequin") return;
+      if (screen === "bag" && e.code === "KeyC" && view?.inspection?.fitDraft &&
+          !e.altKey && !e.metaKey && !e.ctrlKey && !e.isComposing &&
+          !e.target?.closest?.("input,textarea,select,[contenteditable]")) {
+        e.preventDefault();
+        if (!e.repeat) act("fitCompare");
+        return;
+      }
       if (screen === "glean" && e.code === "KeyC" && !e.altKey && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         if (!e.repeat) act("glCompare");
