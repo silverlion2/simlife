@@ -823,7 +823,7 @@ Art.knell = (() => {
       live: null,
       time: null,
       weight: 0,
-      cut: false,
+      cut: -1,
       hip: v(),
       body: q(),
       chest: v(),
@@ -841,7 +841,7 @@ Art.knell = (() => {
     if (!at.weight) {
       at.time = null;
       at.live = t;
-      at.cut = !!u.wind;
+      at.cut = u.wind?.id ?? -1;
       at.hip.copy(upper.parent.position);
       at.body.copy(upper.parent.quaternion);
       at.chest.copy(upper.position);
@@ -871,7 +871,7 @@ Art.knell = (() => {
         .copy(m.wrist)
         .slerp(m.finish, 1 - at.weight)
         .premultiply(pivot);
-      if (!i && at.cut) {
+      if (!i && at.cut >= 0) {
         // Guide the long edge forward past the cheek as the shoulders
         // recoil from a close block.
         forward.set(0, 0, 1).applyQuaternion(upper.quaternion).applyQuaternion(upper.parent.quaternion);
@@ -882,8 +882,12 @@ Art.knell = (() => {
           .normalize();
         m.target.premultiply(pivot.setFromUnitVectors(rim, out));
       }
-      arm.upper.quaternion.slerp(m.shoulder, at.weight);
-      arm.lower.quaternion.slerp(m.elbow, at.weight);
+      // A foreshortened thrust ends with the lower horn pointing
+      // back at the pauldron. Keep the elbow forward until the heel
+      // of the long bit has cleared the shoulder.
+      const reach = !i && at.cut === 2 ? at.weight * (2 - at.weight) : at.weight;
+      arm.upper.quaternion.slerp(m.shoulder, reach);
+      arm.lower.quaternion.slerp(m.elbow, reach);
       carry(upper, arm, arm.weapon.quaternion).invert().multiply(m.target);
       arm.fist.quaternion.copy(arm.weapon.quaternion);
       Art.motion.stopAtGround(actor, arm.lower, 0.022);

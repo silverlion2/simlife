@@ -98,7 +98,8 @@ async function inspect() {
       brace = name === "brace",
       miss = ["escape", "left", "retreat"].includes(name);
     const wake = name === "ring" || name === "fatal",
-      cancel = wake || name === "lamp";
+      cancel = wake || name === "lamp" || name === "thrust";
+    const lightAt = name === "thrust" ? 0.115 : 0.17;
     const dt = 1 / frames;
     const label = [z, name, skin, frames].join("/");
     let view,
@@ -124,7 +125,7 @@ async function inspect() {
     );
     g.s.wins = [2, 2, 2];
     g.s.equip[0] = FrostArsenal.styled(g.s.equip[0], skin, 1);
-    if (kit) {
+    if (kit?.shield != null) {
       g.s.equip[9] = FrostArsenal.styled(g.s.equip[9], kit.shield, 1, kit.tempering);
       g.s.equip[1] = FrostArsenal.styled(g.s.equip[1], kit.body, 1);
     }
@@ -406,7 +407,7 @@ async function inspect() {
         across = name === "escape" ? 5.19 : name === "left" ? -5.19 : 0;
       h.x += dt * (along * x + across * c);
       h.z += dt * (along * c - across * x);
-      if (cancel && release == null && (wake ? night.waves[0].wind - night.waves[0].age : w.t) < 0.17) {
+      if (cancel && release == null && (wake ? night.waves[0].wind - night.waves[0].age : w.t) < lightAt) {
         FrostKnell.tick(g, null, dt, h, () => true);
         check(u.breach === 1.86 && u.stun === 1.57 && lamp, "lamp feedback was deferred");
         result.lamps++;
@@ -475,14 +476,16 @@ async function inspect() {
         phase: 0.733,
       });
       play(z, "volley", 0, 120, 1.595, 1.38);
+      // Last-moment lamp clear with the thrust already extended.
+      play(z, "thrust", 6, 120, 3.058, 0.96, 0.245, { phase: 5.769 });
     }
     play(z, "fatal", 6, 40, 1.57, 1.4, 0);
     play(z, "lamp", 3, 60, 1.039, 1.384, 0.119);
   }
   check(
-    result.replays === 48 &&
-      result.falls === 12 &&
-      result.lamps === 9 &&
+    result.replays === 52 &&
+      result.falls === 13 &&
+      result.lamps === 10 &&
       result.swaps === 3 &&
       result.arrows === 2 &&
       result.peals === 3,
