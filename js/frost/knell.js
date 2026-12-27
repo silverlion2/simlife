@@ -306,7 +306,7 @@ const FrostKnell = (() => {
     e.opening = e.breach = 1.86;
     e.stun = max(e.stun, 1.57);
     e.cool = 1;
-    e.shell = false;
+    e.bellArmor = false;
     signal(g, via, point);
     // Credit the riposte through the ordinary damage, loot and
     // interruption path. The lamp and the player cannot both claim it.
@@ -381,7 +381,7 @@ const FrostKnell = (() => {
     const e = (n.owner = {
       kind: 0,
       knell: true,
-      shell: true,
+      bellArmor: true,
       x: n.x,
       z: n.z,
       angle: n.angle,

@@ -2501,6 +2501,7 @@ const FrostView = (() => {
             if (topple) remnant.landing = { knee: new T.Vector3(), shoulder: new T.Vector3() };
             const fall = FrostPhysics.fall(g, e);
             if (fall) FrostFX.surface.disarm(this, e, o);
+            if (e.knell) Art.knell.drop(this, e, o);
             this.timed(o, e.anchor ? 0.361 : e.kind === 2 ? 1.269 : 0.921, (u) => {
               if (topple) FrostTopple.at(topple, u, remnant);
               else FrostPhysics.tumble(fall, u, remnant);
@@ -2544,6 +2545,7 @@ const FrostView = (() => {
                               elite: e.elite,
                               vault: !!g.trail,
                               night: !!g.vigil,
+                              knell: !!e.knell,
                               reflection: !!e.mimic,
                             }),
           );
@@ -3185,7 +3187,7 @@ const FrostView = (() => {
         if (e.kind === 2 || g.practice?.shooting) continue;
         const [x, y] = this.project(
           e,
-          e.boarder === 1 ? 2.332 : e.hollow != null
+          e.knell ? 3.038 : e.boarder === 1 ? 2.332 : e.hollow != null
             ? [2.811, 2.914, 1.511][e.hollow] * (e.elite ? 1.166 : 1)
             : e.deep != null
               ? [2.211, 3.223, 5.181, 4.318][e.deep]
@@ -3223,7 +3225,9 @@ const FrostView = (() => {
             e.anchor ? "#ddbdff" : "#ffcb6c",
             12,
           );
-        const w = this.w < 650 ? 34 : 46;
+        if (e.knell)
+          label(e.bellArmor ? "铃甲" : "甲碎", x, y - 6, e.bellArmor ? "#ffd77a" : "#bcf8df", 13);
+        const w = e.knell ? 78 : this.w < 650 ? 34 : 46;
         c.fillStyle = "#130e10";
         c.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
         c.fillStyle = FrostConditions.ice(e) > 0 ? "#83e7ff" : e.stun > 0 ? "#f4b856" : "#df4731";
@@ -3246,7 +3250,7 @@ const FrostView = (() => {
           c.fillRect(
             x - w / 2,
             y + 5,
-            w * (e.breach > 0 ? e.breach / 1.25 : e.strain / FrostImpact.limit(e)),
+            w * Math.min(1, e.breach > 0 ? e.breach / (e.knell ? 1.86 : 1.25) : e.strain / FrostImpact.limit(e)),
             2,
           );
         }
@@ -3265,6 +3269,11 @@ const FrostView = (() => {
       }
       if (g.trail) {
         const t = g.trail;
+        const pursuit = t.night;
+        if (pursuit?.state === "hunt" && Math.hypot(pursuit.x - g.h.x, pursuit.z - g.h.z) < 14) {
+          const [x, y] = this.project(pursuit, 3.331);
+          label(FrostKnell.regions[g.zone].name, x, y, "#ffbd79", 14);
+        }
         for (const r of t.rooms) {
           if (!r.known || r.cleared || t.active !== -1) continue;
           const [x, y] = this.project(
@@ -3273,7 +3282,7 @@ const FrostView = (() => {
           );
           if (Math.hypot(r.x - g.h.x, r.z - g.h.z) > 1.5)
             label(
-              r.kind === "vault" && t.lamps < 2 ? "封印厅 · " + t.lamps + "/2" : FrostTrail.kinds[r.kind][0],
+              r.kind === "vault" && !FrostTrail.vaultOpen(t) ? t.lamps<2 ? "封印厅 · " + t.lamps + "/2" : "先击败执铃人" : FrostTrail.kinds[r.kind][0],
               x,
               y,
               r.kind === "vault" ? "#ffe598" : "#c8ffef",

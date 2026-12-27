@@ -96,7 +96,7 @@ test("a retreat across a bridge cannot lock it, a guard can pursue to the rim of
   assert(T.inside(t, g.h.x, g.h.z));
   stepUntil(g, () => n.owner);
   const hp = n.owner.hp;
-  assert(hp > 0 && n.owner.shell);
+  assert(hp > 0 && n.owner.bellArmor);
   assert(!T.travel(g, exit));
   clear(g);
   assert.equal(t.active, -1);
@@ -132,7 +132,7 @@ test("the pursuer doesn't open treasure, drink the spring or pay a lamp twice", 
     if (kind === "light") clear(g);
     const earned = t.lamps;
     stepUntil(g, () => n.owner);
-    if (kind === "light") assert(n.lured && !n.owner.shell && n.owner.stun > 1);
+    if (kind === "light") assert(n.lured && !n.owner.bellArmor && n.owner.stun > 1);
     clear(g);
     assert(!g.result);
     assert.equal(t.lamps, earned);
@@ -320,7 +320,7 @@ test("no lamp or timed block earns two sockets, and no forged record can light a
   g.step(0.025);
   clear(g);
   stepUntil(g, () => n.waves.length);
-  assert(n.owner.shell);
+  assert(n.owner.bellArmor);
   const w = n.waves[0];
   const bearing = w.angle + Math.PI;
   // Stay in the hostile arc, then let the same front pass a second time.

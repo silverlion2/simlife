@@ -193,7 +193,7 @@ const FrostMap = (() => {
     for (const { a, b } of t.spans) {
       const r = t.rooms[a],
         s = t.rooms[b];
-      if (!r.visited && !s.visited) continue;
+      if (!t.night && !r.visited && !s.visited) continue;
       c.beginPath();
       c.moveTo(...point(r));
       c.lineTo(...point(s));
@@ -253,7 +253,7 @@ const FrostMap = (() => {
     const trail = game.trail;
     const place = (p, town) => (trail ? point(p) : game.siege || game.wreck ? ward(p) : at(p, town));
     const id = trail
-      ? [game.zone, trail.seed, trail.visible].join("/")
+      ? [game.zone, trail.seed, trail.visible, !!trail.night].join("/")
       : game.town
         ? JSON.stringify(game.s.buildings) + Art.posthouse.stamp(game.s)
         : game.zone;
@@ -383,6 +383,7 @@ const FrostMap = (() => {
       );
       if (foe.kind === 2) circle(ctx, x, y, 8, "#7e2120", "#ffe080", 2);
     }
+    if (trail?.night) FrostKnellUI.mini(ctx, trail, point);
     ctx.translate(...place(game.h, game.town));
     ctx.rotate(-game.h.angle);
     ctx.beginPath();

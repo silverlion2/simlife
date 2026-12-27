@@ -1,0 +1,175 @@
+"use strict";
+const run = require("./hallmark-rigs");
+async function inspect() {
+  await Art.ready();
+  const T = THREE,
+    K = FrostKnell;
+  const g = new Frost.World(
+    Frost.initial(0),
+    () => {},
+    () => 0.34,
+  );
+  const report = [];
+  const q = new T.Vector3(),
+    pt = new T.Vector3(),
+    fist = new T.Vector3(),
+    m = new T.Matrix4();
+  for (let z = 0; z < 3; z++) {
+    g.zone = z;
+    const n = { waves: [] };
+    g.trail = { night: n };
+    const actor = Art.contours.actor(() => Art.warrior(0, z, [], false, null, { knell: true, vault: true }));
+    const rig = actor.userData;
+    const { bell, tongue, arms, head, panels, legs } = rig.knell;
+    const { parts, geom } = rig.hitSurface;
+    const e = {
+      x: 0,
+      z: 0,
+      hp: 100,
+      max: 100,
+      kind: 0,
+      angle: 0,
+      stun: 0,
+      knell: true,
+      bellArmor: true,
+      walk: 0,
+      swing: 0,
+    };
+    const bellSet = parts.filter((p) => p.joint === bell || p.joint === tongue);
+    const legSet = parts.filter((p) => /大腿|小腿|裙甲|足部/.test(p.region));
+    const row = {
+      z,
+      v: geom.attributes.position.count,
+      t: geom.index.count / 3,
+      samples: 0,
+      low: 9,
+      gap: 0,
+      sole: 3,
+      angle: 0,
+      raise: 0,
+      rest: 9,
+      head: 0,
+      clash: [],
+      arm: 0,
+    };
+    const fit = (t) => {
+      g.time = t;
+      rig.pose(e, t, g);
+      actor.updateMatrixWorld(true);
+      row.samples++;
+      bell.getWorldPosition(pt);
+      if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) throw Error("hand lost at " + t);
+      if (e.fall) return;
+      row.gap = Math.max(row.gap, pt.distanceTo(arms[1].fist.getWorldPosition(fist)));
+      if (n.waves.length) row.raise = Math.max(row.raise, pt.y);
+      else row.rest = Math.min(row.rest, pt.y);
+      row.head = Math.max(row.head, head.getWorldPosition(q).y);
+      row.arm = Math.max(row.arm, pt.x);
+      row.angle = Math.max(row.angle, Math.acos(Math.min(1, tongue.quaternion.w)) * 2);
+      for (const { joint, p } of bellSet) {
+        const w = joint.matrixWorld.elements;
+        for (let i = 0; i < p.length; i += 3)
+          row.low = Math.min(row.low, w[1] * p[i] + w[5] * p[i + 1] + w[9] * p[i + 2] + w[13]);
+      }
+      const rel = m.copy(bell.matrixWorld).invert();
+      let count = 0;
+      for (const { joint, p } of legSet) {
+        for (let i = 0; i < p.length; i += 3) {
+          q.fromArray(p, i).applyMatrix4(joint.matrixWorld).applyMatrix4(rel);
+          if (q.y < -0.5 || q.y > -0.176) continue;
+          if (Math.hypot(q.x, q.z) < 0.094 - 0.12 * (q.y + 0.184) + Math.max(0, -0.413 - q.y) * 0.52) count++;
+        }
+      }
+      if (count) row.clash.push([+t.toFixed(3), count]);
+    };
+    fit(0);
+    for (let i = 1; i <= 24; i++) {
+      e.walk = i * 0.287;
+      fit(0.025 * i);
+    }
+    e.walk = 0;
+    n.waves = [{ age: 0, wind: K.regions[z].wind, index: 0 }];
+    if (z === 1) n.waves.push({ ...n.waves[0], index: 1, wind: n.waves[0].wind + 1.426 });
+    for (let i = 0; i < (z === 1 ? 63 : 49); i++) {
+      for (const w of n.waves) w.age = i * 0.052;
+      e.calling = n.waves[0].age < n.waves[0].wind;
+      fit(0.625 + i * 0.052);
+    }
+    n.waves = [];
+    e.bellArmor = false;
+    for (let i = 1; i <= 12; i++) {
+      e.stun = 1.57 - i * 0.043;
+      e.breach = 1.86 - i * 0.043;
+      fit(4 + i * 0.043);
+    }
+    e.stun = 0;
+    for (let i = 0; i < 20; i++) {
+      e.swing = 0.32 * (1 - i / 20);
+      fit(4.62 + i * 0.016);
+    }
+    const collisions = [];
+    let fly;
+    g.combatFloor = (x, z) => Math.abs(x) < 5 && Math.abs(z) < 5;
+    const view = {
+      game: g,
+      quality: "fine",
+      timed: (object, life, fn) => {
+        fly = { object, life, fn };
+      },
+      looseSound: (...args) => collisions.push(args),
+    };
+    const loose = Art.knell.drop(view, e, actor);
+    if (!loose || bell.scale.x > 0.001 || Art.knell.drop(view, e, actor)) throw Error("bell release");
+    const cargo = fly.object.children[0];
+    const pos = cargo.geometry.attributes.position;
+    row.fall = 0;
+    for (let i = 1; i < 127; i++) {
+      const u = i / 40;
+      fly.fn(u / fly.life);
+      cargo.updateMatrixWorld(true);
+      let low = Infinity;
+      for (let k = 0; k < pos.count; k++)
+        low = Math.min(low, q.fromBufferAttribute(pos, k).applyMatrix4(cargo.matrixWorld).y);
+      row.fall = Math.min(row.fall, low);
+      row.sole = low;
+    }
+    row.clinks = collisions.length;
+    row.bounce = loose.p.bounces;
+    row.sleep = loose.p.rest;
+    Art.release(fly.object);
+    e.swing = 0;
+    for (let i = 1; i <= 18; i++) {
+      e.fall = i * 0.037;
+      fit(5 + i * 0.037);
+    }
+    const ensure = (ok, what) => {
+      if (!ok) throw Error(what + " at " + JSON.stringify(row));
+    };
+    ensure(row.v >= 22000 && row.v <= 50500 && row.t > 18300, "missing detail or over budget");
+    ensure(
+      head.position.y > 2.1 &&
+        head.scale.x < 0.634 &&
+        legs[0].thigh.position.y > 1.17 &&
+        actor.scale.x === actor.scale.y,
+      "shortened figure",
+    );
+    ensure(row.gap <= 0.002 && row.raise - row.rest > 0.733, "floating hand or missing windup");
+    ensure(row.low > 0.013 && row.clash.length === 0, "intersecting leg");
+    ensure(row.angle > 0.28 && row.angle <= 0.356, "clapper contact");
+    ensure(
+      row.fall > -0.006 && Math.abs(row.sole - 0.025) < 0.009 && row.sleep && row.clinks && row.bounce > 0,
+      "missed stone contact",
+    );
+    ensure(
+      panels.every((p) => Math.abs(p.rotation.y) > 1.239) && rig.plates.size === 3,
+      "detachable and hinged plate mismatch",
+    );
+    report.push(row);
+    Art.release(actor);
+  }
+  return JSON.stringify(report);
+}
+run(inspect, "Bronze cast").catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

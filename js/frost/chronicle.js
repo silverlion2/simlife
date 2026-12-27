@@ -27,7 +27,7 @@ const FrostChronicle = (() => {
     "一圈刻痕，七个音符。拧紧发条，航线上结冰的秒针终于又动了一下。",
   ];
 
-  const state = () => ({ index: 0, rank: 1, depth: 1, flag: 0, crest: 0, ship: 1 });
+  const state = () => ({ index: 0, rank: 1, depth: 1, flag: 0, crest: 0, ship: 1, watch: false, pick: 0 });
   function next(g) {
     const s = g.s,
       a = s.saga;
@@ -42,6 +42,8 @@ const FrostChronicle = (() => {
     const a = g.s.saga;
     if (screen === "atlas") {
       ui.index = goal < 0 ? next(g) : goal;
+      ui.watch = false;
+      ui.pick = 0;
       ui.rank = 1;
     } else if (screen === "ship") {
       ui.ship = Math.min(3, a.ship + 1);
@@ -127,7 +129,7 @@ const FrostChronicle = (() => {
             ? `<small>旋针扫过时疾步。日蚀时进圈，钟摆现身后先破盾。</small>${btn("clock", "观察司辰者　›", "cta")}`
             : btn("tide", "强化潮刃　›", "cta");
         if (side)
-          extra = `<div class="relic-route"><small>${wins ? (relic ? "已取回 · " : "寻找 · ") + side.heirloom + "　" + (a.crew & (1 << zone) ? "船员已归队" : "可解救" + side.ally) : "击败首领先解锁九室遗迹"}</small>${btn("explore:" + zone, "探索" + side.name + "　›", "cta" + (!relic ? " primary" : ""), !wins)}</div>`;
+          extra = `<div class="relic-route"><small>${wins ? (relic ? "已取回 · " : "寻找 · ") + side.heirloom + "　" + (a.crew & (1 << zone) ? "船员已归队" : "可解救" + side.ally) : "击败首领先解锁九室遗迹"}</small>${FrostKnellUI.invite(g,zone,btn("explore:" + zone, "探索" + side.name + "　›", "cta" + (!relic ? " primary" : ""), !wins),btn)}</div>`;
         body =
           intro +
           `<div class="chart-rank">${tool(btn, "chartRank", rank, wins + 1, "阶")}<small>${prize}${" × " + (zone === 3 ? 1 : zone + 1) * rank}</small></div>${go}${extra}`;
@@ -172,7 +174,7 @@ const FrostChronicle = (() => {
     const region = T.regions[t.region];
     const steps = t.spans
       .map(({ a, b }) => {
-        if (!t.rooms[a].visited && !t.rooms[b].visited) return "";
+        if (!t.night && !t.rooms[a].visited && !t.rooms[b].visited) return "";
         return `<path d="M${(a % 3) * 100 + 50} ${Math.floor(a / 3) * 100 + 50} L${(b % 3) * 100 + 50} ${Math.floor(b / 3) * 100 + 50}"/>`;
       })
       .join("");
@@ -184,7 +186,7 @@ const FrostChronicle = (() => {
         const label =
           r.kind === "rescue" && r.cleared
             ? "已解救"
-            : r.kind === "vault" && t.lamps === 2
+            : r.kind === "vault" && T.vaultOpen(t)
               ? region.keeper
               : T.kinds[r.kind][0];
         const status = hot ? "当前位置" : r.cleared ? "✓ 已探索" : r.visited ? "已到达" : "可前往";
@@ -200,16 +202,17 @@ const FrostChronicle = (() => {
       })
       .join("");
     const fight = t.active !== -1;
-    const advice = fight
+    const advice = t.night ? FrostKnellUI.guidance(g) : fight
       ? "出口暂时封闭。击败房间中的敌人后可以继续行进。"
       : t.lamps === 2
         ? "两盏引航灯都亮了。前往北面的封印厅，靠近中心的圆环。"
         : "点击已知房间自动沿桥行走。靠近中心可以取用清泉或打开沉箱。";
     title(
-      region.name,
+      (t.night ? "夜渡 · " : "") + region.name,
       `<div class="ruin-layout">
-     <div class="ruin-map" style="--tone:${region.aura}"><svg viewBox="0 0 300 300" preserveAspectRatio="none">${steps}</svg>${cells}</div>
+     <div class="ruin-map" style="--tone:${region.aura}"><svg viewBox="0 0 300 300" preserveAspectRatio="none">${steps}</svg>${cells}${FrostKnellUI.map(t)}</div>
      <aside><h2>引航灯　${t.lamps} / 2</h2>
+     ${t.night ? `<b class="kb-status">${FrostKnellUI.phase(g)}</b>` : ""}
      <p>${advice}</p>
      <div class="log-count"><span>探索 <b>${t.visited}/9</b></span><span>击杀 <b>${g.summary.kills}</b></span></div>
      <small>${t.rescued ? "✓ " + region.ally + " 正在提供弩箭支援" : "解救" + region.ally + "可获得弩箭支援。"}</small>
@@ -447,6 +450,10 @@ const FrostChronicle = (() => {
           "。" +
           (trail.rescued ? r.ally + " 回到霜港。" : "仍有船员等待救援，可以再次探索。")
         : "已收取的物资会保留。下次探索时，桥梁和房间的位置会变化。";
+      if(trail.night){
+        name="夜渡 · "+r.name+"　"+trail.visited+"/9";
+        desc=FrostKnellUI.receipt(g);
+      }
       if (win) primary = btn("nextChart", "查看海图", "primary");
     } else if (leg) {
       name = "远航 " + leg.depth + " 层 · 第 " + (leg.step + 1) + " 程";
@@ -476,7 +483,8 @@ const FrostChronicle = (() => {
   function panel(g, view, ui, type, h) {
     switch (type) {
       case "atlas":
-        chart(g, ui, h);
+        if(ui.watch && FrostKnell.available(g.s,ui.index-1)) FrostKnellUI.atlas(g,ui,h,tool);
+        else chart(g, ui, h);
         break;
       case "rooms":
         rooms(g, h);

@@ -225,6 +225,13 @@ Art.plates = (() => {
   function soldier(actor, body, arms, spec) {
     const p = palette(spec.zone, spec.gem, spec.vault ? 3 : spec.boss ? 2 : spec.elite ? 1 : 0);
     if(spec.night)Object.assign(p,Art.nightmask.pins(spec));
+    if (spec.knell) {
+      Object.assign(p, { inlay: spec.steel, trim: spec.edge });
+      for (const [i, d] of sides.entries())
+        pin(actor, arms[i].upper, p, d, [d * 0.094, 0.001, 0.193], [-0.317, d * 0.517, -d * 0.041], 0.669);
+      pin(actor, body, p, 0, [0, 1.455, 0.305], [0.071, 0, 0], 0.704);
+      return;
+    }
     for (const [i, d] of sides.entries())
       pin(
         actor,

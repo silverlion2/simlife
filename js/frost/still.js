@@ -14,10 +14,11 @@ const FrostStill = (() => {
     if (g.vigil) return FrostNightfall.place.name + " · " + FrostNightfall.nights[g.vigil.chapter].name;
     if (g.caravan) return FrostPostroad.districts[g.zone].name;
     if (g.delve) return FrostDelve.regions[g.delve.floor][0];
-    return g.practice ? "霜港演武场" : g.trail ? FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
+    return g.practice ? "霜港演武场" : g.trail ? (g.trail.night ? "夜渡 · " : "") + FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
   }
   function name(g, e) {
     if (e === g.h) return "烬誓骑士";
+    if (e.knell) return FrostKnell.regions[g.zone].name;
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
     if (e.hollow != null)
       return (e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
@@ -96,7 +97,7 @@ const FrostStill = (() => {
       Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
     } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
-    if (!entering && Art.vespers.arena(g)) Art.portraitArc(view, e, p);
+    if (!entering && (e.knell || Art.vespers.arena(g))) Art.portraitArc(view, e, p);
     p.panX = p.panY = 0;
     p.r = r;
     p.roll = 0;
@@ -290,6 +291,7 @@ const FrostStill = (() => {
     for (const effect of view.fx) hide(effect.o);
     for (const model of view.barrage.values()) hide(model);
     hide(p.review?.group);
+    hide(view.monuments?.userData.hunter);
   }
 
   // The screen and the full-resolution PNG use separate render calls.

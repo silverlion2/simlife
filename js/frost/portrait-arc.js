@@ -48,7 +48,11 @@ Art.portraitArc = (() => {
       let weapon = false;
       if (subject) {
         for (let joint = part.joint; joint; joint = joint.parent) {
-          if (joint === actor.userData.hilt || joint === actor.userData.secondBlade) {
+          if (
+            joint === actor.userData.hilt ||
+            joint === actor.userData.secondBlade ||
+            joint === actor.userData.knell?.bell
+          ) {
             weapon = true;
             break;
           }

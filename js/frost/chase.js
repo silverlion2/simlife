@@ -111,6 +111,7 @@ const FrostChase = (() => {
   function framing(g, e) {
     if (e?.lookingGlass) return { radius: 1.213, centre: 1.396, width: 1.23, height: 2.86, pull: 0.931 };
     if (e?.boarder != null) return officers[e.boarder] ?? null;
+    if (e?.knell) return { radius: 1.121, centre: 1.394, width: 1.24, height: 2.941, pull: 0.994 };
     if (e?.kind !== 2) return null;
     if (e.roadborn != null || g.caravan) return road[e.roadborn ?? g.zone] ?? null;
     if (e.marionette) return watch[2];

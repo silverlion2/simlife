@@ -788,7 +788,13 @@
     const group = new T.Group();
     const marks = new Map();
     let epoch = -1;
+    const hunter = t.night ? Art.bellWake(t) : null;
+    if (hunter) {
+      group.add(hunter);
+      group.userData.hunter = hunter;
+    }
     group.userData.advance = (time, hero) => {
+      hunter?.userData.advance(time, hero);
       if (epoch !== t.visible) {
         epoch = t.visible;
         for (const r of t.rooms) {

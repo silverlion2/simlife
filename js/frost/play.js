@@ -372,6 +372,9 @@
               : "第 " + p + " 波 · 清除守卫";
         note(94, 42, 0.75, "triangle", 0.14);
         break;
+      case "knell":
+        FrostKnellUI.sound(game, p, note, say);
+        break;
       case "chime":
         [196, 293.66, 394, 586].forEach((n, i) =>
           note(n, n * 0.989, 1.21, "sine", 0.079 / (1 + i * 0.26), i * 0.03),
@@ -398,7 +401,11 @@
             ? "引航灯 " +
                 game.trail.lamps +
                 " / 2" +
-                (game.trail.lamps === 2 ? " · 北面的封印已解开" : " · 继续寻找另一盏灯")
+                (T.vaultOpen(game.trail)
+                  ? " · 北面的封印已解开"
+                  : game.trail.lamps === 2
+                    ? " · 还需击败执铃人"
+                    : " · 继续寻找另一盏灯")
             : p.kind === "rescue"
               ? T.regions[game.zone].ally + " 加入战斗"
               : "哨塔已清理 · 通道开放",
@@ -2273,6 +2280,25 @@
     const building = s.buildings.find((b) => b.site === site);
     if (screen === "bag" && tab === 1) bagScroll = $(".loot-grid")?.scrollTop || 0;
     const top = el.content.scrollTop;
+    if (cmd.startsWith("knell")) {
+      if (screen !== "atlas" || !game.town) return;
+      const z = chronicle.index - 1;
+      if (cmd === "knell") {
+        if (!FrostKnellUI.choose(game, chronicle, n)) return;
+      } else if (!chronicle.watch || !FrostKnell.available(s, z)) return;
+      else if (cmd === "knellPick" && FrostKnell.can(s, z, chronicle.rank, n)) chronicle.pick = n;
+      else if (cmd === "knellBack") chronicle.watch = false;
+      else if (cmd === "knellBag") return show("bag");
+      else if (cmd === "knellStart") {
+        if (game.explore(z, chronicle.rank, chronicle.pick)) changeScene();
+        return;
+      } else return;
+      display();
+      const focus =
+        cmd === "knellBack" ? "knell:" + z : cmd === "knell" ? "knell:" + n : "knellPick:" + chronicle.pick;
+      el.content.querySelector('[data-act="' + focus + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "lockyard" && cmd === "lockView" && s.tideworks.stage) {
       buildMode(true);
       viewpoint(6);
@@ -3318,7 +3344,7 @@
         if (wreck && game.result === "victory") return;
         game.home();
         if (wreck) game.rescue(wreck.port, wreck.id, level);
-        else if (trail) game.explore(zone, level);
+        else if (trail) game.explore(zone, level, trail.night?.pick ?? -1);
         else game.enter(zone, level,-1,!!kindling);
         changeScene();
         return;
@@ -3679,6 +3705,7 @@
             : "引航灯 " + trail.lamps + " / 2　·　探索 " + trail.visited + " / 9";
       }
     }
+    if (trail?.night && !boss && !announcing) [region, info] = FrostKnellUI.heading(game, boss, info);
     if (trail && boss?.castTime > 0) info = T.specials[game.zone][0] + " · 破防可打断";
     FrostDefense.hud(game, $("#wallWatch"));
     if (game.wreck) {

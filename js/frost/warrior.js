@@ -1067,7 +1067,7 @@ Art.warrior = (() => {
   function breastplate(p, display = false, bare = false) {
     const f = new Form(),
       { hero, boss, steel, edge, cloth, gem, mage } = p;
-    const n = hero ? 24 : boss ? 17 : 8;
+    const n = hero ? 24 : boss ? 17 : p.knell ? 16 : 8;
     const flaps = (f.group.userData.flaps = []);
     if (!hero) f.turn(
       mage ? cloth : leather,
@@ -1177,7 +1177,8 @@ Art.warrior = (() => {
       f.box(leather, d * 0.207, 1.058, 0.211, 0.124, 0.141, 0.093, 0, d * 0.69);
       f.rock(edge, d * 0.217, 1.071, 0.259, 0.034, 0.035, 0.022);
       const flap = new Form();
-      if (!hero) Art.panoply.tasset(flap, p, d);
+      if (p.knell) Art.belfry.tasset(flap, p, d);
+      else if (!hero) Art.panoply.tasset(flap, p, d);
       else {
         flap.face(cloth, [
           [d * 0.014, 1.04, 0.252],
@@ -1269,7 +1270,7 @@ Art.warrior = (() => {
       );
       for (const d of [-1, 1]) f.rock(edge, d * 0.293, 1.754, 0.151, 0.127, 0.132, 0.068);
     }
-    if (!hero) {
+    if (!hero && !p.knell) {
       regalia(f, p, gown);
       Art.panoply.harness(f, p, gown);
       Art.panoply.mantle(f, p);
@@ -1281,7 +1282,7 @@ Art.warrior = (() => {
     const f = new Form(),
       boot = new Form(),
       { hero, boss, steel, edge } = p;
-    const n = hero || boss ? 10 : 7;
+    const n = p.knell ? 14 : hero || boss ? 10 : 7;
     f.turn(
       hero ? Art.links(0x4c5164) : leather,
       0,
@@ -1436,7 +1437,8 @@ Art.warrior = (() => {
       Art.physique.boot(guard);
       return guard;
     }
-    if (!hero) Art.panoply.sabatons(foot, boot, f, p, d);
+    if (p.knell) Art.belfry.greaves(foot, boot, f, p, d);
+    else if (!hero) Art.panoply.sabatons(foot, boot, f, p, d);
     const thigh = f.bake(),
       shin = boot.bake();
     thigh.position.set(d * 0.169, 1.097, 0);
@@ -1457,7 +1459,7 @@ Art.warrior = (() => {
   // other side. A caster instead opens the off hand around its light.
   function glove(p, d, casting, archer) {
     const f = new Form();
-    const plated = p.hero || p.boss || p.elite;
+    const plated = p.hero || p.boss || p.elite || p.knell;
     const metal = p.steel,
       edge = p.edge;
     const padding = Art.hide(p.hero ? 0x412526 : p.mage ? 0x291921 : 0x38271d);
@@ -1561,6 +1563,7 @@ Art.warrior = (() => {
   // A dropped weapon and a cased weapon share the same grip, alloy,
   // sockets and maker's mark. Neither needs a discarded arm and glove.
   function handpiece(p, d, held, stand, hasShield, field = false) {
+    if (p.knell && d > 0) return Art.knell.hand(p);
     const { hero, mage, gem } = p;
     const item = new Form();
     if (mage) {
@@ -1588,7 +1591,8 @@ Art.warrior = (() => {
       }
     } else if (p.vault && Art.bestiary.heirloom(item, p, d)) {
       // The keeper carries the weapon shown on the seal.
-    } else if (hasShield) shield(item, p);
+    } else if (p.knell) Art.belfry.weapon(item, p);
+    else if (hasShield) shield(item, p);
     else Art.armaments.weapon(item, p);
     if (hero && hasShield && held.edging) Art.attire.edging(item, held);
     if (hasShield && held.honor) Art.insignia.shield(item, held);
@@ -1601,11 +1605,11 @@ Art.warrior = (() => {
   }
   function arm(p, d, palm = p, held = p, stand = -1, field = false) {
     const { hero, boss, steel, edge, gem, mage, zone } = p;
-    const hasShield = d > 0 && !mage && (!(boss && zone === 0) || p.vault);
+    const hasShield = d > 0 && !mage && !p.knell && (!(boss && zone === 0) || p.vault);
     if (stand === 0 || stand === 9) return handpiece(p, d, held, stand, hasShield, field);
     const f = new Form(),
       fore = new Form();
-    const n = hero ? 20 : boss ? 16 : 7;
+    const n = hero ? 20 : boss ? 16 : p.knell ? 14 : 7;
     if (p.crest && !p.skin) fins(f, p, d);
     f.turn(
       hero ? Art.links(0x645f65) : leather,
@@ -1830,7 +1834,8 @@ Art.warrior = (() => {
         14,
       );
     }
-    if (!hero) Art.panoply.arms(f, fore, p, d);
+    if (p.knell) Art.belfry.sleeve(f, fore, p, d);
+    else if (!hero) Art.panoply.arms(f, fore, p, d);
     const hand = glove(palm, d, mage && d > 0, hero && held.skin === 3 && d < 0);
     if (stand === 6) {
       Art.attire.hands(fore, palm);
@@ -2016,6 +2021,7 @@ Art.warrior = (() => {
     const p = {
       hero,
       elite: variant.elite || 0,
+      knell: kind === 0 && !!variant.knell,
       vault: boss && !!variant.vault,
       boss,
       mage,
@@ -2043,6 +2049,10 @@ Art.warrior = (() => {
     }
     if (!hero) {
       Art.foeTailor.palette(p);
+      if (p.knell) {
+        Art.knell.palette(p);
+        gem = p.gem;
+      }
       cloth = p.cloth;
     }
     const kit = hero ? Art.attire.parts(p, equip) : null;
@@ -2067,23 +2077,28 @@ Art.warrior = (() => {
     // expressions, cloth contacts and two planted feet.
     const fieldMotion = !studio || !!variant.pier;
     const channels = hero && fieldMotion && variant.likeness?.helm ? [] : null;
-    if(variant.night&&!hero)Art.nightmask.helm(hat,p);
+    if (p.knell) Art.knell.helm(hat, p);
+    else if (variant.night && !hero) Art.nightmask.helm(hat, p);
     else helm(hat, kit?.[4] || p, actor.userData.appearance, studio, channels);
     const head = hat.bake();
     const expression = channels ? Art.likeness.animate(head, channels) : null;
     if (expression) actor.userData.expression = expression;
     head.position.set(0, 2.021, 0);
-    const armorMotion = hero
+    let armorMotion = hero
       ? Art.attire.dress(kit, upper, arms, legs, studio)
-      : variant.night ? Art.nightmask.dress(p,head,upper,arms) : Art.bestiary.dress(p, head, upper, arms, legs);
+      : p.knell
+        ? null
+        : variant.night
+          ? Art.nightmask.dress(p, head, upper, arms)
+          : Art.bestiary.dress(p, head, upper, arms, legs);
     if (hero) Art.physique.fit(upper,arms,legs,head,actor.userData.appearance);
     if (variant.pier) actor.userData.pierHead = head;
     const cape = mantle(
       kit?.[8].cloth ?? cloth,
       kit?.[8].border ?? border,
       zone === 2,
-      hero || boss,
-      kit?.[8].skin,
+      hero || boss || p.knell,
+      kit?.[8].skin ?? (p.knell ? 2 : undefined),
       kit?.[8].soul,
       kit?.[0].skin === 3,
       kit?.[8].device,
@@ -2107,7 +2122,7 @@ Art.warrior = (() => {
     const shade = Art.shadow(1.98, 1.41, 0.86);
     actor.add(body, shade);
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
-    else if (!hero) actor.scale.setScalar(p.elite ? 1.038 : 0.91);
+    else if (!hero) actor.scale.setScalar(p.knell ? 1.138 : p.elite ? 1.038 : 0.91);
     actor.userData.champion = hero || boss;
     // Capture the physical shield before fitting a two-hand grip or bow.
     if (hero) {
@@ -2124,6 +2139,7 @@ Art.warrior = (() => {
     if (!hero) {
       Art.plates.soldier(actor, upper, arms, p);
       Art.foeTailor.fit(actor, p, upper, head, arms, legs, cape);
+      if (p.knell) armorMotion = Art.knell.dress(actor, p, upper, head, arms, legs);
     }
     actor.userData.hilt = arms[0].weapon;
     if (hero && kit[0].skin === 6) actor.userData.secondBlade = arms[1].weapon;
@@ -2166,7 +2182,7 @@ Art.warrior = (() => {
       for (const a of arms) {
         limbs.set(a.upper, "上臂");
         limbs.set(a.lower, "前臂");
-        limbs.set(a.weapon, a.hasShield ? "盾牌" : mage ? "法杖" : "兵刃");
+        limbs.set(a.weapon, p.knell && a === arms[1] ? "铜铃" : a.hasShield ? "盾牌" : mage ? "法杖" : "兵刃");
       }
       for (const l of legs) {
         limbs.set(l.thigh, "大腿");
@@ -2258,8 +2274,9 @@ Art.warrior = (() => {
         dash = unit.dash > 0 ? 1 : 0;
       const spell = hero && !studio ? Art.invocation.sample(unit) : null;
       const checked = !hero && !!actor.userData.bind?.normal;
+      const ringing = p.knell && Art.knell.ringing(world);
       const time =
-          checked || spell || (boss && unit.spellDue)
+          checked || spell || ringing || (boss && unit.spellDue)
             ? 0
             : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
@@ -2525,7 +2542,7 @@ Art.warrior = (() => {
       load?.keep(unit);
       if (hero && !studio && !unit.fall && !crossing && (unit.cut?.id===1 || unit.cut?.id===2))
         Art.longarms.guard(unit.cut, actor, arms[0], head);
-      if (!hero || studio) armorMotion?.(unit, t);
+      if (!hero || studio) armorMotion?.(unit, t, world);
       expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
       sails?.(t, run);
       talisman?.animate(unit, t, step);
