@@ -154,7 +154,11 @@ const FrostLocker = (() => {
         ? drawer.querySelector("summary")
         : content.querySelector('.kit-choices [tabindex="0"]');
       if (more) content.scrollTop += FrostViewport.box(drawer).top - FrostViewport.box(content).top - 4;
-      else content.scrollTop = 0;
+      else {
+        // The list can be scrolled independently while the details are open.
+        target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        content.scrollTop = 0;
+      }
       target?.focus({ preventScroll: true });
       return "focus";
     }
@@ -173,6 +177,21 @@ const FrostLocker = (() => {
       return focus("kitBack");
     }
     return "draw";
+  }
+
+  // Escape follows the same non-writing path as the visible back button.
+  // Keep I and ordinary fitting-room Escape free to close the whole panel.
+  function stepBack(u, act) {
+    const c = binding(u);
+    if (c?.confirm) act("kitBack");
+    else if (c && document.querySelector(".kit-rolls[open]")) act("kitRows");
+    else if (c) act("kitDone");
+    else if (!u.origin) return false;
+    else if (u.mode) {
+      u.kitFocus = "kitEdit:" + u.mode;
+      act("kitCancel");
+    } else act("kitToLoot");
+    return true;
   }
 
   // Use a single tab stop for a large collection. Arrow keys always
@@ -892,6 +911,7 @@ const FrostLocker = (() => {
     rack,
     beltLabel,
     connect,
+    stepBack,
     offer,
     link,
     revisit,

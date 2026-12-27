@@ -195,7 +195,13 @@ async function inspect(env, first) {
     await page.locator(".kit-rolls[open]").waitFor();
     assert((await page.locator(".kit-rolls").innerText()).includes(piece.name));
     await shot(page, "affixes");
-    await click("kitRows");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".kit-rolls[open]").count(), 0);
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.act),
+      "kitSelect:" + target.row.id,
+    );
+    await compare(target);
     await page.keyboard.press("Home");
     await page.waitForSelector('.kit-choices button[aria-pressed="true"]:first-child');
     await click("kitSelect:" + target.row.id);
@@ -205,7 +211,19 @@ async function inspect(env, first) {
   if (first) assert((await page.locator(".kit-review").innerText()).includes(target.after.cost + " 金币"));
   else assert.match(await page.locator(".kit-review").innerText(), /战中换手/);
   await shot(page, label + "-review");
-  await click("kitBack");
+  if (first) {
+    await click("kitBack");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitMatch");
+    await show();
+  } else {
+    // A held key cancels the review only, preserving the chosen candidate.
+    await page.keyboard.down("Escape");
+    await page.keyboard.down("Escape");
+    await page.keyboard.up("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitReview");
+  }
+  await compare(target);
   await state();
   const ticket = trial(main);
   await click("kitReview");
@@ -267,7 +285,11 @@ async function newcomer(env) {
   await label.fill("不合法!");
   await label.press("Enter");
   await state();
-  await click("kitToLoot");
+  // The input consumes the first Escape. The next returns without saving.
+  await page.keyboard.press("Escape");
+  assert(await label.isVisible());
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), "kitName");
+  await page.keyboard.press("Escape");
   assert.equal(await page.locator(".loot-grid .chosen").getAttribute("data-act"), "select:" + at);
   await state();
   await click("kitFromLoot", "kitPick:1", "kitPick:0");
@@ -339,7 +361,8 @@ async function links(env) {
   await compare(trial(main));
   await click("kitPick:0");
   await compare(trial(0));
-  await click("kitDone");
+  await click("kitMore", "kitRows");
+  await page.keyboard.press("Escape");
   const intact = async () => {
     assert.equal(await camera(), "125%");
     assert((await figure()) === shelf, "return changed the item, camera or pose");
@@ -360,7 +383,12 @@ async function links(env) {
   const receipt = K.replace(g, trial(main));
   assert(receipt);
   await state();
-  await click("kitUndo", "kitToLoot");
+  await click("kitEdit:forget");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitEdit:forget");
+  await state();
+  await click("kitUndo");
+  await page.keyboard.press("Escape");
   assert(K.undo(g, receipt));
   await intact();
   await click("kitFromLoot", "kitReview", "kitReplace");
@@ -423,6 +451,10 @@ async function links(env) {
   assert(await get("scrap:" + (target - 1)).isDisabled());
   await actionBar();
   await env.shot(page, "displaced-item");
+  await click("tab:5", "kitPick:0", "kitMatch");
+  await page.keyboard.press("i");
+  assert(!(await page.locator(".kit-picker").isVisible()));
+  await state();
   await page.close();
   console.log(
     "Verified a shelf round-trip, direct replacement, dual protection, salvage and shifted indices",
