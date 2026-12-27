@@ -40,6 +40,18 @@
 
 ![横版小队在松影哨道掩护路人](docs/screenshots/first-watch.webp)
 
+## 从刀刃看过去
+
+按 F3 定格交锋，Tab 切换观察对象，拖动鼠标转到侧面。F 导出照片。以下画面都来自游戏里的这一套镜头。
+
+[![两把剑交错划过前排守卫，后排守卫从左侧赶来](docs/screenshots/anvil-return.webp)](docs/screenshots/anvil-return.webp)
+
+| 暮林起步 | 王庭的斜盾与冰棱 |
+| --- | --- |
+| [![新建骑士接近第一名林卫](docs/screenshots/briar-path.webp)](docs/screenshots/briar-path.webp) | [![冰卫上前，后方法师被冻住](docs/screenshots/rime-sword.webp)](docs/screenshots/rime-sword.webp) |
+
+[![炉王举起重锤，炉门挡在身前](docs/screenshots/chain-regent.webp)](docs/screenshots/chain-regent.webp)
+
 ## 霜港内外
 
 东码头、霜港城和下方的暮林遭遇战来自同一名新建的一级骑士。其余地区用战役存档拍摄。
