@@ -40,6 +40,73 @@ async function inspect() {
         collar.coverage |= 1 << (Math.floor((Math.atan2(q.x, q.z) / (2 * Math.PI) + 1) * 16) % 16);
       }
     }
+    // Sample the *back* as well as the raised ridge. A hole behind the
+    // hinge is invisible in the frontal view, until the knee bends.
+    function armour(leg, index) {
+      const sole = rig.footsteps.soles.find((it) => it.leg === leg);
+      const ray = new T.Ray(),
+        a = q.clone(),
+        b = q.clone(),
+        c = q.clone(),
+        hit = q.clone();
+      function probe(joint, origin, v) {
+        ray.origin.set(...origin);
+        ray.direction.set(...v).normalize();
+        let depth = 0;
+        for (const part of parts) {
+          if (part.joint !== joint) continue;
+          const point = (o, i) => o.fromArray(part.p, geom.index.array[i] * 3 - part.offset);
+          for (let i = part.indexStart; i < part.indexStart + part.indexCount; i += 3) {
+            point(a, i);
+            point(b, i + 1);
+            point(c, i + 2);
+            if (ray.intersectTriangle(c, b, a, true, hit))
+              depth = Math.max(depth, hit.distanceTo(ray.origin));
+          }
+        }
+        return depth;
+      }
+      let least = 1;
+      for (const y of [-0.035, 0, 0.041, 0.063]) {
+        for (let i = 0; i < 32; i++) {
+          const angle = ((i + 0.021) * Math.PI) / 16;
+          least = Math.min(least, probe(leg.shin, [0, y, 0], [Math.sin(angle), 0, Math.cos(angle)]));
+        }
+      }
+      const point = probe(leg.shin, [0, -0.035, 0], [0, 0, 1]);
+      if (least < 0.05 || point < 0.16 || point > 0.19)
+        throw Error("open knee or crushed poleyn " + [z, index, least, point]);
+      // Moss has a long point, the forge has a broad toe and the
+      // river plate falls between them. Both shoes follow the same last.
+      const d = index ? 1 : -1;
+      const outer = probe(leg.shoe, [0, -0.558, 0.34], [d, 0, 0]);
+      if (Math.abs(outer - [0.05, 0.096, 0.073][z]) > 0.008)
+        throw Error("wrong toe profile " + [z, index, outer]);
+      const pads = sole.pads;
+      if (
+        !pads ||
+        pads[0].local.z > -0.06 ||
+        pads[1].local.z < 0.207 ||
+        pads.some((p) => Math.abs(p.local.y + 0.108) > 0.007)
+      )
+        throw Error("heel or forefoot drifted away from the metal sole");
+      const raw = parts.filter((p) => p.joint === leg.shoe),
+        fit = { rim: sole.rim, target: q.clone() };
+      const matrix = new T.Matrix4().copy(leg.ankle.matrixWorld).invert().multiply(leg.shoe.matrixWorld);
+      for (let i = -8; i <= 12; i++) {
+        const pitch = i * 0.042;
+        Art.footing.fit({ x: 0, z: 0, turn: 0, pitch, clearance: 0 }, fit);
+        let low = Infinity;
+        for (const { p } of raw)
+          for (let j = 0; j < p.length; j += 3) {
+            hit.fromArray(p, j).applyMatrix4(matrix);
+            low = Math.min(low, hit.y * Math.cos(pitch) - hit.z * Math.sin(pitch));
+          }
+        if (Math.abs(low + fit.contact) > 1e-5)
+          throw Error("toe roll or heel strike missed ground " + [z, index, pitch]);
+      }
+      return { least, outer };
+    }
     const e = {
       x: 0,
       z: 0,
@@ -56,6 +123,7 @@ async function inspect() {
     const bellSet = parts.filter((p) => p.joint === bell || p.joint === tongue);
     const legSet = parts.filter((p) => /大腿|小腿|裙甲|足部/.test(p.region));
     const row = {
+      boots: legs.map(armour),
       collar,
       z,
       v: geom.attributes.position.count,

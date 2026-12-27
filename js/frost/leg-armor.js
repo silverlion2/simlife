@@ -362,7 +362,7 @@ Art.legArmor = (() => {
     heel(f, p, point);
     const seam = lames(f, p, point);
     toeCap(f, p, d, point, seam);
-    if (p.skin === 2) wings(f, p, d);
+    if (p.skin === 2 && !p.knell) wings(f, p, d);
   }
   // Follow the taper of the steel cuff at every buckle, not the radius of
   // a single horizontal ring. The upper strap passes over the low tongue,

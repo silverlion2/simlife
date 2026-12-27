@@ -835,3 +835,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 八种肤色与打击闪光
 
 `node tests/frost/portrait-light.js --source --full` 固定同一张脸和身体朝向，依次切换东码头环境光、暖灯、冷灯和近距离斧击的单帧火星。检查八种肤色的明暗顺序、过亮和过暗像素。单独量火星在面颊带来的红绿差值，确保还能看出热光，并检查眼膜、唇面、哑光眉毛与头发不会互相串光。
+
+### 执铃人从足跟到护膝
+
+`node tests/frost/knell-rigs.js --source` 在三地的六只靴子上各取四层膝部截面。每层向外发射 32 条射线，检查膝窝有无空洞、前方凸脊是否过长。鞋头外沿要符合当地的靴型，脚跟和前掌的阴影需对准靴底。每只靴子绕脚踝转过 21 个角度，把所有顶点的最低处逐次和落地解算高度比较。

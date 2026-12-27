@@ -1321,7 +1321,7 @@ Art.warrior = (() => {
       0,
       [
         [-0.5, 0.094],
-        [-0.267, 0.14],
+        [-0.267, hero ? 0.14 : 0.129],
         [0, 0.147],
       ],
       1.02,
@@ -1333,7 +1333,7 @@ Art.warrior = (() => {
       0,
       0.012,
       [
-        [-0.35, 0.113],
+        [-0.35, hero ? 0.113 : 0.127],
         [-0.28, 0.143],
         [-0.115, 0.155],
       ],
@@ -1342,6 +1342,24 @@ Art.warrior = (() => {
     );
     if (hero) Art.attire.poleyn(f, boot, p, d);
     else {
+      // Cut the mail around the knee pivot, clear of the rotating thigh
+      // cuff. The two last folds turn under the poleyn on a deep step.
+      boot.turn(
+        Art.links(0x434046),
+        0,
+        0,
+        0,
+        [
+          [-0.066, 0.11],
+          [-0.03, 0.118],
+          [-0.009, 0.113],
+          [0.019, 0.115],
+          [0.057, 0.091],
+          [0.082, 0],
+        ],
+        1.079,
+        p.knell ? n : 8,
+      );
       boot.turn(
         p.steel,
         0,
@@ -1356,14 +1374,31 @@ Art.warrior = (() => {
         1.04,
         n,
       );
-      for (const y of [-0.397, -0.124])
-        boot.rod(edge, 0, y, 0, y === -0.397 ? 0.202 : 0.264, 0.034, y === -0.397 ? 0.22 : 0.292);
-      boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
-      boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
+      if (!p.knell) {
+        // One open band fits the taper. The second lies under the
+        // ankle leather, except on the bare greaves of a spellcaster.
+        boot.turn(
+          edge,
+          0,
+          0,
+          0,
+          [
+            [-0.142, 0.127],
+            [-0.138, 0.14],
+            [-0.11, 0.137],
+            [-0.106, 0.122],
+          ],
+          1.079,
+          n,
+        );
+        if (p.mage) boot.rod(edge, 0, -0.397, 0, 0.202, 0.034, 0.22);
+        boot.rock(steel, 0, -0.045, 0.086, 0.268, 0.304, 0.249);
+        boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
+      }
     }
     const foot = new Form();
     if (hero) Art.legArmor.forge(foot, bootPart, d);
-    else {
+    else if (!p.knell) {
       foot.turn(
         black,
         0,
@@ -1406,7 +1441,7 @@ Art.warrior = (() => {
             foot.box(tread, side * width * 0.57, -0.616, z, width, 0.022, 0.035, 0, side * 0.213, 0);
           }
           for (const z of [-0.097, 0.038, 0.135, 0.209]) {
-            if (Art.hostArmor.furnace(p)) Art.hostArmor.hobnail(foot, bootPart.edge, side * 0.061, z);
+            if (boss) Art.hostArmor.hobnail(foot, bootPart.edge, side * 0.061, z);
             else foot.rod(bootPart.edge, side * 0.061, -0.625, z, 0.023, 0.007, 0.023);
           }
         }

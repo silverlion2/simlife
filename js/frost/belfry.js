@@ -516,74 +516,126 @@ Art.belfry = (() => {
       f.rock(brass, ...a(0.859, i, 0.012), 0.023, 0.026, 0.021);
     }
   }
-  function greaves(foot, boot, thigh, p, d) {
-    // Flaring, pointed shoe with four overlapping iron strips.
-    const strip = [
-      [-0.125, 0.084, -0.48],
-      [-0.056, 0.119, -0.444],
-      [0.031, 0.128, -0.418],
-      [0.091, 0.129, -0.438],
-      [0.174, 0.141, -0.466],
-      [0.239, 0.128, -0.48],
-      [0.299, 0.093, -0.509],
-      [0.347, 0.057, -0.554],
-      [0.409, 0.012, -0.574],
+  // The knee cup sweeps back to an outside pivot. The return along
+  // either side lies behind the raised edge and above the mail gusset.
+  function poleyn(f, p, d) {
+    const flared = p.zone === 1,
+      tall = p.zone === 2;
+    const pattern = [
+      // Height, half width, centre, side depth, sweep, shade.
+      [-0.244, 0.017, 0.136, 0.128, 0.009, 0.638],
+      [-0.216, 0.061, 0.154, 0.126, 0.017, 0.8],
+      [-0.168, 0.098, 0.178, 0.111, 0.018, 0.922],
+      [-0.122, 0.128, 0.202, 0.073, 0.017, 1.013],
+      [-0.072, 0.146, 0.22, 0.027, 0.012, 1.065],
+      [-0.034, 0.151, 0.231, 0.013, 0.001, 1.14],
+      [0.011, 0.146, 0.223, 0.019, -0.004, 1.083],
+      [0.041, flared ? 0.149 : 0.137, 0.199, 0.056, -0.011, 1.008],
+      [0.079, tall ? 0.083 : 0.103, 0.167, 0.102, -0.025, 0.88],
+      [tall ? 0.14 : 0.12, flared ? 0.043 : 0.016, 0.128, 0.109, -0.012, 0.746],
     ];
-    const v = (i, u, lift = 0) => {
-      const [z, w, y] = strip[i];
-      return [u * w, -0.602 + (y + 0.602) * Math.sqrt(max(0, 1 - u * u)) + lift, z];
+    const leaf = (i, u, lift = 0) => {
+      const [y, w, z, edge, sweep, shade] = pattern[i];
+      const t = abs(u);
+      const arris = max(0, 1 - 4.5 * t);
+      const curve = t * (0.29 + 0.71 * t);
+      // Let the metal turn out toward the articulated side only.
+      const wing = max(0, u * d) * max(0, 1 - abs(5 - i) / 3);
+      return [
+        u * w + d * wing * 0.012,
+        y + sweep * t - wing * 0.007,
+        z + 0.009 * arris + (edge - z) * curve + lift,
+        shade * (0.94 + 0.27 * arris - 0.16 * t),
+      ];
     };
-    for (let i = 0; i < strip.length - 1; i++) {
-      for (let j = 0; j < 8; j++) {
-        const l = (j - 4) / 4,
-          r = l + 0.25;
-        fwd(foot, j === 3 ? iron : p.sabaton, v(i, l), v(i + 1, l, 0.013), v(i + 1, r, 0.013), v(i, r));
+    const point = (i, u, h) => leaf(i, u, h).slice(0, 3);
+    const body = ([x, y, z]) => new Art.T.Vector3(x, y, z);
+    Art.craft.relief(body, f, p.steel, 16, 9, (i, j) => leaf(j, (i - 8) / 8), {
+      normal: [12, 9],
+      fast: [8, 9],
+    });
+    // A bent knee exposes the underside near the top. Join the face
+    // and the padded back along all four edges, including on fast LOD.
+    const back = (i, u) => {
+      const [x, y, z] = leaf(i, u);
+      return [x * 0.876, y + 0.002, z - 0.023 - 0.014 * (1 - u * u), 0.713];
+    };
+    Art.craft.relief(body, f, leather, 8, 9, (i, j) => back(j, (i - 4) / 4), {
+      normal: [6, 9],
+      fast: [4, 9],
+      reverse: true,
+    });
+    for (const row of [0, 9]) {
+      Art.craft.relief(body, f, iron, 8, 1, (i, j) => (j ? back : leaf)(row, (i - 4) / 4), {
+        normal: [6, 1],
+        fast: [4, 1],
+        reverse: !row,
+      });
+    }
+    // A dark rolled hem, brass rivets and a shallow enamel field.
+    for (const s of sides) {
+      const edge = pattern.map((_, i) => point(i, s));
+      for (let i = 0; i < edge.length - 1; i++) {
+        const quad = [edge[i], back(i, s).slice(0, 3), back(i + 1, s).slice(0, 3), edge[i + 1]];
+        fwd(f, dark, ...(s < 0 ? quad.reverse() : quad));
       }
-      if (i > 1 && i < 7) {
-        const outline = Array.from({ length: 9 }, (_, j) => v(i + 1, (j - 4) / 4, 0.013));
-        wire(foot, i === 6 ? p.edge : brass, 0.006, ...outline);
-      }
-      if (i > 2) {
-        for (const s of sides) {
-          foot.rock(brass, ...v(i, s * 0.75, 0.018), 0.021, 0.014, 0.021);
-          wire(foot, dark, 0.009, v(i, s), v(i + 1, s));
-        }
+      wire(f, p.edge, 0.005, ...edge);
+      const seam = pattern.map((_, i) => point(i, s * 0.764, 0.002));
+      wire(f, iron, 0.004, ...seam);
+      for (const i of [2, 4, 7]) {
+        const [x, y, z] = point(i, s * 0.618, 0.003);
+        f.rock(brass, x, y, z, 0.018, 0.019, 0.016);
       }
     }
-    wire(foot, bright, 0.007, ...[2, 3, 4, 5, 6, 7, 8].map((i) => v(i, 0, 0.017)));
-    cuff(boot, iron, -0.369, 0.108, 0.036, 1.16);
+    const widths = [
+      [0.044, 0.132, 0.238, 0.381, 0.159, 0.381, 0.204, 0.061],
+      [0.136, 0.307, 0.27, 0.381, 0.287, 0.267, 0.336, 0.194],
+      [0.041, 0.083, 0.196, 0.4, 0.218, 0.4, 0.206, 0.063],
+    ][p.zone];
+    Art.craft.relief(body, f, p.panel, 6, 7, (i, j) => leaf(j + 1, ((i - 3) * widths[j]) / 3, 0.004), {
+      normal: [4, 7],
+      fast: [2, 7],
+    });
+    wire(f, p.edge, 0.0047, ...pattern.map((_, i) => point(i, 0, 0.006)));
+    cuff(f, leather, -0.122, 0.143, 0.049, 1.052, 16);
+    for (const y of [-0.143, -0.102]) cuff(f, bronze, y, 0.145, 0.009, 1.051, 16);
+    for (const [radius, x, paint] of [
+      [0.113, 0.141, iron],
+      [0.081, 0.153, p.edge],
+      [0.047, 0.162, p.panel],
+    ])
+      f.rod(paint, d * x, -0.041, 0.017, radius, 0.016, radius, 0, 0, pi / 2);
+  }
+  function greaves(foot, boot, thigh, p, d) {
+    // Seat the welt, overlapping lames and toe on a single left/right
+    // last. A second, rounder toe underneath would hide the seam guards.
+    const stock = {
+      ...p,
+      skin: p.zone,
+      tier: 1,
+      panel: chased([0x515a39, 0x833829, 0x344b70][p.zone]),
+      welt: hide(0x281d18),
+      hide: leather,
+    };
+    Art.legArmor.forge(foot, stock, d);
+    Art.legArmor.ankle(boot, stock, d);
+    poleyn(boot, stock, d);
     for (const s of sides) {
       const shape = (x, y, z) => [s * x, y, z];
-      const crown = shape(0.011, 0.133, 0.096),
-        wing = shape(0.149, 0.042, 0.086),
-        base = shape(0.11, -0.138, 0.103);
-      const centre = shape(0, -0.029, 0.227),
-        tip = shape(0.003, -0.229, 0.134);
-      const panel = (a, b, c) => fwd(boot, p.steel, ...(s > 0 ? [a, b, c] : [c, b, a]));
-      panel(centre, wing, crown);
-      panel(centre, base, wing);
-      panel(centre, tip, base);
-      wire(boot, p.edge, 0.007, tip, base, wing, crown);
-      boot.rock(brass, ...shape(0.101, -0.025, 0.139), 0.036, 0.037, 0.031);
-      wire(
-        boot,
-        iron,
-        0.008,
-        shape(0.09, -0.133, 0.107),
-        shape(0.041, -0.248, 0.116),
-        shape(0.009, -0.412, 0.103),
-      );
       wire(
         thigh,
         p.edge,
         0.006,
-        shape(0.115, -0.11, 0.092),
-        shape(0.079, -0.201, 0.146),
-        shape(0.058, -0.333, 0.131),
+        shape(0.115, -0.119, 0.129),
+        shape(0.098, -0.158, 0.141),
+        shape(0.079, -0.211, 0.15),
+        shape(0.068, -0.278, 0.151),
+        shape(0.058, -0.329, 0.143),
       );
     }
-    wire(boot, bright, 0.006, [0, 0.135, 0.096], [0, -0.029, 0.234], [0, -0.229, 0.134], [0, -0.417, 0.11]);
-    cuff(thigh, leather, -0.255, 0.145, 0.052, 1.165);
+    cuff(thigh, leather, -0.257, 0.154, 0.047, 1.169, 16, 0, 0.012);
+    cuff(thigh, iron, -0.34, 0.138, 0.038, 1.106, 16, 0, 0.011);
+    cuff(thigh, p.edge, -0.346, 0.14, 0.014, 1.11, 16, 0, 0.011);
     thigh.rock(brass, d * 0.135, -0.254, 0.062, 0.045, 0.063, 0.055);
   }
   // Triangulate nonplanar faces along one diagonal, keeping the
