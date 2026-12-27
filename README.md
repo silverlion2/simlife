@@ -46,7 +46,7 @@
 | --- | --- | --- | --- |
 | [![一级骑士的剑盾](docs/screenshots/lunar-front.webp)](docs/screenshots/lunar-front.webp) | [![握把和胸甲的间距](docs/screenshots/lunar-sword.webp)](docs/screenshots/lunar-sword.webp) | [![披风与肩扣](docs/screenshots/lunar-mantle.webp)](docs/screenshots/lunar-mantle.webp) | [![举盾的前臂与盾沿](docs/screenshots/lunar-shield.webp)](docs/screenshots/lunar-shield.webp) |
 
-在东码头选剑盾，按 **C** 进入「容貌与衣装」。拖动骑士旋转，点放大镜，按 **L** 切到月光。四张照片使用同一套十二件起始装备和固定视角，每次转动 90°。
+在东码头选剑盾，进入霜港后按 **I**，在「穿戴中」点放大镜。拖动骑士旋转，按 **L** 切到月光。四张照片使用同一套十二件起始装备和固定视角，每次转动 90°。
 
 ## 在霜港的第一个夜晚
 
