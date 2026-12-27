@@ -85,6 +85,7 @@ Art.lighting = (() => {
     uniform sampler2D image,shade,fringe,halo,veil;
     uniform vec2 low;
     uniform float glow,contact,focus;
+    ${Art.antialias.kernel}
     // Focus in metres for conversations and solo field portraits.
     // Nearby player-facing surfaces must not bleed into the sky.
     vec3 portrait(vec3 here) {
@@ -129,7 +130,7 @@ Art.lighting = (() => {
                   texture2D(layer,at-a).rgb+texture2D(layer,at+a).rgb);
     }
     void main() {
-      vec3 c=portrait(texture2D(image,at).rgb);
+      vec3 c=portrait(resolveEdges(texture2D(image,at)).rgb);
       float occlusion=min(.53,obscurance()*contact);
       c*=1.-occlusion*vec3(1.,.956,.874);
       vec3 scatter=glowAt(fringe,px*2.41)*.344+
@@ -248,6 +249,7 @@ Art.lighting = (() => {
   const cache = new WeakMap();
   const unavailable = new WeakSet();
   function release(view) {
+    Art.antialias.release(view.gl);
     const last=cache.get(view.gl);
     if(last) {
       last.dispose();

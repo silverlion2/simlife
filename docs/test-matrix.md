@@ -804,3 +804,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 拥挤处的指向与锁定
 
 - `npm run test:frost:crowd` 在暮林开局取三个守卫近身的同一帧，分别检查轻量、软件精细和硬件代码路径。每个镜头依次渲染无目标、悬停、锁定，读回冷暖通道、影响范围、目标情报开关与定格状态，解除后整帧与无目标逐通道相同。
+
+### 金属边缘与引灯提示
+
+- `npm run test:frost:lighting` 在原始画面、完整光照和半透明人物层上测试斜刃覆盖率。对比解析面积与实际像素，确认细至一像素的横丝、周围平涂、透明边沿都保留，反复改尺寸后回收纹理。
+- `node tests/frost/order-spacing.js --source` 从 960 × 600 逐级放大到 3840 × 2160 再缩回。魂印追踪、引灯目标分别开关时，检查合钳预警的可见范围、垂直间距和按钮命中区域。该项已收录在 `npm run test:frost:lights` 中。

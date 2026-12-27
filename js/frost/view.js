@@ -2867,6 +2867,7 @@ const FrostView = (() => {
         else Art.lighting.render(this, this.scene, this.camera);
       }
       this.scene.userData.duel = null;
+      if (this.software && this.quality !== "fine" && !g.town && !this.frozen) Art.antialias.resolve(this);
       this.labels(dt);
     }
     get surfaceKey() {

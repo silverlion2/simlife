@@ -123,7 +123,13 @@ async function realWorld({save,zone,angle,quality}) {
   view.draw(.025,true);
   if(view.song)view.song.draw(view.t);
   if(view.fire){
-    if(view.fire.count<9) throw Error("missing fires");
+    // The wooded court uses seven individual iron baskets. The foundry
+    // and ice court retain all twelve paired posts. Count actual sources
+    // as well as instances, so a missing or duplicated fire will fail.
+    const posts=view.landscape.children.find(o=>o.userData.firepots)?.userData.firepots;
+    if(!posts||posts.length!==view.fire.count||new Set(posts.map(o=>o.x+"/"+o.z)).size!==posts.length||
+         (zone===0 ? posts.length!==7 : zone===1||zone===2 ? posts.length!==12 : posts.length<9))
+      throw Error("fire baskets "+zone+" "+posts?.length+" / "+view.fire.count);
     view.fire.userData.time.value=game.time;
   }
   const {gl,scene,camera}=view;

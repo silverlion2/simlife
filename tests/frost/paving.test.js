@@ -11,7 +11,7 @@ function include(f){
 }
 include("vendor/three-180.min.js");
 vm.runInContext("const Art={T:THREE}",ctx);
-for(const script of ["paving","lighting","braziers"])include("js/frost/"+script+".js");
+for(const script of ["paving","antialias","lighting","braziers"])include("js/frost/"+script+".js");
 const Art=vm.runInContext("Art",ctx),T=Art.T;
 function scenario(){
   const ground=new T.Mesh(new T.PlaneGeometry(96,96),new T.MeshStandardMaterial());

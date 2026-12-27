@@ -20,7 +20,7 @@
     "test:frost:patrol": "node tests/frost/warband-rigs.js",
     "test:frost:depot": "npm run build:web && node tests/frost/depot-browser.js && node tests/frost/depot-browser.js --wide && node tests/frost/posthouse-browser.js",
     "test:frost:records": "npm run build:web && node tests/frost/records-browser.js",
-    "test:frost:lighting": "node tests/frost/lighting-browser.js",
+    "test:frost:lighting": "node tests/frost/antialias-rigs.js --source && node tests/frost/lighting-browser.js",
     "test:frost:portrait": "node tests/frost/likeness-rigs.js --source && node tests/frost/arrival-rigs.js --source && node tests/frost/portrait-light.js --source --full && node tests/frost/stillface-rigs.js --source",
     "test:frost:handbook": "npm run build:web && node tests/frost/handbook-layout.js && node tests/frost/handbook-browser.js",
     "test:frost:plates": "node tests/frost/threshold-layout.js --source && node tests/frost/smithy-browser.js --source",

@@ -22,6 +22,10 @@ async function contact(mode) {
   const view = new FrostView(game, canvas, document.createElement("canvas"));
   view.qualityMode(mode === "fast" ? 0 : 2);
   const { scene, gl } = view;
+  function render() {
+    Art.lighting.render(view, scene, view.camera);
+    if (view.software && view.quality !== "fine") Art.antialias.resolve(view);
+  }
   const state = JSON.stringify(game.s);
   const ctx = gl.getContext();
   const pixels = () => {
@@ -48,7 +52,7 @@ async function contact(mode) {
     const pose = view.hero.userData.hitSurface;
     const pos = pose.draw.matrixWorld.elements;
     if (Math.hypot(pos[12] - h.x, pos[14] - h.z) > 0.05) throw Error("lost the source of the light");
-    Art.lighting.render(view, scene, view.camera);
+    render();
     const on = pixels();
     images[camera] = canvas.toDataURL("image/png").slice(22);
     // Same camera, simulation step and vertices. Lighting may only change
@@ -61,7 +65,7 @@ async function contact(mode) {
       view.underMouse = cursor ? foe : null;
       game.lock = cursor ? null : foe;
       scene.userData.duel = FrostDaylight.marks(view);
-      Art.lighting.render(view, scene, view.camera);
+      render();
       const target = pixels();
       let changed = 0,
         red = 0,
@@ -92,12 +96,12 @@ async function contact(mode) {
     view.underMouse = null;
     game.lock = null;
     scene.userData.duel = null;
-    Art.lighting.render(view, scene, view.camera);
+    render();
     const neutral = pixels();
     if (!neutral.every((n, i) => n === on[i])) throw Error("mark escaped the living scene");
     samples.push({ camera, pigments });
     light.z = 0;
-    Art.lighting.render(view, scene, view.camera);
+    render();
     const off = pixels();
     let changed = 0;
     for (let i = 0; i < on.length; i += 4) {

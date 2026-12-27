@@ -62,6 +62,7 @@ const files = [
     "waycoach",
     "contours",
     "coverage",
+    "antialias",
     "lighting",
     "vespers",
     "garrison",
