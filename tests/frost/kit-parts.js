@@ -857,6 +857,14 @@ async function field({ profile, key, origin, ready, act, shot, saved }) {
   await click("examine");
   await click("detail:1");
   await press("Escape");
+  // Closing the loupe resets zoom. Adjust the book's own view, then
+  // verify the player can keep it through a pack detour.
+  const lens = ui(".gl-preview output");
+  assert.equal(await lens.textContent(), "100%");
+  await ui("#mannequin").focus();
+  await press("ArrowLeft");
+  await press("+");
+  assert.equal(await lens.textContent(), "125%");
   const worn = await plate.textContent();
   const danger = await label.textContent();
   const product = () => ui('.gl-pick[aria-pressed="true"]').getAttribute("title");
