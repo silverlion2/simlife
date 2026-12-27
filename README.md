@@ -52,6 +52,8 @@
 | --- | --- |
 | [![新建骑士接近第一名林卫](docs/screenshots/briar-path.webp)](docs/screenshots/briar-path.webp) | [![冰卫上前，后方法师被冻住](docs/screenshots/rime-sword.webp)](docs/screenshots/rime-sword.webp) |
 
+[暮林持杖者 · 3840 × 2160](docs/screenshots/briar-seer.webp)　在暮林按 F3，按 V 单独看一名敌人。按 Tab 换人，按 F 导出照片，按 Esc 回到交锋。
+
 [![炉王举起重锤，炉门挡在身前](docs/screenshots/chain-regent.webp)](docs/screenshots/chain-regent.webp)
 
 [近看炉王的甲扣](docs/screenshots/hinge-break.webp)　第一枚扣铆已经飞离肩座，胸前的炉心还在转动。
