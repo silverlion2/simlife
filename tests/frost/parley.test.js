@@ -25,12 +25,17 @@ test("the first two residents can talk before the charter, with explicit confirm
     assert(read().text);
     choose("tale");
     choose("charter");
+    assert.match(read().text,/远征小队每胜五场，城里就过一天/);
     assert.match(read().foot,/每日生产/);
+    assert.match(read().foot,/赠货仅一次，不计入产量/);
     choose("meet");
     assert.deepEqual(g.s,start);
     choose("charter");choose("found");
     assert(g.s.civic.open);
     assert.equal(g.s.civic.goods[0],6);
+    const preview=structuredClone(g.s);
+    assert.equal(C.advance(preview,0,4).days,0);
+    assert.equal(C.advance(preview,0,1).days,1);
     choose("offer");choose("accept");
     assert(g.s.neighbors.active[i]);
     assert.equal(g.s.neighbors.post,-1);
