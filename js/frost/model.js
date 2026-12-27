@@ -392,6 +392,20 @@ const Frost = (() => {
     };
     return /** @type {typeof state & {folios?: Array<Drawing | null>, callSign?:string}} */ (state);
   }
+  const ok = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
+  const validGear = (g) =>
+    !!g &&
+    ok(g.slot, slots.length - 1) &&
+    arsenal.validItem(g) &&
+    heritage.validItem(g) &&
+    ok(g.base, 100000) &&
+    ok(g.plus, 20) &&
+    ok(g.tier, 3) &&
+    ok(g.bonus, 5000) &&
+    ok(g.attr, 3) &&
+    (g.locked === undefined || typeof g.locked === "boolean") &&
+    typeof g.name === "string" &&
+    /^[\u4e00-\u9fff·]{1,18}$/.test(g.name);
   function load(raw, now) {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
@@ -462,7 +476,6 @@ const Frost = (() => {
     ) {
       Object.assign(s.offline, { delivered: civic.goods.map(() => 0), cityDays: 0, revenue: 0 });
     }
-    const ok = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
     const list = (a, len, check) => Array.isArray(a) && a.length === len && a.every((x) => check(x));
     function receipt(o) {
       if (o?.legs !== undefined) return company.itinerary.receipt(o, receipt, report, appendReport);
@@ -494,19 +507,6 @@ const Frost = (() => {
           typeof o.capped === "boolean")
       );
     }
-    const item = (g) =>
-      !!g &&
-      ok(g.slot, slots.length - 1) &&
-      arsenal.validItem(g) &&
-      heritage.validItem(g) &&
-      ok(g.base, 100000) &&
-      ok(g.plus, 20) &&
-      ok(g.tier, 3) &&
-      ok(g.bonus, 5000) &&
-      ok(g.attr, 3) &&
-      (g.locked === undefined || typeof g.locked === "boolean") &&
-      typeof g.name === "string" &&
-      /^[\u4e00-\u9fff·]{1,18}$/.test(g.name);
     if (
       s?.version !== 1 ||
       !receipt(s.offline) ||
@@ -525,11 +525,11 @@ const Frost = (() => {
       !arsenal.valid(s.arsenal, s.level) ||
       !lattice.valid(s.lattice) ||
       !engram.valid(s.delve) ||
-      !list(s.equip, slots.length, item) ||
+      !list(s.equip, slots.length, validGear) ||
       s.equip.some((g, i) => g.slot !== i) ||
       !Array.isArray(s.bag) ||
       s.bag.length > 36 ||
-      !s.bag.every(item) ||
+      !s.bag.every(validGear) ||
       !Array.isArray(s.buildings) ||
       s.buildings.length > plots.length ||
       !s.buildings.every(
@@ -585,7 +585,7 @@ const Frost = (() => {
       ![s.xp, s.kills, s.points, s.laps, s.best].every((n) => ok(n)) ||
       !postroad.valid(s) ||
       !gadgets.valid(s) ||
-      !kits.valid(s, item) ||
+      !kits.valid(s, validGear) ||
       !hallmark.valid(s)
     )
       throw Error("存档格式不符");
@@ -2837,6 +2837,7 @@ const Frost = (() => {
     World,
     initial,
     load,
+    validGear,
     skills,
     comboTime,
     zones,
