@@ -469,6 +469,30 @@ Art.sabers = (() => {
           choice.copy(sampleQ);
         }
       }
+      // One hand may still be free when the other catches a weapon.
+      // If the shortest clear route switches sides, turn the free
+      // blade around its last bearing instead of flipping the wrist.
+      if (
+        !m &&
+        list.free &&
+        c.age >= list.seen &&
+        best < Infinity &&
+        choice.angleTo(list.free) > 69 * (c.age - list.seen)
+      ) {
+        if (c.age === list.seen && clearOfBoth(list.free)) {
+          settle(list.free);
+          continue;
+        }
+        bendAxes(list.free, i ? 1 : -1);
+        follow: for (const slope of [0.014, 0.027, 0.055, 0.091, 0.139, 0.248, 0.357]) {
+          for (const angle of sweeps) {
+            bend(list.free, angle, slope);
+            if (!clearOfBoth(sampleQ)) continue;
+            choice.copy(sampleQ);
+            break follow;
+          }
+        }
+      }
       if (best < Infinity && (!m?.bearing || choice.angleTo(m.bearing) < 78 * (c.age - m.bearingAge))) {
         settle(choice);
         continue;
@@ -498,7 +522,11 @@ Art.sabers = (() => {
     }
     for (let i = 0; i < 2; i++) {
       const m = list[i];
-      if (!m) continue;
+      if (!m) {
+        arms[i].weapon.getWorldQuaternion((list.free ??= Q()));
+        list.seen = c.age;
+        continue;
+      }
       arms[i].weapon.getWorldQuaternion((m.bearing ??= Q()));
       arms[i].weapon.getWorldPosition((m.lastGrip ??= V()));
       m.bearingAge = c.age;
