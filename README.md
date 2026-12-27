@@ -12,7 +12,7 @@
 
 当前源码可通过 [构建与验证](#构建与验证) 生成离线游戏包。
 
-新版压缩包里有 `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“长弓 靶”。点图可放大，按左右方向键翻图，按 Esc 返回。
+压缩包里附有[图文手册](docs/screenshots/pc-handbook.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“长弓 靶”。点图可放大，按左右方向键翻图，按 Esc 返回。
 
 <details>
 <summary>上一版归档下载 · v2.0.0-frost.1</summary>
