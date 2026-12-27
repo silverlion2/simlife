@@ -651,7 +651,27 @@ async function checkLoadSlotJourney(page) {
       && canvas
       && canvas.clientWidth > 0
       && canvas.clientHeight > 0;
-  }, fixture, { timeout: STARTUP_TIMEOUT });
+  }, fixture, { timeout: STARTUP_TIMEOUT }).catch(async error => {
+    // A renderer error, an ignored click and a different save all look
+    // like the same Playwright timeout without the state of this screen.
+    const report = await Promise.race([
+      page.evaluate(() => {
+        const state = window.Game?.State?.get?.();
+        const canvas = document.getElementById('game-canvas');
+        return {
+          slotId: window.Game?.State?.getActiveSlotId?.(),
+          characterName: state?.character?.name,
+          money: state?.economy?.money,
+          screen: document.querySelector('.fs-screen:not(.hidden)')?.id,
+          button: document.querySelector('#load-saves-list .btn-load')?.textContent,
+          canvas: canvas && [canvas.clientWidth, canvas.clientHeight],
+        };
+      }).catch(() => null),
+      delay(1200).then(() => null),
+    ]);
+    process.stderr.write(`[Load Game] ${JSON.stringify({ fixture, report })}\n`);
+    throw error;
+  });
 
   const rendered = await waitForCanvasNonBlank(page);
   return {
@@ -939,6 +959,8 @@ async function checkElectronRuntime() {
     return result;
   } catch (error) {
     if (electronStderr.length) process.stderr.write(`[electron]\n${electronStderr.join('')}\n`);
+    if (pageErrors.length) process.stderr.write(`[renderer]\n${pageErrors.join('\n')}\n`);
+    if (consoleErrors.length) process.stderr.write(`[console]\n${consoleErrors.join('\n')}\n`);
     throw error;
   } finally {
     // Kill the Windows process tree while its root PID still exists. Closing the
