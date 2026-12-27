@@ -8,6 +8,7 @@ const FrostArmory = (() => {
   const { gearName, power, statText, tiers, relics, slots } = Frost;
   const state = () => ({
     ...L.state(),
+    grip: null,
     board: null,
     soul: null,
     slot: 0,
@@ -478,6 +479,57 @@ const FrostArmory = (() => {
       </div>
     </div>`;
   }
+  let gripRevision = 0;
+  function chooseGrip(g, state, index, piece) {
+    const prior = state.grip;
+    if (!g.town || piece?.slot !== 0) return null;
+    if (
+      prior &&
+      prior.order === state.order &&
+      prior.trial.at === index &&
+      prior.trial.stored === state.stored &&
+      K.gripReady(g, prior.trial)
+    )
+      return prior;
+    const trial = K.tryGrip(g, index, state.stored);
+    if (!trial) return null;
+    const inspect = (item) => {
+      const equip = g.s.equip.slice();
+      equip[0] = item;
+      return FrostHallmark.forecast(g, g.assess(equip));
+    };
+    return {
+      trial,
+      id: ++gripRevision,
+      order: state.order,
+      changed: false,
+      views: new Map(),
+      raw: inspect(piece),
+      recut: inspect(trial.next),
+    };
+  }
+  function gripOptions(g, part, setup) {
+    if (!setup) return "";
+    const { trial, id, changed, raw, recut } = setup;
+    const old = A.profile(part),
+      name = A.names[0][trial.next.imprint.skin];
+    const option = (toggle, label, dps) =>
+      `<button data-act="${toggle ? "gripOn" : "gripOff"}:${id}" aria-pressed="${toggle === changed}"><span>${label}</span><b>${dps}</b></button>`;
+    const retain = old.head !== undefined && trial.next.imprint.skin !== 3
+      ? "箭镞保留，弓型才生效。"
+      : "保留本件强化与词缀。";
+    const note = changed
+      ? `确认后将「${gearName(part)}」免费改为${name}并穿戴。${retain}`
+      : "点选兵器试穿，确认改型免费。";
+    return `<div class="grip-types" role="group" aria-label="试穿主武器，对首领普攻秒伤">
+      <small>${FrostHallmarkUI.boss(g, raw.zone)} · 当前普攻秒伤 ${raw.before.dps}</small>
+      <div>
+        ${option(false, "原型 · " + A.names[0][old.skin], raw.after.dps)}
+        ${option(true, "沿用" + name, recut.after.dps)}
+      </div>
+      <small id="grip-note" aria-live="polite" title="只改本件兵器类型，保留其工艺与配装引用。配装页沿用各自记录的类型。改型品不参与批量分解。">${note}</small>
+    </div>`;
+  }
   function bag(g, state, stat, index, filter, btn) {
     const { s } = g,
       stored = state.stored,
@@ -505,9 +557,11 @@ const FrostArmory = (() => {
         ? "回到背包页，选择需要收藏的装备存入私库。"
         : "在秘境拾取装备，或在工坊按部位锻造套装。";
     const classes = ["原序", "倒序", "品质", "部位", "秒伤", "生存"];
+    const shown = state.grip?.changed ? state.grip.trial.next : part;
     const actions = part
-      ? `<div class="pair loot-actions" role="group" aria-label="${gearName(part)}操作">
-          ${btn("wear:" + index, "穿戴", "primary")}
+      ? `${gripOptions(g, part, state.grip)}
+        <div class="pair loot-actions" role="group" aria-label="${gearName(part)}操作">
+          ${state.grip?.changed ? `<button data-act="wearGrip:${state.grip.id}" class="primary grip-confirm" aria-describedby="grip-note">改型穿戴</button>` : btn("wear:" + index, "穿戴", "primary")}
           ${btn("lockItem:" + index, part.locked ? "解锁" : "锁定", part.locked ? "active" : "")}
           ${g.town ? btn("relocate:" + index, limit ? move : stored ? "包满" : "库满", "", !limit) : ""}
           ${stored ? "" : btn("scrap:" + index, "分解…", "reclaim", !!part.locked || !!part.kit)}
@@ -519,7 +573,7 @@ const FrostArmory = (() => {
       <div class="pair depot">${btn("store:0", "背包 " + s.bag.length + "/36", active(stored, false))}${btn("store:1", g.town ? "私库 " + s.kits.chest.length + "/72" : "私库 · 回城", active(stored, true), !g.town)}${FrostHallmarkUI.launch(g, btn)}</div>
       ${
         part
-          ? `<div class="comparison">${info(part, true, s.tide, actions)}</div>
+          ? `<div class="comparison">${info(shown, true, s.tide, actions)}</div>
        ${g.town && !stored && part.imprint?.mods.length ? btn("rwFrom:" + index, "拆解拓印预览　›", "compact rw-via", !!part.locked || !!part.kit) : ""}
        <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>`
           : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
@@ -531,7 +585,7 @@ const FrostArmory = (() => {
     <div class="loot-grid" role="region" aria-label="${label}物品" tabindex="0">${cells.join("")}${spare}</div>
     <div class="depot-foot"><small>${state.query || filter >= 0 ? btn("clearLoot", "显示全部", "compact") : "共 " + ids.length + " 件"}</small>
     ${g.town && ids.length ? btn("relocate:-1", ids.length > limit ? "对侧仅余 " + limit + " 格" : move + "所示 " + ids.length + " 件", "compact", ids.length > limit) : ""}</div>
-    ${part ? `<div class="kit-delta">${FrostHallmarkUI.gains(g, stat, state.order)}${FrostLoot.delta(g, stat, s)}</div>` : `<small>◆ 锁定　·　青签为配装保护。${stored ? "私库物品不会被分解。" : "批量分解默认保留稀有及以上装备。"}</small>`}
+    ${part ? `<div class="kit-delta">${FrostHallmarkUI.gains(g, stat, state.order)}${FrostLoot.delta(g, stat, s, "暮林近卫")}</div>` : `<small>◆ 锁定　·　青签为配装保护。${stored ? "私库物品不会被分解。" : "批量分解默认保留稀有及以上装备。"}</small>`}
     </section></div>`;
   }
 
@@ -1128,12 +1182,15 @@ const FrostArmory = (() => {
 
   function panel(g, view, state, tab, index, filter, scroll, { title, btn, pay, detailTools, dispatch }) {
     const s = g.s;
+    if (tab !== 1) state.grip = null;
     if (tab === 0 && state.likeness)
       return FrostLikenessUI.panel(g, view, state, { title, btn, detailTools });
     if (tab === 4 && state.fitting)
       return FrostFittingsUI.panel(g, view, state, { title, btn, pay, detailTools, paperdoll, info, icon });
     const hunt = tab === 1 ? state.hunt : null;
     const bagItem = tab === 1 && !hunt ? L.source(s, state)[index] : null;
+    const grip = chooseGrip(g, state, index, bagItem);
+    state.grip = grip;
     if (tab !== 5) state.change = state.repair = state.kitFocus = state.origin = null;
     state.suggestion = null;
     const kit = tab === 5 ? L.preview(g, state) : null;
@@ -1145,7 +1202,7 @@ const FrostArmory = (() => {
     }
     if (bagItem) {
       slot = bagItem.slot;
-      worn[slot] = bagItem;
+      worn[slot] = grip?.changed ? grip.trial.next : bagItem;
     }
     if (tab === 0 && state.style) {
       const active = worn[slot];
@@ -1204,7 +1261,9 @@ const FrostArmory = (() => {
           ? `<b class="kit-tag" title="${kit.p.name}">${kit.p.name}</b>${suffix}`
           : "当前配装"
         : bagItem
-          ? "试穿预览"
+          ? grip?.changed
+            ? "试穿 · " + A.names[0][grip.trial.next.imprint.skin]
+            : "试穿预览"
           : tab === 0 && state.style
             ? "实装预览"
             : sample
@@ -1267,7 +1326,7 @@ const FrostArmory = (() => {
       chip("生命", stat.hp) +
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
-      chip("普攻秒伤", skill.dps);
+      chip(bagItem ? "近卫秒伤" : "普攻秒伤", skill.dps);
     const focused = hunt
       ? hunt.inspect
       : (tab === 0 || weighing || boot || lining || edging || heads) && state.focus;
@@ -1275,7 +1334,10 @@ const FrostArmory = (() => {
       ? "part:" + slot + ":" + (boot && state.underside ? "sole" : "face")
       : "body:" + A.profile(visible[0]).skin;
     const previous = view.inspection?.gearFrame === frame ? view.inspection : null;
-    const crop = previous?.crop?.();
+    // Remember the angle and zoom separately for each form in this one trial.
+    if (grip && view.inspection?.gripId === grip.id && view.inspection.crop)
+      grip.views.set(view.inspection.gearFrame, view.inspection.crop());
+    const crop = previous?.crop?.() ?? grip?.views.get(frame);
     const beltHome = previous?.beltHome;
     const angle =
       ((hunt && view.inspection?.huntSlot === slot) ||
@@ -1328,6 +1390,7 @@ const FrostArmory = (() => {
     if (view.inspection) {
       if (belt && beltHome) L.beltLabel(view.inspection, belt, beltHome);
       view.inspection.gearFrame = frame;
+      view.inspection.gripId = grip?.id;
       view.inspection.huntSlot = hunt ? slot : null;
       view.inspection.heads = heads;
       view.inspection.weighing = weighing;

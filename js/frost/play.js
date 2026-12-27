@@ -3140,8 +3140,37 @@
       case "select":
         selected = n;
         break;
+      case "gripOn":
+      case "gripOff":
+      case "wearGrip": {
+        if (screen !== "bag" || tab !== 1 || wardrobe.hunt) return;
+        const pick = wardrobe.grip;
+        if (!pick || pick.id !== n || pick.trial.at !== selected || pick.trial.stored !== wardrobe.stored)
+          return;
+        if (cmd === "wearGrip") {
+          if (!pick.changed) return;
+          if (K.equipGrip(game, pick.trial)) {
+            selected = wardrobe.slot = 0;
+            tab = 0;
+            wardrobe.style = wardrobe.operation = null;
+            wardrobe.grip = null;
+            view.dress();
+            say("已免费改型并穿戴 · " + gearName(s.equip[0]));
+            break;
+          }
+        } else if (K.gripReady(game, pick.trial)) {
+          pick.changed = cmd === "gripOn";
+          display();
+          el.content.scrollTop = top;
+          el.content.querySelector('[data-act="' + action + '"]')?.focus({ preventScroll: true });
+          return;
+        }
+        wardrobe.grip = null;
+        say("装备已变动，请重新试穿");
+        return display();
+      }
       case "wear":
-        if (screen !== "bag" || tab !== 1 || !L.source(s, wardrobe)[n]) return;
+        if (screen !== "bag" || tab !== 1 || wardrobe.grip?.changed || !L.source(s, wardrobe)[n]) return;
         selected = L.source(s, wardrobe)[n].slot;
         wardrobe.slot = selected;
         wardrobe.style = wardrobe.operation = null;

@@ -6,13 +6,16 @@ const FrostLoot = (() => {
   function changes(game, preview) {
     return delta(game, game.assess(preview), game.s);
   }
-  function delta(game, stat, plan) {
+  function delta(game, stat, plan, opponent = "") {
     const changes = FrostArsenal.compare(
       game.attributes,
       stat,
       FrostFencing.preview(game.s),
       FrostFencing.preview(plan),
     );
+    if (opponent) {
+      for (const row of changes) row.text = row.text.replace(/^普攻秒伤/u, opponent + "秒伤");
+    }
     // A fitted part is moved to its other position, never consumed. Keep
     // the two names together even at the four-line disclosure boundary.
     const list = [];

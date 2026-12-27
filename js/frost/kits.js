@@ -500,6 +500,68 @@ const FrostKits = (() => {
     );
   }
 
+  // A weapon trial belongs to the physical source, the worn weapon and
+  // this exact visit to town. No dyes, tuning or marks travel from the
+  // old weapon. Build the same item as the ordinary free refit.
+  const grips = new WeakMap();
+  function canRefit(s, source, at) {
+    const item = source[at];
+    return (
+      Object.getOwnPropertyDescriptor(source, at)?.writable &&
+      Object.getOwnPropertyDescriptor(s.equip, 0)?.writable &&
+      Object.keys(item).every((key) => Object.getOwnPropertyDescriptor(item, key)?.writable)
+    );
+  }
+  function tryGrip(g, at, stored = false) {
+    if (!canBind(g) || typeof stored !== "boolean" || !ok(at, (stored ? capacity : carry) - 1))
+      return null;
+    const s = g.s;
+    const source = stored ? s?.kits?.chest : s?.bag;
+    const piece = source?.[at];
+    if (piece?.slot !== 0 || !intact(s)) return null;
+    const form = A.profile(s.equip[0]).skin;
+    const m = A.profile(piece);
+    if (form === m.skin || !canRefit(s, source, at)) return null;
+    const next = A.styled(piece, form, m.dye);
+    if (!canStyle(piece, next)) return null;
+    // Validate aliases, page bindings and provenance after the swap as
+    // well, including the exact title required by a hunt reward.
+    const equip = s.equip.slice(),
+      returned = source.slice();
+    returned[at] = equip[0];
+    equip[0] = next;
+    const check = stored ? { kits: { ...s.kits, chest: returned } } : { bag: returned };
+    if (!intact({ ...s, equip, ...check })) return null;
+    const stamp = JSON.stringify(next);
+    const trial = Object.freeze({ at, stored, next: JSON.parse(stamp) });
+    grips.set(trial, { proof: witness(g), stamp });
+    return trial;
+  }
+  function gripReady(g, trial) {
+    const record = grips.get(trial);
+    if (!record || !current(g, record.proof)) return false;
+    const source = trial.stored ? g.s.kits.chest : g.s.bag;
+    const piece = source[trial.at];
+    const next = A.styled(piece, A.profile(g.s.equip[0]).skin, A.profile(piece).dye);
+    return (
+      record.stamp === JSON.stringify(trial.next) &&
+      record.stamp === JSON.stringify(next) &&
+      canRefit(g.s, source, trial.at) &&
+      canStyle(piece, next)
+    );
+  }
+  function equipGrip(g, trial) {
+    if (!gripReady(g, trial)) return false;
+    const form = A.profile(g.s.equip[0]).skin;
+    grips.delete(trial);
+    if (!g.equip(trial.at, trial.stored)) return false;
+    const m = A.profile(g.s.equip[0]);
+    if (A.refit(g, 0, form, m.dye)) return true;
+    // A future workshop restriction may reject a previously free refit.
+    g.equip(trial.at, trial.stored);
+    return false;
+  }
+
   // Use the same single ordinary target as the dressing-room total.
   // The other two columns use a three-skill opening and incoming school
   // from the same region's first boss. No equipped page is required.
@@ -944,6 +1006,9 @@ const FrostKits = (() => {
     replace,
     reversible,
     undo,
+    tryGrip,
+    gripReady,
+    equipGrip,
     hands,
     draw,
     drawStep,

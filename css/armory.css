@@ -1268,6 +1268,57 @@
   scrollbar-color: #916f4b #080e13;
   margin-bottom: 4px;
 }
+#content .inventory .grip-types {
+  margin: 5px 0;
+  border-block: 1px solid #c39a6033;
+  padding: 4px 0;
+}
+#content .inventory .grip-types small {
+  line-height: 1.4;
+  font-size: 13px;
+  color: #d3c8b7;
+}
+#content .inventory #grip-note {
+  min-height: 2.8em;
+}
+#content .inventory .grip-types > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 3px 0;
+}
+#content .inventory .grip-types button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 4px 6px;
+  gap: 2px 4px;
+  font-size: 13px;
+  color: #c7c1b4;
+}
+#content .inventory .grip-types span {
+  white-space: nowrap;
+}
+#content .inventory .grip-types b {
+  margin-left: auto;
+  font: 600 17px/1.1 Georgia, serif;
+  color: inherit;
+}
+#content .inventory .grip-types [aria-pressed="true"] {
+  color: #ffe2a0;
+  border-color: #cfad68;
+  background: linear-gradient(#6a502f80, #432c1899);
+  box-shadow: inset 0 -2px #b68a45;
+}
+#content .inventory .grip-types button:is(:focus-visible, :hover) {
+  border-color: #ffdf96;
+  color: #ffedc2;
+}
+#content .inventory .loot-actions .grip-confirm {
+  flex-grow: 2;
+}
 #content .inventory .loot-actions {
   gap: 4px;
   margin: 9px 0 6px;

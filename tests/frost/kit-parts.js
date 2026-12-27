@@ -689,6 +689,118 @@ async function forge({ context, key, origin, ready, act, shot, saved }) {
   console.log("Verified the paid forge projection, live iron, actual scores and unchanged items");
 }
 
+async function grips({ profile, key, origin, ready, act, shot, saved }) {
+  const PC = require("../../js/frost/desktop");
+  const { g, s, i } = require("./grip-fixture")();
+  const context = await profile();
+  const page = await context.newPage();
+  const prefs = PC.fresh();
+  assert(PC.setting(prefs, "ink", 1));
+  s.time = Date.now();
+  s.paused = true;
+  await page.clock.setFixedTime(s.time);
+  await page.goto(origin + "empty");
+  await page.evaluate(
+    ({ key, s, prefs }) => {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem("frost.pc.v1", JSON.stringify(prefs));
+    },
+    { key, s, prefs },
+  );
+  await page.goto(origin);
+  await ready(page);
+  const check = async () => {
+    const receipt = await saved(page);
+    for (const field of ["equip", "bag", "kits", "stock", "arsenal"])
+      assert.deepEqual(receipt[field], s[field]);
+    assert.deepEqual(F.load(JSON.stringify(receipt), receipt.time), receipt);
+  };
+  const options = page.locator(".grip-types button");
+  const preview = options.last();
+  const raw = options.first();
+  const wear = page.locator(".grip-confirm");
+  const stats = async (changed) => {
+    assert.deepEqual(await options.locator("b").allTextContents(), ["85", "100"]);
+    assert.equal(await preview.getAttribute("aria-pressed"), String(changed));
+    assert.equal(await raw.getAttribute("aria-pressed"), String(!changed));
+    assert.equal(await wear.count(), Number(changed));
+    assert.equal(await page.locator(".quick-stats strong").last().textContent(), changed ? "115" : "98");
+    assert.equal(await page.locator(".hm-metrics button b").first().textContent(), changed ? "100" : "85");
+    assert.match(await page.locator(".kit-delta .trial-stats").first().textContent(), /暮林近卫秒伤/);
+    assert.match(await page.locator(".grip-types small").first().textContent(), /当前普攻秒伤 92/);
+    assert.match(
+      await page.locator(".comparison .gear-heading b").first().textContent(),
+      changed ? /赤锋·长剑/ : /赤锋·战戟/,
+    );
+    if (changed)
+      assert.match(await page.locator("#grip-note").textContent(), /赤锋·战戟.*免费改为长剑并穿戴/);
+    const clipped = await page.evaluate(() => {
+      const panel = document.querySelector("#content");
+      const box = panel.getBoundingClientRect();
+      return [...panel.querySelectorAll(".grip-types button, .loot-actions button")]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            b.scrollWidth > b.clientWidth + 1 ||
+            r.left < box.left - 1 ||
+            r.right > box.right + 1 ||
+            r.top < box.top - 1 ||
+            r.bottom > box.bottom + 1 ||
+            !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          );
+        })
+        .map((b) => b.dataset.act);
+    });
+    assert.deepEqual(clipped, []);
+    await check();
+  };
+  const output = page.locator(".outfit-preview .studio-tools output");
+  const choose = async () => {
+    await page.keyboard.press("i");
+    await act(page, "tab:1");
+    await act(page, "select:" + i);
+    await stats(false);
+  };
+  await choose();
+  await shot(page, "original-weapon");
+  await preview.click();
+  await stats(true);
+  await shot(page, "grip-preview");
+  const area = await page.locator("#mannequin").boundingBox();
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.wheel(0, -86);
+  await page.waitForFunction(
+    () => document.querySelector(".outfit-preview .studio-tools output").textContent === "125%",
+  );
+  await raw.click();
+  await stats(false);
+  assert.equal(await output.textContent(), "100%");
+  await preview.focus();
+  await page.keyboard.press("Enter");
+  await stats(true);
+  assert.equal(await output.textContent(), "125%");
+  await page.keyboard.press("Escape");
+  await choose();
+  await act(page, "lockItem:" + i);
+  assert(g.lockItem(i));
+  await act(page, "relocate:" + i);
+  assert(K.transfer(g, false, [i]));
+  await act(page, "store:1");
+  await stats(false);
+  await preview.click();
+  await stats(true);
+  await shot(page, "grip-chest");
+  await page.keyboard.press("Tab");
+  assert(await wear.evaluate((b) => b === document.activeElement));
+  await page.keyboard.press("Enter");
+  assert(K.equipGrip(g, K.tryGrip(g, 0, true)));
+  await page.waitForSelector('[data-act="tab:0"].active');
+  await check();
+  await shot(page, "grip-worn");
+  await context.close();
+  console.log("Verified free weapon comparison, cancellation, zoom and deliberate chest confirmation");
+}
+
 if (require.main === module) {
   desktop(
     "kit-parts",
@@ -699,6 +811,7 @@ if (require.main === module) {
       if (!only || only === "--locker-only") await inspect(env, false);
       if (!only || only === "--links-only") await links(env);
       if (!only || only === "--forge-only") await forge(env);
+      if (!only || only === "--grip-only") await grips(env);
       if (!only || only === "--prints-only") await prints(env);
     },
     { timeout: 90000 },
