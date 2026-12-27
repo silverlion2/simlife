@@ -17,6 +17,7 @@ const FrostLocker = (() => {
     change: null,
     repair: null,
     kitFocus: null,
+    kitReference: null,
     suggestion: null,
     origin: null,
     revisit: null,
@@ -52,18 +53,23 @@ const FrostLocker = (() => {
   }
   // Keep the very same piece when changing the reference page. If the
   // other page already holds it, say so and wait for a new selection.
-  function open(g, u, keep = null, order = binding(u)?.order ?? 0) {
-    const list = K.alternatives(g, u.plan, u.slot);
+  function open(g, u, keep = null, order = binding(u)?.order ?? 0, mode = u.kitReference?.mode ?? "boss") {
+    const list = K.alternatives(g, u.plan, u.slot, mode);
     leave(u);
     if (!list) return false;
     const rows = rankBy(list.rows, order);
     u.change = { list, order, test: null, original: false, confirm: false, scroll: 0 };
     u.mode = "binding";
+    // Keep only the combat reference after a replacement or an undo.
+    // Candidate objects, ranks and confirmation tickets remain transient.
+    u.kitReference = Object.freeze({ mode, zone: list.zone, target: list.target });
     if (!rows.length || list.old.piece === keep) return true;
     const row = rows.find((r) => r.entry.piece === keep) ?? rows[0];
     return choose(g, u, row);
   }
   function preview(g, u) {
+    if (u.kitReference?.target && (!g.town || u.kitReference.zone !== FrostHallmark.focus(g)))
+      u.kitReference = null;
     let change = binding(u);
     if (!change) leave(u);
     if (change) {
@@ -136,6 +142,15 @@ const FrostLocker = (() => {
       u.slot = n;
       if (!open(g, u)) return stale();
       return focus("row");
+    }
+    if (cmd === "kitTarget" && c.list.rows.length) {
+      const keep = selected(u)?.entry.piece ?? c.list.old.piece;
+      const mode = c.list.target ? "guard" : "boss";
+      if (!open(g, u, keep, c.order, mode)) return stale();
+      // Changing the comparison target never selects a better-scoring
+      // item or flips a view of the original back to the trial.
+      u.change.original = c.original;
+      return focus("kitTarget");
     }
     if (cmd === "kitScore" && priorities[n] && c.list.rows.length) {
       const next = rankBy(c.list.rows, n)[0];
@@ -246,19 +261,21 @@ const FrostLocker = (() => {
   }
 
   function offer(g, u, piece) {
-    u.suggestion = K.recommend(g, piece);
+    u.suggestion = K.recommend(g, piece, "boss");
     const hint = u.suggestion;
     if (!hint) return "";
     if (hint.first)
       return '<button class="kit-offer" data-act="kitFromLoot" title="先记录身上的整套装备，再用本件试配。"><em>配装</em><strong>先记下身上这套</strong><span>试配</span><i aria-hidden="true">›</i></button>';
     const p = g.s.kits.plans[hint.page];
     const form = A.names[0][p.looks[0][0]];
-    const measure = ["秒伤", "爆发", "有效生命"][hint.which];
+    const measure = ["首领秒伤", "首领爆发", A.schools[hint.school] + "有效生命"][hint.which];
     const line = numerals[hint.page] + "　" + p.name + " · " + form;
     const tip =
       "按「" +
       p.name +
-      "」整套估算，" +
+      "」整套估算对 " +
+      FrostHallmarkUI.boss(g, hint.zone) +
+      "（一阶）的" +
       measure +
       " " +
       hint.old +
@@ -286,7 +303,7 @@ const FrostLocker = (() => {
     if (tab === 1 && cmd === "kitFromLoot" && g.town && !u.hunt) {
       const part = source(g.s, u)[selected],
         was = u.suggestion;
-      const now = K.recommend(g, part);
+      const now = K.recommend(g, part, "boss");
       if (
         !was ||
         !now ||
@@ -294,6 +311,7 @@ const FrostLocker = (() => {
         was.piece !== part ||
         was.from !== now.from ||
         was.page !== now.page ||
+        was.zone !== now.zone ||
         was.which !== now.which ||
         was.old !== now.old ||
         was.next !== now.next
@@ -453,6 +471,15 @@ const FrostLocker = (() => {
     const text = Frost.gearName(entry.piece);
     return `<div class="kit-source" title="${text}"><span>${name}</span><b class="t${entry.piece.tier}">${text}</b><em>${location(entry)}</em></div>`;
   }
+  const targetLabel = (g, list) => list.target ? FrostHallmarkUI.boss(g, list.zone) : "暮林基准";
+  function targetToggle(g, list) {
+    const name = targetLabel(g, list);
+    const tip = list.target
+      ? name + " · 一阶首领。点击切换到暮林基准，按普通近卫试算普攻、按首领试算爆发和承伤。"
+      : "按暮林近卫试算普攻，暮林首领试算爆发和承伤。点击改为 " +
+        FrostHallmarkUI.boss(g, FrostHallmark.focus(g)) + " · 一阶。";
+    return `<button class="kit-target" data-act="kitTarget" title="${tip}" aria-label="切换试算目标，当前为${name}">${name} <span aria-hidden="true">⇄</span></button>`;
+  }
   function summary(g, t) {
     const part = t.list.slot;
     const style = A.profile(t.after.equip[part]);
@@ -462,11 +489,12 @@ const FrostLocker = (() => {
       " · ",
     );
     const school = A.schools[t.list.school];
-    const names = ["普攻秒伤", "三招爆发", "有效生命"];
+    const names = ["普攻秒伤", "三招爆发", school + "有效生命"];
+    const boss = t.list.target ? targetLabel(g, t.list) + " · 一阶" : "暮林首领";
     const notes = [
-      "暮林普通近卫 · 持续三击",
-      "暮林首领 · 霜旋、天陨、雷链的两种先手取较高值",
-      "暮林首领 · " + school + "减伤折算",
+      (t.list.target ? boss : "暮林普通近卫") + " · 持续三击",
+      boss + " · 霜旋、天陨、雷链的两种先手取较高值",
+      boss + " · 计入" + school + "减伤后可承受的总伤害，不含格挡或护盾",
     ];
     const numbers = names.map((name, i) => {
       const a = t.list.scores[i],
@@ -486,7 +514,7 @@ const FrostLocker = (() => {
   // Keep the projection below the fold, beside the reasons for the gap.
   function smithReport(t, stage, order) {
     const { stages, target, start } = t.forge;
-    const names = ["普攻秒伤", "三招爆发", "有效生命"];
+    const names = ["普攻秒伤", "三招爆发", A.schools[t.list.school] + "有效生命"];
     const scores = t.list.scores;
     const body = names.map(
       (label, i) => `<tr><th scope="row">${label}</th><td>${scores[i]}</td><td>${t.row.scores[i]}</td>
@@ -557,7 +585,7 @@ const FrostLocker = (() => {
           aria-label="试算强化等级" aria-valuetext="试算强化 +${top.plus}">+${top.plus}</label>`
         : "";
     return `<section class="kit-forge" data-plus="${top.plus}">${heading}
-      <small>只试算，不扣材料。换件后仍是 +${start}，穿上后可到铁匠铺强化。</small>
+      <small>${targetLabel(g, t.list)} · 只试算，不扣材料。换件后仍是 +${start}，穿上后可到铁匠铺强化。</small>
       ${slider}
       <div class="kit-projection" aria-live="polite">${smithReport(t, top, order)}</div>
       <div class="kit-budget">${smithCost(g, t, top)}</div></section>`;
@@ -578,7 +606,7 @@ const FrostLocker = (() => {
       <small>霜旋 → 天陨 → 雷链　${old.frost.total} → ${trial.frost.total}
       <br>天陨 → 霜旋 → 雷链　${old.fire.total} → ${trial.fire.total}</small>
       <div class="locker">${gear(t.list.old, "原件", t.before)}${gear(t.row.entry, "候选", t.after)}</div>
-      <small>按本页整套试算。普攻秒伤按暮林普通近卫。爆发按暮林一阶首领满血、未破防，间隔 0.5 秒，三招首击含星痕，两种顺序取较高值。有效生命按${A.schools[t.list.school]}减伤折算。未计临时增益、护盾、追击和治疗。</small>
+      <small>按本页整套试算。${t.list.target ? "目标为" + targetLabel(g, t.list) + " · 一阶。" : "普攻按暮林普通近卫，爆发和承伤按暮林一阶首领。"}目标满血、未破防。爆发计入星痕，三招间隔 0.5 秒，两种顺序取较高值。有效生命按${A.schools[t.list.school]}减伤折算。未计临时增益、护盾、追击和治疗。</small>
       <button data-act="kitRows">返回候选</button></details>`;
   }
   function explanation(g, t) {
@@ -624,7 +652,7 @@ const FrostLocker = (() => {
     }
     if (c.confirm && test)
       return `<div class="locker kit-review"><section>${summary(g, test)}</section><section>
-      <h3>只改「${test.before.p.name}」的${title}</h3><small>保留其余部位、造型和加点。实物不移动，换件免费。</small>
+      <h3>只改「${test.before.p.name}」的${title}</h3><small>${targetLabel(g, list)}${list.target ? " · 一阶" : ""}试算。保留其他部位、造型和加点，实物不移动，换件免费。</small>
       <div class="pair">${btn("kitBack", "返回试穿")}${btn("kitReplace", "确认换件", "primary")}</div>
       ${explanation(g, test)}</section></div>`;
     const sort = priorities
@@ -647,7 +675,7 @@ const FrostLocker = (() => {
       : `${line(list.old, "原件")}<p>这件已经记在本页。选另一件试穿，或切换上方配装对照。</p>`;
     return `<div class="kit-picker"><header>${back}<b>${title} · ${position}${rows.length}</b>
       ${test ? btn("kitMore", test.forge ? "词缀 · 强化试算" : "对照词缀") : ""}
-      ${rows.length > 1 ? "<small>↑ ↓ 试穿</small>" : ""}
+      ${targetToggle(g, list)}${rows.length > 1 ? "<small>↑ ↓ 试穿</small>" : ""}
       <div role="group" aria-label="按此项排序并试穿首件">${sort}</div></header>
       <div class="locker"><div class="kit-choices" role="group" aria-label="${title}候选，方向键上下试穿">${chooser(g, rows, c)}</div>
       <section>${compare}</section></div>
@@ -761,13 +789,16 @@ const FrostLocker = (() => {
       <span>${scope} · ${ui.stages[level]} · ${ui.notes[id][style]}</span>
       <span>${stats}</span></button>`;
   }
-  function tempo(g, v) {
+  function tempo(g, v, ref) {
     if (!v.retune || !v.tuning.some((q) => q.change && ["weight", "head"].includes(q.key))) return "";
-    const before = A.estimate(g.attributes, D.preview(g.s));
-    const after = A.estimate(v.stat, D.preview(v));
+    const sample = (stat, setup) =>
+      A.estimate(stat, D.preview(setup), ref?.zone ?? 0, ref?.target?.kind ?? 0, ref?.target);
+    const before = sample(g.attributes, g.s);
+    const after = sample(v.stat, v);
     const range = (r) => r.min + "–" + r.max;
     const step = (r) => r.step.toFixed(3) + " 秒";
-    return `<div class="kit-tempo"><small>暮林近卫 · 首击按非暴击估算</small>
+    const opponent = ref?.target ? targetLabel(g, ref) : "暮林近卫";
+    return `<div class="kit-tempo"><small>${opponent} · 首击按非暴击估算</small>
       <div><span>伤害</span><span>${range(before)}</span><i>→</i><b>${range(after)}</b></div>
       <div><span>间隔</span><span>${step(before)}</span><i>→</i><b>${step(after)}</b></div></div>`;
   }
@@ -837,8 +868,10 @@ const FrostLocker = (() => {
     const details = `<p>${tip}${change}${heraldry ? `<br>${heraldry}` : ""}</p>
       ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}`;
     const compact = !!(gearwork || v.retune) && !apply;
-    const cadence = tempo(g, v);
-    const gains = FrostLoot.delta(g, v.stat, v);
+    const ref = u.kitReference;
+    const cadence = tempo(g, v, ref);
+    const label = ref?.target ? targetLabel(g, ref) : "";
+    const gains = FrostLoot.delta(g, v.stat, v, label, ref);
     // Keep the button, fee and both previews together in a short window.
     // The hand's measured changes are already visible above the full list.
     const combined = gearwork && cadence;
@@ -952,7 +985,7 @@ const FrostLocker = (() => {
       }
       const starting = !p && cmd === "kitWrite" && u.origin?.first;
       if (starting) {
-        const check = K.recommend(g, u.origin.piece);
+        const check = K.recommend(g, u.origin.piece, "boss");
         if (!check?.first || check.from !== (u.origin.stored ? 2 : 1)) {
           say("试穿的装备已变动，请返回重选");
           return "draw";

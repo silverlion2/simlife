@@ -6,11 +6,13 @@ const A = require("../../js/frost/arsenal");
 const D = require("../../js/frost/fencing");
 const K = require("../../js/frost/kits");
 const T = require("../../js/frost/fittings");
+const H = require("../../js/frost/hallmark");
+const L = require("../../js/frost/lattice");
 const P = require("./homecoming");
 const smith = require("./smith-fixture");
 
-function compare(g, piece) {
-  const list = K.alternatives(g, 0, piece.slot);
+function compare(g, piece, mode = "guard", page = 0) {
+  const list = K.alternatives(g, page, piece.slot, mode);
   return K.difference(
     g,
     list,
@@ -18,6 +20,82 @@ function compare(g, piece) {
   );
 }
 const round = (s) => assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
+
+function worn(g) {
+  const { zone, before } = H.forecast(g, g.attributes);
+  const spells = T.opening(g.s, g.attributes, zone);
+  return [before.dps, spells[spells.best].total, before.life];
+}
+
+test("a first clearance can compare the next boss without spending or changing the guard trial", () => {
+  const g = P.run(3);
+  const W = require("../../js/frost/writ");
+  assert(W.confirm(g, W.open(g)));
+  assert(g.enter(0));
+  assert.equal(P.duel(g, true), "victory");
+  g.home();
+  const s = g.s;
+  assert.equal(s.level, 2);
+  assert(K.save(g, 0, "新兵"));
+  const before = structuredClone(s);
+  const piece = s.bag.find((p) => p.slot === 0 && A.profile(p).skin === 6);
+  const t = compare(g, piece, "boss");
+  const guard = compare(g, piece);
+  const hint = K.recommend(g, piece, "boss");
+  assert.equal(t.list.zone, 1);
+  assert.deepEqual(t.list.scores, worn(g));
+  assert.deepEqual(t.row.scores, [86, 250, 166]);
+  assert.deepEqual(guard.row.scores, [99, 296, 166]);
+  assert.deepEqual([hint.page, hint.which, hint.old, hint.next, hint.delta], [0, 0, 62, 86, 24]);
+  assert.equal(t.effects[0].text, "普攻秒伤 +24");
+  assert.equal(guard.effects[0].text, "普攻秒伤 +28");
+  assert(Object.isFrozen(t.list.target));
+  for (const mode of [null, 2, "guarded", {}, true]) {
+    assert.equal(K.recommend(g, piece, mode), null);
+    assert.equal(K.alternatives(g, 0, 0, mode), null);
+  }
+  assert.deepEqual(s, before);
+  assert(K.replace(g, t));
+  assert(!K.available(g, guard.list));
+  assert(K.apply(g, 0));
+  assert.deepEqual(t.row.scores, worn(g));
+  round(s);
+});
+
+test("a hunt follows the intended staff page, not live bow talents or an obsolete target", () => {
+  const { g, s, piece } = smith();
+  assert(A.refit(g, 0, 4, 0));
+  assert(L.apply(g, L.cross()));
+  assert(D.select(g, 0, 2));
+  assert(D.select(g, 2, 3));
+  assert(K.save(g, 1, "星痕法杖"));
+  assert(A.refit(g, 0, 3, 1));
+  assert(L.apply(g, L.blank()));
+  assert(D.select(g, 0, 1));
+  assert(D.select(g, 2, 0));
+  const former = compare(g, piece, "boss", 1);
+  const guard = compare(g, piece, "guard", 1);
+  assert.equal(former.list.zone, 4);
+  assert(H.sign(g, { zone: 1, slot: 0, mod: H.options(0)[0].id }));
+  assert.equal(H.focus(g), 1);
+  assert(!K.available(g, former.list));
+  assert.equal(K.replace(g, former), null);
+  assert(K.available(g, guard.list));
+  const before = structuredClone(s);
+  const t = compare(g, piece, "boss", 1);
+  assert.equal(t.list.zone, 1);
+  assert.equal(t.after.stat.weapon.name, A.weapons[4].name);
+  assert.equal(g.attributes.weapon.name, A.weapons[3].name);
+  assert(t.opening[1].frost.burst > 0);
+  assert.notDeepEqual(t.row.scores, former.row.scores);
+  assert.deepEqual(s, before);
+  assert(K.replace(g, t));
+  assert(K.apply(g, 1));
+  assert.deepEqual(worn(g), t.row.scores);
+  assert.deepEqual(T.opening(s, g.attributes, t.list.zone), t.opening[1]);
+  assert.deepEqual(T.waste(g.attributes, t.list.zone), t.over[1]);
+  round(s);
+});
 
 test("a paid +8 hammer first loses to its replacement at +3, without altering the actual transaction", () => {
   const { g, s, piece, test: t } = smith();
@@ -66,14 +144,21 @@ test("all forecast stages match the smith after earning the remaining cores and 
   }
   for (let i = 0; s.stock[1] < 216; i++) assert(i < 8 && g.advance(s.time + 60000));
   const ticket = compare(g, piece);
+  const boss = compare(g, piece, "boss");
+  assert.deepEqual(boss.list.scores, worn(g));
   assert(K.replace(g, ticket));
   assert(K.apply(g, 0));
   const stock = s.stock.slice();
-  for (const q of ticket.forge.stages) {
+  assert.deepEqual(boss.row.scores, worn(g));
+  for (const [step, q] of ticket.forge.stages.entries()) {
     assert(g.forge(0));
     const stat = g.attributes;
     const opening = T.opening(s, stat, 0);
     assert.equal(s.equip[0].plus, q.plus);
+    const target = boss.forge.stages[step];
+    assert.deepEqual(target.scores, worn(g));
+    assert.deepEqual(target.cost, q.cost);
+    assert.deepEqual(target.over, T.waste(stat, boss.list.zone));
     assert.deepEqual(
       stock.map((n, i) => n - s.stock[i]),
       q.cost,

@@ -427,9 +427,10 @@ const FrostKits = (() => {
   // Resolve the save reader, provenance and combat estimates lazily.
   // Each one is loaded after the bookmarks it uses.
   const fittingRoom = () => (typeof module !== "undefined" ? require("./fittings") : FrostFittings);
+  const hallmarks = () => (typeof module !== "undefined" ? require("./hallmark") : FrostHallmark);
   function intact(s) {
     const F = typeof module !== "undefined" ? require("./model") : Frost;
-    const marks = typeof module !== "undefined" ? require("./hallmark") : FrostHallmark;
+    const marks = hallmarks();
     if (!Array.isArray(s?.equip) || !Array.isArray(s.bag) || !Array.isArray(s.kits?.chest)) return false;
     const items = all(s);
     return (
@@ -465,10 +466,12 @@ const FrostKits = (() => {
       g.attributes,
     ]);
   }
-  function witness(g) {
+  /** @param {number|null} [targetZone] */
+  function witness(g, targetZone = null) {
     const s = g.s;
     return {
       g,
+      targetZone,
       owner: s,
       hero: g.h,
       version: latest.get(g),
@@ -486,7 +489,8 @@ const FrostKits = (() => {
       g.s !== record.owner ||
       g.h !== record.hero ||
       latest.get(g) !== record.version ||
-      !intact(g.s)
+      !intact(g.s) ||
+      (record.targetZone !== null && hallmarks().focus(g) !== record.targetZone)
     )
       return false;
     const stores = sources(g.s);
@@ -562,16 +566,26 @@ const FrostKits = (() => {
     return false;
   }
 
-  // Use the same single ordinary target as the dressing-room total.
-  // The other two columns use a three-skill opening and incoming school
-  // from the same region's first boss. No equipped page is required.
+  // Keep the old guard reference available for direct comparisons. In
+  // boss mode all three columns share the bag's full-health town target.
+  // Each page supplies its own stance.
+  function opponent(g, mode) {
+    if (mode !== "guard" && mode !== "boss") return null;
+    const marks = hallmarks();
+    const zone = mode === "boss" ? marks.focus(g) : 0;
+    const encounter = fittingRoom().scenario(g.s, zone, 1);
+    if (!encounter) return null;
+    const target = mode === "boss" ? Object.freeze(marks.opponent(g, zone)) : null;
+    return { mode, zone, target, school: encounter.school };
+  }
   function score(v, enemy, stat = v.stat) {
-    const first = fittingRoom().opening(v, stat, 0);
+    const { zone, school, target } = enemy;
+    const first = fittingRoom().opening(v, stat, zone);
     if (!first) return null;
     const values = [
-      A.estimate(stat, D.preview(v)).dps,
+      A.estimate(stat, D.preview(v), zone, target?.kind ?? 0, target).dps,
       first[first.best].total,
-      Math.round(stat.hp / (1 - A.mitigation(stat, 0, 1, enemy.school))),
+      Math.round(stat.hp / (1 - A.mitigation(stat, zone, 1, school))),
     ];
     return Object.freeze(values);
   }
@@ -580,11 +594,11 @@ const FrostKits = (() => {
     parts[part] = entry;
     return layout(g, before.p, parts, true, before.page);
   }
-  function alternatives(g, i, part) {
+  function alternatives(g, i, part, mode = "guard") {
     if (!canBind(g) || !slot(i) || !ok(part, A.slots.length - 1) || !intact(g.s)) return null;
     const before = preview(g, i, true);
     if (!before) return null;
-    const enemy = fittingRoom().scenario(before, 0, 1);
+    const enemy = opponent(g, mode);
     if (!enemy) return null;
     const rows = [];
     const old = before.parts[part];
@@ -611,19 +625,21 @@ const FrostKits = (() => {
       scores: score(before, enemy),
       rows: Object.freeze(rows),
       counts: Object.freeze(counts),
-      school: enemy.school,
+      ...enemy,
     });
-    shelves.set(list, witness(g));
+    shelves.set(list, witness(g, enemy.target ? enemy.zone : null));
     return list;
   }
 
   // Check the selected physical find against saved pages only. An
   // unsold drop, detached appraisal or equipment preview is never a source.
-  function recommend(g, piece) {
+  function recommend(g, piece, mode = "guard") {
     if (!canBind(g) || !piece || !intact(g.s)) return null;
     const stores = sources(g.s);
     const from = stores.findIndex((items) => items.includes(piece));
     if (from < 1) return null;
+    const enemy = opponent(g, mode);
+    if (!enemy) return null;
     if (!g.s.kits.plans.some(Boolean)) return { first: true, from, piece, page: 0 };
     const entry = { from, at: stores[from].indexOf(piece), piece };
     const options = [];
@@ -632,8 +648,7 @@ const FrostKits = (() => {
       const before = preview(g, page, true);
       if (!before) continue;
       const after = borrowed(g, before, piece.slot, entry);
-      const enemy = fittingRoom().scenario(before, 0, 1);
-      if (!after || !enemy) continue;
+      if (!after) continue;
       const old = score(before, enemy),
         next = score(after, enemy);
       if (!old || !next) continue;
@@ -656,6 +671,7 @@ const FrostKits = (() => {
         old: old[which],
         next: next[which],
         oldPlus: before.parts[piece.slot].piece.plus,
+        ...enemy,
       });
     }
     return options.sort((a, b) => a.weight - b.weight || b.delta - a.delta)[0] ?? null;
@@ -672,7 +688,7 @@ const FrostKits = (() => {
     if (start >= target) return null;
     const limit = g.forgeLimit;
     const T = fittingRoom();
-    const foe = T.scenario(after, 0, 1);
+    const stance = D.preview(after);
     const stages = [];
     let cost = g.s.stock.map(() => 0);
     for (let plus = start + 1; plus <= Math.min(target, limit); plus++) {
@@ -683,11 +699,11 @@ const FrostKits = (() => {
       stages.push({
         plus,
         cost,
-        scores: score(after, foe, stat),
-        effects: A.compare(after.stat, stat, D.preview(after)).filter(
+        scores: score(after, list, stat),
+        effects: A.compare(after.stat, stat, stance, stance, list.zone, list.target).filter(
           (d) => !d.text.startsWith("普攻秒伤"),
         ),
-        over: T.waste(stat, 0),
+        over: T.waste(stat, list.zone),
       });
     }
     // Never expose a forged item, a pin or an alternative apply() input.
@@ -700,7 +716,7 @@ const FrostKits = (() => {
     const after = borrowed(g, before, list.slot, row.entry);
     if (!after) return null;
     const T = fittingRoom();
-    const effects = A.compare(before.stat, after.stat, D.preview(before));
+    const effects = A.compare(before.stat, after.stat, D.preview(before), D.preview(after), list.zone, list.target);
     const seal = H.bySlot[list.slot];
     if (before.seals.includes(seal.id)) {
       const a = H.rank(list.old.piece),
@@ -715,8 +731,8 @@ const FrostKits = (() => {
       row,
       list,
       effects,
-      over: [T.waste(before.stat, 0), T.waste(after.stat, 0)],
-      opening: [T.opening(before, before.stat, 0), T.opening(after, after.stat, 0)],
+      over: [T.waste(before.stat, list.zone), T.waste(after.stat, list.zone)],
+      opening: [T.opening(before, before.stat, list.zone), T.opening(after, after.stat, list.zone)],
       forge: forgeTrial(g, list, after),
     };
     previews.set(result, {

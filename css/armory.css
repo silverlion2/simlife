@@ -1643,6 +1643,22 @@
   font-size: 14px;
   padding: 6px 11px;
 }
+#content .kit-picker header {
+  flex-wrap: wrap;
+}
+#content .kit-picker .kit-target {
+  color: #c8ddd3;
+  border-color: #657d75;
+  font-variant-numeric: tabular-nums;
+}
+#content .kit-target span {
+  color: var(--gilt);
+}
+#content .kit-target:is(:hover, :focus-visible) {
+  background: #284038;
+  color: #fff0cc;
+  border-color: #cbb483;
+}
 .kit-picker [data-act^="kitScore"][aria-pressed="true"]::after {
   content: "↓";
 }
@@ -1916,7 +1932,17 @@
   font-size: 14px;
 }
 @media(max-width: 1120px), (max-height: 718px) {
-  #content .kit-picker:has(.kit-forge) header small {
+  /* Keep the target switch on a single line even at 108/108. */
+  #content .kit-picker header {
+    column-gap: 5px;
+  }
+  #content .kit-picker header b {
+    font-size: 14px;
+  }
+  #content .kit-picker header div {
+    gap: 3px;
+  }
+  #content .kit-picker header small {
     display: none;
   }
   .kit-forge {
@@ -1930,6 +1956,9 @@
   #content .kit-none button {
     font-size: 13px;
     padding: 5px 9px;
+  }
+  #content .kit-picker header button {
+    padding-inline: 5px;
   }
   #content .kit-choices button {
     font-size: 13px;

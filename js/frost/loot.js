@@ -6,12 +6,14 @@ const FrostLoot = (() => {
   function changes(game, preview) {
     return delta(game, game.assess(preview), game.s);
   }
-  function delta(game, stat, plan, opponent = "") {
+  function delta(game, stat, plan, opponent = "", reference = undefined) {
     const changes = FrostArsenal.compare(
       game.attributes,
       stat,
       FrostFencing.preview(game.s),
       FrostFencing.preview(plan),
+      reference?.zone ?? 0,
+      reference?.target,
     );
     if (opponent) {
       for (const row of changes) row.text = row.text.replace(/^普攻秒伤/u, opponent + "秒伤");

@@ -1211,7 +1211,7 @@ const FrostArmory = (() => {
     const bagItem = tab === 1 && !hunt ? L.source(s, state)[index] : null;
     const grip = chooseGrip(g, state, index, bagItem);
     state.grip = grip;
-    if (tab !== 5) state.change = state.repair = state.kitFocus = state.origin = null;
+    if (tab !== 5) state.change = state.repair = state.kitFocus = state.kitReference = state.origin = null;
     state.suggestion = null;
     const kit = tab === 5 ? L.preview(g, state) : null;
     const worn = kit?.equip || s.equip.slice();
@@ -1269,8 +1269,10 @@ const FrostArmory = (() => {
     const stat = kit?.stat || g.assess(worn);
     const skin = A.profile(worn[9]).skin;
     const probe = edging && rimProbe(skin, state, stat.edging);
-    const skill = A.estimate(stat, FrostFencing.preview(kit || s));
     const fitting = state.change;
+    const foe = state.kitReference;
+    const benchmark = foe?.target ? FrostHallmarkUI.boss(g, foe.zone) + " · 一阶" : "暮林普通近卫";
+    const skill = A.estimate(stat, FrostFencing.preview(kit || s), foe?.zone ?? 0, foe?.target?.kind ?? 0, foe?.target);
     const suffix = fitting
       ? fitting.original || !fitting.test ? "原件" : "换件试穿"
       : kit?.differs ? "试穿" : "已穿戴";
@@ -1346,7 +1348,7 @@ const FrostArmory = (() => {
       chip("生命", stat.hp) +
       chip("护甲", stat.armor) +
       chip("暴击", trim(stat.crit * 100) + "%") +
-      chip(bagItem ? "近卫秒伤" : "普攻秒伤", skill.dps);
+      chip(foe?.target ? "首领秒伤" : bagItem || tab === 5 ? "近卫秒伤" : "普攻秒伤", skill.dps);
     const focused = hunt
       ? hunt.inspect
       : (tab === 0 || weighing || boot || lining || edging || heads) && state.focus;
@@ -1374,7 +1376,7 @@ const FrostArmory = (() => {
       `<div class="display-case armory${hunt ? " hunting" : ""}">${paperdoll(s, slot, visible, detailTools, label + (mask && !editing ? FrostLiveryUI.compare(state) : ""), kit?.tide || s.tide)}
      <section class="gear-list">
        <div class="tabs gear-nav">${nav}</div>
-       <div class="quick-stats" title="按暮林普通近卫估算持续普攻的单体平均秒伤">${overview}</div>
+       <div class="quick-stats" title="按${benchmark}估算持续普攻的单体平均秒伤">${overview}</div>
        ${detail}
      </section>
    </div>`,

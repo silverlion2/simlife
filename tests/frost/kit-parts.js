@@ -43,8 +43,8 @@ function fixture(first, blank = false) {
   }
   s.paused = true;
   s.time = Date.now();
-  const trial = (i) => {
-    const board = K.alternatives(g, i, 0);
+  const trial = (i, mode = "boss") => {
+    const board = K.alternatives(g, i, 0, mode);
     const row = board.rows.find((r) => r.entry.piece === piece);
     assert(row);
     return K.difference(g, board, row);
@@ -113,6 +113,9 @@ async function connect({ context, origin, key, ready, act, check, saved }, first
     assert.deepEqual(F.load(JSON.stringify(stored), s.time), stored);
   };
   const compare = async (t) => {
+    const target = t.list.target ? F.zones[t.list.zone].boss : "暮林基准";
+    const heading = await page.locator(".kit-target, .kit-review").first().innerText();
+    assert(heading.includes(target), "lost the selected comparison target");
     const metrics = await page.locator(".kit-measures > div strong").allInnerTexts();
     assert.deepEqual(
       metrics.map((s) => s.replace(/\s/g, "")),
@@ -143,7 +146,7 @@ async function connect({ context, origin, key, ready, act, check, saved }, first
         const failures = [];
         if (rect(".level-banner").right > rect(".outfit-preview .loupe").left) failures.push("page title");
         const keys = panel.querySelectorAll(
-          ".rack button, .lv-compare, .kit-picker .pair button, .kit-review .pair button",
+          ".rack button, .lv-compare, .kit-picker header button, .kit-picker .pair button, .kit-review .pair button",
         );
         for (const b of keys) {
           const r = b.getBoundingClientRect();
@@ -169,6 +172,14 @@ async function inspect(env, first) {
   const { g, s, piece, main, trial, label, page, click, camera, figure, crop, state, compare } =
     await connect(env, first);
   const target = trial(main);
+  const woods = trial(main, "guard");
+  const score = async (n, boss = true) => {
+    const stats = page.locator(".quick-stats");
+    assert.equal(await stats.locator("strong").last().textContent(), String(n));
+    assert.equal(await stats.locator("small").last().textContent(), boss ? "首领秒伤" : "近卫秒伤");
+    const mark = boss ? F.zones[target.list.zone].boss : "暮林普通近卫";
+    assert((await stats.getAttribute("title")).includes(mark));
+  };
   const show = () => click("kitMatch", "kitSelect:" + target.row.id);
   await click("open", "tab:5", "kitPick:" + main, "outfit:0");
   await crop();
@@ -290,8 +301,10 @@ async function inspect(env, first) {
   assert(receipt);
   await state();
   if (!first) assert(K.hands(s, main).locked);
+  await score(target.row.scores[0]);
   await click("kitUndo");
   assert(K.undo(g, receipt));
+  await score(target.list.scores[0]);
   await state();
   await show();
   await click("kitReview", "kitReplace");
@@ -305,8 +318,15 @@ async function inspect(env, first) {
   await state();
   assert.equal(await camera(), "100%");
   assert.equal(await page.locator('[data-act="kitUndo"]').count(), 0);
-  await click("kitEdit:confirm", "kitApply");
+  await score(woods.row.scores[0], false);
+  await click("kitMatch", "kitDone", "kitEdit:confirm");
+  await score(target.row.scores[0]);
+  await click("kitApply");
   assert(K.apply(g, main));
+  await score(target.row.scores[0]);
+  const mark = require("../../js/frost/hallmark").forecast(g, g.attributes);
+  assert.equal(target.row.scores[0], mark.before.dps);
+  assert.equal(target.row.scores[2], mark.before.life);
   assert.equal(s.equip[0], piece);
   assert.deepEqual(g.attributes, target.after.stat);
   assert.equal(A.profile(piece).skin, s.kits.plans[main].looks[0][0]);
@@ -356,7 +376,15 @@ async function newcomer(env) {
   const t = trial(main);
   await compare(t);
   await click("kitDone");
-  assert.match(await offer.innerText(), /落雪[\s\S]*秒伤\s*\+28/);
+  assert.match(await offer.innerText(), /落雪[\s\S]*首领秒伤\s*\+24/);
+  assert((await offer.getAttribute("title")).includes(F.zones[t.list.zone].boss));
+  await click("kitFromLoot", "kitTarget");
+  const woods = trial(main, "guard");
+  assert.equal(woods.row.scores[0] - woods.list.scores[0], 28);
+  await compare(woods);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitFromLoot");
+  assert.match(await offer.innerText(), /首领秒伤\s*\+24/);
   await click("kitFromLoot", "kitReview", "kitReplace", "kitToLoot");
   assert(K.replace(g, t));
   await state();
@@ -405,13 +433,25 @@ async function links(env) {
   await input.fill("战戟");
   await input.press("Enter");
   await get("select:" + held).waitFor();
-  assert.match(await get("kitFromLoot").innerText(), /破阵[\s\S]*秒伤\s*\+180/);
+  assert.match(await get("kitFromLoot").innerText(), /破阵[\s\S]*首领秒伤\s*\+237/);
   await actionBar();
   await crop();
   const shelf = await figure();
   await input.fill("未提交");
   await env.shot(page, "cross-page-finder");
   await click("kitFromLoot");
+  await compare(trial(main));
+  const reserve = trial(main, "guard");
+  const model = await figure();
+  assert.equal(reserve.row.scores[0] - reserve.list.scores[0], 180);
+  await press("kitTarget");
+  await compare(reserve);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.act), "kitTarget");
+  assert((await figure()) === model, "target switch changed the item or camera");
+  await click("kitCompare", "kitTarget");
+  const total = page.locator(".quick-stats strong").last();
+  assert.equal(await total.innerText(), String(trial(main).list.scores[0]));
+  await click("kitCompare");
   await compare(trial(main));
   await click("kitPick:0");
   await compare(trial(0));
@@ -626,7 +666,7 @@ async function prints({ profile, key, origin, ready, act, shot, saved }) {
 }
 
 async function forge({ context, key, origin, ready, act, shot, saved }) {
-  const { s, piece, test } = require("./smith-fixture")();
+  const { g, s, piece, test } = require("./smith-fixture")();
   const page = await context.newPage();
   await page.clock.setFixedTime(s.time);
   await page.goto(origin + "empty");
@@ -636,6 +676,18 @@ async function forge({ context, key, origin, ready, act, shot, saved }) {
   await page.keyboard.press("i");
   for (const command of ["select:" + s.bag.indexOf(piece), "kitFromLoot", "kitMore"])
     await act(page, command);
+  const board = K.alternatives(g, 0, piece.slot, "boss");
+  const focused = K.difference(g, board, board.rows.find((v) => v.entry.piece === piece));
+  assert.deepEqual(focused.list.scores, [807, 1695, 738]);
+  assert.deepEqual(focused.row.scores, [725, 1423, 738]);
+  assert.deepEqual(
+    await page.locator(".kit-projection tbody td:nth-child(4)").allTextContents(),
+    focused.forge.stages.at(-1).scores.map(String),
+  );
+  assert.equal(await page.locator(".quick-stats strong").last().textContent(), "725");
+  await act(page, "kitRows");
+  await act(page, "kitTarget");
+  await act(page, "kitMore");
   const range = page.locator(".kit-forge input");
   const budget = page.locator(".kit-budget");
   const inspect = async (plus) => {
@@ -679,6 +731,8 @@ async function forge({ context, key, origin, ready, act, shot, saved }) {
   const scores = await page.locator(".kit-measures > div strong").allInnerTexts();
   assert.equal(scores[0].replace(/\s/g, ""), "900→808");
   await act(page, "kitReplace");
+  assert.equal(await page.locator(".quick-stats strong").last().textContent(), "808");
+  assert.equal(await page.locator(".quick-stats small").last().textContent(), "近卫秒伤");
   const stored = await saved(page);
   assert(stored.stock[1] >= 36);
   assert.equal(stored.stock[3], 7);
