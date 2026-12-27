@@ -164,6 +164,79 @@ async function inspect() {
       panels.every((p) => Math.abs(p.rotation.y) > 1.239) && rig.plates.size === 3,
       "detachable and hinged plate mismatch",
     );
+    // Look at the uniforms actually sent to each visible floor plate.
+    // No stale arrow from the first peal when the second is due, and
+    // no trace in a different chamber or after leaving the fight.
+    const room = { id: 0, x: -16, z: 16 };
+    const t = { region: z, active: 0, rooms: [room], night: n };
+    const wake = Art.bellWake(t);
+    const plates = wake.children.filter((o) => o.material?.uniforms?.localBell);
+    const wave = {
+      ...K.regions[z],
+      x: -15.62,
+      z: 15.96,
+      angle: 0.613,
+      age: 0.45,
+      index: 0,
+      zone: z,
+      turn: -1,
+      spent: false,
+      life: 3.38,
+      contact: -1,
+    };
+    n.state = "duel";
+    n.room = 0;
+    n.owner = e;
+    n.unbound = true;
+    n.waves = [wave];
+    if (z === 1)
+      n.waves.push({ ...wave, wind: wave.wind + 1.426, life: 4.7, index: 1, angle: wave.angle + Math.PI });
+    ensure(plates.length === n.waves.length, "missing wave");
+    const hero = { x: -14.79, z: 17 };
+    const guide = () => {
+      wake.userData.advance(0, hero);
+      const marked = plates.filter((o) => o.visible && o.material.uniforms.guide.value);
+      const w = K.incoming(n);
+      if (!w) {
+        ensure(!marked.length, "spent gold lane");
+        return;
+      }
+      const mark = marked[0],
+        u = mark?.material.uniforms;
+      ensure(marked.length === 1 && mark === plates[w.index] && u.fade.value > 0.03, "stale second cue");
+      const d = K.aperture(w);
+      ensure(
+        u.bearing.value.distanceTo(new T.Vector2(Math.sin(d), Math.cos(d))) < 1e-6,
+        "gold lane direction",
+      );
+      ensure(u.localBell.value.x + room.x === w.x && u.localBell.value.y + room.z === w.z, "off-centre gold");
+      ensure(u.wave.value === K.radius(w) && u.rim.value === K.rim, "off-beat wave");
+      const phase = FrostKnellUI.phase({ trail: t, zone: z, h: hero });
+      ensure(phase.startsWith(w.index ? "第二响" : K.regions[z].call), "next peal hidden by stagger");
+    };
+    guide();
+    e.stun = 1;
+    for (const w of n.waves) {
+      for (const current of n.waves) current.age = w.wind + 0.092;
+      guide();
+      w.spent = true;
+      w.contact = w.age;
+      guide();
+    }
+    for (const w of n.waves) w.age += 0.307;
+    guide();
+    ensure(
+      plates.every((o) => !o.visible),
+      "wake left on floor",
+    );
+    n.state = "quiet";
+    n.waves = [];
+    wake.userData.advance(0, hero);
+    ensure(
+      wake.children.every((o) => !o.visible),
+      "lingering warning",
+    );
+    Art.release(wake);
     report.push(row);
     Art.release(actor);
   }

@@ -82,8 +82,7 @@ const FrostKnellUI = (() => {
     if (n.state === "enter") return "执铃人进场";
     if (n.state === "quiet") return n.unbound ? "铃甲已破 · 三孔" : "执铃人已倒下 · 双孔";
     const e = n.owner;
-    if (e?.stun > 0 && n.unbound) return "铃甲已破 · 追击";
-    const w = n.waves.find((a) => !a.spent);
+    const w = K.incoming(n);
     if (w) {
       const t = max(0, w.wind - w.age + (Frost.distance(g.h, w) - K.rim) / w.speed);
       return (
@@ -95,6 +94,7 @@ const FrostKnellUI = (() => {
         " 秒"
       );
     }
+    if (e?.stun > 0 && n.unbound) return "铃甲已破 · 追击";
     return n.unbound ? "铃甲已破" : "身披铃甲 · 迎金线或架挡";
   };
   function heading(g, boss, info) {

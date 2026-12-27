@@ -374,3 +374,65 @@ test("no lamp or timed block earns two sockets, and no forged record can light a
   assert.equal(s.saga.bells.wins[0], 2);
   load(s);
 });
+
+test("the second peal takes the guide even on a stagger, a lethal shield return still opens a third socket", () => {
+  const D = require("../../js/frost/fencing");
+  for (const lethal of [false, true]) {
+    const signals = [];
+    const g = sailed(17, (kind, p) => {
+      if (kind === "knell") signals.push(p.event);
+    });
+    assert(g.explore(1, 1, 0));
+    const t = g.trail,
+      n = t.night;
+    board(
+      g,
+      t.rooms.find((r) => r.kind === "guard"),
+    );
+    g.step(0.025);
+    clear(g);
+    stepUntil(g, () => n.waves.length === 2);
+    const [a, b] = n.waves;
+    const e = n.owner;
+    assert.equal(K.incoming(n), a);
+    assert(Math.abs(b.angle - a.angle - Math.PI) < 1e-8);
+    const range = 1.54;
+    board(g, a, -Math.sin(a.angle) * range, -Math.cos(a.angle) * range);
+    const first = a.wind + (range - K.rim) / a.speed;
+    stepUntil(g, () => a.age >= first - 0.117);
+    assert(!a.spent);
+    if (lethal) e.hp = 1;
+    assert(D.guard(g, a));
+    stepUntil(g, () => a.spent);
+    assert(Math.abs(a.contact - first) < 1e-8);
+    assert.equal(n.returns, 1);
+    assert(n.unbound);
+    assert.equal(signals.filter((s) => s === "parry").length, 1);
+    if (lethal) {
+      assert.equal(n.state, "quiet");
+      assert(!K.incoming(n));
+      assert.equal(e.hp <= 0, true);
+      for (const r of t.rooms.filter((r) => r.kind === "light")) {
+        board(g, r);
+        g.step(0.025);
+        clear(g);
+      }
+      board(g, t.rooms[1]);
+      g.step(0.025);
+      clear(g);
+      assert.equal(g.result, "victory");
+      assert.equal(n.prize.imprint.holes, 3);
+      load(g.s);
+    } else {
+      assert.equal(n.state, "duel");
+      assert(e.stun > 0);
+      assert.equal(K.incoming(n), b);
+      assert.equal(b.contact, -1);
+      assert(K.safe(b, g.h));
+      stepUntil(g, () => b.spent);
+      assert.equal(K.incoming(n), undefined);
+      assert.equal(n.returns, 2);
+      assert.equal(signals.filter((s) => s === "answer").length, 1);
+    }
+  }
+});

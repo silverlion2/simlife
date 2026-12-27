@@ -12,7 +12,7 @@ Art.bellWake = (() => {
   };
   const common = `
  uniform vec2 localBell, bearing;
- uniform float widthCos, both, rim, wave, clock, untilStrike, fade, court, cut;
+ uniform float widthCos, both, rim, wave, clock, untilStrike, fade, court, cut, guide;
  varying vec2 deck;
  varying float crest;
  const float pi=3.14159265359;
@@ -62,29 +62,49 @@ Art.bellWake = (() => {
    float edge=strip(crest-.29,.019,.056);
    gl_FragColor=vec4(mix(hot,heart,min(1.,edge+.58*flame+sparks)),min(1.,flame+edge*.37)*fade*(1.-crest));
   #else
-   float charging=step(0.001,untilStrike);
-   float edge=strip(line,.014,.011+aa*.47)*smoothstep(.36,.62,r);
-   float rill=mod(r+1.8*clock,1.13);
-   float arrow=strip(rill-.24-side*.83,.047,aa)*(1.-smoothstep(.12,.34,side));
-   float seam=strip(side,.013,aa*.66);
-   float direction=aperture*max(arrow,.78*seam);
-   float gold=clamp(1.36*edge+direction,0.,1.);
+   float charging=step(.001,untilStrike);
+   // Twin cut lines with punched diamonds. The uninterrupted outside
+   // ruling is exactly on the safe bearing used by the swept collision.
+   float pulse=.5+.5*cos(6.7*r+clock*8.36);
+   float ringlet=abs(fract(r*.947-.127)-.5);
+   float bead=abs(ringlet+abs(line-.091)*1.34-.097);
+   float chain=strip(bead,.013,aa*.78);
+   float rib=strip(line-.091,.008,aa*.55)*(1.-strip(ringlet,.11,aa));
+   float verge=strip(line,.011,.011+aa*.406);
+   float edge=(.77*verge+.372*rib+chain)*smoothstep(.42,.72,r);
+   float halo=strip(line-.022,.024,.114)*.31;
+   // Inward-facing chevrons converge at a punched boss. Keep a
+   // legible centre even at the distant isometric camera setting.
+   float course=fract((r+1.383*clock)*.741);
+   float arrow=strip(course-.246-side*.639,.022,aa)*(1.-smoothstep(.136,.284,side));
+   float rail=strip(side,.008,aa*.59);
+   float direction=aperture*max(arrow,(.33+.29*pulse)*rail);
+   float fadeOut=1.-.715*smoothstep(4.23,10.,r);
+   float gold=guide*clamp(halo+edge+direction,0.,1.)*fadeOut;
    float pool=1.-smoothstep(1.1,6.8,r);
    float whorl=atan(v.x,v.y);
-   float marks=pow(max(0.,cos(whorl*42.)),9.);
-   float ringing=strip(r-(.64+.951*untilStrike),.021,aa);
-   float tell=strip(r-1.366,.018,.041)*.5+ringing*.95+strip(r-1.32,.075,.047)*marks*.58;
-   float alert=pool*charging*clamp(tell+.061+.032*cos(21.*r+clock*5.),0.,1.);
+   // Riveted face of the dial. Long and short teeth point to the
+   // origin. Count down with a contracting ring at the strike point.
+   float angle=whorl*(12./pi);
+   float arc=abs(fract(angle)-.5);
+   float tooth=strip(arc,.029,1.55*aa);
+   float marks=strip(r-1.324,.078,.041)*tooth;
+   float gem=strip(arc*.341+abs(r-1.32)-.069,.018,aa);
+   float ruling=.58*strip(r-1.421,.014,aa)+.35*strip(r-1.219,.017,aa);
+   float ringing=strip(r-(.64+.951*untilStrike),.024,aa);
+   float tell=ruling+.933*ringing+.657*gem+.529*marks;
+   float alert=pool*charging*clamp(tell+.038+.043*pulse,0.,1.);
    float front=(1.-charging)*strip(trail,rim,aa);
    float core=(1.-charging)*max(strip(trail+rim-.031,.036,aa),.713*strip(trail,.033,aa));
-   float mist=(1.-charging)*.413*strip(trail,.145,.982);
+   float mist=(1.-charging)*.382*strip(trail,.145,.817);
    float power=clamp(alert+.554*front+mist+core,0.,1.);
    vec3 rimCol=mix(ash,hot,min(1.,alert*1.6+front));
-   rimCol=mix(rimCol,vec3(1.,.694,.291),core);
-   float path=aperture*(.061+.149*pool+.166*front);
+   rimCol=mix(rimCol,vec3(1.,.628,.261),core);
+   float path=guide*aperture*(.047+.161*pool+.166*front)*fadeOut;
    float shape=power*(1.-aperture)+path;
    vec3 ink=mix(rimCol,amber,aperture);
-   gl_FragColor=vec4(mix(ink,heart,gold),clamp(shape+gold,0.,1.)*fade);
+   vec3 filigree=mix(amber,heart,clamp(.557*chain+.827*direction+.324*pulse,0.,1.));
+   gl_FragColor=vec4(mix(ink,filigree,gold),clamp(shape+gold,0.,1.)*fade);
   #endif
   #include <colorspace_fragment>
  }
@@ -101,6 +121,7 @@ Art.bellWake = (() => {
       clock: { value: 0 },
       untilStrike: { value: 0 },
       fade: { value: 0 },
+      guide: { value: 0 },
       court: { value: d },
       cut: { value: d * 2 - 1.33 },
     };
@@ -123,7 +144,7 @@ Art.bellWake = (() => {
     const body = make(new T.CylinderGeometry(1, 1, 1, 128, 1, true), true);
     body.geometry.boundingSphere = new T.Sphere(new T.Vector3(), 10);
     mark.add(body);
-    const set = (room, w) => {
+    const set = (room, w, lead) => {
       const left = w.wind - w.age;
       const angle = K.aperture(w);
       mark.position.set(room.x, 0.047 + 0.006 * w.index, room.z);
@@ -136,8 +157,12 @@ Art.bellWake = (() => {
       inputs.wave.value = K.radius(w);
       inputs.clock.value = w.age;
       inputs.untilStrike.value = max(0, left);
-      const opened = ease((w.age - (w.index ? 1.58 : 0)) / 0.156);
-      inputs.fade.value = opened * (w.spent ? 0.252 : 1) * (1 - ease((w.age - w.life + 0.354) / 0.354));
+      const after = w.spent ? max(0, w.age - w.contact) : 0;
+      inputs.guide.value = Number(w === lead);
+      // Keep only the travelling pressure front after impact. The new
+      // gold path takes over even during a bell-armour stagger.
+      const envelope = w.spent ? 0.545 * (1 - ease(after / 0.287)) : ease(w.age / 0.156);
+      inputs.fade.value = envelope * (1 - ease((w.age - w.life + 0.241) / 0.241));
     };
     return { mark, set };
   }
@@ -251,7 +276,12 @@ Art.bellWake = (() => {
         bloom.rotation.y = now;
       }
       for (const slot of rings) slot.mark.visible = false;
-      if (duel) for (const w of n.waves) if (!w.index || w.age > 1.58) rings[w.index].set(t.rooms[n.room], w);
+      if (duel) {
+        const lead = K.incoming(n);
+        for (const w of n.waves)
+          if (w === lead || (w.spent && w.age < w.contact + 0.287))
+            rings[w.index].set(t.rooms[n.room], w, lead);
+      }
     };
     return root;
   };

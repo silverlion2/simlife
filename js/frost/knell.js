@@ -236,6 +236,9 @@ const FrostKnell = (() => {
   // The gold band and the moving crest in the scene use these same
   // angles. The court's two apertures stop turning before the release.
   const rim = 0.359;
+  // The next uncaught crest owns the guiding light and the warning.
+  // A spent crest can keep travelling as a wake for a few frames.
+  const incoming = (n) => n.waves.find((w) => !w.spent);
   const radius = (w, age = w.age) => max(0, age - w.wind) * w.speed;
   function aperture(w, age = w.age) {
     if (w.zone !== 2) return w.angle;
@@ -332,6 +335,7 @@ const FrostKnell = (() => {
         speed: q.speed,
         life: wind + 16.34 / q.speed,
         spent: false,
+        contact: -1,
         index: i,
       };
       n.waves.push(w);
@@ -356,6 +360,7 @@ const FrostKnell = (() => {
       const crossing = touch(w, prior, g.h, age, w.age);
       if (!crossing) continue;
       w.spent = true;
+      w.contact = crossing.age;
       if (crossing.safe) breakShell(g, "answer", crossing.point);
       else {
         const before = g.art.parried;
@@ -532,6 +537,7 @@ const FrostKnell = (() => {
     eta,
     rim,
     radius,
+    incoming,
     aperture,
     safe,
     touch,
