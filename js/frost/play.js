@@ -2468,6 +2468,20 @@
           ?.focus({ preventScroll: true });
       return;
     }
+    if (
+      screen === "bag" &&
+      (cmd === "kitFromLoot" || cmd === "kitToLoot" || cmd === "kitDone" ||
+        (tab === 5 && cmd === "tab" && n === 1))
+    ) {
+      const route = L.link(game, wardrobe, view, { tab, cmd, n, selected, category, bagScroll, top });
+      if (route) {
+        ({ tab, selected, category, bagScroll } = route);
+        display();
+        el.content.scrollTop = route.top;
+        if (route.message) say(route.message);
+        return;
+      }
+    }
     if (screen === "bag" && tab === 5 && cmd.startsWith("kit")) {
       const result = L.act(game, wardrobe, cmd, param, { say, chime, view });
       if (result === "focus") return;

@@ -787,3 +787,5 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 九室遗迹和链门
 
 `node --test tests/frost/ruins.test.js` 检查三地桥网、开合状态、灯火、封印、救援点与场景重入。`node tests/frost/knell-scenes.js --fine --source` 分别用普通相机、F2 和 F3 检查三地。增加 `--large` 可检查 1920 宽的精细模式，改用 `--small` 可检查 960 宽的流畅模式。
+
+- `npm run test:frost:wardrobe` 包括 `tests/frost/kit-parts.js --source`。检查从背包和私库进试配、同一实物跨页估算、缺失部件与拒绝过时确认、修改和撤销、返回原筛选与位置，以及 960 × 600 至 3840 × 2160 的键鼠操作。
