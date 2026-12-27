@@ -8,6 +8,8 @@ const A = require("../../js/frost/arsenal"),
   H = require("../../js/frost/hallmark"),
   Y = require("../../js/frost/heritage");
 const B = require("../../js/frost/kits");
+const W = require("../../js/frost/wake-log");
+const J = require("../../js/frost/journal");
 const { sailed, play } = require("./knell-run");
 const load = (s) => F.load(JSON.stringify(s), s.time);
 test("an old ship gets three silent bells and keeps its ordinary trail and next draw", () => {
@@ -199,6 +201,13 @@ test("both kinds of last space are held for the chosen piece and an already full
     assert.equal(s.kits.chest.includes(n.prize), status === "chest");
     assert.equal(s.bag.includes(n.prize), status === "bag");
     assert.equal(g.trophies.includes(n.prize), status !== "full");
+    assert.deepEqual(s.fights[0].survey.prize.slice(0, 5), [
+      { bag: 1, chest: 2, full: 3 }[status],
+      n.prize.tier,
+      n.prize.imprint.skin,
+      n.prize.base,
+      3,
+    ]);
     for (const p of old) assert(s.bag.includes(p) || s.kits.chest.includes(p));
     assert.equal(s.bag.length, B.carry);
     assert.equal(s.kits.chest.length, B.capacity);
@@ -296,6 +305,55 @@ test("the three sound patterns and all nine choices complete on real campaign eq
       assert.equal(g.trophies.filter((p) => p === n.prize).length, 1);
       assert(s.bag.includes(n.prize) || s.kits.chest.includes(n.prize));
       worn.add(n.prize.slot);
+      const row = s.fights[0],
+        q = row.survey;
+      assert.equal(row.mode, 1);
+      assert.equal(q.seed, t.seed);
+      assert.deepEqual(q.night, [pick, n.returns - n.perfect, n.perfect]);
+      assert.deepEqual(q.prize.slice(0, 5), [
+        s.bag.includes(n.prize) ? 1 : 2,
+        n.prize.tier,
+        n.prize.imprint.skin,
+        n.prize.base,
+        n.prize.imprint.holes,
+      ]);
+      assert(W.valid(row, A));
+      assert.deepEqual(W.trophy(row, A), n.prize);
+      assert.equal(W.locate(s, row, A), n.prize);
+      const copy = structuredClone(n.prize);
+      assert.equal(W.locate({ ...s, bag: [...s.bag, copy] }, row, A), null);
+      const port = { equip: [], kits: { chest: [] }, bag: [copy] };
+      copy.plus++;
+      copy.imprint.dye = 0;
+      assert.equal(W.locate(port, row, A), copy);
+      copy.imprint.mods[0].roll = (copy.imprint.mods[0].roll + 1) % 101;
+      assert.equal(W.locate(port, row, A), null);
+      assert.equal(q.events.filter((e) => e[1] === W.codes.arrive).length, t.visited);
+      assert.equal(q.events.filter((e) => e[1] === W.codes.vow).length, 1);
+      assert.equal(q.events.filter((e) => e[1] === W.codes.quiet).length, 1);
+      const how = n.lured ? W.codes.lamp : n.firstParry ? W.codes.parry : W.codes.answer;
+      assert(q.events.some((e) => e[1] === how && e[2] === n.room));
+      const ticks = W.ticks(q);
+      assert(ticks.every((a, i) => i === 0 || a.ms > ticks[i - 1].ms));
+      assert.deepEqual(ticks[0].hero, { x: 0, z: T.span });
+      assert.deepEqual(ticks[0].bell, { x: t.rooms[1].x, z: t.rooms[1].z });
+      assert.equal(ticks.at(-1).bell, null);
+      assert.equal(ticks.at(-1).hp, row.frames.at(-1)[1]);
+      assert.equal(ticks.at(-1).ms, row.ms);
+      const first = W.chart(row, 0).t;
+      assert.equal(first.visited, 1);
+      assert(!T.vaultOpen(first));
+      const { t: end, index } = W.chart(row, row.ms);
+      assert.equal(index, q.events.length - 1);
+      assert(T.vaultOpen(end));
+      assert.deepEqual(end.rooms, t.rooms);
+      for (const which of ["hero", "bell"]) {
+        const lines = W.strokes(end, ticks, which);
+        assert(!lines[0]);
+        assert(lines.some(Boolean));
+        for (let i = 1; i < lines.length; i++)
+          if (lines[i]) assert(T.line(end, ticks[i - 1][which], ticks[i][which]));
+      }
       assert(s.laps > before.laps);
       const json = JSON.stringify(s);
       g.finish(true);
@@ -348,6 +406,12 @@ test("no lamp or timed block earns two sockets, and no forged record can light a
   assert.equal(g.result, "victory");
   assert(!n.unbound && !n.bright);
   assert.equal(n.prize.imprint.holes, 2);
+  assert.equal(s.fights[0].survey.prize[4], 2);
+  assert(
+    !s.fights[0].survey.events.some(([, k]) =>
+      [W.codes.answer, W.codes.lamp, W.codes.parry, W.codes.vow].includes(k),
+    ),
+  );
   assert.deepEqual(s.saga.bells, { wins: [1, 0, 0], rank: [2, 0, 0], answered: [0, 0, 0] });
   load(s);
   for (const [key, value] of [
@@ -424,6 +488,12 @@ test("the second peal takes the guide even on a stagger, a lethal shield return 
       assert.equal(g.result, "victory");
       assert.equal(n.prize.imprint.holes, 3);
       load(g.s);
+      const q = g.s.fights[0].survey;
+      const returned = q.events.findIndex(([, kind]) => kind === W.codes.parry);
+      assert(returned > 0);
+      assert.equal(q.events[returned + 1][1], W.codes.quiet);
+      assert.equal(q.events[returned][0], q.events[returned + 1][0]);
+      assert.equal(q.night[2], 1);
     } else {
       assert.equal(n.state, "duel");
       assert(e.stun > 0);
@@ -435,5 +505,114 @@ test("the second peal takes the guide even on a stagger, a lethal shield return 
       assert.equal(n.returns, 2);
       assert.equal(signals.filter((s) => s === "answer").length, 1);
     }
+  }
+});
+
+test("voyage charts keep the dock, every milestone and the closing step through hours and six entries", () => {
+  const g = sailed(766);
+  const v = require("../../js/frost/vault")(F, "ledger.path", false);
+  const s = g.s;
+  s.fights = [];
+  // Compress time between observations. Repeated sample thinning may
+  // discard an intermediate position, never the arrival or the ending.
+  for (let j = 0; j < J.limit; j++) {
+    assert(g.explore(0, 1, j % 2 ? j % 3 : -1));
+    for (let i = 1; i < 2880; i++) {
+      g.time = i * 7.5;
+      J.mark(g);
+    }
+    g.time += 0.01;
+    g.h.hp = 0;
+    g.finish(false);
+    const r = s.fights[0];
+    assert.equal(r.result, 0);
+    assert.equal(s.fights.length, j + 1);
+    const q = r.survey;
+    assert.equal(!!q.night, !!(j % 2));
+    assert.equal(q.prize, undefined);
+    assert(q.samples.length <= W.capacity && q.samples.length >= W.capacity / 2);
+    assert.equal(q.samples[0][0], 0);
+    const ticks = W.ticks(q);
+    assert.equal(ticks[0].hp, 100);
+    assert.equal(ticks.at(-1).hp, 0);
+    assert.equal(ticks.at(-1).ms, r.ms);
+    assert.equal(r.ms, Math.round(g.time * 1000));
+    assert.equal(!!ticks[0].bell, !!(j % 2));
+    g.home();
+  }
+  assert.equal(J.similar(s.fights, 0), 2);
+  assert.equal(J.similar(s.fights, 1), 3);
+  assert.equal(J.similar(s.fights, 5), -1);
+  // Stress the portable budget at the exact limit with a locked bag
+  // and chest. Keep the last real tick of every chart.
+  fill(g, B.carry, B.capacity);
+  for (const row of s.fights) {
+    const a = row.survey.samples;
+    while (a.length < W.capacity) a.splice(1, 0, [W.capacity - a.length, a[0][1]]);
+  }
+  const bytes = v.pack(s);
+  assert(Buffer.byteLength(bytes) <= v.maxBytes);
+  assert.deepEqual(v.read(bytes, s.time), s);
+  const prior = structuredClone(s);
+  for (const row of prior.fights) delete row.survey;
+  assert.deepEqual(load(prior), prior);
+});
+
+test("only coherent room, bell, life and award records pass the normal save reader", () => {
+  const g = sailed(622);
+  assert(g.explore(1, 1, 1));
+  assert.equal(play(g, true), "victory");
+  g.home();
+  const s = g.s;
+  const r = s.fights[0];
+  assert(r.survey.prize);
+  assert.deepEqual(load(s), s);
+  const invalid = [
+    (q, r) => (r.mode = 0),
+    (q, r) => (r.result = 0),
+    (q) => (q.seed = 2 ** 32),
+    (q) => (q.events[0][2] = 2),
+    (q) => (q.events[1][0] = -1),
+    (q) => q.events.splice(1, 0, q.events[0]),
+    (q) => q.events.at(-1)[0]++,
+    (q) => q.events.pop(),
+    (q) => (q.events.find((e) => e[1] === W.codes.quiet)[2] = 9),
+    (q) =>
+      q.events.splice(
+        q.events.findIndex((e) => e[1] === W.codes.encounter),
+        1,
+      ),
+    (q) => (q.samples[0][0] = 1),
+    (q) => (q.samples[0][1] = 0),
+    (q) => (q.samples[0][1] = 2 ** 51),
+    (q) => (q.samples[1][1] = q.samples[0][1] + 27),
+    (q) => q.samples.at(-1)[1]--,
+    (q) => q.samples.pop(),
+    (q) => q.samples.push(q.samples.at(-1)),
+    (q) => (q.samples = Array(W.capacity + 1).fill([0, 1])),
+    (q) => (q.prize[0] = 0),
+    (q) => (q.prize[1] = 4),
+    (q) => (q.prize[2] = 99),
+    (q) => (q.prize[3] = -1),
+    (q) => (q.prize[4] = 2),
+    (q) => (q.prize[5] = 101),
+    (q) => (q.prize[10] = 9),
+    (q) => (q.prize[11] = null),
+    (q) => (q.prize[14] = q.prize[11]),
+    (q) => (q.prize[15] = 0),
+    (q) => (q.prize[16] = 101),
+    (q) => q.prize.pop(),
+    (q) => (q.night[0] = 3),
+    (q, r) => (q.night[2] = r.parries + 1),
+    (q) => delete q.night,
+    (q) => delete q.prize,
+    (q) => (q.extra = "text"),
+    (q, r) => (r.survey = null),
+  ];
+  for (const mutate of invalid) {
+    const bad = structuredClone(r);
+    mutate(bad.survey, bad);
+    assert.equal(J.valid([bad]), false, String(mutate));
+    assert.throws(() => load({ ...s, fights: [bad] }), /存档/, String(mutate));
   }
 });

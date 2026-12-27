@@ -1227,6 +1227,7 @@ const Frost = (() => {
       this.recall();
       this.provisionShip();
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      journal.mark(this);
       return true;
     }
     enterPrism(rank = 1) {

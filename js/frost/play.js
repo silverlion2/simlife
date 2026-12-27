@@ -1846,6 +1846,9 @@
       if (origin === "mark") {
         tab = 1;
         wardrobe.hunt = FrostHallmarkUI.draft(game);
+      } else if (origin?.wornGear && s.equip.includes(origin.wornGear)) {
+        tab = 0;
+        wardrobe.slot = origin.wornGear.slot;
       } else if (origin?.huntGear) {
         tab = 1;
         wardrobe.stored = s.kits.chest.includes(origin.huntGear);
@@ -2317,12 +2320,26 @@
         el.content.querySelector('[data-act="battles"]')?.focus({ preventScroll: true });
         return;
       }
+      if (cmd === "battlePrize" && historyUI.chart && (n === 0 || n === 1)) {
+        const row = s.fights[n ? historyUI.compare : historyUI.index];
+        const piece = FrostWakeLog.locate(s, row, A);
+        if (!piece) return;
+        const worn = s.equip.includes(piece);
+        show("bag", worn ? { wornGear: piece } : { huntGear: piece });
+        const choice = worn ? '[data-act="outfit:' + piece.slot + '"]' : ".loot-grid .chosen";
+        const selectedPiece = el.content.querySelector(choice);
+        selectedPiece?.scrollIntoView({ block: "nearest" });
+        selectedPiece?.focus({ preventScroll: true });
+        return;
+      }
       if (cmd === "battlePick") FrostBattles.pick(historyUI, s.fights, n);
       else if (cmd === "battleCompare" && (n === -1 || (s.fights[n] && n !== historyUI.index)))
         historyUI.compare = n;
       else if (cmd === "battleMode") {
         historyUI.gear = n === 1;
         historyUI.vigil = n === 2;
+        historyUI.chart = n === 3 && !!s.fights[historyUI.index]?.survey;
+        historyUI.tick = -1;
       } else if (cmd === "battleSlot" && A.slots[n]) historyUI.slot = n;
       else return;
       refreshLedger(false);

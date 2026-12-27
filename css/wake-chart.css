@@ -1,0 +1,518 @@
+/* F9 • coast and logbook share the same time cursor. */
+#content .jr-tools:has([data-act="battleMode:3"]) > div {
+  display: flex;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+#content .jr-tools:has([data-act="battleMode:3"]) button {
+  padding-inline: clamp(7px, 1vw, 13px);
+}
+.wc-chart {
+  position: relative;
+  --tone: #f2c57d;
+  --leaf: #c9a570;
+  --side: min(47%, clamp(234px, 41.7vh, 358px));
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 10px 16px;
+  margin: 12px 0 0;
+  isolation: isolate;
+}
+.wc-map {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1/1.085;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, #0004, transparent 12% 88%, #0004),
+    linear-gradient(180deg, #100e0f11 0 84%, #100d0a 92%),
+    radial-gradient(ellipse at 46% 50%, #48352990, #151216 75%, #100e11);
+  border: 1px solid #8b7045;
+  box-shadow:
+    0 1px 5px #000a,
+    inset 0 0 0 2px #14100c,
+    inset 0 0 0 3px #7562454f;
+  container-type: inline-size;
+}
+.wc-map::before {
+  content: "";
+  position: absolute;
+  inset: 3.5% 3.5% 11%;
+  border: 1px solid #f5cb8124;
+  background:
+    repeating-conic-gradient(from 13deg, #ffeabf0a 0 0.1deg, transparent 0.15deg 11.25deg),
+    radial-gradient(
+      circle closest-side,
+      transparent 84%,
+      #ffd89416 84.4% 84.9%,
+      transparent 85.5% 89%,
+      #ffd89422 89.25% 89.55%,
+      transparent 90%
+    );
+}
+.wc-map svg,
+.wc-cells {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  fill: none;
+}
+.wc-room {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 18.8%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid #867356;
+  background: #19171a;
+  box-shadow:
+    0 0 0 2px #100d0c,
+    0 0 0 3px #ac8b5147,
+    inset 0 0 12px #000b;
+}
+.wc-room.mist {
+  border-style: dotted;
+  border-color: #92887372;
+  background: #100f12;
+}
+.wc-room.mist span {
+  display: none;
+}
+.wc-room .ws-fog {
+  font: italic 7cqw Georgia;
+  color: #756856;
+}
+.wc-room .ws-cut {
+  border-radius: 50%;
+  position: absolute;
+  width: 98%;
+  opacity: 0.68;
+}
+.wc-room.visited .ws-cut,
+.wc-room.lit .ws-cut {
+  opacity: 1;
+}
+.wc-room.lit {
+  background: #122324;
+  border-color: #a5c6a6;
+  box-shadow:
+    0 0 0 2px #0b1114,
+    0 0 0 3px #957543b3,
+    inset 0 0 12px #6ed4953b;
+}
+.wc-room span {
+  position: absolute;
+  top: calc(100% + 3px);
+  white-space: nowrap;
+  font: clamp(11px, 4.1cqw, 14px)/1.3 var(--serif);
+  color: #c7bda9;
+  text-shadow:
+    0 1px 3px black,
+    0 0 3px black;
+}
+.wc-room.lit span {
+  color: #b4e6ce;
+}
+.wc-ink {
+  filter: drop-shadow(0 1px 1px #080809) drop-shadow(0 0 2px #0009);
+}
+.wc-step {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wc-step.wc-hero {
+  stroke-width: 2.5;
+  stroke: #ffdc86;
+}
+.wc-step.wc-foe {
+  stroke-width: 2.8;
+  stroke: #ff6b50;
+  stroke-dasharray: 3 3;
+}
+.wc-here {
+  color: #ffdb76;
+}
+.wc-pursuer {
+  color: #ff674c;
+}
+.wc-ink circle {
+  fill: #110e12;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.wc-ink g path {
+  fill: currentColor;
+}
+.wc-bands {
+  position: absolute;
+  inset: auto 4% 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 7.85%;
+  border-top: var(--jr-rule);
+  font-size: clamp(12px, 4cqw, 14px);
+  color: #e8c087;
+}
+.wc-bands b {
+  color: #f8e3c0;
+  font: 600 1.05em var(--serif);
+}
+.wc-bands span:last-child {
+  color: #a9e9c6;
+}
+.wc-bands span.hurt:last-child {
+  color: #ff8e75;
+}
+.wc-book {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.wc-summary,
+.wc-head,
+.wc-items header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font: 600 15px/1.55 var(--serif);
+  color: var(--gold);
+  border-bottom: var(--jr-rule);
+  padding: 4px 5px 7px;
+}
+.wc-summary span,
+.wc-items header small {
+  color: #c5c6c6;
+  font: 13px/1.45 var(--sans);
+}
+.wc-marks {
+  position: relative;
+  height: 0;
+  flex: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #906d43 #14151a;
+}
+#content .wc-marks button {
+  display: grid;
+  grid-template-columns: 69px minmax(0, 1fr) 45px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 12px 7px 9px;
+  text-align: left;
+  color: #e1e4e0;
+  font: 14px/1.25 var(--sans);
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  border-bottom: 1px solid #98815a26;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#content .wc-marks button:is(:hover, :focus-visible, [aria-current]) {
+  color: #f6e6c4;
+  border-left-color: #d7aa6c;
+  background: linear-gradient(95deg, #93632f6e, #5841255c);
+  outline-offset: -2px;
+}
+.wc-moment.entry span {
+  color: #b9c4ce;
+}
+.wc-moment.peal span {
+  color: #ffd37d;
+}
+.wc-moment.danger span {
+  color: #ff9172;
+}
+.wc-moment em,
+.wc-moment time {
+  color: #bec6c9;
+  font: 13px/1.4 var(--sans);
+}
+.wc-moment em {
+  text-align: right;
+  color: #abcab7;
+}
+#content .wc-book .wc-loot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 59px;
+  text-align: left;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid #b48e51aa;
+  box-shadow: none;
+  background: linear-gradient(115deg, #382c22, #201c1a);
+}
+#content .wc-book button.wc-loot:is(:hover, :focus-visible) {
+  border-color: var(--tone);
+  background: #392b21;
+}
+#content .wc-book .wc-loot > b {
+  margin-left: auto;
+  color: #ffdc92;
+  font-size: 14px;
+}
+#content .wc-book .wc-loot small {
+  display: block;
+  color: #d0c8bd;
+  font: 13px/1.4 var(--sans);
+}
+.wc-loot strong {
+  font: 600 16px/1.45 var(--serif);
+}
+.wc-deck {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 14px/1.3 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #c5c8ce;
+}
+#content .wc-chart .wc-deck button,
+#content .wc-head button {
+  padding: 4px 9px;
+  min-height: 31px;
+  color: #ffd597;
+  font: 600 14px/1.2 var(--serif);
+  border-color: #907244;
+}
+#content .wc-chart .wc-deck button:is(.wc-prev, .wc-next) {
+  font: 21px/1 Georgia;
+  padding-inline: 10px;
+}
+.wc-deck .wc-rate {
+  min-width: 42px;
+}
+.wc-time {
+  color: #ffdf91;
+  min-width: 62px;
+  text-align: center;
+}
+.wc-seek {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+#wakeTime {
+  margin: 0;
+  width: 100%;
+  cursor: pointer;
+  height: 20px;
+  appearance: none;
+  background: linear-gradient(90deg, #deb879 var(--progress), #584636 var(--progress)) center/100% 3px
+    no-repeat;
+}
+#wakeTime::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: #fbe0a7;
+  border: 2px solid #855f30;
+  box-shadow: 0 0 3px #000;
+}
+
+.wc-items:not([hidden]) {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  min-height: 0;
+  background: #111720;
+  background-image: radial-gradient(ellipse at left top, #2c2926, #10161e 90%);
+  border: 1px solid #856942;
+  padding: 3px 12px 12px;
+  z-index: 2;
+}
+.wc-head {
+  font-size: 18px;
+}
+.wc-pieces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  gap: 14px;
+  padding-inline: 1px;
+  scrollbar-color: #967746 transparent;
+  scrollbar-width: thin;
+}
+.wc-items.pairing .wc-pieces {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wc-pieces header {
+  padding: 5px 2px;
+  font-size: 15px;
+  border: none;
+}
+#content .wc-pieces .dossier {
+  margin: 0;
+  padding: 9px;
+  min-width: 0;
+}
+#content .wc-pieces .dossier ul {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1px;
+  font-size: 13px;
+  margin: 5px 0;
+}
+#content .wc-pieces .dossier ul li {
+  font-size: 13px;
+}
+#content .wc-pieces .dossier .gear-heading b {
+  font-size: 17px;
+}
+/* Use the area behind the selected outing when the roll is open. */
+.jr-main:has(.wc-chart) {
+  position: relative;
+}
+.wc-chart:has(#wakeItems:not([hidden])) {
+  position: static;
+}
+.wc-chart #wakeItems {
+  top: 43px;
+  bottom: 0;
+}
+.wc-head small {
+  font: 13px var(--sans);
+  color: var(--jr-muted);
+}
+#content .wc-pieces header button {
+  font: 13px/1.35 var(--sans);
+  color: #ffde99;
+  padding: 3px 8px;
+  box-shadow: none;
+  background: #201c17;
+}
+#content .wc-pieces header button:hover {
+  background: #502d17;
+  border-color: var(--gold);
+}
+#content .wc-pieces .gear-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#content .wc-pieces .gear-heading small {
+  display: block;
+  font-size: 13px;
+  color: #d0c8bd;
+}
+#content .wc-pieces .dossier .main-line {
+  padding: 5px 0 4px;
+  font-size: 14px;
+  margin: 3px 0;
+}
+#content .wc-pieces .dossier li small {
+  line-height: 1.55;
+}
+#content .wc-pieces .dossier .socket-info {
+  padding: 4px 0 1px;
+}
+#content .wc-pieces .dossier .family-line,
+#content .wc-pieces .dossier .relic-line {
+  line-height: 1.42;
+}
+@media (max-width: 1080px) {
+  .wc-chart {
+    --side: min(45.5%, clamp(234px, 41.7vh, 332px));
+    gap: 8px 10px;
+  }
+  .wc-summary {
+    font-size: 14px;
+  }
+  .wc-summary span {
+    font-size: 12px;
+  }
+  #content .wc-marks button {
+    font-size: 13px;
+    grid-template-columns: 58px minmax(0, 1fr) 40px;
+    padding: 5px 6px;
+  }
+  .wc-moment em,
+  .wc-moment time {
+    font-size: 12px;
+  }
+  #content .wc-book .wc-loot {
+    gap: 9px;
+    padding: 5px 6px;
+  }
+  #content .wc-book .wc-loot small {
+    font-size: 12px;
+  }
+  .wc-deck {
+    gap: 5px;
+  }
+}
+@media (max-height: 690px) {
+  #window[data-page="battles"].wide:has(.wc-chart) {
+    max-height: 94dvh;
+    padding-block: 12px;
+  }
+  #window[data-page="battles"] #content:has(.wc-chart) {
+    margin-top: 4px;
+  }
+  #content:has(.wc-chart) .jr-footer {
+    padding-top: 4px;
+    margin-top: 3px;
+  }
+  #content:has(.wc-chart) .jr-tools button {
+    padding-block: 4px;
+  }
+  #content:has(.wc-chart) .jr-kicker {
+    height: 28px;
+  }
+  #content:has(.wc-chart) .jr-card {
+    min-height: 50px;
+    padding-block: 4px;
+  }
+  #content:has(.wc-chart) .jr-nav {
+    gap: 4px;
+  }
+  #content:has(.wc-chart) .jr-hero {
+    padding-block: 2px;
+  }
+  .wc-chart {
+    margin-top: 7px;
+    row-gap: 7px;
+  }
+  .wc-summary {
+    padding-block: 2px 5px;
+  }
+  #content .wc-marks button {
+    padding-block: 5px;
+  }
+  .wc-chart #wakeItems {
+    top: 35px;
+    padding: 1px 8px 7px;
+  }
+  .wc-chart .wc-head {
+    padding: 2px 4px;
+  }
+  .wc-chart .wc-pieces header {
+    padding-block: 4px;
+  }
+  #content .wc-pieces .dossier {
+    padding: 7px 9px;
+  }
+  #content .wc-pieces .dossier ul {
+    margin: 2px 0;
+  }
+  #content .wc-pieces .dossier .arm-icon {
+    width: 39px;
+    height: 39px;
+  }
+}

@@ -7,7 +7,7 @@ const FrostBattles = (() => {
   const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
-  const mode = (r) => scenes[r.mode] + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
+  const mode = (r) => (r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
     r.mode === 10 ? "逆光镜厅 · " + FrostPrism.tiers[r.tier - 1] :
     r.mode === 9 ? "沉锚号 · 霍岑" :
@@ -28,7 +28,7 @@ const FrostBattles = (() => {
   const band = (r) =>
     (r.band === 5 ? "原装" : A.stations[r.band]) +
     (r.suit[0][1] === 3 ? " · " + A.fletching.styles[r.arrows?.[0] ?? 0].name : "");
-  const same = (r, b) => r.mode === b.mode && r.zone === b.zone && r.tier === b.tier && r.night?.[0]===b.night?.[0];
+  const same = FrostWakeLog.matching;
   const state = () => ({
     index: 0,
     compare: -1,
@@ -36,12 +36,16 @@ const FrostBattles = (() => {
     gear: false,
     vigil: false,
     stop: -1,
+    chart: false,
+    tick: -1,
     fromBag: false,
   });
   function pick(u, list, index) {
     if (!list[index]) return;
     u.index = index;
     u.stop = -1;
+    u.tick = -1;
+    if (!list[index].survey) u.chart = false;
     u.compare = J.similar(list, index);
   }
   function open(u, g, fromBag) {
@@ -77,7 +81,7 @@ const FrostBattles = (() => {
       .map((r, i) =>
         i === u.index
           ? ""
-          : `<option value="${i}" ${i === u.compare ? "selected" : ""}>#${i + 1} ${name(r)} ${r.tier}${r.mode === 2 ? "层" : "阶"} · ${weapon(r.grip)} · ${outcomes[r.result]}</option>`,
+          : `<option value="${i}" ${i === u.compare ? "selected" : ""}>#${i + 1} ${r.survey?.night ? "夜渡 " : ""}${name(r)} ${r.tier}${r.mode === 2 ? "层" : "阶"} · ${weapon(r.grip)}${r.survey?.night ? "" : " · "+outcomes[r.result]}</option>`,
       )
       .join("");
     return `<label class="jr-compare">对照 <select id="battleCompare" ${options ? "" : "disabled"}><option value="-1">${u.gear ? "当前穿戴" : "不比较"}</option>${options}</select></label>`;
@@ -87,7 +91,7 @@ const FrostBattles = (() => {
       b = list[u.compare];
     const alt = b ? `#${u.compare + 1} ${weapon(b.grip)} · ${band(b)}` : "";
     return `<div class="jr-tools">
- <div>${btn("battleMode:0", "交锋回顾", !u.gear && !u.vigil ? "active" : "")}${btn("battleMode:2", "守势复盘", u.vigil ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}</div>${selector(list, u)}
+ <div>${btn("battleMode:0", "交锋回顾", !u.gear && !u.vigil && !u.chart ? "active" : "")}${btn("battleMode:2", "守势复盘", u.vigil ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}${r.survey ? btn("battleMode:3", "航迹", u.chart ? "active" : "") : ""}</div>${selector(list, u)}
  </div><div class="jr-hero">
  ${icon(r, 0)}<div><div>${outcome(r)}<strong>${name(r)}</strong>　${mode(r)}</div>
  <small>Lv.${r.level}　${weapon(r.grip)} · ${band(r)}　${r.kills} 击杀　${r.draws} 换手</small></div>
@@ -273,11 +277,12 @@ const FrostBattles = (() => {
       `<div class="jr-body">${navigation(list, u, btn)}
  <section class="jr-main" style="--jr-zone:${Frost.zones[r.zone].color}">
  ${heading(list, u, btn)}
- ${u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
- </section></div><div class="jr-footer"><small>${b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
+ ${u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
+ </section></div><div class="jr-footer"><small>${u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
       true,
     );
-    if (u.vigil) FrostVigil.activate(r, u);
+    if (u.chart) FrostWakeChart.activate(r, u);
+    else if (u.vigil) FrostVigil.activate(r, u);
     else if (!u.gear) activate(r);
     const picker = document.getElementById("battleCompare");
     picker.onchange = () => dispatch("battleCompare:" + picker.value);

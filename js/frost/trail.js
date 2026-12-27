@@ -500,6 +500,7 @@ const FrostTrail = (() => {
     instrument,
     channel,
     make,
+    reveal,
     nearest,
     inside,
     line,

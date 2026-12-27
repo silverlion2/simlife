@@ -33,6 +33,33 @@ async function inspect({ open, ready, act, saved, shot, key, check }) {
   const wait = (q) => p.waitForSelector(q, { state: "visible" });
   const focus = (a) => p.evaluate((a) => document.activeElement?.dataset.act === a, a);
   const save0 = await saved(p);
+  // The outing above left a physical prize in the player's real
+  // inventory. Its read-only chart must lead to this exact piece.
+  const first = save0.fights[0];
+  const W = require("../../js/frost/wake-log");
+  const A = require("../../js/frost/arsenal");
+  const prize = W.locate(save0, first, A);
+  assert(prize);
+  await press("F9");
+  await cmd("battleMode:3");
+  await wait("#wakeTime");
+  assert.match(await p.textContent(".jr-hero"), /夜渡/);
+  assert.equal(await p.locator("#wakeTime").inputValue(), String(first.ms));
+  await p.locator("#wakeTime").press("Home");
+  assert.equal(await p.locator("#wakeTime").inputValue(), "0");
+  assert.equal(await p.locator(".wc-room.lit").count(), 1);
+  await p.locator(".wc-moment.peal").first().click();
+  assert.match(await p.textContent('.wc-moment[aria-current="true"]'), /灯火破甲/);
+  await shot(p, "walk-log");
+  await p.locator("button.wc-loot").click();
+  await wait("#wakeItems .dossier");
+  assert((await p.textContent("#wakeItems")).includes(prize.name));
+  await cmd("battlePrize:0");
+  await wait(".loot-grid .chosen");
+  assert((await p.locator(".loot-grid .chosen").getAttribute("title")).includes(prize.name));
+  await press("Escape");
+  await p.waitForSelector("#veil", { state: "hidden" });
+  assert.deepEqual((await saved(p)).fights, save0.fights);
   await press("n");
   await cmd("isle:1");
   await cmd("knell:0");

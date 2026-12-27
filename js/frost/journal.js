@@ -4,6 +4,7 @@
 const FrostJournal = (() => {
   const gear = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const cargo = typeof module !== "undefined" ? require("./crates") : FrostCrates;
+  const log = typeof module !== "undefined" ? require("./wake-log") : FrostWakeLog;
   const limit = 6,
     capacity = 40;
   const counters = [
@@ -380,6 +381,7 @@ const FrostJournal = (() => {
     const b = g.trace;
     if (!b.start) b.start = loadout(g);
     const ms = positive(g.time * 1000);
+    if (g.trail) log.note(g, ms, end);
     if (!end && ms < b.next) return;
     const t = g.tally;
     const row = [ms, hp(g), positive(sum(t.dealt)), positive(sum(t.wounds)), g.breaks, t.gaps, grip(g)];
@@ -431,6 +433,7 @@ const FrostJournal = (() => {
       wounds: t.wounds.map(positive),
       frames: b.frames.map((row) => row.slice()),
       guard: guardRecord(g),
+      ...(g.trail ? { survey: log.receipt(g) } : {}),
       ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
       ...(g.prism ? {prism:[g.prism.copies,g.prism.returned,g.prism.missed,
         g.prism.parries,g.prism.turnedDamage,g.prism.mask].map(positive)} : {}),
@@ -467,7 +470,7 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows","night","deck","prism"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey"].filter((key) => r[key] !== undefined)
             .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
@@ -530,6 +533,7 @@ const FrostJournal = (() => {
       prev = a;
     }
     return (
+      (r.survey === undefined || log.valid(r, gear)) &&
       prev[0] === r.ms &&
       prev[2] === total(r) &&
       prev[3] === loss(r) &&
@@ -541,7 +545,7 @@ const FrostJournal = (() => {
   function similar(list, index) {
     const a = list[index];
     if (!a) return -1;
-    return list.findIndex((b, i) => i > index && b.zone === a.zone && b.tier === a.tier && b.mode === a.mode && b.night?.[0]===a.night?.[0]);
+    return list.findIndex((b, i) => i > index && log.matching(a, b));
   }
   function slice(r, i) {
     const a = r.frames[i],

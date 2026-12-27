@@ -116,6 +116,8 @@ const FrostKnell = (() => {
       /** @type {any[]} */ waves: [],
       tolls: 0,
       returns: 0,
+      perfect: 0,
+      firstParry: false,
       unbound: false,
       lured: false,
       spent: false,
@@ -294,6 +296,8 @@ const FrostKnell = (() => {
     // A perfect shield counter can kill before hurt() returns. It
     // still earned the extra socket, but must never hit a corpse.
     if (via === "parry" && n.state === "quiet" && e?.hp <= 0) {
+      if (!n.unbound) n.firstParry = true;
+      n.perfect++;
       n.returns++;
       n.unbound = true;
       signal(g, via, point);
@@ -301,6 +305,10 @@ const FrostKnell = (() => {
     }
     if (n.state !== "duel" || !e || e.hp <= 0) return;
     const light = via === "lamp";
+    if (via === "parry") {
+      if (!n.unbound) n.firstParry = true;
+      n.perfect++;
+    }
     if (light) n.lured = true;
     else n.returns++;
     n.unbound = true;

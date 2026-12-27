@@ -264,5 +264,5 @@ const FrostWaystones = (() => {
     const root = document.querySelector("#content .ws-layout");
     if (root) listen(root, g);
   }
-  return { panel, plot };
+  return { panel, plot, art, icon, bridges, name, axis };
 })();
