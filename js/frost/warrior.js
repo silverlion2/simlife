@@ -2317,7 +2317,8 @@ Art.warrior = (() => {
       clock = t;
       run += ((stride ? 1 : 0) - run) * (1 - Math.exp(-Math.max(0, dt) * 22));
       lastStep = unit.walk;
-      const gait = soles?.begin(unit, t);
+      const stance = p.knell ? Art.knell.stance(unit, t, actor.userData.bind) : unit;
+      const gait = soles?.begin(stance, t);
       if (gait) run = gait.run;
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
@@ -2334,10 +2335,10 @@ Art.warrior = (() => {
         !unit.wind &&
         unit.swing > 0
       );
-      const checked = !hero && (!!bind?.normal || spentCut);
-      const ringing = p.knell && Art.knell.ringing(world);
+      // The warden has a separate bell hand and a rigid, fitted axe.
+      const checked = !hero && (!!bind?.normal || spentCut || !!p.knell);
       const time =
-          checked || spell || ringing || (boss && unit.spellDue)
+          checked || spell || (boss && unit.spellDue)
             ? 0
             : Math.max(0, Math.min(1, unit.swing / (boss ? 0.55 : 0.32))),
         thrust = Math.sin(pi * time);
@@ -2352,7 +2353,7 @@ Art.warrior = (() => {
       const lift = heavy ? Math.sin(Math.min(1, progress * 1.57) * pi) * windup : 0;
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
-      actor.rotation.y = unit.angle;
+      actor.rotation.y = stance.angle;
       body.position.x = gait?.hip || 0;
       body.position.z = 0;
       if (actor.userData.resting) {
@@ -2453,6 +2454,8 @@ Art.warrior = (() => {
         arms[1].upper.rotation.z -= 0.061 * yaw * free;
       }
       if (!hero && !boss && !studio) Art.foeTailor.poise(arms, mage, unit);
+      // Leave room beside the leading thigh for the axe pommel.
+      if (p.knell && !studio) arms[0].weapon.rotation.z -= 0.164;
       if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit, run);
       const crossing = hero && unit.cut?.crossing;
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
@@ -2515,7 +2518,7 @@ Art.warrior = (() => {
         (boss && !!actor.userData.bind) ||
         (unit.buckler?.lift > 0 && unit.buckler.hp > 0) ||
         spellGrip;
-      if (fixedGrip) soles?.place(unit);
+      if (fixedGrip) soles?.place(stance);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
       if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false, checked);
       if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p, spentCut);
@@ -2553,8 +2556,12 @@ Art.warrior = (() => {
         Art.bindSteel.brace(unit, body, upper, head, arms, crowded);
       if (gait && !unit.cut && !unit.action && !fixedGrip) {
         // Let a hard stop catch the chest a moment after the heel.
-        upper.rotation.x += gait.lean + 0.386 * gait.compression;
-        upper.rotation.z += gait.bank;
+        // A braced warden already fitted both shoulders to the contact.
+        // Adding the braking lean now can move the edge off the shield.
+        if (!p.knell || !bind) {
+          upper.rotation.x += gait.lean + 0.386 * gait.compression;
+          upper.rotation.z += gait.bank;
+        }
         head.rotation.x -= 0.31 * gait.lean;
         head.rotation.z -= 0.453 * gait.bank;
       }
@@ -2571,7 +2578,8 @@ Art.warrior = (() => {
         for (const arm of arms) grip(arm, p.vault);
       }
       if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
-      if (!fixedGrip) soles?.place(unit);
+      if (p.knell && !studio) Art.knell.recover(actor, unit, t, world);
+      if (!fixedGrip) soles?.place(stance);
       // The pole and short blades test the current tassets. A knee can
       // lift one plate across the old grip between consecutive frames.
       if (!studio) skirt(actor, upper, legs, unit, t, run);

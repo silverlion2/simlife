@@ -33,6 +33,271 @@ Art.belfry = (() => {
       ratio,
       n,
     );
+  // Each row runs from the split at the nose to the cheek pivot. The
+  // lower corners, eye line and brow deliberately stamp different dies.
+  const dies = [
+    [
+      [
+        [0, -0.23, 0.166],
+        [0.086, -0.152, 0.154],
+        [0.144, -0.102, 0.102],
+        [0.182, -0.063, 0.044],
+      ],
+      [
+        [0, -0.016, 0.272],
+        [0.085, 0.017, 0.231],
+        [0.146, 0.047, 0.146],
+        [0.181, 0.055, 0.061],
+      ],
+      [
+        [0, 0.035, 0.26],
+        [0.083, 0.064, 0.229],
+        [0.147, 0.084, 0.144],
+        [0.172, 0.079, 0.061],
+      ],
+      [
+        [0, 0.143, 0.191],
+        [0.091, 0.172, 0.155],
+        [0.154, 0.126, 0.099],
+        [0.164, 0.091, 0.04],
+      ],
+    ],
+    [
+      [
+        [0, -0.186, 0.181],
+        [0.102, -0.178, 0.167],
+        [0.148, -0.138, 0.114],
+        [0.183, -0.088, 0.041],
+      ],
+      [
+        [0, 0.013, 0.246],
+        [0.099, 0.017, 0.222],
+        [0.151, 0.026, 0.157],
+        [0.178, 0.035, 0.063],
+      ],
+      [
+        [0, 0.052, 0.268],
+        [0.098, 0.055, 0.239],
+        [0.161, 0.068, 0.156],
+        [0.181, 0.076, 0.061],
+      ],
+      [
+        [0, 0.144, 0.203],
+        [0.107, 0.142, 0.166],
+        [0.155, 0.118, 0.094],
+        [0.174, 0.094, 0.043],
+      ],
+    ],
+    [
+      [
+        [0, -0.232, 0.175],
+        [0.08, -0.187, 0.167],
+        [0.137, -0.167, 0.114],
+        [0.182, -0.099, 0.045],
+      ],
+      [
+        [0, 0.026, 0.241],
+        [0.083, 0.012, 0.226],
+        [0.141, 0.024, 0.152],
+        [0.178, 0.051, 0.067],
+      ],
+      [
+        [0, 0.098, 0.242],
+        [0.083, 0.058, 0.229],
+        [0.148, 0.067, 0.149],
+        [0.178, 0.079, 0.065],
+      ],
+      [
+        [0, 0.232, 0.11],
+        [0.082, 0.167, 0.138],
+        [0.15, 0.124, 0.102],
+        [0.163, 0.094, 0.049],
+      ],
+    ],
+  ];
+  const between = (a, b, t, offset = 0) => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t + offset,
+  ];
+  function side(f, s, c, points, ao) {
+    // Keep the same diagonal on both sides of a folded quad.
+    if (s < 0) {
+      [points[0], points[2]] = [points[2], points[0]];
+      if (ao) [ao[0], ao[2]] = [ao[2], ao[0]];
+    }
+    f.face(c, points, undefined, ao);
+  }
+  // The vent is cut into the lower visor. Its lip, inner wall and dark
+  // back plate follow the same four corners on both sides of the jaw.
+  function breath(f, s, p, lower, upper) {
+    const z = p.zone;
+    const count = [3, 4, 3][z];
+    const wall = alloy([0x403b2b, 0x2f1d17, 0x323949][z]);
+    const at = (x, t, d = 0) => between(between(lower[0], lower[1], x), between(upper[0], upper[1], x), t, d);
+    const panel = (c, points, ao) => side(f, s, c, points, ao);
+    for (let i = 0; i < count; i++) {
+      const a = i / count,
+        b = (i + 1) / count,
+        h = (a + b) / 2;
+      const bottom = z === 1 ? 0.17 : 0.14 + 0.059 * i;
+      const top = z === 1 ? 0.741 - 0.036 * (i % 2) : z === 2 ? 0.893 - 0.08 * i : 0.74 + 0.037 * i;
+      const width = [0.071, 0.061, 0.083][z],
+        k = z === 0 ? 0.013 : width;
+      const m = z === 0 ? 0.032 : 0;
+      const pts = [
+        at(h - k - m, bottom),
+        at(h + k - m, bottom),
+        at(h + width, top - 0.081),
+        at(h - width, top - 0.081),
+      ];
+      const [l, r, u, v] = pts;
+      if (z !== 1) pts.splice(3, 0, at(h, top));
+      const base = at(a, 0),
+        nose = at(b, 0),
+        left = at(a, 1),
+        right = at(b, 1);
+      panel(p.steel, [base, nose, r, l], [0.74, 0.71, 0.47, 0.52]);
+      panel(p.steel, [base, l, v, left], [0.86, 0.95, 0.95, 0.84]);
+      panel(p.steel, [r, nose, right, u], [0.61, 0.84, 0.93, 0.49]);
+      if (z === 1) panel(p.steel, [u, right, left, v], [0.79, 0.96, 0.91, 0.82]);
+      else {
+        const spire = pts[3];
+        panel(p.steel, [u, right, spire], [0.79, 0.96, 0.95]);
+        panel(p.steel, [right, left, spire], [0.94, 0.95, 1]);
+        panel(p.steel, [left, v, spire], [0.92, 0.8, 1]);
+      }
+      const inset = pts.map((q) => between(q, q, 0, -0.014));
+      for (let j = 0; j < pts.length; j++) {
+        const n = (j + 1) % pts.length;
+        panel(j === 0 ? p.edge : wall, [pts[j], pts[n], inset[n], inset[j]], [1, 0.89, 0.19, 0.16]);
+      }
+      panel(dark, [inset[0], inset[1], inset[2], inset.at(-1)]);
+      if (z !== 1) panel(dark, [inset[2], inset[3], inset[4]]);
+      if (z === 1)
+        panel(lit(i % 2 ? 0x964021 : 0xcd5827), [
+          at(h - 0.022, bottom, -0.012),
+          at(h + 0.019, bottom, -0.012),
+          at(h + 0.023, top - 0.156, -0.011),
+          at(h - 0.026, top - 0.122, -0.011),
+        ]);
+    }
+  }
+  function visor(f, p, d) {
+    const z = p.zone,
+      r = (x, y, z) => [d * x, y, z];
+    const [jaw, sill, rim, cap] = dies[z].map((row) => row.map((v) => r(...v)));
+    breath(f, d, p, jaw, sill);
+    const fill = (c, ...pts) => side(f, d, c, pts);
+    const band = z === 1 ? bronze : p.edge;
+    const shade = chased([0x555643, 0x443632, 0x465065][z]);
+    for (let i = 0; i < 3; i++) {
+      const k = i + 1;
+      if (i) fill(i === 1 ? p.steel : shade, jaw[i], jaw[k], sill[k], sill[i]);
+      const low = between(sill[i], sill[k], 0, -0.008),
+        high = between(sill[k], sill[i], 0, -0.008);
+      fill(dark, sill[i], sill[k], high, low);
+      fill(dark, low, high, rim[k], rim[i]);
+      if (i < 2) {
+        const arc = (t, u) => between(between(sill[i], sill[k], t), between(rim[i], rim[k], t), u, -0.003);
+        const start = i ? 0 : 0.207,
+          end = i ? 0.864 : 1;
+        const width = z === 1 ? 0.313 : z === 2 ? 0.223 : 0.198;
+        fill(
+          lit(p.gem),
+          arc(start, i ? 0.42 - width : 0.417),
+          arc(end, i ? 0.54 : 0.42 - width),
+          arc(end, i ? 0.571 : 0.432 + width),
+          arc(start, i ? 0.432 + width : 0.487),
+        );
+      }
+      const edge = between(rim[i], cap[i], 0.169, 0.006),
+        outside = between(rim[k], cap[k], 0.169, 0.006);
+      fill(band, rim[i], rim[k], outside, edge);
+      side(f, d, i === 2 ? shade : p.steel, [edge, outside, cap[k], cap[i]], [0.56, 0.62, 0.97, 0.98]);
+      fill(shade, cap[i], cap[k], between(cap[k], cap[i], 0, -0.064), between(cap[i], cap[k], 0, -0.064));
+    }
+    if (d > 0) {
+      // Roll one continuous bead across the centre seam. The extra
+      // shoulder keeps the central point in the reduced display mesh.
+      const bead = (paint, size, row) => {
+        const [tip, cheek, temple, pin] = row;
+        const half = [between(tip, cheek, 0.34), cheek, temple, pin];
+        const far = half.map(([x, y, z]) => [-x, y, z]).reverse();
+        wire(f, paint, size, ...far, tip, ...half);
+      };
+      bead(band, z === 1 ? 0.012 : 0.0062, jaw);
+      bead(p.edge, z === 1 ? 0.008 : 0.0056, sill);
+    }
+    // The bottom return is a narrow rolled edge. It carries the cheek
+    // into a short skirt that overlaps the mail at the back of the neck.
+    const hem = [
+      jaw[3],
+      r(0.192, -0.102, -0.045),
+      r(0.175, -0.114, -0.127),
+      r(0.138, -0.129, -0.202),
+      r(0.073, -0.143, -0.248),
+      r(0, -0.157, -0.261),
+    ];
+    const rimline = [
+      between(jaw[3], sill[3], 0.651),
+      r(0.179, 0.012, -0.043),
+      r(0.161, 0.021, -0.115),
+      r(0.131, 0.031, -0.18),
+      r(0.069, 0.035, -0.225),
+      r(0, 0.043, -0.233),
+    ];
+    const rear = [
+      sill[3],
+      r(0.154, 0.061, -0.04),
+      r(0.119, 0.07, -0.112),
+      r(0.088, 0.078, -0.156),
+      r(0.057, 0.086, -0.171),
+      r(0, 0.102, -0.181),
+    ];
+    for (let i = 0; i < hem.length - 1; i++) {
+      const k = i + 1;
+      const a = between(hem[i], rimline[i], 0.126),
+        b = between(hem[k], rimline[k], 0.126);
+      fill(band, hem[i], hem[k], b, a);
+      side(f, d, shade, [a, b, rimline[k], rimline[i]], [0.69, 0.69, 0.91, 0.88]);
+      side(f, d, p.steel, [rimline[i], rimline[k], rear[k], rear[i]], [0.92, 0.93, 0.61, 0.69]);
+    }
+    // Recess the hinge head and carry its axis through the temple.
+    const y = z === 1 ? 0.049 : 0.062;
+    f.turn(
+      bronze,
+      d * 0.166,
+      y,
+      0.073,
+      [
+        [-0.013, 0.044],
+        [0.013, 0.044],
+        [0.026, 0.025],
+      ],
+      1,
+      8,
+      0,
+      0,
+      (-d * pi) / 2,
+    );
+    f.turn(
+      p.edge,
+      d * 0.192,
+      y,
+      0.073,
+      [
+        [0, 0.027],
+        [0.009, 0.019],
+        [0.012, 0.001],
+      ],
+      1,
+      5,
+      0,
+      0,
+      (-d * pi) / 2,
+    );
+  }
   function edge(f, rows, steel, gilt, d) {
     // Hollow-ground faces meeting at a thin silver edge. A second,
     // smaller bevel carries the light around the far side of the blade.
@@ -69,12 +334,14 @@ Art.belfry = (() => {
       }
     }
   }
+  // Height of the eye from the grip, shared with the clearance test.
+  const eye = [0.883, 0.982, 0.948];
   function weapon(f, p) {
     const z = p.zone,
       gilt = [bronze, brass, bright][z],
       plate = chased([0x847762, 0x8e7064, 0x8c949a][z]);
     const d = z === 0 ? 1 : -1;
-    const height = z === 0 ? 0.883 : z === 1 ? 0.982 : 0.948;
+    const height = eye[z];
     const thick = z === 1 ? 1.094 : 1;
     f.turn(
       hide(0x42291e),
@@ -372,5 +639,5 @@ Art.belfry = (() => {
     for (let i = 0; i < 3; i++)
       cuff(fore, i === 2 ? p.edge : p.steel, -0.312 - i * 0.023, 0.096 + i * 0.009, 0.027, 1.112);
   }
-  return { weapon, greaves, sleeve, tasset };
+  return { visor, weapon, eye, greaves, sleeve, tasset };
 })();

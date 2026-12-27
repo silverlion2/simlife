@@ -97,16 +97,15 @@ Art.bindSteel = (() => {
   // Closest points on a bounded shaft and the upright chest capsule.
   // If the lateral minimum lies past the hips/helm, re-project onto
   // that end cap in 3D. Flat hammer strokes often use this second case.
-  function ribs(base, axis, low, high) {
+  function ribs(base, axis, low, high, top = 2.087) {
     const flat = base.x * axis.x + base.z * axis.z;
     let t = min(high, max(low, -flat / (axis.x * axis.x + axis.z * axis.z + 1e-8)));
     const y = base.y + axis.y * t;
-    if (y < 0.724 || y > 2.087)
-      t = min(high, max(low, -flat - (base.y - (y < 0.724 ? 0.724 : 2.087)) * axis.y));
+    if (y < 0.724 || y > top) t = min(high, max(low, -flat - (base.y - (y < 0.724 ? 0.724 : top)) * axis.y));
     return (
       (base.x + axis.x * t) ** 2 +
       (base.z + axis.z * t) ** 2 +
-      (min(0, base.y + axis.y * t - 0.724) + max(0, base.y + axis.y * t - 2.087)) ** 2
+      (min(0, base.y + axis.y * t - 0.724) + max(0, base.y + axis.y * t - top)) ** 2
     );
   }
   function giant(options, tip, shoulder, upper, zone, prior, instrument, turning) {
@@ -192,7 +191,20 @@ Art.bindSteel = (() => {
       .setFromUnitVectors(rollAxis, d)
       .slerp(identity, 1 - scale);
   }
-  function choose(options, tip, shoulder, turning, zone) {
+  // The axe is reversed in the second and third districts. Check the
+  // broad cheek and both swept horns, first against the leaning chest
+  // and then against the upright hips. The cutting edge can catch
+  // a pauldron even when the shaft is clear of the chest.
+  function bit(base, axis, cross, zone, top) {
+    const axe = zone === 0;
+    base.addScaledVector(axis, Art.belfry.eye[zone]);
+    let width = ribs(base, cross, axe ? -0.38 : -0.231, axe ? 0.231 : 0.38, top);
+    base.addScaledVector(axis, -0.276);
+    width = min(width, ribs(base, cross, axe ? -0.351 : 0.224, axe ? -0.224 : 0.351, top));
+    base.addScaledVector(axis, 0.534);
+    return min(width, ribs(base, cross, axe ? -0.348 : 0, axe ? 0 : 0.348, top));
+  }
+  function choose(options, tip, shoulder, turning, zone, bell) {
     const axe = zone === 0;
     if (turning) chest.copy(landingRig.quaternion).invert().multiply(facing);
     let score = Infinity,
@@ -229,7 +241,19 @@ Art.bindSteel = (() => {
         cost += max(0, 0.467 ** 2 - stem) ** 2 * 2890;
         if (cost >= score) continue;
         let width = Infinity;
-        if (axe) {
+        if (bell) {
+          width = bit(base, shaft, crossbar, zone);
+          shaft.copy(o.axis).applyQuaternion(turning);
+          crossbar.copy(o.cross).applyQuaternion(turning);
+          const leg = min(
+            ribs(trial, shaft, -0.427, 1.219, 1.314),
+            bit(centre.copy(trial), shaft, crossbar, zone, 1.314),
+          );
+          cost += max(0, 0.423 ** 2 - leg) ** 2 * 4144;
+          // A low stop leaves the blade beside the leading knee. A full
+          // quarter roll here catches the rim of its cuisse.
+          cost += max(0, o.roll - 1.17) ** 2 * smooth((1.31 - tip.y) / 0.233) * 127;
+        } else if (axe) {
           base.addScaledVector(shaft, 0.813);
           width = ribs(base, crossbar, -0.531, 0.212);
           base.addScaledVector(shaft, -0.383);
@@ -287,15 +311,24 @@ Art.bindSteel = (() => {
   function intercept(view, x, z, hit, incoming, caught, stop, wound) {
     for (const [e, actor] of view.units) {
       if (e.x !== x || e.z !== z || !(e.swing > 0) || !actor.userData.canBind) continue;
+      // A short parry can be a weapon catch with no shield plane.
+      // Retain the approaching edge and broad wrist angle in that case.
+      const action = e.knell && actor.userData.bind;
+      const stroke = action && !stop && !wound ? action.style : undefined;
       actor.userData.bind = {
         hit: hit.clone(),
         angle: incoming,
-        normal: wound ? woundPlane(incoming, wound.id, wound.normal) : incomingPlane(view, stop),
-        stroke: wound?.id ?? stop?.stroke,
+        normal: wound
+          ? woundPlane(incoming, wound.id, wound.normal)
+          : stroke != null
+            ? woundPlane(incoming, stroke, incoming)
+            : incomingPlane(view, stop),
+        stroke: wound?.id ?? stop?.stroke ?? stroke,
         wound: !!wound,
         caught,
         solution: null,
       };
+      if (action) actor.userData.bind.wind = action.wind;
       break;
     }
   }
@@ -341,6 +374,10 @@ Art.bindSteel = (() => {
       contact = FrostFX.surface.intercept(view.hero, { block, angle: h.angle })?.world;
       surface.spot = spot;
       lock.normal = incomingPlane(view, block.stop);
+      if (e.knell && contact && !block.stop) {
+        const a = Math.atan2(h.x - e.x, h.z - e.z);
+        lock.normal = woundPlane(a, wind.id, a);
+      }
       if (contact && lock.normal) {
         lock.angle = Math.atan2(h.x - e.x, h.z - e.z);
         lock.eta = eta;
@@ -475,12 +512,13 @@ Art.bindSteel = (() => {
     gapVector = v(),
     elbowBase = v(),
     candidate = v(),
-    carryTarget = v();
+    carryTarget = v(),
+    hip = v();
   // Each candidate is a tangent plane of the chest capsule. Project the
   // wrist along its normal, then clamp the in-plane part of the arm to
   // the circle left by the two bone lengths. The back of a lord's broad
   // axe needs extra room to roll past the side of the helmet.
-  function outside(data, arm, upper, lock, age, large) {
+  function outside(data, arm, upper, lock, age, large, bell) {
     const points = (data.toolProfile ??= silhouette(data));
     chest.copy(upper.quaternion).invert();
     piece.copy(chest).multiply(orient);
@@ -489,10 +527,12 @@ Art.bindSteel = (() => {
     elbowBase.copy(arm.upper.position);
     gapVector.subVectors(centre, elbowBase).clampLength(0.158, 0.84);
     centre.copy(elbowBase).add(gapVector);
+    if (bell) hip.set(0, 0.986, 0).sub(upper.position).applyQuaternion(chest);
     let best = Infinity;
     for (const a of brims) {
-      const need =
-        (large && lock.stroke === 0 ? 0.419 : 0.381) + Math.max(0.781 * a.y, 2.08 * a.y) - centre.dot(a);
+      if (bell && (a.z < -0.001 || a.y > 0.617 || a.y < -0.617)) continue;
+      const broad = (large && lock.stroke === 0 ? 0.419 : 0.381) + Math.max(0.781 * a.y, 2.08 * a.y);
+      const need = (bell ? max(broad, 0.404 + hip.dot(a)) : broad) - centre.dot(a);
       let lower = -Infinity;
       for (let i = 0; i < points.length; i++) lower = max(lower, need - shade[i].dot(a));
       if (lower <= 0) return;
@@ -514,7 +554,14 @@ Art.bindSteel = (() => {
       }
     }
     if (best < Infinity) {
-      const x = lock.eta != null ? smooth((lock.eta - 0.013) / 0.03) : smooth((age - 0.001) / 0.021);
+      const x =
+        lock.eta != null
+          ? bell
+            ? smooth(lock.eta / 0.022)
+            : smooth((lock.eta - 0.013) / 0.03)
+          : bell && age < 0
+            ? 1
+            : smooth((age - 0.001) / 0.021);
       point.lerp(carryTarget.applyQuaternion(upper.quaternion).add(upper.position), x);
     }
   }
@@ -569,19 +616,27 @@ Art.bindSteel = (() => {
       return true;
     };
   }
-  function settle(data, arm, upper, t, lock, age, w, large) {
+  function settle(data, arm, upper, t, lock, age, w, large, bell, yaw) {
     const old = data.carry;
     const hold = old ?? (data.carry = { pos: v(), rotation: q(), time: -1, plane: null });
     const dt = t - hold.time;
+    // Blend in the direction of the original stroke, then return to
+    // the current heading. Never chase a target with a spent blade.
+    if (yaw) {
+      const pivot = hinge.setFromAxisAngle(up, -yaw);
+      point.applyQuaternion(pivot);
+      orient.premultiply(pivot);
+    }
     point.lerp(carrying, 1 - w);
     // A short sword returns above the outside elbow. Steer its axis
     // separately from the twist so the guard travels in front of the
     // helmet at the midpoint of the turn.
-    const tuck = lock.normal && lock.stroke === 2 && !large;
+    const chop = bell && (lock.style ?? lock.stroke) === 1;
+    const tuck = (lock.normal && lock.stroke === 2 && !large) || (bell && lock.style === 2) || chop;
     if (tuck) {
       crossbar.copy(up).applyQuaternion(orient).multiplyScalar(w);
       crossbar.addScaledVector(shaft.copy(up).applyQuaternion(carried), 1 - w);
-      crossbar.z += (age > 0 ? 0.566 : 1.689) * w * (1 - w);
+      crossbar.z += (chop ? 1.532 : age > 0 ? 0.566 : 1.689) * w * (1 - w);
       if (age > 0) {
         crossbar.y += 1.273 * w * (1 - w);
         crossbar.x -= 0.674 * w * (1 - w);
@@ -600,21 +655,26 @@ Art.bindSteel = (() => {
         .premultiply(twist);
     } else orient.slerp(carried, 1 - w);
     if (tuck) orient.premultiply(hinge.setFromUnitVectors(shaft.copy(up).applyQuaternion(orient), crossbar));
+    if (yaw) {
+      const pivot = hinge.setFromAxisAngle(up, yaw * w);
+      point.applyQuaternion(pivot);
+      orient.premultiply(pivot);
+    }
     guide
       .set(-1, -0.643, -0.128)
       .normalize()
       .lerp(fold, 1 - w);
-    if (age !== 0 && old && dt >= 0 && dt < 0.097 && (w > 0.032 || (lock.normal && age > 0))) {
+    if (age !== 0 && old && dt >= 0 && dt < 0.097 && (bell || w > 0.032 || (lock.normal && age > 0))) {
       let end = 0;
       if (lock.eta != null) end = dt / (max(0.0001, dt) + lock.eta);
-      else if (age >= 0) end = lock.normal ? dt / (max(0.001, 0.297 - age) + dt) : 1 - w;
+      else if (age >= 0) end = lock.normal || bell ? dt / (max(0.001, 0.297 - age) + dt) : 1 - w;
       const angle = hold.rotation.angleTo(orient);
       const allowance = max(18.89 * dt, angle * end);
       if (angle > allowance) orient.slerp(hold.rotation, 1 - allowance / angle);
       // Roll the axe's counterweight around the breastplate, even when
       // the blade met only air. Start after the committed cut has ended.
-      if (lock.normal || (!large && lock.miss && lock.style === 0 && age > 0 && w < 1))
-        outside(data, arm, upper, lock, age, large);
+      if (lock.normal || bell || (!large && lock.miss && lock.style === 0 && age > 0 && w < 1))
+        outside(data, arm, upper, lock, age, large, bell);
       const stride = point.distanceTo(hold.pos);
       const reach = max((age > 0 ? 15.1 : 13.51) * dt, stride * end);
       if (stride > reach) point.lerp(hold.pos, 1 - reach / stride);
@@ -645,15 +705,16 @@ Art.bindSteel = (() => {
     const turnBody = Math.atan2(sin(incident), cos(incident));
     upper.quaternion.premultiply(orient.setFromAxisAngle(up, w * turnBody));
   }
-  // Preserve the selected facet across consecutive forecasts only if
-  // the target is still on the same part of the shield. Test against
-  // the original point so small movements cannot accumulate forever.
-  function sameGrip(at, lock, t, preparing) {
+  // Preserve the fitted facet while successive forecasts meet the same
+  // part of the shield. At a warden's final stop a moving parry can
+  // displace the target by the width of a forearm. Keep the chosen
+  // wrist angle in that case and refit the elbow to the real point.
+  function sameGrip(at, lock, t, preparing, bell) {
     return (
       at &&
       t >= at.t &&
       t - at.t < 0.096 &&
-      at.point.distanceToSquared(point) < 0.038 ** 2 &&
+      at.point.distanceToSquared(point) < (bell && !preparing && !lock.wound ? 0.235 : 0.038) ** 2 &&
       at.normal.dot(lock.normal) > 0.997 &&
       Math.cos(lock.angle - at.angle) > 0.998 &&
       !!at.wound === !!lock.wound &&
@@ -674,6 +735,22 @@ Art.bindSteel = (() => {
     b.set(b.x + (-0.42 - b.x) * w, b.y + (0.61 - b.y) * w, b.z + (-0.43 - b.z) * w);
     c.set(c.x + (0.06 - c.x) * w, c.y + (0.362 - c.y) * w, c.z + (-0.072 - c.z) * w);
   }
+  // Against a close shield the long edge must pass the forward knee.
+  // Rock back into the stance, lowering the hips only as much as the
+  // planted legs require. Keep the contact in the same world position.
+  function braceHips(data, body, unit, lock, age, preparing) {
+    const space = Math.hypot(lock.wind?.x, lock.wind?.z) || 2;
+    const gain = preparing
+      ? smooth((unit.wind.span + 0.258 - unit.wind.t) / 0.185)
+      : 1 - smooth((age - 0.021) / 0.25);
+    const brace = min(0.302, max(0, (1.668 - space) * 0.621)) * gain;
+    body.position.z -= brace;
+    point.z += brace;
+    const sit = brace ? Art.knell.plant(data, body) : 0;
+    point.y += sit;
+
+    return sit;
+  }
   function resolve(actor, unit, t, body, upper, arms, p, spentCut = false) {
     const data = actor.userData,
       lock = data.bind;
@@ -693,7 +770,11 @@ Art.bindSteel = (() => {
       other = arms[1];
     const arcWeight = preparing
       ? smooth(1 - max(0, unit.wind.t - lock.wind.span) / (p.boss ? 0.312 : drawBack))
-      : 1 - smooth((age - (p.boss ? 0.049 : 0.097)) / (p.boss ? 0.25 : 0.2));
+      : p.knell
+        ? lock.miss
+          ? 1 - smooth((age - 0.011) / 0.286)
+          : 1 - smooth((age - 0.06) / 0.237)
+        : 1 - smooth((age - (p.boss ? 0.049 : 0.097)) / (p.boss ? 0.25 : 0.2));
     const w =
       preparing && lock.normal
         ? max(arcWeight, 1 - smooth((lock.eta - (p.boss ? 0.13 : 0.071)) / (p.boss ? 0.261 : 0.169)))
@@ -701,16 +782,23 @@ Art.bindSteel = (() => {
     // Keep a missed weapon on one arc through the follow-through.
     // Rotating the three joints back independently reverses the broad bit
     // or point as the grip rolls through a half turn.
-    const whole = p.boss || lock.normal || spentCut;
+    const whole = p.boss || lock.normal || spentCut || p.knell;
     if (whole) gather(arm, upper);
     // Clear the defender's space as the weapon arm comes forward.
-    const incident = lock.angle - unit.angle;
+    const follow = p.knell && lock.miss && age >= 0 ? lock.wind.angle - actor.rotation.y : 0;
+    const incident = lock.angle - (p.knell ? actor.rotation.y : unit.angle);
     facing.setFromAxisAngle(up, incident);
     point.copy(lock.hit);
     actor.worldToLocal(point);
     point.sub(body.position);
+    const sit = p.knell ? braceHips(data, body, unit, lock, age, preparing) : 0;
     swing.copy(facing).invert();
     point.applyQuaternion(swing);
+    if (p.knell && preparing && !lock.normal && lock.style === 2) {
+      const tuck = max(0, 0.943 - point.z);
+      point.x -= 0.515 * tuck;
+      point.z += 0.875 * tuck;
+    }
     plant(upper, p, incident, w, !!lock.normal);
     const guard = unit.buckler;
     if (data.guardPlate && !p.night && !p.vault && (!guard || (guard.hp > 0 && !guard.lift))) {
@@ -725,9 +813,10 @@ Art.bindSteel = (() => {
     const currentHeight = point.y;
     if (lock.normal) {
       // The landing stance has unloaded the wind-up crouch.
-      point.y += body.position.y + 0.017;
+      point.y += body.position.y + 0.017 + sit;
       landingRig.quaternion.setFromEuler(landTilt).premultiply(facing);
-      if (!lock.solution && sameGrip(data.stand, lock, t, preparing)) lock.solution = data.stand.solution;
+      if (!lock.solution && sameGrip(data.stand, lock, t, preparing, p.knell))
+        lock.solution = data.stand.solution;
     }
     const aimed = lock.normal ? landingRig : upper;
     if (!lock.solution) {
@@ -751,8 +840,9 @@ Art.bindSteel = (() => {
       if (lock.normal) {
         if (p.zone === 0) face = deflection(lock, p.boss ? 0.975 : 1);
         else if (p.zone === 2 && !p.boss) face = deflection(lock, 0.521);
+        else if (p.knell) face = deflection(lock, 0.417);
       }
-      const planes = p.boss || face ? (data.planes ??= rollPlanes(edges, p.zone === 1)) : edges;
+      const planes = p.boss || face ? (data.planes ??= rollPlanes(edges, p.zone === 1 && !p.knell)) : edges;
       lock.solution = p.boss
         ? giant(
             planes,
@@ -764,7 +854,7 @@ Art.bindSteel = (() => {
             p.vault,
             face,
           )
-        : choose(planes, point, shoulder, face, p.zone);
+        : choose(planes, point, shoulder, face, p.zone, p.knell);
       point.y = altitude;
       if (!lock.solution) {
         data.bind = null;
@@ -849,7 +939,35 @@ Art.bindSteel = (() => {
           upper.quaternion.premultiply(swing.setFromAxisAngle(X, min(0.201, turn) * w));
       }
     }
-    if (whole) return settle(data, arm, upper, t, lock, age, w, p.boss);
+    if (whole) {
+      // A sidestep can clear the forecast mid-sweep. Return the
+      // shoulders to the free arc at the same rate as the edge.
+      // Leave enough rotation for a late block to meet on time.
+      if (p.knell && preparing) {
+        const prior = data.carry?.shoulders,
+          dt = t - data.carry?.time;
+        if (prior && dt >= 0 && dt < 0.097) {
+          const target = upper.quaternion,
+            arc = prior.angleTo(target);
+          const maxArc = max(
+            (lock.normal ? 11.347 : 18.89) * dt,
+            (arc * dt) / max(0.001, dt + (lock.eta ?? unit.wind.t)),
+          );
+          if (arc > maxArc) target.slerp(prior, 1 - maxArc / arc);
+        }
+      }
+      if (p.knell && data.carry?.bearing != null && age > 0) {
+        const turn = hinge.setFromAxisAngle(up, data.carry.bearing - actor.rotation.y);
+        data.carry.pos.applyQuaternion(turn);
+        data.carry.rotation.premultiply(turn);
+      }
+      settle(data, arm, upper, t, lock, age, w, p.boss, p.knell, follow);
+      if (p.knell) {
+        data.carry.bearing = actor.rotation.y;
+        if (preparing) (data.carry.shoulders ??= q()).copy(upper.quaternion);
+      }
+      return;
+    }
     oldUpper.copy(arm.upper.quaternion);
     oldLower.copy(arm.lower.quaternion);
     oldHilt.copy(arm.weapon.quaternion);

@@ -217,203 +217,372 @@ Art.knell = (() => {
     f.face(c, pts);
     f.face(c, pts.reverse());
   }
-  function thorns(f, p) {
-    for (const s of sides) {
-      const a = (x, y, z, w) => [s * x, y, z, w];
-      const r = s > 0 ? 0.052 : 0;
-      f.sweep(
-        old,
-        [
-          a(0.153, 0.033, -0.056, 0.022),
-          a(0.227, 0.12, -0.156, 0.027),
-          a(0.206, 0.26, -0.21, 0.02),
-          a(0.293, 0.336 + r, -0.22, 0.012),
-          a(0.303, 0.45 + r, -0.32, 0.001),
-        ],
-        6,
-      );
-      f.sweep(
-        p.edge,
-        [a(0.219, 0.127, -0.166, 0.014), a(0.325, 0.173, -0.123, 0.009), a(0.34, 0.24, -0.072, 0.001)],
-        5,
-      );
-      f.sweep(
-        bronze,
-        [a(0.2, 0.247, -0.209, 0.019), a(0.15, 0.31, -0.164, 0.011), a(0.166, 0.384, -0.118, 0.001)],
-        5,
-      );
-      f.sweep(old, [a(0.287, 0.344 + r, -0.231, 0.01), a(0.371, 0.412, -0.202, 0.001)], 5);
-      for (let j = 0; j < 3; j++)
-        f.rock(
-          hide(0x6c6c39),
-          s * (0.221 + j * 0.031),
-          0.119 + 0.02 * j,
-          -0.192,
-          0.03,
-          0.083,
-          0.026,
-          0.23,
-          0.46,
-          s * 0.63,
-        );
+  // Fold the metal over its raised spine. The ridge and the shorter foot
+  // can follow different radii as the piece wraps behind the cap.
+  function ridge(f, d, edge, steel, path) {
+    let row;
+    for (const [y, z, w, by, bz] of path) {
+      const next = [
+        [0, y, z],
+        [d * w * 0.64, y + (by - y) * 0.34, z + (bz - z) * 0.34],
+        [d * w, by, bz],
+      ];
+      if (row)
+        for (let i = 0; i < 2; i++) {
+          const pts = [row[i], row[i + 1], next[i + 1], next[i]];
+          if (d < 0) [pts[0], pts[2]] = [pts[2], pts[0]];
+          f.face(i ? steel : edge, pts);
+        }
+      row = next;
     }
   }
-  function quills(f) {
+  // Fold two solid faces around each leaf vein. The upper facet
+  // catches the sky while the underside remains in shade.
+  function leaf(f, c, b, foot, outer, inner, cap, vein) {
+    pair(f, c, foot, outer, vein);
+    pair(f, c, outer, cap, vein);
+    pair(f, b, foot, vein, inner);
+    pair(f, b, inner, vein, cap);
+  }
+  function alder(f, p, d) {
+    const r = (x, y, z) => [x * d, y, z];
+    const bark = Art.verdigris(0x634331),
+      leafage = Art.verdigris(0x81713b),
+      shade = alloy(0x424b34);
+    ridge(f, d, p.edge, bark, [
+      [-0.153, 0.208, 0.003, -0.154, 0.183],
+      [-0.047, 0.266, 0.031, -0.047, 0.23],
+      [0.042, 0.282, 0.016, 0.042, 0.234],
+      [0.127, 0.236, 0.032, 0.109, 0.185],
+      [0.219, 0.143, 0.022, 0.177, 0.094],
+      [0.257, 0.007, 0.011, 0.209, 0.018],
+      [0.151, -0.168, 0.003, 0.13, -0.135],
+    ]);
+    // A raised vein follows each eye and carries a thin etched cheek.
+    leaf(
+      f,
+      leafage,
+      shade,
+      r(0.008, 0.095, 0.231),
+      r(0.088, 0.147, 0.19),
+      r(0.094, 0.078, 0.214),
+      r(0.162, 0.113, 0.098),
+      r(0.098, 0.115, 0.209),
+    );
+    line(f, p.edge, 0.0043, r(0.021, 0.104, 0.229), r(0.098, 0.115, 0.21), r(0.161, 0.113, 0.099));
+    leaf(
+      f,
+      p.steel,
+      leafage,
+      r(0.041, -0.182, 0.161),
+      r(0.152, -0.096, 0.124),
+      r(0.08, -0.1, 0.183),
+      r(0.164, 0.021, 0.122),
+      r(0.12, -0.066, 0.168),
+    );
+    line(f, p.edge, 0.004, r(0.041, -0.182, 0.167), r(0.12, -0.066, 0.168), r(0.164, 0.021, 0.12));
+    // The two tips sit low against the domed skull. Each stem meets a
+    // temple rivet, with the small branch behind the edge of the mask.
+    const a = (x, y, z, w) => [d * x, y, z, w];
+    const off = d > 0 ? 0.023 : 0;
+    f.sweep(
+      bark,
+      [
+        a(0.143, 0.048, 0.049, 0.021),
+        a(0.187, 0.126, 0.002, 0.023),
+        a(0.146, 0.204, -0.096, 0.017),
+        a(0.139, 0.268, -0.136, 0.011),
+        a(0.087, 0.328 + off, -0.185, 0.002),
+      ],
+      6,
+    );
+    f.sweep(
+      old,
+      [a(0.149, 0.203, -0.096, 0.013), a(0.193, 0.249, -0.129, 0.008), a(0.216, 0.289, -0.132, 0.001)],
+      5,
+    );
+    f.sweep(
+      bark,
+      [a(0.182, 0.123, 0.002, 0.012), a(0.21, 0.167, -0.006, 0.009), a(0.216, 0.219, 0.034, 0.001)],
+      5,
+    );
+    leaf(
+      f,
+      shade,
+      leafage,
+      r(0.164, 0.153, -0.042),
+      r(0.205, 0.187, 0.021),
+      r(0.171, 0.223, -0.107),
+      r(0.197, 0.254, -0.093),
+      r(0.202, 0.208, -0.058),
+    );
+    leaf(
+      f,
+      leafage,
+      shade,
+      r(0.142, 0.251, -0.126),
+      r(0.126, 0.244, -0.063),
+      r(0.067, 0.259, -0.153),
+      r(0.049, 0.301, -0.11),
+      r(0.109, 0.279, -0.112),
+    );
+    leaf(
+      f,
+      p.edge,
+      bark,
+      r(0.181, 0.097, 0.011),
+      r(0.195, 0.129, 0.109),
+      r(0.172, 0.155, 0.062),
+      r(0.152, 0.192, 0.108),
+      r(0.186, 0.147, 0.088),
+    );
+
+    // A last folded leaf fastens over the side of the nape guard.
+    const stem = r(0.18, 0.041, 0.045),
+      vein = r(0.197, -0.017, -0.039),
+      tip = r(0.154, -0.069, -0.154);
+    leaf(f, shade, leafage, stem, r(0.193, 0.017, -0.076), r(0.189, -0.055, -0.044), tip, vein);
+    line(f, p.edge, 0.0043, stem, vein, tip);
+    pair(f, bark, r(0.175, -0.061, -0.036), r(0.184, -0.079, -0.099), vein);
+  }
+  const shackle = new T.TorusGeometry(1, 0.21, 4, 8);
+  function furnace(f, p, d) {
+    const r = (x, y, z) => [d * x, y, z],
+      cast = Art.verdigris(0x4b3029);
+    ridge(f, d, cast, iron, [
+      [-0.176, 0.197, 0.015, -0.177, 0.167],
+      [-0.027, 0.268, 0.027, -0.031, 0.219],
+      [0.056, 0.277, 0.027, 0.052, 0.206],
+      [0.143, 0.212, 0.074, 0.128, 0.157],
+      [0.238, 0.158, 0.081, 0.173, 0.069],
+      [0.284, 0.076, 0.079, 0.19, 0.026],
+      [0.257, -0.095, 0.059, 0.153, -0.098],
+      [0.181, -0.212, 0.053, 0.087, -0.154],
+      [0.02, -0.202, 0.019, 0.033, -0.167],
+    ]);
+    line(
+      f,
+      old,
+      0.006,
+      r(0.013, 0.134, 0.226),
+      r(0.037, 0.219, 0.152),
+      r(0.038, 0.264, 0.066),
+      r(0.031, 0.236, -0.091),
+      r(0.024, 0.155, -0.192),
+    );
+    // The split comb and forward cheek flange echo the ribbed axe head.
+    for (let i = 0; i < 3; i++) {
+      const u = 0.047 - i * 0.048;
+      const a = r(0.031, 0.252, u),
+        b = r(0.076, 0.181, u),
+        v = r(0.069, 0.221, u - 0.064);
+      f.face(cast, d > 0 ? [a, b, v] : [a, v, b]);
+      f.face(old, d > 0 ? [a, v, r(0.024, 0.252, u - 0.046)] : [a, r(0.024, 0.252, u - 0.046), v]);
+    }
+    pair(
+      f,
+      cast,
+      r(0.017, 0.066, 0.272),
+      r(0.134, 0.073, 0.2),
+      r(0.162, 0.111, 0.126),
+      r(0.071, 0.146, 0.197),
+    );
+    line(f, old, 0.009, r(0.018, 0.062, 0.272), r(0.11, 0.069, 0.239), r(0.17, 0.091, 0.112));
+    leaf(
+      f,
+      cast,
+      iron,
+      r(0.116, -0.149, 0.168),
+      r(0.176, -0.07, 0.13),
+      r(0.11, -0.04, 0.203),
+      r(0.182, 0.039, 0.091),
+      r(0.15, -0.031, 0.176),
+    );
+    for (let i = 0; i < 2; i++) {
+      f.turn(
+        bronze,
+        ...r(0.119 + i * 0.028, 0.001 - i * 0.069, 0.198 - i * 0.028),
+        [
+          [0, 0.01],
+          [0.007, 0.01],
+          [0.01, 0.001],
+        ],
+        1,
+        5,
+        0.69,
+        0,
+        -d * 0.85,
+      );
+    }
+    // Each link shares the chain axis with its neighbours, twisted
+    // a quarter turn. The pitch leaves the two inner edges touching.
+    const lean = (-2 * pi) / 3;
+    const pitch = 2 * 0.031 * (1 - shackle.parameters.tube);
     for (let i = 0; i < 5; i++) {
-      const k = (i - 2) / 2;
-      const q = (u, d, h) => [
-        k * 0.075 + (0.247 * k + 0.102) * u + 0.671 * d,
-        0.186 + (0.461 - 0.134 * k * k + 0.042 * sin(6 * k)) * u - 0.221 * u * u + 0.485 * d,
-        0.016 - (0.515 + 0.059 * k) * u * u + 0.445 * d + h,
-      ];
-      line(f, gold, 0.0054, q(0, 0, 0), q(0.38, 0, 0), q(0.69, 0, 0), q(0.88, 0, 0), q(1, 0, 0));
-      const n = 8;
-      for (let j = 0; j < n; j++) {
-        const a = j / n,
-          b = (j + 1) / n;
-        for (const d of sides) {
-          const barb = (t, g) => q(t + g, d * (0.007 + 0.049 * sin(pi * t)), -0.009);
-          pair(
-            f,
-            (j + i + d) % 3 === 0 ? 0x9caaae : 0xe7e1d5,
-            q(a, 0, 0),
-            q(b, 0, 0),
-            barb(b, b === 1 ? 0 : 0.08),
-            barb(a, 0.099),
-          );
-        }
-      }
+      const y = 0.037 + i * pitch * cos(lean),
+        z = 0.028 + i * pitch * sin(lean);
+      f.mesh(
+        shackle,
+        i % 2 ? old : bronze,
+        d * 0.1963,
+        y,
+        z,
+        0.015,
+        0.031,
+        0.02,
+        lean,
+        (d * (i % 2 ? 1 : -1) * pi) / 4,
+      );
     }
     f.turn(
-      gold,
-      0,
-      0.19,
-      0,
+      bronze,
+      ...r(0.148, -0.071, -0.155),
       [
-        [-0.025, 0.053],
-        [0.02, 0.051],
-        [0.041, 0.041],
+        [-0.006, 0.023],
+        [0.022, 0.02],
+        [0.044, 0.016],
+        [0.051, 0.001],
       ],
       1,
-      10,
+      6,
+      0,
+      0,
+      (-d * pi) / 2,
     );
+    // Small oxidised stays run below the vented brow.
+    pair(f, iron, r(0.051, 0.083, 0.225), r(0.156, 0.119, 0.104), r(0.131, 0.147, 0.085));
+  }
+  function pages(f, p, d) {
+    const r = (x, y, z) => [d * x, y, z],
+      blue = Art.lacquer(0x253958),
+      dark = alloy(0x3d4b5e);
+    const silver = chased(0xbcc9cf);
+    ridge(f, d, silver, p.steel, [
+      [-0.226, 0.185, 0.002, -0.228, 0.161],
+      [-0.037, 0.245, 0.014, -0.03, 0.208],
+      [0.024, 0.268, 0.016, 0.023, 0.214],
+      [0.132, 0.227, 0.031, 0.102, 0.169],
+      [0.276, 0.106, 0.047, 0.226, 0.045],
+      [0.331, -0.056, 0.044, 0.229, -0.056],
+      [0.269, -0.168, 0.023, 0.169, -0.115],
+      [0.103, -0.209, 0.009, 0.099, -0.17],
+    ]);
+    // A narrow lancet with a blue enamel reveal, folded over silver fins.
+    const lancet = [
+      r(0.181, 0.055, 0.065),
+      r(0.122, 0.094, 0.188),
+      r(0.078, 0.176, 0.165),
+      r(0, 0.308, 0.044),
+    ];
+    const inner = [r(0.169, 0.053, 0.057), r(0.11, 0.083, 0.194), r(0.062, 0.169, 0.183), r(0, 0.275, 0.114)];
+    for (let i = 0; i < 3; i++) pair(f, blue, inner[i], lancet[i], lancet[i + 1], inner[i + 1]);
+    line(f, silver, 0.008, ...lancet);
+    line(f, p.edge, 0.004, ...inner);
+    line(f, dark, 0.008, r(0.085, -0.18, 0.166), r(0.118, -0.02, 0.203), r(0.152, 0.035, 0.149));
+    line(f, silver, 0.004, r(0.088, -0.18, 0.167), r(0.123, -0.02, 0.205), r(0.155, 0.035, 0.148));
+    for (let i = 0; i < 3; i++) {
+      const h = 0.04 + 0.056 * i;
+      const root = r(0.181 - 0.009 * i, h, 0.064 - 0.036 * i);
+      const tip = r(0.173 - 0.049 * i, h + 0.119 + 0.024 * i, -0.254 - 0.01 * i);
+      const spine = r(0.205 - 0.034 * i, h + 0.093, -0.113);
+      const lo = r(0.169 - 0.034 * i, h + 0.025, -0.156);
+      const hi = r(0.156 - 0.034 * i, h + 0.143, -0.058);
+      leaf(f, i % 2 ? p.edge : p.steel, dark, root, hi, lo, tip, spine);
+      line(f, silver, 0.0043, root, spine, tip);
+      line(f, blue, 0.0042, root, lo, tip);
+      line(f, dark, 0.003, spine, hi);
+    }
+    // An engraved silver border returns under the temple. The separate
+    // blue tongue darkens in the shadow cast by the folded vanes.
+    const stem = r(0.176, 0.045, 0.051),
+      base = r(0.129, -0.102, -0.19),
+      mid = r(0.19, -0.025, -0.074);
+    leaf(f, blue, dark, stem, r(0.158, -0.005, -0.132), r(0.191, -0.057, -0.066), base, mid);
+    line(f, silver, 0.0039, stem, mid, base);
+    line(f, p.edge, 0.0057, r(0.175, 0.045, 0.065), r(0.186, 0.107, 0.004), r(0.137, 0.167, -0.059));
+    for (let i = 0; i < 3; i++) {
+      const u = 0.056 * i;
+      line(
+        f,
+        silver,
+        0.0033,
+        r(0.188 - 0.038 * i, 0.071 + u, 0.016 - 0.028 * i),
+        r(0.202 - 0.034 * i, 0.129 + u, -0.103),
+      );
+    }
   }
   function helm(f, p) {
     const z = p.zone;
-    // Cheek plates close around a pointed bevor. The black void below
-    // the brow is backed with a second shell behind both eye openings.
     f.turn(
       soot,
       0,
       0,
-      -0.005,
+      -0.011,
       [
-        [-0.228, 0.108],
-        [-0.16, 0.156],
-        [0.018, 0.176],
-        [0.095, 0.156],
-        [0.151, 0.099],
+        [-0.211, 0.112],
+        [-0.11, 0.156],
+        [0.012, 0.173],
+        [0.087, 0.159],
       ],
-      1.1,
-      16,
+      1.086,
+      12,
     );
-    f.turn(
-      p.steel,
-      0,
-      0,
-      -0.017,
+    const dome = [
       [
-        [-0.195, 0.167],
-        [-0.173, 0.171],
-        [-0.073, 0.168],
-        [0.029, 0.181],
-        [0.051, 0.2],
-        [0.131, 0.17],
-        [0.21, 0.09],
-        [0.261, 0.009],
-        [0.264, 0],
+        [-0.167, 0.131],
+        [-0.038, 0.158],
+        [0.046, 0.179],
+        [0.107, 0.169],
+        [0.171, 0.128],
+        [0.224, 0.061],
+        [0.239, 0.005],
       ],
-      1.034,
-      16,
-    );
-    // Long ridge in place of a round visor, with recessed vertical vents.
-    for (const s of sides) {
-      const r = (x, y, z) => [s * x, y, z];
-      const a = r(0.006, 0.014, 0.271),
-        b = r(0.095, 0.028, 0.227),
-        c = r(0.187, 0.048, 0.074),
-        d = r(0.17, -0.131, 0.038),
-        e = r(0.102, -0.19, 0.143),
-        h = r(0.004, -0.236, 0.172);
-      pair(f, p.steel, h, a, b, e);
-      pair(f, p.steel, b, c, d, e);
-      pair(f, p.edge, a, b, c);
-      line(f, p.edge, 0.009, a, b, c);
-      line(f, bronze, 0.008, h, e, d);
-      for (let i = 0; i < (z === 1 ? 4 : 3); i++) {
-        const t = (i + 0.52) / (z === 1 ? 4 : 3);
-        const vent = r(0.106 * t, -0.185 + 0.044 * t, 0.192 - 0.045 * t);
-        const mark = r(0.011 + 0.09 * t, -0.012 + 0.017 * t, 0.264 - 0.043 * t);
-        line(f, soot, z === 1 ? 0.0098 : 0.007, vent, mark);
-        if (z === 1)
-          line(
-            f,
-            bronze,
-            0.0034,
-            [vent[0] + 0.01 * s, vent[1], vent[2]],
-            [mark[0] + 0.01 * s, mark[1], mark[2]],
-          );
-      }
-      pair(f, soot, a, b, c, r(0.182, 0.078, 0.092));
-      pair(f, soot, a, r(0.182, 0.078, 0.092), r(0.001, 0.07, 0.242));
-      line(f, lit(p.gem), 0.0108, r(0.023, 0.04, 0.272), r(0.093, 0.052, 0.241), r(0.157, 0.063, 0.16));
-      const brow = r(0.003, 0.061, 0.27);
-      pair(f, p.steel, brow, r(0.193, 0.095, 0.074), r(0.113, 0.207, 0.052), r(0.008, 0.243, 0.049));
-      pair(f, p.edge, r(0.005, 0.051, 0.266), r(0.183, 0.072, 0.091), r(0.197, 0.094, 0.074), brow);
-      line(f, p.edge, 0.007, r(0, 0.249, 0.032), r(0.111, 0.186, 0.088), r(0.169, 0.105, 0.109));
-      f.orb(bronze, ...r(0.181, 0.063, 0.085), 0.051, 0.052, 0.041);
-      f.rock(p.edge, ...r(0.197, 0.06, 0.103), 0.032, 0.032, 0.035);
-      if (z === 1) {
-        f.sweep(
-          iron,
-          [
-            [s * 0.105, 0.16, -0.073, 0.044],
-            [s * 0.141, 0.255, -0.18, 0.025],
-            [s * 0.105, 0.368, -0.271, 0.001],
-          ],
-          6,
-        );
-        for (let i = 0; i < 5; i++)
-          link(
-            f,
-            i % 2 ? old : bronze,
-            s * 0.18,
-            0.041 - i * 0.019,
-            -0.067 - i * 0.028,
-            0.8,
-            pi * 0.34 + (i % 2) * 0.888,
-            -s * 0.29,
-          );
-      }
+      [
+        [-0.157, 0.151],
+        [-0.074, 0.164],
+        [0.047, 0.179],
+        [0.137, 0.168],
+        [0.188, 0.135],
+        [0.206, 0.09],
+        [0.21, 0.001],
+      ],
+      [
+        [-0.174, 0.134],
+        [-0.111, 0.161],
+        [0.052, 0.174],
+        [0.141, 0.153],
+        [0.209, 0.108],
+        [0.263, 0.047],
+        [0.282, 0.002],
+      ],
+    ];
+    f.turn(p.steel, 0, 0, -0.021, dome[z], 1.097, 14);
+    for (const d of sides) {
+      Art.belfry.visor(f, p, d);
+      if (z === 0) alder(f, p, d);
+      else if (z === 1) furnace(f, p, d);
+      else pages(f, p, d);
     }
-    line(
-      f,
-      p.edge,
-      0.009,
-      [0, -0.229, 0.172],
-      [0, 0.022, 0.274],
-      [0, 0.062, 0.265],
-      [0, 0.161, 0.167],
-      [0, 0.262, 0.018],
-      [0, 0.21, -0.125],
-      [0, 0.071, -0.224],
-    );
-    f.rock(p.edge, 0, 0.092, 0.242, 0.057, 0.076, 0.031, -0.7);
-    f.rock(lit(p.gem), 0, 0.092, 0.256, 0.029, 0.045, 0.019, -0.7);
-    if (z === 0) thorns(f, p);
-    if (z === 2) quills(f);
+    // The same tear-shaped enamel in a brass setting identifies the order.
+    const [y, z0, pitch] = [
+      [0.099, 0.254, 0.55],
+      [0.107, 0.245, 0.747],
+      [0.128, 0.227, 0.455],
+    ][z];
+    const drop = [
+      [0, -0.035],
+      [0.027, 0],
+      [0, 0.041],
+      [-0.027, 0],
+    ];
+    const inset = drop.map(([x, h]) => [x * 0.53, y + h * 0.52, z0 - h * pitch * 0.52 + 0.01]);
+    const edge = drop.map(([x, h]) => [x, y + h, z0 - h * pitch - 0.004]);
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4;
+      f.face(p.edge, [edge[j], edge[k], inset[k], inset[j]]);
+    }
+    f.face(lit(p.gem), inset);
   }
-  // The two tails share a belt. Each is pushed forward by its own knee.
   function banner(upper, p, d) {
     const f = new Form(),
       z = p.zone;
@@ -546,31 +715,211 @@ Art.knell = (() => {
     upper.add(panel);
     return panel;
   }
+  // AI can reacquire a sidestepping defender the instant the sweep
+  // misses. Bring both hips and boots around from the committed cut,
+  // leaving the simulation's facing and the next attack untouched.
+  function stance(unit, t, lock) {
+    if (!lock?.miss || unit.wind || !(unit.swing > 0) || unit.hp <= 0) return unit;
+    const from = lock.wind.angle;
+    const yaw = Math.atan2(sin(unit.angle - from), cos(unit.angle - from));
+    const age = t - (lock.first ?? t);
+    return { ...unit, angle: from + yaw * ease((age - 0.013) / 0.224) };
+  }
   const ringing = (world) => world?.trail?.night?.waves.some((w) => !w.index && w.age - w.wind < 0.37);
   function lowerAxe(actor, upper, arm, u, waves, grip) {
     // Dip the axe outboard while the bell rises. It never crosses
     // the chest. The weapon arm stays free during a real melee hit.
     const w = waves?.find((w) => !w.index);
     if (!w || u.fall || u.wind || actor.userData.bind?.normal) return;
-    const k =
-      ease(w.age / 0.501) *
-      (1 - ease((w.age - w.wind - 0.312) / 0.485)) *
-      (1 - ease((u.reaction?.life || 0) / 0.295));
+    const hit = u.reaction;
+    const flinch = hit?.span > 0 ? ease((hit.span - hit.life) / 0.088) * ease(hit.life / 0.133) : 0;
+    const k = ease(w.age / 0.501) * (1 - ease((w.age - w.wind - 0.312) / 0.485)) * (1 - 0.093 * flinch);
     if (k < 0.001) return;
-    arm.upper.rotation.z -= 0.164 * k;
+    // The counterweight swings towards the advancing knee as the
+    // axe turns. Open the elbow until the haft has tipped away.
+    arm.upper.rotation.z -= k * (0.164 + 0.507 * (1 - k));
     arm.lower.rotation.x += 0.398 * k;
-    grip
-      .copy(upper.parent.quaternion)
-      .multiply(upper.quaternion)
-      .multiply(arm.upper.quaternion)
-      .multiply(arm.lower.quaternion)
-      .invert()
-      .multiply(turned);
-    arm.weapon.quaternion.slerp(grip, k);
+    // A stride or an arrow can put the free grip on either side of
+    // 180 degrees from the lowered axe. Draw one arc outside the knee.
+    carry(upper, arm, grip);
+    bend.copy(grip).multiply(arm.weapon.quaternion).slerp(flank, k);
+    bend.slerp(steer.copy(flank).slerp(turned, k), k);
+    arm.weapon.quaternion.copy(grip).invert().multiply(bend);
     arm.fist.quaternion.copy(arm.weapon.quaternion);
     Art.motion.stopAtGround(actor, arm.lower, 0.028);
   }
+  const bend = new T.Quaternion(),
+    steer = new T.Quaternion();
+  const flank = new T.Quaternion().setFromEuler(new T.Euler(-1.1, 0.241, 1.045));
   const turned = new T.Quaternion().setFromEuler(new T.Euler(-2.209, 0.239, -0.257));
+  // Maximum elevation given the actual knee lengths and planted ankle
+  // positions. During a close guard the pelvis also moves backward.
+  function plant(data, body) {
+    let sit = 0;
+    if (data.footsteps) {
+      const { state, soles } = data.footsteps;
+      for (let i = 0; i < 2; i++) {
+        const foot = soles[i];
+        Art.footing.fit(state.feet[i], foot);
+        const a = foot.leg.thigh.position;
+        const dx = foot.target.x - a.x - body.position.x,
+          dz = foot.target.z - a.z - body.position.z;
+        const rise = Math.sqrt(max(0.0176, (foot.l1 + foot.l2 - 0.002) ** 2 - dx * dx - dz * dz));
+        sit = max(sit, body.position.y + a.y - foot.target.y - rise);
+      }
+    }
+    body.position.y -= sit;
+
+    return sit;
+  }
+  // Clearing a lamp cancels a blow or a peal immediately. Only the
+  // physical return of the arms and shoulders has a follow-through.
+  // Recover the hips before the leg solve so both boots stay planted.
+  function recover(actor, u, t, world) {
+    const rig = actor.userData.knell;
+    const action = u.wind || u.calling || actor.userData.bind || ringing(world);
+    const at = rig.cancel;
+    if (!at) return;
+    at.weight = 0;
+    if (action || u.hp <= 0 || u.fall > 0 || !(u.stun > 0 || u.breach > 0)) {
+      at.time = null;
+      if (!action) at.live = null;
+      return;
+    }
+    if (at.time == null) {
+      if (at.live == null || t < at.live || t - at.live > 0.157) return;
+      at.time = t;
+      at.live = null;
+    }
+    const elapsed = t - at.time;
+    if (elapsed < 0 || elapsed >= 0.28) return;
+    at.weight = 1 - ease(elapsed / 0.28);
+    const upper = rig.arms[0].upper.parent;
+    const shoulder = 1 - ease(elapsed / 0.174);
+    upper.parent.position.lerp(at.hip, shoulder);
+    upper.parent.quaternion.slerp(at.body, shoulder);
+    plant(actor.userData, upper.parent);
+    upper.position.lerp(at.chest, shoulder);
+    upper.quaternion.slerp(at.tilt, shoulder);
+  }
+  function carry(upper, a, target) {
+    return target
+      .copy(upper.parent.quaternion)
+      .multiply(upper.quaternion)
+      .multiply(a.upper.quaternion)
+      .multiply(a.lower.quaternion);
+  }
+  const pivot = new T.Quaternion(),
+    neutral = new T.Quaternion();
+  const rim = new T.Vector3(),
+    out = new T.Vector3(),
+    forward = new T.Vector3();
+  // Allocate these local poses on the first wind-up. Nothing on the
+  // actor is copied to the world or kept between passages.
+  function snapshot(arms) {
+    const q = () => new T.Quaternion(),
+      v = () => new T.Vector3();
+    return {
+      live: null,
+      time: null,
+      weight: 0,
+      cut: false,
+      hip: v(),
+      body: q(),
+      chest: v(),
+      tilt: q(),
+      head: q(),
+      tongue: q(),
+      arms: arms.map(() => ({ shoulder: q(), elbow: q(), wrist: q(), target: q(), finish: q() })),
+    };
+  }
+  function momentum(actor, t, u, active) {
+    const rig = actor.userData.knell;
+    if (u.hp <= 0 || u.fall > 0 || (!active && !rig.cancel?.weight)) return 0;
+    const at = (rig.cancel ??= snapshot(rig.arms));
+    const upper = rig.arms[0].upper.parent;
+    if (!at.weight) {
+      at.time = null;
+      at.live = t;
+      at.cut = !!u.wind;
+      at.hip.copy(upper.parent.position);
+      at.body.copy(upper.parent.quaternion);
+      at.chest.copy(upper.position);
+      at.tilt.copy(upper.quaternion);
+      at.head.copy(rig.head.quaternion);
+      at.tongue.copy(rig.tongue.quaternion);
+      for (let i = 0; i < 2; i++) {
+        const arm = rig.arms[i],
+          m = at.arms[i];
+        m.shoulder.copy(arm.upper.quaternion);
+        m.elbow.copy(arm.lower.quaternion);
+        carry(upper, arm, m.wrist).multiply(arm.weapon.quaternion);
+      }
+      return 0;
+    }
+    rig.head.quaternion.slerp(at.head, at.weight);
+    rig.tongue.quaternion.slerp(at.tongue, at.weight);
+    for (let i = 0; i < 2; i++) {
+      const arm = rig.arms[i],
+        m = at.arms[i];
+      carry(upper, arm, m.target).multiply(arm.weapon.quaternion);
+      // When the released axe points almost directly down the shorter
+      // arc can change sign as the chest recoils. Only choose it once.
+      if (at.weight === 1) m.finish.copy(m.target);
+      pivot.copy(m.finish).invert().premultiply(m.target).slerp(neutral, at.weight);
+      m.target
+        .copy(m.wrist)
+        .slerp(m.finish, 1 - at.weight)
+        .premultiply(pivot);
+      if (!i && at.cut) {
+        // Guide the long edge forward past the cheek as the shoulders
+        // recoil from a close block.
+        forward.set(0, 0, 1).applyQuaternion(upper.quaternion).applyQuaternion(upper.parent.quaternion);
+        rim.set(0, 1, 0).applyQuaternion(m.target);
+        out
+          .copy(rim)
+          .addScaledVector(forward, 2.287 * at.weight * (1 - at.weight))
+          .normalize();
+        m.target.premultiply(pivot.setFromUnitVectors(rim, out));
+      }
+      arm.upper.quaternion.slerp(m.shoulder, at.weight);
+      arm.lower.quaternion.slerp(m.elbow, at.weight);
+      carry(upper, arm, arm.weapon.quaternion).invert().multiply(m.target);
+      arm.fist.quaternion.copy(arm.weapon.quaternion);
+      Art.motion.stopAtGround(actor, arm.lower, 0.022);
+    }
+    return at.weight;
+  }
+  // If an arrow catches the warden during an axe bind, the free
+  // shoulder reacts first. Ease the weapon arm into the same recoil
+  // when it becomes free, keeping the hit and the aimed edge fixed.
+  function recoil(actor, arm) {
+    let hit = null,
+      at = -1;
+    const shoulder = new T.Quaternion(),
+      forearm = new T.Quaternion(),
+      grip = new T.Quaternion();
+    return (u, t) => {
+      if (!u.reaction || u.wind || u.stun > 0 || u.fall > 0 || u.hp <= 0) {
+        hit = null;
+        return;
+      }
+      if (u.swing > 0) {
+        hit = u.reaction;
+        at = t;
+        shoulder.copy(arm.upper.quaternion);
+        forearm.copy(arm.lower.quaternion);
+        grip.copy(arm.weapon.quaternion);
+      } else if (hit === u.reaction && t >= at && t - at < 0.052) {
+        const k = 1 - ease((t - at) / 0.052);
+        arm.upper.quaternion.slerp(shoulder, k);
+        arm.lower.quaternion.slerp(forearm, k);
+        arm.weapon.quaternion.slerp(grip, k);
+        arm.fist.quaternion.copy(arm.weapon.quaternion);
+        Art.motion.stopAtGround(actor, arm.lower, 0.023);
+      }
+    };
+  }
   function dress(actor, p, upper, head, arms, legs) {
     livery(upper, p);
     const panels = sides.map((s) => gorget(p, upper, s));
@@ -579,6 +928,11 @@ Art.knell = (() => {
       bell = a.weapon,
       tongue = bell.userData.tongue;
     actor.userData.knell = { bell, tongue, panels, tails, head, arms, legs };
+    // The bell and axe detach at their last live grips. Take the pose
+    // after the clapper, bell hand and weapon wrist have all been seated.
+    const release = Art.bindSteel.handover(upper.parent, upper, head, arms);
+    const deflect = recoil(actor, arms[0]);
+    let trailing = 0;
     const compensation = new T.Quaternion(),
       angle = new T.Euler();
     return (u, t, world) => {
@@ -639,6 +993,16 @@ Art.knell = (() => {
         0.031 * walk - 0.171 * stagger,
       );
       if (!u.fall) Art.motion.stopAtGround(actor, a.lower, 0.022);
+      deflect(u, t);
+      const active = u.wind || u.calling || actor.userData.bind || ringing(world);
+      const cancel = momentum(actor, t, u, active);
+      if (release(u, t, active || cancel)) {
+        actor.rotation.y += trailing * (1 - ease(u.fall / 0.206));
+        for (const arm of arms) arm.fist.quaternion.copy(arm.weapon.quaternion);
+      } else if (u.hp > 0) {
+        const yaw = actor.rotation.y - u.angle;
+        trailing = Math.atan2(sin(yaw), cos(yaw));
+      }
     };
   }
   // The last blow releases the rigged bell at this frame's grip. Take
@@ -661,5 +1025,5 @@ Art.knell = (() => {
       material: "bronze",
     });
   }
-  return { palette, helm, hand, dress, drop, ringing };
+  return { palette, helm, hand, dress, drop, ringing, stance, recover, plant };
 })();
