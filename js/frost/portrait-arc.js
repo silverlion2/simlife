@@ -85,6 +85,36 @@ Art.portraitArc = (() => {
       }
     }
   }
+  // The nearest point in a depth cell may be the warden's own axe.
+  // A completely hidden slit then contributes nothing to the grid.
+  // Recheck the two eye openings on the actual fitted surfaces, only
+  // for candidates that could improve the composition.
+  function wardenLens(view, subject, p, head, slit) {
+    const { T } = Art;
+    const [x, y, z] = slit;
+    const eyes = [-x, x].map((u) => new T.Vector3(u, y, z).applyMatrix4(head.matrixWorld));
+    const cast = new T.Raycaster(),
+      { origin, direction } = cast.ray;
+    const actors = [subject];
+    if (!p.solo) {
+      for (const actor of [view.hero, ...view.units.values()]) {
+        if (actor === subject || !actor?.visible || !actor.userData.hitSurface) continue;
+        const { x, z } = actor.position;
+        if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.radius + 2.21) ** 2) actors.push(actor);
+      }
+    }
+    const blocks = (actor) => Number.isFinite(FrostSightline.distance(cast, actor));
+    return (a, b, c, d, { radius, shift, slide }) => {
+      const along = radius * c - shift * d;
+      origin.set(p.x + slide * b + along * a, p.y + shift * c + radius * d, p.z - slide * a + along * b);
+      for (const eye of eyes) {
+        cast.far = direction.subVectors(eye, origin).length() - 0.012;
+        direction.normalize();
+        if (!actors.some(blocks)) return 0;
+      }
+      return 13.844;
+    };
+  }
   const cells = W * H;
   function lens(s, end, fit, focal) {
     const z = new Float32Array(cells),
@@ -291,10 +321,13 @@ Art.portraitArc = (() => {
     // do the final fit from the original vertices at the chosen angle.
     const focal = Math.tan((view.camera.fov * Math.PI) / 360);
     const fit = framing(view, focal);
-    const loss = lens(new Float32Array(s), end, fit, focal);
+    const points = new Float32Array(s);
+    const loss = lens(points, end, fit, focal);
     head.updateWorldMatrix(true, false);
     const m = head.matrixWorld.elements;
     const face = atan2(m[8], m[10]);
+    const slit = e.knell && Art.belfry.slit[view.game.zone];
+    const mask = slit ? wardenLens(view, subject, p, head, slit) : null;
     const hand = hero ? 1 : -1;
     let score = Infinity;
     function consider(yaw, pitch) {
@@ -309,7 +342,15 @@ Art.portraitArc = (() => {
         max(0, pitch - 0.716) * 9.71;
       if (style >= score) return;
       const occlusion = loss(yaw, pitch);
-      const value = style + occlusion + max(0, occlusion - 3.91) * 1.232;
+      let value = style + occlusion + max(0, occlusion - 3.91) * 1.232;
+      if (mask && value < score) {
+        const a = sin(yaw),
+          b = cos(yaw),
+          c = cos(pitch),
+          d = sin(pitch);
+        const frame = fit(a, b, c, d, points, end);
+        if (frame) value += mask(a, b, c, d, frame);
+      }
       if (value < score) {
         score = value;
         p.yaw = wrap(yaw);

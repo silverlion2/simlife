@@ -120,6 +120,10 @@ Art.belfry = (() => {
     a[1] + (b[1] - a[1]) * t,
     a[2] + (b[2] - a[2]) * t + offset,
   ];
+  // Midpoint through the narrow inner half of each eye opening.
+  const slit = dies.map(([, sill, rim]) =>
+    between(between(sill[0], sill[1], 0.734), between(rim[0], rim[1], 0.734), 0.436, -0.003),
+  );
   function side(f, s, c, points, ao) {
     // Keep the same diagonal on both sides of a folded quad.
     if (s < 0) {
@@ -639,5 +643,5 @@ Art.belfry = (() => {
     for (let i = 0; i < 3; i++)
       cuff(fore, i === 2 ? p.edge : p.steel, -0.312 - i * 0.023, 0.096 + i * 0.009, 0.027, 1.112);
   }
-  return { visor, weapon, eye, greaves, sleeve, tasset };
+  return { visor, slit, weapon, eye, greaves, sleeve, tasset };
 })();

@@ -15,6 +15,7 @@ async function inspect() {
     swaps: 0,
     arrows: 0,
     peals: 0,
+    sights: 0,
     replays: 0,
     falls: 0,
     turn: 0,
@@ -249,6 +250,54 @@ async function inspect() {
       Art.release(hero);
       return;
     }
+    function framing() {
+      const eye = new T.Vector3(),
+        ray = new T.Raycaster();
+      const [x, y, z] = Art.belfry.slit[g.zone];
+      const rigged = [rig.hitSurface.draw, hero.userData.hitSurface.draw];
+      rig.hitSurface.repose();
+      hero.userData.hitSurface.repose();
+      for (const [w, h] of [
+        [960, 600],
+        [1170, 1080],
+        [1920, 1080],
+        [2560, 1080],
+      ]) {
+        view.w = w;
+        view.h = h;
+        const cam = view.camera;
+        cam.aspect = w / h;
+        cam.fov = Math.max(49.5, Math.min(71, (65 * h) / w));
+        cam.updateProjectionMatrix();
+        const p = (view.frozen = { index: 0, all: [g.h, u], light: 1 });
+        FrostStill.act(view, "subject");
+        const frame = () => [p.x, p.y, p.z, p.pitch, p.yaw, p.radius].join("/");
+        const restore = frame();
+        for (const solo of [false, true]) {
+          if (solo) FrostStill.act(view, "solo");
+          const r = p.radius * Math.cos(p.pitch);
+          cam.position.set(
+            p.x + r * Math.sin(p.yaw),
+            p.y + p.radius * Math.sin(p.pitch),
+            p.z + r * Math.cos(p.yaw),
+          );
+          cam.lookAt(p.x, p.y, p.z);
+          cam.updateMatrixWorld();
+          const seen = [-x, x].some((q) => {
+            eye.set(q, y, z).applyMatrix4(head.matrixWorld);
+            const delta = eye.sub(cam.position);
+            ray.far = delta.length() - 0.009;
+            ray.set(cam.position, delta.normalize());
+            return !ray.intersectObjects(solo ? [rigged[0]] : rigged, false).length;
+          });
+          check(seen, "visor blocked by the axe or a neighbour", [w, h, solo]);
+          result.sights++;
+        }
+        FrostStill.act(view, "solo");
+        check(frame() === restore, "lost pre-solo framing");
+      }
+      view.frozen = null;
+    }
     const clips = [];
     function replay() {
       const live = pose(),
@@ -330,7 +379,8 @@ async function inspect() {
     const previous = new T.Quaternion();
     let release = null,
       asked = false,
-      checked = false;
+      checked = false,
+      inspected = false;
     for (let i = 0; i < frames * 1.12; i++) {
       where = label + "#" + i;
       if (guard && u.wind && w.t < 0.198 && !asked) {
@@ -359,6 +409,12 @@ async function inspect() {
         check(speed < 22.3, "axe returned through opposite arc", speed);
       }
       previous.copy(twist);
+      // A close sidestep can put the foreshortened edge right
+      // across both eye openings while the warden prepares his cut.
+      if (kit?.portrait && !inspected && u.wind?.t < 0.14) {
+        framing();
+        inspected = true;
+      }
       if (landed && !checked) {
         check(rig.bind?.solution, "no live contact");
         const offset = tip
@@ -461,6 +517,7 @@ async function inspect() {
     play(z, "guard", 6, 60, 0.93, 1.35);
     play(z, "brace", 0, 40, 1.57, 1.101);
     play(z, "ring", 1, 60, -0.42, 1.39);
+    if (z > 0) play(z, "escape", 1, 40, 1.039, 1.382, undefined, { phase: 1.483, portrait: true });
     if (z === 2) {
       // The larger shields can arrest this long bit near the hip.
       play(z, "brace", 0, 60, -2.981, 1.379, undefined, {
@@ -488,7 +545,8 @@ async function inspect() {
       result.lamps === 10 &&
       result.swaps === 3 &&
       result.arrows === 2 &&
-      result.peals === 3,
+      result.peals === 3 &&
+      result.sights === 16,
     "missed F3 or a disarm",
     JSON.stringify(result),
   );
