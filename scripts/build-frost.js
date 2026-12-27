@@ -135,6 +135,7 @@ const files = [
     "injury",
     "warband",
     "regalia",
+    "arena",
     "kindling",
     "facets",
     "prism",

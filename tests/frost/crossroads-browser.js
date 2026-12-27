@@ -4,6 +4,21 @@ const desktop = require("./pc-fixture");
 const N = require("./nightwatch"),
   C = require("../../js/frost/caravan");
 const F = require("../../js/frost/model");
+const P = require("./homecoming");
+const A = require("../../js/frost/arena");
+const R = require("../../js/frost/regalia");
+function beyond() {
+  const h = N.advanced();
+  for (let rank = 2; rank < 4; rank++)
+    for (let i = 0; i < 3; i++) {
+      if (h.s.wins[i] >= rank) continue;
+      assert(h.enter(i, rank));
+      assert.equal(P.duel(h, true), "victory");
+      h.home();
+      P.improve(h);
+    }
+  return h;
+}
 desktop(
   "crossroads",
   async ({ open, context, profile, origin, key, shot, ready, act, check, saved }) => {
@@ -119,7 +134,7 @@ desktop(
     await mid.close();
     check();
     const finish = await profile(),
-      h = N.advanced();
+      h = beyond();
     p = await load(finish, h.s, 1440, 900);
     await layout(p, "last");
     await p.setViewportSize({ width: 1920, height: 1080 });
@@ -128,6 +143,25 @@ desktop(
     await layout(p, "tall");
     await p.setViewportSize({ width: 1280, height: 720 });
     await layout(p, "hdtv");
+    for (let i = 0; i < 3; i++) await press(p, "=");
+    await p.waitForSelector('.cross-step[data-act="rank:1"]:disabled');
+    await p.setViewportSize({ width: 960, height: 600 });
+    for (const seek of [true, false]) {
+      if (!seek) await act(p, "kindling:1");
+      for (let i = 0; i < 3; i++) {
+        const card = p.locator('[data-act="enter:' + i + '"]');
+        if (i === 0) await card.hover();
+        else await card.focus();
+        const hint = await p.locator(".cross-note [role=status]").textContent();
+        const life = A.profile(i, 4, seek).hp[2];
+        assert(hint.includes(R.reprises[i].name) && hint.includes(life), hint);
+        assert((await card.textContent()).includes("生命 " + life));
+      }
+      await layout(p, seek ? "reprise" : "reprise-quick");
+    }
+    await p.setViewportSize({ width: 1760, height: 990 });
+    await p.locator('[data-act="enter:1"]').focus();
+    await layout(p, "reprise-forge");
     await act(p, "leafOpen");
     await seen(p, "fieldbook");
     await p.waitForSelector('[data-act="leafPage:4"][aria-pressed="true"]');

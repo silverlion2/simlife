@@ -10,7 +10,7 @@ const A = require("../../js/frost/arsenal");
 const rates = [10, 24, 60, 144, 240];
 function fight(zone = 0, hz = 60, rank = 2, d = 5, angle = 0, weapon = 0) {
   const s = F.initial(0);
-  s.wins = [2, 2, 2];
+  s.wins = Array(3).fill(Math.max(2, rank - 1));
   if (weapon) {
     s.equip[0].imprint = A.profile(s.equip[0]);
     s.equip[0].imprint.skin = weapon;
@@ -71,10 +71,10 @@ test("the original duel, relics, finale and drills have no armed mechanisms", ()
     }
   }
 });
-test("one opening manoeuvre keeps the ordinary health, turn order, loot stream and save state", () => {
+test("one opening manoeuvre keeps the second-rank health, turn order, loot stream and save state", () => {
   for (let z = 0; z < 3; z++) {
     const { g, e, a, count, until, draws } = fight(z);
-    assert.equal(e.max, [1020, 1949, 2877][z]);
+    assert.equal(e.max, [2665, 3464, 4300][z]);
     assert.equal(g.enemies.length, 1);
     assert.equal(a.phase, "tell");
     assert.equal(draws(), 0);
@@ -338,7 +338,14 @@ test("ten-shard warning reads the next spell without moving its release or consu
         assert(Math.hypot(Math.sin(a) * 4.1 - shot.vx, Math.cos(a) * 4.1 - shot.vz) < 1e-7);
       }
     }
-    return structuredClone({ hero: g.h, life: e.hp, shots: g.shots, save: g.s, time: g.time, draws: draws() });
+    return structuredClone({
+      hero: g.h,
+      life: e.hp,
+      shots: g.shots,
+      save: g.s,
+      time: g.time,
+      draws: draws(),
+    });
   }
   for (const zone of [0, 1, 2])
     for (const hz of [20, 30, 60, 120]) assert.deepEqual(volley(zone, hz, true), volley(zone, hz, false));
@@ -368,7 +375,18 @@ test("shards vanish on a freeze, an opening, death or a change of scene", () => 
     e[key] = old;
     assert.deepEqual(R.scatter(g, e), cue);
   }
-  for (const key of ["practice", "trail", "wreck", "siege", "delve", "caravan", "finale", "vigil", "boarding", "prism"]) {
+  for (const key of [
+    "practice",
+    "trail",
+    "wreck",
+    "siege",
+    "delve",
+    "caravan",
+    "finale",
+    "vigil",
+    "boarding",
+    "prism",
+  ]) {
     const old = g[key];
     g[key] = {};
     assert.equal(R.scatter(g, e), null, key);
@@ -381,4 +399,144 @@ test("shards vanish on a freeze, an opening, death or a change of scene", () => 
   assert.equal(R.scatter(g, e), null);
   g.home();
   assert.equal(R.scatter(g, e), null);
+});
+
+test("a successful opening response disables the rank IV follow-up in all three arenas", () => {
+  for (const hz of [24, 60, 144])
+    for (let z = 0; z < 3; z++) {
+      const { g, e, a, move, count, until } = fight(z, hz, 4);
+      assert(a.armed && !a.again);
+      if (!z) {
+        move(R.world(a, 2.36, 5));
+        until(() => a.at >= 0.5 && Math.hypot(R.wheel(a).x - g.h.x, R.wheel(a).z - g.h.z) < 2.4);
+        assert(D.guard(g, R.wheel(a)));
+      } else if (z === 1) {
+        move(R.world(a, 2.13, 0));
+        g.use(0, e);
+      } else move({ x: e.x + Math.sin(a.gap) * 4, z: e.z + Math.cos(a.gap) * 4 });
+      until(() => a.phase === "spent");
+      assert.equal(a.outcome, "break");
+      assert.equal(count("hurt"), 0);
+      g.h.inv = 30;
+      e.hp = Math.floor(e.max * 0.5);
+      until(() => e.turn >= 3, 24);
+      assert.equal(count("tell"), 1);
+      assert.equal(R.read(e), a);
+    }
+});
+
+test("after a normal spell a missed counter can bring back the mechanism once, in a new direction", () => {
+  for (const hz of [24, 60, 144])
+    for (const z of [0, 1, 2]) {
+      const { g, e, a, count, until, draws } = fight(z, hz, 4);
+      g.h.inv = 60;
+      until(() => a.phase === "spent");
+      assert.equal(a.outcome, "close");
+      assert.equal(e.turn, 0);
+      e.hp = Math.floor(e.max * 0.51);
+      until(() => count("tell") === 2, 16);
+      const b = R.read(e);
+      assert(b.again && !b.armed);
+      assert.notEqual(a, b);
+      assert.notEqual(b.move.name, a.move.name);
+      assert(!e.wind && !e.spellDue && e.turn >= 1 && !g.danger.length);
+      assert.equal(a.phase, "spent");
+      const before = draws();
+      for (let i = 0; i < 12; i++) assert(!R.step(g, e, 0));
+      assert.equal(b.age, 1 / hz);
+      assert.equal(draws(), before);
+      if (!z) {
+        const side = (s, k) => R.local(s, R.wheel(s, k)).x;
+        assert(side(a, 0.75) > 1);
+        assert(side(b, 0.75) < -1);
+        assert(side(a, 0) > 0 && side(b, 0) > 0);
+      } else if (z === 1) {
+        assert(Math.abs(R.axis(b) - b.angle - Math.PI / 2) < 1e-8);
+        // A point clear of the first press lies on the axis of the next.
+        const q = R.world(b, 0, 2.75, b.center);
+        const p = R.world(b, 2.75, 0, b.center);
+        assert(!R.press({ ...b, again: false }, q, q, 0, 1));
+        assert(R.press(b, q, q, 0, 1));
+        assert(!R.press(b, p, p, 0, 1));
+        assert(R.press({ ...b, again: false }, p, p, 0, 1));
+      } else {
+        assert((a.gap - a.angle) * (b.gap - b.angle) < 0);
+        const safe = R.world(b, Math.sin(b.gap - b.angle) * 4, Math.cos(b.gap - b.angle) * 4);
+        assert(R.mirror(b, safe, safe, 0, 1).gap);
+      }
+      until(() => b.phase === "spent");
+      until(() => e.turn >= 4, 24);
+      assert.equal(count("tell"), 2);
+      assert.equal(count("release"), 2);
+    }
+});
+
+test("all three return attacks are themselves counterable with starter controls", () => {
+  for (const hz of [24, 60, 144])
+    for (const angle of [0, 2.25, -2.91])
+      for (const z of [0, 1, 2]) {
+        const { g, e, a, move, count, until } = fight(z, hz, 4, 5, angle);
+        g.h.inv = 60;
+        until(() => a.phase === "spent");
+        e.hp = Math.floor(e.max * 0.56);
+        until(() => count("tell") === 2, 16);
+        const b = R.read(e);
+        g.h.inv = 0;
+        if (!z) {
+          move(R.wheel(b, 0.75));
+          until(() => b.at >= 0.5 && Math.hypot(R.wheel(b).x - g.h.x, R.wheel(b).z - g.h.z) < 2.21);
+          assert(D.guard(g, R.wheel(b)));
+        } else if (z === 1) {
+          move(R.world(b, 2.13, 0));
+          g.use(0, e);
+        } else move({ x: e.x + Math.sin(b.gap) * 4, z: e.z + Math.cos(b.gap) * 4 });
+        until(() => b.phase === "recover");
+        assert.equal(b.outcome, "break", [hz, angle, z].join("/"));
+        assert.equal(count("hurt"), 0);
+        assert.equal(count("break"), 1);
+        assert.equal(count("opening"), 1);
+      }
+});
+
+test("a reprise waits for incoming fire, exposed armour and committed windups, but not a distant departing shard", () => {
+  const { g, e, a, until, count, draws } = fight(2, 60, 4);
+  g.h.inv = 30;
+  until(() => a.phase === "spent");
+  Object.assign(e, { hp: e.max * 0.6, cool: 0.3, turn: 1 });
+  const before = draws();
+  const pending = () => {
+    assert(!R.step(g, e, 0.025));
+    assert.equal(R.read(e), a);
+    assert.equal(count("tell"), 1);
+    assert.equal(draws(), before);
+  };
+  for (const [key, hold, reset] of [
+    ["hp", e.max * 0.601, e.hp],
+    ["turn", 0, 1],
+    ["cool", 0.46, 0.3],
+    ["spellDue", true, false],
+    ["wind", {}, null],
+    ["stun", 0.15, 0],
+    ["staggered", 0.012, 0],
+    ["opening", 0.15, 0],
+    ["swing", 0.09, 0],
+  ]) {
+    e[key] = hold;
+    pending();
+    e[key] = reset;
+  }
+  const q = { x: g.h.x, z: g.h.z + 4, vx: 0, vz: -1 };
+  g.shots.push(q);
+  pending();
+  q.vz = 1;
+  q.z = g.h.z + 0.23;
+  pending();
+  q.z = g.h.z + 4;
+  g.area(g.h, 3, 1);
+  pending();
+  g.danger.length = 0;
+  assert(R.step(g, e, 0.025));
+  assert.equal(count("tell"), 2);
+  assert(R.read(e).again);
+  assert.equal(draws(), before);
 });

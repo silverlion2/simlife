@@ -86,13 +86,7 @@ const FrostKindling = (() => {
     k.wave = g.wave;
     const boss = g.wave === 3;
     k.bearer = boss ? null : g.enemies.find((e) => e.kind === 0 && !e.buckler && !e.creature) || g.enemies[0];
-    const tier = 1 + min(3, g.rank - 1) * 0.079;
-    for (const e of g.enemies) {
-      const m = boss
-        ? [2.24, 2.88, 3.31][g.zone]
-        : (e === k.bearer ? 2.11 : e.creature ? 1.66 : 1.02) * [1.31, 1.78, 1.98][g.zone];
-      e.max = e.hp = Math.ceil(e.max * m * tier);
-    }
+    if (k.bearer) k.bearer.max = k.bearer.hp = g.arena.bearer;
   }
   function help(g) {
     const k = g.kindling;

@@ -73,6 +73,12 @@ const FrostRegalia = (() => {
     },
     { name: "镜刃倒卷", prompt: "站进破镜缺口", cue: "移入破镜缺口，借寒流反击", tell: 1.369, range: 8.41 },
   ];
+  const reprises = [
+    { ...moves[0], name: "荆轮反旋", prompt: "回刃换边，迎刃架挡", cue: "荆轮反向绕回，迎着回刃架挡" },
+    { ...moves[1], name: "熔炉转钳", prompt: "沿横向箭头脱身", cue: "钳台转向，横移脱身或击破亮侧阀门" },
+    { ...moves[2], name: "错镜回潮", prompt: "追上新的缺口", cue: "找准新缺口，迎着寒流穿过" },
+  ];
+  const repriseAt = 0.6;
   // The carrier finishes its stroke even after the only contact has
   // been resolved. Hide prompts and silence return warnings at contact.
   const running = (s) => s && (s.phase === "tell" || s.phase === "move");
@@ -133,7 +139,10 @@ const FrostRegalia = (() => {
       const ease = fraction + fraction * fraction * (1 - fraction);
       const a = PI * (u < 0.5 ? ease : 2 - ease);
       const w = 0.5 - 0.5 * cos(a);
-      const x = 0.946 * (1 - w) - (u < 0.5 ? 0.517 : 2.158) * sin(a);
+      // The axle always starts in the same hand. On the return attack
+      // the long sweep runs back across the other side of that hand.
+      const bend = u < 0.5 ? 0.517 : 2.158;
+      const x = 0.946 * (1 - w) + (s.again ? bend : -bend) * sin(a);
       const z = blend(1.461, far, w);
       const r = hypot(x, z),
         t = atan2(x, z);
@@ -229,9 +238,16 @@ const FrostRegalia = (() => {
     const t = (Math.sign(x) * limit - x) / (y - x);
     return t >= 0 && t <= 1 ? t : Infinity;
   }
+  // The mobile jaws rotate independently from the valve worn by the
+  // keeper. Project the contact, impulse and visual guides in the same frame.
+  const axis = (s) => s.angle + (s.again ? PI / 2 : 0);
+  function bed(s, p) {
+    const v = local(s, p, s.center);
+    return s.again ? { x: -v.z, z: v.x } : v;
+  }
   function press(s, a, b, u, v) {
-    const start = local(s, a, s.center),
-      end = local(s, b, s.center);
+    const start = bed(s, a),
+      end = bed(s, b);
     let first = Infinity,
       sign = 0;
     const r = P.knightRadius + jawRadius;
@@ -253,7 +269,7 @@ const FrostRegalia = (() => {
     if (!sign) return null;
     const x = blend(a.x, b.x, first),
       z = blend(a.z, b.z, first);
-    const angle = s.angle - sign * PI * 0.5;
+    const angle = axis(s) - sign * PI * 0.5;
     return { x, z, angle, at: blend(u, v, first) };
   }
   const valveOpen = (s) =>
@@ -375,30 +391,61 @@ const FrostRegalia = (() => {
       s.inner = 1.16;
       s.arc = 0.432;
       // A missing pane is placed on the side that has room for feet.
-      const room = (sign) => Ray.ray(g, e, s.angle + sign * 0.829, s.outer);
-      s.gap = s.angle + (room(1) >= room(-1) ? 1 : -1) * 0.829;
+      const offset = s.again ? 1.073 : 0.829;
+      const room = (sign) => Ray.ray(g, e, s.angle + sign * offset, s.outer);
+      // Prefer the opposite side for the second front. Near a wall
+      // keep enough clear space for a complete sidestep.
+      const preferred = s.again ? -s.lastSide : 1;
+      const edge = room(preferred);
+      const side = (s.again && edge > 3.85) || edge >= room(-preferred) ? preferred : -preferred;
+      s.gap = s.angle + side * offset;
     }
     signal(g, s, "tell");
+  }
+  function incoming(g) {
+    // An outgoing shard in the far corner need not suppress the entire
+    // move. A shard still flying towards the player takes precedence.
+    return g.shots.some(p => {
+      const x = p.x - g.h.x, z = p.z - g.h.z;
+      return x * p.vx + z * p.vz < 0 || x * x + z * z < 2.25;
+    });
   }
   function step(g, e, dt) {
     if (!eligible(g, e) || !(dt > 0)) return false;
     let s = read(e);
-    if (!s) {
-      s = { owner: e, zone: g.zone, move: moves[g.zone], phase: "waiting", at: 0, age: 0, recoil: 0 };
-      marks.set(e, s);
-    }
-    if (s.phase === "waiting") {
+    const again = s?.phase === "spent" && s.armed && s.outcome === "close";
+    if (!s || again) {
+      // Let a normal attack finish between mechanisms. Never steal a
+      // committed windup or overlap an unresolved danger zone.
+      if (again && (e.hp > e.max * repriseAt || e.turn < 1 || e.cool > scatterSpan || e.spellDue))
+        return false;
+      const move = (again ? reprises : moves)[g.zone];
       if (
         g.intro > 0.121 ||
         e.wind ||
         e.stun > 0 ||
         e.swing > 0 ||
         e.opening > 0 ||
+        e.staggered > 0 ||
         g.danger.length ||
-        g.shots.length ||
-        distance(e, g.h) > s.move.range
+        (again ? incoming(g) : g.shots.length) ||
+        distance(e, g.h) > move.range
       )
         return false;
+      // Keep the previous attack intact for the final animation and
+      // the photo camera until the next one can actually start.
+      s = {
+        owner: e,
+        zone: g.zone,
+        move,
+        at: 0,
+        age: 0,
+        recoil: 0,
+        armed: !again && !!g.arena?.encore,
+        again: !!again,
+        lastSide: again && g.zone === 2 ? Math.sign(s.gap - s.angle) : 0,
+      };
+      marks.set(e, s);
       begin(g, s);
     }
     if (s.phase === "recover") {
@@ -442,6 +489,9 @@ const FrostRegalia = (() => {
     active,
     running,
     moves,
+    reprises,
+    repriseAt,
+    axis,
     contact,
     step,
     hint,

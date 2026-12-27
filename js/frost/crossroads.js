@@ -8,6 +8,8 @@ const FrostCrossroads = (() => {
   const C = typeof module !== "undefined" ? require("./caravan") : FrostCaravan;
   const V = typeof module !== "undefined" ? require("./convoy") : FrostConvoy;
   const K = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const R = typeof module !== "undefined" ? require("./regalia") : FrostRegalia;
+  const A = typeof module !== "undefined" ? require("./arena") : FrostArena;
   const Book = typeof module !== "undefined" ? require("./fieldbook") : FrostFieldbook;
   const KEYS = ["F8", "F10", "", "H", "N", "F4", "F7", ""];
   const path = (act, label, mark, tip, signal = "") => ({ act, label, mark, tip, signal });
@@ -164,13 +166,31 @@ const FrostCrossroads = (() => {
   const cap = (key) => (key ? `<kbd>${key}</kbd>` : "");
   const under = (n) => String(n).padStart(2, "0");
   const light = (s) => (s ? `<i class="cross-after" aria-hidden="true"></i>` : "");
+  const response = ["侧移后迎着回刃架挡", "从亮侧攻击阀门", "站进破镜缺口"];
+  function opponent(i, rank, n, seek) {
+    const arena = A.profile(i, rank, seek);
+    const value = arena.hp[2];
+    // A compact figure keeps the labels readable on small PC screens.
+    // The exact value is also available by hovering or using the keyboard.
+    const number =
+      value >= 1e8 ? (value / 1e8).toFixed(1) + "亿" : value >= 1e5 ? (value / 1e4).toFixed(1) + "万" : value;
+    const lead = arena.encore
+      ? response[i] + "，首招破解后可阻止「" + R.reprises[i].name + "」。"
+      : R.moves[i].name + "　·　" + response[i] + "。";
+    return {
+      life: "生命 " + number,
+      tip: "首领生命 " + value + "　·　" + lead + "已通 " + n + " 次。",
+    };
+  }
   function page(g, rank, { portrait, resource, hot = (_i) => "X" }) {
     const { s } = g;
     const max = 1 + Math.max(...s.wins);
     const seek = s.kindling.follow;
-    const hint = seek
-      ? "点亮两盏灯再击败首领，多得魂核并带回船灯。漏灯也可通关。"
-      : "击败两波守卫和首领，带回装备与魂核。通关可解锁更高一阶。";
+    const hint = rank >= A.echoRank
+      ? "首领剩六成生命后可能再出奇招。开场破招可阻止再袭。"
+      : seek
+        ? "点亮两盏灯再击败首领，多得魂核并带回船灯。漏灯也可通关。"
+        : "击败两波守卫和首领，带回装备与魂核。通关可解锁更高一阶。";
     const modes = ["循灯", "速战"]
       .map(
         (label, i) =>
@@ -181,18 +201,21 @@ const FrostCrossroads = (() => {
       `<button class="cross-step" data-act="rank:${d}" aria-label="${label}主线难度" ${off ? "disabled" : ""}>${d > 0 ? "＋" : "−"}</button>`;
     const areas = plans(g, rank)
       .map(({ z, n, locked, lv, cores, reason }, i) => {
+        const target = !locked && rank > 1 ? opponent(i, rank, n, seek) : null;
         const tip = locked
           ? reason + "，解锁" + z.name + "第 " + rank + " 阶。"
-          : seek
-            ? K.titles[i] + "　·　" + K.briefs[i] + (s.kindling.best[i] ? " 已取回" + K.names[i] + "。" : "")
-            : z.name + "　·　" + z.note + "。" + (n ? "已通关 " + n + " 次。" : "首次通关可开启下一段航线。");
+          : target
+            ? target.tip
+            : seek
+              ? K.titles[i] + "　·　" + K.briefs[i] + (s.kindling.best[i] ? " 已取回" + K.names[i] + "。" : "")
+              : z.name + "　·　" + z.note + "。" + (n ? "已通关 " + n + " 次。" : "首次通关可开启下一段航线。");
         const prompt = locked ? reason : seek ? "循灯出发　›" : "进入 3D　›";
         return `<button class="cross-enter" data-act="enter:${i}" style="--cross-aura:${z.color};--pan:${i * 50}%" data-hint="${tip}" ${locked ? "disabled" : ""}>
         <span class="cross-model">${portrait(i)}</span>
         <span class="cross-bio">
           <strong>${z.name}</strong>
           <b>${z.boss}</b>
-          <span>推荐 Lv.${lv}<i></i>${n ? "已通 " + n + " 次" : "尚未通关"}</span>
+          <span>${target ? "Lv." : "推荐 Lv."}${lv}<i></i>${target ? target.life : n ? "已通 " + n + " 次" : "尚未通关"}</span>
         </span>
         <span class="cross-boot">
           <span>${resource(3)}魂核 × ${cores}${seek ? ` <em>＋${rank}</em>` : ""}</span>

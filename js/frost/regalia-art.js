@@ -723,6 +723,7 @@ FrostFX.regalia = (() => {
     if (r && (e.hp <= 0 || e.fall)) return collapse(r, e);
     if (!s) return;
     if (!r) rig.set(actor, (r = bind(upper, head, arms, s, actor.scale.x)));
+    else if (r.state !== s) r.state = s;
     const charge = cap(s.age / s.move.tell);
     const release = s.phase === "recover" ? cap(s.recoil / s.rest) : 0;
     const broken = s.outcome === "break";
@@ -962,7 +963,7 @@ FrostFX.regalia = (() => {
       for (const a of [1.317, 2.093]) chevron(here, d * a, 0, (-d * PI) / 2, pale, 0.425);
       for (const b of [extent + 0.121, extent + 0.537]) chevron(here, 0, d * b, d < 0 ? PI : 0, mint, 0.362);
     }
-    const crush = warning(view, group, here, "Press bed", s.center, s.angle);
+    const crush = warning(view, group, here, "Press bed", s.center, R.axis(s));
     const vent = new Strokes();
     const arc = PI - 2 * R.ventAngle;
     vent.ring(2.389, [[-1.457, gold, 0], [-0.842, gold, 0.404], ...stripe(0, gold, pale)], R.ventAngle, arc);
@@ -978,7 +979,7 @@ FrostFX.regalia = (() => {
     }
     const side = warning(view, group, vent, "Valve reach", s.start, s.angle, 0.097);
     const guide = node(group, "Pressure slide", s.center.x, 0, s.center.z);
-    guide.rotation.y = s.angle;
+    guide.rotation.y = R.axis(s);
     const jaws = sides.map((d) => slide(guide, d));
     return () => {
       crush.visible = R.active(s);
@@ -1228,7 +1229,10 @@ FrostFX.regalia = (() => {
   function message(p, say) {
     const s = p.state;
     if (p.kind === "tell") say(s.move.name + "　·　" + s.move.cue, (s.move.tell + s.span * 0.372) * 1000);
-    else if (p.kind === "break") say(["弹开荆轮", "击碎阀门", "镜刃反转"][s.zone] + "　·　趁势反击", 1160);
+    else if (p.kind === "break") {
+      const hit = ["弹开荆轮", "击碎阀门", "镜刃反转"][s.zone];
+      say(hit + (s.armed ? "　·　再袭已阻止，趁势反击" : "　·　趁势反击"), 1160);
+    }
   }
   // Folded sparks run inward across the boots. Each point turns with
   // the live stance, along the actual bearing of one outgoing shard.

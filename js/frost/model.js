@@ -2,6 +2,7 @@
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
   const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const arena = typeof module !== "undefined" ? require("./arena") : FrostArena;
   const prism = typeof module !== "undefined" ? require("./prism") : FrostPrism;
   const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   // A late contact from a duel that was left and re-entered cannot
@@ -329,7 +330,7 @@ const Frost = (() => {
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
-  /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number}} Hazard */
+  /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number,cast?:{spent:boolean}}} Hazard */
   /** @typedef {Position & {kind:number,max:number,hp:number,knell?:boolean,reliquary?:boolean,bellArmor?:boolean,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   /** @typedef {[number,number,number,number,number]} Joinery */
   /** @typedef {{skin:number,style:number,ornament:number,joinery?:Joinery}} Drawing */
@@ -618,6 +619,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof curfew.state>|null} */ vigil = null;
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
     /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
+    /** @type {ReturnType<typeof arena.profile>|null} */ arena = null;
     /** @type {ReturnType<typeof prism.begin>|null} */ prism = null;
     /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
     /** @type {ReturnType<typeof wreck.begin>|null} */ wreck = null;
@@ -1122,6 +1124,7 @@ const Frost = (() => {
       this.vigil = null;
       this.boarding = null;
       this.kindling = null;
+      this.arena = null;
       this.prism = null;
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
       this.squall = 4;
@@ -1304,6 +1307,7 @@ const Frost = (() => {
       this.home();
       this.leg = leg;
       if(seek)this.kindling=kindling.begin(zone);
+      if (zone < 3 && !leg) this.arena = arena.profile(zone, rank, seek);
       this.provisionShip();
       if (zone !== canto.zone) this.ration = civic.depart(this);
       this.zone = zone;
@@ -1359,12 +1363,16 @@ const Frost = (() => {
       for (let i = 0; i < num; i++) {
         const angle = offset + (Math.PI * (i + 0.5)) / num;
         const { kind, creature } = roster[i];
-        const max = Math.ceil(
-          (this.zone === 3 ? 3550 : boss ? 750 : kind ? 62 : 91) *
-            (1 + this.zone * 0.91) *
-            (1 + (this.rank - 1) * 0.36) *
-            fleet.toughness(this),
-        );
+        const max = this.arena
+          ? creature
+            ? this.arena.creature
+            : this.arena.hp[kind]
+          : Math.ceil(
+              (this.zone === 3 ? 3550 : boss ? 750 : kind ? 62 : 91) *
+                (1 + this.zone * 0.91) *
+                (1 + (this.rank - 1) * 0.36) *
+                fleet.toughness(this),
+            );
         this.enemies.push({
           buckler:
             !this.practice && !boss && i === 0 && this.zone < 3 && this.rank >= 2
@@ -2215,6 +2223,7 @@ const Frost = (() => {
         Math.round(
           dmg *
             (1 + combatZone * 0.3 + (this.rank - 1) * 0.22) *
+            (source === "direct" ? 1 : this.arena?.risk ?? 1) *
             (1 - reduction) *
             manual *
             (guarded ? 0.39 : 1) *
@@ -2450,6 +2459,7 @@ const Frost = (() => {
         if (this.zone === 2 || enraged) {
           for (let i = 0; i < 10; i++) this.fire(e, e.angle + (i * Math.PI) / 5 + e.turn * 0.31, 4.1);
         }
+        const firstArea = this.danger.length;
         if (this.zone === 0 && e.turn % 2 === 0) {
           for (let i = 1; i <= 4; i++)
             this.area(
@@ -2484,6 +2494,13 @@ const Frost = (() => {
         this.area(h, 2.4, 0.95);
         if (this.zone === 1 || enraged)
           for (let i = -1; i <= 1; i += 2) this.area({ x: h.x + 3 * i, z: h.z }, 1.65, 1.2);
+        // The line of roots and the aimed circle can reach a stationary
+        // caster 0.4 seconds apart. Treat a single ranked ground pattern
+        // as one attack, including when evaded or turned with the shield.
+        if (this.arena && this.rank >= 2 && this.danger.length > firstArea + 1) {
+          const cast = { spent: false };
+          for (let j = firstArea; j < this.danger.length; j++) this.danger[j].cast = cast;
+        }
         e.cool = enraged ? 1.7 : 2.25;
         e.swing = 0.55;
       } else if (d <= reach) impact.prepare(this, e);
@@ -2805,7 +2822,9 @@ const Frost = (() => {
         if (this.trail) return trails.inside(this.trail, p.x, p.z);
         return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
       });
+      let resolved = false;
       this.danger = this.danger.filter((p) => {
+        if (p.cast?.spent) return false;
         p.t -= p.shape === "lob" ? missiles.elapsed(p, dt) : dt;
         if (p.shape === "ring" || p.shape === "hands") {
           if (!p.spent && dangerAt(p, h)) {
@@ -2820,7 +2839,8 @@ const Frost = (() => {
           if (!dangerAt(p, h)) this.tally.avoidedLobs++;
           if (this.practice?.mode === 8) this.practice.finished = this.time;
         }
-        if (dangerAt(p, h) && (!this.vigil || this.clearSight(p, h)))
+        if (dangerAt(p, h) && (!this.vigil || this.clearSight(p, h))) {
+          if (p.cast) resolved = p.cast.spent = true;
           this.hurt(
             p.shape === "lob"
               ? 17
@@ -2836,8 +2856,10 @@ const Frost = (() => {
             p,
             "spell",
           );
+        }
         return false;
       });
+      if (resolved) this.danger = this.danger.filter((p) => !p.cast?.spent);
     }
   }
   return {

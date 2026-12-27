@@ -85,6 +85,7 @@ declare var FrostBulwark: typeof import("../../js/frost/bulwark");
 declare var FrostFormation: typeof import("../../js/frost/formation");
 declare var FrostWarband: typeof import("../../js/frost/warband");
 declare var FrostRegalia: typeof import("../../js/frost/regalia");
+declare var FrostArena: typeof import("../../js/frost/arena");
 declare var FrostRoadborn: typeof import("../../js/frost/roadborn");
 declare var FrostMissiles: typeof import("../../js/frost/missiles");
 declare var FrostGuardFace: typeof import("../../js/frost/guardface");
