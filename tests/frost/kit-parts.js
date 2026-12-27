@@ -113,7 +113,7 @@ async function connect({ context, origin, key, ready, act, check, saved }, first
       metrics.map((s) => s.replace(/\s/g, "")),
       t.list.scores.map((n, i) => n + "→" + t.row.scores[i]),
     );
-    assert((await page.locator(".kit-source").nth(1).textContent()).includes(piece.name));
+    assert((await page.locator(".kit-source").nth(1).textContent()).includes(t.row.entry.piece.name));
     const stats = await page.locator(".quick-stats strong").allTextContents();
     assert.equal(Number(stats.at(-1)), t.row.scores[0]);
     const blocked = await page.locator(".kit-picker, .kit-review").evaluate((el) =>
@@ -156,6 +156,39 @@ async function inspect(env, first) {
     await compare(trial(0));
     assert.equal(await camera(), "100%");
     await shot(page, "alternate");
+    // Resize in place on a row well below the best score. A monitor
+    // change must not leave its active item outside the scroll container.
+    const front = trial(0).list;
+    const tail = front.rows
+      .slice()
+      .sort((a, b) => b.scores[0] - a.scores[0] || a.id - b.id)
+      .at(-1);
+    const bottom = K.difference(g, front, tail);
+    assert(bottom);
+    await click("kitSelect:" + tail.id);
+    for (const [width, height] of [
+      [1280, 720],
+      [1920, 1080],
+      [2560, 1440],
+      [3840, 2160],
+      [960, 600],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      await compare(bottom);
+      const fit = await page.locator('.kit-choices [aria-pressed="true"]').evaluate((item) => {
+        const row = item.getBoundingClientRect();
+        const host = item.parentElement.getBoundingClientRect();
+        return row.top >= host.top - 1 && row.bottom <= host.bottom + 1;
+      });
+      assert(fit, "hidden candidate at " + width + " x " + height);
+      if (width === 3840 || width === 960) await click("kitCompare", "kitCompare");
+      await compare(bottom);
+    }
+    await click("kitSelect:" + trial(0).row.id);
+
     await click("kitPick:" + main);
     await compare(target);
     await click("kitMore");

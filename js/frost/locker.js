@@ -281,7 +281,10 @@ const FrostLocker = (() => {
         const next = [previous, selected].find((i) => ids.includes(i)) ?? ids[0] ?? -1;
         return { ...request, selected: next, message: "这件装备或配装已变动，请重新选择" };
       }
+      const shelf = document.querySelector(".loot-grid");
       const origin = {
+        width: shelf?.clientWidth,
+        height: shelf?.clientHeight,
         first: !!now.first,
         piece: part,
         stored: u.stored,

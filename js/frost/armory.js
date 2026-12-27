@@ -1350,10 +1350,33 @@ const FrostArmory = (() => {
     const grid = document.querySelector(".loot-grid");
     if (grid) {
       grid.scrollTop = scroll;
-      if (!back || bagItem !== back.piece) reveal(grid, ".chosen");
+      const same =
+        back && bagItem === back.piece && back.width === grid.clientWidth && back.height === grid.clientHeight;
+      follow(view.inspection, grid, ".chosen", !!same);
     }
-    if (tab === 5) L.connect(state, reveal);
+    if (tab === 5) L.connect(state, (root, selector) => follow(view.inspection, root, selector));
     if (hunt) reveal(document.querySelector(".hm-mods"), ".active");
+  }
+  // A monitor change can hide a selected row when a tray shrinks. Keep
+  // deliberate scrolling on return and release the observer with its model.
+  function follow(studio, root, selector, keepScroll = false) {
+    if (!root?.querySelector(selector)) return;
+    if (!keepScroll) reveal(root, selector);
+    if (!studio || typeof ResizeObserver === "undefined") return;
+    let w = root.clientWidth,
+      h = root.clientHeight;
+    const watcher = new ResizeObserver(() => {
+      if (w === root.clientWidth && h === root.clientHeight) return;
+      w = root.clientWidth;
+      h = root.clientHeight;
+      if (w && h) reveal(root, selector);
+    });
+    const dispose = studio.onDispose;
+    studio.onDispose = () => {
+      watcher.disconnect();
+      dispose?.call(studio);
+    };
+    watcher.observe(root);
   }
   // Reopen a long filtered list on the actual selection. Scrolling the
   // inner tray must never push the mannequin or toolbar off screen.
