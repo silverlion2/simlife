@@ -616,7 +616,7 @@ Art.bindSteel = (() => {
       return true;
     };
   }
-  function settle(data, arm, upper, t, lock, age, w, large, bell, yaw) {
+  function settle(data, arm, upper, t, lock, age, w, large, bell, yaw, anvil) {
     const old = data.carry;
     const hold = old ?? (data.carry = { pos: v(), rotation: q(), time: -1, plane: null });
     const dt = t - hold.time;
@@ -667,7 +667,15 @@ Art.bindSteel = (() => {
     if (age !== 0 && old && dt >= 0 && dt < 0.097 && (bell || w > 0.032 || (lock.normal && age > 0))) {
       let end = 0;
       if (lock.eta != null) end = dt / (max(0.0001, dt) + lock.eta);
-      else if (age >= 0) end = lock.normal || bell ? dt / (max(0.001, 0.297 - age) + dt) : 1 - w;
+      else if (anvil && age < 0) {
+        end = dt / (max(0.0001, dt) - age);
+        // The predicted hand angle can change as an edge switches
+        // support facets. Ease over them until the last tick, when
+        // the measured point still owns the entire pose.
+        const lag = min(Math.exp(-dt * 31), 1 - end);
+        point.lerp(hold.pos, lag);
+        orient.slerp(hold.rotation, lag);
+      } else if (age >= 0) end = lock.normal || bell ? dt / (max(0.001, 0.297 - age) + dt) : 1 - w;
       const angle = hold.rotation.angleTo(orient);
       const allowance = max(18.89 * dt, angle * end);
       if (angle > allowance) orient.slerp(hold.rotation, 1 - allowance / angle);
@@ -782,7 +790,17 @@ Art.bindSteel = (() => {
     // Keep a missed weapon on one arc through the follow-through.
     // Rotating the three joints back independently reverses the broad bit
     // or point as the grip rolls through a half turn.
-    const whole = p.boss || lock.normal || spentCut || p.knell;
+    // The forge order can strike the planks well short of the hero.
+    // Guide the grip until release, then use the ordinary return.
+    const anvil =
+      preparing &&
+      !lock.normal &&
+      !p.boss &&
+      p.zone === 1 &&
+      lock.style === 1 &&
+      lock.wind &&
+      FrostWarband.role(unit)?.edge === lock.wind;
+    const whole = p.boss || lock.normal || spentCut || p.knell || anvil;
     if (whole) gather(arm, upper);
     // Clear the defender's space as the weapon arm comes forward.
     const follow = p.knell && lock.miss && age >= 0 ? lock.wind.angle - actor.rotation.y : 0;
@@ -961,7 +979,7 @@ Art.bindSteel = (() => {
         data.carry.pos.applyQuaternion(turn);
         data.carry.rotation.premultiply(turn);
       }
-      settle(data, arm, upper, t, lock, age, w, p.boss, p.knell, follow);
+      settle(data, arm, upper, t, lock, age, w, p.boss, p.knell, follow, anvil);
       if (p.knell) {
         data.carry.bearing = actor.rotation.y;
         if (preparing) (data.carry.shoulders ??= q()).copy(upper.quaternion);

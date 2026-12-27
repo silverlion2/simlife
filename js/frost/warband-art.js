@@ -442,6 +442,7 @@ FrostFX.warband = (() => {
     pivot.add(post, top);
     upper.add(pivot);
     const aura = Art.halo(palette[b.zone].light, herald ? 0.87 : 0.574, 0);
+    aura.name = "Warband signal";
     top.add(aura);
     return { fabric, pivot, top, aura, anchor, clock: 0, droop: 0, rate: 0, flutter: 0, walk: 0 };
   }
@@ -541,7 +542,31 @@ FrostFX.warband = (() => {
       !(e.stun > 0)
     );
   }
+  // Keep joint rotations, never a reference to the unit. Every piece
+  // returns on the same clock, including the off hand and chest.
+  function stance() {
+    return { joints: Array.from({ length: 8 }, () => new T.Quaternion()), height: 0 };
+  }
+  function carry(from, body, upper, head, arms, weight = -1) {
+    const save = weight < 0;
+    if (save) from.height = body.position.y;
+    else body.position.y += weight * (from.height - body.position.y);
+    const [a, b] = arms;
+    const parts = [upper, head, a.upper, a.lower, a.weapon, b.upper, b.lower, b.weapon];
+    for (let i = 0; i < parts.length; i++) {
+      const q = parts[i].quaternion;
+      if (save) from.joints[i].copy(q);
+      else q.slerp(from.joints[i], weight);
+    }
+  }
+  const before = stance();
+  function extinguish(r) {
+    if (!r) return;
+    r.aura.visible = false;
+    if (r.tip) r.tip.visible = false;
+  }
   function pose(actor, e, body, upper, head, arms, t) {
+    if (e.fall || e.hp <= 0) return extinguish(dress.get(actor));
     const b = FrostWarband.role(e);
     if (!b) return;
     const herald = b.herald === e;
@@ -558,7 +583,39 @@ FrostFX.warband = (() => {
     r.aura.material.opacity = raised * (0.55 + 0.17 * sin(t * 14.3)) + (run ? 0.71 : 0);
     if (r.fabric) standard(r, e, actor, body, upper, b, t, dt, raised);
     const fired = returningLance(e, b);
-    if (!cast && !run && !fired) return;
+    if (cast || run || fired) {
+      order(actor, e, body, upper, head, arms, b, r, herald, fired, run ? b.age : -1, q);
+      // When the officer reaches the advertised swing, start the
+      // attack from the raised arms. The ordinary bind owns the blade
+      // well before either a hit or a shield can make contact.
+      if (!herald && b.zone < 2 && e.kind === 0) {
+        r.raised ??= stance();
+        carry(r.raised, body, upper, head, arms);
+        r.signalAt = t;
+      }
+      return;
+    }
+    if (r.raised) {
+      const w = e.wind;
+      const span = w && min(0.204, w.max - 0.19);
+      if (span > 0 && w.t > w.max - span && t - r.signalAt < 0.32) {
+        carry(r.raised, body, upper, head, arms, 1 - smooth((w.max - w.t) / span));
+        return;
+      }
+      r.raised = null;
+    }
+    const tail = FrostWarband.withdrawing(e);
+    if (!tail || e.hp <= 0 || e.swing > 0 || e.wind) return;
+    // Blend the same physical gesture onto the current recoil. Working
+    // in joint space keeps elbows attached, including the caster's
+    // aiming hand. Never keep the cancelled light or socket live.
+    carry(before, body, upper, head, arms);
+    order(actor, e, body, upper, head, arms, b, r, herald, false, tail.runAge, tail.charge);
+    carry(before, body, upper, head, arms, 1 - smooth(tail.left));
+    extinguish(r);
+  }
+  function order(actor, e, body, upper, head, arms, b, r, herald, fired, runAge, q) {
+    const raised = smooth(q / 0.318);
     const hand = arms[0],
       off = arms[1];
     if (herald) {
@@ -584,11 +641,12 @@ FrostFX.warband = (() => {
       pointBlade(actor, r, body, upper, head, arms, b, fired ? 1 : q, fired ? 0.32 - e.swing : 0);
       return;
     }
-    const force = run ? 1 : raised;
-    body.position.y -= force * (run ? 0.035 : 0.092);
+    const force = runAge >= 0 ? 1 : raised;
+    const surge = smooth(runAge / 0.113);
+    body.position.y -= force * (0.092 - 0.057 * surge);
     if (!b.zone) {
       upper.rotation.y -= 0.466 * force;
-      upper.rotation.x += (run ? 0.249 : 0.09) * force;
+      upper.rotation.x += (0.09 + 0.159 * surge) * force;
       hand.upper.rotation.z -= 0.713 * force;
       hand.upper.rotation.x -= 0.386 * force;
       hand.lower.rotation.x += 0.489 * force;
@@ -603,8 +661,21 @@ FrostFX.warband = (() => {
       hand.upper.rotation.x -= 1.437 * lift;
       hand.upper.rotation.z -= 0.358 * lift;
       hand.lower.rotation.x -= 0.242 * lift;
-      hand.weapon.rotation.x += 0.421 * lift;
-      hand.weapon.rotation.z -= 0.782 * lift;
+      if (e.kind === 0) {
+        // A buckler draws the elbow in, while a vault sentry keeps a
+        // wider grip. Counter-rotate the haft about the actual palm so
+        // the iron rises clear of the visor in either stance.
+        hand.weapon.rotation.x += 1.649 * lift;
+        hand.weapon.rotation.z -= 0.219 * lift;
+        grip.copy(hand.upper.quaternion).multiply(hand.lower.quaternion);
+        desired.set(-0.088, 1, 0.142).normalize().applyQuaternion(grip.invert());
+        point.copy(up).applyQuaternion(hand.weapon.quaternion);
+        orient.setFromUnitVectors(point, desired);
+        hand.weapon.quaternion.premultiply(facing.identity().slerp(orient, smooth(lift)));
+      } else {
+        hand.weapon.rotation.x += 0.421 * lift;
+        hand.weapon.rotation.z -= 0.782 * lift;
+      }
       off.upper.rotation.z += 0.497 * lift;
     }
   }
@@ -820,6 +891,8 @@ FrostFX.warband = (() => {
     const tick = (u = 0) => {
       const q = clamp(b.age / until);
       const warning = ["signal", "run", "hammer", "volley"].includes(b.phase);
+      if (b.leader.hp <= 0) extinguish(dress.get(view.units.get(b.leader)));
+      if (b.herald.hp <= 0) extinguish(dress.get(view.units.get(b.herald)));
       layer.visible = update(q, u * life) || warning;
       if (!layer.visible) return;
       for (const [i, arc] of arcs.entries()) {
@@ -932,6 +1005,8 @@ FrostFX.warband = (() => {
     else if (p.kind === "pulse") pulse(view, p.band);
     else if (p.kind === "sever" || p.kind === "clash" || p.kind === "stop") {
       const e = p.actor;
+      extinguish(dress.get(view.units.get(p.band.leader)));
+      extinguish(dress.get(view.units.get(p.band.herald)));
       if (view.feedback !== 0) splinters(view, p);
       if (p.kind === "sever" && view.pc?.numbers !== 2 && e.hp > 0)
         view.text.push({ x: e.x, z: e.z, t: 0, side: 19, s: "断令", c: "#fff6bd", title: true });

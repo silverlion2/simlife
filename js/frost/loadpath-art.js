@@ -194,7 +194,7 @@ Art.loadpath = (() => {
     function restPose(joints) {
       return { body: v(), chest: v(), rotation: joints.map(q) };
     }
-    function follow(u) {
+    function follow(u, remaining) {
       const hit = u.reaction;
       const age = hit ? hit.span - hit.life : 0;
       if (stunned?.owner !== u) {
@@ -204,7 +204,7 @@ Art.loadpath = (() => {
       const r = stunned;
       if (r.hit !== hit) {
         r.hit = hit;
-        r.span = hit ? Math.min(0.112, u.stun + age) : 0;
+        r.span = hit ? Math.min(0.112, remaining + age) : 0;
         if (age < r.span) {
           const source = r.last;
           r.last = r.from || restPose(r.joints);
@@ -224,9 +224,15 @@ Art.loadpath = (() => {
     function keep(u) {
       // Render-only cache per actor. A previously killed, hidden or
       // replaced actor cannot transfer its wind to a new opponent.
-      if (p.hero || p.boss || !u.wind || u.fall || u.hp <= 0) return;
+      if (p.hero || p.boss || u.fall || u.hp <= 0) return;
+      // Breaking the herald's guard stops the axe at a distance.
+      // Remember the active order even when its leader received no hit.
+      const band = u.charging && FrostWarband.role(u);
+      const command = band?.leader === u && (band.phase === "run" || band.phase === "hammer");
+      if (!u.wind && !command) return;
       state ??= { start: frame(p.mage), caster: p.mage };
       state.owner = u;
+      state.command = command;
       state.hit = false;
       const r = state.start;
       r.hips.copy(body.position);
@@ -245,6 +251,7 @@ Art.loadpath = (() => {
       // An order fixes the orb or weapon to a telegraphed lane. The
       // three lords also have mechanisms with their own world targets.
       if (u.wind || u.charging) {
+        if (u.fall || u.hp <= 0) state = null;
         stunned = null;
         return;
       }
@@ -263,8 +270,9 @@ Art.loadpath = (() => {
         // A breach owns a 510 ms timer. A deflection or friendly shot
         // can also stop a windup before the guard is actually broken.
         // In that case fit the recovery to the remaining stun instead.
+        const cancelled = state.command && FrostWarband.role(u)?.phase === "broken";
         if (!state.hit) {
-          state.broken = u.staggered > 0 && !!u.reaction?.hit?.broken;
+          state.broken = u.staggered > 0 && (cancelled || !!u.reaction?.hit?.broken);
           state.span = state.broken ? 0.51 : u.stun + (u.reaction ? u.reaction.span - u.reaction.life : 0);
         }
         const age = state.span - (state.broken ? u.staggered : u.stun);
@@ -275,7 +283,7 @@ Art.loadpath = (() => {
           u.stun > 0 &&
           phase >= 0 &&
           phase < 0.299 &&
-          (state.hit || u.reaction?.hit)
+          (state.hit || u.reaction?.hit || cancelled)
         ) {
           wind(state, phase, body, upper, head, arms);
           interrupted = phase;
@@ -288,7 +296,11 @@ Art.loadpath = (() => {
       if (u.flex && u.reaction) carry(u);
       if (p.mage && u.stun > 0 && u.hp > 0 && (!state || interrupted > 0))
         braceStaff(actor, arms[0], u.angle, state ? interrupted : 0.51);
-      if (!p.hero && !p.boss && !p.knell && u.stun > 0 && u.hp > 0) follow(u);
+      // The herald may be struck again in the middle of lowering the
+      // staff. Preserve the preceding recoil only until the return ends.
+      const left =
+        !p.hero && !p.boss && !p.knell && u.hp > 0 ? Math.max(u.stun || 0, FrostWarband.recovery(u)) : 0;
+      if (left > 0) follow(u, left);
       else stunned = null;
     }
     function carry(u) {

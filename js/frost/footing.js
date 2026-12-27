@@ -153,7 +153,10 @@ Art.footing = (() => {
         dt > 0.153 ||
         Math.hypot(dx, dz) > 1.62 * scale ||
         (!dt && !state.freeze);
-      if (reset) load.at = -Infinity;
+      if (reset) {
+        load.at = -Infinity;
+        load.rush = false;
+      }
       if (reset || state.catch || state.swivel || state.flinch) {
         switchLead = firstPush = false;
         yaw = angle;
@@ -536,12 +539,13 @@ Art.footing = (() => {
     let lastY = 0,
       live = false;
     actor.userData.footsteps = { state, soles };
-    const load = { at: -Infinity, last: new T.Vector3() };
+    const load = { at: -Infinity, last: new T.Vector3(), rush: false };
     const turn = pivot(actor, soles, state, load);
     const begin = turn.advance;
     function place(u) {
       if (u.fall) {
         load.at = -Infinity;
+        load.rush = false;
         // Ease the last planted pose into the authored knee buckle.
         if (!live) return;
         const w = max(0, 1 - u.fall / 0.156) ** 2;
@@ -569,7 +573,16 @@ Art.footing = (() => {
       turn.reach(u);
       if (actor.userData.paving) Art.stairs.stand(actor, body, soles, state);
       const field = !!upper && !actor.userData.paving;
-      const bearing = field && (actor.userData.mantle ? u.cut?.id <= 2 : u.stun > 0 || u.reaction?.life > 0);
+      // Carry the officer's weight through the cut while the torso
+      // is still leaning forward out of the rush.
+      const order = u.kind === 0 && (u.charging || u.wind) && FrostWarband.role(u);
+      load.rush =
+        (order?.zone === 0 &&
+          order.leader === u &&
+          (order.phase === "run" || (!!u.wind && u.wind === order.edge))) ||
+        (load.rush && u.swing > 0 && !u.wind);
+      const bearing =
+        field && (actor.userData.mantle ? u.cut?.id <= 2 : load.rush || u.stun > 0 || u.reaction?.life > 0);
       let loaded = false;
       if (bearing) {
         loaded = balance(upper, soles, u.cut);

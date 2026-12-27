@@ -24,6 +24,23 @@ const FrostWarband = (() => {
   ];
   const fields = new WeakMap();
   const badges = new WeakMap();
+  // Losing an order clears its damage and warning immediately. Preserve
+  // only the last gesture while the arms come down. The simulation
+  // clock also stops the return for hit stop and paused photographs.
+  const gestures = new WeakMap();
+  const withdrawing = (e) => gestures.get(e);
+  const span = 0.191;
+  const recovery = (e) => (gestures.get(e)?.left || 0) * span;
+  function withdraw(g, e, charge, runAge = -1, late = 0) {
+    if (e.hp > 0 && charge > 0 && late < span)
+      gestures.set(e, { at: g.time - late, charge, runAge, left: 1 - late / span });
+  }
+  function relax(g, e) {
+    const r = gestures.get(e);
+    if (!r) return;
+    r.left = clamp(1 - (g.time - r.at) / span);
+    if (e.hp <= 0 || !r.left) gestures.delete(e);
+  }
   const role = (e) => badges.get(e);
   const occupied = (e) => e.charging === true && badges.has(e);
   const eligible = (g) =>
@@ -132,12 +149,19 @@ const FrostWarband = (() => {
     if (e.hp <= 0 || e.opening > 0) return;
     e.opening = t;
     e.stun = max(e.stun, 0.46);
-    e.staggered = max(e.staggered || 0, 0.46);
+    // Match the visual timer used by the torso after a broken guard.
+    // The actual interrupt above still ends after 460 ms.
+    e.staggered = max(e.staggered || 0, 0.51);
     g.tally.openings++;
     g.emit("opening", e);
   }
   function sever(g, b, kind = "sever", source = b.leader) {
     const { leader, herald } = b;
+    if (b.phase === "signal") {
+      const charge = clamp(b.age / b.span);
+      withdraw(g, leader, charge);
+      withdraw(g, herald, charge);
+    } else if (b.phase === "run") withdraw(g, leader, 1, b.age);
     if (leader.wind && leader.wind === b.edge) leader.wind = null;
     rest(b, true);
     const e = leader.hp > 0 ? leader : herald;
@@ -154,6 +178,7 @@ const FrostWarband = (() => {
   function contact(g, e, hit) {
     const b = badges.get(e);
     if (!b || current(g) !== b) return;
+    if (e.hp <= 0) gestures.delete(e);
     // The floor cannot ring if a timed guard turned the blade. Test
     // the actual steel contact, including keepers immune to normal stun.
     if (b.phase === "hammer" && e === b.leader && e.striking && hit.source === "riposte")
@@ -356,6 +381,9 @@ const FrostWarband = (() => {
     rest(b, false);
     a.angle = b.angle;
     I.prepare(g, a);
+    // The original edge described the rushing lane. Bind the weight
+    // transfer to this particular cut, never to a subsequent attack.
+    b.edge = a.wind;
     if (a.kind === 2) a.spellDue = true;
   }
   function run(g, b, dt) {
@@ -449,6 +477,7 @@ const FrostWarband = (() => {
       if (p.loose) continue;
       const e = p.owner;
       if (interrupted(e) || distance(e, p.from) > 0.36) {
+        withdraw(g, e, 1);
         resetActor(e);
         p.loose = true;
         continue;
@@ -466,6 +495,7 @@ const FrostWarband = (() => {
     a.angle = b.angle;
     b.herald.angle = b.aim;
     b.age = max(0, b.age - b.span);
+    if (b.zone !== 2) withdraw(g, b.herald, 1, -1, b.age);
     notify(g, b, "release");
     if (b.zone === 0) {
       b.phase = "run";
@@ -488,6 +518,8 @@ const FrostWarband = (() => {
     if (g.intro > 0.34) return;
     const b = current(g) || pair(g);
     if (!b) return;
+    relax(g, b.leader);
+    relax(g, b.herald);
     if (b.phase === "muster") muster(g, b, dt);
     if (b.phase === "spent" || b.phase === "broken" || b.phase === "muster") return;
     for (const actor of [b.leader, b.herald]) if (occupied(actor)) actor.cool = max(0, actor.cool - dt);
@@ -520,6 +552,6 @@ const FrostWarband = (() => {
     if (b.phase === "volley") return "错峰齐射";
     return "";
   }
-  return { orders, current, role, occupied, guide, crossing, contact, step, hint };
+  return { orders, current, role, occupied, guide, crossing, contact, step, hint, withdrawing, recovery };
 })();
 if (typeof module !== "undefined") module.exports = FrostWarband;
