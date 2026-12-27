@@ -560,7 +560,10 @@ Art.bindSteel = (() => {
       const angle = hold.rotation.angleTo(orient);
       const allowance = max(18.89 * dt, angle * end);
       if (angle > allowance) orient.slerp(hold.rotation, 1 - allowance / angle);
-      if (lock.normal) outside(data, arm, upper, lock, age, large);
+      // Roll the axe's counterweight around the breastplate, even when
+      // the blade met only air. Start after the committed cut has ended.
+      if (lock.normal || (!large && lock.miss && lock.style === 0 && age > 0 && w < 1))
+        outside(data, arm, upper, lock, age, large);
       const stride = point.distanceTo(hold.pos);
       const reach = max((age > 0 ? 15.1 : 13.51) * dt, stride * end);
       if (stride > reach) point.lerp(hold.pos, 1 - reach / stride);

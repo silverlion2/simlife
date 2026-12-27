@@ -14,6 +14,8 @@ async function inspect() {
     boards: 0,
     deflections: 0,
     misses: 0,
+    ferrules: 0,
+    checks: 0,
     returnArc: 0,
     walking: 0,
     casts: 0,
@@ -521,7 +523,9 @@ async function inspect() {
   }
   // Test the posed triangles. A bounding sphere alone would reject the
   // natural overlap of the empty space between an antler and its fork.
-  function clearance(rig, target, source, board = false, legs = false) {
+  function clearance(rig, target, source, probe = "visor") {
+    const board = probe === "board",
+      legs = probe === "stride";
     const { geom } = rig,
       pos = geom.attributes.position,
       indices = geom.index.array;
@@ -548,7 +552,7 @@ async function inspect() {
       check(list.length > 0, "no triangles");
       return list;
     }
-    const blades = facets(source, false, board || legs),
+    const blades = facets(source, false, probe !== "visor"),
       visor = facets([target], board);
     const bounds = new T.Box3(),
       ray = new T.Ray(),
@@ -584,25 +588,29 @@ async function inspect() {
             throw Error(
               [
                 where,
-                legs
-                  ? "equipment caught the leg"
-                  : board
-                    ? "board caught arm or blade"
-                    : "steel through visor",
+                probe === "return"
+                  ? "ferrule through cuirass or leg"
+                  : legs
+                    ? "equipment caught the leg"
+                    : board
+                      ? "board caught arm or blade"
+                      : "steel through visor",
                 totals.guards,
                 q.id,
                 f.id,
               ].join(" "),
             );
       }
-      if (legs) totals.walking++;
+      if (probe === "return") totals.ferrules++;
+      else if (legs) totals.walking++;
       else if (board) totals.boards++;
       else totals.guards++;
     };
   }
   function shoulders(zone, elite, attack = "cut") {
     const block = attack === "block",
-      miss = attack === "miss";
+      recoil = attack === "recoil",
+      miss = attack === "miss" || recoil;
     let view;
     const g = new Frost.World(
       Frost.initial(1),
@@ -610,7 +618,7 @@ async function inspect() {
         if (!view) return;
         if (name === "counter") {
           Art.bindSteel.finish(view, p);
-          if (miss && !p.struck && !p.blocked) totals.misses++;
+          if (attack === "miss" && !p.struck && !p.blocked) totals.misses++;
         }
         if (name === "deflect" && FrostFX.surface.parry(view, p)) totals.deflections++;
         if (name === "contact" && p.defender) FrostFX.surface.resolve(view, p);
@@ -661,12 +669,20 @@ async function inspect() {
     }
     const inspect = clearance(rig.hitSurface, Art.foeTailor.visor(actor), caps);
     const forearm = rig.guardPlate.parent;
-    const plate = clearance(rig.hitSurface, rig.guardPlate, [forearm, forearm.parent, rig.hilt], true);
+    const plate = clearance(rig.hitSurface, rig.guardPlate, [forearm, forearm.parent, rig.hilt], "board");
+    const legs = rig.footsteps.soles.flatMap(({ leg }) => [leg.thigh, leg.shin]);
+    // During the outside turn the cutting edge may be far from the body
+    // while the counterweight has already passed through the chest.
+    const ferrule =
+      miss && zone === 0
+        ? clearance(rig.hitSurface, rig.hilt, [rig.hilt.parent.parent.parent, ...legs], "return")
+        : null;
     const dt = 1 / (block || miss ? 60 : 40);
     // A real miss must not turn the head or point back through the guard.
     // Measure the complete weapon, never the three local Euler angles.
     const edge = new T.Quaternion();
-    let previous = null;
+    let previous = null,
+      elapsed = 0;
     let swing = false,
       raised = 0;
     u.wind = FrostThreat.start(g, u);
@@ -677,6 +693,7 @@ async function inspect() {
       inspect();
       plate();
       if (miss && !u.wind) {
+        if (previous && (rig.bind?.miss || recoil)) ferrule?.();
         rig.hilt.getWorldQuaternion(edge);
         if (previous) {
           const spin = edge.angleTo(previous);
@@ -688,20 +705,26 @@ async function inspect() {
       raised = Math.max(raised, ...caps.map((a) => Math.abs(a.rotation.z)));
       view.t += dt;
       if (u.wind) FrostThreat.advance(g, u, u.wind, dt);
-      else if (u.swing > 0) {
+      else if (u.swing > 0 || (recoil && elapsed < 25)) {
+        // A stray hit reaches the guard midway through the withdrawal.
+        // After the hand constraint clears, the knee still folds forward.
+        if (recoil && elapsed++ === 14) {
+          g.crossfire(u, h);
+          check(u.stun > 0, "guard did not buckle");
+          totals.checks++;
+        }
         swing = true;
         g.step(dt);
       } else break;
     }
     check(swing && raised > 0.05, "joint never worked", raised);
-    if (miss) {
+    if (miss && !recoil) {
       // Follow the end of the missed stroke into a complete stride.
       // The ferrule used to pierce the thigh and the opposite knee
       // went through the shield as it came up behind the lower edge.
       const start = rig.footsteps.state.steps;
-      const legs = rig.footsteps.soles.flatMap(({ leg }) => [leg.thigh, leg.shin]);
-      const blade = clearance(rig.hitSurface, rig.hilt, legs, false, true);
-      const shield = clearance(rig.hitSurface, rig.guardPlate, legs, false, true);
+      const blade = clearance(rig.hitSurface, rig.hilt, legs, "stride");
+      const shield = clearance(rig.hitSurface, rig.guardPlate, legs, "stride");
       h.z = -5;
       u.walk = 0;
       for (let i = 0; i < 36; i++) {
@@ -733,9 +756,12 @@ async function inspect() {
       shoulders(zone, low ? 1 : 0);
       shoulders(zone, low ? 1 : 0, "block");
       shoulders(zone, low ? 1 : 0, "miss");
+      if (!low && !zone) shoulders(zone, 0, "recoil");
     }
   }
   check(totals.walking === 216, "incomplete stride probes", totals.walking);
+  check(totals.checks === 1, "missed recoil");
+  check(totals.ferrules >= 49, "incomplete ferrule checks", totals.ferrules);
   check(totals.misses === 6, "outside weapon reach", totals.misses);
   check(totals.returnArc > 0.12, "inactive weapon");
   check(totals.deflections === 6, "deflected grip never tested", totals.deflections);

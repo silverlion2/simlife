@@ -267,7 +267,15 @@ Art.hostArmor = (() => {
     if (p.zone === 1 && !p.boss) tuck = 0.172 * (1 - ease(run)) * ease((0.112 - (u.swing || 0)) / 0.112);
     const w = idle * (1 - tuck) * (1 - (u.buckler?.lift || 0)) * (1 - ease((u.fall || 0) / 0.232));
     if (!w) return;
-    arms[0].upper.rotation.z -= 0.176 * w;
+    // The lighter grove guards carry a long counterweight. When a
+    // second blow buckles the knees, give the axe-side elbow just enough
+    // room for the ferrule to pass, then settle as the recoil fades.
+    const r = u.reaction;
+    const give =
+      p.zone === 0 && !p.boss && !p.elite && r && u.stun > 0 && !u.wind
+        ? 0.057 * ease((r.span - r.life) / 0.09) * ease(r.life / 0.13) * ease(u.stun / 0.096)
+        : 0;
+    arms[0].upper.rotation.z -= (0.176 + give) * w;
     const a = arms[1].upper.rotation;
     a.set(a.x - 0.167 * w, a.y - 0.093 * w, a.z + 0.048 * w);
   }
