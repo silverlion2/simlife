@@ -14,7 +14,7 @@ const mime={
   ".png":"image/png",".webp":"image/webp",".mp3":"audio/mpeg"
 };
 async function desktop(name,run,opts={}) {
-  const source=process.argv.includes("--source");
+  const source=opts.source===true||process.argv.includes("--source");
   const separate=source||opts.rig;
   const base=opts.rig&&!source?path.join(root,"dist/frost"):root;
   const entry=separate?"index.html":"dist/FrostHarbor.html";
