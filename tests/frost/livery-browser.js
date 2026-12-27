@@ -56,15 +56,44 @@ const fits = async (page) => {
   assert.deepEqual(clips, { x: 0, y: 0, bad: [] });
 };
 async function fight(page, loc) {
-  await page.keyboard.down("j");
+  // The first knight tries on a dye before obtaining any new equipment.
+  // Collect the actual lamp refills and react to visible cues. Repeatedly
+  // pressing F with the damage keys could waste a flask on a scratch.
+  let holding = false;
+  const order = page.locator("#lightOrder");
   try {
-    for (let i = 0; i < 230; i++) {
+    for (let i = 0; i < 550; i++) {
       if (await loc("retry").isVisible()) return;
-      for (const key of ["e", "q", "r", "f"]) await page.keyboard.press(key);
-      await page.waitForTimeout(530);
+      const { hp, ready, move, heading, cue } = await order.evaluate((b) => {
+        const text = (s) => document.querySelector(s)?.textContent || "";
+        const [now, max] = text("#health span").split("/").map(Number);
+        return {
+          hp: now / max,
+          ready: Array.from({ length: 6 }, (_, i) => !text("#skill" + i + " span")),
+          move: !b.hidden && b.querySelector("path#lightBearing").style.visibility === "visible",
+          heading: /正前往/.test(text("#lightOrder span")),
+          cue: text("#beat:not([hidden]) span"),
+        };
+      });
+      if (hp <= 0.52 && ready[5]) await page.keyboard.press("f");
+      if (move) {
+        if (holding) await page.keyboard.up("j");
+        holding = false;
+        if (!heading) await order.click();
+      } else {
+        if (!holding) await page.keyboard.down("j");
+        holding = true;
+        const eta = Number(cue.match(/[\d.]+(?= 秒)/)?.[0]);
+        if (ready[4] && /蓄势|发动|余时|落灯/.test(cue) && eta <= 0.33)
+          await page.keyboard.press("Space");
+        else if (/架反/.test(cue) || (/^(刃口|铁弹)　/.test(cue) && eta <= 0.23))
+          await page.keyboard.press("Shift");
+        else for (const k of [1, 3, 2]) if (ready[k]) await page.keyboard.press("jqer"[k]);
+      }
+      await page.waitForTimeout(157);
     }
   } finally {
-    await page.keyboard.up("j");
+    if (holding) await page.keyboard.up("j");
   }
   assert.fail("ordinary encounter did not end");
 }
