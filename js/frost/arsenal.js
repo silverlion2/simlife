@@ -670,44 +670,64 @@ const FrostArsenal = (() => {
         trial[slot] = { ...piece, plus: piece.plus + 1 };
         next = g.assess(trial);
       }
-      const lines = [];
-      const show = (label, read, unit = "", ceiling = Infinity) => {
-        const a = read(base),
-          b = read(next);
-        lines.push({ label, from: a, to: allowed ? b : null, unit, capped: b >= ceiling - 1e-8 });
-      };
-      if (slot === 0) show("攻击", (s) => s.attack);
-      if (slot === 1 || slot === 7) show("生命", (s) => s.hp);
-      if (slot === 2) show("暴击率", (s) => s.crit * 100, "%", 80);
-      if (slot === 3) show("移速", (s) => s.speed, "", 6.1 * 1.7);
-      if (slot === 4 || slot === 11) show("护甲", (s) => s.armor);
-      if (slot === 5) show("物理加成", (s) => s.m.steel, "%");
-      if (slot === 6) show("攻速加成", (s) => (s.haste - 1) * 100, "%", 85);
-      if (slot === 8) {
-        const equal = (s) => s.resistances.slice(1).every((n) => n === s.resistances[1]);
-        if (equal(base) && equal(next)) show("全抗性", (s) => s.resistances[1], "%", 75);
-        else
-          for (const i of [1, 2, 3]) show(["", "火抗", "冰抗", "雷抗"][i], (s) => s.resistances[i], "%", 75);
-      }
-      if (slot === 9) show("格挡率", (s) => s.block * 100, "%", 50);
-      if (slot === 10) show("法术加成", (s) => s.m.magic, "%");
-      // Armour is still useful in later regions after the first dungeon's
-      // reduction cap. A staff still benefits from a physical riposte, even
-      // though its ordinary spark does not use the physical multiplier.
-      const conditional =
-        slot === 5 && base.weapon === weapons[4]
-          ? "星杖普攻不受益"
-          : (slot === 4 || slot === 11) && allowed && mitigation(base, 0, 1, 0) === mitigation(next, 0, 1, 0)
-            ? "首区一阶物理减伤已满"
-            : "";
       return {
-        slot,
-        lines,
-        conditional,
-        unchanged: allowed && lines.every((q) => Math.abs(q.from - q.to) < 1e-8),
+        ...stroke(slot, base, next, allowed),
         cost: allowed ? g.forgeCost(piece) : null,
       };
     });
+  }
+  // Read the first temper of a plain zero-base piece in the exact outfit
+  // being inspected. It can be hypothetical before the smithy is built.
+  // Never return an executable quote or mutate the equipped item.
+  function firstStroke(g, piece, plan) {
+    if (piece.slot < 4 || piece.base !== 0 || piece.plus !== 0 || piece.bonus) return null;
+    const slot = piece.slot;
+    const worn = (plan?.equip ?? g.s.equip).slice();
+    const item = plan?.equip[slot] ?? piece;
+    if (item.slot !== slot || item.base !== 0 || item.plus !== 0 || item.bonus) return null;
+    const read = () => g.assess(worn, plan?.training, plan?.poses);
+    worn[slot] = item;
+    const base = read();
+    worn[slot] = { ...item, plus: 1 };
+    return stroke(slot, base, read(), true);
+  }
+  function stroke(slot, base, next, allowed) {
+    const lines = [];
+    const show = (label, read, unit = "", ceiling = Infinity) => {
+      const a = read(base),
+        b = read(next);
+      lines.push({ label, from: a, to: allowed ? b : null, unit, capped: b >= ceiling - 1e-8 });
+    };
+    if (slot === 0) show("攻击", (s) => s.attack);
+    if (slot === 1 || slot === 7) show("生命", (s) => s.hp);
+    if (slot === 2) show("暴击率", (s) => s.crit * 100, "%", 80);
+    if (slot === 3) show("移速", (s) => s.speed, "", 6.1 * 1.7);
+    if (slot === 4 || slot === 11) show("护甲", (s) => s.armor);
+    if (slot === 5) show("物理加成", (s) => s.m.steel, "%");
+    if (slot === 6) show("攻速加成", (s) => (s.haste - 1) * 100, "%", 85);
+    if (slot === 8) {
+      const equal = (s) => s.resistances.slice(1).every((n) => n === s.resistances[1]);
+      if (equal(base) && equal(next)) show("全抗性", (s) => s.resistances[1], "%", 75);
+      else
+        for (const i of [1, 2, 3]) show(["", "火抗", "冰抗", "雷抗"][i], (s) => s.resistances[i], "%", 75);
+    }
+    if (slot === 9) show("格挡率", (s) => s.block * 100, "%", 50);
+    if (slot === 10) show("法术加成", (s) => s.m.magic, "%");
+    // Armour is still useful in later regions after the first dungeon's
+    // reduction cap. A staff still benefits from a physical riposte, even
+    // though its ordinary spark does not use the physical multiplier.
+    const conditional =
+      slot === 5 && base.weapon === weapons[4]
+        ? "星杖普攻不受益"
+        : (slot === 4 || slot === 11) && allowed && mitigation(base, 0, 1, 0) === mitigation(next, 0, 1, 0)
+          ? "首区一阶物理减伤已满"
+          : "";
+    return {
+      slot,
+      lines,
+      conditional,
+      unchanged: allowed && lines.every((q) => Math.abs(q.from - q.to) < 1e-8),
+    };
   }
   // Quotes are pure and deterministic. On confirmation recompute the price
   // and proposal from the actual equipped item. Failed calls cannot consume
@@ -1114,6 +1134,7 @@ const FrostArsenal = (() => {
     sharedBonus,
     alloys,
     forgeOutlook,
+    firstStroke,
     schools,
     compare,
     initial,

@@ -15,6 +15,16 @@ desktop(
     await ready(page);
     assert.equal((await saved(page)).level, 1);
     const press = (code) => page.keyboard.press(code);
+    const badge = page.locator(".armory .dossier .main-line");
+    await press("i");
+    await act(page, "tab:0");
+    await act(page, "outfit:11");
+    assert.equal(await badge.innerText(), "强化到 +1 · 护甲 +4");
+    await act(page, "outfit:4");
+    assert.equal(await badge.innerText(), "强化到 +1 · 护甲 +3");
+    assert.equal((await saved(page)).equip[4].plus, 0);
+    await shot(page, "first-helmet");
+    await press("Escape");
     await press("u");
     const forecast = page.locator('[data-forge="0"] .smith-forecast');
     const upgrade = page.locator('[data-act="upgradeGear:0"]');
@@ -75,6 +85,12 @@ desktop(
     const resumed = await page.evaluate((storage) => JSON.parse(localStorage.getItem(storage)), key);
     assert.deepEqual(resumed.equip, charged.equip);
     assert.deepEqual(resumed.stock, charged.stock);
+    await press("i");
+    await act(page, "tab:0");
+    await act(page, "outfit:4");
+    assert.equal(await badge.innerText(), "护甲 +3");
+    assert.equal(resumed.equip[4].plus, 1);
+    await shot(page, "working-helmet");
     check();
     console.log("Verified five real upgrades, a shortfall, one shipment and the local +2 limit");
   },

@@ -30,12 +30,13 @@ const context = vm.createContext({
   FrostConvoy: require("../../js/frost/convoy"),
   FrostLocker: {},
 });
-for (const name of ["hallmark-ui", "livery-ui", "armory", "loot", "chronicle"]) {
+for (const name of ["hallmark-ui", "livery-ui", "soulbook", "armory", "loot", "chronicle"]) {
   const file = path.resolve(__dirname, "../../js/frost", name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 }
 const [L, C, Armory] = vm.runInContext("[FrostLoot,FrostChronicle,FrostArmory]", context);
-const result = (g) => C.results(g, { btn: (code, title) => `<button data-act="${code}">${title}</button>` });
+const result = (g) =>
+  C.results(g, { btn: (code, title) => `<button data-act="${code}">${title}</button>` });
 const card = (g) => L.prize(g, { row: (a, b) => a + b, gear: F.gearName });
 function clear(g, zone = 0) {
   assert(g.enter(zone));
@@ -193,6 +194,87 @@ test("stat cards merge matching units only, including belt life and chest units"
   assert.equal(Armory.mainStats({ ...base, slot: 7, attr: 1 }), "生命 +38");
   assert.equal(Armory.mainStats({ ...base, slot: 7, attr: 0 }, "<br>"), "生命 +26<br>攻击 +2");
   assert.equal(Armory.mainStats({ ...base, slot: 2, attr: 2 }), A.statText(2, 15));
+});
+
+test("the starting outfit shows the real first temper in each untrained slot", () => {
+  const labels = [
+    "护甲 +3",
+    "物理加成 +0.8%",
+    "攻速加成 +0.8%",
+    "生命 +6",
+    "全抗性 +0.6%",
+    "格挡率 +1%",
+    "法术加成 +1.1%",
+    "护甲 +4",
+  ];
+  for (const [i, label] of labels.entries()) {
+    const g = new F.World(F.initial(0));
+    const slot = i + 4;
+    const p = g.s.equip[slot];
+    const before = structuredClone(g.s);
+    const line = Armory.info(p, false, g.s.tide, "", { g });
+    assert(line.includes("强化到 +1 · " + label));
+    assert(!line.includes(Armory.mainStats(p) + "</p>"));
+    const q = A.firstStroke(g, p);
+    assert.deepEqual(q.lines, A.forgeOutlook(g)[slot].lines);
+    assert.equal(q.cost, undefined);
+    assert.deepEqual(g.s, before);
+    assert(g.forge(slot));
+    assert.equal(A.firstStroke(g, p), null);
+    const actual = Armory.info(p, false, g.s.tide, "", { g });
+    assert(!actual.includes("强化到 +1"));
+    assert(actual.includes(Armory.mainStats(p)));
+    assert.equal(A.forgeOutlook(g)[slot].lines[0].from, q.lines[0].to);
+    if (slot === 11) {
+      // The greave's raw 4.5 is rounded down at the character boundary.
+      assert.equal(g.attributes.armor, 4);
+      assert(actual.includes("护甲 +4.5"));
+    }
+  }
+});
+test("zero-base comparisons respect loadout caps, partial benefits and the weapon in the preview", () => {
+  const s = F.initial(0);
+  s.level = 100;
+  s.arsenal.points = [0, 198, 0, 0];
+  const imprint = (slot, id, rank) => {
+    const p = s.equip[slot];
+    p.tier = 2;
+    p.imprint = { ...A.profile(p), mods: [{ id, rank, roll: 100 }] };
+  };
+  imprint(0, 4, 2);
+  for (const i of [1, 4, 7, 11]) imprint(i, 18, 5);
+  const g = new F.World(F.load(JSON.stringify(s), 0));
+  const original = structuredClone(g.s);
+  const show = (slot, plan) => Armory.info(g.s.equip[slot], true, g.s.tide, "", { g, plan });
+  assert.match(show(6), /攻速加成已满 · 强化到 \+1 无提升/);
+  const plan = {
+    equip: g.s.equip.slice(),
+    training: [0, 196, 0, 0],
+  };
+  plan.equip[0] = A.styled(g.s.equip[0], 4, 0);
+  assert.match(show(6, plan), /攻速加成 \+0\.6%/);
+  assert.match(show(6, plan), /上限/);
+  assert.match(show(5, plan), /星杖普攻不受益/);
+  assert(!show(5).includes("星杖普攻不受益"));
+  assert(!show(8).includes("火抗 +"));
+  assert.match(show(8), /冰抗 \+0\.6%　雷抗 \+0\.6%/);
+  assert.deepEqual(g.s, original);
+  assert(g.forge(6));
+  assert.equal(g.attributes.haste, 1.85);
+  assert(g.forge(8));
+  assert.deepEqual(g.attributes.resistances, [0, 75, 0.6, 0.6]);
+});
+test("a missing smithy, bonus rolls and old event records never masquerade as an available upgrade", () => {
+  const g = new F.World(F.initial(0));
+  g.s.buildings = g.s.buildings.filter((p) => p.type !== 1);
+  const p = g.s.equip[4];
+  assert.equal(g.forgeLimit, 0);
+  assert.match(Armory.info(p, false, g.s.tide, "", { g }), /先建铁匠铺/);
+  assert(!Armory.info(p).includes("强化到 +1"));
+  assert.equal(g.forge(4), false);
+  const bonus = { ...p, attr: 1, bonus: 1 };
+  assert(Armory.info(bonus, false, g.s.tide, "", { g }).includes("生命 +6"));
+  assert.equal(A.firstStroke(g, bonus), null);
 });
 
 function quote(g, index) {

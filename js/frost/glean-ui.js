@@ -60,20 +60,20 @@ const FrostGleanUI = (() => {
        <small>${site} · 第 ${rank} 阶首领　生存按${FrostArsenal.schools[school]}减伤估算。</small>
     </section>`;
   }
-  function sheetData(row, s, item, A) {
+  function sheetData(row, g, item, A) {
     const entries = row.stats.map(
       ({ text, positive }) =>
         `<li class="${positive ? "gl-up" : "gl-down"}"><span aria-hidden="true">${positive ? "↑" : "↓"}</span>${text}</li>`,
     );
     const list = entries.length ? `<ul>${entries.join("")}</ul>` : "<small>实战属性没有变化</small>";
     return (
-      A.info(item, false, s.tide) +
+      A.info(item, false, g.s.tide, "", { g }) +
       `<section class="gl-gains"><h4>换上「${tag(row.piece)}」后的变化</h4>${list}</section>`
     );
   }
-  function plate(row, s, u, btn, tools, pin, A) {
+  function plate(row, g, u, btn, tools, pin, A) {
     const { piece: p } = row,
-      base = s.equip[p.slot],
+      base = g.s.equip[p.slot],
       item = u.before ? base : p;
     const index = u.lines.indexOf(row) + 1;
     return `<div class="gl-stage">
@@ -96,7 +96,7 @@ const FrostGleanUI = (() => {
         ${btn("glBody", u.body ? "看部件" : "看全身")}</div>
     </div>
     <div class="gl-data">
-      <div class="gl-sheet" tabindex="0" aria-label="装备详情">${sheetData(row, s, item, A)}</div>
+      <div class="gl-sheet" tabindex="0" aria-label="装备详情">${sheetData(row, g, item, A)}</div>
       ${measure(row)}
     </div>
     <div class="gl-foot">
@@ -136,7 +136,7 @@ const FrostGleanUI = (() => {
     const spent = !u.source && !row && g.recycled > 0;
     const empty = u.source ? "这一栏暂时没有装备" : spent ? "本场已无可试穿的装备" : "还没有发现战利品";
     const content = row
-      ? plate(row, g.s, u, btn, detailTools, pin, armory)
+      ? plate(row, g, u, btn, detailTools, pin, armory)
       : `<div class="gl-empty">
         <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
          <path d="M48 6 78 32 72 66 48 90 24 66 18 32Z M48 13 70 34 66 62 48 81 30 62 26 34Z M30 34 46 43 48 68 50 43 66 34 M48 23 53 31 48 39 43 31Z"/>
@@ -212,7 +212,7 @@ const FrostGleanUI = (() => {
     part.textContent = (u.before ? "身上" : "试穿") + " · " + tag(item);
     swap.textContent = u.before ? "看试穿" : "看身上";
     canvas.setAttribute("aria-label", tag(item) + "，拖动或用左右方向键旋转，滚轮缩放");
-    sheet.innerHTML = sheetData(row, g.s, item, armory);
+    sheet.innerHTML = sheetData(row, g, item, armory);
     sheet.scrollTop = 0;
     for (const control of document.querySelectorAll('.gl-modes button[data-act^="glWear:"]')) {
       const chosen = control.getAttribute("data-act") === "glWear:" + before;

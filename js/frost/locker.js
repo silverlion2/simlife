@@ -567,7 +567,7 @@ const FrostLocker = (() => {
       const fitted = plan.tuning.filter((q) => q.slot === entry.piece.slot).map((q) => q.name + " " + q.to);
       return `<div><small>${label} · ${location(entry)}</small>
         ${fitted.length ? `<small class="kit-mounted">本页调校　${fitted.join(" · ")}</small>` : ""}
-        ${FrostArmory.info(entry.piece, true, g.s.tide)}</div>`;
+        ${FrostArmory.info(entry.piece, true, g.s.tide, "", { g, plan })}</div>`;
     };
     const [old, trial] = t.opening;
     const changes = t.effects.filter((e) => !e.text.startsWith("普攻秒伤"));

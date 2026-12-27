@@ -400,7 +400,26 @@ const FrostArmory = (() => {
     <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
    </section>`;
   }
-  function info(piece, light = false, tide = null, actions = "") {
+  // Empty starter slots can contribute a fractional raw value and still
+  // move the rounded character total by a different amount. Show the
+  // change in this outfit, without implying an uncapped bonus now.
+  function firstLine({ g, plan }, piece) {
+    const q = A.firstStroke(g, piece, plan);
+    if (!q) return "";
+    const rises = q.lines
+      .map(({ label, from, to, unit }) => ({ label, n: numeral(to - from, q.slot), unit }))
+      .filter(({ n }) => n > 0);
+    if (!rises.length)
+      return (q.lines.length > 1 ? "全抗性" : q.lines[0].label) + "已满 · 强化到 +1 无提升";
+    if (rises.length === 3 && rises.every((r) => r.n === rises[0].n))
+      rises.splice(0, 3, { ...rises[0], label: "全抗性" });
+    const change = rises.map((r) => r.label + " +" + r.n + r.unit).join("　");
+    const prefix = g.forgeLimit ? "" : "先建铁匠铺 · ";
+    const note = q.conditional || (q.lines.some((r) => r.capped) ? "受上限约束" : "");
+    return prefix + "强化到 +1 · " + change + (note ? "<small>" + note + "</small>" : "");
+  }
+  function info(piece, light = false, tide = null, actions = "", outlook = undefined) {
+    const first = outlook && firstLine(outlook, piece);
     const m = A.profile(piece);
     const breakdown = A.sharedBonus(piece)
       ? "基础 " + statText(piece.slot, power(piece)) + " · 附加 " + statText(piece.attr, piece.bonus)
@@ -411,7 +430,7 @@ const FrostArmory = (() => {
     return `<article class="dossier quality-${piece.tier}">
      <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}</small></div></div>
      ${actions}
-     <p class="main-line" title="${breakdown}">${mainStats(piece)}</p>
+     <p class="main-line" title="${breakdown}">${first || mainStats(piece)}</p>
      ${FrostHallmarkUI.itemLine(piece)}
      ${FrostSoulbook.itemLine(piece)}
      ${mods ? `<ul>${mods}</ul>` : ""}
@@ -464,7 +483,7 @@ const FrostArmory = (() => {
       <div>
         ${FrostLiveryUI.entry(g.s, btn, FrostLikenessUI.entry(g, btn))}
         <div class="pair">${btn("fitFocus", state.focus ? "查看全身" : "部位特写")}${state.focus ? btn("spin:1", "旋转 45°") : btn("testCut", FrostBallistics.ranged(A.profile(preview[0]).skin) ? "试射武器" : "试挥武器")}</div>
-        ${info(part, false, g.s.tide)}
+        ${info(part, false, g.s.tide, "", { g })}
       </div>
       <div class="alter">
         <h3>${masked ? "实装 · " : ""}${slots[slot]}　·　${A.dyes[m.dye][0]}<span>${A.surface(slot)[m.polish][0]}</span></h3>
@@ -574,9 +593,9 @@ const FrostArmory = (() => {
       <div class="pair depot">${btn("store:0", "背包 " + s.bag.length + "/36", active(stored, false))}${btn("store:1", g.town ? "私库 " + s.kits.chest.length + "/72" : "私库 · 回城", active(stored, true), !g.town)}${FrostHallmarkUI.launch(g, btn)}</div>
       ${
         part
-          ? `<div class="comparison">${info(shown, true, s.tide, actions)}</div>
+          ? `<div class="comparison">${info(shown, true, s.tide, actions, { g })}</div>
        ${g.town && !stored && part.imprint?.mods.length ? btn("rwFrom:" + index, "拆解拓印预览　›", "compact rw-via", !!part.locked || !!part.kit) : ""}
-       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide)}</details>`
+       <details class="inside compare-old"><summary>已穿戴　<b class="t${old.tier}">${gearName(old)}</b></summary>${info(old, false, s.tide, "", { g })}</details>`
           : `<div class="dossier empty-hint">${icon(filter >= 0 ? filter : 0)}<h3>${placeholder}</h3><p>${extra}</p>${source.length ? btn("clearLoot", "清除筛选") : stored ? btn("store:0", "查看背包") : btn("tab:4", "查看套装")}</div>`
       }</section>
     <section class="loot-shelf">
@@ -1140,7 +1159,7 @@ const FrostArmory = (() => {
      <div class="refine">${refine || "<p>这件装备还没有能重铸的词缀。魔法及以上掉落通常带有词缀。</p>"}</div>`;
     else
       area = `<h3>符石匣</h3><div class="stones">${stones}</div><small>从左到右镶入，点击已嵌入的符石可以完整取回。库存用尽时，可用 2 铁矿、1 符文和 9 金币制作一颗。</small>`;
-    return `<div class="locker"><div>${info(piece, true, g.s.tide)}
+    return `<div class="locker"><div>${info(piece, true, g.s.tide, "", { g })}
      <div class="sockets">${fitted}</div>
      ${w ? `<p class="magic">${w.name}　·　${w.effect}</p>` : "<small>每件装备最多三孔。选中左侧部位切换装备。</small>"}
      ${btn("forge", "强化装备　›", "cta", !g.town)}
