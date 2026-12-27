@@ -11,6 +11,9 @@ const FrostKits = (() => {
   const D = typeof module !== "undefined" ? require("./fencing") : FrostFencing;
   const wardrobe = typeof module !== "undefined" ? require("./livery") : FrostLivery;
   const likeness = typeof module !== "undefined" ? require("./likeness") : FrostLikeness;
+  // The desktop build loads gadgets just after kits. Resolve this at use
+  // time, once the workshop and the rest of the save schema are available.
+  const instruments = () => (typeof module !== "undefined" ? require("./gadgets") : FrostGadgets);
   const count = 3,
     capacity = 72,
     carry = 36;
@@ -22,6 +25,21 @@ const FrostKits = (() => {
   const all = (s) => [...s.equip, ...s.bag, ...s.kits.chest];
   const member = (item, i) => !!(item.kit & (1 << i));
   const list = (a, len, rule) => Array.isArray(a) && a.length === len && a.every(rule);
+  // Missing on old plans and before the first delivery means "leave my
+  // belt alone". An intentionally empty hook is recorded as [-1, 0].
+  function patternOK(s, q) {
+    if (!Array.isArray(q) || q.length !== 2 || !ok(q[1], 1)) return false;
+    const G = instruments();
+    if (!G.valid(s)) return false;
+    const [id, style] = q;
+    if (id === -1) return style === 0 && s.gadgets.level.some(Boolean);
+    return ok(id, G.types.length - 1) && s.gadgets.level[id] > style;
+  }
+  function changesGadget(s, pattern) {
+    if (!pattern) return false;
+    const [id, style] = pattern;
+    return s.gadgets.active !== id || (id >= 0 && s.gadgets.style[id] !== style);
+  }
   function planOK(s, p) {
     return (
       !!p &&
@@ -45,6 +63,7 @@ const FrostKits = (() => {
       ((p.badges === undefined && p.patina === undefined) || W.wearable(s.bastion, p.badges, p.patina)) &&
       (p.device === undefined || arms.valid(p.device)) &&
       (p.talisman === undefined || T.allowed(s, p.talisman)) &&
+      (p.gadget === undefined || patternOK(s, p.gadget)) &&
       (p.seals === undefined || H.choices(p.seals)) &&
       (p.bond === undefined ||
         (p.bond &&
@@ -96,6 +115,7 @@ const FrostKits = (() => {
       const m = A.profile(piece);
       return [m.skin, m.dye];
     });
+    const a = s.gadgets;
     const p = {
       name,
       looks,
@@ -110,6 +130,7 @@ const FrostKits = (() => {
       patina: s.bastion.patina,
       device: s.bastion.device,
       talisman: T.pick(s),
+      ...(a?.level.some(Boolean) ? { gadget: [a.active, a.active === -1 ? 0 : a.style[a.active]] } : {}),
       bond: { active: s.quarry.active, auto: s.quarry.auto },
       seals: s.heritage.active.slice(),
     };
@@ -158,6 +179,16 @@ const FrostKits = (() => {
     const worn = T.pick(s);
     const talisman = full && p.talisman ? p.talisman : worn;
     const seals = full && p.seals ? p.seals : s.heritage.active;
+    const selection = full ? p.gadget : undefined;
+    // Preview the real upgraded instrument. A plan never owns a rank, a
+    // cooldown or the settings of tools left in the workshop.
+    const [id, style] = selection ?? [];
+    const swap = changesGadget(s, selection);
+    const carrier = !selection
+      ? undefined
+      : id < 0
+        ? null
+        : instruments().recipe(id, s.gadgets.level[id], style);
     const free = s.points + D.refund(s) - D.refund(next);
     if (!ok(free, 1e9)) return null;
     const fees = [
@@ -175,6 +206,7 @@ const FrostKits = (() => {
       badges !== s.bastion.badges ||
       patina !== s.bastion.patina ||
       device !== s.bastion.device ||
+      swap ||
       talisman.id !== worn.id ||
       talisman.form !== worn.form ||
       seals.some((v, i) => v !== s.heritage.active[i]) ||
@@ -199,6 +231,8 @@ const FrostKits = (() => {
       items,
       looks,
       differs,
+      swap,
+      carrier,
       tide: { ...s.tide, style: p.style, badges, patina, device, talisman: { ...talisman } },
       bond: { active, auto },
       talisman: { ...talisman },
@@ -208,7 +242,7 @@ const FrostKits = (() => {
     };
   }
   function apply(g, i, full = true) {
-    if (!g.town || typeof full !== "boolean") return false;
+    if (!g.town || g.practice || g.result || g.gadget || typeof full !== "boolean") return false;
     const v = preview(g, i, full);
     if (!v || !v.differs || !g.spend([0, 0, 0, 0, v.cost])) return false;
     const s = g.s,
@@ -231,6 +265,11 @@ const FrostKits = (() => {
     s.quarry.active = v.bond.active;
     s.quarry.auto = v.bond.auto;
     s.heritage.active = v.seals.slice();
+    if (v.swap) {
+      const [id, style] = v.p.gadget;
+      s.gadgets.active = id;
+      if (id >= 0) s.gadgets.style[id] = style;
+    }
     T.choose(s, v.talisman);
     g.home();
     return true;
@@ -258,6 +297,7 @@ const FrostKits = (() => {
       id: p.looks[0][0],
       shield: p.looks[9][0],
       locked: pair.some((q) => q.from === 2),
+      keepGadget: changesGadget(s, p.gadget),
       worn: pair.every((q) => q.from === 0 && q.next === q.piece),
     };
   }
@@ -294,7 +334,7 @@ const FrostKits = (() => {
   function refusal(g, v) {
     if (!v) return "回港后在行装里记录配装";
     if (v.locked) return "武器或盾牌在仓库，回港后取到背包";
-    if (v.worn) return "已持有这组兵装";
+    if (v.worn) return v.keepGadget ? "已持有这组兵装，机关需回港切换" : "已持有这组兵装";
     if (!stable(g)) return "动作结束后才能换手";
     return "";
   }

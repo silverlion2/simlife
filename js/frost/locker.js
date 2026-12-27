@@ -64,6 +64,39 @@ const FrostLocker = (() => {
       ${seals ? `<div class="kit-souls">${seals}</div>` : ""}
     </div>`;
   }
+  function mechanism(s, v) {
+    if (!s.gadgets.level.some(Boolean)) return "";
+    const G = FrostGadgets,
+      ui = FrostGadgetsUI;
+    const current = G.equipped(s);
+    const chosen = v?.carrier === undefined ? current : v.carrier;
+    const tag = !v
+      ? "一并记录"
+      : v.swap
+        ? current
+          ? "替换" + G.types[current.id].name
+          : "挂上机关"
+        : !v.p.gadget
+          ? "此页未记 · 保留现状"
+          : "保留现用";
+    if (!chosen)
+      return `<div class="kit-belt empty">${v?.swap ? "卸下" + G.types[current.id].name + " · 不带机关" : "未带机关 · " + tag}</div>`;
+    const { id, level, style } = chosen,
+      type = G.types[id];
+    const label = type.name + " · " + type.modes[style];
+    const scope =
+      v?.swap && current?.id === id ? type.modes[current.style] + " → " + type.modes[style] : tag;
+    const stats =
+      id === 0
+        ? `波及 ${chosen.radius} 米 · 绊锁 ${chosen.lock} 秒`
+        : id === 1
+          ? `分摊 ${chosen.reduction}% · 持续 ${chosen.life} 秒`
+          : `射程 ${chosen.reach} 米 · 每程 ${chosen.targets} 人`;
+    return `<button class="kit-belt" data-act="kitTurn" aria-pressed="false" title="${type.tactic} 点击近看背挂，再点还原取景">
+      ${ui.icon(id)}<b>${label}</b><em>近看</em>
+      <span>${scope} · ${ui.stages[level]} · ${ui.notes[id][style]}</span>
+      <span>${stats}</span></button>`;
+  }
   function book(g, u, v, btn) {
     const { s } = g,
       id = u.plan,
@@ -80,8 +113,9 @@ const FrostLocker = (() => {
        <label class="kit-label" for="kitName">方案名称　·　最多 12 个字</label>
        <input id="kitName" data-submit="${submit}" autocomplete="off" spellcheck="false" maxlength="12" value="${name}" ${g.town ? "" : "disabled"}>
        ${p ? confirm(submit, action) : btn(submit, g.town ? action : "回到霜港后记录", "primary cta", !g.town)}
+       ${renaming ? "" : mechanism(s, null)}
        <p>${renaming ? "只变更方案名称，保留装备和战技。" : p ? "将覆盖「" + p.name + "」并解除它对旧装备的保护。物品仍会留在原处。" : "记录 12 个部位、造型、配色、属性点、战技、战印、星痕盘、遗器、魂印与战兽出战方式。先试穿再确认，切换需回城。"}</p>
-       <small>方案共用实物，沿用最新的强化和镶嵌。副本中按方案旁的快捷键可换上身上或背包里的主手和盾牌。</small>`;
+       <small>方案共用实物，沿用最新的强化和镶嵌。${s.gadgets.level.some(Boolean) ? "整套切换会复原机关和结构，沿用现有阶级。副本内只换主手和盾牌。" : "副本中按方案旁的快捷键可换上身上或背包里的主手和盾牌。"}</small>`;
     }
     if (mode === "forget")
       return `<h3>删除「${p.name}」</h3><p>物品不会被删除。未被其他方案使用的装备将解除配装保护，已有的手动锁定会保留。</p>${confirm("kitForget", "确认删除")}`;
@@ -111,12 +145,20 @@ const FrostLocker = (() => {
             ["披风", "盾牌", "城旗"].filter((_, i) => device.apply & (1 << i)).join("、")
           : "卸下纹章，恢复装备原有花纹和城旗。";
     const apply = mode === "confirm";
-    const title = apply ? "确认切换 · " + p.name : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
+    const title = apply
+      ? "确认切换 · " + p.name
+      : !v.items && !v.looks && v.swap
+        ? "装备不变 · 调整机关"
+        : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
+    const gearwork = mechanism(s, v);
+    const details = `<p>${tip}${change}${heraldry ? `<br>${heraldry}` : ""}</p>
+      ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}`;
+    const compact = !!gearwork && !apply;
     return `${apply ? "" : pair(btn("kitWhole:1", "整套切换", active(u.whole)), btn("kitWhole:0", "只换装备", active(!u.whole)))}
      <h3>${title}</h3>
+     ${gearwork}
      ${FrostLoot.delta(g, v.stat, v)}
-     <p>${tip}${change}${heraldry ? `<br>${heraldry}` : ""}</p>
-     ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}
+     ${compact ? "" : details}
      ${
        apply
          ? confirm("kitApply", v.cost ? "支付并切换" : "确定切换")
@@ -128,11 +170,14 @@ const FrostLocker = (() => {
                  ? "与当前一致"
                  : v.cost > s.stock[4]
                    ? "金币不足"
-                   : "应用此方案",
+                   : compact && v.cost
+                     ? "应用此方案 · " + v.cost + " 金币"
+                     : "应用此方案",
              "primary cta",
              !v.differs || !g.town || v.cost > s.stock[4],
            )
      }
+     ${compact ? details : ""}
      ${apply ? "" : `<div class="kit-options">${btn("kitEdit:write", "覆盖", "", !g.town)}${btn("kitEdit:rename", "改名", "", !g.town)}${btn("kitEdit:forget", "删除", "", !g.town)}</div>`}`;
   }
   function plans(g, u, v, slot, btn) {
@@ -140,8 +185,15 @@ const FrostLocker = (() => {
     const options = s.kits.plans
       .map((p, id) => {
         const skin = p ? p.looks[0][0] : 0;
+        const [tool, style] = p?.gadget ?? [];
+        const summary =
+          tool === undefined
+            ? D.forms[skin].name
+            : tool < 0
+              ? "空挂"
+              : FrostGadgets.types[tool].modes[style];
         const detail = p
-          ? A.weapons[skin].name + " · " + (K.hands(s, id)?.locked ? "武器在仓库" : D.forms[skin].name)
+          ? A.weapons[skin].name + " · " + (K.hands(s, id)?.locked ? "武器在仓库" : summary)
           : "记录身上装备";
         return btn(
           "kitPick:" + id,
@@ -153,11 +205,25 @@ const FrostLocker = (() => {
     return `<div class="kit-tabs">${options}</div><div class="locker plans">
     ${description(g, u, v, slot)}<div class="kit-right">${book(g, u, v, btn)}</div></div>`;
   }
-  // Return "focus" to keep an invalid text field and its selection intact.
+  function beltLabel(room, button, home) {
+    room.beltHome = home;
+    button.setAttribute("aria-pressed", String(!!home));
+    button.querySelector("em").textContent = home ? "还原" : "近看";
+  }
+  // Return "focus" to rotate in place or keep an invalid text field and its selection intact.
   function act(g, u, cmd, param, { say, chime, view }) {
     const i = u.plan;
     const n = Number(param);
     const p = g.s.kits.plans[i];
+    if (cmd === "kitTurn") {
+      const room = view.inspection;
+      const button = document.querySelector('[data-act="kitTurn"]');
+      if (room && button) {
+        const home = room.beltHome ? null : room.crop();
+        if (room.belt(room.beltHome)) beltLabel(room, button, home);
+      }
+      return "focus";
+    }
     let message = "";
     if (cmd === "kitPick" && Number.isInteger(n) && n >= 0 && n < K.count) {
       u.plan = n;
@@ -213,6 +279,7 @@ const FrostLocker = (() => {
             q.name,
             q.worn,
             q.locked,
+            q.keepGadget,
             hot(i + 15),
             ...q.pair.map((r) => [
               A.portrait(r.next, s.tide),
@@ -238,6 +305,7 @@ const FrostLocker = (() => {
                 : " · " + A.stations[v.pair[0].next.imprint.weight] + "配重"),
             A.names[9][v.shield],
             v.locked ? "需从仓库取出" : v.worn ? "已持用" : "切换武器和盾",
+            ...(v.keepGadget ? ["机关仅能回港切换"] : []),
           ].join(" · ");
           return `<button data-arms="${i}" aria-pressed="${v.worn}" title="${desc}" aria-label="${desc}" ${v.locked ? "disabled" : ""}>
         ${main}${off}<kbd data-keycap="${15 + i}">${hot(15 + i)}</kbd><b ${v.locked ? "" : "hidden"}>${v.locked ? "仓" : ""}</b></button>`;
@@ -262,5 +330,5 @@ const FrostLocker = (() => {
       fg.hidden = !label;
     }
   }
-  return { state, source, listed, preview, references, plans, act, rack };
+  return { state, source, listed, preview, references, plans, act, rack, beltLabel };
 })();

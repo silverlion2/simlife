@@ -1081,7 +1081,7 @@ const FrostView = (() => {
       const regalia = tide?.badges === undefined ? this.game.s.bastion : tide;
       const foe = blueprint?.foe;
       const fitting = Number.isInteger(blueprint?.part);
-      const figure = !blueprint || fitting || !!blueprint.carrier,
+      const figure = !blueprint || fitting || blueprint.carrier !== undefined,
         dragon = blueprint === "dragon",
         keeper = blueprint === "keeper",
         beacon = blueprint === "tower";
@@ -1143,7 +1143,7 @@ const FrostView = (() => {
                                         ornament: tide?.previewMantle ?? this.game.s.prism?.mantle,
                                         regalia,
                                         talisman: FrostTalismans.outfit(this.game.s, tide?.talisman),
-                                        gadget: blueprint?.carrier || FrostGadgets.equipped(this.game.s),
+                                        gadget: blueprint?.carrier === undefined ? FrostGadgets.equipped(this.game.s) : blueprint.carrier,
                                       })
                                     : Art.house(blueprint, { companyState: this.game?.s });
       if (keeper) subject.userData.pose({ hp: 1, max: 1 }, 0.63);
@@ -1649,6 +1649,25 @@ const FrostView = (() => {
         detach,
         angle: () => subject.rotation.y,
         turn: (d) => paint(subject.rotation.y + d),
+        // The belt follows the real cloth mount. Fit the same span on a
+        // polearm and a knife, then return the exact hand-panned crop.
+        belt: (home) => {
+          const socket = subject.userData.gadget?.socket;
+          if (!rack || !socket || animation || dragging) return false;
+          const angle = home?.angle ?? 2.55;
+          if (home) {
+            zoom = home.zoom;
+            offset = home.offset;
+          } else {
+            subject.rotation.y = angle;
+            const center = socket.getWorldPosition(new T.Vector3()).applyMatrix4(cam.matrixWorldInverse);
+            zoom = Frost.clamp(rack.radius(angle, expanded) / 0.65, 1, maxZoom);
+            offset = center.y;
+          }
+          scaleLabel();
+          paint(angle);
+          return true;
+        },
         onRack: !!rack && mannequin,
         freeze: () => {
           if (!animation || !clearSides || dragging) return false;

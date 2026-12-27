@@ -1395,6 +1395,72 @@
   margin: 12px 0 7px;
   color: #bda98a;
 }
+#content .kit-belt {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 1px 6px;
+  width: 100%;
+  margin: 0 0 9px;
+  padding: 5px 8px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(113deg, #141c1fdb, #161211ad);
+  color: #dbd4c0;
+  text-align: left;
+  letter-spacing: normal;
+  font-size: 13px;
+  line-height: 1.48;
+}
+#content .kit-belt.empty {
+  display: block;
+}
+#content button.kit-belt:is(:focus-visible, :hover) {
+  border-color: var(--gilt);
+}
+.kit-belt svg {
+  width: 24px;
+}
+.kit-belt b {
+  color: #f0dbb6;
+  font-size: 14px;
+}
+.kit-belt em {
+  color: var(--gilt);
+  font-style: normal;
+}
+.kit-belt span {
+  grid-column: 1 / -1;
+}
+.kit-belt span:last-child {
+  color: #bdc7cc;
+}
+@media (max-height: 790px) {
+  #content .kit-right:has(.kit-belt) .tradeoffs summary {
+    padding-bottom: 1px;
+  }
+  #content .kit-right:has(.kit-belt) .trial-stats {
+    margin: 2px 0;
+    row-gap: 1px;
+  }
+  #content .kit-right .kit-belt {
+    padding-block: 3px;
+  }
+  #content .kit-right:has(.kit-belt) h3 {
+    margin: 4px 0;
+  }
+  #content .kit-right:has(.kit-belt) :is(.pair, .kit-belt, .cta) {
+    margin-block: 4px;
+  }
+  #content .kit-right:has(.kit-belt) p {
+    line-height: 1.5;
+    margin: 4px 0;
+  }
+}
+@media (max-height: 660px) {
+  #content .kit-tabs button {
+    line-height: 1.35;
+  }
+}
 .kit-price {
   color: var(--gilt);
   font-size: 13px;

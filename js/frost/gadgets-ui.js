@@ -371,5 +371,5 @@ const FrostGadgetsUI = (() => {
     const value = a && id === 1 ? a.left / a.capacity : 1 - left / p.reload;
     button.querySelector("i").style.width = Math.max(0, Math.min(100, value * 100)) + "%";
   }
-  return { state, open, panel, act, key, hud, supply };
+  return { state, open, panel, act, key, hud, supply, icon, stages, notes };
 })();

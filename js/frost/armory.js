@@ -1259,7 +1259,9 @@ const FrostArmory = (() => {
     const frame = focused
       ? "part:" + slot + ":" + (boot && state.underside ? "sole" : "face")
       : "body:" + A.profile(visible[0]).skin;
-    const crop = view.inspection?.gearFrame === frame ? view.inspection.crop?.() : undefined;
+    const previous = view.inspection?.gearFrame === frame ? view.inspection : null;
+    const crop = previous?.crop?.();
+    const beltHome = previous?.beltHome;
     const angle =
       ((hunt && view.inspection?.huntSlot === slot) ||
         (heads && view.inspection?.heads) ||
@@ -1286,6 +1288,8 @@ const FrostArmory = (() => {
         const subtitle = link.querySelector("small")?.textContent;
         if (subtitle) link.title = subtitle;
       }
+    const belt = tab === 5 && document.querySelector('[data-act="kitTurn"]');
+    const restore = belt ? null : beltHome;
     view.preview(
       document.querySelector("#mannequin"),
       focused
@@ -1296,13 +1300,16 @@ const FrostArmory = (() => {
             underside: boot && state.underside,
             ...(edging ? { probe, aim: (x, y) => takeAim(state, skin, stat.edging, x, y) } : {}),
           }
-        : null,
+        : kit?.carrier !== undefined
+          ? { carrier: kit.carrier }
+          : null,
       visible,
       kit?.tide || s.tide,
-      angle,
-      crop,
+      restore?.angle ?? angle,
+      restore || crop,
     );
     if (view.inspection) {
+      if (belt && beltHome) L.beltLabel(view.inspection, belt, beltHome);
       view.inspection.gearFrame = frame;
       view.inspection.huntSlot = hunt ? slot : null;
       view.inspection.heads = heads;
@@ -1315,7 +1322,7 @@ const FrostArmory = (() => {
       view.inspection.trial = {
         id: A.profile(worn[0]).skin,
         interval: skill.step,
-        wide: s.discipline.path[0] === 2,
+        wide: (kit?.discipline || s.discipline).path[0] === 2,
         beat: stat.balance.beat,
       };
     }

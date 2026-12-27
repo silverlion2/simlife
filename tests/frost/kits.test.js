@@ -507,3 +507,202 @@ test("a long-lived field holds a queued swap and settles before the drawn weapon
   assert(!g.art.change);
   assert.equal(D.weapon(g.s), 0);
 });
+
+const G = require("../../js/frost/gadgets"),
+  road = require("../../js/frost/postroad");
+function deliver(g, id) {
+  if (id && !g.s.road.wins[id - 1]) deliver(g, id - 1);
+  assert(road.available(g.s, id));
+  const j = road.permit(g, id, 1);
+  j.stage = 5;
+  j.choices = [0, 0];
+  g.s.road.journey = road.clone(j);
+  g.caravan = { time: 94, cart: { hp: 240, max: 300 }, j, cleared: true };
+  assert(road.deliver(g));
+  g.caravan = null;
+  assert(G.carry(g, id));
+}
+
+test("one suit remembers distinct instruments and settings, never their ranks or the price of an upgrade", () => {
+  const g = hero(),
+    s = g.s,
+    gear = s.equip.slice(),
+    stock = s.stock.slice();
+  const upgrade = (id, level) => {
+    assert(G.upgrade(g, id, level));
+    G.cost(id, level).forEach((v, i) => (stock[i] -= v));
+    assert.deepEqual(s.stock, stock);
+  };
+  deliver(g, 0);
+  assert(K.save(g, 0, "拦路"));
+  upgrade(0, 1);
+  assert(G.tune(g, 0, 1));
+  assert(K.save(g, 1, "破盾"));
+  upgrade(0, 2);
+  deliver(g, 1);
+  upgrade(1, 1);
+  assert(G.tune(g, 1, 1));
+  assert(K.save(g, 2, "守车"));
+  deliver(g, 2);
+  upgrade(2, 1);
+  assert(G.tune(g, 2, 1));
+  assert.deepEqual(
+    s.kits.plans.map((p) => p.gadget),
+    [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+    ],
+  );
+  assert(gear.every((piece) => piece.kit === 7));
+  const original = JSON.stringify(s);
+  const v = K.preview(g, 0);
+  assert.equal(v.items, 0);
+  assert.equal(v.looks, 0);
+  assert(v.differs && v.swap);
+  assert.deepEqual(v.carrier, G.recipe(0, 3, 0));
+  assert.equal(v.cost, 0);
+  assert.equal(K.preview(g, 0, false).carrier, undefined);
+  assert(!K.apply(g, 0, false));
+  // The public preview is not an authority for either level or payment.
+  v.carrier.level = 0;
+  v.carrier.style = 1;
+  assert.equal(JSON.stringify(s), original);
+  for (const i of [0, 1, 0, 2, 1, 2]) {
+    const mask = s.gadgets.style.slice();
+    const [id, style] = s.kits.plans[i].gadget;
+    mask[id] = style;
+    const expected = K.preview(g, i).carrier;
+    assert(K.apply(g, i));
+    assert(!K.apply(g, i));
+    assert.deepEqual(G.equipped(s), expected);
+    assert.deepEqual(s.gadgets.style, mask);
+    assert.deepEqual(s.gadgets.level, [3, 2, 2]);
+    assert.deepEqual(s.stock, stock);
+    assert(gear.every((piece, slot) => piece === s.equip[slot]));
+  }
+  const reload = new F.World(round(s));
+  assert(K.apply(reload, 0));
+  assert(reload.enter(0));
+  assert.deepEqual(reload.gadget.p, G.recipe(0, 3, 0));
+  assert.equal(reload.gadget.uses, 0);
+});
+
+test("unrecorded instruments survive a legacy switch, explicit empty hooks remove only the carried item", () => {
+  const g = hero(),
+    s = g.s;
+  assert(K.save(g, 0, "旧页"));
+  assert(!Object.hasOwn(s.kits.plans[0], "gadget"));
+  deliver(g, 2);
+  assert(G.upgrade(g, 2, 1));
+  assert(G.tune(g, 2, 1));
+  assert(G.carry(g, -1));
+  assert(K.save(g, 1, "轻装"));
+  assert(G.carry(g, 2));
+  assert(K.save(g, 2, "折锋"));
+  assert(g.equip(0));
+  const saved = new F.World(round(s));
+  const before = structuredClone(saved.s.gadgets);
+  assert.equal(K.preview(saved, 0).carrier, undefined);
+  assert(K.apply(saved, 0));
+  assert.deepEqual(saved.s.gadgets, before);
+  assert.equal(K.preview(saved, 1).carrier, null);
+  assert(!K.apply(saved, 1, false));
+  assert(K.apply(saved, 1));
+  assert.deepEqual(saved.s.gadgets, { ...before, active: -1 });
+  assert(K.apply(saved, 2));
+  assert.deepEqual(saved.s.gadgets, before);
+  assert(K.save(saved, 1, "改记折锋"));
+  assert.deepEqual(saved.s.kits.plans[1].gadget, [2, 1]);
+  assert(K.remove(saved, 1));
+  assert.deepEqual(saved.s.gadgets, before);
+  round(saved.s);
+});
+
+test("tampered pages cannot grant an undelivered instrument, skip its second rank or smuggle extra state", () => {
+  const g = hero(),
+    s = g.s;
+  deliver(g, 0);
+  assert(K.save(g, 0, "棘索"));
+  deliver(g, 1);
+  assert(G.upgrade(g, 1, 1));
+  round(s);
+  for (const bad of [
+    null,
+    0,
+    "01",
+    {},
+    [],
+    [0],
+    [0, 0, 999],
+    [-1, 1],
+    [-2, 0],
+    [2, 0],
+    [0, 1],
+    [0, false],
+    [0, null],
+    [0, "0"],
+    [0, -1],
+    [2, 2],
+    [0.1, 0],
+    ["2", 0],
+    [3, 0],
+    [{ toString: 0 }, 1],
+  ]) {
+    const imported = structuredClone(s);
+    imported.kits.plans[0].gadget = bad;
+    assert.throws(() => F.load(JSON.stringify(imported), s.time), JSON.stringify(bad));
+  }
+  const before = structuredClone(s);
+  const preview = K.preview(g, 0);
+  preview.p.gadget[1] = 1;
+  assert(!K.preview(g, 0));
+  assert(!K.apply(g, 0));
+  preview.p.gadget[1] = 0;
+  assert.deepEqual(s, before);
+});
+
+test("fees settle before switching a mechanism, and a field swap cannot cancel or refresh an active ward", () => {
+  const g = hero(),
+    s = g.s;
+  deliver(g, 2);
+  assert(K.save(g, 0, "月梭"));
+  deliver(g, 1);
+  assert(G.upgrade(g, 1, 1));
+  assert(G.tune(g, 1, 1));
+  assert(A.train(g, 3));
+  assert(g.equip(0));
+  assert(K.save(g, 1, "壁垒"));
+  s.stock[4] = A.respecFee - 1;
+  const before = structuredClone(s);
+  assert(!K.apply(g, 0));
+  assert.deepEqual(s, before);
+  assert(K.apply(g, 0, false));
+  assert.deepEqual(s.gadgets, before.gadgets);
+  assert.deepEqual(s.stock, before.stock);
+  s.stock[4]++;
+  assert(K.apply(g, 0));
+  assert.equal(s.stock[4], 0);
+  assert.equal(s.gadgets.active, 2);
+  assert(K.apply(g, 1));
+  assert(g.enter(0));
+  assert(G.use(g));
+  assert.equal(G.cover(g), 52);
+  const live = g.gadget,
+    action = live.action,
+    ready = live.ready;
+  assert(!K.apply(g, 0));
+  assert(!K.save(g, 0, "战中覆盖"));
+  assert(K.draw(g, 0));
+  frames(g, 0.52);
+  assert.equal(g.gadget, live);
+  assert.equal(live.action, action);
+  assert.equal(live.ready, ready);
+  assert.equal(live.uses, 1);
+  assert(K.hands(s, 0).keepGadget);
+  assert(!K.hands(s, 1).keepGadget);
+  assert.equal(G.cover(g), 52);
+  assert.deepEqual(s.gadgets, before.gadgets);
+  assert(K.hands(s, 0).worn);
+  assert.equal(new F.World(round(s)).gadget, null);
+});
