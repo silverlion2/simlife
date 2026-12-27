@@ -4,13 +4,13 @@
 
 一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料在同一座港城里汇合。铸一把顺手的兵器，给街角的炉房接通石板路，最后出海寻找失踪的船队。
 
-[电脑下载](#电脑下载)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+[电脑下载](#电脑下载)　·　[看骑士转身 · 8 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/moonlit-knight.mp4)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
 
 ![一级剑盾骑士在月光下的装备留影](docs/screenshots/watchman.webp)
 
 ## 电脑下载
 
-**[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**
+**[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
 
 完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
 
@@ -71,6 +71,8 @@ git -C FrostHarbor-PC lfs pull
 | [![一级骑士的剑盾](docs/screenshots/lunar-front.webp)](docs/screenshots/lunar-front.webp) | [![握把和胸甲的间距](docs/screenshots/lunar-sword.webp)](docs/screenshots/lunar-sword.webp) | [![披风与肩扣](docs/screenshots/lunar-mantle.webp)](docs/screenshots/lunar-mantle.webp) | [![举盾的前臂与盾沿](docs/screenshots/lunar-shield.webp)](docs/screenshots/lunar-shield.webp) |
 
 在东码头选剑盾，进入霜港后按 **I**，在「穿戴中」点放大镜。拖动骑士旋转，按 **L** 切到月光。四张照片使用同一套十二件起始装备和固定视角，每次转动 90°。
+
+[看骑士转身 · 8 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/moonlit-knight.mp4)　正面看胸甲的收腰弧度，转到身侧看手肘与盾面的间距，背后能看到披风下摆的开衩和纹章。用游戏中的一级剑盾模型逐帧渲染。无声，1600×1200，视频为每秒 60 帧。实际游戏帧率取决于电脑配置。
 
 ## 在霜港的第一个夜晚
 
