@@ -2298,6 +2298,7 @@ Art.warrior = (() => {
       run = 0,
       clock = 0;
     actor.userData.pose = (unit, t, world) => {
+      if (!studio && p.pole && unit.cut?.special) unit = Art.polearms.pivot(unit, world);
       if (studio && ornament && unit.trialMantle != null) return ornament.trial(unit.trialMantle);
       const stride = unit.walk !== lastStep && unit.walk !== 0;
       const dt = Math.min(0.12, t - clock);

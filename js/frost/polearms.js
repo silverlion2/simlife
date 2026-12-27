@@ -338,6 +338,47 @@ Art.polearms = (() => {
     arm.weapon.quaternion.premultiply(roll);
     arm.fist.quaternion.copy(arm.weapon.quaternion);
   }
+  // Match the damaging interval of the charge in FrostTechniques.step.
+  const start = 0.054,
+    finish = 0.371;
+  const lifting = (cut) => cut?.special && cut.age < start;
+  // When a thrust carries the knight past the selected opponent, the
+  // point is already clear before the stance turns back. Let the body
+  // follow that turn while the long end rises, after the last possible hit.
+  function pivot(u, world) {
+    const c = u.cut,
+      enemy = world?.sight;
+    if (
+      !enemy ||
+      c.age <= finish ||
+      world.lock ||
+      u.fall ||
+      u.dash > 0 ||
+      !c.taken?.has(enemy) ||
+      enemy.hp <= 0 ||
+      enemy.shield ||
+      !world.enemies.includes(enemy)
+    )
+      return u;
+    const x = enemy.x - u.x,
+      z = enemy.z - u.z;
+    const back = -x * sin(c.angle) - z * cos(c.angle);
+    if (back < 0.19) return u;
+    const side = x * cos(c.angle) - z * sin(c.angle);
+    // The blade returns to the left. Turn the other way to bring the
+    // point up over the shoulder instead of circling the whole arena.
+    const delta = pi - Math.atan2(side, back);
+    const t = sat((c.age - finish) / (c.life - finish));
+    const poleFacing = { x: u.x, z: u.z, angle: c.angle + delta };
+    return { ...u, angle: c.angle + delta * mix(t, ease(t), 0.41), poleFacing };
+  }
+  function returning(u) {
+    if (u.action?.held) return 1 - ease(Art.measure.prepare(5, u.action.weight));
+    const c = u.cut;
+    if (!c?.special) return 0;
+    if (lifting(c)) return (1 - ease(Art.measure.prepare(5, c.charge))) * (1 - ease(c.age / start));
+    return ease((c.age - finish) / (u.poleFacing ? 0.105 : c.life - finish));
+  }
   function stance(c, actor, legs, body, head, t, step, run, guard, weight, clench, twin) {
     let strongest = null,
       turn = 0,
@@ -349,6 +390,7 @@ Art.polearms = (() => {
     if (c) {
       for (let i = 0; i < c.parts.length; i++) {
         const s = FrostTechniques.sample(c, i);
+        if (!twin && lifting(c)) s.blend = ease(c.age / start);
         if (s.blend <= 0) continue;
         if (!strongest || s.blend > strongest.blend) strongest = s;
         samples.push(s);
@@ -652,7 +694,10 @@ Art.polearms = (() => {
     return (u, t, run, step, legs, body, head) => {
       const action = u.action;
       const guard = action ? Math.max(ease(action.guard * 3.46), ease(action.recoil)) : 0;
-      const weight = action?.held ? ease(0.29 + 0.71 * action.weight) : 0;
+      const charging = action?.held || (!twin && lifting(u.cut));
+      const power = charging ? (action?.weight ?? u.cut?.charge ?? 0) : 0;
+      const raised = charging && !twin ? ease(Art.measure.prepare(5, power)) : 1;
+      const weight = charging ? ease(0.29 + 0.71 * power) * raised : 0;
       let c = u.cut;
       if (!c && u.showCut) {
         c = FrostTechniques.timeline(p.skin, u.combo ?? 0, 1);
@@ -676,5 +721,5 @@ Art.polearms = (() => {
   function raise(arms, chest, t, step, run, magic) {
     holdPole(arms, chest, { strongest: null, blend: 0 }, false, t, step, run, 0, 0, magic);
   }
-  return { halberd, twins, rig, setEdge, raise, rollGuard };
+  return { halberd, twins, rig, pivot, lifting, returning, setEdge, raise, rollGuard };
 })();

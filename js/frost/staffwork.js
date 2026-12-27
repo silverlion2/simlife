@@ -785,9 +785,17 @@ Art.staffwork = (() => {
   function load(body, world, unit) {
     const c = unit.cut,
       m = marks.get(c);
-    if ((c && !m) || unit.action || unit.dash > 0 || unit.showCut || unit.castTime > 0 || unit.change) return;
-    const space = Art.measure.clearance(world, unit);
-    const weight = space * (m ? 1 - extension(c, m) : 1);
+    const primed = unit.action?.held || c?.special;
+    if (
+      (((c && !m) || unit.action) && !primed) ||
+      unit.dash > 0 ||
+      unit.showCut ||
+      unit.castTime > 0 ||
+      unit.change
+    )
+      return;
+    const space = Art.measure.clearance(world, unit.poleFacing ?? unit);
+    const weight = space * (primed ? Art.polearms.returning(unit) : m ? 1 - extension(c, m) : 1);
     body.position.z -= 0.237 * weight;
     body.position.y -= 0.083 * weight;
   }

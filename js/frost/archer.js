@@ -909,14 +909,28 @@ Art.longarms = (() => {
       const casting = u.cast > 0 && u.cast < 4;
       const cycle = u.cast === 0 && !u.showCut ? 0.32 * (p.balance?.beat ?? 1) : 0.32;
       const swing = casting ? 0 : Math.max(0, u.swing / cycle);
-      const wind = act?.held ? ease(act.weight * 1.6) : 0;
-      const drawing = act?.held ? 0.39 + 0.61 * wind : act?.drawing ? ease(act.drawing * 1.21) : 0;
-      const recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;
+      const lift = act?.held && !studio && !u.showCut ? ease(Art.measure.raised(p.skin, act)) : 1;
+      // The spawned vortex retains the charge after the key is let go.
+      // Keep its staff tilt until the release has begun to carry the hand.
+      const well = !archery && act?.strike > 0 && !u.showCut && world?.art?.volley?.wells?.at(-1);
+      const opening = Art.measure.opening(well);
+      const weight = act?.held ? ease(act.weight * 1.6) : well ? ease(well.charge * 1.6) : 0;
+      const wind = weight * (act?.held ? 1 : opening);
+      const drawing = act?.held ? (0.39 + 0.61 * wind) * lift : act?.drawing ? ease(act.drawing * 1.21) : 0;
+      let recoil = act?.strike > 0 ? act.strike : !act && swing > 0 ? Math.min(1, swing / 0.65) : 0;
+      if (!u.showCut && Art.measure.resumed(u)) {
+        recoil =
+          world?.art?.volley?.draw?.id === p.skin
+            ? recoil * (1 - ease(Art.measure.raised(p.skin, act)))
+            : Math.min(1, swing / 0.65);
+      }
       const snap = archery ? u.bowSnap : null;
       const pull = snap ? releasePull(snap) : drawing;
       const clock = snap ? freeTime(snap, pull) : 0;
       const leave = snap ? 1 - ease(clock / 0.103) : 0;
-      const aim = (Math.max(drawing, ease(recoil * 1.46)) * (1 - leave) + pull * leave) * (1 - brace);
+      const surge = opening ? (0.39 + 0.61 * weight) * ease(Art.measure.prepare(4, well.charge)) : 0;
+      const extend = Math.max(drawing, ease(recoil * 1.46));
+      const aim = ((extend * (1 - opening) + surge * opening) * (1 - leave) + pull * leave) * (1 - brace);
       const pace = run * (1 - aim);
       const bounce = step * (1 - aim) * 0.109;
       const sway = Math.sin(2.42 * t) * 0.012;
@@ -944,7 +958,7 @@ Art.longarms = (() => {
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
         const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
         const line = snap?.line ?? act?.nocked;
-        const align = snap ? leave : line ? (act.held ? 1 : ease(drawing / 0.91)) : 0;
+        const align = snap ? leave : line ? (act.held ? lift : ease(drawing / 0.91)) : 0;
         ready.setFromEuler(
           euler.set(
             (0.164 * (1 - extension) - 0.062 * push) * (1 - align) + (line?.pitch ?? 0) * align,
@@ -982,13 +996,13 @@ Art.longarms = (() => {
           .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
           .addScaledVector(down, -off.fist.position.y)
           .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
-        if (!studio && !u.showCut && !brace && !snap && line && !act.held)
+        if (!studio && !u.showCut && !brace && !snap && line && (!act.held || lift < 1))
           Art.measure.nocking(u, world, upper, arms, grip, ready);
         const leftX = grip.x,
           leftY = grip.y,
           leftZ = grip.z;
         v.copy(nock).applyQuaternion(ready).add(grip);
-        const reachString = act?.held ? 1 : ease(drawing * 2);
+        const reachString = act?.held ? lift : ease(drawing * 2);
         const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);
         // On release the fingers continue behind the nock while
         // the shaft and string move forward together.

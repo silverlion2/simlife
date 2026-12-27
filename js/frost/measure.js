@@ -180,22 +180,28 @@ Art.measure = (() => {
     if (arms[1].hasShield) tucked(arms[1], upper, f, true);
     return f;
   }
-  // Start translating the palm immediately. The wrist rolls more
-  // gradually. Both clear the flight line before full extension.
-  const atRest = (u) => 1 - sat(u.action.drawing / 0.786);
+  // Move the grip immediately. The wrist rolls more gradually. A held
+  // attack has a shorter preparation than its complete charge.
+  const prepare = (id, charge = 0) =>
+    sat((charge * FrostFencing.forms[id].wind) / (id === 3 ? 0.086 : id === 4 ? 0.124 : 0.151));
+  const raised = (id, action) =>
+    max(sat((action.drawing ?? 0) / 0.786), action.held ? prepare(id, action.weight) : 0);
+  // The attack cooldown can end before the 425 ms release. On a new
+  // draw the grip and the closing roll inherit the remaining recovery.
+  const resumed = (u) => u.action?.strike > 0 && u.swing > 0.425 * u.action.strike;
+  const settled = (a) => 1 - ease(a.strike / 0.417);
+  const atRest = (u, id) => (1 - raised(id, u.action)) * (resumed(u) ? settled(u.action) : 1);
+  const opening = (well) => (well ? 1 - ease(well.t / 0.081) : 0);
   // Spell gestures blend from and return to this same guard. Skipping
   // it while casting would drop the wrist to the walking pose for a frame.
   function ready(u, g, upper, arms, id, casting = false) {
-    const ranged = (id === 3 || id === 4) && !casting && u.cast === 0 && !u.cut && u.swing > 0;
-    const lift =
-      ranged &&
-      id === 4 &&
-      u.action &&
-      !u.action.held &&
-      !u.action.guard &&
-      !u.action.recoil &&
-      !u.action.strike &&
-      !u.action.ease;
+    const a = u.action;
+    const channel = (id === 3 || id === 4) && !casting && !u.cut;
+    const ranged = channel && (a?.held || (u.cast === 0 && (u.swing > 0 || a?.strike > 0)));
+    const lifting = ranged && a && !a.guard && !a.recoil && !a.ease && (id === 4 || a.strike > 0);
+    const winding = id === 5 && a?.held;
+    const nextShot = ranged && resumed(u);
+    if (nextShot && (id === 3 || g?.art?.volley?.draw?.id !== id)) return;
     if (
       !g ||
       g.town ||
@@ -204,11 +210,16 @@ Art.measure = (() => {
       u.fall ||
       u.dash > 0 ||
       u.castTime > 0 ||
-      (u.action && !lift) ||
+      (a && !lifting && !winding) ||
       u.stun > 0 ||
       (!casting && (u.spell || (u.swing > 0 && !u.cut && !ranged)))
     )
       return;
+    if (id === 5 && (winding || u.poleFacing || Art.polearms.lifting(u.cut))) {
+      const rest = Art.polearms.returning(u);
+      if (rest > 0.001) Art.invocation.foldPole(upper, arms, g, u.poleFacing ?? u, rest);
+      return;
+    }
     if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
     if (id === 6 && u.cut?.parts && !u.cut.crossing) {
       const contact = crowded(g, u, false);
@@ -223,7 +234,11 @@ Art.measure = (() => {
       return;
     }
     let free = 1;
-    if (lift) free = atRest(u);
+    if (lifting && a.strike > 0 && !nextShot) {
+      const well = id === 4 && g.art?.volley?.wells?.at(-1);
+      const pulse = opening(well);
+      free = pulse ? (1 - prepare(id, well.charge)) * pulse : settled(a);
+    } else if (lifting) free = atRest(u, id);
     else if (ranged) free = 1 - ease(u.swing / (0.135 * (g.attributes?.balance?.beat ?? 1)));
     if (u.cut?.parts && !u.cut.crossing) {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
@@ -246,12 +261,16 @@ Art.measure = (() => {
     if (id < 3 || id === 4) tucked(arms[1], upper, contact * free, true);
     settle(u, g, upper, arms, id, 0, free, contact);
     if (id === 6) settle(u, g, upper, arms, id, 1, free, contact);
+    if (id === 5 && c?.special) {
+      const rest = Art.polearms.returning(u);
+      if (rest > 0.001) Art.invocation.foldPole(upper, arms, g, u, rest);
+    }
   }
   // Close the elbow around the raised grip before solving the string.
   // By full draw the flight line has sole control of both hands.
   function nocking(u, g, upper, arms, position, rotation) {
     if (!g?.enemies?.length || g.town || u.fall || u.stun > 0 || u.dash > 0 || u.castTime > 0) return;
-    const free = atRest(u);
+    const free = atRest(u, 3);
     if (free < 0.001 || !settle(u, g, upper, arms, 3, 0, free, crowded(g, u, false))) return;
     position.copy(grip);
     rotation.copy(inv).invert().multiply(arms[0].weapon.quaternion);
@@ -423,5 +442,19 @@ Art.measure = (() => {
     Art.longarms.grasp(arm, upper, hand.lerp(next, amount), elbow, grip, inv);
     arm.weapon.quaternion.copy(inv).multiply(start.slerp(turned, amount));
   }
-  return { ready, nocking, crowded, clearance, tucked, sentry, withdraw, change, lord };
+  return {
+    ready,
+    prepare,
+    raised,
+    resumed,
+    opening,
+    nocking,
+    crowded,
+    clearance,
+    tucked,
+    sentry,
+    withdraw,
+    change,
+    lord,
+  };
 })();
