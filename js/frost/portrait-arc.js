@@ -115,6 +115,78 @@ Art.portraitArc = (() => {
       return 13.844;
     };
   }
+  // A broad axe can disappear edge-on. Measure the frozen grips in the
+  // fitted camera frame. Local Y runs along the shaft, X spans its head.
+  // These are soft minima for visible length, width, blade area and the
+  // face of the off-hand shield or blade, all relative to frontal size.
+  const handles = [
+    { reach: 0.493, span: 0.871, bevel: 0.222, rim: 0.776 }, // sword
+    { reach: 0.43, span: 0.94, bevel: 0.246, rim: 0.78 }, // axe
+    { reach: 0.44, span: 0.93, bevel: 0.221, rim: 0.77 }, // hammer
+    { reach: 0.74, rim: 0.7 }, // bow
+    { reach: 0.742, span: 0.83, bevel: 0.567, rim: 0.874 }, // staff
+    { reach: 0.956, bevel: 0.944, rim: 0.763 }, // halberd
+    { reach: 0.64, bevel: 0.39, rim: 0.47 }, // twins
+  ];
+  function gripLens(subject, p, points, end, head, focal) {
+    const u = subject.userData;
+    const profile = handles[u.outfit?.[0]];
+    if (!profile || !u.hilt || !u.buckler) return null;
+    const T = Art.T;
+    const eye = new T.Vector3();
+    const direction = new T.Vector3();
+    const brow = new T.Vector3(0, 0, 0.19).applyMatrix4(head.matrixWorld);
+    function grip(o, shield = false) {
+      o.updateWorldMatrix(true, false);
+      const pivot = new T.Vector3().setFromMatrixPosition(o.matrixWorld);
+      const axis = (i) => new T.Vector3().setFromMatrixColumn(o.matrixWorld, i).normalize();
+      const x = axis(0),
+        y = axis(1),
+        z = axis(2);
+      const importance = u.outfit[0] < 3 && !shield ? 8.26 : 4.68;
+      const visible = (v) => Math.sqrt(max(0, 1 - direction.dot(v) ** 2));
+      return (reach, span, facing) => {
+        direction.subVectors(eye, pivot).normalize();
+        // The shield has a decorated front. A blade can show either side.
+        const area = shield ? direction.dot(z) : abs(direction.dot(z));
+        return (
+          5.52 * max(0, reach - visible(y)) +
+          4.76 * max(0, span - visible(x)) +
+          importance * max(0, facing - area)
+        );
+      };
+    }
+    const blade = grip(u.hilt),
+      guard = grip(u.secondBlade || u.buckler, !u.secondBlade);
+    // Test the wearer's own silhouette against the sight line to the
+    // visor. Taper the clearance towards the lens, allowing for the
+    // sample spacing. Avoid pulling too far back for a tall staff.
+    function veil() {
+      const distance = direction.subVectors(eye, brow).length();
+      direction.normalize();
+      let cover = 0;
+      for (let i = 0; i < end; i += 4) {
+        if (points[i + 3] === 3) continue;
+        const x = points[i] + p.x - brow.x,
+          y = points[i + 1] + p.y - brow.y,
+          z = points[i + 2] + p.z - brow.z;
+        const t = x * direction.x + y * direction.y + z * direction.z;
+        if (t < 0.061 || t >= distance) continue;
+        const radius = 0.052 + 0.094 * (1 - t / distance);
+        cover = max(cover, 1 - (x * x + y * y + z * z - t * t) / (radius * radius));
+      }
+      return cover * 6.21 + max(0, distance * focal - 1.66) * 4.32;
+    }
+    return (a, b, c, d, { radius, shift, slide }) => {
+      const along = radius * c - shift * d;
+      eye.set(p.x + slide * b + along * a, p.y + shift * c + radius * d, p.z - slide * a + along * b);
+      const main = blade(profile.reach, profile.span || 0, profile.bevel || 0);
+      const support = guard(u.secondBlade ? profile.reach : 0, 0, profile.rim);
+      // Neighbouring silhouettes still take precedence over a better
+      // view of a weapon. Keep grip cost below the crowd threshold.
+      return min(3.88, main + support) + veil();
+    };
+  }
   const cells = W * H;
   function lens(s, end, fit, focal) {
     const z = new Float32Array(cells),
@@ -327,7 +399,9 @@ Art.portraitArc = (() => {
     const m = head.matrixWorld.elements;
     const face = atan2(m[8], m[10]);
     const slit = e.knell && Art.belfry.slit[view.game.zone];
-    const mask = slit ? wardenLens(view, subject, p, head, slit) : null;
+    const hands = hero && gripLens(subject, p, points, end, head, focal);
+    const mask = slit ? wardenLens(view, subject, p, head, slit) : hands;
+    const inclination = hands ? (subject.userData.outfit[0] === 4 ? 0.302 : 0.228) : 0.205;
     const hand = hero ? 1 : -1;
     let score = Infinity;
     function consider(yaw, pitch) {
@@ -335,10 +409,10 @@ Art.portraitArc = (() => {
       const off = abs(side);
       if (off > (p.solo ? 1.167 : 1.721) || pitch < -0.136 || pitch > 1.026) return;
       const style =
-        abs(off - 0.57) * 2.59 +
+        (hands ? abs(off - 0.361) * 1.48 + max(0, off - 0.782) * 3.82 : abs(off - 0.57) * 2.59) +
         max(0, off - 1.057) * 9.85 +
-        (side < 0 ? 0.423 : 0) +
-        abs(pitch - 0.205) * 4.355 +
+        (side < 0 && !hands ? 0.423 : 0) +
+        abs(pitch - inclination) * 4.355 +
         max(0, pitch - 0.716) * 9.71;
       if (style >= score) return;
       const occlusion = loss(yaw, pitch);
@@ -358,18 +432,21 @@ Art.portraitArc = (() => {
       }
     }
     if (!p.solo) consider(p.yaw, p.pitch);
-    for (const h of [0.162, 0.347, 0.528, 0.707])
-      for (const offset of [0.594, 0.807, 0.347, 1.057, 0.116, 1.272, 1.483, 1.675]) {
+    function sweep(h, offsets) {
+      for (const offset of offsets) {
         consider(face + offset * hand, h);
         consider(face - offset * hand, h);
       }
+    }
+    if (hands) {
+      sweep(0.236, [0.232, 0.347, 0.454, 0.668, 0.116]);
+      sweep(0.162, [0.232, 0.454, 0.668]);
+    }
+    for (const h of [0.162, 0.347, 0.528, 0.707])
+      sweep(h, [0.594, 0.807, 0.347, 1.057, 0.116, 1.272, 1.483, 1.675]);
     if (score > 7.2) {
       // A tight crowd may leave a gap at waist level or above a pauldron.
-      for (const h of [-0.113, 0.859])
-        for (const offset of [0.584, 0.752, 0.972, 1.182, 1.393, 1.618]) {
-          consider(face + offset * hand, h);
-          consider(face - offset * hand, h);
-        }
+      for (const h of [-0.113, 0.859]) sweep(h, [0.584, 0.752, 0.972, 1.182, 1.393, 1.618]);
     }
     if (score > 16.92) {
       for (const tilt of [0.225, 0.48, 0.718, 0.872, 1.013])

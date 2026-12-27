@@ -206,6 +206,111 @@ async function verify() {
     }
     Art.release(scene);
   }
+  // Use the actual projection and triangles here. A mathematically large
+  // hammer may still be presented end-on; a longbow can hide its owner.
+  let readouts = 0,
+    minMain = 1,
+    minOff = 1;
+  function measureHands(view, actor, skin, helm) {
+    const camera = view.camera;
+    const rig = actor.userData;
+    const at = actor.userData.hitSurface;
+    const head = at.parts.find((q) => q.garment === 4).joint;
+    const label = [skin, helm, view.w, view.h];
+    const ray = new T.Raycaster();
+    let visible = 0;
+    for (const x of [-0.04, 0.04]) {
+      v.set(x, 0.004, 0.127).applyMatrix4(head.matrixWorld).sub(camera.position);
+      ray.far = v.length();
+      ray.set(camera.position, v.normalize());
+      const nearest = ray.intersectObject(at.draw, false)[0];
+      if (!nearest) {
+        visible++;
+        continue;
+      }
+      const index = nearest.face.a * 3;
+      const hit = at.parts.find((q) => index >= q.offset && index < q.offset + q.p.length);
+      if (hit?.garment === 4) visible++;
+    }
+    const projected = (joint) => {
+      const origin = joint.getWorldPosition(new T.Vector3());
+      // Project two perpendicular, 25 cm lines in the plane of the
+      // blade. Compare their area against a frontal view at this depth.
+      const depth = -origin.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      const scale = (depth * Math.tan((camera.fov * Math.PI) / 360)) / 0.25;
+      const span = (i) => {
+        const dir = new T.Vector3().setFromMatrixColumn(joint.matrixWorld, i).setLength(0.125);
+        const a = origin.clone().add(dir).project(camera);
+        const b = origin.clone().sub(dir).project(camera);
+        return new T.Vector2((a.x - b.x) * camera.aspect, a.y - b.y).multiplyScalar(scale);
+      };
+      const across = span(0),
+        along = span(1);
+      return [across.length(), along.length(), Math.abs(across.cross(along))];
+    };
+    const main = projected(rig.hilt),
+      other = projected(rig.secondBlade || rig.buckler);
+    ensure(visible === 2, "grip conceals eyes " + [label, visible]);
+    ensure(
+      main[0] > (skin < 3 ? 0.73 : 0.51) && main[1] > 0.31 && main[2] > 0.123,
+      "weapon turned edge-on " + [label, main],
+    );
+    ensure(
+      other[2] > (skin === 6 ? 0.29 : 0.44) && other[1] > 0.48,
+      "shield or second grip disappeared " + [label, other],
+    );
+    minMain = Math.min(minMain, main[2]);
+    minOff = Math.min(minOff, other[2]);
+    readouts++;
+  }
+  for (const helm of [0, 1, 2]) {
+    Art.configure(helm !== 0);
+    for (let skin = 0; skin < 7; skin++) {
+      const g = new F.World(
+        F.initial(0),
+        () => {},
+        () => 0.349,
+      );
+      const page = FrostWrit.open(g);
+      page.blade = skin;
+      page.look = { ...FrostWrit.presets[(skin + helm) % 6].look, helm };
+      ensure(FrostWrit.confirm(g, page) && g.enter(0), "could not deploy preview");
+      const view = Object.assign(Object.create(FrostView.prototype), {
+        game: g,
+        scene: new T.Scene(),
+        units: new Map(),
+        quality: helm ? "fine" : "auto",
+        treads: { contact() {} },
+        camera: new T.PerspectiveCamera(49.5, 1.6, 0.093, 184),
+        frozen: { index: 0, all: [g.h], solo: true, light: 0 },
+      });
+      const actor = (view.hero = view.forgeKnight(g.s.equip));
+      view.scene.add(actor);
+      g.h.angle = (skin - 2.3) * 1.07 + helm * 0.619;
+      for (let j = 0; j < 4; j++) actor.userData.pose(FrostFencing.pose(g), 1.56 + 0.025 * j, g);
+      view.scene.updateMatrixWorld(true);
+      const finish = Art.studioSurface(view.scene);
+      const portrait = Art.likeness.still(actor);
+      view.scene.updateMatrixWorld(true);
+      const before = JSON.stringify([g.s, g.h]);
+      for (const [w, h] of [
+        [960, 600],
+        [3840, 2160],
+      ]) {
+        Object.assign(view, { w, h });
+        view.camera.aspect = w / h;
+        view.camera.updateProjectionMatrix();
+        S.act(view, "reset");
+        gate(view, actor, ["grip", skin, helm, w]);
+        measureHands(view, actor, skin, helm);
+      }
+      ensure(before === JSON.stringify([g.s, g.h]), "grip photography changed the player");
+      portrait?.geometry.dispose();
+      finish();
+      Art.release(view.scene);
+    }
+  }
+  sum.grips = { readouts, minMain: +minMain.toFixed(3), minOff: +minOff.toFixed(3) };
   // Lunge into a triangle of approaching enemies. The point is over
   // four metres from the hips. A generic three-metre lens looks clear,
   // but pulling it back to include the tip can put it behind a guard.
