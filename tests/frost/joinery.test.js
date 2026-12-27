@@ -39,6 +39,8 @@ for (const name of [
     "patina",
     "town",
     "workshop",
+    "upworks",
+    "guildroof",
     "automata",
     "joinery",
     "drafting",

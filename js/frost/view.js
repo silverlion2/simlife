@@ -3132,6 +3132,9 @@ const FrostView = (() => {
           const b = g.s.buildings.find((b) => b.site === i);
           const [x, y] = this.project(p),
             active = i === this.selected;
+          // The bottom row shares its last pixels with the planning controls.
+          // Keep the whole plaque inside its pickable parcel and above them.
+          const foot = Math.max(9, this.h - Math.round(y) - 60);
           const w = unit * 3.18,
             h = unit * 2.91;
           c.save();
@@ -3156,7 +3159,7 @@ const FrostView = (() => {
               }
           }
           if (!b) {
-            const r = Math.min(unit * 1.28, 20);
+            const r = Math.min(unit * 1.28, 20, foot);
             c.fillStyle = "#14191adb";
             c.strokeStyle = "#ffd07e";
             c.beginPath();
@@ -3182,7 +3185,7 @@ const FrostView = (() => {
             const m = Math.ceil(c.measureText(name).width),
               r = sz * 0.69;
             const width = m + 3.26 * sz;
-            c.translate(0, h - sz * 0.36);
+            c.translate(0, Math.min(h, foot) - sz * 0.92);
             c.fillStyle = "#0e121aee";
             c.strokeStyle = active ? "#ffe59c" : "#c79b60";
             c.lineWidth = 1;

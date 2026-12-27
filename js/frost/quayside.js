@@ -439,7 +439,7 @@ const FrostQuayside = (() => {
       ${choices("rule", B.rules, d.b.rules, !b)}
       <p>老城居民先用货物。预留比例保护剩余库存，南堤当日新产出可直接使用。</p>
       ${caption((s.paused ? "小队恢复后，" : "") + (s.company.itinerary ? "按现有路书" : "按当前路线") + "和图纸试算，不含手动交易。七日后南堤预计 " + week.south.last.pop + " 人，累计交船 " + week.south.ships + " 艘。", "good")}
-      ${!c.open ? caption("首次施工自动开市，今日按开市物资计。", "muted") : ""}
+      ${!c.open ? caption("首次施工开市，赠货仅一次，不计入产量。", "muted") : ""}
       ${btn("office", "前往老城城政厅　›", "wide")}`;
   }
   function awards(d) {
@@ -533,7 +533,7 @@ const FrostQuayside = (() => {
                 )
               : ""
           }
-          ${!c.open ? caption("施工同时签署开市令。每五场横版胜利结算一个城政日。", "gold") : ""}
+          ${!c.open ? caption("施工即开市，每五胜结算。赠货仅一次，不计入产量。", "gold") : ""}
           ${caption("施工后立即存档，无法撤销。", "muted")}</div>`;
         buttons =
           btn("dismiss", "返回图纸") +

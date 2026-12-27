@@ -173,7 +173,7 @@ const FrostLockyard = (() => {
         quote(cost, u.api) +
         routeLine(s, i, btn) +
         (!s.civic.open
-          ? '<div class="ly-route"><div><b>需先签署开市令</b><small>领首批商品，之后每五战经营一天。</small></div>' +
+          ? '<div class="ly-route"><div><b>需先签署开市令</b><small>赠货仅一次，不计产量。每五胜结算。</small></div>' +
             btn("lockFound", "同意开市") +
             "</div>"
           : "") +

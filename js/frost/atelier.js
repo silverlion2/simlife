@@ -82,9 +82,11 @@ const FrostAtelier = (() => {
     const before = snapshot(base);
     const memory = target && lastEdit.get(target);
     const previous = memory && same(memory.after, before) ? memory.before : null;
-    const trail = { stack: [before], at: 0 };
+    const trail = { stack: [before], at: 0, site };
     const desk = Object.freeze({
-      site,
+      get site() {
+        return trail.site;
+      },
       type: base.type,
       existing: !!target,
       before,
@@ -116,6 +118,17 @@ const FrostAtelier = (() => {
   }
   function close(desk) {
     sessions.delete(desk);
+  }
+  // Only an unbuilt house can be tried on another vacant plot. Switching
+  // sites carries the same draft, undo stack and unfiled custom parts.
+  // Renovations can never relocate a building as a side effect of saving.
+  function place(desk, site) {
+    const session = active(desk);
+    if (!session || session.target || site === desk.site || !id(site, C.plots.length - 1)) return false;
+    const { owner, save, trail } = session;
+    if (C.plots[site].need > owner.hall || save.buildings.some((b) => b.site === site)) return false;
+    trail.site = site;
+    return true;
   }
   function push(desk, next) {
     const session = active(desk);
@@ -222,6 +235,7 @@ const FrostAtelier = (() => {
     cut,
     open,
     close,
+    place,
     matches,
     undo,
     reset,

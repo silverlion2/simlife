@@ -116,6 +116,7 @@ declare var FrostLampline: typeof import("../../js/frost/lampline");
 declare var FrostCurfew: typeof import("../../js/frost/curfew");
 declare var FrostFirethief: typeof import("../../js/frost/firethief");
 declare var FrostAtelier: typeof import("../../js/frost/atelier");
+declare var FrostPlotproof: typeof import("../../js/frost/plotproof");
 declare var FrostCrossroads: typeof import("../../js/frost/crossroads");
 declare var FrostFieldbook: typeof import("../../js/frost/fieldbook");
 declare var FrostCounterplay: typeof import("../../js/frost/counterplay");

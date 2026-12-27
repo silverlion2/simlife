@@ -769,6 +769,7 @@
         break;
       case "supply":
         if (screen) wallet();
+        if (screen === "lot" || screen === "design") FrostSiteboard.supply(game);
         if (screen === "forge") FrostArmory.supply(game, el.content);
         if (screen === "bag" && tab === 5) FrostLocker.supply(game, wardrobe);
         if (screen === "bag" && tab === 1 && wardrobe.hunt) FrostHallmarkUI.supply(game, wardrobe.hunt);
@@ -971,13 +972,14 @@
       ${btn("build", "选择地块", "cta primary")}`,
     );
   }
+  const buildingPrice = (cost) => FrostSiteboard.price(game, cost, resource);
   function lot() {
     const b = s.buildings.find((b) => b.site === site);
     if (!b) {
       const base = guild.plans ? 8 : 1;
       title(
         "新建建筑",
-        `<p>空闲工人 ${game.population - game.workers} 人 · 民居以外的建筑各需 2 人</p>
+        `${FrostSiteboard.catalog(game, site, guild.plans)}
           <div class="tabs port-catalog">${["基础与防御", "民生与贸易"].map((t, i) => btn("catalog:" + i, t, i === guild.plans ? "active" : "")).join("")}</div>
           <div class="grid">${plans
             .slice(base, base + 7)
@@ -985,7 +987,7 @@
               btn(
                 "plan:" + (i + base),
                 maquette(i + base) +
-                  `<div>${p.name}<small>${p.effect}</small><small>${pay(p.cost)}</small></div>`,
+                  `<div>${p.name}<small>${p.effect}</small><small>${buildingPrice(p.cost)}</small></div>`,
                 "plot-plan",
               ),
             )
@@ -993,20 +995,11 @@
         true,
       );
     } else {
-      const p = plans[b.type];
-      title(
-        p.name + "　Lv." + b.level,
-        `<div class="center"><p>${p.effect}</p><p>${b.level < 4 ? "升级需要　" + pay(game.upgradeCost(b)) : "已达最高等级"}</p></div>
-        ${btn("upgradeSite", "升级建筑", "primary cta", b.level >= 4)}
-        <div class="pair" style="margin-top:10px">${btn("remodel", "改造外观")}${b.type ? btn("remove", "拆除建筑") : ""}</div>
-        ${btn("startMove", "搬迁或互换建筑", "cta")}
-        ${btn("portFocus", "城政厅 · 查看本街", "cta")}
-        ${btn("city", "查看全部建筑", "cta")}`,
-      );
+      FrostSiteboard.manage(game, view, b, { title, pay: buildingPrice, close, cityChange, say });
     }
   }
   function designPanel() {
-    FrostDrawing.panel(game, view, design, { title, detailTools, pay, dispatch: act, close });
+    FrostDrawing.panel(game, view, design, { title, detailTools, pay: buildingPrice, dispatch: act, close });
   }
   function result() {
     const spoils = FrostLoot.spoils(game);
@@ -1761,7 +1754,7 @@
     }
     if (name === "district") {
       parcelFrom = origin === -2 ? -1 : origin;
-      parcelTo = -1;
+      parcelTo = FrostSiteboard.destination(game, parcelFrom);
       FrostDistrict.start(game, origin === -2 ? "civic" : "");
     }
     if (name === "lockyard") {
@@ -2212,6 +2205,8 @@
       return;
     }
     if (view.frozen) return;
+    if ((screen === "lot" || screen === "design") && cmd.startsWith("proof"))
+      return FrostSiteboard.act(game, cmd, n);
     if (screen === "design" && FrostDrawing.handles(cmd))
       return FrostDrawing.act(game, view, design, cmd, n, { save, say, close, cityChange });
     if (cmd === "hail" && !screen) return talk.activate(n);
@@ -3423,7 +3418,7 @@
         return;
       }
       case "upgradeSite":
-        if (game.upgrade(building)) cityChange("建筑升级成功");
+        if (screen === "lot") FrostSiteboard.act(game, cmd, n);
         return;
       case "demolish":
         if (game.remove(building)) cityChange("已拆除并回收材料");
@@ -4851,6 +4846,7 @@
     window.onresize = () => {
       const previous = view.uiScale;
       view.resize();
+      if (screen === "lot" || screen === "design") FrostSiteboard.resize(game);
       if (mouse && previous !== view.uiScale) {
         mouse.x *= previous / view.uiScale;
         mouse.y *= previous / view.uiScale;

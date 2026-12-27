@@ -42,6 +42,7 @@ const FrostDrawing = (() => {
     back: "M12 7 6 13l6 6M7 13h14a7 7 0 0 1 7 7v2",
     next: "M24 7l6 6-6 6m5-6H15a7 7 0 0 0-7 7v2",
     pages: "M3 5q8-3 15 2 7-5 15-2v17q-9-3-15 2-6-5-15-2zM18 7v17",
+    site: "M2 6l10-3 12 4 10-3v18l-10 3-12-4-10 3zM12 3v18m12-14v18M3 15l9-3m12 4 10-3",
     eye: "M2 14Q18-5 34 14 18 33 2 14M13 14a5 5 0 1 0 10 0 5 5 0 1 0-10 0",
     run: "M12 5v18l15-9z",
     trash: "M8 7h20M14 7V4h8v3m3 0-1 17H12L11 7m5 5v8m4-8v8",
@@ -188,12 +189,14 @@ const FrostDrawing = (() => {
   function workbench(ui, game, pay) {
     const { desk, tab } = ui,
       q = desk.current;
-    const tabs = ["造型", "工艺", "图纸"]
+    const bid = ui.bid;
+    const tabs = (bid ? ["造型", "工艺", "图纸", "选址"] : ["造型", "工艺", "图纸"])
       .map((text, i) =>
-        button("atelierTab:" + i, caption(text, ["frame", "gear", "pages"][i]), { on: tab === i }),
+        button("atelierTab:" + i, caption(text, ["frame", "gear", "pages", "site"][i]), { on: tab === i }),
       )
       .join("");
-    const controls = tab === 0 ? basic(q) : tab === 1 ? options(q) : library(ui);
+    const controls = tab === 0 ? basic(q) : tab === 1 ? options(q) :
+      tab === 3 ? FrostSiteboard.inset(bid) : library(ui);
     const notes = [
       "旋转房屋会改变大门在街上的朝向。",
       desk.type === 6
@@ -206,7 +209,19 @@ const FrostDrawing = (() => {
     const help = ui.message || (ui.original ? "正在查看原貌，点「草稿」返回。" : notes[tab]);
     const free = desk.existing;
     const cost = free ? "外观改造免费" : pay(Frost.plans[desk.type].cost).replaceAll("　", "");
-    const short = !free && desk.type !== 2 && game.workers + 2 > game.population;
+    const proof = bid?.q;
+    const notice = proof && FrostSiteboard.ticket(game, proof);
+    const blocked = proof && (!proof.can || (tab === 3 && bid.current));
+    const explain = tab === 3 || (proof && (!proof.can || proof.opens));
+    const history =
+      button("atelierUndo", caption("撤销", "back"), { hint: "撤销 · Ctrl + Z", disabled: !desk.canUndo }) +
+      button("atelierRedo", caption("重做", "next"), { hint: "重做 · Ctrl + Y", disabled: !desk.canRedo }) +
+      (tab === 3 && ui.from !== desk.site
+        ? button("proofLot:" + ui.from, "回到 " + String(ui.from + 1).padStart(2, "0") + " 号", {
+          hint: "保留造型并回到最初的地块",
+        })
+        : button("atelierReset", "还原", { hint: "还原进入面板时的外观", disabled: !desk.changed })) +
+      (desk.previous ? button("atelierPrevious", "上次改造前", { hint: "调回上次改造前的外观" }) : "");
     return (
       '<nav aria-label="营造师工具">' +
       tabs +
@@ -217,17 +232,16 @@ const FrostDrawing = (() => {
       controls +
       "</div>" +
       '<div class="draft-legend" role="status">' +
-      (short && !ui.message ? "人手不足，仍可存下图纸。" : help) +
+      (explain && !ui.message && !ui.original ? notice : help) +
       "</div>" +
       '<div class="draft-history">' +
-      button("atelierUndo", caption("撤销", "back"), { hint: "撤销 · Ctrl + Z", disabled: !desk.canUndo }) +
-      button("atelierRedo", caption("重做", "next"), { hint: "重做 · Ctrl + Y", disabled: !desk.canRedo }) +
-      button("atelierReset", "还原", { hint: "还原进入面板时的外观", disabled: !desk.changed }) +
-      (desk.previous ? button("atelierPrevious", "上次改造前", { hint: "调回上次改造前的外观" }) : "") +
+      history +
       '</div><div class="draft-finish"><div class="draft-cost">' +
       cost +
       "</div>" +
-      button("construct", free ? "保存改造" : "确认建造", { kind: "primary", disabled: ui.original }) +
+      button("construct", free ? "保存改造" : proof?.opens ? "建造并开市" : "确认建造", {
+        kind: "primary", disabled: ui.original || blocked, hint: notice,
+      }) +
       "</div>"
     );
   }
@@ -303,7 +317,7 @@ const FrostDrawing = (() => {
     const plan = type === undefined ? undefined : { type, skin: Frost.plans[type].roof, style: 0, turn: 0 };
     const desk = A.open(g, site, plan);
     return desk
-      ? { desk, tab: 0, original: false, confirm: null, lens: Art.drafting.lens(), message: "" }
+      ? { desk, from: site, tab: 0, original: false, confirm: null, lens: Art.drafting.lens(), message: "" }
       : null;
   }
   function leave(ui) {
@@ -326,10 +340,15 @@ const FrostDrawing = (() => {
     const compare = root.querySelector('[data-act="atelierCompare"]');
     const inspection = Art.drafting.start(view, root.querySelector("#blueprint"), ui.lens, seasonal(view, b));
     const stamp = stamps(view, inspection, desk);
+    if (!desk.existing) {
+      ui.bid = FrostSiteboard.draft(g, view, ui, root, inspection);
+      if (!ui.bid) return close();
+    }
     ui.refresh = (chosen) => {
       const plan = A.model(desk, ui.original);
       if (!plan || inspection.signal.aborted) return;
-      inspection.rebuild(seasonal(view, plan));
+      ui.bid?.paint(plan);
+      if (ui.tab !== 3) inspection.rebuild(seasonal(view, plan));
       const focus =
         chosen ?? (area.contains(document.activeElement) ? document.activeElement.dataset.act : null);
       area.innerHTML = workbench(ui, g, pay);
@@ -347,7 +366,10 @@ const FrostDrawing = (() => {
       }
       stamp(area);
     };
-    inspection.signal.addEventListener("abort", () => delete ui.refresh);
+    inspection.signal.addEventListener("abort", () => {
+      delete ui.refresh;
+      delete ui.bid;
+    });
     window.addEventListener(
       "keydown",
       (e) => {
@@ -396,8 +418,11 @@ const FrostDrawing = (() => {
     if (cmd === "atelierRun") return lens.demonstrate();
     if (cmd === "atelierLight") return lens.light();
     if (cmd === "construct") {
-      if (ui.original) return;
-      if (A.commit(g, desk)) cityChange(desk.existing ? "建筑外观已保存" : "建筑已落成");
+      if (ui.original || (ui.tab === 3 && ui.bid.current)) return;
+      if (A.commit(g, desk)) {
+        view.selected = desk.site;
+        cityChange(desk.existing ? "建筑外观已保存" : ui.bid?.q.opens ? "已开市 · 城政厅可查看供需" : "建筑已落成");
+      }
       else {
         ui.message = "暂时无法建造。请核对建材和人手。";
         ui.refresh();
@@ -409,11 +434,18 @@ const FrostDrawing = (() => {
     ui.message = "";
     let focus;
     if (cmd === "atelierTab") {
-      if (Number.isInteger(n) && n >= 0 && n <= 2) ui.tab = n;
+      if (Number.isInteger(n) && n >= 0 && n <= (ui.bid ? 3 : 2)) {
+        ui.tab = n;
+        if (n === 3) {
+          ui.original = false;
+          ui.bid.current = false;
+        }
+      }
     } else if (cmd === "atelierCompare") {
       ui.original = desk.changed && !ui.original;
     } else {
       ui.original = false;
+      if (ui.tab === 3) ui.bid.current = false;
       if (edits.includes(cmd)) A.change(desk, cmd, n);
       else if (cmd === "atelierPart") {
         const key = Math.floor(n / 4);

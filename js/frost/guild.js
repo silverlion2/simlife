@@ -41,7 +41,7 @@ const FrostGuild = (() => {
        <div>${tag("叁")}物资与备战<small>用货物换取订单酬金和港印，修建地标。出发前打包军需，带进下一场秘境。</small></div>
      </div>
      <div class="ward-charter">${btn("wardOpen","先试算四季　·　不会开市","ward-entry")}${btn("portFound", "签署开市令　·　领取首批货物", "primary")}</div>
-     <small>免费开启，所有现有建筑和装备都会保留。按 O 可随时回到城政厅。</small></article>`;
+     <small>建筑和装备保留。开市赠货仅一次，不计入产量。按 O 回城政厅。</small></article>`;
   }
   function manifest(g, ctx, { btn, resource }) {
     const { s } = g,

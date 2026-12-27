@@ -65,7 +65,7 @@ const FrostParley=(()=>{
       case "charter":
         if(!open)return reply(i===1?"炉火得有人照料。签下开市令，头一船麦子和家用物资就能进仓。":"等你签了开市令，街坊就肯接活了。远征小队每胜五场，城里就过一天。",
           [pick("found","签署开市令"),pick("hall","先看城政厅","civic",0),back],
-          "开市后启用居民需求、税收与每日生产。首船货物随令入库。",2);
+          "开市启用居民需求、税收与生产。赠货仅一次，不计入产量。",2);
         return reply("开市的钟声响了。来，看看街坊们还缺些什么。",[ask,back],"已开市　·　首船货物已入仓",2,"cheer");
       case "offer":
         if(open&&job){

@@ -520,7 +520,8 @@ Art.joinery = (() => {
         Art.automata.make(this, 10, peak + 0.233, z, this.metal, this.glassTint);
       }
       if (this.lights) for (const s of sides) this.window(s * 1.221, t - 0.162, 1.746, 0.926, 0.359, false);
-      if (this.arms) {
+      // The higher market hangs this same shield above its new street scales.
+      if (this.arms && !(Art.upworks && this.b.level >= 2)) {
         this.box(post, 0, t + 0.176, 1.238, 2.463, 0.174, 0.223);
         for (const s of sides) this.beam(bronze, [s * 1.124, t + 0.12, 1.237], [0, t + 0.636, 1.237], 0.063);
         this.shield(0, t + 0.417, 1.396, 0.477);

@@ -534,6 +534,8 @@ Object.assign(
       const sh = slate(c, !!f.quayPennants),
         h = 2.35 * scale;
       if (f.roofline && x === 0 && z === 0) return f.spire(y, z, 1.51 * r, h, c);
+      if (x < 0 && f.roofTrade != null &&
+        Art.guildRoof?.turret(f, x, y, z, r, c)) return;
       f.turn(
         sh,
         x,
@@ -944,7 +946,7 @@ Object.assign(
       }
     }
     function lodge(f, b, w, d, y, rise, c) {
-      const walls = b.style === 1 ? ashlar : b.style === 2 ? red : cream;
+      const walls = b.style === 1 ? ashlar : b.style === 2 ? red : Art.guildRoof?.infill(f, b) ?? cream;
       const isHall = b.type === 0,
         extra = y > 3.33;
       f.box(block, 0, 0.327, 0, w * 2 + 0.28, 0.667, d * 2 + 0.274);
@@ -959,13 +961,14 @@ Object.assign(
         f.box(oak, 0, 2.363, 0, 2 * w + 0.281, 0.162, 2 * d + 0.251);
         f.box(iron, 0, 2.267, 0, 2 * w + 0.297, 0.053, 2 * d + 0.265);
       }
+      const freight = extra && Art.guildRoof?.loading(f, b, w, d, y);
       for (const s of [-1, 1]) {
         for (let j = -2; j <= 2; j++) {
           const x = w * 0.475 * j;
           if (j !== 0) f.box(oak, x, y * 0.5 + 0.216, s * (d + 0.044), 0.16, y - 0.456, 0.168);
           if (extra) {
             f.beam(post, [x, 1.994, s * (d + 0.044)], [x, 2.332, s * (d + 0.343)], 0.109);
-            if (j !== 2 && s > 0)
+            if (j !== 2 && s > 0 && !(freight && (j === -1 || j === 0)))
               pane(f, x + 0.51, y - 0.769, s * (d + 0.118), 0.606, 0.872, isHall && Math.abs(j) === 1);
           }
         }
@@ -978,7 +981,7 @@ Object.assign(
           for (let k = -1; k <= 1; k++) f.box(iron, s * (w + 0.17), 1.361 + k * 0.314, a, 0.052, 0.05, 0.71);
           f.box(iron, s * (w + 0.182), 1.353, a, 0.027, 1.014, 0.061);
           f.box(cut, s * (w + 0.13), 0.793, a, 0.312, 0.128, 1.063);
-          if (extra)
+          if (extra && !freight)
             for (const d of [-1, 1])
               f.box(oak, s * (w + 0.053), 0.5 * (y + 2.35), a, 0.081, 0.121, 1.87, d * 0.541);
         }
@@ -1003,10 +1006,12 @@ Object.assign(
         f.box(pine, 0, 3.02, d + 0.79, 4.17, 0.084, 0.09);
       }
       door(f, 0, d + 0.114, isHall ? 0.701 : 0.574);
-      gable(f, y, w, d, rise, c, walls);
-      for (const s of [-1, 1]) {
-        dormer(f, y + 0.28, w * 0.195 * s, 0.106, s, c);
-        if (isHall || b.level > 2) dormer(f, y + 0.26, w * 0.196 * s, -1.255, s, c);
+      if (!Art.guildRoof?.lay(f, b, w, d, y, c, walls)) {
+        gable(f, y, w, d, rise, c, walls);
+        for (const s of [-1, 1]) {
+          dormer(f, y + 0.28, w * 0.195 * s, 0.106, s, c);
+          if (isHall || b.level > 2) dormer(f, y + 0.26, w * 0.196 * s, -1.255, s, c);
+        }
       }
       if (b.type !== 1) stacks(f, -1.44, -1.16, y + 2.083, false);
       for (const s of [-1, 1]) {
@@ -1120,22 +1125,24 @@ Object.assign(
         f.rod(pine, dx, y, z + 0.728, 0.366, 0.056, 0.366, pi / 2);
       }
     }
-    function hoist(f, d) {
+    function hoist(f, d, lift = 0) {
       const a = -1.28;
       for (const x of [-1, 1]) {
         f.beam(post, [a + x * 0.843, 0, -0.101], [a + x * 0.211, 5.8, 0.28], 0.277);
         f.beam(oak, [a + x * 0.719, 0.211, 2.461], [a + x * 0.141, 5.6, 0.29], 0.208);
       }
-      f.box(oak, a, 5.876, 1.016, 0.252, 0.281, 4.53);
-      f.hoop(bronze, a, 5.921, 3.086, 0.303, 0.051, 0, pi * 0.5);
+      // Keep the pit cage and all four braces on their original footings.
+      // The headframe extends as the upper floors rise around it.
+      f.box(oak, a, 5.876 + lift, 1.016, 0.252, 0.281, 4.53);
+      f.hoop(bronze, a, 5.921 + lift, 3.086, 0.303, 0.051, 0, pi * 0.5);
       if (f.shuttered) {
-        f.rod(iron, a, 5.239, 3.329, 0.048, 1.45, 0.048);
+        f.rod(iron, a, 5.239 + lift * 0.5, 3.329, 0.048, 1.45 + lift, 0.048);
         f.hoop(bronze, a, 4.352, 3.329, 0.179, 0.048);
         return;
       }
-      f.rod(iron, a, 3.71, 3.329, 0.048, 4.51, 0.048);
+      f.rod(iron, a, 3.71 + lift * 0.5, 3.329, 0.048, 4.51 + lift, 0.048);
       f.turn(
-        iron,
+        Art.guildRoof ? alloy(0x63534e) : iron,
         a,
         0.517,
         3.25,
@@ -1151,7 +1158,7 @@ Object.assign(
       f.box(oak, 1.429, 0.619, d + 0.727, 1.386, 0.775, 0.921);
       for (let j = 0; j < 12; j++)
         f.rock(
-          iron,
+          Art.guildRoof && j % 2 ? alloy(j % 3 ? 0x655249 : 0x85827d) : iron,
           1.042 + (j % 4) * 0.21,
           0.945 + (j % 3) * 0.07,
           d + 0.759 + Math.cos(j) * 0.215,
@@ -1160,6 +1167,7 @@ Object.assign(
           0.433,
         );
       for (const x of [0.946, 1.916]) f.rod(iron, x, 0.301, d + 1.216, 0.512, 0.106, 0.512, pi / 2);
+      Art.guildRoof?.ore(f, d);
     }
     function guildTower(f, b, c) {
       const bell = b.type === 7,
@@ -1354,7 +1362,7 @@ Object.assign(
         lodge(f, b, w, d, h, hall ? 2.263 : 1.961, c);
         if (b.type === 1) smithy(f, w, d, h);
         if (b.type === 3) sawmill(f, f.shuttered ? 1.231 : 1.43, d + (f.shuttered ? 0.299 : 0.809));
-        if (b.type === 4) hoist(f, d);
+        if (b.type === 4) hoist(f, d, Art.upworks?.lift(b.level));
         if (b.type === 6) {
           flag(f, 1.311, d + 0.841, h + 1.29);
           if (!f.shuttered) {
@@ -1367,7 +1375,9 @@ Object.assign(
         }
       }
       if (b.type === 2 && b.standing >= 4) Art.workshop.tenants(f, b, w, d, h, c);
+      if (b.type === 9) Art.guildRoof?.oven(f, h);
       if (b.ornament && ![8, 10, 11].includes(b.type)) fittings(f, b, w, d);
+      if (b.level > 1) Art.upworks?.improve(f, b, h);
       const g = Art.patina?.bake(f, true) ?? f.bake(),
         p = Frost.plots[b.site];
       g.rotation.y = (p.x < 0 ? 1 : -1) * (p.z > 0 ? 0.71 : 0.52) + (b.turn * pi) / 2;

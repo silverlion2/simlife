@@ -31,7 +31,7 @@ const context = vm.createContext({
 });
 for (const name of [
   "vendor/three-180.min",
-  ...["daylight", "art", "contours", "patina", "town", "workshop", "fjord", "depthpass", "vigil-city"].map(
+  ...["daylight", "art", "contours", "patina", "town", "workshop", "upworks", "guildroof", "fjord", "depthpass", "vigil-city"].map(
     (n) => "js/frost/" + n,
   ),
 ]) {

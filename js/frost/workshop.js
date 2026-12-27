@@ -475,8 +475,9 @@ Art.workshop = (() => {
   }
   function canopy(f, x, z, y, w, d, c, top) {
     const n = 16;
+    const span = (u) => Art.guildRoof ? Art.guildRoof.marketRib(x, u) : u;
     const ring = (j, k) => [
-      x + w * k * Math.sin((j * tau) / n),
+      x + span(w * Math.sin((j * tau) / n)) * k,
       y + (f.roofline ? f.canopy(k, top) : (1 - k) * top - 0.129 * Math.sin(pi * k)),
       z + d * k * Math.cos((j * tau) / n),
     ];
@@ -532,6 +533,7 @@ Art.workshop = (() => {
   function market(f, b, c) {
     const h = 2.469 + 0.303 * b.level,
       t = h + 0.14;
+    Art.guildRoof?.gutter(f, t, -0.482, 1.463 + 0.284 * b.level);
     f.box(granite, 0, 0.092, -0.546, 5.199, 0.236, 3.382);
     f.box(cut, 0, 0.196, -0.546, 5.227, 0.099, 3.438);
     for (let i = -1; i < 2; i++) f.box(oak, 0, 0.256, -0.61 + i * 0.916, 4.771, 0.106, 0.972);

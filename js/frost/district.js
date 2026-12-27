@@ -90,14 +90,14 @@ const FrostDistrict = (() => {
     const sourceDetail = !source
       ? "移到空地或与其他建筑互换。保留等级和外观。"
       : next
-        ? (target ? "预览互换后的街区" : "预览搬迁后的街区") + "，确认后生效。"
+        ? spot[from].name + (target ? " ⇄ " : " → ") + spot[to].name + " · 免费，不升级"
         : spot[from].name + "　·　可选空地或其他建筑";
     const change = next
       ? btn("moveParcel", target ? "确认互换" : "确认搬迁", "primary")
       : source
         ? btn("lot:" + from, "管理建筑")
         : btn("city", "城镇总览");
-    const buttons = change + (source ? btn("clearParcel", "重新选择") : btn("build", "查看地块"));
+    const buttons = change + (source ? btn("clearParcel", next ? "取消换址" : "重新选择") : btn("build", "查看地块"));
     title(
       "街区规划",
       `<div class="district">
@@ -649,7 +649,7 @@ const FrostDistrict = (() => {
       .filter(Boolean)
       .join(" · ");
     const additional = q.opens
-      ? "同时签署开市令，首批货物入仓，小队每胜五场城镇发展一天。"
+      ? "同时开市，每五胜结算。首批赠货仅一次，不计入产量。"
       : "迁移不收费，等级、设计和住户随建筑保留。";
     const balance = q.cost
       .map((n, i) =>
