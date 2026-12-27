@@ -157,14 +157,18 @@ Art.craft = (() => {
     });
     f.sweep(buff, cord, 4);
     // Leather carrying loop with a brass roller buckle on the free end.
+    // A guard wears a deeper vambrace. Stitch the carrying loop closer
+    // to the lining so its buckle clears the thigh during a low recovery.
+    const fitted = p.elite && !p.hero && !p.boss && !p.night && !p.knell && !p.vault;
+    const loop = (x, y, z) => [x, y, fitted ? -0.033 + (z + 0.033) * 0.49 : z];
     const strap = [
-      [-0.142, 0.226, -0.033],
-      [-0.179, 0.171, -0.096],
-      [-0.202, 0.118, -0.156],
-      [-0.218, 0.013, -0.201],
-      [-0.197, -0.096, -0.188],
-      [-0.166, -0.136, -0.113],
-      [-0.121, -0.209, -0.031],
+      loop(-0.142, 0.226, -0.033),
+      loop(-0.179, 0.171, -0.096),
+      loop(-0.202, 0.118, -0.156),
+      loop(-0.218, 0.013, -0.201),
+      loop(-0.197, -0.096, -0.188),
+      loop(-0.166, -0.136, -0.113),
+      loop(-0.121, -0.209, -0.031),
     ];
     for (let j = 1; j < strap.length; j++) {
       const a = strap[j - 1],
@@ -184,15 +188,15 @@ Art.craft = (() => {
       f.rock(fine, x, y, z - 0.014, 0.035, 0.035, 0.027);
     }
     for (const d of [-1, 1]) {
-      f.beam(edge, [-0.213 + d * 0.047, 0.09, -0.168], [-0.218 + d * 0.047, 0.021, -0.201], 0.012);
+      f.beam(edge, loop(-0.213 + d * 0.047, 0.09, -0.168), loop(-0.218 + d * 0.047, 0.021, -0.201), 0.012);
       f.beam(
         fine,
-        [-0.263, 0.055 + d * 0.035, -0.186 + d * 0.016],
-        [-0.167, 0.055 + d * 0.035, -0.186 + d * 0.016],
+        loop(-0.263, 0.055 + d * 0.035, -0.186 + d * 0.016),
+        loop(-0.167, 0.055 + d * 0.035, -0.186 + d * 0.016),
         0.012,
       );
     }
-    f.beam(fine, [-0.216, 0.083, -0.177], [-0.218, 0.009, -0.211], 0.012);
+    f.beam(fine, loop(-0.216, 0.083, -0.177), loop(-0.218, 0.009, -0.211), 0.012);
     // Maker's mark set into the reinforced outer panel.
     f.rod(wrap, 0.172, 0, -0.035, 0.161, 0.044, 0.161, pi / 2);
     f.hoop(clasp, 0.172, 0, -0.061, 0.073, 0.007);

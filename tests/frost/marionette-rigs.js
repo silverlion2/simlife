@@ -422,6 +422,7 @@ module.exports = async function marionette() {
     "stillTitle",
     "stillSite",
     "stillTone",
+    "stillSolo",
     "game",
     "world",
     "hud",
@@ -430,7 +431,7 @@ module.exports = async function marionette() {
     "reviewBar",
   ]) {
     if (document.getElementById(id)) continue;
-    const label = document.createElement("span");
+    const label = document.createElement(id === "stillSolo" ? "button" : "span");
     label.id = id;
     label.hidden = true;
     document.body.appendChild(label);
@@ -540,6 +541,7 @@ module.exports = async function marionette() {
     rigView.companion = { mark: new T.Group() };
     rigView.companion.mark.visible = !!j;
     FrostStill.start(rigView);
+    check(document.getElementById("stillSolo").getAttribute("aria-pressed") === "false", "solo lens leaked");
     check(!rigView.guardArc.visible && !rigView.companion.mark.visible, "live markers in photo");
     FrostStill.act(rigView, "subject");
     FrostStill.draw(rigView);

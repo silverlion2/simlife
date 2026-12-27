@@ -121,6 +121,132 @@ FrostFX.warband = (() => {
     }
     return { sheet, move };
   }
+  // Both command marks are stamped from the same die. Keep the
+  // locket fittings inside the span of the old shoulder tether.
+  const blued = alloy(0x352c2a),
+    inlay = alloy(0xb3895f),
+    cutEdge = alloy(0xf2cc8d);
+  const { pin } = Art.hostArmor;
+  function hammer(f, sign, x, y, k, brass) {
+    // Chamfer both striking faces. The rear die is visible through
+    // the reverse of the standard when the wearer turns to run.
+    const jaw = [
+      [0.096, 0.04],
+      [0.161, 0.009],
+      [0.224, 0.012],
+      [0.246, 0.036],
+      [0.246, 0.147],
+      [0.221, 0.174],
+      [0.173, 0.163],
+      [0.096, 0.107],
+    ];
+    const foot = sign === 1 ? jaw : jaw.reverse();
+    const at = ([a, b], q, z) => [
+      x + sign * (0.179 + (a - 0.179) * q) * k,
+      y + (0.08 + (b - 0.08) * q) * k,
+      z * k,
+    ];
+    f.sweep(
+      blued,
+      [
+        [x, y + 0.073 * k, 0, 0.053 * k],
+        [x + sign * 0.146 * k, y + 0.073 * k, 0, 0.048 * k],
+      ],
+      7,
+    );
+    f.sweep(
+      brass,
+      [
+        [x + sign * 0.062 * k, y + 0.073 * k, 0, 0.059 * k],
+        [x + sign * 0.086 * k, y + 0.073 * k, 0, 0.055 * k],
+      ],
+      7,
+    );
+    for (let i = 0; i < foot.length; i++) {
+      const a = foot[i],
+        b = foot[(i + 1) % foot.length];
+      f.face(
+        blued,
+        [at(b, 1, 0.039), at(a, 1, 0.039), at(a, 1, -0.039), at(b, 1, -0.039)],
+        undefined,
+        [0.91, 0.64, 0.56, 0.82],
+      );
+      for (const d of [-1, 1]) {
+        const low = d > 0 ? a : b,
+          high = d > 0 ? b : a;
+        f.face(
+          i % 2 ? brass : inlay,
+          [
+            at(low, 1, d * 0.039),
+            at(high, 1, d * 0.039),
+            at(high, 0.805, d * 0.062),
+            at(low, 0.805, d * 0.062),
+          ],
+          undefined,
+          [0.67, 0.82, 1.16, 0.91],
+        );
+        f.face(
+          alloy(i % 2 ? 0x7d492c : 0x885130),
+          [
+            at(low, 0.805, d * 0.062),
+            at(high, 0.805, d * 0.062),
+            [x + sign * 0.172 * k, y + 0.088 * k, d * 0.066 * k],
+          ],
+          undefined,
+          [0.93, 0.66, 1.1],
+        );
+      }
+    }
+    pin(f, blued, x + sign * 0.177 * k, y + 0.083 * k, 0.065 * k, 0.078 * k, 0.082 * k, 0.022 * k);
+    pin(f, cutEdge, x + sign * 0.177 * k, y + 0.083 * k, 0.074 * k, 0.042 * k, 0.049 * k, 0.017 * k);
+  }
+  function chain(f, b, iron, gold) {
+    const strap = alloy(0x472d21),
+      tint = palette[b.zone];
+    // The dark strap passes behind two slotted brass pendants. The
+    // light in between remains the aiming point of the live tether.
+    for (const sign of [-1, 1]) {
+      const x = sign * 0.34;
+      f.sweep(
+        strap,
+        [
+          [x, 0.116, -0.171, 0.032],
+          [x * 0.886, 0.018, -0.091, 0.038],
+          [x * 0.68, -0.029, -0.026, 0.034],
+          [x * 0.39, -0.067, 0.011, 0.029],
+          [0, -0.124, 0.056, 0.028],
+        ],
+        7,
+      );
+      f.sweep(
+        inlay,
+        [
+          [x, 0.118, -0.145, 0.009],
+          [x * 0.886, 0.018, -0.057, 0.008],
+          [x * 0.68, -0.029, 0.005, 0.009],
+          [x * 0.39, -0.067, 0.037, 0.008],
+          [0, -0.124, 0.083, 0.007],
+        ],
+        6,
+      );
+      f.hoop(gold, x * 0.692, -0.022, 0.006, 0.042, 0.008, 0, sign * 0.512, 0, 9);
+      pin(f, inlay, x * 0.697, -0.021, 0.008, 0.056, 0.072, 0.049);
+      pin(f, blued, x * 0.697, -0.021, 0.034, 0.027, 0.039, 0.014);
+    }
+    pin(f, iron, 0, -0.094, 0.05, 0.281, 0.267, 0.09);
+    f.hoop(gold, 0, -0.094, 0.088, 0.114, 0.015, 0, 0, 0, 10);
+    pin(f, blued, 0, -0.094, 0.096, 0.196, 0.201, 0.033);
+    for (let i = 0; i < 6; i++) {
+      const u = (i * PI) / 3;
+      pin(f, cutEdge, 0.108 * sin(u), -0.094 + 0.108 * cos(u), 0.105, 0.022, 0.022, 0.019);
+    }
+    pin(f, inlay, 0, -0.094, 0.111, 0.157, 0.177, 0.039);
+    pin(f, lit(tint.light), 0, -0.094, 0.127, 0.118, 0.135, 0.058);
+    for (const sign of [-1, 1]) {
+      f.beam(iron, [0.073 * sign, -0.062, 0.124], [0.053 * sign, -0.074, 0.147], 0.015, 0.018);
+      f.beam(iron, [0.073 * sign, -0.126, 0.124], [0.053 * sign, -0.114, 0.147], 0.015, 0.018);
+    }
+  }
   function finial(f, zone, x, y, k) {
     const tint = palette[zone],
       gold = alloy(tint.metal);
@@ -131,8 +257,7 @@ FrostFX.warband = (() => {
         f.sweep(gold, [p(0, 0, 0.058), p(d(0.153), 0.068, 0.045), p(d(0.231), 0.26, 0.003)], 8);
         f.sweep(gold, [p(d(0.157), 0.066, 0.027), p(d(0.259), 0.115, 0.002)], 6);
       } else if (zone === 1) {
-        f.beam(gold, p(0, 0.074), p(d(0.194), 0.074), 0.09 * k);
-        f.box(gold, x + d(0.183) * k, y + 0.091 * k, 0, 0.128 * k, 0.181 * k, 0.138 * k, 0, 0, -sign * 0.151);
+        hammer(f, sign, x, y, k, gold);
       } else {
         f.sweep(gold, [p(d(-0.093), -0.024, 0.018), p(d(0.125), 0.172, 0.025), p(d(0.237), 0.281, 0.001)], 7);
         f.tip(
@@ -150,7 +275,85 @@ FrostFX.warband = (() => {
       }
     }
     f.tip(gold, x, y + 0.142 * k, 0, 0.124 * k, 0.245 * k, 0.111 * k);
-    f.orb(lit(tint.light), x, y + 0.069 * k, 0.031 * k, 0.126 * k, 0.169 * k, 0.108 * k);
+    pin(f, blued, x, y + 0.069 * k, 0.046 * k, 0.137 * k, 0.127 * k, 0.051 * k);
+    pin(f, lit(tint.light), x, y + 0.069 * k, 0.068 * k, 0.077 * k, 0.098 * k, 0.033 * k);
+  }
+  // The post pivots inside a spherical ferrule. Two ties stay on the
+  // shoulder blade even when the bearer leans and the cloth swings away.
+  // Emit these vertices first, using the post's existing alloy material.
+  function socket(f, iron, gold) {
+    const hide = alloy(0x462d20);
+    const ties = [
+      [
+        [-0.225, 0.312, 0.26],
+        [-0.134, 0.253, 0.14],
+        [-0.089, 0.108, 0.062],
+        [-0.014, 0.025, 0.019],
+      ],
+      [
+        [-0.172, -0.127, 0.31],
+        [-0.115, -0.099, 0.139],
+        [-0.062, -0.094, 0.047],
+        [-0.018, -0.026, 0.016],
+      ],
+    ];
+    for (const path of ties) {
+      f.sweep(
+        hide,
+        path.map((p, i) => [...p, i === 2 ? 0.044 : 0.038]),
+        7,
+      );
+      f.sweep(
+        inlay,
+        path.map(([x, y, z]) => [x + 0.025, y, z - 0.026, 0.009]),
+        5,
+      );
+      const [x, y, z] = path[2];
+      f.sweep(
+        iron,
+        [
+          [x + 0.014, y, z - 0.01, 0.041],
+          [x + 0.037, y, z - 0.016, 0.033],
+        ],
+        7,
+      );
+      f.sweep(
+        gold,
+        [
+          [x + 0.037, y, z - 0.016, 0.029],
+          [x + 0.045, y, z - 0.018, 0.022],
+          [x + 0.049, y, z - 0.019, 0.002],
+        ],
+        6,
+      );
+    }
+    return f.start(iron).p.length;
+  }
+  // Undo the post rotation only for its fixed socket. Recompute from
+  // the original joint space so a freeze or repeated seek cannot drift.
+  function fasten(post, metal, size) {
+    const mesh = post.children.find((o) => o.material === metal);
+    const attributes = mesh.geometry.attributes;
+    const fixed = [attributes.position, attributes.normal].map((a) => {
+      const copy = a.array.slice(0, size);
+      const vertices = new T.BufferAttribute(a.array.subarray(0, size), 3);
+      return { a, copy, vertices };
+    });
+    const turn = new T.Matrix4(),
+      local = new T.Matrix3(),
+      last = new T.Quaternion();
+    return (q) => {
+      if (last.equals(q)) return;
+      last.copy(q);
+      local.setFromMatrix4(turn.makeRotationFromQuaternion(q)).transpose();
+      for (const { a, copy, vertices } of fixed) {
+        a.array.set(copy);
+        vertices.applyMatrix3(local);
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, size);
+        a.needsUpdate = true;
+      }
+    };
   }
   function rig(upper, b, herald) {
     const f = new Form();
@@ -158,15 +361,38 @@ FrostFX.warband = (() => {
       iron = alloy(0x342c32);
     const pivot = new T.Group();
     const top = new T.Object3D();
-    let fabric = null;
+    let fabric = null,
+      fixed = 0;
     if (herald) {
       pivot.name = "Herald's back standard";
       // A leather socket, four rivets and a brass collar transfer the
       // pole to the backplate. The shaft and the cloth move as one rig.
       pivot.position.set(0.333, 1.394, -0.412);
-      f.box(iron, 0, 0.069, 0.141, 0.224, 0.378, 0.356);
-      for (const x of [-0.079, 0.079])
-        for (const y of [-0.043, 0.192]) f.orb(gold, x, y, -0.043, 0.042, 0.042, 0.026);
+      fixed = socket(f, iron, gold);
+      f.orb(iron, 0, 0, 0, 0.212, 0.212, 0.212);
+      for (const s of [-1, 1])
+        f.sweep(
+          gold,
+          [
+            [0, s * 0.016, 0, 0.108],
+            [0, s * 0.031, 0, 0.105],
+            [0, s * 0.037, 0, 0.099],
+          ],
+          10,
+        );
+      for (let i = 0; i < 8; i++) {
+        const x = sin((i * PI) / 4),
+          z = cos((i * PI) / 4);
+        f.sweep(
+          inlay,
+          [
+            [0.098 * x, 0, 0.098 * z, 0.014],
+            [0.113 * x, 0, 0.113 * z, 0.011],
+            [0.116 * x, 0, 0.116 * z, 0.002],
+          ],
+          5,
+        );
+      }
       const rail = 2.019;
       f.turn(
         iron,
@@ -207,26 +433,17 @@ FrostFX.warband = (() => {
     } else {
       pivot.name = "Captain's matching gorget";
       pivot.position.set(0, 1.667, 0.331);
-      for (const sign of [-1, 1]) {
-        const x = sign * 0.34;
-        f.sweep(gold, [
-          [x, 0.116, -0.171, 0.024],
-          [x * 0.72, 0, -0.018, 0.022],
-          [0, -0.131, 0.088, 0.025],
-        ]);
-        f.hoop(gold, x * 0.727, 0.01, -0.011, 0.051, 0.011, 0, sign * 0.496, 0, 9);
-      }
-      f.box(iron, 0, -0.103, 0.072, 0.211, 0.211, 0.049, 0, 0, PI * 0.25);
-      f.hoop(gold, 0, -0.104, 0.108, 0.128, 0.023, 0, 0, 0, 8);
-      f.orb(lit(palette[b.zone].light), 0, -0.094, 0.114, 0.113, 0.156, 0.106);
+      chain(f, b, iron, gold);
       finial(f, b.zone, 0, -0.012, 0.652);
       top.position.set(0, -0.094, 0.163);
     }
-    pivot.add(f.bake(), top);
+    const post = f.bake();
+    const anchor = fixed ? fasten(post, iron.material, fixed) : null;
+    pivot.add(post, top);
     upper.add(pivot);
     const aura = Art.halo(palette[b.zone].light, herald ? 0.87 : 0.574, 0);
     top.add(aura);
-    return { fabric, pivot, top, aura, clock: 0, droop: 0, rate: 0, flutter: 0, walk: 0 };
+    return { fabric, pivot, top, aura, anchor, clock: 0, droop: 0, rate: 0, flutter: 0, walk: 0 };
   }
   const base = new T.Quaternion(),
     gust = new T.Quaternion(),
@@ -255,6 +472,7 @@ FrostFX.warband = (() => {
       .multiply(base)
       .premultiply(base.invert());
     r.pivot.quaternion.premultiply(gust);
+    r.anchor(r.pivot.quaternion);
     r.fabric.move(t, raised, r.flutter);
   }
   const point = new T.Vector3(),

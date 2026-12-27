@@ -118,6 +118,7 @@ Art.bestiary = (() => {
           0.076,
           k % 2 ? bronze : edge,
         );
+        if (!boss && !mage && k < 2) continue;
         leaf(
           a,
           petals[0],
@@ -129,15 +130,17 @@ Art.bestiary = (() => {
         );
       }
       if (!mage) {
-        a.sweep(
-          bark,
-          [
-            [d * 0.028, 0.122, 0.058, 0.056],
-            [d * 0.217, 0.146, -0.1, 0.052],
-            [d * 0.297, 0.289, -0.186, 0.009],
-          ],
-          6,
-        );
+        if (!boss) Art.hostArmor.fork(a, d);
+        else
+          a.sweep(
+            bark,
+            [
+              [d * 0.028, 0.122, 0.058, 0.056],
+              [d * 0.217, 0.146, -0.1, 0.052],
+              [d * 0.297, 0.289, -0.186, 0.009],
+            ],
+            6,
+          );
         const shin = new Form();
         for (let i = -1; i < 2; i++)
           leaf(
@@ -151,7 +154,7 @@ Art.bestiary = (() => {
           );
         mount(legs[d === 1 ? 1 : 0].shin, shin);
       }
-      mount(arms[d === 1 ? 1 : 0].upper, a);
+      Art.hostArmor.shoulder(p, arms[d === 1 ? 1 : 0], a, loops, d);
       for (let k = 0; k < 4; k++) {
         leaf(
           coat,
@@ -405,7 +408,7 @@ Art.bestiary = (() => {
         fore = new Form(),
         shin = new Form();
       const slot = d === 1 ? 1 : 0;
-      const size = boss ? 0.393 : 0.304;
+      const size = boss ? 0.393 : 0.286;
       if (mage) {
         for (let k = 0; k < 4; k++) {
           const y = -0.164 + 0.078 * k;
@@ -420,11 +423,16 @@ Art.bestiary = (() => {
           );
         }
       } else {
+        // The hammer-side rim rides high when the guard swings. Cant
+        // all three rolled bands in the same plane as the shell.
+        const cant = boss ? 0 : d < 0 ? -0.196 : -0.137;
+        const axis = (boss ? 0.086 : 0.075) * d;
+        const back = boss ? 0 : -0.052;
         a.turn(
           iron,
-          0.086 * d,
+          axis,
           0,
-          0,
+          back,
           [
             [-0.139, size * 0.774],
             [-0.076, size],
@@ -434,14 +442,18 @@ Art.bestiary = (() => {
           ],
           1,
           9,
+          0,
+          0,
+          cant,
         );
         for (let k = 0; k < 3; k++) {
           const r = (size + 0.013) * (k === 2 ? 0.74 : 1);
+          const height = -0.088 + k * 0.127;
           a.turn(
             k === 1 ? copper : brass,
-            0.086 * d,
-            -0.088 + k * 0.127,
-            0,
+            axis - height * Math.sin(cant),
+            height * Math.cos(cant),
+            back,
             [
               [-0.026, r],
               [0.01, r],
@@ -449,42 +461,50 @@ Art.bestiary = (() => {
             ],
             1,
             9,
+            0,
+            0,
+            cant,
           );
         }
         for (let i = -1; i <= 1; i++) {
-          const x = d * 0.089 + 0.137 * i,
-            z = size * (i ? 0.872 : 1);
+          const slide = (boss ? 0.137 : 0.123) * i;
+          const x = axis + d * 0.003 + slide * Math.cos(cant),
+            y = slide * Math.sin(cant),
+            z = back + size * (i ? 0.872 : 1);
           if (!boss) {
-            a.box(Art.verdigris(0x5d3826), x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
+            a.box(Art.verdigris(0x5d3826), x, y - 0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36, cant);
             const yaw = i * 0.36;
             a.light(
               i === d ? 0xd17136 : 0xb54322,
               x + 0.018 * Math.sin(yaw),
-              -0.007,
+              y - 0.007,
               z + 0.013,
               0.049,
               0.058,
               0.007,
               0,
               yaw,
+              cant,
             );
           } else a.light(gem, x, -0.011, z, 0.081, 0.084, 0.023, 0, i * 0.36);
-          a.rock(brass, x, 0.053, z + 0.017, 0.034, 0.038, 0.031);
-          a.box(iron, x, -0.01, z + 0.013, 0.018, 0.111, 0.017, 0, i * 0.36);
+          a.rock(brass, x, y + 0.053, z + 0.017, 0.034, 0.038, 0.031);
+          a.box(iron, x, y - 0.01, z + 0.013, 0.018, 0.111, 0.017, 0, i * 0.36, cant);
         }
-        for (let i = -1; i <= 1; i++)
-          a.tip(
-            i ? iron : copper,
-            d * (0.159 + 0.052 * i),
-            0.234,
-            0.11 * i,
-            0.14,
-            0.311 - i * 0.046,
-            0.135,
-            -0.141,
-            0,
-            -d * 0.512,
-          );
+        if (!boss) Art.hostArmor.stop(a, d);
+        else
+          for (let i = -1; i <= 1; i++)
+            a.tip(
+              i ? iron : copper,
+              d * (0.159 + 0.052 * i),
+              0.234,
+              0.11 * i,
+              0.14,
+              0.311 - i * 0.046,
+              0.135,
+              -0.141,
+              0,
+              -d * 0.512,
+            );
         for (let j = 0; j < 3; j++) {
           shin.box(iron, 0, -0.082 - 0.088 * j, 0.132, 0.238 - 0.017 * j, 0.078, 0.052, 0.141);
           shin.box(j === 0 ? bright : brass, 0, -0.078 - 0.088 * j, 0.159, 0.155 - 0.01 * j, 0.025, 0.01);
@@ -512,7 +532,7 @@ Art.bestiary = (() => {
             0.272 + i * 0.015,
           );
       }
-      mount(arms[slot].upper, a);
+      Art.hostArmor.shoulder(p, arms[slot], a, loops, d);
       mount(arms[slot].lower, fore);
       // Hot gas escapes through a blackened cage above the copper flue.
       // Keep the firebox below the rim, clear of the helmet's horns.
@@ -632,15 +652,8 @@ Art.bestiary = (() => {
         gear.rock(bright, 0.552 * Math.sin(a), 0.552 * Math.cos(a), 0.046, 0.043, 0.043, 0.029);
       }
       const orbit = mount(torso, gear, 0, 2.091, -0.233);
-      const fire = new Form();
-      fire.hoop(brass, 0, 0, 0, 0.184, 0.026, 0.452, 0, 0, 14);
-      fire.hoop(iron, 0, 0, 0, 0.176, 0.029, 0, 1.052, 0, 14);
-      fire.rock(bright, 0, 0, 0, 0.271, 0.257, 0.29);
-      const coal = mount(arms[1].weapon, fire, 0, 0.246, 0.104);
       loops.push((u, t) => {
         orbit.rotation.z = t * 0.476;
-        coal.rotation.y = -2.77 * t;
-        coal.position.y = 0.262 + 0.058 * Math.sin(t * 3.21) + (u.wind ? 0.131 : 0);
       });
     }
     mount(head, mask);
@@ -713,25 +726,30 @@ Art.bestiary = (() => {
         pauldron = new Form(),
         cuff = new Form();
       for (let i = 0; i < 5; i++) {
-        const spread = (mage ? 0.509 : 0.399) + 0.043 * i;
-        const h = (boss ? 0.544 : mage ? 0.266 : 0.442) - 0.132 * i;
+        const wing = !mage && !boss;
+        const spread = wing
+          ? d < 0
+            ? 0.303 + 0.039 * i
+            : 0.421 + 0.019 * i
+          : (mage ? 0.509 : 0.399) + 0.043 * i;
+        const h = wing ? (d < 0 ? 0.34 - 0.102 * i : 0.537 - 0.107 * i) : (boss ? 0.544 : 0.266) - 0.132 * i;
         leaf(
           pauldron,
           i % 2 ? blue : frost,
           i % 2 ? pearl : violet,
-          [d * 0.011, 0.036 - i * 0.05, 0.094],
-          [d * spread, h, -0.301 + i * 0.044],
-          0.088,
+          [d * (wing ? 0.084 : 0.011), 0.036 - i * 0.05, wing ? 0.04 : 0.094],
+          [d * spread, h, (wing ? -0.338 : -0.301) + i * 0.044],
+          wing ? (i % 2 ? 0.039 : 0.068) : 0.088,
           i % 2 ? edge : light,
-          0.57,
+          wing ? 0.626 : 0.57,
         );
-        if (!mage)
+        if (!mage && (!wing || !(i % 2)))
           leaf(
             pauldron,
             blue,
             frost,
             [0, 0.059, 0.179],
-            [d * (spread - 0.144), h * 0.741, 0.08 + i * 0.021],
+            [d * (spread - 0.144), h * (wing ? 0.636 : 0.741), 0.08 + i * 0.021],
             0.046,
             edge,
             0.6,
@@ -748,7 +766,7 @@ Art.bestiary = (() => {
           0.053,
           light,
         );
-      mount(arms[slot].upper, pauldron);
+      Art.hostArmor.shoulder(p, arms[slot], pauldron, loops, d);
       mount(arms[slot].lower, cuff);
       for (let j = 0; j < 4; j++) {
         const a = [d * 0.041, 1.563 - 0.083 * j, 0.293],
@@ -818,8 +836,7 @@ Art.bestiary = (() => {
       });
     }
     if (mage) {
-      const staff = new Form(),
-        folio = new Form();
+      const staff = new Form();
       for (const d of both) {
         staff.sweep(
           pearl,
@@ -832,22 +849,7 @@ Art.bestiary = (() => {
           6,
         );
         leaf(staff, blue, pearl, [d * 0.222, 1.263, -0.039], [d * 0.465, 1.549, 0], 0.052, light);
-        folio.box(blue, d * 0.126, 0, 0, 0.249, 0.341, 0.032, 0, d * 0.318);
-        folio.box(0xdab888, d * 0.123, 0.003, -0.012, 0.233, 0.316, 0.073, 0, d * 0.318);
-        folio.box(violet, d * 0.124, 0.003, 0.042, 0.253, 0.339, 0.022, 0, d * 0.318);
-        for (let j = 0; j < 4; j++) {
-          const y = -0.131 + j * 0.068;
-          folio.box(light, d * 0.117, y, -0.053, 0.163, 0.008, 0.012, 0, d * 0.318);
-        }
-        crest(folio, pearl, edge, gem, d * 0.133, 0.002, 0.071, 0.093, 4);
       }
-      folio.rod(gold, 0, 0, 0.074, 0.042, 0.348, 0.042);
-      const book = mount(arms[1].weapon, folio, 0, 0.254, 0.189);
-      book.rotation.x = 0.664;
-      loops.push((u, t) => {
-        book.position.y = 0.253 + 0.034 * Math.cos(t * 2.53);
-        book.rotation.y = 0.37 * Math.sin(t);
-      });
       mount(arms[0].weapon, staff);
     } else if (!p.vault) {
       const shield = new Form();
@@ -1011,6 +1013,7 @@ Art.bestiary = (() => {
     const loops = [];
     [grove, furnace, court][p.zone](p, head, torso, arms, legs, loops);
     if (p.boss && !p.vault) loops.push(Art.diadem.fit(p, head));
+    Art.hostArmor.dress(p, arms, loops);
     trophies(p, torso, loops);
     return (u, t) => {
       for (const move of loops) move(u, t);

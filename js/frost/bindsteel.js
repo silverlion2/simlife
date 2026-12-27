@@ -607,7 +607,20 @@ Art.bindSteel = (() => {
       (!preparing || lock.wind === at.wind)
     );
   }
-  function resolve(actor, unit, t, body, upper, arms, p) {
+  // When the blade commits, draw the idle board alongside the ribs.
+  // The forearm turns the shield out. Arc the elbow around the hip
+  // as the hand rises and falls. Counter-rotating at the wrist
+  // alone would pull the inside of the rim right through the elbow.
+  function foldBoard(arm, w) {
+    const arc = w * (1 - w);
+    const a = arm.upper.rotation,
+      b = arm.lower.rotation,
+      c = arm.weapon.rotation;
+    a.set(a.x + (0.842 - a.x) * w, a.y + (0.43 - a.y) * w, a.z + (0.616 - a.z) * w + 0.44 * arc);
+    b.set(b.x + (-0.42 - b.x) * w, b.y + (0.61 - b.y) * w, b.z + (-0.43 - b.z) * w);
+    c.set(c.x + (0.06 - c.x) * w, c.y + (0.362 - c.y) * w, c.z + (-0.072 - c.z) * w);
+  }
+  function resolve(actor, unit, t, body, upper, arms, p, spentCut = false) {
     const data = actor.userData,
       lock = data.bind;
     if (!lock) return;
@@ -631,7 +644,11 @@ Art.bindSteel = (() => {
       preparing && lock.normal
         ? max(arcWeight, 1 - smooth((lock.eta - (p.boss ? 0.13 : 0.071)) / (p.boss ? 0.261 : 0.169)))
         : arcWeight;
-    if (p.boss || lock.normal) gather(arm, upper);
+    // Keep a missed weapon on one arc through the follow-through.
+    // Rotating the three joints back independently reverses the broad bit
+    // or point as the grip rolls through a half turn.
+    const whole = p.boss || lock.normal || spentCut;
+    if (whole) gather(arm, upper);
     // Clear the defender's space as the weapon arm comes forward.
     const incident = lock.angle - unit.angle;
     facing.setFromAxisAngle(up, incident);
@@ -641,10 +658,15 @@ Art.bindSteel = (() => {
     swing.copy(facing).invert();
     point.applyQuaternion(swing);
     plant(upper, p, incident, w, !!lock.normal);
-    other.upper.rotation.x += 1.09 * w;
-    other.upper.rotation.z += 0.153 * w;
-    other.lower.rotation.x += 0.151 * w;
-    other.weapon.rotation.x -= 1.13 * w;
+    const guard = unit.buckler;
+    if (data.guardPlate && !p.night && !p.vault && (!guard || (guard.hp > 0 && !guard.lift))) {
+      foldBoard(other, w);
+    } else {
+      other.upper.rotation.x += 1.09 * w;
+      other.upper.rotation.z += 0.153 * w;
+      other.lower.rotation.x += 0.151 * w;
+      other.weapon.rotation.x -= 1.13 * w;
+    }
     const time = smooth(age / (b ? 0.165 : 0.201));
     const currentHeight = point.y;
     if (lock.normal) {
@@ -773,7 +795,7 @@ Art.bindSteel = (() => {
           upper.quaternion.premultiply(swing.setFromAxisAngle(X, min(0.201, turn) * w));
       }
     }
-    if (p.boss || lock.normal) return settle(data, arm, upper, t, lock, age, w, p.boss);
+    if (whole) return settle(data, arm, upper, t, lock, age, w, p.boss);
     oldUpper.copy(arm.upper.quaternion);
     oldLower.copy(arm.lower.quaternion);
     oldHilt.copy(arm.weapon.quaternion);

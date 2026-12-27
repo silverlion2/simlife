@@ -452,6 +452,7 @@ Art.warrior = (() => {
       p,
       pts.map((q) => v(q, 1, 0.041)),
     );
+    if (Art.hostArmor.gate(f, p, pts, v)) return;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length];
@@ -1527,6 +1528,7 @@ Art.warrior = (() => {
       f.rock(metal, d * 0.104, 0, -0.018, 0.061, 0.211, 0.152);
       f.beam(edge, [d * 0.124, -0.08, -0.024], [d * 0.133, 0.084, -0.029], 0.011);
     }
+    if (casting && Art.hostArmor.gauntlet(f, p, padding, skin)) return f;
     for (let j = 0; j < 4; j++) {
       const y = 0.068 - j * 0.046;
       const r = j === 3 ? 0.018 : 0.0215;
@@ -1598,7 +1600,7 @@ Art.warrior = (() => {
     const item = new Form();
     if (mage) {
       if (d < 0) Art.armaments.staff(item, p);
-      else {
+      else if (!Art.hostArmor.grip(item, p)) {
         item.rock(lit(gem), 0, 0.1, 0.11, 0.172, 0.218, 0.18);
         item.glow(0, 0.13, 0.11, gem, 0.81, 0.8);
       }
@@ -2303,7 +2305,19 @@ Art.warrior = (() => {
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
         dash = unit.dash > 0 ? 1 : 0;
       const spell = hero && !studio ? Art.invocation.sample(unit) : null;
-      const checked = !hero && !!actor.userData.bind?.normal;
+      // The generic swing and a returning blade both turn the same wrist.
+      // Use the committed path alone once a guard has actually missed.
+      const bind = actor.userData.bind;
+      const spentCut = !!(
+        bind?.miss &&
+        !p.knell &&
+        actor.userData.guardPlate &&
+        !p.night &&
+        !p.vault &&
+        !unit.wind &&
+        unit.swing > 0
+      );
+      const checked = !hero && (!!bind?.normal || spentCut);
       const ringing = p.knell && Art.knell.ringing(world);
       const time =
           checked || spell || ringing || (boss && unit.spellDue)
@@ -2422,6 +2436,7 @@ Art.warrior = (() => {
         arms[1].upper.rotation.z -= 0.061 * yaw * free;
       }
       if (!hero && !boss && !studio) Art.foeTailor.poise(arms, mage, unit);
+      if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit);
       const crossing = hero && unit.cut?.crossing;
       if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head);
       const crowded =
@@ -2486,7 +2501,7 @@ Art.warrior = (() => {
       if (fixedGrip) soles?.place(unit);
       if (crossing) Art.bindSteel.receive(unit.cut, upper, arms, legs, body, head);
       if (boss && !studio) Art.measure.lord(unit, upper, arms[0], p, false, checked);
-      if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p);
+      if (actor.userData.bind) Art.bindSteel.resolve(actor, unit, t, body, upper, arms, p, spentCut);
       if (boss && !studio) Art.measure.lord(unit, upper, arms[1], p, true);
       Art.motion.transfer(actor, unit, arms, p, shock);
       cape.userData.fly(

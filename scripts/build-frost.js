@@ -79,6 +79,7 @@ const files = [
     "footing",
     "paws",
     "smith",
+    "host-armor",
     "bestiary",
     "armaments",
     "panoply",
