@@ -439,6 +439,7 @@ const FrostDrawing = (() => {
         if (n === 3) {
           ui.original = false;
           ui.bid.current = false;
+          focus = "proofLot:" + desk.site;
         }
       }
     } else if (cmd === "atelierCompare") {

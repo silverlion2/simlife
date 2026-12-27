@@ -297,7 +297,7 @@ const FrostPromenade = (() => {
       place: 0,
       last: -1,
       hidden: false,
-      focus: "",
+      focus: null,
       age: 0,
       travel: 0,
       cool: 0,
@@ -321,7 +321,15 @@ const FrostPromenade = (() => {
     view.ctx.clearRect(0, 0, view.w, view.h);
     if (view.software) view.gl.setPixelRatio(Math.min(base.pixel, Math.sqrt(1e6 / (view.w * view.h))));
     $("game").classList.add("street");
+    $("strollAct").hidden = true;
     $("strollHud").hidden = false;
+    // Keep the two native buttons stable across target changes. A keyboard
+    // activation should return to the same person after the ledger or
+    // conversation closes, never to the next passer-by.
+    $("strollAct").onclick = (e) => {
+      const person = w.interest?.neighbor, button = e.target.closest("button");
+      w.returnTo = person != null && button ? { person, button } : null;
+    };
     $("buildHud").hidden = true;
     $("world").style.cursor = "grab";
     lookout(view, 0);
@@ -348,6 +356,7 @@ const FrostPromenade = (() => {
     if (view.backdrop) view.backdrop.hidden = false;
     if (view.software) view.gl.setPixelRatio(base.pixel);
     for (const person of view.people.children) person.visible = true;
+    $("strollAct").onclick = null;
     $("strollHud").hidden = true;
     $("buildHud").hidden = !view.build;
     $("game").classList.remove("street");
@@ -459,8 +468,8 @@ const FrostPromenade = (() => {
         job = N.mission(s, i);
       portrait = FrostFolk.avatar(i);
       label = r.name + "　·　" + r.job;
-      detail = !s.civic.open ? "初访霜港 · 签署开市令" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
-      button = "交谈";
+      detail = !s.civic.open ? "初访霜港 · 开市后可接委托" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
+      button = s.civic.open ? "看委托" : "看开市令";
     } else if (p.delivery) {
       const { kind, from, to, ward } = p.delivery;
       const spec = FrostWatch.services[ward];
@@ -631,9 +640,29 @@ const FrostPromenade = (() => {
       w.side = side;
     }
     if (w.focus !== focusText) {
-      $("strollAct").innerHTML = focusText;
+      const near = $("strollNear"), hail = $("strollHail"), i = w.interest?.neighbor;
+      const focused = document.activeElement === hail;
+      near.innerHTML = focusText;
+      hail.hidden = i == null;
+      if (i != null) {
+        hail.dataset.act = "hail:" + i;
+        hail.setAttribute("aria-label", "与" + N.residents[i].name + "交谈");
+      } else {
+        delete hail.dataset.act;
+        hail.removeAttribute("aria-label");
+        if (focused && focusText) near.focus({ preventScroll: true });
+      }
       $("strollAct").hidden = !focusText;
       w.focus = focusText;
+    }
+    if (w.returnTo && !$("strollHud").inert) {
+      const { person, button } = w.returnTo;
+      w.returnTo = null;
+      // Escape can hide the dialogue one frame before the browser blurs
+      // its answer button. Never steal focus from a visible control.
+      const active = document.activeElement;
+      if (w.interest?.neighbor === person && (active === document.body || active?.closest("[hidden], [inert]")))
+        button.focus({ preventScroll: true });
     }
     w.redraw = (w.redraw || 0) - dt;
     if (w.redraw <= 0 || w.fresh) {

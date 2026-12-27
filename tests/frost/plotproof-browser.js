@@ -101,6 +101,41 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
     assert.equal(local.laps, s.laps);
     assert.deepEqual(F.load(JSON.stringify(local), local.time), local);
   };
+  // On both sides of the first charter, E opens the relevant ledger
+  // while a separate Z action talks to the person on the plaque.
+  const street = async () => {
+    await press("w");
+    await visible("#strollHud");
+    await press("g");
+    await visible("#strollAct .neighbor-art");
+    const person = (await read("#strollNear strong")).split("　")[0];
+    const near = page.locator("#strollNear"), hail = page.locator("#strollHail");
+    assert.equal(await near.getAttribute("aria-keyshortcuts"), "E");
+    assert.equal(await hail.getAttribute("aria-keyshortcuts"), "Z");
+    assert.equal(await hail.getAttribute("aria-label"), "与" + person + "交谈");
+    assert((await near.innerText()).includes(s.civic.open ? "看委托" : "看开市令"));
+    const plaque = await page.locator("#strollAct").boundingBox();
+    const help = await page.locator(".street-help").boundingBox();
+    assert(plaque.x >= 0 && plaque.x + plaque.width <= 960 && plaque.y + plaque.height < help.y);
+    await press("e");
+    if (s.civic.open) assert((await read(".ward-person")).includes(person));
+    else await visible('[data-act="portFound"]');
+    await press("Escape");
+    await visible("#strollNear");
+    await near.focus();
+    await page.keyboard.press("Tab");
+    assert(await hail.evaluate((button) => document.activeElement === button));
+    if (s.civic.open) await page.keyboard.press("Enter");
+    else await hail.click();
+    await visible("#fireside");
+    assert.equal(await read("#speakerName"), person);
+    await press("Escape");
+    await visible("#strollHail");
+    assert(await hail.evaluate((button) => document.activeElement === button));
+    await press("Escape");
+    await visible("#buildHud");
+    await verifySave();
+  };
   const read = (selector) => page.locator(selector).first().innerText();
   await press("b");
   await visible("#buildHud");
@@ -113,6 +148,7 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
   await click("atelierPart:3");
   await click("atelierPart:10");
   await click("atelierTab:3");
+  await selected(8);
   const far = await detail();
   assert.match(await read(".proof-ledger"), /铁矿\+3[\s\S]*铁矿\+5/);
   const offer = page.locator('[data-act="proofLot:7"].proof-offer');
@@ -151,7 +187,9 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
   if (!rig) assert.notEqual(await detail(), near);
   await click("atelierTab:0");
   assert.equal(await page.locator(".showpiece").getAttribute("data-sky"), "night");
-  await click("atelierTab:3");
+  await page.locator('.draft-controls nav [data-act="atelierTab:3"]').click();
+  await settle();
+  await selected(7);
   assert.equal(await page.locator(".proof-stage").getAttribute("data-sky"), "night");
   await click("proofEye:1");
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -179,6 +217,7 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
   assert(g.upgrade(s.buildings[0]));
   await verifySave();
   await lot(7);
+  await selected(7);
   await click("proofLot:8");
   await selected(8);
   await press("ArrowUp");
@@ -194,6 +233,7 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
   assert(g.relocate(7, 8));
   assert(g.upgrade(s.buildings.at(-1)));
   await verifySave();
+  await street();
   await lot(7);
   await click("catalog:1");
   await click("plan:10");
@@ -204,11 +244,13 @@ async function verify({ context, open, origin, key, ready, check, act, saved, sh
   await click("construct");
   assert(g.build(7, { type: 10, skin: F.plans[10].roof, style: 0, turn: 0, ornament: 0 }));
   await verifySave();
+  await street();
   await page.reload();
   await ready(page);
   await verifySave();
   await press("b");
   await lot(8);
+  await selected(8);
   assert(await disabled("upgradeSite"), "third floor must require hall three");
   assert.match(await read(".proof-message"), /议事厅升至 3 级/);
   await fits("reloaded-mine");

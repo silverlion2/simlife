@@ -1839,12 +1839,19 @@
     $("#strollHud").inert = true;
     display();
     el.content.scrollTop = 0;
-    const target = (screen === "result" && el.content.querySelector(".outcome > .combat-spread")) ||
+    const plot = screen === "lot" && el.content.querySelector(".proof-board .proof-map button.is-on:enabled");
+    const target = plot || (screen === "result" && el.content.querySelector(".outcome > .combat-spread")) ||
       el.content.querySelector(".rest-resume,#folio") ||
       el.content.querySelector('#gangSheet,#eveMap') ||
       el.content.querySelector('.prism-stair[aria-pressed=true],.prism-section [data-act="close"]') ||
       el.win.querySelector("button:not([hidden]):not([disabled])");
     target?.focus({ preventScroll: true });
+    // A mouse press on the 3D map can return focus to the body at the
+    // end of pointerdown. Never take it back from a new control.
+    if (plot) requestAnimationFrame(() => {
+      if (plot.isConnected && document.activeElement === document.body)
+        plot.focus({ preventScroll: true });
+    });
   }
   function changeScene() {
     if (view.stroll) street.stop(view);

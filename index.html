@@ -425,7 +425,10 @@
           <button data-act="street:leave"><kbd>Esc</kbd> 返回</button>
         </div>
         <i class="street-dot" aria-hidden="true"></i>
-        <button id="strollAct" data-act="street:near" hidden></button>
+        <div id="strollAct" role="group" aria-label="街头互动" hidden>
+          <button id="strollNear" type="button" data-act="street:near" aria-keyshortcuts="E"></button>
+          <button id="strollHail" type="button" aria-keyshortcuts="Z" hidden><kbd>Z</kbd> 交谈</button>
+        </div>
         <div class="street-help">
           <span><kbd>WASD</kbd> 行走</span><span><kbd>Shift</kbd> 快走</span><span>拖动环顾 · 滚轮变焦</span>
           <button data-act="street:meet"><kbd>G</kbd> 拜访街坊</button>

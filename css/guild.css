@@ -1024,10 +1024,6 @@
   left: 50%;
   translate: -50%;
   display: flex;
-  align-items: center;
-  padding: 9px 17px 9px 13px;
-  gap: 14px;
-  text-align: left;
   background: linear-gradient(118deg, #151e26f7, #10222df0 85%, #161916ed);
   border: 1px solid #c9a466d9;
   outline: 2px solid #24190ee6;
@@ -1035,6 +1031,24 @@
     inset 0 0 0 2px #5748318f,
     0 5px 21px #0c10159c;
   white-space: nowrap;
+}
+#strollHud #strollNear {
+  display: flex;
+  align-items: center;
+  padding: 9px 17px 9px 13px;
+  gap: 14px;
+  text-align: left;
+}
+#strollHud #strollHail {
+  padding: 0 16px;
+  color: #f8d686;
+  background: linear-gradient(#aa915668, #aa915668) left center / 1px 27px no-repeat;
+}
+#strollHud #strollAct button:is(:hover, :focus-visible) {
+  background-color: #fcd18e12;
+}
+#strollAct button:focus-visible {
+  outline-offset: -4px;
 }
 @media (min-width: 880px) {
   #strollHud #strollAct[data-driver="left"] {
