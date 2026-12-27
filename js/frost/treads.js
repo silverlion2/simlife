@@ -831,5 +831,5 @@ FrostFX.treads = (() => {
     }
     return { contact, strike, filing, update, mesh, pound };
   }
-  return { create, sample };
+  return { create, sample, atlasMap };
 })();

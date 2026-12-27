@@ -998,6 +998,7 @@ FrostFX.surface = (() => {
     });
   }
   return {
+    actorFor,
     find,
     worn,
     visitors,

@@ -779,3 +779,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 鼠标下的敌人
 
 `npm run test:frost:mouse` 包含姿态和控制两层。在三个区域用正面、俯视和侧面相机遍历受击和残甲，与完整几何的 Three.js 点击结果对照。覆盖重叠、消失的护片、遮挡、背面、投影边缘、层掩码和远近裁切。实机部分从空存档进入演武场，在 960 和 2400 宽度依次检查悬停、按住 Ctrl、追击、改用键盘、切镜头和打开菜单。
+
+### 九种地面的受力反馈
+
+`node tests/frost/groundstroke-rigs.js --source` 对照泥、石、积灰、雪、冰、铜、湿甲板、水和木板。检验支撑脚、腾空、受力朝向、飞行时间、二次弹跳、水滴落点、墙边约束、低细节顶点数、暂停和 F3 倒放。`npm run test:frost:footwork` 同时覆盖步法与衣装。

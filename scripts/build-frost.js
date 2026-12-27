@@ -405,6 +405,7 @@ const files = [
     "conduit",
     "loose",
     "treads",
+    "groundstroke",
     "astral",
     "contact",
     "hostile",

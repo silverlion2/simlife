@@ -331,41 +331,7 @@ FrostFX.contact = (() => {
       star.material.opacity = (1 - u) ** 1.46;
     });
     if (p.caught || p.bump || clamp || (!p.broken && !p.lethal && !p.heavy)) return;
-    const shock = new Strokes();
-    for (let j = 0; j < 11; j++) {
-      const arc = seed() * 0.35 + 0.116;
-      const r = (1.12 + seed() * 0.68) * (p.broken ? 1.32 : 1);
-      const v = (j * tau) / 11;
-      shock.ring(
-        r,
-        [
-          [-0.36, hot, 0],
-          [-0.14, hot, 0.26],
-          [0, bright, 0.94],
-          [0.031, hot, 0],
-        ],
-        v,
-        arc,
-      );
-      for (let k = 0; k < 3; k++) {
-        const angle = v + seed() * arc,
-          l = 0.57 + seed();
-        const at = (a, d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];
-        shock.triangle(
-          at(angle - 0.014, r, 0.012),
-          at(angle + 0.021, r, 0.012),
-          at(angle, r + l * 0.48, l * seed() * 0.4),
-          hot,
-          0.81,
-        );
-      }
-    }
-    const floor = shock.mesh();
-    floor.position.set(p.x, 0.119, p.z);
-    view.timed(floor, 0.419, (u) => {
-      floor.scale.setScalar(strength * (1.1 - (1 - u) ** 3 * 0.74));
-      floor.material.opacity = (1 - u) ** 1.68;
-    });
+    FrostFX.groundstroke.burst(view, p, hot, bright, seed);
   }
   function prepare(view, e) {
     const wind = e.wind;
