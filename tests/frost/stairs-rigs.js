@@ -135,6 +135,17 @@ async function inspect() {
           prints.contact(actor, true);
           prints.update();
           if (n % 7 === 0) {
+            const shade = actor.userData.contactShade;
+            shade.onBeforeRender();
+            for (const { leg, pads } of soles) {
+              for (const { local, value } of pads) {
+                at.copy(local).applyMatrix4(leg.ankle.matrixWorld);
+                const expected = Math.max(0, (at.y - ground(at.x, at.z)) / actor.scale.y);
+                expect(Math.abs(expected - value.z) < 1e-6, name, "air at heel or toe", expected, value.z);
+                shade.worldToLocal(at);
+                expect(Math.hypot(at.x - value.x, at.y - value.y) < 1e-6, name, "lost boot shadow");
+              }
+            }
             for (const mesh of [ring, actor.userData.contactShade]) {
               mesh.updateWorldMatrix(true, false);
               const attr = mesh.geometry.attributes.position;

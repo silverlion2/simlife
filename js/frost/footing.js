@@ -20,7 +20,7 @@ Art.footing = (() => {
     angles = new T.Euler();
   // Lower hull in each ankle's sagittal plane. Contact cost is constant
   // with respect to the tessellation of the boot.
-  function rim(parts, ankle) {
+  function rim(parts, ankle, sole = null) {
     const profile = [];
     inv.copy(ankle.matrixWorld).invert();
     for (const part of parts) {
@@ -32,6 +32,7 @@ Art.footing = (() => {
       for (let i = 0; i < p.length; i += 3) {
         v.fromArray(p, i).applyMatrix4(frame);
         if (v.y < 0.019) profile.push([v.z, v.y]);
+        if (sole && v.y < -0.061) sole.expandByPoint(v);
       }
     }
     const hull = [];
@@ -424,20 +425,114 @@ Art.footing = (() => {
       seat.y = min(seat.y, sqrt(max(0.0176, (p.l1 + p.l2 - 0.0009) ** 2 - dx * dx - dz * dz)) - r.y);
     }
   }
-  function bind(actor, body, legs, upper) {
-    const state = FrostFootwork.create();
+  // The heel and ball of each boot use the same lower hull as IK. The
+  // toe cap can project far ahead of the point that rests on the floor.
+  function footprint(profile, bounds) {
+    let low = Infinity,
+      back = Infinity,
+      toe = -Infinity;
+    for (let i = 1; i < profile.length; i += 2) low = min(low, profile[i]);
+    for (let i = 0; i < profile.length; i += 2) {
+      if (profile[i + 1] > low + 0.024) continue;
+      back = min(back, profile[i]);
+      toe = max(toe, profile[i]);
+    }
+    if (!(toe > back) || bounds.isEmpty()) return null;
+    const width = cap((bounds.max.x - bounds.min.x) * 0.5, 0.071, 0.147);
+    const half = min(0.67 * width, 0.31 * (toe - back));
+    function pad(z, k) {
+      let j = 2;
+      while (j + 2 < profile.length && profile[j] < z) j += 2;
+      const t = cap((z - profile[j - 2]) / max(0.00001, profile[j] - profile[j - 2]), 0, 1);
+      const y = profile[j - 1] + (profile[j + 1] - profile[j - 1]) * t;
+      return { local: new T.Vector3(0, y, z), value: new T.Vector4(0, 0, 1, width * k) };
+    }
+    return [pad(back + half, 1.09), pad(toe - half, 1.203)];
+  }
+  // Reuse the body shadow draw. Project the current bones just before
+  // rendering so a paused photo or a tape seek also gets its own stance.
+  function contact(actor, soles) {
+    const shade = actor.children.find((o) => o.userData.floorContact);
+    if (!shade || soles.length !== 2 || soles.some((p) => !p.pads)) return;
+    const { material, geometry } = shade;
+    const pads = soles.flatMap((s) => s.pads.map((p) => p.value));
+    const plane = new T.Vector3(geometry.parameters.width, geometry.parameters.height, 1);
+    const inverse = new T.Matrix4(),
+      point = new T.Vector3();
+    shade.onBeforeRender = () => {
+      const ground = actor.userData.paving;
+      inverse.copy(shade.matrixWorld).invert();
+      // As a fallen body reaches the ground its wider contact takes over.
+      plane.z = cap(1 - 3.7 * abs(shade.scale.x - 1), 0, 1);
+      if (!plane.z) return;
+      for (const sole of soles) {
+        for (const pad of sole.pads) {
+          point.copy(pad.local).applyMatrix4(sole.leg.ankle.matrixWorld);
+          const lift = ground ? (point.y - ground(point.x, point.z)) / actor.scale.y : 0;
+          point.applyMatrix4(inverse);
+          pad.value.set(point.x, point.y, max(0, ground ? lift : point.z + shade.position.y), pad.value.w);
+        }
+      }
+    };
+    material.customProgramCacheKey = () => "contact-boots";
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.soleSpan = { value: pads };
+      shader.uniforms.solePlane = { value: plane };
+      shader.fragmentShader =
+        `
+        uniform vec4 soleSpan[4];
+        uniform vec3 solePlane;
+        float underBoot(vec2 uv,vec4 heel,vec4 ball){
+          vec2 along=ball.xy-heel.xy;
+          float phase=clamp(dot(uv-heel.xy,along)/max(.00001,dot(along,along)),0.,1.);
+          vec4 centre=mix(heel,ball,phase);
+          vec2 delta=uv-centre.xy;
+          float radius=centre.w+.534*centre.z;
+          float penumbra=dot(delta,delta)/(radius*radius);
+          float dark=.714*exp2(-1.36*penumbra)+.286*exp2(-.326*penumbra);
+          return dark*(1.-smoothstep(.014,.263,centre.z));
+        }
+      ` +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+        vec2 point=(vMapUv-.5)*solePlane.xy;
+        vec4 body=texture2D(map,clamp(point/vec2(1.98,1.41)+.5,.0,1.));
+        float left=underBoot(point,soleSpan[0],soleSpan[1]);
+        float right=underBoot(point,soleSpan[2],soleSpan[3]);
+        vec2 border=abs(vMapUv-.5);
+        float fade=1.-smoothstep(.422,.5,max(border.x,border.y));
+        float feet=1.-(1.-left)*(1.-right);
+        float gathered=1.-(1.-.46*body.a)*(1.-feet*fade);
+        diffuseColor.rgb*=max(body.rgb,vec3(.0018,.0012,.0044));
+        diffuseColor.a*=mix(body.a,gathered,solePlane.z);
+      `,
+        );
+    };
+  }
+  function bind(actor, body, legs, upper, walking = true) {
     actor.updateMatrixWorld(true);
-    const soles = legs.map((leg) => ({
-      leg,
-      hip: leg.thigh.position.clone(),
-      rim: rim(actor.userData.hitSurface.parts, leg.ankle),
-      target: new T.Vector3(),
-      l1: -leg.shin.position.y,
-      l2: -leg.ankle.position.y,
-      prev: new T.Quaternion(),
-      shin: new T.Quaternion(),
-      boot: new T.Quaternion(),
-    }));
+    const soles = legs.map((leg) => {
+      const bounds = new T.Box3();
+      const line = rim(actor.userData.hitSurface.parts, leg.ankle, bounds);
+      const sole = { leg, rim: line, pads: footprint(line, bounds) };
+      if (!walking) return sole;
+      return {
+        ...sole,
+        hip: leg.thigh.position.clone(),
+        target: new T.Vector3(),
+        l1: -leg.shin.position.y,
+        l2: -leg.ankle.position.y,
+        prev: new T.Quaternion(),
+        shin: new T.Quaternion(),
+        boot: new T.Quaternion(),
+      };
+    });
+    contact(actor, soles);
+    // Portraits pose the joints directly. They need footprints but must
+    // not start a second walk cycle or make sound on the turntable.
+    if (!walking) return null;
+    const state = FrostFootwork.create();
     let lastY = 0,
       live = false;
     actor.userData.footsteps = { state, soles };

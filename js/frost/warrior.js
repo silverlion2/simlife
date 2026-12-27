@@ -2142,7 +2142,7 @@ Art.warrior = (() => {
       : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0], hero);
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
-    const shade = Art.shadow(1.98, 1.41, 0.86);
+    const shade = fieldMotion ? Art.shadow(2.34, 2.48, 0.86) : Art.shadow(1.98, 1.41, 0.86);
     actor.add(body, shade);
     if (boss) actor.scale.setScalar(p.vault ? 1.746 : 1.68);
     else if (!hero) actor.scale.setScalar(p.knell ? 1.138 : p.elite ? 1.038 : 0.91);
@@ -2279,7 +2279,7 @@ Art.warrior = (() => {
           ),
         )
       : null;
-    const soles = fieldMotion ? Art.footing.bind(actor, body, legs, boss || p.knell ? null : upper) : null;
+    const soles = Art.footing.bind(actor, body, legs, boss || p.knell ? null : upper, fieldMotion);
     const handover =
       kind === 0 && !studio && !p.knell && !p.night && !p.vault
         ? Art.bindSteel.handover(body, upper, head, arms)

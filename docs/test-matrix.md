@@ -744,6 +744,8 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node tests/frost/portrait-arc-rigs.js --source` 在新角色战戟前刺时，逐个核对完整武器是否入画。从摄影机向头、胸甲和戟身各投 18 条射线，直接检查周围敌兵和披风的三角形。保留头、胸各 15 条和兵器 10 条清晰视线。
 - `node tests/frost/footwork-rigs.js --source` 轮换四个帧率，检查负重脚急转、交替落地、侧步时左右裙甲、起落与脚音的相位、倒地与定格。俯身和回放时不允许脚部再推进一次。
+- `node tests/frost/stairs-rigs.js --source` 按每只靴底的高度检查台阶接触、地面投影和脚步声。脚跟和前掌分别对照所在地面取样，暂停不重复落脚。
+- `node tests/frost/contact-light.js --source` 直接读取 WebGL 透明通道，让骑士和守卫交替抬脚。离地的脚跟、前掌逐渐变淡，承重脚保持不变。两只脚和躯干的阴影共享一次绘制。
 - `node tests/frost/outfit-rigs.js --source` 以 15、30、60 和 144 Hz 交叉检查长弓、短兵和披风。转向时同时推挤披风的双腿、急停动作和死后垂坠都要维持原有衣料长度和穿透容差。
 
 ### 夜渡、陈列与东港归铃

@@ -30,6 +30,9 @@ async function inspect() {
   const prints = FrostFX.treads.create(view);
   const stats = {
     actors: 0,
+    prints: 0,
+    lift: 0,
+    reach: 0,
     frames: 0,
     repeats: 0,
     miss: 0,
@@ -101,6 +104,14 @@ async function inspect() {
       hitSurface,
       hilt,
     } = actor.userData;
+    const shadow = actor.children.find((o) => o.userData.floorContact);
+    const program = { ...T.ShaderLib.basic, uniforms: {} };
+    shadow.material.onBeforeCompile(program, {});
+    const pads = program.uniforms.soleSpan.value,
+      plane = program.uniforms.solePlane.value;
+    expect(pads.length === 4 && plane.x === shadow.geometry.parameters.width, "sole map", id);
+    const probe = new T.Vector3(),
+      toAnkle = new T.Matrix4();
     let cape, torso;
     actor.traverse((o) => {
       if (o.userData.flaps) torso = o;
@@ -183,6 +194,8 @@ async function inspect() {
         pose(u, t, g);
         actor.updateMatrixWorld(true);
         expect(state.steps === plan.steps, "step count", state.steps);
+        shadow.onBeforeRender();
+        expect(plane.z > 0.999, "missing contact", plane.z);
         let sounds = 0;
         for (const [k, boot] of boots.entries()) {
           const { leg, parts, knee, last } = boot;
@@ -193,6 +206,25 @@ async function inspect() {
           const error = Math.abs(y - f.clearance - 0.011);
           stats.drift = Math.max(stats.drift, error);
           expect(y > 0 && error < 0.001, "fitted sole", error);
+          // Check the values delivered to the shader against the actual leg.
+          toAnkle.copy(leg.ankle.matrixWorld).invert().multiply(shadow.matrixWorld);
+          const heel = pads[2 * k],
+            ball = pads[2 * k + 1];
+          let rear;
+          for (const pad of [heel, ball]) {
+            probe.set(pad.x, pad.y, pad.z - shadow.position.y).applyMatrix4(toAnkle);
+            expect(Math.abs(probe.x) < 0.00001 && probe.y < -0.061, "projection", probe.toArray());
+            if (pad === heel) rear = probe.z;
+            else expect(probe.z > rear + 0.09 && rear < 0.02, "short footprint", [rear, probe.z]);
+            expect(pad.z > y - 0.001 && pad.w > 0.065 && pad.w < 0.19, "shape", [y, pad.toArray()]);
+            if (pad.z < 0.06) {
+              const reach = Math.max(Math.abs(pad.x) / plane.x, Math.abs(pad.y) / plane.y);
+              expect(reach < 0.422, "clipped print", reach);
+              stats.reach = Math.max(stats.reach, reach);
+            }
+            stats.lift = Math.max(stats.lift, pad.z);
+            stats.prints++;
+          }
           expect(f.strike === plan.feet[k].strike, "cadence");
           clearance(k);
           if (Math.abs(f.turn) > 0.86) {
@@ -338,6 +370,29 @@ async function inspect() {
     Art.release(actor);
   }
   hipFold();
+  // In a fitting, reusing this lighting must not introduce a gait.
+  for (const kind of [-1, 0, 1, 2]) {
+    const actor = Art.warrior(kind, kind < 0 ? -1 : 2, g.s.equip, true, g.s.tide);
+    const shadow = actor.children.find((o) => o.userData.floorContact);
+    const program = { ...T.ShaderLib.basic, uniforms: {} };
+    shadow.material.onBeforeCompile(program, {});
+    const fit = program.uniforms.soleSpan.value;
+    const model = { ...g.h, kind, x: 0, z: 0, walk: 0, swing: 0, hp: 100 };
+    let rest = null;
+    for (const angle of [0.107, -1.8, 3]) {
+      actor.userData.pose({ ...model, angle }, 10.41, g);
+      actor.updateMatrixWorld(true);
+      shadow.onBeforeRender();
+      expect(!actor.userData.footsteps && fit.length === 4, "studio gait", kind);
+      if (!rest) rest = fit.map((p) => p.clone());
+      for (const [i, pad] of fit.entries()) {
+        expect(pad.z < 0.092 && pad.z >= 0, "studio support", [kind, i, pad.z]);
+        expect(rest[i].clone().sub(pad).length() < 0.00001, "dais shadow slid", [kind, i]);
+      }
+    }
+    Art.release(actor);
+  }
+  expect(stats.lift > 0.263 && stats.prints > 7000, "no complete step");
   expect(
     stats.hem > 0.019 && stats.stamps > 40 && stats.plates > 100,
     "missing contacts or buried hem",
