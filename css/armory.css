@@ -1388,6 +1388,60 @@
 #content .kit-detail small {
   font-size: 13px;
 }
+#content .kit-mount {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 5px 0 7px;
+  border-left: 2px solid #b59364;
+  padding: 3px 6px 4px 9px;
+  color: #dfbf87;
+  background: linear-gradient(110deg, #81613625, #0c0d1038);
+}
+#content .kit-mounted,
+#content .trial-stats .replacement {
+  color: #ecd2a4;
+}
+#content .kit-tempo {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ced2d6;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+.kit-tempo > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  text-align: right;
+  gap: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.kit-tempo i {
+  color: #bfa27a;
+  font-style: normal;
+}
+.kit-tempo b {
+  color: #efd8ab;
+}
+.kit-mount dl,
+.kit-mount dd {
+  margin: 0;
+}
+.kit-mount dl > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 6px;
+  color: #c6cfce;
+}
+.kit-mount dd {
+  margin-left: auto;
+  color: #f5e1be;
+  text-align: right;
+}
+.kit-mount dd span {
+  color: #c3b8a8;
+}
 .kit-points {
   display: flex;
   flex-wrap: wrap;
@@ -2281,7 +2335,7 @@
   border-color:#ffe391;
   box-shadow:0 0 0 2px #694a26,0 0 10px #edb44894;
 }
-#fieldArms [aria-pressed="true"]::before {
+#fieldArms :is([aria-pressed="true"], [aria-pressed="mixed"])::before {
   content:"";
   position:absolute;
   top:-10px;
@@ -2291,6 +2345,11 @@
   transform:rotate(45deg);
   background:#fff2b2;
   box-shadow:0 0 6px #ffa93e;
+}
+#fieldArms [aria-pressed="mixed"]::before {
+  background: #161720;
+  border: 1px solid #efc785;
+  box-shadow: none;
 }
 #fieldArms i {
   width:100%;

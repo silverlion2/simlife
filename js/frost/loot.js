@@ -7,15 +7,26 @@ const FrostLoot = (() => {
     return delta(game, game.assess(preview), game.s);
   }
   function delta(game, stat, plan) {
-    const list = FrostArsenal.compare(
+    const changes = FrostArsenal.compare(
       game.attributes,
       stat,
       FrostFencing.preview(game.s),
       FrostFencing.preview(plan),
     );
+    // A fitted part is moved to its other position, never consumed. Keep
+    // the two names together even at the four-line disclosure boundary.
+    const list = [];
+    for (let i = 0; i < changes.length; i++) {
+      const swap = /^失去(箭镞|盾缘|护衬|战靴) · (.+)$/u.exec(changes[i].text);
+      const prefix = swap && "获得" + swap[1] + " · ";
+      if (swap && prefix && changes[i + 1]?.text.startsWith(prefix)) {
+        const target = changes[++i].text.slice(prefix.length);
+        list.push({ text: swap[1] + "　" + swap[2] + " → " + target, positive: null });
+      } else list.push(changes[i]);
+    }
     if (!list.length) return '<div class="trial-stats">实战属性相同</div>';
     const rows = (entries) =>
-      entries.map((e) => `<b class="${e.positive ? "up" : "down"}">${e.text}</b>`).join("");
+      entries.map((e) => `<b class="${e.positive === null ? "replacement" : e.positive ? "up" : "down"}">${e.text}</b>`).join("");
     return (
       `<div class="trial-stats">${rows(list.slice(0, 4))}</div>` +
       (list.length > 4

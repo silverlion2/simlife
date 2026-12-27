@@ -563,8 +563,12 @@ const FrostLocker = (() => {
       <div class="kit-budget">${smithCost(g, t, top)}</div></section>`;
   }
   function detail(g, t, limits, order) {
-    const gear = (entry, label) =>
-      `<div><small>${label} · ${location(entry)}</small>${FrostArmory.info(entry.piece, true, g.s.tide)}</div>`;
+    const gear = (entry, label, plan) => {
+      const fitted = plan.tuning.filter((q) => q.slot === entry.piece.slot).map((q) => q.name + " " + q.to);
+      return `<div><small>${label} · ${location(entry)}</small>
+        ${fitted.length ? `<small class="kit-mounted">本页调校　${fitted.join(" · ")}</small>` : ""}
+        ${FrostArmory.info(entry.piece, true, g.s.tide)}</div>`;
+    };
     const [old, trial] = t.opening;
     const changes = t.effects.filter((e) => !e.text.startsWith("普攻秒伤"));
     return `<details class="inside kit-rolls"><summary>词缀与收益明细</summary>
@@ -573,7 +577,7 @@ const FrostLocker = (() => {
       ${limits.length ? `<small>超出上限的部分不生效　${limits.join("　")}</small>` : ""}
       <small>霜旋 → 天陨 → 雷链　${old.frost.total} → ${trial.frost.total}
       <br>天陨 → 霜旋 → 雷链　${old.fire.total} → ${trial.fire.total}</small>
-      <div class="locker">${gear(t.list.old, "原件")}${gear(t.row.entry, "候选")}</div>
+      <div class="locker">${gear(t.list.old, "原件", t.before)}${gear(t.row.entry, "候选", t.after)}</div>
       <small>按本页整套试算。普攻秒伤按暮林普通近卫。爆发按暮林一阶首领满血、未破防，间隔 0.5 秒，三招首击含星痕，两种顺序取较高值。有效生命按${A.schools[t.list.school]}减伤折算。未计临时增益、护盾、追击和治疗。</small>
       <button data-act="kitRows">返回候选</button></details>`;
   }
@@ -592,7 +596,15 @@ const FrostLocker = (() => {
           : "解除本页保护，整理时请留意。";
     const stored = from === 2 && (piece.slot === 0 || piece.slot === 9);
     const risks = thresholds(t).filter((e) => !e.positive);
+    const oldSetup = t.before.tuning.some((q) => q.slot === piece.slot);
+    const nextSetup = t.after.tuning.filter((q) => q.slot === piece.slot);
+    const hardware = nextSetup.length
+      ? "本页记录新件的" + nextSetup.map((q) => q.name + "「" + q.to + "」").join("、") + "。"
+      : oldSetup
+        ? "本页移除此处的旧调校，已装改件留在原件上。"
+        : "";
     return `<p>新件加入本页保护，仍在${origins[from]}。原件${old}</p>
+      ${hardware ? `<small class="kit-mounted">${hardware}</small>` : ""}
       ${prices(risks)}
       ${stored ? "<small>武器或副手在私库，战中换手前需先取回或穿上。</small>" : ""}
       ${t.after.cost ? `<small>按当前加点，整套切换仍需 ${t.after.cost} 金币。</small>` : ""}`;
@@ -648,6 +660,28 @@ const FrostLocker = (() => {
       .filter((p, i) => p && K.member(item, i))
       .map((p) => p.name)
       .join("、");
+  // Compare each item's installed positions with its own bookmark. A new
+  // part on an older page follows the real gear until the page is saved.
+  function mounting(s, v, whole) {
+    const parts = (v?.equip || s.equip).flatMap((piece) => K.settings(piece));
+    if (!parts.length) return "";
+    const title = !v
+      ? "一并记录已装调校"
+      : !whole
+        ? "只换装备 · 调校沿用实物"
+        : !v.tuning.length
+          ? "本页未记调校 · 沿用实物"
+          : v.retune
+            ? "免费调校 " + v.retune + " 项 · 实物 → 本页"
+            : "调校与实物一致";
+    const rows = parts.map((q) => {
+      const current = v?.tuning.find((n) => n.key === q.key);
+      const shift = whole && current?.change;
+      const inherited = v?.tuning.length && !current;
+      return `<div><dt>${q.name}</dt><dd>${shift ? `<span>${current.from} → </span>` : inherited ? "<span>沿用 </span>" : ""}<b>${q.to}</b></dd></div>`;
+    });
+    return `<section class="kit-mount"><b>${title}</b><dl>${rows.join("")}</dl></section>`;
+  }
   function description(g, u, v, slot, btn) {
     const s = g.s;
     const piece = (v?.equip || s.equip)[slot];
@@ -684,6 +718,7 @@ const FrostLocker = (() => {
     return `<div class="kit-facts">
       <div class="kit-detail">${FrostArmory.icon(piece, v?.tide || s.tide)}<div><strong class="t${piece.tier}">${Frost.gearName(piece)}</strong><small>${["身上", "背包", "私库"][part]} · ${name} · ${A.dyes[wt.dye][0]}</small></div></div>
       ${entry(g, u, v, slot, btn)}
+      ${mounting(s, v, u.whole)}
       <div class="kit-points">${stats}</div>
       <div class="stats-block">${skills}<div><span>战印</span><b>${mark >= 0 ? Frost.sigils[mark].name : "未装备"}</b></div>
       ${FrostTalismans.outfit(s, v?.talisman) ? `<div><span>遗器</span><b>${FrostTalismans.label(s, v?.talisman)}</b></div>` : ""}
@@ -725,6 +760,16 @@ const FrostLocker = (() => {
       ${ui.icon(id)}<b>${label}</b><em>近看</em>
       <span>${scope} · ${ui.stages[level]} · ${ui.notes[id][style]}</span>
       <span>${stats}</span></button>`;
+  }
+  function tempo(g, v) {
+    if (!v.retune || !v.tuning.some((q) => q.change && ["weight", "head"].includes(q.key))) return "";
+    const before = A.estimate(g.attributes, D.preview(g.s));
+    const after = A.estimate(v.stat, D.preview(v));
+    const range = (r) => r.min + "–" + r.max;
+    const step = (r) => r.step.toFixed(3) + " 秒";
+    return `<div class="kit-tempo"><small>暮林近卫 · 首击按非暴击估算</small>
+      <div><span>伤害</span><span>${range(before)}</span><i>→</i><b>${range(after)}</b></div>
+      <div><span>间隔</span><span>${step(before)}</span><i>→</i><b>${step(after)}</b></div></div>`;
   }
   function book(g, u, v, btn) {
     const { s } = g,
@@ -776,19 +821,32 @@ const FrostLocker = (() => {
             ["披风", "盾牌", "城旗"].filter((_, i) => device.apply & (1 << i)).join("、")
           : "卸下纹章，恢复装备原有花纹和城旗。";
     const apply = mode === "confirm";
+    const noChange = !v.items && !v.looks;
     const title = apply
       ? "确认切换 · " + p.name
-      : !v.items && !v.looks && v.swap
-        ? "装备不变 · 调整机关"
-        : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
+      : noChange && v.retune
+        ? v.swap
+          ? "切换机关与调校"
+          : "同套装备 · 切换调校"
+        : noChange && v.swap
+          ? "装备不变 · 调整机关"
+          : noChange
+            ? "装备与造型不变"
+            : `换装 ${v.items} 件　·　变更外观 ${v.looks} 件`;
     const gearwork = mechanism(s, v);
     const details = `<p>${tip}${change}${heraldry ? `<br>${heraldry}` : ""}</p>
       ${v.cost ? `<div class="kit-price">${costs}　·　共 ${v.cost} 金币</div>` : ""}`;
-    const compact = !!gearwork && !apply;
+    const compact = !!(gearwork || v.retune) && !apply;
+    const cadence = tempo(g, v);
+    const gains = FrostLoot.delta(g, v.stat, v);
+    // Keep the button, fee and both previews together in a short window.
+    // The hand's measured changes are already visible above the full list.
+    const combined = gearwork && cadence;
     return `${apply ? "" : pair(btn("kitWhole:1", "整套切换", active(u.whole)), btn("kitWhole:0", "只换装备", active(!u.whole)))}
      <h3>${title}</h3>
      ${gearwork}
-     ${FrostLoot.delta(g, v.stat, v)}
+     ${cadence}
+     ${combined ? "" : gains}
      ${compact ? "" : details}
      ${
        apply
@@ -808,6 +866,7 @@ const FrostLocker = (() => {
              !v.differs || !g.town || v.cost > s.stock[4],
            )
      }
+     ${combined ? gains : ""}
      ${compact ? details : ""}
      ${apply ? "" : `<div class="kit-options">${btn("kitEdit:write", "覆盖", "", !g.town)}${btn("kitEdit:rename", "改名", "", !g.town)}${btn("kitEdit:forget", "删除", "", !g.town)}</div>`}`;
   }
@@ -817,14 +876,21 @@ const FrostLocker = (() => {
       .map((p, id) => {
         const skin = p ? p.looks[0][0] : 0;
         const [tool, style] = p?.gadget ?? [];
+        const hand = p && K.hands(s, id);
+        const positions = hand?.pair[0].piece.tuning?.[id];
+        const fittings = positions
+          ? [A.stations[positions.weight], A.fletching.styles[positions.head]?.name]
+              .filter(Boolean)
+              .join(" · ")
+          : "";
         const summary =
           tool === undefined
-            ? D.forms[skin].name
+            ? fittings || D.forms[skin].name
             : tool < 0
               ? "空挂"
               : FrostGadgets.types[tool].modes[style];
         const detail = p
-          ? A.weapons[skin].name + " · " + (K.hands(s, id)?.locked ? "武器在仓库" : summary)
+          ? A.weapons[skin].name + " · " + (hand?.locked ? "武器在仓库" : summary)
           : "记录身上装备";
         return btn(
           "kitPick:" + id,
@@ -935,6 +1001,7 @@ const FrostLocker = (() => {
             q.worn,
             q.locked,
             q.keepGadget,
+            q.keepTuning,
             hot(i + 15),
             ...q.pair.map((r) => [
               A.portrait(r.next, s.tide),
@@ -961,8 +1028,9 @@ const FrostLocker = (() => {
             A.names[9][v.shield],
             v.locked ? "需从仓库取出" : v.worn ? "已持用" : "切换武器和盾",
             ...(v.keepGadget ? ["机关仅能回港切换"] : []),
+            ...(v.keepTuning ? ["本页调校需回港切换"] : []),
           ].join(" · ");
-          return `<button data-arms="${i}" aria-pressed="${v.worn}" title="${desc}" aria-label="${desc}" ${v.locked ? "disabled" : ""}>
+          return `<button data-arms="${i}" aria-pressed="${v.worn && v.keepTuning ? "mixed" : v.worn}" title="${desc}" aria-label="${desc}" ${v.locked ? "disabled" : ""}>
         ${main}${off}<kbd data-keycap="${15 + i}">${hot(15 + i)}</kbd><b ${v.locked ? "" : "hidden"}>${v.locked ? "仓" : ""}</b></button>`;
         })
         .join("");

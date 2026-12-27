@@ -40,9 +40,99 @@ const FrostKits = (() => {
     const [id, style] = pattern;
     return s.gadgets.active !== id || (id >= 0 && s.gadgets.style[id] !== style);
   }
+  // Adjustments belong to a physical part. Pages record a position only
+  // after that part has been fitted and paid for. No slot-wide defaults.
+  const fittings = {
+    0: [
+      { key: "weight", name: "配重", labels: A.stations },
+      { key: "head", name: "箭镞", labels: A.fletching.styles.map((q) => q.name) },
+    ],
+    1: [{ key: "lining", name: "护衬", labels: A.lining.patterns.map((q) => q.name) }],
+    3: [{ key: "sole", name: "靴底", labels: A.traction.plates.map((q) => q.name) }],
+    9: [{ key: "edging", name: "盾缘", labels: A.edging.patterns.map((q) => q.name) }],
+  };
+  const adjustable = Object.keys(fittings).map(Number);
+  function installed(piece, skin, control) {
+    const m = piece.imprint;
+    const { key, labels } = control;
+    return (
+      m?.forged === true &&
+      Object.hasOwn(m, key) &&
+      ok(m[key], labels.length - 1) &&
+      (key !== "head" || skin === 3)
+    );
+  }
+  function capture(piece, skin) {
+    const controls = fittings[piece.slot]?.filter((control) => installed(piece, skin, control));
+    if (!controls?.length) return null;
+    return Object.fromEntries(controls.map(({ key }) => [key, piece.imprint[key]]));
+  }
+  function rowOK(piece, plan, row) {
+    if (!row || typeof row !== "object" || Array.isArray(row) || !plan) return false;
+    const controls = fittings[piece.slot];
+    const entries = Object.entries(row);
+    if (
+      !controls ||
+      !entries.length ||
+      entries.length > controls.length ||
+      Reflect.ownKeys(row).length !== entries.length
+    )
+      return false;
+    const skin = plan.looks?.[piece.slot]?.[0];
+    if (!ok(skin, A.names[piece.slot].length - 1)) return false;
+    return entries.every(([key, value]) => {
+      const control = controls.find((q) => q.key === key);
+      return control && installed(piece, skin, control) && ok(value, control.labels.length - 1);
+    });
+  }
+  function tuningOK(piece, plans) {
+    const rows = piece.tuning;
+    if (rows === undefined) return true;
+    if (!Array.isArray(rows) || rows.length !== count || Reflect.ownKeys(rows).length !== count + 1)
+      return false;
+    let present = false;
+    for (let i = 0; i < count; i++) {
+      if (!Object.hasOwn(rows, i)) return false;
+      if (rows[i] === null) continue;
+      if (!member(piece, i) || !rowOK(piece, plans[i], rows[i])) return false;
+      present = true;
+    }
+    return present;
+  }
+  function editable(piece) {
+    if (!Object.isExtensible(piece)) return false;
+    return ["kit", "tuning"].every((key) => {
+      const d = Object.getOwnPropertyDescriptor(piece, key);
+      return !d || (d.configurable && d.writable);
+    });
+  }
+  // Use immutable edits so a shared array cannot rewrite a second owner,
+  // and remove the optional field when its final page is forgotten.
+  function tune(piece, i, row) {
+    if (!row && !piece.tuning) return;
+    const rows = piece.tuning?.slice() || Array(count).fill(null);
+    rows[i] = row;
+    if (rows.some(Boolean)) piece.tuning = rows;
+    else delete piece.tuning;
+  }
+  function settings(piece, row = capture(piece, piece.imprint?.skin)) {
+    if (!row) return [];
+    return fittings[piece.slot]
+      .filter(({ key }) => Object.hasOwn(row, key))
+      .map(({ key, name, labels }) => ({
+        key,
+        name,
+        slot: piece.slot,
+        from: labels[piece.imprint[key]],
+        to: labels[row[key]],
+        change: piece.imprint[key] !== row[key],
+      }));
+  }
+
   function planOK(s, p) {
     return (
       !!p &&
+      p.tuning === undefined &&
       nameOK(p.name) &&
       list(
         p.looks,
@@ -90,6 +180,7 @@ const FrostKits = (() => {
     const flags = k.plans.reduce((n, p, i) => n | (p ? 1 << i : 0), 0);
     const seen = A.slots.map(() => 0);
     for (const g of all(s)) {
+      if (!tuningOK(g, k.plans)) return false;
       if (g.kit === undefined) continue;
       if (!ok(g.kit, (1 << count) - 1) || !g.kit || g.kit & seen[g.slot]) return false;
       seen[g.slot] |= g.kit;
@@ -98,12 +189,20 @@ const FrostKits = (() => {
   }
   function mark(g, i, p) {
     const s = g.s;
-    for (const piece of all(s)) {
-      if (!member(piece, i)) continue;
+    const old = all(s).filter((piece) => member(piece, i));
+    const targets = p ? old.concat(s.equip) : old;
+    if (!targets.every((piece) => editable(piece) && tuningOK(piece, s.kits.plans))) return false;
+    for (const piece of old) {
+      tune(piece, i, null);
       piece.kit &= ~(1 << i);
       if (!piece.kit) delete piece.kit;
     }
-    if (p) for (const piece of s.equip) piece.kit = (piece.kit || 0) | (1 << i);
+    if (p) {
+      for (const piece of s.equip) {
+        piece.kit = (piece.kit || 0) | (1 << i);
+        tune(piece, i, capture(piece, p.looks[piece.slot][0]));
+      }
+    }
     s.kits.plans[i] = p;
     return true;
   }
@@ -151,6 +250,7 @@ const FrostKits = (() => {
     const parts = Array(A.slots.length).fill(null);
     for (const [from, items] of sources(s).entries())
       for (const [at, piece] of items.entries()) {
+        if (piece.tuning !== undefined && !tuningOK(piece, s.kits.plans)) return null;
         if (!member(piece, i)) continue;
         if (parts[piece.slot]) return null;
         parts[piece.slot] = { from, at, piece };
@@ -166,11 +266,25 @@ const FrostKits = (() => {
     if (!planOK(s, p)) return null;
     const parts = resolve(s, i);
     if (!parts) return null;
-    return layout(g, p, parts, full);
+    return layout(g, p, parts, full, i);
   }
-  function layout(g, p, parts, full) {
+  function layout(g, p, parts, full, page) {
     const s = g.s;
     const equip = parts.map(({ piece }, j) => A.styled(piece, p.looks[j][0], p.looks[j][1], p.polish?.[j]));
+    const looks = parts.filter(({ piece }, j) => equip[j] !== piece).length;
+    const tuning = [];
+    for (const j of adjustable) {
+      const { piece } = parts[j];
+      // A borrowed replacement will be bookmarked at its actual settings.
+      // A pre-feature bookmark never overrides hardware installed later.
+      const row = member(piece, page) ? piece.tuning?.[page] : capture(piece, p.looks[j][0]);
+      if (!row) continue;
+      const entries = settings(piece, row);
+      tuning.push(...entries);
+      if (full && entries.some((q) => q.change))
+        equip[j] = { ...equip[j], imprint: { ...equip[j].imprint, ...row } };
+    }
+    const retune = full ? tuning.filter((q) => q.change).length : 0;
     const talents = full ? p.talents : s.talents,
       discipline = full ? p.discipline : s.discipline;
     const training = full ? p.training : s.arsenal.points;
@@ -201,10 +315,10 @@ const FrostKits = (() => {
     ];
     const cost = fees[0] + fees[1];
     const items = parts.filter(({ from }) => from !== 0).length;
-    const looks = parts.filter(({ piece }, j) => equip[j] !== piece).length;
     const differs = !!(
       items ||
       looks ||
+      retune ||
       p.sigil !== s.sigil ||
       p.style !== s.tide.style ||
       badges !== s.bastion.badges ||
@@ -224,8 +338,11 @@ const FrostKits = (() => {
     );
     return {
       p,
+      page,
       parts,
       equip,
+      tuning,
+      retune,
       training,
       talents,
       discipline,
@@ -245,15 +362,35 @@ const FrostKits = (() => {
       stat: g.assess(equip, training, poses),
     };
   }
+  // Check physical write access before the first debit or exchange. Only
+  // the two fields that a refit can actually change need to be writable.
+  function canStyle(piece, styled) {
+    if (piece === styled) return true;
+    return ["name", "imprint"].every((key) => {
+      if (piece[key] === styled[key]) return true;
+      const own = Object.getOwnPropertyDescriptor(piece, key);
+      return own ? own.writable : Object.isExtensible(piece);
+    });
+  }
+  function style(piece, styled) {
+    if (piece.name !== styled.name) piece.name = styled.name;
+    if (piece.imprint !== styled.imprint) piece.imprint = styled.imprint;
+  }
   function apply(g, i, full = true) {
     if (!g.town || g.practice || g.result || g.gadget || typeof full !== "boolean") return false;
     const v = preview(g, i, full);
-    if (!v || !v.differs || !g.spend([0, 0, 0, 0, v.cost])) return false;
+    if (
+      !v ||
+      !v.differs ||
+      v.parts.some(({ piece }, j) => !canStyle(piece, v.equip[j])) ||
+      !g.spend([0, 0, 0, 0, v.cost])
+    )
+      return false;
     const s = g.s,
       stores = sources(s);
     for (const [j, { from, at, piece }] of v.parts.entries()) {
       if (from) stores[from][at] = s.equip[j];
-      Object.assign(piece, v.equip[j]);
+      style(piece, v.equip[j]);
       s.equip[j] = piece;
     }
     s.arsenal.points = v.training.slice();
@@ -379,7 +516,7 @@ const FrostKits = (() => {
   function borrowed(g, before, part, entry) {
     const parts = before.parts.slice();
     parts[part] = entry;
-    return layout(g, before.p, parts, true);
+    return layout(g, before.p, parts, true, before.page);
   }
   function alternatives(g, i, part) {
     if (!canBind(g) || !slot(i) || !ok(part, A.slots.length - 1) || !intact(g.s)) return null;
@@ -535,10 +672,12 @@ const FrostKits = (() => {
     if (!record || !current(g, record.proof)) return false;
     const { page, from, to } = record;
     if (from === to || from.slot !== to.slot || !member(from, page) || member(to, page)) return false;
-    for (const piece of [from, to]) {
-      const d = Object.getOwnPropertyDescriptor(piece, "kit");
-      if (!Object.isExtensible(piece) || (d && (!d.configurable || !d.writable))) return false;
-    }
+    if (!editable(from) || !editable(to)) return false;
+    const plan = g.s.kits.plans[page];
+    const row = record.restore === undefined ? capture(to, plan.looks[to.slot][0]) : record.restore;
+    if (row && !rowOK(to, plan, row)) return false;
+    tune(from, page, null);
+    tune(to, page, row);
     const mask = 1 << page;
     to.kit = (to.kit || 0) | mask;
     if (from.kit === mask) delete from.kit;
@@ -548,11 +687,18 @@ const FrostKits = (() => {
   }
   function replace(g, result) {
     const record = previews.get(result);
+    const previous = record?.from.tuning?.[record.page];
     if (!movePin(g, record)) return null;
     previews.delete(result);
     const { page, from, to } = record;
     const receipt = Object.freeze({ page, slot: to.slot });
-    revisions.set(receipt, { proof: witness(g), page, from: to, to: from });
+    revisions.set(receipt, {
+      proof: witness(g),
+      page,
+      from: to,
+      to: from,
+      restore: previous ? { ...previous } : null,
+    });
     return receipt;
   }
   const reversible = (g, receipt) => current(g, revisions.get(receipt)?.proof);
@@ -585,6 +731,11 @@ const FrostKits = (() => {
       shield: p.looks[9][0],
       locked: pair.some((q) => q.from === 2),
       keepGadget: changesGadget(s, p.gadget),
+      keepTuning: adjustable.some((j) => {
+        const piece = parts[j].piece;
+        const row = piece.tuning?.[i];
+        return row && Object.keys(row).some((key) => piece.imprint[key] !== row[key]);
+      }),
       worn: pair.every((q) => q.from === 0 && q.next === q.piece),
     };
   }
@@ -621,7 +772,11 @@ const FrostKits = (() => {
   function refusal(g, v) {
     if (!v) return "回港后在行装里记录配装";
     if (v.locked) return "武器或盾牌在仓库，回港后取到背包";
-    if (v.worn) return v.keepGadget ? "已持有这组兵装，机关需回港切换" : "已持有这组兵装";
+    if (v.pair.some((q) => !canStyle(q.piece, q.next))) return "兵装已变动，请重新选择";
+    if (v.worn) {
+      const note = [v.keepGadget && "机关", v.keepTuning && "调校"].filter(Boolean).join("和");
+      return "已持有这组兵装" + (note ? "，" + note + "需回港切换" : "");
+    }
     if (!stable(g)) return "动作结束后才能换手";
     return "";
   }
@@ -655,7 +810,7 @@ const FrostKits = (() => {
     // change while the game is paused for bag inspection or after loot.
     for (const q of v.pair) {
       if (q.from === 1) s.bag[q.at] = s.equip[q.j];
-      Object.assign(q.piece, q.next);
+      style(q.piece, q.next);
       s.equip[q.j] = q.piece;
     }
     g.combatStats = null;
@@ -781,6 +936,7 @@ const FrostKits = (() => {
     preview,
     apply,
     member,
+    settings,
     alternatives,
     recommend,
     available,
