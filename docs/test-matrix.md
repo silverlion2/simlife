@@ -800,3 +800,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `node --test tests/frost/watchful.test.js` 在 15 至 144 Hz 检查固定目标的转动速度、切换方向、身高差、遮挡、退场和出招。
 - `node tests/frost/watchful-rigs.js --source` 用七种武器和全盔、露面盔、摘盔三种外观，检查 1,113 个站姿和跑动姿势的持械三角面与头部局部包围盒，覆盖操作转向、墙后复位、冻结和握柄位置。
+
+### 拥挤处的指向与锁定
+
+- `npm run test:frost:crowd` 在暮林开局取三个守卫近身的同一帧，分别检查轻量、软件精细和硬件代码路径。每个镜头依次渲染无目标、悬停、锁定，读回冷暖通道、影响范围、目标情报开关与定格状态，解除后整帧与无目标逐通道相同。

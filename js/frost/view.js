@@ -2853,6 +2853,7 @@ const FrostView = (() => {
       }
       if (g.town && (!this.software || this.needsBackdrop || (this.liveArrival && !this.water?.key)))
         this.reflectHarbor();
+      this.scene.userData.duel = FrostDaylight.marks(this);
       if (this.software && !this.chase && !this.liveArrival) this.drawCached();
       else {
         this.scene.background = this.scene.fog.color;
@@ -2865,6 +2866,7 @@ const FrostView = (() => {
         } else if (this.liveArrival) this.gl.render(this.scene, this.camera);
         else Art.lighting.render(this, this.scene, this.camera);
       }
+      this.scene.userData.duel = null;
       this.labels(dt);
     }
     get surfaceKey() {

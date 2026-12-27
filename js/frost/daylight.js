@@ -22,6 +22,7 @@ const FrostDaylight = (() => {
     roomQuay: { value: 0 },
     roomRain: { value: new T.Vector2() },
     roomMelee: { value: v() },
+    roomDuel: { value: new T.Vector4(16384, 16384, 16384, 16384) },
     roomSky: { value: sky },
     roomSoil: { value: soil },
     roomSun: { value: sun },
@@ -46,6 +47,9 @@ const FrostDaylight = (() => {
     const rain = scene.userData?.rain;
     if (rain) uniforms.roomRain.value.copy(rain);
     else uniforms.roomRain.value.set(0, 0);
+    const duel = scene.userData?.duel;
+    if (duel) uniforms.roomDuel.value.copy(duel);
+    else uniforms.roomDuel.value.set(16384, 16384, 16384, 16384);
     const crowd = scene.userData?.melee;
     if (crowd) uniforms.roomMelee.value.copy(crowd);
     else uniforms.roomMelee.value.set(0, 0, 0);
@@ -188,8 +192,40 @@ const FrostDaylight = (() => {
     const p = Math.max(0, Math.min(1, (pressure - 1) * 0.806));
     line.set(h.x, h.z, p * p * (3 - 2 * p));
   }
+  // Store only the two draw origins. The marks are transient, live on the
+  // combat scene for one render, and never tint a photograph or a replay.
+  // Full, software and fast rigs all use the same shared material programs.
+  function marks(view) {
+    const g = view.game;
+    if (!view.pc?.focus || view.frozen || g.town || g.result || g.practice?.shooting) return null;
+    const tracked = g.lock || g.sight;
+    const under = view.underMouse;
+    if (!tracked && !under) return null;
+    const marks = view.duelLight ??= new T.Vector4();
+    marks.set(16384, 16384, 16384, 16384);
+    function set(enemy, slot) {
+      if (!(enemy?.hp > 0) || enemy.shield || enemy.veiled || enemy.fall || !g.enemies.includes(enemy)) return;
+      const actor = view.units.get(enemy);
+      const draw = actor?.visible && actor.userData.hitSurface?.draw;
+      if (!draw?.visible) return;
+      const e = draw.matrixWorld.elements;
+      marks.setComponent(slot, e[12]);
+      marks.setComponent(slot + 1, e[14]);
+    }
+    set(tracked, 0);
+    if (under !== tracked) set(under, 2);
+    return marks;
+  }
   const border = `
     uniform vec3 roomMelee;
+    uniform vec4 roomDuel;
+    float targetLight(){
+      if(roomDuel.x>16000. && roomDuel.z>16000.)return 0.;
+      vec2 at=modelMatrix[3].xz;
+      vec2 a=at-roomDuel.xy, b=at-roomDuel.zw;
+      float hint=dot(a,a)<.0004?1.:(dot(b,b)<.0004?-1.:0.);
+      return hint*smoothstep(.093,1.18,position.y);
+    }
     float bearer(){
       if(roomMelee.z<.0001)return 0.;
       vec2 delta=modelMatrix[3].xz-roomMelee.xy;
@@ -199,6 +235,20 @@ const FrostDaylight = (() => {
     }
   `;
   const reflectors = `
+    vec3 edgeWash(vec3 value,vec3 albedo,vec3 n,float layer,float mark){
+      if(abs(mark)<.001 || layer>1.5)return value;
+      float hard=step(.51,layer);
+      float flag=step(.0,mark);
+      float up=smoothstep(-.45,.69,n.y);
+      float grazing=1.-min(1.,abs(n.z));
+      vec3 dye=mix(vec3(.273,.745,.941),vec3(1.,.609,.222),flag);
+      vec3 source=vec3(mix(-.761,.761,flag),.614,.199);
+      float spark=max(.0,dot(n,source));
+      float edge=grazing*grazing*(.15+.24*up);
+      float shine=.209*hard*pow(spark,9.);
+      vec3 sheen=(.03+.04*up+edge+shine)*dye+albedo*dye*(.166+.127*up);
+      return value+abs(mark)*sheen*(.53+.47*hard);
+    }
     vec3 lineLight(vec3 value,vec3 albedo,vec3 n,float layer,float weight) {
       if(abs(weight)<.001 || layer>1.5) return value;
       float leader=step(.0,weight);
@@ -223,6 +273,7 @@ const FrostDaylight = (() => {
     border +
     `
     varying float vBearer;
+    varying float vDuel;
     varying vec3 vRoomPoint;
     varying float vContact;
     #ifdef BODY_SHADE
@@ -231,6 +282,7 @@ const FrostDaylight = (() => {
     void bodyLight(){
       vRoomPoint=(modelMatrix*vec4(position,1.)).xyz;
       vBearer=bearer();
+      vDuel=targetLight();
       vContact=1.;
       #ifdef BODY_SHADE
         vec3 n=normal*inversesqrt(max(1.e-7,dot(normal,normal)));
@@ -285,6 +337,7 @@ const FrostDaylight = (() => {
     varying float vContact;
     uniform float roomQuay;
     varying float vBearer;
+    varying float vDuel;
     ${reflectors}
     // Light through the warm shop windows reaches the upward-facing cheek
     // of a blade. Blue daylight from the quay outlines the opposite edge.
@@ -308,7 +361,8 @@ const FrostDaylight = (() => {
           lit+=bounce*access*(.63+.58*high);
         }
       #endif
-      return lineLight(lit,albedo,n,layer,vBearer*(.489+.511*vContact));
+      lit=lineLight(lit,albedo,n,layer,vBearer*(.489+.511*vContact));
+      return edgeWash(lit,albedo,n,layer,vDuel*(.453+.547*vContact));
     }
     // Transform *both* the eye vector and normal out of the camera frame.
     // Turning or rolling the camera cannot turn a lantern with it.
@@ -480,6 +534,7 @@ const FrostDaylight = (() => {
     select,
     original,
     melee,
+    marks,
     border,
     reflectors,
   };

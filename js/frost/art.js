@@ -940,7 +940,11 @@ const Art = (() => {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       vertexColors: true,
-      uniforms: { roomMelee: lightRoom.uniforms.roomMelee, roomRain: lightRoom.uniforms.roomRain },
+      uniforms: {
+        roomMelee: lightRoom.uniforms.roomMelee,
+        roomDuel: lightRoom.uniforms.roomDuel,
+        roomRain: lightRoom.uniforms.roomRain,
+      },
       vertexShader: lightRoom.border + lightRoom.reflectors + `
       uniform vec2 roomRain;
       attribute float finish;
@@ -981,6 +985,7 @@ const Art = (() => {
           tint+=wet*vec3(.037,.068,.092)*(rim+.52*above)*(.34+.66*hard);
         }
         tint=lineLight(tint,color,n,finish,bearer());
+        tint=edgeWash(tint,color,n,finish,targetLight());
         #ifdef RIME
           vein=(rest.xy+rest.z*vec2(.33,-.73))*.569;
           band=vec4(position.y/summit+.053*sin(rest.x*9.673+rest.z*16.5),
@@ -1021,6 +1026,7 @@ const Art = (() => {
   hoarfrost.defines = { RIME: 1 };
   hoarfrost.uniforms = {
     roomMelee: lightRoom.uniforms.roomMelee,
+    roomDuel: lightRoom.uniforms.roomDuel,
     roomRain: lightRoom.uniforms.roomRain,
     lace: { value: null },
     line: { value: 0 },

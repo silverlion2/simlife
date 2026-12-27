@@ -43,7 +43,7 @@ async function contact(mode) {
     view.chase?.clipped?.restore();
     if (light.z !== 1) throw Error("nearby guards did not reach the knight");
     const film = scene.userData.rain;
-    if (!film || film.x!==1 || film.y!==(mode==="fast"?0:view.t))
+    if (!film || film.x !== 1 || film.y !== (mode === "fast" ? 0 : view.t))
       throw Error("forest rain separated from the world clock");
     const pose = view.hero.userData.hitSurface;
     const pos = pose.draw.matrixWorld.elements;
@@ -51,6 +51,51 @@ async function contact(mode) {
     Art.lighting.render(view, scene, view.camera);
     const on = pixels();
     images[camera] = canvas.toDataURL("image/png").slice(22);
+    // Same camera, simulation step and vertices. Lighting may only change
+    // where the marked actor projects, and a still must restore every pixel.
+    const foe = close.reduce((a, b) => (view.project(a, 1.6)[0] < view.project(b, 1.6)[0] ? a : b));
+    const oldPC = view.pc;
+    view.pc = { ...oldPC, focus: 1 };
+    const pigments = [];
+    for (const cursor of [true, false]) {
+      view.underMouse = cursor ? foe : null;
+      game.lock = cursor ? null : foe;
+      scene.userData.duel = FrostDaylight.marks(view);
+      Art.lighting.render(view, scene, view.camera);
+      const target = pixels();
+      let changed = 0,
+        red = 0,
+        green = 0,
+        blue = 0;
+      for (let i = 0; i < target.length; i += 4) {
+        const r = target[i] - on[i],
+          g = target[i + 1] - on[i + 1],
+          b = target[i + 2] - on[i + 2];
+        if (r + g + b <= 12) continue;
+        red += r;
+        green += g;
+        blue += b;
+        changed++;
+      }
+      images[camera + (cursor ? "-hover" : "-lock")] = canvas.toDataURL("image/png").slice(22);
+      const sample = [cursor ? "hover" : "lock", changed, red, green, blue];
+      pigments.push(sample);
+      if (changed < 110 || changed > target.length * 0.03 || (cursor ? red >= blue : red <= blue))
+        throw Error("target pigment " + JSON.stringify(sample));
+    }
+    view.frozen = {};
+    if (FrostDaylight.marks(view)) throw Error("selection in a still");
+    view.frozen = null;
+    view.pc.focus = 0;
+    if (FrostDaylight.marks(view)) throw Error("selection when disabled");
+    view.pc = oldPC;
+    view.underMouse = null;
+    game.lock = null;
+    scene.userData.duel = null;
+    Art.lighting.render(view, scene, view.camera);
+    const neutral = pixels();
+    if (!neutral.every((n, i) => n === on[i])) throw Error("mark escaped the living scene");
+    samples.push({ camera, pigments });
     light.z = 0;
     Art.lighting.render(view, scene, view.camera);
     const off = pixels();
