@@ -113,14 +113,48 @@ Art.invocation = (() => {
     }
     return null;
   }
+  // A two-handed shaft has a separate tucked pose near an enemy. Ease
+  // both elbow chains to that real guard. Pick the final shaft direction
+  // from the wrists after the blend so the rear grip never slides off it.
+  const armsFrom = [0, 1].map(() => ({ upper: q(), lower: q() }));
+  function frame(out, chest, arm) {
+    return out.copy(chest.quaternion).multiply(arm.upper.quaternion).multiply(arm.lower.quaternion);
+  }
+  function returnPole(chest, arms, b) {
+    const [a, rear] = arms;
+    frame(ready, chest, a)
+      .multiply(a.weapon.quaternion)
+      .slerp(start, 1 - b);
+    for (let i = 0; i < 2; i++) {
+      const arm = arms[i];
+      arm.upper.quaternion.slerp(armsFrom[i].upper, 1 - b);
+      arm.lower.quaternion.slerp(armsFrom[i].lower, 1 - b);
+      arm.grip
+        .copy(arm.fist.position)
+        .applyQuaternion(arm.lower.quaternion)
+        .add(arm.lower.position)
+        .applyQuaternion(arm.upper.quaternion)
+        .add(arm.upper.position)
+        .applyQuaternion(chest.quaternion)
+        .add(chest.position);
+      frame(arm.inverse, chest, arm).invert();
+    }
+    along.copy(up).applyQuaternion(ready);
+    axis.subVectors(a.grip, rear.grip).normalize();
+    ready.premultiply(angle.setFromUnitVectors(along, axis));
+    for (const arm of arms) arm.weapon.quaternion.copy(arm.inverse).multiply(ready);
+  }
   function gesture(form, t, run, step, skin, body, chest, head, arms, legs) {
     const frost = form.id === 1,
       fire = form.id === 2;
     const age = max(0, form.age);
-    const b = ease(form.opening) * (1 - ease((age - (fire ? 0.128 : 0.102)) / (fire ? 0.192 : 0.218)));
+    // The next guard, stroke or spell can start before the afterimage
+    // disappears. Settle the weapon by the end of the actual recovery.
+    const recovery = FrostChannel.forms[form.id].rest;
+    const b = ease(form.opening) * (1 - ease((age / recovery - 0.31) / 0.69));
     if (!b) return 0;
     const power = form.level;
-    const impulse = ease(age / (frost ? 0.084 : fire ? 0.107 : 0.067));
+    const impulse = ease(age / (recovery * 0.411));
     const follow = sin(impulse * Math.PI);
     const pulse = age > 0 ? sin(age * 44.6) * exp(-age * 12.61) : 0;
     const arc = impulse + follow * 0.104;
@@ -160,7 +194,13 @@ Art.invocation = (() => {
       legs[i].shin.rotation.x += b * (0.207 + dip);
     }
     if (pole) {
-      // Solve the rear hand again on the line through the leading one.
+      if (b < 1) {
+        frame(start, chest, arms[0]).multiply(arms[0].weapon.quaternion);
+        for (let i = 0; i < 2; i++) {
+          armsFrom[i].upper.copy(arms[i].upper.quaternion);
+          armsFrom[i].lower.copy(arms[i].lower.quaternion);
+        }
+      }
       Art.polearms.raise(arms, chest, t, step, run, {
         blend: b,
         tilt: frost ? 0.666 - 0.847 * arc : fire ? 1.224 - 0.983 * arc : 0.477 - 0.397 * arc + 0.066 * pulse,
@@ -169,6 +209,7 @@ Art.invocation = (() => {
         front: frost ? 0.115 : 0.088 + 0.048 * arc,
         side: frost ? 0.17 - 0.178 * arc : fire ? 0.097 + 0.12 * arc : 0.227 + 0.133 * arc,
       });
+      if (b < 1) returnPole(chest, arms, b);
       return weight;
     }
 
@@ -188,10 +229,11 @@ Art.invocation = (() => {
       // the sign while the bracer keeps its own orientation.
       ready.setFromEuler(euler.set(0.248 + arc * 0.624, -0.154, 0.311));
       reach(chest, main, main.fist, -1, mx, my, mz, b, fire ? 0.657 : 0);
+      frame(roll, chest, off).multiply(off.weapon.quaternion);
       ready.setFromEuler(euler.set(0.084 + arc * 0.16, -0.531 + arc * 0.223, -0.136 - 0.064 * arc));
       reach(chest, off, main.weapon, 1, 0.797 + 0.054 * arc, 1.52 + lift, 0.632 + 0.044 * arc, b, 0);
       wrist.setFromEuler(euler.set(-0.041, 1.293, 0.113 + 0.128 * arc));
-      off.weapon.quaternion.copy(inverse).multiply(wrist);
+      off.weapon.quaternion.copy(inverse).multiply(wrist.slerp(roll, 1 - b));
       return weight;
     }
     swing(yaw, staff ? 0.334 + 0.68 * tilt : tilt, -0.49 + 0.883 * arc);

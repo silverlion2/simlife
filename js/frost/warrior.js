@@ -2482,7 +2482,7 @@ Art.warrior = (() => {
         head.rotation.z += 0.071 * side;
         head.rotation.y += 0.102 * front;
       }
-      if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin);
+      if (hero && !studio && world) Art.measure.ready(unit, world, upper, arms, kit[0].skin, !!spell);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
         const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
         if (!unit.cut) cut.age = progress * cut.life;

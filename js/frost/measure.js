@@ -174,7 +174,9 @@ Art.measure = (() => {
     if (arms[1].hasShield) tucked(arms[1], upper, f, true);
     return f;
   }
-  function ready(u, g, upper, arms, id) {
+  // Spell gestures blend from and return to this same guard. Skipping
+  // it while casting would drop the wrist to the walking pose for a frame.
+  function ready(u, g, upper, arms, id, casting = false) {
     if (
       !g ||
       g.town ||
@@ -184,9 +186,8 @@ Art.measure = (() => {
       u.dash > 0 ||
       u.castTime > 0 ||
       u.action ||
-      u.spell ||
       u.stun > 0 ||
-      (u.swing > 0 && !u.cut)
+      (!casting && (u.spell || (u.swing > 0 && !u.cut)))
     )
       return;
     if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
