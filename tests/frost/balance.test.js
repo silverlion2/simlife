@@ -235,7 +235,7 @@ test("the intercept hint and real crossings agree for all twenty-five melee fitt
         assert.equal(g.tally.binds, 1, key);
       }
 });
-test("a wardrobe plan remembers the form but always reads the physical detent, including mid-fight draws", () => {
+test("full town recall can retune a paid detent, while gear-only and mid-fight draws keep its live setting", () => {
   const g = shop(1),
     s = g.s;
   const w = s.equip[0];
@@ -248,10 +248,21 @@ test("a wardrobe plan remembers the form but always reads the physical detent, i
   assert.equal(s.equip[0], w);
   assert.equal(w.imprint.skin, 1);
   assert.equal(w.imprint.weight, 4);
-  assert(K.apply(g, 1));
+  // The axe bookmark predates the fitting. The hammer bookmark includes
+  // a paid band zero, but a gear-only change must not retune the haft.
+  const paid = s.stock.slice();
+  assert(K.apply(g, 1, false));
   assert.equal(s.equip[0], w);
   assert.equal(w.imprint.skin, 2);
   assert.equal(w.imprint.weight, 4);
+  assert.equal(K.preview(g, 1).retune, 1);
+  assert(K.apply(g, 1));
+  assert.equal(s.equip[0], w);
+  assert.equal(w.imprint.weight, 0);
+  assert.deepEqual(s.stock, paid);
+  // Retune away from the bookmark so the draw test can tell if combat
+  // inadvertently applies the full in-town preset.
+  assert(A.temper(g, 0, "weight", 4));
   s.bag.push(A.styled(A.blank(0), 3, 2, 3));
   assert(g.equip(0));
   const bow = s.equip[0];
