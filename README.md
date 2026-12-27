@@ -67,6 +67,17 @@
 
 </details>
 
+<details>
+<summary>六位归港骑士的面容与衣装</summary>
+
+在码头按 C 进入「容貌与衣装」，按 H 轮换全盔、露面盔和隐藏头盔。用鼠标拖动骑士，或按 A、D 转身。外观选择不影响装备属性。
+
+[![从左到右依次是守门人、引航员、北哨、老炉匠、巡林人和游商，均隐藏头盔](docs/screenshots/port-faces.webp)](docs/screenshots/port-faces.webp)
+
+[三位骑士转头前后](docs/screenshots/port-turns.webp)　·　[守门人的露面盔](docs/screenshots/quay-helm.webp)　·　[引航员的编发](docs/screenshots/quay-unbound.webp)
+
+</details>
+
 ## 霜港内外
 
 东码头、霜港城和下方的暮林遭遇战来自同一名新建的一级骑士。其余地区用战役存档拍摄。
