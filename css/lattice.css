@@ -274,11 +274,11 @@
   rotate: 45deg;
   background: #a4804aa6;
 }
-.star-grid .wick .star-jewel {
+.star-grid .star-wick .star-jewel {
   background: radial-gradient(circle, #fff6d2 3%, #ffcb4c52 25%, #ffcb4c00 68%);
   cursor: help;
 }
-.star-grid .wick svg {
+.star-grid .star-wick svg {
   width: 87%;
   height: 87%;
   filter: drop-shadow(0 0 5px #f5b04488);

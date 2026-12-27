@@ -3,6 +3,21 @@
 // real HTML5 drag, both rotation mechanisms, tab changes and a live reaction.
 const assert = require("node:assert/strict");
 const L = require("../../js/frost/lattice");
+// One missing button changes the location of every later cell in a CSS
+// grid. Check the real landing points before attempting any HTML5 drag.
+async function cells(page) {
+  const hit = await page.locator(".star-grid").evaluate((board) => {
+    const { left, top, width, height } = board.getBoundingClientRect();
+    return Array.from({ length: 25 }, (_, i) => {
+      const x = left + (((i % 5) + 0.5) * width) / 5;
+      const y = top + ((Math.floor(i / 5) + 0.5) * height) / 5;
+      const cell = document.elementFromPoint(x, y)?.closest("[data-cell]");
+      return cell && board.contains(cell) ? cell.dataset.act : null;
+    });
+  });
+  assert.deepEqual(hit, Array.from({ length: 25 }, (_, i) => "starCell:" + i));
+  assert.equal(await page.locator('.star-grid [data-cell="12"] svg:visible').count(), 1);
+}
 async function stars({ page, ready, enter, save, errors, check, loc }) {
   await page.setViewportSize({ width: 1366, height: 768 });
   const base = await save();
@@ -13,6 +28,7 @@ async function stars({ page, ready, enter, save, errors, check, loc }) {
   assert(quote.afford, JSON.stringify(quote));
   await enter("$i", "tab:6", "starTrial");
   await check("stars-trial");
+  await cells(page);
   assert.equal(await page.locator(".star-rule.alive").count(), 4);
   await enter("starPick:4", "starQuote", "$Escape");
   assert.equal(await loc("starForge:4,0").count(), 0);
@@ -47,6 +63,7 @@ async function stars({ page, ready, enter, save, errors, check, loc }) {
   assert.equal(await page.locator(".star-grid [data-tile='4']").count(), 3);
   await page.setViewportSize({ width: 960, height: 600 });
   await check("stars-compact");
+  await cells(page);
   await enter("starHelp");
   await check("stars-manual");
   await page.reload();
@@ -78,4 +95,4 @@ async function stars({ page, ready, enter, save, errors, check, loc }) {
   assert.deepEqual(errors, []);
   console.log("PASS starboard placement, payment, keyboard, drag, kits, replay, reaction timer and damage");
 }
-module.exports = { stars };
+module.exports = { stars, cells };

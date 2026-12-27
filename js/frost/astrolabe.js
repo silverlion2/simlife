@@ -125,7 +125,7 @@ const FrostAstrolabe = (() => {
             : seat >= 0
               ? L.paths[seat].name + "印座"
               : "空格";
-        const type = isCore ? "wick" : owned ? "inlaid" : "open";
+        const type = isCore ? "star-wick" : owned ? "inlaid" : "open";
         const edges = owned
           ? [
               x > 0 && board[n - 1] === p ? "west" : "",
