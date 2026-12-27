@@ -7,9 +7,20 @@ module.exports = async function keepers() {
   const assert = (ok, reason) => {
     if (!ok) throw Error(reason);
   };
-  const totals = { duels: 0, frames: 0, counters: 0, sounds: 0, maxError: 0, maxSwing: 0, nearGround: 9 };
+  const totals = {
+    duels: 0,
+    returns: 0,
+    jaws: 0,
+    frames: 0,
+    counters: 0,
+    sounds: 0,
+    maxError: 0,
+    maxSwing: 0,
+    nearGround: 9,
+  };
   const camera = new T.OrthographicCamera(-12, 12, 7.5, -7.5, 0.1, 80);
-  camera.position.set(0, 19, 23);
+  const { rise, run } = Art.vespers.court;
+  camera.position.set(0, rise, run);
   camera.lookAt(0, 0.77, 0);
   camera.updateMatrixWorld();
   const a = new T.Vector3(),
@@ -21,10 +32,10 @@ module.exports = async function keepers() {
       assert(g.combatFloor(a.x, a.z), o.name + " exceeds floor at " + a.toArray());
     }
   };
-  for (let zone = 0; zone < 3; zone++)
+  for (const [rank, zone] of [2, 4].flatMap((r) => [0, 1, 2].map((z) => [r, z])))
     for (const counter of [true, false]) {
       const profile = Frost.initial(0);
-      profile.wins = [2, 2, 2];
+      profile.wins = rank === 4 ? [3, 3, 3] : [2, 2, 2];
       const fx = [],
         notes = [],
         units = new Map();
@@ -47,7 +58,7 @@ module.exports = async function keepers() {
         () => 0.5,
       );
       view.game = g;
-      assert(g.enter(zone, 2), "locked duel");
+      assert(g.enter(zone, rank), "locked duel");
       g.wave = 2;
       g.enemies = [];
       g.spawn();
@@ -109,6 +120,32 @@ module.exports = async function keepers() {
         pose();
       };
       until(() => R.active(R.read(e)));
+      if (rank === 4) {
+        // Isolate the second pass: let the keeper finish his first
+        // cast and an intervening spell, then use ordinary controls.
+        const first = R.read(e);
+        g.h.inv = 60;
+        until(() => first.phase === "spent");
+        assert(first.outcome === "close" && first.armed && !fx[0].o.visible, "opening state");
+        e.hp = Math.floor(0.56 * e.max);
+        until(() => R.active(R.read(e)), 960);
+        const second = R.read(e);
+        assert(
+          second.again && !second.armed && first !== second && !fx[0].o.visible && fx[1]?.o.visible,
+          "overlapped casts",
+        );
+        if (!zone)
+          assert(
+            R.local(first, R.wheel(first, 0.75)).x > 1 && R.local(second, R.wheel(second, 0.75)).x < -1,
+            "wrong return lane",
+          );
+        if (zone === 2)
+          assert((first.gap - first.angle) * (second.gap - second.angle) < 0, "missing opposite pane");
+        Art.release(fx.shift().o);
+        notes.shift();
+        g.h.inv = 0;
+        totals.returns++;
+      }
       const s = R.read(e);
       const feature = prop(["Briar socket", "Release valve", "Mirror vane"][zone]);
       const hinge = prop(["Yew spring", "Piston housing", "Mirror vane"][zone]);
@@ -117,9 +154,11 @@ module.exports = async function keepers() {
       if (counter) {
         const p =
           zone === 0
-            ? { x: 2.36, z: 1 }
+            ? s.again
+              ? R.wheel(s, 0.75)
+              : { x: 2.36, z: 1 }
             : zone === 1
-              ? { x: e.x + 2.13, z: e.z }
+              ? R.world(s, 2.13, 0)
               : R.world(s, Math.sin(s.gap - s.angle) * 4, Math.cos(s.gap - s.angle) * 4);
         const dx = p.x - g.h.x,
           dz = p.z - g.h.z,
@@ -146,6 +185,15 @@ module.exports = async function keepers() {
         }
         return frames;
       };
+      if (zone === 1) {
+        const aim = mark("Valve reach"),
+          bed = mark("Press bed");
+        assert(
+          Math.abs(aim.rotation.y - s.angle) < 1e-6 && Math.abs(bed.rotation.y - R.axis(s)) < 1e-6,
+          "wrong valve direction",
+        );
+      }
+      if (zone === 2) assert(Math.abs(mark("Broken pane").rotation.y - s.gap) < 1e-6, "detached gap");
       const panes = prop("Silvered panes");
       if (zone === 2) {
         assert(panes.isInstancedMesh && panes.count === 6, "missing mirror facets");
@@ -193,7 +241,24 @@ module.exports = async function keepers() {
             assert(FrostFencing.guard(g, R.wheel(s)), "missed shield");
           }
         } else if (zone === 1) {
-          const jaws = mark("Pressure slide").children;
+          const guide = mark("Pressure slide");
+          assert(Math.abs(guide.rotation.y - R.axis(s)) < 1e-6, "detached press");
+          const jaws = guide.children;
+          for (const o of jaws) {
+            const p = o.getWorldPosition(a);
+            const local = R.local(s, p, s.center);
+            const at = s.again ? { x: -local.z, z: local.x } : local;
+            const strike = R.press(s, p, p, s.at, s.at);
+            assert(
+              strike && Math.cos(strike.angle - guide.rotation.y + (Math.sign(at.x) * Math.PI) / 2) > 0.99999,
+              "wrong pressure direction",
+            );
+            assert(
+              Math.abs(at.z) < 1e-6 && Math.abs(at.x - o.position.x) < 1e-6,
+              "rotated jaw disagrees with its hit area",
+            );
+            totals.jaws++;
+          }
           assert(
             jaws.length === 2 && jaws.every((o) => Math.abs(Math.abs(o.position.x) - R.jaw(s.at)) < 1e-6),
             "drifting jaw",
@@ -234,6 +299,7 @@ module.exports = async function keepers() {
       Art.release(actor);
       totals.duels++;
     }
+  assert(totals.returns === 6 && totals.jaws === 4, "incomplete follow-up coverage");
   assert(totals.nearGround < 0.062, "hammer never grounded");
   // Killing a lord while the arm is still raised must carry the pose
   // into the actual falling actor, including the attached metalwork.
@@ -292,7 +358,8 @@ module.exports = async function keepers() {
     g.enemies = [];
     g.spawn();
     g.intro = 0;
-    const e = g.enemies[0], actor = Art.warrior(2, zone);
+    const e = g.enemies[0],
+      actor = Art.warrior(2, zone);
     Object.assign(e, { spellDue: true, cool: 0.4, hp: Math.floor(e.max * 0.33), turn: 1 });
     const view = { game: g, camera, units: new Map([[e, actor]]), feedback: 1 };
     const ac = new OfflineAudioContext(2, 22050, 44100);
