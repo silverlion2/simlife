@@ -394,14 +394,9 @@ const FrostView = (() => {
         sun.shadow.bias = -0.00009;
       }
       if (trail) {
-        this.planSignature = "road/" + trail.seed;
-        this.monuments = Art.toll(trail);
+        this.planSignature = ["road", trail.region, Number(!!trail.night), trail.seed].join("/");
+        this.monuments = Art.toll(trail, this);
         this.scene.add(this.monuments);
-        this.sky.color.set([0xaee9d5, 0xffbf95, 0xabcaff][zone]);
-        this.rim.color.set([0x74ffac, 0xff5a21, 0x78b2ff][zone]);
-        sun.position.multiplyScalar(2.13);
-        Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 33, bottom: -33, far: 93 });
-        sun.shadow.camera.updateProjectionMatrix();
       }
       if (this.game.practice?.sluice) {
         const gate = this.game.practice.sluice.gate;
@@ -489,6 +484,8 @@ const FrostView = (() => {
           light(s * 5.476, 2.631, 7.986, 0xff974c, 32, 7.74);
         }
         this.song = Art.unchained.create(this);
+      } else if (trail) {
+        Art.ruins.light(this, light);
       } else if (!this.game.delve) {
         const color = [0xffab51, 0xff5418, 0xf1b57c, 0xff781e, 0x9754ff, 0xff8f33, 0xff9542][zone];
         for (const x of [-1, 1])

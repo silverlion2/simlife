@@ -348,6 +348,7 @@ const files = [
     "dragon",
     "warden",
     "observatory",
+    "ruins",
     "crossing",
     "canals",
     "belfries",

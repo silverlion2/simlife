@@ -783,3 +783,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 九种地面的受力反馈
 
 `node tests/frost/groundstroke-rigs.js --source` 对照泥、石、积灰、雪、冰、铜、湿甲板、水和木板。检验支撑脚、腾空、受力朝向、飞行时间、二次弹跳、水滴落点、墙边约束、低细节顶点数、暂停和 F3 倒放。`npm run test:frost:footwork` 同时覆盖步法与衣装。
+
+### 九室遗迹和链门
+
+`node --test tests/frost/ruins.test.js` 检查三地桥网、开合状态、灯火、封印、救援点与场景重入。`node tests/frost/knell-scenes.js --fine --source` 分别用普通相机、F2 和 F3 检查三地。增加 `--large` 可检查 1920 宽的精细模式，改用 `--small` 可检查 960 宽的流畅模式。

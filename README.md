@@ -81,6 +81,25 @@
 
 </details>
 
+## 夜渡九室遗迹
+
+进入灯厅，先清守卫。铜百叶张开时，引航灯亮起。站在灯边，等执铃人沿桥赶来。地上的铜齿转红，说明它已经加快脚步。对手撞上灯火、铃甲震碎，正是你反击的时机。
+
+[![断链铸坊的赤链执铃人，F3 定格](docs/screenshots/bell-forge.webp)](docs/screenshots/bell-forge.webp)
+
+| 鹿影渡口 · 找到铃波的缺口 | 封雪书廊 · 等星刻停稳 |
+| --- | --- |
+| [![站在苔岸执铃人面前，铃波开始扩散](docs/screenshots/bell-river.webp)](docs/screenshots/bell-river.webp) | [![霜页执铃人的双向缺口](docs/screenshots/bell-ice.webp)](docs/screenshots/bell-ice.webp) |
+
+<details>
+<summary>看渡口的月亮和铸坊对岸的引航灯</summary>
+
+[![桥头的古树和月光下的渡槽](docs/screenshots/bell-forest.webp)](docs/screenshots/bell-forest.webp)
+
+[![断链铸坊的链门和悬桥，F2 跟随镜头](docs/screenshots/bell-foundry.webp)](docs/screenshots/bell-foundry.webp)
+
+</details>
+
 ## 接下来去哪里
 
 | 你想做的事 | 在城里的入口 |
@@ -90,6 +109,7 @@
 | 改造闸门、调重弩、守住来袭的海潮 | **F4** 霜港外闸 |
 | 接航单、救援遇险船只 | **F7** 航会 |
 | 探索会重新生成的街巷与水闸，带回灯髓拓印装备 | **F8** 灯下沉城 |
+| 探索九室遗迹，在夜渡后找回指定部位的器魂装备 | **N** 海图。**M** 选房间，回港按 **F9** 看航迹 |
 | 亲自护送灯车，路上修车或拦截 | **F10** 驿路 |
 | 找不到下一个目标或某个键位 | **F1** 看手记。Esc 后按 **/** 搜索操作和材料 |
 
