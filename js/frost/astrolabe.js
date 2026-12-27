@@ -213,7 +213,17 @@ const FrostAstrolabe = (() => {
       .split(",")
       .map(Number);
     let i = u.piece;
-    const notify = () => say("无法放在这里，换个位置或旋转护符");
+    const blocked = (turn) => {
+      if (L.cells(i, turn * 25 + n).includes(L.heart)) say("中央灯芯不能覆盖，请接到旁边的格子");
+      else say("无法放在这里，换个位置或旋转护符");
+    };
+    // A successful retry must replace any previous placement error in
+    // the live region immediately. Changes are still provisional.
+    const place = (next) => {
+      edit(u, next);
+      const linked = L.read(o, u.poses).on[i];
+      say(L.pieces[i].name + (linked ? " · 已接通灯芯" : " · 未接通，沿横向或纵向连到灯芯"), 1580);
+    };
     switch (cmd) {
       case "starPick":
         select(u, n);
@@ -233,7 +243,7 @@ const FrostAstrolabe = (() => {
         const p = u.poses[i];
         if (p < 0) break;
         const rotated = L.move(o, u.poses, i, p % 25, u.turn);
-        if (rotated) edit(u, rotated);
+        if (rotated) place(rotated);
         else say("原地转不开，选择新的落点");
         break;
       }
@@ -252,8 +262,8 @@ const FrostAstrolabe = (() => {
           break;
         }
         const move = L.move(o, u.poses, i, n, u.turn);
-        if (!move) notify();
-        else edit(u, move);
+        if (!move) blocked(u.turn);
+        else place(move);
         break;
       }
       case "starDrop": {
@@ -263,28 +273,29 @@ const FrostAstrolabe = (() => {
         i = drag.i;
         const proposal = L.move(o, u.poses, i, n, drag.turn);
         if (!proposal) {
-          notify();
+          blocked(drag.turn);
           break;
         }
         select(u, i);
         u.turn = drag.turn;
-        edit(u, proposal);
+        place(proposal);
         break;
       }
       case "starOut":
-        edit(u, L.move(o, u.poses, i, -1));
+        if (edit(u, L.move(o, u.poses, i, -1))) say(L.pieces[i].name + " · 已取下", 1350);
         break;
       case "starEmpty":
-        edit(u, L.blank());
+        if (edit(u, L.blank())) say("已清空试排", 1350);
         break;
       case "starTrial":
-        edit(u, L.cross());
+        if (edit(u, L.cross())) say("四方阵 · 已接通四处印座", 1580);
         select(u, i < 4 ? i : 0);
         break;
       case "starUndo":
         if (u.history.length) {
           u.poses = u.history.pop();
           select(u, u.piece);
+          say("已撤销上一步", 1350);
         }
         break;
       case "starQuote":

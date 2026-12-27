@@ -41,9 +41,9 @@ async function stars({ page, ready, enter, save, errors, check, loc }) {
   assert.equal(bought.lattice.ranks[4], 1);
   assert.deepEqual(bought.lattice.poses, L.blank());
   const drag = async (i, j) => loc("starPick:" + i).dragTo(loc("starCell:" + j));
-  await drag(4, 12);
+  await Promise.all([page.locator("#notice").filter({ hasText: "灯芯不能覆盖" }).waitFor(), drag(4, 12)]);
   assert.equal(await page.locator(".star-grid [data-tile='4']").count(), 0);
-  await drag(4, 5);
+  await Promise.all([page.locator("#notice").filter({ hasText: "已接通灯芯" }).waitFor(), drag(4, 5)]);
   assert.equal(await page.locator(".star-grid [data-tile='4']").count(), 3);
   assert.equal(await page.textContent(".star-rule:first-child strong"), "77%");
   await check("stars-inlay");
