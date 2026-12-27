@@ -237,7 +237,7 @@ FrostFX.regalia = (() => {
       );
       const f = new Form();
       f.turn(
-        iron,
+        alloy(0x59453c),
         0,
         0,
         0,
@@ -250,11 +250,33 @@ FrostFX.regalia = (() => {
         1,
         12,
       );
-      for (const y of [0.043, 0.143, 0.592, 0.683]) f.rod(brass, 0, y, 0, 0.404, 0.053, 0.404);
+      // The hot return line darkens the lower two copper collars. Retain
+      // the same silhouette and vertices on the still and moving parts.
+      const rings = [0.043, 0.143, 0.592, 0.683];
+      const patina = [0x895639, 0x75442a, 0x986139, 0xb8864d];
+      for (let k = 0; k < rings.length; k++)
+        f.rod(alloy(patina[k]), 0, rings[k], 0, 0.404, 0.053, 0.404);
       for (let k = 0; k < 8; k++) {
         const a = (tau * k) / 8;
-        f.box(coal, ...at(a, 0.179, 0.369), 0.079, 0.409, 0.035, 0, a);
-        f.box(lit(0xd46833), ...at(a, 0.199, 0.359 + 0.012 * sin(a)), 0.024, 0.207, 0.006, 0, a);
+        f.box(alloy(k % 2 ? 0x3b2a23 : 0x312322), ...at(a, 0.179, 0.369), 0.079, 0.409, 0.035, 0, a);
+        const glow = lit(k % 3 === 1 ? 0xc15427 : k % 3 ? 0x9c3f1b : 0xa94b1b);
+        f.box(glow, ...at(a, 0.199, 0.359 + 0.012 * sin(a)), 0.024, 0.207, 0.006, 0, a);
+      }
+      // Bake oxidation into the original metal pass. Carbon collects
+      // under each rim, with bright wear on the upper lip. A common stain
+      // across the seams avoids a repeated stripe on the cylinder wrap.
+      const shell = f.parts.get(iron.material);
+      for (let i = 0; i < shell.p.length; i += 3) {
+        const x = shell.p[i],
+          y = shell.p[i + 1],
+          z = shell.p[i + 2];
+        const face = shell.n[i + 1];
+        const streak = sin(51.7 * x + 19.2 * z + 1.8 * d);
+        const scale = cos(113 * x - 53 * z + y * 39.4);
+        const wear = (0.84 + 0.24 * streak + 0.23 * scale) * (face < -0.5 ? 0.34 : 1 + 0.31 * face);
+        shell.c[i] *= wear * (1 + 0.083 * streak);
+        shell.c[i + 1] *= wear;
+        shell.c[i + 2] *= wear * (1 - 0.12 * streak);
       }
       mount(p, f);
       const rod = new Form();
