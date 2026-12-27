@@ -411,5 +411,51 @@ Art.craft = (() => {
       f.rock(bright, ...at(0, -0.354, 0.034), 0.077, 0.073, 0.04);
     }
   }
-  return { mount, leaf, brooch, chain, crest, lining, gripDepth, ward };
+  // Indexed sheets share edge normals, contact topology and both
+  // software detail levels. The caller maps its own pattern into joint space.
+  function relief(
+    xyz,
+    f,
+    paint,
+    cols,
+    rows,
+    sample,
+    { normal, fast, wrap = false, reverse = false, cap = false } = {},
+  ) {
+    const count = (cols + 1) * (rows + 1);
+    const points = new Array(count),
+      tones = new Array(count);
+    const at = (j, i) => j * (cols + 1) + i;
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const v = sample(i, j);
+        points[at(j, i)] = xyz(v);
+        tones[at(j, i)] = Math.max(0.055, v[3] ?? 1);
+      }
+    const bucket = f.start(paint),
+      base = bucket.p.length / 3;
+    Art.contours.relief(bucket, base, cols, rows, normal, fast);
+    const triangle = reverse
+      ? (i, j, k) => bucket.idx.push(base + i, base + k, base + j)
+      : (i, j, k) => bucket.idx.push(base + i, base + j, base + k);
+    const tangent = new Art.T.Vector3(),
+      normalV = new Art.T.Vector3();
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const index = at(j, i);
+        const left = i ? i - 1 : wrap ? cols - 1 : 0;
+        const right = i < cols ? i + 1 : wrap ? 1 : cols;
+        tangent.subVectors(points[at(j, right)], points[at(j, left)]);
+        normalV.subVectors(points[at(Math.min(rows, j + 1), i)], points[at(Math.max(0, j - 1), i)]);
+        tangent.cross(normalV).normalize();
+        if (reverse) tangent.negate();
+        f.vertex(bucket, points[index], tangent, i / cols, j / rows, tones[index]);
+        if (i && j) {
+          triangle(index - cols - 2, index - cols - 1, index);
+          triangle(index - cols - 2, index, index - 1);
+        }
+      }
+    if (cap) for (let i = 1; i < cols - 1; i++) triangle(at(rows, 0), at(rows, i), at(rows, i + 1));
+  }
+  return { mount, leaf, brooch, chain, crest, lining, gripDepth, ward, relief };
 })();

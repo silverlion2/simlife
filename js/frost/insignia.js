@@ -255,38 +255,8 @@ Art.insignia = (() => {
     f.hoop(edge, 0, 0, 0.349, 0.156, 0.011);
   }
   function greaves(f, p, d) {
-    const { edge, gem, c, deep } = p.honor;
-    for (let j = 0; j < 4; j++) {
-      const y = -0.214 + j * 0.084;
-      leaf(
-        f,
-        j % 2 ? c : deep,
-        edge,
-        [d * 0.048, y - 0.079, 0.152],
-        [d * (0.262 + j * 0.032), y + 0.157, -0.159],
-        0.064,
-        edge,
-      );
-      leaf(
-        f,
-        silver,
-        edge,
-        [d * 0.103, y + 0.03, 0.094],
-        [d * (0.227 + j * 0.032), y + 0.117, -0.152],
-        0.026,
-      );
-    }
-    f.sweep(
-      edge,
-      [
-        [0, -0.447, 0.106, 0.021],
-        [d * 0.146, -0.139, 0.142, 0.042],
-        [d * 0.114, 0.097, 0.143, 0.026],
-      ],
-      6,
-    );
-    brooch(f, edge, gem, d * 0.093, -0.039, 0.174, 0.061, 6);
-    leaf(f, c, edge, [0, -0.371, 0.13], [d * 0.167, 0.078, 0.111], 0.052, lit(gem));
+    Art.legArmor.pinions(f, p, d, p.honor);
+    brooch(f, p.honor.edge, p.honor.gem, d * 0.093, -0.039, 0.174, 0.061, 6);
   }
   function coat(f, p) {
     Art.goldwork.harbor(f, p);

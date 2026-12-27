@@ -24,51 +24,8 @@ Art.goldwork = (() => {
       return value + s * (l + s * (3 * q - 2 * l - r + s * (l + r - 2 * q)));
     });
   }
-  // Author indexed patches inside the existing polished material. The
-  // normals at a rolled rim must agree at the azimuth seam. Give every
-  // patch its own tone for the oxidised hollows beneath the brow and fur.
-  function plate(
-    f,
-    paint,
-    cols,
-    rows,
-    sample,
-    { normal, fast, wrap = false, reverse = false, cap = false } = {},
-  ) {
-    const count = (cols + 1) * (rows + 1);
-    const points = new Array(count),
-      tones = new Array(count);
-    const at = (j, i) => j * (cols + 1) + i;
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= cols; i++) {
-        const v = sample(i, j);
-        points[at(j, i)] = xyz(v);
-        tones[at(j, i)] = max(0.055, v[3] ?? 1);
-      }
-    const bucket = f.start(paint),
-      base = bucket.p.length / 3;
-    Art.contours.relief(bucket, base, cols, rows, normal, fast);
-    const triangle = reverse
-      ? (i, j, k) => bucket.idx.push(base + i, base + k, base + j)
-      : (i, j, k) => bucket.idx.push(base + i, base + j, base + k);
-    const tangent = new T.Vector3(),
-      normalV = new T.Vector3();
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= cols; i++) {
-        const index = at(j, i);
-        const left = i ? i - 1 : wrap ? cols - 1 : 0;
-        const right = i < cols ? i + 1 : wrap ? 1 : cols;
-        tangent.subVectors(points[at(j, right)], points[at(j, left)]);
-        normalV.subVectors(points[at(min(rows, j + 1), i)], points[at(max(0, j - 1), i)]);
-        tangent.cross(normalV).normalize();
-        if (reverse) tangent.negate();
-        f.vertex(bucket, points[index], tangent, i / cols, j / rows, tones[index]);
-        if (i && j) {
-          triangle(index - cols - 2, index - cols - 1, index);
-          triangle(index - cols - 2, index, index - 1);
-        }
-      }
-    if (cap) for (let i = 1; i < cols - 1; i++) triangle(at(rows, 0), at(rows, i), at(rows, i + 1));
+  function plate(f, paint, cols, rows, sample, options) {
+    Art.craft.relief(xyz, f, paint, cols, rows, sample, options);
   }
   // A rim proceeds inward from its buried edges in concentric rings.
   function rim(f, paint, n, profiles, map, fast, options) {

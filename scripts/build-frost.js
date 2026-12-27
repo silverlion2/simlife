@@ -87,6 +87,7 @@ const files = [
     "panoply",
     "physique",
     "goldwork",
+    "leg-armor",
     "attire",
     "trinket",
     "insignia",

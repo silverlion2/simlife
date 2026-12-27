@@ -1362,35 +1362,38 @@ Art.warrior = (() => {
       boot.rock(edge, 0, -0.036, 0.205, 0.107, 0.167, 0.052);
     }
     const foot = new Form();
-    foot.turn(
-      black,
-      0,
-      0,
-      0.067,
-      [
-        [-0.616, 0],
-        [-0.616, 0.13],
-        [-0.585, 0.134],
-        [-0.492, 0.116],
-        [-0.44, 0.074],
-      ],
-      1.831,
-      n,
-    );
-    foot.turn(
-      bootPart.sabaton,
-      0,
-      0,
-      0.15,
-      [
-        [-0.587, 0.13],
-        [-0.53, 0.136],
-        [-0.474, 0.088],
-        [-0.465, 0],
-      ],
-      1.48,
-      n,
-    );
+    if (hero) Art.legArmor.forge(foot, bootPart, d);
+    else {
+      foot.turn(
+        black,
+        0,
+        0,
+        0.067,
+        [
+          [-0.616, 0],
+          [-0.616, 0.13],
+          [-0.585, 0.134],
+          [-0.492, 0.116],
+          [-0.44, 0.074],
+        ],
+        1.831,
+        n,
+      );
+      foot.turn(
+        bootPart.sabaton,
+        0,
+        0,
+        0.15,
+        [
+          [-0.587, 0.13],
+          [-0.53, 0.136],
+          [-0.474, 0.088],
+          [-0.465, 0],
+        ],
+        1.48,
+        n,
+      );
+    }
     if (hero || boss) {
       // Segmented soles and recessed hobnails under the moving foot.
       // Leave the arch unsupported between heel and forefoot.
@@ -1408,35 +1411,11 @@ Art.warrior = (() => {
           }
         }
       }
-      boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
-    }
-    if (hero) {
-      for (let j = 0; j < p.tier; j++) {
-        boot.sweep(
-          edge,
-          [
-            [d * 0.022, -0.181 - j * 0.058, 0.133, 0.011],
-            [d * 0.098, -0.145 - j * 0.071, 0.08, 0.013],
-            [d * (0.121 - j * 0.006), -0.113 - j * 0.085, 0.007, 0.006],
-          ],
-          5,
-        );
-      }
-      for (let j = 0; j < bootPart.tier; j++) {
-        foot.sweep(
-          bootPart.edge,
-          [
-            [-0.116, -0.487 - j * 0.018, 0.145 + 0.046 * j, 0.008],
-            [0, -0.457 - j * 0.016, 0.184 + 0.046 * j, 0.012],
-            [0.116, -0.487 - j * 0.018, 0.145 + 0.046 * j, 0.008],
-          ],
-          5,
-        );
-      }
+      if (!hero) boot.beam(edge, [0, -0.119, 0.157], [0, -0.439, 0.087], 0.018);
     }
     if (stand === 3) {
       const cuff = new Form();
-      Art.attire.stride(cuff, bootPart, d, true, foot);
+      Art.attire.stride(cuff, bootPart, d, true);
       const band = cuff.bake(), shoe = foot.bake();
       Art.physique.boot(band, shoe);
       band.add(shoe);

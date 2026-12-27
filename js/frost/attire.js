@@ -3167,44 +3167,6 @@ Art.attire = (() => {
       }
     }
   }
-  // Overlapping lames follow the boot's elliptical toe cap. Their lower
-  // lips cast a narrow shadow over the next plate. Keep every hinge on
-  // the shoe side of the ankle so the metal never stretches on a heel lift.
-  function instep(shoe, p) {
-    const wing = p.skin === 2;
-    const point = (u, z, lift) => {
-      const width = Math.sqrt(Math.max(0.00038, 0.134 ** 2 - ((z - 0.15) / 1.54) ** 2));
-      const x = width * u;
-      const front = z + (1 - Math.abs(u)) * (wing ? 0.027 : 0.014);
-      const r = Math.hypot(x, (front - 0.15) / 1.48);
-      const y = -0.458 - r * 0.096 - Math.max(0, r - 0.088) * 1.08;
-      return [x, y + lift, front];
-    };
-    const edges = p.skin === 1 ? [0.115, 0.174] : [0.115, 0.181, 0.236, 0.292];
-    for (let j = 1; j < edges.length; j++) {
-      const back = edges[j - 1] - 0.005;
-      const z = edges[j];
-      const arch = (u) => [
-        point(u, back, 0.002),
-        point(u, z - 0.008, 0.012),
-        point(u, z, 0.011),
-        point(u, z, 0.002),
-      ];
-      let left = arch(-1);
-      for (let i = 1; i <= 8; i++) {
-        const right = arch(i / 4 - 1);
-        const panel = j === 1 || (wing && j === 3) ? p.panel : p.steel;
-        for (const [k, paint] of [panel, p.edge, black].entries()) {
-          shoe.face(paint, [left[k], left[k + 1], right[k + 1], right[k]]);
-        }
-        left = right;
-      }
-      for (const d of both) {
-        const [x, y, at] = point(d * 0.75, z - 0.021, 0.012);
-        shoe.rock(p.edge, x, y, at, 0.017, 0.014, 0.017);
-      }
-    }
-  }
   // A mail gusset crosses the actual knee pivot. The metal above it
   // follows the thigh; the rounded poleyn, overlap and calf plates
   // follow the shin. Their rear edges are relieved for a deep step.
@@ -3290,135 +3252,14 @@ Art.attire = (() => {
     }
     shin.sweep(p.edge,lobe.slice(0,5).map(v=>[...v,.0041]),4);
   }
-  function stride(f, p, d, boot, toe = f) {
-    if (boot) seal(f, p, 0, -0.341, 0.147, 0.062);
-    else seal(f, p, 0, -0.039, p.skin === 2 ? 0.273 : 0.215, 0.068);
+  function stride(f, p, d, boot) {
+    // Set the seal in place of the stone. Both pieces may bear a soul,
+    // a regional border and a battle honour at the same time.
+    if (boot) seal(f, p, 0, -0.312, 0.159, p.hallmark ? 0.044 : 0.049);
+    else seal(f, p, 0, -0.024, 0.231, p.hallmark ? 0.049 : 0.056);
     if (!boot && p.honor) Art.insignia.greaves(f, p, d);
-    const { edge, steel, skin, gem, panel } = p;
-    if (boot) {
-      f.turn(
-        steel,
-        0,
-        -0.468,
-        0.008,
-        [
-          [-0.068, 0.12],
-          [0.043, 0.109],
-          [0.121, 0.102],
-          [0.188, 0.125],
-          [0.222, 0.118],
-          [0.221, 0.096],
-          [0.142, 0.084],
-        ],
-        1.051,
-        16,
-      );
-      f.turn(
-        panel,
-        0,
-        -0.326,
-        0.009,
-        [
-          [0, 0.112],
-          [0.01, 0.118],
-          [0.058, 0.131],
-          [0.072, 0.128],
-        ],
-        1.051,
-        16,
-      );
-      f.rod(ink, 0, -0.281, 0.009, 0.184, 0.007, 0.195);
-      for (const j of [-1, 1]) {
-        f.hoop(edge, 0, -0.296 + j * 0.032, 0.012, 0.124 + j * 0.006, 0.008, pi / 2, 0, 0, 16);
-        toe.sweep(
-          edge,
-          [
-            [j * 0.016, -0.491, 0.236, 0.007],
-            [j * 0.113, -0.459, 0.085, 0.008],
-            [j * 0.103, -0.415, -0.032, 0.008],
-            [j * 0.078, -0.383, -0.044, 0.006],
-          ],
-          5,
-        );
-      }
-      for (let i = 0; i < 3; i++) {
-        f.hoop(leather, 0, -0.396 - i * 0.033, 0.018, 0.109, 0.011, pi / 2 + 0.11, 0, 0, 14);
-        f.rock(edge, 0.09 * d, -0.389 - i * 0.033, 0.082, 0.024, 0.022, 0.024);
-      }
-      brooch(f, edge, gem, 0, -0.287, 0.151, 0.035);
-      f = toe;
-      instep(f, p);
-      if (skin === 0) {
-        leaf(f, steel, edge, [0, -0.469, 0.19], [0, -0.583, 0.396], 0.088);
-      } else if (skin === 1) {
-        for (let i = 0; i < 3; i++) {
-          f.turn(
-            steel,
-            0,
-            -0.557 + i * 0.023,
-            0.192 + i * 0.039,
-            [
-              [0, 0.143 - i * 0.016],
-              [0.039, 0.12 - i * 0.014],
-              [0.061, 0],
-            ],
-            1.337,
-            10,
-            0.584,
-          );
-          f.rock(edge, 0.081 * d, -0.482 - i * 0.031, 0.203 + i * 0.042, 0.037, 0.033, 0.032);
-        }
-        f.rod(edge, 0, -0.589, 0.082, 0.294, 0.028, 0.487);
-      } else {
-        for (let j = 0; j < 4; j++)
-          leaf(
-            f,
-            j % 2 ? steel : bright,
-            edge,
-            [d * 0.075, -0.538, 0.051],
-            [d * (0.163 + 0.038 * j), -0.196 - j * 0.06, -0.231],
-            0.041,
-            j === 1 ? lit(gem) : null,
-          );
-        f.rock(lit(gem), d * 0.119, -0.471, 0.058, 0.048, 0.061, 0.047);
-      }
-    } else if (skin === 1) {
-      for (let j = -1; j < 2; j++) {
-        leaf(
-          f,
-          panel,
-          edge,
-          [j * 0.087, -0.18, 0.155],
-          [j * 0.114, 0.139 - 0.06 * Math.abs(j), 0.171],
-          0.066,
-          lit(gem),
-        );
-        f.tip(bright, j * 0.071, -0.217, 0.173, 0.078, 0.233 - Math.abs(j) * 0.067, 0.051, 0, 0, pi);
-      }
-    } else if (skin === 2) {
-      for (let i = 0; i < 4; i++) {
-        leaf(
-          f,
-          panel,
-          bright,
-          [0, -0.146 - i * 0.069, 0.131],
-          [d * (0.19 + i * 0.037), 0.115 - i * 0.097, 0.093],
-          0.04,
-          edge,
-        );
-      }
-      brooch(f, edge, gem, 0, -0.036, 0.241, 0.069);
-    } else
-      leaf(
-        f,
-        p.tailored ? panel : steel,
-        edge,
-        [0, -0.396, 0.1],
-        [0, 0.016, 0.218],
-        0.053,
-        p.tailored ? lit(gem) : edge,
-        0.704,
-      );
+    if (boot) Art.legArmor.ankle(f, p, d);
+    else Art.legArmor.guard(f, p, d);
   }
   function dress(parts, torso, arms, legs, studio = false) {
     const compress = chest(torso, parts[1]);
@@ -3446,9 +3287,7 @@ Art.attire = (() => {
         mount(a.fist, seal, 0, 0.428, 0);
       }
       stride(greaves, parts[11], d, false);
-      const sabaton = new Form();
-      stride(boot, parts[3], d, true, sabaton);
-      mount(legs[j].shoe, sabaton);
+      stride(boot, parts[3], d, true);
       mount(a.upper, shoulder);
       mount(a.lower, forearm);
       mount(legs[j].shin, greaves);

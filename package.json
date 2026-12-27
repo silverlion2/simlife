@@ -27,7 +27,7 @@
     "art:frost:hud": "node scripts/engrave-frost.js",
     "art:frost:troupe": "node scripts/render-frost-troupe.js",
     "art:frost:escorts": "node scripts/render-frost-escorts.js",
-    "test:frost:proportions": "node tests/frost/physique-rigs.js --source && node tests/frost/foe-tailor-rigs.js --source && node tests/frost/vitality-rigs.js --source && node tests/frost/watchful-rigs.js --source && node tests/frost/host-armor-rigs.js --source && node tests/frost/diadem-rigs.js --source",
+    "test:frost:proportions": "node tests/frost/physique-rigs.js --source && node tests/frost/leg-armor-rigs.js --source && node tests/frost/foe-tailor-rigs.js --source && node tests/frost/vitality-rigs.js --source && node tests/frost/watchful-rigs.js --source && node tests/frost/host-armor-rigs.js --source && node tests/frost/diadem-rigs.js --source",
     "test:frost:crowd": "node tests/frost/flank-rigs.js --source --fast && node tests/frost/flank-rigs.js --source && node tests/frost/flank-rigs.js --source --gpu",
     "test:frost:optics": "node tests/frost/waylight-lens.js --source && node tests/frost/vespers-rigs.js --source && node tests/frost/wrought-ui.js --source && node tests/frost/waylight-rigs.js --source --gpu --vaults",
     "test:frost:carillon": "node tests/frost/carillon-rigs.js --source && node tests/frost/carillon-pc.js --source && node tests/frost/carillon-pc.js --source --wide --fine",
