@@ -62,6 +62,47 @@ desktop(
           for (let i = 0; i < 102; i++) a.step(0.025);
           add("rooms", a, () => R.panel(a, {}, u, "rooms", services));
         }
+        // Exercise a chart with no pursuit, all marks lit, each of the
+        // nine possible shared rooms, and the open vault. These are
+        // layout fixtures only. Real rewards are tested in knell-pc.
+        for (let z = 0; z < 3; z++) {
+          for (const state of ["ordinary", "open", "earned", "duel0", "duel1", "duel2"]) {
+            const a = new Frost.World(
+              structuredClone(records),
+              () => {},
+              () => 0.3249,
+            );
+            const u = { ...R.state(), index: z + 1 };
+            const duel = state.startsWith("duel");
+            if (!a.explore(z, 1, state === "ordinary" || state === "open" ? -1 : 0))
+              throw Error("chart fixture");
+            const t = a.trail;
+            if (state !== "ordinary") {
+              for (const r of t.rooms) {
+                r.known = r.visited = true;
+                r.cleared = r.kind !== "vault";
+              }
+              t.visited = 9;
+              t.lamps = 2;
+              t.chest = t.rescued = t.spring = true;
+              if (t.night) {
+                const n = t.night;
+                n.unbound = true;
+                n.state = duel ? "duel" : "quiet";
+                n.path = [];
+                if (duel) {
+                  const id = 3 * z + Number(state.at(-1));
+                  const r = t.rooms[id];
+                  t.active = r.id;
+                  a.h.x = r.x;
+                  a.h.z = r.z;
+                  n.owner = { x: r.x + 1.54, z: r.z - 0.82, hp: 120, stun: 0.247 };
+                }
+              }
+            }
+            add("rooms", a, () => R.panel(a, {}, u, "rooms", services));
+          }
+        }
         window.ferrySheet = (i) => {
           const { key, g, render } = scenes[i];
           const before = JSON.stringify(g.s);
@@ -87,10 +128,29 @@ desktop(
           }
           const outer = content.getBoundingClientRect();
           const defects = [];
+          if (key === "rooms") {
+            const hot = content.querySelector(".ws-stop.active");
+            if (!hot || content.querySelectorAll(".ws-stop").length !== 9) throw Error("room count");
+            const pin = content.querySelector(".kb-pin");
+            if (pin) {
+              const a = pin.getBoundingClientRect();
+              for (const label of content.querySelectorAll(".ws-stop b,.ws-stop .ws-state")) {
+                const b = label.getBoundingClientRect();
+                if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                  defects.push([i, "pin occludes", label.textContent, a.left - b.right, a.top - b.bottom]);
+              }
+            }
+            const first = content.querySelector(".waypoint.beacon:enabled");
+            if (first) {
+              first.dispatchEvent(new Event("pointerenter"));
+              if (!content.querySelector(".ws-reading").textContent.includes("引航灯"))
+                throw Error("no hovered lamp");
+            }
+          }
           for (const el of [
             content,
             ...content.querySelectorAll(
-              ".kb-page,button,.kb-plaque,.kb-reward,.kb-legend,.kb-arch,.ruin-map",
+              ".kb-page,button,.kb-plaque,.kb-reward,.kb-legend,.kb-arch,.ruin-map,.ws-aside,.ws-orders,.ws-reading,.ws-notice,.ws-state,.ws-head",
             ),
           ]) {
             const box = el.getBoundingClientRect();

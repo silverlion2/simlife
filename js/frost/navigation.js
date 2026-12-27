@@ -190,6 +190,11 @@ const FrostMap = (() => {
     c.fillRect(-160, -160, 320, 320);
     const t = game.trail;
     const known = FrostTrail.regions[game.zone].aura;
+    const ink = c.createRadialGradient(0, 0, 16, 0, 0, 148);
+    ink.addColorStop(0, ["#1c2d27", "#2d1b16", "#192632"][game.zone]);
+    ink.addColorStop(1, "#100e11");
+    circle(c, 0, 0, 150, ink, "#665237", 2);
+    for (const r of [46, 99, 137]) circle(c, 0, 0, r, null, "#d3aa7241", 1.5);
     for (const { a, b } of t.spans) {
       const r = t.rooms[a],
         s = t.rooms[b];
@@ -197,44 +202,55 @@ const FrostMap = (() => {
       c.beginPath();
       c.moveTo(...point(r));
       c.lineTo(...point(s));
-      c.lineWidth = 13;
-      c.strokeStyle = "#ad9167";
+      c.lineWidth = 14;
+      c.strokeStyle = "#130f0d";
       c.stroke();
+      c.lineWidth = 10;
+      c.strokeStyle = s.cleared && r.cleared ? "#9cbfb3" : "#b18d58";
+      c.stroke();
+      c.lineWidth = 5;
+      c.setLineDash([2, 4]);
+      c.strokeStyle = "#241919";
+      c.stroke();
+      c.setLineDash([]);
     }
+    const sym = {
+      dock: "港",
+      guard: "哨",
+      spring: "泉",
+      rescue: "援",
+      light: "灯",
+      chest: "宝",
+      vault: FrostTrail.vaultOpen(t) ? "战" : "封",
+    };
     for (const r of t.rooms) {
       const [x, y] = point(r);
       if (!r.known) {
-        circle(c, x, y, 4, "#827368");
+        circle(c, x, y, 6, "#3c3429", "#93836c", 2);
         continue;
       }
-      c.beginPath();
-      c.roundRect(x - 29, y - 29, 58, 58, 9);
-      c.fillStyle = r.cleared ? "#164a43" : r.visited ? "#39272c" : "#2d3541";
-      c.fill();
-      c.strokeStyle = t.active === r.id ? "#ff5433" : r.cleared ? known : r.visited ? "#ef9c64" : "#af9b7e";
-      c.lineWidth = 3;
-      c.stroke();
-      if (t.active === r.id) continue;
-      const sym = {
-        dock: "港",
-        guard: "哨",
-        spring: "泉",
-        rescue: "援",
-        light: "灯",
-        chest: "宝",
-        vault: "印",
-      };
-      c.fillStyle = r.cleared
-        ? "#85fcca"
-        : r.kind === "light"
-          ? "#ffcd5b"
-          : r.kind === "vault"
-            ? "#ffae98"
-            : "#f4e9dd";
+      const fighting = t.active === r.id,
+        lamp = r.kind === "light",
+        door = r.kind === "vault";
+      const edge = fighting ? "#ff6539" : r.cleared ? known : lamp ? "#ffd684" : door ? "#ee9977" : "#bd9d68";
+      const base = r.cleared
+        ? "#122e28"
+        : fighting
+          ? "#451b14"
+          : lamp
+            ? "#41240d"
+            : door
+              ? "#2e191d"
+              : "#201d1e";
+      circle(c, x, y, 31, "#0f0c0d", "#110e0c", 3);
+      circle(c, x, y, 28, base, edge, fighting ? 5 : 3);
+      circle(c, x, y, 23.5, null, edge + "88", 1.2);
+      if (fighting) continue;
+      c.fillStyle = r.cleared ? "#a6ffdf" : lamp ? "#ffde85" : door ? "#ffba95" : "#fff4df";
       c.font = "bold 32px sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText(r.cleared && r.kind !== "dock" ? "✓" : sym[r.kind], x, y + 3);
+      c.fillText(r.cleared && r.kind !== "dock" ? "✓" : sym[r.kind], x, y + 2);
     }
     circle(c, 0, 0, 142, null, "#a38b6499", 2);
     for (let i = 0; i < 48; i++) {
@@ -253,7 +269,7 @@ const FrostMap = (() => {
     const trail = game.trail;
     const place = (p, town) => (trail ? point(p) : game.siege || game.wreck ? ward(p) : at(p, town));
     const id = trail
-      ? [game.zone, trail.seed, trail.visible, !!trail.night].join("/")
+      ? [game.zone, trail.seed, trail.visible, !!trail.night, FrostTrail.vaultOpen(trail)].join("/")
       : game.town
         ? JSON.stringify(game.s.buildings) + Art.posthouse.stamp(game.s)
         : game.zone;

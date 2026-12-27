@@ -63,8 +63,26 @@ async function inspect({ open, ready, act, saved, shot, key, check }) {
   assert.equal(await p.locator(".waypoint").count(), 9);
   assert.equal(await p.locator(".waypoint.beacon:enabled").count(), 2);
   assert((await p.textContent(".kb-status")).includes("离开码头"));
+  const rooms = p.locator(".ws-map"),
+    next = p.locator(".waypoint.beacon").first();
+  await next.focus();
+  assert.match(await p.textContent(".ws-reading"), /引航灯/);
+  assert.equal(await rooms.getAttribute("data-route"), "quiet");
+  assert((await p.getAttribute(".ws-path", "d")).length > 2);
+  await press("ArrowRight");
+  assert(!(await next.evaluate((e) => e === document.activeElement)));
+  const modes = p.locator(".ws-choice button");
+  await modes.last().click();
+  assert.equal(await rooms.getAttribute("data-route"), "direct");
+  await modes.first().click();
+  assert.equal(await rooms.getAttribute("data-route"), "quiet");
+  await next.hover();
   await shot(p, "chart");
-  await p.locator(".waypoint.beacon").first().click();
+  if (wide) await next.click();
+  else {
+    await next.focus();
+    await press("Enter");
+  }
   await p.waitForFunction(() => /追来|灯火|执铃人进场/.test(document.querySelector("#place").textContent));
   check();
   await press("m");

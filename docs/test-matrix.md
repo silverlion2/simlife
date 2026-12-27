@@ -750,4 +750,5 @@ Test every known building footprint, a starting town, a fully built town, narrow
 
 - `npm run test:frost:knell` 检查老档迁移、三地九个指定部位、真实通关、追击路径、桥边撤离、双响交接、致命架挡、满仓与伪造记录。检查真实执铃人模型、铃舌、脱手和预警环，运行 21 种桌面尺寸的海图和夜渡页面，再经键鼠进场并撤回。
 - `npm run test:frost:carillon` 枚举三只铃的 27 种组合。对照铃架、空钩与破甲标记，检查 520 帧铃身和铃舌的摆动、最小间距、声音参数、响应锁、静止时的几何上传和关闭动态反馈。实机流程先赢得三次夜渡，再用鼠标和键盘听遍三只铃，确认可继续前往灯塔，退出后装备与战绩不变。
-- `npm run test:frost:sallet` 检查面部、闭盔、肩甲、背帆与披风在站立、架挡、转向和停步时的轮廓。`node tests/frost/sallet-scenes.js --source --large --spread` 使用同一宽幅镜头拍摄三套护具和后期佩饰，逐顶点检查武器和盾缘进入画幅。
+- `npm run test:frost:sallet` 检查面部、闭盔、肩甲、背帆与披风在站立、架挡、转向和停步时的轮廓。`node tests/frost/sallet-scenes.js --source --large --spread` 使用同一宽幅镜头拍摄三套护具和后期佩饰，逐顶点检查武器和盾缘进入画幅。用 `node tests/frost/quay-scenes.js --source --wide --fine --lineup` 在未建档时切换七种武器，对照星杖与长剑的近景姿势。
+- `node --test tests/frost/voyage.test.js` 用不同地图和清理进度对照 6,480 组路径、可行绕路和平直长桥。每个拐点均按实际移动边界复验。`node tests/frost/knell-layout.js --source` 覆盖 21 种尺寸与 42 种状态，包括 9 个房间逐一遇敌，检查铃标、房名和当前位置的间距。`knell-pc.js` 在小窗口用回车、在宽窗口用鼠标启动路线。

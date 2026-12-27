@@ -2745,7 +2745,8 @@
         return;
       case "travel": {
         const room = game.trail?.rooms[n];
-        if (room?.known && T.travel(game, room)) close();
+        const careful = el.content.querySelector(".ws-map")?.dataset.route === "quiet";
+        if (room?.known && T.travel(game, room, careful)) close();
         return;
       }
       case "berth":

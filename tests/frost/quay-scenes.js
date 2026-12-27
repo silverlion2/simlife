@@ -83,6 +83,21 @@ async function inspect({ open, shot, ready, context, saved, check, act, origin, 
   await layout();
   await scene("01-east-pier");
   const initial = await look("apply").boundingBox();
+  if (process.argv.includes("--lineup")) {
+    for (const id of [1, 2, 3, 4, 5, 6, 0]) {
+      await key(String(id + 1));
+      await layout();
+      assert.equal(await look("blade:" + id).getAttribute("aria-pressed"), "true");
+      await scene("line-" + id);
+      if (![0, 4].includes(id)) continue;
+      await look("portrait").click();
+      await layout();
+      await scene("line-" + id + "-ease");
+      await look("rack").click();
+    }
+    assert.equal(await saved(page), null, "a fitting must not spend the first voyage");
+    return;
+  }
   if (full) {
     for (const [digit, id] of [
       ["6", "02-halberd"],

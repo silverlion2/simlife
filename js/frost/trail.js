@@ -162,7 +162,7 @@ const FrostTrail = (() => {
     }
     return true;
   }
-  function path(t, from, to) {
+  function path(t, from, to, clearedOnly = false) {
     if (!Number.isFinite(to.x) || !Number.isFinite(to.z)) return [];
     const start = nearest(t, from.x, from.z);
     const room = t.active < 0 ? nearest(t, to.x, to.z) : t.rooms[t.active];
@@ -172,7 +172,9 @@ const FrostTrail = (() => {
           x: room.x + Math.max(-5.49, Math.min(5.49, to.x - room.x)),
           z: room.z + Math.max(-5.49, Math.min(5.49, to.z - room.z)),
         };
-    if (line(t, from, end)) return [end];
+    const allows = (id) => !clearedOnly || id === room.id || id === start.id || t.rooms[id].cleared;
+    const clear = (a, b) => line(t, a, b) && (!clearedOnly || trace(t, a, [b]).every(allows));
+    if (clear(from, end)) return [end];
     const queue = [[start.id]],
       seen = new Set([start.id]);
     for (let i = 0; i < queue.length; i++) {
@@ -184,24 +186,59 @@ const FrostTrail = (() => {
         const points = [];
         let p = from;
         for (let j = 0; j < list.length; j++) {
-          if (j < list.length - 1 && line(t, p, list[j + 1])) continue;
+          if (j < list.length - 1 && clear(p, list[j + 1])) continue;
           p = list[j];
           points.push(p);
         }
         return points;
       }
       for (const next of t.rooms[id].links)
-        if (!seen.has(next)) {
+        if (!seen.has(next) && allows(next)) {
           queue.push([...chain, next]);
           seen.add(next);
         }
     }
     return [];
   }
-  function travel(g, target) {
+
+  // Follow the very same segments that will be consumed by the walking
+  // controller. A long straight span can cross a room without having an
+  // intermediate waypoint. Never infer the itinerary just from endpoints.
+  function trace(t, from, points) {
+    const ids = [nearest(t, from.x, from.z).id];
+    let p = from;
+    for (const q of points) {
+      const steps = Math.max(1, Math.ceil(distance(p, q) * 4));
+      for (let i = 1; i <= steps; i++) {
+        const a = i / steps;
+        const id = nearest(t, p.x + (q.x - p.x) * a, p.z + (q.z - p.z) * a).id;
+        if (ids[ids.length - 1] !== id) ids.push(id);
+      }
+      p = q;
+    }
+    return ids;
+  }
+  // Map travel may take a longer chain of cleared rooms. A locked
+  // vault, a live fight and unused provisions are all valid reasons
+  // for leaving a short cut untouched. The destination is exempt.
+  function journey(t, from, target, careful = false) {
+    const direct = path(t, from, target);
+    let points = direct;
+    const ids = trace(t, from, direct);
+    let diverted = false;
+    if (careful && ids.slice(1, -1).some((id) => !t.rooms[id].cleared)) {
+      const cleared = path(t, from, target, true);
+      if (cleared.length) {
+        points = cleared;
+        diverted = true;
+      }
+    }
+    return { points, ids: diverted ? trace(t, from, points) : ids, diverted };
+  }
+  function travel(g, target, careful = false) {
     const t = g.trail;
     if (!t || t.active >= 0 || g.result) return false;
-    const points = path(t, g.h, target);
+    const points = careful ? journey(t, g.h, target, true).points : path(t, g.h, target);
     if (!points.length) return false;
     g.target = points.shift();
     t.path = points;
@@ -467,6 +504,7 @@ const FrostTrail = (() => {
     inside,
     line,
     path,
+    journey,
     travel,
     scout,
     clear,

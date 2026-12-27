@@ -325,3 +325,86 @@ test("ordinary play does not advance a voyage, a defeat loses one life, an inval
   assert.equal(a.voyage, null);
   assert.deepEqual(check(g.s), g.s);
 });
+
+test("map routes follow the walked spans, including skipped centres and optional cleared detours", () => {
+  let detours = 0,
+    shortcuts = 0,
+    noBypass = 0;
+  // Check twelve different progress states per coastline, with and
+  // without two collinear bridges compressed into a single command.
+  for (let seed = 0; seed < 60; seed++) {
+    const t = T.make(seed % 3, seed * 83723);
+    const quiet = (start, end) => {
+      const queue = [start],
+        seen = new Set(queue);
+      for (const k of queue) {
+        if (k === end) return true;
+        for (const j of t.rooms[k].links)
+          if (!seen.has(j) && (j === end || t.rooms[j].cleared)) {
+            seen.add(j);
+            queue.push(j);
+          }
+      }
+      return false;
+    };
+    for (let step = 0; step < 12; step++) {
+      for (const r of t.rooms) r.cleared = (r.id * 17 + seed + step * 7) % 13 < step;
+      const from = t.rooms[(step * 5 + seed) % 9];
+      const before = JSON.stringify(t);
+      for (const to of t.rooms) {
+        const direct = T.journey(t, from, to);
+        const via = T.journey(t, from, to, true);
+        assert.deepEqual(direct.points, T.path(t, from, to));
+        const risky = direct.ids.slice(1, -1).some((k) => !t.rooms[k].cleared);
+        assert.equal(via.diverted, risky && quiet(from.id, to.id));
+        if (risky && !via.diverted) noBypass++;
+        if (via.diverted) detours++;
+        else assert.deepEqual(via, direct);
+        if (direct.ids.length > direct.points.length + 1) shortcuts++;
+        if (quiet(from.id, to.id)) assert(via.ids.slice(1, -1).every((k) => t.rooms[k].cleared));
+        for (const route of [direct, via]) {
+          assert.equal(route.ids[0], from.id);
+          assert.equal(route.ids.at(-1), to.id);
+          for (let i = 1; i < route.ids.length; i++)
+            assert(t.rooms[route.ids[i - 1]].links.includes(route.ids[i]));
+          let u = from;
+          for (const v of route.points) {
+            assert(T.line(t, u, v));
+            u = v;
+          }
+        }
+        const g = { trail: t, h: from, emit() {} };
+        assert(T.travel(g, to, true));
+        assert.deepEqual([g.target, ...t.path], via.points);
+        t.path = [];
+      }
+      assert.equal(JSON.stringify(t), before);
+    }
+  }
+  assert(detours > 50 && noBypass > 100 && shortcuts > 100);
+});
+test("a crossing can be replanned in either direction until a room closes", () => {
+  const t = T.make(2, 62);
+  for (const s of t.spans)
+    for (const u of [-0.46, 0.05, 0.49]) {
+      const from = { x: s.x + (s.vertical ? 0 : u), z: s.z + (s.vertical ? u : 0) };
+      for (const r of t.rooms) {
+        let p = from;
+        const walk = T.journey(t, from, r, true);
+        for (const q of walk.points) {
+          assert(T.line(t, p, q));
+          p = q;
+        }
+        assert.equal(walk.ids.at(-1), r.id);
+      }
+    }
+  t.active = 6;
+  const g = {
+    trail: t,
+    h: t.rooms[6],
+    emit() {
+      throw Error("travelled while sealed");
+    },
+  };
+  assert.equal(T.travel(g, t.rooms[7], true), false);
+});

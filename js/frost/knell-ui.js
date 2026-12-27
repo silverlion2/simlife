@@ -154,9 +154,13 @@ const FrostKnellUI = (() => {
     const p = marker(n);
     const coord = (v) => 150 + v * 6.25;
     const x = coord(p.x),
-      z = coord(p.z);
-    const d = n.path.map((id) => "L" + coord(t.rooms[id].x) + " " + coord(t.rooms[id].z)).join(" ");
-    const glyph = `<span class="kb-pin" style="--bx:${x / 3}%;--bz:${z / 3}%" aria-label="执铃人">${bell()}</span>`;
+      z = coord(p.z) - 6;
+    const d = n.path.map((id) => "L" + coord(t.rooms[id].x) + " " + (coord(t.rooms[id].z) - 6)).join(" ");
+    const near = T.nearest(t, p.x, p.z);
+    const chamber = Math.max(Math.abs(p.x - near.x), Math.abs(p.z - near.z)) < T.half;
+    const anchorX = chamber ? coord(near.x) : x;
+    const anchorZ = chamber ? coord(near.z) - 6 : z;
+    const glyph = `<span class="kb-pin" style="--bx:${anchorX / 3}%;--bz:${anchorZ / 3}%" aria-label="执铃人">${bell()}</span>`;
     return (
       `<svg viewBox="0 0 300 300" preserveAspectRatio="none" class="kb-track" aria-hidden="true">
       <path d="M${x} ${z} ${d}"/></svg>` + glyph

@@ -169,59 +169,6 @@ const FrostChronicle = (() => {
       true,
     );
   }
-  function rooms(g, { btn, title }) {
-    const t = g.trail;
-    const region = T.regions[t.region];
-    const steps = t.spans
-      .map(({ a, b }) => {
-        if (!t.night && !t.rooms[a].visited && !t.rooms[b].visited) return "";
-        return `<path d="M${(a % 3) * 100 + 50} ${Math.floor(a / 3) * 100 + 50} L${(b % 3) * 100 + 50} ${Math.floor(b / 3) * 100 + 50}"/>`;
-      })
-      .join("");
-    const here = T.nearest(t, g.h.x, g.h.z);
-    const cells = t.rooms
-      .map((r) => {
-        const hot = here.id === r.id;
-        const known = r.known;
-        const label =
-          r.kind === "rescue" && r.cleared
-            ? "已解救"
-            : r.kind === "vault" && T.vaultOpen(t)
-              ? region.keeper
-              : T.kinds[r.kind][0];
-        const status = hot ? "当前位置" : r.cleared ? "✓ 已探索" : r.visited ? "已到达" : "可前往";
-        return btn(
-          "travel:" + r.id,
-          known ? `<b>${label}</b><small>${status}</small>` : "?",
-          "waypoint" +
-            (hot ? " active" : "") +
-            (r.cleared ? " lit" : "") +
-            (r.kind === "light" && known ? " beacon" : ""),
-          !known || t.active !== -1,
-        );
-      })
-      .join("");
-    const fight = t.active !== -1;
-    const advice = t.night ? FrostKnellUI.guidance(g) : fight
-      ? "出口暂时封闭。击败房间中的敌人后可以继续行进。"
-      : t.lamps === 2
-        ? "两盏引航灯都亮了。前往北面的封印厅，靠近中心的圆环。"
-        : "点击已知房间自动沿桥行走。靠近中心可以取用清泉或打开沉箱。";
-    title(
-      (t.night ? "夜渡 · " : "") + region.name,
-      `<div class="ruin-layout">
-     <div class="ruin-map" style="--tone:${region.aura}"><svg viewBox="0 0 300 300" preserveAspectRatio="none">${steps}</svg>${cells}${FrostKnellUI.map(t)}</div>
-     <aside><h2>引航灯　${t.lamps} / 2</h2>
-     ${t.night ? `<b class="kb-status">${FrostKnellUI.phase(g)}</b>` : ""}
-     <p>${advice}</p>
-     <div class="log-count"><span>探索 <b>${t.visited}/9</b></span><span>击杀 <b>${g.summary.kills}</b></span></div>
-     <small>${t.rescued ? "✓ " + region.ally + " 正在提供弩箭支援" : "解救" + region.ally + "可获得弩箭支援。"}</small>
-     <small>${t.chest ? "✓ 沉箱已开启" : "沉箱含稀有以上装备和金币。"}</small>
-     <small>${t.spring ? "✓ 清泉已使用" : "清泉可回满生命和魔力，并补充一瓶药剂。"}</small>
-     <div class="pair">${btn("leave", "离开遗迹")}${btn("close", fight ? "继续战斗" : "继续探索", "primary")}</div></aside></div>`,
-      true,
-    );
-  }
   function studio(label, tools, caption = "") {
     return `<section class="showpiece">${tools}
        <canvas id="blueprint" width="1100" height="999" tabindex="0" aria-label="${label}，拖动或用方向键旋转"></canvas>
@@ -487,7 +434,7 @@ const FrostChronicle = (() => {
         else chart(g, ui, h);
         break;
       case "rooms":
-        rooms(g, h);
+        FrostWaystones.panel(g, h);
         break;
       case "ledger":
         ledger(g, h);
