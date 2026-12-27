@@ -52,6 +52,8 @@
 
 [![炉王举起重锤，炉门挡在身前](docs/screenshots/chain-regent.webp)](docs/screenshots/chain-regent.webp)
 
+[近看炉王的甲扣](docs/screenshots/hinge-break.webp)　第一枚扣铆已经飞离肩座，胸前的炉心还在转动。
+
 ## 霜港内外
 
 东码头、霜港城和下方的暮林遭遇战来自同一名新建的一级骑士。其余地区用战役存档拍摄。
