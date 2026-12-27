@@ -40,9 +40,9 @@
 4. **两边一起打**　右键点左下角的远征牌，打开画中画。亲自打首领取装备和魂核，小队沿途带回松珀、焰钢、月砂或潮珠。按 P 调路线、安排编队，或让小队休整。
 5. **建城与远航**　回港按 B 设计建筑，再按 W 走上街头。F6 展开南堤街区，拖出道路、安排民居与工坊。两岸共用一套仓库和人手。按 N 看海图，X 到船坞掌舵。
 
-![横版小队在松影哨道掩护路人](docs/screenshots/first-watch.webp)
+![松影哨道，跟拍罗安挥剑命中斧卫](docs/screenshots/pine-break.webp)
 
-同一场自动远征的[举剑](docs/screenshots/pine-arc.webp)、[命中](docs/screenshots/first-watch.webp)与[拾取松珀](docs/screenshots/pine-spoils.webp)。按 P 可以把哨道画面放大，收回小窗后小队照常战斗。
+按 P 打开远征，按 F2 跟拍交锋，再按一次看[同一刻的全景](docs/screenshots/first-watch.webp)。按 Esc 收起大画面，小队照常战斗。这一剑之前的[起手](docs/screenshots/pine-arc.webp)和击破后[拾取松珀](docs/screenshots/pine-spoils.webp)都来自这场远征。
 
 ## 从刀刃看过去
 
@@ -227,7 +227,7 @@
 
 [![燎骨熔炉回看，敌人的钢制肩甲被击落](docs/screenshots/shoulder-iron.webp)](docs/screenshots/shoulder-iron.webp)
 
-同样是肩部中招，切到侧面能看到[暮林斧卫的木甲](docs/screenshots/shoulder-grove.webp)和[王庭守卫的晶石护肩](docs/screenshots/shoulder-rime.webp)。
+同样是肩部中招，切到侧面能看到[暮林斧卫的木甲](docs/screenshots/shoulder-grove.webp)和[王庭守卫的晶石护肩](docs/screenshots/shoulder-rime.webp)。按 V 可以[单独观察斧卫](docs/screenshots/shoulder-alone.webp)，看它受击时如何弯膝稳住身体。
 
 想看正式战斗，在 Esc →「键鼠与战场」→「三地秘境回看」选择「记录当前波次」。进入暮林遗迹、燎骨熔炉或永夜王庭，击倒一个敌人后按 F3，再按 ↑ 和 C。转到背后看敌人失衡、护甲飞脱和武器落地。这个选项默认关闭，只记在当前电脑上。
 
