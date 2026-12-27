@@ -59,17 +59,52 @@ async function recovery(app, executablePath, args, env) {
   console.log("Renderer recovered to the harbour with the saved expedition.");
 }
 
+// Measure Electron's own work area, including decorations in the outer
+// bounds. Fractional OS scaling can round an edge out by one logical pixel.
+async function checkDesktop(app, page, capture) {
+  const { area, bounds, size, factor } = await app.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    const bounds = win.getBounds();
+    return {
+      bounds,
+      area: screen.getDisplayMatching(bounds).workArea,
+      size: win.getContentSize(),
+      factor: win.webContents.getZoomFactor(),
+    };
+  });
+  const fits =
+    bounds.x >= area.x - 1 &&
+    bounds.y >= area.y - 1 &&
+    bounds.x + bounds.width <= area.x + area.width + 1 &&
+    bounds.y + bounds.height <= area.y + area.height + 1;
+  assert(fits, "Game beyond desktop " + JSON.stringify({ bounds, area }));
+  const [width, height] = await page.evaluate(() => [innerWidth, innerHeight]);
+  assert(width >= 959 && height >= 539, "Clipped controls " + [width, height]);
+  assert(Math.abs(width * factor - size[0]) < 2 && Math.abs(height * factor - size[1]) < 2);
+  if (capture) {
+    const png = await app.evaluate(async ({ BrowserWindow }) => {
+      // Browser screenshots can include padding outside the real pixels
+      // of a zoomed window. Read the composited surface from Electron.
+      const image = await BrowserWindow.getAllWindows()[0].capturePage();
+      return image.toPNG().toString("base64");
+    });
+    fs.writeFileSync(capture, Buffer.from(png, "base64"));
+  }
+}
+
 async function test() {
   const root = path.resolve(__dirname, "../..");
   const out = path.join(root, "artifacts/frost");
   fs.mkdirSync(out, { recursive: true });
   const profile = fs.mkdtempSync(path.join(out, "electron-profile-"));
   const checkRecovery = process.argv.includes("--recovery");
-  const packaged = process.argv.slice(2).find((a) => a !== "--recovery");
+  const dense = process.argv.includes("--hidpi");
+  const packaged = process.argv.slice(2).find((a) => a !== "--recovery" && a !== "--hidpi");
   const executablePath = packaged ? path.resolve(packaged) : require("electron");
   const args = ["--host-rules=MAP * ~NOTFOUND", "--disable-background-networking"];
   if (process.platform === "linux" && process.env.CI)
     args.push("--no-sandbox", "--enable-unsafe-swiftshader");
+  if (dense) args.push("--force-device-scale-factor=1.5");
   if (!packaged) args.push(root);
   const env = { ...process.env, SIMLIFE_TEST_USER_DATA: profile };
   let app;
@@ -92,6 +127,23 @@ async function test() {
     page.on("pageerror", (err) => errors.push(err.message));
     await loaded();
     assert.match(await page.title(), /霜港/);
+    await checkDesktop(app, page, dense ? path.join(out, "electron-desk.png") : null);
+    if (dense) {
+      for (const fullscreen of [true, false]) {
+        await page.keyboard.press("F11");
+        await page.waitForFunction((target) => !!document.fullscreenElement === target, fullscreen);
+        await page.click("#expedition");
+        await page.waitForSelector("#partyStage");
+        await page.keyboard.press("F2");
+        await page.waitForSelector('#partyStage[data-lens="follow"]');
+        await page.click(".party-lens");
+        await page.waitForSelector('#partyStage[data-lens="wide"]');
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#window", { state: "hidden" });
+      }
+      await checkDesktop(app, page);
+    }
     await page.click("#expedition");
     await page.click('[data-act="recruit"]');
     const playing = (i) =>

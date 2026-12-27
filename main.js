@@ -55,6 +55,39 @@ if (primary && Number.isInteger(steamAppId) && steamAppId > 0) {
   }
 }
 
+// Electron's window bounds and the work area use logical desktop pixels.
+// Keep the native frame inside the work area, including the taskbar. A
+// high-DPI desktop may have less room than the smallest supported stage.
+/** @param {import('electron').BrowserWindow} win */
+function fitGameWindow(win) {
+  const { screen } = require('electron');
+  const bounds = win.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const minWidth = Math.min(960, area.width);
+  const minHeight = Math.min(540, area.height);
+  win.setMinimumSize(minWidth, minHeight);
+  const width = Math.max(minWidth, Math.min(bounds.width, area.width));
+  const height = Math.max(minHeight, Math.min(bounds.height, area.height));
+  const x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - width));
+  const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
+  if (width !== bounds.width || height !== bounds.height || x !== bounds.x || y !== bounds.y)
+    win.setBounds({ x, y, width, height });
+
+  // Scale both the canvas and its HTML controls at the browser boundary,
+  // so picking, tooltips and the text cursor use the same coordinates.
+  // Restore native density after a resize or F11.
+  const fit = () => {
+    if (win.isDestroyed() || win.isMinimized() || win.webContents.isDestroyed()) return;
+    const [w, h] = win.getContentSize();
+    if (!w || !h) return;
+    const factor = Math.max(0.25, Math.min(1, w / 960, h / 540));
+    if (Math.abs(factor - win.webContents.getZoomFactor()) > 0.00001)
+      win.webContents.setZoomFactor(factor);
+  };
+  win.webContents.on('dom-ready', fit);
+  win.on('resize', fit);
+}
+
 function createWindow() {
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -63,8 +96,7 @@ function createWindow() {
       backgroundColor: '#08141e',
       autoHideMenuBar: true,
       useContentSize: true,
-      minWidth: 960,
-      minHeight: 600,
+      show: false,
     } : {}),
     icon: classic ? undefined : path.join(__dirname, 'assets', 'frost', 'compass.png'),
     webPreferences: {
@@ -79,7 +111,11 @@ function createWindow() {
   mainWindow.once('closed', () => {
     if (active === mainWindow) active = null;
   });
-  if (!classic) mainWindow.setMenu(null);
+  if (!classic) {
+    mainWindow.setMenu(null);
+    fitGameWindow(mainWindow);
+    mainWindow.show();
+  }
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', event => event.preventDefault());
 
