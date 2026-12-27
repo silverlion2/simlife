@@ -4048,6 +4048,7 @@
     else if (el.win.classList.contains("inspecting")) examine(false);
     else if (screen === "bag" && tab === 1 && wardrobe.hunt)
       act(wardrobe.hunt.ask ? "markCancel" : "markBack");
+    else if (screen === "bag" && tab === 5 && L.stepBack(wardrobe, act)) return;
     else if (screen === "bag" && tab === 4 && wardrobe.fitting) act("tailorBack");
     else if (screen === "bag" && tab === 0 && wardrobe.likeness) act("portraitBack");
     else if (screen === "bag" && tab === 0 && wardrobe.livery) act("dressBack");
