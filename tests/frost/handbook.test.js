@@ -33,6 +33,9 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.deepEqual(H.find(rows, "<input>"), []);
   assert.equal(H.find(rows, "换电脑")[0].name, "换电脑");
   assert.match(H.find(rows, "夜渡 追击")[0].body, /<kbd>N2<\/kbd>/);
+  assert.match(H.find(rows, "荆轮回旋 破招")[0].body, /<kbd>N2<\/kbd>/);
+  for (const { name } of require("../../js/frost/regalia").reprises)
+    assert.equal(H.find(rows, name)[0].name, "四阶再袭");
   assert.match(H.find(rows, "折星铃")[0].body, /三孔/);
   assert.match(H.find(rows, "九室 绕行")[0].body, /优先避战/);
   for (const row of rows) assert.equal(H.find(rows, row.name)[0].name, row.name);
