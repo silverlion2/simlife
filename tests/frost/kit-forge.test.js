@@ -97,6 +97,30 @@ test("a hunt follows the intended staff page, not live bow talents or an obsolet
   round(s);
 });
 
+test("a shoulder plate that helps against a guard can be worse against the next boss", () => {
+  const g = P.voyage(1, undefined, undefined, false, true);
+  const s = g.s;
+  assert(K.save(g, 0, "返航"));
+  const piece = s.bag.find((p) => p.slot === 5 && p.name === "赤锋·狼首肩铠");
+  assert(piece);
+  const guard = compare(g, piece);
+  const boss = compare(g, piece, "boss");
+  const hint = K.recommend(g, piece, "boss");
+  assert(guard.row.scores[0] > guard.list.scores[0]);
+  assert(boss.row.scores[0] < boss.list.scores[0]);
+  assert.deepEqual([hint.zone, hint.which, hint.old], [H.focus(g), 0, worn(g)[0]]);
+  assert.equal(hint.next, boss.row.scores[0]);
+  assert.equal(hint.delta, hint.next - hint.old);
+  const original = s.equip[5];
+  assert(K.replace(g, boss));
+  assert.equal(s.equip[5], original);
+  assert(K.apply(g, 0));
+  assert.equal(s.equip[5], piece);
+  assert.equal(worn(g)[0], hint.next);
+  assert.equal(A.estimate(g.attributes, D.preview(s)).dps, guard.row.scores[0]);
+  round(s);
+});
+
 test("a paid +8 hammer first loses to its replacement at +3, without altering the actual transaction", () => {
   const { g, s, piece, test: t } = smith();
   const before = structuredClone(s);
