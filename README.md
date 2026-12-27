@@ -169,6 +169,8 @@ git -C FrostHarbor-PC lfs pull
 
 [![战功甲饰在肩缘、盔冠、胸口和盾面的变化](docs/screenshots/gilt-plate.webp)](docs/screenshots/gilt-plate.webp)
 
+议事厅升到二级、打通暮林后，回城按 **F4**。在[甲潮试探](docs/screenshots/outer-front.webp)中抵御三波进攻，至少保住两闸，[首次获胜就能解锁锯潮肩甲](docs/screenshots/outer-prize.webp)。这位骑士选了珊瑚色，还花了一枚铜螺和一批物资，[把西闸重弩台升到了二级](docs/screenshots/outer-west.webp)。重新打开游戏，在「穿戴中 → 战功甲饰」仍能看到[那对珊瑚色肩甲](docs/screenshots/outer-plate.webp)。
+
 [护膝和靴面的正面细节](docs/screenshots/boot-front.webp)　·　[侧看叠甲、靴扣与羽翼](docs/screenshots/boot-side.webp)
 
 战靴和胫甲可以分开搭配。铁匠铺能替换鞋底，试穿时翻到底面，可以看清冰爪和鞋钉。
