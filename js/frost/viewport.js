@@ -113,6 +113,7 @@ const FrostViewport = (() => {
     const signs = ["enter", "smith", "postSign", "hail"].map((id) => ({
       el: hud.querySelector("#" + id),
       anchor: id === "hail" ? 1 : 0.5,
+      size: { width: 0, height: 0 },
     }));
     let stage, barriers;
     function arrange() {

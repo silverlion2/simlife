@@ -77,7 +77,7 @@ const FrostThreshold = (() => {
     paint(".threshold-goal", goal);
     paint(".threshold-hint", hint);
     paint(".threshold-party", c.paused ? "横版小队正在休整" : F.jobs[F.route(c)].name + "　·　小队远征中");
-    assembling(el, view.garrison);
+    assembling(el, view?.garrison);
     el.hidden = false;
   }
   function assembling(el, cast) {

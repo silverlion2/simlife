@@ -2023,10 +2023,14 @@ const Expedition = (() => {
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     canvas.dataset.route = String(route);
   };
-  paint.ready = (progress) => {
+  // Decode postcards immediately. On the first visit give the harbor
+  // textures priority, then warm the large sheets while the town and
+  // character are being built. Standalone rehearsals can start at once.
+  paint.ready = (progress, harbor) => {
     const sheets = [...backgrounds, ...troupe, drakes, hides, FrostRescue.sheet];
     return Promise.all(
       sheets.map(async (image) => {
+        if (harbor && !backgrounds.includes(image)) await harbor;
         await image.decode();
         progress?.(sheets.length);
       }),

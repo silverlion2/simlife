@@ -931,3 +931,9 @@ The expedition atlas baker samples the visible mesh at the same thirteen heights
 The local `frost.pc.v1` setting `review` defaults to 0. The practice range always records. The optional field recorder uses the encounter created by `FrostArena.profile`, so it follows the ordinary and guided paths through the first three regions. It observes poses already submitted to the renderer. It leaves input scheduling, hit stop, damage, the reward generator and the saved World unchanged.
 
 A fall still runs in the existing timed effects list. On expiry the recorder detaches its model until the next take. F3 can put that model back into the scene for an earlier frame. It never returns to the live opponent map. The timeline's Tab and V selectors include a defeated enemy only while its pose is visible. A fresh wave, changed hero rig, reset or disabled recording releases the retained models. Transforms, cloth and effects share the existing limit of 244 samples, four seconds of action and a 24 MiB payload estimate. That estimate excludes active render resources and retained meshes. Loose rigid pieces store each trajectory as matrices over fixed local vertices.
+
+### 进港时的显示和存档
+
+先解码 14 张港城材质与 4 张横版背景。港城材质就绪后，场景和骑士装配与其余横版图集的解码并行。两个过程都完成才启用键鼠和保存。任一图集损坏，显示重新载入按钮，释放该窗口的写入权，保留旧记录。单独运行横版演练时仍能独立等待全部素材。
+
+港城入口、铁匠铺、驿站和街坊姓名用建模位置投影。`FrostViewport.townSigns` 只在界面尺寸变化时测量固定面板。镜头平移或街坊走动时，先保留原位置，有遮挡再沿控件边界寻找最近的空位。偏移只属于可点击的标牌，透视、地面选点和人物寻路继续用世界坐标。

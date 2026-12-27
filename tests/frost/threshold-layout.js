@@ -36,6 +36,11 @@ desktop(
         ...[0, 1, 2].flatMap((zone) =>
           [true, false].map((k) => [{ zone, kindling: k }, Frost.zones[zone].name]),
         ),
+        [
+          { zone: 1, kindling: true },
+          Frost.zones[1].name,
+          { garrison: { pending: true, count: 4, total: 8 } },
+        ],
         [{ zone: -1, town: true }, "霜港城"],
         [{ zone: -1, town: true }, "城建规划", { build: true }],
         [{ zone: -1, town: true }, "南岸　·　极光与钟声", { build: true, vantage: 4 }],
@@ -50,13 +55,18 @@ desktop(
           Frost.zones[zone].name,
         ]),
       ];
-      for(let level=0;level<3;level++)cases.push([{zone:2,rank:level+1,prism:{level}},"逆光镜厅 · "+FrostPrism.tiers[level]]);
+      for (let level = 0; level < 3; level++)
+        cases.push([{ zone: 2, rank: level + 1, prism: { level } }, "逆光镜厅 · " + FrostPrism.tiers[level]]);
       window.place = (i) => {
         const [params, title, view] = cases[i];
         const state = { s, rank: 12, ...params };
         const before = JSON.stringify(state);
         FrostThreshold.show(el, title, state, view);
         if (before !== JSON.stringify(state)) throw Error("mutated route");
+        const party = el.querySelector(".voyage");
+        if (party.classList.contains("counting") !== !!view?.garrison?.pending) throw Error("stale counter");
+        if (party.style.getPropertyValue("--seen") !== (view?.garrison?.pending ? "0.5" : ""))
+          throw Error("stale or incorrect formation progress");
         const content = el.innerText;
         if (!content.includes(title) || /undefined|NaN|null/.test(content))
           throw Error("missing title " + content);
@@ -85,6 +95,7 @@ desktop(
     });
     let count = 0;
     for (const [width, height] of [
+      [960, 540],
       [960, 600],
       [1024, 768],
       [1280, 720],
@@ -109,7 +120,7 @@ desktop(
         width === 960 && height === 600
           ? [2, 7, 9, 11, 23]
           : width === 1280 && height === 720
-            ? [0, 2, 4, 6, 10, 11, 12, 13, 14, n-3, n-2, n-1]
+            ? [0, 2, 4, 6, 10, 11, 12, 13, 14, n - 3, n - 2, n - 1]
             : width === 3440
               ? [4]
               : [];

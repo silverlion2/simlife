@@ -186,7 +186,7 @@
     [392, 587, 784, 988].forEach((n, i) => note(n, n, 0.52, "sine", 0.055, 0.09 * i));
   }
   function save() {
-    if (corrupt || conflict || !s || arrival?.fresh) return false;
+    if (stopped || corrupt || conflict || !s || arrival?.fresh) return false;
     try {
       records.put(localStorage, s);
       storageError = false;
@@ -5244,14 +5244,27 @@
     viewpoint(4);
     view.cameraStep(1);
   }
+  const decode = FrostThreshold.progress($("#loading"));
+  let partyReady;
+  function missingArt() {
+    owner?.release();
+    failure("场景资源未能载入。请检查游戏文件是否完整。");
+  }
   try {
-    const decode = FrostThreshold.progress($("#loading"));
-    await Promise.all([Art.ready(decode.town), Expedition.ready(decode.road)]);
-    decode.complete();
+    const harbor = Art.ready(decode.town);
+    // Observe both rejections now. An occupied save or a failed WebGL
+    // context can return before this game gets a chance to use the road.
+    partyReady = Expedition.ready(decode.road, harbor).then(
+      () => true,
+      (err) => {
+        console.error(err);
+        return false;
+      },
+    );
+    await harbor;
   } catch (err) {
     console.error(err);
-    failure("场景资源未能载入。请检查游戏文件是否完整。");
-    return;
+    return missingArt();
   }
   try {
     let locks;
@@ -5261,7 +5274,7 @@
       blockWriting(false);
       return;
     }
-    $("#loading small").textContent = "正在点亮港口灯火…";
+    // Leave the progress count visible until the last sheet is ready.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const now = Date.now();
     const recovery = new URLSearchParams(location.search).get("recovery") === "port";
@@ -5322,7 +5335,11 @@
     };
     view.pc = pc;
     view.shotPoint = shotPoint;
-    await view.primeHarbor();
+    // Do not bind any controls or commit this profile until all assets
+    // have been verified. The town can initialize alongside the troupe.
+    const [loaded] = await Promise.all([partyReady, view.primeHarbor()]);
+    if (!loaded) return missingArt();
+    decode.complete();
     talk=FrostConversation.create(view,{
       say,clear:clearInput,save,paid:chime,tone:()=>note(375,217,.071,"triangle",.067),
       enter(){
@@ -5367,6 +5384,7 @@
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
+    owner?.release();
     failure("无法启动场景。请使用支持 WebGL 2 的浏览器并开启硬件加速。");
   }
 })();
