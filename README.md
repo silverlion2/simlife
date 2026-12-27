@@ -221,6 +221,8 @@
 
 ### 从规划到开市
 
+[运粮车原先的走法](docs/screenshots/compass-before.webp)　·　[沿罗盘外圈绕行](docs/screenshots/compass-after.webp)。同一个有十九栋建筑的港口，回城约 16 秒后，镜头对准广场正中。看圆盾下方，车夫和送水人给骑士让出了一段路。
+
 | 西岸 08 号地 | 紧邻铁匠铺的矿场 |
 | --- | --- |
 | [![在营造师面板查看西岸空地](docs/screenshots/west-berth.webp)](docs/screenshots/west-berth.webp) | [![查看矿场建成后的样子](docs/screenshots/iron-quay.webp)](docs/screenshots/iron-quay.webp) |
