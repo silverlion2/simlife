@@ -185,7 +185,42 @@ Art.loadpath = (() => {
     weapon.quaternion.copy(hinge).invert().multiply(delta).multiply(hand);
   }
   function bind(actor, body, upper, head, arms, p) {
-    let state = null;
+    let state = null,
+      stunned = null;
+    // A second strike during a stun replaces the old response. Preserve
+    // the last visible torso and arm pose at that contact, then yield to
+    // the new impulse by its own age. No render-time filter or changes
+    // to the spring velocity, foot targets or the damage clock.
+    function restPose(joints) {
+      return { body: v(), chest: v(), rotation: joints.map(q) };
+    }
+    function follow(u) {
+      const hit = u.reaction;
+      const age = hit ? hit.span - hit.life : 0;
+      if (stunned?.owner !== u) {
+        const joints = [upper, head, ...arms.flatMap((a) => [a.upper, a.lower, a.weapon])];
+        stunned = { owner: u, hit, span: 0, joints, from: null, last: restPose(joints) };
+      }
+      const r = stunned;
+      if (r.hit !== hit) {
+        r.hit = hit;
+        r.span = hit ? Math.min(0.112, u.stun + age) : 0;
+        if (age < r.span) {
+          const source = r.last;
+          r.last = r.from || restPose(r.joints);
+          r.from = source;
+        }
+      }
+      if (age < r.span) {
+        const k = 1 - ease(age / r.span);
+        body.position.lerp(r.from.body, k);
+        upper.position.lerp(r.from.chest, k);
+        for (let i = 0; i < r.joints.length; i++) r.joints[i].quaternion.slerp(r.from.rotation[i], k);
+      }
+      r.last.body.copy(body.position);
+      r.last.chest.copy(upper.position);
+      for (let i = 0; i < r.joints.length; i++) r.last.rotation[i].copy(r.joints[i].quaternion);
+    }
     function keep(u) {
       // Render-only cache per actor. A previously killed, hidden or
       // replaced actor cannot transfer its wind to a new opponent.
@@ -209,7 +244,10 @@ Art.loadpath = (() => {
     function take(u, fixed) {
       // An order fixes the orb or weapon to a telegraphed lane. The
       // three lords also have mechanisms with their own world targets.
-      if (u.wind || u.charging) return;
+      if (u.wind || u.charging) {
+        stunned = null;
+        return;
+      }
       if (p.boss && typeof FrostRegalia !== "undefined" && FrostRegalia.running(FrostRegalia.read(u))) return;
       const free =
         !fixed &&
@@ -243,10 +281,15 @@ Art.loadpath = (() => {
           interrupted = phase;
         } else state = null;
       }
-      if (!free) return;
+      if (!free) {
+        stunned = null;
+        return;
+      }
       if (u.flex && u.reaction) carry(u);
       if (p.mage && u.stun > 0 && u.hp > 0 && (!state || interrupted > 0))
         braceStaff(actor, arms[0], u.angle, state ? interrupted : 0.51);
+      if (!p.hero && !p.boss && !p.knell && u.stun > 0 && u.hp > 0) follow(u);
+      else stunned = null;
     }
     function carry(u) {
       const hit = FrostLoadpath.support(u.reaction, u.angle || 0, actor.scale.y);
