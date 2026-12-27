@@ -55,9 +55,11 @@ Art.drape = (() => {
           const edge = Math.abs(pattern[i]);
           const curl = (1 - edge) ** 6;
           const gust = Math.sin(2.17 * time + 1.179 * side - 0.393 * j);
-          const loose = ease[j] * (1 - 0.426 * edge);
-          p[n] += side * loose * (0.057 + 0.134 * run + 0.096 * wind + 0.009 * gust);
-          p[n + 1] += loose * (0.025 * curl + 0.031 * run);
+          // Split along the inner binding. A long stride should reveal
+          // each plated calf without widening the whole silhouette.
+          const loose = ease[j] * (1 - 0.693 * edge);
+          p[n] += side * loose * (0.073 + 0.158 * run + 0.096 * wind + 0.009 * gust);
+          p[n + 1] += loose * (0.043 * curl + 0.034 * run);
           p[n + 2] -= loose * (0.036 * curl + 0.017 * gust);
         }
       }
@@ -78,7 +80,7 @@ Art.drape = (() => {
             const n = 3 * (j * stride + i);
             const pull = ease[j] * (1 - 0.743 * Math.abs(pattern[i]));
             p[n] += side * pull * (0.106 * back + 0.066 * lift);
-            p[n + 1] += pull * (0.122 * lift + 0.074 * back);
+            p[n + 1] += pull * (0.161 * lift + 0.098 * back);
             p[n + 2] -= pull * (0.112 * back + 0.055 * lift);
           }
         }

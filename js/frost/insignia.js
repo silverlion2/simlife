@@ -134,12 +134,12 @@ Art.insignia = (() => {
       for (let i = 0; i <= 24; i++) {
         const t = i / 24,
           a = t * 5.362 - 0.779;
-        const r = 0.298 - 0.19 * t;
+        const r = 0.254 - 0.16 * t;
         path.push([
-          d * (0.191 + 0.297 * t + 0.083 * Math.sin(pi * t)),
+          d * (0.184 + 0.162 * t + 0.046 * Math.sin(pi * t)),
           0.199 - r * Math.cos(a),
-          -0.063 - r * Math.sin(a),
-          0.101 - 0.073 * t,
+          -0.071 - r * Math.sin(a) - 0.131 * t,
+          0.083 - 0.062 * t,
         ]);
       }
       f.sweep(deep, path, 9);

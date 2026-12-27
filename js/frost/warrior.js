@@ -116,45 +116,54 @@ Art.warrior = (() => {
   }
   // Each rank keeps its earlier fittings. Twin reef hooks, webbed pauldrons
   // and an outer crown are visible in combat as well as in the wardrobe.
+  // The sea crest grows down the back of the helmet. A rising centre
+  // ridge catches the rim light; each step leaves the visor slit clear.
+  // Use shorter flukes beneath a spiral crown instead of doubling its span.
   function gorget(f, p) {
-    const { gem, edge, steel, crest } = p;
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < crest + 1; j++) {
-        const y = 0.27 + 0.065 * j;
-        const tip = [s * (0.321 + j * 0.067), y + 0.126, -0.221 - j * 0.084];
-        const base = [s * 0.186, -0.013 - 0.027 * j, 0.078 - 0.016 * j];
-        const knee = [s * (0.265 + 0.034 * j), y - 0.172, -0.018 - 0.069 * j];
-        const back = [s * 0.237, 0.099 - 0.028 * j, -0.148 - j * 0.036];
-        f.face(steel, [base, knee, tip, back]);
-        f.face(Art.lacquer(p.cloth), [
-          knee,
-          [s * (0.251 + j * 0.05), y - 0.009, -0.122 - j * 0.076],
-          tip,
-          back,
-        ]);
+    const { gem, edge, steel, crest } = p,
+      enamel = Art.lacquer(p.cloth);
+    for (const d of [-1, 1]) {
+      for (let j = 0; j <= crest; j++) {
+        const y = 0.166 + 0.049 * j;
+        const base = [d * (0.183 + 0.002 * j), 0.015 - 0.018 * j, 0.058 - 0.047 * j];
+        const outer = [d * (0.221 + 0.019 * j), y - 0.134, -0.041 - 0.051 * j];
+        const mid = [d * (0.229 + 0.021 * j), y - 0.091, -0.093 - 0.057 * j];
+        const back = [d * (0.174 + 0.009 * j), 0.066 - 0.017 * j, -0.16 - 0.03 * j];
+        const tip = [d * (0.26 + 0.023 * j), y + (p.honor ? 0.079 : 0.176), -0.187 - 0.073 * j];
+        f.face(steel, [base, outer, mid, back]);
+        f.face(j % 2 ? steel : enamel, [outer, tip, mid]);
+        f.face(j % 2 ? enamel : steel, [mid, tip, back]);
         f.sweep(
           edge,
           [
-            [...base, 0.021],
-            [...knee, 0.031],
-            [...tip, 0.002],
+            [...base, 0.012],
+            [...outer, 0.018],
+            [...tip, 0.0015],
           ],
           7,
         );
         f.sweep(
-          lit(gem),
+          edge,
           [
-            [s * 0.241, 0.044 - j * 0.021, 0.027 - j * 0.043, 0.011],
-            [s * (0.269 + 0.036 * j), y - 0.163, -0.051 - 0.061 * j, 0.01],
-            [...tip, 0.001],
+            [...back, 0.007],
+            [...tip, 0.0015],
           ],
           6,
         );
+        f.sweep(
+          j === crest ? lit(gem) : edge,
+          [
+            [...mid, 0.007],
+            [...tip, 0.0008],
+          ],
+          5,
+        );
+        f.rock(edge, outer[0] + d * 0.015, outer[1], outer[2], 0.013, 0.021, 0.021);
       }
-      const cheek = s * 0.242;
-      f.rod(edge, cheek, -0.006, 0.018, 0.092, 0.031, 0.092, 0, 0, pi / 2);
-      f.rock(lit(gem), s * 0.266, -0.004, 0.016, 0.036, 0.077, 0.073);
-      f.glow(s * 0.167, -0.014, 0.218, gem, 0.17, 0.304);
+      const cheek = d * 0.208;
+      f.rod(edge, cheek, 0.004, 0.018, 0.083, 0.05, 0.083, 0, 0, pi / 2);
+      f.rock(lit(gem), d * 0.237, 0.004, 0.016, 0.026, 0.049, 0.052);
+      f.glow(d * 0.224, 0.007, 0.048, gem, 0.102, 0.221);
     }
     for (let i = 0; i < crest; i++) {
       const y = 0.151 + i * 0.041;
@@ -162,34 +171,55 @@ Art.warrior = (() => {
       f.rock(lit(gem), 0, y, 0.211 - i * 0.037, 0.023, 0.043, 0.039);
     }
   }
+  // Laminate each fin to the outside of the existing shoulder cap.
+  // Hide a second set of spikes below the insignia by replacing them
+  // with a row of cabochons where the award and cap meet.
   function fins(f, p, d) {
-    for (let i = 0; i < p.crest + 1; i++) {
-      const s = d;
-      const low = [s * (0.111 + 0.037 * i), -0.129 - i * 0.042, 0.192];
-      const b = [s * (0.184 + 0.033 * i), 0.061 - i * 0.028, 0.158];
-      const high = [s * (0.284 + 0.067 * i), 0.257 - i * 0.042, -0.167 - i * 0.028];
-      const far = [s * (0.161 + 0.042 * i), -0.064 - i * 0.026, -0.2];
-      f.face(p.steel, [low, b, high, far]);
-      f.face(Art.lacquer(p.cloth), [b, [s * (0.123 + 0.013 * i), 0.177 - i * 0.057, 0.034], high]);
-      f.sweep(
-        p.edge,
-        [
-          [...low, 0.011],
-          [...b, 0.024],
-          [...high, 0.001],
-        ],
-        6,
-      );
-      f.sweep(
-        p.edge,
-        [
-          [...far, 0.011],
-          [s * (0.206 + 0.054 * i), 0.071 - i * 0.046, -0.154, 0.019],
-          [...high, 0.001],
-        ],
-        6,
-      );
-      f.rock(lit(p.gem), s * (0.197 + 0.034 * i), 0.056 - i * 0.032, 0.172, 0.041, 0.063, 0.043);
+    const enamel = Art.lacquer(p.cloth);
+    for (let i = 0; i <= p.crest; i++) {
+      const b = [d * (0.17 + 0.019 * i), 0.067 - 0.034 * i, 0.143 - 0.043 * i];
+      if (!p.honor) {
+        const low = [d * (0.102 + 0.023 * i), -0.124 - 0.039 * i, 0.186 - 0.013 * i];
+        const high = [d * (0.22 + 0.022 * i), 0.241 - 0.053 * i, -0.197 - 0.045 * i];
+        const far = [d * (0.14 + 0.033 * i), -0.061 - 0.023 * i, -0.193];
+        const elbow = [d * (0.177 + 0.026 * i), 0.098 - 0.036 * i, -0.154];
+        const fold = [d * (0.218 + 0.02 * i), 0.091 - i * 0.037, 0.014];
+        f.face(p.steel, [low, b, fold, far]);
+        f.face(p.steel, [fold, high, elbow, far]);
+        f.face(enamel, [b, high, fold]);
+        f.sweep(
+          p.edge,
+          [
+            [...low, 0.012],
+            [...b, 0.018],
+            [...high, 0.001],
+          ],
+          6,
+        );
+        f.sweep(
+          p.edge,
+          [
+            [...far, 0.008],
+            [...elbow, 0.011],
+            [...high, 0.001],
+          ],
+          6,
+        );
+        f.sweep(
+          i === 0 ? p.edge : p.steel,
+          [
+            [...low, 0.009],
+            [...fold, 0.014],
+            [...high, 0.0008],
+          ],
+          5,
+        );
+      }
+      const x = d * (0.195 + 0.011 * i),
+        y = 0.051 - i * 0.046,
+        z = p.honor ? 0.306 : 0.161 - i * 0.043;
+      f.rock(p.edge, x, y, z, 0.039, 0.042, 0.035);
+      f.rock(lit(p.gem), x + d * 0.012, y, z + 0.008, 0.027, 0.032, 0.025);
     }
   }
   function tideSword(f, p, len) {
@@ -970,19 +1000,19 @@ Art.warrior = (() => {
     if (hero && !p.skin) Art.attire.plume(f, p);
     if (hero) Art.attire.helmet(f, p, open);
     if (p.crest && !p.skin) gorget(f, p);
-    else if (hero && !p.skin && p.grade > 1) {
+    else if (hero && !p.skin && !p.honor && p.grade > 1) {
       // Tiered wing plates follow the sallet on turns.
       for (const d of [-1, 1])
         for (let i = 0; i < (p.grade === 3 ? 4 : 2); i++) {
-          const x = d * (0.243 + 0.031 * i),
-            y = 0.18 + 0.038 * i;
+          const x = d * (0.227 + 0.016 * i),
+            y = 0.152 + 0.03 * i;
           f.sweep(
             edge,
             [
-              [d * 0.179, -0.033, 0.091, 0.021],
-              [d * 0.211, 0.059, 0.059, 0.028],
-              [x, y, -0.034 * i, 0.015],
-              [x + d * 0.018, y + 0.068, -0.04 * i - 0.023, 0.001],
+              [d * 0.179, -0.009, 0.087 - i * 0.041, 0.016],
+              [d * 0.214, 0.059, 0.059 - i * 0.053, 0.021],
+              [x, y, -0.062 * i, 0.011],
+              [x + d * 0.016, y + 0.068, -0.062 * i - 0.027, 0.001],
             ],
             5,
           );
@@ -1737,7 +1767,7 @@ Art.warrior = (() => {
             f.rock(link, a + flank * 0.218 * Math.sin(u), -0.051, 0.267 * Math.cos(u), 0.018, 0.018, 0.018);
           }
         }
-        if (p.grade > 0 && !p.skin) {
+        if (p.grade > 0 && !p.skin && !p.crest && !p.honor) {
           for (let j = 0; j < p.grade; j++) {
             const z = 0.199 - 0.121 * j;
             const high = 0.073 + 0.061 * j;
@@ -1746,7 +1776,7 @@ Art.warrior = (() => {
               [
                 [d * 0.098, 0.012, z, 0.026],
                 [d * 0.181, 0.079, z - 0.025, 0.036],
-                [d * (0.246 + 0.023 * j), high + 0.079, z - 0.094, 0.001],
+                [d * (0.229 + 0.014 * j), high + 0.079, z - 0.094, 0.001],
               ],
               6,
             );

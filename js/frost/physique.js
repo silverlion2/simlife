@@ -164,9 +164,11 @@ Art.physique = (() => {
     }
   }
   function helm(head, look) {
-    const s = body.skull;
     head.position.set(0, body.head, 0.005);
-    head.scale.set(0.821, s, 0.83);
+    // An open sallet includes the moving skin and throat. Fit the closed
+    // steel to that same brow and jaw, leaving room for lining at the ears.
+    if (look?.helm) head.scale.set(0.821, body.skull, 0.83);
+    else head.scale.set(0.741, 0.791, 0.762);
   }
   function shoulder(upper, d, skip) {
     alter(upper, sleeve, skip ? [skip] : []);
