@@ -81,7 +81,32 @@ function build(root = ROOT) {
   require("./handbook").build(root, dir);
   fs.writeFileSync(
     path.join(dir, "开始游戏.txt"),
-    "\ufeff烬誓 · 霜港　归航之夜　　电脑离线版\r\n\r\n请先完整解压整个 ZIP，保留 game 文件夹与 FrostHarbor.html 在一起。双击 FrostHarbor.html，使用支持 WebGL 2 的电脑浏览器（Chrome 或 Edge）游玩。无需安装引擎或开发工具。\r\n\r\n首次进港时按数字键 1–7 选择兵器。按空格试招，按 Enter 确认入城。已在别处玩过可直接点右上方的「导入存档」。\r\n\r\n查图文攻略可双击 FrostHarbor-Guide.html。按 / 搜索，点击图片放大，按左右方向键翻图。请保留旁边的 screenshots 文件夹。\r\n\r\n按 F1 打开守灯人手记。移动用 WASD，J 攻击，Shift 架挡，空格疾步。回港按 K 进入演武场，按 F4 查看外闸布防，按 P 查看横版远征。\r\n\r\n进度保存在本机。换电脑、浏览器或解压位置前，请在 Esc → 存档管理 里导出 JSON，然后再在新位置导入。请勿将个人存档提交到公开仓库。\r\n",
+    [
+      "\ufeff烬誓 · 霜港　归航之夜　　电脑离线版",
+      "",
+      "启动游戏",
+      "完整解压整个 ZIP。保留 game 文件夹与 FrostHarbor.html 在一起。",
+      "双击 FrostHarbor.html，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开。",
+      "无需安装引擎或开发工具。请使用普通窗口，保留本地游戏进度。",
+      "",
+      "换电脑继续玩",
+      "1. 在旧电脑回港，按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑。",
+      "2. 新电脑第一次打开游戏，点东码头右上角的「导入存档」，选择刚才的文件。",
+      "   如果已经进过城，按 Esc → 存档管理 → 选择存档文件。",
+      "3. 核对角色、等级和城镇，点「确认恢复」。",
+      "换浏览器或移动游戏目录前也请先导出。请把备份放在游戏目录外，勿上传到公开仓库。",
+      "",
+      "第一次进港",
+      "按 1–7 选兵器，空格试招，C 改容貌和衣装。按 Enter 确认入城。",
+      "按 F1 看守灯人手记，U 强化，T 进秘境。WASD 移动，J 攻击，Shift 架挡，空格疾步。",
+      "回港按 K 进演武场，F4 查看外闸布防，B 设计建筑。",
+      "P 查看横版远征，F2 跟拍，F 留影。右键点左下角的远征牌，边打秘境边看小队行动。",
+      "",
+      "图文手册",
+      "双击 FrostHarbor-Guide.html，按 / 搜索。点击图片放大，按左右方向键翻图。",
+      "请保留旁边的 screenshots 文件夹。游戏内按 Esc 再按 / 可以查询键位。",
+      "",
+    ].join("\r\n"),
   );
   const entries = fs
     .readdirSync(dir, { recursive: true })

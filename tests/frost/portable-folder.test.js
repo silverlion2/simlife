@@ -37,6 +37,12 @@ test("the offline directory round-trips multibyte contents and keeps script orde
   assert.equal(fs.readFileSync(path.join(dir, "game/pack-02.js"), "utf8"), js);
   const sums = fs.readFileSync(path.join(dir, "SHA256SUMS.txt"), "utf8").trimEnd().split("\n");
   assert.equal(sums.length, 7);
+  const welcome = fs.readFileSync(path.join(dir, "开始游戏.txt"), "utf8");
+  assert(welcome.startsWith("\ufeff烬誓") && !welcome.replaceAll("\r\n", "").includes("\n"));
+  assert.match(welcome, /导出存档[\s\S]*导入存档[\s\S]*选择存档文件[\s\S]*确认恢复/);
+  for (const part of [entry, "FrostHarbor-Guide.html", "game"]) {
+    assert(welcome.includes(part) && fs.existsSync(path.join(dir, part)));
+  }
   const hand = fs.readFileSync(path.join(dir, "FrostHarbor-Guide.html"), "utf8");
   assert.match(hand, /第一座城/);
   assert.ok(!hand.includes("<script src="));
@@ -77,6 +83,7 @@ test("the offline guide ships linked art once, lists it in checksums and escapes
   const { dir } = build(root);
   const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
   const book = read("FrostHarbor-Guide.html");
+  assert(read("开始游戏.txt").includes("screenshots"));
   assert.deepEqual(fs.readdirSync(path.join(dir, "screenshots")), ["plate.webp"]);
   assert.match(book, /<kbd>J<\/kbd>/);
   assert.match(book, /&lt;img src=bad&gt;/);
