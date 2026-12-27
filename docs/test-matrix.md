@@ -839,3 +839,7 @@ Test every known building footprint, a starting town, a fully built town, narrow
 ### 执铃人从足跟到护膝
 
 `node tests/frost/knell-rigs.js --source` 在三地的六只靴子上各取四层膝部截面。每层向外发射 32 条射线，检查膝窝有无空洞、前方凸脊是否过长。鞋头外沿要符合当地的靴型，脚跟和前掌的阴影需对准靴底。每只靴子绕脚踝转过 21 个角度，把所有顶点的最低处逐次和落地解算高度比较。
+
+### 游戏外的图文手册
+
+`node tests/frost/portable-guide.js` 在断网的 Chromium 环境里读取打包结果，逐张解码，核对 960×600、1366×768 和 2560×1440 的正文与目录。测试覆盖换机入口、双关键词、导航顺序、空结果和大图。`node tests/frost/portable-guide.js <解压目录> --electron` 用项目自带的桌面运行时复查真实本地文件路径。目录的位置与 `FrostHarbor-Guide.html` 相同。

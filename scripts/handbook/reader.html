@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>{{title}} · 电脑操作指南</title>
+    <style>
+      {{css}}
+    </style>
+  </head>
+  <body>
+    <aside>
+      <a href="#start" class="brand" aria-label="返回卷首">
+        <svg viewBox="0 0 62 76" aria-hidden="true">
+          <path d="M2 1H60L55 56L31 72L7 56Z" fill="#591e1d" stroke="#8f633b" stroke-width="2" />
+          <path d="M7 3H55L51 53L31 66L11 53Z" fill="#391417" stroke="#af8553" />
+          <g stroke="#dcad69" stroke-width="1.7" fill="none">
+            <path d="M31 6V19M25 14H37M21 22L31 16L41 22L38 40L43 47H19L24 40Z" />
+            <path d="M15 50H47M23 54L31 60L39 54M23 25H39M24 39H38M15 27L20 30M47 27L42 30" />
+          </g>
+          <path d="M31 25L35 33L31 39L27 33Z" fill="#ffdda1" />
+        </svg>
+        <span>霜港手册<small>电脑操作指南</small></span>
+      </a>
+      <div class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          type="search"
+          placeholder="搜索招式、地点或按键"
+          id="search"
+          aria-label="搜索目录与正文"
+          aria-controls="toc"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd>/</kbd>
+      </div>
+      <div class="bar">
+        <span id="matches" aria-live="polite">目录 · {{count}} 章</span><a href="#start">卷首</a>
+      </div>
+      <nav id="toc" aria-label="章节">
+        {{links}}
+        <div id="empty" hidden>没有匹配的章节。试试“护甲”或“换机”。<button id="clear">清空搜索</button></div>
+      </nav>
+    </aside>
+    <main id="start" tabindex="-1">
+      {{chapters}}
+      <footer><a href="#start">↑　返回卷首</a><span>烬誓 · 霜港</span></footer>
+    </main>
+    <dialog aria-labelledby="caption" id="viewer">
+      <div class="toolbar">
+        <strong id="caption"></strong><span id="number"></span>
+        <button id="prev" aria-label="上一张" title="上一张　←">←</button>
+        <button id="next" aria-label="下一张" title="下一张　→">→</button>
+        <button id="size" aria-pressed="false">原始尺寸</button>
+        <button autofocus id="close">关闭　<kbd>Esc</kbd></button>
+      </div>
+      <div class="photo"><img alt="" id="full" /></div>
+    </dialog>
+    <!-- prettier-ignore -->
+    <script>{{js}}</script>
+  </body>
+</html>

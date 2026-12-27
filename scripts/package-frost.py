@@ -125,6 +125,7 @@ def build(platform, destination, stage):
     system = "Windows" if windows else "Linux"
     intro = ("Windows x64　解压整个文件夹，双击 FrostHarbor.exe。请保留同目录中的全部资源。"
              if windows else "Linux x64　解压后打开 FrostHarbor 目录，运行 ./" + executable + "。需要图形桌面。")
+    subprocess.run(["node", "scripts/handbook", str(folder)], check=True)
     guide = (ROOT / "docs/desktop-guide.md").read_text(encoding="utf-8")
     start = (
         "烬誓 · 霜港　归航之夜\n\n" + intro
@@ -133,6 +134,7 @@ def build(platform, destination, stage):
         + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"
         + "\n把 JSON 文件复制到新电脑，点东码头右上角的「导入存档」，核对角色与物资后再确认。"
         + "\n本地进度不会随下载自动转移。请把备份存放在游戏目录以外，妥善保管。"
+        + "\n图文手册　双击 FrostHarbor-Guide.html，按 / 搜索，点击图片放大。请保留旁边的 screenshots 文件夹。"
         + "\n\n" + guide
     )
     (folder / "START-HERE.txt").write_text(start, encoding="utf-8-sig")

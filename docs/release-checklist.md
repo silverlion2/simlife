@@ -121,3 +121,5 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - 在新目录验证 `FrostHarbor.exe` 和 Linux 的 `./FrostHarbor`，比对 `app.asar` 内的包名、版本、入口和资源。两个压缩包都有 `START-HERE.txt`，离线网页目录有「开始游戏.txt」与「电脑操作指南.md」。
 - 在隔离的用户配置中打开最终压缩包。确认东码头由一级开始，双窗口不会争写，关闭重开可继续，JSON 导出后能在第二个配置中预览和恢复。
 - 更新下载页时核对每个链接、文件长度和校验表。注明签名情况，区分已在本机运行的版本和仅完成文件核验的平台。
+
+对每个解压目录执行 `node tests/frost/portable-guide.js <目录>`，另用 `--electron` 在本地文件环境复查。保留根目录的 `FrostHarbor-Guide.html` 和 `screenshots/`。离线网页的 `SHA256SUMS.txt` 应包括指南和全部配图。

@@ -36,7 +36,10 @@ test("the offline directory round-trips multibyte contents and keeps script orde
   assert.equal(fs.readFileSync(path.join(dir, "game/pack-01.css"), "utf8"), css);
   assert.equal(fs.readFileSync(path.join(dir, "game/pack-02.js"), "utf8"), js);
   const sums = fs.readFileSync(path.join(dir, "SHA256SUMS.txt"), "utf8").trimEnd().split("\n");
-  assert.equal(sums.length, 6);
+  assert.equal(sums.length, 7);
+  const hand = fs.readFileSync(path.join(dir, "FrostHarbor-Guide.html"), "utf8");
+  assert.match(hand, /第一座城/);
+  assert.ok(!hand.includes("<script src="));
   for (const line of sums) {
     const [sha, name] = line.split("  ");
     assert(!name.includes("\\"));
@@ -59,4 +62,51 @@ test("packaging refuses a truncated offline source page", (t) => {
   const { root } = example(t);
   fs.appendFileSync(path.join(root, "dist", entry), "<script>bad");
   assert.throws(() => build(root), /Missing end tag/);
+});
+
+test("the offline guide ships linked art once, lists it in checksums and escapes guide text", (t) => {
+  const { root } = example(t);
+  const shots = path.join(root, "docs/screenshots"),
+    data = Buffer.from([1, 3, 5, 7]);
+  fs.mkdirSync(shots);
+  fs.writeFileSync(path.join(shots, "plate.webp"), data);
+  fs.writeFileSync(path.join(shots, "other.webp"), "unused");
+  const file = path.join(root, "docs/desktop-guide.md");
+  const part = "# 雾港\n\n## 练习\n\n1. 按 J 拔刀。\n2. [正面](screenshots/plate.webp)\n\n";
+  fs.writeFileSync(file, part + "[重看](screenshots/plate.webp) <img src=bad>");
+  const { dir } = build(root);
+  const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
+  const book = read("FrostHarbor-Guide.html");
+  assert.deepEqual(fs.readdirSync(path.join(dir, "screenshots")), ["plate.webp"]);
+  assert.match(book, /<kbd>J<\/kbd>/);
+  assert.match(book, /&lt;img src=bad&gt;/);
+  assert.match(book, /href="#chapter-1"/);
+  assert.equal(book.match(/<a class="plate"/g).length, 1);
+  assert.ok(read("SHA256SUMS.txt").includes(digest(data) + "  screenshots/plate.webp\n"));
+  assert.ok(read("开始游戏.txt").includes("FrostHarbor-Guide.html"));
+  fs.unlinkSync(path.join(shots, "plate.webp"));
+  assert.throws(() => build(root), { code: "ENOENT" });
+  for (const url of ["../dist/secret.webp", "https://example.test/x", "screenshots/../../a.png"]) {
+    fs.writeFileSync(file, "[图像](" + url + ")");
+    assert.throws(() => build(root), /Expected a local guide image/);
+  }
+});
+test("the illustrated reader includes the current chapter index and all referenced files on disk", (t) => {
+  const { build: makeBook, book } = require("../../scripts/handbook");
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), "pc-field-notes-"));
+  t.after(() => fs.rmSync(target, { recursive: true, force: true }));
+  const root = path.resolve(__dirname, "../..");
+  const guide = fs.readFileSync(path.join(root, "docs/desktop-guide.md"), "utf8");
+  const stats = makeBook(root, target);
+  const html = fs.readFileSync(path.join(target, book), "utf8");
+  assert.equal(stats.topics, guide.match(/^##+ /gm).length);
+  assert.ok(stats.topics > 60 && stats.images > 20);
+  assert.equal(stats.topics, html.match(/<section id=/g).length);
+  for (const match of guide.matchAll(/\]\(([^)]+)\)/g)) {
+    assert(html.includes('href="' + match[1] + '"'));
+    assert.deepEqual(
+      fs.readFileSync(path.join(target, match[1])),
+      fs.readFileSync(path.join(root, "docs", match[1])),
+    );
+  }
 });
