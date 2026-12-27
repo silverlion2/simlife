@@ -46,6 +46,8 @@
 
 [![两把剑交错划过前排守卫，后排守卫从左侧赶来](docs/screenshots/anvil-return.webp)](docs/screenshots/anvil-return.webp)
 
+[175 毫秒后，脚跟擦过炉灰](docs/screenshots/anvil-recoil.webp)　刀口停在甲片上，碎屑从守卫撑住地面的那只脚向后扬起。
+
 | 暮林起步 | 王庭的斜盾与冰棱 |
 | --- | --- |
 | [![新建骑士接近第一名林卫](docs/screenshots/briar-path.webp)](docs/screenshots/briar-path.webp) | [![冰卫上前，后方法师被冻住](docs/screenshots/rime-sword.webp)](docs/screenshots/rime-sword.webp) |
