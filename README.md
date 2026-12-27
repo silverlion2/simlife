@@ -44,6 +44,16 @@
 
 按 P 打开远征，按 F2 跟拍交锋，再按一次看[同一刻的全景](docs/screenshots/first-watch.webp)。按 Esc 收起大画面，小队照常战斗。这一剑之前的[起手](docs/screenshots/pine-arc.webp)和击破后[拾取松珀](docs/screenshots/pine-spoils.webp)都来自这场远征。
 
+### 差了 7 点生命
+
+[逐击回看这场悬赏](docs/screenshots/strait-log.webp)。右侧的战术试演会保留原来的回合和落点。两个阵形都打出了 73 点暴击，前几次交锋造成的伤害决定了锯足潮蟹能不能逃脱。
+
+| 齐步，悬赏目标逃脱 | 楔形，试演中击破 |
+| --- | --- |
+| [![齐步进攻后还差 7 点](docs/screenshots/strait-follow.webp)](docs/screenshots/strait-follow.webp) | [![在同一回合试演楔形阵](docs/screenshots/strait-wedge.webp)](docs/screenshots/strait-wedge.webp) |
+
+这两张图是在「远征战报 → 战斗回放」里按 F2 跟拍，再按 F 留影。试演不会改写战果。翻看这一击时，小队已经出发去探查[下一场的门廊](docs/screenshots/strait-coast.webp)。
+
 ## 从刀刃看过去
 
 按 F3 定格交锋，Tab 切换观察对象，拖动鼠标转到侧面。F 导出照片。以下画面都来自游戏里的这一套镜头。

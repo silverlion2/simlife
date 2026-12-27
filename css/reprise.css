@@ -403,3 +403,24 @@
   background: linear-gradient(140deg, #3d2921, #111724);
   border-top-color: #e5a254;
 }
+
+#content .re-controls :is(.re-lens, .re-photo) {
+  min-width: max-content;
+  padding-inline: 7px;
+  color: #f2d9a4;
+  font-family: var(--serif);
+  white-space: nowrap;
+}
+#content .re-controls kbd {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #c3d5e6;
+  font: 600 12px/1 var(--sans);
+}
+#content .re-controls .re-lens[aria-pressed="true"] {
+  color: #fff3cf;
+  border-color: #d9ac66;
+  background: linear-gradient(#7c4228, #39171a);
+  box-shadow: inset 0 -2px #bf8f58;
+}

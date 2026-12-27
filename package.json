@@ -53,7 +53,7 @@
     "test:frost:boarding": "npm run build:web && node tests/frost/boarding-rigs.js && node tests/frost/gangway-browser.js && node tests/frost/gangway-browser.js --wide",
     "test:frost:canto": "npm run build:web && node tests/frost/canto-browser.js",
     "test:frost:wardrobe": "npm run build:web && node tests/frost/kit-tools.js --source && node tests/frost/kit-parts.js --source && node tests/frost/hallmark-browser.js && node tests/frost/livery-browser.js && node tests/frost/livery-entry.js && node tests/frost/flying-wear.js --source",
-    "test:frost:wharf": "npm run build:web && node tests/frost/tideworks-browser.js && node tests/frost/expedition-browser.js",
+    "test:frost:wharf": "npm run build:web && node tests/frost/tideworks-browser.js && node tests/frost/expedition-browser.js && node tests/frost/expedition-photo.js",
     "test:frost:vigil": "npm run build:web && node tests/frost/desktop.js --vigil",
     "test:frost:journal": "npm run build:web && node tests/frost/desktop.js --journal",
     "test:frost:relay": "npm run build:web && node tests/frost/desktop.js --relay",

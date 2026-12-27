@@ -520,7 +520,9 @@ const FrostReprise = (() => {
       '<div class="re-controls"><button type="button" class="re-play">播放</button><button type="button" data-seek="-1" aria-label="上一个交锋" title="上一个交锋">‹</button>' +
       '<div class="re-track"><div class="re-hits" aria-hidden="true"></div>' +
       '<input type="range" min="0" max="10000" step="1" value="0" aria-label="战斗时间。左右键逐击查看，空格暂停" title="拖动或按左右键逐击查看"></div>' +
-      '<button type="button" data-seek="1" aria-label="下一个交锋" title="下一个交锋">›</button><button type="button" class="re-speed" title="切换回放速度">0.5×</button></div>' +
+      '<button type="button" data-seek="1" aria-label="下一个交锋" title="下一个交锋">›</button><button type="button" class="re-speed" title="切换回放速度">0.5×</button>' +
+      '<button type="button" class="re-lens" aria-pressed="false" aria-keyshortcuts="F2" title="F2　跟拍小队交锋">跟拍 <kbd>F2</kbd></button>' +
+      '<button type="button" class="re-photo" data-act="partyPhoto" aria-keyshortcuts="F" title="F　保存当前回放画面">留影 <kbd>F</kbd></button></div>' +
       '<div class="re-now"></div></div><aside></aside></div><footer><span class="re-earn"></span><span class="re-note"></span></footer></section>';
     const find = (selector) => root.querySelector(selector);
     const controls = find(".reprise");
@@ -536,6 +538,7 @@ const FrostReprise = (() => {
     const canvas = find(".re-paint"),
       slider = find(".re-track input"),
       play = find(".re-play"),
+      lens = find(".re-lens"),
       rate = find(".re-speed");
     let index, original, option, row, stats, state, t, last, lastEvent;
     let playing = false,
@@ -695,6 +698,14 @@ const FrostReprise = (() => {
         stage(!row.trial);
         draw(t);
         find(".re-plan").focus({ preventScroll: true });
+      } else if (button === lens) {
+        // Reframe the recorded exchange, including an alternate tactic,
+        // at precisely the selected moment. Keep the original clock.
+        const follow = canvas.dataset.lens !== "follow";
+        canvas.dataset.lens = follow ? "follow" : "wide";
+        lens.setAttribute("aria-pressed", String(follow));
+        lens.title = follow ? "F2　返回回放全景" : "F2　跟拍小队交锋";
+        draw(t);
       } else if (button === play) toggle();
       else if (button === rate) {
         speed = speed === 0.5 ? 1 : speed === 1 ? 0.25 : 0.5;

@@ -941,7 +941,9 @@
       <button class="party-lens" data-act="partyLens" aria-label="跟拍远征" aria-pressed="false"
         aria-keyshortcuts="F2" aria-controls="partyStage" title="F2　跟拍小队交锋">
         <span>跟拍</span><kbd>F2</kbd>
-      </button>${FrostWayside.menu(s)}</div>
+      </button>
+      <button class="party-photo" data-act="partyPhoto" aria-label="保存远征画面" aria-keyshortcuts="F"
+        title="F　保存远征原图"><span>留影</span><kbd>F</kbd></button>${FrostWayside.menu(s)}</div>
       <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + FrostRoadbook.redirect(s, i, Q.names[i]) + "</span>", r === i ? "active" : "")).join("")}</div>
       <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
       ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}${FrostRoadbook.party(s)}</div>
@@ -1536,6 +1538,30 @@
     a.href = url;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  // Canvas.toBlob snapshots the pixels immediately. Do not sample a
+  // fresh battle or stop the live squad while the PNG encoder is busy.
+  let savingParty = false;
+  function partyPhoto() {
+    const canvas = screen === "party" ? $("#partyStage") : screen === "report" ? $(".re-paint") : null;
+    if (!canvas || savingParty || !canvas.dataset.round) return;
+    const { route, round, progress, lens } = canvas.dataset;
+    const trial = canvas.closest('.reprise[data-trial="true"]');
+    const kind = trial ? "试演" : screen === "party" ? "远征" : "回放";
+    const label = lens === "follow" ? "跟拍" : "全景";
+    const stamp = Math.round(Number(progress) * 10000);
+    const name = `烬誓-${kind}-${jobs[route].name}-第${round}战-${label}-${stamp}.png`;
+    savingParty = true;
+    try {
+      canvas.toBlob((blob) => {
+        savingParty = false;
+        if (blob) savePicture(blob, name);
+        else say("远征原图保存失败，请重试");
+      }, "image/png");
+    } catch {
+      savingParty = false;
+      say("远征原图保存失败，请重试");
+    }
   }
   async function casePhoto(transparent = false) {
     const tool = $("#window.inspecting .case-photo");
@@ -2147,6 +2173,7 @@
       }
       if(FrostGlean.change(game,gleanPage,cmd,n))return display();
     }
+    if (cmd === "partyPhoto") return partyPhoto();
     if (cmd === "muster" && screen === "menu") return enterPier();
     if(cmd==="pilot")return pilot();
     if(cmd==="glassLog"&&game.prism&&game.result){
@@ -4535,6 +4562,16 @@
       if (e.code === "F11") {
         e.preventDefault();
         toggleFullscreen();
+        return;
+      }
+      if (screen === "report" && e.code === "F2" && $(".re-lens")) {
+        e.preventDefault();
+        $(".re-lens").click();
+        return;
+      }
+      if (e.code === "KeyF" && (screen === "party" || (screen === "report" && $(".re-paint")))) {
+        e.preventDefault();
+        partyPhoto();
         return;
       }
       if (screen === "party" && e.code === "F2") {

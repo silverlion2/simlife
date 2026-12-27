@@ -71,10 +71,10 @@
 
 /* Stack both optical controls in the same margin. The transect of the
    fight, the freight plaque and all three orders stay unobstructed. */
-#content .theater .party-lens {
+#content .theater :is(.party-lens, .party-photo) {
   display: none;
 }
-#window.expanded #content .theater .party-lens {
+#window.expanded #content .theater :is(.party-lens, .party-photo) {
   display: grid;
   position: absolute;
   right: 8px;
@@ -90,24 +90,31 @@
   color: #f4dfb3;
   background: linear-gradient(#20292dec, #070d14ed);
 }
-#window.expanded #content .theater .party-lens kbd {
+#window.expanded #content .theater :is(.party-lens, .party-photo) kbd {
   padding: 0;
   background: none;
   border: 0;
   color: #b9cad7;
   font: 600 12px/1 var(--sans);
 }
-#window.expanded #content .theater .party-lens[aria-pressed="true"] {
+#window.expanded #content .theater :is(.party-lens, .party-photo)[aria-pressed="true"] {
   background: linear-gradient(#84452b, #421717);
   color: #fff3c9;
   box-shadow: inset 0 -2px #d7a362;
   border-color: #e5bb78;
 }
-#window.expanded #content .theater .party-lens:is(:hover, :focus-visible) {
+#window.expanded #content .theater :is(.party-lens, .party-photo):is(:hover, :focus-visible) {
   border-color: #fff0bd;
   color: #fff;
   box-shadow: inset 0 0 7px #f6d27366;
 }
 #window.expanded #content .theater #partyStage:not([data-search="0"]) ~ .party-lens {
   bottom: calc(14% + 45px);
+}
+
+#window.expanded #content .theater .party-photo {
+  bottom: 100px;
+}
+#window.expanded #content .theater #partyStage:not([data-search="0"]) ~ .party-photo {
+  bottom: calc(14% + 90px);
 }

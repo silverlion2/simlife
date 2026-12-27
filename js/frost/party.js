@@ -1539,7 +1539,7 @@ const Expedition = (() => {
       image = backgrounds[route];
     const site = s.relics?.sites[route];
     const chapter = replay?.chapter ? replay : null;
-    const track = !mini && !replay && canvas.dataset.lens === "follow";
+    const track = !mini && !chapter && canvas.dataset.lens === "follow";
     const trail = replay ? "" : Q.itinerary.trail(s);
     const handoff = replay ? null : Q.itinerary.handoff(s);
     const leaving = !!trail && Q.itinerary.current(s).legs[0][2] === 1;
@@ -1633,6 +1633,7 @@ const Expedition = (() => {
     } else scene.still = null;
     if (!mini) {
       canvas.dataset.progress = String(k);
+      canvas.dataset.round = String(l + 1);
       canvas.dataset.formation = plan.orders.name;
     }
     canvas.dataset.banner = String(s.company.banner);
