@@ -1082,7 +1082,7 @@ const Frost = (() => {
           "点燃炉火",
           "在铁匠铺强化一件装备",
           "forge",
-          s.equip.some((g) => g.plus) || s.bag.some((g) => g.plus),
+          s.equip.some((g) => g.plus) || s.bag.some((g) => g.plus) || s.kits.chest.some((g) => g.plus),
         ],
         ["暮林的呼唤", "击败暮林遗迹的守门人", "gates", s.wins[0] > 0],
         ["城邦初兴", "新建一座工坊或民居", "build", s.buildings.length >= 4],

@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const F = require("../../js/frost/model");
 const P = require("./homecoming");
 const B = require("../../js/frost/fieldbook");
+const K = require("../../js/frost/kits");
+const Threshold = require("../../js/frost/threshold");
 
 test("the book and the objective agree before and after the first payout", () => {
   const g = P.run(8);
@@ -21,6 +23,47 @@ test("the book and the objective agree before and after the first payout", () =>
   assert.equal(B.progress(g.s), 1);
   assert.equal(B.path(g).primary.action, "atlas");
   assert.equal(B.path(g).primary.origin, 1);
+});
+
+test("the first forge claim follows a real upgrade into the locker and through a reload", () => {
+  const g = P.run(3);
+  assert(g.enter(0));
+  assert.equal(P.duel(g, true), "victory");
+  g.home();
+  const s = g.s;
+  const drop = s.bag[0];
+  assert(K.transfer(g, false, [0]));
+  assert(!g.claim());
+  assert.match(Threshold.route(g)[3], /强化/);
+  assert(K.transfer(g, true, [0]));
+  const at = s.bag.indexOf(drop);
+  const starter = s.equip[drop.slot];
+  assert(g.forge(drop.slot));
+  assert.match(Threshold.route(g)[3], /领取/);
+  assert(g.equip(at));
+  assert.equal(B.path(g).primary.action, "claim");
+  assert(K.transfer(g, false, [at]));
+  assert.strictEqual(s.kits.chest[0], starter);
+  assert.equal(starter.plus, 1);
+  assert(g.task[3]);
+  const reopen = () => P.run(3, F.load(JSON.stringify(s), s.time));
+  const loaded = reopen();
+  assert.equal(B.path(loaded).primary.action, "claim");
+  assert.match(Threshold.route(loaded)[3], /领取/);
+  assert.deepEqual(loaded.s, s);
+  assert(loaded.claim());
+  assert.equal(loaded.s.quest, 1);
+  assert.equal(loaded.s.points, s.points + 1);
+  assert.deepEqual(loaded.s.stock, s.stock.map((x, i) => x + [15, 15, 2, 0, 35][i]));
+  assert.deepEqual(loaded.s.kits.chest, s.kits.chest);
+  assert.notEqual(loaded.task[0], g.task[0]);
+
+  // A previously visited locker, receipt or skin is not itself proof.
+  const dismantled = reopen();
+  assert(K.transfer(dismantled, true, [0]));
+  assert(dismantled.salvage(dismantled.s.bag.length - 1));
+  assert(!dismantled.claim());
+  assert.equal(B.path(dismantled).primary.action, "forge");
 });
 
 test("a shortfall finds the right squad route or the required manual fight, without changing either", () => {
