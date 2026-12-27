@@ -158,7 +158,7 @@ async function check() {
     if (move) return await transfer(p, profile, open, temp, issues);
     await p.click("#enter");
     await click("enter:0");
-    await p.waitForSelector("#return");
+    await p.waitForSelector("#hud:not([inert]) #return", { timeout: 300000 });
     console.log("Entered 3D zone");
     await p.keyboard.press("r");
     await p.waitForFunction(() => document.querySelector("#mana span").textContent !== "100 / 100");

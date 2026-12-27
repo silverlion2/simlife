@@ -107,10 +107,13 @@ async function test() {
     await page.waitForSelector("#mini");
     await page.click("#enter");
     await page.click('[data-act="enter:0"]');
-    await page.waitForSelector("#return");
+    // The HUD appears before the gate opens. A spell key is deliberately
+    // ignored while the arriving wave is still being assembled.
+    await page.waitForSelector("#hud:not([inert]) #return", { timeout: 300000 });
     await page.keyboard.press("r");
     await playing(2);
     await page.waitForFunction(() => document.querySelector("#mana span").textContent !== "100 / 100");
+    await page.waitForSelector("#mini");
     await page.screenshot({ path: path.join(out, "electron.png") });
     await page.reload({ timeout: 90000 });
     await loaded();
