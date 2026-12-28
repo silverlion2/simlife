@@ -157,7 +157,7 @@ const FrostGrainDesk = (() => {
       <path d="M11 9Q17 5 18 8L22 7Q27 9 30 8" stroke="#FFFBDA" stroke-width="3" fill="none"/>
       </g></svg>`;
   }
-  function shelves(d, { btn, caption, icon }, l, u, page, all) {
+  function shelves(d, { btn, caption, icon, moneyList }, l, u, page, all, offer) {
     const t = l.t,
       s = d.view.game.s;
     const idx = all.indexOf(l),
@@ -185,6 +185,13 @@ const FrostGrainDesk = (() => {
         : !amount
           ? "先从公库调粮，或在右侧试选「常平」自动收粮。"
           : "入仓即从公库扣除。出仓直接退回公库。";
+    const market = offer && btn(
+      "grainMarket",
+      `<b>试铺 ${B.address(offer.at)} 街市</b><span>今夜多供 ${offer.homes.length} 户 · 用工 ${offer.team} 人</span>` +
+        `<span class="gd-price">${moneyList(d, offer.cost)}</span>`,
+      "gd-market",
+      `试铺 ${B.address(offer.at)} 街市，用工 ${offer.team} 人，从公库补粮，今夜 ${offer.homes.map(B.address).join("、")} 可领足口粮。图纸可撤销，核对后再施工。`
+    );
     const stats = L.stats(t);
     const receipt = stats
       .map((n, i) => (n ? L.roles[i] + " ×" + n : ""))
@@ -213,7 +220,7 @@ const FrostGrainDesk = (() => {
     return `<section class="gd-store">${mast}
       <div class="gd-room">${bar("仓粮", L.food(t), L.cap(t), "")}${bar("麦酒", L.amount(t, 2), L.slots(t), "gd-ale")}</div>
       <div class="gd-stock gd-column"><span>品类</span><span>公库</span><span>本仓</span><span>即时调拨</span></div>${rows.join("")}
-      ${caption(hint, "muted")}<div class="gd-last"><small>上夜</small> ${receipt || "无调度记录"}</div></section>`;
+      ${market || caption(hint, "muted")}<div class="gd-last"><small>上夜</small> ${receipt || "无调度记录"}</div></section>`;
   }
   function orders({ btn, title, caption }, t, u, edited) {
     const p = u.draft;
@@ -317,7 +324,8 @@ const FrostGrainDesk = (() => {
     const live = G.week(s, route, u.at, null);
     const rows = edited ? G.week(s, route, u.at, u.draft) : live;
     u.offer = edited ? page.prepare("policy", u.draft) : null;
-    const head = `<div class="gd-ledgers">${shelves(d, helpers, l, u, page, all)}${orders(helpers, t, u, edited)}</div>`;
+    const market = !edited && l.open ? G.marketOffer(s) : null;
+    const head = `<div class="gd-ledgers">${shelves(d, helpers, l, u, page, all, market)}${orders(helpers, t, u, edited)}</div>`;
     const tally = chart(helpers, u, rows, live);
     const call =
       (rows[0].need &&

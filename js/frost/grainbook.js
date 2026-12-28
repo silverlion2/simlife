@@ -4,6 +4,7 @@
 const FrostGrainbook = (() => {
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const C = typeof module !== "undefined" ? require("./civic") : FrostCivic;
+  const F = typeof module !== "undefined" ? require("./model") : Frost;
   const L = B.larder;
   const policy = (t) => ({ plan: t.plan ?? 0, dest: t.dest ?? 0, keep: t.keep ?? 0 });
   const changed = (t, p) => Object.keys(policy(t)).some((k) => p[k] !== policy(t)[k]);
@@ -28,7 +29,7 @@ const FrostGrainbook = (() => {
       } while (c.tick || !ledger);
       const town = ledger.south,
         l = town.by.get(at);
-      const hungry = town.homes.filter((a) => a.meal < 0).length + c.last.hungry;
+      const hungry = town.homes.filter(B.supper.short).length + c.last.hungry;
       const runs = l.granary.runs;
       rows.push({
         day: c.day,
@@ -44,7 +45,7 @@ const FrostGrainbook = (() => {
         hungry,
         guards: c.edict?.ready ?? 0,
         favor: c.edict?.favor ?? null,
-        serving: town.homes.filter((h) => h.meal >= 0 && h.from[2]).length,
+        serving: town.homes.filter((h) => !B.supper.short(h) && h.from[2]).length,
         runs: runs.map((run) => ({ ...run, path: run.path.slice() })),
       });
     }
@@ -131,6 +132,66 @@ const FrostGrainbook = (() => {
     const ops = [B.place(at, 20, face)];
     return B.quote(s, ops).error ? [] : ops;
   }
+  // Find a vacant frontage, then replay tonight with the extra job.
+  // A missing cart may instead mean an empty shelf, a closed shop or
+  // an exhausted crew. None of those is fixed by building another shop.
+  function marketOffer(s) {
+    const c = s.civic, b = c.south;
+    if (!c.open || !b?.tiles.some((t) => t.k === 20) || !C.fits(s.stock, B.types[3].cost)) return null;
+    const net = B.network(b.tiles);
+    const work = B.crew(net, C.roster(s).free);
+    if (work.vacancies || work.left < B.types[3].jobs || !work.stages.some((l) => l.t.k === 20 && l.open))
+      return null;
+    const closed = work.stages.filter((l) => l.t.k === 3 && !l.open);
+    const unserved = work.homes.filter((h) =>
+      h.open && h.from[2] && !h.from[3] && !closed.some((l) => l.visits.some((v) => v.at === h.at))
+    );
+    if (!unserved.length) return null;
+    const route = F.route(s);
+    const actual = C.outlook(s, route);
+    const old = actual.result?.ledger?.south;
+    if (!old) return null;
+    const targets = unserved.filter((h) => B.supper.short(old.by.get(h.at)));
+    if (!targets.length) return null;
+    const candidates = [];
+    const roads = new Set(net.roads);
+    for (const at of B.ground) {
+      if (net.cells[at]) continue;
+      const doors = B.options[at].filter((i) => roads.has(i));
+      if (!doors.length) continue;
+      const { cost } = B.distances(net.cells, doors);
+      const walk = targets.map((h) => Math.min(...h.doors.map((i) => cost[i])))
+        .filter((n) => n <= 2 * B.types[3].radius);
+      if (!walk.length) continue;
+      const door = doors.sort((a, b) => net.bridge.cost[a] - net.bridge.cost[b] || a - b)[0];
+      const turn = [B.width, 1, -B.width, -1].indexOf(door - at);
+      candidates.push({
+        at, turn, reach: Math.min(walk.length, B.capacity({ k: 3, l: 1 })),
+        steps: walk.reduce((a, n) => a + n, 0), entry: net.bridge.cost[door],
+      });
+    }
+    candidates.sort((a, b) => b.reach - a.reach || a.steps - b.steps || a.entry - b.entry || a.at - b.at);
+    for (const { at, turn } of candidates) {
+      const ops = [B.place(at, 3, turn)], q = B.quote(s, ops);
+      if (q.error || !q.afford) continue;
+      const draft = { ...s, civic: { ...c, south: { ...b, tiles: q.tiles } } };
+      const plan = C.outlook(draft, route);
+      const next = plan.result?.ledger?.south;
+      if (!next) continue;
+      const shop = next.by.get(at);
+      // Joint funding issues the garrison's wages after the southern
+      // counter. Do not offer a meal at the expense of a staffed gate.
+      if (!shop?.open || (plan.next.civic.edict?.ready ?? 0) < (actual.next.civic.edict?.ready ?? 0)) continue;
+      if (old.homes.some((h) => next.by.get(h.at).plate.food < h.plate.food)) continue;
+      const homes = targets.map((h) => h.at).filter((i) => {
+        const h = next.by.get(i);
+        return h.from[3] === shop && !B.supper.short(h) && !!h.from[2];
+      });
+      if (homes.length) return { ops, at, homes, team: shop.team, cost: q.payment };
+    }
+    return null;
+  }
+  const market = (s) => marketOffer(s)?.ops ?? [];
   const total = (rows, k) => rows.reduce((n, row) => n + row[k], 0);
   const moves = (q) => q.reduce((n, r) => n + r.amount, 0);
   function activity(rows) {
@@ -150,6 +211,6 @@ const FrostGrainbook = (() => {
     L.names[L.kinds.indexOf(run.kind)] +
     " ×" +
     run.amount;
-  return { week, site, homestead, policy, changed, moves, activity, trip };
+  return { week, site, homestead, market, marketOffer, policy, changed, moves, activity, trip };
 })();
 if (typeof module !== "undefined") module.exports = FrostGrainbook;

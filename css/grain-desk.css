@@ -169,6 +169,24 @@
 #southHud .gd-store p {
   margin: 3px auto 6px 0;
 }
+#southHud .gd-market {
+  justify-content: space-between;
+  min-height: 29px;
+  padding: 3px 8px;
+  background: linear-gradient(#2e4c46, #162f30);
+  border-color: #b09b68;
+}
+.gd-market b {
+  color: var(--sq-gilt);
+}
+.gd-market .gd-price {
+  display: inline-flex;
+  gap: 7px;
+}
+#southHud .gd-market .resource {
+  width: 16px;
+  height: 16px;
+}
 .gd-last {
   display: flex;
   gap: 13px;
