@@ -97,7 +97,7 @@ async function inspect([states,at]) {
       v.mood=2;
       A.step(d,0);
       if (!fast) check(paint.array.some((c,i)=>c>day[i]+.006),"missing local night bounce");
-      v.feedback=false;
+      v.feedback=fast?0:false;
       A.step(d,.121);
       check(fx.material.uniforms.since.value===1,"hot scale visible with reduced effects");
       v.feedback=true;

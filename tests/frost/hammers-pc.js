@@ -83,12 +83,22 @@ async function run({ context, origin, key, open, ready, shot, check, saved }) {
     // Frame the actual turning point. The renderer and the clock run on
     // while the browser reads the back buffer.
     await press("=");
-    await p.waitForFunction(()=>window.forgeState().since>.776);
+    const seek = async phase => {
+      const start=(await read()).time;
+      await p.waitForFunction(([phase,start])=>{
+        const {since,time}=window.forgeState();
+        // A very slow software compositor can miss a narrow exposure.
+        // Use the next real cycle without changing the actor clock.
+        return (phase==="lift" ? since>.312 && since<.625 : since>.736 || since===0)
+          || time>=start+1.092;
+      },[phase,start]);
+    };
+    await seek("hit");
     await shot(p,"embers");
     await press("l");
-    await p.waitForFunction(()=>window.forgeState().since>.312 && window.forgeState().since<.625);
+    await seek("lift");
     await shot(p,"rise");
-    await p.waitForFunction(()=>window.forgeState().since>.801);
+    await seek("hit");
     await shot(p,"blow");
   }
   assert.deepEqual((await saved(p)).civic.engine,s.civic.engine);

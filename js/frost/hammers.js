@@ -607,7 +607,7 @@ Art.hammers = (() => {
     if (!state || state.work !== d.work || state.net !== d.net) state = refresh(d);
     const eye = d.pose ?? v.stroll?.camera?.position;
     const low = v.quality === "fast" || (v.software && v.quality !== "fine");
-    const reduced = v.feedback === false;
+    const reduced = v.feedback === false || v.feedback === 0;
     for (const [at,q] of state.shops) {
       if (d.veil?.has(at)) {
         if (q.root) q.root.visible=false;
