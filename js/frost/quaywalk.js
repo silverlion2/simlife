@@ -108,7 +108,7 @@ const FrostQuayWalk = (() => {
   // visitor is watching a shift. The footway map is unchanged.
   function clearView(u, frontage) {
     const t = u.net?.cells[frontage];
-    const at = t?.k === 20 || t?.k === 5 || t?.k === 4 ? t.at : null;
+    const at = t?.k === 20 || t?.k === 5 || t?.k === 4 || t?.k === 1 ? t.at : null;
     if ((u.clearing?.at ?? null) === at) return false;
     let changed = !!u.clearing?.edits.length;
     if (u.clearing) {
@@ -341,7 +341,10 @@ const FrostQuayWalk = (() => {
       if (n) notes.push("摆件 " + n + " 处");
       return [title + " · " + B.address(t.at), notes.join(" · ") || "庭院 · 可自选铺地和景物", "管理"];
     }
-    const label = B.rankName(t) + " · " + B.address(t.at);
+    const home = t.k === 1 && (t.craft || t.permit);
+    const name = home ? B.architect.label(t) || B.deeds.roof(t) : B.rankName(t);
+    const charter = home && t.permit ? (t.permit === 1 ? " · 工匠 " : " · 商户 ") + t.l + " 级" : "";
+    const label = name + " · " + B.address(t.at) + charter;
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
     if (t.k === 4 || t.k === 5) {
       const oven = t.k === 5;
@@ -462,6 +465,32 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
+    if (site.t.k === 1) {
+      // A carrier may come from the rear of a through lot. Approach
+      // the sill from the player's chosen frontage, with the hanging
+      // charter and the step in frame. Keep the selected door within
+      // E range. A blocked or coastal frontage uses the old foot route.
+      const yaw = site.t.r * Math.PI * 0.5;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const local = (x, z) => ({ x: place.x + x * cos + z * sin, z: place.z - x * sin + z * cos });
+      const target = local(site.t.permit ? -0.238 : -0.106, 1.184);
+      const entrance = local(-0.45, 1.674);
+      for (const [x, z] of [[-1.148, 4.586], [0.813, 4.55], [-0.122, 4.274], [-0.641, 3.769], [0, 3.432]]) {
+        const p = local(x, z);
+        if (Math.hypot(x, z) > plotRange || !FrostFootways.clear(w.grid, p.x, p.z)) continue;
+        if (!FrostFootways.visible(w.grid, p, place, plotMargin) ||
+            !FrostFootways.visible(w.grid, p, entrance, 0.487)) continue;
+        const dx = p.x - target.x, dz = p.z - target.z;
+        const bottom = Math.atan2(-1.348, z - 1.64);
+        const top = Math.atan2(1.364, z - 0.96);
+        return {
+          ...p,
+          yaw: Math.atan2(dx, dz),
+          pitch: (top + bottom) / 2,
+          fov: Math.max(46, Math.min(75, Math.ceil((top - bottom + 0.123) * 180 / Math.PI))),
+        };
+      }
+    }
     if (site.t.k === 21) {
       // The nearest road may lie behind a trellis. Look into the open
       // side first, with enough angle to see the planting on both sides.

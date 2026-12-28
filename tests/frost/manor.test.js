@@ -14,6 +14,7 @@ const ctx = vm.createContext({
   FrostCivic: require("../../js/frost/civic"),
   FrostBorough: B,
   FrostArchitect: D,
+  FrostFootways: require("../../js/frost/footways"),
   document: {
     createElement: () => ({
       getContext: () => ({
@@ -27,9 +28,20 @@ const ctx = vm.createContext({
 });
 for (const script of [
   "vendor/three-180.min",
-  ...["daylight", "art", "contours", "smith", "patina", "town", "land", "curtain-art", "manor", "parcels"].map(
-    (name) => "js/frost/" + name,
-  ),
+  ...[
+    "daylight",
+    "art",
+    "contours",
+    "smith",
+    "patina",
+    "town",
+    "land",
+    "curtain-art",
+    "manor",
+    "parcels",
+    "traffic",
+    "quaywalk",
+  ].map((name) => "js/frost/" + name),
 ]) {
   const file = path.resolve(__dirname, "../..", script + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
@@ -235,4 +247,67 @@ test("Changing a built house replaces only its own district block and respects t
   assert(top() < 0.126);
   rebuild();
   A.release(city);
+});
+
+test("J approaches all four permit fronts, frames both fixtures, and falls back to a clear street", () => {
+  const center = B.index(8, 5),
+    tiles = B.initial().tiles;
+  const place = B.point(center);
+  const Foot = ctx.FrostFootways,
+    Visit = vm.runInContext("FrostQuayWalk", ctx);
+  const apply = (op) => assert.equal(B.change(tiles, op, 3), "");
+  for (const op of B.avenue(8, 0, 8, 4)) apply(op);
+  for (const at of B.around[center]) if (B.xy(at)[1] !== 4) apply(B.place(at));
+  apply({ ...B.place(center, 1), craft: designs[2][1] });
+  const t = tiles.find((t) => t.at === center);
+  t.h = 14;
+  apply({ op: "rise", at: center, permit: 1 });
+  apply({ op: "rise", at: center });
+  const net = B.network(tiles);
+  const work = B.crew(net, 12);
+  const grid = Foot.make(B.walking);
+  grid.block(place.x, place.z, 1.3);
+  const w = { grid: grid.finish(), quay: { net, work, life: new T.Group() }, frontage: center };
+  const title = () => Visit.describe(w, { quay: center });
+  assert.match(title()[0], /石港行馆.*I6.*工匠 3 级/);
+  assert.match(title()[1], /安居 14/);
+  for (let r = 0; r < 4; r++) {
+    t.r = r;
+    const p = Visit.arrival(w, center);
+    const a = (r * Math.PI) / 2,
+      sin = Math.sin(a),
+      cos = Math.cos(a);
+    assert((p.x - place.x) * sin + (p.z - place.z) * cos > 4.12);
+    assert(Foot.clear(w.grid, p.x, p.z));
+    assert(Foot.visible(w.grid, p, place, 2.337));
+    const lens = new T.PerspectiveCamera(p.fov, 1.333, 0.05, 22);
+    lens.position.set(p.x, 1.355 + Foot.floor(p.x, p.z), p.z);
+    lens.rotation.set(p.pitch, p.yaw, 0, "YXZ");
+    lens.updateMatrixWorld();
+    const frame = (x, y, z) =>
+      new T.Vector3(place.x + x * cos + z * sin, P.worldY + y, place.z + z * cos - x * sin).project(lens);
+    for (const q of [
+      [-1.641, 1.673, 1.451],
+      [-0.879, 0.071, 1.611],
+      [1.022, 1.762, 1.191],
+    ]) {
+      const v = frame(...q);
+      assert(Math.abs(v.x) < 0.93 && Math.abs(v.y) < 0.991 && v.z > 0 && v.z < 1);
+    }
+    let found = false;
+    w.z = p.z;
+    Visit.find(w, (v, hit, radius, bias, margin) => {
+      if (hit.quay !== center || bias !== -8) return;
+      assert(Math.hypot(v.x - p.x, v.z - p.z) <= radius && Foot.visible(w.grid, p, v, margin));
+      found = true;
+    });
+    assert(found);
+  }
+  t.r = 0;
+  const wall = Foot.make(B.walking);
+  wall.block(place.x, place.z, 1.3);
+  wall.block(place.x, place.z + 3.654, 1.821, 1.704);
+  w.grid = wall.finish();
+  const rear = Visit.arrival(w, center);
+  assert(rear.z < place.z && Foot.clear(w.grid, rear.x, rear.z));
 });
