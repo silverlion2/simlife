@@ -1,109 +1,64 @@
-# 烬誓 · 霜港　南堤营造与黑帆劫粮
+# 烬誓 · 霜港　剑势与步法
 
-**[下载 v2.2.0 电脑离线版 · 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　·　[Windows 和 Linux](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)　·　[建造与升级](#先盖一栋房子)　·　[16 秒扩建实录](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)　·　[守仓实录](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4)
+**[下载 v2.3.0 电脑离线版 · 134 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.3.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
-一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料在同一座港城里汇合。铸一把顺手的兵器，给街角的炉房接通石板路，最后出海寻找失踪的船队。
+一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料汇入同一座港城。在南堤亲手画一条街，给工坊接通石板路，再踏上寻找失踪船队的航程。
 
-[启动游戏](#电脑下载)　·　[看骑士转身 · 8 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/moonlit-knight.mp4)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+[![转身出剑的三秒实机对照，左侧为 v2.2.0，右侧为 v2.3.0](docs/screenshots/pivot-sword.webp)](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)
 
-![霜港南堤雪地上五座不同屋型的临街宅邸](docs/screenshots/quay-manors.webp)
+**[看转身、三连击和受击 · 13.5 秒](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)**　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[看横版小队 · 12.6 秒](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)　·　[实测数据与动画参考](docs/motion-pc.md)
+
+第一刀落下，骑士就开始为反手挥砍调整握姿。胸甲挨了一记重击，膝盖弯下去，手肘和手腕随后回防。回港按 **K** 选「单体试刃」，背对近处的目标按 **J**。想看清哪一帧碰到敌人，按 **F3** 选中命中菱形，按 **C** 查看落点，再按一次换边，按 **← →** 逐帧查看。
+
+[先盖一栋房子](#先盖一栋房子)　·　[街边扩建 · 16 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)　·　[黑帆守仓 · 25 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/black-sails.mp4)　·　[同一位骑士归港前后](#同一位骑士归港前后)
 
 ## 电脑下载
 
-**[下载 v2.2.0 电脑离线版 ZIP · 约 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)
+**[下载 v2.3.0 电脑离线版 ZIP · 约 134 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.3.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.3.0)
 
 完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
 
 | 独立客户端 | 下载与启动 |
 | --- | --- |
-| [Windows 10 / 11 x64，约 357 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
-| [Linux x64，约 334 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+| [Windows 10 / 11 x64，约 363 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，约 340 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
 
-两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
+两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
 
 <details>
 <summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
 
 ```sh
-git clone --depth 1 --single-branch --branch pc-native-v2.2.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-220
-git -C FrostHarbor-PC-220 lfs install --local
-git -C FrostHarbor-PC-220 lfs pull
+git clone --depth 1 --single-branch --branch pc-native-v2.3.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-230
+git -C FrostHarbor-PC-230 lfs install --local
+git -C FrostHarbor-PC-230 lfs pull
 ```
 
 </details>
 
 独立客户端未签名。Linux 版已在隔离桌面验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。
 
-压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索「换电脑」「营造所」或「常平仓」。点图可放大，按左右方向键翻图，按 Esc 返回。
+压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索「演武场」「营造所」或「常平仓」。点图可放大，按左右方向键翻图，按 Esc 返回。
 
 <details>
-<summary>上一版归档下载 · v2.1.0</summary>
+<summary>归档下载与回退</summary>
 
-**[下载 v2.1.0 电脑离线版 ZIP · 约 120 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.1.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)
+- [v2.2.0　南堤营造与黑帆劫粮](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)
+- [v2.1.0　铁门之冬](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)
+- [v2.0.0　归航之夜](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
+- [v2.0.0-frost.1　早期归档](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
 
-完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
-
-| 独立客户端 | 下载与启动 |
-| --- | --- |
-| [Windows 10 / 11 x64，约 349 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
-| [Linux x64，约 326 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
-
-两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用页首的离线版，主线和存档相同。
-
-<details>
-<summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
-
-```sh
-git clone --depth 1 --single-branch --branch pc-native-v2.1.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-210
-git -C FrostHarbor-PC-210 lfs install --local
-git -C FrostHarbor-PC-210 lfs pull
-```
-
-</details>
-
-独立客户端未签名。Linux 版已在隔离桌面验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。
-
-压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“常平仓”。点图可放大，按左右方向键翻图，按 Esc 返回。
-
-</details>
-
-<details>
-<summary>归航之夜归档下载 · v2.0.0</summary>
-
-**[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
-
-完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
-
-| 独立客户端 | 启动方式 |
-| --- | --- |
-| [Windows 10/11 x64 · ZIP · 约 338 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0/FrostHarbor-Windows-x64.zip) | 解压后打开 `FrostHarbor` 文件夹，双击 `FrostHarbor.exe` |
-| [Linux x64 · tar.gz · 约 315 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0/FrostHarbor-Linux-x64.tar.gz) | 解压后阅读 `FrostHarbor/START-HERE.txt`，在图形桌面启动 |
-
-两个客户端均由 Git LFS 提供。独立客户端未签名。[核对客户端 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0/SHA256SUMS.txt)。Linux 版已在隔离环境验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。若大文件下载受限，请用上方的电脑离线版。
-
-</details>
-
-<details>
-<summary>早期归档下载 · v2.0.0-frost.1</summary>
-
-**[下载电脑离线版 ZIP，约 146 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0-frost.1.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
-
-完整解压，保留 `game` 文件夹与 `FrostHarbor.html` 在同一目录。用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html` 即可游玩。无需安装引擎。包内有「开始游戏.txt」、电脑操作指南和文件校验表。
-
-| 独立客户端 | 启动方式 |
-| --- | --- |
-| [Windows 10/11 x64 · ZIP · 301 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0-frost.1/FrostHarbor-Windows-x64.zip) | 完整解压，进入 `FrostHarbor` 文件夹，双击 `FrostHarbor.exe` |
-| [Linux x64 · tar.gz · 278 MiB](https://github.com/silverlion2/simlife/raw/refs/tags/pc-native-v2.0.0-frost.1/FrostHarbor-Linux-x64.tar.gz) | 完整解压，按 `FrostHarbor/START-HERE.txt` 在图形桌面启动 |
-
-独立客户端经 Git LFS 提供，两个压缩包都未签名。[对照 SHA-256 校验](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0-frost.1/SHA256SUMS.txt)。Linux 版已验证离线启动和读档。Windows 版通过文件与架构校验，尚未在 Windows 实机运行。遇到大文件下载限制时，请选上方的电脑离线版。
+旧版单独解压，用升级前导出的 JSON 继续游玩。
 
 </details>
 
 进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑，在东码头右上角选「导入存档」。已经入城可以从「存档管理」选文件。详见[存档与换设备](#存档与换设备)。
 
 ### 先盖一栋房子
+
+![霜港南堤雪地上五座不同屋型的临街宅邸](docs/screenshots/quay-manors.webp)
 
 **[下载四页《南堤五宅营造图》](docs/quay-five-houses.pdf)**　第二页是带坐标的施工图，第三页对照同一条街扩建前后，第四页列有分批用料和配餐实测。[五栋房子的布置和开销](docs/district-guide.md#南堤五宅的施工顺序)
 
@@ -669,7 +624,7 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 2. 新电脑第一次打开时，在东码头右上角选「导入存档」。看清[人物、等级、上次保存时间与建筑数量](docs/screenshots/restore-inspect.webp)，按 Esc 可以取消。按 Enter 或「确认恢复」才会写入本机。
 3. 如果已经入城，按 Esc → 存档管理 → 选择存档文件，核对后确认。系统保留一份本机替换前的存档，可以在同一菜单恢复。
 
-网页离线包和独立客户端能通过 JSON 互相转移普通角色。已验证从 v2.1.0 和 v2.0.0 的正常冒险档迁入。已施工的城市、定业和庭园会随角色一起恢复。样式收藏和整座街区的图纸留在原电脑，到新电脑可以选中房屋按 N 重新收藏样式。开发用的预设展示角色有单独的存档，不能导入这里。清除站点数据会删除浏览器里的记录，请保管好导出的文件。
+网页离线包和独立客户端能通过 JSON 互相转移普通角色。已验证从 v2.2.0、v2.1.0 和 v2.0.0 的正常冒险档迁入。已施工的城市、定业和庭园会随角色一起恢复。样式收藏和整座街区的图纸留在原电脑，到新电脑可以选中房屋按 N 重新收藏样式。开发用的预设展示角色有单独的存档，不能导入这里。清除站点数据会删除浏览器里的记录，请保管好导出的文件。
 
 | 通关角色的十二件行装 | 重开后回到十九栋建筑的霜港 |
 | --- | --- |
@@ -724,6 +679,25 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 - 暂停菜单提供流畅、自动和精细三档画质。软件渲染设备首次切换场景、观景光照或导出图片时可能需要数秒。画质偏好与游戏存档分开保存。
 
 ## 构建与验证
+
+<details>
+<summary>v2.3.0 · 动作对照、下载校验和回退办法</summary>
+
+[打包源码 d59ad25](https://github.com/silverlion2/simlife/tree/d59ad2563c290040e7d8d5742a005047e9a76571) 在独立目录完成 `npm run sop:release`。随后的提交补充了动作对照、图片和说明。[录制方法和参考资料](docs/motion-pc.md)列出了每个片段的取样频率、实测读数与限制。
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 构建和战斗 | 1,845 项逻辑测试全部通过，0 项跳过。发布时 npm 审计未报告已知漏洞。浏览器实战中完成 10 次击杀，获得 4 件装备，横版小队同时完成 5 轮。 |
+| 持械和步法 | 东码头长剑、斧和重锤共检查 751 个姿势。旧城落脚实测 2,283 帧，159 次脚下承重与脚步声对应。另测 54 个角色的 270 个姿势。 |
+| 演武场 | 从空白存档入城，用 J 出剑，F3 回看命中，换边、逐帧查看、慢放和回场。在 960 × 600 窗口走完流程，另以 1560 × 936 检查东码头，以 1536 × 864 检查回放。键盘实测和局部 axe 检查仅覆盖列出的界面。 |
+| 离线包 | 两次独立构建和从 GitHub 下载解压的 139 个文件逐字节一致。[逐文件清单](https://github.com/silverlion2/simlife/blob/pc-offline-v2.3.0/SHA256SUMS.txt)中 `FrostHarbor.html` 的 SHA-256 是 `d6a24698e99a2e003f925733f9de7b385f01087e8a48e340fa6084899db6f603`。加载 32 个分包还原的整页为 `9234be1a986330d3b11d7193fa270fbbb22e99ced0eaca502262b6f7db653fe5`。 |
+| 第一夜 | 新角色一级、零强化开局。断网招募，建仓开市，守住三波，佩戴战徽，重开后按 F9 查看战报。 |
+| 换电脑 | 先取消再确认导入 v2.2.0 的自选盾牌和通关港城。十级角色、两人小队、19 栋建筑和旧战报保留。模拟离线 10 小时，按上限补结 8 小时共 3,802 轮，重开未重复发奖。 |
+| 客户端 | 两份压缩包经 Git LFS 下载后与本地一致，内置的 `app.asar` 相同。Linux x64 通过断网实战、渲染进程恢复、重复启动和旧档迁移。Windows x64 检查了文件、资源与架构，未在 Windows 实机运行。 |
+
+如需回退，单独解压 [v2.2.0](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)，导入升级前备份的 JSON。
+
+</details>
 
 <details>
 <summary>v2.2.0 · 下载校验、回归结果与回退办法</summary>
