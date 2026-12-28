@@ -406,56 +406,71 @@ Art.attire = (() => {
       }
     }
   }
-  // The scarf bunches at the two clasps. A tucked seam with a small
-  // running stitch follows the cloth itself, including its central dip.
-  // The open collar stays below the coif for all head rotations.
+  // The throat wrap is pinned at each clavicle. Its three folded courses
+  // hang at different angles and nest under the mail at the nape.
   function scarf(f, p, bare) {
-    const n = 24;
+    const n = 48;
+    // Relaxed radii and thread shade along the cross section. The hem
+    // turns under at the chest, the final course tucks below the coif.
     const rings = [
-      [1.68, 0.271, 0.49, 0.012],
-      [1.699, 0.319, 0.76, 0.021],
-      [1.718, 0.354, 1.19, 0.022],
-      [1.727, 0.357, 0.952, 0.024],
-      [1.733, 0.347, 0.536, 0.022],
-      [1.741, 0.365, 1.271, 0.02],
-      [1.752, 0.366, 1.12, 0.017],
-      [1.763, 0.342, 0.643, 0.011],
-      [1.771, 0.335, 0.563, 0.009],
-      [1.777, 0.338, 1.199, 0.006],
-      [1.787, 0.304, 1.086, 0.005],
-      [bare ? 1.798 : 1.83, 0.253, 0.866, 0.005],
-      [bare ? 1.807 : 1.847, 0.184, 1.115, 0.002],
-      [bare ? 1.801 : 1.86, 0.103, 0.601, 0.001],
+      [0.271, 0.452], [0.329, 0.748], [0.35, 0.812], [0.358, 1.125],
+      [0.361, 1.052], [0.366, 1.211], [0.363, 1.128], [0.355, 0.863],
+      [0.347, 0.583], [0.346, 0.772], [0.351, 1.181], [0.348, 1.256],
+      [0.331, 1.143], [0.311, 0.883], [0.291, 0.698], [0.28, 0.581],
+      [0.272, 0.824], [0.267, 1.199], [0.25, 1.168], [0.227, 0.971],
+      [0.194, 0.717], [0.14, 0.436],
     ];
-    const row = rings.map(([y, radius, , drop], j) =>
+    const row = rings.map(([radius], j) =>
       Array.from({ length: n }, (_, i) => {
-        const a = (i * tau) / n;
-        const front = Math.max(0, Math.cos(a)) ** 4;
-        const ripple = Math.sin(5 * a + 0.351 * j);
-        const lift = (1 - Math.abs(Math.cos(a)) ** 2) * Math.sin(2 * a - 0.135 * j);
-        const r = radius + 0.003 * ripple + 0.002 * lift;
-        return new T.Vector3(
-          Math.sin(a) * r,
-          y - front * drop + 0.0051 * lift + 0.0021 * ripple,
-          Math.cos(a) * 0.82 * r,
-        );
+        const a = (i * tau) / n, c = Math.cos(a), s = Math.sin(a);
+        const front = Math.max(0, c) ** 3, v = j / (rings.length - 1);
+        const fold = Math.sin(6 * a - 0.172 * j) + 0.51 * Math.sin(10 * a - j * 0.312);
+        // Cloth pulled tight at the left buckle hangs in a longer arc
+        // at the right. Compress the entire fold when exposing the neck.
+        const hang = 0.098 * front + 0.127 * s + 0.041 * Math.sin(2 * a - 0.721);
+        const low = 1.684 - 0.022 * front + 0.011 * s;
+        const high = (bare ? 1.809 : 1.886) - 0.014 * front;
+        const level = v - Math.sin(pi * v) * (hang + 0.021 * fold);
+        const t = Math.min(1, j / 5);
+        const pinch = Math.cos(13 * a + 0.31 * j) * s * s;
+        const gather = 0.012 * s * s + 0.018 * Math.sin(pi * v) * (1 - front);
+        const r = radius + t * (0.008 * fold + 0.004 * pinch - gather + 0.009 * front * Math.sin(2 * a + 0.301 * j));
+        return new T.Vector3(s * r, low + (high - low) * level, c * r * (0.82 + 0.077 * v));
       }),
     );
-    surface(f, p.cloth, row, rings.map(q => q[2]));
-    const lip = [], yarn = p.edge;
-    for (let i = n - 4; i <= n + 4; i++) {
-      const { x, y, z } = row[5][i % n];
-      lip.push([x, y, z + 0.002, 0.0041]);
-      if (i === n + 4) break;
-      const to = row[5][(i + 1) % n];
-      const line = (k, h) => [x + k * (to.x - x), y + k * (to.y - y) + h, z + k * (to.z - z) + 0.003];
-      for (let j = 0; j < 3; j++) {
-        const u = (j + 0.25) / 3;
-        f.face(yarn, [line(u, 0.008), line(u + 0.041, 0.008), line(u + 0.167, 0.014), line(u + 0.138, 0.014)]);
+    // Stitch the texture at the nape with a repeated end column. The
+    // two normals agree across the cut and each yarn follows the pleat.
+    const mesh = f.start({ ...Art.pelt(p.cloth), polish: p.steel.polish });
+    const offset = mesh.p.length / 3;
+    const du = new T.Vector3(), dv = new T.Vector3();
+    for (let j = 0; j < row.length; j++) {
+      for (let i = 0; i <= n; i++) {
+        const k = (i + n / 2) % n, band = row[j];
+        du.subVectors(band[(k + 1) % n], band[(k + n - 1) % n]);
+        dv.subVectors(row[Math.min(row.length - 1, j + 1)][k], row[Math.max(0, j - 1)][k]);
+        const u = i / n, v = j / (row.length - 1);
+        f.vertex(mesh, band[k], du.cross(dv).normalize(), 1.158 * v + u, 5 * u, rings[j][1]);
+        if (!i || !j) continue;
+        const b = offset + j * (n + 1) + i, a = b - n - 1;
+        mesh.idx.push(a - 1, a, b, a - 1, b, b - 1);
       }
     }
-    f.sweep(yarn, lip, 5);
-    if (p.crest) waves(f, p, row[6]);
+    const hem = [], silk = p.edge;
+    for (let i = n - 8; i <= n + 8; i++) {
+      const from = row[5][i % n];
+      hem.push([from.x, from.y, from.z + 0.002, 0.004]);
+      if (i === n + 8) break;
+      const thread = (u, v) => {
+        const a = row[5][i % n].clone().lerp(row[5][(i + 1) % n], u);
+        const b = row[6][i % n].clone().lerp(row[6][(i + 1) % n], u);
+        const at = a.lerp(b, v);
+        return [at.x, at.y, at.z + 0.003];
+      };
+      for (const x of [0.19, 0.69])
+        f.face(silk, [thread(x, 0.35), thread(x + 0.105, 0.35), thread(x + 0.229, 1), thread(x + 0.134, 1)]);
+    }
+    f.sweep(silk, hem, 5);
+    if (p.crest) waves(f, p, row[6].filter((_, i) => !(i % 2)));
   }
   // Each Tideblade engraving earns a pair of overlapping enamel scales.
   // Follow the actual pleated collar, even with a dyed chest or a helmet
@@ -1647,23 +1662,42 @@ Art.attire = (() => {
       [0.267, 0.048], [0.268, 0.022],
     ], 1, 12);
     f.turn(black, 0, 0, -0.024, [[0.229, 0.04], [0.245, 0.04]], 1, 12);
-    for (let i = -3; i <= 3; i++) {
-      const t = i / 3;
-      const h = 1 - t * t;
-      const fall = 0.039 * Math.sin(i * 2.59);
-      const feather = { ...Art.quill(p.cloth), scale: 0.816 + 0.593 * h + 0.317 * (i % 2 ? 1 : -1) };
-      f.sweep(feather, [
-        [t * 0.015, 0.246, -0.027, 0.016],
-        [t * 0.038, 0.288, -0.047, 0.026],
-        [t * 0.063, 0.331 + h * 0.012, -0.082, 0.026],
-        [t * 0.079, 0.355 + h * 0.018, -0.135, 0.027],
-        [t * 0.08, 0.359 + h * 0.01, -0.201 + t * 0.016, 0.029],
-        [t * 0.079, 0.321 + t * 0.022, -0.295 + t * 0.021, 0.025],
-        [t * 0.071, 0.234 + t * 0.044, -0.378 + t * 0.016, 0.021],
-        [t * 0.045 + 0.006, 0.118 + t * 0.034, -0.438 + t * 0.018, 0.013],
-        [t * 0.031 + 0.02, 0.037 + fall, -0.459 + t * 0.017, 0.007],
-        [t * 0.019 + 0.023, -0.009 + fall, -0.467 + t * 0.016, 0.0004],
-      ], 5);
+    // Nine gently twisted vanes part at different heights. Each feather
+    // carries its own rib and split barbs on the two trailing edges.
+    const rows = 20;
+    for (let i = -4; i <= 4; i++) {
+      const d = i / 4, wave = Math.sin(i * 2.59);
+      const path = new T.CubicBezierCurve3(
+        new T.Vector3(d * 0.021, 0.249, -0.024),
+        new T.Vector3(d * 0.096, 0.513 - 0.067 * d * d + 0.029 * wave, -0.061),
+        new T.Vector3(d * 0.126, 0.396 + 0.028 * wave, -0.416 + 0.033 * d * d),
+        new T.Vector3(d * 0.066 + 0.019, 0.005 + 0.045 * wave + 0.085 * d * d, -0.47 + 0.029 * d * d + 0.024 * wave),
+      );
+      const vane = { ...Art.quill(p.cloth), polish: p.steel.polish, scale: 1.33 - 0.418 * d * d + wave * 0.371 };
+      const mesh = f.start(vane), offset = mesh.p.length / 3, stem = [];
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows, centre = path.getPoint(t), along = path.getTangent(t);
+        const span = new T.Vector3(1, 0, 0).addScaledVector(along, -along.x).normalize();
+        span.applyAxisAngle(along, -0.795 * d + 0.367 * Math.sin(5 * t + i));
+        const normal = span.clone().cross(along);
+        const scale = Math.pow(Math.sin(pi * t), 0.584), width = 0.00031 + 0.021 * scale;
+        for (let k = 0; k < 5; k++) {
+          const u = k / 4, x = 2 * u - 1;
+          const slit = j > 3 && j < rows - 1 && Math.abs(x) === 1 && (j + 3 * i + 2 * x) % 7 === 0;
+          const flare = slit ? 0.621 : 1 + 0.105 * Math.cos(j * 1.873 + x + i);
+          const at = centre.clone()
+            .addScaledVector(span, width * x * flare)
+            .addScaledVector(normal, -0.006 * x * x * scale)
+            .addScaledVector(along, 0.013 * x * x * scale * flare);
+          const tip = normal.clone().addScaledVector(span, 0.516 * x).normalize();
+          f.vertex(mesh, at, tip, u, t, 1.37 - 0.679 * Math.abs(x));
+          if (!k || !j) continue;
+          const b = offset + j * 5 + k, a = b - 5;
+          mesh.idx.push(a - 1, a, b, a - 1, b, b - 1);
+        }
+        if (!(j % 2)) stem.push([centre.x, centre.y, centre.z, 0.0028 * (1 - t) + 0.00026]);
+      }
+      f.sweep({ ...vane, scale: 2.251 }, stem, 4);
     }
   }
   // One closed shell from the pointed chin to the socket of the crest.
@@ -2180,9 +2214,42 @@ Art.attire = (() => {
     return padding(root, p);
   }
   function pauldron(f, p, d) {
-    // Each rib is raised from the same dished blank. The centre is
-    // offset towards the outer arm, as are the rolled rim and its pin.
+    // Turn the lip back into a leather-lined socket. It overlaps the
+    // sliding upper lame even when seen from behind a raised elbow.
     const x = d * 0.023;
+    f.turn(p.hide, x, 0, 0, [
+      [-0.055, 0.135], [-0.07, 0.164], [-0.076, 0.186],
+      [-0.079, 0.2], [-0.078, 0.205],
+    ], 1.225, 20);
+    if (!p.skin) {
+      // The shape follows the actual dished blank. Each flute returns
+      // through the shoulder at both ends, beneath its clinched rivet.
+      const stations = [
+        [-0.054, 0.207, 0.081, -0.006], [-0.017, 0.209, 0.152, 0.013],
+        [0.033, 0.193, 0.187, 0.016], [0.083, 0.176, 0.161, 0.012],
+        [0.14, 0.102, 0.121, 0.009], [0.151, 0.029, 0.111, -0.001],
+      ];
+      for (const flute of [-1, 0, 1]) {
+        const at = (j, k) => {
+          const [y, r, spread, rise] = stations[j];
+          const a = flute * (0.472 + 0.008 * j) + spread * k;
+          const radius = r + (k ? -0.001 : rise);
+          return [x + d * radius * Math.cos(a), y, radius * 1.225 * Math.sin(a)];
+        };
+        const ridge = stations.map((_, j) => at(j, 0));
+        for (const k of both) {
+          for (let j = 1; j < stations.length; j++) {
+            const strip = [ridge[j - 1], ridge[j], at(j, k), at(j - 1, k)];
+            const shade = [1.2, 1.13, 0.514, 0.675];
+            if (d * k < 0) { strip.reverse(); shade.reverse(); }
+            f.face(p.steel, strip, undefined, shade);
+          }
+        }
+        f.sweep(p.edge, ridge.map((pt, j) => [...pt, (1 - 0.117 * j) * (flute ? 0.004 : 0.006)]), 4);
+        const [u, v, w] = ridge[1];
+        stud(f, p.edge, u, v, w, flute ? 0.01 : 0.013, d * (pi / 2 - flute * 0.48));
+      }
+    }
     f.sweep(
       p.tailored && !p.skin ? p.panel : p.edge,
       [
@@ -2205,7 +2272,7 @@ Art.attire = (() => {
         point(0.102, 0.038, 0.198, 0.008),
         point(0.077, 0.083, 0.193, 0.008),
         point(0.049, 0.14, 0.11, 0.007),
-        point(0.02, 0.154, 0.012, 0.006),
+        point(0.012, 0.153, 0.012, 0.005),
         point(0.049, 0.14, -0.11, 0.006),
         point(0.083, 0.083, -0.19, 0.005),
         point(0.131, -0.049, -0.204, 0.004),
