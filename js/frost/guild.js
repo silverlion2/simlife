@@ -11,6 +11,8 @@ const FrostGuild = (() => {
     site: 4,
     plans: 0,
     qty: 1,
+    offers: [],
+    cargo: null,
     neighbor: 0,
     service: 0,
     wheel: -1,
@@ -224,13 +226,17 @@ const FrostGuild = (() => {
       { team } = ctx,
       qty = ui.qty;
     const open = !!team.level(10);
-    const orders = [0, 1, 2]
-      .map((i) => {
-        const o = C.order(s, i);
+    ui.offers = [0, 1, 2].map((i) => C.order(s, i));
+    if (!ui.offers.some((o) => o.ready && o.stamp === ui.cargo)) ui.cargo = null;
+    const orders = ui.offers
+      .map((o, i) => {
+        const bulk = !o.remaining,
+          checking = o.stamp === ui.cargo;
+        const ref = ":" + i + "," + o.id;
         const status = !o.open
-          ? plans[o.lock].name + "开工"
+          ? "待" + plans[o.lock].name + "开工"
           : o.ready
-            ? "交货"
+            ? (bulk ? "散货出口" : "交货")
             : !C.fits(c.goods, o.cost)
               ? "缺货"
               : !accepts(c.bank, o.payout)
@@ -238,9 +244,18 @@ const FrostGuild = (() => {
                 : !accepts(c.seals, o.seals)
                   ? "港印将满"
                   : "订单已满";
-        return `<div class="port-order"><div><h3>${o.name}</h3>${btn("portDeliver:" + i + "," + o.id, status, o.ready ? "primary" : "", !o.ready)}</div>
-       ${charge(c, o.cost)}
-       <small>${resource(4)} <b>${o.payout}</b>　港印 +${o.seals}</small></div>`;
+        // Keep Cancel at the original click position. A double-click on
+        // "bulk cargo" must never opt the player into the lower rate.
+        const action = checking
+          ? btn("portCargoSend" + ref, "确认出口", "primary") + btn("portCargoBack", "取消")
+          : btn((bulk ? "portCargo" : "portDeliver") + ref, status, o.ready && !bulk ? "primary" : "", !o.ready);
+        const earnings = bulk
+          ? `<span class="ember">无港印</span><span>船额内 ${o.charter} 金 · 港印 +${i + 1}</span>`
+          : `<span>港印 +${o.seals}</span>${c.works[2] ? '<span class="river">已含交易所加价 30%</span>' : ""}`;
+        return `<div class="port-order${checking ? " port-check" : ""}">
+          <div class="port-client"><h3>${o.name}</h3><span class="port-berth ${bulk ? "ember" : "river"}">船额 ${o.remaining}/${C.shipsPerLine}</span>${action}</div>
+          ${charge(c, o.cost)}
+          <small class="port-bill">${resource(4)}<b>${o.payout} 金</b>${earnings}</small></div>`;
       })
       .join("");
     const body = c.goods
@@ -254,11 +269,11 @@ const FrostGuild = (() => {
     return `<div class="port-body">
      <section class="port-ledger port-supplies">
       <div class="port-headline"><h3>${C.seasons[C.season(c)]}市价</h3>${group(btn, "portQty", ["每次 1 件", "每次 5 件"], qty === 5 ? 1 : 0)}</div>
-      <table class="port-table"><thead><tr><th>货物</th><th>库存</th><th>进价 / 售价</th><th colspan="2">金币合计</th></tr></thead><tbody>${body}</tbody></table>
+      <table class="port-table"><thead><tr><th>货物</th><th>库存 /${team.capacity}</th><th>进价 / 售价</th><th colspan="2">金币合计</th></tr></thead><tbody>${body}</tbody></table>
       <small>${open ? "换季会影响单价。交易直接使用背包金币。" : tint("建造市集并安排工人后可以自由买卖。", false)}</small></section>
      <section class="port-ledger port-trade">
        <div class="port-headline"><h3>订单 · ${c.orders.reduce((a, b) => a + b, 0)} 单</h3>${btn("trade", "四海航会 F7 ›")}</div>
-       ${orders}<small>交货后立即接到新订单。酬金存入金库，港印可以修建永久地标。</small>
+       ${orders}<small>每档每天 ${C.shipsPerLine} 个船额，入夜补满。散货无港印和交易所加价，仍计入街坊委托。酬金存入金库。</small>
      </section>
    </div>`;
   }
@@ -320,13 +335,15 @@ const FrostGuild = (() => {
           );
     title(
       "霜港城政",
-      `<div class="port${ui.tab === 6 ? " wheel-open" : ui.tab === 7 ? " edict-open" : ""}">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
+      `<div class="port${ui.tab === 6 ? " wheel-open" : ui.tab === 7 ? " edict-open" : ui.tab === 2 ? " market-open" : ""}">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
       true,
     );
   }
   function act(g, ui, cmd, param, { say, chime, view }) {
     const c = g.s.civic,
       [n, val, price] = (param || "").split(",").map(Number);
+    const cargo = ui.cargo;
+    ui.cargo = null;
     const confirm = (success, text, fail = "库存已变动，请查看最新账册") => {
       if (success) {
         chime();
@@ -376,8 +393,28 @@ const FrostGuild = (() => {
         return C.staff(g, ui.site, n);
       case "portTax":
         return C.setTax(g, n);
-      case "portDeliver":
-        return confirm(C.fulfill(g, n, val), "已交货 · 新订单抵达");
+      case "portCargoBack":
+        return false;
+      case "portCargo":
+      case "portCargoSend":
+      case "portDeliver": {
+        const o = ui.offers[n];
+        const charter = cmd === "portDeliver";
+        if (ui.tab !== 2 || !o?.ready || val !== o.id || !!o.remaining !== charter)
+          return false;
+        if (cmd === "portCargo") {
+          const fresh = C.order(g.s, n);
+          if (fresh?.ready && fresh.stamp === o.stamp) ui.cargo = o.stamp;
+          else say("货单已变，请核对船额和库存");
+          return false;
+        }
+        if (cmd === "portCargoSend" && cargo !== o.stamp) return false;
+        return confirm(
+          C.fulfill(g, n, val, o.stamp),
+          (o.remaining ? "已交货" : "散货已出口") + " · 入库 " + o.payout + " 金" + (o.seals ? " · 港印 +" + o.seals : ""),
+          "货单已变，请核对船额和库存",
+        );
+      }
       case "portDeal":
         return confirm(
           C.trade(g, n, val, price),

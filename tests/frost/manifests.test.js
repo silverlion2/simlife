@@ -161,3 +161,118 @@ test("a legacy harbor needs no counters, invalid counters cannot manufacture ava
     assert.throws(() => reload(corrupt), /存档/);
   }
 });
+
+function portDesk(g) {
+  const fs = require("node:fs"), vm = require("node:vm");
+  const guild = vm.runInNewContext(fs.readFileSync(require.resolve("../../js/frost/guild"), "utf8") + "\nFrostGuild", {
+    Frost: F, FrostCivic: C, FrostCompany: require("../../js/frost/company"), FrostDistrict: {},
+    FrostFolk: { jobs: () => 0 }, FrostWatch: W, FrostBrigade: { commands: [] },
+  });
+  const ui = guild.state();
+  ui.tab = 2;
+  function page() {
+    const before = structuredClone(g.s), buttons = {};
+    let body;
+    guild.panel(g, ui, {
+      btn(key, label, cls, disabled) {
+        buttons[key] = { label, disabled };
+        return label;
+      },
+      resource: (i) => F.resources[i],
+      title: (_, html) => { body = html; },
+    });
+    assert.deepEqual(g.s, before);
+    assert(!/undefined|NaN|\bnull\b/.test(body));
+    return { buttons, body };
+  }
+  const click = (key) => {
+    const [cmd, param] = key.split(":");
+    return guild.act(g, ui, cmd, param, { say() {}, chime() {} });
+  };
+  return { page, click };
+}
+test("the rendered market requires a deliberate bulk confirmation and invalidates it at midnight", () => {
+  const g = harbor(), { s } = g, c = s.civic;
+  const { page, click } = portDesk(g);
+  C.collect(g);
+  for (let i = 0; i < 4; i++) {
+    const o = C.order(s, 0), button = "portDeliver:0," + o.id;
+    o.cost.forEach((n, k) => buy(g, k, n));
+    assert.equal(page().buttons[button].label, "交货");
+    assert(click(button));
+    assert(!click(button));
+  }
+  const bulk = "portCargo:0,0", send = "portCargoSend:0,0";
+  const q = page();
+  assert(!q.buttons["portDeliver:0,0"]);
+  assert.match(q.body, /船额 0\/4/);
+  assert.match(q.body, /无港印/);
+  assert.match(q.body, /入夜/);
+  assert.equal(q.buttons[bulk].label, "散货出口");
+  const before = structuredClone(s);
+  assert(!click("portDeliver:0,0") && !click(send));
+  assert(!click(bulk));
+  assert.equal(page().buttons[send].label, "确认出口");
+  assert(!click("portCargoBack"));
+  assert(!page().buttons[send] && !click(send));
+  assert.deepEqual(s, before);
+  click(bulk);
+  page();
+  C.advance(s, F.route(s), C.pace);
+  const next = structuredClone(s);
+  assert(!click(send));
+  const refreshed = page();
+  assert(!refreshed.buttons[send] && !refreshed.buttons[bulk]);
+  assert.match(refreshed.body, /船额 4\/4/);
+  assert.deepEqual(s, next);
+  // A later same-day bulk sale pays exactly what was confirmed.
+  for (let i = 0; i < 4; i++) {
+    const o = C.order(s, 0);
+    if (!o.ready) o.cost.forEach((n, k) => buy(g, k, n));
+    assert(C.fulfill(g, 0, o.id));
+  }
+  const cargo = C.order(s, 0);
+  if (!cargo.ready) cargo.cost.forEach((n, k) => buy(g, k, n));
+  const gold = c.bank, seals = c.seals;
+  page();
+  click(bulk);
+  page();
+  assert(click(send));
+  assert.equal(c.bank, gold + cargo.payout);
+  assert.equal(c.seals, seals);
+  assert(!click(send));
+});
+
+test("pausing the squad preserves the paid list, the treasury ceiling never spends a failed delivery", () => {
+  const g = harbor(), s = g.s, c = s.civic, cap = 999999999;
+  C.collect(g);
+  for (let i = 0; i < 4; i++) exportLot(g, 0);
+  exportLot(g, 1);
+  s.paused = true;
+  const paused = run(8, reload(s));
+  paused.advance(s.time + 1200000, true);
+  assert.deepEqual(paused.s.civic, c);
+  assert.deepEqual(paused.s.civic.manifests, [4, 1, 0]);
+  const saved = reload(paused.s);
+  const resumed = run(8, saved);
+  saved.paused = false;
+  resumed.advance(saved.time + Math.ceil(resumed.period * C.pace * 1000), true);
+  assert(!Object.hasOwn(saved.civic, "manifests"));
+  assert.deepEqual(reload(saved), saved);
+  const cargo = C.order(s, 0), ship = C.order(s, 1);
+  assert(cargo.ready && ship.ready);
+  c.bank = cap - cargo.payout + 1;
+  assert(!C.order(s, 0).ready);
+  const before = structuredClone(c);
+  assert(!C.fulfill(g, 0, cargo.id, cargo.stamp));
+  assert.deepEqual(before, c);
+  c.seals = cap;
+  c.bank = 0;
+  assert(!C.order(s, 1).ready && !C.fulfill(g, 1, ship.id));
+  c.bank = cap - cargo.payout;
+  assert(C.fulfill(g, 0, cargo.id, cargo.stamp));
+  assert.equal(c.bank, cap);
+  assert.equal(c.seals, cap);
+  assert.deepEqual(c.manifests, [4, 1, 0]);
+  assert.deepEqual(reload(s), s);
+});

@@ -436,6 +436,34 @@
 #content .port-order .order-cost .ware-art {
   width: 31px;
 }
+.port-berth {
+  margin-right: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#content .port-bill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.port-bill b {
+  margin-right: 6px;
+}
+.port-bill > span + span {
+  margin-left: auto;
+}
+.port-check {
+  background: linear-gradient(90deg, #6a42283d, #a2632229);
+  border-color: #d0955e;
+}
+#content .port-client button {
+  padding-inline: 9px;
+}
+#content .port-client [data-act^="portCargo:"],
+#content .port-check button:last-child {
+  min-width: 76px;
+}
 .port-work small {
   margin-top: 4px;
 }
@@ -567,6 +595,40 @@
   }
 }
 
+/* The market already lists every quantity and the shared shelf size.
+   Keep the third shipping line on screen on a short desktop. */
+@media (max-height: 695px) {
+  .market-open .port-stock {
+    display: none;
+  }
+  #content .market-open .port-ledger {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  #content .market-open .port-body button {
+    padding-block: 2px;
+  }
+  .market-open .port-table {
+    margin: 3px 0;
+  }
+  .market-open .port-table thead {
+    line-height: 23px;
+  }
+  .market-open .port-table td {
+    padding-block: 1px;
+  }
+  .market-open .port-order {
+    padding: 3px 0 1px;
+  }
+  .market-open .port-bill,
+  .market-open .order-cost {
+    margin-top: 1px;
+  }
+  #content .market-open .port-order .ware-art,
+  .market-open .ware-label .ware-art {
+    width: 23px;
+  }
+}
 @media (max-height: 745px) {
   #content .port-works .port-ledger {
     gap: 4px;
