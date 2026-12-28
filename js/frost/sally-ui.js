@@ -50,8 +50,14 @@ const FrostSallyUI = (() => {
     "会向守军和建筑抛射爆弹。炮口朝向锁定后，带人离开火圈。",
     "移动慢，重击擅长拆墙。趁它举钳时震盾，争取弩卫集火的时间。",
   ];
+  // Keep whole URLs literal so the offline and single-page distributors
+  // can substitute embedded WebP bytes without evaluating game code.
+  const portraits = {
+    sentry: ["assets/frost/sentry-0.webp","assets/frost/sentry-1.webp","assets/frost/sentry-2.webp"],
+    invader: ["assets/frost/invader-0.webp","assets/frost/invader-1.webp","assets/frost/invader-2.webp"],
+  };
   const card = (type, i, name, detail) =>
-    `<div><img src="assets/frost/${type}-${i}.webp" alt=""><section><h4>${name}</h4><p>${detail}</p></section></div>`;
+    `<div><img src="${portraits[type][i]}" alt=""><section><h4>${name}</h4><p>${detail}</p></section></div>`;
   const armies = () =>
     `<div class="ss-lessons">${K.heroStats.map((a, i) => card("sentry", i, a.name + " · " + a.skill, roleTips[i])).join("")}${K.enemyStats.map((a, i) => card("invader", i, a.name, foeTips[i])).join("")}</div>`;
   function manual() {
@@ -150,7 +156,7 @@ const FrostSallyUI = (() => {
         const p = K.heroStats[u.role];
         return btn(
           "pick:" + u.id,
-          `<div class="ss-face"><img src="assets/frost/sentry-${u.role}.webp" alt="">${key(u.order)}</div><section>
+          `<div class="ss-face"><img src="${portraits.sentry[u.role]}" alt="">${key(u.order)}</div><section>
        <b>${p.name}</b><small data-id="name:${u.id}"></small><div data-id="hp:${u.id}"></div></section>`,
           u.order + " · " + p.name + "　" + roleTips[u.role],
           "ss-unit ss-role-" + u.role
@@ -329,7 +335,7 @@ const FrostSallyUI = (() => {
           if (!count) return "";
           return btn(
             "foe:" + i,
-            '<img src="assets/frost/invader-' + i + '.webp" alt=""><span>×' + count + "</span>",
+            '<img src="' + portraits.invader[i] + '" alt=""><span>×' + count + "</span>",
             e.name + "　" + foeTips[i],
             "ss-beast"
           );
