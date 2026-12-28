@@ -95,6 +95,22 @@ async function inspect(s) {
         }
       }
     }
+    const by = new Map(q.net.fort.parts.map((p) => [p.at, { hp: 100, post: { dz: 1 } }]));
+    q.sally = { r: { by, time: 4 } };
+    A.step(v);
+    const silk = flags(q.life);
+    check(silk.length === 3 && silk.every((o) => o.parent.rotation.y === Math.PI),
+      "banner and firing platform on the same merlon");
+    const attribute = silk[0].geometry.attributes.position;
+    const before = attribute.version;
+    v.t += 1;
+    A.step(v);
+    check(before === attribute.version, "wind during tactical pause");
+    by.get(B.index(4, 2)).hp = 0;
+    q.sally.r.time++;
+    A.step(v);
+    check(flags(q.life).length === 2, "banner floating over a fallen wall");
+    q.sally = null;
     q.veil.add(B.index(4, 2));
     A.step(v);
     check(flags(q.life).length === 2, "cutaway leaked a pennant");

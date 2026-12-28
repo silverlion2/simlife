@@ -160,8 +160,11 @@ Art.watchfire = (() => {
   function sources(q, cut) {
     const B = FrostBorough;
     const pots = [];
+    const live = q.sally?.r.by;
     for (const t of q.net?.fort?.parts ?? []) {
-      if (t.k !== B.curtain.tower || q.net.fort.source[t.at] < 0 || cut?.has(t.at)) continue;
+      if (t.k !== B.curtain.tower || cut?.has(t.at)) continue;
+      const site = live?.get(t.at);
+      if (live ? !(site?.supplied && site.hp > 0) : q.net.fort.source[t.at] < 0) continue;
       const { x, z } = B.point(t.at);
       // The ray volume first lights at y - .197 * k. Keep it inside
       // the opaque coals, including all three sizes of wind skirt.
@@ -178,11 +181,12 @@ Art.watchfire = (() => {
       if (state) fields.delete(root);
       return;
     }
-    const cut = q.veil;
+    const cut = q.veil, siege = q.sally?.r, revision = q.sally?.flameRevision;
     const near = street || q.pose.h < (state?.near ? 33 : 28);
     const reduced = !v.feedback;
     const low = v.quality === "fast" || (v.software && (v.quality !== "fine" || !near));
-    if (!state || state.fort !== q.net?.fort || state.cut !== cut ||
+    if (!state || state.fort !== q.net.fort || state.cut !== cut ||
+        state.siege !== siege || state.revision !== revision ||
         state.near !== near || state.low !== low || state.reduced !== reduced) {
       const pots = sources(q, cut);
       const key = pots.map((p) => p.id).join("/");
@@ -202,9 +206,11 @@ Art.watchfire = (() => {
       }
       state.cut = cut;
       state.fort = q.net.fort;
+      state.siege = siege;
+      state.revision = revision;
     }
     if (!state.rig) return;
-    const t = reduced ? 0 : v.t % 4096;
+    const t = reduced ? 0 : (siege?.time ?? v.t) % 4096;
     state.fire.userData.time.value = state.air.time.value = t;
     state.air.intensity.value = v.mood === 1 ? 0.935 : 1.12;
   }

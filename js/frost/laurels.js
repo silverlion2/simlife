@@ -229,6 +229,7 @@ Art.laurels = (() => {
     }
     const o = f.bake();
     o.position.set(p.x, p.y, p.z);
+    if (p.reverse) o.rotation.y = PI;
     return o;
   }
 
@@ -286,7 +287,10 @@ Art.laurels = (() => {
     for (const t of gates) {
       if (!t) continue;
       const { x, z } = B.point(t.at);
-      sites.push({ x, y: 6.632, z: z + 1.814, gate: true, at: t.at });
+      // The southern firing step uses the same merlons as the flag.
+      // Move the sockets to the opposite facade for that sortie.
+      const reverse = q.sally?.r.by.get(t.at)?.post?.dz > 0.5;
+      sites.push({ x, y: 6.632, z: z + (reverse ? -1 : 1) * 1.814, reverse, gate: true, at: t.at });
     }
     // Even a complete redevelopment may leave only the bridge standing.
     return sites.length ? sites : sides.map((d) => ({
@@ -307,7 +311,7 @@ Art.laurels = (() => {
     return (dx - t * x) ** 2 + (dz - t * z) ** 2 < 1.876 && t * (eye.y - 0.76) < 3.754;
   }
   function show(v, p, q) {
-    if (q) return !q.veil?.has(p.at);
+    if (q) return !q.veil?.has(p.at) && (!q.sally || q.sally.r.by.get(p.at)?.hp > 0);
     if (p.lane == null) return true;
     const g = v.game;
     const eye = v.chase ? v.camera.position : null;
@@ -322,7 +326,7 @@ Art.laurels = (() => {
     if (!n && !old) return;
     const fast = v.quality === "fast" || (v.software && v.quality !== "fine");
     const siege = v.game.siege;
-    const plan = q ? q.net?.fort : siege;
+    const plan = q ? q.sally?.r ?? q.net?.fort : siege;
     // Updating the day's ledger need not rebuild unchanged attachments.
     if (old && (old.n !== n || old.fast !== fast || old.plan !== plan)) {
       active.delete(root);
@@ -335,6 +339,7 @@ Art.laurels = (() => {
       const mat = tapestry(n, fast);
       const group = new T.Group();
       group.name = FrostWinter.flag[n];
+      if (q?.sally) group.position.y = Art.parcels.worldY - root.position.y;
       const pieces = sites.map((p) => mount(p, n, mat, fast));
       for (const part of pieces) group.add(part.rig);
       root.add(group);
@@ -342,7 +347,7 @@ Art.laurels = (() => {
       active.set(root, old);
     }
     const hz = fast ? 18 : 48;
-    const frame = v.feedback === 0 ? 0 : Math.floor(v.t * hz);
+    const frame = v.feedback === 0 ? 0 : Math.floor((q?.sally?.r.time ?? v.t) * hz);
     for (const part of old.pieces) {
       const visible = show(v, part.p, q);
       if (visible && (!part.rig.visible || frame !== old.frame)) part.wave(frame / hz);
