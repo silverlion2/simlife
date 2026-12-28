@@ -48,6 +48,9 @@ const FrostLeaves = (() => {
         ? `<button class="leaf-mark" data-act="leafMark" title="在城内标记这一页，按 F1 直接打开" aria-pressed="${pinned}"><svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M2 1h10v15l-5-3-5 3Z" fill="${pinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5"/></svg>${pinned ? "已标记" : "标记此页"}</button>`
         : "";
     const rescued = current === 4 && s.saga.ending;
+    const campaign = current===2 && g.town
+      ? btn("winter", FrostWinter.title+"　·　"+(FrostWinter.chapters[FrostWinter.stage(s)] || "再守三闸")+"　›", "winter-entry")
+      : "";
     const marks =
       current === 0
         ? `<div class="leaf-line" aria-label="完成 ${B.progress(s)} 项，共 16 项">${Array.from({ length: 16 }, (_, i) => `<i class="${i < B.progress(s) ? "filled" : ""}"></i>`).join("")}</div>`
@@ -66,7 +69,7 @@ const FrostLeaves = (() => {
           <div class="leaf-progress" aria-live="polite">${m.shortage || ""}</div>
           <div class="leaf-actions">${links("primary", "primary")}${links("side")}${links("extra")}${g.town&&u.page===2?btn("eveOpen","霜港守夜"):""}</div>
          </div>
-         <div class="leaf-quote"><div>${m.line}</div></div>
+         <div class="leaf-quote"><div>${m.line}</div>${campaign}</div>
          ${focus}
        </section>${pages}
      </div>`,

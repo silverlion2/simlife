@@ -460,11 +460,13 @@ const FrostChronicle = (() => {
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
       ${prize}
       ${FrostDefense.recap(game)}
+      ${game.siege?.relief ? FrostWinterUI.receipt(game,btn) : ""}
       ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
       </section><section>
       ${FrostArmory.recap(game)}
       ${FrostReports.support(game)}
-      ${end.summary}</section></div>${end.actions}</div>`,
+      ${end.summary}
+      ${win && !game.leg && !game.trail && game.zone===0 && s.wins[0]===1 ? '<div class="winter-outcome"><span>暮林初胜</span>'+btn("chainFresh","断链修院 ›")+btn("winter","铁门之冬 ›")+"</div>" : ""}</section></div>${end.actions}</div>`,
       false,
       false,
     );

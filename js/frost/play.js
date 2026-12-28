@@ -122,6 +122,7 @@
   const lockyard = FrostLockyard.state();
   const fieldbook = FrostFieldbook.state();
   const chain = FrostAbbeyUI.state();
+  const winter = FrostWinterUI.state();
   const glass = FrostPrismUI.state();
   const depot=FrostDepot.state();
   const nightdesk=FrostNightdesk.state();
@@ -516,6 +517,10 @@
         if (s.sound && audio && game.caravan)
           FrostCoachAudio.play(audio, music.effects, p, game.h, view?.camera, game.zone);
         break;
+      case "relief":
+        if (s.sound && audio && game.siege?.relief)
+          FrostReliefAudio.play(audio,music.effects,p,game.h,view?.camera);
+        break;
       case "tether":
         if (s.sound && audio && game.abbey)
           FrostAbbeyAudio.play(audio, music.effects, p, game.h, view?.camera, game.abbey.owner);
@@ -796,6 +801,7 @@
         if (screen === "camp" && camp.tab === 4) FrostStorybook.arrive(s);
         else if (screen === "civic" || screen === "camp" || screen === "trade") refreshLedger();
         if (screen === "district" && FrostDistrict.active(game)) refreshLedger();
+        if (screen === "winter" && !winter.study && winter.chapter<2) refreshLedger();
         if (screen === "fieldbook" && game.town && fieldbook.page < 3) refreshLedger();
         if (screen === "reliquary" && !relicUI.inspect) refreshLedger();
         if (screen === "party") {
@@ -834,6 +840,7 @@
         "gates",
         "prism",
         "abbey",
+        "winter",
         "provision",
         "city",
         "tide",
@@ -1253,6 +1260,9 @@
     switch (screen) {
       case "nightdesk":
         FrostNightdesk.panel(game,nightdesk,{title,btn,hot});
+        break;
+      case "winter":
+        FrostWinterUI.page(game, view, winter, {title, btn, detailTools, hot, art: FrostGuild.art});
         break;
       case "abbey":
         FrostAbbeyUI.page(game, view, chain, {title, btn, detailTools, icon: FrostArmory.icon});
@@ -1740,6 +1750,12 @@
       if(view.build)buildMode(false);
       FrostNightdesk.open(game,nightdesk,origin);
     }
+    if (name === "winter") {
+      if (!game.town || view.south) return;
+      if (view.stroll) street.stop(view);
+      if (view.build) buildMode(false);
+      FrostWinterUI.open(s, winter, origin);
+    }
     if (name === "abbey") {
       if (!game.town || view.stroll || view.build) return;
       FrostAbbeyUI.open(s, chain, origin);
@@ -1840,7 +1856,10 @@
     if (name === "district") {
       parcelFrom = origin === -2 ? -1 : origin;
       parcelTo = FrostSiteboard.destination(game, parcelFrom);
-      FrostDistrict.start(game, origin === -2 ? "civic" : "");
+      if (origin === -3) {
+        parcelFrom = parcelTo = -1;
+        FrostDistrict.start(game,"civic",3,4);
+      } else FrostDistrict.start(game, origin === -2 ? "civic" : "");
     }
     if (name === "lockyard") {
       if (!game.town) return say("请先返回霜港");
@@ -1996,6 +2015,11 @@
     if (cmd === "quay") {
       clearInput();
       if (!street.quay(view)) say("先在城内按 F6 开辟南堤街区");
+      return;
+    }
+    if (cmd === "dole") {
+      clearInput();
+      if (!street.dole(view)) say("先开市签署治城令，结算一夜后可在粮摊看交班");
       return;
     }
     if (cmd === "bread") {
@@ -2242,12 +2266,65 @@
     if (cmd === "partyPhoto") return partyPhoto();
     if (cmd === "muster" && screen === "menu") return enterPier();
     if(cmd==="pilot")return pilot();
+    if (cmd === "winter" || cmd === "chainFresh") {
+      const fromSiege = game.siege?.relief;
+      const rank = fromSiege && game.rank;
+      if (screen === "result" && game.result && (fromSiege || (game.zone===0 && !game.trail && !game.leg))) {
+        game.home();
+        changeScene();
+      }
+      if (cmd === "chainFresh") return show("abbey");
+      return show("winter", fromSiege ? {rank,lead:fromSiege.lead} : n);
+    }
+    if (screen === "winter" && game.town && cmd.startsWith("winter")) {
+      if (el.win.classList.contains("inspecting")) return;
+      let focus = action;
+      if (cmd === "winterGo") {
+        if (winter.chapter===2 && winter.rank===n && game.enterWinter(n,winter.lead)) changeScene();
+        return;
+      }
+      if (cmd === "winterOffice") {
+        if (n!==2 && n!==7) return;
+        guild.tab=n;
+        return show("civic");
+      }
+      if (cmd === "winterPlan") return show("district",-2);
+      if (cmd === "winterSwap" && FrostWinterUI.firstWard(s)) return show("district",-3);
+      if (cmd === "winterSouth") { close(); return southPlan(); }
+      if (cmd === "winterGates") return show("bastion",winter.rank);
+      if (cmd === "winterDeliver") {
+        if (winter.ticket && n===winter.chapter && FrostWinter.deliver(game,winter.ticket)) {
+          if(save()){
+            chime();
+            say(n ? "工车已封好，三车随时可以出发" : "口粮已装车，去南堤点亮烽塔");
+          }
+          FrostWinterUI.open(s,winter,winter.rank);
+        } else {
+          winter.ticket=null;
+          say("城簿有变，请重新核对。");
+        }
+        focus="winterPage:"+winter.chapter;
+      } else if(cmd==="winterFlag"){
+        if(!FrostWinter.hoist(game,n))return;
+        Art.laurels.step(view);
+        if(save()){ chime(); say(n?"城门已挂上"+FrostWinter.flag[n]:"城旗已收起"); }
+      } else {
+        if(!FrostWinterUI.select(game,winter,cmd,n))return;
+        if(cmd==="winterQuote")focus="winterCancel";
+        if(cmd==="winterCancel")focus="winterQuote:"+winter.chapter;
+      }
+      display();
+      el.content.querySelector('[data-act="' + focus + '"]')?.focus({preventScroll:true});
+      return;
+    }
     if (cmd === "chainLog" && game.abbey && game.result) {
       const choice = game.rank;
       game.home();
       changeScene();
       return show("abbey", choice);
     }
+    if (cmd === "followLight" && game.siege?.relief && !game.result && !view.frozen && !screen)
+      return FrostRelief.rush(game);
     if (game.abbey && !game.result && !view.frozen) {
       const r = game.abbey;
       if (cmd === "followLight" && !screen) {
@@ -2475,18 +2552,27 @@
         selectedPiece?.focus({ preventScroll: true });
         return;
       }
-      if (cmd === "battlePick") FrostBattles.pick(historyUI, s.fights, n);
+      if (cmd === "battleWinter" && historyUI.convoy && game.town) {
+        const r=s.fights[historyUI.index];
+        if(r?.wall?.winter)return show("winter",{rank:r.tier,lead:r.wall.winter[0]});
+        return;
+      }
+      if (cmd === "battleCart" && historyUI.convoy && FrostRelief.valid(n)) historyUI.cart=n;
+      else if (cmd === "battlePick") FrostBattles.pick(historyUI, s.fights, n);
       else if (cmd === "battleCompare" && (n === -1 || (s.fights[n] && n !== historyUI.index)))
         historyUI.compare = n;
       else if (cmd === "battleMode") {
         historyUI.gear = n === 1;
         historyUI.vigil = n === 2;
         historyUI.chart = n === 3 && !!s.fights[historyUI.index]?.survey;
+        historyUI.convoy = n === 4 && !!s.fights[historyUI.index]?.wall?.winter;
         historyUI.tick = -1;
       } else if (cmd === "battleSlot" && A.slots[n]) historyUI.slot = n;
       else return;
       refreshLedger(false);
       if (cmd === "battleCompare") $("#battleCompare")?.focus({ preventScroll: true });
+      if (cmd === "battleCart" || cmd === "battleMode")
+        el.content.querySelector('[data-act="' + action + '"]')?.focus({preventScroll:true});
       return;
     }
     if (cmd === "prizeCycle") {
@@ -3611,6 +3697,14 @@
         return;
       case "retry": {
         if (game.boarding) return act("deckRetry");
+        if (game.siege?.relief) {
+          if (!game.result) return;
+          const tier=game.rank, lead=game.siege.relief.lead;
+          game.home();
+          game.enterWinter(tier,lead);
+          changeScene();
+          return;
+        }
         if (game.abbey) {
           if (!game.result) return;
           const tier = game.rank, board = game.abbey.board;
@@ -4091,7 +4185,8 @@
     const roadDanger = FrostRoadborn.hint(boss);
     const gap = boss?.opening > 0 && !game.siege && !game.wreck && !game.delve && game.zone < 3;
     FrostAbbeyUI.order(game, chain, view, $("#lightOrder"));
-    if (!game.prism && !game.abbey) FrostCrossroads.lightOrder(game,view,$("#lightOrder"));
+    FrostReliefUI.order(game, view, $("#lightOrder"), hot(9));
+    if (!game.prism && !game.abbey && !game.siege?.relief) FrostCrossroads.lightOrder(game,view,$("#lightOrder"));
     FrostPrismUI.order(game,view,$("#lightOrder"));
     if (iron) info = iron.move.name + " · " + iron.move.hint;
     else if (roadDanger) info = roadDanger;
@@ -4108,6 +4203,7 @@
       region=game.boarding.retreat?"沉锚号 · 收帆": "沉锚伯 · 霍岑";
       info=announcing?"折锚，断索，归港　·　M 看甲板":FrostBoarding.hint(game);
     }
+    if (game.siege?.relief) region=FrostWinter.title;
     if (game.abbey) ({region,info} = FrostAbbeyUI.status(game));
     if(game.prism)({region,info}=FrostPrismUI.status(game));
     FrostSchool.update(game, $, hot(7), hot(0), hot(6), hot(4), view?.camera.matrixWorld.elements, hot);
@@ -4989,6 +5085,7 @@
           KeyG: "meet",
           KeyJ: "watch",
           KeyK: "bread",
+          KeyV: "dole",
           F6: "quay",
           KeyL: "sky",
           KeyF: "snap",
@@ -5056,6 +5153,11 @@
       if (!game.town && (k === "F2" || k === "Tab")) {
         e.preventDefault();
         act(k === "Tab" ? "cycle" : "chase");
+        return;
+      }
+      if (k==="KeyZ" && game.siege?.relief) {
+        e.preventDefault();
+        if (!e.repeat && !game.result) FrostRelief.rush(game);
         return;
       }
       if(k==="KeyZ"&&game.vigil){
@@ -5237,6 +5339,7 @@
           : view.build
             ? "城建规划"
             : "霜港城"
+        : game.siege?.relief ? FrostWinter.title + " · " + FrostBastion.fronts[game.rank-1].name
         : game.abbey ? FrostAbbey.title + " · " + game.abbey.q.name
         : game.prism ? FrostPrism.title+" · "+FrostPrism.tiers[game.rank-1] : game.boarding ? "沉锚号 · 甲板" : game.vigil ? FrostNightfall.nights[game.vigil.chapter].name : game.caravan ? FrostPostroad.districts[game.zone].name : game.delve
           ? FrostDelve.regions[game.zone][0]

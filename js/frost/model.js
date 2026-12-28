@@ -27,6 +27,7 @@ const Frost = (() => {
   const arsenal = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const lattice = typeof module !== "undefined" ? require("./lattice") : FrostLattice;
   const wreck = typeof module !== "undefined" ? require("./wreck") : FrostWreck;
+  const winter = typeof module !== "undefined" ? require("./winter") : FrostWinter;
   const bastion = typeof module !== "undefined" ? require("./bastion") : FrostBastion;
   const kits = typeof module !== "undefined" ? require("./kits") : FrostKits;
   const hallmark = typeof module !== "undefined" ? require("./hallmark") : FrostHallmark;
@@ -1121,6 +1122,7 @@ const Frost = (() => {
       this.wreck = null;
       this.finale = null;
       this.siege = null;
+      this.convoyPrize = /** @type {ReturnType<typeof winter.settle>} */ (null);
       this.art = fencing.state();
       this.art.valor += neighbors.benefit(this.s, 3);
       this.practice = null;
@@ -1333,7 +1335,13 @@ const Frost = (() => {
       this.recall();
       return true;
     }
-    enter(zone, rank = 1, fork = -1, seek = false) {
+    enterWinter(rank = 1, lead = 1) {
+      if (!winter.can(this.s, rank, lead)) return false;
+      return this.enter(bastion.zone, rank, -1, false, lead);
+    }
+    enter(zone, rank = 1, fork = -1, seek = false, lead = -1) {
+      if (lead !== -1 && (zone !== bastion.zone || fork !== -1 || seek || !winter.can(this.s, rank, lead)))
+        return false;
       if(seek && (fork !== -1 || zone >= 3)) return false;
       if (!this.town || !this.accessible(zone, rank)) return false;
       const leg = fork === -1 ? null : fleet.pick(this, fork);
@@ -1358,7 +1366,7 @@ const Frost = (() => {
       if (zone === canto.zone) {
         this.finale = canto.begin();
       } else if (zone === bastion.zone) {
-        this.siege = bastion.begin(this);
+        this.siege = bastion.begin(this, lead);
         this.h.z = 4.2;
       } else if (zone >= 3) {
         this.wave = 2;
@@ -1559,7 +1567,8 @@ const Frost = (() => {
         return (
           Math.abs(x) <= bastion.limit.x &&
           Math.abs(z) <= bastion.limit.z &&
-          bastion.breakers().free(this.siege.gates, x, z)
+          bastion.breakers().free(this.siege.gates, x, z) &&
+          (!this.siege.relief || bastion.relief.free(this,x,z))
         );
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
@@ -2194,6 +2203,7 @@ const Frost = (() => {
           if (!wreck.settle(this)) return;
         } else if (this.siege) {
           if (!bastion.settle(this)) return;
+          if (this.siege.relief) this.convoyPrize = winter.settle(this);
         } else if (this.trail) {
           if (this.trail.rescued) neighbors.record(this.s, "rescue");
           trails.recover(this);
@@ -2769,6 +2779,7 @@ const Frost = (() => {
         if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
         this.art.press = null;
         if (this.practice) return;
+        if (this.siege?.relief && bastion.relief.pending(this)) return;
         if (this.prism || this.abbey) return this.finish(true);
         if (this.boarding) {
           if (this.boarding.finished) this.finish(true);

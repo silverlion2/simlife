@@ -13,6 +13,8 @@ The aged landing, tidal arch, lighthouse foundations, glacial shelves and loose 
 
 The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe3.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
 
+The winter triptych in `assets/frost/winter.webp` is an original generated illustration, encoded as one 1881 by 836 WebP plate. Each chapter displays a static detail. The carts, escorts, woven awards, siege and harbor in gameplay use the game's own Three.js models and physical animation. The convoy sounds are nonmusical Web Audio transients generated at impact, repair and delivery.
+
 The Mirror Hall illustration in `assets/frost/prism.webp` is an original generated plate for the three duels. Geometry, lighting, insignia, projected marks, keepsakes, attack sounds and reflections come from the game's own code. `npm run art:frost:hud` draws the metal settings and leather in `palladium.webp` and `charhide.webp` from deterministic procedural surfaces.
 
 The chapter paintings in `assets/frost/threshold.webp` are an original generated triptych for this game. The forest, foundry and mirror court occupy three equal strips of a 1024 × 1536 canvas. The loader and the arena buttons share the same WebP. The figures in front of them at the gate are live opponent rigs.

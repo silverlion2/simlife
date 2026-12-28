@@ -43,7 +43,7 @@ const FrostGuild = (() => {
        <div>${tag("贰")}安家与通商<small>小队每胜五场，城镇结算一天。保障居民用水和餐食，住户会带来税金和工人。</small></div>
        <div>${tag("叁")}物资与备战<small>交货换港印，出发前打包军需。留下前三场的松珀，到水轮坊建松风磨坊。</small></div>
      </div>
-     <div class="ward-charter">${btn("wardOpen","先试算四季　·　不会开市","ward-entry")}${btn("portFound", "签署开市令　·　领取首批货物", "primary")}</div>
+     <div class="ward-charter">${btn("wardOpen","试算四季","ward-entry")}${btn("winter","铁门之冬　›","winter-entry")}${btn("portFound", "签署开市令　·　领取首批货物", "primary")}</div>
      <small>建筑和装备保留。开市赠货仅一次，不计入产量。按 O 回城政厅。</small></article>`;
   }
   function manifest(g, ctx, { btn, resource }) {
@@ -58,7 +58,7 @@ const FrostGuild = (() => {
     return `<div class="port-calendar">
      <div><b>${C.seasons[season]}</b>　${c.day + 1} 日　<span>${time}</span></div>
      <div>居民 <b>${team.population}</b>　轮休 <b>${team.free}</b>　港印 <b>${c.seals}</b>　${c.festival ? `<span class="river">庆典 ${c.festival} 天</span>` : ""}</div>
-     <div>${btn("party", `小队 · ${C.goods[C.routeGoods[route]]} ›`)}${btn("portDraw", bank, payable ? "primary" : "", !payable)}</div>
+     <div>${btn("winter","铁门之冬 ›","winter-entry")}${btn("party", `小队 · ${C.goods[C.routeGoods[route]]} ›`)}${btn("portDraw", bank, payable ? "primary" : "", !payable)}</div>
    </div>
    <div class="port-stock">${c.goods
      .map((n, i) => {

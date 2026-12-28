@@ -49,6 +49,10 @@ const FrostThreshold = (() => {
     if (g.caravan) return ["road", "北境驿路", "护住商队", "每到一站都能查看车况。别让来犯者绕到马车背后。"];
     if (g.wreck)
       return ["sea", "远洋救援", "潮水将至", "逐一击退缠住船体的触腕。所有锁都解除后，才能攻入核心。"];
+    if (g.siege?.relief) return [
+      "winter", "铁门之冬　·　第 "+r+" 阶", ["西闸","中闸","东闸"][g.siege.relief.lead]+"接粮车",
+      "跟紧车队，护车冲刺能撞开小怪。守住两道闸门，接回至少两辆车。",
+    ];
     if (g.siege) return ["home", "城门值守", "守望双闸", "注意另一侧的敌人。鸣钟可以抢修城门。"];
     if (g.delve)
       return ["sea", "灯下沉城", "灯火映路", "点亮沿途的灯。木箱能挡住飞弹，击碎后也能打开新的路线。"];

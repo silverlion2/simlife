@@ -1,0 +1,548 @@
+/* Frostport's winter book. The archive, live figures and cost review
+   share the same space. The cover opens a real rotatable cart model. */
+#window,
+#transition {
+  --winter-art: url("../assets/frost/winter.webp");
+}
+#window.wide[data-page="winter"]:not(.inspecting) {
+  background:
+    radial-gradient(ellipse at 99% 2%, #533d251f, transparent 70%),
+    linear-gradient(160deg, #18232a, #0c151d 42%, #0a1115);
+}
+#window:not(.inspecting) #content .winter-table {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 0.79fr) minmax(0, 1.21fr);
+  align-items: stretch;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: calc(var(--prism-gap) * 2);
+  font-size: 1em;
+}
+#window:not(.inspecting) #content .winter-cover {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  border: 1px solid #937145;
+  box-shadow:
+    0 3px 13px #000a,
+    inset 0 0 4em #100e11;
+  isolation: isolate;
+  overflow: clip;
+  padding: 0;
+  color: #fbeacf;
+  background: #0d1218;
+}
+#window:not(.inspecting) .winter-cover[data-study="false"]::before {
+  content: "";
+  position: absolute;
+  --panel: max(100.8cqw, 75.36cqh);
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  border: 0;
+  background: var(--winter-art) calc(50% + var(--wing) * var(--panel)) 32% / calc(3 * var(--panel)) auto
+    no-repeat;
+  z-index: -1;
+  opacity: 1;
+}
+#window:not(.inspecting) #content .winter-cover[data-study="false"] {
+  container-type: size;
+}
+#window:not(.inspecting) .winter-cover[data-study="false"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background:
+    linear-gradient(0deg, #070c12 1%, #0b1017ea 8%, #100f0fcf 19%, #100e0e05 48%),
+    radial-gradient(ellipse at 50% 39%, #1e070000 45%, #06060a88);
+  z-index: -1;
+  box-shadow:
+    inset 0 0 0 5px #110c0a44,
+    inset 0 0 0 6px #e4b57073;
+}
+#window:not(.inspecting) .winter-cover[data-study="true"] {
+  background:
+    radial-gradient(ellipse at center 67%, #ad6b3044, transparent 48%),
+    radial-gradient(ellipse at top center, #324958, #0c1518 85%);
+}
+#window:not(.inspecting) #content #winterModel {
+  position: absolute;
+  inset: 4% 0 6%;
+  width: 100%;
+  height: 90%;
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+  cursor: grab;
+}
+#window.inspecting .winter-study {
+  display: none;
+}
+#content .winter-table button.winter-study {
+  position: absolute;
+  z-index: 2;
+  top: 1.23em;
+  left: 1.23em;
+  padding: 0.48em 0.94em;
+  font: 600 0.97em/1.3 var(--serif);
+  letter-spacing: 0.06em;
+  color: #ffe2ab;
+  background: #080e15e3;
+  border-color: #ac8b58;
+}
+#content .winter-table button.winter-study:hover {
+  background: #3e3020;
+}
+.winter-story {
+  width: 100%;
+  padding: 1.8em 1.84em;
+  background: linear-gradient(0deg, #050b118c, transparent 98%);
+  text-shadow:
+    0 1px 4px #000,
+    0 0 16px #000;
+}
+.winter-story > span {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  color: #eac98d;
+  font: 600 0.93em/1.5 var(--serif);
+  letter-spacing: 0.14em;
+}
+.winter-story > span::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(to right, #ddae6b, transparent);
+}
+#content .winter-story h2 {
+  color: #ffeac1;
+  font: 700 2.12em/1.4 var(--serif);
+  letter-spacing: 0.15em;
+  margin: 0.15em 0 0.25em;
+}
+#content .winter-story p {
+  color: #f1dfc4;
+  font: 500 1em/1.75 var(--serif);
+  margin: 0;
+}
+.winter-desk {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--prism-gap);
+  color: #e9dfc3;
+  min-width: 0;
+  padding: 0.2em 0.15em;
+}
+.winter-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(0.68 * var(--prism-gap));
+  min-height: 0;
+}
+.winter-tabs,
+.winter-line,
+.winter-picks,
+.winter-food {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--prism-gap);
+}
+.winter-food {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#content .winter-desk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.55em 1em;
+  min-height: 2.55em;
+  margin: 0;
+  font: 600 1em/1.3 var(--serif);
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+#content .winter-desk button[aria-pressed="true"] {
+  background: linear-gradient(160deg, #43321eda, #272018aa);
+  border-color: #c29856;
+  color: #ffe1a2;
+  box-shadow:
+    0 0 0.42em #ccac5d17,
+    inset 0 0 0 2px #110e0a,
+    inset 0 0 0 3px #b996632b;
+}
+#content .winter-desk button[aria-pressed="true"]:hover {
+  border-color: #f1c983;
+}
+#content .winter-desk .winter-tabs button {
+  justify-content: start;
+  text-align: left;
+  font: 600 1.085em/1.4 var(--serif);
+  min-height: 4em;
+  padding: 0.6em 0.92em;
+  background-color: #10171e85;
+}
+#content .winter-desk .winter-tabs i {
+  font:
+    1.65em/1 Georgia,
+    serif;
+  color: #e0bb73;
+}
+#content .winter-desk small,
+.winter-caption span,
+.winter-row span,
+.winter-foot > span,
+.winter-line span {
+  display: block;
+  color: #b5c2c9;
+  font: 400 0.94em/1.55 var(--sans);
+}
+#content .winter-desk .winter-tabs small {
+  font-size: 0.78em;
+  margin-top: 0.1em;
+  letter-spacing: 0.1em;
+}
+#content .winter-tabs [aria-pressed="true"] small {
+  color: #e8d5a9;
+}
+.winter-caption,
+.winter-foot,
+.winter-flags,
+.winter-tier,
+.winter-row,
+.winter-prices,
+.winter-outcome {
+  display: flex;
+  gap: var(--prism-gap);
+  align-items: center;
+  justify-content: space-between;
+}
+.winter-caption {
+  border-bottom: 1px solid #9c835770;
+  padding: 0.45em 0;
+}
+.winter-caption strong,
+.winter-tier > strong,
+.winter-flags strong {
+  font: 700 1.19em/1.35 var(--serif);
+  color: #ebc786;
+  letter-spacing: 0.065em;
+}
+.winter-row {
+  padding: 0.3em 0 0.3em 0.42em;
+}
+.winter-row > i {
+  flex: 0 0 auto;
+  width: 0.61em;
+  height: 0.61em;
+  transform: rotate(45deg);
+  border: 1px solid #c69554;
+  background: #211b14;
+  box-shadow:
+    0 0 0 3px #090e15,
+    0 0 0 4px #a987514a;
+}
+.winter-row[data-done="true"] > i {
+  border-color: #caf7d1;
+  background: #85d1b5;
+  box-shadow:
+    0 0 0.7em #7bfbcd91,
+    0 0 0 3px #091411,
+    0 0 0 4px #7bfbcd50;
+}
+.winter-row > div {
+  margin: 0 auto 0 0.56em;
+}
+.winter-row strong {
+  letter-spacing: 0.04em;
+}
+.winter-row[data-done="true"] strong {
+  color: #a8e9ce;
+}
+.winter-row span {
+  margin-top: 0.24em;
+}
+.winter-line {
+  text-align: center;
+  font-size: 0.98em;
+  padding: 0.65em 0;
+  background: linear-gradient(to right, #18242c38, #1b2a31de, #18242c38);
+}
+.winter-line div + div {
+  border-left: 1px solid #6573744f;
+}
+.winter-line [data-lit="true"] strong {
+  color: #ffda98;
+}
+.winter-line span {
+  margin-top: 0.16em;
+}
+#content .winter-food button {
+  min-height: 3.9em;
+}
+#content .winter-food .ware-art {
+  width: 2.4em;
+  height: 2.4em;
+  flex: 0 0 auto;
+}
+.winter-prices {
+  padding: 0.35em 0.38em;
+}
+.winter-prices > span {
+  display: flex;
+  gap: 0.4em;
+  align-items: baseline;
+}
+#content .winter-prices .owing small {
+  color: #ff947f;
+}
+.winter-foot {
+  border-top: 1px solid #ad915e81;
+  padding-top: 1.1em;
+  min-height: 4.1em;
+}
+.winter-foot > span {
+  margin-right: auto;
+}
+#content .winter-foot .primary {
+  font-size: 1.09em;
+  padding: 0.67em 1.44em;
+}
+.winter-tier > div {
+  display: flex;
+  gap: 0.34em;
+}
+#content .winter-tier button {
+  position: relative;
+  min-width: 2.77em;
+  padding: 0.35em;
+  gap: 0;
+  flex-direction: column;
+  min-height: 3.14em;
+  font-family: var(--sans);
+}
+#content .winter-tier button small {
+  font-size: 0.79em;
+  color: #bdebd7;
+  line-height: 1.15;
+}
+.winter-tip {
+  border-left: 2px solid #99754a;
+  padding: 0.55em 0.9em;
+  line-height: 1.8;
+  font-size: 0.97em;
+  background: linear-gradient(90deg, #533f2355, transparent);
+}
+.winter-tip kbd {
+  color: #ffda9d;
+}
+.winter-flags {
+  justify-content: start;
+}
+.winter-flags strong {
+  margin-right: auto;
+}
+#content button.winter-entry,
+#content .winter-outcome button {
+  background: linear-gradient(115deg, #47351a, #1a1611);
+  border-color: #9e7d48;
+  color: #ffdc95;
+}
+.winter-outcome {
+  background: #41352259;
+  gap: 0.64em;
+  color: #ffda98;
+  padding: 0.5em 0.76em;
+  margin: 0.68em 0;
+  border-left: 2px solid #c2965e;
+}
+.winter-outcome button {
+  white-space: nowrap;
+}
+#transition[data-vista="winter"] .threshold-vista {
+  width: min(88cqh, 57cqw);
+  height: 100%;
+  left: auto;
+  right: 9cqw;
+  background: var(--winter-art) 100% 34% / 303% auto no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 24%, black 76%, transparent);
+}
+@media (max-width: 1150px), (max-height: 690px) {
+  #window:not(.inspecting) #content .winter-table {
+    gap: var(--prism-gap);
+  }
+  #content .winter-desk button {
+    padding: 0.45em 0.83em;
+  }
+  .winter-story {
+    padding: 1.2em 1.5em;
+  }
+  .winter-foot {
+    min-height: 3.45em;
+    padding-top: 0.7em;
+  }
+  .winter-row {
+    padding: 0.15em 0 0.15em 0.42em;
+  }
+  .winter-row span {
+    margin-top: 0.1em;
+  }
+  .winter-caption {
+    padding: 0.23em 0;
+  }
+  .winter-line {
+    padding: 0.48em 0;
+  }
+  .winter-tip {
+    padding: 0.35em 0.7em;
+  }
+}
+
+/* The F9 page uses the recorded damage for each lane. */
+.jr-relief {
+  color: var(--jr-paper);
+}
+.jr-pass,
+.jr-repairs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0.61em 0;
+  line-height: 1.68;
+}
+.jr-pass strong {
+  font: 700 1.23em var(--serif);
+  color: #f6cc84;
+}
+.jr-relief small {
+  font-size: 0.91em;
+  color: var(--jr-muted);
+}
+#content .jr-routes button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 7.6em 1fr 6.28em auto;
+  gap: 1.1em;
+  align-items: center;
+  margin: 0.3em 0;
+  padding: 0.64em 1.24em;
+  font: 1em var(--sans);
+  white-space: nowrap;
+}
+#content .jr-routes button[aria-pressed="true"] {
+  background: linear-gradient(90deg, #504024ad, #3a31298c);
+  border-color: #b68e55;
+}
+.jr-routes i[data-delivery] {
+  --paint: #c6afa1;
+  display: block;
+  height: 5px;
+  position: relative;
+  background: #090f14;
+  border-radius: 3px;
+  box-shadow: 0 1px 0 #fbfae126;
+}
+.jr-routes i[data-delivery="safe"] {
+  --paint: #74ccb2;
+}
+.jr-routes i[data-delivery="lost"] {
+  --paint: #ef845d;
+}
+.jr-routes i i {
+  display: block;
+  width: var(--travel);
+  height: 100%;
+  background: linear-gradient(90deg, #9a8c734d, var(--paint));
+}
+.jr-routes i i::after {
+  content: "";
+  position: absolute;
+  left: var(--travel);
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #ffeed2;
+  background: var(--paint);
+  box-shadow: 0 1px 6px #080707;
+}
+.jr-relief section {
+  padding: 0.72em 1.19em;
+  margin: 0.88em 0;
+  border-left: 2px solid #bc915b;
+  background: #1a222a;
+}
+.jr-repairs {
+  border-top: var(--jr-rule);
+  padding-top: 0.42em;
+}
+#content .jr-relief p {
+  font-size: 0.98em;
+  color: var(--jr-muted);
+  margin: 0.48em 0 0;
+}
+
+@media (max-height: 676px) {
+  #window.wide[data-page="battles"]:has(.jr-relief) {
+    padding-block: 10px;
+  }
+  #window[data-page="battles"]:has(.jr-relief) #content {
+    margin-top: 4px;
+  }
+  .jr-body:has(.jr-relief) .jr-hero {
+    padding-block: 3px;
+    margin-bottom: 5px;
+  }
+  .jr-body:has(.jr-relief) .jr-nav {
+    max-height: calc(100cqh - 153px);
+    overflow-y: auto;
+  }
+  .jr-relief {
+    font-size: 13px;
+  }
+  .jr-pass,
+  .jr-repairs {
+    margin: 0.28em 0;
+    line-height: 1.38;
+  }
+  #content .jr-routes button {
+    padding: 0.35em 0.92em;
+  }
+  .jr-relief section {
+    padding: 0.5em 0.91em;
+    margin: 0.48em 0;
+  }
+  .jr-repairs {
+    padding-top: 0.24em;
+  }
+  #content .jr-relief .jr-pass button {
+    padding-block: 4px;
+  }
+  #content .jr-relief p {
+    margin: 0.34em 0 0;
+  }
+  .jr-body:has(.jr-relief) + .jr-footer {
+    padding-top: 4px;
+    margin-top: 4px;
+  }
+  #content .jr-body:has(.jr-relief) + .jr-footer button {
+    padding-block: 4px;
+  }
+}
+
+#content .leaf-quote button.winter-entry {
+  display: inline-flex;
+  font: 600 0.96em var(--serif);
+  margin-top: 0.82em;
+  padding: 0.62em 1.28em;
+  letter-spacing: 0.07em;
+}

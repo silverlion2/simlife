@@ -5,6 +5,7 @@ const FrostJournal = (() => {
   const gear = typeof module !== "undefined" ? require("./arsenal") : FrostArsenal;
   const cargo = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const log = typeof module !== "undefined" ? require("./wake-log") : FrostWakeLog;
+  const convoy = typeof module !== "undefined" ? require("./winter-log") : FrostWinterLog;
   const limit = 6,
     capacity = 40;
   const counters = [
@@ -179,7 +180,8 @@ const FrostJournal = (() => {
     }
     return shots <= w.shots && damage <= w.damage;
   }
-  function wallRecord(s) {
+  function wallRecord(g) {
+    const s=g.siege;
     return {
       stops: s.stops,
       shots: s.shots,
@@ -188,20 +190,21 @@ const FrostJournal = (() => {
       uses: s.uses,
       gates: s.gates.map((v) => [v.kind, v.tier, positive(v.hp), v.max]),
       bolts: s.gates.map(boltRecord),
+      ...(s.relief ? {winter:convoy.receipt(g)} : {}),
     };
   }
-  function validWall(w) {
+  function validWall(w,win) {
     return (
       w &&
       typeof w === "object" &&
-      Object.keys(w).length === (w.bolts === undefined ? 6 : 7) &&
+      Object.keys(w).length === (w.bolts === undefined ? 6 : 7) + Number(w.winter!==undefined) &&
       [w.stops, w.shots, w.damage, w.repairs, w.uses].every((n) => num(n)) &&
       size(w.gates, 3) &&
       w.gates.every(
         (a) =>
           size(a, 4) && num(a[0], 3) && num(a[1], 4) && a[1] > 0 && num(a[3]) && a[3] > 0 && num(a[2], a[3]),
       ) &&
-      validBolts(w)
+      validBolts(w) && (w.winter===undefined || (w.bolts!==undefined && convoy.valid(w,win)))
     );
   }
   function validGuard(r) {
@@ -434,7 +437,7 @@ const FrostJournal = (() => {
       frames: b.frames.map((row) => row.slice()),
       guard: guardRecord(g),
       ...(g.trail ? { survey: log.receipt(g) } : {}),
-      ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
+      ...(g.siege ? { wall: wallRecord(g) } : {}),
       ...(g.abbey ? { abbey: [
         g.abbey.board, g.abbey.mask, g.abbey.order.length ? g.abbey.order[0] + 1 : 0,
         positive(g.abbey.parries), g.abbey.deflected, positive(g.abbey.tumbles), positive(g.abbey.hits),
@@ -479,7 +482,7 @@ const FrostJournal = (() => {
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
-      (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
+      (r.wall !== undefined && (!r.guard || !validWall(r.wall,r.result===1))) ||
       ((r.abbey !== undefined) !== (r.mode === 11)) ||
       (r.abbey !== undefined && (!size(r.abbey, 7) || !r.abbey.every((n) => num(n)) ||
         r.abbey[0] > 3 || r.abbey[1] > 7 || r.abbey[2] > 3 ||

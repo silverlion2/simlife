@@ -309,6 +309,7 @@ const FrostView = (() => {
       this.units = new Map();
       this.waymarks = [];
       this.barrage = new Map();
+      this.relief = null;
       this.items = new Map();
       this.lootLabels = [];
       this.fx = [];
@@ -1138,11 +1139,12 @@ const FrostView = (() => {
       const medal = !!ornament || !!trinket || !!mechanism || blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
       const pet = foe?.creature,
-        turret = Number.isInteger(blueprint?.battery);
+        wagon = Number.isInteger(blueprint?.relief),
+        turret = wagon || Number.isInteger(blueprint?.battery);
       const deep = foe?.deep,
         resident = foe?.hollow;
       const folio = foe?.folio;
-      const subject = foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
+      const subject = wagon ? Art.relief.build(blueprint.relief,true) : foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
         folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
         ? Art.skywhale.study()
         : blueprint?.arrowBench
@@ -1274,7 +1276,7 @@ const FrostView = (() => {
                             : figure
                               ? 1.248
                               : 4.07;
-      const pedestal = Art.dais.pedestal(radius);
+      const pedestal = Art.dais.pedestal(wagon ? 2.1 : radius);
       if (vessel) pedestal.position.y = -1.021;
       const pier = turret && subject.userData.lens;
       if (pier || fitting || medal) pedestal.visible = false;
@@ -1368,6 +1370,7 @@ const FrostView = (() => {
         figure ? 12 : 16,
       );
       if (face) cam.position.y = center + 0.46;
+      else if (wagon) cam.position.y = center + 6.25;
       else if (blueprint?.post) cam.position.y = center + 2.43;
       cam.lookAt(0, center, 0);
       const rack = figure && !face && (canvas.id === "mannequin" || !!blueprint?.carrier || tide?.previewMantle != null) && !blueprint?.arrowBench
@@ -2404,6 +2407,7 @@ const FrostView = (() => {
       if (type === "gearwork") FrostFX.gadgets.event(this, p);
       FrostFX.astral.event(this, type, p);
       if (this.game.siege || this.game.practice?.sluice) FrostFX.barrage.event(this, type, p);
+      if (type === "relief" && this.game.siege?.relief) FrostFX.relief.event(this,p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);
       if (this.song) this.song.event(type, p);
       if (this.watches) this.watches.event(type,p);
@@ -2709,6 +2713,7 @@ const FrostView = (() => {
     }
     draw(dt, sample = false) {
       this.t += dt;
+      Art.laurels.step(this);
       if (this.south) return FrostSouth.draw(this, dt);
       if (this.game.town) Art.picket.refresh(this);
       if (this.stroll) return FrostPromenade.draw(this, dt);
@@ -2745,9 +2750,10 @@ const FrostView = (() => {
       // A blade or haft needs the live defender for clearance.
       // A bind resolves in the opposite direction, with the hero first.
       const posed =
-        (knight.cut?.id <= 2 || FrostTechniques.uses(knight.cut?.id)) &&
-        !knight.cut.crossing &&
-        !knight.cut.wide;
+        ((knight.cut?.id <= 2 || FrostTechniques.uses(knight.cut?.id)) &&
+          !knight.cut.crossing &&
+          !knight.cut.wide) ||
+        Art.measure.withdrawing(g.art);
       if (posed) this.poseUnits();
       this.hero.userData.paving = g.town && !this.build ? this.people?.userData.paving : null;
       this.hero.userData.pose(
@@ -2895,6 +2901,7 @@ const FrostView = (() => {
       if (sample) return;
       Art.watchtrail.update(this);
       if (g.siege || g.practice?.sluice) FrostFX.barrage.step(this);
+      if (g.siege?.relief) FrostFX.relief.step(this,dt);
       if (g.wreck) FrostFX.undertow.step(this);
       if (this.song && this.song.draw(t)) return;
       if (g.delve) FrostFX.phosphor.step(this);
@@ -3282,6 +3289,7 @@ const FrostView = (() => {
       FrostMouseWalk.draw(this);
       if (this.chase) FrostPursuit.pointers(this);
       if (g.siege) FrostFX.barrage.labels(this, label);
+      if (g.siege?.relief) FrostFX.relief.labels(this,label);
       if (g.wreck) FrostFX.undertow.labels(this, label);
       if (g.delve) FrostCanalChart.labels(this, label);
       if(g.vigil) FrostNightmap.labels(this,label);

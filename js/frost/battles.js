@@ -7,8 +7,9 @@ const FrostBattles = (() => {
   const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅", "断链"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
-  const mode = (r) => (r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
+  const mode = (r) => (r.wall?.winter ? "护送" : r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
+    r.wall?.winter ? FrostWinter.title :
     r.mode === 11 ? FrostAbbey.title + " · " + FrostAbbey.tiers[r.tier - 1].name :
     r.mode === 10 ? "逆光镜厅 · " + FrostPrism.tiers[r.tier - 1] :
     r.mode === 9 ? "沉锚号 · 霍岑" :
@@ -38,6 +39,8 @@ const FrostBattles = (() => {
     vigil: false,
     stop: -1,
     chart: false,
+    convoy: false,
+    cart: 0,
     tick: -1,
     fromBag: false,
   });
@@ -47,6 +50,8 @@ const FrostBattles = (() => {
     u.stop = -1;
     u.tick = -1;
     if (!list[index].survey) u.chart = false;
+    if (!list[index].wall?.winter) u.convoy=false;
+    u.cart=0;
     u.compare = J.similar(list, index);
   }
   function open(u, g, fromBag) {
@@ -92,7 +97,7 @@ const FrostBattles = (() => {
       b = list[u.compare];
     const alt = b ? `#${u.compare + 1} ${weapon(b.grip)} · ${band(b)}` : "";
     return `<div class="jr-tools">
- <div>${btn("battleMode:0", "交锋回顾", !u.gear && !u.vigil && !u.chart ? "active" : "")}${btn("battleMode:2", "守势复盘", u.vigil ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}${r.survey ? btn("battleMode:3", "航迹", u.chart ? "active" : "") : ""}</div>${selector(list, u)}
+ <div>${btn("battleMode:0", "交锋回顾", !u.gear && !u.vigil && !u.chart && !u.convoy ? "active" : "")}${btn("battleMode:2", "守势复盘", u.vigil ? "active" : "")}${btn("battleMode:1", "开战配装", u.gear ? "active" : "")}${r.survey ? btn("battleMode:3", "航迹", u.chart ? "active" : "") : r.wall?.winter ? btn("battleMode:4","护车",u.convoy?"active":"") : ""}</div>${selector(list, u)}
  </div><div class="jr-hero">
  ${icon(r, 0)}<div><div>${outcome(r)}<strong>${name(r)}</strong>　${mode(r)}</div>
  <small>Lv.${r.level}　${weapon(r.grip)} · ${band(r)}　${r.kills} 击杀　${r.draws} 换手</small></div>
@@ -194,6 +199,7 @@ const FrostBattles = (() => {
       ...(r.cargo ? [["货堆 / 封蜡", pair(r.cargo, r.sealed)]] : []),
       ...(r.bashes || r.shieldsBroken ? [["盾击 / 破盾", pair(r.bashes, r.shieldsBroken)]] : []),
       ...(r.walls || r.clashes ? [["撞人 / 撞墙", pair(r.clashes, r.walls)]] : []),
+      ...(r.wall?.winter ? [["送达 / 港印",pair(FrostWinterLog.read(r.wall).saved,r.wall.winter[1])]] : []),
       ...(r.abbey ? [
         ["断盘 / 反掷", pair(FrostAbbey.bits(r.abbey[1]), r.abbey[4])],
         ["架反 / 闪过", pair(r.abbey[3], r.abbey[5])],
@@ -283,13 +289,13 @@ const FrostBattles = (() => {
       `<div class="jr-body">${navigation(list, u, btn)}
  <section class="jr-main" style="--jr-zone:${Frost.zones[r.zone].color}">
  ${heading(list, u, btn)}
- ${u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
- </section></div><div class="jr-footer"><small>${u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
+ ${u.convoy ? FrostWinterUI.history(r,b,u.cart,btn) : u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
+ </section></div><div class="jr-footer"><small>${u.convoy ? "首辆车决定闸口次序，守城奖励与护送奖励分开结算。" : u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
       true,
     );
     if (u.chart) FrostWakeChart.activate(r, u);
     else if (u.vigil) FrostVigil.activate(r, u);
-    else if (!u.gear) activate(r);
+    else if (!u.gear && !u.convoy) activate(r);
     const picker = document.getElementById("battleCompare");
     picker.onchange = () => dispatch("battleCompare:" + picker.value);
   }
