@@ -3388,6 +3388,7 @@ Art.attire = (() => {
     }
     return (unit, t) => {
       compress?.(unit.padding);
+      Art.vambrace.follow(arms, unit);
       for (const draw of springs) draw(unit);
       for (const draw of scales) draw(unit, t);
       swing(unit, t);

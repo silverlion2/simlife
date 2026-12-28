@@ -1506,7 +1506,8 @@ Art.warrior = (() => {
       }
       f.rock(edge, d * 0.014, -0.009, -0.139, 0.032, 0.033, 0.017);
     }
-    if (plated) {
+    if (p.hero) Art.vambrace.hand(f, p, d);
+    else if (plated) {
       f.rock(metal, d * 0.104, 0, -0.018, 0.061, 0.211, 0.152);
       f.beam(edge, [d * 0.124, -0.08, -0.024], [d * 0.133, 0.084, -0.029], 0.011);
     }
@@ -1797,13 +1798,14 @@ Art.warrior = (() => {
           );
         }
     }
+    if (hero) Art.attire.sleeveEnd(f, p);
     if (stand === 5) {
       // The elbow belongs to the arm, not to the detached shoulder.
-      Art.attire.sleeveEnd(f, p);
       Art.attire.shoulders(f, p, d);
       return f.bake();
     }
-    f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
+    if (hero) Art.vambrace.collar(f, p, d);
+    else f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
     fore.turn(
       hero && palm.skin === 2 ? palm.mail : palm.steel,
       0,
@@ -1824,9 +1826,10 @@ Art.warrior = (() => {
       fore.rod(palm.edge, 0, -0.303, 0, 0.215, 0.049, 0.213);
       fore.rod(palm.tailored ? palm.panel : palm.edge, 0, -0.108, 0, 0.252, 0.034, 0.25);
     }
-    fore.rod(leather, 0, -0.36, 0, 0.157, 0.134, 0.16);
+    if (hero) Art.vambrace.wrist(fore, palm);
+    else fore.rod(leather, 0, -0.36, 0, 0.157, 0.134, 0.16);
     fore.rod(palm.edge, 0, -0.348, 0, 0.189, 0.019, 0.188);
-    if (stand !== 6) fore.rock(leather, 0, -0.379, 0, 0.175, 0.154, 0.168);
+    if (!hero && stand !== 6) fore.rock(leather, 0, -0.379, 0, 0.175, 0.154, 0.168);
     if (hero || boss) {
       for (const k of [-1, 1]) {
         fore.sweep(
