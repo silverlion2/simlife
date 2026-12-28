@@ -1,0 +1,253 @@
+/* West quay watermill. Leave the city calendar and the keyboard focus ring
+   visible while the player weighs a shift against the rest of the port. */
+#content .port .port-nav {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#content .port .port-nav button {
+  padding-inline: 2px;
+  letter-spacing: 0.06em;
+}
+.tw-guild {
+  display: grid;
+  grid-template-columns: 0.91fr 1.52fr 1.99fr;
+  gap: 12px;
+  text-align: left;
+  align-items: stretch;
+}
+.tw-guild > * {
+  min-width: 0;
+}
+.tw-desk,
+.tw-ledger {
+  border: 1px solid #8a765458;
+  background: linear-gradient(140deg, #272527d1, #151b23c9 65%, #0d131bda);
+  box-shadow: inset 0 0 8px 2px #07091373;
+  padding: 12px 14px;
+}
+.tw-orders,
+.tw-desk,
+.tw-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  justify-content: space-between;
+}
+.tw-orders {
+  text-align: center;
+}
+#content .port .tw-guild button {
+  padding: 5px 9px;
+}
+#content .tw-orders > button:not(.tw-visit) {
+  display: flex;
+  align-items: center;
+  padding: 7px 8px;
+  gap: 10px;
+  text-align: left;
+  flex: 1;
+}
+#content .tw-orders button small {
+  margin-top: 3px;
+  line-height: 1.3;
+}
+#content .tw-orders .active small {
+  color: #ffde99;
+}
+#content .port .tw-orders .tw-visit {
+  background: #0d292eed;
+  color: #a7e8d9;
+  border-color: #577b73;
+}
+.tw-cast {
+  width: 39px;
+  flex: none;
+  filter: drop-shadow(0 2px 1px #0008);
+}
+.tw-desk {
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 39%, #31535487, #121e25ec 73%),
+    repeating-linear-gradient(11deg, #564735 0 1px, #141c24 1px 5px);
+  padding-inline: 10px;
+}
+.tw-heading,
+.tw-couple,
+.tw-choice > div,
+.tw-charge,
+.tw-require,
+.tw-contact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tw-heading,
+.tw-require {
+  justify-content: space-between;
+}
+.tw-shift,
+.tw-choice > div {
+  color: #e2dabe;
+}
+.tw-couple button,
+.tw-couple small {
+  flex: 1;
+}
+.tw-gears {
+  display: block;
+  align-self: center;
+  width: 100%;
+  height: clamp(126px, 22vh, 218px);
+  text-anchor: middle;
+  fill: #e9c995;
+  font: 700 15px var(--serif);
+}
+.tw-gears .tw-count {
+  fill: #ffdfa9;
+  font: bold 33px Georgia, serif;
+}
+.tw-gears .tw-fill {
+  fill: #bfcdcb;
+  font: 15px var(--sans);
+}
+.tw-contact {
+  gap: 11px;
+}
+.tw-contact .neighbor-art {
+  width: 54px;
+}
+.tw-contact > div:last-child {
+  margin-left: auto;
+  text-align: center;
+}
+#content .port .tw-contact .tw-foreman {
+  color: #96dcd3;
+  border: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font: 13px/1.4 var(--sans);
+}
+#content .port .tw-contact .tw-foreman:hover {
+  text-decoration: underline;
+}
+#content .tw-ledger > p {
+  color: #d3c3ab;
+  font: 14px/1.6 var(--serif);
+  margin: 0;
+}
+.tw-work,
+.tw-done {
+  border-block: 1px solid #9073485c;
+  padding: 8px 0;
+}
+.tw-done {
+  color: #e9cc90;
+  text-align: center;
+  letter-spacing: 0.15em;
+  font-family: var(--serif);
+}
+.tw-guild .ware-art {
+  width: 25px;
+}
+.tw-charge {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 3px;
+  font-size: 13px;
+}
+.tw-charge em {
+  color: #a19d96;
+  font-style: normal;
+}
+.tw-charge span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.tw-require {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.tw-choice > div {
+  min-height: 31px;
+}
+.tw-choice > div + div {
+  margin: 7px 0 4px;
+}
+.tw-choice > div > span {
+  flex: 1;
+}
+#content .tw-choice > small {
+  font-size: 12px;
+  color: #bdb7a9;
+}
+@media (max-width: 1050px) {
+  #content .port .port-nav button {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .tw-guild {
+    gap: 8px;
+    grid-template-columns: 0.94fr 1.46fr 2.06fr;
+  }
+  .tw-desk,
+  .tw-ledger {
+    padding-inline: 9px;
+  }
+  #content .tw-orders > button:not(.tw-visit) {
+    gap: 6px;
+    padding-inline: 5px;
+  }
+  .tw-cast {
+    width: 32px;
+  }
+  .tw-contact {
+    gap: 7px;
+  }
+  .tw-contact .neighbor-art {
+    width: 46px;
+  }
+  #content .port .tw-guild button {
+    padding-inline: 6px;
+  }
+  #content .tw-desk small,
+  .tw-charge,
+  #content .tw-orders button small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 700px) {
+  .wheel-open .port-stock {
+    display: none;
+  }
+  .tw-desk,
+  .tw-ledger {
+    padding-block: 7px;
+  }
+  .tw-gears {
+    height: clamp(108px, 23vh, 145px);
+  }
+  .tw-orders,
+  .tw-ledger,
+  .tw-desk {
+    gap: 4px;
+  }
+  .tw-work {
+    padding-block: 5px;
+  }
+  .tw-choice > div + div {
+    margin: 3px 0 0;
+  }
+  #content .tw-ledger > p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 585px) {
+  #content .tw-ledger > p {
+    display: none;
+  }
+  #content .tw-orders > button:not(.tw-visit),
+  #content .port .tw-guild button {
+    padding-block: 3px;
+  }
+}

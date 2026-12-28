@@ -96,14 +96,25 @@ const FrostPromenade = (() => {
     if (view.harborlife) points.push(Art.harborlife.lookout(view));
     const picket = Art.picket?.lookout(view);
     if (picket) points.push(picket);
+    const wheel = Art.tidewheel?.lookout(view);
+    if (wheel) points.push(wheel);
     w.place = (w.place + step + points.length) % points.length;
     const [, x, z, yaw, pitch] = points[w.place];
     aim(view, x, 1.816, z, yaw, pitch);
     if (points[w.place] === bell) w.fov = bell[5];
+    if (points[w.place] === wheel) w.fov = wheel[5];
     if (points[w.place] === picket) {
       w.station = true;
       w.fov = picket[5];
     }
+  }
+  function inspectWheel(view) {
+    if (!view.stroll || !view.tidewheel) return false;
+    view.stroll.hidden = false;
+    // The new location is appended so existing R stops never move.
+    view.stroll.place = 0;
+    lookout(view, -1);
+    return true;
   }
   function inspectPicket(view, id) {
     const w = view.stroll;
@@ -427,6 +438,7 @@ const FrostPromenade = (() => {
     }
     if (view.posthouse) trySpot(FrostPostroad.office.counter, { posthouse: true }, 3.72, -0.57, 0.984);
     if (view.harborlife) Art.harborlife.find(view, trySpot);
+    if (view.tidewheel) Art.tidewheel.find(view, trySpot);
     Art.carillon.find(view, trySpot);
     Art.picket?.find(view, trySpot);
     FrostQuayWalk.find(w, trySpot);
@@ -440,6 +452,7 @@ const FrostPromenade = (() => {
   const streets = (w) => {
     if (w.interest?.bell != null) return "东港归铃";
     if (w.interest?.posthouse) return "北境驿亭";
+    if (w.interest?.wheel) return "西港水轮坊";
     if (w.interest?.picket != null) return "哨兵营";
     if (w.interest?.merchant != null) return "商路信桅";
     const title = FrostQuayWalk.at(w);
@@ -481,6 +494,8 @@ const FrostPromenade = (() => {
       button = spec ? "调度" : "查路线";
     } else if (p.picket != null) {
       [label, detail, button] = Art.picket.describe(view, p.picket);
+    } else if (p.wheel) {
+      [label, detail, button] = Art.tidewheel.describe(view);
     } else if (p.merchant != null) {
       [label, detail, button] = Art.harborlife.describe(view, p.merchant);
     } else if (p.posthouse) {
@@ -574,6 +589,7 @@ const FrostPromenade = (() => {
       }
       if (view.posthouse) Art.posthouse.mark(ctx, FrostPostroad.office.x, FrostPostroad.office.z, 0.096);
       if (view.harborlife) Art.harborlife.mark(view, ctx);
+      if (view.tidewheel) Art.tidewheel.mark(ctx, view);
       for (const p of team.children) {
         const i = p.userData.neighbor;
         const id = p.userData.delivery?.ward;
@@ -808,6 +824,7 @@ const FrostPromenade = (() => {
     Art.harborlife.update(view, t);
     Art.seasonal.advance(view, t);
     Art.carillon.advance(view, t);
+    if (view.tidewheel) Art.tidewheel.advance(view, t);
     w.steady = view.feedback === 0;
     view.people.userData.walk(t, w, dt);
     FrostQuayWalk.advance(view, w, dt);
@@ -825,6 +842,7 @@ const FrostPromenade = (() => {
       if (view.harborlife) moving.push(view.harborlife.live);
       if (view.seasonal) moving.push(view.seasonal.live);
       if (view.carillon) moving.push(view.carillon.rack);
+      if (view.tidewheel) moving.push(view.tidewheel.moving);
       if (w.quay) moving.push(w.quay.life, ...w.quay.docks.userData.mills.values());
       if (w.quay?.gateMotion) moving.push(w.quay.gateMotion);
       const frameKey = [
@@ -860,6 +878,7 @@ const FrostPromenade = (() => {
     press,
     release,
     lookout,
+    inspectWheel,
     inspectPicket,
     visit,
     watch,

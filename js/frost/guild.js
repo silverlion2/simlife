@@ -13,6 +13,7 @@ const FrostGuild = (() => {
     qty: 1,
     neighbor: 0,
     service: 0,
+    wheel: -1,
     chronicle: false,
   });
   const titles = ["街道与居民", "工坊与仓库", "港口贸易", "议事与备战"];
@@ -38,7 +39,7 @@ const FrostGuild = (() => {
      <div class="charter-steps">
        <div>${tag("壹")}办市与引水<small>初期可在西内街四号建市集，在东内街四号建引水塔。选中民居检查送货路线。</small></div>
        <div>${tag("贰")}安家与通商<small>小队每胜五场，城镇结算一天。保障居民用水和餐食，住户会带来税金和工人。</small></div>
-       <div>${tag("叁")}物资与备战<small>用货物换取订单酬金和港印，修建地标。出发前打包军需，带进下一场秘境。</small></div>
+       <div>${tag("叁")}物资与备战<small>交货换港印，出发前打包军需。留下前三场的松珀，到水轮坊建松风磨坊。</small></div>
      </div>
      <div class="ward-charter">${btn("wardOpen","先试算四季　·　不会开市","ward-entry")}${btn("portFound", "签署开市令　·　领取首批货物", "primary")}</div>
      <small>建筑和装备保留。开市赠货仅一次，不计入产量。按 O 回城政厅。</small></article>`;
@@ -293,12 +294,16 @@ const FrostGuild = (() => {
     const ctx = { ...C.inspect(g.s), prediction: C.outlook(g.s, Frost.route(g.s)) };
     const pending = FrostFolk.jobs(g.s);
     const alerts = FrostWatch.running(g.s) ? FrostBrigade.count(g.s) : 0;
+    const boxes = C.wheel.total(c.wheel);
     const tabs = titles.concat(
       "街坊委托" + (pending ? " · " + pending : ""),
       "巡务署" + (alerts ? " · " + alerts : ""),
+      "水轮坊" + (boxes ? " · " + boxes : ""),
     );
     const content =
-      ui.tab === 0
+      ui.tab === 6
+        ? FrostTidewheelUI.panel(g, ui, ctx, { ...api, art })
+        : ui.tab === 0
         ? `<div class="port-body">${streets(g, ui, ctx, api)}${plot(g, ui, ctx, api)}</div>`
         : [null, production, market, provisions, FrostFolk.panel, FrostBrigade.panel][ui.tab](
             g,
@@ -308,7 +313,7 @@ const FrostGuild = (() => {
           );
     title(
       "霜港城政",
-      `<div class="port">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
+      `<div class="port${ui.tab === 6 ? " wheel-open" : ""}">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
       true,
     );
   }
@@ -324,12 +329,15 @@ const FrostGuild = (() => {
     };
     if (["portAsk", "portHand", "portCaptain", "portMeet"].includes(cmd))
       return FrostFolk.act(g, ui, cmd, n, val, confirm);
+    if (cmd.startsWith("portWheel"))
+      return FrostTidewheelUI.act(g, ui, cmd, n, val, confirm);
     if (FrostBrigade.commands.includes(cmd)) return FrostBrigade.act(g, ui, cmd, n, val, confirm);
     switch (cmd) {
       case "portFound":
         return confirm(C.found(g), "霜港开市 · 首船货物已入仓");
       case "portTab":
-        if (!Number.isInteger(n) || n < 0 || n > 5) return false;
+        if (!Number.isInteger(n) || n < 0 || n > 6) return false;
+        if (n === 6 && ui.wheel < 0) ui.wheel = c.wheel?.active ?? 0;
         if (n === 5 && C.plots[ui.site]?.need > g.hall) ui.site = g.s.buildings[0].site;
         ui.chronicle = false;
         ui.tab = n;

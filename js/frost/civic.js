@@ -7,6 +7,7 @@ const FrostCivic = (() => {
   const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
+  const wheel = typeof module !== "undefined" ? require("./tidewheel") : FrostTidewheel;
   const MAX = 999999999;
   const ok = (n, max = MAX) => Number.isInteger(n) && n >= 0 && n <= max;
   const clip = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -186,6 +187,7 @@ const FrostCivic = (() => {
     convoy: /** @type {ReturnType<typeof convoy.initial>|null} */ (null),
     south: /** @type {ReturnType<typeof borough.initial>|null} */ (null),
     watch: /** @type {ReturnType<typeof watch.clone>} */ (null),
+    wheel: /** @type {ReturnType<typeof wheel.create>|null} */ (null),
     day: 0,
     tick: 0,
     tax: 1,
@@ -208,6 +210,7 @@ const FrostCivic = (() => {
       !c ||
       c.version !== 1 ||
       typeof c.open !== "boolean" ||
+      !wheel.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
       !convoy.valid(c, s.buildings[0].level) ||
@@ -576,6 +579,9 @@ const FrostCivic = (() => {
       n -= step;
       c.tick += step;
       if (c.convoy) convoy.support(c, route, step);
+      // The just-ended day changes both labor and the following day's
+      // household bonus. Split arrivals here, exactly as for civic goods.
+      if (wheel.accepts(c.wheel, route)) wheel.turn(s, roster(s), route, step);
       if (c.tick === pace) {
         c.tick = 0;
         days++;
@@ -593,6 +599,7 @@ const FrostCivic = (() => {
         watch: watch.clone(s.civic.watch),
         south: borough.clone(s.civic.south),
         convoy: convoy.clone(s.civic.convoy),
+        ...(s.civic.wheel && { wheel: wheel.clone(s.civic.wheel) }),
       },
       neighbors: s.neighbors
         ? { ...s.neighbors, progress: s.neighbors.progress.slice() }
@@ -822,6 +829,9 @@ const FrostCivic = (() => {
     return town + "/" + gate + (s.canto?.lamp ? "/beacon/" + s.canto.lamp : "");
   }
   return {
+    wheel,
+    commissionWheel: (g, i, level) => wheel.commission(g, roster(g.s), i, level),
+    openWheel: (g, i, n) => wheel.open(g, room(g.s), i, n),
     streets,
     panorama,
     changing,
