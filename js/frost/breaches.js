@@ -69,7 +69,16 @@ Art.breaches = (() => {
       if (!spans) continue;
       for (let i = 0; i < spans.length; i += 3) {
         const lot = by.get(spans[i]);
-        if (!lot) continue;
+        if (!lot) {
+          // Courtyard furniture is stored before battle. Its span ends at
+          // the paving boundary, which is never part of this cut. Keep the
+          // same mask through nearby collapses and restore on return.
+          if (d.docks.userData.network?.cells[spans[i]]?.k === 21) {
+            row.furniture = true;
+            row.spans.push({ lot: null, row, lo: spans[i + 1], hi: spans[i + 2] });
+          }
+          continue;
+        }
         const entry = { lot, row, lo: spans[i + 1], hi: spans[i + 2] };
         lot.spans.push(entry);
         row.spans.push(entry);
@@ -82,7 +91,7 @@ Art.breaches = (() => {
     const original = row.indices ??= buffer.slice();
     let start = 0, write = 0;
     for (const { lot, lo, hi } of row.spans) {
-      if (!lot.broken && !lot.gate && !(row.lamp && lot.dark)) continue;
+      if (lot && !lot.broken && !lot.gate && !(row.lamp && lot.dark)) continue;
       buffer.set(original.subarray(start, lo), write);
       write += lo - start;
       start = hi;
@@ -584,6 +593,10 @@ Art.breaches = (() => {
     let changed = false, rubble = false, fire = false;
     const dirty = state.dirty;
     if (state.first) for (const row of state.rows) {
+      if (row.furniture) {
+        dirty.add(row);
+        changed = true;
+      }
       if (row.tall === undefined) continue;
       row.g.setDrawRange(0, row.tall);
       changed = true;

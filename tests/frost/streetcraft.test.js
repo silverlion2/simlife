@@ -62,6 +62,8 @@ for (const name of [
     "trebuchet",
     "engineyard",
     "storehouse",
+    "manor",
+    "grounds",
     "parcels",
     "effects",
     "survey",
@@ -1560,6 +1562,9 @@ test("all southern construction models use the same finite fabrics, hinges and p
       risk: 0,
       priority: 1,
     };
+    // A blank courtyard is just turf. Exercise its optional tiered
+    // fountain, compass inlay and lighting in the building budget.
+    if (k === 21) site.craft = "343404707";
     const fitting = A.parcels.fitting(site);
     const info = scan(fitting);
     // The counterweight, sling and arms rotate independently of the
@@ -1617,6 +1622,7 @@ test("southern inspection keeps every building grade between the PC controls whi
   ];
   for (const { k, top, dye, name } of B.types.slice(1)) {
     const t = { at: d.selected, k, l: 1, h: 0, c: dye, r: 1 };
+    if (k === 21) t.craft = "012212131"; // entire rowan canopy in frame
     d.net.cells[t.at] = t;
     Q.focus(d, t.at, true);
     for (let i = 0; i < (k === 1 ? 4 : top); i++) {

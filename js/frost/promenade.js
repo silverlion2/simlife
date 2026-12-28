@@ -36,6 +36,13 @@ const FrostPromenade = (() => {
         if (l.t.k === 10 || l.t.k === 2 || l.t.k === 3 || l.t.k === fort.gate) continue;
         const p = Art.parcels.center(l.t),
           [w, h] = FrostBorough.sizeOf(l.t.k, l.t.r);
+        if (l.t.k === 21) {
+          // Follow the actual planters, benches and trellises, so a visitor
+          // can cross adjoining plazas or pass under the arch. Open water
+          // has no raised triangles. In winter the same pond is solid ice.
+          if (l.t.craft?.[0] === "4" && C.season(view.game.s.civic) !== 3) map.block(p.x, p.z, 1.615);
+          continue;
+        }
         // Mesh edges define each buttress. Fill only the solid core, so
         // nearest() never selects a hollow tower or a wall's interior.
         if (l.t.k === fort.wall) {
@@ -913,6 +920,7 @@ const FrostPromenade = (() => {
       view.beam.rotation.y = -1.19 + t * 0.397;
     }
     view.seaTime.value = t;
+    if (Art.grounds?.time) Art.grounds.time.value = t;
     view.light.intensity = [2.11, 0.83, 3.08][view.mood];
     view.light.position.set(w.x, eye + 0.54, w.z);
     view.torch.intensity = (39 + 4 * Math.sin(t * 8) + 3 * Math.cos(t * 17)) * view.lampScale;

@@ -51,7 +51,9 @@ const FrostSallyGround = (() => {
     };
   }
   function map(s) {
-    const tiles = (s.civic.south || B.initial()).tiles.map((t) => ({ ...t }));
+    // Furniture is put away for the siege. A courtyard has neither
+    // structural HP nor a street's movement bonus on this temporary map.
+    const tiles = (s.civic.south || B.initial()).tiles.filter((t) => t.k !== 21).map((t) => ({ ...t }));
     const cells = B.ownerMap(tiles);
     if (!cells) throw Error("南堤图纸无效");
     const by = new Map(),

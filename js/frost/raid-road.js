@@ -89,7 +89,7 @@ const FrostRaidRoad = (() => {
     // Close the small render gaps between two adjoining occupied plots.
     for (const l of net.sites) {
       const t = l.t;
-      if (B.curtain.road(t)) continue;
+      if (t.k === 21 || B.curtain.road(t)) continue;
       const a = point(l.taken[0]),
         b = point(l.taken.at(-1));
       const stone = [2, 5, 8, 10, 16, 18, 19].includes(t.k);
@@ -126,7 +126,9 @@ const FrostRaidRoad = (() => {
     box(-Infinity, B.cell * B.height - half, Infinity, Infinity, "stone", 1.2);
     // Workers may travel through open gates. Wall parts and tower roofs
     // are solid to walkers, including those built on a route's outside bend.
-    const pass = (i) => !net.cells[i] || B.curtain.road(net.cells[i]);
+    // Courtyard furniture is stowed before the alarm, including for
+    // flanking crews. Navigation and swept collision must agree.
+    const pass = (i) => !net.cells[i] || net.cells[i].k === 21 || B.curtain.road(net.cells[i]);
     const edges = B.options.map((opts) => opts.filter(pass));
     edges[pier] = [B.gate];
     edges[B.gate].push(pier);

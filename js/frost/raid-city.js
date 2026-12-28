@@ -152,7 +152,7 @@ Art.raidCity = (() => {
       mask = { value: new Float32Array(224) },
       rows = [];
     for (const t of raid.tiles) {
-      if (!t.k) continue;
+      if (!t.k || t.k === 21) continue;
       const p = P.center(t),
         [w, d] = B.sizeOf(t.k, t.r);
       rows.push({
@@ -514,7 +514,9 @@ Art.raidCity = (() => {
       compact: true,
       network: raid.net,
       keels: city?.south?.keels || 0,
-      veil: new Set([B.gate]),
+      // Leave the original paving and linked water, with an open lane
+      // matching the temporary collision map made by FrostRaidRoad.
+      veil: new Set([B.gate, ...raid.tiles.filter((t) => t.k === 21).map((t) => t.at)]),
     });
     docks.position.set(0, -P.worldY, -origin);
     const f = new Form();

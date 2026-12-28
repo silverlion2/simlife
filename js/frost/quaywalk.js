@@ -330,6 +330,17 @@ const FrostQuayWalk = (() => {
       }
       return [B.types[t.k].name + "　·　" + (service[t.k] ?? "配送车"), route, "追踪"];
     }
+    if (t.k === 21) {
+      const court = B.architect.families.court;
+      const plan = t.craft || B.architect.empty;
+      const title = B.architect.label(t) || court.designs.find((d) => d[1] === plan)?.[0] || court.name;
+      const notes = court.fields.slice(0, 3)
+        .map(([, options], i) => (i && plan[i] === "0" ? "" : options[+plan[i]]))
+        .filter((s) => s && s !== title);
+      const n = plan.slice(3).replace(/0/g, "").length;
+      if (n) notes.push("摆件 " + n + " 处");
+      return [title + " · " + B.address(t.at), notes.join(" · ") || "庭院 · 可自选铺地和景物", "管理"];
+    }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
     if (t.k === 4 || t.k === 5) {
@@ -407,7 +418,7 @@ const FrostQuayWalk = (() => {
           ? "#e56e3a"
           : t.k === 1
             ? "#65412b"
-            : t.k === 10
+            : t.k === 10 || t.k === 21
               ? "#6f9749"
               : "#293845";
       rect(i, t.k ? 3.244 : B.cell + 0.129, t.k ? shade : t.l === 2 ? "#b2a283" : "#948068");
@@ -451,6 +462,27 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
+    if (site.t.k === 21) {
+      // The nearest road may lie behind a trellis. Look into the open
+      // side first, with enough angle to see the planting on both sides.
+      const t = site.t, yaw = t.r * Math.PI * 0.5;
+      const height = Math.max(0.81, B.architect.height(t));
+      const side = t.craft?.[8] === "6" ? -1 : 1;
+      for (const [x, z] of [[1.083 * side, 5.024], [-1.083 * side, 5.024], [0, 4.792], [0, 3.976]]) {
+        const dx = x * Math.cos(yaw) + z * Math.sin(yaw);
+        const dz = z * Math.cos(yaw) - x * Math.sin(yaw);
+        const p = { x: place.x + dx, z: place.z + dz };
+        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, place, plotMargin))
+          continue;
+        const d = Math.hypot(dx, dz);
+        const upper = Math.atan2(height - 1.384, d - 0.487);
+        const lower = Math.atan2(-1.419, d - 2.137);
+        return {
+          ...p, yaw: Math.atan2(dx, dz), pitch: (upper + lower) * 0.5,
+          fov: Math.max(47, Math.min(75, Math.ceil((upper - lower + 0.128) * 180 / Math.PI))),
+        };
+      }
+    }
     if ([4, 5, 19, 20].includes(site.t.k)) {
       // Face the working bay if the street is clear. Old layouts and
       // waterfront lots can have the only access on another side.
