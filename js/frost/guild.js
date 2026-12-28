@@ -37,7 +37,7 @@ const FrostGuild = (() => {
      <h2>港湾开市</h2>
      <p>港口迎来第一艘粮船。召集街坊，登记住户，让小队沿途带回的货物走进千家万户。</p>
      <div class="charter-steps">
-       <div>${tag("壹")}办市与引水<small>初期可在西内街四号建市集，在东内街四号建引水塔。选中民居检查送货路线。</small></div>
+       <div>${tag("壹")}办市与引水<small>先试算四季，请街坊画图。让民居靠近公井，也可建市集、引水塔送水送餐。</small></div>
        <div>${tag("贰")}安家与通商<small>小队每胜五场，城镇结算一天。保障居民用水和餐食，住户会带来税金和工人。</small></div>
        <div>${tag("叁")}物资与备战<small>交货换港印，出发前打包军需。留下前三场的松珀，到水轮坊建松风磨坊。</small></div>
      </div>
@@ -170,7 +170,7 @@ const FrostGuild = (() => {
      ${b?.type === 2 ? homeReport(b, ctx, c) : b?.type >= 8 ? staffReport(b, ctx, api) : `<div class="port-census"><b>${b ? plans[b.type].effect : "经营新街区"}</b><small>${b ? "要调整位置，可前往街区规划免费搬迁。" : "新建民居可增加四名居民。市集配送物资，引水塔供水。相邻的铁匠铺、矿场和陶窑会产生噪声。"}</small></div>`}
      <small>${hint}</small>
      <div class="port-actions">${paved ? btn("district", "搬迁与商路") : btn("portPave", `铺石板路<small>${pay(C.pavingCost)}</small>`, "", !C.fits(s.stock, C.pavingCost))}
-     ${btn("wardOpen", `四季推演<small>${b?.type === 2 && (!water || !m) ? "诊断未接通的街道" : "试建、换位与供需"}</small>`, "ward-entry")}</div>
+     ${btn("wardOpen", `四季推演<small>${b?.type === 2 && (!water || !m) ? "请街坊画图，接通水粮" : "试建、换位与供需"}</small>`, "ward-entry")}</div>
      </section>`;
   }
   function production(g, ui, ctx, { btn }) {

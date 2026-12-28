@@ -168,7 +168,10 @@ const FrostDistrict = (() => {
     if (!u || e.altKey || e.isComposing) return false;
     const ctrl = e.ctrlKey || e.metaKey;
     let action = "";
-    if (!ctrl && e.code === "Escape") action = u.review || u.moving ? "wardCancel" : "wardBack";
+    if (u.board) {
+      if (e.code !== "Escape" || ctrl) return false;
+      action = "wardResume";
+    } else if (!ctrl && e.code === "Escape") action = u.review || u.moving ? "wardCancel" : "wardBack";
     else if (!u.review && ctrl && ["KeyZ", "KeyY"].includes(e.code))
       action = e.code === "KeyY" || e.shiftKey ? "wardRedo" : "wardUndo";
     else if (!u.review && !ctrl && ["ArrowRight", "ArrowLeft"].includes(e.code)) {
@@ -200,6 +203,22 @@ const FrostDistrict = (() => {
       if (h) u.service = service(h);
     };
     const edit = (op, a, b) => !(u.notice = W.edit(game, d, op, a, b));
+    if (u.board) {
+      if (cmd === "wardResume") u.board = null;
+      else if (cmd === "wardRotate") u.board.turn = (u.board.turn + 1) % 4;
+      else if (cmd === "wardInk" && (n === 0 || FrostCouncil.drawing(game.s, n))) u.board.look = n;
+      else if (cmd === "wardTake") {
+        const next = FrostCouncil.accept(game, d, u.board.paper, n, u.board.look, u.board.turn);
+        if (next) {
+          u.draft = next;
+          u.site = u.board.paper.choices[n].home;
+          u.horizon = FrostCouncil.year;
+          u.index = 0;
+        } else u.notice = "街况刚有变动，请重新请街坊画图";
+        u.board = null;
+      } else return;
+      return redraw();
+    }
     if (cmd === "wardBack") {
       if (u.review || u.moving) return;
       desks.delete(game);
@@ -220,6 +239,10 @@ const FrostDistrict = (() => {
       return applied(u.site, chart.q);
     }
     switch (cmd) {
+      case "wardCouncil":
+        if (u.moving) return;
+        u.board = { look: 0, turn: 0 };
+        break;
       case "wardPlot":
         if (!pick(n)) return;
         if (u.moving && u.site !== n && !edit("swap", u.site, n)) break;
@@ -615,6 +638,7 @@ const FrostDistrict = (() => {
      <div class="ward-right">${totals(u)}${focus(game, u, day)}${stock(u, day, api)}${taxes(u)}</div>
     </div>
     <div class="ward-foot"><span role="status" class="${u.notice ? "down" : ""}">${note}</span>
+     ${api.btn("wardCouncil", "请街坊画图", "ward-entry", u.moving || u.draft.count >= FrostWardplan.maximum)}
      <span class="${q.afford ? "" : "down"}">${sum}</span>
      ${api.btn("wardReview", "核对草案", "primary", !q.diff.changed)}
     </div></article>`;
@@ -623,7 +647,8 @@ const FrostDistrict = (() => {
     const { q, old, next } = u.chart;
     const { built, moved, staff, paved, tax } = q.diff;
     const rows = [
-      ...built.map((b) => ["新建", plans[b.type].name, spot[b.site].name + " · 默认外观"]),
+      ...built.map((b) => ["新建", plans[b.type].name, spot[b.site].name + " · " +
+        FrostCouncil.title(game.s, q.copy.buildings.find((x) => x.site === b.site))]),
       ...moved.map((b) => ["迁移", plans[b.type].name, spot[b.from].name + " → " + spot[b.site].name]),
       ...staff.map((b) => [
         "调班",
@@ -662,7 +687,7 @@ const FrostDistrict = (() => {
    <div class="ward-review-main">
     <section><h3>${headline}</h3>
      <ul data-scroll tabindex="0" aria-label="逐项变动">${rows}</ul>
-     <p>${built.length ? "新建 " + built.length + " 栋均为默认外观，之后可按 B 精修。" : "现有建筑保留全部细部设计。"}石板路留在原地。</p></section>
+     <p>${built.length ? "新建 " + built.length + " 栋，之后可按 B 精修。" : "现有建筑保留全部细部设计。"}石板路留在原地。</p></section>
     <section><h3>实施时扣除</h3>
      <div class="ward-lines">${balance || "<b>免费，无需材料</b>"}</div>
      <p class="ward-important">${additional}</p>
@@ -677,12 +702,16 @@ const FrostDistrict = (() => {
    </article>`;
   }
   function seasonal(game, u, api) {
-    const chart = FrostWardplan.compare(game, u.draft, u.horizon, u.trial);
+    const chart = FrostWardplan.compare(game, u.draft, u.board ? FrostCouncil.year : u.horizon, u.trial);
     if (!chart) {
       desks.delete(game);
       return panel(game, -1, -1, api);
     }
     u.chart = chart;
+    if (u.board) {
+      u.board.paper = FrostCouncil.offer(game, u.draft, u.site, u.trial);
+      return api.title("街坊画图", FrostCouncilUI.panel(game, u.board, api), true);
+    }
     if (u.seek) {
       if (!jump(u, chart) && u.site < 0)
         u.site = chart.next.history[0].homes[0]?.site ?? game.s.buildings[0].site;

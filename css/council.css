@@ -1,0 +1,149 @@
+/* Drawing room. Use the same type scale, focus and brasswork as the
+   quarterly ledger. The maps remain legible down to the short PC window. */
+.council-rule, .council-ink, .council-sheet > header,
+.council-sheet footer, .council-counts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#content .council-pages .council-rule b { color: var(--sea); }
+.council-rule span:last-child { color: #c5b8a0; }
+.council-list {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+}
+.council-sheet, .council-clear {
+  padding: 13px 16px;
+  border: 1px solid #867458ac;
+  background: linear-gradient(144deg, #392b2091, #181c23cb 50%, #0f151ada);
+  box-shadow: inset 0 0 12px #0d0b09ab;
+}
+.council-clear {
+  min-height: 222px;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 16px;
+}
+.council-sheet {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-gap);
+}
+.council-sheet > header {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 11px;
+}
+#content .council-sheet > header p {
+  color: #d0c3a8;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.council-sheet .neighbor-art, .council-seal {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.council-seal {
+  display: grid;
+  place-items: center;
+  border: 3px double #bf9d6c;
+  background: radial-gradient(ellipse, #963420, #572116);
+  color: #ffd99d;
+  font: 700 23px/1 var(--serif);
+  box-shadow: inset 0 0 3px 2px #391512, 0 1px 4px #070605;
+}
+.council-chart {
+  display: block;
+  width: 100%;
+  height: clamp(126px, 20vh, 218px);
+  border-block: 1px solid #826b4e;
+  background:
+    radial-gradient(ellipse, #295a6088, #1a364099 48%, #162c356b),
+    repeating-linear-gradient(-25deg, #b3d3c012 0 1px, #07111a00 1px 12px),
+    repeating-linear-gradient(25deg, #b3d3c012 0 1px, #07111a00 1px 12px),
+    #0f1c24;
+}
+.council-sheet ol {
+  padding: 0 0 0 1.9em;
+  margin: 0;
+  min-height: 4.4em;
+  text-align: left;
+  letter-spacing: .03em;
+}
+.council-sheet li::marker {
+  color: var(--amber);
+  font-family: Georgia, serif;
+}
+.council-counts {
+  margin-top: auto;
+  padding-block: 6px;
+  border-block: 1px solid var(--rail);
+}
+.council-counts > div { min-height: 1.56em; }
+.council-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#content .council-sheet .resource {
+  width: 18px;
+  height: 18px;
+  margin: 0 3px 0 0;
+}
+.council-sheet footer > b,
+.council-sheet footer > b > span {
+  display: inline-flex;
+  align-items: center;
+}
+.council-sheet footer > b { gap: 8px; }
+#content .ward-desk .council-take {
+  border-color: #a08a5c;
+  color: #ffdf9e;
+  background: linear-gradient(#6c4329, #382014);
+  min-width: 104px;
+}
+.council-ink {
+  justify-content: center;
+  margin-top: 2px;
+  gap: 5px;
+}
+.council-ink > b { margin-right: 8px; }
+#content .ward-desk .council-ink button:last-child {
+  margin-left: 10px;
+  color: var(--sea);
+  min-width: 100px;
+}
+@media (max-height: 810px), (max-width: 1152px) {
+  .council-list { gap: 8px; }
+  .council-sheet { padding: 9px 11px; }
+  .council-sheet > header { gap: 8px; }
+  .council-sheet .neighbor-art, .council-seal { width: 40px; height: 40px; }
+  #content .council-sheet > header p { font-size: 12px; margin-top: 1px; }
+  .council-chart { height: clamp(107px, 18vh, 155px); }
+  .council-counts { padding-block: 3px; }
+  .council-sheet ol { letter-spacing: 0; }
+  .council-sheet footer > b { gap: 6px; }
+  #content .ward-desk .council-take { min-width: 88px; }
+}
+@media (max-height: 624px) {
+  .council-sheet { padding: 6px 9px; }
+  .council-sheet .neighbor-art, .council-seal { width: 35px; height: 35px; }
+  .council-chart { height: clamp(84px, 17vh, 104px); }
+  .council-sheet ol { font-size: 12px; min-height: 4.24em; }
+  .council-counts > div { min-height: 1.4em; }
+  .council-sheet footer > b { gap: 4px; }
+  #content .council-sheet .resource { height: 15px; width: 15px; }
+  .council-ink { margin-top: 0; }
+}
+@media (max-height: 559px) {
+  #content .ward-desk:not(.council-pages) { --w-gap: 4px; }
+  #content .ward-desk .ward-left { min-height: 327px; }
+  #content .ward-desk .ward-foot button:not(.quarter) { padding-block: 4px; }
+  #content .ward-desk .ward-focus { padding-block: 4px; }
+}

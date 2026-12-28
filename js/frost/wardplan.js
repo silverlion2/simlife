@@ -126,7 +126,7 @@ const FrostWardplan = (() => {
       return true;
     };
     if (!copy.civic.open && !C.found(desk)) return { error: "请先回到霜港" };
-    for (const [action, a, b] of edits) {
+    for (const [action, a, b, ink] of edits) {
       if (action !== "tax" && !validSite(a)) return { error: "地块不可用" };
       if (action !== "tax" && F.plots[a].need > desk.hall) return { error: "请先升级议事厅" };
       let ok = false;
@@ -135,7 +135,9 @@ const FrostWardplan = (() => {
       else if (action === "staff") ok = C.staff(desk, a, b);
       else if (action === "tax") ok = C.setTax(desk, a);
       else if (action === "build" && types.includes(b)) {
-        ok = desk.build(a, { type: b, style: 0, skin: F.plans[b].roof, turn: 0 });
+        // Replaying the drawing always uses the same validation and cost as
+        // a single purchase. No custom design ever touches an existing house.
+        ok = desk.build(a, ink ? { ...ink, type: b } : { type: b, style: 0, skin: F.plans[b].roof, turn: 0 });
       }
       if (!ok) return { error: reason || "这一步无法放入草案" };
     }
@@ -144,7 +146,8 @@ const FrostWardplan = (() => {
     const hands = desk.population - desk.workers;
     return { copy, diff, cost, short, hands, opens: !s.civic.open, afford: !short.some(Boolean), error: "" };
   }
-  function edit(g, draft, action, a, b) {
+  /** @param {{skin:number, style:number, turn:number, ornament?:number, joinery?:number[]}} [design] */
+  function edit(g, draft, action, a, b, design = undefined) {
     const state = read(g, draft);
     if (!state) return "街区已变化，请重画草案";
     if (state.next >= maximum) return "草案已满，请先实施或撤销";
@@ -154,7 +157,14 @@ const FrostWardplan = (() => {
       (["build", "swap", "staff"].includes(action) && !Number.isInteger(b))
     )
       return "无法识别这一步";
-    const op = Object.freeze([action, a, b]);
+    let ink;
+    if (design !== undefined) {
+      if (action !== "build" || !design || typeof design !== "object" ||
+          (design.joinery !== undefined && !Array.isArray(design.joinery))) return "图纸不完整";
+      const { skin, style, turn, ornament, joinery } = design;
+      ink = Object.freeze({ skin, style, turn, ornament, joinery: joinery && Object.freeze(joinery.slice()) });
+    }
+    const op = Object.freeze([action, a, b, ink]);
     const steps = state.edits.slice(0, state.next);
     steps.push(op);
     const q = project(g, steps);
@@ -163,6 +173,21 @@ const FrostWardplan = (() => {
     state.next++;
     state.revision++;
     return "";
+  }
+  // A new set of proposed streets can be discarded without truncating the
+  // visitor's redo history. Appending the entire drawing is atomic. The
+  // player can then undo each individual move with the normal desk keys.
+  function branch(g, draft, extra) {
+    const prior = read(g, draft);
+    if (!prior || !Array.isArray(extra) || !extra.length || extra.length + prior.next > maximum) return null;
+    const next = start(g), state = books.get(next);
+    state.edits = prior.edits.slice(0, prior.next);
+    state.next = prior.next;
+    if (prior.chart) state.chart = { key: prior.chart.key, old: prior.chart.old };
+    for (const op of extra) {
+      if (!Array.isArray(op) || edit(g, next, op[0], op[1], op[2], op[3])) return null;
+    }
+    return next;
   }
   function quote(g, draft) {
     const state = read(g, draft);
@@ -366,6 +391,6 @@ const FrostWardplan = (() => {
     }
     return { old: chart.old, next: chart.draft, q, trial, days };
   }
-  return { maximum, types, start, live: (g, d) => !!read(g, d), step, edit, quote, commit, compare };
+  return { maximum, types, start, branch, live: (g, d) => !!read(g, d), step, edit, quote, commit, compare };
 })();
 if (typeof module !== "undefined") module.exports = FrostWardplan;
