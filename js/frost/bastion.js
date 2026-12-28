@@ -6,6 +6,7 @@ const FrostBastion = (() => {
   const winch = typeof module !== "undefined" ? require("./windlass") : FrostWindlass;
   const quarrel = typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
   const muster = typeof module !== "undefined" ? require("./gatewatch") : FrostGatewatch;
+  const bill = typeof module !== "undefined" ? require("./watchbill") : FrostWatchbill;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const borough = () => (typeof module !== "undefined" ? require("./borough") : FrostBorough);
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
@@ -203,6 +204,7 @@ const FrostBastion = (() => {
         x,
         z: line,
         hp: spec.max,
+        account: bill.account(),
         remainder: 0,
         clock: 0.26 + id * 0.21,
         ammo: g.s.bastion.rack.load[id],
@@ -240,6 +242,7 @@ const FrostBastion = (() => {
     if (!target.hp || v <= 0) return;
     g.siege.repairs += v;
     target.hp += v;
+    if (target.account) target.account.healed += v;
     target.mend = 0.44;
     g.emit("repairGate", { target, n: v });
   }
@@ -262,13 +265,14 @@ const FrostBastion = (() => {
     g.emit("rallyGate", s.gates);
     return true;
   }
-  function breach(g, target, n, claw = null, round = false) {
+  function breach(g, target, n, claw = null, cause = 0) {
     if (!target.hp || g.result) return;
     const old = target.hp;
     const lesson = g.practice?.sluice;
     const loss = Math.round(n * (lesson ? 1 : level(g).force));
-    const paid = g.siege?.muster ? muster.block(g, target, loss, round) : loss;
+    const paid = g.siege?.muster ? muster.block(g, target, loss, cause === 1) : loss;
     target.hp = Math.max(0, target.hp - paid);
+    bill.record(g, target, cause, loss, old);
     target.flash = 0.3;
     if (!target.hp) {
       if (g.siege) g.siege.broken++;
@@ -441,7 +445,8 @@ const FrostBastion = (() => {
     gate.remainder = due - shot * 100;
     return shot;
   }
-  const cannon = (g, target, n, mark = null) => breach(g, target, n, mark, true);
+  const cannon = (g, target, n, mark = null) => breach(g, target, n, mark, 1);
+  const impact = (g, target, n, mark) => breach(g, target, n, mark, 2);
   function rounds(g, s, dt, prior) {
     s.flights = s.flights.filter(
       (p) =>
@@ -595,7 +600,7 @@ const FrostBastion = (() => {
     }
     const a = e.aim;
     if (a) {
-      if (a.ram) return ram().advance(g, e, a, dt, prior, breach);
+      if (a.ram) return ram().advance(g, e, a, dt, prior, impact);
       const elapsed = dt - a.t;
       a.t = Math.max(0, -elapsed);
       if (a.guns) gunner().aim(e, a);
@@ -646,6 +651,7 @@ const FrostBastion = (() => {
   return {
     zone,
     muster,
+    bill,
     winch,
     quarrel,
     breakers,

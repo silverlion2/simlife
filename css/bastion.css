@@ -1126,3 +1126,85 @@
     padding-block: 4px;
   }
 }
+
+/* Debrief links remember a gate and an inspection target. A full
+   breakdown opens inside the existing result scroller. */
+#content .wall-review {
+  margin-block: 9px;
+  padding: 8px 11px;
+  border-block: 1px solid #c4995870;
+  background: linear-gradient(95deg, #44281773, #2b30272e);
+  font: 14px/1.48 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+#content .wall-review > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  color: #ffe7c4;
+}
+@media (min-height: 721px) {
+  /* Keep the guard report and the per-gate rows in sight. */
+  .outcome .combat-spread:has(.wall-review) .battle-heading .effigy {
+    width: clamp(108px, 75dvh - 540px, 240px);
+  }
+}
+#content .wall-recap small > span {
+  white-space: nowrap;
+}
+#content .wall-review .wall-cause {
+  display: block;
+  color: #ffce89;
+}
+#content .wall-review button {
+  color: #ffe0a3;
+  background: linear-gradient(#493421, #261b16);
+  border-color: #c6995b;
+  font-size: 14px;
+  padding: 7px 10px;
+}
+#content .wall-review button:hover,
+#content .wall-review button:focus-visible {
+  background: #6d401e;
+}
+#content .wall-review summary {
+  padding: 5px 0 0;
+  color: #abdacb;
+  font-size: 13px;
+  cursor: pointer;
+}
+#content .wall-review table {
+  margin: 6px 0 0;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+#content .wall-review :is(th, td) {
+  font-weight: 500;
+  padding: 3px 0;
+  text-align: center;
+  border-top: 1px solid #bc926439;
+}
+#content .wall-review td {
+  color: #eee1ca;
+}
+#content .wall-review .pressed {
+  background: #a760303b;
+}
+#content .wall-review .pressed td {
+  color: #ffd290;
+}
+@media (max-width: 1120px), (max-height: 660px) {
+  #content .wall-review {
+    font-size: 13px;
+    margin-block: 4px;
+    padding: 5px 7px;
+  }
+  #content .wall-review button {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+}

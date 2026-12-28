@@ -3,7 +3,7 @@
 // damage rolls or settlement are computed by the panel.
 const FrostDefense = (() => {
   const W = FrostBastion;
-  const state = () => ({ rank: 1, id: -1, post: 2, kind: -1, quote: null, rack: null, look: null, angle: 0.204 });
+  const state = () => ({ rank: 1, id: -1, post: 2, review: null, kind: -1, quote: null, rack: null, look: null, angle: 0.204 });
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"];
   const paths = [
     "M5 27L25 7M8 13C13 14 17 18 19 24M4 10L10 12L20 22L22 28M4 10L6 26L22 28M20 6L27 5L26 12M4 23L9 28",
@@ -15,14 +15,43 @@ const FrostDefense = (() => {
   const mark = (i) =>
     `<svg aria-hidden="true" class="wall-mark" viewBox="0 0 32 32" fill="none" stroke-width="1.93" stroke-linejoin="round" stroke-linecap="round" stroke="currentColor"><path d="${paths[i]}"/></svg>`;
   const currency = (n) => `<strong class="wall-currency">${mark(4)}铜螺 ${n}</strong>`;
+  function review(g, id) {
+    const plan = W.bill.advice(g, id);
+    return plan ? { review: plan } : null;
+  }
   function open(g, ui, rank) {
+    const plan = rank?.review;
+    if (plan) rank = plan.rank;
     const recommended = W.fronts.filter((_, i) => W.available(g.s, i + 1)).length;
     Object.assign(ui, state(), { rank: W.fronts[rank - 1] ? rank : Math.max(1, recommended) });
+    if (plan) {
+      ui.review = plan;
+      if (plan.post >= 0) {
+        ui.id = -3;
+        ui.post = plan.post;
+      } else {
+        ui.id = plan.id;
+        ui.kind = plan.kind;
+      }
+    }
     if (rank === "honors") fit(ui, g.s.bastion);
     if (rank === "muster") {
       ui.id = -3;
       ui.post = g.s.bastion.muster.order[0];
     }
+  }
+  function guidance(g, plan) {
+    const { id, post, kind, role, cause, damage } = plan;
+    const prefix = `<span class="wall-cause">${W.names[id]}因${W.bill.sources[cause]}损失 ${damage} 耐久。</span>`;
+    if (post < 0) return prefix + (g.s.bastion.kinds[id] !== kind
+      ? "试装" + W.engines[kind].name + (kind === 2 ? "，优先压制炮螺。" : "，减慢敌人。")
+      : "保留" + W.engines[kind].name + "，满号令按 F4 抢修。");
+    const p = M.post(g.s, post), name = M.roles[role].name;
+    const effect = ["压制炮螺", "用滚木减速", "架板减伤"][role];
+    if (!p.active) return prefix + (p.role !== role
+      ? "此岗改派" + name + "，再设为优先。"
+      : "让" + name + "优先驻守，" + effect + "。");
+    return prefix + (p.role !== role ? "可改派" + name + effect : "按 F" + (id + 6) + " 催阵，让" + name + effect) + "。";
   }
   function front(g, ui, { title, btn }) {
     const s = g.s,
@@ -134,7 +163,7 @@ const FrostDefense = (() => {
       <div class="display-case wall-model">
         <section class="showpiece">${detailTools}
           <canvas id="blueprint" tabindex="0" width="824" height="819" aria-label="三维器械，拖动或按方向键旋转"></canvas>
-          <div class="rotate">${btn("spin:-1", "↶")}<span>拖动环视　·　${eng.name} Lv.${preview}</span>${btn("spin:1", "↷")}</div>
+          <div class="rotate">${btn("spin:-1", "↶")}<span>${ui.review?.id === id && ui.review.kind === k ? W.bill.sources[ui.review.cause] + "损失 " + ui.review.damage + "　·　" + eng.name : "拖动环视　·　" + eng.name + " Lv." + preview}</span>${btn("spin:1", "↷")}</div>
         </section>
         <article><div class="wall-engines">${options}</div>
           <div class="wall-line"><h3>${eng.name}　<em>${equipped ? "使用中" : "预览"}</em></h3>${currency(o.shells)}</div>
@@ -251,7 +280,7 @@ const FrostDefense = (() => {
           </section>
           <article>
             <div class="wall-line"><h3>出勤 ${n} / ${oath?.watch || 0} 人</h3><span>已训练 ${oath?.trained || 0} 人</span>${btn("edict","治城令　›")}</div>
-            <small class="guard-pay">${pay}</small>
+            <small class="guard-pay">${ui.review?.post === member.id ? guidance(g, ui.review) : pay}</small>
             <div class="guard-queue">${groups}</div>
             <div class="guard-orders"><b>出勤顺位 ${rank + 1}</b>
               ${btn("wallFirst","优先","", !rank)}${btn("wallPlace:"+(rank-1),"前移","", !rank)}
@@ -339,6 +368,7 @@ const FrostDefense = (() => {
         if (W.names[n]) slot(n);
         break;
       case "wallBack":
+        ui.review = null;
         slot(-1);
         break;
       case "wallType":
@@ -436,6 +466,27 @@ const FrostDefense = (() => {
         : "号令　" + Math.floor(s.signal) + "%";
     flags(g, el);
   }
+  function reviewTable(g) {
+    const s = g.siege, bill = W.bill, gate = bill.worst(s);
+    if (!gate) return s.settled ? "<small>三闸毫发无损</small>" : "";
+    const plan = bill.advice(g, gate.id);
+    if (!plan) return "";
+    const rows = s.gates.map((q) => {
+      const a = q.account;
+      return `<tr class="${q === gate ? "pressed" : ""}"><th scope="row">${W.names[q.id]}</th>
+        <td>${q.hp || "失守"}</td>${a.losses.map((v) => "<td>" + v + "</td>").join("")}
+        <td>${a.saved}</td><td>${a.healed}</td></tr>`;
+    }).join("");
+    const title = plan.post >= 0 ? "调岗" : "改装";
+    return `<aside class="wall-review">
+      <div><span>${guidance(g, plan)}</span><button data-act="wallReview:${plan.id}">回城${title}　›</button></div>
+      <details><summary>逐闸明细　·　第 ${gate.account.wave} 波${W.names[gate.id]}${gate.hp ? "最险" : "失守"}</summary>
+        <table aria-label="各闸战后剩余耐久、不同来袭造成的实际损失、闸卫减伤与修复量">
+          <thead><tr><th>闸门</th><th>剩余</th><th>钳击</th><th>炮击</th><th>冲撞</th><th>挡伤</th><th>修复</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </details></aside>`;
+  }
   function recap(g) {
     const s = g.siege;
     if (!s) return "";
@@ -453,11 +504,14 @@ const FrostDefense = (() => {
       ? `<small>重弩 ${a.shots} 发　命中 ${a.strikes} 次${a.through ? "　贯穿追加 " + a.through + " 次" : ""}${a.ties ? "　锚定 " + a.ties + " 次　牵制 " + a.held.toFixed(1) + " 秒　少走 " + a.denied.toFixed(1) + " 米" : ""}</small>`
       : "";
     const q = s.muster;
-    const watch = q
-      ? `<small>闸卫 ${q.n} 人　催阵 ${q.orders} 次　伤害 ${q.damage}　短矢 ${q.hits}/${q.bolts}　滚木扫中 ${q.swept} 次　盾卫挡伤 ${q.saved}${q.plateSaved ? "　披膊挡炮 " + q.plateSaved : ""}</small>`
-      : "";
-    return `<div class="wall-recap">${score}${reward}${bolts}${watch}
+    const watch = q ? "<small>" + [
+      "闸卫 " + q.n + " 人", "催阵 " + q.orders + " 次",
+      q.damage && "伤害 " + q.damage, q.bolts && "短矢 " + q.hits + "/" + q.bolts,
+      q.logs && "滚木扫中 " + q.swept + " 次", q.blocks && "盾卫挡伤 " + q.saved,
+      q.plateSaved && "披膊挡炮 " + q.plateSaved,
+    ].filter(Boolean).map((t) => "<span>" + t + "</span>").join("　") + "</small>" : "";
+    return `<div class="wall-recap">${score}${reward}${reviewTable(g)}${bolts}${watch}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;
   }
-  return { state, open, panel, act, hud, recap };
+  return { state, open, panel, act, hud, recap, review };
 })();
