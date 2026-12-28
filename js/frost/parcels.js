@@ -34,13 +34,28 @@ Art.parcels = (() => {
       "attribute float route; varying vec3 apron;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\napron=vec3(position.xz,route);",
+        // Mark grass per vertex. At the edge of an MSAA pixel the UV
+        // of a covered sample may lie just outside its atlas rectangle.
+        "#include <begin_vertex>\napron=vec3(position.xz,route+(uv.y>.5&&uv.x<.3333?128.:0.));",
       );
     shader.fragmentShader =
       `
       varying vec3 apron;
       vec2 harbourMirror(vec2 p) {
         return abs(fract(p*.5)*2.-1.);
+      }
+      // A continuous bank across parcel boundaries. Lattice noise is
+      // cheaper than an additional texture and has no atlas seams.
+      float shingle(vec2 p) {
+        vec3 a=fract(vec3(p.xyx)*vec3(.1317,.1133,.1341));
+        a+=dot(a,a.yzx+31.813);
+        return fract((a.x+a.y)*a.z);
+      }
+      float drift(vec2 p) {
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(shingle(i),shingle(i+vec2(1.,0.)),f.x),
+                   mix(shingle(i+vec2(0.,1.)),shingle(i+1.),f.x),f.y);
       }
       float wheelGroove(float across) {
         // Procession puts the cart on a 49.1 cm lane. Each wheel is
@@ -54,16 +69,11 @@ Art.parcels = (() => {
           `
       float waterFilm=0.;
       float relief=0.;
-      float style=floor(apron.z+.5);
+      float style=mod(floor(apron.z+.5),128.);
       float inWinter=step(64.,style);
       float strip=style-inWinter*64.;
       vec3 peatColor=texture2D(map,vMapUv,-.298).rgb;
-      // A low-frequency sample of the existing dark loam sets the
-      // width of the raised edge, moisture and footprints in the slush.
       vec2 court=apron.xy;
-      vec2 peatUV=harbourMirror(court*mat2(.427,.197,-.197,.427)+vec2(.375,.631));
-      vec3 peat=texture2D(map,(.026+.948*peatUV)/vec2(3.,2.)).rgb;
-      float flint=clamp(dot(peat,vec3(4.309,4.739,2.161))-.583,-.462,.827);
       if(strip>.5) {
         float number=strip-1.;
         float stone=step(16.,number);
@@ -90,10 +100,15 @@ Art.parcels = (() => {
           cut=min(cut,wheelGroove(other)+.551*(1.-stub));
           shoulder=min(shoulder,abs(other)+1.639*(1.-stub));
         }
-        vec2 gravelUV=harbourMirror(court*mat2(.218,-.917,.708,.141)+vec2(.145,.377));
+        float bank=drift(court*mat2(.563,-.216,.22,.608));
+        float pebbles=drift(court*mat2(2.117,.89,-.813,2.091)+bank);
+        vec2 gravelUV=harbourMirror(court*mat2(1.67,.902,-.193,.432)+vec2(.145,.377)+.34*bank+.178*pebbles);
         // Sample the gravel between the tracks on the atlas. Its
         // printed straight lines would go right through a corner.
         vec3 gravel=texture2D(map,(vec2(1.404,1.018)+vec2(.202,.964)*gravelUV)/vec2(3.,2.),-.412).rgb;
+        float flint=clamp((bank-.51)*.871+(pebbles-.46)*.433+
+          dot(gravel,vec3(.516,1.177,.633))-.362,-.462,.827);
+        vec3 peat=gravel*vec3(.317,.271,.222)*(.615+.73*bank);
         vec2 setts=harbourMirror(court/3.72+vec2(.5,.086));
         vec3 granite=texture2D(map,(vec2(2.018,1.018)+.964*setts)/vec2(3.,2.),-.364).rgb;
         float width=1.25+.195*stone;
@@ -113,12 +128,52 @@ Art.parcels = (() => {
         float snow=inWinter*smoothstep(.138,.949,berm+.21-.289*groove-.549*flint);
         peatColor=mix(peatColor,vec3(.631,.7,.808),snow*.873);
         waterFilm*=1.-.77*snow;
-      } else if(inWinter>.5 && vMapUv.y>.5 && vMapUv.x<.3333) {
-        // Snow lingers in bare lots and verge grass. Keep gardens,
-        // building foundations and flags clear of a global blue wash.
-        float tuft=dot(peatColor,vec3(.47,.671,.117));
-        float snow=smoothstep(-.238,.466,.263+.656*flint-.571*tuft);
-        peatColor=mix(peatColor,vec3(.626,.676,.745),snow*.872);
+      } else if(apron.z>127.5) {
+        // Coarse wind-blown banks, clumps of bent grass and granular
+        // edges. Do not project the ploughed rows from the wheat field.
+        vec2 bank=court*mat2(.131,-.096,.076,.184);
+        float hill=drift(bank);
+        float hollow=drift(court*mat2(.293,.382,-.406,.289)+hill*1.48);
+        float tuft=drift(court*mat2(1.299,-1.095,1.275,1.38)+hollow*.712);
+        float spread=.524*hill+.32*hollow+.156*tuft;
+        vec2 bend=vec2(hollow,hill)*.327+vec2(-.831,.464);
+        vec2 under=harbourMirror(court*mat2(.216,.134,-.125,.221)+bend);
+        vec2 chips=harbourMirror(court*mat2(1.394,1.061,-.241,.342)+bend+.287*tuft);
+        vec3 grass=texture2D(map,(vec2(.024,1.024)+.952*under)/vec2(3.,2.),-.465).rgb;
+        vec3 grit=texture2D(map,(vec2(1.403,1.058)+vec2(.194,.887)*chips)/vec2(3.,2.),-.35).rgb;
+        float crumb=clamp(dot(grit,vec3(.741,2.384,.632))-.548,-.462,.59);
+        float blades=clamp(dot(grass,vec3(3.17,5.027,1.07))-.359,-.354,.663);
+        float depth=spread+.089*blades+.085*crumb;
+        #if QUAY_SEASON == 3
+          // Wind strips the ridges to gravel. Wet slush is darker
+          // than settled snow, with a soft glint at grazing angles.
+          float snow=smoothstep(.324,.499,depth);
+          float crust=smoothstep(.484,.737,depth);
+          float ice=smoothstep(.227,.361,depth)*(1.-snow);
+          vec3 bare=mix(grit*vec3(.918,.83,.758),grass*vec3(1.338,1.053,.887),.357);
+          vec3 powder=mix(vec3(.349,.4,.484),vec3(.713,.756,.816),crust);
+          powder*=.853+.255*tuft+.195*crumb+.126*blades;
+          peatColor=mix(bare*(.586+.339*tuft+.185*hollow),powder,snow);
+          relief=.631*snow+.244*crumb+.428*blades;
+          waterFilm=ice*.928;
+        #else
+          // The same depressions gather wet loam in spring, summer
+          // grass and dry ochre sedge as the autumn crop comes in.
+          #if QUAY_SEASON == 0
+            float growth=smoothstep(.236,.493,depth);
+            vec3 reed=vec3(1.61,1.191,1.108);
+            waterFilm=.627*(1.-growth);
+          #elif QUAY_SEASON == 1
+            float growth=smoothstep(.18,.417,depth);
+            vec3 reed=vec3(1.295,1.331,.916);
+          #else
+            float growth=smoothstep(.302,.539,depth);
+            vec3 reed=vec3(1.866,1.04,.823);
+          #endif
+          vec3 stalk=grass*mix(reed,vec3(.79,1.089,.811),smoothstep(.44,.714,depth));
+          peatColor=mix(grit*vec3(.77,.604,.52)*(.741+.477*tuft),stalk,growth)*(.831+.366*hollow);
+          relief=.451*growth+.419*crumb+.47*blades;
+        #endif
       }
       diffuseColor.rgb*=peatColor;
     `,
@@ -141,19 +196,20 @@ Art.parcels = (() => {
     `,
         );
   }
-  function finish(f, season = 0, isolated = false) {
+  function finish(f, season = 0, isolated = false, terrain = false) {
     const shared = isolated ? new Set(f.parts.keys()) : null;
     const group = Art.patina?.bake(f, true) ?? f.bake();
     const soil = group.children.find((o) => o.material === Art.soil);
     if (soil) {
       const geom = soil.geometry;
       const tags = geom.userData.polish;
-      if (tags || season === 3) {
+      if (tags || terrain || season === 3) {
         const route = new Uint8Array(geom.attributes.position.count);
         for (let i = 0; i < route.length; i++) route[i] = (tags?.[i] || 0) + (season === 3 ? winterBit : 0);
         geom.setAttribute("route", new T.BufferAttribute(route, 1));
         delete geom.userData.polish;
         soil.material = soil.material.clone();
+        soil.material.defines = { ...soil.material.defines, QUAY_SEASON: season };
         soil.material.onBeforeCompile = towpath;
       }
     }
@@ -993,7 +1049,7 @@ Art.parcels = (() => {
     group.position.y = worldY;
     return group;
   }
-  function lawn(f, i, season) {
+  function lawn(f, cover, i, season) {
     const rand = random(146 + 461 * i);
     const tint = [0xadcba0, 0xaacf99, 0xefbd81, 0xb8cde1][season];
     slab(f, patch(0, tint), 0, 0, 0, cell, cell, i % 4);
@@ -1009,12 +1065,12 @@ Art.parcels = (() => {
         z = oz + (rand() - 0.5) * 1.357,
         w = 0.216 + rand() * 0.653;
       if (j === 1 || (mix < 0.38 && rand() > 0.59))
-        f.rock(granite, x, 0.019, z, w * 0.836, w * 0.641, w * 0.715, 0.121, rand() * pi);
+        (w > 0.366 ? cover : f).rock(granite, x, 0.019, z, w * 0.836, w * 0.641, w * 0.715, 0.121, rand() * pi);
       else if (mix > 0.553 && season !== 3) {
         const flower = j % 3 === 2 ? 2 : 0;
         for (let k = 0; k < 3; k++)
           frond(
-            f,
+            w > 0.342 ? cover : f,
             flower,
             x,
             0.04,
@@ -1027,13 +1083,13 @@ Art.parcels = (() => {
           );
       } else {
         const twig = season > 1 && j % 2 === 0 ? 3 : 2;
-        for (let k = 0; k < 3; k++) Art.bush(f, x, z, w, 0.111 + w * 0.448, twig, (k * pi) / 3);
+        for (let k = 0; k < 3; k++) Art.bush(w > 0.396 ? cover : f, x, z, w, 0.111 + w * 0.448, twig, (k * pi) / 3);
       }
     }
     if (dense && mix > 0.421 && Math.abs(u - 8) + v > 2) {
       const h = 1.464 + rand() * 2.114;
-      if (rand() > 0.372) Art.pine(f, ox, oz, h, season === 3, rand);
-      else arbor(f, ox, oz, h * 0.922, season === 0 && i % 4 ? 1 : season, rand);
+      if (rand() > 0.372) Art.pine(cover, ox, oz, h, season === 3, rand);
+      else arbor(cover, ox, oz, h * 0.922, season === 0 && i % 4 ? 1 : season, rand);
     }
   }
   function street(f, t, net) {
@@ -3237,13 +3293,23 @@ Art.parcels = (() => {
       const prev = u.blocks.get(id);
       if (prev && prev.key === b.key) continue;
       u.version++;
-      const f = new Form();
+      const f = new Form(), thickets = [];
+      const mark = (i) => {
+        // Owners also cover projecting tree crowns and pitched roofs.
+        for (const part of f.parts.values()) {
+          const ids = (part.ids ??= []);
+          while (ids.length < part.p.length / 3) ids.push(i);
+        }
+      };
       for (const i of b.list) {
         const t = cells[i],
           piece = new Form();
         const built = t?.k && !veil?.has(t.at);
-        if (!t) lawn(piece, i, season);
-        else {
+        if (!t) {
+          const cover = new Form();
+          lawn(piece, cover, i, season);
+          if (cover.parts.size) thickets.push({ i, cover });
+        } else {
           if (B.curtain.road(t)) street(piece, t, net);
           else pad(piece, t);
           if (built) {
@@ -3253,20 +3319,26 @@ Art.parcels = (() => {
         }
         const p = t ? center(t) : B.point(i);
         append(f, piece, p.x, 0, p.z, t?.r || 0, 1, built ? i : -1);
-        // Keep an owner per vertex for accurate ray picks on a projecting
-        // roof, even though scores of frontage pieces share one draw call.
-        for (const part of f.parts.values()) {
-          const ids = (part.ids ??= []);
-          while (ids.length < part.p.length / 3) ids.push(i);
+        mark(i);
+      }
+      // Append only tall growth on vacant plots at the tail of each
+      // batch. Hiding it in combat costs no extra draws or geometry.
+      for (const { i, cover } of thickets) {
+        const p = B.point(i);
+        for (const material of cover.parts.keys()) {
+          const part = f.start({ material, tint: 0xffffff });
+          part.tall ??= part.idx.length;
         }
+        append(f, cover, p.x, 0, p.z);
+        mark(i);
       }
       // Form.bake emits the nonempty parts in insertion order. The
       // finished timber, brass and glass get local materials, so their
       // original material cannot serve as an owner key after baking.
       const owners = Array.from(f.parts.values())
         .filter((p) => p.p.length)
-        .map((p) => ({ owners: Uint8Array.from(p.ids), structures: p.structures }));
-      const group = finish(f, season);
+        .map((p) => ({ owners: Uint8Array.from(p.ids), structures: p.structures, tall: p.tall }));
+      const group = finish(f, season, false, true);
       let cursor = 0;
       for (const mesh of group.children) if (mesh.isMesh) Object.assign(mesh.userData, owners[cursor++]);
       group.position.y = worldY;

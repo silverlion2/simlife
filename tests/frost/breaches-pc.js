@@ -89,6 +89,24 @@ async function prepare(s) {
         H.drop(q);
         q.sally = null;
         break;
+      case "summer":
+      case "harvest":
+      case "winter": {
+        const season = ["spring", "summer", "harvest", "winter"].indexOf(action);
+        Object.assign(q.pose, { x: -0.25, z: B.point(B.index(8, 6)).z, h: 45.1, pitch: 0.853, a: -0.109 });
+        Art.parcels.assemble(r.tiles, season, q.docks);
+        q.serial++;
+        q.net = q.docks.userData.network;
+        Art.survey.position(q);
+        break;
+      }
+      case "winter-fight":
+        q.sally = { r };
+        break;
+      case "winter-peace":
+        H.drop(q);
+        q.sally = null;
+        break;
     }
     r.time += dt;
     for (const site of r.sites) if (site.hp <= 0) site.down += dt;
@@ -113,7 +131,8 @@ async function test({ context, open, shot, check }) {
   const p = await open();
   await p.evaluate(prepare, s);
   const log = {};
-  for (const action of ["city", "closed", "open", "lower", "damaged", "fall", "dust", "passage", "gate", "rubble", "district", "farm", "stubble", "restored"]) {
+  for (const action of ["city", "closed", "open", "lower", "damaged", "fall", "dust", "passage", "gate",
+    "rubble", "district", "farm", "stubble", "restored", "summer", "harvest", "winter", "winter-fight", "winter-peace"]) {
     const result = await p.evaluate((name) => window.quayFrame(name), action);
     log[action] = result;
     check();
@@ -131,6 +150,9 @@ async function test({ context, open, shot, check }) {
   assert(log.district.mill && !log.farm.mill && !log.stubble.mill && log.restored.mill);
   assert.equal(log.city.geometries, log.restored.geometries);
   assert.equal(log.city.triangles, log.restored.triangles);
+  assert.equal(log.winter.geometries, log["winter-peace"].geometries);
+  assert.equal(log.winter.triangles, log["winter-peace"].triangles);
+  assert(log["winter-fight"].triangles < log.winter.triangles);
   console.table(Object.values(log).map(({ action, geometries, calls, triangles, grate }) =>
     ({ action, geometries, calls, triangles, grate })));
 }

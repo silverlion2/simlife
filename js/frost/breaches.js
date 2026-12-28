@@ -60,12 +60,13 @@ Art.breaches = (() => {
       }
     }
     for (const { group } of d.docks.userData.blocks.values()) for (const mesh of group.children) {
-      const spans = mesh.userData.structures;
-      if (!spans?.length) continue;
+      const { structures: spans, tall } = mesh.userData;
+      if (!spans?.length && tall === undefined) continue;
       const g = mesh.geometry;
       const lamp = mesh.material === Art.lit(0).material || mesh.material === Art.spill || !!g.attributes.pane;
-      const row = { g, lamp, atlas: mesh.material.map === Art.maps[0], spans: [], start: g.drawRange.start, count: g.drawRange.count };
+      const row = { g, lamp, atlas: mesh.material.map === Art.maps[0], spans: [], tall, start: g.drawRange.start, count: g.drawRange.count };
       rows.push(row);
+      if (!spans) continue;
       for (let i = 0; i < spans.length; i += 3) {
         const lot = by.get(spans[i]);
         if (!lot) continue;
@@ -87,7 +88,7 @@ Art.breaches = (() => {
       start = hi;
     }
     buffer.set(original.subarray(start), write);
-    g.setDrawRange(0, write + original.length - start);
+    g.setDrawRange(0, write + (row.tall ?? original.length) - start);
     g.index.needsUpdate = true;
   }
   function scorch(span, level) {
@@ -582,6 +583,11 @@ Art.breaches = (() => {
   function rebuild(state, d, r) {
     let changed = false, rubble = false, fire = false;
     const dirty = state.dirty;
+    if (state.first) for (const row of state.rows) {
+      if (row.tall === undefined) continue;
+      row.g.setDrawRange(0, row.tall);
+      changed = true;
+    }
     for (const lot of state.by.values()) {
       const site = lot.site;
       const broken = site.hp <= 0;
@@ -630,9 +636,9 @@ Art.breaches = (() => {
       const g = row.g;
       if (row.indices) {
         g.index.array.set(row.indices);
-        g.setDrawRange(row.start, row.count);
         g.index.needsUpdate = true;
       }
+      if (row.indices || row.tall !== undefined) g.setDrawRange(row.start, row.count);
       if (row.color) {
         g.attributes.color.array.set(row.color);
         g.attributes.color.needsUpdate = true;

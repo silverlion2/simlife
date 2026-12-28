@@ -62,21 +62,21 @@ function inspect(root) {
 function snapshot(d) {
   const meshes = [];
   for (const { group } of d.docks.userData.blocks.values()) for (const mesh of group.children) {
-    const spans = mesh.userData.structures, g = mesh.geometry;
-    if (!spans) continue;
+    const { structures: spans = [], tall } = mesh.userData, g = mesh.geometry;
+    if (!spans.length && tall === undefined) continue;
     for (let i = 0; i < spans.length; i += 3) {
       const [at, lo, hi] = spans.slice(i, i + 3);
       assert(lo % 3 === 0 && lo < hi && hi <= g.index.count);
       assert(g.index.array.subarray(lo, hi).every((v) => mesh.userData.owners[v] === at));
     }
-    meshes.push({ g, spans, index: g.index.array.slice(), rgb: g.attributes.color.array.slice() });
+    meshes.push({ g, spans, tall, index: g.index.array.slice(), rgb: g.attributes.color.array.slice() });
   }
   return meshes;
 }
-function restored(meshes) {
-  for (const { g, index, rgb } of meshes) {
+function restored(meshes, onDuty = false) {
+  for (const { g, index, rgb, tall } of meshes) {
     assert.equal(g.drawRange.start, 0);
-    assert.equal(g.drawRange.count, Infinity);
+    assert.equal(g.drawRange.count, onDuty ? tall ?? Infinity : Infinity);
     assert.deepEqual(g.index.array, index);
     assert.deepEqual(g.attributes.color.array, rgb);
   }
@@ -103,7 +103,7 @@ test("a collapsed cell loses precisely its upper spans and cached shadow while p
   assert(part("崩口火星").count > 0);
   K.repair(r, house, 1000);
   step();
-  restored(models);
+  restored(models, true);
   d.cache.key = "must invalidate";
   fall(house);
   fall(mill);
@@ -114,13 +114,13 @@ test("a collapsed cell loses precisely its upper spans and cached shadow while p
   assert.equal(d.docks.userData.blocks.get(5), block);
   assert(!d.docks.userData.mills.get(mill.at).visible);
   let removed = 0;
-  for (const { g, spans, index } of models) {
+  for (const { g, spans, index, tall } of models) {
     let loss = 0;
     for (let i = 0; i < spans.length; i += 3) {
       if (spans[i] === at || spans[i] === mill.at) loss += spans[i + 2] - spans[i + 1];
     }
     const count = Math.min(g.drawRange.count, g.index.count);
-    assert.equal(count, index.length - loss);
+    assert.equal(count, (tall ?? index.length) - loss);
     removed += loss;
   }
   assert(removed > 1000);
@@ -264,7 +264,7 @@ test("heavy destruction stays batched and returns a playable town on repeated ex
   const second = S.create(g);
   H.step(d, second, 0);
   assert.equal(inspect(d.life).length, 1);
-  restored(copy);
+  restored(copy, true);
   assert.deepEqual(g.s, s);
   done();
 });
@@ -344,5 +344,50 @@ test("a lethal shot ending a wave does not freeze a roof across the next plannin
   step(0);
   assert(!part(name) && !part("灰泥尘烟").visible);
   assert(part("崩落石块").count > 0);
+  done();
+});
+
+test("every deployment plot stays visible through four seasons, then regrows after battle", () => {
+  const { r, d, step, done } = setup(true);
+  for (let season = 0; season < 4; season++) {
+    const { docks } = d;
+    P.assemble(r.tiles, season, docks);
+    d.net = docks.userData.network;
+    const before = snapshot(d), terrain = new Set();
+    const heights = () => {
+      const tops = new Map();
+      for (const { group } of docks.userData.blocks.values()) for (const m of group.children) {
+        const g = m.geometry, { position, route } = g.attributes;
+        if (route) {
+          terrain.add(m.material);
+          assert.equal(m.material.defines.QUAY_SEASON, season);
+        }
+        const limit = Math.min(g.index.count, g.drawRange.count);
+        for (let k = 0; k < limit; k++) {
+          const j = g.index.getX(k), id = m.userData.owners[j];
+          if (!d.net.cells[id]) tops.set(id, Math.max(tops.get(id) || 0, position.getY(j)));
+        }
+      }
+      return tops;
+    };
+    const original = heights();
+    assert.equal(original.size, B.ground.filter((id) => !d.net.cells[id]).length);
+    assert(terrain.size > 4);
+    const evergreens = B.index(10, 1);
+    assert(original.get(evergreens) > 1);
+    const version = d.serial || 0;
+    step();
+    const trimmed = heights();
+    assert.equal(trimmed.size, original.size);
+    assert([...trimmed.values()].some((h) => h > 0.11), "some gravel or short grass remains");
+    for (const [i, h] of trimmed) assert(h < 0.38, B.address(i) + " grass at " + h);
+    assert.equal(d.serial, version + 1);
+    step();
+    assert.equal(d.serial, version + 1);
+    restored(before, true);
+    H.drop(d);
+    restored(before);
+    assert.deepEqual(heights(), original);
+  }
   done();
 });
