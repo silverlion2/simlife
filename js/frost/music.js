@@ -239,6 +239,9 @@ const FrostMusic = (() => {
       indoors = false,
     ) {
       if (!effects.gain.value) return;
+      // Both the blade's rasp and the target's acoustic tail should use
+      // the surface actually caught, including a trim over a wooden core.
+      if (facet?.edgeHit) p = { ...p, material: facet.material, point: facet };
       const now = ctx.currentTime;
       const power = p.force + (p.broken ? 0.6 : p.lethal ? 0.3 : 0);
       if (now < nextImpact && power <= lastPower + 0.4 && !p.defender) return;

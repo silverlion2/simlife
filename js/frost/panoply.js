@@ -766,10 +766,13 @@ Art.panoply = (() => {
       const attack = icy ? 0 : sin(pi * sat((u.swing || 0) / (p.boss ? 0.55 : 0.32)));
       const pain = u.reaction;
       const age = pain ? sat(1 - pain.life / pain.span) : 1;
-      const shock = pain ? sat((pain.hit.force || 1) * (1 - age) ** 1.42) : 0;
-      const knock = shock * (0.44 + 0.761 * sin(age * 6.217));
+      const wince = !icy && !dead ? head.userData.expression.wince : null;
+      const shock = wince
+        ? Math.max(...wince.blink)
+        : pain ? sat((pain.hit.force || 1) * (1 - age) ** 1.42) : 0;
+      const knock = wince?.knock ?? shock * (0.44 + 0.761 * sin(age * 6.217));
       const gasp = warm * 0.843 + attack * 0.638;
-      const side = pain?.hit.side || 0;
+      const side = wince?.side ?? pain?.hit.side ?? 0;
       const idle = icy ? 0 : 0.022 * (1 + sin(time * 2.421 + p.zone));
       const gaze = icy ? 0 : (u.squad?.gaze || 0) * (1 - dead) * (1 - shock);
       const slack = icy ? 0.067 : sat((u.staggered || 0) * 3) * 0.451;
@@ -779,7 +782,8 @@ Art.panoply = (() => {
       gate.rotation.y = -knock * side * 0.212;
       for (let i = 0; i < 2; i++) {
         const d = 2 * i - 1;
-        const blink = sat(shock * (0.871 + 0.644 * side * d) + dead + slack * 0.594);
+        const pinch = wince?.blink[i] ?? shock * (0.871 + 0.644 * side * d);
+        const blink = sat(pinch + dead + slack * 0.594);
         const h = sat(1 - blink);
         const lid = lids[i],
           eye = iris[i];
@@ -789,7 +793,7 @@ Art.panoply = (() => {
         eye.scale.x = 0.219 + h * (0.781 + 0.153 * warm);
         eye.position.y = y + 0.004 - 0.007 * blink;
         eye.position.x = d * width + 0.009 * knock * side - 0.005 * d * warm + 0.0113 * gaze;
-        eye.rotation.y = d * 0.153 + 0.258 * gaze;
+        eye.rotation.y = d * 0.153 + 0.258 * gaze + 0.134 * (wince?.gaze || 0);
         eye.position.z = z + 0.028 - 0.046 * dead;
       }
     });

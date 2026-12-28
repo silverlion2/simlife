@@ -304,7 +304,8 @@ Art.loadpath = (() => {
       else stunned = null;
     }
     function carry(u) {
-      const hit = FrostLoadpath.support(u.reaction, u.angle || 0, actor.scale.y);
+      const mark = actor.userData.contactMarks?.get(u.reaction.hit?.point);
+      const hit = FrostLoadpath.support(u.reaction, u.angle || 0, actor.scale.y, mark);
       if (!hit) return;
       body.position.x += hit.x;
       body.position.y += hit.y;
@@ -315,6 +316,15 @@ Art.loadpath = (() => {
       let farthest = 0;
       for (const foot of actor.userData.footsteps.state.feet) {
         if (!foot.down) continue;
+        // Do not put weight back on a struck leg. Only a planted
+        // opposite boot can take it. Never drag a raised one down.
+        if (hit.unload) {
+          if (foot.d !== hit.unload) {
+            support = foot;
+            farthest = 0.496;
+          }
+          continue;
+        }
         const along = foot.x * hit.side + foot.z * hit.ahead;
         if (along > farthest) {
           farthest = along;

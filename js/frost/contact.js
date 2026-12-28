@@ -26,6 +26,78 @@ FrostFX.contact = (() => {
   const flatten = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.atan2(0.621, 0.784));
   const surfaces = new WeakMap();
   const measured = (point) => surfaces.get(point);
+  // The long axis follows the slip of the cutting edge on the struck
+  // surface, in the same plane as the permanent groove. A head-on point
+  // has no useful tangent. Its spall leaves along the local normal.
+  function cuttingPlane(q, spot) {
+    const n = spot.surface;
+    const x = new T.Vector3(Math.sin(q.edge), q.vertical, Math.cos(q.edge)).normalize().projectOnPlane(n);
+    const slip = x.length();
+    if (slip < 0.032) x.set(0.784, 0.367, 0.214).projectOnPlane(n);
+    if (x.lengthSq() < 0.001) x.set(0, 1, 0).projectOnPlane(n);
+    x.normalize();
+    const y = new T.Vector3().crossVectors(n, x);
+    const blunt = q.arm === 2 || q.pommel;
+    const shear = slip * (blunt ? 0.24 : q.thrust ? 0.14 : 1);
+    return { n, x, y, shear, blunt };
+  }
+  // A short hot burr and lifted filaments, in one static indexed mesh.
+  // The socket carries the root as the shoulder folds. A released plate
+  // leaves the free sparks at the separation point. Depth-test both
+  // sides of the stroke, including an orbit behind the wielder in F3.
+  function glint(view, p, spot, plane, strength, hot, bright, seed) {
+    const { n, x, y, shear, blunt } = plane;
+    const strokes = new Strokes();
+    const profile = [
+      [-1, hot, 0], [-0.37, hot, 0.42], [-0.11, bright, 0.93], [0, 0xffffff, 1],
+      [0.11, bright, 0.93], [0.37, hot, 0.42], [1, hot, 0],
+    ];
+    function thread(a, length, lift, width, twist = 0, start = 0) {
+      const c = Math.cos(a), s = Math.sin(a);
+      const flat = Math.cos(twist), up = Math.sin(twist);
+      strokes.band(3, profile, (t, w) => {
+        const h = width * (1 - t * t) * w;
+        const u = start + (1 - start) * t;
+        return [
+          c * length * u - h * s * flat,
+          s * length * u + h * c * flat,
+          0.023 + lift * u + h * up,
+        ];
+      });
+    }
+    thread(0, 0.21 + 0.38 * shear, 0.156, 0.107);
+    thread(Math.PI, 0.118 + 0.152 * shear, 0.094, 0.074);
+    thread(0, 0.175 + 0.26 * shear, 0.167, 0.081, 1.38);
+    // A few hot streaks skip along the grain. A blunt face throws a
+    // wider, shorter cone. Keep this in the existing contact draw.
+    const plume = blunt ? 0.293 : p.point.thrust ? 0.383 : 0.23;
+    const filaments = view.quality === "fast" ? 6 : 10;
+    for (let i = 0; i < filaments; i++) {
+      const spread = (i % 2 ? -1 : 1) * (0.13 + seed() * 2.34) * (1.48 - 0.871 * shear);
+      const length = (0.167 + 0.433 * seed()) * (blunt ? 0.762 : 0.954);
+      const height = plume * (0.532 + 1.229 * seed());
+      const width = 0.019 + 0.021 * seed();
+      thread(spread, length, height, width, seed() * pi, i < 4 ? 0 : 0.072 + seed() * 0.27);
+    }
+    const mesh = strokes.mesh();
+    mesh.renderOrder = 6;
+    mesh.position.copy(spot.world);
+    mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, n));
+    const { joint, local } = spot;
+    const basis = joint.getWorldQuaternion(new T.Quaternion()).invert().multiply(mesh.quaternion);
+    const release = spot.released || p.lethal || (p.shieldFace && p.broken);
+    const life = (p.heavy || p.broken ? 0.149 : 0.105) * (blunt ? 1.12 : 1);
+    const size = Math.min(1.43, strength * (blunt ? 1.388 : 1.21)) * (p.caught ? 0.83 : 1);
+    view.timed(mesh, life, (u) => {
+      if (!release && joint.visible && joint.matrixWorld.getMaxScaleOnAxis() > 0.01) {
+        joint.localToWorld(mesh.position.copy(local));
+        joint.getWorldQuaternion(mesh.quaternion).multiply(basis);
+      }
+      const stretch = 1 - (1 - u) ** 4;
+      mesh.scale.set(0.811 + 0.56 * stretch, 0.819 + 0.356 * stretch, 0.81 + 0.541 * stretch).multiplyScalar(size);
+      mesh.material.opacity = (1 - u) ** 1.36;
+    });
+  }
   function burst(view, p) {
     const joint =
       p.caught || p.shieldFace || p.plank
@@ -56,8 +128,10 @@ FrostFX.contact = (() => {
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const dot = p.point;
+    const seatOfEdge = !p.school && !(p.star >= 0) && joint?.edgeHit && FrostFX.surface.edges.get(joint);
+    const plane = seatOfEdge && cuttingPlane(dot, seatOfEdge);
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
-    const sparks = p.school || p.star >= 0 || hard;
+    const sparks = p.school || p.star >= 0 || (hard && !(plane && p.material === "bone"));
     const returned = p.source === "riposte";
     const claw =
       p.pincer ?? p.caught?.pincer ?? p.incoming?.pincer ?? p.caught?.ram ?? p.incoming?.ram ?? p.plank;
@@ -165,7 +239,19 @@ FrostFX.contact = (() => {
       const len = chip ? 0.023 : seed() * 0.051 + 0.018;
       const width = chip ? 0.044 + seed() * 0.029 : seed() * 0.021 + 0.012;
       const life = (0.49 + seed() * 0.51) * lifetime;
-      const velocity = FrostSparks.scatter({ dx, dy, dz }, facet, p.material);
+      // A sliding edge combs fine filings along its groove. Chips are
+      // heavier and follow the wider spray. Leave every trajectory in
+      // the same collision, cooling and floor-sound solver.
+      const jet = { dx, dy, dz };
+      if (plane && !chip && i % 3) {
+        const mix = 0.381 + 0.419 * plane.shear;
+        const slide = speed * (0.192 + 0.808 * plane.shear);
+        const lift = speed * (0.231 + 0.48 * (1 - plane.shear));
+        jet.dx = dx * (1 - mix) + mix * (plane.x.x * slide + plane.n.x * lift);
+        jet.dy = dy * (1 - mix) + mix * (plane.x.y * slide + plane.n.y * lift);
+        jet.dz = dz * (1 - mix) + mix * (plane.x.z * slide + plane.n.z * lift);
+      }
+      const velocity = FrostSparks.scatter(jet, facet, p.material);
       const track = FrostSparks.trace(view.game, origin, velocity, life, chip);
       let touch = null;
       if (temper && glints && view.treads?.filing) {
@@ -196,7 +282,7 @@ FrostFX.contact = (() => {
     // jumping past an expired fragment must not retrigger the sound.
     const notes = temper && !fade && view.filingSound ? FrostSparks.landings(stream) : [];
     let heard = 0;
-    const mesh = debris.mesh();
+    const mesh = debris.mesh(!(plane && !sparks));
     mesh.position.set(x, lift, z);
     mesh.frustumCulled = false;
     const a = mesh.geometry.attributes.position;
@@ -279,11 +365,26 @@ FrostFX.contact = (() => {
     // the actual armour or spell colour without bleaching nearby faces.
     const struck = p.defender && !p.caught && !clamp && !ally;
     const light = strength * (clamp ? (hard ? 0.178 : 0.039) : ally ? 0.29 : struck ? (sparks ? 0.259 : 0.102) : 1);
-    if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055)
-      view.flare = {
+    if (!view.flare || view.flare.strength <= light || view.flare.time > 0.055) {
+      const f = (view.flare = {
         x, z, y: lift + (clamp ? 0.203 : 0.82),
         hot: struck ? bright : hot, strength: light, time: 0,
-      };
+      });
+      if (plane) {
+        // Put the reflection just outside the pauldron, allowing for
+        // the key light's usual 43 cm offset towards the camera.
+        f.x += plane.n.x * 0.637;
+        f.z += plane.n.z * 0.637 - 0.43;
+        f.y = lift + 0.193 + plane.n.y * 0.637;
+        f.strength *= sparks ? 0.578 : 0.198;
+      }
+    }
+    if (plane) {
+      if (sparks) glint(view, p, seatOfEdge, plane, strength, hot, bright, seed);
+      if (!p.caught && (p.broken || p.lethal || p.heavy))
+        FrostFX.groundstroke.burst(view, p, hot, bright, seed);
+      return;
+    }
     if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
     if (clamp && !hard) return;
     const gleam = new Strokes();
@@ -525,8 +626,10 @@ FrostFX.contact = (() => {
         });
       return;
     }
+    const original = p?.point;
     if (type === "shieldHit") {
       const point = FrostFX.surface.shield(view, p);
+      if (point?.edgeHit) surfaces.set(original, point);
       p = { ...p, point };
       if (view.pc?.numbers !== 2)
         view.text.push({
@@ -566,7 +669,21 @@ FrostFX.contact = (() => {
       (view.feedback === 2 ? 1.57 : 1) *
       Math.min(1.53, p.force + (p.broken ? 0.39 : p.defender ? 0.131 : 0));
     const duration = p.broken || p.heavy ? 0.223 : 0.16;
-    const amount = (p.broken ? 0.189 : p.lethal || p.crit ? 0.124 : 0.069) * power;
+    const facet = measured(p.point);
+    const motion = facet?.edgeHit && FrostFoley.stroke(p.point, facet, null);
+    // A wide swing may hit two foes in one step. Keep the skin of
+    // the blow that actually excited the grip instead of stacking
+    // another hand response for every secondary victim.
+    const grip = view.game.h?.grip;
+    if (motion && !p.caught && view.hero && grip?.t === 0 && grip.arm === original.arm && grip.dir === p.yaw) {
+      const returns = (view.hero.userData.hiltImpact ??= new WeakMap());
+      if (!returns.has(grip))
+        returns.set(grip, FrostLimbs.recoil(original, facet.elastic, motion.closing));
+    }
+    // Scrapes carry little recoil. Preserve the configured camera's
+    // maximum excursion even on a dead-on strike with a heavy hammer.
+    const kick = motion ? 0.566 + 0.248 * motion.closing + Math.min(0.186, facet.elastic * 0.572) : 1;
+    const amount = (p.broken ? 0.189 : p.lethal || p.crit ? 0.124 : 0.069) * power * kick;
     if (!view.impulse || view.impulse.amount < amount || view.impulse.age > 0.089) {
       view.impulse = { age: 0, amount, duration, angle: p.angle + 0.245 * p.yaw };
     }
@@ -583,7 +700,7 @@ FrostFX.contact = (() => {
               ? 0.014
               : 0;
     if (hold && (view.t >= view.freeAt || view.hold > 0)) {
-      view.hold = Math.max(view.hold, hold * (view.feedback === 2 ? 1.24 : 1));
+      view.hold = Math.max(view.hold, FrostLimbs.beat(p, hold) * (view.feedback === 2 ? 1.24 : 1));
       view.freeAt = view.t + 0.138;
     }
   }

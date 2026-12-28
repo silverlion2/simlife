@@ -23,15 +23,16 @@ const FrostLoadpath = (() => {
   // for these linked swings until the second hand clears its target.
   const linked = (hit) =>
     (hit.source === "blade" || hit.source === "cross") && techniques.uses(hit.point.arm);
-  function support(r, angle, scale = 1) {
+  function support(r, angle, scale = 1, mark = /** @type {ReturnType<typeof FrostLimbs.measure>|null} */ (null)) {
     const h = r?.hit,
-      p = h?.point;
+      p = mark?.point ?? h?.point;
+    const low = mark?.joint === "leg";
     if (
-      !p ||
+      !h || !p ||
       !p.speed ||
       !Number.isFinite(p.y + h.x + h.z + p.push) ||
       h.lethal ||
-      linked(h) ||
+      (linked(h) && !low) ||
       h.source === "direct" ||
       !(r.life > 0)
     )
@@ -60,24 +61,27 @@ const FrostLoadpath = (() => {
     const t = age / pace;
     const fade = ease(r.life / min(0.161, r.span * 0.485));
     const drive = load * fade;
-    const chest = drive * compression(t, 0.052);
-    const hips = drive * compression(t - 0.022, 0.076);
-    const brace = drive * compression(t - 0.043, 0.094);
+    // A check below the belt folds the near knee first. Keep the
+    // horizontal movement small under a short haft or a linked blade.
+    const chest = drive * compression(t - (low ? 0.038 : 0), 0.052);
+    const hips = drive * compression(t - (low ? 0 : 0.022), 0.076);
+    const brace = drive * compression(t - (low ? 0.011 : 0.043), 0.094);
     const pitch = soft(torque.pitch * 0.156 * chest, 0.193);
     const roll = soft(torque.roll * 0.154 * chest, 0.198);
     const yaw = soft(torque.turn * 0.318 * chest, 0.296);
     return {
       // The pelvis takes up the translation while the shoulder impulse
       // peaks. Compression then transfers load into a supporting knee.
-      x: soft(0.121 * hips * x + 0.037 * brace * torque.roll, 0.171),
-      y: -soft(brace * (0.074 + 0.041 * max(0, -y) + 0.021 * max(0, -rise)), 0.148),
-      z: soft(0.134 * hips * z - 0.037 * brace * torque.pitch, 0.184),
+      x: soft((low ? 0.047 : 0.121) * hips * x + 0.037 * brace * torque.roll, 0.171),
+      y: -soft(brace * ((low ? 0.129 : 0.074) + 0.041 * max(0, -y) + 0.021 * max(0, -rise)), 0.148),
+      z: soft((low ? 0.046 : 0.134) * hips * z - 0.037 * brace * torque.pitch, 0.184),
       pitch,
       roll,
       yaw,
       brace,
       side: x,
       ahead: z,
+      unload: low ? mark.side : 0,
     };
   }
   // The struck face rocks on its surviving upper pin. A transmitted

@@ -163,9 +163,10 @@ Art.motion = (() => {
         const age = (1 - u.action.strike) * 0.425;
         if (u.action.fading.t + age < 0.324) rebound(u.action.fading, body, upper, head, arms, legs, p, age);
       }
-      rebound(u.grip, body, upper, head, arms, legs, p);
+      const answer = actor.userData.hiltImpact?.get(u.grip);
+      rebound(u.grip, body, upper, head, arms, legs, p, 0, answer);
     }
-    const shock = FrostLimbs.sample(u);
+    const shock = FrostLimbs.sample(u, actor.userData.contactMarks);
     if (m === rest && !(u.breach > 0) && !shock) return;
     let buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
     if (head.userData?.crowned && !u.fall) buckle = Art.diadem.brace(u, body, m, shock, buckle);
@@ -274,12 +275,13 @@ Art.motion = (() => {
   // The returned load is carried by the wrist, shoulder and front
   // knee. With a two-handed haft we preserve both solved hand positions
   // relative to the chest. The impulse is shared by both arms.
-  function rebound(g, body, upper, head, arms, legs, p, previous = 0) {
+  function rebound(g, body, upper, head, arms, legs, p, previous = 0, answer = 0) {
     const t = g.t + previous,
       gain = previous ? 1 - smooth(previous / 0.072) : 1,
       force = g.force * gain * Math.exp(-t * 15.69) * (g.drop ? 0.34 : 1);
-    const compression = force * Math.sin(t * 44);
-    const kick = force * Math.sin(t * 63);
+    const compression = force * Math.sin(t * 44) * (1 + 0.31 * answer);
+    const ring = answer ? answer * Math.exp(-t * 19.5) * Math.sin(t * 74) : 0;
+    const kick = force * (Math.sin(t * 63) + ring);
     const angle = g.thrust ? 0.16 : g.drop ? 0.31 : 1;
     const arm = arms[g.arm === 6 && g.dir < 0 ? 1 : 0];
     upper.rotation.y -= g.dir * compression * 0.181 * angle;

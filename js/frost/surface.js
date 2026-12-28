@@ -163,6 +163,12 @@ FrostFX.surface = (() => {
   // Do not let an off-hand colour reference name the shield as a wound.
   const visitors = new WeakMap();
   const fangMarks = new WeakMap();
+  const edges = new WeakMap();
+  function seatEdge(face, spot) {
+    face.edgeHit = true;
+    edges.set(face, spot);
+    return face;
+  }
   function dressing(actor, spot, q) {
     const { geom } = actor.userData.hitSurface;
     const index = spot.match / 3;
@@ -204,6 +210,28 @@ FrostFX.surface = (() => {
                     : q.material;
     const coating = tag === 1240 ? "锁环" : tag === 1380 ? "珐琅" : tag === 1120 ? "錾纹钢" : null;
     return { ...q, garment, coating, material, elastic: FrostPhysics.surfaces[material][0] };
+  }
+  // The collider names the underlying defence. Only the rendered edge
+  // knows whether it actually touched a rivet, vambrace or exposed glove.
+  // Freeze the lever and its moment in the joint's parent frame. Neither
+  // a turn nor another hit on the same arm should change that first kick.
+  function edge(actor, spot, q, face) {
+    const { joint, side, pivot } = spot.part.site;
+    seatEdge(face, spot);
+    if (side && face.garment === spot.part.region) {
+      const name = face.garment;
+      const grip = name === "前臂" ? "手" : name === "盾牌" ? "臂盾" : "手" + name;
+      face.garment = (side > 0 ? "左" : "右") + (joint === "wrist" ? grip : name);
+    }
+    const marks = (actor.userData.contactMarks ??= new WeakMap());
+    if (marks.has(q)) return;
+    const lever = V().subVectors(spot.world, pivot.getWorldPosition(at));
+    const drive = V().set(sin(q.push), q.vertical, cos(q.push));
+    if (q.across) drive.lerp(incoming.set(sin(q.edge), q.vertical, cos(q.edge)), 0.32);
+    const basis = pivot.parent.getWorldQuaternion(rotation).invert();
+    const m = lever.cross(drive).applyQuaternion(basis).divideScalar(actor.scale.x);
+    const twist = { pitch: m.x, turn: m.y, roll: m.z };
+    marks.set(q, FrostLimbs.measure(face, joint, side, twist));
   }
   // In recovery local +Y points toward the feathers. A snapped shaft
   // shares the full shaft's pivot, so both sections begin in contact.
@@ -367,8 +395,20 @@ FrostFX.surface = (() => {
   const leadOffset = 0.56;
   // Aim into the target from the attacking shoulder. Casting from
   // the opposite side of the arc can put the first hit behind the ribs.
-  function approach(g, p, q) {
+  function approach(g, p, q, actor, exposed) {
     const c = g.art?.cut;
+    // Once the centre catch has gone, a descending third stroke can
+    // reach the crown instead of the old shoulder-height capsule. Trace
+    // from outside through the entire rig: a lifted shield, horn or
+    // haft still intercepts. The wind-up and the live cut share this ray.
+    const head = actor.userData.exposedCrown;
+    if (
+      exposed && head && p.local === 0 && q.drop && q.arm >= 0 && q.arm <= 2 &&
+      p.source === "blade" && c?.id === q.arm && !c.crossing && !c.special && !c.wide
+    ) {
+      head.getWorldPosition(at);
+      return { ...q, x: at.x, y: at.y, z: at.z, down: 0.814, pad: 0.731 };
+    }
     // At grappling range the pommel comes forward from the braced
     // palm. Cast from that side, not from the far side of a wide axe arc.
     if (q.arm === 5 && c?.id === 5 && !c.crossing && !c.special && !c.wide && p.source === "blade") {
@@ -500,7 +540,7 @@ FrostFX.surface = (() => {
     const shield = guarded && FrostBulwark.meet(e, origin, cut.id, cut.overhead);
     const point = shield
       ? { ...q, x: shield.x, y: shield.y, z: shield.z, normal: e.angle + pi }
-      : approach(g, p, target);
+      : approach(g, p, target, actor, FrostArmor.gone(e, p.local));
     const mark = shield && cut.id === FrostTechniques.pole ? shortBearing(view, point) : point;
     const spot = find(actor, mark, shield ? actor.userData.guardPieces : null, false, true);
     if (!spot) return;
@@ -594,7 +634,7 @@ FrostFX.surface = (() => {
                       }
                     : p.plume
                       ? { ...aim, exact: true, pad: 0.97 }
-                      : approach(view.game, p, aim),
+                      : approach(view.game, p, aim, actor, p.gap),
             struck?.length ? struck : null,
             true,
             // The pin can already have failed in simulation. The armour is
@@ -614,11 +654,13 @@ FrostFX.surface = (() => {
       const visible = Art.glance.approachFace(view.game, p, q, cut, spot.world);
       if (visible !== q) spot = find(actor, visible, null, true, true) || spot;
     }
+    // Physics only assigns a hand weapon to an actual cut or counter.
+    const melee = spot.part.site && !p.defender && FrostLimbs.handWeapon(q);
     const face =
       actor.userData.covering?.(spot, q) ??
       (dressed
         ? dressing(actor, spot, q)
-        : spot.part.region && FrostPartners.contact(p.source)
+        : melee || (spot.part.region && FrostPartners.contact(p.source))
           ? region(actor, spot, q)
           : q);
     // A boot's upper and tread share a joint. On a pressure wave the
@@ -630,7 +672,7 @@ FrostFX.surface = (() => {
       face.coating = sole.name + " · " + sole.finish;
     }
     const relay = view.game.practice?.relay;
-    if (face.garment && relay?.pending) {
+    if (!melee && face.garment && relay?.pending) {
       let labels = visitors.get(relay);
       if (!labels) visitors.set(relay, (labels = []));
       labels[relay.answers.length] =
@@ -668,7 +710,14 @@ FrostFX.surface = (() => {
       spot,
     );
     const { x, y, z } = spot.world;
-    return facet({ ...face, x, y, z }, spot.surface);
+    const mark = facet({ ...face, x, y, z }, spot.surface);
+    if (melee) {
+      // Breaking an adjacent pin does not release the surface actually hit.
+      if (p.part != null && actor.userData.plates?.get(p.part)?.node === spot.joint)
+        spot.released = true;
+      edge(actor, spot, q, mark);
+    }
+    return mark;
   }
 
   // Aim at the outer face of the actual raised guard. Two-hand grips
@@ -714,6 +763,7 @@ FrostFX.surface = (() => {
     if (!spot) return null;
     const { x, y, z } = spot.world;
     const point = facet({ ...p.point, x, y, z }, spot.surface);
+    if (FrostLimbs.handWeapon(point)) seatEdge(point, spot);
     clashes.set(p.record, point);
     const actor = view.units.get(p.e);
     if (actor?.userData.canBind) {
@@ -976,8 +1026,12 @@ FrostFX.surface = (() => {
       actor.userData.pose(p.e, view.t ?? view.game.time, view.game);
     const mark = q.arm === FrostTechniques.pole ? shortBearing(view, q) : q;
     const spot = find(actor, mark, guardPieces, true, true);
+    // A raised board has its own spring and health. Sample the visible
+    // rim or centre for light and sound without exciting the arm again.
+    const blocked = spot?.part.site && FrostLimbs.handWeapon(q);
+    const face = blocked ? region(actor, spot, q) : q;
     if (spot) {
-      attach(view, p, q, actor, spot);
+      attach(view, p, face, actor, spot);
       if (q.arm === FrostTechniques.pole) Art.staffwork.contact(view.game.art?.cut, p, actor, spot);
       if (q.arm === 6) Art.sabers.contact(view.game.art?.cut, p, actor, spot);
       Art.longarms.constrain(view.game, q, spot.world, null, actor, spot);
@@ -998,7 +1052,11 @@ FrostFX.surface = (() => {
         });
       }
     }
-    return spot ? facet({ ...q, x: spot.world.x, y: spot.world.y, z: spot.world.z }, spot.surface) : q;
+    if (!spot) return q;
+    const result = facet({ ...face, x: spot.world.x, y: spot.world.y, z: spot.world.z }, spot.surface);
+    if (!blocked) return result;
+    result.garment = FrostBulwark.styles[p.e.buckler?.zone]?.name ?? face.garment;
+    return seatEdge(result, spot);
   }
   function disarm(view, e, actor) {
     const h = e.reaction?.hit,
@@ -1023,6 +1081,7 @@ FrostFX.surface = (() => {
     worn,
     visitors,
     fangMarks,
+    edges,
     arrow,
     transfer,
     fixture,

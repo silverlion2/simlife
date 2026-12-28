@@ -1483,29 +1483,28 @@ Art.warrior = (() => {
     if (plated) {
       // Gusset of oiled leather over the palm. Two crossed stays join
       // the side seam under the heel where the guard cannot catch.
-      f.orb(skin, d * 0.018, -0.024, -0.081, 0.176, 0.166, 0.087, 0.113, 0, -d * 0.263);
-      f.orb(padding, d * 0.014, -0.019, -0.099, 0.146, 0.129, 0.072, 0.119, 0, -d * 0.271);
+      f.orb(skin, d * 0.018, -0.009, -0.078, 0.186, 0.191, 0.104);
+      f.orb(padding, d * 0.014, -0.009, -0.097, 0.158, 0.162, 0.081);
+      // Lay the welt against the same oval as the lining on both
+      // hands. Each stitch passes into it at both ends.
+      const seam = (a, z) => [d * (0.014 + 0.058 * Math.cos(a)), -0.009 + 0.059 * Math.sin(a), z];
+      f.sweep(skin, Array.from({ length: 21 }, (_, i) => [...seam((i * pi) / 10, -0.122), 0.004]), 5);
+      for (let i = 0; i < 16; i++) {
+        const a = (i * pi) / 8;
+        f.beam(0xc2976d, seam(a - 0.081, -0.125), seam(a + 0.081, -0.125), 0.0036);
+      }
       for (const k of [-1, 1]) {
         f.sweep(
           skin,
           [
-            [-d * 0.055, 0.037 * k, -0.103, 0.009],
-            [d * 0.014, 0, -0.134, 0.009],
-            [d * 0.078, -0.062 * k, -0.101, 0.008],
+            [...seam(pi - k * 0.79, -0.122), 0.006],
+            [d * 0.014, -0.009, -0.137, 0.008],
+            [...seam(-k * 0.79, -0.122), 0.006],
           ],
           4,
         );
-        for (let j = 0; j < 5; j++) {
-          const t = (j - 2) * 0.029;
-          f.beam(
-            0xc2976d,
-            [d * (0.035 + t), k * (0.061 - (0.034 * Math.abs(t)) / 0.06), -0.114],
-            [d * (0.041 + t), k * (0.057 - (0.034 * Math.abs(t)) / 0.06), -0.117],
-            0.004,
-          );
-        }
       }
-      f.rock(edge, d * 0.013, 0, -0.133, 0.032, 0.033, 0.017);
+      f.rock(edge, d * 0.014, -0.009, -0.139, 0.032, 0.033, 0.017);
     }
     if (plated) {
       f.rock(metal, d * 0.104, 0, -0.018, 0.061, 0.211, 0.152);
@@ -1542,21 +1541,19 @@ Art.warrior = (() => {
           [d * 0.109, y, 0.009, 0.018],
           [d * 0.102, y, 0.057, 0.022],
           [d * 0.068, y + gap * 0.38, joint + 0.02, 0.021],
-          [d * 0.035, y + gap * 0.54, z + 0.016, 0.016],
+          // A continuous cap rolls over the last knuckle. The same
+          // contour extends along the open casting or drawing hand.
+          [d * 0.035, y + gap * 0.54, z + 0.016, 0.017],
+          [d * 0.016 + 0.54 * x, y + gap * 0.79, z + 0.019, 0.018],
+          [x, y + gap, z + 0.009, 0.017],
+          [0.36 * x + 0.64 * tip, y + gap * 1.15, 0.75 * (z - 0.011) + 0.25 * end, 0.014],
         ],
         6,
-      );
-      f.beam(
-        plated ? metal : skin,
-        [d * 0.017, y + gap * 0.54, z + 0.011],
-        [x, y + gap, z + 0.004],
-        0.034,
-        0.021,
       );
       if (plated) {
         f.rock(edge, d * 0.093, y, joint + 0.012, 0.018, 0.016, 0.016);
         f.rock(edge, d * 0.055, y + gap * 0.42, joint + 0.034, 0.013, 0.015, 0.01);
-        f.beam(edge, [x, y + gap - 0.013, z + 0.016], [x, y + gap + 0.011, z + 0.016], 0.006);
+        f.rock(edge, x, y + gap, z + 0.023, 0.014, 0.016, 0.009);
       }
     }
     const top = casting ? 0.143 : 0.096;
@@ -1688,11 +1685,18 @@ Art.warrior = (() => {
       d * 0.023,
       0,
       0,
-      [
-        [-0.079, 0.209],
-        [-0.063, 0.218],
-        [-0.032, 0.212],
-      ],
+      hero
+        ? [
+            [-0.071, 0.21],
+            [-0.062, 0.218],
+            [-0.054, 0.218],
+            [-0.041, 0.211],
+          ]
+        : [
+            [-0.079, 0.209],
+            [-0.063, 0.218],
+            [-0.032, 0.212],
+          ],
       1.24,
       n,
     );
@@ -1730,10 +1734,10 @@ Art.warrior = (() => {
             y,
             0,
             [
-              [0.011, r + 0.006],
-              [0.021, r + 0.014],
-              [0.027, r + 0.014],
-              [0.037, r + 0.009],
+              [0.016, r + 0.007],
+              [0.022, r + 0.016],
+              [0.026, r + 0.016],
+              [0.032, r + 0.011],
             ],
             1.082,
             n,
@@ -1939,7 +1943,7 @@ Art.warrior = (() => {
         if (i === 5) Art.physique.shoulder(piece, -1);
         model.add(piece);
         if (i === 0) twist = -0.31;
-        if (i === 6) twist = 0.344;
+        if (i === 6) twist = -0.314;
         if (i === 6 && p.spring) spring = Art.mainspring.fit(piece, p, -1);
         break;
       }
@@ -2205,29 +2209,39 @@ Art.warrior = (() => {
     // These names follow the joint owning the struck triangle. The
     // three breakable shell plates are a separate layer of protection.
     if (!hero && !studio) {
-      const limbs = new Map([
-        [head, "头部"],
-        [upper, "躯干"],
-        [body, "腰部"],
-        [cape, "披肩"],
-      ]);
-      if (upper.userData.hem) limbs.set(upper.userData.hem, "袍摆");
-      for (const plate of upper.userData.flaps || []) limbs.set(plate, "裙甲");
-      for (const a of arms) {
-        limbs.set(a.upper, "上臂");
-        limbs.set(a.lower, "前臂");
-        limbs.set(a.weapon, p.knell && a === arms[1] ? "铜铃" : a.hasShield ? "盾牌" : mage ? "法杖" : "兵刃");
+      const limbs = new Map();
+      // Preserve anatomical sides even when the weapon crosses the
+      // chest. A shield, its wrist and its elbow have distinct pivots.
+      function site(node, region, joint, side = 0, pivot = node) {
+        limbs.set(node, { region, joint, side, pivot });
       }
-      for (const l of legs) {
-        limbs.set(l.thigh, "大腿");
-        limbs.set(l.shin, "小腿");
-        limbs.set(l.shoe, "足部");
+      site(head, "头部", "head");
+      if (!boss && !p.knell) actor.userData.exposedCrown = head;
+      site(upper, "躯干", "chest");
+      site(body, "腰部", "waist");
+      site(cape, "披肩", "chest");
+      if (upper.userData.hem) site(upper.userData.hem, "袍摆", "waist");
+      for (const plate of upper.userData.flaps || []) site(plate, "裙甲", "waist");
+      for (let i = 0; i < 2; i++) {
+        const d = i ? 1 : -1, a = arms[i], l = legs[i];
+        site(a.upper, "上臂", "shoulder", d);
+        site(a.lower, "前臂", "elbow", d);
+        site(a.fist, "前臂", "wrist", d);
+        const item = p.knell && i ? "铜铃" : a.hasShield ? "盾牌" : mage ? "法杖" : "兵刃";
+        site(a.weapon, item, "wrist", d, a.fist);
+        site(l.thigh, "大腿", "leg", d);
+        site(l.shin, "小腿", "leg", d);
+        site(l.shoe, "足部", "leg", d);
       }
-      for (const [side, plate] of actor.userData.plates || []) limbs.set(plate.node, side ? "肩甲" : "胸甲");
+      for (const [side, plate] of actor.userData.plates || []) {
+        if (side) site(plate.node, "肩甲", "shoulder", side, arms[side < 0 ? 0 : 1].upper);
+        else site(plate.node, "胸甲", "chest");
+      }
       for (const part of actor.userData.hitSurface.parts) {
         for (let node = part.joint; node; node = node.parent)
           if (limbs.has(node)) {
-            part.region = limbs.get(node);
+            part.site = limbs.get(node);
+            part.region = part.site.region;
             break;
           }
       }
@@ -2611,6 +2625,7 @@ Art.warrior = (() => {
         if (p.bow) arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
         else for (const arm of arms) grip(arm, false);
       }
+      if (head.userData.expression) head.userData.expression.wince = shock?.face;
       if (!hero || studio) armorMotion?.(unit, t, world);
       expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
       if (sails) sails(t, run, world?.art?.parriedAt >= 0 ? world.time - world.art.parriedAt : -1);
