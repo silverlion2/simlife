@@ -10,6 +10,7 @@ const desktop = require("./pc-fixture");
 // COURT=0..6 selects a different street view, preserving other captures.
 const index = Number(process.env.COURT || 3);
 assert(Number.isInteger(index) && index >= 0 && index < 7);
+const promote = process.argv.includes("--public");
 const small = process.argv.includes("--small"),
   width = small ? 960 : 1536,
   height = small ? 540 : 960;
@@ -37,6 +38,15 @@ function block() {
   assert(!quote.error, quote.error);
   assert(quote.afford);
   assert(C.develop(g, quote));
+  if (promote) {
+    const { at, craft } = plots[index];
+    const q = B.quote(g.s, [{ op: "rise", k: 21, at }]);
+    assert.deepEqual(q.cost, [3, 1, 0, 0, 2]);
+    assert(q.afford && C.develop(g, q));
+    const tile = g.s.civic.south.tiles.find((t) => t.at === at);
+    assert.equal(tile.l, 2);
+    assert.equal(tile.craft, craft);
+  }
   assert.deepEqual(F.load(JSON.stringify(g.s), g.s.time), g.s);
   return g.s;
 }
@@ -54,10 +64,17 @@ async function run({ context, origin, key, open, ready, shot, check, saved }) {
   );
   await p.goto(origin);
   await ready(p);
+  if (promote) {
+    // Start a new document without seeding the profile a second time.
+    await p.reload();
+    await ready(p);
+    assert.deepEqual((await saved(p)).civic.south.tiles, s.civic.south.tiles);
+  }
   await p.evaluate((plots) => {
     const step = Art.hammers.step;
     Art.hammers.step = (d, dt, v = d.view) => {
       step(d, dt, v);
+      const mood = v.mood;
       window.inspectCourts = () => {
         const blocks = [...d.docks.userData.blocks.values()];
         const meshes = blocks.flatMap((b) => b.group.children).filter((m) => m.geometry.attributes.court);
@@ -69,6 +86,7 @@ async function run({ context, origin, key, open, ready, shot, check, saved }) {
           by: meshes.map((m) => Array.from(new Set(m.userData.owners))),
           types: [...new Set(meshes.flatMap((m) => Array.from(m.geometry.attributes.court.array)))],
           street: !!v.stroll,
+          mood,
           selected: d.selected,
           projections,
           frontage: v.stroll?.frontage,
@@ -103,19 +121,37 @@ async function run({ context, origin, key, open, ready, shot, check, saved }) {
   console.log("J", state);
   assert(state.detail.includes(D.families.court.designs[index][0]), state.detail);
   assert.equal(state.frontage, plots[index].at);
+  if (promote) {
+    assert.match(state.detail, /公共庭园/);
+    assert.match(state.detail, /通桥头 · 景观范围 2 格/);
+  }
   assert.deepEqual(state.by.flat().sort(), plan);
   await shot(p, "walk");
   await keypress("h");
-  await keypress("l");
-  await shot(p, "day");
-  await keypress("l");
-  await shot(p, "dusk");
+  // Let the software renderer finish the new light pass before readback.
+  // The key updates the sky immediately, but the canvas is a frame behind.
+  for (let i = 0; i < 3; i++) {
+    const mood = (state.mood + i) % 3;
+    if (i) await keypress("l");
+    await p.waitForFunction(
+      (m) => window.inspectCourts().mood === m && document.querySelector("#strollHud").hidden,
+      mood,
+    );
+    await p.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await shot(p, ["twilight", "day", "night"][mood]);
+  }
   assert.deepEqual((await saved(p)).civic.south.tiles, s.civic.south.tiles);
   await p.close();
   check();
 }
 if (require.main === module)
-  desktop("grounds-" + width + (index === 3 ? "" : "-" + index), run, { width, height, timeout: 150000 }).catch((e) => {
+  desktop("grounds-" + width + (index === 3 ? "" : "-" + index) + (promote ? "-public" : ""), run, {
+    width,
+    height,
+    timeout: 150000,
+  }).catch((e) => {
     console.error(e);
     process.exitCode = 1;
   });

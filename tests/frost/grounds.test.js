@@ -412,3 +412,48 @@ test("black sails still land on a landscaped quay; collision, routing and render
   assert.deepEqual(g.s.civic.south, original);
   A.release(scene);
 });
+test("public enamel lies below the walking slice on every surface and is stored with the benches", () => {
+  for (let floor = 0; floor < 6; floor++) {
+    const t = plan(floor + "00000000");
+    const plain = P.fitting(t, 1),
+      marked = P.fitting({ ...t, l: 2 }, 1);
+    const box = new T.Box3().setFromObject(marked, true);
+    const count = (o) => o.children.reduce((n, m) => n + m.geometry.index.count, 0);
+    assert(count(marked) > count(plain));
+    assert(box.max.y > 0.201 && box.max.y < 0.228);
+    assert(box.max.x < 1.861 && box.max.z < 1.861);
+    A.release(plain);
+    A.release(marked);
+  }
+  const t = { ...plan("000000000"), l: 2 };
+  const tiles = B.initial().tiles.concat(t);
+  const docks = P.assemble(tiles, 1);
+  assert(heights(docks, [at])[0] > 0.2);
+  P.assemble(tiles, 1, docks, { veil: new Set([at]) });
+  assert(heights(docks, [at])[0] < 0.18);
+  const site = (entry) => ({ quay: { work: { by: new Map([[at, { t, entry }]]) } } });
+  assert.match(Visit.describe(site(-1), { quay: at })[1], /未通桥头/);
+  const [title, detail] = Visit.describe(site(B.gate), { quay: at });
+  assert.match(title, /公共庭园/);
+  assert.match(detail, /景观范围 2 格/);
+  A.release(docks);
+});
+test("paid opening survives reloading the first morning and serves a home two plots away", () => {
+  const g = new F.World(F.initial(0)),
+    s = g.s;
+  const craft = "153646303",
+    site = B.index(9, 0),
+    home = B.index(7, 0);
+  build(g, [B.place(home, 1), { ...B.place(site, 21), craft }]);
+  const score = (state) => B.crew(B.network(state.civic.south.tiles), 0).by.get(home).score;
+  const before = score(s);
+  const q = B.quote(s, [{ op: "rise", at: site, k: 21 }]);
+  assert.deepEqual(q.cost, [3, 1, 0, 0, 2]);
+  assert(q.afford && C.develop(g, q));
+  const loaded = F.load(JSON.stringify(s), s.time);
+  assert.deepEqual(loaded, s);
+  assert.equal(score(loaded), before + 1);
+  const parcel = loaded.civic.south.tiles.find((t) => t.at === site);
+  assert.equal(parcel.craft, craft);
+  assert.equal(parcel.l, 2);
+});

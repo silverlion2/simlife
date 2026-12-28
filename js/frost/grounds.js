@@ -1301,6 +1301,42 @@ Art.grounds = (() => {
       shrub(q, side * 0.487, h, -0.301, 0.656, 0.579, q.seed + side);
     }
   }
+  // A low enamel plaque faces the street between two planting slots.
+  // Even the rear edge is below the visitor's collision slice. Two stone
+  // feet also support it where the last row stands over shallow water.
+  function publicMark(f) {
+    const a = 0.634,
+      c = cos(a),
+      s = sin(a);
+    const p = (u, v, lift = 0) => [0.599 + u, 0.111 + c * lift - s * v, 1.585 + s * lift + c * v];
+    for (const x of both) {
+      f.box(heel, 0.599 + x * 0.273, 0.053, 1.597, 0.089, 0.106, 0.099);
+    }
+    f.box(bronze, ...p(0, 0), 0.798, 0.056, 0.21, a);
+    f.box(gold, ...p(0, 0, 0.03), 0.812, 0.031, 0.225, a);
+    f.box(green, ...p(0, 0, 0.042), 0.778, 0.017, 0.188, a);
+    // The same gilded sprout and two ears on every public garden.
+    const point = (x, z) => p(x, z, 0.053);
+    for (const d of both) {
+      f.face(gold, [
+        point(0, 0.065),
+        point(0.093 * d, 0.033),
+        point(0.116 * d, -0.025),
+        point(0.043 * d, -0.007),
+      ]);
+      for (let j = 0; j < 4; j++) {
+        const u = d * (0.137 + j * 0.057);
+        for (const i of both)
+          f.face(gold, [
+            point(u, 0),
+            point(u + 0.034 * d, 0.047 * i),
+            point(u + 0.071 * d, 0.061 * i),
+            point(u + 0.028 * d, 0.008 * i),
+          ]);
+      }
+    }
+    f.face(gold, [point(0, 0.037), point(-0.027, -0.031), point(0, -0.084), point(0.027, -0.031)]);
+  }
   function turf(q, kind) {
     const { f, kit, season, seed, wet, winter } = q;
     const slab = (paint) => kit.slab(f, paint, 0, ground, 0, span, span);
@@ -1372,6 +1408,7 @@ Art.grounds = (() => {
     turf(q, kind);
     for (const part of f.parts.values()) part.paving = part.idx.length;
     if (kit.bare) return;
+    if (t.l === 2) publicMark(f);
     if (rear) boundary(q, rear);
     if (center) {
       let h = 0.022;

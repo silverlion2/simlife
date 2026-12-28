@@ -334,6 +334,10 @@ const FrostQuayWalk = (() => {
       const court = B.architect.families.court;
       const plan = t.craft || B.architect.empty;
       const title = B.architect.label(t) || court.designs.find((d) => d[1] === plan)?.[0] || court.name;
+      if (t.l === 2) {
+        const link = l.entry >= 0 ? "通桥头 · 景观范围 2 格" : "未通桥头 · 连通后提供 2 格景观";
+        return ["公共庭园 · " + title + " · " + B.address(t.at), link, "管理"];
+      }
       const notes = court.fields.slice(0, 3)
         .map(([, options], i) => (i && plan[i] === "0" ? "" : options[+plan[i]]))
         .filter((s) => s && s !== title);
