@@ -73,6 +73,23 @@ desktop(
       await has(".ra-roll");
       await snap("shifts");
       await fit();
+      if (town) {
+        const plan = Q.plan(g.s, at);
+        const last = plan.positions.at(-1).i;
+        const chosen = p.locator('[data-act="raidPost:' + last + '"]');
+        await p.locator('[data-raid-post="' + last + '"]').click();
+        assert.equal(await chosen.getAttribute("aria-pressed"), "true");
+        assert((await p.innerText(".ra-table")).includes(Q.B.address(last)));
+        await snap("priority");
+        await fit();
+        await click("raidPost:-1");
+        assert.equal(await chosen.getAttribute("aria-pressed"), "false");
+        assert((await p.innerText(".ra-table")).includes(Q.B.address(plan.stations[0].i)));
+        await chosen.click();
+        assert.equal(await chosen.getAttribute("aria-pressed"), "true");
+        await chosen.click();
+        assert.equal(await chosen.getAttribute("aria-pressed"), "false");
+      }
       const duty = await p.locator(".ra-post").count();
       if (duty) {
         const first = g.s.bastion.muster.order[0],

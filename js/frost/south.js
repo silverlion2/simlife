@@ -121,7 +121,8 @@ const FrostSouth = (() => {
     d.preview = null;
     if(name!=="swapWard")d.wardStore=null;
     if(name!=="yard") d.yardNote=null;
-    if (name === "goods" || name === "confirm" || name === "yard" || name === "larder") inspect(d);
+    if (name === "goods" || name === "confirm" || name === "yard" || name === "larder" || name === "survey") inspect(d);
+    if (name !== "survey") d.survey = null;
     if (name !== "larder") d.grain = null;
     if (name === "confirm") d.estimate = d.q;
     ui.render(d);
@@ -426,7 +427,26 @@ const FrostSouth = (() => {
         return requestExit(d, "civic");
       case "edict":
         return requestExit(d, "edict");
+      case "surveyStore":
+      case "surveyTier":
+      case "surveyTower":
+      case "surveyAim":
+      case "surveyPlay":
+      case "surveyRush":
+        if (d.dialog === "survey" && FrostRaidSurvey.act(d, cmd, n)) ui.render(d);
+        return;
+      case "surveyLocate":
+        if (d.dialog !== "survey" || !d.survey) return;
+        {
+          const door = d.survey.at;
+          dialog(d, "");
+          return select(d, door, true);
+        }
       case "raid":
+        if (FrostRaidSurvey.has(d)) {
+          FrostRaidSurvey.begin(d, d.dialog === "larder" ? d.grain?.at : at);
+          return dialog(d, "survey");
+        }
         d.arrival = d.dialog==="larder"?d.grain?.at:at;
         return requestExit(d,"raid");
       case "larder":
@@ -727,12 +747,16 @@ const FrostSouth = (() => {
     if (d.sally) return FrostSallyDesk.key(d, e);
     if (e.ctrlKey && !["KeyY", "KeyZ"].includes(k)) return;
     if (k === "Tab" && d.dialog) return;
+    if (d.dialog === "survey" && e.target.matches?.("[data-sq-clock]") &&
+      ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","PageUp","PageDown","Home","End"].includes(k)) return;
     if (k === "Space" && e.target.closest?.("button")) return;
     e.preventDefault();
     if (e.repeat) return;
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
-      else if (k==="KeyB"&&["larder","sally"].includes(d.dialog)) act(d,"raid");
+      else if (k==="KeyB"&&(["larder","sally"].includes(d.dialog)||d.dialog==="confirm"&&FrostRaidSurvey.has(d))) act(d,"raid");
+      else if (d.dialog==="survey" && k==="Space") act(d,"surveyPlay");
+      else if (d.dialog==="survey" && k==="KeyB") act(d,"confirm");
       else if (k==="KeyY"&&!e.ctrlKey&&d.dialog==="goods")act(d,"larder");
       else if (k==="KeyO"&&d.dialog==="larder")act(d,"goods");
       else if (k === "KeyP" && d.dialog === "sally") act(d,"yard");
@@ -819,6 +843,7 @@ const FrostSouth = (() => {
       // cart count, road coverage and home assignments are unchanged.
       ui.render(d, d.dialog ? "" : "stock");
     }
+    if (d.dialog === "survey") FrostRaidSurvey.tick(d,dt);
     if (h.size) {
       const x = Number(h.has("KeyD") || h.has("ArrowRight")) - Number(h.has("KeyA") || h.has("ArrowLeft")),
         z = Number(h.has("KeyS") || h.has("ArrowDown")) - Number(h.has("KeyW") || h.has("ArrowUp"));
@@ -855,9 +880,15 @@ const FrostSouth = (() => {
     ui.setup(d);
     S.enter(d);
     d.root.onclick = (e) => {
+      const post = e.target.closest("[data-raid-post]");
+      if (d.dialog === "survey" && post) return act(d,"surveyAim:" + post.dataset.raidPost);
       const node = e.target.closest("button[data-sq]");
       if (node && !node.disabled) act(d, node.dataset.sq);
       else if (e.target.classList.contains("sq-modal")) act(d, "dismiss");
+    };
+    d.root.oninput = (e) => {
+      if (d.dialog === "survey" && e.target.matches("[data-sq-clock]"))
+        FrostRaidSurvey.seek(d, e.target.valueAsNumber);
     };
     d.root.onpointerover = (e) => {
       if (e.target !== d.root && !d.drag) {
@@ -873,7 +904,7 @@ const FrostSouth = (() => {
     if (!d) return;
     if (d.sally) FrostSallyDesk.leave(d, -1, false, true);
     release(d);
-    d.root.onclick = d.root.onpointerover = null;
+    d.root.onclick = d.root.oninput = d.root.onpointerover = null;
     d.root.hidden = true;
     d.root.replaceChildren();
     d.root.classList.remove("sq-hidden");

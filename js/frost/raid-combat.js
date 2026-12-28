@@ -55,10 +55,11 @@ const FrostRaidCombat = (() => {
     g.emit("hit", { unit: e, n, crit: false, contact });
     if (e.hp <= 0) g.down(e);
   }
-  function prepare(s, at, level = 0, reward = 0) {
+  function prepare(s, at, level = 0, reward = 0, priority = /** @type {number[]} */ ([])) {
     if (!Number.isInteger(reward) || !Q.slots[reward] || Q.need(s, at, level)) return null;
-    const plan = Q.plan(s, at);
-    if (!plan) return null;
+    if (!Array.isArray(priority) || priority.length > 6) return null;
+    const plan = Q.plan(s, at, priority);
+    if (!plan || priority.length !== plan.order.length) return null;
     const watch = Q.Watch.make({ ...plan, level }, pin);
     return {
       ...plan,
@@ -526,6 +527,54 @@ const FrostRaidCombat = (() => {
     e.wind = null;
     g.emit("death", e);
   }
+  // Advance one unopposed cart in its own encounter. A projected street
+  // has no combat world, player stats, dispatches, rewards or active watch.
+  // Use the same turn radius, acceleration keys and first-hit solver as play.
+  function rehearse(plan, level = 0) {
+    if (!plan || !Number.isInteger(level) || !Q.tiers[level]) return null;
+    const r = {
+      ...plan,
+      level,
+      door: { ...plan.door, hp: plan.door.max },
+      serial: 0,
+      watch: null,
+      cable: null,
+      lost: 0,
+      breaches: 0,
+      failed: false,
+      granted: false,
+    };
+    const samples = [],
+      charges = /** @type {number[]} */ ([]);
+    const g = {
+      wave: 3,
+      raid: r,
+      h: { x: -80, z: 85, hp: 1 },
+      art: { guard: 0 },
+      time: 0,
+      intro: level ? 0 : 0.62,
+      enemies: [],
+      emit(name, v) {
+        if (name === "raidWind" && v.plunderState.action === "rush") charges.push(samples.length);
+      },
+    };
+    actual.set(r, new Set());
+    const e = add(g, 2, 0),
+      p = e.plunderState;
+    const limit = 60 * Math.ceil(7 + r.track.length + 3.5 * r.track.legs.length);
+    const step = 1 / 60;
+    const record = () =>
+      samples.push({ x: e.x, z: e.z, a: e.angle, phase: p.phase, move: p.action, t: g.time });
+    record();
+    for (let k = 1; k <= limit && !r.lost; k++) {
+      g.time = k * step;
+      g.intro = max(0, g.intro - step);
+      ai(g, e, step, null);
+      if (!(k % 6) || r.lost) record();
+    }
+    if (!r.lost) return null;
+    return { samples, charges, time: g.time };
+  }
   function award(g, r) {
     const cap = 999999999;
     const c = g.s.civic,
@@ -692,6 +741,7 @@ const FrostRaidCombat = (() => {
     tally,
     own,
     prepare,
+    rehearse,
     start,
     tick,
     quiet,

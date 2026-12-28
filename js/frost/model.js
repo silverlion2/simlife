@@ -1255,9 +1255,9 @@ const Frost = (() => {
       journal.mark(this);
       return true;
     }
-    enterRaid(at, level = 0, reward = 0) {
+    enterRaid(at, level = 0, reward = 0, priority = /** @type {number[]} */ ([])) {
       if (!this.town || this.result) return false;
-      const r = raid.prepare(this.s, at, level, reward);
+      const r = raid.prepare(this.s, at, level, reward, priority);
       if (!r) return false;
       this.home();
       this.raid = r;

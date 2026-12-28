@@ -73,18 +73,21 @@ const FrostRaid = (() => {
     if (level && !s.wins[level - 1]) return "先通过" + ["暮林遗迹", "燎骨熔炉"][level - 1];
     return "";
   }
-  function plan(s, at) {
-    if (!stores(s).includes(at)) return null;
-    const b = s.civic.south,
-      tiles = b.tiles.map((t) => ({ ...t })),
+  function plan(s, at, priority = /** @type {number[]} */ ([])) {
+    return stores(s).includes(at) ? survey(s, at, s.civic.south, priority) : null;
+  }
+  // A planner may inspect an unpaid revision. Only plan() takes the signed
+  // south borough, and only prepare() can turn that layout into a battle.
+  function survey(s, at, b, priority = /** @type {number[]} */ ([])) {
+    const tiles = b.tiles.map((t) => ({ ...t })),
       net = B.network(tiles),
       l = net.by.get(at);
-    if (!l?.linked || !l.walk.length) return null;
+    if (!l?.linked || l.t.k !== L.type || !l.walk.length) return null;
     const route = l.walk.slice(),
       track = Road.track(route);
     const map = Road.make(net),
       flank = Road.flank(map, route);
-    const shift = Watch.muster(s, net, route, map),
+    const shift = Watch.muster(s, net, route, map, priority),
       { guards, towers } = shift;
     const bonus = +!!towers + +(guards >= 2);
     const hp = 100 + (l.t.l - 1) * 18 + min(guards, 4) * 4;
@@ -180,6 +183,7 @@ const FrostRaid = (() => {
     stores,
     need,
     plan,
+    survey,
     fresh,
     menu,
     repair,

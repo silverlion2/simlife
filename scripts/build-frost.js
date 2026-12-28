@@ -583,6 +583,7 @@ const files = [
     "prism-ui",
     "abbey-ui",
     "raid-ui",
+    "raid-survey",
     "winter-ui",
     "rose",
     "latitude",

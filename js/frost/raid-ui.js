@@ -6,7 +6,15 @@ const FrostRaidUI = (() => {
     { Q, D } = R,
     { B } = Q;
   const roman = ["Ⅰ", "Ⅱ", "Ⅲ"];
-  const state = () => ({ at: -1, level: 0, reward: 0, study: 2, crew: false });
+  const state = () => ({
+    at: -1,
+    level: 0,
+    reward: 0,
+    study: 2,
+    crew: false,
+    order: /** @type {number[]} */ ([]),
+    group: 0,
+  });
   const enemies = ["黑帆枪卫", "渡鸦弩手", "裂桩 · 铁角冲车"];
   const cues = [
     "枪尖蓄力后不再转向。向侧面迈步，或迎刃招架。",
@@ -29,13 +37,30 @@ const FrostRaidUI = (() => {
     if (!Q.record(s).wins[u.level - 1]) u.level = 0;
     u.study = 2;
     u.crew = false;
+    u.order = [];
+    u.group = 0;
   }
   function select(g, u, cmd, n) {
     if (!g.town || g.result || !Number.isInteger(n)) return false;
     const list = Q.stores(g.s);
-    if (cmd === "raidStore" && list.length && Math.abs(n) === 1)
+    if (u.crew && (cmd === "raidPost" || cmd === "raidGroup")) {
+      const r = Q.plan(g.s, u.at, u.order);
+      if (!r?.stations.length) return false;
+      const groups = Math.ceil(r.towers / 4);
+      if (cmd === "raidGroup") {
+        if (Math.abs(n) !== 1 || groups < 2) return false;
+        u.group = (u.group + n + groups) % groups;
+      } else {
+        const chosen = n === -1 ? [] : Q.Watch.priority(r, n);
+        if (!chosen) return false;
+        u.order = chosen;
+        u.group = n === -1 ? 0 : Math.floor(r.positions.findIndex((p) => p.i === n) / 4);
+      }
+    } else if (cmd === "raidStore" && list.length && Math.abs(n) === 1) {
       u.at = list[(list.indexOf(u.at) + n + list.length) % list.length];
-    else if (cmd === "raidStudy" && n >= 0 && n <= 3) u.study = n;
+      u.order = [];
+      u.group = 0;
+    } else if (cmd === "raidStudy" && n >= 0 && n <= 3) u.study = n;
     else if (cmd === "raidTier" && Q.tiers[n]) u.level = n;
     else if (cmd === "raidSlot" && Q.slots[n]) u.reward = n;
     else return false;
@@ -43,7 +68,7 @@ const FrostRaidUI = (() => {
   }
   // North is up. Empty lots remain open. Dotted orange is the exact wheel
   // route. A pause reads live hero, cable and enemy coordinates only once.
-  function chart(r, g = /** @type {any} */ (null), support = false) {
+  function chart(r, g = /** @type {any} */ (null), support = false, pointable = false, overlay = "") {
     if (!r) return '<div class="ra-no-map">待接通仓门</div>';
     const path = r.route.map(D.point);
     const cover = support ? Q.Watch.coverage(r) : null;
@@ -51,7 +76,7 @@ const FrostRaidUI = (() => {
       z = (p) => p.z / B.cell;
     const all = [
       ...path,
-      ...(support ? r.stations : []),
+      ...(support ? r.positions || r.stations : []),
       ...(r.flank ? r.flank.walk.map(D.point) : []),
       { x: 0, z: D.start },
       r.door,
@@ -117,6 +142,27 @@ const FrostRaidUI = (() => {
           .map((e) => pin(e, e.kind === 2 ? "#ff752a" : "#ff7166", e.kind === 2 ? 0.4 : 0.21))
           .join("") + pin(g.h, "#a8fff1", 0.255)
       : "";
+    const towers = support
+      ? (r.positions || r.stations)
+          .map((p) => {
+            const manned = r.stations.some((q) => q.i === p.i);
+            const fixed = r.order?.includes(p.i);
+            const fire = manned
+              ? `<circle cx="${x(p)}" cy="${z(p)}" r="${Q.Watch.reach / B.cell}" fill="#5ecbd220" pointer-events="none" stroke="#88dbe2" stroke-width=".049" stroke-dasharray=".16 .1"/>`
+              : "";
+            const address = B.address(p.i);
+            const post = pointable ? `class="ra-station" data-raid-post="${p.i}"` : "";
+            return (
+              fire +
+              `<g transform="translate(${x(p)} ${z(p)})" ${post}>
+        <title>${address} 烽塔　·　${fixed ? "指定" : manned ? "当值" : "空岗"}　·　覆盖 ${p.lanes} 格车道</title>
+        <rect x="-.49" y="-.49" width=".98" height=".98" rx=".19" fill="#131b24" stroke="${fixed ? "#ffc164" : manned ? "#abfff4" : "#ddd8bc"}" stroke-width=".077"/>
+        <path d="M-.31-.31h.14v.14h.10v-.14h.14v.14h.10v-.14h.14v.29l-.12.09.061.22h-.501l.061-.22-.12-.09Z" fill="${fixed ? "#ffc164" : manned ? "#74f3e8" : "#948e78"}"/>
+      </g>`
+            );
+          })
+          .join("")
+      : "";
     const trap = r.cable;
     const cable = trap
       ? `<g transform="translate(${x(trap)} ${z(trap)}) rotate(${(-trap.angle * 180) / Math.PI})"><path d="M-.45 0H.45" stroke="#a7e6ff" stroke-width=".12"/></g>`
@@ -129,8 +175,8 @@ const FrostRaidUI = (() => {
       ${plots}<path d="${road}" stroke="#48271b" stroke-width=".21"/><path d="${road}" stroke="#ffce72" stroke-width=".095" stroke-dasharray=".235 .12"/>
       <path d="M-.38-4.86 0-4.34 .38-4.86Z" fill="#ff8053" stroke="#46281c" stroke-width=".06"/>
       ${flank}
-      ${support ? r.stations.map((p) => `<circle cx="${x(p)}" cy="${z(p)}" r="${Q.Watch.reach / B.cell}" fill="#5ecbd220" stroke="#88dbe2" stroke-width=".049" stroke-dasharray=".16 .1"/>` + pin(p, "#79ffeb", 0.271)).join("") : ""}
-      ${pin(r.door, "#ffd770", 0.225)}${cable}${units}
+      ${towers}
+      ${pin(r.door, "#ffd770", 0.225)}${cable}${units}${overlay}
       <path d="M${l + 0.48} ${t + 0.92}l.27-.66 .27.66 -.27-.13Z" fill="#ead5a6"/><text x="${l + 0.75}" y="${t + 1.34}" font-size=".36" text-anchor="middle" fill="#e8d9b1">北</text>
     </svg>`;
   }
@@ -262,6 +308,29 @@ const FrostRaidUI = (() => {
     const n = r.guards,
       s = g.s;
     const coverage = Q.Watch.coverage(r);
+    const active = r.stations.length > 0 && r.towers > 1;
+    const page = u.group * 4;
+    const turn = r.towers > 4;
+    const options = active
+      ? `<div class="ra-select">
+      <small>点塔优先驻守　·　金色指定，青色自动</small>
+      <nav aria-label="优先驻塔">
+      ${turn ? btn("raidGroup:-1", "‹", "ra-page") : ""}
+      ${r.positions
+        .slice(page, page + 4)
+        .map((p) =>
+          toggle(
+            r.order.includes(p.i),
+            "raidPost:" + p.i,
+            B.address(p.i),
+            r.stations.some((q) => q.i === p.i) ? "ra-manned" : ""
+          )
+        )
+        .join("")}
+      ${turn ? btn("raidGroup:1", "›", "ra-page") : ""}
+      ${btn("raidPost:-1", "自动", "", !r.order.length)}
+      </nav></div>`
+      : "";
     const hint =
       r.hand[0] > r.stations.length
         ? "有弩卫无塔可驻。换岗或接通烽塔。"
@@ -300,7 +369,7 @@ const FrostRaidUI = (() => {
     title(
       "黑帆劫粮　·　守仓轮值",
       `<section class="ra-writ ra-roll">
-      <div class="ra-chart">${chart(r, null, true)}<span>青格可射击　·　车道 ${coverage.lanes} / ${r.route.length}　北桥 ${coverage.pier.length} / 4</span>${memory}</div>
+      <div class="ra-chart">${chart(r, null, true, active)}${options}<span>青格可射击　·　车道 ${coverage.lanes} / ${r.route.length}　北桥 ${coverage.pier.length} / 4</span>${memory}</div>
       <article class="ra-right">
       <h3>${B.address(r.at)} 常平仓　·　${n} 人当值</h3>
       <p>弩卫先驻能打到更多车道的烽塔，射程 ${Q.Watch.reach} 米。盾卫各自每 3.8 秒可卸力一次，减伤约 55%。每名木工多修 3 点，最多加 6 点。</p>
@@ -319,9 +388,10 @@ const FrostRaidUI = (() => {
       t = Q.tiers[i],
       book = Q.record(s);
     const list = Q.stores(s),
-      r = Q.plan(s, u.at),
+      r = Q.plan(s, u.at, u.order),
       reason = Q.need(s, u.at, i);
     const k = u.study === 3 && !r ? 2 : u.study;
+    u.order = r?.order || [];
     if (u.crew && r) return showRoster(g, u, r, { title, btn });
     const badge = k > 3 ? k - 3 : 0,
       medal = Q.trophies[badge];
@@ -415,8 +485,8 @@ const FrostRaidUI = (() => {
     };
     page(g, view, u, { ...tools, title: redraw }, true);
     if (focus)
-      for (const b of old.querySelectorAll("button"))
-        if (b.dataset.act === focus) b.focus({ preventScroll: true });
+      for (const b of document.querySelectorAll(".ra-roll button,.ra-right button"))
+        if (b instanceof HTMLButtonElement && b.dataset.act === focus) b.focus({ preventScroll: true });
   }
   function instructions(g, { title, btn, hot }) {
     const r = g.raid,

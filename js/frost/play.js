@@ -2384,7 +2384,7 @@
         return;
       }
       if(cmd==="raidEnter"){
-        if(game.enterRaid(b.at,b.level,b.reward))return changeScene();
+        if(game.enterRaid(b.at,b.level,b.reward,b.order))return changeScene();
         say(FrostRaid.need(s,b.at,b.level)||"街区已变化，请重新核对");
       }else if(cmd==="raidBadge"){
         if(!FrostRaid.equip(game,FrostRaid.record(s).insignia===n?0:n))return;
@@ -3776,9 +3776,10 @@
       case "retry": {
         if(game.raid){
           if(!game.result)return;
-          const {at,level,reward}=game.raid;
+          const {at,level,reward,order}=game.raid;
           game.home();
-          const ok=!FrostRaidUI.packed(s)&&game.enterRaid(at,level,reward);
+          const next=FrostRaid.plan(s,at,order);
+          const ok=!FrostRaidUI.packed(s)&&game.enterRaid(at,level,reward,next?.order);
           changeScene();
           if(!ok)show("raid",at);
           return;
@@ -4586,6 +4587,13 @@
         return;
       }
       if (game.result && !screen && !view.frozen) return;
+      if(screen==="raid"&&raidBook.crew){
+        const tower=e.target.closest("[data-raid-post]");
+        if(tower){
+          note(410,330,.067,"triangle",.055);
+          return act("raidPost:"+tower.dataset.raidPost);
+        }
+      }
       const button = e.target.closest("button");
       if (!button) {
         if (e.target === el.veil && screen && !game.result) close();

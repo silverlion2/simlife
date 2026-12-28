@@ -148,7 +148,7 @@ const FrostQuayside = (() => {
     return title("南堤城防", (fort?.live || 0) + " / " + (fort?.parts.length || 0) + " 处连通") +
       status +
       caption("先从桥头 I1 铺路。在路上架城门，从门边拖出城墙，墙边建烽塔。") +
-      btn("raid", "亲守粮仓　" + key("B"), "wide", "穿戴当前兵装迎战黑帆") +
+      btn("raid", (FrostRaidSurvey.has(d) ? "勘查粮道" : "亲守粮仓") + "　" + key("B"), "wide", "黑帆劫粮 · 查看敌军与街图") +
       btn("sally", "潮线之围　" + key("F5"), "wide sq-primary", "按现有街区迎战海兽") +
       btn("yard", "军械坊　" + key("P"), "wide", "生产弹药，架设抛石机") +
       btn("place:0", "铺街道　›", "wide") +
@@ -479,7 +479,7 @@ const FrostQuayside = (() => {
       ["J · 到街上", "选中楼房后从临街侧步行巡城"],
       ["O · 仓库", "看粮票、军饷与派工，核对七日库存"],
       ["Y · 常平仓", "存粮、开仓、试算未来七夜"],
-      ["B · 黑帆劫粮", "亲自上阵，守住常平仓"],
+      ["B · 黑帆劫粮", "施工前勘查，建成后守仓"],
       ["F5 · P", "守城 · 军械坊排产"],
       ["F4 · 三闸", "查看城防与布置器械"],
       ["Enter · F6", "确认施工 · 离开南堤"],
@@ -565,6 +565,9 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "survey":
+        ({heading,text,buttons}=FrostRaidSurvey.dialog(d,{btn,key,stat,caption,moneyList}));
+        break;
       case "larder":
         ({heading,text,buttons}=FrostGrainDesk.dialog(d,{btn,title,caption,icon,key,moneyList}));
         break;
@@ -719,6 +722,7 @@ const FrostQuayside = (() => {
           ${caption("施工后立即存档，无法撤销。", "muted")}</div>`;
         buttons =
           btn("dismiss", "返回图纸") +
+          (FrostRaidSurvey.has(d) ? btn("raid", "勘查粮道 " + key("B")) : "") +
           btn("build", sigil("crane") + "开始施工", "sq-primary", "", !q.afford || !q.changed);
         break;
       }

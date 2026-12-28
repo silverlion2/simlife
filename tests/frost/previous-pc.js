@@ -157,6 +157,30 @@ async function restore(p, settlement) {
   await p.waitForSelector("#loading", { state: "hidden" });
   await verify("Reopened");
   await p.screenshot({ path: locationOf("harbor") });
+  // A later transfer may also contain physical medals and crew receipts.
+  // Confirm the game offers the same badge and previous shift after reload.
+  if (settlement && expected.civic.raid) {
+    const record = expected.fights.find((r) => r.raid?.length === 18);
+    const press = (key) => p.keyboard.press(key);
+    const wait = (name) => p.waitForSelector('#window[data-page="' + name + '"]');
+    await press("F6");
+    await p.waitForSelector("#southHud");
+    await press("b");
+    await wait("raid");
+    const badge = expected.civic.raid.insignia;
+    if (badge) assert.equal(await p.getAttribute('[data-act="raidBadge:' + badge + '"]', "aria-pressed"), "true");
+    const stores = expected.civic.south.tiles.filter((t) => t.k === 20).map((t) => t.at);
+    if (record && stores.length === 1 && stores.includes(record.raid[0])) {
+      await button(p, "raidTier:" + record.zone);
+      await button(p, "raidRoll");
+      await p.waitForSelector(".ra-last");
+      const last = await p.innerText(".ra-last");
+      assert(last.includes("伤害 " + record.raid[15]));
+      assert(last.includes("卸力 " + record.raid[17]));
+      await p.screenshot({ path: locationOf("garrison") });
+    }
+    console.log("Checked restored badge", badge, "and warehouse receipts");
+  }
   console.log("PASS previous campaign, canceled preview, confirmed transfer, saved fittings and reopen");
 }
 

@@ -40,6 +40,7 @@ declare var FrostRaidCombat: typeof import("../../js/frost/raid-combat");
 declare var FrostRaidUI: typeof import("../../js/frost/raid-ui");
 declare var FrostRaidAudio: typeof import("../../js/frost/raid-audio");
 declare var FrostRaidWatch: typeof import("../../js/frost/raid-watch");
+declare var FrostRaidSurvey: typeof import("../../js/frost/raid-survey");
 declare var FrostSallyCover: typeof import("../../js/frost/sally-cover");
 declare var FrostSallyGround: typeof import("../../js/frost/sally-ground");
 declare var FrostSallySkirmish: typeof import("../../js/frost/sally-skirmish");

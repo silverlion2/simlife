@@ -34,7 +34,7 @@ const FrostRaidWatch = (() => {
       if (r.stations.some((u) => covers(r.map, u, { x: 0, z: -j * B.cell }))) pier.push(j);
     return { mark, pier, lanes: r.route.filter((i) => mark.has(i)).length };
   }
-  function muster(s, net, route, map) {
+  function muster(s, net, route, map, priority = /** @type {number[]} */ ([])) {
     const guards = G.count(s);
     const crew = /** @type {number[][]} */ ([[], [], []]);
     for (const id of s.bastion.muster.order.slice(0, guards)) crew[G.post(s, id, guards).role].push(id);
@@ -67,8 +67,23 @@ const FrostRaidWatch = (() => {
         return { ...u, lanes: tiles.filter((q) => covers(map, u, q)).length };
       })
       .sort((a, b) => b.lanes - a.lanes || a.distance - b.distance || a.i - b.i);
-    const stations = positions.slice(0, hand[0]).map((u, i) => ({ ...u, id: crew[0][i] }));
-    return { guards, towers: sites.length, hand, crew, stations };
+    // Names from the commander's muster take the requested towers first.
+    // Day changes or road edits cannot create a post on a missing tower.
+    const candidates = new Map(positions.map((p) => [p.i, p]));
+    const order = Array.from(new Set(priority))
+      .filter((i) => candidates.has(i))
+      .slice(0, hand[0]);
+    const ranked = [
+      ...order.map((i) => candidates.get(i)),
+      ...positions.filter((p) => !order.includes(p.i)),
+    ];
+    const stations = ranked.slice(0, hand[0]).map((u, i) => ({ ...u, id: crew[0][i] }));
+    return { guards, towers: sites.length, hand, crew, stations, positions, order };
+  }
+  function priority(r, i) {
+    if (!r?.stations.length || !r.positions.some((p) => p.i === i)) return null;
+    if (r.order.includes(i)) return r.order.filter((j) => j !== i);
+    return [i, ...r.order].slice(0, r.stations.length);
   }
   function make(r, pin) {
     const watch = {
@@ -183,6 +198,6 @@ const FrostRaidWatch = (() => {
       age: p.age,
     };
   }
-  return { muster, covers, coverage, make, shield, select, step, ray, reach: bow.reach };
+  return { muster, priority, covers, coverage, make, shield, select, step, ray, reach: bow.reach };
 })();
 if (typeof module !== "undefined") module.exports = FrostRaidWatch;
