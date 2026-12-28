@@ -227,6 +227,7 @@ Art.procession = (() => {
     return obj;
   }
   function flue(t, fire, working) {
+    if (t.k === 20) return fire ? [0, 2.596 + 0.116 * t.l, 1.103] : null;
     if (t.k === 19) return fire || working ? Art.engineyard.vent(t.l) : null;
     if (fire)
       return [
@@ -323,6 +324,7 @@ Art.procession = (() => {
     );
   }
   function touch(a, b) {
+    if (a.convoy || b.convoy) return Art.graintrain.touch(a, b);
     const dx = a.cx - b.cx,
       dz = a.cz - b.cz;
     if (dx * dx + dz * dz > 3.61) return false;
@@ -622,6 +624,7 @@ Art.procession = (() => {
       };
       running.length = pending.length = 0;
       const lines = transports(work, focus, service, dispatch).slice(0, limit);
+      const convoys = Art.graintrain?.runs(net, work, focus, veil, limit) ?? [];
       // A workshop can be both a dispatch point and a patrol stop.
       // Treat that busy kerb as a junction even on a straight road.
       const doors = new Uint8Array(B.size),
@@ -634,26 +637,15 @@ Art.procession = (() => {
         if (calls[v.from] > 1) doors[v.path[0]] = 1;
         if (calls[v.to] > 1) doors[v.path.at(-1)] = 1;
       }
-      for (const v of lines) {
-        // Loading a different commodity changes the model but keeps
-        // the lane, stride and current right of way. Repaving, moving
-        // a door or changing the destination really does change the trip.
-        const cargo = manifest(work, v);
-        const id = [
-          "w",
-          v.k,
-          v.from,
-          v.to,
-          net.cells[v.from].l,
-          net.by.get(v.from).taken,
-          net.by.get(v.to)?.taken,
-          ...v.path.map((i) => i * 2 + net.cells[i].l - 1),
-        ].join("/");
-        const prior = old.get(id)?.userData;
-        const replace = prior && prior.delivery.cargo !== cargo;
-        const person = keep(id, () => porter(net, v, cargo), replace);
+      // Larder carts always pull out of the warehouse first. For
+      // collections the given paid route is the loaded journey back.
+      for (const q of convoys) {
+        const path = q.way === "load" ? q.path.slice().reverse() : q.path;
+        doors[path[0]] = 1;
+        if (q.to !== B.gate) doors[path.at(-1)] = 1;
+      }
+      const admitRoute = (person, v, prior, replace) => {
         const d = person.userData;
-        d.line = v;
         const trip = (d.transit = prior?.transit ?? {
           queued: true,
           path: Array.from({ length: row }, () => ({})),
@@ -672,6 +664,34 @@ Art.procession = (() => {
           if (replace) d.walk(trip.clock);
           running.push(trip);
         }
+      };
+      for (const v of lines) {
+        // Loading a different commodity changes the model but keeps
+        // the lane, stride and current right of way. Repaving, moving
+        // a door or changing the destination really does change the trip.
+        const cargo = manifest(work, v);
+        const id = [
+          "w",
+          v.k,
+          v.from,
+          v.to,
+          net.cells[v.from].l,
+          net.by.get(v.from).taken,
+          net.by.get(v.to)?.taken,
+          ...v.path.map((i) => i * 2 + net.cells[i].l - 1),
+        ].join("/");
+        const prior = old.get(id)?.userData;
+        const replace = prior && prior.delivery.cargo !== cargo;
+        const person = keep(id, () => porter(net, v, cargo), replace);
+        person.userData.line = v;
+        admitRoute(person, v, prior, replace);
+      }
+      for (const q of convoys) {
+        const prior = old.get(q.id)?.userData;
+        const person = keep(q.id, () => Art.graintrain.make(net, q));
+        person.userData.supply = q;
+        const path = q.way === "load" ? q.path.slice().reverse() : q.path;
+        admitRoute(person, { ...q, path }, prior, false);
       }
       for (const l of work.stages) {
         const t = l.t,
