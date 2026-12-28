@@ -962,3 +962,7 @@ The pure suite covers emergency portions and cut loaves, production or custody o
 对完整解压后的目录运行 `node tests/frost/first-night-pc.js <目录>`。受管理的 Chromium 若限制打开本地文件，追加 `--electron`，用项目自带的隔离窗口打开同一份 `FrostHarbor.html`。在 Linux 持续集成环境中需准备图形显示。两条路径都使用空白配置，屏蔽网络，检查包内资源与页面错误。
 
 从一级、零强化和默认安居开始，用键鼠招募、开街、修通配送、开设街市、签署治城令，守住三波劫粮者。佩上战徽，重新载入后按 F9 核对战报。此检查不写入预设存档，不替换游戏时钟。换机与历史存档使用上面的 `previous-pc.js` 另行检查。
+
+### 五宅施工图
+
+`node tests/frost/five-houses.js` 从通关港城复算 `docs/quay-five-houses.pdf`。核对每批扣款、五户升级前后的安居与定业、老产线第 5 夜缺餐的对照组和第 47 日四级施工。两种节奏各结算 400 夜，检查水粮、巡防、火情、税收、岗位、逐夜与离线的街区和货物、重开读档。实机镜头使用同一布局，静态展示的十夜只结算城政，另外用正常小队结算核对街区一致。

@@ -105,6 +105,8 @@ git -C FrostHarbor-PC-210 lfs pull
 
 ### 先盖一栋房子
 
+**[下载四页《南堤五宅营造图》](docs/quay-five-houses.pdf)**　第二页是带坐标的施工图，第三页对照同一条街升楼前后，第四页列有分批用料和每户配餐实测。[五栋房子的布置和开销](docs/district-guide.md#南堤五宅的施工顺序)
+
 进港按 **F6**，选「试铺桥头聚落」，按两次 **Enter** 核价和施工。点选一栋民居按 **N** 打开营造所，改屋型、梁架、窗格、门廊和屋脊。按 **R** 转动正门，按 **Enter** 列入图纸。回到街区再按两次 **Enter** 核价和施工。选中建好的房屋按 **J** 到门前走走，按 **E** 回到这块地。
 
 想从空地开始，可以先按 **N** 自选铺装，从 I1 桥头拖出街道，沿街盖房。在庭院里铺出相连的水池，冬天结冰后可以走上去。
@@ -780,7 +782,7 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 
 使用 Node.js 22 和 `npm ci` 安装开发工具。`npm run build:offline` 会构建网页和独立的离线目录，将相对路径打印在末行。保留完整目录，运行 `node tests/frost/offline-folder.js <目录路径> --electron` 检查还原、断网启动、横版远征、3D 施法和重开读档。去掉 `--electron` 可用 Chromium 和拦截请求的模拟站点检查相同内容。换成 `--transfer` 可检查两个独立浏览器配置之间的存档迁移。
 
-用 `node tests/frost/first-night-pc.js <目录路径> --electron` 在本地文件窗口验证开街、签令和首场守仓。`npm run test:frost:studio` 在两个桌面窗口尺寸检查改建和升级。
+用 `node tests/frost/first-night-pc.js <目录路径> --electron` 在本地文件窗口验证开街、签令和首场守仓。`npm run test:frost:studio` 在两个桌面窗口尺寸检查改建和升级。`node tests/frost/five-houses.js` 用正常战役收入复核五宅施工图，分别比较两种城市模式下的 400 夜逐夜结算和离线进度。
 
 使用 `python3 scripts/package-frost.py --archives-only linux windows` 生成并校验两个平台的离线游戏包。省略平台名时只构建当前支持的平台。保留解包目录时去掉 `--archives-only`。跨平台工具链与签名注意事项见 [发行检查表](docs/release-checklist.md)。
 
