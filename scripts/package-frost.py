@@ -134,9 +134,10 @@ def build(platform, destination, stage):
     subprocess.run(["node", "scripts/handbook", str(folder)], check=True)
     guide = (ROOT / "docs/desktop-guide.md").read_text(encoding="utf-8")
     start = (
-        "烬誓 · 霜港　铁门之冬　v2.1.0\n\n" + intro
+        guide.splitlines()[0].lstrip("# ") + "　v" + json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"] + "\n\n" + intro
         + "\n使用键盘、鼠标与支持 WebGL 2 的显卡。本压缩包中的程序未签名。"
         + "\n\n首次进港　按 1 至 7 选兵器，空格试招，按 Enter 确认。按 F1 查看接下来的任务。"
+        + "\n亲自守仓　按 F6 进南堤，按 Y 建常平仓，再回街区按 B。"
         + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"
         + "\n把 JSON 文件复制到新电脑，点东码头右上角的「导入存档」，核对角色与物资后再确认。"
         + "\n本地进度不会随下载自动转移。请把备份存放在游戏目录以外，妥善保管。"

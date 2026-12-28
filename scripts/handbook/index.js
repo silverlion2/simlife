@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const book = "FrostHarbor-Guide.html";
 const plate = /^screenshots\/[\w-]+\.(webp|png|jpg)$/;
 const art = new Map([
+  ["黑帆劫粮与守仓轮值", ["raid-brake", "让车轮绊住，侧击车轴"]],
   ["常平仓与七夜粮路", ["granary-quarter", "冬日当班的三级常平仓"]],
   ["在东码头选兵器", ["watchman", "一级剑盾骑士的正面护具"]],
   ["刚到霜港", ["gate-watch", "霜港广场与左下角的远征小窗"]],
@@ -26,7 +27,7 @@ const escape = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const two = (n) => String(n).padStart(2, "0");
 function sections(source) {
-  const list = [{ title: "铁门之冬", lines: [], id: "start" }];
+  const list = [{ title: "黑帆劫粮", lines: [], id: "start" }];
   for (const line of source.split(/\r?\n/)) {
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (!heading) list.at(-1).lines.push(line);
@@ -45,7 +46,7 @@ function render(lines, image) {
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
       .replace(
-        /(^|[\s「（、，])((?:[A-Z]|WASD|F\d{1,2}|Esc|Tab|Enter|Shift|Alt|Ctrl)[+＋]?(?=$|[\s。！？，、）」；/])|空格键?)/g,
+        /(^|[\s「（、，])((?:[A-Z]|WASD|Home|F\d{1,2}|Esc|Tab|Enter|Shift|Alt|Ctrl)[+＋]?(?=$|[\s。！？，、）」；/])|空格键?)/g,
         "$1<kbd>$2</kbd>",
       );
   const out = [];
@@ -114,7 +115,7 @@ function build(root, folder) {
   }
   let banner = "";
   if (parts[0].title.includes("霜港")) {
-    banner = `<img src="${use("screenshots/garrison-cover.webp", "霜冬的面包、城门与护送车队")}" alt="">`;
+    banner = `<img src="${use("screenshots/raid-break.webp", "铁角冲车在桥面解体")}" alt="">`;
   }
   const links = parts
     .slice(1)
@@ -126,8 +127,8 @@ function build(root, folder) {
   const quick = [];
   for (const [label, name] of [
     ["选兵器", "在东码头选兵器"],
-    ["打首领", "首领的第一招"],
     ["开粮仓", "常平仓与七夜粮路"],
+    ["拦冲车", "黑帆劫粮与守仓轮值"],
     ["守桥头", "南堤守城与军械坊"],
     ["换电脑与存档", "保存进度"],
   ]) {
@@ -149,7 +150,7 @@ function build(root, folder) {
       if (!i)
         return `<header>
        ${banner}
-       <div class="opening"><p>烬誓 · 霜港</p><h1>铁门之冬</h1>
+       <div class="opening"><p>烬誓 · 霜港</p><h1>${escape(parts[0].title.split("　").at(-1))}</h1>
        <div class="quick">${quick.join("")}</div></div>
        </header><div class="intro">${prose}</div>`;
       const shots = Array.from(
@@ -178,7 +179,7 @@ function build(root, folder) {
     return String(data[name]);
   });
   for (const url of pictures.keys()) {
-    const from = url === "screenshots/garrison-cover.webp" ? path.join(root, "assets/frost/winter.webp") : path.join(docs, url),
+    const from = path.join(docs, url),
       to = path.join(folder, url);
     assert(fs.lstatSync(from).isFile(), url);
     fs.mkdirSync(path.dirname(to), { recursive: true });
