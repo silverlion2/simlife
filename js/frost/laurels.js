@@ -195,8 +195,8 @@ Art.laurels = (() => {
     } else if (p.gate) {
       // Bolt into the two merlons, never the walkable road below.
       for (const d of sides) {
-        f.beam(steel, [d * 0.652, -1.864, -0.239], [d * 0.51, 0, -0.047], 0.054);
-        f.rod(bronze, d * 0.649, -1.757, -0.234, 0.139, 0.102, 0.139);
+        f.beam(steel, [d * 0.652, -1.958, -0.239], [d * 0.51, 0, -0.047], 0.054);
+        f.rod(bronze, d * 0.649, -1.851, -0.234, 0.139, 0.102, 0.139);
         f.rock(gold, d * 0.51, 0.091, -0.047, 0.088, 0.336, 0.088);
       }
     } else {
@@ -286,7 +286,7 @@ Art.laurels = (() => {
     for (const t of gates) {
       if (!t) continue;
       const { x, z } = B.point(t.at);
-      sites.push({ x, y: 6.538, z: z + 1.814, gate: true, at: t.at });
+      sites.push({ x, y: 6.632, z: z + 1.814, gate: true, at: t.at });
     }
     // Even a complete redevelopment may leave only the bridge standing.
     return sites.length ? sites : sides.map((d) => ({
