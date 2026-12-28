@@ -11,6 +11,35 @@ Art.curtain = ({ append, arch, flag, lantern, slates }) => {
     f.box(live ? glass : iron, x, y, z + 0.06, 0.093, 0.285, 0.03);
     f.box(trim, x, y + 0.028, z + 0.075, 0.267, 0.064, 0.028);
   };
+  function pennon(f, x, y, z, color) {
+    const cloth = canvas(color);
+    f.box(bronze, x, y, z, 0.447, 0.055, 0.067);
+    f.box(cloth, x, y - 0.458, z, 0.352, 0.889, 0.029);
+    for (const d of sides) {
+      f.box(trim, x + d * 0.149, y - 0.442, z + 0.016, 0.025, 0.87, 0.013);
+      f.box(trim, x + d * 0.065, y - 0.331, z + 0.021, 0.038, 0.211, 0.019, 0, 0, -d * 0.674);
+      f.box(cloth, x + d * 0.093, y - 0.897, z - 0.003, 0.119, 0.128, 0.025, 0, 0, pi / 4);
+    }
+  }
+  // The raised grille sits behind its stone jambs. Even the forged tips
+  // and winding bar leave a full 2.6 metres above the road.
+  function portcullis(f, live) {
+    f.box(post, 0, 3.016, 1.283, 2.399, 0.144, 0.126);
+    f.box(iron, 0, 3.361, 1.284, 2.114, 0.071, 0.103);
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.309;
+      f.box(iron, x, 3.276, 1.369, 0.069, 0.961, 0.077);
+      f.box(bronze, x, 2.826, 1.372, 0.098, 0.054, 0.111);
+      f.tip(iron, x, 2.719, 1.369, 0.137, 0.201, 0.142, pi);
+      f.rod(trim, x, 3.023, 1.421, 0.065, 0.039, 0.065, pi / 2);
+    }
+    for (const s of sides) {
+      const x = 1.296 * s;
+      f.box(bronze, x, 2.529, 1.774, 0.289, 0.114, 0.162);
+      for (const h of [2.333, 2.426]) f.box(iron, x, h, 1.711, 0.037, 0.161, 0.044);
+      if (live) lantern(f, x, 2.073, 1.711, 0.971);
+    }
+  }
   function flank(f, reach, color, live) {
     f.box(block, 0, 1.264, 0, 1.28, 2.4, 1.28);
     f.box(granite, 0, 0.373, 0, 1.476, 0.623, 1.476);
@@ -58,7 +87,9 @@ Art.curtain = ({ append, arch, flag, lantern, slates }) => {
         part.box(cut, 0, 2.473, 1.571, 2.852, 0.223, 0.578);
       } else {
         arch(part, ashlar, 0, 2.313, 1.506, 1.382, 0.264, 0.531);
+        portcullis(part, live);
         for (const side of sides) {
+          pennon(part, side * 1.196, 4.217, 1.813, color);
           part.box(block, side * 1.159, 3.376, 1.502, 0.554, 0.956, 0.434);
           part.box(granite, side * 0.742, 3.599, 1.498, 0.422, 0.451, 0.447);
           part.box(iron, side * 1.511, 1.568, 1.773, 0.129, 1.131, 0.052);
@@ -75,13 +106,13 @@ Art.curtain = ({ append, arch, flag, lantern, slates }) => {
       append(f, part, 0, 0, 0, 2 - i);
     }
     f.box(granite, 0, 3.931, 0, 3.41, 0.254, 3.403);
-    f.box(block, 0, 4.49, 0, 2.178, 0.885, 1.933);
+    f.box(block, 0, 4.633, 0, 2.178, 1.179, 1.933);
     for (const s of sides) for (const x of [-0.621, 0, 0.621]) {
-      f.box(dark, x, 4.629, s * 0.974, 0.283, 0.484, 0.036);
-      if (live) f.box(glass, x, 4.629, s * 0.998, 0.142, 0.347, 0.04);
+      f.box(dark, x, 4.882, s * 0.974, 0.283, 0.484, 0.036);
+      if (live) f.box(glass, x, 4.882, s * 0.998, 0.142, 0.347, 0.04);
     }
-    f.turn(slates[t.c], 0, 4.937, 0, [[0, 1.914], [0.219, 1.371], [0.794, 0.418], [0.855, 0]], 1, 4, 0, pi / 4);
-    flag(f, 0, 5.674, 0, 1.404, color);
+    f.turn(slates[t.c], 0, 5.229, 0, [[0, 1.914], [0.219, 1.371], [0.794, 0.418], [0.855, 0]], 1, 4, 0, pi / 4);
+    flag(f, 0, 5.966, 0, 1.404, color);
     if (live) lantern(f, 0, 3.301, 0, 1.131);
   }
   function tower(f, t, reach, live) {
@@ -104,6 +135,7 @@ Art.curtain = ({ append, arch, flag, lantern, slates }) => {
       if (live) bar.box(glass, 0, 3.796, 1.203, 0.101, 0.697, 0.034);
       bar.box(trim, 0, 4.257, 1.151, 0.293, 0.121, 0.16);
       bar.box(cut, 0, 3.374, 1.191, 0.291, 0.117, 0.192);
+      if (i % 3 === 1) pennon(bar, 0, 3.312, 1.309, B.colors[t.c]);
       if (i % 3 === 0) {
         const branch = (2 - i / 3 + 4) % 4;
         if (reach & (1 << branch)) {

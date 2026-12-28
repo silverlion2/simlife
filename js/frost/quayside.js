@@ -203,7 +203,7 @@ const FrostQuayside = (() => {
     const info = moving ? "将保留等级、住户和火险。" : spec.tip;
     const below = spec.waterfront ? "至少一格要临海" : "连接桥头 I1 的街道";
     if (F.fort(spec)) {
-      return heading(d.k, (moving ? "迁移" : "建造") + spec.name, "占地 1 × 1 · 自动接角") +
+      return heading(d.k, (moving ? "迁移" : "建造") + spec.name, "1 × 1 · 自动接角") +
         `<div class="sq-quote">${cost}</div>` + caption(spec.tip) +
         (d.k === F.gate ? btn("place:0", "先从桥头铺路　›", "wide") : "") + batteries(d) +
         (moving ? "" : title("旗色", B.paint[d.color]) + dots(d, d.color));
