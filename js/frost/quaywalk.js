@@ -111,6 +111,7 @@ const FrostQuayWalk = (() => {
     const air = w.steady ? 0 : Math.max(0, Math.min(1, (24 - range) / 6));
     if (air || u.breeze) (u.breeze ??= P.breeze(u.docks))(view.t, air);
     if (air) u.gateMotion = u.docks.userData.gateMotion;
+    Art.watchfire?.step(view, u, true);
     u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
     for (const person of u.life.children) {
       const v = person.userData.line;

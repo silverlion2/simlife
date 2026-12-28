@@ -641,7 +641,10 @@ Art.survey = (() => {
         : work.walks.filter(
             (m) => (m.from === selection.at || m.to === selection.at) && (!specific || specific === m.k),
           );
-      if (!routes.length && selection.linked) line(selection.walk.map(B.point), copper, 2.311, true);
+      // A gate's supply route runs underneath the portcullis. Keep the
+      // moving dash on requested layers, off the stone in a bare view.
+      if (!routes.length && selection.linked && (!B.curtain.fort(selection.t) || map || d.path))
+        line(selection.walk.map(B.point), copper, 2.311, true);
       for (const m of routes) {
         const way = Art.procession.route(net, m);
         if (m.k === 15) way.reverse();
@@ -767,10 +770,12 @@ Art.survey = (() => {
           for (const lamp of lights) lamp.layers.enable(8);
           gl.render(triangle, pass);
           camera.layers.set(8);
+          Art.watchfire?.background(v, buffer.texture, size);
           gl.autoClear = false;
           scene.background = null;
           gl.render(scene, camera);
         } finally {
+          Art.watchfire?.background(v);
           gl.setRenderTarget(oldTarget);
           gl.autoClear = clear;
           scene.background = sky;
@@ -803,6 +808,7 @@ Art.survey = (() => {
       return;
     }
     ghost(d);
+    Art.watchfire?.step(v, d);
     d.life.userData.advance(dt, v.t, d.camera, d.docks);
     v.seaTime.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);
