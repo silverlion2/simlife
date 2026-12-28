@@ -68,14 +68,20 @@ async function inspect(s) {
   const by = new Map(towers.map(({ at }) => [at, { hp: 57, supplied: true }]));
   const [west, middle, east] = Array.from(by.keys());
   q.sally = { r: { time: 3.25, by }, flameRevision: 1 };
+  q.sally.focus = 0;
+  q.sally.r.guards = [{ id:0, hp:57, x:1, z:-3, y:5.46 }];
   checkFire(3);
+  const focus = uniforms.sentry.value;
+  check(focus === same.children[0].material.uniforms.sentry.value && focus.w > .8 &&
+    close(focus.y, Art.parcels.worldY + 6.5), "lost sightline to the tower guard");
+  q.sally.focus = 2;
   const start = performance.now();
   for (let i = 0; i < 1200; i++) {
     v.t += 1 / 60;
     W.step(v, q);
   }
   const cpu = performance.now() - start;
-  check(same === rig() && uniforms.time.value === 3.25, "wind moved during tactical pause");
+  check(same === rig() && !focus.w && uniforms.time.value === 3.25, "wind moved during tactical pause");
   by.get(west).supplied = false;
   q.sally.flameRevision++;
   checkFire(2);

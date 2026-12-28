@@ -10,6 +10,8 @@ Art.watchfire = (() => {
     attribute vec4 grain;
     uniform float time;
     uniform float intensity;
+    uniform vec4 sentry;
+    varying vec4 gap;
     varying vec2 st;
     varying vec4 mark;
     void main() {
@@ -49,6 +51,10 @@ Art.watchfire = (() => {
       vec2 shift = position.xy * span * size;
       eye.xy += vec2(shift.x + shift.y * lean, shift.y);
       st = 2. * position.xy;
+      // Compare in metres on the view plane, independent of the
+      // framebuffer size, camera orbit, resolution and desktop scale.
+      gap = vec4(eye.xyz - (viewMatrix * vec4(sentry.xyz, 1.)).xyz,
+                 isOrthographic ? sentry.w : 0.);
       float farFade = isOrthographic ? 1. : 1. - smoothstep(23., 69., -eye.z);
       mark = vec4(type, seed, age, intensity * farFade);
       gl_Position = projectionMatrix * eye;
@@ -58,6 +64,7 @@ Art.watchfire = (() => {
     uniform float time;
     uniform sampler2D backdrop;
     uniform vec2 texel;
+    varying vec4 gap;
     varying vec2 st;
     varying vec4 mark;
     float noiseAt(vec2 p) {
@@ -106,11 +113,15 @@ Art.watchfire = (() => {
         tint = mix(vec3(1., .167, .021), vec3(1., .921, .488), rim * rim);
         fade = rim * life * (1.047 + .217 * sin(seed + age * 29.));
       }
+      if (gap.w > 0.) {
+        float h = length(gap.xy * vec2(1.42, .766));
+        fade *= 1. - gap.w * (1. - smoothstep(.412, .968, h)) * smoothstep(.04, .64, gap.z);
+      }
       gl_FragColor = vec4(tint, min(1., fade * mark.w));
       #include <colorspace_fragment>
     }
   `;
-  function plumes(pots, near, reduced) {
+  function plumes(pots, near, reduced, sentry) {
     const anchors = [], grains = [];
     for (const p of pots) {
       const rand = Art.random(3931 + p.id * 7949);
@@ -136,7 +147,7 @@ Art.watchfire = (() => {
     const material = new T.ShaderMaterial({
       defines: near ? { NEAR_FIRE: 1 } : {},
       uniforms: {
-        time: { value: 0 }, intensity: { value: 1 },
+        time: { value: 0 }, intensity: { value: 1 }, sentry: { value: sentry },
         backdrop: { value: null }, texel: { value: new T.Vector2() },
       },
       vertexShader, fragmentShader, transparent: true, depthWrite: false,
@@ -148,9 +159,10 @@ Art.watchfire = (() => {
   }
   function light(pots, near, low, reduced) {
     const rig = new T.Group();
-    const fire = Art.braziers(1, pots, low, 1, near);
+    const sentry = new T.Vector4(0, 0, 0, 0);
+    const fire = Art.braziers(1, pots, low, 1, near, sentry);
     fire.frustumCulled = false;
-    const air = plumes(pots, near, reduced);
+    const air = plumes(pots, near, reduced, sentry);
     rig.name = "南堤烽火";
     rig.add(fire, air);
     // Both shaders consume the actual world centres. The life group
@@ -211,6 +223,13 @@ Art.watchfire = (() => {
     }
     if (!state.rig) return;
     const t = reduced ? 0 : (siege?.time ?? v.t) % 4096;
+    // The firing step is outside the bowl. Only attenuate a foreground
+    // flame actually overlapping the selected soldier's silhouette.
+    const guard = siege?.guards?.find((u) => u.id === q.sally.focus);
+    const focus = state.air.sentry.value;
+    if (guard?.hp && guard.y >= 2.3)
+      focus.set(guard.x, guard.y + Art.parcels.worldY + 1.04, guard.z, .895);
+    else focus.w = 0;
     state.fire.userData.time.value = state.air.time.value = t;
     state.air.intensity.value = v.mood === 1 ? 0.935 : 1.12;
   }

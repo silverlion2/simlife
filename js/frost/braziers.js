@@ -18,6 +18,9 @@ Art.braziers = (({ T }) => {
   const fragmentShader = `
     uniform float now;
     uniform vec3 flank, core;
+    #if WATCH == 1
+      uniform vec4 sentry;
+    #endif
     varying vec3 front, centre;
     varying float localSize;
     vec2 hash(vec2 v) {
@@ -36,7 +39,9 @@ Art.braziers = (({ T }) => {
       vec3 ray=isOrthographic?-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)
         :normalize(centre+front*localSize-cameraPosition);
       vec3 halfBox=vec3(.788,1.014,.788);
-      vec3 farPt=(sign(ray)*halfBox-front)*sign(ray)/max(abs(ray),vec3(.00001));
+      // An axis-parallel ray stays inside that slab. Multiplying
+      // halfBox by sign(0) twice would incorrectly end the ray here.
+      vec3 farPt=(halfBox-front*sign(ray))/max(abs(ray),vec3(.00001));
       float span=min(farPt.x,min(farPt.y,farPt.z));
       float seed=dot(centre.xz,vec2(.221,.613));
       float tick=now*1.91+seed*5.144;
@@ -80,7 +85,15 @@ Art.braziers = (({ T }) => {
         opacity+=density*(1.-opacity);
       }
       if(opacity<.01)discard;
-      gl_FragColor=vec4(energy/opacity,.985*opacity);
+      float cover=1.;
+      #if WATCH == 1
+        if(sentry.w>0. && isOrthographic){
+          vec3 gap=mat3(viewMatrix)*(centre+front*localSize-sentry.xyz);
+          float h=length(gap.xy*vec2(1.42,.766));
+          cover=1.-sentry.w*(1.-smoothstep(.412,.968,h))*smoothstep(.04,.64,gap.z);
+        }
+      #endif
+      gl_FragColor=vec4(energy/opacity,.985*opacity*cover);
       #include <colorspace_fragment>
     }
   `;
@@ -89,19 +102,20 @@ Art.braziers = (({ T }) => {
     [0xff5216, 0xffdd83],
     [0xdb5515, 0xffebaf],
   ];
-  return function flames(zone, pots, lite, scale = 1, close = false) {
+  return function flames(zone, pots, lite, scale = 1, close = false, sentry = null) {
     const time = { value: 0 };
     const [rim, spark] = pigments[zone];
     const mat = new T.ShaderMaterial({
       uniforms: {
         now: time,
         scaleFire: { value: scale },
+        ...(sentry ? { sentry: { value: sentry } } : {}),
         flank: { value: new T.Color(rim).multiplyScalar(1.029) },
         core: { value: new T.Color(spark).multiplyScalar(1.521) },
       },
       vertexShader,
       fragmentShader,
-      defines: { STEPS: close ? (lite ? 11 : 21) : lite ? 7 : 14, CRESSET: close ? 1 : 0 },
+      defines: { STEPS: close ? (lite ? 11 : 21) : lite ? 7 : 14, CRESSET: close ? 1 : 0, WATCH: sentry ? 1 : 0 },
       transparent: true,
       depthWrite: false,
     });
