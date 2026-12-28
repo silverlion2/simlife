@@ -779,7 +779,7 @@ Object.assign(
     }
     // A screen-door cutaway keeps the gun and its launch point in place,
     // and doesn't require sorting transparent metal over the deck or actors.
-    function cutaway(live) {
+    function cutaway(live, occupied = false) {
       const shaded = new Map(),
         fade = { value: 0 },
         glows = [];
@@ -789,6 +789,10 @@ Object.assign(
           return;
         }
         if (!part.isMesh) return;
+        // Manned gates already fade as one assembly when an actor
+        // crosses behind them. Do not drill a second scenery cutaway
+        // into a soldier or leave its timber supports floating in F3.
+        if (occupied) part.userData.ownShutter = true;
         const source = part.material;
         let m = shaded.get(source);
         if (!m) {
@@ -961,8 +965,8 @@ Object.assign(
           model,
           crew,
           shutter,
-          fadeFence: cutaway(shutter),
-          fade: cutaway(live),
+          fadeFence: cutaway(shutter, !!crew),
+          fade: cutaway(live, !!crew),
           amount: 0,
           updated: null,
         });

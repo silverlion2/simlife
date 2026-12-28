@@ -176,6 +176,9 @@ const FrostGatewatch = (() => {
   }
   function target(g, lane, u) {
     const gate = lane.gate, reach = roles[u.role].reach;
+    // A direct click takes precedence over a camera lock, as for the
+    // hero's next swing. Never promote an automatic nearest enemy.
+    const marked = g.lock?.hp > 0 ? g.lock : g.sight;
     let victim = null, score = -Infinity;
     for (const e of g.enemies) {
       if (e.hp <= 0 || e.z > gate.z - 0.39) continue;
@@ -186,7 +189,7 @@ const FrostGatewatch = (() => {
         return e;
       }
       if (d > reach) continue;
-      const value = (lane.flag && e === g.sight ? 100 : 0) +
+      const value = (lane.flag && e === marked ? 100 : 0) +
         (e.kind === 1 ? 30 : 0) + (gate.id === e.lane ? 14 : 0) - d;
       if (value > score) {
         victim = e;

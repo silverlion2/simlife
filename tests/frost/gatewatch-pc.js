@@ -19,7 +19,13 @@ function train() {
   return days;
 }
 async function play({ context, origin, key, check, act, ready, saved, shot }) {
-  const s = train().at(-1);
+  const S = require("../../js/frost/saddlery");
+  const campaign = require("./homecoming").run(201, train().at(-1)), s = campaign.s;
+  const order = S.quote(campaign);
+  assert(S.perform(campaign, "order", order.ticket));
+  campaign.advance(s.time + Math.ceil(5000 * order.days * campaign.period));
+  assert(S.perform(campaign, "issue", S.quote(campaign).ticket));
+  assert(M.armed(s));
   s.time = Date.now();
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const p = await context.newPage();
@@ -67,6 +73,7 @@ async function play({ context, origin, key, check, act, ready, saved, shot }) {
   await measure("watch-table");
   await click("wallMuster");
   assert.equal(await p.locator(".guard-queue .sworn").count(), 6);
+  assert.match(await p.locator(".guard-pay").innerText(), /侧鳞披膊/);
   await fit(2, "archer");
   await fit(0, "shield");
   await fit(4, "timber");
@@ -85,6 +92,8 @@ async function play({ context, origin, key, check, act, ready, saved, shot }) {
   await click("wallRole:1", "wallBack", "wallRank:1", "wallGo");
   const active = "#wallWatch .guard-flags button";
   await p.waitForSelector(active + ":enabled");
+  assert(!M.armed(await saved(p)));
+  assert.match(await p.locator(".guard-flags").innerText(), /甲/);
   await press("F7");
   await p.waitForSelector('[data-act="urgeGate:1"].raised');
   await click("urgeGate:2");

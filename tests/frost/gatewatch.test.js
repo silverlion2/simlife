@@ -266,3 +266,20 @@ test("an issued side plate absorbs one actual cannon hit on an occupied gate, ne
   assert.equal(q.plateSaved, deflections[0].saved);
   assert(q.plateSaved > 0 && !q.plate);
 });
+
+test("a pennant honors a direct attack order before camera aim without granting automatic focus", () => {
+  for (const mode of ["auto", "camera", "click", "unguided"]) {
+    const g = field(city(1));
+    const [u] = active(g), [click, gun, focus] = g.enemies;
+    g.intro = 0;
+    Object.assign(click, { x: u.x + 3, z: u.z - 9 });
+    Object.assign(gun, { x: u.x, z: u.z - 9, kind: 1 });
+    Object.assign(focus, { x: u.x - 3, z: u.z - 9 });
+    if (mode !== "unguided") assert(M.urge(g, 1));
+    if (mode !== "auto") g.sight = focus;
+    if (mode === "click" || mode === "unguided") g.click(click);
+    M.step(g, 0.01);
+    const expected = mode === "camera" ? -3 : mode === "click" ? 3 : 0;
+    assert(Math.abs(u.yaw - Math.atan2(expected, -9)) < 1e-6, mode);
+  }
+});

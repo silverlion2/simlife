@@ -20,14 +20,14 @@ async function inspect() {
     const colors = new Set(finish.array);
     check(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), "non-finite actor");
     check(colors.has(Math.fround(1.12)) && colors.has(Math.fround(1.24)) && colors.has(-5) && colors.has(-1), "lost metal, links, hide or skin");
-    check(eye > 0.101 && eye < 0.118 && length < 0.251, "oversized head");
+    check(eye > 0.11 && eye < 0.12 && length < 0.251, "oversized head");
     let sole = Infinity;
     for (let i = 0; i < position.count; i++) sole = Math.min(sole, position.getY(i));
     check(Math.abs(sole) < 0.000001, "boot sole detached from platform");
     const ratio = (top.y - sole) / length;
     check(ratio >= 7.35 && ratio < 7.55, "standing proportions " + ratio);
     const triangles = geom.index.count / 3;
-    check(triangles < 48000, "overly dense uniform mesh");
+    check(triangles < 28000, "overly dense uniform mesh " + triangles);
     return { eyeToChin: +eye.toFixed(4), heads: +ratio.toFixed(2), triangles };
   };
   const g = new Frost.World(Frost.initial(0), () => {}, () => 0.5);
@@ -51,10 +51,33 @@ async function inspect() {
     Art.release(model);
   }
   check(new Set(preview.map((p) => p.triangles)).size === 3, "roles differ only by dye");
+  const identities = new Set();
+  for (let id = 0; id < 6; id++) {
+    const faces = new Set(), cuts = new Set();
+    for (const role of [0, 1, 2]) {
+      const model = Art.parapet.preview({ ...M.post(g.s, id), role });
+      const [body] = mounts(model);
+      const fit = measure(body);
+      const { parts } = body.userData.hitSurface, { head } = body.userData.head;
+      // Compare bind points before the hat rotates and casts its shadow.
+      const cheek = parts.filter((p) => p.joint.parent === head).sort((a, b) => b.p.length - a.p.length)[0];
+      const face = [fit.eyeToChin, cheek.p.length, Math.round(1e7 * cheek.p.reduce((s, n) => s + n * n, 0))].join("/");
+      faces.add(face);
+      identities.add(face);
+      cuts.add(fit.triangles);
+      Art.release(model);
+    }
+    check(faces.size === 1, "a new job changed a citizen's face");
+    check(cuts.size === 3, "a new duty failed to change the uniform");
+  }
+  check(identities.size === 6, "townsfolk share the same face");
   const fort = Art.defenses(g);
   const actors = mounts(fort);
   check(actors.length === 6, "missing duty positions");
   const q = g.siege.muster;
+  const banners = [];
+  fort.traverse((o) => { if (o.userData.wave) banners.push(o); });
+  check(banners.length === 6 && banners.every((f) => !f.visible), "signal hoisted without orders");
   for (const actor of actors) measure(actor);
   const archers = actors.filter((b) => b.userData.muzzle);
   check(archers.length === 3, "missing arbalests");
@@ -97,13 +120,31 @@ async function inspect() {
     }
   }
   check(releases === 15, "missed release frames " + releases);
+  for (const banner of banners) {
+    check(banner.visible, "command absent");
+    const { position, normal } = banner.children[0].geometry.attributes;
+    banner.userData.wave(3.3);
+    const old = position.array.slice();
+    banner.userData.wave(3.9);
+    const next = position.array;
+    let pinned = 0, moved = 0;
+    for (let k = 0; k < old.length; k += 3) {
+      if (Math.abs(old[k]) < 1e-6) {
+        check(old[k] === next[k] && old[k + 1] === next[k + 1] && old[k + 2] === next[k + 2], "loose seam");
+        pinned++;
+      } else if (Math.abs(old[k + 2] - next[k + 2]) > 0.023) moved++;
+    }
+    check(pinned && moved && normal.array.every(Number.isFinite), "frozen or folded signal");
+    banner.userData.wave(3.3);
+    check(old.every((v, k) => v === next[k]), "flag drift on a repeated frame");
+  }
   g.siege.gates[0].hp = 0;
   fort.userData.advance(g.time, g.h);
   const seen = [];
   fort.traverseVisible((o) => { if (actors.includes(o)) seen.push(o); });
   check(seen.length === 4, "lost posts are still occupied");
   Art.release(fort);
-  return { preview, frames, releases, muzzleError: worst };
+  return { preview, citizens: identities.size, signals: banners.length, frames, releases, muzzleError: worst };
 }
 if (require.main === module)
   run(inspect, "Gate sentries and moving release points").catch((e) => {

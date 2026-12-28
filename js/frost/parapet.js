@@ -93,8 +93,25 @@ Art.parapet = (() => {
     f.box(brass, 0, 1.004, 0.186, 0.103, 0.072, 0.023);
     f.box(lining, 0, 1.004, 0.201, 0.077, 0.049, 0.012);
     f.box(brass, 0.021, 1.004, 0.212, 0.076, 0.012, 0.012);
-    f.box(leather, -0.154, 0.968, 0.168, 0.127, 0.13, 0.077, 0.096, -0.47);
-    f.rock(brass, -0.178, 0.981, 0.211, 0.026, 0.025, 0.014);
+    const pouch = new Form();
+    pouch.turn(leather, 0, 0, 0, [[-0.071, 0.014], [-0.061, 0.054], [-0.037, 0.066],
+      [0.021, 0.067], [0.047, 0.053], [0.056, 0.004]], 0.687, 13);
+    pouch.turn(lining, 0, 0, 0, [[0.009, 0.071], [0.039, 0.067], [0.062, 0.041],
+      [0.069, 0.014]], 0.708, 13);
+    pouch.sweep(hide(0x795444), [[0, 0.073, -0.003, 0.013], [0, 0.056, 0.039, 0.012],
+      [0, 0.024, 0.049, 0.012], [0, -0.017, 0.048, 0.012]], 6);
+    pouch.orb(brass, 0, 0.001, 0.057, 0.021, 0.021, 0.015);
+    for (const side of sides) {
+      for (let i = 1; i <= 5; i++) {
+        const a = side * 0.257 * i;
+        pouch.beam(0xc29977, [sin(a) * 0.071, 0.015, cos(a) * 0.049],
+          [sin(a + 0.116) * 0.071, 0.015, cos(a + 0.116) * 0.049], 0.0038);
+      }
+      const x = side * 0.097;
+      f.sweep(leather, [[x, 1.034, 0.144, 0.013], [x, 1.023, 0.161, 0.016],
+        [x, 0.985, 0.169, 0.016], [x, 0.972, 0.152, 0.013]], 6);
+    }
+    mount(f.group, pouch, -0.151, 0.966, 0.165).rotation.y = -0.487;
     if (role === 1) {
       f.turn(hide(0x754532), 0, 0, 0, [[1.042, 0.206], [1.26, 0.24], [1.376, 0.225]], 0.836, 16);
       for (const d of sides) for (let i = 0; i < 4; i++) {
@@ -133,41 +150,74 @@ Art.parapet = (() => {
     }
     return f.bake();
   }
-  function helmet(role) {
-    const f = new Form(), face = complexion([0xb77350, 0x8b543d, 0xd59166][role]);
-    f.orb(face, 0, 0.112, 0, 0.211, 0.278, 0.227);
-    f.rock(face, 0, 0.066, 0.052, 0.183, 0.146, 0.15);
-    f.sweep(face, [[0, 0.15, 0.105, 0.012], [0, 0.084, 0.132, 0.021],
-      [0, 0.076, 0.121, 0.01]], 6);
+  // Six townsfolk serve at their own posts. Changing equipment keeps
+  // their complexion, brow, age and aperture, including under a visor.
+  const faces = [
+    [0xc58561, 0x2f2926, 0x917254, 0x473526],
+    [0xa05d41, 0x271a18, 0x7c4c42, 0x422b19],
+    [0xd79678, 0x452319, 0x8a4a30, 0x465c51],
+    [0xd98a67, 0x683829, 0xbb6c4a, 0x405266],
+    [0xad6d45, 0x6e6359, 0xb9a489, 0x57422a],
+    [0xc38856, 0x342522, 0x7b4c3b, 0x39352a],
+  ];
+  function helmet(role, id) {
+    const f = new Form(), face = new Form(), [skin, hair, shine, iris] = faces[id];
+    const palette = [complexion(skin), hair, shine, livery[role], 0xbb905b, 0x211c1c, iris];
+    const sculpture = Art.visage.sculpture(id);
+    Art.visage.face(face, id, palette, { eyes: face, brows: face, mouth: face, chin: face });
+    mount(f.group, face, 0, cheek, 0);
+    if ((id === 0 || id === 4) && role !== 2) {
+      for (const d of sides) {
+        f.sweep(Art.pelt(hair), [[d * 0.005, 0.058, 0.134, 0.007], [d * 0.032, 0.05, 0.124, 0.01],
+          [d * 0.053, 0.039, 0.114, 0.008], [d * 0.071, 0.026, 0.092, 0.002]], 6);
+        for (let i = 0; i < 10; i++) {
+          const t = (i + 0.5) / 10, x = d * t * 0.092;
+          const z = Math.sqrt(1 - t * t * 0.741) * 0.119;
+          f.sweep(Art.pelt(i % 3 ? hair : shine), [
+            [x, 0.009 + t * t * 0.037, z - 0.008, 0.009],
+            [x * 0.93, -0.008 + t * t * 0.028, z + 0.004, 0.011],
+            [x * 0.79, -0.032 + t * t * 0.026, z - 0.003, 0.009],
+            [x * 0.66, -0.047 + t * t * 0.036, z - 0.019, 0.001],
+          ], 5);
+        }
+      }
+    }
     for (const d of sides) {
-      f.rock(0x41251b, d * 0.043, 0.129, 0.109, 0.073, 0.019, 0.019, 0, 0, d * 0.117);
-      f.orb(0x271b1d, d * 0.045, cheek, 0.106, 0.034, 0.018, 0.014);
-      f.orb(0xd4bd89, d * 0.041, 0.115, 0.113, 0.009, 0.009, 0.006);
-      f.sweep(lining, [[d * 0.005, 0.062, 0.131, 0.011], [d * 0.043, 0.054, 0.121, 0.015],
-        [d * 0.073, 0.026, 0.092, 0.005]], 7);
-      f.rock(blue, d * 0.103, 0.079, 0.03, 0.047, 0.191, 0.162, -0.13);
-      f.rock(brass, d * 0.121, 0.117, 0.018, 0.021, 0.031, 0.031);
+      // The cheek guard turns away below the eye and clasps behind
+      // the ear. The rolled edge and rivets follow the same curvature.
+      f.orb(blue, d * 0.121, 0.074, 0.011, 0.054, 0.197, 0.154, -0.214);
+      f.sweep(brass, [[d * 0.133, 0.139, 0.047, 0.005], [d * 0.135, 0.083, 0.075, 0.005],
+        [d * 0.126, 0.029, 0.082, 0.006], [d * 0.12, -0.01, 0.065, 0.004]], 6);
+      f.orb(brass, d * 0.146, 0.114, 0.012, 0.015, 0.028, 0.028);
+      f.orb(brass, d * 0.145, 0.048, 0.023, 0.013, 0.021, 0.021);
     }
-    f.turn(0x462620, 0, 0, 0.052,
-      [[chin, 0.018], [-0.031, 0.047], [-0.012, 0.067], [0.017, 0.083], [0.039, 0.079]], 0.879, 16);
-    for (let j = -3; j <= 3; j++)
-      f.sweep(j % 2 ? 0x462620 : 0x392021, [[j * 0.018, 0.019, 0.121 - j * j * 0.0019, 0.012],
-        [j * 0.014, 0.001, 0.117 - j * j * 0.002, 0.009], [j * 0.009, chin, 0.083, 0.003]], 6);
-    f.rock(0x975c4a, 0, 0.038, 0.125, 0.058, 0.013, 0.014);
-    const brim = [0.146, 0.224, 0.157][role];
-    f.turn(blue, 0, 0, 0, [[0.132, brim], [0.155, 0.141], [0.212, 0.127],
-      [0.274, 0.089], [0.307, 0.02], [crown, 0.001]], 1.102, 18);
-    f.turn(brass, 0, 0, 0, [[0.126, brim], [0.137, brim + 0.005], [0.143, brim]], 1.102, 18);
-    f.turn(steel, 0, 0, 0, [[0.155, 0.144], [0.176, 0.142]], 1.102, 18);
-    for (const d of sides)
-      f.sweep(brass, [[0, 0.307, 0, 0.009], [d * 0.082, 0.278, 0.036, 0.009],
-        [d * 0.123, 0.219, 0.051, 0.009], [d * 0.132, 0.161, 0.06, 0.007]], 6);
+    const brim = [0.151, 0.206, 0.155][role];
+    f.turn(blue, 0, 0, 0, [[0.154, brim], [0.169, 0.145], [0.211, 0.136], [0.245, 0.121],
+      [0.274, 0.093], [0.297, 0.056], [0.307, 0.022], [crown, 0.001]], 1.102, 24);
+    f.turn(brass, 0, 0, 0, [[0.148, brim - 0.004], [0.151, brim + 0.002],
+      [0.158, brim + 0.003], [0.161, brim - 0.006]], 1.102, 24);
+    f.turn(dark, 0, 0, 0, [[0.165, 0.147], [0.178, 0.145]], 1.102, 24);
+    for (const d of sides) {
+      f.sweep(brass, [[0, 0.307, 0, 0.009], [d * 0.081, 0.28, 0.036, 0.007],
+        [d * 0.126, 0.219, 0.051, 0.006], [d * 0.134, 0.17, 0.06, 0.005]], 6);
+      for (let k = 0; k < 6; k++) {
+        const a = d * (0.173 + k * 0.472);
+        f.orb(brass, sin(a) * 0.146, 0.171, cos(a) * 0.161, 0.012, 0.012, 0.012);
+      }
+    }
     if (role === 2) {
-      f.rock(blue, 0, 0.061, 0.109, 0.198, 0.106, 0.094);
-      f.beam(brass, [0, 0.157, 0.158], [0, 0.018, 0.166], 0.016);
-      for (const d of sides) for (let j = 1; j < 4; j++)
-        f.box(lining, d * 0.023 * j, 0.058, 0.157 - 0.006 * j, 0.008, 0.039, 0.015);
+      f.turn(blue, 0, 0, 0, [[-0.013, 0.082], [0.011, 0.108], [0.057, 0.126],
+        [0.088, 0.131], [0.097, 0.128]], 1.234, 22);
+      f.sweep(brass, [[0, 0.175, 0.161, 0.009], [0, 0.079, 0.162, 0.012],
+        [0, 0.028, 0.148, 0.009], [0, -0.009, 0.108, 0.003]], 6);
+      for (const d of sides) for (let j = 1; j <= 4; j++) {
+        const a = d * 0.185 * j;
+        f.sweep(lining, [[0.13 * sin(a), 0.082, 0.16 * cos(a), 0.004],
+          [0.126 * sin(a), 0.057, 0.156 * cos(a), 0.006],
+          [0.119 * sin(a), 0.029, 0.147 * cos(a), 0.003]], 6);
+      }
     }
+    f.group.userData.eyeline = cheek + sculpture.eyes;
     if (role !== 1) {
       f.rod(brass, 0, 0.313, 0, 0.046, 0.059, 0.046);
       for (const d of sides)
@@ -213,13 +263,21 @@ Art.parapet = (() => {
       lower.sweep(role === 1 ? lining : steel, [[cos(a) * 0.072, 0.098, sin(a) * 0.077, 0.004],
         [cos(a) * 0.068, 0.152, sin(a) * 0.071, 0.005], [cos(a) * 0.051, 0.219, sin(a) * 0.054, 0.002]], 6);
     }
-    hand.orb(leather, 0, 0, 0, 0.124, 0.131, 0.157);
-    for (let i = 0; i < 4; i++)
-      hand.orb(i === 1 ? steel : blue, 0, 0.045 - i * 0.029, 0.042, 0.13, 0.037, 0.084);
-    hand.orb(leather, -d * 0.052, 0.037, 0.028, 0.057, 0.069, 0.101, 0.39);
+    hand.orb(leather, d * 0.015, 0, -0.022, 0.094, 0.131, 0.114);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.044 - i * 0.0277, length = 0.039 - Math.max(0, i - 1) * 0.004;
+      hand.sweep(leather, [[d * 0.039, y, -0.026, 0.018], [d * 0.047, y, 0.011, 0.017],
+        [d * 0.031, y, 0.044, 0.016], [-d * 0.014, y, 0.048, 0.014],
+        [-d * length, y, 0.019, 0.013], [-d * length, y, -0.014, 0.009]], 7);
+      hand.sweep(blue, [[d * 0.047, y, -0.021, 0.014], [d * 0.057, y, 0.014, 0.014],
+        [d * 0.042, y, 0.045, 0.015], [d * 0.009, y, 0.058, 0.01]], 6);
+      hand.rock(brass, d * 0.049, y, 0.055, 0.014, 0.014, 0.013);
+    }
+    hand.sweep(leather, [[-d * 0.009, 0.021, -0.043, 0.027], [-d * 0.04, 0.041, -0.018, 0.023],
+      [-d * 0.053, 0.03, 0.012, 0.019], [-d * 0.041, 0.005, 0.028, 0.012]], 8);
     const pad = mount(root, p), bicep = mount(root, upper), cuff = mount(root, lower), glove = mount(root, hand);
     const elbow = V(), line = V(), a = V(), b = V();
-    return (shoulder, grip) => {
+    return (shoulder, grip, tool) => {
       const len = max(0.001, line.subVectors(grip, shoulder).length());
       line.multiplyScalar(1 / len);
       // The outward pole keeps the lower arm below a heavy arbalest.
@@ -236,7 +294,9 @@ Art.parapet = (() => {
       cuff.scale.y = a.subVectors(grip, elbow).length() / 0.299;
       cuff.quaternion.setFromUnitVectors(up, a.normalize());
       glove.position.copy(grip);
-      glove.rotation.z = -0.27 * d;
+      glove.quaternion.copy(tool.quaternion);
+      glove.rotateZ(-0.107 * d);
+      if (!role) glove.rotateX(pi / 2);
     };
   }
   function shaft(f, z = 0) {
@@ -278,7 +338,7 @@ Art.parapet = (() => {
     pivot.add(muzzle);
     muzzle.position.z = platform.stock;
     root.userData.muzzle = muzzle;
-    const line = V();
+    const line = V(), grips = [pivot, pivot];
     return (u, yaw, kick, right, left) => {
       pivot.rotation.set(-u.pitch - kick * 0.12, yaw, 0, "YXZ");
       const slip = 0.083 * kick;
@@ -291,6 +351,7 @@ Art.parapet = (() => {
         cord.scale.y = line.length();
         cord.quaternion.setFromUnitVectors(up, line.normalize());
       }
+      return grips;
     };
   }
   function handTools(root, role) {
@@ -299,22 +360,43 @@ Art.parapet = (() => {
     f.rock(brass, 0, -0.154, 0, 0.079, 0.081, 0.074);
     if (guard) {
       f.rod(brass, 0, 0.136, 0, 0.066, 0.071, 0.066);
-      f.box(steel, 0, 0.145, 0, 0.263, 0.026, 0.051);
-      leaf(f, steel, blue, [0, 0.139, 0], [0, 0.87, 0], 0.041, brass, 0.24);
+      f.turn(dark, 0, 0.134, 0, [[-0.013, 0.026], [0.004, 0.041], [0.037, 0.038], [0.047, 0.031]], 0.701, 14);
+      const fuller = [[0.161, 0.032], [0.224, 0.034], [0.281, 0.028], [0.687, 0.021], [0.781, 0.018]];
+      for (const d of sides) {
+        f.sweep(brass, [[0, 0.146, 0, 0.023], [d * 0.054, 0.148, 0, 0.018],
+          [d * 0.108, 0.171, 0, 0.013], [d * 0.131, 0.159, 0, 0.009]], 8);
+        f.orb(blue, d * 0.129, 0.158, 0, 0.027, 0.032, 0.029);
+        for (const k of sides) {
+          for (let i = 1; i < fuller.length; i++) {
+            const [y, a] = fuller[i - 1], [h, b] = fuller[i];
+            const points = [[d * a, y, 0], [d * b, h, 0], [0, h, k * b * 0.531], [0, y, k * a * 0.531]];
+            f.face(d * k > 0 ? steel : alloy(0x7092ac), d * k > 0 ? points : points.reverse());
+          }
+          f.face(steel, [[d * 0.018, 0.781, 0], [0, 0.87, 0], [0, 0.781, k * 0.0095]]);
+        }
+      }
+      f.sweep(dark, [[0, 0.181, 0.017, 0.002], [0, 0.252, 0.016, 0.005],
+        [0, 0.658, 0.011, 0.003], [0, 0.734, 0.01, 0.001]], 5);
+      leaf(f, edge, brass, [0, 0.139, 0.027], [0, 0.253, 0.017], 0.023);
       a.rod(oak, 0, 0, 0, 0.043, 0.224, 0.043);
       a.box(leather, 0, 0, 0.071, 0.078, 0.205, 0.051);
-      const panel = [[-0.527, 0.008], [-0.329, 0.201], [0.279, 0.289], [0.387, 0.029]];
+      const panel = [[-0.527, 0.009, 0.169], [-0.329, 0.201, 0.107], [0.279, 0.289, 0.089], [0.387, 0.018, 0.166]];
+      a.sweep(brass, [[0, -0.535, 0.169, 0.006], [0, -0.329, 0.175, 0.011],
+        [0, 0.297, 0.175, 0.013], [0, 0.388, 0.166, 0.019]], 7);
+      leaf(a, edge, brass, [0, 0.313, 0.18], [0, 0.418, 0.166], 0.037);
       for (const d of sides) {
         for (let i = 1; i < panel.length; i++) {
           const [y, x] = panel[i - 1], [h, w] = panel[i];
-          const left = [d * x, y, 0.089], right = [d * w, h, 0.089];
+          const left = [d * x, y, panel[i - 1][2]], right = [d * w, h, panel[i][2]];
           a.face(lacquer(livery[2]), [[0, y, 0.173], left, right, [0, h, 0.173]]);
           a.beam(brass, left, right, 0.031);
+          a.rock(brass, left[0], y, left[2], 0.037, 0.036, 0.038);
+          if (i === panel.length - 1) a.rock(brass, right[0], h, right[2], 0.037, 0.037, 0.038);
         }
         a.beam(edge, [0, -0.174, 0.181], [d * 0.17, 0.133, 0.121], 0.029);
         a.beam(edge, [d * 0.17, 0.133, 0.121], [d * 0.079, 0.105, 0.149], 0.026);
-        for (let j = 0; j < 4; j++)
-          a.rock(brass, d * (0.232 - j * 0.013), 0.19 - 0.115 * j, 0.121, 0.023, 0.023, 0.021);
+        for (let j = 0; j < 5; j++)
+          a.rock(brass, d * (0.228 - j * 0.015), 0.19 - 0.107 * j, 0.111 + j * 0.004, 0.016, 0.016, 0.012);
       }
       a.rod(brass, 0, -0.038, 0.181, 0.162, 0.055, 0.162, pi / 2);
       a.rock(blue, 0, -0.038, 0.224, 0.142, 0.146, 0.097);
@@ -331,7 +413,7 @@ Art.parapet = (() => {
       a.sweep(steel, [[0, 0.21, 0, 0.024], [0, 0.298, 0.061, 0.026],
         [0, 0.279, 0.127, 0.023], [0, 0.223, 0.144, 0.004]], 7);
     }
-    const sword = mount(root, f), board = mount(root, a);
+    const sword = mount(root, f), board = mount(root, a), grips = [sword, board];
     return (u, yaw, kick, right, left) => {
       const effort = u.lift;
       right.set(-0.269, rise + 1.003 + (guard ? 0.094 : 0.321) * effort, 0.289 + effort * 0.054);
@@ -341,13 +423,14 @@ Art.parapet = (() => {
       sword.rotation.set(guard ? 0.744 - 0.193 * effort : 0.876 - 1.177 * effort + kick, 0, 0.213);
       board.position.copy(left);
       board.rotation.set((guard ? -0.182 : -0.42) + effort * 0.186 + kick * 0.199, guard ? 0.458 - effort * 0.439 : 0, 0);
+      return grips;
     };
   }
   function soldier(u) {
     const { role } = u;
     const base = new Form();
     boots(base);
-    const body = new T.Group(), legs = base.bake(), spine = coat(role), head = helmet(role);
+    const body = new T.Group(), legs = base.bake(), spine = coat(role), head = helmet(role, u.id);
     legs.scale.y = 1 + rise / 0.934;
     spine.scale.set(0.918, 1, 0.965);
     head.scale.setScalar(headScale);
@@ -355,7 +438,7 @@ Art.parapet = (() => {
     body.add(legs, spine);
     spine.add(head);
     head.position.set(0, 1.501, 0.008);
-    body.userData.head = { head, crown, cheek, chin };
+    body.userData.head = { head, crown, cheek: head.userData.eyeline, chin };
     const arms = sides.map((d) => arm(body, role, d));
     const pose = role ? handTools(body, role) : crossbow(body);
     const bake = Art.articulate(body, true);
@@ -367,10 +450,10 @@ Art.parapet = (() => {
       spine.rotation.set(0.021 * u.lift - kick * 0.033, yaw * 0.586, 0);
       spine.position.y = rise + breathing * 0.005;
       head.rotation.set(-u.pitch * 0.537 + breathing * 0.026, yaw * 0.38 + 0.058 * breathing, 0);
-      pose(u, yaw, kick, right, left);
+      const grips = pose(u, yaw, kick, right, left);
       for (let i = 0; i < 2; i++) {
         shoulder.set(sides[i] * 0.207, 1.348, 0).applyQuaternion(spine.quaternion).add(spine.position);
-        arms[i](shoulder, i ? left : right);
+        arms[i](shoulder, i ? left : right, grips[i]);
       }
       bake();
     };
@@ -450,20 +533,50 @@ Art.parapet = (() => {
       f.box(timber, x, floor - 0.167, z + d * 0.321, 1.074, 0.137, 0.166);
       f.rock(brass, x + u.d * 0.541, floor - 0.163, z + d * 0.321, 0.049, 0.083, 0.066);
     }
-    for (let j = -2; j <= 2; j++)
-      f.box(timber, x + j * 0.19, floor - 0.044, z, 0.183, 0.087, 0.972);
-    for (const d of sides) {
-      const lip = x + u.d * 0.439;
-      f.box(dark, lip, floor + 0.236, z + d * 0.436, 0.076, 0.684, 0.077);
-      f.rod(brass, lip, floor + 0.593, z + d * 0.436, 0.117, 0.077, 0.117);
+    for (let j = -2; j <= 2; j++) {
+      const dx = x + j * 0.19;
+      f.box(timber, dx, floor - 0.044, z, 0.183, 0.087, 0.972);
+      for (const d of sides) f.rod(brass, dx, floor, z + d * 0.306, 0.032, 0.006, 0.032);
     }
-    f.box(oak, x + u.d * 0.441, floor + 0.487, z, 0.097, 0.099, 0.967);
-    f.box(dark, x, floor + 0.053, z - 0.454, 0.963, 0.159, 0.077);
-    f.box(livery[u.role], x, floor - 0.113, z - 0.505, 0.639, 0.443, 0.048);
-    for (const d of sides) f.box(brass, x + d * 0.298, floor - 0.113, z - 0.535, 0.016, 0.431, 0.016);
-    f.box(dark, x, floor - 0.118, z - 0.551, 0.235, 0.235, 0.035, 0, 0, pi / 4);
-    f.box(brass, x, floor - 0.118, z - 0.574, 0.174, 0.174, 0.025, 0, 0, pi / 4);
-    f.rock(lit([0x87fbd8, 0xffae59, 0x81beff][u.role]), x, floor - 0.113, z - 0.596, 0.113, 0.16, 0.052);
+    const lip = x + u.d * 0.439;
+    for (const d of sides) {
+      const h = z + d * 0.436;
+      f.box(timber, lip, floor + 0.247, h, 0.081, 0.692, 0.082);
+      for (const y of [0.067, 0.452]) {
+        f.box(dark, lip, floor + y, h, 0.108, 0.093, 0.11);
+        f.orb(brass, lip + u.d * 0.051, floor + y, h, 0.029, 0.04, 0.035);
+        f.orb(brass, lip, floor + y, h - 0.054, 0.033, 0.035, 0.02);
+      }
+      f.turn(brass, lip, floor + 0.574, h, [[-0.021, 0.056], [0, 0.061], [0.027, 0.054],
+        [0.041, 0.036], [0.067, 0.024], [0.084, 0.001]], 1, 12);
+      f.beam(timber, [lip, floor + 0.076, h], [lip, floor + 0.439, z + d * 0.178], 0.043);
+      f.box(dark, x + d * 0.416, floor - 0.011, z - 0.445, 0.084, 0.232, 0.084);
+      f.orb(brass, x + d * 0.416, floor + 0.033, z - 0.493, 0.039, 0.041, 0.029);
+    }
+    f.box(timber, lip, floor + 0.487, z, 0.097, 0.099, 0.967);
+    f.box(dark, x, floor + 0.018, z - 0.443, 0.963, 0.126, 0.077);
+    f.box(brass, x, floor + 0.076, z - 0.445, 0.965, 0.012, 0.081);
+    // Thick dyed leather over a timber rail. A fluted heraldic drop
+    // makes the post readable from the opposite end of the causeway.
+    const tab = [x, floor - 0.403, z - 0.517];
+    for (const d of sides) {
+      const h = [x + d * 0.338, floor + 0.046, z - 0.492];
+      const bottom = [h[0], floor - 0.272, z - 0.523];
+      const center = [x, floor + 0.046, z - 0.518];
+      f.face(livery[u.role], [tab, center, h, bottom]);
+      f.beam(brass, h, bottom, 0.023);
+      f.beam(brass, bottom, tab, 0.023);
+      f.beam(brass, center, h, 0.018);
+      for (let k = 0; k < 3; k++)
+        f.rock(brass, x + d * 0.279, floor - 0.029 - k * 0.096, z - 0.515 - k * 0.008, 0.032, 0.031, 0.03);
+      f.sweep(brass, [[x + d * 0.197, floor - 0.022, z - 0.523, 0.007],
+        [x + d * 0.114, floor - 0.099, z - 0.538, 0.012],
+        [x + d * 0.193, floor - 0.233, z - 0.535, 0.006]], 5);
+    }
+    f.rod(dark, x, floor - 0.137, z - 0.523, 0.214, 0.046, 0.214, pi / 2);
+    f.hoop(brass, x, floor - 0.137, z - 0.55, 0.098, 0.012);
+    f.rock(brass, x, floor - 0.137, z - 0.573, 0.145, 0.247, 0.063);
+    f.rock(lit([0x87fbd8, 0xffae59, 0x81beff][u.role]), x, floor - 0.137, z - 0.592, 0.083, 0.146, 0.043);
   }
   // A backed shutter distributes the impulse over the two iron
   // straps rather than raising a second collider in front of the hero.
@@ -480,28 +593,76 @@ Art.parapet = (() => {
     f.rock(lit(0x89dfff), 0, 0.571, -0.171, 0.172, 0.297, 0.128);
     return mount(root, f, 0, 0, -setback - 0.154);
   }
+  // The signal travels from the mast to two free tails. Each horizontal
+  // seam has a fixed length. Integrate the tangent of the cloth from
+  // that pinned seam so gusts cannot stretch the fabric like rubber.
+  function pennant(pole, u) {
+    const fabric = new Form(), rows = 12, columns = 17, width = 0.789;
+    const pattern = (i, j) => {
+      const edge = Math.abs(j / rows - 0.5) * 2;
+      const cut = 0.577 + 0.423 * edge;
+      // Follow the diagonal of the pointing stripe with the weave.
+      // A colour change on square cells would leave a staircase.
+      const band = 0.221 + 0.332 * edge;
+      const s = i <= 2 ? i * 0.041
+        : i < 9 ? 0.082 + (band - 0.104) * (i - 2) / 7
+        : i <= 12 ? band - 0.022 + (i - 9) * 0.024
+        : i < 15 ? band + 0.05 + (cut - 0.102 - band) * (i - 12) / 3
+        : cut - 0.026 * (columns - i);
+      return [u.d * width * s, 0.212 + 0.513 * j / rows, 0];
+    };
+    for (let i = 0; i < columns; i++) {
+      for (let j = 0; j < rows; j++) {
+        const y = min(j, rows - j - 1);
+        const gold = i === 0 || y === 0 || i === 10 || i === 11 || i === 15;
+        const hue = gold ? 0xecbd65 : i === 1 || y === 1 || i === 9 ? 0x722015 : 0xb12519;
+        const points = [pattern(i, j), pattern(i + 1, j), pattern(i + 1, j + 1), pattern(i, j + 1)];
+        fabric.face(hue, u.d > 0 ? points : points.reverse());
+      }
+    }
+    const flag = mount(pole, fabric), geom = flag.children[0].geometry;
+    const position = geom.attributes.position, ref = position.array.slice();
+    position.setUsage(T.DynamicDrawUsage);
+    geom.attributes.normal.setUsage(T.DynamicDrawUsage);
+    geom.boundingSphere = new T.Sphere(V(0, 0.47, 0), 1);
+    const n = 32, xs = new Float32Array(n + 1), zs = new Float32Array(n + 1);
+    flag.userData.wave = (t) => {
+      const turn = t * 8.38 + u.id * 0.83;
+      const gust = 0.648 + 0.102 * sin(t * 4.234);
+      for (let i = 1; i <= n; i++) {
+        const a = 0.215 + gust * sin((i * 9.9) / n - turn);
+        xs[i] = xs[i - 1] + width / n * cos(a);
+        zs[i] = zs[i - 1] + width / n * sin(a);
+      }
+      for (let k = 0; k < position.count; k++) {
+        const y = ref[k * 3 + 1], r = min(1, Math.abs(ref[k * 3]) / width);
+        const a = r * n, j = min(n - 1, Math.floor(a));
+        const bend = (0.46 - y) * r * 0.481 * sin(6.842 * r - turn);
+        position.setXYZ(k,
+          u.d * (xs[j] + (xs[j + 1] - xs[j]) * (a - j)),
+          y - 0.072 * r * r + 0.031 * r * sin(r * 5.64 - turn * 0.773),
+          zs[j] + (zs[j + 1] - zs[j]) * (a - j) + bend);
+      }
+      position.needsUpdate = true;
+      geom.computeVertexNormals();
+    };
+    return flag;
+  }
   function install(root, lane, setback) {
     if (!lane?.crew.length) return null;
     const base = new Form();
-    const ownCutaway = (piece) => {
-      // These elevated actors and the planks under their feet already
-      // fade with their own gate. The generic scenery cut would slice
-      // a hole through an archer during a portrait or pursuit pan.
-      piece.traverse((o) => { if (o.isMesh) o.userData.ownShutter = true; });
-      return piece;
-    };
     const keeper = lane.crew.some((u) => u.role === 2) ? brace(root, setback) : null;
     const posts = lane.crew.map((u) => {
       const body = soldier(u), dx = u.x - lane.gate.x, z = platform.z - setback;
       platformBeam(base, u, dx, z);
       body.position.set(dx, platform.y, z);
       body.rotation.y = pi;
-      root.add(ownCutaway(body));
+      root.add(body);
       let timberRack = null;
       if (u.role === 1) {
         timberRack = log(u.half);
         timberRack.position.set(u.timberX - lane.gate.x, timber.y, timber.z - setback);
-        root.add(ownCutaway(timberRack));
+        root.add(timberRack);
         for (const d of sides) {
           const x = timberRack.position.x + d * (u.half - 0.106);
           base.beam(dark, [x, 1.311, -setback - 0.083], [x, 1.676, timberRack.position.z - 0.139], 0.087);
@@ -509,29 +670,23 @@ Art.parapet = (() => {
         }
       }
       const standard = new Form();
-      standard.box(brass, 0, 0.071, 0, 0.059, 1.568, 0.059);
-      standard.tip(edge, 0, 0.884, 0, 0.124, 0.25, 0.124);
+      standard.rod(oak, 0, 0.026, 0, 0.051, 1.573, 0.051);
+      standard.turn(brass, 0, 0, 0, [[0.709, 0.031], [0.762, 0.031], [0.769, 0.049],
+        [0.781, 0.052], [0.798, 0.034], [0.823, 0.019]], 1, 12);
+      leaf(standard, edge, brass, [0, 0.803, 0], [0, 1.035, 0], 0.057, null, 0.379);
+      for (const y of [-0.193, 0.231, 0.458, 0.693])
+        standard.rod(brass, 0, y, 0, 0.063, 0.043, 0.063);
       const pole = mount(root, standard, dx + u.d * 0.438, platform.y + 0.791, z + 0.447);
-      const cloth = new Form(), end = u.d * 0.764;
-      for (const h of [0.221, 0.691])
-        cloth.face(0xb22919, [[0, h, 0], [end, h, 0], [0, 0.456, 0.069]]);
-      cloth.face(0xeb8e2e, [[end, 0.221, 0], [end * 0.583, 0.456, 0.017],
-        [end, 0.691, 0], [0, 0.456, 0.069]]);
-      cloth.beam(edge, [0, 0.691, 0], [end, 0.691, 0], 0.019);
-      const flag = mount(pole, cloth);
-      ownCutaway(pole);
+      const flag = pennant(pole, u);
       return { u, body, flag, timberRack };
     });
-    root.add(ownCutaway(base.bake()));
+    root.add(base.bake());
     const update = (t) => {
       let raised = 0, kick = 0;
       for (const { u, body, flag, timberRack } of posts) {
         body.userData.pose(t);
         flag.visible = lane.flag > 0;
-        if (flag.visible) {
-          flag.rotation.y = u.d * (0.321 + 0.206 * sin(t * 13.314));
-          flag.scale.x = 0.73 + 0.21 * sin(t * 8.427 + u.id);
-        }
+        if (flag.visible) flag.userData.wave(t);
         if (timberRack) {
           timberRack.visible = u.recovery < 0.716 && !u.recoil;
           timberRack.position.y = timber.y - 0.337 * ease(u.recovery / 0.716);
