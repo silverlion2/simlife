@@ -219,6 +219,7 @@ const FrostCivic = (() => {
       !c ||
       c.version !== 1 ||
       typeof c.open !== "boolean" ||
+      (c.comfort !== undefined && typeof c.comfort !== "boolean") ||
       !wheel.valid(s) ||
       !edict.valid(s) ||
       !winter.valid(s) ||
@@ -258,6 +259,16 @@ const FrostCivic = (() => {
         !["tax", "sales", "thirsty", "hungry", "served", "happy"].every((k) => ok(last[k])))
     )
       return false;
+    const receipt = c.edict?.last;
+    if (receipt && receipt.relief !== last?.relief) return false;
+    if (last?.relief !== undefined &&
+        (!ok(last.relief, 2) || !last.relief || !c.day ||
+         last.relief > last.used[1] || last.relief > last.harvest[1] ||
+         (receipt && last.harvest[1] !== receipt.baked + (c.south?.last?.bread || 0) + last.relief))) return false;
+    if (last?.reliefCut !== undefined &&
+        (!ok(last.reliefCut, 3) || !last.reliefCut ||
+         ((last.reliefCut & 1) && receipt?.half !== 1) ||
+         ((last.reliefCut & 2) && c.south?.last?.supper?.half !== 1))) return false;
     if (
       !c.open &&
       (c.day ||
@@ -283,6 +294,12 @@ const FrostCivic = (() => {
     return true;
   }
   const openingGoods = () => [6, 6, 4, 2, 4, 2, 4, 3];
+  function comfort(g, on) {
+    const c = g.s.civic;
+    if (!g.town || g.result || typeof on !== "boolean" || on === !!c.comfort) return false;
+    c.comfort = on;
+    return true;
+  }
   function found(g) {
     const c = g.s.civic;
     if (!g.town || c.open) return false;
@@ -409,6 +426,40 @@ const FrostCivic = (() => {
     const base = fares[i] + extra;
     return { buy: base + 3, sell: Math.floor((base - 1) * (c.works[2] ? 1.3 : 1)) };
   }
+  // The two kitchens share a two-loaf allowance. Open a loaf only at a
+  // reachable table which still lacks a first course after normal deliveries.
+  // The sole possible leftover at each counter is never a saleable good.
+  // Tag that half so it cannot count as a delivery or a quest on a later day.
+  function kitchen(c, out, bank) {
+    let carried = !!(c.last?.reliefCut & bank);
+    if (!carried && !c.comfort) return null;
+    let cut = 0, opened = 0;
+    function serve(plate, basic, reachable, held = 0) {
+      const prior = carried && plate.bread ? 0.5 : 0;
+      if (prior) carried = false;
+      const gap = Math.min(plate.need, basic) - plate.food;
+      let issued = 0;
+      if (gap > 0 && reachable && c.comfort && c.goods[1] + c.goods[6] <= held) {
+        const whole = Math.min(2 - (out.relief || 0), Math.ceil(gap - cut));
+        if (whole) {
+          opened += whole;
+          out.relief = (out.relief || 0) + whole;
+          out.harvest[1] += whole;
+          out.used[1] += whole;
+        }
+        issued = Math.min(gap, whole + cut);
+        cut += whole - issued;
+        plate.bread += issued;
+        plate.food += issued;
+      }
+      return { prior, issued };
+    }
+    function close() {
+      if (cut || carried) out.reliefCut = (out.reliefCut || 0) | bank;
+      return { opened, cut };
+    }
+    return { serve, close };
+  }
   // Use receipts from working copies to show the effect of changing supply,
   // crossing an avenue, higher taxes or production priorities at the next shift.
   function settle(
@@ -424,7 +475,7 @@ const FrostCivic = (() => {
     const out = emptyDay(),
       stock = c.goods, receipt = edict.open(s, team);
     const ledgers =
-      /** @type {Array<{site:number,food:number,need:number,bread:number,fish:number,extra:number[],tax:number,delta:number,missing:string[]}>} */ ([]);
+      /** @type {Array<{site:number,food:number,need:number,bread:number,fish:number,extra:number[],tax:number,delta:number,missing:string[],relief?:number}>} */ ([]);
     const produce = (i, n) => {
       const credit = clip(n, 0, Math.max(0, team.capacity - stock[i]));
       stock[i] += credit;
@@ -476,12 +527,18 @@ const FrostCivic = (() => {
     const housing = team.housing.sort((a, b) => a.site - b.site);
     const start = c.day % Math.max(1, housing.length);
     const courses = edict.courses(c, receipt, take, housing, market, start);
+    const table = kitchen(c, out, 1);
+    let neighborMeals = 0;
     for (let j = 0; j < housing.length; j++) {
       const home = housing[(start + j) % housing.length];
       const site = home.site,
         tier = band(home),
         source = market[site];
-      const { need, bread, fish, food } = courses?.[j] ?? edict.dine(c, receipt, take, Math.ceil(home.level / 2), !!source, j);
+      const basicNeed = Math.ceil(home.level / 2);
+      const meal = courses?.[j] ?? edict.dine(c, receipt, take, basicNeed, !!source, j);
+      const aid = table?.serve(meal, basicNeed, !!source);
+      const relief = aid ? aid.issued + aid.prior : 0;
+      const { need, bread, fish, food } = meal;
       const basic = !!water[site] && food === need;
       const missing = /** @type {string[]} */ ([]);
       if (!water[site]) {
@@ -525,7 +582,10 @@ const FrostCivic = (() => {
         }
       }
       if (source?.main) out.served++;
-      if (satisfied) out.happy++;
+      if (satisfied) {
+        out.happy++;
+        if (!relief) neighborMeals++;
+      }
       const emergency = watch.running(s) && watch.closed(home);
       if (emergency) missing.push(watch.services[watch.crisis(home)].alarm + "停税");
       const tax = edict.assess(c,
@@ -538,10 +598,17 @@ const FrostCivic = (() => {
       // Moderate one-day shortfalls. No rank requires a permanent worker
       // slot and the basic building level never decreases.
       const floor = basic ? (tier >= 2 && source?.main && !missing.includes(goods[3]) ? 8 : 4) : 0;
-      const delta = satisfied ? gain : Math.max(floor - standing, basic ? -1 : -2);
+      const loss = basic || (c.comfort && food < need) ? 1 : 2;
+      const delta = satisfied ? gain : Math.max(floor - standing, -loss);
       home.standing = clip(standing + delta, 0, 15);
       if (receipt) receipt.plates.push({ site, food, need, bread, fish, tax, dry: !water[site], market: !!source });
-      if (details) ledgers.push({ site, food, need, bread, fish, extra, tax, delta: home.standing - standing, missing });
+      if (details) ledgers.push({ site, food, need, bread, fish, extra, tax, delta: home.standing - standing, missing,
+        ...(relief && { relief }) });
+    }
+    if (table) {
+      const { opened, cut } = table.close();
+      if (receipt) receipt.civil[0] += opened;
+      if (cut) c.edict.half = 1;
     }
     const joint = !!(receipt?.joint && sectors?.fort?.live);
     const gross = out.tax;
@@ -549,7 +616,9 @@ const FrostCivic = (() => {
       larder.troops(c,stores,receipt,gross);
       edict.levy(c, receipt, take, out);
     }
-    const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out, shift,stores) : null;
+    const south = sectors
+      ? borough.settle(c, sectors, team.free, season(c), team.capacity, out, shift, stores, kitchen(c, out, 2))
+      : null;
     if (receipt && joint && south) {
       // With a supplied gatehouse, both wards eat before the watch.
       // The south's credited household levy is a ceiling, never income
@@ -588,8 +657,10 @@ const FrostCivic = (() => {
     // determine the next customer, including after bulk offline settlement.
     delete c.manifests;
     if (c.convoy) convoy.tick(c, convoy.access(s, team.level(14), south), team.capacity);
-    neighbors.record(s, "bake", out.harvest[1]);
-    neighbors.record(s, "happy", out.happy);
+    const relief = out["relief"] || 0;
+    if (receipt && relief) Object.assign(receipt, { relief });
+    neighbors.record(s, "bake", out.harvest[1] - relief);
+    neighbors.record(s, "happy", neighborMeals);
     c.last = out;
     edict.close(c, receipt, out, team);
     return { out, ledgers, patrol, oldTown, south: details ? south : null };
@@ -599,12 +670,15 @@ const FrostCivic = (() => {
   // each day boundary. A late route switch cannot relabel earlier receipts.
   const room = (s) =>
     24 + 8 * s.buildings[0].level + s.buildings.reduce((n, b) => n + (b.type === 14 ? 24 * b.level : 0), 0);
-  function advance(s, route, n, details = false) {
+  function advance(s, route, n, details = false, drawing = false) {
     const c = s.civic;
     if (!c.open || !ok(route, 3) || !ok(n) || !n) return null;
-    const roads = c.tick + n >= pace ? roadMap(c.paving) : null;
+    // Comfort stops the town clock only while actively drawing. Caravan
+    // deliveries are real and retain their route and warehouse limits.
+    const hold = drawing && !!c.comfort;
+    const roads = !hold && c.tick + n >= pace ? roadMap(c.paving) : null;
     const sectors = roads && c.south ? borough.network(c.south.tiles) : null;
-    return dispatch(s, route, n, details, roads, sectors);
+    return dispatch(s, route, n, details, roads, sectors, hold);
   }
   // The season chart follows several days of the same layout. The road
   // graphs are constant. Staffing, emergencies, festivals and stock are
@@ -621,7 +695,7 @@ const FrostCivic = (() => {
     }
     return { next, roads, arrive };
   }
-  function dispatch(s, route, n, details, roads, sectors) {
+  function dispatch(s, route, n, details, roads, sectors, hold = false) {
     const c = s.civic,
       kind = routeGoods[route],
       limit = room(s);
@@ -635,7 +709,7 @@ const FrostCivic = (() => {
       received += amount;
       c.goods[kind] += amount;
       n -= step;
-      c.tick += step;
+      if (!hold) c.tick += step;
       if (c.convoy) convoy.support(c, route, step);
       // The just-ended day changes both labor and the following day's
       // household bonus. Split arrivals here, exactly as for civic goods.
@@ -971,6 +1045,7 @@ const FrostCivic = (() => {
     band,
     status,
     season,
+    comfort,
     found,
     openingGoods,
     develop: (g, q) => borough.commit(g, q, found),

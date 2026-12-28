@@ -606,6 +606,8 @@ const Frost = (() => {
     return s;
   }
   class World {
+    // Foreground drafting only. Neither a save flag nor an offline pause.
+    designing = false;
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
     /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
@@ -837,7 +839,7 @@ const Frost = (() => {
         company.receive(s, route(s), n, batch.spoils[route(s)]);
         quarry.collect(s, route(s), batch);
         s.tide.glass += batch.glass;
-        const delivery = civic.advance(s, route(s), n);
+        const delivery = civic.advance(s, route(s), n, false, !away && this.town && this.designing);
         tideworks.advance(s, route(s), n);
         recordDelivery(batch, delivery);
         if (!this.town && !this.result) {

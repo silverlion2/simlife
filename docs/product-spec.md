@@ -817,3 +817,11 @@ F9 的护车记录把每辆车的任务和守城本身的结果分列。三道�
 - 在二十夜逐户粮历逐格比较现行与试行方案。门牌通往实际街道，未签命令不会改变今天的库存。仓簿提出的试铺街市方案须改善当晚配送，且无人因此少吃或丢掉已能保障的守备班次。
 - 老城粮摊显示仓令下的下一班配餐，上一夜只按实账回放。居民带来的铺盖和钥匙对应实际迁居。谷田与面包窑在有工人且生产入账时才作业。手推车反映预计入库量。
 - 码头每档每天前四船给港印，享受正常订单价。超额散货需单独确认，仍计委托进度，不再给港印。封街或停业的交易所不能抬高出价，换日恢复船额。
+
+## Southern Quay construction and civic difficulty
+
+F6 opens a single persistent district. N enters the architect's workshop from a vacant plot or an occupied parcel. Players can combine nine house components, lay continuous streets and pools, furnish six independent planting positions and refit the entrances of workplaces. Four local favourites per category supplement the whole-district plan. Applying a finish preserves economic identity. Dragging a terrace or street is one undoable edit. A visible quote precedes every construction cost.
+
+A qualifying household can expand permanently at 4, 9 and 14 settlement points. Select a parcel and press U to compare the built model, the cost of its next level and its effects at current occupancy. Workers add labour and merchants add tax on supplied nights. Production and service trades choose output or range against a smaller shift. Imported layouts never inherit historical residents or skip a deed. Disconnection can interrupt service without undoing paid work.
+
+New desktop campaigns use 安居. Existing campaigns retain 标准 until the player changes the difficulty at the top of the F6 map. Emergency bread is issued to reachable tables, at most two portions per night, with early reserve protection and slower fire growth. Only the town clock pauses while drafting in 安居. Offline play and fights still use the ordinary clock. Hero progression and rewards are identical between settings.

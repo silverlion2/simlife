@@ -215,6 +215,7 @@ Art.parcels = (() => {
     }
     // Match the old quay at both ends of the bridge. Never adjust the
     // shared foliage atlas used by the forests outside the city.
+    Art.grounds?.finish?.(group, season);
     Art.sprigEdges?.(group);
     if (shared) {
       // The construction ghost tints its own stock materials. Finished
@@ -1096,6 +1097,126 @@ Art.parcels = (() => {
       else arbor(cover, ox, oz, h * 0.922, season === 0 && i % 4 ? 1 : season, rand);
     }
   }
+  // The visible pavers are a thin finish. Surface speed still belongs to
+  // the underlying street (l); a pretty face can never buy a faster route.
+  const kiln = [0,0xd8d6c9,0xcb6a47,0x66a3a6,0x585b67,0xd5ae76];
+  const apronTints = [0,0x97b7bd,0xd4825f,0xfff8e3,0xe4b979,0x727780];
+  const edging = [null,alloy(0xe7af59),tile(4,0x72ada6),tile(4,0xcc7655),iron];
+  const border = [null,tile(4,0xfaf0d0),oak,tile(4,0xde7354),alloy(0xd5aa68)];
+  const leaf = [0x568541,0x789742,0x35916e,0x275e50];
+  const petal = [0xe85e4d,0x77d8dc,0x6484df,0xc587d4,0xf5bb38,0xffeecb];
+  function boxwood(f,t,x,z,y,type){
+    if(!type)return;
+    if(type===3) {
+      f.turn(tile(4,0xa95a39),x,y,z,[[0,0.108],[0.04,0.144],[0.193,0.192],[0.211,0.178],[0.264,0.193],[0.278,0.158]],1,8);
+      f.turn(trim,x,y,z,[[0.204,0.185],[0.221,0.193]],1,8);
+      y+=0.25;
+    }
+    f.rock(leaf[3],x,y+0.087,z,0.34,0.196,0.3,0,1.2);
+    for(let i=0;i<6;i++) {
+      const angle=i*2.4,dx=Math.cos(angle),dz=Math.sin(angle);
+      f.rock(leaf[i%3],x+dx*0.091,y+0.127+(i%3)*0.027,z+dz*0.098,
+        0.162,type===2?0.309:0.185,0.116,0.331,angle,0.5);
+      if(type!==2)f.rock(i%4===0?0xffedc1:petal[t.c],x+dx*0.112,y+0.201+(i%3)*0.04,z+dz*0.11,0.079,0.094,0.079,0.4,angle);
+    }
+  }
+  function compass(f,t,x,z,y,size,type){
+    if(!type)return;
+    const glass=tile(4,B.colors[t.c],1.45);
+    // Horizontal mosaic, tooth by tooth. Each triangle has a pale
+    // western face and a coloured eastern face in the shipwright style.
+    const at=(u,v,h=0)=>[x+size*u,y+h,z+size*v];
+    const pt=(r,a,h=0)=>at(r*Math.sin(a),r*Math.cos(a),h);
+    if(type===1||type===3){
+      const n=type===3?24:16;
+      for(let i=0;i<n;i++){
+        const a=tau*i/n,b=tau*(i+1)/n;
+        f.face(i%2?trim:bronze,[pt(0.73,a),pt(0.94,a),pt(0.94,b),pt(0.73,b)]);
+        if(type===3) {
+          f.face(i%3?glass:lime,[pt(0.48,a),pt(0.67,a),pt(0.67,b),pt(0.48,b)]);
+        } else {
+          f.face(i%2?glass:lime,[at(0,0,0.008),pt(i%2?0.25:i%4?0.59:1,a,0.008),pt(i%2?(i+1)%4?0.59:1:0.25,b,0.008)]);
+        }
+      }
+    }else if(type===2){
+      for(const s of both){
+        const a=s*0.46;
+        for(const [c,w,h] of [[trim,0.46,0],[glass,0.371,0.007],[lime,0.152,0.014]])
+          f.face(c,[at(a,1.41*w,h),at(a+w,0,h),at(a,-1.41*w,h),at(a-w,0,h)]);
+      }
+    }else{
+      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++) {
+        if(Math.abs(i)+Math.abs(j)>3)continue;
+        const a=i*0.303,b=j*0.303,p=0.141;
+        f.face((i+j)%2?glass:i||j?lime:bronze,[at(a-p,b+p),at(a+p,b+p),at(a+p,b-p),at(a-p,b-p)]);
+      }
+    }
+  }
+  function cobbles(f,t,a,b,c,d){
+    const choice=+t.craft[0];
+    if(!choice)return;
+    // The grid extends to each connected edge, with half headers at
+    // both ends of alternating rows of terracotta brick.
+    const brick=choice===2,rows=brick?12:8,cols=brick?7:6;
+    const w=(b-a)/cols,h=(d-c)/rows;
+    for(let j=0;j<rows;j++){
+      const back=c+j*h, stagger=j%2?0.5:0;
+      for(let i=0;i<cols+stagger;i++){
+        const x=a+(i-stagger)*w;
+        const p=Math.max(a,x),q=Math.min(b,x+w);
+        const value=1.03+((13*t.at+i*7+j*3+i*j)%8)*0.062;
+        const face=tile(4,kiln[choice],value);
+        slab(f,face,(p+q)*0.5,0.041,back+h*0.5,q-p-0.019,h-0.02,(i+j)%4);
+      }
+    }
+  }
+  function frontage(f,t){
+    const a=t.craft,spec=B.types[t.k],x=spec.w*cell*0.5,z=spec.d*cell*0.5;
+    const edge=edging[+a[1]];
+    if(edge){
+      for(const s of both){
+        f.box(edge,0,0.126,s*(z-0.15),2*x-0.25,0.037,0.106);
+        f.box(edge,s*(x-0.15),0.121,0,0.111,0.038,2*z-0.36);
+        for(const u of both)f.rod(trim,s*(x-0.15),0.147,u*(z-0.15),0.092,0.044,0.092);
+      }
+    }
+    if(a[3]==="2") {
+      f.box(clothAt(B.colors[t.c]),0,0.092,z-0.451,1.525,0.028,0.689);
+      for(const s of both) {
+        f.box(trim,0.679*s,0.112,z-0.451,0.034,0.016,0.674);
+        f.box(trim,0,0.111,z-0.451+s*0.28,1.515,0.019,0.029);
+      }
+    } else {
+      for(const s of both) compass(f,t,s*0.474,z-0.488,0.089,0.313,+a[3]===1?1:+a[3]?4:0);
+    }
+    for(let j=0;j<4;j++){
+      const s=j%2?1:-1, u=j<2?1:-1;
+      const px=s*(x-0.259),pz=u*(z-0.264),kind=+a[j+4];
+      if(kind===4){
+        const piece=new Form();
+        flag(piece,0,0.072,0,1.616,B.colors[t.c]);
+        append(f,piece,px,0,pz,s<0?0:2);
+      } else if(kind===3){
+        f.turn(granite,px,0.092,pz,[[0,0.166],[0.093,0.171],[0.101,0.134],[0.42,0.095],[0.509,0.056]],1,7);
+        f.rod(bronze,px,0.518,pz,0.249,0.058,0.248);
+      } else if(kind) boxwood(f,t,px,pz,0.113,kind);
+      if(j<2 && (+a[2]&(1<<j))) lamp(f,s*(x-0.728),z-0.209,1.464);
+    }
+  }
+  function shoulder(f,t,usual) {
+    const a=t.craft;
+    if(!a || !t.k && a[2]==="0" && a[4]==="0"){
+      if(usual)lamp(f,1.641,1.625,t.l===2?2.287:1.88);
+      return;
+    }
+    if(t.k) return; // Gate buttresses occupy both corners.
+    for(let j=0;j<4;j++){
+      const x=(j%2?1:-1)*1.625,z=(j<2?-1:1)*1.625;
+      const which=+a[2];
+      if((!which&&usual&&j===3) || which===j+2 || which===6&&(j===0||j===3)) lamp(f,x,z,t.l===2?2.287:1.88);
+      else if(+a[4]) boxwood(f,t,x,z,0.038,+a[4]);
+    }
+  }
   function street(f, t, net) {
     const i = t.at,
       adj = B.around[i].map((n) => B.curtain.road(net.cells[n])),
@@ -1127,6 +1248,10 @@ Art.parcels = (() => {
       line.map(([x, z]) => [x, 0.03, z]),
       line.map(([x, z]) => [x / cell + 0.5, z / cell + 0.5]),
     );
+    if(t.craft) {
+      cobbles(f,t,-left,right,-back,front);
+      compass(f,t,0,0,0.061,1.063,+t.craft[3]);
+    }
     for (let j = 0; j < 4; j++) {
       if (adj[j]) continue;
       const edge = new Form();
@@ -1136,7 +1261,7 @@ Art.parcels = (() => {
       for (let k = 0; k < n; k++) {
         const w = (a + b) / n;
         edge.box(
-          wide ? (k % 3 ? cut : granite) : post,
+          border[+t.craft?.[1]] || (wide ? (k % 3 ? cut : granite) : post),
           -a + (k + 0.5) * w,
           0.046,
           -size - 0.056,
@@ -1147,8 +1272,7 @@ Art.parcels = (() => {
       }
       append(f, edge, 0, 0, 0, -j);
     }
-    if ((i % 5 === 1 || adj.filter(Boolean).length >= 3) && i !== B.gate && !t.k)
-      lamp(f, 1.641, 1.625, wide ? 2.287 : 1.88);
+    shoulder(f,t,(i%5===1 || adj.filter(Boolean).length>=3) && i!==B.gate && !t.k);
   }
   function pad(f, t) {
     const spec = B.types[t.k];
@@ -1173,7 +1297,8 @@ Art.parcels = (() => {
     const w = spec.w * cell,
       d = spec.d * cell;
     f.box(block, 0, 0.036, 0, w - 0.248, 0.058, d - 0.264);
-    slab(f, patch(t.k === 8 || t.k === 14 ? 4 : 2, 0xd8cabb), 0, 0.068, 0, w - 0.257, d - 0.266);
+    const color=B.architect.family(t.k)==="yard" && apronTints[+t.craft?.[0]];
+    slab(f, patch(t.k === 8 || t.k === 14 ? 4 : 2, color || 0xd8cabb), 0, 0.068, 0, w - 0.257, d - 0.266);
     for (const a of both) {
       f.box(cut, 0, 0.064, a * (d * 0.5 - 0.148), w - 0.217, 0.108, 0.136);
       f.box(cut, a * (w * 0.5 - 0.148), 0.064, 0, 0.138, 0.115, d - 0.167);
@@ -1501,7 +1626,7 @@ Art.parcels = (() => {
     }
   }
   function residence(f, t) {
-    const l = B.grade(t.h),
+    const l = B.deeds.building(t),
       m = slates[t.c];
     const rand = random(t.at * 139 + 615);
     const wall = [cream, lime, tile(1, 0xe2cab1), red][t.at % 4];
@@ -3222,9 +3347,9 @@ Art.parcels = (() => {
     if (!t.k) {
       const line = [0, 1, 2].map((d) => ({ ...t, at: B.gate + d * B.width }));
       street(f, line[1], B.network(line));
-      lamp(f, -1.468, -0.669, 1.928);
+      if(!t.craft) lamp(f, -1.468, -0.669, 1.928);
     } else {
-      pad(f, t);
+      if (t.k !== 21) pad(f, t);
       fixture(f, t, season, keels, null, true);
       if (t.k === 20) Art.storehouse.display(f, t);
     }
@@ -3244,7 +3369,7 @@ Art.parcels = (() => {
   }
   // Rebuild only blocks touched by construction. Risk and employment drive
   // moving parts separately. Road colors also change after a remote cut.
-  const keyOf = (t) => [t.at, t.k, t.c, t.r, t.l, B.grade(t.h), +(t.h > 0)].join(".");
+  const keyOf = (t) => [t.at, t.k, t.c, t.r, t.l, B.grade(t.h), +(t.h > 0), t.craft || "", t.permit || 0].join(".");
   const fortification = Art.curtain({ append, arch, flag, lantern, slates });
   // A gate next to a wall has masonry in place of an arch on that side.
   // A temporary loss of the adjoining wall must expose the real crossing,
@@ -3257,7 +3382,12 @@ Art.parcels = (() => {
     });
     return finish(f);
   }
-  function fixture(f, t, season, stage = 0, fort = null, preview = false) {
+  function fixture(f, t, season, stage = 0, fort = null, preview = false, links = 0, bare = false) {
+    if (t.k === 21) return Art.grounds.build(f, t, season, { slab, patch, lantern, slates, links, bare });
+    if (t.k === 1 && t.craft) return Art.manor.build(f, t, season, {
+      append, slates, lantern, chimney, linenCanopy, cask, crate,
+    });
+    if(t.craft && B.architect.family(t.k)==="yard") frontage(f,t);
     if (t.k === 4) return field(f, t, season, preview);
     if (t.k === 5) return bakery(f, t, preview);
     if (B.curtain.fort(t)) return fortification(f, t, fort);
@@ -3282,6 +3412,7 @@ Art.parcels = (() => {
       shipyard,
     ][t.k];
     build?.(f, t, season, stage);
+    if (t.k === 1 && t.l > 1) Art.manor.seal(f,t);
   }
   function assemble(
     tiles,
@@ -3335,6 +3466,7 @@ Art.parcels = (() => {
               B.around[i].map((j) => Number(B.curtain.road(cells[j]))).join(""));
       if (B.curtain.fort(t)) k += ":" + net.fort.joins[i] + ":" + Number(net.fort.source[i] >= 0);
       if (t?.k === 15 && t.at === i) k += ":" + keels;
+      if (t?.k === 21) k += ":" + Art.grounds.links(t, cells);
       if (t?.k && t.at === i && veil?.has(t.at)) k += "v";
       if (!blocks.has(id)) blocks.set(id, { list: [], key: season + "." + Number(compact) });
       const segment = blocks.get(id);
@@ -3361,6 +3493,8 @@ Art.parcels = (() => {
           const cover = new Form();
           lawn(piece, cover, i, season);
           if (cover.parts.size) thickets.push({ i, cover });
+        } else if (t.k === 21) {
+          fixture(piece, t, season, keels, net.fort, false, Art.grounds.links(t, cells), !built);
         } else {
           if (B.curtain.road(t)) street(piece, t, net);
           else pad(piece, t);

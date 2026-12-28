@@ -1022,3 +1022,13 @@ FrostSupper works in half portions. The public stores, trade, military and the g
 FrostWardplan records meal data from the existing simulated shifts. FrostRationRoll matches two policies by district and address even when the queue rotates. It orders the comparison by first shortfall and uses the same dates as the winter chart. It only exposes copies to the office. The old town saves its last signed household receipts in serving order. A legacy meal without an address list is shown in aggregate. Field, mill and cart visuals consume the credited production ledger. Inventory changes occur at settlement. Animation, reenactment, camera changes and planning cannot debit the warehouse.
 
 The civic order counter keeps three independent daily allowances. A market order identifies its posting, date, rate and crew. After the fourth full settlement on a line a discounted shipment needs a fresh confirmation. Day changes and supply closures invalidate an earlier offer.
+
+## Southern Quay workshop and charters
+
+The visual catalogue in `architect.js` validates nine fixed decimal positions by family. A blueprint consists of those positions plus orientation and colour. `quaypatterns.js` derives a single set of operations from protected footprints. The board, promotion sheet and workshop pass their proposals to `borough.quote`. Confirmation recomputes costs, eligibility, displacements and identity before applying a layout. The console does not write a parcel or directly grant any settlement resources.
+
+`deeds.js` keeps a paid level separate from current settlement, with locked labour and merchant branches. Existing buildings without trade certificates stay valid. Both the projection and actual ledger calculate production, labour, tax and reach from the same selected branch. Saved whole streets carry house finishes, while new families start at first level. The architect's local drawer contains no economy or charter fields.
+
+The workshop borrows the existing portrait renderer. `modelstand.js` fits the actual parcel vertices in camera space, restores the shadow configuration and releases its clone and observer on exit. `manor.js`, `grounds.js` and the street and shop fittings in `parcels.js` feed the same district caches, preview and walking cameras. Neighbouring terrain invalidates seams across block boundaries. Gardens are cleared temporarily during a battle, so they never buy a cheap wall.
+
+Foreground drafting is transient on World. Only the civic day tick stops. Route receipts use the usual capacities and the party continues earning resources. `comfort` is an optional saved Boolean and is initialized only by the desktop new-campaign factory. The relief ledger carries the source of unused half loaves, including across a change of mode.

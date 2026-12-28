@@ -49,7 +49,11 @@
   let pending = null;
   let arrival = null;
   function newCampaign(now) {
-    if (!showcase) return Frost.initial(now);
+    if (!showcase) {
+      const fresh = Frost.initial(now);
+      fresh.civic.comfort = true;
+      return fresh;
+    }
     const profile = Frost.load(showcase.textContent, now);
     profile.time = now;
     return profile;
@@ -5485,7 +5489,10 @@
     }
     const dt = preparing || mustering ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
     last = now;
-    if (!arrival?.fresh) game.advance(Date.now());
+    if (!arrival?.fresh) {
+      game.designing = !!view.build || FrostSouth.designing(view.south);
+      game.advance(Date.now());
+    }
     if (arrival) {
       arrival.draw(dt);
       if (!arrival.fresh && now - saved > 5000) {

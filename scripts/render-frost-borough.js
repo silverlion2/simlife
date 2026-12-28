@@ -35,6 +35,9 @@ async function bake() {
       "curtain",
       "engineworks",
       "larder",
+      "supper",
+      "architect",
+      "deeds",
       "borough",
       "daylight",
       "art",
@@ -48,6 +51,8 @@ async function bake() {
       "trebuchet",
       "engineyard",
       "storehouse",
+      "manor",
+      "grounds",
       "parcels",
     ]) {
       await page.addScriptTag({
@@ -134,6 +139,7 @@ async function bake() {
       }
       for (const spec of B.types) {
         const k = spec.k;
+        if (k === 21) continue; // The design workbench renders live plan thumbnails.
         const obj = Art.parcels.fitting({
           at: 110,
           k,

@@ -8,6 +8,9 @@ const FrostSouth = (() => {
     S = Art.survey;
   const library = "frost.district.layout.v1";
   const keys = ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+  function designing(d) {
+    return !!d && !d.sally && (["studio","advance"].includes(d.dialog) || d.mode !== "inspect" || !!d.history.length);
+  }
   function stockKey(s) {
     return s.stock.join("/") + "/" + s.civic.tick + "/" + Number(s.paused);
   }
@@ -125,6 +128,7 @@ const FrostSouth = (() => {
     release(d);
     d.menu = false;
     d.dialog = name;
+    if (!["studio","advance"].includes(name)) d.studio = null;
     d.hover = -1;
     d.preview = null;
     if(name!=="swapWard")d.wardStore=null;
@@ -151,6 +155,10 @@ const FrostSouth = (() => {
     d.hover = at;
     d.preview = null;
     if (d.mode === "inspect" || d.dialog || d.clean || !B.land(at)) return;
+    if(d.mode==="stamp"){
+      d.preview=FrostQuayPatterns.stamp(d,at);
+      return;
+    }
     const { net, mode, k, r, color } = d;
     let marks = [at],
       subject = null,
@@ -197,6 +205,7 @@ const FrostSouth = (() => {
         op,
         d.view.game.hall,
       );
+      if(mode==="rise" && t?.k===1 && !t.permit && !B.deeds.needs(t,2,d.view.game.hall)) error="";
       ops = [op];
       label = t ? (mode === "remove" ? "拆除" : "升级") + ui.plotName(t) : "空地";
       if (t?.k === B.curtain.gate && mode === "remove") label = "拆门保留街道";
@@ -233,7 +242,8 @@ const FrostSouth = (() => {
     const x = e.clientX,
       y = e.clientY,
       at = point(d, x, y);
-    const road = e.button === 0 && d.mode === "place" && (!d.k || d.k === B.curtain.wall);
+    const road = e.button === 0 && ((d.mode === "place" && (!d.k || d.k === B.curtain.wall)) ||
+      (d.mode==="stamp" && d.brush!=="house" && B.land(at)));
     d.drag = { id: e.pointerId, x, y, startX: x, startY: y, button: e.button, road, start: at, moved: false };
     v.gl.domElement.setPointerCapture(e.pointerId);
     if (d.mode === "inspect" || e.button === 1) v.gl.domElement.style.cursor = "grabbing";
@@ -288,6 +298,10 @@ const FrostSouth = (() => {
       return;
     }
     if (at < 0) return;
+    if (d.mode==="rise" && d.net.cells[at]?.k===1 && !d.net.cells[at].permit) {
+      select(d,at);
+      return act(d,"advance");
+    }
     const h = d.preview;
     if (!h || h.error) {
       if (h?.error) d.api.say(h.error);
@@ -320,7 +334,13 @@ const FrostSouth = (() => {
     const last = take.pop();
     if (!last) return;
     give.push(last);
-    clear(d);
+    // Keep a drawing brush on the pointer across a correction so the
+    // next drag can continue the same street or garden.
+    if (d.mode === "stamp") {
+      release(d);
+      d.hover = -1;
+      d.preview = null;
+    } else clear(d);
     update(d, true);
     d.api.note(back ? 279 : 462, 324);
   }
@@ -422,6 +442,23 @@ const FrostSouth = (() => {
       g = v.game;
     if (cmd !== "layers") d.menu = false;
     switch (cmd) {
+      case "studio":
+        FrostStudio.begin(d);
+        return dialog(d,"studio");
+      case "advance":
+        if (FrostStudio.promotion(d,t)) return dialog(d,"advance");
+        return;
+      case "draft":
+        return FrostStudio.act(d,id,{stage,dialog,clear,update,refresh:ui.render});
+      case "comfort":
+        return dialog(d,"comfort");
+      case "restMode":
+        if (d.dialog!=="comfort" || (n!==1 && n!==0)) return;
+        if(C.comfort(g,n===1)){
+          inspect(d);
+          if (d.api.save()) d.api.say(n?"安居 · 营造时暂缓入夜":"标准 · 城镇照常结算");
+        }
+        return dialog(d,"");
       case "back":
         return back(d);
       case "exit":
@@ -680,7 +717,7 @@ const FrostSouth = (() => {
         d.mode = "rise";
         break;
       case "rotate":
-        if (d.k && !B.curtain.fort({ k: d.k })) d.r = (d.r + 1) % 4;
+        if (d.k && !B.curtain.fort({ k: d.k }) && !(d.mode==="stamp" && d.brush==="yard")) d.r = (d.r + 1) % 4;
         break;
       case "spin":
         if (t?.k && !B.curtain.fort(t)) stage(d, [{ op: "move", from: at, at, r: (t.r + 1) % 4 }], at);
@@ -692,7 +729,7 @@ const FrostSouth = (() => {
         if (t) stage(d, [{ op: "remove", at }]);
         return;
       case "dye":
-        if (d.mode === "place") d.color = n;
+        if (d.mode === "place" || d.mode==="stamp") d.color = n;
         else if (t?.k && t.c !== n) return stage(d, [{ op: "color", at, c: n }], at);
         break;
       case "priority":
@@ -769,6 +806,11 @@ const FrostSouth = (() => {
     if (k === "Space" && e.target.closest?.("button")) return;
     e.preventDefault();
     if (e.repeat) return;
+    if(d.dialog==="studio"||d.dialog==="advance"){
+      const code=FrostStudio.key(d,e);
+      if(code) act(d,code);
+      return;
+    }
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
       else if (k==="KeyB"&&(["larder","sally"].includes(d.dialog)||d.dialog==="confirm"&&FrostRaidSurvey.has(d))) act(d,"raid");
@@ -823,7 +865,8 @@ const FrostSouth = (() => {
       KeyG: "grid",
       KeyF: "snap",
       KeyX: "cut",
-      KeyU: "riser",
+      KeyU: d.mode==="inspect" && B.deeds.supported(d.net.cells[d.selected]?.k) ? "advance" : "riser",
+      KeyN: "studio",
       Delete: "wreck",
       KeyR: d.mode === "inspect" ? "spin" : "rotate",
       Home: "fit",
@@ -920,6 +963,7 @@ const FrostSouth = (() => {
     const d = v.south;
     if (!d) return;
     if (d.sally) FrostSallyDesk.leave(d, -1, false, true);
+    if (d.stand) Art.modelstand.clear(d);
     release(d);
     d.root.onclick = d.root.oninput = d.root.onpointerover = null;
     d.root.hidden = true;
@@ -942,5 +986,5 @@ const FrostSouth = (() => {
       d.dirty = true;
     }
   }
-  return { start, stop, act, key, zoom, release, down, up, move, draw, capture, ticket };
+  return { start, stop, act, key, zoom, release, down, up, move, draw, capture, ticket, designing };
 })();

@@ -2,6 +2,8 @@
 // South Embankment is part of Frost Harbor. Its workers, shared warehouses,
 // dues and patrols advance only at the old city's settlement boundary.
 const FrostBorough = (() => {
+  const deeds = typeof module !== "undefined" ? require("./deeds") : FrostDeeds;
+  const architect = typeof module !== "undefined" ? require("./architect") : FrostArchitect;
   const supper = typeof module !== "undefined" ? require("./supper") : FrostSupper;
   const larder = typeof module !== "undefined" ? require("./larder") : FrostLarder;
   const engine = typeof module !== "undefined" ? require("./engineworks") : FrostEngineWorks;
@@ -52,7 +54,7 @@ const FrostBorough = (() => {
     // Name, description, width, depth, required hall, staffing, max tier,
     // roof finish, timber, iron, runes, crowns, service radius, area.
     ["街道", "连到桥头，居民和货车才能往来。铺石路只需一半脚程。", 1, 1, 1, 0, 2, 4, 1, 0, 0, 1, 0, 0],
-    ["民居", "每日消耗一份口粮。水、面包、教育与休憩能吸引新居民。", 1, 1, 1, 0, 1, 0, 6, 2, 0, 4, 0, 0],
+    ["民居", "每日消耗一份口粮。水、面包、教育与休憩能吸引新居民。安居达标后可扩建。", 1, 1, 1, 0, 4, 0, 6, 2, 0, 4, 0, 0],
     ["井亭", "沿街送水到民居。每班最多照顾六户。", 1, 1, 1, 1, 3, 1, 6, 3, 0, 4, 8, 1],
     ["街市", "沿街道分送面包和鲜鱼。每班可为五户送货。", 1, 1, 1, 1, 3, 0, 8, 3, 0, 6, 8, 1],
     ["谷田", "按季节收割小麦，春夏三袋、金秋四袋、严冬两袋。", 2, 2, 1, 2, 3, 4, 8, 2, 0, 6, 0, 2],
@@ -85,6 +87,7 @@ const FrostBorough = (() => {
     ...curtain.rules,
     ["军械坊", "临街建造，生产石弹、火油罐和绳网弹。守城时可操作屋顶的抛石机。", 2, 2, 2, 2, 3, 1, 24, 15, 1, 22, 0, 4],
     ["常平仓", "临街储备面包、腌鱼和麦酒。开仓可为缺餐住户和闸卫送粮。", 2, 1, 1, 1, 3, 4, 14, 6, 0, 10, 8, 1],
+    ["庭院", "自选池面、亭台、树篱和街边摆设。不用临街，不占工人。", 1, 1, 1, 0, 1, 5, 1, 0, 0, 1, 0, -1],
   ];
   const types = ruleset.map(
     ([name, tip, w, d, hall, jobs, top, dye, timber, iron, runes, gold, radius, group], k) => ({
@@ -211,6 +214,8 @@ const FrostBorough = (() => {
         !t ||
         !ok(t.k, types.length - 1) ||
         !larder.valid(t) ||
+        !deeds.valid(t) ||
+        !architect.valid(t.k, t.craft) ||
         !land(t.at) ||
         !ok(t.r, 3) ||
         !ok(t.c, paint.length - 1) ||
@@ -218,10 +223,10 @@ const FrostBorough = (() => {
         types[t.k].hall > hall ||
         !ok(t.l, types[t.k].top) ||
         !t.l ||
-        (!curtain.road(t) && t.l > hall) ||
+        (!curtain.road(t) && deeds.hallFor(t, t.l) > hall) ||
         (curtain.fort(t) && t.r !== 0) ||
         !ok(t.h, t.k === 1 ? 19 : 0) ||
-        !ok(t.risk, !t.k || t.k === 10 || curtain.fort(t) ? 0 : 103) ||
+        !ok(t.risk, !t.k || t.k === 10 || t.k === 21 || curtain.fort(t) ? 0 : 103) ||
         (!types[t.k].jobs && t.priority !== 1)
       )
         return false;
@@ -253,6 +258,7 @@ const FrostBorough = (() => {
     };
     if (o.op === "place") {
       if (!ok(o.k, types.length - 1) || !ok(o.r, 3) || !ok(o.c, paint.length - 1)) return "图纸不完整";
+      if (!architect.valid(o.k, o.craft)) return "营造样式无效";
       const f = types[o.k];
       if (f.hall > hall) return "需要议事厅 " + f.hall + " 级";
       if (!o.k && curtain.road(t)) return "";
@@ -260,13 +266,13 @@ const FrostBorough = (() => {
       if (o.k === curtain.gate) {
         if (o.at === gate) return "给老城桥头留出空位";
         if (t?.k !== 0) return "请在已有街道上架设城门";
-        Object.assign(t, { k: o.k, r: 0, c: o.c });
+        Object.assign(t, { k: o.k, r: 0, c: o.c, ...(o.craft !== undefined && { craft: o.craft }) });
         return "";
       }
       const issue = check(o.k, o.r);
       if (issue) return issue;
       const placed = tile(o.at, o.k, o.r, o.c);
-      tiles.push({ ...placed, base: -1 });
+      tiles.push({ ...placed, base: -1, ...(o.craft !== undefined && { craft: o.craft }) });
       return "";
     }
     if (o.op === "move") {
@@ -282,14 +288,35 @@ const FrostBorough = (() => {
       return "";
     }
     if (!t) return "请选择已有建筑";
+    if (o.op === "finish") {
+      // A restyle must never replace the simulated household, an occupied
+      // warehouse or a paved road. Recheck its identity and all dimensions.
+      if (t.at !== o.at || o.k !== t.k || !architect.family(t.k)) return "请核对营造地块";
+      if (o.craft !== null && (o.craft === undefined || !architect.valid(t.k, o.craft))) return "营造样式无效";
+      if (!ok(o.r, 3) || !ok(o.c, paint.length - 1)) return "请核对配色和方向";
+      if (o.r !== t.r && t.k !== 1 && t.k !== 21) return "请用迁址工具旋转建筑";
+      t.r = o.r;
+      t.c = o.c;
+      if (o.craft === null) delete t.craft;
+      else t.craft = o.craft;
+      return "";
+    }
     if (o.op === "remove") {
       if (t.k === 20 && larder.total(t)) return "常平仓还有储备 · 按 Y 先调出余粮和麦酒";
       if (t.at === gate) return "保留通往老城的桥头";
       if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: types[0].dye });
       else tiles.splice(tiles.indexOf(t), 1);
+    } else if (o.op === "permit") {
+      if (t.permit || o.permit === undefined || t.l === 1 || o.k !== t.k || t.at !== o.at)
+        return "请选择尚未定业的扩建楼";
+      return deeds.choose(t, t.l, o.permit);
     } else if (o.op === "rise") {
-      if (t.l >= types[t.k].top) return t.k === 1 ? "改善供应可让民居自行晋升" : "已到最高等级";
-      if (!curtain.road(t) && t.l >= hall) return "请先升级议事厅";
+      if (t.l >= types[t.k].top) return "已到最高等级";
+      if (o.k !== undefined && (o.k !== t.k || t.at !== o.at)) return "请核对升级地块";
+      const issue = !curtain.road(t) && deeds.needs(t, t.l + 1, hall);
+      if (issue) return issue;
+      const pick = deeds.choose(t, t.l + 1, o.permit);
+      if (pick) return pick;
       t.l++;
     } else if (o.op === "color") {
       if (!t.k || !ok(o.c, paint.length - 1)) return "请选择建筑和配色";
@@ -300,7 +327,7 @@ const FrostBorough = (() => {
     } else return "未知操作";
     return "";
   }
-  const population = (t) => (t?.k === 1 && t.h > 0 ? 2 + 2 * grade(t.h) : 0);
+  const population = (t) => (t?.k === 1 && t.h > 0 ? 2 + 2 * (grade(t.h) + deeds.labor(t)) : 0);
   const place = (at, k = 0, r = 0, c = types[k]?.dye) => ({ op: "place", at, k, r, c });
   function quote(s, ops) {
     const base = s.civic.south || initial();
@@ -332,7 +359,7 @@ const FrostBorough = (() => {
       else if (stripped) {
         types[curtain.gate].cost.forEach((n, i) => (salvage[i] += Math.floor(n / 2)));
         removed++;
-      } else if (t.k !== old.k || t.c !== old.c || t.l !== old.l || t.priority !== old.priority) improved++;
+      } else if (t.k !== old.k || t.c !== old.c || t.l !== old.l || t.priority !== old.priority || t.craft !== old.craft || t.permit !== old.permit) improved++;
       else {
         existing.delete(t.base);
         continue;
@@ -558,7 +585,12 @@ const FrostBorough = (() => {
   }
   // Blueprints never contain population, progress, inventory or risk.
   // A replay can only add paid placements to empty ground and pave the gate.
-  const design = (tiles) => tiles.map(({ at, k, r, c, l, priority }) => ({ at, k, r, c, l, priority }));
+  // New residents must qualify for their own deed. A saved street carries
+  // the facade and workshop charters, never household standing or grants.
+  const design = (tiles) => tiles.map(({ at, k, r, c, l, priority, craft, permit }) => ({
+    at, k, r, c, l: k === 1 ? 1 : l, priority, ...(craft !== undefined && { craft }),
+    ...(k !== 1 && permit !== undefined && { permit }),
+  }));
   function readDesign(list) {
     if (!Array.isArray(list) || list.length > ground.length || list.some((t) => !t || typeof t !== "object"))
       return null;
@@ -576,6 +608,8 @@ const FrostBorough = (() => {
     for (const t of plan) {
       if (t.at === gate) {
         if (t.l === 2 && cells[gate].l === 1) ops.push({ op: "rise", at: gate });
+        if (t.craft && !cells[gate].craft)
+          ops.push({ op: "finish", at: gate, k: 0, craft: t.craft, c: t.c, r: cells[gate].r });
         continue;
       }
       const spec = types[t.k];
@@ -583,9 +617,11 @@ const FrostBorough = (() => {
         skipped++;
         continue;
       }
-      if (t.k === curtain.gate) ops.push(place(t.at));
-      ops.push(place(t.at, t.k, t.r, t.c));
-      for (let l = 1; l < Math.min(curtain.road(t) ? 2 : hall, t.l); l++) ops.push({ op: "rise", at: t.at });
+      const design = t.craft ? { craft: t.craft } : {};
+      if (t.k === curtain.gate) ops.push({ ...place(t.at), ...design });
+      ops.push({ ...place(t.at, t.k, t.r, t.c), ...design });
+      for (let l = 1; l < Math.min(curtain.road(t) ? 2 : hall, t.l); l++)
+        ops.push({ op: "rise", at: t.at, ...(l === 1 && t.permit && { permit: t.permit }) });
       if (t.priority !== 1) ops.push({ op: "priority", at: t.at, priority: t.priority });
     }
     return { ops, skipped };
@@ -618,7 +654,7 @@ const FrostBorough = (() => {
           doors,
           entry,
           taken,
-          linked: entry >= 0,
+          linked: t.k === 21 || entry >= 0,
           walk: path(bridge, entry),
           surroundings: /** @type {number[]} */ ([]),
           visits: /** @type {Array<{at:number,cost:number,route:number[]}>} */ ([]),
@@ -644,7 +680,7 @@ const FrostBorough = (() => {
       for (const target of sites) {
         if (target === source || !target.linked) continue;
         const k = target.t.k;
-        if (k === 10 || curtain.fort(target.t) || !(k === 1 || t.k === 7 || (t.k === 2 && k === 8))) continue;
+        if (k === 10 || k === 21 || curtain.fort(target.t) || !(k === 1 || t.k === 7 || (t.k === 2 && k === 8))) continue;
         const end = nearest(dist, target.doors),
           cost = dist.cost[end];
         if (cost <= reach(t) * 2) source.visits.push({ at: target.at, cost, route: path(dist, end) });
@@ -653,9 +689,9 @@ const FrostBorough = (() => {
     }
     return { sites, by, bridge, cells, roads, fort, stores: sites.some((l) => l.t.k === 20) };
   }
-  const reach = (t) => types[t.k].radius + 3 * (t.l - 1);
+  const reach = (t) => types[t.k].radius + 3 * (t.l - 1) + deeds.range(t);
   const capacity = (t) => (t.k === 3 ? 5 : t.k === 14 ? 4 : 6) * t.l;
-  const staffed = (t) => (types[t.k].jobs ? types[t.k].jobs + t.l - 1 : 0);
+  const staffed = (t) => (types[t.k].jobs ? types[t.k].jobs + t.l - 1 - deeds.relief(t) : 0);
   const danger = (t) => t.risk >= 100;
   function crew(net, spare) {
     const stages = net.sites.map((site) => ({
@@ -747,7 +783,12 @@ const FrostBorough = (() => {
   const provisions = ["小麦", "面包", "亚麻", "布匹", "黏土", "陶器", "鲜鱼", "香料"];
   // Old city households have already been supplied. A reserve is drawn
   // from what remains on those shelves, never from newly made goods.
-  function settle(c, net, spare, season, capacity, out, shift = crew(net, spare), stores = larder.begin(shift)) {
+  function settle(
+    c, net, spare, season, capacity, out,
+    shift = crew(net, spare),
+    stores = larder.begin(shift),
+    /** @type {{serve:(p:any, n:number, open:boolean, held:number)=>{prior:number, issued:number}, close:()=>{opened:number, cut:number}}|null} */ table = null,
+  ) {
     const b = c.south;
     const work = shift;
     engine.shift(c, work);
@@ -778,10 +819,10 @@ const FrostBorough = (() => {
     for (const l of work.stages) {
       if (!l.open) continue;
       const t = l.t;
-      if (t.k === 4) night.harvest += produce(l, 0, t.l * [3, 3, 4, 2][season]);
-      if (t.k === 6) night.fish += produce(l, 6, t.l * (season === 3 ? 1 : 2));
+      if (t.k === 4) night.harvest += produce(l, 0, t.l * [3, 3, 4, 2][season] + deeds.extra(t));
+      if (t.k === 6) night.fish += produce(l, 6, t.l * (season === 3 ? 1 : 2) + deeds.extra(t));
       if (t.k === 13) {
-        if (produce(l, 7, t.l)) night.trade |= 1;
+        if (produce(l, 7, t.l + deeds.extra(t))) night.trade |= 1;
         produce(l, (c.day + t.at) % 2 === 0 ? 2 : 4, t.l * 2);
       }
     }
@@ -805,12 +846,54 @@ const FrostBorough = (() => {
       }
       if (!n) continue;
       remove(input, 2 * n);
-      const made = produce(l, input + 1, n * amount);
+      const made = produce(l, input + 1, n * amount + (n === t.l ? deeds.extra(t) : 0));
       if (input === 0) night.bread += made;
       else night.trade |= input === 2 ? 2 : 4;
     }
     const homes = work.homes;
-    const counter = supper.deliver(c,work,stores,night,free,remove);
+    // Stretch the ten founding meals over ten nights. The old town has
+    // eaten first. Protect only the part of its remaining start-up reserve
+    // that tonight's basic service would actually use, at most two loaves.
+    // No advance assistance for seconds, a raised reserve or private stores.
+    let held = 0;
+    const shelf = stock[1] + stock[6], rate = supper.rate(c);
+    if (table && c.comfort && c.day < 10 && b.rules !== 2 && rate <= 2 && shelf &&
+        !stores.some((l) => l.granary.left && larder.food(l.t))) {
+      const reachable = homes.filter((l) => l.open && l.from[3]).length;
+      const meals = Math.ceil((reachable * rate - Number(!!b.last.supper?.half)) / 2);
+      const available = free(1) + free(6);
+      const produced = out.harvest[1] + out.harvest[6] - (out.relief || 0);
+      const previous = c.edict?.last?.end;
+      const floor = Math.min(9 - c.day, previous ? previous[0] + previous[1] : 10);
+      if (meals > produced && available >= Math.min(meals, shelf) && shelf - meals < floor) {
+        const due = Math.max(0, meals - (2 - (out.relief || 0)));
+        held = Math.max(0, Math.min(floor, shelf - due));
+      }
+    }
+    const issue = held ? (i) => stock[1] + stock[6] <= held ? 0 : free(i) : free;
+    const counter = supper.deliver(c, work, stores, night, issue, remove);
+    // Serve relief only after all scheduled wagons, including private
+    // granary runs. It is eaten at the counter, never loaded on a cart.
+    if (table) {
+      for (let i = 0; i < homes.length; i++) {
+        const l = homes[(i + c.day) % homes.length], p = l.plate;
+        const { prior, issued } = table.serve(p, 1, l.open && l.from[3] && !counter.half, held);
+        if (prior && p.marketBread) {
+          p.marketBread -= prior;
+          if (!p.marketBread) p.market &= ~(1 << 1);
+        }
+        if (issued) {
+          counter.loaves += issued * 2;
+          if (!supper.short(l)) counter.hungry--;
+          l.meal = p.bread >= p.fish ? 1 : 6;
+        }
+        if (prior || issued) p.relief = prior + issued;
+      }
+      const { opened, cut } = table.close();
+      night.used += opened;
+      if (cut) counter.half = 1;
+    }
+    let served = 0, watched = 0, schooled = 0, shows = 0;
     for (let i = 0; i < homes.length; i++) {
       const l = homes[(i + c.day) % homes.length],
         t = l.t,
@@ -825,6 +908,14 @@ const FrostBorough = (() => {
       }
       const basic = l.open && !supper.short(l) && !!l.from[2];
       if (basic) {
+        // Housing and taxes reflect the actual meal. Contract thresholds
+        // count only homes supplied without an emergency serving.
+        if (!l.plate.relief) {
+          served++;
+          if (l.warded) watched++;
+          if (l.from[9] && tier >= 2) schooled++;
+          if (l.from[14] && tier === 3) shows++;
+        }
         night.served++;
         if (l.warded) night.watched++;
         if (l.from[14]) {
@@ -854,14 +945,14 @@ const FrostBorough = (() => {
             }
           }
         }
-        l.levy += [1, 2, 3][c.tax] * (1 + tier);
+        l.levy += [1, 2, 3][c.tax] * (1 + tier) + deeds.income(t);
       }
       if (!basic) night.unhealthy++;
       const normal = c.tax === 0 ? 2 : c.tax === 2 && c.day % 2 ? 0 : 1;
       const gain = c.festival ? 3 : Math.max(0, normal + (counter.units === 4 ? 1 : counter.units === 1 ? -1 : 0));
       // Starting households can always move in. Lower tiers are sustainable
       // without schools and baths. They cap progression instead of depopulating.
-      if (!basic) t.h = Math.max(0, t.h - 2);
+      if (!basic) t.h = Math.max(0, t.h - (c.comfort && supper.short(l) ? 1 : 2));
       else if (l.need.length) {
         const blocked = tier === 1 && t.h === 9 && l.from[8] && l.score >= 0 && !missingCloth;
         if (!blocked) t.h = Math.max(5, t.h - 1);
@@ -897,15 +988,18 @@ const FrostBorough = (() => {
           }
         }
       }
-      if (t.k === 10 || curtain.fort(t)) continue;
+      if (t.k === 10 || t.k === 21 || curtain.fort(t)) continue;
       if (l.warded || (t.k === 7 && l.open)) {
         if (danger(t)) night.extinguished++;
         t.risk = danger(t) ? 22 : Math.max(0, t.risk - 23);
-      } else if (danger(t)) t.risk = t.risk === 100 ? 42 : t.risk - 1;
+      } else if (danger(t)) t.risk = c.comfort || t.risk === 100 ? 42 : t.risk - 1;
       else if (l.open) {
         const hazard = [5, 12, 15, 19].includes(t.k) ? 14 : t.k === 1 ? 5 + grade(t.h) : 4;
-        t.risk += hazard + (season === 1 ? 3 : 0) - (net.fort?.cover.has(t.at) ? 3 : 0);
-        if (t.risk >= 100) t.risk = 102;
+        const rise = hazard + (season === 1 ? 3 : 0) - (net.fort?.cover.has(t.at) ? 3 : 0);
+        // Alternate rounding of odd increments without adding a hidden
+        // fractional meter to saves. An incident blocks the following shift.
+        t.risk += c.comfort ? Math.floor((rise + (c.day + t.at) % 2) / 2) : rise;
+        if (t.risk >= 100) t.risk = c.comfort ? 100 : 102;
       } else t.risk = Math.max(0, t.risk - 2);
       if (danger(t)) night.lit++;
     }
@@ -914,13 +1008,13 @@ const FrostBorough = (() => {
     b.peak = Math.max(b.peak, night.pop);
     b.ticks = Math.min(cap, b.ticks + 1);
     const earned = [
-      night.served >= 2,
+      served >= 2,
       night.bread > 0 && night.harvest > 0,
-      night.watched >= 6,
-      night.schooled >= 4,
+      watched >= 6,
+      schooled >= 4,
       night.trade === 7,
       b.ships >= 3,
-      night.shows >= 6 && !night.lit,
+      shows >= 6 && !night.lit,
     ];
     for (let i = 0; i < earned.length; i++) if (earned[i]) b.achieved |= 1 << i;
     night.ready = b.achieved & ~b.claim;
@@ -929,6 +1023,8 @@ const FrostBorough = (() => {
   }
   return {
     width,
+    architect,
+    deeds,
     curtain,
     engine,
     larder,

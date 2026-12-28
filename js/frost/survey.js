@@ -10,7 +10,7 @@ Art.survey = (() => {
     focusY = 0.99;
   // Highest point above the foundation at each visible grade, including
   // the mill sweep, mast, rooftop instruments and pennants. Residential
-  // grades follow population, independently of the upgrade key.
+  // massing accounts for permanent extensions as well as settlement.
   const heights = [
     [2.34, 2.71], // 街道
     [3.24, 4.65, 5.72, 7.94], // 民居
@@ -33,8 +33,13 @@ Art.survey = (() => {
     [7.78], // 烽塔
     [8.5, 8.5, 8.5], // 军械坊
     [4.92, 5.93, 7.08], // 常平仓
+    [3.91], // 庭院
   ];
-  const crown = (t) => heights[t.k][t.k === 1 ? B.grade(t.h) : t.l - 1];
+  const crown = (t) => t.k === 1 && t.craft
+    ? Art.manor.height(t)
+    : t.k === 21
+      ? B.architect.height(t)
+      : heights[t.k][B.deeds.building(t)];
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
   const origin = B.shore + (B.height * B.cell) / 2;
   const mouse = new T.Vector2(),
@@ -433,7 +438,7 @@ Art.survey = (() => {
     // the same model only changes its transform. Shipyards follow work
     // on the hull even if the cursor has stayed on the same cell.
     const seed = [1, 4, 10].includes(subject.k) ? subject.at : subject.k === 15 ? d.b.keels : 0;
-    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season, seed,subject.loaves,subject.brine,subject.ale].join("/");
+    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season, seed,subject.loaves,subject.brine,subject.ale,subject.craft,subject.permit].join("/");
     if (d.ghostKey !== key) {
       if (d.ghost) Art.release(d.ghost);
       const obj = P.fitting(subject, d.season, d.b.keels, true);
@@ -865,6 +870,7 @@ Art.survey = (() => {
       Art.graintrain?.step?.(d,dt,v);
     }
     v.seaTime.value = v.t;
+    if (Art.grounds?.time) Art.grounds.time.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);
     if (v.people?.visible && !v.software) v.people.userData.walk(v.t);
     for (const hub of v.machines.children) Art.automata.advance(hub, v.t);

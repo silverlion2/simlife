@@ -34,10 +34,12 @@ Art.breadline = (() => {
       const cargo = { kind, bread: 0, fish: 0, total: 0, need: 0 };
       if (kind === "food") {
         const house = homes.get(road.to);
-        cargo.bread = house.bread;
+        // A meal can include aid directly at the counter. Only the real
+        // market share is freight, including on the next half-loaf day.
+        cargo.bread = house.bread - (house.relief || 0);
         cargo.fish = house.fish;
         cargo.need = house.need;
-        cargo.total = house.food;
+        cargo.total = cargo.bread + cargo.fish;
       } else if (kind === "bake") {
         const load = min(work.load, batches);
         cargo.total = cargo.bread = load * 3 + bonus;
@@ -79,7 +81,7 @@ Art.breadline = (() => {
       a?.kind ? a.kind + a.total + ":" + a.fish : "").join("/");
     return {
       meals, serving: meals[0], half, carts, served, need, short, cut, stock, stack, dish, ration, tap, receipt, stamp, snapshot,
-      day: c.day, tick: c.tick, route, goods: c.goods.slice(), closing,
+      day: c.day, tick: c.tick, route, goods: c.goods.slice(), closing, comfort: c.comfort,
       order: s.company?.itinerary, edict: c.edict, policy: O.policy(s), festival: c.festival,
     };
   }
@@ -89,7 +91,7 @@ Art.breadline = (() => {
     const c = s.civic;
     if (!c.open) return false;
     const o = c.edict;
-    if (!last || o?.half !== last.half || c.day !== last.day || c.tick !== last.tick || Frost.route(s) !== last.route ||
+    if (!last || c.comfort !== last.comfort || o?.half !== last.half || c.day !== last.day || c.tick !== last.tick || Frost.route(s) !== last.route ||
         s.company?.itinerary !== last.order || o !== last.edict || c.tax !== last.policy.tax ||
         (o && (o.menu !== last.policy.menu || o.tap !== last.policy.tap ||
           o.watch !== last.policy.watch || o.ration !== last.policy.ration || (o.joint ?? 0) !== last.policy.joint ||

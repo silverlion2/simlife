@@ -48,7 +48,7 @@ const FrostQuayside = (() => {
   };
   const sigil = (id, extra = "") =>
     `<svg class="sq-mark ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[id]}"/></svg>`;
-  const icon = (k) =>
+  const icon = (k) => k === 21 ? '<i class="sq-icon st-garden"></i>' :
     `<i class="sq-icon" style="background-position:${(100 * (k % 4)) / 3}% ${20 * Math.floor(k / 4)}%"></i>`;
   const key = (s) => `<kbd>${s}</kbd>`;
   const btn = (act, html, cls = "", hint = "", off = false) =>
@@ -73,7 +73,8 @@ const FrostQuayside = (() => {
     `<div class="sq-picks">${list.map((name, i) => btn(prefix + ":" + i, name, i === selected ? "on" : "", "", off)).join("")}</div>`;
   const dots = (d, id) =>
     `<div class="sq-roofs">${B.colors.map((c, i) => btn("dye:" + i, '<i style="background:#' + c.toString(16).padStart(6, "0") + '"></i>', i === id ? "on" : "", B.paint[i])).join("")}</div>`;
-  const plotName = (t) => (t.k ? B.rankName(t) : t.l === 2 ? "石板路" : "泥土路");
+  const plotName = (t) => t.k===21 && t.craft ? B.architect.label(t) : t.k===1 && t.l>1 ? B.deeds.roof(t) :
+    t.k ? B.rankName(t) : t.l === 2 ? "石板路" : "泥土路";
   const marks = (k) => `<span class="sq-count">${k}</span>`;
   const occupants = (d) => d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
   function top(d) {
@@ -81,7 +82,7 @@ const FrostQuayside = (() => {
       c = g.s.civic;
     const q = d.q,
       w = d.work;
-    const time = c.open ? (g.s.paused ? "远征休整" : C.pace - c.tick + " 战入夜") : "落成即开市";
+    const time = c.open ? (g.s.paused ? "远征休整" : c.comfort && FrostSouth.designing(d) ? "营造 · 暂缓入夜" : C.pace - c.tick + " 战入夜") : "落成即开市";
     return `<div class="sq-brand">${sigil("city")}<strong>南堤街区</strong><small>${C.seasons[d.season]} · 第 ${c.day + 1} 日</small></div>
       <div class="sq-stock">${g.s.stock.map((n, i) => (i === 3 ? "" : money(d, i, gap(n), q.payment[i] > n))).join("")}</div>
       <div class="sq-day" title="横版小队每胜五场推进一天">${time}</div>
@@ -117,7 +118,7 @@ const FrostQuayside = (() => {
       fort: "绿已连通 · 红缺补给 · 蓝为烽塔照看",
     };
     return `<div class="sq-filters">${btn("layers", sigil("layer") + (d.layer ? selected[1] : "服务图层") + "　▾", d.layer ? "on" : "", "切换服务图层 (Tab)")}
-      ${d.layer ? btn("map:", "关闭 ×") : ""}
+      ${d.layer ? btn("map:", "关闭 ×") : btn("comfort", d.view.game.s.civic.comfort?"安居模式":"标准模式","sq-policy","切换经营难度，查看夜间救济")}
       ${d.layer ? `<span>${hints[d.layer] || "绿为送达 · 红为未送达"}</span>` : ""}</div>
       ${d.menu ? `<div class="sq-menu">${layers.map(([id, label]) => btn("map:" + id, label, d.layer === id ? "on" : "")).join("")}</div>` : ""}`;
   }
@@ -283,7 +284,13 @@ const FrostQuayside = (() => {
       address = B.address(t.at);
     const protectedGate = t.at === B.gate;
     const titleline = heading(t.k, protectedGate ? "桥头街" : plotName(t), address + " · " + levelText(t));
-    const canRise = k !== 1 && t.l < spec.top;
+    const family=B.architect.family(k);
+    const style=family?btn("studio",sigil("paper")+(t.craft?B.architect.label(t):"自选"+B.architect.families[family].name+"样式")+" "+key("N"),"wide sq-custom"):"";
+    const branch=B.deeds.supported(k);
+    const deed=t.permit?B.deeds.branches(t,t.l)[t.permit-1][0]:"";
+    const tree=branch?btn("advance",sigil("rise")+(t.l<spec.top?"建筑升级":"查看等级")+
+      " · "+t.l+"/"+spec.top+(deed?"　"+deed:" "+key("U")),"wide sq-improve"):"";
+    const canRise = !branch && t.l < spec.top;
     const needHall = !F.road(t) && t.l >= d.view.game.hall;
     const extra = canRise ? (F.road(t) ? [0, 1, 0, 0, 1] : spec.cost.map((n) => n * (t.l + 1))) : [];
     const rise = canRise
@@ -304,18 +311,19 @@ const FrostQuayside = (() => {
       (!protectedGate
         ? `<div class="sq-picks">${move}${rotate}${btn("demolish", k === F.gate ? "拆门保留街道" : "拆除", "short")}</div>`
         : "");
+    if (k===21) return titleline+style+caption(spec.tip)+caption("守城时收起摆件，保留铺地。","muted")+dots(d,t.c)+actions;
     if (F.fort(t)) {
       const fort = d.net.fort, src = fort.source[t.at];
       const sub = k === F.gate ? t.l === 2 ? "石板路" : "泥土路" : F.names[F.lane(B.xy(t.at)[0])];
       return heading(k, plotName(t), address + " · " + sub) +
         caption(src < 0 ? l.need[0] : "补给畅通 · " + B.address(src) + " 城门", src < 0 ? "short" : "good") +
-        actions + batteries(d) + caption(spec.tip, "muted") + dots(d, t.c) +
+        style + actions + batteries(d) + caption(spec.tip, "muted") + dots(d, t.c) +
         btn("map:fort", sigil("layer") + "查看城防分区", "wide");
     }
     if (!l) {
       const cost = d.net.bridge.cost[t.at];
       return (
-        titleline +
+        titleline + style +
         caption(protectedGate ? "唯一的老城入口。道路、派工与物流都从这里开始。" : spec.tip) +
         stat("距桥头", cost >= 32767 ? "未接通" : cost * 0.5 + " 脚程", cost >= 32767 ? "short" : "good") +
         actions +
@@ -379,7 +387,7 @@ const FrostQuayside = (() => {
         );
     }
     return (
-      titleline +
+      titleline + tree + style +
       trip(d) +
       message +
       home +
@@ -395,8 +403,27 @@ const FrostQuayside = (() => {
       caption(spec.tip, "muted")
     );
   }
+  function stamping(d){
+    const g=B.architect.families[d.brush];
+    const label=B.architect.label({k:d.k,craft:d.craft});
+    const methods={
+      house:"左键新建，点已有民居只改外观。",
+      court:"左键拖出一片庭院。相邻浅水池可连成一片。自动避开其他建筑。",
+      street:"沿街拖动，空地铺路，旧路换装。保留原来的铺石等级。",
+      yard:"在已有的工坊或公共建筑上拖动，统一装修门前。"
+    };
+    return heading(d.k,label,g.name+" · 连续施工") +
+      caption(methods[d.brush]) +
+      stat("改造", "免费 · 保留等级","good")+
+      (d.brush==="yard"?"":stat("新建每格",moneyList(d,B.types[d.k].cost)))+
+      dots(d,d.color)+
+      (["court","house"].includes(d.brush)?btn("rotate","转向 · "+FrostStudio.turn[d.r]+" "+key("R"),"wide"):"")+
+      btn("studio","继续设计 "+key("N"),"wide sq-custom")+
+      btn("clear","收起工具 "+key("Esc"),"wide");
+  }
   function panel(d) {
     const main =
+      d.mode === "stamp" ? stamping(d) :
       d.mode === "place" || d.mode === "move"
         ? placing(d)
         : d.mode === "remove" || d.mode === "rise"
@@ -442,6 +469,7 @@ const FrostQuayside = (() => {
     return `<div class="sq-palette">
       <div class="sq-toolbar">
       ${B.sets.map((text, k) => btn("tab:" + k, text + " " + key(k + 1), d.tab === k ? "on" : "")).join("")}
+      ${btn("studio","营造 "+key("N"),"sq-draw"+(d.mode==="stamp"?" on":""),"营造所 · 自选建筑和庭院 (N)")}
       <i></i>${action("clear", "pick", "查看建筑 (Esc)", d.mode === "inspect")}
       ${action("riser", "rise", "批量升级 (U)", d.mode === "rise")}
       ${action("wreck", "remove", "拆除工具 (Delete)", d.mode === "remove")}
@@ -472,8 +500,11 @@ const FrostQuayside = (() => {
     <section><h3>一条街养活两户人家</h3>
     <p>从 I1 桥头向南拖出街道。住宅与服务建筑只要一边临街即可。泥土路每格消耗 1 脚程，石板路只消耗 0.5。道路绕得越远，送餐越难到达。</p>
     <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。南堤每户默认一份。治城令可改两岸同粮。</p>
+    <h3>营造与扩建</h3>
+    <p>N 设计房屋、庭院、路面或门前。选中建筑按 N 只改这座，也能拿同款连刷。拖框铺庭院，拖线铺街。图纸可撤销，回车核对再施工。</p>
+    <p>点选住宅、工坊或服务建筑按 U 查看扩建。住宅安居达 4、9、14 点后可以依次扩建，第一次扩建选工匠户或商户。阁楼层数只是外观。</p>
     <h3>晋升与消防</h3>
-    <p>安居达到 5、10、15 时民居改建。安排浴场、授课、巡防和花园，留意布、陶器和香料。窑炉紧邻住宅会影响安居。</p>
+    <p>安居达到 5、10、15 时住户晋阶。安排浴场、授课、巡防和花园，留意布、陶器和香料。窑炉紧邻住宅会影响安居。</p>
     <p>给望火楼留人手。火险达到 100 会停工，巡防优先赶往危险地块。可在图层中查看断路与空缺。</p>
     <h3>城防与外闸</h3><p>按 5 切到城防。门架在通往 I1 的街道上，墙从门接出，塔需贴墙。断开一段就可能失去补给。拖动筑墙，到路口先架门。烽塔照看两格内的楼房，仍需望火楼灭火。</p>
     <p>西 A–F、中 G–K、东 L–Q。各段每墙增 4 耐久，上限 24。每塔器械威力与修补增 5%，上限 10%。F4 开战时以已施工的布局为准。</p></section>
@@ -583,6 +614,21 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "studio": return FrostStudio.studio(d);
+      case "advance": return FrostStudio.advance(d);
+      case "comfort": {
+        const c=d.view.game.s.civic;
+        heading="经营难度 · "+(c.comfort?"安居":"标准");
+        text=title("安居","适合专心造城")+
+          caption("前十夜优先留出应急口粮，以后只在缺餐时补。全城每夜最多补两份，送到能收到食物的人家，不能出售。")+
+          caption("南堤火险增长减缓。编辑老城建筑、在南堤营造或有待施工图纸时，城镇暂缓入夜，横版小队仍可带货。离线照常结算。")+
+          title("标准","原有经营节奏")+
+          caption("按原有火险和口粮结算。施工期间，远征仍会推进入夜。")+
+          caption("可随时切换，保留建筑、等级和资源。两种模式的副本战斗难度相同。","muted")+
+          stat("上一夜的救济",(c.last?.relief||0)+" 份");
+        buttons=btn("dismiss","返回")+btn("restMode:0","用标准模式",!c.comfort?"on":"","",!c.comfort)+btn("restMode:1","用安居模式",c.comfort?"on":"sq-primary","",!!c.comfort);
+        break;
+      }
       case "survey":
         ({heading,text,buttons}=FrostRaidSurvey.dialog(d,{btn,key,stat,caption,moneyList}));
         break;
@@ -677,7 +723,7 @@ const FrostQuayside = (() => {
         heading = "街区图纸";
         if (d.b.tiles.length > 1) {
           text =
-            caption("可将当前建筑、铺石、屋顶和派工保存为本机图纸。再次套用只补空地，不覆盖在住人家。") +
+            caption("保存建筑外观、街道、派工与工坊方向。套用只补空地，新住户需自行达标扩建。") +
             btn("blueprintSave", "保存当前布局", "sq-primary wide");
         } else {
           text =
@@ -809,6 +855,7 @@ const FrostQuayside = (() => {
     modal.hidden = !d.dialog;
     for (const o of root.children) if (o !== modal) o.inert = !!d.dialog;
     draw("modal", dialog(d));
+    if(d.dialog==="studio" || d.dialog==="advance" || d.stand) FrostStudio.mount(d);
     d.previousMode = d.mode;
     d.current = d.selected;
   }

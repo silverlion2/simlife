@@ -950,3 +950,9 @@ node tests/frost/previous-pc.js town "$OFFLINE_FOLDER" "$sample/harbor.json"
 - `npm run test:frost:supper` 复核两岸配给、常平仓优先顺序、货运、船额、粮摊、新旧存档及电脑键鼠操作。用同一套城图比较逐夜、离线、二十夜粮历与七夜预报，核对两种食材各自的余半份与守军口粮。
 - `node tests/frost/supper-pc.js --source` 由冬粮预警入户，试铺、撤销、重做、施工，核对实账后重开。加 `--roll` 翻查十一户三页的日期，或加 `--trade` 取消一次散货出口，再确认并等船额恢复。各模式另加 `--small` 检查 960 × 540。
 - `node tests/frost/household-rations-pc.js --source` 在老城粮摊切换预报和实账。搬迁后核对昨天的门牌。旧版回执缺少逐户字段时保留汇总。图文手册快捷入口可打开逐户粮历，按 Esc 返回后应能继续搜索换机。
+
+## Desktop workshop and civic pressure
+
+Run `npm run test:frost:studio` against the source manifest. Exercise 960 × 540 and 1536 × 960 with paid builds, drawer recall, rotation, application, demolition protection, a full undo/redo, two-stage confirmation, browser restart, the walk camera and shared 3D geometry. Save a clean game separately and verify that new campaigns get the mild rules automatically. Test old imported towns without the flag.
+
+The pure suite covers emergency portions and cut loaves, production or custody of every unit, fire protection, ledger warnings, offline parity and foreground drafting. Use the normal four-night opening and the thirteen-night expansion route for the full progression. Check blocked promotion, stale estimates, workshop charters and whole-street cloning. Crossing an adjacent plot boundary should join water surfaces. During either siege, aesthetic parcels must leave enemy routes intact.

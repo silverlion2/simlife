@@ -373,3 +373,7 @@ A living whale has flowing teal edges and a warm eye. Its mechanical bindings ar
 过冬图的金色日期和逐户粮历共用二十夜的顺序。常规屏每页最多五户，留出一栏对照当日的实领、供水和税收。用青点、橙杠、蓝色水滴和红叉分别表示齐备、缺餐、缺水和两缺，文字读出实际份量。按方向键逐格查账，焦点跟随当前格。月末跨百日用相对夜数，日期栏显示绝对日期。
 
 粮摊上，一份面包、半份面包和鱼有独立外形。收篮的双手要够到托盘。物资不足时留空盘或部分实物。街头看见的手推车保留同一路线，按本班麦袋或面包数量改变装载。无原料的空车和已停业的窑炉应能一眼区分。
+
+## Architect's workshop
+
+Use the Southern Quay teal and brass palette. A drafting grid frames a single rotatable, shadowed 3D model. The active preset, orientation, component choices and resulting cost stay together. A colour name accompanies every swatch, each diamond has a named button and a stepper offers the same choice. The six garden positions use a plan view with a rear and front row. Compare civic upgrades against the current parcel in labelled columns. Disabled upgrades retain the qualification reason. Escape closes the desk and Ctrl+Z inside it affects only visual changes. The ordinary construction history resumes on exit. Keep controls reachable at 960 × 540.

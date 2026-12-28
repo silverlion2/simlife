@@ -245,6 +245,7 @@ Art.procession = (() => {
     return obj;
   }
   function flue(t, fire, working) {
+    if (t.k === 1 && t.craft) return Art.manor.vent(t, fire);
     if (t.k === 20) return fire ? [0, 2.596 + 0.116 * t.l, 1.103] : null;
     if (t.k === 19) return fire || working ? Art.engineyard.vent(t.l) : null;
     if (fire)
@@ -252,7 +253,7 @@ Art.procession = (() => {
         0,
         [
           0,
-          2.257 + 1.163 * B.grade(t.h),
+          2.257 + 1.163 * B.deeds.building(t),
           1.98,
           2.01,
           1.16,
@@ -270,7 +271,7 @@ Art.procession = (() => {
         ][t.k],
         0,
       ];
-    if (t.k === 1 && B.grade(t.h)) return [-0.862, 3.313 + B.grade(t.h) * 1.074, -0.503];
+    if (t.k === 1 && B.deeds.building(t)) return [-0.862, 3.313 + B.deeds.building(t) * 1.074, -0.503];
     if (t.k === 5 && working) return [-1.991, 3.572, -0.53];
     if (t.k === 8) return [2.383, 4.395, -2.546];
     if (t.k === 12) return [1.691, 4.55, -0.411];

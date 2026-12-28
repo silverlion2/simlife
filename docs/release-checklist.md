@@ -138,3 +138,10 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - 从未施工的图纸按 B 往返核价，再从实建街区按 B。检查未扣料的射界只能用于勘查，出战要有在岗弩卫。经典版另验暂停存读档。
 - 旧版存档读入后，先不签新令，核对城内两岸的旧配给。再执行两岸同粮、切换军饷，沿逐户粮历的门牌回街道。超过船额先取消再确认。回到存档管理导出后，用新目录检查实账、剩粮及停工状态。
 - 在图文手册点查粮历，确认离线能放大每户日历。看一辆运麦车和一辆运面包车，检查粮摊的实际份量与上一夜迁居。
+
+## Architectural workshop on PC
+
+- Verify both new and migrated campaigns, switching modes, levels, finishes, protected resident inventories and the gallery in a previous profile.
+- Run the studio desktop suite, the first-night test on an unpacked offline folder, and a full release gate on a clean source snapshot.
+- Review the F6 and N controls, paid U progression, public source link, desktop guides and screenshots at the release commit.
+- Retain the previous release and export an independent save before switching versions. A previous client cannot read every new district type.
