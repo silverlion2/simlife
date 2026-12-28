@@ -1926,7 +1926,8 @@ Art.warrior = (() => {
     const model = new T.Group(),
       tray = new T.Group(),
       f = new Form();
-    let compress = null;
+    let compress = null,
+      spring = null;
     let tilt = 0,
       twist = 0;
     switch (i) {
@@ -1939,6 +1940,7 @@ Art.warrior = (() => {
         model.add(piece);
         if (i === 0) twist = -0.31;
         if (i === 6) twist = 0.344;
+        if (i === 6 && p.spring) spring = Art.mainspring.fit(piece, p, -1);
         break;
       }
       case 1: {
@@ -2015,9 +2017,10 @@ Art.warrior = (() => {
     if (i !== 8) {
       const bake = Art.articulate(actor, !field);
       bake();
-      if (compress)
+      if (compress || spring)
         actor.userData.pose = (unit) => {
-          compress(unit.padding);
+          compress?.(unit.padding);
+          spring?.(unit);
           bake();
         };
     }
