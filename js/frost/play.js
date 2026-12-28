@@ -110,8 +110,9 @@
     logTab = 0,
     freshReceipt = false,
     sigilPage = 0;
-  let miniTime = 0,
-    waveIntro = "";
+  const partyFrame = FrostCadence.canvasClock(60);
+  const insetFrame = FrostCadence.canvasClock(30);
+  let waveIntro = "";
   let last = performance.now(),
     saved = 0,
     hudTime = 0,
@@ -4062,7 +4063,7 @@
     s.mini = !s.mini;
     if (s.mini) {
       Expedition($("#mini"), s, true, null, view.feedback);
-      miniTime = performance.now();
+      insetFrame(performance.now(), true);
     }
     dispatchHUD();
     save();
@@ -5559,9 +5560,12 @@
       }
       FrostRhythm.paint(game,$("#strokes"));
       if (!view.stroll && !view.south) labels();
-      if (s.mini && !view.build && (now - miniTime > 62 || Expedition.due($("#mini"), s))) {
-        Expedition($("#mini"), s, true, null, view.feedback);
-        miniTime = now;
+      if (s.mini && !view.build) {
+        const mini = $("#mini");
+        // Leave the GPU time for the dungeon. On a costly world frame
+        // halve the inset paint rate, still presenting a strike at once.
+        const busy = dt > 0.024 || performance.now() - now > 12;
+        if (insetFrame(now, Expedition.due(mini, s), busy)) Expedition(mini, s, true, null, view.feedback);
       }
       if (now - hudTime > 80) {
         hud();
@@ -5583,9 +5587,9 @@
     } else if (screen === "quarry" && bounties.tab === 0 && now - atlasTime > 30) {
       FrostBounties.frame(bounties, now, view.feedback);
       atlasTime = now;
-    } else if (screen === "party" && (now - atlasTime > 30 || Expedition.due($("#partyStage"), s))) {
-      Expedition($("#partyStage"), s, false, partyHit, view.feedback);
-      atlasTime = now;
+    } else if (screen === "party") {
+      const stage = $("#partyStage");
+      if (partyFrame(now, Expedition.due(stage, s))) Expedition(stage, s, false, partyHit, view.feedback);
     }
     if (!transition.hidden) {
       if (mustering) {

@@ -255,3 +255,32 @@ test("a bonded bite retains both the jaw release and the knee catch between slow
   assert(near && near[0] < hit + 0.121);
   assert(!g.pet.landingBite);
 });
+
+test("expedition display clocks do not drift on 60, 75, 120, 144 or 240 Hz screens", () => {
+  for (const hz of [60, 75, 120, 144, 240]) {
+    const stage = cadence.canvasClock(60), inset = cadence.canvasClock(30);
+    let large = 0, small = 0;
+    for (let i = 0; i < hz * 10; i++) {
+      const now = i * 1000 / hz;
+      large += stage(now);
+      small += inset(now);
+    }
+    assert.equal(large, 600, "stage at " + hz);
+    assert.equal(small, 300, "overlay at " + hz);
+  }
+});
+
+test("an expensive dungeon frame can defer the inset but cannot conceal a contact", () => {
+  const step = cadence.canvasClock(30);
+  let count = 0;
+  for (let i = 0; i < 60; i++) count += step(i * 1000 / 60, false, true);
+  assert.equal(count, 15);
+  assert.equal(step(999.5, true, true), true);
+  assert.equal(step(999.5, true, true), false);
+  assert.equal(step(1000), false);
+  assert.equal(step(1033), true);
+  assert.equal(step(98765), true);
+  assert.equal(step(98769), false);
+  assert.equal(step(1), true);
+  assert.equal(step(14), false);
+});

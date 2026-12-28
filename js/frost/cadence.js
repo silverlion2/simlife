@@ -86,6 +86,25 @@ const FrostCadence = (() => {
     view.elapsed = 0;
     return time;
   }
-  return { run, reset, contact, since };
+  // The stage and the small overlay share a simulation, never a paint
+  // clock. Carry the fractional interval across display refreshes so a
+  // 144 Hz monitor does not silently turn a 60 Hz budget into 48 Hz.
+  // An urgent pose spends the next interval now. Never replay a backlog.
+  function canvasClock(hz) {
+    const period = 1000 / hz;
+    let next = -Infinity, last = -Infinity;
+    return (now, contact = false, busy = false) => {
+      if (now === last) return false;
+      const elapsed = now - last;
+      const late = now + 0.7 - next;
+      if (elapsed > 0 && !contact && (late < 0 || (busy && elapsed + 0.7 < period * 2))) return false;
+      if (last === -Infinity || elapsed < 0 || contact || late >= period * 2)
+        next = now + period;
+      else next += period * (1 + Math.floor(late / period));
+      last = now;
+      return true;
+    };
+  }
+  return { run, reset, contact, since, canvasClock };
 })();
 if (typeof module !== "undefined") module.exports = FrostCadence;
