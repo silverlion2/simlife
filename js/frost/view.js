@@ -2584,6 +2584,7 @@ const FrostView = (() => {
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
           const model = this.garrison?.take(e) ?? Art.contours.actor(() =>
+            e.chainbearer ? Art.penitent.create(g.abbey.level) :
             e.lookingGlass ? Art.backlight.create(g.prism.level) :
             e.boarder != null ? Art.boarding.create(e.boarder) :
             e.marionette ? Art.marionette.create() :

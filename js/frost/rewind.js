@@ -10,12 +10,12 @@ const FrostRewind = (() => {
   const byteLimit = 24 * 1024 * 1024,
     maxFX = 152 * 1024;
   const stride = 11;
-  // Field review is opt-in and restricted to the three mainland arenas.
+  // Field review is opt-in on the mainland and in the abbey.
   // The practice range always keeps its existing take. The actual encounter
   // object changes on reentry, even when the player repeats the same map.
   function encounter(view) {
     const g = view.game;
-    return g.practice || (view.pc?.review && !g.town ? g.arena : null);
+    return g.practice || (view.pc?.review && !g.town ? g.abbey || g.arena : null);
   }
   function clear(view) {
     // Retired actors no longer have a scene or a timed effect to dispose
@@ -52,7 +52,7 @@ const FrostRewind = (() => {
   }
   function fittings(actor) {
     const { cinders, binding, rime, trace } = actor.userData;
-    return [cinders?.jets, rime?.shell, rime?.bloom, binding, trace].filter(Boolean);
+    return [cinders?.jets, rime?.shell, rime?.bloom, binding, trace, actor.userData.penitent?.cable].filter(Boolean);
   }
   function recordables(view, tape) {
     const all = tape.tracks.flatMap((t) => fittings(t.actor));
@@ -62,6 +62,7 @@ const FrostRewind = (() => {
       if (view.monuments) all.push(view.monuments);
     }
     if (view.freight) all.push(view.freight);
+    if (view.capstans) all.push(view.capstans.root);
     for (let j = view.fx.length - 1; j >= 0; j--) {
       const o = view.fx[j].o;
       if (!tape.fallen.has(o)) all.push(o);

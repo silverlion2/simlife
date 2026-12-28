@@ -93,10 +93,10 @@ Art.boarding = (() => {
         const a = (tau * i) / n;
         ring(at, row, a);
         const dy = ring(r, hi, a).sub(ring(l, lo, a));
-        normal
-          .set(row[1] * cos(a), 0, -row[2] * sin(a))
-          .cross(dy)
-          .normalize();
+        // The pole of a closed section has no azimuthal tangent. Keep
+        // its normal finite and continuous all the way around the cap.
+        if (!row[1] && !row[2]) normal.set(0, j ? 1 : -1, 0);
+        else normal.set(row[1] * cos(a), 0, -row[2] * sin(a)).cross(dy).normalize();
         f.vertex(b, at, normal, i / n, j / (rows.length - 1), 0.945 + 0.055 * cos(a * 2));
         if (j && i) {
           const k = start + j * (n + 1) + i;
