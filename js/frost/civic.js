@@ -42,6 +42,7 @@ const FrostCivic = (() => {
   const homes = ["木屋", "安居宅", "工匠宅", "商人府"];
   const taxes = ["轻税", "常税", "重税"];
   const priority = ["停工", "正常", "优先"];
+  const shipsPerLine = 4;
   const pace = 5,
     quarter = convoy.quarter,
     harvest = [4, 4, 7, 2];
@@ -92,7 +93,7 @@ const FrostCivic = (() => {
       seals: 10,
       level: 3,
       cost: [0, 0, 0, 8, 0, 6, 6, 5],
-      effect: "出口和订单收入提高 30%。庆典延长两天。",
+      effect: "自动出口和船额内订单收入提高 30%。庆典延长两天。",
     },
   ];
   /** @type {[string,number,number,number,number][]} */
@@ -239,6 +240,11 @@ const FrostCivic = (() => {
       !ok(c.packed + 1, recipes.length) ||
       !Number.isInteger(c.packed) ||
       !list(c.orders, 3) ||
+      (c.manifests !== undefined &&
+        (!c.open ||
+          !list(c.manifests, 3, shipsPerLine) ||
+          !c.manifests.some(Boolean) ||
+          ![0, 1, 2].every((i) => c.manifests[i] <= c.orders[i]))) ||
       !list(c.works, 3, 1) ||
       !list(c.paving, plots.length, 1)
     )
@@ -574,6 +580,9 @@ const FrostCivic = (() => {
     const patrol = watch.advance(s, roads, service, season(c), Math.min(oldTax, out.tax));
     c.festival = Math.max(0, c.festival - 1);
     c.day = add(c.day, 1);
+    // Only today's rewarded shipments expire. Lifetime orders still
+    // determine the next customer, including after bulk offline settlement.
+    delete c.manifests;
     if (c.convoy) convoy.tick(c, convoy.access(s, team.level(14), south), team.capacity);
     neighbors.record(s, "bake", out.harvest[1]);
     neighbors.record(s, "happy", out.happy);
@@ -641,6 +650,7 @@ const FrostCivic = (() => {
       civic: {
         ...s.civic,
         goods: s.civic.goods.slice(),
+        ...(s.civic.manifests && { manifests: s.civic.manifests.slice() }),
         edict: edict.clone(s.civic.edict),
         ...(s.civic.engine && { engine: borough.engine.clone(s.civic.engine) }),
         ...(s.civic.winter && {winter: winter.clone(s.civic.winter)}),
@@ -761,11 +771,18 @@ const FrostCivic = (() => {
     const cost = zeros();
     cost[i] = a;
     cost[j] += b;
-    const price = (fares[i] * a + fares[j] * b + 6) * (c.works[2] ? 1.3 : 1);
+    const base = fares[i] * a + fares[j] * b + 6;
     const lock = index === 0 ? 0 : index === 1 ? 10 : 14;
-    const open = c.open && (!lock || s.buildings.some((e) => e.type === lock && status(e)));
-    const payout = Math.round(price);
-    const seals = 1 + index;
+    const open = c.open && (!lock || roster(s).level(lock) > 0);
+    const remaining = shipsPerLine - (c.manifests?.[index] ?? 0);
+    // Once the chartered ships are full, ordinary cargo can still count
+    // towards commissions. Keep it below the cost of buying the very same
+    // load at today's market, even if fares change in a later season.
+    const charter = Math.round(base * (c.works[2] ? 1.3 : 1));
+    const retail = quote(c, i).buy * a + quote(c, j).buy * b;
+    const payout = remaining ? charter : Math.min(base, retail - 1);
+    const seals = remaining ? 1 + index : 0;
+    const stamp = [c.day, index, c.orders[index], remaining, payout].join("/");
     return {
       index,
       id,
@@ -773,6 +790,9 @@ const FrostCivic = (() => {
       cost,
       payout,
       seals,
+      remaining,
+      charter,
+      stamp,
       lock,
       open,
       ready:
@@ -783,14 +803,19 @@ const FrostCivic = (() => {
         c.orders[index] < MAX,
     };
   }
-  function fulfill(g, i, expected) {
+  // The desktop panel also binds the day and payout because the same
+  // customer can reappear after a complete rotation.
+  /** @param {string} [stamp] */
+  function fulfill(g, i, expected, stamp) {
     const offer = order(g.s, i);
-    if (!g.town || !offer?.ready || offer.id !== expected) return false;
+    if (!g.town || !offer?.ready || offer.id !== expected || (stamp !== undefined && offer.stamp !== stamp))
+      return false;
     const c = g.s.civic;
     spend(c.goods, offer.cost);
     c.bank += offer.payout;
     c.seals += offer.seals;
     c.orders[i]++;
+    if (offer.remaining) (c.manifests ??= [0, 0, 0])[i]++;
     neighbors.record(g.s, "order");
     return true;
   }
@@ -930,6 +955,7 @@ const FrostCivic = (() => {
     taxes,
     harvest,
     priority,
+    shipsPerLine,
     pace,
     quarter,
     recipes,
