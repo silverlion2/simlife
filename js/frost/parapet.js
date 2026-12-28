@@ -20,14 +20,22 @@ Art.parapet = (() => {
   // over the next one. Leave a waist at the ankle, fullness on the calf
   // and a higher back to the greave than to the hinged knee cup.
   const rise = 0.125, crown = 0.309, chin = -0.035, cheek = 0.112, headScale = 0.725;
-  function boots(f) {
+  function boots(base, walking = null, parent = null) {
     for (const d of sides) {
       const x = d * 0.137, z = -d * 0.071;
-      f.sweep(hide(0x342933), [
+      const thigh = walking ? new Form() : base, shoe = walking ? new Form() : base;
+      const shin = walking ? new Form() : base;
+      let f = shoe;
+      const hose = [
         [d * 0.093, 0.934, 0, 0.104], [d * 0.112, 0.724, z, 0.099],
         [x, 0.539, z + 0.045, 0.076], [x, 0.484, z + 0.058, 0.074],
         [x, 0.412, z + 0.046, 0.068], [x, 0.137, z, 0.047],
-      ], 14);
+      ];
+      if (walking) {
+        // The two ends overlap under the articulated knee cup.
+        thigh.sweep(hide(0x342933), hose.slice(0, 5), 14);
+        shin.sweep(hide(0x342933), hose.slice(2), 14);
+      } else base.sweep(hide(0x342933), hose, 14);
       f.turn(lining, x, 0, z + 0.043, [[0, 0.062], [0.009, 0.079], [0.034, 0.079],
         [0.047, 0.073]], 2.041, 18);
       f.orb(leather, x, 0.077, z + 0.033, 0.151, 0.121, 0.276);
@@ -37,6 +45,7 @@ Art.parapet = (() => {
           0.151 - 0.021 * t, 0.087 - 0.018 * t, 0.107, 0.296);
       }
       f.turn(leather, x, 0, z, [[0.069, 0.069], [0.11, 0.071], [0.151, 0.053], [0.184, 0.052]], 1.21, 14);
+      f = shin;
       const shell = [[0, 0.059], [0.017, 0.067], [0.05, 0.056], [0.103, 0.06],
         [0.16, 0.076], [0.203, 0.084], [0.238, 0.081], [0.267, 0.074], [0.307, 0.064]];
       f.turn(blue, x, 0.122, z, shell, 1.162, 16, 0.139);
@@ -55,7 +64,8 @@ Art.parapet = (() => {
       f.orb(chased(0x71869a), x, 0.479, z + 0.109, 0.151, 0.134, 0.131);
       leaf(f, brass, edge, [x, 0.424, z + 0.15], [x, 0.542, z + 0.147], 0.021);
       f.orb(brass, x + d * 0.077, 0.478, z + 0.112, 0.026, 0.03, 0.035);
-      f.turn(leather, x, 0.574, z + 0.041, [[-0.016, 0.086], [0.016, 0.088]], 1.126, 14);
+      thigh.turn(leather, x, 0.574, z + 0.041, [[-0.016, 0.086], [0.016, 0.088]], 1.126, 14);
+      if (walking) walking.leg(parent, d, x, z, thigh.bake(), shin.bake(), shoe.bake(), 1 + rise / 0.934);
     }
   }
   function coat(role) {
@@ -426,12 +436,12 @@ Art.parapet = (() => {
       return grips;
     };
   }
-  function soldier(u) {
+  function soldier(u, walking = null) {
     const { role } = u;
-    const base = new Form();
-    boots(base);
-    const body = new T.Group(), legs = base.bake(), spine = coat(role), head = helmet(role, u.id);
-    legs.scale.y = 1 + rise / 0.934;
+    const base = new Form(), joints = walking ? new T.Group() : null;
+    boots(base, walking, joints);
+    const body = new T.Group(), legs = joints ?? base.bake(), spine = coat(role), head = helmet(role, u.id);
+    if (!walking) legs.scale.y = 1 + rise / 0.934;
     spine.scale.set(0.918, 1, 0.965);
     head.scale.setScalar(headScale);
     body.name = "闸卫 · " + M.roles[role].name;
@@ -441,7 +451,7 @@ Art.parapet = (() => {
     body.userData.head = { head, crown, cheek: head.userData.eyeline, chin };
     const arms = sides.map((d) => arm(body, role, d));
     const pose = role ? handTools(body, role) : crossbow(body);
-    const bake = Art.articulate(body, true);
+    const bake = Art.articulate(body, !walking);
     const shoulder = V(), right = V(), left = V();
     body.userData.pose = (t) => {
       const breathing = sin(t * 2.914 + u.id * 3.5);
@@ -450,7 +460,8 @@ Art.parapet = (() => {
       spine.rotation.set(0.021 * u.lift - kick * 0.033, yaw * 0.586, 0);
       spine.position.y = rise + breathing * 0.005;
       head.rotation.set(-u.pitch * 0.537 + breathing * 0.026, yaw * 0.38 + 0.058 * breathing, 0);
-      const grips = pose(u, yaw, kick, right, left);
+      let grips = pose(u, yaw, kick, right, left);
+      if (walking) grips = walking.pose(spine, head, grips, right, left);
       for (let i = 0; i < 2; i++) {
         shoulder.set(sides[i] * 0.207, 1.348, 0).applyQuaternion(spine.quaternion).add(spine.position);
         arms[i](shoulder, i ? left : right, grips[i]);
@@ -705,5 +716,5 @@ Art.parapet = (() => {
     update(0);
     return update;
   }
-  return { preview, install, shot, shaft };
+  return { preview, install, shot, shaft, soldier };
 })();
