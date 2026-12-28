@@ -147,6 +147,7 @@ Art.raidCity = (() => {
   // passage through every building in that part of the city. Exterior
   // paving, the foundation and knee walls remain in both passes.
   function occluders(docks, raid) {
+    const sentries = new Set((raid.stations || []).map((u) => u.i));
     const mode = { value: 0 },
       mask = { value: new Float32Array(224) },
       rows = [];
@@ -160,10 +161,10 @@ Art.raidCity = (() => {
         z: p.z - origin,
         rx: w * half,
         rz: d * half,
-        top: Art.survey.crown(t),
+        top: sentries.has(t.at) ? 8.218 : Art.survey.crown(t),
         hidden: false,
         target: t.at === raid.at,
-        rig: t.k === 19 || t.k === 4,
+        rig: sentries.has(t.at) || t.k === 19 || t.k === 4,
         far: new Float32Array(bins).fill(Infinity),
         near: new Float32Array(bins).fill(-Infinity),
         edge: new Float32Array(bins).fill(-Infinity),
@@ -262,6 +263,7 @@ Art.raidCity = (() => {
           index = geom.index.array;
         for (let i = 0; i < structures.length; i += 3) {
           const id = structures[i] + 1;
+          if (sentries.has(id - 1)) Art.raidPosts.furl(mesh, structures[i + 1], structures[i + 2]);
           profile(slots[id], geom, structures[i + 1], structures[i + 2]);
           for (let j = structures[i + 1]; j < structures[i + 2]; j++) ids[index[j]] = id;
         }
@@ -269,6 +271,12 @@ Art.raidCity = (() => {
       }
     }
 
+    for (const u of raid.stations || []) {
+      const platform = Art.raidPosts.gallery(u);
+      for (const o of platform.children)
+        if (o.isMesh) stamp(o, new Uint8Array(o.geometry.attributes.position.count).fill(u.i + 1));
+      docks.add(platform);
+    }
     const sealed = Art.raidHarbor.seal(raid.net.cells[raid.at]);
     for (const o of sealed.children)
       if (o.isMesh) stamp(o, new Uint8Array(o.geometry.attributes.position.count).fill(raid.at + 1));
@@ -337,7 +345,7 @@ Art.raidCity = (() => {
     return b > a && b * b * (dx * dx + dz * dz) > 0.012 && 0.21 + a * dy < row.top + 0.06;
   }
 
-  function cover(v, table, gate, boat) {
+  function cover(v, table, gate, boat, duty) {
     const { rows, mask: flags, mode } = table,
       units = [],
       frustum = new T.Frustum(),
@@ -378,6 +386,7 @@ Art.raidCity = (() => {
             : max(0, amount - dt / 0.177);
         if (hiding) code += row.id + ".";
       }
+      duty(flags.value, frustum);
       return (signature = code);
     }
     function setRoofs(show) {
@@ -890,6 +899,7 @@ Art.raidCity = (() => {
       dust = atmosphere();
     v.scene.add(air);
     air.add(gate.root, dust.dust);
+    const duty = Art.raidPosts.duty(air, v);
     const smoke = Art.raidHarbor.kindle(air, harbor, terrain.userData.seaTime);
     let closed = false;
     function update(t) {
@@ -902,7 +912,7 @@ Art.raidCity = (() => {
     }
     update(v.t || 0);
     return {
-      ...cover(v, table, gate, boat),
+      ...cover(v, table, gate, boat, duty),
       light,
       update,
       sector: { x: 0, z: 15, dx: 32, dz: 33 },

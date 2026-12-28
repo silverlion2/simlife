@@ -12,6 +12,7 @@ const ctx = vm.createContext({
   Frost: require("../../js/frost/model"),
   FrostCivic: require("../../js/frost/civic"),
   FrostFootways: Foot,
+  FrostGatewatch: require("../../js/frost/gatewatch"),
   FrostBorough: B,
   FrostNeighbors: require("../../js/frost/neighbors"),
   document: {
@@ -38,6 +39,9 @@ for (const script of [
     "art",
     "contours",
     "smith",
+    "townsfolk",
+    "visage",
+    "parapet",
     "patina",
     "town",
     "traffic",
@@ -53,6 +57,7 @@ for (const script of [
     "procession",
     "survey",
     "raid-harbor",
+    "raid-posts",
     "raid-city",
   ].map((name) => "js/frost/" + name),
 ]) {
@@ -321,4 +326,131 @@ test("Side raids dock a real skiff outside the selected unsealed cell", () => {
   }
   city.dispose();
   A.release(terrain);
+});
+
+const { harbor, beginner } = require("./raid-run"),
+  Raid = require("../../js/frost/raid"),
+  Gate = ctx.FrostGatewatch;
+test("A paid tower guard spans and reloads, and both real shots leave the stock without clipping any lot", () => {
+  const g = harbor(beginner);
+  assert(g.enterRaid(Raid.stores(g.s)[0]));
+  const r = g.raid,
+    u = r.stations[0],
+    q = r.watch;
+  assert.equal(u.i, 23);
+  const where = B.address(u.i);
+  const oldDetail = A.detail,
+    oldSoftware = A.software;
+  A.configure(true);
+  A.detail = "fast";
+  const { terrain, view, city, camera } = setup(g);
+  try {
+    camera.position.set(u.x, 18.23, u.z + 19);
+    camera.lookAt(u.x, 0, u.z - 4);
+    camera.updateMatrixWorld();
+    const body = view.scene.getObjectByName("Tower arbalest · " + where);
+    assert(body && terrain.getObjectByName("Bow walk · " + where));
+    assert.equal(body.userData.officer, r.crew[0][0]);
+    const { geom, draw } = body.userData.hitSurface;
+    const carried = body.getObjectByName("Windlass · carried quarrel");
+    assert(carried);
+    assert(geom.index.count < 30000 * 3);
+    assert(draw.geometry.index.count < 10000 * 3);
+    const combat = draw.material;
+    view.frozen = {};
+    const restore = A.studioSurface(view.scene);
+    const studio = draw.material;
+    assert.notEqual(studio, combat);
+    city.mask(camera, g.h, [], r.door);
+    assert.equal(draw.material, studio);
+    assert.equal(draw.geometry, geom);
+    restore();
+    view.frozen = null;
+    city.mask(camera, { x: u.x, z: u.z - 2.44 }, [], null);
+    assert(!body.visible);
+    city.mask(camera, g.h, [], r.door);
+    assert(body.visible);
+    assert.equal(draw.material, combat);
+    assert(draw.geometry.index.count < 10000 * 3);
+    const cast = new T.Raycaster(),
+      beam = new T.Vector3(),
+      here = new T.Vector3();
+    const solids = [];
+    terrain.traverse((o) => {
+      // Include the sailcloth, rails and docked hulls as well as the
+      // player's solid lots. A covered roof is still solid in 3D.
+      if (o.isMesh && !o.material.transparent) solids.push(o);
+    });
+    assert(solids.length);
+    let shots = 0,
+      segmentCount = 0,
+      flight = null,
+      handLoaded = false;
+    const position = geom.attributes.position;
+    for (let i = 0; i < 367 && !g.result; i++) {
+      g.step(0.02);
+      g.advance(g.s.time + 20);
+      view.t = g.time;
+      city.update(g.time);
+      city.mask(camera, g.h, g.enemies, r.door);
+      if (flight) {
+        const end = Gate.at(flight);
+        beam.set(end.x, end.y, end.z).sub(cast.ray.origin);
+        cast.far = beam.length();
+        cast.ray.direction.copy(beam).normalize();
+        const hit = cast.intersectObjects(solids, false)[0];
+        assert(!hit, "crossed " + hit?.object.name + " at " + hit?.point.toArray());
+        segmentCount++;
+        cast.ray.origin.set(end.x, end.y, end.z);
+        if (!q.flights.includes(flight)) flight = null;
+      }
+      const fire = q.flights.find((f) => f.u === u && f.age === 0);
+      if (fire) {
+        shots++;
+        assert(body.visible);
+        flight = fire;
+        cast.ray.origin.set(fire.sx, fire.sy, fire.sz);
+        body.userData.muzzle.getWorldPosition(here);
+        assert(here.distanceTo(cast.ray.origin) < 1e-6);
+        assert(carried.scale.x < 0.001);
+      }
+      if (carried.scale.x > 0.9) {
+        const elapsed = g.time - u.last;
+        assert(elapsed > 1.88 && elapsed < 2.47);
+        handLoaded = true;
+      }
+      if (!fire && i % 31) continue;
+      body.updateWorldMatrix(true, false);
+      let foot = Infinity,
+        head = -Infinity;
+      for (let j = 0; j < position.count; j++) {
+        here.fromBufferAttribute(position, j).applyMatrix4(body.matrixWorld);
+        assert(Number.isFinite(here.x + here.y + here.z));
+        foot = Math.min(foot, here.y);
+        head = Math.max(head, here.y);
+        if (here.y < 6.33) assert(Math.hypot(here.x - u.x, here.z - u.z) < 1.46);
+      }
+      assert(Math.abs(foot - 6.246) < 0.001 && head > 8);
+    }
+    assert(handLoaded);
+    assert.equal(shots, 2);
+    assert.equal(shots, q.hits);
+    assert(segmentCount > 20);
+  } finally {
+    city.dispose();
+    A.release(terrain);
+    A.detail = oldDetail;
+    A.configure(oldSoftware);
+  }
+  assert.equal(view.scene.children.length, 0);
+  g.home();
+  assert(Gate.equip(g, u.id, 2));
+  assert(g.enterRaid(Raid.stores(g.s)[0]));
+  assert.equal(g.raid.stations.length, 0);
+  assert.equal(g.raid.towers, 1);
+  const change = setup(g);
+  assert(!change.terrain.getObjectByName("Bow walk · " + where));
+  assert(!change.view.scene.getObjectByName("Tower arbalest · " + where));
+  change.city.dispose();
+  A.release(change.terrain);
 });
