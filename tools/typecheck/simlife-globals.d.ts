@@ -21,6 +21,7 @@ declare var FrostWindlass: typeof import("../../js/frost/windlass");
 declare var FrostQuarrel: typeof import("../../js/frost/quarrel");
 declare var FrostProof: typeof import("../../js/frost/proof");
 declare var FrostOrdinance: typeof import("../../js/frost/ordinance");
+declare var FrostWatchbill: typeof import("../../js/frost/watchbill");
 declare var FrostGatewatch: typeof import("../../js/frost/gatewatch");
 declare var FrostBastion: typeof import("../../js/frost/bastion");
 declare var FrostArsenal: typeof import("../../js/frost/arsenal");

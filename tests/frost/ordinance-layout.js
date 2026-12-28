@@ -121,21 +121,24 @@ async function inspect({ context, open, check, shot }) {
     verify(ui.edict.draft.ration === 0 && ui.edict.ticket && cold === JSON.stringify(g.s), "lost draft");
     const first = make(Frost.initial(0));
     C.found(first);
-    const copies = [first, make(save), make(g.s), make(g.s), make(g.s)];
+    const joint = make(Frost.initial(0)), town = FrostBorough;
+    verify(C.develop(joint, town.quote(joint.s,[...town.settlement(), town.place(town.index(8,1),17)])), "bridgehead");
+    const copies = [first, make(save), make(g.s), make(g.s), make(g.s), joint];
     C.advance(copies[4].s, 0, 545);
     copies[4].s.paused = true;
     const desks = copies.map(() => ({ ...G.state(), tab: 7 }));
     copies.forEach((town, i) => panel(town, desks[i]));
     desks[1].edict.draft = draft;
     desks[2].edict.actual = true;
-    desks[3].edict.draft = { ...draft, tax: 2, watch: 6, ration: 0 };
+    desks[3].edict.draft = { ...draft, tax: 2, watch: 6, ration: 0, joint: 1 };
+    desks[5].edict.draft = { ...draft, watch: 2, joint: 1 };
     window.ordinanceLayout = (i, k, winter = false) => {
       FrostViewport.apply();
       const editor = desks[i].edict;
       editor.focus = k;
       editor.year = winter;
       editor.actual = !winter && i === 2;
-      editor.day = [0, 2, 5, 9, 13, 19][k + 1];
+      editor.day = [0, 2, 5, 9, 13, 15, 19][k + 1];
       panel(copies[i], desks[i]);
       if (winter && !copies[i].s.civic.edict)
         verify(document.querySelectorAll(".edict-plot .prior").length === 1, "invented an unsigned morale forecast");
@@ -162,7 +165,7 @@ async function inspect({ context, open, check, shot }) {
     await p.setViewportSize({ width, height });
     const issues = await p.evaluate(() => {
       const errors = [];
-      for (let i = 0; i < 5; i++) for (let j = -1; j < 5; j++) {
+      for (let i = 0; i < 6; i++) for (let j = -1; j < 6; j++) {
         errors.push(...window.ordinanceLayout(i, j));
         errors.push(...window.ordinanceLayout(i, j, true));
       }
@@ -170,7 +173,7 @@ async function inspect({ context, open, check, shot }) {
     });
     if (issues.length) errors.push({ width, height, defects: issues.slice(0, 4) });
     if (process.argv.includes("--capture") && [960, 1280, 1440].includes(width)) {
-      for (const index of [0, 1, 2, 4]) {
+      for (const index of [0, 1, 2, 4, 5]) {
         await p.evaluate((id) => window.ordinanceLayout(id, -1), index);
         await shot(p, "ledger-" + width + "-" + height + "-" + index);
       }
@@ -179,7 +182,7 @@ async function inspect({ context, open, check, shot }) {
         await shot(p, "winter-" + width + "-" + height + "-" + id);
       }
     }
-    count += 60;
+    count += 84;
   }
   check();
   assert.deepEqual(errors, []);

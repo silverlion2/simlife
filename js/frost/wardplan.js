@@ -415,7 +415,7 @@ const FrostWardplan = (() => {
       });
     };
     const chart = live?.key === key ? live : { key, old: projectDays(s) };
-    const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch]);
+    const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch, draft.joint ?? 0]);
     if (chart.stamp !== stamp) {
       const copy = { ...s, civic: { ...c, edict: O.clone(c.edict) } };
       O.sign(copy.civic, draft);

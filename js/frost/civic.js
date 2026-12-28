@@ -515,9 +515,19 @@ const FrostCivic = (() => {
       home.standing = clip(standing + delta, 0, 15);
       if (details) ledgers.push({ site, food, need, bread, fish, extra, tax, delta: home.standing - standing, missing });
     }
-    edict.levy(c, receipt, take, out);
-    const oldTax = out.tax;
+    const joint = !!(receipt?.joint && sectors?.fort?.live);
+    const gross = out.tax;
+    if (!joint) edict.levy(c, receipt, take, out);
     const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out) : null;
+    if (receipt && joint && south) {
+      // With a supplied gatehouse, both wards eat before the watch.
+      // The south's credited household levy is a ceiling, never income
+      // on top of borough.settle's existing contribution.
+      receipt.bridge = 1;
+      const levy = south.homes.reduce((sum, row) => sum + row.levy, 0);
+      edict.levy(c, receipt, take, out, gross, levy);
+    }
+    const oldTax = Math.max(0, gross - (receipt?.wage || 0));
     let exports = team.level(14) * 5;
     const reserve = Math.floor(0.65 * team.capacity);
     const surplus = goods.map((_, i) => i).sort((a, b) => stock[b] - stock[a]);
@@ -682,7 +692,7 @@ const FrostCivic = (() => {
     const s = g.s, c = s.civic;
     if (!g.town || g.result || !c.open || !edict.legal(draft)) return null;
     const old = edict.policy(s), q = Object.freeze({
-      tax: draft.tax, ration: draft.ration, menu: draft.menu, tap: draft.tap, watch: draft.watch,
+      tax: draft.tax, ration: draft.ration, menu: draft.menu, tap: draft.tap, watch: draft.watch, joint: draft.joint ?? 0,
     });
     const changed = !c.edict || Object.keys(q).some((k) => q[k] !== old[k]);
     const copy = { ...s, civic: { ...c, edict: edict.clone(c.edict) } };

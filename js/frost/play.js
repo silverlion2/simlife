@@ -1685,6 +1685,11 @@
           return;
         }
         buildMode(destination ? false : original);
+        if (destination === "ward") return show("district", -2);
+        if (destination === "edict") {
+          guild.tab = 7;
+          return show("civic");
+        }
         if (destination) show(destination);
       },
     });
@@ -2706,6 +2711,14 @@
       game.home();
       changeScene();
       show("trade", port);
+      return;
+    }
+    if (cmd === "wallReview" && screen === "result" && game.siege && game.result) {
+      const origin = FrostDefense.review(game, n);
+      if (!origin) return;
+      game.home();
+      changeScene();
+      show("bastion", origin);
       return;
     }
     if (cmd === "wallReport" && game.siege && game.result) {

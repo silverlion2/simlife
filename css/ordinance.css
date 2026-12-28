@@ -80,9 +80,9 @@
 }
 .edict-levers {
   display: grid;
-  gap: 11px;
+  gap: 6px;
   border-block: 1px solid var(--rule);
-  padding-block: 15px;
+  padding-block: 11px;
 }
 .edict-lever {
   gap: 4px;
@@ -321,7 +321,8 @@
   .edict-sheet > section { gap: 6px; padding-block: 11px; }
   .edict-favor { min-height: 76px; }
   .edict-seal { width: 43px; height: 52px; }
-  .edict-levers { padding-block: 10px; gap: 7px; }
+  .edict-levers { padding-block: 6px; gap: 4px; }
+  #content .port .edict-lever button { padding-block: 3px; }
   .edict-ledger th, .edict-ledger td { padding-block: 2px; }
 }
 @media (max-height: 700px) {
@@ -330,7 +331,7 @@
   .edict-sheet { font-size: 13px; }
   .edict-favor { min-height: 61px; padding-block: 6px; gap: 4px; }
   .edict-seal { width: 34px; height: 40px; }
-  .edict-levers { padding-block: 6px; gap: 5px; }
+  .edict-levers { padding-block: 4px; gap: 3px; }
   .edict-ledger th, .edict-ledger td { padding-block: 1px; }
   .edict-brew, .edict-watch, .edict-homes { padding-top: 4px; }
   .edict-brew { padding-bottom: 4px; }
@@ -338,6 +339,7 @@
   #content .port .edict-sheet small { font-size: 12px; line-height: 1.4; }
   #content .port .edict-hint { min-height: 4.2em; }
   #content .port .edict-sheet button { padding-block: 3px; }
+  #content .port .edict-levers button { padding-block: 2px; }
   #content .port .edict-caption h3 { font-size: 18px; }
   #content .port .edict-sign > button, #content .port button.edict-muster { min-height: 28px; }
 }
@@ -500,7 +502,8 @@
   color: #c8b797;
   margin-top: 3px;
   font-size: 13px;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
 }
 @media (max-height: 790px) {
   .edict-timeline { height: 240px; }

@@ -2,8 +2,8 @@
 // The desk holds an unsigned policy and the exact ticket under the seal.
 // Neither a redraw, a trip to market nor the previous receipt spends goods.
 const FrostOrdinanceUI = (() => {
-  const fields = ["tax", "ration", "menu", "tap", "watch"];
-  const names = ["赋税", "配给", "食谱", "麦酒", "征卫"];
+  const fields = ["tax", "ration", "menu", "tap", "watch", "joint"];
+  const names = ["赋税", "配给", "食谱", "麦酒", "征卫", "军饷"];
   const number = (n) => n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0";
   const tone = (n) => n > 0 ? "river" : n < 0 ? "ember" : "";
   const change = (n) => `<b class="${tone(n)}">${number(n)}</b>`;
@@ -11,7 +11,7 @@ const FrostOrdinanceUI = (() => {
   const half = (id) => ["无", "半块面包", "半条鱼"][id];
   const policies = () => {
     const O = FrostOrdinance;
-    return [FrostCivic.taxes, O.rations, O.menus, O.taps, O.watches.map((n) => n ? n + "人" : "停征")];
+    return [FrostCivic.taxes, O.rations, O.menus, O.taps, O.watches.map((n) => n ? n + "人" : "停征"), O.funding];
   };
   const seal = `<svg class="edict-seal" viewBox="0 0 68 80" aria-hidden="true">
     <path fill="#862c25" stroke="#d49557" d="m19 46-8 29 11-6 6 9 6-26 9 26 5-9 12 5-9-29Z"/>
@@ -31,15 +31,18 @@ const FrostOrdinanceUI = (() => {
       return "首选见底时自动补发另一种。居民同日吃到两种食物，民心增加 1。";
     if (chosen === 3)
       return ["停酿会保留现有麦酒。开席时每日用一桶，民心增加 2。", "备酒只酿不饮。每天烘焙后用 2 小麦和 1 陶器酿 2 桶，最多存 12 桶。", "烘焙后酿酒并开席。每天用一桶麦酒，民心增加 2。"][p.tap];
+    if (chosen === 5) return !p.joint ? "从当日旧城税发饷。供粮顺序为旧城、闸卫、南堤。"
+      : !e?.bridge ? "未接通城门，仍按旧制。在 F6 连通桥头的街道上架门。"
+      : "先供两岸居民。旧城税不足时，南堤当日住户税补差额。";
     if (chosen === 4)
-      return team.watch < p.watch ? "每间开工的工坊保留两名工人。人手不足时，可停工或扩建民居。"
-        : "每天用 1 匹布训练一人。每两名闸卫消耗 1 份粮和 1 金旧城税。";
+      return team.watch < p.watch ? "每间开工的工坊保留两人。人手不足时可停工或扩建民居。"
+        : "每天用 1 匹布训练一人。每两名闸卫需 1 份粮和 1 金税款。";
     return e ? "新令签发后可随时修改。民心达到 80 时，每户多缴 1 金。"
       : "签发后开始计算民心、迁入和驻防。每胜五场结算一日，可随时改令。";
   }
   function mandate(ui, edict, q, actual, current, { btn }) {
     const { base, focus, failed } = ui;
-    const draft = actual ? edict.last : ui.draft;
+    const draft = actual ? {joint:0, ...edict.last} : ui.draft;
     const levers = policies().map((labels, j) => {
       const key = fields[j];
       const altered = draft[key] !== base[key];
@@ -54,7 +57,7 @@ const FrostOrdinanceUI = (() => {
     const status = actual ? `第 ${draft.day} 日旧令` : failed ? "账册已变，请重签" : !edict ? "尚未签发" : q.changed ? "改令待签" : "现令执行中";
     let tip = actual ? "正在查阅上次结算。可返回试算，查看新政策对下一日的影响。"
       : failed ? "原票据已失效。草案已保留，请核对最新货物与税额。"
-      : explanation(focus, draft, q.team, edict);
+      : explanation(focus, draft, q.team, focus === 5 ? q.next : edict);
     const next = q.next;
     if (edict && q.changed && current && !actual && !failed) {
       const cash = next.net + next.sales - current.net - current.sales;
@@ -90,8 +93,8 @@ const FrostOrdinanceUI = (() => {
       <small class="edict-remnant" title="上次余量 · ${half(r.halfBefore)}">住户用餐 ${eaten} 份　${r.half ? "余" + half(r.half) : r.halfBefore ? "已用上次余粮" : "无半份结余"}</small>
       <div class="edict-brew">${art(0)}${art(5)}<span>小麦 ${number(-r.grain)}　陶器 ${number(-r.jars)}<br>酿酒 ${number(r.brewed)}　开席 ${number(-r.served)}</span><strong>${r.brew} <em>/12 桶</em></strong></div>
       <div class="edict-coins"><span>旧城税<br><b>${r.gross}</b></span>
-        <span title="军饷只从当日旧城税中扣除">军饷<br><b>${number(-r.wage)}</b></span>
-        <span title="旧城扣除军饷后加南堤税收">全城净税<br><b>${r.net}</b></span>
+        <span title="旧城支出 ${r.wage - (r.aid || 0)} 金，南堤代饷 ${r.aid || 0} 金。只用当日住户税。">军饷<br><b>${number(-r.wage)}</b></span>
+        <span title="旧城与南堤入账后扣除军饷">全城净税<br><b>${r.net}</b></span>
         <span>出口<br><b>${r.sales}</b></span>
         <span title="全城净税与出口之和">入库合计<br>${resource(4)} <b>${r.net + r.sales}</b></span></div>
     </section>`;
@@ -104,10 +107,11 @@ const FrostOrdinanceUI = (() => {
     return [r.houses + " 户粮水齐备", "portTab:0", "街巷"];
   }
   function guards(r) {
+    if (r.joint && !r.bridge) return "合饷未通，先在南堤架设城门";
     if (!r.watch) return "选择征卫人数并签发，开始招募";
     if (r.hands < r.watch) return "缺少人手，扩建民居或调整排班";
-    const stores = r.start[0] + r.start[1] + r.baked - r.civil[0] - r.civil[1];
-    if (!r.gross) return "没有旧城税，无法训练或发放军饷";
+    const stores = r.reserve ?? (r.start[0] + r.start[1] + r.baked - r.civil[0] - r.civil[1]);
+    if (!r.gross && !r.grant) return r.joint ? "两岸暂无住户税，无法供饷" : "旧城无税，试试两岸合饷";
     if (!stores) return "民粮优先，没有余粮训练或驻防";
     if (r.duty < Math.min(r.trained, r.hands)) return "余粮或税金不足，未付清者停哨";
     if (r.stitched) return "新训一人，日结后可上岗";
@@ -135,7 +139,7 @@ const FrostOrdinanceUI = (() => {
       <div class="edict-need ${r.hungry || r.thirsty ? "ember" : "river"}">${note}</div>
       <div class="edict-watch">
         <div><h3>闸卫</h3><span aria-hidden="true">${badges}</span><b>当值 ${r.duty} / ${r.watch}</b></div>
-        <small>抽调 ${r.hands}　已训 ${r.trained}　消耗布匹 ${r.stitched}</small>
+        <small>抽调 ${r.hands}　已训 ${r.trained}　耗布 ${r.stitched}${r.bridge ? "　代饷 "+r.aid+"/"+r.grant : ""}</small>
         <small>${guards(r)}</small>
       </div>
       ${btn("muster", "驻闸轮值　·　当前可派 " + count + " 人 ›", "edict-muster")}
@@ -214,7 +218,7 @@ const FrostOrdinanceUI = (() => {
       : "这一天餐食和供水充足。留好余粮，预备冬日麦田减产。";
     return `<section class="edict-comparison">
       <div><h3 aria-live="polite">${title}</h3>
-        <span class="edict-trial">${orders.join(" · ")}</span></div>
+        <span class="edict-trial">${orders.join("　")}</span></div>
       <table><thead><tr><th>当日账</th><th>${label}</th><th>试行</th></tr></thead><tbody>${rows}</tbody></table>
       <small>${advice}</small>
     </section>`;
@@ -293,7 +297,7 @@ const FrostOrdinanceUI = (() => {
     }
     if (cmd === "portEdictSet") {
       const key = fields[n];
-      const allowed = key && (n === 4 ? FrostOrdinance.watches.includes(val) : Number.isInteger(val) && val >= 0 && val <= 2);
+      const allowed = key && (n === 4 ? FrostOrdinance.watches.includes(val) : Number.isInteger(val) && val >= 0 && val <= (n === 5 ? 1 : 2));
       if (!allowed) return false;
       desk.focus = n;
       desk.draft = { ...desk.draft, [key]: val };

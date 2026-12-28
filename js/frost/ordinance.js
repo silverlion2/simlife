@@ -13,13 +13,14 @@ const FrostOrdinance = (() => {
   const taps = ["停酿", "备酒", "开席"];
   const watches = [0, 2, 4, 6];
   const causes = ["口粮", "税率", "断供", "换口味", "麦酒", "节庆", "满愿", "征调"];
-  const specific = (q) => ({ ration: q.ration, menu: q.menu, tap: q.tap, watch: q.watch });
+  const funding = ["旧城独支", "两岸合饷"];
+  const specific = (q) => ({ ration: q.ration, menu: q.menu, tap: q.tap, watch: q.watch, joint: q.joint ?? 0 });
   const policy = (s) => ({
     tax: s.civic.tax,
     ...specific(s.civic.edict || { ration: 1, menu: 0, tap: 0, watch: 0 }),
   });
   const legal = (q) => !!q && int(q.tax, 2) && int(q.ration, 2) && int(q.menu, 2) &&
-    int(q.tap, 2) && watches.includes(q.watch);
+    int(q.tap, 2) && watches.includes(q.watch) && (q.joint === undefined || int(q.joint, 1));
   function sign(c, q) {
     c.tax = q.tax;
     if (!c.edict) {
@@ -50,12 +51,18 @@ const FrostOrdinance = (() => {
       return false;
     if (o.last === null) return !o.ready && !o.trained && !o.half && !o.brew && !o.settlers && o.favor === 50;
     const r = o.last;
+    // Receipts from before the bridges charter have no supplement fields.
+    const modern = r.joint !== undefined;
+    if (!modern && (r.bridge !== undefined || r.grant !== undefined || r.aid !== undefined)) return false;
+    if (modern && (!int(r.bridge, r.joint) || !int(r.grant, r.bridge ? cap : 0) ||
+        !int(r.aid, min(3, r.grant)) || r.aid !== max(0, r.wage - r.gross) ||
+        !int(r.reserve) || r.reserve < r.wage)) return false;
     return legal(r) && Object.entries(limits).every(([key, top]) => int(r[key], top)) &&
       [r.start, r.end, r.civil, r.army].every(pair) &&
       r.day === c.day && r.day > 0 && r.hungry <= r.houses && r.thirsty <= r.houses && r.cut <= r.houses &&
       r.favor === o.favor && r.brew === o.brew && r.settlers === o.settlers && r.half === o.half &&
       r.trained === o.trained && r.duty === o.ready && r.hands <= r.watch && r.duty <= r.hands &&
-      r.wage === ceil(r.duty / 2) && r.wage <= r.gross && r.army[0] + r.army[1] === r.wage &&
+      r.wage === ceil(r.duty / 2) && r.wage <= r.gross + (r.grant || 0) && r.army[0] + r.army[1] === r.wage &&
       r.stitched <= r.trained && r.brewed === r.grain && r.grain === 2 * r.jars &&
       int(r.settlersBefore, 144, -144) && Math.abs(r.settlersBefore - r.settlers) <= 1 &&
       Array.isArray(r.changes) && r.changes.length === causes.length &&
@@ -92,6 +99,7 @@ const FrostOrdinance = (() => {
       houses: team.housing.length, hungry: 0, thirsty: 0, cut: 0, both: 0,
       brewed: 0, served: 0, brew: o.brew, grain: 0, jars: 0,
       hands: team.watch, stitched: 0, trained: o.trained, duty: 0, wage: 0,
+      bridge: 0, grant: 0, aid: 0, reserve: 0,
       gross: 0, net: 0, sales: 0, favorBefore: o.favor, favor: o.favor,
       settlersBefore: o.settlers, settlers: o.settlers, changes: [],
     };
@@ -152,22 +160,26 @@ const FrostOrdinance = (() => {
     }
     return { need, bread: used[0] / 2, fish: used[1] / 2, food: need - remaining / 2 };
   }
-  function levy(c, r, take, out) {
+  function levy(c, r, take, out, oldTown = out.tax, relief = 0) {
     if (!r) return;
     const o = c.edict;
-    // Only the old town's tax can pay this guard. No automatic
-    // withdrawals from the vault, the player's purse or the south ward.
-    r.gross = out.tax;
-    if (r.hands > o.trained && out.tax && (c.goods[1] || c.goods[6]) && take(3, 1)) {
+    // A signed charter can cover a shortfall with *today's* southern
+    // household tax. Ship money, exports and bank savings stay separate.
+    r.gross = oldTown;
+    r.grant = r.bridge ? min(relief, max(0, out.tax-oldTown)) : 0;
+    const available = r.gross + r.grant;
+    r.reserve = c.goods[1] + c.goods[6];
+    if (r.hands > o.trained && available && r.reserve && take(3, 1)) {
       r.stitched = 1;
       o.trained++;
     }
     r.trained = o.trained;
-    const portions = min(out.tax, ceil(min(r.hands, o.trained) / 2));
+    const portions = min(available, ceil(min(r.hands, o.trained) / 2));
     const first = r.menu === 2 ? c.day % 2 : r.menu;
     r.army[first] = take(first ? 6 : 1, portions);
     r.army[1 - first] = take(first ? 1 : 6, portions - r.army[first]);
     r.wage = r.army[0] + r.army[1];
+    r.aid = max(0, r.wage - r.gross);
     out.tax -= r.wage;
     o.ready = r.duty = min(r.hands, o.trained, 2 * r.wage);
     r.thirsty = out.thirsty;
@@ -200,7 +212,7 @@ const FrostOrdinance = (() => {
     r.sales = out.sales;
     o.last = r;
   }
-  return { rations, menus, taps, watches, causes, policy, legal, sign, valid, clone, jobs,
+  return { rations, menus, taps, watches, funding, causes, policy, legal, sign, valid, clone, jobs,
     muster, assess, open, bake, dine, levy, close };
 })();
 if (typeof module !== "undefined") module.exports = FrostOrdinance;
