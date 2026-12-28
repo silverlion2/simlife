@@ -160,13 +160,25 @@ Art.procession = (() => {
   function manifest(work, v) {
     if (v.k === 2) return work.by.get(v.to)?.open ? Art.traffic.waterLoad : 0;
     if (v.k === 3) {
-      const meal = work.by.get(v.to)?.meal;
+      const home = work.by.get(v.to);
+      if (home?.plate?.market != null) return home.plate.market;
+      const meal = home?.meal;
       return meal === 1 || meal === 6 ? 1 << meal : 0;
     }
     if (B.services.includes(v.k)) return null;
     return work.by.get(v.from)?.cargo ?? 0;
   }
-  function porter(net, v, cargo) {
+  // A market may cover just the first of two courses. Only this
+  // destination's market portion belongs on this cart. The public
+  // granary operates its own dispatch on the same night.
+  function serving(work, v, cargo) {
+    if (v.k !== 3 || !cargo) return null;
+    const meal = work.by.get(v.to)?.plate;
+    if (!meal || meal.marketBread == null || meal.marketFish == null) return null;
+    const bread = meal.marketBread, fish = meal.marketFish;
+    return { kind: "food", bread, fish, total: bread + fish };
+  }
+  function porter(net, v, cargo, portion) {
     const [kind, coat] = posts[v.k],
       way = route(net, v);
     // A shipwright collects goods from the storehouse. Keep the canonical
@@ -178,6 +190,7 @@ Art.procession = (() => {
       kind,
       coat,
       cargo,
+      portion,
       way,
       lane: 0.491,
       speed: (1.059 + 0.079 * (seed % 4)) * (1 + 0.39 * paved),
@@ -253,7 +266,7 @@ Art.procession = (() => {
         0,
       ];
     if (t.k === 1 && B.grade(t.h)) return [-0.862, 3.313 + B.grade(t.h) * 1.074, -0.503];
-    if (t.k === 5) return [-1.991, 3.572, -0.53];
+    if (t.k === 5 && working) return [-1.991, 3.572, -0.53];
     if (t.k === 8) return [2.383, 4.395, -2.546];
     if (t.k === 12) return [1.691, 4.55, -0.411];
     return null;
@@ -587,6 +600,7 @@ Art.procession = (() => {
     const u = root.userData;
     u.work = null;
     u.actors = actors;
+    const harvest = Art.harvest?.create(root);
     let next = null,
       fresh = false;
     function admit(time, betweenSignals = false) {
@@ -607,6 +621,7 @@ Art.procession = (() => {
     }
     u.update = (net, work, focus, veil, limit = 16, service = 0, dispatch = null) => {
       u.work = work;
+      harvest?.update(work, focus, veil, limit <= 7);
       const old = new Map(actors);
       let changed = false;
       const keep = (key, make, replace = false) => {
@@ -681,8 +696,10 @@ Art.procession = (() => {
           ...v.path.map((i) => i * 2 + net.cells[i].l - 1),
         ].join("/");
         const prior = old.get(id)?.userData;
-        const replace = prior && prior.delivery.cargo !== cargo;
-        const person = keep(id, () => porter(net, v, cargo), replace);
+        const portion = serving(work, v, cargo);
+        const replace = prior && (prior.delivery.cargo !== cargo || !!prior.delivery.portion !== !!portion);
+        const person = keep(id, () => porter(net, v, cargo, portion), replace);
+        if (prior && !replace && portion) Object.assign(prior.delivery.portion, portion);
         person.userData.line = v;
         admitRoute(person, v, prior, replace);
       }
@@ -697,7 +714,8 @@ Art.procession = (() => {
         const t = l.t,
           fire = B.danger(t);
         if (!fire && (!l.open || veil?.has(t.at))) continue;
-        const source = flue(t, fire, l.team > 0 && !!l.workshop);
+        const working = t.k === 5 ? !!(l.cargo & 2) : !!l.workshop;
+        const source = flue(t, fire, l.team > 0 && working);
         if (source)
           keep(["s", t.at, t.k, t.r, ...source, Number(fire)].join("/"), () => chimney(t, source, fire));
       }
@@ -711,9 +729,11 @@ Art.procession = (() => {
     u.advance = (dt, time, cam, docks, visitor = null) => {
       const study = visitor && Art.streetcraft?.focus(root, visitor);
       const street = visitor?.quay?.life === root;
+      harvest?.advance(time, cam, visitor);
       for (const [i, hub] of docks.userData.mills) {
         const station = u.work?.by.get(i);
-        if (station?.open) hub.children[0].rotation.z -= dt * (0.416 + station.t.l * 0.095);
+        if (station?.open && (station.cargo & 1))
+          hub.children[0].rotation.z -= dt * (0.416 + station.t.l * 0.095);
       }
       // No catch-up burst when walking back from another part of town.
       if (next === null || time - next > 2 * spacing || time < next - 2 * spacing) next = time;

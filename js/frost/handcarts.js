@@ -842,7 +842,7 @@ Art.handcarts = (() => {
       Art.patrol.seal(cargo, id, 0, 0.641, 0.534, 0.111);
       action = [pump, pharmacy, winch][id](deck);
       light = lantern(deck, -1, tone);
-    } else if (delivery.cargo != null) hold = Art.traffic.stow(deck, delivery.cargo, true);
+    } else if (delivery.cargo != null) hold = Art.traffic.stow(deck, delivery.portion ?? delivery.cargo, true);
     else Art.traffic.payload(deck, cargo, delivery.kind);
     mount(deck, cargo);
 

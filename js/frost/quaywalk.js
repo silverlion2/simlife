@@ -48,11 +48,22 @@ const FrostQuayWalk = (() => {
     const { s } = view.game,
       c = s.civic,
       b = c.south;
+    // Signing a new draft amends the existing edict in place, without
+    // a road revision or a midnight tick. Its brew and staffing change
+    // what the mill and baker can use on this very shift.
+    const o = c.edict;
     const route = Frost.route(s),
       rebuild = u.day !== c.day || u.revision !== b.revision || u.tiles !== b.tiles;
     if (
       !rebuild &&
       u.plan === view.planSignature &&
+      u.policy?.ration === o?.ration &&
+      u.policy?.menu === o?.menu &&
+      u.policy?.tap === o?.tap &&
+      u.policy?.quay === o?.quay &&
+      u.policy?.watch === o?.watch &&
+      u.policy?.joint === o?.joint &&
+      u.tax === c.tax &&
       u.rules === b.rules &&
       u.festival === c.festival &&
       u.route === route &&
@@ -76,6 +87,9 @@ const FrostQuayWalk = (() => {
     for (const l of u.work.stages) l.t = u.net.cells[l.at];
     u.life.userData.update(u.net, u.work, -1, null, view.software ? 7 : 17);
     u.day = c.day;
+    u.policy = o && { ration: o.ration, menu: o.menu, tap: o.tap, watch: o.watch, joint: o.joint, quay: o.quay };
+    u.tax = c.tax;
+    u.last = b.last;
     u.plan = view.planSignature;
     u.tiles = b.tiles;
     u.festival = c.festival;
@@ -91,10 +105,10 @@ const FrostQuayWalk = (() => {
   }
   // The view from J sometimes looks through a tree on the unbuilt
   // opposite pavement. Remove just those leaves and trunks while the
-  // visitor is reading the three boards. The footway map is unchanged.
+  // visitor is watching a shift. The footway map is unchanged.
   function clearView(u, frontage) {
     const t = u.net?.cells[frontage];
-    const at = t?.k === 20 ? t.at : null;
+    const at = t?.k === 20 || t?.k === 5 || t?.k === 4 ? t.at : null;
     if ((u.clearing?.at ?? null) === at) return false;
     let changed = !!u.clearing?.edits.length;
     if (u.clearing) {
@@ -294,8 +308,14 @@ const FrostQuayWalk = (() => {
       const route = back !== (t.k === 15) ? store + " → " + workshop : workshop + " → " + store;
       if (p.cargo != null) {
         const goods = cargoName(p.cargo);
+        const shipment = Art.harvest?.output(l);
+        const plate = t.k === 3 && w.quay.work.by.get(to)?.plate;
+        const food = plate && (plate.marketBread || plate.marketFish)
+          ? [plate.marketBread && "面包 " + plate.marketBread, plate.marketFish && "鲜鱼 " + plate.marketFish]
+            .filter(Boolean).join("、") + " 份" : "";
+        const load = shipment?.amount ? goods + " ×" + shipment.amount : food || goods;
         const order = goods
-          ? (back || p.transfer ? "今夜计划 " : "今夜预计运送 ") + goods
+          ? (back || p.transfer ? "今夜计划 " : "今夜预计运送 ") + load
           : emptyReason(w.quay.work, l, to);
         const journey = p.transfer
           ? p.transfer > 0
@@ -312,6 +332,21 @@ const FrostQuayWalk = (() => {
     }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
+    if (t.k === 4 || t.k === 5) {
+      const oven = t.k === 5;
+      const kind = oven ? 1 : 0;
+      const amount = Art.harvest?.output(l).amount || 0;
+      const item = oven ? "面包" : "小麦";
+      const reason = issue || l.need.join(" · ");
+      const job = amount ? item + " +" + amount : reason || "未出货";
+      const previous = w.quay.last;
+      const history = previous?.tick
+        ? "上夜全堤" + (oven ? "烤 " + previous.bread : "收 " + previous.harvest)
+        : "尚未日结";
+      const stock = "公库" + item + " " + (w.quay.goods?.[kind] ?? "—");
+      const note = amount && reason ? reason : l.team ? "当班 " + l.team + " 人" : "";
+      return [label + " · 今夜" + job, [note, stock, history].filter(Boolean).join(" · "), "管理"];
+    }
     if (t.k === 20) {
       const now = w.quay.net?.cells[p.quay] ?? t;
       const L = B.larder;
@@ -332,8 +367,16 @@ const FrostQuayWalk = (() => {
     }
     let detail = issue;
     if (!issue) {
-      if (t.k === 1) detail = B.population(t) + " 人　·　安居 " + t.h + " / 19";
-      else if (B.services.includes(t.k))
+      if (t.k === 1) {
+        const p = l.plate;
+        if (p && (w.quay.policy?.quay || p.need !== 1 || p.bread % 1 || p.fish % 1 || (p.bread && p.fish) || p.pickup)) {
+          const water = l.from[2] ? "" : " · 缺水";
+          const meal = p.food ? B.supper.label(l) : !l.from[3] ? "未配送" :
+            l.need.includes("口粮已预留") ? "口粮已预留" : "缺口粮";
+          return [label + " · 今夜 " + p.food + "/" + p.need + " 份", meal + water, "查民情"];
+        }
+        detail = B.population(t) + " 人　·　安居 " + t.h + " / 19";
+      } else if (B.services.includes(t.k))
         detail = "当班 " + l.team + " 人　·　服务 " + l.targets.length + " 处";
       else
         detail = t.k === 10 ? "花园 · 改善相邻住宅景观" : "当班 " + l.team + " 人　·　火险 " + t.risk + "%";
@@ -408,7 +451,7 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
-    if (site.t.k === 19 || site.t.k === 20) {
+    if ([4, 5, 19, 20].includes(site.t.k)) {
       // Face the working bay if the street is clear. Old layouts and
       // waterfront lots can have the only access on another side.
       const a = site.t.r * Math.PI * 0.5,
@@ -416,11 +459,18 @@ const FrostQuayWalk = (() => {
         sin = Math.sin(a);
       const local = (x, z) => ({ x: place.x + x * cos + z * sin, z: place.z + z * cos - x * sin });
       const counter = site.t.k === 20;
-      const target = counter ? local(-0.263, 0.902) : local(-0.093, 2.46);
-      const choices = counter
+      const field = site.t.k === 4, bakery = site.t.k === 5;
+      const target = field ? local(-1.662, 1.784) : bakery ? local(.095, 1.112) :
+        counter ? local(-0.263, 0.902) : local(-0.093, 2.46);
+      const choices = field
+        ? [[-1.004, 6.291], [-2.646, 5.954], [-.358, 5.625], [-2.359, 4.853]]
+        : bakery
+        ? [[1.573, 5.306], [-.442, 5.092], [1.194, 4.806], [-.142, 3.995]]
+        : counter
         ? [[0.243, 5.272], [-0.564, 4.81], [1.391, 4.59], [-1.673, 4.422], [0, 3.753]]
         : [[0.79, 6.45], [-0.87, 6.11], [1.21, 5.757], [-1.66, 5.298], [0, 4.867]];
-      const opening = counter ? local(0, 1.798) : local(-0.27, 3.62);
+      const opening = counter || bakery ? local(0, 1.798) : local(field ? -1.74 : -0.27, 3.62);
+      const span = counter ? 2.588 : bakery ? 2.164 : field ? 1.982 : 1.657;
       for (const [x, z] of choices) {
         const p = local(x, z);
         if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, opening)) continue;
@@ -437,8 +487,8 @@ const FrostQuayWalk = (() => {
         return {
           ...p,
           yaw: Math.atan2(dx, dz),
-          pitch: Math.atan2(counter ? -0.326 : -0.193, distance),
-          fov: Math.min(66, Math.max(42, Math.ceil(360 / Math.PI * Math.atan2(counter ? 2.588 : 1.657, distance)))),
+          pitch: Math.atan2(field ? -.336 : bakery ? -.422 : counter ? -0.326 : -0.193, distance),
+          fov: Math.min(66, Math.max(42, Math.ceil(360 / Math.PI * Math.atan2(span, distance)))),
         };
       }
     }

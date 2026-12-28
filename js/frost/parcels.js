@@ -2263,7 +2263,7 @@ Art.parcels = (() => {
     }
     return finish(f, 0, isolated);
   }
-  function field(f, t, season) {
+  function field(f, t, season, preview = false) {
     const rand = random(t.at * 987 + 173);
     const crop = [0x91bf52, 0xe7d963, 0xf0b751, 0xa29d89][season],
       m = B.colors[t.c];
@@ -2281,12 +2281,18 @@ Art.parcels = (() => {
     for (let j = 0; j < 13; j++) {
       const x = (j - 6) * 0.516;
       const start = j < 7 ? 0.397 : -3.17;
-      f.box(0x593c29, x, 0.051, (start + 3.215) * 0.5, 0.147, 0.087, 3.28 - start);
+      if (preview || j >= 2) {
+        const furrow = !preview && j < 4 ? 1.348 : start;
+        f.box(0x593c29, x, .051, (furrow + 3.215) * .5, .147, .087, 3.28 - furrow);
+      }
       for (let k = start; k < 3.08; k += 0.391) {
         const u = x + rand() * 0.175 - 0.064,
           z = k + rand() * 0.147;
         const h = [0.423, 0.577, 0.806, 0.134][season] * (0.716 + rand() * 0.435);
         const p = season === 3 ? 0xbdc4be : j % 3 ? crop : season === 0 ? 0x61803b : 0xc99742;
+        // The opening in the west fence serves the scythe and
+        // binding floor. Leave its stubble clear of the field hand.
+        if (!preview && (j < 2 || (j < 4 && z < 1.31))) continue;
         if (season === 3) {
           for (const d of both)
             f.face(p, [
@@ -2302,7 +2308,7 @@ Art.parcels = (() => {
         }
       }
     }
-    for (let j = 0; j < t.l; j++) {
+    if (preview) for (let j = 0; j < t.l; j++) {
       const x = -3.095 + j * 0.473;
       f.turn(
         0xc19354,
@@ -2415,7 +2421,7 @@ Art.parcels = (() => {
       }
     roof(f, x, top, z, w + 0.148, d + 0.086, 1.358, slates[t.c], Math.floor(w / 1.583), paint);
   }
-  function furnace(f, x, z, s = 1, c = red) {
+  function furnace(f, x, z, s = 1, c = red, hot = true) {
     const body = new Form();
     body.turn(
       c,
@@ -2460,16 +2466,18 @@ Art.parcels = (() => {
     );
     body.rod(ashlar, 0, 0.208, 0, 2.133, 0.291, 2.149);
     body.box(char, 0, 0.686, 1.037, 1.186, 1.058, 0.221);
-    body.box(ember, 0, 0.63, 1.162, 0.893, 0.543, 0.042);
-    body.rod(lit(0xec6724), 0, 0.927, 1.152, 0.891, 0.073, 0.827, pi / 2);
-    body.box(bright, 0, 0.516, 1.191, 0.646, 0.22, 0.04);
+    if (hot) {
+      body.box(ember, 0, 0.63, 1.162, 0.893, 0.543, 0.042);
+      body.rod(lit(0xec6724), 0, 0.927, 1.152, 0.891, 0.073, 0.827, pi / 2);
+      body.box(bright, 0, 0.516, 1.191, 0.646, 0.22, 0.04);
+    }
     body.box(block, 0, 0.161, 1.222, 1.486, 0.198, 0.731);
     for (const d of both) body.box(ashlar, d * 0.569, 0.602, 1.207, 0.196, 0.666, 0.223);
     arch(body, ashlar, 0, 0.915, 1.186, 0.565, 0.213, 0.243);
     for (let j = 0; j < 7; j++) {
       const u = (j - 3) * 0.137;
       body.box(iron, u, 0.704, 1.253, 0.041, 0.733, 0.046);
-      body.rock(
+      if (hot) body.rock(
         j % 2 ? bright : lit(0xfacc57),
         u,
         0.719 + 0.126 * Math.sin(j),
@@ -2480,8 +2488,37 @@ Art.parcels = (() => {
       );
     }
     body.box(iron, 0, 1.01, 1.269, 0.967, 0.07, 0.057);
-    slab(body, { material: Art.spill, tint: 0xff630f }, 0, 0.272, 1.411, 3.112, 2.271);
+    if (hot) slab(body, { material: Art.spill, tint: 0xff630f }, 0, 0.272, 1.411, 3.112, 2.271);
     append(f, body, x, 0, z, 0, s);
+  }
+  function hearth(body) {
+    // Hot masonry darkens towards the crown. The bed has depth between
+    // the back plate and grate, with a separate flicker at arm's length.
+    body.rod(lit(0x491710), 0, .908, 1.153, .907, .042, .846, pi/2);
+    body.box(lit(0x742316), 0, .631, 1.158, .893, .574, .034);
+    body.box(ember, 0, .476, 1.181, .834, .262, .026);
+    for(let j=-3;j<=3;j++) {
+      const x=j*.119, y=.493+.034*Math.sin(j*4.522);
+      const h=.278+.174*Math.cos(j*1.713);
+      body.sweep(lit(0xfb5814), [[x,.417,1.193,.081],[x+.026,y+.119,1.182,.074],
+        [x-.038,y+h,1.176,.038],[x+.023,y+h+.147,1.171,.001]],6);
+      body.sweep(j%2 ? bright : lit(0xffb531), [[x,.413,1.202,.061],[x-.014,y,1.206,.062],
+        [x+.027,y+h*.65,1.19,.019],[x-.031,y+h*.78,1.183,.001]],6);
+      body.rock(j%2 ? lit(0x692d1d):char,x,.411+.059*Math.cos(j),1.211,.18,.072,.056);
+    }
+    slab(body, { material: Art.spill, tint: 0xff630f }, 0, .272, 1.411, 3.112, 2.271);
+  }
+  // The atlas and build ghosts show a furnished example. The live
+  // district keeps its cold hearth and counter in the terrain cache.
+  // One separate batch carries all active lots, independent of roads.
+  function counter(f, t, lot, hot) {
+    if (hot) {
+      const body = new Form();
+      hearth(body);
+      append(lot, body, -1.991, 0, -0.529, 0, 1.093);
+    }
+    const p = center(t);
+    append(f, lot, p.x, 0, p.z, t.r);
   }
   function timber(f, x, z, r, l, n) {
     for (let k = 0; k < n; k++)
@@ -2492,19 +2529,19 @@ Art.parcels = (() => {
         f.rod(pine, u, y, z + l * 0.5, r * 1.697, 0.018, r * 1.697, pi / 2);
       }
   }
-  function bakery(f, t) {
+  function bakery(f, t, preview = false) {
     shop(f, t, 0.948, 3.518, t.l > 1 ? 2 : 1, 1);
     for (let j = 0; j < t.l; j++) {
       const w = 0.418 + 0.081 * j;
       const x = j === 0 ? -1.991 : j === 1 ? -0.336 : 1.482;
       chimney(f, x, j ? 3.882 : 2.445, j ? -0.826 : -0.53, w, j ? 1.993 : 2.126);
     }
-    furnace(f, -1.991, -0.529, 1.093, red);
+    furnace(f, -1.991, -0.529, 1.093, red, preview);
     timber(f, -2.795, 1.263, 0.123, 0.633, 4);
     linenCanopy(f, 1.949, 1.964, 0.786, 1.981, 0.257, 0.742, 7, B.colors[t.c]);
     f.box(post, 1.984, 0.437, 1.269, 2.045, 0.757, 0.503);
     f.box(pine, 1.978, 0.822, 1.27, 2.182, 0.118, 0.622);
-    for (let j = 0; j < 6; j++) {
+    if (preview) for (let j = 0; j < 6; j++) {
       const x = 1.152 + 0.327 * j;
       f.orb(0xd08435, x, 0.986, 1.284, 0.286, 0.287, 0.492, -0.097, 0.206);
       for (const a of both)
@@ -3188,7 +3225,7 @@ Art.parcels = (() => {
       lamp(f, -1.468, -0.669, 1.928);
     } else {
       pad(f, t);
-      fixture(f, t, season, keels);
+      fixture(f, t, season, keels, null, true);
       if (t.k === 20) Art.storehouse.display(f, t);
     }
     const obj = finish(f, season, isolated);
@@ -3220,7 +3257,9 @@ Art.parcels = (() => {
     });
     return finish(f);
   }
-  function fixture(f, t, season, stage = 0, fort = null) {
+  function fixture(f, t, season, stage = 0, fort = null, preview = false) {
+    if (t.k === 4) return field(f, t, season, preview);
+    if (t.k === 5) return bakery(f, t, preview);
     if (B.curtain.fort(t)) return fortification(f, t, fort);
     if (t.k === 19) return Art.engineyard.build(f, t, { append, slates });
     if (t.k === 20) return Art.storehouse.build(f, t, { append, slates, roof, lantern });
@@ -3229,8 +3268,8 @@ Art.parcels = (() => {
       residence,
       well,
       market,
-      field,
-      bakery,
+      null,
+      null,
       fishery,
       watchtower,
       bath,
@@ -3414,5 +3453,5 @@ Art.parcels = (() => {
     u.network = net;
     return root;
   }
-  return { assemble, center, worldY, fitting, breeze, gatehouse };
+  return { assemble, center, worldY, fitting, breeze, gatehouse, counter };
 })();

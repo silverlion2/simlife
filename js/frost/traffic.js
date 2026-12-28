@@ -941,6 +941,9 @@ Art.traffic = (() => {
   function stow(parent, cargo, fine = false) {
     if (!cargo) return null;
     if (typeof cargo === "object") return victuals(parent, cargo, fine);
+    // Legacy route previews carry just a mask. Live markets also
+    // supply delivery.portion so a half-loaf is never rounded up here.
+    if (cargo === (2 | 64)) return victuals(parent, { kind: "food", bread: 1, fish: 1, total: 2 }, fine);
     const f = new Form();
     if (cargo === waterLoad) waterJars(f, true);
     else if (cargo === 1) wheatBags(f, fine);
@@ -1517,7 +1520,7 @@ Art.traffic = (() => {
     const ramp = town && source.some((p) => p.z > 20)
       ? plankRoute(legs, lane, length) : null;
     const pose = ramp ? { x: 0, z: 0, yaw: 0, on: false, street: false, berth: false, shift: 0, swing: 0, stride: 0 } : null;
-    const trolleyModel = trolley(delivery.kind, delivery.ward, delivery.cargo);
+    const trolleyModel = trolley(delivery.kind, delivery.ward, delivery.portion ?? delivery.cargo);
     trolleyModel.position.set(0, 0, 1.177);
     group.add(trolleyModel);
     const motion = (group.userData.haul = {
