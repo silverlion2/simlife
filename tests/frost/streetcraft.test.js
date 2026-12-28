@@ -61,6 +61,7 @@ for (const name of [
     "sling",
     "trebuchet",
     "engineyard",
+    "storehouse",
     "parcels",
     "effects",
     "survey",

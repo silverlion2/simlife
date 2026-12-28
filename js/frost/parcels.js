@@ -3189,6 +3189,7 @@ Art.parcels = (() => {
     } else {
       pad(f, t);
       fixture(f, t, season, keels);
+      if (t.k === 20) Art.storehouse.display(f, t);
     }
     const obj = finish(f, season, isolated);
     if (t.k === 19 && Art.trebuchet) {
@@ -3222,6 +3223,7 @@ Art.parcels = (() => {
   function fixture(f, t, season, stage = 0, fort = null) {
     if (B.curtain.fort(t)) return fortification(f, t, fort);
     if (t.k === 19) return Art.engineyard.build(f, t, { append, slates });
+    if (t.k === 20) return Art.storehouse.build(f, t, { append, slates, roof, lantern });
     const build = [
       null,
       residence,

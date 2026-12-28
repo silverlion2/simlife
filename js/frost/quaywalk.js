@@ -24,6 +24,10 @@ const FrostQuayWalk = (() => {
   function stop(view, w) {
     const u = w.quay;
     if (!u) return;
+    clearView(u);
+    Art.graintrain?.drop?.(u);
+    Art.stewards?.drop?.(u);
+    Art.storehouse?.drop?.(u);
     Art.hammers?.drop(u);
     Art.release(u.life);
     Art.release(u.docks);
@@ -60,6 +64,7 @@ const FrostQuayWalk = (() => {
       return false;
     const version = u.docks?.userData.version;
     if (rebuild) {
+      clearView(u);
       u.docks = P.assemble(b.tiles, C.season(c), u.docks, { keels: b.keels, streetCache: view.software });
       if (!version && view.feedback) u.breeze = P.breeze(u.docks);
       if (!u.docks.parent) view.landscape.add(u.docks);
@@ -83,6 +88,51 @@ const FrostQuayWalk = (() => {
     u.revision = b.revision;
     view.gl.shadowMap.needsUpdate = true;
     return version !== u.docks.userData.version;
+  }
+  // The view from J sometimes looks through a tree on the unbuilt
+  // opposite pavement. Remove just those leaves and trunks while the
+  // visitor is reading the three boards. The footway map is unchanged.
+  function clearView(u, frontage) {
+    const t = u.net?.cells[frontage];
+    const at = t?.k === 20 ? t.at : null;
+    if ((u.clearing?.at ?? null) === at) return false;
+    let changed = !!u.clearing?.edits.length;
+    if (u.clearing) {
+      for (const { buffer, start, copy } of u.clearing.edits) {
+        buffer.array.set(copy, start);
+        buffer.needsUpdate = true;
+      }
+      u.clearing = null;
+    }
+    const blocks = u.docks.userData.blocks;
+    if (at != null) {
+      const edits = [];
+      u.clearing = { at, edits };
+      const face = [2, 1, 0, 3][t.r];
+      const site = u.work.by.get(at);
+      const vacant = new Set(
+        site.taken.map((i) => B.around[i][face]).filter((i) => B.land(i) && !u.net.cells[i]),
+      );
+      if (vacant.size) {
+        for (const { group } of blocks.values()) for (const mesh of group.children) {
+          const { owners, tall: start } = mesh.userData;
+          if (start == null) continue;
+          const buffer = mesh.geometry.index;
+          let copy = null;
+          for (let i = start; i < buffer.count; i += 3) {
+            if (!vacant.has(owners[buffer.array[i]])) continue;
+            copy ??= buffer.array.slice(start);
+            buffer.array.fill(0, i, i + 3);
+          }
+          if (!copy) continue;
+          edits.push({ buffer, start, copy });
+          changed = true;
+          buffer.needsUpdate = true;
+        }
+      }
+    }
+    if (changed) u.docks.userData.version++;
+    return changed;
   }
   function advance(view, w, dt) {
     const u = w.quay;
@@ -109,6 +159,7 @@ const FrostQuayWalk = (() => {
     u.docks.visible = south;
     u.life.visible = south;
     u.gateMotion = null;
+    if (clearView(u, w.frontage)) view.gl.shadowMap.needsUpdate = true;
     if (!south) return;
     const range = Math.hypot(w.x, z - B.shore + 0.65);
     const air = w.steady ? 0 : Math.max(0, Math.min(1, (24 - range) / 6));
@@ -117,13 +168,27 @@ const FrostQuayWalk = (() => {
     Art.watchfire?.step(view, u, true);
     u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
     Art.hammers?.step(u, dt, view);
+    Art.storehouse?.step?.(u, dt, view);
+    Art.stewards?.step?.(u, dt, view);
+    Art.graintrain?.step?.(u, dt, view);
     for (const person of u.life.children) {
-      const v = person.userData.line;
-      if (!v) continue;
+      const { line, supply } = person.userData;
+      if (!line && !supply) continue;
       const pos = person.position;
       const dx = pos.x - w.x,
         dz = pos.z - w.z,
         d = dx * dx + dz * dz;
+      if (supply) {
+        // The driver and the donkey occupy the whole axis between the
+        // rear rail and the muzzle. Keep the eye out of the harness.
+        const x = Math.sin(person.rotation.y), z = Math.cos(person.rotation.y);
+        const along = Math.max(-0.37, Math.min(1.57, -dx * x - dz * z));
+        person.visible =
+          !person.userData.transit?.queued &&
+          d < Art.procession.reach &&
+          (dx + along * x) ** 2 + (dz + along * z) ** 2 > 0.41;
+        continue;
+      }
       const px = dx + 0.777 * Math.sin(person.rotation.y),
         pz = dz + 0.777 * Math.cos(person.rotation.y);
       person.visible =
@@ -150,8 +215,21 @@ const FrostQuayWalk = (() => {
     // wagon crosses the line of sight. Walking or looking away releases it.
     const prefer = (at, bias) => (w.frontage === at ? -8 : bias);
     for (const person of u.life.children) {
-      if (!person.visible || !person.userData.line) continue;
-      const { line, delivery, haul } = person.userData;
+      if (!person.visible) continue;
+      const { line, supply, delivery, haul } = person.userData;
+      if (supply) {
+        const hold = w.interest?.supply === supply && !w.drag && w.pace < 0.3;
+        const hit = { quay: supply.at, supply, returning: haul.returning, transfer: haul.transfer };
+        // Looking at either the draught animal or the cart selects the
+        // same consignment. E opens the issuing house, even on its return.
+        const front = {
+          x: person.position.x + 1.034 * Math.sin(person.rotation.y),
+          z: person.position.z + 1.034 * Math.cos(person.rotation.y),
+        };
+        for (const spot of [person.position, front]) trySpot(spot, hit, hold ? 3.86 : 3.48, hold ? -1.59 : -0.83);
+        continue;
+      }
+      if (!line) continue;
       // At a busy crossing hold a readable address while the visitor
       // stands still. Walking, turning or losing sight releases it.
       const reading = w.interest?.dispatch === line && !w.drag && w.pace < 0.3;
@@ -192,10 +270,21 @@ const FrostQuayWalk = (() => {
     if (source.t.k === 3) return target?.need.includes("口粮已预留") ? "口粮已预留" : "今夜未分口粮";
     return source.need.join(" · ") || "今夜无货";
   }
+  const recipients = { load: "公库", old: "老城", watch: "闸卫", tap: "酒席", pier: "码头" };
+  function consignment(p) {
+    const { at, way, to, kind, amount } = p.supply;
+    const back = p.returning && !p.transfer;
+    const street = B.address(at), destination = recipients[way] ?? B.address(to);
+    const route = !!back !== (way === "load") ? destination + " → " + street : street + " → " + destination;
+    const status = p.transfer ? (p.transfer > 0 ? "装车" : "卸货") : back ? "空车回程" : "在途";
+    const goods = B.larder.names[B.larder.kinds.indexOf(kind)];
+    return ["常平仓驴车 · " + status, route + "　·　今夜计划 " + goods + " ×" + amount, "查仓"];
+  }
   function describe(w, p) {
     const l = w.quay.work.by.get(p.quay);
     if (!l) return ["南堤桥门", "通往老城的唯一陆路。", "建设"];
     const t = l.t;
+    if (p.supply) return consignment(p);
     if (p.dispatch) {
       const { from, to } = p.dispatch;
       // Both halves of a depot turn refer to the same shipment.
@@ -223,6 +312,13 @@ const FrostQuayWalk = (() => {
     }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
+    if (t.k === 20) {
+      const now = w.quay.net?.cells[p.quay] ?? t;
+      const L = B.larder;
+      const goods = L.names.map((name, i) => name + " " + L.amount(now, i)).join("　");
+      const plan = L.plans[now.plan ?? 0] + (now.plan ? " · " + L.focuses[now.dest ?? 0] : "");
+      return [label + " · " + plan, goods + (issue ? "　·　" + issue : ""), "查仓"];
+    }
     if (t.k === 19) {
       const order = l.workshop ? "今夜 " + l.made.join(" · ") : "暂无工单";
       return [label, issue || order + "　·　当班 " + l.team + " 人", "管理"];
@@ -276,8 +372,9 @@ const FrostQuayWalk = (() => {
         u.net.fort.source[i] < 0 ? "#df6541" : t.k === B.curtain.tower ? "#f3c576" : "#7ed8d4");
     }
     for (const o of u.life.children) {
-      if (!o.userData.line || o.userData.transit?.queued) continue;
-      ctx.fillStyle = Art.survey.tones[o.userData.line.k] || "#bceaac";
+      const { line, supply, transit } = o.userData;
+      if ((!line && !supply) || transit?.queued) continue;
+      ctx.fillStyle = supply ? "#ffd274" : Art.survey.tones[line.k] || "#bceaac";
       ctx.beginPath();
       ctx.arc(o.position.x, o.position.z, 0.833, 0, Math.PI * 2);
       ctx.fill();
@@ -311,19 +408,24 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
-    if (site.t.k === 19) {
+    if (site.t.k === 19 || site.t.k === 20) {
       // Face the working bay if the street is clear. Old layouts and
       // waterfront lots can have the only access on another side.
       const a = site.t.r * Math.PI * 0.5,
         cos = Math.cos(a),
         sin = Math.sin(a);
       const local = (x, z) => ({ x: place.x + x * cos + z * sin, z: place.z + z * cos - x * sin });
-      const target = local(-0.093, 2.46);
-      for (const [x, z] of [[0.79, 6.45], [-0.87, 6.11], [1.21, 5.757], [-1.66, 5.298], [0, 4.867]]) {
+      const counter = site.t.k === 20;
+      const target = counter ? local(-0.263, 0.902) : local(-0.093, 2.46);
+      const choices = counter
+        ? [[0.243, 5.272], [-0.564, 4.81], [1.391, 4.59], [-1.673, 4.422], [0, 3.753]]
+        : [[0.79, 6.45], [-0.87, 6.11], [1.21, 5.757], [-1.66, 5.298], [0, 4.867]];
+      const opening = counter ? local(0, 1.798) : local(-0.27, 3.62);
+      for (const [x, z] of choices) {
         const p = local(x, z);
-        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, local(-0.27, 3.62))) continue;
+        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, opening)) continue;
         // A narrow gap between two neighbouring houses can frame the
-        // forge perfectly but still leave E with no visible address.
+        // front perfectly but still leave E with no visible address.
         if (!site.taken.some((i) => {
           const point = B.point(i);
           return Math.hypot(p.x - point.x, p.z - point.z) <= plotRange &&
@@ -335,8 +437,8 @@ const FrostQuayWalk = (() => {
         return {
           ...p,
           yaw: Math.atan2(dx, dz),
-          pitch: Math.atan2(-0.193, distance),
-          fov: Math.min(66, Math.max(42, Math.ceil(360 / Math.PI * Math.atan2(1.657, distance)))),
+          pitch: Math.atan2(counter ? -0.326 : -0.193, distance),
+          fov: Math.min(66, Math.max(42, Math.ceil(360 / Math.PI * Math.atan2(counter ? 2.588 : 1.657, distance)))),
         };
       }
     }
