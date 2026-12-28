@@ -383,3 +383,76 @@ test("the last three free slots can fill naturally and stop the oven without a c
   assert.match(view.describe(oven), /今夜面包仓满/);
   A.release(life);
 });
+
+test("all yield counts fit upright on the handcart, the ninth loaf bridges its two neighbours", () => {
+  for (const kind of [0, 1]) {
+    const sizes = kind ? [3, 6, 9] : Array.from({ length: 12 }, (_, i) => i + 1);
+    for (const count of sizes) {
+      const items = A.harvest.rack(kind, count);
+      assert.equal(items.length, count);
+      for (const [i, a] of items.entries()) {
+        assert(Math.abs(a.x) + a.rx < 0.269);
+        assert(Math.abs(a.z - 0.057) + a.rz < 0.362);
+        if (!kind) {
+          assert.equal(a.open, i === count - 1);
+          assert.equal(a.y, i < 6 ? 0.438 : 0.764);
+          if (!a.high) assert(a.y + 0.276 < 0.728);
+        }
+        let contacts = 0;
+        for (const b of items.slice(0, i)) {
+          if (!kind && a.high !== b.high) continue;
+          const gap =
+            ((a.x - b.x) / (a.rx + b.rx)) ** 2 +
+            ((a.z - b.z) / (a.rz + b.rz)) ** 2 +
+            (kind ? ((a.y - b.y) / (a.ry + b.ry)) ** 2 : 0);
+          assert(gap > 0.9985, "intersecting cargo " + [kind, count, i, gap]);
+          if (gap < 1.01) contacts++;
+        }
+        if (kind && i >= 6) assert.equal(contacts, 2);
+      }
+      for (const near of [false, true]) {
+        const root = new A.T.Group();
+        const fill = A.traffic.stow(root, { batch: kind, total: count }, near);
+        const load = root.getObjectByName("南堤货物");
+        assert(load);
+        fill(1);
+        const cage = new A.T.Box3().setFromObject(load, true);
+        assert(cage.max.x < 0.323 && cage.min.x > -0.323);
+        assert(cage.min.z > -0.359 && cage.max.z < 0.472);
+        assert(cage.max.y > 0.72 && cage.max.y < 1.214);
+        assert(cage.min.y > 0.441 && cage.min.y <= 0.446, JSON.stringify(cage));
+        for (const mesh of load.children) {
+          const geo = mesh.geometry;
+          assert(geo.attributes.normal.array.every(Number.isFinite));
+          assert(geo.index.array.every((i) => i < geo.attributes.position.count));
+        }
+        fill(0);
+        assert(!load.visible);
+        A.release(root);
+      }
+    }
+  }
+});
+
+test("seasonal repacking preserves the scheduled run and an idle oven has no delivery payload", () => {
+  const g = charter(),
+    life = A.procession.newLife();
+  nights(g, 9);
+  const first = publicView(g, life, mill);
+  const cart = (k) => life.children.find((p) => p.userData.line?.k === k);
+  const wheat = cart(4);
+  first.advance(0.123);
+  assert.equal(wheat.userData.delivery.portion.total, 3);
+  const transit = wheat.userData.transit;
+  nights(g, 1);
+  const second = publicView(g, life, mill);
+  assert.equal(cart(4).userData.delivery.portion.total, 4);
+  assert.equal(wheat.parent, null);
+  assert.equal(cart(4).userData.transit, transit);
+  assert(second.smoke(oven));
+  nights(g, 14);
+  publicView(g, life, oven);
+  assert.equal(cart(5).userData.delivery.cargo, 0);
+  assert(!cart(5).getObjectByName("南堤货物"));
+  A.release(life);
+});

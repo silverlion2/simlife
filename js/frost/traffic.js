@@ -940,6 +940,15 @@ Art.traffic = (() => {
   const waterLoad = 1 << 8;
   function stow(parent, cargo, fine = false) {
     if (!cargo) return null;
+    if (cargo.batch != null) {
+      const f = new Form();
+      if (cargo.batch === 1) {
+        hamper(f, fine);
+        if (fine) wicker(f);
+      }
+      Art.harvest.load(f, cargo.batch, cargo.total, fine);
+      return bundle(parent, f, "南堤货物");
+    }
     if (typeof cargo === "object") return victuals(parent, cargo, fine);
     // Legacy route previews carry just a mask. Live markets also
     // supply delivery.portion so a half-loaf is never rounded up here.

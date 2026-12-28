@@ -172,7 +172,12 @@ Art.procession = (() => {
   // destination's market portion belongs on this cart. The public
   // granary operates its own dispatch on the same night.
   function serving(work, v, cargo) {
-    if (v.k !== 3 || !cargo) return null;
+    if (!cargo) return null;
+    if (v.k === 4 || v.k === 5) {
+      const q = Art.harvest?.output(work.by.get(v.from));
+      return q?.amount ? { batch: q.kind, total: q.amount } : null;
+    }
+    if (v.k !== 3) return null;
     const meal = work.by.get(v.to)?.plate;
     if (!meal || meal.marketBread == null || meal.marketFish == null) return null;
     const bread = meal.marketBread, fish = meal.marketFish;
@@ -697,7 +702,10 @@ Art.procession = (() => {
         ].join("/");
         const prior = old.get(id)?.userData;
         const portion = serving(work, v, cargo);
-        const replace = prior && (prior.delivery.cargo !== cargo || !!prior.delivery.portion !== !!portion);
+        // Bakery and harvest loads share one rigid draw per wagon.
+        // Repack when the batch size changes, keeping its transit clock.
+        const replace = prior && (prior.delivery.cargo !== cargo || !!prior.delivery.portion !== !!portion ||
+          (portion?.batch != null && portion.total !== prior.delivery.portion.total));
         const person = keep(id, () => porter(net, v, cargo, portion), replace);
         if (prior && !replace && portion) Object.assign(prior.delivery.portion, portion);
         person.userData.line = v;

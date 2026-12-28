@@ -476,5 +476,262 @@ Art.harvest = (() => {
     }
     return { update, advance };
   }
-  return { output, create };
+  // The same small sack travels through the year. A large harvest
+  // uses a second removable shelf, not sacks scaled to fit the deck.
+  // Coordinate origins match the lathing of the handcart in traffic.js.
+  function rack(kind, amount) {
+    const packed = [];
+    for (let i = 0; i < amount; i++) {
+      if (kind === 1) {
+        // Three long loaves, two rows of six shorter ones, or a third
+        // row resting in the saddle between the first two.
+        const long = amount === 3,
+          high = i >= 6,
+          ry = long ? 0.106 : 0.08;
+        packed.push({
+          x: ((i % 3) - 1) * 0.169,
+          y: 0.467 + ry + (high ? 0.1368 : 0),
+          z: 0.059 + (long || high ? 0 : i < 3 ? -0.155 : 0.155),
+          rx: 0.079,
+          ry,
+          rz: long ? 0.271 : 0.149,
+        });
+      } else {
+        const tier = floor(i / 6),
+          n = min(6, amount - tier * 6);
+        const row = floor((i % 6) / 2),
+          rows = Math.ceil(n / 2);
+        const x = n % 2 && row === rows - 1 ? 0 : i % 2 ? 0.14 : -0.14;
+        packed.push({
+          x,
+          y: tier ? 0.764 : 0.438,
+          z: 0.056 + (row - (rows - 1) * 0.5) * 0.244,
+          rx: 0.124,
+          rz: 0.109,
+          high: tier > 0,
+          open: i === amount - 1,
+        });
+      }
+    }
+    return packed;
+  }
+  function grainSack(f, q, fine, index) {
+    const { x, y, z, open } = q;
+    const cloth = Art.pelt([0xc89b5f, 0xb18a58, 0xcfac75][index % 3]);
+    const weave = Art.pelt(0xdebf82);
+    const cuts = fine ? 14 : 8;
+    f.turn(
+      cloth,
+      x,
+      y,
+      z,
+      [
+        [0, 0.096],
+        [0.054, 0.124],
+        [0.163, 0.119],
+        [0.208, open ? 0.107 : 0.085],
+        [0.235, open ? 0.102 : 0.036],
+        [0.252, open ? 0.108 : 0.052],
+      ],
+      0.879,
+      cuts,
+    );
+    if (fine) {
+      for (const d of both) {
+        f.sweep(
+          0x825435,
+          [
+            [x + d * 0.071, y + 0.015, z + 0.067, 0.004],
+            [x + d * 0.091, y + 0.056, z + 0.074, 0.004],
+            [x + d * 0.087, y + 0.166, z + 0.073, 0.003],
+            [x + d * (open ? 0.079 : 0.063), y + 0.21, z + (open ? 0.064 : 0.049), 0.004],
+          ],
+          4,
+        );
+      }
+      f.rod(0x915328, x, y + 0.117, z, 0.246, 0.032, 0.217);
+      f.box(0xf2c57b, x, y + 0.128, z + 0.108, 0.042, 0.063, 0.009, 0, 0, 0.137);
+      f.rod(0x974119, x, y + 0.138, z + 0.116, 0.023, 0.007, 0.021, pi / 2);
+    }
+    if (!open) {
+      f.turn(
+        weave,
+        x,
+        y + 0.243,
+        z,
+        [
+          [0, 0.046],
+          [0.022, 0.074],
+          [0.033, 0.062],
+          [0.017, 0.021],
+          [0.016, 0],
+        ],
+        0.782,
+        cuts,
+      );
+      f.rod(oak, x, y + 0.229, z, 0.112, 0.017, 0.101);
+      if (fine) {
+        f.hoop(0xc5954f, x, y + 0.236, z, 0.051, 0.007, pi / 2, 0, 0, 12);
+        f.sweep(
+          0x764627,
+          [
+            [x, y + 0.232, z + 0.044, 0.006],
+            [x - 0.016, y + 0.201, z + 0.087, 0.006],
+            [x + 0.012, y + 0.177, z + 0.119, 0.006],
+            [x + 0.032, y + 0.121, z + 0.114, 0.005],
+          ],
+          5,
+        );
+      }
+      return;
+    }
+    f.turn(
+      weave,
+      x,
+      y + 0.239,
+      z,
+      [
+        [0, 0.107],
+        [0.025, 0.108],
+        [0.029, 0.088],
+        [0.012, 0.084],
+      ],
+      0.89,
+      cuts,
+    );
+    f.turn(
+      0xc88932,
+      x,
+      y + 0.254,
+      z,
+      [
+        [0, 0.087],
+        [0.022, 0.068],
+        [0.033, 0],
+      ],
+      0.873,
+      cuts,
+    );
+    const seed = Art.random(2381);
+    if (fine)
+      for (let j = 0; j < 24; j++) {
+        const a = j * 2.388,
+          r = 0.012 + seed() * 0.063;
+        f.rock(
+          j % 3 ? 0xe3b24a : 0xffd36e,
+          x + r * sin(a),
+          y + 0.289 - r * 0.233,
+          z + r * 0.87 * cos(a),
+          0.014,
+          0.009,
+          0.021,
+          0.108,
+          a,
+        );
+      }
+    for (let j = -1; j <= 1; j++) {
+      const stem = (r, side = 0) => [
+        x + j * (0.019 + 0.057 * r) + side,
+        y + 0.265 + r * (j ? 0.133 : 0.156),
+        z - j * 0.021,
+      ];
+      f.beam(0xf3c66d, stem(0), stem(1.048), 0.005);
+      for (let k = 0; k < (fine ? 7 : 4); k++) {
+        const d = k % 2 ? 1 : -1;
+        f.beam(
+          k % 3 ? 0xd79c35 : 0xffdc73,
+          stem(0.429 + 0.076 * k),
+          stem(0.57 + 0.076 * k, d * 0.016),
+          0.009,
+          0.015,
+        );
+      }
+    }
+  }
+  // Knife marks cut into the crown. The upper three loaves rest across
+  // the lower rows. Flour and toasted lips follow the same curved surface
+  // instead of clipping through a loaf when the axle pitches.
+  function loaf(f, q, fine, index) {
+    const { x, y, z, rx, ry, rz } = q;
+    const slices = fine ? 16 : 10,
+      steps = fine ? 27 : 11;
+    const flour = Art.random(7514 + index),
+      p = V(),
+      n = V();
+    const b = f.start(0xbe682e),
+      start = b.p.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const t = (2 * i) / steps - 1,
+        r = sqrt(max(0, 1 - t * t));
+      for (let j = 0; j < slices; j++) {
+        const theta = (2 * pi * j) / slices,
+          side = sin(theta),
+          h = cos(theta);
+        const u = t + 0.139 * side * r;
+        const cut = Math.min(Math.abs(u - 0.49), Math.abs(u), Math.abs(u + 0.49));
+        const crown = max(0, (h - 0.448) * 1.8);
+        const score = crown * max(0, 1 - cut / 0.097);
+        const lip = score > 0 && score < 0.323;
+        p.set(x + side * r * rx, y + h * r * ry - 0.015 * score, z + t * rz);
+        n.set((side * r) / rx, (h * r) / ry, t / rz).normalize();
+        const heat = h * r + flour() * 0.123 + (index % 3) * 0.041;
+        const color =
+          score >= 0.324
+            ? 0xffda8b
+            : lip
+              ? 0x8a3412
+              : heat > 0.985
+                ? 0xeab064
+                : heat > 0.688
+                  ? 0xd88736
+                  : heat > 0.357
+                    ? 0xba5a20
+                    : 0x8d3913;
+        f.start(color);
+        f.vertex(b, p, n, j / slices, i / steps, 0.895 + 0.215 * flour());
+        if (i) {
+          const l = start + i * slices + j,
+            m = start + i * slices + ((j + 1) % slices);
+          if (i > 1) b.idx.push(l - slices, l, m - slices);
+          if (i < steps) b.idx.push(m - slices, l, m);
+        }
+      }
+    }
+  }
+  function load(f, kind, amount, fine) {
+    const packed = rack(kind, amount);
+    if (kind === 1) {
+      for (const d of both) {
+        const x = 0.282 * d;
+        f.sweep(
+          Art.hide(0xb98244),
+          [
+            [x, 0.538, -0.177, 0.012],
+            [x, 0.716, -0.126, 0.012],
+            [x, 0.756, -0.056, 0.015],
+            [x, 0.756, 0.177, 0.015],
+            [x, 0.708, 0.247, 0.012],
+            [x, 0.54, 0.298, 0.012],
+          ],
+          fine ? 9 : 6,
+        );
+        f.rod(oak, x, 0.756, 0.059, 0.037, 0.171, 0.037, pi / 2);
+      }
+      packed.forEach((q, i) => loaf(f, q, fine, i));
+    } else {
+      if (amount > 6) {
+        for (let i = 0; i < 5; i++)
+          f.box(i % 2 ? board : pine, 0, 0.746, 0.056 + (i - 2) * 0.147, 0.612, 0.036, 0.144);
+        for (const d of both) {
+          f.box(iron, 0.295 * d, 0.774, 0.056, 0.024, 0.053, 0.742);
+          for (const s of both) {
+            f.box(oak, 0.292 * d, 0.59, 0.056 + 0.319 * s, 0.046, 0.283, 0.051);
+            f.rod(brass, 0.316 * d, 0.696, 0.056 + 0.319 * s, 0.025, 0.009, 0.025, 0, 0, pi / 2);
+          }
+        }
+      }
+      packed.forEach((q, i) => grainSack(f, q, fine, i));
+    }
+  }
+  return { output, create, rack, load };
 })();
