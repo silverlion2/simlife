@@ -45,10 +45,75 @@ async function inspect({ context, open, check }) {
         ensure(el.querySelectorAll("[data-cart-icon]").length === 1, "duplicate cart stamp");
       }
     };
+    // Inspect the visibility masks inside the draw, before the finally
+    // block restores every live part. No substitute model for the wagon.
+    const still = (a) => {
+      const T = THREE, S = FrostStill, show = () => new T.Group();
+      const route = a.route.visible, old = Art.lighting.render;
+      const subject = g.enemies[0], foes = new Map(g.enemies.map(e => [e, show()]));
+      const v = Object.assign({}, view, {
+        frozen: { all: [g.h, a.cart, ...g.enemies], index: 0, light: 0, lamp: new T.DirectionalLight(),
+          fill: new T.DirectionalLight() },
+        camera: new T.PerspectiveCamera(49.5, 1.6, 0.093, 184), w: 960, h: 600,
+        hero: show(), units: foes, monuments: show(), items: new Map([[0, show()]]),
+        barrage: new Map([[0, show()]]), fx: [{ o: show() }], chase: { trim: { update() {} } },
+      });
+      const p = v.frozen, all = [v.hero, ...foes.values(), ...v.items.values(), ...v.barrage.values(),
+        v.fx[0].o, v.monuments, a.root];
+      const pose = () => [p.x, p.y, p.z, p.yaw, p.pitch, p.radius, p.panX, p.panY, p.roll].join("/");
+      let draws = 0;
+      Art.lighting.render = () => {
+        ensure(!a.route.visible, "guide in capture");
+        if (p.solo) {
+          const selected = p.all[p.index] === a.cart ? a.root : foes.get(subject);
+          for (const o of all) {
+            if (o === v.monuments && selected !== a.root) continue;
+            ensure(o.visible === (o === selected), "solo isolation");
+          }
+          if (selected === a.root) {
+            const { porter, frame, wheels } = a.wagon.userData.relief;
+            ensure(a.wagon.visible && porter.person.visible && frame.visible && wheels.every(w => w.visible),
+              "driver, load or wheels lost");
+            const vertex = new T.Vector3();
+            v.scene.updateMatrixWorld(true);
+            const matrix = new T.Matrix4();
+            let count = 0;
+            a.wagon.traverseVisible(o => {
+              if (!o.isMesh) return;
+              const pos = o.geometry.attributes.position;
+              matrix.multiplyMatrices(v.camera.projectionMatrix, v.camera.matrixWorldInverse).multiply(o.matrixWorld);
+              for (let i = 0; i < pos.count; i++) {
+                vertex.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+                ensure(Math.abs(vertex.x) < 1 && Math.abs(vertex.y) < 1, "clipped cart or driver " + a.cart.load);
+                count++;
+              }
+            });
+            ensure(count > 1000, "incomplete handcart geometry");
+          }
+        }
+        draws++;
+      };
+      try {
+        for (const cmd of ["subject", "solo", "solo", "solo", "subject"]) {
+          S.act(v, cmd);
+          S.draw(v);
+          ensure(a.route.visible === route && all.every(o => o.visible), "visibility changed after shutter");
+          if (draws === 1) {
+            ensure(p.all[p.index] === a.cart && S.name(g, a.cart).includes(R.names[a.cart.load]), "Tab to convoy");
+            p.initial = pose();
+          }
+          if (draws === 3) ensure(pose() === p.initial, "V lost custom framing");
+        }
+        ensure(draws === 5 && p.all[p.index] === subject, "foe after convoy");
+      } finally {
+        Art.lighting.render = old;
+      }
+      return draws;
+    };
     window.ride = () => {
       const q = g.siege.relief;
       const old = new Set(), released = new Set(), signs = new Set();
-      let frames = 0;
+      let frames = 0, shutters = 0;
       for (let i = 0; i < 60 * 84 && !g.result; i++) {
         const c = q.cart;
         g.step(1 / 60);
@@ -58,6 +123,7 @@ async function inspect({ context, open, check }) {
         if (!old.has(a.root)) {
           for (const prior of old) ensure(!prior.parent && released.has(prior), "orphaned previous wagon");
           old.add(a.root);
+          shutters += still(a);
           a.boundary.geometry.addEventListener("dispose", () => released.add(a.root));
         }
         ensure(view.scene.children.length === 1 && a.root.parent === view.scene, "multiple escort roots");
@@ -83,7 +149,7 @@ async function inspect({ context, open, check }) {
         !el.querySelector("[data-cart-icon]"), "order not released");
       Art.release(view.scene);
       ensure(released.size === 3, "end-of-scene route geometry");
-      return { frames, released: released.size, stamps: signs.size, saved: q.saved };
+      return { frames, shutters, released: released.size, stamps: signs.size, saved: q.saved };
     };
   }, town().s);
   for (const [width, height] of [[1920,1080], [1440,900], [1280,720], [1041,540], [960,540]]) {

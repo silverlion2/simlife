@@ -7,6 +7,7 @@ const PC = require("../../js/frost/desktop");
 const F = require("../../js/frost/model");
 const small = process.argv.includes("--small"), mouse = process.argv.includes("--mouse");
 const rebind = process.argv.includes("--rebind"), early = process.argv.includes("--beginner");
+const portrait = process.argv.includes("--portrait");
 const width = small ? 960 : 1440, height = small ? 540 : 900;
 
 async function play({ context, origin, key, check, act, ready, saved, shot }) {
@@ -20,6 +21,40 @@ async function play({ context, origin, key, check, act, ready, saved, shot }) {
   const press = (k) => p.keyboard.press(k);
   const click = (cmd) => act(p, cmd);
   const tag = (rebind ? "custom" : mouse ? "mouse" : "keys") + (early ? "-young" : "");
+  async function inspectCart() {
+    await press("F3");
+    const heading = p.locator("#stillTitle"), solo = p.locator("#stillSolo");
+    await heading.waitFor();
+    assert.match(await heading.innerText(), /烬誓骑士/);
+    await press("Tab");
+    assert.match(await heading.innerText(), /中闸 · 粮车/);
+    assert.match(await p.locator("#stillSite").innerText(), /铁门之冬/);
+    await shot(p, tag + "-cart");
+    const before = await order.getAttribute("data-wagon");
+    await press("v");
+    assert.equal(await solo.getAttribute("aria-pressed"), "true");
+    await press("l");
+    await shot(p, tag + "-solo");
+    await press("h");
+    assert(await p.locator("#stillHud").isHidden());
+    await shot(p, tag + "-photo");
+    await press("h");
+    await press("v");
+    assert.equal(await solo.getAttribute("aria-pressed"), "false");
+    await shot(p, tag + "-restored");
+    await press("v");
+    await press("Tab");
+    assert.match(await heading.innerText(), /潮蟹/);
+    assert.equal(await solo.getAttribute("aria-pressed"), "true");
+    await shot(p, tag + "-shell");
+    assert.equal(await order.getAttribute("data-wagon"), before);
+    await press("F3");
+    await order.waitFor();
+    assert(await heading.isHidden());
+    assert.equal(await order.getAttribute("data-cargo"), "0");
+    await layout();
+    await shot(p, tag + "-back");
+  }
   async function layout() {
     const result = await p.evaluate(() => {
       const button = document.querySelector("#lightOrder"), box = button.getBoundingClientRect();
@@ -66,6 +101,7 @@ async function play({ context, origin, key, check, act, ready, saved, shot }) {
   assert.match(await order.innerText(), /中闸.*粮车/);
   await layout();
   await shot(p, tag + "-incoming");
+  if (portrait) await inspectCart();
   // Do not touch the cart while distant. Closing with the keyboard
   // enables the order, including a remapped interaction key.
   await p.keyboard.down("w");

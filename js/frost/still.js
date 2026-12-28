@@ -20,6 +20,7 @@ const FrostStill = (() => {
   }
   function name(g, e, decorated = true) {
     if (e === g.h) return "烬誓骑士";
+    if (e.handcart) return FrostBastion.names[e.lane] + " · " + FrostRelief.names[e.load] + (e.outcome === "lost" ? "残骸" : "");
     if (e.knell) return FrostKnell.regions[g.zone].name;
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
     if (e.mooring != null) return FrostCanto.names[e.mooring];
@@ -46,7 +47,9 @@ const FrostStill = (() => {
     const guard = boss ? FrostRegalia.read(e) : null;
     const raised =
       guard?.zone === 2 && (FrostRegalia.running(guard) || guard.phase === "recover" || p.review?.active);
-    const profile = raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e);
+    const profile = e.handcart
+      ? { radius: p.solo ? 0.872 : 1.017, centre: 0.92 }
+      : raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e);
     const r =
       profile?.radius ??
       (e.hollow != null
@@ -64,7 +67,7 @@ const FrostStill = (() => {
     // Approach the bearer of the last light from the free hand. From
     // the staff side the lifted glass sphere can hide the whole face.
     const shoulder = e.hollow === 5 ? 0.62 : -0.62;
-    p.yaw = e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle + shoulder;
+    p.yaw = e.handcart ? 0 : e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle + shoulder;
     p.pitch = 0.205;
     p.x = e.x;
     p.y =
@@ -80,7 +83,18 @@ const FrostStill = (() => {
               : 1.279 * r);
     p.z = e.z;
     const foreground = g.boarding && e.boarder != null ? Art.boarding.foreground(view, e) : undefined;
-    if (p.review?.active || (p.review?.tape.field && e.hp <= 0)) {
+    if (e.handcart) {
+      // The driver is behind the axle. Clear the front of the shutter
+      // on arrival without moving a wheel, a gate or a combatant.
+      const side = e.lane === 2 ? -1 : 1;
+      p.z -= e.outcome === "lost" ? 0.12 : 0.44;
+      p.yaw = side * 1.061;
+      if (!p.solo) {
+        if (e.goal - e.z < 2.8) p.yaw = side * 1.942;
+        else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y));
+      }
+      p.pitch = Math.max(0.248, p.pitch);
+    } else if (p.review?.active || (p.review?.tape.field && e.hp <= 0)) {
       // A creature may have returned to the knight by the time F3
       // opens. Aim from the recorded joints and recorded neighbours.
       const pose = (u) => {
@@ -125,7 +139,8 @@ const FrostStill = (() => {
       lamp,
       fill,
       index: 0,
-      all: [g.h, ...g.enemies.filter((e) => e.hp > 0), ...(g.pet ? [g.pet] : [])],
+      all: [g.h, ...(view.relief?.cart ? [view.relief.cart] : []),
+        ...g.enemies.filter((e) => e.hp > 0), ...(g.pet ? [g.pet] : [])],
       light: 0,
       drag: null,
       ring: view.ring.visible,
@@ -334,7 +349,8 @@ const FrostStill = (() => {
     const falling = p.review?.tape.fallen.size ? FrostRewind.enemy(view, subject) : null;
     for (const effect of view.fx) if (effect.o !== falling) hide(effect.o);
     for (const model of view.barrage.values()) hide(model);
-    hide(view.relief?.root);
+    if (subject === view.relief?.cart) hide(view.monuments);
+    else hide(view.relief?.root);
     hide(p.review?.group);
     hide(view.monuments?.userData.hunter);
   }
